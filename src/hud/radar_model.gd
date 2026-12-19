@@ -62,8 +62,8 @@ static func plot(contacts: RadarContacts, selected_id: int, own_position: Vector
 	var relations := PackedByteArray()
 	for faction: StringName in contacts.faction_names:
 		relations.append(Factions.relation(viewer_faction, faction))
-	var r: Array = _native.plot(contacts.ids, contacts.positions, contacts.reach, contacts.faction_ix, contacts.marks, relations,
-			TargetCategories.radar_palette(), own_position, own_basis, selected_id, ident_range_m, known_id)
+	var r: Array = _native.plot(contacts.ids, contacts.positions, contacts.reach, contacts.faction_ix, contacts.marks,
+			contacts.extents, relations, TargetCategories.radar_palette(), own_position, own_basis, selected_id, ident_range_m, known_id)
 	var out := RadarPlot.new()
 	var order: PackedInt32Array = r[0]
 	out.ids = r[1]
@@ -77,20 +77,21 @@ static func plot(contacts: RadarContacts, selected_id: int, own_position: Vector
 	out.selected_index = int(r[9])
 	out.categories = r[10]
 	out.shapes = r[11]
+	out.extents = r[12]
 	out.bind_factions(order, contacts.faction_ix, contacts.faction_names)
 	return out
 
 
 ## The marks of `plot` on a screen radar of `radius_px` centred at `centre`, as the multimeshes' buffers, built natively
-## (M5-T34): the plain and hollow ones by shape and the backings. `held` is the multimeshes' instance counts now
-## (`RadarDotBuffers.held_order`); a buffer comes sized to hold its marks whole, growing only when it must. `backings` adds a
-## dark `backing_radius` dot under every contact.
+## (M5-T34): the plain and hollow ones by shape and the backings, a station's rectangle at `mark_scale`. `held` is the
+## multimeshes' instance counts now (`RadarDotBuffers.held_order`); a buffer comes sized to hold its marks whole, growing only
+## when it must. `backings` adds a dark `backing_radius` dot under every contact.
 static func dot_buffers(plot: RadarPlot, centre: Vector2, radius_px: float, backing_radius: float, dot_radius: float,
 		backing_colour: Color, backings: bool, held: PackedInt32Array) -> RadarDotBuffers:
 	if _native == null:
 		_native = NativeLib.instantiate(NATIVE_CLASS)
-	var r: Array = _native.dot_buffers(plot.point_units, plot.colors, plot.shapes, plot.rims, plot.selected_index, centre,
-			radius_px, backing_radius, dot_radius, backing_colour, backings, held)
+	var r: Array = _native.dot_buffers(plot.point_units, plot.colors, plot.shapes, plot.rims, plot.extents, plot.selected_index,
+			centre, radius_px, backing_radius, dot_radius, RadarMarks.STATION_HALF_WIDTH, backing_colour, backings, held)
 	var out := RadarDotBuffers.new()
 	out.plain.assign(r[0])
 	out.plain_counts = r[1]
@@ -99,6 +100,17 @@ static func dot_buffers(plot: RadarPlot, centre: Vector2, radius_px: float, back
 	out.backing = r[4]
 	out.backing_count = int(r[5])
 	return out
+
+
+## The scale of the drawn contact `index`'s mark on a radar of `radius_px` whose marks are `dot_radius`: a station's rectangle
+## takes its real size on the display as the range falls (the floor `dot_radius`, the cap a quarter of the radius for its
+## half-width), every other mark `dot_radius`. The native rule the buffers use.
+static func mark_scale(plot: RadarPlot, index: int, radius_px: float, dot_radius: float) -> float:
+	if index < 0 or index >= plot.extents.size() or plot.extents[index] <= 0.0:
+		return dot_radius
+	if _native == null:
+		_native = NativeLib.instantiate(NATIVE_CLASS)
+	return _native.mark_scale(plot.extents[index], radius_px, dot_radius, RadarMarks.STATION_HALF_WIDTH)
 
 
 ## The sphere is viewed from slightly above its own plane: tilted `TILT_RAD` about the X axis, so contacts above the ship

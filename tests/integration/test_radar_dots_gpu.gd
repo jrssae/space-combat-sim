@@ -67,6 +67,7 @@ func _contacts(n: int, seed_value: int) -> RadarContacts:
 		c.faction_ix.append(i % 2)
 		c.reach.append(0.0)
 		c.marks.append(Targetable.RadarMark.SHIP)
+		c.extents.append(0.0)
 	return c
 
 

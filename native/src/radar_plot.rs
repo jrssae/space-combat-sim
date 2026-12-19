@@ -16,10 +16,11 @@ pub struct ScsRadarPlot {
 #[godot_api]
 impl ScsRadarPlot {
     /// The plot of contacts `ids` at World `positions` with broadcast `reach`, each of faction `faction_ix` (an index into
-    /// `faction_relations`, how the viewer regards each faction as `Factions.Relation`) and mark `marks` (`Targetable.RadarMark`),
-    /// seen from a ship at `own_position` with attitude `own_basis`, `selected_id` drawn last: `[order (contact indices, far
-    /// to near), their ids, points, ranges, colours, rims, point units, stalk units (foot, point), stalk colours, selected
-    /// index, categories, shapes]`. Each contact's colour is its category's in `palette` (in `TargetCategories.Category` order),
+    /// `faction_relations`, how the viewer regards each faction as `Factions.Relation`), mark `marks` (`Targetable.RadarMark`)
+    /// and extent `extents` (a station's bounding radius, m), seen from a ship at `own_position` with attitude `own_basis`,
+    /// `selected_id` drawn last: `[order (contact indices, far to near), their ids, points, ranges, colours, rims, point units,
+    /// stalk units (foot, point), stalk colours, selected index, categories, shapes, extents (a station's half-size on a unit
+    /// radar, `radar_kernel::extent_on_radar`)]`. Each contact's colour is its category's in `palette` (in `TargetCategories.Category` order),
     /// never its hull's. A contact beyond `ident_range_m` with no reach is unknown (M5-T25), unless it is
     /// `known_id`. Columns of different lengths, a faction index outside the relations or a palette short of a category are
     /// refused with an error and an empty plot (code review, M5-T47), never truncated or painted a stand-in colour.
@@ -32,6 +33,7 @@ impl ScsRadarPlot {
         reach: PackedFloat64Array,
         faction_ix: PackedInt32Array,
         marks: PackedByteArray,
+        extents: PackedFloat64Array,
         faction_relations: PackedByteArray,
         palette: PackedColorArray,
         own_position: Vector3,
@@ -46,6 +48,7 @@ impl ScsRadarPlot {
             reach: reach.as_slice(),
             faction_ix: faction_ix.as_slice(),
             marks: marks.as_slice(),
+            extents: extents.as_slice(),
             faction_relations: faction_relations.as_slice(),
         };
         let plotted = palette.len() >= radar_kernel::CATEGORIES
@@ -60,13 +63,14 @@ impl ScsRadarPlot {
             );
         if !plotted {
             godot_error!(
-                "ScsRadarPlot.plot: columns do not line up (ids {}, positions {}, reach {}, faction_ix {}, marks {}), a faction \
-                 index is outside the {} relations, or the palette holds {} colours of {}; nothing plotted",
+                "ScsRadarPlot.plot: columns do not line up (ids {}, positions {}, reach {}, faction_ix {}, marks {}, extents {}), a \
+                 faction index is outside the {} relations, or the palette holds {} colours of {}; nothing plotted",
                 ids.len(),
                 positions.len(),
                 reach.len(),
                 faction_ix.len(),
                 marks.len(),
+                extents.len(),
                 faction_relations.len(),
                 palette.len(),
                 radar_kernel::CATEGORIES
@@ -117,12 +121,13 @@ impl ScsRadarPlot {
         out.push(&i64::from(p.selected).to_variant());
         out.push(&PackedByteArray::from(p.categories.as_slice()).to_variant());
         out.push(&PackedByteArray::from(p.shapes.as_slice()).to_variant());
+        out.push(&PackedFloat32Array::from(p.extents.as_slice()).to_variant());
         out
     }
 
     /// The multimesh buffers of a plot's marks on a screen radar (`radar_kernel::fill_dots`): `[plain buffers (one per
     /// shape), plain counts, rim buffers (one per shape), rim counts, backing buffer, backing count]`. `units`, `colours`,
-    /// `shapes` and `rims` are the plot's; `held` the multimeshes' instance counts now (the plain ones by shape, the rim ones
+    /// `shapes`, `rims` and `extents` are the plot's; a station's mark takes `mark_scale` for a mesh `station_half_width` wide; `held` the multimeshes' instance counts now (the plain ones by shape, the rim ones
     /// by shape, the backing), so a buffer comes sized for the multimesh that will hold it (`grown_capacity`) and the painter
     /// hands it over whole. An empty buffer for no marks.
     #[func]
@@ -133,11 +138,13 @@ impl ScsRadarPlot {
         colours: PackedColorArray,
         shapes: PackedByteArray,
         rims: PackedByteArray,
+        extents: PackedFloat32Array,
         selected_index: i64,
         centre: Vector2,
         radius_px: f64,
         backing_radius: f64,
         dot_radius: f64,
+        station_half_width: f64,
         backing_colour: Color,
         backings: bool,
         held: PackedInt32Array,
@@ -166,10 +173,11 @@ impl ScsRadarPlot {
                 &colours.as_slice()[..n],
                 &shapes.as_slice()[..n],
                 &rims.as_slice()[..n],
+                extents.as_slice(),
                 selected,
                 centre,
                 radius_px as f32,
-                (backing_radius as f32, dot_radius as f32),
+                (backing_radius as f32, dot_radius as f32, station_half_width as f32),
                 backing_colour,
                 &mut buffers,
             );
@@ -191,6 +199,13 @@ impl ScsRadarPlot {
         out.push(&(counts.backing as i64).to_variant());
         out
     }
+
+    /// The scale of a mark that spans `extent` of a unit radar (a plot's `extents`), on a radar of `radius_px`, for a mesh
+    /// `half_width` wide (`radar_kernel::mark_scale`): `dot_radius` for no extent, the station's real size up to its cap.
+    #[func]
+    fn mark_scale(&self, extent: f64, radius_px: f64, dot_radius: f64, half_width: f64) -> f64 {
+        f64::from(radar_kernel::mark_scale(extent as f32, radius_px as f32, dot_radius as f32, half_width as f32))
+    }
 }
 
 impl ScsRadarPlot {
@@ -209,6 +224,7 @@ impl ScsRadarPlot {
         out.push(&(-1_i64).to_variant());
         out.push(&PackedByteArray::new().to_variant());
         out.push(&PackedByteArray::new().to_variant());
+        out.push(&PackedFloat32Array::new().to_variant());
         out
     }
 }

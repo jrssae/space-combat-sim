@@ -18,6 +18,10 @@ const CIRCLE: int = 4
 const DIAMOND: int = 5
 const COUNT: int = 6
 
+## The station rectangle's half-width and half-height in dot radii: today's size, which a near station's real extent outgrows
+## (`RadarModel.mark_scale`).
+const STATION_HALF_WIDTH: float = 6.5 / 3.0
+const STATION_HALF_HEIGHT: float = 3.5 / 3.0
 ## How much larger the selected contact's mark is drawn.
 const SELECTED_SCALE: float = 1.4
 ## Sides of the circle: round at its few pixels.
@@ -49,7 +53,7 @@ static func of_category(category: TargetCategories.Category, station: bool = fal
 static func outline(shape: int) -> PackedVector2Array:
 	match shape:
 		STATION:
-			return _rect(6.5 / 3.0, 3.5 / 3.0)
+			return _rect(STATION_HALF_WIDTH, STATION_HALF_HEIGHT)
 		CROSS:
 			return _rotated(_plus(1.5, 1.1 / 3.0), PI / 4.0)
 		PLUS:

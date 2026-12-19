@@ -290,7 +290,8 @@ unknown (beyond 5 km and silent). The category alone picks the colour, read from
 target box, the preview's title, the far capitals' marks (§15.9, M8-T08) and a speaker's callsign, so no hull type has a colour
 of its own. On the radar the category also picks the shape (`RadarMarks`): ally a filled circle, enemy a diamond, civilian a
 triangle, navigation a plus, unknown an X; a station (`Targetable.station`, Babylon 5) is a wide rectangle in its relation's
-colour. The selected contact is its shape at 1.4x with a ring; the waypoint's contact gets a square bracket pair in the HUD's
+colour, at least the size of the other marks and growing as the player closes in to its bounding radius at the display's scale
+(`radar_kernel::extent_on_radar`, `mark_scale`), its half-width capped at a quarter of the radar's radius. The selected contact is its shape at 1.4x with a ring; the waypoint's contact gets a square bracket pair in the HUD's
 green. The native plot (`radar_kernel::category`, `shape`) works them out from how the viewer regards each faction and each
 contact's `Targetable.RadarMark`: the core's rows carry a civilian ship's, and `Targetable.radar_marks()` lists the rest (the
 stations, the navigation targets, a civilian capital such as the Asimov, whose row is a big hull's). One multimesh per shape

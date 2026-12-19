@@ -87,6 +87,34 @@ func test_stations_draw_as_rectangles_in_their_relations_colour() -> void:
 	assert_true((dots[4] as RadarModel.Dot).rim)
 
 
+# The maintainer's review: "babylon 5 is a small rectangle no matter how close to it you are". Closing on a station 4 km in
+# radius, its rectangle keeps today's size far out, then grows to its real size on the display, capped short of the display.
+func test_a_stations_rectangle_grows_as_the_range_falls() -> void:
+	var radius_px: float = HudLayout.RADAR_RADIUS_UNITS
+	var dot_px: float = 3.0
+	var cap: float = 0.25 * radius_px / RadarMarks.STATION_HALF_WIDTH
+	var scales: Array[float] = []
+	for range_m: float in [60000.0, 24000.0, 15000.0, 11000.0, 9000.0, 7000.0, 5000.0, 3000.0, 500.0]:
+		var station: TargetInfo = _info(1, EA, range_m, Targetable.Role.SHIP, 1.0e6, true)
+		station.bounding_radius = 4000.0
+		var plot: RadarPlot = RadarModel.plot(RadarContacts.from_infos([station, _info(2, EA, 2000.0)] as Array[TargetInfo]),
+				0, Vector3.ZERO, Basis.IDENTITY, EA)
+		var buffers: RadarDotBuffers = RadarModel.dot_buffers(plot, Vector2.ZERO, radius_px, 6.0, dot_px, Color.BLACK, false,
+				PackedInt32Array())
+		var drawn: PackedFloat32Array = buffers.rim[RadarMarks.STATION] if range_m > RadarModel.MAX_RANGE_M \
+				else buffers.plain[RadarMarks.STATION]
+		scales.append(drawn[0])
+		assert_eq(buffers.plain[RadarMarks.CIRCLE][0], dot_px, "a ship keeps its size at %d m" % range_m)
+		var k: int = plot.ids.find(1)
+		assert_almost_eq(RadarModel.mark_scale(plot, k, radius_px, dot_px), drawn[0], 1e-4, "the selection's size rule")
+	assert_eq(scales[0], dot_px, "on the rim, today's rectangle")
+	assert_eq(scales[1], dot_px, "at the display's edge, today's rectangle")
+	for i: int in range(1, scales.size()):
+		assert_true(scales[i] >= scales[i - 1], "never smaller nearer: %s" % [scales])
+	assert_gt(scales[5], 2.0 * dot_px, "grown well before 5 km: %s" % [scales])
+	assert_almost_eq(scales[scales.size() - 1], cap, 1e-4, "alongside, capped at a quarter of the radius for its half-width")
+
+
 func test_a_station_target_is_listed_for_the_radar_and_leaves_with_the_tree() -> void:
 	var station := Targetable.new()
 	station.station = true
@@ -111,6 +139,7 @@ func test_a_station_target_is_listed_for_the_radar_and_leaves_with_the_tree() ->
 	RadarContacts._add_marks(contacts)
 	assert_eq(contacts.marks, PackedByteArray([Targetable.RadarMark.CIVILIAN, Targetable.RadarMark.STATION,
 			Targetable.RadarMark.CIVILIAN]))
+	assert_eq(contacts.extents, PackedFloat64Array([0.0, 0.0, 0.0]), "an extent per contact; a station without a hull has none")
 	remove_child(station)
 	assert_false(Targetable.radar_marks().has(station.get_instance_id()), "out of the tree, off the list")
 	station.free()
@@ -145,16 +174,16 @@ func test_the_native_plot_paints_from_the_category_palette_only() -> void:
 	var native: Object = NativeLib.instantiate(RadarModel.NATIVE_CLASS)
 	var r: Array = native.plot(PackedInt64Array([1, 2, 3, 4, 5]), PackedVector3Array([Vector3(0, 0, -100), Vector3(0, 0, -200),
 			Vector3(0, 0, -300), Vector3(0, 0, -400), Vector3(0, 0, -9000)]), PackedFloat64Array([0, 0, 0, 0, 0]),
-			PackedInt32Array([0, 1, 2, 2, 1]), PackedByteArray([0, 3, 1, 2, 0]), PackedByteArray([0, 2, 1]), palette, Vector3.ZERO,
-			Basis.IDENTITY, 0, 5000.0, 0)
+			PackedInt32Array([0, 1, 2, 2, 1]), PackedByteArray([0, 3, 1, 2, 0]), PackedFloat64Array([0, 0, 0, 0, 0]),
+			PackedByteArray([0, 2, 1]), palette, Vector3.ZERO, Basis.IDENTITY, 0, 5000.0, 0)
 	var colours: PackedColorArray = r[4]
 	var categories: PackedByteArray = r[10]
 	assert_eq(colours.size(), 5)
 	for k: int in colours.size():
 		assert_eq(colours[k], palette[categories[k]], "drawn contact %d" % k)
 	r = native.plot(PackedInt64Array([1]), PackedVector3Array([Vector3(0, 0, -100)]), PackedFloat64Array([0]),
-			PackedInt32Array([0]), PackedByteArray([0]), PackedByteArray([0]), PackedColorArray([Color.RED]), Vector3.ZERO,
-			Basis.IDENTITY, 0, 5000.0, 0)
+			PackedInt32Array([0]), PackedByteArray([0]), PackedFloat64Array([0]), PackedByteArray([0]), PackedColorArray([Color.RED]),
+			Vector3.ZERO, Basis.IDENTITY, 0, 5000.0, 0)
 	assert_engine_error("palette")
 	assert_eq((r[0] as PackedInt32Array).size(), 0, "a palette short of a category is refused")
 

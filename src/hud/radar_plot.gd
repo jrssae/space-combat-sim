@@ -22,6 +22,9 @@ var rims := PackedByteArray()
 ## Each drawn contact's `TargetCategories.Category`, which alone picks its colour, and its mark's `RadarMarks` shape.
 var categories := PackedByteArray()
 var shapes := PackedByteArray()
+## Each drawn station's half-size on a radar of radius 1 (its bounding radius at the display's scale), 0 for every other mark:
+## `RadarModel.mark_scale` turns it into its rectangle's size.
+var extents := PackedFloat32Array()
 ## The selected contact's index (always the last), or -1.
 var selected_index: int = -1
 ## Each point on a radar of radius 1 centred at the origin (`RadarModel.to_screen`): a painter's transform places them all.

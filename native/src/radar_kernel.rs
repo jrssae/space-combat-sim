@@ -44,6 +44,9 @@ pub const SHAPE_CIRCLE: u8 = 4;
 pub const SHAPE_DIAMOND: u8 = 5;
 /// How many shapes there are: one multimesh each for the plain marks and one for the hollow ones.
 pub const SHAPES: usize = 6;
+/// The largest a station's rectangle grows, as its half-width's share of the radar's radius: with Babylon 5 alongside, the
+/// rectangle spans half the display's width at most, so the ships around it still read.
+pub const STATION_CAP: f32 = 0.25;
 
 /// A contact's category, in the target menu's order of tests (`TargetCategories._category_for`): too far to identify is
 /// unknown, then a navigation target, a hostile, a civilian hull or another people's ship, and a friend.
@@ -86,6 +89,8 @@ pub struct Plot {
     /// Each drawn contact's category (`category`) and its mark's shape (`shape`).
     pub categories: Vec<u8>,
     pub shapes: Vec<u8>,
+    /// Each drawn station's half-size on a unit radar (`extent_on_radar`): 0 for every other mark and on the rim.
+    pub extents: Vec<f32>,
     pub units: Vec<(f32, f32)>,
     pub feet: Vec<(f32, f32)>,
     pub selected: i32,
@@ -105,6 +110,7 @@ impl Plot {
         self.unknown.clear();
         self.categories.clear();
         self.shapes.clear();
+        self.extents.clear();
         self.units.clear();
         self.feet.clear();
         self.selected = -1;
@@ -121,6 +127,36 @@ pub fn radius_for_range(range_m: f64) -> f64 {
     }
     let t = libm::log(range_m.min(MAX_RANGE_M) / LINEAR_RANGE_M) / libm::log(MAX_RANGE_M / LINEAR_RANGE_M);
     LINEAR_RADIUS + (1.0 - LINEAR_RADIUS) * t
+}
+
+// `radius_for_range` mirrored through the centre, so a span that reaches behind the viewer keeps the display's slope.
+fn signed_radius(range_m: f64) -> f64 {
+    if range_m < 0.0 {
+        -radius_for_range(-range_m)
+    } else {
+        radius_for_range(range_m)
+    }
+}
+
+/// The half-size on a unit radar of a body `extent_m` in radius at `range_m`: half the span the display maps its near and far
+/// sides to. True scale within the linear 5 km, smaller on the logarithmic scale beyond, so it never shrinks as the range
+/// falls; 0 for a body with no extent.
+pub fn extent_on_radar(range_m: f64, extent_m: f64) -> f64 {
+    if extent_m <= 0.0 {
+        return 0.0;
+    }
+    0.5 * (signed_radius(range_m + extent_m) - signed_radius(range_m - extent_m))
+}
+
+/// The scale of a mark whose body spans `extent_unit` of a unit radar (`extent_on_radar`), on a radar of `radius_px`, for a
+/// mark mesh `half_width` wide at scale 1: the body's real size on the display, never below `dot_radius` (every mark's size)
+/// nor past `STATION_CAP` of the radius.
+pub fn mark_scale(extent_unit: f32, radius_px: f32, dot_radius: f32, half_width: f32) -> f32 {
+    if extent_unit <= 0.0 || half_width <= 0.0 {
+        return dot_radius;
+    }
+    let grown = extent_unit * radius_px / half_width;
+    grown.min(STATION_CAP * radius_px / half_width).max(dot_radius)
 }
 
 /// `RadarModel.to_screen` on a unit radar at the origin.
@@ -141,13 +177,15 @@ fn range_between(from: Vector3, to: Vector3) -> f64 {
 }
 
 /// The columns of the contacts a plot reads: ids, World positions, broadcast reach, each one's faction as an index into
-/// `faction_relations` (how the viewer regards that faction, `RELATION_*`), and its mark (`MARK_*`).
+/// `faction_relations` (how the viewer regards that faction, `RELATION_*`), its mark (`MARK_*`) and its extent (a station's
+/// bounding radius, m; 0 for none).
 pub struct Contacts<'a> {
     pub ids: &'a [i64],
     pub positions: &'a [Vector3],
     pub reach: &'a [f64],
     pub faction_ix: &'a [i32],
     pub marks: &'a [u8],
+    pub extents: &'a [f64],
     pub faction_relations: &'a [u8],
 }
 
@@ -160,12 +198,13 @@ impl Contacts<'_> {
             && self.reach.len() == n
             && self.faction_ix.len() == n
             && self.marks.len() == n
+            && self.extents.len() == n
             && self.faction_ix.iter().all(|&k| (0..factions).contains(&k))
     }
 }
 
 /// `RadarModel.plot` without the colours: every contact within `MAX_RANGE_M` of a ship at `own_position` with attitude
-/// `own_basis`, or within its own reach (then on the rim), with its category and shape. A contact beyond `ident_range_m`
+/// `own_basis`, or within its own reach (then on the rim), with its category, shape and a station's extent. A contact beyond `ident_range_m`
 /// that does not broadcast is flagged unknown, except `known_id` (a selection the pilot has already identified). Returns
 /// false, with an empty plot, when the contact columns differ in length or a faction index is outside the relations (code
 /// review, M5-T47: a short column must not silently drop contacts).
@@ -244,7 +283,15 @@ pub fn plot(
         let relation = contacts.faction_relations[contacts.faction_ix[i] as usize];
         let category = category(unknown, contacts.marks[i], relation);
         out.categories.push(category);
-        out.shapes.push(shape(category, contacts.marks[i]));
+        let shape = shape(category, contacts.marks[i]);
+        out.shapes.push(shape);
+        // A station's rectangle grows with its real size on the display; on the rim it stays a mark.
+        let extent = if shape == SHAPE_STATION && ranges[i] <= MAX_RANGE_M {
+            extent_on_radar(ranges[i], contacts.extents[i]) as f32
+        } else {
+            0.0
+        };
+        out.extents.push(extent);
         out.units.push(to_unit(point));
         out.feet.push(to_unit(Vector3::new(point.x, point.y, 0.0)));
     }
@@ -320,21 +367,23 @@ pub struct DotBuffers<'a> {
 
 /// The multimesh buffers of a plot's marks on a screen radar of `radius_px` at `centre`, as the painter draws them: every
 /// contact's dark backing (when its buffer is sized), the plain marks in their colours and the hollow rim ones, each in its
-/// shape's buffer, without the selected contact.
+/// shape's buffer, without the selected contact. `sizes` is the backing's radius, every mark's and a station mesh's
+/// half-width; a station with an extent (`Plot::extents`, missing for none) takes `mark_scale`.
 #[allow(clippy::too_many_arguments)]
 pub fn fill_dots(
     units: &[Vector2],
     colours: &[Color],
     shapes: &[u8],
     rims: &[u8],
+    extents: &[f32],
     selected: i32,
     centre: Vector2,
     radius_px: f32,
-    sizes: (f32, f32),
+    sizes: (f32, f32, f32),
     backing_colour: Color,
     out: &mut DotBuffers,
 ) {
-    let (backing_radius, radius) = sizes;
+    let (backing_radius, radius, station_half_width) = sizes;
     let mut plain_at = [0_usize; SHAPES];
     let mut rim_at = [0_usize; SHAPES];
     let mut backing_at = 0;
@@ -357,7 +406,9 @@ pub fn fill_dots(
         };
         let from = at[s];
         if let Some(buffer) = buffers.get_mut(s).filter(|b| from + DOT_STRIDE <= b.len()) {
-            put_dot(&mut buffer[from..], p, radius, colours[i]);
+            let extent = extents.get(i).copied().unwrap_or(0.0);
+            let scale = mark_scale(extent, radius_px, radius, station_half_width);
+            put_dot(&mut buffer[from..], p, scale, colours[i]);
             at[s] += DOT_STRIDE;
         }
     }

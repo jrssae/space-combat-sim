@@ -252,6 +252,14 @@ func test_an_encounter_convoy_joins_the_run_past_the_radar_heading_for_the_stati
 	if k < 0:
 		return
 	assert_eq(contacts.marks[k], Targetable.RadarMark.CIVILIAN, "the core knows it for a civilian")
+	# The station brings its size, so its rectangle grows on the radar as the player closes in.
+	var station: Station = main.far_props.station
+	var at: int = contacts.ids.find(station.targetable.get_instance_id())
+	assert_gte(at, 0, "the station on the radar's rows")
+	if at >= 0:
+		var half: Vector3 = station.half_extent
+		assert_between(contacts.extents[at], maxf(half.x, maxf(half.y, half.z)) * 0.9, half.length() * 1.1,
+				"the station's extent is its size")
 	var colour: Color = Color.BLACK
 	# Seen from 1 km off it, inside the radar's reach.
 	var plot: RadarPlot = RadarModel.plot(contacts, 0, saturn.ship.global_position + Vector3(0.0, 0.0, 1000.0), Basis.IDENTITY,

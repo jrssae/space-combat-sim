@@ -24,6 +24,8 @@ var reach := PackedFloat64Array()
 ## Each contact's `Targetable.RadarMark` : a ship, a civilian hull (its role, not its faction, M7-T56), a navigation
 ## target or a station.
 var marks := PackedByteArray()
+## Each contact's extent, m: a station's bounding radius, so its rectangle takes its real size on the radar; 0 for the rest.
+var extents := PackedFloat64Array()
 
 
 func size() -> int:
@@ -48,6 +50,7 @@ static func gather(tree: SceneTree, own_body: Node3D, sensor_range_m: float) -> 
 	out.reach = rows[3]
 	out.marks = rows[4]  # the core knows a civilian ship (1, `RadarMark.CIVILIAN`)
 	out.faction_names.assign(sim.core.factions())
+	out.extents.resize(out.ids.size())
 	_add_marks(out)
 	_add_mines(out, own_body, sensor_range_m)
 	return out
@@ -66,6 +69,7 @@ static func from_infos(infos: Array[TargetInfo]) -> RadarContacts:
 		out.faction_ix.append(k)
 		out.reach.append(info.broadcast_range_m)
 		out.marks.append(_mark_of(info))
+		out.extents.append(info.bounding_radius if info.station else 0.0)
 	return out
 
 
@@ -82,13 +86,19 @@ static func _mark_of(info: TargetInfo) -> int:
 
 
 # The marks the core's rows do not carry (`Targetable.radar_marks`: the stations, the navigation targets, the civilian liners),
-# each found among the contacts natively: a few dozen finds over the frame's contacts.
+# each found among the contacts natively: a few dozen finds over the frame's contacts. A station brings its extent too.
 static func _add_marks(out: RadarContacts) -> void:
+	if out.extents.size() != out.ids.size():
+		out.extents.resize(out.ids.size())
 	var listed: Dictionary = Targetable.radar_marks()
 	for id: int in listed:
 		var k: int = out.ids.find(id)
-		if k >= 0:
-			out.marks[k] = listed[id]
+		if k < 0:
+			continue
+		out.marks[k] = listed[id]
+		var station := instance_from_id(id) as Targetable
+		if listed[id] == Targetable.RadarMark.STATION and station != null:
+			out.extents[k] = station.get_bounding_radius()
 
 
 # The mines of every field the ship's side may see (M10-T15, Q20): its own and its friends' always, a hostile one only within 1 km
@@ -108,3 +118,4 @@ static func _add_mines(out: RadarContacts, own_body: Node3D, sensor_range_m: flo
 	for _i: int in ids.size():
 		out.reach.append(INF)  # a mine within the radar's sight is identified: its side's colour
 		out.marks.append(Targetable.RadarMark.SHIP)
+		out.extents.append(0.0)

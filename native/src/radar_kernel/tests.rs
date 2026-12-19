@@ -21,6 +21,7 @@ fn plot_with(reach: &[f64], known_id: i64, faction_ix: &[i32], marks: &[u8]) -> 
         reach,
         faction_ix,
         marks,
+        extents: &[0.0; 3],
         faction_relations: &RELATIONS,
     };
     let mut out = Plot::default();
@@ -109,10 +110,11 @@ fn dots_of(shapes: &[u8], rims: &[u8], selected: i32, backings: bool) -> Dots {
         &colours,
         shapes,
         rims,
+        &[],
         selected,
         Vector2::new(100.0, 50.0),
         10.0,
-        (5.5, 3.0),
+        (5.5, 3.0, 2.0),
         Color::from_rgba(0.0, 0.0, 0.0, 0.8),
         &mut buffers,
     );
@@ -176,6 +178,7 @@ fn columns_of_different_lengths_plot_nothing() {
         reach: &[0.0, 0.0, 0.0],
         faction_ix: &[0, 0, 0],
         marks: &[0, 0, 0],
+        extents: &[0.0; 3],
         faction_relations: &RELATIONS,
     };
     let mut out = Plot::default();
@@ -198,6 +201,7 @@ fn a_second_plot_reuses_its_buffers_and_matches_the_first() {
         reach: &[0.0, 0.0, 0.0],
         faction_ix: &[0, 0, 0],
         marks: &[0, 0, 0],
+        extents: &[0.0; 3],
         faction_relations: &RELATIONS,
     };
     let capacity = again.scratch_keys.capacity();
@@ -207,3 +211,93 @@ fn a_second_plot_reuses_its_buffers_and_matches_the_first() {
     assert!(capacity >= 3 && again.scratch_keys.capacity() == capacity, "no new key buffer");
 }
 
+
+// The maintainer's review (M10-T128): Babylon 5 stayed a small rectangle however close the player came. A station's
+// rectangle now takes its real size on the display as the range falls, today's mark as the floor and a cap.
+const B5_EXTENT_M: f64 = 4000.0;
+const STATION_HALF_WIDTH: f32 = 6.5 / 3.0;
+const RADAR_PX: f32 = 78.0;
+const DOT_PX: f32 = 3.0;
+
+#[test]
+fn a_stations_extent_on_the_display_grows_as_the_range_falls() {
+    let ranges = [40000.0, 25000.0, 18000.0, 12000.0, 9000.0, 6000.0, 4500.0, 2000.0, 0.0];
+    let extents: Vec<f64> = ranges.iter().map(|&r| extent_on_radar(r, B5_EXTENT_M)).collect();
+    for pair in extents.windows(2) {
+        assert!(pair[1] >= pair[0] - 1e-12, "never smaller nearer: {extents:?}");
+    }
+    assert!(extents[3] > 2.0 * extents[1], "it grows between the display's edge and 12 km: {extents:?}");
+    // Inside the linear 5 km the display is to scale: 0.6 of the radius for 5 km.
+    let to_scale = B5_EXTENT_M * LINEAR_RADIUS / LINEAR_RANGE_M;
+    assert!((extents[8] - to_scale).abs() < 1e-12, "true scale on top of the station");
+    assert!((extent_on_radar(1000.0, 500.0) - 500.0 * LINEAR_RADIUS / LINEAR_RANGE_M).abs() < 1e-12);
+    assert_eq!(extent_on_radar(8000.0, 0.0), 0.0, "no extent, no size");
+}
+
+#[test]
+fn a_stations_mark_is_floored_at_todays_size_and_capped() {
+    let scale = |range_m: f64| mark_scale(extent_on_radar(range_m, B5_EXTENT_M) as f32, RADAR_PX, DOT_PX, STATION_HALF_WIDTH);
+    assert_eq!(scale(24000.0), DOT_PX, "far out it is today's rectangle");
+    assert_eq!(mark_scale(0.0, RADAR_PX, DOT_PX, STATION_HALF_WIDTH), DOT_PX, "every other mark keeps its size");
+    let cap = STATION_CAP * RADAR_PX / STATION_HALF_WIDTH;
+    assert_eq!(scale(0.0), cap, "alongside, the cap");
+    let mut last = DOT_PX;
+    let mut grew = false;
+    for k in 0..=50 {
+        let s = scale(25000.0 - 500.0 * f64::from(k));
+        assert!(s >= last && (DOT_PX..=cap).contains(&s), "between the floor and the cap, never shrinking: {s} after {last}");
+        grew |= s > DOT_PX && s < cap;
+        last = s;
+    }
+    assert!(grew, "it passes through sizes between the two");
+}
+
+#[test]
+fn the_plot_sizes_only_an_identified_station_inside_the_sensors() {
+    let ids = [1_i64, 2, 3];
+    let positions = [
+        Vector3::new(0.0, 0.0, -3000.0),
+        Vector3::new(0.0, 0.0, -6000.0),
+        Vector3::new(0.0, 0.0, -30000.0),
+    ];
+    let contacts = Contacts {
+        ids: &ids,
+        positions: &positions,
+        reach: &[0.0, 1.0e6, 1.0e6],
+        faction_ix: &[0, 0, 0],
+        marks: &[MARK_SHIP, MARK_STATION, MARK_STATION],
+        extents: &[B5_EXTENT_M, B5_EXTENT_M, B5_EXTENT_M],
+        faction_relations: &RELATIONS,
+    };
+    let mut p = Plot::default();
+    assert!(plot(&contacts, Vector3::ZERO, &Basis::IDENTITY, 0, 5000.0, 0, &mut p));
+    // Far to near: the station on the rim, the near station, the ship.
+    assert_eq!(p.order, vec![2, 1, 0]);
+    assert_eq!(p.extents[0], 0.0, "on the rim a station is a hollow mark");
+    assert!((p.extents[1] - extent_on_radar(6000.0, B5_EXTENT_M) as f32).abs() < 1e-6);
+    assert_eq!(p.extents[2], 0.0, "a ship never grows");
+}
+
+#[test]
+fn the_buffers_draw_a_station_at_its_scale() {
+    let units = [Vector2::new(0.1, 0.0), Vector2::new(0.2, 0.0)];
+    let colours = [Color::from_rgba(1.0, 1.0, 1.0, 1.0); 2];
+    let shapes = [SHAPE_STATION, SHAPE_CIRCLE];
+    let rims = [0_u8, 0];
+    let extents = [0.3_f32, 0.0];
+    let counts = dot_counts(&shapes, &rims, -1, false);
+    let mut plain: Vec<Vec<f32>> = (0..SHAPES).map(|s| vec![0.0; counts.plain[s] * DOT_STRIDE]).collect();
+    let mut rim: Vec<Vec<f32>> = (0..SHAPES).map(|_| Vec::new()).collect();
+    let mut backing = Vec::new();
+    let mut buffers = DotBuffers {
+        plain: plain.iter_mut().map(|b| b.as_mut_slice()).collect(),
+        rim: rim.iter_mut().map(|b| b.as_mut_slice()).collect(),
+        backing: &mut backing,
+    };
+    let sizes = (6.0, DOT_PX, STATION_HALF_WIDTH);
+    fill_dots(&units, &colours, &shapes, &rims, &extents, -1, Vector2::ZERO, RADAR_PX, sizes, Color::BLACK, &mut buffers);
+    let station = mark_scale(0.3, RADAR_PX, DOT_PX, STATION_HALF_WIDTH);
+    assert!(station > DOT_PX);
+    assert_eq!((plain[SHAPE_STATION as usize][0], plain[SHAPE_STATION as usize][5]), (station, station));
+    assert_eq!(plain[SHAPE_CIRCLE as usize][0], DOT_PX, "the ship keeps its size");
+}

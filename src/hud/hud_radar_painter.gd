@@ -127,7 +127,7 @@ func paint_radar(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	var i: int = plot.selected_index
 	if i >= 0:
 		var at_selected: Vector2 = to_screen * plot.point_units[i]
-		var size: float = dot_radius * RadarMarks.SELECTED_SCALE
+		var size: float = RadarModel.mark_scale(plot, i, r, dot_radius) * RadarMarks.SELECTED_SCALE
 		var place := Transform2D(0.0, Vector2(size, size), 0.0, at_selected)
 		var mesh: ArrayMesh = RadarMarks.outline_mesh(plot.shapes[i], (w * 0.6) / size) if plot.rims[i] == 1 \
 				else RadarMarks.filled_mesh(plot.shapes[i])

@@ -17,6 +17,9 @@ func _field(count: int, seed_value: int) -> Array[TargetInfo]:
 		var range_m: float = [rng.randf_range(10.0, 5000.0), rng.randf_range(5000.0, 26000.0), rng.randf_range(2.0e4, 4.0e5)][i % 3]
 		var info := TargetInfo.new(1000 + i * 7, "C%d" % i, factions[i % factions.size()], Vector3(120.0, -40.0, 300.0) + direction * range_m)
 		info.broadcast_range_m = [0.0, 0.0, 1.0e5, INF][i % 4]
+		if i % 5 == 4:  # a station now and then, its rectangle at its size
+			info.station = true
+			info.bounding_radius = 4000.0
 		infos.append(info)
 	return infos
 
@@ -88,7 +91,8 @@ func _reference_dots(plot: RadarPlot, centre: Vector2, radius_px: float, backing
 			continue
 		var c: Color = plot.colors[i]
 		var into: Array = rim if plot.rims[i] == 1 else plain
-		(into[plot.shapes[i]] as Array).append_array([dot_radius, 0.0, 0.0, p.x, 0.0, dot_radius, 0.0, p.y, c.r, c.g, c.b, c.a])
+		var size: float = RadarModel.mark_scale(plot, i, radius_px, dot_radius)
+		(into[plot.shapes[i]] as Array).append_array([size, 0.0, 0.0, p.x, 0.0, size, 0.0, p.y, c.r, c.g, c.b, c.a])
 	return [plain, rim, backing]
 
 
@@ -120,6 +124,11 @@ func test_the_native_dot_buffers_match_the_per_contact_loop() -> void:
 	for shape: int in plot.shapes:
 		shapes_seen[shape] = true
 	assert_gte(shapes_seen.size(), 3, "the field has several shapes")
+	var grown: int = 0
+	for i: int in plot.size():
+		if plot.extents[i] > 0.0 and RadarModel.mark_scale(plot, i, 131.0, 3.0) > 3.0:
+			grown += 1
+	assert_gt(grown, 0, "the field has a station drawn larger than a ship")
 	var centre := Vector2(1700.5, 880.25)
 	for backings: bool in [true, false]:
 		var got: RadarDotBuffers = RadarModel.dot_buffers(plot, centre, 131.0, 5.5, 3.0, Color(0.0, 0.0, 0.0, 0.8), backings,
@@ -179,18 +188,19 @@ func test_mismatched_columns_are_refused_not_truncated() -> void:
 	var positions := PackedVector3Array([Vector3(0, 0, -100), Vector3(0, 0, -200)])
 	var reach := PackedFloat64Array([0.0, 0.0, 0.0])
 	var marks := PackedByteArray([0, 0, 0])
+	var extents := PackedFloat64Array([0.0, 0.0, 0.0])
 	var relations := PackedByteArray([0])
 	var palette: PackedColorArray = TargetCategories.radar_palette()
-	var r: Array = native.plot(ids, positions, reach, PackedInt32Array([0, 0, 0]), marks, relations, palette, Vector3.ZERO,
+	var r: Array = native.plot(ids, positions, reach, PackedInt32Array([0, 0, 0]), marks, extents, relations, palette, Vector3.ZERO,
 			Basis.IDENTITY, 0, 5000.0, 0)
 	assert_engine_error("columns do not line up")
 	assert_eq((r[0] as PackedInt32Array).size(), 0, "nothing plotted")
 	assert_eq(int(r[9]), -1)
 	positions.append(Vector3(0, 0, -300))
-	r = native.plot(ids, positions, reach, PackedInt32Array([0, 1, 0]), marks, relations, palette, Vector3.ZERO, Basis.IDENTITY, 0,
-			5000.0, 0)
+	r = native.plot(ids, positions, reach, PackedInt32Array([0, 1, 0]), marks, extents, relations, palette, Vector3.ZERO,
+			Basis.IDENTITY, 0, 5000.0, 0)
 	assert_engine_error("faction")
 	assert_eq((r[0] as PackedInt32Array).size(), 0, "a faction outside the relations is refused too")
-	r = native.plot(ids, positions, reach, PackedInt32Array([0, 0, 0]), marks, relations, palette, Vector3.ZERO, Basis.IDENTITY, 0,
-			5000.0, 0)
+	r = native.plot(ids, positions, reach, PackedInt32Array([0, 0, 0]), marks, extents, relations, palette, Vector3.ZERO,
+			Basis.IDENTITY, 0, 5000.0, 0)
 	assert_eq((r[0] as PackedInt32Array).size(), 3, "matching columns plot every contact")
