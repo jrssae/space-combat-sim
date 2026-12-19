@@ -1,7 +1,8 @@
 extends GutTest
 ## The ship list's controls (M10-T98, Q122), through real input events on the Free flight page's list: the d-pad and arrow
 ## keys walk it, LB/RB and PageUp/PageDown jump a page, Home and End go to the ends, A or Enter chooses, B or Esc goes back
-## without a choice, the list scrolls to keep the highlight in view, and the mouse wheel scrolls and a click chooses.
+## without a choice, the list scrolls to keep the highlight in view, and the mouse wheel steps the highlight (wrapping at the
+## ends, Q177) and a click chooses.
 
 const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
 ## The frame's size: the headless window is tiny, and the list must be taller than the room it gets so it scrolls.
@@ -138,7 +139,7 @@ func test_the_list_opens_scrolled_to_the_current_ship() -> void:
 	assert_true(scroll.get_global_rect().encloses(list.button_of(&"raider_fighter").get_global_rect()), "the last ship shows")
 
 
-func test_the_mouse_wheel_scrolls_and_a_click_chooses() -> void:
+func test_the_mouse_wheel_steps_and_a_click_chooses() -> void:
 	var list: ShipListScreen = await _open_list()
 	var scroll: ScrollContainer = list.get_parent().get_parent() as ScrollContainer
 	await _send(_key(KEY_HOME))
@@ -148,10 +149,15 @@ func test_the_mouse_wheel_scrolls_and_a_click_chooses() -> void:
 	wheel.position = scroll.get_global_rect().get_center()
 	wheel.global_position = wheel.position
 	wheel.factor = 1.0
+	await _send(wheel)
+	assert_eq(_index(list), 1, "a notch down steps one ship down")
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	await _send(wheel)
+	await _send(wheel)
+	await wait_process_frames(3)
+	assert_eq(_index(list), list.model.ships().size() - 1, "up past the first is the last")
 	if scroll.get_v_scroll_bar().max_value > scroll.size.y:
-		await _send(wheel)
-		await wait_process_frames(1)
-		assert_gt(scroll.scroll_vertical, 0, "the wheel scrolls the list")
+		assert_gt(scroll.scroll_vertical, 0, "the list scrolled with it")
 	var want: StringName = list.model.ships()[1]
 	var target: Button = list.button_of(want)
 	scroll.ensure_control_visible(target)

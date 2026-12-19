@@ -1,6 +1,7 @@
 extends GutTest
 ## ShipListModel (M10-T98, Q122): the free-flight ship list grouped by faction in the ship line-up's order, each faction's
-## civilians before its military, and the highlight's steps, page jumps, ends and scroll rows.
+## civilians before its military, and the highlight's steps, page jumps, ends and scroll rows; steps wrap at the ends and a
+## page stops at an end before it wraps (Q177).
 
 const SHOWCASE: String = "res://data/scenarios/ship_showcase.json"
 ## The free-flight Starfury is the line-up's allied Starfury's hull.
@@ -32,28 +33,29 @@ func test_rows_are_a_header_per_faction_then_its_civilians_then_its_military() -
 	assert_eq(_model().ships(), [&"a_civ_1", &"a_civ_2", &"a_fighter", &"b_civ", &"b_fighter"] as Array[StringName])
 
 
-func test_the_highlight_opens_on_a_ship_and_holds_at_the_ends() -> void:
+func test_the_highlight_opens_on_a_ship_and_wraps_at_the_ends() -> void:
 	var model: ShipListModel = _model()
 	assert_eq(model.highlight_type(&"b_civ"), 3)
 	assert_eq(model.highlighted(), &"b_civ")
 	assert_eq(model.highlight_type(&"gone"), 0, "an unknown ship opens on the first")
-	assert_eq(model.move(-1), 0, "no wrap above the first")
+	assert_eq(model.move(-1), 4, "up from the first is the last")
+	assert_eq(model.move(1), 0, "down from the last is the first")
 	assert_eq(model.move(1), 1)
 	assert_eq(model.end(), 4)
-	assert_eq(model.move(1), 4, "no wrap below the last")
 	assert_eq(model.home(), 0)
 
 
-func test_page_jumps_move_a_page_of_ships_held_at_the_ends() -> void:
+func test_page_jumps_move_a_page_of_ships_stop_at_the_ends_then_wrap() -> void:
 	var model: ShipListModel = ShipListModel.from_free_flight()
 	var count: int = model.ships().size()
 	assert_eq(model.page_down(), ShipListModel.PAGE)
 	assert_eq(model.page_down(), 2 * ShipListModel.PAGE)
 	assert_eq(model.page_up(), ShipListModel.PAGE)
 	assert_eq(model.page_up(), 0)
-	assert_eq(model.page_up(), 0, "held at the first")
-	model.end()
-	assert_eq(model.page_down(), count - 1, "held at the last")
+	assert_eq(model.page_up(), count - 1, "from the first, a page wraps to the last")
+	model.highlight = count - 3
+	assert_eq(model.page_down(), count - 1, "a page stops at the last first")
+	assert_eq(model.page_down(), 0, "and wraps on the next")
 
 
 func test_the_scroll_row_takes_in_the_faction_name_for_a_factions_first_ship() -> void:

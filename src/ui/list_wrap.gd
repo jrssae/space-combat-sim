@@ -2,7 +2,8 @@ class_name ListWrap
 extends RefCounted
 ## How a highlight moves through a list (Q177): one row past the last returns to the first and one before the first to the last.
 ## A longer move (a page) stops at the end first and wraps on the next press, so a page never skips past the rows it lands
-## between. Pure; every list menu moves its highlight with it.
+## between. Every list menu moves its highlight with it: the lists the game draws itself call `move`, and the menu pages walked by
+## Godot's focus (`MenuScreen`) get the same steps through `link_focus`.
 
 
 ## The index `delta` rows from `index` in a list of `count`: wrapped at the ends as above; -1 for an empty list.
@@ -28,3 +29,20 @@ static func scroll_to(first: int, top: int, bottom: int, window: int, count: int
 	if top < out:
 		out = top
 	return clampi(out, 0, maxi(count - shown, 0))
+
+
+## Points each control's up and down focus neighbors at the rows `move` gives, so Godot's focus walk (D-pad, stick, arrow keys)
+## steps `column` (top first) with the same wrap. `alike` maps more controls to a row's index: they leave as that row does
+## (a settings page's bar of buttons is one row).
+static func link_focus(column: Array[Control], alike: Dictionary = {}) -> void:
+	var count: int = column.size()
+	for i: int in count:
+		_link(column[i], column[move(i, -1, count)], column[move(i, 1, count)])
+	for control: Control in alike:
+		var row: int = alike[control]
+		_link(control, column[move(row, -1, count)], column[move(row, 1, count)])
+
+
+static func _link(control: Control, above: Control, below: Control) -> void:
+	control.focus_neighbor_top = control.get_path_to(above)
+	control.focus_neighbor_bottom = control.get_path_to(below)
