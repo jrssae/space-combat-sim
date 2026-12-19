@@ -64,7 +64,7 @@ PAD_Y = (-0.45, 0.3)  # the pads up and down the cockpit's side
 JAW_HINGE = (BAR_X[1], 0.5 * sum(BAR_Y), GRIP_Z[1])  # a jaw's hinge (for the +x jaw; mirrored): upright, at its bar's fore end
 JAW_OPEN_DEG = 90.0  # the jaws drop open toward the nose (down, once it hangs nose down), into line outside their bars
 POST_X = ((-0.25, 0.25), (1.45, 1.85))  # the middle post and a side one (mirrored), each over a bearing on the crossbar
-FURY_POD = (5.53, 3.21, 0.77)  # the Starfury's upper pods (``cobra_bay.FURY_POD``): the tower stands inside them
+FURY_POD = (5.53, 3.21, 0.77)  # the Starfury's upper pods (``starfury_aurora_spec.FURY_POD``): the tower stands inside them
 
 
 def slot_z() -> list[float]:
