@@ -113,14 +113,18 @@ func test_the_schedule_flips_live_and_a_reader_while_the_brains_are_away_answers
 	assert_eq(int(host.early_joins()), early + 1, "from the cache this time: no early join")
 	Settings.set_value(&"sim_step", &"delayed")
 	await get_tree().physics_frame
+	# The flip's tick joins the last threaded job as any tick does: waited for when it runs late (a missed deadline, counted on
+	# a loaded machine), never skipped, so its thinks are handed over at this tick.
+	assert_gt(AiPilotDriver.thinks_native(), 0, "the flip joined the last threaded job and handed over its thinks")
 	await get_tree().physics_frame
 	assert_false(bool(host.step_off_main()), "delayed: the job runs on the main thread")
-	assert_eq(int(host.deadline_misses()), 0, "the flip joined the last job without a miss")
+	var misses: int = int(host.deadline_misses())
 	var thinks: int = 0
 	for i: int in 3:
 		await get_tree().physics_frame
 		thinks += AiPilotDriver.thinks_native()
 	assert_gt(thinks, 0, "the brains think on the delayed step")
+	assert_eq(int(host.deadline_misses()), misses, "and miss no deadline: the delayed job is done before its join")
 	Settings.set_value(&"sim_step", &"threaded")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
