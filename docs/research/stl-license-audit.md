@@ -26,7 +26,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 
 | file | hull | size | source page | author | license | redistributable | notes |
 |---|---|---|---|---|---|---|---|
-| `Brakiri_Avioki_cruiser_1000m.stl` | brakiri_avioki | capital | thing:4266853 "Brakiri Avioki v3" (title match) | Badhaircut55 | CC BY-NC-SA 4.0 [W 2025-11-06] | yes | Matched by title; README lists the link, no file name says so |
+| `Brakiri_Avioki_cruiser.stl` | brakiri_avioki | capital | thing:4266853 "Brakiri Avioki v3" (title match) | Badhaircut55 | CC BY-NC-SA 4.0 [W 2025-11-06] | yes | Matched by title. Built from the model itself since M10-T31 |
 | `Brakiri_Bokmai_transport_80m.STL` | brakiri_bokmai | civilian | thing:4289918 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes | Measured table already credited |
 | `Brakiri_Falkosi_fighter.STL` | brakiri_falkosi | fighter | none found |  | unknown | unknown |  |
 | `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | none found |  | unknown | unknown |  |
@@ -103,8 +103,8 @@ Redistributable and serving a game hull, by size class. Triangle counts and budg
 - **Civilian:** `cargo_pod_craft`, `saturn_3_freighter`, `saturn_4_transport`, `saturn_8_transport`, `saturn_4_tanker` and
   `saturn_8_tanker`, `skylark_transport`, `narn_transport`, `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle`,
   `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`, `ea_asimov`.
-- **Capital:** `brakiri_avioki` (new here: license seen on the archived page), `ea_hyperion`, `ea_nova` (both files),
-  `ea_omega` (four kit parts); `raider_strike_carrier` and `centauri_vorchan` are already on it.
+- **Capital:** `ea_hyperion`, `ea_nova` (both files), `ea_omega` (four kit parts); `raider_strike_carrier`, `centauri_vorchan` and
+  `brakiri_avioki` are already on it.
 - **Station and prop:** `jumpgate`.
 
 ## Hulls that must stay procedural

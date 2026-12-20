@@ -35,8 +35,8 @@
 # GitHub Linguist: vendored third-party addons are not "our" code
 addons/** linguist-vendored
 # Built assets are never committed: they are regenerated from tools/. The binary sources in git are the fan-made models in
-# assets/source/ (the CC0 Babylon 5 model and its textures, the CC BY-NC-SA Raider strike carrier and Vorchan STLs), under Git LFS (run
-# `git lfs install` once before cloning or pulling; docs/third-party.md).
+# assets/source/ (the CC0 Babylon 5 model and its textures, the CC BY-NC-SA Raider strike carrier, Vorchan and Avioki STLs), under Git LFS
+# (run `git lfs install` once before cloning or pulling; docs/third-party.md).
 
 # Git LFS, the source models only (after the rules above, so these win).
 assets/source/babylon5_classic/*.fbx filter=lfs diff=lfs merge=lfs -text
