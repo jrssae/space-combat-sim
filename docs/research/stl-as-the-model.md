@@ -57,6 +57,7 @@ M10-T122 swapped them once the carrier flew and docked at 293 m: it is `raider_s
   asset out of `list` while the file is an unfetched pointer (`NEEDS_SOURCE` in `tools/procgen/assets/__init__.py`); CI's `lfs-source` action fetches it.
 - **Clean-up:** `core/stl_clean.py` drops flat, repeated and back-to-back faces and thins the dense shells to the class budget;
   shells whose curve is the silhouette (the carrier's engine bell) keep the model's detail.
+  A light model has the opposite need: `core/curved_refine.py` rounds its long facets and keeps every corner (the Avioki).
 - **Layout:** keep the measure script and its table; the collision, the bays and the hardpoints are laid out on the measured
   shells, and each table entry is drawn with its own shell of the model (`parts/raider_carrier_hull.py`).
 - **Edits:** made to the triangles (a widened bay, missing faces added, a rail removed), then the harness and every gate run as
