@@ -282,7 +282,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     packed = pack_parts(parts, atlas_px, texel_m)
     mesh = packed.mesh
     buffers = rasterize(atlas_px, packed.face_uv01, mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces], packed.face_part,
-                        mesh.face_material, packed.face_chart, sharp_edges(mesh), band_edges(mesh, packed.face_part, style))
+                        mesh.face_material, packed.face_chart, sharp_edges(mesh), band_edges(mesh, packed.face_part, style),
+                        nearest=bool(style.extra.get("clean_edges")))
     dilate(buffers, GUTTER_PX)
     phases = tuple(phase_of(p.phase, style) for p in parts)
     atlas = Atlas(buffers, mesh.materials, tuple(p.name for p in parts), phases, tuple(m for p in parts for m in p.markings),

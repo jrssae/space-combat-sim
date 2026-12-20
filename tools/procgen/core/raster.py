@@ -219,6 +219,31 @@ def continued_in_plane(mesh: Mesh, candidates: np.ndarray, probe_m: float = 0.05
     return out
 
 
+def _nearest_in(at: np.ndarray, corners: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The weights of the point of a flat triangle nearest to each of the points ``at``, and how far away it is (0 inside)."""
+    a, ab, ac = corners[0], corners[1] - corners[0], corners[2] - corners[0]
+    area = ab[0] * ac[1] - ab[1] * ac[0]
+    best = np.zeros((len(at), 3))
+    away = np.full(len(at), np.inf)
+    for k in range(3):
+        p, way = corners[k], corners[(k + 1) % 3] - corners[k]
+        t = np.clip(((at - p) @ way) / max(float(way @ way), 1e-18), 0.0, 1.0)
+        off = at - p - t[:, None] * way
+        far = np.sqrt((off * off).sum(axis=1))
+        near = far < away
+        away = np.where(near, far, away)
+        weights = np.zeros((len(at), 3))
+        weights[:, k], weights[:, (k + 1) % 3] = 1.0 - t, t
+        best[near] = weights[near]
+    if abs(area) > 1e-9:
+        d = at - a
+        v, w = (d[:, 0] * ac[1] - d[:, 1] * ac[0]) / area, (ab[0] * d[:, 1] - ab[1] * d[:, 0]) / area
+        within = (v >= 0.0) & (w >= 0.0) & (v + w <= 1.0)
+        best[within] = np.column_stack([1.0 - v - w, v, w])[within]
+        away = np.where(within, 0.0, away)
+    return best, away
+
+
 def rasterize(
     size: int,
     uv01: np.ndarray,
@@ -230,10 +255,14 @@ def rasterize(
     sharp: np.ndarray,
     band_sharp: np.ndarray | None = None,
     band_reach_m: float = 4.0,
+    nearest: bool = False,
 ) -> AtlasBuffers:
     """Rasterise every triangle into the buffers (``uv01`` ``(F, 3, 2)``, u right, v down, both 0..1); ``band_sharp`` (the edges a
     crease band follows) adds ``band_distance``: each texel's distance to the nearest of its part's band edges within
-    ``band_reach_m`` (any of the part's triangles may hold that edge: a big face is split into triangles that touch none)."""
+    ``band_reach_m`` (any of the part's triangles may hold that edge: a big face is split into triangles that touch none). With
+    ``nearest`` a texel in a triangle's padding takes the triangle's nearest point, and only where no nearer triangle has it: slivers
+    otherwise smear what they touch, which shows as dots along a painted edge."""
+    outside = np.full((size, size), np.inf, dtype=np.float32) if nearest else None
     buffers = AtlasBuffers.empty(size)
     segments: dict = {}
     if band_sharp is not None:
@@ -281,6 +310,13 @@ def rasterize(
         rows, cols = np.nonzero(inside)
         py, px = ys[rows], xs[cols]
         bary = w[rows, cols]
+        if outside is not None:
+            bary, away = _nearest_in(np.stack([px + 0.5, py + 0.5], axis=1), uv[t])
+            own = away < outside[py, px]
+            if not own.any():
+                continue
+            py, px, bary = py[own], px[own], bary[own]
+            outside[py, px] = away[own]
         position = bary @ corners[t]
         normal = bary @ corner_normals[t]
         norm = np.linalg.norm(normal, axis=1, keepdims=True)
