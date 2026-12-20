@@ -66,6 +66,7 @@ def glyph_strokes(ch: str) -> tuple[tuple[tuple[float, float], ...], ...]:
 
 
 # --- markings ---------------------------------------------------------------------------------
+CELL_STRIDE = 1 << 20  # a window cell's two counts packed into one key
 FLOOD_GREY = 0.35  # the plating's albedo (linear) a flood's pool shows at its full colour
 
 
@@ -115,6 +116,23 @@ class Marking:
                                                         "pitch_m": (float(pitch_m[0]), float(pitch_m[1])),
                                                         "window_m": (float(window_m[0]), float(window_m[1])),
                                                         "strength": float(strength), "lit": float(lit)})
+
+    @staticmethod
+    def glow(part: str, colour: Vec3, strength: float, cover: Callable[[np.ndarray, np.ndarray], np.ndarray]) -> Marking:
+        """Light of any shape: ``cover(points, normals)`` says how bright each point is (0..1), so an engine's throat or a gun's bore can
+        have a hot middle and fade outwards; ``cover`` stays in the frame it was authored in. It adds light alone and leaves the paint under it as it is."""
+        return Marking("windows", part, tuple(colour), {"mode": "field", "cover": cover, "strength": float(strength), "origin": (0.0, 0.0, 0.0)})
+
+    @staticmethod
+    def window_cells(part: str, centre: Sequence[float], right: Sequence[float], up: Sequence[float], facing: Sequence[float], pitch_m: Sequence[float],
+                     window_m: Sequence[float], colour: Vec3, strength: float, cells: Sequence[tuple[int, int]],
+                     soft_m: float = 0.0) -> Marking:
+        """Single lit windows on the side facing ``facing``: one in each of the ``cells`` (how many pitches along ``right`` and along
+        ``up`` from ``centre``), so a hull can wear loose clusters with no dark windows between them. Their edges fade over ``soft_m``
+        (a texel at least)."""
+        size = 2.0 * max(1, *(abs(i) + 1 for i, _ in cells)) * float(pitch_m[0]), 2.0 * max(1, *(abs(j) + 1 for _, j in cells)) * float(pitch_m[1])
+        rows = Marking.windows(part, centre, right, up, facing, size, pitch_m, window_m, colour, strength, 1.0)
+        return Marking(rows.kind, rows.part, rows.colour, {**rows.params, "cells": tuple((int(i), int(j)) for i, j in cells), "soft_m": float(soft_m)})
 
     @staticmethod
     def window_rings(part: str, centre: Sequence[float], axis: Sequence[float], at_m: float, height_m: float, pitch_m: Sequence[float],
@@ -196,6 +214,9 @@ def text_coverage(uv_m: np.ndarray, text: str, height_m: float, stroke_m: float)
 
 def _window_cover(q: dict[str, Any], p: np.ndarray, normals: np.ndarray, soft: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
     """Where a window-rows marking paints glass (``cover``, 0..1) and where that glass glows (``glow``, 0..1), per point."""
+    if q["mode"] == "field":
+        return np.zeros(len(p)), np.clip(np.asarray(q["cover"](p - np.asarray(q["origin"]), normals), dtype=float), 0.0, 1.0)
+    soft = max(soft, q.get("soft_m", 0.0))
     d = p - np.asarray(q["centre"], dtype=float)
     if q["mode"] == "ring":
         axis = np.asarray(q["axis"], dtype=float)
@@ -220,6 +241,9 @@ def _window_cover(q: dict[str, Any], p: np.ndarray, normals: np.ndarray, soft: f
     fa, fb = a - (i + 0.5) * pitch[0], b - (j + 0.5) * pitch[1]
     inside = np.clip((0.5 * window[0] - np.abs(fa)) / soft + 0.5, 0.0, 1.0) * np.clip((0.5 * window[1] - np.abs(fb)) / soft + 0.5, 0.0, 1.0)
     cover = inside * face * region
+    if "cells" in q:
+        own = np.array([a * CELL_STRIDE + b for a, b in q["cells"]], dtype=np.int64)
+        cover = cover * np.isin(i.astype(np.int64) * CELL_STRIDE + j.astype(np.int64), own)
     seeds = np.full(len(p), seed, dtype=np.int64)
     lit = _hash01(i.astype(np.int64), j.astype(np.int64), seeds + 71) < q["lit"]
     return cover, cover * lit

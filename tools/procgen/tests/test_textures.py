@@ -7,10 +7,12 @@ import unittest
 import numpy as np
 
 from tools.procgen.core import geometry as g
+from tools.procgen.core.markings import _window_cover
 from tools.procgen.core.raster import rasterize, sharp_edges
 from tools.procgen.core.color import linear_to_srgb
 from tools.procgen.core.textures import (
     Marking,
+    _fill_outward,
     bake_maps,
     decode_normal,
     glyph_strokes,
@@ -285,6 +287,56 @@ class WeatheringTests(unittest.TestCase):
     def test_the_paint_is_matte(self) -> None:
         orm = self.maps["orm"][self.atlas.buffers.mask]
         self.assertGreater(float(orm[:, 1].mean()), 0.8 * 255.0)
+
+
+class CleanEdgeTests(unittest.TestCase):
+    """The ``clean_edges`` style key: every texel beside a chart takes its nearest face's paint."""
+
+    def test_a_sliver_smears_none_of_the_texels_it_touches(self) -> None:
+        corners = np.array([[[0.0, 0.0, 0.0], [8.0, 0.0, 0.0], [8.0, 8.0, 0.0]], [[0.0, 0.0, 0.0], [8.0, 0.0, 0.0], [4.0, -0.05, 0.0]]])
+        uv = (corners[..., :2] + 4.0) / 16.0
+        flat = np.zeros_like(corners) + (0.0, 0.0, 1.0)
+        none = np.zeros(2, dtype=int)
+        out = rasterize(16, uv, corners, flat, none, none, none, np.zeros((2, 3), dtype=bool), nearest=True)
+        ys, xs = np.nonzero(out.mask)
+        place = np.column_stack([xs + 0.5, ys + 0.5]) - 4.0
+        off = np.linalg.norm(out.position[ys, xs, :2] - place, axis=1)
+        within = (place[:, 1] > 0.0) & (place[:, 0] < 8.0) & (place[:, 1] < place[:, 0])
+        self.assertGreater(int(within.sum()), 20)
+        self.assertLess(float(off[within].max()), 1e-6)  # the big face keeps its own texels
+        beside = (place[:, 1] > -0.6) & (place[:, 1] < 0.0) & (place[:, 0] > 0.5) & (place[:, 0] < 7.5)
+        self.assertLess(float(off[beside].max()), 0.6)  # and the padding takes the nearest point, never one along the sliver
+
+    def test_an_empty_texel_takes_the_paint_near_it_and_not_the_mean(self) -> None:
+        image = np.full((16, 16, 3), 128, dtype=np.uint8)
+        filled = np.zeros((16, 16), dtype=bool)
+        image[:4, :4], filled[:4, :4] = (200, 0, 0), True
+        image[12:, 12:], filled[12:, 12:] = (0, 0, 200), True
+        kept = image[filled].copy()
+        _fill_outward(image, filled)
+        np.testing.assert_array_equal(image[filled], kept)
+        self.assertEqual(image[5, 5].tolist(), [200, 0, 0])
+        self.assertEqual(image[10, 10].tolist(), [0, 0, 200])
+
+
+class LightMarkingTests(unittest.TestCase):
+    """Light of any shape, and single lit windows."""
+
+    def test_a_glow_gives_light_alone_by_its_own_cover(self) -> None:
+        glow = Marking.glow("hull", (1.0, 0.5, 0.0), 4.0, lambda p, n: p[:, 0])
+        points = np.array([[0.25, 0.0, 0.0], [0.5, 9.0, 0.0], [3.0, 0.0, 0.0]])
+        cover, light = _window_cover(glow.params, points, np.zeros_like(points), 0.01, 7)
+        np.testing.assert_array_equal(cover, 0.0, "the paint stays as it is")
+        np.testing.assert_array_equal(light, (0.25, 0.5, 1.0))
+
+    def test_only_the_named_cells_hold_a_window_and_all_of_them_are_lit(self) -> None:
+        cells = ((0, 0), (2, 1), (-3, -2))
+        panes = Marking.window_cells("hull", (0.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (10.0, 8.0), (4.0, 3.0), (1.0, 1.0, 1.0), 2.0, cells)
+        at = [(i, j) for i in range(-4, 5) for j in range(-3, 4)]
+        middles = np.array([[0.0, (j + 0.5) * 8.0, (i + 0.5) * 10.0] for i, j in at])
+        cover, light = _window_cover(panes.params, middles, np.tile((1.0, 0.0, 0.0), (len(at), 1)), 0.01, 7)
+        self.assertEqual({c for c, on in zip(at, cover > 0.5, strict=True) if on}, set(cells))
+        np.testing.assert_array_equal(light, cover)
 
 
 if __name__ == "__main__":

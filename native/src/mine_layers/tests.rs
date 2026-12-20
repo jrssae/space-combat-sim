@@ -67,6 +67,7 @@ fn layer(kind: u8) -> Layer {
         cone_cos: 60.0_f64.to_radians().cos(),
         drop_mps: 20.0,
         clearance_m: 10.0,
+        blast_scale: 1.0,
         next_at: 0.0,
         search_at: 0.0,
     }

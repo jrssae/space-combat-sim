@@ -9,8 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..core.context import AssetOutputs, BuildContext
-from . import app_icon, asteroids, babylon5_station_ref, brakiri_bokmai, capital_hulls, capital_test_cruiser
-from . import cargo_pod_craft, centauri_brezebel, centauri_sentri, centauri_shuttle, drazi_sky_serpent
+from . import app_icon, asteroids, babylon5_station_ref, brakiri_avioki, brakiri_bokmai, capital_hulls, capital_test_cruiser
+from . import cargo_pod_craft, centauri_brezebel, centauri_sentri, centauri_shuttle, centauri_vorchan, drazi_sky_serpent
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
 from . import grid_interceptor_battery, jumpgate, planet, saturn_family, skylark_transport
@@ -22,6 +22,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "app_icon": app_icon.build,
     "asteroids": asteroids.build,
     "babylon5_station_ref": babylon5_station_ref.build,
+    "brakiri_avioki": brakiri_avioki.build,
     "brakiri_bokmai": brakiri_bokmai.build,
     "capital_hulls": capital_hulls.build,
     "capital_test_cruiser": capital_test_cruiser.build,
@@ -29,6 +30,8 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "centauri_brezebel": centauri_brezebel.build,
     "centauri_sentri": centauri_sentri.build,
     "centauri_shuttle": centauri_shuttle.build,
+    "centauri_vorchan": centauri_vorchan.build,
+    "centauri_vorchan_ii": centauri_vorchan.build_ii,
     "drazi_sky_serpent": drazi_sky_serpent.build,
     "ea_atmo_shuttle": ea_shuttles.build_atmo,
     "ea_construction_tender": ea_work_ships.build_tender,
@@ -70,6 +73,9 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
 # empty string: it is not). ``list`` and ``build all`` leave such an asset out and say so; building it by name still tries.
 NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "babylon5_station_ref": babylon5_station_ref.missing,
+    "brakiri_avioki": brakiri_avioki.missing,
+    "centauri_vorchan": centauri_vorchan.missing,
+    "centauri_vorchan_ii": centauri_vorchan.missing,
     "raider_strike_carrier": raider_strike_carrier.missing,
 }
 
@@ -87,7 +93,8 @@ BUILD_ALONE: frozenset[str] = frozenset({"ea_asimov", "ea_hyperion", "ea_nova", 
 # Each heavy asset's measured peak memory in MB (M10-T21: one build alone, /usr/bin/time, 4 096 px atlases), so ``--jobs`` only
 # starts builds that fit the memory left: CI's 16 GB runner was killed running two 6 GB bakes beside each other.
 PEAK_MB: dict[str, int] = {
-    "babylon5_station_ref": 3000, "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 6600, "ea_omega": 6200, "ea_panama": 6500,
+    "babylon5_station_ref": 3000, "brakiri_avioki": 4900, "centauri_vorchan": 5400, "centauri_vorchan_ii": 5400,
+    "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 6600, "ea_omega": 6200, "ea_panama": 6500,
     "raider_strike_carrier": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
     "ea_thunderbolt": 2200, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,
     "skylark_transport": 1800, "ea_construction_tender": 1700, "saturn_4_tanker": 1700, "saturn_8_tanker": 1700,

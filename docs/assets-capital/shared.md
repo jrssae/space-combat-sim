@@ -83,7 +83,7 @@ tools/procgen/assets/capital_test_cruiser.py   the test hull: one of every part,
   hull reads from 50 m. A hull too big for one atlas takes a bigger one within its class's budget.
 - **Skins** (`styles/capital.py`): `PanelMosaic` by default; `HexGrid` for the Minbari and the Interstellar Alliance (Q45:
   `core/seams.Hexes` on the atlas and a hexagonal tile); `Seamless` for the Shadows and Vorlons (Q46: no seams, no tile).
-  `CapitalStyle.surface` adds keys to every opaque surface entry: the sheen layer's numbers go there ("Sheen layer" below). `manifest.skin`
+  `CapitalStyle.surface` adds keys to every opaque surface entry: `sheen` ("Sheen layer" below), `coat` (its `share` of the clear coat, its `roughness`). `manifest.skin`
   names the skin.
 - **Seam finish** (Q69, T73): every new hull wears the Hyperion's. Its style's grooves are baked 0.22 as deep and 0.6 as wide
   as drawn, its seam lines 0.89 dark (`Style.seam_depth`, `seam_width`, `panel_line_darkness`, the defaults); its skin's
@@ -361,20 +361,20 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `ea_hyperion` | T22 | Hyperion heavy cruiser | **1 025.39** | TE 1.2; TBP (beam 286.5); WPL | 245 (B5W) | y/x/z | 249 x 267 | yes | own (TBP: jump engine) | capital | **Launches 6 Starfuries and 2 shuttles** (TBP, WPL; Q49) |
 | `ea_nova` | T23 | Nova dreadnought | **1 502.1** | TE 1.2 (labelled "EA Gunboat"); TBP; SotG | | y/x/z | 210 x 446 | yes | own | capital | TE names it a gunboat; TBP and SotG give the figure to the Nova |
 | `ea_warlock` | T24 | Warlock destroyer | **1 992.4** | TE 1.0, 1.2 | | y/x/z | 575 x 349 | yes | own | capital | |
-| `narn_gquan` | T25 | G'Quan heavy cruiser | **1 400** (Q67) | none canon | 450 (B5W); 1 000 (the STL is modelled exactly 1 000 units long); "over 1 km" (unsourced) | y/x/z | 943 x 206 | yes | own (TBP: jump yes) | capital | **No published length.** B5W sizes it with the Primus (450 against 455 m); at the Primus's 1 586 m that is about 1 500 to 1 600 m. Launches 6 to 12 Frazi (B5W, Traveller) |
-| `centauri_vorchan` | T26 | Vorchan warship | **360** | ITF (360 long, 475 beam, 305 draught) | | x/y/z | 465 x 300 | yes | gate (Q22: a small cruiser; TBP says it jumps) | capital | ITF's three dimensions match the STL within 3 %; the beam is wider than the length (two crossed crescents) |
-| `centauri_primus` | T27 | Primus battlecruiser | **1 586** | ITF (1 586 x 1 023 x 455); FN | 455 (B5W) | y/x/z | 888 x 284 | yes | own | capital | ITF's beam and draught are 15 % and 60 % bigger than the STL's; the STL is flatter. **Launches none**: no fighter bays (OG; Q49). The mass-driver STL has the same box, so the driver sits inside the envelope |
+| `narn_gquan` | T25 | G'Quan heavy cruiser | **1 200** (Q188) | none canon | 450 (B5W); 1 000 (the STL is modelled exactly 1 000 units long); "over 1 km" (unsourced) | y/x/z | 943 x 206 | yes | own (TBP: jump yes) | capital | **No published length.** Launches 6 to 12 Frazi (B5W, Traveller) |
+| `centauri_vorchan` | T26 | Vorchan warship | **304** (Q185) | ITF (360 long, 475 beam, 305 draught) | | x/y/z | 392 x 254 | yes | gate (Q22) | capital | ITF's proportions match the STL's within 3 %; the beam is wider than the length (two crossed crescents) |
+| `centauri_primus` | T27 | Primus battlecruiser | **1 670** (Q188) | ITF (1 586 x 1 023 x 455); FN | 455 (B5W) | y/x/z | 888 x 284 | yes | own | capital | ITF's beam and draught are 15 % and 60 % bigger than the STL's; the STL is flatter. **Launches none**: no fighter bays (OG; Q49). The mass-driver STL has the same box, so the driver sits inside the envelope |
 | `minbari_sharlin` | T28 | Sharlin warcruiser | **1 600** | TBP; WPL (Mongoose, after Brandon Bray: 1 600 long, about 1 900 tall) | | x/y/z | 557 x 1 952 | rolled | own | capital | Taller than long: the STL's height-to-length (1.22) matches the 1 900/1 600 quote. Passes the mouth only on its side; it opens its own points anyway |
-| `drazi_sunhawk` | T29 | Sunhawk | **197** | ITF and SotG (197 x 135 x 49) | 350 (FN; WPL, mass 280 kt): wrong (Q49) | x/y/z | 142 x 45 | yes | gate (no Drazi jump engine; SotG lists no hyperdrive) | capital | ITF's proportions match the STL (1 : 0.69 : 0.25 against 1 : 0.72 : 0.23). Can carry one Sky Serpent on a dorsal cradle (TBP, WPL) |
+| `drazi_sunhawk` | T29 | Sunhawk | **350** (Q188) | ITF and SotG (197 x 135 x 49) | 350 (FN; WPL, mass 280 kt) | x/y/z | 142 x 45 | yes | gate (no Drazi jump engine; SotG lists no hyperdrive) | capital | ITF's proportions match the STL (1 : 0.69 : 0.25 against 1 : 0.72 : 0.23). Can carry one Sky Serpent on a dorsal cradle (TBP, WPL) |
 | `drazi_stormfalcon` | T30 | Stormfalcon | **820** | SotG (est.); FN | | x/y/z | 706 x 200 | yes | own (SotG hyperdrive) | capital | SotG complement: 12 Star Snake light fighters, 1 Sky Serpent, 2 shuttles |
-| `brakiri_avioki` | T31 | Avioki cruiser | **1 000** (Q67) | SotG; TBP ("over a kilometre") | | x/y/z | 711 x 1 338 | yes | own (SotG, TBP) | capital | The STL's blade wing is taller (826 units) than the hull is long (632). **Launches none**: SotG lists 2 assault shuttles (Q49) |
+| `brakiri_avioki` | T31 | Avioki cruiser | **1 000** (Q67) | SotG; TBP ("over a kilometre") | | x/y/z | 694 x 1 306 | yes | own (SotG, TBP) | capital | Taller (the fins) than long. **Launches none**: SotG lists 2 assault shuttles (Q49) |
 | `vree_xill` | T32 | Xill | **500** (Q67) | SotG (est.) | 500 (a hidden, unsourced TBP note) | x (diameter)/y/z | 350 x 97 | yes | gate (Q22) | capital | OG: jump engine, 15 antimatter cannons, 1 500 troops |
-| `isa_whitestar` | T33 | White Star | **266** (Q67) | TE 1.0, 1.3; TBP; WPL | | x/y/z | 222 x 78 | yes | own (its signature) | capital | Opening its own points is canon and iconic; an exception to Q22's "small ships use gates" |
+| `isa_whitestar` | T33 | White Star | **268** (Q188) | TE 1.0, 1.3; TBP; WPL | | x/y/z | 222 x 78 | yes | own (its signature) | capital | Opening its own points is canon and iconic; an exception to Q22's "small ships use gates" |
 | `isa_victory` | T34 | Victory destroyer | **2 990** (Q67) | episode dialogue ("a mile and a quarter", per WPL); Q49 | 2 990.31 (TE 1.0, as *Excalibur*; TBP; SotG): too big for a gate | x/y/z | 1 324 x 1 107 | yes | own (a destroyer) | capital | |
 | `shadow_battlecrab` | T35 | Shadow battlecrab | **1 500** (the leg span, Q49) | SotG ("Shadow cruiser") | 1 000 (merzo.net chart); 1 to 2 km (h2g2); TBP: "variable" | span x / run y / z | run 641, height 310 | yes | shimmer (Q44) | capital + organic (T06) | The span is the STL's largest extent (148 units); the body's run is 63. Fighters: 6 (B5W) to 36 (SotG, Traveller) |
 | `vorlon_destroyer` | T36 | Vorlon destroyer (Q49) | **131** | FN; TBP (the Vorlon transport, the same shape) | 925 (SotG "Vorlon Destroyer") | y/x/z (round) | 20 x 20 (body only) | yes | own | capital + organic | **Show images: the folder `references/show/m10/vorlon_heavy_cruiser/`** (named before Q49). Petals from its two petal STLs (stage 2). No source lists fighters |
 | `drakh_carrier` | T37 | Drakh carrier | **7 000** (Q67; own jump points) | TE 1.0 (the Drakh cruiser, "essentially identical" in shape, TBP) | 14 000 (MD); "much larger than a cruiser" (TBP) | y/x/z | 1 021 x 504 | yes | **gate** (canon: no jump engine; it ran for a gate in "Lines of Communication") | capital | MD complement: 10 heavy or 40 light raiders, 40 shuttles |
-| `drazi_firehawk` | T59 | Firehawk | **197** (Q49) | the Sunhawk's length: the STL is the Sunhawk's hull | 270 (SotG, est.); 350 (FN): wrong | x/y/z | 142 x 44 | yes | gate (Q22) | capital | SotG's Drazi "Firehawk Advanced Cruiser", a Mongoose design (not seen in the show) carrying a solar cannon. **Launches none** (Q49). Its STL has the Sunhawk's box to 1 % (the same hull, other weapons) |
+| `drazi_firehawk` | T59 | Firehawk | **350** (Q188) | the Sunhawk's length: the STL is the Sunhawk's hull | 270 (SotG, est.); 350 (FN) | x/y/z | 142 x 44 | yes | gate (Q22) | capital | SotG's Drazi "Firehawk Advanced Cruiser", a Mongoose design (not seen in the show) carrying a solar cannon. **Launches none** (Q49). Its STL has the Sunhawk's box to 1 % (the same hull, other weapons) |
 | `vorlon_heavy_cruiser` | T60 | Vorlon heavy cruiser (Q49) | **1 528** | FN; ITF gave the heavy cruiser 1 330 | "over 1 300" (a B5 game, per WPL and TBP, for a "Star Dreadnought") | y/x/z | 461 x 302 | yes (ellipse 0.08) | own | capital + organic | The file says "Dreadnought"; it is the heavy cruiser (Q49). **Show images: the folder `references/show/m10/vorlon_dreadnought/`**, plus `vorlon_heavy_cruiser/Pasted image.png`. B5W: 6 Vorlon fighters, 2 shuttles |
 
 ### Fighters
@@ -386,10 +386,10 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `minbari_nial` | T39 | Nial | **22.23** | TE 1.1 ("Minbari Fighter"); TBP | | y/x/z | 7.7 x 7.9 | **"Liara"**: no such craft on TBP or the web (the nearest name is the *Liandra*, a 160 m Ranger ship); the file's three-armed fighter is the Nial |
 | `drazi_sky_serpent` | T39 | Sky Serpent | **19.12** | TE 1.1 ("Drazi Fighter"); TBP; FN (19 m) | 15.3 (ITF); 30 (SotG, a two-seat variant) | y/x/z | 13.1 x 4.7 | |
 | `brakiri_falkosi` | T40 | Falkosi | **15** | SotG (est.) | | y/x/z | 12.1 x 8.7 | The only figure |
-| `drakh_fighter` | T40 | Drakh fighter | **215** (Q67; multi-crew, capital framework) | MD ("light raider", est.) | 76.2 (MD "heavy raider") | y/x/z | 9.1 x 8.6 | |
-| `shadow_fighter` | T41 | Shadow fighter | **15.3** | ITF (via TBP); SotG | | x/y/z | 10.9 x 6.3 | |
-| `shadow_scout` | T41 | Shadow scout | **356** (Q67) | FN | 350 (SotG) | x/y/z | 168 x 120 | A small capital ship: **capital framework with the battlecrab's organic parts** (Q49). Shimmers (Q44) |
-| `vorlon_fighter` | T42 | Vorlon light fighter | **21.92** | TE 1.1; TBP | 25.5 (a B5 game, per WPL; SotG) | y/x/z | 15.9 x 15.9 (petals open) | TBP: Vorlon fighters seem to jump on their own (for T04) |
+| `drakh_fighter` | T40 | Drakh fighter | **200** (Q188; multi-crew, capital framework) | MD ("light raider", est.) | 76.2 (MD "heavy raider") | y/x/z | 9.1 x 8.6 | |
+| `shadow_fighter` | T41 | Shadow fighter | **40** (Q188) | ITF (via TBP); SotG | | x/y/z | 10.9 x 6.3 | |
+| `shadow_scout` | T41 | Shadow scout | **200** (Q188) | FN | 350 (SotG) | x/y/z | 168 x 120 | A small capital ship: **capital framework with the battlecrab's organic parts** (Q49). Shimmers (Q44) |
+| `vorlon_fighter` | T42 | Vorlon light fighter | **36** (Q188) | TE 1.1; TBP | 25.5 (a B5 game, per WPL; SotG) | y/x/z | 15.9 x 15.9 (petals open) | TBP: Vorlon fighters seem to jump on their own (for T04) |
 | `ea_thunderbolt` | T50 | Thunderbolt | **16.24** | TE 1.1 | 15.3 (TBP, SotG) | turned 42 degrees about file z, then 168 x 228 x 89 units | 22.0 x 8.6 (if the shorter in-plane extent is the length) | **The STL is not axis-aligned**: `refview --turn z=42` squares it up (M10-T50) |
 
 All fighters: the fighter pipeline (the Starfury's); none opens a jump point (Q22).
@@ -445,13 +445,13 @@ is the approved length unless noted.
 | `ea_nova` | `EA_Nova_Dreadnought_(with_guns).stl` | `-x +z +y` | the older `EA Nova class destroyer.STL` has no guns |
 | `ea_warlock` | `EA-Warlock_destroyer_1992m.stl` | `+x +z -y` | |
 | `narn_gquan` | `Narn Gquon battlecruiser 1400m.stl` | `-x +z +y` | |
-| `centauri_vorchan` | `Centauri Vorchan Cruiser 360m.stl` | `+y +z +x` | |
+| `centauri_vorchan` | `Centauri Vorchan Cruiser 304m.stl` | `+y +z +x` | |
 | `centauri_primus` | `Centauri_Primus_1586m.stl` | `-x +z +y` | bow at the twin barrels |
 | `centauri_primus` (mass driver) | `Centauri_Primus_w_mass_driver.stl` | `+y +z +x` | the driver: ventral, 16 to 46 %, 253 m across its mounts, to y -115 |
 | `minbari_sharlin` | `Minbari_Sharlin_cruiser_1600m.stl` | `+y +z +x` | |
 | `drazi_sunhawk`, `drazi_firehawk` | `Drazi_Sunhawk_crusier_350m.stl`, `Drazi_Firehawk_350m.stl` | `+y +z +x` | one hull; the Firehawk's aft bulb is windowed |
 | `drazi_stormfalcon` | `Drazi_Stormfalcon_cruiser_820m.stl` | `+y +z +x` | |
-| `brakiri_avioki` | `Brakiri_Avioki_cruiser_1000m.stl` | `+y +z +x` | |
+| `brakiri_avioki` | `Brakiri_Avioki_cruiser.stl` | `+y +z +x` | |
 | `vree_xill` | `Vree_Xill_cruiser_500m.stl` | `+y +z +x` | a saucer: the bow is chosen |
 | `isa_whitestar` | `ISA Whitestar 266m.stl` | `+y +z +x` | bow at the single point |
 | `isa_victory` | `ISA Destroyer  2990m.stl` | `+y +z +x` | |
@@ -553,7 +553,7 @@ The numbers are in `loadouts.json` under `weapons`.
 |---|---|
 | EA | `ea_sweep_beam` (beam_sustained): the Omega's particle beams (TBP: laser batteries), sweeping, drawn red (Q76). `ea_particle_cannon` (beam_pulsed): phased particle cannon, the Hyperion's, drawn red (Q76; the bolts stay orange); `_heavy` 150 dmg, bow +/-10 deg (the Warlock's particle beam cannons). `ea_particle_array` (2 x 50): the Explorer's twin particle beam arrays. `ea_plasma_heavy` (bolt_heavy): heavy plasma pulse cannon. `ea_plasma_medium` (bolt_medium, 18): medium plasma or twin plasma cannon. `ea_pulse_cannon_fixed` (bolt_fixed, 2 barrels x 3-shot bursts of 12 / 3 s, 24 dps, no traverse): the Nova's fixed pulse cannon pods (Q71, Q76: 80 % of an Omega mount). `ea_pulse_cannon_swivel` (bolt_medium, 2 x 3 x 9 / 3 s, 18 dps): its two hangar pods on swivel rings (M10-T14; Q76: 75 % of a fixed pod), their mounts the fixed pods' 2 000 points. `ea_pulse_medium` (bolt_medium, 3 x 30 / 3 s, 30 dps): the Omega's pulse cannon (Q76). `ea_pulse_advanced` (3 x 33 / 3 s): the Warlock's (Q76). `ea_pulse_explorer` (3 x 6 / 3 s, its old 6 dps): the Explorer's (Q54's cut kept). `ea_pulse_light` (bolt_light): pulse discharge cannon. `ea_railgun` (bolt_medium 20, 3 s, 4 000 m/s, kinetic). `ea_missile`, `ea_torpedo` (tubes and silos), `ea_interceptor` (4 barrels, 0.25 s), `ea_interceptor_pod` (2 barrels, 0.5 s: the Nova's swivelling pods, Q71, Q81), `ea_mine` (scenario only) |
 | Narn | `narn_heavy_laser` (beam_sustained 117 dps, 4 s on, 12 s, fore arc), `narn_twin_particle` (bolt_medium 2 x 8), `narn_light_pulse`, `narn_energy_mine`, `narn_mine` |
-| Centauri | `centauri_plasma_accelerator` (bolt_fixed, 2 barrels), `centauri_battle_laser` (Primus heavy X-ray laser; beam_sustained 67 dps, 3 s on, 10 s), `centauri_ion_cannon` (bolt_medium 2 x 8 / 1.8 s; not kinetic), `centauri_light_particle` (bolt_light 2 x 6), `centauri_missile`, `centauri_guided_mine`, `centauri_mine` |
+| Centauri | `centauri_plasma_accelerator` (bolt_fixed, 2 x 4 x 100 / 6 s), `centauri_battle_laser` (Primus heavy X-ray laser; beam_sustained 67 dps, 3 s on, 10 s), `centauri_ion_cannon` (bolt_medium 2 x 8 / 1.8 s; not kinetic), `centauri_light_particle` (bolt_light 2 x 6), `centauri_missile`, `centauri_guided_mine`, `centauri_mine` |
 | Minbari | `minbari_neutron_cannon` (beam_pulsed 150, 9 km), `minbari_fusion_cannon` (bolt_medium 8 / 1.4 s, 2 500 m/s, 40 deg/s), `minbari_em_pulse` (beam_pulsed 50, mounts only; T04 may change it) |
 | Drazi | `drazi_particle_beam` (beam_pulsed 80, nose +/-15 deg), `drazi_plasma_medium` (13), `drazi_heavy_particle` (2 x 35 / 8 s), `drazi_solar_cannon` (beam_sustained 150 dps, 3 s on, 25 s, bow +/-5 deg), `drazi_missile`, `drazi_interceptor` (half rate), `drazi_mine` |
 | Brakiri | Pulse lasers and interceptor lasers only (Q56, no push beams): `brakiri_pulse_laser_heavy` (bolt_heavy 3 x 41 / 10 s, fore 90 deg; takes the graviton beams' 49 dps), `brakiri_pulse_laser` (bolt_medium 4 / 0.6 s; was the graviton pulsar), `brakiri_interceptor`, `brakiri_mine` |
@@ -575,7 +575,7 @@ excluding interceptors.
 | Nova T23 | dreadnought | 36 000 | 12 pulse_cannon_fixed (8 F, 4 A; Q71, no beams), 2 pulse_cannon_swivel (the hangar pods, M10-T14) | 4 pods | 24 Starfuries | | 210 |
 | Warlock T24 | dreadnought | 45 000 | 2 particle_cannon_heavy X; 12 torpedo silos (salvos of 4); 8 plasma_medium T; 6 railgun T; 6 pulse_light T | 8 | 12 Starfuries (Thunderbolts after M11) | | 254 |
 | G'Quan T25 | capital | 30 000 | 2 heavy_laser F; 2 twin_particle T; 6 light_pulse T; 2 energy_mine F | | 12 Frazi | energy | 134 |
-| Vorchan T26 | cruiser | 7 000 | 2 plasma_accelerator X; 4 light_particle T; 2 missile; 1 guided_mine | | | guided | 108 |
+| Vorchan, II T26 | cruiser | 7 000, 12 600 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; 1 guided_mine; the II's 1.8 x | | | guided | 313, 563 |
 | Primus T27 | capital | 30 000 | 4 battle_laser F/B; 4 ion_cannon T; 4 light_particle T | | | | 138 |
 | Sharlin T28 | capital | 58 000 | 6 neutron_cannon F/B; 12 fusion_cannon T; 1 em_pulse X | | 15 Nial | | 187 |
 | Sunhawk T29 | cruiser | 4 000 | 1 particle_beam X; 4 plasma_medium F; 2 missile | | | | 43 |
@@ -633,7 +633,7 @@ square law (N ships even with M Omegas when N = M / sqrt(power)), the form T16 w
 | EA Explorer | 0.38 | 28 | 0.3 | 2 ~ 1 Omega (mostly hull) |
 | EA Hyperion | 0.71 | 65 | 0.2 | 2 to 3 ~ 1 Omega |
 
-Unchanged: Omega 1.0, Nova 1.35, Primus 0.74, Stormfalcon 0.33, Avioki 0.30, Vorchan 0.13, Xill 0.12, Sunhawk and Firehawk
+Unchanged: Omega 1.0, Nova 1.35, Primus 0.74, Stormfalcon 0.33, Avioki 0.30, Vorchan 0.13 (now 0.39), Xill 0.12, Sunhawk and Firehawk
 0.03 (6 ~ 1 Omega). Launched fighters are not in the power figure.
 
 ### Sections, mounts and blasts
@@ -686,23 +686,23 @@ The capital rows were scaled to the new hull points (x0.3) to keep the draft's p
 |---|---|---|---|---|
 | `mine_prox` | scenario and mission minefields, every faction but the ancients (the Omega's mines too) | static row (§17.16), M7-T64's touch, shot and chain rules | 60 m from the hull's surface, hostile only | hostile within 1 000 m; own and friendly always |
 | `mine_energy` | G'Quan, 2 launchers, 1 a 20 s each, at capitals 4 to 12 km away | flies at 900 m/s to the lead point, arms there, goes off on a hostile capital within 200 m or 5 s after arriving | 200 m, capitals only | as a missile while flying |
-| `mine_guided` | Vorchan, while a hostile is astern within 3 km: 4 every 30 s, at most 12 in play | dormant for 60 s, homes at 150 m/s on a hostile within 800 m | 30 m | hostile within 1 000 m |
+| `mine_guided` | Vorchans, while a hostile is astern within 3 km: 4 every 30 s, at most 12 in play | dormant for 60 s, homes at 150 m/s on a hostile within 800 m | 30 m | hostile within 1 000 m |
 
-As built (M10-T15, `docs/architecture.md` 22.9): the numbers above are `data/capitals/mines.json`; an energy mine stops 100 m short of its target's surface; a mine in flight is a bolt row the interceptors shoot down (three pulses for an energy mine); a hostile mine shows on the radar within 1 km, its own side's always; nothing in a hull lays them until the G'Quan (T25) and the Vorchan (T26).
+As built (M10-T15, `docs/architecture.md` 22.9): the numbers above are `data/capitals/mines.json`; an energy mine stops 100 m short of its target's surface; a mine in flight is a bolt row the interceptors shoot down (three pulses for an energy mine); a hostile mine shows on the radar within 1 km, its own side's always.
 
 ### Jump points (Q22, Q49)
 
-Unchanged from Q49's list:
-- **Own point:** Omega, Hyperion, Nova, Warlock, G'Quan, Primus, Sharlin, Stormfalcon, Avioki, White Star, Victory, both
+From Q49's list:
+- **Own point:** Omega, Hyperion, Warlock, Vorchan II, G'Quan, Primus, Sharlin, Stormfalcon, Avioki, White Star, Victory, both
   Vorlons (subject to T04) and the Explorer.
-- **Gate or another ship's point:** Vorchan, Sunhawk, Firehawk, Xill, the Drakh carrier and every civilian.
+- **Gate or another ship's point:** Nova (Q171), Vorchan, Sunhawk, Firehawk, Xill, the Drakh carrier and every civilian.
 - **Shimmer:** the battlecrab and the Shadow scout.
 - **Never:** fighters.
 
 Recharge by `capitals.json` category:
-- cruiser 60 s: the White Star, the Vorlon destroyer;
+- cruiser 60 s: the White Star, the Vorchan II, the Vorlon destroyer;
 - destroyer 90 s: the Omega, Hyperion, G'Quan, Primus, Sharlin, Stormfalcon, Avioki, the Vorlon heavy cruiser;
-- carrier 120 s: the Nova, Warlock, Victory, Explorer.
+- carrier 120 s: the Warlock, Victory, Explorer.
 
 ### Balance fights (D14)
 

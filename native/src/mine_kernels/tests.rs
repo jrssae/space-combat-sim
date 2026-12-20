@@ -416,3 +416,14 @@ fn three_hostile_shots_shoot_an_energy_mine_down_and_a_fourth_finds_nothing() {
     assert_eq!(lefts, vec![2, 1, 0], "the first three bolts, in row order, take its three hits");
     assert!(s.out.shot_hits.iter().all(|h| h.1 == slot as u32 && h.0 != shots[3] as u32), "the fourth is not used");
 }
+
+#[test]
+fn a_mine_laid_in_a_spent_slot_hits_as_its_kind_does() {
+    let mut s = Sim::new(rows_of(&[], None));
+    let slot = s.mines.lay(None, GUIDED, FRIEND, Vector3::ZERO, Vector3::ZERO, DORMANT, 0.0, &specs()[GUIDED as usize], 5).unwrap();
+    assert_eq!(s.mines.blast_scale[slot], 1.0);
+    s.mines.blast_scale[slot] = 1.8;
+    assert!(s.mines.retire(slot));
+    let again = s.mines.lay(Some(slot), GUIDED, FRIEND, Vector3::ZERO, Vector3::ZERO, DORMANT, 1.0, &specs()[GUIDED as usize], 6).unwrap();
+    assert_eq!(s.mines.blast_scale[again], 1.0, "a harder mine's scale does not stay with its slot");
+}

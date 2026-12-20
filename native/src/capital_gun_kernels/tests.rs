@@ -577,6 +577,35 @@ fn a_fixed_guns_pod_round_its_barrel_does_not_hide_the_target() {
     assert!(shots[0].start.z < -230.0, "from its muzzle: {:?}", shots[0].start);
 }
 
+// A keel gun's line passes just under its bow's tip, which hides every point of the target it could aim at: a gun with no swing
+// takes the target all the same, and not when the tip closes the line itself.
+#[test]
+fn a_fixed_gun_whose_own_line_is_free_takes_a_target_its_bow_hides() {
+    let shot_past = |tip_low: f64| {
+        let bow = from_packed(
+            &[
+                0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 20.0, 10.0, 200.0, //
+                0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.5 * tip_low, -300.0, 20.0, 0.5 * tip_low.abs(), 10.0,
+            ],
+            0.0,
+        );
+        let mount = Mount::new(1, 1, v(0.0, -17.0, -50.0), v(0.0, 0.0, -1.0), v(0.0, -1.0, 0.0), 0.0, true, 16.0, gun(ROLE_AC))
+            .with_pick_cone(25f64.to_radians());
+        let bodies = [(1, v(0.0, 0.0, 0.0), 310.0, 1, 0, LIVE), (2, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE)];
+        let mut rows = rows_of(&bodies, Some(bow));
+        rows.roles[1] = ROLE_SURFACE;
+        let target = from_packed(&[0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 200.0, 40.0, 20.0], 0.0);
+        if let Some(map) = rows.surfaces.as_mut() {
+            Arc::make_mut(map).insert(2, Arc::new(target));
+        }
+        let mut run = Run::with(rows, mount);
+        run.first_shots(90).map(|(shots, _)| shots[0].start)
+    };
+    let start = shot_past(-16.5).expect("half a meter under the tip it fires");
+    assert!((start.y + 17.0).abs() < 1e-3, "down its own line: {start:?}");
+    assert!(shot_past(-18.0).is_none(), "the tip across its line: it holds its fire");
+}
+
 // A fixed gun whose line meets only a big hull's rotating section fires: the sweep lands bolts there as on the hull.
 #[test]
 fn a_fixed_gun_fires_when_its_line_meets_the_targets_rotating_section() {

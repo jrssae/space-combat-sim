@@ -60,12 +60,32 @@ func test_its_combat_numbers_are_t03s() -> void:
 	assert_false(spec.has_cockpit_interior)
 
 
-# Orange-red, apart from the Centauri capitals' green (maintainer, 2026-11-30).
-func test_its_bolts_are_orange_red() -> void:
-	var weapon: WeaponSpec = _spec().weapon
-	assert_eq(weapon.bolt_material.resource_path, "res://assets/materials/fighter_bolt_sentri.tres")
-	assert_gt(weapon.bolt_color.r, 2.0 * weapon.bolt_color.g)
-	assert_gt(weapon.bolt_color.g, weapon.bolt_color.b)
+# One look for every Centauri vessel, the fighter's bolts smaller: orange-red, a pale core in a wide red light.
+func test_every_centauri_bolt_is_orange_red_with_a_pale_core_in_a_red_light() -> void:
+	var capital := "res://assets/materials/capital_bolt_centauri.tres"
+	var materials: Dictionary[StringName, String] = {
+		&"sentri_gun": "res://assets/materials/fighter_bolt_sentri.tres", &"centauri_plasma_accelerator": capital,
+		&"centauri_light_particle": capital, &"centauri_ion_cannon": capital}
+	var like := load(capital) as StandardMaterial3D
+	var glow := like.next_pass as ShaderMaterial
+	for id: StringName in materials:
+		var weapon: WeaponSpec = WeaponSpec.of_weapon(id)
+		assert_eq(weapon.bolt_color, Color(3.0, 1.0, 0.25), "%s: one hue for the faction" % id)
+		assert_eq(weapon.bolt_material.resource_path, materials[id])
+		var paint := weapon.bolt_material as StandardMaterial3D
+		assert_eq([paint.albedo_color, paint.emission], [like.albedo_color, like.emission], "%s: the same core" % id)
+		assert_gt(paint.albedo_color.r, 2.0 * paint.albedo_color.g, "%s is drawn orange-red" % id)
+		assert_gt(paint.albedo_color.g, paint.albedo_color.b)
+		var halo := paint.next_pass as ShaderMaterial
+		assert_not_null(halo, "%s: a wide light round its core" % id)
+		if halo == null:
+			continue
+		assert_eq(halo.shader, glow.shader)
+		for uniform: Dictionary in halo.shader.get_shader_uniform_list():
+			var key := StringName(uniform["name"])
+			assert_eq(halo.get_shader_parameter(key), glow.get_shader_parameter(key), "%s: the same light, sized by the bolt (%s)" % [id, key])
+		var tint: Color = halo.get_shader_parameter(&"halo")
+		assert_gt(tint.r, 5.0 * maxf(tint.g, tint.b), "%s: red" % id)
 
 
 func test_its_tier_term_is_the_fitted_one() -> void:

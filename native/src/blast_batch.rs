@@ -570,7 +570,7 @@ impl ScsBlastBatch {
                 self.field_loop = None;
                 return false;
             };
-            let Some((kind, faction_ix, owner, local)) = rows.go_off(slot) else {
+            let Some((kind, faction_ix, owner, local, blast_scale)) = rows.go_off(slot) else {
                 continue;
             };
             let at = v3::add(origin, local);
@@ -585,7 +585,7 @@ impl ScsBlastBatch {
                     .and_then(|c| c.bind().factions.get(faction_ix as usize).cloned())
                     .unwrap_or_default();
                 self.queue.push(Queued {
-                    spec,
+                    spec: Spec { d0: spec.d0 * blast_scale, ..spec },
                     source,
                     centre: at,
                     faction,

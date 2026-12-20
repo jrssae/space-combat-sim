@@ -41,6 +41,8 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `centauri_sentri` | centauri | fighter | 22.3 x 36.0 x 9.5 | 430 | fixed `sentri_gun` | no | no |
 | `minbari_nial` | minbari | fighter | 22.2 x 7.7 x 7.9 | 380 | fixed `nial_fusion` | no | no |
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
+| `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 7000 | none | no | no |
+| `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 12600 | none | yes | no |
 
 ## What other code reads from each entry
 
@@ -83,3 +85,5 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `centauri_sentri` | `res://assets/ships/centauri_sentri.tres` | centauri_fighter | yes | - | - | pool | Sentri | - | - |
 | `minbari_nial` | `res://assets/ships/minbari_nial.tres` | minbari_fighter | yes | - | - | pool | Nial | - | - |
 | `drazi_sky_serpent` | `res://assets/ships/drazi_sky_serpent.tres` | drazi_fighter | yes | - | - | pool | Sky Serpent | - | - |
+| `centauri_vorchan` | `res://assets/ships/centauri_vorchan.tres` | - | no | - | - | - | Vorchan-class warship | - | - |
+| `centauri_vorchan_ii` | `res://assets/ships/centauri_vorchan_ii.tres` | - | no | - | - | - | Vorchan II-class warship | - | - |

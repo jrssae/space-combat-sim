@@ -1,7 +1,7 @@
 extends GutTest
 ## Every catalogue capital's order ring offers only the orders it can carry out (M10-T77, Q171): attack only with guns, launch
-## and recall only with fighters aboard, no military order for a civilian, jump out only with its own jump engine (not the Nova
-## or the Asimov). The table names each hull's ring; a capital added to the catalogue needs a row.
+## and recall only with fighters aboard, no military order for a civilian, jump out only with its own jump engine (not the Nova,
+## the Asimov or the smaller Vorchan). The table names each hull's ring; a capital added to the catalogue needs a row.
 
 ## Each catalogue capital's ring, in ring order.
 const EXPECTED: Dictionary = {
@@ -11,6 +11,8 @@ const EXPECTED: Dictionary = {
 	&"ea_nova": [&"attack", &"launch", &"recall", &"escort", &"hold", &"sitrep"],
 	&"ea_hyperion": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"ea_asimov": [&"hold", &"sitrep"],
+	&"centauri_vorchan": [&"attack", &"escort", &"hold", &"sitrep"],
+	&"centauri_vorchan_ii": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 }
 ## The ring's labels by order.
 const LABELS: Dictionary = {&"attack": "ATTACK", &"launch": "LAUNCH WING", &"recall": "RECALL", &"escort": "ESCORT",
@@ -42,5 +44,5 @@ func test_every_catalogue_capital_offers_only_what_it_can_carry_out() -> void:
 			for order: StringName in [&"attack", &"launch", &"recall", &"escort"]:
 				assert_false(orders.has(order), "%s is a civilian: no %s" % [type, order])
 		cap.free()
-	for type: StringName in [&"ea_nova", &"ea_asimov"]:
+	for type: StringName in [&"ea_nova", &"ea_asimov", &"centauri_vorchan"]:
 		assert_false((EXPECTED[type] as Array).has(&"jump"), "%s opens no jump point of its own (Q171)" % type)

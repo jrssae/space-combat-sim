@@ -135,6 +135,16 @@
     {"id": "drazi_sky_serpent", "finalized": true, "spec": "res://assets/ships/drazi_sky_serpent.tres", "asset": "drazi_sky_serpent",
       "faction": "drazi", "role": "fighter", "ai_profile": "drazi_fighter", "name": "Sky Serpent", "look_sheet": "pool",
       "sounds": {"engine": {"main": "main_burst", "rcs": "rcs_burst"}, "guns": {"sky_serpent_gun": "raider_fire"},
-        "death": "explosion"}}
+        "death": "explosion"}},
+    {"id": "centauri_vorchan", "finalized": true, "spec": "res://assets/ships/centauri_vorchan.tres", "asset": "centauri_vorchan",
+      "faction": "centauri", "role": "capital", "capital_class": "cruiser", "pooled": false, "name": "Vorchan-class warship",
+      "sounds": {"engine": {"main": "none", "rcs": "none"},
+        "guns": {"centauri_plasma_accelerator": "gun_medium", "centauri_light_particle": "gun_light", "centauri_guided_mine": "none"},
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
+    {"id": "centauri_vorchan_ii", "finalized": true, "spec": "res://assets/ships/centauri_vorchan_ii.tres", "asset": "centauri_vorchan_ii",
+      "faction": "centauri", "role": "capital", "capital_class": "cruiser", "pooled": false, "name": "Vorchan II-class warship",
+      "sounds": {"engine": {"main": "none", "rcs": "none"},
+        "guns": {"centauri_plasma_accelerator": "gun_medium", "centauri_light_particle": "gun_light", "centauri_guided_mine": "none"},
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}}
   ]
 }

@@ -107,6 +107,22 @@ def _half(field: np.ndarray, filled: np.ndarray, passes: int = 2) -> np.ndarray:
     return _gutters(np.where(w > 0, total / np.maximum(w, 1e-9), 1.0), w > 0, passes)
 
 
+def _fill_outward(image: np.ndarray, filled: np.ndarray) -> None:
+    """The empty texels take the mean of the filled ones near them, by ever coarser copies of the map, so a small mipmap reads the
+    paint at a chart's edge and not the hull's mean color."""
+    levels = [(image.astype(np.float32) * filled[..., None], filled.astype(np.float32))]
+    while levels[-1][1].shape[0] > 1 and levels[-1][1].min() == 0.0:
+        colour, weight = levels[-1]
+        h = weight.shape[0] // 2
+        colour, weight = colour.reshape(h, 2, h, 2, -1).sum(axis=(1, 3)), weight.reshape(h, 2, h, 2).sum(axis=(1, 3))
+        have = np.maximum(weight, 1.0)
+        levels.append((colour / have[..., None], (weight > 0.0).astype(np.float32)))
+    below = levels[-1][0]
+    for colour, weight in levels[-2::-1]:
+        below = np.where(weight[..., None] > 0.0, colour, np.repeat(np.repeat(below, 2, axis=0), 2, axis=1))
+    image[~filled] = _to8(below[~filled] / 255.0)
+
+
 def _gutters(field: np.ndarray, filled: np.ndarray, passes: int = 4) -> np.ndarray:
     """A field whose empty texels round the charts (the gutters) take their filled neighbours' values, so filtering at a chart's
     edge reads the chart."""
@@ -469,6 +485,8 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
     albedo8 = np.empty((size, size, 3), dtype=np.uint8)
     albedo8[idx] = _srgb8(np.clip(albedo, 0.0, 1.0))
     albedo8[~filled] = _to8(linear_to_srgb(np.clip(mean, 0.0, 1.0)[None, :]))[0]
+    if style.extra.get("clean_edges"):
+        _fill_outward(albedo8, filled)
     if paintable:
         may_paint = np.isin(np.array([m.name for m in table])[mat], list(paintable)) & ~glass
         paint = np.zeros((size, size))
