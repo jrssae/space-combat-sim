@@ -76,7 +76,8 @@ behind the Frazis. No carrier launches it (Q49: the Primus has no bays); scenari
 
 - **The gun.** `sentri_gun` keeps T03's numbers (8 every 0.25 s a barrel): its row now says `barrels: 2` and names its `.tres`.
   The two barrels take turns, a bolt every 0.125 s, and the capacitor (200, 8 a bolt, 32 a second) holds the sustained rate to
-  8 per 0.25 s. Orange-red bolts (`fighter_bolt_sentri.tres`, maintainer 2026-11-30), 1 000 m/s, converging at 1 000 m: the barrels are 14.2 m
+  8 per 0.25 s. Orange-red bolts with a pale core in a wide red light (`fighter_bolt_sentri.tres`, the look of every Centauri
+  bolt, sized by the bolt: M10-T26, Q186, Q191), 1 000 m/s, converging at 1 000 m: the barrels are 14.2 m
   apart, so at the Frazi's 600 m the bolts crossed early in the pilots' 500 to 1 800 m gun runs (1 000 m lands 19 % more hits
   than 600 m in the fit's fights; 1 400 m about the same as 1 000).
 - **Pilot.** `centauri_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression (0.5) and retreat line (25 %), a little
