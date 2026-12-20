@@ -1,5 +1,5 @@
-"""No lamp or panel may z-fight (M7): the station's props, its drum with the props in place, its frame's detail and the hangar
-behind the menu hold no two faces in one plane, facing the same way, one over the other."""
+"""No lamp or panel may z-fight (M7): the station's props, its drum with the props in place and its frame's detail hold no two
+faces in one plane, facing the same way, one over the other."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import unittest
 
 import numpy as np
 
-from tools.procgen.assets import b5_interior
 from tools.procgen.core.geometry import Material, Mesh
 from tools.procgen.parts import station as st
 from tools.procgen.parts import station_props as sp
@@ -86,12 +85,6 @@ class StationTests(unittest.TestCase):
         found = coplanar_overlaps(np.concatenate(tris))
         stray = [o for o in found if names[o.first] != names[o.second] or names[o.first] not in HULL_SELF_OVERLAPS]
         self.assertEqual(stray, [], describe(stray))
-
-
-class InteriorTests(unittest.TestCase):
-    def test_the_whole_hall_has_no_overlap(self) -> None:
-        found = coplanar_overlaps(mesh_triangles(b5_interior.whole_hall()))
-        self.assertEqual(found, [], describe(found))
 
 
 if __name__ == "__main__":

@@ -2,9 +2,10 @@ class_name ShipListScreen
 extends MenuScreen
 ## The free-flight ship list (M10-T98, Q122), shared by the Free flight page's Ship row and the pause menu's Change ship
 ## entry: every ship under its faction's name (`ShipListModel`), the highlighted one turning in the right panel. Up and down
-## (d-pad, left stick, arrow keys) walk the list, LB/RB and PageUp/PageDown jump a page, Home and End go to the ends; the list
-## scrolls to keep the highlight and its faction's name in view. A (Enter, a click) emits `chosen`; B (Esc) goes back and
-## chooses nothing. What a choice means is the host's: the Free flight page keeps it, the pause menu swaps the ship in place.
+## (d-pad, left stick, arrow keys, the mouse wheel) walk the list and wrap at the ends, LB/RB and PageUp/PageDown jump a page
+## (stopping at an end before wrapping), Home and End go to the ends; the list scrolls to keep the highlight and its faction's
+## name in view. A (Enter, a click) emits `chosen`; B (Esc) goes back and chooses nothing. What a choice means is the host's:
+## the Free flight page keeps it, the pause menu swaps the ship in place.
 
 signal chosen(type: StringName)
 

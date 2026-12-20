@@ -176,12 +176,13 @@ func test_the_target_preview_draws_a_bokmai_with_its_pods_and_counts_them() -> v
 	assert_not_null(laden.cargo_pods.mounted_parts()[0]["mesh"])
 	var director: TargetMenuDirector = main.target_menu
 	var preview: TargetPreview = director.preview
-	assert_eq(director._facts(laden.targetable.get_instance_id()), {"asset_id": "brakiri_bokmai", "cargo_pods": 3, "cargo_mounts": 3,
-			"attacking_you": false})
-	assert_eq(director._parts(laden.targetable.get_instance_id()).size(), 4, "the hull and its three pods")
-	assert_eq(director._parts(empty.targetable.get_instance_id()).size(), 1)
-	assert_eq(director._hull_key(laden.targetable.get_instance_id(), "brakiri_bokmai"), "brakiri_bokmai+3 pods")
-	assert_eq(director._hull_key(empty.targetable.get_instance_id(), "brakiri_bokmai"), "brakiri_bokmai")
+	var own: Targetable = director.services.combatant.targetable
+	assert_eq(TargetMenuFacts.facts(laden.targetable.get_instance_id(), own), {"asset_id": "brakiri_bokmai", "cargo_pods": 3,
+			"cargo_mounts": 3, "attacking_you": false})
+	assert_eq(TargetMenuFacts.parts(laden.targetable.get_instance_id()).size(), 4, "the hull and its three pods")
+	assert_eq(TargetMenuFacts.parts(empty.targetable.get_instance_id()).size(), 1)
+	assert_eq(TargetMenuFacts.hull_key(laden.targetable.get_instance_id(), "brakiri_bokmai"), "brakiri_bokmai+3 pods")
+	assert_eq(TargetMenuFacts.hull_key(empty.targetable.get_instance_id(), "brakiri_bokmai"), "brakiri_bokmai")
 	# The panel itself, on whichever civilian the ring lists first.
 	assert_eq(director.open(), "")
 	director.menu.radial.set_highlight(TargetCategories.ORDER.find(TargetCategories.Category.CIVILIAN))

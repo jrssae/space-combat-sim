@@ -21,6 +21,8 @@ var mass_kg := PackedFloat64Array()
 ## Per section: its chunk's mesh on its piece's maps (null: none), and the ship's skin variant they are drawn with.
 var meshes: Array[Mesh] = []
 var skin_variant: float = 0.0
+## The ship's lights as it died, 0 to 1 (a hulk's dimmed or out): its chunks keep them so.
+var lights_level: float = 1.0
 ## Who it was: catalogue type, class and side (the blasts' rows), name (readouts).
 var type_id: StringName = &""
 var capital_class: StringName = &""
@@ -51,6 +53,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	b.faction = ship.faction
 	b.label = ship.targetable.display_name if ship.targetable != null else String(ship.name)
 	b.skin_variant = ship.skin_variant
+	b.lights_level = ship.hulk_stages.lights_level() if ship.hulk_stages != null else 1.0
 	var cls: StringName = BlastTable.capital_class(ship.type_id, ship.capital_class, ship.faction)
 	var classes: Dictionary = CapitalData.table("breakup").get("classes", {})
 	b.numbers = classes.get(String(cls), classes.get(String(BlastTable.DEFAULT_CLASS), {}))

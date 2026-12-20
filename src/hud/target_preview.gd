@@ -35,6 +35,8 @@ var shows: int = 0
 var last_frame_usec: int = 0
 
 var _canvas: PanelCanvas = null
+# How long the entry has shown, seconds of real time (the game is paused): an unknown contact's outline fades by it.
+var _shown_s: float = 0.0
 
 
 func _ready() -> void:
@@ -58,16 +60,18 @@ func _exit_tree() -> void:
 
 
 ## Shows `entry`; `parts` are its hull's meshes (`WirePreview.show_hull`), `key` names the hull. With no parts the panel
-## shows the model's placeholder in the hull's place.
+## shows the model's placeholder in the hull's place. An unknown contact's (`fading`) parts are its outline solids
+## (`TargetMenuFacts.outline_parts`), drawn as the outline alone (Q181).
 func show_model(entry: TargetPreviewModel, key: String = "", parts: Array[Dictionary] = []) -> void:
 	model = entry if entry != null else TargetPreviewModel.none()
 	shows += 1
+	_shown_s = 0.0
 	if parts.is_empty() or model.hull_id.is_empty():
 		wire.clear()
 		wire.set_live(false)
 	else:
 		_fit_wire()
-		wire.show_hull(key, parts)
+		wire.show_hull(key, parts, null, model.fading)
 		wire.set_live(true)
 	visible = true
 	set_process(true)
@@ -88,8 +92,9 @@ func is_showing() -> bool:
 	return visible
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var started: int = Time.get_ticks_usec()
+	_shown_s += delta
 	_fit_wire()  # the window may resize under an open menu
 	_canvas.queue_redraw()
 	last_frame_usec = Time.get_ticks_usec() - started
@@ -125,7 +130,7 @@ func paint(canvas: Control) -> void:
 	var right: float = panel.end.x - TargetPreviewLayout.PAD_PX * s
 	var room: float = right - left
 	if wire.has_hull():
-		canvas.draw_texture_rect(wire.get_texture(), wire_rect, false)
+		canvas.draw_texture_rect(wire.get_texture(), wire_rect, false, Color(1.0, 1.0, 1.0, wire_alpha()))
 	elif not model.placeholder.is_empty():
 		var px: int = _fit(font, model.placeholder, PLACEHOLDER_PX * s, room)
 		var width: float = GameFonts.line_width(font, model.placeholder, px)
@@ -167,6 +172,11 @@ func paint(canvas: Control) -> void:
 	last_frame_usec += Time.get_ticks_usec() - started
 
 
+## How opaque the wireframe is drawn now: whole, or an unknown contact's coming and going outline.
+func wire_alpha() -> float:
+	return TargetPreviewModel.fade_alpha(_shown_s, model.target_id) if model.fading else 1.0
+
+
 # One line with its shadow, baseline at `at`.
 func _line(canvas: Control, font: Font, text: String, at: Vector2, px: int, color: Color) -> void:
 	if text.is_empty():
@@ -203,10 +213,14 @@ func _register_console() -> void:
 		&"hull": {"get": func() -> String: return wire.hull_key if not wire.hull_key.is_empty() else "none",
 				"doc": "The hull drawn as a wireframe (its asset, with its mounted pods), or none"},
 		&"edges": {"get": func() -> int: return wire.edge_count, "doc": "Lines in the wireframe (0 while they are being found)"},
+		&"outline_only": {"get": func() -> bool: return wire.outline_only,
+				"doc": "The hull shows as its outline only, no lines inside (an unknown contact, Q181)"},
 		&"building": {"get": func() -> bool: return wire.building, "doc": "The hull's edges are still being found, a slice a frame"},
 		&"rendering": {"get": func() -> bool: return wire.live, "doc": "The wireframe's viewport renders (never while the panel is hidden)"},
 		&"lines": {"get": func() -> String: return _console_lines(), "doc": "The panel's rows"},
 		&"flag": {"get": func() -> String: return model.flag if not model.flag.is_empty() else "none", "doc": "ATTACKING YOU, or none"},
+		&"wire_alpha": {"get": func() -> float: return wire_alpha() if visible else 0.0,
+				"doc": "How opaque the wireframe is drawn now (an unknown contact's outline fades in and out)"},
 		&"cache": {"get": func() -> int: return WirePreview.cache_size(), "doc": "Meshes whose edges are kept for the session"},
 		&"last_build_ms": {"get": func() -> float: return wire.last_build_ms, "unit": "ms",
 				"doc": "What finding the last new hull's edges took in all"},

@@ -50,6 +50,7 @@ func _run(mode: StringName, threads: int) -> Dictionary:
 		scene.park_on_death(c)
 	scene.attach()
 	TurretMount.rebind_all()
+	await scene.grid_up(station, false)  # the raiders near bring the grid up (Q172)
 	var rows := PackedInt64Array()
 	var commands := PackedInt64Array()
 	var turrets := PackedInt64Array()

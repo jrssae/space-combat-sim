@@ -29,7 +29,7 @@ from ..parts.grid_turret_kit import CARRIAGE, PITCH, YAW, Node, Rig
 from ..styles import Style
 
 ASSET_ID = "grid_rapid_gun"
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 
 
 @dataclass(frozen=True)

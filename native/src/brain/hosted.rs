@@ -129,6 +129,19 @@ impl ScsBrains {
         self.lanes = crate::lane_run::unpack(floats.as_slice(), ids.as_slice());
     }
 
+    /// The stations whose alert is raised (M10-T160, Q178), as `StationAlert` sends them at every poll: each station's
+    /// body id in `bodies` and its alert's radius, m, in `radii`. A civilian within one that has fled keeps running until
+    /// its all clear. Every launch after reads them.
+    #[func]
+    fn set_station_alerts(&mut self, bodies: PackedInt64Array, radii: PackedFloat64Array) {
+        self.station_alerts = bodies.as_slice().iter().copied().zip(radii.as_slice().iter().copied()).collect();
+    }
+
+    #[func]
+    fn station_alert_count(&self) -> i64 {
+        self.station_alerts.len() as i64
+    }
+
     #[func]
     fn lane_order_count(&self) -> i64 {
         self.lanes.len() as i64

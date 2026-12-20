@@ -126,8 +126,13 @@ func test_the_damage_wireframes_come_from_the_input() -> void:
 	assert_eq(frame.target_wire, input.target_wire)
 	assert_gt(frame.target_silhouette_rect.position.x, frame.radar_centre.x, "beside the radar (cockpit: to its right)")
 	input.target_unknown = true
-	assert_null(HudLayout.compute(input).target_wire, "an unknown target gives nothing away")
+	input.target_wire_alpha = 0.4
+	frame = HudLayout.compute(input)
+	assert_eq(frame.target_wire, input.target_wire, "an unknown target shows its outline (Q181; the feed hands over the outline)")
+	assert_almost_eq(frame.target_wire_alpha, 0.4, 1e-6, "fading in and out (Q176)")
+	assert_eq(frame.target_layout, DamageZones.Layout.NONE, "but none of its damage")
 	input.target_unknown = false
+	input.target_wire_alpha = 1.0
 	input.cockpit = false
 	frame = HudLayout.compute(input)
 	assert_lt(frame.target_silhouette_rect.end.x, frame.radar_centre.x, "chase: to its left, clear of the corner")

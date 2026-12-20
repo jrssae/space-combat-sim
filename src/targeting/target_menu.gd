@@ -2,8 +2,10 @@ class_name TargetMenu
 extends RefCounted
 ## The target menu's pages on a `RadialMenu` (architecture §18.19, M5-T25), pure. Opened with the candidate list as it is at
 ## that moment (the game is paused while it shows, so nothing in it goes stale): the first ring is the six categories with
-## their counts, the second the nearest eight of one category (the launch base first in ALLIES) and "none" in the down slice; each ring has one slice per entry
-## (D90, M8-T24). `select` opens a category or returns what the pilot picked, for the owner to carry out:
+## their counts, the second the nearest of one category (the launch base first in ALLIES) and "none" in the down slice; each ring has one slice per entry
+## (D90, M8-T24) and at most eight (Q176): seven contacts and NONE, or, when the category holds more, six, MORE and NONE. MORE
+## opens `list` (`TargetList`): every contact grouped by category, nearest first, opened at the first contact the ring left
+## out; back returns to the ring. `select` opens a category or the list, or returns what the pilot picked, for the owner to carry out:
 ##     {action: target, id, label}           a ship becomes the target
 ##     {action: waypoint, id, label, point}  a beacon or an objective becomes the HUD waypoint (`id` 0 for a bare place)
 ##     {action: clear_target} / {action: clear_waypoint}   "none"
@@ -18,6 +20,11 @@ const ACTION_TARGET: StringName = &"target"
 const ACTION_WAYPOINT: StringName = &"waypoint"
 const ACTION_CLEAR_TARGET: StringName = &"clear_target"
 const ACTION_CLEAR_WAYPOINT: StringName = &"clear_waypoint"
+## MORE's payload: it opens the list.
+const ACTION_MORE: StringName = &"more"
+const MORE_LABEL: String = "MORE"
+## A ring has at most this many slices (Q176).
+const RING_SLICES: int = 8
 ## An objective's text is cut to this on its slice; the whole text shows under the ring while it is highlighted.
 const OBJECTIVE_LABEL_CHARS: int = 16
 ## The categories whose picks set the waypoint rather than the target.
@@ -31,6 +38,10 @@ var category: int = -1
 ## Gives a ship's subsystem entries (`CapitalSubsystems.list`, nearest first) by its target id, or none for a hull that has none or
 ## whose make is not identified (M10-T18). Set by the owner; picking such a ship then opens its subsystem rings.
 var subsystems_of: Callable = Callable()
+## Gives a contact's class as the list shows it ("Starfury") by its target id, or "". Set by the owner.
+var class_of: Callable = Callable()
+## The "more" list; it shows while `is_listing`.
+var list: TargetList = TargetList.new()
 
 var _counts: Dictionary = {}
 # The subsystem entries and the pick they belong to while a subsystem ring is open.
@@ -39,6 +50,11 @@ var _pending: Dictionary = {}
 var _nearest: Dictionary = {}
 var _objectives: Array[Dictionary] = []
 var _own_position: Vector3 = Vector3.ZERO
+var _own_faction: StringName = &""
+var _candidates: Array[TargetInfo] = []
+var _listing: bool = false
+# A subsystem ring opened from the list goes back to the list.
+var _list_under: bool = false
 
 
 ## "850 m", "1.9 km".
@@ -47,16 +63,21 @@ static func range_text(range_m: float) -> String:
 
 
 ## Opens on the categories. `objectives` are the mission's active objectives that name a place or an actor, in the mission's
-## order: `{text, label, target_id, point (UniversePos or null), position (World-local)}`; the first eight show.
+## order: `{text, label, target_id, point (UniversePos or null), position (World-local)}`; the list holds up to
+## `TargetCategories.LIST_GROUP_MAX`.
 ## `base_id` is the launch base's target id (0 for none): it heads its ring while it is a candidate (maintainer, 2026-11-20).
 func open(candidates: Array[TargetInfo], own_position: Vector3, own_faction: StringName,
 		objectives: Array[Dictionary] = [], base_id: int = 0) -> void:
 	_own_position = own_position
+	_own_faction = own_faction
+	_candidates = candidates
+	_listing = false
+	_list_under = false
 	var summary: Dictionary = TargetCategories.summarise(candidates, own_position, own_faction, TargetCategories.RING_SIZE,
 			TargetCategories.IDENT_RANGE_M, base_id)
 	_counts = summary["counts"]
 	_nearest = summary["nearest"]
-	_objectives = objectives.slice(0, TargetCategories.RING_SIZE)
+	_objectives = objectives.slice(0, TargetCategories.LIST_GROUP_MAX)
 	category = -1
 	var slots: Array[Dictionary] = []
 	for c: TargetCategories.Category in TargetCategories.ORDER:
@@ -75,6 +96,13 @@ func close(reason: StringName = &"close") -> void:
 	category = -1
 	_subsystems = []
 	_pending = {}
+	_listing = false
+	_list_under = false
+
+
+## Whether the "more" list shows (over the category's ring, which back returns to).
+func is_listing() -> bool:
+	return _listing and radial.is_open()
 
 
 ## Which subsystem ring is open: 0 on none, 1 on the kinds (whole ship, bridge, engines, ...).
@@ -93,6 +121,8 @@ func count(c: TargetCategories.Category) -> int:
 func page_name() -> String:
 	if not radial.is_open():
 		return ""
+	if is_listing():
+		return "list"
 	if subsystem_level() > 0:
 		return "subsystems"
 	return "categories" if category < 0 else String(TargetCategories.NAMES[category]).to_lower()
@@ -102,17 +132,28 @@ func point(v: Vector2) -> bool:
 	return radial.point(v)
 
 
-## B: from a category back to the categories, from the categories out. Returns whether the menu is still open.
+## B: from the list back to its ring, from a subsystem ring back to where it was opened from, from a category back to the
+## categories, from the categories out. Returns whether the menu is still open.
 func back() -> bool:
+	if is_listing():
+		_listing = false
+		return true
+	if _list_under and subsystem_level() > 0:
+		radial.back()
+		_list_under = false
+		_listing = true
+		return true
 	var still_open: bool = radial.back()
 	if radial.depth() < 2:
 		category = -1
 	return still_open
 
 
-## A. On the first ring it opens the highlighted category and returns nothing; on the second it closes the menu and returns
-## the pick (see the class comment).
+## A. On the first ring it opens the highlighted category and returns nothing; on MORE it opens the list; on a contact (on the
+## ring or in the list) it closes the menu and returns the pick (see the class comment).
 func select() -> Dictionary:
+	if is_listing():
+		return _select_listed()
 	var entry: Dictionary = radial.select()
 	if entry.is_empty():
 		return {}
@@ -120,10 +161,65 @@ func select() -> Dictionary:
 		_open_category(entry["payload"] as TargetCategories.Category)
 		return {}
 	var picked: Dictionary = (entry["payload"] as Dictionary).duplicate()
+	if picked["action"] == ACTION_MORE:
+		_open_list()
+		return {}
 	if picked["action"] == ACTION_TARGET and subsystem_level() == 0 and _open_subsystems(picked):
 		return {}
 	close(&"pick")
 	return picked
+
+
+func _select_listed() -> Dictionary:
+	var entry: Dictionary = list.highlighted()
+	if entry.is_empty():
+		return {}
+	radial.picks += 1
+	var picked: Dictionary = (entry["payload"] as Dictionary).duplicate()
+	if picked["action"] == ACTION_TARGET and _open_subsystems(picked):
+		_listing = false
+		_list_under = true
+		return {}
+	close(&"pick")
+	return picked
+
+
+# Every contact by category, nearest first, and the objectives last; opened on the category's first contact its ring left out.
+func _open_list() -> void:
+	var grouped: Dictionary = TargetCategories.grouped(_candidates, _own_position, _own_faction)
+	var groups: Array[Dictionary] = []
+	for c: TargetCategories.Category in TargetCategories.ORDER:
+		var color: Color = TargetCategories.COLORS[c]
+		var entries: Array[Dictionary] = []
+		if c == TargetCategories.Category.OBJECTIVES:
+			for objective: Dictionary in _objectives_by_range():
+				var row: Dictionary = _objective_entry(objective, color)
+				row["label"] = str(row.get("detail", row["label"]))
+				row["class"] = str(objective.get("label", "")).to_upper()
+				entries.append(row)
+		else:
+			var listed: Array[TargetInfo] = grouped[c]
+			for info: TargetInfo in listed:
+				var row: Dictionary = _contact_entry(info, c, color)
+				var what: String = str(class_of.call(info.id)) if class_of.is_valid() and c != TargetCategories.Category.UNKNOWN else ""
+				row["class"] = what.to_upper()
+				entries.append(row)
+		groups.append({"category": c, "label": TargetCategories.NAMES[c], "color": color, "count": count(c), "entries": entries})
+	list.build(groups)
+	var shown: Array = []
+	for slot: Dictionary in radial.slots():
+		if slot.has("source"):
+			shown.append(slot["source"])
+	list.open_at(category, shown)
+	_listing = true
+
+
+func _objectives_by_range() -> Array[Dictionary]:
+	var out: Array[Dictionary] = _objectives.duplicate()
+	var own: Vector3 = _own_position
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return TargetingSystem.range_between(own, a.get("position", own)) < TargetingSystem.range_between(own, b.get("position", own)))
+	return out
 
 
 # A ship with subsystems opens its kinds ring instead of being targeted at once: "whole ship" first, then each kind it has
@@ -165,13 +261,14 @@ func _open_category(c: TargetCategories.Category) -> void:
 	category = c
 	var color: Color = TargetCategories.COLORS[c]
 	var entries: Array[Dictionary] = []
-	if c == TargetCategories.Category.OBJECTIVES:
-		for objective: Dictionary in _objectives:
-			entries.append(_objective_entry(objective, color))
-	else:
-		var listed: Array[TargetInfo] = _nearest[c]
-		for info: TargetInfo in listed:
-			entries.append(_contact_entry(info, c, color))
+	var members: Array = _objectives if c == TargetCategories.Category.OBJECTIVES else _nearest[c]
+	var room: int = TargetCategories.RING_SIZE if count(c) <= TargetCategories.RING_SIZE else TargetCategories.RING_SIZE - 1
+	for i: int in mini(members.size(), room):
+		var member: Variant = members[i]
+		entries.append(_objective_entry(member, color) if member is Dictionary else _contact_entry(member as TargetInfo, c, color))
+	if count(c) > room:
+		entries.append({"label": MORE_LABEL, "sub": "%d more" % (count(c) - room), "color": Factions.HUD_LINE_COLOR,
+				"payload": {"action": ACTION_MORE}})
 	var clears: StringName = ACTION_CLEAR_WAYPOINT if WAYPOINT_CATEGORIES.has(c) else ACTION_CLEAR_TARGET
 	var none: Dictionary = {"label": NONE_LABEL, "sub": "", "color": Factions.UNIDENTIFIED_COLOR, "payload": {"action": clears}}
 	radial.push("%s · %s" % [HEADING, TargetCategories.NAMES[c]], RadialMenu.arrange(entries, none), color)

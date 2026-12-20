@@ -62,9 +62,10 @@ func highlight_type(type: StringName) -> int:
 	return highlight
 
 
-## Moves the highlight `step` ships, held at the ends (no wrap, so a held stick stops at the last ship).
+## Moves the highlight `step` ships with the shared wrap (`ListWrap.move`, Q177): a page stops at the end first and wraps on the
+## next press.
 func move(step: int) -> int:
-	highlight = clampi(highlight + step, 0, maxi(_ships.size() - 1, 0))
+	highlight = maxi(ListWrap.move(highlight, step, _ships.size()), 0)
 	return highlight
 
 

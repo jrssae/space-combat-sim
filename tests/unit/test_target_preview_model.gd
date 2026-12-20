@@ -119,15 +119,20 @@ func test_a_bay_and_the_gate_name_what_they_are() -> void:
 	assert_eq(_fields(model), [&"range", &"closing"])
 
 
-func test_an_unknown_contact_gives_away_neither_its_name_nor_its_hull() -> void:
+func test_an_unknown_contact_gives_away_neither_its_name_nor_its_hulls_state() -> void:
+	# Q176: its outline shows, fading in and out, but nothing of its hull's state.
 	var far: TargetInfo = _info("Raider 9", Factions.RAIDERS, Vector3(0, 0, -7000), Vector3.ZERO, 0.4)
 	var model: TargetPreviewModel = TargetPreviewModel.contact(far, OWN, OWN_VELOCITY, EA,
 			{"asset_id": "raider_fighter", "attacking_you": true, "cargo_pods": 1, "cargo_mounts": 3})
 	assert_eq(model.kind, TargetPreviewModel.Kind.UNKNOWN)
 	assert_eq(model.title, TargetMenu.UNKNOWN_LABEL)
 	assert_eq(model.title_color, Factions.UNIDENTIFIED_COLOR)
-	assert_eq(model.hull_id, "", "no wireframe of a hull that is not identified")
-	assert_eq(model.placeholder, TargetPreviewModel.NO_ID)
+	assert_eq(model.hull_id, "raider_fighter", "its outline")
+	assert_true(model.fading, "fading in and out: out of contact range")
+	assert_eq(model.placeholder, TargetPreviewModel.NO_ID, "NO ID when there is no hull to draw")
+	var bare: TargetPreviewModel = TargetPreviewModel.contact(far, OWN, OWN_VELOCITY, EA)
+	assert_eq(bare.hull_id, "")
+	assert_false(bare.fading, "no hull known, nothing to fade")
 	assert_false(model.subtitle.contains("raider") or model.subtitle.contains("Raider"))
 	assert_eq(model.flag, "")
 	assert_eq(_fields(model), [&"range", &"closing"], "no hull bar either")
@@ -163,3 +168,37 @@ func test_every_kind_has_its_fields_and_a_hull_without_a_name_reads_as_its_id() 
 	for type: StringName in ShipCatalog.types():
 		var asset_id: String = ShipCatalog.spec_for(type).asset_id
 		assert_true(TargetPreviewModel.class_names().has(asset_id), "%s has a class name" % asset_id)
+
+
+func test_an_unknown_outline_swells_in_and_out_and_now_and_then_flickers() -> void:
+	# Q176: mostly an outline fading in and back out, with an occasional flicker; the same for the same time and contact.
+	assert_eq(TargetPreviewModel.fade_alpha(0.0, 7), 0.0, "it starts from nothing")
+	var half: float = TargetPreviewModel.FADE_PERIOD_S * 0.5
+	var steady_peak: float = 0.0
+	var flickering: Dictionary = {}
+	for seed: int in [7, 8, 9, 1234567890123]:
+		var flickers: int = 0
+		var dark: int = 0
+		var bad: int = 0
+		for i: int in 3600:
+			var t: float = float(i) / 60.0
+			var a: float = TargetPreviewModel.fade_alpha(t, seed)
+			if a < 0.0 or a > 1.0 or a != TargetPreviewModel.fade_alpha(t, seed):
+				bad += 1
+			var swell: float = TargetPreviewModel.FADE_PEAK * smoothstep(0.0, 1.0, 0.5 - 0.5 * cos(TAU * t / TargetPreviewModel.FADE_PERIOD_S))
+			if not is_equal_approx(a, swell):
+				flickers += 1
+			if a < 0.05:
+				dark += 1
+		flickering[seed] = flickers
+		assert_eq(bad, 0, "seed %d: within 0..1 and the same for the same time and seed" % seed)
+		assert_between(flickers, 30, 600, "seed %d: a flicker now and then, not all the time (%d of 3600 frames)" % [seed, flickers])
+		assert_gt(dark, 100, "seed %d: it fades out" % seed)
+	steady_peak = TargetPreviewModel.fade_alpha(half, 7)
+	assert_gt(steady_peak, 0.5, "most of the way in at the swell's top (or a flicker's bright half)")
+	var same: int = 0
+	for i: int in 3600:
+		var t: float = float(i) / 60.0
+		if TargetPreviewModel.fade_alpha(t, 7) == TargetPreviewModel.fade_alpha(t, 8):
+			same += 1
+	assert_lt(same, 3600, "two contacts do not flicker together")

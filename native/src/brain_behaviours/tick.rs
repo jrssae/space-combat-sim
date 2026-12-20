@@ -73,6 +73,7 @@ pub(super) struct Tick<'a> {
     // what its runs stop short of.
     pub(super) hulls: &'a [u32],
     pub(super) points: &'a [SubPoint],
+    alert_zones: &'a [(Vector3, f64)],
     capitals: &'a [(i64, Arc<CapitalSpec>)],
     pub(super) runs: RunTuning,
     raiders_ix: Option<u32>,
@@ -130,6 +131,13 @@ impl Tick<'_> {
 
     pub(super) fn up_of(&self, row: usize) -> Vector3 {
         normalized(col_b(&self.rows.bases[row]))
+    }
+
+    // Whether the thinking ship is within a station's raised alert (M10-T160, Q178).
+    pub(super) fn in_station_alert(&self) -> bool {
+        self.alert_zones
+            .iter()
+            .any(|&(centre, radius_m)| f64::from(dist_sq(self.p.position, centre)) <= radius_m * radius_m)
     }
 
     // Whether the thinking ship is a civilian hull.
@@ -229,6 +237,7 @@ impl<'a> Tick<'a> {
             alarmed: &field.alarmed,
             hulls: &field.surface_rows,
             points: &field.sub_points,
+            alert_zones: &field.alert_zones,
             capitals: &field.capitals,
             runs: field.runs,
             raiders_ix: field.raiders_ix,

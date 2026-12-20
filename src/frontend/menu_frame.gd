@@ -7,6 +7,8 @@ extends Control
 ## The frame holds a stack of `MenuScreen` pages and shows the top one. Its panels read small providers, so the frame needs
 ## nothing from a running mission: `bindings_source` for the diagram, `objectives_source` and `request_source` for the right
 ## panel. A page can put its own content on the right (`MenuScreen.info`), as the mission list does with a briefing.
+## Held directions repeat (`MenuRepeat`), and a wheel notch over the options steps the rows as the D-pad does; the walk wraps
+## at both ends (`MenuScreen.link_rows`, Q177).
 
 const SettingsScript := preload("res://src/autoload/settings.gd")
 const SOUND_BACK: StringName = &"ui_back"
@@ -81,7 +83,13 @@ func _input(event: InputEvent) -> void:
 		return
 	if _presses.feed(event) and _pad != null:
 		_pad.set_pressed(_presses.widgets())
-	if not _injecting and _track_direction(event):
+	if _injecting:
+		return
+	var notch: StringName = _wheel_step(event)
+	if not notch.is_empty():
+		get_viewport().set_input_as_handled()  # the list scrolls with the focus, not on its own
+		_inject(notch)
+	elif _track_direction(event):
 		get_viewport().set_input_as_handled()
 
 
@@ -110,6 +118,28 @@ func _track_direction(event: InputEvent) -> bool:
 		elif event.is_action_released(direction):
 			_repeat.release(direction)
 	return swallow
+
+
+# A wheel notch over the options steps the rows as the D-pad does (Q177): the up or down it sends, or &"" for any other event.
+func _wheel_step(event: InputEvent) -> StringName:
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed:
+		return &""
+	if button.button_index != MOUSE_BUTTON_WHEEL_UP and button.button_index != MOUSE_BUTTON_WHEEL_DOWN:
+		return &""
+	var page: MenuScreen = current_page()
+	if page == null or not page.takes_wheel() or not _focus_in_frame() or _popup_open():
+		return &""
+	var local := _options_panel.make_input_local(button) as InputEventMouseButton
+	if not Rect2(Vector2.ZERO, _options_panel.size).has_point(local.position):
+		return &""
+	return MenuRepeat.UP if button.button_index == MOUSE_BUTTON_WHEEL_UP else MenuRepeat.DOWN
+
+
+# An option list's choices are open: the wheel is theirs.
+func _popup_open() -> bool:
+	var holder := get_viewport().gui_get_focus_owner() as OptionButton
+	return holder != null and holder.get_popup().visible
 
 
 func _focus_in_frame() -> bool:

@@ -49,7 +49,6 @@ WEIGHTS: dict[str, float] = {
     "test_brakiri_bokmai": 148,  # M9-T32 R12 (114 to 105 s)
     "test_textured_mesh": 157,
     "test_raider_fighter": 79,  # M9-T32 R12 (195 to 122 s)
-    "test_b5_interior": 118,
     "test_seams": 83,
     "test_centauri_brezebel_recipe": 68,
     "test_centauri_minbari_craft": 67,

@@ -210,8 +210,9 @@ Settled with the maintainer in T02 (2026-11-13). The grid guards the bow; the af
 
 ### D77 The front-end interior
 
-- A generated interior (`tools/procgen/assets/b5_interior.py`, Q7) behind the menu, replacing M5's sky-only backdrop (M5's Q2),
-  with its own lights and a slow camera; M8's front end goes from it into a launch.
+- A generated interior (`b5_interior`, Q7) behind the menu, replacing M5's sky-only backdrop (M5's Q2),
+  with its own lights and a slow camera; M8's front end goes from it into a launch. Since Q182 the menu shows the reference
+  station's own Cobra hall (§20.8) and `b5_interior` is gone.
 
 ### D78 Traffic and ambience
 

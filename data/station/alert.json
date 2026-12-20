@@ -1,0 +1,4 @@
+{
+  "_doc": "The station's alert (StationAlert, Q172): a hostile ship within threat_radius_km of the station's centre raises it and the defense grid comes up out of its bays; once none has been that near for the cargo pods' all clear (CargoRaidWatch.RESUME_S, 10 s) the all clear comes and the grid stows again.",
+  "threat_radius_km": 40
+}

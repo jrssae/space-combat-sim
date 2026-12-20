@@ -79,6 +79,12 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
 - **Held directions repeat (M10-T98).** `MenuRepeat` (pure) times the auto-repeat of a held `ui_up/down/left/right` (first move on
   the press, 0.35 s delay, 0.1 s steps, 0.05 s after 1.5 s); `MenuFrame` feeds it from the events it sees (key, d-pad, left stick
   alike), swallows OS echoes and stick jitter, and injects the repeats from `_process`, so every page in the frame gets them.
+- **Lists wrap (M10-T165, Q177).** Down from a list's last row is its first, and up from the first the last, by key, pad, stick
+  and wheel. `ListWrap.move` is the one rule: `MenuScreen.link_rows` points each row's up and down focus neighbors by it on
+  every focus move (`focus_column`, `focus_alike`; the settings page's button bar is one row above the first), and the
+  target menu's list steps by it. A wheel notch over the options box is the same up or down (`MenuFrame` injects it, the box
+  scrolls with the focus), but not while a page waits for a press (`takes_wheel`); a setting's choice list steps by the wheel
+  too (`MenuScreen.wheel_steps`; its keys wrap in the engine). The ship list's pages stop at an end, then wrap.
 - **Esc and Start.** In flight Esc is both `ui_cancel` and the `pause` action, so one press would go back twice. The pause menu's pages
   ignore the key (`MenuScreen.cancel_ignores_keys`); `Main` hands the pause edge (Start, Esc) to `PauseMenu.on_pause_action`, which
   opens the menu, goes back a page, or at the list resumes. B on the pad is `ui_cancel`: the page asks the frame to go back, and at
@@ -100,7 +106,7 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
   off); T17 (§18.12) added the setting and a fresh session seed for each menu start. Restart is `Game.restart()`: the request that started the run, else the scenario setting.
 - **Ship choice (M10-T98, Q116, Q122).** The Free flight page's first row, `Ship: <name>`, opens the ship list
   (`ShipListScreen`): every ship in `FreeFlightShips.SHIPS` (a new ship is one line there) under its faction's name, the factions
-  in the line-up's order, civilians before military (`ShipListModel`, pure); up/down walk it, LB/RB and PageUp/PageDown jump a
+  in the line-up's order, civilians before military (`ShipListModel`, pure); up/down and the wheel walk it, LB/RB and PageUp/PageDown jump a
   page, Home/End go to the ends, A chooses, B keeps the old ship. A choice is kept in `free_flight_ship` (a saved id not in the
   list flies the Starfury). The right panel (`ShipWireView.panel_content`) is the ship's name, its turning `ShipWireView` (the
   target menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`) and the page's text: the chosen ship on

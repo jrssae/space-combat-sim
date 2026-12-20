@@ -81,6 +81,11 @@ func is_capturing() -> bool:
 	return _capture.is_waiting()
 
 
+## The wheel does not walk the rows while a press is awaited.
+func takes_wheel() -> bool:
+	return not _capture.is_waiting() and _grace_s <= 0.0
+
+
 func status() -> String:
 	return _status.text
 

@@ -8,12 +8,15 @@ extends Node
 ##
 ## - **The station never fires first** (maintainer): the guns hold fire until a hostile fires on the station or on a friendly
 ##   near it; from then on the grid is weapons free against that side for the rest of the fight (the core's latch).
-## - **Interceptors are always on**: each fires pale blue-white pulses, one barrel at a time, at hostile missiles and pulse bolts
-##   whose path meets the hull (never beams); a pulse flies, can miss, and takes the first such projectile it meets (M7-T41).
+## - **Interceptors fire whenever the grid is up** (no latch): each fires pale blue-white pulses, one barrel at a time, at
+##   hostile missiles and pulse bolts whose path meets the hull (never beams); a pulse flies, can miss, and takes the first such
+##   projectile it meets (M7-T41).
 ## - **Every mount is a deployable turret** (`TurretRig`, one model and weapon a kind, `TURRETS`): it stands out of its bay while
-##   the grid is on and has power, and stows behind its doors while it is off (`set_on`, `set_powered`). The core opens, aims and
-##   fires it; the frame pass shows it. A mount on the drum turns with the drum; the station's own frame and drum block every
-##   gun's line of fire.
+##   the grid is up, and stows behind its doors while it is down. The core opens, aims and fires it; the frame pass shows it.
+##   A mount on the drum turns with the drum; the station's own frame and drum block every gun's line of fire.
+## - **The grid stands down until a threat comes** (Q172): it is up only while the station's alert is raised (`StationAlert`: a
+##   hostile within 40 km, until the all clear), Control has it on (`set_on`) and the station has power (`set_powered`).
+##   `is_on` is Control's switch with power; `is_up` whether the mounts are out and may fire now.
 ## - **Mounts can be knocked out** (maintainer, after T07): each has its own health (`GridMountHealth`); a hit on the station near
 ##   it wears it down (the hull half as much, `StationDamage`), and at zero it stops (dark, silent) until `repair` (a mission, or
 ##   `grid repair`). A station with no power (a hulk or a wreck, M10-T65) keeps its grid off (`set_powered`).
@@ -78,6 +81,11 @@ var health: GridMountHealth = null
 var powered: bool = true
 ## The turrets shown side by side on the reference station (`StationGridShowcase`), null where there is none.
 var showcase: StationGridShowcase = null
+## The station's alert (Q172): the grid is up only while it is raised.
+var alert: StationAlert = null
+## Whether the station tour has the grid up for its gun stops (Q175): a demonstration with no threat near, apart from the alert;
+## it still needs Control's switch and power (`set_demo`).
+var demo: bool = false
 var _wanted_on: bool = true
 
 var _pool: MuzzleFlashPool = null
@@ -103,7 +111,7 @@ func build(p_station: Station) -> void:
 			continue
 		mount.rest_elevation_deg = rest[1]
 		mount.host = station.drum_body if on_drum else station
-		mount.starts_deployed = true
+		mount.starts_deployed = false  # stowed until the alert (Q172)
 		mount.shot_fired.connect(on_fired.bind(mount))
 		mount.intercepted.connect(_on_intercepted.bind(mount))
 		(station.drum_pivot if on_drum else station.frame_piece).add_child(mount)
@@ -113,6 +121,11 @@ func build(p_station: Station) -> void:
 	showcase = StationGridShowcase.make(self)
 	if showcase != null:
 		add_child(showcase)
+	alert = StationAlert.make(station, faction)
+	alert.raised.connect(_apply_on)
+	alert.all_clear.connect(_apply_on)
+	alert.polled.connect(_on_alert_polled)
+	add_child(alert)
 
 
 ## A turret of `kind` wearing `model`'s rig, its pivot at `position` on a base whose normal is `up`, its bay looking `forward`,
@@ -255,12 +268,18 @@ func set_free(side: StringName, on: bool) -> void:
 		sim.core.set_grid_free(faction, side, on)
 
 
-## Whether the grid fires at all (M8-T34, Control's "defense grid on/off"): off, no gun or interceptor fires and the mounts stow
-## behind their doors; the weapons-free latch is kept for when it comes back on. The showcase's turrets are not the grid's: they
-## answer to `grid showcase` alone (Q158).
+## Whether the grid is on (M8-T34, Control's "defense grid on/off") and has power: off, no gun or interceptor fires and the
+## mounts stow behind their doors; the weapons-free latch is kept for when it comes back on. On, it still stands down until the
+## alert (`is_up`). The showcase's turrets are not the grid's: they answer to `grid showcase` alone (Q158).
 func is_on() -> bool:
+	return _wanted_on and powered
+
+
+## Whether the grid is up now: on, with power, and the station's alert raised (Q172) or the tour's demonstration on (Q175); its
+## mounts come out and may fire.
+func is_up() -> bool:
 	var sim: SimCore = _sim()
-	return sim == null or not sim.core.grid_is_off(faction)
+	return not sim.core.grid_is_off(faction) if sim != null else _wants_up()
 
 
 func set_on(on: bool) -> void:
@@ -275,8 +294,29 @@ func set_powered(on: bool) -> void:
 	_apply_on()
 
 
+## The station tour shows the grid on its gun stops (Q175): `on` brings the mounts out with no threat near, `false` hands the grid
+## back to the alert (stowed again unless a hostile is near). Control's switch and power still rule.
+func set_demo(on: bool) -> void:
+	if demo == on:
+		return
+	demo = on
+	_apply_on()
+
+
+func _wants_up() -> bool:
+	return is_on() and (alert == null or alert.alerted or demo)
+
+
+# Each poll of the alert: the grid comes up or stands down when it is not as the alert, the switch and the power say (a core
+# that came after the last change included).
+func _on_alert_polled() -> void:
+	var sim: SimCore = _sim()
+	if sim == null or sim.core.grid_is_off(faction) == _wants_up():
+		_apply_on()
+
+
 func _apply_on() -> void:
-	var on: bool = _wanted_on and powered
+	var on: bool = _wants_up()
 	var sim: SimCore = _sim()
 	if sim != null:
 		sim.core.set_grid_off(faction, not on)
@@ -378,7 +418,12 @@ func _register_console() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
 		&"mounts": {"get": func() -> String: return _mounts_text(),
 				"doc": "The grid's mounts by kind (Q164: 10 twin turrets, 4 rapid guns, 1 heavy cannon, 2 interceptors) and how many the core holds"},
-		&"on": {"get": func() -> bool: return is_on(), "doc": "The grid fires at all (M8-T34: Control's defense grid on/off)"},
+		&"on": {"get": func() -> bool: return is_on(),
+				"doc": "Control has the grid on and it has power (M8-T34: Control's defense grid on/off)"},
+		&"up": {"get": func() -> bool: return is_up(),
+				"doc": "The grid is up: on, and the station's alert raised (Q172); stowed and silent until a hostile comes near"},
+		&"demo": {"get": func() -> bool: return demo,
+				"doc": "The station tour has the grid up for its gun stops (Q175), with no threat near"},
 		&"cover": {"get": func() -> int: return cover_body(), "doc": "The body covering fire protects (M8-T34), 0 for none"},
 		&"free": {"get": func() -> String: return ", ".join(free_sides()) if not free_sides().is_empty() else "holding",
 				"doc": "The sides the grid is weapons free against (it never fires first; a hostile shot at the station frees it)"},
@@ -403,6 +448,13 @@ func _mounts_text() -> String:
 	return "%d twin turrets, %d rapid guns, %d heavy cannons, %d interceptors; %d bound, %d out of their bays" % [
 			of_kind(Kind.LIGHT).size(), of_kind(Kind.RAPID).size(), of_kind(Kind.HEAVY).size(), of_kind(Kind.INTERCEPTOR).size(),
 			bound_count(), deployed_count()]
+
+
+func _up_text() -> String:
+	if not is_on():
+		return "off" if powered else "off (no power)"
+	return "%s (alert: %s%s)" % ["up" if is_up() else "standing by", alert.text() if alert != null else "none",
+			"; the tour's demonstration" if demo else ""]
 
 
 func _knocked_out_text() -> String:
@@ -480,10 +532,10 @@ func _cmd_grid(args: Dictionary) -> ConsoleResult:
 			return ConsoleResult.line("grid repaired %s; %s" % [side, _knocked_out_text()])
 		&"on", &"off":
 			set_on(StringName(args[&"action"]) == &"on")
-			return ConsoleResult.line("grid %s" % ("on" if _wanted_on else "off"))
+			return ConsoleResult.line("grid %s" % ("off" if not _wanted_on else "on" if is_up() else "on, standing by until the alert"))
 		&"showcase":
 			return _cmd_showcase(side, str(args[&"what"]) if args[&"what"] != null else "",
 					str(args[&"which"]) if args[&"which"] != null else "")
-	return ConsoleResult.line("grid: %s; free against %s; %s; %s; showcase: %s" % [_mounts_text(),
+	return ConsoleResult.line("grid: %s; %s; free against %s; %s; %s; showcase: %s" % [_mounts_text(), _up_text(),
 			", ".join(free_sides()) if not free_sides().is_empty() else "nobody (holding)", _knocked_out_text(), _shots_text(),
 			_showcase_text()])

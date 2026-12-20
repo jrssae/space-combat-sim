@@ -3,7 +3,8 @@ extends GutTest
 ## plays its plan, the magazine first, the other sections walking outward and the reactor last, each a blast through the native
 ## batch that hurts what is near; its sections come apart as chunks with collision on their own motion and stay as wreckage;
 ## a death in the low-attention tier plays its blasts with no bodies; a Vorlon ship explodes in one blast; a Hyperion breaks up
-## too; the console lists and clears the wrecks.
+## too; the console lists and clears the wrecks; a hulk's chunks stay as dark as the hulk; a chunk of the liner's turning band
+## lays out its bars in its piece's frame, as the whole band does.
 
 const SPEED_UP: float = 4.0
 
@@ -261,3 +262,101 @@ func test_the_console_lists_and_clears_the_wrecks() -> void:
 	assert_true(_run("wrecks clear").ok)
 	assert_eq(_wrecks().chunk_count(), 0)
 	assert_eq(str(DebugConsole.registry.read("breakups.playing").get("value")), "1", "the plan plays on with no bodies")
+
+
+func _chunks_of(b: CapitalBreakup) -> Array[CapitalChunk]:
+	var out: Array[CapitalChunk] = []
+	for chunk: Variant in _wrecks().bodies_of(b):
+		if chunk != null:
+			out.append(chunk as CapitalChunk)
+	return out
+
+
+# The glow strengths drawn on `node`'s surfaces, summed (the ones its own copies carry, else the shared ones).
+func _glow(node: MeshInstance3D) -> float:
+	var sum: float = 0.0
+	for i: int in node.mesh.get_surface_count():
+		var energies: Dictionary = CapitalHulkLights._energies(node.get_active_material(i))
+		for key: StringName in energies:
+			sum += float(energies[key])
+	return sum
+
+
+func test_a_hulks_chunks_stay_as_dark_as_the_hulk_and_a_live_ships_stay_lit() -> void:
+	var hulk: CapitalShip = _spawn(&"ea_omega", "EAS Agamemnon", 6000.0)
+	var live: CapitalShip = _spawn(&"ea_omega", "EAS Achilles", 9000.0)
+	if hulk == null or live == null:
+		return
+	await wait_physics_frames(3)
+	assert_true(_run("capital focus %s" % String(hulk.name)).ok)
+	assert_true(_run("capital disable").ok)
+	hulk.settle_as_hulk()
+	assert_eq(hulk.hulk_stages.lights_level(), 0.0, "its lights are out")
+	hulk.damageable.kill()
+	_blow(live, "fuel")
+	var dark: CapitalBreakup = _playing_of("EAS Agamemnon")
+	var lit: CapitalBreakup = _playing_of("EAS Achilles")
+	assert_not_null(dark)
+	assert_not_null(lit)
+	if dark == null or lit == null:
+		return
+	assert_eq(dark.lights_level, 0.0)
+	var dimmed: int = 0
+	for chunk: CapitalChunk in _chunks_of(dark):
+		if chunk.mesh_instance == null:
+			continue
+		assert_not_null(chunk.lights, "%s takes the hulk's dimmed state" % chunk.section)
+		if chunk.lights != null:
+			assert_eq(chunk.lights.level, 0.0)
+			dimmed += chunk.lights.count()
+		assert_eq(_glow(chunk.mesh_instance), 0.0, "%s: no glow left" % chunk.section)
+	assert_gt(dimmed, 0, "the hulk's chunks had glowing surfaces to put out")
+	var glowing: float = 0.0
+	for chunk: CapitalChunk in _chunks_of(lit):
+		assert_null(chunk.lights, "%s: a live ship's chunk keeps the shared materials" % chunk.section)
+		if chunk.mesh_instance != null:
+			glowing += _glow(chunk.mesh_instance)
+	assert_gt(glowing, 0.0, "a live ship's chunks glow as built, the hulk's copies left the shared materials alone")
+
+
+func test_a_band_chunk_lays_out_its_bars_in_its_pieces_frame() -> void:
+	var cap: CapitalShip = _spawn(&"ea_asimov", "Asimov test", 8000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	cap.damageable.kill()
+	var b: CapitalBreakup = _playing_of("Asimov test")
+	assert_not_null(b)
+	if b == null:
+		return
+	var band: Dictionary = (MeshAssets.read_manifest("ea_asimov").get("pieces", {}) as Dictionary).get("band", {})
+	var band_box := AABB(_vec(band.get("aabb_min")), _vec(band.get("aabb_max")) - _vec(band.get("aabb_min")))
+	var habitat: CapitalChunk = null
+	for chunk: CapitalChunk in _chunks_of(b):
+		if chunk.section == "habitat":
+			habitat = chunk
+	assert_not_null(habitat, "the band's section comes apart as a chunk")
+	if habitat == null or habitat.mesh_instance == null:
+		return
+	var offset: Variant = habitat.mesh_instance.get_instance_shader_parameter(CapitalChunk.PIECE_OFFSET)
+	assert_true(offset is Vector3 and (offset as Vector3).length() > 1.0, "the chunk's mesh is told where its piece's origin is")
+	if not offset is Vector3:
+		return
+	# Moved by the offset, the chunk's mesh lies where the band does in its own frame: the bars' sphere about its origin.
+	var placed: AABB = habitat.mesh_instance.mesh.get_aabb()
+	placed.position += offset as Vector3
+	assert_almost_eq(placed.get_center().x, band_box.get_center().x, 1.0)
+	assert_almost_eq(placed.get_center().y, band_box.get_center().y, 1.0)
+	assert_almost_eq(placed.position.z, band_box.position.z, 1.0, "the band's fore rim")
+	assert_almost_eq(placed.end.z, band_box.end.z, 1.0, "the band's aft rim")
+	var barred: int = 0
+	for i: int in habitat.mesh_instance.mesh.get_surface_count():
+		var material: ShaderMaterial = habitat.mesh_instance.get_active_material(i) as ShaderMaterial
+		if material != null and float(material.get_shader_parameter(&"bar_radius")) > 0.0:
+			barred += 1
+			assert_true(material.shader.code.contains("piece_offset"), "its shader reads the offset")
+	assert_gt(barred, 0, "the chunk is drawn with the band's barred material")
+
+
+static func _vec(row: Variant) -> Vector3:
+	return Vector3(float(row[0]), float(row[1]), float(row[2])) if row is Array and (row as Array).size() == 3 else Vector3.ZERO

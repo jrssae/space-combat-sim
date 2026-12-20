@@ -1,7 +1,9 @@
 class_name MenuScreen
 extends VBoxContainer
 ## One page of a menu (architecture §18, D57): a column of options the D-pad and left stick walk through (Godot's `ui_*`
-## focus), A accepts and B (or Esc) asks to go back. Menus are UI, so they use `ui_*` and never the game's actions.
+## focus), A accepts and B (or Esc) asks to go back. Menus are UI, so they use `ui_*` and never the game's actions. The walk
+## wraps (Q177): down from the last option is the first and up from the first the last (`link_rows`); the frame turns the
+## mouse wheel into the same steps.
 ##
 ## A page never plays sound or changes screens itself: it asks. `sound_requested` for the move/accept sounds, `back_requested`
 ## for B, `info_changed` when the frame's right panel may need new content, and `highlight_requested` when the diagram should
@@ -83,6 +85,47 @@ func back_step() -> bool:
 	return false
 
 
+## The controls up and down walk, top first: every visible option the focus can take, in the page's order. A page whose rows
+## are not one control each overrides it with `focus_alike`.
+func focus_column() -> Array[Control]:
+	var out: Array[Control] = []
+	_collect_focusable(self, out)
+	return out
+
+
+## More controls that walk up and down as a row of `focus_column` does: control -> the row's index. None by default.
+func focus_alike() -> Dictionary:
+	return {}
+
+
+## Points every row's up and down neighbors along the column with the shared wrap (`ListWrap.link_focus`). Run on each focus
+## move, so rows a page adds, rebuilds or disables later wrap as well.
+func link_rows() -> void:
+	ListWrap.link_focus(focus_column(), focus_alike())
+
+
+## A choice list's popup (an `OptionButton`'s) steps by the wheel as by the D-pad: a notch a row, wrapping like the rows (the
+## engine's popup already wraps its keys and the pad). Without this the wheel only scrolls it.
+static func wheel_steps(popup: PopupMenu) -> void:
+	popup.window_input.connect(func(event: InputEvent) -> void:
+		var button := event as InputEventMouseButton
+		if button == null or not button.pressed:
+			return
+		if button.button_index != MOUSE_BUTTON_WHEEL_UP and button.button_index != MOUSE_BUTTON_WHEEL_DOWN:
+			return
+		var dir: int = -1 if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+		var at: int = popup.get_focused_item()
+		var count: int = popup.item_count
+		# After the popup's own handling, which puts the highlight under the pointer.
+		popup.set_focused_item.call_deferred(ListWrap.move(at, dir, count) if at >= 0 else (0 if dir > 0 else count - 1))
+		popup.set_input_as_handled())
+
+
+## Whether the mouse wheel steps the rows now. A page waiting for a press (the controls page's capture) says no.
+func takes_wheel() -> bool:
+	return true
+
+
 ## The option that has the focus now, or null when it is elsewhere.
 func focused_option() -> Control:
 	var holder: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
@@ -117,6 +160,7 @@ func _is_navigation(event: InputEvent) -> bool:
 
 func _on_option_focused(option: Control) -> void:
 	_last_focus = option
+	link_rows()
 	if not _silent:
 		sound_requested.emit(SOUND_MOVE)
 	info_changed.emit()
@@ -139,3 +183,14 @@ func _first_focusable(node: Node) -> Control:
 		if deeper != null:
 			return deeper
 	return null
+
+
+func _collect_focusable(node: Node, out: Array[Control]) -> void:
+	for child: Node in node.get_children():
+		var control := child as Control
+		if control == null or not control.visible:
+			continue
+		if control.focus_mode != Control.FOCUS_NONE:
+			out.append(control)
+		else:
+			_collect_focusable(control, out)

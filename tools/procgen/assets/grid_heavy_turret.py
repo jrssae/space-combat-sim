@@ -31,7 +31,7 @@ from ..styles.earth_alliance_station import lin
 from .grid_heavy_cannon import annulus, band, chamfered, racetrack, tube
 
 ASSET_ID = "grid_heavy_turret"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 # The bore's own metal: dark gunmetal, a shade darker at its back plate.
 GUNMETAL = Material("grid_gunmetal", lin(0x3C4046), metallic=0.85, roughness=0.36)
 GUNMETAL_DEEP = Material("grid_gunmetal_deep", lin(0x24272B), metallic=0.85, roughness=0.42)

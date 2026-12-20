@@ -15,8 +15,9 @@ cut into the same named sections and grouped into the same tiers, with a far mes
   launch hall behind, as props of the drum's waist section; the docking doors are shut;
 * the defense grid's bays (``parts/station_ref_grid_bays.py``): an opening cut in the frame's skin for every mount of
   ``data/station/grid_mounts.json``, the frame's ``grid_bays`` entry saying what each cut did;
-* faces the model draws twice in one plane, which would flicker: the hidden one loses the part the other covers (``core/hidden_faces``,
-  each piece's ``hidden_faces`` entry saying how much went);
+* faces the model draws twice in one plane, which would flicker: the hidden one loses the part the other covers, and of a surface
+  one part holds twice (the shut Cobra hatch's panel) the later copy goes (``core/hidden_faces``, each piece's ``hidden_faces``
+  entry saying how much went);
 * the collision shapes (``parts/station_ref_collision.py``) and the hardpoints (``parts/station_ref_points.py``) are measured from the
   model at build time, under the 8 km station's names.
 """
@@ -54,7 +55,7 @@ from ..parts.station_hardpoints import Frames
 from ..parts.station_tiers import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 10
+GENERATOR_VERSION = 11
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"

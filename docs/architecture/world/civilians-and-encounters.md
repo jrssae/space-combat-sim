@@ -40,7 +40,11 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   alone changed its velocity by a few m/s in half a minute. A civilian now turns its nose onto the change of velocity and
   uses every thruster while it turns (`RetreatState::burn`). (2) It ran only while a hostile was within 3 km, so a raider
   swinging out for its next pass sent it back onto its route; it now keeps running `PANIC_HOLD_S` after a hostile was last
-  within 3 km or a hostile bolt last hit it, while a hostile is in sight. (3) A hit forced a fighter's jink (the evade, its
+  within 3 km or a hostile bolt last hit it, while a hostile is in sight. Within a station's raised alert (M10-T160, Q178:
+  `StationAlert`, 40 km) a civilian that fled keeps running or sheltering until the station's all clear instead: the alert's
+  stations and radii reach the brains through `set_station_alerts`, the job puts them on their rows (`Field.alert_zones`),
+  and with no threat or alarm in sight the held civilian runs as from the last threat it saw (`RetreatState.last_threat_u`)
+  or, with nobody to run to, stops where it is. (3) A hit forced a fighter's jink (the evade, its
   weight 1 in the `civilian` profile), which held a 0.3 g hull in place while it was shot; the profile's evade is now 0, so a
   hit makes it run, and its idle brakes (`idle_hold`) so a route-less civilian stops after a flight instead of drifting.
   (4) Babylon 5 was no shelter (its rows are big hulls, not ships). A station of the civilian's own people, or a neutral

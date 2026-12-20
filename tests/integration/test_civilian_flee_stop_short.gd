@@ -8,6 +8,10 @@ extends GutTest
 const SPEED_UP: float = 8.0
 const SHIPPED_POOLS: String = "res://data/encounters/free_flight.json"
 const RAIDER: StringName = &"raider_fighter"
+## The AI's sensors (Q25), a civilian's flee range and how long it keeps running after a hostile was last that near.
+const SENSOR_M: float = 5000.0
+const FLEE_M: float = 3000.0
+const PANIC_HOLD_S: float = 20.0
 ## How long the watch goes on once both have taken up their routes again, s: past where the Saturn met the hull.
 const AFTER_S: float = 150.0
 ## The longest watch, s.
@@ -83,7 +87,7 @@ func _run(offset_m: float) -> void:
 	var beam: Vector3 = run_dir.cross(Vector3.UP).normalized()
 	if beam.dot(saturn.ship.global_position - skylark.ship.global_position) > 0.0:
 		beam = -beam
-	_raider_at(skylark.ship.global_position + beam * 2000.0)
+	var raider: Combatant = _raider_at(skylark.ship.global_position + beam * 2000.0)
 	var ships: Array[Combatant] = [skylark, saturn]
 	var names: Array[String] = ["the Skylark", "the Saturn"]
 	var core: Object = SimCore.for_tree(get_tree()).core
@@ -95,6 +99,7 @@ func _run(offset_m: float) -> void:
 	_fast()
 	var t0: float = SimClock.now()
 	var both_back_s: float = INF
+	var far_since_s: float = SimClock.now()
 	while SimClock.now() - t0 < LONGEST_S and SimClock.now() - both_back_s < AFTER_S:
 		await get_tree().physics_frame
 		for i: int in ships.size():
@@ -109,6 +114,14 @@ func _run(offset_m: float) -> void:
 			nearest[i] = minf(nearest[i], skin)
 			if running:
 				nearest_running[i] = minf(nearest_running[i], skin)
+		# The raider leaves once both have run out of its sight, or kept beyond their flee range for their panic's time, where
+		# each would once have taken up its route, so the station's alert ends (Q178: civilians near it wait for its all
+		# clear before they take up their routes again).
+		if raider != null and not _off(raider, ships, FLEE_M):
+			far_since_s = SimClock.now()
+		if raider != null and ran[0] and ran[1] and (_off(raider, ships, SENSOR_M) or SimClock.now() - far_since_s >= PANIC_HOLD_S):
+			main.ships.release(raider)
+			raider = null
 		if back[0] and back[1] and both_back_s == INF:
 			both_back_s = SimClock.now()
 	for i: int in ships.size():
@@ -149,6 +162,15 @@ func _describe(c: Combatant) -> Dictionary:
 
 
 # A raider with no pilot of its own (a threat that never moves) at `at` (World).
+# Whether every ship of `ships` still flying is beyond `range_m` of `raider`.
+func _off(raider: Combatant, ships: Array[Combatant], range_m: float) -> bool:
+	for c: Combatant in ships:
+		if is_instance_valid(c.ship) and c.ship.is_inside_tree() \
+				and c.ship.global_position.distance_to(raider.ship.global_position) < range_m:
+			return false
+	return true
+
+
 func _raider_at(at: Vector3) -> Combatant:
 	main.ensure_free(RAIDER, 1)
 	var made: Dictionary = BrainFactory.from_behaviour({"type": "idle"}, main.world.to_universe(at), 1)

@@ -182,6 +182,15 @@ func test_the_environment_shows_the_nebula_panorama_and_keeps_its_look() -> void
 	assert_true(env.has_panorama())
 
 
+func test_a_hold_caps_the_ambient_light_until_given_back() -> void:
+	var e: Environment = env.world_environment.environment
+	var level: float = float(Settings.get_value(&"ambient_level"))
+	env.hold_ambient(0.01)
+	assert_almost_eq(e.ambient_light_energy, minf(level, 0.01), 0.0001, "capped for a dark hall")
+	env.hold_ambient(-1.0)
+	assert_almost_eq(e.ambient_light_energy, level, 0.0001, "and back to the setting")
+
+
 func test_the_environment_loads_with_no_generated_sky() -> void:
 	var bare: SpaceEnvironment = _instantiate()
 	bare.sky_dir = "res://assets/generated/no_such_sky"

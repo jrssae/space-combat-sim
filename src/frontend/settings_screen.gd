@@ -228,6 +228,7 @@ func _make_choice(key: StringName, row: Dictionary, line: HBoxContainer) -> Cont
 	list.custom_minimum_size.x = CHOICE_WIDTH
 	for choice: StringName in row["choices"]:
 		list.add_item(model.format_value(key, choice))
+	MenuScreen.wheel_steps(list.get_popup())
 	list.item_selected.connect(func(index: int) -> void:
 		if not _refreshing:
 			sound_requested.emit(SOUND_ACCEPT)
@@ -236,24 +237,38 @@ func _make_choice(key: StringName, row: Dictionary, line: HBoxContainer) -> Cont
 	return list
 
 
-# Up and down walk the rows in the order they are listed whatever the layout; the buttons sit one press above the first row.
+# Up and down walk the rows in the order they are listed whatever the layout, wrapping at the ends (`link_rows`); the buttons
+# are one row above the first, and left and right walk them.
 func _link_focus() -> void:
-	var rows: Array[Control] = []
-	for key: StringName in listed_keys():
-		rows.append(_controls[key])
-	var bar: Array[Button] = []
-	for entry: Dictionary in ACTIONS:
-		bar.append(_actions[entry["id"]])
+	var bar: Array[Button] = _bar()
 	for i: int in bar.size():
 		var button: Button = bar[i]
 		button.focus_neighbor_left = button.get_path_to(bar[maxi(i - 1, 0)])
 		button.focus_neighbor_right = button.get_path_to(bar[mini(i + 1, bar.size() - 1)])
-		button.focus_neighbor_top = button.get_path_to(button)
-		button.focus_neighbor_bottom = button.get_path_to(rows[0])
-	for i: int in rows.size():
-		var control: Control = rows[i]
-		control.focus_neighbor_top = control.get_path_to(rows[i - 1] if i > 0 else bar[0])
-		control.focus_neighbor_bottom = control.get_path_to(rows[mini(i + 1, rows.size() - 1)])
+	link_rows()
+
+
+## The first button of the bar, then every listed row.
+func focus_column() -> Array[Control]:
+	var out: Array[Control] = [_bar()[0]]
+	for key: StringName in listed_keys():
+		out.append(_controls[key])
+	return out
+
+
+## The bar's other buttons leave it as its first does.
+func focus_alike() -> Dictionary:
+	var out: Dictionary = {}
+	for button: Button in _bar().slice(1):
+		out[button] = 0
+	return out
+
+
+func _bar() -> Array[Button]:
+	var bar: Array[Button] = []
+	for entry: Dictionary in ACTIONS:
+		bar.append(_actions[entry["id"]])
+	return bar
 
 
 # --- Changing --------------------------------------------------------------------------------------------------------

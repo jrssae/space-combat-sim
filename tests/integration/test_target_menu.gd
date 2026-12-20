@@ -485,7 +485,7 @@ func test_the_station_is_an_ally_to_pick_as_a_target() -> void:
 
 func test_the_launch_base_heads_allies_however_many_allies_are_nearer() -> void:
 	# Maintainer, 2026-11-20: in free flight the player launched from Babylon 5 (the scenario's `player.home`), so the station is
-	# always on the ALLIES ring, at the top, however many allies are nearer; the ring holds eight and NONE.
+	# always on the ALLIES ring, at the top, however many allies are nearer; at most eight slices (Q176).
 	main.ships.prepare(ShipPool.ALLY_TYPE, 12)
 	for i: int in 10:
 		assert_true(_run("spawn ally idle %d %d" % [300 + 40 * i, 10 * i]).ok, "ally %d" % i)
@@ -496,7 +496,7 @@ func test_the_launch_base_heads_allies_however_many_allies_are_nearer() -> void:
 	_run("targetmenu pick allies")
 	var entries: PackedStringArray = _read("target_menu.entries")
 	assert_eq(entries[0], "babylon 5", "pinned first: %s" % [entries])
-	assert_eq(entries.size(), 9, "eight ships, the base among them, and NONE")
+	assert_eq([entries.size(), entries[4], entries[7]], [8, "none", "more"], "six ships, NONE down, MORE last: %s" % [entries])
 	_run("targetmenu close")
 
 

@@ -37,6 +37,11 @@ pub(super) struct RetreatState {
     pub(super) fight_odds: f64,
     chased_since_s: f64,
     pub(super) standing: bool,
+    // The station's all clear (M10-T160, Q178): whether the civilian is running now, the last threat it ran from (a
+    // universe point), and whether a station's raised alert is what keeps it running.
+    running: bool,
+    last_threat_u: Option<[f64; 3]>,
+    held: bool,
 }
 
 impl RetreatState {
@@ -73,6 +78,9 @@ impl RetreatState {
             fight_odds: 0.0,
             chased_since_s: f64::INFINITY,
             standing: false,
+            running: false,
+            last_threat_u: None,
+            held: false,
         }
     }
 
@@ -96,6 +104,9 @@ impl RetreatState {
         self.threat_until_s = f64::NEG_INFINITY;
         self.chased_since_s = f64::INFINITY;
         self.standing = false;
+        self.running = false;
+        self.last_threat_u = None;
+        self.held = false;
     }
 
     // Whether an armed civilian turns on its pursuers this think. It flees first: only after `FLEE_FIRST_S` with
@@ -142,6 +153,9 @@ impl RetreatState {
             self.shelter = false;
             self.station_run = false;
             self.ran_from_outside = false;
+            self.running = false;
+            self.last_threat_u = None;
+            self.held = false;
         }
         score
     }
@@ -162,7 +176,10 @@ impl RetreatState {
         if civilian && !self.ran_from_outside && civilian::under_cover(&tick.civilian_view(0.0, self.speed_mps, 0.0)) {
             return if scared { Self::SCORE_MIN } else { 0.0 };
         }
-        let panicked = panicked || scared;
+        // A civilian that fled within a station's raised alert waits for the station's all clear (Q178), not its own: it
+        // keeps running or sheltering until the alert ends, whatever made it flee.
+        self.held = civilian && self.running && tick.in_station_alert();
+        let panicked = panicked || scared || self.held;
         if tick.lists.hostiles.is_empty() {
             return if panicked { Self::SCORE_MIN } else { 0.0 };
         }
@@ -243,6 +260,7 @@ impl RetreatState {
 
     pub(super) fn think(&mut self, tick: &Tick, ship: &Ship, cmd: &mut FlightCmd, wish: &mut Wish) {
         let p = &tick.p;
+        self.running = true;
         let mut away = Vector3::ZERO;
         let mut threat: i32 = -1;
         self.from_id = 0;
@@ -271,6 +289,17 @@ impl RetreatState {
             }
         }
         self.threatened = threat >= 0;
+        if let Ok(t) = usize::try_from(threat) {
+            self.last_threat_u = Some(p.pose().universe_of(tick.rows.positions[t]));
+        }
+        // Held by a station's alert with no threat or alarm in sight: it runs as from the last threat it saw.
+        let remembered = match (threat < 0 && self.held && self.alarm_row < 0, self.last_threat_u) {
+            (true, Some(u)) => Some(p.local_of(u)),
+            _ => None,
+        };
+        if let Some(at) = remembered {
+            away = sub(p.position, at);
+        }
         if f64::from(length_squared(away)) < 1e-18 {
             away = p.forward;
         }
@@ -283,6 +312,10 @@ impl RetreatState {
             let mut view = tick.civilian_view(ship.radius, self.speed_mps, brake);
             view.shun = threat; // never to the ship it runs from, were it of its own people
             civilian::flee_from(&view, dir, tick.rows.positions[t])
+        } else if let Some(at) = remembered {
+            civilian::flee_from(&tick.civilian_view(ship.radius, self.speed_mps, brake), dir, at)
+        } else if self.held && self.alarm_row < 0 {
+            None // nothing to run from or to: it holds where it is
         } else {
             Some(civilian::flee_alarm(
                 &tick.civilian_view(ship.radius, self.speed_mps, brake),
@@ -300,7 +333,9 @@ impl RetreatState {
         self.station_run = station_run;
         let Some(flight) = flight else {
             if tick.own_civilian() {
-                let v = stop_short(tick, ship, scale(dir, self.speed_mps as f32));
+                // Held with nobody to run to, it stops and waits for the all clear; otherwise it runs straight away.
+                let speed = if self.held && threat < 0 { 0.0 } else { self.speed_mps as f32 };
+                let v = stop_short(tick, ship, scale(dir, speed));
                 Self::burn(cmd, p, ship, v, dir, wish);
                 return;
             }
@@ -341,6 +376,9 @@ impl RetreatState {
             "extend".to_string()
         };
         d.names.push(("from", self.from_id));
+        if self.held {
+            d.flags.push(("held", true));
+        }
         if self.goal_id != 0 {
             d.names.push(("goal", self.goal_id));
         }

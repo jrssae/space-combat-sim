@@ -162,7 +162,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T23](m10/T23.md) | F | EA Nova-class dreadnought | T19, T62 | Fable | in progress |
 | [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
 | [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Fable | not started |
-| [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q174) | T19, T62 | Opus | in progress |
+| [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | in progress |
 | [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | not started |
 | [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Fable | not started |
 | [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | not started |
@@ -247,9 +247,12 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, Q149's starburst opening every jump point, the shot rules' two exceptions | T153 | Opus | done |
 | [T160](m10/T160.md) | A | The grid's deck turrets set into the hull: casings back-mounted with their doors flush, real hull openings, E1 on the frame ring | T150 | Opus | in progress |
 | [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | in progress |
-| [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | not started |
-| [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a list grouped by target group and sorted by distance | | Opus | not started |
-| [T164](m10/T164.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q176) | T31 | Opus | not started |
+| [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | in progress |
+| [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a list grouped by target group and sorted by distance | | Opus | in progress |
+| [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges: an inner wall and torn-metal faces on the cuts (Q174) | T11 | Opus | not started |
+| [T165](m10/T165.md) | A | Every list menu wraps: down from the bottom row returns to the top and up from the top to the bottom (Q177) | T163 | Opus | in progress |
+| [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | in progress |
+| [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |

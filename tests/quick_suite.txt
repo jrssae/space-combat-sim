@@ -90,6 +90,8 @@ res://tests/unit/test_focus_pull.gd
 res://tests/unit/test_target_categories.gd
 res://tests/unit/test_target_menu.gd
 res://tests/integration/test_target_menu.gd
+res://tests/unit/test_target_list.gd
+res://tests/integration/test_target_list.gd
 res://tests/unit/test_feature_edges.gd
 res://tests/unit/test_wire_framing.gd
 res://tests/unit/test_target_preview_model.gd

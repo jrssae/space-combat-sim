@@ -24,11 +24,15 @@ from tools.procgen.parts import station_ref_cargo_doors as cargo
 from tools.procgen.parts import station_ref_cobra as cobra
 from tools.procgen.parts import station_ref_docking as dock
 from tools.procgen.parts import station_ref_grid_bays as grid_bays
+from tools.procgen.parts.station_hardpoints import _arm_turn
 from tools.procgen.tests.test_babylon5_station_ref import BUILT, WHY_NOT, _built, quick_build
 from tools.refview import hull_gates
 
 OPENINGS = (0.0, 0.5, 1.0)  # how far the doors are open, of their travel
 OPEN_LAMPS, SHUT_LAMPS = "cobra_hall_red", "cobra_hall_white"  # one set is drawn at a time: red while the doors are open
+# A pair sharing less than this much of its smaller face, or under 10 square centimeters, only shares an edge, moved by the files'
+# single precision, or is a crumb of the model's: no surface drawn twice.
+SLIVER_SHARE, SLIVER_M2 = 0.01, 1e-3
 
 
 def _mesh(tris: np.ndarray) -> SimpleNamespace:
@@ -91,6 +95,17 @@ def _cropped_hits(parts: dict[str, tuple[np.ndarray, np.ndarray]], lo: np.ndarra
     return coplanar.flicker_hits(pieces, gap_m)
 
 
+def _drawn_twice(tris: np.ndarray, pieces: np.ndarray) -> float:
+    """How much of ``tris`` one piece draws twice: the area its own same-facing triangles share nearer each other than the flicker
+    scan's gap (in one plane, or one just behind the other), found by the scan's own pairing with every triangle its own part."""
+    area = 0.5 * np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1)
+    shared = 0.0
+    for i, j, *_, both, _ in coplanar._fights(tris, np.arange(len(tris)), coplanar.FLICKER_GAP_M, measured=True):  # noqa: SLF001
+        if pieces[i] == pieces[j] and both >= max(SLIVER_M2, SLIVER_SHARE * min(area[i], area[j])):
+            shared += both
+    return shared
+
+
 @functools.cache
 def _rig(asset_id: str) -> kit.Rig:
     return importlib.import_module(f"tools.procgen.assets.{asset_id}").rig()
@@ -118,6 +133,11 @@ class GridTurretFlickerTests(unittest.TestCase):
                     # with the trim's margin, so a pair right at the gap fails however a mount turns it
                     hits = coplanar.flicker_hits([(k, _mesh(v)) for k, v in posed.items()], hidden_faces.GAP_M, pieces=True)
                     self.assertEqual(hits, [], f"{asset_id}: deployed {deploy:.0%}, turned {azimuth}, raised {elevation}")
+
+    def test_no_piece_of_a_grid_turret_draws_a_surface_twice(self) -> None:
+        for asset_id in sorted({bay.model for bay in grid_bays.BAYS.values()}):
+            for name, tris in _posed(_rig(asset_id), 0.0).items():
+                self.assertEqual(_drawn_twice(tris, connected(tris)), 0.0, f"{asset_id}: {name}")
 
 
 class HiddenFaceTests(unittest.TestCase):
@@ -157,6 +177,22 @@ class HiddenFaceTests(unittest.TestCase):
         out, stats = self._trim(np.concatenate([tri, tri[:, [1, 2, 0]], tri[:, ::-1]]))
         self.assertEqual((len(out), stats["repeats"]), (2, 1.0))
 
+    def test_a_surface_one_piece_draws_twice_is_drawn_once_by_its_first_copy(self) -> None:
+        a, b, c, d = (0.0, 0.0, 0.0), (4.0, 0.0, 0.0), (4.0, 3.0, 0.0), (0.0, 3.0, 0.0)
+        first = np.array([[a, b, c], [a, c, d]])
+        second = np.array([[a, b, d], [b, c, d]])  # the same quad, cut along its other diagonal: one piece with the first
+        out, stats = self._trim(np.concatenate([first, second]))
+        np.testing.assert_array_equal(out, first)
+        self.assertEqual((stats["removed"], stats["area_m2"]), (2.0, 12.0))
+        self.assertEqual(hidden_faces.self_overlaps(out, connected(out)), [])
+
+    def test_faces_of_one_piece_that_only_share_an_edge_are_left_alone(self) -> None:
+        m, corners = (2.0, 2.0, 0.0), [(0.0, 0.0, 0.0), (4.0, 0.0, 0.0), (4.0, 4.0, 0.0), (0.0, 4.0, 0.0)]
+        fan = np.array([[m, corners[k], corners[(k + 1) % 4]] for k in range(4)])
+        out, stats = self._trim(fan)
+        np.testing.assert_array_equal(out, fan)
+        self.assertEqual(stats["area_m2"], 0.0)
+
     def test_faces_apart_or_facing_away_are_left_alone(self) -> None:
         tris = np.concatenate([self._square(0.0, 1.0, 0.0, 1.0, 0.0), self._square(0.0, 1.0, 0.0, 1.0, 0.05),
                                self._square(0.0, 1.0, 0.0, 1.0, 0.01)[:, ::-1]])
@@ -193,6 +229,50 @@ class StationFlickerTests(unittest.TestCase):
             self.assertEqual(_cropped_hits({name: (tris, pieces)}, -everywhere, everywhere), [], name)
         for name, piece in self.pieces.items():
             self.assertGreater(piece["hidden_faces"]["trimmed"], 0, f"{name}: the model's own overlaps were found")
+
+    def test_no_piece_of_either_hull_or_any_prop_draws_a_surface_twice(self) -> None:
+        # The props count the Cobra hall with its carriages, arms and jaws: boxes laid on boxes, as the hull's hatches.
+        self.assertLessEqual({"cobra_hall", "launch_carriage", "launch_arm", "launch_jaw_xpos", "launch_jaw_xneg"},
+                             set(self.pieces["drum"]["props"]["kinds"]))
+        for name, (tris, pieces) in self.hull.items():
+            self.assertEqual(_drawn_twice(tris, pieces), 0.0, name)
+        for name, piece in self.pieces.items():
+            for kind, entry in piece["props"]["kinds"].items():
+                tris = _tris(self.dir / entry["file"])
+                self.assertEqual(_drawn_twice(tris, connected(tris)), 0.0, f"{name}: {kind}")
+
+    def test_the_shut_cobra_hatch_is_drawn_once_on_every_arm(self) -> None:
+        # The model holds each hatch's panel twice; the six launch hatches lose theirs, the seventh keeps one copy. The panel's
+        # height differs a little from arm to arm (the model's arms are not quite round the axis), so each level counts alone.
+        tris, _ = self.hull["drum"]
+        corners = tris + np.asarray(self.pieces["drum"]["pivot"]) + station.ORIGIN
+        normals = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+        normals /= np.maximum(np.linalg.norm(normals, axis=1), 1e-12)[:, None]
+        hx, hz = cobra.OPEN_HALF
+        xs, zs = np.meshgrid(np.arange(-hx + 1.0, hx - 1.0, 0.25), np.arange(-hz + 1.0, hz - 1.0, 0.25))
+        cells = np.stack([xs.ravel(), zs.ravel()], axis=1)
+        for angle in cobra.ARMS:
+            turn = _arm_turn(angle)
+            local = corners @ turn  # across the arm, out from the axis, along it
+            local[:, :, 2] -= cobra.FIRST_CENTRE_Z
+            top = ((normals @ turn[:, 1] > 0.99) & (local[:, :, 1].min(axis=1) > cobra.PANEL_R[0])
+                   & (local[:, :, 1].max(axis=1) < cobra.PANEL_R[1]) & (np.abs(local[:, :, 0]).max(axis=1) < hx + 0.1)
+                   & (np.abs(local[:, :, 2]).max(axis=1) < hz + 0.1))
+            faces = np.flatnonzero(top)
+            height = local[faces, :, 1].mean(axis=1)
+            order = np.argsort(height)
+            level = np.empty(len(faces), dtype=int)
+            level[order] = np.cumsum(np.diff(height[order], prepend=-np.inf) > 0.005)  # faces within 5 mm of the next share a level
+            covered = []
+            for r in np.unique(level):
+                count = np.zeros(len(cells), dtype=int)
+                for t in local[faces[level == r]][:, :, [0, 2]]:
+                    side = np.array([(t[(k + 1) % 3, 0] - t[k, 0]) * (cells[:, 1] - t[k, 1])
+                                     - (t[(k + 1) % 3, 1] - t[k, 1]) * (cells[:, 0] - t[k, 0]) for k in range(3)])
+                    count += (np.all(side >= 0.0, axis=0) | np.all(side <= 0.0, axis=0)).astype(int)
+                self.assertLessEqual(int(count.max()), 1, f"arm {angle}: a level is drawn twice")
+                covered.append(float((count > 0).mean()))
+            self.assertGreater(max(covered, default=0.0), 0.8, f"arm {angle}: the panel is there")  # its frame is the rest
 
     def test_each_prop_alone_cannot_flicker(self) -> None:
         for name, piece in self.pieces.items():

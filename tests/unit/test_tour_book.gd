@@ -226,25 +226,47 @@ func test_the_subject_stays_in_frame_in_every_shot() -> void:
 							t += 0.5
 
 
-func test_the_grid_stops_show_their_mounts_in_every_shot() -> void:
+# The rule for the grid stops (Q175): a move need not show every mount the stop names; each move keeps at least one of
+# them on screen for its whole length, and every named mount is kept so by at least one move of the stop.
+func test_each_grid_move_shows_a_named_mount_and_each_mount_has_a_move() -> void:
 	var book: TourBook = _book()
 	var station_xf := Transform3D(Basis(Vector3.UP, 0.7), Vector3(-900.0, 300.0, 100.0))
 	assert_eq(book.points["defense_grid"]["shows"], PackedStringArray(["S2-Rs", "S2-Rp", "S2-I"]), "the bow deck's rapids and interceptor")
 	assert_eq(book.points["heavy_cannons"]["shows"], PackedStringArray(["S3-H", "W1-Ts", "W1-Tp"]), "the ramp's cannon and the spine's twins")
 	for stop_name: String in ["defense_grid", "heavy_cannons"]:
+		var shows: PackedStringArray = book.points[stop_name]["shows"]
+		var pool: PackedStringArray = book.points[stop_name]["templates"]
+		assert_lte(pool.size(), TourBook.TAKES_PER_STOP, "%s plays every move each time, so each mount it names is shown" % stop_name)
 		for hp: StationHardpoints in [_hardpoints(), _real_or_fixture()]:
 			var tour_point: Dictionary = book.resolve(stop_name, hp)
-			for variant: String in book.points[stop_name]["templates"]:
+			var poser: Callable = _poser(book, hp, station_xf, _drum_xf(1.0))
+			var shown: Dictionary = {}
+			for variant: String in pool:
+				# The stop's shot opens with this move: its first take.
 				var shot: CinematicShot = book.shot_for(stop_name, variant, tour_point)["shot"]
+				var end_s: float = shot.take_length_s(0)
+				var held: Array = Array(shows)
 				var t: float = 0.0
-				while t <= shot.duration_s + 0.001:
-					var pose: CinematicShot.Pose = shot.pose_at(minf(t, shot.duration_s), _poser(book, hp, station_xf, _drum_xf(1.0)), _no_origin)
-					for mount_name: String in book.points[stop_name]["shows"]:
+				while t <= end_s + 0.001:
+					var pose: CinematicShot.Pose = shot.pose_at(minf(t, end_s - 0.001), poser, _no_origin)
+					for mount_name: String in shows:
 						var world: Variant = book.mount_point(stop_name, mount_name, hp, station_xf, _drum_xf(1.0))
 						assert_not_null(world, mount_name)
-						assert_true(_in_frame(pose, world as Vector3, 0.9), "%s / %s at %.1f s: mount %s is on screen" % [stop_name, variant, t,
-								mount_name])
-					t += 0.5
+						if not _in_frame(pose, world as Vector3, 0.9):
+							held.erase(mount_name)
+					t += 0.25
+				assert_false(held.is_empty(), "%s / %s keeps at least one of %s on screen the whole move" % [stop_name, variant, shows])
+				for mount_name: String in held:
+					shown[mount_name] = true
+			for mount_name: String in shows:
+				assert_true(shown.has(mount_name), "%s: some move keeps %s on screen" % [stop_name, mount_name])
+
+
+func test_only_the_gun_stops_bring_the_grid_up() -> void:
+	var book: TourBook = _book()
+	for stop_name: String in book.order:
+		assert_eq(book.shows_grid(stop_name), stop_name in ["defense_grid", "heavy_cannons"], stop_name)
+	assert_false(book.shows_grid("nowhere"))
 
 
 func test_the_arm_stop_takes_an_arm_clear_of_the_spine_for_its_whole_shot() -> void:

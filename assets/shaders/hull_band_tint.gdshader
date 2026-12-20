@@ -44,12 +44,15 @@ uniform int bar_count_choices = 0;
 
 // The ship's livery and bar count (`BandTintMaterial.variant` packs them from the ship's name).
 instance uniform float skin_variant = 0.0;
+// A piece cut into its own frame (a break-up chunk, a sliced section) sits at its own origin: this puts it back in the piece's
+// frame, where the bars' sphere and the detail tile are laid out.
+instance uniform vec3 piece_offset = vec3(0.0);
 
 varying vec3 v_pos;
 varying vec3 v_nrm;
 
 void vertex() {
-	v_pos = VERTEX;
+	v_pos = VERTEX + piece_offset;
 	v_nrm = NORMAL;
 }
 

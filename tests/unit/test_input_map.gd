@@ -279,7 +279,7 @@ func test_the_radial_menus_actions_are_fixed_and_outside_the_profiles() -> void:
 		&"radial_up": [JOY_AXIS_LEFT_Y, -1.0, KEY_UP], &"radial_down": [JOY_AXIS_LEFT_Y, 1.0, KEY_DOWN],
 		&"radial_left": [JOY_AXIS_LEFT_X, -1.0, KEY_LEFT], &"radial_right": [JOY_AXIS_LEFT_X, 1.0, KEY_RIGHT],
 	}
-	assert_eq(InputAdapter.RADIAL_ACTIONS.size(), 6 + InputAdapter.RADIAL_ENTRIES.size())
+	assert_eq(InputAdapter.RADIAL_ACTIONS.size(), 8 + InputAdapter.RADIAL_ENTRIES.size())
 	for action: StringName in InputAdapter.RADIAL_ACTIONS:
 		assert_true(InputMap.has_action(action), "InputMap has %s" % action)
 		assert_false(InputAdapter.ACTIONS.has(action), "%s is not a profile action" % action)
@@ -299,14 +299,22 @@ func test_the_radial_menus_actions_are_fixed_and_outside_the_profiles() -> void:
 		assert_eq((events[0] as InputEventJoypadButton).button_index, buttons[action][0], String(action))
 		assert_eq((events[1] as InputEventKey).physical_keycode, buttons[action][1], String(action))
 		assert_eq((events[2] as InputEventMouseButton).button_index, buttons[action][2], String(action))
+	# Q176: a list in a radial menu pages with LB and RB or Page Up and Page Down.
+	var pages: Dictionary = {InputAdapter.RADIAL_PAGE_UP: [JOY_BUTTON_LEFT_SHOULDER, KEY_PAGEUP],
+			InputAdapter.RADIAL_PAGE_DOWN: [JOY_BUTTON_RIGHT_SHOULDER, KEY_PAGEDOWN]}
+	for action: StringName in pages:
+		var events: Array[InputEvent] = InputMap.action_get_events(action)
+		assert_eq(events.size(), 2, String(action))
+		assert_eq((events[0] as InputEventJoypadButton).button_index, pages[action][0], String(action))
+		assert_eq((events[1] as InputEventKey).physical_keycode, pages[action][1], String(action))
 
 
 func test_the_radial_entry_picks_are_the_dpad_and_the_numbered_keys() -> void:
-	# M8-T24 (D90): keys 1-9 are entries 1-9, the keyboard only (the D-pad does nothing in a radial menu, maintainer
-	# 2026-11-19; key 9 for a target ring of eight ships and NONE, 2026-11-20). Fixed, outside the profiles, read only while a
-	# radial menu is open.
-	assert_eq(InputAdapter.RADIAL_ENTRIES.size(), 9)
-	for i: int in 9:
+	# M8-T24 (D90): keys 1-8 are entries 1-8, the keyboard only (the D-pad does nothing in a radial menu, maintainer
+	# 2026-11-19; a ring has at most eight slices, Q176). Fixed, outside the profiles, read only while a radial menu is open.
+	assert_eq(InputAdapter.RADIAL_ENTRIES.size(), 8)
+	assert_false(InputMap.has_action(&"radial_entry_9"), "no ring has a ninth entry")
+	for i: int in 8:
 		var action: StringName = InputAdapter.RADIAL_ENTRIES[i]
 		assert_true(InputAdapter.RADIAL_ACTIONS.has(action), String(action))
 		assert_false(InputAdapter.ACTIONS.has(action), "%s is not a profile action" % action)

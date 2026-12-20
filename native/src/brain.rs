@@ -141,6 +141,9 @@ pub struct ScsBrains {
     keep_outs: Vec<keep_out::KeepOut>,
     // What the traffic control told its ships (M10-T115), set by `LaneOrders` each tick, copied into each launch.
     lanes: Vec<crate::lane_run::Order>,
+    // The stations whose alert is raised (M10-T160, Q178): each one's body id and radius, m, set by `StationAlert` at
+    // every poll, copied into each launch.
+    station_alerts: Vec<(i64, f64)>,
     // What arrived for the hosted drivers while the brains were away, and what the frame's readers see meanwhile.
     pending: Vec<Pending>,
     mirror: Vec<HostedView>,

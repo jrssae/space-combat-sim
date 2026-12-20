@@ -80,7 +80,7 @@ static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mes
 	if not piece.is_empty() and piece != hull:
 		return section_mesh(dir, piece, file)
 	var parent: Mesh = load_textured(dir, hull) if not hull.is_empty() else null
-	var mesh: Mesh = _imported_mesh(path) if parent != null else null
+	var mesh: Mesh = imported_mesh(path) if parent != null else null
 	if mesh == null:
 		push_warning("MeshAssets: %s or its parent's mesh is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -103,7 +103,7 @@ static func section_mesh(dir: String, entry: Dictionary, file: String) -> Mesh:
 	var path: String = dir.path_join(file)
 	if _cache.has(path):
 		return _cache[path]
-	var mesh: Mesh = _imported_mesh(path)
+	var mesh: Mesh = imported_mesh(path)
 	if mesh == null:
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -123,7 +123,7 @@ static func interior_mesh(dir: String, entry: Dictionary, hull: Mesh) -> Mesh:
 	var path: String = dir.path_join(String(entry.get("interior_file", "")))
 	if _cache.has(path):
 		return _cache[path]
-	var mesh: Mesh = _imported_mesh(path)
+	var mesh: Mesh = imported_mesh(path)
 	if mesh == null:
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -177,7 +177,7 @@ static func prop_mesh(dir: String, surface: Dictionary, file: String, world_deta
 	var path: String = dir.path_join(file)
 	if _cache.has(path):
 		return _cache[path]
-	var mesh: Mesh = _imported_mesh(path)
+	var mesh: Mesh = imported_mesh(path)
 	if mesh == null:
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -204,7 +204,7 @@ static func load_textured(dir: String, entry: Dictionary, sheen: bool = true) ->
 	var path: String = dir.path_join(String(entry.get("file", "")))
 	if _cache.has(path):
 		return _cache[path]
-	var mesh: Mesh = _imported_mesh(path)
+	var mesh: Mesh = imported_mesh(path)
 	if mesh == null:
 		push_warning("MeshAssets: %s is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
@@ -575,8 +575,8 @@ static func _texture(path: String) -> Texture2D:
 	return load(path) as Texture2D
 
 
-# The first mesh of an imported glb scene.
-static func _imported_mesh(path: String) -> Mesh:
+## The first mesh of an imported glb scene; null when the file is missing or not imported.
+static func imported_mesh(path: String) -> Mesh:
 	if not ResourceLoader.exists(path):
 		return null
 	var scene := load(path) as PackedScene

@@ -89,7 +89,7 @@ still cycles every target.
 A slot is `{label, sub, detail, color, payload}`. The owner feeds `point`, `select` and `back` and decides what a selected
 entry does.
 
-**One slice per entry (D90, M8-T24).** A ring has exactly as many equal slices as its page has entries (1 to 8; three are 120
+**One slice per entry (D90, M8-T24).** A ring has exactly as many equal slices as its page has entries (1 to 8, never more, Q176; three are 120
 degrees each, five 72): `push` drops empty slots, so an unavailable entry (DOCK with no home dock in range) leaves the ring
 rather than leaving a blank, and nothing blank is drawn or pickable. The first entry is at the top and the rest follow
 clockwise in page order. "None" (the target menu's second ring) sits straight down on an even ring and on the first slice past
@@ -99,17 +99,37 @@ selects; keys 1-8 (`radial_entry_1`..`_8`, keyboard only, fixed in `project.godo
 `sample_radial` as `UiCommand.radial_entry`, seeded as held when a menu opens) pick the entry in that place of the page order
 at once, as a highlight and select: keys 1 to N on a ring of N, a key past the last does nothing. The D-pad has no effect while
 a radial menu is open (maintainer, 2026-11-19): `sample_radial` reads the comms action's keys only
-(`InputSource.is_key_pressed`), so D-pad Right neither picks nor closes; B closes on the pad, Ctrl or Escape on the keyboard. The consoles' `pick`/`highlight <n>` take the
+(`InputSource.is_key_pressed`), so D-pad Right neither picks nor closes; B closes on the pad, Ctrl or Escape on the keyboard. `radial_page_up` and
+`radial_page_down` (LB and Page Up, RB and Page Down) page a list in a radial menu, read by `sample_radial` as
+`UiCommand.radial_page`; it also gives the stick alone (`radial_stick`), the mouse's travel (`radial_mouse`) and the wheel's
+notches (`radial_wheel`). The consoles' `pick`/`highlight <n>` take the
 index in page order.
 
 **The target menu.** `TargetMenu` (pure) builds the pages from one candidate list: the six categories with counts, then
-the nearest eight of one and NONE (maintainer, 2026-11-20). The launch base heads ALLIES while it is a candidate: the node in
+the nearest of one and NONE: at most eight slices (Q176), so seven contacts and NONE, or, when the category holds more, the
+nearest six, MORE (last in page order, its second line "N more") and NONE. The launch base heads ALLIES while it is a candidate: the node in
 `TargetCategories.LAUNCH_BASES` (a station; later a carrier) whose `home_id` is the player's home (the scenario's `player.home`,
 or the station whose Cobra bay launched it) is pinned first (`summarise`'s `pinned_id`), counting toward the eight; a mission
-with no launch source pins nothing. Keys 1-9 pick a ring of eight and NONE by place. `select` returns `{action: target | waypoint | clear_target | clear_waypoint, id, label,
+with no launch source pins nothing. Keys 1-8 pick by place. `select` returns `{action: target | waypoint | clear_target | clear_waypoint, id, label,
 point}` and closes. `TargetMenuDirector` (a node under `Main`) reads `TargetingController.candidates()` before it pauses
 the tree, since a paused marker is not in play, then carries the pick out after it resumes. `Main` calls its `step` only
 while it is open, with `InputAdapter.sample_radial`'s command.
+
+**The "more" list (M10-T163, Q176, Q177).** MORE opens `TargetMenu.list` (`TargetList`, pure) over the category's ring, drawn
+by `TargetListView` (layer 45) in the ring's place (`RadialMenuView.ring_hidden`; the focus pull stays): every candidate
+(`TargetCategories.grouped`: one pass, one native sort a category, at most `LIST_GROUP_MAX` 99 a group) under its group's
+header and count, groups in the first ring's order and empty ones left out, the objectives last; each group nearest first by
+range alone (the launch base's pin is the ring's only). A row is name, class (`TargetMenuFacts.class_text`; never for an
+unknown contact; an objective's actor) and range; no hull column, the hull's state is the preview's. The list opens at the
+category's first contact its ring left out. The stick or arrows step a row (held: again after 0.4 s, then every 0.08 s) and,
+left or right, a group (`ListDriver`; a lean held over from the ring counts only once let go); LB/RB or Page Up/Page Down page
+(the window less two rows); the mouse's travel steps a row every 40 px and the wheel a row a notch; A, Enter or Mouse 1 picks
+and closes (a capital opens its subsystem ring, whose back returns to the list); B, Backspace or Mouse 2 returns to the ring;
+keys 1-8 do nothing there. Moves wrap (`ListWrap.move`, shared by every list menu, M10-T165): a row past the last is the
+first and before the first the last; a page stops at the end first and wraps on the next press. The window keeps the
+highlight in view, with its group's header when it is the group's first entry. The preview follows the list's highlight.
+Console: `targetmenu pick more`, then `pick`/`highlight` take an entry's index in the list or its label; `target_menu.page`
+reads `list`, `target_menu.list_first` the first line in view.
 
 **Input while a radial menu is open.** `begin_radial` seeds the menu's select and back from what is held;
 `sample_radial` reads the direction pointed (the `radial_*` actions, else the mouse's travel), select, back and Start, and
@@ -170,6 +190,19 @@ radius, on the nearer side only. A flat face has no bend however steep, so only 
 (the Saturns' tanks) whose outline has no crease. The viewport has MSAA 4x, a transparent ground and `mesh_lod_threshold`
 0, so the solid is the same full mesh the edges were found on.
 
+**An unknown contact's outline (Q176, Q181, M10-T166).** An unidentified contact must not show what kind of ship it is, so the
+menu's panel (ring and list) and the HUD's target box draw it as the outline of its big parts alone, fading in and out
+(`TargetPreviewModel.fade_alpha`; `HudWires.target_alpha` for the box), with no lines inside and no damage colours. The solid
+is built once per hull with its asset (`tools/procgen/core/outline_mesh.py`, run by `build_one` for every hull that can be
+unknown: the catalogue's ships and capitals with a freighter's pods, the station and the display models): each mesh entry's
+far mesh (else the mesh), welded, its parts under 12 % of the hull's radius across dropped (aerials, turrets, loose plates),
+thinned to 3 000 triangles where the shape allows, written beside the source as `<source>_outline.glb` and named in the
+entry's `outline`. `python3 -m tools.procgen outline <ids|all>` adds them to hulls already built. `HudWires.outline_parts_of`
+places them as `parts_of` places the wireframe; `WirePreview.show_hull(..., outline_only = true)` finds no edges and swaps the
+depth pass for `wire_silhouette.gdshader`: a line only where the solid meets space open to the view's edge along one of eight
+directions, gaps under about 1.6 % of the view's height closed, and a hole the hull closes round filled in the ground colour, so
+neither a slot nor a ring's middle shows. A known contact keeps the full wireframe.
+
 **Edges are found once per mesh and kept for the session** (`WirePreview._edges`, by the mesh's instance id). The search is
 GDScript, about 1 microsecond a triangle: 53 ms for the largest hull in one go. That is several frames, so `WirePreview`
 gives it 2 ms a frame (`FeatureEdgeJob`); the outline shows at once and the creases appear when the search ends (4 frames
@@ -185,12 +218,15 @@ id, the pod count, whether its pilot is attacking the player) go to `TargetPrevi
 | ship | name, IFF colour | class · faction | hull bar and percent, range, closing speed, cargo pods (a hull with pod mounts) | wireframe |
 | beacon | name | `Nav buoy` · faction | range, closing speed | wireframe |
 | objective | its actor or id | `Mission objective` | its text, range | its actor's wireframe, or a diamond for a bare place |
-| unknown | `UNKNOWN`, grey | `No transponder` | range, closing speed | `NO ID`, no wireframe |
+| unknown | `UNKNOWN`, grey | `No transponder` | range, closing speed | its outline fading in and out (Q176), else `NO ID` |
 | none | `NONE`, grey | what picking it clears | | nothing |
 
 `ATTACKING YOU` shows over the drawing when the ship's pilot has the player selected and its brain describes an attack
 (`attack`, `ram`, or `aggro` in its attack state); a ship that only has the player selected does not count. An unknown
-contact gets none of its facts. Closing speed is `TargetingSystem.compute_readout`'s, signed, positive closing.
+contact gets none of its facts and no hull bar; its outline (Q176) swells in and out over 3.6 s from nothing to 0.85 opaque,
+and in about one 1.2 s slot in three flickers for 0.2 s (`TargetPreviewModel.fade_alpha`: the time it has shown and a
+hash of its id, no shared random state). A capital is drawn from the parts the HUD's target box draws (`HudWires.parts_of`,
+`TargetMenuFacts.parts`), framed for its own size in the frame it is shown, on the ring and in the list. Closing speed is `TargetingSystem.compute_readout`'s, signed, positive closing.
 
 **Cost (RX 6950 XT, Forward+).** Showing: 9 draw calls (3 in the viewport for a one-part hull) and 0.06 to 0.15 ms of CPU a
 frame; the frame rate stays at the 144 Hz cap in the dogfight and in `bench battle 300`. Hidden: nothing.

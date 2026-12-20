@@ -3,13 +3,15 @@
 
 from __future__ import annotations
 
+import dataclasses
 import time
 from pathlib import Path
 from typing import Any
 
 from .assets import ASSETS
 from .core.context import AssetOutputs, BuildContext
-from .core.manifest import MANIFEST_NAME, validate_manifest
+from .core import outline_mesh
+from .core.manifest import MANIFEST_NAME, read_manifest, validate_manifest, write_manifest
 
 
 def build_one(asset_id: str, seed: int, out_root: Path, options: dict[str, Any] | None = None) -> AssetOutputs:
@@ -21,6 +23,7 @@ def build_one(asset_id: str, seed: int, out_root: Path, options: dict[str, Any] 
     if not manifest_path.is_file():
         raise RuntimeError(f"{asset_id}: build() did not write {MANIFEST_NAME}")
     validate_manifest(outputs.manifest)
+    outputs = add_outlines(outputs)
     missing = [str(p) for p in outputs.files if not Path(p).is_file()]
     if missing:
         raise RuntimeError(
@@ -40,3 +43,13 @@ def timed_build(asset_id: str, seed: int, out_root: Path, options: dict[str, Any
     except Exception as exc:  # noqa: BLE001 - report which asset failed, keep building the rest
         return None, f"{type(exc).__name__}: {exc}", time.perf_counter() - started
     return outputs, "", time.perf_counter() - started
+
+
+def add_outlines(outputs: AssetOutputs) -> AssetOutputs:
+    """A hull that can be an unknown contact gets the outline it shows as one (``outline_mesh``), from its finished files."""
+    if not outline_mesh.wanted(outputs.asset_id):
+        return outputs
+    manifest = read_manifest(outputs.out_dir)
+    written = outline_mesh.add_outlines(outputs.out_dir, manifest)
+    write_manifest(outputs.out_dir, manifest)
+    return dataclasses.replace(outputs, manifest=manifest, files=(*outputs.files, *written))

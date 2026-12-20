@@ -208,6 +208,8 @@ pub struct Params {
     pub keep_outs: Vec<KeepOut>,
     /// The traffic control's orders as the launch found them (M10-T115).
     pub lanes: Vec<lane_run::Order>,
+    /// The stations whose alert is raised as the launch found them (M10-T160): body id and radius, m.
+    pub station_alerts: Vec<(i64, f64)>,
 }
 
 /// One tick's job: the brains' state, the rows it thinks over, the batch and the pool it may use.
@@ -381,6 +383,13 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
     work.field.capitals.sort_by_key(|e| e.0);
     work.field.runs = snap.capitals.tuning.runs;
     work.field.raiders_ix = snap.capitals.raiders_ix;
+    // The raised station alerts on their stations' rows (M10-T160, Q178), for the civilians that wait for the all clear.
+    work.field.alert_zones.clear();
+    for &(body, radius_m) in &p.station_alerts {
+        if let Ok(row) = usize::try_from(snap.row_for_kernel(body)) {
+            work.field.alert_zones.push((snap.rows.positions[row], radius_m));
+        }
+    }
     // The civilians' flight marks (M5-T16) from every brain's last think, before any think of this pass reads them.
     {
         let Work {

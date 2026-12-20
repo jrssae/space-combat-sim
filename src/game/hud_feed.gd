@@ -225,13 +225,14 @@ func build_hud_input() -> HudInput:
 	return input
 
 
-# The damage wireframes: the flown hull's, and the target's once it is identified.
+# The damage wireframes: the flown hull's, and the target's (an unidentified one's outline only, Q181).
 func _feed_wires(input: HudInput, ship: Ship) -> void:
 	var wires: HudWires = _services.hud.wires if _services.hud != null else null
 	if wires == null:
 		return
-	var marker := instance_from_id(input.target.id) as Targetable if input.target != null and not input.target_unknown \
+	var marker := instance_from_id(input.target.id) as Targetable if input.target != null \
 			and is_instance_id_valid(input.target.id) else null
-	wires.follow(ship, marker.get_parent() if marker != null else null)
+	wires.follow(ship, marker.get_parent() if marker != null else null, input.target_unknown)
 	input.own_wire = wires.own_texture()
 	input.target_wire = wires.target_texture()
+	input.target_wire_alpha = wires.target_alpha()

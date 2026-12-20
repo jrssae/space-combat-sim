@@ -1,7 +1,7 @@
 class_name FrontEnd
 extends Control
-## The front end (architecture §18, D57): the Cobra-bay hangar (M7-T09, D77: `HangarBackdrop`, its own lights and a slow dolly
-## along the racks; M5's sky with a slow camera drift when the interior is not generated) behind a `MenuFrame` whose root page is the main
+## The front end (architecture §18, D57): the reference station's Cobra hall (Q182: `HangarBackdrop`, its own lights and a slow
+## loop along the catwalk and back along the floor; M5's sky with a slow camera drift when the station is not generated) behind a `MenuFrame` whose root page is the main
 ## menu (M5-T45: New game, Load game (greyed out until saves exist), Free flight, Test scenarios, Settings, Quit). New game (the
 ## missions), Test scenarios (every other scenario but free flight) and Free flight start a run through `Game.play` (the loading
 ## screen); Settings opens the shared pages in the frame; Quit leaves. Everything is reachable and usable with the pad alone.
@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 		_camera.basis = drift_basis(_elapsed_s)
 
 
-## The hangar behind the menu (M7-T09).
+## The Cobra hall behind the menu.
 func backdrop() -> HangarBackdrop:
 	return _backdrop
 

@@ -33,7 +33,8 @@ extends RefCounted
 ## targets on the tick the game resumes. The menu's own actions (`RADIAL_ACTIONS`) are fixed like the menu kit's `ui_*`
 ## ones, not part of a control profile: the LEFT stick or the arrow keys point (M7-T37; the right stick is not read, and the game is
 ## paused, so it flies again as the menu closes), A or Enter selects, B or Backspace backs, and keys 1-8 pick the ring's entries
-## by their order (M8-T24, `RADIAL_ENTRIES`; key 9 too, for a target ring of eight and NONE). The D-pad does nothing while a radial menu is open (maintainer, 2026-11-19).
+## by their order (M8-T24, `RADIAL_ENTRIES`; a ring has at most eight, Q176). LB and RB or Page Up and Page Down page a list in a
+## radial menu (the target menu's "more" list), and the mouse's travel and wheel move it. The D-pad does nothing while a radial menu is open (maintainer, 2026-11-19).
 
 const MAIN_RIGHT := &"main_right"
 const MAIN_LEFT := &"main_left"
@@ -89,10 +90,13 @@ const RADIAL_LEFT := &"radial_left"
 const RADIAL_RIGHT := &"radial_right"
 const RADIAL_SELECT := &"radial_select"
 const RADIAL_BACK := &"radial_back"
-## Pick the ring's entries by order while a radial menu is open (M8-T24): keys 1-9, the keyboard only (a target ring holds eight
-## ships and NONE).
+## Pick the ring's entries by order while a radial menu is open (M8-T24): keys 1-8, the keyboard only (a ring has at most eight
+## slices, Q176).
 const RADIAL_ENTRIES: Array[StringName] = [&"radial_entry_1", &"radial_entry_2", &"radial_entry_3", &"radial_entry_4",
-		&"radial_entry_5", &"radial_entry_6", &"radial_entry_7", &"radial_entry_8", &"radial_entry_9"]
+		&"radial_entry_5", &"radial_entry_6", &"radial_entry_7", &"radial_entry_8"]
+## Page a list in a radial menu: LB or Page Up, RB or Page Down.
+const RADIAL_PAGE_UP := &"radial_page_up"
+const RADIAL_PAGE_DOWN := &"radial_page_down"
 
 ## Every action the game reads; project.godot must declare each one (tests/unit/test_input_map.gd).
 const ACTIONS: Array[StringName] = [
@@ -107,7 +111,7 @@ const ACTIONS: Array[StringName] = [
 ## A radial menu's own actions: declared in project.godot, read only while one is open, never rebound by a profile.
 const RADIAL_ACTIONS: Array[StringName] = [RADIAL_UP, RADIAL_DOWN, RADIAL_LEFT, RADIAL_RIGHT, RADIAL_SELECT, RADIAL_BACK,
 	&"radial_entry_1", &"radial_entry_2", &"radial_entry_3", &"radial_entry_4", &"radial_entry_5", &"radial_entry_6",
-	&"radial_entry_7", &"radial_entry_8", &"radial_entry_9"]
+	&"radial_entry_7", &"radial_entry_8", RADIAL_PAGE_UP, RADIAL_PAGE_DOWN]
 
 ## Actions reported as one-tick edges on press rather than held state. `TARGET_NEXT` and `TARGET_CYCLE` are not among
 ## them: they are the tap-or-hold buttons (see `target_hold_s`). `AUTOTRACK`'s edge is kept for the resync but it acts
@@ -334,7 +338,7 @@ func sample_menu(source: InputSource, dt: float) -> UiCommand:
 ## A radial menu opens: its select, back and entry picks, and the comms key, are seeded from what is held (the button that opened
 ## it is also its back), and the mouse points from the centre again.
 func begin_radial(source: InputSource) -> void:
-	for action: StringName in [RADIAL_SELECT, RADIAL_BACK, PAUSE] + RADIAL_ENTRIES:
+	for action: StringName in [RADIAL_SELECT, RADIAL_BACK, PAUSE, RADIAL_PAGE_UP, RADIAL_PAGE_DOWN] + RADIAL_ENTRIES:
 		_prev_pressed[action] = source.is_pressed(action)
 	_prev_pressed[_COMMS_KEY] = source.is_key_pressed(COMMS_MENU)
 	_radial_pointer = Vector2.ZERO
@@ -366,17 +370,29 @@ func sample_radial(source: InputSource, dt: float) -> UiCommand:
 		if pressed and not bool(_prev_pressed.get(RADIAL_ENTRIES[i], false)) and ui.radial_entry < 0:
 			ui.radial_entry = i
 		_prev_pressed[RADIAL_ENTRIES[i]] = pressed
+	for action: StringName in [RADIAL_PAGE_UP, RADIAL_PAGE_DOWN]:
+		var pressed: bool = source.is_pressed(action)
+		if pressed and not bool(_prev_pressed.get(action, false)):
+			ui.radial_page += -1 if action == RADIAL_PAGE_UP else 1
+		_prev_pressed[action] = pressed
 	ui.radial_point = source.get_vector(RADIAL_LEFT, RADIAL_RIGHT, RADIAL_DOWN, RADIAL_UP, stick_deadzone)
+	ui.radial_stick = ui.radial_point
 	var px: Vector2 = source.take_mouse_delta()
+	ui.radial_mouse = px
 	if not px.is_zero_approx():
 		_radial_pointer = (_radial_pointer + Vector2(px.x, -px.y)).limit_length(RADIAL_MOUSE_REACH_PX)
 		if ui.radial_point.is_zero_approx():
 			ui.radial_point = _radial_pointer / RADIAL_MOUSE_REACH_PX
-	source.take_wheel_steps()
+	ui.radial_wheel = source.take_wheel_steps()
 	_mouse_rate = Vector2.ZERO
 	resync_edges(source)
 	last = cmd
 	return ui
+
+
+## The mouse points a radial menu from the centre again (a list over the ring took its travel).
+func recentre_radial_pointer() -> void:
+	_radial_pointer = Vector2.ZERO
 
 
 ## The radial menu closed: every edge is re-seeded, the button that selected does not fire and the left stick that pointed does
