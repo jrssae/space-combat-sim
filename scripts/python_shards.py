@@ -40,6 +40,7 @@ WEIGHTS: dict[str, float] = {
     "test_babylon5_station_ref": 120,
     "test_raider_strike_carrier": 405,  # M10-T148: as measured on oscar
     "test_centauri_vorchan": 1036,  # as measured on oscar
+    "test_brakiri_avioki": 452,  # as measured on oscar
     "test_starfury_aurora": 170,  # the default build and a second one for the seed tests
     "test_ea_omega_looks": 256,
     "test_ea_shuttles": 187,  # M9-T32 R12: no seed-7 build (local 104 to 82 s)
