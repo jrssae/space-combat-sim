@@ -19,6 +19,7 @@ This is a navigation index.
 - [`ea_nova` (M10-T23)](assets-capital/ships/ea_nova.md)
 - [`ea_hyperion` (M10-T22)](assets-capital/ships/ea_hyperion.md)
 - [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md)
+- [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/ships/centauri_vorchan.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
 - [Weapons and loadouts (T03)](assets-capital/shared.md)
 
@@ -67,6 +68,10 @@ Read [`ea_hyperion` (M10-T22)](assets-capital/ships/ea_hyperion.md).
 ### `ea_asimov` (M10-T53)
 
 Read [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md).
+
+### `centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)
+
+Read [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/ships/centauri_vorchan.md).
 
 ### M10 lengths (T01)
 
