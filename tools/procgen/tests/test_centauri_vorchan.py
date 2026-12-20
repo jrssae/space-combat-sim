@@ -20,6 +20,7 @@ from tools.procgen.assets import ASSETS, NEEDS_SOURCE, PEAK_MB
 from tools.procgen.assets import centauri_vorchan as vo
 from tools.procgen.core import capital as cap
 from tools.procgen.core import collision as col
+from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
@@ -112,6 +113,10 @@ class VorchanBuildTests(unittest.TestCase):
             if w["kind"] == "turret":
                 seat = min(self.hp["seats"], key=lambda s: float(np.linalg.norm(np.subtract(s["position"], w["position"]))))
                 self.assertGreater(float(np.dot(seat["forward"], w["forward"])), np.cos(np.radians(30.0)), f"{w['name']} rests within its swing")
+
+    def test_the_mounts_are_the_loadouts(self) -> None:
+        for asset_id in (vo.ASSET_ID, vo.ASSET_ID_II):  # the larger ship's mounts are the smaller one's, by its own test
+            self.assertEqual(loadout.problems(self.hp, loadout.read(), asset_id), [])
 
     def test_the_mines_drop_aft_from_the_tail_between_the_engines(self) -> None:
         self.assertEqual(sorted({w["kind"] for w in self.hp["weapons"]}), ["mine", "turret"], "no missiles: the model has no launcher")

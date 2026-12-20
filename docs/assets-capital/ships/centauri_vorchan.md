@@ -95,7 +95,35 @@ Every Centauri bolt is orange-red (`bolt_color` 3, 1, 0.25) with a pale core and
 material's next pass (`assets/shaders/bolt_halo.gdshader`), sized by the bolt itself. Under TAA it is fainter: the additive
 light loses most of itself there (the default is SMAA). The Primus's battle laser keeps its color for now.
 
-### Not built yet
+### In the game
 
-The `ShipSpec`, the catalog entry, the loadout row (T03's row still lists four light guns and two missiles), flight, balance and the
-place in the line-up.
+`assets/ships/centauri_vorchan.tres` and `centauri_vorchan_ii.tres`, catalog ids the same, capital class `cruiser` (heard 200 km
+out), `centauri` doctrine. Names come from the Centauri list.
+
+| | Vorchan | Vorchan II |
+|---|---|---|
+| Hull points | 7 000 | 12 600 |
+| Plasma accelerators | 2, each 2 barrels x 4 shots x 100, 0.5 s apart, every 6 s: 4.5 s of rest | the same at 180 |
+| Light particle guns | 6, each 2 x 6 every 2.2 s | the same at 10.8 |
+| Guided mines | 4 a drop, 30 s apart, at most 12 in play, 400 each | the same at 720 |
+| Nominal damage a second: accelerators, light guns | 267, 33 | 480, 59 |
+| Jump | by a gate or a friend's point | its own point, 60 s of recharge |
+| Mass | 7.6e7 kg | 3.04e8 kg |
+| Ahead, sideways and up (no retros) | 2.0, 1.0 m/s2 | 1.5, 0.75 m/s2 |
+| Turn rate, its build-up | 8 deg/s, 2 deg/s2 | 5 deg/s, 1 deg/s2 |
+
+- **1.8 times:** the Vorchan II's loadout row names its own `weapon_damage` for every weapon; the weapon rows stay shared, so the
+  light gun the Primus carries too is untouched. Its mines' blasts are scaled, not their reach.
+- **First flight numbers, to be tuned:** the mass is the skin's area at 260 kg/m2 (the Omega's rule), the inertia a solid box's; thrust
+  and turn lie between the strike carrier's and the Hyperion's. With no retros it turns about to brake and slides on its side
+  thrust; the shared helm starts no turn for less than 3 m/s, so a slow stop can leave it drifting at up to that.
+- **The keel gun's aim:** the beak's tip hides every point of a target from it but along its own line, so a gun with no swing takes a
+  target when its barrel's line is free (`visible_point` in `native/src/capital_gun_kernels.rs`).
+- **Wing guns:** each picks the nearest fighter to itself on its own. Nothing keeps two of them off one fighter: a line of six as wide as
+  the wings is shared out, a tight wing is not.
+- **Sounds:** `gun_medium` and `gun_light` for the guns, as their class asks, `explosion_capital` for its death; mines, engines and the break-up have no event yet.
+- **Line-up:** both stand in the Centauri row of `ship_showcase`, behind the Sentri.
+- **Tests:** `tests/integration/test_centauri_vorchan.gd` (spawn, flight, the bursts and both guns' hits, the swing, mines, its brain's
+  fight, the gate and the own point, death), the loadout rows in `test_capital_loadouts.py`.
+
+Not done: balance (its own task), free flight (capitals cannot be flown yet).
