@@ -837,7 +837,8 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
 
 // Where on row `j`, in its body frame, mount `m` at `from` (its ship's basis `own_basis`) can see past its own hull: the centre
 // when it shows (always, for a launcher), else for a big hull the first that shows of the `AIM_POINTS_TRIED` surface volume
-// centres lying highest over the mount's base; none when its own hull hides them. `points` is scratch.
+// centres lying highest over the mount's base; none when its own hull hides them, but the centre for a gun with no swing whose
+// barrel looks out past its own hull (a keel gun under the bow's tip). `points` is scratch.
 fn visible_point<F: Fn(i64) -> Option<usize>>(
     m: &Mount,
     world: &GunWorld<'_, F>,
@@ -856,6 +857,10 @@ fn visible_point<F: Fn(i64) -> Option<usize>>(
     let (basis, origin) = (&rows.bases[j], rows.positions[j]);
     // The parts lying highest over the mount's base (for a fixed gun, nearest its line) clear its own hull most easily.
     let axis = normalized(xform(own_basis, m.axis));
+    // A gun with no swing never points at them: when its barrel's own line is free, its helm can bring that line onto the target.
+    let line_free = m.fixed
+        && m.min_elevation >= std::f64::consts::FRAC_PI_2
+        && !own_hull_blocks(world, owner, from, add(from, scale(axis, m.spec.reach_m() as f32)));
     points.clear();
     points.extend(surface.volumes.iter().enumerate().map(|(k, v)| {
         let local = Vector3::new(v.centre[0] as f32, v.centre[1] as f32, v.centre[2] as f32);
@@ -872,6 +877,7 @@ fn visible_point<F: Fn(i64) -> Option<usize>>(
         .iter()
         .find(|&&(_, _, local)| !own_hull_blocks(world, owner, from, add(origin, xform(basis, local))))
         .map(|&(_, _, local)| local)
+        .or(line_free.then_some(Vector3::ZERO))
 }
 
 // The World point a gun aims at on row `j`: `aim_local` in its body frame.

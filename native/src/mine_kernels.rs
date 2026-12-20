@@ -155,6 +155,8 @@ pub struct Mines {
     pub owner: Vec<i64>,
     /// The bolt row it flies as (negative owned id), 0 for none.
     pub bolt: Vec<i64>,
+    /// What its kind's blast damage is multiplied by (its layer's, 1 for a placed mine).
+    pub blast_scale: Vec<f64>,
     /// The grid of the fixed mines, sorted by cell then slot; rebuilt when `dirty`.
     pub cells: Vec<((i32, i32, i32), u32)>,
     pub dirty: bool,
@@ -198,6 +200,7 @@ impl Mines {
         self.fuse_at.push(f64::INFINITY);
         self.owner.push(0);
         self.bolt.push(0);
+        self.blast_scale.push(1.0);
     }
 
     /// Lays a mine in the first free slot (or `at_slot`, when it is free) and returns the slot, or none when the table is
@@ -240,6 +243,7 @@ impl Mines {
         self.fuse_at[slot] = f64::INFINITY;
         self.owner[slot] = owner;
         self.bolt[slot] = 0;
+        self.blast_scale[slot] = 1.0;
         self.dirty = true;
         Some(slot)
     }

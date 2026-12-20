@@ -104,7 +104,8 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
 
 - **Mounts.** Every `turret` and `missile` mount of a capital's hardpoints whose weapon has a bolt or launcher `WeaponSpec`
   (`assets/weapons/<id>.tres`, T03's numbers; `barrels` bolts a shot, `burst_shots` a burst; the hull's `damage_scale` on an
-  anti-capital weapon, Q54). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
+  anti-capital weapon, Q54; a hull's own `weapon_damage` in place of a weapon's usual damage, its mines' too: the Vorchan II hits
+  1.8 times as hard, Q185). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
   usual 10 deg below the base) and slews at its traverse and elevation rates; a **fixed gun** (traverse under 90 deg: the
   Hyperion's bow heavies, the Nova's 12 fixed pulse cannons, Q71) aims only within its gimbal round its `forward` and holds targets in a
   cone 25 deg wider, so the helm can bring one onto its line; a **launcher** covers 120 deg round its cells' axis (its rounds climb
@@ -120,7 +121,8 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   (`rows::seen_ix`), so a renegade broadcasting Earth Alliance is passed by, launchers included (Q55). A gun's own hull (hull
   and rotors) must not hide the target: it aims at the centre when that shows, else at the first of a big hull's six surface
   volume centres lying highest over its base that does (`aim_local`, in the target's frame); a mount whose every candidate is
-  hidden waits 60 ticks. A launcher is never hidden.
+  hidden waits 60 ticks. A fixed gun with no gimbal whose own barrel line is free takes a target hidden from it all the same: the
+  helm brings that line onto it (the Vorchan's keel gun looks out through a slot under the beak's tip). A launcher is never hidden.
 - **Fire.** A gun leads its aim point (the turret kernels' `aim`, `gate`, `spread`, `shot`) and fires when its miss is within the
   target's radius (a capital: a tenth of it, at least 20 m); a fixed gun fires when its barrel's line, against the target's
   motion over the flight, meets the target's surface or one of its rotating sections (its sphere for a small hull). The line
@@ -262,8 +264,9 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   hostile capital (as the ship perceives it, so a disguised renegade is passed by) 4 to 12 km away inside a 60 deg cone and send a
   mine at where it will be, stopping 100 m short of its surface (`surface::path_entry`); the Vorchan's mount (`centauri_guided_mine`)
   drops 4 guided mines side by side every 30 s while a hostile hull is within 3 km astern, at most 12 in play from the ship. A
-  lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`). No hull has these mounts yet (T25, T26): the tests drive
-  the layers with the test cruiser's.
+  layer's blast scale (`set_layer_blast_scale`, the hull's `weapon_damage` over the mine's) stays with each mine it lays. A
+  lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`). The Vorchans have the guided one;
+  the energy launchers wait for the G'Quan (T25), so their tests drive the test cruiser's.
 - **Placing fields (data).** A scenario's `minefields[]` and a mission's `MissionApi.lay_minefield` take one entry
   (`MineFieldPlan`: `faction`, `kind`, `pattern` box, sphere, shell, ring, line or points, its numbers, `seed`, `min_gap_m`;
   `centre` the field's anchor in a scenario, `at` and `anchor` in a mission). The mines of a placed field are `StaticRows` of

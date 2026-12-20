@@ -45,6 +45,8 @@ pub struct Layer {
     pub drop_mps: f64,
     /// How far in front of the mount the mine appears, m (clear of its own hull).
     pub clearance_m: f64,
+    /// What its mines' blast damage is multiplied by (a hull whose mines hit harder than their kind's; 1 for the others).
+    pub blast_scale: f64,
     pub next_at: f64,
     pub search_at: f64,
 }

@@ -135,12 +135,20 @@ static func hull_class(id: String) -> String:
 	return str((entry as Dictionary).get("class", "")) if entry is Dictionary else ""
 
 
-## A hull's loadout row (`hull`, `damage_scale`, ...), empty when the loadouts do not list `id` (M10-T09: what a death's blast
-## scales by). Shared and read-only to the caller.
+## A hull's loadout row (`hull`, `damage_scale`, `weapon_damage`, ...), empty when the loadouts do not list `id`
+## (M10-T09: what a death's blast scales by). Shared and read-only to the caller.
 static func hull_entry(id: String) -> Dictionary:
 	_read_loadouts()
 	var entry: Variant = _hulls.get(id)
 	return entry if entry is Dictionary else {}
+
+
+## How many times its weapon row's damage a bolt (or a mine) does from hull `hull_id`'s mounts of weapon `weapon`: the hull row's
+## own `weapon_damage` over the row's `damage`, 1 when the hull names none (the Vorchan II hits 1.8 times as hard).
+static func weapon_damage_ratio(hull_id: String, weapon: String) -> float:
+	var own: Variant = (hull_entry(hull_id).get("weapon_damage", {}) as Dictionary).get(weapon)
+	var usual: float = float(weapon_entry(weapon).get("damage", 0.0))
+	return float(own) / usual if own != null and usual > 0.0 else 1.0
 
 
 ## The file's table under `key` (M10-T09: `blasts`), empty when it has none. Shared and read-only to the caller.

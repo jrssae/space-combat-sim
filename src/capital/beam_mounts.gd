@@ -49,11 +49,13 @@ static func arc_half_deg(entry: Dictionary, weapon: String) -> float:
 	return 0.5 * float(row["arc_deg"]) if row.has("arc_deg") else DEFAULT_ARC_HALF_DEG
 
 
-## What hull `type_id` multiplies weapon `spec`'s damage by: its `damage_scale` for an anti-capital weapon, else 1.
+## What hull `type_id` multiplies weapon `spec`'s damage by: its own damage for that weapon (`weapon_damage`) over the weapon's,
+## times its `damage_scale` for an anti-capital weapon.
 static func damage_scale(type_id: StringName, spec: WeaponSpec) -> float:
+	var own: float = CapitalData.weapon_damage_ratio(String(type_id), String(spec.weapon_id))
 	if spec.role != &"ac":
-		return 1.0
-	return float(CapitalData.hull_entry(String(type_id)).get("damage_scale", 1.0))
+		return own
+	return own * float(CapitalData.hull_entry(String(type_id)).get("damage_scale", 1.0))
 
 
 ## `spec`'s numbers for the native rows, damage times `scale`: kind, a pulse's damage (every barrel), dps, time on, cycle,

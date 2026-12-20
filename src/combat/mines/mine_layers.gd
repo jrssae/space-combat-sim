@@ -16,7 +16,8 @@ var _links: Dictionary = {}
 
 
 ## Every `mine` mount of `hardpoints` for hull `type_id`: `{name, weapon, kind (an index of `MineKinds`), section, position,
-## forward}` in the file's order. A mount whose weapon is not a laid kind is left out with a warning.
+## forward, blast_scale (the hull's own mine damage over the kind's)}` in the file's order. A mount whose weapon is not a laid
+## kind is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weapons: Variant = hardpoints.get("weapons", [])
@@ -34,7 +35,8 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			push_warning("MineLayers: %s's mount %s names %s, which is not a mine laid in battle" % [type_id, entry.get("name", ""), weapon])
 			continue
 		out.append({"name": str(entry.get("name", "")), "weapon": weapon, "kind": kind, "section": str(entry.get("section", "")),
-				"position": _vec3(entry.get("position"), Vector3.ZERO), "forward": _vec3(entry.get("forward"), Vector3.FORWARD)})
+				"position": _vec3(entry.get("position"), Vector3.ZERO), "forward": _vec3(entry.get("forward"), Vector3.FORWARD),
+				"blast_scale": CapitalData.weapon_damage_ratio(String(type_id), weapon)})
 	return out
 
 
@@ -96,6 +98,7 @@ func _join(ship: CapitalShip, mounts: Array[Dictionary], world: WorldFrame) -> v
 	for m: Dictionary in mounts:
 		var index: int = _field.add_layer(ship.get_instance_id(), m["position"], m["forward"], int(m["kind"]), MineKinds.laying(int(m["kind"])))
 		if index >= 0:
+			_field.rows.set_layer_blast_scale(index, float(m["blast_scale"]))
 			made.append({"index": index, "name": m["name"]})
 	if made.is_empty():
 		return

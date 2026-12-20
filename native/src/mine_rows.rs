@@ -90,13 +90,13 @@ impl ScsMineRows {
         Some((i, cause))
     }
 
-    /// Mine `slot` goes off now: its kind, faction index, owner and offset from the node, or None when it was not in play.
-    pub(crate) fn go_off(&mut self, slot: usize) -> Option<(u8, u32, i64, Vector3)> {
+    /// Mine `slot` goes off now: its kind, faction index, owner, offset from the node and blast scale, or None when it was not in play.
+    pub(crate) fn go_off(&mut self, slot: usize) -> Option<(u8, u32, i64, Vector3, f64)> {
         let m = &self.mines;
         if slot >= m.len() || !m.alive[slot] {
             return None;
         }
-        let info = (m.kind[slot], m.faction_ix[slot], m.owner[slot], m.local[slot]);
+        let info = (m.kind[slot], m.faction_ix[slot], m.owner[slot], m.local[slot], m.blast_scale[slot]);
         self.detonate(slot as i64).then_some(info)
     }
 }
@@ -407,6 +407,7 @@ impl ScsMineRows {
             cone_cos: libm::cos(s[5].clamp(0.0, 180.0).to_radians()),
             drop_mps: s[6],
             clearance_m: s[7].max(0.0),
+            blast_scale: 1.0,
             next_at: 0.0,
             search_at: 0.0,
         });
@@ -418,6 +419,14 @@ impl ScsMineRows {
     fn set_layer_works(&mut self, index: i64, works: bool) {
         if let Some(l) = usize::try_from(index).ok().and_then(|i| self.layers.get_mut(i)) {
             l.works = works;
+        }
+    }
+
+    /// Layer `index`'s mines do `scale` times their kind's blast damage from now on.
+    #[func]
+    fn set_layer_blast_scale(&mut self, index: i64, scale: f64) {
+        if let Some(l) = usize::try_from(index).ok().and_then(|i| self.layers.get_mut(i)) {
+            l.blast_scale = if scale.is_finite() { scale.max(0.0) } else { 1.0 };
         }
     }
 
@@ -544,6 +553,7 @@ impl ScsMineRows {
             let Some(slot) = self.mines.lay(None, lay.kind, lay.faction_ix, local, if flying { Vector3::ZERO } else { rest_vel }, state, now_s, spec, lay.owner) else {
                 continue;
             };
+            self.mines.blast_scale[slot] = self.layers.get(lay.layer as usize).map_or(1.0, |l| l.blast_scale);
             if flying {
                 self.mines.dest[slot] = crate::v3::sub(lay.dest, origin);
                 let life = f64::from(crate::v3::distance(lay.from, lay.dest)) / spec.speed_mps.max(1.0) + mk::FLIGHT_SLACK_S;
