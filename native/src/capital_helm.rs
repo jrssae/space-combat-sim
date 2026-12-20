@@ -9,6 +9,8 @@
 //!   swing past). A half turn is flown as a turn about the hull's own up, not a loop over its back.
 //! - It keeps the hull level, its top on the World's up, unless told another top (an attitude that brings a flank's mounts to
 //!   bear), so no turn leaves it rolled.
+//! - A detour round rocks (`capital_brain::rocks`, Q148) stands in for its heading and velocity while it lasts; the brain
+//!   renews it at every think, so one it no longer renews runs out by itself.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain numbers in and out.
 use godot::builtin::{Basis, Vector3};
@@ -49,6 +51,19 @@ pub struct Helm {
     /// bow as it lies, a lower exit speed). A change to what `level` means changes how a hull brakes with it.
     pub level: bool,
     pub flipping: bool,
+    /// The way round the rocks ahead: a heading and a velocity (World frame) flown in place of the told ones, the hull kept
+    /// level, until the helm's tick count passes `detour_until`.
+    pub detour: Option<(Vector3, Vector3)>,
+    pub detour_until: i64,
+}
+
+impl Helm {
+    /// Drops a detour its brain did not renew by tick `age` (a ship gone to the tier, a brain that stopped thinking).
+    pub fn expire(&mut self, age: i64) {
+        if self.detour.is_some() && age > self.detour_until {
+            self.detour = None;
+        }
+    }
 }
 
 /// The bow within this of dead astern (cosine) turns about the hull's own up: a half turn is a turn, not a loop.
@@ -59,9 +74,10 @@ const NO_LEVEL_COS: f32 = 0.95;
 /// This tick's command for a hull at `basis` moving at `current` (World frame); the flip state moves on in `helm`.
 pub fn command(spec: &HelmSpec, helm: &mut Helm, basis: &Basis, current: Vector3) -> FlightCmd {
     let mut cmd = FlightCmd::default();
-    let dv = sub(helm.velocity, current);
+    let (heading, velocity) = helm.detour.unwrap_or((helm.heading, helm.velocity));
+    let dv = sub(velocity, current);
     let nose = neg(col_c(basis));
-    let held = if f64::from(length_squared(helm.heading)) > 1e-12 { helm.heading } else { nose };
+    let held = if f64::from(length_squared(heading)) > 1e-12 { heading } else { nose };
     // What its mains cannot give with the bow where it is told to lie: the slowing along that heading. (Measured along the
     // bow as it lies now, a hull told to come about and run would turn onto the burn and only later onto its heading.) The
     // recorded helm (`level` off) measured it along the bow as it lay and ended its flip lower.
@@ -81,7 +97,7 @@ pub fn command(spec: &HelmSpec, helm: &mut Helm, basis: &Basis, current: Vector3
     {
         cmd.rot.z = roll(spec, basis, up) as f32;
     }
-    let mut seek = brain_maths::seek(current, helm.velocity, basis, &spec.cap, HORIZON_S, !helm.flipping);
+    let mut seek = brain_maths::seek(current, velocity, basis, &spec.cap, HORIZON_S, !helm.flipping);
     if !spec.retros {
         seek.retro = 0.0;
     }
@@ -89,10 +105,10 @@ pub fn command(spec: &HelmSpec, helm: &mut Helm, basis: &Basis, current: Vector3
     cmd
 }
 
-// The top the hull should roll onto: the one it is told, else level (the World's up square to the bow); none when it does
-// not level or its bow points along the World's up.
+// The top the hull should roll onto: the one it is told (not on a detour), else level (the World's up square to the bow);
+// none when it does not level or its bow points along the World's up.
 fn top_wanted(helm: &Helm, nose: Vector3) -> Option<Vector3> {
-    if f64::from(length_squared(helm.up)) > 1e-12 {
+    if helm.detour.is_none() && f64::from(length_squared(helm.up)) > 1e-12 {
         return Some(helm.up);
     }
     if !helm.level || dot(nose, UP).abs() > NO_LEVEL_COS {

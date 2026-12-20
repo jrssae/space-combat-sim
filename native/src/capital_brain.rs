@@ -12,6 +12,8 @@
 //! - **The player's orders** (M10-T77, Q101): a target its orders name (and the kind of part to aim at there) comes before its
 //!   own pick; told to attack with no such target, it takes the hostile nearest to itself; an ordered jump sends it out as a
 //!   withdraw does.
+//! - **Rocks** (`rocks`, Q148): whatever course the helm is to fly, the brain's or the caller's, is bent round the rocks
+//!   ahead into a detour the helm flies until the next think.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out. No randomness:
 //! the same frozen rows give the same answers on any thread.
@@ -19,13 +21,16 @@ use std::sync::Arc;
 
 use godot::builtin::{Basis, Vector3};
 
+use crate::brain_maths::hash_int;
 use crate::capital_helm::{Helm, HelmSpec};
+use crate::kernels::contact::{Grid, Query};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Rows, seen_ix};
 use crate::v3::{add, clampf, dist_sq, distance, div_s, length, scale, sub};
 
 mod aim;
 pub mod attitude;
 mod launch;
+pub mod rocks;
 mod targets;
 
 
@@ -367,6 +372,10 @@ pub struct Answer {
     pub memory: Memory,
     /// The helm's course; none on orders (`MODE_HELD`) or with nothing to steer.
     pub helm: Option<Course>,
+    /// The way round the rocks ahead of the course it will fly (World frame), on orders too; none when its way is clear. The
+    /// helm flies it until its tick count passes `detour_until`, two beats on, unless the next think renews or ends it.
+    pub detour: Option<Course>,
+    pub detour_until: i64,
     pub order: i64,
     pub order_aim: Option<Vector3>,
     pub events: u8,
@@ -421,9 +430,11 @@ pub fn is_warship_row(rows: &Rows, j: usize) -> bool {
 }
 
 /// Thinks every capital whose beat this tick is, in entry order, and leaves the answers in `job.answers`. `row_of` is the
-/// row a kernel may read for a body (-1 none); `origin` the World's place in universe coordinates.
-pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F, origin: [f64; 3]) {
+/// row a kernel may read for a body (-1 none); `origin` the World's place in universe coordinates; `grid` the rows' broad
+/// phase, for the rocks ahead.
+pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F, origin: [f64; 3], grid: &Grid) {
     job.answers.clear();
+    let mut query = Query::default();
     let period = (60.0 / job.tuning.think_hz.max(0.1)).round().max(1.0) as i64;
     for k in 0..job.entries.len() {
         let e = &job.entries[k];
@@ -436,7 +447,8 @@ pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F
         if r >= rows.positions.len() {
             continue;
         }
-        let answer = think_one(job, k, rows, &row_of, r, origin, period as f64 / 60.0);
+        let mut answer = think_one(job, k, rows, &row_of, r, origin, period as f64 / 60.0);
+        steer_round_rocks(job, k, rows, grid, &mut query, r, period, &mut answer);
         job.answers.push(answer);
     }
 }
@@ -462,6 +474,8 @@ fn think_one<F: Fn(i64) -> i64>(
         stamp: e.stamp,
         memory: Memory::default(),
         helm: None,
+        detour: None,
+        detour_until: 0,
         order: 0,
         order_aim: None,
         events: 0,
@@ -574,6 +588,34 @@ fn think_one<F: Fn(i64) -> i64>(
     answer.events |= threat_events(&e.memory, &memory);
     answer.memory = memory;
     answer
+}
+
+// The answer's detour round the rocks: the course the helm will fly after the join (the think's own when its brain steers,
+// else the one it holds) bent by `rocks::detour`. A hulk steers nothing.
+#[allow(clippy::too_many_arguments)]
+fn steer_round_rocks(
+    job: &CapitalJob,
+    k: usize,
+    rows: &Rows,
+    grid: &Grid,
+    query: &mut Query,
+    r: usize,
+    period: i64,
+    answer: &mut Answer,
+) {
+    let e = &job.entries[k];
+    if rows.flags[r] & (FLAG_DISABLED | FLAG_HULK) != 0 || rows.hull_fraction[r] == 0.0 {
+        return;
+    }
+    let (heading, velocity) = match answer.helm {
+        Some(c) if e.status.mode == MODE_AUTO => (c.heading, c.velocity),
+        _ => (e.helm.heading, e.helm.velocity),
+    };
+    let wish = sub(velocity, job.rest);
+    let previous = e.helm.detour.map(|(_, v)| sub(v, job.rest));
+    answer.detour = rocks::detour(&e.spec.helm, rows, grid, query, r, heading, wish, previous, hash_int(e.ordinal))
+        .map(|(heading, v)| Course::bow(heading, add(v, job.rest)));
+    answer.detour_until = e.age + 2 * period;
 }
 
 // Whether a carrier's threat count changed between two thinks' memories.

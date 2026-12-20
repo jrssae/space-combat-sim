@@ -27,6 +27,7 @@ fn helm(heading: Vector3, velocity: Vector3) -> Helm {
         up: Vector3::ZERO,
         level: false,
         flipping: false,
+        ..Default::default()
     }
 }
 

@@ -156,7 +156,7 @@ fn think(job: &mut CapitalJob, rows: &Rows) -> Vec<Answer> {
     for e in job.entries.iter_mut() {
         e.age += 12;
     }
-    think_all(job, rows, row_of(rows), [0.0; 3]);
+    think_all(job, rows, row_of(rows), [0.0; 3], &Grid::default());
     job.answers.clone()
 }
 
@@ -407,7 +407,7 @@ fn thinks_are_staggered_at_five_a_second() {
         for e in j.entries.iter_mut() {
             e.age = tick;
         }
-        think_all(&mut j, &rows, row_of(&rows), [0.0; 3]);
+        think_all(&mut j, &rows, row_of(&rows), [0.0; 3], &Grid::default());
         by_tick.push(j.answers.iter().map(|a| a.body).collect::<Vec<_>>());
     }
     assert_eq!(by_tick.iter().filter(|b| b.contains(&1)).count(), 2, "every 12 ticks");

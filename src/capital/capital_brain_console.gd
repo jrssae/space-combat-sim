@@ -112,8 +112,9 @@ func _describe(ship: CapitalShip) -> PackedStringArray:
 	lines.append("%s: %s%s, target %s%s, attitude %d, %d thinks" % [ship.targetable.display_name, s["state"],
 			" (held)" if bool(s["held"]) else "", BeamConsole.name_of(target), " at %s" % (aim as Vector3).snappedf(1.0) if aim != null else "",
 			int(s["attitude"]), int(s["thinks"])])
-	lines.append("helm: heading %s, %.1f m/s%s" % [(helm.get("heading", Vector3.ZERO) as Vector3).snappedf(0.01),
-			(helm.get("velocity", Vector3.ZERO) as Vector3).length(), ", flipping" if bool(helm.get("flipping", false)) else ""])
+	lines.append("helm: heading %s, %.1f m/s%s%s" % [(helm.get("heading", Vector3.ZERO) as Vector3).snappedf(0.01),
+			(helm.get("velocity", Vector3.ZERO) as Vector3).length(), ", flipping" if bool(helm.get("flipping", false)) else "",
+			", round rocks" if bool(helm.get("detour", false)) else ""])
 	var via: StringName = brains.withdrawing_via(ship)
 	if not via.is_empty():
 		lines.append("withdrawing via %s" % via)

@@ -35,13 +35,14 @@ const LAST_LEG: String = "ESCORT LAST LEG"
 const BREATHER_S: float = 30.0
 const WAVE_TWO_BREATHER_S: float = 60.0
 ## The waves: how many raiders, where they jump in from the civilian (beyond the AI's 5 km sensors, each from its own
-## bearing), and the capital that brings them (the spawn's `carrier` options: its fighters docked, its name as an actor).
-## Six, eight and ten (the maintainer, 2026-11-18), so each wave fights on until three are left and those go home (D83); a
-## strike carrier has eighteen cradles.
+## bearing, and above or below the fields of rock, 3 km thick round the civilian's route, so the carrier that hangs back
+## and flees from there keeps out of them), and the capital that brings them (the spawn's `carrier` options: its fighters
+## docked, its name as an actor). Six, eight and ten (the maintainer, 2026-11-18), so each wave fights on until three are
+## left and those go home (D83); a strike carrier has eighteen cradles.
 const WAVES: Array[Dictionary] = [
-	{"size": 6, "from": Vector3(-8200.0, 900.0, -2500.0), "carrier": {"arrival": "docked", "name": "RAIDER CARRIER 1"}},
-	{"size": 8, "from": Vector3(7000.0, -1200.0, 5200.0), "carrier": {"arrival": "docked", "name": "RAIDER CARRIER 2"}},
-	{"size": 10, "from": Vector3(1500.0, 2000.0, -9000.0), "carrier": {"arrival": "docked", "name": "RAIDER CARRIER 3"}},
+	{"size": 6, "from": Vector3(-8200.0, 2400.0, -2500.0), "carrier": {"arrival": "docked", "name": "RAIDER CARRIER 1"}},
+	{"size": 8, "from": Vector3(7000.0, -2400.0, 5200.0), "carrier": {"arrival": "docked", "name": "RAIDER CARRIER 2"}},
+	{"size": 10, "from": Vector3(1500.0, 2400.0, -9000.0), "carrier": {"arrival": "docked", "name": "RAIDER CARRIER 3"}},
 ]
 ## Spacing between raiders of one wave, metres.
 const SPREAD_M: float = 150.0

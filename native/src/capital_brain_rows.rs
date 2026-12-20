@@ -71,6 +71,9 @@ impl CapitalTable {
     pub fn boost(&mut self, dv: Vector3) {
         for r in &mut self.rows {
             r.entry.helm.velocity = crate::v3::sub(r.entry.helm.velocity, dv);
+            if let Some((_, v)) = r.entry.helm.detour.as_mut() {
+                *v = crate::v3::sub(*v, dv);
+            }
         }
     }
 }
@@ -102,6 +105,7 @@ impl ScsSimCore {
             };
             let row = &mut capitals.rows[k];
             row.entry.age += 1;
+            row.entry.helm.expire(row.entry.age);
             let c = ch::command(&row.entry.spec.helm, &mut row.entry.helm, &tier.bases[i], tier.velocities[i]);
             tier.commands[i].cmd = [
                 c.main_left,
@@ -151,6 +155,9 @@ fn apply(row: &mut Row, a: &Answer) {
         row.entry.helm.velocity = course.velocity;
         row.entry.helm.up = course.up;
     }
+    // Round the rocks, whoever steers (the brain thought it for the course the helm holds).
+    row.entry.helm.detour = a.detour.map(|c| (c.heading, c.velocity));
+    row.entry.helm.detour_until = a.detour_until;
     if row.order != a.order || row.order_aim != a.order_aim {
         row.order = a.order;
         row.order_aim = a.order_aim;
@@ -467,6 +474,7 @@ impl ScsSimCore {
                 };
                 let row = &mut self.capitals.rows[i];
                 row.entry.age += 1;
+                row.entry.helm.expire(row.entry.age);
                 let basis = Basis::from_cols(s[4 * k], s[4 * k + 1], s[4 * k + 2]);
                 let cmd = ch::command(&row.entry.spec.helm, &mut row.entry.helm, &basis, s[4 * k + 3]);
                 sc[k * CMD_SCALARS] = cmd.main_right;
@@ -491,7 +499,7 @@ impl ScsSimCore {
         out
     }
 
-    /// `body`'s helm: `[heading, velocity, flipping, gravitic]`, empty without one.
+    /// `body`'s helm: `[heading, velocity, flipping, gravitic, detouring]` (detouring: it flies round rocks), empty without one.
     #[func]
     fn capital_helm_state(&self, body: i64) -> VarArray {
         let mut out = VarArray::new();
@@ -501,6 +509,7 @@ impl ScsSimCore {
             out.push(&row.entry.helm.velocity.to_variant());
             out.push(&row.entry.helm.flipping.to_variant());
             out.push(&row.entry.spec.helm.gravitic.to_variant());
+            out.push(&row.entry.helm.detour.is_some().to_variant());
         }
         out
     }
@@ -539,6 +548,7 @@ impl ScsSimCore {
             up: Vector3::ZERO,
             level: false,
             flipping,
+            ..Default::default()
         };
         let c = ch::command(&spec, &mut state, &basis, current);
         PackedFloat64Array::from(
@@ -669,7 +679,8 @@ impl ScsSimCore {
             word(u64::from(m.state));
             word(self.row_of_id(m.target) as u64);
             word(self.row_of_id(row.order) as u64);
-            for v in [m.aim.unwrap_or(Vector3::ZERO), row.entry.helm.heading, row.entry.helm.velocity] {
+            let (detour_heading, detour_velocity) = row.entry.helm.detour.unwrap_or((Vector3::ZERO, Vector3::ZERO));
+            for v in [m.aim.unwrap_or(Vector3::ZERO), row.entry.helm.heading, row.entry.helm.velocity, detour_heading, detour_velocity] {
                 for c in [v.x, v.y, v.z] {
                     word(u64::from(c.to_bits()));
                 }

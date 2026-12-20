@@ -272,12 +272,13 @@ func release_helm() -> void:
 		surfaces.core.capital_release(get_instance_id())
 
 
-## Its helm as the core holds it: `{heading, velocity, flipping}` (empty before it joined).
+## Its helm as the core holds it: `{heading, velocity, flipping, detour}` (detour: it flies round rocks; empty before it
+## joined).
 func helm_state() -> Dictionary:
 	var raw: Array = surfaces.core.capital_helm_state(get_instance_id()) if surfaces.core != null and is_instance_valid(surfaces.core) else []
 	if raw.size() < 3:
 		return {}
-	return {"heading": raw[0], "velocity": raw[1], "flipping": raw[2]}
+	return {"heading": raw[0], "velocity": raw[1], "flipping": raw[2], "detour": raw.size() > 4 and bool(raw[4])}
 
 
 ## The tier type its thrusters fly as when it is a far row (M10-T16: its helm steers it there live), registered with `core` once

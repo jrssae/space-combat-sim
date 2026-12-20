@@ -303,7 +303,7 @@ fn run_body(
     run_batch(work, snapshot, runner, total, &rel, params);
     work.rel_scratch = rel;
     pick_turrets(snapshot, &work.grid, params.now_s);
-    think_capitals(snapshot, params.origin);
+    think_capitals(snapshot, params.origin, &work.grid);
     if params.from_rows {
         write_commands(work, snapshot, total);
         settle_hosted(work, params.n, total);
@@ -338,7 +338,8 @@ fn pick_turrets(snapshot: &mut Snapshot, grid: &Grid, now_s: f64) {
 }
 
 // The capital ships' thinks on the frozen rows (M10-T16): decisions, so they ride in the job beside the fighters'.
-fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3]) {
+// The rows' broad phase `grid` finds the rocks ahead of each.
+fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3], grid: &Grid) {
     let Snapshot {
         rows,
         body_rows,
@@ -358,7 +359,7 @@ fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3]) {
         }
         HashMap::get(body_rows, &body).map_or(-1, |&r| i64::from(r))
     };
-    capital_brain::think_all(capitals, rows, row_of, origin);
+    capital_brain::think_all(capitals, rows, row_of, origin, grid);
     capitals.think_ns = started.elapsed().as_nanos() as u64;
 }
 
