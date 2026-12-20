@@ -20,6 +20,8 @@ Options: ``spacing``, ``atlas_px``, ``detail_px`` (``core/capital.build``).
 
 from __future__ import annotations
 
+import functools
+
 from ..core import capital as cap
 from ..core import collision as col
 from ..core.color import capture_albedo
@@ -79,10 +81,16 @@ def light_modules(k: float) -> list[cp.Module]:
     ]
 
 
+@functools.lru_cache(maxsize=1)
+def _drawn() -> tuple[cp.Module, ...]:
+    """The hull's modules at 304 m: both ships are these, so they are drawn once."""
+    return tuple(hull.modules(vorchan_style().style, PLANKS))
+
+
 def modules(asset_id: str = ASSET_ID) -> list[cp.Module]:
     """Every module in its place and section (center modules and the starboard one of each pair)."""
     k = SCALE[asset_id]
-    return [*(hull.scaled(m, k) for m in hull.modules(vorchan_style().style, PLANKS)), *light_modules(k)]
+    return [*(hull.scaled(m, k) for m in _drawn()), *light_modules(k)]
 
 
 def spec(asset_id: str = ASSET_ID) -> cap.CapitalSpec:

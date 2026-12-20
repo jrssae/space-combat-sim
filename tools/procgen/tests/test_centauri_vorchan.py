@@ -202,7 +202,7 @@ class VorchanShapeTests(unittest.TestCase):
 
     def test_the_same_hull_every_time(self) -> None:
         first = [m.part.mesh for m in _modules()]
-        for cached in (source.drawn, hull._pieces):
+        for cached in (source.drawn, hull._pieces, vo._drawn):
             cached.cache_clear()
         again = [m.part.mesh for m in vo.modules()]
         for a, b in zip(first, again, strict=True):
