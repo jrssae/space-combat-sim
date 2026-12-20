@@ -20,7 +20,7 @@ Rule applied: CC0, CC BY, CC BY-SA, CC BY-NC and CC BY-NC-SA allow it, with cred
 
 ## The table
 
-Counts: 33 files yes (32 downloads, plus the Omega kit assembled locally from four of them), 0 no, 34 unknown. Eight of the
+Counts: 34 files yes (33 downloads, plus the Omega kit assembled locally from four of them), 0 no, 33 unknown. Seven of the
 unknown have a candidate page whose license the archive does not show (marked "possible" or "title match").
 
 
@@ -35,7 +35,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Centauri_Primus_w_mass_driver.stl` | centauri_primus | capital | as above |  | unknown | unknown |  |
 | `Centauri_Shuttle.stl` | centauri_shuttle | civilian | thing:4262685 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Centauri_Station.stl` | (centauri_station, planned M22) | station | none found |  | unknown | unknown |  |
-| `Centauri Vorchan Cruiser 360m.stl` | centauri_vorchan | capital | thing:4285571 "Centauri Vorchan" (title match) | Badhaircut55 | unknown | unknown | The archived 2020 page shows no license; would need the live page |
+| `Centauri Vorchan Cruiser 304m.stl` | centauri_vorchan | capital | thing:4285571 "Centauri Vorchan" | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-19) | yes | Built from the model itself since M10-T26 |
 | `Drakh carrier 7km.STL` | drakh_carrier | capital | none found |  | unknown | unknown |  |
 | `Drakh_Fighter_215m.stl` | drakh_fighter | fighter | thing:4322578 "Drakh Raider Light/Heavy" (possible, unconfirmed) | Badhaircut55 | unknown | unknown | Page found, license not in the archive |
 | `Drazi_Firehawk_350m.stl` | drazi_firehawk | capital | none found |  | unknown | unknown | thing:4287588 "Drazi Warbird" is another class |
@@ -104,25 +104,25 @@ Redistributable and serving a game hull, by size class. Triangle counts and budg
   `saturn_8_tanker`, `skylark_transport`, `narn_transport`, `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle`,
   `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`, `ea_asimov`.
 - **Capital:** `brakiri_avioki` (new here: license seen on the archived page), `ea_hyperion`, `ea_nova` (both files),
-  `ea_omega` (four kit parts); `raider_strike_carrier` is already on it.
+  `ea_omega` (four kit parts); `raider_strike_carrier` and `centauri_vorchan` are already on it.
 - **Station and prop:** `jumpgate`.
 
 ## Hulls that must stay procedural
 
-No license could be read, so the rebuild path stays (34 files):
+No license could be read, so the rebuild path stays (33 files):
 
 - **Fighter:** `brakiri_falkosi`, `centauri_sentri`, `drakh_fighter` (page possible), `shadow_fighter`, `shadow_scout`, `vorlon_fighter`.
 - **Civilian:** `ea_construction_tender`, `ea_mining_transport` (two files).
-- **Capital:** `centauri_primus` (two files), `centauri_vorchan` (page found), `drakh_carrier`, `drazi_firehawk`,
+- **Capital:** `centauri_primus` (two files), `drakh_carrier`, `drazi_firehawk`,
   `drazi_stormfalcon`, `drazi_sunhawk`, `ea_explorer`, `ea_warlock`, `isa_victory` and `isa_whitestar` (page possible), `minbari_sharlin`,
   `narn_gquan`, `shadow_battlecrab` (page possible; that page is BY-SA 4.0), `vorlon_destroyer` (three files; page possible),
   `vorlon_heavy_cruiser`, `vree_xill`.
 - **Station:** `centauri_station`, the EA asteroid base, the Narn Jadul and Jastat stations (none built yet), the old
   `EA Babylon 5 Station.stl` (comparison only; the game's station is the CC0 model).
 
-The maintainer can settle the eight files with a candidate page by reading its license on the live Thingiverse page: Vorchan
-(thing:4285571), the White Star and the Victory destroyer (thing:4297684), the Drakh fighter (thing:4322578), the Battlecrab
-(thing:40536) and the Vorlon destroyer (thing:4394171).
+The maintainer can settle the seven files with a candidate page by reading its license on the live Thingiverse page: the
+White Star and the Victory destroyer (thing:4297684), the Drakh fighter (thing:4322578), the Battlecrab (thing:40536) and the
+Vorlon destroyer (thing:4394171).
 
 ## Caveats
 
