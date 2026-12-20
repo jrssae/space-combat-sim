@@ -200,7 +200,9 @@ func _dimmed_panels(material: Material) -> Material:
 	var made: Material = material
 	var standard := material as StandardMaterial3D
 	if standard != null and standard.emission_enabled and standard.emission_texture != null:
+		# A copy: the headless renderer hands out the texture's own image, which the station in play shares.
 		var glow: Image = standard.emission_texture.get_image()
+		glow = glow.duplicate() as Image if glow != null else null
 		if glow != null and (not glow.is_compressed() or glow.decompress() == OK):
 			glow.clear_mipmaps()
 			glow.convert(Image.FORMAT_RGBA8)

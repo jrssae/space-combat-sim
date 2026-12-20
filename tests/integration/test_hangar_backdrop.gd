@@ -68,7 +68,8 @@ func test_the_panel_lights_are_dimmed_on_the_backdrops_own_material() -> void:
 	assert_true(again.get_data() == shared_glow.get_data(), "the shared glow map stays as it is")
 
 
-static func _decompressed(glow: Image) -> Image:
+static func _decompressed(shared: Image) -> Image:
+	var glow := shared.duplicate() as Image
 	if glow.is_compressed():
 		glow.decompress()
 	return glow
