@@ -264,7 +264,7 @@ static func paint_material(dir: String, surface: Dictionary) -> Material:
 
 ## A PBR material for one surface of a textured mesh: the albedo (sRGB), the normal map, occlusion, roughness and metal from the
 ## ORM map's channels, the emissive map at the surface's strength; glass as an alpha-blended, two-sided surface that lets the
-## manifest's transmittance through.
+## manifest's transmittance through. `coat`: the share of the hulls' sheen a dark or matt paint wears, and that sheen's roughness.
 static func textured_material(dir: String, surface: Dictionary) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.resource_name = String(surface.get("name", ""))
@@ -277,6 +277,7 @@ static func textured_material(dir: String, surface: Dictionary) -> StandardMater
 		material.albedo_color = Color(1.0, 1.0, 1.0, 1.0 - float(surface.get("transmittance", 0.0)))
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	apply_world_detail(material, dir, surface)
+	material.set_meta(&"coat", surface.get("coat", {}))
 	return material
 
 
@@ -547,9 +548,10 @@ static func _apply_sheen(material: Material) -> void:
 	var amount: float = float(Settings.get_value(&"hull_sheen"))
 	if material is StandardMaterial3D:
 		var standard := material as StandardMaterial3D
+		var coat: Dictionary = standard.get_meta(&"coat", {})
 		standard.clearcoat_enabled = amount > 0.0
-		standard.clearcoat = amount
-		standard.clearcoat_roughness = SHEEN_ROUGHNESS
+		standard.clearcoat = amount * float(coat.get("share", 1.0))
+		standard.clearcoat_roughness = float(coat.get("roughness", SHEEN_ROUGHNESS))
 	elif material is ShaderMaterial:
 		(material as ShaderMaterial).set_shader_parameter(&"sheen", amount)
 		(material as ShaderMaterial).set_shader_parameter(&"sheen_roughness", SHEEN_ROUGHNESS)

@@ -147,6 +147,21 @@ func test_every_hull_takes_the_sheen_and_rocks_do_not() -> void:
 	Settings.set_value(&"hull_sheen", before)
 
 
+func test_a_hull_may_wear_its_own_share_of_the_sheen() -> void:
+	var surface := {"name": "hull", "coat": {"share": 0.5, "roughness": 0.7}}
+	var before: float = float(Settings.get_value(&"hull_sheen"))
+	Settings.set_value(&"hull_sheen", 0.4)
+	var paint := MeshAssets._surface_material("res://", surface, {}, true) as StandardMaterial3D
+	assert_almost_eq(paint.clearcoat, 0.2, 1e-6, "half of the setting's")
+	assert_almost_eq(paint.clearcoat_roughness, 0.7, 1e-6, "a softer highlight")
+	Settings.set_value(&"hull_sheen", 0.2)
+	assert_almost_eq(paint.clearcoat, 0.1, 1e-6, "live")
+	var plain := MeshAssets._surface_material("res://", {"name": "hull"}, {}, true) as StandardMaterial3D
+	assert_almost_eq(plain.clearcoat, 0.2, 1e-6, "a hull that names none wears all of it")
+	assert_almost_eq(plain.clearcoat_roughness, MeshAssets.SHEEN_ROUGHNESS, 1e-6)
+	Settings.set_value(&"hull_sheen", before)
+
+
 func test_a_big_hulls_detail_tile_is_laid_in_its_own_space() -> void:
 	# M7-T04 (D72): a big hull's shared detail tile, multiplied in triplanar in the mesh's space: the Omega's drum, which turns.
 	var entry: Dictionary = (_manifest("ea_omega").get("pieces", {}) as Dictionary).get("drum", {})
