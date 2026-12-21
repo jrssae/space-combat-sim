@@ -128,6 +128,7 @@ func join(ship: CapitalShip) -> void:
 				m["pick_half_deg"], m["on_axis"], m["barrel_m"], m["packed"], spec.bolt_color))
 		if index < 0:
 			continue
+		_rows.set_mount_picks(index, bool(m.get("spread", false)), bool(m.get("capitals_only", false)))
 		_owners.append(ship)
 		_mounts.append(m)
 	var changed: Callable = refresh.bind(ship)

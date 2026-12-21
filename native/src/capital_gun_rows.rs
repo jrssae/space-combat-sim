@@ -219,6 +219,16 @@ impl ScsCapitalGuns {
         self.guards.forget(body);
     }
 
+    /// How mount `index` picks beyond its role, as its ship's loadout asks: `spread` takes a target no other spreading gun of
+    /// its ship holds before one they hold; `capitals_only` never takes a fighter.
+    #[func]
+    fn set_mount_picks(&mut self, index: i64, spread: bool, capitals_only: bool) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.spread = spread;
+            m.capitals_only = capitals_only;
+        }
+    }
+
     /// Whether mount `index` works, and its ship's rate of fire (0 to 1).
     #[func]
     fn set_works(&mut self, index: i64, works: bool, rate: f64) {

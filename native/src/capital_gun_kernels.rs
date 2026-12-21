@@ -130,6 +130,11 @@ pub struct Mount {
     /// The lowest elevation a target may lie at to be picked or held, rad: the aim's own, wider for a fixed gun so it holds
     /// a target the helm is turning onto.
     pub pick_min_elevation: f64,
+    /// Its ship's loadout spreads this gun's fire (`spread_targets`): it takes a target no other such gun of its ship holds
+    /// before one they hold.
+    pub spread: bool,
+    /// Its ship's loadout keeps this gun on capitals (`capitals_only`): it never takes a fighter.
+    pub capitals_only: bool,
     pub barrel_m: f64,
     pub spec: GunSpec,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
@@ -181,6 +186,8 @@ impl Mount {
             min_elevation,
             fixed: rest_on_axis && !spec.launcher,
             pick_min_elevation: min_elevation,
+            spread: false,
+            capitals_only: false,
             barrel_m: barrel_m.max(0.0),
             spec,
             works: true,
@@ -260,6 +267,24 @@ pub struct GunWorld<'a, F: Fn(i64) -> Option<usize>> {
 pub struct Scratch {
     ranked: Vec<(u8, f64, usize, usize)>,
     points: Vec<(f32, usize, Vector3)>,
+    /// The targets the other spreading guns of the picking mount's ship hold (`note_taken`).
+    taken: Vec<i64>,
+}
+
+/// Before mount `i` picks: the targets held by the other spreading guns of its ship (its ship's mounts stand together in
+/// the list). Nothing for a gun that does not spread.
+pub fn note_taken(mounts: &[Mount], owner_of: &[u32], i: usize, scratch: &mut Scratch) {
+    scratch.taken.clear();
+    if !mounts[i].spread {
+        return;
+    }
+    let o = owner_of[i];
+    let first = (0..i).rev().take_while(|&k| owner_of[k] == o).last().unwrap_or(i);
+    for (k, m) in mounts.iter().enumerate().skip(first).take_while(|&(k, _)| owner_of[k] == o) {
+        if k != i && m.spread && m.target != 0 {
+            scratch.taken.push(m.target);
+        }
+    }
 }
 
 /// Counts a step adds to (readouts).
@@ -288,7 +313,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     scratch: &mut Scratch,
     tally: &mut Tally,
 ) {
-    for (i, m) in mounts.iter_mut().enumerate() {
+    for i in 0..mounts.len() {
+        note_taken(mounts, owner_of, i, scratch);
+        let m = &mut mounts[i];
         if m.spec.role == ROLE_PD {
             continue; // an interceptor: `capital_intercepts::Guards::step`
         }
@@ -721,7 +748,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     if rows.ids[j] == rows.body_ids[j] {
         return false;
     }
-    if m.spec.launcher && m.spec.role == ROLE_AC && !is_capital(rows, j) {
+    if (m.capitals_only || m.spec.launcher && m.spec.role == ROLE_AC) && !is_capital(rows, j) {
         return false;
     }
     let observer = rows.faction_ix[r];
@@ -744,9 +771,10 @@ fn in_cone(m: &Mount, basis: &Basis, rel: Vector3, d: f64) -> bool {
 }
 
 // Where row `j` stands in mount `m`'s preference, 0 best: a live hull of its own class (anti-fighter guns fighters,
-// anti-capital guns capitals, dual guns either), a live hull of the other class, then a disabled hull or a hulk, engaged only
-// when nothing live is in reach.
-fn rank(m: &Mount, rows: &Rows, j: usize) -> u8 {
+// anti-capital guns capitals, dual guns either; any class under a fighter order), a live hull of the other class, then a
+// disabled hull or a hulk, engaged only when nothing live is in reach. A spreading gun ranks each one another such gun of its
+// ship holds (`taken`) just below the same one free.
+fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 {
     let capital = is_capital(rows, j);
     let off_class = match m.spec.role {
         ROLE_AF => capital,
@@ -755,7 +783,8 @@ fn rank(m: &Mount, rows: &Rows, j: usize) -> u8 {
         _ => false,
     };
     let disabled = rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0;
-    2 * u8::from(disabled) + u8::from(off_class)
+    let shared = m.spread && taken.contains(&rows.body_ids[j]);
+    4 * u8::from(disabled) + 2 * u8::from(off_class && !any_class) + u8::from(shared)
 }
 
 // Mount `m`'s pick on its staggered beat, and the point on the target to aim at: its brain's order (an anti-capital or dual
@@ -775,13 +804,13 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     scratch: &mut Scratch,
     tally: &mut Tally,
 ) -> Option<(i64, Vector3)> {
-    let Scratch { ranked, points } = scratch;
+    let Scratch { ranked, points, taken } = scratch;
     let rows = world.rows;
     let from = line_from(m, pivot, normalized(xform(basis, m.axis)));
     m.pick_wait = PICK_EVERY - 1;
     let fighter_order = owner.order != 0 && (world.row_of)(owner.order).is_some_and(|j| !is_capital(rows, j));
     // Under a fighter order the class does not count: the nearest live hostile first.
-    let rank_of = |j: usize| if fighter_order { rank(m, rows, j) & !1 } else { rank(m, rows, j) };
+    let rank_of = |j: usize| rank(m, rows, j, fighter_order, taken);
     if (m.spec.role != ROLE_AF || fighter_order) && owner.order != 0 {
         // Heavy weapons aim at the subsystem the brain names when their own hull does not hide it (M10-T16, Q17).
         let ordered = (world.row_of)(owner.order).and_then(|j| {

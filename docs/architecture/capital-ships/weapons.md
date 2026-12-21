@@ -123,6 +123,12 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   volume centres lying highest over its base that does (`aim_local`, in the target's frame); a mount whose every candidate is
   hidden waits 60 ticks. A fixed gun with no gimbal whose own barrel line is free takes a target hidden from it all the same: the
   helm brings that line onto it (the Vorchan's keel gun looks out through a slot under the beak's tip). A launcher is never hidden.
+- **Picks a loadout asks for (Q192).** A hull's `spread_targets` lists weapons whose mounts on it spread their fire: each takes
+  a target no other spreading mount of its ship holds before one they hold (`note_taken`, below the same target free in
+  `rank`), so its guns share a fighter only when none is free and, anti-fighter, still take a capital only with no fighter in
+  reach. Its `capitals_only` lists weapons that never take a fighter, not on a fighter order either (`takes`), as a torpedo.
+  Set per mount after `add_mount` (`set_mount_picks`); a hull that lists neither picks as before. The Vorchans' wing guns
+  spread; their fixed accelerators keep to capitals, aimed by the brain's bow-on attitude.
 - **Fire.** A gun leads its aim point (the turret kernels' `aim`, `gate`, `spread`, `shot`) and fires when its miss is within the
   target's radius (a capital: a tenth of it, at least 20 m); a fixed gun fires when its barrel's line, against the target's
   motion over the flight, meets the target's surface or one of its rotating sections (its sphere for a small hull). The line
@@ -149,7 +155,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
 - **Tests.** Rust `capital_gun_kernels::tests` (review round: a held capital traded for a fighter, an order taken while
   holding, disabled hulls last, launcher reach, `remove_owner` keeping each missile on its own mount, picks on the beat alike;
   `rows::tests` the own drum), lead and cycle, friends and range, arcs, roles, orders, lost mounts and half rate,
-  the disguise, its own hull, a hidden centre aimed past, fixed guns on their line, across a big hull, on its rotating section
+  the disguise, its own hull, a hidden centre aimed past, spreading picks and capitals only, fixed guns on their line, across a big hull, on its rotating section
   and past their own pods, bursts, barrels,
   salvos, torpedoes, guidance, determinism); GUT `test_capital_gun_mounts` (every gun and launcher spec against the loadouts, no
   `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_capital_guns` (the main scene: Omegas

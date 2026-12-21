@@ -183,10 +183,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     if !any {
         return;
     }
-    for (i, m) in mounts.iter_mut().enumerate() {
-        if m.spec.role == ROLE_PD {
+    for i in 0..mounts.len() {
+        if mounts[i].spec.role == ROLE_PD {
             continue;
         }
+        ck::note_taken(mounts, owner_of, i, scratch);
+        let m = &mut mounts[i];
         let o = owner_of[i] as usize;
         let (Some(owner), Some(Some(from_s))) = (owners.get(o), far.due.get(o).copied()) else {
             continue;

@@ -784,3 +784,85 @@ fn picks_on_the_beat_with_reused_buffers_fire_alike_on_two_runs() {
     assert_eq!(sa, sb);
     assert_eq!(a.mounts, b.mounts);
 }
+
+// A run with `count` turrets on the shooter's top, all of `spec`, each spreading its fire when `spread`.
+fn turrets(bodies: &[(i64, Vector3, f64, u8, u32, u32)], spec: GunSpec, count: usize, spread: bool) -> Run {
+    let mut run = Run::new(rows_of(bodies, None), spec);
+    run.mounts.clear();
+    run.owner_of.clear();
+    for k in 0..count {
+        let mut m = Mount::new(1, k as i64 + 1, v(10.0 * k as f32, 10.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, -1.0), 100f64.to_radians(), false, 5.0, spec);
+        m.spread = spread;
+        run.mounts.push(m);
+        run.owner_of.push(0);
+    }
+    run
+}
+
+fn targets(run: &Run) -> Vec<i64> {
+    run.mounts.iter().map(|m| m.target).collect()
+}
+
+#[test]
+fn spreading_guns_take_a_fighter_each_before_sharing_one() {
+    let bodies = [
+        (1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE),
+        (2, v(0.0, 500.0, -1000.0), 300.0, 1, 1, LIVE), // a capital, nearest
+        (3, v(0.0, 500.0, -1500.0), 8.0, 0, 1, LIVE),
+        (4, v(0.0, 500.0, -2000.0), 8.0, 0, 1, LIVE),
+        (5, v(0.0, 500.0, -2500.0), 8.0, 0, 1, LIVE),
+    ];
+    let mut spread = turrets(&bodies, gun(ROLE_AF), 3, true);
+    spread.tick();
+    assert_eq!(targets(&spread), vec![3, 4, 5], "each its own fighter, nearest free first");
+    let mut usual = turrets(&bodies, gun(ROLE_AF), 3, false);
+    usual.tick();
+    assert_eq!(targets(&usual), vec![3, 3, 3], "a gun that does not spread takes the nearest fighter, as before");
+}
+
+#[test]
+fn a_spreading_gun_shares_a_fighter_when_none_is_free_and_takes_a_capital_only_with_no_fighter_in_reach() {
+    let bodies = [
+        (1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE),
+        (2, v(0.0, 500.0, -1000.0), 300.0, 1, 1, LIVE), // a capital, nearest
+        (3, v(0.0, 500.0, -1500.0), 8.0, 0, 1, LIVE),
+        (4, v(0.0, 500.0, -2000.0), 8.0, 0, 1, LIVE),
+    ];
+    let mut run = turrets(&bodies, gun(ROLE_AF), 3, true);
+    run.tick();
+    assert_eq!(targets(&run), vec![3, 4, 3], "two fighters for three guns: the third shares the nearer, not the capital");
+    // A third fighter comes in: the gun sharing one moves onto it by its next beat; the others keep theirs.
+    run.rows.positions[1] = v(0.0, 500.0, -2600.0);
+    run.rows.radii[1] = 8.0;
+    run.rows.kinds[1] = 0;
+    for _ in 0..PICK_EVERY {
+        run.tick();
+    }
+    let mut held = targets(&run);
+    held.sort_unstable();
+    assert_eq!(held, vec![2, 3, 4], "each its own again");
+    // Every fighter out of reach: the capital, whatever is shared.
+    let mut far = turrets(&[bodies[0], bodies[1], (3, v(0.0, 500.0, -9000.0), 8.0, 0, 1, LIVE)], gun(ROLE_AF), 3, true);
+    far.tick();
+    assert_eq!(targets(&far), vec![2, 2, 2], "no fighter in reach: they all take the capital");
+}
+
+#[test]
+fn a_gun_kept_on_capitals_never_takes_a_fighter_even_under_a_fighter_order() {
+    // A fixed anti-capital gun on the bow, a fighter dead on its line.
+    let mut mount = Mount::new(1, 1, v(0.0, 0.0, -200.0), v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 2f64.to_radians(), true, 0.0, gun(ROLE_AC));
+    mount.capitals_only = true;
+    let bodies = [(1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE), (2, v(0.0, 0.0, -2000.0), 8.0, 0, 1, LIVE)];
+    let mut run = Run::with(rows_of(&bodies, None), mount.clone());
+    assert!(run.first_shots(120).is_none(), "no fighter for it");
+    assert_eq!(run.mounts[0].target, 0);
+    run.owners[0].order = 2;
+    assert!(run.first_shots(120).is_none(), "not on its ship's order either");
+    // The same gun without the flag takes the fighter (today's rule for anti-capital guns with nothing better).
+    let mut usual = Run::with(rows_of(&bodies, None), Mount { capitals_only: false, ..mount });
+    assert!(usual.first_shots(120).is_some());
+    // A capital on the line is taken.
+    run.rows.radii[1] = 400.0;
+    run.rows.kinds[1] = 1;
+    assert!(run.first_shots(120).is_some());
+}

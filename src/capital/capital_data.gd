@@ -151,6 +151,13 @@ static func weapon_damage_ratio(hull_id: String, weapon: String) -> float:
 	return float(own) / usual if own != null and usual > 0.0 else 1.0
 
 
+## Whether hull `hull_id`'s loadout names weapon `weapon` in its list `key` (`spread_targets`, `capitals_only`): how its
+## mounts of that weapon pick their targets beyond their role.
+static func hull_lists(hull_id: String, key: String, weapon: String) -> bool:
+	var names: Variant = hull_entry(hull_id).get(key, [])
+	return names is Array and (names as Array).has(weapon)
+
+
 ## The file's table under `key` (M10-T09: `blasts`), empty when it has none. Shared and read-only to the caller.
 static func table(key: String) -> Dictionary:
 	var found: Variant = _read().get(key)
