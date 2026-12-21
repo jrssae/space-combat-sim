@@ -413,8 +413,8 @@
   "brakiri_pulse_laser": {
    "kind": "bolt_medium",
    "faction": "brakiri",
-   "role": "dual",
-   "damage": 4,
+   "role": "af",
+   "damage": 6,
    "cycle_s": 0.6,
    "speed_mps": 2200,
    "range_m": 3500
@@ -897,12 +897,12 @@
    "jump": "own",
    "weapons": {
     "brakiri_pulse_laser_heavy": 4,
-    "brakiri_pulse_laser": 6
+    "brakiri_pulse_laser": 4
    },
-   "interceptors": {
-    "brakiri_interceptor": 4
-   },
+   "interceptors": {},
    "launches": {},
+   "spread_targets": ["brakiri_pulse_laser"],
+   "capitals_only": ["brakiri_pulse_laser_heavy"],
    "lays_mines": null
   },
   "vree_xill": {

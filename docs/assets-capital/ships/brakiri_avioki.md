@@ -89,3 +89,30 @@ Read off the show's and the fan renders' images; nothing of them is copied. Thre
 - **Core options it brought:** `Marking.glow` (light of any shape) and `Marking.window_cells` (single lit windows), and the style key
   `clean_edges`: a texel beside a chart takes its nearest face's paint, which keeps dots off the bands' edges. A style that does not
   set it bakes as before.
+
+### In the game
+
+`assets/ships/brakiri_avioki.tres`, catalog id the same, capital class `destroyer` (its 90 s jump recharge), `also_civilian`: the
+ship line-up parks it once, at the head of the Brakiri military row (`data/scenarios/ship_showcase.json`). Sounds are the other
+capitals' placeholders: `gun_heavy`, `gun_medium`, `explosion_capital`.
+
+| | Avioki |
+|---|---|
+| Hull points | 19 000 |
+| Heavy pulse lasers (`capitals_only`) | 4, fixed straight ahead, each a burst of 3 x 41 every 10 s: 49.2 a second |
+| Light pulse lasers (`spread_targets`, role `af`) | 4, 15 deg each way round their outward-leaning axes, each 6 every 0.6 s: 40 a second |
+| Interceptors, fighters, mines | none |
+| Jump | its own point, 1 500 m ahead of the bow |
+| Mass, inertia | 4.27e8 kg (the manifest's), a solid box's |
+| Ahead, sideways and up (no retros) | 0.375, 0.10 m/s2 |
+| Turn build-up: pitch, yaw, roll | 0.228 deg/s2 each |
+| Top turn rate; a 180 deg turn (yaw) | 2.5 deg/s (roll 2); about 83 s |
+
+- **Handling:** the Hyperion's per unit of mass and inertia, the nearest capital in size; balance is its own task. With no retros
+  it turns about to brake.
+- **The heavy lines:** the pods hold them 648 m apart and 123 m below the middle, parallel. The helm turns the bow onto the
+  target's middle, so the lines cross a hull longer than about 650 m (a Hyperion abeam is hit 4 deg off the bow) but pass either
+  side of a smaller one.
+- **The light guns** cannot fire straight ahead past the pods: their own hull stands in the line. They cover the cones their axes
+  lean into.
+- **Tests:** `tests/integration/test_brakiri_avioki.gd`.

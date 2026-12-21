@@ -8,7 +8,8 @@ const STARFURY: StringName = &"starfury_aurora"
 const SATURN: StringName = &"saturn_3_freighter"
 ## The capitals whose death is heard, each with its sound.
 const CAPITAL_DEATHS: Dictionary[StringName, StringName] = {&"raider_strike_carrier": &"explosion_capital",
-		&"centauri_vorchan": &"explosion_capital", &"centauri_vorchan_ii": &"explosion_capital"}
+		&"centauri_vorchan": &"explosion_capital", &"centauri_vorchan_ii": &"explosion_capital",
+		&"brakiri_avioki": &"explosion_capital"}
 
 
 func after_each() -> void:

@@ -60,8 +60,8 @@ func test_no_push_trait_and_the_brakiri_carry_pulse_lasers_and_interceptors_only
 			assert_true(["bolt_heavy", "bolt_medium", "interceptor", "mine_prox", "fighter_gun"].has(str(weapons[id]["kind"])),
 					"%s is a pulse laser, an interceptor, a mine or the Falkosi's gun" % id)
 	var avioki: Dictionary = data["hulls"]["brakiri_avioki"]
-	assert_eq(avioki["weapons"], {"brakiri_pulse_laser_heavy": 4.0, "brakiri_pulse_laser": 6.0})
-	assert_eq(avioki["interceptors"], {"brakiri_interceptor": 4.0})
+	assert_eq(avioki["weapons"], {"brakiri_pulse_laser_heavy": 4.0, "brakiri_pulse_laser": 4.0}, "only the model's guns (Q187)")
+	assert_eq(avioki["interceptors"], {}, "the model shows none")
 	assert_eq(Factions.table().weapons(&"brakiri").has(&"brakiri_graviton_beam"), false)
 
 
