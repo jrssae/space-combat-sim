@@ -44,6 +44,7 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 			material.set_shader_parameter(&"detail_turns", bool(detail.get("turns", false)))
 		else:
 			push_warning("HullEdgeBandMaterial: the detail tile of %s is missing or not imported" % dir)
+	material.set_meta(&"coat", surface.get("coat", {}))  # its share of the hulls' sheen, as the standard material reads it
 	apply_set(material, dir, surface)
 	_made.append({"material": material, "dir": dir, "surface": surface})
 	if not Settings.changed.is_connected(_on_setting_changed):

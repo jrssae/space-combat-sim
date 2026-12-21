@@ -727,8 +727,8 @@
    "hull": 36000,
    "jump": "gate",
    "weapons": {
-    "ea_pulse_cannon_fixed": 12,
-    "ea_pulse_cannon_swivel": 2
+    "ea_pulse_cannon_fixed": 8,
+    "ea_pulse_cannon_swivel": 6
    },
    "interceptors": {
     "ea_interceptor_pod": 4

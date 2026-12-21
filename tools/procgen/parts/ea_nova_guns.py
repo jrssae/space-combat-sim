@@ -1,16 +1,18 @@
-"""The Nova's eighteen twin gun pods (M10-T67), as the reference with guns has them
-(``references/EA_Nova_Dreadnought_(with_guns).stl``, thing:6820713): one pod shape, a faceted housing round two long barrels
-with a mast through it, stood on the hull in four ways. A pod beside the command block and one on each flank wing's tip, one on
-each flank of the hangar block, and four on each ring lug's outrigger plates (above and below, either side): the fore and
-middle lugs' face the bow, the aft lug's face the stern.
+"""The Nova's eighteen gun places, a pair of single-barrel guns at each (docs/assets-capital/ships/ea_nova.md, "Guns"). The source
+model shows no gun, only the empty places: the armour, the flank wings, the twelve brackets on the spine and the hangar block's stubs.
 
-Q71 (the maintainer, 2026-11-24): twelve are fixed pulse cannons firing along the pod; the middle lug's four, whose fire
-ahead the fore lug's pods block, are interceptors swivelling on a turret ring through the half sphere over their plate. The
-hangar block's two, whose fire ahead the wing pods block (as in the reference), swivel the same way on a ring on the block's
-flank but stay pulse cannons, at three quarters of the fixed ones' power (M10-T14 review).
+Nine places a side, in three kinds:
 
-A pod is built in its own frame (x across, y out from the hull, z aft from the barrels' muzzles, the barrels' axis on
-y = 0) and stood with :meth:`capital.Module.mounted`. Numbers are the reference's at 1 502.1 m.
+* **fixed** (the armour, the flank wing, the fore brackets): two guns side by side, part of the hull, firing straight ahead;
+* **swivel** (the mid and the aft brackets): a base on the bracket, and on it a pair that turns through the half circle away from the
+  ship and tilts up to 45 degrees away from the base. The mid pairs are interceptors resting ahead, the aft ones guns resting astern;
+* **hangar** (the hangar block's stubs): two barrels one over the other in an open frame, hinged on two upright pins at its back, that
+  turn level through the half circle away from the ship.
+
+What turns is a model of its own in the grid turrets' rig format (:func:`swivel_rig`, :func:`hangar_rig`), which stands with its origin
+on the mount's hardpoint; the hull carries only what stands still, with the arc and the rig's name on the hardpoint (:func:`arc_of`).
+
+A gun's own frame: x across, y out from what carries it, z aft from the muzzles, the barrels' axis on y = 0.
 """
 
 from __future__ import annotations
@@ -21,159 +23,313 @@ from typing import NamedTuple
 import numpy as np
 
 from ..core import collision as col
+from ..core.bleed import split_hard_corners
+from ..core.geometry import Mesh
 from ..styles import Style
 from . import capital as cp
 from . import capital_solids as cs
+from . import grid_turret_kit as kit
+from .capital_hull import HullRoles
 from .ea_omega import DARK, PANEL
 
-BARREL_X, BARREL_R, BARREL_M, BORE_M = 12.0, 8.9, 70.0, 3.0  # each barrel's offset across, its radius, length and bore's depth
-MUZZLE_R = (9.6, 5.0)  # the muzzle sleeve's radius and the bore's
-BARREL_SIDES = 12  # eighteen pods of 16-sided barrels cost 2 600 triangles more (the maintainer, M10-T67)
-# Grows a barrel's corners so its 12-sided section holds a round barrel's area (the pod's planes are scored on it).
-BARREL_GROW = float(np.sqrt(2.0 * np.pi / (BARREL_SIDES * np.sin(2.0 * np.pi / BARREL_SIDES))))
-HOUSING_Z = ((58.0, 94.0), (94.0, 118.0))  # the housing's nose and body, from and to, behind the muzzles
-HOUSING_W, HOUSING_IN, HOUSING_OUT = 29.0, -14.0, 14.0  # half width across; its inner face and its top, out from the barrels' axis
-TAIL_Z, POD_M = 141.0, 141.0  # the narrow tail behind the housing ends the pod
-MAST_R, MAST_IN = 1.6, -3.0  # the mast's radius and where it starts, out from the barrels' axis
-# A ring lug's pod arm, behind the muzzles: its z; the plate's x and y (out from the axis), the brace's.
-ARM_Z, ARM_X, ARM_Y, BRACE_X = (65.0, 102.0), (56.5, 113.5), (56.0, 53.5), (48.0, 85.0)
-# The brace's y at its root and its tip: the upper one deepens to its root, the lower one sits lower (the reference's are not mirrored).
-BRACE_Y = {1.0: ((33.0, 38.5), (36.5, 38.5)), -1.0: ((42.5, 44.5), (42.5, 44.5))}
-PULSE, INTERCEPTOR = "ea_pulse_cannon_fixed", "ea_interceptor_pod"  # Q71: data/capitals/loadouts.json
-SWIVEL = "ea_pulse_cannon_swivel"  # the hangar pods' (M10-T14 review)
-FIXED_POD, INTERCEPTOR_POD, SWIVEL_POD = "fixed", "interceptor", "swivel"  # how a pod is mounted
-HALF_SPHERE = (0.0, 90.0)  # a swivelling pod's elevation over its plate, all the way round
-RING_R, RING_SIDES = (18.0, 15.5), 16  # the swivel ring under a swivelling pod: its base's radius and its race's
-RING_Z = 86.0  # the ring's centre behind the muzzles, under the housing's middle
+GUN = HullRoles(side="gun", deck="gun", keel="gun", cap="gun")
+
+BARREL_R, SLEEVE_R, COLLAR_R, BORE_R = 7.2, 8.2, 8.8, 4.6
+BARREL_M, BORE_M = 74.0, 12.0  # the barrel's length ahead of the housing's root, and how deep it is open
+BARREL_SIDES = 24
+# Between the two barrels' axes, as the reference renders' pods have it (a barrel and a half apart; the housings 39 m wide together).
+PAIR_M = 20.0
+HALF_W, HALF_H = 9.5, 11.0  # the housing's half width, and how far it stands in and out from the axis
+FOOT_M = 5.0  # a fixed gun's foot under its housing
+GUN_M = 120.0  # a gun's whole length, muzzle to tail: the barrel as the references have it, the housing short as the show still
+MOUNT_M = 79.0  # the foot's middle behind the muzzles
+MAST_M, SHORT_MAST_M = 36.0, 12.0
+MAST_Z = 95.0
+# The swivel pair: its base's middle and its tilt pin behind the muzzles, the guns' end, the axis over the bracket, the largest tilt.
+TURN_Z, PIN_Z, SWIVEL_END_M, SWIVEL_HIGH_M, TILT_DEG = 96.6, 109.5, 115.0, 16.0, 45.0
+BASE_R, RACE_R = 19.5, 17.5
+# The hangar pair: between its barrels' axes, the pins behind the muzzles, how far out of the stub they stand, the frame's half height.
+HANGAR_PAIR_M, HINGE_Z, HINGE_OUT_M, FRAME_HALF_M = 18.6, 113.7, 18.1, 24.3
+PULSE, SWIVEL, INTERCEPTOR = "ea_pulse_cannon_fixed", "ea_pulse_cannon_swivel", "ea_interceptor_pod"
+FIXED, TURNS, HINGED = "fixed", "swivel", "hangar"
+SWIVEL_RIG, HANGAR_RIG = "ea_nova_swivel_pair", "ea_nova_hangar_pair"
+# Of a mid pair and the aft pair beside it only one turns past abeam toward the other, which stays this far off its direction; within
+# the last degrees of its direction the turning one tilts at least this much.
+NEIGHBOR = {"keep_off_deg": 100.0, "near_deg": 40.0, "near_tilt_deg": 30.0}
+RIGHT, UP, DOWN = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, -1.0, 0.0)
 
 
-class Gun(NamedTuple):
-    """One starboard pod: its name and section, the barrels' axis at the muzzles (x, y, z), its outward normal, which way it
-    faces along the ship (-1 the bow, +1 the stern), its bracket's reach in to the hull, its mast (distance behind the
-    muzzles, length out from the axis) and how it is mounted: a fixed pulse cannon, an interceptor (Q71) or a swivelling pulse
-    cannon, both on a swivel ring."""
+class Place(NamedTuple):
+    """One starboard place: the mount's name and section, where its pair stands on the hull (the foot's, the base's or the hinge's
+    middle), the way out of the hull there, which way it faces at rest (-1 the bow, +1 the stern), its kind and its weapon."""
 
     name: str
     section: str
-    muzzle: tuple[float, float, float]
+    foot: tuple[float, float, float]
     out: tuple[float, float, float]
     faces: float
-    bracket: float
-    mast: tuple[float, float]
-    mount: str = FIXED_POD
+    kind: str
+    weapon: str
+    mast: float = MAST_M
+    neighbor: str = ""
 
 
-RIGHT, UP, DOWN = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, -1.0, 0.0)
-GUNS = (
-    Gun("pulse_bow_r", "bridge", (77.5, 0.8, 179.2), RIGHT, -1.0, 20.0, (102.5, 12.6)),
-    Gun("pulse_wing_r", "bow", (105.5, 0.8, 286.6), RIGHT, -1.0, 17.5, (102.5, 85.5)),
-    Gun("pulse_fore_top_r", "spine_fore", (95.0, 75.5, 380.0), UP, -1.0, 24.5, (102.5, 86.0)),
-    Gun("pulse_fore_low_r", "spine_fore", (95.0, -75.5, 380.0), DOWN, -1.0, 24.5, (102.5, 86.0)),
-    Gun("pulse_hangar_r", "hangar", (91.5, 0.8, 540.1), RIGHT, -1.0, 24.5, (102.5, 85.5), SWIVEL_POD),
-    Gun("interceptor_mid_top_r", "spine_mid", (95.0, 75.5, 745.7), UP, -1.0, 24.5, (102.5, 86.0), INTERCEPTOR_POD),
-    Gun("interceptor_mid_low_r", "spine_mid", (95.0, -75.5, 745.7), DOWN, -1.0, 24.5, (102.5, 86.0), INTERCEPTOR_POD),
-    Gun("pulse_aft_top_r", "spine_aft", (95.0, 75.5, 1041.7), UP, 1.0, 24.5, (108.0, 86.0)),
-    Gun("pulse_aft_low_r", "spine_aft", (95.0, -75.5, 1041.7), DOWN, 1.0, 24.5, (108.0, 86.0)),
-)
+AXIS_Y = 2.2  # the flank places' height: the wing's and the stub's middle
+PLACES = (
+    Place("pulse_bow_r", "bow", (55.5, AXIS_Y, 228.0), RIGHT, -1.0, FIXED, PULSE, SHORT_MAST_M),
+    Place("pulse_wing_r", "spine_fore", (85.7, AXIS_Y, 360.0), RIGHT, -1.0, FIXED, PULSE),
+    Place("pulse_fore_top_r", "spine_fore", (75.5, 54.8, 450.1), UP, -1.0, FIXED, PULSE),
+    Place("pulse_fore_low_r", "spine_fore", (75.5, -54.3, 450.1), DOWN, -1.0, FIXED, PULSE),
+    Place("pulse_hangar_r", "hangar", (70.9, AXIS_Y, 613.0), RIGHT, -1.0, HINGED, SWIVEL),
+    Place("interceptor_mid_top_r", "spine_mid", (75.5, 54.6, 809.0), UP, -1.0, TURNS, INTERCEPTOR, neighbor="pulse_aft_top_r"),
+    Place("interceptor_mid_low_r", "spine_mid", (75.5, -54.3, 809.0), DOWN, -1.0, TURNS, INTERCEPTOR, neighbor="pulse_aft_low_r"),
+    Place("pulse_aft_top_r", "spine_aft", (75.5, 54.8, 914.4), UP, 1.0, TURNS, SWIVEL, neighbor="interceptor_mid_top_r"),
+    Place("pulse_aft_low_r", "spine_aft", (75.5, -54.3, 914.4), DOWN, 1.0, TURNS, SWIVEL, neighbor="interceptor_mid_low_r"),
+)  # fmt: skip
+
+
+# --- the shapes --------------------------------------------------------------------------------------------------------------------
+def _ring_points(radius: float, y: tuple[float, float], z: float, sides: int = BARREL_SIDES) -> list[tuple[float, float, float]]:
+    turn = np.linspace(0.0, 2.0 * np.pi, sides, endpoint=False)
+    return [(radius * np.cos(a), h, z + radius * np.sin(a)) for a in turn for h in y]
+
+
+def _rod(name: str, start: tuple[float, float, float], end: tuple[float, float, float], radius: float, s: Style) -> cp.Module:
+    """A thin mast or pin, its ends flat."""
+    rod = cs.rod(name, start, end, radius, s)
+    return dataclasses.replace(rod, part=dataclasses.replace(rod.part, mesh=split_hard_corners(rod.part.mesh)))
+
+
+def _disc(name: str, radius: float, y: tuple[float, float], z: float, s: Style, roles: cs.HullRoles) -> cp.Module:
+    """A round plate standing along y; its collision has half its sides."""
+    return cs.convex(name, _ring_points(radius, y, z), s, roles, skin=cp.SKIN_FITTING, collision_points=_ring_points(radius, y, z, BARREL_SIDES // 2))
+
+
+def _tube(name: str, profile: list[tuple[float, float]], at: tuple[float, float, float], s: Style, bore_from: int) -> cp.Module:
+    """A barrel from its root at ``at`` forward: ``profile`` is (ahead of the root, radius), its bore from the index ``bore_from``."""
+    length = max(d for d, _ in profile)
+    bar, lip, bore = s.material("barrel"), s.material("bore_lip"), s.material("bore")
+    mats = [bar if k < bore_from else lip if k == bore_from else bore for k in range(len(profile) - 1)]
+    x, y, z = at
+    body = cs.round_body(name, (x, y, z), (x, y, z - length), profile, s, mats, sides=BARREL_SIDES, creases=set(range(1, len(profile) - 1)), skin=cp.SKIN_NONE)
+    reach = max(r for _, r in profile)
+    ring = [(x + reach * np.cos(a), y + reach * np.sin(a)) for a in np.linspace(0.0, 2.0 * np.pi, 12, endpoint=False)]
+    return dataclasses.replace(body, shapes=(col.hull(name, np.array([(u, v, w) for w in (z - length, z) for u, v in ring])),))
 
 
 def _barrel(name: str, x: float, s: Style) -> cp.Module:
-    """A long barrel from the housing to the muzzle: a thicker sleeve over its last stretch, a ring round that, and a dark bore.
-    One twelve-sided hull collides for it: eighteen pods' worth of round steps would overrun a section's shape budget."""
-    m, bore_m = BARREL_M, BORE_M
-    r, sleeve, bore_r = (BARREL_GROW * v for v in (BARREL_R, *MUZZLE_R))
-    profile = [(0.0, 0.0), (0.0, r), (m - 26.0, r), (m - 26.0, sleeve), (m - 20.0, sleeve), (m - 20.0, sleeve + 0.8), (m - 16.0, sleeve + 0.8),
-               (m - 16.0, sleeve), (m, sleeve), (m, bore_r), (m - bore_m, 0.0)]
-    bar, bore = s.material("barrel"), s.material("bore")
-    body = cs.round_body(name, (x, 0.0, m), (x, 0.0, 0.0), profile, s, [bar] * 9 + [bore], sides=BARREL_SIDES, creases=set(range(1, 10)),
-                         skin=cp.SKIN_NONE)
-    reach = sleeve + 0.9
-    ring = [(x + reach * np.cos(a), reach * np.sin(a)) for a in np.linspace(0.0, 2.0 * np.pi, 12, endpoint=False)]
-    return dataclasses.replace(body, shapes=(col.hull(name, np.array([(u, v, z) for z in (0.0, m) for u, v in ring])),))
+    """The barrel: its tube, a collar behind the thicker muzzle sleeve, and a deep dark bore behind a short lip."""
+    m = BARREL_M
+    profile = [(0.0, 0.0), (0.0, BARREL_R), (m - 21.0, BARREL_R), (m - 21.0, COLLAR_R), (m - 17.0, COLLAR_R), (m - 17.0, BARREL_R), (m - 14.0, BARREL_R),
+               (m - 14.0, SLEEVE_R), (m - 0.8, SLEEVE_R), (m, SLEEVE_R - 0.8), (m, BORE_R + 0.5), (m - 0.6, BORE_R), (m - 2.6, BORE_R), (m - BORE_M, BORE_R), (m - BORE_M, 0.0)]  # fmt: skip
+    return _tube(name, profile, (x, 0.0, m), s, 11)
 
 
-def _housing(name: str, s: Style) -> cp.Module:
-    """The faceted housing round the barrels' roots: a low nose whose top rises aft to the full body, bevelled edges and a
-    sloped back. Two pieces, so the nose's top can rise more steeply than a single hull would allow."""
-    lo = HOUSING_IN
-
-    def ring(z: float, half: float, hi: float, bottom: float = lo) -> list[tuple[float, float, float]]:
-        return [(sx * x, y, z) for sx in (-1.0, 1.0) for x, y in ((half, bottom + 3.0), (half, hi - 3.0), (half - 4.0, bottom), (half - 4.0, hi))]
-
-    (n0, n1), (b0, b1) = HOUSING_Z[0], HOUSING_Z[1]
-    w = HOUSING_W
-    nose = cs.convex(f"{name}_nose", [*ring(n0, w - 3.0, 2.0, lo + 4.0), *ring(n0 + 10.0, w, 3.0), *ring(n1, w, 7.0)], s, DARK, skin=cp.SKIN_FITTING)
-    body = cs.convex(f"{name}_body", [*ring(b0, w, HOUSING_OUT), *ring(b1 - 7.0, w, HOUSING_OUT), *ring(b1, w - 6.0, HOUSING_OUT - 8.0, lo + 3.0)], s, DARK,
-                     skin=cp.SKIN_FITTING)
-    return cs.compound(name, [nose, body])
+def _outline(z: float, half: float, high: float, low: float = -HALF_H) -> list[tuple[float, float, float]]:
+    """A housing's section at ``z``: a box with its four edges beveled."""
+    return [(sx * x, y, z) for sx in (-1.0, 1.0) for x, y in ((half, low + 3.0), (half, high - 3.0), (half - 3.0, low), (half - 3.0, high))]
 
 
-def _tail(name: str, s: Style) -> cp.Module:
-    """The narrow tail behind the housing and the fin standing out of its top."""
-    z0, z1 = HOUSING_Z[1][1], TAIL_Z
-    tail = cs.convex(f"{name}_body", [(sx * w, y, z) for z, w, ys in ((z0, 24.0, (-8.0, 3.0)), (z1, 6.0, (-4.0, 1.5))) for sx in (-1.0, 1.0) for y in ys],
-                     s, DARK, skin=cp.SKIN_FITTING)
-    fin = cs.box(f"{name}_fin", (-7.0, 1.0, 123.5), (7.0, 21.0, 129.5), s, PANEL, skin=cp.SKIN_FITTING)
-    return cs.compound(name, [tail, fin])
+def _gun(name: str, x: float, s: Style, end: float, mast: float, foot: float = 0.0) -> cp.Module:
+    """One gun: the barrel, the faceted housing round its root, the narrow tail to ``end`` with a fin on it, a mast, and a fixed gun's
+    foot reaching ``foot`` m past the housing."""
+    w, h = HALF_W, HALF_H
+    short = foot == 0.0
+    tail_w, fin_z = (7.5, 4.5) if short else (9.5, 3.5), (109.0, 112.5, 12.0) if short else (110.0, 114.0, 15.0)
+    parts = [
+        _barrel(f"{name}_barrel", 0.0, s),
+        cs.convex(f"{name}_nose", [*_outline(64.0, w - 2.0, 2.0, -h + 4.0), *_outline(71.5, w, 3.0), *_outline(88.0, w, 6.0)], s, GUN, skin=cp.SKIN_FITTING),
+        cs.convex(f"{name}_body", [*_outline(88.0, w, h), *_outline(97.5 if short else 100.0, w, h), *_outline(105.5, w - 4.0, h - 7.0, -h + 3.0)], s, GUN, skin=cp.SKIN_FITTING),
+        cs.convex(f"{name}_tail", [(sx * hw, y, z) for z, hw, ys in ((105.0, tail_w[0], (-7.0, 2.5)), (end, tail_w[1], (-3.5, 1.5))) for sx in (-1.0, 1.0) for y in ys], s, GUN,
+                  skin=cp.SKIN_FITTING),
+        cs.box(f"{name}_fin", (-4.0, 1.0, fin_z[0]), (4.0, fin_z[2], fin_z[1]), s, GUN, skin=cp.SKIN_FITTING),
+        _rod(f"{name}_mast", (0.0, -2.0, MAST_Z), (0.0, mast, MAST_Z), 1.0, s),
+    ]  # fmt: skip
+    if foot:
+        parts.append(cs.box(f"{name}_foot", (-8.0, -h - foot, MOUNT_M - 11.0), (8.0, -h + 1.0, MOUNT_M + 11.0), s, GUN, skin=cp.SKIN_FITTING))
+    return cs.compound(name, parts).translated((x, 0.0, 0.0))
 
 
-def _ring(name: str, plate: float, s: Style) -> cp.Module:
-    """The swivel ring a pod turns on: a base on what carries it (an outrigger plate, the hangar block's flank) and a narrower
-    race up to the housing."""
-    top = HOUSING_IN - 0.5
-    mid = plate + 0.4 * (top - plate)
-
-    def disc(r: float, y0: float, y1: float) -> list[tuple[float, float, float]]:
-        return [(r * np.cos(a), y, RING_Z + r * np.sin(a)) for a in np.linspace(0.0, 2.0 * np.pi, RING_SIDES, endpoint=False) for y in (y0, y1)]
-
-    base = cs.convex(f"{name}_base", disc(RING_R[0], plate - 0.5, mid), s, PANEL, skin=cp.SKIN_FITTING)
-    race = cs.convex(f"{name}_race", disc(RING_R[1], mid - 0.5, top), s, DARK, skin=cp.SKIN_FITTING)
-    return cs.compound(name, [base, race])
+def arc_of(place: Place) -> dict | None:
+    """The way a turning place may point, beyond what today's ``traverse_deg`` and ``elevation_deg`` say: the half circle outboard from
+    dead ahead (0) to dead astern (180), the tilt away from the base, the neighbor it shares the air with. None for a fixed one."""
+    if place.kind == FIXED:
+        return None
+    tilt = [0.0, TILT_DEG if place.kind == TURNS else 0.0]
+    out = {"side": "outboard", "from_deg": 0.0, "to_deg": 180.0, "rest_deg": 0.0 if place.faces < 0.0 else 180.0, "tilt_deg": tilt}
+    return {**out, "neighbor": {"name": place.neighbor, **NEIGHBOR}} if place.neighbor else out
 
 
-def pod(gun: Gun, s: Style) -> cp.Module:
-    """One twin gun pod in the ship's frame. A fixed pulse cannon's hardpoint sits at the barrels' roots in the housing's nose,
-    firing along the pod; a swivelling pod's (an interceptor's or a swivel pulse cannon's) at its ring's centre, covering the
-    half sphere over what carries it."""
-    n = gun.name
-    parts = [_barrel(f"{n}_barrel_1", -BARREL_X, s), _barrel(f"{n}_barrel_2", BARREL_X, s), _housing(f"{n}_housing", s), _tail(f"{n}_tail", s),
-             cs.box(f"{n}_bracket", (-11.0, -gun.bracket, 72.0), (11.0, HOUSING_IN + 1.0, 100.0), s, DARK, skin=cp.SKIN_FITTING),
-             cs.rod(f"{n}_mast", (0.0, MAST_IN, gun.mast[0]), (0.0, gun.mast[1], gun.mast[0]), MAST_R, s)]
-    forward, up = np.array([0.0, 0.0, -1.0]), np.array([0.0, 1.0, 0.0])
-    if gun.mount != FIXED_POD:
-        # On a lug the ring stands on the outrigger plate; on the hangar block, on its flank where the bracket meets it.
-        plate = ARM_Y[0] - abs(gun.muzzle[1]) if gun.out != RIGHT else -gun.bracket
-        parts.append(_ring(f"{n}_ring", plate, s))
-        swivel = gun.mount == SWIVEL_POD
-        params = {"traverse_deg": 180.0, "elevation_deg": list(HALF_SPHERE), "barrels": 2}
-        if swivel:
-            params["barrel_m"] = RING_Z  # its bolts leave from the muzzles, ahead of the ring however it turns
-        point = cp.Hardpoint(n, cp.TURRET if swivel else cp.INTERCEPTOR, np.array([0.0, 0.0, RING_Z]), forward, up, params)
-        weapon = SWIVEL if swivel else INTERCEPTOR
+def _points(place: Place, at: np.ndarray, reach: float) -> list[cp.Hardpoint]:
+    """The mount's weapon and its seat, in the pair's own frame, at ``at``."""
+    ahead, up = np.array([0.0, 0.0, -1.0]), np.array(UP)
+    params: dict = {"weapon": place.weapon, "barrels": 2}
+    if place.kind == FIXED:
+        params |= {"traverse_deg": 0.0, "elevation_deg": [0.0, 0.0], "barrel_m": reach, "spread_m": PAIR_M}
     else:
-        root = HOUSING_Z[0][0]
-        point = cp.Hardpoint(n, cp.TURRET, np.array([0.0, 0.0, root]), forward, up,
-                             {"traverse_deg": 0.0, "elevation_deg": [0.0, 0.0], "barrel_m": root, "barrels": 2})
-        weapon = PULSE
-    body = dataclasses.replace(cs.compound(n, parts), hardpoints=(point,))
-    # Built facing the bow (-z); a stern pod is turned end for end, its muzzles then the pod's aft end.
-    return body.mounted(gun.muzzle, gun.out, (0.0, 0.0, gun.faces)).with_params(weapon=weapon)
+        rig = SWIVEL_RIG if place.kind == TURNS else HANGAR_RIG
+        high = TILT_DEG if place.kind == TURNS else 0.0
+        params |= {"traverse_deg": 180.0, "elevation_deg": [0.0, high], "rig": rig, "rig_up": list(place.out if place.kind == TURNS else UP), "arc": arc_of(place)}
+        if place.weapon != INTERCEPTOR:
+            params["barrel_m"] = reach
+    kind = cp.INTERCEPTOR if place.weapon == INTERCEPTOR else cp.TURRET
+    return [cp.Hardpoint(place.name, kind, at, ahead, up, params), cp.Hardpoint(f"seat_{place.name}", cp.SEAT, at, ahead, up)]
 
 
-def arm(gun: Gun, s: Style) -> cp.Module:
-    """What carries a pod on a ring lug: the outrigger plate out under its housing and the brace below it from the lug's flank."""
-    sign = gun.out[1]
-    a, b = ARM_Z
-    z0, z1 = (gun.muzzle[2] + a, gun.muzzle[2] + b) if gun.faces < 0.0 else (gun.muzzle[2] - b, gun.muzzle[2] - a)
-    parts = [cs.box(f"{gun.name}_plate", (ARM_X[0], sign * ARM_Y[0], z0), (ARM_X[1], sign * ARM_Y[1], z1), s, PANEL),
-             cs.convex(f"{gun.name}_brace", [(x, sign * y, z) for x, ys in zip(BRACE_X, BRACE_Y[sign], strict=True) for y in ys for z in (z0 + 4.0, z1 - 4.0)], s, DARK)]
-    return cs.compound("gun_arm_" + gun.name.split("_", 1)[1], parts)
+def _fixed_shapes(place: Place) -> tuple[col.Shape, ...]:
+    """A fixed pair's collision: its two barrels and masts, and one hull round both housings, which stand a meter apart, with
+    their fins and feet."""
+    out, half = [], 0.5 * PAIR_M
+    for k, x in enumerate((-half, half)):
+        ring = _ring_points(COLLAR_R, (0.0, 0.0), 0.0, BARREL_SIDES)[::4]
+        out.append(col.hull(f"{place.name}_barrel_{k}", np.array([(x + a, b, z) for a, _, b in ring for z in (0.0, BARREL_M)])))
+        out.append(col.capsule_between(f"{place.name}_mast_{k}", (x, 0.0, MAST_Z), (x, place.mast - 1.0, MAST_Z), 1.0))
+    wide, low = half + HALF_W, -HALF_H - FOOT_M
+    side = ((-HALF_H + 3.0, 64.0), (low, MOUNT_M - 11.0), (low, MOUNT_M + 11.0), (-3.5, GUN_M), (1.5, GUN_M), (15.0, 114.1), (15.0, 109.9), (-8.0, 105.5), (HALF_H, 100.0), (HALF_H, 88.0), (3.0, 64.0))
+    out.append(col.hull(f"{place.name}_housing", np.array([(sx * (wide if z < 110.0 else half + 5.0), y, z) for sx in (-1.0, 1.0) for y, z in side])))
+    return tuple(out)
+
+
+def _fixed(place: Place, s: Style) -> cp.Module:
+    high = HALF_H + FOOT_M
+    guns = [_gun(f"{place.name}_{k}", x, s, GUN_M, place.mast, FOOT_M + 1.0) for k, x in ((1, -0.5 * PAIR_M), (2, 0.5 * PAIR_M))]
+    pair = dataclasses.replace(cs.compound(place.name, guns), shapes=_fixed_shapes(place), hardpoints=tuple(_points(place, np.array([0.0, 0.0, 64.0]), 64.0)))
+    pair = pair.translated((0.0, high, -MOUNT_M))  # its feet's middle on the hull
+    return pair.mounted(place.foot, place.out, (0.0, 0.0, place.faces))
+
+
+def _swivel_base(place: Place, s: Style) -> cp.Module:
+    """What stands still of a swivel pair: the base on the bracket's plate. The pair turns round its middle; until the game turns
+    it, it is drawn here at rest, its race sunk a little into the base so the two are one piece (the rig's race clears it by 0.2 m)."""
+    base = _disc(place.name, BASE_R, (-0.6, 2.5), 0.0, s, PANEL)
+    posts, pair = (cs.compound(n, ms).translated((0.0, SWIVEL_HIGH_M, -TURN_Z)) for n, ms in zip(("carriage", "pair"), _swivel_parts(s), strict=True))
+    body = cs.compound(place.name, [base, posts, pair])
+    body = dataclasses.replace(body, shapes=(*base.shapes, *_rest_shapes(place.name, posts)), hardpoints=tuple(_points(place, np.array([0.0, SWIVEL_HIGH_M, 0.0]), TURN_Z)))
+    return body.mounted(place.foot, place.out, (0.0, 0.0, place.faces))
+
+
+# A swivel gun's side outline (out from the axis, aft from the muzzles): nose, housing, tail and fin, a little generous as a fixed one's.
+REST_SIDE = ((-7.0, 64.0), (-HALF_H, 71.5), (-HALF_H, 97.5), (-8.0, 105.5), (-3.5, SWIVEL_END_M), (1.5, SWIVEL_END_M), (12.1, 112.6), (12.1, 108.9), (HALF_H, 97.5), (HALF_H, 88.0), (3.0, 71.5), (2.0, 64.0))
+
+
+def _rest_shapes(name: str, posts: cp.Module) -> tuple[col.Shape, ...]:
+    """A swivel pair's collision at rest, few enough for a section's budget: the carriage in one hull, and each gun's barrel, mast and
+    housing, as a fixed pair's."""
+    v = posts.part.mesh.vertices
+    out = [col.hull(f"{name}_carriage", np.asarray(v, dtype=float), 32, strict=False)]
+    lo = 0.5 * PAIR_M
+    for k, x in enumerate((-lo, lo)):
+        ring = _ring_points(COLLAR_R, (0.0, 0.0), 0.0, BARREL_SIDES)[::4]
+        out.append(col.hull(f"{name}_barrel_{k}", np.array([(x + a, SWIVEL_HIGH_M + b, z - TURN_Z) for a, _, b in ring for z in (0.0, BARREL_M)])))
+        out.append(col.capsule_between(f"{name}_mast_{k}", (x, SWIVEL_HIGH_M, MAST_Z - TURN_Z), (x, SWIVEL_HIGH_M + MAST_M - 1.0, MAST_Z - TURN_Z), 1.0))
+        out.append(col.hull(f"{name}_housing_{k}", np.array([(x + sx * (HALF_W if z < 106.0 else 7.5), SWIVEL_HIGH_M + y, z - TURN_Z) for sx in (-1.0, 1.0) for y, z in REST_SIDE])))
+    return tuple(out)
+
+
+def _hangar_frame(place: Place, s: Style) -> cp.Module:
+    """What stands still of a hangar pair: the open frame (three shelves over, between and under the barrels, an upright behind and
+    inboard of the pins) and the pins. Its frame: x out from the pins' line, y up from the pair's middle, z aft from the pins."""
+    stub, high, back = -HINGE_OUT_M, FRAME_HALF_M, 17.3
+    half = 0.5 * HANGAR_PAIR_M
+
+    def shelf(name: str, low: float, top: float) -> cp.Module:
+        outline = ((stub + 1.0, back), (stub + 1.0, -52.0), (1.5, -52.0), (7.5, -44.0), (7.5, 4.0), (3.0, 8.5), (-9.0, back))
+        return cs.convex(name, [(x, y, z) for y in (low, top) for x, z in outline], s, PANEL, skin=cp.SKIN_FITTING)
+
+    parts = [shelf("shelf_top", half + 9.0, high), shelf("shelf_low", -high, -half - 9.0), shelf("shelf_middle", -1.35, 1.35),
+             cs.box("upright", (stub - 0.4, -high + 0.3, 8.3), (-9.8, high - 0.3, back + 0.3), s, DARK, skin=cp.SKIN_FITTING),
+             cs.box("foot", (stub - 0.8, -13.5, -9.0), (-11.3, 13.5, 8.8), s, DARK, skin=cp.SKIN_FITTING)]  # fmt: skip
+    parts += [_rod(f"pin_{k}", (0.0, sign * half - 9.2, 0.0), (0.0, sign * half + 9.2, 0.0), 2.1, s) for k, sign in enumerate((-1.0, 1.0))]
+    sleeves, barrels = _hangar_parts(s)
+    parts += [p.translated((0.0, 0.0, -HINGE_Z)) for p in (*sleeves, *barrels)]  # the pair at rest, until the game turns it
+    frame = cs.compound(place.name, parts).translated((place.foot[0] + HINGE_OUT_M, place.foot[1], place.foot[2]))
+    # The hardpoint's up is the way out of the flank, which today's half sphere is centered on; the rig stands on the pins (``rig_up``).
+    at = np.array([place.foot[0] + HINGE_OUT_M, place.foot[1], place.foot[2]])
+    points = [dataclasses.replace(p, position=at, forward=np.array([0.0, 0.0, -1.0]), up=np.array(RIGHT)) for p in _points(place, at, HINGE_Z)]
+    return dataclasses.replace(frame, hardpoints=tuple(points))
 
 
 def guns(s: Style) -> list[cp.Module]:
-    """Every starboard pod in its section, and the arms of those on the ring lugs (each gets a port twin)."""
-    out = [pod(g, s).in_section(g.section).on_side(cp.RIGHT) for g in GUNS]
-    return out + [arm(g, s).in_section(g.section).on_side(cp.RIGHT) for g in GUNS if g.out != RIGHT]
+    """What the hull carries at every place, starboard and port."""
+    make = {FIXED: _fixed, TURNS: _swivel_base, HINGED: _hangar_frame}
+    out = []
+    for p in PLACES:
+        right = make[p.kind](p, s).in_section(p.section).on_side(cp.RIGHT)
+        out += [right.on_side(cp.LONE), _port_twin(right).on_side(cp.LONE)]
+    return out
 
 
-__all__ = ["FIXED_POD", "GUNS", "INTERCEPTOR", "INTERCEPTOR_POD", "PULSE", "SWIVEL", "SWIVEL_POD", "Gun", "arm", "guns", "pod"]
+def _port_twin(right: cp.Module) -> cp.Module:
+    """A starboard pair's port twin, its neighbor the port one beside it too."""
+    left = right.twin()
+    points = []
+    for h in left.hardpoints:
+        arc = h.params.get("arc")
+        if arc and "neighbor" in arc:
+            h = dataclasses.replace(h, params={**h.params, "arc": {**arc, "neighbor": {**arc["neighbor"], "name": cp.port_name(arc["neighbor"]["name"])}}})
+        points.append(h)
+    return dataclasses.replace(left, hardpoints=tuple(points))
+
+
+# --- what turns --------------------------------------------------------------------------------------------------------------------
+def _mesh(parts: list[cp.Module]) -> Mesh:
+    return Mesh.concatenate([p.part.mesh for p in parts])
+
+
+def _swivel_parts(s: Style) -> tuple[list[cp.Module], list[cp.Module]]:
+    """The swivel pair's carriage (the race, the posts, the pin) and its two guns, in a gun's frame."""
+    posts = [_disc("race", RACE_R, (2.4 - SWIVEL_HIGH_M, 4.2 - SWIVEL_HIGH_M), TURN_Z, s, DARK)]
+    outer = 0.5 * PAIR_M + 9.2
+    for x0, x1 in ((-outer - 2.6, -outer), (-1.3, 1.3), (outer, outer + 2.6)):  # a post outside each gun's tail, and one between the two
+        posts.append(cs.box("post", (x0, 3.6 - SWIVEL_HIGH_M, PIN_Z - 2.2), (x1, 2.6, PIN_Z + 2.2), s, PANEL, skin=cp.SKIN_FITTING))
+    posts.append(_rod("pin", (-outer - 3.2, 0.0, PIN_Z), (outer + 3.2, 0.0, PIN_Z), 1.3, s))
+    return posts, [_gun(f"gun_{k}", x, s, SWIVEL_END_M, MAST_M) for k, x in ((1, -0.5 * PAIR_M), (2, 0.5 * PAIR_M))]
+
+
+def swivel_rig(s: Style) -> kit.Rig:
+    """The swivel pair: the race and the posts turn on the base; the two guns tilt on pins at their housings' backs. Its origin is the
+    middle of the base at the barrels' height."""
+    shift = np.array([0.0, 0.0, -TURN_Z])
+    posts, pair = _swivel_parts(s)
+    pin = (0.0, 0.0, PIN_Z - TURN_Z)
+    nodes = (kit.Node(kit.YAW, (("carriage", _mesh(posts).translated(shift)),)), kit.Node(kit.PITCH, (("guns", _mesh(pair).translated(shift)),), kit.YAW, pin))
+    muzzles = tuple((x, 0.0, -PIN_Z) for x in (-0.5 * PAIR_M, 0.5 * PAIR_M))
+    return _rig(SWIVEL_RIG, nodes, pin, muzzles, 90.0, TILT_DEG)
+
+
+def hangar_rig(s: Style) -> kit.Rig:
+    """The hangar pair: two barrels one over the other, each on its upright pin; they turn together and do not tilt. Its origin is on
+    the pins' line at the pair's middle."""
+    sleeves, barrels = _hangar_parts(s)
+    shift = np.array([0.0, 0.0, -HINGE_Z])
+    nodes = (kit.Node(kit.YAW, (("sleeves", _mesh(sleeves).translated(shift)),)), kit.Node(kit.PITCH, (("barrels", _mesh(barrels).translated(shift)),), kit.YAW))
+    return _rig(HANGAR_RIG, nodes, (0.0, 0.0, 0.0), tuple((0.0, sign * 0.5 * HANGAR_PAIR_M, -HINGE_Z) for sign in (-1.0, 1.0)), 90.0, 0.0)
+
+
+def _hangar_parts(s: Style) -> tuple[list[cp.Module], list[cp.Module]]:
+    """The hangar pair's sleeves on the pins and its two barrels with their bands and lugs, z aft from the muzzles."""
+    length, r, half = HINGE_Z - 4.5, BARREL_R, 0.5 * HANGAR_PAIR_M
+    ahead = lambda behind: length - behind  # noqa: E731 - the profile is written behind the muzzles
+    profile = [(0.0, 0.0), (0.0, 4.2), (ahead(97.0), 0.8 * r), (ahead(97.0), r), (ahead(83.0), r), (ahead(83.0), 0.965 * r), (ahead(49.5), 0.965 * r), (ahead(49.5), 6.2),
+               (ahead(48.5), 6.2), (ahead(48.5), r), (ahead(44.0), r), (ahead(44.0), 6.2), (ahead(35.7), 6.2), (ahead(35.7), r), (ahead(14.0), r), (ahead(14.0), SLEEVE_R),
+               (ahead(0.8), SLEEVE_R), (length, SLEEVE_R - 0.8), (length, BORE_R + 0.5), (length - 0.6, BORE_R), (length - 2.6, BORE_R), (length - BORE_M, BORE_R), (length - BORE_M, 0.0)]  # fmt: skip
+    sleeves, barrels = [], []
+    for sign in (-1.0, 1.0):
+        y = sign * half
+        barrels.append(_tube("barrel", profile, (0.0, y, length), s, 19))
+        band = cs.round_body("band", (0.0, y, 11.0), (0.0, y, 7.0), [(0.0, SLEEVE_R - 0.5), (0.0, SLEEVE_R + 0.25), (4.0, SLEEVE_R + 0.25), (4.0, SLEEVE_R - 0.5)], s, s.material("trim_yellow"),
+                             sides=BARREL_SIDES, creases={1, 2}, skin=cp.SKIN_NONE)
+        barrels.append(band)
+        barrels.append(cs.box("lug", (-4.0, y - 5.2, HINGE_Z - 6.0), (4.0, y + 5.2, HINGE_Z + 1.0), s, GUN, skin=cp.SKIN_FITTING))
+        sleeves.append(_disc("sleeve", 4.2, (y - 6.6, y + 6.6), HINGE_Z, s, PANEL))
+    return sleeves, barrels
+
+
+def _rig(asset_id: str, nodes: tuple[kit.Node, ...], pin: tuple[float, float, float], muzzles: tuple, traverse: float, tilt: float) -> kit.Rig:
+    """A pair that is always out. ``traverse`` is each way from abeam: it turns through half a circle."""
+    return kit.Rig(asset_id, 1, nodes, pin, muzzles, volley=2, deploy_s=0.0, traverse_deg=traverse, arc_deg=180.0, muzzle_radius_m=BORE_R, atlas_px=2048, panel_m=4.0,
+                   extra={"max_elevation_deg": tilt})
+
+
+__all__ = ["FIXED", "HANGAR_RIG", "HINGED", "INTERCEPTOR", "NEIGHBOR", "PLACES", "PULSE", "SWIVEL", "SWIVEL_RIG", "TILT_DEG", "TURNS", "Place", "arc_of", "guns", "hangar_rig",
+           "swivel_rig"]

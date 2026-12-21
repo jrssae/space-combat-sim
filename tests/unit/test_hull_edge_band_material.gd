@@ -37,6 +37,19 @@ func test_the_shader_has_every_uniform_the_material_sets() -> void:
 		assert_has(names, name)
 
 
+func test_it_may_wear_its_own_share_of_the_sheen() -> void:
+	var before: float = float(Settings.get_value(&"hull_sheen"))
+	Settings.set_value(&"hull_sheen", 0.4)
+	var coat: Dictionary = {"share": 0.5, "roughness": 0.7}
+	var matte := MeshAssets._surface_material("res://missing", _surface({"edge_band": BAND, "coat": coat}), {}, true) as ShaderMaterial
+	assert_almost_eq(float(matte.get_shader_parameter(&"sheen")), 0.2, 1e-6, "half of the setting's")
+	assert_almost_eq(float(matte.get_shader_parameter(&"sheen_roughness")), 0.7, 1e-6, "a softer highlight")
+	var plain := MeshAssets._surface_material("res://missing", _surface({"edge_band": BAND}), {}, true) as ShaderMaterial
+	assert_almost_eq(float(plain.get_shader_parameter(&"sheen")), 0.4, 1e-6, "a hull that names none wears all of it")
+	assert_almost_eq(float(plain.get_shader_parameter(&"sheen_roughness")), MeshAssets.SHEEN_ROUGHNESS, 1e-6)
+	Settings.set_value(&"hull_sheen", before)
+
+
 func test_the_hull_loader_picks_it() -> void:
 	var material: Material = MeshAssets.paint_material("res://missing", _surface({"edge_band": BAND}))
 	assert_true(material is ShaderMaterial and (material as ShaderMaterial).shader == HullEdgeBandMaterial.SHADER)

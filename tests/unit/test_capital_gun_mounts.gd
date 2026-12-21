@@ -89,39 +89,34 @@ func test_the_omegas_turrets_and_launchers() -> void:
 			assert_gt(float(m["barrel_m"]), 0.0)
 
 
-func test_the_novas_twelve_fixed_pulse_cannons_fire_eight_ahead_and_four_astern_and_two_swivel() -> void:
+func test_the_novas_eight_fixed_pulse_cannons_fire_ahead_and_six_swivel() -> void:
 	var hp: Dictionary = _hardpoints("ea_nova")
 	if hp.is_empty():
 		pending("the Nova is not generated (scripts/gen_assets.sh)")
 		return
 	var mounts: Array[Dictionary] = CapitalGunMounts.of_hardpoints(hp, &"ea_nova")
-	assert_eq(mounts.size(), 14, "the 4 interceptor pods are not guns (T13)")
+	assert_eq(mounts.size(), 14, "the 4 interceptor pairs are not guns")
 	var ahead: int = 0
-	var astern: int = 0
 	var swivels: Array[String] = []
 	for m: Dictionary in mounts:
+		assert_eq((m["packed"] as PackedFloat64Array)[3], 2.0, "two guns at each place")
 		if m["weapon"] == "ea_pulse_cannon_swivel":
-			# M10-T14 review: the hangar block's pods turn through the half sphere over its flank, as the interceptor pods do.
 			swivels.append(str(m["name"]))
 			assert_false(m["on_axis"], "a turret")
-			assert_eq(m["half_deg"], 90.0, "the half sphere over the flank")
-			assert_almost_eq(absf((m["axis"] as Vector3).x), 1.0, 1e-5, "its base faces out from the block")
-			assert_gt(float(m["barrel_m"]), 80.0, "its bolts leave from the muzzles")
+			assert_eq(m["half_deg"], 90.0, "the half sphere over its base")
+			var axis: Vector3 = m["axis"]
+			assert_almost_eq(absf(axis.x if String(m["name"]).begins_with("pulse_hangar") else axis.y), 1.0, 1e-5, "its base faces out from the hull")
+			assert_gt(float(m["barrel_m"]), 90.0, "its bolts leave from the muzzles, about 97 m from the turning axis")
 			assert_eq((m["packed"] as PackedFloat64Array)[2], 0.75 * WeaponSpec.of_weapon(&"ea_pulse_cannon_fixed").damage, "75 % power")
 			continue
 		assert_eq(m["weapon"], "ea_pulse_cannon_fixed")
 		assert_true(m["on_axis"], "fixed to the hull's axis")
-		assert_eq(m["half_deg"], 0.0, "no traverse (Q71)")
+		assert_eq(m["half_deg"], 0.0, "no traverse")
 		assert_eq(m["pick_half_deg"], CapitalGunMounts.FIXED_PICK_MARGIN_DEG, "it holds a target the helm is turning onto")
-		var axis: Vector3 = m["axis"]
-		if axis.is_equal_approx(Vector3.FORWARD):
-			ahead += 1
-		elif axis.is_equal_approx(Vector3.BACK):
-			astern += 1
-		assert_eq((m["packed"] as PackedFloat64Array)[3], 2.0, "twin barrels")
-	assert_eq([ahead, astern], [8, 4])
+		ahead += 1 if (m["axis"] as Vector3).is_equal_approx(Vector3.FORWARD) else 0
+	assert_eq(ahead, 8, "every fixed pair faces the bow")
 	swivels.sort()
-	assert_eq(swivels, ["pulse_hangar_l", "pulse_hangar_r"])
+	assert_eq(swivels, ["pulse_aft_low_l", "pulse_aft_low_r", "pulse_aft_top_l", "pulse_aft_top_r", "pulse_hangar_l", "pulse_hangar_r"])
 
 
 func test_the_hyperions_heavies_are_fixed_and_its_damage_scale_takes_its_anti_capital_weapons() -> void:

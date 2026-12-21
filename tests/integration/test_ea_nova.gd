@@ -9,7 +9,7 @@ const TYPE: StringName = &"ea_nova"
 const SPEED_UP: float = 4.0
 const RANGE_M: float = 1000.0
 const RENEGADES: StringName = &"renegades"
-const HANGAR_Z: float = 690.0  # the hangar block's flank, authored metres aft of the boom's tip
+const HANGAR_Z: float = 629.0  # the hangar block's flank, authored metres aft of the boom's tip
 
 var main: Main
 var _rate_backup: int = 60
@@ -90,7 +90,7 @@ func _letters(cap: CapitalShip, faction_marks: bool = false) -> Array[HullMarkNo
 # The painted marks on `cap`'s hull whose node names hold `part` (every one for an empty `part`).
 func _marks(cap: CapitalShip, part: String) -> Array[HullMarkNode]:
 	var out: Array[HullMarkNode] = []
-	for node: Node in cap.hull_piece.get_children():
+	for node: Node in cap.hull_piece.find_children("*", "", true, false):  # the hull's render sections hold them
 		if node is HullMarkNode and (part.is_empty() or String(node.name).contains(part)):
 			out.append(node)
 	return out

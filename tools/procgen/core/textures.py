@@ -342,8 +342,8 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
             distance = to_edge[idx]
             fill_m = float(extra.get("crease_band_fill_m", 0.0))
             if fill_m > 0.0 and b.face is not None:
-                names = set(extra.get("crease_band_fill_materials", ()))
-                fillable = np.array([m.name in names for m in table], dtype=bool)[mat] & paneled & ~glass
+                fill_names = set(extra.get("crease_band_fill_materials", ()))
+                fillable = np.array([m.name in fill_names for m in table], dtype=bool)[mat] & paneled & ~glass
                 plane = _face_planes(atlas.hull_mesh)[b.face[idx]]
                 group = np.unique(np.column_stack([part, plane]), axis=0, return_inverse=True)[1].reshape(-1)  # a part's flat face
                 distance = _without_slivers(pos, distance, group, fillable, crease_m, fill_m, 1.5 * atlas.texel_m, 0.4 * atlas.texel_m)
