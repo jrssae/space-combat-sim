@@ -339,7 +339,7 @@ func test_the_wing_guns_spread_over_the_fighters_share_when_too_few_and_take_a_c
 			held[target] = int(held.get(target, 0)) + 1
 		var on_a_fighter: int = 0
 		for id: int in ids:
-			assert_gt(int(held.get(id, 0)), 0, "%s: every fighter is held (%s)" % [type, held])
+			assert_eq(int(held.get(id, 0)), 2, "%s: the guns that share spread evenly, two on each fighter (%s)" % [type, held])
 			on_a_fighter += int(held.get(id, 0))
 		assert_eq(on_a_fighter, 6, "%s: three fighters for six guns: they share, every gun on a fighter (%s)" % [type, held])
 		assert_false(held.has(carrier.get_instance_id()), "%s: no wing gun on the capital while fighters are in reach" % type)

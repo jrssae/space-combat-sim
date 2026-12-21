@@ -122,7 +122,7 @@ out), `centauri` doctrine. Names come from the Centauri list.
 - **The keel gun's aim:** the beak's tip hides every point of a target from it but along its own line, so a gun with no swing takes a
   target when its barrel's line is free (`visible_point` in `native/src/capital_gun_kernels.rs`).
 - **Targets (Q192):** the wing guns spread (`spread_targets`): each takes a fighter no other wing gun holds, shares one only when
-  none is free, and takes a capital only with no fighter in reach. The accelerators keep to capitals (`capitals_only`), and the
+  none is free (evenly, Q194: the least held, ties to the nearest), and takes a capital only with no fighter in reach. The accelerators keep to capitals (`capitals_only`), and the
   brain turns the whole ship to bring its bow, and with it their line, onto its target.
 - **Sounds:** `gun_medium` and `gun_light` for the guns, as their class asks, `explosion_capital` for its death; mines, engines and the break-up have no event yet.
 - **Line-up:** both stand in the Centauri row of `ship_showcase`, behind the Sentri.

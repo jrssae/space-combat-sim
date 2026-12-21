@@ -265,7 +265,7 @@ pub struct GunWorld<'a, F: Fn(i64) -> Option<usize>> {
 /// Buffers a pick reuses from tick to tick, so a pick allocates nothing.
 #[derive(Clone, Debug, Default)]
 pub struct Scratch {
-    ranked: Vec<(u8, f64, usize, usize)>,
+    ranked: Vec<(u8, usize, f64, usize, usize)>,
     points: Vec<(f32, usize, Vector3)>,
     /// The targets the other spreading guns of the picking mount's ship hold (`note_taken`).
     taken: Vec<i64>,
@@ -773,7 +773,7 @@ fn in_cone(m: &Mount, basis: &Basis, rel: Vector3, d: f64) -> bool {
 // Where row `j` stands in mount `m`'s preference, 0 best: a live hull of its own class (anti-fighter guns fighters,
 // anti-capital guns capitals, dual guns either; any class under a fighter order), a live hull of the other class, then a
 // disabled hull or a hulk, engaged only when nothing live is in reach. A spreading gun ranks each one another such gun of its
-// ship holds (`taken`) just below the same one free.
+// ship holds (`taken`) just below the same one free; among those it held, `choose` takes the least held.
 fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 {
     let capital = is_capital(rows, j);
     let off_class = match m.spec.role {
@@ -846,12 +846,14 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
         }
         let class = rank_of(j);
         if class < bar {
-            ranked.push((class, f64::from(dist_sq(rows.positions[j], pivot)), k, j));
+            // A spreading gun that must share takes the target fewest of its ship's other spreading guns hold.
+            let holders = if m.spread { taken.iter().filter(|&&t| t == rows.body_ids[j]).count() } else { 0 };
+            ranked.push((class, holders, f64::from(dist_sq(rows.positions[j], pivot)), k, j));
         }
     }
     // Equal keys keep the hull rows' order, so a pick never depends on the sort.
-    ranked.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
-    for &(_, _, _, j) in ranked.iter() {
+    ranked.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)).then(a.3.cmp(&b.3)));
+    for &(_, _, _, _, j) in ranked.iter() {
         if let Some(aim) = visible_point(m, world, owner, basis, from, j, points) {
             return Some((rows.body_ids[j], aim));
         }

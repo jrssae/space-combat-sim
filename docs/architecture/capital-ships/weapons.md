@@ -125,7 +125,8 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   helm brings that line onto it (the Vorchan's keel gun looks out through a slot under the beak's tip). A launcher is never hidden.
 - **Picks a loadout asks for (Q192).** A hull's `spread_targets` lists weapons whose mounts on it spread their fire: each takes
   a target no other spreading mount of its ship holds before one they hold (`note_taken`, below the same target free in
-  `rank`), so its guns share a fighter only when none is free and, anti-fighter, still take a capital only with no fighter in
+  `rank`), so its guns share a fighter only when none is free, then the one fewest of them hold (Q194: evenly, ties to the
+  nearest), and, anti-fighter, still take a capital only with no fighter in
   reach. Its `capitals_only` lists weapons that never take a fighter, not on a fighter order either (`takes`), as a torpedo.
   Set per mount after `add_mount` (`set_mount_picks`); a hull that lists neither picks as before. The Vorchans' wing guns
   spread; their fixed accelerators keep to capitals, aimed by the brain's bow-on attitude.

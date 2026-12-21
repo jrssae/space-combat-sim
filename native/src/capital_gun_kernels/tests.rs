@@ -866,3 +866,29 @@ fn a_gun_kept_on_capitals_never_takes_a_fighter_even_under_a_fighter_order() {
     run.rows.kinds[1] = 1;
     assert!(run.first_shots(120).is_some());
 }
+
+#[test]
+fn spreading_guns_that_must_share_spread_evenly_over_the_fighters_held_ties_to_the_nearest() {
+    let bodies = [
+        (1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE),
+        (2, v(0.0, 500.0, -1500.0), 8.0, 0, 1, LIVE),
+        (3, v(0.0, 500.0, -2000.0), 8.0, 0, 1, LIVE),
+        (4, v(0.0, 500.0, -2500.0), 8.0, 0, 1, LIVE),
+    ];
+    // Six guns, three fighters: the first three take one each, the next three share, two on each, never onto the nearest.
+    let mut run = turrets(&bodies, gun(ROLE_AF), 6, true);
+    run.tick();
+    assert_eq!(targets(&run), vec![2, 3, 4, 2, 3, 4], "each shared one is the least held, ties to the nearest");
+    // Five guns: the two that share take the two nearest of the three held once each.
+    let mut five = turrets(&bodies, gun(ROLE_AF), 5, true);
+    five.tick();
+    assert_eq!(targets(&five), vec![2, 3, 4, 2, 3]);
+    // Held unevenly already (three on the nearest), a new gun takes one held once, the nearer of them.
+    let mut uneven = turrets(&bodies, gun(ROLE_AF), 6, true);
+    for (m, t) in uneven.mounts.iter_mut().zip([2, 2, 2, 3, 4, 0]) {
+        m.target = t;
+        m.pick_wait = if t == 0 { 0 } else { PICK_EVERY };
+    }
+    uneven.tick();
+    assert_eq!(uneven.mounts[5].target, 3);
+}
