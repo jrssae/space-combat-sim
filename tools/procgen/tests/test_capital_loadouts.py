@@ -72,6 +72,15 @@ class LoadoutTests(unittest.TestCase):
         self.assertAlmostEqual(big["hull"], 1.8 * small["hull"])
         self.assertEqual((small["jump"], big["jump"]), ("gate", "own"))
 
+    def test_a_hulls_pick_lists_name_weapons_it_carries(self) -> None:
+        for hid, hull in self.hulls.items():
+            for key in ("spread_targets", "capitals_only"):
+                for wid in hull.get(key, []):
+                    self.assertIn(wid, hull["weapons"], f"{hid}: {key}")
+        for hid in ("centauri_vorchan", "centauri_vorchan_ii"):
+            self.assertEqual(self.hulls[hid]["spread_targets"], ["centauri_light_particle"], hid)
+            self.assertEqual(self.hulls[hid]["capitals_only"], ["centauri_plasma_accelerator"], hid)
+
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]
         for ship in ships:

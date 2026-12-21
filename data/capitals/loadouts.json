@@ -1,5 +1,5 @@
 {
- "_doc": "M10-T03 (Q53; damage_scale per hull from Q54 multiplies every anti-capital weapon of that hull): weapon kinds and numbers, and each hull's loadout, class, hull points, interceptors, launches and in-battle mines. Hull tasks build their manifests' weapon mounts to these counts; T12 to T16 read the numbers (each weapon becomes a WeaponSpec .tres in assets/weapons/). Numbers are T03's starting points; T16 tunes damage and hull points against the balance fights (docs/assets-capital.md, 'Weapons and loadouts (T03)'). damage: per bolt, shot or warhead (hull points); cycle_s: s from one shot's or burst's start to the next (a sustained beam's whole cycle); burst: shots a burst (Q76: the EA pulse cannons fire 3 over about 1 s, then recharge 2 s); beams: beam_dps while on for beam_on_s; barrels fire together each cycle. weapon_damage (a hull's, optional): what one bolt, shot or mine of that weapon does from this hull instead of the weapon's own damage (the Vorchan II's every weapon does 1.8 times the Vorchan's). launches: catalogue ids (starfury_ally stands in for the Thunderbolt until M11).",
+ "_doc": "M10-T03 (Q53; damage_scale per hull from Q54 multiplies every anti-capital weapon of that hull): weapon kinds and numbers, and each hull's loadout, class, hull points, interceptors, launches and in-battle mines. Hull tasks build their manifests' weapon mounts to these counts; T12 to T16 read the numbers (each weapon becomes a WeaponSpec .tres in assets/weapons/). Numbers are T03's starting points; T16 tunes damage and hull points against the balance fights (docs/assets-capital.md, 'Weapons and loadouts (T03)'). damage: per bolt, shot or warhead (hull points); cycle_s: s from one shot's or burst's start to the next (a sustained beam's whole cycle); burst: shots a burst (Q76: the EA pulse cannons fire 3 over about 1 s, then recharge 2 s); beams: beam_dps while on for beam_on_s; barrels fire together each cycle. weapon_damage (a hull's, optional): what one bolt, shot or mine of that weapon does from this hull instead of the weapon's own damage (the Vorchan II's every weapon does 1.8 times the Vorchan's). spread_targets and capitals_only (a hull's, optional): weapons whose mounts on this hull take a target no other such mount of the ship holds before a shared one (fighters still before capitals for an anti-fighter gun), and weapons that never fire at a fighter. launches: catalogue ids (starfury_ally stands in for the Thunderbolt until M11).",
  "kinds": [
   "bolt_light",
   "bolt_medium",
@@ -789,6 +789,8 @@
    },
    "interceptors": {},
    "launches": {},
+   "spread_targets": ["centauri_light_particle"],
+   "capitals_only": ["centauri_plasma_accelerator"],
    "lays_mines": "guided"
   },
   "centauri_vorchan_ii": {
@@ -808,6 +810,8 @@
    },
    "interceptors": {},
    "launches": {},
+   "spread_targets": ["centauri_light_particle"],
+   "capitals_only": ["centauri_plasma_accelerator"],
    "lays_mines": "guided"
   },
   "centauri_primus": {
