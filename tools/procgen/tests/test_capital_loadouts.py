@@ -81,6 +81,11 @@ class LoadoutTests(unittest.TestCase):
             self.assertEqual(self.hulls[hid]["spread_targets"], ["centauri_light_particle"], hid)
             self.assertEqual(self.hulls[hid]["capitals_only"], ["centauri_plasma_accelerator"], hid)
 
+    def test_a_hull_that_fights_bow_on_has_guns_locked_ahead(self) -> None:
+        asked = [hid for hid, hull in self.hulls.items() if "fights_bow_on" in hull]
+        self.assertEqual(asked, ["ea_omega"])
+        self.assertIs(self.hulls["ea_omega"]["fights_bow_on"], True)
+
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]
         for ship in ships:

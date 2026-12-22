@@ -231,6 +231,8 @@ pub struct CapitalSpec {
     pub doctrine: Doctrine,
     /// It has bays: it counts threats for its hangar and holds its course while launching (M10-T17).
     pub carrier: bool,
+    /// It fights bow-on while a weapon locked dead ahead still works (`attitude::bow_on`), whatever bears more elsewhere.
+    pub bow_on: bool,
     pub mounts: Vec<BrainMount>,
     pub points: Vec<BrainPoint>,
 }
@@ -518,8 +520,13 @@ fn think_one<F: Fn(i64) -> i64>(
         answer.events |= EVENT_WITHDRAW;
     }
     let target_row = pick.map(|p| p.row);
+    let bow_on = matches!(memory.state, STATE_APPROACH | STATE_ENGAGE) && attitude::bow_on(spec);
     let attitude = target_row.map(|j| {
-        attitude::choose(spec, &memory, &basis, sub(rows.positions[j], position), memory.attitude, t)
+        let to_target = sub(rows.positions[j], position);
+        if bow_on {
+            return attitude::ahead(&spec.helm, &basis, to_target, sub(rows.velocities[j], rows.velocities[r]));
+        }
+        attitude::choose(spec, &memory, &basis, to_target, memory.attitude, t)
     });
     if let Some((index, _, _)) = attitude {
         memory.attitude = index;
@@ -561,6 +568,7 @@ fn think_one<F: Fn(i64) -> i64>(
             let velocity = add(add(rows.velocities[j], job.rest), scale(dir, closing as f32));
             match (memory.state, attitude) {
                 (STATE_ENGAGE, Some((_, heading, up))) => Some(Course { heading, velocity, up }),
+                (_, Some((_, heading, _))) if bow_on => Some(Course::bow(heading, velocity)),
                 _ => Some(Course::bow(dir, velocity)),
             }
         }

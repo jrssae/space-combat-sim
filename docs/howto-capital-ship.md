@@ -58,7 +58,8 @@ Serpent (Q112), and the Omega's fighter count came up mid-build.
    where the model has them:** the model's own seats, measured from the reference, are the only source. Never add a turret
    the reference does not show, never put one on a marking, a name board or a plate, never draw two on one seat. When you
    do not know where a turret goes, stop and ask the maintainer with a sheet that marks the candidate seats on the
-   reference; never guess. Why: the maintainer's rules from T68 (2026-11-27 and 2026-12-03).
+   reference; never guess. Why: the maintainer's rules from T68 (2026-11-27 and 2026-12-03). A hull whose guns locked ahead
+   are to bear in an AI's hands though its turrets outweigh them asks for it with `"fights_bow_on": true` in its loadout.
 6. **Fighter complement and docking bay:** how many craft, which bays launch and recover them, and whether the bay takes
    docking (`data/capitals/ship_docks.json`).
 7. **Rough balance:** which fights in `docs/assets-capital.md` ("Balance fights (D14)") it joins, and the bar for each.

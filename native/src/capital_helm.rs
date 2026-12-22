@@ -89,6 +89,13 @@ pub fn command(spec: &HelmSpec, helm: &mut Helm, basis: &Basis, current: Vector3
     cmd
 }
 
+/// How far behind a heading that swings round at `rate` rad/s the bow trails once it follows (rad): the angle at which `turn`
+/// asks for that rate. A heading led by as much keeps the bow on what it follows.
+pub fn trails_by(spec: &HelmSpec, rate: f64) -> f64 {
+    let alpha = minf(f64::from(spec.cap.alpha_max.x), f64::from(spec.cap.alpha_max.y));
+    maxf(rate / brain_maths::K_FACE, rate * rate / (2.0 * TURN_MARGIN * TURN_MARGIN * maxf(alpha, 1e-9)))
+}
+
 // The top the hull should roll onto: the one it is told, else level (the World's up square to the bow); none when it does
 // not level or its bow points along the World's up.
 fn top_wanted(helm: &Helm, nose: Vector3) -> Option<Vector3> {

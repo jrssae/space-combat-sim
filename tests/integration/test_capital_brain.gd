@@ -1,7 +1,8 @@
 extends GutTest
 ## The `capital` brain in the real main scene (M10-T16, D12.10): two hostile Omegas released to their brains approach bow-on,
-## engage at 0.7 x their main weapon's range and turn to bring their mounts to bear, their heavy weapons ordered onto each
-## other; an Omega on orders holds its course and still names its target; one under a third of its hull withdraws through its
+## engage at 0.7 x their main weapon's range and stay bow to bow, their bow pods firing and their heavy weapons ordered onto
+## each other; an Omega whose pods are both gone, and a hull that does not ask to fight bow-on, turn to bring their other
+## mounts to bear; an Omega on orders holds its course and still names its target; one under a third of its hull withdraws through its
 ## own jump point, and with no exit it fights on; Earth Alliance fighters fly attack runs on a raider Omega, raiders never take
 ## an Earth Alliance one; the console's `capbrain` command and `capital_brain` provider.
 
@@ -97,7 +98,7 @@ func _run(line: String) -> ConsoleResult:
 	return DebugConsole.registry.execute_tokens(line.split(" ", false))
 
 
-func test_two_omegas_approach_bow_on_then_engage_at_their_range_and_turn_their_mounts_to_bear() -> void:
+func test_two_omegas_approach_then_engage_at_their_range_bow_to_bow() -> void:
 	var a: CapitalShip = _omega("Omega A", Factions.EARTH_ALLIANCE, 3000.0, 20.0)
 	var b: CapitalShip = _omega("Raider Omega", Factions.RAIDERS, 11000.0, 180.0)
 	if a == null or b == null:
@@ -118,9 +119,70 @@ func test_two_omegas_approach_bow_on_then_engage_at_their_range_and_turn_their_m
 	var held: float = a.global_position.distance_to(b.global_position)
 	var main_range: float = 4000.0  # the Omega's pulse cannons carry its most dps
 	assert_almost_eq(held, 0.7 * main_range, 0.35 * main_range, "it holds about 0.7 of its main weapon's range")
-	var attitude: int = int(_brains().brain_state(a)["attitude"])
-	assert_ne(attitude, 0, "the Omega's mounts bear best off the bow, not bow-on")
-	assert_lt(_bearing(a, b), 0.6, "it turned its hull to bring them round")
+	for pair: Array in [[a, b], [b, a]]:
+		assert_eq(int(_brains().brain_state(pair[0])["attitude"]), 0, "bow-on, so its locked pods bear")
+		assert_gt(_bearing(pair[0], pair[1]), cos(deg_to_rad(1.0)), "%s holds its bow within a degree of the other" % pair[0].name)
+	# With one pod gone it stays bow-on; with both gone it turns its other mounts to bear.
+	_lose_locked(a, true)
+	await _fly(20.0)
+	assert_eq(int(_brains().brain_state(a)["attitude"]), 0, "one pod left still fires ahead")
+	_lose_locked(a, false)
+	await _fly(200.0)
+	assert_ne(int(_brains().brain_state(a)["attitude"]), 0, "both pods gone: the attitude that bears the most")
+	assert_lt(_bearing(a, b), 0.6, "it turned its hull to bring its other mounts round")
+	assert_gt(_bearing(b, a), cos(deg_to_rad(1.0)), "the other, its pods whole, keeps its bow on")
+
+
+# Shoots away `ship`'s guns and beams locked ahead: the port pod's (`one`), or all of them.
+func _lose_locked(ship: CapitalShip, one: bool) -> void:
+	for m: Dictionary in _locked(ship):
+		if not one or (m["position"] as Vector3).x < 0.0:
+			ship.damage.hit_mount(m["name"], 1e6)
+			assert_false(ship.mount_works(m["name"]), "%s is gone" % m["name"])
+
+
+# `ship`'s guns and beams locked ahead.
+func _locked(ship: CapitalShip) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for m: Dictionary in CapitalGunMounts.of_hardpoints(ship.hardpoints(), ship.type_id):
+		if float(m["half_deg"]) == 0.0:
+			out.append(m)
+	for m: Dictionary in BeamMounts.of_hardpoints(ship.hardpoints(), ship.type_id):
+		if float(m["arc_half_deg"]) == 0.0:
+			out.append(m)
+	return out
+
+
+func test_only_a_hull_whose_loadout_asks_is_told_to_fight_bow_on() -> void:
+	for type: StringName in [&"ea_omega", &"ea_hyperion"]:
+		var cap: CapitalShip = CapitalShip.create(type, Factions.EARTH_ALLIANCE, "Asked", Vector3.ZERO)
+		var numbers: PackedFloat64Array = CapitalBrainSpec.brain_numbers(cap)
+		assert_eq(numbers[-1], 1.0 if type == &"ea_omega" else 0.0, String(type))
+		assert_eq(_locked(cap).is_empty(), type != &"ea_omega", "%s: guns locked ahead" % type)
+		cap.free()
+
+
+func test_an_omegas_pods_bear_on_its_target_for_most_of_a_fight() -> void:
+	var a: CapitalShip = _omega("Omega A", Factions.EARTH_ALLIANCE, 3000.0)
+	var b: CapitalShip = _omega("Raider Omega", Factions.RAIDERS, 6500.0, 90.0)
+	if a == null or b == null:
+		return
+	b.set_course(-b.global_basis.z, main.world.rest_velocity() - 20.0 * b.global_basis.z)  # it crosses ahead at 20 m/s
+	b.damageable.invulnerable = true
+	CapitalGuns.of(main.world).hold(b, true)
+	CapitalBeams.of(main.world).hold(b, true)
+	var seen: Array[int] = [0, 0]
+	await _fly(120.0, func() -> bool:
+		seen[0] += 1
+		seen[1] += 1 if _bearing(a, b) > cos(deg_to_rad(4.0)) else 0
+		return false)
+	assert_gt(float(seen[1]) / float(seen[0]), 0.8, "its bow is on the target (%d of %d ticks)" % [seen[1], seen[0]])
+	var fired: int = 0
+	var guns: CapitalGuns = CapitalGuns.of(main.world)
+	for k: int in guns.mounts_of(a):
+		var s: Dictionary = guns.state(k)
+		fired += int(s["shots"]) if float(s["mount"]["half_deg"]) == 0.0 else 0
+	assert_gt(fired, 60, "its pods' pulse cannons fire (%d shots)" % fired)
 
 
 # The part of `target` its heavy weapons aim at (`CapitalBrainSpec.points`' key), "" when none.

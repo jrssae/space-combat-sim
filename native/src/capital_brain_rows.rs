@@ -19,9 +19,9 @@ use crate::sim_core::ScsSimCore;
 pub const MOUNT_LEN: usize = 12;
 pub const POINT_LEN: usize = 8;
 /// `capital_add`'s `helm`: gravitic, retros, a_main, a_retro, a_rcs x and y, rate max (3), alpha max (3); `brain`: hull
-/// points, class value, threat and value weights, cripple, carrier.
+/// points, class value, threat and value weights, cripple, carrier, fights bow-on.
 pub const HELM_LEN: usize = 12;
-pub const BRAIN_LEN: usize = 6;
+pub const BRAIN_LEN: usize = 7;
 /// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
 pub const TUNING_LEN: usize = 18;
 /// `FlightBatch`'s command layout per ship.
@@ -250,6 +250,7 @@ impl ScsSimCore {
                 cripple: b[4] != 0.0,
             },
             carrier: b[5] != 0.0,
+            bow_on: b[6] != 0.0,
             mounts: m
                 .as_chunks::<MOUNT_LEN>()
                 .0

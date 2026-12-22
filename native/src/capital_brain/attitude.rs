@@ -4,6 +4,7 @@
 // the hull's own volumes).
 use godot::builtin::{Basis, Vector3};
 
+use crate::capital_helm::{HelmSpec, trails_by};
 use crate::rows::Surface;
 use crate::surface;
 use crate::v3::{add, cross, dot, length, neg, normalized, rotated, scale, xform};
@@ -49,6 +50,10 @@ const LINE_M: f32 = 2000.0;
 const LIFT_M: f32 = 2.0;
 // A mount's weight on a target out of its reach: it still bears once the range closes.
 const OUT_OF_REACH: f64 = 0.25;
+// A mount is locked ahead when its cone has no width and its axis is the bow's, within half a degree (cosine).
+const LOCKED_COS: f32 = 0.999_96;
+// The furthest a bow-on hull leads its target, rad (30 degrees): one that swings round faster is not followed anyway.
+const LEAD_MAX_RAD: f64 = 0.52;
 
 /// Each mount's bearings, one bit per `DIRECTIONS` entry: inside its cone and, with the hull's own volumes, clear of them.
 pub fn bearings(spec: &CapitalSpec, own: Option<&Surface>) -> Vec<u32> {
@@ -121,6 +126,25 @@ pub fn choose(
     // Bow-on and stern-on attitudes leave the roll alone: every top serves.
     let up = if best == 0 || best == 5 { Vector3::ZERO } else { up };
     (best as u8, heading, up)
+}
+
+/// Whether the ship fights bow-on: its hull asks for it, and a weapon locked dead ahead (a cone of no width about the bow)
+/// still works. With the last of those gone it picks its attitude as any other hull (`choose`).
+pub fn bow_on(spec: &CapitalSpec) -> bool {
+    spec.bow_on && spec.mounts.iter().any(|m| m.fights() && m.cos_half >= LOCKED_COS && m.axis.z < -LOCKED_COS)
+}
+
+/// The bow-on attitude as `choose` gives it, held on a target moving at `velocity` against the ship: the bow at the target,
+/// led by what the helm trails as the target swings round, the roll left alone.
+pub fn ahead(helm: &HelmSpec, basis: &Basis, to_target: Vector3, velocity: Vector3) -> (u8, Vector3, Vector3) {
+    let way = unit_or(to_target, nose(basis));
+    let swing = cross(way, scale(velocity, 1.0 / length(to_target).max(1.0)));
+    let rate = length(swing);
+    if rate < 1e-6 {
+        return (0, way, Vector3::ZERO);
+    }
+    let lead = trails_by(helm, f64::from(rate)).min(LEAD_MAX_RAD);
+    (0, rotated(way, scale(swing, 1.0 / rate), lead as f32), Vector3::ZERO)
 }
 
 /// The heading (the bow's World direction) and top that turn the ship's own `local` axis onto `to_target` by the shortest

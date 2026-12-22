@@ -95,6 +95,7 @@ fn spec(body: i64, mounts: Vec<BrainMount>) -> CapitalSpec {
         value: 2.0,
         doctrine: Doctrine::default(),
         carrier: false,
+        bow_on: false,
         mounts,
         points: parts(),
     }
@@ -214,6 +215,102 @@ fn in_range_a_bow_gun_ship_points_its_bow() {
     assert_eq!(a.memory.attitude, 0, "bow-on");
     let (heading, _) = a.helm.map(|c| (c.heading, c.velocity)).unwrap();
     assert!(dot(heading, v(1.0, 0.0, 0.0)) > 0.99);
+}
+
+// The broadside ship with a pod gun locked ahead on each side of the bow, weaker than its flanks, asking to fight bow-on.
+fn pods(body: i64) -> CapitalSpec {
+    let mut s = broadside(body);
+    for x in [-15.0, 15.0] {
+        s.mounts.push(mount(v(x, 3.0, -201.0), v(0.0, 0.0, -1.0), 0.0, 5.0, 6000.0, MOUNT_BEAM, ROLE_AC));
+    }
+    s.bow_on = true;
+    s
+}
+
+#[test]
+fn a_hull_that_asks_fights_bow_on_though_its_flanks_bear_more() {
+    for at in [v(4000.0, 0.0, 0.0), v(0.0, 900.0, 4000.0), v(300.0, 0.0, -4100.0)] {
+        let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, at, 1)]);
+        let mut j = job(vec![entry(pods(1), 0)]);
+        j.entries[0].memory.attitude = 1; // it held a flank to it
+        let a = &think(&mut j, &rows)[0];
+        assert_eq!(a.memory.state, STATE_ENGAGE);
+        assert_eq!(a.memory.attitude, 0, "bow-on");
+        let c = a.helm.expect("it steers");
+        assert!(dot(c.heading, normalized(at)) > 0.999_999, "the bow straight at it: {:?}", c.heading);
+        assert_eq!(c.up, Vector3::ZERO, "the roll left alone");
+    }
+}
+
+#[test]
+fn a_bow_on_hull_leads_a_crossing_target_by_what_its_helm_trails() {
+    let mut rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(0.0, 0.0, -4000.0), 1)]);
+    rows.velocities[1] = v(40.0, 0.0, 0.0);
+    let mut s = pods(1);
+    s.helm.cap.alpha_max = v(0.002, 0.002, 0.002);
+    let mut j = job(vec![entry(s.clone(), 0)]);
+    let c = think(&mut j, &rows)[0].helm.expect("it steers");
+    let lead = libm::atan2(f64::from(c.heading.x), f64::from(-c.heading.z));
+    let trail = crate::capital_helm::trails_by(&s.helm, 0.01);
+    assert!((lead - trail).abs() < 1e-5 && lead > 0.04, "ahead of it, the way it goes: {lead} against {trail}");
+    assert_eq!(c.heading.y, 0.0);
+    rows.velocities[0] = v(40.0, 0.0, 0.0); // keeping pace with it there is nothing to lead
+    let c = think(&mut j, &rows)[0].helm.expect("it steers");
+    assert_eq!(c.heading, v(0.0, 0.0, -1.0));
+}
+
+#[test]
+fn with_its_last_locked_gun_gone_it_fights_as_any_other_hull() {
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(0.0, 0.0, -4000.0), 1)]);
+    let mut one_left = pods(1);
+    one_left.mounts[8].works = false;
+    let a = &think(&mut job(vec![entry(one_left.clone(), 0)]), &rows)[0];
+    assert_eq!(a.memory.attitude, 0, "one pod still fires ahead");
+    one_left.mounts[9].works = false;
+    let mut unasked = one_left.clone();
+    unasked.bow_on = false;
+    let lost = think(&mut job(vec![entry(one_left, 0)]), &rows);
+    assert_ne!(lost[0].memory.attitude, 0, "both lost: a flank again");
+    assert_eq!(lost, think(&mut job(vec![entry(unasked, 0)]), &rows), "just as a hull that never asked");
+}
+
+#[test]
+fn a_hull_that_does_not_ask_keeps_its_own_attitude() {
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(0.0, 0.0, -4000.0), 1)]);
+    let mut s = pods(1);
+    s.bow_on = false;
+    let a = &think(&mut job(vec![entry(s, 0)]), &rows)[0];
+    let side = attitude::DIRECTIONS[usize::from(a.memory.attitude)];
+    assert!(side.x.abs() > 0.5, "a flank to the target (got {})", a.memory.attitude);
+    // Asking with nothing locked ahead changes nothing either: a gimballed bow gun is not locked.
+    let mut gimbals = broadside(1);
+    gimbals.mounts.push(mount(v(0.0, 0.0, -201.0), v(0.0, 0.0, -1.0), 8.0, 5.0, 6000.0, MOUNT_FIXED, ROLE_AC));
+    let mut asked = gimbals.clone();
+    asked.bow_on = true;
+    assert_eq!(think(&mut job(vec![entry(asked, 0)]), &rows), think(&mut job(vec![entry(gimbals, 0)]), &rows));
+}
+
+#[test]
+fn asking_to_fight_bow_on_changes_nothing_outside_a_fight() {
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(0.0, 0.0, -4000.0), 1), (3, v(2500.0, 0.0, 0.0), 0)]);
+    let same = |status: Status, state: u8| {
+        let answers = [true, false].map(|asks| {
+            let mut s = pods(1);
+            s.bow_on = asks;
+            s.carrier = true;
+            let mut j = job(vec![entry(s, 0)]);
+            j.entries[0].status = status;
+            think(&mut j, &rows)
+        });
+        assert_eq!(answers[0][0].memory.state, state);
+        assert_eq!(answers[0], answers[1], "{}", STATE_NAMES[usize::from(state)]);
+    };
+    let whole = Status { engines_live: 1, engines_total: 1, ..Default::default() };
+    same(Status { mode: MODE_HELD, ..whole }, STATE_HOLD);
+    same(Status { charge: 3, ..whole }, STATE_SCREEN);
+    same(Status { launching: true, ..whole }, STATE_LAUNCH);
+    same(Status { reactor: 0.1, ..whole }, STATE_WITHDRAW);
+    same(Status { reactor: 0.1, exit: EXIT_FOUND, exit_at: [9000.0, 0.0, 0.0], ..whole }, STATE_WITHDRAW);
 }
 
 #[test]
