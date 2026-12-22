@@ -23,7 +23,7 @@ marks, as the Omega's).
 | | |
 |---|---|
 | Length, span, height | 1 455, 275.4, 432.1 m |
-| Triangles (capital budget 100 000) | 77 809 without the turning pairs; the swivel pair's rig 1 654, the hangar pair's 2 512 |
+| Triangles (capital budget 100 000) | 79 153 without the turning pairs; the swivel pair's rig 1 654, the hangar pair's 2 512 |
 | Atlas | 4 096 px, 68 cm a texel, 60 % filled; color and glow maps BC7 |
 | Textures, high and low set | 67 and 27 MB by the manifest |
 | Collision shapes | 252 in ten sections (at most 60 a section), 7 more on each swivel pair and 2 on each hangar pair; covered 1.0 at 1.5 m, within reach 1.0 at 9 m |
@@ -41,7 +41,7 @@ in each of the chin's two retro ovals, an engine mouth and its blue-white glow i
 the bow's plates with their flood lamps, and the gun pairs.
 
 **Guns (Q189, Q190):** one gun model, a single 69 m barrel 14.4 m across in a faceted housing on a mast, **120 m** from muzzle to tail
-(the barrel as the references have it, the housing as short as the show's), always in pairs side by side, 20 m apart and 39 m wide.
+(the barrel as the references have it, the housing as short as the show's, in two blocks round a narrower neck with a band round the fore one), always in pairs side by side, 20 m apart and 39 m wide.
 Eighteen pairs, nine a side, at the gun sheet's places (`reports/M10-T167/guns.jpg`, option B): fixed ones ahead on the command
 block's flanks, the wing blocks and the fore brackets; swivel pairs on the mid and aft brackets, which turn on the bracket's plate
 through 180 degrees on the outboard side and tilt 0 to 45 degrees away from it, about a pin at the housing's back; and the hangar
@@ -65,7 +65,7 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
 | `ea_interceptor_pod` | `interceptor_mid_top`, `interceptor_mid_low`, `_r` and `_l` | the mid brackets; at rest they face ahead | 180 degrees outboard, 0 to 45 of tilt |
 
 - **The fixed pairs** turn their shots side to side to cross at the target's range (`docs/architecture/capital-ships/weapons.md`
-  §22.7, "Locked ahead"), no nearer than 1 602 m ahead of the body's origin, 940 m past the bow (3.3 to
+  §22.7, "Locked ahead"), no nearer than 1 589 m ahead of the body's origin, 940 m past the bow (3.3 to
   4.8 degrees in): there the lower fore brackets' shots, thrown 1.5 degrees wide, just clear the hull.
 - **The turning pairs** follow their mounts' `arc` in play (`docs/architecture/capital-ships/turning-guns.md` §22.17): the hull has only
   their bases and frames, and each pair is a model of its own with a moving body, collision and picture. An interceptor pair cannot meet
@@ -85,6 +85,7 @@ checked at 1 455 m.
 | Part | Paint |
 |---|---|
 | plates (look `a2`) | today's grey-brown taken half of look A's step toward the Omega's grey, its warm hue kept; worn plates of two tones, each plate its own |
+| canisters | red #8D1913 with a metal's finish, each in a dark square seat, light frames #85837C painted on the wall between the seats |
 | nacelle bands, the tank's ring | red #6C1712, the bells' inner red #7A1814 |
 | the chin's trim, the hangar barrels' band | yellow #9A8420 |
 | retro ovals | walls #26272A, plate #5A5C5F with grey rings #8E9092 and dark holes #141416, faintly lit |

@@ -69,7 +69,7 @@ AHEAD, UP = (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)
 
 PAINT = {
     "armour": "hull", "core": "hull", "housing": "hull", "wing": "hull", "strake": "hull_panel", "rail": "hull", "block": "hull", "stub": "hull", "beam": "hull_panel", "bracket": "hull",
-    "housing_rib": "hull", "deck": "hull_panel", "blade": "hull", "blade_root": "hull_panel", "stern_lug": "hull_panel", "tank": "pale", "retro": "casing", "retro_plate": "retro_floor", "canister": "red",
+    "housing_rib": "hull", "deck": "hull_panel", "blade": "hull", "blade_root": "hull_panel", "stern_lug": "hull_panel", "tank": "pale", "retro": "casing", "retro_plate": "retro_floor", "canister": "canister_red",
     "canister_seat": "hull_dark", "dome": "casing", "boom": "steel", "mast": "steel", "aerial": "steel", "keel_aerial": "steel", "probe": "steel", "chin_tube": "steel", "ball": "steel",
     "prong": "steel", "pipe": "steel", "rod": "steel", "capsule": "casing", "corner_pod": "casing", "hall_rib": "bay_metal", "hall_box": "bay_metal", "hall_lamp": "bay_lamp",
 }  # fmt: skip
@@ -112,6 +112,10 @@ def roles_of(name: str, soup: np.ndarray) -> np.ndarray:
         role[(z >= ENGINE_COLLAR_Z) & (z < ENGINE_TIP_Z)] = "engine_blue"
         role[z >= ENGINE_TIP_Z] = "steel"
         role[(z > ENGINE_FLOOR_Z - 0.5) & (inward | (reach < ENGINE_FLOOR_R - 0.1))] = "nozzle_throat"
+    elif name == "canister_seat":
+        size = soup[..., 1:3].reshape(-1, 2).max(axis=0) - soup[..., 1:3].reshape(-1, 2).min(axis=0)
+        if size.min() > 10.0:  # the square seat behind a canister, not its stem: the dark recess the red sits in
+            role[:] = "nozzle"  # a finish with no sheen: under a lamp, a dark paint would show as light as the hull
     elif name == "retro":
         mid = 0.5 * (soup[..., :2].reshape(-1, 2).min(axis=0) + soup[..., :2].reshape(-1, 2).max(axis=0))
         off = c[:, :2] - mid
@@ -203,10 +207,23 @@ def tank_rings(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     return ((np.abs(p[:, 0]) > 24.0) & (p[:, 2] < TANK_XYZ[2]) & (off > 0.22 * TANK_R) & (off < 0.42 * TANK_R)).astype(float)
 
 
+# The canisters' rows: from and to along the ship, and up; the wall they stand on shows between their seats.
+CANISTER_WALL_X, CANISTER_ROWS = 38.1, {"core_spine_fore": (379.7, 468.6, -16.9, 15.2), "core_spine_mid": (789.4, 878.3, -16.2, 15.9), "core_spine_aft": (913.0, 1001.9, -16.2, 15.9)}
+
+
+def canister_frames(p: np.ndarray, n: np.ndarray) -> np.ndarray:
+    """The wall between and round the canisters' seats, painted as light frames."""
+    out = np.zeros(len(p))
+    for z0, z1, y0, y1 in CANISTER_ROWS.values():
+        out[(p[:, 2] > z0) & (p[:, 2] < z1) & (p[:, 1] > y0) & (p[:, 1] < y1)] = 1.0
+    return out * ((np.abs(np.abs(p[:, 0]) - CANISTER_WALL_X) < 0.6) & (np.abs(n[:, 0]) > 0.9))
+
+
 def markings(trim: dict[str, Vec3], lamp: tuple[Vec3, float], core: tuple[Vec3, float], halo: tuple[Vec3, float]) -> tuple[tuple[str, Marking], ...]:
     """What the hull's maps bake: the throats' light, its hot middle and what is round it; the outer tanks' red rings; and the retro
     ovals' yellow trim and nozzle rings."""
     out = [("tanks_fuel", Marking.paint("tanks_fuel", trim["red"], tank_rings, placed=True))]
+    out += [(name, Marking.paint(name, trim["frame"], canister_frames, placed=True)) for name in CANISTER_ROWS]
     for name in ("retro_r", "retro_l"):
         out += [(name, Marking.paint(name, trim["yellow"], retro_trim, placed=True)), (name, Marking.paint(name, trim["ring"], retro_rings, placed=True)), (name, Marking.paint(name, trim["hole"], retro_holes, placed=True)),
                 (name, Marking.glow(name, *lamp, retro_lit))]

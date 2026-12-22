@@ -126,9 +126,19 @@ def _barrel(name: str, x: float, s: Style) -> cp.Module:
     return _tube(name, profile, (x, 0.0, m), s, 11)
 
 
+NECK_Z, NECK_IN_M = (93.5, 97.0), 1.6  # the neck between the housing's two blocks (the blocks reach half a meter into it), and how far in it stands
+BAND_Z, BAND_OUT_M, BAND_PROUD_M = (90.2, 91.4), 0.5, 1.0  # the band round the fore block: how far it stands out, and on its top and its pair's outer side
+
+
 def _outline(z: float, half: float, high: float, low: float = -HALF_H) -> list[tuple[float, float, float]]:
     """A housing's section at ``z``: a box with its four edges beveled."""
     return [(sx * x, y, z) for sx in (-1.0, 1.0) for x, y in ((half, low + 3.0), (half, high - 3.0), (half - 3.0, low), (half - 3.0, high))]
+
+
+def _band(z: float, x: float) -> list[tuple[float, float, float]]:
+    """The band's section at ``z`` on the gun at ``x`` of its pair: proud on top and on the outer side; the two guns' bands meet between them."""
+    corners = _outline(z, HALF_W + BAND_OUT_M, HALF_H + BAND_PROUD_M, -HALF_H - BAND_OUT_M)
+    return [(u + (BAND_PROUD_M - BAND_OUT_M) * np.sign(x) if u * x > 0.0 else u, y, z) for u, y, z in corners]
 
 
 def _gun(name: str, x: float, s: Style, end: float, mast: float, foot: float = 0.0) -> cp.Module:
@@ -140,7 +150,12 @@ def _gun(name: str, x: float, s: Style, end: float, mast: float, foot: float = 0
     parts = [
         _barrel(f"{name}_barrel", 0.0, s),
         cs.convex(f"{name}_nose", [*_outline(64.0, w - 2.0, 2.0, -h + 4.0), *_outline(71.5, w, 3.0), *_outline(88.0, w, 6.0)], s, GUN, skin=cp.SKIN_FITTING),
-        cs.convex(f"{name}_body", [*_outline(88.0, w, h), *_outline(97.5 if short else 100.0, w, h), *_outline(105.5, w - 4.0, h - 7.0, -h + 3.0)], s, GUN, skin=cp.SKIN_FITTING),
+        # The housing in two blocks round a narrower neck, a band round the fore one: the show's pods are broken up, not one box.
+        cs.convex(f"{name}_body", [*_outline(88.0, w, h), *_outline(NECK_Z[0] + 0.5, w, h)], s, GUN, skin=cp.SKIN_FITTING),
+        cs.convex(f"{name}_neck", [p for z in NECK_Z for p in _outline(z, w - NECK_IN_M, h - NECK_IN_M, -h + NECK_IN_M)], s, GUN, skin=cp.SKIN_FITTING),
+        cs.convex(f"{name}_back", [*_outline(NECK_Z[1] - 0.5, w, h), *_outline(97.5 if short else 100.0, w, h), *_outline(105.5, w - 4.0, h - 7.0, -h + 3.0)], s, GUN,
+                  skin=cp.SKIN_FITTING),
+        cs.convex(f"{name}_band", [p for z in BAND_Z for p in _band(z, x)], s, GUN, skin=cp.SKIN_FITTING),
         cs.convex(f"{name}_tail", [(sx * hw, y, z) for z, hw, ys in ((105.0, tail_w[0], (-7.0, 2.5)), (end, tail_w[1], (-3.5, 1.5))) for sx in (-1.0, 1.0) for y in ys], s, GUN,
                   skin=cp.SKIN_FITTING),
         cs.box(f"{name}_fin", (-4.0, 1.0, fin_z[0]), (4.0, fin_z[2], fin_z[1]), s, GUN, skin=cp.SKIN_FITTING),

@@ -39,10 +39,12 @@ METALLIC = 0.2
 ROUGHNESS = {"hull": 0.78, "hull_panel": 0.79, "hull_dark": 0.82}
 CREASE_BAND = {"crease_band_m": 2.2, "crease_band_shade": 0.42, "crease_band_rough": 0.08, "crease_band_in_shader": True, "crease_band_fill_m": 1.2}
 # Read off the stills: the canisters' red, the bells' blue and their red bands, the guns and the bare fittings.
+CANISTER_RED = 0x8D1913  # with a metal's finish: a paint's sheen turns it pink under a lamp
 RED, BELL_BLUE, BELL_RED, GUN, HOUSING, STEEL = 0x6C1712, 0x2C3A7C, 0x7A1814, 0x5E6062, 0x4E5052, 0x6A6D6E
 # The bow's fittings in the reference renders: pale tanks with a red ring, the retro ovals' yellow trim and grey nozzle rings, and
 # the recesses dark grey rather than black.
 PALE, TRIM_YELLOW, RING_GREY, RETRO_WALL, RETRO_FLOOR = 0x85888A, 0x9A8420, 0x8E9092, 0x26272A, 0x5A5C5F
+CANISTER_FRAME = 0x85837C  # the light frames round the canisters' dark seats
 RING_HOLE = 0x141416
 RETRO_LAMP, RETRO_GLOW = (1.0, 0.9, 0.7), 0.015  # a faint warm light on the retro ovals' plates, so they read grey in their recess, the rings' holes dark
 BORE_LIP, BLACK = 0x161618, 0x020202  # a bore's first meters, and past them no light comes back
@@ -91,7 +93,7 @@ def ea_nova(lightness: str = DEFAULT_LIGHTNESS) -> CapitalStyle:
     # The bores and throats are bare black metal, which gives no light back; what is round and wears no edge band is ``casing``.
     materials |= {"barrel": plain("barrel", GUN, 0.1, 0.84), "gun": plain("gun", HOUSING, 0.1, 0.82),
                   "bore_lip": plain("bore_lip", BORE_LIP, 0.0, 0.95), "bore": plain("bore", BLACK, 1.0, 1.0), "steel": plain("steel", STEEL, 0.1, 0.8),
-                  "red": plain("red", RED, 0.0, 0.8), "engine_blue": plain("engine_blue", BELL_BLUE, 0.1, 0.75), "engine_red": plain("engine_red", BELL_RED, 0.1, 0.75),
+                  "red": plain("red", RED, 0.0, 0.8), "canister_red": plain("canister_red", CANISTER_RED, 0.9, 0.7), "engine_blue": plain("engine_blue", BELL_BLUE, 0.1, 0.75), "engine_red": plain("engine_red", BELL_RED, 0.1, 0.75),
                   "pale": plain("pale", PALE, 0.1, 0.8), "trim_yellow": plain("trim_yellow", TRIM_YELLOW, 0.1, 0.8), "retro_wall": plain("retro_wall", RETRO_WALL, 0.1, 0.9), "retro_floor": plain("retro_floor", RETRO_FLOOR, 0.1, 0.9), "nozzle": plain("nozzle", BLACK, 1.0, 1.0),
                   "nozzle_throat": plain("nozzle_throat", BLACK, 1.0, 1.0), "rcs": plain("rcs", STEEL, 0.1, 0.8),
                   "casing": dataclasses.replace(materials["hull_panel"], name=f"{PREFIX}_casing", paneled=False, roughness=0.84, metallic=0.1)}  # fmt: skip
@@ -107,7 +109,7 @@ def ea_nova(lightness: str = DEFAULT_LIGHTNESS) -> CapitalStyle:
 def trim_paints() -> dict[str, tuple[float, float, float]]:
     """The paint the chin's fittings carry over their own: the tanks' red ring, the retro ovals' yellow trim and nozzle rings."""
     lift = 1.0 / skin_of().tile.mean()
-    return {k: tuple(c * lift for c in capture_albedo(v)) for k, v in (("red", BELL_RED), ("yellow", TRIM_YELLOW), ("ring", RING_GREY), ("hole", RING_HOLE))}  # type: ignore[misc]
+    return {k: tuple(c * lift for c in capture_albedo(v)) for k, v in (("red", BELL_RED), ("yellow", TRIM_YELLOW), ("ring", RING_GREY), ("hole", RING_HOLE), ("frame", CANISTER_FRAME))}  # type: ignore[misc]
 
 
 def retro_lamp() -> tuple[tuple[float, float, float], float]:

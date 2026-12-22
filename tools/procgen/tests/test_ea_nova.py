@@ -333,6 +333,15 @@ class NovaRulesTests(unittest.TestCase):
         tanks = np.array([[tx + 4.0, ty, tz - 12.0], [-tx, ty - 4.0, tz - 12.0], [tx, ty, tz - 13.0], [4.0, ty, tz - 12.0], [tx + 4.0, ty, tz + 12.0]])
         self.assertEqual(hull.tank_rings(tanks, np.zeros_like(tanks)).tolist(), [1.0, 1.0, 0.0, 0.0, 0.0], "on the outer tanks' fronts, round a hub")
 
+    def test_the_canisters_frames_lie_on_the_wall_round_their_seats(self) -> None:
+        (z0, z1, y0, y1), out = hull.CANISTER_ROWS["core_spine_fore"], np.array([[1.0, 0.0, 0.0]])
+        at = lambda x, y, z, n=out: float(hull.canister_frames(np.array([[x, y, z]]), n)[0])  # noqa: E731
+        mid = (0.5 * (y0 + y1), 0.5 * (z0 + z1))
+        self.assertEqual([at(x, *mid) for x in (hull.CANISTER_WALL_X, -hull.CANISTER_WALL_X)], [1.0, 1.0], "on both sides of the ship")
+        self.assertEqual(at(hull.CANISTER_WALL_X + 2.0, *mid), 0.0, "not on the seats, which stand off the wall")
+        self.assertEqual(at(hull.CANISTER_WALL_X, *mid, np.array([[0.0, 1.0, 0.0]])), 0.0, "not on a face turned another way")
+        self.assertEqual([at(hull.CANISTER_WALL_X, y1 + 1.0, mid[1]), at(hull.CANISTER_WALL_X, mid[0], z1 + 1.0)], [0.0, 0.0])
+
     def test_the_engines_light_is_hot_in_the_middle_and_fades_out(self) -> None:
         x, y, z = hull.ENGINE_XY, hull.ENGINE_XY, hull.ENGINE_FLOOR_Z
         points = np.array([[x, y, z], [x + 8.0, y, z], [x + 15.0, y, z], [x + 17.5, y, z + 8.0]])
