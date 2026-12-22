@@ -25,7 +25,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
 - **Mounts.** `BeamMounts` reads the hull's `hardpoints.json` `weapons[]` of kind `beam`: the place and `forward` in the body frame
   (rotating pieces at rest), the arc's half angle from the mount's `arc_deg`, else half the weapon's `arc_deg` in the loadouts, else a
   hemisphere. An anti-capital weapon's damage is multiplied by the hull's `damage_scale` (Q54). The Omega's six `ea_sweep_beam`s: two
-  fore and four aft hemispheres.
+  fore, locked ahead in its bow pods ("Locked ahead" in §22.7), and four aft hemispheres.
 - **Aim and pick.** An emitter's aim is a unit vector in its ship's frame, turned toward its target at its turn rate (resting forward
   with none; a sustained beam that loses its target holds its line for the rest of its time on), so a beam sweeps after a crossing
   target. It fires once its aim is within half a degree of the target's centre (or the angle half the target's size subtends). It
@@ -107,9 +107,24 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   anti-capital weapon, Q54; a hull's own `weapon_damage` in place of a weapon's usual damage, its mines' too: the Vorchan II hits
   1.8 times as hard, Q185). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
   usual 10 deg below the base) and slews at its traverse and elevation rates; a **fixed gun** (traverse under 90 deg: the
-  Hyperion's bow heavies, the Nova's 12 fixed pulse cannons, Q71) aims only within its gimbal round its `forward` and holds targets in a
+  Hyperion's bow heavies, the Nova's 8 fixed pairs, Q71) aims only within its gimbal round its `forward` and holds targets in a
   cone 25 deg wider, so the helm can bring one onto its line; a **launcher** covers 120 deg round its cells' axis (its rounds climb
   out and turn; a torpedo tube 45 deg). Interceptor mounts are rows of the same table (§22.8), beams T12's.
+- **Locked ahead, crossing at the target's range (Q196).** Guns or beams that face straight ahead, off the ship's middle line and
+  aimed by its helm, would pass either side of a small target if their lines were parallel. A mount whose hardpoint says
+  `crosses_ahead` turns its *shot*, side to side only, about the ship's up axis, to meet the ship's middle plane at the target's
+  range; the height never changes and nothing on the model moves. The range is the distance ahead along the bow to where the target
+  will be when the shot arrives (a beam: where it is), so both sides cross at one point whatever their places fore and aft; far off
+  the lines tend to parallel, and with no target they are parallel. It is never nearer than `nearest_crossing_m` (m ahead of the
+  body frame's origin), which the build works out against the ship's own drawn hull (`tools/procgen/core/crossing.py`: the shot's
+  radius and spread, rotating pieces at every angle; one value a ship, the furthest any of its mounts needs, never behind the bow).
+  Every barrel of a mount has its own line to the point. Each shot of a burst, each tick of a sustained beam and each far roll
+  (§22.14) takes the range of that moment. Such a gun or beam fires only when its turned line meets the target's hull (a charged
+  beam waits), and it holds targets in a cone 25 deg round the ship's middle line for the helm; the brain sees a gun with no swing.
+  The Avioki's heavy pulse lasers, the Nova's fixed pairs and the Omega's bow pods use it. The Hyperion's bow heavies do not: they swing 3 deg
+  and lay themselves; the Vorchans' stand on the middle line. The maths is `native/src/crossing_kernels.rs`.
+  A flown capital gives its target, or none for parallel lines, through the mount's order and `crossing_lines(ship, target)`
+  (`CapitalGuns`, `CapitalBeams`), which also tells where the lines run.
 - **Pick.** On a staggered beat every 15 ticks: its ship's order (`CapitalGuns.set_order`, for T16) for an anti-capital or
   dual weapon, else the nearest hostile by rank (`rank`: a live hull of its own class first, anti-fighter guns fighters,
   anti-capital guns capitals, dual either; then a live hull of the other class; last a disabled hull or hulk; a torpedo
@@ -161,7 +176,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   salvos, torpedoes, guidance, determinism); GUT `test_capital_gun_mounts` (every gun and launcher spec against the loadouts, no
   `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_capital_guns` (the main scene: Omegas
   side by side hit by section and the missiles blast; a lost mount and a disabled ship; the renegade's disguise; the Nova's fixed
-  guns; the Nova's swivelling hangar pods abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
+  guns; `test_capital_crossing`: the lines that cross, at each range and on each hull; the Nova's swivelling hangar pods abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
   engaged only with nothing live in reach; a ship's own bolt through its drum; the console), `test_capital_gun_threads`.
 - **Known gaps.** The `capital` brain (T16, §22.10) orders the anti-capital and dual mounts onto its target (the heavy ones at a
   subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash or

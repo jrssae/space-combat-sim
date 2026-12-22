@@ -48,7 +48,7 @@ The capital contract (`docs/assets-capital/shared.md`). Places are in the genera
 
 | Weapon | Mounts | Where | Swing |
 |---|---|---|---|
-| `brakiri_pulse_laser_heavy` | `pulse_heavy_upper`, `pulse_heavy_lower`, `_r` and `_l` | x 324.3, y -46.8 and -61.8; muzzles at z 419.5 | none: straight ahead |
+| `brakiri_pulse_laser_heavy` | `pulse_heavy_upper`, `pulse_heavy_lower`, `_r` and `_l` | x 324.3, y -46.8 and -61.8; muzzles at z 419.5 | none: straight ahead, the shots crossing |
 | `brakiri_pulse_laser` | `pulse_light_upper`, `pulse_light_lower`, `_r` and `_l` | x 331.0, y -43.4 and x 325.1, y -69.7; muzzles at z 502.7 and 486.9 | 15 degrees each way round an axis that leans 16 degrees out |
 
 - The eight guns are the model's own barrels, each with a `seats[]` entry on it. **The light guns' axis leans** out to the flank, and up
@@ -110,9 +110,10 @@ capitals' placeholders: `gun_heavy`, `gun_medium`, `explosion_capital`.
 
 - **Handling:** the Hyperion's per unit of mass and inertia, the nearest capital in size; balance is its own task. With no retros
   it turns about to brake.
-- **The heavy lines:** the pods hold them 648 m apart and 123 m below the middle, parallel. The helm turns the bow onto the
-  target's middle, so the lines cross a hull longer than about 650 m (a Hyperion abeam is hit 4 deg off the bow) but pass either
-  side of a smaller one.
+- **The heavy lines:** the pods hold the guns 648 m apart and 116 and 131 m below the middle. The helm turns the bow onto the
+  target's middle and the shots turn side to side to cross there (`docs/architecture/capital-ships/weapons.md` §22.7, "Locked
+  ahead"), no nearer than the bow itself (640 m ahead of the ship's middle, 38 degrees in). Their height does not
+  change, so bow-on they pass about 123 m below the point the ship aims at.
 - **The light guns** cannot fire straight ahead past the pods: their own hull stands in the line. They cover the cones their axes
   lean into.
 - **Tests:** `tests/integration/test_brakiri_avioki.gd`.

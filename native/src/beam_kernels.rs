@@ -6,6 +6,7 @@
 // reads this file): rows in, plain numbers out, no statics.
 use godot::builtin::{Basis, Vector3};
 
+use crate::crossing_kernels::{self as cross_k, Crossing};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{into_body, sweep};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
@@ -62,6 +63,9 @@ pub struct Beam {
     pub local_fwd: Vector3,
     /// The cosine of the arc's half angle.
     pub arc_cos: f64,
+    /// Locked ahead, its line crossing the ship's middle line at the target's range (`crossing_kernels`): it does not turn on
+    /// its target by itself, and its arc, round the middle line, only says what it holds. None: it turns freely in its arc.
+    pub crossing: Option<Crossing>,
     pub spec: BeamSpec,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
     pub works: bool,
@@ -92,6 +96,7 @@ impl Beam {
             local_at,
             local_fwd: fwd,
             arc_cos: libm::cos(arc_half_rad.clamp(0.0, std::f64::consts::PI)),
+            crossing: None,
             spec,
             works: true,
             rate: 1.0,
@@ -196,8 +201,13 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             b.local_fwd
         };
         let aim = owner.order_aim.filter(|_| b.target == owner.order);
-        let wanted = target_dir(world, &basis, from, b.target, aim).unwrap_or(rest);
-        b.aim = turned(b.aim, wanted, b.spec.turn_rad_s * dt);
+        if let Some(c) = b.crossing {
+            let at = target_at(world, b.target, aim);
+            b.aim = cross_k::direction(b.local_at, at.map(|at| c.range_m(&basis, origin, at)));
+        } else {
+            let wanted = target_dir(world, &basis, from, b.target, aim).unwrap_or(rest);
+            b.aim = turned(b.aim, wanted, b.spec.turn_rad_s * dt);
+        }
         match b.phase {
             COOLING => {
                 b.timer -= dt * b.rate;
@@ -224,7 +234,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                         to: from,
                         hit: false,
                     });
-                    if b.timer <= TIMER_EPS {
+                    // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
+                    let on_line = b.crossing.is_none() || on_target(world, &basis, from, b);
+                    if b.timer <= TIMER_EPS && on_line {
                         if b.spec.kind == SUSTAINED {
                             b.phase = FIRING;
                             b.timer = b.spec.on_s;
@@ -438,6 +450,10 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     if d - rows.radii[j] > b.spec.range_m {
         return false;
     }
+    if b.crossing.is_some() {
+        let middle = add(xform_inv(basis, rel), sub(b.local_at, cross_k::middle(b.local_at)));
+        return f64::from(dot(unit_or_zero(middle), b.local_fwd)) >= b.arc_cos;
+    }
     d < 1e-6 || f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd)) >= b.arc_cos
 }
 
@@ -490,6 +506,32 @@ fn holds_disabled<F: Fn(i64) -> Option<usize>>(world: &BeamWorld<'_, F>, target:
     target != 0 && (world.row_of)(target).is_some_and(|j| world.rows.flags[j] & FLAG_DISABLED != 0)
 }
 
+// `v` as a unit vector, zero when it has no length.
+fn unit_or_zero(v: Vector3) -> Vector3 {
+    if dot(v, v) < 1e-12 { Vector3::ZERO } else { normalized(v) }
+}
+
+// Where on body `target` a beam aims (World): `aim` in its frame, else its centre; none without one.
+fn target_at<F: Fn(i64) -> Option<usize>>(world: &BeamWorld<'_, F>, target: i64, aim: Option<Vector3>) -> Option<Vector3> {
+    let j = (target != 0).then(|| (world.row_of)(target)).flatten()?;
+    Some(match aim {
+        Some(local) => add(world.rows.positions[j], xform(&world.rows.bases[j], local)),
+        None => world.rows.positions[j],
+    })
+}
+
+// Whether the line from `from` along unit `dir` meets row `j` within `range_m`: its hull, or one of its rotating sections.
+fn line_meets<F: Fn(i64) -> Option<usize>>(world: &BeamWorld<'_, F>, j: usize, from: Vector3, dir: Vector3, range_m: f64) -> bool {
+    let rows = world.rows;
+    let meets = |k: usize| first_hull(rows, &[k as u32], &[], from, dir, range_m).is_some();
+    let hull = rows.body_ids[j];
+    meets(j)
+        || rows.surfaces.as_ref().is_some_and(|all| {
+            all.iter()
+                .any(|(&body, piece)| piece.named_by == hull && body != hull && (world.row_of)(body).is_some_and(&meets))
+        })
+}
+
 // The way to body `target` from `from`, in the ship's frame (unit), or none.
 fn target_dir<F: Fn(i64) -> Option<usize>>(
     world: &BeamWorld<'_, F>,
@@ -513,7 +555,8 @@ fn target_dir<F: Fn(i64) -> Option<usize>>(
     Some(normalized(xform_inv(basis, rel)))
 }
 
-// Whether emitter `b`'s aim lies within its gate of its target: half a degree, or the angle half the target's size subtends.
+// Whether emitter `b`'s aim lies within its gate of its target: half a degree, or the angle half the target's size subtends;
+// a locked beam's when its line really meets the target.
 fn on_target<F: Fn(i64) -> Option<usize>>(
     world: &BeamWorld<'_, F>,
     basis: &Basis,
@@ -523,6 +566,9 @@ fn on_target<F: Fn(i64) -> Option<usize>>(
     let Some(j) = (world.row_of)(b.target) else {
         return false;
     };
+    if b.crossing.is_some() {
+        return line_meets(world, j, from, normalized(xform(basis, b.aim)), b.spec.range_m);
+    }
     let rel = sub(world.rows.positions[j], from);
     let d = f64::from(length(rel)).max(1e-6);
     let gate = GATE_MIN_RAD.max(libm::atan(0.5 * world.rows.radii[j] * SPHERE_FACTOR / d));

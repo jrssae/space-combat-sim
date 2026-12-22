@@ -688,11 +688,11 @@
    "weapons": {
     "ea_plasma_heavy": 4,
     "ea_sweep_beam": 6,
-    "ea_pulse_medium": 12,
+    "ea_pulse_medium": 14,
     "ea_missile": 2
    },
    "interceptors": {
-    "ea_interceptor": 8
+    "ea_interceptor": 6
    },
    "launches": {
     "starfury_ally": 32

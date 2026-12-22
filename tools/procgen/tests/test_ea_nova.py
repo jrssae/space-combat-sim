@@ -27,7 +27,7 @@ from tools.procgen.parts import ea_nova_source as source
 from tools.procgen.styles.ea_nova import COAT, DEFAULT_LIGHTNESS, LIGHTNESS, ea_nova, greys
 from tools.procgen.styles.ea_omega import SKIN as OMEGA_SKIN
 from tools.procgen.styles.ea_omega import ea_omega
-from tools.procgen.tests import bay_interiors
+from tools.procgen.tests import bay_interiors, crossing_checks
 from tools.procgen.tests.budget_table import read_budgets
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
 from tools.refview import compare, hull_gates
@@ -101,6 +101,10 @@ class NovaBuildTests(unittest.TestCase):
         for a in self.weapons:
             twin = a[:-1] + ("l" if a.endswith("r") else "r")
             np.testing.assert_allclose(self.authored(self.weapons[a]["position"]) * (-1.0, 1.0, 1.0), self.authored(self.weapons[twin]["position"]), atol=0.01)
+
+    def test_the_fixed_pairs_cross_ahead_clear_of_its_own_hull(self) -> None:
+        fixed = [f"pulse_{p}_{s}" for p in PAIRS for s in "lr"]
+        crossing_checks.check(self, self.dir, self.manifest, self.hp, fixed, limited=[n for n in fixed if "bow" not in n])
 
     def test_the_turning_pairs_say_their_arc_and_their_model(self) -> None:
         turning = {n: w for n, w in self.weapons.items() if "rig" in w}

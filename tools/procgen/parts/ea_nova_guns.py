@@ -23,6 +23,7 @@ from typing import NamedTuple
 import numpy as np
 
 from ..core import collision as col
+from ..core import crossing
 from ..core.bleed import split_hard_corners
 from ..core.geometry import Mesh
 from ..styles import Style
@@ -173,7 +174,8 @@ def _points(place: Place, at: np.ndarray, reach: float) -> list[cp.Hardpoint]:
         if place.weapon != INTERCEPTOR:
             params["barrel_m"] = reach
     kind = cp.INTERCEPTOR if place.weapon == INTERCEPTOR else cp.TURRET
-    return [cp.Hardpoint(place.name, kind, at, ahead, up, params), cp.Hardpoint(f"seat_{place.name}", cp.SEAT, at, ahead, up)]
+    mount = cp.Hardpoint(place.name, kind, at, ahead, up, params)
+    return [crossing.locked_ahead(mount) if place.kind == FIXED else mount, cp.Hardpoint(f"seat_{place.name}", cp.SEAT, at, ahead, up)]
 
 
 def _fixed_shapes(place: Place) -> tuple[col.Shape, ...]:

@@ -33,6 +33,7 @@ from ..core import bleed
 from ..core import capital as cap
 from ..core import collision as col
 from ..core import coplanar
+from ..core import crossing
 from ..core import floating
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import rotation_z
@@ -137,7 +138,7 @@ def weapon_modules(s: Style) -> list[cp.Module]:
 
     # Every loadout weapon sits on a gun the Agamemnon shows (the maintainer, round 6; docs/assets-capital.md, "Weapons on visible
     # guns"): the twelve gun houses fire the pulse bolts, the forward four also the heavy plasma; the beam pods' rings the fore
-    # beams and the bow's interceptors; the red pods the other interceptors and the missiles; the stern's barrels the aft beams and
+    # beams and a pulse cannon each, both locked ahead; the red pods the other interceptors and the missiles; the stern's barrels the aft beams and
     # the stern's interceptors. No mount stands where the model shows no gun.
     seats = {seat.name: seat for seat in guns.seats()}
     for seat in seats.values():
@@ -153,8 +154,9 @@ def weapon_modules(s: Style) -> list[cp.Module]:
                 .with_params(weapon=MISSILE).hardpoints[0] for name, sx, sy in (("missile_top", 1.0, 1.0), ("missile_low", -1.0, -1.0))]
     add("magazine", _carrier("missiles_on_pods", missiles, s))
     rx, ry, _, (rz, _) = om.POD_RING
-    bow_points = [_beam_at("beam_fore_r", 34.0, (rx, ry, rz), RIGHT, (0.0, 0.0, -1.0), s),
-                  _interceptor("interceptor_bow_r", (rx, ry - 9.0, rz), (0.0, 0.0, -1.0), s)]
+    lens = _beam_at("beam_fore_r", 34.0, (rx, ry, rz), RIGHT, (0.0, 0.0, -1.0), s)
+    cannon = cp.Hardpoint("pulse_bow_r", cp.TURRET, lens.position, lens.forward, lens.up, {"weapon": PULSE, "barrel_m": 0.0, "barrels": 1})
+    bow_points = [crossing.locked_ahead(lens), crossing.locked_ahead(cannon), cp.Hardpoint("seat_pulse_bow_r", cp.SEAT, lens.position, lens.forward, lens.up)]
     ring = _carrier("guns_on_pod_ring_r", bow_points, s).in_section("bow")
     add("bow", ring, cp.LONE)
     add("bow", om.turned_port(ring), cp.LONE)  # the port pod is the starboard one turned half round (the Agamemnon's)
@@ -212,8 +214,9 @@ CARRIER_REACH_M = 12.0  # a carrier block is seated on the hull's nearest corner
 def _carrier(name: str, points: list[cp.Hardpoint], s: Style, seats: list | None = None) -> cp.Module:
     """Weapon mounts that share a visible gun built elsewhere: their hardpoints on small blocks, which shots pass through, each
     seated on the hull (``seats``; at the mount itself until :func:`_seat_carriers` finds them) so none floats."""
+    places = {tuple(np.asarray(at, dtype=float)): None for at in seats or [h.position for h in points]}  # mounts at one place share a block
     blocks = [cs.box(f"{name}_{k}", tuple(np.asarray(at) - CARRIER_M), tuple(np.asarray(at) + CARRIER_M), s, om.DARK).part.mesh
-              for k, at in enumerate(seats or [h.position for h in points])]
+              for k, at in enumerate(places)]
     return dataclasses.replace(guns.greeble(name, blocks, ""), hardpoints=tuple(points))
 
 

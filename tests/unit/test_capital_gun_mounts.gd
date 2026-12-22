@@ -74,7 +74,8 @@ func test_the_omegas_turrets_and_launchers() -> void:
 	var by_weapon: Dictionary = {}
 	for m: Dictionary in mounts:
 		by_weapon[m["weapon"]] = int(by_weapon.get(m["weapon"], 0)) + 1
-	assert_eq(by_weapon, {"ea_plasma_heavy": 4, "ea_pulse_medium": 12, "ea_missile": 2}, "T03's loadout, beams and interceptors left out")
+	assert_eq(by_weapon, {"ea_plasma_heavy": 4, "ea_pulse_medium": 14, "ea_missile": 2}, "the loadout, beams and interceptors left out")
+	var crossing: Array[String] = []
 	for m: Dictionary in mounts:
 		var packed: PackedFloat64Array = m["packed"]
 		assert_eq(packed.size(), CapitalGunMounts.SPEC_LEN, m["name"])
@@ -82,11 +83,19 @@ func test_the_omegas_turrets_and_launchers() -> void:
 			assert_true(m["on_axis"], "a launcher rests on its cells' axis")
 			assert_eq(m["half_deg"], CapitalGunMounts.MISSILE_ARC_HALF_DEG, "its rounds climb out and turn")
 			assert_eq(packed[0], 1.0, "a launcher")
+		elif m.has("crossing_m"):
+			crossing.append(str(m["name"]))
+			assert_eq(m["section"], "bow", "lost with the pods' section")
+			assert_true(m["on_axis"], "locked ahead")
+			assert_eq(m["half_deg"], 0.0, "no swing")
+			assert_eq(m["pick_half_deg"], CapitalGunMounts.FIXED_PICK_MARGIN_DEG, "it holds a target the helm is turning onto")
 		else:
 			assert_false(m["on_axis"], "a turret lies on its base")
 			assert_eq(m["half_deg"], 100.0, "%s covers 10 deg below its base" % m["name"])
 			assert_eq(m["pick_half_deg"], m["half_deg"])
 			assert_gt(float(m["barrel_m"]), 0.0)
+	crossing.sort()
+	assert_eq(crossing, ["pulse_bow_l", "pulse_bow_r"], "the bow pods' own guns, the only ones locked ahead")
 
 
 func test_the_novas_eight_fixed_pulse_cannons_fire_ahead_and_six_swivel() -> void:

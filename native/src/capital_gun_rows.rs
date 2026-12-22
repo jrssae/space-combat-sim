@@ -229,6 +229,52 @@ impl ScsCapitalGuns {
         }
     }
 
+    /// Mount `index` is locked ahead and its shots cross on the ship's middle line at its target's range
+    /// (`crossing_kernels`), no nearer than `nearest_m` ahead of the ship's origin; its barrels stand `apart_m` from one another.
+    #[func]
+    fn set_mount_crossing(&mut self, index: i64, nearest_m: f64, apart_m: f64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.set_crossing(nearest_m, apart_m);
+        }
+    }
+
+    /// The lines ship `body`'s crossing guns fire down now for a target `target` (0: none, so parallel), in mount order:
+    /// each barrel's muzzle and its way (unit), World. Empty when the ship is not in the rows.
+    #[func]
+    fn crossing_lines(&self, body: i64, target: i64) -> PackedVector3Array {
+        let mut out = PackedVector3Array::new();
+        let Some(guard) = self.core.as_ref().map(|c| c.bind()) else {
+            return out;
+        };
+        let row_of = |id: i64| usize::try_from(guard.row_for_kernel(id)).ok();
+        let Some(r) = row_of(body) else {
+            return out;
+        };
+        let world = GunWorld {
+            rows: &guard.rows,
+            hull_rows: &guard.sweep_rows,
+            owner_rows: &[],
+            hostile: &[],
+            factions: 0,
+            row_of,
+            rest: guard.frame_rest().velocity,
+            tier_targets: true,
+        };
+        let j = (target != 0).then(|| (world.row_of)(target)).flatten();
+        for m in self.mounts.iter().filter(|m| m.owner == body) {
+            let Some(c) = &m.crossing else {
+                continue;
+            };
+            let range_m = j.map(|j| ck::crossing_range(m, c, &world, r, j));
+            for k in 0..m.spec.barrels.max(1) {
+                let (start, way) = m.crossing_line(c, &guard.rows.bases[r], guard.rows.positions[r], range_m, k);
+                out.push(start);
+                out.push(way);
+            }
+        }
+        out
+    }
+
     /// Whether mount `index` works, and its ship's rate of fire (0 to 1).
     #[func]
     fn set_works(&mut self, index: i64, works: bool, rate: f64) {

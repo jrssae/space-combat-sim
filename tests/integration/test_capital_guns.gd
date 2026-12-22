@@ -127,7 +127,7 @@ func test_two_hostile_omegas_side_by_side_hit_each_other_by_section_and_the_miss
 	var on_omega: Array = _log_hits(omega, raider)
 	var hull_before: float = raider.damageable.hull.hp
 	await wait_physics_frames(2)
-	assert_eq(_guns().mounts_of(omega).size(), 18, "the Omega's 4 heavy plasma and 12 pulse turrets and 2 launchers are on the rows")
+	assert_eq(_guns().mounts_of(omega).size(), 20, "the Omega's 4 heavy plasma and 12 pulse turrets, 2 locked pulse cannons and 2 launchers are on the rows")
 	await _fly(25.0)
 	var causes: Dictionary = {}
 	var sections: Dictionary = {}
@@ -349,7 +349,7 @@ func test_the_console_lists_mounts_holds_and_fires_a_test_shot() -> void:
 	assert_true(_run("capital focus %s" % String(omega.name)).ok)
 	var info: ConsoleResult = _run("gun")
 	assert_true(info.ok, info.error)
-	assert_eq(info.lines.size(), 18, "one line a mount")
+	assert_eq(info.lines.size(), 20, "one line a mount")
 	assert_true(_run("gun hold").ok)
 	var before: Dictionary = _shots(omega)
 	await _fly(4.0)
@@ -359,6 +359,6 @@ func test_the_console_lists_mounts_holds_and_fires_a_test_shot() -> void:
 	assert_true(fired.ok, fired.error)
 	await _fly(8.0, func() -> bool: return _guns().shots > 0)
 	assert_gt(_guns().shots, 0, "the test shot fires")
-	assert_eq(int(DebugConsole.registry.read("capital_guns.mounts")["value"]), 36, "two Omegas' mounts on the rows")
+	assert_eq(int(DebugConsole.registry.read("capital_guns.mounts")["value"]), 40, "two Omegas' mounts on the rows")
 	assert_false(_run("gun fire nobody").ok, "an unknown target is refused")
 	assert_true(_run("gun clear").ok)

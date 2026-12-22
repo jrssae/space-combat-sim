@@ -90,9 +90,11 @@ func join(ship: CapitalShip) -> void:
 	_rows.add_owner(ship.get_instance_id(), bodies)
 	_rows.set_owner_faction(ship.get_instance_id(), ship.faction)
 	for m: Dictionary in mounts:
-		var index: int = int(_rows.add_beam(ship.get_instance_id(), m["position"], m["forward"], m["arc_half_deg"], m["packed"]))
+		var index: int = int(_rows.add_beam(ship.get_instance_id(), m["position"], m["forward"], m["pick_half_deg"], m["packed"]))
 		if index < 0:
 			continue
+		if m.has("crossing_m"):
+			_rows.set_beam_crossing(index, m["crossing_m"])
 		_owners.append(ship)
 		_mounts.append(m)
 	var changed: Callable = refresh.bind(ship)
@@ -102,6 +104,11 @@ func join(ship: CapitalShip) -> void:
 		(link[0] as Signal).connect(link[1])
 	_links[ship] = links
 	refresh(ship)
+
+
+## The lines `ship`'s locked beams take now for `target` (null: none, so parallel): each lens and its way, World.
+func crossing_lines(ship: CapitalShip, target: Node3D) -> PackedVector3Array:
+	return _rows.crossing_lines(ship.get_instance_id(), target.get_instance_id() if target != null else 0) if _rows != null else PackedVector3Array()
 
 
 func leave(ship: CapitalShip) -> void:

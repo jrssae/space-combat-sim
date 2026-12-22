@@ -8,6 +8,7 @@ Milestone index: [M10](../m10-factions-and-capital-ships.md).
 - Within its class budget (Q38); VRAM recorded.
 - Python tests (AC6's list).
 - A look sheet to `references/screenshots/M10-Txx <hull>/` in the main checkout; judging the look is (H).
+- Guns and beams locked ahead off the middle line cross at the target's range (`docs/howto-capital-ship.md` section 5).
 - Every open interior (bays, halls, hangars, docks) on the interior layer (Q68, T72): no sunlight inside, lit only by the
   interior's own lights, nothing visible through closed doors.
 - The HUD's damage wireframe (Q74, T78): found at run time from the hull's mesh (a capital's far mesh, so a capital needs

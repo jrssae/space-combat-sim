@@ -9,6 +9,7 @@ use godot::prelude::*;
 use std::collections::HashMap;
 
 use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWorld, Owner};
+use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
 use crate::sim_core::ScsSimCore;
@@ -167,6 +168,39 @@ impl ScsBeamRows {
         self.beams.push(beam);
         self.owner_of.push(o as u32);
         (self.beams.len() - 1) as i64
+    }
+
+    /// Emitter `index` is locked ahead and its line crosses the ship's middle line at its target's range
+    /// (`crossing_kernels`), no nearer than `nearest_m` ahead of the ship's origin.
+    #[func]
+    fn set_beam_crossing(&mut self, index: i64, nearest_m: f64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.crossing = Some(Crossing { nearest_m: nearest_m.max(0.0), apart: Vector3::ZERO });
+        }
+    }
+
+    /// The lines ship `body`'s crossing beams take now for a target `target` (0: none, so parallel), in emitter order: the lens
+    /// and the way (unit), World. Empty when the ship is not in the rows.
+    #[func]
+    fn crossing_lines(&self, body: i64, target: i64) -> PackedVector3Array {
+        let mut out = PackedVector3Array::new();
+        let Some(guard) = self.core.as_ref().map(|c| c.bind()) else {
+            return out;
+        };
+        let row_of = |id: i64| usize::try_from(guard.row_for_kernel(id)).ok();
+        let Some(r) = row_of(body) else {
+            return out;
+        };
+        let (basis, origin) = (&guard.rows.bases[r], guard.rows.positions[r]);
+        let at = (target != 0).then(|| row_of(target)).flatten().map(|j| guard.rows.positions[j]);
+        for b in self.beams.iter().filter(|b| b.owner == body) {
+            if let Some(c) = &b.crossing {
+                let (start, way) = crossing_kernels::line(basis, origin, b.local_at, at.map(|at| c.range_m(basis, origin, at)));
+                out.push(start);
+                out.push(way);
+            }
+        }
+        out
     }
 
     /// Ship `body` leaves: its emitters go, the rest keep their order (GDScript drops the same entries).

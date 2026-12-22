@@ -25,7 +25,7 @@ from tools.procgen.core.glb import read_glb
 from tools.procgen.core.sections import SKIRT_INSET_M
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_omega_guns as guns
-from tools.procgen.tests import bay_interiors
+from tools.procgen.tests import bay_interiors, crossing_checks
 from tools.procgen.tests import omega_fixture as fx
 from tools.procgen.tests.budget_table import read_budgets
 from tools.procgen.tests.omega_fixture import (BAYS, DRAWN_BUDGET, DRUM_SECTIONS, HEIGHT, LENGTH, MARK_CLEAR_OF_CUTS_M, MOUNTS, SECTIONS,
@@ -114,9 +114,17 @@ class OmegaBuildTests(unittest.TestCase):
         self.assertGreater(eo.om.BAY_Y - 0.5 * eo.om.BAY_MOUTH[1], retro_top, "the mouth above the retro thrusters")
         self.assertNotIn(bay["section"], DRUM_SECTIONS, "the drum's rims have no bays")
 
+    def test_the_bow_pods_guns_cross_ahead_clear_of_its_own_hull(self) -> None:
+        pods = ["beam_fore_l", "beam_fore_r", "pulse_bow_l", "pulse_bow_r"]
+        crossing_checks.check(self, self.dir, self.manifest, self.hp, pods, limited=pods)
+        at = {w["name"]: w for w in self.hp["weapons"]}
+        for side in "lr":
+            beam, pulse = at[f"beam_fore_{side}"], at[f"pulse_bow_{side}"]
+            self.assertEqual((pulse["weapon"], pulse["position"], pulse["section"]), ("ea_pulse_medium", beam["position"], "bow"), "one muzzle")
+
     def test_turrets_only_on_the_models_own_guns(self) -> None:
         # The maintainer, 2026-12-03: every turret on a gun house the Agamemnon shows, none on a painted mark, none drawn twice.
-        self.assertEqual(len(self.hp["seats"]), 12, "the twelve gun houses")
+        self.assertEqual(len(self.hp["seats"]), 14, "the twelve gun houses and the bow pods' two muzzles")
         self.assertEqual(hull_gates.mounts_off_seats(self.hp), [], "every turret's pivot on a house's middle")
         self.assertEqual(hull_gates.doubled_seats(self.hp), [])
         self.assertEqual(hull_gates.mounts_on_marks(self.hp), [], "no mount on the name board, an emblem or a sticker")

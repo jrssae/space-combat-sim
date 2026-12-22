@@ -220,6 +220,20 @@ models get sliced.
   crosses the hall (z 191 to 413): the plan mixed body and authored z. A cut plan states its coordinate frame, and its sheet
   checks each cut against the interior volumes (`open_volume`, the halls) in that same frame (M10-T68).
 
+### Guns and beams locked ahead
+
+A gun or beam that faces straight ahead, aimed by the ship's helm and more than 1 m off the middle line, must have its shots cross
+at the target's range (`docs/architecture/capital-ships/weapons.md` §22.7, "Locked ahead"):
+
+1. In the hull's mounts, wrap the hardpoint: `crossing.locked_ahead(cp.Hardpoint(...))` (`tools/procgen/core/crossing.py`). It
+   takes the swing away and writes `crosses_ahead`.
+2. Build. The framework sweeps the shots against the drawn hull and writes `nearest_crossing_m`; nothing in the game names the hull.
+   A shot that touches the hull even straight ahead stops the build: move the muzzle clear.
+3. Hold it in the hull's test with `crossing_checks.check(...)`, and add the hull to `tests/integration/test_capital_crossing.gd`.
+
+A build stops when such a mount does not opt in. A gun that lays itself within a small swing (the Hyperion's 3 deg) goes in
+`crossing.EXEMPT` with its reason.
+
 ## 6. Surface rules
 
 - **Fine pattern in the world detail tile** (centimetres a pixel), only macro paint in the atlas. Report the metres a texel per

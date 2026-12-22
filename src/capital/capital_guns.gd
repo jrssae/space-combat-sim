@@ -129,6 +129,8 @@ func join(ship: CapitalShip) -> void:
 		if index < 0:
 			continue
 		_rows.set_mount_picks(index, bool(m.get("spread", false)), bool(m.get("capitals_only", false)))
+		if m.has("crossing_m"):
+			_rows.set_mount_crossing(index, m["crossing_m"], m["apart_m"])
 		_owners.append(ship)
 		_mounts.append(m)
 	var changed: Callable = refresh.bind(ship)
@@ -223,6 +225,11 @@ func set_order(ship: CapitalShip, target: Node3D) -> void:
 func set_order_id(ship: CapitalShip, target_id: int, aim: Vector3, has_aim: bool) -> void:
 	if _rows != null and ship != null:
 		_rows.set_order_at(ship.get_instance_id(), target_id, aim, has_aim)
+
+
+## The lines `ship`'s locked guns fire down now for `target` (null: none, so parallel): each barrel's muzzle and its way, World.
+func crossing_lines(ship: CapitalShip, target: Node3D) -> PackedVector3Array:
+	return _rows.crossing_lines(ship.get_instance_id(), target.get_instance_id() if target != null else 0) if _rows != null else PackedVector3Array()
 
 
 ## The capital ships with guns or launchers, in join order.

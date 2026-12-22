@@ -8,12 +8,14 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::solve;
+use crate::crossing_kernels::{self as cross_k, Crossing};
 use crate::intercept_kernels::Battery;
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows, Surface};
 use crate::surface::{enters_from_outside, into_body};
 use crate::turret_kernels::{self as tk, Gun, LINE_LIFT_M};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
 use crate::weapon_kernels::steer;
+use locked_ahead::{fire_crossing, hidden};
 
 /// A weapon's role (`loadouts.json`): anti-fighter, dual, anti-capital, and point defence (an interceptor battery, M10-T13: it
 /// never fires at a ship; `capital_intercepts` steps it).
@@ -135,6 +137,9 @@ pub struct Mount {
     pub spread: bool,
     /// Its ship's loadout keeps this gun on capitals (`capitals_only`): it never takes a fighter.
     pub capitals_only: bool,
+    /// Locked ahead, its shots crossing on the ship's middle line at the target's range (`crossing_kernels`); none: they
+    /// follow the barrel.
+    pub crossing: Option<Crossing>,
     pub barrel_m: f64,
     pub spec: GunSpec,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
@@ -188,6 +193,7 @@ impl Mount {
             pick_min_elevation: min_elevation,
             spread: false,
             capitals_only: false,
+            crossing: None,
             barrel_m: barrel_m.max(0.0),
             spec,
             works: true,
@@ -350,6 +356,8 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         };
         if m.spec.launcher {
             launch(m, i, world, r, &basis, pivot, j, now_s, shots);
+        } else if let Some(c) = m.crossing {
+            fire_crossing(m, &c, i, owner, world, r, j, now_s, tick, shots, tally);
         } else {
             fire_gun(m, i, owner, world, r, &basis, pivot, j, now_s, dt, tick, shots, tally);
         }
@@ -551,10 +559,21 @@ fn fixed_gate<F: Fn(i64) -> Option<usize>>(
     if a.range_m > gun.range_m || now_s + 1e-6 < m.ready_at {
         return false;
     }
+    line_meets(world, j, gun, add(pivot, scale(a.axis, m.barrel_m as f32)), a.axis, ship_velocity)
+}
+
+// Whether a bolt of `gun` leaving `from` along `axis` (World) meets row `j`, against the target's own motion over the flight.
+fn line_meets<F: Fn(i64) -> Option<usize>>(
+    world: &GunWorld<'_, F>,
+    j: usize,
+    gun: &Gun,
+    from: Vector3,
+    axis: Vector3,
+    ship_velocity: Vector3,
+) -> bool {
     let rows = world.rows;
-    let relative = sub(add(ship_velocity, scale(a.axis, gun.muzzle_speed as f32)), target_velocity(world, j));
+    let relative = sub(add(ship_velocity, scale(axis, gun.muzzle_speed as f32)), target_velocity(world, j));
     let flight = gun.lifetime_s.min(gun.range_m / gun.muzzle_speed.max(1.0));
-    let from = add(pivot, scale(a.axis, m.barrel_m as f32));
     let to = add(from, scale(relative, flight as f32));
     let crosses = |k: usize, s: &Surface| {
         let (basis, origin) = (&rows.bases[k], rows.positions[k]);
@@ -761,6 +780,11 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     if d - rows.radii[j] > m.spec.reach_m() * reach {
         return false;
     }
+    if m.crossing.is_some() {
+        // The helm aims it, so its cone stands round the ship's middle line and a pair either side holds the same targets.
+        let rel = add(rel, xform(basis, sub(m.local_at, cross_k::middle(m.local_at))));
+        return in_cone(m, basis, rel, f64::from(length(rel)).max(1e-6));
+    }
     d < 1e-6 || in_cone(m, basis, rel, d)
 }
 
@@ -815,7 +839,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
         // Heavy weapons aim at the subsystem the brain names when their own hull does not hide it (M10-T16, Q17).
         let ordered = (world.row_of)(owner.order).and_then(|j| {
             let at = owner.order_aim.filter(|_| m.spec.role == ROLE_AC)?;
-            (m.spec.launcher || !own_hull_blocks(world, owner, from, aim_point(rows, j, at))).then_some(at)
+            (m.spec.launcher || !hidden(m, world, owner, basis, from, aim_point(rows, j, at))).then_some(at)
         });
         if m.target == owner.order {
             return ordered.filter(|&at| at != m.aim_local).map(|at| (owner.order, at));
@@ -881,7 +905,7 @@ fn visible_point<F: Fn(i64) -> Option<usize>>(
 ) -> Option<Vector3> {
     let rows = world.rows;
     // A launcher's rounds climb out of their cells and turn: its own hull never hides a target.
-    if m.spec.launcher || !own_hull_blocks(world, owner, from, rows.positions[j]) {
+    if m.spec.launcher || !hidden(m, world, owner, own_basis, from, rows.positions[j]) {
         return Some(Vector3::ZERO);
     }
     let surface = rows.surface(j)?;
@@ -890,6 +914,7 @@ fn visible_point<F: Fn(i64) -> Option<usize>>(
     let axis = normalized(xform(own_basis, m.axis));
     // A gun with no swing never points at them: when its barrel's own line is free, its helm can bring that line onto the target.
     let line_free = m.fixed
+        && m.crossing.is_none()
         && m.min_elevation >= std::f64::consts::FRAC_PI_2
         && !own_hull_blocks(world, owner, from, add(from, scale(axis, m.spec.reach_m() as f32)));
     points.clear();
@@ -906,7 +931,7 @@ fn visible_point<F: Fn(i64) -> Option<usize>>(
     points.sort_unstable_by(best);
     points
         .iter()
-        .find(|&&(_, _, local)| !own_hull_blocks(world, owner, from, add(origin, xform(basis, local))))
+        .find(|&&(_, _, local)| !hidden(m, world, owner, own_basis, from, add(origin, xform(basis, local))))
         .map(|&(_, _, local)| local)
         .or(line_free.then_some(Vector3::ZERO))
 }
@@ -934,6 +959,9 @@ fn unit_or(v: Vector3, fallback: Vector3) -> Vector3 {
         normalized(v)
     }
 }
+
+mod locked_ahead;
+pub(crate) use locked_ahead::{crossing_open, crossing_range};
 
 #[cfg(test)]
 mod tests;

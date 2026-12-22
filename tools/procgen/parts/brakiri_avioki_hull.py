@@ -15,7 +15,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from ..core import collision as col
-from ..core import stl_clean
+from ..core import crossing, stl_clean
 from ..core.geometry import Mesh
 from ..core.markings import Marking, Vec3
 from ..core.portable_math import hypot
@@ -281,14 +281,16 @@ def light_axis(key: str) -> tuple[Vec3, Vec3]:
 
 
 def gun_points(key: str) -> list[cp.Hardpoint]:
-    """A barrel's hardpoints: its seat where the model shows it, and the weapon on it. The heavy ones are fixed straight ahead."""
+    """A barrel's hardpoints: its seat where the model shows it, and the weapon on it. The heavy ones are
+    locked straight ahead, their shots crossing at the target's range."""
     way, up = light_axis(key) if key in LIGHT else (AHEAD, UP)
     gun = _gun(key)
     swing = SWING_DEG if key in LIGHT else 0.0
     length = round(gun["pivot"][2] - gun["muzzle"][2], 3)
     params = {"weapon": LIGHT_WEAPON if key in LIGHT else HEAVY_WEAPON, "traverse_deg": swing, "elevation_deg": [-swing, swing], "barrel_m": length, "barrels": 1}
     name = key.removesuffix("_r")
-    return [cp.Hardpoint(f"{name}_seat_r", cp.SEAT, gun["pivot"], AHEAD, UP, {}), cp.Hardpoint(f"pulse_{name}_r", cp.TURRET, gun["pivot"], way, up, params)]
+    mount = cp.Hardpoint(f"pulse_{name}_r", cp.TURRET, gun["pivot"], way, up, params)
+    return [cp.Hardpoint(f"{name}_seat_r", cp.SEAT, gun["pivot"], AHEAD, UP, {}), mount if key in LIGHT else crossing.locked_ahead(mount)]
 
 
 def engine_point() -> cp.Hardpoint:

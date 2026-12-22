@@ -105,14 +105,21 @@ const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;",
 const BEAM_KERNEL_FILE: String = "res://native/src/beam_kernels.rs"
 const BEAM_KERNEL_USER: String = "res://native/src/beam_rows.rs"
 const BEAM_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
-		"use crate::v3::"]
+		"use crate::crossing_kernels::", "use crate::v3::"]
+## The line of a gun or beam locked ahead: where the two sides' shots cross. Its users are the gun and the beam kernels.
+const CROSSING_KERNEL_FILE: String = "res://native/src/crossing_kernels.rs"
+const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]
 ## The capital guns and launchers (M10-T14): the mounts' pick, aim and fire and the missiles' guidance, held to the kernels'
 ## rules; they import the row tables, the surfaces' and the brains' maths, the turret kernels' aim and the stand-ins' missile
 ## steering only. The shell (`capital_gun_rows.rs`) is what GDScript reaches.
 const CAPITAL_GUN_KERNEL_FILE: String = "res://native/src/capital_gun_kernels.rs"
 const CAPITAL_GUN_KERNEL_USER: String = "res://native/src/capital_gun_rows.rs"
 const CAPITAL_GUN_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
-		"use crate::intercept_kernels::", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::"]
+		"use crate::crossing_kernels::", "use crate::intercept_kernels::", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use locked_ahead::"]
+## Their part for the guns locked ahead whose shots cross at the target's range.
+const LOCKED_AHEAD_FILE: String = "res://native/src/capital_gun_kernels/locked_ahead.rs"
+const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
+		"use crate::crossing_kernels::", "use crate::turret_kernels::", "use crate::v3::", "use super::{"]
 ## The far capitals' fire (M10-T85): a far ship's mounts as seeded rolls, held to the kernels' rules; it imports the capital gun
 ## kernel, the row tables, the surfaces' maths, the tier's seeded roll, the turret kernels' cycle and the vector maths only. The
 ## shell (`capital_gun_rows.rs`) is what GDScript reaches.
@@ -219,6 +226,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	assert_true(FileAccess.get_file_as_string(BLAST_KERNEL_USER).contains("use crate::blast_kernels"), "the shell reads the blast kernel")
 	assert_false(FileAccess.get_file_as_string(BLAST_KERNEL_FILE).contains("static mut"), "no shared state in the blast kernel")
 	violations.append_array(_engine_free_violations(BEAM_KERNEL_FILE, KERNEL_FORBIDDEN, BEAM_KERNEL_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(CROSSING_KERNEL_FILE, KERNEL_FORBIDDEN, CROSSING_KERNEL_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string(BEAM_KERNEL_USER).contains("use crate::beam_kernels"), "the shell reads the beam kernel")
 	assert_false(FileAccess.get_file_as_string(BEAM_KERNEL_FILE).contains("static mut"), "no shared state in the beam kernel")
 	for path: String in DAMAGE_KERNEL_FILES:
@@ -231,6 +239,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 		assert_false(FileAccess.get_file_as_string(path).contains("static mut"), "no shared state in %s" % path.get_file())
 	assert_true(FileAccess.get_file_as_string(MINE_KERNEL_USER).contains("use crate::mine_kernels::"), "the shell reads the mine kernel")
 	violations.append_array(_engine_free_violations(CAPITAL_GUN_KERNEL_FILE, KERNEL_FORBIDDEN, CAPITAL_GUN_KERNEL_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(LOCKED_AHEAD_FILE, KERNEL_FORBIDDEN, LOCKED_AHEAD_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_gun_kernels"),
 			"the shell reads the capital gun kernel")
 	assert_false(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_FILE).contains("static mut"), "no shared state in the capital gun kernel")

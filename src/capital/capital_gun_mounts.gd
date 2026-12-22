@@ -9,6 +9,8 @@ extends RefCounted
 ## - A **fixed gun** (a mount whose traverse is under 90 deg: the Hyperion's bow guns, the Nova's pulse cannons, Q71) aims within
 ##   its gimbal round its `forward` and rests on that axis; its azimuth turns freely so only the elevation rate holds it back. It
 ##   holds targets in a wider cone (`FIXED_PICK_MARGIN_DEG` more) and fires when its ship's helm brings one onto its line.
+## - A mount **locked ahead** (`crosses_ahead`, whatever its weapon does on other mounts) is a fixed gun with no swing whose shots
+##   turn side to side to cross on the ship's middle line at the target's range, no nearer than its `nearest_crossing_m`.
 ## - A **launcher** covers a cone round its cells' `forward`: the mount's own `arc_deg`, else half its weapon's, else a
 ##   120 deg for a missile and a fore 45 deg for a torpedo.
 ## - An **interceptor** battery (M10-T13, `interceptors_of`) covers the hemisphere over its base's `up` (its elevation range),
@@ -34,7 +36,7 @@ const KINDS: Array[String] = ["turret", "missile"]
 ## Every gun and launcher mount of `hardpoints` (a capital's `hardpoints.json`) for hull `type_id`, in the file's order:
 ## dictionaries `{name, weapon, section, kind, position, axis, zero, half_deg, pick_half_deg, on_axis, barrel_m, spec, packed,
 ## spread, capitals_only}` (body frame with the rotating pieces at rest; the last two from the hull's loadout lists of the same
-## names). A mount whose weapon has no spec is left out with a warning.
+## names), with `crossing_m` and `apart_m` (its barrels' spacing) for one locked ahead. A mount whose weapon has no spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weapons: Variant = hardpoints.get("weapons", [])
@@ -58,6 +60,11 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		if kind == "missile":
 			m.merge({"axis": forward, "zero": up, "half_deg": launcher_half_deg(entry, weapon, spec), "on_axis": true,
 					"barrel_m": 0.0})
+		elif crosses_ahead(entry):
+			m.merge({"axis": forward, "zero": up, "half_deg": 0.0, "pick_half_deg": FIXED_PICK_MARGIN_DEG, "on_axis": true,
+					"barrel_m": float(entry.get("barrel_m", 0.0)), "crossing_m": float(entry["nearest_crossing_m"]),
+					"apart_m": float(entry.get("spread_m", 0.0))})
+			traverse = FIXED_AZIMUTH_DEG_S
 		elif float(entry.get("traverse_deg", 180.0)) < FIXED_TRAVERSE_DEG:
 			var elevations: Array = entry.get("elevation_deg", [-3.0, 3.0])
 			var gimbal: float = maxf(float(entry.get("traverse_deg", 0.0)), maxf(absf(float(elevations[0])), absf(float(elevations[1]))))
@@ -75,6 +82,12 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		m["capitals_only"] = CapitalData.hull_lists(String(type_id), "capitals_only", weapon)
 		out.append(m)
 	return out
+
+
+## Whether a gun's or beam's hardpoint is locked ahead with its shots crossing at the target's range: it asks for it and the
+## build worked out how near they may cross.
+static func crosses_ahead(entry: Dictionary) -> bool:
+	return bool(entry.get("crosses_ahead", false)) and entry.has("nearest_crossing_m")
 
 
 ## Every interceptor mount of `hardpoints` for hull `type_id`, in the file's order, as `of_hardpoints` gives the guns: its base's

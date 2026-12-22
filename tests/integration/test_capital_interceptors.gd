@@ -115,7 +115,7 @@ func test_an_omega_shoots_down_missile_salvos_and_torpedoes_headed_for_it() -> v
 	if omega == null or raider == null or torpedoes == null:
 		return
 	_guns().hold(omega, true)  # its guns and launchers: only its batteries work here
-	assert_eq(_guns().interceptors_of(omega).size(), 8, "the Omega's eight batteries are on the rows")
+	assert_eq(_guns().interceptors_of(omega).size(), 6, "the Omega's six batteries are on the rows")
 	assert_eq(_guns().interceptors_of(torpedoes).size(), 4, "the Hyperion's four")
 	_guns().reset_stats()
 	await _fly(60.0, func() -> bool: return _guns().downed[2] > 0 and _guns().downed[3] > 0)
@@ -249,9 +249,9 @@ func test_the_console_reports_and_holds_the_interceptors() -> void:
 	assert_true(_run("capital focus %s" % String(raider.name)).ok)
 	var info: ConsoleResult = _run("intercept")
 	assert_true(info.ok, info.error)
-	assert_eq(info.lines.size(), 2 + 8, "the counts, the share and one line a battery")
-	assert_eq(int(DebugConsole.registry.read("interceptors.batteries")["value"]), 8)
-	assert_eq(int(DebugConsole.registry.read("capital_guns.mounts")["value"]), 18, "the gun count leaves the batteries out")
+	assert_eq(info.lines.size(), 2 + 6, "the counts, the share and one line a battery")
+	assert_eq(int(DebugConsole.registry.read("interceptors.batteries")["value"]), 6)
+	assert_eq(int(DebugConsole.registry.read("capital_guns.mounts")["value"]), 20, "the gun count leaves the batteries out")
 	assert_true(_run("intercept hold").ok)
 	var weapon: WeaponSpec = WeaponSpec.of_weapon(&"ea_pulse_medium")
 	for k: int in 10:

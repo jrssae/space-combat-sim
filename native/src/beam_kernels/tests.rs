@@ -432,3 +432,53 @@ fn a_disabled_capital_comes_after_every_live_hull_and_gives_way_to_one() {
     held.steps(600); // past its charge and 8 s cycle, ready again
     assert_eq!(held.beams[0].target, 3, "a live hull in reach takes its place");
 }
+
+// A pair of beams locked ahead 80 m either side of the middle line, crossing no nearer than 500 m.
+fn crossing_pair(target: Vector3, spec: BeamSpec) -> Run {
+    let mut run = Run::new(rows_of(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, target, 10.0, 0, 1, LIVE)], None), spec);
+    run.beams = [80.0, -80.0]
+        .iter()
+        .map(|&x| {
+            let mut b = Beam::new(1, v(x, 5.0, -10.0), v(0.0, 0.0, -1.0), 25f64.to_radians(), spec);
+            b.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO });
+            b
+        })
+        .collect();
+    run.owner_of = vec![0; 2];
+    run
+}
+
+#[test]
+fn locked_beams_cross_at_the_targets_range_and_follow_it_every_tick() {
+    let mut run = crossing_pair(v(0.0, 5.0, -4000.0), sustained());
+    let mut on = 0;
+    for _ in 0..200 {
+        let (hits, draws) = run.steps(1);
+        on += hits.len();
+        for d in draws.iter().filter(|d| d.phase == FIRING) {
+            assert!(d.hit, "both lines on the target each tick");
+        }
+        run.rows.positions[1].z += 10.0; // closing at 600 m/s
+    }
+    assert!(on >= 240, "two beams on for their time: {on}");
+}
+
+#[test]
+fn a_locked_beam_with_no_target_is_parallel_and_waits_for_its_line() {
+    // Off the bow by more than its size: held, charged at most, never fired; then the helm brings it on.
+    let mut run = crossing_pair(v(300.0, 5.0, -3000.0), pulsed());
+    assert!(run.steps(120).0.is_empty());
+    assert_eq!(run.beams[0].target, 2);
+    run.rows.positions[1] = v(0.0, 5.0, -3000.0);
+    assert_eq!(run.steps(60).0.len(), 2);
+    run.rows.positions[1] = v(0.0, 5.0, 3000.0);
+    run.steps(1);
+    assert_eq!((run.beams[0].target, run.beams[0].aim), (0, v(0.0, 0.0, -1.0)));
+}
+
+#[test]
+fn a_locked_beam_stays_at_the_nearest_crossing_for_a_nearer_target() {
+    let mut run = crossing_pair(v(0.0, 5.0, -300.0), pulsed());
+    assert!(run.steps(120).0.is_empty(), "the lines pass either side of it");
+    assert_eq!(run.beams[0].aim, cross_k::direction(run.beams[0].local_at, Some(500.0)));
+}

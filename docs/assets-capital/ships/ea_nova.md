@@ -59,11 +59,14 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
 
 | Weapon | Mounts | Where | Swing |
 |---|---|---|---|
-| `ea_pulse_cannon_fixed` | `pulse_bow`, `pulse_wing`, `pulse_fore_top`, `pulse_fore_low`, `_r` and `_l` | the command block's flanks (muzzles 45 m past the bow), the wing blocks, the fore brackets | none: straight ahead |
+| `ea_pulse_cannon_fixed` | `pulse_bow`, `pulse_wing`, `pulse_fore_top`, `pulse_fore_low`, `_r` and `_l` | the command block's flanks (muzzles 45 m past the bow), the wing blocks, the fore brackets | none: straight ahead, the shots crossing |
 | `ea_pulse_cannon_swivel` | `pulse_hangar_r`, `_l` | the hangar block's flanks, just ahead of the middle | turret: the half sphere over the block's flank |
 | `ea_pulse_cannon_swivel` | `pulse_aft_top`, `pulse_aft_low`, `_r` and `_l` | the aft brackets; at rest they face astern | turret: the half sphere over the bracket's plate |
 | `ea_interceptor_pod` | `interceptor_mid_top`, `interceptor_mid_low`, `_r` and `_l` | the mid brackets; at rest they face ahead | interceptor |
 
+- **The fixed pairs** turn their shots side to side to cross at the target's range (`docs/architecture/capital-ships/weapons.md`
+  §22.7, "Locked ahead"), no nearer than 1 636 m ahead of the ship's middle, 940 m past the bow (3.3 to
+  4.8 degrees in): there the lower fore brackets' shots, thrown 1.5 degrees wide, just clear the hull.
 - **Turning pairs, for now:** the game has no capital gun that turns yet. Each swivel and hangar mount carries the turning model it
   needs (`rig`, `rig_up`) and its limits (`arc`: side, 0 to 180 degrees, rest, tilt, neighbor), which the game does not read yet. Until
   it does, the hull also draws each pair at rest, with collision, and the mounts fire as turrets over the half sphere about the base's

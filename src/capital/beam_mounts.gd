@@ -11,8 +11,9 @@ const SPEC_LEN: int = 8
 
 
 ## Every beam mount of `hardpoints` (a capital's `hardpoints.json`) for hull `type_id`, in the file's order: dictionaries
-## `{name, weapon, section, position, forward, arc_half_deg, spec, packed}` (body frame with the rotating pieces at rest). A
-## mount whose weapon has no beam spec is left out with a warning.
+## `{name, weapon, section, position, forward, arc_half_deg, pick_half_deg, spec, packed}` (body frame with the rotating pieces at
+## rest), with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a
+## fixed gun's wider cone, `pick_half_deg`. A mount whose weapon has no beam spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weapons: Variant = hardpoints.get("weapons", [])
@@ -27,16 +28,22 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		if spec == null or spec.beam_kind == WeaponSpec.BEAM_NONE:
 			push_warning("BeamMounts: %s's mount %s names %s, which has no beam spec" % [type_id, entry.get("name", ""), weapon])
 			continue
-		out.append({
+		var locked: bool = CapitalGunMounts.crosses_ahead(entry)
+		var arc: float = 0.0 if locked else arc_half_deg(entry, weapon)
+		var m: Dictionary = {
 			"name": str(entry.get("name", "")),
 			"weapon": weapon,
 			"section": str(entry.get("section", "")),
 			"position": _vec3(entry.get("position"), Vector3.ZERO),
 			"forward": _vec3(entry.get("forward"), Vector3.FORWARD),
-			"arc_half_deg": arc_half_deg(entry, weapon),
+			"arc_half_deg": arc,
+			"pick_half_deg": CapitalGunMounts.FIXED_PICK_MARGIN_DEG if locked else arc,
 			"spec": spec,
 			"packed": packed(spec, damage_scale(type_id, spec)),
-		})
+		}
+		if locked:
+			m["crossing_m"] = float(entry["nearest_crossing_m"])
+		out.append(m)
 	return out
 
 

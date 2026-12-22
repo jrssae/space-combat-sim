@@ -140,7 +140,7 @@ func _take_beam_hits(fight: Dictionary, caps: Array[CapitalShip], tick: int, int
 
 
 func _omega(world: WorldFrame, faction: StringName, label: String, at: Vector3, basis: Basis) -> CapitalShip:
-	var cap: CapitalShip = CapitalShip.create(TYPE, faction, label, Vector3.ZERO)
+	var cap: CapitalShip = CapitalShip.create(TYPE, faction, label, Vector3.ZERO, RecordedOmega.spec())
 	assert_not_null(cap, "the Omega is generated (scripts/gen_assets.sh)")
 	world.spawn(cap, world.to_universe(at), basis)
 	cap.set_course(-basis.z, Vector3.ZERO)

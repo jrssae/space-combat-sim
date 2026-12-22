@@ -86,3 +86,14 @@ func test_a_mount_without_its_own_arc_takes_half_its_weapons_or_a_hemisphere() -
 func test_a_mount_naming_no_beam_spec_is_left_out() -> void:
 	var mounts: Array[Dictionary] = BeamMounts.of_hardpoints({"weapons": [{"name": "x", "kind": "beam", "weapon": "nope"}]}, &"x")
 	assert_eq(mounts.size(), 0, "warned and skipped")
+
+
+func test_a_beam_locked_ahead_has_no_swing_and_holds_targets_for_the_helm() -> void:
+	var entry: Dictionary = {"name": "beam_fore_r", "kind": "beam", "weapon": "ea_sweep_beam", "section": "bow", "arc_deg": 0.0,
+			"position": [82.0, 13.7, -594.6], "forward": [0.0, 0.0, -1.0], "crosses_ahead": true, "nearest_crossing_m": 786.0}
+	var locked: Dictionary = BeamMounts.of_hardpoints({"weapons": [entry]}, &"ea_omega")[0]
+	assert_eq(locked["arc_half_deg"], 0.0)
+	assert_eq(locked["pick_half_deg"], CapitalGunMounts.FIXED_PICK_MARGIN_DEG)
+	assert_eq(locked["crossing_m"], 786.0)
+	entry.erase("nearest_crossing_m")
+	assert_false(BeamMounts.of_hardpoints({"weapons": [entry]}, &"ea_omega")[0].has("crossing_m"), "only with the build's limit")

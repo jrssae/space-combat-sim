@@ -246,9 +246,23 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
     let reach = if m.spec.launcher { m.spec.reach_m() } else { m.spec.range_m };
     let in_reach = d - if capital || m.spec.launcher { rows.radii[j] } else { 0.0 } <= reach;
     // A fixed gun fires only once its helm has the target on its line (its own cone, not the wider one it holds in).
-    let on_line = !m.fixed || in_aim_cone(m, &basis, sub(aim, pivot), d);
+    // One whose shots cross ahead, once a barrel's own line meets it, as near.
+    let crossing = m.crossing.map(|c| {
+        let mut gun = m.spec.gun();
+        gun.range_m += if capital { rows.radii[j] } else { 0.0 };
+        let range_m = ck::crossing_range(m, &c, world, r, j);
+        (c, range_m, ck::crossing_open(m, &c, owner, world, r, j, &gun, range_m))
+    });
+    let on_line = match &crossing {
+        Some((_, _, (meets, _))) => *meets,
+        None => !m.fixed || in_aim_cone(m, &basis, sub(aim, pivot), d),
+    };
     let from = ck::line_from(m, pivot, normalized(xform(&basis, m.axis)));
-    if !m.spec.launcher && in_reach && on_line && ck::own_hull_blocks(world, owner, from, aim) {
+    let own_hull = || match &crossing {
+        Some((_, _, (_, blocked))) => *blocked,
+        None => ck::own_hull_blocks(world, owner, from, aim),
+    };
+    if !m.spec.launcher && in_reach && on_line && own_hull() {
         tally.blocked += 1;
         m.target = 0;
         return;
@@ -325,7 +339,8 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
     } else {
         rows.radii[j]
     };
-    let gate = 0.5 * allowance;
+    // A crossing gun fires only down a line that meets the target: nothing of its aim is left to chance.
+    let gate = if crossing.is_some() { 0.0 } else { 0.5 * allowance };
     let sigma = (dodge * dodge + gate * gate).sqrt();
     let cone = d * m.spec.spread_rad.max(0.0);
     let target_ix = rows.faction_ix[j];
@@ -340,6 +355,16 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
         for b in 0..barrels {
             far.tally.bolts += 1;
             let lane = m.id.wrapping_mul(8).wrapping_add(i64::from(b));
+            let (from, aim) = match &crossing {
+                // The bolt's way against the target's motion, so it is met where the target stands now.
+                Some((c, range_m, _)) => {
+                    let (start, way) = m.crossing_line(c, &basis, origin, Some(*range_m), b);
+                    let bolt = add(rows.velocities[r], scale(way, m.spec.speed_mps as f32));
+                    let relative = normalized(sub(bolt, ck::target_velocity(world, j)));
+                    (start, add(start, scale(relative, d as f32)))
+                }
+                None => (from, aim),
+            };
             let Some((point, local, volume, hit)) = line_hit(rows, j, &pieces, from, aim, cone, sigma, clock, lane, i64::from(k)) else {
                 continue;
             };

@@ -119,11 +119,16 @@ never changed silently). The rebuild moved no mount:
 | Loadout | Count | On the model's | Where |
 |---|---|---|---|
 | `ea_pulse_medium` turrets | 12 | the measured gun houses themselves (house, gun block, platform and posts), each a `seats` entry; no second turret drawn on them (the maintainer, 2026-12-03) | three rings of four, the pivots on the houses' middles at 424.2, 1 015.9, 1 138.9 m; the aft ring points aft, as the Agamemnon's |
+| `ea_pulse_medium`, locked ahead | 2 | the beam pods' ring emitters, at the beam's own muzzle; no gun drawn, a `seats` entry each | 191 m, bow section |
 | `ea_plasma_heavy` turrets | 4 | the forward ring's four gun houses (shared barrels) | 424 m |
-| `ea_sweep_beam` | 2 fore | the beam pods' ring emitters (the port pod is the starboard one turned half round the spine, as the Agamemnon's, so its ring sits low) | 191 m, each shield |
+| `ea_sweep_beam` | 2 fore | the beam pods' ring emitters (the port pod is the starboard one turned half round the spine, as the Agamemnon's, so its ring sits low); locked ahead | 191 m, each shield |
 | `ea_sweep_beam` | 4 aft | the stern's 6 m barrels, two a side, firing aft | 1 560 to 1 594 m |
 | `ea_missile` batteries | 2 | the mid grid's red pods (launch cells), one each flank | 1 000 m |
-| `ea_interceptor` | 8 | the pods' ring (bow, 2), the red pods (forward and aft grids, 4), the stern barrels (2, on the barrels' surface) | |
+| `ea_interceptor` | 6 | the red pods (forward and aft grids, 4), the stern barrels (2, on the barrels' surface) | |
+
+**The bow pods** (Q196) are the ship's guns locked ahead: each fires its beam and a medium pulse cannon from one muzzle, and
+carries no interceptor. Their shots cross on the middle line at the target's range (`docs/architecture/capital-ships/weapons.md`
+§22.7, "Locked ahead"), no nearer than the bow itself (786 m ahead of the ship's middle, 23 degrees in). Every gun house still turns.
 
 Mismatches (for the maintainer): the Agamemnon shows no centreline heavy turret, no missile launcher and no interceptor domes,
 so the 4 plasma heavies share the forward gun houses and the missiles and most interceptors ride the red pods (proposals; the

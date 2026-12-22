@@ -343,3 +343,33 @@ fn a_round_whose_target_is_gone_is_lost() {
     assert!(run.hits.is_empty());
     assert_eq!(run.far.tally.rounds_lost, 1);
 }
+
+// Far, a pair locked ahead fires only down lines that meet the target, and lands both sides' bolts on it.
+#[test]
+fn far_guns_that_cross_ahead_fire_only_when_their_lines_meet_the_target() {
+    let mut run = Run::duel(GunSpec { spread_rad: 0.0, ..gun(ROLE_DUAL) }, (200.0, KIND_CAPITAL, 0));
+    run.mounts = [150.0, -150.0]
+        .iter()
+        .map(|&x| {
+            let at = v(x, 0.0, 0.0);
+            let mut m = Mount::new(1, 1, at, v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 0.0, true, 5.0, run.mounts[0].spec).with_pick_cone(25f64.to_radians());
+            m.set_crossing(500.0, 0.0);
+            m
+        })
+        .collect();
+    run.owner_of = vec![0; 2];
+    let mut high = run.rows.positions[1];
+    for _ in 0..10 * TPS {
+        run.tick(7);
+    }
+    let sides: Vec<usize> = [0, 1].iter().map(|&k| run.hits.iter().filter(|h| h.mount == k).count()).collect();
+    assert!(sides[0] >= 6 && sides[1] >= 6, "both sides land: {sides:?}");
+    run.hits.clear();
+    run.shots.clear();
+    high.y = 60.0;
+    run.rows.positions[1] = high;
+    for _ in 0..10 * TPS {
+        run.tick(7);
+    }
+    assert!(run.shots.is_empty(), "a hull above the lines is not fired at");
+}
