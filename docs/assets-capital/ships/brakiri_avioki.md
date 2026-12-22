@@ -113,7 +113,8 @@ capitals' placeholders: `gun_heavy`, `gun_medium`, `explosion_capital`.
 - **The heavy lines:** the pods hold the guns 648 m apart and 116 and 131 m below the middle. The helm turns the bow onto the
   target's middle and the shots turn side to side to cross there (`docs/architecture/capital-ships/weapons.md` §22.7, "Locked
   ahead"), no nearer than the bow itself (640 m ahead of the ship's middle, 38 degrees in). Their height does not
-  change, so bow-on they pass about 123 m below the point the ship aims at.
+  change, so they run about 123 m below the bow's own line. Its AI pitches the hull up to lay them on the target (Q198; 1.7 degrees at
+  the 4.2 km it holds, `docs/architecture/capital-ships/brain-carriers-orders.md` §22.10); a pilot aims above it by hand.
 - **The light guns** cannot fire straight ahead past the pods: their own hull stands in the line. They cover the cones their axes
   lean into.
 - **Tests:** `tests/integration/test_brakiri_avioki.gd`.

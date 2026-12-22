@@ -524,7 +524,7 @@ fn think_one<F: Fn(i64) -> i64>(
     let attitude = target_row.map(|j| {
         let to_target = sub(rows.positions[j], position);
         if bow_on {
-            return attitude::ahead(&spec.helm, &basis, to_target, sub(rows.velocities[j], rows.velocities[r]));
+            return attitude::ahead(spec, &basis, to_target, sub(rows.velocities[j], rows.velocities[r]));
         }
         attitude::choose(spec, &memory, &basis, to_target, memory.attitude, t)
     });
@@ -568,7 +568,7 @@ fn think_one<F: Fn(i64) -> i64>(
             let velocity = add(add(rows.velocities[j], job.rest), scale(dir, closing as f32));
             match (memory.state, attitude) {
                 (STATE_ENGAGE, Some((_, heading, up))) => Some(Course { heading, velocity, up }),
-                (_, Some((_, heading, _))) if bow_on => Some(Course::bow(heading, velocity)),
+                (_, Some((0, heading, _))) if bow_on || attitude::locked_height(spec).is_some() => Some(Course::bow(heading, velocity)),
                 _ => Some(Course::bow(dir, velocity)),
             }
         }

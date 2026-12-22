@@ -1,8 +1,8 @@
 extends GutTest
 ## The Brakiri Avioki (1 000 m) in the real main scene, on its generated assets: it spawns from its catalog entry with the
 ## model's own guns and no interceptors, handles as the Hyperion does for its mass, flies on its mains and turns about to brake
-## (no retros), fires its four heavy pulse lasers straight ahead at capitals only, turning the whole ship onto its target,
-## spreads its four light pulse lasers over fighters within their swing, leaves by its own jump point and dies by its plan.
+## (no retros), fires its four heavy pulse lasers straight ahead at capitals only, turning the whole ship onto its target
+## and, left to its brain, pitching the bow up until those guns' line meets it, spreads its four light pulse lasers over fighters within their swing, leaves by its own jump point and dies by its plan.
 
 const AVIOKI: StringName = &"brakiri_avioki"
 const BRAKIRI: StringName = &"brakiri"
@@ -326,6 +326,29 @@ func test_left_to_its_brain_it_turns_the_whole_ship_to_bring_a_capital_onto_its_
 	assert_true(first_hit_off[0] >= 0.0, "its heavy guns hit")
 	assert_lt(first_hit_off[0], 10.0, "once the whole ship had turned its bow onto the target")
 	gut.p("first heavy hit %.0f s after the target came abeam, %.1f deg off the bow" % [SimClock.now() - t0, first_hit_off[0]])
+
+
+func test_its_brain_aims_the_bow_high_so_the_heavy_guns_hit_a_hull_at_its_own_height() -> void:
+	for sight: Array in [[&"raider_strike_carrier", 180.0], [&"raider_strike_carrier", 90.0], [&"ea_nova", 90.0], [&"ea_hyperion", 90.0]]:
+		var target: CapitalShip = _spawn(sight[0], Factions.RAIDERS, 7200.0, 0.0, sight[1])
+		var cap: CapitalShip = _spawn(AVIOKI, BRAKIRI, 3000.0, 0.0, 0.0, true)  # at the range it holds: no flip to open it
+		if cap == null or target == null:
+			return
+		target.damageable.invulnerable = true
+		CapitalGuns.of(main.world).hold(target, true)
+		CapitalGuns.of(main.world).hold_interceptors(target, true)
+		CapitalBeams.of(main.world).hold(target, true)
+		var hits: Array[int] = [0]
+		target.section_hit.connect(func(_section: String, info: HitInfo) -> void:
+			hits[0] += 1 if info.shooter_id == cap.get_instance_id() and info.damage > 30.0 else 0)
+		await _fly(40.0, func() -> bool: return hits[0] >= 12)
+		assert_gte(hits[0], 12, "%s lying at %.0f deg: its heavy guns hit it" % sight)
+		var way: Vector3 = target.global_position - cap.global_position
+		var over_deg: float = rad_to_deg(asin((-cap.global_basis.z).dot(main.ship.global_basis.y)))
+		assert_almost_eq(over_deg, rad_to_deg(asin(123.4 / way.length())), 0.1, "its bow points over it, so the guns' line meets it")
+		cap.queue_free()
+		target.queue_free()
+		await wait_physics_frames(3)
 
 
 func test_it_opens_its_own_point_fifteen_hundred_meters_ahead_and_leaves_by_it() -> void:

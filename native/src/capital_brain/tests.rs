@@ -220,8 +220,8 @@ fn in_range_a_bow_gun_ship_points_its_bow() {
 // The broadside ship with a pod gun locked ahead on each side of the bow, weaker than its flanks, asking to fight bow-on.
 fn pods(body: i64) -> CapitalSpec {
     let mut s = broadside(body);
-    for x in [-15.0, 15.0] {
-        s.mounts.push(mount(v(x, 3.0, -201.0), v(0.0, 0.0, -1.0), 0.0, 5.0, 6000.0, MOUNT_BEAM, ROLE_AC));
+    for (x, y) in [(-15.0, -3.0), (15.0, 3.0)] {
+        s.mounts.push(mount(v(x, y, -201.0), v(0.0, 0.0, -1.0), 0.0, 5.0, 6000.0, MOUNT_BEAM, ROLE_AC));
     }
     s.bow_on = true;
     s
@@ -257,6 +257,62 @@ fn a_bow_on_hull_leads_a_crossing_target_by_what_its_helm_trails() {
     rows.velocities[0] = v(40.0, 0.0, 0.0); // keeping pace with it there is nothing to lead
     let c = think(&mut j, &rows)[0].helm.expect("it steers");
     assert_eq!(c.heading, v(0.0, 0.0, -1.0));
+}
+
+// A ship whose main guns are locked ahead on pods hanging 116 and 131 m below its middle.
+fn hung_low(body: i64) -> CapitalSpec {
+    let mut mounts = Vec::new();
+    for (x, y) in [(324.0, -131.0), (-324.0, -131.0), (324.0, -116.0), (-324.0, -116.0)] {
+        mounts.push(mount(v(x, y, -73.0), v(0.0, 0.0, -1.0), 0.0, 12.0, 6000.0, MOUNT_FIXED, ROLE_AC));
+    }
+    spec(body, mounts)
+}
+
+// How far the line of guns `height` m over the middle of a ship at rest with its bow on `heading`, its top nearest the World's
+// up, passes over a target at `at`, m.
+fn passes_over(heading: Vector3, at: Vector3, height: f32) -> f32 {
+    let top = normalized(v(-heading.y * heading.x, 1.0 - heading.y * heading.y, -heading.y * heading.z));
+    height - dot(at, top)
+}
+
+#[test]
+fn guns_locked_ahead_below_the_middle_have_the_bow_pitched_up_until_their_line_meets_the_target() {
+    let mut pitches = Vec::new();
+    for at in [v(0.0, 0.0, -4000.0), v(0.0, 0.0, -2000.0), v(3000.0, 0.0, -2600.0), v(0.0, 700.0, -7000.0)] {
+        let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, at, 1)]);
+        let a = &think(&mut job(vec![entry(hung_low(1), 0)]), &rows)[0];
+        assert_eq!(a.memory.attitude, 0);
+        let c = a.helm.expect("it steers");
+        assert!(passes_over(c.heading, at, -123.5).abs() < 1.0, "the line meets it: {:?}", c.heading);
+        pitches.push(c.heading.y);
+    }
+    assert!((pitches[0] - 0.0309).abs() < 1e-3 && pitches[1] > 1.9 * pitches[0], "more when nearer: {pitches:?}");
+    // The two upper guns alone, seven and a half metres higher.
+    let mut left = hung_low(1);
+    left.mounts[0].works = false;
+    left.mounts[1].works = false;
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(0.0, 0.0, -4000.0), 1)]);
+    let c = think(&mut job(vec![entry(left, 0)]), &rows)[0].helm.expect("it steers");
+    assert!(passes_over(c.heading, v(0.0, 0.0, -4000.0), -116.0).abs() < 1.0, "the line of the guns it has left");
+}
+
+#[test]
+fn guns_that_turn_or_balance_about_the_middle_pitch_nothing() {
+    let at = v(0.0, 0.0, -4000.0);
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, at, 1)]);
+    let heading = |s: CapitalSpec| think(&mut job(vec![entry(s, 0)]), &rows)[0].helm.expect("it steers").heading;
+    let mut gimbals = hung_low(1);
+    let mut balanced = hung_low(1);
+    for (k, m) in gimbals.mounts.iter_mut().enumerate() {
+        m.cos_half = 3.0f32.to_radians().cos();
+        balanced.mounts[k].at.y = if k < 2 { 75.0 } else { -69.0 };
+    }
+    assert_eq!(heading(gimbals), v(0.0, 0.0, -1.0));
+    assert_eq!(heading(balanced), v(0.0, 0.0, -1.0));
+    // Nor does a ship on orders get a course at all.
+    let mut j = job(vec![entry(hung_low(1), 0)]);
+    j.entries[0].status.mode = MODE_HELD;
+    assert!(think(&mut j, &rows)[0].helm.is_none());
 }
 
 #[test]

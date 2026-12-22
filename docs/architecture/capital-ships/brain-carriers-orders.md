@@ -30,8 +30,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   **Far capitals:** a capital that is a low-attention tier row (§17.14) is steered live too. At its
   demotion `TierDirector` registers its drive as a tier type (`CapitalShip.tier_type`, its flight spec and nozzles) and marks
   the row helmed (`capital_tier_helm`); each tick, before the tier's step, its helm's command is worked out from the row's
-  pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row, instead of the
-  stand-ins' cruise law; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course
+  pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course
   (`test_capital_far_fleet`: about 0.9 us a tick a capital, 1 and 6 threads byte for byte).
 - **The brain.** It thinks in the AI job (`brain_step::think_capitals`, after the fighters' pass) on the job's frozen rows, at 5 Hz:
   each capital on its own beat (its age in flown ticks plus its place at joining, never the core's clock), once a tick at most. Its
@@ -59,13 +58,16 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
 - **Attitude** (`attitude.rs`). Each mount bears along those of 26 directions (faces, edges, corners of its frame) inside its cone
   whose line its own hull does not cross (worked out once against the hull's own surface volumes); the attitude is the
   direction to hold the target on that bears the most dps (mounts out of reach at a quarter), the held one kept within 10 %; of
-  near-equal ones (a flank and its mirror) the one the hull reaches soonest. The heading and top turn the hull's chosen axis
-  onto the target by the shortest turn; bow-on and stern-on leave the roll alone.
+  near-equal ones (a flank and its mirror) the one the hull reaches soonest. The hull's chosen axis turns onto the
+  target by the shortest way; bow-on and stern-on leave the roll alone.
+  **Aiming locked guns** (Q198). Bow-on, the heading lays the locked guns' line on the target, not the bow's
+  (`attitude::locked_height`, `over`): their height over the middle, weighed by damage, pitches the hull (the Avioki's, 123 m low, 1.7
+  degrees up at 4.2 km). Lines averaging within 40 m of the middle (every other hull's) change nothing.
   **Fighting bow-on** (Q197). A hull whose loadout says `fights_bow_on` (the Omega's; `data/capitals/loadouts.json`) keeps its bow
   straight at its target through approach and engage while a gun or beam locked dead ahead (a 0 degree arc, §22.7) still works,
   whatever bears more elsewhere. The helm trails a heading that swings round (it paces its turns to what it can stop), so the
   course leads a crossing target by just that angle (`capital_helm::trails_by`, at most 30 degrees). With the last of those gone it takes the attitude above (the Omega: its target on the aft
-  quarter). Orders, screening, launching and withdrawing do not read it, and a hull without it is steered as before.
+  quarter). Orders, screening, launching and withdrawing do not read it.
 - **Fighters' runs** (`capital_run.rs`, D12.10). A fighter whose attack target is a capital with a brain sets up `open_m` (3 km)
   off its skin along the direction its arcs cover least (beams weigh 3, anti-fighter guns 1.5, dual 1, the rest 0.5; plus a share
   for the way round and a seeded share per run, so a squadron spreads), re-planned every `replan_s`; runs in on a subsystem (a
@@ -84,10 +86,10 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
 - **Threads.** The brain on the job's frozen rows, its answers applied at the join; the helm on the main thread from the bodies'
   state: 1 and 6 threads keep every brain, helm and order and every ship's place byte for byte (`test_capital_brain_threads`, four
   Omegas across the seeded battle). The helm matches the recorded GDScript helm (`test_capital_helm_parity`, Q70's recording,
-  `tests/fixtures/parity/capital_helm.json`); the fighters' recordings are untouched (no capital there has a brain).
-- **Cost** (release library, debug Godot, four Omegas across the seeded battle's 110 rows): the brain 21 us a think, 1.8 us a tick
-  a capital at 5 Hz; the helm 0.8 us a capital a tick (packing included); Q70's budget is 8 us. The whole capital flight (rotors,
-  wind-down, packing, the native step) for 8 Omegas: median 97 us, 12 us a capital.
+  `tests/fixtures/parity/capital_helm.json`).
+- **Cost** (release library, four Omegas in the seeded battle): the brain 21 us a think, 1.8 us a tick
+  a capital at 5 Hz; the helm 0.8 us a capital a tick (packing included). The whole capital flight
+  for 8 Omegas: median 97 us, 12 us a capital.
 - **Console.** `capbrain [info|list|hold|free|withdraw|charge <name|none>]` on the `capital` command's focus; provider
   `capital_brain` (`info.md`).
 - **Tests.** Rust `capital_helm::tests`,
@@ -98,7 +100,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
 - **Scenario capitals** (for mission authors). A scenario's `capitals[]` entry starts on orders, held where it stands with its
   guns free (the line-up); `"helm": "free"` starts it under its brain instead, which fights it (`ScenarioWings.CAPITAL_HELMS`,
   `hold` or `free`). From a script, `set_course` gives a capital orders and `release_helm` hands it back.
-- **Known gaps.** A far capital's guns and beams fire nothing yet (T85); no Xill belly-on passes yet (no Xill hull); torpedo craft have
+- **Known gaps.** No Xill belly-on passes yet (no Xill hull); torpedo craft have
   no reactor runs (none fly); the fighters' abort counts a squadron's losses from its peak, not only those to a capital.
 
 ### §22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)
