@@ -79,6 +79,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_station_run.gd": 100,
     "integration/test_vortex_keep_out.gd": 99,
     "integration/test_ship_dock.gd": 97,
+    "integration/test_capital_gun_pair_threads.gd": 33,  # as measured on oscar
     "integration/test_bench.gd": 30,
     "integration/test_bench_battle.gd": 45,
     "integration/test_bench_arrivals.gd": 21,
@@ -149,6 +150,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_capital_far_fire_threads.gd": 22,
     "integration/test_free_flight_all_ships.gd": 22,
     "integration/test_mine_field_threads.gd": 21,
+    "integration/test_capital_gun_pairs.gd": 20,  # as measured on oscar
     "integration/test_blast_landing_parity.gd": 19,
     "integration/test_capital_far_fleet.gd": 19,
     "integration/test_centauri_minbari_craft.gd": 19,
