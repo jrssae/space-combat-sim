@@ -254,7 +254,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | in progress |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | in progress |
 | [T168](m10/T168.md) | A | Capital ships in free flight for the maintainer's play test: third person only, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | not started |
-| [T169](m10/T169.md) | A | Forward guns that cross at the target's range: a capital's guns fixed ahead turn slightly inward, from the nearest crossing its hull allows out to parallel | T31 | Opus | not started |
+| [T169](m10/T169.md) | A | Forward guns that cross at the target's range: the shots of a capital's guns and beams locked ahead turn inward, from the nearest crossing its hull allows out to parallel (Q196) | T31 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
