@@ -11,7 +11,7 @@ extends RefCounted
 ##
 ## Child order, which the rest relies on: the hull's collision shapes, `Hull` (its marks and doors inside it), the bay
 ## interiors, the hangar, `Targetable`, `Damageable`, the docking collars, the cradles (`cradles`: `CarrierDock`) and what
-## holds the doors open for them; then each rotor's pivot and body.
+## holds the doors open for them; then each rotor's pivot and body, and each turning gun pair's.
 
 
 ## Fills `ship` from `loaded` (its catalogue spec); false, with a warning, when its asset is missing or broken.
@@ -46,6 +46,7 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 		ship.surfaces.volume_sections[piece_name] = ship.sections.volume_sections(piece_name)
 		if piece_name != CapitalSections.HULL and pieces.has(piece_name):
 			_build_rotor(ship, piece_name, pieces[piece_name])
+	CapitalGunPair.add_to(ship)
 	return true
 
 

@@ -8,6 +8,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::solve;
+use crate::capital_gun_arcs as arcs;
 use crate::crossing_kernels::{self as cross_k, Crossing};
 use crate::intercept_kernels::Battery;
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows, Surface};
@@ -161,6 +162,10 @@ pub struct Mount {
     pub shots: i64,
     /// An interceptor's barrels in turn (M10-T13); a gun's is unused.
     pub battery: Battery,
+    /// A gun that turns through an arc to one side (`capital_gun_arcs`), its `axis` and `zero` the arc's own; none for the rest.
+    pub arc: Option<arcs::Arc>,
+    /// The body that moves with that gun, 0 for a gun that is part of its hull.
+    pub body: i64,
 }
 
 impl Mount {
@@ -212,6 +217,8 @@ impl Mount {
             pick_wait: 0,
             shots: 0,
             battery: Battery::row(spec.barrels as usize, barrel_m.max(0.0), spec.cycle_s),
+            arc: None,
+            body: 0,
         }
     }
 
@@ -321,8 +328,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
 ) {
     for i in 0..mounts.len() {
         note_taken(mounts, owner_of, i, scratch);
+        arcs::refresh(mounts, i);
         let m = &mut mounts[i];
         if m.spec.role == ROLE_PD {
+            if m.works && m.rate > 0.0 && world.owner_rows[owner_of[i] as usize] >= 0 {
+                arcs::idle(m, dt); // a battery on an arc turns to what it wants
+            }
             continue; // an interceptor: `capital_intercepts::Guards::step`
         }
         let o = owner_of[i] as usize;
@@ -352,8 +363,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         }
         end_stalled_burst(m, now_s);
         let Some(j) = (m.target != 0).then(|| (world.row_of)(m.target)).flatten() else {
+            arcs::idle(m, dt);
             continue;
         };
+        if let Some(arc) = m.arc.as_mut() {
+            arc.idle_s = 0.0;
+        }
         if m.spec.launcher {
             launch(m, i, world, r, &basis, pivot, j, now_s, shots);
         } else if let Some(c) = m.crossing {
@@ -409,24 +424,23 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     if capital {
         gun.range_m += rows.radii[j];
     }
-    let a = tk::aim(
-        &frame,
-        ship_velocity,
-        m.azimuth,
-        m.elevation,
-        m.min_elevation,
-        &gun,
-        aim_point(rows, j, m.aim_local),
-        target_velocity(world, j),
-        dt,
-    );
+    let a = match m.arc {
+        Some(arc) => arcs::aim(&arc, m, &frame, ship_velocity, &gun, aim_point(rows, j, m.aim_local), target_velocity(world, j), dt),
+        None => tk::aim(
+            &frame,
+            ship_velocity,
+            m.azimuth,
+            m.elevation,
+            m.min_elevation,
+            &gun,
+            aim_point(rows, j, m.aim_local),
+            target_velocity(world, j),
+            dt,
+        ),
+    };
     m.azimuth = a.azimuth;
     m.elevation = a.elevation;
-    let allowance = if capital {
-        (rows.radii[j] * CAPITAL_AIM_SHARE).max(CAPITAL_AIM_MIN_M)
-    } else {
-        rows.radii[j]
-    };
+    let allowance = aim_allowance(rows, j);
     let open = if m.fixed {
         fixed_gate(m, &a, &gun, world, j, pivot, ship_velocity, now_s)
     } else {
@@ -438,7 +452,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     let from = line_from(m, pivot, frame.up);
     // A fixed gun's bolt flies down its barrel's line, wherever its aim point lies.
     let to = if m.fixed { add(pivot, scale(a.axis, a.range_m as f32)) } else { a.lead_point };
-    if own_hull_blocks(world, owner, from, to) {
+    if own_hull_blocks(world, owner, m.body, from, to) {
         // Its own hull came between (the ship or the target turned): it looks for another point or target.
         tally.blocked += 1;
         m.target = 0;
@@ -458,7 +472,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
         // Each barrel its own lane of the hash, so two barrels never throw the same.
         let lane = m.id.wrapping_mul(8).wrapping_add(i64::from(barrel));
         let direction = tk::spread(a.axis, m.spec.spread_rad, lane, tick);
-        let (start, velocity) = tk::shot(
+        let (mut start, velocity) = tk::shot(
             pivot,
             a.axis,
             direction,
@@ -466,6 +480,9 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
             ship_velocity,
             m.spec.speed_mps,
         );
+        if m.arc.is_some() {
+            start = m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel); // as its model, turned and tilted, holds it
+        }
         shots.push(Shot {
             mount: i as u32,
             start,
@@ -696,6 +713,15 @@ pub(crate) fn target_velocity<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, 
     }
 }
 
+// How far off row `j`'s aim point a gun's line may pass and still fire, m.
+fn aim_allowance(rows: &Rows, j: usize) -> f64 {
+    if is_capital(rows, j) {
+        (rows.radii[j] * CAPITAL_AIM_SHARE).max(CAPITAL_AIM_MIN_M)
+    } else {
+        rows.radii[j]
+    }
+}
+
 /// Whether row `j` is a hull in play: active (not a tier row) and not a mine.
 pub fn live_hull(rows: &Rows, j: usize) -> bool {
     let flags = rows.flags[j];
@@ -714,9 +740,10 @@ pub(crate) fn line_from(m: &Mount, pivot: Vector3, up: Vector3) -> Vector3 {
     add(pivot, scale(up, lift as f32))
 }
 
-/// Whether the line from `from` to `to` enters one of the ship's own hulls (its hull and rotating sections) from outside.
-pub fn own_hull_blocks<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, from: Vector3, to: Vector3) -> bool {
-    owner.bodies.iter().any(|&b| {
+/// Whether the line from `from` to `to` enters one of the ship's own hulls (its hull, rotating sections and other turning guns)
+/// from outside. `gun` is the firing mount's own body (`Mount::body`): it turns with the line, so it is never in the way.
+pub fn own_hull_blocks<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, gun: i64, from: Vector3, to: Vector3) -> bool {
+    owner.bodies.iter().filter(|&&b| b != gun).any(|&b| {
         let Some(k) = (world.row_of)(b) else {
             return false;
         };
@@ -779,6 +806,10 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     let d = f64::from(length(rel));
     if d - rows.radii[j] > m.spec.reach_m() * reach {
         return false;
+    }
+    if let Some(arc) = &m.arc {
+        let frame = tk::frame(basis, Vector3::ZERO, Vector3::ZERO, m.axis, m.zero);
+        return d < 1e-6 || arc.bears(&frame, scale(rel, (1.0 / d) as f32), m.min_elevation, aim_allowance(rows, j) / d);
     }
     if m.crossing.is_some() {
         // The helm aims it, so its cone stands round the ship's middle line and a pair either side holds the same targets.
@@ -916,7 +947,7 @@ fn visible_point<F: Fn(i64) -> Option<usize>>(
     let line_free = m.fixed
         && m.crossing.is_none()
         && m.min_elevation >= std::f64::consts::FRAC_PI_2
-        && !own_hull_blocks(world, owner, from, add(from, scale(axis, m.spec.reach_m() as f32)));
+        && !own_hull_blocks(world, owner, m.body, from, add(from, scale(axis, m.spec.reach_m() as f32)));
     points.clear();
     points.extend(surface.volumes.iter().enumerate().map(|(k, v)| {
         let local = Vector3::new(v.centre[0] as f32, v.centre[1] as f32, v.centre[2] as f32);

@@ -224,11 +224,21 @@ func test_the_novas_four_pods_fire_two_pulses_a_second_each() -> void:
 	assert_eq(_guns().interceptors_of(nova).size(), 4, "its four pods")
 	var weapon: WeaponSpec = WeaponSpec.of_weapon(&"ea_pulse_medium")
 	var up: Vector3 = nova.global_basis.y
+	# From over and under the hull first: steeper than the 45 deg the pairs tilt from their brackets, so none can bear.
+	var steep: float = SimClock.now()
+	while SimClock.now() - steep < 2.0:
+		for s: float in [-1.0, 1.0]:
+			_bolt(nova.global_position + up * (900.0 * s) + nova.global_basis.x * 100.0, nova.global_position, 1200.0, Factions.EARTH_ALLIANCE,
+					main.ship.get_instance_id(), weapon)
+		await _fly(0.1)
+	assert_eq(_sum(_pulses(nova)), 0, "no pair points straight up from its bracket")
+	await _fly(1.0)
+	# Then from either side, a little over and under it.
 	var t0: float = SimClock.now()
 	var before: Dictionary = {}
 	while SimClock.now() - t0 < 6.0:
 		for s: float in [-1.0, 1.0]:
-			var from: Vector3 = nova.global_position + up * (900.0 * s) + nova.global_basis.x * 400.0
+			var from: Vector3 = nova.global_position + nova.global_basis.x * (900.0 * s) + up * (300.0 * s)
 			_bolt(from, nova.global_position, 1200.0, Factions.EARTH_ALLIANCE, main.ship.get_instance_id(), weapon)
 		await _fly(0.1)
 		if before.is_empty() and SimClock.now() - t0 >= 2.0:

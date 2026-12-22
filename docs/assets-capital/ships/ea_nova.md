@@ -23,11 +23,11 @@ marks, as the Omega's).
 | | |
 |---|---|
 | Length, span, height | 1 455, 275.4, 432.1 m |
-| Triangles (capital budget 100 000) | 96 065; the swivel pair's rig 1 654, the hangar pair's 2 512 |
+| Triangles (capital budget 100 000) | 77 809 without the turning pairs; the swivel pair's rig 1 654, the hangar pair's 2 512 |
 | Atlas | 4 096 px, 68 cm a texel, 60 % filled; color and glow maps BC7 |
 | Textures, high and low set | 67 and 27 MB by the manifest |
-| Collision shapes | 324 in ten sections (at most 60 a section); covered 0.999 at 1.5 m, within reach 1.0 at 9 m |
-| Build | about 19 minutes and 6 GB on the older development machine; its tests take about 14 minutes there |
+| Collision shapes | 252 in ten sections (at most 60 a section), 7 more on each swivel pair and 2 on each hangar pair; covered 1.0 at 1.5 m, within reach 1.0 at 9 m |
+| Build | about 19 minutes and 6 GB on the older development machine; its tests take about 12 minutes there |
 
 The source model maps `--right=-x --up=+z --aft=+y`. Outline against it: IoU **0.997** top, **0.995** side, **0.997** front. The hull
 is one piece with no flicker or bleed by its own test.
@@ -60,17 +60,16 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
 | Weapon | Mounts | Where | Swing |
 |---|---|---|---|
 | `ea_pulse_cannon_fixed` | `pulse_bow`, `pulse_wing`, `pulse_fore_top`, `pulse_fore_low`, `_r` and `_l` | the command block's flanks (muzzles 45 m past the bow), the wing blocks, the fore brackets | none: straight ahead, the shots crossing |
-| `ea_pulse_cannon_swivel` | `pulse_hangar_r`, `_l` | the hangar block's flanks, just ahead of the middle | turret: the half sphere over the block's flank |
-| `ea_pulse_cannon_swivel` | `pulse_aft_top`, `pulse_aft_low`, `_r` and `_l` | the aft brackets; at rest they face astern | turret: the half sphere over the bracket's plate |
-| `ea_interceptor_pod` | `interceptor_mid_top`, `interceptor_mid_low`, `_r` and `_l` | the mid brackets; at rest they face ahead | interceptor |
+| `ea_pulse_cannon_swivel` | `pulse_hangar_r`, `_l` | the hangar block's flanks, just ahead of the middle | turns level, 180 degrees outboard |
+| `ea_pulse_cannon_swivel` | `pulse_aft_top`, `pulse_aft_low`, `_r` and `_l` | the aft brackets; at rest they face astern | 180 degrees outboard, 0 to 45 of tilt |
+| `ea_interceptor_pod` | `interceptor_mid_top`, `interceptor_mid_low`, `_r` and `_l` | the mid brackets; at rest they face ahead | 180 degrees outboard, 0 to 45 of tilt |
 
 - **The fixed pairs** turn their shots side to side to cross at the target's range (`docs/architecture/capital-ships/weapons.md`
-  §22.7, "Locked ahead"), no nearer than 1 636 m ahead of the ship's middle, 940 m past the bow (3.3 to
+  §22.7, "Locked ahead"), no nearer than 1 602 m ahead of the body's origin, 940 m past the bow (3.3 to
   4.8 degrees in): there the lower fore brackets' shots, thrown 1.5 degrees wide, just clear the hull.
-- **Turning pairs, for now:** the game has no capital gun that turns yet. Each swivel and hangar mount carries the turning model it
-  needs (`rig`, `rig_up`) and its limits (`arc`: side, 0 to 180 degrees, rest, tilt, neighbor), which the game does not read yet. Until
-  it does, the hull also draws each pair at rest, with collision, and the mounts fire as turrets over the half sphere about the base's
-  normal (`src/capital/capital_gun_mounts.gd`). When the turning guns come, the pairs at rest come off the hull.
+- **The turning pairs** follow their mounts' `arc` in play (`docs/architecture/capital-ships/turning-guns.md` §22.17): the hull has only
+  their bases and frames, and each pair is a model of its own with a moving body, collision and picture. An interceptor pair cannot meet
+  a shot that comes in steeper than its 45 degrees of tilt. The hull's far mesh does not have them.
 - `seats[]`: one on each pair. `engines[]`: the four bells, a quarter of the thrust each. `lights[]`: the bay's light, the
   navigation lights on the flanks, roof, keel, bow, stern, masts and boom, and the name's two floods. `bays[]`: the launch bay facing the bow, `craft` `starfury_ally`, `capacity` 24 (Q71, Q73).
   `jump_point`: none of its own; it uses gates and other ships' points (Q171).

@@ -32,7 +32,8 @@ paths, tables and exemptions in a thin script (the Omega's `tools/refview/omega_
 6. Skin by the surface rules (section 6).
 7. Harness green, every negative control failing (section 7).
 8. Every gate, every round, from round 1 (section 8), the turrets-on-seats test among them: every turret on a seat of the
-   model's own guns, none on a marking, none doubled; and every moving part keeps all its geometry.
+   model's own guns, none on a marking, none doubled; every moving part keeps all its geometry; and guns that turn have their
+   arc, their model and their clearances (section 5, "Guns that turn").
 9. Builder stops before committing; independent review; one sheet to the maintainer (section 9).
 10. Final flicker pass on every LOD, fixed to 0 (section 10).
 11. Add the ship to free flight and fly it there (section 11).
@@ -234,6 +235,11 @@ at the target's range (`docs/architecture/capital-ships/weapons.md` §22.7, "Loc
 
 A build stops when such a mount does not opt in. A gun that lays itself within a small swing (the Hyperion's 3 deg) goes in
 `crossing.EXEMPT` with its reason.
+
+### Guns that turn
+
+A pair that turns on its base or swings on a hinge is data on its mount (`rig`, `rig_up`, `arc`); no code names a hull. The steps,
+the clearances to sweep and the tests are in `docs/architecture/capital-ships/turning-guns.md`, "Add one to a hull".
 
 ## 6. Surface rules
 

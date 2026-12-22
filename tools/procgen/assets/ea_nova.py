@@ -46,6 +46,7 @@ GENERATOR_VERSION = 2
 SHIP_CLASS = "capital"
 LENGTH_M = hull.LENGTH_M
 ATLAS_PX = 4096
+PAIR_PIECE = "pair"  # the collision piece of a turning pair's model: what its mount's body is made of in the game
 FINE_MAPS = ("albedo", "emissive")  # the maps imported with the better compression, twice the size
 
 # Blast energies (docs/assets-capital.md, "Sections, mounts and blasts": 5e6 J a point of D0; a capital's rows).
@@ -98,7 +99,7 @@ def spec(lightness: str = DEFAULT_LIGHTNESS) -> cap.CapitalSpec:
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
         notes=("the renegades' red X marks are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
-               "the swivel and hangar pairs' turning parts are the models their mounts' `rig` names; until the game turns them, the hull also draws each pair at rest"),
+               "the swivel and hangar pairs' turning parts are the models their mounts' `rig` names; the hull holds only their bases and frames"),
         markings=(*marks.flood_pools(), *hull.markings(trim_paints(), retro_lamp(), (glow, core), (blue, halo))),
     )  # fmt: skip
 
@@ -137,7 +138,8 @@ def _build_pair(ctx: BuildContext, rig: kit.Rig) -> AssetOutputs:
     lo, hi = whole.bounds()
     size = {"height": round(float(hi[1] - lo[1]), 3), "span": round(float(hi[0] - lo[0]), 3), "depth": round(float(hi[2] - lo[2]), 3)}
     manifest = build_manifest(asset_id=rig.asset_id, generator_version=rig.version, seed=ctx.seed, aabb_min=lo, aabb_max=hi, centroid_offset=(0.0, 0.0, 0.0),
-                              files={"obj": f"{rig.asset_id}.obj", "mesh": section["file"]}, extra={"dimensions_m": size, "mesh": section, "turret": rig.entry(section)})  # fmt: skip
+                              files={"obj": f"{rig.asset_id}.obj", "mesh": section["file"]}, extra={"dimensions_m": size, "mesh": section, "turret": rig.entry(section),
+                                     "collision": col.section({PAIR_PIECE: guns.pair_shapes(rig.asset_id)})})  # fmt: skip
     return AssetOutputs(rig.asset_id, out_dir, manifest, (*files, *paths, write_manifest(out_dir, manifest)), ())
 
 

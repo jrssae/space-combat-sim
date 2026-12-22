@@ -9,6 +9,7 @@
 // Engine-free (test_sim_core reads this file): rows in, plain numbers out, no statics.
 use godot::builtin::{Basis, Vector3};
 
+use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{self as ck, GunWorld, Mount, Owner, ROLE_PD, Scratch, Tally, is_capital};
 use crate::rows::{Rows, seen_ix};
 use crate::surface::{from_body, into_body, sweep};
@@ -188,6 +189,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             continue;
         }
         ck::note_taken(mounts, owner_of, i, scratch);
+        arcs::refresh(mounts, i);
         let m = &mut mounts[i];
         let o = owner_of[i] as usize;
         let (Some(owner), Some(Some(from_s))) = (owners.get(o), far.due.get(o).copied()) else {
@@ -260,7 +262,7 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
     let from = ck::line_from(m, pivot, normalized(xform(&basis, m.axis)));
     let own_hull = || match &crossing {
         Some((_, _, (_, blocked))) => *blocked,
-        None => ck::own_hull_blocks(world, owner, from, aim),
+        None => ck::own_hull_blocks(world, owner, m.body, from, aim),
     };
     if !m.spec.launcher && in_reach && on_line && own_hull() {
         tally.blocked += 1;
@@ -280,7 +282,17 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
             side: normalized(xform(&basis, cross(m.axis, m.zero))),
         };
         let gun = m.spec.gun();
-        let laid = tk::aim(&frame, rows.velocities[r], m.azimuth, m.elevation, m.min_elevation, &gun, aim, ck::target_velocity(world, j), LAY_S);
+        let laid = match m.arc {
+            Some(arc) => {
+                let (azimuth, elevation, floor) = (m.azimuth, m.elevation, m.min_elevation);
+                let (turn, lift) = (gun.traverse_rad_s * LAY_S, gun.elevation_rad_s * LAY_S);
+                tk::aim_by(&frame, rows.velocities[r], &gun, aim, ck::target_velocity(world, j), |want_az, want_el| {
+                    let (az, el) = arc.lay(azimuth, elevation, want_az, want_el, floor, turn, lift);
+                    (az, el, true)
+                })
+            }
+            None => tk::aim(&frame, rows.velocities[r], m.azimuth, m.elevation, m.min_elevation, &gun, aim, ck::target_velocity(world, j), LAY_S),
+        };
         m.azimuth = laid.azimuth;
         m.elevation = laid.elevation;
     }

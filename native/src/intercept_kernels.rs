@@ -209,6 +209,11 @@ impl Battery {
         Self::with(Vector3::ZERO, &muzzles[..n], interval_s * n as f64)
     }
 
+    /// Where barrel `barrel` (counted round) leaves its shot, World, with the battery in `f` at these angles.
+    pub fn muzzle_at(&self, f: &tk::Frame, azimuth: f64, elevation: f64, barrel: u32) -> Vector3 {
+        muzzle_point(f, azimuth, elevation, self.trunnion, self.muzzles[barrel as usize % self.count])
+    }
+
     /// Barrels at `muzzles` (at most `MAX_BARRELS`; none gives one at the trunnion), every one ready.
     pub fn with(trunnion: Vector3, muzzles: &[Vector3], recharge_s: f64) -> Self {
         let mut at = [Vector3::ZERO; MAX_BARRELS];

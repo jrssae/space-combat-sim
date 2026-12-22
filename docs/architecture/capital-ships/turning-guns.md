@@ -1,0 +1,50 @@
+# Architecture: Factions and capital ships, guns that turn through an arc
+
+Part of [22. Factions and capital ships](../capital-ships.md). The mounts, picks and fire these share with every other capital gun are
+in [Weapons](weapons.md) §22.7, the interceptors in §22.8.
+
+### §22.17 Guns that turn through an arc
+
+```
+native/src/capital_gun_arcs.rs      the arc's limits, the lay inside it, the neighbor rule, the way back to rest; engine-free, under
+                                    test_sim_core's guard; Rust tests in capital_gun_arcs/tests.rs
+native/src/capital_gun_rows.rs      + set_mount_arc, set_mount_barrels, set_mount_body; arc_poses, the angles the models show
+src/capital/capital_gun_arcs.gd     CapitalGunArcs: a hardpoint's `arc` read into the rows' frame, and joined to the rows
+src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model that turns, its body and hit surface, posed from the rows
+```
+
+- **The data.** A mount stands on a base or a hinge and turns to one side of its ship when its hardpoint has `rig` (the asset that
+  moves), `rig_up` (its turning axis) and `arc`: `from_deg` to `to_deg`, from dead ahead round to the side away from the ship;
+  `rest_deg`; `tilt_deg`, the least and most it lifts from the plane it turns in, never toward its base (a hinge has 0 and 0 and
+  takes only what its level line meets); and `neighbor`. A gun or an interceptor may have one. A mount without an `arc` runs none
+  of this and behaves as before. No code names a hull.
+- **The neighbor rule.** `neighbor` names the pair beside it (`name`) and the rule the two share: only one of them at a time turns
+  past abeam toward the other, which keeps `keep_off_deg` off its own way back; within `near_deg` of that way a pair is raised
+  `near_tilt_deg` or more. The lay holds each pose to it every tick (`refresh`, `lay`), not only the picks; a pair waits beside the
+  limit until the other has left.
+- **Aim and fire.** It picks only what its arc reaches (`bears`), slews at its weapon's rates, and fires from its own model's muzzles
+  once its barrels point at the lead. A battery turns to its next shot shortly before it may fire. With nothing to aim at for 2 s a
+  pair goes back to rest, where it is clear of its neighbor. The aiming runs in `ScsCapitalGuns.step`, in mount order, with nothing
+  allocated: 1 and 6 threads give the same poses and shots.
+- **The model.** `CapitalAssembly` adds a `CapitalGunPair` for each: a body whose shapes are the `pair` piece in the rig manifest's
+  `collision`, a hit surface of its own (hits are its section's), and the picture. `CapitalGuns` hands it the rows' angles after each step.
+  It never blocks its own mount's line of fire (`Mount::body`), but blocks the others'. When the hull breaks up it goes with its
+  section's chunk. The hull's far mesh does not have the pairs.
+- **Far and the brain.** The far tier's rolls (§22.14) take the same arc and neighbor rule. The brain weighs such a mount by a cone round
+  the arc's middle, an approximation.
+- **The Nova** (`tools/procgen/parts/ea_nova_guns.py`): 4 aft swivel pairs and 4 interceptor pairs, 180 degrees outboard and 0 to 45
+  of tilt, and 2 hangar pairs, 180 degrees and level. An interceptor pair cannot meet a shot coming in steeper than its tilt.
+- **Tests.** Rust `capital_gun_arcs::tests`; GUT `test_capital_gun_pairs` (arc, tilt, neighbor, body, fire, wreck),
+  `test_capital_gun_pair_threads` (two Novas, 1 against 6 threads, the cost), `test_capital_gun_mounts`, `test_capital_interceptors`;
+  Python `test_ea_nova` (the arcs, the shapes, no pose reaching a crossing line).
+
+#### Add one to a hull
+
+1. Sweep the gun first: every pose of its arc clear of the hull and of its own base, and two pairs that can reach each other kept
+   apart by a `neighbor` rule. Move the pin or shorten the tail until it is, then show the maintainer the poses.
+2. Put on the hull only what stands still (the base, the frame). Build what moves as an asset of its own: a turret rig with a yaw and
+   a pitch node, its trunnion and its muzzles, and a `pair` piece in its manifest's `collision` with the shapes of what tilts.
+3. Give the mount its `rig`, `rig_up` and `arc`; each pair of a neighbor rule names the other.
+4. In the hull's build test: the shapes cover the gun and little else, and no pose reaches a line of the guns locked ahead (§22.7),
+   since the crossing sweep sees no turning pair.
+5. In the game, extend `test_capital_gun_pairs` when the hull has a kind of pair the Nova does not.

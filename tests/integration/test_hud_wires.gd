@@ -230,6 +230,8 @@ func test_every_capital_and_the_station_draw_their_rotating_sections_from_far_me
 			elif piece.far_node != null:
 				assert_true(meshes.has(piece.far_node.mesh), "%s: its %s's far mesh is drawn" % [type, piece.name])
 		for rotor: CapitalRotor in cap.rotors:
+			if rotor is CapitalGunPair:
+				continue  # a gun on the hull, its picture no piece of the ship's own mesh
 			rotors += 1
 			var turning: Array[Node] = rotor.visual_pivot.find_children("*", "RenderPiece", true, false)
 			assert_eq(turning.size(), 1, "%s: the rotor's picture" % type)

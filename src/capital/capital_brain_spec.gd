@@ -85,9 +85,9 @@ static func mounts(ship: CapitalShip) -> Dictionary:
 		var p: PackedFloat64Array = m["packed"]
 		var kind: int = MOUNT_LAUNCHER if p[0] > 0.5 else (MOUNT_FIXED if bool(m["on_axis"]) else MOUNT_TURRET)
 		var dps: float = p[2] * p[3] * p[4] / maxf(p[6], 0.01)
-		_add(names, packed, m["name"], m["position"], m["axis"], m["half_deg"], dps, p[8], kind, int(p[1]), ship)
+		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), dps, p[8], kind, int(p[1]), ship)
 	for m: Dictionary in CapitalGunMounts.interceptors_of(hardpoints, ship.type_id):
-		_add(names, packed, m["name"], m["position"], m["axis"], m["half_deg"], 0.0, 0.0, MOUNT_PD, ROLE_PD, ship)
+		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), 0.0, 0.0, MOUNT_PD, ROLE_PD, ship)
 	for m: Dictionary in BeamMounts.of_hardpoints(hardpoints, ship.type_id):
 		var b: PackedFloat64Array = m["packed"]
 		var cycle: float = maxf(b[4], 0.01)

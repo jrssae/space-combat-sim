@@ -9,12 +9,14 @@ use std::collections::{HashMap, HashSet};
 
 use godot::builtin::Vector3;
 
+use crate::brain_maths::solve;
+use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, live_hull, own_hull_blocks};
 use crate::intercept_kernels::{self as ik, Incoming, KIND_MISSILE, PulseBook, PulseHit, PulseScratch};
 use crate::rows::{Bolts, Rows};
 use crate::sweep_cells::CellGrid;
 use crate::turret_kernels as tk;
-use crate::v3::{dist_sq, length};
+use crate::v3::{add, dist_sq, length, scale};
 
 /// What a shot down was, for the counters: a plain bolt, a heavy bolt (toughness 2 or more), a missile, a torpedo.
 pub const SHOT_BOLT: u8 = 0;
@@ -242,7 +244,9 @@ impl Guards {
         self.taken.clear();
         self.taken.resize(bolts.ids.len(), 0);
         let rows = world.rows;
-        for (i, m) in mounts.iter_mut().enumerate() {
+        for i in 0..mounts.len() {
+            arcs::refresh(mounts, i);
+            let m = &mut mounts[i];
             if m.spec.role != ROLE_PD || !m.works || m.rate <= 0.0 {
                 continue;
             }
@@ -286,10 +290,28 @@ impl Guards {
                     }
                 }
             }
-            if now_s + 1e-6 < m.ready_at || !m.battery.barrel_ready(now_s) || self.incoming.is_empty() {
+            let ready = now_s + 1e-6 >= m.ready_at && m.battery.barrel_ready(now_s);
+            // A battery on an arc has to turn to its shot first, so it starts a little before it can fire.
+            let turning = m.arc.is_some() && now_s + arcs::AIM_AHEAD_S >= m.ready_at;
+            if !(ready || turning) || self.incoming.is_empty() {
                 continue;
             }
             let gun = m.spec.gun();
+            let velocity = rows.velocities[r];
+            // The angles that lead shot `p` from the pivot.
+            let (pivot, axes) = (frame.pivot, tk::Frame { ..frame });
+            let lead_pose = |p: usize| {
+                let ahead = add(bolts.positions[p], scale(bolts.velocities[p], delta as f32));
+                let lead = solve(pivot, velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s);
+                lead.ok.then(|| tk::angles_of(&axes, lead.aim_dir))
+            };
+            if let Some(arc) = m.arc {
+                let floor = m.min_elevation;
+                self.incoming.retain(|c| {
+                    lead_pose(c.bolt as usize).is_some_and(|(azimuth, elevation)| arc.reaches(azimuth, elevation, floor, arcs::LAID_RAD))
+                });
+            }
+            let body = m.body;
             let mut at = ik::BatteryAt {
                 frame,
                 min_elevation: m.min_elevation,
@@ -297,28 +319,37 @@ impl Guards {
                 elevation: m.elevation,
                 battery: &mut m.battery,
                 gun: &gun,
-                velocity: rows.velocities[r],
+                velocity,
                 lane: m.id.wrapping_mul(1 << 20).wrapping_add(m.shots),
             };
-            let fired = ik::fire_battery(
-                &mut at,
+            let picked = ik::pick_battery(
+                &at,
                 bolts,
                 &self.incoming,
-                &mut self.book.cover,
-                &mut self.taken,
+                &self.book.cover,
+                &self.taken,
                 |c| u8::from(!own(c)),
-                |from, to| !own_hull_blocks(world, owner, from, to),
+                |from, to| !own_hull_blocks(world, owner, body, from, to),
                 now_s,
                 delta,
-                tick,
             );
-            let Some(f) = fired else {
+            let Some(p) = picked.map(|c| c.bolt as usize) else {
                 continue;
             };
+            if let Some(arc) = m.arc.as_mut() {
+                arc.want = lead_pose(p);
+                let laid = arc.want.is_some_and(|w| arcs::between(w, (at.azimuth, at.elevation)) <= arcs::LAID_RAD);
+                if !(ready && laid) {
+                    continue;
+                }
+            }
+            let f = ik::fire_battery_at(&mut at, bolts, p, &mut self.book.cover, &mut self.taken, now_s, delta, tick);
             m.ready_at = now_s + m.spec.cycle_s / m.rate;
             m.shots += 1;
-            m.azimuth = f.azimuth;
-            m.elevation = f.elevation;
+            if m.arc.is_none_or(|arc| arc.allows(f.azimuth, f.elevation, m.min_elevation)) {
+                m.azimuth = f.azimuth;
+                m.elevation = f.elevation;
+            }
             self.tally.pulses += 1;
             out.push(PulseShot {
                 mount: i as u32,

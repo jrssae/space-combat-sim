@@ -785,6 +785,10 @@ Read [22.15 Far meshes for capitals (T89)](architecture/capital-ships/brain-carr
 
 Read [22.16 Orders for an allied capital (T77, Q74, Q100, Q101)](architecture/capital-ships/brain-carriers-orders.md) — section 22.16.
 
+### 22.17 Guns that turn through an arc
+
+Read [22.17 Guns that turn through an arc](architecture/capital-ships/turning-guns.md) — section 22.17.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

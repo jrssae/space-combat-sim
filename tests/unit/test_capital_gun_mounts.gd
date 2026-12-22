@@ -112,9 +112,11 @@ func test_the_novas_eight_fixed_pulse_cannons_fire_ahead_and_six_swivel() -> voi
 		if m["weapon"] == "ea_pulse_cannon_swivel":
 			swivels.append(str(m["name"]))
 			assert_false(m["on_axis"], "a turret")
-			assert_eq(m["half_deg"], 90.0, "the half sphere over its base")
-			var axis: Vector3 = m["axis"]
-			assert_almost_eq(absf(axis.x if String(m["name"]).begins_with("pulse_hangar") else axis.y), 1.0, 1e-5, "its base faces out from the hull")
+			var arc: Dictionary = m["arc"]
+			assert_almost_eq(absf((m["axis"] as Vector3).y), 1.0, 1e-5, "it turns round an upright axis")
+			assert_almost_eq((m["zero"] as Vector3).x, signf((m["position"] as Vector3).x), 1e-5, "its arc's middle abeam, away from the ship")
+			assert_eq(arc["half_deg"], 90.0, "from dead ahead to dead astern")
+			assert_eq(arc["max_elevation_deg"], 0.0 if String(m["name"]).begins_with("pulse_hangar") else 45.0, "the hinged pairs stay level")
 			assert_gt(float(m["barrel_m"]), 90.0, "its bolts leave from the muzzles, about 97 m from the turning axis")
 			assert_eq((m["packed"] as PackedFloat64Array)[2], 0.75 * WeaponSpec.of_weapon(&"ea_pulse_cannon_fixed").damage, "75 % power")
 			continue

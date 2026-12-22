@@ -1,0 +1,182 @@
+class_name CapitalGunPair
+extends CapitalRotor
+## A pair of guns that turns on a capital's hull (`CapitalGunArcs`): the model its mount names (`rig`), drawn and solid where the
+## native rows aim it. Built like a rotating section, with a body and a hit surface of its own whose hits are the capital's, but
+## posed by `aim` each tick instead of spinning. Its body's frame stands on the tilting pin with the ship's own axes while the pair
+## is at rest, so a hit on it is placed on the ship as it was built; its shapes are the model's `collision` (the tilting frame).
+
+## The piece of the model's `collision` that holds the pair's shapes.
+const SHAPES_PIECE: String = "pair"
+## Its picture draws until its length spans no more than this, rad: past the hull's far mesh, which has no such pair.
+const SEEN_RAD: float = 0.005
+
+## The hardpoint it stands on, and that hardpoint's section.
+var mount: String = ""
+var section: String = ""
+## Where the rows aim it, azimuth and elevation (rad) in its arc's frame, and the azimuth it rests at.
+var aimed: Vector2 = Vector2.ZERO
+var rest: float = 0.0
+
+var _at: Vector3 = Vector3.ZERO
+var _up: Vector3 = Vector3.UP
+var _zero: Vector3 = Vector3.FORWARD
+var _trunnion: Vector3 = Vector3.ZERO
+var _unrest: Basis = Basis.IDENTITY
+# Its pose this tick, the one before (the picture moves between them) and the one last drawn.
+var _now: Vector2 = Vector2.ZERO
+var _was: Vector2 = Vector2.ZERO
+var _drawn: Vector2 = Vector2.INF
+var _pitch: Node3D = null
+var _volumes: int = 0
+
+
+## Every turning pair of `ship`'s hardpoints whose model is generated, added to it at rest.
+static func add_to(ship: CapitalShip) -> void:
+	for raw: Variant in ship.hardpoints().get("weapons", []):
+		if not raw is Dictionary or not CapitalGunArcs.has_arc(raw as Dictionary):
+			continue
+		var entry: Dictionary = raw
+		var rig: Dictionary = TurretRig.entry_of(str(entry.get("rig", "")))
+		var solid: Dictionary = CollisionPieces.for_asset(str(entry.get("rig", ""))).piece(SHAPES_PIECE)
+		if rig.is_empty() or solid.is_empty():
+			push_warning("CapitalGunPair: %s's model %s is not generated; run scripts/gen_assets.sh, then import" % [
+					entry.get("name", ""), entry.get("rig", "")])
+			continue
+		var pair: CapitalGunPair = _of(ship, entry, rig, solid)
+		ship.surfaces.volume_sections[pair.piece_name] = pair._sections()
+		ship.add_child(pair.visual_pivot)
+		ship.add_child(pair)
+		ship.rotors.append(pair)
+		ship.gun_pairs.append(pair)
+
+
+## Hands each of `ship`'s pairs its angles from `poses` (the rows' `arc_poses`), `names` the mounts they are for, in order.
+static func aim_all(ship: CapitalShip, names: PackedStringArray, poses: PackedFloat64Array) -> void:
+	for pair: CapitalGunPair in ship.gun_pairs:
+		var k: int = 2 * names.find(pair.mount)
+		if k >= 0 and k + 1 < poses.size():
+			pair.aimed = Vector2(poses[k], poses[k + 1])
+
+
+## Its model's tilting frame on the ship at `turn` (azimuth, elevation): its muzzles and collision are given in it.
+func tilted(turn: Vector2) -> Transform3D:
+	var yaw: Basis = CapitalGunArcs.turned(_up, _zero, turn.x)
+	return Transform3D(yaw * Basis(Vector3.RIGHT, turn.y), _at + yaw * _trunnion)
+
+
+## Where its body stands on the ship at `turn`: the tilting frame, its axes the ship's at rest.
+func held(turn: Vector2) -> Transform3D:
+	return tilted(turn) * Transform3D(_unrest, Vector3.ZERO)
+
+
+func pose_for(hull_xform: Transform3D, _turn: float) -> Transform3D:
+	return hull_xform * held(_now)
+
+
+func step(delta: float) -> void:
+	_was = _now
+	_now = aimed
+	super.step(delta)
+
+
+func draw_turn(fraction: float) -> void:
+	var turn: Vector2 = _was.lerp(_now, fraction)
+	if turn == _drawn:
+		return
+	_drawn = turn
+	visual_pivot.transform = Transform3D(CapitalGunArcs.turned(_up, _zero, turn.x), _at)
+	_pitch.rotation = Vector3(turn.y, 0.0, 0.0)
+
+
+## What rides on its section's chunk when the ship breaks up: `{shapes, meshes}` as it stands now, the shapes as
+## `CapitalSections.shapes_of` gives them and each mesh with its `transform`, in the ship's frame.
+func remains() -> Dictionary:
+	var stands: Transform3D = held(_now)
+	var shapes: Array[Dictionary] = []
+	var meshes: Array[Dictionary] = []
+	for node: Node in get_children():
+		if node is CollisionShape3D:
+			var shape: CollisionShape3D = node
+			shapes.append({"name": "%s_%s" % [mount, shape.name], "shape": shape.shape, "transform": stands * shape.transform})
+	draw_turn(1.0)
+	for part: MeshInstance3D in visual_pivot.find_children("*", "MeshInstance3D", true, false):
+		var at: Transform3D = part.transform
+		var parent: Node3D = part.get_parent() as Node3D
+		while parent != visual_pivot:
+			at = parent.transform * at
+			parent = parent.get_parent() as Node3D
+		meshes.append({"mesh": part.mesh, "transform": visual_pivot.transform * at})
+	return {"shapes": shapes, "meshes": meshes}
+
+
+static func _of(ship: CapitalShip, entry: Dictionary, rig: Dictionary, solid: Dictionary) -> CapitalGunPair:
+	var turning: Dictionary = CapitalGunArcs.of_entry(entry)
+	var pair := CapitalGunPair.new()
+	pair.mount = str(entry["name"])
+	pair.section = str(entry.get("section", ""))
+	pair._at = CapitalGunArcs.vec3(entry.get("position"), Vector3.ZERO)
+	pair._up = turning["axis"]
+	pair._zero = turning["zero"]
+	pair._trunnion = CapitalGunArcs.vec3(rig.get("trunnion"), Vector3.ZERO)
+	pair.rest = deg_to_rad((turning["arc"] as Dictionary)["rest_deg"])
+	var rest_yaw: Basis = CapitalGunArcs.turned(pair._up, pair._zero, pair.rest)
+	pair._unrest = rest_yaw.inverse()
+	pair.aimed = Vector2(pair.rest, 0.0)
+	pair._now = pair.aimed
+	pair._was = pair.aimed
+	var place: Vector3 = pair._at + rest_yaw * pair._trunnion
+	var turned := Transform3D(rest_yaw, Vector3.ZERO)
+	var shapes: Array[Dictionary] = []
+	for shape: Dictionary in solid["shapes"]:
+		shapes.append(_turned_shape(shape, turned))
+	var volumes: Array[HitShape] = []
+	for volume: HitShape in solid["hit_volumes"]:
+		var copy: HitShape = volume.scaled(1.0)
+		copy.transform = turned * volume.transform
+		volumes.append(copy)
+	pair.setup(ship, "pair_%s" % pair.mount, {"pivot": [place.x, place.y, place.z]}, shapes, volumes)
+	pair._volumes = volumes.size()
+	pair._build_picture(rig, str(entry["rig"]))
+	return pair
+
+
+# A shape of the model's tilting frame in the body's: a hull's points themselves, as the core packs those, else its transform.
+static func _turned_shape(shape: Dictionary, turned: Transform3D) -> Dictionary:
+	var out: Dictionary = shape.duplicate()
+	if shape["shape"] is ConvexPolygonShape3D:
+		var hull_shape := ConvexPolygonShape3D.new()
+		hull_shape.points = turned * (shape["shape"] as ConvexPolygonShape3D).points
+		out["shape"] = hull_shape
+	else:
+		out["transform"] = turned * (shape["transform"] as Transform3D)
+	return out
+
+
+# The model's cuts: what turns only on the pivot, what tilts too on the pin.
+func _build_picture(rig: Dictionary, rig_id: String) -> void:
+	visual_pivot = Node3D.new()
+	visual_pivot.name = "%sPivot" % piece_name.to_pascal_case()
+	visual_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # posed each frame, not each tick
+	_pitch = Node3D.new()
+	_pitch.name = "Pitch"
+	_pitch.position = _trunnion
+	visual_pivot.add_child(_pitch)
+	var seen_m: float = float(rig.get("barrel_m", 0.0)) / SEEN_RAD
+	for node: Dictionary in rig["rig"]:
+		var mesh: Mesh = MeshAssets.section_mesh(ShipSpec.ASSET_ROOT.path_join(rig_id), rig.get("mesh", {}), str(node.get("file", "")))
+		if mesh == null:
+			continue
+		var part := MeshInstance3D.new()
+		part.name = str(node["name"]).to_pascal_case()
+		part.mesh = mesh
+		part.visibility_range_end = seen_m
+		(_pitch if str(node["name"]) == TurretRig.PITCH else visual_pivot).add_child(part)
+	draw_turn(1.0)
+
+
+# Its mount's section, once for each of its volumes.
+func _sections() -> PackedStringArray:
+	var out := PackedStringArray()
+	out.resize(_volumes)
+	out.fill(section)
+	return out

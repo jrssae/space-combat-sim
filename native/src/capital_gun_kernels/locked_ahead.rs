@@ -70,7 +70,7 @@ pub(crate) fn crossing_open<F: Fn(i64) -> Option<usize>>(
     let blocked = meets
         && barrels.clone().any(|k| {
             let (from, way) = line(k);
-            own_hull_blocks(world, owner, from, add(from, scale(way, gun.range_m as f32)))
+            own_hull_blocks(world, owner, m.body, from, add(from, scale(way, gun.range_m as f32)))
         });
     (meets, blocked)
 }
@@ -141,12 +141,12 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
 // is judged by the lines it would fire for a target there.
 pub(super) fn hidden<F: Fn(i64) -> Option<usize>>(m: &Mount, world: &GunWorld<'_, F>, owner: &Owner, basis: &Basis, from: Vector3, at: Vector3) -> bool {
     let Some(c) = &m.crossing else {
-        return own_hull_blocks(world, owner, from, at);
+        return own_hull_blocks(world, owner, m.body, from, at);
     };
     let origin = sub(from, xform(basis, m.tip()));
     let range_m = c.range_m(basis, origin, at);
     (0..m.spec.barrels.max(1)).any(|k| {
         let (start, way) = m.crossing_line(c, basis, origin, Some(range_m), k);
-        own_hull_blocks(world, owner, start, add(start, scale(way, m.spec.reach_m() as f32)))
+        own_hull_blocks(world, owner, m.body, start, add(start, scale(way, m.spec.reach_m() as f32)))
     })
 }

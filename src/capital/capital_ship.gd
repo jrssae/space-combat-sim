@@ -59,7 +59,9 @@ var civilian: bool = false  # a liner: shown as a civilian, takes no orders, fli
 var sections: CapitalSections = null
 var layout: ThrusterLayout = null
 var flight_spec: ShipSpec = null
+## Its bodies that move on the hull: the rotating sections, then its turning guns (`gun_pairs`, the same nodes).
 var rotors: Array[CapitalRotor] = []
+var gun_pairs: Array[CapitalGunPair] = []
 var hull_piece: RenderPiece = null
 var _marks: Array[HullMarkNode] = []
 ## The bays' roll-up doors (M10-T22), by bay name; shut until a launch or a docking opens one.
@@ -218,7 +220,7 @@ func _leave_tables() -> void:
 func _process(_delta: float) -> void:
 	var fraction: float = Engine.get_physics_interpolation_fraction()
 	for rotor: CapitalRotor in rotors:
-		rotor.visual_pivot.transform = Transform3D(Basis(rotor.axis, rotor.visual_angle(fraction)), rotor.pivot)
+		rotor.draw_turn(fraction)
 	if _lights != null and hulk_stages.lights_fading():
 		_lights.apply(hulk_stages.lights_level())
 		_set_lamps(hulk_stages.lights_level())

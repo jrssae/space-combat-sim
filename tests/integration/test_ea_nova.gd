@@ -125,7 +125,7 @@ func test_it_spawns_named_and_two_novas_wear_their_own_letters() -> void:
 	assert_eq(first.spec.propulsion, CapitalPropulsion.REACTION)
 	assert_eq(CapitalPropulsion.main_count(first.layout), 4, "four nacelles")
 	assert_true(first.surfaces_held())
-	assert_eq(first.rotors.size(), 0, "no rotating section")
+	assert_eq(first.rotors.size(), first.gun_pairs.size(), "no rotating section: only its turning gun pairs move")
 	var spawned_again: ConsoleResult = DebugConsole.registry.execute_tokens(["capital", "spawn", String(TYPE), "9000"])
 	assert_true(spawned_again.ok)
 	var second: CapitalShip = flight.ships()[-1]

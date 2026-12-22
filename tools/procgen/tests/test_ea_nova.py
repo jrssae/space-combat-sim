@@ -19,6 +19,7 @@ from tools.procgen.assets import ASSETS, BUILD_ALONE, NEEDS_SOURCE, PEAK_MB
 from tools.procgen.assets import ea_nova as nova
 from tools.procgen.core import capital as cap
 from tools.procgen.core import collision as col
+from tools.procgen.core import crossing
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
@@ -137,6 +138,18 @@ class NovaBuildTests(unittest.TestCase):
     def test_the_fixed_pairs_cross_ahead_clear_of_its_own_hull(self) -> None:
         fixed = [f"pulse_{p}_{s}" for p in PAIRS for s in "lr"]
         crossing_checks.check(self, self.dir, self.manifest, self.hp, fixed, limited=[n for n in fixed if "bow" not in n])
+
+    def test_no_turning_pair_reaches_a_crossing_line_at_any_pose(self) -> None:
+        # The sweep sees no turning pair: whichever way one points, it must stay behind the muzzles the crossing shots leave.
+        rigs = {r.asset_id: r for r in (guns.swivel_rig(ea_nova().style), guns.hangar_rig(ea_nova().style))}
+        muzzles = [m for w in self.weapons.values() if w.get(crossing.OPT_IN) for m in crossing.muzzles(w)]
+        hindmost = max(float(m[2]) for m in muzzles)
+        for name, w in self.weapons.items():
+            if "rig" in w:
+                # Each node turns about its own origin, so nothing on it gets further from the pair's middle than this.
+                reach = max(float(np.linalg.norm(m.vertices - np.asarray(node.origin), axis=1).max() + np.linalg.norm(node.origin)) for node in rigs[w["rig"]].nodes for _, m in node.meshes)
+                self.assertGreater(reach, guns.TURN_Z, "the reach takes in the barrels")
+                self.assertGreater(w["position"][2] - reach, hindmost + 50.0, name)
 
     def test_the_turning_pairs_say_their_arc_and_their_model(self) -> None:
         turning = {n: w for n, w in self.weapons.items() if "rig" in w}
@@ -279,6 +292,19 @@ class NovaRulesTests(unittest.TestCase):
         self.assertEqual((hinged.traverse_deg, hinged.extra["max_elevation_deg"]), (90.0, 0.0), "it turns level on upright pins")
         self.assertEqual(len({m[1] for m in swivel.pitch_muzzles}), 1, "side by side")
         self.assertEqual(len({m[0] for m in hinged.pitch_muzzles}), 1, "one over the other")
+
+    def test_a_turning_pairs_collision_is_its_guns(self) -> None:
+        for rig in (guns.swivel_rig(ea_nova().style), guns.hangar_rig(ea_nova().style)):
+            shapes = guns.pair_shapes(rig.asset_id)
+            col.check_budget(rig.asset_id, list(shapes))
+            tilting = next(n for n in rig.nodes if n.name == "pitch")
+            corners = np.concatenate([m.vertices[m.faces] for _, m in tilting.meshes]) - np.asarray(tilting.origin)
+            points = np.einsum("wk,fkc->wfc", [(a, b, 1.0 - a - b) for a in np.linspace(0, 1, 5) for b in np.linspace(0, 1, 5) if a + b <= 1.0], corners).reshape(-1, 3)
+            self.assertLess(col.gaps(shapes, points).max(), 1.6, f"{rig.asset_id}: the whole gun is solid")
+            own = col.outer_surface(shapes, 4.0)
+            self.assertLess(col.nearest_distance(own, points, 20.0).max(), 12.0, f"{rig.asset_id}: and little else")
+            ahead = min(float(s.bounds()[0][2]) for s in shapes)
+            self.assertGreater(ahead, min(m[2] for m in rig.pitch_muzzles), "a shot starts ahead of its own barrel's shape")
 
     def test_the_greys_lie_between_todays_and_the_omegas(self) -> None:
         today, half, a, omega = greys("today"), greys("a2"), greys("a"), {k: ea_omega().style.material(k).albedo for k in ("hull", "hull_panel")}

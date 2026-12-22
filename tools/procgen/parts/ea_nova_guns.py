@@ -201,30 +201,36 @@ def _fixed(place: Place, s: Style) -> cp.Module:
 
 
 def _swivel_base(place: Place, s: Style) -> cp.Module:
-    """What stands still of a swivel pair: the base on the bracket's plate. The pair turns round its middle; until the game turns
-    it, it is drawn here at rest, its race sunk a little into the base so the two are one piece (the rig's race clears it by 0.2 m)."""
+    """What stands still of a swivel pair: the base on the bracket's plate. The pair (its mount's ``rig``) turns round its middle, its
+    race 0.2 m clear of it."""
     base = _disc(place.name, BASE_R, (-0.6, 2.5), 0.0, s, PANEL)
-    posts, pair = (cs.compound(n, ms).translated((0.0, SWIVEL_HIGH_M, -TURN_Z)) for n, ms in zip(("carriage", "pair"), _swivel_parts(s), strict=True))
-    body = cs.compound(place.name, [base, posts, pair])
-    body = dataclasses.replace(body, shapes=(*base.shapes, *_rest_shapes(place.name, posts)), hardpoints=tuple(_points(place, np.array([0.0, SWIVEL_HIGH_M, 0.0]), TURN_Z)))
-    return body.mounted(place.foot, place.out, (0.0, 0.0, place.faces))
+    base = dataclasses.replace(base, hardpoints=tuple(_points(place, np.array([0.0, SWIVEL_HIGH_M, 0.0]), TURN_Z)))
+    return base.mounted(place.foot, place.out, (0.0, 0.0, place.faces))
 
 
 # A swivel gun's side outline (out from the axis, aft from the muzzles): nose, housing, tail and fin, a little generous as a fixed one's.
-REST_SIDE = ((-7.0, 64.0), (-HALF_H, 71.5), (-HALF_H, 97.5), (-8.0, 105.5), (-3.5, SWIVEL_END_M), (1.5, SWIVEL_END_M), (12.1, 112.6), (12.1, 108.9), (HALF_H, 97.5), (HALF_H, 88.0), (3.0, 71.5), (2.0, 64.0))
+SWIVEL_SIDE = ((-7.0, 64.0), (-HALF_H, 71.5), (-HALF_H, 97.5), (-8.0, 105.5), (-3.5, SWIVEL_END_M), (1.5, SWIVEL_END_M), (12.1, 112.6), (12.1, 108.9), (HALF_H, 97.5), (HALF_H, 88.0), (3.0, 71.5), (2.0, 64.0))
+MUZZLE_CLEAR_M = 1.0  # a turning barrel's collision ends this short of its muzzle, so a shot starts outside it
 
 
-def _rest_shapes(name: str, posts: cp.Module) -> tuple[col.Shape, ...]:
-    """A swivel pair's collision at rest, few enough for a section's budget: the carriage in one hull, and each gun's barrel, mast and
-    housing, as a fixed pair's."""
-    v = posts.part.mesh.vertices
-    out = [col.hull(f"{name}_carriage", np.asarray(v, dtype=float), 32, strict=False)]
-    lo = 0.5 * PAIR_M
-    for k, x in enumerate((-lo, lo)):
-        ring = _ring_points(COLLAR_R, (0.0, 0.0), 0.0, BARREL_SIDES)[::4]
-        out.append(col.hull(f"{name}_barrel_{k}", np.array([(x + a, SWIVEL_HIGH_M + b, z - TURN_Z) for a, _, b in ring for z in (0.0, BARREL_M)])))
-        out.append(col.capsule_between(f"{name}_mast_{k}", (x, SWIVEL_HIGH_M, MAST_Z - TURN_Z), (x, SWIVEL_HIGH_M + MAST_M - 1.0, MAST_Z - TURN_Z), 1.0))
-        out.append(col.hull(f"{name}_housing_{k}", np.array([(x + sx * (HALF_W if z < 106.0 else 7.5), SWIVEL_HIGH_M + y, z - TURN_Z) for sx in (-1.0, 1.0) for y, z in REST_SIDE])))
+def _barrel_shape(name: str, x: float, y: float, root_z: float, pin_z: float) -> col.Shape:
+    """A turning pair's barrel at ``x``, ``y`` back to its root, in the tilting frame, whose origin is ``pin_z`` behind the muzzles."""
+    ring = _ring_points(COLLAR_R, (0.0, 0.0), 0.0, BARREL_SIDES)[::4]
+    return col.hull(name, np.array([(x + a, y + b, z - pin_z) for a, _, b in ring for z in (MUZZLE_CLEAR_M, root_z)]))
+
+
+def pair_shapes(asset_id: str) -> tuple[col.Shape, ...]:
+    """A turning pair's collision, in the frame that tilts with its barrels: each gun's barrel, mast and housing, and a swivel pair's
+    posts beside the pin, which stay near it at any tilt."""
+    out: list[col.Shape] = []
+    if asset_id == HANGAR_RIG:
+        return tuple(_barrel_shape(f"barrel_{k}", 0.0, sign * 0.5 * HANGAR_PAIR_M, HINGE_Z, HINGE_Z) for k, sign in enumerate((-1.0, 1.0)))
+    for k, x in enumerate((-0.5 * PAIR_M, 0.5 * PAIR_M)):
+        out.append(_barrel_shape(f"barrel_{k}", x, 0.0, BARREL_M, PIN_Z))
+        out.append(col.capsule_between(f"mast_{k}", (x, 0.0, MAST_Z - PIN_Z), (x, MAST_M - 1.0, MAST_Z - PIN_Z), 1.0))
+        out.append(col.hull(f"housing_{k}", np.array([(x + sx * (HALF_W if z < 106.0 else 7.5), y, z - PIN_Z) for sx in (-1.0, 1.0) for y, z in SWIVEL_SIDE])))
+    wide = 0.5 * PAIR_M + 11.8
+    out.append(col.box("posts", (0.0, 0.5 * (6.2 - SWIVEL_HIGH_M), 0.0), (2.0 * wide, SWIVEL_HIGH_M - 1.0, 4.4)))
     return tuple(out)
 
 
@@ -242,8 +248,6 @@ def _hangar_frame(place: Place, s: Style) -> cp.Module:
              cs.box("upright", (stub - 0.4, -high + 0.3, 8.3), (-9.8, high - 0.3, back + 0.3), s, DARK, skin=cp.SKIN_FITTING),
              cs.box("foot", (stub - 0.8, -13.5, -9.0), (-11.3, 13.5, 8.8), s, DARK, skin=cp.SKIN_FITTING)]  # fmt: skip
     parts += [_rod(f"pin_{k}", (0.0, sign * half - 9.2, 0.0), (0.0, sign * half + 9.2, 0.0), 2.1, s) for k, sign in enumerate((-1.0, 1.0))]
-    sleeves, barrels = _hangar_parts(s)
-    parts += [p.translated((0.0, 0.0, -HINGE_Z)) for p in (*sleeves, *barrels)]  # the pair at rest, until the game turns it
     frame = cs.compound(place.name, parts).translated((place.foot[0] + HINGE_OUT_M, place.foot[1], place.foot[2]))
     # The hardpoint's up is the way out of the flank, which today's half sphere is centered on; the rig stands on the pins (``rig_up``).
     at = np.array([place.foot[0] + HINGE_OUT_M, place.foot[1], place.foot[2]])
@@ -334,4 +338,4 @@ def _rig(asset_id: str, nodes: tuple[kit.Node, ...], pin: tuple[float, float, fl
 
 
 __all__ = ["FIXED", "HANGAR_RIG", "HINGED", "INTERCEPTOR", "NEIGHBOR", "PLACES", "PULSE", "SWIVEL", "SWIVEL_RIG", "TILT_DEG", "TURNS", "Place", "arc_of", "guns", "hangar_rig",
-           "swivel_rig"]
+           "pair_shapes", "swivel_rig"]

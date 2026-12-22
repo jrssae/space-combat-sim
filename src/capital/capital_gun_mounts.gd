@@ -13,6 +13,8 @@ extends RefCounted
 ##   turn side to side to cross on the ship's middle line at the target's range, no nearer than its `nearest_crossing_m`.
 ## - A **launcher** covers a cone round its cells' `forward`: the mount's own `arc_deg`, else half its weapon's, else a
 ##   120 deg for a missile and a fore 45 deg for a torpedo.
+## - A **pair that turns through an arc** (`rig`, `rig_up` and `arc`, a gun's or an interceptor's; `CapitalGunArcs`) aims in the arc's
+##   own frame: round its turning axis, azimuth 0 the arc's middle.
 ## - An **interceptor** battery (M10-T13, `interceptors_of`) covers the hemisphere over its base's `up` (its elevation range),
 ##   fires its barrels in turn at what comes at its ship or a friend, and never at a ship (role `pd`).
 
@@ -75,6 +77,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			var lowest: float = float((entry.get("elevation_deg", [-10.0, 90.0]) as Array)[0])
 			m.merge({"axis": up, "zero": forward, "half_deg": 90.0 - lowest, "on_axis": false,
 					"barrel_m": float(entry.get("barrel_m", 0.0))})
+			m.merge(_turning(entry), true)
 		if not m.has("pick_half_deg"):
 			m["pick_half_deg"] = m["half_deg"]
 		m["packed"] = packed(spec, BeamMounts.damage_scale(type_id, spec), traverse)
@@ -108,12 +111,14 @@ static func interceptors_of(hardpoints: Dictionary, type_id: StringName) -> Arra
 					weapon])
 			continue
 		var lowest: float = float((entry.get("elevation_deg", [0.0, 90.0]) as Array)[0])
-		out.append({"name": str(entry.get("name", "")), "weapon": weapon, "section": str(entry.get("section", "")),
+		var m: Dictionary = {"name": str(entry.get("name", "")), "weapon": weapon, "section": str(entry.get("section", "")),
 				"kind": "interceptor", "position": _vec3(entry.get("position"), Vector3.ZERO), "spec": spec,
 				"axis": _vec3(entry.get("up"), Vector3.UP), "zero": _vec3(entry.get("forward"), Vector3.FORWARD),
 				"half_deg": 90.0 - lowest, "pick_half_deg": 90.0 - lowest, "on_axis": false,
 				"barrel_m": float(entry.get("radius_m", INTERCEPTOR_BARREL_M)),
-				"packed": packed(spec, 1.0, spec.turret_traverse_deg_s)})
+				"packed": packed(spec, 1.0, spec.turret_traverse_deg_s)}
+		m.merge(_turning(entry), true)
+		out.append(m)
 	return out
 
 
@@ -137,6 +142,14 @@ static func packed(spec: WeaponSpec, scale: float, traverse_deg_s: float) -> Pac
 			spec.muzzle_speed_mps, spec.turret_range_m, spec.lifetime_s, spec.hit_radius_m, spec.turret_spread_deg,
 			traverse_deg_s, spec.turret_elevation_deg_s, spec.missile_nav_gain, spec.missile_turn_rad_s, spec.warhead,
 			BoltMesh.look_for(spec), maxi(spec.toughness, 1)])
+
+
+# What a pair that turns through an arc changes in its mount, and the model that turns; empty for the rest.
+static func _turning(entry: Dictionary) -> Dictionary:
+	var out: Dictionary = CapitalGunArcs.of_entry(entry)
+	if not out.is_empty():
+		out["rig"] = str(entry.get("rig", ""))
+	return out
 
 
 static func _vec3(raw: Variant, fallback: Vector3) -> Vector3:

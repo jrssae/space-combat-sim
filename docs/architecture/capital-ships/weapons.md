@@ -125,6 +125,8 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   and lay themselves; the Vorchans' stand on the middle line. The maths is `native/src/crossing_kernels.rs`.
   A flown capital gives its target, or none for parallel lines, through the mount's order and `crossing_lines(ship, target)`
   (`CapitalGuns`, `CapitalBeams`), which also tells where the lines run.
+- **Guns that turn through an arc** to one side of the ship (`rig`, `rig_up` and `arc` on the hardpoint; the Nova's swivel, interceptor
+  and hangar pairs) have their own page: §22.17.
 - **Pick.** On a staggered beat every 15 ticks: its ship's order (`CapitalGuns.set_order`, for T16) for an anti-capital or
   dual weapon, else the nearest hostile by rank (`rank`: a live hull of its own class first, anti-fighter guns fighters,
   anti-capital guns capitals, dual either; then a live hull of the other class; last a disabled hull or hulk; a torpedo
@@ -176,7 +178,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   salvos, torpedoes, guidance, determinism); GUT `test_capital_gun_mounts` (every gun and launcher spec against the loadouts, no
   `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_capital_guns` (the main scene: Omegas
   side by side hit by section and the missiles blast; a lost mount and a disabled ship; the renegade's disguise; the Nova's fixed
-  guns; `test_capital_crossing`: the lines that cross, at each range and on each hull; the Nova's swivelling hangar pods abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
+  guns; `test_capital_crossing`: the lines that cross, at each range and on each hull; the Nova's hinged hangar pairs abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
   engaged only with nothing live in reach; a ship's own bolt through its drum; the console), `test_capital_gun_threads`.
 - **Known gaps.** The `capital` brain (T16, §22.10) orders the anti-capital and dual mounts onto its target (the heavy ones at a
   subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash or

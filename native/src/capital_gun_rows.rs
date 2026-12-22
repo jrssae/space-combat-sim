@@ -13,12 +13,14 @@ use std::collections::HashMap;
 
 use crate::beam_rows::ScsBeamRows;
 use crate::capital_far_fire::{self as cf, Clock, Far, FarHit, FarShot};
+use crate::capital_gun_arcs as arcs;
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_TIER};
 use crate::capital_gun_kernels::{self as ck, GunSpec, GunWorld, Missile, Mount, Owner, Shot, Tally};
 use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
 use crate::grid_kernels::{KIND_INTERCEPT, KIND_MISSILE};
+use crate::intercept_kernels::Battery;
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
@@ -215,7 +217,9 @@ impl ScsCapitalGuns {
         if let Some(o) = self.owners.iter().position(|w| w.body == body) {
             self.far.remove_owner(o);
         }
+        let gone: Vec<usize> = (0..self.mounts.len()).filter(|&i| self.mounts[i].owner == body).collect();
         ck::remove_owner(&mut self.mounts, &mut self.owners, &mut self.owner_of, &mut self.missiles, body);
+        arcs::renumber(&mut self.mounts, &gone);
         self.guards.forget(body);
     }
 
@@ -227,6 +231,74 @@ impl ScsCapitalGuns {
             m.spread = spread;
             m.capitals_only = capitals_only;
         }
+    }
+
+    /// Mount `index` turns through an arc to one side (`capital_gun_arcs`), its `axis` and `zero` given as the arc's own: up
+    /// to `half_deg` each side of its middle and `max_elevation_deg` high, resting at `rest_deg`. Its neighbor (`neighbor`, -1
+    /// none) lies at azimuth `toward_deg`; the two share the rule `keep_off_deg`, `near_deg`, `near_tilt_deg`.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn set_mount_arc(
+        &mut self,
+        index: i64,
+        half_deg: f64,
+        max_elevation_deg: f64,
+        rest_deg: f64,
+        neighbor: i64,
+        toward_deg: f64,
+        keep_off_deg: f64,
+        near_deg: f64,
+        near_tilt_deg: f64,
+    ) {
+        let numbers = [half_deg, max_elevation_deg, rest_deg, toward_deg, keep_off_deg, near_deg, near_tilt_deg];
+        let count = self.mounts.len();
+        let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) else {
+            return;
+        };
+        if numbers.iter().any(|x| !x.is_finite()) {
+            godot_error!("ScsCapitalGuns.set_mount_arc: mount {index} given a number that is not finite");
+            return;
+        }
+        let mut arc = arcs::Arc::new(half_deg.to_radians(), max_elevation_deg.to_radians().max(m.min_elevation), rest_deg.to_radians());
+        arc.neighbor = usize::try_from(neighbor).ok().filter(|&k| k < count);
+        arc.toward = arcs::wrap(toward_deg.to_radians());
+        arc.keep_off = keep_off_deg.max(0.0).to_radians();
+        arc.near = near_deg.max(0.0).to_radians();
+        arc.near_tilt = near_tilt_deg.to_radians().clamp(m.min_elevation, arc.max_elevation);
+        m.azimuth = arc.rest;
+        m.elevation = m.min_elevation;
+        m.arc = Some(arc);
+    }
+
+    /// Mount `index`'s barrels as its model has them: the trunnion in the turning frame and each muzzle in the tilting one
+    /// (Godot axes, -z down the barrel).
+    #[func]
+    fn set_mount_barrels(&mut self, index: i64, trunnion: Vector3, muzzles: PackedVector3Array) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i))
+            && !muzzles.is_empty()
+        {
+            m.battery = Battery::with(trunnion, muzzles.as_slice(), m.spec.cycle_s * muzzles.len() as f64);
+        }
+    }
+
+    /// The body that moves with mount `index` (one of its ship's bodies): it never blocks that mount's own line of fire.
+    #[func]
+    fn set_mount_body(&mut self, index: i64, body: i64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.body = body;
+        }
+    }
+
+    /// The angles every mount on an arc of ship `body` shows now, in mount order: `[azimuth, elevation, ...]` (rad), for the
+    /// models drawn on them.
+    #[func]
+    fn arc_poses(&self, body: i64) -> PackedFloat64Array {
+        let mut out = PackedFloat64Array::new();
+        for m in self.mounts.iter().filter(|m| m.owner == body && m.arc.is_some()) {
+            out.push(m.azimuth);
+            out.push(m.elevation);
+        }
+        out
     }
 
     /// Mount `index` is locked ahead and its shots cross on the ship's middle line at its target's range

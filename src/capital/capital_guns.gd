@@ -57,6 +57,7 @@ var _owners: Array[CapitalShip] = []
 var _mounts: Array[Dictionary] = []
 var _console: GunConsole = null
 var _intercept_console: InterceptConsole = null
+var _turning: Dictionary[CapitalShip, PackedStringArray] = {}  # the mounts of a ship that turn through an arc, in order
 var _held: Dictionary = {}  # ship -> true: told to hold its guns' fire
 var _intercepts_held: Dictionary = {}  # ship -> true: its interceptors told to hold
 var _pool: MuzzleFlashPool = null
@@ -122,6 +123,7 @@ func join(ship: CapitalShip) -> void:
 	for rotor: CapitalRotor in ship.rotors:
 		bodies.append(rotor.get_instance_id())
 	_rows.add_owner(ship.get_instance_id(), bodies)
+	var indices: Dictionary[String, int] = {}
 	for m: Dictionary in mounts:
 		var spec: WeaponSpec = m["spec"]
 		var index: int = int(_rows.add_mount(ship.get_instance_id(), m["position"], m["axis"], m["zero"], m["half_deg"],
@@ -129,10 +131,14 @@ func join(ship: CapitalShip) -> void:
 		if index < 0:
 			continue
 		_rows.set_mount_picks(index, bool(m.get("spread", false)), bool(m.get("capitals_only", false)))
+		indices[str(m["name"])] = index
 		if m.has("crossing_m"):
 			_rows.set_mount_crossing(index, m["crossing_m"], m["apart_m"])
 		_owners.append(ship)
 		_mounts.append(m)
+	var turning: PackedStringArray = CapitalGunArcs.join(_rows, mounts, indices, ship.gun_pairs)
+	if not turning.is_empty():
+		_turning[ship] = turning
 	var changed: Callable = refresh.bind(ship)
 	var links: Array = [[ship.mount_lost, changed.unbind(1)], [ship.section_changed, changed.unbind(2)],
 			[ship.ship_disabled, changed], [ship.damageable.restored, changed], [ship.damageable.destroyed, changed.unbind(1)]]
@@ -156,6 +162,7 @@ func leave(ship: CapitalShip) -> void:
 			(link[0] as Signal).disconnect(link[1])
 	_links.erase(ship)
 	_held.erase(ship)
+	_turning.erase(ship)
 	_intercepts_held.erase(ship)
 
 
@@ -330,6 +337,8 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 	var out: Array = _rows.step(now_s, delta)
 	step_us = float(_rows.last_us())
 	kernel_us = float(_rows.kernel_us())
+	for ship: CapitalShip in _turning:
+		CapitalGunPair.aim_all(ship, _turning[ship], _rows.arc_poses(ship.get_instance_id()))
 	if out.size() < 5:
 		return
 	var fired: PackedInt32Array = out[0]
