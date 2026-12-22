@@ -5,9 +5,12 @@ no flicker, bleed or loose part, and the paint: the Agamemnon pattern in the Nov
 
 from __future__ import annotations
 
+import hashlib
 import json
+import multiprocessing
 import tempfile
 import unittest
+from concurrent.futures import Future, ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -40,10 +43,39 @@ STARFURIES, MOUTH_M, DEPTH_M = 24, (64.6, 29.5), 141.57
 MIN_IOU = 0.99  # the model's own faces are drawn, so far above the fleet's 0.90
 PAIRS = ("bow", "wing", "fore_top", "fore_low")  # the fixed ones, a side
 
+_FRESH: list[Future[list[tuple[str, str]]]] = []
+
+
+def mesh_digests(modules: list[cp.Module]) -> list[tuple[str, str]]:
+    """Each module's name and a digest of its mesh's vertices and faces, their types and shapes included."""
+    out = []
+    for m in modules:
+        h = hashlib.sha256()
+        for a in (m.part.mesh.vertices, m.part.mesh.faces):
+            h.update(f"{a.dtype}{a.shape}".encode())
+            h.update(np.ascontiguousarray(a).tobytes())
+        out.append((m.name, h.hexdigest()))
+    return out
+
+
+def fresh_digests() -> list[tuple[str, str]]:
+    """The modules' digests as a process of its own builds them, with nothing cached."""
+    return mesh_digests(cp.with_twins(nova.modules()))
+
+
+def fresh() -> Future[list[tuple[str, str]]]:
+    """The fresh build of the modules, started once in a worker process so it runs beside the hull's build."""
+    if not _FRESH:
+        pool = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+        _FRESH.append(pool.submit(fresh_digests))
+        pool.shutdown(wait=False)
+    return _FRESH[0]
+
 
 class NovaBuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        fresh()
         cls._tmp = tempfile.TemporaryDirectory()
         cls.dir = Path(cls._tmp.name) / nova.ASSET_ID
         cls.out = nova.build(BuildContext(cls.dir, seed=42, options=TEST_OPTIONS))
@@ -220,12 +252,7 @@ class NovaLayoutTests(unittest.TestCase):
             col.check_budget(m.name, list(m.shapes), nova.COLLISION)
 
     def test_the_same_hull_every_time(self) -> None:
-        first = [m.part.mesh for m in self.modules]
-        for cached in (nova._drawn, source.reference, source.drawn, hull.regions):
-            cached.cache_clear()
-        for a, b in zip(first, [m.part.mesh for m in cp.with_twins(nova.modules())], strict=True):
-            np.testing.assert_array_equal(a.vertices, b.vertices)
-            np.testing.assert_array_equal(a.faces, b.faces)
+        self.assertEqual(mesh_digests(self.modules), fresh().result(), "built afresh in a process of its own, nothing cached")
 
 
 class NovaRulesTests(unittest.TestCase):

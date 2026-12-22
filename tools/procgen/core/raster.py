@@ -125,6 +125,14 @@ def _band_segments(corners: np.ndarray, face_part: np.ndarray, band_sharp: np.nd
     return out
 
 
+def _boxes_near(lo: np.ndarray, hi: np.ndarray, low: np.ndarray, high: np.ndarray) -> np.ndarray:
+    """Which of the boxes ``lo``..``hi`` meet the box ``low``..``high``, in order; an axis at a time, as few pass the first (a hull is long)."""
+    near = np.flatnonzero((hi[:, 2] >= low[2]) & (lo[:, 2] <= high[2]))
+    for k in (1, 0):
+        near = near[(hi[near, k] >= low[k]) & (lo[near, k] <= high[k])]
+    return near
+
+
 def flat_outlines(mesh: Mesh, min_width_m: float, normal_dot: float = 0.999) -> np.ndarray:
     """``(faces, 3)``: the outline of every flat region of the mesh at least ``min_width_m`` across (twice its area over its
     perimeter), a region being triangles that share an edge, face the same way and lie in one plane. A big plate's outline,
@@ -273,6 +281,8 @@ def rasterize(
     corners = np.asarray(corners, dtype=float)
     corner_normals = np.asarray(corner_normals, dtype=float)
     sharp = np.asarray(sharp, dtype=bool)
+    face_normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    face_normals = face_normals / np.array([max(float(np.linalg.norm(n)), 1e-12) for n in face_normals]).reshape(-1, 1)
     overlaps = 0
     for t in range(len(uv)):
         p0, p1, p2 = uv[t]
@@ -283,34 +293,36 @@ def rasterize(
         hi = np.clip(hi, 0, size - 1)
         xs = np.arange(lo[0], hi[0] + 1)
         ys = np.arange(lo[1], hi[1] + 1)
-        gx, gy = np.meshgrid(xs + 0.5, ys + 0.5)
+        shape = (len(ys), len(xs))
+        w = np.full(shape + (3,), 1.0 / 3.0) if outside is None else None  # a nearest point brings its own weights
         if abs(area) < 1e-9:
-            inside = np.zeros(gx.shape, dtype=bool)
-            w = np.full(gx.shape + (3,), 1.0 / 3.0)
+            inside = np.zeros(shape, dtype=bool)
         else:
             sign = 1.0 if area > 0 else -1.0
-            e = np.empty(gx.shape + (3,))
-            lengths = np.empty(3)
+            inside = np.ones(shape, dtype=bool)
             for k, (a, b) in enumerate(((p1, p2), (p2, p0), (p0, p1))):
-                e[..., k] = ((b[0] - a[0]) * (gy - a[1]) - (b[1] - a[1]) * (gx - a[0])) * sign
-                lengths[k] = max(math.hypot(b[0] - a[0], b[1] - a[1]), 1e-9)
-            inside = np.all(e / lengths >= -PAD_PX, axis=-1)
-            w = np.clip(e / abs(area), 0.0, 1.0)
-            w /= np.maximum(w.sum(axis=-1, keepdims=True), 1e-12)
+                e = ((b[0] - a[0]) * (ys + 0.5 - a[1])[:, None] - (b[1] - a[1]) * (xs + 0.5 - a[0])[None, :]) * sign
+                inside &= e / max(math.hypot(b[0] - a[0], b[1] - a[1]), 1e-9) >= -PAD_PX
+                if w is not None:
+                    w[..., k] = np.clip(e / abs(area), 0.0, 1.0)
+            if w is not None:
+                w /= np.maximum(w.sum(axis=-1, keepdims=True), 1e-12)
         if not inside.any():
             # Too small for any texel centre: the texel under its centroid is its own.
             c = np.clip(np.floor(uv[t].mean(axis=0)).astype(int), 0, size - 1)
-            inside = np.zeros(gx.shape, dtype=bool)
+            inside = np.zeros(shape, dtype=bool)
             iy, ix = c[1] - lo[1], c[0] - lo[0]
             if 0 <= iy < inside.shape[0] and 0 <= ix < inside.shape[1]:
                 inside[iy, ix] = True
-                w[iy, ix] = 1.0 / 3.0
+                if w is not None:
+                    w[iy, ix] = 1.0 / 3.0
             else:
                 continue
         rows, cols = np.nonzero(inside)
         py, px = ys[rows], xs[cols]
-        bary = w[rows, cols]
-        if outside is not None:
+        if w is not None:
+            bary = w[rows, cols]
+        else:
             bary, away = _nearest_in(np.stack([px + 0.5, py + 0.5], axis=1), uv[t])
             own = away < outside[py, px]
             if not own.any():
@@ -338,12 +350,14 @@ def rasterize(
         buffers.edge_distance[py, px] = distance
         if int(face_part[t]) in segments:
             a, b, lo_s, hi_s, facing = segments[int(face_part[t])]
-            own = np.cross(corners[t, 1] - corners[t, 0], corners[t, 2] - corners[t, 0])
-            own /= max(float(np.linalg.norm(own)), 1e-12)
-            near = np.all((hi_s >= corners[t].min(0) - band_reach_m) & (lo_s <= corners[t].max(0) + band_reach_m), axis=1) & (facing @ own > 0.5)
-            # An edge behind the face is a piece buried under it, never seen from it: its band would show through as dark islands.
-            near &= ((a - corners[t, 0]) @ own > -BAND_BEHIND_M) | ((b - corners[t, 0]) @ own > -BAND_BEHIND_M)
-            if near.any():
+            near = _boxes_near(lo_s, hi_s, corners[t].min(0) - band_reach_m, corners[t].max(0) + band_reach_m)
+            if len(near):
+                own = face_normals[t]
+                near = near[(facing @ own)[near] > 0.5]
+            if len(near):
+                # An edge behind the face is a piece buried under it, never seen from it: its band would show through as dark islands.
+                near = near[(((a - corners[t, 0]) @ own)[near] > -BAND_BEHIND_M) | (((b - corners[t, 0]) @ own)[near] > -BAND_BEHIND_M)]
+            if len(near):
                 buffers.band_distance[py, px] = np.minimum(buffers.band_distance[py, px], _segments_distance(position, a[near], b[near]))
     buffers.filled = buffers.mask.copy()
     buffers.overlaps = overlaps

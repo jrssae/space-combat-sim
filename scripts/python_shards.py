@@ -45,7 +45,7 @@ WEIGHTS: dict[str, float] = {
     "test_ea_omega_looks": 256,
     "test_ea_shuttles": 187,  # M9-T32 R12: no seed-7 build (local 104 to 82 s)
     "test_organic_test_hull": 220,
-    "test_ea_nova": 820,  # as measured on oscar
+    "test_ea_nova": 710,  # as measured on oscar
     "test_skylark_transport": 163,  # M9-T32 R12 (140 to 110 s)
     "test_centauri_brezebel": 141,  # M9-T32 R12 (170 to 133 s)
     "test_brakiri_bokmai": 148,  # M9-T32 R12 (114 to 105 s)

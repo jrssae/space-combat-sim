@@ -15,6 +15,7 @@ skin rather than triangles is checked with :func:`skin_coverage`.
 
 from __future__ import annotations
 
+import functools
 import itertools
 import math
 from collections.abc import Mapping, Sequence
@@ -71,14 +72,28 @@ class Faces:
     edges: np.ndarray
 
 
+def _cross(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """``np.cross`` of 3D vectors, to the same bits, without its costly handling of axes: most calls here are on a handful of points."""
+    a0, a1, a2, b0, b1, b2 = a[..., 0], a[..., 1], a[..., 2], b[..., 0], b[..., 1], b[..., 2]
+    return np.stack((a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0), axis=-1)
+
+
+@functools.lru_cache(maxsize=None)
+def _triples(count: int) -> np.ndarray:
+    """Every triple of ``count`` points, in order."""
+    out = np.array(list(itertools.combinations(range(count), 3)), dtype=int).reshape(-1, 3)
+    out.setflags(write=False)
+    return out
+
+
 def hull_faces(points: np.ndarray) -> Faces:
     """The faces of a small point set's convex hull (every triple is tried, so keep it to a budgeted hull's points)."""
     pts = np.asarray(points, dtype=float)
     size = float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0))) or 1.0
     tol = 1e-6 * size
-    triples = np.array(list(itertools.combinations(range(len(pts)), 3)), dtype=int).reshape(-1, 3)
+    triples = _triples(len(pts))
     a, b, c = pts[triples[:, 0]], pts[triples[:, 1]], pts[triples[:, 2]]
-    normals = np.cross(b - a, c - a)
+    normals = _cross(b - a, c - a)
     lengths = np.linalg.norm(normals, axis=1)
     keep = lengths > FLAT * size * size
     normals, a = normals[keep] / lengths[keep, None], a[keep]
@@ -99,9 +114,9 @@ def hull_faces(points: np.ndarray) -> Faces:
     for n, d in zip(normals, offsets):
         on = np.flatnonzero(np.abs(pts @ n - d) <= tol)
         mid = pts[on].mean(axis=0)
-        u = np.cross(n, [1.0, 0.0, 0.0] if abs(n[0]) < 0.9 else [0.0, 1.0, 0.0])
+        u = _cross(n, np.array([1.0, 0.0, 0.0] if abs(n[0]) < 0.9 else [0.0, 1.0, 0.0]))
         u /= np.linalg.norm(u)
-        w = np.cross(n, u)
+        w = _cross(n, u)
         rel = pts[on] - mid
         ring = on[np.argsort(np.arctan2(rel @ w, rel @ u), kind="stable")]
         polygons.append(ring)
@@ -240,7 +255,7 @@ class Shape:
         best = np.linalg.norm(p[:, None, :] - (a[None] + t[:, :, None] * ab[None]), axis=2).min(axis=1)
         for n, d, ring in zip(self.faces.normals, self.faces.offsets, self.faces.polygons):
             corners = self.points[ring]
-            sides = np.cross(np.roll(corners, -1, axis=0) - corners, n)  # in the face's plane, pointing out of it
+            sides = _cross(np.roll(corners, -1, axis=0) - corners, n)  # in the face's plane, pointing out of it
             over = np.all(np.einsum("pej,ej->pe", p[:, None, :] - corners[None], sides) <= 0.0, axis=1)
             best[over] = np.minimum(best[over], np.abs(p[over] @ n - d))
         return best
@@ -751,11 +766,21 @@ def nearest_distance(queries: np.ndarray, points: np.ndarray, cell: float) -> np
 def outer_surface(shapes: Sequence[Shape], spacing_m: float, touch_m: float = 1e-3) -> np.ndarray:
     """Points on the shapes' joint outer surface: each shape's surface points that no other shape holds or touches (the faces
     two sectors of a ring share are inside the ring, not on it)."""
+    boxes = [s.bounds() for s in shapes]
     out = []
     for k, shape in enumerate(shapes):
         own = shape.surface_points(spacing_m)
-        others = [s for j, s in enumerate(shapes) if j != k]
-        out.append(own[gaps(others, own) > touch_m] if others else own)
+        lo, hi = own.min(axis=0) - 2.0 * touch_m, own.max(axis=0) + 2.0 * touch_m
+        for j, other in enumerate(shapes):
+            # Only a point in the other shape's box can be on or in it.
+            if j == k or not len(own) or (boxes[j][0] > hi).any() or (boxes[j][1] < lo).any():
+                continue
+            near = np.flatnonzero(np.all((own >= boxes[j][0] - 2.0 * touch_m) & (own <= boxes[j][1] + 2.0 * touch_m), axis=1))
+            if len(near):
+                clear = np.ones(len(own), dtype=bool)
+                clear[near] = other.distance(own[near]) > touch_m
+                own = own[clear]
+        out.append(own)
     return np.concatenate(out)
 
 
