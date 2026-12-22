@@ -186,7 +186,7 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
   test it with `assert_far_mesh_holds` (Q145), no fixed floor.
 - **Slice an enormous hull** (below).
 - **The hull's Python test module builds the hull once** (a cached build or `setUpClass`), runs in about 5 minutes or less,
-  and has its weight in `scripts/python_shards.py`. Why: `test_ea_omega` built the hull per test and ran 19 minutes on CI;
+  and has its weight in `scripts/python_shards.py`: its time in a CI log, or a third of oscar's until there is one. Why: `test_ea_omega` built the hull per test and ran 19 minutes on CI;
   it is now three files sharing `tools/procgen/tests/omega_fixture.py`.
 
 ### Slicing an enormous hull

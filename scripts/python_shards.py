@@ -26,60 +26,70 @@ ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = ROOT / "tools" / "procgen" / "tests"
 PACKAGE = "tools.procgen.tests"
 
-# Seconds per module on a CI runner: each module's last result line to the previous module's (the first from the shard's start)
-# in the logs of the six Python shards of CI run 47686498745 (M9-T32, commit 8ff815b6). Only the modules that take 10 s or more
-# need an entry; the balance is a heuristic, coverage never depends on it. A module with no entry counts as DEFAULT_WEIGHT (the
-# measured mean of the small modules, 2.2 s, rounded up). Modules whose reference checks skip on CI run longer locally.
+# Seconds per module on a CI runner, never a local time: this machine's differ by up to four times either way. Each is the
+# median of CI runs 50719833465, 50738035906 and 51173032527 (2026-12-21 and 22), read from the job logs: a module's last
+# result line less the previous module's (the first from the shard's start). Only the modules that take 10 s or more need an
+# entry; the balance is a heuristic, coverage never depends on it. A module with no entry counts as DEFAULT_WEIGHT. Modules
+# whose reference checks skip on CI run longer locally.
 WEIGHTS: dict[str, float] = {
-    "test_ea_asimov": 1052,  # M9-T32 R11: scaled by its local time after the cut (800 to 749 s)
-    "test_saturn_family": 457,  # M9-T32 R13: two variants built twice, not five (386 to 324 s)
-    "test_ea_omega_modules": 356,
-    "test_ea_omega_build": 328,
-    "test_ea_hyperion": 265,
-    "test_station_ref_points": 400,  # M10-T139: these two as measured on oscar; CI builds their asset since then
-    "test_babylon5_station_ref": 120,
-    "test_raider_strike_carrier": 405,  # M10-T148: as measured on oscar
-    "test_centauri_vorchan": 1036,  # as measured on oscar
-    "test_brakiri_avioki": 452,  # as measured on oscar
-    "test_starfury_aurora": 170,  # the default build and a second one for the seed tests
-    "test_ea_omega_looks": 256,
-    "test_ea_shuttles": 187,  # M9-T32 R12: no seed-7 build (local 104 to 82 s)
-    "test_organic_test_hull": 220,
-    "test_ea_nova": 710,  # as measured on oscar
-    "test_skylark_transport": 163,  # M9-T32 R12 (140 to 110 s)
-    "test_centauri_brezebel": 141,  # M9-T32 R12 (170 to 133 s)
-    "test_brakiri_bokmai": 148,  # M9-T32 R12 (114 to 105 s)
-    "test_textured_mesh": 157,
-    "test_raider_fighter": 79,  # M9-T32 R12 (195 to 122 s)
-    "test_seams": 83,
-    "test_centauri_brezebel_recipe": 68,
-    "test_centauri_minbari_craft": 67,
-    "test_starfury_hardpoints": 57,  # its own default build when no other Starfury module shares the shard
-    "test_ea_work_ships": 29,  # M9-T32 R12 (62 to 30 s)
-    "test_capital_test_cruiser": 45,
-    "test_skylark_recipe": 44,
-    "test_asteroids": 41,
+    "test_ea_asimov": 1067,
+    "test_saturn_family": 724,
+    "test_raider_strike_carrier": 439,
+    "test_ea_omega_build": 396,
+    "test_station_ref_flicker": 336,
+    "test_centauri_vorchan": 283,
+    "test_ea_omega_looks": 261,
+    "test_ea_hyperion": 249,
+    "test_skylark_transport": 246,
+    "test_babylon5_station_ref": 220,
+    "test_raider_fighter": 202,
+    "test_starfury_aurora": 202,
+    "test_textured_hulls": 198,
+    "test_ea_nova": 196,
+    "test_ea_omega_modules": 181,
+    "test_centauri_brezebel": 167,
+    "test_organic_test_hull": 155,
+    "test_brakiri_bokmai": 149,
+    "test_ea_shuttles": 145,
+    "test_textured_mesh": 114,
+    "test_brakiri_avioki": 109,
+    "test_starfury_hardpoints": 80,
+    "test_station_ref_points": 80,
+    "test_seams": 69,
+    "test_centauri_brezebel_recipe": 65,
+    "test_ea_work_ships": 64,
+    "test_asteroids": 55,
+    "test_skylark_recipe": 55,
+    "test_capital_test_cruiser": 50,
+    "test_wait_scripts": 50,
+    "test_ea_atmo_shuttle_recipe": 42,
+    "test_far_mesh": 42,
+    "test_centauri_minbari_craft": 36,
     "test_jumpgate": 34,
-    "test_far_mesh": 30,
+    "test_grid_turrets": 31,
+    "test_station_ref_grid_bays": 30,
     "test_ea_shuttle_recipe": 29,
-    "test_ea_atmo_shuttle_recipe": 28,
-    "test_cargo_pod_craft": 26,
-    "test_planet": 20,
-    "test_glyphs": 19,
-    "test_drazi_sky_serpent": 18,
-    "test_brakiri_bokmai_recipe": 17,
-    "test_narn_transport": 12,  # M9-T32 R12 (18 to 13 s)
+    "test_glyphs": 23,
+    "test_cargo_pod_craft": 21,
+    "test_narn_transport": 21,
+    "test_planet": 21,
+    "test_station_sealed": 21,
+    "test_drazi_sky_serpent": 20,
+    "test_brakiri_bokmai_recipe": 19,
+    "test_station_ref_cobra": 18,
+    "test_ea_panama_recipe": 17,
     "test_sky_default": 16,
-    "test_ea_thunderbolt": 13,
+    "test_ea_thunderbolt": 15,
+    "test_tests_for": 13,
+    "test_centauri_sentri": 11,
     "test_minbari_nial": 11,
-    "test_narn_transport_recipe": 11,
-    "test_station_sealed": 11,
-    "test_maintenance_bot": 10,
+    "test_textures": 11,
+    "test_sfx_combat": 10,
 }
 DEFAULT_WEIGHT = 3.0
 
 # Six shards: the suite grew to about 95 minutes of tests (the Omega's alone about 15), and shard 4 of five hit the 25-minute
-# job limit (2026-11-30), so each shard now carries about 16 minutes.
+# job limit (2026-11-30). The limit is 40 now and each shard carries about 21 minutes, 26 on a slow runner.
 SHARDS = 6
 
 
