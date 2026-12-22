@@ -54,7 +54,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `EA_Mining_Transport_600m.stl` | ea_mining_transport | civilian | none found |  | unknown | unknown |  |
 | `EA_Mining_Transport_doors_open.stl` | ea_mining_transport | civilian | none found |  | unknown | unknown |  |
 | `EA Nova class destroyer.STL` | ea_nova (the model it is built from, no guns) | capital | thing:4439655 | Badhaircut55 | CC BY-NC-SA 4.0 (the maintainer, 2026-12-22) | yes | In git under LFS; this table had the two Nova pages swapped |
-| `EA_Nova_Dreadnought_(with_guns).stl` | ea_nova (no longer used) | capital | thing:6820713 (M10-T67, and the other Nova page is the gunless model's) | unconfirmed | CC BY-NC [R] | yes | NC without SA |
+| `EA_Nova_Dreadnought_(with_guns).stl` | ea_nova (no longer used) | capital | thing:6820713 | JH1984 | CC BY-NC (the maintainer, 2026-12-22) | yes | NC without SA |
 | `EA Omega head_x1.stl` | ea_omega | capital | thing:4267322 "EA - Omega Class Destroyer V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes | One of the four kit parts |
 | `EA Omega middle_x1.stl` | ea_omega | capital | thing:4267322 "EA - Omega Class Destroyer V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes | One of the four kit parts |
 | `EA Omega outerrotate_x2.stl` | ea_omega | capital | thing:4267322 "EA - Omega Class Destroyer V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes | One of the four kit parts |
