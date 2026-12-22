@@ -30,8 +30,8 @@ from tools.refview import refview  # noqa: E402
 STL = ROOT / "assets" / "source" / "ea_nova" / "EA_Nova_class_destroyer.stl"
 OUT = ROOT / "tools" / "procgen" / "parts" / "ea_nova_data" / "shells.json"
 LICENCE = (
-    "CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/): measured from a third-party reference model "
-    "(https://www.thingiverse.com/thing:6820713), not GPL; attribution in docs/third-party.md, 'Reference-derived data'"
+    "CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/): measured from a third-party reference model by "
+    "Badhaircut55 (https://www.thingiverse.com/thing:4439655), not GPL; attribution in docs/third-party.md, 'Reference-derived data'"
 )
 MAPPING = ("-x", "+z", "+y")  # the file's axes for starboard, up and aft
 LENGTH_M = 1455.0
