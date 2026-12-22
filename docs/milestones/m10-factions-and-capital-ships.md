@@ -163,7 +163,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
 | [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Fable | not started |
 | [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | in progress |
-| [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | not started |
+| [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | in progress |
 | [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Fable | not started |
 | [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | not started |
 | [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | not started |
