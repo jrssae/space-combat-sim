@@ -15,9 +15,11 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
 
 - **The data.** A mount stands on a base or a hinge and turns to one side of its ship when its hardpoint has `rig` (the asset that
   moves), `rig_up` (its turning axis) and `arc`: `from_deg` to `to_deg`, from dead ahead round to the side away from the ship;
-  `rest_deg`; `tilt_deg`, the least and most it lifts from the plane it turns in, never toward its base (a hinge has 0 and 0 and
-  takes only what its level line meets); and `neighbor`. A gun or an interceptor may have one. A mount without an `arc` runs none
-  of this and behaves as before. No code names a hull.
+  `rest_deg`; `tilt_deg`, the least and most it lifts from the plane it turns in: below 0 it dips toward its base, as far as its own
+  hull allows, and still rests level (a hinge has 0 and 0 and takes only what its level line meets); and `neighbor`. A gun or an
+  interceptor may have one. A mount without an `arc` runs none of this and behaves as before. No code names a hull.
+- **All the way round.** A turret's `arc` runs from -180 to 180 degrees (`side` `round`): it has no end to stop at, so it turns the
+  shorter way, past dead astern too, and the picture with it. The brain weighs it by everything over its lowest tilt.
 - **The neighbor rule.** `neighbor` names the pair beside it (`name`) and the rule the two share: only one of them at a time turns
   past abeam toward the other, which keeps `keep_off_deg` off its own way back; within `near_deg` of that way a pair is raised
   `near_tilt_deg` or more. The lay holds each pose to it every tick (`refresh`, `lay`), not only the picks; a pair waits beside the

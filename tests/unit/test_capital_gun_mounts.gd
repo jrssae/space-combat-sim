@@ -130,6 +130,41 @@ func test_the_novas_eight_fixed_pulse_cannons_fire_ahead_and_six_swivel() -> voi
 	assert_eq(swivels, ["pulse_aft_low_l", "pulse_aft_low_r", "pulse_aft_top_l", "pulse_aft_top_r", "pulse_hangar_l", "pulse_hangar_r"])
 
 
+func test_a_turret_turns_all_the_way_round_and_tilts_below_level() -> void:
+	for up: float in [1.0, -1.0]:
+		var entry: Dictionary = {
+			"name": "turret", "kind": "turret", "position": [169.0, 78.0 * up, 78.0], "rig_up": [0.0, up, 0.0],
+			"arc": {"side": "round", "from_deg": -180.0, "to_deg": 180.0, "rest_deg": 0.0, "tilt_deg": [-6.0, 24.0]},
+		}
+		var m: Dictionary = CapitalGunArcs.of_entry(entry)
+		var arc: Dictionary = m["arc"]
+		assert_eq(m["axis"], Vector3(0.0, up, 0.0))
+		assert_true((m["zero"] as Vector3).is_equal_approx(Vector3.FORWARD), "measured from dead ahead")
+		assert_almost_eq(float(arc["half_deg"]), 180.0, 1e-6)
+		assert_almost_eq(float(arc["rest_deg"]), 0.0, 1e-6, "at rest it points ahead")
+		assert_almost_eq(float(m["half_deg"]), 96.0, 1e-6, "its floor is 6 degrees below level")
+		assert_almost_eq(float(arc["max_elevation_deg"]), 24.0, 1e-6)
+		var axis: Vector3 = m["cone_axis"]
+		for bearing: float in [0.0, 90.0, 180.0, 270.0]:
+			var level: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(bearing))
+			assert_lt(rad_to_deg(axis.angle_to(level)), float(m["cone_half_deg"]), "the brain knows it bears all round, at %d" % bearing)
+		assert_gt(rad_to_deg(axis.angle_to(Vector3(0.0, -up, 0.0))), float(m["cone_half_deg"]), "but not through the ship")
+
+
+func test_a_gun_that_tilts_below_level_starts_level() -> void:
+	var rows: Object = NativeLib.instantiate(&"ScsCapitalGuns")
+	var packed: PackedFloat64Array = CapitalGunMounts.packed(WeaponSpec.of_weapon(&"ea_pulse_cannon_fixed"), 1.0, 40.0)
+	rows.add_owner(1, PackedInt64Array([1]))
+	for lowest: float in [-6.0, 0.0, 10.0]:
+		var index: int = int(rows.add_mount(1, Vector3.ZERO, Vector3.UP, Vector3.FORWARD, 90.0 - lowest, 90.0 - lowest, false, 0.0, packed, Color.WHITE))
+		rows.set_mount_arc(index, 90.0, 45.0, 30.0, -1, 0.0, 0.0, 0.0, 0.0)
+	var poses: PackedFloat64Array = rows.arc_poses(1)
+	assert_eq(poses.size(), 6)
+	for k: int in 3:
+		assert_almost_eq(rad_to_deg(poses[2 * k]), 30.0, 1e-6, "at its rest")
+		assert_almost_eq(rad_to_deg(poses[2 * k + 1]), [0.0, 0.0, 10.0][k], 1e-6, "level, or its lowest where that is above")
+
+
 func test_the_hyperions_heavies_are_fixed_and_its_damage_scale_takes_its_anti_capital_weapons() -> void:
 	var hp: Dictionary = _hardpoints("ea_hyperion")
 	if hp.is_empty():

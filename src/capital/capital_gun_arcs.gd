@@ -1,15 +1,17 @@
 class_name CapitalGunArcs
 extends RefCounted
 ## A capital's guns that turn: pairs standing on a base or a hinge that swing through an arc to one side of the ship and tilt away
-## from their base, as the hardpoints give them (`rig` the model that moves, `rig_up` its turning axis, `arc`). This reads the arc
-## into the frame the native rows aim it in (`capital_gun_arcs.rs`): the axis up, azimuth 0 the arc's middle. Pure but for `join`.
+## from their base, some below level too, and turrets that turn all the way round (-180 to 180), as the hardpoints give them (`rig`
+## the model that moves, `rig_up` its turning axis, `arc`). This reads the arc into the frame the native rows aim it in
+## (`capital_gun_arcs.rs`): the axis up, azimuth 0 the arc's middle. Pure but for `join`.
 ##
 ## `arc`: `from_deg` to `to_deg` round the axis, measured from dead ahead toward the side away from the ship; `rest_deg` where it
 ## rests; `tilt_deg` the least and most it lifts from the plane it turns in; and `neighbor`, the pair beside it (`name`): of the two
 ## only one at a time turns past abeam toward the other, which keeps `keep_off_deg` off its own way back, and within `near_deg` of
 ## that way a pair is raised `near_tilt_deg` or more.
 
-## A cone for what weighs a mount by a cone alone (the capital's brain): round the arc's middle, never wider than this, deg.
+## A cone for what weighs a mount by a cone alone (the capital's brain): round the arc's middle, never wider than this, deg; for a
+## gun that turns all the way round, everything over its lowest tilt.
 const CONE_HALF_MAX_DEG: float = 80.0
 const CONE_HALF_LEVEL_DEG: float = 45.0
 
@@ -35,6 +37,7 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 	var tilt: Array = arc.get("tilt_deg", [0.0, 0.0])
 	var middle: Vector3 = _round(ahead, out, 0.5 * (from + to))
 	var rest: Vector3 = _round(ahead, out, deg_to_rad(float(arc.get("rest_deg", 0.0))))
+	var full: bool = absf(to - from) >= TAU - 1e-6
 	var mid_tilt: float = deg_to_rad(0.5 * (float(tilt[0]) + float(tilt[1])))
 	return {
 		"axis": up,
@@ -42,8 +45,8 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 		"half_deg": 90.0 - float(tilt[0]),
 		"pick_half_deg": 90.0 - float(tilt[0]),
 		"on_axis": false,
-		"cone_axis": (middle * cos(mid_tilt) + up * sin(mid_tilt)).normalized(),
-		"cone_half_deg": minf(CONE_HALF_LEVEL_DEG + float(tilt[1]) - float(tilt[0]), CONE_HALF_MAX_DEG),
+		"cone_axis": up if full else (middle * cos(mid_tilt) + up * sin(mid_tilt)).normalized(),
+		"cone_half_deg": 90.0 - float(tilt[0]) if full else minf(CONE_HALF_LEVEL_DEG + float(tilt[1]) - float(tilt[0]), CONE_HALF_MAX_DEG),
 		"arc": {
 			"half_deg": rad_to_deg(0.5 * absf(to - from)),
 			"max_elevation_deg": float(tilt[1]),

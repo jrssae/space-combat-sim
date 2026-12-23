@@ -267,7 +267,7 @@ impl ScsCapitalGuns {
         arc.near = near_deg.max(0.0).to_radians();
         arc.near_tilt = near_tilt_deg.to_radians().clamp(m.min_elevation, arc.max_elevation);
         m.azimuth = arc.rest;
-        m.elevation = m.min_elevation;
+        m.elevation = m.min_elevation.max(0.0); // level, as it rests
         m.arc = Some(arc);
     }
 

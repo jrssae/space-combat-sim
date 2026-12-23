@@ -80,7 +80,7 @@ func step(delta: float) -> void:
 
 
 func draw_turn(fraction: float) -> void:
-	var turn: Vector2 = _was.lerp(_now, fraction)
+	var turn := Vector2(lerp_angle(_was.x, _now.x, fraction), lerpf(_was.y, _now.y, fraction))  # by the shorter way: a turret passes 180
 	if turn == _drawn:
 		return
 	_drawn = turn

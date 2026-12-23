@@ -1,6 +1,6 @@
-//! Guns that turn through an arc to one side of their ship, as a capital's swivel and hinged pairs do: how far round they turn,
-//! how far they tilt away from their base, where they rest, and the rule two neighbors share so they never swing into each
-//! other. A mount with an arc aims in the arc's own frame (its `axis` the turning axis, azimuth 0 the arc's middle); a mount
+//! Guns that turn on their ship: through an arc to one side of it, as a capital's swivel and hinged pairs do, or all the way
+//! round, as a turret does. How far round they turn, how far they tilt away from their base (and below level, where they may),
+//! where they rest, and the rule two neighbors share so they never swing into each other. A mount with an arc aims in the arc's own frame (its `axis` the turning axis, azimuth 0 the arc's middle); a mount
 //! without one never runs any of this. No engine type in this file but the maths builtins, and nothing allocated per tick.
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -61,6 +61,11 @@ impl Arc {
             want: None,
             idle_s: 0.0,
         }
+    }
+
+    /// Whether it turns all the way round, with no end to stop at: it then takes the shorter way to its target.
+    pub fn round(&self) -> bool {
+        self.half >= PI - EDGE_RAD
     }
 
     /// How far azimuth `azimuth` is off the way to the neighbor, rad (0 to pi).
@@ -131,7 +136,7 @@ impl Arc {
     ) -> (f64, f64) {
         let (to_azimuth, to_elevation) = self.nearest(want_azimuth, want_elevation, min_elevation);
         let limits = rig::Rig {
-            traverse: self.half,
+            traverse: if self.round() { f64::INFINITY } else { self.half },
             max_elevation: self.max_elevation,
             ..rig::Rig::default()
         };
@@ -197,7 +202,7 @@ pub fn aim(arc: &Arc, m: &Mount, f: &Frame, ship_velocity: Vector3, gun: &Gun, a
 }
 
 /// One tick of a mount on an arc that is not aiming as a gun does: a battery turns to where it wants its barrels, and one with
-/// nothing to aim at goes back to its rest after a while.
+/// nothing to aim at goes back to its rest, level, after a while.
 pub fn idle(m: &mut Mount, dt: f64) {
     let Some(mut arc) = m.arc else {
         return;
@@ -210,7 +215,7 @@ pub fn idle(m: &mut Mount, dt: f64) {
         arc.idle_s += dt;
     } else {
         let (turn, raise) = (traverse.min(REST_RATE_RAD_S) * dt, lift.min(REST_RATE_RAD_S) * dt);
-        (m.azimuth, m.elevation) = arc.lay(m.azimuth, m.elevation, arc.rest, m.min_elevation, m.min_elevation, turn, raise);
+        (m.azimuth, m.elevation) = arc.lay(m.azimuth, m.elevation, arc.rest, 0.0, m.min_elevation, turn, raise);
     }
     m.arc = Some(arc);
 }

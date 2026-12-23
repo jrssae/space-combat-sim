@@ -86,6 +86,49 @@ fn the_slew_stays_inside_the_arc_and_never_crosses_the_ship() {
     assert!(!arc.reaches(170.0 * DEG, 0.0, 0.0, 5.0 * DEG));
 }
 
+// A turret's arc: all the way round, 6 below level to 24 above.
+fn turret() -> (Arc, f64) {
+    (Arc::new(PI, 24.0 * DEG, 0.0), -6.0 * DEG)
+}
+
+#[test]
+fn a_turret_turns_all_the_way_round_by_the_shorter_way() {
+    let (arc, low) = turret();
+    for az in [-179.0, -90.0, 0.0, 90.0, 179.0, 180.0] {
+        assert!(arc.allows(az * DEG, 0.0, low) && arc.reaches(az * DEG, 0.0, low, 0.0), "{az}");
+    }
+    for (from, to) in [(170.0, -170.0), (-170.0, 170.0), (100.0, -100.0), (-10.0, 10.0)] {
+        let (mut az, mut el, mut turned) = (from * DEG, 0.0, 0.0);
+        for _ in 0..200 {
+            let was = az;
+            (az, el) = arc.lay(az, el, to * DEG, 0.0, low, 1.0 * DEG, 1.0 * DEG);
+            assert!(az.abs() <= PI + 1e-12 && wrap(az - was).abs() <= 1.0 * DEG + 1e-12, "one step at a time");
+            turned += wrap(az - was).abs();
+        }
+        assert!(wrap(az - to * DEG).abs() < 1e-9 && near(el, 0.0));
+        assert!((turned - wrap((to - from) * DEG).abs()).abs() < 1e-9, "from {from} to {to} it turned {}", turned / DEG);
+    }
+    // A pair on an arc a hair short of the full circle still stops at its ends.
+    let most = Arc::new(179.0 * DEG, 24.0 * DEG, 0.0);
+    let (az, _) = most.lay(170.0 * DEG, 0.0, -170.0 * DEG, 0.0, low, 5.0 * DEG, 5.0 * DEG);
+    assert!(near(az, 165.0 * DEG), "back the long way");
+}
+
+#[test]
+fn a_turret_tilts_below_level_and_rests_level() {
+    let (arc, low) = turret();
+    assert!(arc.allows(0.5, -6.0 * DEG, low) && !arc.allows(0.5, -7.0 * DEG, low));
+    assert!(arc.allows(0.5, 24.0 * DEG, low) && !arc.allows(0.5, 25.0 * DEG, low));
+    assert!(near(arc.lay(0.0, 0.0, 0.0, -30.0 * DEG, low, 1.0, 1.0).1, low));
+    let mut m = mount(1);
+    (m.arc, m.min_elevation) = (Some(arc), low);
+    (m.azimuth, m.elevation) = (170.0 * DEG, low);
+    for _ in 0..3000 {
+        idle(&mut m, 1.0 / 60.0);
+    }
+    assert!(near(m.azimuth, 0.0) && near(m.elevation, 0.0), "it rests level, not at its lowest");
+}
+
 #[test]
 fn neither_turns_past_abeam_toward_the_other_while_the_other_is_not_well_away() {
     // The neighbor lies at the arc's -90 end (dead ahead for an aft pair).
