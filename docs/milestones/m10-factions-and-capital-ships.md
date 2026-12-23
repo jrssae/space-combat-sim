@@ -164,14 +164,14 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Fable | not started |
 | [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | in progress |
 | [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | in progress |
-| [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Fable | not started |
+| [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Opus | in progress |
 | [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | not started |
 | [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | not started |
 | [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Opus | in progress |
 | [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | not started |
 | [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | not started |
 | [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | not started |
-| [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | not started |
+| [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | in progress |
 | [T36](m10/T36.md) | F | Vorlon transport, 100 m, with its petals (Q49, Q215) | T06, T19, T62 | Fable | not started |
 | [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | not started |
 | [T38](m10/T38.md) | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
@@ -270,6 +270,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
 | [T183](m10/T183.md) | A | A ship's own jump point is twice as wide as the ship is wide or high, and open 20 s or until it is through plus 5 s (Q211) | T174, T181 | Opus | not started |
 | [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | not started |
+| [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a jumpgate's vortex and destroys the ships too close to it (Q224) | T35, T183 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
