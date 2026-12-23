@@ -275,12 +275,19 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   (`queue`, `is_queued`) for the field's landing at the end of its step, which the native blast batch runs (M10-T76, §22.4:
   one blast each, falloff damage and push on every hull in reach, friend or foe), and the field draws each one that went off
   (`MineField.went_off`, `DestructionDirector.watch_mines`).
+- **When a laid mine is live** (T177), the player's or an AI's: once its time is over (an energy mine: it has arrived) and its
+  layer's hull surface has once been `clear_blasts` (1.5) blast radii away (90 m guided, 450 m energy;
+  `mine_kernels::clear_of_layers`, for good once met). Until then it is `DORMANT`, and an energy mine's fuse starts only when it
+  is live. A layer destroyed or gone holds nothing back but the time. A placed mine has no layer and is live at once.
+- **Safe mines.** `MineLayers.make_safe` stops the trigger, the homing (a hunting mine stops there) and the fuse of every mine a
+  ship laid, at any range, and of those it lays later; a touch, a shot or a blast still sets them off. Live again, a fuse burns
+  its whole length. `forget_safe` (a respawn) ends it for mines to come. Only the player gives the order (§22.18).
 - **In flight a mine is a bolt row.** An energy mine and a homing guided mine are owned bolt rows of the missile kind (no
   damage, no look, `hits_left` from the kind's toughness): the capitals' interceptors shoot them down like any missile (three
   pulses for an energy mine), and so do the guns of any hostile ship, the player's and the fighters' included: each tick
   `mine_kernels::shots_on_flights` takes every hostile bolt or missile whose swept sphere touched a flying mine's body on its last
   move (`intercept_kernels::first_touch`, bolt rows in row order, never a beam or a pulse) and spends it against one of the mine's
-  hits (`ScsMineRows.shots_on_flight`; main thread, no randomness: 1 and 6 threads alike, `test_mine_flight_threads`); the field draws the mine itself from its row's place. A row spent by the pulses takes the mine out
+  hits (`test_mine_flight_threads`); the field draws the mine itself from its row's place. A row spent by the pulses takes the mine out
   of play with no blast; a row that vanished (a hull struck it, its time ran out) sets it off where it was. A mine on the ground
   is no bolt: only touches, shots (placed fields) and blasts reach it. Batteries cover the hemispheres over their decks, so an
   Omega's side batteries engage a mine coming in from the flank, not one level along its axis.
@@ -291,8 +298,8 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   mine at where it will be, stopping 100 m short of its surface (`surface::path_entry`); the Vorchan's mount (`centauri_guided_mine`)
   drops 4 guided mines side by side every 30 s while a hostile hull is within 3 km astern, at most 12 in play from the ship. A
   layer's blast scale (`set_layer_blast_scale`, the hull's `weapon_damage` over the mine's) stays with each mine it lays. A
-  lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`). The Vorchans have the guided one;
-  the energy launchers wait for the G'Quan (T25), so their tests drive the test cruiser's.
+  lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`). The energy
+  launchers wait for the G'Quan (T25): their tests drive the test cruiser's.
 - **Placing fields (data).** A scenario's `minefields[]` and a mission's `MissionApi.lay_minefield` take one entry
   (`MineFieldPlan`: `faction`, `kind`, `pattern` box, sphere, shell, ring, line or points, its numbers, `seed`, `min_gap_m`;
   `centre` the field's anchor in a scenario, `at` and `anchor` in a mission). The mines of a placed field are `StaticRows` of
@@ -307,11 +314,10 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   (102 rows): median 40 us a tick, p99 70 us, with one thread and six (`test_mine_cost`); a blast's landing is T09's
   170 to 220 us each.
 - **Console and state.** `mines [view|set_off|list|spawn|clear]`, provider `mines` (`info.md`); `MineConsole` is registered by
-  `Main`. Tests: `mine_kernels` and `mine_layers` in cargo; `test_mine_kinds`, `test_mine_field_plan`, `test_mine_field`
-  (the scene: trigger, falloff, chain, a death's blast, the hull touch, the energy mine arriving and shot down, guided drops,
-  radar, scenario and mission data, console), `test_mine_field_threads`, `test_mine_cost`, and the M7-T64 files ported
-  (`test_standins`, `test_rocks_and_mines`, `test_mine_blast`, `test_bench`).
-- **Known gaps.** A mine on the ground laid in battle is reached only by touches and blasts (a placed field's mines are shot by the hit resolver's rock grid, any side's bolt, one hit each); a guided mine does not
+  `Main`. Tests: `mine_kernels` and `mine_layers` in cargo; `test_mine_kinds`, `test_mine_field_plan`, `test_mine_field` (the scene),
+  `test_mine_field_threads`, `test_mine_order_threads`, `test_mine_cost`, `test_standins`, `test_rocks_and_mines`,
+  `test_mine_blast`, `test_bench`.
+- **Known gaps.** A resting mine laid in battle is reached only by touches and blasts; a guided mine does not
   home on a hull with no hit volumes beyond its sphere's gap; an energy mine's stand-off is read from the surface at launch (a
   target that turns after launch may be missed); the bench's counters and `StandinDirector.add_mines` stay until T45.
 

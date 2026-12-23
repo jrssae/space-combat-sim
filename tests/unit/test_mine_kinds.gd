@@ -28,7 +28,9 @@ func test_each_kind_goes_off_with_its_row_of_the_blast_table() -> void:
 		assert_not_null(blast, "%s has a blast" % MineKinds.NAMES[k])
 		assert_eq([blast.d0, blast.radius_m], expected[k], "%s's blast is T03's" % MineKinds.NAMES[k])
 	var spec: PackedFloat64Array = MineKinds.numbers(MineKinds.PROX)
-	assert_eq(spec.size(), 12, "the numbers the rows take")
+	assert_eq(spec.size(), 13, "the numbers the rows take")
+	assert_eq([MineKinds.numbers(MineKinds.GUIDED)[12], MineKinds.numbers(MineKinds.ENERGY)[12]], [90.0, 450.0],
+			"how far the ship that laid it must have been: one and a half blasts")
 	assert_eq(spec[9], 120.0, "the blast radius is the table's, for the chain")
 
 

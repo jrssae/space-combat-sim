@@ -1,6 +1,6 @@
 extends GutTest
 ## The comms menu's rings for a capital the player flies (Q207), without the game around them: TURRETS only where a weapon fires by
-## itself, the order in force marked, entries that carry their ship, and every line readable in the smallest window.
+## itself and MINES where it lays some, the order in force marked, entries that carry their ship, and every line readable in the smallest window.
 
 ## How many weapons take the turrets' orders on each hull the player may fly; 0 shows no TURRETS.
 const TURRETS: Dictionary[StringName, int] = {
@@ -8,6 +8,7 @@ const TURRETS: Dictionary[StringName, int] = {
 	&"centauri_primus": 8,
 	&"raider_strike_carrier": 0, &"ea_asimov": 0,
 }
+const LAYS_MINES: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii"]
 const SMALLEST: Vector2 = Vector2(960.0, 540.0)
 ## The most entries the design gives a ship's first ring.
 const MOST_SYSTEMS: int = 5
@@ -36,7 +37,7 @@ func _labels(entries: Array[Dictionary]) -> Array[String]:
 	return out
 
 
-func test_turrets_show_only_on_a_hull_with_weapons_that_fire_by_themselves() -> void:
+func test_a_ring_shows_only_what_the_hull_has() -> void:
 	var seat := FlownCapital.new()
 	for type: StringName in FreeFlightShips.types():
 		if not ShipCatalog.is_capital(type):
@@ -44,8 +45,12 @@ func test_turrets_show_only_on_a_hull_with_weapons_that_fire_by_themselves() -> 
 		var cap: CapitalShip = _flown(type, seat)
 		assert_true(TURRETS.has(type), "%s is in this test's table" % type)
 		assert_eq(TurretOrders.weapons_of(cap), TURRETS.get(type, -1), "%s: weapons that take the orders" % type)
-		assert_eq(_labels(CapitalPage.systems(cap, TurretOrders.Order.AT_WILL, "")),
-				(["TURRETS"] if TURRETS.get(type, 0) > 0 else []) as Array[String], "%s: its ring" % type)
+		var expected: Array[String] = []
+		if TURRETS.get(type, 0) > 0:
+			expected.append("TURRETS")
+		if LAYS_MINES.has(type):
+			expected.append("MINES")
+		assert_eq(_labels(CapitalPage.systems(cap, TurretOrders.Order.AT_WILL, "")), expected, "%s: its ring" % type)
 		cap.pilot = null
 		cap.free()
 	seat.free()
@@ -62,6 +67,18 @@ func test_the_turrets_ring_marks_the_order_in_force_and_names_the_target() -> vo
 	ring = CapitalPage.turret_ring(ship, TurretOrders.Order.MY_TARGET, "Vorchan 2")
 	assert_eq(ring[0]["sub"], "now")
 	assert_eq(CapitalPage.systems(ship, TurretOrders.Order.CEASE_FIRE, "")[0]["sub"], "cease fire")
+
+
+## `mines` as `MineLayers.standing` gives them: live, arming, safe, the most, whether it lays them safe.
+func test_the_mines_entry_says_what_one_press_does() -> void:
+	ship = CapitalShip.create(&"centauri_vorchan", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
+	var safe: int = CapitalPage.MINES_SAFE
+	var live: int = CapitalPage.MINES_LIVE
+	for case: Array in [[[4, 4, 0, 12, 0], "make 8 safe", safe], [[0, 0, 8, 12, 1], "make 8 live", live], [[0, 0, 8, 12, 0], "make 8 live", live],
+			[[0, 4, 8, 12, 0], "make 12 safe", safe], [[0, 0, 0, 12, 0], "none laid", safe], [[0, 0, 0, 12, 1], "none laid", live]]:
+		var entry: Dictionary = CapitalPage.mines_entry(ship, PackedInt64Array(case[0]))
+		assert_eq(entry["sub"], case[1], str(case[0]))
+		assert_eq(CapitalPage.read(entry["payload"]), {"ship": ship, "system": CapitalPage.MINES, "order": case[2]}, str(case[0]))
 
 
 func test_an_entry_carries_the_ship_it_is_for() -> void:
@@ -85,6 +102,8 @@ func test_every_line_fits_in_the_smallest_window() -> void:
 	var first: Array[Dictionary] = []
 	for order: TurretOrders.Order in TurretOrders.NAMES:
 		first.append_array(CapitalPage.systems(ship, order, ""))
+	for mines: PackedInt64Array in [[8, 4, 0, 12, 0], [0, 0, 12, 12, 1], [0, 0, 0, 12, 0], [0, 0, 0, 12, 1]] as Array[PackedInt64Array]:
+		first.append(CapitalPage.mines_entry(ship, mines))
 	for title: String in [CommsMenuDirector.STATION_TITLE, "EAS THEMISTOCLES"]:
 		first.append(CapitalPage.guest({"title": title, "entries": []}))
 	var rings: Array = [[first, MOST_SYSTEMS]]

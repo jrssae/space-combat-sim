@@ -45,6 +45,16 @@ func test_a_hull_without_a_system_has_no_row_for_it() -> void:
 	assert_eq(CapitalStatus.counts(null), CapitalStatus.NONE)
 
 
+func test_the_mines_row_shows_once_some_are_laid() -> void:
+	for case: Array in [[[4, 4, 0, 12, 0], "MINES 8", "4 LIVE, 4 ARMING", HudLayout.LINE_COLOR], [[12, 0, 0, 12, 0], "MINES 12", "12 LIVE", HudLayout.LINE_COLOR],
+			[[0, 0, 8, 12, 1], "MINES 8", "SAFE", HudLayout.AMBER], [[4, 0, 4, 12, 0], "MINES 8", "4 LIVE, 4 SAFE", HudLayout.AMBER]]:
+		var rows: Array[Dictionary] = CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, PackedInt64Array(case[0]))
+		assert_eq(rows.size(), 3)
+		assert_eq([rows[2]["label"], rows[2]["state"], rows[2]["state_color"], rows[2]["bar"]], [case[1], case[2], case[3], case[3]], str(case[0]))
+		assert_almost_eq(float(rows[2]["share"]), CapitalStatus.mines_laid(PackedInt64Array(case[0])) / 12.0, 0.001)
+	assert_eq(CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, [0, 0, 0, 12, 1] as PackedInt64Array).size(), 2, "none laid, no row")
+
+
 func test_the_rows_stand_in_the_rosters_place_and_a_wing_follows_under_them() -> void:
 	var input := HudInput.new()
 	input.viewport_size = Vector2(1920.0, 1080.0)

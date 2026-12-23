@@ -9,6 +9,12 @@ extends Node
 
 const NODE_NAME: StringName = &"MineLayers"
 
+## What `standing` holds of a ship's mines in play: live, not live yet, made safe; then the most it may have, and 1 while it lays
+## them safe.
+enum Standing { LIVE = 0, ARMING = 1, SAFE = 2, MOST = 3, LAYS_SAFE = 4 }
+
+const NONE_LAID: PackedInt64Array = [0, 0, 0, 0, 0]
+
 var _field: MineField = null
 var _ships: Array[CapitalShip] = []
 var _layers: Dictionary = {}  # ship -> Array[Dictionary]: {"index": the rows' layer, "name": the mount's}
@@ -99,9 +105,41 @@ func readiness(ship: CapitalShip) -> PackedFloat64Array:
 	return out
 
 
+## Whether hull `ship` has mounts that lay mines.
+static func lays(ship: CapitalShip) -> bool:
+	return ship != null and not of_hardpoints(ship.hardpoints(), ship.type_id).is_empty()
+
+
+## `ship`'s mines (`Standing`), `NONE_LAID` for a hull that lays none.
+static func standing(ship: CapitalShip) -> PackedInt64Array:
+	var rows: Object = _rows_of(ship)
+	return rows.standing(ship.get_instance_id()) if rows != null else NONE_LAID
+
+
+## Every mine `ship` laid, however far off, is safe (no trigger, no homing, no fuse) or live again, and those it lays from now on.
+## A touch, a shot or another blast still sets a safe one off.
+static func make_safe(ship: CapitalShip, safe: bool) -> void:
+	var rows: Object = _rows_of(ship)
+	if rows != null:
+		rows.make_safe(ship.get_instance_id(), safe)
+
+
+## `ship` lays live mines again; those in play stay as they are.
+static func forget_safe(ship: CapitalShip) -> void:
+	var rows: Object = _rows_of(ship)
+	if rows != null:
+		rows.forget_safe(ship.get_instance_id())
+
+
 ## How many layers the battle's rows hold.
 func layer_count() -> int:
 	return int(_field.rows.layer_count()) if _field != null and _field.rows != null else 0
+
+
+# The rows `ship` lays its mines into, null for a hull that lays none.
+static func _rows_of(ship: CapitalShip) -> Object:
+	var layers: MineLayers = of(ship.get_parent()) if ship != null and ship.is_inside_tree() else null
+	return layers._field.rows if layers != null and layers._layers.has(ship) and is_instance_valid(layers._field) else null
 
 
 func _join(ship: CapitalShip, mounts: Array[Dictionary], world: WorldFrame) -> void:

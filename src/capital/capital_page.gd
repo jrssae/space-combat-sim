@@ -7,6 +7,10 @@ extends RefCounted
 ## What an entry's payload starts with; the rest is `<ship's instance id>:<system>:<order>`.
 const PAYLOAD_PREFIX: String = "ship:"
 const TURRETS: String = "turrets"
+const MINES: String = "mines"
+## A MINES payload's orders.
+const MINES_LIVE: int = 0
+const MINES_SAFE: int = 1
 ## The turret orders in ring order: on my target first, so A at once gives it.
 const TURRET_RING: Array[TurretOrders.Order] = [TurretOrders.Order.MY_TARGET, TurretOrders.Order.CEASE_FIRE, TurretOrders.Order.AT_WILL]
 const TURRET_DETAILS: Dictionary[TurretOrders.Order, String] = {
@@ -17,13 +21,29 @@ const TURRET_DETAILS: Dictionary[TurretOrders.Order, String] = {
 
 
 ## `ship`'s first ring: what its hull has. `turrets` is the order its turrets are under, `target` the name of the hostile the
-## player has selected ("" for none).
-static func systems(ship: CapitalShip, turrets: TurretOrders.Order, target: String) -> Array[Dictionary]:
+## player has selected ("" for none), `mines` what `MineLayers.standing` says of its mines.
+static func systems(ship: CapitalShip, turrets: TurretOrders.Order, target: String,
+		mines: PackedInt64Array = MineLayers.NONE_LAID) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if TurretOrders.weapons_of(ship) > 0:
 		out.append({"label": "TURRETS", "sub": TurretOrders.NAMES[turrets], "detail": "Orders for the guns that fire by themselves",
 				"page": {"title": "TURRETS", "entries": turret_ring(ship, turrets, target)}})
+	if MineLayers.lays(ship):
+		out.append(mines_entry(ship, mines))
 	return out
+
+
+## The entry that makes all of `ship`'s mines safe in one press, or live when they are all safe; with none laid, those to come.
+static func mines_entry(ship: CapitalShip, mines: PackedInt64Array) -> Dictionary:
+	var made_safe: int = mines[MineLayers.Standing.SAFE]
+	var laid: int = mines[MineLayers.Standing.LIVE] + mines[MineLayers.Standing.ARMING] + made_safe
+	var to_live: bool = made_safe == laid if laid > 0 else mines[MineLayers.Standing.LAYS_SAFE] == 1
+	var detail: String = "One press: every mine this ship laid is live again" if to_live \
+			else "One press: every mine this ship laid is safe until you make them live"
+	if laid == 0:
+		detail = "One press: the mines you lay will be %s" % ("live" if to_live else "safe")
+	return {"label": "MINES", "sub": "make %d %s" % [laid, "live" if to_live else "safe"] if laid > 0 else "none laid", "detail": detail,
+			"payload": "%s%d:%s:%d" % [PAYLOAD_PREFIX, ship.get_instance_id(), MINES, MINES_LIVE if to_live else MINES_SAFE]}
 
 
 ## `ship`'s turret orders; the one in force says "now". On my target names what it goes for in its detail, where the longest name fits.

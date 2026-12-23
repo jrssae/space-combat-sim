@@ -137,7 +137,7 @@ impl ScsMineRows {
     }
 
     /// Kind `kind`'s numbers (`mine_kernels::SPEC_LEN` of them: trigger, body, arm, dormant, speed, home range, fuse, capitals
-    /// only, turn rate, blast radius, toughness, radar range). False for a kind or numbers it refuses.
+    /// only, turn rate, blast radius, toughness, radar range, how far its layer must be). False for a kind or numbers it refuses.
     #[func]
     fn set_spec(&mut self, kind: i64, numbers: PackedFloat64Array) -> bool {
         let Some(spec) = Spec::from_slice(numbers.as_slice()) else {
@@ -252,8 +252,8 @@ impl ScsMineRows {
         self.mines.in_play() as i64
     }
 
-    /// Mine `slot`'s `[kind, faction index, state, owner body, offset from the node, velocity, whether it is fixed]`, or an
-    /// empty array for a free slot.
+    /// Mine `slot`'s `[kind, faction index, state, owner body, offset from the node, velocity, whether it is fixed, whether it is
+    /// live, whether it was made safe]`, or an empty array for a free slot.
     #[func]
     fn info(&self, slot: i64) -> VarArray {
         let mut out = VarArray::new();
@@ -268,6 +268,8 @@ impl ScsMineRows {
         out.push(&m.local[i].to_variant());
         out.push(&m.vel[i].to_variant());
         out.push(&m.fixed[i].to_variant());
+        out.push(&m.is_live(i).to_variant());
+        out.push(&m.safe[i].to_variant());
         out
     }
 
@@ -300,6 +302,7 @@ impl ScsMineRows {
                 delta,
             };
             if live {
+                mk::clear_of_layers(&mut self.mines, &specs, world.rows, origin, |body| guard.row_of_id(body));
                 mk::step(&mut self.mines, &specs, &world, &mut self.out);
             } else {
                 self.out.clear();
@@ -448,15 +451,39 @@ impl ScsMineRows {
         }
     }
 
+    /// Every mine ship `owner` laid here is `safe` (no trigger, no homing, no fuse) or live from now on, and those it lays later.
+    #[func]
+    fn make_safe(&mut self, owner: i64, safe: bool) {
+        self.mines.make_safe(owner, safe);
+    }
+
+    /// Ship `owner` lays live mines again; those in play stay as they are.
+    #[func]
+    fn forget_safe(&mut self, owner: i64) {
+        self.mines.forget_safe(owner);
+    }
+
+    /// Ship `owner`'s mines: `[live, not live yet, made safe, the most it may have in play, 1 when it lays them safe]`.
+    #[func]
+    fn standing(&self, owner: i64) -> PackedInt64Array {
+        let (live, arming, safe) = self.mines.standing(owner);
+        // A kind's mounts share its cap.
+        let most: u32 = (0..KINDS as u8)
+            .map(|k| self.layers.iter().filter(|l| l.owner == owner && l.kind == k).map(|l| l.max_in_play).max().unwrap_or(0))
+            .sum();
+        PackedInt64Array::from([live as i64, arming as i64, safe as i64, i64::from(most), i64::from(self.mines.lays_safe(owner))])
+    }
+
     /// When layer `index` may lay again, sim seconds.
     #[func]
     fn layer_ready_at(&self, index: i64) -> f64 {
         usize::try_from(index).ok().and_then(|i| self.layers.get(i)).map_or(0.0, |l| l.next_at)
     }
 
-    /// Ship `owner` is gone: its layers stop for good (their indices stay).
+    /// Ship `owner` is gone: its layers stop for good (their indices stay), and its mines stay as they are.
     #[func]
     fn remove_owner(&mut self, owner: i64) {
+        self.mines.forget_safe(owner);
         for l in self.layers.iter_mut().filter(|l| l.owner == owner) {
             l.works = false;
             l.owner = 0;
@@ -504,7 +531,7 @@ impl ScsMineRows {
                 continue;
             }
             word(u64::from(m.kind[i]));
-            word(u64::from(m.state[i]));
+            word(u64::from(m.state[i]) | u64::from(m.clear[i]) << 8 | u64::from(m.safe[i]) << 9);
             for c in [m.local[i].x, m.local[i].y, m.local[i].z, m.vel[i].x, m.vel[i].y, m.vel[i].z] {
                 word(u64::from(c.to_bits()));
             }
