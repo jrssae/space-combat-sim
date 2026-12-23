@@ -258,6 +258,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T170](m10/T170.md) | A | The AI Omega fights bow-on: it turns its bow to the target so its locked bow pods fire, by a flag any hull can use (Q197) | T169 | Opus | in progress |
 | [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
 | [T172](m10/T172.md) | A | The Avioki and the Hyperion turn like the Nova: 180 degrees in about 18 s (Q200) | T167, T171 | Opus | not started |
+| [T173](m10/T173.md) | A | Controls review: how the player of a capital commands its own turrets, fighter wings, jump point and dropped mines; a proposal, no game code | T168 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
