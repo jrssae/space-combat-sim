@@ -5,9 +5,10 @@ extends RefCounted
 ## Pure: `ShipDock` flies by it.
 
 const DATA_PATH: String = "res://data/capitals/ship_docks.json"
-## Who a hull's places take (`accepts`): every craft whatever its side, or only craft of the ship's own side and of sides
-## friendly to it (a neutral is refused too: the strike carrier's bay).
+## Who a hull's places take (`accepts`): every craft whatever its side, every craft but one hostile to the ship, or only craft
+## of the ship's own side and of sides friendly to it (a neutral is refused too: the strike carrier's bay).
 const ACCEPTS_ANY: String = "any"
+const ACCEPTS_NOT_HOSTILE: String = "not_hostile"
 const ACCEPTS_ALLIED: String = "allied"
 const DEFAULTS: Dictionary = {
 	"join_out_m": 220.0, "join_m": 12.0, "join_max_mps": 6.0, "nose_tol_deg": 6.0, "lane_mps": 14.0, "final_mps": 1.5,
@@ -34,9 +35,12 @@ static func options(hull_type: StringName) -> Dictionary:
 
 ## Whether a hull with these options takes a craft flying for `craft_faction` at a ship of `ship_faction`.
 static func accepts(opts: Dictionary, craft_faction: StringName, ship_faction: StringName) -> bool:
-	if String(opts.get("accepts", ACCEPTS_ANY)) != ACCEPTS_ALLIED:
-		return true
-	return Factions.relation(craft_faction, ship_faction) == Factions.Relation.FRIENDLY
+	match String(opts.get("accepts", ACCEPTS_ANY)):
+		ACCEPTS_ALLIED:
+			return Factions.relation(craft_faction, ship_faction) == Factions.Relation.FRIENDLY
+		ACCEPTS_NOT_HOSTILE:
+			return not Factions.is_hostile(craft_faction, ship_faction)
+	return true
 
 
 ## Reads the file again on the next call (tests).

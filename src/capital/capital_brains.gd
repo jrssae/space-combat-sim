@@ -171,7 +171,7 @@ func _physics_process(delta: float) -> void:
 		if flags[i] & 1:
 			var has_aim: bool = flags[i] & 2 != 0
 			if guns != null:
-				guns.set_order_id(ship, targets[i], aims[i], has_aim)
+				guns.set_order_id(ship, targets[i], aims[i], has_aim, flags[i] & 16 != 0)
 			if beams != null:
 				beams.set_order_id(ship, targets[i], aims[i], has_aim)
 		if flags[i] & 4:

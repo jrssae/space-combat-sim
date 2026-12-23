@@ -126,6 +126,15 @@ func _states(cap: CapitalShip) -> Dictionary[String, Dictionary]:
 	return out
 
 
+# How many big turrets of `cap` hold each of `targets`.
+func _shares(cap: CapitalShip, targets: Array[CapitalShip]) -> Array[int]:
+	var held: Dictionary[int, int] = _held(cap, BIG)
+	var out: Array[int] = []
+	for t: CapitalShip in targets:
+		out.append(held.get(t.get_instance_id(), 0))
+	return out
+
+
 # What the guns whose names start with `prefix` hold: a target's id to how many of them hold it.
 func _held(cap: CapitalShip, prefix: String) -> Dictionary[int, int]:
 	var out: Dictionary[int, int] = {}
@@ -227,6 +236,45 @@ func test_each_turret_takes_a_target_of_its_own_capitals_for_the_big_fighters_fo
 	await _fly(4.0)
 	big = _held(cap, BIG)
 	assert_false(big.has(0), "none of the big turrets idles while a fighter is in reach: %s" % big)
+
+
+func test_ordered_onto_a_capital_all_its_big_turrets_take_it_and_spread_again_once_the_order_ends() -> void:
+	var cap: CapitalShip = _spawn(PRIMUS, CENTAURI, 1000.0, 0.0, 0.0, true)
+	var near: CapitalShip = _target(&"ea_hyperion", 3600.0, -900.0, 90.0)
+	var far: CapitalShip = _target(&"ea_hyperion", 4000.0, 900.0, 90.0)
+	if cap == null or near == null or far == null:
+		return
+	var raider: int = _raider(cap, Vector3(0.0, 0.0, -1900.0)).ship.get_instance_id()
+	var core: Object = SimCore.for_tree(get_tree()).core
+	var id: int = cap.get_instance_id()
+	await _fly(6.0)
+	assert_eq(_shares(cap, [near, far]), [2, 2], "no order: two big turrets on each")
+	for ordered: CapitalShip in [far, near]:
+		core.capital_set_orders(id, ordered.get_instance_id(), 0, true, false)  # as `CapitalOrders` hands an attack order on
+		await _fly(4.0)
+		assert_eq(_held(cap, BIG), {ordered.get_instance_id(): 4} as Dictionary[int, int], "all four on the one it is ordered onto")
+		assert_true(_held(cap, SMALL).has(raider), "its small turrets keep to the fighter")
+	core.capital_set_orders(id, 0, 0, false, false)
+	await _fly(4.0)
+	assert_eq(_shares(cap, [near, far]), [2, 2], "the order over: they spread again")
+
+
+func test_a_pilots_on_my_target_gathers_its_big_turrets_too() -> void:
+	var cap: CapitalShip = _spawn(PRIMUS, CENTAURI, 1000.0, 0.0, 0.0, true)
+	var near: CapitalShip = _target(&"ea_hyperion", 3600.0, -900.0, 90.0)
+	var far: CapitalShip = _target(&"ea_hyperion", 4000.0, 900.0, 90.0)
+	if cap == null or near == null or far == null:
+		return
+	var orders := TurretOrders.new()
+	assert_eq(TurretOrders.weapons_of(cap), 8, "every turret takes the pilot's orders")
+	await _fly(6.0)
+	assert_eq(_shares(cap, [near, far]), [2, 2], "at will: two big turrets on each")
+	orders.give(cap, TurretOrders.Order.MY_TARGET, {"body": far.get_instance_id(), "part": 0})
+	await _fly(4.0)
+	assert_eq(_held(cap, BIG), {far.get_instance_id(): 4} as Dictionary[int, int], "on my target: all four on it")
+	orders.forget(cap)
+	await _fly(4.0)
+	assert_eq(_shares(cap, [near, far]), [2, 2], "at will again: they spread")
 
 
 func test_a_turret_whose_own_hull_hides_the_enemy_holds_its_fire() -> void:
@@ -364,15 +412,44 @@ func test_the_brezebel_and_the_shuttle_fly_in_between_the_prongs_to_their_berths
 	gut.p("off the lane, off the heading: %s" % off)
 
 
-func test_it_opens_its_own_point_fifteen_hundred_meters_ahead_and_leaves_by_it() -> void:
+func test_its_bay_takes_every_side_not_hostile_to_it() -> void:
+	var cap: CapitalShip = _spawn(PRIMUS, CENTAURI, 5000.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	var dock: ShipDock = cap.dock
+	main.ships.prepare(&"centauri_shuttle", 1)
+	var at: UniversePos = main.world.to_universe(cap.global_transform * Vector3(0.0, 400.0, -1500.0))
+	var brain: PilotBrain = BrainFactory.from_behaviour({"type": "idle", "hold": true}, at, 3)["brain"]
+	var visitor: Combatant = main.ships.acquire("VISITOR", at, Basis.IDENTITY, main.world.rest_velocity(), brain, &"centauri_shuttle")
+	assert_not_null(visitor, "a shuttle from the pool")
+	if visitor == null:
+		return
+	for faction: StringName in [CENTAURI, Factions.NEUTRAL, Factions.EARTH_ALLIANCE, Factions.RAIDERS]:
+		var hostile: bool = Factions.is_hostile(faction, CENTAURI)
+		assert_eq(hostile, faction == Factions.RAIDERS, "of these the raiders alone are hostile to it")
+		HangarCraft.give_faction(visitor, faction)
+		HangarCraft.give_faction(main.combatant, faction)
+		await _fly(1.5)
+		assert_eq(dock.refusal(visitor.ship), "%s takes no hostile craft" % cap.targetable.display_name if hostile else "", "a craft of %s" % faction)
+		assert_eq(dock.bay_nav.visible, not hostile, "a player of %s is shown the bay, or not" % faction)
+	assert_ne(dock.start(visitor.ship), "", "the raiders' shuttle is not let in")
+	HangarCraft.give_faction(visitor, Factions.NEUTRAL)
+	assert_eq(dock.start(visitor.ship), "", "a neutral one is on its way")
+	assert_eq(dock.visits().size(), 1)
+
+
+func test_it_opens_its_own_point_two_kilometers_ahead_and_leaves_by_it() -> void:
 	var cap: CapitalShip = _spawn(PRIMUS, CENTAURI, 5000.0, 0.0, 0.0, true)
 	if cap == null:
 		return
 	await wait_physics_frames(3)
 	assert_true(cap.can_open_jump_point())
 	assert_almost_eq(cap.jump_drive.recharge_s, CapitalData.jump_recharge_s(&"destroyer"), 1e-6)
+	assert_almost_eq(cap.jump_drive.recharge_s, 90.0, 1e-6)
 	var bow: float = float((MeshAssets.read_manifest(String(PRIMUS))["aabb_min"] as Array)[2])
-	assert_almost_eq(bow - (cap.jump_anchor["position"] as Vector3).z, 1500.0, 1.0, "its point stands 1 500 m ahead of the bow")
+	assert_almost_eq(bow - (cap.jump_anchor["position"] as Vector3).z, 2000.0, 1.0, "its point stands 2 km ahead of the bow")
+	assert_eq(float(cap.jump_anchor["mouth_radius_m"]), 650.0)
 	cap.damageable.hull.hp = 0.25 * cap.damageable.hull.max_hp
 	SimCore.for_tree(get_tree()).core.note_hull(cap.get_instance_id(), cap.damageable.hull.hp, cap.damageable.hull.max_hp)
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
@@ -380,6 +457,10 @@ func test_it_opens_its_own_point_fifteen_hundred_meters_ahead_and_leaves_by_it()
 	brains.withdrew.connect(func(ship: CapitalShip, _via: StringName) -> void: gone[0] = gone[0] or ship == cap)
 	await _fly(20.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
 	assert_eq(brains.withdrawing_via(cap), CapitalWithdraw.VIA_OWN_POINT, "it opened its own point")
+	for node: Node in main.find_children("*", "JumpVortex", true, false):
+		var point := node as JumpVortex
+		if point.opener == cap:
+			gut.p("its mouth: %.0f m in radius, %.0f m ahead" % [point.fit.mouth_radius_m, bow - (cap.global_transform.affine_inverse() * point.global_position).z])
 	await _fly(600.0, func() -> bool: return gone[0], FAST)
 	assert_true(gone[0], "it went through and left play")
 

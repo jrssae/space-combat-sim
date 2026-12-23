@@ -248,6 +248,8 @@ pub struct Owner {
     pub bodies: Vec<i64>,
     pub order: i64,
     pub order_aim: Option<Vector3>,
+    /// The ship was ordered onto that target, its brain did not pick it: spreading heavy guns take it too.
+    pub ordered: bool,
     pub fire: FireOrder,
 }
 
@@ -255,6 +257,19 @@ impl Owner {
     // Whether mount `m` of this ship must not fire now: under a cease fire all but a burst already begun.
     pub(crate) fn holds_fire(&self, m: &Mount) -> bool {
         self.fire.cease && m.burst_fired == 0
+    }
+}
+
+/// `owner` takes `order` with its aim point, `ordered` when it was given and not its brain's own pick. Once an order it was given
+/// ends, its spreading guns still on that target pick again at once and part evenly.
+pub(crate) fn take_order(owner: &mut Owner, mounts: &mut [Mount], order: i64, aim: Option<Vector3>, ordered: bool) {
+    let was = if owner.ordered && !ordered { owner.order } else { 0 };
+    (owner.order, owner.order_aim, owner.ordered) = (order, aim, ordered);
+    if was != 0 {
+        for m in mounts.iter_mut().filter(|m| m.owner == owner.body && m.spread && m.target == was && m.trigger.is_none()) {
+            m.target = 0;
+            m.pick_wait = 0;
+        }
     }
 }
 
@@ -750,8 +765,8 @@ fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 
 }
 
 // Mount `m`'s pick on its staggered beat, and the point on the target to aim at: its brain's order (an anti-capital or dual
-// weapon that does not spread: a spreading one finds its own) when that bears and shows, else the best hostile by `rank` in reach
-// and cone, nearest first, that its own hull does not wholly hide. A mount holding a target trades it only for its order or a
+// weapon; one that spreads finds its own unless the ship was ordered onto it, `Owner::ordered`) when that bears and shows,
+// else the best hostile by `rank` in reach and cone, nearest first, that its own hull does not wholly hide. A mount holding a target trades it only for its order or a
 // better-ranked one, so it never leaves a fighter for a nearer fighter. An order on a fighter (only the player gives one) is every
 // gun's that bears on it, and a gun it does not bear on takes the nearest hostile, whatever its class. A capital its pilot ordered
 // (`FireOrder::on_target`) is every gun's too, an anti-fighter one's while no fighter is in its reach. None: it keeps what it holds
@@ -784,7 +799,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
         })
     };
     let on_target = owner.fire.on_target;
-    let heavy = m.spec.role != ROLE_AF && (!m.spread || on_target);
+    let heavy = m.spec.role != ROLE_AF && (!m.spread || on_target || owner.ordered);
     if owner.order != 0 && (heavy || fighter_order || (on_target && !fighter_about())) {
         // Heavy weapons aim at the subsystem the brain names when their own hull does not hide it (M10-T16, Q17), every gun at
         // the part its pilot picked.

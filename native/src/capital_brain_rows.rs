@@ -37,6 +37,8 @@ struct Row {
     entry: Entry,
     order: i64,
     order_aim: Option<Vector3>,
+    /// `order` is from an order the ship was given (`Answer::ordered`).
+    ordered: bool,
     changes: u8,
 }
 
@@ -154,9 +156,10 @@ fn apply(row: &mut Row, a: &Answer) {
         row.entry.helm.velocity = course.velocity;
         row.entry.helm.up = course.up;
     }
-    if row.order != a.order || row.order_aim != a.order_aim {
+    if row.order != a.order || row.order_aim != a.order_aim || row.ordered != a.ordered {
         row.order = a.order;
         row.order_aim = a.order_aim;
+        row.ordered = a.ordered;
         row.changes |= EVENT_ORDER;
     }
     row.changes |= a.events & (EVENT_WITHDRAW | EVENT_THREAT);
@@ -309,6 +312,7 @@ impl ScsSimCore {
                     },
                     order: 0,
                     order_aim: None,
+                    ordered: false,
                     changes: 0,
                 });
             }
@@ -595,7 +599,8 @@ impl ScsSimCore {
 
     /// What GDScript is yet to hear since the last call: `[bodies, order targets, aims, flags, threat fighters, threat
     /// warships]`, one entry per capital with a change (flags: 1 its order changed, 2 it has an aim point, 4 it wants an exit
-    /// to withdraw through, 8 a carrier's count of hostiles within its launch reach changed, M10-T17).
+    /// to withdraw through, 8 a carrier's count of hostiles within its launch reach changed, 16 its target is one it was
+    /// ordered onto).
     #[func]
     fn capital_take_changes(&mut self) -> VarArray {
         let mut bodies = PackedInt64Array::new();
@@ -623,6 +628,9 @@ impl ScsSimCore {
             }
             if row.changes & EVENT_THREAT != 0 {
                 f |= 8;
+            }
+            if row.ordered {
+                f |= 16;
             }
             flags.push(f);
             fighters.push(row.entry.memory.threat_fighters as i32);

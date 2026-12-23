@@ -1,8 +1,8 @@
 class_name ShipDockNav
 extends RefCounted
 ## The places of a ship's dock the player targets and holds X on: its collars (`ShipDock.nav`) and its shuttle bay
-## (`bay_nav`), each a `NavPoint` of kind `dock` that runs the dock's player action. A dock that takes its own side only
-## shows them to a player it would take and to nobody else (`show_to`): hidden, a point cannot be selected.
+## (`bay_nav`), each a `NavPoint` of kind `dock` that runs the dock's player action. A dock that does not take every
+## side shows them to a player it would take and to nobody else (`show_to`): hidden, a point cannot be selected.
 
 
 ## Adds `dock`'s nav points as its children: `action(place)` starts the player's docking (-1: the nearest free collar, `bay`:
@@ -28,7 +28,7 @@ static func _point(dock: ShipDock, title: String, class_text: String, at: Vector
 	point.class_text = class_text
 	point.home_id = StringName(ship.targetable.display_name)
 	point.position = at
-	point.visible = String(dock.options.get("accepts", "")) != ShipDockRules.ACCEPTS_ALLIED  # hidden until it knows the player's side
+	point.visible = String(dock.options["accepts"]) == ShipDockRules.ACCEPTS_ANY  # hidden until it knows the player's side
 	dock.add_child(point)
 	return point
 

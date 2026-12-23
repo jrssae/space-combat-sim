@@ -224,7 +224,7 @@ func visits() -> Array[DockVisit]:
 	return out
 
 
-## Whether a craft flying for `faction` may dock here (the hull's `accepts`: the strike carrier's bay takes its own side only).
+## Whether a craft flying for `faction` may dock here (the hull's `accepts`).
 func accepts(faction: StringName) -> bool:
 	return ShipDockRules.accepts(options, faction, ship.faction)
 
@@ -250,7 +250,8 @@ func refusal(craft: Ship, port: int = -1) -> String:
 		return "it is docking here already"
 	var mark: Targetable = Targetable.of(craft)
 	if mark != null and not accepts(mark.faction):
-		return "%s takes only craft of its own side" % ship.targetable.display_name
+		var own_side: bool = String(options["accepts"]) == ShipDockRules.ACCEPTS_ALLIED
+		return "%s takes %s" % [ship.targetable.display_name, "only craft of its own side" if own_side else "no hostile craft"]
 	var type: String = craft.spec.asset_id if craft.spec != null else "craft"
 	return refusal_for(type, not lock_of(craft).is_empty(), port, ship.global_transform.affine_inverse() * craft.global_position)
 

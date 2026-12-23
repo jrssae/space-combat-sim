@@ -177,7 +177,7 @@ class PrimusBuildTests(unittest.TestCase):
     def test_its_own_jump_point_stands_ahead_of_the_prongs_with_room_all_round(self) -> None:
         jump = self.hp["jump_point"]
         self.assertGreater(jump["mouth_radius_m"], 0.5 * np.hypot(SPAN_M, HEIGHT_M) + 100.0, "the mouth clears the wings")
-        self.assertGreater(self.manifest["aabb_min"][2] - jump["position"][2], jump["mouth_radius_m"], "well ahead of the prongs' tips")
+        self.assertAlmostEqual(self.manifest["aabb_min"][2] - jump["position"][2], 2000.0, delta=1.0, msg="2 km ahead of the prongs' tips")
 
     def test_inside_the_capital_budget_with_a_low_set_and_a_far_mesh(self) -> None:
         budget, mesh = self.manifest["budget"], self.manifest["mesh"]

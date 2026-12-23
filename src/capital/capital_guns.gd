@@ -230,10 +230,10 @@ func set_order(ship: CapitalShip, target: Node3D) -> void:
 
 
 ## `set_order` by the target's body id (0: none), its heavy weapons aimed at `aim` in its frame when `has_aim` (the `capital`
-## brain's order, M10-T16).
-func set_order_id(ship: CapitalShip, target_id: int, aim: Vector3, has_aim: bool) -> void:
+## brain's order, M10-T16). `ordered`: the ship was ordered onto it, so the heavy guns that spread their fire take it too.
+func set_order_id(ship: CapitalShip, target_id: int, aim: Vector3, has_aim: bool, ordered: bool = false) -> void:
 	if _rows != null and ship != null:
-		_rows.set_order_at(ship.get_instance_id(), target_id, aim, has_aim)
+		_rows.set_order_at(ship.get_instance_id(), target_id, aim, has_aim, ordered)
 
 
 ## What `ship`'s pilot orders its guns that fire by themselves (`TurretOrders`): hold their fire, or leave their own targets for

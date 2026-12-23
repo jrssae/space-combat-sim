@@ -689,14 +689,16 @@ fn an_ordered_target_comes_before_its_own_pick_whatever_its_range() {
     // The near cruiser is its own pick; the player names one beyond its sensors (M10-T77).
     let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1), (3, v(-40000.0, 0.0, 0.0), 1), (4, v(0.0, 0.0, 3000.0), 0)]);
     let mut j = job(vec![entry(broadside(1), 0)]);
-    assert_eq!(think(&mut j, &rows)[0].order, 2, "its own pick");
+    let a = &think(&mut j, &rows)[0];
+    assert_eq!((a.order, a.ordered), (2, false), "its own pick");
     j.entries[0].status.ordered = 3;
     let a = &think(&mut j, &rows)[0];
-    assert_eq!(a.order, 3, "the ordered target");
+    assert_eq!((a.order, a.ordered), (3, true), "the ordered target");
     assert_eq!(a.memory.state, STATE_APPROACH);
     // A friend named, or a target gone from the rows: its own pick again.
     j.entries[0].status.ordered = 4;
-    assert_eq!(think(&mut j, &rows)[0].order, 2, "a friend is no target");
+    let a = &think(&mut j, &rows)[0];
+    assert_eq!((a.order, a.ordered), (2, false), "a friend is no target");
     j.entries[0].status.ordered = 99;
     assert_eq!(think(&mut j, &rows)[0].order, 2, "gone: its own pick");
 }

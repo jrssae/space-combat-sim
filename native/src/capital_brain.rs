@@ -371,6 +371,8 @@ pub struct Answer {
     pub helm: Option<Course>,
     pub order: i64,
     pub order_aim: Option<Vector3>,
+    /// The order's target comes from an order the ship was given, not from its own pick.
+    pub ordered: bool,
     pub events: u8,
 }
 
@@ -466,6 +468,7 @@ fn think_one<F: Fn(i64) -> i64>(
         helm: None,
         order: 0,
         order_aim: None,
+        ordered: false,
         events: 0,
     };
     // A hulk thinks nothing and gives no orders: its weapons are dead and its helm is gone (D12.7).
@@ -484,8 +487,9 @@ fn think_one<F: Fn(i64) -> i64>(
     }
     let own_ix = rows.faction_ix[r];
     (memory.threat_fighters, memory.threat_warships) = launch::threats(job, spec, rows, row_of, r, own_ix);
-    let pick = targets::ordered(job, spec, &e.status, rows, row_of, r, own_ix)
-        .or_else(|| targets::choose(job, spec, &memory, rows, row_of, r, own_ix));
+    let ordered = targets::ordered(job, spec, &e.status, rows, row_of, r, own_ix);
+    answer.ordered = ordered.is_some();
+    let pick = ordered.or_else(|| targets::choose(job, spec, &memory, rows, row_of, r, own_ix));
     memory.target = pick.map_or(0, |p| p.body);
     memory.aim = pick.and_then(|p| p.aim);
     let position = rows.positions[r];
