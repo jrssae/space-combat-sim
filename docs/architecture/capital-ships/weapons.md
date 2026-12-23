@@ -145,6 +145,8 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   `rank`), so its guns share a fighter only when none is free, then the one fewest of them hold (Q194: evenly, ties to the
   nearest), and, anti-fighter, still take a capital only with no fighter in
   reach. Its `capitals_only` lists weapons that never take a fighter, not on a fighter order either (`takes`), as a torpedo.
+  A spreading heavy weapon (the Primus's big turrets) finds its own capital and does not wait for the one the brain orders its
+  other heavy weapons onto; a player's order on a fighter, and a pilot's *on my target*, is every gun's still.
   Set per mount after `add_mount` (`set_mount_picks`); a hull that lists neither picks as before. The Vorchans' wing guns
   spread; their fixed accelerators keep to capitals, aimed by the brain's bow-on attitude.
 - **Fire.** A gun leads its aim point (the turret kernels' `aim`, `gate`, `spread`, `shot`) and fires when its miss is within the

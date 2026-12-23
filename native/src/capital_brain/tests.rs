@@ -338,12 +338,23 @@ fn a_hull_that_does_not_ask_keeps_its_own_attitude() {
     let a = &think(&mut job(vec![entry(s, 0)]), &rows)[0];
     let side = attitude::DIRECTIONS[usize::from(a.memory.attitude)];
     assert!(side.x.abs() > 0.5, "a flank to the target (got {})", a.memory.attitude);
-    // Asking with nothing locked ahead changes nothing either: a gimballed bow gun is not locked.
-    let mut gimbals = broadside(1);
-    gimbals.mounts.push(mount(v(0.0, 0.0, -201.0), v(0.0, 0.0, -1.0), 8.0, 5.0, 6000.0, MOUNT_FIXED, ROLE_AC));
-    let mut asked = gimbals.clone();
-    asked.bow_on = true;
-    assert_eq!(think(&mut job(vec![entry(asked, 0)]), &rows), think(&mut job(vec![entry(gimbals, 0)]), &rows));
+}
+
+#[test]
+fn a_hull_built_with_nothing_locked_ahead_fights_bow_on_when_it_asks_while_it_has_a_weapon() {
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1)]);
+    let mut turrets = broadside(1);
+    turrets.bow_on = true;
+    let a = &think(&mut job(vec![entry(turrets.clone(), 0)]), &rows)[0];
+    assert_eq!((a.memory.state, a.memory.attitude), (STATE_ENGAGE, 0), "bow-on, though its flank is on the target already");
+    assert!(dot(a.helm.expect("it steers").heading, v(1.0, 0.0, 0.0)) > 0.999_999);
+    // One gun still works: the bow stays on the target. None: as a hull that never asked.
+    for m in turrets.mounts.iter_mut().skip(1) {
+        m.works = false;
+    }
+    assert!(attitude::bow_on(&turrets));
+    turrets.mounts[0].works = false;
+    assert!(!attitude::bow_on(&turrets));
 }
 
 #[test]

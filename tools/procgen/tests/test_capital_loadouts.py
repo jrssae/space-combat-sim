@@ -81,10 +81,16 @@ class LoadoutTests(unittest.TestCase):
             self.assertEqual(self.hulls[hid]["spread_targets"], ["centauri_light_particle"], hid)
             self.assertEqual(self.hulls[hid]["capitals_only"], ["centauri_plasma_accelerator"], hid)
 
-    def test_a_hull_that_fights_bow_on_has_guns_locked_ahead(self) -> None:
-        asked = [hid for hid, hull in self.hulls.items() if "fights_bow_on" in hull]
-        self.assertEqual(asked, ["ea_omega"])
-        self.assertIs(self.hulls["ea_omega"]["fights_bow_on"], True)
+    def test_two_hulls_ask_to_fight_bow_on(self) -> None:
+        asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True})
+
+    def test_the_primus_has_its_eight_turrets_and_no_beam_each_with_a_target_of_its_own(self) -> None:
+        primus = self.hulls["centauri_primus"]
+        self.assertEqual(primus["weapons"], {"centauri_ion_cannon": 4, "centauri_light_particle": 4})
+        self.assertEqual(primus["spread_targets"], list(primus["weapons"]))
+        self.assertEqual([self.weapons[wid]["role"] for wid in primus["weapons"]], ["ac", "af"], "the big capitals first, the small fighters first")
+        self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (30000, "own", {}, {}))
 
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]

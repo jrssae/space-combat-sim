@@ -67,7 +67,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   straight at its target through approach and engage while a gun or beam locked dead ahead (a 0 degree arc, §22.7) still works,
   whatever bears more elsewhere. The helm trails a heading that swings round (it paces its turns to what it can stop), so the
   course leads a crossing target by just that angle (`capital_helm::trails_by`, at most 30 degrees). With the last of those gone it takes the attitude above (the Omega: its target on the aft
-  quarter). Orders, screening, launching and withdrawing do not read it.
+  quarter). A hull built with none (the Primus) keeps its bow on to its last weapon. Orders, screening, launching and withdrawing do not read it.
 - **Fighters' runs** (`capital_run.rs`, D12.10). A fighter whose attack target is a capital with a brain sets up `open_m` (3 km)
   off its skin along the direction its arcs cover least (beams weigh 3, anti-fighter guns 1.5, dual 1, the rest 0.5; plus a share
   for the way round and a seeded share per run, so a squadron spreads), re-planned every `replan_s`; runs in on a subsystem (a
@@ -250,25 +250,24 @@ data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`)
   `DockKeepOut` lookup or lane command, the hold). At most one craft a collar, so four a liner; if many ships take visitors
   at once this is the loop to move into the dock kernel (as §22.11's rows).
 - **The shuttle bay (stage 2, Q96).** A bay whose hardpoint says `visitors` (the Asimov's, `docs/assets-capital.md`) adds
-  its berths to the dock's places, after the collars (`ShipDockPorts.add_berths`; `is_berth`, `takes`, `berth_for`). A berth
+  its berths to the dock's places, after the collars (`ShipDockPorts.add_berths`). A berth
   is one of the hangar's cradles (`BayBerths`, §22.11): its point on the deck, its own lane out of the mouth, the one craft it
-  takes. So one bay serves two kinds of craft and there is one list of berths:
+  takes. One bay serves two kinds of craft:
   - *the ship's own* (its loadout's `launches`) are the hangar's: pooled, flown on the dock rows, gone back to their pool
     once docked (§22.11, unchanged);
   - *visitors* (the player, a mission's shuttle, `shipdock send`) are `ShipDock`'s: the same visit as at a collar, except
     that the craft needs no lock, rests on its `rest` point nose out (`ShipDock.points_of`), passes through the hull from
     the lane's start (the lane is flown true; `test_ea_asimov.py` holds its clearance), folds its wings before it moves down
-    the lane and spreads them when it is let go `BAY_RELEASE_M` out, and stays in play, seen, in its berth.
+    the lane and spreads them when it is let go `bay_release_m` out, and stays in play there.
   The two share the mouth through three calls on `CapitalHangar`: `free_for_visitor(cradle)` (the cradle is free and the
   ship's own craft that it would take, aboard, waiting to launch or out, leave a berth over), `set_visitor(cradle, here, passing)` (the
-  cradle is kept; while `passing` the door is open and nothing of the hangar's launches or is drawn in) and
+  cradle is kept; while `passing` the door is open and nothing of the hangar's goes out or in) and
   `mouth_in_use(bay)` (a visitor waits while one of the hangar's craft is in the mouth). One visitor passes at a time
   (`BerthTraffic.mouth_free`).
+  Berths side by side (`berth_across_m`: the Primus's) give the place of the craft's middle.
   A fanned bay (`berth_fan_deg`, `berth_run_m`, `berth_craft` in the hardpoint) gives each berth its own straight lane
-  through the middle of the mouth's sill: `BayBerths._fan`; any other bay is read as before. A craft with no lock is sent to
-  its berth when no place is named, a craft with one to a collar; `bay` names the berth that takes the craft
-  (`ShipDock.place_named`). The player has two targets, the collars and the bay (`ShipDock.nav`, `bay_nav`), with the same
-  hold. A docking called off after the craft is among the hull's walls turns it round: it flies out along its lane and is
+  through the middle of the mouth's sill: `BayBerths._fan`; any other bay is read as before. With no place named, a craft
+  without a lock goes to its berth, one with a lock to a collar; `bay` names its berth (`place_named`). The player targets the collars or the bay (`ShipDock.nav`, `bay_nav`). A docking called off after the craft is among the hull's walls turns it round: it flies out along its lane and is
   let go there. `WingFoldNode` now turns the wings' hit volumes with the wings (`Ship.turn_collision`): a folded Kestrel
   rests beside another craft, which its spread hit volumes would reach.
 - Tests: `tests/unit/test_ship_dock_ports.gd`, `test_ship_dock_rules.gd`, `tests/integration/test_ship_dock.gd`; the collars

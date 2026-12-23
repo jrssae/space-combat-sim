@@ -20,6 +20,6 @@ turret_spread_deg = 0.2
 turret_traverse_deg_s = 25.0
 turret_elevation_deg_s = 20.0
 weapon_id = &"centauri_ion_cannon"
-role = &"dual"
+role = &"ac"
 barrels = 2
 toughness = 1

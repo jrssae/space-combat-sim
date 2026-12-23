@@ -297,11 +297,12 @@ impl ScsCapitalGuns {
         }
     }
 
-    /// The body that moves with mount `index` (one of its ship's bodies): it never blocks that mount's own line of fire.
+    /// The bodies that move with mount `index` (of its ship's bodies: what tilts, and a housing that only turns, 0 without one):
+    /// they never block that mount's own line of fire.
     #[func]
-    fn set_mount_body(&mut self, index: i64, body: i64) {
+    fn set_mount_body(&mut self, index: i64, body: i64, housing: i64) {
         if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
-            m.body = body;
+            m.body = [body, housing];
         }
     }
 

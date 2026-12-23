@@ -78,3 +78,29 @@ The capital contract (`docs/assets-capital/shared.md`). No beams.
 
 Ten, each one break-up chunk: `bridge` (the arms and the crown), `bay`, `core`, `reactor` (the stern and the tail fins), `prong_r`,
 `prong_l`, `wing_r`, `wing_l`, `engine_r` and `engine_l`.
+
+### In the game
+
+`assets/ships/centauri_primus.tres`, catalog id the same, capital class `destroyer` (its 90 s jump recharge). It stands in the Centauri
+row of `ship_showcase`, behind the Vorchan II, and free flight offers it. Sounds are the other capitals' placeholders: `gun_medium`,
+`gun_light`, `explosion_capital`.
+
+| | Primus |
+|---|---|
+| Hull points | 30 000 |
+| Big turrets (`centauri_ion_cannon`, role `ac`) | 4, each 2 x 8 every 1.8 s to 4 km: 36 a second |
+| Small turrets (`centauri_light_particle`, role `af`) | 4, each 2 x 6 every 2.2 s to 3 km: 22 a second |
+| Beams, interceptors, fighters, mines | none |
+| Jump | its own point, 1 500 m ahead of the bow |
+| Mass | 8.2e8 kg; its inertia is the build's estimate |
+| Drive | gravimetric (`gravitic`, `gravitic_fraction` 0.5): 2 m/s2 ahead, 1 back, sideways and up; it brakes with its bow held |
+| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 3, 3, 0.31 deg/s2; 20 deg/s (roll 2.4); 18.4 s, as the Nova |
+
+- **Targets:** every turret spreads (`spread_targets`): each takes a target no other holds, the big ones capitals first, the small ones
+  fighters first, and shares one, evenly, only when none is free. None fires through its own hull or another turret.
+- **AI:** it keeps its bow on its target (`fights_bow_on`), where all eight turrets bear. In a pilot's hands nothing is locked ahead, so
+  the trigger does nothing and the turrets fire by themselves.
+- **Docking:** the Brezebel backs in to port and the Centauri shuttle to starboard, nose out, each down a lane of its own that starts
+  ahead of the prongs' tips (`data/capitals/ship_docks.json`: `join_out_m`, `bay_release_m` 740 m, three keep-out boxes). The bay
+  takes such a craft of any side.
+- **Tests:** `tests/integration/test_centauri_primus.gd`; its turn in `test_warship_turns.gd`.

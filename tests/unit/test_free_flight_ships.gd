@@ -19,7 +19,7 @@ const CIVILIANS: Array[StringName] = [&"ea_shuttle", &"ea_atmo_shuttle", &"ea_pa
 		&"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker", &"saturn_8_transport", &"saturn_8_tanker",
 		&"skylark_transport", &"centauri_shuttle", &"centauri_brezebel", &"minbari_flyer", &"narn_transport", &"brakiri_bokmai"]
 const CAPITALS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier",
-		&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki"]
+		&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki"]
 ## Capitals the catalogue has for tests only.
 const NOT_FINISHED: Array[StringName] = [&"capital_test_cruiser"]
 

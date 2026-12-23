@@ -267,7 +267,7 @@
   "centauri_ion_cannon": {
    "kind": "bolt_medium",
    "faction": "centauri",
-   "role": "dual",
+   "role": "ac",
    "damage": 8,
    "cycle_s": 1.8,
    "barrels": 2,
@@ -820,13 +820,14 @@
    "class": "capital",
    "hull": 30000,
    "jump": "own",
+   "fights_bow_on": true,
    "weapons": {
-    "centauri_battle_laser": 4,
     "centauri_ion_cannon": 4,
     "centauri_light_particle": 4
    },
    "interceptors": {},
    "launches": {},
+   "spread_targets": ["centauri_ion_cannon", "centauri_light_particle"],
    "lays_mines": null
   },
   "minbari_sharlin": {

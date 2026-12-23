@@ -3,7 +3,7 @@ extends GutTest
 ## mouth, whose arms and lamps all stand outside it.
 
 const FLYABLE: Array[StringName] = [&"raider_strike_carrier", &"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov",
-	&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki"]
+	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki"]
 
 var gate: Jumpgate = null
 var mouth: VortexFit = null

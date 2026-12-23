@@ -43,6 +43,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 7000 | none | no | no |
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 12600 | none | yes | no |
+| `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 30000 | none | yes | no |
 | `brakiri_avioki` | brakiri | capital (destroyer) | 999.9 x 696.1 x 1307.9 | 19000 | none | yes | no |
 
 ## What other code reads from each entry
@@ -88,4 +89,5 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `drazi_sky_serpent` | `res://assets/ships/drazi_sky_serpent.tres` | drazi_fighter | yes | - | - | pool | Sky Serpent | - | - |
 | `centauri_vorchan` | `res://assets/ships/centauri_vorchan.tres` | - | no | - | - | - | Vorchan-class warship | - | - |
 | `centauri_vorchan_ii` | `res://assets/ships/centauri_vorchan_ii.tres` | - | no | - | - | - | Vorchan II-class warship | - | - |
+| `centauri_primus` | `res://assets/ships/centauri_primus.tres` | - | no | - | - | - | Primus-class battlecruiser | - | - |
 | `brakiri_avioki` | `res://assets/ships/brakiri_avioki.tres` | - | no | - | - | - | Avioki-class cruiser | - | - |

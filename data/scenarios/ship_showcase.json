@@ -26,6 +26,7 @@
   {"type": "brakiri_avioki", "name": "AVIOKI", "hangar": false, "offset": [1000, -1200, -13250], "forward": [0, 0, -1]},
   {"type": "centauri_vorchan", "name": "VORCHAN", "hangar": false, "offset": [2000, -1200, -13350], "forward": [0, 0, -1]},
   {"type": "centauri_vorchan_ii", "name": "VORCHAN II", "hangar": false, "offset": [2000, -1200, -12550], "forward": [0, 0, -1]},
+  {"type": "centauri_primus", "name": "PRIMUS", "hangar": false, "offset": [2000, -1200, -11111], "forward": [0, 0, -1]},
   {"type": "ea_asimov", "hangar": false, "offset": [4000, -1200, -11624], "forward": [0, 0, -1]},
   {"type": "ea_omega", "hangar": false, "offset": [4000, -1200, -9497], "forward": [0, 0, -1]},
   {"type": "ea_nova", "hangar": false, "offset": [4000, -1200, -7589], "forward": [0, 0, -1]},

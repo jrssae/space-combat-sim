@@ -18,6 +18,7 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"centauri_sentri", "name": "Sentri"},
 	{"type": &"centauri_vorchan", "name": "Vorchan"},
 	{"type": &"centauri_vorchan_ii", "name": "Vorchan II"},
+	{"type": &"centauri_primus", "name": "Primus"},
 	{"type": &"drazi_sky_serpent", "name": "Sky Serpent"},
 	{"type": &"saturn_8_transport", "name": "Saturn 8 transport"},
 	{"type": &"saturn_8_tanker", "name": "Saturn 8 tanker"},

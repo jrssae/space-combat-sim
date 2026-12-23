@@ -30,8 +30,6 @@ signal gave_up(craft: Ship, reason: String)
 const NODE_NAME: StringName = &"ShipDock"
 const GROUP: StringName = &"ship_docks"
 const LABEL_DOCK: String = "DOCK"
-## A craft leaving a berth is let go this far out along its lane, m: clear of the bowl, the collars and craft mated on them.
-const BAY_RELEASE_M: float = 190.0
 
 var ship: CapitalShip = null
 var ports: ShipDockPorts = ShipDockPorts.new()
@@ -85,10 +83,12 @@ static func lock_of(craft: Ship) -> Dictionary:
 	return ShipDockPorts.craft_port(loaded.raw) if loaded != null and loaded.valid else {}
 
 
-## What of `craft` meets a place: its lock's keys (none without one) and `rest`, the point that stands on a berth's deck.
+## What of `craft` meets a place: its lock's keys (none without one), `rest`, the point that stands on a berth's deck, and
+## `middle`, the middle of its box.
 static func points_of(craft: Ship) -> Dictionary:
 	var points: Dictionary = lock_of(craft).duplicate()
 	var mesh: Mesh = craft.hull_mesh() if craft != null else null
+	points["middle"] = mesh.get_aabb().get_center() if mesh != null else Vector3.ZERO
 	points["rest"] = CarrierCradles.rest_point(mesh.get_aabb(), CarrierDock.DOCK_GAP_M) if mesh != null else Vector3.ZERO
 	return points
 
@@ -407,7 +407,7 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 		DockVisit.State.INSIDE:
 			_hold(craft, mated)
 		DockVisit.State.LAUNCHING:
-			var release_m: float = BAY_RELEASE_M if bool(entry["berth"]) else float(options["release_m"])
+			var release_m: float = float(options["bay_release_m"] if bool(entry["berth"]) else options["release_m"])
 			if _along(craft.global_position, mated, int(entry["port"])) >= release_m:
 				var port: int = int(entry["port"])
 				var turned_back: bool = bool(entry["turned_back"])

@@ -115,6 +115,11 @@ impl GunSpec {
     }
 }
 
+/// The bodies that move with a gun (`Mount::body`), 0 for one it does not have.
+pub type GunBodies = [i64; 2];
+/// A gun that is part of its hull.
+pub const NO_BODY: GunBodies = [0; 2];
+
 /// One mount: its ship, where it sits in the ship's frame, the cone it covers, its weapon, and its state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mount {
@@ -167,8 +172,8 @@ pub struct Mount {
     pub battery: Battery,
     /// A gun that turns through an arc to one side (`capital_gun_arcs`), its `axis` and `zero` the arc's own; none for the rest.
     pub arc: Option<arcs::Arc>,
-    /// The body that moves with that gun, 0 for a gun that is part of its hull.
-    pub body: i64,
+    /// The bodies that move with that gun: what tilts, and a housing that only turns; 0 for none (a gun that is part of its hull).
+    pub body: GunBodies,
 }
 
 impl Mount {
@@ -222,7 +227,7 @@ impl Mount {
             shots: 0,
             battery: Battery::row(spec.barrels as usize, barrel_m.max(0.0), spec.cycle_s),
             arc: None,
-            body: 0,
+            body: NO_BODY,
         }
     }
 
@@ -640,9 +645,9 @@ pub(crate) fn line_from(m: &Mount, pivot: Vector3, up: Vector3) -> Vector3 {
 }
 
 /// Whether the line from `from` to `to` enters one of the ship's own hulls (its hull, rotating sections and other turning guns)
-/// from outside. `gun` is the firing mount's own body (`Mount::body`): it turns with the line, so it is never in the way.
-pub fn own_hull_blocks<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, gun: i64, from: Vector3, to: Vector3) -> bool {
-    owner.bodies.iter().filter(|&&b| b != gun).any(|&b| {
+/// from outside. `gun` is the firing mount's own bodies (`Mount::body`): they turn with the line, so they are never in the way.
+pub fn own_hull_blocks<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, gun: GunBodies, from: Vector3, to: Vector3) -> bool {
+    owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| {
         let Some(k) = (world.row_of)(b) else {
             return false;
         };
@@ -745,12 +750,12 @@ fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 
 }
 
 // Mount `m`'s pick on its staggered beat, and the point on the target to aim at: its brain's order (an anti-capital or dual
-// weapon) when that bears and shows, else the best hostile by `rank` in reach and cone, nearest first, that its own hull does
-// not wholly hide. A mount holding a target trades it only for its order or a better-ranked one, so it never leaves a fighter
-// for a nearer fighter. An order on a fighter (only the player gives one, M10-T77, Q101) is every gun's that bears on it, and
-// a gun it does not bear on takes the nearest hostile, whatever its class. An anti-fighter gun takes a capital its pilot ordered
-// (`FireOrder::on_target`) while no fighter is in its reach. None: it keeps what it holds (or nothing) and looks again `PICK_EVERY` ticks later, `HIDDEN_WAIT`
-// when its own hull hid every candidate and it holds nothing.
+// weapon that does not spread: a spreading one finds its own) when that bears and shows, else the best hostile by `rank` in reach
+// and cone, nearest first, that its own hull does not wholly hide. A mount holding a target trades it only for its order or a
+// better-ranked one, so it never leaves a fighter for a nearer fighter. An order on a fighter (only the player gives one) is every
+// gun's that bears on it, and a gun it does not bear on takes the nearest hostile, whatever its class. A capital its pilot ordered
+// (`FireOrder::on_target`) is every gun's too, an anti-fighter one's while no fighter is in its reach. None: it keeps what it holds
+// (or nothing) and looks again `PICK_EVERY` ticks later, `HIDDEN_WAIT` when its own hull hid every candidate and it holds nothing.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     m: &mut Mount,
@@ -778,7 +783,9 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
                 && visible_point(m, world, owner, basis, from, j, points).is_some()
         })
     };
-    if owner.order != 0 && (m.spec.role != ROLE_AF || fighter_order || (owner.fire.on_target && !fighter_about())) {
+    let on_target = owner.fire.on_target;
+    let heavy = m.spec.role != ROLE_AF && (!m.spread || on_target);
+    if owner.order != 0 && (heavy || fighter_order || (on_target && !fighter_about())) {
         // Heavy weapons aim at the subsystem the brain names when their own hull does not hide it (M10-T16, Q17), every gun at
         // the part its pilot picked.
         let ordered = (world.row_of)(owner.order).and_then(|j| {

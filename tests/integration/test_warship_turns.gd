@@ -1,8 +1,8 @@
 extends TestSteps
-## The Hyperion and the Avioki come about as the Nova does (test_nova_handling.gd): half a turn from rest to rest in about
+## The Hyperion, the Avioki and the Primus come about as the Nova does (test_nova_handling.gd): half a turn from rest to rest in about
 ## 18.4 s without swinging past, pitch as quick as yaw, by their own helm and under a pilot's hand. Each turn is flown and timed.
 
-const HULLS: Array[StringName] = [&"ea_hyperion", &"brakiri_avioki"]
+const HULLS: Array[StringName] = [&"ea_hyperion", &"brakiri_avioki", &"centauri_primus"]
 ## The Nova's half turn, s, and how near it these come.
 const NOVA_S: float = 18.4
 const NEAR_S: float = 1.0

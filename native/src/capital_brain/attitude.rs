@@ -9,7 +9,7 @@ use crate::rows::Surface;
 use crate::surface;
 use crate::v3::{add, cross, dot, length, neg, normalized, rotated, scale, xform};
 
-use super::{BrainMount, CapitalSpec, Memory, Tuning};
+use super::{BrainMount, CapitalSpec, Memory, ROLE_PD, Tuning};
 
 const S2: f32 = std::f32::consts::FRAC_1_SQRT_2;
 const S3: f32 = 0.577_350_26;
@@ -136,14 +136,21 @@ pub fn choose(
 }
 
 /// Whether the ship fights bow-on: its hull asks for it, and a weapon locked dead ahead (a cone of no width about the bow)
-/// still works. With the last of those gone it picks its attitude as any other hull (`choose`).
+/// still works. With the last of those gone it picks its attitude as any other hull (`choose`). A hull built without one (all
+/// its guns turn) asks for the bow itself, and keeps it on its target while any weapon works.
 pub fn bow_on(spec: &CapitalSpec) -> bool {
-    spec.bow_on && locked(spec).next().is_some()
+    spec.bow_on
+        && (locked(spec).next().is_some() || !spec.mounts.iter().any(locked_ahead) && spec.mounts.iter().any(BrainMount::fights))
 }
 
 // Its working weapons locked dead ahead.
 fn locked(spec: &CapitalSpec) -> impl Iterator<Item = &BrainMount> {
-    spec.mounts.iter().filter(|m| m.fights() && m.cos_half >= LOCKED_COS && m.axis.z < -LOCKED_COS)
+    spec.mounts.iter().filter(|m| m.fights() && locked_ahead(m))
+}
+
+// Whether mount `m` is a weapon locked dead ahead, working or not.
+fn locked_ahead(m: &BrainMount) -> bool {
+    m.role != ROLE_PD && m.cos_half >= LOCKED_COS && m.axis.z < -LOCKED_COS
 }
 
 /// How high over the ship's middle the lines of its weapons locked ahead run, m (each weighed by its damage), when the bow must

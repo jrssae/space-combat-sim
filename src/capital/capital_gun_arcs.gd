@@ -90,8 +90,8 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 				muzzles.append(vec3(raw, Vector3.ZERO))
 			rows.set_mount_barrels(index, vec3(rig.get("trunnion"), Vector3.ZERO), muzzles)
 		for pair: CapitalGunPair in pairs:
-			if pair.mount == str(m["name"]):
-				rows.set_mount_body(index, pair.get_instance_id())
+			if pair.mount == str(m["name"]) and not pair.turns_only:
+				rows.set_mount_body(index, pair.get_instance_id(), pair.housing.get_instance_id() if pair.housing != null else 0)
 		turning.append(str(m["name"]))
 	return turning
 

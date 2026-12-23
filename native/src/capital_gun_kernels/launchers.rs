@@ -4,7 +4,7 @@
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{CELL_CLEAR_M, GunWorld, Mount, Owner, Shot, enemy, live_hull, own_hull_blocks, target_velocity};
+use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, enemy, live_hull, own_hull_blocks, target_velocity};
 use super::Missile;
 use crate::brain_maths::solve;
 use crate::rows::{Bolts, FLAG_SHELTERED, Rows};
@@ -146,7 +146,7 @@ pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     let cell = normalized(xform(basis, m.axis));
     let mut out = turned_toward(cell, way, LEAVE_MAX_RAD.min(0.5 * f64::from(angle_to(cell, way))));
     let clear = add(pivot, scale(cell, CELL_CLEAR_M as f32));
-    if own_hull_blocks(world, owner, 0, clear, add(clear, scale(out, 2.0 * rows.radii[r] as f32))) {
+    if own_hull_blocks(world, owner, NO_BODY, clear, add(clear, scale(out, 2.0 * rows.radii[r] as f32))) {
         out = cell;
     }
     release(m, i, pivot, ship_velocity, cell, out, mark.map_or(0, |j| rows.body_ids[j]), now_s, shots);
@@ -214,7 +214,7 @@ fn round_own_hull<F: Fn(i64) -> Option<usize>>(
     let from_ship = sub(at, rows.positions[r]);
     let past = 2.0 * rows.radii[r] + f64::from(length(from_ship));
     let far = mark.map_or(past, |j| past.min(f64::from(length(sub(rows.positions[j], at)))));
-    if !own_hull_blocks(world, ship, 0, at, add(at, scale(wish, far as f32))) {
+    if !own_hull_blocks(world, ship, NO_BODY, at, add(at, scale(wish, far as f32))) {
         return None;
     }
     let out = normalized(from_ship);
