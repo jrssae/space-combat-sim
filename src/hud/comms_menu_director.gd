@@ -8,6 +8,8 @@ extends Node
 ##
 ## Console: provider `comms_menu`, command `commsmenu open|pick <entry>|highlight <entry>|back|close`.
 
+## The refusal in a hull that leads no wing (Q120) and has nothing else to order.
+const NO_WING: String = "no wing to order: only a Starfury or a Thunderbolt leads one"
 const HINT_ROOT: String = "A  SEND      B  CLOSE"
 ## The first ring's title while Babylon 5 is the target (M8-T34); an allied capital's is its name (M10-T77).
 const STATION_TITLE: String = "BABYLON 5"
@@ -71,13 +73,13 @@ func open() -> String:
 		first = services.own_ship.page(first)
 		if first.is_empty():
 			services.own_ship.say_nothing_to_order()
-			return OwnShipOrders.NOTHING
+			return NO_WING
 	if not first.is_empty():
 		var entries: Array[Dictionary] = []
 		entries.assign(first["entries"])
 		menu.set_root_page(str(first["title"]), entries)
 	elif services.wings != null and services.wings.player_wing() == null:
-		return "no wing to order: only a Starfury or a Thunderbolt leads one"  # Q120
+		return NO_WING
 	else:
 		menu.set_root_page("WING ORDERS", CommsMenu.wing_orders(services.docking != null and services.docking.order_available()))
 	menu.open()
