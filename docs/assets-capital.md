@@ -23,6 +23,7 @@ This is a navigation index.
 - [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md)
 - [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
+- [Ship lengths from the comparison chart](assets-capital/chart-lengths.md)
 - [Weapons and loadouts (T03)](assets-capital/shared.md)
 
 ## Original heading map
