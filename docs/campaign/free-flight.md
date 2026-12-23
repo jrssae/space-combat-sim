@@ -1,6 +1,6 @@
 # Free flight
 
-Milestone M36, after M27 (jumpgate travel) and M28 (hyperspace). Free flight is **exploration**: a reason to play besides the missions.
+Milestone M44, after M27 (jumpgate travel) and M28 (hyperspace). Free flight is **exploration**: a reason to play besides the missions.
 Agreed with the maintainer on 2026-12-23. Read [the campaign page](README.md) first: it says what **(proposed)** and `TODO` mean.
 
 Today free flight has one place and three kinds of random event (raid, patrol, traffic; `data/encounters/free_flight.json`), and nothing
@@ -29,7 +29,7 @@ pilot's standing with each faction (proposed).
 
 ## Which ships are open in career
 
-This replaces M11's first rule (a ship opens when the mission that introduces it is won). M34 keeps the list, and M36 brings the career
+This replaces M11's first rule (a ship opens when the mission that introduces it is won). M34 keeps the list, and M44 brings the career
 mode that uses it; until then free flight stays open, as today.
 
 - **From the start:** the Starfury, every Earth Alliance freighter, the Kestrel and the crew shuttle, and perhaps the construction tender.

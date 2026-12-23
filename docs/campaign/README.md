@@ -1,8 +1,9 @@
 # The campaign
 
-Twenty hours or more of missions that move through the seasons of the show with one pilot, and a free flight worth playing on its
-own ([free-flight.md](free-flight.md)). Agreed with the maintainer on 2026-12-23. The order of the milestones is in
-[the roadmap](../roadmap.md); a milestone's own file is written from these pages when it is planned.
+Twenty hours or more of missions that move through the seasons of the show with one pilot, and a free flight worth playing on
+its own ([free-flight.md](free-flight.md)). Agreed with the maintainer on 2026-12-23. The order of the milestones is in [the
+roadmap](../roadmap.md); **every mission is its own milestone**, because each needs its own testing, and its file is written
+from these pages when it is planned (`docs/milestones/templates/mission-milestone.md`).
 
 In every page here, a line marked **(proposed)** is Claude's suggestion that the maintainer has not objected to but has not decided
 either. Everything unmarked is the maintainer's decision. `TODO` lines are still open.
@@ -79,10 +80,20 @@ To answer before M34 is planned:
 - [ ] TODO What replaying an old mission does to the save: rewind the campaign to it, overwrite only its facts, or stand apart.
 - [ ] TODO One pilot or several saves, and whether a checkpoint survives quitting (today only the debriefing's retry has one).
 - [ ] TODO The named wingmen: who they are, how many, and who takes a dead one's place. Today they are Alpha 2 to Alpha 4.
-- [ ] TODO Whether the tutorial still makes a rookie squadron leader at once (`src/mission/tutorial_rules.gd`), if rank opens ships.
+- [ ] TODO Whether the tutorial still makes a rookie squadron leader at once (`src/mission/tutorial_rules.gd`), if rank opens
+  ships.
 - [ ] TODO Who writes the score, and how. The project's rules cover generated assets and listed sounds, not music.
-- [ ] TODO Which of M13.5's look tasks (the red docking tunnel, the engine plumes) and M10.5's graphics experiments come before M35, since
-  each mission is finished to its final quality before the next.
+- [ ] TODO Which of M13.5's look tasks (the red docking tunnel, the engine plumes) and M10.5's graphics experiments come before
+  M35 (the first mission), since each mission is finished to its final quality before the next.
+
+## Closing a season (M43, M50, M52, M53, M54)
+
+Each season ends with a milestone that adds no mission. It takes what no single mission can test (proposed):
+
+- the season played from its first mission to its last on one save, with every recorded choice and loss read where it matters;
+- the difficulty, length and pacing of the missions beside each other;
+- the transition: the closing and opening scenes, rank, the calendar moved on, and with it the star map, relations, traffic and free flight;
+- the menus' still scenes for the new season.
 
 ## Graphics and speed
 
@@ -98,8 +109,8 @@ nebula is smooth blobs, hulls go flat on their dark side, wreck pieces look holl
 
 ## Models still missing
 
-M10 builds every hull in its table. These are not in it. **(proposed)** The season that needs a model builds it, so that M10's list does
-not grow.
+M10 builds every hull in its table. These are not in it. **(proposed)** The mission that needs a model builds it, so that M10's list
+does not grow.
 
 | Model | For | Source |
 |---|---|---|
@@ -118,7 +129,7 @@ file, or the license's version. Do that before a file enters `assets/source/`; i
 
 ## Ways considered
 
-- **One milestone per mission, or season packs.** Two missions are built, and about 48 are needed at 25 minutes each. A milestone each
-  would never end, so a season is one milestone.
+- **One milestone per mission, or season packs.** One per mission, the maintainer's decision: there is too much to test in each one to
+  pack them. The framework (M34) and the end of each season are milestones of their own.
 - **Full branching, a fixed story, or one fork.** See "How the story works". The maintainer wants to come back to it at the choices.
 - **Walking around the station, or still scenes.** Still scenes: no character models or animation, and the halls exist already.

@@ -29,8 +29,9 @@ Milestones were renumbered on 2026-11-18 (the maintainer moved the capital ships
 Inserted later without renumbering: **M9.5** (added 2026-11-19 as M8.5), **M13.5** (added 2026-11-27) and **M9.6**
 (added 2026-12-11). `T<nn>.md` task pages date from M9.5; M10's single file only shrinks until M10 closes.
 
-**The table is in the order of work, not of the numbers** (2026-12-23). M34 to M41 are the campaign: its plan, the maintainer's decisions and the
-open questions are in [docs/campaign/](campaign/README.md).
+**The tables are in the order of work, not of the numbers** (2026-12-23). Every mission is its own milestone, because each needs its own
+testing; a season ends with a milestone that joins its missions and leads into the next. The campaign's plan, the maintainer's decisions
+and the open questions are in [docs/campaign/](campaign/README.md). M34 to M55 are new.
 
 | Milestone | Status | Goal | Contents | Builds on |
 |---|---|---|---|---|
@@ -39,46 +40,93 @@ open questions are in [docs/campaign/](campaign/README.md).
 | M9.6 Godot 4.8 | accepted 2026-12-13 | the engine move and what it buys | see `m9.6-godot-4-8.md` (M10 waited for its merge). First `CLAUDE.md` by Hallie's rule (no milestone ids); then Godot 4.8-stable on every platform (M10.5-T19 and T21's move kit: native `api-custom`, the Jolt 5.6 parity recordings re-recorded after a drift report, the crew shuttle's LOD chain); texture streaming on every procgen map; a survey of other 4.8 gains; optimizations to M10.5 (M9.6-3) | M10.5's research on `origin/m10.5`, M9's platforms |
 | M10 Factions and capital ships | in progress (resumed 2026-12-13) | the setting's fleets | see `m10-factions-and-capital-ships.md` (planned 2026-11-13 as M12 on the branch now called `m10`; M8-T07 merged it into `m8` and renamed it; its later work runs on branch `m10`). It runs after M8 and before M9.5, which was then M8.5 (maintainer, 2026-11-20; M9, planned to follow M10 then, was accepted on 2026-12-08). **Paused 2026-12-09 while M9.5 runs** (M9.5's Q10); M10's Q37 items (the native and GDScript splits, the `ai-profiles.md` and `factions.md` pages) moved into M9.5. Moved ahead of time warp, jumpgate travel and hyperspace by the maintainer (2026-11-18), so the missions below can use the fleets in the space that exists. **Moved out:** the raider strike carrier (M10-T19, merged into `m8` by M8-T07) is built in M8 (a second raider carrier planned as M10-T20 was dropped, M8-T27); the player at a capital's helm (M10-T49) goes to M11. The maintainer, 2026-11-13: **every capital warship in `references/` is in M10** (raider strike carrier; EA Omega, Hyperion, Nova and Warlock; ISA White Star and Victory; Narn G'Quan; Centauri Vorchan and Primus (2026-11-20, in place of the attack cruiser); Minbari Sharlin; Drazi Sunhawk and Stormfalcon; Brakiri Avioki; Vree Xill; Shadow battlecrab; Vorlon heavy cruiser; Drakh carrier), each faction's fighters with their carriers, lengths from published figures, **most capitals carry beams and some, mostly EA, interceptors**, the Shadows and Vorlons with the full show mechanics, renegades as their own faction on EA hulls, ships laying mines in battle, only the larger classes opening jump points; the raider control ship dropped (no references). **The maintainer, 2026-11-19: M10 builds every remaining ship model** (its Q32; M10-T50 to T60): the Thunderbolt's model (M11 only makes it flyable), the big civilians (Panama and Explorer classes, the Asimov liner, the construction tender; the Narn Khnar super freighter was dropped on 2026-11-20), the EA mining transport (M18's mining colony ship), the EA, atmospheric and Centauri shuttles, the Minbari Flyer, the Drazi Firehawk and the Vorlon dreadnought; after M10 only stations are left to model (M31, M18, M22, M24, M25). Original scope: raider carrier (and a second raider carrier, dropped by M8-T27; moved out of M2 because they need M6's LOD chains; earlier only if the M8 raiders launch from one), raider control ship, Earthforce renegades, Narn, Centauri, Minbari, Drazi and other non-aligned worlds, Shadow scouts and large Shadow ships, Vorlon ships of several sizes; turrets, subsystems; organic part library with SH sheen; capital-ship destruction as a staged break-up with secondary blasts, visible from tens of km through M4-T23's far explosion flashes; blast damage with distance falloff for every explosion and ship death scaled by size, and ships and stations disabled without exploding (see "Required: blast damage and disabled hulks"); it replaces M4's benchmark stand-ins: the box capitals (`CapitalStandin`), their gun and interceptor turrets, beam lasers, missiles, carrier launches, the four bench sides and the mine stand-ins' flat 200-point blast; mines belong here (the maintainer, 2026-11-08): defensive minefields laid by each faction around its stations, capital ships and chokepoints, placed by scenario and mission data instead of M4's belts between the sides, with M10's blast falloff replacing the flat 200-point stand-in blast (M32's missions may add minefield crossings on top). | `faction`, procgen `styles/` and `parts/`, `AiPilot` |
 | M10.5 Performance and detail presets | planned (on hold) | low detail on oscar, high on thesius, room for Into the Fire | its file and research are on branch `m10.5` (added by the maintainer 2026-12-05; on hold since 2026-12-06): presets, LOD, threads, and the graphics experiments the campaign's quality bar needs ([campaign](campaign/README.md), "Graphics and speed"). Lands before season 3's big battles | M10 |
-| M11 Player-driven ships | not started | more ships to fly | added by the maintainer (2026-11-18). The **Starfury Thunderbolt** (was M13): its model is built in M10 (M10-T50, the Thunderbolt model), so M11 only makes it flyable: a `ShipSpec`, its cockpit and its unlock; a **player-driven transport** (a civilian hull from M5's nine, flown by the player, with extra turrets crewed by AI gunners on the native turret rows: the bait ship of season 1's pirate trap); **the player at a capital's helm** (M10-T49, planned as M12-T49, moved here: controls, camera and firing orders to the AI gunners from a radial menu), including **taking command of a White Star** and **docking with a capital ship to take its helm** (M8-T06's docking, generalised from the station's bay to a capital's). **Built early in M10:** free flight already flies the Thunderbolt and the finished capitals (M10-T98, T100, T168), so what is left is the crewed turrets, the helm by docking, the cockpits and the White Star. Ship unlocks moved to M34 and M36 (2026-12-23) | `ShipSpec` per class, M10's capitals and turrets, M8-T06's docking, the radial menu (§18.19) |
-| M34 Campaign foundation | not started | a campaign to hang missions on | see [campaign](campaign/README.md), "What the campaign needs built first": campaign save and Load game, recorded choices, the wing's roster, the calendar with relations and ownership by date, ranks, ship unlocks, scan and choice verbs, briefings and still-camera scenes, the news broadcast, music, difficulty and the other player options | M5's framework, M8's career |
-| M35 Season 1 | not started | the campaign's first ten missions | see [season 1](campaign/season-1.md): the two built missions and eight new ones, each polished to final quality in order; towing, one hyperspace lane with its groundwork from M27 and M28, the mining colony | M34, M11, M10's Hyperion, battlecrab and mining transport |
-| M13.5 Fit and finish | planned | polish after season 1 | see `m13.5-fit-and-finish.md` (added by the maintainer): promotion to squadron leader and the deep red docking bay tunnel (M8-1, M8-2), turbulent engine plumes, wing-level AI as a feel trial, fleet-level AI with per-faction doctrine, New game screen flybys after the season 2 titles and the season 3 cast introduction, menu language and keyboard controls cleanups | M7's station, M8's tutorial and career profile, M5's front end and settings pages, M35's missions |
+| M11 Player-driven ships | not started | more ships to fly | added by the maintainer (2026-11-18). The **Starfury Thunderbolt** (was M13): its model is built in M10 (M10-T50, the Thunderbolt model), so M11 only makes it flyable: a `ShipSpec`, its cockpit and its unlock; a **player-driven transport** (a civilian hull from M5's nine, flown by the player, with extra turrets crewed by AI gunners on the native turret rows: the bait ship of M12's pirate trap); **the player at a capital's helm** (M10-T49, planned as M12-T49, moved here: controls, camera and firing orders to the AI gunners from a radial menu), including **taking command of a White Star** and **docking with a capital ship to take its helm** (M8-T06's docking, generalised from the station's bay to a capital's). **Built early in M10:** free flight already flies the Thunderbolt and the finished capitals (M10-T98, T100, T168), so what is left is the crewed turrets, the helm by docking, the cockpits and the White Star. Ship unlocks moved to M34 and M44 (2026-12-23) | `ShipSpec` per class, M10's capitals and turrets, M8-T06's docking, the radial menu (§18.19) |
+| M34 Campaign foundation | not started | the framework every season hangs on | see [campaign](campaign/README.md), "What the campaign needs built first": campaign save and Load game, recorded choices, the wing's roster, the calendar with relations and ownership by date, ranks, ship unlocks, scan and choice verbs, briefings and still-camera scenes, the news broadcast, music, difficulty and the other player options | M5's framework, M8's career |
+
+### Season 1, missions 1 to 5
+
+Each mission is a milestone of its own; its description is in [season 1](campaign/season-1.md).
+
+| Milestone | Status | Contents | Builds on |
+|---|---|---|---|
+| M35 Mission: Qualification | not started | mission 1: the built tutorial, with the campaign's opening scene and the final-quality pass | M34, M8 |
+| M36 Mission: Civilian escort | not started | mission 2: the built escort, reworked round one freighter captain | M34, M5, M8 |
+| M37 Mission: First Patrol | not started | mission 3: scan the traffic, find the ship that is lying | M34 |
+| M38 Mission: Thin Cover | not started | mission 4: two freighters, too few fighters, the first choice | M34 |
+| M12 Mission: Pirate trap | not started | mission 5: the hunter as bait, in a transport with hidden turrets | M11, M34 |
+
+### Jumpgates and hyperspace, before mission 6
+
+| Milestone | Status | Goal | Contents | Builds on |
+|---|---|---|---|---|
 | M27 Jumpgate travel | not started | other star systems | the handmade home systems and notable places ([free-flight.md](campaign/free-flight.md), "Places"); system generator (star, planets, moons, belts, gates, per-system sky; a star's colour is one entry in `data/star_systems.json`, Q30, and the Narn system's star is red), gate network, transitions | `UniversePos.system_id`, sky as a generated asset, scenario data |
-| M28 Hyperspace | not started | the other space | Its first piece, one simple lane, is needed in M35 (mission 6). Getting lost, creatures and own exits: M36. **The look of the gate's hyperspace side** (maintainer's GIF, `references/jumpgate/`, noted in M7-T23): an amber-orange vortex and tunnel inside the gate; **M6's state is per `WorldFrame`** (anchor, sample, rest velocity), and the player's gate jump is a round trip through the same gate's blue vortex that M28 replaces; the single-frame statics T01 listed (`SimCore._current`, `StaticRows`, `ContactScan._shared`, the directors' `_current`, the `_live` lists, the console's `world` provider) are M28's to fix. Separate space with gravitational incline, currents, beacons and lock; full-control flight; later combat in hyperspace; the destination jumpgate broadcasts with unlimited range (M3-T17's `broadcast_range_m = INF`, for the player and the AI) | `environment_accel`, one `WorldFrame` per space |
-| M36 Exploration free flight | not started | a reason to play besides the missions | see [free flight](campaign/free-flight.md): the star map with its allegiances, maydays with several solutions, getting lost, creatures, own exits, career and sandbox, the fade | M27, M28, M34 |
-| M37 Season 2 | not started | twelve missions, the war and the Rangers | see [season 2](campaign/season-2.md): ends with the refugee decision; builds the Centauri station and two Narn stations | M35, M27, M28, M10's Explorer and Sharlin |
-| M38 Season 3 | not started | TODO | to be worked out: [later seasons](campaign/later-seasons.md) | M37, M10.5 |
-| M39 Season 4 | not started | TODO | to be worked out: [later seasons](campaign/later-seasons.md) | M38 |
-| M40 Season 5 | not started | TODO | to be worked out: [later seasons](campaign/later-seasons.md) | M39 |
-| M41 After season 5 | not started | TODO: the Alliance against the Drakh, the campaign's end | to be worked out: [later seasons](campaign/later-seasons.md) | M40 |
+| M28 Hyperspace | not started | the other space | Comes before M39 (Low Orbit), the first mission that flies through it (the maintainer, 2026-12-23): a lane with its beacons, currents, and being lost. Creatures and the player's own exits: M44. **The look of the gate's hyperspace side** (maintainer's GIF, `references/jumpgate/`, noted in M7-T23): an amber-orange vortex and tunnel inside the gate; **M6's state is per `WorldFrame`** (anchor, sample, rest velocity), and the player's gate jump is a round trip through the same gate's blue vortex that M28 replaces; the single-frame statics T01 listed (`SimCore._current`, `StaticRows`, `ContactScan._shared`, the directors' `_current`, the `_live` lists, the console's `world` provider) are M28's to fix. Separate space with gravitational incline, currents, beacons and lock; full-control flight; later combat in hyperspace; the destination jumpgate broadcasts with unlimited range (M3-T17's `broadcast_range_m = INF`, for the player and the AI) | `environment_accel`, one `WorldFrame` per space |
+
+### Season 1, missions 6 to 10
+
+| Milestone | Status | Contents | Builds on |
+|---|---|---|---|
+| M39 Mission: Low Orbit | not started | mission 6: tow a crippled shuttle, bring it home through hyperspace, the unknown contact; builds towing and the Skydancer | M34, M10-T35, M27, M28 |
+| M18 Mission: The mining colony | not started | mission 7: hold the colony against raider strike carriers; builds the colony | M34, M10-T56 |
+| M40 Mission: Left Behind | not started | mission 8: defend the station while the liner is lost | M34 |
+| M41 Mission: Falling Sky | not started | mission 9: defend the station, the Hyperion and the shuttles; builds the Varn exiles and the planet's fire | M34, M10-T22 |
+| M42 Mission: Year's End | not started | mission 10: intercept the cargo ship, the evidence, the broadcast; builds Earthforce One | M34, M37's scan |
+| M43 Season 1 complete | not started | the ten missions as one season, and the transition to season 2 ("Closing a season" on the [campaign](campaign/README.md) page) | all of season 1 |
+
+### Between seasons 1 and 2
+
+| Milestone | Status | Goal | Contents | Builds on |
+|---|---|---|---|---|
+| M13.5 Fit and finish | planned | polish after season 1 | see `m13.5-fit-and-finish.md` (added by the maintainer): promotion to squadron leader and the deep red docking bay tunnel (M8-1, M8-2), turbulent engine plumes, wing-level AI as a feel trial, fleet-level AI with per-faction doctrine, New game screen flybys after the season 2 titles and the season 3 cast introduction, menu language and keyboard controls cleanups | M7's station, M8's tutorial and career profile, M5's front end and settings pages, season 1's missions |
+| M44 Exploration free flight | not started | a reason to play besides the missions | see [free flight](campaign/free-flight.md): the star map with its allegiances, maydays with several solutions, getting lost, creatures, own exits, career and sandbox, the fade | M27, M28, M34 |
+
+### Season 2
+
+Described in [season 2](campaign/season-2.md).
+
+| Milestone | Status | Contents | Builds on |
+|---|---|---|---|
+| M13 Mission: Renegade Minbari cruiser | not started | mission 1: a Sharlin and its Nials | M43, M10's Sharlin, Nial and M10-T04 |
+| M29 Mission: The ambassador's transport | not started | mission 2: through hyperspace to Narn, before the war | M27, M28 |
+| M45 Mission: Dead Reckoning | not started | mission 3: a chain of fighters, the contact again, a lost ship escorted home | M28, M10-T35, M10-T52 |
+| M46 Mission: First Courier | not started | mission 4: the first Ranger | M34 |
+| M47 Mission: Overdue | not started | mission 5: a missing patrol; builds whoever took it | M34 |
+| M16 Mission: Through the Lines (was Between Narn and Centauri) | not started | mission 6: bring a Ranger out through a battle | M10's Narn and Centauri fleets |
+| M25 Mission: The blockade | not started | mission 7: hold your fire; builds one Narn station | M10's Centauri fleet |
+| M22 Mission: The inspection | not started | mission 8: find the cargo; builds the Centauri station | M37's scan |
+| M48 Mission: On the Record | not started | mission 9: the fight as the news shows it | M34's broadcast |
+| M24 Mission: The outpost falls | not started | mission 10: evacuate in an unarmed shuttle; builds the other Narn station | M10's Shadow fleet |
+| M23 Mission: The mass drivers (was The mass driver convoy) | not started | mission 11: bring back proof from Narn, chased | M27, M28, the Primus with a mass driver |
+| M49 Mission: Bring Them In | not started | mission 12: the refugee decision | M34 |
+| M50 Season 2 complete | not started | the twelve missions as one season, what the decision carries on, and the transition to season 3 | all of season 2 |
+
+### Seasons 3, 4, 5 and after
+
+To be worked out ([later seasons](campaign/later-seasons.md)). Listed are the missions already asked for; new ones get a milestone each when a season is planned.
+
+| Milestone | Status | Contents | Builds on |
+|---|---|---|---|
+| M51 Mission: The Ranger rescue at Zagros VII | not started | season 3: the first White Star flight | M50, M11, M10-T33 |
+| M14 Mission: The disabled destroyer | not started | season 3: bring her home | M11's helm by docking |
+| M15 Mission: The Shadow scout | not started | season 3: the hunt, in a White Star | M51, M10-T41 |
+| M20 Mission: The escape | not started | season 3: a White Star flees a battlecrab; builds the dense asteroid field | M51, M10-T35 |
+| M21 Mission: Severed Dreams | not started | season 3: the station's stand | M10.5 |
+| M19 Mission: Against the battlecrab | not started | season 3 or 4: a coalition; its allies clash with the calendar | M51, M10-T35 |
+| M52 Season 3 complete | not started | TODO, as M50 | all of season 3 |
+| M30 Mission: Into the Fire | not started | season 4: the war's last battle | M27, M10.5 |
+| M53 Season 4 complete | not started | TODO, as M50 | all of season 4 |
+| M54 Season 5 complete | not started | TODO: no mission of season 5 is known yet | all of season 5 |
+| M17 Mission: The Drakh carrier | not started | after season 5: a rescue with the Alliance | M54, M10-T37 |
+| M55 The campaign's end | not started | TODO: how it ends | everything above |
+
+### Later, in no fixed order
+
+| Milestone | Status | Goal | Contents | Builds on |
+|---|---|---|---|---|
 | M26 Time warp and the solar system | not started | go anywhere | **Later than first planned (2026-12-23):** free flight skips its dull parts with a fade instead, so warp is for planets and orbits. **M6 built the seams:** the ephemeris is seekable (`ScsEphemeris`, no carried state), `gravity::kick` and `drift` take any step, a World holds its epoch (`system_time()`; `SimClock` still starts at 0) and warp changes the anchor with a hand-over that converts or drops the places held against the old one; only the strongest body inside its zone pulls, so predictive drop-back reads the same rule. `SimClock` warp, KSP-style: physics warp 2-4× (thrust allowed), on-rails warp 10× up to ≈ 100 000× while coasting (no thrust, no hostiles near), altitude-banded limits near bodies, automatic predictive drop-back when anything happens (contact, comms, trigger, alarm, arrival); trajectory preview, nav computer, `warp` console command; fly to the sun or other planets (1 AU in ≈ 50 s at the cap); honest gravity assists and Oberth burns | `SimClock` rule (no wall clock), `UniversePos`, M6 gravity |
-| M31 Stations | not started | the setting's other big structures | moved out of M10 (planned as M12) by the maintainer (2026-11-13, its Q3 and Q5); narrowed to **stations only** on 2026-11-19 (M10's Q32: every ship model, big civilians and shuttles included, is built in M10): the EA asteroid base, plus the stations the seasons build earlier (the mining colony in M35, the Centauri station and the Narn Jadul and Jastat stations in M37); built on M10's capital asset framework, sections, blasts and disabled hulks, with faction minefields around the stations (M10's Q20) | M10's framework, M7's compound collision, M5's civilian traffic |
-| M32 Mission types | not needed (split, 2026-12-23) | variety | towing goes to M35 (mission 6); comets, random encounters and the generated asteroid fields that replace M4's stand-in (`AsteroidField`) go to M36; the dense field to season 3's escape mission | - |
+| M31 Stations | not started | the setting's other big structures | moved out of M10 (planned as M12) by the maintainer (2026-11-13, its Q3 and Q5); narrowed to **stations only** on 2026-11-19 (M10's Q32: every ship model, big civilians and shuttles included, is built in M10): the EA asteroid base, plus the stations the mission milestones build earlier (the mining colony in M18, the Centauri station in M22, the Narn Jadul and Jastat stations in M24 and M25); built on M10's capital asset framework, sections, blasts and disabled hulks, with faction minefields around the stations (M10's Q20) | M10's framework, M7's compound collision, M5's civilian traffic |
+| M32 Mission types | not needed (split, 2026-12-23) | variety | towing goes to M39 (Low Orbit); comets, random encounters and the generated asteroid fields that replace M4's stand-in (`AsteroidField`) go to M44; the dense field to M20 | - |
 | M33 Voiced dialog | not started | the instructor speaks | offline TTS generator (`tools/procgen` asset kind `voice`): renders every dialog line from mission data on the user's machine with one voice per speaker plus a radio filter; output cached and gitignored. Candidate engine: Piper (`OHF-Voice/piper1-gpl`, GPL-3.0); only voice models whose licence permits it. Being produced by code, voices satisfy the procedural-only rule. Can be pulled forward any time after M8 | dialog lines as data (speaker, text, voice id) from M5; subtitles stay as the fallback |
-
-### Missions that moved into the season milestones
-
-On 2026-12-23 the maintainer put the missions in the show's order, and a season became one milestone. The old mission milestones are not
-needed any more; what the maintainer asked of each is on its season's page ([campaign](campaign/README.md)).
-
-| Milestone | Status | Now |
-|---|---|---|
-| M12 Mission: Pirate trap | not needed | M35, mission 5 |
-| M13 Mission: Renegade Minbari cruiser | not needed | M37, mission 1 |
-| M14 Mission: The disabled destroyer | not needed | season 3 |
-| M15 Mission: The Shadow scout | not needed | season 3 |
-| M16 Mission: Between Narn and Centauri | not needed | M37, mission 6 |
-| M17 Mission: The Drakh carrier | not needed | M41 |
-| M18 Mission: The mining colony | not needed | M35, mission 7 |
-| M19 Mission: Against the battlecrab | not needed | season 3 or 4; its allies clash with the calendar |
-| M20 Mission: The escape | not needed | season 3 |
-| M21 Mission: Severed Dreams | not needed | season 3 |
-| M22 Mission: The inspection | not needed | M37, mission 8 |
-| M23 Mission: The mass driver convoy | not needed | M37, mission 11, with a new plan |
-| M24 Mission: The outpost falls | not needed | M37, mission 10 |
-| M25 Mission: The blockade | not needed | M37, mission 7 |
-| M29 Mission: The ambassador's transport | not needed | M37, mission 2 |
-| M30 Mission: Into the Fire | not needed | season 4 |
 
 ## Carried from M4's full review (2026-11-08)
 

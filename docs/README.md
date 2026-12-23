@@ -18,8 +18,8 @@ milestone files, GPU runs, screenshots, STL fidelity, cinematic shots, dependenc
 
 ## Plan the campaign
 
-1. `docs/campaign/README.md` (2.2k): the decisions, the threads, what must be built first
-2. The season's page: `docs/campaign/season-1.md` (1.7k), `docs/campaign/season-2.md` (1.8k), `docs/campaign/later-seasons.md` (0.9k, open)
+1. `docs/campaign/README.md` (2.4k): the decisions, the threads, what must be built first
+2. The season's page: `docs/campaign/season-1.md` (1.7k), `docs/campaign/season-2.md` (1.9k), `docs/campaign/later-seasons.md` (0.9k, open)
 3. `docs/campaign/free-flight.md` (1.2k)
 
 ## Write a mission
