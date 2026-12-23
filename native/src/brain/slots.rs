@@ -2,7 +2,7 @@
 
 use godot::prelude::*;
 
-use crate::brain_behaviours::{Brain, Context, KINDS, Profile, Route, Ship, Tactics};
+use crate::brain_behaviours::{Brain, Context, KINDS, Profile, Reach, Route, Ship, Tactics};
 use crate::brain_maths::{self, Temperament};
 
 use super::{PROFILE_LEN, ScsBrains, TACTICS_LEN};
@@ -186,6 +186,15 @@ impl ScsBrains {
     fn set_carrier_wing(&mut self, slot: i64, on: bool) {
         if let Some(b) = self.brain_mut(slot) {
             b.ctx.carrier_wing = on;
+        }
+    }
+
+    /// The carrier the pilot keeps near (`AiContext.reach_ship`, `reach_out_m`, `reach_back_m`, `reach_place`): at most
+    /// `out_m` from its hull, back within `back_m`, waiting at `place` in its frame (id 0 or `out_m` 0: no limit).
+    #[func]
+    fn set_reach(&mut self, slot: i64, ship_id: i64, out_m: f64, back_m: f64, place: Vector3) {
+        if let Some(b) = self.brain_mut(slot) {
+            b.ctx.reach = Reach { ship_id, out_m, back_m, place };
         }
     }
 

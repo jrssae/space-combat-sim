@@ -11,6 +11,8 @@ extends RefCounted
 ## - **Without an order** an AI carrier's wing fights at will, and a carrier that flies `by_order` (the player's) has its wings
 ##   defend it. By order it launches, recalls and refills no wing by itself; a badly hurt fighter still comes home, and rests
 ##   aboard until its wing is back.
+## - **Reach** (`HangarRules`): a wing keeps within 4 km of the hull, one sent at a target within 10 km; past it a fighter comes
+##   back to its place. A target beyond that is waited for beside the ship, the order standing.
 ## - **Losses** close the wing up, and its lowest slot takes a lost lead.
 ## - A carrier that is gone or dark leads nobody: its wings fight at will.
 ##
@@ -100,15 +102,15 @@ func launch(index: int = -1) -> int:
 	return n
 
 
-## How wing `index` stands: `{callsign, order, target, left, aboard, launching, out, lost, resting}`; `order` is empty while it is
-## all aboard, `target` the live one's name.
+## How wing `index` stands: `{callsign, order, target, waiting, left, aboard, launching, out, lost, resting}`; `order` is empty
+## while it is all aboard, `target` the live one's name, `waiting` whether that is still out of the wing's reach.
 func state(index: int) -> Dictionary:
 	var w: CarrierWing = list[index]
 	var waiting: int = hangar.rules.waiting_of(index)
 	var out: int = w.crew.size()
 	var left: int = left_of(w)
-	return {"callsign": w.wing.name, "order": CarrierWing.WORDS[w.order] if out + waiting > 0 else &"", "target": _name_of(w.target_id),
-			"left": left, "aboard": maxi(left - out - waiting, 0), "launching": waiting, "out": out, "lost": w.lost,
+	return {"callsign": w.wing.name, "order": CarrierWing.WORDS[w.order] if out + waiting > 0 else &"",
+			"target": _name_of(w.target_id), "waiting": w.waiting, "left": left, "aboard": maxi(left - out - waiting, 0), "launching": waiting, "out": out, "lost": w.lost,
 			"resting": w.resting}
 
 
@@ -235,8 +237,10 @@ func step() -> void:
 		if w.crew.is_empty() or lent:
 			continue
 		var target: int = _live_target(w)
-		if w.dirty or target != w.target_id or led != _led:
+		var waits: bool = _out_of_reach(target, w.waiting and target == w.target_id)
+		if w.dirty or target != w.target_id or waits != w.waiting or led != _led:
 			w.target_id = target
+			w.waiting = waits
 			w.dirty = false
 			_brief(w, led)
 	_led = led
@@ -283,6 +287,7 @@ func _set_order(w: CarrierWing, order: Order, target: int) -> void:
 	w.order = order
 	w.sent_at = target
 	w.target_id = _live_target(w)
+	w.waiting = _out_of_reach(w.target_id, false)
 	w.dirty = true
 
 
@@ -310,11 +315,36 @@ func _live_target(w: CarrierWing) -> int:
 	var marker: Targetable = _marker(id)
 	var body: Node3D = marker.get_parent() as Node3D if marker != null else null
 	var hull: Damageable = Damageable.of(body) if body != null else null
-	if body == null or not body.is_inside_tree() or not body.can_process() or hull == null or not hull.is_active() \
+	var far: bool = body != null and body.has_meta(TierDirector.TIER_META)  # flying on in the low-attention tier
+	if hull == null or not (hull.is_active() or (far and not hull.hull.destroyed)) \
 			or not Factions.is_hostile(hangar.ship.faction, marker.faction_seen_by(hangar.ship.faction)):
 		w.sent_at = 0  # a pooled ship comes back under the same id
 		return 0
 	return id
+
+
+# Whether target `id` is farther from the hull than a wing sent at one goes; one `waited` for has to come a margin nearer.
+func _out_of_reach(id: int, waited: bool) -> bool:
+	var reach: Vector2 = HangarRules.reach(hangar.options, true)
+	var marker: Targetable = _marker(id)
+	return marker != null and reach.x > 0.0 \
+			and from_hull(TierDirector.flying_position(marker.get_parent() as Node3D)) > (reach.y if waited else reach.x)
+
+
+## How far World point `at` is from the carrier's hull (its bounds), m.
+func from_hull(at: Vector3) -> float:
+	var half: Vector3 = hangar.ship.half_extents()
+	var local: Vector3 = hangar.carrier().global_transform.affine_inverse() * at
+	return local.distance_to(local.clamp(-half, half))
+
+
+## The fighter out that is farthest from the hull, m; 0 for none.
+func farthest_m() -> float:
+	var far_m: float = 0.0
+	for w: CarrierWing in list:
+		for combatant: Combatant in w.flying():
+			far_m = maxf(far_m, from_hull(combatant.ship.global_position))
+	return far_m
 
 
 # Tells every fighter of `w` in formation its order. Beside the ship the carrier leads and each has its place in its frame;
@@ -326,7 +356,10 @@ func _brief(w: CarrierWing, led: bool) -> void:
 	var ids := PackedInt64Array()
 	for combatant: Combatant in flying:
 		ids.append(combatant.targetable.get_instance_id())
-	var anchor: Vector3 = place(w.index) if beside else Vector3.ZERO
+	var home: Vector3 = place(w.index)
+	var anchor: Vector3 = home if beside else Vector3.ZERO
+	var reach: Vector2 = HangarRules.reach(hangar.options, w.order == Order.ATTACK and not beside) if led else Vector2.ZERO
+	var kept_by: int = hangar.ship.targetable.get_instance_id() if reach.x > 0.0 else 0
 	for combatant: Combatant in flying:
 		var pilot: AiPilot = WingBriefing.pilot_of(combatant)
 		if pilot == null:
@@ -337,11 +370,12 @@ func _brief(w: CarrierWing, led: bool) -> void:
 		mates.remove_at(mates.find(own))
 		ctx.wing_ids = mates
 		ctx.carrier_wing = true
-		ctx.leader_target_id = w.target_id
+		ctx.leader_target_id = w.target_id if not w.waiting else 0
 		ctx.order = _pilot_order(w, beside)
 		ctx.leader_id = hangar.ship.targetable.get_instance_id() if beside else ids[0]
 		ctx.has_slot = beside or own != ids[0]
 		ctx.slot_offset = w.place_of(combatant, anchor)
+		ctx.keep_near(kept_by, reach.x, reach.y, w.place_of(combatant, home))
 		ctx.catch_up_m = rules.catch_up_beyond_m
 		ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null \
 				else rules.catch_up_mps
@@ -368,6 +402,7 @@ static func tell_place(combatant: Combatant, carrier: CapitalBody, place: Vector
 	ctx.leader_id = carrier.targetable.get_instance_id()
 	ctx.has_slot = true
 	ctx.slot_offset = place
+	ctx.keep_near(0, 0.0, 0.0, Vector3.ZERO)
 	ctx.catch_up_m = rules.catch_up_beyond_m
 	ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null \
 			else rules.catch_up_mps
@@ -384,6 +419,8 @@ func _pilot_order(w: CarrierWing, beside: bool) -> AiContext.Order:
 func _text_of(w: CarrierWing) -> String:
 	match w.order:
 		Order.ATTACK:
+			if w.waiting:
+				return "WAITING FOR %s TO COME IN REACH" % _name_of(w.target_id).to_upper()
 			return "ATTACKING %s" % _name_of(w.target_id).to_upper() if w.target_id != 0 else "NO TARGET, DEFENDING THE SHIP"
 		Order.FORM_UP:
 			return "FORMING UP"

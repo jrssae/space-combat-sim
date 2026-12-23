@@ -177,7 +177,7 @@ impl FormationState {
         if ctx.order == ORDER_HOLD_POSITION {
             return Self::SCORE;
         }
-        if !ctx.has_slot || (tick.d.leader < 0 && ctx.link.is_none()) {
+        if !(ctx.has_slot || tick.homing) || (tick.d.leader < 0 && ctx.link.is_none()) {
             return 0.0;
         }
         if has_attackable(tick, ctx) {

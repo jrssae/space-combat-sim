@@ -211,6 +211,8 @@ func cancel() -> void:
 	for c: Combatant in crew():
 		if _places.has(c.ship.get_instance_id()) and not _in_wings(c):
 			_let_go(c)
+	if complement != null:
+		complement.keep_near()
 	_orders.clear()
 	_places.clear()
 	stage = Stage.HERE

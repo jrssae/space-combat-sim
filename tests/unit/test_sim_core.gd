@@ -35,7 +35,7 @@ const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/
 		"res://native/src/brain_behaviours/attack_brain.rs", "res://native/src/brain_behaviours/attack_slash.rs",
 		"res://native/src/brain_behaviours/guard.rs", "res://native/src/brain_behaviours/formation.rs",
 		"res://native/src/brain_behaviours/rally.rs", "res://native/src/brain_behaviours/follow_path.rs",
-		"res://native/src/brain_behaviours/idle.rs",
+		"res://native/src/brain_behaviours/idle.rs", "res://native/src/brain_behaviours/reach.rs",
 		"res://native/src/brain_behaviours/mirror.rs", "res://native/src/brain_behaviours/think.rs"]
 ## The behaviours' modules import each other through their parent (`use super::`), and the parent its modules (`use self::`).
 const BRAIN_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",

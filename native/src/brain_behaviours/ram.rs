@@ -110,6 +110,9 @@ impl RamState {
             }
             return 1.0;
         }
+        if ctx.out_of_reach {
+            return 0.0;
+        }
         let mut friends: i64 = 0;
         for k in 0..tick.contacts.len() {
             let row = tick.row(k);

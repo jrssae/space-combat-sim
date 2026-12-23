@@ -127,3 +127,101 @@ fn a_fighter_on_an_attack_keeps_off_its_friends() {
     assert!(with.retro_left > 0.5, "it brakes off the friend in its way: {with:?}");
     assert!(without.retro_left == 0.0, "any other pilot only dodges it: {without:?}");
 }
+
+// A pilot of a carrier's wing at will, with no leader of its own, kept within `out_m` of the hull and back within `back_m`.
+fn kept_near(order: u8, out_m: f64, back_m: f64) -> Brain {
+    let mut brain = carrier_wingman(order, Vector3::ZERO);
+    brain.ctx.leader_id = 0;
+    brain.ctx.has_slot = false;
+    brain.ctx.reach = Reach { ship_id: STATION, out_m, back_m, place: Vector3::new(300.0, 0.0, 0.0) };
+    brain
+}
+
+// A point `m` meters off the bow.
+fn off_bow(m: f32) -> Vector3 {
+    Vector3::new(0.0, 0.0, -(HALF_Z as f32) - m)
+}
+
+#[test]
+fn a_fighter_past_its_reach_breaks_off_and_fights_again_once_back() {
+    let mut brain = kept_near(ORDER_ENGAGE_AT_WILL, 4000.0, 3500.0);
+    let enemy = off_bow(3400.0);
+    let mut now_s = 0.0;
+    for (at_m, fights) in [(3900.0, true), (4100.0, false), (3900.0, false), (3600.0, false), (3450.0, true), (3900.0, true)] {
+        now_s += 1.0;
+        let mut bench = bench_at(off_bow(at_m), &[enemy]);
+        bench.think(&mut brain, now_s, 0, NEVER, 16);
+        let doing = if fights { KIND_ATTACK } else { KIND_FORMATION };
+        assert_eq!(flown(&brain), doing, "{at_m} m off the bow");
+        if !fights {
+            assert!(brain.desired_velocity.z > 50.0, "{at_m} m off the bow it heads home: {:?}", brain.desired_velocity);
+        }
+    }
+}
+
+#[test]
+fn a_fighter_goes_for_nothing_beyond_its_reach() {
+    let place = Vector3::new(300.0, 0.0, 0.0);
+    let mut brain = kept_near(ORDER_ENGAGE_AT_WILL, 4000.0, 3500.0);
+    let mut now_s = 0.0;
+    // Picked inside the margin, kept up to the limit, dropped past it, and not picked again at the edge.
+    for (enemy_m, fights) in [(3700.0, false), (3400.0, true), (3900.0, true), (4100.0, false), (3900.0, false), (3400.0, true)] {
+        now_s += 1.0;
+        let mut bench = bench_at(place, &[off_bow(enemy_m)]);
+        bench.think(&mut brain, now_s, 0, NEVER, 16);
+        assert_eq!(flown(&brain) == KIND_ATTACK, fights, "an enemy {enemy_m} m off the bow");
+        if !fights {
+            assert_eq!(flown(&brain), KIND_FORMATION, "it waits in its place");
+            assert!(brain.formation.slot_error_m < 1.0);
+        }
+    }
+}
+
+#[test]
+fn a_fighter_sent_at_a_target_has_its_own_limit() {
+    let mut brain = kept_near(ORDER_ATTACK_MY_TARGET, 10_000.0, 9500.0);
+    brain.ctx.leader_target_id = 500;
+    let enemy = off_bow(9900.0);
+    let mut now_s = 0.0;
+    for (at_m, fights) in [(1000.0, true), (9800.0, true), (10_100.0, false), (9800.0, false), (9400.0, true)] {
+        now_s += 1.0;
+        let mut bench = bench_at(off_bow(at_m), &[enemy]);
+        bench.think(&mut brain, now_s, 0, NEVER, 16);
+        assert_eq!(flown(&brain) == KIND_ATTACK, fights, "{at_m} m off the bow");
+    }
+}
+
+#[test]
+fn a_lost_or_dark_carrier_sets_no_limit() {
+    let enemy = off_bow(7000.0);
+    for (flags, limited) in [(0, true), (FLAG_HULK, false), (FLAG_DISABLED, false)] {
+        let mut bench = bench_at(off_bow(6000.0), &[enemy]);
+        bench.rows.flags[0] |= flags;
+        let mut brain = kept_near(ORDER_ENGAGE_AT_WILL, 4000.0, 3500.0);
+        bench.think(&mut brain, 1.0, 0, NEVER, 16);
+        assert_eq!(flown(&brain) == KIND_ATTACK, !limited, "flags {flags}");
+    }
+    let mut bench = bench_at(off_bow(6000.0), &[enemy]);
+    let mut brain = kept_near(ORDER_ENGAGE_AT_WILL, 4000.0, 3500.0);
+    brain.ctx.reach.ship_id = 999; // out of play
+    bench.think(&mut brain, 1.0, 0, NEVER, 16);
+    assert_eq!(flown(&brain), KIND_ATTACK);
+}
+
+#[test]
+fn an_evasion_past_the_reach_heads_home() {
+    // The enemy sits behind on its tail, its nose on the pilot.
+    let mut toward_home = Vec::new();
+    for out_m in [0.0, 4000.0] {
+        let at = off_bow(4500.0);
+        let mut bench = bench_at(at, &[off_bow(4000.0)]);
+        bench.rows.velocities[1] = Vector3::new(0.0, 0.0, -200.0);
+        let mut brain = raider_brain(&[KIND_EVADE, KIND_FORMATION, KIND_ATTACK, KIND_IDLE]);
+        brain.ctx = kept_near(ORDER_ENGAGE_AT_WILL, out_m, 0.875 * out_m).ctx;
+        bench.think(&mut brain, 1.0, 500, 1.0, 16);
+        bench.think(&mut brain, 1.1, 500, 1.0, 16);
+        assert_eq!(flown(&brain), KIND_EVADE);
+        toward_home.push(brain.desired_velocity.z);
+    }
+    assert!(toward_home[0] < 0.0 && toward_home[1] > 100.0, "{toward_home:?}");
+}

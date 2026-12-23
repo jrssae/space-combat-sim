@@ -519,6 +519,7 @@ func _add_row(ship: Ship, phase: int, index: int) -> void:
 	else:
 		_rows.add_bay(key, phase, cradles.positions[index], cradles.bases[index], cradles.out_axes[index], cradles.approach_m[index],
 				cradles.launch_m[index], cradles.lift_m[index], rest_of(ship))
+		_rows.set_prow(key, cradles.prow_m)
 	if native_bodies:
 		var able := _held[key]["capability"] as ShipCapability
 		_rows.set_body(key, ship.get_rid(), CarrierPads.brake_mps2(able), minf(able.a_rcs.x, able.a_rcs.y))

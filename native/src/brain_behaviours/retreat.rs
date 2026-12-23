@@ -161,7 +161,8 @@ impl RetreatState {
     }
 
     fn score_now(&mut self, tick: &Tick, ctx: &Context) -> f64 {
-        if !may_retreat(ctx) {
+        // Past its carrier's reach the way out of a fight is home.
+        if !may_retreat(ctx) || ctx.out_of_reach {
             return 0.0;
         }
         let civilian = tick.own_civilian();

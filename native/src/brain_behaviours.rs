@@ -29,6 +29,7 @@ mod idle;
 mod mirror;
 mod rally;
 mod ram;
+mod reach;
 mod retreat;
 mod steer;
 mod think;
@@ -374,6 +375,16 @@ impl Route {
     }
 }
 
+/// The ship a pilot keeps near (`AiContext.reach_*`), by its marker id (0: no limit): at most `out_m` from its hull, back
+/// within `back_m` once it was farther, and its `place` in the ship's frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Reach {
+    pub ship_id: i64,
+    pub out_m: f64,
+    pub back_m: f64,
+    pub place: Vector3,
+}
+
 /// The wing's view and the pilot's own fields of `AiContext`, set from outside the brain and kept across ticks.
 #[derive(Clone, Debug, Default)]
 pub struct Context {
@@ -427,6 +438,9 @@ pub struct Context {
     /// the target it is sent at are found on the rows at any range, a carrier that leads is measured from its hull, and
     /// it keeps off its friends in a fight as in formation.
     pub carrier_wing: bool,
+    /// The carrier the pilot keeps near, and whether it is past that limit and on its way back (the brain's own).
+    pub reach: Reach,
+    pub out_of_reach: bool,
 }
 
 impl Context {
@@ -461,6 +475,8 @@ impl Context {
         self.form_off_slot_s = 0.0;
         self.capital_abort = false;
         self.carrier_wing = false;
+        self.reach = Reach::default();
+        self.out_of_reach = false;
     }
 }
 

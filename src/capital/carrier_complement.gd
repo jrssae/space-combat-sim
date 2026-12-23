@@ -9,11 +9,15 @@ extends Node
 ## - **Recovery.** Nothing hostile within reach for `calm_s` and those out are called home; the next fight is a new sortie
 ##   with a new number, once all are home or `wait_s` after the call (a straggler that cannot come in holds up no launch).
 ##   Before a jump they are called home and waited for (`ready_to_jump`, as a hangar's).
+## - **Reach.** Those out keep as near the hull as a capital's wing at will (`CarrierWings`, the same limit); with nothing to
+##   attack inside it they wait beside the ship, in wings of six.
 ## - A hulk or a ship with no power launches nothing (its dock refuses). The fighters on its cradles die with the ship or
 ##   their section (`CarrierDock`); those clamped when it leaves play go with it, back to their pool.
 ## A child of the ship, beside its dock; `of(ship)` finds it. Console: the `capital` provider's `complement`.
 
 const NODE_NAME: StringName = &"CarrierComplement"
+## The fighters that wait together beside the ship.
+const WING_SIZE: int = 6
 
 ## Nothing hostile within reach this long, s: those out come home.
 var calm_s: float = 30.0
@@ -163,6 +167,31 @@ func _physics_process(delta: float) -> void:
 			launched_now = 0
 
 
+## Tells its fighters how far from the ship they go and where beside it they wait.
+func keep_near() -> void:
+	var options: Dictionary = HangarRules.options(_ship.type_id)
+	var reach: Vector2 = HangarRules.reach(options, false)
+	if _crew.is_empty() or reach.x <= 0.0 or _ship.targetable == null:
+		return
+	var rules: FlightRules = FlightRules.shared()
+	var spec: ShipSpec = _crew[0].ship.spec
+	var spacing: float = maxf(Formation.DEFAULT_SPACING_M, spec.formation_spacing_m if spec != null else 0.0)
+	var sizes := PackedInt32Array()
+	while sizes.size() * WING_SIZE < _crew.size():
+		sizes.append(WING_SIZE)
+	var leads: PackedVector3Array = CarrierPlaces.leaders(_ship.half_extents(), _ship.pads.cradles, sizes, spacing)
+	var shape := Formation.new(Formation.Shape.FINGER_FOUR, spacing)
+	for k: int in _crew.size():
+		var pilot: AiPilot = WingBriefing.pilot_of(_crew[k])
+		if pilot == null:
+			continue
+		var slot: int = k % WING_SIZE
+		var place: Vector3 = leads[k / WING_SIZE] + (shape.offset(slot, WING_SIZE - 1) if slot > 0 else Vector3.ZERO)
+		pilot.context.catch_up_m = rules.catch_up_beyond_m
+		pilot.context.catch_up_mps = minf(rules.catch_up_mps, spec.assist_speed_max_mps) if spec != null else rules.catch_up_mps
+		pilot.context.keep_near(_ship.targetable.get_instance_id(), reach.x, reach.y, place)
+
+
 # One fighter on every free cradle, each with its pilot and the ship's side. Waits for the pool and the world.
 func _fill() -> void:
 	var pool: ShipPool = ShipPool.for_tree(get_tree())
@@ -183,6 +212,9 @@ func _fill() -> void:
 			pool.release(c)
 			break
 		_crew.append(c)
+		var pilot: AiPilot = WingBriefing.pilot_of(c)
+		if pilot != null and pilot.behaviour(&"formation") == null:
+			pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
 		_lost[c] = _on_lost.bind(c)
 		c.damageable.destroyed.connect(_lost[c] as Callable)
 
@@ -194,6 +226,7 @@ func _launch() -> void:
 	var asked: int = pads.launch_all(count) if count > 0 else 0
 	if asked <= 0:
 		return  # no power, or nobody aboard: it asks again while the threat lasts
+	keep_near()
 	sortie += 1
 	launched_now = asked
 	launched_total += asked

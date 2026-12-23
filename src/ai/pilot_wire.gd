@@ -28,6 +28,9 @@ var _pushed_cohesion: float = 0.0
 var _pushed_leash: float = 0.0
 var _pushed_capital_abort: bool = false
 var _pushed_carrier_wing: bool = false
+var _pushed_reach_ship: int = 0
+var _pushed_reach: Vector2 = Vector2.ZERO
+var _pushed_reach_place: Vector3 = Vector3.ZERO
 var _pushed_rejoined: float = 0.0
 var _pushed_catch_up: Vector2 = Vector2.ZERO
 var _pushed_form_fire: Vector3 = Vector3.ZERO
@@ -60,6 +63,7 @@ func mark(c: AiContext) -> void:
 	_pushed_leash = c.leash_m
 	_pushed_capital_abort = c.capital_abort
 	_pushed_carrier_wing = c.carrier_wing
+	_mark_reach(c)
 	_pushed_objective = ""
 	_pushed_guard_radius = -1.0
 	_pushed_route_count = -1
@@ -105,6 +109,10 @@ func sync(host: Object, slot: int, c: AiContext, restart: Callable) -> void:
 	if c.carrier_wing != _pushed_carrier_wing:
 		_pushed_carrier_wing = c.carrier_wing
 		host.set_carrier_wing(slot, c.carrier_wing)
+	if c.reach_ship != _pushed_reach_ship or Vector2(c.reach_out_m, c.reach_back_m) != _pushed_reach \
+			or c.reach_place != _pushed_reach_place:
+		_mark_reach(c)
+		host.set_reach(slot, c.reach_ship, c.reach_out_m, c.reach_back_m, c.reach_place)
 	if c.leash_m != _pushed_leash:
 		_pushed_leash = c.leash_m
 		host.set_leash(slot, c.leash_m)
@@ -206,6 +214,12 @@ static func native_capability(cap: ShipCapability) -> PackedFloat64Array:
 			cap.rate_max_rad.z, cap.alpha_max_rad.x, cap.alpha_max_rad.y, cap.alpha_max_rad.z])
 
 
+func _mark_reach(c: AiContext) -> void:
+	_pushed_reach_ship = c.reach_ship
+	_pushed_reach = Vector2(c.reach_out_m, c.reach_back_m)
+	_pushed_reach_place = c.reach_place
+
+
 ## Pushes everything of `ctx` the slot keeps: the wing, the objective, the guard post and the route.
 static func native_push_context(host: Object, slot: int, ctx: AiContext) -> void:
 	var link: UniversePos = ctx.leader_link_position
@@ -216,6 +230,7 @@ static func native_push_context(host: Object, slot: int, ctx: AiContext) -> void
 	host.set_leash(slot, ctx.leash_m)
 	host.set_capital_abort(slot, ctx.capital_abort)
 	host.set_carrier_wing(slot, ctx.carrier_wing)
+	host.set_reach(slot, ctx.reach_ship, ctx.reach_out_m, ctx.reach_back_m, ctx.reach_place)
 	host.set_catch_up(slot, ctx.catch_up_m, ctx.catch_up_mps)
 	host.set_form_fire(slot, ctx.form_engage_m, ctx.form_leash_m, ctx.form_off_slot_s)
 	host.set_objective(slot, ctx.objective_name)

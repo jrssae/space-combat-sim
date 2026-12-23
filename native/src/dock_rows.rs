@@ -73,6 +73,14 @@ impl ScsDockRows {
         }
     }
 
+    /// The carrier's hull reaches `prow_m` out past the approach point of `key`, beside its lane.
+    #[func]
+    fn set_prow(&mut self, key: i64, prow_m: f32) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            self.rows[i].prow_m = prow_m;
+        }
+    }
+
     /// The launch of `key` flies on along `way` (the carrier's frame) for `distance_m` past its push before it is let go.
     #[func]
     fn set_run_out(&mut self, key: i64, way: Vector3, distance_m: f64) {

@@ -10,6 +10,7 @@ use crate::v3::{add, col_c, cross, distance, length, neg, scale, sub, xform};
 
 use super::formation::Gunner;
 use super::idle;
+use super::reach;
 use super::steer::{Wish, detour, first_named, keep, seek_velocity, strayed};
 use super::tick::{Derived, Percept, Tick};
 use super::{
@@ -318,6 +319,7 @@ impl Brain {
         }
         tick.d = d;
         self.ctx.strayed = strayed(&tick, &self.ctx);
+        reach::keep(&mut tick, &mut self.ctx);
         // `AiPilot.think`.
         self.select(&tick, inputs.dt);
         let mut out = Output::default();

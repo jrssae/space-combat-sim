@@ -159,7 +159,9 @@ impl AttackState {
         // `rank` picks the target; `best`, the pick's own value, is what the behaviour scores.
         let mut best = f64::NEG_INFINITY;
         let mut best_rank = f64::NEG_INFINITY;
-        let mut at_will = ctx.order == ORDER_ENGAGE_AT_WILL && !tick.d.guarding && !ctx.strayed;
+        // Within reach of a carrier `may_attack` measures each hostile.
+        let mut at_will =
+            ctx.order == ORDER_ENGAGE_AT_WILL && !tick.d.guarding && !ctx.strayed && tick.reach_row < 0;
         let mut provoker: i64 = 0;
         let lead_target: i64 = if ctx.cover && ctx.cohesion_m > 0.0 && tick.d.leader >= 0 {
             tick.rows.target_ids[tick.d.leader as usize]

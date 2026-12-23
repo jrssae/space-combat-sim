@@ -349,3 +349,27 @@ fn a_fighter_slows_to_turn_in_to_its_place_and_does_not_swing_into_the_lane() {
     assert!(close(at, place, 3.0), "it ends at its place: {at:?}");
     assert!(nearest > 100.0, "it came {nearest} m from the lane's axis");
 }
+
+#[test]
+fn a_fighter_cleared_in_from_under_the_prow_flies_out_past_it_first() {
+    // The bay looks out along -Z; the hull reaches 200 m past the approach point, to 100 m below the lane.
+    let mut row = bay_row(PHASE_RETURN, 0.0);
+    let mouth = approach_point(&row);
+    let start = add(mouth, v(0.0, -400.0, -60.0));
+    let out = row.out_axis;
+    let through = |way: &[Vector3]| {
+        way.iter().any(|&p| {
+            let rel = sub(p, mouth);
+            let along = dot(rel, out);
+            along < 200.0 && length(sub(rel, scale(out, along))) > PROW_BESIDE_M && length(sub(rel, scale(out, along))) < 100.0
+        })
+    };
+    let taken = |o: &Out| o.event == EVENT_AT_APPROACH;
+    let (straight, _) = fly(&mut row, start, 90.0, taken);
+    assert!(through(&straight), "with no word of the prow it cuts through it");
+    let mut row = bay_row(PHASE_RETURN, 0.0);
+    row.prow_m = 200.0;
+    let (round, end) = fly(&mut row, start, 90.0, taken);
+    assert!(!through(&round), "it comes round the prow");
+    assert!(end.is_some(), "and is taken in");
+}
