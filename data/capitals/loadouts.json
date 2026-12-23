@@ -1016,7 +1016,7 @@
    "class": "dreadnought",
    "hull": 50000,
    "damage_scale": 1.52,
-   "jump": "gate",
+   "jump": "own",
    "weapons": {
     "drakh_beam": 6,
     "drakh_pulse": 12,

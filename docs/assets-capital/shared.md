@@ -373,7 +373,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `isa_victory` | T34 | Victory destroyer | **2 990** (Q67) | episode dialogue ("a mile and a quarter", per WPL); Q49 | 2 990.31 (TE 1.0, as *Excalibur*; TBP; SotG): too big for a gate | x/y/z | 1 324 x 1 107 | yes | own (a destroyer) | capital | |
 | `shadow_battlecrab` | T35 | Shadow battlecrab | **1 500** (the leg span, Q49) | SotG ("Shadow cruiser") | 1 000 (merzo.net chart); 1 to 2 km (h2g2); TBP: "variable" | span x / run y / z | run 641, height 310 | yes | shimmer (Q44) | capital + organic (T06) | The span is the STL's largest extent (148 units); the body's run is 63. Fighters: 6 (B5W) to 36 (SotG, Traveller) |
 | `vorlon_destroyer` | T36 | Vorlon destroyer (Q49) | **131** | FN; TBP (the Vorlon transport, the same shape) | 925 (SotG "Vorlon Destroyer") | y/x/z (round) | 20 x 20 (body only) | yes | own | capital + organic | **Show images: the folder `references/show/m10/vorlon_heavy_cruiser/`** (named before Q49). Petals from its two petal STLs (stage 2). No source lists fighters |
-| `drakh_carrier` | T37 | Drakh carrier | **7 000** (Q67; own jump points) | TE 1.0 (the Drakh cruiser, "essentially identical" in shape, TBP) | 14 000 (MD); "much larger than a cruiser" (TBP) | y/x/z | 1 021 x 504 | yes | **gate** (canon: no jump engine; it ran for a gate in "Lines of Communication") | capital | MD complement: 10 heavy or 40 light raiders, 40 shuttles |
+| `drakh_carrier` | T37 | Drakh carrier | **7 000** (Q67; own jump points) | TE 1.0 (the Drakh cruiser, "essentially identical" in shape, TBP) | 14 000 (MD); "much larger than a cruiser" (TBP) | y/x/z | 1 021 x 504 | yes | **own**, never a gate (too big) | capital | MD complement: 10 heavy or 40 light raiders, 40 shuttles |
 | `drazi_firehawk` | T59 | Firehawk | **350** (Q188) | the Sunhawk's length: the STL is the Sunhawk's hull | 270 (SotG, est.); 350 (FN) | x/y/z | 142 x 44 | yes | gate (Q22) | capital | SotG's Drazi "Firehawk Advanced Cruiser", a Mongoose design (not seen in the show) carrying a solar cannon. **Launches none** (Q49). Its STL has the Sunhawk's box to 1 % (the same hull, other weapons) |
 | `vorlon_heavy_cruiser` | T60 | Vorlon heavy cruiser (Q49) | **1 528** | FN; ITF gave the heavy cruiser 1 330 | "over 1 300" (a B5 game, per WPL and TBP, for a "Star Dreadnought") | y/x/z | 461 x 302 | yes (ellipse 0.08) | own | capital + organic | The file says "Dreadnought"; it is the heavy cruiser (Q49). **Show images: the folder `references/show/m10/vorlon_dreadnought/`**, plus `vorlon_heavy_cruiser/Pasted image.png`. B5W: 6 Vorlon fighters, 2 shuttles |
 
@@ -416,7 +416,7 @@ in T19 (Q26).
 ### The maintainer's answers (Q49, 2026-11-20)
 
 All lengths approved, with these changes (already in the rows above): the Sunhawk and the Firehawk 197 m (the files'
-350 m are wrong); the Drakh carrier 3 316 m, using gates; the Victory 2 012 m, still opening its own points; the Vorlon
+350 m are wrong); the Drakh carrier 3 316 m, using gates (replaced: Q67); the Victory 2 012 m, still opening its own points; the Vorlon
 remap (T36 the 131 m destroyer with its petals, T60 the 1 528 m heavy cruiser, no separate dreadnought); the
 battlecrab's 1 500 m is its leg span. Launches follow the sources: the Hyperion 6 Starfuries and 2 shuttles, the Avioki,
 the Firehawk and the Primus none. Pipelines as proposed (the Panama and the construction tender civilian, the Shadow scout
@@ -424,8 +424,8 @@ on the capital framework, T53 and T56 one generator). The jump-point list below 
 
 **Jump points, first list** (for T03): own for the Omega, Hyperion, Warlock, G'Quan, Primus, Sharlin, Stormfalcon,
 Avioki, White Star (canon, though small), Victory, the Vorlons and the Explorer; gates for the Nova, Vorchan, Sunhawk,
-Firehawk, Xill, Drakh carrier (canon) and every civilian; the Shadows shimmer (Q44). Only the Explorer (its mast) cannot
-pass a gate; the Sharlin passes only rolled.
+Firehawk, Xill and every civilian; the Shadows shimmer (Q44). The Drakh carrier (Q67) and the Explorer
+(its mast) cannot pass a gate; the Sharlin passes only rolled.
 
 **Vorlon show folders** (gitignored, named before Q49, not renamed): `references/show/m10/vorlon_heavy_cruiser/` shows
 the T36 destroyer's hull (the transport shape: 03, 04 with its petals open, Pasted image (2) and (3)), except
@@ -694,8 +694,8 @@ As built (M10-T15, `docs/architecture.md` 22.9): the numbers above are `data/cap
 
 From Q49's list:
 - **Own point:** Omega, Hyperion, Warlock, Vorchan II, G'Quan, Primus, Sharlin, Stormfalcon, Avioki, White Star, Victory, both
-  Vorlons (subject to T04) and the Explorer.
-- **Gate or another ship's point:** Nova (Q171), Vorchan, Sunhawk, Firehawk, Xill, the Drakh carrier and every civilian.
+  Vorlons (subject to T04), the Explorer, the Drakh carrier (no gates, Q67).
+- **Gate or another ship's point:** Nova (Q171), Vorchan, Sunhawk, Firehawk, Xill and every civilian.
 - **Shimmer:** the battlecrab and the Shadow scout.
 - **Never:** fighters.
 
