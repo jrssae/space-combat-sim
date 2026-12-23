@@ -75,6 +75,7 @@ Saved user profiles in `user://controls/` keep the keys they were saved with; `c
 | R | flight assist |
 | F | comms menu (F again closes it) |
 | G | cockpit / chase camera |
+| 1-4, 6 (in a carrier you fly) | attack, form up, at will, defend the ship, recall: all its wings that are out; 7 and 8 do nothing |
 | V, 1-9, Backspace, Esc, N, Print, F3 | fire mode, wing orders, lights (5), subsystem (9), reset, pause, screenshot, overlay: unchanged |
 | Mouse 1 | fire (the only fire key: Space ascends) |
 

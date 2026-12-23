@@ -125,6 +125,9 @@ gives the second one back). F opens the comms menu, and keys 1-4 are the wing or
 are free. Your own saved control profiles keep the keys they had (a new banked-roll key is left off where your profile already uses
 it); `controls use default` in the console loads the new layout, `controls use m1_classic` the old keyboard.
 
+In a carrier you fly, keys 1-4 and 6 order all its wings that are out: attack, form up, at will, defend the ship, recall; F, WINGS
+launches them and orders one.
+
 Wing orders (keys 1-4, or `wing order <attack|form|engage|cover>`): **1** attack my target (your selected hostile only),
 **2** form on me (they keep their slots and shoot from them at a hostile in reach ahead: M8-T19), **3** engage at will (anything
 they see, no leash), **4** cover me, the default:

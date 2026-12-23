@@ -207,8 +207,10 @@ func handle_ui(ui: UiCommand) -> void:
 	_give_wing_orders(ui)
 
 
-# Keys 1-4 (UiCommand edges, never `Input`): orders for the player's wing (architecture §16.3).
+# Keys 1-4 (UiCommand edges, never `Input`): orders for the player's wing (architecture §16.3), or a flown capital's own wings.
 func _give_wing_orders(ui: UiCommand) -> void:
+	if _services.own_ship != null and _services.own_ship.wing_keys(ui):
+		return
 	var wings: WingDirector = _services.wings
 	if ui.wing_attack:
 		wings.give_order(AiContext.Order.ATTACK_MY_TARGET)

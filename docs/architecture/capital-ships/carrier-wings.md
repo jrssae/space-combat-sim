@@ -52,7 +52,8 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
   wherever the player is (`CapitalBody.tier_held`): parked, it could neither lead the wing nor take it in. While its wings fight
   at will, as an AI carrier's do unless ordered, it parks as any capital, and an order it gets there waits until it is back in play.
 - **Not the player's wing.** The wings are the hangar's, never in `WingDirector.wings`, and their `Wing.of_carrier` mark keeps
-  `player_wing()` off them: the wing keys, the roster, FORM ON ME and the gate jump do not reach them.
+  `player_wing()` off them: the roster, FORM ON ME and the gate jump do not reach them. In a carrier the player flies the wing keys
+  are theirs ([flown-capital.md](flown-capital.md) §22.18 "Wings").
 - **Calls for the menus and a jump.** `give`, `launch(index or -1)`, `state(index)` (callsign, order, target, left, aboard,
   launching, out, lost, resting) and `formed_up(within_m)` (fighters in their places, of those out).
 - **Cost.** The pilots are told only when an order, a target or the wing itself changes, looked at 10 times a second while

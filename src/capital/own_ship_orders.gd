@@ -2,16 +2,18 @@ class_name OwnShipOrders
 extends Node
 ## The orders the player gives the capital they fly (Q207): the comms menu opens on "Your ship" with what the hull has
 ## (`CapitalPage`), and the selected station or ally as one more entry. Main's child; the turrets' orders are `TurretOrders`'.
-## An order ends with another, a change of ship or a respawn, but the mines laid stay as they are. The HUD's top left shows what
+## The wings' orders go to the hangar's (`CarrierWings`), from the menu or the wing keys. An order ends with another, a change of
+## ship or a respawn, but the mines laid stay as they are. The HUD's top left shows what
 ## the ship is doing (`CapitalStatus`), and a line confirms each order.
 ##
 ## Console: command `shipcmd`, provider `own_ship`.
 
 const PROVIDER: StringName = &"own_ship"
-const SYSTEMS: Array[StringName] = [&"turrets", &"mines", &"status"]
+const SYSTEMS: Array[StringName] = [&"turrets", &"wings", &"mines", &"status"]
 const TURRET_WORDS: Dictionary[String, TurretOrders.Order] = {"target": TurretOrders.Order.MY_TARGET,
 		"cease": TurretOrders.Order.CEASE_FIRE, "will": TurretOrders.Order.AT_WILL}
 const MINE_WORDS: Dictionary[String, bool] = {"safe": true, "live": false}
+const LAUNCH_WORD: String = "launch"
 const NOTHING: String = "nothing to order on this ship"
 const NOTICE_S: float = 3.0
 ## The HUD's rows are read again this often, and at once after an order: a turret changes its target no faster.
@@ -63,7 +65,8 @@ func target() -> Dictionary:
 ## page ({} for none). A hull with nothing of its own to order opens that page itself, or gives {} with none selected.
 func page(selected: Dictionary) -> Dictionary:
 	var ship: CapitalShip = flown()
-	var entries: Array[Dictionary] = CapitalPage.systems(ship, turrets.order_of(ship), _target_name(), MineLayers.standing(ship))
+	var entries: Array[Dictionary] = CapitalPage.systems(ship, turrets.order_of(ship), _target_name(), MineLayers.standing(ship),
+			WingPage.states(ship), _wing_target())
 	if entries.is_empty():
 		return selected
 	if not selected.is_empty():
@@ -78,7 +81,8 @@ func hud_rows() -> Array[Dictionary]:
 		return []
 	var now_s: float = SimClock.now()
 	if ship.get_instance_id() != _status_of or absf(now_s - _status_at_s) >= STATUS_EVERY_S:
-		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not target().is_empty(), MineLayers.standing(ship))
+		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not target().is_empty(), MineLayers.standing(ship),
+				WingPage.states(ship))
 		_status_of = ship.get_instance_id()
 		_status_at_s = now_s
 		status_reads += 1
@@ -101,8 +105,53 @@ func run_payload(payload: String) -> void:
 	match str(order.get("system", "")):
 		CapitalPage.TURRETS:
 			_order_turrets(order["ship"], order["order"])
+		CapitalPage.WINGS:
+			order_wings(order["ship"], int(order["order"]), int(order["wing"]))
 		CapitalPage.MINES:
 			_order_mines(order["ship"], int(order["order"]) == CapitalPage.MINES_SAFE)
+
+
+## The wing keys in a capital, for all its wings that are out: attack, form up, at will, defend the ship and recall. False in any other
+## ship, whose keys are its own wing's.
+func wing_keys(ui: UiCommand) -> bool:
+	var ship: CapitalShip = flown()
+	if ship == null:
+		return false
+	var pressed: Dictionary[CarrierWing.Order, bool] = {CarrierWing.Order.ATTACK: ui.wing_attack, CarrierWing.Order.FORM_UP: ui.wing_form,
+			CarrierWing.Order.AT_WILL: ui.wing_engage, CarrierWing.Order.DEFEND: ui.wing_cover, CarrierWing.Order.RECALL: ui.wing_dock}
+	for order: CarrierWing.Order in pressed:
+		if not pressed[order] or not services.player_alive or WingPage.states(ship).is_empty():
+			continue
+		if WingPage.states(ship).any(WingPage.is_out):
+			order_wings(ship, order, WingPage.ALL)
+		else:
+			_say("wings: none is out")
+	return true
+
+
+## Gives `ship`'s wing `index` `order` (`WingPage.LAUNCH`: those aboard launch, to defend the ship). `WingPage.ALL` means all that are
+## out, or all there are when none is. Returns whether any took it; the HUD says what they answer.
+func order_wings(ship: CapitalShip, order: int, index: int) -> bool:
+	var states: Array[Dictionary] = WingPage.states(ship)
+	var chosen: Array[Dictionary] = states.filter(func(w: Dictionary) -> bool: return not WingPage.is_lost(w) and index in [WingPage.ALL, w["index"]])
+	if index == WingPage.ALL and chosen.any(WingPage.is_out):
+		chosen = chosen.filter(func(w: Dictionary) -> bool: return WingPage.is_out(w) != (order == WingPage.LAUNCH))
+	_status_at_s = -INF
+	var took: int = 0
+	var said: String = "none aboard" if order == WingPage.LAUNCH else "none left"
+	for w: Dictionary in chosen:
+		var answer: Dictionary = _launch_wing(ship, w["index"]) if order == WingPage.LAUNCH \
+				else ship.hangar.wings.give(w["index"], order as CarrierWing.Order)
+		if bool(answer["ok"]) or took == 0:
+			said = str(answer["line"]).get_slice(": ", 1)
+		took += 1 if bool(answer["ok"]) else 0
+	_say("%s: %s" % [chosen[0]["callsign"] if chosen.size() == 1 else "wings", said])
+	return took > 0
+
+
+func _launch_wing(ship: CapitalShip, index: int) -> Dictionary:
+	var n: int = ship.hangar.wings.launch(index)
+	return {"ok": n > 0, "line": "launching" if n > 0 else "cannot launch"}
 
 
 ## A respawn: the ship is as new, its orders gone; the mines it laid stay as they are.
@@ -145,6 +194,12 @@ func _target_name() -> String:
 	return services.capital_orders.name_of(found) if not found.is_empty() else ""
 
 
+# The hostile selected, by its name alone: a wing attacks the whole of it.
+func _wing_target() -> String:
+	var found: Dictionary = target()
+	return (found["marker"] as Targetable).display_name if not found.is_empty() else ""
+
+
 # --- console -----------------------------------------------------------------------------------------------------
 
 
@@ -157,18 +212,23 @@ func _register_console() -> void:
 		&"turret_weapons": {"get": func() -> int: return TurretOrders.weapons_of(flown()) if flown() != null else 0,
 				"doc": "Guns and beams that take it: all that fire by themselves but the interceptors"},
 		&"mines": {"get": _mines_line, "doc": "The mines it laid: live, not live yet, made safe; and whether it lays them safe or live"},
+		&"wings": {"get": _wings_line, "doc": "Its wings: the fighters each has left, and its order and what it is doing"},
 		&"target": {"get": func() -> String: return _target_name() if not _target_name().is_empty() else "none",
 				"doc": "The hostile selected, and the part picked on it, that on my target goes for; with none they fire at will"},
 		&"status": {"get": func() -> String: return "; ".join(_status_lines()) if not hud_rows().is_empty() else "none",
 				"doc": "The HUD's rows: what share of the turrets and interceptors works, the turrets' order "
-				+ "and how many hold a target, the mines laid"},
+				+ "and how many hold a target, each wing's fighters left and its order, the mines laid"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"shipcmd",
 			"Orders for the capital you fly, as the comms menu's Your ship gives them: turrets target (the hostile you select), "
 			+ "turrets cease (they track but hold their fire; interceptors stay on), turrets will (each picks its own); "
+			+ "wings attack (the hostile you select), form (up beside the ship), will, defend (the ship), recall or launch, for all that are "
+			+ "out or the one named (its callsign or number); "
 			+ "mines safe (all it laid and lays: no trigger, no homing, no fuse), mines live; status (the HUD's rows)",
 			[ConsoleArg.enum_required(&"system", SYSTEMS), ConsoleArg.string_optional(&"order", "").with_suggestions(
-					func() -> PackedStringArray: return PackedStringArray(TURRET_WORDS.keys() + MINE_WORDS.keys()))]),
+					func() -> PackedStringArray: return PackedStringArray(TURRET_WORDS.keys() + MINE_WORDS.keys()
+							+ CarrierWing.WORDS + [LAUNCH_WORD])),
+					ConsoleArg.string_optional(&"wing", "all")]),
 			_cmd, self)
 
 
@@ -192,6 +252,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 	var word: String = String(args[&"order"]).strip_edges().to_lower()
 	if StringName(args[&"system"]) == &"mines":
 		return _cmd_mines(word)
+	if StringName(args[&"system"]) == &"wings":
+		return _cmd_wings(word, String(args[&"wing"]).strip_edges().to_lower())
 	if not TURRET_WORDS.has(word):
 		return ConsoleResult.failure("shipcmd turrets <%s>" % "|".join(PackedStringArray(TURRET_WORDS.keys())))
 	if flown() == null:
@@ -211,3 +273,29 @@ func _cmd_mines(word: String) -> ConsoleResult:
 		return ConsoleResult.failure("this ship lays no mines")
 	_order_mines(flown(), MINE_WORDS[word])
 	return ConsoleResult.line("mines: %s" % _mines_line())
+
+
+func _wings_line() -> String:
+	var lines := PackedStringArray()
+	for row: Dictionary in CapitalStatus.wing_rows(WingPage.states(flown())):
+		lines.append("%s: %s" % [row["label"], row["state"]])
+	return "; ".join(lines) if not lines.is_empty() else "none"
+
+
+func _cmd_wings(word: String, which: String) -> ConsoleResult:
+	var order: int = WingPage.LAUNCH if word == LAUNCH_WORD else CarrierWing.order_from(word)
+	if order < 0 and word != LAUNCH_WORD:
+		return ConsoleResult.failure("shipcmd wings <%s|%s> [wing number|callsign|all]" % ["|".join(PackedStringArray(CarrierWing.WORDS)), LAUNCH_WORD])
+	if flown() == null:
+		return ConsoleResult.failure("you are not flying a capital")
+	var states: Array[Dictionary] = WingPage.states(flown())
+	if states.is_empty():
+		return ConsoleResult.failure("this ship has no wings")
+	var index: int = WingPage.ALL
+	for w: Dictionary in states:
+		if which == str(int(w["index"]) + 1) or which == str(w["callsign"]).to_lower():
+			index = w["index"]
+	if index == WingPage.ALL and which != "all":
+		return ConsoleResult.failure("no wing '%s'" % which)
+	var took: bool = order_wings(flown(), order, index)
+	return ConsoleResult.line(notice_text().to_lower()) if took else ConsoleResult.failure(notice_text().to_lower())
