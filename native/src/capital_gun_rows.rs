@@ -271,6 +271,21 @@ impl ScsCapitalGuns {
         m.arc = Some(arc);
     }
 
+    /// How low mount `index`, which has an arc, may tilt by where it points: `[azimuth, elevation, ...]` in deg, in the arc's frame.
+    #[func]
+    fn set_mount_floor(&mut self, index: i64, points_deg: PackedFloat64Array) {
+        let points: Vec<(f64, f64)> = points_deg.as_slice().chunks_exact(2).map(|p| (p[0].to_radians(), p[1].to_radians())).collect();
+        let Some(arc) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)).and_then(|m| m.arc.as_mut()) else {
+            return;
+        };
+        match arcs::Floor::new(&points).filter(|_| points.iter().all(|p| p.0.is_finite() && p.1.is_finite())) {
+            Some(floor) => arc.floor = floor,
+            None => {
+                godot_error!("ScsCapitalGuns.set_mount_floor: mount {index} given over {} points or a number that is not finite", arcs::FLOOR_POINTS);
+            }
+        }
+    }
+
     /// Mount `index`'s barrels as its model has them: the trunnion in the turning frame and each muzzle in the tilting one
     /// (Godot axes, -z down the barrel).
     #[func]

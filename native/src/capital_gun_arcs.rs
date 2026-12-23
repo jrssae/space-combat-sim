@@ -20,13 +20,52 @@ pub const AIM_AHEAD_S: f64 = 0.25;
 pub const LAID_RAD: f64 = 0.035;
 // An angle this close to a limit counts as on it, rad.
 const EDGE_RAD: f64 = 1e-9;
+/// The most points an arc's floor is given by.
+pub const FLOOR_POINTS: usize = 12;
+
+/// How low a mount may tilt by where it points, where its own hull is in the way of some bearings more than of others: (azimuth,
+/// elevation) points, the azimuths rising, straight lines between them. Without points the mount's lowest tilt holds everywhere.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Floor {
+    points: [(f64, f64); FLOOR_POINTS],
+    count: usize,
+}
+
+impl Floor {
+    /// The floor through `points` (rad, in any order); None for more than it holds.
+    pub fn new(points: &[(f64, f64)]) -> Option<Floor> {
+        let mut floor = Floor { count: points.len(), ..Floor::default() };
+        floor.points.get_mut(..points.len())?.copy_from_slice(points);
+        floor.points[..points.len()].sort_by(|a, b| a.0.total_cmp(&b.0));
+        Some(floor)
+    }
+
+    /// The lowest tilt at `azimuth`, never under `lowest`.
+    pub fn at(&self, azimuth: f64, lowest: f64) -> f64 {
+        let points = &self.points[..self.count];
+        let (Some(first), Some(last)) = (points.first(), points.last()) else {
+            return lowest;
+        };
+        let low = match points.iter().position(|p| p.0 >= azimuth) {
+            Some(0) => first.1,
+            None => last.1,
+            Some(k) => {
+                let (a, b) = (points[k - 1], points[k]);
+                a.1 + (b.1 - a.1) * (azimuth - a.0) / (b.0 - a.0)
+            }
+        };
+        low.max(lowest)
+    }
+}
 
 /// One mount's arc, in its own frame (azimuth from the arc's middle, elevation from the plane square to the turning axis).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Arc {
-    /// How far it turns to each side of the arc's middle, and how high it tilts (the floor is the mount's `min_elevation`), rad.
+    /// How far it turns to each side of the arc's middle, and how high it tilts, rad. The lowest is the mount's `min_elevation`,
+    /// and `floor` where its own hull lets it dip less.
     pub half: f64,
     pub max_elevation: f64,
+    pub floor: Floor,
     /// The azimuth it rests at, level.
     pub rest: f64,
     /// The mount it shares the air with (an index in the same rows), if any, and the azimuth of the way to it.
@@ -51,6 +90,7 @@ impl Arc {
         Arc {
             half,
             max_elevation: max_elevation.clamp(-FRAC_PI_2, FRAC_PI_2),
+            floor: Floor::default(),
             rest: wrap(rest).clamp(-half, half),
             neighbor: None,
             toward: 0.0,
@@ -88,7 +128,7 @@ impl Arc {
     pub fn allows(&self, azimuth: f64, elevation: f64, min_elevation: f64) -> bool {
         let off = self.off(azimuth);
         wrap(azimuth).abs() <= self.half + EDGE_RAD
-            && elevation >= min_elevation - EDGE_RAD
+            && elevation >= self.floor.at(wrap(azimuth), min_elevation) - EDGE_RAD
             && elevation <= self.max_elevation + EDGE_RAD
             && off >= self.least - EDGE_RAD
             && (!self.crowded(azimuth) || elevation >= self.near_tilt - EDGE_RAD)
@@ -101,7 +141,8 @@ impl Arc {
         if self.off(azimuth) < self.least {
             azimuth = self.away(azimuth, self.least);
         }
-        let elevation = want_elevation.clamp(min_elevation, self.max_elevation.max(min_elevation));
+        let low = self.floor.at(azimuth, min_elevation);
+        let elevation = want_elevation.clamp(low, self.max_elevation.max(low));
         if !self.crowded(azimuth) || elevation >= self.near_tilt {
             return (azimuth, elevation);
         }
@@ -122,7 +163,8 @@ impl Arc {
     }
 
     /// One step of the slew from `azimuth`, `elevation` toward the allowed angles nearest to the wanted ones. Beside its
-    /// neighbor's way it is always raised: it waits there until it is, and lowers no further until it has turned out.
+    /// neighbor's way it is always raised: it waits there until it is, and lowers no further until it has turned out. Where its
+    /// hull lets it dip less it rises first, and turns no further until it is high enough.
     #[allow(clippy::too_many_arguments)]
     pub fn lay(
         &self,
@@ -156,6 +198,11 @@ impl Arc {
             } else {
                 az = self.away(az, self.near);
             }
+        }
+        let low = self.floor.at(az, min_elevation);
+        if el < low - EDGE_RAD {
+            let risen = elevation + elevation_step;
+            (az, el) = if risen >= low { (az, low) } else { (azimuth, risen.max(self.floor.at(azimuth, min_elevation))) };
         }
         (az, el)
     }

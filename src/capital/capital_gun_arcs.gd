@@ -6,7 +6,8 @@ extends RefCounted
 ## (`capital_gun_arcs.rs`): the axis up, azimuth 0 the arc's middle. Pure but for `join`.
 ##
 ## `arc`: `from_deg` to `to_deg` round the axis, measured from dead ahead toward the side away from the ship; `rest_deg` where it
-## rests; `tilt_deg` the least and most it lifts from the plane it turns in; and `neighbor`, the pair beside it (`name`): of the two
+## rests; `tilt_deg` the least and most it lifts from the plane it turns in; `floor_deg`, for a gun its own hull lets dip less at some
+## bearings, `[bearing, lowest tilt]` points with straight lines between them; and `neighbor`, the pair beside it (`name`): of the two
 ## only one at a time turns past abeam toward the other, which keeps `keep_off_deg` off its own way back, and within `near_deg` of
 ## that way a pair is raised `near_tilt_deg` or more.
 
@@ -22,8 +23,8 @@ static func has_arc(entry: Dictionary) -> bool:
 
 
 ## What the arc of `entry` changes in its mount (`CapitalGunMounts`): `axis`, `zero`, `half_deg` and `pick_half_deg` in the arc's
-## own frame, `cone_axis` and `cone_half_deg`, and `arc`: `{half_deg, max_elevation_deg, rest_deg, neighbor, ahead_deg}` with the
-## neighbor's entry as the file gives it. Empty without one.
+## own frame, `cone_axis` and `cone_half_deg`, and `arc`: `{half_deg, max_elevation_deg, rest_deg, floor_deg, neighbor}` with the
+## floor's points as azimuths in that frame and the neighbor's entry as the file gives it. Empty without one.
 static func of_entry(entry: Dictionary) -> Dictionary:
 	if not has_arc(entry):
 		return {}
@@ -38,6 +39,9 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 	var middle: Vector3 = _round(ahead, out, 0.5 * (from + to))
 	var rest: Vector3 = _round(ahead, out, deg_to_rad(float(arc.get("rest_deg", 0.0))))
 	var full: bool = absf(to - from) >= TAU - 1e-6
+	var low := PackedFloat64Array()
+	for point: Array in arc.get("floor_deg", []):
+		low.append_array([rad_to_deg(azimuth(up, middle, _round(ahead, out, deg_to_rad(float(point[0]))))), float(point[1])])
 	var mid_tilt: float = deg_to_rad(0.5 * (float(tilt[0]) + float(tilt[1])))
 	return {
 		"axis": up,
@@ -52,6 +56,7 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 			"max_elevation_deg": float(tilt[1]),
 			"rest_deg": rad_to_deg(azimuth(up, middle, rest)),
 			"rest": rest,
+			"floor_deg": low,
 			"neighbor": arc.get("neighbor", {}),
 		},
 	}
@@ -76,6 +81,8 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 			toward = rad_to_deg(azimuth(m["axis"], m["zero"], places[other] - (m["position"] as Vector3)))
 		rows.set_mount_arc(index, arc["half_deg"], arc["max_elevation_deg"], arc["rest_deg"], indices.get(other, -1), toward,
 				float(beside.get("keep_off_deg", 0.0)), float(beside.get("near_deg", 0.0)), float(beside.get("near_tilt_deg", 0.0)))
+		if not (arc["floor_deg"] as PackedFloat64Array).is_empty():
+			rows.set_mount_floor(index, arc["floor_deg"])
 		var rig: Dictionary = TurretRig.entry_of(str(m.get("rig", "")))
 		if not rig.is_empty():
 			var muzzles := PackedVector3Array()

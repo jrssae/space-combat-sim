@@ -151,6 +151,22 @@ func test_a_turret_turns_all_the_way_round_and_tilts_below_level() -> void:
 		assert_gt(rad_to_deg(axis.angle_to(Vector3(0.0, -up, 0.0))), float(m["cone_half_deg"]), "but not through the ship")
 
 
+func test_a_floor_by_bearing_is_the_same_on_every_side_of_the_ship() -> void:
+	for up: float in [1.0, -1.0]:
+		for side: float in [1.0, -1.0]:
+			var m: Dictionary = CapitalGunArcs.of_entry({
+				"name": "pair", "kind": "interceptor", "position": [75.0 * side, 70.0 * up, 0.0], "rig_up": [0.0, up, 0.0],
+				"arc": {"from_deg": 0.0, "to_deg": 180.0, "rest_deg": 0.0, "tilt_deg": [-10.0, 45.0], "floor_deg": [[0.0, -5.0], [8.0, -10.0], [180.0, -2.5]]},
+			})
+			var points: PackedFloat64Array = (m["arc"] as Dictionary)["floor_deg"]
+			assert_eq(points.size(), 6)
+			for k: int in 3:
+				var bearing: float = [0.0, 8.0, 180.0][k]
+				var toward: Vector3 = CapitalGunArcs.turned(m["axis"], m["zero"], deg_to_rad(points[2 * k])) * Vector3.FORWARD
+				assert_almost_eq(toward, Vector3(side * sin(deg_to_rad(bearing)), 0.0, -cos(deg_to_rad(bearing))), Vector3.ONE * 1e-4)
+				assert_eq(points[2 * k + 1], [-5.0, -10.0, -2.5][k])
+
+
 func test_a_gun_that_tilts_below_level_starts_level() -> void:
 	var rows: Object = NativeLib.instantiate(&"ScsCapitalGuns")
 	var packed: PackedFloat64Array = CapitalGunMounts.packed(WeaponSpec.of_weapon(&"ea_pulse_cannon_fixed"), 1.0, 40.0)

@@ -264,3 +264,45 @@ fn a_ship_leaving_renumbers_the_neighbors_after_it() {
     assert!(near(mounts[0].arc.unwrap().least, FRAC_PI_2));
     assert!(near(mounts[1].arc.unwrap().least, 0.0), "no neighbor");
 }
+
+// The floor of a pair that may dip 10 degrees to its side but less at both ends of its arc.
+fn dipping(toward_deg: Option<f64>) -> Arc {
+    let mut arc = swivel(toward_deg, -90.0);
+    let points = [(90.0, -2.5), (-90.0, -5.0), (-82.0, -10.0), (65.0, -10.0), (72.0, -2.5)];
+    arc.floor = Floor::new(&points.map(|p| (p.0 * DEG, p.1 * DEG))).unwrap();
+    arc
+}
+
+#[test]
+fn a_floor_by_bearing_lets_a_pair_dip_only_where_its_hull_does() {
+    let (arc, lowest) = (dipping(None), -10.0 * DEG);
+    for (az, low) in [(-90.0, -5.0), (-86.0, -7.5), (-82.0, -10.0), (0.0, -10.0), (65.0, -10.0), (68.5, -6.25), (72.0, -2.5), (90.0, -2.5)] {
+        assert!(near(arc.floor.at(az * DEG, lowest), low * DEG), "{az}: {}", arc.floor.at(az * DEG, lowest) / DEG);
+        assert!(arc.allows(az * DEG, low * DEG, lowest) && !arc.allows(az * DEG, (low - 0.1) * DEG, lowest), "{az}");
+        assert!(!arc.reaches(az * DEG, (low - 3.0) * DEG, lowest, 2.0 * DEG) && arc.reaches(az * DEG, (low - 1.0) * DEG, lowest, 2.0 * DEG), "{az}");
+    }
+    assert!(near(arc.floor.at(0.0, -4.0 * DEG), -4.0 * DEG), "never under the mount's own lowest tilt");
+    assert!(near(Floor::default().at(0.3, lowest), lowest), "without points it is the lowest tilt everywhere");
+    assert_eq!(Floor::new(&[(0.0, 0.0); FLOOR_POINTS + 1]), None, "more points than it holds");
+}
+
+#[test]
+fn a_dipping_pair_rises_over_its_hull_before_it_turns_there_and_always_arrives() {
+    let (mut next, lowest) = (stream(9), -10.0 * DEG);
+    for toward in [None, Some(90.0)] {
+        let arc = dipping(toward);
+        let (mut az, mut el) = (-90.0 * DEG, 0.0);
+        for _ in 0..300 {
+            let want = ((next() * 200.0 - 100.0) * DEG, (next() * 40.0 - 20.0) * DEG);
+            let to = arc.nearest(want.0, want.1, lowest);
+            for _ in 0..400 {
+                let was = (az, el);
+                (az, el) = arc.lay(az, el, want.0, want.1, lowest, 2.0 * DEG, 0.5 * DEG);
+                assert!(arc.allows(az, el, lowest), "{} {}", az / DEG, el / DEG);
+                assert!((az - was.0).abs() <= 2.0 * DEG + 1e-9, "no faster than it turns");
+                assert!((el - was.1).abs() <= 0.5 * DEG + 1e-9, "no faster than it tilts");
+            }
+            assert!(between((az, el), to) < 1e-6, "wanted {want:?}, stands at {az} {el}, not {to:?}");
+        }
+    }
+}

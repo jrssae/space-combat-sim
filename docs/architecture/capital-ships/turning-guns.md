@@ -16,7 +16,9 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
 - **The data.** A mount stands on a base or a hinge and turns to one side of its ship when its hardpoint has `rig` (the asset that
   moves), `rig_up` (its turning axis) and `arc`: `from_deg` to `to_deg`, from dead ahead round to the side away from the ship;
   `rest_deg`; `tilt_deg`, the least and most it lifts from the plane it turns in: below 0 it dips toward its base, as far as its own
-  hull allows, and still rests level (a hinge has 0 and 0 and takes only what its level line meets); and `neighbor`. A gun or an
+  hull allows, and still rests level (a hinge has 0 and 0 and takes only what its level line meets); optionally `floor_deg`, where the
+  hull allows less at some bearings than at others: up to 12 `[bearing, lowest tilt]` points from dead ahead round, straight lines
+  between them, the same table for the pairs mirrored on the keel and on the middle line; and `neighbor`. A gun or an
   interceptor may have one. A mount without an `arc` runs none of this and behaves as before. No code names a hull.
 - **All the way round.** A turret's `arc` runs from -180 to 180 degrees (`side` `round`): it has no end to stop at, so it turns the
   shorter way, past dead astern too, and the picture with it. The brain weighs it by everything over its lowest tilt.
@@ -24,6 +26,8 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   past abeam toward the other, which keeps `keep_off_deg` off its own way back; within `near_deg` of that way a pair is raised
   `near_tilt_deg` or more. The lay holds each pose to it every tick (`refresh`, `lay`), not only the picks; a pair waits beside the
   limit until the other has left.
+- **The floor.** Picks, aim, the way back to rest and the fire keep to `floor_deg` (`Floor` in the arc). A gun turning to a bearing with a
+  higher floor rises first and waits beside it until it is high enough, so no pose on the way is under the floor either.
 - **Aim and fire.** It picks only what its arc reaches (`bears`), slews at its weapon's rates, and fires from its own model's muzzles
   once its barrels point at the lead. A battery turns to its next shot shortly before it may fire. With nothing to aim at for 2 s a
   pair goes back to rest, where it is clear of its neighbor. The aiming runs in `ScsCapitalGuns.step`, in mount order, with nothing

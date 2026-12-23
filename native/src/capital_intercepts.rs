@@ -342,6 +342,7 @@ impl Guards {
                 if !(ready && laid) {
                     continue;
                 }
+                at.min_elevation = arc.floor.at(at.azimuth, at.min_elevation); // the pulse leaves no lower than the barrels may lie
             }
             let f = ik::fire_battery_at(&mut at, bolts, p, &mut self.book.cover, &mut self.taken, now_s, delta, tick);
             m.ready_at = now_s + m.spec.cycle_s / m.rate;
