@@ -50,6 +50,7 @@ Write "none" when there are none.*
 | AC5 | The guide has what this mission had to find out: every pitfall or missing fact met while writing it is now in `docs/missions/authoring.md` (or the page it belongs to) | A |
 | AC6 | Platforms: every supported platform's CI green on every push; each platform's full run green once on the merge candidate | A |
 | AC7 | The play-test list below is checked by the maintainer | H |
+| AC8 | The mission is in a public release, and the outside playtesters have been asked to fly it (`docs/campaign/README.md`, "Closing a mission") | H |
 
 ## Working rules
 
@@ -69,6 +70,7 @@ Write "none" when there are none.*
 | T06 | Seeded balance runs and tuning | T05 | <...> | AC3 | not started |
 | T07 | Guide update: what this mission had to find out | T04 | <...> | AC5 | not started |
 | T08 | Play-test list and close-out (full runs, `scripts/distro_smoke.sh all`, `scripts/proton_smoke.sh`) | T06, T07 | controller | AC6, AC7 | not started |
+| T09 | Merge to `main`, public release, outside playtesters asked | T08, the maintainer's acceptance | controller | AC8 | not started |
 
 ## Play-test list (H)
 

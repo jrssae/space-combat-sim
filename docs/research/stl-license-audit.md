@@ -34,7 +34,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Centauri_Primus_1586m.stl` | centauri_primus | capital | none found (a mirror lists a Thingiverse "Centauri Primus Battleship"; uploader and license not shown) |  | unknown | unknown |  |
 | `Centauri_Primus_w_mass_driver.stl` | centauri_primus | capital | as above |  | unknown | unknown |  |
 | `Centauri_Shuttle.stl` | centauri_shuttle | civilian | thing:4262685 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
-| `Centauri_Station.stl` | (centauri_station, planned M22) | station | none found |  | unknown | unknown |  |
+| `Centauri_Station.stl` | (centauri_station, planned M43) | station | none found |  | unknown | unknown |  |
 | `Centauri Vorchan Cruiser 304m.stl` | centauri_vorchan | capital | thing:4285571 "Centauri Vorchan" | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-19) | yes | Built from the model itself since M10-T26 |
 | `Drakh carrier 7km.STL` | drakh_carrier | capital | none found |  | unknown | unknown |  |
 | `Drakh_Fighter_215m.stl` | drakh_fighter | fighter | thing:4322578 "Drakh Raider Light/Heavy" (possible, unconfirmed) | Badhaircut55 | unknown | unknown | Page found, license not in the archive |
@@ -79,8 +79,8 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Minbari_Sharlin_cruiser_1600m.stl` | minbari_sharlin | capital | none found |  | unknown | unknown |  |
 | `Narn_Fighter 16.8m.stl` | narn_frazi | fighter | thing:4238801 "Narn Frazi V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] (maintainer, Q146) | yes | The page credits upstream models (B5 X3 mod, a Celestia model, Hard Light); see Caveats |
 | `Narn Gquon battlecruiser 1400m.stl` | narn_gquan | capital | none found |  | unknown | unknown |  |
-| `Narn_Jadul_station.stl` | (Narn Jadul station, planned M24) | station | none found |  | unknown | unknown |  |
-| `Narn_jastat_station.stl` | (Narn Jastat station, planned M25) | station | none found |  | unknown | unknown |  |
+| `Narn_Jadul_station.stl` | (Narn Jadul station, planned M45) | station | none found |  | unknown | unknown |  |
+| `Narn_jastat_station.stl` | (Narn Jastat station, planned M42) | station | none found |  | unknown | unknown |  |
 | `Narn_Transport.stl` | narn_transport | civilian | thing:4238805 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Rader_strike_carrier.stl` | raider_strike_carrier | capital | thing:4262544 | Badhaircut55 (T148) | CC BY-NC-SA 4.0 [R] | yes | Already in git under LFS |
 | `Raider_Fighter_16m.stl` | raider_fighter | fighter | thing:4134929 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |

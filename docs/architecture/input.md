@@ -259,7 +259,7 @@ set it directly.
 - **TargetingSystem** (pure). Candidates are `Array[TargetInfo]` (`id`, `display_name`, `faction`, `position`,
   `velocity`, `broadcast_range_m`), sensor range 25 km. Broadcasts (M3-T17, Q21): a candidate is within reach inside the
   sensor range or inside its own `Targetable.broadcast_range_m` (0 = none; nav buoys 1 000 km, allied ships 100 km, `INF`
-  for M11's hyperspace gates), so it can be cycled to, selected and read out from there. Ranges are taken from this tick's
+  for hyperspace's gates), so it can be cycled to, selected and read out from there. Ranges are taken from this tick's
   World-local positions in 64-bit; the rebase keeps the World origin near the player, so they equal the universe distances
   to float32 rounding at that range (6 cm at 900 km, 64 m at 1e9 m).
   - `select_next(ship_pos)`: candidates in range sorted by range; picks the one after the current, wrapping to

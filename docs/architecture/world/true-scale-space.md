@@ -21,7 +21,7 @@ GDScript. Task ids below are M6 tasks.
 | Scaled space, the planet, the sun | D68, §19.8, §9.4 | - |
 | Far representations | D70, §19.9 | §14.4 |
 | The jumpgate and the vortex | D69, §19.10 | M5's `JumpArrival` and its pool (§18.1 D51, §18.12) |
-| Seams for M9 and M11 | D71, §19.11 | - |
+| Seams for time warp and hyperspace | D71, §19.11 | - |
 | Vortex detail by distance, mass arrivals | §19.14 | M6-T20 |
 | Ships fly the vortex funnel | §19.15 | M6-T22 |
 | Who may open a jump point | §19.16 | M6-T23 |
@@ -31,13 +31,13 @@ GDScript. Task ids below are M6 tasks.
 | # | Decision | Rationale (short) |
 |---|---|---|
 | D64 | Each `WorldFrame` has one **anchor**, a free-falling point in 64-bit (a place on a rail, or a test particle in orbit), and a `UniversePos` is relative to it. The frame **rides its anchor** (`origin_velocity` 0) and moves only by position rebases until the focus passes **2 000 m/s** against it; the **velocity rebase** then boosts the frame onto the focus and it falls on its own until the focus is back under 1 000 m/s. One gravity sample per tick; the frame's step is last in the tick | Stored places and static rows stay valid with no change; float32 speeds stay small; Jolt stays far under its cap; a boost moves no position |
-| D65 | One ephemeris in the native core: Kepler orbits, one element set per body around its parent, evaluated directly at any time (seekable, no state between ticks), answering in 64-bit **relative to a point it is given**. The station and the gate are on rails like bodies | Seekable for M9's warp; no barycentric subtraction of 1e11 m numbers |
+| D65 | One ephemeris in the native core: Kepler orbits, one element set per body around its parent, evaluated directly at any time (seekable, no state between ticks), answering in 64-bit **relative to a point it is given**. The station and the gate are on rails like bodies | Seekable for time warp (M102); no barycentric subtraction of 1e11 m numbers |
 | D66 | **Only the strongest body inside its zone pulls.** A zone is the radius where a body's pull is at least `a_min` (0.5 m/s^2; `sqrt(GM / a_min)`, 18 300 km for Epsilon III); the pull eases to zero over the outer fifth. Outside every zone nothing pulls; nothing smaller than a moon pulls. A mover feels `g(x) - g(anchor)` (the tidal residual), both under the same rule | A frame that falls with its anchor feels almost nothing; the station's orbit (27 500 km) is outside the zone, so station keeping costs nothing |
 | D67 | Speed is read against the ship's **reference** (a place's velocity, or the circular orbit's at the ship near a body), never against the frame. The brake, assist, thrust fade and the 9 999 m/s ceiling read `v - v_rest`; against a body the brake **settles the ship into the circular orbit** at its altitude. Hitting a body or its atmosphere's top destroys the ship | A ship in a steady orbit reads about 0 and can hold the orbit; escaping is just thrust |
 | D68 | The star, the planets and (for the far station and gate) other big things are drawn in a **scaled-space layer** in the near world's own pass: a small stand-in per body a few km from the camera at its true angular size, its depth pinned in the vertex shader to a slab in front of the far plane | No second camera or viewport (a SubViewport cost 221 MB more at 3200x1800); the near world, dots and effects draw over it by the ordinary depth test |
 | D69 | The jumpgate is a generated prop with collision and a `Targetable` broadcasting to 1 000 km, with a stand-alone **vortex** (meshes and shaders only): orange/yellow for a departure, blue for an arrival. **The same vortex everywhere**: open jump points of ships use it too, and it replaced `JumpArrival` | One effect, one set of tests (Q12, revised) |
 | D70 | Big props (the gate, the station's stand-in) have three draw paths by distance: their own meshes, the same meshes **shrunk toward the eye** past the far plane, then a **far dot** under 4 px. The planet keeps the scaled layer, then the dot | No pop: size and direction are continuous by construction |
-| D71 | M6's state (anchor, sample, rest velocity) lives on the `WorldFrame` and its core, never in an autoload or a static; the ephemeris is seekable and the integrator takes any step | M9 reuses both; M11 adds a second frame |
+| D71 | M6's state (anchor, sample, rest velocity) lives on the `WorldFrame` and its core, never in an autoload or a static; the ephemeris is seekable and the integrator takes any step | Time warp (M102) reuses both; hyperspace (M22) adds a second frame |
 
 ### §19.2 Layout additions
 
@@ -287,13 +287,13 @@ point; the HUD and radar find it). `FarPropHost.dress_station` is called where t
 the distance alone explains (`test_far_prop_math.gd`). Console `far [status|station|view <gate|station> <km>|off]`, provider `far`.
 At 1 000 km (GPU): the gate 23 draw calls, 145 fps (the display's cap), 379 MB; the station 26 to 30 draw calls, 410 MB.
 
-### §19.11 Seams for M9 and M11 (D71)
+### §19.11 Seams for time warp and hyperspace (D71)
 
 - The ephemeris is seekable and the integrator takes any step, so M9's on-rails warp calls the same `kick` and `drift`. M9 changes
   the anchor when the player travels: a hand-over that converts or drops the places held against the old one.
-- One `WorldFrame` per space, each with its own anchor, sample and rest velocity; M11's hyperspace adds a second one. Statics that
+- One `WorldFrame` per space, each with its own anchor, sample and rest velocity; hyperspace (M22) adds a second one. Statics that
   still assume one frame (found by T01; M6 adds none and fixes none): `SimCore._current`, `StaticRows`, `ContactScan._shared`, the
-  directors' `_current`, the `_live` lists, the console's `world` provider. M11 fixes them.
+  directors' `_current`, the `_live` lists, the console's `world` provider. M22 fixes them.
 - The station is a stand-in (M4's look-only `StationStandin`, no collision, no `Targetable`) on a rail; M7 replaces it.
 
 ### §19.12 Console and settings

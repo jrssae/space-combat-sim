@@ -151,7 +151,8 @@ The controller pushes only after this gate passes on the commit to push (Q9 of M
   platform's full run green once on the merge candidate) and a close-out step that runs, before the merge to `main`, the full
   runs (Windows: `workflow_dispatch` of `ci.yml`), `scripts/distro_smoke.sh all` and `scripts/proton_smoke.sh` on the merge
   candidate (`docs/architecture/platforms.md` §23.6).
-- Older docs and code use the milestone numbers from before the renumbering; `docs/roadmap.md` "After the tutorial" has the map.
+- Older docs use the milestone numbers from before the renumberings of 2026-11-18 and 2026-12-23; `docs/history/milestone-numbers.md`
+  has the map.
 
 ## Dependencies
 

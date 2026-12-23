@@ -18,9 +18,10 @@ milestone files, GPU runs, screenshots, STL fidelity, cinematic shots, dependenc
 
 ## Plan the campaign
 
-1. `docs/campaign/README.md` (2.4k): the decisions, the threads, what must be built first
+1. `docs/campaign/README.md` (2.8k): the decisions, the threads, what must be built first
 2. The season's page: `docs/campaign/season-1.md` (1.7k), `docs/campaign/season-2.md` (1.9k), `docs/campaign/later-seasons.md` (0.9k, open)
-3. `docs/campaign/free-flight.md` (1.2k)
+3. `docs/campaign/free-flight.md` (1.7k): exploration, and every star system with its milestone
+4. A milestone number that does not fit the roadmap: `docs/history/milestone-numbers.md` (0.9k) maps the old numbers
 
 ## Write a mission
 

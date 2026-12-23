@@ -231,7 +231,7 @@ scripts/fullscreen_check.sh         a layout fullscreen, the 3D at 1080p, under 
 ```
 
 - **What they are for.** Q19 and Q21 put capital ships, turrets, interceptors, missiles, mines, asteroid fields and a moon's
-  gravity in the battles the game must hold, and none of them exist yet (M6, M12, M14). The stand-ins put their load on the
+  gravity in the battles the game must hold, and none of them exist yet (M6, M10, M29). The stand-ins put their load on the
   tick so every M4 task measures against it: bench-only (the runner spawns them; no scenario does), built by code with no
   assets, and replaced by the roadmap's real work. Missiles, beams and mines are T12's.
 - **The mix** (`BattleMix`): a profile is a Dictionary of parameters and `counts(profile, n)` gives fighters, capitals by class,

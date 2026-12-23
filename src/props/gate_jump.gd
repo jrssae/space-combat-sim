@@ -7,7 +7,7 @@ extends RefCounted
 ## The flow: `LINE_UP` (controls locked, the autopilot flies to the departure point), `RUN_IN` (it accelerates along the gate's
 ## axis, the orange vortex opens, the cinematic follows it in and down the funnel as it shrinks, M6-T22), `FLASH` (through the
 ## black ring, swallowed within about a second of the mouth: the ring's white flash, then a hard cut, M8-T29), `AWAY` (a moment
-## of black; M28's hyperspace goes here),
+## of black; hyperspace goes here),
 ## `HOLD` (M8-T17: only while following wingmen are still on their way in: the vortex is held open for them, the camera outside on
 ## the gate, no black; then the black as usual), `ARRIVING` (the arrival side opens on the gate's pylon glow; the gate brings the ship out of its ring, bursting out within about
 ## a second), `CLEARING` (the ship flies on clear of the mouth), then `IDLE` with the controls
@@ -45,7 +45,7 @@ const LINE_UP_PER_SPEED: float = 4.0
 ## about 20 s.
 const RUN_IN_TIMEOUT_S: float = 45.0
 ## The jump's beats, from `data/jump/player_jump.json` (maintainer, 2026-11-19): the ring's flash shows this long, then a hard cut
-## to black for `AWAY_S` (no fades; M28's hyperspace goes there), then the arrival side opens on the pylons' glow.
+## to black for `AWAY_S` (no fades; hyperspace goes there), then the arrival side opens on the pylons' glow.
 const TIMING_PATH: String = "res://data/jump/player_jump.json"
 static var RING_HOLD_S: float = _timing("ring_flash_s", 0.3)
 static var AWAY_S: float = _timing("black_s", 0.75)

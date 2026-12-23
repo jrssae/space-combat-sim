@@ -48,7 +48,8 @@ Later rounds without a row of their own: the Primus with its mass driver, the Av
 - **Questions in batches:** a lane prepares the gun sheets and setup questions of its next three or four ships together, so that the maintainer
   answers them in one sitting while other ships are built.
 - **Extras later:** a new hull's sounds, bridge and balance wait until all the hulls are in; a fighter's cockpit stays part of its rebuild.
-- **Least certain ships last:** if time runs short, T52 (Explorer), T56 (mining transport) and T59 (Firehawk) slip first.
+- **Least certain ships last:** if time runs short, T59 (Firehawk) slips first. T52 (Explorer) and T56 (mining transport) no longer may:
+  the missions M38 and M24 need them (2026-12-23).
 - **The Mac:** gobook, a 2020 M1 MacBook Pro on lane A's Claude account, is for macOS checks and measurements (T137's frame times), not hull builds.
 
 ## Working side by side

@@ -41,7 +41,7 @@ Each hull's faction, role, reference files and launches or pipeline are on its t
 - Built already: the Starfury (`EA_STARFURY_fighter.stl`), the raider fighter, the nine M5 civilians, the cargo pod (M7-T33),
   the jumpgate (M6), Babylon 5 (M7).
 - Stations (Q32; each is built by the milestone named, on M10's framework): the EA asteroid base (M31), the Centauri
-  station (M22), the Narn Jadul and Jastat stations (M24, M25) and the mining colony (M18).
+  station (M43), the Narn Jadul and Jastat stations (M45, M42) and the mining colony (M24).
 - Dropped: the raider control ship (Q7) and a second raider carrier (T20, dropped by M8-T27: not from the show).
 
 ## Scope
@@ -54,8 +54,8 @@ Out:
 - The player at a capital's helm (T49) and the Thunderbolt's `ShipSpec`, cockpit and unlock: M11.
 - M9.5's follow-ups (Q37).
 - Commanding fleets (orders to ships other than the player's).
-- Docking, recovering fighters into a bay, boarding and salvage of hulks (M32 or later).
-- Story missions with the fleets (M32); voiced lines (M33).
+- Docking, recovering fighters into a bay, boarding and salvage of hulks (no milestone yet).
+- Story missions with the fleets (a milestone each); voiced lines (M103).
 
 ## Design
 
