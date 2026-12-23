@@ -12,6 +12,7 @@ fn spec(gravitic: bool) -> HelmSpec {
     HelmSpec {
         gravitic,
         retros: gravitic,
+        weak_retros: false,
         cap: Capability {
             a_main: 1.5,
             a_retro: if gravitic { 1.5 } else { 0.0 },
@@ -29,6 +30,7 @@ fn carrier() -> HelmSpec {
     HelmSpec {
         gravitic: false,
         retros: false,
+        weak_retros: false,
         cap: Capability {
             a_main: 4.0,
             a_retro: 0.01,
