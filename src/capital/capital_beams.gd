@@ -193,6 +193,11 @@ func set_fire_order(ship: CapitalShip, cease: bool, on_target: bool, on_part: bo
 		_rows.set_fire_order(ship.get_instance_id(), cease, on_target, on_part)
 
 
+## `ship`'s beams that fire by themselves, as `CapitalGuns.standing` counts the guns, without the interceptors.
+func standing(ship: CapitalShip) -> PackedInt64Array:
+	return _rows.standing(ship.get_instance_id()) if _rows != null else PackedInt64Array()
+
+
 ## The capital ships with beams, in join order.
 func ships() -> Array[CapitalShip]:
 	return _ships

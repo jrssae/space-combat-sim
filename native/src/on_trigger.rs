@@ -41,5 +41,27 @@ pub struct FireOrder {
     pub on_part: bool,
 }
 
+/// The weapons of one ship that fire by themselves, counted for its pilot's display.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Standing {
+    pub all: i64,
+    pub working: i64,
+    /// Of those that work, how many hold a target, and how many the ship's ordered one.
+    pub engaged: i64,
+    pub on_order: i64,
+}
+
+impl Standing {
+    /// Counts a weapon holding `target` (0 none) on a ship whose order is `order` (0 none).
+    pub fn count(&mut self, works: bool, target: i64, order: i64) {
+        self.all += 1;
+        if works {
+            self.working += 1;
+            self.engaged += i64::from(target != 0);
+            self.on_order += i64::from(target != 0 && target == order);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

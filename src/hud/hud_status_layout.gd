@@ -1,7 +1,8 @@
 class_name HudStatusLayout
 extends RefCounted
-## The HUD's wing roster, acknowledgement and interaction lines, mission objectives and protected ships: `HudLayout.compute` places them
-## here. The sizes and colours stay on `HudLayout`; its `roster_tag`, `prompt_frame`, `objective_text` and `escort_text` forward here.
+## The HUD's wing roster, a flown capital's systems in its place, acknowledgement and interaction lines, mission objectives and
+## protected ships: `HudLayout.compute` places them here. The sizes and colours stay on `HudLayout`; its `roster_tag`,
+## `prompt_frame`, `objective_text` and `escort_text` forward here.
 
 ## A roster row's short form of what a wingman is doing, by behaviour id.
 const ROSTER_TAGS: Dictionary = {"formation": "FORM", "attack": "ATK", "evade": "EVADE", "retreat": "RETREAT",
@@ -26,11 +27,35 @@ static func wing(input: HudInput, f: HudFrame) -> void:
 	# Clear of the debug overlay's text at the top left, while it shows.
 	if input.overlay_bottom_px > 0.0:
 		origin.y = maxf(origin.y, input.overlay_bottom_px + 8.0 * s)
-	f.roster_rows = roster_rows(input, origin, s)
+	f.roster_rows = ship_rows(input, origin, s)
+	f.roster_rows.append_array(roster_rows(input, origin + Vector2(0.0, HudLayout.ROSTER_ROW_PX * s * float(f.roster_rows.size())), s))
 	f.ack_line = input.ack_line if not input.ack_line.is_empty() else input.prompt_line
 	f.ack_pos = Vector2(input.viewport_size.x * 0.5, (HudLayout.STATUS_Y_PX + HudLayout.ACK_BELOW_STATUS_PX) * s)
 	f.status_pos = Vector2(input.viewport_size.x * 0.5, HudLayout.STATUS_Y_PX * s)
 	f.tracking_pos = Vector2(input.viewport_size.x * 0.5, 64.0 * s)
+
+
+## A flown capital's systems from `origin` down, one row each (`HudInput.ship_rows`).
+static func ship_rows(input: HudInput, origin: Vector2, s: float) -> Array[HudLayout.RosterRow]:
+	var rows: Array[HudLayout.RosterRow] = []
+	for entry: Dictionary in input.ship_rows:
+		var row := HudLayout.RosterRow.new()
+		_place(row, origin + Vector2(0.0, HudLayout.ROSTER_ROW_PX * s * float(rows.size())), s)
+		row.down = bool(entry["down"])
+		row.hull = clampf(float(entry["share"]), 0.0, 1.0)
+		row.color = entry["bar"]
+		row.text = str(entry["label"])
+		row.state = str(entry["state"])
+		row.state_color = entry["state_color"]
+		row.state_pos = Vector2(origin.x + HudLayout.SHIP_STATE_PX * s, row.text_pos.y)
+		rows.append(row)
+	return rows
+
+
+# A row's bar and text from its top-left corner `at`.
+static func _place(row: HudLayout.RosterRow, at: Vector2, s: float) -> void:
+	row.bar_rect = Rect2(at + Vector2(0.0, 6.0 * s), HudLayout.ROSTER_BAR * s)
+	row.text_pos = at + Vector2(HudLayout.ROSTER_BAR.x + 10.0, 16.0) * s
 
 
 static func roster_rows(input: HudInput, origin: Vector2, s: float, pitch: float = HudLayout.ROSTER_ROW_PX) -> Array[HudLayout.RosterRow]:
@@ -38,14 +63,12 @@ static func roster_rows(input: HudInput, origin: Vector2, s: float, pitch: float
 	for i: int in input.roster.size():
 		var entry: Dictionary = input.roster[i]
 		var row := HudLayout.RosterRow.new()
-		var top: float = origin.y + pitch * s * float(i)
+		_place(row, origin + Vector2(0.0, pitch * s * float(i)), s)
 		row.down = bool(entry.get("down", false))
 		row.hull = 0.0 if row.down else clampf(float(entry.get("hull", 0.0)), 0.0, 1.0)
 		row.color = HudLayout.RED if row.down else input.roster_color
-		row.bar_rect = Rect2(Vector2(origin.x, top + 6.0 * s), HudLayout.ROSTER_BAR * s)
 		row.text = "%s  %s" % [str(entry.get("callsign", "")),
 				roster_tag(str(entry.get("behaviour", "")), str(entry.get("target", "")), row.down)]
-		row.text_pos = Vector2(origin.x + (HudLayout.ROSTER_BAR.x + 10.0) * s, top + 16.0 * s)
 		rows.append(row)
 	return rows
 

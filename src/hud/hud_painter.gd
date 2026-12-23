@@ -125,6 +125,8 @@ func _draw_roster(surface: HudSurface, s: float, w: float) -> void:
 	for row: HudLayout.RosterRow in surface.roster_rows:
 		_bar(row.bar_rect, row.hull, row.color, w)
 		_fitted(row.text, row.text_pos, surface.roster_text_size * s, row.color if row.down else LINE_COLOR, surface.roster_text_width)
+		if not row.state.is_empty():
+			_text(row.state, row.state_pos, surface.roster_text_size * s, row.state_color)
 
 
 # The mission's active objectives (M5-T05), right-aligned at the top right: optional ones fainter.

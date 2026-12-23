@@ -147,6 +147,40 @@ func test_the_cockpits_window_keeps_its_lines_apart() -> void:
 		assert_eq(_clashes(boxes, {}, frame), PackedStringArray(), "the window in the cockpit at %s" % view)
 
 
+# A capital's rows at their fullest: its turrets and interceptors at their longest, then what later joins them (four wings, the
+# mines and the jump point), and the longest line that confirms an order.
+func _in_a_capital(view: Vector2) -> HudInput:
+	var input: HudInput = _hud_input(view, false)
+	input.roster = []
+	input.ship_rows = CapitalStatus.rows([20, 20, 20, 20, 8, 8], TurretOrders.Order.MY_TARGET, false)
+	for later: Array in [["FOXTROT 12", "ATTACK   NONE: DEFENDS SHIP"], ["DELTA 12", "LAUNCHING 12 OF 12"], ["ECHO 12", "ATTACK VORCHAN 2"],
+			["GAMMA 12", "ABOARD"], ["MINES 12", "12 LIVE, 12 ARMING"], ["JUMP POINT", "OPEN 90 s   48 OF 48 FORMED"]]:
+		input.ship_rows.append({"label": later[0], "share": 1.0, "bar": Factions.FRIENDLY_COLOR, "state": later[1],
+				"state_color": HudLayout.LINE_COLOR, "down": false})
+	input.ack_line = "TURRETS: ON EAS THEMISTOCLES BEAM EMITTERS"
+	return input
+
+
+func test_a_capitals_rows_draw_over_nothing_and_leave_room_for_the_later_ones() -> void:
+	for view: Vector2 in VIEWS:
+		for order: TurretOrders.Order in TurretOrders.NAMES:
+			var input: HudInput = _in_a_capital(view)
+			input.ship_rows[0] = CapitalStatus.rows([20, 20, 20, 20, 8, 8], order, order != TurretOrders.Order.MY_TARGET)[0]
+			var frame: HudFrame = HudLayout.compute(input)
+			var boxes: Array[Dictionary] = await _painted(frame, frame)
+			assert_eq(boxes.filter(func(b: Dictionary) -> bool: return b["text"] in [input.ship_rows[0]["state"], "INTERCEPTORS"]).size(), 2,
+					"its rows are drawn at %s" % view)
+			assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "a capital at %s, turrets %s" % [view, TurretOrders.NAMES[order]])
+			var plate: Rect2 = CommsLayout.compute(view).plate(view.y * 0.25)
+			var round_things: Array[Rect2] = [plate,
+					Rect2(frame.radar_centre, Vector2.ZERO).grow(frame.radar_radius_px), Rect2(frame.drift_centre, Vector2.ZERO).grow(frame.drift_radius_px)]
+			for row: HudLayout.RosterRow in frame.roster_rows:
+				for box: Dictionary in boxes:
+					if box["text"] == row.state or box["text"] == row.text:
+						for other: Rect2 in round_things:
+							assert_false(other.intersects(box["rect"]), "%s clear of the subtitles, the radar and the drift sphere" % box["text"])
+
+
 func test_a_long_roster_tag_stops_short_of_the_charge_bar() -> void:
 	var frame: HudFrame = HudLayout.compute(_hud_input(VIEWS[0], true))
 	var surface: HudSurface = frame.screens[&"right"]

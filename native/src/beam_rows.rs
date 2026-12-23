@@ -12,7 +12,7 @@ use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWor
 use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
-use crate::on_trigger::{FireOrder, OnTrigger};
+use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::ScsSimCore;
 
 /// Numbers a weapon packs into for `add_beam`: kind, damage, dps, on_s, cycle_s, charge_s, range_m, turn_deg_s.
@@ -276,6 +276,18 @@ impl ScsBeamRows {
         if let Some(o) = self.owners.iter_mut().find(|w| w.body == body) {
             o.fire = FireOrder { cease, on_target, on_part };
         }
+    }
+
+    /// Ship `body`'s emitters that fire by themselves: `[emitters, of those working, of those holding a target, holding the
+    /// ship's ordered one]` (readouts).
+    #[func]
+    fn standing(&self, body: i64) -> PackedInt64Array {
+        let order = self.owners.iter().find(|w| w.body == body).map_or(0, |o| o.order);
+        let mut s = Standing::default();
+        for b in self.beams.iter().filter(|b| b.owner == body && b.trigger.is_none()) {
+            s.count(b.works, b.target, order);
+        }
+        PackedInt64Array::from(&[s.all, s.working, s.engaged, s.on_order][..])
     }
 
     /// Ship `body`'s cooling emitters ready at once and looking for a target now (the console's test shot).

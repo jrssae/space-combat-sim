@@ -14,6 +14,7 @@ native/src/on_trigger.rs          a mount's place on the trigger, for the guns, 
 src/capital/own_ship_orders.gd    OwnShipOrders (Main's child): "Your ship" in the comms menu, `shipcmd`, `own_ship`
 src/capital/capital_page.gd       CapitalPage, the rings of orders for the ship they are given
 src/capital/turret_orders.gd      TurretOrders: the order each ship's turrets are under
+src/capital/capital_status.gd     CapitalStatus: the HUD's rows for the ship flown
 src/game/game_services.gd         build_player builds the seat for a capital's type
 ```
 
@@ -55,6 +56,13 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   - *At will* is no order. The kernels' default `FireOrder` changes nothing, so an AI's ship runs as before.
   - An order lasts through a gate jump and ends with another, a respawn (`Main.respawn`) or a change of ship.
   - Console: `shipcmd turrets target|cease|will`, provider `own_ship`.
+- **On the HUD** (`CapitalStatus`), in the wing roster's place at the top left: TURRETS with a bar of what still works, the order, and how many of
+  those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING); INTERCEPTORS with its bar and ON. Amber: a cease fire,
+  or an order on a target with no hostile selected. Red and DOWN: none works. A hull has a row only for what it has, and
+  a fighter none. The counts are the native rows' own (`standing` in `capital_gun_rows.rs` and `beam_rows.rs`), read every
+  `OwnShipOrders.STATUS_EVERY_S` and at once after an order. A new system adds one more `{label, share, bar, state, state_color, down}` to
+  `CapitalStatus.rows`; `test_hud_text_overlap` holds the room for four wings, mines and the jump point. A line under the status line
+  confirms each order for `NOTICE_S`. Console: `shipcmd status`, `own_ship.status`.
 - **Where it starts.** Off Babylon 5's docking sphere, nose on the bay, as every hull too big for the bay (Q122), farther out by its
   own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in
   something solid (`FlownCapital.has_room`): then it starts there too.
@@ -74,5 +82,5 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   - *The takes* that ride with the ship stand off by its size (`GateShotPool.player_scale`), and film the run-in's last
     `HULL_SHOTS_S`. Control comes back once the stern is clear.
 - **Not offered:** fighters (the hangar and cradles are empty), docking, opening its own jump point.
-- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_capital_page`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_own_ship_status`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.

@@ -21,7 +21,7 @@ use crate::capital_gun_kernels::{self as ck, GunSpec, GunWorld, Missile, Mount, 
 use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
 use crate::grid_kernels::{KIND_INTERCEPT, KIND_MISSILE};
 use crate::intercept_kernels::Battery;
-use crate::on_trigger::{FireOrder, OnTrigger};
+use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
@@ -420,6 +420,19 @@ impl ScsCapitalGuns {
                 m.pick_wait = 0;
             }
         }
+    }
+
+    /// Ship `body`'s guns and launchers that fire by themselves and its interceptors: `[guns, of those working, of those holding a
+    /// target, holding the ship's ordered one, interceptors, of those working]` (readouts).
+    #[func]
+    fn standing(&self, body: i64) -> PackedInt64Array {
+        let order = self.owners.iter().find(|w| w.body == body).map_or(0, |o| o.order);
+        let (mut guns, mut guards) = (Standing::default(), Standing::default());
+        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none()) {
+            let of = if m.spec.role == ck::ROLE_PD { &mut guards } else { &mut guns };
+            of.count(m.works, m.target, order);
+        }
+        PackedInt64Array::from(&[guns.all, guns.working, guns.engaged, guns.on_order, guards.all, guards.working][..])
     }
 
     /// Ship `body`'s mounts ready at once and looking for a target now (the console's test shot). How many it has.

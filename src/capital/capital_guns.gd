@@ -243,6 +243,11 @@ func set_fire_order(ship: CapitalShip, cease: bool, on_target: bool, on_part: bo
 		_rows.set_fire_order(ship.get_instance_id(), cease, on_target, on_part)
 
 
+## `ship`'s guns that fire by themselves and its interceptors, counted in the rows, as the first `CapitalStatus.Count`s (a readout).
+func standing(ship: CapitalShip) -> PackedInt64Array:
+	return _rows.standing(ship.get_instance_id()) if _rows != null else PackedInt64Array()
+
+
 ## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none).
 func pull_trigger(ship: CapitalShip, mode: int, target: Node3D) -> void:
 	if _rows != null:

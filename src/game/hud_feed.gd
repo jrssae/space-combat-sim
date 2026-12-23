@@ -220,13 +220,14 @@ func build_hud_input() -> HudInput:
 		input.status_line = cargo_bay.visit_line()  # a cargo visit's stage and the pods' time left, above the abort's prompt
 	input.roster = services.wings.hud_roster()
 	input.roster_color = Factions.FRIENDLY_COLOR
+	input.ship_rows = services.own_ship.hud_rows()
 	input.ack_line = services.wings.ack_text()
 	if not services.docking.notice_text().is_empty():
 		input.ack_line = services.docking.notice_text()  # a docking's line (Control's offer, a wingman's call) takes the same place
 	if not cargo_bay.notice_text().is_empty():
 		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
 	if not services.own_ship.notice_text().is_empty():
-		input.ack_line = services.own_ship.notice_text()  # the comms button on a capital with nothing to order
+		input.ack_line = services.own_ship.notice_text()  # an order to the capital's own turrets, or nothing to order
 	input.prompt_line = services.interactions.prompt_line()
 	var hazard: String = VortexHazard.warning(ship.flown_body(), tree)
 	if not hazard.is_empty():

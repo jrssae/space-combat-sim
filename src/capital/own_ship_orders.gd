@@ -2,21 +2,31 @@ class_name OwnShipOrders
 extends Node
 ## The orders the player gives the capital they fly (Q207): the comms menu opens on "Your ship" with what the hull has
 ## (`CapitalPage`), and the selected station or ally as one more entry. Main's child; the turrets' orders are `TurretOrders`'.
-## An order ends with another, a change of ship or a respawn.
+## An order ends with another, a change of ship or a respawn. The HUD's top left shows what the ship is doing (`CapitalStatus`),
+## and a line confirms each order.
 ##
 ## Console: command `shipcmd`, provider `own_ship`.
 
 const PROVIDER: StringName = &"own_ship"
-const SYSTEMS: Array[StringName] = [&"turrets"]
+const SYSTEMS: Array[StringName] = [&"turrets", &"status"]
 const TURRET_WORDS: Dictionary[String, TurretOrders.Order] = {"target": TurretOrders.Order.MY_TARGET,
 		"cease": TurretOrders.Order.CEASE_FIRE, "will": TurretOrders.Order.AT_WILL}
 const NOTHING: String = "nothing to order on this ship"
 const NOTICE_S: float = 3.0
+## The HUD's rows are read again this often, and at once after an order: a turret changes its target no faster.
+const STATUS_EVERY_S: float = 0.2
 
 var services: GameServices = null
 var turrets: TurretOrders = TurretOrders.new()
 
+## Times the rows were read from the weapons (tests).
+var status_reads: int = 0
+
+var _notice: String = ""
 var _notice_left_s: float = 0.0
+var _status: Array[Dictionary] = []
+var _status_of: int = 0
+var _status_at_s: float = -INF
 
 
 func _ready() -> void:
@@ -60,26 +70,61 @@ func page(selected: Dictionary) -> Dictionary:
 	return {"title": "YOUR SHIP   %s" % (services.ship as FlownCapital).ship_name, "entries": entries}
 
 
+## The HUD's rows for the capital flown (`CapitalStatus.rows`), none in any other ship.
+func hud_rows() -> Array[Dictionary]:
+	var ship: CapitalShip = flown()
+	if ship == null:
+		return []
+	var now_s: float = SimClock.now()
+	if ship.get_instance_id() != _status_of or absf(now_s - _status_at_s) >= STATUS_EVERY_S:
+		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not target().is_empty())
+		_status_of = ship.get_instance_id()
+		_status_at_s = now_s
+		status_reads += 1
+	return _status
+
+
 ## Says on the HUD for a moment that this hull has nothing to order.
 func say_nothing_to_order() -> void:
-	_notice_left_s = NOTICE_S
+	_say(NOTHING)
 
 
+## What the HUD says for a moment after an order, "" for nothing.
 func notice_text() -> String:
-	return NOTHING.to_upper() if _notice_left_s > 0.0 else ""
+	return _notice if _notice_left_s > 0.0 else ""
 
 
 ## Carries out an entry's payload (`CapitalPage`).
 func run_payload(payload: String) -> void:
 	var order: Dictionary = CapitalPage.read(payload)
 	if not order.is_empty() and str(order["system"]) == CapitalPage.TURRETS:
-		turrets.give(order["ship"], order["order"], target())
+		_order_turrets(order["ship"], order["order"])
 
 
 ## A respawn: the ship is as new, its orders gone.
 func forget() -> void:
+	_status_at_s = -INF
 	if flown() != null:
 		turrets.forget(flown())
+
+
+func _order_turrets(ship: CapitalShip, order: TurretOrders.Order) -> void:
+	turrets.give(ship, order, target())
+	_status_at_s = -INF
+	match order:
+		TurretOrders.Order.CEASE_FIRE:
+			_say("turrets: holding fire")
+		TurretOrders.Order.MY_TARGET when not target().is_empty():
+			_say("turrets: on %s" % _target_name())
+		TurretOrders.Order.MY_TARGET:
+			_say("turrets: no hostile selected, firing at will")
+		_:
+			_say("turrets: firing at will")
+
+
+func _say(text: String) -> void:
+	_notice = text.to_upper()
+	_notice_left_s = NOTICE_S
 
 
 func _target_name() -> String:
@@ -100,16 +145,26 @@ func _register_console() -> void:
 				"doc": "Guns and beams that take it: all that fire by themselves but the interceptors"},
 		&"target": {"get": func() -> String: return _target_name() if not _target_name().is_empty() else "none",
 				"doc": "The hostile selected, and the part picked on it, that on my target goes for; with none they fire at will"},
+		&"status": {"get": func() -> String: return "; ".join(_status_lines()) if not hud_rows().is_empty() else "none",
+				"doc": "The HUD's rows: what share of the turrets and interceptors works, the turrets' order and how many hold a target"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"shipcmd",
 			"Orders for the capital you fly, as the comms menu's Your ship gives them: turrets target (the hostile you select), "
-			+ "turrets cease (they track but hold their fire; interceptors stay on), turrets will (each picks its own)",
+			+ "turrets cease (they track but hold their fire; interceptors stay on), turrets will (each picks its own); status (the HUD's rows)",
 			[ConsoleArg.enum_required(&"system", SYSTEMS), ConsoleArg.string_optional(&"order", "").with_suggestions(
 					func() -> PackedStringArray: return PackedStringArray(TURRET_WORDS.keys()))]),
 			_cmd, self)
 
 
+func _status_lines() -> PackedStringArray:
+	return PackedStringArray(hud_rows().map(CapitalStatus.line))
+
+
 func _cmd(args: Dictionary) -> ConsoleResult:
+	if StringName(args[&"system"]) == &"status":
+		if hud_rows().is_empty():
+			return ConsoleResult.failure("no capital with turrets or interceptors is flown")
+		return ConsoleResult.line("\n".join(_status_lines()))
 	var word: String = String(args[&"order"]).strip_edges().to_lower()
 	if not TURRET_WORDS.has(word):
 		return ConsoleResult.failure("shipcmd turrets <%s>" % "|".join(PackedStringArray(TURRET_WORDS.keys())))
@@ -117,5 +172,5 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 		return ConsoleResult.failure("you are not flying a capital")
 	if TurretOrders.weapons_of(flown()) == 0:
 		return ConsoleResult.failure("this ship has no turrets")
-	turrets.give(flown(), TURRET_WORDS[word], target())
+	_order_turrets(flown(), TURRET_WORDS[word])
 	return ConsoleResult.line("turrets: %s" % TurretOrders.NAMES[turrets.order_of(flown())])
