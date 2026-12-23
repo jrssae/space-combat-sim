@@ -1,11 +1,15 @@
 extends GutTest
-## A capital's turning guns with threads (architecture §17.13): two hostile Novas side by side across the seeded battle
-## (`SeededBattle`), every gun and interceptor pair free, turn, fire and land the same byte for byte with one thread and six, and
-## their bodies stand the same. Reports the guns' cost there.
+## A capital's turning guns with threads (architecture §17.13): two hostile Novas across the seeded battle from each
+## other (`SeededBattle`), every gun and interceptor pair free, turn, fire and land the same byte for byte with one thread and
+## six, and their bodies stand the same. One Nova flies higher: the interceptor pairs stand on the roof and the keel and tilt no
+## lower than level, so of a level enemy's fire they see only the few bolts that happen to pass over the roof or under the keel,
+## and a meter's change in the model decides whether there are any. Reports the guns' cost there.
 
 const TICKS: int = 900
 const TYPE: StringName = &"ea_nova"
-const GAP_M: float = 1600.0
+const GAP_M: float = 1200.0
+## How much higher the second Nova flies, m: enough for each to fire at the other from beyond its roof or keel.
+const RISE_M: float = 450.0
 
 var _threads_backup: Variant = null
 
@@ -45,7 +49,7 @@ func test_two_novas_turn_fire_and_land_the_same_with_one_thread_and_six() -> voi
 	assert_eq(first, -1, "the same hits, damage and points byte for byte (first difference at %d)" % first)
 
 
-# The seeded battle with `threads` threads and an Earth Alliance and a raider Nova either side of its first fight, side by side:
+# The seeded battle with `threads` threads and an Earth Alliance and a raider Nova either side of its first fight, one higher:
 # every hit a Nova lands as [the hull's place in the battle (-1, -2 the Novas), the tick, cause, damage, point], a hash of the
 # guns' digest and every pair's body each tick, and the shots and pulses fired.
 func _battle_guns(threads: int) -> Dictionary:
@@ -56,7 +60,7 @@ func _battle_guns(threads: int) -> Dictionary:
 	var world: WorldFrame = fight["world"]
 	var centre: Vector3 = ships[0].ship.global_position
 	var a: CapitalShip = _nova(world, Factions.EARTH_ALLIANCE, "Nova A", centre + Vector3(GAP_M, 0.0, 0.0))
-	var b: CapitalShip = _nova(world, Factions.RAIDERS, "Nova B", centre - Vector3(GAP_M, 0.0, 0.0))
+	var b: CapitalShip = _nova(world, Factions.RAIDERS, "Nova B", centre + Vector3(-GAP_M, RISE_M, 0.0))
 	var nova_ids: Array[int] = [a.get_instance_id(), b.get_instance_id()]
 	var log: Array = []
 	var tick: Array[int] = [0]
