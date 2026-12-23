@@ -137,6 +137,8 @@ func order_wings(ship: CapitalShip, order: int, index: int) -> bool:
 	if index == WingPage.ALL and chosen.any(WingPage.is_out):
 		chosen = chosen.filter(func(w: Dictionary) -> bool: return WingPage.is_out(w) != (order == WingPage.LAUNCH))
 	_status_at_s = -INF
+	# Once those aboard launch, every wing is out.
+	var all: String = "all wings" if order == WingPage.LAUNCH else WingPage.all_name(states.filter(func(w: Dictionary) -> bool: return not WingPage.is_lost(w)))
 	var took: int = 0
 	var said: String = "none aboard" if order == WingPage.LAUNCH else "none left"
 	for w: Dictionary in chosen:
@@ -145,7 +147,7 @@ func order_wings(ship: CapitalShip, order: int, index: int) -> bool:
 		if bool(answer["ok"]) or took == 0:
 			said = str(answer["line"]).get_slice(": ", 1)
 		took += 1 if bool(answer["ok"]) else 0
-	_say("%s: %s" % [chosen[0]["callsign"] if chosen.size() == 1 else "wings", said])
+	_say("%s: %s" % [chosen[0]["callsign"] if not chosen.is_empty() and (index != WingPage.ALL or states.size() == 1) else all, said])
 	return took > 0
 
 

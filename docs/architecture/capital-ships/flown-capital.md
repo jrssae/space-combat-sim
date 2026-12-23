@@ -65,7 +65,8 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   leaves it, and wings past a full ring stand behind MORE.
   - A wing out: ATTACK (the hostile selected, followed live), FORM UP, AT WILL, DEFEND SHIP, RECALL. One aboard is launched straight into
     DEFEND SHIP, ATTACK or AT WILL.
-  - ALL WINGS orders those that are out, and has LAUNCH for those aboard, to defend the ship; with none out its orders launch them all.
+  - ALL WINGS orders them all, or launches them all with none out. While some are aboard it reads ALL LAUNCHED WINGS, orders those that
+    are out and has LAUNCH for the others, to defend the ship.
   - The wing keys 1 to 4 and 6 give the same five to all wings that are out (`OwnShipOrders.wing_keys`), and launch nobody; 7 and 8 do nothing
     here. In any other ship the keys and the ring are the player's own wing's.
   - Console: `shipcmd wings attack|form|will|defend|recall|launch [wing]`, `own_ship.wings`.

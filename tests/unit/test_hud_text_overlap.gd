@@ -162,7 +162,7 @@ func _in_a_capital(view: Vector2) -> HudInput:
 	for later: Array in [["MINES 12", "12 LIVE, 12 ARMING"], ["JUMP POINT", "OPEN 90 s   48 OF 48 FORMED"]]:
 		input.ship_rows.append({"label": later[0], "share": 1.0, "bar": Factions.FRIENDLY_COLOR, "state": later[1],
 				"state_color": HudLayout.LINE_COLOR, "down": false})
-	input.ack_line = "TURRETS: ON EAS THEMISTOCLES BEAM EMITTERS"
+	input.ack_line = "ALL LAUNCHED WINGS: ATTACKING SOVEREIGN OF THE SEAS"
 	return input
 
 
