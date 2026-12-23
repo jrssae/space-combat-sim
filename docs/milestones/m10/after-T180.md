@@ -42,6 +42,15 @@ are met; lane A goes on from the end of lane B's list when its own is done.
 
 Later rounds without a row of their own: the Primus with its mass driver, the Avioki's bridge and the Vorchan's cockpits.
 
+## Pace (maintainer, 2026-12-23)
+
+- **The aim:** every hull in the game and looking right in about two weeks. Sounds, balance and the final acceptance come after.
+- **Questions in batches:** a lane prepares the gun sheets and setup questions of its next three or four ships together, so that the maintainer
+  answers them in one sitting while other ships are built.
+- **Extras later:** a new hull's sounds, bridge and balance wait until all the hulls are in; a fighter's cockpit stays part of its rebuild.
+- **Least certain ships last:** if time runs short, T52 (Explorer), T56 (mining transport) and T59 (Firehawk) slip first.
+- **The Mac:** gobook, a 2020 M1 MacBook Pro on lane A's Claude account, is for macOS checks and measurements (T137's frame times), not hull builds.
+
 ## Working side by side
 
 - **Starting lane B:** pull `m10` first. The reference models and stills are not in the repo: `references/` must be copied to that machine.
