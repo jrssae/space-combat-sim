@@ -9,6 +9,7 @@ fn spec(retros: bool, gravitic: bool) -> HelmSpec {
     HelmSpec {
         gravitic,
         retros: retros || gravitic,
+        weak_retros: false,
         cap: Capability {
             a_main: 2.0,
             a_retro: if retros || gravitic { 1.0 } else { 0.01 },
@@ -61,6 +62,24 @@ fn without_retros_it_flips_burns_and_turns_back() {
     assert!(!h.flipping, "stopped, the flip is over");
     assert_eq!(cmd.main_left, 0.0);
     assert!(length(cmd.rot) > 0.1, "and it turns back to its heading");
+}
+
+#[test]
+fn weak_retros_push_only_while_the_hull_turns_about_to_brake() {
+    let mut weak = spec(false, false);
+    weak.weak_retros = true;
+    weak.cap.a_retro = 0.2;
+    let none = spec(false, false);
+    for (slowing, flips) in [(2.0, false), (4.0, true), (20.0, true)] {
+        let mut h = helm(FORWARD, Vector3::new(0.0, 0.0, slowing - 20.0));
+        h.level = true;
+        let mut bare = h;
+        let moving = Vector3::new(0.0, 0.0, -20.0);
+        let cmd = command(&weak, &mut h, &Basis::IDENTITY, moving);
+        command(&none, &mut bare, &Basis::IDENTITY, moving);
+        assert_eq!((h.flipping, bare.flipping), (flips, flips), "{slowing} m/s: it turns about just when a hull with none does");
+        assert_eq!(cmd.retro_left > 0.0, flips, "{slowing} m/s: they push back meanwhile, and only then");
+    }
 }
 
 #[test]
@@ -184,4 +203,23 @@ fn a_half_turn_is_a_level_turn_and_a_rolled_hull_comes_back_level() {
     let mut old = helm(FORWARD, Vector3::ZERO);
     let rolled = Basis::from_axis_angle(FORWARD, 0.5);
     assert_eq!(command(&s, &mut old, &rolled, Vector3::ZERO).rot.z, 0.0);
+}
+
+#[test]
+fn a_bow_led_by_what_it_trails_stays_on_a_heading_that_swings_round() {
+    let s = spec(true, false);
+    let (rate, dt) = (0.4 * f64::from(s.cap.alpha_max.y).sqrt().min(1.0), 1.0f32 / 60.0);
+    for (led, near) in [(false, false), (true, true)] {
+        let mut basis = Basis::IDENTITY;
+        let mut off = 0.0;
+        for t in 0..18_000 {
+            let at = rate * f64::from(t) / 60.0;
+            let lead = if led { trails_by(&s, rate) } else { 0.0 };
+            let way = |a: f64| Vector3::new(-libm::sin(a) as f32, 0.0, -libm::cos(a) as f32);
+            let cmd = command(&s, &mut helm(way(at + lead), Vector3::ZERO), &basis, Vector3::ZERO);
+            basis = fly(basis, &cmd, s.cap.rate_max, dt);
+            off = brain_maths::angle_to(&basis, way(at));
+        }
+        assert_eq!(off < 0.1 * trails_by(&s, rate), near, "led {led}: {off} rad off, trails by {}", trails_by(&s, rate));
+    }
 }

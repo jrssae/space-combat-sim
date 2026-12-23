@@ -122,6 +122,7 @@ var _active: bool = false
 var _formed: bool = false  # this opening has formed (its ships swept)
 var _close_swept: bool = false  # and closed (swept again)
 var _spared: Dictionary = {}  # instance id -> true: the ships this opening brings through or takes away
+var _let_off: Dictionary = {}  # and those too late for it: they keep clear, but its close does not kill them
 ## How long this opening held its lead-in for AI pilots leaving its funnel (M8-T17; at most `VortexTiming.CLEAR_WAIT_S`).
 var clear_waited_s: float = 0.0
 ## Bumped whenever the spared ships change, so `VortexKeepOuts` sends its volumes again.
@@ -263,6 +264,7 @@ func open(p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, l
 	_close_swept = false
 	clear_waited_s = 0.0
 	_spared.clear()
+	_let_off.clear()
 	spared_version += 1
 	_sounded = false
 	openings += 1
@@ -332,6 +334,11 @@ func unspare(body: Node) -> void:
 		spared_version += 1
 
 
+## `body` was to go in and comes too late: it keeps clear, and one that cannot stop is not killed by the close.
+func let_off(body: Node) -> void:
+	_let_off[body.get_instance_id()] = true
+
+
 ## The closing sweep now, if this opening formed and has not had it yet (an opening stopped early still kills on its close).
 func sweep_close_now() -> void:
 	if _active and _formed and not _close_swept:
@@ -351,7 +358,7 @@ func spared_ids() -> PackedInt64Array:
 func spares(body: Node) -> bool:
 	if body == null:
 		return false
-	if body == opener or _spared.has(body.get_instance_id()):
+	if body == opener or _spared.has(body.get_instance_id()) or _let_off.has(body.get_instance_id()):
 		return true
 	var carrier := opener as CapitalBody
 	return carrier != null and is_instance_valid(carrier) and carrier.pads != null and body is Ship \

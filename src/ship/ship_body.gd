@@ -392,11 +392,13 @@ func _leave_batch() -> void:
 # `_output` from the batch's row: the levels per group and per pod, the RCS shares, the body-frame forces and torques, the
 # flags and the flow. The per-nozzle list stays empty: nothing reads it for a batched ship.
 func _fill_output_from_batch() -> void:
-	var row: int = _batch.row_of(batch_slot)
+	_fill_output(_batch.row_of(batch_slot), _batch.out_vectors, _batch.out_scalars)
+
+
+# `_output` from row `row` of a native flight step's outputs (`ov` its vectors, `os` its scalars).
+func _fill_output(row: int, ov: PackedVector3Array, os: PackedFloat64Array) -> void:
 	var v: int = row * FlightBatch.OUT_VECTORS
 	var s: int = row * FlightBatch.OUT_SCALARS
-	var ov: PackedVector3Array = _batch.out_vectors
-	var os: PackedFloat64Array = _batch.out_scalars
 	var out: FlightOutput = _output
 	out.nozzle_forces.clear()
 	if out.group_levels.size() != 4:

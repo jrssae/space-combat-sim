@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ from tools.procgen.core.context import BuildContext
 from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
+from tools.procgen.core.sections import cuts_from_planes
 from tools.procgen.core import textured_mesh
 from tools.procgen.core.textured_mesh import TexturedPart, phase_of, phase_steps, write_textured_mesh
 from tools.procgen.core.uv_atlas import uv_area
@@ -183,6 +185,28 @@ class WriterTests(unittest.TestCase):
             self.assertEqual(by_name["lamps"]["emissive_strength"], by_name["hull"]["emissive_strength"], "at the hull's strength")
             _, plain = write_textured_mesh(out, "plain", [parts[0], parts[2]], EARTHFORCE, atlas_px=256, texel_m=0.02, seed=3, occlusion=False)
             self.assertEqual([s["name"] for s in plain["surfaces"]], ["hull", "glass"])
+
+    def test_fine_lines_are_flagged_in_the_vertex_color(self) -> None:
+        """Faces in a paint the style names as fine lines have an alpha of 0 in COLOR_0, in the whole mesh and across a cut into sections;
+        a hull that names none writes no color."""
+        line = g.Material("line", (0.01, 0.01, 0.01))
+        hull, strip = g.box((2.0, 1.0, 3.0), GREY), g.box((0.05, 0.05, 2.0), line, center=(0.0, 0.5, 0.0))
+        parts = [TexturedPart(hull, (0, 0, 0), name="hull"), TexturedPart(strip, (1, 1, 1), name="strip")]
+        style = dataclasses.replace(EARTHFORCE, extra={**EARTHFORCE.extra, "fine_line_materials": ("line",), "fine_line_axis": 1})
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            _, section = write_textured_mesh(out, "lined", parts, style, atlas_px=256, texel_m=0.02, seed=3, occlusion=False, sections=cuts_from_planes(("a", "b"), (0.2,)))
+            for file, z in (("lined.glb", 0.0), *((s["file"], s["origin"][2]) for s in section["sections"])):
+                p = read_glb(out / file).primitives[0]
+                thin = p.colors[:, 3] < 0.5
+                self.assertTrue(thin.any() and (~thin).any(), file)
+                self.assertTrue((p.colors[~thin] == 1.0).all())
+                way, off = 2.0 * p.colors[thin][:, :3] - 1.0, p.positions[thin] + (0.0, 0.0, z) - (0.0, 0.5, 0.0)
+                self.assertTrue(np.allclose(way, off / 0.025 * (0.0, 1.0, 0.0), atol=0.02), "out of the strip, along the axis named")
+                self.assertFalse((np.abs(off[:, :2]) > 0.03).any(), "and no skirt of its own behind the cut")
+                self.assertEqual(len(set(map(bool, thin[p.indices.reshape(-1, 3)].sum(axis=1) % 3))), 1, "whole faces")
+            write_textured_mesh(out, "bare", parts, EARTHFORCE, atlas_px=256, texel_m=0.02, seed=3, occlusion=False)
+            self.assertIsNone(read_glb(out / "bare.glb").primitives[0].colors)
 
     def test_one_seed_gives_identical_bytes(self) -> None:
         hull = g.lathe([(0.0, 0.0), (0.5, 0.4), (1.5, 0.4), (2.0, 0.0)], 16, GREY)

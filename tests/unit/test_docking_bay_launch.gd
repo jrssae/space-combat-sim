@@ -74,10 +74,24 @@ func test_the_pilot_takes_over_out_of_the_mouth() -> void:
 	assert_false(DockingBayLaunch.in_mouth(-20.0, 15.0), "wholly out")
 
 
-func _outside() -> Transform3D:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DockingDirector.DATA_PATH))
-	var o: Dictionary = data["outside_start"]
-	return DockingBayLaunch.outside_pose(plan.mouth, inward, Vector3.UP, float(o["out_m"]), float(o["side_m"]), float(o["up_m"]))
+# The oversize start, for a hull reaching `reach` from its origin (0: a ship, whose room the start's own numbers hold).
+func _outside(reach: float = 0.0) -> Transform3D:
+	var tuning := DockingTuning.new()
+	tuning.load_file(DockingDirector.DATA_PATH)
+	var at: Vector3 = tuning.capital_start(reach)
+	return DockingBayLaunch.outside_pose(plan.mouth, inward, Vector3.UP, at.x, at.y, at.z)
+
+
+# How far each capital the player may fly reaches from its origin, by type.
+func _capital_reaches() -> Dictionary:
+	var out: Dictionary = {}
+	for type: StringName in FreeFlightShips.types():
+		if ShipCatalog.is_capital(type):
+			var manifest: Dictionary = MeshAssets.read_manifest(ShipCatalog.hull_spec(type).asset_id)
+			var low: Array = manifest["aabb_min"]
+			var high: Array = manifest["aabb_max"]
+			out[type] = Vector3(maxf(-low[0], high[0]), maxf(-low[1], high[1]), maxf(-low[2], high[2])).length()
+	return out
 
 
 static func _to_segment(p: Vector3, a: Vector3, b: Vector3) -> float:
@@ -97,40 +111,59 @@ func test_the_oversize_start_is_near_the_sphere_facing_the_bay() -> void:
 
 
 func test_the_oversize_start_is_clear_of_the_traffic() -> void:
+	if _ready_station():
+		_assert_clear("a ship", 0.0)
+
+
+## A capital starts farther out by its own size: no part of it reaches a lane or a waiting point, and it still faces the bay.
+func test_every_flyable_capitals_start_is_clear_of_the_traffic() -> void:
 	if not _ready_station():
 		return
-	var at: Vector3 = _outside().origin
+	var reaches: Dictionary = _capital_reaches()
+	assert_eq(reaches.size(), 9, "every capital in the free-flight list")
+	for type: StringName in reaches:
+		_assert_clear(String(type), reaches[type])
+		var pose: Transform3D = _outside(reaches[type])
+		assert_almost_eq(-pose.basis.z.dot((plan.mouth - pose.origin).normalized()), 1.0, 1e-4, "%s: nose on the mouth" % type)
+		for spot: Vector3 in StandoffArea.station().spots:
+			assert_gt(pose.origin.distance_to(spot), reaches[type] + StandoffArea.station().room_m + CLEAR_M,
+					"%s: clear of the liners' spots" % type)
+
+
+func _assert_clear(who: String, reach: float) -> void:
+	var at: Vector3 = _outside(reach).origin
+	var room: float = CLEAR_M + reach
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DockingDirector.DATA_PATH))
 	var far: Vector3 = plan.dock_in[0]["at"]
 	var below: Vector3 = Vector3.DOWN
 	var side: Vector3 = inward.cross(Vector3.UP).normalized()
 	# The docking lane, from the airlock out past the traffic's queue (StationTraffic.ENTRY_OUT_M, six ships) on its axis.
 	var queue_end: Vector3 = far - inward * (StationTraffic.ENTRY_OUT_M + 6.0 * StationTraffic.QUEUE_SPACING_M)
-	assert_gt(_to_segment(at, plan.airlock, queue_end), CLEAR_M, "clear of the docking lane and its queue")
+	assert_gt(_to_segment(at, plan.airlock, queue_end), room, who + ": clear of the docking lane and its queue")
 	# The cargo bay's lane along the spine, from its approach to the bay.
 	var cargo: Dictionary = hardpoints.cargo_bay
 	var cargo_from: Vector3 = (cargo["cargo_bay_approach"] as Array)[0]
-	assert_gt(_to_segment(at, cargo_from, cargo["cargo_bay_entry"]), CLEAR_M, "clear of the cargo bay's lane")
+	assert_gt(_to_segment(at, cargo_from, cargo["cargo_bay_entry"]), room, who + ": clear of the cargo bay's lane")
 	# Where docking civilians stand aside for a fighter: either side of the lane, four slots out, from the commit point out.
 	var priority: Dictionary = data["priority"]
 	for k: int in 4:
 		var off: float = float(priority["yield_off_m"]) + StationTraffic.YIELD_SPACING_M * float(k)
 		for s: float in [-1.0, 1.0]:
 			var a: Vector3 = plan.mouth - inward * float(priority["commit_out_m"]) + side * s * off
-			assert_gt(_to_segment(at, a, far + side * s * off), CLEAR_M, "clear of yield slot %d" % k)
+			assert_gt(_to_segment(at, a, far + side * s * off), room, "%s: clear of yield slot %d" % [who, k])
 	# The fighters' entry points below the lane and the wingmen's stand-offs beside and below the bow.
 	var wingman: Dictionary = data["wingman"]
 	for q: int in 4:
 		var entry: Vector3 = far - inward * (float(wingman["entry_out_m"]) + float(wingman["queue_spacing_m"]) * q) \
 				+ below * float(priority["wait_off_m"])
-		assert_gt(at.distance_to(entry), CLEAR_M, "clear of fighter entry point %d" % q)
+		assert_gt(at.distance_to(entry), room, "%s: clear of fighter entry point %d" % [who, q])
 	var wait: Dictionary = data["wing_wait"]
 	for k: int in 4:
 		for s: float in [-1.0, 1.0]:
 			var stand: Vector3 = plan.mouth - inward * float(wait["out_m"]) \
 					+ side * s * (float(wait["side_m"]) + float(wait["spacing_m"]) * k) + below * float(wait["below_m"])
-			assert_gt(at.distance_to(stand), CLEAR_M, "clear of wing stand-off %d" % k)
+			assert_gt(at.distance_to(stand), room, "%s: clear of wing stand-off %d" % [who, k])
 	# The Cobra bays launch out of the drum's arms, well aft of the start whatever the drum's turn.
 	for bay: Dictionary in hardpoints.cobra_bays:
 		var door: Vector3 = (bay["door"] as Vector3) + drum
-		assert_gt((door - at).dot(inward), 1000.0, "well forward of %s" % bay["name"])
+		assert_gt((door - at).dot(inward), 1000.0, "%s: well forward of %s" % [who, bay["name"]])

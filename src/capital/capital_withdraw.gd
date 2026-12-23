@@ -6,15 +6,59 @@ extends RefCounted
 
 ## How far a friendly departure point may be to be worth flying to, m.
 const FRIENDLY_POINT_M: float = 20000.0
+## A capital is through a point's funnel this long after it crosses the mouth, s, whatever its speed: while it is in there, its
+## death would close the point on everyone behind it.
+const PASSAGE_S: float = VortexTransit.MAX_TRANSIT_S
 const VIA_NONE: StringName = &"none"
 const VIA_OWN_POINT: StringName = &"own_point"
 const VIA_FRIENDLY_POINT: StringName = &"friendly_point"
 const VIA_GATE: StringName = &"gate"
 
 
+## What `ship` would leave through now, nothing booked: `{via, at, exit_s, far}` (`at` its universe point, null for none; the
+## seconds it needs there; `far` when it is flown to and not opened ahead of the bow).
+static func way_out(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool) -> Dictionary:
+	var out: Dictionary = {"via": VIA_NONE, "at": null, "exit_s": INF, "far": false}
+	if ship == null or world == null:
+		return out
+	var at: Vector3 = Vector3.ZERO
+	if ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now()) and not ship.jump_anchor.is_empty():
+		out["via"] = VIA_OWN_POINT
+		at = ship.global_transform * (ship.jump_anchor["position"] as Vector3)
+	else:
+		var friendly: JumpVortex = _friendly_point(ship, world, pool, CarrierJumps.attach(world))
+		var gate: Jumpgate = _nearest_gate(ship, world) if friendly == null else null
+		if friendly == null and gate == null:
+			return out
+		out["far"] = true
+		out["via"] = VIA_FRIENDLY_POINT if friendly != null else VIA_GATE
+		at = friendly.true_frame().origin if friendly != null else gate.global_position
+	out["at"] = world.to_universe(at)
+	out["exit_s"] = reach_s(ship, at, approach_mps(), world.rest_velocity())
+	return out
+
+
+## About how long `ship` needs to fly to `at` (World) at `mps` from the speed it has, and through the mouth there, s.
+static func reach_s(ship: CapitalBody, at: Vector3, mps: float, rest: Vector3) -> float:
+	var way: Vector3 = at - ship.global_position
+	var out: float = way.length() / mps + PASSAGE_S
+	var real := ship as CapitalShip
+	var a_main: float = ShipCapability.from_spec(real.flight_spec, real.layout).a_main if real != null and real.flight_spec != null else 0.0
+	if a_main > 0.0:
+		var short_mps: float = mps - clampf((ship.linear_velocity - rest).dot(way.normalized()), 0.0, mps)
+		out += short_mps * short_mps / (2.0 * a_main * mps)
+	return out
+
+
+## How fast a capital flies to its way out, m/s.
+static func approach_mps() -> float:
+	return maxf(float(CapitalData.table("capital_brain").get("approach_mps", 40.0)), 1.0)
+
+
 ## Books `ship`'s way out and returns `{via, at}` (`at` the universe point its helm flies for, null for none). `pool` opens its
-## own point; `on_through(ship)` runs once it is through.
-static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool, on_through: Callable) -> Dictionary:
+## own point; `on_through(ship)` runs once it is through; `leave`'s fighters follow it from the mouth.
+static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool, on_through: Callable,
+		leave: CarrierLeave = null) -> Dictionary:
 	var none: Dictionary = {"via": VIA_NONE, "at": null}
 	if ship == null or world == null:
 		return none
@@ -22,19 +66,32 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 	if ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now()):
 		var own: JumpVortex = ship.open_own_point(pool, JumpVortex.Direction.DEPARTURE)
 		if own != null:
-			carriers.send_through_point(ship, own, on_through)
+			send(ship, own, carriers, on_through, leave)
 			return {"via": VIA_OWN_POINT, "at": world.to_universe(_inside(own))}
 	var friendly: JumpVortex = _friendly_point(ship, world, pool, carriers)
 	if friendly != null:
-		carriers.send_through_point(ship, friendly, on_through)
+		send(ship, friendly, carriers, on_through, leave)
 		return {"via": VIA_FRIENDLY_POINT, "at": world.to_universe(_inside(friendly))}
 	var gate: Jumpgate = _nearest_gate(ship, world)
 	if gate != null:
 		# The gate's traffic control flies it in on its helm (round to the axis, bow on it, through the mouth) under its grant.
-		gate.traffic.ask_departure([ship] as Array[Node3D], on_through,
-				{"cruise_mps": float(CapitalData.table("capital_brain").get("approach_mps", 40.0))}, String(ship.name))
+		var asked: Array[WeakRef] = []  # weak: the ticket holds this call, which must not hold the ticket
+		var on_mouth: Callable = func(_body: Node3D) -> void:
+			var ticket := asked[0].get_ref() as TrafficTicket if not asked.is_empty() else null
+			if ticket != null and leave != null:
+				leave.follow_gate(gate, ticket)
+		asked.append(weakref(gate.traffic.ask_departure([ship] as Array[Node3D], on_through,
+				{"cruise_mps": approach_mps(), "on_mouth": on_mouth}, String(ship.name))))
 		return {"via": VIA_GATE, "at": world.to_universe(gate.global_position)}
 	return none
+
+
+## Sends `ship` into `point`, `leave`'s fighters after it as it crosses the mouth.
+static func send(ship: CapitalShip, point: JumpVortex, carriers: CarrierJumps, on_through: Callable, leave: CarrierLeave) -> void:
+	var on_mouth: Callable = func(_body: Node3D) -> void:
+		if leave != null:
+			leave.follow_point(point, carriers)
+	carriers.send_through_point(ship, point, on_through, {"on_mouth": on_mouth, "swallow_s": PASSAGE_S})
 
 
 # The far end of a point's funnel, World: what a ship flies for to go through it.
@@ -66,6 +123,8 @@ static func _friendly_point(ship: CapitalShip, world: WorldFrame, pool: JumpPoin
 
 static func _nearest_gate(ship: CapitalShip, world: WorldFrame) -> Jumpgate:
 	var best: Jumpgate = null
+	if not CapitalData.uses_gates(ship.type_id):
+		return null
 	for node: Node in ship.get_tree().get_nodes_in_group(Jumpgate.GROUP):
 		var gate := node as Jumpgate
 		if gate == null or not gate.is_inside_tree() or gate.vortex == null or not world.is_ancestor_of(gate):

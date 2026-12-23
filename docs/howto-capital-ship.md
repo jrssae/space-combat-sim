@@ -32,7 +32,8 @@ paths, tables and exemptions in a thin script (the Omega's `tools/refview/omega_
 6. Skin by the surface rules (section 6).
 7. Harness green, every negative control failing (section 7).
 8. Every gate, every round, from round 1 (section 8), the turrets-on-seats test among them: every turret on a seat of the
-   model's own guns, none on a marking, none doubled; and every moving part keeps all its geometry.
+   model's own guns, none on a marking, none doubled; every moving part keeps all its geometry; and guns that turn have their
+   arc, their model and their clearances (section 5, "Guns that turn").
 9. Builder stops before committing; independent review; one sheet to the maintainer (section 9).
 10. Final flicker pass on every LOD, fixed to 0 (section 10).
 11. Add the ship to free flight and fly it there (section 11).
@@ -58,7 +59,8 @@ Serpent (Q112), and the Omega's fighter count came up mid-build.
    where the model has them:** the model's own seats, measured from the reference, are the only source. Never add a turret
    the reference does not show, never put one on a marking, a name board or a plate, never draw two on one seat. When you
    do not know where a turret goes, stop and ask the maintainer with a sheet that marks the candidate seats on the
-   reference; never guess. Why: the maintainer's rules from T68 (2026-11-27 and 2026-12-03).
+   reference; never guess. Why: the maintainer's rules from T68 (2026-11-27 and 2026-12-03). A hull whose guns locked ahead
+   are to bear in an AI's hands though its turrets outweigh them asks for it with `"fights_bow_on": true` in its loadout.
 6. **Fighter complement and docking bay:** how many craft, which bays launch and recover them, and whether the bay takes
    docking (`data/capitals/ship_docks.json`).
 7. **Rough balance:** which fights in `docs/assets-capital.md` ("Balance fights (D14)") it joins, and the bar for each.
@@ -184,8 +186,8 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
   test it with `assert_far_mesh_holds` (Q145), no fixed floor.
 - **Slice an enormous hull** (below).
 - **The hull's Python test module builds the hull once** (a cached build or `setUpClass`), runs in about 5 minutes or less,
-  and has its weight in `scripts/python_shards.py`. Why: `test_ea_omega` built the hull per test and ran 19 minutes on CI;
-  it is now three files sharing `tools/procgen/tests/omega_fixture.py`.
+  and has its CI time (not a local one) in `scripts/python_shards.py`. Why: `test_ea_omega` built the hull per test, 19
+  minutes on CI; it is now three files sharing `tools/procgen/tests/omega_fixture.py`.
 
 ### Slicing an enormous hull
 
@@ -220,6 +222,25 @@ models get sliced.
   crosses the hall (z 191 to 413): the plan mixed body and authored z. A cut plan states its coordinate frame, and its sheet
   checks each cut against the interior volumes (`open_volume`, the halls) in that same frame (M10-T68).
 
+### Guns and beams locked ahead
+
+A gun or beam that faces straight ahead, aimed by the ship's helm and more than 1 m off the middle line, must have its shots cross
+at the target's range (`docs/architecture/capital-ships/weapons.md` §22.7, "Locked ahead"):
+
+1. In the hull's mounts, wrap the hardpoint: `crossing.locked_ahead(cp.Hardpoint(...))` (`tools/procgen/core/crossing.py`). It
+   takes the swing away and writes `crosses_ahead`.
+2. Build. The framework sweeps the shots against the drawn hull and writes `nearest_crossing_m`; nothing in the game names the hull.
+   A shot that touches the hull even straight ahead stops the build: move the muzzle clear.
+3. Hold it in the hull's test with `crossing_checks.check(...)`, and add the hull to `tests/integration/test_capital_crossing.gd`.
+
+A build stops when such a mount does not opt in. A gun that lays itself within a small swing (the Hyperion's 3 deg) goes in
+`crossing.EXEMPT` with its reason.
+
+### Guns that turn
+
+A pair that turns on its base or swings on a hinge is data on its mount (`rig`, `rig_up`, `arc`); no code names a hull. The steps,
+the clearances to sweep and the tests are in `docs/architecture/capital-ships/turning-guns.md`, "Add one to a hull".
+
 ## 6. Surface rules
 
 - **Fine pattern in the world detail tile** (centimetres a pixel), only macro paint in the atlas. Report the metres a texel per
@@ -233,6 +254,9 @@ models get sliced.
   Measure the weave at 300 m before and after.
 - **Mind the tile's alpha:** the shader blends by it, so an alpha of 0.5 halves every plate's depth. Why: the v5.1 plates
   were too faint (contrast 0.023 against the show still's 0.055).
+- **A line drawn as faces** (the Primus's prong grooves) breaks into dots once thinner than a pixel. Name its paint in
+  `fine_line_materials`, the axis it stands out by in `fine_line_axis`, and set the `edge_band` entry's `line_*` values: the shader fades
+  and sinks it. `line_proud_m`: over its height, under half its boxes' depth, else they turn inside out.
 - **The edge band is cut by the shader** from a baked distance field (`assets/shaders/hull_edge_band.gdshader`,
   `src/rendering/hull_edge_band_material.gd`, the style's `EDGE_BAND`; the field is `raster.band_distance`, one BC4 map a
   piece). No added geometry. Why: a sharp band in the atlas would have needed an 8 192 px map, +150 MB.
@@ -361,18 +385,15 @@ these requirements (Q123):
   docking bay, out of the traffic lanes (Q122). Check the spawn is clear of the station and the lanes.
 - **Camera:** the chase camera pulls out to the hull's size and stays clear of it; the HUD and the YOU panel show this hull.
 - **Flight:** every thruster axis answers on the hull's own spec; its slow turn is the intended feel.
-- **Guns, as a turreted civilian (Q119):** auto plus trigger. The turrets keep picking their own targets, and while the
-  trigger is held every turret that can bear on the selected target fires at it. An unarmed liner shows no charge bar.
-- **Fighter wings:** the player can launch, recall and order the hull's own wings. A liner with no wings (the Asimov, Q122)
-  skips this.
+- **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
+- **Weapons:** what is locked ahead fires on the trigger, a mode at a time (guns, beams, missiles, mines); what turns by itself fires
+  on its own (Q195). Add the hull to the tables of `test_flown_weapons`.
+- **Fighter wings:** not offered yet (Q195).
 - **Respawn and swap:** it comes back as this hull; `Change ship` swaps it in place and back.
 - `changeship <type>` and `state ship_choice` do the same from the console for a capture.
 
-**To be built (a new task, not yet planned):** as of 2026-12-03 the player cannot fly a capital at all. `FreeFlightShips`
-lists only `Ship` hulls (fighters and civilians), and capitals are `CapitalShip` bodies. The only wing control is for an
-allied capital the player has selected as a target (`src/capital/capital_orders.gd`: launch wing, recall, M10-T77); none
-exists for a capital the player flies. Until that task lands, this step reports "blocked: player-flown capitals not built"
-and the ship waits for it, or the maintainer waives the step.
+How a flown capital is built: `docs/architecture/capital-ships/flown-capital.md`. `test_flown_capital` and
+`test_free_flight_all_ships` walk the list, so a new hull is covered once it is in it.
 
 ## 12. Sound selection
 

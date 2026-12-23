@@ -209,6 +209,11 @@ impl Battery {
         Self::with(Vector3::ZERO, &muzzles[..n], interval_s * n as f64)
     }
 
+    /// Where barrel `barrel` (counted round) leaves its shot, World, with the battery in `f` at these angles.
+    pub fn muzzle_at(&self, f: &tk::Frame, azimuth: f64, elevation: f64, barrel: u32) -> Vector3 {
+        muzzle_point(f, azimuth, elevation, self.trunnion, self.muzzles[barrel as usize % self.count])
+    }
+
     /// Barrels at `muzzles` (at most `MAX_BARRELS`; none gives one at the trunnion), every one ready.
     pub fn with(trunnion: Vector3, muzzles: &[Vector3], recharge_s: f64) -> Self {
         let mut at = [Vector3::ZERO; MAX_BARRELS];
@@ -511,6 +516,30 @@ where
     })
 }
 
+/// How a battery's next barrel would fire at the shot in row `p`, the pulse meeting it where it will be after `ahead_s`: a pulse does
+/// not move on its launch tick, so a shot fired now has a tick there.
+pub fn next_shot(b: &BatteryAt<'_>, bolts: &Bolts, p: usize, ahead_s: f64) -> BatteryShot {
+    let (f, gun, mount_velocity) = (&b.frame, b.gun, b.velocity);
+    let trunnion = muzzle_point(f, b.azimuth, b.elevation, b.battery.trunnion, Vector3::ZERO);
+    let lead_from = |from: Vector3| {
+        let ahead = add(bolts.positions[p], scale(bolts.velocities[p], ahead_s as f32));
+        solve(from, mount_velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s)
+    };
+    let lead = lead_from(trunnion);
+    battery_shot(
+        f,
+        &Barrel {
+            min_elevation: b.min_elevation,
+            azimuth: b.azimuth,
+            trunnion: b.battery.trunnion,
+            muzzle: b.battery.muzzles[b.battery.next],
+        },
+        gun.muzzle_speed,
+        (lead.aim_dir, lead.t),
+        |from| Some(lead_from(from)).filter(|l| l.ok).map(|l| (l.aim_dir, l.t)),
+    )
+}
+
 /// A battery's next barrel fired at the shot in row `p`, whatever covers it already (`fire_battery` has made the choice, or
 /// the barrel is the next of a volley at the same shot): the barrel spent, `cover` and `taken` counting the pulse.
 pub fn fire_battery_at(
@@ -523,40 +552,19 @@ pub fn fire_battery_at(
     delta: f64,
     tick: i64,
 ) -> Fired {
-    let f = &b.frame;
     let gun = b.gun;
-    let mount_velocity = b.velocity;
-    let trunnion = muzzle_point(f, b.azimuth, b.elevation, b.battery.trunnion, Vector3::ZERO);
-    let lead_from = |from: Vector3, p: usize| {
-        let ahead = add(bolts.positions[p], scale(bolts.velocities[p], delta as f32));
-        solve(from, mount_velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s)
-    };
     if let Some(t) = taken.get_mut(p) {
         *t = t.saturating_add(1);
     }
+    let shot = next_shot(b, bolts, p, delta);
     let barrel = b.battery.fire(now_s);
-    let shot = battery_shot(
-        f,
-        &Barrel {
-            min_elevation: b.min_elevation,
-            azimuth: b.azimuth,
-            trunnion: b.battery.trunnion,
-            muzzle: b.battery.muzzles[barrel],
-        },
-        gun.muzzle_speed,
-        {
-            let lead = lead_from(trunnion, p);
-            (lead.aim_dir, lead.t)
-        },
-        |from| Some(lead_from(from, p)).filter(|l| l.ok).map(|l| (l.aim_dir, l.t)),
-    );
     let direction = tk::spread(shot.aim, gun.spread_rad, b.lane, tick);
     let meet_at = now_s + delta + shot.flight_s;
     cover.add(bolts.ids[p], meet_at);
     Fired {
         barrel,
         muzzle: shot.muzzle,
-        velocity: add(mount_velocity, scale(direction, gun.muzzle_speed as f32)),
+        velocity: add(b.velocity, scale(direction, gun.muzzle_speed as f32)),
         target_row: p,
         target: bolts.ids[p],
         meet_at,

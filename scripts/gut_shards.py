@@ -42,10 +42,18 @@ WEIGHTS: dict[str, float] = {
     # 1 443 s on CI).
     "integration/test_gate_line_up_hulls.gd": 461,
     "integration/test_gate_civilian_departure.gd": 533,
+    "integration/test_carrier_traffic.gd": 220,
     "integration/test_civilian_escort_waves.gd": 120,
+    "integration/test_carrier_launch.gd": 75,
+    "integration/test_carrier_leave.gd": 170,
+    "integration/test_carrier_wings.gd": 130,
+    "integration/test_flown_carrier_wings.gd": 55,
+    "integration/test_carrier_wings_threads.gd": 165,
     "integration/test_civilian_escort.gd": 57,
     # Measured on a local run.
-    "integration/test_centauri_vorchan.gd": 113,
+    "integration/test_centauri_vorchan.gd": 132,
+    "integration/test_brakiri_avioki.gd": 95,
+    "integration/test_centauri_primus.gd": 150,
     "integration/test_civilian_flee_stop_short.gd": 96,
     "integration/test_cargo_bay.gd": 202,
     "integration/test_cargo_bay_convoys.gd": 178,
@@ -63,7 +71,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_jumpgate_in_play.gd": 224,
     "unit/test_cargo_carry_clearance.gd": 216,
     "integration/test_strike_carrier.gd": 90,
-    "integration/test_strike_carrier_flight.gd": 124,
+    "integration/test_strike_carrier_flight.gd": 215,
     "integration/test_launch_bay.gd": 70,
     "integration/test_launch_bay_wings.gd": 132,
     "integration/test_freighter_cargo.gd": 187,
@@ -78,6 +86,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_station_run.gd": 100,
     "integration/test_vortex_keep_out.gd": 99,
     "integration/test_ship_dock.gd": 97,
+    "integration/test_capital_gun_pair_threads.gd": 33,  # as measured on oscar
     "integration/test_bench.gd": 30,
     "integration/test_bench_battle.gd": 45,
     "integration/test_bench_arrivals.gd": 21,
@@ -96,7 +105,6 @@ WEIGHTS: dict[str, float] = {
     "integration/test_capital_ship.gd": 61,
     "integration/test_mine_flight_threads.gd": 61,
     "integration/test_flight_fight.gd": 60,
-    "integration/test_carrier_launch.gd": 55,
     "integration/test_ai_evade.gd": 54,
     "integration/test_station_grid.gd": 54,
     "integration/test_mission_skip.gd": 51,
@@ -146,8 +154,9 @@ WEIGHTS: dict[str, float] = {
     "integration/test_rocks_and_mines.gd": 24,
     "integration/test_frame_return.gd": 23,
     "integration/test_capital_far_fire_threads.gd": 22,
-    "integration/test_free_flight_all_ships.gd": 22,
+    "integration/test_free_flight_all_ships.gd": 60,
     "integration/test_mine_field_threads.gd": 21,
+    "integration/test_capital_gun_pairs.gd": 20,  # as measured on oscar
     "integration/test_blast_landing_parity.gd": 19,
     "integration/test_capital_far_fleet.gd": 19,
     "integration/test_centauri_minbari_craft.gd": 19,
@@ -156,6 +165,12 @@ WEIGHTS: dict[str, float] = {
     "integration/test_capital_far_fire.gd": 18,
     "integration/test_ship_showcase.gd": 18,
     "integration/test_turret_line_of_fire.gd": 18,
+    "integration/test_capital_crossing.gd": 50,  # as measured on oscar
+    "integration/test_flown_capital.gd": 45,  # as measured on oscar
+    "integration/test_flown_weapons.gd": 45,  # as measured on oscar
+    "integration/test_flown_gate.gd": 75,  # as measured on oscar
+    "integration/test_nova_handling.gd": 17,
+    "integration/test_warship_turns.gd": 60,
     "integration/test_civilian_flee_station.gd": 17,
     "integration/test_collision_layers.gd": 17,
     "integration/test_frame_carry.gd": 17,
@@ -230,7 +245,7 @@ WEIGHTS: dict[str, float] = {
     "unit/test_row_commands.gd": 6,
     "integration/test_ally_pool.gd": 5,
     "integration/test_ram_scale.gd": 5,
-    "integration/test_wing_hull_rule.gd": 5,
+    "integration/test_wing_hull_rule.gd": 20,
     "integration/test_wing_replenish.gd": 5,
     "unit/test_bench_layout.gd": 5,
     "unit/test_bolt_rows.gd": 3,

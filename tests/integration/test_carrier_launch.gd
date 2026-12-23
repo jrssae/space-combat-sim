@@ -231,6 +231,11 @@ func test_a_threat_launches_the_first_wing_losses_the_second_and_calm_brings_the
 	await _fly(5.0, func() -> bool: return h.wings_out > 0)
 	assert_eq(h.threat_fighters, 1, "its brain saw the raider within 15 km")
 	assert_eq(h.wings_out, 1, "and the first wing launched")
+	var rams: PackedStringArray = []
+	RamResolver.current().ram_resolved.connect(func(info: HitInfo) -> void:
+		var other := instance_from_id(info.shooter_id) as Node
+		if other == nova or not JumpCapability.is_destroyed(other):  # a wreck of the three below may still drift there
+			rams.append("%s <- %s" % [HitResolver.name_of(info.target_id), HitResolver.name_of(info.shooter_id)]))
 	var states: Dictionary = {}
 	await _fly(80.0, func() -> bool:
 		states[main.world.get_node(^"CapitalBrains").brain_state(nova).get("state", &"")] = true
@@ -246,8 +251,9 @@ func test_a_threat_launches_the_first_wing_losses_the_second_and_calm_brings_the
 	assert_eq(h.wing_losses, 3)
 	assert_eq(h.wings_out, 2, "a quarter of the first wing lost: the second goes (Q73)")
 	main.ships.release(raider)
-	await _fly(150.0, func() -> bool: return h.out_count() == 0 and h.held_ships().is_empty() and not h.is_launching())
-	assert_true(h.recoveries > 0, "the fight over, they came home (%d recovered)" % h.recoveries)
+	await _fly(260.0, func() -> bool: return h.out_count() == 0 and h.held_ships().is_empty() and not h.is_launching())
+	assert_eq(h.recoveries, h.sent - 3, "the fight over, every one that lived came home")
+	assert_eq(rams, PackedStringArray(), "and none rammed another or the ship")
 	assert_gt(h.lift_of("bay_fore").trips_down, 0, "down the lift")
 
 
@@ -293,7 +299,7 @@ func test_two_craft_called_to_one_lane_go_in_one_after_the_other() -> void:
 	assert_eq(h.launch(&"starfury_ally", 2), 2)
 	assert_eq(h.traffic.tickets.size(), 1, "the order is one ticket with the hangar's traffic control (Q142)")
 	assert_string_contains("\n".join(DebugConsole.registry.execute("atc queue")[0].lines), h.traffic.label, "on the console")
-	await _fly(30.0, func() -> bool: return h.out_count() == 2 and not h.is_launching())
+	await _fly(30.0, func() -> bool: return h.out_count() == 2 and not h.is_launching() and h.held_ships().is_empty())
 	assert_eq(h.out_count(), 2)
 	assert_true(h.traffic.tickets.is_empty(), "both out: the ticket is done")
 	var lane: int = -1

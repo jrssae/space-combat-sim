@@ -215,6 +215,25 @@ func test_an_energy_mine_sent_at_a_capital_arrives_and_goes_off_on_it() -> void:
 	assert_eq(field.shot_down_count, 0, "(its interceptors were held)")
 
 
+## At the nearest it may be sent, 4 km from the mount, it is clear of its own ship long before it arrives, and hits.
+func test_an_energy_mine_at_its_shortest_range_arrives_live_and_hits() -> void:
+	var ships: Array[CapitalShip] = _cruiser_and_omega(4140.0, true)
+	var omega_hits: Array[HitInfo] = _blast_hits(ships[1].damageable)
+	var field: MineField = _launcher(ships[0])
+	var arrived: Array[bool] = []  # whether it was live, each tick it was there
+	for _i: int in 900:
+		await _ticks(1)
+		var info: Array = field.rows.info(0)
+		if not info.is_empty() and bool(info[6]):
+			arrived.append(bool(info[7]))
+		if field.total_set_off() > 0:
+			break
+	assert_gt(field.mines_laid, 0, "4 km is in reach")
+	assert_does_not_have(arrived, false, "never there and not live")
+	assert_eq(field.by_trigger, 1, "it went off on the Omega")
+	assert_gt(omega_hits.size(), 0)
+
+
 func test_the_interceptors_of_a_capital_shoot_an_energy_mine_down_in_flight() -> void:
 	var ships: Array[CapitalShip] = _cruiser_and_omega(6300.0, false)
 	var field: MineField = _launcher(ships[0])
@@ -269,6 +288,46 @@ func test_a_guided_layer_drops_mines_astern_while_a_hostile_is_on_its_tail_and_s
 	var before: int = field.mines_laid
 	await _ticks(60)
 	assert_eq(field.mines_laid, before, "no second drop inside its 30 s cycle")
+
+
+## An AI ship's mines too are live only once its hull has been one and a half blasts away, their time being over long before.
+func test_an_ai_ships_mines_go_live_only_clear_of_its_hull() -> void:
+	var rest: Vector3 = main.world.rest_velocity()
+	Factions.table().set_relation(LAYER_SIDE, Factions.RAIDERS, Factions.Relation.HOSTILE)
+	var cruiser: CapitalShip = CapitalShip.create(CRUISER, LAYER_SIDE, "DROPPER", rest)
+	main.world.spawn(cruiser, main.world.to_universe(_ahead(5000.0)), main.ship.global_basis)  # the player far from its mines
+	cruiser.set_course(-main.ship.global_basis.z, rest)
+	CapitalBeams.of(main.world).hold(cruiser, true)
+	CapitalGuns.of(main.world).hold(cruiser, true)
+	cruiser.damageable.invulnerable = true
+	_place(_spawn("raider", 900.0), cruiser.global_position + main.ship.global_basis.z * 2500.0)
+	var field: MineField = MineField.battle(main.world)
+	var numbers: PackedFloat64Array = MineKinds.numbers(MineKinds.GUIDED)
+	numbers[3] = 0.1  # their dormancy
+	field.rows.set_spec(MineKinds.GUIDED, numbers)
+	field.add_layer(cruiser.get_instance_id(), Vector3(0.0, 0.0, 120.0), Vector3(0.0, 0.0, 1.0), MineKinds.GUIDED, MineKinds.laying(MineKinds.GUIDED))
+	var live_at: Dictionary[int, float] = {}
+	for _i: int in 600:
+		await _ticks(1)
+		for slot: int in 4:
+			var info: Array = field.rows.info(slot)
+			if info.is_empty() or live_at.has(slot):
+				continue
+			if bool(info[7]):
+				live_at[slot] = _hull_gap(cruiser, field.to_global(info[4]))
+		if live_at.size() == 4:
+			break
+	assert_eq(live_at.size(), 4, "each in its turn")
+	for slot: int in live_at:
+		assert_between(live_at[slot], 89.0, 92.0, "mine %d went live this far from the hull" % slot)
+
+
+static func _hull_gap(ship: CapitalShip, at: Vector3) -> float:
+	var local: Vector3 = ship.global_transform.affine_inverse() * at
+	var best: float = INF
+	for shape: HitShape in ship.damageable.shapes:
+		best = minf(best, shape.nearest_point(local).distance_to(local))
+	return best
 
 
 func test_the_radar_shows_an_enemys_mine_only_inside_a_kilometre_and_its_own_always() -> void:

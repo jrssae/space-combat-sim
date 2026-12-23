@@ -17,6 +17,9 @@ var range_m: float = INF
 var reach: Callable = Callable()
 ## Whether it is offered now, its reach aside (the jump's state): `func() -> bool`. Unset = whenever the target is selected.
 var offered: Callable = Callable()
+## Why this ship can never run it here (a gate it does not fit), said by the HUD in place of the offer: `func() -> String`, "" when
+## it can. Unset = it can.
+var ruled_out: Callable = Callable()
 ## Runs it: `func() -> String`, "" or why it could not. Unset = a placeholder.
 var action: Callable = Callable()
 ## How long X is held to run it, s; 0 = the settings' hold (`interact_hold_s`), as every interaction uses today.
@@ -35,6 +38,11 @@ func _init(p_kind: StringName = &"", p_label: String = "", p_action: Callable = 
 ## Whether the hold may run it now.
 func is_offered() -> bool:
 	return not offered.is_valid() or bool(offered.call())
+
+
+## Why this ship can never run it here, "" when it can.
+func ruled_out_why() -> String:
+	return String(ruled_out.call()) if ruled_out.is_valid() else ""
 
 
 ## How close the ship must be now, m.

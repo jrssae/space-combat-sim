@@ -1,0 +1,92 @@
+# A capital the player flies
+
+Part of [Factions and capital ships](../capital-ships.md).
+
+### §22.18 The pilot's seat in a capital (T168, Q195)
+
+Free flight offers every finished capital (`FreeFlightShips.SHIPS`); the capital test cruiser stays out.
+
+```
+src/capital/flown_capital.gd      FlownCapital, a Ship with no hull of its own that rides a real CapitalShip
+src/capital/capital_flight.gd     flies a piloted capital on its pilot's command in place of its helm's
+src/capital/flown_weapons.gd      FlownWeapons: which mount fires in which mode of the trigger
+native/src/on_trigger.rs          a mount's place on the trigger, for the guns, the beams and the mine layers; the pilot's FireOrder
+src/capital/own_ship_orders.gd    OwnShipOrders (Main's child): "Your ship" in the comms menu, `shipcmd`, `own_ship`
+src/capital/capital_page.gd       CapitalPage, the rings of orders for the ship they are given
+src/capital/turret_orders.gd      TurretOrders: the order each ship's turrets are under
+src/capital/capital_status.gd     CapitalStatus: the HUD's rows for the ship flown
+src/game/game_services.gd         build_player builds the seat for a capital's type
+```
+
+- **The seat.** Everything that holds the player's ship is typed on `Ship` (input, camera, HUD, docking, change of ship), so the
+  player sits in a `Ship` that is frozen, has no shape and no layer, and copies the capital's pose and velocities first thing every
+  tick. The capital beside it in the World is the body the game fights: flight step, sections, turrets, damage, break-up. What asks
+  about the *body* (a radar's own ship, the wireframe, who fired a shot, what an AI hunts) uses `Ship.flown_body()`: the capital,
+  or the ship itself for any other hull.
+- **Flight.** `CapitalFlight` asks the seat for `flight_command_now` and runs the capital's own thrusters on it through the same
+  native step, flight assist and all. `set_course` holds its brain: it never steers, withdraws or jumps, and only names targets
+  for the weapons that aim themselves.
+- **Moving it.** `reset_to` puts the capital at a pose at rest; a velocity written to the seat is handed to the capital on the next
+  tick; a velocity rebase reaches both (`frame_boost`).
+- **Weak retros.** A hull with no real retros has a tenth of its mains' push as maneuvering thrust (`pod_retro_thrust`). Below
+  `CapitalPropulsion.RETRO_BRAKE_SHARE` it is *weak*: an AI's helm turns round to brake just when it did without,
+  and the retros push only while it does (`weak_retros` in `native/src/capital_helm.rs`). The pilot has them at any time.
+- **Weapons.** `FlownWeapons` (`src/capital/flown_weapons.gd`) sorts the hull's mounts into modes of one trigger, and the weapon
+  button cycles the modes the hull has: **guns** that cannot swing past `LOCKED_SWING_DEG`, **beams** whose emitter faces the bow,
+  **missiles** and torpedoes, **mines**. Every other mount picks its targets and fires by itself. When the ship joins, each trigger
+  mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
+  them the trigger and the selected target every tick (`pull_trigger`). `native/src/on_trigger.rs` is the shared state, with the
+  guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before. Shots locked ahead cross at the
+  selected target's range (`crossing_kernels`), or fly parallel with none or with one astern. A launcher on
+  the trigger has no arc and no range (`capital_gun_kernels/launchers.rs`, `launch_piloted`): its round leaves clear of its own hull,
+  comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
+  keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
+  `flown_weapons`.
+- **Its orders** (Q207). The comms menu opens on "Your ship" with one entry per system the hull has (`CapitalPage.systems`; wings and
+  the jump point join there), and the selected station or ally as the last. An entry's payload names its ship, so an ally or a
+  fleet can use the same rings. No button of its own: Y and G stay free for a fleet menu.
+- **Turret orders** (`TurretOrders`) go to every gun and beam that fires by itself, as one group, the Omega's aft beams
+  included (Q204); a hull with none shows no TURRETS. Interceptors and what is on the trigger never take them.
+  - *On my target* follows the selected hostile and the part picked on it, live, through the ship's brain as an ally's attack order does
+    (`capital_set_orders`). `FireOrder.on_target` makes every weapon it bears on leave its own target for it: a ready beam at once, an anti-fighter
+    gun a warship only while no fighter is in its reach; `on_part` has the light guns aim at the picked part too. What it
+    does not bear on, and everything while no hostile is selected, picks its own.
+  - *Cease fire* is `FireOrder.cease` in the gun, beam and far-fire kernels: targets are still picked and followed, no shot begins, a burst already begun
+    finishes, a beam goes off at once and recharges.
+  - *At will* is no order. The kernels' default `FireOrder` changes nothing, so an AI's ship runs as before.
+  - An order lasts through a gate jump and ends with another, a respawn (`Main.respawn`) or a change of ship.
+  - Console: `shipcmd turrets target|cease|will`, provider `own_ship`.
+- **Mines** ([weapons.md](weapons.md) §22.9 "Safe mines"). MINES, on a hull that lays some, is one press: it makes every mine the ship
+  laid safe, or live when all of them are safe, and says which and how many; with none laid it decides for those to come. A respawn or a
+  change of ship leaves the mines as they are. Console: `shipcmd mines safe|live`, `own_ship.mines`.
+- **On the HUD** (`CapitalStatus`), in the wing roster's place at the top left: TURRETS with a bar of what still works, the order, and how many of
+  those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING); INTERCEPTORS with its bar and ON;
+  MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe.
+  Amber: a cease fire, an order on a target with no hostile selected, safe mines. Red and DOWN: none works. A hull has a row only for what it has, and
+  a fighter none. The counts are the native rows' own (`standing` in `capital_gun_rows.rs` and `beam_rows.rs`), read every
+  `OwnShipOrders.STATUS_EVERY_S` and at once after an order. A new system adds one more `{label, share, bar, state, state_color, down}` to
+  `CapitalStatus.rows`; `test_hud_text_overlap` holds the room for four wings and the jump point too. A line under the status line
+  confirms each order for `NOTICE_S`. Console: `shipcmd status`, `own_ship.status`.
+- **Where it starts.** Off Babylon 5's docking sphere, nose on the bay, as every hull too big for the bay (Q122), farther out by its
+  own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in
+  something solid (`FlownCapital.has_room`): then it starts there too.
+- **Third person only.** `Ship.has_cockpit()` is false, so the camera button does nothing and the chase camera takes the hull's own
+  `chase_anchor`. A fighter's view comes back with a fighter.
+- **Loss.** Its damage is the capital's (`Combatant.damageable`). Disabled, it blows up at once: nobody is left to fly a hulk.
+  `CapitalShip` draws its own break-up; the respawn brings the same hull back whole.
+- **Jumping through a gate** (Q204). The gate's prompt, abort, skip and shots are every ship's (`JumpgateHost`), acting on
+  `flown_body()`; while away the capital is parked as the low-attention tier parks one (`Ship.set_away`), damage and turrets kept.
+  - *Does it fit?* `GateFit` (`src/props/gate_fit.gd`) measures the hull's cross-section, turning sections swept round, about its
+    middle, against the mouth's ellipse less `MARGIN_M`; `"uses_gates": false` in `data/capitals/loadouts.json` rules gates out
+    whatever the size. A hull refused by either is offered no jump, and the HUD says why while the gate is targeted
+    (`TargetInteraction.ruled_out`, `JumpgateHost.hull_refusal`, `jump_refusal`).
+  - *The way in* is `GateHullRun` (`src/props/gate_hull_run.gd`), since `GateAutopilot` counts on a fighter's thrust: the hull comes to
+    rest on the axis first (its middle, not its origin), turning its mains onto the way only when that is quicker than sliding, and then
+    runs in on its mains without stopping, so the vortex opens for it on time. If it still passes with no vortex open, the jump ends there.
+  - *The takes* that ride with the ship stand off by its size (`GateShotPool.player_scale`), and film the run-in's last
+    `HULL_SHOTS_S`. Control comes back once the stern is clear.
+- **Its fighters** wait aboard for orders and fly as wings ([A carrier's wings](carrier-wings.md)): the hangar launches and recalls
+  nothing by itself, but a badly hurt fighter comes home. By console for now (`hangar order`).
+- **Not offered:** the fighters of a hull that carries them on cradles (it has none aboard), docking, opening its own jump point.
+- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_own_ship_status`, `test_own_ship_mines`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+  `capital_helm::tests`.

@@ -9,7 +9,7 @@ const TYPE: StringName = &"ea_nova"
 const SPEED_UP: float = 4.0
 const RANGE_M: float = 1000.0
 const RENEGADES: StringName = &"renegades"
-const HANGAR_Z: float = 690.0  # the hangar block's flank, authored metres aft of the boom's tip
+const HANGAR_Z: float = 629.0  # the hangar block's flank, authored metres aft of the boom's tip
 
 var main: Main
 var _rate_backup: int = 60
@@ -90,7 +90,7 @@ func _letters(cap: CapitalShip, faction_marks: bool = false) -> Array[HullMarkNo
 # The painted marks on `cap`'s hull whose node names hold `part` (every one for an empty `part`).
 func _marks(cap: CapitalShip, part: String) -> Array[HullMarkNode]:
 	var out: Array[HullMarkNode] = []
-	for node: Node in cap.hull_piece.get_children():
+	for node: Node in cap.hull_piece.find_children("*", "", true, false):  # the hull's render sections hold them
 		if node is HullMarkNode and (part.is_empty() or String(node.name).contains(part)):
 			out.append(node)
 	return out
@@ -125,7 +125,7 @@ func test_it_spawns_named_and_two_novas_wear_their_own_letters() -> void:
 	assert_eq(first.spec.propulsion, CapitalPropulsion.REACTION)
 	assert_eq(CapitalPropulsion.main_count(first.layout), 4, "four nacelles")
 	assert_true(first.surfaces_held())
-	assert_eq(first.rotors.size(), 0, "no rotating section")
+	assert_eq(first.rotors.size(), first.gun_pairs.size(), "no rotating section: only its turning gun pairs move")
 	var spawned_again: ConsoleResult = DebugConsole.registry.execute_tokens(["capital", "spawn", String(TYPE), "9000"])
 	assert_true(spawned_again.ok)
 	var second: CapitalShip = flight.ships()[-1]
@@ -169,6 +169,21 @@ func test_the_red_x_marks_show_on_a_renegade_nova_only() -> void:
 		shown[faction] = xs
 	assert_eq(shown.get(Factions.EARTH_ALLIANCE), 0, "a loyal Nova wears no X")
 	assert_eq(shown.get(RENEGADES), 3, "a renegade one wears three: each vertical plate and the roof")
+
+
+func test_its_mast_and_aerial_tips_are_lit_and_go_out_with_a_disabled_ship() -> void:
+	var cap: CapitalShip = _spawn_broadside(RENEGADES)
+	if cap == null:
+		return
+	assert_not_null(cap.tip_lights)
+	if cap.tip_lights == null:
+		return
+	assert_eq(cap.tip_lights.places.size(), 13, "four masts, the boom, four aerials and the launch bay's four probes")
+	assert_eq(cap.tip_lights.get_parent(), cap, "on the ship, not on the hull that gives way to its far mesh")
+	assert_gt(cap.tip_lights.drawn(0).r, 0.5, "lit")
+	assert_true(cap.scuttle())
+	await _fly(cap.hulk_stages.lights_fade_s + 0.6, func() -> bool: return not cap.hulk_stages.lights_fading())
+	assert_eq(cap.tip_lights.drawn(0).r, 0.0, "out with its other lights")
 
 
 func test_it_flies_on_its_mains_and_brakes_on_its_retros() -> void:

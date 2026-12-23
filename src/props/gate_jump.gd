@@ -88,10 +88,19 @@ var black_level: float = 0.0
 
 ## Gate-local z of the mouth (CLEARING measures from it).
 var arrival_z: float = 0.0
-## This jump's line-up limit, s (`start`).
+## This jump's line-up limit, s (`start`), and its run-in's.
 var line_up_timeout_s: float = LINE_UP_TIMEOUT_S
+var run_in_timeout_s: float = RUN_IN_TIMEOUT_S
+## Clear of the arrival this far in front of the mouth, or this long after leaving it: set for the ship's size (`set_hull`).
+var clear_m: float = CLEAR_M
+var clear_s: float = CLEAR_S
 ## Set by the host before each step: following wingmen are still on their way through (the `HOLD` waits while it is true).
 var hold_wanted: bool = false
+## A capital's jump (`set_hull`) runs in once the host says it has settled on the axis, set before each step, and ends if the
+## host says it went past the plane with no vortex to take it: it cannot stop short of one that is not open.
+var for_hull: bool = false
+var hull_settled: bool = false
+var went_past: bool = false
 
 var _out_s: float = 0.0  # seconds since the ship left the mouth, while clearing
 
@@ -107,6 +116,17 @@ func is_active() -> bool:
 ## The line-up's limit for a ship asking at `speed_mps` that brakes at `decel_mps2`.
 static func line_up_timeout_for(speed_mps: float, decel_mps2: float) -> float:
 	return LINE_UP_TIMEOUT_S + LINE_UP_PER_SPEED * absf(speed_mps) / maxf(decel_mps2, 0.1)
+
+
+## Fits the jump to a hull that reaches `half_length_m` past a fighter's each way and takes `turn_s` more than one to come about:
+## its stern must be as far out as a fighter is before control returns, and it lines up and runs in more slowly. 0, 0: a fighter.
+func set_hull(half_length_m: float, turn_s: float) -> void:
+	for_hull = half_length_m > 0.0
+	hull_settled = false
+	went_past = false
+	clear_m = CLEAR_M + maxf(half_length_m, 0.0)
+	clear_s = CLEAR_S * clear_m / CLEAR_M
+	run_in_timeout_s = RUN_IN_TIMEOUT_S + maxf(turn_s, 0.0)
 
 
 ## Starts a jump, its line-up given `p_line_up_timeout_s`. Nothing when one is under way.
@@ -137,8 +157,7 @@ func step(dt: float, local: Vector3, departure: Vector3, alive: bool, went_throu
 		State.LINE_UP:
 			if went_through:
 				return _abort("went through before lining up")
-			if local.distance_to(departure) <= LINE_UP_DONE_M and closing_mps >= -LINE_UP_RECEDE_MAX_MPS \
-					and closing_mps <= RUN_IN_ENTRY_MAX_MPS:
+			if hull_settled if for_hull else _at_departure(local, departure, closing_mps):
 				_enter(State.RUN_IN)
 				out.append(EV_RUN_IN)
 			elif state_s > line_up_timeout_s:
@@ -152,8 +171,10 @@ func step(dt: float, local: Vector3, departure: Vector3, alive: bool, went_throu
 			elif went_through:
 				_enter(State.FLASH)
 				out.append(EV_THROUGH)
-			elif state_s > RUN_IN_TIMEOUT_S:
-				return _abort("did not reach the vortex in %.0f s" % RUN_IN_TIMEOUT_S)
+			elif for_hull and went_past:
+				return _abort("passed the gate before its vortex opened")
+			elif state_s > run_in_timeout_s:
+				return _abort("did not reach the vortex in %.0f s" % run_in_timeout_s)
 		State.FLASH:
 			if state_s >= RING_HOLD_S + FADE_OUT_S:
 				_enter(State.AWAY)
@@ -173,7 +194,7 @@ func step(dt: float, local: Vector3, departure: Vector3, alive: bool, went_throu
 				return _abort("the arrival did not open in %.0f s" % ARRIVING_TIMEOUT_S)
 		State.CLEARING:
 			_out_s = _out_s + dt if local.z < arrival_z else 0.0
-			if local.z <= arrival_z - CLEAR_M or _out_s >= CLEAR_S or state_s >= CLEARING_TIMEOUT_S:
+			if local.z <= arrival_z - clear_m or _out_s >= clear_s or state_s >= CLEARING_TIMEOUT_S:
 				_enter(State.IDLE)
 				completed += 1
 				out.append(EV_DONE)
@@ -181,10 +202,15 @@ func step(dt: float, local: Vector3, departure: Vector3, alive: bool, went_throu
 	return out
 
 
-## From the ship coming out of the arrival's ring until control returns, s: the burst to the mouth, then on to `CLEAR_M` in front
-## of it at `speed_mps`, or `CLEAR_S`, whichever is first.
-static func way_out_s(speed_mps: float) -> float:
-	return BURST_OUT_S + minf(CLEAR_S, CLEAR_M / maxf(speed_mps, 1.0))
+static func _at_departure(local: Vector3, departure: Vector3, closing_mps: float) -> bool:
+	return local.distance_to(departure) <= LINE_UP_DONE_M and closing_mps >= -LINE_UP_RECEDE_MAX_MPS \
+			and closing_mps <= RUN_IN_ENTRY_MAX_MPS
+
+
+## From the ship coming out of the arrival's ring until control returns, s: the burst to the mouth, then on to `p_clear_m` in
+## front of it at `speed_mps`, or `p_clear_s`, whichever is first.
+static func way_out_s(speed_mps: float, p_clear_m: float = CLEAR_M, p_clear_s: float = CLEAR_S) -> float:
+	return BURST_OUT_S + minf(p_clear_s, p_clear_m / maxf(speed_mps, 1.0))
 
 
 ## Ends a jump under way now (the console, a scene change). Returns the abort event, or nothing when none runs.

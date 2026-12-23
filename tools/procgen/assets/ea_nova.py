@@ -1,52 +1,54 @@
-"""``ea_nova``: the Earth Alliance Nova-class dreadnought (M10-T23) on the capital framework (``core/capital.py``), in the
-Omega's parts and look (``assets/ea_omega.py``; docs/assets-capital.md, "`ea_omega`"). 1 502.1 m long, a capital by its
-budget class.
+"""``ea_nova`` (1 455 m): the Earth Alliance Nova-class dreadnought, on the capital framework (``core/capital.py``;
+docs/assets-capital/ships/ea_nova.md), and the three gun pairs that turn on it, ``ea_nova_swivel_pair``, ``ea_nova_interceptor_pair``
+and ``ea_nova_hangar_pair``.
 
-The structure is ``parts/ea_nova.py`` (measured off the reference model); this file stands the weapons, bays and lights on
-it and names the damage sections. The loadout is ``data/capitals/loadouts.json``, ``ea_nova`` (M10-T03, Q53): each mount's
-``weapon`` names the weapon that stands on it and each bay's ``craft`` and ``capacity`` what it launches.
+The hull is ``parts/ea_nova_hull.py``: an older fan model's own faces (under Git LFS in ``assets/source/ea_nova``), its round parts with
+more sides, with its sections, collision, launch bay and engines laid out on the measured shells. The model has no guns:
+``parts/ea_nova_guns.py`` stands a pair of single-barrel guns on each of its eighteen empty gun places. The loadout is
+``data/capitals/loadouts.json``, ``ea_nova``: each mount's ``weapon`` names what stands on it.
 
-* 18 twin gun pods (``parts/ea_nova_guns.py``, the reference with guns, M10-T67): one beside the command block and one on
-  the flank wing's tip each side, one on each flank of the hangar block, and four on each ring lug's outriggers (the aft
-  lug's facing the stern). No beams and no separate interceptors (Q71): 14 are fixed pulse cannons, the middle lug's 4
-  interceptors on swivel rings;
-* 1 launch bay facing the bow from the bridge tube's front, above the retro thrusters (the Omega's lit bay; the maintainer,
-  2026-11-21), in the bow section: all 24 Starfuries.
+* 8 fixed pairs facing the bow (the armour, the flank wings, the fore brackets), part of the hull;
+* 2 hangar pairs and 4 aft pairs of swivelling pulse cannons and 4 mid pairs of interceptors, whose turning parts are models of their
+  own: the mount's ``rig`` names the model and its ``arc`` says how far it turns;
+* 1 launch bay facing the bow from the bridge tube's front, above the retro thrusters, for all 24 Starfuries.
 
-Its paint and lamps (M10-T67, ``parts/ea_nova_marks.py``): the name, the emblem and their floods on each vertical plate, red
-beacons at the masts' and the boom's tips, and a darker band round the big plates' edges.
+The marks and lamps are ``parts/ea_nova_marks.py``'s. The Nova uses jump gates: it has no jump point of its own.
 
-Sections: bow (the armour, aerials and launch bay), bridge, fuel (the tankage), the fore spine, the hangar block, the mid spine, the aft
-spine (the jump engine's place), the reactor (the engine housing) and an engine pair each side.
+Sections: bow (the armour, boom and keel), bridge, fuel (the tankage and retro thrusters), the fore spine, the hangar block, the mid
+spine, the aft spine, the reactor (the engine housing) and an engine pair each side.
 
-Options: ``look`` (``styles/ea_capital.LOOKS``), and ``spacing``, ``atlas_px``, ``detail_px`` (``core/capital.build``).
+Options: ``lightness`` (``styles/ea_nova.LIGHTNESS``), and ``spacing``, ``atlas_px``, ``detail_px`` (``core/capital.build``).
 """
 
 from __future__ import annotations
 
-import dataclasses
 import functools
+from pathlib import Path
 
 from ..core import capital as cap
 from ..core import collision as col
+from ..core.chunks import ChunkCut
+from ..core.civilian import DETAIL_LEVELS, texel_of
 from ..core.context import AssetOutputs, BuildContext
+from ..core.geometry import Mesh
+from ..core.manifest import build_manifest, write_manifest
+from ..core.obj import write_obj
+from ..core.textured_mesh import TexturedPart, import_sidecar, phase_steps, write_textured_mesh
 from ..parts import capital as cp
-from ..parts import capital_fittings as fittings
-from ..parts.capital_flush import set_back_flush_parts
-from ..parts import capital_solids as cs
-from ..parts import ea_nova as nv
-from ..parts import ea_nova_guns
+from ..parts import ea_nova_guns as guns
+from ..parts import ea_nova_hull as hull
 from ..parts import ea_nova_marks as marks
-from ..styles import Style
-from ..styles.ea_capital import DEFAULT_LOOK, ea_capital
-from .ea_omega import RUNNING_RED
+from ..parts import ea_nova_source as source
+from ..parts import grid_turret_kit as kit
+from ..styles.ea_nova import COAT, DEFAULT_LIGHTNESS, ea_nova, engine_light, pair_style, retro_lamp, trim_paints
 
 ASSET_ID = "ea_nova"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SHIP_CLASS = "capital"
-LENGTH_M = nv.LENGTH_M
+LENGTH_M = hull.LENGTH_M
 ATLAS_PX = 4096
-FINISH = "soft"
+PAIR_PIECE = "pair"  # the collision piece of a turning pair's model: what its mount's body is made of in the game
+FINE_MAPS = ("albedo", "emissive")  # the maps imported with the better compression, twice the size
 
 # Blast energies (docs/assets-capital.md, "Sections, mounts and blasts": 5e6 J a point of D0; a capital's rows).
 BLAST_J = {"fuel": 5.0e6 * 1200.0, "reactor": 5.0e6 * 4500.0}
@@ -61,101 +63,100 @@ SECTIONS = (
     cap.Section("reactor", "reactor", 0.17, BLAST_J["reactor"]),
     cap.Section("engine_r", "engine", 0.10),  # and its port twin, engine_l
 )
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX),)
-# The capital standard of 64 shapes a section, no joined hull standing out of its parts by more than the coverage check's reach
-# (M10-T67): the gun pods' masts and fins are thin, so the cheapest join would be with a twin across the girder.
+# The hull's render sections, so the far end of a 1.4 km hull draws coarse and what is out of view is culled: cut behind the armour and
+# the flank wings, at the hangar block's back and where the spine meets the housing; never through the bay or a mark.
+HULL_SLICES = ("bow", "fore", "midship", "stern")
+HULL_SLICE_Z = (392.0, 717.6, 1067.2)
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z),)
 COLLISION = col.Budget(max_shapes=64, max_excess_m=2.5)
-
-UP, DOWN, RIGHT = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0)
-FLANK_FROM_Z = 373.0  # the fore spine's waist and shelves start behind the open bow (the reference's)
-MID_END_Z = 903.0  # where the mid spine (the first aft bay's gun deck) gives way to the aft spine
-
-
-def weapon_modules(s: Style) -> list[cp.Module]:
-    """Every weapon mount in its place and section: the gun pods, the only weapons the Nova carries (Q71)."""
-    return ea_nova_guns.guns(s)
-
-
-def light_modules() -> list[cp.Module]:
-    """The running lights: red to port and green to starboard on the armour, white on the roof, the show's red-orange
-    beacons under the keel and at the stern."""
-    lamp = fittings.lamp
-    return [
-        lamp("light_starboard", "starboard", (0.05, 1.0, 0.1), 400.0, 4.0).mounted((nv.PLATE_X, 50.0, 360.0), RIGHT).in_section("bow").on_side(cp.LONE),
-        lamp("light_port", "port", (1.0, 0.05, 0.03), 400.0, 4.0).mounted((-nv.PLATE_X, 50.0, 360.0), (-1.0, 0.0, 0.0)).in_section("bow").on_side(cp.LONE),
-        lamp("light_top", "top", (1.0, 1.0, 1.0), 400.0, 4.0).mounted((0.0, nv.ROOF_TOP_Y, 290.0), UP).in_section("bridge"),
-        lamp("light_keel", "beacon", RUNNING_RED, 600.0, 4.0).mounted((0.0, -171.0, 240.0), DOWN).in_section("bow"),
-        lamp("light_stern", "beacon", RUNNING_RED, 600.0, 4.0).mounted((0.0, 106.0, 1290.0), UP).in_section("reactor"),
-    ]
-
-
-def style(look: str = DEFAULT_LOOK) -> cap.CapitalStyle:
-    """The fleet's look in the soft finish (Q64): the Hyperion's skin in the Omega's colours, the bay lined in grey metal."""
-    return ea_capital(look, finish=FINISH)
-
-
-def modules(look: str = DEFAULT_LOOK) -> list[cp.Module]:
-    """Every module in its place and section (centre modules and the starboard one of each pair), no two sharing a face."""
-    return list(_modules(look))
+COVER_TOLERANCE_M, COVER_REACH_M = 1.5, 9.0  # within the reach: the brackets' windows, the bridge decks' open fronts and the 12 m deep engine throats
+BRIDGE = (0.5, 36.0, 188.0)  # on the deck over the launch bay, looking out of the bow
 
 
 @functools.lru_cache(maxsize=4)
-def _modules(look: str) -> tuple[cp.Module, ...]:
-    s = style(look).style
-    (c0, c1), (r0, r1, r2) = nv.COLLARS_Z, nv.RINGS_Z
-    return tuple(set_back_flush_parts([_with_marks(m) for m in [
-        *nv.armour(s), *nv.command_block(s), *nv.flank_strake(s), *nv.fore_plates(s), *nv.tankage(s), *nv.aerials(s),
-        *nv.spine(s, "spine_fore", "spine_fore", (nv.SPINE_Z[0], c0[0]), shelf_x=62.0, shelf_from=FLANK_FROM_Z), *nv.ring(s, "ring_fore", "spine_fore", r0),
-        *nv.flank_fittings(s, "spine_fore", "spine_fore", waists=((FLANK_FROM_Z, 402.0),), decks=((402.0, 481.0),), strips=((456.0, 519.0),),
-                           pods=((466.8, 508.2),)),
-        nv.collar(s, "collar_fore", "spine_fore", c0),
-        *nv.spine(s, "spine_hangar", "hangar", nv.HANGAR_Z), *nv.hangar_block(s, "hangar"),
-        nv.collar(s, "collar_aft", "spine_mid", c1),
-        *nv.spine(s, "spine_mid", "spine_mid", (c1[1], MID_END_Z)), *nv.ring(s, "ring_mid", "spine_mid", r1),
-        *nv.flank_fittings(s, "spine_mid", "spine_mid", decks=((819.0, 903.0),), strips=((780.0, 843.0),), pods=((790.8, 832.2),)),
-        *nv.spine(s, "spine_aft", "spine_aft", (MID_END_Z, nv.SPINE_Z[1])), *nv.ring(s, "ring_aft", "spine_aft", r2),
-        *nv.flank_fittings(s, "spine_aft", "spine_aft", waists=((910.0, 940.0), (1038.0, nv.SPINE_Z[1])), decks=((946.0, 1031.0),),
-                           strips=((936.0, 998.0), (1045.0, 1056.0)), pods=((944.8, 967.2),)),
-        *nv.channel_fill(s), *nv.housing(s, "reactor"),
-        nv.engine(s, "engine_top_r", "engine_r", 1.0), nv.engine(s, "engine_low_r", "engine_r", -1.0), *nv.engine_frame(s, "reactor"),
-        *weapon_modules(s), *light_modules(), *marks.lamps(), *marks.brackets(s), *marks.red_fittings(), *marks.running_lights(), marks.bow_lamp(),
-    ]]))  # fmt: skip
+def _drawn(lightness: str) -> tuple[cp.Module, ...]:
+    """The modules, drawn once in a process for each lightness."""
+    s = ea_nova(lightness).style
+    return (*hull.modules(s, marks.marks_on), *guns.guns(s), *marks.lamps(), *marks.brackets(s), *marks.running_lights())
 
 
-def _with_marks(m: cp.Module) -> cp.Module:
-    """The starboard vertical plate with the name and the emblem painted on it (``parts/ea_nova_marks.py``)."""
-    if m.name != "armour_side_r":
-        return m
-    return dataclasses.replace(m, hardpoints=(*m.hardpoints, marks.name_mark(), marks.emblem_mark()))
+def modules(lightness: str = DEFAULT_LIGHTNESS) -> list[cp.Module]:
+    """Every module in its place and section (the model's own a side each, the guns' starboard ones)."""
+    return list(_drawn(lightness))
 
 
-def markings(look: str = DEFAULT_LOOK) -> tuple:
-    """What the hull's maps bake beyond the plating: the floods' pools and the plates' edge band."""
-    return (*marks.flood_pools(), *marks.edge_bands(modules(look), style(look).style.materials["hull"].albedo))
-
-
-def spec(look: str = DEFAULT_LOOK) -> cap.CapitalSpec:
+def spec(lightness: str = DEFAULT_LIGHTNESS) -> cap.CapitalSpec:
+    (glow, core), (blue, halo) = engine_light()
     return cap.CapitalSpec(
         asset_id=ASSET_ID,
         generator_version=GENERATOR_VERSION,
         ship_class=SHIP_CLASS,
-        modules=tuple(modules(look)),
+        modules=_drawn(lightness),
         sections=SECTIONS,
-        style=style(look),
-        bridge=cap.Pose((0.0, 1.5, nv.PLATE_Z[0] + 2.0)),
+        style=ea_nova(lightness),
+        bridge=cap.Pose(BRIDGE),
         pieces=PIECES,
-        jump_point=cap.JumpPoint(ahead_m=1500.0, mouth_radius_m=400.0),
         collision=COLLISION,
-        notes=("the renegades' red X marks (M10-T02) are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
-               "the floods' pools of light and the plates' darker edge band are baked into the hull's maps; the name and the Earth Alliance "
-               "emblem on each vertical plate are marks the game draws sharp (M10-T67)"),
-        markings=markings(look),
-    )
+        cover_tolerance_m=COVER_TOLERANCE_M,
+        cover_reach_m=COVER_REACH_M,
+        notes=("the renegades' red X marks are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
+               "the swivel and hangar pairs' turning parts are the models their mounts' `rig` names; the hull holds only their bases and frames"),
+        markings=(*marks.flood_pools(), *hull.markings(trim_paints(), retro_lamp(), (glow, core), (blue, halo))),
+    )  # fmt: skip
+
+
+def missing() -> str:
+    """Why the hull cannot be built here, or an empty string."""
+    return source.missing()
 
 
 def build(ctx: BuildContext) -> AssetOutputs:
-    """Generate the Nova into ``ctx.out_dir``."""
-    return cap.build(spec(str(ctx.option("look", DEFAULT_LOOK))), ctx)
+    """Generate the Nova into ``ctx.out_dir``. Its color and glow maps take the better compression: the usual one turns its dark greys
+    pink and green block by block."""
+    out = cap.build(spec(str(ctx.option("lightness", DEFAULT_LIGHTNESS))), ctx)
+    fine = {f"{ASSET_ID}_{key}{low}.png.import": key for key in FINE_MAPS for low in ("", "_low")} | {f"{ASSET_ID}_detail_albedo.png.import": "albedo"}
+    for path in out.files:
+        if path.name in fine:
+            path.write_text(import_sidecar(fine[path.name], high_quality=True), encoding="utf-8", newline="\n")
+    return out
 
 
-__all__ = ["ASSET_ID", "GENERATOR_VERSION", "LENGTH_M", "PIECES", "SECTIONS", "SHIP_CLASS", "build", "modules", "spec"]
+def _build_pair(ctx: BuildContext, rig: kit.Rig) -> AssetOutputs:
+    """Write a turning pair into ``ctx.out_dir``: the textured mesh of the whole pair, one cut per node about its own origin, the
+    fallback OBJ and the manifest with its ``turret`` entry. It wears the hull's paint and matte finish without its near tile."""
+    out_dir = Path(ctx.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    named = [(name, mesh) for n in rig.nodes for name, mesh in n.meshes]
+    whole = Mesh.concatenate([mesh for _, mesh in named])
+    files = write_obj(out_dir / f"{rig.asset_id}.obj", whole, rig.asset_id, (f"{rig.asset_id} generator v{rig.version} seed {ctx.seed}",))
+    parts = [TexturedPart(mesh, phase_steps(name, False), (), name) for name, mesh in named]
+    atlas_px = int(ctx.option("model_atlas_px", rig.atlas_px))
+    cuts = [ChunkCut(n.name, tuple(name for name, _ in n.meshes), tuple(float(v) for v in n.origin)) for n in rig.nodes]
+    paths, section = write_textured_mesh(out_dir, rig.asset_id, parts, pair_style(), atlas_px=atlas_px, texel_m=texel_of(parts, atlas_px), seed=ctx.seed, occlusion=True,
+                                         normal_scale=1, chunks=cuts, grid=False, detail_levels=DETAIL_LEVELS, high_quality_keys=("albedo",))  # fmt: skip
+    for surface in section["surfaces"]:
+        surface["coat"] = dict(COAT)
+    lo, hi = whole.bounds()
+    size = {"height": round(float(hi[1] - lo[1]), 3), "span": round(float(hi[0] - lo[0]), 3), "depth": round(float(hi[2] - lo[2]), 3)}
+    manifest = build_manifest(asset_id=rig.asset_id, generator_version=rig.version, seed=ctx.seed, aabb_min=lo, aabb_max=hi, centroid_offset=(0.0, 0.0, 0.0),
+                              files={"obj": f"{rig.asset_id}.obj", "mesh": section["file"]}, extra={"dimensions_m": size, "mesh": section, "turret": rig.entry(section),
+                                     "collision": col.section({PAIR_PIECE: guns.pair_shapes(rig.asset_id)})})  # fmt: skip
+    return AssetOutputs(rig.asset_id, out_dir, manifest, (*files, *paths, write_manifest(out_dir, manifest)), ())
+
+
+def build_swivel_pair(ctx: BuildContext) -> AssetOutputs:
+    """Generate the swivel pair's turning parts into ``ctx.out_dir``."""
+    return _build_pair(ctx, guns.swivel_rig(pair_style()))
+
+
+def build_interceptor_pair(ctx: BuildContext) -> AssetOutputs:
+    """Generate the interceptor pair's turning parts into ``ctx.out_dir``."""
+    return _build_pair(ctx, guns.swivel_rig(pair_style(), guns.INTERCEPTOR_RIG))
+
+
+def build_hangar_pair(ctx: BuildContext) -> AssetOutputs:
+    """Generate the hangar pair's turning parts into ``ctx.out_dir``."""
+    return _build_pair(ctx, guns.hangar_rig(pair_style()))
+
+
+__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "SECTIONS", "SHIP_CLASS", "build", "build_hangar_pair", "build_interceptor_pair", "build_swivel_pair", "missing", "modules", "spec"]

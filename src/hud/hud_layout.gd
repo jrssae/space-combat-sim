@@ -35,6 +35,8 @@ const CHARGE_BAR_WIDTH_SHARE: float = 40.0 / 640.0
 const ROSTER_ORIGIN: Vector2 = Vector2(48.0, 48.0)
 const ROSTER_ROW_PX: float = 24.0
 const ROSTER_BAR: Vector2 = Vector2(64.0, 8.0)
+## Where a capital's rows have what a system is doing, right of the row's start: clear of the longest label (`INTERCEPTORS`).
+const SHIP_STATE_PX: float = 234.0
 ## The interaction hold's bar across the top (M7-T27): its share of the window's width, and its top and height (at 1080 px; scaled),
 ## above the status line.
 const INTERACT_BAR_WIDTH_SHARE: float = 0.6
@@ -59,7 +61,8 @@ const ESCORT_BAR: Vector2 = Vector2(240.0, 10.0)
 
 
 ## One wingman's line in the roster: the hull bar (outline `bar_rect`, filled to `hull`, in `color`), and the callsign and tag
-## (`text`, baseline left at `text_pos`); `down` rows have an empty bar and read DOWN.
+## (`text`, baseline left at `text_pos`); `down` rows have an empty bar and read DOWN. A capital's system has what it is doing in a
+## column of its own, `state` at `state_pos`.
 class RosterRow extends RefCounted:
 	var text: String = ""
 	var text_pos: Vector2 = Vector2.ZERO
@@ -67,6 +70,9 @@ class RosterRow extends RefCounted:
 	var hull: float = 0.0
 	var color: Color = Factions.FRIENDLY_COLOR
 	var down: bool = false
+	var state: String = ""
+	var state_pos: Vector2 = Vector2.ZERO
+	var state_color: Color = LINE_COLOR
 
 
 static func compute(input: HudInput) -> HudFrame:

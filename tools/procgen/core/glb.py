@@ -72,6 +72,21 @@ class GlbPrimitive:
             raise ValueError("index out of range")
 
 
+def fine_colors(positions: np.ndarray, normals: np.ndarray, fine: np.ndarray, axis: int) -> np.ndarray:
+    """COLOR_0 for vertices of which some (``fine``) belong to fine lines drawn as faces: white, but on those an alpha of 0 and, in
+    the color, the way out of the line there along ``axis``, the one it stands out of the hull by (halved, plus a half), the same for
+    every vertex at one place. By it the hull shader sinks a line into the hull where it gets thinner than a pixel."""
+    colors = np.ones((len(positions), 4))
+    at = np.flatnonzero(fine)
+    _, place = np.unique(np.round(positions[at], 3), axis=0, return_inverse=True)
+    out = np.zeros((place.max() + 1, 3))
+    np.add.at(out, place.reshape(-1), normals[at])
+    way = np.zeros_like(out)
+    way[:, axis] = np.sign(np.where(np.abs(out[:, axis]) < 1e-3, 0.0, out[:, axis]))
+    colors[at, :3], colors[at, 3] = 0.5 + 0.5 * way[place.reshape(-1)], 0.0
+    return colors
+
+
 def _pad(data: bytes, fill: bytes) -> bytes:
     return data + fill * ((4 - len(data) % 4) % 4)
 

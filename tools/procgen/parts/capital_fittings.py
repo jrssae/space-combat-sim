@@ -22,6 +22,7 @@ from .capital import LIGHT, MARK, SKIN_FITTING, SKIN_HULL, SKIN_NONE, Hardpoint,
 from .raider_carrier import tube
 
 LIGHT_ROLES = ("port", "starboard", "top", "beacon", "flood")
+TIP = "tip"  # the role of a light drawn by the game as a point, with no lamp on the hull
 COLLAR_SIDES = 16
 
 
@@ -90,6 +91,18 @@ def lamp(name: str, role: str, colour: tuple[float, float, float], range_m: floa
     return module(name, mesh, [col.box(name, (0.0, 0.25 * size_m, 0.0), (size_m, 0.5 * size_m, size_m))], [point], skin=SKIN_NONE)
 
 
+def tip_light(name: str, tip: Sequence[float], along: Sequence[float], colour: tuple[float, float, float], radius_m: float, clear_m: float = 1.0) -> Hardpoint:
+    """A small light at the ``tip`` of a mast or an aerial pointing ``along``: a glowing point ``radius_m`` across its soft edge, drawn by the
+    game (``CapitalTipLights``) so it still reads where a lamp that size is under a pixel. It stands ``clear_m`` past the tip, so the mast
+    never covers it from the side. No geometry is made here."""
+    if radius_m <= 0.0 or clear_m < 0.0:
+        raise ValueError(f"tip light {name!r} needs a radius, and cannot stand inside its mast")
+    axis = np.asarray(along, dtype=float) / np.linalg.norm(along)
+    up = (0.0, 0.0, -1.0) if abs(axis[1]) > 0.9 else (0.0, 1.0, 0.0)
+    at = tuple(float(v) for v in np.asarray(tip, dtype=float) + clear_m * axis)
+    return Hardpoint(name, LIGHT, at, tuple(float(v) for v in axis), up, {"role": TIP, "colour": [round(float(c), 4) for c in colour], "radius_m": round(radius_m, 2)})
+
+
 def hull_mark(name: str, at: Sequence[float], normal: Sequence[float], up: Sequence[float], height_m: float,
               colour: tuple[float, float, float] = (0.84, 0.85, 0.87), text: str = "initial", only_faction: str = "", stretch: float = 1.0,
               outline: bool = False, placard: tuple[tuple[float, float, float], tuple[float, float, float]] | None = None) -> Hardpoint:
@@ -127,4 +140,4 @@ def hull_image(name: str, at: Sequence[float], normal: Sequence[float], up: Sequ
                      {"image": image, "width_m": round(width_m, 3), "height_m": round(height_m, 3), **({"glow": glow} if glow else {})})
 
 
-__all__ = ["LIGHT_ROLES", "antenna", "hull_image", "hull_mark", "lamp", "rotating_section"]
+__all__ = ["LIGHT_ROLES", "TIP", "antenna", "hull_image", "hull_mark", "lamp", "rotating_section", "tip_light"]

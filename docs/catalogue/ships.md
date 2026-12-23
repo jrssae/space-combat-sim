@@ -26,7 +26,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `raider_strike_carrier` | raiders | capital (strike_carrier) | 293.2 x 224.2 x 221.2 | 10000 | none | yes | yes (18 cradles) |
 | `capital_test_cruiser` | earth_alliance | capital (cruiser) | 300.0 x 60.0 x 45.6 | 20000 | none | yes | no |
 | `ea_omega` | earth_alliance | capital (destroyer) | 1714.3 x 272.5 x 619.6 | 30000 | none | yes | no |
-| `ea_nova` | earth_alliance | capital (dreadnought) | 1502.1 x 382.0 x 443.7 | 36000 | none | no | no |
+| `ea_nova` | earth_alliance | capital (dreadnought) | 1455.0 x 275.4 x 432.1 | 36000 | none | no | no |
 | `ea_hyperion` | earth_alliance | capital (destroyer) | 1069.2 x 254.4 x 319.5 | 17000 | none | yes | no |
 | `ea_asimov` | earth_alliance | capital (cruiser, civilian) | 599.5 x 347.4 x 347.4 | 9000 | none | no | no |
 | `ea_shuttle` | earth_alliance | civilian | 38.0 x 18.8 x 10.7 | 400 | none | no | no |
@@ -43,6 +43,8 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 7000 | none | no | no |
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 12600 | none | yes | no |
+| `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 30000 | none | yes | no |
+| `brakiri_avioki` | brakiri | capital (destroyer) | 999.9 x 696.1 x 1307.9 | 19000 | none | yes | no |
 
 ## What other code reads from each entry
 
@@ -87,3 +89,5 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `drazi_sky_serpent` | `res://assets/ships/drazi_sky_serpent.tres` | drazi_fighter | yes | - | - | pool | Sky Serpent | - | - |
 | `centauri_vorchan` | `res://assets/ships/centauri_vorchan.tres` | - | no | - | - | - | Vorchan-class warship | - | - |
 | `centauri_vorchan_ii` | `res://assets/ships/centauri_vorchan_ii.tres` | - | no | - | - | - | Vorchan II-class warship | - | - |
+| `centauri_primus` | `res://assets/ships/centauri_primus.tres` | - | no | - | - | - | Primus-class battlecruiser | - | - |
+| `brakiri_avioki` | `res://assets/ships/brakiri_avioki.tres` | - | no | - | - | - | Avioki-class cruiser | - | - |

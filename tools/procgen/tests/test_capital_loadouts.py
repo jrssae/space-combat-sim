@@ -72,6 +72,26 @@ class LoadoutTests(unittest.TestCase):
         self.assertAlmostEqual(big["hull"], 1.8 * small["hull"])
         self.assertEqual((small["jump"], big["jump"]), ("gate", "own"))
 
+    def test_a_hulls_pick_lists_name_weapons_it_carries(self) -> None:
+        for hid, hull in self.hulls.items():
+            for key in ("spread_targets", "capitals_only"):
+                for wid in hull.get(key, []):
+                    self.assertIn(wid, hull["weapons"], f"{hid}: {key}")
+        for hid in ("centauri_vorchan", "centauri_vorchan_ii"):
+            self.assertEqual(self.hulls[hid]["spread_targets"], ["centauri_light_particle"], hid)
+            self.assertEqual(self.hulls[hid]["capitals_only"], ["centauri_plasma_accelerator"], hid)
+
+    def test_two_hulls_ask_to_fight_bow_on(self) -> None:
+        asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True})
+
+    def test_the_primus_has_its_eight_turrets_and_no_beam_each_with_a_target_of_its_own(self) -> None:
+        primus = self.hulls["centauri_primus"]
+        self.assertEqual(primus["weapons"], {"centauri_ion_cannon": 4, "centauri_light_particle": 4})
+        self.assertEqual(primus["spread_targets"], list(primus["weapons"]))
+        self.assertEqual([self.weapons[wid]["role"] for wid in primus["weapons"]], ["ac", "af"], "the big capitals first, the small fighters first")
+        self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (30000, "own", {}, {}))
+
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]
         for ship in ships:
@@ -83,9 +103,9 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(h["ea_omega"]["launches"]["starfury_ally"], 32)
         self.assertEqual(h["ea_nova"]["class"], "dreadnought")
         self.assertEqual(h["ea_nova"]["launches"]["starfury_ally"], 24)
-        # Q71: no beams on the Nova; 12 fixed pulse cannons, the 4 blocked midship pods as interceptors and (M10-T14 review) the
-        # hangar block's 2 swivelling pulse cannons at three quarters of a fixed one's damage.
-        self.assertEqual(h["ea_nova"]["weapons"], {"ea_pulse_cannon_fixed": 12, "ea_pulse_cannon_swivel": 2})
+        # Q71: no beams on the Nova; the 4 blocked midship pods as interceptors. The rebuilt hull: 8 fixed pulse cannon pairs ahead
+        # and 6 turning ones (the hangar block's and the four aft), at three quarters of a fixed one's damage.
+        self.assertEqual(h["ea_nova"]["weapons"], {"ea_pulse_cannon_fixed": 8, "ea_pulse_cannon_swivel": 6})
         swivel, fixed = self.weapons["ea_pulse_cannon_swivel"], self.weapons["ea_pulse_cannon_fixed"]
         self.assertEqual(swivel["damage"], 0.75 * fixed["damage"])
         self.assertEqual({k: swivel[k] for k in ("role", "cycle_s", "barrels", "speed_mps", "range_m")},

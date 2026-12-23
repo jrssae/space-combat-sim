@@ -65,7 +65,8 @@ func snapshot() -> Dictionary:
 			s["target_name"] = ""
 	s["camera_mode"] = String(CameraRig.mode_name(camera_rig.mode))
 	if services.cannon != null:
-		s["weapon_mode"] = String(PulseCannonGate.mode_name(services.cannon.gate.mode))
+		s["weapon_mode"] = String(PulseCannonGate.mode_name(services.cannon.gate.mode)) if not ship is FlownCapital \
+				else (ship as FlownCapital).weapons.mode_name()
 	s["timescale"] = Engine.time_scale
 	s["renderer"] = String(RenderStatus.renderer())
 	s["fps"] = Engine.get_frames_per_second()
@@ -89,7 +90,22 @@ func reference_point() -> UniversePos:
 func player_armed() -> bool:
 	var combatant: Combatant = _services.combatant
 	var ship: Ship = _services.ship
+	if ship is FlownCapital:
+		return not (ship as FlownCapital).weapons.modes.is_empty()
 	return combatant != null and ship != null and (not ship.get_muzzles().is_empty() or not combatant.turrets.is_empty())
+
+
+# A flown capital's weapon mode in place of a fighter's cannon: its name, how ready it is, and where its lead is worked out from
+# (no lead for a beam, a guided round or a mine).
+func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
+	var ready: float = weapons.readiness()
+	var weapon: WeaponSpec = weapons.lead_spec()
+	input.fire_mode = weapons.mode_name()
+	input.charge_fraction = ready
+	input.guns_ready = ready >= 1.0
+	input.muzzle_position = weapons.muzzle_center()
+	input.weapon_speed_mps = weapon.aim_speed_mps() if weapon != null else 0.0
+	input.weapon_lifetime_s = weapon.aim_lifetime_s() if weapon != null else 0.0
 
 
 ## A cinematic hides the HUD and brings the letterbox in; the comms panel keeps its subtitles.
@@ -186,29 +202,34 @@ func build_hud_input() -> HudInput:
 	input.charge_fraction = cannon.charge_fraction()
 	input.armed = player_armed()
 	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
+	if ship is FlownCapital:
+		_feed_flown_weapons(input, (ship as FlownCapital).weapons)
 	input.target = ship.targeting.selected_readout()
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
 	_feed_wires(input, ship)
 	# The radar's contacts straight from the targetables: the candidate list is built only when something cycles it.
-	input.radar_contacts = RadarContacts.gather(tree, ship, ship.targeting.system.sensor_range_m)
+	input.radar_contacts = RadarContacts.gather(tree, ship.flown_body(), ship.targeting.system.sensor_range_m)
 	input.selected_id = ship.targeting.selected_id()
 	var capital_rules: CapitalMarkerRules = services.capital_rules
 	input.capital_rules = capital_rules
 	if capital_rules != null and capital_rules.enabled:
-		input.capitals = CapitalContacts.gather(tree, ship, capital_rules.max_range_m)
+		input.capitals = CapitalContacts.gather(tree, ship.flown_body(), capital_rules.max_range_m)
 	input.status_line = status_line
 	var cargo_bay: CargoBayHost = services.cargo_bay
 	if not cargo_bay.visit_line().is_empty():
 		input.status_line = cargo_bay.visit_line()  # a cargo visit's stage and the pods' time left, above the abort's prompt
 	input.roster = services.wings.hud_roster()
 	input.roster_color = Factions.FRIENDLY_COLOR
+	input.ship_rows = services.own_ship.hud_rows()
 	input.ack_line = services.wings.ack_text()
 	if not services.docking.notice_text().is_empty():
 		input.ack_line = services.docking.notice_text()  # a docking's line (Control's offer, a wingman's call) takes the same place
 	if not cargo_bay.notice_text().is_empty():
 		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
+	if not services.own_ship.notice_text().is_empty():
+		input.ack_line = services.own_ship.notice_text()  # an order to the capital's own turrets, or nothing to order
 	input.prompt_line = services.interactions.prompt_line()
-	var hazard: String = VortexHazard.warning(ship, tree)
+	var hazard: String = VortexHazard.warning(ship.flown_body(), tree)
 	if not hazard.is_empty():
 		input.ack_line = hazard  # sitting where a jump point is about to form: the loudest line
 	input.approach_cue = services.interactions.cue()
@@ -232,7 +253,7 @@ func _feed_wires(input: HudInput, ship: Ship) -> void:
 		return
 	var marker := instance_from_id(input.target.id) as Targetable if input.target != null \
 			and is_instance_id_valid(input.target.id) else null
-	wires.follow(ship, marker.get_parent() if marker != null else null, input.target_unknown)
+	wires.follow(ship.flown_body(), marker.get_parent() if marker != null else null, input.target_unknown)
 	input.own_wire = wires.own_texture()
 	input.target_wire = wires.target_texture()
 	input.target_wire_alpha = wires.target_alpha()

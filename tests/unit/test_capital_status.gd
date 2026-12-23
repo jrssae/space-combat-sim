@@ -1,0 +1,71 @@
+extends GutTest
+## The rows a capital's pilot reads on the HUD (Q207): what each says in every state, that a hull without a system has no row for
+## it, and where the layout puts them.
+
+const FULL: PackedInt64Array = [20, 20, 12, 5, 8, 8]
+
+
+func _states(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool) -> Array:
+	return CapitalStatus.rows(counted, order, has_target).map(func(r: Dictionary) -> String: return r["state"])
+
+
+func test_the_turrets_say_their_order_and_how_many_hold_a_target() -> void:
+	assert_eq(_states(FULL, TurretOrders.Order.AT_WILL, true), ["AT WILL   12 OF 20 ENGAGED", "ON"])
+	assert_eq(_states(FULL, TurretOrders.Order.MY_TARGET, true), ["ON MY TARGET   5 OF 20 BEARING", "ON"])
+	assert_eq(_states(FULL, TurretOrders.Order.MY_TARGET, false), ["ON MY TARGET   NONE: AT WILL", "ON"])
+	assert_eq(_states(FULL, TurretOrders.Order.CEASE_FIRE, true), ["CEASE FIRE", "ON"])
+
+
+func test_a_cease_fire_and_an_order_with_no_target_are_amber() -> void:
+	for case: Array in [[TurretOrders.Order.AT_WILL, false, HudLayout.LINE_COLOR], [TurretOrders.Order.MY_TARGET, true, HudLayout.LINE_COLOR],
+			[TurretOrders.Order.MY_TARGET, false, HudLayout.AMBER], [TurretOrders.Order.CEASE_FIRE, true, HudLayout.AMBER]]:
+		var rows: Array[Dictionary] = CapitalStatus.rows(FULL, case[0], case[1])
+		assert_eq(rows[0]["state_color"], case[2], "%s, target %s" % [TurretOrders.NAMES[case[0]], case[1]])
+		assert_eq(rows[1]["state_color"], HudLayout.LINE_COLOR, "the interceptors stay on")
+
+
+func test_the_bars_are_what_still_works_and_the_count_is_of_those() -> void:
+	var rows: Array[Dictionary] = CapitalStatus.rows([20, 15, 12, 5, 8, 4], TurretOrders.Order.AT_WILL, false)
+	assert_eq([rows[0]["share"], rows[1]["share"]], [0.75, 0.5])
+	assert_eq(rows[0]["state"], "AT WILL   12 OF 15 ENGAGED")
+	assert_eq([rows[0]["bar"], rows[1]["bar"]], [HudLayout.LINE_COLOR, HudLayout.AMBER], "in the hull bar's colours")
+	rows = CapitalStatus.rows([20, 0, 0, 0, 8, 0], TurretOrders.Order.CEASE_FIRE, false)
+	for row: Dictionary in rows:
+		assert_eq([row["state"], row["state_color"], row["down"]], [CapitalStatus.DOWN, HudLayout.RED, true], str(row["label"]))
+	assert_eq(CapitalStatus.line(rows[0]), "TURRETS 0%: DOWN")
+
+
+func test_a_hull_without_a_system_has_no_row_for_it() -> void:
+	var labels: Callable = func(counted: PackedInt64Array) -> Array:
+		return CapitalStatus.rows(counted, TurretOrders.Order.AT_WILL, false).map(func(r: Dictionary) -> String: return r["label"])
+	assert_eq(labels.call(FULL), ["TURRETS", "INTERCEPTORS"])
+	assert_eq(labels.call([6, 6, 0, 0, 0, 0] as PackedInt64Array), ["TURRETS"])
+	assert_eq(labels.call([0, 0, 0, 0, 4, 4] as PackedInt64Array), ["INTERCEPTORS"])
+	assert_eq(labels.call(CapitalStatus.NONE), [])
+	assert_eq(CapitalStatus.counts(null), CapitalStatus.NONE)
+
+
+func test_the_mines_row_shows_once_some_are_laid() -> void:
+	for case: Array in [[[4, 4, 0, 12, 0], "MINES 8", "4 LIVE, 4 ARMING", HudLayout.LINE_COLOR], [[12, 0, 0, 12, 0], "MINES 12", "12 LIVE", HudLayout.LINE_COLOR],
+			[[0, 0, 8, 12, 1], "MINES 8", "SAFE", HudLayout.AMBER], [[4, 0, 4, 12, 0], "MINES 8", "4 LIVE, 4 SAFE", HudLayout.AMBER]]:
+		var rows: Array[Dictionary] = CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, PackedInt64Array(case[0]))
+		assert_eq(rows.size(), 3)
+		assert_eq([rows[2]["label"], rows[2]["state"], rows[2]["state_color"], rows[2]["bar"]], [case[1], case[2], case[3], case[3]], str(case[0]))
+		assert_almost_eq(float(rows[2]["share"]), CapitalStatus.mines_laid(PackedInt64Array(case[0])) / 12.0, 0.001)
+	assert_eq(CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, [0, 0, 0, 12, 1] as PackedInt64Array).size(), 2, "none laid, no row")
+
+
+func test_the_rows_stand_in_the_rosters_place_and_a_wing_follows_under_them() -> void:
+	var input := HudInput.new()
+	input.viewport_size = Vector2(1920.0, 1080.0)
+	input.ship_rows = CapitalStatus.rows(FULL, TurretOrders.Order.CEASE_FIRE, false)
+	input.roster = [{"callsign": "DELTA 1", "hull": 1.0, "behaviour": "formation"}]
+	var frame: HudFrame = HudLayout.compute(input)
+	assert_eq(frame.roster_rows.map(func(r: HudLayout.RosterRow) -> String: return r.text), ["TURRETS", "INTERCEPTORS", "DELTA 1  FORM"])
+	for i: int in 3:
+		assert_almost_eq(frame.roster_rows[i].bar_rect.position,
+				HudLayout.ROSTER_ORIGIN + Vector2(0.0, HudLayout.ROSTER_ROW_PX * float(i) + 6.0), Vector2(0.01, 0.01))
+	assert_eq(frame.roster_rows[0].state, "CEASE FIRE")
+	assert_eq(frame.roster_rows[2].state, "", "a wingman's row is as ever")
+	input.overlay_bottom_px = 300.0
+	assert_gt(HudLayout.compute(input).roster_rows[0].bar_rect.position.y, 300.0, "under the debug overlay's text")

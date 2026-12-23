@@ -8,6 +8,10 @@ use super::*;
 use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
+mod heavy_spread;
+mod orders;
+mod piloted;
+
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 const DT: f64 = 1.0 / 60.0;
 
@@ -121,7 +125,7 @@ impl Run {
         Run {
             rows,
             mounts: vec![mount],
-            owners: vec![Owner { body: 1, bodies: vec![1], order: 0, order_aim: None }],
+            owners: vec![Owner { body: 1, bodies: vec![1], ..Owner::default() }],
             owner_of: vec![0],
             hostile: table(),
             now_s: 0.0,
@@ -430,7 +434,7 @@ fn a_missile_turns_toward_its_target_and_leaves_the_list_once_its_bolt_is_gone()
     let rows = rows_of(&[(2, v(1000.0, 0.0, -3000.0), 8.0, 0, 1, LIVE)], None);
     let mut bolts = Bolts::default();
     bolts.insert_owned(-1, v(0.0, 0.0, 0.0), v(0.0, 0.0, -350.0), 0, 1, 3, 2.0, 40.0, [1.0; 4], 0, 20.0, 0);
-    let mut missiles = vec![Missile { bolt: -1, target: 2, mount: 0, nav_gain: 4.0, turn_rad_s: 0.6, warhead: WARHEAD_MISSILE }];
+    let mut missiles = vec![Missile { bolt: -1, target: 2, mount: 0, nav_gain: 4.0, turn_rad_s: 0.6, warhead: WARHEAD_MISSILE, leaving: None }];
     let hull_rows = [0_u32];
     let hostile = table();
     let world = GunWorld {
@@ -449,7 +453,7 @@ fn a_missile_turns_toward_its_target_and_leaves_the_list_once_its_bolt_is_gone()
     moving.rigid[0] = true;
     let world_moving = GunWorld { rows: &moving, ..world };
     let mut out = Vec::new();
-    steer_missiles(&mut missiles, &bolts, &world_moving, DT, &mut out);
+    steer_missiles(&mut missiles, &bolts, &[], &world_moving, DT, &mut out);
     assert_eq!(out.len(), 1);
     let (i, vel) = out[0];
     assert_eq!(i, 0);
@@ -457,7 +461,7 @@ fn a_missile_turns_toward_its_target_and_leaves_the_list_once_its_bolt_is_gone()
     assert_ne!(vel, v(0.0, 0.0, -350.0), "turned");
     bolts.spent[0] = true;
     out.clear();
-    steer_missiles(&mut missiles, &bolts, &world_moving, DT, &mut out);
+    steer_missiles(&mut missiles, &bolts, &[], &world_moving, DT, &mut out);
     assert!(missiles.is_empty());
 }
 
@@ -742,12 +746,12 @@ fn a_ship_leaving_keeps_every_other_missile_on_its_own_mount() {
         Mount::new(30, 4, at, up, fwd, 1.0, true, 0.0, spec),
     ];
     let mut owners = vec![
-        Owner { body: 10, bodies: vec![10], order: 0, order_aim: None },
-        Owner { body: 20, bodies: vec![20], order: 0, order_aim: None },
-        Owner { body: 30, bodies: vec![30], order: 0, order_aim: None },
+        Owner { body: 10, bodies: vec![10], ..Owner::default() },
+        Owner { body: 20, bodies: vec![20], ..Owner::default() },
+        Owner { body: 30, bodies: vec![30], ..Owner::default() },
     ];
     let mut owner_of = vec![0, 1, 0, 2];
-    let missile = |mount: u32| Missile { bolt: -1, target: 0, mount, nav_gain: 4.0, turn_rad_s: 0.6, warhead: WARHEAD_MISSILE };
+    let missile = |mount: u32| Missile { bolt: -1, target: 0, mount, nav_gain: 4.0, turn_rad_s: 0.6, warhead: WARHEAD_MISSILE, leaving: None };
     let mut missiles = vec![missile(0), missile(1), missile(2), missile(3)];
     remove_owner(&mut mounts, &mut owners, &mut owner_of, &mut missiles, 10);
     assert_eq!(mounts.iter().map(|m| m.id).collect::<Vec<_>>(), vec![2, 4]);
@@ -783,4 +787,211 @@ fn picks_on_the_beat_with_reused_buffers_fire_alike_on_two_runs() {
     assert!(!sa.is_empty());
     assert_eq!(sa, sb);
     assert_eq!(a.mounts, b.mounts);
+}
+
+// A run with `count` turrets on the shooter's top, all of `spec`, each spreading its fire when `spread`.
+fn turrets(bodies: &[(i64, Vector3, f64, u8, u32, u32)], spec: GunSpec, count: usize, spread: bool) -> Run {
+    let mut run = Run::new(rows_of(bodies, None), spec);
+    run.mounts.clear();
+    run.owner_of.clear();
+    for k in 0..count {
+        let mut m = Mount::new(1, k as i64 + 1, v(10.0 * k as f32, 10.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, -1.0), 100f64.to_radians(), false, 5.0, spec);
+        m.spread = spread;
+        run.mounts.push(m);
+        run.owner_of.push(0);
+    }
+    run
+}
+
+fn targets(run: &Run) -> Vec<i64> {
+    run.mounts.iter().map(|m| m.target).collect()
+}
+
+#[test]
+fn spreading_guns_take_a_fighter_each_before_sharing_one() {
+    let bodies = [
+        (1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE),
+        (2, v(0.0, 500.0, -1000.0), 300.0, 1, 1, LIVE), // a capital, nearest
+        (3, v(0.0, 500.0, -1500.0), 8.0, 0, 1, LIVE),
+        (4, v(0.0, 500.0, -2000.0), 8.0, 0, 1, LIVE),
+        (5, v(0.0, 500.0, -2500.0), 8.0, 0, 1, LIVE),
+    ];
+    let mut spread = turrets(&bodies, gun(ROLE_AF), 3, true);
+    spread.tick();
+    assert_eq!(targets(&spread), vec![3, 4, 5], "each its own fighter, nearest free first");
+    let mut usual = turrets(&bodies, gun(ROLE_AF), 3, false);
+    usual.tick();
+    assert_eq!(targets(&usual), vec![3, 3, 3], "a gun that does not spread takes the nearest fighter, as before");
+}
+
+#[test]
+fn a_spreading_gun_shares_a_fighter_when_none_is_free_and_takes_a_capital_only_with_no_fighter_in_reach() {
+    let bodies = [
+        (1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE),
+        (2, v(0.0, 500.0, -1000.0), 300.0, 1, 1, LIVE), // a capital, nearest
+        (3, v(0.0, 500.0, -1500.0), 8.0, 0, 1, LIVE),
+        (4, v(0.0, 500.0, -2000.0), 8.0, 0, 1, LIVE),
+    ];
+    let mut run = turrets(&bodies, gun(ROLE_AF), 3, true);
+    run.tick();
+    assert_eq!(targets(&run), vec![3, 4, 3], "two fighters for three guns: the third shares the nearer, not the capital");
+    // A third fighter comes in: the gun sharing one moves onto it by its next beat; the others keep theirs.
+    run.rows.positions[1] = v(0.0, 500.0, -2600.0);
+    run.rows.radii[1] = 8.0;
+    run.rows.kinds[1] = 0;
+    for _ in 0..PICK_EVERY {
+        run.tick();
+    }
+    let mut held = targets(&run);
+    held.sort_unstable();
+    assert_eq!(held, vec![2, 3, 4], "each its own again");
+    // Every fighter out of reach: the capital, whatever is shared.
+    let mut far = turrets(&[bodies[0], bodies[1], (3, v(0.0, 500.0, -9000.0), 8.0, 0, 1, LIVE)], gun(ROLE_AF), 3, true);
+    far.tick();
+    assert_eq!(targets(&far), vec![2, 2, 2], "no fighter in reach: they all take the capital");
+}
+
+#[test]
+fn a_gun_kept_on_capitals_never_takes_a_fighter_even_under_a_fighter_order() {
+    // A fixed anti-capital gun on the bow, a fighter dead on its line.
+    let mut mount = Mount::new(1, 1, v(0.0, 0.0, -200.0), v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 2f64.to_radians(), true, 0.0, gun(ROLE_AC));
+    mount.capitals_only = true;
+    let bodies = [(1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE), (2, v(0.0, 0.0, -2000.0), 8.0, 0, 1, LIVE)];
+    let mut run = Run::with(rows_of(&bodies, None), mount.clone());
+    assert!(run.first_shots(120).is_none(), "no fighter for it");
+    assert_eq!(run.mounts[0].target, 0);
+    run.owners[0].order = 2;
+    assert!(run.first_shots(120).is_none(), "not on its ship's order either");
+    // The same gun without the flag takes the fighter (today's rule for anti-capital guns with nothing better).
+    let mut usual = Run::with(rows_of(&bodies, None), Mount { capitals_only: false, ..mount });
+    assert!(usual.first_shots(120).is_some());
+    // A capital on the line is taken.
+    run.rows.radii[1] = 400.0;
+    run.rows.kinds[1] = 1;
+    assert!(run.first_shots(120).is_some());
+}
+
+#[test]
+fn spreading_guns_that_must_share_spread_evenly_over_the_fighters_held_ties_to_the_nearest() {
+    let bodies = [
+        (1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE),
+        (2, v(0.0, 500.0, -1500.0), 8.0, 0, 1, LIVE),
+        (3, v(0.0, 500.0, -2000.0), 8.0, 0, 1, LIVE),
+        (4, v(0.0, 500.0, -2500.0), 8.0, 0, 1, LIVE),
+    ];
+    // Six guns, three fighters: the first three take one each, the next three share, two on each, never onto the nearest.
+    let mut run = turrets(&bodies, gun(ROLE_AF), 6, true);
+    run.tick();
+    assert_eq!(targets(&run), vec![2, 3, 4, 2, 3, 4], "each shared one is the least held, ties to the nearest");
+    // Five guns: the two that share take the two nearest of the three held once each.
+    let mut five = turrets(&bodies, gun(ROLE_AF), 5, true);
+    five.tick();
+    assert_eq!(targets(&five), vec![2, 3, 4, 2, 3]);
+    // Held unevenly already (three on the nearest), a new gun takes one held once, the nearer of them.
+    let mut uneven = turrets(&bodies, gun(ROLE_AF), 6, true);
+    for (m, t) in uneven.mounts.iter_mut().zip([2, 2, 2, 3, 4, 0]) {
+        m.target = t;
+        m.pick_wait = if t == 0 { 0 } else { PICK_EVERY };
+    }
+    uneven.tick();
+    assert_eq!(uneven.mounts[5].target, 3);
+}
+
+// A pair of guns locked ahead 100 m either side of the middle line, 30 m below it, crossing no nearer than 500 m.
+fn crossing_pair(bodies: &[(i64, Vector3, f64, u8, u32, u32)], spec: GunSpec) -> Run {
+    let mut run = Run::new(rows_of(bodies, None), spec);
+    run.mounts = [100.0, -100.0]
+        .iter()
+        .enumerate()
+        .map(|(k, &x)| {
+            let at = v(x, -30.0, 0.0);
+            let mut m = Mount::new(1, 1 + k as i64, at, v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 0.0, true, 40.0, spec).with_pick_cone(25f64.to_radians());
+            m.set_crossing(500.0, 0.0);
+            m
+        })
+        .collect();
+    run.owner_of = vec![0; 2];
+    run
+}
+
+// How far from `point` a still ship's shot passes.
+fn miss(shot: &Shot, point: Vector3) -> f64 {
+    let way = normalized(shot.velocity);
+    let to = sub(point, shot.start);
+    f64::from(length(sub(to, scale(way, dot(to, way)))))
+}
+
+#[test]
+fn guns_that_cross_ahead_both_hit_a_small_target_at_their_height_at_any_range() {
+    for range in [600.0f32, 1500.0, 3900.0] {
+        let target = v(0.0, -30.0, -range);
+        let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, target, 8.0, 0, 1, LIVE)], gun(ROLE_DUAL));
+        let (shots, _) = run.first_shots(3).expect("the target is on both lines at once");
+        assert_eq!(shots.len(), 2, "both sides fire together");
+        for s in &shots {
+            assert!(miss(s, target) < 0.1, "at {range} m a shot passes {} m off", miss(s, target));
+            assert_eq!(s.start.z, -40.0, "from the muzzle");
+            assert_eq!(s.velocity.y, 0.0, "side to side only");
+        }
+    }
+}
+
+#[test]
+fn guns_that_cross_ahead_hold_fire_when_their_turned_lines_miss() {
+    // Nearer than the limit the lines stay crossed at 500 m and pass either side; above their height they pass under.
+    for target in [v(0.0, -30.0, -300.0), v(0.0, 0.0, -1500.0)] {
+        let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, target, 8.0, 0, 1, LIVE)], gun(ROLE_DUAL));
+        assert!(run.first_shots(60).is_none(), "{target:?}");
+        assert_eq!(run.mounts[0].target, 2, "held for the helm to bring onto the line");
+    }
+}
+
+#[test]
+fn guns_that_cross_ahead_lead_a_moving_target_and_follow_it_through_a_burst() {
+    let spec = GunSpec { burst_shots: 3, burst_spacing_s: 0.5, ..gun(ROLE_DUAL) };
+    let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, -30.0, -3000.0), 8.0, 0, 1, LIVE)], spec);
+    run.rows.velocities[1] = v(0.0, 0.0, 400.0);
+    let mut crossings = Vec::new();
+    for _ in 0..90 {
+        for s in run.tick().0 {
+            let flown = -f64::from(s.start.x) / f64::from(s.velocity.x);
+            let met = add(run.rows.positions[1], scale(run.rows.velocities[1], flown as f32));
+            let crossed = add(s.start, scale(s.velocity, flown as f32));
+            assert!(f64::from(length(sub(met, crossed))) < 1.0, "a shot crosses at {crossed:?}, the target is then at {met:?}");
+            crossings.push(crossed.z);
+        }
+        let step = scale(run.rows.velocities[1], DT as f32);
+        run.rows.positions[1] = add(run.rows.positions[1], step);
+    }
+    assert_eq!(crossings.len(), 6, "a burst of three from each side");
+    assert!(crossings[0] < crossings[2] && crossings[2] < crossings[4], "each shot at the range of its own moment: {crossings:?}");
+}
+
+#[test]
+fn each_barrel_of_a_pair_crosses_at_the_same_point() {
+    let target = v(0.0, -30.0, -1200.0);
+    let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, target, 8.0, 0, 1, LIVE)], GunSpec { barrels: 2, ..gun(ROLE_DUAL) });
+    for m in &mut run.mounts {
+        m.set_crossing(500.0, 20.0);
+    }
+    let (shots, _) = run.first_shots(3).expect("fires");
+    assert_eq!(shots.iter().map(|s| s.start.x.abs()).filter(|&x| x == 90.0).count(), 2);
+    assert_eq!(shots.iter().map(|s| s.start.x.abs()).filter(|&x| x == 110.0).count(), 2);
+    assert!(shots.iter().all(|s| miss(s, target) < 0.1));
+}
+
+#[test]
+fn a_crossing_gun_is_kept_from_firing_through_its_own_hull() {
+    // The hull (20 m either side, 10 m high, 200 m long) stands across the lines of guns at its height behind it.
+    let bodies = [(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, 0.0, -600.0), 8.0, 0, 1, LIVE)];
+    let mut run = crossing_pair(&bodies, gun(ROLE_DUAL));
+    run.rows = rows_of(&bodies, Some(hull()));
+    for m in &mut run.mounts {
+        m.local_at = v(m.local_at.x, 0.0, 190.0);
+        m.set_crossing(50.0, 0.0);
+    }
+    assert!(run.first_shots(60).is_some(), "at 600 m the lines pass outside the bow");
+    run.rows.positions[1] = v(0.0, 0.0, -230.0);
+    run.mounts.iter_mut().for_each(|m| (m.target, m.ready_at, m.pick_wait) = (0, 0.0, 0));
+    assert!(run.first_shots(60).is_none(), "at 230 m they would cut through it");
 }

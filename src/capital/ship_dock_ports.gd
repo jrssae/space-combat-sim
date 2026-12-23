@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## Stage 2's bay: the berths of a bay that takes visitors (`visitors` in its `bays` entry: the Asimov's shuttle bay) are
 ## places too, listed after the collars. A berth's `position` is its point on the deck, its `out` its lane out of the mouth;
-## a craft rests on it nose out, on its own rest point, and needs no lock, only to be a craft the berth takes.
+## a craft rests on it nose out, on its own rest point, and needs no lock, only to be a craft the berth takes. Where a bay's
+## berths give the place of a craft's middle (`BayBerths.are_middles`), its middle comes to rest there.
 
 ## The name that asks for a ship's bay rather than one berth of it.
 const BAY: String = "bay"
@@ -19,6 +20,7 @@ var ups: PackedVector3Array = PackedVector3Array()
 var cradles: PackedInt32Array = PackedInt32Array()
 var crafts: Array[PackedStringArray] = []
 var bays: PackedStringArray = PackedStringArray()
+var middles: Array[bool] = []
 ## The middle of the visitors' bay's mouth and the way out of it, the hull's frame (where the player targets it).
 var bay_mouth: Vector3 = Vector3.ZERO
 var bay_out: Vector3 = Vector3.FORWARD
@@ -39,6 +41,7 @@ static func of(hardpoints: Dictionary) -> ShipDockPorts:
 		found.cradles.append(-1)
 		found.crafts.append(PackedStringArray())
 		found.bays.append("")
+		found.middles.append(false)
 	return found
 
 
@@ -53,8 +56,7 @@ func add_berths(hardpoints: Dictionary, berths: CarrierCradles) -> void:
 			continue
 		if bay_count() == 0:
 			var bay: Dictionary = open[berths.bays[i]]
-			var mouth: Array = bay.get("mouth_m", [0.0, 0.0])
-			bay_mouth = (_vec(bay.get("exit")) as Vector3) + (_vec(bay.get("up")) as Vector3) * (float(mouth[1]) / 6.0)
+			bay_mouth = BayBerths.middle_of_mouth(bay)
 			bay_out = (_vec(bay.get("forward")) as Vector3).normalized()
 		names.append(berths.names[i])
 		positions.append(berths.positions[i])
@@ -63,6 +65,7 @@ func add_berths(hardpoints: Dictionary, berths: CarrierCradles) -> void:
 		cradles.append(i)
 		crafts.append(berths.crafts[i])
 		bays.append(berths.bays[i])
+		middles.append(BayBerths.are_middles(open[berths.bays[i]]))
 
 
 ## One port as `{position, out, up}` (unit directions, `up` square to `out`), empty when the entry is not one.
@@ -127,11 +130,12 @@ func index_of(port_name: String) -> int:
 
 
 ## The craft's pose in the hull's frame when its lock `craft` faces collar `index` with `gap_m` between them: the two `out`s
-## opposed, the craft's up along the collar's. On a berth it rests nose out with its `rest` point on the deck.
+## opposed, the craft's up along the collar's. On a berth it rests nose out with its `rest` point on the deck, or its `middle` on
+## the place.
 func mate(index: int, craft: Dictionary, gap_m: float = 0.0) -> Transform3D:
 	if is_berth(index):
 		var nose_out: Basis = Hardpoints.look_basis(outs[index], ups[index])
-		return Transform3D(nose_out, positions[index] - nose_out * (craft.get("rest", Vector3.ZERO) as Vector3))
+		return Transform3D(nose_out, positions[index] - nose_out * (craft.get("middle" if middles[index] else "rest", Vector3.ZERO) as Vector3))
 	var hull_frame: Basis = _frame(-outs[index], ups[index])
 	var craft_frame: Basis = _frame(craft["out"], craft["up"])
 	var basis: Basis = hull_frame * craft_frame.transposed()

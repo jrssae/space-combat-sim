@@ -145,6 +145,17 @@
       "faction": "centauri", "role": "capital", "capital_class": "cruiser", "pooled": false, "name": "Vorchan II-class warship",
       "sounds": {"engine": {"main": "none", "rcs": "none"},
         "guns": {"centauri_plasma_accelerator": "gun_medium", "centauri_light_particle": "gun_light", "centauri_guided_mine": "none"},
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
+    {"id": "centauri_primus", "finalized": true, "spec": "res://assets/ships/centauri_primus.tres", "asset": "centauri_primus",
+      "faction": "centauri", "role": "capital", "capital_class": "destroyer", "pooled": false, "name": "Primus-class battlecruiser",
+      "sounds": {"engine": {"main": "none", "rcs": "none"},
+        "guns": {"centauri_ion_cannon": "gun_medium", "centauri_light_particle": "gun_light"},
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
+    {"id": "brakiri_avioki", "finalized": true, "spec": "res://assets/ships/brakiri_avioki.tres", "asset": "brakiri_avioki",
+      "faction": "brakiri", "role": "capital", "capital_class": "destroyer", "pooled": false, "also_civilian": true,
+      "name": "Avioki-class cruiser",
+      "sounds": {"engine": {"main": "none", "rcs": "none"},
+        "guns": {"brakiri_pulse_laser_heavy": "gun_heavy", "brakiri_pulse_laser": "gun_medium"},
         "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}}
   ]
 }

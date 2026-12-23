@@ -23,17 +23,15 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   velocity and, for an attitude off the bow, the top to roll onto; a reaction hull with retros or a gravitic one pushes along every
   axis with its bow held, one with none flips to burn against its motion (T07's rules, op for op). It keeps the hull level (its
   top rolled back onto the World's up square to the bow) unless told a top, and flies a half turn about the hull's own up, not as
-  a loop (fix round 2: T07's helm left a hull told 180 degrees rolled 90; only the parity probe flies without levelling). `CapitalFlight` hands every
+  a loop. `CapitalFlight` hands every
   ship's basis and velocity to `capital_helm_commands` once a tick and flies the commands it gives (`cruise_velocity` mirrors the
   helm's velocity for the tier); a disabled hull's is shaped by its wind-down in GDScript. `set_course` is orders: the helm holds
   them and the brain stops steering (Hold) until `release_helm`. A velocity rebase boosts the helms with the rows.
-  **Far capitals** (the maintainer, 2026-11-26): a capital that is a low-attention tier row (§17.14) is steered live too. At its
+  **Far capitals:** a capital that is a low-attention tier row (§17.14) is steered live too. At its
   demotion `TierDirector` registers its drive as a tier type (`CapitalShip.tier_type`, its flight spec and nozzles) and marks
   the row helmed (`capital_tier_helm`); each tick, before the tier's step, its helm's command is worked out from the row's
-  pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row, instead of the
-  stand-ins' cruise law; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course. Cost:
-  24 far Omegas add about 0.2 us a capital to the tier's step and 0.7 us a tick a capital of brain (`test_capital_far_fleet`,
-  1 and 6 threads byte for byte).
+  pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course
+  (`test_capital_far_fleet`: about 0.9 us a tick a capital, 1 and 6 threads byte for byte).
 - **The brain.** It thinks in the AI job (`brain_step::think_capitals`, after the fighters' pass) on the job's frozen rows, at 5 Hz:
   each capital on its own beat (its age in flown ticks plus its place at joining, never the core's clock), once a tick at most. Its
   answer (state, target, aim, attitude, course, events) is applied at the join to the entry whose stamp it was thought for (a ship
@@ -60,8 +58,16 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
 - **Attitude** (`attitude.rs`). Each mount bears along those of 26 directions (faces, edges, corners of its frame) inside its cone
   whose line its own hull does not cross (worked out once against the hull's own surface volumes); the attitude is the
   direction to hold the target on that bears the most dps (mounts out of reach at a quarter), the held one kept within 10 %; of
-  near-equal ones (a flank and its mirror) the one the hull reaches soonest. The heading and top turn the hull's chosen axis
-  onto the target by the shortest turn; bow-on and stern-on leave the roll alone. The Omega holds its target on its aft quarter.
+  near-equal ones (a flank and its mirror) the one the hull reaches soonest. The hull's chosen axis turns onto the
+  target by the shortest way; bow-on and stern-on leave the roll alone.
+  **Aiming locked guns** (Q198). Bow-on, the heading lays the locked guns' line on the target, not the bow's
+  (`attitude::locked_height`, `over`): their height over the middle, weighed by damage, pitches the hull (the Avioki's, 123 m low, 1.7
+  degrees up at 4.2 km). Lines averaging within 40 m of the middle (every other hull's) change nothing.
+  **Fighting bow-on** (Q197). A hull whose loadout says `fights_bow_on` (the Omega's; `data/capitals/loadouts.json`) keeps its bow
+  straight at its target through approach and engage while a gun or beam locked dead ahead (a 0 degree arc, §22.7) still works,
+  whatever bears more elsewhere. The helm trails a heading that swings round (it paces its turns to what it can stop), so the
+  course leads a crossing target by just that angle (`capital_helm::trails_by`, at most 30 degrees). With the last of those gone it takes the attitude above (the Omega: its target on the aft
+  quarter). A hull built with none (the Primus) keeps its bow on to its last weapon. Orders, screening, launching and withdrawing do not read it.
 - **Fighters' runs** (`capital_run.rs`, D12.10). A fighter whose attack target is a capital with a brain sets up `open_m` (3 km)
   off its skin along the direction its arcs cover least (beams weigh 3, anti-fighter guns 1.5, dual 1, the rest 0.5; plus a share
   for the way round and a seeded share per run, so a squadron spreads), re-planned every `replan_s`; runs in on a subsystem (a
@@ -80,24 +86,21 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
 - **Threads.** The brain on the job's frozen rows, its answers applied at the join; the helm on the main thread from the bodies'
   state: 1 and 6 threads keep every brain, helm and order and every ship's place byte for byte (`test_capital_brain_threads`, four
   Omegas across the seeded battle). The helm matches the recorded GDScript helm (`test_capital_helm_parity`, Q70's recording,
-  `tests/fixtures/parity/capital_helm.json`); the fighters' recordings are untouched (no capital there has a brain).
-- **Cost** (release library, debug Godot, four Omegas across the seeded battle's 110 rows): the brain 21 us a think, 1.8 us a tick
-  a capital at 5 Hz; the helm 0.8 us a capital a tick (packing included); Q70's budget is 8 us. The whole capital flight (rotors,
-  wind-down, packing, the native step) for 8 Omegas: median 97 us, 12 us a capital (239 us, 30 us a capital with the GDScript
-  helm).
+  `tests/fixtures/parity/capital_helm.json`).
+- **Cost** (release library, four Omegas in the seeded battle): the brain 21 us a think, 1.8 us a tick
+  a capital at 5 Hz; the helm 0.8 us a capital a tick (packing included). The whole capital flight
+  for 8 Omegas: median 97 us, 12 us a capital.
 - **Console.** `capbrain [info|list|hold|free|withdraw|charge <name|none>]` on the `capital` command's focus; provider
   `capital_brain` (`info.md`).
-- **Tests.** Rust `capital_helm::tests` (retros, a flip and back, a small slowing, gravitic, paced turns, no heading, the top),
-  `capital_brain::tests` (approach, broadside and bow-on attitudes, the mirror flank, the hold range, a held attitude and target,
-  friends and fighters no targets, the score, the outgunned and cripple aims, withdraw and fight on, reactor and engines, orders,
-  a hulk, screening, the stagger, determinism, bearings through the own hull, the top, the cruise taken up again); GUT
-  `test_capital_brain` (the main scene: two Omegas approach and engage at range in their attitude, orders held, withdraw through
-  its own point, for the gate, or fighting on, a fighter's runs and a raider leaving a warship alone, the console),
+- **Tests.** Rust `capital_helm::tests`,
+  `capital_brain::tests`; GUT `test_capital_brain` (the main scene: two Omegas approach and engage at range bow to bow, one losing
+  its pods, orders held, withdraw through its own point, for the gate, or fighting on, a fighter's runs and a raider leaving a
+  warship alone, the console),
   `test_capital_brain_threads`, `test_capital_helm_parity`; `test_sim_core`'s guard holds the kernels to the kernels' rules.
 - **Scenario capitals** (for mission authors). A scenario's `capitals[]` entry starts on orders, held where it stands with its
   guns free (the line-up); `"helm": "free"` starts it under its brain instead, which fights it (`ScenarioWings.CAPITAL_HELMS`,
   `hold` or `free`). From a script, `set_course` gives a capital orders and `release_helm` hands it back.
-- **Known gaps.** A far capital's guns and beams fire nothing yet (T85); no Xill belly-on passes yet (no Xill hull); torpedo craft have
+- **Known gaps.** No Xill belly-on passes yet (no Xill hull); torpedo craft have
   no reactor runs (none fly); the fighters' abort counts a squadron's losses from its peak, not only those to a capital.
 
 ### §22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)
@@ -111,6 +114,7 @@ src/capital/bay_elevator_node.gd    BayElevatorNode: the lift's deck plate and t
 src/capital/hangar_console.gd       the `hangar` command and the `hangars` provider
 src/capital/carrier_complement.gd   CarrierComplement: a cradle carrier's own fighters outside a raid
 src/traffic/hangar_traffic.gd       HangarTraffic: the rules of a carrier's traffic control (its bays' or pads' launches and recoveries)
+src/traffic/bay_holds.gd            BayHolds, pure: where craft wait beside a bay's lanes, each launch's way out of its lane
 src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint
 src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
@@ -134,36 +138,36 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   bay keeps a queue of its own. A launch order is one ticket of craft still to be made (`TrafficControl.ask_unmade`): a
   wing's fighters, a `launch(type, count)`, a pads' `launch_all` go as one group in the order asked, nothing cutting in,
   and each bay sends the first of its own queue (`queue_of`). A craft coming home holds a ticket of its own, `hold` while it
-  flies in and `cleared` once drawn in; of the craft at one lane's approach point the nearest goes first (`may_capture`).
-  A bay launches nothing while a craft coming home is within `RETURN_CLEAR_M` (400 m) of its approach point
-  (`returning_near`), and its mouth takes one craft at a time (a visitor's too). The pads keep the same rule scaled to them:
+  waits at a place of its own beside its lane (`BayHolds.place`) and `cleared` once it may come in: one at a time on each
+  lane's axis, the back row of a lift first, none while a launch of the bay is under way (`clear_in`, `sending`). A bay
+  launches nothing while a craft coming home is cleared or within `RETURN_CLEAR_M` (400 m) (`returning_near`). The pads keep the same rule scaled to them:
   a launch waits while a craft coming home is within 400 m of its own pad's approach point (`pad_may_launch`), a craft
   coming home holds at its approach point while a launch from a pad within `PAD_NEAR_M` (100 m) of its own is still leaving
   (`pad_clear`), and a `scramble` is one group sent at once. Tests: `test_carrier_launch`
-  (`test_two_craft_called_to_one_lane_go_in_one_after_the_other`), `test_strike_carrier`
-  (`test_a_fighter_coming_home_holds_for_a_launch_beside_its_pad_and_a_launch_waits_for_one_coming_home`),
+  (two craft called to one lane), `test_strike_carrier` (a launch beside a fighter coming home),
   `tests/unit/test_bays_keep_no_queue.gd`.
 - **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
-  mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²) and is let go with that speed; a lift row first rises
-  `elevator_travel_m` over `LIFT_S` (4 s, eased). A recalled craft flies to its lane's approach point outside the mouth (craft
-  share a lane's point and wait their turn: a lane is kept only while one is drawn in), is drawn in at a walk (`BAY_ENTRY_MPS`,
+  mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²), then flies on by itself for `run_out_m` along its own way
+  (`BayHolds.way_out`, fanned) before its pilot takes it: one with nobody to fight stops there. A
+  lift row first rises `elevator_travel_m` over `LIFT_S` (4 s, eased). A recalled craft flies round the hull to its hold place
+  from in front, stops there, joins its lane's axis once cleared and comes to its approach point (`lane_velocity`), is drawn in at a walk (`BAY_ENTRY_MPS`,
   30 m/s at most), and in a lift bay waits on the floor (`EVENT_IN_BAY`) until the lift takes the craft aboard down
-  (`begin_lower`). Rows depend on themselves alone. A hangar's rows run `step_bodies` on the main thread: they read the carrier
+  (`begin_lower`). Rows depend on themselves alone, but for the `sidestep` round the
+  carrier's other craft. A hangar's rows run `step_bodies` on the main thread: they read the carrier
   and each craft flying home from the physics server and place every other craft's body themselves (transform, velocity, the
   carrier's spin); GDScript hears the events and steers the craft flying home. 1 and 6 threads are identical.
 - **Bays at work** (`CapitalHangar`, at 10 Hz; a moving lift every tick). A door (Hyperion, Q73) opens for its own bay's launch, for a craft of its
   bay being drawn in or within `door_lead_m` (1.5 km) of its mouth, and shuts `DOOR_IDLE_S` (3 s) after the bay was last used. A
   lift sinks empty, takes a trip up (its rows start their lift the same tick, `BayElevator` in step with them), frees its lanes once
-  the trip is at the floor and sinks for the next 1.5 s later (a wing of 12 in about 22 s); craft drawn in gather on it for `LIFT_GATHER_S` and go down together. Lane bays send a craft
-  every `launch_gap_s` (0.8 s) onto a free lane. A bay launches nothing while a craft coming home is within 400 m of its approach
-  point. A shuttle that folds its wings (`WingFoldNode`) folds them before it is drawn in and spreads them once let go.
+  the trip is at the floor and sinks for the next 1.5 s later (a wing of 12 in about 22 s); craft drawn in gather for `LIFT_GATHER_S` and go down together. Lane bays send a craft
+  every `launch_gap_s` (0.8 s) onto a free lane. A shuttle that folds its wings (`WingFoldNode`) folds them before it is drawn in and spreads them once let go.
 - **Decisions** (`HangarRules`, at 2 Hz). The brain counts the hostile fighters and warships within `launch_m` (15 km) of a
   carrier at each think (`launch.rs`; `EVENT_THREAT` hands changes on, `CapitalBrains` passes them to `on_threat`). The first wing
   goes on any threat; the next (Q73: the Nova's two wings of 12; the Omega's four of 8) once the threat, a warship weighing `warship_weight` fighters,
   grows to `next_wing_threat` (1.5) times what the last met or the wings out lose `next_wing_losses` (a quarter). Recovery as the
   raider carrier's (Q25 to Q30): after a fight, nothing hostile within reach for `calm_s` (30 s) calls everyone home; a craft
-  under `fighter_return_hull` (20 %) comes home alone; a withdraw calls them all (`ready_to_jump`) and `CapitalBrains` holds the
-  exit search until they are aboard or `wait_s` (90 s) has passed, then leaves the rest. While its hangar launches the brain is in
+  under `fighter_return_hull` (20 %) comes home alone; a withdraw waits for them, docking or, in a fight, formed up
+  ([§22.20](carrier-wings.md)), `wait_s` (90 s) at most. While its hangar launches the brain is in
   **launch** (`capital_set_launching`): it holds its course and bow (not over hold, withdraw or screen). `auto = false` (the
   console, tests) stops the hangar's own launches and recalls; a jump still recalls.
 - **A cradle carrier's own fighters** (`CarrierComplement`, M10-T122, Q155). Outside a raid the strike carrier carries a pooled
@@ -179,13 +183,12 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
 - **Tests.** Rust `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
   lift down, a pad row unchanged), `capital_brain::tests` (threat counts, no event for an unchanged count, launching holds the
   course); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
-  hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (the
-  Nova's wing up its lift, the Hyperion's doors per craft and a recovery, a Kestrel's fold, a threat and losses and calm, the
-  jump's wait, a hulk) and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
+  hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
+  lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home
+  through a launch, no ram), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
   byte for byte).
-- **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor (its plate and a dark well), not cut into it; the Omega's craft
-  appear at its hall's back; craft aboard are not drawn; a returning craft may meet the hull on its way round (T19's way round);
-  the bench's stand-in launches stay until T45; fighters of factions whose craft are not built yet (Frazi, Nial, ...) are skipped.
+- **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor, not cut into it; craft aboard are not drawn;
+  the bench's stand-in launches stay until T45; fighters not built yet (Frazi, Nial, ...) are skipped.
 
 ### §22.12 Docking at a ship (T53, Q84)
 
@@ -238,7 +241,7 @@ data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`)
   goes first over an AI visitor still approaching, which goes back to its waiting spot (`BerthTraffic.requeue`), and waits for
   one committed (on the lane, through the mouth or mated), as at Babylon 5's cargo bay (Q138). A visit is refused only when
   it never could dock: no lock and no berth, the ship under way or dark, no such place, or a side its dock does not take
-  (`accepts` in `ship_docks.json`: `any`, or `allied` for the strike carrier's bay, Q162). Tests: `test_ship_dock`
+  (`accepts` in `ship_docks.json`: `any`, `not_hostile`, or `allied` for the strike carrier's bay, Q162). Tests: `test_ship_dock`
   (`test_two_shuttles_sent_to_one_collar_one_waits_clear_and_goes_after`,
   `test_the_player_goes_before_an_approaching_shuttle_and_waits_for_one_on_the_lane`).
 - **Callers.** `ShipDocks.dock_ship(craft, ship, collar)`, `undock_ship`, `cancel_ship`, `send_craft(dock, type, collar)`;
@@ -247,25 +250,24 @@ data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`)
   `DockKeepOut` lookup or lane command, the hold). At most one craft a collar, so four a liner; if many ships take visitors
   at once this is the loop to move into the dock kernel (as §22.11's rows).
 - **The shuttle bay (stage 2, Q96).** A bay whose hardpoint says `visitors` (the Asimov's, `docs/assets-capital.md`) adds
-  its berths to the dock's places, after the collars (`ShipDockPorts.add_berths`; `is_berth`, `takes`, `berth_for`). A berth
+  its berths to the dock's places, after the collars (`ShipDockPorts.add_berths`). A berth
   is one of the hangar's cradles (`BayBerths`, §22.11): its point on the deck, its own lane out of the mouth, the one craft it
-  takes. So one bay serves two kinds of craft and there is one list of berths:
+  takes. One bay serves two kinds of craft:
   - *the ship's own* (its loadout's `launches`) are the hangar's: pooled, flown on the dock rows, gone back to their pool
     once docked (§22.11, unchanged);
   - *visitors* (the player, a mission's shuttle, `shipdock send`) are `ShipDock`'s: the same visit as at a collar, except
     that the craft needs no lock, rests on its `rest` point nose out (`ShipDock.points_of`), passes through the hull from
     the lane's start (the lane is flown true; `test_ea_asimov.py` holds its clearance), folds its wings before it moves down
-    the lane and spreads them when it is let go `BAY_RELEASE_M` out, and stays in play, seen, in its berth.
+    the lane and spreads them when it is let go `bay_release_m` out, and stays in play there.
   The two share the mouth through three calls on `CapitalHangar`: `free_for_visitor(cradle)` (the cradle is free and the
   ship's own craft that it would take, aboard, waiting to launch or out, leave a berth over), `set_visitor(cradle, here, passing)` (the
-  cradle is kept; while `passing` the door is open and nothing of the hangar's launches or is drawn in) and
+  cradle is kept; while `passing` the door is open and nothing of the hangar's goes out or in) and
   `mouth_in_use(bay)` (a visitor waits while one of the hangar's craft is in the mouth). One visitor passes at a time
   (`BerthTraffic.mouth_free`).
+  Berths side by side (`berth_across_m`: the Primus's) give the place of the craft's middle.
   A fanned bay (`berth_fan_deg`, `berth_run_m`, `berth_craft` in the hardpoint) gives each berth its own straight lane
-  through the middle of the mouth's sill: `BayBerths._fan`; any other bay is read as before. A craft with no lock is sent to
-  its berth when no place is named, a craft with one to a collar; `bay` names the berth that takes the craft
-  (`ShipDock.place_named`). The player has two targets, the collars and the bay (`ShipDock.nav`, `bay_nav`), with the same
-  hold. A docking called off after the craft is among the hull's walls turns it round: it flies out along its lane and is
+  through the middle of the mouth's sill: `BayBerths._fan`; any other bay is read as before. With no place named, a craft
+  without a lock goes to its berth, one with a lock to a collar; `bay` names its berth (`place_named`). The player targets the collars or the bay (`ShipDock.nav`, `bay_nav`). A docking called off after the craft is among the hull's walls turns it round: it flies out along its lane and is
   let go there. `WingFoldNode` now turns the wings' hit volumes with the wings (`Ship.turn_collision`): a folded Kestrel
   rests beside another craft, which its spread hit volumes would reach.
 - Tests: `tests/unit/test_ship_dock_ports.gd`, `test_ship_dock_rules.gd`, `tests/integration/test_ship_dock.gd`; the collars

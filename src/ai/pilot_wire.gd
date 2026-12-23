@@ -27,6 +27,7 @@ var _pushed_cover: bool = false
 var _pushed_cohesion: float = 0.0
 var _pushed_leash: float = 0.0
 var _pushed_capital_abort: bool = false
+var _pushed_carrier_wing: bool = false
 var _pushed_rejoined: float = 0.0
 var _pushed_catch_up: Vector2 = Vector2.ZERO
 var _pushed_form_fire: Vector3 = Vector3.ZERO
@@ -58,6 +59,7 @@ func mark(c: AiContext) -> void:
 	_pushed_form_fire = Vector3(c.form_engage_m, c.form_leash_m, c.form_off_slot_s)
 	_pushed_leash = c.leash_m
 	_pushed_capital_abort = c.capital_abort
+	_pushed_carrier_wing = c.carrier_wing
 	_pushed_objective = ""
 	_pushed_guard_radius = -1.0
 	_pushed_route_count = -1
@@ -100,6 +102,9 @@ func sync(host: Object, slot: int, c: AiContext, restart: Callable) -> void:
 	if c.capital_abort != _pushed_capital_abort:
 		_pushed_capital_abort = c.capital_abort
 		host.set_capital_abort(slot, c.capital_abort)
+	if c.carrier_wing != _pushed_carrier_wing:
+		_pushed_carrier_wing = c.carrier_wing
+		host.set_carrier_wing(slot, c.carrier_wing)
 	if c.leash_m != _pushed_leash:
 		_pushed_leash = c.leash_m
 		host.set_leash(slot, c.leash_m)
@@ -210,6 +215,7 @@ static func native_push_context(host: Object, slot: int, ctx: AiContext) -> void
 	host.set_flight(slot, ctx.cover, ctx.cohesion_m, ctx.rejoined_m)
 	host.set_leash(slot, ctx.leash_m)
 	host.set_capital_abort(slot, ctx.capital_abort)
+	host.set_carrier_wing(slot, ctx.carrier_wing)
 	host.set_catch_up(slot, ctx.catch_up_m, ctx.catch_up_mps)
 	host.set_form_fire(slot, ctx.form_engage_m, ctx.form_leash_m, ctx.form_off_slot_s)
 	host.set_objective(slot, ctx.objective_name)

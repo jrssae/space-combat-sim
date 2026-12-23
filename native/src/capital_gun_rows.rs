@@ -13,12 +13,15 @@ use std::collections::HashMap;
 
 use crate::beam_rows::ScsBeamRows;
 use crate::capital_far_fire::{self as cf, Clock, Far, FarHit, FarShot};
+use crate::capital_gun_arcs as arcs;
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_TIER};
 use crate::capital_gun_kernels::{self as ck, GunSpec, GunWorld, Missile, Mount, Owner, Shot, Tally};
 use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
 use crate::grid_kernels::{KIND_INTERCEPT, KIND_MISSILE};
+use crate::intercept_kernels::Battery;
+use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
@@ -131,7 +134,7 @@ impl ScsCapitalGuns {
         let list = bodies.as_slice().to_vec();
         match self.owners.iter_mut().find(|o| o.body == body) {
             Some(o) => o.bodies = list,
-            None => self.owners.push(Owner { body, bodies: list, order: 0, order_aim: None }),
+            None => self.owners.push(Owner { body, bodies: list, ..Owner::default() }),
         }
     }
 
@@ -215,8 +218,166 @@ impl ScsCapitalGuns {
         if let Some(o) = self.owners.iter().position(|w| w.body == body) {
             self.far.remove_owner(o);
         }
+        let gone: Vec<usize> = (0..self.mounts.len()).filter(|&i| self.mounts[i].owner == body).collect();
         ck::remove_owner(&mut self.mounts, &mut self.owners, &mut self.owner_of, &mut self.missiles, body);
+        arcs::renumber(&mut self.mounts, &gone);
         self.guards.forget(body);
+    }
+
+    /// How mount `index` picks beyond its role, as its ship's loadout asks: `spread` takes a target no other spreading gun of
+    /// its ship holds before one they hold; `capitals_only` never takes a fighter.
+    #[func]
+    fn set_mount_picks(&mut self, index: i64, spread: bool, capitals_only: bool) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.spread = spread;
+            m.capitals_only = capitals_only;
+        }
+    }
+
+    /// Mount `index` turns through an arc to one side (`capital_gun_arcs`), its `axis` and `zero` given as the arc's own: up
+    /// to `half_deg` each side of its middle and `max_elevation_deg` high, resting at `rest_deg`. Its neighbor (`neighbor`, -1
+    /// none) lies at azimuth `toward_deg`; the two share the rule `keep_off_deg`, `near_deg`, `near_tilt_deg`.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn set_mount_arc(
+        &mut self,
+        index: i64,
+        half_deg: f64,
+        max_elevation_deg: f64,
+        rest_deg: f64,
+        neighbor: i64,
+        toward_deg: f64,
+        keep_off_deg: f64,
+        near_deg: f64,
+        near_tilt_deg: f64,
+    ) {
+        let numbers = [half_deg, max_elevation_deg, rest_deg, toward_deg, keep_off_deg, near_deg, near_tilt_deg];
+        let count = self.mounts.len();
+        let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) else {
+            return;
+        };
+        if numbers.iter().any(|x| !x.is_finite()) {
+            godot_error!("ScsCapitalGuns.set_mount_arc: mount {index} given a number that is not finite");
+            return;
+        }
+        let mut arc = arcs::Arc::new(half_deg.to_radians(), max_elevation_deg.to_radians().max(m.min_elevation), rest_deg.to_radians());
+        arc.neighbor = usize::try_from(neighbor).ok().filter(|&k| k < count);
+        arc.toward = arcs::wrap(toward_deg.to_radians());
+        arc.keep_off = keep_off_deg.max(0.0).to_radians();
+        arc.near = near_deg.max(0.0).to_radians();
+        arc.near_tilt = near_tilt_deg.to_radians().clamp(m.min_elevation, arc.max_elevation);
+        m.azimuth = arc.rest;
+        m.elevation = m.min_elevation.max(0.0); // level, as it rests
+        m.arc = Some(arc);
+    }
+
+    /// How low mount `index`, which has an arc, may tilt by where it points: `[azimuth, elevation, ...]` in deg, in the arc's frame.
+    #[func]
+    fn set_mount_floor(&mut self, index: i64, points_deg: PackedFloat64Array) {
+        let points: Vec<(f64, f64)> = points_deg.as_slice().chunks_exact(2).map(|p| (p[0].to_radians(), p[1].to_radians())).collect();
+        let Some(arc) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)).and_then(|m| m.arc.as_mut()) else {
+            return;
+        };
+        match arcs::Floor::new(&points).filter(|_| points.iter().all(|p| p.0.is_finite() && p.1.is_finite())) {
+            Some(floor) => arc.floor = floor,
+            None => {
+                godot_error!("ScsCapitalGuns.set_mount_floor: mount {index} given over {} points or a number that is not finite", arcs::FLOOR_POINTS);
+            }
+        }
+    }
+
+    /// Mount `index`'s barrels as its model has them: the trunnion in the turning frame and each muzzle in the tilting one
+    /// (Godot axes, -z down the barrel).
+    #[func]
+    fn set_mount_barrels(&mut self, index: i64, trunnion: Vector3, muzzles: PackedVector3Array) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i))
+            && !muzzles.is_empty()
+        {
+            m.battery = Battery::with(trunnion, muzzles.as_slice(), m.spec.cycle_s * muzzles.len() as f64);
+        }
+    }
+
+    /// The bodies that move with mount `index` (of its ship's bodies: what tilts, and a housing that only turns, 0 without one):
+    /// they never block that mount's own line of fire.
+    #[func]
+    fn set_mount_body(&mut self, index: i64, body: i64, housing: i64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.body = [body, housing];
+        }
+    }
+
+    /// The angles every mount on an arc of ship `body` shows now, in mount order: `[azimuth, elevation, ...]` (rad), for the
+    /// models drawn on them.
+    #[func]
+    fn arc_poses(&self, body: i64) -> PackedFloat64Array {
+        let mut out = PackedFloat64Array::new();
+        for m in self.mounts.iter().filter(|m| m.owner == body && m.arc.is_some()) {
+            out.push(m.azimuth);
+            out.push(m.elevation);
+        }
+        out
+    }
+
+    /// Mount `index` is locked ahead and its shots cross on the ship's middle line at its target's range
+    /// (`crossing_kernels`), no nearer than `nearest_m` ahead of the ship's origin; its barrels stand `apart_m` from one another.
+    #[func]
+    fn set_mount_crossing(&mut self, index: i64, nearest_m: f64, apart_m: f64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.set_crossing(nearest_m, apart_m);
+        }
+    }
+
+    /// Mount `index` fires only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
+    #[func]
+    fn set_mount_trigger(&mut self, index: i64, mode: i64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.trigger = OnTrigger::in_mode(mode);
+        }
+    }
+
+    /// Ship `body`'s pilot holds the trigger in weapon mode `mode` (0: lets go) with body `target` selected (0: none).
+    #[func]
+    fn pull_trigger(&mut self, body: i64, mode: i64, target: i64) {
+        for t in self.mounts.iter_mut().filter(|m| m.owner == body).filter_map(|m| m.trigger.as_mut()) {
+            t.pull(mode, target);
+        }
+    }
+
+    /// The lines ship `body`'s crossing guns fire down now for a target `target` (0: none, so parallel), in mount order:
+    /// each barrel's muzzle and its way (unit), World. Empty when the ship is not in the rows.
+    #[func]
+    fn crossing_lines(&self, body: i64, target: i64) -> PackedVector3Array {
+        let mut out = PackedVector3Array::new();
+        let Some(guard) = self.core.as_ref().map(|c| c.bind()) else {
+            return out;
+        };
+        let row_of = |id: i64| usize::try_from(guard.row_for_kernel(id)).ok();
+        let Some(r) = row_of(body) else {
+            return out;
+        };
+        let world = GunWorld {
+            rows: &guard.rows,
+            hull_rows: &guard.sweep_rows,
+            owner_rows: &[],
+            hostile: &[],
+            factions: 0,
+            row_of,
+            rest: guard.frame_rest().velocity,
+            tier_targets: true,
+        };
+        let j = (target != 0).then(|| (world.row_of)(target)).flatten();
+        for m in self.mounts.iter().filter(|m| m.owner == body) {
+            let Some(c) = &m.crossing else {
+                continue;
+            };
+            let range_m = j.map(|j| ck::crossing_range(m, c, &world, r, j));
+            for k in 0..m.spec.barrels.max(1) {
+                let (start, way) = m.crossing_line(c, &guard.rows.bases[r], guard.rows.positions[r], range_m, k);
+                out.push(start);
+                out.push(way);
+            }
+        }
+        out
     }
 
     /// Whether mount `index` works, and its ship's rate of fire (0 to 1).
@@ -231,16 +392,47 @@ impl ScsCapitalGuns {
     /// The target ship `body`'s brain gives its anti-capital and dual mounts (0: they pick their own).
     #[func]
     fn set_order(&mut self, body: i64, target: i64) {
-        self.set_order_at(body, target, Vector3::ZERO, false);
+        self.set_order_at(body, target, Vector3::ZERO, false, false);
     }
 
-    /// `set_order` with the point the heavy weapons aim at on the target, in its frame, when `has_aim` (M10-T16: a subsystem).
+    /// `set_order` with the point the heavy weapons aim at on the target, in its frame, when `has_aim` (M10-T16: a subsystem), and
+    /// whether the ship was `ordered` onto it (its spreading heavy guns take it then) or its brain picked it.
     #[func]
-    fn set_order_at(&mut self, body: i64, target: i64, aim: Vector3, has_aim: bool) {
+    fn set_order_at(&mut self, body: i64, target: i64, aim: Vector3, has_aim: bool, ordered: bool) {
         if let Some(o) = self.owners.iter_mut().find(|w| w.body == body) {
-            o.order = target;
-            o.order_aim = has_aim.then_some(aim);
+            ck::take_order(o, &mut self.mounts, target, has_aim.then_some(aim), ordered);
         }
+    }
+
+    /// What ship `body`'s pilot orders the guns and launchers that fire by themselves (`on_trigger::FireOrder`; all false: at
+    /// will). Never its interceptors, nor what is on the trigger.
+    #[func]
+    fn set_fire_order(&mut self, body: i64, cease: bool, on_target: bool, on_part: bool) {
+        let Some(o) = self.owners.iter_mut().find(|w| w.body == body) else {
+            return;
+        };
+        let let_go = o.fire.on_part && !on_part;
+        o.fire = FireOrder { cease, on_target, on_part };
+        if let_go {
+            // They pick again at once, or they would go on aiming at a part no longer picked.
+            for m in self.mounts.iter_mut().filter(|m| m.owner == body && m.trigger.is_none() && m.spec.role != ck::ROLE_PD) {
+                m.target = 0;
+                m.pick_wait = 0;
+            }
+        }
+    }
+
+    /// Ship `body`'s guns and launchers that fire by themselves and its interceptors: `[guns, of those working, of those holding a
+    /// target, holding the ship's ordered one, interceptors, of those working]` (readouts).
+    #[func]
+    fn standing(&self, body: i64) -> PackedInt64Array {
+        let order = self.owners.iter().find(|w| w.body == body).map_or(0, |o| o.order);
+        let (mut guns, mut guards) = (Standing::default(), Standing::default());
+        for m in self.mounts.iter().filter(|m| m.owner == body && m.trigger.is_none()) {
+            let of = if m.spec.role == ck::ROLE_PD { &mut guards } else { &mut guns };
+            of.count(m.works, m.target, order);
+        }
+        PackedInt64Array::from(&[guns.all, guns.working, guns.engaged, guns.on_order, guards.all, guards.working][..])
     }
 
     /// Ship `body`'s mounts ready at once and looking for a target now (the console's test shot). How many it has.
@@ -555,7 +747,7 @@ impl ScsCapitalGuns {
                     &mut self.pulse_shots,
                 );
             }
-            ck::steer_missiles(&mut self.missiles, &guard.bolts, &world, delta, &mut self.steers);
+            ck::steer_missiles(&mut self.missiles, &guard.bolts, &self.owners, &world, delta, &mut self.steers);
             ck::step(
                 &mut self.mounts,
                 &self.owners,
@@ -623,6 +815,7 @@ impl ScsCapitalGuns {
         };
         let factions: Vec<u32> = self.shots.iter().map(|s| faction_of(s.mount)).collect();
         let pulse_factions: Vec<u32> = self.pulse_shots.iter().map(|s| faction_of(s.mount)).collect();
+        let rest = guard.frame_rest().velocity;
         drop(guard);
         let mut c = core.bind_mut();
         for &(i, v) in &self.steers {
@@ -677,6 +870,8 @@ impl ScsCapitalGuns {
             );
             c.bolts.set_newest_owned_hits(spec.toughness);
             if spec.launcher {
+                let owner_row = self.owner_rows[self.owner_of[s.mount as usize] as usize];
+                let leaving = usize::try_from(owner_row).ok().and_then(|r| ck::leaving(m, &c.rows, r, rest));
                 self.missiles.push(Missile {
                     bolt: id,
                     target: s.target,
@@ -684,6 +879,7 @@ impl ScsCapitalGuns {
                     nav_gain: spec.nav_gain,
                     turn_rad_s: spec.turn_rad_s,
                     warhead: spec.warhead,
+                    leaving,
                 });
                 self.missiles_total += 1;
             } else {

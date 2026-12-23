@@ -45,6 +45,8 @@ var flight: int = 0
 var first_number: int = 1
 ## Told to press its attack on a capital ship whatever it loses (M10-T16, a scenario's `press`): it never aborts its runs.
 var press: bool = false
+## A carrier's own wing (`CarrierWings`), under its carrier's orders and never the player's wing.
+var of_carrier: bool = false
 
 # By slot - 1; null for an empty slot.
 var _by_slot: Array[Combatant] = []

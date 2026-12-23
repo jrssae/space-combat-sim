@@ -236,6 +236,8 @@ pub struct CapitalSpec {
     pub doctrine: Doctrine,
     /// It has bays: it counts threats for its hangar and holds its course while launching (M10-T17).
     pub carrier: bool,
+    /// It fights bow-on while a weapon locked dead ahead still works (`attitude::bow_on`), whatever bears more elsewhere.
+    pub bow_on: bool,
     pub mounts: Vec<BrainMount>,
     pub points: Vec<BrainPoint>,
 }
@@ -378,6 +380,8 @@ pub struct Answer {
     pub detour_until: i64,
     pub order: i64,
     pub order_aim: Option<Vector3>,
+    /// The order's target comes from an order the ship was given, not from its own pick.
+    pub ordered: bool,
     pub events: u8,
 }
 
@@ -478,6 +482,7 @@ fn think_one<F: Fn(i64) -> i64>(
         detour_until: 0,
         order: 0,
         order_aim: None,
+        ordered: false,
         events: 0,
     };
     // A hulk thinks nothing and gives no orders: its weapons are dead and its helm is gone (D12.7).
@@ -496,8 +501,9 @@ fn think_one<F: Fn(i64) -> i64>(
     }
     let own_ix = rows.faction_ix[r];
     (memory.threat_fighters, memory.threat_warships) = launch::threats(job, spec, rows, row_of, r, own_ix);
-    let pick = targets::ordered(job, spec, &e.status, rows, row_of, r, own_ix)
-        .or_else(|| targets::choose(job, spec, &memory, rows, row_of, r, own_ix));
+    let ordered = targets::ordered(job, spec, &e.status, rows, row_of, r, own_ix);
+    answer.ordered = ordered.is_some();
+    let pick = ordered.or_else(|| targets::choose(job, spec, &memory, rows, row_of, r, own_ix));
     memory.target = pick.map_or(0, |p| p.body);
     memory.aim = pick.and_then(|p| p.aim);
     let position = rows.positions[r];
@@ -532,8 +538,13 @@ fn think_one<F: Fn(i64) -> i64>(
         answer.events |= EVENT_WITHDRAW;
     }
     let target_row = pick.map(|p| p.row);
+    let bow_on = matches!(memory.state, STATE_APPROACH | STATE_ENGAGE) && attitude::bow_on(spec);
     let attitude = target_row.map(|j| {
-        attitude::choose(spec, &memory, &basis, sub(rows.positions[j], position), memory.attitude, t)
+        let to_target = sub(rows.positions[j], position);
+        if bow_on {
+            return attitude::ahead(spec, &basis, to_target, sub(rows.velocities[j], rows.velocities[r]));
+        }
+        attitude::choose(spec, &memory, &basis, to_target, memory.attitude, t)
     });
     if let Some((index, _, _)) = attitude {
         memory.attitude = index;
@@ -575,6 +586,7 @@ fn think_one<F: Fn(i64) -> i64>(
             let velocity = add(add(rows.velocities[j], job.rest), scale(dir, closing as f32));
             match (memory.state, attitude) {
                 (STATE_ENGAGE, Some((_, heading, up))) => Some(Course { heading, velocity, up }),
+                (_, Some((0, heading, _))) if bow_on || attitude::locked_height(spec).is_some() => Some(Course::bow(heading, velocity)),
                 _ => Some(Course::bow(dir, velocity)),
             }
         }

@@ -110,7 +110,7 @@ impl Run {
         Run {
             rows,
             mounts: vec![mount],
-            owners: vec![Owner { body: 1, bodies: vec![1], order: 0, order_aim: None }, Owner { body: 2, bodies: vec![2], order: 0, order_aim: None }],
+            owners: vec![Owner { body: 1, bodies: vec![1], ..Owner::default() }, Owner { body: 2, bodies: vec![2], ..Owner::default() }],
             owner_of: vec![0],
             owner_rows: vec![0, 1],
             hostile: table(),
@@ -342,4 +342,46 @@ fn a_round_whose_target_is_gone_is_lost() {
     run.run(6, 7);
     assert!(run.hits.is_empty());
     assert_eq!(run.far.tally.rounds_lost, 1);
+}
+
+// Far, a pair locked ahead fires only down lines that meet the target, and lands both sides' bolts on it.
+#[test]
+fn far_guns_that_cross_ahead_fire_only_when_their_lines_meet_the_target() {
+    let mut run = Run::duel(GunSpec { spread_rad: 0.0, ..gun(ROLE_DUAL) }, (200.0, KIND_CAPITAL, 0));
+    run.mounts = [150.0, -150.0]
+        .iter()
+        .map(|&x| {
+            let at = v(x, 0.0, 0.0);
+            let mut m = Mount::new(1, 1, at, v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 0.0, true, 5.0, run.mounts[0].spec).with_pick_cone(25f64.to_radians());
+            m.set_crossing(500.0, 0.0);
+            m
+        })
+        .collect();
+    run.owner_of = vec![0; 2];
+    let mut high = run.rows.positions[1];
+    for _ in 0..10 * TPS {
+        run.tick(7);
+    }
+    let sides: Vec<usize> = [0, 1].iter().map(|&k| run.hits.iter().filter(|h| h.mount == k).count()).collect();
+    assert!(sides[0] >= 6 && sides[1] >= 6, "both sides land: {sides:?}");
+    run.hits.clear();
+    run.shots.clear();
+    high.y = 60.0;
+    run.rows.positions[1] = high;
+    for _ in 0..10 * TPS {
+        run.tick(7);
+    }
+    assert!(run.shots.is_empty(), "a hull above the lines is not fired at");
+}
+
+#[test]
+fn a_far_ship_under_a_cease_fire_ends_its_burst_and_fires_no_more() {
+    let mut run = Run::duel(gun(ROLE_DUAL), (200.0, KIND_CAPITAL, 0));
+    run.run(5, 7);
+    let fired = run.mounts[0].shots;
+    assert!(fired > 0);
+    run.owners[0].fire.cease = true;
+    run.run(20, 7);
+    assert!(run.mounts[0].shots - fired < 3, "the rest of a burst at most");
+    assert_eq!((run.mounts[0].burst_fired, run.mounts[0].target), (0, 2), "still laid on its target");
 }

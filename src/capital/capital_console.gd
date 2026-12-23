@@ -275,7 +275,7 @@ func _spawn(type_text: StringName, ahead_m: float) -> ConsoleResult:
 	if ship == null:
 		return ConsoleResult.failure("capital spawn: %s is not generated (scripts/gen_assets.sh, then import)" % type)
 	var basis: Basis = player.ship.global_basis
-	world.spawn(ship, world.to_universe(player.ship.global_position - basis.z * ahead_m), basis)
+	world.spawn(ship, world.to_universe(player.ship.global_position - basis.z * (ahead_m + player.ship.bow_reach_m())), basis)
 	ship.set_course(-basis.z, player.ship.linear_velocity)
 	focus = ship
 	return ConsoleResult.line("%s spawned %.0f m ahead" % [label, ahead_m])
@@ -347,7 +347,8 @@ func _propulsion_text() -> String:
 		return ""
 	if CapitalPropulsion.is_gravitic(ship.spec):
 		return "gravitic %.0f %%" % (100.0 * ship.spec.gravitic_fraction)
-	return "reaction, %s" % ("retros" if CapitalPropulsion.has_retros(ship.spec) else "flips to brake")
+	return "reaction, %s" % ("retros" if CapitalPropulsion.has_retros(ship.spec) else "flips to brake, weak retros" \
+			if CapitalPropulsion.has_weak_retros(ship.spec) else "flips to brake")
 
 
 func _helm_text() -> String:

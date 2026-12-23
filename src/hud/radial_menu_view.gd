@@ -118,8 +118,7 @@ func paint(canvas: Control) -> void:
 	for i: int in (count if count > 1 else 0):
 		var line: PackedVector2Array = RadialLayout.spoke(at, inner, outer, i, count)
 		canvas.draw_line(line[0], line[1], rim, maxf(2.0 * s, 1.0), true)
-	# Each label may be as wide as its slice is at the labels' radius.
-	var room: float = 2.0 * RadialLayout.label_radius(size) * sin(PI / float(maxi(count, 2))) * 0.92
+	var room: float = label_room(size, count)
 	for i: int in count:
 		var slot: Dictionary = slots[i]
 		var color: Color = slot.get("color", tint)
@@ -149,15 +148,27 @@ func paint(canvas: Control) -> void:
 	draws += 1
 
 
-# One line centred on `middle`, shrunk and then cut to fit `room`, with a shadow so it reads over a bright view.
-func _centred(canvas: Control, font: Font, text: String, middle: Vector2, px: float, color: Color, room: float) -> void:
-	if text.is_empty():
-		return
+## The size a line meant for `px` is drawn at to fit `room`: smaller for a long one, but never under `MIN_LABEL_SHARE` of it, where it
+## is cut instead.
+static func text_size(font: Font, text: String, px: float, room: float) -> int:
 	var size: int = maxi(roundi(px), MIN_TEXT_PX)
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x
 	if width > room:
 		size = maxi(maxi(int(floorf(float(size) * maxf(room / width, MIN_LABEL_SHARE))), MIN_TEXT_PX), 1)
-		width = minf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x, room)
+	return size
+
+
+## How wide a label or its second line may be on a ring of `count` in a window of `size`: its slice where the labels stand.
+static func label_room(size: Vector2, count: int) -> float:
+	return 2.0 * RadialLayout.label_radius(size) * sin(PI / float(maxi(count, 2))) * 0.92
+
+
+# One line centred on `middle`, shrunk and then cut to fit `room`, with a shadow so it reads over a bright view.
+func _centred(canvas: Control, font: Font, text: String, middle: Vector2, px: float, color: Color, room: float) -> void:
+	if text.is_empty():
+		return
+	var size: int = text_size(font, text, px, room)
+	var width: float = minf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x, room)
 	var baseline: Vector2 = middle + Vector2(-width * 0.5, float(size) * 0.35)
 	canvas.draw_string(font, baseline + Vector2(1.5, 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, room, size, SHADOW_COLOR)
 	canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, room, size, color)

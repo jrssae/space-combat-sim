@@ -68,6 +68,7 @@ fn layer(kind: u8) -> Layer {
         drop_mps: 20.0,
         clearance_m: 10.0,
         blast_scale: 1.0,
+        trigger: None,
         next_at: 0.0,
         search_at: 0.0,
     }
@@ -157,4 +158,29 @@ fn an_energy_mine_stops_a_stand_off_short_of_the_capitals_surface_not_at_its_cen
     assert_eq!(out.len(), 1);
     let stop = out[0].dest.z;
     assert!((f64::from(stop) + 5700.0).abs() < 15.0, "it stops 100 m off the bow face, not at the centre: z = {stop}");
+}
+
+#[test]
+fn a_layer_on_the_trigger_drops_when_it_is_pulled_with_nobody_astern() {
+    let rows = rows_of(&[(1, US, Vector3::ZERO, 100.0), (2, THEM, v(0.0, 0.0, 2000.0), 20.0)]);
+    let mut layers = [layer(GUIDED)];
+    layers[0].trigger = Some(OnTrigger { mode: 4, held: false, target: 0 });
+    assert!(lay(&mut layers, &Mines::default(), &rows, 1.0).is_empty(), "a hostile astern is the pilot's business");
+    let alone = rows_of(&[(1, US, Vector3::ZERO, 100.0)]);
+    layers[0].trigger = Some(OnTrigger { mode: 4, held: true, target: 0 });
+    assert_eq!(lay(&mut layers, &Mines::default(), &alone, 2.0).len(), 4);
+    assert!(lay(&mut layers, &Mines::default(), &alone, 10.0).is_empty(), "its cycle holds");
+}
+
+#[test]
+fn an_energy_mine_is_clear_of_its_ship_long_before_it_gets_there_at_its_shortest_range() {
+    // The ship may lay at 4 km from the target's center; the target closes at 200 m/s, a hull of 900 m about that center.
+    for radius in [150.0, 900.0] {
+        let mut rows = rows_of(&[(1, US, Vector3::ZERO, 200.0), (2, THEM, v(0.0, 0.0, -4011.0), radius)]);
+        rows.velocities[1] = v(0.0, 0.0, 200.0);
+        let out = lay(&mut [layer(ENERGY)], &Mines::default(), &rows, 1.0);
+        assert_eq!(out.len(), 1);
+        let off_ship = f64::from(crate::v3::length(out[0].dest)) - 200.0;
+        assert!(off_ship > 3.0 * 450.0, "it stops {off_ship} m from the hull that sent it (radius {radius})");
+    }
 }

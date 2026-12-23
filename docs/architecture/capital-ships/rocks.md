@@ -1,6 +1,6 @@
 # Architecture: Factions and capital ships, rocks
 
-### §22.17 Capital ships round rocks (Q148)
+### §22.21 Capital ships round rocks (Q148)
 
 ```
 native/src/capital_brain/rocks.rs          the detour round the rocks ahead of whatever course the helm holds

@@ -18,10 +18,13 @@ use crate::sim_core::ScsSimCore;
 /// works; per part in `points`: place (3), kind, works, half extents (3).
 pub const MOUNT_LEN: usize = 12;
 pub const POINT_LEN: usize = 8;
-/// `capital_add`'s `helm`: gravitic, retros, a_main, a_retro, a_rcs x and y, rate max (3), alpha max (3); `brain`: hull
-/// points, class value, threat and value weights, cripple, carrier.
+/// `capital_add`'s `helm`: gravitic, retros (`RETROS_*`, 0 for none), a_main, a_retro, a_rcs x and y, rate max (3), alpha max (3); `brain`: hull
+/// points, class value, threat and value weights, cripple, carrier, fights bow-on.
 pub const HELM_LEN: usize = 12;
-pub const BRAIN_LEN: usize = 6;
+pub const BRAIN_LEN: usize = 7;
+/// The helm's retros: a brake of their own, or only a weak push beside turning about (`HelmSpec::weak_retros`).
+const RETROS_FULL: f64 = 1.0;
+const RETROS_WEAK: f64 = 2.0;
 /// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
 pub const TUNING_LEN: usize = 18;
 /// `FlightBatch`'s command layout per ship.
@@ -34,6 +37,8 @@ struct Row {
     entry: Entry,
     order: i64,
     order_aim: Option<Vector3>,
+    /// `order` is from an order the ship was given (`Answer::ordered`).
+    ordered: bool,
     changes: u8,
 }
 
@@ -158,9 +163,10 @@ fn apply(row: &mut Row, a: &Answer) {
     // Round the rocks, whoever steers (the brain thought it for the course the helm holds).
     row.entry.helm.detour = a.detour.map(|c| (c.heading, c.velocity));
     row.entry.helm.detour_until = a.detour_until;
-    if row.order != a.order || row.order_aim != a.order_aim {
+    if row.order != a.order || row.order_aim != a.order_aim || row.ordered != a.ordered {
         row.order = a.order;
         row.order_aim = a.order_aim;
+        row.ordered = a.ordered;
         row.changes |= EVENT_ORDER;
     }
     row.changes |= a.events & (EVENT_WITHDRAW | EVENT_THREAT);
@@ -239,7 +245,8 @@ impl ScsSimCore {
             body,
             helm: HelmSpec {
                 gravitic: h[0] != 0.0,
-                retros: h[1] != 0.0,
+                retros: h[1] == RETROS_FULL,
+                weak_retros: h[1] == RETROS_WEAK,
                 cap: Capability {
                     a_main: h[2],
                     a_retro: h[3],
@@ -257,6 +264,7 @@ impl ScsSimCore {
                 cripple: b[4] != 0.0,
             },
             carrier: b[5] != 0.0,
+            bow_on: b[6] != 0.0,
             mounts: m
                 .as_chunks::<MOUNT_LEN>()
                 .0
@@ -311,6 +319,7 @@ impl ScsSimCore {
                     },
                     order: 0,
                     order_aim: None,
+                    ordered: false,
                     changes: 0,
                 });
             }
@@ -532,7 +541,8 @@ impl ScsSimCore {
         }
         let spec = HelmSpec {
             gravitic: h[0] != 0.0,
-            retros: h[1] != 0.0,
+            retros: h[1] == RETROS_FULL,
+            weak_retros: h[1] == RETROS_WEAK,
             cap: Capability {
                 a_main: h[2],
                 a_retro: h[3],
@@ -599,7 +609,8 @@ impl ScsSimCore {
 
     /// What GDScript is yet to hear since the last call: `[bodies, order targets, aims, flags, threat fighters, threat
     /// warships]`, one entry per capital with a change (flags: 1 its order changed, 2 it has an aim point, 4 it wants an exit
-    /// to withdraw through, 8 a carrier's count of hostiles within its launch reach changed, M10-T17).
+    /// to withdraw through, 8 a carrier's count of hostiles within its launch reach changed, 16 its target is one it was
+    /// ordered onto).
     #[func]
     fn capital_take_changes(&mut self) -> VarArray {
         let mut bodies = PackedInt64Array::new();
@@ -627,6 +638,9 @@ impl ScsSimCore {
             }
             if row.changes & EVENT_THREAT != 0 {
                 f |= 8;
+            }
+            if row.ordered {
+                f |= 16;
             }
             flags.push(f);
             fighters.push(row.entry.memory.threat_fighters as i32);

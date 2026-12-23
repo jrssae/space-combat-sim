@@ -19,7 +19,7 @@ import numpy as np
 
 from ..styles import Style
 from .geometry import Material, Mesh
-from .glb import GlbJoint, GlbPrimitive, write_glb
+from .glb import GlbJoint, GlbPrimitive, fine_colors, write_glb
 from .color import linear_to_srgb, srgb_to_linear
 from .image import streamed_sidecar, write_png
 from .chunks import ChunkCut, chunk_mesh_name
@@ -127,11 +127,13 @@ def atlas_of(parts: Sequence[TexturedPart], atlas_px: int = DEFAULT_ATLAS_PX, te
 
 
 def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool = False, face_mask: np.ndarray | None = None,
-                offset: Sequence[float] = (0.0, 0.0, 0.0), suffix: str = "", skinned: bool = False) -> list[GlbPrimitive]:
+                offset: Sequence[float] = (0.0, 0.0, 0.0), suffix: str = "", skinned: bool = False,
+                fine: np.ndarray | None = None) -> list[GlbPrimitive]:
     """The opaque and glass primitives, then the lamps' when any kept face is a running lamp (M10-T97): a glb vertex per (mesh
     vertex, UV), normals the parts' smooth vertex normals; with ``zones`` each vertex's livery zone in COLOR_0's red (zone / 255).
     ``face_mask`` keeps only some faces (a chunk's) and ``offset`` is subtracted from the positions; ``suffix`` follows the surfaces'
-    names (a tier of a big piece, M7-T24); ``skinned`` gives each vertex its part's joint."""
+    names (a tier of a big piece, M7-T24); ``skinned`` gives each vertex its part's joint. ``fine`` is each vertex's color where
+    the hull has fine lines (``glb.fine_colors``; one with livery zones has none)."""
     mesh = packed.mesh
     vertex_joint = np.zeros(mesh.vertex_count, dtype=np.int64)
     if skinned:
@@ -164,9 +166,22 @@ def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool 
             colors = np.zeros((len(source), 4))
             colors[:, 0] = packed.vertex_zone[source] / 255.0
             colors[:, 3] = 1.0
+        elif fine is not None:
+            colors = fine[source]
         out.append(GlbPrimitive(mesh.vertices[source] - np.asarray(offset, dtype=float), normals[source], unique[:, 1:3], inverse.reshape(-1),
                                 name + suffix, base, glass, colors=colors, joints=vertex_joint[source] if skinned else None))
     return out
+
+
+def fine_lines(mesh: Mesh, materials: Sequence[str], axis: int) -> np.ndarray | None:
+    """The vertices' colors (``glb.fine_colors``) where faces in one of the paints named are lines finer than a pixel from afar; ``None``
+    without any."""
+    chosen = np.array([m.name in materials for m in mesh.materials], dtype=bool)[mesh.face_material]
+    if not chosen.any():
+        return None
+    fine = np.zeros(mesh.vertex_count, dtype=bool)
+    fine[mesh.faces[chosen]] = True
+    return fine_colors(mesh.vertices, mesh.vertex_normals(), fine, axis)
 
 
 def shrink_map(image: np.ndarray, factor: int, key: str) -> np.ndarray:
@@ -301,11 +316,14 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         whole_inside = inside & ~glass_face
         if not whole_inside.any():
             whole_inside = None
-    primitives = _primitives(parts, packed, zones=bool(paintable), suffix=surface_suffix, skinned=bool(joints),
+    fine = fine_lines(mesh, style.extra.get("fine_line_materials", ()), style.extra.get("fine_line_axis", 0))
+    if fine is not None and paintable:
+        raise ValueError(f"{asset_id}: a hull with livery zones cannot have fine lines")
+    primitives = _primitives(parts, packed, zones=bool(paintable), suffix=surface_suffix, skinned=bool(joints), fine=fine,
                              face_mask=None if whole_inside is None else ~whole_inside)
     paths = [write_glb(out_dir / f"{asset_id}.glb", primitives, asset_id, joints)]
     if whole_inside is not None:
-        inner = _primitives(parts, packed, zones=bool(paintable), face_mask=whole_inside, suffix=surface_suffix, skinned=bool(joints))[0]
+        inner = _primitives(parts, packed, zones=bool(paintable), face_mask=whole_inside, suffix=surface_suffix, skinned=bool(joints), fine=fine)[0]
         paths.append(write_glb(out_dir / interior_mesh_name(asset_id), [inner], f"{asset_id}_interior", joints))
     names = [p.name for p in parts if p.mesh.face_count > 0]
     for cut in chunks:
@@ -316,7 +334,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         mask = np.isin(packed.face_part, members)
         if not mask.any():
             raise ValueError(f"chunk {cut.name!r} has no faces")
-        piece = _primitives(parts, packed, zones=bool(paintable), face_mask=mask, offset=cut.offset, suffix=surface_suffix)
+        piece = _primitives(parts, packed, zones=bool(paintable), face_mask=mask, offset=cut.offset, suffix=surface_suffix, fine=fine)
         paths.append(write_glb(out_dir / chunk_mesh_name(asset_id, cut.name), list(piece), f"{asset_id}_chunk_{cut.name}"))
     for key in MAP_KEYS:
         png = out_dir / f"{asset_id}_{key}.png"
@@ -340,7 +358,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     if sections:
         glass_face = np.array([m.transmittance for m in mesh.materials], dtype=float)[mesh.face_material] > 0.0
         cut_files, section["sections"] = write_sections(
-            out_dir, asset_id, mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces], packed.face_uv01, glass_face, sections,
+            out_dir, asset_id, mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces],
+            packed.face_uv01 if fine is None else np.concatenate([packed.face_uv01, fine[mesh.faces]], axis=2), glass_face, sections,
             (OPAQUE_SURFACE + surface_suffix, GLASS_SURFACE + surface_suffix), ((1.0, 1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 0.3)),
             inside, open_volume)
         paths += cut_files

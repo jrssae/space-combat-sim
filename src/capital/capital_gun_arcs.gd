@@ -1,0 +1,114 @@
+class_name CapitalGunArcs
+extends RefCounted
+## A capital's guns that turn: pairs standing on a base or a hinge that swing through an arc to one side of the ship and tilt away
+## from their base, some below level too, and turrets that turn all the way round (-180 to 180), as the hardpoints give them (`rig`
+## the model that moves, `rig_up` its turning axis, `arc`). This reads the arc into the frame the native rows aim it in
+## (`capital_gun_arcs.rs`): the axis up, azimuth 0 the arc's middle. Pure but for `join`.
+##
+## `arc`: `from_deg` to `to_deg` round the axis, measured from dead ahead toward the side away from the ship; `rest_deg` where it
+## rests; `tilt_deg` the least and most it lifts from the plane it turns in; `floor_deg`, for a gun its own hull lets dip less at some
+## bearings, `[bearing, lowest tilt]` points with straight lines between them; and `neighbor`, the pair beside it (`name`): of the two
+## only one at a time turns past abeam toward the other, which keeps `keep_off_deg` off its own way back, and within `near_deg` of
+## that way a pair is raised `near_tilt_deg` or more.
+
+## A cone for what weighs a mount by a cone alone (the capital's brain): round the arc's middle, never wider than this, deg; for a
+## gun that turns all the way round, everything over its lowest tilt.
+const CONE_HALF_MAX_DEG: float = 80.0
+const CONE_HALF_LEVEL_DEG: float = 45.0
+
+
+## Whether hardpoint `entry` is a gun that turns through an arc.
+static func has_arc(entry: Dictionary) -> bool:
+	return entry.get("arc") is Dictionary and entry.has("rig_up")
+
+
+## What the arc of `entry` changes in its mount (`CapitalGunMounts`): `axis`, `zero`, `half_deg` and `pick_half_deg` in the arc's
+## own frame, `cone_axis` and `cone_half_deg`, and `arc`: `{half_deg, max_elevation_deg, rest_deg, floor_deg, neighbor}` with the
+## floor's points as azimuths in that frame and the neighbor's entry as the file gives it. Empty without one.
+static func of_entry(entry: Dictionary) -> Dictionary:
+	if not has_arc(entry):
+		return {}
+	var arc: Dictionary = entry["arc"]
+	var up: Vector3 = vec3(entry["rig_up"], Vector3.UP).normalized()
+	var ahead: Vector3 = Vector3.FORWARD.slide(up).normalized()
+	var at: Vector3 = vec3(entry.get("position"), Vector3.ZERO).slide(up).slide(ahead)
+	var out: Vector3 = at.normalized() if at.length() > 1e-3 else ahead.cross(up)
+	var from: float = deg_to_rad(float(arc.get("from_deg", 0.0)))
+	var to: float = deg_to_rad(float(arc.get("to_deg", 180.0)))
+	var tilt: Array = arc.get("tilt_deg", [0.0, 0.0])
+	var middle: Vector3 = _round(ahead, out, 0.5 * (from + to))
+	var rest: Vector3 = _round(ahead, out, deg_to_rad(float(arc.get("rest_deg", 0.0))))
+	var full: bool = absf(to - from) >= TAU - 1e-6
+	var low := PackedFloat64Array()
+	for point: Array in arc.get("floor_deg", []):
+		low.append_array([rad_to_deg(azimuth(up, middle, _round(ahead, out, deg_to_rad(float(point[0]))))), float(point[1])])
+	var mid_tilt: float = deg_to_rad(0.5 * (float(tilt[0]) + float(tilt[1])))
+	return {
+		"axis": up,
+		"zero": middle,
+		"half_deg": 90.0 - float(tilt[0]),
+		"pick_half_deg": 90.0 - float(tilt[0]),
+		"on_axis": false,
+		"cone_axis": up if full else (middle * cos(mid_tilt) + up * sin(mid_tilt)).normalized(),
+		"cone_half_deg": 90.0 - float(tilt[0]) if full else minf(CONE_HALF_LEVEL_DEG + float(tilt[1]) - float(tilt[0]), CONE_HALF_MAX_DEG),
+		"arc": {
+			"half_deg": rad_to_deg(0.5 * absf(to - from)),
+			"max_elevation_deg": float(tilt[1]),
+			"rest_deg": rad_to_deg(azimuth(up, middle, rest)),
+			"rest": rest,
+			"floor_deg": low,
+			"neighbor": arc.get("neighbor", {}),
+		},
+	}
+
+
+## Gives the arcs of a ship's `mounts` to the native `rows`: `indices` is each mount's index there by its name, and
+## `pairs` the bodies that move with them, which never stand in their own fire. Returns the names of the mounts that turn, in order.
+static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[String, int], pairs: Array[CapitalGunPair]) -> PackedStringArray:
+	var turning := PackedStringArray()
+	var places: Dictionary[String, Vector3] = {}
+	for m: Dictionary in mounts:
+		places[str(m["name"])] = m["position"]
+	for m: Dictionary in mounts:
+		if not m.has("arc") or not indices.has(str(m["name"])):
+			continue
+		var index: int = indices[str(m["name"])]
+		var arc: Dictionary = m["arc"]
+		var beside: Dictionary = arc["neighbor"]
+		var other: String = str(beside.get("name", ""))
+		var toward: float = 0.0
+		if places.has(other):
+			toward = rad_to_deg(azimuth(m["axis"], m["zero"], places[other] - (m["position"] as Vector3)))
+		rows.set_mount_arc(index, arc["half_deg"], arc["max_elevation_deg"], arc["rest_deg"], indices.get(other, -1), toward,
+				float(beside.get("keep_off_deg", 0.0)), float(beside.get("near_deg", 0.0)), float(beside.get("near_tilt_deg", 0.0)))
+		if not (arc["floor_deg"] as PackedFloat64Array).is_empty():
+			rows.set_mount_floor(index, arc["floor_deg"])
+		var rig: Dictionary = TurretRig.entry_of(str(m.get("rig", "")))
+		if not rig.is_empty():
+			var muzzles := PackedVector3Array()
+			for raw: Variant in rig.get("pitch_muzzles", []):
+				muzzles.append(vec3(raw, Vector3.ZERO))
+			rows.set_mount_barrels(index, vec3(rig.get("trunnion"), Vector3.ZERO), muzzles)
+		for pair: CapitalGunPair in pairs:
+			if pair.mount == str(m["name"]) and not pair.turns_only:
+				rows.set_mount_body(index, pair.get_instance_id(), pair.housing.get_instance_id() if pair.housing != null else 0)
+		turning.append(str(m["name"]))
+	return turning
+
+
+## The azimuth (rad) of direction `toward` in the frame of a mount turning round `up` from `zero`, as the core measures it.
+static func azimuth(up: Vector3, zero: Vector3, toward: Vector3) -> float:
+	return atan2(toward.dot(up.cross(zero)), toward.dot(zero))
+
+
+## The pose of a mount turned to `p_azimuth` round `up` from `zero`, in the ship's frame: -z along the barrels laid level.
+static func turned(up: Vector3, zero: Vector3, p_azimuth: float) -> Basis:
+	return Basis.looking_at(zero * cos(p_azimuth) + up.cross(zero) * sin(p_azimuth), up)
+
+
+static func vec3(raw: Variant, fallback: Vector3) -> Vector3:
+	return Vector3(float(raw[0]), float(raw[1]), float(raw[2])) if raw is Array and (raw as Array).size() == 3 else fallback
+
+
+static func _round(ahead: Vector3, out: Vector3, angle: float) -> Vector3:
+	return (ahead * cos(angle) + out * sin(angle)).normalized()

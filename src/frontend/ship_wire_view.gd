@@ -64,13 +64,12 @@ func _apply() -> void:
 	if not is_inside_tree():
 		return
 	_stale = false
-	var spec: ShipSpec = ShipCatalog.spec_for(type) if not type.is_empty() else null
-	var mesh: Mesh = MeshAssets.for_asset(spec.asset_id) if spec != null else null
-	if mesh == null:
+	var parts: Array[Dictionary] = HudWires.parts_of_type(type) if not type.is_empty() else ([] as Array[Dictionary])
+	if parts.is_empty():
 		wire.clear()
 	else:
 		_fit()
-		wire.show_hull(spec.asset_id, [{"mesh": mesh, "transform": Transform3D.IDENTITY}] as Array[Dictionary])
+		wire.show_hull(ShipCatalog.hull_spec(type).asset_id, parts)
 	_sync_live()
 
 

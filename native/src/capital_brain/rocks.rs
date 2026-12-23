@@ -1,4 +1,4 @@
-//! A capital ship's way round the rocks ahead (Q148, §22.17): a rock is a lethal ram for any hull, so at every think the
+//! A capital ship's way round the rocks ahead (Q148, §22.21): a rock is a lethal ram for any hull, so at every think the
 //! course its helm is to fly (the brain's, or the caller's orders) goes through the fighters' avoidance filter
 //! (`pilot::avoid`) over the rocks it could meet, and a course the filter bends becomes the helm's detour until the next think.
 //!

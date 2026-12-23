@@ -74,7 +74,8 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   credit). An opener that touches the black ring of its own point holds it `OWN_DEPARTURE_HOLD_S` (3 s) more, then it collapses on
   whatever is still inside; while ships asked through the point after it (a carrier's craft) can still come, at most
   `GateJump.FOLLOW_WINDOW_S` past its crossing of the mouth, or are in its funnel, it holds for them (`JumpVortex.craft_until_s`,
-  `CarrierJumps`, Q11). Gates are exempt: their vortex closes by its timing and waits for its ships (T22).
+  `CarrierJumps`, Q11). An opener on its way down its own funnel is in range however deep the funnel. A craft whose time is up
+  before the mouth is let off (`JumpVortex.let_off`): it keeps clear, and the close spares it. Gates are exempt: their vortex closes by its timing and waits for its ships (T22).
 - **Raids and missions, by data.** A mission spawn says `arrival: "jump"` with `via: "carrier"` or `via: "gate"` (`arrival: "gate"`
   is the same as `via: "gate"`; a `jump` with no `via` is only for a capable ship, else an error), and optionally
   `carrier: {"class", "then"}`. An encounter pools file has `via: {"raid": "carrier" | "gate"}` and `carrier`; its `gate` share still

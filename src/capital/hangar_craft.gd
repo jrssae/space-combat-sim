@@ -28,6 +28,16 @@ static func acquire(pool: ShipPool, world: WorldFrame, carrier_ship: CapitalShip
 	return combatant
 
 
+## The types of the next `count` fighters of `stock`, fewer when it runs out.
+static func next_fighters(stock: Dictionary, count: int) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for type: Variant in stock:
+		if is_fighter(type):
+			for k: int in mini(int(stock[type]), count - out.size()):
+				out.append(type)
+	return out
+
+
 static func is_fighter(type: StringName) -> bool:
 	return ShipCatalog.entry_text(type, "role") == "fighter"
 

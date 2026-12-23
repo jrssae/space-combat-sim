@@ -16,6 +16,7 @@ import numpy as np
 
 from tools.procgen import build
 from tools.procgen.core import outline_mesh as om
+from tools.procgen.core import wire_mesh
 from tools.procgen.core.context import AssetOutputs
 from tools.procgen.core.glb import GlbPrimitive, read_glb, write_glb
 
@@ -134,6 +135,21 @@ class OutlineFiles(unittest.TestCase):
             sidecar = (out / "hull_far_outline.glb.import").read_text(encoding="utf-8")
             self.assertIn("meshes/generate_lods=false", sidecar)
             self.assertEqual(sorted(om.files_of(manifest)), ["drum_outline.glb", "hull_far_outline.glb", "hull_far_outline.glb"])
+
+    def test_a_hulls_own_wire_mesh_is_the_source_of_its_outline(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            manifest = {**self._asset(out), "centroid_offset": [0.0, 0.0, 100.0]}
+            written = wire_mesh.add_wire(out, manifest, "hull", *_box((0, 0, 100), (30, 8, 8)))
+            self.assertEqual([p.name for p in written], ["hull_wire.glb", "hull_wire.glb.import"])
+            entry = manifest["pieces"]["hull"]["mesh"]
+            self.assertEqual(entry["wire"], {"file": "hull_wire.glb", "triangles": 12, "vertices": 8})
+            self.assertEqual(manifest["mesh"]["wire"], entry["wire"], "a hull and its piece share it")
+            self.assertNotIn("wire", manifest["pieces"]["drum"]["mesh"])
+            places = read_glb(out / "hull_wire.glb").primitives[0].positions
+            np.testing.assert_allclose(places.max(axis=0), (15, 4, 4), err_msg="in the asset's frame, not the ship's")
+            self.assertEqual(sorted(p.name for p in om.add_outlines(out, manifest)), ["drum_outline.glb", "hull_wire_outline.glb"])
+            self.assertEqual(entry["outline"]["source"], "hull_wire.glb")
 
     def test_the_catalogue_names_the_hulls_that_get_one(self) -> None:
         ships = json.loads(om.CATALOGUE.read_text(encoding="utf-8"))["ships"]

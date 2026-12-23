@@ -25,7 +25,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
 - **Mounts.** `BeamMounts` reads the hull's `hardpoints.json` `weapons[]` of kind `beam`: the place and `forward` in the body frame
   (rotating pieces at rest), the arc's half angle from the mount's `arc_deg`, else half the weapon's `arc_deg` in the loadouts, else a
   hemisphere. An anti-capital weapon's damage is multiplied by the hull's `damage_scale` (Q54). The Omega's six `ea_sweep_beam`s: two
-  fore and four aft hemispheres.
+  fore, locked ahead in its bow pods ("Locked ahead" in §22.7), and four aft hemispheres.
 - **Aim and pick.** An emitter's aim is a unit vector in its ship's frame, turned toward its target at its turn rate (resting forward
   with none; a sustained beam that loses its target holds its line for the rest of its time on), so a beam sweeps after a crossing
   target. It fires once its aim is within half a degree of the target's centre (or the angle half the target's size subtends). It
@@ -107,9 +107,26 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   anti-capital weapon, Q54; a hull's own `weapon_damage` in place of a weapon's usual damage, its mines' too: the Vorchan II hits
   1.8 times as hard, Q185). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
   usual 10 deg below the base) and slews at its traverse and elevation rates; a **fixed gun** (traverse under 90 deg: the
-  Hyperion's bow heavies, the Nova's 12 fixed pulse cannons, Q71) aims only within its gimbal round its `forward` and holds targets in a
+  Hyperion's bow heavies, the Nova's 8 fixed pairs, Q71) aims only within its gimbal round its `forward` and holds targets in a
   cone 25 deg wider, so the helm can bring one onto its line; a **launcher** covers 120 deg round its cells' axis (its rounds climb
   out and turn; a torpedo tube 45 deg). Interceptor mounts are rows of the same table (§22.8), beams T12's.
+- **Locked ahead, crossing at the target's range (Q196).** Guns or beams that face straight ahead, off the ship's middle line and
+  aimed by its helm, would pass either side of a small target if their lines were parallel. A mount whose hardpoint says
+  `crosses_ahead` turns its *shot*, side to side only, about the ship's up axis, to meet the ship's middle plane at the target's
+  range; the height never changes and nothing on the model moves. The range is the distance ahead along the bow to where the target
+  will be when the shot arrives (a beam: where it is), so both sides cross at one point whatever their places fore and aft; far off
+  the lines tend to parallel, and with no target they are parallel. It is never nearer than `nearest_crossing_m` (m ahead of the
+  body frame's origin), which the build works out against the ship's own drawn hull (`tools/procgen/core/crossing.py`: the shot's
+  radius and spread, rotating pieces at every angle; one value a ship, the furthest any of its mounts needs, never behind the bow).
+  Every barrel of a mount has its own line to the point. Each shot of a burst, each tick of a sustained beam and each far roll
+  (§22.14) takes the range of that moment. Such a gun or beam fires only when its turned line meets the target's hull (a charged
+  beam waits), and it holds targets in a cone 25 deg round the ship's middle line for the helm; the brain sees a gun with no swing.
+  The Avioki's heavy pulse lasers, the Nova's fixed pairs and the Omega's bow pods use it. The Hyperion's bow heavies do not: they swing 3 deg
+  and lay themselves; the Vorchans' stand on the middle line. The maths is `native/src/crossing_kernels.rs`.
+  A flown capital's mounts take the pilot's selected target, or none for parallel lines, with the trigger
+  ([§22.18](flown-capital.md)); `crossing_lines(ship, target)` (`CapitalGuns`, `CapitalBeams`) tells where the lines run.
+- **Guns that turn through an arc** to one side of the ship (`rig`, `rig_up` and `arc` on the hardpoint; the Nova's swivel, interceptor
+  and hangar pairs) have their own page: §22.17.
 - **Pick.** On a staggered beat every 15 ticks: its ship's order (`CapitalGuns.set_order`, for T16) for an anti-capital or
   dual weapon, else the nearest hostile by rank (`rank`: a live hull of its own class first, anti-fighter guns fighters,
   anti-capital guns capitals, dual either; then a live hull of the other class; last a disabled hull or hulk; a torpedo
@@ -123,6 +140,15 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   volume centres lying highest over its base that does (`aim_local`, in the target's frame); a mount whose every candidate is
   hidden waits 60 ticks. A fixed gun with no gimbal whose own barrel line is free takes a target hidden from it all the same: the
   helm brings that line onto it (the Vorchan's keel gun looks out through a slot under the beak's tip). A launcher is never hidden.
+- **Picks a loadout asks for (Q192).** A hull's `spread_targets` lists weapons whose mounts on it spread their fire: each takes
+  a target no other spreading mount of its ship holds before one they hold (`note_taken`, below the same target free in
+  `rank`), so its guns share a fighter only when none is free, then the one fewest of them hold (Q194: evenly, ties to the
+  nearest), and, anti-fighter, still take a capital only with no fighter in
+  reach. Its `capitals_only` lists weapons that never take a fighter, not on a fighter order either (`takes`), as a torpedo.
+  A spreading heavy weapon (the Primus's big turrets) finds its own capital, not the one the brain picks, but takes a target the
+  ship was ordered onto (`Owner::ordered`: an attack order, *on my target*) when it can (Q209).
+  Set per mount after `add_mount` (`set_mount_picks`); a hull that lists neither picks as before. The Vorchans' wing guns
+  spread; their fixed accelerators keep to capitals, aimed by the brain's bow-on attitude.
 - **Fire.** A gun leads its aim point (the turret kernels' `aim`, `gate`, `spread`, `shot`) and fires when its miss is within the
   target's radius (a capital: a tenth of it, at least 20 m); a fixed gun fires when its barrel's line, against the target's
   motion over the flight, meets the target's surface or one of its rotating sections (its sphere for a small hull). The line
@@ -149,12 +175,12 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
 - **Tests.** Rust `capital_gun_kernels::tests` (review round: a held capital traded for a fighter, an order taken while
   holding, disabled hulls last, launcher reach, `remove_owner` keeping each missile on its own mount, picks on the beat alike;
   `rows::tests` the own drum), lead and cycle, friends and range, arcs, roles, orders, lost mounts and half rate,
-  the disguise, its own hull, a hidden centre aimed past, fixed guns on their line, across a big hull, on its rotating section
+  the disguise, its own hull, a hidden centre aimed past, spreading picks and capitals only, fixed guns on their line, across a big hull, on its rotating section
   and past their own pods, bursts, barrels,
   salvos, torpedoes, guidance, determinism); GUT `test_capital_gun_mounts` (every gun and launcher spec against the loadouts, no
   `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_capital_guns` (the main scene: Omegas
   side by side hit by section and the missiles blast; a lost mount and a disabled ship; the renegade's disguise; the Nova's fixed
-  guns; the Nova's swivelling hangar pods abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
+  guns; `test_capital_crossing`: the lines that cross, at each range and on each hull; the Nova's hinged hangar pairs abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
   engaged only with nothing live in reach; a ship's own bolt through its drum; the console), `test_capital_gun_threads`.
 - **Known gaps.** The `capital` brain (T16, §22.10) orders the anti-capital and dual mounts onto its target (the heavy ones at a
   subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash or
@@ -249,12 +275,19 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   (`queue`, `is_queued`) for the field's landing at the end of its step, which the native blast batch runs (M10-T76, §22.4:
   one blast each, falloff damage and push on every hull in reach, friend or foe), and the field draws each one that went off
   (`MineField.went_off`, `DestructionDirector.watch_mines`).
+- **When a laid mine is live** (T177), the player's or an AI's: once its time is over (an energy mine: it has arrived) and its
+  layer's hull surface has once been `clear_blasts` (1.5) blast radii away (90 m guided, 450 m energy;
+  `mine_kernels::clear_of_layers`, for good once met). Until then it is `DORMANT`, and an energy mine's fuse starts only when it
+  is live. A layer destroyed or gone holds nothing back but the time. A placed mine has no layer and is live at once.
+- **Safe mines.** `MineLayers.make_safe` stops the trigger, the homing (a hunting mine stops there) and the fuse of every mine a
+  ship laid, at any range, and of those it lays later; a touch, a shot or a blast still sets them off. Live again, a fuse burns
+  its whole length. `forget_safe` (a respawn) ends it for mines to come. Only the player gives the order (§22.18).
 - **In flight a mine is a bolt row.** An energy mine and a homing guided mine are owned bolt rows of the missile kind (no
   damage, no look, `hits_left` from the kind's toughness): the capitals' interceptors shoot them down like any missile (three
   pulses for an energy mine), and so do the guns of any hostile ship, the player's and the fighters' included: each tick
   `mine_kernels::shots_on_flights` takes every hostile bolt or missile whose swept sphere touched a flying mine's body on its last
   move (`intercept_kernels::first_touch`, bolt rows in row order, never a beam or a pulse) and spends it against one of the mine's
-  hits (`ScsMineRows.shots_on_flight`; main thread, no randomness: 1 and 6 threads alike, `test_mine_flight_threads`); the field draws the mine itself from its row's place. A row spent by the pulses takes the mine out
+  hits (`test_mine_flight_threads`); the field draws the mine itself from its row's place. A row spent by the pulses takes the mine out
   of play with no blast; a row that vanished (a hull struck it, its time ran out) sets it off where it was. A mine on the ground
   is no bolt: only touches, shots (placed fields) and blasts reach it. Batteries cover the hemispheres over their decks, so an
   Omega's side batteries engage a mine coming in from the flank, not one level along its axis.
@@ -265,8 +298,8 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   mine at where it will be, stopping 100 m short of its surface (`surface::path_entry`); the Vorchan's mount (`centauri_guided_mine`)
   drops 4 guided mines side by side every 30 s while a hostile hull is within 3 km astern, at most 12 in play from the ship. A
   layer's blast scale (`set_layer_blast_scale`, the hull's `weapon_damage` over the mine's) stays with each mine it lays. A
-  lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`). The Vorchans have the guided one;
-  the energy launchers wait for the G'Quan (T25), so their tests drive the test cruiser's.
+  lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`). The energy
+  launchers wait for the G'Quan (T25): their tests drive the test cruiser's.
 - **Placing fields (data).** A scenario's `minefields[]` and a mission's `MissionApi.lay_minefield` take one entry
   (`MineFieldPlan`: `faction`, `kind`, `pattern` box, sphere, shell, ring, line or points, its numbers, `seed`, `min_gap_m`;
   `centre` the field's anchor in a scenario, `at` and `anchor` in a mission). The mines of a placed field are `StaticRows` of
@@ -281,11 +314,10 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   (102 rows): median 40 us a tick, p99 70 us, with one thread and six (`test_mine_cost`); a blast's landing is T09's
   170 to 220 us each.
 - **Console and state.** `mines [view|set_off|list|spawn|clear]`, provider `mines` (`info.md`); `MineConsole` is registered by
-  `Main`. Tests: `mine_kernels` and `mine_layers` in cargo; `test_mine_kinds`, `test_mine_field_plan`, `test_mine_field`
-  (the scene: trigger, falloff, chain, a death's blast, the hull touch, the energy mine arriving and shot down, guided drops,
-  radar, scenario and mission data, console), `test_mine_field_threads`, `test_mine_cost`, and the M7-T64 files ported
-  (`test_standins`, `test_rocks_and_mines`, `test_mine_blast`, `test_bench`).
-- **Known gaps.** A mine on the ground laid in battle is reached only by touches and blasts (a placed field's mines are shot by the hit resolver's rock grid, any side's bolt, one hit each); a guided mine does not
+  `Main`. Tests: `mine_kernels` and `mine_layers` in cargo; `test_mine_kinds`, `test_mine_field_plan`, `test_mine_field` (the scene),
+  `test_mine_field_threads`, `test_mine_order_threads`, `test_mine_cost`, `test_standins`, `test_rocks_and_mines`,
+  `test_mine_blast`, `test_bench`.
+- **Known gaps.** A resting mine laid in battle is reached only by touches and blasts; a guided mine does not
   home on a hull with no hit volumes beyond its sphere's gap; an energy mine's stand-off is read from the surface at launch (a
   target that turns after launch may be missed); the bench's counters and `StandinDirector.add_mines` stay until T45.
 

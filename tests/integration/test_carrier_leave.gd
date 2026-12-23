@@ -1,0 +1,241 @@
+extends TestSteps
+## A carrier leaves a fight with its fighters, in the real main scene: a Nova through the gate (it has no drive), an Omega and a
+## Hyperion through their own points, all at once. Slowly hurt they wait for every fighter; about to be lost they go at once; with
+## nothing hostile about their fighters dock first; none dies in a funnel. Also the steps a flown carrier's pilot calls.
+
+const SPEED_UP: float = 8.0
+const Order = CarrierWing.Order
+## Where each stands, in the gate's frame.
+const PLACES: Dictionary = {&"ea_nova": Vector3(300.0, 200.0, -2800.0), &"ea_omega": Vector3(-6000.0, 5000.0, -9000.0),
+		&"ea_hyperion": Vector3(6000.0, 5000.0, -9000.0)}
+
+var main: Main
+var brains: CapitalBrains
+var caps: Dictionary = {}  # type -> CapitalShip
+var fate: Dictionary = {}  # Combatant -> [type, "out", "docked", "lost" or the cause of a funnel's kill]
+
+
+func before_each() -> void:
+	get_tree().paused = false
+	caps = {}
+	fate = {}
+	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
+	main.input_source = FakeInputSource.new()
+	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
+	main.scenario_seed = 5
+	main.waves_auto_start = false
+	add_child_autofree(main)
+	await _ticks(2)
+	for c: Combatant in main.ships.alive():
+		if c != main.combatant:
+			main.ships.release(c)
+	brains = CapitalBrains.attach(main.world)
+
+
+# Flies at `SPEED_UP` for `seconds` of the sim's time, or until `done`.
+func _fly(seconds: float, done: Callable = Callable()) -> void:
+	var before: Array = [Engine.physics_ticks_per_second, Engine.time_scale, Engine.max_physics_steps_per_frame]
+	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
+	Engine.time_scale = SPEED_UP
+	Engine.max_physics_steps_per_frame = roundi(SPEED_UP)
+	var t0: float = SimClock.now()
+	while SimClock.now() - t0 < seconds and not (done.is_valid() and bool(done.call())):
+		await get_tree().physics_frame
+	Engine.physics_ticks_per_second = before[0]
+	Engine.time_scale = before[1]
+	Engine.max_physics_steps_per_frame = before[2]
+
+
+# A carrier of each of `types` at its place with its first wing out, a hostile that cannot be killed near it when `in_combat`.
+func _carriers(types: Array[StringName], in_combat: bool) -> void:
+	var gate: Jumpgate = main.gates.gate()
+	var rest: Vector3 = main.world.rest_velocity()
+	for type: StringName in types:
+		var cap: CapitalShip = CapitalShip.create(type, Factions.EARTH_ALLIANCE, String(type).to_upper(), rest)
+		assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % type)
+		cap.tier_exempt = true
+		main.world.spawn(cap, main.world.to_universe(gate.global_transform * (PLACES[type] as Vector3)),
+				Basis.looking_at(gate.global_basis.z, gate.global_basis.y))
+		cap.set_course(Vector3.ZERO, rest)
+		CapitalGuns.of(main.world).hold(cap, true)
+		CapitalBeams.of(main.world).hold(cap, true)
+		cap.hangar.auto = false
+		cap.hangar.prepare_pool()
+		caps[type] = cap
+	await _ticks(3)
+	for type: StringName in types:
+		var hangar: CapitalHangar = (caps[type] as CapitalShip).hangar
+		hangar.launch_wing(0)
+		hangar.docked.connect(func(ship: Ship) -> void:
+			for c: Combatant in fate:
+				if c.ship == ship:
+					fate[c][1] = "docked")
+	await _fly(120.0, func() -> bool:
+		return caps.values().all(func(cap: CapitalShip) -> bool: return not cap.hangar.is_launching()))
+	for type: StringName in types:
+		for entry: Dictionary in (caps[type] as CapitalShip).hangar.craft_out():
+			var c := entry["combatant"] as Combatant
+			fate[c] = [type, "out"]
+			c.damageable.destroyed.connect(func(info: HitInfo) -> void:
+				fate[c][1] = "lost"
+				gut.p("%s lost: %s" % [c.display_name, info.cause]))
+		if in_combat:
+			_bandit(caps[type])
+	await _fly(6.0)
+
+
+func _bandit(cap: CapitalShip) -> void:
+	var pool: ShipPool = ShipPool.for_tree(get_tree())
+	pool.prepare(&"raider_fighter", 3)
+	var at: UniversePos = main.world.to_universe(cap.global_transform * Vector3(3000.0, 1000.0, 0.0))
+	var made: Dictionary = BrainFactory.from_behaviour({"type": "idle"}, at, 3)
+	var c: Combatant = pool.acquire("Bandit", at, Basis.IDENTITY, main.world.rest_velocity(), made["brain"] as PilotBrain, &"raider_fighter")
+	c.damageable.invulnerable = true
+
+
+func _hull_to(cap: CapitalShip, share: float) -> void:
+	cap.damageable.hull.hp = share * cap.damageable.hull.max_hp
+	cap.damage.hull_hp = share * cap.damage.hull_max
+	CarrierJumpsConsole.hurt(cap, 1.0)
+
+
+# Hurts every carrier so badly that it withdraws, and goes on taking `a_second` of its hull until it is gone. Returns the
+# verdict each went on.
+func _leave_hurt(a_second: float, seconds: float) -> Dictionary:
+	var why: Dictionary = {}
+	for cap: CapitalShip in caps.values():
+		cap.release_helm()
+		_hull_to(cap, 0.29)
+	var last: Array[float] = [SimClock.now()]
+	await _fly(seconds, func() -> bool:
+		var now: float = SimClock.now()
+		if now - last[0] < 0.5:
+			return false
+		for type: StringName in caps:
+			var cap: CapitalShip = caps[type]
+			if cap.is_visible_in_tree():
+				_hull_to(cap, cap.damageable.hull.fraction() - a_second * (now - last[0]))
+				var leave: CarrierLeave = brains.leave_of(cap)
+				if leave != null and leave.reason != CarrierLeave.WAITS:
+					why[type] = leave.reason
+		last[0] = now
+		return caps.values().all(func(cap: CapitalShip) -> bool: return not cap.is_visible_in_tree()))
+	await _fly(GateJump.FOLLOW_WINDOW_S + 10.0, func() -> bool:
+		return fate.keys().all(func(c: Combatant) -> bool: return not c.ship.is_visible_in_tree()))
+	return why
+
+
+# How `type`'s fighters ended: `{docked, through, left, lost}`.
+func _count(type: StringName) -> Dictionary:
+	var n: Dictionary = {"docked": 0, "through": 0, "left": 0, "lost": 0}
+	for c: Combatant in fate:
+		if fate[c][0] == type:
+			var end: String = fate[c][1]
+			n[end if end != "out" else "left" if c.ship.is_visible_in_tree() else "through"] += 1
+	gut.p("%s: %s" % [type, n])
+	return n
+
+
+func test_slowly_hurt_they_wait_for_every_fighter_and_all_go_through() -> void:
+	await _carriers([&"ea_nova", &"ea_omega", &"ea_hyperion"], true)
+	var why: Dictionary = await _leave_hurt(0.0004, 240.0)
+	for type: StringName in caps:
+		assert_eq(why.get(type), CarrierLeave.FORMED, "%s goes with everyone" % type)
+		assert_eq(brains.withdrawing_via(caps[type]), CapitalWithdraw.VIA_GATE if type == &"ea_nova" else CapitalWithdraw.VIA_OWN_POINT)
+		var n: Dictionary = _count(type)
+		assert_eq(n["docked"], 0, "%s: nobody docks in a fight" % type)
+		assert_eq(n["lost"] + n["left"], 0, "%s: none dies in a funnel, none stays" % type)
+		assert_gt(n["through"], 0)
+
+
+func test_about_to_be_lost_they_go_at_once() -> void:
+	await _carriers([&"ea_omega", &"ea_hyperion"], true)
+	for c: Combatant in fate:  # far off in the fight
+		c.ship.reset_to(Transform3D(c.ship.global_basis, c.ship.global_position + Vector3(0.0, 9000.0, 0.0)))
+		c.ship.linear_velocity = main.world.rest_velocity()
+	var t0: float = SimClock.now()
+	var why: Dictionary = await _leave_hurt(0.0019, 110.0)
+	for type: StringName in caps:
+		assert_eq(why.get(type), CarrierLeave.SINKING)
+		assert_false((caps[type] as CapitalShip).is_hulk(), "%s got away in %.0f s" % [type, SimClock.now() - t0])
+		assert_false((caps[type] as CapitalShip).is_visible_in_tree())
+		var n: Dictionary = _count(type)
+		assert_eq(n["docked"] + n["lost"], 0)
+		assert_gt(n["through"], n["left"], "%s: most of them made it" % type)
+
+
+func test_with_no_drive_they_go_through_a_friendly_ships_point() -> void:
+	await _carriers([&"ea_nova"], true)
+	var nova: CapitalShip = caps[&"ea_nova"]
+	var friend: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "FRIEND", main.world.rest_velocity())
+	friend.tier_exempt = true
+	main.world.spawn(friend, main.world.to_universe(nova.global_transform * Vector3(0.0, 1200.0, 0.0)), nova.global_basis)
+	friend.set_course(Vector3.ZERO, main.world.rest_velocity())
+	await _ticks(3)
+	var point: JumpVortex = friend.open_own_point(brains._jump_pool())
+	assert_not_null(point)
+	point.held = true
+	await _leave_hurt(0.0004, 240.0)
+	assert_eq(brains.withdrawing_via(nova), CapitalWithdraw.VIA_FRIENDLY_POINT)
+	var n: Dictionary = _count(&"ea_nova")
+	assert_eq([n["docked"], n["left"], n["lost"]], [0, 0, 0], "the same as through its own")
+	assert_gt(n["through"], 0)
+
+
+func test_with_nothing_hostile_about_they_dock_first() -> void:
+	await _carriers([&"ea_hyperion"], false)
+	var cap: CapitalShip = caps[&"ea_hyperion"]
+	cap.release_helm()
+	SimCore.for_tree(get_tree()).core.capital_set_orders(cap.get_instance_id(), 0, 0, false, true)
+	await _fly(200.0, func() -> bool: return not cap.is_visible_in_tree())
+	assert_false(cap.is_visible_in_tree(), "it left")
+	assert_eq(_count(&"ea_hyperion"), {"docked": fate.size(), "through": 0, "left": 0, "lost": 0})
+
+
+func test_a_pilot_calls_them_up_sees_them_come_and_may_think_again() -> void:
+	await _carriers([&"ea_hyperion"], true)
+	var cap: CapitalShip = caps[&"ea_hyperion"]
+	var wings: CarrierWings = cap.hangar.wings
+	wings.give(0, Order.DEFEND)
+	var leave: CarrierLeave = brains.call_up(cap)
+	assert_eq(leave.stage, CarrierLeave.Stage.FORMING, "hostiles near: nobody docks")
+	assert_eq(leave.count().y, fate.size())
+	await _fly(60.0, func() -> bool: return leave.count().x == fate.size())
+	assert_eq(leave.count(), Vector2i(fate.size(), fate.size()), "all close enough")
+	assert_eq(brains.call_up(cap), leave, "the same leave until it is over")
+	brains.call_off(cap)
+	assert_null(brains.leave_of(cap))
+	assert_eq(wings.list[0].order, Order.DEFEND, "the order they had")
+	assert_false(cap.hangar.jumping)
+	assert_true(wings.give(0, Order.RECALL)["ok"], "and they take orders")
+	leave = brains.call_up(cap)
+	leave.go()
+	cap.set_course(Vector3.ZERO, main.world.rest_velocity() - cap.global_basis.z * 40.0)
+	await _fly(60.0, func() -> bool: return leave.count(100.0).x == fate.size())
+	assert_eq(leave.count(100.0).x, fate.size(), "told to go, they close up behind it")
+	for c: Combatant in leave.crew():
+		var local: Vector3 = cap.global_transform.affine_inverse() * c.ship.global_position
+		assert_gt(local.z, cap.half_extents().z, "%s is astern" % c.display_name)
+	brains.call_off(cap)
+	assert_false(wings.lent)
+
+
+func test_one_too_late_is_let_go_unharmed() -> void:
+	await _carriers([&"ea_hyperion"], true)
+	var cap: CapitalShip = caps[&"ea_hyperion"]
+	var point: JumpVortex = CapitalBrains.of(main.world)._jump_pool().open_with(Transform3D(cap.global_basis.rotated(cap.global_basis.y, PI),
+			cap.global_position - cap.global_basis.z * 1500.0), VortexFit.for_ship(100.0), JumpVortex.Direction.DEPARTURE)
+	await _fly(4.0)
+	var late := fate.keys()[0] as Combatant
+	var told: Array[bool] = [false]
+	var frame: Transform3D = point.true_frame()
+	late.ship.reset_to(Transform3D(frame.basis.rotated(frame.basis.y, PI), frame * Vector3(0.0, 0.0, -300.0)))
+	late.ship.linear_velocity = main.world.rest_velocity() + frame.basis.z * 200.0
+	CarrierJumps.attach(main.world).send_through_point(late.ship, point, func(_b: Node3D) -> void: pass,
+			{"until_s": SimClock.now() + 0.5, "on_stay": func(_b: Node3D) -> void: told[0] = true})
+	await _fly(1.0)
+	assert_true(told[0], "its time is up a moment before the mouth")
+	assert_false(point.spared_ids().has(late.ship.get_instance_id()), "it is to keep clear again")
+	point.close()
+	await _fly(6.0)
+	assert_eq(fate[late][1], "out", "the closing funnel leaves it whole")

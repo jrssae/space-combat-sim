@@ -370,7 +370,7 @@ func test_a_liner_takes_craft_of_any_side_and_shows_its_places_to_every_player()
 		return
 	var dock: ShipDock = liner.dock
 	assert_eq(dock.options["accepts"], ShipDockRules.ACCEPTS_ANY)
-	assert_true(dock.accepts(Factions.RAIDERS), "a hostile side is not refused: no dock but the strike carrier's asks a craft's side")
+	assert_true(dock.accepts(Factions.RAIDERS), "a hostile side is not refused: only a dock that says so asks a craft's side")
 	HangarCraft.give_faction(main.combatant, Factions.RAIDERS)
 	await _fly(1.5)
 	assert_true(Factions.is_hostile(main.combatant.faction, liner.faction))

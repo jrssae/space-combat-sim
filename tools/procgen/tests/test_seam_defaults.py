@@ -9,7 +9,6 @@ import unittest
 import numpy as np
 
 from tools.procgen.assets import asteroids, capital_hulls, jumpgate, skylark_transport
-from tools.procgen.assets import ea_nova as en
 from tools.procgen.core import detail_layer
 from tools.procgen.core import geometry as g
 from tools.procgen.core.civilian import LINE_TEXELS, at_texel
@@ -77,7 +76,7 @@ class DefaultsTests(unittest.TestCase):
         style, cap = _new_style(), CapitalStyle("new_capital", _new_style())
         self.assertEqual((style.seam_depth, style.seam_width, style.panel_line_darkness), (SEAM_DEPTH_SHARE, SEAM_WIDTH_SHARE, SEAM_LINE_DARKNESS))
         self.assertEqual((cap.skin.tile_width, cap.skin.tile_soft, cap.skin.patches), (SEAM_WIDTH_SHARE, TILE_SOFT, PATCH_SHARE))
-        for hull in (hex_style(MINBARI), ea_capital(finish="soft"), en.style()):
+        for hull in (hex_style(MINBARI), ea_capital(finish="soft")):
             self.assertEqual((hull.style.seam_depth, hull.style.seam_width), (SEAM_DEPTH_SHARE, SEAM_WIDTH_SHARE), hull.name)
             self.assertEqual((hull.skin.tile_width, hull.skin.tile_soft), (SEAM_WIDTH_SHARE, TILE_SOFT), hull.name)
         self.assertEqual(ea_capital(finish="soft").style.panel_line_darkness, SEAM_LINE_DARKNESS)

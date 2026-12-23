@@ -9,8 +9,10 @@ use godot::prelude::*;
 use std::collections::HashMap;
 
 use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWorld, Owner};
+use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
+use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::ScsSimCore;
 
 /// Numbers a weapon packs into for `add_beam`: kind, damage, dps, on_s, cycle_s, charge_s, range_m, turn_deg_s.
@@ -117,8 +119,7 @@ impl ScsBeamRows {
                 self.owners.push(Owner {
                     body,
                     bodies: list,
-                    order: 0,
-                    order_aim: None,
+                    ..Owner::default()
                 });
                 self.owner_factions.push(StringName::default());
             }
@@ -169,6 +170,55 @@ impl ScsBeamRows {
         (self.beams.len() - 1) as i64
     }
 
+    /// Emitter `index` is locked ahead and its line crosses the ship's middle line at its target's range
+    /// (`crossing_kernels`), no nearer than `nearest_m` ahead of the ship's origin.
+    #[func]
+    fn set_beam_crossing(&mut self, index: i64, nearest_m: f64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.crossing = Some(Crossing { nearest_m: nearest_m.max(0.0), apart: Vector3::ZERO });
+        }
+    }
+
+    /// Emitter `index` fires only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
+    #[func]
+    fn set_beam_trigger(&mut self, index: i64, mode: i64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.trigger = OnTrigger::in_mode(mode);
+        }
+    }
+
+    /// Ship `body`'s pilot holds the trigger in weapon mode `mode` (0: lets go) with body `target` selected (0: none).
+    #[func]
+    fn pull_trigger(&mut self, body: i64, mode: i64, target: i64) {
+        for t in self.beams.iter_mut().filter(|b| b.owner == body).filter_map(|b| b.trigger.as_mut()) {
+            t.pull(mode, target);
+        }
+    }
+
+    /// The lines ship `body`'s crossing beams take now for a target `target` (0: none, so parallel), in emitter order: the lens
+    /// and the way (unit), World. Empty when the ship is not in the rows.
+    #[func]
+    fn crossing_lines(&self, body: i64, target: i64) -> PackedVector3Array {
+        let mut out = PackedVector3Array::new();
+        let Some(guard) = self.core.as_ref().map(|c| c.bind()) else {
+            return out;
+        };
+        let row_of = |id: i64| usize::try_from(guard.row_for_kernel(id)).ok();
+        let Some(r) = row_of(body) else {
+            return out;
+        };
+        let (basis, origin) = (&guard.rows.bases[r], guard.rows.positions[r]);
+        let at = (target != 0).then(|| row_of(target)).flatten().map(|j| guard.rows.positions[j]);
+        for b in self.beams.iter().filter(|b| b.owner == body) {
+            if let Some(c) = &b.crossing {
+                let (start, way) = crossing_kernels::line(basis, origin, b.local_at, at.map(|at| c.range_m(basis, origin, at)));
+                out.push(start);
+                out.push(way);
+            }
+        }
+        out
+    }
+
     /// Ship `body` leaves: its emitters go, the rest keep their order (GDScript drops the same entries).
     #[func]
     fn remove_owner(&mut self, body: i64) {
@@ -217,6 +267,27 @@ impl ScsBeamRows {
             o.order = target;
             o.order_aim = has_aim.then_some(aim);
         }
+    }
+
+    /// What ship `body`'s pilot orders the emitters that fire by themselves (`on_trigger::FireOrder`; all false: at will), never
+    /// those on the trigger. A beam sweeps the order's aim point whether or not the pilot picked it.
+    #[func]
+    fn set_fire_order(&mut self, body: i64, cease: bool, on_target: bool, on_part: bool) {
+        if let Some(o) = self.owners.iter_mut().find(|w| w.body == body) {
+            o.fire = FireOrder { cease, on_target, on_part };
+        }
+    }
+
+    /// Ship `body`'s emitters that fire by themselves: `[emitters, of those working, of those holding a target, holding the
+    /// ship's ordered one]` (readouts).
+    #[func]
+    fn standing(&self, body: i64) -> PackedInt64Array {
+        let order = self.owners.iter().find(|w| w.body == body).map_or(0, |o| o.order);
+        let mut s = Standing::default();
+        for b in self.beams.iter().filter(|b| b.owner == body && b.trigger.is_none()) {
+            s.count(b.works, b.target, order);
+        }
+        PackedInt64Array::from(&[s.all, s.working, s.engaged, s.on_order][..])
     }
 
     /// Ship `body`'s cooling emitters ready at once and looking for a target now (the console's test shot).

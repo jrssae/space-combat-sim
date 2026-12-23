@@ -1,9 +1,9 @@
 extends GutTest
 ## The console command list (CLAUDE.md, M5-T24): `info.md` names every command and state provider the game registers, and
-## nothing the game does not. The scenes that register different things are booted one after another (free flight, the combat
-## sandbox, a mission, the instructor's route, the front end) and the console's registry is read after each; the autoloads'
-## own entries are there throughout. A task that adds a command or a provider without listing it fails here. M6-T18 folded
-## `test_info_md` (the sandbox's entries) into this file.
+## nothing the game does not. The scenes that register different things are booted one after another (free flight in a fighter and
+## in a capital, the combat sandbox, a mission, the instructor's route, the front end) and the console's registry is read after
+## each; the autoloads' own entries are there throughout. A task that adds a command or a provider without listing it fails here.
+## M6-T18 folded `test_info_md` (the sandbox's entries) into this file.
 
 const INFO_PATH: String = "res://info.md"
 ## The provider table follows this heading; everything before it holds the commands.
@@ -13,6 +13,7 @@ const PROVIDERS_HEADING: String = "## State providers"
 const UNBOOTABLE_WHERE_PREFIX: String = "benchmark"
 const MISSION_PATH: String = "res://tests/fixtures/missions/test_mission.json"
 const ROUTE_PATH: String = "res://data/scenarios/instructor_route.json"
+const CAPITAL: StringName = &"ea_omega"
 const SETTLE_TICKS: int = 4
 
 var _collected: bool = false
@@ -38,16 +39,19 @@ func _collect() -> void:
 	_collected = true
 	_note("autoloads")
 	await _in_flight("free flight", ScenarioLoader.FREE_FLIGHT_PATH)
+	await _in_flight("free flight in a capital", ScenarioLoader.FREE_FLIGHT_PATH, CAPITAL)
 	await _in_flight("sandbox", ScenarioLoader.SANDBOX_PATH)  # AI ships, so the AI and the flight batch register theirs
 	await _in_flight("mission", MISSION_PATH)
 	await _in_flight("instructor route", ROUTE_PATH)
 	await _in_front_end()
 
 
-func _in_flight(context: String, scenario: String) -> void:
+func _in_flight(context: String, scenario: String, ship: StringName = &"") -> void:
 	var main := (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = FakeInputSource.new()
 	main.scenario_path = scenario
+	if ship != &"":
+		main.player_ship = ship
 	add_child(main)
 	await wait_physics_frames(SETTLE_TICKS)
 	_note(context)

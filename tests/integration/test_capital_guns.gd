@@ -127,7 +127,7 @@ func test_two_hostile_omegas_side_by_side_hit_each_other_by_section_and_the_miss
 	var on_omega: Array = _log_hits(omega, raider)
 	var hull_before: float = raider.damageable.hull.hp
 	await wait_physics_frames(2)
-	assert_eq(_guns().mounts_of(omega).size(), 18, "the Omega's 4 heavy plasma and 12 pulse turrets and 2 launchers are on the rows")
+	assert_eq(_guns().mounts_of(omega).size(), 20, "the Omega's 4 heavy plasma and 12 pulse turrets, 2 locked pulse cannons and 2 launchers are on the rows")
 	await _fly(25.0)
 	var causes: Dictionary = {}
 	var sections: Dictionary = {}
@@ -210,14 +210,10 @@ func test_the_novas_fixed_pulse_cannons_fire_only_along_their_line() -> void:
 	raider.damageable.invulnerable = true
 	var on_raider: Array = _log_hits(raider, nova)
 	await wait_physics_frames(2)
-	assert_eq(_guns().mounts_of(nova).size(), 14, "12 fixed and 2 swivel pulse cannons (the 4 pods are interceptors, T13)")
+	assert_eq(_guns().mounts_of(nova).size(), 14, "8 fixed and 6 swivel pulse cannons (the other 4 pairs are interceptors)")
 	await _fly(10.0)
 	var shots: Dictionary = _fixed_only(_shots(nova))
-	var aft: PackedStringArray = PackedStringArray()
-	var fore: PackedStringArray = PackedStringArray()
-	for name: String in _fired(shots):
-		(aft if name.begins_with("pulse_aft") else fore).append(name)
-	assert_eq(aft.size(), 0, "the aft guns fire astern only")
+	var fore: PackedStringArray = PackedStringArray(_fired(shots))
 	assert_gte(fore.size(), 6, "the fore guns on the line fire: %s" % [fore])
 	assert_gt(on_raider.size(), 10, "and hit")
 	# Turned 20 deg off the line, the hull is held for the helm but not fired on.
@@ -233,11 +229,12 @@ func test_the_novas_fixed_pulse_cannons_fire_only_along_their_line() -> void:
 	assert_gt(holding, 0, "the fore guns hold it in their wider cone for the helm")
 
 
-# `shots` without the Nova's two swivelling hangar pods.
+# `shots` without the Nova's swivelling pairs, the hangar block's and the aft ones.
 func _fixed_only(shots: Dictionary) -> Dictionary:
 	var out: Dictionary = shots.duplicate()
-	for name: String in ["pulse_hangar_r", "pulse_hangar_l"]:
-		out.erase(name)
+	for name: String in shots:
+		if name.begins_with("pulse_hangar") or name.begins_with("pulse_aft"):
+			out.erase(name)
 	return out
 
 
@@ -352,7 +349,7 @@ func test_the_console_lists_mounts_holds_and_fires_a_test_shot() -> void:
 	assert_true(_run("capital focus %s" % String(omega.name)).ok)
 	var info: ConsoleResult = _run("gun")
 	assert_true(info.ok, info.error)
-	assert_eq(info.lines.size(), 18, "one line a mount")
+	assert_eq(info.lines.size(), 20, "one line a mount")
 	assert_true(_run("gun hold").ok)
 	var before: Dictionary = _shots(omega)
 	await _fly(4.0)
@@ -362,6 +359,6 @@ func test_the_console_lists_mounts_holds_and_fires_a_test_shot() -> void:
 	assert_true(fired.ok, fired.error)
 	await _fly(8.0, func() -> bool: return _guns().shots > 0)
 	assert_gt(_guns().shots, 0, "the test shot fires")
-	assert_eq(int(DebugConsole.registry.read("capital_guns.mounts")["value"]), 36, "two Omegas' mounts on the rows")
+	assert_eq(int(DebugConsole.registry.read("capital_guns.mounts")["value"]), 40, "two Omegas' mounts on the rows")
 	assert_false(_run("gun fire nobody").ok, "an unknown target is refused")
 	assert_true(_run("gun clear").ok)

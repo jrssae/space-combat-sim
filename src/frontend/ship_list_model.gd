@@ -44,7 +44,7 @@ func _init(entries: Array[Dictionary], faction_of: Callable, role_of: Callable, 
 static func from_free_flight() -> ShipListModel:
 	var catalogue: ShipCatalogData = ShipCatalog.data()
 	return ShipListModel.new(FreeFlightShips.SHIPS, catalogue.faction, func(type: StringName) -> String:
-		return catalogue.text(type, "role"), Factions.table().display_name)
+		return "civilian" if catalogue.is_civilian_capital(type) else catalogue.text(type, "role"), Factions.table().display_name)
 
 
 ## The ships in display order.

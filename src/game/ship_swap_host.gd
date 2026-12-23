@@ -1,6 +1,7 @@
 class_name ShipSwapHost
 extends Node
-## Changing the player's ship in flight (M10-T98, Q116): the pause menu's Change ship page in free flight, and the console's
+## Changing the player's ship in flight (M10-T98, Q116; a capital, Q195: with no room for its hull where the old ship was it
+## starts off Babylon 5's docking sphere): the pause menu's Change ship page in free flight, and the console's
 ## `changeship`. The new hull takes the old one's place, heading, velocity and spin with a full hull; the camera, HUD, targeting,
 ## flight reference, wing, sounds and console follow it, and AI ships that had the old one targeted turn on the new one once
 ## the game runs again. The wing follows only into a Starfury or a Thunderbolt (Q120): any other hull leaves it to its first
@@ -59,6 +60,8 @@ func refusal(type: StringName) -> String:
 		return "ships are changed in free flight only"
 	if not FreeFlightShips.has(type):
 		return "no ship '%s' to choose (%s)" % [type, ", ".join(PackedStringArray(FreeFlightShips.types()))]
+	if ShipCatalog.is_capital(type) and not FlownCapital.is_built(type):
+		return "the %s is not generated (scripts/gen_assets.sh, then import)" % FreeFlightShips.display_name(type)
 	if not services.player_alive:
 		return "your ship is down; change it after the respawn"
 	if services.controls_locked():
@@ -111,6 +114,9 @@ func _swap(type: StringName) -> void:
 	services.adopt_player(next, type)
 	services.debris.prepare(type)
 	_follow(old, next)
+	var capital := next.ship as FlownCapital
+	if capital != null and not capital.has_room():
+		services.docking.place_player_outside()  # the station is where its hull would be: it starts off the docking sphere
 
 
 # Everything that holds the player's ship turns to the new one.
@@ -124,7 +130,7 @@ func _follow(old: Combatant, next: Combatant) -> void:
 	services.audio.watch_ship(next)
 	_follow_wing(old, next)
 	services.hud.screens = ship.cockpit_screens
-	services.camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
+	services.follow_ship_with_camera()
 	services.world.focus = ship
 	services.flight_reference.ship = ship
 	var standins := services.world.get_node_or_null(^"Standins") as StandinDirector

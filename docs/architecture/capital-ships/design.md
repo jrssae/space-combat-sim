@@ -93,7 +93,7 @@ Settled in T03 (Q16, Q17, Q53).
   (reaction with retros or a flip; gravitic) runs every tick in Rust, the brain thinks at 5 Hz staggered; budget about
   8 us a tick a capital, threads identical, parity recordings for the helm.
 - **States.** Approach; Engage: hold 0.7 x the main weapon's range and take the attitude that maximises mount dps times
-  bearing (broadside for turret ships, bow-on for fixed bow guns, belly-on strafing passes for the Xill); Screen: an
+  bearing (broadside for turret ships, bow-on for fixed bow guns or a hull that asks for it (Q197), belly-on strafing passes for the Xill); Screen: an
   escort holds 0.8 to 1.2 km off its charge; Launch: a carrier launches on a hostile within 15 km and recalls before a
   jump; Withdraw at hull under 30 %, reactor under 50 % or every main engine lost: through its own point, else a friendly
   point within 20 km, else a gate, else it fights on (a disabled ship cannot); Hold on orders (the player's: M11).

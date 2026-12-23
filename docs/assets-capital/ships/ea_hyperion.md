@@ -57,6 +57,10 @@ length 4.3 % over (the old STL's antenna rods reach past the V5c's bow); 31 per-
 `assets/ships/ea_hyperion.tres`, catalogue `ea_hyperion` (class `destroyer`), 17 000 hull points (T03), reaction drive, opens its
 own jump points. `capital spawn ea_hyperion` names it from the list (`EAS Hyperion`, `EAS Lexington`, ...).
 
+**Handling (Q200):** it comes about as the Nova does: pitch and yaw at up to 20 degrees a second on 1.225e12 and 1.215e12 N m
+(3 degrees a second squared), a half turn from rest to rest in 18.4 s with its bow never past the heading
+(`tests/integration/test_warship_turns.gd`). Roll, mass, mains and retros are T22's.
+
 Look sheet (gitignored): `references/screenshots/M10-T22 Hyperion/look_sheet_final.png` (`model_sheet.sh` shots and the in-game
 broadside with the painted name and number, `in_game/broadside_name_number.png`).
 

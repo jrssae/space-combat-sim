@@ -14,8 +14,8 @@ use super::steer::{Wish, detour, first_named, keep, seek_velocity, strayed};
 use super::tick::{Derived, Percept, Tick};
 use super::{
     Brain, CLOSE_FIRE_M, Field, Inputs, KEEP_ATTACKER_S, KIND_ATTACK, KIND_EVADE, KIND_FOLLOW_PATH, KIND_FORMATION,
-    KIND_GUARD, KIND_RALLY, KIND_RAM, KIND_RETREAT, ORDER_HOLD_POSITION, Output, SENSOR_RANGE_M, SURFACE_SIGHT_M,
-    Scratch, TARGET_NONE, URGENT_SEEK_HORIZON_S, holds_fire,
+    KIND_GUARD, KIND_RALLY, KIND_RAM, KIND_RETREAT, ORDER_ATTACK_MY_TARGET, ORDER_HOLD_POSITION, Output, SENSOR_RANGE_M,
+    SURFACE_SIGHT_M, Scratch, TARGET_NONE, URGENT_SEEK_HORIZON_S, holds_fire,
 };
 
 impl Brain {
@@ -263,6 +263,8 @@ impl Brain {
         let mut d = tick.d;
         if scratch.lists.leader >= 0 {
             d.leader = scratch.contacts[scratch.lists.leader as usize];
+        } else if self.ctx.carrier_wing {
+            d.leader = tick.far_row(self.ctx.leader_id);
         }
         if !self.ctx.guard_key.is_empty() {
             let guarded = first_named(rows, &scratch.contacts, &self.ctx.guard_key);
@@ -304,6 +306,14 @@ impl Brain {
                 d.objective = objective;
                 d.objective_range_m =
                     f64::from(distance(rows.positions[objective as usize], p.position));
+            }
+        }
+        // A carrier's wing sent at a target flies to it from any range, as a pilot does to its objective.
+        if self.ctx.carrier_wing && self.ctx.order == ORDER_ATTACK_MY_TARGET && d.objective < 0 {
+            let sent_at = tick.far_row(self.ctx.leader_target_id);
+            if sent_at >= 0 && tick.relation(sent_at as usize) == pilot::HOSTILE {
+                d.objective = sent_at;
+                d.objective_range_m = f64::from(distance(rows.positions[sent_at as usize], p.position));
             }
         }
         tick.d = d;
@@ -428,9 +438,9 @@ impl Brain {
                     scratch.contacts.iter().copied().filter(|&r| rows.surface(r as usize).is_none()),
                 );
             }
-            // A wingman forming up keeps off its friends whatever the dodges ask.
+            // A wingman forming up keeps off its friends whatever the dodges ask, and one of a carrier's many at all times.
             scratch.friend_rows.clear();
-            if self.current_kind() == i32::from(KIND_FORMATION) {
+            if self.current_kind() == i32::from(KIND_FORMATION) || self.ctx.carrier_wing {
                 let relation = |j: usize| inputs.relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize).copied();
                 scratch.friend_rows.extend(scratch.contacts.iter().copied().filter(|&r| {
                     let j = r as usize;

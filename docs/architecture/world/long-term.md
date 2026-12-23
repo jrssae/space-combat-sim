@@ -293,7 +293,8 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   its first loss) all are called home, and it stands off until they are aboard, however far the fight has moved from it.
   The carrier flees (`CarrierTactics.flee_reason`) when its hull is down to 50 % (`hurt`), its raid is over (`raid_over`: its
   script, the console, `raid_s`) or every surviving fighter has docked (`all_docked`, also with none left alive); on `hurt`
-  and `raid_over` it calls everyone home first. Fleeing (`flee_move`, state `fleeing`): with its drive recharged (§19.16) it
+  and `raid_over` it calls everyone home first; attacked or with an enemy near, fighters with a pilot form up and go out after it
+  instead ([§22.20](../capital-ships/carrier-wings.md)). Fleeing (`flee_move`, state `fleeing`): with its drive recharged (§19.16) it
   holds still for the fighters on their way (`wait`), then slows onto its bow and jumps through its own point (`jump`); with
   the drive still recharging it runs at `flee_mps` for the nearest jumpgate (`gate`: round the gate's side, onto its axis and
   through the mouth, `CarrierTactics.gate_run_target`; it asks the gate's traffic control and holds short on the axis while

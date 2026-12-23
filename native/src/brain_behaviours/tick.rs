@@ -181,6 +181,27 @@ impl Tick<'_> {
         }
     }
 
+    // The row of the ship called `id`, wherever it is; -1 for none, or one sheltered inside a station.
+    pub(super) fn far_row(&self, id: i64) -> i32 {
+        if id == 0 {
+            return -1;
+        }
+        let row = self.rows.row_of_id(id);
+        if row >= 0 && self.rows.is_sheltered(row as usize) { -1 } else { row }
+    }
+
+    // Whether row `j`'s skin lies within `reach` m of `at`: its center for a row without a surface. The skin is only
+    // searched where the bounds do not settle it.
+    pub(super) fn within_hull(&self, j: usize, at: Vector3, reach: f64) -> bool {
+        let center_m = f64::from(length(sub(self.rows.positions[j], at)));
+        if center_m <= reach {
+            return true;
+        }
+        self.rows.surface(j).is_some()
+            && center_m - self.rows.radii[j] <= reach
+            && surface::nearest_of_row(self.rows, j, at).is_some_and(|(_, d)| d <= reach)
+    }
+
     // Whether a hostile big hull is among the contacts: the ship is fighting at a station.
     pub(super) fn at_hostile_hull(&self) -> bool {
         self.contacts.iter().any(|&r| {

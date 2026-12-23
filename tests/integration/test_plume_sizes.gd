@@ -14,6 +14,11 @@ const MIN_LENGTH_PER_NOZZLE: float = 3.0
 var output: FlightOutput = null
 
 
+# The free-flight ships with a ship's own plumes: a capital draws its drive's (`CapitalDrive`).
+func _pooled_types() -> Array[StringName]:
+	return FreeFlightShips.types().filter(func(type: StringName) -> bool: return not ShipCatalog.is_capital(type))
+
+
 func _source() -> FlightOutput:
 	return output
 
@@ -41,7 +46,7 @@ func _layout(type: StringName) -> ThrusterLayout:
 
 
 func test_no_hulls_plume_is_smaller_than_its_nozzle() -> void:
-	for type: StringName in FreeFlightShips.types():
+	for type: StringName in _pooled_types():
 		var layout: ThrusterLayout = _layout(type)
 		if layout == null:
 			continue
@@ -59,7 +64,7 @@ func test_no_hulls_plume_is_smaller_than_its_nozzle() -> void:
 
 
 func test_every_hull_shows_mains_retros_and_rcs_when_fired_player_and_ai() -> void:
-	for type: StringName in FreeFlightShips.types():
+	for type: StringName in _pooled_types():
 		var layout: ThrusterLayout = _layout(type)
 		if layout == null:
 			continue

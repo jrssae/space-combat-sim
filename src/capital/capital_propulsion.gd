@@ -6,13 +6,15 @@ extends RefCounted
 ## as-built layout and the power the drive last had; everything else arrives per call.
 ##
 ## - **Reaction** (EA, Drazi and other reaction drives): the mains, and stand-in retros at the mains' places pointing the other
-##   way at the spec's `pod_retro_thrust` a nozzle. A hull with no room for retros has `pod_retro_thrust` 0: it flips and burns
-##   (the native helm, M10-T16).
+##   way at the spec's `pod_retro_thrust` a nozzle. Below `RETRO_BRAKE_SHARE` of the mains they are only maneuvering thrust: the
+##   hull turns about and burns to brake (the native helm, M10-T16), as one with none (0) does.
 ## - **Gravitic** (Minbari, Vorlon, Shadow, ISA): the same nozzles, but backward and sideways thrust are `gravitic_fraction` of the
 ##   forward thrust, so it never needs to flip.
 
 const REACTION: StringName = &"reaction"
 const GRAVITIC: StringName = &"gravitic"
+## The least share of the main thrust a hull's retros need for its helm to brake on them with the bow held.
+const RETRO_BRAKE_SHARE: float = 0.2
 
 ## Every engine's nozzles, as built.
 var full_layout: ThrusterLayout = null
@@ -78,9 +80,15 @@ static func is_gravitic(spec: ShipSpec) -> bool:
 	return spec != null and spec.propulsion == GRAVITIC
 
 
-## Whether `spec` can push backward without turning: a gravitic drive, or a reaction hull with retros.
+## Whether `spec` brakes without turning about: a gravitic drive, or a reaction hull with retros worth braking on.
 static func has_retros(spec: ShipSpec) -> bool:
-	return is_gravitic(spec) or (spec != null and spec.pod_retro_thrust > 0.0)
+	return is_gravitic(spec) or (spec != null and spec.pod_retro_thrust > 0.0 \
+			and spec.pod_retro_thrust >= RETRO_BRAKE_SHARE * spec.pod_main_thrust)
+
+
+## Whether `spec` has only a weak push backward: it turns about to brake, its retros pushing back meanwhile.
+static func has_weak_retros(spec: ShipSpec) -> bool:
+	return spec != null and spec.pod_retro_thrust > 0.0 and not has_retros(spec)
 
 
 ## The spec the flight step is given: `spec` itself for a reaction hull; for a gravitic one a copy whose retros and RCS give

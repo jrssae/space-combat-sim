@@ -183,11 +183,19 @@ func _build(b: CapitalBreakup) -> Array:
 		var shapes: Array[Dictionary] = []
 		for shape: Variant in b.shapes[i]:
 			shapes.append(shape as Dictionary)
+		for rider: Dictionary in b.riders[i]:
+			shapes.append_array(rider["shapes"])
 		if mesh == null and shapes.is_empty():
 			out.append(null)
 			continue
 		var chunk: CapitalChunk = CapitalChunk.create(b.names[i], mesh, b.skin_variant, shapes, b.to_chunk[i], b.mass_kg[i],
 				layer, mask)
+		for rider: Dictionary in b.riders[i]:
+			for part: Dictionary in rider["meshes"]:
+				var picture := MeshInstance3D.new()
+				picture.mesh = part["mesh"]
+				picture.transform = b.to_chunk[i] * (part["transform"] as Transform3D)
+				chunk.add_child(picture)
 		chunk.ship_name = b.label
 		chunk.dim_lights(b.lights_level)
 		chunk.box = b.boxes[i]

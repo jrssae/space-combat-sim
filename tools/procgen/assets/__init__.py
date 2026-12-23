@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 from ..core.context import AssetOutputs, BuildContext
 from . import app_icon, asteroids, babylon5_station_ref, brakiri_avioki, brakiri_bokmai, capital_hulls, capital_test_cruiser
-from . import cargo_pod_craft, centauri_brezebel, centauri_sentri, centauri_shuttle, centauri_vorchan, drazi_sky_serpent
+from . import cargo_pod_craft, centauri_brezebel, centauri_primus, centauri_sentri, centauri_shuttle, centauri_vorchan, drazi_sky_serpent
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
 from . import grid_interceptor_battery, jumpgate, planet, saturn_family, skylark_transport
@@ -30,6 +30,9 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "centauri_brezebel": centauri_brezebel.build,
     "centauri_sentri": centauri_sentri.build,
     "centauri_shuttle": centauri_shuttle.build,
+    "centauri_primus": centauri_primus.build,
+    "centauri_primus_big_turret": centauri_primus.build_big_turret,
+    "centauri_primus_small_turret": centauri_primus.build_small_turret,
     "centauri_vorchan": centauri_vorchan.build,
     "centauri_vorchan_ii": centauri_vorchan.build_ii,
     "drazi_sky_serpent": drazi_sky_serpent.build,
@@ -38,6 +41,9 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "ea_hyperion": ea_hyperion.build,
     "ea_asimov": ea_asimov.build,
     "ea_nova": ea_nova.build,
+    "ea_nova_hangar_pair": ea_nova.build_hangar_pair,
+    "ea_nova_interceptor_pair": ea_nova.build_interceptor_pair,
+    "ea_nova_swivel_pair": ea_nova.build_swivel_pair,
     "ea_omega": ea_omega.build,
     "ea_panama": ea_work_ships.build_panama,
     "ea_shuttle": ea_shuttles.build_shuttle,
@@ -74,8 +80,12 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
 NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "babylon5_station_ref": babylon5_station_ref.missing,
     "brakiri_avioki": brakiri_avioki.missing,
+    "centauri_primus": centauri_primus.missing,
+    "centauri_primus_big_turret": centauri_primus.missing,
+    "centauri_primus_small_turret": centauri_primus.missing,
     "centauri_vorchan": centauri_vorchan.missing,
     "centauri_vorchan_ii": centauri_vorchan.missing,
+    "ea_nova": ea_nova.missing,
     "raider_strike_carrier": raider_strike_carrier.missing,
 }
 
@@ -88,13 +98,14 @@ def buildable() -> tuple[list[str], dict[str, str]]:
 
 # Assets whose bake needs the machine's memory to itself (the big capitals' atlases peak near 7 GB): with --jobs
 # they are built after the pool, one at a time, so a 16 GB machine never holds them beside other bakes.
-BUILD_ALONE: frozenset[str] = frozenset({"ea_asimov", "ea_hyperion", "ea_nova", "ea_omega", "organic_test_hull"})
+BUILD_ALONE: frozenset[str] = frozenset({"centauri_primus", "ea_asimov", "ea_hyperion", "ea_nova", "ea_omega", "organic_test_hull"})
 
 # Each heavy asset's measured peak memory in MB (M10-T21: one build alone, /usr/bin/time, 4 096 px atlases), so ``--jobs`` only
 # starts builds that fit the memory left: CI's 16 GB runner was killed running two 6 GB bakes beside each other.
 PEAK_MB: dict[str, int] = {
-    "babylon5_station_ref": 3000, "brakiri_avioki": 4900, "centauri_vorchan": 5400, "centauri_vorchan_ii": 5400,
-    "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 6600, "ea_omega": 6200, "ea_panama": 6500,
+    "babylon5_station_ref": 3000, "brakiri_avioki": 4900, "centauri_primus": 5500, "centauri_vorchan": 5400, "centauri_vorchan_ii": 5400,
+    "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 5900, "ea_nova_hangar_pair": 1700, "ea_nova_interceptor_pair": 1700,
+    "ea_nova_swivel_pair": 1700, "ea_omega": 6200, "ea_panama": 6500,
     "raider_strike_carrier": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
     "ea_thunderbolt": 2200, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,
     "skylark_transport": 1800, "ea_construction_tender": 1700, "saturn_4_tanker": 1700, "saturn_8_tanker": 1700,

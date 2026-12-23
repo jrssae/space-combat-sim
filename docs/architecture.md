@@ -785,9 +785,17 @@ Read [22.15 Far meshes for capitals (T89)](architecture/capital-ships/brain-carr
 
 Read [22.16 Orders for an allied capital (T77, Q74, Q100, Q101)](architecture/capital-ships/brain-carriers-orders.md) — section 22.16.
 
-### 22.17 Capital ships round rocks (Q148)
+### 22.17 Guns that turn through an arc
 
-Read [22.17 Capital ships round rocks (Q148)](architecture/capital-ships/rocks.md) — section 22.17.
+Read [22.17 Guns that turn through an arc](architecture/capital-ships/turning-guns.md) — section 22.17.
+
+### 22.18 The pilot's seat in a capital
+
+Read [22.18 The pilot's seat in a capital](architecture/capital-ships/flown-capital.md) — section 22.18.
+
+### 22.21 Capital ships round rocks (Q148)
+
+Read [22.21 Capital ships round rocks (Q148)](architecture/capital-ships/rocks.md) — section 22.21.
 
 ### 23. Platforms: Windows and other Linux distributions (M9)
 

@@ -8,10 +8,13 @@ Milestone index: [M10](../m10-factions-and-capital-ships.md).
 - Within its class budget (Q38); VRAM recorded.
 - Python tests (AC6's list).
 - A look sheet to `references/screenshots/M10-Txx <hull>/` in the main checkout; judging the look is (H).
+- Guns and beams locked ahead off the middle line cross at the target's range (`docs/howto-capital-ship.md` section 5).
 - Every open interior (bays, halls, hangars, docks) on the interior layer (Q68, T72): no sunlight inside, lit only by the
   interior's own lights, nothing visible through closed doors.
 - The HUD's damage wireframe (Q74, T78): found at run time from the hull's mesh (a capital's far mesh, so a capital needs
-  one); `tests/integration/test_hud_wires.gd` checks every catalogue hull has lines.
+  one); `tests/integration/test_hud_wires.gd` checks every catalogue hull has lines. Look at it at the panel's
+  size, at 1920x1080 and 960x540: a hull whose far mesh gives a tangle brings a wire mesh of its large shapes
+  (`tools/procgen/core/wire_mesh.py`, as the Primus does).
 - The seam and plating defaults (Q69, T73): the hull's style and skin keep `Style`'s and `PanelMosaic`'s defaults (the
   Hyperion's seams, its near tile and its patches); a seam value is set only to differ on purpose. A new hull on an older,
   pinned style (`LEGACY_SEAMS`, `LEGACY_SKIN`, `styles/capital.pinned`) takes it at the default shares, never the pin.

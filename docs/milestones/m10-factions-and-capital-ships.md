@@ -163,7 +163,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
 | [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Fable | not started |
 | [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | in progress |
-| [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | not started |
+| [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | in progress |
 | [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Fable | not started |
 | [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | not started |
 | [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | not started |
@@ -253,6 +253,21 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T165](m10/T165.md) | A | Every list menu wraps: down from the bottom row returns to the top and up from the top to the bottom (Q177) | T163 | Opus | in progress |
 | [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | done |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | in progress |
+| [T168](m10/T168.md) | A | Capital ships in free flight for the maintainer's play test: third person only, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
+| [T169](m10/T169.md) | A | Forward guns that cross at the target's range: the shots of a capital's guns and beams locked ahead turn inward, from the nearest crossing its hull allows out to parallel (Q196) | T31 | Opus | in progress |
+| [T170](m10/T170.md) | A | The AI Omega fights bow-on: it turns its bow to the target so its locked bow pods fire, by a flag any hull can use (Q197) | T169 | Opus | in progress |
+| [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
+| [T172](m10/T172.md) | A | The Avioki and the Hyperion turn like the Nova: 180 degrees in about 18 s (Q200) | T167, T171 | Opus | in progress |
+| [T173](m10/T173.md) | A | Controls review: how the player of a capital commands its own turrets, fighter wings, jump point and dropped mines; a proposal, no game code | T168 | Opus | in progress |
+| [T174](m10/T174.md) | A | A carrier leaves a fight with its fighters in formation through its jump point, at once if it is about to die; they dock only outside combat (Q205) | T167, T178 | Opus | in progress |
+| [T175](m10/T175.md) | A | "Your ship" in the comms menu of a flown capital, with its turrets' orders: on my target, cease fire, at will (Q207) | T173 | Opus | in progress |
+| [T176](m10/T176.md) | A | The HUD shows a flown capital's orders and its turrets' status (Q207) | T175 | Opus | in progress |
+| [T177](m10/T177.md) | A | Mines arm only at a safe distance from their layer, and the player can make them safe or live (Q207) | T175, T176 | Opus | in progress |
+| [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
+| [T179](m10/T179.md) | A | The wing menu of the player's own carrier, inside the comms menu, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | not started |
+| [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174 | Opus | not started |
+| [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of their ship, 10 km when ordered at a target (Q209) | T178, T174 | Opus | not started |
+| [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |

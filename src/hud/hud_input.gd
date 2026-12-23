@@ -84,6 +84,8 @@ var status_line: String = ""
 var roster: Array[Dictionary] = []
 var roster_color: Color = Factions.FRIENDLY_COLOR
 var ack_line: String = ""
+## A flown capital's own systems (`CapitalStatus`), in the roster's place and over its rows; empty in any other ship.
+var ship_rows: Array[Dictionary] = []
 ## A prompt for the player (M6-T14: `X: REQUEST JUMP` beside a targeted gate), "" for none. It shows on the acknowledgement's line
 ## while no acknowledgement does.
 var prompt_line: String = ""

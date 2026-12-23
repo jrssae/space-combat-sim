@@ -5,7 +5,7 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
-use crate::rows::{ROLE_COMBAT, ROLE_SURFACE, Surface};
+use crate::rows::{FLAG_DISABLED, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
@@ -25,6 +25,7 @@ fn specs() -> [Spec; KINDS] {
         fuse_s: 5.0,
         capitals_only: true,
         blast_m: 300.0,
+        clear_m: 450.0,
         toughness: 3,
         radar_m: 1000.0,
         ..Spec::NONE
@@ -36,6 +37,7 @@ fn specs() -> [Spec; KINDS] {
         home_m: 800.0,
         turn_rad_s: 1.0,
         blast_m: 60.0,
+        clear_m: 90.0,
         radar_m: 1000.0,
         ..Spec::NONE
     };
@@ -123,6 +125,8 @@ impl Sim {
             now_s: self.now_s,
             delta: 1.0 / 60.0,
         };
+        let row_of = |body: i64| self.rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
+        clear_of_layers(&mut self.mines, &specs(), &self.rows, Vector3::ZERO, row_of);
         step(&mut self.mines, &specs(), &w, &mut self.out);
         self.tick += 1;
         self.now_s += 1.0 / 60.0;
@@ -426,4 +430,197 @@ fn a_mine_laid_in_a_spent_slot_hits_as_its_kind_does() {
     assert!(s.mines.retire(slot));
     let again = s.mines.lay(Some(slot), GUIDED, FRIEND, Vector3::ZERO, Vector3::ZERO, DORMANT, 1.0, &specs()[GUIDED as usize], 6).unwrap();
     assert_eq!(s.mines.blast_scale[again], 1.0, "a harder mine's scale does not stay with its slot");
+}
+
+/// The ship that lays, in these tests.
+const LAYER: i64 = 5;
+
+// A mine of `kind` ship `LAYER` laid at the origin, at rest, in `state`.
+fn laid(s: &mut Sim, kind: u8, state: u8) -> usize {
+    s.mines.lay(None, kind, FRIEND, Vector3::ZERO, Vector3::ZERO, state, s.now_s, &specs()[kind as usize], LAYER).unwrap()
+}
+
+// The laying ship (10 m of radius) with its hull `gap` m from the origin, and a hostile fighter far off as row 1.
+fn layer_at(gap: f32) -> Sim {
+    Sim::new(rows_of(&[(LAYER, FRIEND, v(0.0, 0.0, gap + 10.0), 10.0, LIVE), (1, FOE, v(9000.0, 0.0, 0.0), 6.0, LIVE)], None))
+}
+
+fn seconds(s: &mut Sim, n: usize) {
+    for _ in 0..n * 60 {
+        s.tick();
+    }
+}
+
+#[test]
+fn a_laid_mine_is_live_only_when_its_time_is_over_and_its_ship_has_been_clear_of_it() {
+    // Its time over, its ship 89 m off: it waits, and goes live the tick the hull is 90 m away.
+    let mut s = layer_at(89.0);
+    let slot = laid(&mut s, GUIDED, DORMANT);
+    seconds(&mut s, 70);
+    assert_eq!((s.mines.state[slot], s.mines.standing(LAYER)), (DORMANT, (0, 1, 0)));
+    s.rows.positions[0] = v(0.0, 0.0, 100.1);
+    s.tick();
+    assert_eq!((s.mines.state[slot], s.mines.standing(LAYER)), (ARMED, (1, 0, 0)));
+    // Once live it stays live, whatever its ship does.
+    s.rows.positions[0] = v(0.0, 0.0, 40.0);
+    seconds(&mut s, 2);
+    assert_eq!(s.mines.standing(LAYER), (1, 0, 0));
+    // Clear at once, it still waits out its time, though its ship comes back meanwhile.
+    let mut s = layer_at(91.0);
+    let slot = laid(&mut s, GUIDED, DORMANT);
+    s.tick();
+    s.rows.positions[0] = v(0.0, 0.0, 40.0);
+    seconds(&mut s, 59);
+    assert_eq!(s.mines.state[slot], DORMANT);
+    seconds(&mut s, 2);
+    assert_eq!(s.mines.state[slot], ARMED);
+}
+
+#[test]
+fn a_hostile_beside_a_mine_that_is_not_live_yet_sets_nothing_off_but_a_touch_does() {
+    let mut s = layer_at(50.0);
+    let slot = laid(&mut s, GUIDED, DORMANT);
+    s.rows.positions[1] = v(25.0, 0.0, 0.0);
+    seconds(&mut s, 70);
+    assert!(s.out.dets.is_empty() && s.out.launches.is_empty(), "19 m off its surface, the ship that laid it 50 m off");
+    s.rows.positions[1] = v(8.0, 0.0, 0.0);
+    s.tick();
+    assert_eq!(s.out.dets, vec![(slot as u32, CAUSE_TOUCH)]);
+}
+
+#[test]
+fn a_layer_destroyed_or_gone_holds_nothing_back_but_the_time_still_counts() {
+    for how in ["destroyed", "hulk", "gone"] {
+        let mut s = layer_at(20.0);
+        let slot = laid(&mut s, GUIDED, DORMANT);
+        seconds(&mut s, 5);
+        assert!(!s.mines.clear[slot]);
+        match how {
+            "destroyed" => s.rows.flags[0] = FLAG_RIGID,
+            "hulk" => s.rows.flags[0] = LIVE | FLAG_HULK,
+            _ => s.rows.body_ids[0] = 77,
+        }
+        seconds(&mut s, 54);
+        assert_eq!((s.mines.clear[slot], s.mines.state[slot]), (true, DORMANT), "{how}");
+        seconds(&mut s, 2);
+        assert_eq!(s.mines.state[slot], ARMED, "{how}");
+    }
+    // One without power still has its crew.
+    let mut s = layer_at(20.0);
+    let slot = laid(&mut s, GUIDED, DORMANT);
+    s.rows.flags[0] = LIVE | FLAG_DISABLED;
+    seconds(&mut s, 70);
+    assert_eq!(s.mines.state[slot], DORMANT);
+}
+
+#[test]
+fn a_placed_mine_has_no_ship_to_wait_for_and_takes_no_order() {
+    let mut s = Sim::new(rows_of(&[(1, FOE, v(0.0, 0.0, 55.0), 6.0, LIVE)], None));
+    let slot = s.place(PROX, FRIEND, Vector3::ZERO);
+    s.mines.make_safe(0, true);
+    assert!(s.mines.is_live(slot) && s.mines.clear[slot] && !s.mines.safe[slot]);
+    assert_eq!(s.run(3), vec![slot as u32]);
+}
+
+// An energy mine of `LAYER`'s on its last meters to the origin; its fuse starts when it is live there.
+fn arriving(s: &mut Sim) -> usize {
+    let slot = flying_energy(s, v(0.0, 0.0, -30.0), Vector3::ZERO);
+    s.mines.owner[slot] = LAYER;
+    s.mines.clear[slot] = false;
+    for _ in 0..3 {
+        s.tick();
+        let step = scale(s.bolts.velocities[0], 1.0 / 60.0);
+        s.bolts.positions[0] = add(s.bolts.positions[0], step);
+    }
+    assert!(s.mines.fixed[slot], "it is there");
+    slot
+}
+
+#[test]
+fn an_energy_mine_beside_its_own_ship_waits_there_and_its_fuse_with_it() {
+    let mut s = layer_at(400.0);
+    let slot = arriving(&mut s);
+    seconds(&mut s, 20);
+    assert_eq!((s.mines.state[slot], s.out.dets.len()), (DORMANT, 0));
+    s.rows.positions[0] = v(0.0, 0.0, 500.0);
+    s.tick();
+    assert_eq!(s.mines.state[slot], ARMED);
+    let from = s.now_s;
+    assert_eq!(s.run(60 * 6), vec![slot as u32]);
+    assert!((s.now_s - from - 5.0).abs() < 0.1, "{} s", s.now_s - from);
+}
+
+#[test]
+fn a_safe_mine_neither_triggers_nor_homes_nor_burns_its_fuse_until_it_is_made_live() {
+    // Homing at a hostile 500 m off, a guided mine made safe stops where it is.
+    let mut s = Sim::new(rows_of(&[(1, FOE, v(0.0, 0.0, -500.0), 6.0, LIVE)], None));
+    let guided = laid(&mut s, GUIDED, ARMED);
+    s.tick();
+    while s.out.launches.is_empty() {
+        s.tick();
+    }
+    s.bolts.insert_owned(-1, Vector3::ZERO, v(0.0, 0.0, -150.0), FRIEND, LAYER, 3, 1.0, 0.0, [1.0; 4], 255, 60.0, 0);
+    s.mines.bolt[guided] = -1;
+    s.mines.make_safe(LAYER, true);
+    s.tick();
+    assert_eq!((s.out.spends.clone(), s.mines.vel[guided], s.mines.standing(LAYER)), (vec![-1], Vector3::ZERO, (0, 0, 1)));
+    s.bolts.retain_owned(&[false]);
+    // A hostile inside its trigger does nothing, and one laid later is safe too.
+    s.rows.positions[0] = v(0.0, 0.0, -30.0);
+    let later = laid(&mut s, GUIDED, DORMANT);
+    s.mines.local[later] = v(2000.0, 0.0, 0.0);
+    seconds(&mut s, 70);
+    assert!(s.out.dets.is_empty() && s.out.launches.is_empty());
+    assert_eq!(s.mines.standing(LAYER), (0, 0, 2));
+    // Live again it does its work.
+    s.mines.make_safe(LAYER, false);
+    assert_eq!(s.mines.standing(LAYER), (2, 0, 0));
+    for _ in 0..3 {
+        s.tick();
+    }
+    assert_eq!(s.mines.state[guided], FLYING);
+    // An energy mine's fuse stands still, and burns its whole length afterwards.
+    let mut s = layer_at(5000.0);
+    let energy = arriving(&mut s);
+    s.mines.make_safe(LAYER, true);
+    seconds(&mut s, 30);
+    assert!(s.out.dets.is_empty());
+    s.mines.make_safe(LAYER, false);
+    seconds(&mut s, 4);
+    assert!(s.out.dets.is_empty());
+    assert_eq!(s.run(90), vec![energy as u32]);
+    assert_eq!(s.out.dets[0].1, CAUSE_FUSE);
+}
+
+#[test]
+fn a_safe_mine_still_goes_off_when_touched_or_reached_by_a_blast_and_only_its_own_ships_are_safe() {
+    let mut s = layer_at(300.0);
+    let slot = laid(&mut s, GUIDED, ARMED);
+    let other = s.mines.lay(None, GUIDED, FRIEND, v(0.0, 500.0, 0.0), Vector3::ZERO, ARMED, 0.0, &specs()[GUIDED as usize], 6).unwrap();
+    s.mines.make_safe(LAYER, true);
+    assert_eq!((s.mines.safe[slot], s.mines.safe[other]), (true, false));
+    s.tick();
+    let mut out = Vec::new();
+    in_blast(&s.mines, &specs(), Vector3::ZERO, v(0.0, 0.0, 50.0), 60.0, &mut out);
+    assert_eq!(out, vec![slot as u32]);
+    s.rows.positions[1] = v(8.0, 0.0, 0.0);
+    s.tick();
+    assert_eq!(s.out.dets, vec![(slot as u32, CAUSE_TOUCH)]);
+}
+
+#[test]
+fn a_ship_that_forgets_its_order_lays_live_mines_and_leaves_the_others_as_they_are() {
+    let mut s = layer_at(300.0);
+    laid(&mut s, GUIDED, DORMANT);
+    s.mines.make_safe(LAYER, true);
+    s.mines.forget_safe(LAYER);
+    let slot = laid(&mut s, GUIDED, DORMANT);
+    assert!(!s.mines.lays_safe(LAYER));
+    assert_eq!(s.mines.standing(LAYER), (0, 1, 1));
+    // The slot of a safe mine holds a live one next.
+    s.mines.make_safe(LAYER, true);
+    s.mines.retire(slot);
+    s.mines.forget_safe(LAYER);
+    assert_eq!(laid(&mut s, GUIDED, DORMANT), slot);
+    assert!(!s.mines.safe[slot]);
 }

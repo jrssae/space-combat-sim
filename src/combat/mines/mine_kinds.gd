@@ -43,14 +43,21 @@ static func blast(kind: int) -> BlastSpec:
 
 
 ## What kind `kind` takes in `ScsMineRows.set_spec`: trigger, body, arm, dormant, speed, home range, fuse, capitals only, turn
-## rate, blast radius, toughness, radar range.
+## rate, blast radius, toughness, radar range, how far the hull that laid it must have been before it arms.
 static func numbers(kind: int) -> PackedFloat64Array:
 	var r: Dictionary = row(kind)
 	var spec: BlastSpec = blast(kind)
 	return PackedFloat64Array([float(r.get("trigger_m", 0.0)), float(r.get("body_m", 3.0)), float(r.get("arm_s", 0.0)),
 			float(r.get("dormant_s", 0.0)), float(r.get("speed_mps", 0.0)), float(r.get("home_m", 0.0)), float(r.get("fuse_s", 0.0)),
 			1.0 if bool(r.get("capitals_only", false)) else 0.0, float(r.get("turn_rad_s", 0.0)),
-			spec.radius_m if spec != null else 0.0, float(r.get("toughness", 1)), float(r.get("radar_m", 1000.0))])
+			spec.radius_m if spec != null else 0.0, float(r.get("toughness", 1)), float(r.get("radar_m", 1000.0)),
+			clear_m(kind)])
+
+
+## How far the hull that laid a mine of kind `kind` must have been before it arms, m: clear of its blast, with room to spare.
+static func clear_m(kind: int) -> float:
+	var spec: BlastSpec = blast(kind)
+	return float(_read().get("clear_blasts", 0.0)) * spec.radius_m if spec != null else 0.0
 
 
 ## What a mount laying kind `kind` takes in `ScsMineRows.add_layer` (nearest and farthest target, cycle, count, cap, cone, drop

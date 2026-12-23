@@ -1,0 +1,167 @@
+//! Capital guns locked ahead whose shots cross on the ship's middle line at the target's range (`crossing_kernels` holds the
+//! line's maths): where they cross for a target, whether they would hit, and their fire. Every other mount's fire is in
+//! `capital_gun_kernels.rs`.
+
+use godot::builtin::{Basis, Vector3};
+
+use super::{GunWorld, Mount, Owner, Shot, Tally, aim_point, is_capital, line_meets, own_hull_blocks, target_velocity};
+use crate::brain_maths::solve;
+use crate::crossing_kernels::{self as cross_k, Crossing};
+use crate::turret_kernels::{self as tk, Gun};
+use crate::v3::{add, cross, dot, length, scale, sub, xform};
+
+impl Mount {
+    /// The mount's shots cross ahead, never nearer than `nearest_m` ahead of the ship's origin, its barrels `apart_m` from one
+    /// another across the mount.
+    pub fn set_crossing(&mut self, nearest_m: f64, apart_m: f64) {
+        let apart = scale(cross(self.axis, self.zero), apart_m as f32);
+        self.crossing = Some(Crossing { nearest_m: nearest_m.max(0.0), apart });
+    }
+
+    // Its barrels' muzzles' middle, in the ship's frame.
+    pub(super) fn tip(&self) -> Vector3 {
+        add(self.local_at, scale(self.axis, self.barrel_m as f32))
+    }
+
+    /// The line barrel `k` of a crossing mount fires down from a ship at `origin` turned `basis` (`crossing_kernels::line`).
+    pub(crate) fn crossing_line(&self, c: &Crossing, basis: &Basis, origin: Vector3, crossing_m: Option<f64>, k: u32) -> (Vector3, Vector3) {
+        cross_k::line(basis, origin, c.muzzle(self.tip(), k, self.spec.barrels), crossing_m)
+    }
+}
+
+/// How far ahead the lines of crossing mount `m` on ship row `r` cross for its target, row `j`: the distance along the bow to
+/// where its aim point will be when the shot arrives (where it is now when no shot can reach it).
+pub(crate) fn crossing_range<F: Fn(i64) -> Option<usize>>(m: &Mount, c: &Crossing, world: &GunWorld<'_, F>, r: usize, j: usize) -> f64 {
+    let rows = world.rows;
+    let (basis, origin) = (&rows.bases[r], rows.positions[r]);
+    // Led from the middle plane beside the muzzle, so the guns of both sides cross at one point.
+    let from = add(origin, xform(basis, cross_k::middle(m.tip())));
+    let lead = solve(
+        from,
+        rows.velocities[r],
+        aim_point(rows, j, m.aim_local),
+        target_velocity(world, j),
+        m.spec.speed_mps,
+        m.spec.lifetime_s,
+    );
+    c.range_m(basis, origin, lead.lead_point)
+}
+
+/// Whether the line of any barrel of crossing mount `m` on ship row `r`, crossing `range_m` ahead, meets row `j`; and whether
+/// the ship's own hull stands in the way of one.
+pub(crate) fn crossing_open<F: Fn(i64) -> Option<usize>>(
+    m: &Mount,
+    c: &Crossing,
+    owner: &Owner,
+    world: &GunWorld<'_, F>,
+    r: usize,
+    j: usize,
+    gun: &Gun,
+    range_m: f64,
+) -> (bool, bool) {
+    let rows = world.rows;
+    let (basis, origin) = (&rows.bases[r], rows.positions[r]);
+    let line = |k: u32| m.crossing_line(c, basis, origin, Some(range_m), k);
+    let barrels = 0..m.spec.barrels.max(1);
+    let meets = barrels.clone().any(|k| {
+        let (from, way) = line(k);
+        line_meets(world, j, gun, from, way, rows.velocities[r])
+    });
+    let blocked = meets
+        && barrels.clone().any(|k| {
+            let (from, way) = line(k);
+            own_hull_blocks(world, owner, m.body, from, add(from, scale(way, gun.range_m as f32)))
+        });
+    (meets, blocked)
+}
+
+// The tick of a gun whose shots cross ahead at its target (row `j`): each barrel's line turned to the target's range, fired
+// when one of them really meets the target.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
+    m: &mut Mount,
+    c: &Crossing,
+    i: usize,
+    owner: &Owner,
+    world: &GunWorld<'_, F>,
+    r: usize,
+    j: usize,
+    now_s: f64,
+    tick: i64,
+    shots: &mut Vec<Shot>,
+    tally: &mut Tally,
+) {
+    if now_s + 1e-6 < m.ready_at {
+        return;
+    }
+    let rows = world.rows;
+    let (basis, origin) = (&rows.bases[r], rows.positions[r]);
+    let mut gun = m.spec.gun();
+    if is_capital(rows, j) {
+        gun.range_m += rows.radii[j];
+    }
+    let pivot = add(origin, xform(basis, m.local_at));
+    if f64::from(length(sub(aim_point(rows, j, m.aim_local), pivot))) > gun.range_m {
+        return;
+    }
+    let range_m = crossing_range(m, c, world, r, j);
+    let (meets, blocked) = crossing_open(m, c, owner, world, r, j, &gun, range_m);
+    if !meets {
+        return;
+    }
+    if blocked {
+        tally.blocked += 1;
+        m.target = 0;
+        return;
+    }
+    if owner.holds_fire(m) {
+        return;
+    }
+    let next = tk::next_ready(
+        m.spec.cycle_s,
+        m.spec.burst_shots,
+        m.spec.burst_spacing_s,
+        &mut m.burst_fired,
+        &mut m.burst_started_s,
+        now_s,
+    );
+    m.ready_at = now_s + (next - now_s) / m.rate;
+    m.shots += 1;
+    for barrel in 0..m.spec.barrels.max(1) {
+        let lane = m.id.wrapping_mul(8).wrapping_add(i64::from(barrel));
+        let (start, way) = m.crossing_line(c, basis, origin, Some(range_m), barrel);
+        let thrown = tk::spread(way, m.spec.spread_rad, lane, tick);
+        shots.push(Shot {
+            mount: i as u32,
+            start,
+            velocity: add(rows.velocities[r], scale(thrown, m.spec.speed_mps as f32)),
+            target: m.target,
+        });
+    }
+}
+
+// Whether the ship's own hull hides the World point `at` from mount `m`, whose line of fire starts at `from`: a crossing mount
+// is judged by the lines it would fire for a target there.
+pub(super) fn hidden<F: Fn(i64) -> Option<usize>>(m: &Mount, world: &GunWorld<'_, F>, owner: &Owner, basis: &Basis, from: Vector3, at: Vector3) -> bool {
+    let Some(c) = &m.crossing else {
+        return own_hull_blocks(world, owner, m.body, from, at);
+    };
+    let origin = sub(from, xform(basis, m.tip()));
+    let range_m = c.range_m(basis, origin, at);
+    (0..m.spec.barrels.max(1)).any(|k| {
+        let (start, way) = m.crossing_line(c, basis, origin, Some(range_m), k);
+        own_hull_blocks(world, owner, m.body, start, add(start, scale(way, m.spec.reach_m() as f32)))
+    })
+}
+
+// The distance from `p` to the segment `a`-`b`.
+pub(super) fn segment_distance(a: Vector3, b: Vector3, p: Vector3) -> f64 {
+    let ab = sub(b, a);
+    let len_sq = f64::from(dot(ab, ab));
+    let t = if len_sq < 1e-12 {
+        0.0
+    } else {
+        (f64::from(dot(sub(p, a), ab)) / len_sq).clamp(0.0, 1.0)
+    };
+    f64::from(length(sub(p, add(a, scale(ab, t as f32)))))
+}

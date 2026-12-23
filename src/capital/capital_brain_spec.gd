@@ -26,18 +26,19 @@ const TUNING_KEYS: Array[String] = ["think_hz", "engage_share", "approach_mps", 
 const TUNING_DEFAULTS: Array[float] = [5.0, 0.7, 40.0, 30.0, 30000.0, 800.0, 1200.0, 0.3, 0.5, 1.5, 1.25, 1.1, 15000.0]
 
 
-## The helm's numbers for a hull flying `flight_spec` with `layout`'s nozzles: gravitic, retros, a_main, a_retro, a_rcs x and
+## The helm's numbers for a hull flying `flight_spec` with `layout`'s nozzles: gravitic, retros (0 none, 1 it brakes on them, 2
+## weak: it turns about to brake), a_main, a_retro, a_rcs x and
 ## y, rate max (3), alpha max (3).
 static func helm_numbers(flight_spec: ShipSpec, layout: ThrusterLayout) -> PackedFloat64Array:
 	var cap: ShipCapability = ShipCapability.from_spec(flight_spec, layout)
-	return PackedFloat64Array([1.0 if CapitalPropulsion.is_gravitic(flight_spec) else 0.0,
-			1.0 if CapitalPropulsion.has_retros(flight_spec) else 0.0, cap.a_main, cap.a_retro, cap.a_rcs.x, cap.a_rcs.y,
+	var retros: float = 1.0 if CapitalPropulsion.has_retros(flight_spec) else 2.0 if CapitalPropulsion.has_weak_retros(flight_spec) else 0.0
+	return PackedFloat64Array([1.0 if CapitalPropulsion.is_gravitic(flight_spec) else 0.0, retros, cap.a_main, cap.a_retro, cap.a_rcs.x, cap.a_rcs.y,
 			cap.rate_max_rad.x, cap.rate_max_rad.y, cap.rate_max_rad.z, cap.alpha_max_rad.x, cap.alpha_max_rad.y,
 			cap.alpha_max_rad.z])
 
 
-## The brain's numbers for `ship`: hull points, its class's worth, its faction's doctrine (threat and value weights, cripple)
-## and whether it carries fighters.
+## The brain's numbers for `ship`: hull points, its class's worth, its faction's doctrine (threat and value weights, cripple),
+## whether it carries fighters and whether its loadout has it fight bow-on (`fights_bow_on`).
 static func brain_numbers(ship: CapitalShip) -> PackedFloat64Array:
 	var data: Dictionary = CapitalData.table("capital_brain")
 	var values: Dictionary = data.get("class_value", {}) if data.get("class_value") is Dictionary else {}
@@ -45,7 +46,8 @@ static func brain_numbers(ship: CapitalShip) -> PackedFloat64Array:
 	var d: Dictionary = doctrine(ship.faction)
 	var carrier: bool = not (ship.hardpoints().get("bays", []) as Array).is_empty()
 	return PackedFloat64Array([ship.spec.hull_max, value, float(d["threat_w"]), float(d["value_w"]),
-			1.0 if bool(d["cripple"]) else 0.0, 1.0 if carrier else 0.0])
+			1.0 if bool(d["cripple"]) else 0.0, 1.0 if carrier else 0.0,
+			1.0 if bool(CapitalData.hull_entry(String(ship.type_id)).get("fights_bow_on", false)) else 0.0])
 
 
 ## `faction`'s doctrine: `{threat_w, value_w, cripple}`, the file's `default` for a faction it does not list.
@@ -84,9 +86,9 @@ static func mounts(ship: CapitalShip) -> Dictionary:
 		var p: PackedFloat64Array = m["packed"]
 		var kind: int = MOUNT_LAUNCHER if p[0] > 0.5 else (MOUNT_FIXED if bool(m["on_axis"]) else MOUNT_TURRET)
 		var dps: float = p[2] * p[3] * p[4] / maxf(p[6], 0.01)
-		_add(names, packed, m["name"], m["position"], m["axis"], m["half_deg"], dps, p[8], kind, int(p[1]), ship)
+		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), dps, p[8], kind, int(p[1]), ship)
 	for m: Dictionary in CapitalGunMounts.interceptors_of(hardpoints, ship.type_id):
-		_add(names, packed, m["name"], m["position"], m["axis"], m["half_deg"], 0.0, 0.0, MOUNT_PD, ROLE_PD, ship)
+		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), 0.0, 0.0, MOUNT_PD, ROLE_PD, ship)
 	for m: Dictionary in BeamMounts.of_hardpoints(hardpoints, ship.type_id):
 		var b: PackedFloat64Array = m["packed"]
 		var cycle: float = maxf(b[4], 0.01)

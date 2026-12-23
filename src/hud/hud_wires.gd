@@ -10,8 +10,11 @@ extends Node
 ##
 ## Console: provider `hud_wires`.
 
-## The viewports' size, pixels (4:3, about twice the HUD's panels at 1 080 lines).
+## The viewports' size, pixels (4:3, about twice the HUD's panels at 1 080 lines), and the window lines it is for: a smaller
+## window draws them smaller (`view_px`), or thin lines fall between the panel's pixels and break into dots.
 const VIEW_PX := Vector2i(320, 240)
+const VIEW_LINES: float = 1080.0
+const LEAST_VIEW_SHARE: float = 0.5
 ## Capitals drawn from their full pieces instead: the Asimov's far meshes are heavier than its full ones and draw about five
 ## times the lines.
 const FULL_MESH_TYPES: Array[StringName] = [&"ea_asimov"]
@@ -53,6 +56,14 @@ func follow(own_body: Node, target_body: Node, target_unknown: bool = false) -> 
 
 func _process(delta: float) -> void:
 	_outline_s += delta
+	var px: Vector2i = view_px(get_viewport().get_visible_rect().size.y)
+	own.set_view_size(px)
+	target.set_view_size(px)
+
+
+## The viewports' size for a window `lines` high: always about twice the panels, never more than `VIEW_PX`.
+static func view_px(lines: float) -> Vector2i:
+	return Vector2i((Vector2(VIEW_PX) * clampf(lines / VIEW_LINES, LEAST_VIEW_SHARE, 1.0)).round())
 
 
 ## How opaque the target box is drawn now: whole, or an unknown's outline coming and going (`TargetPreviewModel.fade_alpha`).
@@ -72,7 +83,7 @@ func target_texture() -> Texture2D:
 	return target.get_texture() if target != null and target.has_hull() else null
 
 
-## A body's wireframe parts (`WirePreview.show_hull`): its render pieces' meshes (`RenderPiece.wire_mesh`: the far meshes of a
+## A body's wireframe parts (`WirePreview.show_hull`): its render pieces' meshes (`RenderPiece.wire_mesh`: the wire or far meshes of a
 ## capital's or Babylon 5's pieces, the rotating ones posed as they turn; the whole pieces of a `FULL_MESH_TYPES` capital),
 ## else the far mesh its asset names (the strike
 ## carrier's), else a ship's hull mesh and its mounted pods, else a capital's drawn mesh; empty for anything else.
@@ -104,6 +115,33 @@ static func parts_of(body: Node) -> Array[Dictionary]:
 	var capital := body as CapitalBody
 	if out.is_empty() and capital != null and capital.drawn_mesh() != null:
 		out.append({"mesh": capital.drawn_mesh(), "transform": Transform3D.IDENTITY})
+	return out
+
+
+## A ship type's wireframe parts with none of it in the world (a menu's view): its hull mesh, or a capital's pieces as `parts_of`
+## draws them, the rotating ones at rest on their pivots. Empty for a type with no mesh.
+static func parts_of_type(type: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var spec: ShipSpec = ShipCatalog.hull_spec(type)
+	if spec == null or spec.asset_id.is_empty():
+		return out
+	if not ShipCatalog.is_capital(type):
+		var hull: Mesh = MeshAssets.for_asset(spec.asset_id)
+		if hull != null:
+			out.append({"mesh": hull, "transform": Transform3D.IDENTITY})
+		return out
+	var pieces: Dictionary = MeshAssets.read_manifest(spec.asset_id).get("pieces", {})
+	for piece_name: String in pieces:
+		var piece: Dictionary = pieces[piece_name]
+		var entry: Dictionary = piece.get("mesh", {})
+		var lod: Dictionary = {} if FULL_MESH_TYPES.has(type) else FarMeshRange.lod_of(entry)
+		var dir: String = ShipSpec.ASSET_ROOT.path_join(spec.asset_id)
+		var mesh: Mesh = OutlineAssets.wire_mesh(dir, entry)
+		if mesh == null:
+			mesh = MeshAssets.load_textured(dir, lod if not lod.is_empty() else entry)
+		var at: Array = piece.get("pivot", [0.0, 0.0, 0.0])
+		if mesh != null:
+			out.append({"mesh": mesh, "transform": Transform3D(Basis.IDENTITY, Vector3(float(at[0]), float(at[1]), float(at[2])))})
 	return out
 
 

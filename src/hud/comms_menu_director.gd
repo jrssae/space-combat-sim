@@ -8,6 +8,8 @@ extends Node
 ##
 ## Console: provider `comms_menu`, command `commsmenu open|pick <entry>|highlight <entry>|back|close`.
 
+## The refusal in a hull that leads no wing (Q120) and has nothing else to order.
+const NO_WING: String = "no wing to order: only a Starfury or a Thunderbolt leads one"
 const HINT_ROOT: String = "A  SEND      B  CLOSE"
 ## The first ring's title while Babylon 5 is the target (M8-T34); an allied capital's is its name (M10-T77).
 const STATION_TITLE: String = "BABYLON 5"
@@ -64,14 +66,20 @@ func open() -> String:
 	var why: String = why_not()
 	if not why.is_empty():
 		return why
-	# With Babylon 5 targeted the ring is the station's commands (M8-T34); otherwise the wing orders, DOCK only while a wingman
-	# has its home dock in range (M8-T06).
-	if services.station_commands != null and services.station_commands.targeted():
-		menu.set_root_page(STATION_TITLE, services.station_commands.current_page())
-	elif services.capital_orders != null and services.capital_orders.targeted():
-		menu.set_root_page(services.capital_orders.title(), services.capital_orders.current_page())  # an allied capital's (M10-T77)
+	# A flown capital's ring is its own ship's (Q207), the selected station or ally one entry of it. In any other ship that
+	# station's or ally's page comes first; otherwise the wing orders, DOCK only while a wingman has its home dock in range (M8-T06).
+	var first: Dictionary = _selected_page()
+	if services.own_ship != null and services.own_ship.flown() != null:
+		first = services.own_ship.page(first)
+		if first.is_empty():
+			services.own_ship.say_nothing_to_order()
+			return NO_WING
+	if not first.is_empty():
+		var entries: Array[Dictionary] = []
+		entries.assign(first["entries"])
+		menu.set_root_page(str(first["title"]), entries)
 	elif services.wings != null and services.wings.player_wing() == null:
-		return "no wing to order: only a Starfury or a Thunderbolt leads one"  # Q120
+		return NO_WING
 	else:
 		menu.set_root_page("WING ORDERS", CommsMenu.wing_orders(services.docking != null and services.docking.order_available()))
 	menu.open()
@@ -84,6 +92,16 @@ func open() -> String:
 	_show_page()
 	view.set_showing(true)
 	return ""
+
+
+# The orders page of the selected target, `{title, entries}`: Babylon 5's commands (M8-T34) or an allied capital's (M10-T77);
+# {} for any other.
+func _selected_page() -> Dictionary:
+	if services.station_commands != null and services.station_commands.targeted():
+		return {"title": STATION_TITLE, "entries": services.station_commands.current_page()}
+	if services.capital_orders != null and services.capital_orders.targeted():
+		return {"title": services.capital_orders.title(), "entries": services.capital_orders.current_page()}
+	return {}
 
 
 ## One tick of the open menu, from `InputAdapter.sample_radial`.
@@ -163,6 +181,8 @@ func _carry_out(picked: Dictionary) -> void:
 		services.station_commands.run_payload(picked["payload"] as String)  # Control answers; any pilot may ask
 	elif CapitalOrders.is_payload(picked.get("payload")) and services.capital_orders != null:
 		services.capital_orders.run_payload(picked["payload"] as String)  # its captain answers
+	elif CapitalPage.is_payload(picked.get("payload")) and services.own_ship != null and services.player_alive:
+		services.own_ship.run_payload(picked["payload"] as String)
 	elif picked.get("payload") is int and services.player_alive:
 		services.wings.give_order(picked["payload"] as AiContext.Order)
 	elif picked.get("payload") is StringName and picked["payload"] == CommsMenu.PAYLOAD_DOCK and services.player_alive:
@@ -188,7 +208,8 @@ func _register_console() -> void:
 			"The comms menu: open (pauses the game), pick <entry> (its index in page order, 0 at the top and clockwise, or its label: "
 			+ "attack, form on me, engage, cover me, dock, form up, hold position; with Babylon 5 targeted its commands, M8-T34: "
 			+ "launch wing, recall, defense grid, fire support, shelter, sitrep; with an allied capital targeted its orders, M10-T77: attack, "
-			+ "launch wing, recall, escort, hold position, jump out, sitrep), highlight <entry> (points at it without sending), "
+			+ "launch wing, recall, escort, hold position, jump out, sitrep; in a capital you fly Your ship: turrets, then on my target, "
+			+ "cease fire, at will, and the selected station or ally by its name), highlight <entry> (points at it without sending), "
 			+ "back, close",
 			[ConsoleArg.enum_required(&"action", ACTIONS), ConsoleArg.string_optional(&"entry", "").with_suggestions(_console_entries)]),
 			_cmd_commsmenu, self)

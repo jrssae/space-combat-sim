@@ -28,6 +28,8 @@ static func brief(wing: Wing, alive: bool, detached: bool, order: AiContext.Orde
 		if member.targetable != null and not wing.is_away(member):
 			ids.append(member.targetable.get_instance_id())
 	var leader_pilot: AiPilot = pilot_of(wing.leader) if alive else null
+	if leader_pilot != null and leader_pilot.context.carrier_wing:
+		leader_pilot = null  # it leaves with its carrier, which says where it flies
 	if leader_pilot != null:
 		_set_wing_ids(leader_pilot.context, ids, wing.leader)
 		leader_pilot.context.capital_abort = abort
@@ -39,6 +41,8 @@ static func brief(wing: Wing, alive: bool, detached: bool, order: AiContext.Orde
 		if wing.is_away(member):
 			continue
 		var ctx: AiContext = pilot_of(member).context
+		if ctx.carrier_wing:
+			continue
 		_set_wing_ids(ctx, ids, member)
 		ctx.capital_abort = abort
 		ctx.order = order

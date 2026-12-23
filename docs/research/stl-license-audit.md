@@ -53,8 +53,8 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `EA_Jump_Gate.stl` | jumpgate | station | thing:6499749 "Babylon 5 Jump Gate" | JH1984 | CC BY-SA 4.0 [W]; third-party.md says CC BY-SA | yes | A prop |
 | `EA_Mining_Transport_600m.stl` | ea_mining_transport | civilian | none found |  | unknown | unknown |  |
 | `EA_Mining_Transport_doors_open.stl` | ea_mining_transport | civilian | none found |  | unknown | unknown |  |
-| `EA Nova class destroyer.STL` | ea_nova (older model, no guns) | capital | thing:6820713 | unconfirmed | CC BY-NC [R] | yes | NC without SA |
-| `EA_Nova_Dreadnought_(with_guns).stl` | ea_nova | capital | thing:4439655 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
+| `EA Nova class destroyer.STL` | ea_nova (the model it is built from, no guns) | capital | thing:4439655 | Badhaircut55 | CC BY-NC-SA 4.0 (the maintainer, 2026-12-22) | yes | In git under LFS; this table had the two Nova pages swapped |
+| `EA_Nova_Dreadnought_(with_guns).stl` | ea_nova (no longer used) | capital | thing:6820713 | JH1984 | CC BY-NC (the maintainer, 2026-12-22) | yes | NC without SA |
 | `EA Omega head_x1.stl` | ea_omega | capital | thing:4267322 "EA - Omega Class Destroyer V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes | One of the four kit parts |
 | `EA Omega middle_x1.stl` | ea_omega | capital | thing:4267322 "EA - Omega Class Destroyer V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes | One of the four kit parts |
 | `EA Omega outerrotate_x2.stl` | ea_omega | capital | thing:4267322 "EA - Omega Class Destroyer V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes | One of the four kit parts |

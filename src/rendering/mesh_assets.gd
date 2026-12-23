@@ -546,15 +546,15 @@ static func _with_sheen(material: Material, sheen: bool) -> Material:
 
 static func _apply_sheen(material: Material) -> void:
 	var amount: float = float(Settings.get_value(&"hull_sheen"))
+	var coat: Dictionary = material.get_meta(&"coat", {})
 	if material is StandardMaterial3D:
 		var standard := material as StandardMaterial3D
-		var coat: Dictionary = standard.get_meta(&"coat", {})
 		standard.clearcoat_enabled = amount > 0.0
 		standard.clearcoat = amount * float(coat.get("share", 1.0))
 		standard.clearcoat_roughness = float(coat.get("roughness", SHEEN_ROUGHNESS))
 	elif material is ShaderMaterial:
-		(material as ShaderMaterial).set_shader_parameter(&"sheen", amount)
-		(material as ShaderMaterial).set_shader_parameter(&"sheen_roughness", SHEEN_ROUGHNESS)
+		(material as ShaderMaterial).set_shader_parameter(&"sheen", amount * float(coat.get("share", 1.0)))
+		(material as ShaderMaterial).set_shader_parameter(&"sheen_roughness", float(coat.get("roughness", SHEEN_ROUGHNESS)))
 
 
 static func _on_setting_changed(key: StringName, _value: Variant) -> void:

@@ -4,19 +4,23 @@ extends Node
 ## ahead of the chase camera for each shot, held a few frames and saved. `scripts/model_sheet.sh` lays the shots out.
 ##
 ## Arguments after `--`: out=<dir> settle=<frames> shots=<shot>,<shot>,... where a shot is
-## `name|asset[:option]|distance_m|view|low or high|lit or dark|aim|livery`: `view` one of VIEWS, or `turn:<yaw>:<pitch>` (degrees
+## `name|asset[:option]|distance_m|view|low or high|lit or dark|aim|livery|guns`: `view` one of VIEWS, or `turn:<yaw>:<pitch>` (degrees
 ## from nose-on, to match a show still's angle); `aim` the model point
 ## (`x;y;z`, its own frame) held `distance_m` ahead of the camera (empty: its centre); `livery` a `wing:number` (empty: plain).
 ## `lit+bays` or `dark+bays` also lights every bay's red lamp, as an open door does in the game (M10-T22); `lit+noglow` turns the
 ## model's glow off (its engines dark, M10-T68). A `livery` of
-## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53).
+## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53). A
+## hull with painted marks shot without a name says on the picture that they are left out. Its tip lights are always drawn.
+## `guns` (`turn;tilt`, degrees) turns the turning guns a capital's mounts name (`rig`) outboard from their rest and tilts them up (below
+## 0: down, as far as the mount's `arc` lets it).
 ## An option is read from `<asset>_options/<option>/<asset>/`, as the hull sheets'. An asset of `-` is a shot of the empty
 ## scene, whose video memory is the baseline for the model's.
 
 const VIEWS: PackedStringArray = ["three_quarter", "rear_quarter", "top", "bottom", "side", "starboard", "front"]
 const YAW_DEG: float = 38.0
 const PITCH_DEG: float = 16.0
-const FIELDS: int = 8
+const FIELDS: int = 9
+const BARE_NOTE: String = "bare model: its painted name, letter and emblem are left out"
 
 var main: Main
 var options: Dictionary = {"out": "", "settle": "50", "shots": ""}
@@ -24,6 +28,7 @@ var shots: Array[PackedStringArray] = []
 var _key_star: DirectionalLight3D = null
 var _model: MeshInstance3D = null
 var _bay_lamps: Array[LightEmitter] = []
+var _note: Label = null  # what the picture leaves out
 var _index: int = -1
 var _frame: int = 0
 
@@ -112,6 +117,7 @@ func _park(shot: PackedStringArray) -> String:
 	if interior != null:
 		_model.add_child(interior)  # its bays' halls, as the game draws them (M10-T72)
 	_add_rotors(asset_id, root)
+	_add_guns(asset_id, root, shot[8].split(";", false))
 	var section: Dictionary = MeshAssets.livery_section(asset_id, root)
 	if not section.is_empty():
 		var wing: PackedStringArray = shot[7].split(":")
@@ -128,10 +134,35 @@ func _park(shot: PackedStringArray) -> String:
 		_no_glow(_model)
 	if shot[5].ends_with("+bays"):
 		_add_bay_lamps(asset_id, root)
-	if shot.size() > 7 and shot[7].begins_with("name:"):
+	var hardpoints: Dictionary = _hardpoints(asset_id, root)
+	var tips: CapitalTipLights = CapitalTipLights.make(hardpoints)
+	if tips != null:
+		_model.add_child(tips)
+	var named: bool = shot[7].begins_with("name:")
+	_say_bare(not named and not HullMarks.marks_of(hardpoints).is_empty())
+	if named:
 		_add_marks(asset_id, root, shot[7].trim_prefix("name:"))
 		_paint_for(asset_id, root, shot[7].trim_prefix("name:"))
 	return ""
+
+
+# The model's hardpoints, or an empty dictionary when it has none.
+func _hardpoints(asset_id: String, root: String) -> Dictionary:
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(root.path_join(asset_id).path_join("hardpoints.json")))
+	return read if read is Dictionary else {}
+
+
+# Writes on the picture that the hull's painted marks are left out, or clears the note.
+func _say_bare(bare: bool) -> void:
+	if _note == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 100
+		_note = Label.new()
+		_note.text = BARE_NOTE
+		_note.position = Vector2(12.0, 8.0)
+		layer.add_child(_note)
+		add_child(layer)
+	_note.visible = bare
 
 
 # The per-ship paint a ship of that name wears (a liner's band livery, M10-T53), on the model and its rotating pieces.
@@ -153,8 +184,8 @@ func _paint_for(asset_id: String, root: String, display_name: String) -> void:
 # faction-only marks stay off.
 func _add_marks(asset_id: String, root: String, display_name: String) -> void:
 	var dir: String = root.path_join(asset_id)
-	var hp: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("hardpoints.json")))
-	if not hp is Dictionary or not (hp as Dictionary).get("mark_atlas") is Dictionary:
+	var hp: Dictionary = _hardpoints(asset_id, root)
+	if not hp.get("mark_atlas") is Dictionary:
 		return
 	for node: HullMarkNode in HullMarkNode.build_all(HullMarks.marks_of(hp), hp["mark_atlas"], dir, display_name):
 		node.visible = node.only_faction == &""
@@ -163,11 +194,10 @@ func _add_marks(asset_id: String, root: String, display_name: String) -> void:
 
 # Every bay's red lamp at full strength, so its open hall reads as the game lights it.
 func _add_bay_lamps(asset_id: String, root: String) -> void:
-	var hp: Variant = JSON.parse_string(FileAccess.get_file_as_string(root.path_join(asset_id).path_join("hardpoints.json")))
 	var rig: LightRig = LightRig.of(main)
-	if not hp is Dictionary or rig == null:
+	if rig == null:
 		return
-	for light: Variant in (hp as Dictionary).get("lights", []):
+	for light: Variant in _hardpoints(asset_id, root).get("lights", []):
 		if light is Dictionary and str((light as Dictionary).get("role", "")) == "bay":
 			var c: Array = light.get("colour", [1.0, 0.0, 0.0]) as Array
 			var lamp := LightEmitter.new(str(light["name"]), LightEmitter.PRIORITY_CABIN, Color(float(c[0]), float(c[1]), float(c[2])),
@@ -177,6 +207,16 @@ func _add_bay_lamps(asset_id: String, root: String) -> void:
 			lamp.offset = Vector3(float(at[0]), float(at[1]), float(at[2]))
 			rig.add_emitter(lamp)
 			_bay_lamps.append(lamp)
+
+
+# Takes every lamp but the bays' out of the light's slots: the hidden player's ship would light the plates nearest the camera.
+func _only_our_lights() -> void:
+	var rig: LightRig = LightRig.of(main)
+	if rig == null:
+		return
+	for emitter: LightEmitter in rig.picked():
+		if emitter != null and not _bay_lamps.has(emitter):
+			rig.remove_emitter(emitter)
 
 
 # A capital's rotating pieces (M10-T21: the Omega's drum) drawn at rest on their pivots, so the model is whole.
@@ -193,6 +233,48 @@ func _add_rotors(asset_id: String, root: String) -> void:
 		var pivot: Array = entry["pivot"]
 		rotor.position = Vector3(float(pivot[0]), float(pivot[1]), float(pivot[2]))
 		_model.add_child(rotor)
+
+
+# The guns that turn on a capital's mounts, drawn as the models the mounts name (`rig`), all turned as far outboard from their rest
+# and tilted as far as `pose` says (degrees).
+# The turning guns at a pose: "turn;tilt" for all, then any "mount=turn:tilt" for one mount by name.
+func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
+	var hp: Variant = JSON.parse_string(FileAccess.get_file_as_string(root.path_join(asset_id).path_join("hardpoints.json")))
+	if not hp is Dictionary:
+		return
+	var all_turn: float = deg_to_rad(pose[0].to_float()) if pose.size() > 0 else 0.0
+	var all_tilt: float = deg_to_rad(pose[1].to_float()) if pose.size() > 1 else 0.0
+	var own: Dictionary[String, Vector2] = {}
+	for field: String in pose.slice(2):
+		var angles: PackedFloat64Array = field.get_slice("=", 1).split_floats(":", false)
+		own[field.get_slice("=", 0)] = Vector2(deg_to_rad(angles[0]), deg_to_rad(angles[1]) if angles.size() > 1 else 0.0)
+	for mount: Dictionary in (hp as Dictionary).get("weapons", []):
+		var turn: float = own.get(str(mount.get("name", "")), Vector2(all_turn, all_tilt)).x
+		var tilt: float = own.get(str(mount.get("name", "")), Vector2(all_turn, all_tilt)).y
+		var rig_id: String = str(mount.get("rig", ""))
+		var entry: Dictionary = TurretRig.entry_of(rig_id) if not rig_id.is_empty() else {}
+		if entry.is_empty():
+			continue
+		var at: Vector3 = TurretRig._vec3(mount["position"])
+		var up: Vector3 = TurretRig._vec3(mount["rig_up"])
+		var forward: Vector3 = TurretRig._vec3(mount["forward"])
+		var outboard: float = signf(up.cross(forward).x * at.x)
+		var lowest: float = float(((mount.get("arc", {}) as Dictionary).get("tilt_deg", [0.0]) as Array)[0])
+		var parents: Dictionary[String, Node3D] = {}
+		for node: Dictionary in entry["rig"]:
+			var holder := Node3D.new()
+			var parent: Node3D = parents.get(str(node["parent"]))
+			if parent == null:
+				_model.add_child(holder)
+				holder.transform = Transform3D(Basis.looking_at(forward, up).rotated(up, outboard * turn), at)
+			else:
+				parent.add_child(holder)
+				holder.position = TurretRig._vec3(node["origin"])
+				holder.rotation.x = clampf(tilt, deg_to_rad(lowest), deg_to_rad(float(entry["max_elevation_deg"])))
+			parents[str(node["name"])] = holder
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = MeshAssets.section_mesh(ShipSpec.ASSET_ROOT.path_join(rig_id), entry.get("mesh", {}), str(node["file"]))
+			holder.add_child(mesh)
 
 
 # The model with its engines and lamps dark (M10-T68): its materials' glow off, to see what the glow hides.
@@ -240,6 +322,7 @@ func _basis(camera: Camera3D, view: String) -> Basis:
 func _on_frame() -> void:
 	if _index < 0 or _index >= shots.size() or (_model == null and shots[_index][1] != "-"):
 		return
+	_only_our_lights()
 	_frame += 1
 	if _frame < int(options["settle"]):
 		return

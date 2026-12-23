@@ -57,6 +57,7 @@ const EVENT_AT_APPROACH: int = 2
 const EVENT_DOCKED: int = 3
 const EVENT_LIFTED: int = 4
 const EVENT_IN_BAY: int = 5
+const EVENT_OUT: int = 6
 
 var cradles: CarrierCradles = CarrierCradles.new()
 ## Counts so far, for tests and the console.
@@ -204,8 +205,8 @@ func recall(ship: Ship, type: StringName = &"", usable: Callable = Callable()) -
 	return recall_to(ship, index)
 
 
-## Calls `ship` back to cradle `index`. A pad must be free; a bay's lane need not be, since the craft wait their turn at its
-## approach point and the lane is only kept while one is drawn in.
+## Calls `ship` back to cradle `index`. A pad must be free; a bay's lane need not be, since the craft wait their turn
+## outside and the lane is only kept while one is drawn in.
 func recall_to(ship: Ship, index: int) -> bool:
 	if ship == null or not is_instance_valid(ship) or is_docked(ship) or is_handling(ship) or not ship.is_visible_in_tree() \
 			or not has_power() or index < 0 or index >= cradles.count():
@@ -458,7 +459,7 @@ func _placed_event(key: int, event: int) -> void:
 # gate (doors, folds, lifts) must agree.
 func _may_capture(ship: Ship, entry: Dictionary) -> bool:
 	var index: int = int(entry["cradle"])
-	if cradles.is_bays() and (cradles.states[index] != CarrierCradles.State.FREE or not rules.may_capture(ship, index)):
+	if cradles.is_bays() and cradles.states[index] != CarrierCradles.State.FREE:
 		return false
 	if not cradles.is_bays() and not rules.pad_clear(index):
 		return false
@@ -519,7 +520,8 @@ func _add_row(ship: Ship, phase: int, index: int) -> void:
 		_rows.add_bay(key, phase, cradles.positions[index], cradles.bases[index], cradles.out_axes[index], cradles.approach_m[index],
 				cradles.launch_m[index], cradles.lift_m[index], rest_of(ship))
 	if native_bodies:
-		_rows.set_body(key, ship.get_rid(), CarrierPads.brake_mps2(_held[key]["capability"] as ShipCapability))
+		var able := _held[key]["capability"] as ShipCapability
+		_rows.set_body(key, ship.get_rid(), CarrierPads.brake_mps2(able), minf(able.a_rcs.x, able.a_rcs.y))
 
 
 # Takes `ship`'s pilot out of the loop and keeps cradle `index` for it (a bay's lane only once it is drawn in).

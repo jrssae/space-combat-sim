@@ -205,7 +205,7 @@ func step() -> void:
 		last_us = Time.get_ticks_usec() - started
 		return
 	var at: Vector3 = frame[1]
-	var player_body: int = AiPilotDriver.player.ship.get_instance_id()
+	var player_body: int = AiPilotDriver.player.ship.flown_body().get_instance_id()
 	var budget: int = handovers_per_tick
 	for body_id: int in (sim.core.tier_near_rows(at, radius, budget) as PackedInt64Array):
 		promote_body(body_id)

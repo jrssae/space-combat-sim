@@ -354,6 +354,8 @@ func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_p
 			play(HullSounds.sound(HullSounds.hull_of(c), "death", &"explosion"), destruction.last_blast_position))
 		destruction.buoy_destroyed.connect(func(buoy: NavBuoy, _info: HitInfo) -> void: play(&"explosion", buoy.global_position, -3.0, 1.15))
 		destruction.player_destroyed.connect(func(_info: HitInfo) -> void:
+			if player.ship.flown_body() != player.ship:
+				return  # a capital's death is heard below
 			play(HullSounds.sound(HullSounds.hull_of(player), "death", &"explosion"), destruction.last_blast_position))
 		destruction.capital_destroyed.connect(func(cap: CapitalBody, _info: HitInfo) -> void:
 			var hull: StringName = (cap as CapitalShip).type_id if cap is CapitalShip else &""

@@ -15,6 +15,8 @@ var poses: Array[Transform3D] = []
 ## Per section: its chunk entry (`hardpoints.json` `chunks[]`, empty when it has none), its collision shapes in its piece's
 ## frame and the move from that frame into the chunk's, its share of the ship's mass.
 var chunk_entries: Array[Dictionary] = []
+## Per section: the turning guns that ride on its chunk (`CapitalGunPair.remains`), in the body's frame.
+var riders: Array[Array] = []
 var shapes: Array = []
 var to_chunk: Array[Transform3D] = []
 var mass_kg := PackedFloat64Array()
@@ -85,6 +87,8 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		b.boxes.append(AABB(box.position - rest_offset, box.size))
 		b.poses.append(pose)
 		b.chunk_entries.append(chunk)
+		b.riders.append(ship.gun_pairs.filter(func(p: CapitalGunPair) -> bool: return p.section == section_name).map(
+				func(p: CapitalGunPair) -> Dictionary: return p.remains()))
 		b.meshes.append(ship.chunk_mesh(section_name) if not chunk.is_empty() else null)
 		b.shapes.append(entry.get("shapes", []))
 		b.to_chunk.append(Transform3D(Basis.IDENTITY, -offset))

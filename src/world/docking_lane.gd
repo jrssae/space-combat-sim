@@ -65,10 +65,11 @@ func below() -> Vector3:
 	return (Vector3.DOWN - a * Vector3.DOWN.dot(a)).normalized()
 
 
-## Where a hull too big for the bay starts free flight, in the station's frame.
-func outside_pose() -> Transform3D:
-	return DockingBayLaunch.outside_pose(plan.mouth, axis(), Vector3.UP, _tuning.outside_out_m, _tuning.outside_side_m,
-			_tuning.outside_up_m)
+## Where a hull too big for the bay starts free flight, in the station's frame; a capital reaching `reach_m` from its origin
+## that much farther out (`DockingTuning.capital_start`).
+func outside_pose(reach_m: float = 0.0) -> Transform3D:
+	var at: Vector3 = _tuning.capital_start(reach_m)
+	return DockingBayLaunch.outside_pose(plan.mouth, axis(), Vector3.UP, at.x, at.y, at.z)
 
 
 ## A wingman's waiting point off the bow on the lane's line, in the station's frame: one farther out per fighter waiting.

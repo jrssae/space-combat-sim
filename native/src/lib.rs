@@ -125,8 +125,13 @@ mod beam_rows;
 // M10-T14: the capital turrets and missile launchers, an engine-free kernel and its rows for GDScript.
 // M10-T85: far capitals fire as seeded rolls on the tier rows, stepped by the capital guns' shell.
 mod capital_far_fire;
+mod capital_gun_arcs;
 mod capital_gun_kernels;
 mod capital_gun_rows;
+// Guns and beams locked ahead whose shots cross at the target's range, shared by the kernels above.
+mod crossing_kernels;
+// A capital's guns, beams and mine layers on its pilot's trigger, shared by the kernels above.
+mod on_trigger;
 // M10-T13: the capitals' interceptor batteries, an engine-free kernel stepped by the capital guns' shell.
 mod capital_intercepts;
 // M10-T16: the capital ships' helm and brain, engine-free kernels and the core's shell around them.

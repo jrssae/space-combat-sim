@@ -245,6 +245,12 @@ pub(super) fn may_attack(tick: &Tick, ctx: &Context, h: usize) -> bool {
             if tick.d.leader < 0 {
                 return ctx.link.is_none();
             }
+            // A carrier is covered from its hull, not from a center far inside it.
+            if ctx.carrier_wing {
+                let lead = tick.d.leader as usize;
+                return tick.within_hull(lead, tick.p.position, COVER_LEASH_M)
+                    && tick.within_hull(lead, tick.rows.positions[row], ctx.engage_radius_m);
+            }
             let leader_at = tick.rows.positions[tick.d.leader as usize];
             if f64::from(dist_sq(tick.p.position, leader_at)) > COVER_LEASH_M * COVER_LEASH_M {
                 return false;

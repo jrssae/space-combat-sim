@@ -13,6 +13,8 @@ const EXPECTED: Dictionary = {
 	&"ea_asimov": [&"hold", &"sitrep"],
 	&"centauri_vorchan": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"centauri_vorchan_ii": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"centauri_primus": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"brakiri_avioki": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 }
 ## The ring's labels by order.
 const LABELS: Dictionary = {&"attack": "ATTACK", &"launch": "LAUNCH WING", &"recall": "RECALL", &"escort": "ESCORT",

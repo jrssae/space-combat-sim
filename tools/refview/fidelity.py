@@ -45,10 +45,8 @@ REFERENCES = ROOT / "references"
 PRESETS: dict[str, dict] = {
     "omega": {"npy": "Agamemnon_B5_FBX/agamemnon_ship_frame.npy", "asset": "ea_omega"},  # the Agamemnon model in the ship's frame (M10-T68, Q103)
     "omega_kit": {"npy": "EA Omega kit assembled.npy", "asset": "ea_omega"},  # the four-part kit, tools/refview/kit.py (the secondary reference)
-    "nova": {"stl": "EA_Nova_Dreadnought_(with_guns).stl", "mapping": ("-x", "+z", "+y"), "length": 1502.1, "axis": (0.25, 43.3, 0.0),
-             "asset": "ea_nova", "turn": None},
-    "nova1": {"stl": "EA Nova class destroyer.STL", "mapping": ("-x", "+z", "+y"), "length": 1502.1, "axis": (0.0, 43.3, 0.0),
-              "asset": "ea_nova", "turn": None},
+    "nova": {"stl": "EA Nova class destroyer.STL", "mapping": ("-x", "+z", "+y"), "length": 1455.0, "axis": (0.0, 42.0, 0.0),
+             "asset": "ea_nova", "turn": None},  # the model the hull draws (parts/ea_nova_source.py)
     "hyperion": {"stl": "EA-Hyperion-V5c.stl", "mapping": ("-x", "+z", "+y"), "length": 1025.39, "axis": (0.0, 0.0, 0.0),
                  "asset": "ea_hyperion", "turn": None},
     "hyperion1": {"stl": "EA Hyperion Class Heavy Cruiser.stl", "mapping": ("+x", "+z", "-y"), "length": 1025.39, "axis": (-3.4, 0.0, 0.0),

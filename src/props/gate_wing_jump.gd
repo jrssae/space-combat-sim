@@ -90,7 +90,7 @@ func step() -> void:
 ## The run-in starts, the player at the mouth in `eta_s`: the player and the followers inside the group's window ask the gate
 ## as one group (`player` first, `on_player_through` its call), the followers paced to trail the player through the mouth; the
 ## rest stay.
-func on_run_in(eta_s: float, player: Ship = null, on_player_through: Callable = Callable()) -> void:
+func on_run_in(eta_s: float, player: RigidBody3D = null, on_player_through: Callable = Callable()) -> void:
 	if gate == null or not is_instance_valid(gate) or _sent_all:
 		if player != null and gate != null and is_instance_valid(gate):
 			gate.traffic.ask_departure([player] as Array[Node3D], on_player_through, {"swallow_s": GateJump.SWALLOW_S},

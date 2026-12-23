@@ -7,7 +7,7 @@
 script = ExtResource("1_weapon_spec")
 muzzle_speed_mps = 2200.0
 shot_interval_s = 0.6
-damage = 4.0
+damage = 6.0
 lifetime_s = 1.83
 hit_radius_m = 0.8
 bolt_material = ExtResource("2_bolt")
@@ -20,5 +20,5 @@ turret_spread_deg = 0.2
 turret_traverse_deg_s = 25.0
 turret_elevation_deg_s = 20.0
 weapon_id = &"brakiri_pulse_laser"
-role = &"dual"
+role = &"af"
 toughness = 1

@@ -9,6 +9,7 @@ use godot::builtin::Vector3;
 
 use crate::capital_gun_kernels::is_capital;
 use crate::mine_kernels::{self as mk, ENERGY, GUIDED, KINDS, Mines, Spec};
+use crate::on_trigger::OnTrigger;
 use crate::rows::{FLAG_DISABLED, FLAG_HULL_ACTIVE, FLAG_TIER, Rows};
 use crate::surface::path_entry;
 use crate::v3::{add, col_a, dist_sq, dot, normalized, scale, sub, xform};
@@ -47,6 +48,8 @@ pub struct Layer {
     pub clearance_m: f64,
     /// What its mines' blast damage is multiplied by (a hull whose mines hit harder than their kind's; 1 for the others).
     pub blast_scale: f64,
+    /// On its pilot's trigger (`on_trigger`): it lays while that is held, a guided drop with nobody astern too. None: by itself.
+    pub trigger: Option<OnTrigger>,
     pub next_at: f64,
     pub search_at: f64,
 }
@@ -95,6 +98,9 @@ pub fn decide(layers: &mut [Layer], mines: &Mines, specs: &[Spec; KINDS], v: &Vi
             continue;
         };
         if !layer.works || !can_lay(v.rows, row) || v.now_s < layer.next_at || v.now_s < layer.search_at {
+            continue;
+        }
+        if layer.trigger.is_some_and(|t| !t.held) {
             continue;
         }
         let spec = &specs[layer.kind as usize];
@@ -184,7 +190,7 @@ fn guided(
     if in_play >= layer.max_in_play {
         return;
     }
-    let seen = v.hull_rows.iter().any(|&r| {
+    let seen = layer.trigger.is_some() || v.hull_rows.iter().any(|&r| {
         let j = r as usize;
         j != row
             && mk::can_trigger(v.rows.flags[j])

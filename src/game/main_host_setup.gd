@@ -44,6 +44,9 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	capital_orders.services = services
 	capital_orders.rule.per_faction.assign(scenario.get("capital_orders", {}))
 	root.add_child(capital_orders)
+	services.own_ship = OwnShipOrders.new()
+	services.own_ship.services = services
+	root.add_child(services.own_ship)
 	if bool((scenario.get("station", {}) as Dictionary).get("reserve_traffic", false)):
 		traffic.reserve_pools()  # the raids' and wings' ships are built now, not in the middle of a fight
 	_warm_flashes()
@@ -88,7 +91,7 @@ func build_flight_view(scenario: Dictionary) -> void:
 	var ship: Ship = services.ship
 	if not (scenario.get("mission", {}) as Dictionary).is_empty():
 		services.mission = MissionRunner.create(services, scenario)
-	camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
+	services.follow_ship_with_camera()
 	# The World keeps its origin within `auto_rebase_distance_m` (5 km, main.tscn) of the player (§14.1).
 	world.focus = ship
 	var flight_reference := FlightReference.new()

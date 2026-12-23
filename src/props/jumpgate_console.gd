@@ -123,6 +123,8 @@ func _register() -> void:
 		&"distance_km": {"get": _distance_km, "unit": "km", "doc": "From the player to the gate's centre (-1 with no gate)"},
 		&"targeted": {"get": func() -> bool: return host.targeted_gate() != null, "doc": "The player has the gate targeted"},
 		&"prompt": {"get": host.jump_offered, "doc": "The jump is offered: the HUD shows X: REQUEST JUMP and X asks for it"},
+		&"hull_refusal": {"get": func() -> String: return host.hull_refusal(host.gate()),
+				"doc": "Why the player's hull may never go through the gate (empty: it may)"},
 		&"reach_m": {"get": func() -> float: return host.request_range_m(host.gate()) if host.gate() != null else 0.0, "unit": "m",
 				"doc": "How far out the gate takes the jump request now: 2 km at rest, farther closing fast (M8-T18)"},
 		&"cue": {"get": func() -> String: return host.approach_cue(host.gate()).state_name() if host.gate() != null else "none",

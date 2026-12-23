@@ -1,0 +1,403 @@
+class_name CarrierWings
+extends RefCounted
+## A capital carrier's fighters as wings that take orders. The hangar (`CapitalHangar.wings`) launches, recovers and counts
+## them; this keeps each wing's formation (`CarrierWing`), its order and what its pilots are told.
+##
+## - **Orders** (`give`), a new one replacing the last at once: ATTACK a target, live for a carrier with a source of them
+##   (`target_source`: the player's selection), and defend the ship while there is none; FORM UP in the wing's places beside
+##   the hull (`CarrierPlaces`); AT WILL, whatever each pilot sees; DEFEND the ship, distances counted from its hull; RECALL.
+##   An order that needs fighters out also launches the wing's ready ones aboard, but for forming up. A wing on its way home
+##   turns back to a new order, but for the craft already cleared in, which dock.
+## - **Without an order** an AI carrier's wing fights at will, and a carrier that flies `by_order` (the player's) has its wings
+##   defend it. By order it launches, recalls and refills no wing by itself; a badly hurt fighter still comes home, and rests
+##   aboard until its wing is back.
+## - **Losses** close the wing up, and its lowest slot takes a lost lead.
+## - A carrier that is gone or dark leads nobody: its wings fight at will.
+##
+## The pilots fly it in the native brain (`AiContext.carrier_wing`). They are told only when something changed: a wing costs
+## nothing a tick. These wings are not the `WingDirector`'s, so the player's wing keys, roster, FORM ON ME and gate jump never
+## reach them. Console: `hangar order`, provider `hangars` (`HangarConsole`).
+
+const Order = CarrierWing.Order
+## A fighter this near its place counts as formed up, m.
+const FORMED_M: float = 100.0
+
+var hangar: CapitalHangar = null
+## The carrier's fighters fly on orders only (the player's ship); else the hangar decides about launches and recalls.
+var by_order: bool = false
+## `func() -> int`: the hostile's `Targetable` id that an ATTACK follows now, 0 for none (invalid: each order names its own).
+var target_source: Callable = Callable()
+var list: Array[CarrierWing] = []
+## The ship is on its way out: `CarrierLeave` tells the pilots where to fly, not the wings' orders.
+var lent: bool = false
+
+var _places: PackedVector3Array = PackedVector3Array()
+var _places_spacing: float = 0.0
+var _led: bool = true  # whether the carrier led its wings when they were last told
+
+
+func _init(p_hangar: CapitalHangar) -> void:
+	hangar = p_hangar
+	for k: int in hangar.wing_count():
+		var made := CarrierWing.new(k, HangarRules.callsign(hangar.ship.faction, k))
+		made.order = default_order()
+		list.append(made)
+
+
+## From now on the carrier's fighters fly on orders only, their targets from `source`.
+func fly_by_order(source: Callable) -> void:
+	by_order = true
+	target_source = source
+	hangar.auto = false
+	restock()
+
+
+## The order a wing has until it is given one.
+func default_order() -> Order:
+	return Order.DEFEND if by_order else Order.AT_WILL
+
+
+## The stock was filled or emptied: every wing has its share again, what it has out counted in, under no order.
+func restock() -> void:
+	var left: int = hangar.fighters_aboard()
+	for w: CarrierWing in list:
+		var share: int = HangarRules.wing_size(hangar.options["wings"], w.index, left + w.crew.size())
+		w.strength = share
+		w.lost = 0
+		w.resting = 0
+		left -= maxi(share - w.crew.size(), 0)
+		_set_order(w, default_order(), 0)
+
+
+## Gives wing `index` (-1: every wing) `order`, ATTACK with the target's `Targetable` id where the carrier has no source of
+## targets. Returns `{ok, line}`: whether any wing took it, and what to say.
+func give(index: int, order: Order, target: int = 0) -> Dictionary:
+	if index < -1 or index >= list.size():
+		return {"ok": false, "line": "NO SUCH WING"}
+	if not hangar.has_power():
+		return {"ok": false, "line": "NO POWER"}
+	var said := PackedStringArray()
+	var ok: bool = false
+	for w: CarrierWing in list:
+		if index >= 0 and w.index != index:
+			continue
+		var why: String = _give_one(w, order, target)
+		ok = ok or why.is_empty()
+		if why.is_empty() or index >= 0:
+			said.append("%s: %s" % [w.wing.name.to_upper(), _text_of(w) if why.is_empty() else why])
+	_hold_in_play()
+	return {"ok": ok, "line": ", ".join(said) if not said.is_empty() else "NO WING CAN"}
+
+
+## Launches what wing `index` (-1: every wing) has ready aboard, to defend the ship unless it has an order. Returns how many.
+func launch(index: int = -1) -> int:
+	var n: int = 0
+	for w: CarrierWing in list:
+		if index < 0 or w.index == index:
+			if w.crew.is_empty() and w.order == Order.RECALL:
+				_set_order(w, default_order(), 0)
+			n += _launch_ready(w)
+	return n
+
+
+## How wing `index` stands: `{callsign, order, target, left, aboard, launching, out, lost, resting}`; `order` is empty while it is
+## all aboard, `target` the live one's name.
+func state(index: int) -> Dictionary:
+	var w: CarrierWing = list[index]
+	var waiting: int = hangar.rules.waiting_of(index)
+	var out: int = w.crew.size()
+	var left: int = left_of(w)
+	return {"callsign": w.wing.name, "order": CarrierWing.WORDS[w.order] if out + waiting > 0 else &"", "target": _name_of(w.target_id),
+			"left": left, "aboard": maxi(left - out - waiting, 0), "launching": waiting, "out": out, "lost": w.lost,
+			"resting": w.resting}
+
+
+## The fighters wing `w` has left, aboard and out.
+func left_of(w: CarrierWing) -> int:
+	if by_order:
+		return w.strength
+	if hangar.wing_is_out(w.index):
+		return w.crew.size() + hangar.rules.waiting_of(w.index)
+	return HangarRules.wing_size(hangar.options["wings"], w.index, hangar.fighters_aboard())
+
+
+## Whether `combatant` is out as one of the wings' fighters.
+func flies(combatant: Combatant) -> bool:
+	return list.any(func(w: CarrierWing) -> bool: return w.crew.has(combatant.ship.get_instance_id()))
+
+
+## Every wing's order now, for `put_back`.
+func orders() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for w: CarrierWing in list:
+		out.append({"order": w.order, "target": w.sent_at})
+	return out
+
+
+## The wings fly under `kept` (`orders`) again; nothing is launched for it. One all aboard keeps its own standing.
+func put_back(kept: Array[Dictionary]) -> void:
+	for w: CarrierWing in list:
+		if w.index < kept.size() and not w.crew.is_empty():
+			_set_order(w, kept[w.index]["order"] as Order, int(kept[w.index]["target"]))
+			if w.order != Order.RECALL:
+				for key: int in w.crew:
+					if not bool(w.crew[key]["home"]):
+						hangar.turn_back(key)
+	_hold_in_play()
+
+
+## How many of the wings' fighters are within `within_m` of their places beside the ship (x), of how many out (y).
+func formed_up(within_m: float = FORMED_M) -> Vector2i:
+	var count := Vector2i.ZERO
+	var hull: Transform3D = hangar.carrier().global_transform
+	for w: CarrierWing in list:
+		count.y += w.crew.size()
+		for combatant: Combatant in w.flying():
+			var at: Vector3 = hull * w.place_of(combatant, place(w.index))
+			count.x += 1 if combatant.ship.global_position.distance_to(at) <= within_m and not hangar.is_handling(combatant.ship) else 0
+	return count
+
+
+## Wing `index`'s leader's place in the carrier's frame.
+func place(index: int) -> Vector3:
+	var spacing: float = list[index].wing.formation.spacing_m
+	if _places.is_empty() or spacing > _places_spacing:
+		_places_spacing = spacing
+		var sizes := PackedInt32Array()
+		for size: Variant in hangar.options["wings"]:
+			sizes.append(int(size))
+		_places = CarrierPlaces.leaders(hangar.ship.half_extents(), hangar.cradles, sizes, spacing)
+	return _places[index]
+
+
+# --- the hangar tells ------------------------------------------------------------------------------------------------
+
+
+## Fighter `key` of wing `index` left its cradle: its pilot flies in the wing from the moment it is let go.
+func joined(index: int, key: int, combatant: Combatant) -> void:
+	var pilot: AiPilot = WingBriefing.pilot_of(combatant)
+	if index < 0 or index >= list.size() or pilot == null:
+		return
+	if pilot.behaviour(&"formation") == null:
+		pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+	WingFit.give_rally(pilot)
+	list[index].join(key, combatant)
+
+
+## Fighter `key` docked, was `lost`, or is the carrier's no more.
+func gone(key: int, lost: bool, docked: bool = false) -> void:
+	for w: CarrierWing in list:
+		if not w.crew.has(key):
+			continue
+		var entry: Dictionary = w.crew[key]
+		w.leave(key)
+		if docked:
+			w.resting += 1 if bool(entry["home"]) else 0
+		else:
+			w.lost += 1 if lost else 0
+			w.strength = maxi(w.strength - 1, 0)
+			var pilot: AiPilot = WingBriefing.pilot_of(entry["combatant"])
+			if pilot != null:
+				pilot.context.clear_wing()
+		if w.crew.is_empty() and hangar.rules.waiting_of(w.index) == 0:
+			w.resting = 0
+			_set_order(w, default_order(), 0)
+	_hold_in_play()
+
+
+## Whether fighter `key` is to come home by its wing's order.
+func called_home(key: int) -> bool:
+	for w: CarrierWing in list:
+		if w.crew.has(key):
+			return w.order == Order.RECALL
+	return false
+
+
+## Fighter `key` is badly hurt and goes home: its wing closes up without it.
+func sent_home(key: int) -> void:
+	for w: CarrierWing in list:
+		if w.crew.has(key) and not bool(w.crew[key]["home"]):
+			w.leave(key, true)
+
+
+## The carrier died: nothing is left aboard.
+func hull_lost() -> void:
+	for w: CarrierWing in list:
+		w.strength = w.crew.size()
+		w.resting = 0
+		w.dirty = true
+
+
+## Several times a second while anyone is out: targets followed, and the pilots told what changed.
+func step() -> void:
+	var led: bool = _leads()
+	for w: CarrierWing in list:
+		if w.crew.is_empty() or lent:
+			continue
+		var target: int = _live_target(w)
+		if w.dirty or target != w.target_id or led != _led:
+			w.target_id = target
+			w.dirty = false
+			_brief(w, led)
+	_led = led
+	_hold_in_play()
+
+
+# --- inside ----------------------------------------------------------------------------------------------------------
+
+
+# A carrier with fighters beside it, or on orders only, stays in full play until they are aboard; one whose wings fight at will
+# may park in the low-attention tier.
+func _hold_in_play() -> void:
+	hangar.ship.tier_held = list.any(func(w: CarrierWing) -> bool: return not w.crew.is_empty() and (by_order or w.on_the_ship()))
+
+
+# Gives `w` `order`. Returns why it cannot, or "".
+func _give_one(w: CarrierWing, order: Order, target: int) -> String:
+	if left_of(w) == 0:
+		return "LOST"
+	var waiting: int = hangar.rules.waiting_of(w.index)
+	if (order == Order.FORM_UP or order == Order.RECALL) and w.crew.is_empty() and waiting == 0:
+		return "ABOARD"
+	_set_order(w, order, target)
+	if order == Order.RECALL:
+		hangar.call_off(w.index)
+		if w.crew.is_empty():
+			_set_order(w, default_order(), 0)
+			return ""
+		for key: int in w.crew:
+			hangar.send_home(key)
+		return ""
+	if not hangar.jumping:
+		hangar.recalling = false
+		hangar.calm_for_s = 0.0
+	for key: int in w.crew:
+		if not bool(w.crew[key]["home"]):
+			hangar.turn_back(key)
+	if order != Order.FORM_UP:
+		_launch_ready(w)
+	return ""
+
+
+func _set_order(w: CarrierWing, order: Order, target: int) -> void:
+	w.order = order
+	w.sent_at = target
+	w.target_id = _live_target(w)
+	w.dirty = true
+
+
+# Queues wing `w`'s fighters aboard but the resting ones. An AI carrier's wing goes whole, once, as the hangar counts it.
+func _launch_ready(w: CarrierWing) -> int:
+	if not by_order:
+		return 0 if hangar.wing_is_out(w.index) else hangar.launch_wing(w.index)
+	if w.crew.is_empty():
+		w.resting = 0
+	var ready: int = w.strength - w.crew.size() - hangar.rules.waiting_of(w.index) - w.resting
+	return hangar.launch_fighters(w.index, ready)
+
+
+# Whether the carrier can lead its wings: in play and under power.
+func _leads() -> bool:
+	var hull: Damageable = Damageable.of(hangar.ship)
+	return hangar.has_power() and hull != null and hull.is_active() and hangar.ship.targetable != null
+
+
+# The `Targetable` id wing `w` attacks now, 0 for none in play.
+func _live_target(w: CarrierWing) -> int:
+	if w.order != Order.ATTACK:
+		return 0
+	var id: int = int(target_source.call()) if target_source.is_valid() else w.sent_at
+	var marker: Targetable = _marker(id)
+	var body: Node3D = marker.get_parent() as Node3D if marker != null else null
+	var hull: Damageable = Damageable.of(body) if body != null else null
+	if body == null or not body.is_inside_tree() or not body.can_process() or hull == null or not hull.is_active() \
+			or not Factions.is_hostile(hangar.ship.faction, marker.faction_seen_by(hangar.ship.faction)):
+		w.sent_at = 0  # a pooled ship comes back under the same id
+		return 0
+	return id
+
+
+# Tells every fighter of `w` in formation its order. Beside the ship the carrier leads and each has its place in its frame;
+# away from it they form on their own leader. A carrier that cannot lead (`led` false) leaves them to fight at will.
+func _brief(w: CarrierWing, led: bool) -> void:
+	var rules: FlightRules = FlightRules.shared()
+	var beside: bool = led and w.on_the_ship()
+	var flying: Array[Combatant] = w.flying()
+	var ids := PackedInt64Array()
+	for combatant: Combatant in flying:
+		ids.append(combatant.targetable.get_instance_id())
+	var anchor: Vector3 = place(w.index) if beside else Vector3.ZERO
+	for combatant: Combatant in flying:
+		var pilot: AiPilot = WingBriefing.pilot_of(combatant)
+		if pilot == null:
+			continue
+		var ctx: AiContext = pilot.context
+		var own: int = combatant.targetable.get_instance_id()
+		var mates: PackedInt64Array = ids.duplicate()
+		mates.remove_at(mates.find(own))
+		ctx.wing_ids = mates
+		ctx.carrier_wing = true
+		ctx.leader_target_id = w.target_id
+		ctx.order = _pilot_order(w, beside)
+		ctx.leader_id = hangar.ship.targetable.get_instance_id() if beside else ids[0]
+		ctx.has_slot = beside or own != ids[0]
+		ctx.slot_offset = w.place_of(combatant, anchor)
+		ctx.catch_up_m = rules.catch_up_beyond_m
+		ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null \
+				else rules.catch_up_mps
+		# Told to form up, an evading fighter turns back in time; the hull's own length comes on top.
+		ctx.leash_m = rules.cohesion_m + hangar.ship.half_extents().z if ctx.order == AiContext.Order.FORM_ON_ME else 0.0
+
+
+## Tells `combatant` to fly `place` in `carrier`'s frame and fight nobody; `ids` are the `Targetable` ids of all who do.
+static func tell_place(combatant: Combatant, carrier: CapitalBody, place: Vector3, ids: PackedInt64Array) -> void:
+	var pilot: AiPilot = WingBriefing.pilot_of(combatant)
+	if pilot == null or carrier.targetable == null:
+		return
+	if pilot.behaviour(&"formation") == null:
+		pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+	WingFit.give_rally(pilot)
+	var rules: FlightRules = FlightRules.shared()
+	var ctx: AiContext = pilot.context
+	var mates: PackedInt64Array = ids.duplicate()
+	mates.remove_at(mates.find(combatant.targetable.get_instance_id()))
+	ctx.wing_ids = mates
+	ctx.carrier_wing = true
+	ctx.leader_target_id = 0
+	ctx.order = AiContext.Order.FORM_ON_ME
+	ctx.leader_id = carrier.targetable.get_instance_id()
+	ctx.has_slot = true
+	ctx.slot_offset = place
+	ctx.catch_up_m = rules.catch_up_beyond_m
+	ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null \
+			else rules.catch_up_mps
+	ctx.leash_m = rules.cohesion_m + carrier.half_extents().z
+
+
+func _pilot_order(w: CarrierWing, beside: bool) -> AiContext.Order:
+	if beside:
+		return AiContext.Order.FORM_ON_ME if w.order == Order.FORM_UP or w.order == Order.RECALL else AiContext.Order.COVER_ME
+	return AiContext.Order.ATTACK_MY_TARGET if w.target_id != 0 else AiContext.Order.ENGAGE_AT_WILL
+
+
+# What a wing answers to the order it just took.
+func _text_of(w: CarrierWing) -> String:
+	match w.order:
+		Order.ATTACK:
+			return "ATTACKING %s" % _name_of(w.target_id).to_upper() if w.target_id != 0 else "NO TARGET, DEFENDING THE SHIP"
+		Order.FORM_UP:
+			return "FORMING UP"
+		Order.AT_WILL:
+			return "ENGAGING AT WILL"
+		Order.RECALL:
+			return "COMING HOME"
+	return "DEFENDING THE SHIP" if not w.crew.is_empty() or hangar.rules.waiting_of(w.index) > 0 else "ABOARD"
+
+
+static func _name_of(id: int) -> String:
+	var marker: Targetable = _marker(id)
+	return marker.display_name if marker != null else ""
+
+
+static func _marker(id: int) -> Targetable:
+	return instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null

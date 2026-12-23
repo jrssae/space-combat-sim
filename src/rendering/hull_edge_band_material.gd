@@ -4,7 +4,9 @@ extends RefCounted
 ## entry has an `edge_band` (`tools/procgen/styles/ea_omega.EDGE_BAND`: the field's threshold, the band's shade and roughness)
 ## draws with `hull_edge_band.gdshader`: the four maps, the hull's shared detail tile (each cell turned its own way when its
 ## `world_detail` says `turns`) and the band cut from the field in the surface's `band` map. `settings.texture_detail` swaps
-## the four maps; every set shares the one field.
+## the four maps; every set shares the one field. An entry with a `line_m` fades the hull's fine lines (`glb.fine_colors`) into the
+## paint round them from afar and sinks them into it: their width, how far (`line_proud_m`), and that paint
+## (sRGB), its roughness and its metal.
 
 const SHADER: Shader = preload("res://assets/shaders/hull_edge_band.gdshader")
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
@@ -28,6 +30,12 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	material.set_shader_parameter(&"band_threshold", float(band.get("threshold", 0.5)))
 	material.set_shader_parameter(&"band_shade", float(band.get("shade", 1.0)))
 	material.set_shader_parameter(&"band_rough", float(band.get("rough", 0.0)))
+	if float(band.get("line_m", 0.0)) > 0.0:
+		var paint: Array = band["line_paint"]
+		material.set_shader_parameter(&"fine_line_m", float(band["line_m"]))
+		material.set_shader_parameter(&"fine_line_paint", Color(float(paint[0]), float(paint[1]), float(paint[2])))
+		material.set_shader_parameter(&"fine_line_finish", Vector2(float(band["line_rough"]), float(band["line_metal"])))
+		material.set_shader_parameter(&"fine_line_proud_m", float(band.get("line_proud_m", 0.0)))
 	var field: Texture2D = _texture(dir.path_join(String(surface.get("band", "")))) if not String(surface.get("band", "")).is_empty() else null
 	if field == null:
 		push_warning("HullEdgeBandMaterial: the band map of %s is missing or not imported" % dir)
@@ -44,6 +52,7 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 			material.set_shader_parameter(&"detail_turns", bool(detail.get("turns", false)))
 		else:
 			push_warning("HullEdgeBandMaterial: the detail tile of %s is missing or not imported" % dir)
+	material.set_meta(&"coat", surface.get("coat", {}))  # its share of the hulls' sheen, as the standard material reads it
 	apply_set(material, dir, surface)
 	_made.append({"material": material, "dir": dir, "surface": surface})
 	if not Settings.changed.is_connected(_on_setting_changed):

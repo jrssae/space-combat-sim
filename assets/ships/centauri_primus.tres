@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
+
+[resource]
+script = ExtResource("1_ship_spec")
+asset_id = "centauri_primus"
+mass = 8.2e+08
+inertia = Vector3(2.42e+13, 4.14e+13, 1.77e+13)
+pod_main_thrust = 4.1e+08
+pod_retro_thrust = 2.05e+08
+rcs_force_max = Vector3(8.2e+08, 8.2e+08, 0)
+rcs_torque_max = Vector3(1.267e+12, 2.169e+12, 9.501e+10)
+rate_max = Vector3(20, 20, 2.4)
+hull_max = 30000.0
+ram_safe_dv_mps = 1.0
+ram_lethal_dv_mps = 6.0
+has_cockpit_interior = false
+engine_glow_color = Color(0.6, 1.1, 1.8, 1)
+damage_layout = &""
+can_open_jump_point = true
+jump_hold_range_m = 0.0
+propulsion = &"gravitic"
+gravitic_fraction = 0.5

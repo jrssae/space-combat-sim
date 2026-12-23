@@ -2,7 +2,7 @@
 // empty space around it, and nothing inside it. The hull is drawn as its big parts only (`outline_mesh.py`); a gap narrower
 // than about twice `close_px` (a slot between plates, a crack in a far mesh) counts as hull, and a hole the hull closes round
 // (a ring's middle, the space between a freighter's pods) is no outside: only space open to the view's edge along one of
-// eight directions is, so no line shows inside the outline. Such a hole is filled in the hull's ground colour, so the shape
+// sixteen directions is, so no line shows inside the outline. Such a hole is filled in the hull's ground colour, so the shape
 // shows no hole either.
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, ambient_light_disabled;
@@ -45,15 +45,15 @@ bool closed(vec2 uv, vec2 px) {
 	return (left && right) || (up && down);
 }
 
-// Whether empty space at `uv` is open to the view's edge along a row, a column or a diagonal (looked at every pixel: a thin rim
-// stops it).
+// Whether empty space at `uv` is open to the view's edge along a row, a column or one of the slants between (looked at every
+// pixel: a thin rim stops it).
 const int STRIDE = 1;
 const int MAX_STEPS = 4096;
 bool open_to_edge(vec2 uv, vec2 px) {
-	for (int d = 0; d < 8; d++) {
-		float angle = float(d) * 0.785398;
-		// A diagonal steps half a pixel, so it cannot slip between the pixels of a thin diagonal rim.
-		vec2 step_uv = vec2(cos(angle), sin(angle)) * px * float(STRIDE) * (d % 2 == 1 ? 0.5 : 1.0);
+	for (int d = 0; d < 16; d++) {
+		float angle = float(d) * 0.392699;
+		// A slant steps half a pixel, so it cannot slip between the pixels of a thin slanted rim.
+		vec2 step_uv = vec2(cos(angle), sin(angle)) * px * float(STRIDE) * (d % 4 != 0 ? 0.5 : 1.0);
 		vec2 at = uv;
 		bool blocked = false;
 		for (int i = 0; i < MAX_STEPS; i++) {

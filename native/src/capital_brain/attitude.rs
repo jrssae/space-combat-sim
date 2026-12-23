@@ -4,11 +4,12 @@
 // the hull's own volumes).
 use godot::builtin::{Basis, Vector3};
 
+use crate::capital_helm::trails_by;
 use crate::rows::Surface;
 use crate::surface;
 use crate::v3::{add, cross, dot, length, neg, normalized, rotated, scale, xform};
 
-use super::{CapitalSpec, Memory, Tuning};
+use super::{BrainMount, CapitalSpec, Memory, ROLE_PD, Tuning};
 
 const S2: f32 = std::f32::consts::FRAC_1_SQRT_2;
 const S3: f32 = 0.577_350_26;
@@ -49,6 +50,14 @@ const LINE_M: f32 = 2000.0;
 const LIFT_M: f32 = 2.0;
 // A mount's weight on a target out of its reach: it still bears once the range closes.
 const OUT_OF_REACH: f64 = 0.25;
+// A mount is locked ahead when its cone has no width and its axis is the bow's, within half a degree (cosine).
+const LOCKED_COS: f32 = 0.999_96;
+// The furthest a bow-on hull leads its target, rad (30 degrees): one that swings round faster is not followed anyway.
+const LEAD_MAX_RAD: f64 = 0.52;
+// The most the bow is pitched to lay a locked line on a target (the sine of 30 degrees): nearer than that it is alongside.
+const PITCH_MAX_SIN: f64 = 0.5;
+// Locked lines that average within this of the ship's middle, m, are left to the bow: a capital is about this thick either way.
+const BALANCED_M: f64 = 40.0;
 
 /// Each mount's bearings, one bit per `DIRECTIONS` entry: inside its cone and, with the hull's own volumes, clear of them.
 pub fn bearings(spec: &CapitalSpec, own: Option<&Surface>) -> Vec<u32> {
@@ -117,10 +126,68 @@ pub fn choose(
             }
         }
     }
-    let (heading, up) = heading_for(basis, DIRECTIONS[best], to_target);
+    let (heading, up) = match locked_height(spec).filter(|_| best == 0) {
+        Some(height) => (over(basis, to_target, height), Vector3::ZERO),
+        None => heading_for(basis, DIRECTIONS[best], to_target),
+    };
     // Bow-on and stern-on attitudes leave the roll alone: every top serves.
     let up = if best == 0 || best == 5 { Vector3::ZERO } else { up };
     (best as u8, heading, up)
+}
+
+/// Whether the ship fights bow-on: its hull asks for it, and a weapon locked dead ahead (a cone of no width about the bow)
+/// still works. With the last of those gone it picks its attitude as any other hull (`choose`). A hull built without one (all
+/// its guns turn) asks for the bow itself, and keeps it on its target while any weapon works.
+pub fn bow_on(spec: &CapitalSpec) -> bool {
+    spec.bow_on
+        && (locked(spec).next().is_some() || !spec.mounts.iter().any(locked_ahead) && spec.mounts.iter().any(BrainMount::fights))
+}
+
+// Its working weapons locked dead ahead.
+fn locked(spec: &CapitalSpec) -> impl Iterator<Item = &BrainMount> {
+    spec.mounts.iter().filter(|m| m.fights() && locked_ahead(m))
+}
+
+// Whether mount `m` is a weapon locked dead ahead, working or not.
+fn locked_ahead(m: &BrainMount) -> bool {
+    m.role != ROLE_PD && m.cos_half >= LOCKED_COS && m.axis.z < -LOCKED_COS
+}
+
+/// How high over the ship's middle the lines of its weapons locked ahead run, m (each weighed by its damage), when the bow must
+/// be aimed for them: none without any, or when they balance about the middle and the bow does as well.
+pub fn locked_height(spec: &CapitalSpec) -> Option<f64> {
+    let (sum, dps) = locked(spec).fold((0.0, 0.0), |(s, d), m| (s + m.dps * f64::from(m.at.y), d + m.dps));
+    (dps > 0.0).then(|| sum / dps).filter(|h| h.abs() > BALANCED_M)
+}
+
+/// The bow's heading that lays a line running `height` m over the ship's middle, not the bow's own, on the target: pitched up
+/// for guns that hang below, more the nearer it is. The turn is about the ship's own beam, as it lies now.
+pub fn over(basis: &Basis, to_target: Vector3, height: f64) -> Vector3 {
+    let way = unit_or(to_target, nose(basis));
+    let top = xform(basis, Vector3::new(0.0, 1.0, 0.0));
+    let beam = cross(way, top);
+    let range = f64::from(length(to_target));
+    if length(beam) < 1e-3 || range < 1.0 {
+        return way;
+    }
+    let pitch = libm::asin((-height / range).clamp(-PITCH_MAX_SIN, PITCH_MAX_SIN));
+    rotated(way, normalized(beam), pitch as f32)
+}
+
+/// The bow-on attitude as `choose` gives it, held on a target moving at `velocity` against the ship: the bow at the target,
+/// (its locked weapons' line, `over`) led by what the helm trails as the target swings round, the roll left alone.
+pub fn ahead(spec: &CapitalSpec, basis: &Basis, to_target: Vector3, velocity: Vector3) -> (u8, Vector3, Vector3) {
+    let way = match locked_height(spec) {
+        Some(height) => over(basis, to_target, height),
+        None => unit_or(to_target, nose(basis)),
+    };
+    let swing = cross(way, scale(velocity, 1.0 / length(to_target).max(1.0)));
+    let rate = length(swing);
+    if rate < 1e-6 {
+        return (0, way, Vector3::ZERO);
+    }
+    let lead = trails_by(&spec.helm, f64::from(rate)).min(LEAD_MAX_RAD);
+    (0, rotated(way, scale(swing, 1.0 / rate), lead as f32), Vector3::ZERO)
 }
 
 /// The heading (the bow's World direction) and top that turn the ship's own `local` axis onto `to_target` by the shortest

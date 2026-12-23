@@ -12,7 +12,9 @@ extends RefCounted
 ##
 ## A bay wider than its mouth (the Asimov's, M10-T53) fans its berths: each has its own straight lane through the mouth's
 ## middle, `berth_fan_deg` its way out (turned to starboard of the bay's), `berth_run_m` how far back along it the craft
-## rests, and `berth_craft` the one craft it takes.
+## rests, and `berth_craft` the one craft it takes. A bay with `berth_across_m` (the Primus's) has its berths side by side, each a
+## straight lane out for the one craft of `berth_craft`: `berth_across_m` to starboard of the mouth's middle, `berth_run_m` back from
+## it and `berth_height_m` over it is where the middle of that craft comes to rest, hanging there, not standing on a floor.
 
 ## Lanes side by side are at most this far apart, m (a Starfury is 15.4 m across).
 const LANE_SPACING_M: float = 20.0
@@ -44,6 +46,17 @@ static func crafts_of(bay: Dictionary) -> PackedStringArray:
 	return out
 
 
+## Whether a bay's berths give the place of a craft's middle rather than a point on the floor.
+static func are_middles(bay: Dictionary) -> bool:
+	return bay.get("berth_across_m") is Array
+
+
+## The middle of a bay's mouth in the hull's frame (its `exit` lies a sixth of the mouth's height under it).
+static func middle_of_mouth(bay: Dictionary) -> Vector3:
+	var mouth: Array = bay.get("mouth_m", [0.0, 0.0]) as Array
+	return _vec(bay.get("exit"), Vector3.ZERO) + _vec(bay.get("up"), Vector3.UP) * (float(mouth[1]) / 6.0)
+
+
 ## A bay's lanes in the hull's frame: `{at, lift_m, run_in_m}` each (the floor point, the lift's drop, the way from it to
 ## the mouth along `forward`); a fanned berth also has `out` (its own way out) and `craft` (the one type it takes).
 static func lanes_of(bay: Dictionary, options: Dictionary) -> Array[Dictionary]:
@@ -55,6 +68,8 @@ static func lanes_of(bay: Dictionary, options: Dictionary) -> Array[Dictionary]:
 	var floor_at: Vector3 = _vec(bay.get("exit"), Vector3.ZERO) - up * (float(mouth[1]) / 3.0)
 	if bay.get("berth_fan_deg") is Array:
 		return _fan(bay, floor_at, forward, right)
+	if are_middles(bay):
+		return _beside(bay, middle_of_mouth(bay), forward, right, up)
 	var capacity: int = maxi(int(bay.get("capacity", 1)), 1)
 	var lift_m: float = float(bay.get("elevator_travel_m", 0.0)) if bay.has("elevator") else 0.0
 	var count: int = 1
@@ -94,6 +109,22 @@ static func _fan(bay: Dictionary, sill: Vector3, forward: Vector3, right: Vector
 		var run: float = float(runs[k]) if k < runs.size() else 0.5 * float(bay.get("depth_m", 20.0))
 		out.append({"at": sill - way * run, "lift_m": 0.0, "run_in_m": run, "out": way, "craft": str(crafts[k]) if k < crafts.size() else ""})
 	return out
+
+
+# Berths side by side, each `at` the place of its craft's middle.
+static func _beside(bay: Dictionary, mouth: Vector3, forward: Vector3, right: Vector3, up: Vector3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var across: Array = bay["berth_across_m"]
+	var crafts: Array = bay.get("berth_craft", [])
+	for k: int in across.size():
+		var run: float = _nth(bay.get("berth_run_m"), k, 0.5 * float(bay.get("depth_m", 20.0)))
+		var at: Vector3 = mouth - forward * run + right * float(across[k]) + up * _nth(bay.get("berth_height_m"), k, 0.0)
+		out.append({"at": at, "lift_m": 0.0, "run_in_m": run, "out": forward, "craft": str(crafts[k]) if k < crafts.size() else ""})
+	return out
+
+
+static func _nth(values: Variant, k: int, fallback: float) -> float:
+	return float((values as Array)[k]) if values is Array and k < (values as Array).size() else fallback
 
 
 static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options: Dictionary) -> void:

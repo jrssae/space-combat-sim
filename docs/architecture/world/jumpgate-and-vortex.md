@@ -91,7 +91,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   request only from within 2 km (`GateJumpRequest`, `data/jump/gate_request.json`; `JumpgateHost.jump_refusal` and
   `can_request_jump` are the one rule for the hold of X and the console, and the refusal reads `out of range`). The autopilot
   leaves the ship's roll alone unless the ship is too wide for the mouth (`GateAutopilot.roll_up`), and the debug readout's
-  target square is not drawn during a cinematic.
+  target square is not drawn during a cinematic. A capital the player flies is measured against the mouth first (`GateFit`) and has
+  its own line-up and run-in (`GateHullRun`): [§22.18](../capital-ships/flown-capital.md).
 - **At speed (M8-T18, D84).** The request range grows with the closing speed: `GateJumpRequest.range_m(closing, decel)` is the
   base 2 km plus the 2 s hold flown at that speed plus the autopilot's slowdown to its 250 m/s run-in (planned at
   `StoppingDistance.PLAN_MARGIN`), capped at 10 km (`data/jump/gate_request.json`); `JumpgateHost.request_range_m` feeds it the

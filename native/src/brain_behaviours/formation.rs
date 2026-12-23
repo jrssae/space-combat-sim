@@ -225,17 +225,26 @@ impl FormationState {
             let up = tick.up_of(l);
             slot = slot_point(leader_position, forward, up, tick.ctx_slot_offset);
             slot_velocity = leader_velocity;
+            let on_hull = tick.rows.surface(l).is_some();
             let since = p.now_s - self.last_s;
             let speed_sq = f64::from(length_squared(leader_velocity));
-            if leader_id == self.last_leader_id
+            let followed = leader_id == self.last_leader_id
                 && dt > 0.0
                 && (since - dt).abs() < 0.5 * dt
-                && speed_sq > 1.0
-            {
+                && speed_sq > 1.0;
+            if followed {
                 leader_accel = div_s(
                     sub(leader_velocity, self.last_leader_velocity),
                     since as f32,
                 );
+            }
+            let arm = sub(slot, leader_position);
+            if on_hull {
+                // A place beside a carrier turns with its hull, however little of its way it is under.
+                let spin = limit_length(tick.rows.angular[l], Self::MAX_PATH_RATE_RAD_S);
+                slot_velocity = add(slot_velocity, cross(spin, arm));
+                slot_accel = add(leader_accel, cross(spin, cross(spin, arm)));
+            } else if followed {
                 let mut path_rate = limit_length(
                     div_s(cross(leader_velocity, leader_accel), speed_sq as f32),
                     Self::MAX_PATH_RATE_RAD_S,
@@ -244,7 +253,6 @@ impl FormationState {
                     path_rate,
                     minf(1.0, speed_sq.sqrt() / Self::FEED_FORWARD_FULL_MPS) as f32,
                 );
-                let arm = sub(slot, leader_position);
                 slot_velocity = add(slot_velocity, cross(path_rate, arm));
                 slot_accel = add(leader_accel, cross(path_rate, cross(path_rate, arm)));
             }
@@ -264,7 +272,11 @@ impl FormationState {
         self.trailing = false;
         if leader >= 0 {
             let l = leader as usize;
-            self.lay_crumb(tick, tick.rows.positions[l], p.now_s);
+            if tick.rows.surface(l).is_none() {
+                self.lay_crumb(tick, tick.rows.positions[l], p.now_s);
+            } else {
+                self.crumb_count = 0; // a hull's own way leads through its hull: its wing goes round it
+            }
             if let Some(v_des) = self.trail(tick, ship, slot, l) {
                 let v_des = Self::held_off(tick, ship, v_des);
                 self.trailing = true;
@@ -278,7 +290,8 @@ impl FormationState {
                 return false;
             }
         }
-        let aim = if leader >= 0 {
+        // Round a carrier `trail` has already taken the ship; only a leader its own size is swung round.
+        let aim = if leader >= 0 && tick.rows.surface(leader as usize).is_none() {
             let l = leader as usize;
             let (forward, up) = (tick.forward_of(l), tick.up_of(l));
             let leader_at = tick.rows.positions[l];

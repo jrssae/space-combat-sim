@@ -27,14 +27,38 @@ func test_the_band_numbers_reach_the_shader() -> void:
 	assert_null(material.get_shader_parameter(&"detail_tile_m"), "no detail tile named: the shader's own zero stands")
 
 
+func test_fine_lines_fade_only_where_the_entry_names_them() -> void:
+	var lines: Dictionary = {"line_m": 0.5, "line_paint": [0.3, 0.2, 0.1], "line_rough": 0.9, "line_metal": 0.6, "line_proud_m": 1.5}
+	var material: ShaderMaterial = HullEdgeBandMaterial.make("res://missing", _surface({"edge_band": BAND.merged(lines)}))
+	assert_almost_eq(float(material.get_shader_parameter(&"fine_line_m")), 0.5, 1e-6)
+	assert_eq(material.get_shader_parameter(&"fine_line_paint"), Color(0.3, 0.2, 0.1))
+	assert_eq(material.get_shader_parameter(&"fine_line_finish"), Vector2(0.9, 0.6))
+	assert_almost_eq(float(material.get_shader_parameter(&"fine_line_proud_m")), 1.5, 1e-6)
+	var plain: ShaderMaterial = HullEdgeBandMaterial.make("res://missing", _surface({"edge_band": BAND}))
+	assert_null(plain.get_shader_parameter(&"fine_line_m"), "no lines named: the shader's own zero leaves the hull as it is")
+
+
 func test_the_shader_has_every_uniform_the_material_sets() -> void:
 	var names: Array[String] = []
 	for row: Dictionary in HullEdgeBandMaterial.SHADER.get_shader_uniform_list():
 		names.append(String(row["name"]))
 	for name: String in ["albedo_map", "normal_map", "orm_map", "emissive_map", "emission_energy", "sheen", "sheen_roughness",
 			"detail_albedo_map", "detail_normal_map", "detail_tile_m", "detail_turns", "band_map", "band_threshold", "band_shade",
-			"band_rough"]:
+			"band_rough", "fine_line_m", "fine_line_paint", "fine_line_finish", "fine_line_proud_m"]:
 		assert_has(names, name)
+
+
+func test_it_may_wear_its_own_share_of_the_sheen() -> void:
+	var before: float = float(Settings.get_value(&"hull_sheen"))
+	Settings.set_value(&"hull_sheen", 0.4)
+	var coat: Dictionary = {"share": 0.5, "roughness": 0.7}
+	var matte := MeshAssets._surface_material("res://missing", _surface({"edge_band": BAND, "coat": coat}), {}, true) as ShaderMaterial
+	assert_almost_eq(float(matte.get_shader_parameter(&"sheen")), 0.2, 1e-6, "half of the setting's")
+	assert_almost_eq(float(matte.get_shader_parameter(&"sheen_roughness")), 0.7, 1e-6, "a softer highlight")
+	var plain := MeshAssets._surface_material("res://missing", _surface({"edge_band": BAND}), {}, true) as ShaderMaterial
+	assert_almost_eq(float(plain.get_shader_parameter(&"sheen")), 0.4, 1e-6, "a hull that names none wears all of it")
+	assert_almost_eq(float(plain.get_shader_parameter(&"sheen_roughness")), MeshAssets.SHEEN_ROUGHNESS, 1e-6)
+	Settings.set_value(&"hull_sheen", before)
 
 
 func test_the_hull_loader_picks_it() -> void:

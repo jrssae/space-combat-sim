@@ -3,9 +3,9 @@ extends TrafficRules
 ## A carrier's launches and recoveries, for its traffic control (docs/research/traffic-control-design.md, Q142): a capital's
 ## hangar bays (`HangarBays`) and a raider carrier's pads (`CarrierDock`). A launch order is one ticket, its craft in the order
 ## asked: a wing's fighters go as one group with nothing cutting in, and each bay sends the first craft of its own queue
-## (`queue_of`). A craft coming home holds a ticket of its own, held while it flies in and cleared once it is drawn in; of
-## the craft waiting at one lane's approach point the nearest goes first (`may_capture`). A bay launches nothing while a craft
-## coming home is within `RETURN_CLEAR_M` of its approach point (`returning_near`). A raider carrier's pads keep the same rule
+## (`queue_of`). A craft coming home holds a ticket of its own, held while it waits at its place beside the lanes (`BayHolds`)
+## and cleared once it may come in: one at a time on each axis, and none while a launch is under way (`sending`, `clear_in`). A bay
+## launches nothing while a craft coming home is cleared or within `RETURN_CLEAR_M` of its approach point (`returning_near`). A raider carrier's pads keep the same rule
 ## scaled to the pads: a launch waits while a craft coming home is within `RETURN_CLEAR_M` of its pad's approach point
 ## (`pad_may_launch`), and a craft coming home holds at its approach point while a launch from a pad within `PAD_NEAR_M` of its
 ## own is still leaving (`pad_clear`). A scramble is one group sent at once. The flying stays the dock's own.
@@ -71,7 +71,32 @@ func clear(bay: String = "") -> Array[StringName]:
 	return types
 
 
-## Whether a craft coming home to `bay` is near its mouth: drawn in, or flying within `RETURN_CLEAR_M` of its approach point.
+## Launches of the carrier's wing `wing` (an entry's `wing`) still waiting.
+func waiting_of(wing: int) -> int:
+	var n: int = 0
+	for ticket: TrafficTicket in dock.traffic.tickets:
+		if ticket.kind == TrafficTicket.OUT:
+			for entry: Dictionary in ticket.entries:
+				n += 1 if int(entry.get("wing", -1)) == wing else 0
+	return n
+
+
+## Calls off the launches of wing `wing` still waiting. Returns their types, for the stock.
+func call_off(wing: int) -> Array[StringName]:
+	var types: Array[StringName] = []
+	for ticket: TrafficTicket in dock.traffic.tickets.duplicate():
+		if ticket.kind != TrafficTicket.OUT:
+			continue
+		for entry: Dictionary in ticket.entries.duplicate():
+			if int(entry.get("wing", -1)) == wing:
+				types.append(entry["type"] as StringName)
+				dock.traffic.drop_entry(entry)
+		if ticket.is_empty():
+			dock.traffic.aborted += 1
+	return types
+
+
+## Whether a craft coming home to `bay` is near its mouth: cleared, drawn in, or flying within `RETURN_CLEAR_M` of its approach point.
 ## The bay's launches wait, so nothing leaves into a craft waiting to come in.
 func returning_near(bay: String) -> bool:
 	if int(dock.held_in_bay.get(bay, 0)) == 0:
@@ -81,23 +106,65 @@ func returning_near(bay: String) -> bool:
 		if dock.cradles.bays[i] != bay or not bool(entry["returning"]):
 			continue
 		var craft: Ship = entry["ship"]
-		if not bool(entry["flying"]) or (is_instance_valid(craft) and craft.global_position.distance_to(
+		if not bool(entry["flying"]) or bool(entry.get("cleared", false)) or (is_instance_valid(craft) and craft.global_position.distance_to(
 				dock.carrier().global_transform * dock.cradles.approach_point(i)) < RETURN_CLEAR_M):
 			return true
 	return false
 
 
-## Whether returning `ship`, at the approach point of cradle `index`, goes next: no other craft flying home to the same lane
-## is nearer its approach point.
-func may_capture(ship: Ship, index: int) -> bool:
-	var point: Vector3 = dock.carrier().global_transform * dock.cradles.approach_point(index)
-	var mine: float = ship.global_position.distance_to(point)
+## The hold places given out to the craft coming home (the carrier's frame), but `ship`'s.
+func holds_taken(ship: Ship) -> PackedVector3Array:
+	var out := PackedVector3Array()
 	for entry: Dictionary in dock.held_entries():
-		var other: Ship = entry["ship"]
-		if other == ship or int(entry["cradle"]) != index or not bool(entry["returning"]) or not bool(entry["flying"]) \
-				or not is_instance_valid(other):
+		if entry["ship"] != ship and entry.has("hold") and bool(entry["flying"]):
+			out.append(entry["hold"])
+	return out
+
+
+## Whether a launch of `bay` is under way: up its lift, down the hall or still running out of the lane.
+func sending(bay: String) -> bool:
+	for entry: Dictionary in dock.held_entries():
+		if not bool(entry["returning"]) and dock.cradles.bays[int(entry["cradle"])] == bay:
+			return true
+	return false
+
+
+## The craft waiting outside `bay` that come in now, marked `cleared`: one at a time on each axis, once near (it waits at its
+## approach point for its cradle). Those with a free cradle go first, then the furthest in, so no craft bars the way of the
+## next, then the nearest. Call it only while nothing leaves the bay.
+func clear_in(bay: String) -> Array[Ship]:
+	var best: Dictionary = {}  # axis -> {entry, rank}
+	var hull: Transform3D = dock.carrier().global_transform
+	var berths: CarrierCradles = dock.cradles
+	var taken: Array[int] = []
+	for entry: Dictionary in dock.held_entries():
+		if bool(entry.get("cleared", false)) and bool(entry["flying"]):
+			taken.append(BayHolds.axis_of(berths, int(entry["cradle"])))
+	for entry: Dictionary in dock.held_entries():
+		var i: int = int(entry["cradle"])
+		var axis: int = BayHolds.axis_of(berths, i)
+		if berths.bays[i] != bay or not entry.has("hold") or bool(entry["cleared"]) or not is_instance_valid(entry["ship"]) \
+				or taken.has(axis):
 			continue
-		if other.global_position.distance_to(point) < mine:
+		var off: float = (entry["ship"] as Ship).global_position.distance_to(hull * berths.approach_point(i))
+		if off > RETURN_CLEAR_M:
+			continue
+		var rank: float = off - 1000.0 * berths.launch_m[i] - (1.0e7 if berths.states[i] == CarrierCradles.State.FREE else 0.0)
+		if not best.has(axis) or rank < float(best[axis]["rank"]):
+			best[axis] = {"entry": entry, "rank": rank}
+	var out: Array[Ship] = []
+	for row: Dictionary in best.values():
+		row["entry"]["cleared"] = true
+		out.append(row["entry"]["ship"] as Ship)
+	return out
+
+
+## Whether the way in to cradle `index` is open: no craft is drawn into, or sits on, a cradle nearer the mouth on its axis.
+func way_open(index: int) -> bool:
+	var berths: CarrierCradles = dock.cradles
+	for i: int in berths.count():
+		if berths.states[i] == CarrierCradles.State.BUSY and berths.launch_m[i] < berths.launch_m[index] - 1.0 \
+				and BayHolds.same_axis(berths, i, index):
 			return false
 	return true
 
@@ -134,7 +201,7 @@ func pad_clear(index: int) -> bool:
 func step(control: TrafficControl) -> void:
 	if control.tickets.is_empty() and dock.busy_count() == 0:
 		return
-	# Every craft coming home holds a ticket: held while it flies in, cleared once drawn in; given back once docked or let go.
+	# Every craft coming home holds a ticket: held while it waits outside, cleared once it comes in; given back once docked or let go.
 	for entry: Dictionary in dock.held_entries():
 		var craft: Ship = entry["ship"]
 		if not bool(entry["returning"]) or not is_instance_valid(craft):
@@ -142,7 +209,8 @@ func step(control: TrafficControl) -> void:
 		var ticket: TrafficTicket = control.ticket_of(craft)
 		if ticket == null:
 			ticket = control.ask(TrafficTicket.IN, [craft] as Array[Node3D], Callable(), {}, String(craft.name))
-		ticket.entries[0]["instruction"] = TrafficControl.HOLD if bool(entry["flying"]) else TrafficControl.CLEARED
+		ticket.entries[0]["instruction"] = TrafficControl.CLEARED if bool(entry.get("cleared", not bool(entry["flying"]))) \
+				else TrafficControl.HOLD
 	for ticket: TrafficTicket in control.tickets.duplicate():
 		if ticket.kind != TrafficTicket.IN:
 			continue

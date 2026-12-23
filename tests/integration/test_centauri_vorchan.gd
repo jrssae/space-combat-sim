@@ -11,6 +11,8 @@ const CENTAURI: StringName = &"centauri"
 const TYPES: Array[StringName] = [SMALL, BIG]
 ## The Vorchan II does this many times the Vorchan's damage and takes this many times as much.
 const II_TIMES: float = 1.8
+## The Vorchan II's handling against the Vorchan's (Q192: about 30 percent less).
+const HANDLING_II: float = 0.7
 const ACCELERATORS: Array[String] = ["accelerator_top", "accelerator_keel"]
 const SWING_DEG: float = 30.0
 ## Where the six wing guns stand, as a share of the half span.
@@ -51,6 +53,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	_normal_speed()
+	CapitalHangar.stocked_on_spawn = true
 	BlastResolver.set_hit_log(false)
 	Settings.set_value(&"tier_radius_m", _tier_backup)
 	DebugConsole.flags.invulnerable = false
@@ -300,6 +303,125 @@ func test_the_wing_guns_take_targets_of_their_own_inside_thirty_degrees() -> voi
 		gut.p("%s: the widest swing %.1f deg" % [type, widest[0]])
 		cap.free()
 		await wait_physics_frames(2)
+
+
+func test_the_wing_guns_spread_over_the_fighters_share_when_too_few_and_take_a_capital_only_with_none_in_reach() -> void:
+	var side: Vector3 = main.ship.global_basis.x
+	var forward: Vector3 = -main.ship.global_basis.z
+	CapitalHangar.stocked_on_spawn = false  # the carrier launches nothing: these three are the only fighters
+	var raiders: Array[Combatant] = []
+	for i: int in 3:
+		raiders.append(_raider(_ahead(2000.0, 4000.0 + 200.0 * i)))
+	for type: StringName in TYPES:
+		var cap: CapitalShip = _spawn(type, CENTAURI, 500.0)
+		var carrier: CapitalShip = _spawn(&"raider_strike_carrier", Factions.RAIDERS, 2500.0)  # unarmed, 2 km off the bow
+		if cap == null or carrier == null:
+			return
+		carrier.damageable.invulnerable = true
+		# Three fighters for six guns, spread over the wings 1.5 km ahead, between the guns and the carrier.
+		for i: int in raiders.size():
+			_place(raiders[i], cap.global_position + forward * 1500.0 + side * cap.half_extents().x * (0.7 * float(i - 1)))
+		await wait_physics_frames(2)
+		var mounts: Dictionary = _mounts(cap)
+		var guns: Array[int] = _wing_guns(mounts)
+		var ids: Array[int] = []
+		for r: Combatant in raiders:
+			ids.append(r.ship.get_instance_id())
+		var on_fighters: Array[int] = [0]
+		var watch: Callable = func() -> bool:
+			for gun: String in ACCELERATORS:
+				on_fighters[0] += 1 if ids.has(int(CapitalGuns.of(main.world).state(int(mounts[gun]))["target"])) else 0
+			return false
+		await _fly(4.0, watch)
+		var held: Dictionary = {}
+		for k: int in guns:
+			var target: int = int(CapitalGuns.of(main.world).state(k)["target"])
+			held[target] = int(held.get(target, 0)) + 1
+		var on_a_fighter: int = 0
+		for id: int in ids:
+			assert_eq(int(held.get(id, 0)), 2, "%s: the guns that share spread evenly, two on each fighter (%s)" % [type, held])
+			on_a_fighter += int(held.get(id, 0))
+		assert_eq(on_a_fighter, 6, "%s: three fighters for six guns: they share, every gun on a fighter (%s)" % [type, held])
+		assert_false(held.has(carrier.get_instance_id()), "%s: no wing gun on the capital while fighters are in reach" % type)
+		# The fighters gone out of reach (behind it): every wing gun takes the capital.
+		for i: int in raiders.size():
+			_place(raiders[i], cap.global_position - forward * (6000.0 + 200.0 * i))
+		await _fly(4.0, watch)
+		for k: int in guns:
+			assert_eq(int(CapitalGuns.of(main.world).state(k)["target"]), carrier.get_instance_id(), "%s: no fighter in reach, the capital" % type)
+		assert_eq(on_fighters[0], 0, "%s: its accelerators never held a fighter" % type)
+		cap.free()
+		carrier.free()
+		await wait_physics_frames(2)
+
+
+func test_its_accelerators_never_fire_at_fighters_on_their_line() -> void:
+	var forward: Vector3 = -main.ship.global_basis.z
+	for type: StringName in TYPES:
+		var cap: CapitalShip = _spawn(type, CENTAURI, 500.0)
+		if cap == null:
+			return
+		var raiders: Array[Combatant] = []
+		for i: int in 2:
+			raiders.append(_raider(cap.global_position + forward * (1500.0 + 300.0 * i)))
+		var mounts: Dictionary = _mounts(cap)
+		await _fly(8.0)
+		for gun: String in ACCELERATORS:
+			var state: Dictionary = CapitalGuns.of(main.world).state(int(mounts[gun]))
+			assert_eq(int(state["shots"]), 0, "%s %s: no shot at the fighters dead ahead" % [type, gun])
+			assert_eq(int(state["target"]), 0)
+		var wing_shots: int = 0
+		for k: int in _wing_guns(mounts):
+			wing_shots += int(CapitalGuns.of(main.world).state(k)["shots"])
+		assert_gt(wing_shots, 0, "%s: its wing guns take them" % type)
+		cap.free()
+		for r: Combatant in raiders:
+			main.ships.release(r)
+		await wait_physics_frames(2)
+
+
+func test_left_to_its_brain_it_turns_the_whole_ship_to_bring_a_capital_onto_its_accelerators() -> void:
+	for type: StringName in TYPES:
+		# The hostile capital abeam, 4 km to starboard: in the accelerators' range, 90 degrees off their line.
+		var cap: CapitalShip = _spawn(type, CENTAURI, 3000.0, 0.0, 0.0, true)
+		var target: CapitalShip = _spawn(&"raider_strike_carrier", Factions.RAIDERS, 3000.0, 4000.0)  # unarmed
+		if cap == null or target == null:
+			return
+		target.damageable.invulnerable = true
+		var off_bow: Callable = func() -> float:
+			return rad_to_deg((-cap.global_basis.z).angle_to(target.global_position - cap.global_position))
+		var at_start: float = off_bow.call()
+		var bolt: float = WeaponSpec.of_weapon(&"centauri_plasma_accelerator").damage * CapitalData.weapon_damage_ratio(String(type), "centauri_plasma_accelerator")
+		var first_hit_off: Array[float] = [-1.0]
+		target.section_hit.connect(func(_section: String, info: HitInfo) -> void:
+			if first_hit_off[0] < 0.0 and info.shooter_id == cap.get_instance_id() and is_equal_approx(info.damage, bolt):
+				first_hit_off[0] = off_bow.call())
+		var t0: float = SimClock.now()
+		await _fly(120.0, func() -> bool: return first_hit_off[0] >= 0.0, FAST)
+		assert_almost_eq(at_start, 90.0, 2.0, "%s starts with the target abeam" % type)
+		assert_true(first_hit_off[0] >= 0.0, "%s: its accelerators hit" % type)
+		assert_lt(first_hit_off[0], 10.0, "%s: once the whole ship had turned its bow onto the target" % type)
+		gut.p("%s: first accelerator hit %.0f s after the target came abeam, %.1f deg off the bow" % [type, SimClock.now() - t0, first_hit_off[0]])
+		cap.free()
+		target.free()
+		await wait_physics_frames(2)
+
+
+func test_the_vorchan_handles_like_the_strike_carrier_and_the_ii_seven_tenths_as_well() -> void:
+	var carrier: ShipSpec = load("res://assets/ships/raider_strike_carrier.tres") as ShipSpec
+	for type: StringName in TYPES:
+		var spec: ShipSpec = load("res://assets/ships/%s.tres" % type) as ShipSpec
+		var k: float = 1.0 if type == SMALL else HANDLING_II
+		assert_almost_eq(spec.pod_main_thrust / spec.mass, k * carrier.pod_main_thrust / carrier.mass, 0.01, "%s: ahead" % type)
+		for axis: int in 2:
+			assert_almost_eq(spec.rcs_force_max[axis] / spec.mass, k * carrier.rcs_force_max[axis] / carrier.mass, 0.01, "%s: sideways %d" % [type, axis])
+		for axis: int in 3:
+			var turn: float = spec.rcs_torque_max[axis] / spec.inertia[axis]
+			var wanted: float = k * carrier.rcs_torque_max[axis] / carrier.inertia[axis]
+			assert_almost_eq(turn / wanted, 1.0, 0.01, "%s: turn rate build-up on axis %d" % [type, axis])
+			assert_almost_eq(spec.rate_max[axis], k * carrier.rate_max[axis], 0.01, "%s: top turn rate on axis %d" % [type, axis])
+		assert_almost_eq(spec.pod_retro_thrust / spec.pod_main_thrust, 0.1, 1e-6, "%s: a weak retro push, as the carrier" % type)
+		assert_true(CapitalPropulsion.has_weak_retros(spec), "%s: it still turns about to brake" % type)
 
 
 func test_its_mines_leave_the_tail_clear_of_the_hull_and_the_iis_hit_harder() -> void:

@@ -181,6 +181,14 @@ impl ScsBrains {
         }
     }
 
+    /// Whether the pilot flies in a carrier's wing (`AiContext.carrier_wing`).
+    #[func]
+    fn set_carrier_wing(&mut self, slot: i64, on: bool) {
+        if let Some(b) = self.brain_mut(slot) {
+            b.ctx.carrier_wing = on;
+        }
+    }
+
     /// A long rejoin's band for the pilot (`AiContext.catch_up_m`, `catch_up_mps`): in formation farther than
     /// `beyond_m` from its slot it closes at up to `fast_mps`, braking back to formation's own closing in time (0: none).
     #[func]

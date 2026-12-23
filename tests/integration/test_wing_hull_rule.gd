@@ -58,8 +58,25 @@ func _assert_flies_alone(type: StringName) -> void:
 	assert_false(main.wings.give_order(AiContext.Order.FORM_ON_ME)["ok"], "%s: no order to give" % type)
 	assert_eq(main.wings.hud_roster(), [] as Array[Dictionary], "%s: the HUD shows no wing" % type)
 	assert_false(_exec("wing").ok, "%s: the console says there is no wing" % type)
-	assert_string_contains(main.comms.open(), "no wing", "%s: the comms menu has no wing orders" % type)
+	_assert_no_wing_orders_on_the_menu(type)
 	assert_false(get_tree().paused, "and it did not pause the game")
+
+
+# The comms menu refuses for want of a wing. Only a capital with turrets opens it, on its own ship's orders (Q207), and no wing
+# order is among them.
+func _assert_no_wing_orders_on_the_menu(type: StringName) -> void:
+	var refused: String = main.comms.open()
+	var capital: CapitalShip = main.own_ship.flown()
+	if capital == null or TurretOrders.weapons_of(capital) == 0:
+		assert_string_contains(refused, "no wing", "%s: the comms menu has no wing orders" % type)
+		return
+	assert_eq(refused, "", "%s: its own orders" % type)
+	assert_string_starts_with(main.comms.menu.page_title(), "YOUR SHIP", str(type))
+	var shown: PackedStringArray = main.comms._console_entries()
+	assert_gt(shown.size(), 0, str(type))
+	for order: Dictionary in CommsMenu.wing_orders(true):
+		assert_false(shown.has(str(order["label"]).to_lower()), "%s: no %s" % [type, order["label"]])
+	main.comms.close()
 
 
 func test_a_player_in_any_non_wing_hull_has_no_wing_and_no_wingmen_join_it() -> void:

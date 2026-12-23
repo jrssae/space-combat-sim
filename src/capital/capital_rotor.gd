@@ -51,37 +51,42 @@ static var _near_m: float = 2000.0
 ## A rotor for `cap` from manifest piece `entry` (named `p_name`) and its sections' `shapes` and `volumes`.
 static func make(cap: CapitalShip, p_name: String, entry: Dictionary, shapes: Array[Dictionary], volumes: Array[HitShape]) -> CapitalRotor:
 	var rotor := CapitalRotor.new()
-	rotor.name = "Rotor_%s" % p_name.to_pascal_case()
-	rotor.capital = cap
-	rotor.piece_name = p_name
-	rotor.pivot = _vec3(entry.get("pivot", [0.0, 0.0, 0.0]))
+	rotor.setup(cap, p_name, entry, shapes, volumes)
+	return rotor
+
+
+## Makes this body the piece `make` was asked for.
+func setup(cap: CapitalShip, p_name: String, entry: Dictionary, shapes: Array[Dictionary], volumes: Array[HitShape]) -> void:
+	name = "Rotor_%s" % p_name.to_pascal_case()
+	capital = cap
+	piece_name = p_name
+	pivot = _vec3(entry.get("pivot", [0.0, 0.0, 0.0]))
 	var raw_axis: Vector3 = _vec3(entry.get("axis", [0.0, 0.0, 1.0]))
-	rotor.axis = raw_axis.normalized() if raw_axis.length() > 1e-6 else Vector3.BACK
-	rotor.spin_rad_s = float(entry.get("spin_rad_s", 0.0))
-	rotor.top_level = true
-	rotor.sync_to_physics = false  # the script places it each tick: Jolt moves it there with the speed that takes
-	rotor.collision_layer = cap.collision_layer
-	rotor.collision_mask = cap.collision_mask
+	axis = raw_axis.normalized() if raw_axis.length() > 1e-6 else Vector3.BACK
+	spin_rad_s = float(entry.get("spin_rad_s", 0.0))
+	top_level = true
+	sync_to_physics = false  # the script places it each tick: Jolt moves it there with the speed that takes
+	collision_layer = cap.collision_layer
+	collision_mask = cap.collision_mask
 	for shape: Dictionary in shapes:
 		var node := CollisionShape3D.new()
 		node.name = str(shape["name"]).to_pascal_case().validate_node_name()
 		node.shape = shape["shape"]
 		node.transform = shape["transform"]
-		rotor.add_child(node, true)
+		add_child(node, true)
 		if shape["shape"] is ConvexPolygonShape3D:
 			for p: Vector3 in (shape["shape"] as ConvexPolygonShape3D).points:
-				rotor.reach_m = maxf(rotor.reach_m, ((shape["transform"] as Transform3D) * p).length())
-	rotor.shape_count = shapes.size()
-	rotor.packed_volumes = Station.pack_volumes(volumes)
-	rotor.packed_hulls = Station.pack_hulls(shapes, volumes)
+				reach_m = maxf(reach_m, ((shape["transform"] as Transform3D) * p).length())
+	shape_count = shapes.size()
+	packed_volumes = Station.pack_volumes(volumes)
+	packed_hulls = Station.pack_hulls(shapes, volumes)
 	var entries: Array[Dictionary] = []
 	for v: HitShape in volumes:
 		entries.append(Station.volume_entry(v))
-	rotor.hull = Damageable.new()
-	rotor.hull.name = "Hull"
-	rotor.hull.setup(entries, 1.0, cap.faction)
-	rotor.add_child(rotor.hull)
-	return rotor
+	hull = Damageable.new()
+	hull.name = "Hull"
+	hull.setup(entries, 1.0, cap.faction)
+	add_child(hull)
 
 
 func _ready() -> void:
@@ -137,6 +142,11 @@ func snap() -> void:
 	reset_physics_interpolation()
 	if not moving:
 		PhysicsServer3D.body_set_space(rid, RID())  # back from the tier or a rebase still parked: out of Jolt again
+
+
+## Turns the picture to where it stands `fraction` of the way through the frame's tick.
+func draw_turn(fraction: float) -> void:
+	visual_pivot.transform = Transform3D(Basis(axis, visual_angle(fraction)), pivot)
 
 
 ## The turn as drawn `fraction` of the way through the frame's tick.

@@ -9,12 +9,14 @@ use std::collections::{HashMap, HashSet};
 
 use godot::builtin::Vector3;
 
+use crate::brain_maths::solve;
+use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, live_hull, own_hull_blocks};
 use crate::intercept_kernels::{self as ik, Incoming, KIND_MISSILE, PulseBook, PulseHit, PulseScratch};
 use crate::rows::{Bolts, Rows};
 use crate::sweep_cells::CellGrid;
 use crate::turret_kernels as tk;
-use crate::v3::{dist_sq, length};
+use crate::v3::{add, dist_sq, length, scale};
 
 /// What a shot down was, for the counters: a plain bolt, a heavy bolt (toughness 2 or more), a missile, a torpedo.
 pub const SHOT_BOLT: u8 = 0;
@@ -23,6 +25,26 @@ pub const SHOT_MISSILE: u8 = 2;
 pub const SHOT_TORPEDO: u8 = 3;
 /// How often the records of shots seen and struck are pruned of shots gone, ticks.
 const PRUNE_EVERY: i64 = 60;
+
+/// The angles at which the next barrel of a battery on an arc would fire at the shot in row `p`, `wait_s` from now, whatever its
+/// arc allows; none for a shot it cannot lead, or would meet short of its muzzles.
+fn barrels_at(b: &ik::BatteryAt<'_>, bolts: &Bolts, p: usize, delta: f64, wait_s: f64) -> Option<(f64, f64)> {
+    let pivot = add(b.frame.pivot, scale(b.velocity, wait_s as f32));
+    let ahead = add(bolts.positions[p], scale(bolts.velocities[p], (delta + wait_s) as f32));
+    let lead = solve(pivot, b.velocity, ahead, bolts.velocities[p], b.gun.muzzle_speed, b.gun.lifetime_s);
+    if !lead.ok || lead.t * b.gun.muzzle_speed <= f64::from(length(add(b.battery.trunnion, b.battery.muzzles[b.battery.next]))) {
+        return None;
+    }
+    let mut battery = *b.battery;
+    let then = ik::BatteryAt {
+        frame: tk::Frame { pivot, ..b.frame },
+        min_elevation: -std::f64::consts::FRAC_PI_2,
+        battery: &mut battery,
+        ..*b
+    };
+    let shot = ik::next_shot(&then, bolts, p, delta + wait_s);
+    Some((shot.azimuth, shot.elevation))
+}
 
 /// A pulse a battery fired this tick, for the shell to add as a bolt row: the mount (index and id), where it leaves and how
 /// fast, its barrel, the shot it was fired at and when its lead says they meet.
@@ -242,7 +264,9 @@ impl Guards {
         self.taken.clear();
         self.taken.resize(bolts.ids.len(), 0);
         let rows = world.rows;
-        for (i, m) in mounts.iter_mut().enumerate() {
+        for i in 0..mounts.len() {
+            arcs::refresh(mounts, i);
+            let m = &mut mounts[i];
             if m.spec.role != ROLE_PD || !m.works || m.rate <= 0.0 {
                 continue;
             }
@@ -286,10 +310,15 @@ impl Guards {
                     }
                 }
             }
-            if now_s + 1e-6 < m.ready_at || !m.battery.barrel_ready(now_s) || self.incoming.is_empty() {
+            let ready = now_s + 1e-6 >= m.ready_at && m.battery.barrel_ready(now_s);
+            // A battery on an arc has to turn to its shot first, so it starts a little before it can fire.
+            let turning = m.arc.is_some() && now_s + arcs::AIM_AHEAD_S >= m.ready_at;
+            if !(ready || turning) || self.incoming.is_empty() {
                 continue;
             }
             let gun = m.spec.gun();
+            let velocity = rows.velocities[r];
+            let body = m.body;
             let mut at = ik::BatteryAt {
                 frame,
                 min_elevation: m.min_elevation,
@@ -297,28 +326,47 @@ impl Guards {
                 elevation: m.elevation,
                 battery: &mut m.battery,
                 gun: &gun,
-                velocity: rows.velocities[r],
+                velocity,
                 lane: m.id.wrapping_mul(1 << 20).wrapping_add(m.shots),
             };
-            let fired = ik::fire_battery(
-                &mut at,
+            if let Some(arc) = m.arc {
+                self.incoming.retain(|c| {
+                    barrels_at(&at, bolts, c.bolt as usize, delta, 0.0).is_some_and(|(azimuth, elevation)| arc.reaches(azimuth, elevation, at.min_elevation, arcs::LAID_RAD))
+                });
+            }
+            let picked = ik::pick_battery(
+                &at,
                 bolts,
                 &self.incoming,
-                &mut self.book.cover,
-                &mut self.taken,
+                &self.book.cover,
+                &self.taken,
                 |c| u8::from(!own(c)),
-                |from, to| !own_hull_blocks(world, owner, from, to),
+                |from, to| !own_hull_blocks(world, owner, body, from, to),
                 now_s,
                 delta,
-                tick,
             );
-            let Some(f) = fired else {
+            let Some(p) = picked.map(|c| c.bolt as usize) else {
                 continue;
             };
+            if let Some(arc) = m.arc.as_mut() {
+                // It turns to where the lead will be next tick, when it is there: a close, fast shot would stay ahead of it else.
+                arc.want = barrels_at(&at, bolts, p, delta, delta);
+                let laid = barrels_at(&at, bolts, p, delta, 0.0).is_some_and(|w| arcs::between(w, (at.azimuth, at.elevation)) <= arcs::LAID_RAD);
+                if !(ready && laid) {
+                    continue;
+                }
+                at.min_elevation = arc.floor.at(at.azimuth, at.min_elevation); // the pulse leaves no lower than the barrels may lie
+            }
+            let f = ik::fire_battery_at(&mut at, bolts, p, &mut self.book.cover, &mut self.taken, now_s, delta, tick);
             m.ready_at = now_s + m.spec.cycle_s / m.rate;
             m.shots += 1;
-            m.azimuth = f.azimuth;
-            m.elevation = f.elevation;
+            if m.arc.is_none_or(|arc| arc.allows(f.azimuth, f.elevation, m.min_elevation)) {
+                m.azimuth = f.azimuth;
+                m.elevation = f.elevation;
+            }
+            if let Some(arc) = m.arc.as_mut() {
+                arc.want = Some((f.azimuth, f.elevation)); // it is drawn as it fired this tick
+            }
             self.tally.pulses += 1;
             out.push(PulseShot {
                 mount: i as u32,

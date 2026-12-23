@@ -25,6 +25,7 @@ from tools.procgen.parts import brakiri_avioki_paint as paint
 from tools.procgen.parts import brakiri_avioki_source as source
 from tools.procgen.parts import capital as cp
 from tools.procgen.styles.brakiri_avioki import PAINT, avioki_style, coats
+from tools.procgen.tests import crossing_checks
 from tools.procgen.tests.budget_table import read_budgets
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
 from tools.refview import compare, hull_gates
@@ -90,6 +91,11 @@ class BrakiriAviokiBuild(unittest.TestCase):
         self.assertEqual(hull_gates.mounts_off_seats(self.hp), [])
         self.assertEqual(hull_gates.doubled_seats(self.hp), [])
         self.assertEqual(self.hp["bays"], [], "the model shows no bay")
+
+    def test_its_heavy_guns_cross_ahead_clear_of_its_own_hull(self) -> None:
+        heavy = [w["name"] for w in self.hp["weapons"] if w["weapon"] == hull.HEAVY_WEAPON]
+        self.assertEqual(len(heavy), 4)
+        crossing_checks.check(self, self.dir, self.manifest, self.hp, heavy, limited=[n for n in heavy if "upper" in n])
 
     def test_an_engine_in_each_pod_the_lights_and_its_own_jump_point(self) -> None:
         self.assertEqual([(e["share"], e["exhaust"], e["section"]) for e in self.hp["engines"]], [(0.5, [0.0, 0.0, 1.0], s) for s in ("pod_r", "pod_l")])

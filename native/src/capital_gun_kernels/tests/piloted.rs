@@ -1,0 +1,180 @@
+//! Guns and launchers on their pilot's trigger.
+
+use super::*;
+
+// Puts every mount on the trigger, held or not, with body `target` selected.
+fn pull(run: &mut Run, held: bool, target: i64) {
+    for m in &mut run.mounts {
+        m.trigger = Some(OnTrigger { mode: 1, held, target });
+    }
+}
+
+#[test]
+fn guns_on_the_trigger_fire_only_while_it_is_held_and_parallel_with_no_target() {
+    let bodies = [(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, -30.0, -1500.0), 8.0, 0, 1, LIVE)];
+    let mut run = crossing_pair(&bodies, gun(ROLE_DUAL));
+    pull(&mut run, false, 2);
+    assert!(run.first_shots(120).is_none(), "an enemy dead ahead is the pilot's business");
+    pull(&mut run, true, 0);
+    let (shots, tick) = run.first_shots(3).expect("fires with nothing selected");
+    assert_eq!((shots.len(), tick), (2, 0));
+    assert!(shots.iter().all(|s| s.velocity.x == 0.0 && s.velocity.y == 0.0), "parallel to the bow");
+    assert!(run.first_shots(118).is_none(), "its cycle holds");
+}
+
+#[test]
+fn guns_on_the_trigger_cross_at_the_selected_targets_range_friend_or_far_off_the_line() {
+    for (at, faction) in [(v(0.0, -30.0, -1500.0), 2), (v(900.0, 400.0, -1500.0), 1)] {
+        let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, at, 8.0, 0, faction, LIVE)], gun(ROLE_DUAL));
+        pull(&mut run, true, 2);
+        let (shots, _) = run.first_shots(3).expect("fires");
+        for s in &shots {
+            assert!(miss(s, v(0.0, -30.0, -1500.0)) < 0.2, "crosses 1500 m ahead of the ship");
+        }
+    }
+    let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, 0.0, 1500.0), 8.0, 0, 1, LIVE)], gun(ROLE_DUAL));
+    pull(&mut run, true, 2);
+    let (shots, _) = run.first_shots(3).expect("fires");
+    assert!(shots.iter().all(|s| s.velocity.x == 0.0), "one astern sets no range");
+}
+
+#[test]
+fn a_burst_on_the_trigger_fires_out_once_begun() {
+    let spec = GunSpec { burst_shots: 3, burst_spacing_s: 0.5, ..gun(ROLE_DUAL) };
+    let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE)], spec);
+    pull(&mut run, true, 0);
+    assert_eq!(run.tick().0.len(), 2);
+    pull(&mut run, false, 0);
+    let rest: usize = (0..200).map(|_| run.tick().0.len()).sum();
+    assert_eq!(rest, 4, "the other two shots of each side, and no new burst");
+}
+
+#[test]
+fn a_gun_with_a_small_swing_leads_the_selected_target_within_it() {
+    let axis = v(0.0, 0.0, -1.0);
+    let mount = Mount::new(1, 1, v(0.0, 0.0, -200.0), axis, v(0.0, 1.0, 0.0), 3f64.to_radians(), true, 0.0, gun(ROLE_AC));
+    for (x, degrees) in [(60.0, 1.72), (800.0, 3.0)] {
+        let rows = rows_of(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(x, 0.0, -2200.0), 8.0, 0, 1, LIVE)], None);
+        let mut run = Run::with(rows, mount.clone());
+        pull(&mut run, false, 2);
+        (0..60).for_each(|_| assert!(run.tick().0.is_empty()));
+        pull(&mut run, true, 2);
+        let (shots, _) = run.first_shots(2).expect("fires on the pilot's word, on the target or not");
+        let off = libm::acos(f64::from(dot(normalized(shots[0].velocity), axis))).to_degrees();
+        assert!((off - degrees).abs() < 0.05, "{x} m aside: {off} deg off the bow");
+    }
+}
+
+// A long hull with a launcher on its side facing out, as the Omega's, and what else is in play.
+fn broadside(others: &[(i64, Vector3, f64, u8, u32, u32)], role: u8) -> Run {
+    let spec = GunSpec {
+        launcher: true, warhead: 1, speed_mps: 350.0, range_m: 6000.0, lifetime_s: 20.0, nav_gain: 4.0, turn_rad_s: 0.6, ..gun(role)
+    };
+    let mount = Mount::new(1, 1, v(21.0, 0.0, 100.0), v(1.0, 0.0, 0.0), v(0.0, 0.0, -1.0), 45f64.to_radians(), true, 0.0, spec);
+    let bodies: Vec<_> = [(1, Vector3::ZERO, 200.0, 1, 0, LIVE)].iter().chain(others).copied().collect();
+    Run::with(rows_of(&bodies, Some(hull())), mount)
+}
+
+// Flies the round `shot` of `run`'s launcher for `seconds`, the ship and the rest standing still: its track.
+fn fly(run: &Run, shot: &Shot, seconds: f64) -> Vec<Vector3> {
+    let rows = &run.rows;
+    let world = GunWorld {
+        rows,
+        hull_rows: &[],
+        owner_rows: &[],
+        hostile: &run.hostile,
+        factions: 3,
+        row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
+        rest: Vector3::ZERO,
+        tier_targets: false,
+    };
+    let mut bolts = Bolts::default();
+    bolts.insert_owned(-1, shot.start, shot.velocity, 0, 1, 3, 2.0, 40.0, [1.0; 4], 0, 99.0, 0);
+    let (m, spec) = (&run.mounts[0], run.mounts[0].spec);
+    let leaving = leaving(m, rows, 0, Vector3::ZERO);
+    assert!(leaving.is_some(), "a pilot's round");
+    let mut missiles =
+        vec![Missile { bolt: -1, target: shot.target, mount: 0, nav_gain: spec.nav_gain, turn_rad_s: spec.turn_rad_s, warhead: 1, leaving }];
+    let mut track = vec![shot.start];
+    for _ in 0..(seconds / DT) as usize {
+        let mut out = Vec::new();
+        steer_missiles(&mut missiles, &bolts, &run.owners, &world, DT, &mut out);
+        for (i, turned) in out {
+            assert!((f64::from(length(turned)) - 350.0).abs() < 0.1, "it holds its speed");
+            bolts.velocities[i] = turned;
+        }
+        bolts.positions[0] = add(bolts.positions[0], scale(bolts.velocities[0], DT as f32));
+        track.push(bolts.positions[0]);
+    }
+    track
+}
+
+fn assert_clear_of_the_hull(track: &[Vector3]) {
+    for at in track {
+        assert!(at.x.abs() > 20.0 || at.y.abs() > 10.0 || at.z.abs() > 200.0, "through its own ship at {at:?}");
+    }
+}
+
+#[test]
+fn a_launcher_on_the_trigger_reaches_a_selected_enemy_wherever_it_lies() {
+    for at in [
+        v(0.0, 0.0, -3000.0),
+        v(3000.0, 0.0, 100.0),
+        v(-3000.0, 0.0, 100.0),
+        v(-1500.0, 0.0, 0.0),
+        v(0.0, 0.0, 3000.0),
+        v(300.0, -2500.0, 900.0),
+        v(0.0, 9.0, -6500.0),
+    ] {
+        for role in [ROLE_AF, ROLE_AC] {
+            let mut run = broadside(&[(2, at, 8.0, 0, 1, LIVE)], role);
+            pull(&mut run, false, 2);
+            assert!(run.first_shots(60).is_none(), "not without the trigger");
+            pull(&mut run, true, 2);
+            let (shots, _) = run.first_shots(2).expect("fires");
+            assert_eq!(shots[0].target, 2);
+            let track = fly(&run, &shots[0], 26.0);
+            assert_clear_of_the_hull(&track);
+            let miss = track.windows(2).map(|w| segment_distance(at, w[0], w[1])).fold(f64::INFINITY, f64::min);
+            assert!(miss < 10.0, "{at:?}: missed by {miss} m");
+        }
+    }
+}
+
+#[test]
+fn a_launcher_on_the_trigger_fires_along_the_bow_with_no_enemy_selected() {
+    for (selected, faction) in [(0, 1), (2, 2), (99, 1)] {
+        let mut run = broadside(&[(2, v(0.0, 0.0, 3000.0), 8.0, 0, faction, LIVE)], ROLE_AF);
+        pull(&mut run, true, selected);
+        let (shots, _) = run.first_shots(2).expect("fires");
+        assert_eq!(shots[0].target, 0, "a friend is nothing to guide it at");
+        let track = fly(&run, &shots[0], 10.0);
+        assert_clear_of_the_hull(&track);
+        let end = track[track.len() - 1];
+        let way = sub(end, track[track.len() - 2]);
+        assert!(way.x.abs() < 1e-3 && way.y.abs() < 1e-3 && way.z < 0.0, "straight ahead: {way:?}");
+        assert!(end.x.abs() < 400.0, "beside the ship's line");
+        assert!(run.first_shots(60).is_none(), "its cycle holds");
+    }
+}
+
+#[test]
+fn a_piloted_round_leaves_with_its_ships_motion_and_turns_as_seen_from_it() {
+    let mut run = broadside(&[], ROLE_AF);
+    run.rows.velocities[0] = v(0.0, 150.0, 200.0);
+    pull(&mut run, true, 0);
+    let (shots, _) = run.first_shots(2).expect("fires");
+    let l = leaving(&run.mounts[0], &run.rows, 0, v(0.0, 0.0, 50.0)).expect("a pilot's");
+    assert_eq!(l, Leaving { bow: v(0.0, 0.0, -1.0), base: v(0.0, 150.0, 150.0) });
+    let own = sub(shots[0].velocity, run.rows.velocities[0]);
+    assert!((f64::from(length(own)) - 350.0).abs() < 0.01 && own.x > 0.0 && own.z < 0.0, "{own:?}");
+}
+
+#[test]
+fn an_ai_launcher_keeps_its_arc_and_range() {
+    for (at, fires) in [(v(3000.0, 0.0, 100.0), true), (v(0.0, 0.0, -3000.0), false), (v(9000.0, 0.0, 100.0), false)] {
+        let mut run = broadside(&[(2, at, 8.0, 0, 1, LIVE)], ROLE_AF);
+        assert_eq!(run.first_shots(60).is_some(), fires, "{at:?}");
+        assert_eq!(leaving(&run.mounts[0], &run.rows, 0, Vector3::ZERO), None);
+    }
+}

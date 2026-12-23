@@ -8,6 +8,9 @@
 //   goes off on a hostile capital within its trigger or when its fuse runs out.
 // - **Guided** (`GUIDED`): dormant after it is laid, then homes on a hostile within range, again a bolt row while it flies.
 //
+// A mine a ship laid is live only once its time is over and that ship's hull has been far enough away (`clear_of_layers`), and
+// not while its ship's crew has made it safe (`Mines::make_safe`): then only a touch, a shot or another blast sets it off.
+//
 // A hull of any side that touches a mine's body sets it off. The kernel names who goes off; the blast itself is T09's
 // (`BlastResolver`), landed by the caller, and a blast sets off the mines it reaches (`in_blast`). Hostility is the layer's
 // against a hull's TRUE faction: a disguised ship is still an enemy to a mine (Q55). Run on the main thread in slot order,
@@ -18,7 +21,7 @@ use godot::builtin::Vector3;
 
 use crate::capital_gun_kernels::is_capital;
 use crate::intercept_kernels::{KIND_BOLT, KIND_MISSILE, first_touch};
-use crate::rows::{Bolts, FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_SHELTERED, FLAG_TIER, Rows};
+use crate::rows::{Bolts, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{into_body, nearest};
 use crate::v3::{add, dist_sq, dot, length, normalized, scale, sub};
 
@@ -28,9 +31,9 @@ pub const GUIDED: u8 = 2;
 pub const KINDS: usize = 3;
 
 /// Numbers a kind takes, in the order `Spec::from_slice` reads them.
-pub const SPEC_LEN: usize = 12;
+pub const SPEC_LEN: usize = 13;
 
-/// Waiting to arm (a laid proximity mine) or dormant (a guided one just dropped): nothing triggers it, a touch still does.
+/// Not armed yet: its time is not over, or its layer's hull has not been far enough away. Nothing triggers it, a touch still does.
 pub const DORMANT: u8 = 0;
 /// Armed: its trigger works.
 pub const ARMED: u8 = 1;
@@ -89,6 +92,8 @@ pub struct Spec {
     pub toughness: u8,
     /// A hostile mine shows on the radar this close, m (own and friendly always).
     pub radar_m: f64,
+    /// How far its layer's hull must have been before it arms, m.
+    pub clear_m: f64,
 }
 
 impl Spec {
@@ -110,6 +115,7 @@ impl Spec {
             blast_m: s[9].max(0.0),
             toughness: s[10].clamp(1.0, 4.0) as u8,
             radar_m: s[11].max(0.0),
+            clear_m: s[12].max(0.0),
         })
     }
 
@@ -127,6 +133,7 @@ impl Spec {
         blast_m: 0.0,
         toughness: 1,
         radar_m: 1000.0,
+        clear_m: 0.0,
     };
 }
 
@@ -157,6 +164,12 @@ pub struct Mines {
     pub bolt: Vec<i64>,
     /// What its kind's blast damage is multiplied by (its layer's, 1 for a placed mine).
     pub blast_scale: Vec<f64>,
+    /// Its layer's hull has been `clear_m` away once, or it has no layer to spare: true for good.
+    pub clear: Vec<bool>,
+    /// Made safe: no trigger, no homing and no fuse.
+    pub safe: Vec<bool>,
+    /// The ships whose next mines are laid safe.
+    safe_owners: Vec<i64>,
     /// The grid of the fixed mines, sorted by cell then slot; rebuilt when `dirty`.
     pub cells: Vec<((i32, i32, i32), u32)>,
     pub dirty: bool,
@@ -201,10 +214,59 @@ impl Mines {
         self.owner.push(0);
         self.bolt.push(0);
         self.blast_scale.push(1.0);
+        self.clear.push(true);
+        self.safe.push(false);
+    }
+
+    /// Every mine ship `owner` has in play is `safe` or not from now on, and so are those it lays later. Never a placed one.
+    pub fn make_safe(&mut self, owner: i64, safe: bool) {
+        if owner == 0 {
+            return;
+        }
+        self.forget_safe(owner);
+        if safe {
+            self.safe_owners.push(owner);
+        }
+        for i in 0..self.len() {
+            if self.alive[i] && self.owner[i] == owner {
+                self.safe[i] = safe;
+            }
+        }
+    }
+
+    /// Ship `owner` lays live mines again; those in play stay as they are.
+    pub fn forget_safe(&mut self, owner: i64) {
+        self.safe_owners.retain(|&o| o != owner);
+    }
+
+    /// Whether ship `owner` lays its mines safe.
+    pub fn lays_safe(&self, owner: i64) -> bool {
+        self.safe_owners.contains(&owner)
+    }
+
+    /// Whether mine `i` would go off by itself: armed, or homing, and not made safe.
+    pub fn is_live(&self, i: usize) -> bool {
+        !self.safe[i] && (self.state[i] == ARMED || (self.state[i] == FLYING && self.kind[i] == GUIDED))
+    }
+
+    /// Ship `owner`'s mines in play: `(live, not live yet, made safe)`.
+    pub fn standing(&self, owner: i64) -> (usize, usize, usize) {
+        let mut n = (0, 0, 0);
+        for i in (0..self.len()).filter(|&i| self.alive[i] && self.owner[i] == owner) {
+            if self.safe[i] {
+                n.2 += 1;
+            } else if self.is_live(i) {
+                n.0 += 1;
+            } else {
+                n.1 += 1;
+            }
+        }
+        n
     }
 
     /// Lays a mine in the first free slot (or `at_slot`, when it is free) and returns the slot, or none when the table is
-    /// full. `state` is `ARMED` for a placed proximity mine, `DORMANT` for a guided one just dropped; `vel` is its velocity.
+    /// full. `state` is `ARMED` for a placed proximity mine, `DORMANT` for a guided one just dropped; `vel` is its velocity. One
+    /// a ship lays (`owner`) armed still waits until that ship is clear of it.
     pub fn lay(
         &mut self,
         at_slot: Option<usize>,
@@ -230,6 +292,13 @@ impl Mines {
             },
         };
         let still = vel == Vector3::ZERO;
+        let clear = owner == 0;
+        let waits_s = match state {
+            ARMED => 0.0,
+            _ if kind == GUIDED => spec.dormant_s,
+            _ => spec.arm_s,
+        };
+        let state = if state == ARMED && !clear { DORMANT } else { state };
         self.alive[slot] = true;
         self.kind[slot] = kind;
         self.state[slot] = state;
@@ -239,11 +308,13 @@ impl Mines {
         self.vel[slot] = vel;
         self.dest[slot] = local;
         self.born_s[slot] = now_s;
-        self.ready_at[slot] = now_s + if kind == GUIDED { spec.dormant_s } else { spec.arm_s };
+        self.ready_at[slot] = now_s + waits_s;
         self.fuse_at[slot] = f64::INFINITY;
         self.owner[slot] = owner;
         self.bolt[slot] = 0;
         self.blast_scale[slot] = 1.0;
+        self.clear[slot] = clear;
+        self.safe[slot] = !clear && self.lays_safe(owner);
         self.dirty = true;
         Some(slot)
     }
@@ -456,7 +527,13 @@ pub fn step(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepO
     triggers_and_touches(mines, &mobile, specs, w, out);
     out.mobile = mobile;
     for i in 0..n {
-        if mines.alive[i] && mines.state[i] == ARMED && mines.fuse_at[i] <= w.now_s {
+        if !mines.alive[i] || mines.state[i] != ARMED {
+            continue;
+        }
+        if mines.safe[i] {
+            // Its fuse stands still, and runs from the start when the mine is made live.
+            hold_fuse(mines, i, &specs[mines.kind[i] as usize], w.now_s);
+        } else if mines.fuse_at[i] <= w.now_s {
             flag(out, i, CAUSE_FUSE);
         }
     }
@@ -467,13 +544,37 @@ pub fn step(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepO
     }
 }
 
+/// Notes which mines their layer's hull is clear of, by the kind's `clear_m`: once clear, for good. `row_of` gives a body's row
+/// (-1: none). A layer destroyed or gone has no crew left to spare, so its mines count as clear. Call before each `step`.
+pub fn clear_of_layers(mines: &mut Mines, specs: &[Spec; KINDS], rows: &Rows, origin: Vector3, row_of: impl Fn(i64) -> i64) {
+    for i in 0..mines.len() {
+        if !mines.alive[i] || mines.clear[i] {
+            continue;
+        }
+        let layer = usize::try_from(row_of(mines.owner[i])).ok().filter(|&j| {
+            let f = rows.flags[j];
+            f & (FLAG_HULL_ACTIVE | FLAG_TIER) != 0 && f & FLAG_HULK == 0
+        });
+        let limit = specs[mines.kind[i] as usize].clear_m;
+        mines.clear[i] = layer.is_none_or(|j| hull_gap(rows, j, world_of(mines, origin, i), limit) >= limit);
+    }
+}
+
+// Mine `i`'s fuse, when its arrival lit one, burns its whole length from now.
+fn hold_fuse(mines: &mut Mines, i: usize, spec: &Spec, now_s: f64) {
+    if mines.fuse_at[i].is_finite() {
+        mines.fuse_at[i] = now_s + spec.fuse_s;
+    }
+}
+
 // The index of the bolt row with id `id`, among the owned rows (owned bolts hold negative ids, newest last).
 fn bolt_index(bolts: &Bolts, id: i64) -> Option<usize> {
     (0..bolts.owned).rev().find(|&p| bolts.ids[p] == id)
 }
 
 // Every mine under its own power: its place and velocity are its bolt row's. An interceptor's last pulse took it down, the
-// row has been dropped (it hit something, or its time ran out), or an energy mine reached its lead point and arms.
+// row has been dropped (it hit something, or its time ran out), or an energy mine reached its lead point and arms (its fuse
+// starting then), or waits there until its layer is clear of it.
 fn follow_flights(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepOut) {
     for i in 0..mines.len() {
         if !mines.alive[i] || mines.state[i] != FLYING {
@@ -503,7 +604,7 @@ fn follow_flights(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut
             if left <= step_m.max(1e-3) {
                 mines.local[i] = mines.dest[i];
                 mines.vel[i] = Vector3::ZERO;
-                mines.state[i] = ARMED;
+                mines.state[i] = if mines.clear[i] { ARMED } else { DORMANT };
                 mines.fixed[i] = true;
                 mines.dirty = true;
                 mines.fuse_at[i] = if spec.fuse_s > 0.0 { w.now_s + spec.fuse_s } else { f64::INFINITY };
@@ -559,9 +660,9 @@ fn shots_on_flights(mines: &Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
     }
 }
 
-// A laid proximity mine arms and a dormant guided mine wakes when its time comes; a dormant mine that still drifts keeps its
-// velocity, and a moving mine's place is advanced.
-fn wake_and_arm(mines: &mut Mines, _specs: &[Spec; KINDS], w: &World) {
+// A laid proximity mine arms and a dormant guided mine wakes when its time has come and its layer is clear of it; a dormant mine
+// that still drifts keeps its velocity, and a moving mine's place is advanced.
+fn wake_and_arm(mines: &mut Mines, specs: &[Spec; KINDS], w: &World) {
     let dt = w.delta as f32;
     for i in 0..mines.len() {
         if !mines.alive[i] || mines.state[i] == FLYING {
@@ -570,14 +671,16 @@ fn wake_and_arm(mines: &mut Mines, _specs: &[Spec; KINDS], w: &World) {
         if !mines.fixed[i] && mines.vel[i] != Vector3::ZERO {
             mines.local[i] = add(mines.local[i], scale(mines.vel[i], dt));
         }
-        if mines.state[i] == DORMANT && mines.ready_at[i] <= w.now_s {
+        if mines.state[i] == DORMANT && mines.ready_at[i] <= w.now_s && mines.clear[i] {
             mines.state[i] = ARMED;
+            hold_fuse(mines, i, &specs[mines.kind[i] as usize], w.now_s);
         }
     }
 }
 
 // Armed guided mines look for a hostile hull within their homing range (nearest first, the lower row on a tie) and take off
-// toward it as a bolt row; a homing mine keeps turning onto its nearest hostile and stops where it is when none is left.
+// toward it as a bolt row; a homing mine keeps turning onto its nearest hostile and stops where it is when none is left. One made
+// safe looks for none.
 fn steer_guided(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut StepOut) {
     let phase = w.tick.rem_euclid(CHECK_TICKS) as usize;
     for i in 0..mines.len() {
@@ -590,8 +693,9 @@ fn steer_guided(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
             continue;
         }
         let at = world_of(mines, w.origin, i);
+        let hulls: &[u32] = if mines.safe[i] { &[] } else { w.hull_rows };
         let mut best: Option<(f64, usize)> = None;
-        for &r in w.hull_rows {
+        for &r in hulls {
             let j = r as usize;
             if !can_trigger(w.rows.flags[j]) || !is_hostile(w, mines.faction_ix[i], w.rows.faction_ix[j]) {
                 continue;
@@ -626,7 +730,7 @@ fn steer_guided(mines: &mut Mines, specs: &[Spec; KINDS], w: &World, out: &mut S
                 out.steers.push((mines.bolt[i], sub(v, w.frame_velocity)));
             }
             None => {
-                // Nothing left to chase: it stops here and lies dormant again.
+                // Nothing left to chase, or made safe: it stops here and waits.
                 out.spends.push(mines.bolt[i]);
                 mines.bolt[i] = 0;
                 mines.state[i] = ARMED;
@@ -698,7 +802,7 @@ fn triggers_and_touches(mines: &Mines, mobile: &[u32], specs: &[Spec; KINDS], w:
                 flag(out, i, CAUSE_TOUCH);
                 return;
             }
-            if mines.state[i] != ARMED || i % CHECK_TICKS as usize != phase {
+            if mines.state[i] != ARMED || mines.safe[i] || i % CHECK_TICKS as usize != phase {
                 return;
             }
             if (spec.capitals_only && !capital) || !is_hostile(w, mines.faction_ix[i], faction) {

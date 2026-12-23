@@ -352,7 +352,7 @@ func _place(c: Combatant, at: Vector3) -> void:
 
 func _omega(at: Vector3, label: String) -> CapitalShip:
 	var rest: Vector3 = main.world.rest_velocity()
-	var cap: CapitalShip = CapitalShip.create(OMEGA, Factions.EARTH_ALLIANCE, label, rest)
+	var cap: CapitalShip = CapitalShip.create(OMEGA, Factions.EARTH_ALLIANCE, label, rest, RecordedOmega.spec())
 	assert_not_null(cap, "the Omega is generated (scripts/gen_assets.sh)")
 	if cap == null:
 		return null

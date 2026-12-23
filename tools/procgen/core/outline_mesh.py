@@ -4,8 +4,8 @@ An unknown contact must not show what kind of ship it is, so its wireframe draws
 its big parts. The game draws that outline from the depth of a solid (``wire_outline.gdshader``); this module makes the solid,
 once per hull at build time, from the finished asset alone (every generator gets one without knowing):
 
-* **Source.** Each mesh entry the game draws a wireframe from (the asset's ``mesh`` and every piece's): its far mesh when it has
-  one (a watertight skin, small parts already merged), else the mesh itself.
+* **Source.** Each mesh entry the game draws a wireframe from (the asset's ``mesh`` and every piece's): its wire mesh when it has
+  one (``wire_mesh``), else its far mesh (a watertight skin, small parts already merged), else the mesh itself.
 * **Big parts.** Vertices at the same place are one, so a seam is no cut; the triangles fall into connected parts, and a part
   whose box is less than ``SMALL_SHARE`` of the hull's radius across is dropped (aerials, turrets, greebles, loose plates).
 * **Budget.** What is left is thinned to ``MAX_TRIANGLES`` (``decimate``): the outline is drawn about 150 to 500 pixels across.
@@ -146,7 +146,7 @@ def outline(vertices: np.ndarray, faces: np.ndarray, radius_m: float, max_triang
     return v, f
 
 
-def _normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
+def normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
     """Area-weighted vertex normals (the solid is drawn unlit; the importer wants them)."""
     n = np.zeros_like(vertices)
     face = np.cross(vertices[faces[:, 1]] - vertices[faces[:, 0]], vertices[faces[:, 2]] - vertices[faces[:, 0]])
@@ -157,7 +157,9 @@ def _normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
 
 
 def _source(entry: Mapping[str, Any]) -> str:
-    """The file an entry's outline is made from: its far mesh, else its own."""
+    """The file an entry's outline is made from: its wire mesh (``wire_mesh``), else its far mesh, else its own."""
+    if isinstance(entry.get("wire"), Mapping):
+        return str(entry["wire"]["file"])
     lods = entry.get("lods") or []
     return str(lods[0]["file"]) if lods and isinstance(lods[0], Mapping) and lods[0].get("file") else str(entry["file"])
 
@@ -172,7 +174,7 @@ def add_outline(out_dir: Path, entry: dict[str, Any], radius_m: float) -> Path |
         return None
     name = f"{Path(source).stem}_{OUTLINE_SUFFIX}.glb"
     path = Path(out_dir) / name
-    primitive = GlbPrimitive(v, _normals(v, f), np.zeros((len(v), 2)), f.reshape(-1), MATERIAL)
+    primitive = GlbPrimitive(v, normals(v, f), np.zeros((len(v), 2)), f.reshape(-1), MATERIAL)
     write_glb(path, [primitive], Path(name).stem)
     path.with_name(name + ".import").write_text(IMPORT_SIDECAR, encoding="utf-8")
     entry["outline"] = {"file": name, "triangles": int(len(f)), "vertices": int(len(v)), "source": source,

@@ -25,7 +25,7 @@ DRAWN_BUDGET = 90_000  # LOD0 triangles the game draws (hull, drum, bay hall; th
 SECTIONS = ("bow", "bridge", "fuel", "spine_fore", "drum_hub", "hangar_r", "hangar_l", "magazine", "spine_aft", "reactor",
             "engine_r", "engine_l")
 DRUM_SECTIONS = ["drum_hub", "hangar_r", "hangar_l"]
-MOUNTS = {"turret": 16, "beam": 6, "missile": 2, "interceptor": 8}
+MOUNTS = {"turret": 18, "beam": 6, "missile": 2, "interceptor": 6}
 BAYS, STARFURIES = 1, 32
 MARK_CLEAR_OF_CUTS_M = 10.0  # a mark this far from every cut plane rides one section whole (the cut plan)
 

@@ -13,10 +13,10 @@ whose `faction` is the row's (`docs/catalogue/ships.md` has their roles and size
 | `renegades` | Earthforce Renegades | earthforce | `starfury_aurora`, `ea_thunderbolt`, `starfury_renegade` | - | 19 | `ea_mine` | earth_alliance, raiders, shadows, drakh | - |
 | `raiders` | Raiders | raider | `raider_fighter` | `raider_strike_carrier` | 1 | - | earth_alliance, renegades, narn, centauri, minbari, drazi, brakiri, vree, isa, shadows, vorlons, drakh | - |
 | `narn` | Narn Regime | narn | `narn_frazi` | `narn_transport` | 4 | `narn_mine`, `narn_energy_mine` | raiders, shadows, drakh | - |
-| `centauri` | Centauri Republic | centauri | `centauri_sentri` | `centauri_brezebel`, `centauri_shuttle`, `centauri_vorchan`, `centauri_vorchan_ii` | 6 | `centauri_mine`, `centauri_guided_mine` | raiders, shadows, drakh | - |
+| `centauri` | Centauri Republic | centauri | `centauri_sentri` | `centauri_brezebel`, `centauri_shuttle`, `centauri_vorchan`, `centauri_vorchan_ii`, `centauri_primus` | 6 | `centauri_mine`, `centauri_guided_mine` | raiders, shadows, drakh | - |
 | `minbari` | Minbari Federation | minbari | `minbari_nial` | `minbari_flyer` | 5 | - | raiders, shadows, drakh | - |
 | `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | - | 7 | `drazi_mine` | raiders, shadows, drakh | - |
-| `brakiri` | Brakiri Syndicracy | brakiri | `brakiri_falkosi` | `brakiri_bokmai` | 4 | `brakiri_mine` | raiders, shadows, drakh | - |
+| `brakiri` | Brakiri Syndicracy | brakiri | `brakiri_falkosi` | `brakiri_bokmai`, `brakiri_avioki` | 4 | `brakiri_mine` | raiders, shadows, drakh | - |
 | `vree` | Vree | vree | - | - | 1 | - | raiders, shadows, drakh | - |
 | `isa` | Interstellar Alliance | isa | - | - | 7 | - | raiders, shadows, drakh | - |
 | `shadows` | Shadows | shadow | `shadow_fighter` | - | 3 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | drakh |

@@ -57,6 +57,7 @@ var _owners: Array[CapitalShip] = []
 var _mounts: Array[Dictionary] = []
 var _console: GunConsole = null
 var _intercept_console: InterceptConsole = null
+var _turning: Dictionary[CapitalShip, PackedStringArray] = {}  # the mounts of a ship that turn through an arc, in order
 var _held: Dictionary = {}  # ship -> true: told to hold its guns' fire
 var _intercepts_held: Dictionary = {}  # ship -> true: its interceptors told to hold
 var _pool: MuzzleFlashPool = null
@@ -122,14 +123,24 @@ func join(ship: CapitalShip) -> void:
 	for rotor: CapitalRotor in ship.rotors:
 		bodies.append(rotor.get_instance_id())
 	_rows.add_owner(ship.get_instance_id(), bodies)
+	var indices: Dictionary[String, int] = {}
 	for m: Dictionary in mounts:
 		var spec: WeaponSpec = m["spec"]
 		var index: int = int(_rows.add_mount(ship.get_instance_id(), m["position"], m["axis"], m["zero"], m["half_deg"],
 				m["pick_half_deg"], m["on_axis"], m["barrel_m"], m["packed"], spec.bolt_color))
 		if index < 0:
 			continue
+		_rows.set_mount_picks(index, bool(m.get("spread", false)), bool(m.get("capitals_only", false)))
+		indices[str(m["name"])] = index
+		if m.has("crossing_m"):
+			_rows.set_mount_crossing(index, m["crossing_m"], m["apart_m"])
+		if ship.pilot != null:
+			_rows.set_mount_trigger(index, FlownWeapons.mode_of_gun(m))
 		_owners.append(ship)
 		_mounts.append(m)
+	var turning: PackedStringArray = CapitalGunArcs.join(_rows, mounts, indices, ship.gun_pairs)
+	if not turning.is_empty():
+		_turning[ship] = turning
 	var changed: Callable = refresh.bind(ship)
 	var links: Array = [[ship.mount_lost, changed.unbind(1)], [ship.section_changed, changed.unbind(2)],
 			[ship.ship_disabled, changed], [ship.damageable.restored, changed], [ship.damageable.destroyed, changed.unbind(1)]]
@@ -153,6 +164,7 @@ func leave(ship: CapitalShip) -> void:
 			(link[0] as Signal).disconnect(link[1])
 	_links.erase(ship)
 	_held.erase(ship)
+	_turning.erase(ship)
 	_intercepts_held.erase(ship)
 
 
@@ -218,10 +230,42 @@ func set_order(ship: CapitalShip, target: Node3D) -> void:
 
 
 ## `set_order` by the target's body id (0: none), its heavy weapons aimed at `aim` in its frame when `has_aim` (the `capital`
-## brain's order, M10-T16).
-func set_order_id(ship: CapitalShip, target_id: int, aim: Vector3, has_aim: bool) -> void:
+## brain's order, M10-T16). `ordered`: the ship was ordered onto it, so the heavy guns that spread their fire take it too.
+func set_order_id(ship: CapitalShip, target_id: int, aim: Vector3, has_aim: bool, ordered: bool = false) -> void:
 	if _rows != null and ship != null:
-		_rows.set_order_at(ship.get_instance_id(), target_id, aim, has_aim)
+		_rows.set_order_at(ship.get_instance_id(), target_id, aim, has_aim, ordered)
+
+
+## What `ship`'s pilot orders its guns that fire by themselves (`TurretOrders`): hold their fire, or leave their own targets for
+## the one selected, and aim at the part picked there. All false: at will. Not its interceptors.
+func set_fire_order(ship: CapitalShip, cease: bool, on_target: bool, on_part: bool) -> void:
+	if _rows != null:
+		_rows.set_fire_order(ship.get_instance_id(), cease, on_target, on_part)
+
+
+## `ship`'s guns that fire by themselves and its interceptors, counted in the rows, as the first `CapitalStatus.Count`s (a readout).
+func standing(ship: CapitalShip) -> PackedInt64Array:
+	return _rows.standing(ship.get_instance_id()) if _rows != null else PackedInt64Array()
+
+
+## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none).
+func pull_trigger(ship: CapitalShip, mode: int, target: Node3D) -> void:
+	if _rows != null:
+		_rows.pull_trigger(ship.get_instance_id(), mode, target.get_instance_id() if target != null else 0)
+
+
+## How ready each working mount of `ship` in weapon mode `mode` is, 0 to 1.
+func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for k: int in mounts_of(ship):
+		if FlownWeapons.mode_of_gun(_mounts[k]) == mode and ship.mount_works(str(_mounts[k]["name"])):
+			out.append(FlownWeapons.share_ready(state(k)["ready_at"], (_mounts[k]["spec"] as WeaponSpec).shot_interval_s))
+	return out
+
+
+## The lines `ship`'s locked guns fire down now for `target` (null: none, so parallel): each barrel's muzzle and its way, World.
+func crossing_lines(ship: CapitalShip, target: Node3D) -> PackedVector3Array:
+	return _rows.crossing_lines(ship.get_instance_id(), target.get_instance_id() if target != null else 0) if _rows != null else PackedVector3Array()
 
 
 ## The capital ships with guns or launchers, in join order.
@@ -322,6 +366,8 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 	var out: Array = _rows.step(now_s, delta)
 	step_us = float(_rows.last_us())
 	kernel_us = float(_rows.kernel_us())
+	for ship: CapitalShip in _turning:
+		CapitalGunPair.aim_all(ship, _turning[ship], _rows.arc_poses(ship.get_instance_id()))
 	if out.size() < 5:
 		return
 	var fired: PackedInt32Array = out[0]

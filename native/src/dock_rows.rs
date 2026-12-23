@@ -10,7 +10,7 @@ use godot::classes::physics_server_3d::BodyState;
 use godot::prelude::*;
 
 use crate::dock_kernels::{self as dk, Carrier, Row};
-use crate::v3::{col_c, neg};
+use crate::v3::{add, col_c, neg, sub, xform_inv};
 
 /// The docking rows of one carrier.
 #[derive(GodotClass)]
@@ -21,6 +21,8 @@ pub struct ScsDockRows {
     rows: Vec<Row>,
     // Per row, the body `step_bodies` reads and places (invalid: none given) and what it brakes with, m/s2.
     bodies: Vec<(Rid, f32)>,
+    // The carrier's craft out, by key: the ones its rows fly keep clear of all of them.
+    out: Vec<(i64, Rid)>,
 }
 
 impl ScsDockRows {
@@ -62,12 +64,51 @@ impl ScsDockRows {
     }
 
     /// The body (a physics server RID) of the craft `key`, which `step_bodies` reads and places, and what it brakes with
-    /// on its way home, m/s2.
+    /// on its way home and pushes sideways with, m/s2.
     #[func]
-    fn set_body(&mut self, key: i64, body: Rid, brake_mps2: f32) {
+    fn set_body(&mut self, key: i64, body: Rid, brake_mps2: f32, side_mps2: f32) {
         if let Some(i) = self.keys.iter().position(|&k| k == key) {
             self.bodies[i] = (body, brake_mps2);
+            self.rows[i].side_mps2 = side_mps2;
         }
+    }
+
+    /// The launch of `key` flies on along `way` (the carrier's frame) for `distance_m` past its push before it is let go.
+    #[func]
+    fn set_run_out(&mut self, key: i64, way: Vector3, distance_m: f64) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            self.rows[i].set_run_out(way, distance_m);
+        }
+    }
+
+    /// The returning fighter `key` flies to `point` (the carrier's frame) and waits there until `clear_in`; its way round the
+    /// carrier lies `further_m` further out than the nearest one.
+    #[func]
+    fn hold_at(&mut self, key: i64, point: Vector3, further_m: f32) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            self.rows[i].hold = Some(point);
+            self.rows[i].further_m = further_m;
+        }
+    }
+
+    /// The fighter `key` comes in from its hold place.
+    #[func]
+    fn clear_in(&mut self, key: i64) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            self.rows[i].hold = None;
+        }
+    }
+
+    /// The craft `key` is out from the carrier: every fighter the rows fly keeps clear of its body until `forget_out`.
+    #[func]
+    fn keep_clear_of(&mut self, key: i64, body: Rid) {
+        self.forget_out(key);
+        self.out.push((key, body));
+    }
+
+    #[func]
+    fn forget_out(&mut self, key: i64) {
+        self.out.retain(|&(k, _)| k != key);
     }
 
     /// Lets the fighter `key` go; false when it was not there.
@@ -118,7 +159,7 @@ impl ScsDockRows {
         PackedInt64Array::from(self.keys.as_slice())
     }
 
-    /// The phase of `key` (0 launch, 1 return, 2 capture, 3 lift, 4 lower, 5 waiting on a bay's floor), -1 when it is not there.
+    /// The phase of `key` (0 launch, 1 return, 2 capture, 3 lift, 4 lower, 5 waiting on a bay's floor, 6 running out), -1 when it is not there.
     #[func]
     fn phase_of(&self, key: i64) -> i32 {
         self.keys.iter().position(|&k| k == key).map_or(-1, |i| self.rows[i].phase)
@@ -126,7 +167,7 @@ impl ScsDockRows {
 
     /// One tick of every row. The carrier's pose, velocity and spin and each fighter's `positions`, `velocities` and
     /// braking (`brakes`, m/s2) are World-frame, in row order. Returns `[events, positions, velocities, x, y, z]`: per
-    /// row its event (0 none, 1 released, 2 at its approach point, 3 docked, 4 lifted to the bay's floor, 5 in a bay waiting for its lift), the pose to set (launch, capture) or the
+    /// row its event (0 none, 1 released, 2 at its approach point, 3 docked, 4 lifted to the bay's floor, 5 in a bay waiting for its lift, 6 past the mouth on its run out), the pose to set (launch, capture) or the
     /// point flown to (return), the velocity to set or to hold, and the attitude's three axes. Released and docked rows
     /// are gone after the step.
     #[func]
@@ -178,7 +219,7 @@ impl ScsDockRows {
     /// One tick of every row whose body was given (`set_body`), the bodies read from and written to the physics server: the
     /// carrier's pose, velocity and spin from `carrier`, a returning craft's place and velocity from its own body; a craft the
     /// rows place (launching, lifted, drawn in, waiting, lowered) is set there with the carrier's spin. Returns `[events, fly_keys, fly_velocities, fly_noses]`: `events` the non-zero
-    /// events as key, event pairs in row order (as `step`'s); for every craft still flying home its key, the velocity to hold
+    /// events as key, event pairs in row order (as `step`'s); for every craft flying home or running out its key, the velocity to hold
     /// and the way to face near it (World). Released and docked rows are gone after the step. A row without a body, or with
     /// no carrier, is not stepped.
     #[func]
@@ -196,6 +237,13 @@ impl ScsDockRows {
             spin: c.get_angular_velocity(),
         };
         let n = self.rows.len();
+        // Where the craft out are, read once: the fighters flown below keep clear of them.
+        let mut near: Vec<(i64, Vector3, Vector3)> = Vec::with_capacity(self.out.len());
+        for &(key, rid) in &self.out {
+            if let Some(body) = server.body_get_direct_state(rid) {
+                near.push((key, body.get_transform().origin, body.get_linear_velocity()));
+            }
+        }
         let mut events = vec![dk::EVENT_NONE; n];
         let mut pairs = PackedInt64Array::new();
         let mut fly_keys = PackedInt64Array::new();
@@ -206,8 +254,8 @@ impl ScsDockRows {
             if !rid.is_valid() {
                 continue;
             }
-            // Only a craft flying home is read: the rows place every other one wherever its body was.
-            let flying = self.rows[i].phase == dk::PHASE_RETURN;
+            // Only a craft on its own engines is read: the rows place every other one wherever its body was.
+            let flying = matches!(self.rows[i].phase, dk::PHASE_RETURN | dk::PHASE_CLEAR);
             let (at, v) = if flying {
                 match server.body_get_direct_state(rid) {
                     Some(body) => (body.get_transform().origin, body.get_linear_velocity()),
@@ -219,8 +267,12 @@ impl ScsDockRows {
             let o = dk::step_row(&mut self.rows[i], &carrier, at, v, brake_mps2, shell_m, delta);
             *event = o.event;
             if flying {
-                fly_keys.push(self.keys[i]);
-                fly_v.push(o.velocity);
+                let key = self.keys[i];
+                let others: Vec<(Vector3, Vector3)> = near.iter().filter(|c| c.0 != key).map(|c| (c.1, c.2)).collect();
+                let in_lane = dk::in_lane(&self.rows[i], xform_inv(&carrier.basis, sub(at, carrier.position)));
+                let (room_m, ahead_s) = if in_lane { (dk::LANE_ROOM_M, dk::LANE_AHEAD_S) } else { (dk::ROOM_M, dk::AHEAD_S) };
+                fly_keys.push(key);
+                fly_v.push(add(o.velocity, dk::sidestep(at, v, &others, room_m, ahead_s)));
                 fly_nose.push(neg(col_c(&o.basis)));
             } else {
                 server.body_set_state(rid, BodyState::TRANSFORM, &Transform3D::new(o.basis, o.position).to_variant());

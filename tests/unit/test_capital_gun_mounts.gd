@@ -60,8 +60,8 @@ func test_no_push_trait_and_the_brakiri_carry_pulse_lasers_and_interceptors_only
 			assert_true(["bolt_heavy", "bolt_medium", "interceptor", "mine_prox", "fighter_gun"].has(str(weapons[id]["kind"])),
 					"%s is a pulse laser, an interceptor, a mine or the Falkosi's gun" % id)
 	var avioki: Dictionary = data["hulls"]["brakiri_avioki"]
-	assert_eq(avioki["weapons"], {"brakiri_pulse_laser_heavy": 4.0, "brakiri_pulse_laser": 6.0})
-	assert_eq(avioki["interceptors"], {"brakiri_interceptor": 4.0})
+	assert_eq(avioki["weapons"], {"brakiri_pulse_laser_heavy": 4.0, "brakiri_pulse_laser": 4.0}, "only the model's guns (Q187)")
+	assert_eq(avioki["interceptors"], {}, "the model shows none")
 	assert_eq(Factions.table().weapons(&"brakiri").has(&"brakiri_graviton_beam"), false)
 
 
@@ -74,7 +74,8 @@ func test_the_omegas_turrets_and_launchers() -> void:
 	var by_weapon: Dictionary = {}
 	for m: Dictionary in mounts:
 		by_weapon[m["weapon"]] = int(by_weapon.get(m["weapon"], 0)) + 1
-	assert_eq(by_weapon, {"ea_plasma_heavy": 4, "ea_pulse_medium": 12, "ea_missile": 2}, "T03's loadout, beams and interceptors left out")
+	assert_eq(by_weapon, {"ea_plasma_heavy": 4, "ea_pulse_medium": 14, "ea_missile": 2}, "the loadout, beams and interceptors left out")
+	var crossing: Array[String] = []
 	for m: Dictionary in mounts:
 		var packed: PackedFloat64Array = m["packed"]
 		assert_eq(packed.size(), CapitalGunMounts.SPEC_LEN, m["name"])
@@ -82,46 +83,102 @@ func test_the_omegas_turrets_and_launchers() -> void:
 			assert_true(m["on_axis"], "a launcher rests on its cells' axis")
 			assert_eq(m["half_deg"], CapitalGunMounts.MISSILE_ARC_HALF_DEG, "its rounds climb out and turn")
 			assert_eq(packed[0], 1.0, "a launcher")
+		elif m.has("crossing_m"):
+			crossing.append(str(m["name"]))
+			assert_eq(m["section"], "bow", "lost with the pods' section")
+			assert_true(m["on_axis"], "locked ahead")
+			assert_eq(m["half_deg"], 0.0, "no swing")
+			assert_eq(m["pick_half_deg"], CapitalGunMounts.FIXED_PICK_MARGIN_DEG, "it holds a target the helm is turning onto")
 		else:
 			assert_false(m["on_axis"], "a turret lies on its base")
 			assert_eq(m["half_deg"], 100.0, "%s covers 10 deg below its base" % m["name"])
 			assert_eq(m["pick_half_deg"], m["half_deg"])
 			assert_gt(float(m["barrel_m"]), 0.0)
+	crossing.sort()
+	assert_eq(crossing, ["pulse_bow_l", "pulse_bow_r"], "the bow pods' own guns, the only ones locked ahead")
 
 
-func test_the_novas_twelve_fixed_pulse_cannons_fire_eight_ahead_and_four_astern_and_two_swivel() -> void:
+func test_the_novas_eight_fixed_pulse_cannons_fire_ahead_and_six_swivel() -> void:
 	var hp: Dictionary = _hardpoints("ea_nova")
 	if hp.is_empty():
 		pending("the Nova is not generated (scripts/gen_assets.sh)")
 		return
 	var mounts: Array[Dictionary] = CapitalGunMounts.of_hardpoints(hp, &"ea_nova")
-	assert_eq(mounts.size(), 14, "the 4 interceptor pods are not guns (T13)")
+	assert_eq(mounts.size(), 14, "the 4 interceptor pairs are not guns")
 	var ahead: int = 0
-	var astern: int = 0
 	var swivels: Array[String] = []
 	for m: Dictionary in mounts:
+		assert_eq((m["packed"] as PackedFloat64Array)[3], 2.0, "two guns at each place")
 		if m["weapon"] == "ea_pulse_cannon_swivel":
-			# M10-T14 review: the hangar block's pods turn through the half sphere over its flank, as the interceptor pods do.
 			swivels.append(str(m["name"]))
 			assert_false(m["on_axis"], "a turret")
-			assert_eq(m["half_deg"], 90.0, "the half sphere over the flank")
-			assert_almost_eq(absf((m["axis"] as Vector3).x), 1.0, 1e-5, "its base faces out from the block")
-			assert_gt(float(m["barrel_m"]), 80.0, "its bolts leave from the muzzles")
+			var arc: Dictionary = m["arc"]
+			assert_almost_eq(absf((m["axis"] as Vector3).y), 1.0, 1e-5, "it turns round an upright axis")
+			assert_almost_eq((m["zero"] as Vector3).x, signf((m["position"] as Vector3).x), 1e-5, "its arc's middle abeam, away from the ship")
+			assert_eq(arc["half_deg"], 90.0, "from dead ahead to dead astern")
+			assert_eq(arc["max_elevation_deg"], 0.0 if String(m["name"]).begins_with("pulse_hangar") else 45.0, "the hinged pairs stay level")
+			assert_gt(float(m["barrel_m"]), 90.0, "its bolts leave from the muzzles, about 97 m from the turning axis")
 			assert_eq((m["packed"] as PackedFloat64Array)[2], 0.75 * WeaponSpec.of_weapon(&"ea_pulse_cannon_fixed").damage, "75 % power")
 			continue
 		assert_eq(m["weapon"], "ea_pulse_cannon_fixed")
 		assert_true(m["on_axis"], "fixed to the hull's axis")
-		assert_eq(m["half_deg"], 0.0, "no traverse (Q71)")
+		assert_eq(m["half_deg"], 0.0, "no traverse")
 		assert_eq(m["pick_half_deg"], CapitalGunMounts.FIXED_PICK_MARGIN_DEG, "it holds a target the helm is turning onto")
-		var axis: Vector3 = m["axis"]
-		if axis.is_equal_approx(Vector3.FORWARD):
-			ahead += 1
-		elif axis.is_equal_approx(Vector3.BACK):
-			astern += 1
-		assert_eq((m["packed"] as PackedFloat64Array)[3], 2.0, "twin barrels")
-	assert_eq([ahead, astern], [8, 4])
+		ahead += 1 if (m["axis"] as Vector3).is_equal_approx(Vector3.FORWARD) else 0
+	assert_eq(ahead, 8, "every fixed pair faces the bow")
 	swivels.sort()
-	assert_eq(swivels, ["pulse_hangar_l", "pulse_hangar_r"])
+	assert_eq(swivels, ["pulse_aft_low_l", "pulse_aft_low_r", "pulse_aft_top_l", "pulse_aft_top_r", "pulse_hangar_l", "pulse_hangar_r"])
+
+
+func test_a_turret_turns_all_the_way_round_and_tilts_below_level() -> void:
+	for up: float in [1.0, -1.0]:
+		var entry: Dictionary = {
+			"name": "turret", "kind": "turret", "position": [169.0, 78.0 * up, 78.0], "rig_up": [0.0, up, 0.0],
+			"arc": {"side": "round", "from_deg": -180.0, "to_deg": 180.0, "rest_deg": 0.0, "tilt_deg": [-6.0, 24.0]},
+		}
+		var m: Dictionary = CapitalGunArcs.of_entry(entry)
+		var arc: Dictionary = m["arc"]
+		assert_eq(m["axis"], Vector3(0.0, up, 0.0))
+		assert_true((m["zero"] as Vector3).is_equal_approx(Vector3.FORWARD), "measured from dead ahead")
+		assert_almost_eq(float(arc["half_deg"]), 180.0, 1e-6)
+		assert_almost_eq(float(arc["rest_deg"]), 0.0, 1e-6, "at rest it points ahead")
+		assert_almost_eq(float(m["half_deg"]), 96.0, 1e-6, "its floor is 6 degrees below level")
+		assert_almost_eq(float(arc["max_elevation_deg"]), 24.0, 1e-6)
+		var axis: Vector3 = m["cone_axis"]
+		for bearing: float in [0.0, 90.0, 180.0, 270.0]:
+			var level: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(bearing))
+			assert_lt(rad_to_deg(axis.angle_to(level)), float(m["cone_half_deg"]), "the brain knows it bears all round, at %d" % bearing)
+		assert_gt(rad_to_deg(axis.angle_to(Vector3(0.0, -up, 0.0))), float(m["cone_half_deg"]), "but not through the ship")
+
+
+func test_a_floor_by_bearing_is_the_same_on_every_side_of_the_ship() -> void:
+	for up: float in [1.0, -1.0]:
+		for side: float in [1.0, -1.0]:
+			var m: Dictionary = CapitalGunArcs.of_entry({
+				"name": "pair", "kind": "interceptor", "position": [75.0 * side, 70.0 * up, 0.0], "rig_up": [0.0, up, 0.0],
+				"arc": {"from_deg": 0.0, "to_deg": 180.0, "rest_deg": 0.0, "tilt_deg": [-10.0, 45.0], "floor_deg": [[0.0, -5.0], [8.0, -10.0], [180.0, -2.5]]},
+			})
+			var points: PackedFloat64Array = (m["arc"] as Dictionary)["floor_deg"]
+			assert_eq(points.size(), 6)
+			for k: int in 3:
+				var bearing: float = [0.0, 8.0, 180.0][k]
+				var toward: Vector3 = CapitalGunArcs.turned(m["axis"], m["zero"], deg_to_rad(points[2 * k])) * Vector3.FORWARD
+				assert_almost_eq(toward, Vector3(side * sin(deg_to_rad(bearing)), 0.0, -cos(deg_to_rad(bearing))), Vector3.ONE * 1e-4)
+				assert_eq(points[2 * k + 1], [-5.0, -10.0, -2.5][k])
+
+
+func test_a_gun_that_tilts_below_level_starts_level() -> void:
+	var rows: Object = NativeLib.instantiate(&"ScsCapitalGuns")
+	var packed: PackedFloat64Array = CapitalGunMounts.packed(WeaponSpec.of_weapon(&"ea_pulse_cannon_fixed"), 1.0, 40.0)
+	rows.add_owner(1, PackedInt64Array([1]))
+	for lowest: float in [-6.0, 0.0, 10.0]:
+		var index: int = int(rows.add_mount(1, Vector3.ZERO, Vector3.UP, Vector3.FORWARD, 90.0 - lowest, 90.0 - lowest, false, 0.0, packed, Color.WHITE))
+		rows.set_mount_arc(index, 90.0, 45.0, 30.0, -1, 0.0, 0.0, 0.0, 0.0)
+	var poses: PackedFloat64Array = rows.arc_poses(1)
+	assert_eq(poses.size(), 6)
+	for k: int in 3:
+		assert_almost_eq(rad_to_deg(poses[2 * k]), 30.0, 1e-6, "at its rest")
+		assert_almost_eq(rad_to_deg(poses[2 * k + 1]), [0.0, 0.0, 10.0][k], 1e-6, "level, or its lowest where that is above")
 
 
 func test_the_hyperions_heavies_are_fixed_and_its_damage_scale_takes_its_anti_capital_weapons() -> void:

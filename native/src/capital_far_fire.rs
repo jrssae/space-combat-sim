@@ -9,6 +9,7 @@
 // Engine-free (test_sim_core reads this file): rows in, plain numbers out, no statics.
 use godot::builtin::{Basis, Vector3};
 
+use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{self as ck, GunWorld, Mount, Owner, ROLE_PD, Scratch, Tally, is_capital};
 use crate::rows::{Rows, seen_ix};
 use crate::surface::{from_body, into_body, sweep};
@@ -183,10 +184,13 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     if !any {
         return;
     }
-    for (i, m) in mounts.iter_mut().enumerate() {
-        if m.spec.role == ROLE_PD {
+    for i in 0..mounts.len() {
+        if mounts[i].spec.role == ROLE_PD {
             continue;
         }
+        ck::note_taken(mounts, owner_of, i, scratch);
+        arcs::refresh(mounts, i);
+        let m = &mut mounts[i];
         let o = owner_of[i] as usize;
         let (Some(owner), Some(Some(from_s))) = (owners.get(o), far.due.get(o).copied()) else {
             continue;
@@ -244,9 +248,23 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
     let reach = if m.spec.launcher { m.spec.reach_m() } else { m.spec.range_m };
     let in_reach = d - if capital || m.spec.launcher { rows.radii[j] } else { 0.0 } <= reach;
     // A fixed gun fires only once its helm has the target on its line (its own cone, not the wider one it holds in).
-    let on_line = !m.fixed || in_aim_cone(m, &basis, sub(aim, pivot), d);
+    // One whose shots cross ahead, once a barrel's own line meets it, as near.
+    let crossing = m.crossing.map(|c| {
+        let mut gun = m.spec.gun();
+        gun.range_m += if capital { rows.radii[j] } else { 0.0 };
+        let range_m = ck::crossing_range(m, &c, world, r, j);
+        (c, range_m, ck::crossing_open(m, &c, owner, world, r, j, &gun, range_m))
+    });
+    let on_line = match &crossing {
+        Some((_, _, (meets, _))) => *meets,
+        None => !m.fixed || in_aim_cone(m, &basis, sub(aim, pivot), d),
+    };
     let from = ck::line_from(m, pivot, normalized(xform(&basis, m.axis)));
-    if !m.spec.launcher && in_reach && on_line && ck::own_hull_blocks(world, owner, from, aim) {
+    let own_hull = || match &crossing {
+        Some((_, _, (_, blocked))) => *blocked,
+        None => ck::own_hull_blocks(world, owner, m.body, from, aim),
+    };
+    if !m.spec.launcher && in_reach && on_line && own_hull() {
         tally.blocked += 1;
         m.target = 0;
         return;
@@ -264,14 +282,24 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
             side: normalized(xform(&basis, cross(m.axis, m.zero))),
         };
         let gun = m.spec.gun();
-        let laid = tk::aim(&frame, rows.velocities[r], m.azimuth, m.elevation, m.min_elevation, &gun, aim, ck::target_velocity(world, j), LAY_S);
+        let laid = match m.arc {
+            Some(arc) => {
+                let (azimuth, elevation, floor) = (m.azimuth, m.elevation, m.min_elevation);
+                let (turn, lift) = (gun.traverse_rad_s * LAY_S, gun.elevation_rad_s * LAY_S);
+                tk::aim_by(&frame, rows.velocities[r], &gun, aim, ck::target_velocity(world, j), |want_az, want_el| {
+                    let (az, el) = arc.lay(azimuth, elevation, want_az, want_el, floor, turn, lift);
+                    (az, el, true)
+                })
+            }
+            None => tk::aim(&frame, rows.velocities[r], m.azimuth, m.elevation, m.min_elevation, &gun, aim, ck::target_velocity(world, j), LAY_S),
+        };
         m.azimuth = laid.azimuth;
         m.elevation = laid.elevation;
     }
     // The shots its cycle gives since the last roll: none it was already owed before, so a long wait fires no burst.
     let mut t = if m.ready_at.is_finite() { m.ready_at.max(from_s) } else { from_s };
     let mut n: u32 = 0;
-    while t <= now_s + 1e-9 && n < MOST_SHOTS {
+    while t <= now_s + 1e-9 && n < MOST_SHOTS && !owner.holds_fire(m) {
         n += 1;
         let next = tk::next_ready(
             m.spec.cycle_s,
@@ -323,7 +351,8 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
     } else {
         rows.radii[j]
     };
-    let gate = 0.5 * allowance;
+    // A crossing gun fires only down a line that meets the target: nothing of its aim is left to chance.
+    let gate = if crossing.is_some() { 0.0 } else { 0.5 * allowance };
     let sigma = (dodge * dodge + gate * gate).sqrt();
     let cone = d * m.spec.spread_rad.max(0.0);
     let target_ix = rows.faction_ix[j];
@@ -338,6 +367,16 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
         for b in 0..barrels {
             far.tally.bolts += 1;
             let lane = m.id.wrapping_mul(8).wrapping_add(i64::from(b));
+            let (from, aim) = match &crossing {
+                // The bolt's way against the target's motion, so it is met where the target stands now.
+                Some((c, range_m, _)) => {
+                    let (start, way) = m.crossing_line(c, &basis, origin, Some(*range_m), b);
+                    let bolt = add(rows.velocities[r], scale(way, m.spec.speed_mps as f32));
+                    let relative = normalized(sub(bolt, ck::target_velocity(world, j)));
+                    (start, add(start, scale(relative, d as f32)))
+                }
+                None => (from, aim),
+            };
             let Some((point, local, volume, hit)) = line_hit(rows, j, &pieces, from, aim, cone, sigma, clock, lane, i64::from(k)) else {
                 continue;
             };

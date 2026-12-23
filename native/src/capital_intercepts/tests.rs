@@ -139,7 +139,7 @@ impl Sim {
             rows,
             bolts: Bolts::default(),
             mounts: vec![battery],
-            owners: vec![Owner { body: OURS, bodies: vec![OURS], order: 0, order_aim: None }],
+            owners: vec![Owner { body: OURS, bodies: vec![OURS], ..Owner::default() }],
             owner_of: vec![0],
             missiles: Vec::new(),
             guards: Guards::default(),
@@ -194,6 +194,9 @@ impl Sim {
             &mut self.mounts, &self.owners, &self.owner_of, &world, &view, &self.bolts, &self.missiles, self.now_s, DT,
             self.tick, &mut fired,
         );
+        for m in self.mounts.iter_mut() {
+            arcs::idle(m, DT); // the guns' own step turns a battery that has an arc
+        }
         for p in &fired {
             let spec = self.mounts[p.mount as usize].spec;
             let faction = self.rows.faction_ix[0];
@@ -259,6 +262,35 @@ fn a_battery_fires_four_pulses_a_second_from_its_barrels_in_turn() {
 }
 
 #[test]
+fn a_turning_pair_keeps_firing_at_fast_shots_that_pass_close_below_it() {
+    // A pair high over the hull's starboard side, 10 degrees of dip, and a stream of bolts from the side to the ship's middle.
+    let mut sim = Sim::new(battery_spec(0.5, 2, 0.0));
+    let floor = -10f64.to_radians();
+    let mut pair = Mount::new(OURS, 7, v(75.0, 74.0, 0.0), v(0.0, 1.0, 0.0), v(1.0, 0.0, 0.0), 100f64.to_radians(), false, 3.0, battery_spec(0.5, 2, 0.0));
+    pair.battery = ik::Battery::with(v(0.0, 0.0, 12.9), &[v(-10.0, 0.0, -109.5), v(10.0, 0.0, -109.5)], 1.0);
+    pair.arc = Some(arcs::Arc::new(90f64.to_radians(), 45f64.to_radians(), 0.0));
+    sim.mounts = vec![pair];
+    let mut met = 0;
+    for tick in 0..300 {
+        if tick % 6 == 0 {
+            sim.shoot(FIGHTER, ik::KIND_BOLT, v(900.0, 300.0, 0.0), v(-1138.4, -379.5, 0.0), 1);
+        }
+        let before = sim.pulses.len();
+        sim.tick();
+        met += sim.mets.len();
+        let m = &sim.mounts[0];
+        assert!(m.elevation >= floor - 1e-9, "not under its floor: {}", m.elevation.to_degrees());
+        for p in &sim.pulses[before..] {
+            let f = tk::frame(&Basis::IDENTITY, Vector3::ZERO, m.local_at, m.axis, m.zero);
+            let drawn = ik::muzzle_point(&f, m.azimuth, m.elevation, m.battery.trunnion, m.battery.muzzles[p.barrel as usize]);
+            assert!(dist_sq(drawn, p.start) < 0.01, "drawn at {drawn}, fired from {}", p.start);
+        }
+    }
+    assert!(sim.pulses.len() >= 8, "about two pulses a second once the first are in reach: {} in 5 s", sim.pulses.len());
+    assert!(met * 3 >= sim.pulses.len() * 2, "and most meet: {met} of {}", sim.pulses.len());
+}
+
+#[test]
 fn a_led_pulse_meets_its_bolt_and_a_wide_spread_misses_and_tries_again() {
     let mut sim = Sim::new(battery_spec(0.25, 4, 0.0));
     let id = bolt_at_our_deck(&mut sim, 0.0, 1);
@@ -284,7 +316,7 @@ fn toughness_takes_that_many_pulses() {
     assert_eq!(sim.guards.tally.down[usize::from(SHOT_HEAVY)], 1);
     let mut torpedo = Sim::new(battery_spec(0.25, 4, 0.0));
     let t = torpedo.shoot(ENEMY, ik::KIND_MISSILE, v(0.0, 1450.0, 0.0), v(0.0, -400.0, 0.0), 3);
-    torpedo.missiles.push(Missile { bolt: t, target: OURS, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_TORPEDO });
+    torpedo.missiles.push(Missile { bolt: t, target: OURS, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_TORPEDO, leaving: None });
     torpedo.run(300);
     assert!(torpedo.spent(t));
     assert_eq!(torpedo.guards.tally.met, 3, "three for a torpedo");
@@ -317,7 +349,7 @@ fn missiles_first_then_its_own_hull_before_a_friends() {
     let at_friend = sim.shoot(FIGHTER, ik::KIND_BOLT, v(500.0, 600.0, 0.0), v(0.0, -1000.0, 0.0), 1);
     let at_us = sim.shoot(FIGHTER, ik::KIND_BOLT, v(0.0, 1200.0, 0.0), v(0.0, -1000.0, 0.0), 1);
     let missile = sim.shoot(FIGHTER, ik::KIND_MISSILE, v(450.0, 1400.0, 0.0), v(0.0, -300.0, 0.0), 1);
-    sim.missiles.push(Missile { bolt: missile, target: FRIEND, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE });
+    sim.missiles.push(Missile { bolt: missile, target: FRIEND, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None });
     sim.run(40);
     let order: Vec<i64> = sim.pulses.iter().map(|p| p.target).collect();
     assert_eq!(order[..3], [missile, at_us, at_friend], "the missile, then our hull, then the friend's");
@@ -359,8 +391,8 @@ fn a_guided_missile_is_judged_by_its_target_not_its_straight_path() {
     // Flying past us now, guided at the friend: taken. Flying straight at our deck, guided at the hostile hull: left.
     let at_friend = sim.shoot(FIGHTER, ik::KIND_MISSILE, v(-300.0, 600.0, 0.0), v(0.0, 0.0, -300.0), 1);
     let elsewhere = sim.shoot(WINGMAN, ik::KIND_MISSILE, v(30.0, 900.0, 0.0), v(0.0, -300.0, 0.0), 1);
-    sim.missiles.push(Missile { bolt: at_friend, target: FRIEND, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE });
-    sim.missiles.push(Missile { bolt: elsewhere, target: ENEMY, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE });
+    sim.missiles.push(Missile { bolt: at_friend, target: FRIEND, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None });
+    sim.missiles.push(Missile { bolt: elsewhere, target: ENEMY, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None });
     sim.run(20);
     assert!(sim.pulses_at(at_friend) >= 1);
     assert_eq!(sim.pulses_at(elsewhere), 0);

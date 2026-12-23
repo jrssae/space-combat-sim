@@ -1,5 +1,5 @@
 {
- "_doc": "Docking at a ship (M10-T53, Q84): a small craft with a docking port of its own (docking_ports in its hardpoints.json: the crew shuttle's stern hatch) mates with a collar of a capital hull (docking_ports in the hull's hardpoints.json), flown by M8-T06's docking autopilot (ShipDock, ShipDockRules). `defaults` hold for every hull, a hull's own entry under `hulls` overrides them. Lengths in metres, speeds in m/s, times in seconds; boxes in the hull's body frame (-z forward). join_out_m: the lane begins this far out of the collar on its axis; join_m, join_max_mps: a craft this near that point and this slow turns onto the lane; nose_tol_deg: it moves down the lane only once its nose (away from the collar: it backs in) and roll are within this; lane_mps, final_mps, final_m: its speed down the lane and over the last metres; gap_m: the space left between the two locks when mated; capture_m, capture_mps: within this of the mated place and this slow it is taken and held; release_m: an undocking craft is let go this far out; approach_mps, via_mps, clear_m, via_m: the way round the hull's keep_out boxes, as the station's; brake_share: the share of its mains the approach plans its braking with (a heavy shuttle turns slowly before it brakes, and the lane's start lies between it and the hull); hold_max_mps: no docking while the hull moves faster than this against the place's rest (Q84: it holds station); range_m: how near the player must be for HOLD X: DOCK; timeout_s: a craft not mated by then gives up. accepts: who may dock, `any` (every craft, whatever its side) or `allied` (only craft of the ship's own side or of a side friendly to it; its nav points are hidden from a player it refuses).",
+ "_doc": "Docking at a ship (M10-T53, Q84): a small craft with a docking port of its own (docking_ports in its hardpoints.json: the crew shuttle's stern hatch) mates with a collar of a capital hull (docking_ports in the hull's hardpoints.json), flown by M8-T06's docking autopilot (ShipDock, ShipDockRules). `defaults` hold for every hull, a hull's own entry under `hulls` overrides them. Lengths in metres, speeds in m/s, times in seconds; boxes in the hull's body frame (-z forward). join_out_m: the lane begins this far out of the collar on its axis; join_m, join_max_mps: a craft this near that point and this slow turns onto the lane; nose_tol_deg: it moves down the lane only once its nose (away from the collar: it backs in) and roll are within this; lane_mps, final_mps, final_m: its speed down the lane and over the last metres; gap_m: the space left between the two locks when mated; capture_m, capture_mps: within this of the mated place and this slow it is taken and held; release_m: an undocking craft is let go this far out; bay_release_m: the same for a craft leaving a berth (clear of the bay, the collars and craft mated on them); approach_mps, via_mps, clear_m, via_m: the way round the hull's keep_out boxes, as the station's; brake_share: the share of its mains the approach plans its braking with (a heavy shuttle turns slowly before it brakes, and the lane's start lies between it and the hull); hold_max_mps: no docking while the hull moves faster than this against the place's rest (Q84: it holds station); range_m: how near the player must be for HOLD X: DOCK; timeout_s: a craft not mated by then gives up. accepts: who may dock, `any` (every craft, whatever its side), `not_hostile` (every craft but one of a side hostile to the ship's) or `allied` (only craft of the ship's own side or of a side friendly to it); its nav points are hidden from a player it refuses.",
  "defaults": {
   "join_out_m": 220.0,
   "join_m": 12.0,
@@ -12,6 +12,7 @@
   "capture_m": 0.6,
   "capture_mps": 2.5,
   "release_m": 90.0,
+  "bay_release_m": 190.0,
   "approach_mps": 80.0,
   "brake_share": 0.5,
   "via_mps": 40.0,
@@ -27,6 +28,17 @@
   "raider_strike_carrier": {
    "_doc": "Its bay takes craft of the carrier's own side and of sides friendly to it, and nobody else: no neutral, no hostile, the player included (Q162).",
    "accepts": "allied"
+  },
+  "centauri_primus": {
+   "_doc": "Its two berths lie between the prongs, whose tips stand 500 m ahead of the bay's mouth: a craft joins its lane and is let go ahead of them. The prongs with the gap between, the body with its wings and turrets, and the stern with its fins.",
+   "join_out_m": 740.0,
+   "bay_release_m": 740.0,
+   "accepts": "not_hostile",
+   "keep_out": [
+    {"name": "prongs", "min": [-142, -30, -841], "max": [142, 30, -444]},
+    {"name": "body", "min": [-468, -110, -444], "max": [468, 110, 419]},
+    {"name": "stern", "min": [-210, -150, 34], "max": [210, 150, 830]}
+   ]
   },
   "ea_asimov": {
    "_doc": "The sphere with its collar's teeth and the engine frame as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it).",

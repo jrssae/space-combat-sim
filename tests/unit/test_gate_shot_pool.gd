@@ -211,3 +211,17 @@ func test_the_holds_wingman_takes_stay_zoomed_out() -> void:
 			assert_lte(share, GateShotPool.HOLD_WINGMAN_SHARE, "%s at %.1f s: the hull spans %.1f%% of the picture" % [id,
 					float(key["t"]), share * 100.0])
 	assert_eq(checked, 6, "three wingman takes of two keys each")
+
+
+# On a capital the takes that ride with the player's ship stand off in proportion; the gate's own takes stay where they are.
+func test_a_capitals_takes_stand_farther_off() -> void:
+	var plain: Array = pool.keys(GateShotPool.APPROACH, "trail_wide", "gate:G")
+	pool.player_scale = 10.0
+	var scaled: Array = pool.keys(GateShotPool.APPROACH, "trail_wide", "gate:G")
+	for k: int in plain.size():
+		for i: int in 3:
+			assert_almost_eq(float(scaled[k]["position"]["offset"][i]), 10.0 * float(plain[k]["position"]["offset"][i]), 0.001)
+	for slot: StringName in [GateShotPool.APPROACH, GateShotPool.MOUTH, GateShotPool.ARRIVAL_OPEN, GateShotPool.ARRIVAL_OUT]:
+		for id: String in pool.ids(slot):
+			for key: Dictionary in pool.keys(slot, id, "gate:G"):
+				assert_true(key.has("position"), "%s keeps its keys" % id)

@@ -46,6 +46,7 @@ func _register() -> void:
 				"doc": "Fighters their carrier left without (not able to follow it through within the window), so far"},
 		&"followed": {"get": func() -> int: return jumps.maneuvers.fighters_followed,
 				"doc": "Fighters not aboard that followed their carrier through its way out, so far"},
+		&"leaving": {"get": _leaving_text, "doc": "The newest carrier leaving a fight: how many of its fighters are close enough, how long it has to live"},
 		&"bay_door": {"get": func() -> float: return _door_amount(),
 				"doc": "How far the newest carrier's bay door is open, 0 shut to 1 open (open while craft launch or come home)"},
 		&"hull": {"get": func() -> float: return jumps.runs()[-1].carrier.damageable.hull.fraction() if not jumps.runs().is_empty() else 0.0,
@@ -58,6 +59,11 @@ func _register() -> void:
 
 func _drive_left_s() -> float:
 	return JumpCapability.recharge_left_s(jumps.runs()[-1].carrier, SimClock.now()) if not jumps.runs().is_empty() else 0.0
+
+
+func _leaving_text() -> String:
+	var leave: CarrierLeave = jumps.runs()[-1].leave if not jumps.runs().is_empty() else null
+	return leave.describe() if leave != null else ""
 
 
 func _door_amount() -> float:

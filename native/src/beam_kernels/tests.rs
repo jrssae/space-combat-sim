@@ -120,8 +120,7 @@ impl Run {
             owners: vec![Owner {
                 body: 1,
                 bodies: vec![1],
-                order: 0,
-                order_aim: None,
+                ..Owner::default()
             }],
             owner_of: vec![0],
             hostile: table(),
@@ -431,4 +430,143 @@ fn a_disabled_capital_comes_after_every_live_hull_and_gives_way_to_one() {
     held.rows = rows_of(&bodies, None);
     held.steps(600); // past its charge and 8 s cycle, ready again
     assert_eq!(held.beams[0].target, 3, "a live hull in reach takes its place");
+}
+
+// A pair of beams locked ahead 80 m either side of the middle line, crossing no nearer than 500 m.
+fn crossing_pair(target: Vector3, spec: BeamSpec) -> Run {
+    let mut run = Run::new(rows_of(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, target, 10.0, 0, 1, LIVE)], None), spec);
+    run.beams = [80.0, -80.0]
+        .iter()
+        .map(|&x| {
+            let mut b = Beam::new(1, v(x, 5.0, -10.0), v(0.0, 0.0, -1.0), 25f64.to_radians(), spec);
+            b.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO });
+            b
+        })
+        .collect();
+    run.owner_of = vec![0; 2];
+    run
+}
+
+#[test]
+fn locked_beams_cross_at_the_targets_range_and_follow_it_every_tick() {
+    let mut run = crossing_pair(v(0.0, 5.0, -4000.0), sustained());
+    let mut on = 0;
+    for _ in 0..200 {
+        let (hits, draws) = run.steps(1);
+        on += hits.len();
+        for d in draws.iter().filter(|d| d.phase == FIRING) {
+            assert!(d.hit, "both lines on the target each tick");
+        }
+        run.rows.positions[1].z += 10.0; // closing at 600 m/s
+    }
+    assert!(on >= 240, "two beams on for their time: {on}");
+}
+
+#[test]
+fn a_locked_beam_with_no_target_is_parallel_and_waits_for_its_line() {
+    // Off the bow by more than its size: held, charged at most, never fired; then the helm brings it on.
+    let mut run = crossing_pair(v(300.0, 5.0, -3000.0), pulsed());
+    assert!(run.steps(120).0.is_empty());
+    assert_eq!(run.beams[0].target, 2);
+    run.rows.positions[1] = v(0.0, 5.0, -3000.0);
+    assert_eq!(run.steps(60).0.len(), 2);
+    run.rows.positions[1] = v(0.0, 5.0, 3000.0);
+    run.steps(1);
+    assert_eq!((run.beams[0].target, run.beams[0].aim), (0, v(0.0, 0.0, -1.0)));
+}
+
+#[test]
+fn a_locked_beam_stays_at_the_nearest_crossing_for_a_nearer_target() {
+    let mut run = crossing_pair(v(0.0, 5.0, -300.0), pulsed());
+    assert!(run.steps(120).0.is_empty(), "the lines pass either side of it");
+    assert_eq!(run.beams[0].aim, cross_k::direction(run.beams[0].local_at, Some(500.0)));
+}
+
+#[test]
+fn beams_on_the_trigger_fire_while_it_is_held_and_parallel_with_no_target() {
+    let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
+    let pull = |run: &mut Run, held: bool, target: i64| {
+        for b in &mut run.beams {
+            b.trigger = Some(OnTrigger { mode: 2, held, target });
+        }
+    };
+    pull(&mut run, false, 2);
+    assert!(run.steps(120).1.is_empty(), "an enemy on the line is the pilot's business");
+    pull(&mut run, true, 2);
+    assert_eq!(run.steps(120).0.len(), 2, "both cross on the selected target");
+    let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
+    pull(&mut run, true, 0);
+    let (hits, draws) = run.steps(120);
+    assert!(hits.is_empty(), "the lines pass either side");
+    assert_eq!(draws.iter().filter(|d| d.phase == COOLING).count(), 2, "but they fire");
+    assert!(run.beams.iter().all(|b| b.aim == v(0.0, 0.0, -1.0)));
+}
+
+#[test]
+fn letting_go_while_a_beam_charges_stops_it() {
+    let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
+    for b in &mut run.beams {
+        b.trigger = Some(OnTrigger { mode: 2, held: true, target: 0 });
+    }
+    run.steps(1);
+    assert_eq!(run.beams[0].phase, CHARGING);
+    for b in &mut run.beams {
+        b.trigger = Some(OnTrigger { mode: 2, held: false, target: 0 });
+    }
+    run.steps(1);
+    assert_eq!(run.beams[0].phase, READY);
+}
+
+#[test]
+fn a_beam_on_the_trigger_with_an_arc_turns_on_the_selected_target_inside_it_only() {
+    for (at, turns) in [(v(1000.0, 0.0, -3000.0), true), (v(3000.0, 0.0, -1000.0), false)] {
+        let mut run = Run::new(rows_of(&[SHOOTER, (2, at, 50.0, 0, 1, LIVE)], None), pulsed());
+        run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2 });
+        run.steps(300);
+        assert_eq!(run.beams[0].aim != v(0.0, 0.0, -1.0), turns, "{at:?}");
+    }
+}
+
+#[test]
+fn a_cease_fire_stops_a_beam_at_once_and_its_emitter_keeps_tracking() {
+    let rows = rows_of(&[SHOOTER, (2, v(0.0, 0.0, -2000.0), 200.0, 1, 1, LIVE)], None);
+    let mut run = Run::new(rows, sustained());
+    assert!(!run.steps(90).0.is_empty(), "on");
+    run.owners[0].fire.cease = true;
+    let (hits, draws) = run.steps(1);
+    assert!(hits.is_empty() && draws.is_empty(), "off on the next tick");
+    assert_eq!(run.beams[0].phase, COOLING);
+    run.rows.positions[1] = v(1000.0, 0.0, -2000.0);
+    let (hits, draws) = run.steps(60 * 20);
+    assert!(hits.is_empty() && draws.is_empty(), "nothing, charged or not");
+    assert_eq!((run.beams[0].phase, run.beams[0].target), (READY, 2));
+    assert!(run.beams[0].aim.x > 0.4, "it has followed its target: {:?}", run.beams[0].aim);
+    run.owners[0].fire.cease = false;
+    assert!(!run.steps(70).0.is_empty(), "free again, it charges and fires at once");
+}
+
+#[test]
+fn a_cease_fire_ends_a_charge_and_leaves_the_trigger_alone() {
+    let mut run = Run::new(rows_of(&[SHOOTER, (2, v(0.0, 0.0, -2000.0), 200.0, 1, 1, LIVE)], None), pulsed());
+    run.steps(10);
+    assert_eq!(run.beams[0].phase, CHARGING);
+    run.owners[0].fire.cease = true;
+    run.steps(1);
+    assert_eq!(run.beams[0].phase, READY);
+    run.beams[0].trigger = Some(OnTrigger { mode: 2, held: true, target: 2 });
+    assert_eq!(run.steps(60).0.len(), 1);
+}
+
+#[test]
+fn a_ready_beam_leaves_its_target_for_the_one_its_pilot_selected() {
+    let bodies = [SHOOTER, (2, v(-300.0, 0.0, -3000.0), 100.0, 1, 1, LIVE), (3, v(300.0, 0.0, -3000.0), 100.0, 1, 1, LIVE)];
+    for (pilots, held) in [(false, 2), (true, 3)] {
+        let mut run = Run::new(rows_of(&bodies, None), pulsed());
+        run.steps(1);
+        assert_eq!(run.beams[0].target, 2);
+        run.owners[0].order = 3;
+        run.owners[0].fire.on_target = pilots;
+        run.steps(60 * 9);
+        assert_eq!(run.beams[0].target, held, "only its pilot's order takes it off a target that still bears");
+    }
 }

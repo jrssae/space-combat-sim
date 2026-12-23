@@ -143,8 +143,8 @@ func cancel_ship(craft_name: String) -> String:
 
 
 ## Brings a pooled craft of `type` into play off one of `dock`'s places and sends it in (the console's `send`; a test's
-## visitor): `port` -1 for a free collar, or its berth when it has no lock. At a dock that takes its own side only the craft
-## flies for the ship's side. Returns the craft, or null with `why[0]` saying why not.
+## visitor): `port` -1 for a free collar, or its berth when it has no lock. At a dock that would refuse its side the craft
+## flies for the ship's. Returns the craft, or null with `why[0]` saying why not.
 func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, why: Array[String] = []) -> Combatant:
 	var pool: ShipPool = ShipPool.for_tree(get_tree())
 	var world: WorldFrame = WorldFrame.of(dock.ship)
@@ -177,7 +177,7 @@ func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, wh
 		why.append("the pool gave no %s" % type)
 		return null
 	if not dock.accepts(combatant.faction):
-		HangarCraft.give_faction(combatant, dock.ship.faction)  # a craft sent to a dock that takes its own side only flies for it
+		HangarCraft.give_faction(combatant, dock.ship.faction)  # a craft sent to a dock that would refuse its side flies for the ship's
 	var refused: String = dock.start(combatant.ship, index)
 	if not refused.is_empty():
 		pool.release(combatant)

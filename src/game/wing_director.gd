@@ -279,7 +279,7 @@ func squadron_lead(squadron_name: String) -> Combatant:
 ## The wing the player leads, else the first wing, else null; null while the player flies alone (Q120).
 func player_wing() -> Wing:
 	for wing: Wing in wings:
-		if wing.leader != null and wing.leader.is_player:
+		if wing.leader != null and wing.leader.is_player and not wing.of_carrier:
 			return wing
 	return wings[0] if not wings.is_empty() and not player_flies_alone else null
 

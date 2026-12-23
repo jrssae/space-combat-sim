@@ -38,7 +38,7 @@ from ..parts import mass_centroid, total_mass
 from ..styles.capital import CapitalStyle
 from . import civilian as cv
 from . import collision as col
-from . import far_mesh, glyphs, hull_decals
+from . import crossing, far_mesh, glyphs, hull_decals
 from .budgets import LOW_SHRINK, low_set_mb, texture_mb
 from .context import AssetOutputs, BuildContext
 from .image import write_png
@@ -200,7 +200,7 @@ def problems(spec: CapitalSpec) -> list[str]:
             out.append(f"piece {p.name!r}: a piece beside the hull is a rotating one and needs a spin")
         if p.name == HULL_PIECE and p.spin_rad_s != 0.0:
             out.append("the hull piece does not spin")
-    return out
+    return out + crossing.not_crossing(spec.asset_id, hardpoint_lists(modules, np.zeros(3))["weapons"])
 
 
 def dressed(spec: CapitalSpec, seed: int) -> list[cp.Module]:
@@ -348,6 +348,15 @@ def _hall_space(halls: Sequence[bays.Hall], frame: np.ndarray) -> Callable[[np.n
     return lambda points: bays.inside_halls(halls, points + frame)
 
 
+def _set_crossings(weapons: list[dict[str, Any]], pieces: Sequence[_Piece], offset: np.ndarray) -> None:
+    """The nearest safe crossing of the guns and beams locked ahead, swept against the drawn hull and its rotating pieces."""
+    if not any(w.get(crossing.OPT_IN) for w in weapons):
+        return
+    drawn = [(p.spec, (p.hull.mesh.vertices + (p.frame - offset))[p.hull.mesh.faces], p.frame - offset) for p in pieces]
+    hull = np.concatenate([tris for spec, tris, _ in drawn if spec.name == HULL_PIECE])
+    crossing.fill(weapons, hull, [(tris, pivot, spec.axis) for spec, tris, pivot in drawn if spec.name != HULL_PIECE])
+
+
 def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     """Generate the capital hull into ``ctx.out_dir``. Options: ``spacing`` (m, the surface samples'), ``atlas_px`` (every
     piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes)."""
@@ -429,6 +438,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     collision["coverage"] = cover.to_json()
 
     lists = hardpoint_lists(modules, offset)
+    _set_crossings(lists["weapons"], pieces, offset)
     parts = [m.part for m in modules]
     com = np.array([0.0, 0.0, float(mass_centroid(parts)[2])])
     bridge = cv.r(np.asarray(spec.bridge.position, dtype=float) - offset)

@@ -9,6 +9,8 @@ extends Node
 ## A ship joins in its `_ready` and leaves when it exits the tree; a parked one (the tier, the pool) is skipped. Each ship's
 ## type is registered once with its flight spec (`CapitalPropulsion.flight_spec`); a ship whose spec changes joins again.
 ##
+## The capital the player flies (`CapitalShip.pilot`) takes its row's command, assist and speed reference from the pilot's seat.
+##
 ## Disabled hulks (M10-T10, D12.7, Q19): each tick a disabled ship's wind-down moves on before its command, and its assist goes
 ## with its control. The hulks are listed oldest first (`hulks`); there is no cap on them.
 ##
@@ -142,6 +144,8 @@ func _physics_process(delta: float) -> void:
 		if ship.needs_hulk_command():
 			var shaped: FlightCommand = ship.hulk_command(_unpack(scalars, vectors, flags, row))
 			FlightBatch.pack_command(shaped, Vector3.ZERO, ship.flight_assist(), true, scalars, vectors, flags, row)
+		elif ship.pilot != null:
+			_take_pilot(ship, delta, scalars, vectors, flags, row)
 	_commands = [scalars, vectors, flags]
 	if bool(_step.step_core(sim.core, slots, bodies, scalars, vectors, flags, delta)):
 		out_vectors = _step.out_vectors()
@@ -150,6 +154,25 @@ func _physics_process(delta: float) -> void:
 	else:
 		flown.clear()
 	last_us = Time.get_ticks_usec() - started
+
+
+# The player flies this one: the pilot's command in its row, with the pilot's assist and speed reference.
+func _take_pilot(ship: CapitalShip, delta: float, scalars: PackedFloat64Array, vectors: PackedVector3Array,
+		flags: PackedByteArray, row: int) -> void:
+	var command: FlightCommand = ship.pilot.flight_command_now(delta)
+	var frame: Array = ship.pilot.flight_frame()
+	FlightBatch.pack_command(command, Vector3.ZERO, bool(frame[0]), true, scalars, vectors, flags, row)
+	ship.cruise_velocity = ship.linear_velocity
+	if bool(frame[1]):
+		_step.set_rest(ship.flight_slot, frame[2], frame[3])
+	else:
+		_step.clear_rest(ship.flight_slot)
+
+
+## Clears `ship`'s smoothed assist state (its assist was switched, or it was placed somewhere).
+func reset_assist(ship: CapitalShip) -> void:
+	if _step != null and ship.flight_slot >= 0:
+		_step.reset_assist(ship.flight_slot)
 
 
 # A ship was disabled: it joins the hulks, and the ones that are no longer hulks (destroyed, whole again) leave.
