@@ -26,6 +26,26 @@ pub const SHOT_TORPEDO: u8 = 3;
 /// How often the records of shots seen and struck are pruned of shots gone, ticks.
 const PRUNE_EVERY: i64 = 60;
 
+/// The angles at which the next barrel of a battery on an arc would fire at the shot in row `p`, `wait_s` from now, whatever its
+/// arc allows; none for a shot it cannot lead, or would meet short of its muzzles.
+fn barrels_at(b: &ik::BatteryAt<'_>, bolts: &Bolts, p: usize, delta: f64, wait_s: f64) -> Option<(f64, f64)> {
+    let pivot = add(b.frame.pivot, scale(b.velocity, wait_s as f32));
+    let ahead = add(bolts.positions[p], scale(bolts.velocities[p], (delta + wait_s) as f32));
+    let lead = solve(pivot, b.velocity, ahead, bolts.velocities[p], b.gun.muzzle_speed, b.gun.lifetime_s);
+    if !lead.ok || lead.t * b.gun.muzzle_speed <= f64::from(length(add(b.battery.trunnion, b.battery.muzzles[b.battery.next]))) {
+        return None;
+    }
+    let mut battery = *b.battery;
+    let then = ik::BatteryAt {
+        frame: tk::Frame { pivot, ..b.frame },
+        min_elevation: -std::f64::consts::FRAC_PI_2,
+        battery: &mut battery,
+        ..*b
+    };
+    let shot = ik::next_shot(&then, bolts, p, delta + wait_s);
+    Some((shot.azimuth, shot.elevation))
+}
+
 /// A pulse a battery fired this tick, for the shell to add as a bolt row: the mount (index and id), where it leaves and how
 /// fast, its barrel, the shot it was fired at and when its lead says they meet.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -298,19 +318,6 @@ impl Guards {
             }
             let gun = m.spec.gun();
             let velocity = rows.velocities[r];
-            // The angles that lead shot `p` from the pivot.
-            let (pivot, axes) = (frame.pivot, tk::Frame { ..frame });
-            let lead_pose = |p: usize| {
-                let ahead = add(bolts.positions[p], scale(bolts.velocities[p], delta as f32));
-                let lead = solve(pivot, velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s);
-                lead.ok.then(|| tk::angles_of(&axes, lead.aim_dir))
-            };
-            if let Some(arc) = m.arc {
-                let floor = m.min_elevation;
-                self.incoming.retain(|c| {
-                    lead_pose(c.bolt as usize).is_some_and(|(azimuth, elevation)| arc.reaches(azimuth, elevation, floor, arcs::LAID_RAD))
-                });
-            }
             let body = m.body;
             let mut at = ik::BatteryAt {
                 frame,
@@ -322,6 +329,11 @@ impl Guards {
                 velocity,
                 lane: m.id.wrapping_mul(1 << 20).wrapping_add(m.shots),
             };
+            if let Some(arc) = m.arc {
+                self.incoming.retain(|c| {
+                    barrels_at(&at, bolts, c.bolt as usize, delta, 0.0).is_some_and(|(azimuth, elevation)| arc.reaches(azimuth, elevation, at.min_elevation, arcs::LAID_RAD))
+                });
+            }
             let picked = ik::pick_battery(
                 &at,
                 bolts,
@@ -337,8 +349,9 @@ impl Guards {
                 continue;
             };
             if let Some(arc) = m.arc.as_mut() {
-                arc.want = lead_pose(p);
-                let laid = arc.want.is_some_and(|w| arcs::between(w, (at.azimuth, at.elevation)) <= arcs::LAID_RAD);
+                // It turns to where the lead will be next tick, when it is there: a close, fast shot would stay ahead of it else.
+                arc.want = barrels_at(&at, bolts, p, delta, delta);
+                let laid = barrels_at(&at, bolts, p, delta, 0.0).is_some_and(|w| arcs::between(w, (at.azimuth, at.elevation)) <= arcs::LAID_RAD);
                 if !(ready && laid) {
                     continue;
                 }
@@ -350,6 +363,9 @@ impl Guards {
             if m.arc.is_none_or(|arc| arc.allows(f.azimuth, f.elevation, m.min_elevation)) {
                 m.azimuth = f.azimuth;
                 m.elevation = f.elevation;
+            }
+            if let Some(arc) = m.arc.as_mut() {
+                arc.want = Some((f.azimuth, f.elevation)); // it is drawn as it fired this tick
             }
             self.tally.pulses += 1;
             out.push(PulseShot {

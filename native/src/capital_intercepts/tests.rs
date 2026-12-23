@@ -194,6 +194,9 @@ impl Sim {
             &mut self.mounts, &self.owners, &self.owner_of, &world, &view, &self.bolts, &self.missiles, self.now_s, DT,
             self.tick, &mut fired,
         );
+        for m in self.mounts.iter_mut() {
+            arcs::idle(m, DT); // the guns' own step turns a battery that has an arc
+        }
         for p in &fired {
             let spec = self.mounts[p.mount as usize].spec;
             let faction = self.rows.faction_ix[0];
@@ -256,6 +259,35 @@ fn a_battery_fires_four_pulses_a_second_from_its_barrels_in_turn() {
     }
     pod.run(60);
     assert_eq!(pod.pulses.len(), 2);
+}
+
+#[test]
+fn a_turning_pair_keeps_firing_at_fast_shots_that_pass_close_below_it() {
+    // A pair high over the hull's starboard side, 10 degrees of dip, and a stream of bolts from the side to the ship's middle.
+    let mut sim = Sim::new(battery_spec(0.5, 2, 0.0));
+    let floor = -10f64.to_radians();
+    let mut pair = Mount::new(OURS, 7, v(75.0, 74.0, 0.0), v(0.0, 1.0, 0.0), v(1.0, 0.0, 0.0), 100f64.to_radians(), false, 3.0, battery_spec(0.5, 2, 0.0));
+    pair.battery = ik::Battery::with(v(0.0, 0.0, 12.9), &[v(-10.0, 0.0, -109.5), v(10.0, 0.0, -109.5)], 1.0);
+    pair.arc = Some(arcs::Arc::new(90f64.to_radians(), 45f64.to_radians(), 0.0));
+    sim.mounts = vec![pair];
+    let mut met = 0;
+    for tick in 0..300 {
+        if tick % 6 == 0 {
+            sim.shoot(FIGHTER, ik::KIND_BOLT, v(900.0, 300.0, 0.0), v(-1138.4, -379.5, 0.0), 1);
+        }
+        let before = sim.pulses.len();
+        sim.tick();
+        met += sim.mets.len();
+        let m = &sim.mounts[0];
+        assert!(m.elevation >= floor - 1e-9, "not under its floor: {}", m.elevation.to_degrees());
+        for p in &sim.pulses[before..] {
+            let f = tk::frame(&Basis::IDENTITY, Vector3::ZERO, m.local_at, m.axis, m.zero);
+            let drawn = ik::muzzle_point(&f, m.azimuth, m.elevation, m.battery.trunnion, m.battery.muzzles[p.barrel as usize]);
+            assert!(dist_sq(drawn, p.start) < 0.01, "drawn at {drawn}, fired from {}", p.start);
+        }
+    }
+    assert!(sim.pulses.len() >= 8, "about two pulses a second once the first are in reach: {} in 5 s", sim.pulses.len());
+    assert!(met * 3 >= sim.pulses.len() * 2, "and most meet: {met} of {}", sim.pulses.len());
 }
 
 #[test]
