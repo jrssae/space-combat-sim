@@ -259,6 +259,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
 | [T172](m10/T172.md) | A | The Avioki and the Hyperion turn like the Nova: 180 degrees in about 18 s (Q200) | T167, T171 | Opus | in progress |
 | [T173](m10/T173.md) | A | Controls review: how the player of a capital commands its own turrets, fighter wings, jump point and dropped mines; a proposal, no game code | T168 | Opus | not started |
+| [T174](m10/T174.md) | A | A carrier leaves a fight with its fighters in formation through its jump point, at once if it is about to die; they dock only outside combat (Q205) | T167 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
