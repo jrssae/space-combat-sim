@@ -3,7 +3,7 @@ extends GutTest
 ## it draws it, against every other text and every gauge on the same surface; the chase view's window and the cockpit's three
 ## screens, at 1080p and at the 960 by 540 test size, with the longest things each place shows.
 
-const VIEWS: Array[Vector2] = [Vector2(1920.0, 1080.0), Vector2(960.0, 540.0)]
+const VIEWS: Array[Vector2] = [Vector2(1920.0, 1080.0), Vector2(1280.0, 720.0), Vector2(960.0, 540.0)]
 const SCREENS: Dictionary = {&"octagon": Vector2(560.0, 430.0), &"left": Vector2(500.0, 360.0), &"right": Vector2(500.0, 360.0)}
 const ROSTER_TAGS: Array[String] = ["attack", "docking", "holding", "retreat"]
 
@@ -147,14 +147,19 @@ func test_the_cockpits_window_keeps_its_lines_apart() -> void:
 		assert_eq(_clashes(boxes, {}, frame), PackedStringArray(), "the window in the cockpit at %s" % view)
 
 
-# A capital's rows at their fullest: its turrets and interceptors at their longest, then what later joins them (four wings, the
-# mines and the jump point), and the longest line that confirms an order.
+# A capital's rows at their fullest: its turrets and interceptors at their longest, four wings in the longest states a wing has, the
+# mines, then what later joins them (the jump point), and the longest line that confirms an order.
 func _in_a_capital(view: Vector2) -> HudInput:
 	var input: HudInput = _hud_input(view, false)
 	input.roster = []
 	input.ship_rows = CapitalStatus.rows([20, 20, 20, 20, 8, 8], TurretOrders.Order.MY_TARGET, false)
-	for later: Array in [["FOXTROT 12", "ATTACK   NONE: DEFENDS SHIP"], ["DELTA 12", "LAUNCHING 12 OF 12"], ["ECHO 12", "ATTACK VORCHAN 2"],
-			["GAMMA 12", "ABOARD"], ["MINES 12", "12 LIVE, 12 ARMING"], ["JUMP POINT", "OPEN 90 s   48 OF 48 FORMED"]]:
+	var wings: Array[Dictionary] = []
+	for wing: Array in [["Foxtrot", &"attack", "", false, 12], ["Delta", &"attack", "Sovereign of the Seas", true, 12], ["Echo", &"attack", "Sovereign of the Seas", false, 12],
+			["Gamma", &"form", "", false, 12]]:
+		wings.append({"callsign": wing[0], "order": wing[1], "target": wing[2], "waiting": wing[3], "left": 12, "out": wing[4], "launching": 0,
+				"lost": 0, "full": 12, "formed": 11})
+	input.ship_rows.append_array(CapitalStatus.wing_rows(wings))
+	for later: Array in [["MINES 12", "12 LIVE, 12 ARMING"], ["JUMP POINT", "OPEN 90 s   48 OF 48 FORMED"]]:
 		input.ship_rows.append({"label": later[0], "share": 1.0, "bar": Factions.FRIENDLY_COLOR, "state": later[1],
 				"state_color": HudLayout.LINE_COLOR, "down": false})
 	input.ack_line = "TURRETS: ON EAS THEMISTOCLES BEAM EMITTERS"

@@ -13,6 +13,7 @@ src/capital/flown_weapons.gd      FlownWeapons: which mount fires in which mode 
 native/src/on_trigger.rs          a mount's place on the trigger, for the guns, the beams and the mine layers; the pilot's FireOrder
 src/capital/own_ship_orders.gd    OwnShipOrders (Main's child): "Your ship" in the comms menu, `shipcmd`, `own_ship`
 src/capital/capital_page.gd       CapitalPage, the rings of orders for the ship they are given
+src/capital/wing_page.gd          WingPage, the wings' rings and what the HUD and they read of a wing
 src/capital/turret_orders.gd      TurretOrders: the order each ship's turrets are under
 src/capital/capital_status.gd     CapitalStatus: the HUD's rows for the ship flown
 src/game/game_services.gd         build_player builds the seat for a capital's type
@@ -42,8 +43,8 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
   keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
   `flown_weapons`.
-- **Its orders** (Q207). The comms menu opens on "Your ship" with one entry per system the hull has (`CapitalPage.systems`; wings and
-  the jump point join there), and the selected station or ally as the last. An entry's payload names its ship, so an ally or a
+- **Its orders** (Q207). The comms menu opens on "Your ship" with one entry per system the hull has (`CapitalPage.systems`; the
+  jump point joins there), and the selected station or ally as the last. An entry's payload names its ship, so an ally or a
   fleet can use the same rings. No button of its own: Y and G stay free for a fleet menu.
 - **Turret orders** (`TurretOrders`) go to every gun and beam that fires by itself, as one group, the Omega's aft beams
   included (Q204); a hull with none shows no TURRETS. Interceptors and what is on the trigger never take them.
@@ -59,13 +60,23 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **Mines** ([weapons.md](weapons.md) §22.9 "Safe mines"). MINES, on a hull that lays some, is one press: it makes every mine the ship
   laid safe, or live when all of them are safe, and says which and how many; with none laid it decides for those to come. A respawn or a
   change of ship leaves the mines as they are. Console: `shipcmd mines safe|live`, `own_ship.mines`.
+- **Wings** (`WingPage`; the orders themselves are [A carrier's wings](carrier-wings.md) §22.19). WINGS, on a hull that has fighters: every
+  wing at once or one by its callsign and the fighters it has left, then the order. A hull with one wing skips that ring, a lost wing
+  leaves it, and wings past a full ring stand behind MORE.
+  - A wing out: ATTACK (the hostile selected, followed live), FORM UP, AT WILL, DEFEND SHIP, RECALL. One aboard is launched straight into
+    DEFEND SHIP, ATTACK or AT WILL.
+  - ALL WINGS orders those that are out, and has LAUNCH for those aboard, to defend the ship; with none out its orders launch them all.
+  - The wing keys 1 to 4 and 6 give the same five to all wings that are out (`OwnShipOrders.wing_keys`), and launch nobody; 7 and 8 do nothing
+    here. In any other ship the keys and the ring are the player's own wing's.
+  - Console: `shipcmd wings attack|form|will|defend|recall|launch [wing]`, `own_ship.wings`.
 - **On the HUD** (`CapitalStatus`), in the wing roster's place at the top left: TURRETS with a bar of what still works, the order, and how many of
   those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING); INTERCEPTORS with its bar and ON;
+  one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED, LOST);
   MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe.
-  Amber: a cease fire, an order on a target with no hostile selected, safe mines. Red and DOWN: none works. A hull has a row only for what it has, and
+  Amber: a cease fire, an order on a target with no hostile selected or, for a wing, one out of its reach (WAITS FOR), safe mines. Red and DOWN: none works; red and LOST: a wing with none left. A hull has a row only for what it has, and
   a fighter none. The counts are the native rows' own (`standing` in `capital_gun_rows.rs` and `beam_rows.rs`), read every
   `OwnShipOrders.STATUS_EVERY_S` and at once after an order. A new system adds one more `{label, share, bar, state, state_color, down}` to
-  `CapitalStatus.rows`; `test_hud_text_overlap` holds the room for four wings and the jump point too. A line under the status line
+  `CapitalStatus.rows`; `test_hud_text_overlap` holds the room for the jump point too. A line under the status line
   confirms each order for `NOTICE_S`. Console: `shipcmd status`, `own_ship.status`.
 - **Where it starts.** Off Babylon 5's docking sphere, nose on the bay, as every hull too big for the bay (Q122), farther out by its
   own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in
@@ -86,7 +97,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   - *The takes* that ride with the ship stand off by its size (`GateShotPool.player_scale`), and film the run-in's last
     `HULL_SHOTS_S`. Control comes back once the stern is clear.
 - **Its fighters** wait aboard for orders and fly as wings ([A carrier's wings](carrier-wings.md)): the hangar launches and recalls
-  nothing by itself, but a badly hurt fighter comes home. By console for now (`hangar order`).
+  nothing by itself, but a badly hurt fighter comes home.
 - **Not offered:** the fighters of a hull that carries them on cradles (it has none aboard), docking, opening its own jump point.
-- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_own_ship_status`, `test_own_ship_mines`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_own_ship_status`, `test_own_ship_mines`, `test_own_ship_wings`, `test_wing_page`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.

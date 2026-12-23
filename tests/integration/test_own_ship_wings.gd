@@ -1,0 +1,220 @@
+extends TestSteps
+## The wings of the carrier the player flies, ordered from the comms menu, the wing keys and the console, on the real main scene (Q207):
+## the design's presses, what the fighters then do, the HUD's rows, which hulls have the entry; a fighter's wing keys are as ever.
+
+const SPEED_UP: float = 8.0
+const Order = CarrierWing.Order
+
+var main: Main = null
+var source: FakeInputSource = null
+var cap: CapitalShip = null
+var wings: CarrierWings = null
+
+
+func before_each() -> void:
+	get_tree().paused = false
+
+
+func after_each() -> void:
+	DebugConsole.flags.invulnerable = false
+	get_tree().paused = false
+
+
+func _start(type: StringName) -> void:
+	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
+	source = FakeInputSource.new()
+	main.input_source = source
+	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
+	main.waves_auto_start = false
+	main.raider_pool_size = 2
+	main.player_ship = type
+	add_child_autofree(main)
+	await _ticks(3)
+	DebugConsole.flags.invulnerable = true
+	cap = (main.ship as FlownCapital).capital if main.ship is FlownCapital else null
+	wings = cap.hangar.wings if cap != null and cap.hangar != null else null
+
+
+func _press(action: StringName) -> void:
+	source.hold(action)
+	await _ticks(2)
+	source.release(action)
+	await _ticks(2)
+
+
+# The menu by its key, then each entry by its place from 1.
+func _keys(places: Array[int]) -> void:
+	await _press(InputAdapter.COMMS_MENU)
+	for place: int in places:
+		await _press(InputAdapter.RADIAL_ENTRIES[place - 1])
+
+
+func _entries() -> PackedStringArray:
+	return main.comms._console_entries()
+
+
+func _fly(seconds: float, done: Callable) -> void:
+	var before: Array = [Engine.physics_ticks_per_second, Engine.time_scale, Engine.max_physics_steps_per_frame]
+	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
+	Engine.time_scale = SPEED_UP
+	Engine.max_physics_steps_per_frame = roundi(SPEED_UP)
+	var t0: float = SimClock.now()
+	while SimClock.now() - t0 < seconds and not bool(done.call()):
+		await get_tree().physics_frame
+	Engine.physics_ticks_per_second = before[0]
+	Engine.time_scale = before[1]
+	Engine.max_physics_steps_per_frame = before[2]
+
+
+func _launched() -> bool:
+	return not cap.hangar.is_launching()
+
+
+func _orders() -> Array:
+	return wings.list.map(func(w: CarrierWing) -> StringName: return wings.state(w.index)["order"])
+
+
+func _rows() -> Dictionary:
+	var out: Dictionary = {}
+	for row: Dictionary in main._build_hud_input().ship_rows:
+		out[row["label"]] = row["state"]
+	return out
+
+
+func test_the_menu_launches_a_wing_straight_into_its_order_by_keys_and_pad() -> void:
+	await _start(&"ea_omega")
+	assert_eq(_rows().get("DELTA 8"), "ABOARD")
+	await _press(InputAdapter.COMMS_MENU)
+	assert_eq(_entries(), PackedStringArray(["turrets", "wings"]))
+	assert_eq(main.comms.menu.radial.slots()[1]["sub"], "0 of 4 out")
+	await _press(InputAdapter.RADIAL_ENTRIES[1])
+	assert_eq(_entries(), PackedStringArray(["all wings", "delta 8", "echo 8", "foxtrot 8", "gamma 8"]))
+	await _press(InputAdapter.RADIAL_ENTRIES[2])
+	assert_eq(main.comms.menu.page_title(), "LAUNCH ECHO WING")
+	await _press(InputAdapter.RADIAL_SELECT)  # the pad's A on the lit entry, the first
+	assert_false(main.comms.is_open(), "four presses")
+	assert_eq(_orders(), [&"", &"defend", &"", &""])
+	assert_eq(main._build_hud_input().ack_line, "ECHO: DEFENDING THE SHIP")
+	assert_string_starts_with(_rows()["ECHO 8"], "LAUNCHING ")
+	await _keys([2, 2, 3])
+	assert_eq(_orders(), [&"will", &"defend", &"", &""], "F, 2, 2, 3: Delta out at will")
+	await _fly(60.0, _launched)
+	assert_eq([_rows()["DELTA 8"], _rows()["ECHO 8"], _rows()["GAMMA 8"]], ["AT WILL", "DEFEND SHIP", "ABOARD"])
+	# Every wing at once: the order goes to those out, LAUNCH to those aboard.
+	await _keys([2, 1, 2])
+	assert_eq(_orders(), [&"form", &"form", &"", &""])
+	assert_eq(main._build_hud_input().ack_line, "WINGS: FORMING UP")
+	assert_string_starts_with(_rows()["DELTA 8"], "FORM")
+	await _keys([2, 1])
+	assert_eq(_entries(), PackedStringArray(["attack", "form up", "at will", "defend ship", "recall", "launch"]))
+	await _press(InputAdapter.RADIAL_ENTRIES[5])
+	assert_eq(_orders(), [&"form", &"form", &"defend", &"defend"], "the others defend, those out keep their order")
+	assert_push_error_count(0)
+
+
+func test_the_wing_keys_order_all_that_are_out_and_only_those() -> void:
+	await _start(&"ea_nova")
+	await _press(InputAdapter.WING_ENGAGE)
+	assert_eq(cap.hangar.queued_count(), 0, "a key launches nobody")
+	assert_eq(main._build_hud_input().ack_line, "WINGS: NONE IS OUT")
+	assert_true(_exec("shipcmd wings launch delta").ok)
+	for case: Array in [[InputAdapter.WING_ATTACK, &"attack"], [InputAdapter.WING_FORM, &"form"], [InputAdapter.WING_ENGAGE, &"will"],
+			[InputAdapter.WING_COVER, &"defend"]]:
+		await _press(case[0])
+		assert_eq(_orders(), [case[1], &""], "Echo stays aboard")
+	await _press(InputAdapter.WING_ATTACK)
+	assert_eq(_rows()["DELTA 12"], "ATTACK   NONE: DEFENDS SHIP")
+	assert_eq(main._build_hud_input().ack_line, "DELTA: NO TARGET, DEFENDING THE SHIP")
+	for unused: StringName in [InputAdapter.WING_FORM_HOLD, InputAdapter.WING_HOLD]:
+		await _press(unused)
+	assert_eq(_orders(), [&"attack", &""], "7 and 8 do nothing here")
+	await _fly(40.0, func() -> bool: return int(wings.state(0)["out"]) >= 2)
+	await _press(InputAdapter.WING_DOCK)
+	assert_eq(_orders()[0], &"recall", "6 calls them home")
+	assert_eq(_rows()["DELTA 12"], "RECALLED")
+	await _fly(120.0, func() -> bool: return cap.hangar.out_count() == 0)
+	await _ticks(20)
+	assert_eq(_rows()["DELTA 12"], "ABOARD")
+
+
+func test_an_attack_goes_for_the_selected_hostile_and_one_wing_needs_no_ring() -> void:
+	await _start(&"ea_hyperion")
+	assert_true(_exec("spawn raider ai 2500").ok)
+	await _ticks(2)
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	raider.damageable.invulnerable = true
+	assert_true(main.ship.targeting.select_by_name(raider.targetable.display_name))
+	await _press(InputAdapter.COMMS_MENU)
+	await _press(InputAdapter.RADIAL_ENTRIES[1])
+	assert_eq(main.comms.menu.page_title(), "LAUNCH DELTA WING")
+	assert_string_starts_with(main.comms.menu.radial.slots()[1]["detail"], raider.targetable.display_name)
+	await _press(InputAdapter.RADIAL_ENTRIES[1])
+	assert_false(main.comms.is_open(), "three presses")
+	var named: String = raider.targetable.display_name.to_upper()
+	assert_eq(main._build_hud_input().ack_line, "DELTA: ATTACKING %s" % named)
+	await _fly(60.0, _launched)
+	assert_string_contains(_rows()["DELTA 6"], named)
+	main.ship.targeting.clear_selection()
+	await _ticks(20)
+	assert_eq(_rows()["DELTA 6"], "ATTACK   NONE: DEFENDS SHIP")
+
+
+func test_a_lost_wing_leaves_the_ring_and_a_respawn_brings_it_back() -> void:
+	await _start(&"ea_nova")
+	assert_true(_exec("shipcmd wings launch 1").ok)
+	await _fly(90.0, _launched)
+	for c: Combatant in wings.list[0].flying():
+		c.damageable.kill(HitInfo.CAUSE_CONSOLE)
+	await _ticks(20)
+	assert_eq(_rows().get("DELTA 0"), "LOST")
+	assert_true(_exec("commsmenu open").ok)
+	assert_true(_exec("commsmenu pick wings").ok)
+	assert_eq(_entries(), PackedStringArray(["all wings", "echo 12"]))
+	main.comms.close()
+	assert_false(_exec("shipcmd wings will delta").ok)
+	DebugConsole.flags.invulnerable = false
+	main.combatant.damageable.kill(HitInfo.CAUSE_CONSOLE)
+	await _fly(30.0, func() -> bool: return main.player_alive)
+	await _ticks(20)
+	assert_eq([_rows().get("DELTA 12"), _rows().get("ECHO 12")], ["ABOARD", "ABOARD"])
+
+
+func test_only_hulls_with_wings_show_them() -> void:
+	await _start(ShipCatalog.PLAYER_TYPE)
+	var with_wings: Dictionary[StringName, int] = {&"ea_omega": 4, &"ea_nova": 2, &"ea_hyperion": 1}
+	for type: StringName in FreeFlightShips.types():
+		if not ShipCatalog.is_capital(type):
+			continue
+		assert_eq(main.ship_swap.swap_to(type), "", str(type))
+		await _ticks(3)
+		var own: CapitalShip = (main.ship as FlownCapital).capital
+		var ring: Array = main.own_ship.page({}).get("entries", [])
+		assert_eq(ring.any(func(e: Dictionary) -> bool: return e["label"] == "WINGS"), with_wings.has(type), str(type))
+		assert_eq(CapitalStatus.wing_rows(WingPage.states(own)).size(), with_wings.get(type, 0), "%s: a row a wing" % type)
+		assert_eq(_exec("shipcmd wings form").ok, false, "none out, or none at all")
+	assert_push_error_count(0)
+
+
+func test_in_a_fighter_the_keys_and_the_ring_are_its_own_wings() -> void:
+	await _start(ShipCatalog.PLAYER_TYPE)
+	assert_false(main.own_ship.wing_keys(UiCommand.new()))
+	assert_not_null(main.wings.player_wing())
+	var given: int = main.wings.orders_given
+	await _press(InputAdapter.WING_COVER)
+	assert_eq([main.wings.player_wing().order, main.wings.orders_given], [AiContext.Order.COVER_ME, given + 1])
+	await _press(InputAdapter.COMMS_MENU)
+	assert_eq([main.comms.menu.page_title(), _entries()[0]], ["WING ORDERS", "attack"])
+	await _press(InputAdapter.RADIAL_BACK)
+	assert_false(_exec("shipcmd wings will").ok)
+
+
+func test_the_console_orders_wings_and_the_provider_tells() -> void:
+	await _start(&"ea_nova")
+	assert_string_contains(_exec("state own_ship").text(), "DELTA 12: ABOARD; ECHO 12: ABOARD")
+	assert_eq(_exec("shipcmd wings defend").lines[0], "wings: defending the ship", "all aboard: all launch")
+	assert_eq(_orders(), [&"defend", &"defend"])
+	assert_eq(_exec("shipcmd wings will echo").lines[0], "echo: engaging at will")
+	assert_eq(_orders(), [&"defend", &"will"])
+	assert_string_contains(_exec("shipcmd status").text(), "DELTA 12 100%: LAUNCHING")
+	for bad: String in ["shipcmd wings dance", "shipcmd wings will foxtrot", "shipcmd wings"]:
+		assert_false(_exec(bad).ok, bad)
