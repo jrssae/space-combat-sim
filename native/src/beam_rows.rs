@@ -293,7 +293,7 @@ impl ScsBeamRows {
         PackedInt64Array::from(&[s.all, s.working, s.engaged, s.on_order][..])
     }
 
-    /// `settings.friendly_fire`: while on, an emitter holds a shot that would meet a friendly craft (`friend_lane`).
+    /// `settings.friendly_fire`: while on, an emitter that fires by itself holds a shot that would meet a friend (`friend_lane`).
     #[func]
     fn set_friendly_fire(&mut self, on: bool) {
         self.friendly_fire = on;

@@ -588,6 +588,16 @@ fn a_beam_waits_for_a_friend_in_its_line_and_lights_once_it_is_clear() {
 }
 
 #[test]
+fn a_beam_on_the_trigger_fires_through_a_friend() {
+    let friend = (3, v(0.0, 0.0, -1500.0), 8.0, 0, 0, LIVE);
+    let rows = rows_of(&[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE), friend], Some(hull()));
+    let mut run = Run::new(rows, pulsed());
+    run.beams[0].trigger = Some(OnTrigger { mode: 2, held: true, target: 7 });
+    run.lane.begin(true);
+    assert_eq!(run.steps(60).0.iter().map(|h| h.row).collect::<Vec<_>>(), [2], "the friend takes it");
+}
+
+#[test]
 fn a_sustained_beam_goes_off_for_a_friend_and_keeps_the_rest_of_its_time() {
     let rows = rows_of(&[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE), (3, v(300.0, 0.0, -1500.0), 8.0, 0, 0, LIVE)], Some(hull()));
     let mut run = Run::new(rows.clone(), sustained());
@@ -611,13 +621,15 @@ fn a_friend_past_the_target_counts_only_for_a_beam_that_misses_it() {
     let mut run = Run::new(rows, pulsed());
     run.lane.begin(true);
     assert_eq!(run.steps(60).0.len(), 1, "the hull stops it");
-    // On the trigger it fires at nothing: along its full range.
-    let mut run = Run::new(run.rows, pulsed());
-    run.beams[0].trigger = OnTrigger::in_mode(1);
-    run.beams[0].trigger.as_mut().unwrap().pull(1, 0);
-    run.rows.positions[1].x = 900.0;
+    // One that passes the hull runs on to its full range: the target drifts out of the line while the beam charges, which then
+    // charges anew, as it does not lie on it any more.
+    let mut run = Run::new(run.rows, BeamSpec { turn_rad_s: 0.0, ..pulsed() });
     run.lane.begin(true);
-    assert!(run.steps(60).0.is_empty() && run.beams[0].wait.held > 10);
+    run.steps(2);
+    assert_eq!(run.beams[0].phase, CHARGING);
+    run.rows.positions[1].x = 300.0;
+    run.lane.begin(true);
+    assert!(run.steps(60).0.is_empty() && run.beams[0].wait.held == 1);
 }
 
 #[test]

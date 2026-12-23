@@ -424,28 +424,3 @@ fn two_runs_of_a_seeded_exchange_fire_and_meet_alike() {
     assert!(!a.0.is_empty());
     assert_eq!(a, b);
 }
-
-#[test]
-fn a_friend_in_the_way_sends_a_battery_to_another_shot_or_holds_it() {
-    let run = |friendly_fire: bool, second: bool, clear_at: usize| {
-        let mut sim = Sim::new(battery_spec(0.25, 4, 0.0));
-        let wingman = sim.row(WINGMAN).unwrap();
-        sim.rows.positions[wingman] = v(0.0, 200.0, 0.0);
-        let first = bolt_at_our_deck(&mut sim, 0.0, 1);
-        let other = if second { sim.shoot(FIGHTER, ik::KIND_BOLT, v(0.0, 900.0, 150.0), v(0.0, -1000.0, 0.0), 1) } else { 0 };
-        for t in 0..36 {
-            if t == clear_at {
-                sim.rows.positions[wingman] = v(0.0, 200.0, 900.0);
-            }
-            sim.guards.lane.begin(friendly_fire);
-            sim.tick();
-        }
-        (sim.pulses_at(first), sim.pulses_at(other), sim.mounts[0].wait.held)
-    };
-    assert_eq!(run(false, false, 99), (1, 0, 0), "friendly fire off: as ever");
-    let (first, _, held) = run(true, false, 99);
-    assert!(first == 0 && held > 10, "nothing else to take: it holds ({held})");
-    assert_eq!(run(true, false, 20).0, 1, "until the friend is gone");
-    let (first, other, _) = run(true, true, 99);
-    assert_eq!((first, other), (0, 1), "the other shot first");
-}

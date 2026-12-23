@@ -248,10 +248,10 @@ func standing(ship: CapitalShip) -> PackedInt64Array:
 	return _rows.standing(ship.get_instance_id()) if _rows != null else PackedInt64Array()
 
 
-## How long `ship`'s guns, then its interceptors, held their fire for a friend in the line since it joined: `[ticks held, ticks with
-## something to fire at, the longest hold in ticks]` each, over all its mounts (a readout).
+## How long `ship`'s guns and launchers held their fire for a friend in the line since it joined: `[ticks held, ticks with something to
+## fire at, the longest hold in ticks]` over all its mounts (a readout).
 func friend_waits(ship: CapitalShip) -> PackedInt64Array:
-	return _rows.friend_waits(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0, 0, 0, 0, 0])
+	return _rows.friend_waits(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0, 0])
 
 
 ## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none).

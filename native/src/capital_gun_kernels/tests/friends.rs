@@ -1,4 +1,4 @@
-// Guns that hold for a friendly craft in their line, beside the guns' other tests.
+// Guns and launchers that hold for a friend in their line, beside the guns' other tests.
 use super::*;
 
 const OURS: (i64, Vector3, f64, u8, u32, u32) = (1, Vector3::ZERO, 60.0, 1, 0, LIVE);
@@ -94,14 +94,53 @@ fn a_blocked_gun_never_leaves_a_live_target_for_a_hulk() {
 }
 
 #[test]
-fn a_gun_on_the_trigger_waits_too() {
-    let ahead = Mount::new(1, 1, v(0.0, 0.0, -210.0), v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 0.0, true, 5.0, gun(ROLE_DUAL));
-    let mut run = on(Run::with(rows_of(&[OURS, fighter(3, v(0.0, 0.0, -1500.0), 0)], None), ahead));
-    run.mounts[0].trigger = OnTrigger::in_mode(1);
-    run.mounts[0].trigger.as_mut().unwrap().pull(1, 0);
-    assert!(targets(&mut run, 60).is_empty());
-    run.rows.positions[1].x = 100.0;
-    assert_eq!(targets(&mut run, 2).len(), 1);
+fn a_mount_on_the_trigger_fires_whoever_is_in_the_way() {
+    let ahead = |spec| Mount::new(1, 1, v(0.0, 0.0, -210.0), v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 0.0, true, 5.0, spec);
+    for spec in [gun(ROLE_DUAL), launcher(ROLE_DUAL)] {
+        let mut run = on(Run::with(rows_of(&[OURS, fighter(3, v(0.0, 0.0, -1500.0), 0)], None), ahead(spec)));
+        run.mounts[0].trigger = OnTrigger::in_mode(1);
+        run.mounts[0].trigger.as_mut().unwrap().pull(1, 0);
+        assert_eq!(targets(&mut run, 2).len(), 1);
+        assert_eq!(run.mounts[0].wait, Wait::default());
+    }
+}
+
+#[test]
+fn a_gun_holds_for_a_friendly_capital_and_turns_to_the_target_beside_it() {
+    let ally = (3, v(0.0, 208.0, -1000.0), 60.0, 1, 0, LIVE);
+    let mut run = on(Run::new(rows_of(&[OURS, fighter(2, v(0.0, 400.0, -2000.0), 1), ally], None), gun(ROLE_DUAL)));
+    assert!(targets(&mut run, 120).is_empty());
+    let other = fighter(4, v(1500.0, 400.0, 0.0), 1);
+    let mut run = on(Run::new(rows_of(&[OURS, fighter(2, v(0.0, 400.0, -2000.0), 1), ally, other], None), gun(ROLE_DUAL)));
+    let taken = targets(&mut run, 300);
+    assert!(!taken.is_empty() && taken.iter().all(|&t| t == 4), "{taken:?}");
+}
+
+// A launcher in the ship's back, its cell facing up, a fighter 2 km ahead of it, and `friend`.
+fn cell(friend: (i64, Vector3, f64, u8, u32, u32)) -> Run {
+    let up = Mount::new(1, 1, v(0.0, 10.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, -1.0), std::f64::consts::PI, true, 5.0, launcher(ROLE_DUAL));
+    on(Run::with(rows_of(&[OURS, fighter(2, v(0.0, 15.0, -2000.0), 1), friend], None), up))
+}
+
+#[test]
+fn a_launch_waits_for_a_friend_on_its_way_and_goes_once_it_is_clear() {
+    // Up and ahead at first, then on to the target.
+    for in_the_way in [fighter(3, v(0.0, 180.0, -170.0), 0), fighter(3, v(0.0, 150.0, -1300.0), 0), (3, v(0.0, 150.0, -1300.0), 60.0, 1, 0, LIVE)] {
+        let mut run = cell(in_the_way);
+        assert!(targets(&mut run, 120).is_empty(), "{:?}", in_the_way.1);
+        run.rows.positions[2] = v(300.0, 0.0, 0.0);
+        assert_eq!(targets(&mut run, 2), [2], "at once");
+    }
+    for clear in [v(0.0, 180.0, 170.0), v(0.0, -100.0, -1000.0), v(0.0, 15.0, -2100.0)] {
+        assert_eq!(targets(&mut cell(fighter(3, clear, 0)), 30).len(), 1, "{clear:?}");
+    }
+}
+
+#[test]
+fn a_held_launcher_takes_another_target() {
+    let mut run = cell(fighter(3, v(0.0, 150.0, -1300.0), 0));
+    run.rows = rows_of(&[OURS, fighter(2, v(0.0, 15.0, -2000.0), 1), fighter(3, v(0.0, 150.0, -1300.0), 0), fighter(4, v(2500.0, 15.0, 0.0), 1)], None);
+    assert_eq!(targets(&mut run, 60), [4]);
 }
 
 #[test]

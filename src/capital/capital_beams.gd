@@ -198,7 +198,7 @@ func standing(ship: CapitalShip) -> PackedInt64Array:
 	return _rows.standing(ship.get_instance_id()) if _rows != null else PackedInt64Array()
 
 
-## How long `ship`'s beams held for a friend in the line, as the first three of `CapitalGuns.friend_waits`.
+## How long `ship`'s beams held for a friend in the line, as `CapitalGuns.friend_waits`.
 func friend_waits(ship: CapitalShip) -> PackedInt64Array:
 	return _rows.friend_waits(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0, 0])
 

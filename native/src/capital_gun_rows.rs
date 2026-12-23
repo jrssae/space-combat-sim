@@ -106,7 +106,7 @@ impl ScsCapitalGuns {
         true
     }
 
-    /// `settings.friendly_fire`: while on, a mount holds a shot that would meet a friendly craft (`friend_lane`).
+    /// `settings.friendly_fire`: while on, a mount that fires by itself holds a shot that would meet a friend (`friend_lane`).
     #[func]
     fn set_friendly_fire(&mut self, on: bool) {
         self.friendly_fire = on;
@@ -442,12 +442,11 @@ impl ScsCapitalGuns {
         PackedInt64Array::from(&[guns.all, guns.working, guns.engaged, guns.on_order, guards.all, guards.working][..])
     }
 
-    /// How long ship `body`'s guns, then its interceptors, held for a friend in their line: `[ticks held, ticks with something to
-    /// fire at, the longest hold]` each, over all its mounts (readouts).
+    /// How long ship `body`'s guns and launchers held for a friend in their line: `[ticks held, ticks with something to fire at, the
+    /// longest hold]` over all its mounts (readouts).
     #[func]
     fn friend_waits(&self, body: i64) -> PackedInt64Array {
-        let of = |pd: bool| crate::friend_lane::sum(self.mounts.iter().filter(|m| m.owner == body && (m.spec.role == ck::ROLE_PD) == pd).map(|m| &m.wait));
-        PackedInt64Array::from([of(false), of(true)].concat().as_slice())
+        PackedInt64Array::from(crate::friend_lane::sum(self.mounts.iter().filter(|m| m.owner == body).map(|m| &m.wait)).as_slice())
     }
 
     /// Ship `body`'s mounts ready at once and looking for a target now (the console's test shot). How many it has.
@@ -746,7 +745,6 @@ impl ScsCapitalGuns {
         };
         let tick = guard.clock_tick();
         self.scratch.lane.begin(self.friendly_fire);
-        self.guards.lane.begin(self.friendly_fire);
         if live {
             if guarding {
                 let view = GuardView { friendly: &self.friendly, shooter_rows: &self.shooter_rows };

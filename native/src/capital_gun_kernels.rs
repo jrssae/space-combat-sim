@@ -412,7 +412,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let origin = world.rows.positions[r];
         let pivot = add(origin, xform(&basis, m.local_at));
         if let Some(t) = m.trigger {
-            piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots, &mut scratch.lane);
+            piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
             continue;
         }
         if m.target != 0 && !bears(m, owner, world, r, &basis, pivot, m.target, PICK_REACH) {
@@ -436,7 +436,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         m.wait.tick();
         if m.spec.launcher {
             if !owner.holds_fire(m) {
-                launch(m, i, world, r, &basis, pivot, j, now_s, shots);
+                launch(m, i, owner, world, r, &basis, pivot, j, now_s, shots, &mut scratch.lane);
             }
         } else if let Some(c) = m.crossing {
             fire_crossing(m, &c, i, owner, world, r, j, now_s, tick, shots, &mut scratch.lane, tally);
@@ -539,7 +539,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     let barrels = 0..m.spec.barrels.max(1);
     // Neither the line it points along nor any bolt as it would be thrown may meet a friend.
     let lines = barrels.clone().flat_map(|k| [bolt(m, k, None), bolt(m, k, Some(tick))]);
-    if waits(m, lane, world, r, Some(j), a.range_m, lines) {
+    if waits(m, lane, owner, world, r, j, a.range_m, lines) {
         m.hold_for_friend();
         return;
     }
@@ -830,9 +830,9 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
                 && visible_point(m, world, owner, basis, from, j, points).is_some()
         })
     };
-    // A gun that held a shot for a friend passes over the targets with a friend in the line for a while.
-    let wary = m.wait.wary > 0 && lane.on() && !m.spec.launcher && !m.fixed && m.crossing.is_none();
-    let mut shy = |j: usize, at: Vector3| wary && line_waits(m, lane, world, r, from, j, at);
+    // A mount that held a shot for a friend passes over the targets with a friend in the line for a while.
+    let wary = m.wait.wary > 0 && lane.on() && !m.fixed && m.crossing.is_none();
+    let mut shy = |j: usize, at: Vector3| wary && line_waits(m, lane, owner, world, r, basis, from, j, at);
     let mut passed = false;
     let on_target = owner.fire.on_target;
     let heavy = m.spec.role != ROLE_AF && (!m.spread || on_target || owner.ordered);
