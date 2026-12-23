@@ -99,6 +99,8 @@ var station_commands: StationCommands:
 	get: return services.station_commands
 var capital_orders: CapitalOrders:
 	get: return services.capital_orders
+var own_ship: OwnShipOrders:
+	get: return services.own_ship
 var tours: TourDirector:
 	get: return services.tours
 var flight_reference: FlightReference:
@@ -394,6 +396,7 @@ func respawn() -> void:
 	ship.visible = true
 	ship.reset_to(Transform3D(services.spawn_basis, world.universe_to_local(services.spawn_position)))
 	combatant.damageable.restore()
+	own_ship.forget()
 	ship.running_lights = true  # lit at spawn; the wing follows
 	for buoy: NavBuoy in buoys:
 		buoy.restore()

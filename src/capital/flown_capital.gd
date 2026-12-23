@@ -24,6 +24,8 @@ const LOOK_AHEAD_PER_OFFSET: float = 40.0 / 9.0
 
 var capital: CapitalShip = null
 var weapons: FlownWeapons = null
+## The ship's own name (EAS AGAMEMNON), or its class's when it has none; the HUD calls the player's marker PLAYER.
+var ship_name: String = ""
 
 var _put_velocity: Vector3 = Vector3.ZERO
 var _put_spin: Vector3 = Vector3.ZERO
@@ -42,6 +44,7 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 		return null
 	var seat := (load(SCENE) as PackedScene).instantiate() as FlownCapital
 	seat.capital = cap
+	seat.ship_name = label if not label.is_empty() else FreeFlightShips.display_name(type)
 	seat.weapons = FlownWeapons.new(cap)
 	seat.console_owner = true
 	seat.spec = cap.spec

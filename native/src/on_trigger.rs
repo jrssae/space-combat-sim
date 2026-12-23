@@ -1,7 +1,8 @@
 // A capital's mounts on its pilot's trigger: a mount in one of the pilot's weapon modes never picks a target or fires by itself.
 // The trigger fires the mounts of the mode it is held in, at the pilot's selected target or straight ahead with none. A mount
 // with no `OnTrigger` (every mount of an AI's ship, and what aims itself on a pilot's) is untouched. Shared by the capital
-// guns, the beams and the mine layers. Engine-free (test_sim_core reads this file).
+// guns, the beams and the mine layers. What the pilot orders the other mounts, those that fire by themselves, is a `FireOrder`.
+// Engine-free (test_sim_core reads this file).
 
 /// A mount's place on the trigger, and what the pilot does with it now.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -25,6 +26,19 @@ impl OnTrigger {
         self.held = held_mode == i64::from(self.mode);
         self.target = target;
     }
+}
+
+/// What a ship's pilot orders its guns, launchers and beams that fire by themselves. The default is no order: each picks its own
+/// target and fires at will. Interceptors and the mounts on the trigger never read it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FireOrder {
+    /// No new shot. They go on tracking; a burst already begun finishes, a beam stops at once.
+    pub cease: bool,
+    /// The ship's ordered target is the one the pilot has selected: whatever bears on it leaves its own target for it. An
+    /// anti-fighter gun still takes a fighter in its reach first.
+    pub on_target: bool,
+    /// The order's aim point is the part the pilot picked there: every gun aims at it, not the heavy ones alone.
+    pub on_part: bool,
 }
 
 #[cfg(test)]

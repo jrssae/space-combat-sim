@@ -12,7 +12,7 @@ use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWor
 use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
-use crate::on_trigger::OnTrigger;
+use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::sim_core::ScsSimCore;
 
 /// Numbers a weapon packs into for `add_beam`: kind, damage, dps, on_s, cycle_s, charge_s, range_m, turn_deg_s.
@@ -119,8 +119,7 @@ impl ScsBeamRows {
                 self.owners.push(Owner {
                     body,
                     bodies: list,
-                    order: 0,
-                    order_aim: None,
+                    ..Owner::default()
                 });
                 self.owner_factions.push(StringName::default());
             }
@@ -267,6 +266,15 @@ impl ScsBeamRows {
         if let Some(o) = self.owners.iter_mut().find(|w| w.body == body) {
             o.order = target;
             o.order_aim = has_aim.then_some(aim);
+        }
+    }
+
+    /// What ship `body`'s pilot orders the emitters that fire by themselves (`on_trigger::FireOrder`; all false: at will), never
+    /// those on the trigger. A beam sweeps the order's aim point whether or not the pilot picked it.
+    #[func]
+    fn set_fire_order(&mut self, body: i64, cease: bool, on_target: bool, on_part: bool) {
+        if let Some(o) = self.owners.iter_mut().find(|w| w.body == body) {
+            o.fire = FireOrder { cease, on_target, on_part };
         }
     }
 

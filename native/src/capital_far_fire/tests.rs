@@ -110,7 +110,7 @@ impl Run {
         Run {
             rows,
             mounts: vec![mount],
-            owners: vec![Owner { body: 1, bodies: vec![1], order: 0, order_aim: None }, Owner { body: 2, bodies: vec![2], order: 0, order_aim: None }],
+            owners: vec![Owner { body: 1, bodies: vec![1], ..Owner::default() }, Owner { body: 2, bodies: vec![2], ..Owner::default() }],
             owner_of: vec![0],
             owner_rows: vec![0, 1],
             hostile: table(),
@@ -372,4 +372,16 @@ fn far_guns_that_cross_ahead_fire_only_when_their_lines_meet_the_target() {
         run.tick(7);
     }
     assert!(run.shots.is_empty(), "a hull above the lines is not fired at");
+}
+
+#[test]
+fn a_far_ship_under_a_cease_fire_ends_its_burst_and_fires_no_more() {
+    let mut run = Run::duel(gun(ROLE_DUAL), (200.0, KIND_CAPITAL, 0));
+    run.run(5, 7);
+    let fired = run.mounts[0].shots;
+    assert!(fired > 0);
+    run.owners[0].fire.cease = true;
+    run.run(20, 7);
+    assert!(run.mounts[0].shots - fired < 3, "the rest of a burst at most");
+    assert_eq!((run.mounts[0].burst_fired, run.mounts[0].target), (0, 2), "still laid on its target");
 }

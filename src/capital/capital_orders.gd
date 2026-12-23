@@ -146,9 +146,12 @@ func current_page() -> Array[Dictionary]:
 
 ## What the attackers go for now: the player's hostile target and the kind picked on it, else the hostile nearest each.
 func target_label() -> String:
-	var t: Dictionary = _player_target()
-	if t.is_empty():
-		return "nearest hostile"
+	var t: Dictionary = player_target()
+	return name_of(t) if not t.is_empty() else "nearest hostile"
+
+
+## What `player_target` found, by name, with the kind of part picked on it.
+func name_of(t: Dictionary) -> String:
 	var kind: String = str(CapitalSubsystems.GROUP_LABELS.get(services.ship.targeting.subsystem_key, "")) if int(t["part"]) > 0 else ""
 	return (t["marker"] as Targetable).display_name + (" " + kind if not kind.is_empty() else "")
 
@@ -211,7 +214,7 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 func _attack(cap: CapitalShip, said: PackedStringArray) -> bool:
 	_clear_orders(cap)
 	_attacking.append(cap)
-	var t: Dictionary = _player_target()
+	var t: Dictionary = player_target()
 	_set_orders(cap, int(t.get("body", 0)), int(t.get("part", 0)), true, false)
 	said.append(_text("attack"))
 	return true
@@ -334,7 +337,7 @@ func threats_near(cap: CapitalShip) -> Vector2i:
 func _follow_target() -> void:
 	if _attacking.is_empty():
 		return
-	var t: Dictionary = _player_target()
+	var t: Dictionary = player_target()
 	var now: Array[int] = [int(t.get("body", 0)), int(t.get("part", 0))]
 	if now == _pushed:
 		return
@@ -346,8 +349,8 @@ func _follow_target() -> void:
 			_set_orders(cap, now[0], now[1], true, false)
 
 
-# The player's selected target when it is a hostile ship as the player sees it: `{marker, body, part}`, else {}.
-func _player_target() -> Dictionary:
+## The player's selected target when it is a hostile ship as the player sees it: `{marker, body, part}`, else {}.
+func player_target() -> Dictionary:
 	if services == null or services.ship == null or services.combatant == null or not services.ship.targeting.system.has_selection():
 		return {}
 	var id: int = services.ship.targeting.selected_id()

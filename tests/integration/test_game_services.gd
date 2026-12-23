@@ -10,8 +10,8 @@ const FORWARDED: Array[StringName] = [&"raider_pool_size", &"ally_pool_size", &"
 	&"input_source", &"adapter", &"debug_throttle", &"player_alive", &"mission", &"letterbox", &"combatant", &"ship",
 	&"thrusters", &"cannon", &"buoys", &"pause_menu", &"bench", &"comms", &"target_menu", &"encounter_director", &"ship_swap",
 	&"gates", &"interactions", &"cargo_bay", &"far_props", &"star_system", &"launches", &"traffic", &"docking", &"ship_docks",
-	&"autopilot_abort", &"station_commands", &"capital_orders", &"tours", &"flight_reference", &"world", &"space_environment",
-	&"camera_rig", &"targets", &"projectiles", &"ships", &"effects", &"debris", &"audio", &"director", &"waves", &"wings", &"hud"]
+	&"autopilot_abort", &"station_commands", &"capital_orders", &"own_ship", &"tours", &"flight_reference", &"world",
+	&"space_environment", &"camera_rig", &"targets", &"projectiles", &"ships", &"effects", &"debris", &"audio", &"director", &"waves", &"wings", &"hud"]
 ## A free flight with two raiders and an ally: every node whose tick or frame priority is not 0, as
 ## `path|class|physics|process` (a ship made at run time, named `@...@n`, is `@`), recorded before Main moved its storage.
 const PRIORITIES: Array[String] = [
@@ -39,7 +39,7 @@ const PRIORITIES: Array[String] = [
 ## Main's children in tree order (equal priorities tick in it), as the set-up phases add them.
 const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,DebugOverlay,PipelineWatch,StarSystemHost," \
 		+ "JumpgateHost,Interactions,CargoBay,FarPropHost,LaunchDirector,StationTraffic,AutopilotAbort,DockingDirector,ShipDocks," \
-		+ "StationCommands,CapitalOrders,TourDirector,FlightReference,Letterbox,ShipSwapHost,PauseMenu,PerfProbe,BenchRunner," \
+		+ "StationCommands,CapitalOrders,OwnShipOrders,TourDirector,FlightReference,Letterbox,ShipSwapHost,PauseMenu,PerfProbe,BenchRunner," \
 		+ "LookScene,StationScene,EncounterDirector,CommsMenu,TargetMenu,NavGoto,ShaderWarmup"
 ## The World's named children in tree order.
 const WORLD_CHILDREN: String = "CameraRig,Targets,Projectiles,Ships,Effects,Fx,Debris,Audio,SimCore,PlayerShip,FlightBatch," \

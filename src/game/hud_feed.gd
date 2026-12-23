@@ -225,6 +225,8 @@ func build_hud_input() -> HudInput:
 		input.ack_line = services.docking.notice_text()  # a docking's line (Control's offer, a wingman's call) takes the same place
 	if not cargo_bay.notice_text().is_empty():
 		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
+	if not services.own_ship.notice_text().is_empty():
+		input.ack_line = services.own_ship.notice_text()  # the comms button on a capital with nothing to order
 	input.prompt_line = services.interactions.prompt_line()
 	var hazard: String = VortexHazard.warning(ship.flown_body(), tree)
 	if not hazard.is_empty():

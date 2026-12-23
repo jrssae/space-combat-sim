@@ -186,6 +186,13 @@ func set_order_id(ship: CapitalShip, target_id: int, aim: Vector3, has_aim: bool
 		_rows.set_order_at(ship.get_instance_id(), target_id, aim, has_aim)
 
 
+## What `ship`'s pilot orders its beams that fire by themselves, as `CapitalGuns.set_fire_order`; under a cease fire a beam that
+## is on stops at once.
+func set_fire_order(ship: CapitalShip, cease: bool, on_target: bool, on_part: bool) -> void:
+	if _rows != null:
+		_rows.set_fire_order(ship.get_instance_id(), cease, on_target, on_part)
+
+
 ## The capital ships with beams, in join order.
 func ships() -> Array[CapitalShip]:
 	return _ships

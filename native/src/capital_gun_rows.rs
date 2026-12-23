@@ -21,7 +21,7 @@ use crate::capital_gun_kernels::{self as ck, GunSpec, GunWorld, Missile, Mount, 
 use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
 use crate::grid_kernels::{KIND_INTERCEPT, KIND_MISSILE};
 use crate::intercept_kernels::Battery;
-use crate::on_trigger::OnTrigger;
+use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
@@ -134,7 +134,7 @@ impl ScsCapitalGuns {
         let list = bodies.as_slice().to_vec();
         match self.owners.iter_mut().find(|o| o.body == body) {
             Some(o) => o.bodies = list,
-            None => self.owners.push(Owner { body, bodies: list, order: 0, order_aim: None }),
+            None => self.owners.push(Owner { body, bodies: list, ..Owner::default() }),
         }
     }
 
@@ -400,6 +400,24 @@ impl ScsCapitalGuns {
         if let Some(o) = self.owners.iter_mut().find(|w| w.body == body) {
             o.order = target;
             o.order_aim = has_aim.then_some(aim);
+        }
+    }
+
+    /// What ship `body`'s pilot orders the guns and launchers that fire by themselves (`on_trigger::FireOrder`; all false: at
+    /// will). Never its interceptors, nor what is on the trigger.
+    #[func]
+    fn set_fire_order(&mut self, body: i64, cease: bool, on_target: bool, on_part: bool) {
+        let Some(o) = self.owners.iter_mut().find(|w| w.body == body) else {
+            return;
+        };
+        let let_go = o.fire.on_part && !on_part;
+        o.fire = FireOrder { cease, on_target, on_part };
+        if let_go {
+            // They pick again at once, or they would go on aiming at a part no longer picked.
+            for m in self.mounts.iter_mut().filter(|m| m.owner == body && m.trigger.is_none() && m.spec.role != ck::ROLE_PD) {
+                m.target = 0;
+                m.pick_wait = 0;
+            }
         }
     }
 

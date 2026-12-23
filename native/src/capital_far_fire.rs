@@ -299,7 +299,7 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
     // The shots its cycle gives since the last roll: none it was already owed before, so a long wait fires no burst.
     let mut t = if m.ready_at.is_finite() { m.ready_at.max(from_s) } else { from_s };
     let mut n: u32 = 0;
-    while t <= now_s + 1e-9 && n < MOST_SHOTS {
+    while t <= now_s + 1e-9 && n < MOST_SHOTS && !owner.holds_fire(m) {
         n += 1;
         let next = tk::next_ready(
             m.spec.cycle_s,

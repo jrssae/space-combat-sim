@@ -281,6 +281,8 @@ so the right stick, arrows or mouse point, A selects, B backs (out of the first 
 menu, and the comms key's keyboard edge (Ctrl; `UiCommand.comms_open`, read by `sample_radial`; the opening press is seeded as held)
 closes it; D-pad Right does not (M8-T24). The
 4 s timer, `comms_pick`/`comms_close` and the adapter's open-menu swallowing are gone: the pad is not read for flight while a radial
-menu is open. The target menu and the comms menu refuse to open over each other; a cinematic, a mission's `lock_controls`
+menu is open. In a capital the player flies the first page is "Your ship" instead (`OwnShipOrders`, Q207; [flown-capital.md](../capital-ships/flown-capital.md)
+§22.18): the hull's own systems, then the selected station or allied capital as one entry that opens its page; a hull with nothing of its own
+opens that page at once, or the HUD says there is nothing to order. The target menu and the comms menu refuse to open over each other; a cinematic, a mission's `lock_controls`
 or the pilot's death closes the comms menu. A later page of replies is `push_page` (or an entry's `page`); a page with a "none"
 entry goes through `RadialMenu.arrange` so "none" takes the down slice (Q44; on an odd ring the first slice past down).

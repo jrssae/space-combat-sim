@@ -10,7 +10,10 @@ Free flight offers every finished capital (`FreeFlightShips.SHIPS`); the capital
 src/capital/flown_capital.gd      FlownCapital, a Ship with no hull of its own that rides a real CapitalShip
 src/capital/capital_flight.gd     flies a piloted capital on its pilot's command in place of its helm's
 src/capital/flown_weapons.gd      FlownWeapons: which mount fires in which mode of the trigger
-native/src/on_trigger.rs          a mount's place on the trigger, for the guns, the beams and the mine layers
+native/src/on_trigger.rs          a mount's place on the trigger, for the guns, the beams and the mine layers; the pilot's FireOrder
+src/capital/own_ship_orders.gd    OwnShipOrders (Main's child): "Your ship" in the comms menu, `shipcmd`, `own_ship`
+src/capital/capital_page.gd       CapitalPage, the rings of orders for the ship they are given
+src/capital/turret_orders.gd      TurretOrders: the order each ship's turrets are under
 src/game/game_services.gd         build_player builds the seat for a capital's type
 ```
 
@@ -38,6 +41,20 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
   keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
   `flown_weapons`.
+- **Its orders** (Q207). The comms menu opens on "Your ship" with one entry per system the hull has (`CapitalPage.systems`; wings, mines and
+  the jump point join there), and the selected station or ally as the last. An entry's payload names its ship, so an ally or a
+  fleet can use the same rings. No button of its own: Y and G stay free for a fleet menu.
+- **Turret orders** (`TurretOrders`) go to every gun and beam that fires by itself, as one group, the Omega's aft beams
+  included (Q204); a hull with none shows no TURRETS. Interceptors and what is on the trigger never take them.
+  - *On my target* follows the selected hostile and the part picked on it, live, through the ship's brain as an ally's attack order does
+    (`capital_set_orders`). `FireOrder.on_target` makes every weapon it bears on leave its own target for it: a ready beam at once, an anti-fighter
+    gun a warship only while no fighter is in its reach; `on_part` has the light guns aim at the picked part too. What it
+    does not bear on, and everything while no hostile is selected, picks its own.
+  - *Cease fire* is `FireOrder.cease` in the gun, beam and far-fire kernels: targets are still picked and followed, no shot begins, a burst already begun
+    finishes, a beam goes off at once and recharges.
+  - *At will* is no order. The kernels' default `FireOrder` changes nothing, so an AI's ship runs as before.
+  - An order lasts through a gate jump and ends with another, a respawn (`Main.respawn`) or a change of ship.
+  - Console: `shipcmd turrets target|cease|will`, provider `own_ship`.
 - **Where it starts.** Off Babylon 5's docking sphere, nose on the bay, as every hull too big for the bay (Q122), farther out by its
   own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in
   something solid (`FlownCapital.has_room`): then it starts there too.
@@ -57,5 +74,5 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   - *The takes* that ride with the ship stand off by its size (`GateShotPool.player_scale`), and film the run-in's last
     `HULL_SHOTS_S`. Control comes back once the stern is clear.
 - **Not offered:** fighters (the hangar and cradles are empty), docking, opening its own jump point.
-- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_capital_page`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.

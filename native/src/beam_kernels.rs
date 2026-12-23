@@ -7,7 +7,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::crossing_kernels::{self as cross_k, Crossing};
-use crate::on_trigger::OnTrigger;
+use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{into_body, sweep};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
@@ -115,13 +115,15 @@ impl Beam {
 }
 
 /// A ship's own bodies (its hull and its rotating sections), which its beams pass through, and the target its brain gives,
-/// with the point to sweep there (its frame; none: the centre, M10-T16).
+/// with the point to sweep there (its frame; none: the centre, M10-T16), and what its pilot orders the emitters that fire by
+/// themselves.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Owner {
     pub body: i64,
     pub bodies: Vec<i64>,
     pub order: i64,
     pub order_aim: Option<Vector3>,
+    pub fire: FireOrder,
 }
 
 /// A beam landed this tick: the emitter, the hull row, where, the surface volume it entered (-1 for a sphere), and the
@@ -193,8 +195,22 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         } else if b.target != 0 && !bears(b, owner, world, r, &basis, from, b.target) {
             b.target = 0;
         }
+        let ceased = owner.fire.cease && b.trigger.is_none();
+        if ceased && b.phase == FIRING {
+            b.phase = COOLING; // off at once, and it recharges as at the end of its time on
+            b.timer = (b.spec.cycle_s - b.spec.on_s).max(0.0);
+        } else if ceased && b.phase == CHARGING {
+            b.phase = READY;
+        }
         if b.trigger.is_some() {
             // its pilot picks
+        } else if owner.fire.on_target
+            && b.phase == READY
+            && b.target != owner.order
+            && owner.order != 0
+            && bears(b, owner, world, r, &basis, from, owner.order)
+        {
+            b.target = owner.order; // the one its pilot selected, before each shot
         } else if b.phase == READY && b.target == 0 {
             b.target = choose(b, owner, world, r, &basis, from);
         } else if b.phase == READY && holds_disabled(world, b.target) {
@@ -230,7 +246,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             READY => {
-                if b.trigger.map_or_else(|| b.target != 0 && on_target(world, &basis, from, b), |t| t.held) {
+                if b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b), |t| t.held) {
                     b.phase = CHARGING;
                     b.timer = b.spec.charge_s;
                 }

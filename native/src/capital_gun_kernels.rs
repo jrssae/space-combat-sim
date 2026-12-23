@@ -11,7 +11,7 @@ use crate::brain_maths::solve;
 use crate::capital_gun_arcs as arcs;
 use crate::crossing_kernels::{self as cross_k, Crossing};
 use crate::intercept_kernels::Battery;
-use crate::on_trigger::OnTrigger;
+use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows, Surface};
 use crate::surface::{enters_from_outside, into_body};
 use crate::turret_kernels::{self as tk, Gun, LINE_LIFT_M};
@@ -235,13 +235,22 @@ impl Mount {
 }
 
 /// A ship's own bodies (its hull and its rotating sections), which never block or take its fire, and the target its brain
-/// gives its anti-capital mounts, with the point its heavy weapons aim at there (its frame; none: the centre, M10-T16).
+/// gives its anti-capital mounts, with the point its heavy weapons aim at there (its frame; none: the centre, M10-T16), and
+/// what its pilot orders the mounts that fire by themselves.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Owner {
     pub body: i64,
     pub bodies: Vec<i64>,
     pub order: i64,
     pub order_aim: Option<Vector3>,
+    pub fire: FireOrder,
+}
+
+impl Owner {
+    // Whether mount `m` of this ship must not fire now: under a cease fire all but a burst already begun.
+    pub(crate) fn holds_fire(&self, m: &Mount) -> bool {
+        self.fire.cease && m.burst_fired == 0
+    }
 }
 
 /// A shot this tick: the mount, where it leaves and how fast (World), and for a missile the body it is guided at.
@@ -380,7 +389,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             arc.idle_s = 0.0;
         }
         if m.spec.launcher {
-            launch(m, i, world, r, &basis, pivot, j, now_s, shots);
+            if !owner.holds_fire(m) {
+                launch(m, i, world, r, &basis, pivot, j, now_s, shots);
+            }
         } else if let Some(c) = m.crossing {
             fire_crossing(m, &c, i, owner, world, r, j, now_s, tick, shots, tally);
         } else {
@@ -466,6 +477,9 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
         // Its own hull came between (the ship or the target turned): it looks for another point or target.
         tally.blocked += 1;
         m.target = 0;
+        return;
+    }
+    if owner.holds_fire(m) {
         return;
     }
     let next = tk::next_ready(
@@ -734,7 +748,8 @@ fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 
 // weapon) when that bears and shows, else the best hostile by `rank` in reach and cone, nearest first, that its own hull does
 // not wholly hide. A mount holding a target trades it only for its order or a better-ranked one, so it never leaves a fighter
 // for a nearer fighter. An order on a fighter (only the player gives one, M10-T77, Q101) is every gun's that bears on it, and
-// a gun it does not bear on takes the nearest hostile, whatever its class. None: it keeps what it holds (or nothing) and looks again `PICK_EVERY` ticks later, `HIDDEN_WAIT`
+// a gun it does not bear on takes the nearest hostile, whatever its class. An anti-fighter gun takes a capital its pilot ordered
+// (`FireOrder::on_target`) while no fighter is in its reach. None: it keeps what it holds (or nothing) and looks again `PICK_EVERY` ticks later, `HIDDEN_WAIT`
 // when its own hull hid every candidate and it holds nothing.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
@@ -754,10 +769,20 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     let fighter_order = owner.order != 0 && (world.row_of)(owner.order).is_some_and(|j| !is_capital(rows, j));
     // Under a fighter order the class does not count: the nearest live hostile first.
     let rank_of = |j: usize| rank(m, rows, j, fighter_order, taken);
-    if (m.spec.role != ROLE_AF || fighter_order) && owner.order != 0 {
-        // Heavy weapons aim at the subsystem the brain names when their own hull does not hide it (M10-T16, Q17).
+    let mut fighter_about = || {
+        world.hull_rows.iter().any(|&h| {
+            let j = h as usize;
+            !is_capital(rows, j)
+                && rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) == 0
+                && takes(m, owner, world, r, basis, pivot, j, PICK_REACH)
+                && visible_point(m, world, owner, basis, from, j, points).is_some()
+        })
+    };
+    if owner.order != 0 && (m.spec.role != ROLE_AF || fighter_order || (owner.fire.on_target && !fighter_about())) {
+        // Heavy weapons aim at the subsystem the brain names when their own hull does not hide it (M10-T16, Q17), every gun at
+        // the part its pilot picked.
         let ordered = (world.row_of)(owner.order).and_then(|j| {
-            let at = owner.order_aim.filter(|_| m.spec.role == ROLE_AC)?;
+            let at = owner.order_aim.filter(|_| m.spec.role == ROLE_AC || owner.fire.on_part)?;
             (m.spec.launcher || !hidden(m, world, owner, basis, from, aim_point(rows, j, at))).then_some(at)
         });
         if m.target == owner.order {

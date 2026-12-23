@@ -114,6 +114,9 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
         m.target = 0;
         return;
     }
+    if owner.holds_fire(m) {
+        return;
+    }
     let next = tk::next_ready(
         m.spec.cycle_s,
         m.spec.burst_shots,

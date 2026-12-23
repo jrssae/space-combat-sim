@@ -236,6 +236,13 @@ func set_order_id(ship: CapitalShip, target_id: int, aim: Vector3, has_aim: bool
 		_rows.set_order_at(ship.get_instance_id(), target_id, aim, has_aim)
 
 
+## What `ship`'s pilot orders its guns that fire by themselves (`TurretOrders`): hold their fire, or leave their own targets for
+## the one selected, and aim at the part picked there. All false: at will. Not its interceptors.
+func set_fire_order(ship: CapitalShip, cease: bool, on_target: bool, on_part: bool) -> void:
+	if _rows != null:
+		_rows.set_fire_order(ship.get_instance_id(), cease, on_target, on_part)
+
+
 ## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none).
 func pull_trigger(ship: CapitalShip, mode: int, target: Node3D) -> void:
 	if _rows != null:
