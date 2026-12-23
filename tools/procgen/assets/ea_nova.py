@@ -1,5 +1,6 @@
 """``ea_nova`` (1 455 m): the Earth Alliance Nova-class dreadnought, on the capital framework (``core/capital.py``;
-docs/assets-capital/ships/ea_nova.md), and the two gun pairs that turn on it, ``ea_nova_swivel_pair`` and ``ea_nova_hangar_pair``.
+docs/assets-capital/ships/ea_nova.md), and the three gun pairs that turn on it, ``ea_nova_swivel_pair``, ``ea_nova_interceptor_pair``
+and ``ea_nova_hangar_pair``.
 
 The hull is ``parts/ea_nova_hull.py``: an older fan model's own faces (under Git LFS in ``assets/source/ea_nova``), its round parts with
 more sides, with its sections, collision, launch bay and engines laid out on the measured shells. The model has no guns:
@@ -148,9 +149,14 @@ def build_swivel_pair(ctx: BuildContext) -> AssetOutputs:
     return _build_pair(ctx, guns.swivel_rig(pair_style()))
 
 
+def build_interceptor_pair(ctx: BuildContext) -> AssetOutputs:
+    """Generate the interceptor pair's turning parts into ``ctx.out_dir``."""
+    return _build_pair(ctx, guns.swivel_rig(pair_style(), guns.INTERCEPTOR_RIG))
+
+
 def build_hangar_pair(ctx: BuildContext) -> AssetOutputs:
     """Generate the hangar pair's turning parts into ``ctx.out_dir``."""
     return _build_pair(ctx, guns.hangar_rig(pair_style()))
 
 
-__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "SECTIONS", "SHIP_CLASS", "build", "build_hangar_pair", "build_swivel_pair", "missing", "modules", "spec"]
+__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "SECTIONS", "SHIP_CLASS", "build", "build_hangar_pair", "build_interceptor_pair", "build_swivel_pair", "missing", "modules", "spec"]

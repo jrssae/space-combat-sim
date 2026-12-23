@@ -11,7 +11,8 @@ extends Node
 ## model's glow off (its engines dark, M10-T68). A `livery` of
 ## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53). A
 ## hull with painted marks shot without a name says on the picture that they are left out. Its tip lights are always drawn.
-## `guns` (`turn;tilt`, degrees) turns the turning guns a capital's mounts name (`rig`) outboard from their rest and tilts them up.
+## `guns` (`turn;tilt`, degrees) turns the turning guns a capital's mounts name (`rig`) outboard from their rest and tilts them up (below
+## 0: down, as far as the mount's `arc` lets it).
 ## An option is read from `<asset>_options/<option>/<asset>/`, as the hull sheets'. An asset of `-` is a shot of the empty
 ## scene, whose video memory is the baseline for the model's.
 
@@ -258,6 +259,7 @@ func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 		var up: Vector3 = TurretRig._vec3(mount["rig_up"])
 		var forward: Vector3 = TurretRig._vec3(mount["forward"])
 		var outboard: float = signf(up.cross(forward).x * at.x)
+		var lowest: float = float(((mount.get("arc", {}) as Dictionary).get("tilt_deg", [0.0]) as Array)[0])
 		var parents: Dictionary[String, Node3D] = {}
 		for node: Dictionary in entry["rig"]:
 			var holder := Node3D.new()
@@ -268,7 +270,7 @@ func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 			else:
 				parent.add_child(holder)
 				holder.position = TurretRig._vec3(node["origin"])
-				holder.rotation.x = clampf(tilt, 0.0, deg_to_rad(float(entry["max_elevation_deg"])))
+				holder.rotation.x = clampf(tilt, deg_to_rad(lowest), deg_to_rad(float(entry["max_elevation_deg"])))
 			parents[str(node["name"])] = holder
 			var mesh := MeshInstance3D.new()
 			mesh.mesh = MeshAssets.section_mesh(ShipSpec.ASSET_ROOT.path_join(rig_id), entry.get("mesh", {}), str(node["file"]))

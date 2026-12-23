@@ -98,10 +98,28 @@ func _state(cap: CapitalShip, pair: CapitalGunPair) -> Dictionary:
 func _to_muzzle(cap: CapitalShip, at: Vector3) -> float:
 	var best: float = INF
 	for pair: CapitalGunPair in cap.gun_pairs:
-		var rig: Dictionary = TurretRig.entry_of("ea_nova_hangar_pair" if pair.mount.contains("hangar") else "ea_nova_swivel_pair")
+		var rig: Dictionary = TurretRig.entry_of(str(_entry(cap, pair.mount)["rig"]))
 		for raw: Variant in rig["pitch_muzzles"]:
 			best = minf(best, (cap.global_transform * pair.tilted(pair.aimed) * CapitalGunArcs.vec3(raw, Vector3.ZERO)).distance_to(at))
 	return best
+
+
+# The hardpoint of `cap`'s mount `mount`.
+func _entry(cap: CapitalShip, mount: String) -> Dictionary:
+	for entry: Dictionary in cap.hardpoints()["weapons"]:
+		if str(entry["name"]) == mount:
+			return entry
+	return {}
+
+
+# How far below level the arc of `cap`'s mount `mount` lets it tilt `round_deg` from dead ahead, deg.
+func _lowest(cap: CapitalShip, mount: String, round_deg: float) -> float:
+	var arc: Dictionary = _entry(cap, mount)["arc"]
+	var points: Array = arc.get("floor_deg", [])
+	for k: int in range(1, points.size()):
+		if round_deg <= float(points[k][0]):
+			return remap(round_deg, float(points[k - 1][0]), float(points[k][0]), float(points[k - 1][1]), float(points[k][1]))
+	return float(arc["tilt_deg"][0])
 
 
 # How far `pair` stands from dead ahead toward the side away from the ship, and how far it tilts from its base, deg.
@@ -119,7 +137,7 @@ func _broken_rule(cap: CapitalShip) -> String:
 	for pair: CapitalGunPair in cap.gun_pairs:
 		var at: Vector2 = _outboard(cap, pair)
 		var tilt_max: float = 0.0 if pair.mount.contains("hangar") else 45.0
-		if at.x < -0.1 or at.y < -0.1 or at.y > tilt_max + 0.1:
+		if at.x < -0.1 or at.y < _lowest(cap, pair.mount, clampf(at.x, 0.0, 180.0)) - 0.1 or at.y > tilt_max + 0.1:
 			return "%s stands %.2f deg round and %.2f up" % [pair.mount, at.x, at.y]
 	for end: String in ["top_r", "top_l", "low_r", "low_l"]:
 		var mid: Vector2 = _outboard(cap, _pair(cap, "interceptor_mid_%s" % end))
@@ -239,6 +257,64 @@ func test_the_interceptor_pairs_bring_missiles_down_from_their_muzzles() -> void
 	var share: PackedInt64Array = _guns().intercept_share(nova)
 	assert_gt(share[1], 0, "and bring some down: %s" % [share])
 	gut.p("pulses %d, at most %.2f m from a muzzle, share %s" % [off.size(), off.max() if not off.is_empty() else INF, share])
+
+
+func test_the_interceptor_pairs_dip_to_meet_a_level_ships_fire_clear_of_their_own_hull() -> void:
+	var nova: CapitalShip = _spawn(TYPE, "EAS Nova", Factions.EARTH_ALLIANCE, 4000.0)
+	var raider: CapitalShip = _spawn(TYPE, "Raider Nova", Factions.RAIDERS, 4000.0, 1400.0)
+	if nova == null or raider == null:
+		return
+	_guns().hold(nova, true)
+	var id: int = nova.get_instance_id()
+	var off: Array[float] = []
+	var own: Array[String] = []
+	_guns().pulse_fired.connect(func(at: Vector3, _weapon: String, ship_id: int) -> void:
+		if ship_id != id:
+			return
+		off.append(_to_muzzle(nova, at))
+		for pair: CapitalGunPair in nova.gun_pairs:
+			var line: Vector3 = -(nova.global_transform * pair.tilted(pair.aimed)).basis.z
+			if pair.mount.begins_with("interceptor") and _to_pair(nova, pair, at) < 12.0 and _own_hull(nova, pair, at, at + line * 1500.0):
+				own.append(pair.mount))
+	var broken: Array[String] = []
+	var lowest: Array[float] = [0.0]
+	await _fly(30.0, func() -> bool:
+		var rule: String = _broken_rule(nova)
+		if not rule.is_empty() and broken.is_empty():
+			broken.append(rule)
+		for pair: CapitalGunPair in nova.gun_pairs:
+			lowest[0] = minf(lowest[0], _outboard(nova, pair).y)
+		return false)
+	assert_eq(broken, [] as Array[String], "no pair under its floor, and by the neighbor rule")
+	assert_gt(off.size(), 0, "they fire at a level ship's bolts")
+	assert_lt(off.max() if not off.is_empty() else INF, 12.0, "from their muzzles (they turn fast: a tick is a long way)")
+	assert_lt(lowest[0], -3.0, "the drawn pairs dip below level")
+	assert_eq(own, [] as Array[String], "no pulse's line crosses their own ship")
+	var share: PackedInt64Array = _guns().intercept_share(nova)
+	assert_gt(share[1], 0, "and bring some down: %s" % [share])
+	gut.p("level: pulses %d, share %s, dipped to %.1f deg" % [off.size(), share, lowest[0]])
+
+
+# How far World point `at` is from the nearer muzzle of `cap`'s `pair`, m.
+func _to_pair(cap: CapitalShip, pair: CapitalGunPair, at: Vector3) -> float:
+	var best: float = INF
+	for raw: Variant in TurretRig.entry_of(str(_entry(cap, pair.mount)["rig"]))["pitch_muzzles"]:
+		best = minf(best, (cap.global_transform * pair.tilted(pair.aimed) * CapitalGunArcs.vec3(raw, Vector3.ZERO)).distance_to(at))
+	return best
+
+
+# Whether the line from `from` to `to` (World) meets one of `cap`'s own bodies, `pair`, which it leaves, apart.
+func _own_hull(cap: CapitalShip, pair: CapitalGunPair, from: Vector3, to: Vector3) -> bool:
+	var skip: Array[RID] = [pair.get_rid()]
+	while true:
+		var ray := PhysicsRayQueryParameters3D.create(from, to, cap.collision_layer, skip)
+		var hit: Dictionary = cap.get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit.is_empty():
+			return false
+		if hit["collider"] == cap or cap.is_ancestor_of(hit["collider"] as Node):
+			return true
+		skip.append(hit["rid"])
+	return false
 
 
 func test_a_broken_up_novas_chunks_carry_its_pairs() -> void:

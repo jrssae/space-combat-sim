@@ -46,18 +46,37 @@ GUN_M = 120.0  # a gun's whole length, muzzle to tail: the barrel as the referen
 MOUNT_M = 79.0  # the foot's middle behind the muzzles
 MAST_M, SHORT_MAST_M = 36.0, 12.0
 MAST_Z = 95.0
-# The swivel pair: its base's middle and its tilt pin behind the muzzles, the guns' end, the axis over the bracket, the largest tilt.
-TURN_Z, PIN_Z, SWIVEL_END_M, SWIVEL_HIGH_M, TILT_DEG = 96.6, 109.5, 115.0, 16.0, 45.0
-BASE_R, RACE_R = 19.5, 17.5
+# The swivel pair: its base's middle and its tilt pin behind the muzzles, the guns' end, the largest tilt.
+TURN_Z, PIN_Z, SWIVEL_END_M, TILT_DEG = 96.6, 109.5, 115.0, 45.0
 # The hangar pair: between its barrels' axes, the pins behind the muzzles, how far out of the stub they stand, the frame's half height.
 HANGAR_PAIR_M, HINGE_Z, HINGE_OUT_M, FRAME_HALF_M = 18.6, 113.7, 18.1, 24.3
 PULSE, SWIVEL, INTERCEPTOR = "ea_pulse_cannon_fixed", "ea_pulse_cannon_swivel", "ea_interceptor_pod"
 FIXED, TURNS, HINGED = "fixed", "swivel", "hangar"
-SWIVEL_RIG, HANGAR_RIG = "ea_nova_swivel_pair", "ea_nova_hangar_pair"
+SWIVEL_RIG, INTERCEPTOR_RIG, HANGAR_RIG = "ea_nova_swivel_pair", "ea_nova_interceptor_pair", "ea_nova_hangar_pair"
+# How far below level an interceptor pair may dip by its bearing from dead ahead round outboard, straight lines between the points:
+# swept against the hull, its base and the pair beside it with 1 m to spare. Ahead the hangar block is in the way, astern the aft base.
+DIP_DEG = 10.0
+FLOOR_DEG = ((0.0, -5.0), (3.0, -6.0), (6.0, -9.0), (8.0, -DIP_DEG), (155.0, -DIP_DEG), (159.0, -5.0), (162.0, -2.5), (180.0, -2.5))
 # Of a mid pair and the aft pair beside it only one turns past abeam toward the other, which stays this far off its direction; within
 # the last degrees of its direction the turning one tilts at least this much.
 NEIGHBOR = {"keep_off_deg": 100.0, "near_deg": 40.0, "near_tilt_deg": 30.0}
 RIGHT, UP, DOWN = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, -1.0, 0.0)
+
+
+class Stand(NamedTuple):
+    """What a swivel pair stands on, heights over the bracket's plate: the barrels' axis, the base's radius and top, and the race that
+    turns on it: its radius, bottom and top. With ``yoke`` a crossbeam behind the race carries the posts, for a race too small to."""
+
+    high: float
+    base_r: float
+    base_top: float
+    race_r: float
+    race: tuple[float, float]
+    yoke: bool = False
+
+
+# The interceptors dip below level over the edge of their bracket, so theirs is lower, smaller and stands the guns a little higher.
+STANDS = {SWIVEL_RIG: Stand(16.0, 19.5, 2.5, 17.5, (2.4, 4.2)), INTERCEPTOR_RIG: Stand(18.0, 11.5, 1.5, 9.0, (1.4, 2.5), True)}
 
 
 class Place(NamedTuple):
@@ -166,14 +185,26 @@ def _gun(name: str, x: float, s: Style, end: float, mast: float, foot: float = 0
     return cs.compound(name, parts).translated((x, 0.0, 0.0))
 
 
+def _tilt_of(place: Place) -> list[float]:
+    """The least and most a turning place tilts away from its base."""
+    return [0.0, 0.0] if place.kind == HINGED else [-DIP_DEG if place.weapon == INTERCEPTOR else 0.0, TILT_DEG]
+
+
 def arc_of(place: Place) -> dict | None:
     """The way a turning place may point, beyond what today's ``traverse_deg`` and ``elevation_deg`` say: the half circle outboard from
-    dead ahead (0) to dead astern (180), the tilt away from the base, the neighbor it shares the air with. None for a fixed one."""
+    dead ahead (0) to dead astern (180), the tilt away from the base (an interceptor's from below level, by its bearing), the neighbor it
+    shares the air with. None for a fixed one."""
     if place.kind == FIXED:
         return None
-    tilt = [0.0, TILT_DEG if place.kind == TURNS else 0.0]
-    out = {"side": "outboard", "from_deg": 0.0, "to_deg": 180.0, "rest_deg": 0.0 if place.faces < 0.0 else 180.0, "tilt_deg": tilt}
+    out = {"side": "outboard", "from_deg": 0.0, "to_deg": 180.0, "rest_deg": 0.0 if place.faces < 0.0 else 180.0, "tilt_deg": _tilt_of(place)}
+    if place.weapon == INTERCEPTOR:
+        out["floor_deg"] = [list(p) for p in FLOOR_DEG]
     return {**out, "neighbor": {"name": place.neighbor, **NEIGHBOR}} if place.neighbor else out
+
+
+def rig_of(place: Place) -> str:
+    """The model that turns at ``place``."""
+    return HANGAR_RIG if place.kind == HINGED else INTERCEPTOR_RIG if place.weapon == INTERCEPTOR else SWIVEL_RIG
 
 
 def _points(place: Place, at: np.ndarray, reach: float) -> list[cp.Hardpoint]:
@@ -183,9 +214,8 @@ def _points(place: Place, at: np.ndarray, reach: float) -> list[cp.Hardpoint]:
     if place.kind == FIXED:
         params |= {"traverse_deg": 0.0, "elevation_deg": [0.0, 0.0], "barrel_m": reach, "spread_m": PAIR_M}
     else:
-        rig = SWIVEL_RIG if place.kind == TURNS else HANGAR_RIG
-        high = TILT_DEG if place.kind == TURNS else 0.0
-        params |= {"traverse_deg": 180.0, "elevation_deg": [0.0, high], "rig": rig, "rig_up": list(place.out if place.kind == TURNS else UP), "arc": arc_of(place)}
+        rig = rig_of(place)
+        params |= {"traverse_deg": 180.0, "elevation_deg": _tilt_of(place), "rig": rig, "rig_up": list(place.out if place.kind == TURNS else UP), "arc": arc_of(place)}
         if place.weapon != INTERCEPTOR:
             params["barrel_m"] = reach
     kind = cp.INTERCEPTOR if place.weapon == INTERCEPTOR else cp.TURRET
@@ -218,8 +248,9 @@ def _fixed(place: Place, s: Style) -> cp.Module:
 def _swivel_base(place: Place, s: Style) -> cp.Module:
     """What stands still of a swivel pair: the base on the bracket's plate. The pair (its mount's ``rig``) turns round its middle, its
     race 0.2 m clear of it."""
-    base = _disc(place.name, BASE_R, (-0.6, 2.5), 0.0, s, PANEL)
-    base = dataclasses.replace(base, hardpoints=tuple(_points(place, np.array([0.0, SWIVEL_HIGH_M, 0.0]), TURN_Z)))
+    stand = STANDS[rig_of(place)]
+    base = _disc(place.name, stand.base_r, (-0.6, stand.base_top), 0.0, s, PANEL)
+    base = dataclasses.replace(base, hardpoints=tuple(_points(place, np.array([0.0, stand.high, 0.0]), TURN_Z)))
     return base.mounted(place.foot, place.out, (0.0, 0.0, place.faces))
 
 
@@ -245,7 +276,8 @@ def pair_shapes(asset_id: str) -> tuple[col.Shape, ...]:
         out.append(col.capsule_between(f"mast_{k}", (x, 0.0, MAST_Z - PIN_Z), (x, MAST_M - 1.0, MAST_Z - PIN_Z), 1.0))
         out.append(col.hull(f"housing_{k}", np.array([(x + sx * (HALF_W if z < 106.0 else 7.5), y, z - PIN_Z) for sx in (-1.0, 1.0) for y, z in SWIVEL_SIDE])))
     wide = 0.5 * PAIR_M + 11.8
-    out.append(col.box("posts", (0.0, 0.5 * (6.2 - SWIVEL_HIGH_M), 0.0), (2.0 * wide, SWIVEL_HIGH_M - 1.0, 4.4)))
+    high = STANDS[asset_id].high
+    out.append(col.box("posts", (0.0, 0.5 * (6.2 - high), 0.0), (2.0 * wide, high - 1.0, 4.4)))
     return tuple(out)
 
 
@@ -297,25 +329,28 @@ def _mesh(parts: list[cp.Module]) -> Mesh:
     return Mesh.concatenate([p.part.mesh for p in parts])
 
 
-def _swivel_parts(s: Style) -> tuple[list[cp.Module], list[cp.Module]]:
+def _swivel_parts(s: Style, stand: Stand) -> tuple[list[cp.Module], list[cp.Module]]:
     """The swivel pair's carriage (the race, the posts, the pin) and its two guns, in a gun's frame."""
-    posts = [_disc("race", RACE_R, (2.4 - SWIVEL_HIGH_M, 4.2 - SWIVEL_HIGH_M), TURN_Z, s, DARK)]
+    (low, top), foot = stand.race, 3.6 - stand.high
+    posts = [_disc("race", stand.race_r, (low - stand.high, top - stand.high), TURN_Z, s, DARK)]
     outer = 0.5 * PAIR_M + 9.2
+    if stand.yoke:
+        posts.append(cs.box("yoke", (-outer - 3.0, 1.75 - stand.high, PIN_Z - 5.0), (outer + 3.0, 4.2 - stand.high, PIN_Z + 3.0), s, DARK, skin=cp.SKIN_FITTING))
     for x0, x1 in ((-outer - 2.6, -outer), (-1.3, 1.3), (outer, outer + 2.6)):  # a post outside each gun's tail, and one between the two
-        posts.append(cs.box("post", (x0, 3.6 - SWIVEL_HIGH_M, PIN_Z - 2.2), (x1, 2.6, PIN_Z + 2.2), s, PANEL, skin=cp.SKIN_FITTING))
+        posts.append(cs.box("post", (x0, foot, PIN_Z - 2.2), (x1, 2.6, PIN_Z + 2.2), s, PANEL, skin=cp.SKIN_FITTING))
     posts.append(_rod("pin", (-outer - 3.2, 0.0, PIN_Z), (outer + 3.2, 0.0, PIN_Z), 1.3, s))
     return posts, [_gun(f"gun_{k}", x, s, SWIVEL_END_M, MAST_M) for k, x in ((1, -0.5 * PAIR_M), (2, 0.5 * PAIR_M))]
 
 
-def swivel_rig(s: Style) -> kit.Rig:
-    """The swivel pair: the race and the posts turn on the base; the two guns tilt on pins at their housings' backs. Its origin is the
-    middle of the base at the barrels' height."""
+def swivel_rig(s: Style, asset_id: str = SWIVEL_RIG) -> kit.Rig:
+    """A swivel pair, the guns' or the interceptors': the race and the posts turn on the base; the two guns tilt on pins at their
+    housings' backs. Its origin is the middle of the base at the barrels' height."""
     shift = np.array([0.0, 0.0, -TURN_Z])
-    posts, pair = _swivel_parts(s)
+    posts, pair = _swivel_parts(s, STANDS[asset_id])
     pin = (0.0, 0.0, PIN_Z - TURN_Z)
     nodes = (kit.Node(kit.YAW, (("carriage", _mesh(posts).translated(shift)),)), kit.Node(kit.PITCH, (("guns", _mesh(pair).translated(shift)),), kit.YAW, pin))
     muzzles = tuple((x, 0.0, -PIN_Z) for x in (-0.5 * PAIR_M, 0.5 * PAIR_M))
-    return _rig(SWIVEL_RIG, nodes, pin, muzzles, 90.0, TILT_DEG)
+    return _rig(asset_id, nodes, pin, muzzles, 90.0, TILT_DEG)
 
 
 def hangar_rig(s: Style) -> kit.Rig:
@@ -352,5 +387,5 @@ def _rig(asset_id: str, nodes: tuple[kit.Node, ...], pin: tuple[float, float, fl
                    extra={"max_elevation_deg": tilt})
 
 
-__all__ = ["FIXED", "HANGAR_RIG", "HINGED", "INTERCEPTOR", "NEIGHBOR", "PLACES", "PULSE", "SWIVEL", "SWIVEL_RIG", "TILT_DEG", "TURNS", "Place", "arc_of", "guns", "hangar_rig",
+__all__ = ["FIXED", "HANGAR_RIG", "HINGED", "INTERCEPTOR", "INTERCEPTOR_RIG", "NEIGHBOR", "PLACES", "PULSE", "SWIVEL", "SWIVEL_RIG", "TILT_DEG", "TURNS", "Place", "arc_of", "guns", "hangar_rig",
            "pair_shapes", "swivel_rig"]

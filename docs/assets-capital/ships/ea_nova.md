@@ -23,10 +23,10 @@ marks, as the Omega's).
 | | |
 |---|---|
 | Length, span, height | 1 455, 275.4, 432.1 m |
-| Triangles (capital budget 100 000) | 79 117 without the turning pairs; the swivel pair's rig 1 654, the hangar pair's 2 512 |
+| Triangles (capital budget 100 000) | 79 117 without the turning pairs; the swivel pair's rig 1 822, the interceptor pair's 1 834, the hangar pair's 2 512 |
 | Atlas | 4 096 px, 68 cm a texel, 60 % filled; color and glow maps BC7 |
 | Textures, high and low set | 67 and 27 MB by the manifest |
-| Collision shapes | 252 in ten sections (at most 60 a section), 7 more on each swivel pair and 2 on each hangar pair; covered 1.0 at 1.5 m, within reach 1.0 at 9 m |
+| Collision shapes | 252 in ten sections (at most 60 a section), 7 more on each swivel or interceptor pair and 2 on each hangar pair; covered 1.0 at 1.5 m, within reach 1.0 at 9 m |
 | Build | about 19 minutes and 6 GB on the older development machine; its tests take about 12 minutes there |
 
 The source model maps `--right=-x --up=+z --aft=+y`. Outline against it: IoU **0.997** top, **0.995** side, **0.997** front. The hull
@@ -43,10 +43,16 @@ the bow's plates with their flood lamps, and the gun pairs.
 **Guns (Q189, Q190):** one gun model, a single 69 m barrel 14.4 m across in a faceted housing on a mast, **120 m** from muzzle to tail
 (the barrel as the references have it, the housing as short as the show's, in two blocks round a narrower neck with a band round the fore one), always in pairs side by side, 20 m apart and 39 m wide.
 Eighteen pairs, nine a side, at the gun sheet's places (`reports/M10-T167/guns.jpg`, option B): fixed ones ahead on the command
-block's flanks, the wing blocks and the fore brackets; swivel pairs on the mid and aft brackets, which turn on the bracket's plate
-through 180 degrees on the outboard side and tilt 0 to 45 degrees away from it, about a pin at the housing's back; and the hangar
+block's flanks, the wing blocks and the fore brackets; swivel pairs on the aft brackets and interceptor pairs on the mid ones, which turn on the bracket's plate
+through 180 degrees on the outboard side and tilt up to 45 degrees away from it, about a pin at the housing's back; and the hangar
 block's pairs (one a side), their own model of two barrels one above the other in an open frame, hinged at the back to turn level
 through 180 degrees.
+
+**The interceptors' stand (Q206, Q208, Q209).** The interceptor pairs dip below level to meet fire from a ship at their own height, so their
+round base is 23 m wide, not the swivel pairs' 39 m, and the guns stand 2 m higher, on a crossbeam behind the turning ring (`STANDS`).
+They dip 10 degrees from 8 to 155 degrees off the bow and less ahead and astern, where the hull is in the way (`FLOOR_DEG`): 5 degrees
+dead ahead, 2.5 dead astern. `tools/refview/dip_sweep.py` measures it: 1 m or more to the hull and to the pair's own base at every bearing.
+Without the 2 m the bracket's own plate stops them at 7 to 8.5 degrees.
 
 Sweeps of the generator's own meshes (stepped 3 degrees, every 5 degrees of tilt, 0.5 m clear) find no pose of a swivel or hangar
 pair inside its limits that touches the hull. Of a mid pair and the aft pair beside it, only one at a time turns past abeam toward the
@@ -62,14 +68,14 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
 | `ea_pulse_cannon_fixed` | `pulse_bow`, `pulse_wing`, `pulse_fore_top`, `pulse_fore_low`, `_r` and `_l` | the command block's flanks (muzzles 45 m past the bow), the wing blocks, the fore brackets | none: straight ahead, the shots crossing |
 | `ea_pulse_cannon_swivel` | `pulse_hangar_r`, `_l` | the hangar block's flanks, just ahead of the middle | turns level, 180 degrees outboard |
 | `ea_pulse_cannon_swivel` | `pulse_aft_top`, `pulse_aft_low`, `_r` and `_l` | the aft brackets; at rest they face astern | 180 degrees outboard, 0 to 45 of tilt |
-| `ea_interceptor_pod` | `interceptor_mid_top`, `interceptor_mid_low`, `_r` and `_l` | the mid brackets; at rest they face ahead | 180 degrees outboard, 0 to 45 of tilt |
+| `ea_interceptor_pod` | `interceptor_mid_top`, `interceptor_mid_low`, `_r` and `_l` | the mid brackets; at rest they face ahead | 180 degrees outboard, 10 below level (less ahead and astern) to 45 of tilt |
 
 - **The fixed pairs** turn their shots side to side to cross at the target's range (`docs/architecture/capital-ships/weapons.md`
   §22.7, "Locked ahead"), no nearer than 1 589 m ahead of the body's origin, 940 m past the bow (3.3 to
   4.8 degrees in): there the lower fore brackets' shots, thrown 1.5 degrees wide, just clear the hull.
 - **The turning pairs** follow their mounts' `arc` in play (`docs/architecture/capital-ships/turning-guns.md` §22.17): the hull has only
   their bases and frames, and each pair is a model of its own with a moving body, collision and picture. An interceptor pair cannot meet
-  a shot that comes in steeper than its 45 degrees of tilt. The hull's far mesh does not have them.
+  a shot that comes in steeper than its 45 degrees of tilt, or from further below its bracket than it dips. The hull's far mesh does not have them.
 - `seats[]`: one on each pair. `engines[]`: the four bells, a quarter of the thrust each. `lights[]`: the bay's light, the
   navigation lights on the flanks, roof, keel, bow and stern, the name's two floods, and 13 `tip` points (`CapitalTipLights`) where the references light a
   tip: red on the four masts, the boom, the long roof aerial and the three keel aerials, pale on the four probes round the bay. `bays[]`: the launch bay facing the bow, `craft` `starfury_ally`, `capacity` 24 (Q71, Q73).

@@ -35,7 +35,7 @@ from tools.procgen.styles.ea_omega import ea_omega
 from tools.procgen.tests import bay_interiors, crossing_checks
 from tools.procgen.tests.budget_table import read_budgets
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
-from tools.refview import compare, hull_gates
+from tools.refview import compare, dip_sweep, hull_gates
 
 TEST_OPTIONS = {"atlas_px": 2048, "detail_px": 128, "spacing": 4.0}  # the smallest atlas its 11 900 charts fit; coarser samples miss the boom's thin tip
 SECTIONS = ("bow", "bridge", "fuel", "spine_fore", "hangar", "spine_mid", "spine_aft", "reactor", "engine_r", "engine_l")
@@ -46,6 +46,11 @@ MIN_IOU = 0.99  # the model's own faces are drawn, so far above the fleet's 0.90
 PAIRS = ("bow", "wing", "fore_top", "fore_low")  # the fixed ones, a side
 
 _FRESH: list[Future[list[tuple[str, str]]]] = []
+
+
+def turning_rigs() -> tuple:
+    """The three models that turn on the hull."""
+    return guns.swivel_rig(ea_nova().style), guns.swivel_rig(ea_nova().style, guns.INTERCEPTOR_RIG), guns.hangar_rig(ea_nova().style)
 
 
 def mesh_digests(modules: list[cp.Module]) -> list[tuple[str, str]]:
@@ -142,7 +147,7 @@ class NovaBuildTests(unittest.TestCase):
 
     def test_no_turning_pair_reaches_a_crossing_line_at_any_pose(self) -> None:
         # The sweep sees no turning pair: whichever way one points, it must stay behind the muzzles the crossing shots leave.
-        rigs = {r.asset_id: r for r in (guns.swivel_rig(ea_nova().style), guns.hangar_rig(ea_nova().style))}
+        rigs = {r.asset_id: r for r in turning_rigs()}
         muzzles = [m for w in self.weapons.values() if w.get(crossing.OPT_IN) for m in crossing.muzzles(w)]
         hindmost = max(float(m[2]) for m in muzzles)
         for name, w in self.weapons.items():
@@ -156,11 +161,12 @@ class NovaBuildTests(unittest.TestCase):
         turning = {n: w for n, w in self.weapons.items() if "rig" in w}
         self.assertEqual(len(turning), 10)
         for name, w in turning.items():
-            hinged = "hangar" in name
-            self.assertEqual(w["rig"], guns.HANGAR_RIG if hinged else guns.SWIVEL_RIG)
+            hinged, guard = "hangar" in name, "interceptor" in name
+            self.assertEqual(w["rig"], guns.HANGAR_RIG if hinged else guns.INTERCEPTOR_RIG if guard else guns.SWIVEL_RIG)
             arc = w["arc"]
             self.assertEqual((arc["side"], arc["from_deg"], arc["to_deg"]), ("outboard", 0.0, 180.0), "the half circle away from the ship")
-            self.assertEqual(arc["tilt_deg"], [0.0, 0.0] if hinged else [0.0, 45.0], "never toward its base")
+            self.assertEqual(arc["tilt_deg"], [0.0, 0.0] if hinged else [-10.0, 45.0] if guard else [0.0, 45.0], "only an interceptor pair dips below level")
+            self.assertEqual("floor_deg" in arc, guard)
             self.assertEqual(arc["rest_deg"], 180.0 if "_aft_" in name else 0.0)
             self.assertEqual(w["forward"][2] > 0.0, "_aft_" in name, "the aft pairs rest astern")
             way_up = np.array(w["rig_up"])
@@ -245,10 +251,24 @@ class NovaLayoutTests(unittest.TestCase):
     def test_nothing_on_it_flickers_or_bleeds(self) -> None:
         self.assertEqual(hull_gates.flicker_scan({"LOD0": self.parts})["LOD0"], [])
         self.assertEqual(hull_gates.bleed_scan(self.parts), [])
-        for rig in (guns.swivel_rig(ea_nova().style), guns.hangar_rig(ea_nova().style)):
+        for rig in turning_rigs():
             own = [(f"{node.name}_{part}", mesh) for node in rig.nodes for part, mesh in node.meshes]
             self.assertEqual(hull_gates.flicker_scan({"LOD0": own})["LOD0"], [], rig.asset_id)
             self.assertEqual(hull_gates.bleed_scan(own), [], rig.asset_id)
+
+    def test_the_interceptor_pairs_dip_as_low_as_their_bracket_lets_them(self) -> None:
+        skin = np.concatenate([mesh.vertices[mesh.faces] for _, mesh in self.parts])
+        shapes = [s for s in guns.pair_shapes(guns.INTERCEPTOR_RIG) if s.name != "posts"]
+        bearings, floor = zip(*guns.FLOOR_DEG, strict=True)
+        high, pin = guns.STANDS[guns.INTERCEPTOR_RIG].high, guns.PIN_Z - guns.TURN_Z
+        for place in (p for p in guns.PLACES if p.weapon == guns.INTERCEPTOR):
+            points = dip_sweep.hull_points(skin, np.array(place.foot) + high * np.array(place.out), place.out, guns.PIN_Z + 2.0)
+            clear = lambda bearing, tilt, at=points, up=place.out: dip_sweep.is_clear(at, shapes, up, pin, bearing, tilt, 1.0)  # noqa: E731
+            for bearing in sorted({*bearings, 1.5, 7.0, 20.0, 45.0, 70.0, 90.0, 110.0, 135.0, 157.0, 160.5}):
+                lowest = float(np.interp(bearing, bearings, floor))
+                self.assertTrue(all(clear(bearing, k * lowest) for k in (0.0, 0.5, 1.0)), f"{place.name} comes within 1 m of the hull at {bearing} deg")
+            for bearing in (45.0, 90.0, 135.0):
+                self.assertFalse(clear(bearing, floor[3] - 1.0), f"{place.name} could dip further at {bearing} deg")
 
     def test_the_way_out_of_the_launch_bay_is_clear(self) -> None:
         (cx, cy), (w, h) = hull.HALL_AT, hull.HALL_SIZE
@@ -277,6 +297,7 @@ class NovaRulesTests(unittest.TestCase):
         self.assertIn(nova.ASSET_ID, BUILD_ALONE, "a 4 096 px atlas: built alone")
         self.assertIn(nova.ASSET_ID, PEAK_MB)
         self.assertIs(ASSETS[guns.SWIVEL_RIG], nova.build_swivel_pair)
+        self.assertIs(ASSETS[guns.INTERCEPTOR_RIG], nova.build_interceptor_pair)
         self.assertIs(ASSETS[guns.HANGAR_RIG], nova.build_hangar_pair)
 
     def test_a_file_lfs_has_not_fetched_is_named(self) -> None:
@@ -295,7 +316,7 @@ class NovaRulesTests(unittest.TestCase):
         self.assertEqual(len({m[0] for m in hinged.pitch_muzzles}), 1, "one over the other")
 
     def test_a_turning_pairs_collision_is_its_guns(self) -> None:
-        for rig in (guns.swivel_rig(ea_nova().style), guns.hangar_rig(ea_nova().style)):
+        for rig in turning_rigs():
             shapes = guns.pair_shapes(rig.asset_id)
             col.check_budget(rig.asset_id, list(shapes))
             tilting = next(n for n in rig.nodes if n.name == "pitch")

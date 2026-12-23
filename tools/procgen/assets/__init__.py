@@ -42,6 +42,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "ea_asimov": ea_asimov.build,
     "ea_nova": ea_nova.build,
     "ea_nova_hangar_pair": ea_nova.build_hangar_pair,
+    "ea_nova_interceptor_pair": ea_nova.build_interceptor_pair,
     "ea_nova_swivel_pair": ea_nova.build_swivel_pair,
     "ea_omega": ea_omega.build,
     "ea_panama": ea_work_ships.build_panama,
@@ -103,7 +104,8 @@ BUILD_ALONE: frozenset[str] = frozenset({"centauri_primus", "ea_asimov", "ea_hyp
 # starts builds that fit the memory left: CI's 16 GB runner was killed running two 6 GB bakes beside each other.
 PEAK_MB: dict[str, int] = {
     "babylon5_station_ref": 3000, "brakiri_avioki": 4900, "centauri_primus": 5500, "centauri_vorchan": 5400, "centauri_vorchan_ii": 5400,
-    "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 5900, "ea_nova_hangar_pair": 1700, "ea_nova_swivel_pair": 1700, "ea_omega": 6200, "ea_panama": 6500,
+    "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 5900, "ea_nova_hangar_pair": 1700, "ea_nova_interceptor_pair": 1700,
+    "ea_nova_swivel_pair": 1700, "ea_omega": 6200, "ea_panama": 6500,
     "raider_strike_carrier": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
     "ea_thunderbolt": 2200, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,
     "skylark_transport": 1800, "ea_construction_tender": 1700, "saturn_4_tanker": 1700, "saturn_8_tanker": 1700,
