@@ -23,7 +23,7 @@ marks, as the Omega's).
 | | |
 |---|---|
 | Length, span, height | 1 455, 275.4, 432.1 m |
-| Triangles (capital budget 100 000) | 79 153 without the turning pairs; the swivel pair's rig 1 654, the hangar pair's 2 512 |
+| Triangles (capital budget 100 000) | 79 117 without the turning pairs; the swivel pair's rig 1 654, the hangar pair's 2 512 |
 | Atlas | 4 096 px, 68 cm a texel, 60 % filled; color and glow maps BC7 |
 | Textures, high and low set | 67 and 27 MB by the manifest |
 | Collision shapes | 252 in ten sections (at most 60 a section), 7 more on each swivel pair and 2 on each hangar pair; covered 1.0 at 1.5 m, within reach 1.0 at 9 m |
@@ -71,7 +71,8 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
   their bases and frames, and each pair is a model of its own with a moving body, collision and picture. An interceptor pair cannot meet
   a shot that comes in steeper than its 45 degrees of tilt. The hull's far mesh does not have them.
 - `seats[]`: one on each pair. `engines[]`: the four bells, a quarter of the thrust each. `lights[]`: the bay's light, the
-  navigation lights on the flanks, roof, keel, bow, stern, masts and boom, and the name's two floods. `bays[]`: the launch bay facing the bow, `craft` `starfury_ally`, `capacity` 24 (Q71, Q73).
+  navigation lights on the flanks, roof, keel, bow and stern, the name's two floods, and 13 `tip` points (`CapitalTipLights`) where the references light a
+  tip: red on the four masts, the boom, the long roof aerial and the three keel aerials, pale on the four probes round the bay. `bays[]`: the launch bay facing the bow, `craft` `starfury_ally`, `capacity` 24 (Q71, Q73).
   `jump_point`: none of its own; it uses gates and other ships' points (Q171).
 
 ### Sections

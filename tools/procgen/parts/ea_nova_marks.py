@@ -6,15 +6,16 @@
 * **letter**: the first letter of the ship's name, light grey rimmed in black, on the lower half of each lower plate;
 * **X**: the renegades' red X on each vertical plate and the roof, which only a renegade ship wears;
 * **floods**: a lamp on a short bracket under the name, shining up the plate, its pool baked into the plate's maps;
-* **running lights and beacons**: green to starboard, red to port, white on the roof, red-orange under the keel and at the stern, red
-  points beside the masts' and the nose boom's tips, small red ones along the spine's corners, a soft one on the bow's face.
+* **running lights and beacons**: green to starboard, red to port, white on the roof, red-orange under the keel and at the stern, small
+  red ones along the spine's corners, a soft one on the bow's face;
+* **tip lights**: a small red point at the tip of every mast, of the nose boom and of the long aerials, and a pale one on each of the four
+  probes round the launch bay: the tips the reference renders light.
 
 Frame and numbers as ``parts/ea_nova_hull.py``'s. Each plate is drawn on its own side, so its marks are placed on each side too.
 """
 
 from __future__ import annotations
 
-import dataclasses
 from collections.abc import Sequence
 
 import numpy as np
@@ -47,8 +48,18 @@ FLOOD_RGB = (244, 240, 232)
 BEACON_RED = (1.0, 0.22, 0.05)  # the show's red-orange (the Omega's running red)
 RED_GLOW = (1.0, 0.12, 0.04)
 UP, DOWN, RIGHT, LEFT, AHEAD = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, -1.0)
-# The beacons (name, at, section): beside each tip, facing out, so they add nothing to the hull's size.
-BEACONS = (("light_mast_top", (-8.5, 173.3, 230.7), "bridge"), ("light_mast_keel", (-7.9, -257.3, 241.85), "bow"), ("light_boom", (-21.0, -114.24, 1.5), "bow"))
+# The tip lights by the module that carries them: name, the tip, the way it points, its color and radius (m).
+TIP_RED, TIP_PALE = (1.0, 0.05, 0.03), (1.0, 0.72, 0.3)
+TIP_M, PROBE_TIP_M = 1.6, 1.0
+_AFT, _AHEAD, _UP, _DOWN = (0.0, 0.0, 1.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), (0.0, -1.0, 0.0)
+TIPS = {
+    "boom": (("tip_boom", (-21.6, -114.2, 0.0), _AHEAD, TIP_RED, TIP_M),),
+    "fittings_bridge": (("tip_mast_top_fore", (-9.9, 174.1, 230.7), _UP, TIP_RED, TIP_M), ("tip_mast_top_aft", (7.4, 174.1, 271.5), _UP, TIP_RED, TIP_M),
+                        *((f"tip_probe_{'top' if y > 0.0 else 'low'}_{'r' if x > 0.0 else 'l'}", (x, y, 132.2), _AHEAD, TIP_PALE, PROBE_TIP_M) for x in (-23.2, 24.2) for y in (-14.75, 16.37))),
+    "fittings_bow": (("tip_mast_keel_fore", (-8.6, -258.1, 241.85), _DOWN, TIP_RED, TIP_M), ("tip_mast_keel_aft", (-8.6, -222.5, 253.15), _DOWN, TIP_RED, TIP_M),
+                     ("tip_aerial_top", (26.4, 77.0, 101.6), _AHEAD, TIP_RED, TIP_M), ("tip_aerial_keel", (0.3, -160.7, 91.9), _AHEAD, TIP_RED, TIP_M),
+                     ("tip_aerial_aft_l", (-6.0, -162.1, 348.5), _AFT, TIP_RED, TIP_M), ("tip_aerial_aft_r", (6.6, -162.1, 348.5), _AFT, TIP_RED, TIP_M)),
+}  # fmt: skip
 # The running lights on the outer edges of the spine's fins, above and below the axis: each stretch's z from and to, and its section.
 RUNNING_AT, RUNNING_PITCH_M, RUNNING_SIZE_M = (54.3, 43.2), 17.5, 1.0
 RUNNING = ((395.0, 430.0, "spine_fore"), (470.0, 535.0, "spine_fore"), (725.0, 790.0, "spine_mid"), (828.0, 895.0, "spine_mid"), (934.0, 1060.0, "spine_aft"))
@@ -98,7 +109,11 @@ def plate_marks(side: str) -> list[cp.Hardpoint]:
 
 
 def marks_on(key: str) -> list[cp.Hardpoint]:
-    """The marks painted on a module of the hull."""
+    """The marks painted on a module of the hull and the lights on its tips."""
+    return [*_painted(key), *(fittings.tip_light(*tip) for tip in TIPS.get(key, ()))]
+
+
+def _painted(key: str) -> list[cp.Hardpoint]:
     if key in ("armour_r", "armour_l"):
         return plate_marks(key[-1])
     if key == "decks_bridge":
@@ -108,7 +123,7 @@ def marks_on(key: str) -> list[cp.Hardpoint]:
 
 # --- the lamps ---------------------------------------------------------------------------------------------------------------------
 def lamps() -> list[cp.Module]:
-    """The running lights, the beacons and the floods' lamps."""
+    """The running lights and the floods' lamps."""
     lamp = fittings.lamp
     out = [
         lamp("light_starboard", "starboard", (0.05, 1.0, 0.1), 400.0, 4.0).mounted((PLATE_X["r"], 48.5, 350.0), RIGHT).in_section("bow"),
@@ -118,11 +133,9 @@ def lamps() -> list[cp.Module]:
         lamp("light_stern", "beacon", BEACON_RED, 600.0, 4.0).mounted((0.0, 96.0, 1254.0), UP).in_section("reactor"),
         lamp("light_bow", "beacon", BEACON_RED, 60.0, 2.4).mounted(BOW_LAMP_AT, AHEAD, UP).in_section("bridge"),
     ]  # fmt: skip
-    out += [lamp(name, "beacon", BEACON_RED, 150.0, 1.0).mounted(at, RIGHT).in_section(section) for name, at, section in BEACONS]
     for side in "rl":
         out += [lamp(f"{f.name}_{side}", "flood", FLOOD_LAMP, f.range_m, 1.6, 0.6).mounted(_mirror(f.lamp, side), _mirror(f.direction(), side)).in_section("bow") for f in floods(side)]
-    tips = {name for name, *_ in BEACONS}  # on the masts' ends, which shots pass through
-    return [(dataclasses.replace(m, shapes=(), covered=False) if m.name in tips else m).on_side(cp.LONE) for m in out]
+    return [m.on_side(cp.LONE) for m in out]
 
 
 def brackets(s: Style) -> list[cp.Module]:
@@ -155,5 +168,5 @@ def flood_pools() -> list[tuple[str, Marking]]:
             for f in floods(side)]
 
 
-__all__ = ["BEACONS", "BEACON_RED", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOOD_LAMP", "FLOOD_RGB", "LETTER_M", "NAME_AT", "NAME_INK", "PLATE_X", "brackets", "flood_pools", "floods", "lamps", "marks_on",
+__all__ = ["BEACON_RED", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOOD_LAMP", "FLOOD_RGB", "LETTER_M", "NAME_AT", "NAME_INK", "PLATE_X", "TIPS", "brackets", "flood_pools", "floods", "lamps", "marks_on",
            "plate_marks", "running_lights"]

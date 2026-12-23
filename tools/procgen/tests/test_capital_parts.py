@@ -234,6 +234,14 @@ class CapitalPartsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "role"):
             fittings.lamp("bad", "sideways", (1.0, 1.0, 1.0), 10.0)
 
+    def test_a_tip_light_stands_past_its_tip_with_no_lamp_on_the_hull(self) -> None:
+        point = fittings.tip_light("tip", (1.0, 20.0, 3.0), (0.0, 2.0, 0.0), (1.0, 0.1, 0.05), 2.0)
+        self.assertEqual(point.kind, cp.LIGHT)
+        np.testing.assert_allclose(point.position, (1.0, 21.0, 3.0))
+        self.assertEqual(point.params, {"role": fittings.TIP, "colour": [1.0, 0.1, 0.05], "radius_m": 2.0})
+        with self.assertRaises(ValueError):
+            fittings.tip_light("tip", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.0)
+
     def test_a_module_moves_its_mesh_shapes_and_hardpoints_together(self) -> None:
         for name in ("turret_mount", "launch_bay", "engine_block"):
             m = self.parts[name]

@@ -75,6 +75,9 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 	_add_doors(ship)
 	ship.hull_piece.hide_when_far()  # its marks and doors go with the full mesh past the swap
 	_add_bay_interiors(ship)
+	ship.tip_lights = CapitalTipLights.make(ship._hardpoints)
+	if ship.tip_lights != null:
+		ship.add_child(ship.tip_lights)  # on the ship, so they still show on its far mesh
 	ship.hangar = CapitalHangar.make(ship)
 	if ship.hangar != null:
 		ship.add_child(ship.hangar)

@@ -9,7 +9,8 @@ extends Node
 ## (`x;y;z`, its own frame) held `distance_m` ahead of the camera (empty: its centre); `livery` a `wing:number` (empty: plain).
 ## `lit+bays` or `dark+bays` also lights every bay's red lamp, as an open door does in the game (M10-T22); `lit+noglow` turns the
 ## model's glow off (its engines dark, M10-T68). A `livery` of
-## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53).
+## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53). A
+## hull with painted marks shot without a name says on the picture that they are left out. Its tip lights are always drawn.
 ## `guns` (`turn;tilt`, degrees) turns the turning guns a capital's mounts name (`rig`) outboard from their rest and tilts them up.
 ## An option is read from `<asset>_options/<option>/<asset>/`, as the hull sheets'. An asset of `-` is a shot of the empty
 ## scene, whose video memory is the baseline for the model's.
@@ -18,6 +19,7 @@ const VIEWS: PackedStringArray = ["three_quarter", "rear_quarter", "top", "botto
 const YAW_DEG: float = 38.0
 const PITCH_DEG: float = 16.0
 const FIELDS: int = 9
+const BARE_NOTE: String = "bare model: its painted name, letter and emblem are left out"
 
 var main: Main
 var options: Dictionary = {"out": "", "settle": "50", "shots": ""}
@@ -25,6 +27,7 @@ var shots: Array[PackedStringArray] = []
 var _key_star: DirectionalLight3D = null
 var _model: MeshInstance3D = null
 var _bay_lamps: Array[LightEmitter] = []
+var _note: Label = null  # what the picture leaves out
 var _index: int = -1
 var _frame: int = 0
 
@@ -130,10 +133,35 @@ func _park(shot: PackedStringArray) -> String:
 		_no_glow(_model)
 	if shot[5].ends_with("+bays"):
 		_add_bay_lamps(asset_id, root)
-	if shot.size() > 7 and shot[7].begins_with("name:"):
+	var hardpoints: Dictionary = _hardpoints(asset_id, root)
+	var tips: CapitalTipLights = CapitalTipLights.make(hardpoints)
+	if tips != null:
+		_model.add_child(tips)
+	var named: bool = shot[7].begins_with("name:")
+	_say_bare(not named and not HullMarks.marks_of(hardpoints).is_empty())
+	if named:
 		_add_marks(asset_id, root, shot[7].trim_prefix("name:"))
 		_paint_for(asset_id, root, shot[7].trim_prefix("name:"))
 	return ""
+
+
+# The model's hardpoints, or an empty dictionary when it has none.
+func _hardpoints(asset_id: String, root: String) -> Dictionary:
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(root.path_join(asset_id).path_join("hardpoints.json")))
+	return read if read is Dictionary else {}
+
+
+# Writes on the picture that the hull's painted marks are left out, or clears the note.
+func _say_bare(bare: bool) -> void:
+	if _note == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 100
+		_note = Label.new()
+		_note.text = BARE_NOTE
+		_note.position = Vector2(12.0, 8.0)
+		layer.add_child(_note)
+		add_child(layer)
+	_note.visible = bare
 
 
 # The per-ship paint a ship of that name wears (a liner's band livery, M10-T53), on the model and its rotating pieces.
@@ -155,8 +183,8 @@ func _paint_for(asset_id: String, root: String, display_name: String) -> void:
 # faction-only marks stay off.
 func _add_marks(asset_id: String, root: String, display_name: String) -> void:
 	var dir: String = root.path_join(asset_id)
-	var hp: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("hardpoints.json")))
-	if not hp is Dictionary or not (hp as Dictionary).get("mark_atlas") is Dictionary:
+	var hp: Dictionary = _hardpoints(asset_id, root)
+	if not hp.get("mark_atlas") is Dictionary:
 		return
 	for node: HullMarkNode in HullMarkNode.build_all(HullMarks.marks_of(hp), hp["mark_atlas"], dir, display_name):
 		node.visible = node.only_faction == &""
@@ -165,11 +193,10 @@ func _add_marks(asset_id: String, root: String, display_name: String) -> void:
 
 # Every bay's red lamp at full strength, so its open hall reads as the game lights it.
 func _add_bay_lamps(asset_id: String, root: String) -> void:
-	var hp: Variant = JSON.parse_string(FileAccess.get_file_as_string(root.path_join(asset_id).path_join("hardpoints.json")))
 	var rig: LightRig = LightRig.of(main)
-	if not hp is Dictionary or rig == null:
+	if rig == null:
 		return
-	for light: Variant in (hp as Dictionary).get("lights", []):
+	for light: Variant in _hardpoints(asset_id, root).get("lights", []):
 		if light is Dictionary and str((light as Dictionary).get("role", "")) == "bay":
 			var c: Array = light.get("colour", [1.0, 0.0, 0.0]) as Array
 			var lamp := LightEmitter.new(str(light["name"]), LightEmitter.PRIORITY_CABIN, Color(float(c[0]), float(c[1]), float(c[2])),

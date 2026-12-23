@@ -69,6 +69,8 @@ var bay_doors: Dictionary = {}
 ## Its bays' halls as trigger volumes (a ship inside is lit as the hall is) and its open bays' lamps; null without (M10-T72).
 var bay_zones: InteriorZones = null
 var bay_lamps: CapitalBayLamps = null
+## The small lights at the tips of its masts and aerials; null for a hull without.
+var tip_lights: CapitalTipLights = null
 ## Its hangar (M10-T17): the craft its bays launch and recover; null for a hull whose bays take none. Empty until stocked.
 var hangar: CapitalHangar = null
 ## Its docking collars (M10-T53): where small craft mate with it; null for a hull without `docking_ports`.
@@ -581,8 +583,10 @@ func _on_restored() -> void:
 		TierDirector.current().mark_hulk(self, false)
 
 
-# Its bays' lamps (the open halls' and the doors') at `level` of their strength: out with a hulk's other lights.
+# Its tip lights and its bays' lamps (the open halls' and the doors') at `level` of their strength: out with a hulk's other lights.
 func _set_lamps(level: float) -> void:
+	if tip_lights != null:
+		tip_lights.set_level(level)
 	if bay_lamps != null:
 		bay_lamps.set_level(level)
 	for door: Variant in bay_doors.values():

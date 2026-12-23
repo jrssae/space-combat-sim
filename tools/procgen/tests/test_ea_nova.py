@@ -24,6 +24,7 @@ from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.parts import capital as cp
+from tools.procgen.parts import capital_fittings as fittings
 from tools.procgen.parts import ea_nova_guns as guns
 from tools.procgen.parts import ea_nova_hull as hull
 from tools.procgen.parts import ea_nova_marks as marks
@@ -191,7 +192,7 @@ class NovaBuildTests(unittest.TestCase):
         for e in self.hp["engines"]:
             self.assertAlmostEqual(self.authored(e["position"])[2], hull.ENGINE_MOUTH_Z, places=2)
         roles = sorted(light["role"] for light in self.hp["lights"])
-        self.assertEqual(roles, ["bay", *["beacon"] * 6, *["flood"] * 2, "port", "starboard", "top"])
+        self.assertEqual(roles, ["bay", *["beacon"] * 3, *["flood"] * 2, "port", "starboard", *["tip"] * 13, "top"])
         port = next(light for light in self.hp["lights"] if light["role"] == "port")
         self.assertLess(port["position"][0], 0.0, "red to port")
         names = sorted(m["name"] for m in self.hp["marks"])
@@ -351,6 +352,17 @@ class NovaRulesTests(unittest.TestCase):
         self.assertTrue(np.all(np.diff(halo) < 0.0) and halo[3] < 0.1 * halo[0], "gone up the bell")
         for mirror in ((-1.0, 1.0, 1.0), (1.0, -1.0, 1.0)):
             np.testing.assert_allclose(hull.engine_halo(points * mirror, ahead * mirror), halo)
+
+    def test_a_light_stands_at_each_lit_tip_of_the_model(self) -> None:
+        corners = source.reference()[0].reshape(-1, 3)
+        lights = [light for key in marks.TIPS for light in marks.marks_on(key) if light.params.get("role") == fittings.TIP]
+        self.assertEqual(len(lights), 13)
+        self.assertEqual(sum(light.params["colour"] == list(marks.TIP_RED) for light in lights), 9, "the masts, the boom and the aerials are red")
+        for light in lights:
+            off = corners - np.asarray(light.position)
+            near = off[(off * off).sum(axis=1) < 4.0**2]
+            self.assertGreater(len(near), 2, f"{light.name} is at a tip of the model")
+            self.assertLess(float((near @ np.asarray(light.forward)).max()), -0.7, f"{light.name} is past its tip, so nothing beside it covers it")
 
     def test_each_sides_marks_lie_on_its_own_plate(self) -> None:
         by_side = {s: {m.name[:-2]: m for m in marks.plate_marks(s)} for s in "rl"}

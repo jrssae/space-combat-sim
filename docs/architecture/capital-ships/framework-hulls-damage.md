@@ -59,6 +59,7 @@ src/capital/capital_console.gd     the `capital` provider and command
 src/capital/hulk_stages.gd         HulkStages, pure: a disabled hull's wind-down (T10, §22.5)
 src/capital/hulk_roster.gd         HulkRoster, pure: the hulks kept, oldest first, and the cap (T10)
 src/capital/capital_hulk_lights.gd CapitalHulkLights: one disabled ship's own glow materials, dimmed (T10)
+src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' and aerials' tips, dimmed with them
 ```
 
 - **The body.** `CapitalShip.create(type, faction, name, velocity)` reads the catalogue entry (`role: capital`, its

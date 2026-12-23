@@ -103,19 +103,19 @@ tools/procgen/assets/capital_test_cruiser.py   the test hull: one of every part,
     `exit` (the mouth's centre) and `mouth_m`, `depth_m` or `radius_m`, `length_m`;
   - `engines[]`: `thrust` (the push on the ship), `exhaust`, `share` (of the ship's thrust; they add up to 1), `radius_m`;
   - `rotors[]`: `piece`, `pivot`, `axis`, `spin_rad_s`, `sections`;
-  - `lights[]`: `direction`, `role` (`port`, `starboard`, `top`, `beacon`, `flood`), `colour` (linear RGB), `range_m`;
-  - `marks[]` (M10-T21, painted lettering): `position` (the letter's centre on the face), `normal`, `up`, `text` (`initial`, the
-    first letter of the ship's name, or a fixed string), `height_m`, `colour`, optional `stretch` (wider print); with `mark_atlas`
+  - `lights[]`: `direction`, `role` (`port`, `starboard`, `top`, `beacon`, `flood`), `colour` (linear RGB), `range_m`; or `tip` with a
+    `radius_m` (`tip_light`): a point at a mast's tip (`CapitalTipLights`);
+  - `marks[]` (painted lettering): `position` (the letter's centre on the face), `normal`, `up`, `text` (`initial`, the
+    ship's first letter, or a fixed string), `height_m`, `colour`, optional `stretch` (wider print); with `mark_atlas`
     (`file`, `chars`, `columns`, `glyph_height_share`, `widths`, `tracking`, `space`: the letters' own widths, so `HullMarks.offsets`
     spaces them as type) when any exist. `parts/capital_fittings.hull_mark` makes one; `core/glyphs.py` draws a bold condensed
-    sans A to Z and 0 to 9 in the show's style (M10-T22: strokes in code, no font file, edges antialiased from the exact
-    distance) into `<asset>_marks.png` (6 by 6 cells of 256 px, lossless with mipmaps, sampled anisotropically; no geometry or
+    sans A to Z and 0 to 9 (strokes in code, edges antialiased) into `<asset>_marks.png` (6 by 6 cells of 256 px, lossless with mipmaps, sampled anisotropically; no geometry or
     hull texture spent);
   - `chunks[]` gain `piece`; `jump_point` as the carrier's.
 - **Collision** (above): one entry of `collision.pieces` per section, named for it, with `piece` (the body that carries
   it); 64 shapes a section and 32 points a hull by default; `coverage` over the whole skin. A bay's hall and a rotating
   collar's bore stay open (four walls and a back; ring sectors).
-- **The interior layer** (M10-T72, Q68, as Babylon 5's halls: docs/assets-station.md): every `bay`'s hall, a box from its
+- **The interior layer** (as Babylon 5's halls: docs/assets-station.md): every `bay`'s hall, a box from its
   hardpoint (`capital_bays.hall_of`: the mouth `exit` plus a sixth of its height, `mouth_m` across, `depth_m` back), takes the
   faces inside it (walls, deck, back, strips, lamps, fillets; not the frame on the mouth's plane) out of the piece's glb into
   `<id>_interior.glb` (`mesh.interior_file`, `interior_triangles`; the chunks keep them). The game draws it under the hull's

@@ -171,6 +171,21 @@ func test_the_red_x_marks_show_on_a_renegade_nova_only() -> void:
 	assert_eq(shown.get(RENEGADES), 3, "a renegade one wears three: each vertical plate and the roof")
 
 
+func test_its_mast_and_aerial_tips_are_lit_and_go_out_with_a_disabled_ship() -> void:
+	var cap: CapitalShip = _spawn_broadside(RENEGADES)
+	if cap == null:
+		return
+	assert_not_null(cap.tip_lights)
+	if cap.tip_lights == null:
+		return
+	assert_eq(cap.tip_lights.places.size(), 13, "four masts, the boom, four aerials and the launch bay's four probes")
+	assert_eq(cap.tip_lights.get_parent(), cap, "on the ship, not on the hull that gives way to its far mesh")
+	assert_gt(cap.tip_lights.drawn(0).r, 0.5, "lit")
+	assert_true(cap.scuttle())
+	await _fly(cap.hulk_stages.lights_fade_s + 0.6, func() -> bool: return not cap.hulk_stages.lights_fading())
+	assert_eq(cap.tip_lights.drawn(0).r, 0.0, "out with its other lights")
+
+
 func test_it_flies_on_its_mains_and_brakes_on_its_retros() -> void:
 	var rest: Vector3 = main.world.rest_velocity()
 	var cap: CapitalShip = CapitalShip.create(TYPE, Factions.EARTH_ALLIANCE, "EAS Schwarzkopf", rest)
