@@ -140,6 +140,29 @@ func test_the_skip_takes_the_ship_through_from_the_line_up_or_the_run_in() -> vo
 	assert_eq(GateJump.new().skip_through(), PackedStringArray(), "no jump: nothing to skip")
 
 
+# A capital's jump (`set_hull`) waits for the host to say it has settled on the axis, wherever that is, gives up once it has
+# flown past the plane with no vortex to take it, and is clear of the arrival its own length farther out than a fighter.
+func test_a_capitals_jump_runs_in_once_settled_and_gives_up_past_the_gate() -> void:
+	var jump := GateJump.new()
+	jump.set_hull(800.0, 100.0)
+	jump.start()
+	_run(jump, 1.0, DEPARTURE)
+	assert_eq(jump.state, GateJump.State.LINE_UP, "at the departure point, but not settled")
+	jump.hull_settled = true
+	assert_eq(_run(jump, DT, DEPARTURE + Vector3(0.0, 0.0, -900.0)), PackedStringArray([GateJump.EV_RUN_IN]))
+	_run(jump, GateJump.RUN_IN_TIMEOUT_S + 50.0, DEPARTURE)
+	assert_eq(jump.state, GateJump.State.RUN_IN, "it has the time its size needs")
+	jump.went_past = true
+	assert_eq(_run(jump, DT, Vector3(0.0, 0.0, 400.0)), PackedStringArray([GateJump.EV_ABORT]))
+	assert_string_contains(jump.ended_why, "before its vortex opened")
+	assert_eq(jump.clear_m, GateJump.CLEAR_M + 800.0)
+	assert_gt(jump.clear_s, GateJump.CLEAR_S)
+	jump.set_hull(0.0, 0.0)
+	assert_false(jump.for_hull)
+	assert_eq(jump.clear_m, GateJump.CLEAR_M, "a fighter's jump is as it was")
+	assert_eq(jump.run_in_timeout_s, GateJump.RUN_IN_TIMEOUT_S)
+
+
 # A ship just out of the gate crosses the departure point flying away: the run-in (and with it the vortex and the shot) waits
 # until it has turned round (M7-T28).
 func test_the_run_in_waits_for_a_ship_flying_away_from_the_gate() -> void:

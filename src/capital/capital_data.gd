@@ -158,6 +158,11 @@ static func hull_lists(hull_id: String, key: String, weapon: String) -> bool:
 	return names is Array and (names as Array).has(weapon)
 
 
+## Whether hull `hull_id` may go through a jumpgate, its size aside (its loadout's `uses_gates`, true when it says nothing).
+static func uses_gates(hull_id: StringName) -> bool:
+	return bool(hull_entry(String(hull_id)).get("uses_gates", true))
+
+
 ## The file's table under `key` (M10-T09: `blasts`), empty when it has none. Shared and read-only to the caller.
 static func table(key: String) -> Dictionary:
 	var found: Variant = _read().get(key)

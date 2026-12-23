@@ -95,6 +95,15 @@ func _offered_anywhere() -> TargetInteraction:
 	return target.interaction
 
 
+# What the HUD says on a target whose interaction this ship can never run ("" for any other).
+func _ruled_out_text() -> String:
+	var target: Targetable = selected()
+	if target == null or target.interaction == null or not services.player_alive or services.controls_locked():
+		return ""
+	var why: String = target.interaction.ruled_out_why()
+	return notice_text(target.display_name, why) if not why.is_empty() else ""
+
+
 # From the player's ship to the selected target's marker, m (INF with none).
 func _distance_to_selected() -> float:
 	var target: Targetable = selected()
@@ -133,13 +142,13 @@ func run_offered() -> String:
 
 
 ## The HUD's prompt line: an answer while it shows, else the button prompt within reach, else a plain status saying how close to
-## come (no button: the maintainer's rule), else ""; the approach cue's closing speed and state after it while the ship moves.
+## come (no button: the maintainer's rule), else why this ship can never run it, else ""; the approach cue's closing speed and state after it while the ship moves.
 func prompt_line() -> String:
 	if _notice_left_s > 0.0:
 		return _notice
 	var interaction: TargetInteraction = _offered_anywhere()
 	if interaction == null:
-		return ""
+		return _ruled_out_text()
 	var distance: float = _distance_to_selected()
 	var approach: ApproachCue = cue()
 	var suffix: String = approach.status_suffix(BindingNames.of_action(InputAdapter.BRAKE)) if approach != null else ""

@@ -140,11 +140,18 @@ static func inside(space: PhysicsDirectSpaceState3D, at: Vector3, ship: Ship) ->
 	query.shape = sphere
 	query.transform = Transform3D(Basis.IDENTITY, at)
 	query.collision_mask = SOLID_MASK
-	query.exclude = [ship.get_rid()]
+	query.exclude = _own(ship)
 	return not space.intersect_shape(query, 1).is_empty()
 
 
 # Something solid stands between the camera and the ship.
 static func view_blocked(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, ship: Ship) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(from, to, SOLID_MASK, [ship.get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(from, to, SOLID_MASK, _own(ship))
 	return not space.intersect_ray(query).is_empty()
+
+
+static func _own(ship: Ship) -> Array[RID]:
+	var out: Array[RID] = []
+	for body: PhysicsBody3D in ship.own_bodies():
+		out.append(body.get_rid())
+	return out

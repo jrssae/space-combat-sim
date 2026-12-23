@@ -34,6 +34,10 @@ const FEATURE_MIN_S: float = 2.5
 const MIN_HOLD_S: float = 1.0
 ## What the data's gate actor is called; `keys` swaps it for the caller's name.
 const GATE_ACTOR: String = "gate"
+const PLAYER_ACTOR: String = "player"
+## The takes that ride with the player's ship are made for a fighter; a capital's are longer by its bounding radius over this, m:
+## far enough out that the camera is outside the hull and the gate's arms stay in the picture.
+const CAPITAL_SHOT_RADIUS_M: float = 30.0
 ## A mouth take's tag: made for the moment the ship enters the mouth, or only for before it (a close take whose view the core
 ## would fill); a take with neither goes anywhere. A stage's slices are `BEFORE`, `ENTRY` or `AFTER` the entry ("" elsewhere).
 const ENTRY: String = "entry"
@@ -43,6 +47,8 @@ const AFTER: String = "after"
 ## `{id, keys, when?}` per take, by slot.
 var takes: Dictionary = {}
 var cut_lead_s: float = DEFAULT_CUT_LEAD_S
+## The takes' offsets from the player's ship are this many times as long (`JumpgateCamera.fit_shots`).
+var player_scale: float = 1.0
 var error: String = ""
 
 
@@ -215,7 +221,8 @@ static func fits(tag: String, slice: String) -> bool:
 	return tag.is_empty() or tag == slice
 
 
-## A take's keys as written, the gate's actor named `gate_actor`. Empty for an unknown take.
+## A take's keys as written, the gate's actor named `gate_actor` and the player's offsets at `player_scale`. Empty for an unknown
+## take.
 func keys(slot: StringName, id: String, gate_actor: String) -> Array:
 	var out: Array = []
 	for raw: Variant in _entry(slot, id).get("keys", []):
@@ -223,6 +230,10 @@ func keys(slot: StringName, id: String, gate_actor: String) -> Array:
 		for part: String in ["position", "look_at"]:
 			if key.get(part) is Dictionary and String((key[part] as Dictionary).get("actor", "")) == GATE_ACTOR:
 				key[part]["actor"] = gate_actor
+			elif player_scale != 1.0 and key.get(part) is Dictionary and String((key[part] as Dictionary).get("actor", "")) == PLAYER_ACTOR:
+				var offset: Variant = (key[part] as Dictionary).get("offset")
+				if offset is Array:
+					key[part]["offset"] = (offset as Array).map(func(m: float) -> float: return m * player_scale)
 		out.append(key)
 	return out
 

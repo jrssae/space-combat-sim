@@ -45,6 +45,17 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   `chase_anchor`. A fighter's view comes back with a fighter.
 - **Loss.** Its damage is the capital's (`Combatant.damageable`). Disabled, it blows up at once: nobody is left to fly a hulk.
   `CapitalShip` draws its own break-up; the respawn brings the same hull back whole.
-- **Not offered:** fighters (the hangar and cradles are empty), docking, a jump through a gate or a jump point.
-- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+- **Jumping through a gate** (Q204). The gate's prompt, abort, skip and shots are every ship's (`JumpgateHost`), acting on
+  `flown_body()`; while away the capital is parked as the low-attention tier parks one (`Ship.set_away`), damage and turrets kept.
+  - *Does it fit?* `GateFit` (`src/props/gate_fit.gd`) measures the hull's cross-section, turning sections swept round, about its
+    middle, against the mouth's ellipse less `MARGIN_M`; `"uses_gates": false` in `data/capitals/loadouts.json` rules gates out
+    whatever the size. A hull refused by either is offered no jump, and the HUD says why while the gate is targeted
+    (`TargetInteraction.ruled_out`, `JumpgateHost.hull_refusal`, `jump_refusal`).
+  - *The way in* is `GateHullRun` (`src/props/gate_hull_run.gd`), since `GateAutopilot` counts on a fighter's thrust: the hull comes to
+    rest on the axis first (its middle, not its origin), turning its mains onto the way only when that is quicker than sliding, and then
+    runs in on its mains without stopping, so the vortex opens for it on time. If it still passes with no vortex open, the jump ends there.
+  - *The takes* that ride with the ship stand off by its size (`GateShotPool.player_scale`), and film the run-in's last
+    `HULL_SHOTS_S`. Control comes back once the stern is clear.
+- **Not offered:** fighters (the hangar and cradles are empty), docking, opening its own jump point.
+- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.

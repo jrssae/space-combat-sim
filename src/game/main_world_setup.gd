@@ -228,6 +228,7 @@ func _offer_jump(gate: Jumpgate) -> void:
 			func() -> String: return services.gates.start_jump(gate),
 			func() -> bool: return services.gates.targeted_gate() == gate and not services.gates.jump.is_active(), GateJumpRequest.range_m())
 	gate.targetable.interaction.reach = func() -> float: return services.gates.request_range_m(gate)  # farther out closing fast
+	gate.targetable.interaction.ruled_out = func() -> String: return services.gates.hull_refusal(gate)
 
 
 func _spawn_props(props: Array) -> void:

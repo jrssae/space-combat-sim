@@ -66,6 +66,8 @@ static func _friendly_point(ship: CapitalShip, world: WorldFrame, pool: JumpPoin
 
 static func _nearest_gate(ship: CapitalShip, world: WorldFrame) -> Jumpgate:
 	var best: Jumpgate = null
+	if not CapitalData.uses_gates(ship.type_id):
+		return null
 	for node: Node in ship.get_tree().get_nodes_in_group(Jumpgate.GROUP):
 		var gate := node as Jumpgate
 		if gate == null or not gate.is_inside_tree() or gate.vortex == null or not world.is_ancestor_of(gate):

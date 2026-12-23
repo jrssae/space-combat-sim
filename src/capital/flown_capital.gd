@@ -149,6 +149,9 @@ func _build() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if capital.is_tier_parked():
+		capital.global_transform = global_transform  # away: the world shifts the seat, and the capital stays under it
+		return
 	if linear_velocity != _put_velocity or angular_velocity != _put_spin:
 		_push_velocities()
 	_copy_pose()
@@ -170,6 +173,23 @@ func frame_boost(dv: Vector3) -> void:
 
 func flown_body() -> RigidBody3D:
 	return capital
+
+
+func own_bodies() -> Array[PhysicsBody3D]:
+	var out: Array[PhysicsBody3D] = [self, capital]
+	out.append_array(capital.rotors)
+	return out
+
+
+## Away, the capital is parked as a ship in the low-attention tier is: off Jolt, the scan and its weapons' rows, its damage kept.
+func set_away(away: bool) -> void:
+	super.set_away(away)
+	if away == capital.is_tier_parked():
+		return
+	if away:
+		capital.park_for_tier()
+	else:
+		capital.unpark_from_tier(global_transform, linear_velocity, angular_velocity)
 
 
 func bow_reach_m() -> float:
@@ -207,9 +227,9 @@ func has_room() -> bool:
 	query.shape = box
 	query.transform = capital.global_transform
 	query.collision_mask = CollisionLayers.PLAYER | CollisionLayers.CAPITAL | CollisionLayers.ROCK
-	var own: Array[RID] = [get_rid(), capital.get_rid()]
-	for rotor: CapitalRotor in capital.rotors:
-		own.append(rotor.get_rid())
+	var own: Array[RID] = []
+	for body: PhysicsBody3D in own_bodies():
+		own.append(body.get_rid())
 	query.exclude = own
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 

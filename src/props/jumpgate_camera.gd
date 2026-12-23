@@ -6,6 +6,8 @@ extends RefCounted
 
 ## The way out's takes start this long before the ship comes out of the ring (the reviewer: catch the core's white burst).
 const SHOT_LEAD_S: float = 0.2
+## A capital's run-in is filmed for its last this many seconds.
+const HULL_SHOTS_S: float = 16.0
 ## A wingman this close in time to the mouth is entering: the hold frames it beside the last, from well off (Q161).
 const HOLD_ENTERING_S: float = 2.2
 ## The mains of the wingmen a hold take watches glow at least this much (0..1) while they coast in.
@@ -26,6 +28,8 @@ var shot_eta_s: float = -1.0
 var shots: GateShotDirector = GateShotDirector.new()
 ## The run-in waits for its final run before its shots start.
 var run_shots_due: bool = false
+## Where the gate's arrival places the player's ship (the host's `arrival_pose`).
+var arrival_pose: Callable = Callable()
 
 var _jump: GateJump = null
 var _wing_jump: GateWingJump = null
@@ -66,6 +70,12 @@ func release() -> void:
 	shots = GateShotDirector.new()
 
 
+## Sizes the takes that ride with the player's ship to its hull: a capital fills them as a fighter does.
+func fit_shots() -> void:
+	var ship: Ship = services.ship
+	shots.pool.player_scale = maxf(ship.bounding_radius() / GateShotPool.CAPITAL_SHOT_RADIUS_M, 1.0) if ship.flown_body() != ship else 1.0
+
+
 func _ship_capability() -> ShipCapability:
 	return _capability.call()
 
@@ -79,9 +89,11 @@ func start_run_shots() -> void:
 	var to_gate: Basis = jump_gate.global_basis.inverse()
 	var velocity: Vector3 = to_gate * (ship.linear_velocity - services.world.anchored_velocity())
 	var eta: float = predicted_arrival_s()
-	if not GateAutopilot.on_final_run(jump_gate.local_of(ship.global_position), velocity, to_gate * GateFacing.jump_axis(ship),
+	if not GateAutopilot.on_final_run(jump_gate.local_of(ship.global_position), velocity, to_gate * GateFacing.jump_axis(ship.flown_body()),
 			ship.angular_velocity.length(), jump_gate.departure_point, jump_gate.departure_forward) and eta > shots.pool.cut_lead_s:
 		return
+	if ship.flown_body() != ship and eta > HULL_SHOTS_S:
+		return  # a capital's run takes up to a minute: the shots film its end
 	run_shots_due = false
 	shot_eta_s = eta
 	shots.begin(shot_context(eta), play)
@@ -100,7 +112,8 @@ func set_key_light(on: bool) -> void:
 		_key_light.detach()
 		return
 	var to_sun: Vector3 = services.space_environment.key_star.global_basis.z if services.space_environment != null else Vector3.ZERO
-	_key_light.attach(services.ship, to_sun)
+	if services.ship.flown_body() == services.ship:  # it lights a fighter's hull, lost on a capital's
+		_key_light.attach(services.ship, to_sun)
 
 
 # The key light's settings for the hold's wingmen: its `wing` section raises it, so a coasting wingman reads against the bright
@@ -186,7 +199,7 @@ func shot_context(arrival_s: float) -> Dictionary:
 func arrival_context() -> Dictionary:
 	return {
 		"gate": jump_gate, "ship": services.ship, "gate_actor": _gate_key(),
-		"arrival_pose": jump_gate.arrival_transform(), "arrival_velocity": jump_gate.arrival_velocity(),
+		"arrival_pose": arrival_pose.call(), "arrival_velocity": jump_gate.arrival_velocity(),
 		"space": services.world.get_world_3d().direct_space_state,
 		"planet": services.flight_reference.body_near(jump_gate.global_position) if services.flight_reference != null else null,
 		"seed_extra": roundi(SimClock.now() * 10.0),

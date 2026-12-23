@@ -149,12 +149,6 @@ func test_a_ship_spawned_ahead_is_clear_of_the_bow() -> void:
 		assert_lt(at.z, -half.z, "ahead of the bow")
 
 
-func test_it_asks_no_gate_for_a_jump() -> void:
-	await _main(OMEGA)
-	assert_null(main.gates.targeted_gate())
-	assert_string_contains(main.gates.jump_refusal(), "capital")
-
-
 ## The brake key works on a hull with weak retros: it slows at the retros' share of the mains' push, never the wrong way.
 func test_the_brake_slows_a_hull_with_weak_retros() -> void:
 	await _main(&"centauri_vorchan")
