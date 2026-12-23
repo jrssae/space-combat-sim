@@ -90,3 +90,25 @@ brain's.
 - **Tests.** `test_carrier_leave` (unit: the verdicts, the clock, the lanes; integration: Nova, Omega and Hyperion slowly hurt, about
   to be lost, with nothing hostile, through a friendly point, a pilot's calls), `test_strike_carrier_flight` (a raid),
   `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed).
+
+## 22.21 A capital's guns hold for friendly craft
+
+Q210. With `friendly_fire` on, no gun or beam of a capital fires a shot that would meet a friendly craft (`native/src/friend_lane.rs`).
+
+- **The rule** is the pilots' own (`FireLane`): any ship its side does not hold hostile, as the capital perceives it, is spared, by
+  its bounding sphere, 5 m of clearance and the bolt's radius. The craft is led over the bolt's flight, with room to swerve at
+  30 m/s2 meanwhile. One past a small target counts for 300 m more, where a miss would soon reach it; a big hull stops the bolt, and
+  a beam's line runs to where it stops. Capitals and stations are not held for.
+- **Guns.** Asked only when a gun is about to fire: its barrel's own line must be clear, and so must each bolt as this tick's spread
+  would throw it. A gun that turns and is blocked takes the best live target with a clear line (its order, its rank and its arc
+  as ever) and passes over blocked ones for 3 s; with none it stays laid and fires on the first clear tick. A fixed gun, one locked
+  ahead and one on its pilot's trigger just wait. A burst that cannot go on ends as it does for any other reason (§22.7).
+- **Beams.** One about to charge holds or takes another target; one charged waits; a sustained one goes off while a craft is in it
+  and is on again when the line is clear, with the time it had left.
+- **Interceptors** take the next best shot, or hold with none.
+- **Not held.** Missiles and torpedoes, which steer; far capitals' rolls, which land on their target alone.
+- **Cost.** A side's craft are listed once a tick, on the first shot that asks, and each question walks that list.
+- **Console.** Providers `capital_guns` and `beams`, key `friend_waits`.
+- **Tests.** Rust `friend_lane/tests.rs`, `capital_gun_kernels/tests/friends.rs`, and in the beams' and interceptors' own; GUT
+  `test_guns_spare_friends` (a parked wing, friendly fire off, 1 and 6 threads, threaded and delayed); `test_carrier_guns_measure`
+  (balance) reports the hits, the damage and the time held.

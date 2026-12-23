@@ -6,8 +6,10 @@ const TICKS: int = 900
 const GAP_M: float = 2600.0
 ## A battle the carriers leave: when they are told to, and how long it runs.
 const LEAVE_AT: int = 780
-const LEAVE_TICKS: int = 2040
+const LEAVE_TICKS: int = 2700
 const LEAVE_SHIPS: int = 40
+## How far ahead they open their points: a point waits up to 6 s for its mouth to clear, and they come on at 80 m/s meanwhile.
+const LEAVE_AHEAD_M: float = 850.0
 const Order = CarrierWing.Order
 
 var _backup: Dictionary = {}
@@ -76,7 +78,7 @@ func _leave(t: int, caps: Array[CapitalShip], leaves: Array[CarrierLeave]) -> vo
 		if t == 10:
 			cap.hangar.wings.give(0, Order.DEFEND)
 		elif t == LEAVE_AT:
-			cap.jump_anchor["position"] = Vector3(0.0, 0.0, -450.0)
+			cap.jump_anchor["position"] = Vector3(0.0, 0.0, -LEAVE_AHEAD_M)
 			var leave: CarrierLeave = brains.call_up(cap)
 			leave.wait_s = 1.0
 			leaves.append(leave)

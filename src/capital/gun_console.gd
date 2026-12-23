@@ -49,6 +49,8 @@ func register() -> void:
 				"doc": "Wall-clock cost of the last tick's far rolls, us (a readout)"},
 		&"far_land_us": {"get": func() -> float: return float(guns.far.land_us), "type": TYPE_FLOAT,
 				"doc": "Wall-clock cost of landing the last tick's far hits, us (a readout)"},
+		&"friend_waits": {"get": func() -> String: return waits_line(guns.friend_waits(_focused())),
+				"doc": "How long the focused capital's guns and its interceptors held for a friend in their line"},
 		&"focus": {"get": func() -> String: return "; ".join(_describe(_focused())),
 				"doc": "The focused capital's mounts: weapon, target, shots, working"},
 	}), guns)
@@ -82,6 +84,15 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			guns.hold(ship, false)
 			return ConsoleResult.line("%s: its guns and launchers are free to fire" % label)
 	return ConsoleResult.success(_describe(ship))
+
+
+## `CapitalGuns.friend_waits` (or `CapitalBeams`') in words, one part a triple: the share of its time held, and the longest hold.
+static func waits_line(waits: PackedInt64Array) -> String:
+	var parts := PackedStringArray()
+	for k: int in range(0, waits.size(), 3):
+		parts.append("%.1f %% held, longest %.1f s" % [100.0 * float(waits[k]) / maxf(float(waits[k + 1]), 1.0),
+				float(waits[k + 2]) / SimClock.ticks_per_second()])
+	return " | ".join(parts)
 
 
 # The focused capital, when it has guns.

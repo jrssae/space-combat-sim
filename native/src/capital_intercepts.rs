@@ -12,6 +12,7 @@ use godot::builtin::Vector3;
 use crate::brain_maths::solve;
 use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, live_hull, own_hull_blocks};
+use crate::friend_lane::FriendLane;
 use crate::intercept_kernels::{self as ik, Incoming, KIND_MISSILE, PulseBook, PulseHit, PulseScratch};
 use crate::rows::{Bolts, Rows};
 use crate::sweep_cells::CellGrid;
@@ -111,6 +112,8 @@ pub struct Guards {
     pub book: PulseBook,
     pub tally: GuardTally,
     pub ships: Vec<ShipTally>,
+    /// The check for friends in the line, off until the shell turns it on for the tick (`FriendLane::begin`).
+    pub lane: FriendLane,
     sides: Vec<Side>,
     sides_used: usize,
     cells: CellGrid,
@@ -334,18 +337,31 @@ impl Guards {
                     barrels_at(&at, bolts, c.bolt as usize, delta, 0.0).is_some_and(|(azimuth, elevation)| arc.reaches(azimuth, elevation, at.min_elevation, arcs::LAID_RAD))
                 });
             }
-            let picked = ik::pick_battery(
-                &at,
-                bolts,
-                &self.incoming,
-                &self.book.cover,
-                &self.taken,
-                |c| u8::from(!own(c)),
-                |from, to| !own_hull_blocks(world, owner, body, from, to),
-                now_s,
-                delta,
-            );
+            m.wait.tick();
+            let mut held = false;
+            let picked = loop {
+                let picked = ik::pick_battery(
+                    &at,
+                    bolts,
+                    &self.incoming,
+                    &self.book.cover,
+                    &self.taken,
+                    |c| u8::from(!own(c)),
+                    |from, to| !own_hull_blocks(world, owner, body, from, to),
+                    now_s,
+                    delta,
+                );
+                // A friend in the pulse's way: it takes the next best shot, or holds with none.
+                let Some(p) = picked.map(|c| c.bolt as usize).filter(|&p| ready && friend_in_way(&mut self.lane, world, observer, &at, bolts, p, delta)) else {
+                    break picked;
+                };
+                held = true;
+                self.incoming.retain(|c| c.bolt as usize != p);
+            };
             let Some(p) = picked.map(|c| c.bolt as usize) else {
+                if held {
+                    m.wait.hold();
+                }
                 continue;
             };
             if let Some(arc) = m.arc.as_mut() {
@@ -360,6 +376,7 @@ impl Guards {
             let f = ik::fire_battery_at(&mut at, bolts, p, &mut self.book.cover, &mut self.taken, now_s, delta, tick);
             m.ready_at = now_s + m.spec.cycle_s / m.rate;
             m.shots += 1;
+            m.wait.fired();
             if m.arc.is_none_or(|arc| arc.allows(f.azimuth, f.elevation, m.min_elevation)) {
                 m.azimuth = f.azimuth;
                 m.elevation = f.elevation;
@@ -461,6 +478,25 @@ impl Guards {
         self.seen.retain(|id, _| live.contains(id));
         self.struck.retain(|id, _| live.contains(id));
     }
+}
+
+// Whether a pulse fired now by battery `at` of a ship of faction `observer` at the shot in row `p` would meet a friendly craft on
+// its way there.
+fn friend_in_way<F: Fn(i64) -> Option<usize>>(
+    lane: &mut FriendLane,
+    world: &GunWorld<'_, F>,
+    observer: u32,
+    at: &ik::BatteryAt<'_>,
+    bolts: &Bolts,
+    p: usize,
+    delta: f64,
+) -> bool {
+    if !lane.on() {
+        return false;
+    }
+    let shot = ik::next_shot(at, bolts, p, delta);
+    let pulse = add(at.velocity, scale(shot.aim, at.gun.muzzle_speed as f32));
+    lane.meets(&world.sides(), observer, None, shot.muzzle, pulse, shot.flight_s, at.gun.hit_radius)
 }
 
 // How soon bolt `p` meets one of side `s`'s guarded hulls, and which (infinite and `u32::MAX` for none), kept for the tick. A

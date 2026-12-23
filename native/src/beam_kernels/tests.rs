@@ -101,6 +101,7 @@ struct Run {
     owners: Vec<Owner>,
     owner_of: Vec<u32>,
     hostile: Vec<bool>,
+    lane: FriendLane,
 }
 
 impl Run {
@@ -124,6 +125,7 @@ impl Run {
             }],
             owner_of: vec![0],
             hostile: table(),
+            lane: FriendLane::default(),
         }
     }
 
@@ -158,6 +160,7 @@ impl Run {
                 &self.owner_of,
                 &world,
                 DT,
+                &mut self.lane,
                 &mut hits,
                 &mut draws,
             );
@@ -569,4 +572,68 @@ fn a_ready_beam_leaves_its_target_for_the_one_its_pilot_selected() {
         run.steps(60 * 9);
         assert_eq!(run.beams[0].target, held, "only its pilot's order takes it off a target that still bears");
     }
+}
+
+#[test]
+fn a_beam_waits_for_a_friend_in_its_line_and_lights_once_it_is_clear() {
+    let friend = (3, v(0.0, 0.0, -1500.0), 8.0, 0, 0, LIVE);
+    let rows = rows_of(&[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE), friend], Some(hull()));
+    let mut run = Run::new(rows, pulsed());
+    run.lane.begin(true);
+    let (hits, _) = run.steps(300);
+    assert!(hits.is_empty() && run.beams[0].wait.held > 200, "{:?}", run.beams[0].wait);
+    run.rows.positions[2].x = 60.0;
+    run.lane.begin(true);
+    assert_eq!(run.steps(60).0.iter().map(|h| h.row).collect::<Vec<_>>(), [1]);
+}
+
+#[test]
+fn a_sustained_beam_goes_off_for_a_friend_and_keeps_the_rest_of_its_time() {
+    let rows = rows_of(&[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE), (3, v(300.0, 0.0, -1500.0), 8.0, 0, 0, LIVE)], Some(hull()));
+    let mut run = Run::new(rows.clone(), sustained());
+    let whole = run.steps(600).0.len();
+    let mut run = Run::new(rows, sustained());
+    let mut hits = Vec::new();
+    for t in 0..600 {
+        run.rows.positions[2].x = if (90..150).contains(&t) { 0.0 } else { 300.0 };
+        run.lane.begin(true);
+        let landed = run.steps(1).0;
+        assert!(landed.is_empty() || !(90..150).contains(&t), "off while the friend is there (tick {t})");
+        hits.extend(landed);
+    }
+    assert!(whole > 60 && hits.len().abs_diff(whole) <= 1, "{} of {whole} ticks on", hits.len());
+    assert!(hits.iter().all(|h| h.row == 1));
+}
+
+#[test]
+fn a_friend_past_the_target_counts_only_for_a_beam_that_misses_it() {
+    let rows = rows_of(&[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE), (3, v(0.0, 0.0, -5000.0), 8.0, 0, 0, LIVE)], Some(hull()));
+    let mut run = Run::new(rows, pulsed());
+    run.lane.begin(true);
+    assert_eq!(run.steps(60).0.len(), 1, "the hull stops it");
+    // On the trigger it fires at nothing: along its full range.
+    let mut run = Run::new(run.rows, pulsed());
+    run.beams[0].trigger = OnTrigger::in_mode(1);
+    run.beams[0].trigger.as_mut().unwrap().pull(1, 0);
+    run.rows.positions[1].x = 900.0;
+    run.lane.begin(true);
+    assert!(run.steps(60).0.is_empty() && run.beams[0].wait.held > 10);
+}
+
+#[test]
+fn a_blocked_beam_takes_another_target_with_a_clear_line() {
+    let rows = rows_of(
+        &[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE), (8, v(1500.0, 0.0, -3000.0), 210.0, 1, 1, LIVE), (3, v(0.0, 0.0, -1500.0), 8.0, 0, 0, LIVE)],
+        Some(hull()),
+    );
+    let mut run = Run::new(rows, pulsed());
+    run.owners[0].order = 7;
+    run.lane.begin(true);
+    // It turns 4 degrees a second and the other lies 27 degrees round.
+    let (hits, _) = run.steps(900);
+    assert_eq!(hits.iter().map(|h| h.row).collect::<Vec<_>>(), [2]);
+    run.rows.positions[3].x = -300.0;
+    run.lane.begin(true);
+    let (hits, _) = run.steps(1200);
+    assert_eq!(hits.last().map(|h| h.row), Some(1), "back on its order once that line is clear: {hits:?}");
 }

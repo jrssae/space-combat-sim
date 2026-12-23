@@ -1,0 +1,104 @@
+// The check for friends in a capital's line of fire, outside its engine-free guard (test builds only).
+use godot::builtin::Basis;
+
+use super::*;
+use crate::rows::{FLAG_DISGUISE_SHIFT, FLAG_RIGID};
+
+const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
+const SPEED: f64 = 2000.0;
+
+fn v(x: f32, y: f32, z: f32) -> Vector3 {
+    Vector3::new(x, y, z)
+}
+
+// One craft of faction `faction` (0 ours, 1 hostile, 2 neutral) at `at` moving at `velocity`, its radius 8 m.
+fn rows_of(at: Vector3, velocity: Vector3, kind: u8, faction: u32, flags: u32) -> Rows {
+    Rows {
+        body_ids: vec![2],
+        ids: vec![5002],
+        faction_ix: vec![faction],
+        positions: vec![at],
+        velocities: vec![velocity],
+        bases: vec![Basis::IDENTITY],
+        radii: vec![8.0],
+        kinds: vec![kind],
+        flags: vec![flags],
+        rigid: vec![true],
+        is_static: vec![false],
+        is_mine: vec![false],
+        node_count: 1,
+        ..Rows::default()
+    }
+}
+
+// Whether a bolt from the origin along -z at 2 km/s, flying `flight_s`, would meet it.
+fn asked(rows: &Rows, target: Option<usize>, flight_s: f64, on: bool) -> bool {
+    let hostile = [false, true, false, true, false, false, false, false, false];
+    let sides = Sides { rows, hull_rows: &[0], hostile: &hostile, factions: 3, rest: Vector3::ZERO };
+    let mut lane = FriendLane::default();
+    lane.begin(on);
+    lane.meets(&sides, 0, target, Vector3::ZERO, v(0.0, 0.0, -SPEED as f32), flight_s, 1.0)
+}
+
+#[test]
+fn a_friend_is_in_the_line_within_its_size_and_the_pilots_clearance() {
+    // 8 m of craft, 5 m of clearance and the bolt's own 1 m; near the muzzle it has no time to swerve.
+    let beside = |x: f32, z: f32| asked(&rows_of(v(x, 0.0, z), Vector3::ZERO, 0, 0, LIVE), None, 1.0, true);
+    assert!(beside(0.0, -100.0) && beside(13.9, -100.0));
+    assert!(!beside(14.1, -100.0));
+    // Half a second on it may have swerved 3.75 m, a second on 15 m.
+    assert!(beside(17.7, -1000.0) && !beside(17.8, -1000.0));
+    assert!(beside(28.0, -1960.0) && !beside(29.1, -1960.0));
+}
+
+#[test]
+fn behind_the_muzzle_or_past_the_bolts_way_it_does_not_count() {
+    let along = |z: f32| asked(&rows_of(v(0.0, 0.0, z), Vector3::ZERO, 0, 0, LIVE), None, 1.0, true);
+    assert!(!along(20.0));
+    assert!(along(-1990.0));
+    assert!(!along(-2010.0));
+}
+
+#[test]
+fn a_craft_is_led_over_the_bolts_flight() {
+    // 1 000 m off, half a second of flight: 200 m/s across takes it 100 m.
+    let moving = |x: f32, speed: f32| asked(&rows_of(v(x, 0.0, -1000.0), v(speed, 0.0, 0.0), 0, 0, LIVE), None, 1.0, true);
+    assert!(moving(-100.0, 200.0), "it flies into the line as the bolt gets there");
+    assert!(!moving(0.0, 200.0), "it is in the line now, and gone by then");
+}
+
+#[test]
+fn whoever_is_not_hostile_is_spared_by_what_the_ship_perceives() {
+    let of = |kind: u8, faction: u32, flags: u32| asked(&rows_of(v(0.0, 0.0, -1000.0), Vector3::ZERO, kind, faction, flags), None, 1.0, true);
+    assert!(of(0, 0, LIVE) && of(0, 2, LIVE), "our own and a neutral");
+    assert!(!of(0, 1, LIVE), "never a hostile");
+    assert!(of(0, 1, LIVE | (1 << FLAG_DISGUISE_SHIFT)), "but one that passes for our own");
+    assert!(!of(1, 0, LIVE), "a capital is no craft");
+    assert!(!of(0, 0, FLAG_RIGID), "nor is one out of play");
+    let mut piece = rows_of(v(0.0, 0.0, -1000.0), Vector3::ZERO, 0, 0, LIVE);
+    piece.ids[0] = piece.body_ids[0];
+    assert!(!asked(&piece, None, 1.0, true), "nor a piece of a hull, such as its turning guns");
+    assert!(!of(0, 0, LIVE | FLAG_SHELTERED) && !of(0, 0, LIVE | FLAG_TIER));
+}
+
+#[test]
+fn the_target_itself_never_counts_and_nothing_does_with_friendly_fire_off() {
+    let rows = rows_of(v(0.0, 0.0, -1000.0), Vector3::ZERO, 0, 2, LIVE);
+    assert!(!asked(&rows, Some(0), 1.0, true));
+    assert!(!asked(&rows, None, 1.0, false));
+}
+
+#[test]
+fn a_mount_counts_its_holds_between_shots() {
+    let mut w = Wait::default();
+    assert!(w.hold(), "the first is news");
+    assert!(!w.hold());
+    w.fired();
+    w.hold();
+    assert_eq!((w.held, w.run, w.longest), (3, 1, 2));
+    for _ in 0..WARY_TICKS {
+        w.tick();
+    }
+    assert_eq!((w.wary, w.engaged), (0, i64::from(WARY_TICKS)));
+    assert_eq!(sum([w, w].iter()), [6, 360, 2]);
+}

@@ -328,6 +328,17 @@ SCS_RECORD_FIXTURES=1 GUT_SLOW=1 .tools/godot/godot --headless --path . -s addon
 What moved: only digests (the tick-by-tick chunks and the hulls' end state); the counts stay 142 blasts, 139 hits, 131 events,
 the same with one and six threads, threaded and delayed.
 
+**M10-T182 re-recorded `beam_landing` alone**: a capital's beam now goes off while a friendly craft crosses it. One of the first
+Omega's own fighters flies through its beam, so that beam stays off from tick 118 to 175: the 26 beam hits on the fighter and 33 on the
+other Omega are gone, and the same beam time lands on the other Omega afterwards. Every other hit is the same bit for bit. Run alone:
+
+```
+SCS_RECORD_FIXTURES=1 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit \
+    -gtest=res://tests/integration/test_beam_landing_parity.gd
+```
+
+What moved: the hit digests of ticks 100 to 349 and the hulls' end state; the counts stay 1 171 hits and 22 events.
+
 **M10-T150 re-recorded `blast_landing`'s end state**: the reference Babylon 5's 23 grid mounts became Q164's 17, and the end
 state lists every mount's health, so its hash moved. The tick-by-tick chunks matched as recorded, and the counts stay 142
 blasts, 139 hits, 131 events with one and six threads, threaded and delayed. Recorded on every asset rebuilt from the commit's

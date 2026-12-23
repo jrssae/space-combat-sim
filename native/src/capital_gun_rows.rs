@@ -58,6 +58,7 @@ pub struct ScsCapitalGuns {
     missiles_total: i64,
     last_us: f64,
     kernel_us: f64,
+    friendly_fire: bool,
     // The far fire (M10-T85): its state, the tick's hits and the mounts that fired, each owner's far row, the relations
     // (1 hostile, 2 friendly), each warhead's blast at its centre, the store the hits land on, the batch's buffers.
     far: Far,
@@ -103,6 +104,12 @@ impl ScsCapitalGuns {
         self.friendly = matrix.as_slice().iter().map(|&b| b == 2).collect();
         self.relation = matrix.as_slice().to_vec();
         true
+    }
+
+    /// `settings.friendly_fire`: while on, a mount holds a shot that would meet a friendly craft (`friend_lane`).
+    #[func]
+    fn set_friendly_fire(&mut self, on: bool) {
+        self.friendly_fire = on;
     }
 
     /// The damage store the far fire's hits land on (M10-T85).
@@ -435,6 +442,14 @@ impl ScsCapitalGuns {
         PackedInt64Array::from(&[guns.all, guns.working, guns.engaged, guns.on_order, guards.all, guards.working][..])
     }
 
+    /// How long ship `body`'s guns, then its interceptors, held for a friend in their line: `[ticks held, ticks with something to
+    /// fire at, the longest hold]` each, over all its mounts (readouts).
+    #[func]
+    fn friend_waits(&self, body: i64) -> PackedInt64Array {
+        let of = |pd: bool| crate::friend_lane::sum(self.mounts.iter().filter(|m| m.owner == body && (m.spec.role == ck::ROLE_PD) == pd).map(|m| &m.wait));
+        PackedInt64Array::from([of(false), of(true)].concat().as_slice())
+    }
+
     /// Ship `body`'s mounts ready at once and looking for a target now (the console's test shot). How many it has.
     #[func]
     fn ready_now(&mut self, body: i64) -> i64 {
@@ -730,6 +745,8 @@ impl ScsCapitalGuns {
             tier_targets: true,
         };
         let tick = guard.clock_tick();
+        self.scratch.lane.begin(self.friendly_fire);
+        self.guards.lane.begin(self.friendly_fire);
         if live {
             if guarding {
                 let view = GuardView { friendly: &self.friendly, shooter_rows: &self.shooter_rows };
@@ -794,6 +811,7 @@ impl ScsCapitalGuns {
                 ticks_per_s: (1.0 / delta).round().max(1.0) as i64,
                 seed: guard.tier_seed,
             };
+            self.scratch.lane.begin(false); // a far ship's rolls land on their target alone
             cf::step(
                 &mut self.far,
                 &mut self.mounts,

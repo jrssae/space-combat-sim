@@ -36,6 +36,8 @@ func register() -> void:
 				"doc": "Native landing batches on the last tick (one, plus one a hit that raised an event)"},
 		&"deferred": {"get": func() -> int: return beams.deferred, "type": TYPE_INT,
 				"doc": "Hits the batch left to GDScript since the last reset (a hull with no landing; should stay 0)"},
+		&"friend_waits": {"get": func() -> String: return GunConsole.waits_line(beams.friend_waits(_focused())),
+				"doc": "How long the focused capital's beams held for a friend in their line"},
 		&"focus": {"get": func() -> String: return "; ".join(_describe(_focused())),
 				"doc": "The focused capital's emitters: mount, phase, seconds left, target, working"},
 	}), beams)

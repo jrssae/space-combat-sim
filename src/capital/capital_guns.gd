@@ -248,6 +248,12 @@ func standing(ship: CapitalShip) -> PackedInt64Array:
 	return _rows.standing(ship.get_instance_id()) if _rows != null else PackedInt64Array()
 
 
+## How long `ship`'s guns, then its interceptors, held their fire for a friend in the line since it joined: `[ticks held, ticks with
+## something to fire at, the longest hold in ticks]` each, over all its mounts (a readout).
+func friend_waits(ship: CapitalShip) -> PackedInt64Array:
+	return _rows.friend_waits(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0, 0, 0, 0, 0])
+
+
 ## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none).
 func pull_trigger(ship: CapitalShip, mode: int, target: Node3D) -> void:
 	if _rows != null:
@@ -363,6 +369,7 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 	if _rows == null or _owners.is_empty():
 		return
 	_hostility.refresh(_rows, sim)
+	_rows.set_friendly_fire(bool(Settings.get_value(&"friendly_fire")))
 	var out: Array = _rows.step(now_s, delta)
 	step_us = float(_rows.last_us())
 	kernel_us = float(_rows.kernel_us())

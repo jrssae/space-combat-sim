@@ -12,6 +12,7 @@ use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWor
 use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
+use crate::friend_lane::FriendLane;
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::ScsSimCore;
 
@@ -49,6 +50,8 @@ pub struct ScsBeamRows {
     last_us: f64,
     kernel_us: f64,
     land_us: f64,
+    friendly_fire: bool,
+    lane: FriendLane,
 }
 
 #[godot_api]
@@ -290,6 +293,18 @@ impl ScsBeamRows {
         PackedInt64Array::from(&[s.all, s.working, s.engaged, s.on_order][..])
     }
 
+    /// `settings.friendly_fire`: while on, an emitter holds a shot that would meet a friendly craft (`friend_lane`).
+    #[func]
+    fn set_friendly_fire(&mut self, on: bool) {
+        self.friendly_fire = on;
+    }
+
+    /// How long ship `body`'s emitters held for a friend in their line, as `ScsCapitalGuns.friend_waits` (one triple; readouts).
+    #[func]
+    fn friend_waits(&self, body: i64) -> PackedInt64Array {
+        PackedInt64Array::from(crate::friend_lane::sum(self.beams.iter().filter(|b| b.owner == body).map(|b| &b.wait)).as_slice())
+    }
+
     /// Ship `body`'s cooling emitters ready at once and looking for a target now (the console's test shot).
     #[func]
     fn ready_now(&mut self, body: i64) -> i64 {
@@ -454,6 +469,7 @@ impl ScsBeamRows {
             row_of: |id: i64| usize::try_from(guard.row_of_id(id)).ok(),
         };
         let kernel_started = std::time::Instant::now();
+        self.lane.begin(self.friendly_fire);
         if delta.is_finite() && delta > 0.0 {
             bk::step(
                 &mut self.beams,
@@ -461,6 +477,7 @@ impl ScsBeamRows {
                 &self.owner_of,
                 &world,
                 delta,
+                &mut self.lane,
                 &mut self.hits,
                 &mut self.draws,
             );

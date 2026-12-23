@@ -8,6 +8,7 @@ use super::*;
 use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
+mod friends;
 mod heavy_spread;
 mod orders;
 mod piloted;
@@ -111,6 +112,7 @@ struct Run {
     hostile: Vec<bool>,
     now_s: f64,
     tick: i64,
+    friendly_fire: bool,
 }
 
 impl Run {
@@ -130,6 +132,7 @@ impl Run {
             hostile: table(),
             now_s: 0.0,
             tick: 0,
+            friendly_fire: false,
         }
     }
 
@@ -151,9 +154,8 @@ impl Run {
             rest: Vector3::ZERO,
             tier_targets: false,
         };
-        let mut shots = Vec::new();
-        let mut tally = Tally::default();
-        let mut scratch = Scratch::default();
+        let (mut shots, mut tally, mut scratch) = (Vec::new(), Tally::default(), Scratch::default());
+        scratch.lane.begin(self.friendly_fire);
         step(&mut self.mounts, &self.owners, &self.owner_of, &world, self.now_s, DT, self.tick, &mut shots, &mut scratch, &mut tally);
         self.now_s += DT;
         self.tick += 1;
