@@ -403,6 +403,7 @@ func _send(type: StringName, index: int) -> void:
 	var lost: Callable = _on_craft_destroyed.bind(combatant.ship.get_instance_id())
 	_out[combatant.ship.get_instance_id()] = {"ship": combatant.ship, "combatant": combatant, "type": type, "lost": lost}
 	combatant.damageable.destroyed.connect(lost)
+	_rows.keep_clear_of(combatant.ship.get_instance_id(), combatant.ship.get_rid())
 	var fold: WingFoldNode = WingFoldNode.attach(combatant.ship)
 	if fold != null:
 		fold.snap(true)  # it waited in the bay folded
@@ -477,6 +478,7 @@ func _drop_gone() -> void:
 func _forget(key: int) -> void:
 	var entry: Dictionary = _out.get(key, {})
 	_out.erase(key)
+	_rows.forget_out(key)
 	var combatant: Combatant = entry.get("combatant") as Combatant
 	if combatant != null and is_instance_valid(combatant.damageable) and combatant.damageable.destroyed.is_connected(entry["lost"]):
 		combatant.damageable.destroyed.disconnect(entry["lost"])

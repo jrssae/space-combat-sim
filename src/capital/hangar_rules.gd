@@ -19,6 +19,7 @@ const DEFAULTS: Dictionary = {
 	"elevator_row_gap_m": 14.0,  # this far apart along the hall
 	"approach_m": 60.0,  # a returning craft is taken in this far outside the mouth
 	"clear_m": 40.0,  # a launch lets go this far past the mouth
+	"run_out_m": 300.0,  # and flies on this far, out of the lane, before its pilot takes it
 	"door_lead_m": 1500.0,  # a door opens for a returning craft this far out
 }
 

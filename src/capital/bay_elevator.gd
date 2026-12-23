@@ -38,6 +38,11 @@ func is_free() -> bool:
 	return state == State.UP
 
 
+## Whether it is on a launch's trip: down for it, or up with it.
+func is_fetching() -> bool:
+	return state == State.SINKING or state == State.DOWN or state == State.RISING
+
+
 ## Sinks empty to fetch a trip (from the floor only). False when it is busy.
 func fetch() -> bool:
 	if state != State.UP:

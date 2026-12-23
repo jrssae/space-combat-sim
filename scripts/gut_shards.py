@@ -42,7 +42,9 @@ WEIGHTS: dict[str, float] = {
     # 1 443 s on CI).
     "integration/test_gate_line_up_hulls.gd": 461,
     "integration/test_gate_civilian_departure.gd": 533,
+    "integration/test_carrier_traffic.gd": 220,
     "integration/test_civilian_escort_waves.gd": 120,
+    "integration/test_carrier_launch.gd": 75,
     "integration/test_civilian_escort.gd": 57,
     # Measured on a local run.
     "integration/test_centauri_vorchan.gd": 132,
@@ -98,7 +100,6 @@ WEIGHTS: dict[str, float] = {
     "integration/test_capital_ship.gd": 61,
     "integration/test_mine_flight_threads.gd": 61,
     "integration/test_flight_fight.gd": 60,
-    "integration/test_carrier_launch.gd": 55,
     "integration/test_ai_evade.gd": 54,
     "integration/test_station_grid.gd": 54,
     "integration/test_mission_skip.gd": 51,

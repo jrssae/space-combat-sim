@@ -114,6 +114,7 @@ src/capital/bay_elevator_node.gd    BayElevatorNode: the lift's deck plate and t
 src/capital/hangar_console.gd       the `hangar` command and the `hangars` provider
 src/capital/carrier_complement.gd   CarrierComplement: a cradle carrier's own fighters outside a raid
 src/traffic/hangar_traffic.gd       HangarTraffic: the rules of a carrier's traffic control (its bays' or pads' launches and recoveries)
+src/traffic/bay_holds.gd            BayHolds, pure: where craft wait beside a bay's lanes, each launch's way out of its lane
 src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint
 src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
@@ -137,29 +138,29 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   bay keeps a queue of its own. A launch order is one ticket of craft still to be made (`TrafficControl.ask_unmade`): a
   wing's fighters, a `launch(type, count)`, a pads' `launch_all` go as one group in the order asked, nothing cutting in,
   and each bay sends the first of its own queue (`queue_of`). A craft coming home holds a ticket of its own, `hold` while it
-  flies in and `cleared` once drawn in; of the craft at one lane's approach point the nearest goes first (`may_capture`).
-  A bay launches nothing while a craft coming home is within `RETURN_CLEAR_M` (400 m) of its approach point
-  (`returning_near`), and its mouth takes one craft at a time (a visitor's too). The pads keep the same rule scaled to them:
+  waits at a place of its own beside its lane (`BayHolds.place`) and `cleared` once it may come in: one at a time on each
+  lane's axis, the back row of a lift first, none while a launch of the bay is under way (`clear_in`, `sending`). A bay
+  launches nothing while a craft coming home is cleared or within `RETURN_CLEAR_M` (400 m) (`returning_near`). The pads keep the same rule scaled to them:
   a launch waits while a craft coming home is within 400 m of its own pad's approach point (`pad_may_launch`), a craft
   coming home holds at its approach point while a launch from a pad within `PAD_NEAR_M` (100 m) of its own is still leaving
   (`pad_clear`), and a `scramble` is one group sent at once. Tests: `test_carrier_launch`
-  (`test_two_craft_called_to_one_lane_go_in_one_after_the_other`), `test_strike_carrier`
-  (`test_a_fighter_coming_home_holds_for_a_launch_beside_its_pad_and_a_launch_waits_for_one_coming_home`),
+  (two craft called to one lane), `test_strike_carrier` (a launch beside a fighter coming home),
   `tests/unit/test_bays_keep_no_queue.gd`.
 - **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
-  mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²) and is let go with that speed; a lift row first rises
-  `elevator_travel_m` over `LIFT_S` (4 s, eased). A recalled craft flies to its lane's approach point outside the mouth (craft
-  share a lane's point and wait their turn: a lane is kept only while one is drawn in), is drawn in at a walk (`BAY_ENTRY_MPS`,
+  mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²), then flies on by itself for `run_out_m` along its own way
+  (`BayHolds.way_out`, fanned) before its pilot takes it: one with nobody to fight stops there. A
+  lift row first rises `elevator_travel_m` over `LIFT_S` (4 s, eased). A recalled craft flies round the hull to its hold place
+  from in front, stops there, joins its lane's axis once cleared and comes to its approach point (`lane_velocity`), is drawn in at a walk (`BAY_ENTRY_MPS`,
   30 m/s at most), and in a lift bay waits on the floor (`EVENT_IN_BAY`) until the lift takes the craft aboard down
-  (`begin_lower`). Rows depend on themselves alone. A hangar's rows run `step_bodies` on the main thread: they read the carrier
+  (`begin_lower`). Rows depend on themselves alone, but for the `sidestep` round the
+  carrier's other craft. A hangar's rows run `step_bodies` on the main thread: they read the carrier
   and each craft flying home from the physics server and place every other craft's body themselves (transform, velocity, the
   carrier's spin); GDScript hears the events and steers the craft flying home. 1 and 6 threads are identical.
 - **Bays at work** (`CapitalHangar`, at 10 Hz; a moving lift every tick). A door (Hyperion, Q73) opens for its own bay's launch, for a craft of its
   bay being drawn in or within `door_lead_m` (1.5 km) of its mouth, and shuts `DOOR_IDLE_S` (3 s) after the bay was last used. A
   lift sinks empty, takes a trip up (its rows start their lift the same tick, `BayElevator` in step with them), frees its lanes once
-  the trip is at the floor and sinks for the next 1.5 s later (a wing of 12 in about 22 s); craft drawn in gather on it for `LIFT_GATHER_S` and go down together. Lane bays send a craft
-  every `launch_gap_s` (0.8 s) onto a free lane. A bay launches nothing while a craft coming home is within 400 m of its approach
-  point. A shuttle that folds its wings (`WingFoldNode`) folds them before it is drawn in and spreads them once let go.
+  the trip is at the floor and sinks for the next 1.5 s later (a wing of 12 in about 22 s); craft drawn in gather for `LIFT_GATHER_S` and go down together. Lane bays send a craft
+  every `launch_gap_s` (0.8 s) onto a free lane. A shuttle that folds its wings (`WingFoldNode`) folds them before it is drawn in and spreads them once let go.
 - **Decisions** (`HangarRules`, at 2 Hz). The brain counts the hostile fighters and warships within `launch_m` (15 km) of a
   carrier at each think (`launch.rs`; `EVENT_THREAT` hands changes on, `CapitalBrains` passes them to `on_threat`). The first wing
   goes on any threat; the next (Q73: the Nova's two wings of 12; the Omega's four of 8) once the threat, a warship weighing `warship_weight` fighters,
@@ -182,13 +183,12 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
 - **Tests.** Rust `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
   lift down, a pad row unchanged), `capital_brain::tests` (threat counts, no event for an unchanged count, launching holds the
   course); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
-  hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (the
-  Nova's wing up its lift, the Hyperion's doors per craft and a recovery, a Kestrel's fold, a threat and losses and calm, the
-  jump's wait, a hulk) and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
+  hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
+  lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home
+  through a launch, no ram), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
   byte for byte).
-- **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor (its plate and a dark well), not cut into it; the Omega's craft
-  appear at its hall's back; craft aboard are not drawn; a returning craft may meet the hull on its way round (T19's way round);
-  the bench's stand-in launches stay until T45; fighters of factions whose craft are not built yet (Frazi, Nial, ...) are skipped.
+- **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor, not cut into it; craft aboard are not drawn;
+  the bench's stand-in launches stay until T45; fighters not built yet (Frazi, Nial, ...) are skipped.
 
 ### §22.12 Docking at a ship (T53, Q84)
 

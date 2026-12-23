@@ -223,3 +223,129 @@ fn a_cradle_row_keeps_its_old_launch_and_capture() {
     caught.begin_capture(v(0.0, 300.0, 10.0), Basis::IDENTITY);
     assert_eq!(caught.capture_s, CAPTURE_S, "a cradle draws in at its own pace however far");
 }
+
+// Flies the bay row as its fighter would, holding the velocity asked for, until `done`; returns where it went.
+fn fly(row: &mut Row, mut at: Vector3, seconds: f64, done: impl Fn(&Out) -> bool) -> (Vec<Vector3>, Option<Out>) {
+    let mut path = vec![at];
+    for _ in 0..(seconds * 60.0) as usize {
+        let out = step_row(row, &still(), at, Vector3::ZERO, 15.0, 700.0, 1.0 / 60.0);
+        at = add(at, scale(out.velocity, 1.0 / 60.0));
+        path.push(at);
+        if done(&out) {
+            return (path, Some(out));
+        }
+    }
+    (path, None)
+}
+
+#[test]
+fn a_launch_with_a_run_out_flies_on_out_of_its_lane_before_it_is_let_go() {
+    let mut row = bay_row(PHASE_LAUNCH, 0.0);
+    let way = normalized(v(0.1, 0.2, -1.0));
+    row.set_run_out(way, 200.0);
+    let mut last = step_row(&mut row, &still(), Vector3::ZERO, Vector3::ZERO, 15.0, 700.0, 1.0 / 60.0);
+    while last.event == EVENT_NONE {
+        last = step_row(&mut row, &still(), Vector3::ZERO, Vector3::ZERO, 15.0, 700.0, 1.0 / 60.0);
+    }
+    assert_eq!((last.event, row.phase), (EVENT_OUT, PHASE_CLEAR), "past the mouth, still the dock's");
+    let start = last.position;
+    let (path, end) = fly(&mut row, start, 10.0, |o| o.event != EVENT_NONE);
+    let end = end.expect("it is let go");
+    assert_eq!(end.event, EVENT_RELEASED);
+    let gone = sub(path[path.len() - 1], start);
+    assert!((dot(gone, way) - 200.0).abs() < 3.0 && length(gone) < 204.0, "200 m along its own way out: {gone:?}");
+    assert!((f64::from(length(end.velocity)) - RUN_OUT_MPS).abs() < 0.01);
+    assert!(close(neg(col_c(&end.basis)), way, 1e-4), "nose along it");
+    // One that cannot fly is let go all the same.
+    let mut stuck = bay_row(PHASE_CLEAR, 0.0);
+    stuck.set_run_out(way, 200.0);
+    let ticks = (0..2000).take_while(|_| step_row(&mut stuck, &still(), start, Vector3::ZERO, 15.0, 700.0, 1.0 / 60.0).event == EVENT_NONE).count();
+    assert!((ticks as f64 / 60.0 - RUN_OUT_MAX_S).abs() < 0.1, "{ticks} ticks");
+}
+
+#[test]
+fn a_held_fighter_stops_at_its_place_and_comes_in_along_its_lane_once_cleared() {
+    let mut row = bay_row(PHASE_RETURN, 0.0);
+    let place = v(110.0, 0.0, -600.0);
+    row.hold = Some(place);
+    let (path, taken) = fly(&mut row, v(900.0, 200.0, -900.0), 60.0, |o| o.event != EVENT_NONE);
+    assert!(taken.is_none(), "nobody draws it in while it waits");
+    let end = path[path.len() - 1];
+    assert!(close(end, place, 1.0), "at its place: {end:?}");
+    assert!(close(path[path.len() - 60], end, 0.5), "and stopped there");
+    // At its approach point it is not taken either until it is cleared.
+    let at = approach_point(&row);
+    assert_eq!(step_row(&mut row, &still(), at, Vector3::ZERO, 15.0, 700.0, 1.0 / 60.0).event, EVENT_NONE);
+    row.hold = None;
+    let (path, taken) = fly(&mut row, end, 60.0, |o| o.event != EVENT_NONE);
+    assert_eq!(taken.expect("it comes in").event, EVENT_AT_APPROACH);
+    // It crosses the next lane, 20 m beside its own, well ahead of whoever waits at that lane's approach point.
+    let next = add(at, v(20.0, 0.0, 0.0));
+    let nearest = path.iter().map(|&p| length(sub(p, next))).fold(f32::MAX, f32::min);
+    assert!(nearest > 20.0 - CAPTURE_RADIUS_M as f32, "{nearest} m from the next lane's approach point");
+    let crossing = path.iter().filter(|p| (p.x - 20.0).abs() < 2.0).map(|&p| length(sub(p, next))).fold(f32::MAX, f32::min);
+    assert!(crossing > 18.0, "{crossing} m from it as it crosses");
+}
+
+#[test]
+fn fighters_the_dock_flies_step_aside_for_each_other() {
+    // Head on along one line, 120 m apart: they pass with room between them, each to its own side.
+    let (mut a, mut b) = (v(0.0, 0.0, 0.0), v(0.0, 0.0, 120.0));
+    let (mut va, mut vb) = (v(0.0, 0.0, 30.0), v(0.0, 0.0, -30.0));
+    let mut nearest = f32::MAX;
+    for _ in 0..240 {
+        // Each turns its velocity to the wish as fast as a Starfury's engines do.
+        let follow = |now: Vector3, wish: Vector3| {
+            let dv = sub(wish, now);
+            add(now, scale(dv, (15.0 / 60.0 / length(dv).max(1e-6)).min(1.0)))
+        };
+        let wish_a = add(v(0.0, 0.0, 30.0), sidestep(a, va, &[(b, vb)], ROOM_M, AHEAD_S));
+        let wish_b = add(v(0.0, 0.0, -30.0), sidestep(b, vb, &[(a, va)], ROOM_M, AHEAD_S));
+        va = follow(va, wish_a);
+        vb = follow(vb, wish_b);
+        a = add(a, scale(va, 1.0 / 60.0));
+        b = add(b, scale(vb, 1.0 / 60.0));
+        nearest = nearest.min(length(sub(a, b)));
+    }
+    assert!(nearest > 18.0, "they passed {nearest} m apart");
+    // One going away, one far beside and one long before they meet: nothing to step aside for.
+    let calm = [(v(0.0, 0.0, 60.0), v(0.0, 0.0, 60.0)), (v(90.0, 0.0, 60.0), Vector3::ZERO), (v(0.0, 0.0, 2000.0), Vector3::ZERO)];
+    assert_eq!(sidestep(Vector3::ZERO, v(0.0, 0.0, 30.0), &calm, ROOM_M, AHEAD_S), Vector3::ZERO);
+    // However many are near, never faster than a sidestep.
+    let crowd: Vec<_> = (0..20).map(|k| (v(5.0, k as f32 * 0.1, 0.0), Vector3::ZERO)).collect();
+    assert!(length(sidestep(Vector3::ZERO, Vector3::ZERO, &crowd, ROOM_M, AHEAD_S)) <= SIDESTEP_MPS + 1e-3);
+}
+
+#[test]
+fn a_fighter_bound_for_its_hold_place_never_cuts_across_the_hull() {
+    // A long hull along Z, 60 m to a side, with a bay in its flank facing +X and a place 110 m out beside it.
+    let mut row = Row::bay(PHASE_RETURN, v(16.0, 0.0, 70.0), Basis::from_cols(v(0.0, 0.0, 1.0), v(0.0, 1.0, 0.0), v(-1.0, 0.0, 0.0)),
+        v(1.0, 0.0, 0.0), 70.0, 50.0, 0.0, Vector3::ZERO);
+    let place = v(126.0, 0.0, -20.0);
+    row.hold = Some(place);
+    for from in [v(-1500.0, 0.0, 0.0), v(-900.0, 100.0, 900.0), v(0.0, 1400.0, 0.0), v(-100.0, -40.0, -1800.0), v(10.0, 5.0, 1300.0), v(1500.0, 0.0, 0.0)] {
+        let (path, _) = fly(&mut row, from, 90.0, |_| false);
+        assert!(close(path[path.len() - 1], place, 2.0), "from {from:?} it ends at {:?}", path[path.len() - 1]);
+        let inside = path.iter().find(|p| p.x.abs() < 80.0 && p.y.abs() < 80.0 && p.z.abs() < 550.0);
+        assert!(inside.is_none(), "from {from:?} it crossed the hull at {inside:?}");
+    }
+}
+
+#[test]
+fn a_fighter_slows_to_turn_in_to_its_place_and_does_not_swing_into_the_lane() {
+    let mut row = bay_row(PHASE_RETURN, 0.0);
+    let place = v(160.0, 40.0, -600.0);
+    row.hold = Some(place);
+    let (mut at, mut vel) = (v(1500.0, 400.0, 300.0), Vector3::ZERO);
+    let mut nearest = f32::MAX;
+    for _ in 0..(90 * 60) {
+        let out = step_row(&mut row, &still(), at, vel, 15.0, 850.0, 1.0 / 60.0);
+        // Its engines turn the velocity to the one asked for at 10 m/s2 at most.
+        let dv = sub(out.velocity, vel);
+        vel = add(vel, scale(dv, (10.0 / 60.0 / length(dv).max(1e-6)).min(1.0)));
+        at = add(at, scale(vel, 1.0 / 60.0));
+        nearest = nearest.min(length(v(at.x, at.y, 0.0)));
+    }
+    assert!(close(at, place, 3.0), "it ends at its place: {at:?}");
+    assert!(nearest > 100.0, "it came {nearest} m from the lane's axis");
+}

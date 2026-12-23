@@ -24,6 +24,7 @@ var _bays: Dictionary = {}  # bay name -> {since_s, idle_s, lift, aboard, gather
 var _clock_s: float = 0.0  # the hangar's own time while awake, for its lifts' cycle
 var _moving: Array[BayElevator] = []  # the lifts on the move, stepped every tick
 var _lift_bay: Dictionary = {}  # lift -> its bay
+var _sent_on: Dictionary = {}  # cradle at the front of an axis -> launches sent along it
 var _visitors: Dictionary = {}  # cradle -> whether the visiting craft kept there is passing the mouth now
 
 
@@ -70,12 +71,12 @@ func queued_count() -> int:
 	return rules.queued_count()
 
 
-## Whether it is launching now: a craft waits in a bay's queue or is on its way out.
+## Whether it is launching now: a craft waits in a bay's queue or is on its way out of the mouth.
 func is_launching() -> bool:
 	if queued_count() > 0:
 		return true
 	for key: int in _held.keys():
-		if not bool(_held[key]["returning"]):
+		if not bool(_held[key]["returning"]) and not bool(_held[key]["flying"]):
 			return true
 	return false
 
@@ -138,6 +139,9 @@ func _pump(bay: String, delta: float) -> void:
 			state["idle_s"] = float(state["idle_s"]) + delta
 			if door.is_open() and float(state["idle_s"]) >= DOOR_IDLE_S:
 				ship.set_bay_door(bay, false)
+	if not rules.sending(bay) and not _visitor_passing(bay) and (lift == null or not lift.is_fetching()):
+		for craft: Ship in rules.clear_in(bay):
+			_rows.clear_in(craft.get_instance_id())
 	var door_ready: bool = door == null or door.amount >= 1.0
 	if lift != null:
 		_pump_lift(bay, state, lift, delta, door_ready)
@@ -210,7 +214,8 @@ func _lanes_free(state: Dictionary) -> bool:
 # wings are folded, and a lift bay's lift is at the floor and not about to go down.
 func _may_enter(craft: Ship, index: int) -> bool:
 	var bay: String = cradles.bays[index]
-	if not has_power() or not ship.bay_works(bay) or cradles.states[index] != CarrierCradles.State.FREE or _visitor_passing(bay):
+	if not has_power() or not ship.bay_works(bay) or cradles.states[index] != CarrierCradles.State.FREE or _visitor_passing(bay) \
+			or not rules.way_open(index):
 		return false
 	var door: BayDoorNode = door_of(bay)
 	if door != null:
@@ -231,8 +236,8 @@ func _bay_busy(bay: String) -> bool:
 	var lead_m: float = float(options["door_lead_m"])
 	for entry: Dictionary in _held.values():
 		var i: int = int(entry["cradle"])
-		if cradles.bays[i] != bay:
-			continue
+		if cradles.bays[i] != bay or (bool(entry["flying"]) and not bool(entry["returning"])):
+			continue  # another bay's, or out and clear of the mouth
 		if not bool(entry["flying"]):
 			return true
 		var craft: Ship = entry["ship"]
@@ -277,6 +282,39 @@ func _add_lift_nodes() -> void:
 		var basis := Basis(forward.cross(up).normalized(), up, -forward)
 		add_child(BayElevatorNode.create(lift, BayBerths._vec(bay.get("elevator"), Vector3.ZERO), basis, Vector2(width, length),
 				float(bay.get("elevator_travel_m", 30.0))))
+
+
+# A bay's row also gets its launch's way out past the mouth, or its craft's place to wait on the way home.
+func _add_row(craft: Ship, phase: int, index: int) -> void:
+	super._add_row(craft, phase, index)
+	var key: int = craft.get_instance_id()
+	if phase == PHASE_LAUNCH:
+		var axis: int = BayHolds.axis_of(cradles, index)
+		_sent_on[axis] = int(_sent_on.get(axis, -1)) + 1
+		_rows.set_run_out(key, BayHolds.way_out(cradles, index, int(_sent_on[axis])),
+				float(options["run_out_m"]) + BayHolds.further_out(int(_sent_on[axis])))
+	elif phase == PHASE_RETURN:
+		var local: Vector3 = carrier().global_transform.affine_inverse() * craft.global_position
+		var taken: PackedVector3Array = rules.holds_taken(craft)
+		_held[key]["hold"] = BayHolds.place(cradles, index, local, taken)
+		_held[key]["cleared"] = false
+		_rows.hold_at(key, _held[key]["hold"], BayHolds.further_round(taken.size()))
+
+
+# A launch past the mouth is out: its lane is free and it collides with the carrier again; its pilot takes it once it has run clear.
+func _placed_event(key: int, event: int) -> void:
+	var entry: Dictionary = _held[key]
+	if event == EVENT_OUT:
+		var craft: Ship = entry["ship"]
+		launches += 1
+		free_lane(craft)
+		entry["flying"] = true
+		craft.remove_collision_exception_with(carrier())
+		launched.emit(craft)
+	elif event == EVENT_RELEASED and bool(entry["flying"]):
+		_let_go(key, false)
+	else:
+		super._placed_event(key, event)
 
 
 func _on_launched(craft: Ship) -> void:
