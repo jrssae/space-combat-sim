@@ -172,7 +172,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | not started |
 | [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | not started |
 | [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | not started |
-| [T36](m10/T36.md) | F | Vorlon destroyer, 131 m, with its petals (Q49) | T06, T19, T62 | Fable | not started |
+| [T36](m10/T36.md) | F | Vorlon transport, 100 m, with its petals (Q49, Q215) | T06, T19, T62 | Fable | not started |
 | [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | not started |
 | [T38](m10/T38.md) | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
 | [T39](m10/T39.md) | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |

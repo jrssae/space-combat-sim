@@ -16,7 +16,7 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Drazi Sky Serpent | `drazi_sky_serpent` | **15.3** | 19.1 | T93 |
 | Narn G'Quan | `narn_gquan` | **1 200** | not built | T25 |
 | Narn Frazi | `narn_frazi` | **22** | 16.8 | T38 |
-| Narn cargo freighter | `narn_transport` | **30** | 70 | open: is it the same ship? |
+| Narn cargo freighter | `narn_transport` | 30 | **70** | stays 70: 30 is too small (Q215) |
 | Minbari Sharlin | `minbari_sharlin` | **1 600** | not built | T28 |
 | Minbari Nial | `minbari_nial` | **16** | 22.23 | T114 |
 | Centauri Vorchan | `centauri_vorchan`, `centauri_vorchan_ii` | **304** and **608** | 303.9 and 607.9 | done |
@@ -25,11 +25,11 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Centauri Brezebel | `centauri_brezebel` | **60** | 60 | done |
 | Centauri Sentri | `centauri_sentri` | **15.45** | 22.25 | T38 |
 | Brakiri Avioki | `brakiri_avioki` | **1 000** | 1 000 | done |
-| Vorlon transport | `vorlon_destroyer` | **100** | not built (131 planned) | open: T36's ship has the transport's shape |
+| Vorlon transport | `vorlon_destroyer` | **100** | not built (131 planned) | T36: it is the Vorlon transport (Q215) |
 | Drakh raider | `drakh_fighter` | **200** | not built | T40 |
 | Vorlon fighter | `vorlon_fighter` | **36** | not built | T42 |
 | Shadow fighter | `shadow_fighter` | **40** | not built | T41 |
 | Shadow scout | `shadow_scout` | **200** | not built | T41 |
-| Shadow battlecrab | `shadow_battlecrab` | **1 000, 1 500, 2 000** (three sizes) | not built (1 500 planned) | T35 |
+| Shadow battlecrab | `shadow_battlecrab` | **1 000**, 1 500, 2 000 | not built (1 500 planned) | T35: one model in three sizes, 1 000 the most common and the standard (Q215) |
 
 A new length moves mass, collision, hardpoints and how hard a fighter is to hit: its task reruns the hull's balance fights.
