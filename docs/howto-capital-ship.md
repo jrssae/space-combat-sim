@@ -254,6 +254,9 @@ the clearances to sweep and the tests are in `docs/architecture/capital-ships/tu
   Measure the weave at 300 m before and after.
 - **Mind the tile's alpha:** the shader blends by it, so an alpha of 0.5 halves every plate's depth. Why: the v5.1 plates
   were too faint (contrast 0.023 against the show still's 0.055).
+- **A line drawn as faces** (the Primus's prong grooves) breaks into dots once thinner than a pixel. Name its paint in
+  `fine_line_materials`, the axis it stands out by in `fine_line_axis`, and set the `edge_band` entry's `line_*` values: the shader fades
+  and sinks it. `line_proud_m`: over its height, under half its boxes' depth, else they turn inside out.
 - **The edge band is cut by the shader** from a baked distance field (`assets/shaders/hull_edge_band.gdshader`,
   `src/rendering/hull_edge_band_material.gd`, the style's `EDGE_BAND`; the field is `raster.band_distance`, one BC4 map a
   piece). No added geometry. Why: a sharp band in the atlas would have needed an 8 192 px map, +150 MB.

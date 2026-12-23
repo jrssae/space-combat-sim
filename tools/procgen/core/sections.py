@@ -77,7 +77,8 @@ def _clip(poly: list[np.ndarray], z: float, keep_above: bool) -> list[np.ndarray
 
 @dataclass
 class SectionCorners:
-    """A section's triangles as corners: positions, normals and UVs (``(n, 3, k)``), and which are glass."""
+    """A section's triangles as corners: positions, normals and UVs (``(n, 3, k)``; beside a UV may stand
+    the corner's color, ``glb.fine_colors``), and which are glass."""
 
     positions: np.ndarray
     normals: np.ndarray
@@ -110,14 +111,14 @@ def cut_corners(positions: np.ndarray, normals: np.ndarray, uvs: np.ndarray, gla
                 if np.linalg.norm(np.cross(c[1, :3] - c[0, :3], c[2, :3] - c[0, :3])) < 1e-9:
                     continue
                 n = c[:, 3:6] / np.maximum(np.linalg.norm(c[:, 3:6], axis=1, keepdims=True), 1e-12)
-                acc[s].append((c[:, :3], n, c[:, 6:8], glass[f]))
+                acc[s].append((c[:, :3], n, c[:, 6:], glass[f]))
     out = []
     for s in range(len(cuts)):
         mine = np.flatnonzero(home == s)
         extra = acc[s]
         p = np.concatenate([positions[mine], np.array([e[0] for e in extra]).reshape(-1, 3, 3)])
         n = np.concatenate([normals[mine], np.array([e[1] for e in extra]).reshape(-1, 3, 3)])
-        u = np.concatenate([uvs[mine], np.array([e[2] for e in extra]).reshape(-1, 3, 2)])
+        u = np.concatenate([uvs[mine], np.array([e[2] for e in extra]).reshape(-1, 3, uvs.shape[2])])
         g = np.concatenate([glass[mine], np.array([e[3] for e in extra], dtype=glass.dtype)])
         out.append(SectionCorners(p, n, u, g))
     return out
@@ -133,6 +134,8 @@ def skirts(corners: SectionCorners, planes: Sequence[tuple[float, float]], depth
     out_p, out_n, out_u = [], [], []
     for c, side in planes:
         on = np.abs(corners.positions[:, :, 2] - c) < 1e-4
+        if corners.uvs.shape[2] > 2:  # a fine line lies on the hull, which hides any crack; its own wall would come out behind it
+            on &= corners.uvs[:, :, -1] > 0.5
         for f in np.flatnonzero(on.sum(axis=1) == 2):
             i, j = [k for k in range(3) if on[f, k]]
             pa, pb = corners.positions[f, i], corners.positions[f, j]
@@ -154,7 +157,7 @@ def skirts(corners: SectionCorners, planes: Sequence[tuple[float, float]], depth
                 out_n.append([nrm[k] for k in order])
                 out_u.append([uv[k] for k in order])
     if not out_p:
-        return SectionCorners(np.zeros((0, 3, 3)), np.zeros((0, 3, 3)), np.zeros((0, 3, 2)), np.zeros(0, dtype=bool))
+        return SectionCorners(np.zeros((0, 3, 3)), np.zeros((0, 3, 3)), np.zeros((0, 3, corners.uvs.shape[2])), np.zeros(0, dtype=bool))
     return SectionCorners(np.array(out_p), np.array(out_n), np.array(out_u), np.zeros(len(out_p), dtype=bool))
 
 
@@ -180,10 +183,11 @@ def _primitive(corners: SectionCorners, kind: int, origin: np.ndarray, name: str
         return GlbPrimitive(np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), [], name, base, glass)
     p = corners.positions[faces].reshape(-1, 3)
     n = corners.normals[faces].reshape(-1, 3)
-    u = np.round(corners.uvs[faces].reshape(-1, 2).astype(np.float32), 7).astype(np.float64)
+    u = np.round(corners.uvs[faces].reshape(-1, corners.uvs.shape[2]).astype(np.float32), 7).astype(np.float64)
     keys = np.concatenate([np.round(p, 5), np.round(n, 5), u], axis=1)
     unique, first, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
-    return GlbPrimitive(p[first] - origin, n[first], u[first], inverse.reshape(-1), name, base, glass)
+    return GlbPrimitive(p[first] - origin, n[first], u[first, :2], inverse.reshape(-1), name, base, glass,
+                        colors=u[first, 2:] if u.shape[1] > 2 else None)
 
 
 def write_section(out_dir: Path, asset_id: str, cut: SectionCut, corners: SectionCorners, names: tuple[str, str],

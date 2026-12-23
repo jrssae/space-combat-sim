@@ -32,16 +32,30 @@ uniform float band_threshold = 0.5;
 uniform float band_shade = 0.3;
 uniform float band_rough = 0.1;
 
+// Fine lines (faces whose vertex color has alpha 0 and the way out of the line in its rgb): how wide they look, m, and the paint and roughness and metal round them. A line
+// thinner than a pixel breaks into dots, so it fades into that paint as a pixel grows to its width, and then its faces
+// sink `fine_line_proud_m` into the hull, out of sight. 0: the hull has none.
+uniform float fine_line_m = 0.0;
+uniform vec3 fine_line_paint : source_color = vec3(0.0);
+uniform vec2 fine_line_finish = vec2(1.0, 0.0);
+uniform float fine_line_proud_m = 0.0;
+
 // A sliced hull's section sits at its own origin: this puts it back in the piece's frame, so the detail tile runs unbroken across
 // the joints (as the station's hull does, M7-T24).
 instance uniform vec3 piece_offset = vec3(0.0);
 
 varying vec3 v_pos;
 varying vec3 v_nrm;
+varying float v_fine;
 
 void vertex() {
 	v_pos = VERTEX + piece_offset;
 	v_nrm = NORMAL;
+	v_fine = 1.0 - COLOR.a;
+	if (fine_line_m > 0.0 && v_fine > 0.5) {
+		float pixel_m = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		VERTEX -= (COLOR.rgb * 2.0 - 1.0) * fine_line_proud_m * smoothstep(1.0 * fine_line_m, 1.6 * fine_line_m, pixel_m);
+	}
 }
 
 // How much of this pixel lies in the band: a step on the field, softened over one pixel so it neither stairs nor shimmers.
@@ -86,6 +100,12 @@ void fragment() {
 	vec3 orm = texture(orm_map, UV).rgb;
 	float band = band_cover(texture(band_map, UV).r);
 	vec3 paint = texture(albedo_map, UV).rgb * mix(1.0, band_shade, band);
+	if (fine_line_m > 0.0) {
+		float pixel_m = min(length(dFdx(v_pos)), length(dFdy(v_pos)));
+		float gone = v_fine * smoothstep(0.5 * fine_line_m, 1.2 * fine_line_m, pixel_m);
+		paint = mix(paint, fine_line_paint, gone);
+		orm = mix(orm, vec3(1.0, fine_line_finish), gone);
+	}
 	vec2 nm = texture(normal_map, UV).rg * 2.0 - 1.0;
 	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + NORMAL * sqrt(max(0.0, 1.0 - dot(nm, nm))));
 	if (detail_tile_m > 0.0) {
