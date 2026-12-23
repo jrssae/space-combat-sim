@@ -131,7 +131,7 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
     let bolt = |m: &Mount, k: u32, tick: Option<i64>| m.crossing_bolt(c, rows, r, Some(range_m), k, tick);
     let barrels = 0..m.spec.barrels.max(1);
     let lines = barrels.clone().flat_map(|k| [bolt(m, k, None), bolt(m, k, Some(tick))]);
-    if waits(m, lane, world, r, Some(j), f64::from(length(sub(rows.positions[j], pivot))), lines) {
+    if waits(m, lane, owner, world, r, j, f64::from(length(sub(rows.positions[j], pivot))), lines) {
         m.hold_for_friend();
         return;
     }

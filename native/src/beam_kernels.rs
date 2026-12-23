@@ -7,7 +7,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::crossing_kernels::{self as cross_k, Crossing};
-use crate::friend_lane::{FriendLane, Sides, Wait};
+use crate::friend_lane::{Asker, FriendLane, Sides, Wait};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{into_body, sweep};
@@ -38,8 +38,6 @@ pub const PICK_EVERY: u32 = 15;
 /// A phase ends when this little is left, so a timer counted down in ticks ends on the tick it should (not one later for a
 /// rounding error).
 const TIMER_EPS: f64 = 1e-9;
-/// A beam's flight to the check for friends in the line: none to speak of, so nobody moves meanwhile.
-const BEAM_FLIGHT_S: f64 = 1e-6;
 
 /// One weapon's numbers, from its `WeaponSpec` (the hull's `damage_scale` already in `damage` and `dps`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -185,8 +183,8 @@ impl<F: Fn(i64) -> Option<usize>> BeamWorld<'_, F> {
 }
 
 /// One tick of every emitter, in order: phases on by `dt`, targets kept or picked, beams turned and fired. Appends the
-/// hits and the lines to draw. A beam does not light, and one that is on goes off, while a friendly craft is in its line (`lane`):
-/// one charged waits, one that went off keeps the rest of its time on.
+/// hits and the lines to draw. A beam that fires by itself does not light, and one that is on goes off, while a friend is in its
+/// line (`lane`): one charged waits, one that went off keeps the rest of its time on.
 #[allow(clippy::too_many_arguments)]
 pub fn step<F: Fn(i64) -> Option<usize>>(
     beams: &mut [Beam],
@@ -283,7 +281,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             }
             READY => {
                 if b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b), |t| t.held) {
-                    if friend_in_line(b, lane, world, r, &basis, from) {
+                    if friend_in_line(b, lane, owner, world, r, &basis, from) {
                         hold(b, lane, owner, world, r, &basis, from);
                         continue;
                     }
@@ -310,7 +308,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                     // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
                     let on_line = b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b);
                     if b.timer <= TIMER_EPS && on_line {
-                        if friend_in_line(b, lane, world, r, &basis, from) {
+                        if friend_in_line(b, lane, owner, world, r, &basis, from) {
                             hold(b, lane, owner, world, r, &basis, from);
                             continue;
                         }
@@ -328,7 +326,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             FIRING => {
-                if friend_in_line(b, lane, world, r, &basis, from) {
+                if friend_in_line(b, lane, owner, world, r, &basis, from) {
                     b.phase = CHARGING; // charged still: it is on again as soon as the line is clear
                     b.left_s = b.timer;
                     b.timer = 0.0;
@@ -356,16 +354,29 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     }
 }
 
-// Whether a friendly craft is in emitter `b`'s line, short of where it stops.
-fn friend_in_line<F: Fn(i64) -> Option<usize>>(b: &Beam, lane: &mut FriendLane, world: &BeamWorld<'_, F>, r: usize, basis: &Basis, from: Vector3) -> bool {
+// Whether a friend is in emitter `b`'s line, short of where it stops; one on its pilot's trigger never asks.
+fn friend_in_line<F: Fn(i64) -> Option<usize>>(
+    b: &Beam,
+    lane: &mut FriendLane,
+    owner: &Owner,
+    world: &BeamWorld<'_, F>,
+    r: usize,
+    basis: &Basis,
+    from: Vector3,
+) -> bool {
+    if !lane.on() || b.trigger.is_some() {
+        return false;
+    }
     let target = (b.target != 0).then(|| (world.row_of)(b.target)).flatten();
-    lane.on() && meets_friend(b, lane, world, r, from, normalized(xform(basis, b.aim)), target)
+    meets_friend(b, lane, owner, world, r, from, normalized(xform(basis, b.aim)), target)
 }
 
 // The same for the line from `from` along unit `dir` (World): it stops at row `target` when it meets that, else at full range.
+#[allow(clippy::too_many_arguments)]
 fn meets_friend<F: Fn(i64) -> Option<usize>>(
     b: &Beam,
     lane: &mut FriendLane,
+    owner: &Owner,
     world: &BeamWorld<'_, F>,
     r: usize,
     from: Vector3,
@@ -373,7 +384,8 @@ fn meets_friend<F: Fn(i64) -> Option<usize>>(
     target: Option<usize>,
 ) -> bool {
     let (rows, sides) = (world.rows, world.sides());
-    let mut within = |range_m: f64| lane.meets(&sides, rows.faction_ix[r], target, from, scale(dir, (range_m / BEAM_FLIGHT_S) as f32), BEAM_FLIGHT_S, 0.0);
+    let by = Asker { faction: rows.faction_ix[r], own: &owner.bodies, target };
+    let mut within = |range_m: f64| lane.crosses(&sides, &by, from, add(from, scale(dir, range_m as f32)), 0.0);
     let stop = |j: usize| first_hull(rows, &[j as u32], &[], from, dir, b.spec.range_m).map(|(_, t, _)| t);
     within(b.spec.range_m) && target.and_then(stop).is_none_or(&mut within)
 }
@@ -384,7 +396,7 @@ fn hold<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner:
     if b.wait.hold() {
         b.pick_wait = 0;
     }
-    if b.trigger.is_some() || b.crossing.is_some() || b.left_s > 0.0 {
+    if b.crossing.is_some() || b.left_s > 0.0 {
         return;
     }
     if b.pick_wait > 0 {
@@ -395,7 +407,7 @@ fn hold<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner:
     let rows = world.rows;
     let clear = |j: usize| {
         let dir = unit_or_zero(sub(rows.positions[j], from));
-        rows.flags[j] & FLAG_DISABLED == 0 && !meets_friend(b, lane, world, r, from, dir, Some(j))
+        rows.flags[j] & FLAG_DISABLED == 0 && !meets_friend(b, lane, owner, world, r, from, dir, Some(j))
     };
     let found = nearest(b, owner, world, r, basis, from, clear);
     if found != 0 {
@@ -410,7 +422,7 @@ fn hold<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner:
 // Emitter `b` turns back to the target it passed over once no friend is in that line; it forgets one it can no longer hold.
 fn come_back<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner: &Owner, world: &BeamWorld<'_, F>, r: usize, basis: &Basis, from: Vector3) {
     match (world.row_of)(b.passed).filter(|&j| takes(b, owner, world, r, basis, from, j)) {
-        Some(j) if lane.on() && meets_friend(b, lane, world, r, from, unit_or_zero(sub(world.rows.positions[j], from)), Some(j)) => {}
+        Some(j) if lane.on() && meets_friend(b, lane, owner, world, r, from, unit_or_zero(sub(world.rows.positions[j], from)), Some(j)) => {}
         Some(_) => b.target = std::mem::take(&mut b.passed),
         None => b.passed = 0,
     }

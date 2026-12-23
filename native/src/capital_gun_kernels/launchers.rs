@@ -4,9 +4,10 @@
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, enemy, live_hull, own_hull_blocks, target_velocity};
+use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, enemy, friends::launch_waits, live_hull, own_hull_blocks, target_velocity};
 use super::Missile;
 use crate::brain_maths::solve;
+use crate::friend_lane::FriendLane;
 use crate::rows::{Bolts, FLAG_SHELTERED, Rows};
 use crate::turret_kernels as tk;
 use crate::v3::{add, cross, dot, length, normalized, scale, sub, xform};
@@ -37,12 +38,12 @@ fn bow_of(basis: &Basis) -> Vector3 {
     normalized(xform(basis, Vector3::new(0.0, 0.0, -1.0)))
 }
 
-// A launcher's tick at its target (row `j`): when ready, a salvo of its barrels' missiles, each leaving its cell between the
-// cell's own axis and the target's lead, so its guidance has a line to turn on.
+// A launcher's tick at its target (row `j`): when ready and no friend stands in the way, a salvo of its barrels' missiles.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
     m: &mut Mount,
     i: usize,
+    owner: &Owner,
     world: &GunWorld<'_, F>,
     r: usize,
     basis: &Basis,
@@ -50,6 +51,7 @@ pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
     j: usize,
     now_s: f64,
     shots: &mut Vec<Shot>,
+    lane: &mut FriendLane,
 ) {
     if now_s + 1e-6 < m.ready_at {
         return;
@@ -58,10 +60,22 @@ pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
     if f64::from(length(sub(rows.positions[j], pivot))) - rows.radii[j] > m.spec.reach_m() {
         return; // held from a little further out, launched once in range
     }
-    let ship_velocity = rows.velocities[r];
+    if launch_waits(m, lane, owner, world, r, basis, pivot, j) {
+        m.hold_for_friend();
+        return;
+    }
+    m.wait.fired();
+    let out = way_out(m, world, r, basis, pivot, j);
+    release(m, i, pivot, rows.velocities[r], normalized(xform(basis, m.axis)), out, rows.body_ids[j], now_s, shots);
+}
+
+/// The way (World, unit) a round of launcher `m` at `pivot` leaves for row `j`: between its cell's own axis and the target's lead,
+/// so its guidance has a line to turn on.
+pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(m: &Mount, world: &GunWorld<'_, F>, r: usize, basis: &Basis, pivot: Vector3, j: usize) -> Vector3 {
+    let rows = world.rows;
     let lead = solve(
         pivot,
-        ship_velocity,
+        rows.velocities[r],
         rows.positions[j],
         target_velocity(world, j),
         m.spec.speed_mps,
@@ -77,8 +91,7 @@ pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
     if f64::from(dot(out, out)) < 1e-6 {
         out = cell;
     }
-    let out = normalized(out);
-    release(m, i, pivot, ship_velocity, cell, out, rows.body_ids[j], now_s, shots);
+    normalized(out)
 }
 
 // Fires launcher `m` along `out` (World, unit; its cell's own axis is `cell`) at body `target`, 0 none.

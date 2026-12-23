@@ -2,8 +2,8 @@
 
 Milestone index: [m10-factions-and-capital-ships.md](../m10-factions-and-capital-ships.md), whose task table holds the current Status.
 
-A review of the task pages and the git log on 2026-12-23. **Lane A** is the machine oscar: the maintainer gave it lines 1, 3, 4, 5 and 6, after
-T182, T181, T179 and T180. **Lane B** is the second instance: the lines from 7 on, in order (proposed). A lane takes its next line whose needs
+A review of the task pages and the git log on 2026-12-23. **Lane A** is the machine oscar: the maintainer gave it lines 1, 4, 5 and 6, after
+T182, T181, T179 and T180 (line 3 is being fixed on the machine thesius). **Lane B** is the second instance: the lines from 7 on, in order (proposed). A lane takes its next line whose needs
 are met; lane A goes on from the end of lane B's list when its own is done.
 
 ## Older rows still "in progress" (34)
@@ -20,7 +20,7 @@ are met; lane A goes on from the end of lane B's list when its own is done.
 |---|---|---|---|
 | 1 | T22 the Hyperion rebuilt without the V5c model, which may no longer be used (its measures are still in the generator); takes in T84, its guns and tower | A | - |
 | 2 | T04 the Shadow, Vorlon and Minbari mechanics agreed | maintainer | a talk; T43 waits for it |
-| 3 | T154 capitals steer around rocks (a rock kills any hull) | A | - |
+| 3 | T154 capitals steer around rocks (a rock kills any hull) | thesius | fix in progress there; not lane A's or B's |
 | 4 | T133, then T136, T134: far meshes right before more hulls use them | A | - |
 | 5 | T129 the Starfury, T130 the raider: rebuilt to the recipe (58 % and 43 % today) | A | - |
 | 6 | T50 the Thunderbolt (46 %; M11 needs it), T38 the Frazi and Sentri: hulls and cockpits | A | - |
@@ -56,7 +56,7 @@ Later rounds without a row of their own: the Primus with its mass driver, the Av
 
 - **Starting lane B:** pull `m10` first. The reference models and stills are not in the repo: `references/` must be copied to that machine.
 - A lane claims a task by setting its row to `in progress` in a commit of its own, pushed before the work starts.
-- Lane A's work on the Hyperion, the rocks and the far meshes touches `src/capital/`, the native core and the capital generators' shared parts, as
+- Lane A's work on the Hyperion and the far meshes, and thesius's on the rocks, touch `src/capital/`, the native core and the capital generators' shared parts, as
   lane B's hulls do: keep commits small, fetch before each, and tell the other lane before changing a shared part.
 - With separate checkouts, bring the other lane's commits in by a merge, never a rebase. Push when the tests pass, not while the other lane's CI runs.
 - Q numbers and new task ids: take the next one from the newest `origin/m10` just before the commit.

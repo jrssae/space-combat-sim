@@ -1,6 +1,6 @@
 extends GutTest
-## A capital's guns and beams hold a shot while a friendly craft is in the line (`friend_lane.rs`), through the real rows: a
-## fighter parked before a Hyperion's and an Omega's target, with friendly fire on and off; and two carriers fighting among
+## A capital's guns and beams hold a shot while a friend is in the line (`friend_lane.rs`), through the real rows: fighters, or a
+## capital, parked between an Omega and its target, with friendly fire on and off; and two carriers fighting among
 ## their wings, tick for tick the same with 1 and 6 threads and between the threaded step and the delayed one.
 
 const TICKS: int = 900
@@ -81,12 +81,64 @@ func test_no_shot_goes_through_a_wall_of_friends_until_it_is_gone() -> void:
 	assert_gt(int(on["after"]), 10, "they fire once the line is clear")
 
 
+# An Omega's shots and hits on friends in 10 s with a friendly Omega across the way to its foe, `aside_m` up from the line's middle.
+func _behind_a_capital(aside_m: float) -> Dictionary:
+	Settings.set_value(&"friendly_fire", true)
+	Factions.reset()
+	SimClock.reset()
+	var made: SubViewport = SeededBattle.space(self)
+	var world := made.get_node("World") as WorldFrame
+	var resolver := HitResolver.new()
+	resolver.name = "HitResolver"
+	made.add_child(resolver)
+	var cap: CapitalShip = _capital(world, &"ea_omega", Factions.EARTH_ALLIANCE, Vector3.ZERO, Basis.IDENTITY)
+	var ally: CapitalShip = _capital(world, &"ea_omega", Factions.EARTH_ALLIANCE, Vector3(0.0, aside_m, -1900.0), Basis(Vector3.UP, 0.5 * PI))
+	var foe: CapitalShip = _capital(world, &"ea_hyperion", Factions.RAIDERS, Vector3(0.0, 0.0, -3300.0), Basis(Vector3.UP, 0.5 * PI))
+	for ship: CapitalShip in [cap, ally, foe]:
+		ship.set_course(-ship.global_basis.z, Vector3.ZERO)
+		if ship != cap:
+			CapitalGuns.of(world).hold(ship, true)
+			CapitalBeams.of(world).hold(ship, true)
+	SimCore.attach(world)
+	CapitalBeams.of(world).set_hit_log(true)
+	var spared: Dictionary = {}
+	for node: Node in ([ally] as Array[Node]) + (ally.rotors as Array):
+		spared[node.get_instance_id()] = true
+		spared[Damageable.of(node).get_instance_id()] = true
+	var hits: Array[int] = [0]
+	resolver.hit_resolved.connect(func(info: HitInfo) -> void:
+		hits[0] += 1 if info.shooter_id == cap.get_instance_id() and spared.has(info.target_id) else 0)
+	for t: int in 600:
+		await get_tree().physics_frame
+	for hit: Array in CapitalBeams.of(world).hit_log():
+		hits[0] += 1 if spared.has(int(hit[0])) or spared.has(int(hit[1])) else 0
+	var out: Dictionary = {"shots": CapitalGuns.of(world).shots, "friends": hits[0], "waits": CapitalGuns.of(world).friend_waits(cap),
+			"beams": CapitalBeams.of(world).friend_waits(cap)}
+	made.queue_free()
+	await get_tree().physics_frame
+	return out
+
+
+func test_a_friendly_capital_across_the_line_is_spared_and_one_beside_it_silences_nobody() -> void:
+	var across: Dictionary = await _behind_a_capital(0.0)
+	gut.p("across: %s" % across)
+	assert_eq(across["friends"], 0, "neither its hull nor its rotating section is hit")
+	assert_gt((across["waits"] as PackedInt64Array)[0], 0, "its guns held")
+	assert_gt((across["beams"] as PackedInt64Array)[0], 0, "and its beams")
+	# Well inside its bounding sphere, but clear of every line.
+	var beside: Dictionary = await _behind_a_capital(420.0)
+	gut.p("beside: %s" % beside)
+	assert_eq(beside["friends"], 0)
+	assert_gt(int(beside["shots"]), 50, "the guns fire past it")
+	assert_eq((beside["beams"] as PackedInt64Array)[0], 0, "and the beams")
+
+
 func test_with_friendly_fire_off_nothing_waits() -> void:
 	var off: Dictionary = await _behind_a_wall(false)
 	gut.p("friendly fire off: %s" % off)
 	assert_gt(int(off["shots"]), 50, "they fire through the wall, and their bolts pass through a friend")
 	assert_eq(int(off["friends"]), 0)
-	assert_eq((off["waits"] as PackedInt64Array)[0] + (off["waits"] as PackedInt64Array)[3] + (off["beams"] as PackedInt64Array)[0], 0)
+	assert_eq((off["waits"] as PackedInt64Array)[0] + (off["beams"] as PackedInt64Array)[0], 0)
 
 
 func test_the_same_shots_are_held_with_one_thread_and_six_and_threaded_or_delayed() -> void:
