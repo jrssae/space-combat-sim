@@ -33,8 +33,10 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
   them the trigger and the selected target every tick (`pull_trigger`). `native/src/on_trigger.rs` is the shared state, with the
   guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before. Shots locked ahead cross at the
-  selected target's range (`crossing_kernels`), or fly parallel with none or with one astern. A launcher needs a selected enemy in
-  its arc and range; a mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
+  selected target's range (`crossing_kernels`), or fly parallel with none or with one astern. A launcher on
+  the trigger has no arc and no range (`capital_gun_kernels/launchers.rs`, `launch_piloted`): its round leaves clear of its own hull,
+  comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
+  keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
   `flown_weapons`.
 - **Where it starts.** Off Babylon 5's docking sphere, nose on the bay, as every hull too big for the bay (Q122), farther out by its
   own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in

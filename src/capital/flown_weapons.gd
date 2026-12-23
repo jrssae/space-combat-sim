@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. Its shots cross at the selected target's range, or fly parallel.
 ## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). One that faces elsewhere turns and fires on its own.
-## - **Missiles** (and torpedoes): they need a selected enemy in the launcher's arc and range.
+## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
+##   they fly ahead along the bow, from a launcher in the ship's side too.
 ## - **Mines:** a drop each time the layer is ready.
 
 enum Mode { OWN = 0, GUNS = 1, BEAMS = 2, MISSILES = 3, MINES = 4 }

@@ -70,6 +70,18 @@ func _fired(seat: FlownCapital, ticks: int, fire: bool) -> Dictionary:
 	return out
 
 
+# Where the guided rounds in flight are, in the frame of `seat`'s capital.
+func _rounds(seat: FlownCapital) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var to_ship: Transform3D = seat.capital.global_transform.affine_inverse() * main.world.global_transform
+	var look: int = BoltMesh.look_for(seat.weapons._shown[FlownWeapons.Mode.MISSILES][0])
+	var rows: PackedFloat32Array = SimCore.for_tree(get_tree()).core.bolt_transforms(look, 1.0, 1.0, Basis.IDENTITY, 0, 0.0)
+	for k: int in rows.size() / 12:
+		if absf(rows[12 * k]) + absf(rows[12 * k + 1]) + absf(rows[12 * k + 2]) > 0.0:  # an empty slot is all zeros
+			out.append(to_ship * Vector3(rows[12 * k + 3], rows[12 * k + 7], rows[12 * k + 11]))
+	return out
+
+
 func test_each_hull_has_the_modes_its_weapons_make() -> void:
 	for type: StringName in MODES:
 		var cap: CapitalShip = CapitalShip.create(type, ShipCatalog.data().faction(type), "T", Vector3.ZERO)
@@ -155,20 +167,63 @@ func test_the_selected_target_sets_the_crossing() -> void:
 				assert_eq(int(s["target"]), raider.ship.get_instance_id() if selected else 0, "the mount holds the pilot's target")
 
 
-func test_missiles_need_a_selected_enemy() -> void:
+## The trigger alone fires the launchers: with nothing selected both of the Omega's, one in each side, send their rounds ahead.
+func test_missiles_fly_ahead_with_nothing_selected() -> void:
 	var seat: FlownCapital = await _main(&"ea_omega")
 	await _next_mode()
 	await _next_mode()
 	assert_eq(seat.weapons.mode_name(), "missiles")
+	assert_eq(seat.targeting.selected_id(), 0)
 	main.debug_fire = true
-	await _ticks(30)
-	assert_eq(_guns().missiles_launched, 0, "nothing to guide them at")
+	await _ticks(20)
+	main.debug_fire = false
+	assert_eq(_guns().missiles_launched, 2, "one from each side")
+	assert_lt(seat.weapons.readiness(), 1.0, "then they reload")
+	await _ticks(100)
+	var rounds: PackedVector3Array = _rounds(seat)
+	assert_eq(rounds.size(), 2)
+	for at: Vector3 in rounds:
+		assert_lt(at.z, 0.0, "ahead: %s" % at)
+		assert_lt(absf(at.x) + absf(at.y), absf(at.z), "along the bow: %s" % at)
+
+
+## A selected enemy is what they steer for, wherever it lies: off the beam or astern.
+func test_missiles_steer_for_the_selected_enemy_astern() -> void:
+	var seat: FlownCapital = await _main(&"ea_omega")
+	await _next_mode()
+	await _next_mode()
 	assert_true(_exec("spawn raider ai 2500").ok)
 	await _ticks(2)
-	assert_true(seat.targeting.select_id(main.ships.alive(ShipPool.DEFAULT_TYPE)[0].targetable.get_instance_id()))
-	await _ticks(30)
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	raider.ship.global_position = seat.capital.global_transform * Vector3(200.0, 0.0, 3500.0)
+	raider.ship.set_physics_process(false)
+	await _ticks(2)
+	assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
+	main.debug_fire = true
+	await _ticks(20)
 	main.debug_fire = false
-	assert_gt(_guns().missiles_launched, 0, "away at the raider")
+	assert_eq(_guns().missiles_launched, 2, "away, though it lies astern of both launchers")
+	await _ticks(60)
+	var before: PackedVector3Array = _rounds(seat)
+	await _ticks(60)
+	var after: PackedVector3Array = _rounds(seat)
+	assert_gt(after.size(), 0)
+	assert_eq(after.size(), before.size())
+	for k: int in after.size():
+		assert_gt(after[k].z, before[k].z, "flying aft: %s to %s" % [before[k], after[k]])
+
+
+## The Hyperion's torpedoes are a mode of the trigger too.
+func test_torpedoes_fire_with_nothing_selected() -> void:
+	var seat: FlownCapital = await _main(&"ea_hyperion")
+	await _next_mode()
+	await _next_mode()
+	assert_eq(seat.weapons.mode_name(), "torpedoes")
+	assert_eq(int(_guns().missiles_launched), 0, "none by themselves")
+	main.debug_fire = true
+	await _ticks(20)
+	main.debug_fire = false
+	assert_gt(_guns().missiles_launched, 0)
 
 
 func test_the_vorchan_drops_its_mines_on_the_trigger() -> void:

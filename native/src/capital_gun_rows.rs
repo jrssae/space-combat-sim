@@ -700,7 +700,7 @@ impl ScsCapitalGuns {
                     &mut self.pulse_shots,
                 );
             }
-            ck::steer_missiles(&mut self.missiles, &guard.bolts, &world, delta, &mut self.steers);
+            ck::steer_missiles(&mut self.missiles, &guard.bolts, &self.owners, &world, delta, &mut self.steers);
             ck::step(
                 &mut self.mounts,
                 &self.owners,
@@ -768,6 +768,7 @@ impl ScsCapitalGuns {
         };
         let factions: Vec<u32> = self.shots.iter().map(|s| faction_of(s.mount)).collect();
         let pulse_factions: Vec<u32> = self.pulse_shots.iter().map(|s| faction_of(s.mount)).collect();
+        let rest = guard.frame_rest().velocity;
         drop(guard);
         let mut c = core.bind_mut();
         for &(i, v) in &self.steers {
@@ -822,6 +823,8 @@ impl ScsCapitalGuns {
             );
             c.bolts.set_newest_owned_hits(spec.toughness);
             if spec.launcher {
+                let owner_row = self.owner_rows[self.owner_of[s.mount as usize] as usize];
+                let leaving = usize::try_from(owner_row).ok().and_then(|r| ck::leaving(m, &c.rows, r, rest));
                 self.missiles.push(Missile {
                     bolt: id,
                     target: s.target,
@@ -829,6 +832,7 @@ impl ScsCapitalGuns {
                     nav_gain: spec.nav_gain,
                     turn_rad_s: spec.turn_rad_s,
                     warhead: spec.warhead,
+                    leaving,
                 });
                 self.missiles_total += 1;
             } else {

@@ -1,10 +1,10 @@
 //! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead. A gun locked
 //! ahead crosses its shots at the selected target's range, or fires parallel with none; one with a small swing leads that target
-//! within it; a launcher needs a selected enemy in its arc and range.
+//! within it; a launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`).
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{GunWorld, Mount, Owner, Shot, aim_point, bears, crossing_range, launch, target_velocity};
+use super::{GunWorld, Mount, Owner, Shot, aim_point, crossing_range, launchers::launch_piloted, target_velocity};
 use crate::on_trigger::OnTrigger;
 use crate::turret_kernels as tk;
 use crate::v3::{add, cross, dot, normalized, scale, sub, xform};
@@ -30,11 +30,8 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     m.target = if selected.is_some() { t.target } else { 0 };
     m.aim_local = Vector3::ZERO;
     if m.spec.launcher {
-        if let Some(j) = selected
-            && t.held
-            && bears(m, owner, world, r, basis, pivot, t.target, 1.0)
-        {
-            launch(m, i, world, r, basis, pivot, j, now_s, shots);
+        if t.held {
+            launch_piloted(m, i, owner, world, r, basis, pivot, selected, now_s, shots);
         }
         return;
     }

@@ -115,7 +115,7 @@ const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis,
 const CAPITAL_GUN_KERNEL_FILE: String = "res://native/src/capital_gun_kernels.rs"
 const CAPITAL_GUN_KERNEL_USER: String = "res://native/src/capital_gun_rows.rs"
 const CAPITAL_GUN_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
-		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use locked_ahead::"]
+		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use launchers::launch;", "use locked_ahead::"]
 ## Their part for the guns locked ahead whose shots cross at the target's range.
 const LOCKED_AHEAD_FILE: String = "res://native/src/capital_gun_kernels/locked_ahead.rs"
 const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
@@ -124,6 +124,10 @@ const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Ve
 const PILOTED_FILE: String = "res://native/src/capital_gun_kernels/piloted.rs"
 const PILOTED_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::on_trigger::",
 		"use crate::turret_kernels as tk;", "use crate::v3::", "use super::{"]
+## Their part for the launchers and the guided rounds.
+const LAUNCHERS_FILE: String = "res://native/src/capital_gun_kernels/launchers.rs"
+const LAUNCHERS_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::solve;",
+		"use crate::rows::", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::weapon_kernels::", "use super::"]
 const ON_TRIGGER_FILE: String = "res://native/src/on_trigger.rs"
 ## The guns that turn through an arc: held to the kernels' rules; it imports the mount and the turret kernels' frame only.
 const CAPITAL_GUN_ARCS_FILE: String = "res://native/src/capital_gun_arcs.rs"
@@ -250,6 +254,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(CAPITAL_GUN_KERNEL_FILE, KERNEL_FORBIDDEN, CAPITAL_GUN_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(LOCKED_AHEAD_FILE, KERNEL_FORBIDDEN, LOCKED_AHEAD_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(PILOTED_FILE, KERNEL_FORBIDDEN, PILOTED_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(LAUNCHERS_FILE, KERNEL_FORBIDDEN, LAUNCHERS_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(ON_TRIGGER_FILE, KERNEL_FORBIDDEN, [] as Array[String]))
 	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_gun_kernels"),
 			"the shell reads the capital gun kernel")
