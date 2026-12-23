@@ -6,8 +6,9 @@ extends Node
 ## the AI job's join: each ship's order to its guns and beams (`set_order_id`, a subsystem to aim at with it), and a withdraw's
 ## exit (`CapitalWithdraw`: its own point, a friendly one, a gate, or none). The helm flies every tick in `CapitalFlight`.
 ##
-## M10-T17: a carrier's count of hostiles within reach goes to its hangar (`CapitalHangar.on_threat`), and its withdraw waits
-## for its craft: the exit is searched once the hangar is ready to jump (`ready_to_jump`).
+## A carrier's count of hostiles within reach goes to its hangar (`CapitalHangar.on_threat`), and its withdraw waits for its
+## fighters: `CarrierLeave` says when it goes and takes them along. A flown carrier's pilot calls them up the same way
+## (`call_up`) and decides alone.
 ##
 ## Priority -5: after `BrainBatch` (-9) joins the job, before the flight (-1) and the guns (`SimCore.step_now`).
 ## Console: command `capbrain`, provider `capital_brain` (`CapitalBrainConsole`); command `hangar`, provider `hangars`
@@ -18,9 +19,14 @@ signal withdrew(ship: CapitalShip, via: StringName)
 
 const NODE_NAME: StringName = &"CapitalBrains"
 const PRIORITY: int = -5
+## How often a carrier on its way out looks at its fighters again, s.
+const LEAVE_S: float = 0.5
 
 ## Withdrawals asked for, exits found by kind, ships that went through (readouts).
 var withdraw_asks: int = 0
+## Fighters that went out of a fight after their carrier so far, and those it left behind.
+var craft_followed: int = 0
+var craft_left: int = 0
 var exits: Dictionary = {}
 var gone: int = 0
 
@@ -34,7 +40,9 @@ var _tuned_core: Object = null
 var _pool: JumpPointPool = null
 var _console: CapitalBrainConsole = null
 var _hangar_console: HangarConsole = null
-var _waiting_to_jump: Array[CapitalShip] = []  # withdraws held until their hangars have their craft back
+var _leaves: Dictionary = {}  # ship -> its CarrierLeave, from the call to its crossing
+var _asked: Dictionary = {}  # the ships of those whose withdraw waits for its fighters
+var _leave_due_s: float = 0.0
 
 
 func _init() -> void:
@@ -99,7 +107,7 @@ func leave(ship: CapitalShip) -> void:
 	_mount_names.erase(ship)
 	_point_keys.erase(ship)
 	_via.erase(ship)
-	_waiting_to_jump.erase(ship)
+	call_off(ship)
 	for link: Array in _links.get(ship, []):
 		if (link[0] as Signal).is_connected(link[1]):
 			(link[0] as Signal).disconnect(link[1])
@@ -138,12 +146,15 @@ func brain_state(ship: CapitalShip) -> Dictionary:
 			"held": int(raw[5]) == 1, "exit": int(raw[6]), "withdraw_asked": bool(raw[7]), "order": int(raw[8])}
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var core: Object = _core()
 	if core == null or _ships.is_empty():
 		return
 	_tune(core)
-	_jump_when_ready(core)
+	_leave_due_s -= delta
+	if _leave_due_s <= 0.0:
+		_leave_due_s = LEAVE_S
+		_step_leaves(core)
 	var changes: Array = core.capital_take_changes()
 	var bodies: PackedInt64Array = changes[0]
 	if bodies.is_empty():
@@ -176,40 +187,77 @@ func _physics_process(_delta: float) -> void:
 
 
 ## `ship` wants out (its brain asked, or the console): the exit is booked and its place handed to the brain, or none (it
-## fights on). A carrier first calls its craft home and waits for them (M10-T17).
+## fights on). A carrier's fighters are called up first, and it goes when their `CarrierLeave` says so.
 func withdraw(ship: CapitalShip, core: Object) -> void:
-	if not _craft_home(ship):
-		if not _waiting_to_jump.has(ship):
-			_waiting_to_jump.append(ship)
-		return
-	withdraw_asks += 1
 	var world: WorldFrame = get_parent() as WorldFrame
-	var found: Dictionary = CapitalWithdraw.find_exit(ship, world, _jump_pool(), _on_through.bind(ship))
+	var way: Dictionary = CapitalWithdraw.way_out(ship, world, _jump_pool())
+	var leave: CarrierLeave = null
+	if StringName(way["via"]) != CapitalWithdraw.VIA_NONE:
+		leave = call_up(ship)
+		var why: StringName = leave.verdict(float(way["exit_s"]), bool(way["far"]))
+		if why == CarrierLeave.WAITS:
+			_asked[ship] = true
+			return
+		if bool(way["far"]):
+			leave.go_far(way["at"], CapitalWithdraw.approach_mps(), why)
+		else:
+			leave.go(why)
+	_asked.erase(ship)
+	withdraw_asks += 1
+	var found: Dictionary = CapitalWithdraw.find_exit(ship, world, _jump_pool(), _on_through.bind(ship), leave)
 	var via: StringName = found["via"]
 	exits[via] = int(exits.get(via, 0)) + 1
 	var at: UniversePos = found["at"]
 	if at == null:
+		call_off(ship)
 		core.capital_set_exit(ship.get_instance_id(), 2, 0.0, 0.0, 0.0)
 		return
 	_via[ship] = via
 	core.capital_set_exit(ship.get_instance_id(), 1, at.x, at.y, at.z)
 
 
-# Carriers waiting for their craft before a withdraw: each goes once its hangar is ready.
-func _jump_when_ready(core: Object) -> void:
-	for ship: CapitalShip in _waiting_to_jump.duplicate():
+## `ship` wants to leave: its fighters form up beside it, or dock when nothing hostile is near. Returns how that stands
+## (`CarrierLeave`: how many are close enough, `go`, `follow_point`), the same one until it has left or is called off.
+func call_up(ship: CapitalShip) -> CarrierLeave:
+	if not _leaves.has(ship):
+		_leaves[ship] = CarrierLeave.new(ship)
+		(_leaves[ship] as CarrierLeave).crossed.connect(_on_crossed)
+	var leave: CarrierLeave = _leaves[ship]
+	leave.call_up(CarrierLeave.hostiles_near(ship))
+	return leave
+
+
+## `ship` stays: its fighters are under the orders they had.
+func call_off(ship: CapitalShip) -> void:
+	_asked.erase(ship)
+	var leave: CarrierLeave = _leaves.get(ship)
+	_leaves.erase(ship)
+	if leave != null and is_instance_valid(ship):
+		leave.cancel()
+
+
+## How `ship`'s fighters stand as it leaves, or null.
+func leave_of(ship: CapitalShip) -> CarrierLeave:
+	return _leaves.get(ship)
+
+
+# The carriers on their way out: each waiting one goes once its fighters are ready or its time runs out; a dead one leads nobody.
+func _step_leaves(core: Object) -> void:
+	for ship: Variant in _leaves.keys():
 		if not is_instance_valid(ship):
-			_waiting_to_jump.erase(ship)
-		elif _craft_home(ship):
-			_waiting_to_jump.erase(ship)
-			withdraw(ship, core)
+			_leaves.erase(ship)
+			_asked.erase(ship)
+		elif (ship as CapitalShip).is_hulk() or JumpCapability.is_destroyed(ship as Node):
+			call_off(ship as CapitalShip)
+		elif _asked.has(ship):
+			withdraw(ship as CapitalShip, core)
+		else:
+			(_leaves[ship] as CarrierLeave).step()
 
 
-# Whether `ship` may jump now: its hangar's craft and its cradles' fighters are home, or their time is up. Asking calls them home.
-func _craft_home(ship: CapitalShip) -> bool:
-	var complement: CarrierComplement = CarrierComplement.of(ship)
-	var bays_ready: bool = ship.hangar == null or ship.hangar.ready_to_jump()
-	return (complement == null or complement.ready_to_jump()) and bays_ready
+func _on_crossed(_craft: Ship, went: bool) -> void:
+	craft_followed += 1 if went else 0
+	craft_left += 0 if went else 1
 
 
 # Through its exit: it leaves play (a mission sees it go).
@@ -217,6 +265,7 @@ func _on_through(_body: Node, ship: CapitalShip) -> void:
 	if not is_instance_valid(ship):
 		return
 	gone += 1
+	_leaves.erase(ship)
 	var via: StringName = _via.get(ship, &"")
 	withdrew.emit(ship, via)
 	ship.leave_play()

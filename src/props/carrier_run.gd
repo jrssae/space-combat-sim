@@ -52,6 +52,10 @@ var recovery_course: Vector3 = Vector3.ZERO
 var tier_was: Dictionary = {}
 ## The raid was ended by its script or the console (`CarrierJumps.end_raid`).
 var raid_ended: bool = false
+## Its fighters as it leaves out of a fight (null until then, and once they are on their own way out).
+var leave: CarrierLeave = null
+## The speed it settles at along its bow before it opens its point out, m/s (negative: not yet).
+var out_mps: float = -1.0
 ## When the carrier last looked for the nearest enemy and decided (sim seconds).
 var decided_s: float = -INF
 ## Fighters aboard when it left, and left behind, so far.

@@ -28,6 +28,8 @@ var by_order: bool = false
 ## `func() -> int`: the hostile's `Targetable` id that an ATTACK follows now, 0 for none (invalid: each order names its own).
 var target_source: Callable = Callable()
 var list: Array[CarrierWing] = []
+## The ship is on its way out: `CarrierLeave` tells the pilots where to fly, not the wings' orders.
+var lent: bool = false
 
 var _places: PackedVector3Array = PackedVector3Array()
 var _places_spacing: float = 0.0
@@ -119,6 +121,31 @@ func left_of(w: CarrierWing) -> int:
 	return HangarRules.wing_size(hangar.options["wings"], w.index, hangar.fighters_aboard())
 
 
+## Whether `combatant` is out as one of the wings' fighters.
+func flies(combatant: Combatant) -> bool:
+	return list.any(func(w: CarrierWing) -> bool: return w.crew.has(combatant.ship.get_instance_id()))
+
+
+## Every wing's order now, for `put_back`.
+func orders() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for w: CarrierWing in list:
+		out.append({"order": w.order, "target": w.sent_at})
+	return out
+
+
+## The wings fly under `kept` (`orders`) again; nothing is launched for it. One all aboard keeps its own standing.
+func put_back(kept: Array[Dictionary]) -> void:
+	for w: CarrierWing in list:
+		if w.index < kept.size() and not w.crew.is_empty():
+			_set_order(w, kept[w.index]["order"] as Order, int(kept[w.index]["target"]))
+			if w.order != Order.RECALL:
+				for key: int in w.crew:
+					if not bool(w.crew[key]["home"]):
+						hangar.turn_back(key)
+	_hold_in_play()
+
+
 ## How many of the wings' fighters are within `within_m` of their places beside the ship (x), of how many out (y).
 func formed_up(within_m: float = FORMED_M) -> Vector2i:
 	var count := Vector2i.ZERO
@@ -205,7 +232,7 @@ func hull_lost() -> void:
 func step() -> void:
 	var led: bool = _leads()
 	for w: CarrierWing in list:
-		if w.crew.is_empty():
+		if w.crew.is_empty() or lent:
 			continue
 		var target: int = _live_target(w)
 		if w.dirty or target != w.target_id or led != _led:
@@ -320,6 +347,31 @@ func _brief(w: CarrierWing, led: bool) -> void:
 				else rules.catch_up_mps
 		# Told to form up, an evading fighter turns back in time; the hull's own length comes on top.
 		ctx.leash_m = rules.cohesion_m + hangar.ship.half_extents().z if ctx.order == AiContext.Order.FORM_ON_ME else 0.0
+
+
+## Tells `combatant` to fly `place` in `carrier`'s frame and fight nobody; `ids` are the `Targetable` ids of all who do.
+static func tell_place(combatant: Combatant, carrier: CapitalBody, place: Vector3, ids: PackedInt64Array) -> void:
+	var pilot: AiPilot = WingBriefing.pilot_of(combatant)
+	if pilot == null or carrier.targetable == null:
+		return
+	if pilot.behaviour(&"formation") == null:
+		pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+	WingFit.give_rally(pilot)
+	var rules: FlightRules = FlightRules.shared()
+	var ctx: AiContext = pilot.context
+	var mates: PackedInt64Array = ids.duplicate()
+	mates.remove_at(mates.find(combatant.targetable.get_instance_id()))
+	ctx.wing_ids = mates
+	ctx.carrier_wing = true
+	ctx.leader_target_id = 0
+	ctx.order = AiContext.Order.FORM_ON_ME
+	ctx.leader_id = carrier.targetable.get_instance_id()
+	ctx.has_slot = true
+	ctx.slot_offset = place
+	ctx.catch_up_m = rules.catch_up_beyond_m
+	ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null \
+			else rules.catch_up_mps
+	ctx.leash_m = rules.cohesion_m + carrier.half_extents().z
 
 
 func _pilot_order(w: CarrierWing, beside: bool) -> AiContext.Order:

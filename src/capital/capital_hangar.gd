@@ -57,8 +57,9 @@ var threat_at_last: float = 0.0
 ## Seconds with nothing hostile within reach; whether every craft is called home.
 var calm_for_s: float = 0.0
 var recalling: bool = false
-## Waiting to jump, and for how long.
+## Waiting to jump, and for how long; `forming`: with its fighters in formation, nobody docks (`CarrierLeave`).
 var jumping: bool = false
+var forming: bool = false
 var waited_s: float = 0.0
 ## Readouts: wings sent, craft sent, craft recovered, craft left behind at a jump, launches refused (`refused`, in `HangarBays`).
 var wings_sent: int = 0
@@ -68,7 +69,6 @@ var left_behind: int = 0
 ## Its own cost so far: ticks and their time, us (the dock's rows and this node's decisions; a readout).
 var ticks: int = 0
 var tick_us: float = 0.0
-
 ## Its fighters' wings and the orders they fly under.
 var wings: CarrierWings = null
 
@@ -292,16 +292,14 @@ func recall_all() -> int:
 	return returning_count() if wings.by_order else n
 
 
-## The player's recall (M10-T77, Q101): every craft home, and none of its own launches until a new threat comes within reach.
-## Returns what `recall_all` does.
+## The player's recall (M10-T77, Q101): `recall_all`, and none of its own launches until a new threat comes within reach.
 func recall_and_hold() -> int:
 	launch_held = true
 	_held_floor = Vector2i(threat_fighters, threat_warships)
 	return recall_all()
 
 
-## The ship wants to jump (its brain withdraws, D12.10): its craft are called home and the jump waits for them, up to
-## `wait_s`, then leaves the rest. True once it may go.
+## The ship wants to jump: its craft are called home and awaited up to `wait_s`, then the rest are left. True once it may go.
 func ready_to_jump() -> bool:
 	set_physics_process(true)
 	if not jumping:
@@ -316,6 +314,24 @@ func ready_to_jump() -> bool:
 	for key: int in _out.keys():
 		_forget(key)
 	return true
+
+
+## The ship wants to jump with its fighters in formation (`on`), or stays after all.
+func form_to_jump(on: bool) -> void:
+	set_physics_process(true)
+	jumping = on
+	forming = on
+	recalling = false
+	if on:
+		_clear_queues()
+
+
+## `craft` flies its own way out now: the hangar's no more. False for one still in a bay's hands.
+func hand_over(craft: Ship) -> bool:
+	turn_back(craft.get_instance_id())
+	if not is_handling(craft):
+		_forget(craft.get_instance_id())
+	return not is_handling(craft)
 
 
 ## Calls craft `key` home. False when no bay can take it now (the next decision calls it again).
@@ -345,8 +361,7 @@ func stand_down() -> void:
 ## The craft out, each `{ship, combatant, type}`.
 func craft_out() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for entry: Dictionary in _out.values():
-		out.append(entry)
+	out.assign(_out.values())
 	return out
 
 
@@ -406,15 +421,15 @@ func _decide(dt: float) -> void:
 	if threat_now > 0.0:
 		calm_for_s = 0.0
 		_fought = true
-		recalling = jumping
-	elif _fought:
+		recalling = jumping and not forming
+	elif _fought and not forming:
 		calm_for_s += dt
 		if auto and not recalling and not _out.is_empty() and HangarRules.fight_over(calm_for_s, options):
 			recall_all()
 	for entry: Dictionary in _out.values():
 		var hull: Damageable = Damageable.of(entry["ship"])
 		var key: int = entry["ship"].get_instance_id()
-		var hurt: bool = (auto or wings.by_order) and hull != null and HangarRules.goes_home(hull.hull.fraction(), options)
+		var hurt: bool = not forming and (auto or wings.by_order) and hull != null and HangarRules.goes_home(hull.hull.fraction(), options)
 		if hurt:
 			wings.sent_home(key)
 		if recalling or hurt or wings.called_home(key):

@@ -166,8 +166,8 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   goes on any threat; the next (Q73: the Nova's two wings of 12; the Omega's four of 8) once the threat, a warship weighing `warship_weight` fighters,
   grows to `next_wing_threat` (1.5) times what the last met or the wings out lose `next_wing_losses` (a quarter). Recovery as the
   raider carrier's (Q25 to Q30): after a fight, nothing hostile within reach for `calm_s` (30 s) calls everyone home; a craft
-  under `fighter_return_hull` (20 %) comes home alone; a withdraw calls them all (`ready_to_jump`) and `CapitalBrains` holds the
-  exit search until they are aboard or `wait_s` (90 s) has passed, then leaves the rest. While its hangar launches the brain is in
+  under `fighter_return_hull` (20 %) comes home alone; a withdraw waits for them, docking or, in a fight, formed up
+  ([§22.20](carrier-wings.md)), `wait_s` (90 s) at most. While its hangar launches the brain is in
   **launch** (`capital_set_launching`): it holds its course and bow (not over hold, withdraw or screen). `auto = false` (the
   console, tests) stops the hangar's own launches and recalls; a jump still recalls.
 - **A cradle carrier's own fighters** (`CarrierComplement`, M10-T122, Q155). Outside a raid the strike carrier carries a pooled

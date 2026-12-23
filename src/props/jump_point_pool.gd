@@ -142,9 +142,12 @@ static func hold_verdict(point: JumpVortex) -> StringName:
 			and (opener.is_visible_in_tree() or opener.has_meta(TierDirector.TIER_META))  # parked in its pool: gone
 	if not valid or through_s >= 0.0:
 		return JumpCapability.verdict(valid, false, false, 0.0, 0.0, through_s)
-	var at: Vector3 = TierDirector.flying_position(opener)  # a capital parked in the tier still flies its row
-	return JumpCapability.verdict(true, JumpCapability.is_destroyed(opener), JumpCapability.is_disabled(opener),
-			at.distance_to(point.true_frame().origin), point.hold_range_m)
+	var transits: VortexTransits = VortexTransits.for_node(point)
+	var away_m: float = 0.0  # on its way down its own funnel, which may be deeper than its range
+	if transits == null or not transits.is_passing(opener):
+		away_m = TierDirector.flying_position(opener).distance_to(point.true_frame().origin)  # one parked in the tier flies its row
+	return JumpCapability.verdict(true, JumpCapability.is_destroyed(opener), JumpCapability.is_disabled(opener), away_m,
+			point.hold_range_m)
 
 
 ## Collapses `point` now for `reason`: its closing flash at once, and every ship in its funnel destroyed. Returns the ships killed.

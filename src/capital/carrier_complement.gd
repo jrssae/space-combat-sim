@@ -114,6 +114,20 @@ func out_count() -> int:
 	return n
 
 
+## Those out, flying or on their way back.
+func craft_out() -> Array[Combatant]:
+	return _crew.filter(func(c: Combatant) -> bool: return not _ship.pads.is_docked(c.ship))
+
+
+## `c` flies its own way out now: the ship's no more. False for one its dock still handles.
+func hand_over(c: Combatant) -> bool:
+	if _ship.pads.is_handling(c.ship):
+		return false
+	if _crew.has(c):
+		_drop(c)
+	return true
+
+
 ## The ship wants to jump: those out are called home and the jump waits for them, up to `wait_s`, then leaves the rest. True
 ## once it may go.
 func ready_to_jump() -> bool:

@@ -31,8 +31,11 @@ func register() -> void:
 				"doc": "Craft launched so far"},
 		&"recovered": {"get": func() -> int: return _sum(func(h: CapitalHangar) -> int: return h.recoveries), "type": TYPE_INT,
 				"doc": "Craft recovered into a bay so far"},
-		&"left_behind": {"get": func() -> int: return _sum(func(h: CapitalHangar) -> int: return h.left_behind), "type": TYPE_INT,
+		&"left_behind": {"get": func() -> int: return brains.craft_left + _sum(func(h: CapitalHangar) -> int: return h.left_behind), "type": TYPE_INT,
 				"doc": "Craft left behind when their carrier jumped"},
+		&"followed": {"get": func() -> int: return brains.craft_followed, "type": TYPE_INT,
+				"doc": "Craft that went out of a fight after their carrier, by its point or gate"},
+		&"leaving": {"get": _leaving_text, "doc": "The focused carrier leaving: its fighters docking or forming up, how many are close enough, how long it has to live"},
 		&"refused": {"get": func() -> int: return _sum(func(h: CapitalHangar) -> int: return h.refused), "type": TYPE_INT,
 				"doc": "Launches refused (no power, a lost bay, no pooled ship)"},
 		&"tick_us": {"get": func() -> float: return _mean_tick_us(), "unit": "us",
@@ -168,6 +171,12 @@ static func _door_bays(h: CapitalHangar) -> PackedStringArray:
 		if h.door_of(bay) != null:
 			out.append(bay)
 	return out
+
+
+func _leaving_text() -> String:
+	var h: CapitalHangar = _focused()
+	var leave: CarrierLeave = brains.leave_of(h.carrier() as CapitalShip) if h != null else null
+	return leave.describe() if leave != null else ""
 
 
 func _formed_text() -> String:

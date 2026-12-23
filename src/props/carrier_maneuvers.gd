@@ -2,8 +2,8 @@ class_name CarrierManeuvers
 extends RefCounted
 ## What a raid carrier decides while it works, at 2 Hz a carrier: launching the fighters it brought in docked, standing off from
 ## the nearest enemy with its stern to it, calling its fighters home, fleeing through its own point or a jumpgate (asking the
-## gate's traffic control, holding short when told to), and its craft still out when it goes through: those that can reach its
-## way out within `GateJump.FOLLOW_WINDOW_S` of its crossing follow it, the rest are left behind (Q11). It never touches `CarrierJumps`: the run's lifecycle (leaving, finishing, giving the
+## gate's traffic control, holding short when told to), and its craft still out when it goes through (`CarrierLeave`): those that
+## can reach its way out in time follow it, the rest are left behind (Q11). It never touches `CarrierJumps`: the run's lifecycle (leaving, finishing, giving the
 ## carrier back) arrives as Callables. The numbers are data (`data/capitals/capitals.json`, a raid's `carrier` options over them).
 ##
 ## The carrier never sits still (a slow weave of its own, seeded), keeps outside a hostile station's guns and away from fighter
@@ -15,10 +15,12 @@ extends RefCounted
 const DECIDE_S: float = 0.5
 ## Enemies further than this many stand-offs away do not concern it.
 const THREAT_REACH: float = 2.0
-## Before it opens its point out it flies along its bow no faster than its cruise, within this much, m/s, and turns no
+## Before it opens its point out it flies along its bow, within this much, m/s, and turns no
 ## faster than this, rad/s: the point opens ahead of the bow and must still be there when it arrives.
 const LINED_UP_MPS: float = 3.0
 const LINED_UP_RAD_S: float = 0.01
+## About how long that takes it out of its weave, s.
+const LINE_UP_S: float = 15.0
 ## The carrier leaves the mouth at its cruise along its nose, m/s, and holds it (a slow fighter still out of its funnel within
 ## the longest passage, 6 s, leaves it well inside a cruiser's 600 m).
 const CARRIER_SPEED_MPS: float = 30.0
@@ -111,22 +113,34 @@ func stand_off(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 	flee_step(run, cap, now)
 
 
-# One decision of a fleeing carrier, every `DECIDE_S`: once it is not cornered it calls its fighters home, and those
-# not aboard `wait_s` later are left behind; with its drive recharged it waits for them, weaving, then jumps; until then it
-# runs for the nearest gate by the least dangerous way, or with no gate from the enemy.
+# One decision of a fleeing carrier, every `DECIDE_S`. With enemies about nobody docks: its drive recharged, its fighters form up
+# and it jumps when their `CarrierLeave` says so; until then they fight on, and close up as it nears a gate. Otherwise it calls
+# them home, and those not aboard `wait_s` later follow it or are left behind; with its drive recharged it waits for them, weaving,
+# then jumps. Until the drive is ready it runs for the nearest gate by the least dangerous way, or with no gate from the enemy.
 func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 	if now - run.decided_s < DECIDE_S:
 		return
 	run.decided_s = now
 	var cornered: bool = _scramble_if_cornered(run, cap, now)
-	if not cornered and run.recalled_at_s < 0.0:
+	var ready: bool = JumpCapability.drive_ready(cap, now)
+	var fight: bool = _under_attack(run, now) or _foes_about(cap, run.faction, float(run.options["watch_m"]))
+	var leave_flying: CarrierLeave = _leave_with(run, cap) if run.leave == null and fight else null
+	if leave_flying != null and leave_flying.crew().is_empty():
+		leave_flying = null  # nobody out who takes orders: its dock brings home what it can
+	if leave_flying != null and ready:
+		run.leave = leave_flying
+		run.leave.form_up()
+	elif run.leave == null and leave_flying == null and not cornered and run.recalled_at_s < 0.0:
 		_recall_all(run, cap, now)
 		run.state_at_s = now  # their time to get home starts with the call
 	var waited_s: float = now - run.state_at_s
 	var wait_s: float = float(run.options["wait_s"])
+	var waiting: int = cap.pads.returning_count()
+	if run.leave != null:
+		waited_s = 0.0  # its own to judge
+		waiting = 0 if not ready or _may_go(run, cap) else 1
 	var gate: Jumpgate = _nearest_gate(cap)
-	run.move = CarrierTactics.flee_move(JumpCapability.drive_ready(cap, now), gate != null, cap.pads.returning_count(), waited_s,
-			wait_s)
+	run.move = CarrierTactics.flee_move(ready, gate != null, waiting, waited_s, wait_s)
 	if run.move != CarrierTactics.MOVE_GATE:
 		drop_gate(run, cap)
 	var bow: Vector3 = -cap.global_basis.z
@@ -134,9 +148,10 @@ func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 		CarrierTactics.MOVE_WAIT:
 			_hold_off(run, cap, Vector3.ZERO, now)  # it waits for its fighters, never sitting still
 		CarrierTactics.MOVE_JUMP:
-			var along: float = (cap.linear_velocity - _rest()).dot(bow)
-			cap.set_course(Vector3.ZERO, _rest() + bow * clampf(along, 0.0, CARRIER_SPEED_MPS))
-			if (cap.linear_velocity - cap.cruise_velocity).length() < LINED_UP_MPS and cap.angular_velocity.length() < LINED_UP_RAD_S:
+			if run.out_mps < 0.0:  # as fast as it runs now: a heavy hull takes long to slow down
+				run.out_mps = clampf((cap.linear_velocity - _rest()).dot(bow), 0.0, float(run.options["flee_mps"]))
+			cap.set_course(Vector3.ZERO, _rest() + bow * run.out_mps)
+			if _lined_up(cap):
 				_count_aboard(run, cap)
 				leave.call(run)
 		CarrierTactics.MOVE_GATE:
@@ -159,11 +174,35 @@ func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 				drop_gate(run, cap)
 				run.gate = gate
 				_ask_gate(run, cap, gate)
+			if leave_flying != null:
+				run.leave = leave_flying
+				run.leave.go_far(world.to_universe(gate.global_position), float(run.options["flee_mps"]))
+			elif run.leave != null:
+				run.leave.step()
 		CarrierTactics.MOVE_RUN:
 			var threat: Variant = _threat(run, cap, THREAT_REACH * float(run.options["standoff_m"]), now)
 			var zones: Array = _keep_outs(run, cap)
 			var way: Vector3 = (cap.global_position - (threat as Vector3)).normalized() if threat != null else bow
 			_run_along(run, cap, way + CarrierTactics.keep_out(cap.global_position, zones[0], zones[1]), _weave(run, now))
+
+
+# Whether it flies its course steadily enough to open its point ahead of its bow.
+func _lined_up(cap: CapitalBody) -> bool:
+	return (cap.linear_velocity - cap.cruise_velocity).length() < LINED_UP_MPS and cap.angular_velocity.length() < LINED_UP_RAD_S
+
+
+# Whether the fighters forming up let it go now; once they do, they close up behind it for good.
+func _may_go(run: CarrierRun, cap: CapitalBody) -> bool:
+	if run.leave.stage == CarrierLeave.Stage.GOING:
+		run.leave.step()
+		return true
+	var mouth_m: float = (cap.jump_anchor["position"] as Vector3).length() if not cap.jump_anchor.is_empty() else cap.length_m()
+	var mouth: Vector3 = cap.global_position - cap.global_basis.z * mouth_m
+	var exit_s: float = CapitalWithdraw.reach_s(cap, mouth, CARRIER_SPEED_MPS, _rest()) + (0.0 if _lined_up(cap) else LINE_UP_S)
+	var why: StringName = run.leave.verdict(exit_s, false)
+	if why != CarrierLeave.WAITS:
+		run.leave.go(why)
+	return why != CarrierLeave.WAITS
 
 
 # The carrier runs along `way` (World) at its fleeing speed plus `drift`, its bow coming round to its way.
@@ -340,48 +379,46 @@ func _ask_gate(run: CarrierRun, cap: CapitalBody, gate: Jumpgate) -> void:
 	var on_mouth: Callable = func(_body: Node3D) -> void:
 		var ticket := asked[0].get_ref() as TrafficTicket if not asked.is_empty() else null
 		if ticket != null:
-			_craft_follow_gate(run, gate, ticket)
+			craft_to_follow(run, func(leave: CarrierLeave) -> void: leave.follow_gate(gate, ticket))
 	var ticket: TrafficTicket = gate.traffic.ask_departure([cap] as Array[Node3D],
 			func(_body: Node3D) -> void: _through_gate(run, cap), {"on_mouth": on_mouth}, String(cap.name))
 	asked.append(weakref(ticket))
 
 
-## The carrier's craft still on their way home as it crosses its way out's mouth at `mouth` (World): those with a pilot that can
-## fly a way out (an `AiPilot`) and can reach it within `GateJump.FOLLOW_WINDOW_S` (at their own run-in speed) are taken off the
-## dock and returned to follow it; the rest are left behind now.
-func craft_to_follow(run: CarrierRun, mouth: Vector3) -> Array[Ship]:
-	var out: Array[Ship] = []
+## The carrier crosses its way out's mouth: those aboard go with it, and `follow(leave)` sends every fighter out after it that can
+## make it; the rest are left behind now.
+func craft_to_follow(run: CarrierRun, follow: Callable) -> void:
 	var cap: CapitalBody = run.carrier
 	if cap == null or not is_instance_valid(cap) or cap.pads == null:
-		return out
-	_count_aboard(run, cap)  # those home since it began to leave go with it too
-	for ship: Ship in cap.pads.abandon():
-		var pilot: AiPilotDriver = Jumpgate.pilot_of(ship) if is_instance_valid(ship) else null
-		if pilot == null or not (pilot.brain is AiPilot) or GateWingJump.run_s(ship, mouth, _rest()) > GateJump.FOLLOW_WINDOW_S:
-			_leave_behind(run, ship)
-			continue
-		run.fighters.erase(ship)  # the way out's now: the run's end no longer gives it back to the tier
-		out.append(ship)
-	for ship: Ship in out:
-		for other: Ship in out:
-			if other != ship:
-				ship.add_collision_exception_with(other)  # flown in together: they never ram each other
-	return out
-
-
-# The carrier crossed the gate's mouth: its craft that can make it join its group, each on its own lane. They are not paced
-# as a wing is: coming off their way home they may be fast and facing anywhere, so each lines up and is held short until in line.
-func _craft_follow_gate(run: CarrierRun, gate: Jumpgate, ticket: TrafficTicket) -> void:
-	var going: Array[Ship] = craft_to_follow(run, gate.vortex.true_frame().origin)
-	if going.is_empty():
 		return
-	var ships: Array[Node3D] = []
-	var per_ship: Array = []
-	var half: float = float(going.size() - 1) * 0.5
-	for i: int in going.size():
-		ships.append(going[i])
-		per_ship.append({"lane": Vector2((float(i) - half) * GateWingJump.LANE_SPACING_M, 0.0)})
-	gate.traffic.join(ticket, ships, craft_through.bind(run), {"on_stay": craft_stays.bind(run), "per_ship": per_ship})
+	_count_aboard(run, cap)  # those home since it began to leave go with it too
+	cap.pads.abandon()
+	var leave: CarrierLeave = run.leave if run.leave != null else _leave_with(run, cap)
+	run.leave = null
+	leave.on_followed = craft_through.bind(run)
+	leave.on_stayed = craft_stays.bind(run)
+	leave.keep_crew()
+	var led: Array = leave.crew().map(func(c: Combatant) -> Ship: return c.ship)
+	for ship: Ship in _flying(run):
+		if ship in led:
+			run.fighters.erase(ship)  # the way out's now: the run's end no longer gives it back to the tier
+		else:
+			_leave_behind(run, ship)  # nobody in it to follow
+	follow.call(leave)
+
+
+# `run`'s fighters as they leave with `cap`.
+func _leave_with(run: CarrierRun, cap: CapitalBody) -> CarrierLeave:
+	var held: WeakRef = weakref(run)  # the run holds the leave
+	var pool: ShipPool = ShipPool.for_tree(tree)
+	var leave := CarrierLeave.new(cap, func() -> Array[Combatant]:
+		var out: Array[Combatant] = []
+		var of := held.get_ref() as CarrierRun
+		for ship: Ship in _flying(of) if of != null else ([] as Array[Ship]):
+			out.append(pool.combatant_of(ship))
+		return out)
+	leave.wait_s = float(run.options["wait_s"])
+	return leave
 
 
 ## One of the carrier's craft went through after it: gone with it, back to its pool.
@@ -396,9 +433,6 @@ func craft_through(ship: Node3D, run: CarrierRun) -> void:
 
 ## One of the carrier's craft did not make its window: it stays and flies on its own.
 func craft_stays(ship: Node3D, run: CarrierRun) -> void:
-	var driver: AiPilotDriver = Jumpgate.pilot_of(ship)
-	if driver != null and driver.brain is AiPilot:
-		(driver.brain as AiPilot).context.route = null  # off the way out
 	if ship is Ship:
 		_leave_behind(run, ship as Ship)
 
@@ -462,6 +496,12 @@ func _flying(run: CarrierRun) -> Array[Ship]:
 				and not JumpCapability.is_destroyed(body) and (dock == null or not dock.is_docked(body as Ship)):
 			out.append(body as Ship)
 	return out
+
+
+# Whether a ship or capital hostile to `faction` is within `reach_m` of `cap`: one that can give chase, a station is no fight.
+func _foes_about(cap: CapitalBody, faction: StringName, reach_m: float) -> bool:
+	return ContactScan.shared(tree).contacts_for(cap.get_instance_id(), cap.global_position, faction, reach_m).any(
+			func(c: Contact) -> bool: return c.relation == Factions.Relation.HOSTILE and (c.is_ship or c.kind == BodyKind.CAPITAL))
 
 
 # Where the nearest ship or capital hostile to `faction` within `reach_m` of `cap` is (World), or null. It asks the pilots'

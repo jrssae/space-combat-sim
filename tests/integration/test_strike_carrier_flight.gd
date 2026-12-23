@@ -331,6 +331,51 @@ func test_destroyed_it_takes_its_docked_fighters_with_it() -> void:
 	assert_false(run.arrival.is_active() and run.arrival.held, "and the point it held collapses")
 
 
+# The console's raiders have nobody in them: a raider's pilot in each.
+func _with_pilots(run: CarrierRun) -> Array[Combatant]:
+	var out: Array[Combatant] = []
+	for body: RigidBody3D in run.fighters:
+		var c: Combatant = main.ships.combatant_of(body as Ship)
+		c.driver.brain = BrainFactory.from_behaviour({"type": "ai", "profile": "raider"}, UniversePos.new(), 40 + out.size())["brain"]
+		out.append(c)
+	return out
+
+
+func test_with_only_the_station_hostile_about_its_raiders_dock_first() -> void:
+	var run: CarrierRun = await _bring_in_docked()
+	_with_pilots(run)
+	main.ship.reset_to(Transform3D(Basis.IDENTITY, run.carrier.global_position + Vector3(0.0, 30000.0, 0.0)))
+	main.ship.linear_velocity = main.world.rest_velocity()
+	await _fly(2.0)
+	assert_true(_run("carrier charge").ok)
+	assert_true(_run("carrier recall").ok)
+	await _fly(150.0, func() -> bool: return run.state == CarrierRun.State.DONE)
+	assert_null(run.leave, "a station gives no chase")
+	assert_eq([run.recovered, run.followed, run.left_behind], [6, 0, 0], "all home before it goes")
+
+
+func test_hit_in_a_fight_its_raiders_go_out_after_it_and_count_as_gone() -> void:
+	var run: CarrierRun = await _bring_in_docked()
+	var cap := run.carrier as CapitalShip
+	var raiders: Array[Combatant] = _with_pilots(run)
+	var facts := MissionFacts.new()
+	facts.setup(main.services)
+	var lost: Array[Combatant] = []
+	main.services.director.ship_destroyed.connect(func(c: Combatant, _info: HitInfo) -> void: lost.append(c))
+	assert_true(_run("carrier charge").ok)
+	_hull_to(cap, 0.45)
+	await _fly(5.0, func() -> bool: return run.leave != null)
+	assert_not_null(run.leave, "hurt, it leaves with its fighters in formation")
+	assert_string_contains(String(DebugConsole.registry.read("carriers.leaving")["value"]), "of 6 close enough")
+	await _fly(150.0, func() -> bool: return run.followed + run.left_behind == 6)
+	assert_eq(run.recovered, 0, "nobody docks in a fight")
+	assert_eq([run.followed, run.left_behind], [6, 0], "all through its point after it")
+	assert_eq(run.left_via, CarrierRun.VIA_POINT)
+	assert_eq(lost, [] as Array[Combatant], "none is a loss")
+	assert_eq(facts.counts.values().max(), 0, "nor a kill for a mission: %s" % [facts.counts])
+	assert_eq(main.ships.alive().filter(func(c: Combatant) -> bool: return c in raiders).size(), 0, "back in their pool")
+
+
 func test_the_console_reports_the_carrier() -> void:
 	assert_false(_run("carrier").ok, "no carrier at work yet")
 	assert_true(_run("transit carrier").ok)

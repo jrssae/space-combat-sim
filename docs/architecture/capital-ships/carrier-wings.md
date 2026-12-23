@@ -10,6 +10,8 @@ Part of [Factions and capital ships](../capital-ships.md). The hangar that launc
 src/capital/carrier_wings.gd   CarrierWings (`CapitalHangar.wings`): every wing, the orders, what the pilots are told
 src/capital/carrier_wing.gd    CarrierWing: one wing's callsign, order, strength and the fighters it has out, over a `Wing`
 src/capital/carrier_places.gd  CarrierPlaces, pure: each wing's place beside the hull
+src/capital/carrier_leave.gd   CarrierLeave: leaving a fight with them (§22.20)
+src/capital/sinking_clock.gd   SinkingClock: how long a ship has at its present rate of loss
 native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think.rs, steer.rs, tick.rs, formation.rs
 ```
 
@@ -59,4 +61,32 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
   and `formed_up`.
 - **Tests.** Rust `brain_behaviours/tests/carrier_wing.rs`; GUT `test_carrier_wing`, `test_carrier_places` (unit),
   `test_carrier_wings` (three hulls, orders over and over, no ram), `test_flown_carrier_wings` (the player's own),
+  `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed).
+
+## 22.20 A carrier leaves a fight with its fighters
+
+Q205. `CapitalBrains` runs a `CarrierLeave` for every AI capital that withdraws, `CarrierManeuvers` one for a raid's strike
+carrier; a flown carrier calls the same steps. All of it is decided twice a second on the main thread; the flying is the native
+brain's.
+
+- **Called up** (`call_up`). With a hostile within the hangar's launch reach (a raid: attacked, or an enemy ship within `watch_m`) nobody
+  docks: the wings FORM UP, those coming home turn back, no new wing starts. Else they dock first, and form up if a fight starts.
+- **When it goes** (`verdict`). `SinkingClock` divides what is left (hull to its hulk share, the reactor) by the loss of the last
+  10 s. The last fighter's way to its place and the ship's way out take their time. Less left than both and 5 s: it goes at once
+  (`sinking`). Every fighter within 500 m of its place: it goes (`formed`). `wait_s` (90 s) passed: it goes (`late`).
+- **The way out.** Ahead of its own bow, the fighters close up astern as it goes. To a gate or a friendly ship's point, which it has
+  to fly to, the wings defend it on the way and close up for the last stretch.
+- **Who goes first.** The ship. It is taken down the funnel in 6 s (`VortexTransit.MAX_TRANSIT_S`), and the fighters set off so
+  that none is in the mouth before it is out: the death of the ship would close the point on them. Its point holds for them at
+  most `GateJump.FOLLOW_WINDOW_S` (20 s) past its crossing, and folds once the last is through. Each has a lane of its own across the
+  mouth; they pass beside a friendly opener's hull, fire at nobody, and one being chased jinks toward the mouth.
+- **Left behind.** One that cannot reach the mouth in time stays and flies on with its own pilot; the close spares it.
+- **Gone, not lost.** Those through go back to their pool as the docked ones do: no `ship_destroyed`, no kill, no loss in
+  `MissionFacts`. A mission's `destroyed` trigger means out of play, so it counts them as down, as it does raiders gone home docked.
+- **For a flown carrier.** `CapitalBrains.call_up(ship)` returns its `CarrierLeave`: `count()` (close enough, out), `last_s()`,
+  `verdict`, `go()`, then `CapitalWithdraw.send` or `follow_point` as it crosses the mouth; `call_off(ship)` gives the wings their
+  earlier orders back; `leave_of(ship)`.
+- **Console.** Provider `hangars`: `leaving`, `followed`, `left_behind`; `carriers`: the same for raids.
+- **Tests.** `test_carrier_leave` (unit: the verdicts, the clock, the lanes; integration: Nova, Omega and Hyperion slowly hurt, about
+  to be lost, with nothing hostile, through a friendly point, a pilot's calls), `test_strike_carrier_flight` (a raid),
   `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed).
