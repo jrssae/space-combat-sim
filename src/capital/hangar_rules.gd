@@ -18,8 +18,12 @@ const DEFAULTS: Dictionary = {
 	"elevator_rows": 2,  # and rows of them a trip,
 	"elevator_row_gap_m": 14.0,  # this far apart along the hall
 	"approach_m": 60.0,  # a returning craft is taken in this far outside the mouth
+	"prow_m": 0.0,  # the hull reaches this far past the approach point beside a bay: a returning craft goes round that
 	"clear_m": 40.0,  # a launch lets go this far past the mouth
 	"run_out_m": 300.0,  # and flies on this far, out of the lane, before its pilot takes it
+	"wing_reach_m": 4000.0,  # a wing keeps this near the hull (0: no limit),
+	"ordered_reach_m": 10000.0,  # one sent at a target this near (0: no limit)
+	"reach_margin_m": 500.0,  # and one that was farther counts as back this much inside
 	"door_lead_m": 1500.0,  # a door opens for a returning craft this far out
 }
 
@@ -39,6 +43,13 @@ static func options(hull_type: StringName) -> Dictionary:
 			wings.append(int(n))
 	out["wings"] = wings
 	return out
+
+
+## How far from the hull a wing goes (x) and how near it is back (y) by hangar `options`, `ordered` at a target or not; zero
+## where there is no limit.
+static func reach(options: Dictionary, ordered: bool) -> Vector2:
+	var out_m: float = float(options["ordered_reach_m" if ordered else "wing_reach_m"])
+	return Vector2(out_m, maxf(out_m - float(options["reach_margin_m"]), 0.0)) if out_m > 0.0 else Vector2.ZERO
 
 
 ## The threat as one number: hostile fighters, a warship counting `warship_weight` of them.

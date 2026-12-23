@@ -92,6 +92,10 @@ pub(super) struct Tick<'a> {
     pub(super) ctx_catch_up: (f64, f64),
     pub(super) ctx_form_fire: (f64, f64, f64),
     pub(super) ctx_capital_abort: bool,
+    // The row of the carrier the pilot keeps near (-1: no limit), and whether it flies to its place beside it (`reach`).
+    pub(super) reach_row: i32,
+    pub(super) homing: bool,
+    pub(super) out_of_reach: bool,
 }
 
 impl Tick<'_> {
@@ -276,6 +280,9 @@ impl<'a> Tick<'a> {
             ctx_catch_up: (ctx.catch_up_m, ctx.catch_up_mps),
             ctx_form_fire: (ctx.form_engage_m, ctx.form_leash_m, ctx.form_off_slot_s),
             ctx_capital_abort: ctx.capital_abort,
+            reach_row: -1,
+            homing: false,
+            out_of_reach: false,
         }
     }
 }

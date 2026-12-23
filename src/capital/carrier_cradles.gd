@@ -32,6 +32,8 @@ var lift_m: PackedFloat32Array = PackedFloat32Array()
 var bays: PackedStringArray = PackedStringArray()
 var lanes: PackedInt32Array = PackedInt32Array()
 var crafts: Array[PackedStringArray] = []
+## How far the hull reaches past the approach points beside the bays, m (`HangarRules`).
+var prow_m: float = 0.0
 
 
 ## The cradles of a hull's hardpoints (`cradles[]`: `name`, `position`, `forward`, `up`, `approach_from`); entries without a

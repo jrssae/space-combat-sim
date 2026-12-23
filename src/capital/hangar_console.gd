@@ -43,6 +43,8 @@ func register() -> void:
 		&"focus": {"get": func() -> String: return "; ".join(_describe(_focused())), "doc": "The focused carrier's hangar"},
 		&"orders": {"get": func() -> String: return "; ".join(_wing_lines(_focused())),
 				"doc": "The focused carrier's wings: fighters left, out and launching, and the order each flies under"},
+		&"farthest_m": {"get": func() -> float: return _focused().wings.farthest_m() if _focused() != null else 0.0, "unit": "m",
+				"doc": "The focused carrier's farthest fighter out, from its hull"},
 		&"formed_up": {"get": _formed_text, "doc": "The focused carrier's fighters in their places beside it, of those out"},
 	}), brains)
 	DebugConsole.registry.register_command(ConsoleCommand.new(COMMAND,
@@ -191,7 +193,7 @@ static func _wing_lines(h: CapitalHangar) -> PackedStringArray:
 		var w: Dictionary = h.wings.state(k)
 		var doing: String = "aboard" if StringName(w["order"]) == &"" else String(w["order"])
 		if not String(w["target"]).is_empty():
-			doing += " " + String(w["target"])
+			doing += " " + String(w["target"]) + (" (waiting, out of reach)" if bool(w["waiting"]) else "")
 		out.append("%s: %d left, %d out%s, %s%s" % [w["callsign"], w["left"], w["out"],
 				", %d launching" % w["launching"] if int(w["launching"]) > 0 else "", doing if int(w["left"]) > 0 else "lost",
 				", %d lost" % w["lost"] if int(w["lost"]) > 0 else ""])

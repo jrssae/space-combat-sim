@@ -20,6 +20,21 @@ func test_the_hulls_wings_are_data() -> void:
 	assert_eq(float(CapitalBrainSpec.tuning()[12]), 15000.0, "a carrier counts hostiles within 15 km (D12.10)")
 
 
+func test_only_the_nova_has_a_prow_to_come_round() -> void:
+	assert_eq(float(HangarRules.options(&"ea_nova")["prow_m"]), 200.0)
+	for hull: StringName in [&"ea_omega", &"ea_hyperion", &"ea_asimov"]:
+		assert_eq(float(HangarRules.options(hull)["prow_m"]), 0.0, String(hull))
+
+
+func test_how_far_a_wing_goes_is_data() -> void:
+	for hull: StringName in [&"ea_nova", &"ea_omega", &"ea_hyperion", &"raider_strike_carrier"]:
+		var options: Dictionary = HangarRules.options(hull)
+		assert_eq(HangarRules.reach(options, false), Vector2(4000.0, 3500.0), "%s: at will" % hull)
+		assert_eq(HangarRules.reach(options, true), Vector2(10000.0, 9500.0), "%s: sent at a target" % hull)
+	assert_eq(HangarRules.reach({"wing_reach_m": 0.0, "ordered_reach_m": 100.0, "reach_margin_m": 500.0}, false), Vector2.ZERO,
+			"0 is no limit")
+
+
 func test_a_wing_takes_its_share_and_the_last_the_rest() -> void:
 	assert_eq(HangarRules.wing_size([12, 12], 0, 24), 12)
 	assert_eq(HangarRules.wing_size([12, 12], 1, 15), 15, "the last wing takes whatever came back aboard too")

@@ -64,6 +64,9 @@ func test_a_wing_told_to_attack_flies_beside_the_ship_until_it_has_a_target() ->
 	assert_true(w.on_the_ship())
 	w.target_id = 7
 	assert_false(w.on_the_ship())
+	w.waiting = true
+	assert_true(w.on_the_ship(), "its target out of reach, it waits there")
+	w.waiting = false
 	w.order = CarrierWing.Order.AT_WILL
 	assert_false(w.on_the_ship())
 

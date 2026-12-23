@@ -8,6 +8,7 @@ use crate::rows::Rows;
 use crate::surface;
 use crate::v3::{RIGHT, UP, add, clampf, cross, dist_sq, distance, dot, length, normalized, scale, sub};
 
+use super::reach::reaches;
 use super::tick::{Percept, Tick};
 use super::{COVER_LEASH_M, Context, ORDER_ATTACK_MY_TARGET, ORDER_COVER_ME, ORDER_ENGAGE_AT_WILL, Ship, stands_down};
 
@@ -229,10 +230,13 @@ pub(super) fn keep(rows: &Rows, chosen: &mut Vec<i32>, i: i32, own_body_id: i64,
 
 // `AiContext.may_attack` for hostile `h` (a place in the hostile list).
 pub(super) fn may_attack(tick: &Tick, ctx: &Context, h: usize) -> bool {
-    if ctx.strayed {
+    if ctx.strayed || ctx.out_of_reach {
         return false;
     }
     let row = tick.hostile_row(h);
+    if !reaches(tick, ctx, row) {
+        return false;
+    }
     if tick.d.guarding && !tick.in_guard_zone(row) {
         return false;
     }
@@ -264,12 +268,12 @@ pub(super) fn may_attack(tick: &Tick, ctx: &Context, h: usize) -> bool {
 
 // `AiContext.has_attackable`.
 pub(super) fn has_attackable(tick: &Tick, ctx: &Context) -> bool {
-    if ctx.strayed {
+    if ctx.strayed || ctx.out_of_reach {
         return false;
     }
     match ctx.order {
         order if stands_down(order) => return false,
-        ORDER_ENGAGE_AT_WILL if !tick.d.guarding => return !tick.lists.hostiles.is_empty(),
+        ORDER_ENGAGE_AT_WILL if !tick.d.guarding && tick.reach_row < 0 => return !tick.lists.hostiles.is_empty(),
         _ => {}
     }
     (0..tick.lists.hostiles.len()).any(|h| may_attack(tick, ctx, h))

@@ -12,7 +12,7 @@ src/capital/carrier_wing.gd    CarrierWing: one wing's callsign, order, strength
 src/capital/carrier_places.gd  CarrierPlaces, pure: each wing's place beside the hull
 src/capital/carrier_leave.gd   CarrierLeave: leaving a fight with them (§22.20)
 src/capital/sinking_clock.gd   SinkingClock: how long a ship has at its present rate of loss
-native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think.rs, steer.rs, tick.rs, formation.rs
+native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think.rs, steer.rs, tick.rs, formation.rs; the limit in reach.rs
 ```
 
 - **What a wing is.** The fighters a carrier launches as one group (12 of a Nova, 8 of an Omega, 6 of a Hyperion) under the
@@ -23,9 +23,9 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
 
   | Order | Pilots fly | Ends |
   |---|---|---|
-  | ATTACK | at the target, from any range, and at nothing else | never: it follows its target, and defends the ship while there is none |
+  | ATTACK | at the target, up to 10 km from the hull, and at nothing else | never: it follows its target, waits beside the ship while that is farther off, and defends the ship while there is none |
   | FORM_UP | in their places beside the ship; they attack nothing | with the next order |
-  | AT_WILL | at whatever each sees, in formation on their own lead otherwise | with the next order |
+  | AT_WILL | at whatever each sees within 4 km of the hull, in their places beside the ship otherwise | with the next order |
   | DEFEND | at hostiles within 2 km of the hull, back at 3 km from it; in their places otherwise | with the next order |
   | RECALL | home to a bay | aboard |
 
@@ -44,6 +44,20 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
 - **Distances count from the hull.** The brain measures the 2 km and the 3 km of a defended ship to the carrier's surface
   (`Tick.within_hull`), not to its center. A place beside it turns with the hull (the carrier's own spin, not the bend of its
   way), and a pilot goes round the hull to it (`detour`), never along the ship's own track.
+- **Under a prow.** A fighter that traffic control clears in from below or beside a hull that reaches out past the bay's approach point
+  (the Nova's split bow) flies out past that first, then closes on its lane (`prow_m` of its `carrier_launch` entry, `dock_kernels.rs`).
+- **Reach.** A wing keeps within 4 km of its carrier's hull, one sent at a target within 10 km (Q209; `wing_reach_m`,
+  `ordered_reach_m` and `reach_margin_m` of `carrier_launch` in `data/capitals/capitals.json`; 0 for no limit, and a hull may have
+  its own). The native brain keeps it every think (`brain_behaviours/reach.rs`, `AiContext.keep_near`): a fighter past the limit
+  attacks nothing, evades toward the ship and flies to its place, until it is the margin (500 m) back inside. A new hostile is
+  gone for only when it is that margin inside the limit too, and let go past the limit, so nobody turns to and fro at the edge.
+  At speed a fighter needs a few hundred meters past the limit to turn round.
+  - With nothing to attack in reach every fighter waits in its place beside the ship.
+  - A wing sent at a target farther than 10 km waits there, defending; it goes once the target is within 9.5 km. The order stands
+    and `state(index).waiting` says so.
+  - A strike carrier's own fighters (`CarrierComplement`) keep the 4 km and wait beside it in wings of six.
+  - No limit: a carrier that is lost, a hulk or dark; fighters leaving with their ship (§22.20) or left behind by it; a raid's
+    raiders (`CarrierJumps`), which are the raid's and fly at its target, 8 to 9 km off on the civilian escort.
 - **Any range.** A pilot of a carrier's wing finds its leader and its ordered target on the rows beyond its 5 km sensors
   (`Tick.far_row`); it flies to such a target as to an objective and fights it by its own sensors once near.
 - **Room for each other.** With up to 24 out together, a pilot of a carrier's wing keeps off its friends in every behavior the way
@@ -54,14 +68,14 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
 - **Not the player's wing.** The wings are the hangar's, never in `WingDirector.wings`, and their `Wing.of_carrier` mark keeps
   `player_wing()` off them: the roster, FORM ON ME and the gate jump do not reach them. In a carrier the player flies the wing keys
   are theirs ([flown-capital.md](flown-capital.md) §22.18 "Wings").
-- **Calls for the menus and a jump.** `give`, `launch(index or -1)`, `state(index)` (callsign, order, target, left, aboard,
+- **Calls for the menus and a jump.** `give`, `launch(index or -1)`, `state(index)` (callsign, order, target, waiting, left, aboard,
   launching, out, lost, resting) and `formed_up(within_m)` (fighters in their places, of those out).
 - **Cost.** The pilots are told only when an order, a target or the wing itself changes, looked at 10 times a second while
   somebody is out. The flying is the native brain's, which these fighters had before.
-- **Console.** `hangar order <wing|all> <attack|form|will|defend|recall|launch> [target]`; provider `hangars`, keys `orders`
-  and `formed_up`.
+- **Console.** `hangar order <wing|all> <attack|form|will|defend|recall|launch> [target]`; provider `hangars`, keys `orders`,
+  `formed_up` and `farthest_m`.
 - **Tests.** Rust `brain_behaviours/tests/carrier_wing.rs`; GUT `test_carrier_wing`, `test_carrier_places` (unit),
-  `test_carrier_wings` (three hulls, orders over and over, no ram), `test_flown_carrier_wings` (the player's own),
+  `test_carrier_wings` (three hulls, orders over and over, no ram), `test_carrier_wings_reach` (the limits, the edge, waiting, a lost carrier, a strike carrier), `test_flown_carrier_wings` (the player's own),
   `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed).
 
 ## 22.20 A carrier leaves a fight with its fighters

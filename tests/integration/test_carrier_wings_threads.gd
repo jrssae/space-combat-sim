@@ -4,6 +4,8 @@ extends GutTest
 
 const TICKS: int = 900
 const GAP_M: float = 2600.0
+## How near its hull a wing keeps here: the fight goes on across the limit.
+const REACH_M: float = 1200.0
 ## A battle the carriers leave: when they are told to, and how long it runs.
 const LEAVE_AT: int = 780
 const LEAVE_TICKS: int = 2700
@@ -125,6 +127,9 @@ func _battle(threads: int, step: StringName, leaving: bool = false) -> Dictionar
 		cap.hangar.auto = false
 		cap.hangar.stock_from_loadout()
 		cap.hangar.prepare_pool()
+		if not leaving:
+			cap.hangar.options["wing_reach_m"] = REACH_M
+			cap.hangar.options["reach_margin_m"] = 200.0
 		caps.append(cap)
 	var places: Array[int] = []
 	var leaves: Array[CarrierLeave] = []

@@ -103,12 +103,18 @@ func test_the_menu_launches_a_wing_straight_into_its_order_by_keys_and_pad() -> 
 	# Every wing at once: the order goes to those out, LAUNCH to those aboard.
 	await _keys([2, 1, 2])
 	assert_eq(_orders(), [&"form", &"form", &"", &""])
-	assert_eq(main._build_hud_input().ack_line, "WINGS: FORMING UP")
+	assert_eq(main._build_hud_input().ack_line, "ALL LAUNCHED WINGS: FORMING UP")
 	assert_string_starts_with(_rows()["DELTA 8"], "FORM")
-	await _keys([2, 1])
+	await _keys([2])
+	assert_eq(_entries()[0], "all launched wings")
+	await _press(InputAdapter.RADIAL_ENTRIES[0])
+	assert_eq(main.comms.menu.page_title(), "ALL LAUNCHED WINGS")
 	assert_eq(_entries(), PackedStringArray(["attack", "form up", "at will", "defend ship", "recall", "launch"]))
 	await _press(InputAdapter.RADIAL_ENTRIES[5])
 	assert_eq(_orders(), [&"form", &"form", &"defend", &"defend"], "the others defend, those out keep their order")
+	assert_eq(main._build_hud_input().ack_line, "ALL WINGS: LAUNCHING")
+	await _keys([2])
+	assert_eq(_entries()[0], "all wings", "every wing is out")
 	assert_push_error_count(0)
 
 
@@ -124,7 +130,7 @@ func test_the_wing_keys_order_all_that_are_out_and_only_those() -> void:
 		assert_eq(_orders(), [case[1], &""], "Echo stays aboard")
 	await _press(InputAdapter.WING_ATTACK)
 	assert_eq(_rows()["DELTA 12"], "ATTACK   NONE: DEFENDS SHIP")
-	assert_eq(main._build_hud_input().ack_line, "DELTA: NO TARGET, DEFENDING THE SHIP")
+	assert_eq(main._build_hud_input().ack_line, "ALL LAUNCHED WINGS: NO TARGET, DEFENDING THE SHIP")
 	for unused: StringName in [InputAdapter.WING_FORM_HOLD, InputAdapter.WING_HOLD]:
 		await _press(unused)
 	assert_eq(_orders(), [&"attack", &""], "7 and 8 do nothing here")
@@ -211,7 +217,7 @@ func test_in_a_fighter_the_keys_and_the_ring_are_its_own_wings() -> void:
 func test_the_console_orders_wings_and_the_provider_tells() -> void:
 	await _start(&"ea_nova")
 	assert_string_contains(_exec("state own_ship").text(), "DELTA 12: ABOARD; ECHO 12: ABOARD")
-	assert_eq(_exec("shipcmd wings defend").lines[0], "wings: defending the ship", "all aboard: all launch")
+	assert_eq(_exec("shipcmd wings defend").lines[0], "all wings: defending the ship", "all aboard: all launch")
 	assert_eq(_orders(), [&"defend", &"defend"])
 	assert_eq(_exec("shipcmd wings will echo").lines[0], "echo: engaging at will")
 	assert_eq(_orders(), [&"defend", &"will"])

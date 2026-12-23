@@ -184,6 +184,13 @@ var carrier_wing: bool = false:
 			return
 		carrier_wing = value
 		_changed()
+## The carrier this pilot keeps near (`keep_near`), by `Targetable` id (0: no limit): at most `reach_out_m` from its hull, back
+## within `reach_back_m`; past it, or with nothing to attack inside it, it flies to `reach_place` in the carrier's frame. The
+## native brain only; a carrier that is lost or dark sets no limit.
+var reach_ship: int = 0
+var reach_out_m: float = 0.0
+var reach_back_m: float = 0.0
+var reach_place: Vector3 = Vector3.ZERO
 ## Whether this wingman is too far from its lead to fight (`refresh` works it out every think).
 var strayed: bool = false
 ## The route this pilot leads (M3-T09, the instructor; `BehaviourFollowPath.attach` sets it), or null.
@@ -388,7 +395,19 @@ func clear_wing() -> void:
 	form_off_slot_s = 0.0
 	capital_abort = false
 	carrier_wing = false
+	keep_near(0, 0.0, 0.0, Vector3.ZERO)
 	strayed = false
+
+
+## From now on this pilot keeps within `out_m` of the hull of carrier `ship` (`reach_ship`); 0 for no limit.
+func keep_near(ship: int, out_m: float, back_m: float, place: Vector3) -> void:
+	if ship == reach_ship and out_m == reach_out_m and back_m == reach_back_m and place == reach_place:
+		return
+	reach_ship = ship
+	reach_out_m = out_m
+	reach_back_m = back_m
+	reach_place = place
+	_changed()
 
 
 ## The contexts changed since the last call, each once; the list starts afresh (M4-T35, `BrainBatch`).

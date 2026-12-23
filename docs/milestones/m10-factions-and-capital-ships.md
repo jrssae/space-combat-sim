@@ -266,7 +266,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
 | [T179](m10/T179.md) | A | The wing menu of the player's own carrier, inside the comms menu, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | in progress |
 | [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | not started |
-| [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of their ship, 10 km when ordered at a target (Q209) | T178, T174 | Opus | not started |
+| [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of their ship, 10 km when ordered at a target (Q209) | T178, T174 | Opus | in progress |
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
 | [T183](m10/T183.md) | A | A ship's own jump point is twice as wide as the ship is wide or high, and open 20 s or until it is through plus 5 s (Q211) | T174, T181 | Opus | not started |
 | [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | not started |

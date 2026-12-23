@@ -194,7 +194,7 @@ impl EvadeState {
         self.keep_to_leash(tick);
         let across = self.across(line_of_fire);
         let mut v_des = add(self.base_velocity, scale(across, Self::JINK_SPEED_MPS));
-        if tick.ctx_leash_m > 0.0 {
+        if tick.ctx_leash_m > 0.0 || tick.out_of_reach {
             // On a leash it jinks among its wing, or comes back into it: it keeps off its wingmates as a ship rejoining
             // its slot does. A seeded fight lost two to a jink across the formation without this.
             v_des = FormationState::kept_apart(tick, ship, v_des);
@@ -215,8 +215,9 @@ impl EvadeState {
 
     // `BehaviourEvade._keep_to_leash`: a wingman on a leash does not let a chaser drag it off. Past the leash the jinks
     // ride on a course back toward its lead (its row, else where the wing's link puts it); back, it stays with the lead.
+    // Past its carrier's reach every evasion heads back.
     fn keep_to_leash(&mut self, tick: &Tick) {
-        if tick.ctx_leash_m <= 0.0 {
+        if tick.ctx_leash_m <= 0.0 && !tick.out_of_reach && !self.leashed {
             return;
         }
         let p = &tick.p;
@@ -232,7 +233,12 @@ impl EvadeState {
         let to_lead = sub(lead_at, p.position);
         let away_m = length(to_lead);
         let was = self.leashed;
-        let limit = if was { Self::LEASH_BACK * tick.ctx_leash_m } else { tick.ctx_leash_m };
+        let limit = match tick.ctx_leash_m {
+            _ if tick.out_of_reach => 0.0,
+            leash_m if leash_m <= 0.0 => f64::INFINITY,
+            leash_m if was => Self::LEASH_BACK * leash_m,
+            leash_m => leash_m,
+        };
         self.leashed = f64::from(away_m) > limit;
         if self.leashed {
             self.base_velocity = add(lead_velocity, scale(div_s(to_lead, away_m), Self::LEASH_CLOSE_MPS));

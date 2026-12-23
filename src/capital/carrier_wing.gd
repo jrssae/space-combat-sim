@@ -15,6 +15,8 @@ var order: Order = Order.DEFEND
 var sent_at: int = 0
 ## The live target its fighters were last given, 0 for none: told to attack without one, it defends the ship.
 var target_id: int = 0
+## Its target is beyond its reach (`CarrierWings`): it waits beside the ship until the target comes nearer.
+var waiting: bool = false
 ## Fighters it has left, aboard and out (a carrier that flies by order; 0 is a lost wing), and lost so far.
 var strength: int = 0
 var lost: int = 0
@@ -37,9 +39,9 @@ static func order_from(word: String) -> int:
 	return WORDS.find(StringName(word.to_lower()))
 
 
-## Whether it flies its formation places beside the carrier now: forming up, defending, or with nothing to attack.
+## Whether it flies its formation places beside the carrier now: forming up, defending, or with nothing to attack in reach.
 func on_the_ship() -> bool:
-	return order == Order.FORM_UP or order == Order.DEFEND or order == Order.RECALL or (order == Order.ATTACK and target_id == 0)
+	return order == Order.FORM_UP or order == Order.DEFEND or order == Order.RECALL or (order == Order.ATTACK and (target_id == 0 or waiting))
 
 
 ## A fighter came out: it leads when nobody does, else takes the first free slot.

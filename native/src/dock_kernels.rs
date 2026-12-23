@@ -84,6 +84,10 @@ pub const HOLD_SETTLE_PER_S: f64 = 0.3;
 /// `JOIN_MAX_M` out.
 pub const JOIN_SLOPE: f32 = 2.0;
 pub const JOIN_MAX_M: f32 = 100.0;
+/// Beside a hull that reaches out past the approach point, a fighter farther than this from the axis flies out past the prow
+/// before it closes on the lane, m.
+pub const PROW_BESIDE_M: f32 = 60.0;
+pub const PROW_CLEAR_M: f32 = 20.0;
 /// The share of its braking it plans that with, and the share of the way it closes a second at the end.
 pub const JOIN_SHARE: f64 = 0.3;
 pub const JOIN_SETTLE_PER_S: f64 = 0.8;
@@ -133,6 +137,8 @@ pub struct Row {
     pub hold: Option<Vector3>,
     /// How much further out than the others' way round it flies there, m, so that two on their way from two sides do not meet.
     pub further_m: f32,
+    /// How far the hull reaches out past the approach point along the way out, m (0: not at all): a prow beside the lane.
+    pub prow_m: f32,
 }
 
 /// What the row asks for this tick. LAUNCH and CAPTURE: the fighter's pose and velocity (World). RETURN: the velocity to
@@ -166,6 +172,7 @@ impl Row {
             side_mps2: 0.0,
             hold: None,
             further_m: 0.0,
+            prow_m: 0.0,
         }
     }
 
@@ -288,17 +295,23 @@ pub fn return_aim(row: &Row, p: Vector3, shell_m: f32) -> Vector3 {
 
 /// The velocity against the carrier that brings a cleared fighter at `p` (the carrier's frame) in along its lane: onto the axis
 /// first, ahead of the approach point while it is beside it, each way slow enough to stop on the line and not swing across it
-/// into the next lane.
+/// into the next lane. Below or beside a prow it flies out past that first: its way in would lie through the hull.
 pub fn lane_velocity(row: &Row, p: Vector3, brake_mps2: f64) -> Vector3 {
     let rel = sub(p, approach_point(row));
     let along = dot(rel, row.out_axis);
     let off = sub(rel, scale(row.out_axis, along));
     let beside = length(off);
-    let ahead = (JOIN_SLOPE * (beside - CAPTURE_RADIUS_M as f32)).clamp(0.0, JOIN_MAX_M);
+    let round_prow = row.prow_m > 0.0 && beside > PROW_BESIDE_M;
+    let ahead = if round_prow {
+        row.prow_m + PROW_CLEAR_M
+    } else {
+        (JOIN_SLOPE * (beside - CAPTURE_RADIUS_M as f32)).clamp(0.0, JOIN_MAX_M)
+    };
     let side = if row.side_mps2 > 0.0 { f64::from(row.side_mps2) } else { brake_mps2 };
     let speed = |m: f32, push: f64| (2.0 * JOIN_SHARE * push.max(0.1) * f64::from(m)).sqrt().min(JOIN_SETTLE_PER_S * f64::from(m)) as f32;
     let out = along - ahead;
-    add(scale(normalized(off), -speed(beside, side)), scale(row.out_axis, -out.signum() * speed(out.abs(), brake_mps2)))
+    let inward = if round_prow && along < row.prow_m { 0.0 } else { speed(beside, side) };
+    add(scale(normalized(off), -inward), scale(row.out_axis, -out.signum() * speed(out.abs(), brake_mps2)))
 }
 
 /// The speed a returning fighter holds `distance_m` from where it is going, able to shed it with `brake_mps2`.
