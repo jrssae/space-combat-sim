@@ -324,7 +324,7 @@ src/rendering/piece_sections.gd            PieceSections (pure): sections and pr
   against the render mesh (`coverage`: the largest gap and excess). The station's shapes are cut at the section planes, the bays'
   never merged, so the docking tunnel, the halls under the launch doors and the cargo bay stay open (tested with a Starfury's and a
   pod's boxes). The game builds one body per piece (`CollisionBodies`) and the core's surfaces from the same hulls (§20.1).
-  M8-T07 folded M12-T19's second builder into this one: the carrier's makers (`box_around`, `capsule_between`), moves and
+  M8-T07 folded M10-T19's second builder into this one: the carrier's makers (`box_around`, `capsule_between`), moves and
   mirrors, `ring_sectors`, `prism_points` and `skin_coverage` (coverage against sampled skin) are here, and the carrier writes
   the same section (§19.18).
 - **Hardpoints.** 24 `cobra_bay_<wing>_<door>` (door, its leaves' slide, rail, release, pose, the second row's staging path), `cobra_arm`,

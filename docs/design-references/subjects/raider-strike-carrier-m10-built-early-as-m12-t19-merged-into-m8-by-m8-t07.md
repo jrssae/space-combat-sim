@@ -1,6 +1,6 @@
 # Raider strike carrier (M10; built early as M12-T19, merged into M8 by M8-T07)
 
-The raiders' first capital type and the first working capital ship (M12-T19). It has no weapons: it carries Delta-Vs on
+The raiders' first capital type and the first working capital ship (M10-T19). It has no weapons: it carries Delta-Vs on
 open cradles, launches and retrieves them, and opens its own jump points. As built: `docs/assets-capital.md`.
 
 References (untracked, in the main checkout's `references/`): the maintainer's model `Rader_strike_carrier.stl`, the

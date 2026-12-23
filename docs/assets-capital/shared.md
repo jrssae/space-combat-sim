@@ -16,7 +16,7 @@ capital adds:
 ## Compound collision (M7's D73; M7-T03's builder, the carrier's helpers merged in by M8-T07)
 
 `tools/procgen/core/collision.py`, general: one builder for M7's station, the Saturns' and the cargo pod's pieces and the
-carrier (M12-T19 built a second one on its branch; M8-T07 folded it into M7-T03's, keeping M7's API and manifest format).
+carrier (M10-T19 built a second one on its branch; M8-T07 folded it into M7-T03's, keeping M7's API and manifest format).
 
 - **Shapes.** A part names its collision as convex shapes: `box` (centre, size, basis; `box_around` fits one round points), a
   `capsule` (centre, radius, height, basis; `capsule_between` puts one between two end points) or `hull` (the convex hull of

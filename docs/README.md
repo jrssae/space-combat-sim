@@ -16,6 +16,13 @@ milestone files, GPU runs, screenshots, STL fidelity, cinematic shots, dependenc
 2. Look up a decision id a comment cites (`D62`, `D9.5`, `D12.4`): `grep D62 docs/architecture/decisions.md` (one line, with the
    page that defines it); a milestone's Q answers are under `docs/architecture/decisions/`.
 
+## Plan the campaign
+
+1. `docs/campaign/README.md` (2.8k): the decisions, the threads, what must be built first
+2. The season's page: `docs/campaign/season-1.md` (1.7k), `docs/campaign/season-2.md` (1.9k), `docs/campaign/later-seasons.md` (0.9k, open)
+3. `docs/campaign/free-flight.md` (1.7k): exploration, and every star system with its milestone
+4. A milestone number that does not fit the roadmap: `docs/history/milestone-numbers.md` (0.9k) maps the old numbers
+
 ## Write a mission
 
 Budget: 30k tokens counting existing files. A mission also reads its own milestone file (about 1k). A new verb or trigger

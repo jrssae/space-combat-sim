@@ -41,7 +41,7 @@ src/perf/standins/capital_standin.gd   park_for_tier, unpark_from_tier; the dire
   added every tick, below) over the mass is the acceleration; the RCS torque plus each nozzle force's moment about the centre of mass, turned into
   the body frame and divided by the spec's inertia, the angular acceleration; the spec's speed limit clamps every tick. A
   capital follows `CapitalStandin.cruise_force`'s law (toward its cruise at 2 m/s^2 at most, holding off the pull) and keeps
-  its attitude. A hulk holds no force and no brain: it coasts on its last motion and is never removed for being idle (M12's
+  its attitude. A hulk holds no force and no brain: it coasts on its last motion and is never removed for being idle (M10's
   disabled hulks, `docs/roadmap.md`). The pull (M6-T07) is the World frame's residual, worked out for every row at once from
   the tick's one sample (`Frame::residual_rows`, the bits a ship at the same place gets) and applied every tick on top of the
   held engine acceleration (the beat takes it only as the brake's and the cruise law's feed-forward), so a parked ship falls as
@@ -292,7 +292,7 @@ src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker i
   48 m for a carrier), so the flash took over already under its own visibility bar. A tier death flashes where the row flew. A
   capital stand-in's death (`DestructionDirector.watch_capital`) is drawn the same way, takes the capital out of play and out
   of the tier, and emits `capital_destroyed`; the stand-ins' counts leave a dead capital and its weapons out. Every death's
-  killing hit carries its blast's energy, radius and point (M12).
+  killing hit carries its blast's energy, radius and point (M10).
 - **Mines on the rows.** A mine's trigger, touch (M7-T64) and blast read the sweep's rows (the near hulls, then the tier rows), so
   a tier ship sets a mine off and is hurt by it, in the core's order; `StandinDirector`'s GDScript walk of the hulls is gone (Q68).
 - **The default.** `tier_radius_m` is 10 000 again. The far-ship tests read where a tier ship flies and whether it is in play

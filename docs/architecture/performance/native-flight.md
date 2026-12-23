@@ -197,7 +197,7 @@ src/combat/hit_resolver.gd             + a beam is retired after the resolve tha
 
 - **What they are for.** The rest of Q19's and Q21's weapons, so the hit sweep, the interceptors and the per-entity counters are
   measured with every kind: guided missiles, beam lasers, interceptors that also hunt missiles, and proximity mines. Bench-only
-  like T07's stand-ins, built by code with no assets, replaced by M12's weapons.
+  like T07's stand-ins, built by code with no assets, replaced by M10's weapons.
 - **Missiles** are `Projectile`s of kind missile (hit radius 2 m) whose `steering` hook gives the tick's velocity before the
   projectile moves: proportional navigation (gain 4) at a constant 350 m/s, the turn limited to 0.6 rad/s (about 21 g), for 20 s.
   The hook's object rides on the projectile (`guidance`), because a `Callable` does not keep a `RefCounted` alive. The director

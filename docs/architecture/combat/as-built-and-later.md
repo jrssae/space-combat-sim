@@ -24,7 +24,7 @@ Details per task are in the as-built notes of `docs/milestones/m2-combat-sandbox
 |---|---|---|
 | `PilotBrain` / `Perception` / `PilotSteering` / `AiPilotDriver`; brains write only commands | T07 | M3 rewriting how AI ships are driven |
 | `InterceptMath` shared by HUD and AI | T01 | Two lead solutions that disagree |
-| `Factions` as the one relation query | T01 | Hunting faction string compares when M3/M12 add factions |
+| `Factions` as the one relation query | T01 | Hunting faction string compares when M3/M10 add factions |
 | `Combatant` + `ShipAssembly` build player and AI ships the same way | T02 | Special-casing allies, wingmen, the Thunderbolt |
 | Hardpoints `chunks[]` via `core/chunks.py` | T04 | Per-asset debris code for every later ship |
 | Pools filled at scenario load | T05 | Spawn hitches when missions spawn ships (M5) |
