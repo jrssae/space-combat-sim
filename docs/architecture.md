@@ -789,6 +789,10 @@ Read [22.16 Orders for an allied capital (T77, Q74, Q100, Q101)](architecture/ca
 
 Read [22.17 Guns that turn through an arc](architecture/capital-ships/turning-guns.md) — section 22.17.
 
+### 22.18 The pilot's seat in a capital
+
+Read [22.18 The pilot's seat in a capital](architecture/capital-ships/flown-capital.md) — section 22.18.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

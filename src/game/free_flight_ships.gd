@@ -1,9 +1,9 @@
 class_name FreeFlightShips
 extends RefCounted
-## The ships the player may fly in free flight (M10-T98, Q116; every fighter and civilian since M10-T100, Q119): the ship list
+## The ships the player may fly in free flight: every fighter and civilian (Q119) and every finished capital (Q195). The ship list
 ## (`ShipListScreen`, Q122) on the Free flight page and the pause menu's Change ship page shows them, and the choice is kept in
 ## the `free_flight_ship` setting. Adding a ship is one line in `SHIPS` (a `ShipCatalog` type and its menu name);
-## `docs/howto-faction-fighter.md` ends with that step. Pure.
+## `docs/howto-faction-fighter.md` and `docs/howto-capital-ship.md` end with that step. Pure.
 
 const SETTING: StringName = &"free_flight_ship"
 ## The default, and the fallback for a saved value that is not (or no longer) in the list.
@@ -12,9 +12,12 @@ const DEFAULT: StringName = &"starfury_aurora"
 ## faction at a time, alphabetical by faction id.
 const SHIPS: Array[Dictionary] = [
 	{"type": &"brakiri_bokmai", "name": "Bokmai hauler"},
+	{"type": &"brakiri_avioki", "name": "Avioki"},
 	{"type": &"centauri_brezebel", "name": "Brezebel transport"},
 	{"type": &"centauri_shuttle", "name": "Centauri shuttle"},
 	{"type": &"centauri_sentri", "name": "Sentri"},
+	{"type": &"centauri_vorchan", "name": "Vorchan"},
+	{"type": &"centauri_vorchan_ii", "name": "Vorchan II"},
 	{"type": &"drazi_sky_serpent", "name": "Sky Serpent"},
 	{"type": &"saturn_8_transport", "name": "Saturn 8 transport"},
 	{"type": &"saturn_8_tanker", "name": "Saturn 8 tanker"},
@@ -26,13 +29,18 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"ea_construction_tender", "name": "EA construction tender"},
 	{"type": &"ea_shuttle", "name": "EA crew shuttle"},
 	{"type": &"ea_atmo_shuttle", "name": "EA atmospheric shuttle"},
+	{"type": &"ea_asimov", "name": "Asimov liner"},
 	{"type": &"starfury_aurora", "name": "Starfury"},
 	{"type": &"ea_thunderbolt", "name": "Thunderbolt"},
+	{"type": &"ea_omega", "name": "Omega"},
+	{"type": &"ea_nova", "name": "Nova"},
+	{"type": &"ea_hyperion", "name": "Hyperion"},
 	{"type": &"minbari_flyer", "name": "Minbari Flyer"},
 	{"type": &"minbari_nial", "name": "Nial"},
 	{"type": &"narn_transport", "name": "Narn transport"},
 	{"type": &"narn_frazi", "name": "Frazi"},
 	{"type": &"raider_fighter", "name": "Delta-V raider"},
+	{"type": &"raider_strike_carrier", "name": "Strike carrier"},
 ]
 
 

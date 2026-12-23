@@ -396,7 +396,7 @@ func _cmd_spawn(args: Dictionary) -> ConsoleResult:
 	# The nose points back at the player; yaw turns it about its own up axis, then pitch about its own right axis.
 	var facing: Basis = Basis.looking_at(-forward, up)
 	var basis: Basis = facing * Basis(Vector3.UP, deg_to_rad(numbers[1])) * Basis(Vector3.RIGHT, deg_to_rad(numbers[2]))
-	var local: Vector3 = player.global_position + forward * distance
+	var local: Vector3 = player.global_position + forward * (distance + player.bow_reach_m())
 	var at: UniversePos = world.to_universe(local)
 	var ship_name: String = next_name() if kind == &"raider" else next_name(ALLY_NAME_PREFIX, ALLY_FIRST_NUMBER) if kind == &"ally" \
 			else next_name("RENEGADE")

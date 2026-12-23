@@ -248,6 +248,30 @@ func set_running_lights(on: bool) -> void:
 	running_lights_changed.emit(on)
 
 
+# --- the body it flies --------------------------------------------------------------------------------------------
+
+
+## The body in the world this ship is flown as: itself, or the capital a `FlownCapital` rides. Contacts, credit and rows know the
+## player's ship by it.
+func flown_body() -> RigidBody3D:
+	return self
+
+
+## How far its hull reaches ahead of its origin beyond a fighter's, m: what is placed ahead of the player starts from there.
+func bow_reach_m() -> float:
+	return 0.0
+
+
+## Whether there is a first-person view: not in a capital.
+func has_cockpit() -> bool:
+	return true
+
+
+## How far ahead of the hull the chase camera looks, m.
+func chase_look_ahead_m() -> float:
+	return CameraRig.LOOK_AHEAD_M
+
+
 # --- state -------------------------------------------------------------------------------------------------------
 
 

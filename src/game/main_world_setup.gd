@@ -44,7 +44,7 @@ func read_scenario(path: String, player_ship: StringName) -> Dictionary:
 		_cast.capitals = scenario["capitals"]
 		services.scenario_routes = scenario["routes"]
 		_cast.wing_entries = scenario["wings"]
-	if not player_ship.is_empty() and ShipCatalog.has_type(player_ship):
+	if not player_ship.is_empty() and (ShipCatalog.has_type(player_ship) or FlownCapital.is_built(player_ship)):
 		services.player_hull = player_ship
 	return scenario
 

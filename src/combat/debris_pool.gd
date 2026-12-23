@@ -61,6 +61,8 @@ func _exit_tree() -> void:
 ## share an asset share its sets (the player's `starfury_aurora` and the allies' `starfury_ally`, §16 D35), so a second call for
 ## the same asset builds nothing. Returns the number of sets the asset has (0 for an asset without chunks).
 func prepare(type: StringName) -> int:
+	if ShipCatalog.is_capital(type):
+		return 0  # a capital's chunks are its break-up's (`CapitalWrecks`)
 	var spec: ShipSpec = ShipCatalog.spec_for(type)
 	if spec == null:
 		return 0

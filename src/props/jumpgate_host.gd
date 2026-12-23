@@ -132,14 +132,21 @@ func place(entry: Dictionary, system: StarSystem, frame: Dictionary = {}) -> Jum
 	return gate
 
 
+## Whether the player's hull may ask a gate for a jump: a capital ship's jumps are not flown by the player yet.
+func hull_may_jump() -> bool:
+	return services != null and not ShipCatalog.is_capital(services.player_type())
+
+
 ## The first gate of the scene, or null.
 func gate() -> Jumpgate:
 	return gates[0] if not gates.is_empty() else null
 
 
-## The gate the player has targeted, or null.
+## The gate the player has targeted, or null; none for a hull that may not jump (`hull_may_jump`).
 func targeted_gate() -> Jumpgate:
 	if services == null or services.ship == null:
+		return null
+	if not hull_may_jump():
 		return null
 	var selected: int = services.ship.targeting.selected_id()
 	for g: Jumpgate in gates:
@@ -172,6 +179,8 @@ func locks_controls() -> bool:
 ## (the hold of X, the console); the HUD shows the answer after the gate's name.
 func jump_refusal(through: Jumpgate = null) -> String:
 	var g: Jumpgate = through if through != null else targeted_gate()
+	if not hull_may_jump():
+		return "a capital ship does not jump by the pilot's order yet"
 	if g == null:
 		return "no gate targeted"
 	if not services.player_alive:

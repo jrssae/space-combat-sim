@@ -49,6 +49,8 @@ var give_up_s: float = 90.0
 var outside_out_m: float = 1500.0
 var outside_side_m: float = 1200.0
 var outside_up_m: float = 300.0
+## What each metre a capital reaches from its origin adds to the start's three numbers (`outside_start.per_reach_m`).
+var outside_per_reach := Vector3(1.0, 1.0, 0.5)
 var repair: DockRepair = DockRepair.new()
 ## The keep-out boxes the way round the station avoids.
 var boxes: Array[AABB] = []
@@ -94,6 +96,9 @@ func load_file(path: String) -> bool:
 	outside_out_m = maxf(float(outside.get("out_m", outside_out_m)), DockingBayLaunch.RELEASE_OUT_M)
 	outside_side_m = float(outside.get("side_m", outside_side_m))
 	outside_up_m = float(outside.get("up_m", outside_up_m))
+	var per_reach: Variant = outside.get("per_reach_m")
+	if per_reach is Array and (per_reach as Array).size() == 3:
+		outside_per_reach = Vector3(float(per_reach[0]), float(per_reach[1]), float(per_reach[2]))
 	var priority: Dictionary = d.get("priority", {})
 	claim_within_m = maxf(float(priority.get("claim_within_m", claim_within_m)), 0.0)
 	commit_out_m = maxf(float(priority.get("commit_out_m", commit_out_m)), join_out_m)
@@ -107,3 +112,9 @@ func load_file(path: String) -> bool:
 	stand_cruise_mps = maxf(float(wing_wait.get("cruise_mps", stand_cruise_mps)), 10.0)
 	boxes = DockKeepOut.boxes_from(d.get("keep_out"))
 	return true
+
+
+## The oversize start's place off the mouth (out along the lane, to its side, up) for a hull reaching `reach_m` from its
+## origin: 0 for a ship, whose room the plain numbers hold.
+func capital_start(reach_m: float) -> Vector3:
+	return Vector3(outside_out_m, outside_side_m, outside_up_m) + outside_per_reach * reach_m

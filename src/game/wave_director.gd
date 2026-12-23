@@ -85,7 +85,7 @@ func setup(p_world: WorldFrame, p_pool: ShipPool, p_player: Combatant, scenario:
 		destruction.raider_destroyed.connect(_on_raider_destroyed)
 		destruction.player_destroyed.connect(_on_player_destroyed)
 	if player != null:
-		credit.player_id = player.ship.get_instance_id()
+		credit.player_id = player.ship.flown_body().get_instance_id()
 		if not player.cannon.shot_fired.is_connected(_on_player_fired):
 			player.cannon.shot_fired.connect(_on_player_fired)
 	if pool != null and not pool.acquired.is_connected(_on_pool_acquired):

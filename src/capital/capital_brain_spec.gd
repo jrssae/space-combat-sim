@@ -26,12 +26,13 @@ const TUNING_KEYS: Array[String] = ["think_hz", "engage_share", "approach_mps", 
 const TUNING_DEFAULTS: Array[float] = [5.0, 0.7, 40.0, 30.0, 30000.0, 800.0, 1200.0, 0.3, 0.5, 1.5, 1.25, 1.1, 15000.0]
 
 
-## The helm's numbers for a hull flying `flight_spec` with `layout`'s nozzles: gravitic, retros, a_main, a_retro, a_rcs x and
+## The helm's numbers for a hull flying `flight_spec` with `layout`'s nozzles: gravitic, retros (0 none, 1 it brakes on them, 2
+## weak: it turns about to brake), a_main, a_retro, a_rcs x and
 ## y, rate max (3), alpha max (3).
 static func helm_numbers(flight_spec: ShipSpec, layout: ThrusterLayout) -> PackedFloat64Array:
 	var cap: ShipCapability = ShipCapability.from_spec(flight_spec, layout)
-	return PackedFloat64Array([1.0 if CapitalPropulsion.is_gravitic(flight_spec) else 0.0,
-			1.0 if CapitalPropulsion.has_retros(flight_spec) else 0.0, cap.a_main, cap.a_retro, cap.a_rcs.x, cap.a_rcs.y,
+	var retros: float = 1.0 if CapitalPropulsion.has_retros(flight_spec) else 2.0 if CapitalPropulsion.has_weak_retros(flight_spec) else 0.0
+	return PackedFloat64Array([1.0 if CapitalPropulsion.is_gravitic(flight_spec) else 0.0, retros, cap.a_main, cap.a_retro, cap.a_rcs.x, cap.a_rcs.y,
 			cap.rate_max_rad.x, cap.rate_max_rad.y, cap.rate_max_rad.z, cap.alpha_max_rad.x, cap.alpha_max_rad.y,
 			cap.alpha_max_rad.z])
 

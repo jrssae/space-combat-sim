@@ -44,8 +44,8 @@ func _built(wire: WirePreview, limit: int = 600) -> void:
 func test_every_flyable_and_finished_hull_has_a_wireframe() -> void:
 	var catalog: ShipCatalogData = ShipCatalog.data()
 	for type: StringName in FreeFlightShips.types():
-		assert_true(ShipCatalog.has_type(type), "%s is in the catalogue" % type)
-		assert_ne(catalog.role(type), &"capital", "%s: the free-flight list flies no capital" % type)
+		assert_not_null(ShipCatalog.hull_spec(type), "%s is in the catalogue" % type)
+		assert_gt(HudWires.parts_of_type(type).size(), 0, "%s: a menu can draw it" % type)
 	for type: StringName in catalog.ids():
 		var spec: ShipSpec = load(catalog.spec_path(type)) as ShipSpec
 		var mesh_entry: Dictionary = MeshAssets.read_manifest(spec.asset_id).get("mesh", {})

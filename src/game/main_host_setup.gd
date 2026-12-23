@@ -88,7 +88,7 @@ func build_flight_view(scenario: Dictionary) -> void:
 	var ship: Ship = services.ship
 	if not (scenario.get("mission", {}) as Dictionary).is_empty():
 		services.mission = MissionRunner.create(services, scenario)
-	camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
+	services.follow_ship_with_camera()
 	# The World keeps its origin within `auto_rebase_distance_m` (5 km, main.tscn) of the player (§14.1).
 	world.focus = ship
 	var flight_reference := FlightReference.new()

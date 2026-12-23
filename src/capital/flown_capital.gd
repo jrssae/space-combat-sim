@@ -1,0 +1,318 @@
+class_name FlownCapital
+extends Ship
+## The player's seat in a capital ship: a `Ship` with no hull of its own that rides a real `CapitalShip`, so everything that holds
+## the player's ship (the input, the camera, the HUD, the docking, a change of ship) works on a capital as on a fighter, and the
+## capital stays the body it is under an AI: its native flight step, sections, turrets, damage and break-up.
+##
+## - **The capital** stands beside the seat in the World, spawned with it and freed with it. Its brain is held (`set_course`): it
+##   still names targets for the weapons that aim themselves, and never steers, withdraws or jumps. Its hangar and cradles are
+##   empty and its bays stay shut. It is never a row of the low-attention tier.
+## - **Flight.** `CapitalFlight` flies the capital on the pilot's command (`flight_command_now`) in place of its helm's, with the
+##   seat's assist and speed reference, on the capital's own thrusters.
+## - **Pose.** The seat copies the capital's pose and velocities first thing every tick. It moves the capital only through
+##   `reset_to`, and through a velocity written to it, as anything that places the player's ship does.
+## - **Damage** is the capital's: the `Combatant` holds the capital's own hull and marker. Disabled, it blows up at once rather
+##   than leave its pilot in a drifting hulk; `reset_to` brings it back whole.
+## - Third person only: there is no cockpit (`has_cockpit`).
+
+const SCENE: String = "res://src/capital/flown_capital.tscn"
+## Before everything that reads the player's pose in a tick.
+const SEAT_PRIORITY: int = -200
+## The chase camera looks this many times its own distance behind the hull ahead of it, as on a Starfury (40 m for 9 m).
+const LOOK_AHEAD_PER_OFFSET: float = 40.0 / 9.0
+
+var capital: CapitalShip = null
+
+var _put_velocity: Vector3 = Vector3.ZERO
+var _put_spin: Vector3 = Vector3.ZERO
+
+
+## Whether `type` is a capital with its generated files.
+static func is_built(type: StringName) -> bool:
+	return ShipCatalog.is_capital(type) and not MeshAssets.read_manifest(ShipCatalog.entry_text(type, "asset")).is_empty()
+
+
+## The player's ship of capital `type`, not yet in the world, or null when the type is no generated capital.
+static func build(type: StringName, p_world: WorldFrame, faction: StringName, display_name: String) -> Combatant:
+	var label: String = ShipNames.pick(type, faction, 0)  # an Omega wears its name's letter
+	var cap: CapitalShip = CapitalShip.create(type, faction, label if not label.is_empty() else display_name, Vector3.ZERO)
+	if cap == null:
+		return null
+	var seat := (load(SCENE) as PackedScene).instantiate() as FlownCapital
+	seat.capital = cap
+	seat.console_owner = true
+	seat.spec = cap.spec
+	seat.world = p_world
+	cap.pilot = seat
+	cap.world = p_world
+	cap.tier_exempt = true
+	cap.targetable.display_name = display_name
+	_keep_fighters_off(cap)
+	_take_god_mode(cap)
+	var c := Combatant.new()
+	c.faction = faction
+	c.display_name = display_name
+	c.is_player = true
+	c.ship = seat
+	c.damageable = cap.damageable
+	c.targetable = cap.targetable
+	c.thrusters = ThrusterVisuals.new()
+	c.thrusters.name = "ThrusterVisuals"
+	seat.get_node(^"Thrusters").add_child(c.thrusters)
+	c.cannon = PulseCannon.new()
+	c.cannon.name = "PulseCannon"
+	seat.get_node(^"Guns").add_child(c.cannon)
+	var computer := seat.get_node(^"Targeting") as TargetingController
+	computer.system.own_faction = faction
+	computer.keeps_candidates = true
+	AiPilotDriver.register_player(c)
+	return c
+
+
+# No fighters: nothing aboard to launch, on the cradles or in the bays.
+static func _keep_fighters_off(cap: CapitalShip) -> void:
+	if cap.hangar != null:
+		cap.hangar.empty()
+	var complement: CarrierComplement = CarrierComplement.of(cap)
+	if complement != null:
+		complement.enabled = false
+
+
+# The console's god mode covers the hull and its rotating sections, as it does the player's fighter.
+static func _take_god_mode(cap: CapitalShip) -> void:
+	cap.damageable.respects_god_mode = true
+	for rotor: CapitalRotor in cap.rotors:
+		rotor.hull.respects_god_mode = true
+
+
+func _init() -> void:
+	super._init()
+	batched = false
+
+
+func _ready() -> void:
+	process_physics_priority = SEAT_PRIORITY
+	_apply_newtonian_body()
+	# A seat is no body: nothing touches it and Jolt never moves it.
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	freeze = true
+	collision_layer = 0
+	collision_mask = 0
+	_put_velocity = linear_velocity
+	_put_spin = angular_velocity
+	capital.linear_velocity = linear_velocity
+	capital.angular_velocity = angular_velocity
+	world.spawn(capital, world.to_universe(world.global_transform.affine_inverse() * global_position), global_basis)
+	capital.damageable.register_console_provider()
+	capital.set_course(Vector3.ZERO, linear_velocity)
+	_build()
+	targeting.setup(capital, console_owner)
+	if console_owner:
+		ShipConsole.register(self)
+
+
+func _notification(what: int) -> void:
+	# A seat that never entered the world takes the capital it was built for with it.
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(capital) and not capital.is_inside_tree() \
+			and not capital.is_queued_for_deletion():
+		capital.free()
+
+
+func _exit_tree() -> void:
+	super._exit_tree()
+	if is_instance_valid(capital) and capital.is_inside_tree():
+		capital.stow()  # out of play now: a ship that takes its place this tick meets no hull
+		capital.queue_free()
+
+
+# The seat's numbers from the capital: no meshes, muzzles or flight model of its own.
+func _build() -> void:
+	mass = spec.mass
+	_fuel = FuelTank.new(spec.fuel_capacity_kg)
+	_hardpoints = Hardpoints.new()
+	_layout = capital.drive.full_layout
+	_model = null
+	_output = _cold_output()
+
+
+func _physics_process(_delta: float) -> void:
+	if linear_velocity != _put_velocity or angular_velocity != _put_spin:
+		_push_velocities()
+	_copy_pose()
+	if _take_combat_edges():
+		targeting.apply(_combat)
+
+
+## A velocity rebase: the seat's copy loses `dv` as the capital does, so it is not taken for a velocity someone wrote.
+func frame_boost(dv: Vector3) -> void:
+	linear_velocity -= dv
+	_put_velocity = linear_velocity
+
+
+# --- the capital under it --------------------------------------------------------------------------------------------
+
+
+func flown_body() -> RigidBody3D:
+	return capital
+
+
+func bow_reach_m() -> float:
+	return capital.half_extents().z
+
+
+func has_cockpit() -> bool:
+	return false
+
+
+## Puts the capital at a World-local pose at rest, whole again and back in play if it was destroyed.
+func reset_to(xform: Transform3D) -> void:
+	var rest: Vector3 = world.rest_velocity()
+	if capital.surfaces.core == null or capital.process_mode == Node.PROCESS_MODE_DISABLED:
+		_bring_back(xform)
+	capital.transform = xform
+	for rotor: CapitalRotor in capital.rotors:
+		rotor.snap()
+	capital.reset_physics_interpolation()
+	transform = xform
+	linear_velocity = rest
+	angular_velocity = Vector3.ZERO
+	_push_velocities()
+	_fuel.refuel()
+	_output = _cold_output()
+	_reset_step_assist()
+	reset_physics_interpolation()
+
+
+## Whether nothing solid but small craft (the station, another capital, a rock) stands where the hull is, a tenth to spare.
+func has_room() -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = 2.2 * capital.half_extents()
+	query.shape = box
+	query.transform = capital.global_transform
+	query.collision_mask = CollisionLayers.PLAYER | CollisionLayers.CAPITAL | CollisionLayers.ROCK
+	var own: Array[RID] = [get_rid(), capital.get_rid()]
+	for rotor: CapitalRotor in capital.rotors:
+		own.append(rotor.get_rid())
+	query.exclude = own
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+# Destroyed and out of play: off every table it was still on, whole, and into play again.
+func _bring_back(xform: Transform3D) -> void:
+	capital.stow()
+	capital.damageable.restore()
+	capital.process_mode = Node.PROCESS_MODE_INHERIT
+	capital.visible = true
+	capital.transform = xform
+	capital.enter_play()
+
+
+func _copy_pose() -> void:
+	global_transform = capital.global_transform
+	linear_velocity = capital.linear_velocity
+	angular_velocity = capital.angular_velocity
+	_put_velocity = linear_velocity
+	_put_spin = angular_velocity
+
+
+func _push_velocities() -> void:
+	capital.linear_velocity = linear_velocity
+	capital.angular_velocity = angular_velocity
+	capital.set_course(Vector3.ZERO, linear_velocity)
+	_put_velocity = linear_velocity
+	_put_spin = angular_velocity
+
+
+# --- flight (`CapitalFlight` asks) -------------------------------------------------------------------------------------
+
+
+## This tick's command for the flight step: the pilot's, the brake's facing and the auto-track's lead filled in as `Ship` does.
+func flight_command_now(delta: float) -> FlightCommand:
+	if _flight_fresh and _flight.toggle_assist:
+		set_assist(not _assist_on)
+	_flight_fresh = false
+	var to_body: Basis = capital.global_basis.transposed()
+	_flight.face_dir_b = to_body * targeting.selected_offset()
+	_update_tracking(delta, to_body)
+	return _flight
+
+
+## Whether the pilot's assist flies this tick, and what the speed is read against: `[assist, own reference, velocity, accel]`.
+func flight_frame() -> Array:
+	return [_assist_on, _rest_set, _rest_velocity, _rest_accel]
+
+
+func set_assist(on: bool) -> void:
+	var before: bool = _assist_on
+	super.set_assist(on)
+	if _assist_on != before:
+		_reset_step_assist()
+
+
+func _reset_step_assist() -> void:
+	var flight: CapitalFlight = CapitalFlight.of(world)
+	if flight != null:
+		flight.reset_assist(capital)
+
+
+func get_flight_output() -> FlightOutput:
+	var flight: CapitalFlight = CapitalFlight.of(world)
+	var row: int = flight.row_of(capital) if flight != null else -1
+	if row >= 0:
+		_fill_output(row, flight.out_vectors, flight.out_scalars)
+	return _output
+
+
+func model_output() -> FlightOutput:
+	return get_flight_output()
+
+
+func applied_force() -> Vector3:
+	return capital.applied_force()
+
+
+func flight_path() -> StringName:
+	return &"native"
+
+
+# Every level zero, sized for the hull's nozzles.
+func _cold_output() -> FlightOutput:
+	var out := FlightOutput.new()
+	out.group_levels.resize(4)
+	out.main_levels.resize(_layout.pod_count())
+	out.retro_levels.resize(_layout.pod_count())
+	out.assist_on = _assist_on
+	return out
+
+
+# --- what it looks like to the camera and the HUD ----------------------------------------------------------------------
+
+
+func bounding_radius() -> float:
+	return maxf(capital.damageable.bounding_radius, capital.half_extents().length())
+
+
+func display_name() -> String:
+	return capital.targetable.display_name
+
+
+func hull_mesh() -> Mesh:
+	return capital.drawn_mesh()
+
+
+func get_chase_offset() -> Vector3:
+	var anchor: Variant = capital.hardpoints().get("chase_anchor")
+	var at: Variant = (anchor as Dictionary).get("position") if anchor is Dictionary else null
+	if at is Array and (at as Array).size() == 3:
+		return Vector3(float(at[0]), float(at[1]), float(at[2]))
+	return DEFAULT_CHASE_OFFSET.normalized() * 2.0 * bounding_radius()
+
+
+func chase_look_ahead_m() -> float:
+	return get_chase_offset().z * LOOK_AHEAD_PER_OFFSET
+
+
+## There is no cockpit to show.
+func set_cockpit_interior_visible(_shown: bool) -> void:
+	_interior_visible = false

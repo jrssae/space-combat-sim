@@ -187,7 +187,7 @@ func setup(collision: Array[Dictionary], hull_max: float, p_faction: StringName,
 	push_landing()
 	DebugConsole.registry.unregister_owner(self)
 	if register_console:
-		_register_console()
+		register_console_provider()
 
 
 ## Replaces the hit volumes (and the bounds and ram volumes built from them) and keeps the hull: a hull whose shape changes
@@ -331,7 +331,8 @@ func kill(cause: StringName = HitInfo.CAUSE_CONSOLE) -> bool:
 	return true
 
 
-func _register_console() -> void:
+## Registers this hull as the console's `hull`, the player's.
+func register_console_provider() -> void:
 	DebugConsole.registry.register_provider(&"hull", ConsoleVars.new({
 		&"hp": {"get": func() -> float: return hull.hp, "type": TYPE_FLOAT, "doc": "Hull points left"},
 		&"max_hp": {"get": func() -> float: return hull.max_hp, "type": TYPE_FLOAT, "doc": "Hull points when intact"},

@@ -253,7 +253,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T165](m10/T165.md) | A | Every list menu wraps: down from the bottom row returns to the top and up from the top to the bottom (Q177) | T163 | Opus | in progress |
 | [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | in progress |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | in progress |
-| [T168](m10/T168.md) | A | Capital ships in free flight for the maintainer's play test: third person only, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | not started |
+| [T168](m10/T168.md) | A | Capital ships in free flight for the maintainer's play test: third person only, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
 | [T169](m10/T169.md) | A | Forward guns that cross at the target's range: the shots of a capital's guns and beams locked ahead turn inward, from the nearest crossing its hull allows out to parallel (Q196) | T31 | Opus | in progress |
 | [T170](m10/T170.md) | A | The AI Omega fights bow-on: it turns its bow to the target so its locked bow pods fire, by a flag any hull can use (Q197) | T169 | Opus | in progress |
 | [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |

@@ -57,6 +57,10 @@ func test_a_reaction_hull_flies_its_spec_as_it_is() -> void:
 	assert_true(CapitalPropulsion.has_retros(with_retros))
 	assert_false(CapitalPropulsion.has_retros(_spec(CapitalPropulsion.REACTION, 0.0)), "no room for retros: it flips")
 	assert_false(CapitalPropulsion.is_gravitic(with_retros))
+	var weak: ShipSpec = _spec(CapitalPropulsion.REACTION, 6.0e5)
+	assert_false(CapitalPropulsion.has_retros(weak), "a tenth of the mains is no brake: it turns about")
+	assert_true(CapitalPropulsion.has_weak_retros(weak))
+	assert_false(CapitalPropulsion.has_weak_retros(with_retros))
 
 
 func test_a_gravitic_hull_pushes_a_fraction_of_its_forward_thrust_along_every_other_axis() -> void:

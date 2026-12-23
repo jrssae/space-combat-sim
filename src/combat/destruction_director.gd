@@ -194,6 +194,9 @@ func cancel_respawn() -> void:
 
 func _on_destroyed(info: HitInfo, combatant: Combatant) -> void:
 	var ship: Ship = combatant.ship
+	if ship.flown_body() != ship:
+		_lose_flown_capital(ship, info)
+		return
 	var xform: Transform3D = ship.global_transform
 	var velocity: Vector3 = ship.linear_velocity
 	var spin: Vector3 = ship.angular_velocity
@@ -211,9 +214,7 @@ func _on_destroyed(info: HitInfo, combatant: Combatant) -> void:
 	var first: int = first_chunk(hardpoints.chunks, info, xform) if staged else -1
 	# The ship leaves play in this very tick, before anything else in it looks at it.
 	if combatant == player:
-		ship.visible = false
-		ship.process_mode = Node.PROCESS_MODE_DISABLED
-		_respawn_at_s = SimClock.now() + RESPAWN_DELAY_S
+		_take_player_out(ship)
 	else:
 		pool.release(combatant)
 	var blast: BlastSpec = BlastTable.hull_death(ship.spec.asset_id if ship.spec != null else "")
@@ -231,6 +232,20 @@ func _on_destroyed(info: HitInfo, combatant: Combatant) -> void:
 		if pool.type_of(combatant) == ShipPool.DEFAULT_TYPE:
 			raider_destroyed.emit(combatant, info)
 	BlastResolver.set_off(blast, last_blast_position, combatant.damageable.faction)
+
+
+# The player's ship leaves play until its respawn.
+func _take_player_out(ship: Ship) -> void:
+	ship.visible = false
+	ship.process_mode = Node.PROCESS_MODE_DISABLED
+	_respawn_at_s = SimClock.now() + RESPAWN_DELAY_S
+
+
+# The capital the player flies is lost: `_on_capital_destroyed` draws its break-up and takes the hull out, this its pilot.
+func _lose_flown_capital(seat: Ship, info: HitInfo) -> void:
+	last_blast_position = seat.global_position
+	_take_player_out(seat)
+	player_destroyed.emit(info)
 
 
 func _on_capital_destroyed(info: HitInfo, cap: CapitalBody) -> void:

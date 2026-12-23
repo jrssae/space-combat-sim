@@ -192,7 +192,7 @@ func test_it_handles_as_the_hyperion_does_for_its_mass_with_side_thrust_for_retr
 		var turn: float = spec.rcs_torque_max[axis] / spec.inertia[axis]
 		assert_almost_eq(turn / (like.rcs_torque_max[axis] / like.inertia[axis]), 1.0, 0.01, "turn build-up on axis %d" % axis)
 		assert_eq(spec.rate_max[axis], like.rate_max[axis], "top turn rate on axis %d" % axis)
-	assert_eq(spec.pod_retro_thrust, 0.0, "no retros: the model has none")
+	assert_almost_eq(spec.pod_retro_thrust / spec.pod_main_thrust, 0.1, 1e-6, "a weak retro push: it still turns about to brake")
 	assert_true(spec.can_open_jump_point)
 
 

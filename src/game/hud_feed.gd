@@ -190,12 +190,12 @@ func build_hud_input() -> HudInput:
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
 	_feed_wires(input, ship)
 	# The radar's contacts straight from the targetables: the candidate list is built only when something cycles it.
-	input.radar_contacts = RadarContacts.gather(tree, ship, ship.targeting.system.sensor_range_m)
+	input.radar_contacts = RadarContacts.gather(tree, ship.flown_body(), ship.targeting.system.sensor_range_m)
 	input.selected_id = ship.targeting.selected_id()
 	var capital_rules: CapitalMarkerRules = services.capital_rules
 	input.capital_rules = capital_rules
 	if capital_rules != null and capital_rules.enabled:
-		input.capitals = CapitalContacts.gather(tree, ship, capital_rules.max_range_m)
+		input.capitals = CapitalContacts.gather(tree, ship.flown_body(), capital_rules.max_range_m)
 	input.status_line = status_line
 	var cargo_bay: CargoBayHost = services.cargo_bay
 	if not cargo_bay.visit_line().is_empty():
@@ -208,7 +208,7 @@ func build_hud_input() -> HudInput:
 	if not cargo_bay.notice_text().is_empty():
 		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
 	input.prompt_line = services.interactions.prompt_line()
-	var hazard: String = VortexHazard.warning(ship, tree)
+	var hazard: String = VortexHazard.warning(ship.flown_body(), tree)
 	if not hazard.is_empty():
 		input.ack_line = hazard  # sitting where a jump point is about to form: the loudest line
 	input.approach_cue = services.interactions.cue()
@@ -232,7 +232,7 @@ func _feed_wires(input: HudInput, ship: Ship) -> void:
 		return
 	var marker := instance_from_id(input.target.id) as Targetable if input.target != null \
 			and is_instance_id_valid(input.target.id) else null
-	wires.follow(ship, marker.get_parent() if marker != null else null, input.target_unknown)
+	wires.follow(ship.flown_body(), marker.get_parent() if marker != null else null, input.target_unknown)
 	input.own_wire = wires.own_texture()
 	input.target_wire = wires.target_texture()
 	input.target_wire_alpha = wires.target_alpha()

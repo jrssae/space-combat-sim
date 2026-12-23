@@ -147,6 +147,8 @@ func autopilot_look_point() -> Variant:
 
 ## The player's ship of `type`, built but not yet in the world (the first spawn, and a change of ship).
 func build_player(type: StringName) -> Combatant:
+	if ShipCatalog.is_capital(type):
+		return _build_flown_capital(type)
 	var built: Combatant = ShipAssembly.build(ShipCatalog.spec_for(type), world, projectiles, {
 		ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE,
 		ShipAssembly.OPT_DISPLAY_NAME: "PLAYER",
@@ -158,6 +160,22 @@ func build_player(type: StringName) -> Combatant:
 	built.home_assigned = player_home != &""
 	StationCall.set_out(built.ship, type)  # a Saturn sets out loaded, as its hull shows
 	return built
+
+
+# A capital for the player: heard as far as its class broadcasts. Null when its asset is not generated.
+func _build_flown_capital(type: StringName) -> Combatant:
+	var built: Combatant = FlownCapital.build(type, world, Factions.EARTH_ALLIANCE, "PLAYER")
+	if built == null:
+		return null
+	built.home = player_home
+	built.home_assigned = player_home != &""
+	return built
+
+
+## Points the camera at the player's ship: third person only in a hull with no cockpit.
+func follow_ship_with_camera() -> void:
+	camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
+	camera_rig.fit_hull(ship.has_cockpit(), ship.chase_look_ahead_m())
 
 
 ## Makes `next` the player's ship here; `ShipSwapHost` points the rest of the scene at it.

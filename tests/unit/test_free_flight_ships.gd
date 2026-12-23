@@ -18,14 +18,19 @@ const FIGHTERS: Array[StringName] = [&"ea_thunderbolt", &"raider_fighter", &"cen
 const CIVILIANS: Array[StringName] = [&"ea_shuttle", &"ea_atmo_shuttle", &"ea_panama", &"ea_construction_tender",
 		&"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker", &"saturn_8_transport", &"saturn_8_tanker",
 		&"skylark_transport", &"centauri_shuttle", &"centauri_brezebel", &"minbari_flyer", &"narn_transport", &"brakiri_bokmai"]
+const CAPITALS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier",
+		&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki"]
+## Capitals the catalogue has for tests only.
+const NOT_FINISHED: Array[StringName] = [&"capital_test_cruiser"]
 
 
-## The Starfury, every fighter and every civilian (M10-T100, Q119), in the order the ship list shows them (Q122); the Starfury
+## The Starfury, every fighter, every civilian and every finished capital, in the order the ship list shows them; the Starfury
 ## stays the default.
-func test_the_starfury_every_fighter_and_every_civilian_in_the_list_order() -> void:
+func test_every_flyable_ship_in_the_list_order() -> void:
 	var expected: Array[StringName] = [ShipCatalog.PLAYER_TYPE]
 	expected.append_array(FIGHTERS)
 	expected.append_array(CIVILIANS)
+	expected.append_array(CAPITALS)
 	var types: Array[StringName] = FreeFlightShips.types()
 	assert_eq(types.size(), expected.size())
 	for type: StringName in expected:
@@ -33,10 +38,23 @@ func test_the_starfury_every_fighter_and_every_civilian_in_the_list_order() -> v
 	assert_eq(types, ShipListModel.from_free_flight().ships(), "SHIPS is written in the list's order")
 	assert_eq(FreeFlightShips.DEFAULT, ShipCatalog.PLAYER_TYPE, "the default is the player's Starfury")
 	for type: StringName in types:
-		assert_true(ShipCatalog.has_type(type), "%s is a catalogue type" % type)
+		assert_true(ShipCatalog.has_type(type) or ShipCatalog.is_capital(type), "%s is a catalogue type" % type)
 
 
-## Every civilian hull in the catalogue is offered; the Asimov is a capital and waits for the capital recipe.
+## Every capital in the catalogue is offered, but the test hull.
+func test_every_finished_capital_in_the_catalogue_is_offered() -> void:
+	var capitals: Array[StringName] = []
+	for type: StringName in ShipCatalog.data().ids():
+		if ShipCatalog.is_capital(type) and not NOT_FINISHED.has(type):
+			capitals.append(type)
+			assert_true(FreeFlightShips.has(type), "%s is offered" % type)
+	assert_eq(capitals.size(), CAPITALS.size(), "no capital left out")
+	for type: StringName in NOT_FINISHED:
+		assert_true(ShipCatalog.is_capital(type), "%s is still in the catalogue" % type)
+		assert_false(FreeFlightShips.has(type), "%s is for tests" % type)
+
+
+## Every civilian hull in the catalogue is offered.
 func test_every_civilian_in_the_catalogue_is_offered() -> void:
 	var catalogue: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ships/catalogue.json"))
 	var civilians: int = 0
@@ -45,7 +63,6 @@ func test_every_civilian_in_the_catalogue_is_offered() -> void:
 			civilians += 1
 			assert_true(FreeFlightShips.has(StringName(entry["id"])), "%s is offered" % entry["id"])
 	assert_eq(civilians, CIVILIANS.size(), "no civilian left out")
-	assert_false(FreeFlightShips.has(&"ea_asimov"), "the liner is a capital")
 
 
 func test_next_steps_through_the_list_and_wraps_round() -> void:

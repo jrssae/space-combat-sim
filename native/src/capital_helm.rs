@@ -3,6 +3,8 @@
 //! main thread from the core's rows, so the brain (5 Hz, in the AI job) only moves its heading and velocity.
 //!
 //! - A gravitic hull, or a reaction hull with retros, keeps its bow on the heading and pushes along every axis it has.
+//! - A hull whose retros are weak (`weak_retros`: maneuvering thrust, about a tenth of the mains) flips just as one with
+//!   none does, and they push back while it turns onto its burn.
 //! - A reaction hull with no retros cannot push backward: when it must slow along its heading by more than `FLIP_ENTER_MPS`
 //!   it turns toward the velocity change, burns its mains, and turns back to its heading once the change is met.
 //! - Turns are paced so the hull can stop on the heading with the torque it has (a 300 m hull turns slowly and must not
@@ -32,6 +34,8 @@ pub const TURN_MARGIN: f64 = 0.7;
 pub struct HelmSpec {
     pub gravitic: bool,
     pub retros: bool,
+    /// Its retros are too weak to brake on alone: it flips to brake (`retros` is off), and they help only in a flip.
+    pub weak_retros: bool,
     pub cap: Capability,
 }
 
@@ -82,7 +86,7 @@ pub fn command(spec: &HelmSpec, helm: &mut Helm, basis: &Basis, current: Vector3
         cmd.rot.z = roll(spec, basis, up) as f32;
     }
     let mut seek = brain_maths::seek(current, helm.velocity, basis, &spec.cap, HORIZON_S, !helm.flipping);
-    if !spec.retros {
+    if !(spec.retros || spec.weak_retros && helm.flipping) {
         seek.retro = 0.0;
     }
     brain_maths::apply_seek(&mut cmd, &seek);

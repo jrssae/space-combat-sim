@@ -1,0 +1,37 @@
+# A capital the player flies
+
+Part of [Factions and capital ships](../capital-ships.md).
+
+### §22.18 The pilot's seat in a capital (T168, Q195)
+
+Free flight offers every finished capital (`FreeFlightShips.SHIPS`); the capital test cruiser stays out.
+
+```
+src/capital/flown_capital.gd      FlownCapital, a Ship with no hull of its own that rides a real CapitalShip
+src/capital/capital_flight.gd     flies a piloted capital on its pilot's command in place of its helm's
+src/game/game_services.gd         build_player builds the seat for a capital's type
+```
+
+- **The seat.** Everything that holds the player's ship is typed on `Ship` (input, camera, HUD, docking, change of ship), so the
+  player sits in a `Ship` that is frozen, has no shape and no layer, and copies the capital's pose and velocities first thing every
+  tick. The capital beside it in the World is the body the game fights: flight step, sections, turrets, damage, break-up. What asks
+  about the *body* (a radar's own ship, the wireframe, who fired a shot, what an AI hunts) uses `Ship.flown_body()`: the capital,
+  or the ship itself for any other hull.
+- **Flight.** `CapitalFlight` asks the seat for `flight_command_now` and runs the capital's own thrusters on it through the same
+  native step, flight assist and all. `set_course` holds its brain: it never steers, withdraws or jumps, and only names targets
+  for the weapons that aim themselves.
+- **Moving it.** `reset_to` puts the capital at a pose at rest; a velocity written to the seat is handed to the capital on the next
+  tick; a velocity rebase reaches both (`frame_boost`).
+- **Weak retros.** A hull with no real retros has a tenth of its mains' push as maneuvering thrust (`pod_retro_thrust`). Below
+  `CapitalPropulsion.RETRO_BRAKE_SHARE` it is *weak*: an AI's helm turns round to brake just when it did without,
+  and the retros push only while it does (`weak_retros` in `native/src/capital_helm.rs`). The pilot has them at any time.
+- **Where it starts.** Off Babylon 5's docking sphere, nose on the bay, as every hull too big for the bay (Q122), farther out by its
+  own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in
+  something solid (`FlownCapital.has_room`): then it starts there too.
+- **Third person only.** `Ship.has_cockpit()` is false, so the camera button does nothing and the chase camera takes the hull's own
+  `chase_anchor`. A fighter's view comes back with a fighter.
+- **Loss.** Its damage is the capital's (`Combatant.damageable`). Disabled, it blows up at once: nobody is left to fly a hulk.
+  `CapitalShip` draws its own break-up; the respawn brings the same hull back whole.
+- **Not offered:** fighters (the hangar and cradles are empty), docking, a jump through a gate or a jump point.
+- **Tests.** `test_flown_capital`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+  `capital_helm::tests`.

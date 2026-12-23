@@ -1,7 +1,7 @@
 extends TestSteps
 ## Every free-flight ship is playable (M10-T100, Q119): each one in `FreeFlightShips` is swapped in on one free flight and
 ## checked as the player flies it: a flight spec with mass and thrust on every axis, the chase camera clear of the hull,
-## guns that fire exactly when the spec arms the hull (an unarmed hull's trigger does nothing), and a respawn in the same hull.
+## guns that fire exactly when the spec arms the hull (an unarmed hull's trigger does nothing; a capital's are its own), and a respawn in the same hull.
 ## Each also starts a free flight as the first hull, leading a wing only in a Starfury or a Thunderbolt (Q120).
 
 var main: Main = null
@@ -30,12 +30,12 @@ func _main() -> Main:
 ## The pilot's every control moves the ship on its own spec and thrusters: forward, back, both strafes and the three turns.
 func test_every_ship_has_thrust_and_torque_on_every_axis() -> void:
 	for type: StringName in FreeFlightShips.types():
-		var spec: ShipSpec = ShipCatalog.spec_for(type)
+		var spec: ShipSpec = ShipCatalog.hull_spec(type)
 		assert_not_null(spec, "%s has a spec" % type)
 		if spec == null:
 			continue
 		assert_gt(spec.mass, 0.0, "%s has mass" % type)
-		var layout: ThrusterLayout = Hardpoints.load_file(spec.hardpoints_path()).thruster_layout()
+		var layout: ThrusterLayout = _layout_of(type, spec)
 		assert_true(layout.valid, "%s: %s" % [type, layout.error])
 		if not layout.valid:
 			continue
@@ -51,6 +51,13 @@ func test_every_ship_has_thrust_and_torque_on_every_axis() -> void:
 		}
 		for axis: String in axes:
 			assert_true(axes[axis], "%s answers %s" % [type, axis])
+
+
+# A ship's thrusters from its hardpoints, a capital's as its flight step reads them.
+func _layout_of(type: StringName, spec: ShipSpec) -> ThrusterLayout:
+	if not ShipCatalog.is_capital(type):
+		return Hardpoints.load_file(spec.hardpoints_path()).thruster_layout()
+	return CapitalPropulsion.layout(JSON.parse_string(FileAccess.get_file_as_string(spec.hardpoints_path())))
 
 
 func _force(model: FlightModel, main_level: float, retro_level: float, strafe: Vector2) -> Vector3:
@@ -101,11 +108,12 @@ func test_every_ship_flies_fires_and_respawns_as_the_player() -> void:
 		await _ticks(2)
 		var ship: Ship = main.ship
 		assert_eq(main.player_type(), type)
-		assert_eq(ship.spec, ShipCatalog.spec_for(type), "%s flies its own spec" % type)
+		assert_eq(ship.spec, ShipCatalog.hull_spec(type), "%s flies its own spec" % type)
 		assert_false(ship.lean, "%s is built as the player's ship, not the AI's lean one" % type)
 		assert_not_null(ship.get_flight_output(), "%s has a flight model" % type)
 		_assert_chase_camera_clear(type, ship)
-		await _assert_fires_when_armed(type, ship)
+		if not ShipCatalog.is_capital(type):  # a capital's own guns: test_flown_capital
+			await _assert_fires_when_armed(type, ship)
 		main.respawn()
 		await _ticks(2)
 		assert_eq(main.ship, ship, "%s respawns as the same hull" % type)

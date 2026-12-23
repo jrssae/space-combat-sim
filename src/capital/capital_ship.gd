@@ -92,6 +92,9 @@ var hulk_stages: HulkStages = null
 var surfaces: CapitalSurfaces = CapitalSurfaces.new()
 var drive: CapitalPropulsion = CapitalPropulsion.new()
 
+## The player's seat when the player flies it: `CapitalFlight` flies the pilot's command in place of the helm's. Null under an AI.
+var pilot: FlownCapital = null
+
 static var _by_body: Dictionary[int, CapitalShip] = {}
 
 var _dir: String = ""
@@ -539,7 +542,7 @@ func _refit_drive() -> void:
 # Disabled: the wind-down starts, its lights get their own materials to dim; a hull already in the tier is a hulk row at once.
 func _on_disabled() -> void:
 	SimCore.set_disabled(get_instance_id(), true)
-	if CapitalData.never_hulk(faction, type_id):
+	if pilot != null or CapitalData.never_hulk(faction, type_id):  # nobody is left to fly a drifting hulk
 		_blow_instead.call_deferred()  # not inside the hit that disabled it
 		return
 	hulk_stages.start()

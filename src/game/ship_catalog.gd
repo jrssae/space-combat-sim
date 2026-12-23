@@ -41,6 +41,16 @@ static func has_type(type: StringName) -> bool:
 	return data().is_pooled(type)
 
 
+## Whether `type` is a capital hull (`CapitalShip`), which no pool builds.
+static func is_capital(type: StringName) -> bool:
+	return data().has(type) and data().role(type) == &"capital"
+
+
+## The spec of any hull in the catalogue, a capital's too, or null (with a warning) for an unknown one.
+static func hull_spec(type: StringName) -> ShipSpec:
+	return load(data().spec_path(type)) as ShipSpec if is_capital(type) else spec_for(type)
+
+
 ## Whether ships of `type` carry the `civilian` role (Q24).
 static func is_civilian(type: StringName) -> bool:
 	return has_type(type) and data().role(type) == &"civilian"

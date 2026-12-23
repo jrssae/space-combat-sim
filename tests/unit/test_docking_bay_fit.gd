@@ -15,6 +15,9 @@ const EXPECTED: Dictionary = {
 	&"centauri_shuttle": BAY, &"centauri_brezebel": BAY, &"minbari_flyer": BAY, &"narn_transport": BAY,
 	&"saturn_3_freighter": OUTSIDE, &"saturn_4_transport": OUTSIDE, &"saturn_4_tanker": OUTSIDE, &"saturn_8_transport": OUTSIDE,
 	&"saturn_8_tanker": OUTSIDE, &"brakiri_bokmai": OUTSIDE,
+	&"ea_omega": OUTSIDE, &"ea_nova": OUTSIDE, &"ea_hyperion": OUTSIDE, &"ea_asimov": OUTSIDE,
+	&"raider_strike_carrier": OUTSIDE, &"centauri_vorchan": OUTSIDE, &"centauri_vorchan_ii": OUTSIDE,
+	&"brakiri_avioki": OUTSIDE,
 }
 
 

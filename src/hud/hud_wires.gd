@@ -107,6 +107,30 @@ static func parts_of(body: Node) -> Array[Dictionary]:
 	return out
 
 
+## A ship type's wireframe parts with none of it in the world (a menu's view): its hull mesh, or a capital's pieces as `parts_of`
+## draws them, the rotating ones at rest on their pivots. Empty for a type with no mesh.
+static func parts_of_type(type: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var spec: ShipSpec = ShipCatalog.hull_spec(type)
+	if spec == null or spec.asset_id.is_empty():
+		return out
+	if not ShipCatalog.is_capital(type):
+		var hull: Mesh = MeshAssets.for_asset(spec.asset_id)
+		if hull != null:
+			out.append({"mesh": hull, "transform": Transform3D.IDENTITY})
+		return out
+	var pieces: Dictionary = MeshAssets.read_manifest(spec.asset_id).get("pieces", {})
+	for piece_name: String in pieces:
+		var piece: Dictionary = pieces[piece_name]
+		var entry: Dictionary = piece.get("mesh", {})
+		var lod: Dictionary = {} if FULL_MESH_TYPES.has(type) else FarMeshRange.lod_of(entry)
+		var mesh: Mesh = MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join(spec.asset_id), lod if not lod.is_empty() else entry)
+		var at: Array = piece.get("pivot", [0.0, 0.0, 0.0])
+		if mesh != null:
+			out.append({"mesh": mesh, "transform": Transform3D(Basis.IDENTITY, Vector3(float(at[0]), float(at[1]), float(at[2])))})
+	return out
+
+
 ## A body's outline solids (Q181: what it shows as an unknown contact), as `parts_of` places its wireframe: each render
 ## piece's (`RenderPiece.outline_mesh`), else its asset's own (a ship's, a capital's, a display model's) with its mounted
 ## pods'. Empty when its asset has none.

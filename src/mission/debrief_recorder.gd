@@ -10,7 +10,7 @@ var tally: MissionTally = MissionTally.new()
 
 
 func _ready() -> void:
-	tally.player_id = services.ship.get_instance_id()
+	tally.player_id = services.ship.flown_body().get_instance_id()
 	services.cannon.projectile_fired.connect(_on_fired)
 	services.hits.hit_resolved.connect(tally.note_hit)
 	services.director.ship_destroyed.connect(_on_ship_destroyed)

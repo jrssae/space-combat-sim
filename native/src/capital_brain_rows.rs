@@ -18,10 +18,13 @@ use crate::sim_core::ScsSimCore;
 /// works; per part in `points`: place (3), kind, works, half extents (3).
 pub const MOUNT_LEN: usize = 12;
 pub const POINT_LEN: usize = 8;
-/// `capital_add`'s `helm`: gravitic, retros, a_main, a_retro, a_rcs x and y, rate max (3), alpha max (3); `brain`: hull
+/// `capital_add`'s `helm`: gravitic, retros (`RETROS_*`, 0 for none), a_main, a_retro, a_rcs x and y, rate max (3), alpha max (3); `brain`: hull
 /// points, class value, threat and value weights, cripple, carrier, fights bow-on.
 pub const HELM_LEN: usize = 12;
 pub const BRAIN_LEN: usize = 7;
+/// The helm's retros: a brake of their own, or only a weak push beside turning about (`HelmSpec::weak_retros`).
+const RETROS_FULL: f64 = 1.0;
+const RETROS_WEAK: f64 = 2.0;
 /// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
 pub const TUNING_LEN: usize = 18;
 /// `FlightBatch`'s command layout per ship.
@@ -232,7 +235,8 @@ impl ScsSimCore {
             body,
             helm: HelmSpec {
                 gravitic: h[0] != 0.0,
-                retros: h[1] != 0.0,
+                retros: h[1] == RETROS_FULL,
+                weak_retros: h[1] == RETROS_WEAK,
                 cap: Capability {
                     a_main: h[2],
                     a_retro: h[3],
@@ -524,7 +528,8 @@ impl ScsSimCore {
         }
         let spec = HelmSpec {
             gravitic: h[0] != 0.0,
-            retros: h[1] != 0.0,
+            retros: h[1] == RETROS_FULL,
+            weak_retros: h[1] == RETROS_WEAK,
             cap: Capability {
                 a_main: h[2],
                 a_retro: h[3],

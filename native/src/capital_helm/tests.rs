@@ -9,6 +9,7 @@ fn spec(retros: bool, gravitic: bool) -> HelmSpec {
     HelmSpec {
         gravitic,
         retros: retros || gravitic,
+        weak_retros: false,
         cap: Capability {
             a_main: 2.0,
             a_retro: if retros || gravitic { 1.0 } else { 0.01 },
@@ -60,6 +61,24 @@ fn without_retros_it_flips_burns_and_turns_back() {
     assert!(!h.flipping, "stopped, the flip is over");
     assert_eq!(cmd.main_left, 0.0);
     assert!(length(cmd.rot) > 0.1, "and it turns back to its heading");
+}
+
+#[test]
+fn weak_retros_push_only_while_the_hull_turns_about_to_brake() {
+    let mut weak = spec(false, false);
+    weak.weak_retros = true;
+    weak.cap.a_retro = 0.2;
+    let none = spec(false, false);
+    for (slowing, flips) in [(2.0, false), (4.0, true), (20.0, true)] {
+        let mut h = helm(FORWARD, Vector3::new(0.0, 0.0, slowing - 20.0));
+        h.level = true;
+        let mut bare = h;
+        let moving = Vector3::new(0.0, 0.0, -20.0);
+        let cmd = command(&weak, &mut h, &Basis::IDENTITY, moving);
+        command(&none, &mut bare, &Basis::IDENTITY, moving);
+        assert_eq!((h.flipping, bare.flipping), (flips, flips), "{slowing} m/s: it turns about just when a hull with none does");
+        assert_eq!(cmd.retro_left > 0.0, flips, "{slowing} m/s: they push back meanwhile, and only then");
+    }
 }
 
 #[test]

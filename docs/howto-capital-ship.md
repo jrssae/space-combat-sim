@@ -382,18 +382,13 @@ these requirements (Q123):
   docking bay, out of the traffic lanes (Q122). Check the spawn is clear of the station and the lanes.
 - **Camera:** the chase camera pulls out to the hull's size and stays clear of it; the HUD and the YOU panel show this hull.
 - **Flight:** every thruster axis answers on the hull's own spec; its slow turn is the intended feel.
-- **Guns, as a turreted civilian (Q119):** auto plus trigger. The turrets keep picking their own targets, and while the
-  trigger is held every turret that can bear on the selected target fires at it. An unarmed liner shows no charge bar.
-- **Fighter wings:** the player can launch, recall and order the hull's own wings. A liner with no wings (the Asimov, Q122)
-  skips this.
+- **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
+- **Fighter wings:** not offered yet (Q195).
 - **Respawn and swap:** it comes back as this hull; `Change ship` swaps it in place and back.
 - `changeship <type>` and `state ship_choice` do the same from the console for a capture.
 
-**To be built (a new task, not yet planned):** as of 2026-12-03 the player cannot fly a capital at all. `FreeFlightShips`
-lists only `Ship` hulls (fighters and civilians), and capitals are `CapitalShip` bodies. The only wing control is for an
-allied capital the player has selected as a target (`src/capital/capital_orders.gd`: launch wing, recall, M10-T77); none
-exists for a capital the player flies. Until that task lands, this step reports "blocked: player-flown capitals not built"
-and the ship waits for it, or the maintainer waives the step.
+How a flown capital is built: `docs/architecture/capital-ships/flown-capital.md`. `test_flown_capital` and
+`test_free_flight_all_ships` walk the list, so a new hull is covered once it is in it.
 
 ## 12. Sound selection
 

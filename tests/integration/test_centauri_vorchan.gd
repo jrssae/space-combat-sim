@@ -420,7 +420,8 @@ func test_the_vorchan_handles_like_the_strike_carrier_and_the_ii_seven_tenths_as
 			var wanted: float = k * carrier.rcs_torque_max[axis] / carrier.inertia[axis]
 			assert_almost_eq(turn / wanted, 1.0, 0.01, "%s: turn rate build-up on axis %d" % [type, axis])
 			assert_almost_eq(spec.rate_max[axis], k * carrier.rate_max[axis], 0.01, "%s: top turn rate on axis %d" % [type, axis])
-		assert_eq(spec.pod_retro_thrust, 0.0, "%s: no retros, as the carrier" % type)
+		assert_almost_eq(spec.pod_retro_thrust / spec.pod_main_thrust, 0.1, 1e-6, "%s: a weak retro push, as the carrier" % type)
+		assert_true(CapitalPropulsion.has_weak_retros(spec), "%s: it still turns about to brake" % type)
 
 
 func test_its_mines_leave_the_tail_clear_of_the_hull_and_the_iis_hit_harder() -> void:

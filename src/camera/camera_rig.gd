@@ -44,6 +44,8 @@ signal shot_finished(shot_id: StringName)
 ## How fast the drawn look angles close on the goal, per second (exponential).
 const SHOWN_LOOK_RATE_PER_S: float = 30.0
 const MODE_CHOICES: Array[StringName] = [&"cockpit", &"chase"]
+## How far ahead of a fighter the chase camera looks, m.
+const LOOK_AHEAD_M: float = 40.0
 ## Seconds the backdrop takes to blend in from the player's view.
 const BACKDROP_BLEND_S: float = 1.0
 const _REMOTE_NAME: StringName = &"CockpitCameraRemote"
@@ -76,6 +78,9 @@ var _shot_origin_to_local: Callable = Callable()
 var _shot_time_s: float = 0.0
 var _shot_prev_time_s: float = 0.0
 var _return_mode: Mode = Mode.CHASE
+# Whether the hull followed has a cockpit view, and whether the player had it on when a hull without one was taken.
+var _has_cockpit: bool = true
+var _cockpit_waits: bool = false
 # The pause backdrop (null when not running), its loop time, phase in [0, 1) and seconds since it started (for the blend in).
 var _backdrop: PauseOrbitPath = null
 var _backdrop_loop_s: float = 30.0
@@ -211,6 +216,20 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 	_notify_interior()
 
 
+## Fits the views to the hull followed: `cockpit` false (a capital) keeps the chase view, so asking for the cockpit does nothing
+## until a hull with one is followed, which gives back the view the player had; the chase camera looks `look_ahead_m` ahead of it.
+func fit_hull(cockpit: bool, look_ahead_m: float) -> void:
+	chase_config.look_ahead_m = look_ahead_m
+	if cockpit != _has_cockpit:
+		if not cockpit:
+			_cockpit_waits = chosen_mode() == Mode.COCKPIT
+			set_mode(Mode.CHASE)
+		_has_cockpit = cockpit
+		if cockpit and _cockpit_waits:
+			set_mode(Mode.COCKPIT)
+	snap_chase()
+
+
 ## Free look, called once per physics tick: while `active` (L3 or the middle mouse button held) the camera turns by the look
 ## stick (absolute, x right, y up) or the mouse travel (pixels, x right, y up) and the ship does not; released, it eases back
 ## to centre. In the cockpit the pilot turns their head; in the chase view the camera pans around the ship.
@@ -255,6 +274,8 @@ func get_mode() -> Mode:
 
 ## The cinematic mode comes only with a shot (`play_shot`); while one plays, any other mode is the one to go back to.
 func set_mode(new_mode: Mode) -> void:
+	if new_mode == Mode.COCKPIT and not _has_cockpit:
+		return
 	if new_mode == Mode.CINEMATIC and _shot == null:
 		push_warning("CameraRig: the cinematic camera needs a shot (play_shot)")
 		return

@@ -281,7 +281,8 @@ func place_player_outside() -> String:
 	if not problem.is_empty():
 		return problem
 	var s: Station = station()
-	var pose: Transform3D = s.global_transform * outside_pose()
+	var cap := services.ship.flown_body() as CapitalBody
+	var pose: Transform3D = s.global_transform * outside_pose(cap.half_extents().length() if cap != null else 0.0)
 	services.ship.reset_to(services.world.global_transform.affine_inverse() * pose)
 	services.ship.linear_velocity = services.world.anchored_velocity()
 	services.ship.reset_physics_interpolation()
@@ -289,9 +290,9 @@ func place_player_outside() -> String:
 	return ""
 
 
-## Where `place_player_outside` puts the ship, in the station's frame.
-func outside_pose() -> Transform3D:
-	return lane.outside_pose()
+## Where `place_player_outside` puts the ship, in the station's frame: a capital by how far it reaches from its origin.
+func outside_pose(reach_m: float = 0.0) -> Transform3D:
+	return lane.outside_pose(reach_m)
 
 
 ## The lane's direction into the bay, World (M8-T18: the approach cue judges a bay's approach by it); zero with no lane.
