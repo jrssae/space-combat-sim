@@ -44,7 +44,7 @@ static func make(hardpoints: Dictionary) -> CapitalTipLights:
 		var c: Array = tips[i]["colour"]
 		made.places.append(Vector3(float(at[0]), float(at[1]), float(at[2])))
 		for k: int in [i, i + tips.size()]:
-			points.set_instance_transform(k, Transform3D(Basis.IDENTITY, made.places[i]))
+			MultiMeshUpload.set_instance_transform(points, k, Transform3D(Basis.IDENTITY, made.places[i]))
 		made.tints.append(Color(float(c[0]), float(c[1]), float(c[2]), float(tips[i]["radius_m"])))
 	made.multimesh = points
 	made.set_level(1.0)
