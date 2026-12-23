@@ -1,0 +1,49 @@
+# M10: what is left after T180
+
+Milestone index: [m10-factions-and-capital-ships.md](../m10-factions-and-capital-ships.md), whose task table holds the current Status.
+
+A review of the task pages and the git log on 2026-12-23, proposed to the maintainer, not yet approved. **Lane A** is the instance that built the
+recent capitals and their commands; **lane B** is the second one. A lane takes its next line whose needs are met.
+
+## Older rows still "in progress" (34)
+
+- **Built, waiting for the maintainer's look or play check (18):** T11, T17, T77, T78, T89, T112, T115, T117, T125, T128, T149, T153, T155,
+  T160, T162, T163, T165, T166.
+- **Built, nothing to look at (3):** T127, T158, T161.
+- **Overtaken (4):** T23 and T67 (the Nova) by T167; T102 and T103 (reviews) have handed their fixes to each hull's own task.
+- **Work left (9):** T22, T38, T50, T51, T53, T68, T93, T97, T114 (below).
+
+## In order
+
+| # | Task | Lane | Needs first |
+|---|---|---|---|
+| 1 | T22 the Hyperion rebuilt without the V5c model, which may no longer be used (its measures are still in the generator); takes in T84, its guns and tower | A | - |
+| 2 | T04 the Shadow, Vorlon and Minbari mechanics agreed | maintainer | a talk; T43 waits for it |
+| 3 | T154 capitals steer around rocks (a rock kills any hull) | A | - |
+| 4 | T133, then T136, T134: far meshes right before more hulls use them | B | - |
+| 5 | T129 the Starfury, T130 the raider: rebuilt to the recipe (58 % and 43 % today) | B | - |
+| 6 | T50 the Thunderbolt (46 %; M11 needs it), T38 the Frazi and Sentri: hulls and cockpits | B | - |
+| 7 | T25 G'Quan, T28 Sharlin, T33 White Star, T24 Warlock | A | - |
+| 8 | T111 sheen on small craft, then T114 the Nial and T93 the Sky Serpent's cockpit | B | T114: its new model file |
+| 9 | T29 Sunhawk, T30 Stormfalcon, T32 Xill, T34 Victory, T59 Firehawk | A | T34 after T33; T59: its model file |
+| 10 | T97 the shuttles' and transports' cockpits, T51 the Panama's bridge, T53 the Asimov's review, bridge and a bay the player can dock in | B | - |
+| 11 | T35 battlecrab, T36 Vorlon destroyer, T37 Drakh carrier, T60 Vorlon heavy cruiser | A | T60 after T36; T36's petals and T60's model file |
+| 12 | T40 Falkosi and Drakh fighters, T41 Shadow fighter and scout, T42 Vorlon fighter | B | T41 after T35; T41 and T42 after T111 |
+| 13 | T52 Explorer, T56 mining transport | B | T56 after T53 |
+| 14 | T68 the Omega's round parts, T81 red bay lamps, T88 with T74 the skin on the older hulls | A | - |
+| 15 | T105 drums in the native core, T164 closed break-up chunks | A | T164: held for a talk |
+| 16 | T107 livery choice, T137 detail setting, T144 Babylon 5's far meshes, T151 the old station's leftovers | B | T137 after T136, on the M1 Mac |
+| 17 | T43 the mechanics in the game | A | T04, T28, T35, T36 |
+| 18 | T156 and T44 sounds, the Vorchan's, Nova's and Primus's too | B | the maintainer's ear |
+| 19 | T45 bench on real hulls, T46 fleet sandbox, T47 performance | A | the hulls |
+| 20 | T157, then T90 balance | A | everything above |
+| 21 | T48 the full suite, docs, acceptance | both | all |
+
+Later rounds without a row of their own: the Primus with its mass driver, the Avioki's bridge and the Vorchan's cockpits.
+
+## Working side by side
+
+- A lane claims a task by setting its row to `in progress` in a commit of its own before it starts.
+- Lane A keeps `src/capital/`, the native core and the capital generators; lane B the fighter and civilian generators and the far meshes. A task
+  that must cross says so to the other lane first.
+- One lane pushes at a time, never while CI runs. Q numbers and new task ids: read the newest from HEAD just before the commit.
