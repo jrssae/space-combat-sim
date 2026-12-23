@@ -90,6 +90,7 @@ mod gravity;
 mod ephemeris_binding;
 
 // M6-T04: the free-falling frame, an engine-free kernel, and its shell on the core.
+mod friend_lane;
 mod frame;
 mod frame_rows;
 

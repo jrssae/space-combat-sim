@@ -89,7 +89,7 @@ const INTERCEPT_KERNEL_USE_ALLOWED: Array[String] = ["use std::collections::", "
 ## model, held to the kernels' rules. The shell (`capital_gun_rows.rs`) is what GDScript reaches.
 const CAPITAL_INTERCEPT_FILE: String = "res://native/src/capital_intercepts.rs"
 const CAPITAL_INTERCEPT_USE_ALLOWED: Array[String] = ["use std::collections::", "use godot::builtin::Vector3;",
-		"use crate::brain_maths::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::",
+		"use crate::brain_maths::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::friend_lane::", "use crate::intercept_kernels::",
 		"use crate::rows::", "use crate::sweep_cells::", "use crate::turret_kernels", "use crate::v3::"]
 ## The docking kernel (M10-T19): held to the kernels' rules; its shell (`dock_rows.rs`) is what GDScript reaches.
 const DOCK_KERNEL_FILE: String = "res://native/src/dock_kernels.rs"
@@ -105,7 +105,14 @@ const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;",
 const BEAM_KERNEL_FILE: String = "res://native/src/beam_kernels.rs"
 const BEAM_KERNEL_USER: String = "res://native/src/beam_rows.rs"
 const BEAM_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
-		"use crate::crossing_kernels::", "use crate::on_trigger::", "use crate::v3::"]
+		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::on_trigger::", "use crate::v3::"]
+## The check for friends in a capital's line of fire, which the gun, beam and interceptor kernels ask, and the guns' side of it.
+const FRIEND_LANE_FILE: String = "res://native/src/friend_lane.rs"
+const FRIEND_LANE_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use crate::kernels::pilot::CLEARANCE_M;", "use crate::rows::",
+		"use crate::surface::", "use crate::v3::"]
+const GUN_FRIENDS_FILE: String = "res://native/src/capital_gun_kernels/friends.rs"
+const GUN_FRIENDS_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use super::{", "use crate::brain_maths::solve;", "use crate::friend_lane::",
+		"use crate::v3::"]
 ## The line of a gun or beam locked ahead: where the two sides' shots cross. Its users are the gun and the beam kernels.
 const CROSSING_KERNEL_FILE: String = "res://native/src/crossing_kernels.rs"
 const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]
@@ -115,14 +122,14 @@ const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis,
 const CAPITAL_GUN_KERNEL_FILE: String = "res://native/src/capital_gun_kernels.rs"
 const CAPITAL_GUN_KERNEL_USER: String = "res://native/src/capital_gun_rows.rs"
 const CAPITAL_GUN_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
-		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use launchers::launch;", "use locked_ahead::"]
+		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use friends::", "use launchers::launch;", "use locked_ahead::"]
 ## Their part for the guns locked ahead whose shots cross at the target's range.
 const LOCKED_AHEAD_FILE: String = "res://native/src/capital_gun_kernels/locked_ahead.rs"
 const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
-		"use crate::crossing_kernels::", "use crate::turret_kernels::", "use crate::v3::", "use super::{"]
+		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels::", "use crate::v3::", "use super::{"]
 ## Their part for the mounts on a pilot's trigger, and what those share with the beams and the mine layers.
 const PILOTED_FILE: String = "res://native/src/capital_gun_kernels/piloted.rs"
-const PILOTED_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::on_trigger::",
+const PILOTED_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::friend_lane::", "use crate::on_trigger::",
 		"use crate::turret_kernels as tk;", "use crate::v3::", "use super::{"]
 ## Their part for the launchers and the guided rounds.
 const LAUNCHERS_FILE: String = "res://native/src/capital_gun_kernels/launchers.rs"
@@ -258,6 +265,8 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(LOCKED_AHEAD_FILE, KERNEL_FORBIDDEN, LOCKED_AHEAD_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(PILOTED_FILE, KERNEL_FORBIDDEN, PILOTED_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(LAUNCHERS_FILE, KERNEL_FORBIDDEN, LAUNCHERS_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(FRIEND_LANE_FILE, KERNEL_FORBIDDEN, FRIEND_LANE_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(GUN_FRIENDS_FILE, KERNEL_FORBIDDEN, GUN_FRIENDS_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(ON_TRIGGER_FILE, KERNEL_FORBIDDEN, [] as Array[String]))
 	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_gun_kernels"),
 			"the shell reads the capital gun kernel")

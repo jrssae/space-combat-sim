@@ -793,9 +793,9 @@ Read [22.17 Guns that turn through an arc](architecture/capital-ships/turning-gu
 
 Read [22.18 The pilot's seat in a capital](architecture/capital-ships/flown-capital.md) — section 22.18.
 
-### 22.21 Capital ships round rocks (Q148)
+### 22.22 Capital ships round rocks (Q148)
 
-Read [22.21 Capital ships round rocks (Q148)](architecture/capital-ships/rocks.md) — section 22.21.
+Read [22.22 Capital ships round rocks (Q148)](architecture/capital-ships/rocks.md) — section 22.22.
 
 ### 23. Platforms: Windows and other Linux distributions (M9)
 

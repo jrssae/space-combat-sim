@@ -330,6 +330,7 @@ the fleet). Video memory: under 1 MB of far maps a piece.
 Stage 1 of M10-T01 (Q4, Q22, Q48): every M10 hull's quoted length with its sources, the reference STL's proportions, the
 fit through a jumpgate's mouth and the pipeline. **Approved by the maintainer on 2026-11-20 with the changes of Q49**
 (below, "The maintainer's answers"); the rows show the approved values.
+**Lengths since 2026-12-23: [chart-lengths.md](chart-lengths.md) wins over the rows below (Q214).**
 Per-hull descriptions, renders and the full axis mappings (with signs) follow in stage 2, in `docs/design-references.md`.
 
 **Sources** (as reached on 2026-11-20; the fan wiki is read through its API, the charts as images):

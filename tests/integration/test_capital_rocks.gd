@@ -1,5 +1,5 @@
 extends GutTest
-## Capital ships steer round rocks (Q148, §22.21): five raider strike carriers, on orders to run straight across a seeded belt
+## Capital ships steer round rocks (Q148, §22.22): five raider strike carriers, on orders to run straight across a seeded belt
 ## at their fleeing speed, reach its far side with no rock rammed. Their helms fly the detour their brains bend round each
 ## rock ahead (`capital_brain::rocks` in the native core), the same byte for byte with one thread and six and on the delayed
 ## step (§17.13).

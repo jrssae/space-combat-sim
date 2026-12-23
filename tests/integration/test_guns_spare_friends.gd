@@ -1,0 +1,137 @@
+extends GutTest
+## A capital's guns and beams hold a shot while a friendly craft is in the line (`friend_lane.rs`), through the real rows: a
+## fighter parked before a Hyperion's and an Omega's target, with friendly fire on and off; and two carriers fighting among
+## their wings, tick for tick the same with 1 and 6 threads and between the threaded step and the delayed one.
+
+const TICKS: int = 900
+const WALL_M: float = 30.0
+
+var _backup: Dictionary = {}
+
+
+func before_each() -> void:
+	for key: StringName in [&"perf_threads", &"sim_step", &"friendly_fire"]:
+		_backup[key] = Settings.get_value(key)
+
+
+func after_each() -> void:
+	for key: StringName in _backup:
+		Settings.set_value(key, _backup[key])
+
+
+func _capital(world: WorldFrame, type: StringName, faction: StringName, at: Vector3, basis: Basis) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(type, faction, "%s %s" % [faction, type], Vector3.ZERO)
+	assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % type)
+	world.spawn(cap, world.to_universe(at), basis)
+	cap.damageable.invulnerable = true
+	cap.hangar.auto = false
+	return cap
+
+
+# Shots an Omega fires in 10 s at a hostile one ahead of it, friendly fighters standing in a wall across every line between the
+# two; and its waits.
+func _behind_a_wall(friendly_fire: bool) -> Dictionary:
+	Settings.set_value(&"friendly_fire", friendly_fire)
+	Factions.reset()
+	SimClock.reset()
+	var made: SubViewport = SeededBattle.space(self)
+	var world := made.get_node("World") as WorldFrame
+	var resolver := HitResolver.new()
+	resolver.name = "HitResolver"
+	made.add_child(resolver)
+	var cap: CapitalShip = _capital(world, &"ea_omega", Factions.EARTH_ALLIANCE, Vector3.ZERO, Basis.IDENTITY)
+	cap.set_course(Vector3.FORWARD, Vector3.ZERO)
+	var foe: CapitalShip = _capital(world, &"ea_hyperion", Factions.RAIDERS, Vector3(0.0, 0.0, -3200.0), Basis.IDENTITY)
+	foe.set_course(Vector3.FORWARD, Vector3.ZERO)
+	CapitalGuns.of(world).hold(foe, true)
+	CapitalBeams.of(world).hold(foe, true)
+	var wall: Array[Ship] = []
+	var spared: Dictionary = {}
+	for x: int in range(-4, 5):
+		for y: int in range(-4, 5):
+			var c: Combatant = ShipAssembly.build(ShipCatalog.spec_for(&"starfury_ally"), world, world.get_node("Projectiles") as Node3D, {
+				ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE, ShipAssembly.OPT_DISPLAY_NAME: "W%d%d" % [x, y], ShipAssembly.OPT_LEAN: true})
+			world.spawn(c.ship, world.to_universe(Vector3(WALL_M * x, WALL_M * y, -1700.0)))
+			wall.append(c.ship)
+			spared[c.ship.get_instance_id()] = true
+	SimCore.attach(world)
+	var hits: Array[int] = [0]
+	resolver.hit_resolved.connect(func(info: HitInfo) -> void:
+		hits[0] += 1 if info.shooter_id == cap.get_instance_id() and spared.has(info.target_id) else 0)
+	for t: int in 600:
+		await get_tree().physics_frame
+	var out: Dictionary = {"shots": CapitalGuns.of(world).shots, "friends": hits[0], "waits": CapitalGuns.of(world).friend_waits(cap),
+			"beams": CapitalBeams.of(world).friend_waits(cap), "beam_hits": CapitalBeams.of(world).hits}
+	for ship: Ship in wall:
+		ship.queue_free()
+	for t: int in 300:
+		await get_tree().physics_frame
+	out["after"] = CapitalGuns.of(world).shots - int(out["shots"])
+	made.queue_free()
+	await get_tree().physics_frame
+	return out
+
+
+func test_no_shot_goes_through_a_wall_of_friends_until_it_is_gone() -> void:
+	var on: Dictionary = await _behind_a_wall(true)
+	gut.p("friendly fire on: %s" % on)
+	assert_eq(on["friends"], 0, "nobody of its own is hit")
+	assert_gt((on["waits"] as PackedInt64Array)[0], 0, "its guns held")
+	assert_gt((on["beams"] as PackedInt64Array)[0], 0, "and its beams")
+	assert_gt(int(on["after"]), 10, "they fire once the line is clear")
+
+
+func test_with_friendly_fire_off_nothing_waits() -> void:
+	var off: Dictionary = await _behind_a_wall(false)
+	gut.p("friendly fire off: %s" % off)
+	assert_gt(int(off["shots"]), 50, "they fire through the wall, and their bolts pass through a friend")
+	assert_eq(int(off["friends"]), 0)
+	assert_eq((off["waits"] as PackedInt64Array)[0] + (off["waits"] as PackedInt64Array)[3] + (off["beams"] as PackedInt64Array)[0], 0)
+
+
+func test_the_same_shots_are_held_with_one_thread_and_six_and_threaded_or_delayed() -> void:
+	var one: Dictionary = await _battle(1, &"threaded")
+	assert_gt(int(one["held"]), 0, "some were held")
+	for other: Array in [[6, &"threaded"], [6, &"delayed"]]:
+		var again: Dictionary = await _battle(other[0], other[1])
+		assert_eq(one["held"], again["held"])
+		var first: int = -1
+		for t: int in TICKS:
+			if one["guns"][t] != again["guns"][t]:
+				first = t
+				break
+		assert_eq(first, -1, "every mount alike each tick (first at %d)" % first)
+
+
+# Two carriers bow to bow across the seeded battle, each with a wing beside it.
+func _battle(threads: int, step: StringName) -> Dictionary:
+	Settings.set_value(&"perf_threads", threads)
+	Settings.set_value(&"sim_step", step)
+	Settings.set_value(&"friendly_fire", true)
+	var fight: Dictionary = await SeededBattle.start(self)
+	var world: WorldFrame = fight["world"]
+	var pool := ShipPool.new()
+	pool.name = "ShipPool"
+	pool.world = world
+	pool.projectiles = world.get_node("Projectiles") as Node3D
+	world.add_child(pool)
+	var centre: Vector3 = (fight["ships"][0] as Combatant).ship.global_position
+	var caps: Array[CapitalShip] = []
+	for p: Array in [[&"ea_nova", Factions.EARTH_ALLIANCE, 1.0], [&"ea_omega", Factions.RAIDERS, -1.0]]:
+		var cap: CapitalShip = _capital(world, p[0], p[1], centre + Vector3(0.0, 0.0, 1500.0 * float(p[2])), Basis.IDENTITY if float(p[2]) > 0.0 else Basis(Vector3.UP, PI))
+		cap.hangar.stock_from_loadout()
+		cap.hangar.prepare_pool()
+		caps.append(cap)
+	var guns: CapitalGuns = CapitalGuns.of(world)
+	var digests := PackedInt64Array()
+	for t: int in TICKS:
+		if t == 30:
+			for cap: CapitalShip in caps:
+				cap.hangar.wings.give(0, CarrierWing.Order.DEFEND)
+		await get_tree().physics_frame
+		digests.append(guns.digest())
+	var held: int = 0
+	for cap: CapitalShip in caps:
+		held += guns.friend_waits(cap)[0] + CapitalBeams.of(world).friend_waits(cap)[0]
+	await SeededBattle.finish(fight)
+	return {"guns": digests, "held": held}

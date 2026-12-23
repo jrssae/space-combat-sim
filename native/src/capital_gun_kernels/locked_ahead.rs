@@ -4,9 +4,11 @@
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{GunWorld, Mount, Owner, Shot, Tally, aim_point, is_capital, line_meets, own_hull_blocks, target_velocity};
+use super::{GunWorld, Mount, Owner, Shot, Tally, aim_point, friends::waits, is_capital, line_meets, own_hull_blocks, target_velocity};
 use crate::brain_maths::solve;
 use crate::crossing_kernels::{self as cross_k, Crossing};
+use crate::friend_lane::FriendLane;
+use crate::rows::Rows;
 use crate::turret_kernels::{self as tk, Gun};
 use crate::v3::{add, cross, dot, length, scale, sub, xform};
 
@@ -26,6 +28,14 @@ impl Mount {
     /// The line barrel `k` of a crossing mount fires down from a ship at `origin` turned `basis` (`crossing_kernels::line`).
     pub(crate) fn crossing_line(&self, c: &Crossing, basis: &Basis, origin: Vector3, crossing_m: Option<f64>, k: u32) -> (Vector3, Vector3) {
         cross_k::line(basis, origin, c.muzzle(self.tip(), k, self.spec.barrels), crossing_m)
+    }
+
+    // The bolt of barrel `k` on tick `tick` of a ship at row `r`, where it leaves and how fast (World): thrown off that line by
+    // the gun's spread, or straight down it for `tick` none.
+    pub(super) fn crossing_bolt(&self, c: &Crossing, rows: &Rows, r: usize, crossing_m: Option<f64>, k: u32, tick: Option<i64>) -> (Vector3, Vector3) {
+        let (start, way) = self.crossing_line(c, &rows.bases[r], rows.positions[r], crossing_m, k);
+        let thrown = tick.map_or(way, |t| tk::spread(way, self.spec.spread_rad, self.lane_of(k), t));
+        (start, add(rows.velocities[r], scale(thrown, self.spec.speed_mps as f32)))
     }
 }
 
@@ -89,6 +99,7 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
     now_s: f64,
     tick: i64,
     shots: &mut Vec<Shot>,
+    lane: &mut FriendLane,
     tally: &mut Tally,
 ) {
     if now_s + 1e-6 < m.ready_at {
@@ -117,6 +128,14 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
     if owner.holds_fire(m) {
         return;
     }
+    let bolt = |m: &Mount, k: u32, tick: Option<i64>| m.crossing_bolt(c, rows, r, Some(range_m), k, tick);
+    let barrels = 0..m.spec.barrels.max(1);
+    let lines = barrels.clone().flat_map(|k| [bolt(m, k, None), bolt(m, k, Some(tick))]);
+    if waits(m, lane, world, r, Some(j), f64::from(length(sub(rows.positions[j], pivot))), lines) {
+        m.hold_for_friend();
+        return;
+    }
+    m.wait.fired();
     let next = tk::next_ready(
         m.spec.cycle_s,
         m.spec.burst_shots,
@@ -127,16 +146,9 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
     );
     m.ready_at = now_s + (next - now_s) / m.rate;
     m.shots += 1;
-    for barrel in 0..m.spec.barrels.max(1) {
-        let lane = m.id.wrapping_mul(8).wrapping_add(i64::from(barrel));
-        let (start, way) = m.crossing_line(c, basis, origin, Some(range_m), barrel);
-        let thrown = tk::spread(way, m.spec.spread_rad, lane, tick);
-        shots.push(Shot {
-            mount: i as u32,
-            start,
-            velocity: add(rows.velocities[r], scale(thrown, m.spec.speed_mps as f32)),
-            target: m.target,
-        });
+    for barrel in barrels {
+        let (start, velocity) = bolt(m, barrel, Some(tick));
+        shots.push(Shot { mount: i as u32, start, velocity, target: m.target });
     }
 }
 

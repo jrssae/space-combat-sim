@@ -198,6 +198,11 @@ func standing(ship: CapitalShip) -> PackedInt64Array:
 	return _rows.standing(ship.get_instance_id()) if _rows != null else PackedInt64Array()
 
 
+## How long `ship`'s beams held for a friend in the line, as the first three of `CapitalGuns.friend_waits`.
+func friend_waits(ship: CapitalShip) -> PackedInt64Array:
+	return _rows.friend_waits(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0, 0])
+
+
 ## The capital ships with beams, in join order.
 func ships() -> Array[CapitalShip]:
 	return _ships
@@ -270,6 +275,7 @@ func _physics_process(delta: float) -> void:
 	if sim == null or not sim.ensure_synced():
 		return
 	_hostility.refresh(_rows, sim)
+	_rows.set_friendly_fire(bool(Settings.get_value(&"friendly_fire")))
 	var out: Array = _rows.step(delta)
 	step_us = float(_rows.last_us())
 	kernel_us = float(_rows.kernel_us())

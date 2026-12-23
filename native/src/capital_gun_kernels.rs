@@ -7,15 +7,16 @@
 // Engine-free (test_sim_core reads this file): rows in, plain numbers out, no statics.
 use godot::builtin::{Basis, Vector3};
 
-use crate::brain_maths::solve;
 use crate::capital_gun_arcs as arcs;
 use crate::crossing_kernels::{self as cross_k, Crossing};
+use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait};
 use crate::intercept_kernels::Battery;
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows, Surface};
 use crate::surface::{enters_from_outside, into_body};
 use crate::turret_kernels::{self as tk, Gun, LINE_LIFT_M};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
+use friends::{line_waits, waits};
 use launchers::launch;
 use locked_ahead::{fire_crossing, hidden, segment_distance};
 
@@ -174,6 +175,8 @@ pub struct Mount {
     pub arc: Option<arcs::Arc>,
     /// The bodies that move with that gun: what tilts, and a housing that only turns; 0 for none (a gun that is part of its hull).
     pub body: GunBodies,
+    /// The shots it held for a friend in its line (`friend_lane`).
+    pub wait: Wait,
 }
 
 impl Mount {
@@ -228,6 +231,7 @@ impl Mount {
             battery: Battery::row(spec.barrels as usize, barrel_m.max(0.0), spec.cycle_s),
             arc: None,
             body: NO_BODY,
+            wait: Wait::default(),
         }
     }
 
@@ -236,6 +240,18 @@ impl Mount {
         let half = half_rad.clamp(0.0, std::f64::consts::PI);
         self.pick_min_elevation = (std::f64::consts::FRAC_PI_2 - half).clamp(-std::f64::consts::FRAC_PI_2, self.min_elevation);
         self
+    }
+
+    // Barrel `barrel`'s own lane of the spread's hash, so two barrels never throw the same.
+    fn lane_of(&self, barrel: u32) -> i64 {
+        self.id.wrapping_mul(8).wrapping_add(i64::from(barrel))
+    }
+
+    // A friend is in its line: the shot waits, and it looks for another target on the next tick when that is news.
+    fn hold_for_friend(&mut self) {
+        if self.wait.hold() {
+            self.pick_wait = 0;
+        }
     }
 }
 
@@ -310,6 +326,13 @@ pub struct GunWorld<'a, F: Fn(i64) -> Option<usize>> {
     pub tier_targets: bool,
 }
 
+impl<F: Fn(i64) -> Option<usize>> GunWorld<'_, F> {
+    /// The same rows as the check for friends in the line reads them.
+    pub fn sides(&self) -> Sides<'_> {
+        Sides { rows: self.rows, hull_rows: self.hull_rows, hostile: self.hostile, factions: self.factions, rest: self.rest }
+    }
+}
+
 /// Buffers a pick reuses from tick to tick, so a pick allocates nothing.
 #[derive(Clone, Debug, Default)]
 pub struct Scratch {
@@ -317,6 +340,8 @@ pub struct Scratch {
     points: Vec<(f32, usize, Vector3)>,
     /// The targets the other spreading guns of the picking mount's ship hold (`note_taken`).
     taken: Vec<i64>,
+    /// The check for friends in the line, off until its shell turns it on for the tick (`FriendLane::begin`).
+    pub lane: FriendLane,
 }
 
 /// Before mount `i` picks: the targets held by the other spreading guns of its ship (its ship's mounts stand together in
@@ -387,7 +412,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let origin = world.rows.positions[r];
         let pivot = add(origin, xform(&basis, m.local_at));
         if let Some(t) = m.trigger {
-            piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
+            piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots, &mut scratch.lane);
             continue;
         }
         if m.target != 0 && !bears(m, owner, world, r, &basis, pivot, m.target, PICK_REACH) {
@@ -408,14 +433,15 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         if let Some(arc) = m.arc.as_mut() {
             arc.idle_s = 0.0;
         }
+        m.wait.tick();
         if m.spec.launcher {
             if !owner.holds_fire(m) {
                 launch(m, i, world, r, &basis, pivot, j, now_s, shots);
             }
         } else if let Some(c) = m.crossing {
-            fire_crossing(m, &c, i, owner, world, r, j, now_s, tick, shots, tally);
+            fire_crossing(m, &c, i, owner, world, r, j, now_s, tick, shots, &mut scratch.lane, tally);
         } else {
-            fire_gun(m, i, owner, world, r, &basis, pivot, j, now_s, dt, tick, shots, tally);
+            fire_gun(m, i, owner, world, r, &basis, pivot, j, now_s, dt, tick, shots, &mut scratch.lane, tally);
         }
     }
 }
@@ -449,6 +475,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     dt: f64,
     tick: i64,
     shots: &mut Vec<Shot>,
+    lane: &mut FriendLane,
     tally: &mut Tally,
 ) {
     let rows = world.rows;
@@ -502,6 +529,21 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     if owner.holds_fire(m) {
         return;
     }
+    // Barrel `barrel`'s bolt: thrown off its line by the spread of tick `thrown`, or straight down it.
+    let bolt = |m: &Mount, barrel: u32, thrown: Option<i64>| {
+        let direction = thrown.map_or(a.axis, |t| tk::spread(a.axis, m.spec.spread_rad, m.lane_of(barrel), t));
+        let (start, velocity) = tk::shot(pivot, a.axis, direction, m.barrel_m, ship_velocity, m.spec.speed_mps);
+        // A gun that turns: from its muzzle as its model, turned and tilted, holds it.
+        (if m.arc.is_some() { m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel) } else { start }, velocity)
+    };
+    let barrels = 0..m.spec.barrels.max(1);
+    // Neither the line it points along nor any bolt as it would be thrown may meet a friend.
+    let lines = barrels.clone().flat_map(|k| [bolt(m, k, None), bolt(m, k, Some(tick))]);
+    if waits(m, lane, world, r, Some(j), a.range_m, lines) {
+        m.hold_for_friend();
+        return;
+    }
+    m.wait.fired();
     let next = tk::next_ready(
         m.spec.cycle_s,
         m.spec.burst_shots,
@@ -512,21 +554,8 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     );
     m.ready_at = now_s + (next - now_s) / m.rate;
     m.shots += 1;
-    for barrel in 0..m.spec.barrels.max(1) {
-        // Each barrel its own lane of the hash, so two barrels never throw the same.
-        let lane = m.id.wrapping_mul(8).wrapping_add(i64::from(barrel));
-        let direction = tk::spread(a.axis, m.spec.spread_rad, lane, tick);
-        let (mut start, velocity) = tk::shot(
-            pivot,
-            a.axis,
-            direction,
-            m.barrel_m,
-            ship_velocity,
-            m.spec.speed_mps,
-        );
-        if m.arc.is_some() {
-            start = m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel); // as its model, turned and tilted, holds it
-        }
+    for barrel in barrels {
+        let (start, velocity) = bolt(m, barrel, Some(tick));
         shots.push(Shot {
             mount: i as u32,
             start,
@@ -747,6 +776,9 @@ fn in_cone(m: &Mount, basis: &Basis, rel: Vector3, d: f64) -> bool {
     libm::asin(along.clamp(-1.0, 1.0)) >= m.pick_min_elevation
 }
 
+// Ranks from here up are disabled hulls and hulks.
+const DISABLED_RANK: u8 = 4;
+
 // Where row `j` stands in mount `m`'s preference, 0 best: a live hull of its own class (anti-fighter guns fighters,
 // anti-capital guns capitals, dual guns either; any class under a fighter order), a live hull of the other class, then a
 // disabled hull or a hulk, engaged only when nothing live is in reach. A spreading gun ranks each one another such gun of its
@@ -761,7 +793,7 @@ fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 
     };
     let disabled = rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0;
     let shared = m.spread && taken.contains(&rows.body_ids[j]);
-    4 * u8::from(disabled) + 2 * u8::from(off_class && !any_class) + u8::from(shared)
+    DISABLED_RANK * u8::from(disabled) + 2 * u8::from(off_class && !any_class) + u8::from(shared)
 }
 
 // Mount `m`'s pick on its staggered beat, and the point on the target to aim at: its brain's order (an anti-capital or dual
@@ -782,7 +814,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     scratch: &mut Scratch,
     tally: &mut Tally,
 ) -> Option<(i64, Vector3)> {
-    let Scratch { ranked, points, taken } = scratch;
+    let Scratch { ranked, points, taken, lane } = scratch;
     let rows = world.rows;
     let from = line_from(m, pivot, normalized(xform(basis, m.axis)));
     m.pick_wait = PICK_EVERY - 1;
@@ -798,6 +830,10 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
                 && visible_point(m, world, owner, basis, from, j, points).is_some()
         })
     };
+    // A gun that held a shot for a friend passes over the targets with a friend in the line for a while.
+    let wary = m.wait.wary > 0 && lane.on() && !m.spec.launcher && !m.fixed && m.crossing.is_none();
+    let mut shy = |j: usize, at: Vector3| wary && line_waits(m, lane, world, r, from, j, at);
+    let mut passed = false;
     let on_target = owner.fire.on_target;
     let heavy = m.spec.role != ROLE_AF && (!m.spread || on_target || owner.ordered);
     if owner.order != 0 && (heavy || fighter_order || (on_target && !fighter_about())) {
@@ -808,18 +844,27 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
             (m.spec.launcher || !hidden(m, world, owner, basis, from, aim_point(rows, j, at))).then_some(at)
         });
         if m.target == owner.order {
-            return ordered.filter(|&at| at != m.aim_local).map(|at| (owner.order, at));
-        }
-        if bears(m, owner, world, r, basis, pivot, owner.order, 1.0)
+            if !(world.row_of)(owner.order).is_some_and(|j| shy(j, m.aim_local)) {
+                return ordered.filter(|&at| at != m.aim_local).map(|at| (owner.order, at));
+            }
+        } else if bears(m, owner, world, r, basis, pivot, owner.order, 1.0)
             && let Some(aim) = ordered.or_else(|| {
                 (world.row_of)(owner.order).and_then(|j| visible_point(m, world, owner, basis, from, j, points))
             })
         {
-            return Some((owner.order, aim));
+            passed = (world.row_of)(owner.order).is_some_and(|j| shy(j, aim));
+            if !passed {
+                return Some((owner.order, aim));
+            }
         }
     }
     // Only a better rank than the held target's is worth a look.
     let bar = match (m.target != 0).then(|| (world.row_of)(m.target)).flatten() {
+        // With a friend in its line, any other live hostile is better.
+        Some(j) if shy(j, m.aim_local) => {
+            passed = true;
+            rank_of(j).max(DISABLED_RANK)
+        }
         Some(j) => rank_of(j),
         None if m.target != 0 => return None,
         None => u8::MAX,
@@ -843,11 +888,21 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
     }
     // Equal keys keep the hull rows' order, so a pick never depends on the sort.
     ranked.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)).then(a.3.cmp(&b.3)));
+    let mut spare = None;
     for &(_, _, _, _, j) in ranked.iter() {
         if let Some(aim) = visible_point(m, world, owner, basis, from, j, points) {
-            return Some((rows.body_ids[j], aim));
+            if !shy(j, aim) {
+                return Some((rows.body_ids[j], aim));
+            }
+            passed = true;
+            spare = spare.or(Some((rows.body_ids[j], aim)));
+            continue;
         }
         tally.hidden += 1;
+    }
+    if passed {
+        m.wait.wary = WARY_TICKS; // it does not turn back while the friend is there
+        return spare.filter(|_| m.target == 0); // a gun with no target lies on the best and waits
     }
     // Only hulls its own hull hides: they take a while to come round.
     if m.target == 0 && !ranked.is_empty() {
@@ -926,6 +981,7 @@ fn unit_or(v: Vector3, fallback: Vector3) -> Vector3 {
     }
 }
 
+mod friends;
 mod launchers;
 mod locked_ahead;
 mod piloted;

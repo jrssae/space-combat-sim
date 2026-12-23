@@ -7,6 +7,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::crossing_kernels::{self as cross_k, Crossing};
+use crate::friend_lane::{FriendLane, Sides, Wait};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{into_body, sweep};
@@ -37,6 +38,8 @@ pub const PICK_EVERY: u32 = 15;
 /// A phase ends when this little is left, so a timer counted down in ticks ends on the tick it should (not one later for a
 /// rounding error).
 const TIMER_EPS: f64 = 1e-9;
+/// A beam's flight to the check for friends in the line: none to speak of, so nobody moves meanwhile.
+const BEAM_FLIGHT_S: f64 = 1e-6;
 
 /// One weapon's numbers, from its `WeaponSpec` (the hull's `damage_scale` already in `damage` and `dps`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -84,6 +87,12 @@ pub struct Beam {
     pub aim: Vector3,
     /// Ticks until it looks for a target again.
     pub pick_wait: u32,
+    /// What a sustained beam that went off for a friend in its line has left of its time on, s; 0: it has not begun.
+    pub left_s: f64,
+    /// The body it turned from because a friend was in that line, to come back to once it is clear; 0 none.
+    pub passed: i64,
+    /// The shots it held for a friend in its line (`friend_lane`).
+    pub wait: Wait,
 }
 
 impl Beam {
@@ -110,7 +119,17 @@ impl Beam {
             target: 0,
             aim: fwd,
             pick_wait: 0,
+            left_s: 0.0,
+            passed: 0,
+            wait: Wait::default(),
         }
+    }
+
+    // Its time on is over, all of it used or given up: it recharges.
+    fn cool(&mut self) {
+        self.phase = COOLING;
+        self.timer = (self.spec.cycle_s - self.spec.on_s).max(0.0);
+        self.left_s = 0.0;
     }
 }
 
@@ -158,14 +177,24 @@ pub struct BeamWorld<'a, F: Fn(i64) -> Option<usize>> {
     pub row_of: F,
 }
 
+impl<F: Fn(i64) -> Option<usize>> BeamWorld<'_, F> {
+    // The same rows as the check for friends in the line reads them. A beam takes no time, so nobody moves while it flies.
+    fn sides(&self) -> Sides<'_> {
+        Sides { rows: self.rows, hull_rows: self.hull_rows, hostile: self.hostile, factions: self.factions, rest: Vector3::ZERO }
+    }
+}
+
 /// One tick of every emitter, in order: phases on by `dt`, targets kept or picked, beams turned and fired. Appends the
-/// hits and the lines to draw.
+/// hits and the lines to draw. A beam does not light, and one that is on goes off, while a friendly craft is in its line (`lane`):
+/// one charged waits, one that went off keeps the rest of its time on.
+#[allow(clippy::too_many_arguments)]
 pub fn step<F: Fn(i64) -> Option<usize>>(
     beams: &mut [Beam],
     owners: &[Owner],
     owner_of: &[u32],
     world: &BeamWorld<'_, F>,
     dt: f64,
+    lane: &mut FriendLane,
     hits: &mut Vec<BeamHit>,
     draws: &mut Vec<BeamDraw>,
 ) {
@@ -181,6 +210,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             if b.phase == FIRING || b.phase == CHARGING {
                 b.phase = COOLING;
                 b.timer = b.spec.cycle_s;
+                b.left_s = 0.0;
             }
             continue;
         }
@@ -195,12 +225,17 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         } else if b.target != 0 && !bears(b, owner, world, r, &basis, from, b.target) {
             b.target = 0;
         }
+        if b.target != 0 {
+            b.wait.tick();
+        }
         let ceased = owner.fire.cease && b.trigger.is_none();
-        if ceased && b.phase == FIRING {
-            b.phase = COOLING; // off at once, and it recharges as at the end of its time on
-            b.timer = (b.spec.cycle_s - b.spec.on_s).max(0.0);
+        if ceased && (b.phase == FIRING || b.left_s > 0.0) {
+            b.cool(); // off at once, and it recharges as at the end of its time on
         } else if ceased && b.phase == CHARGING {
             b.phase = READY;
+        }
+        if b.phase == READY && b.passed != 0 {
+            come_back(b, lane, owner, world, r, &basis, from);
         }
         if b.trigger.is_some() {
             // its pilot picks
@@ -208,6 +243,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             && b.phase == READY
             && b.target != owner.order
             && owner.order != 0
+            && b.passed != owner.order
             && bears(b, owner, world, r, &basis, from, owner.order)
         {
             b.target = owner.order; // the one its pilot selected, before each shot
@@ -247,13 +283,21 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             }
             READY => {
                 if b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b), |t| t.held) {
+                    if friend_in_line(b, lane, world, r, &basis, from) {
+                        hold(b, lane, owner, world, r, &basis, from);
+                        continue;
+                    }
                     b.phase = CHARGING;
                     b.timer = b.spec.charge_s;
                 }
             }
             CHARGING => {
                 if b.trigger.map_or(b.target == 0, |t| !t.held) {
-                    b.phase = READY;
+                    if b.left_s > 0.0 {
+                        b.cool();
+                    } else {
+                        b.phase = READY;
+                    }
                 } else {
                     b.timer -= dt;
                     draws.push(BeamDraw {
@@ -266,9 +310,15 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                     // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
                     let on_line = b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b);
                     if b.timer <= TIMER_EPS && on_line {
+                        if friend_in_line(b, lane, world, r, &basis, from) {
+                            hold(b, lane, owner, world, r, &basis, from);
+                            continue;
+                        }
+                        b.wait.fired();
                         if b.spec.kind == SUSTAINED {
                             b.phase = FIRING;
-                            b.timer = b.spec.on_s;
+                            b.timer = if b.left_s > 0.0 { b.left_s } else { b.spec.on_s };
+                            b.left_s = 0.0;
                         } else {
                             fire(b, i, owner, world, &basis, from, b.spec.damage, hits, draws);
                             b.phase = COOLING;
@@ -278,6 +328,13 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             FIRING => {
+                if friend_in_line(b, lane, world, r, &basis, from) {
+                    b.phase = CHARGING; // charged still: it is on again as soon as the line is clear
+                    b.left_s = b.timer;
+                    b.timer = 0.0;
+                    b.wait.hold();
+                    continue;
+                }
                 fire(
                     b,
                     i,
@@ -291,12 +348,71 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 );
                 b.timer -= dt;
                 if b.timer <= TIMER_EPS {
-                    b.phase = COOLING;
-                    b.timer = (b.spec.cycle_s - b.spec.on_s).max(0.0);
+                    b.cool();
                 }
             }
             _ => b.phase = READY,
         }
+    }
+}
+
+// Whether a friendly craft is in emitter `b`'s line, short of where it stops.
+fn friend_in_line<F: Fn(i64) -> Option<usize>>(b: &Beam, lane: &mut FriendLane, world: &BeamWorld<'_, F>, r: usize, basis: &Basis, from: Vector3) -> bool {
+    let target = (b.target != 0).then(|| (world.row_of)(b.target)).flatten();
+    lane.on() && meets_friend(b, lane, world, r, from, normalized(xform(basis, b.aim)), target)
+}
+
+// The same for the line from `from` along unit `dir` (World): it stops at row `target` when it meets that, else at full range.
+fn meets_friend<F: Fn(i64) -> Option<usize>>(
+    b: &Beam,
+    lane: &mut FriendLane,
+    world: &BeamWorld<'_, F>,
+    r: usize,
+    from: Vector3,
+    dir: Vector3,
+    target: Option<usize>,
+) -> bool {
+    let (rows, sides) = (world.rows, world.sides());
+    let mut within = |range_m: f64| lane.meets(&sides, rows.faction_ix[r], target, from, scale(dir, (range_m / BEAM_FLIGHT_S) as f32), BEAM_FLIGHT_S, 0.0);
+    let stop = |j: usize| first_hull(rows, &[j as u32], &[], from, dir, b.spec.range_m).map(|(_, t, _)| t);
+    within(b.spec.range_m) && target.and_then(stop).is_none_or(&mut within)
+}
+
+// Emitter `b` holds for a friend in its line: one that turns takes the best target it holds with a clear line, on its pick beat,
+// and otherwise keeps its own and waits.
+fn hold<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner: &Owner, world: &BeamWorld<'_, F>, r: usize, basis: &Basis, from: Vector3) {
+    if b.wait.hold() {
+        b.pick_wait = 0;
+    }
+    if b.trigger.is_some() || b.crossing.is_some() || b.left_s > 0.0 {
+        return;
+    }
+    if b.pick_wait > 0 {
+        b.pick_wait -= 1;
+        return;
+    }
+    b.pick_wait = PICK_EVERY - 1;
+    let rows = world.rows;
+    let clear = |j: usize| {
+        let dir = unit_or_zero(sub(rows.positions[j], from));
+        rows.flags[j] & FLAG_DISABLED == 0 && !meets_friend(b, lane, world, r, from, dir, Some(j))
+    };
+    let found = nearest(b, owner, world, r, basis, from, clear);
+    if found != 0 {
+        if b.passed == 0 {
+            b.passed = b.target;
+        }
+        b.target = found;
+        b.phase = READY; // it charges again once it lies on that one
+    }
+}
+
+// Emitter `b` turns back to the target it passed over once no friend is in that line; it forgets one it can no longer hold.
+fn come_back<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner: &Owner, world: &BeamWorld<'_, F>, r: usize, basis: &Basis, from: Vector3) {
+    match (world.row_of)(b.passed).filter(|&j| takes(b, owner, world, r, basis, from, j)) {
+        Some(j) if lane.on() && meets_friend(b, lane, world, r, from, unit_or_zero(sub(world.rows.positions[j], from)), Some(j)) => {}
+        Some(_) => b.target = std::mem::take(&mut b.passed),
+        None => b.passed = 0,
     }
 }
 
@@ -513,8 +629,20 @@ fn choose<F: Fn(i64) -> Option<usize>>(
         return 0;
     }
     b.pick_wait = PICK_EVERY - 1;
+    nearest(b, owner, world, r, basis, from, |_| true)
+}
+
+// The body emitter `b` holds best of those `clear` accepts: a disabled hull last, then capitals before ships, nearest first. 0: none.
+fn nearest<F: Fn(i64) -> Option<usize>>(
+    b: &Beam,
+    owner: &Owner,
+    world: &BeamWorld<'_, F>,
+    r: usize,
+    basis: &Basis,
+    from: Vector3,
+    mut clear: impl FnMut(usize) -> bool,
+) -> i64 {
     let rows = world.rows;
-    // A disabled hull last (M10-T14 review), then capitals before ships, nearest first.
     let mut best: Option<((bool, bool), f32, usize)> = None;
     for &h in world.hull_rows {
         let j = h as usize;
@@ -523,7 +651,7 @@ fn choose<F: Fn(i64) -> Option<usize>>(
         }
         let small = (rows.flags[j] & FLAG_DISABLED != 0, rows.kinds[j] != KIND_CAPITAL);
         let d = dist_sq(rows.positions[j], from);
-        if best.is_none_or(|(bs, bd, _)| (small, d) < (bs, bd)) {
+        if best.is_none_or(|(bs, bd, _)| (small, d) < (bs, bd)) && clear(j) {
             best = Some((small, d, j));
         }
     }
