@@ -12,6 +12,7 @@ use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWor
 use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
+use crate::on_trigger::OnTrigger;
 use crate::sim_core::ScsSimCore;
 
 /// Numbers a weapon packs into for `add_beam`: kind, damage, dps, on_s, cycle_s, charge_s, range_m, turn_deg_s.
@@ -176,6 +177,22 @@ impl ScsBeamRows {
     fn set_beam_crossing(&mut self, index: i64, nearest_m: f64) {
         if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
             b.crossing = Some(Crossing { nearest_m: nearest_m.max(0.0), apart: Vector3::ZERO });
+        }
+    }
+
+    /// Emitter `index` fires only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
+    #[func]
+    fn set_beam_trigger(&mut self, index: i64, mode: i64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.trigger = OnTrigger::in_mode(mode);
+        }
+    }
+
+    /// Ship `body`'s pilot holds the trigger in weapon mode `mode` (0: lets go) with body `target` selected (0: none).
+    #[func]
+    fn pull_trigger(&mut self, body: i64, mode: i64, target: i64) {
+        for t in self.beams.iter_mut().filter(|b| b.owner == body).filter_map(|b| b.trigger.as_mut()) {
+            t.pull(mode, target);
         }
     }
 

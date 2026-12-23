@@ -65,7 +65,8 @@ func snapshot() -> Dictionary:
 			s["target_name"] = ""
 	s["camera_mode"] = String(CameraRig.mode_name(camera_rig.mode))
 	if services.cannon != null:
-		s["weapon_mode"] = String(PulseCannonGate.mode_name(services.cannon.gate.mode))
+		s["weapon_mode"] = String(PulseCannonGate.mode_name(services.cannon.gate.mode)) if not ship is FlownCapital \
+				else (ship as FlownCapital).weapons.mode_name()
 	s["timescale"] = Engine.time_scale
 	s["renderer"] = String(RenderStatus.renderer())
 	s["fps"] = Engine.get_frames_per_second()
@@ -89,7 +90,22 @@ func reference_point() -> UniversePos:
 func player_armed() -> bool:
 	var combatant: Combatant = _services.combatant
 	var ship: Ship = _services.ship
+	if ship is FlownCapital:
+		return not (ship as FlownCapital).weapons.modes.is_empty()
 	return combatant != null and ship != null and (not ship.get_muzzles().is_empty() or not combatant.turrets.is_empty())
+
+
+# A flown capital's weapon mode in place of a fighter's cannon: its name, how ready it is, and where its lead is worked out from
+# (no lead for a beam, a guided round or a mine).
+func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
+	var ready: float = weapons.readiness()
+	var weapon: WeaponSpec = weapons.lead_spec()
+	input.fire_mode = weapons.mode_name()
+	input.charge_fraction = ready
+	input.guns_ready = ready >= 1.0
+	input.muzzle_position = weapons.muzzle_center()
+	input.weapon_speed_mps = weapon.aim_speed_mps() if weapon != null else 0.0
+	input.weapon_lifetime_s = weapon.aim_lifetime_s() if weapon != null else 0.0
 
 
 ## A cinematic hides the HUD and brings the letterbox in; the comms panel keeps its subtitles.
@@ -186,6 +202,8 @@ func build_hud_input() -> HudInput:
 	input.charge_fraction = cannon.charge_fraction()
 	input.armed = player_armed()
 	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
+	if ship is FlownCapital:
+		_feed_flown_weapons(input, (ship as FlownCapital).weapons)
 	input.target = ship.targeting.selected_readout()
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
 	_feed_wires(input, ship)

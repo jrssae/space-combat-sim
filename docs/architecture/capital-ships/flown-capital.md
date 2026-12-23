@@ -9,6 +9,8 @@ Free flight offers every finished capital (`FreeFlightShips.SHIPS`); the capital
 ```
 src/capital/flown_capital.gd      FlownCapital, a Ship with no hull of its own that rides a real CapitalShip
 src/capital/capital_flight.gd     flies a piloted capital on its pilot's command in place of its helm's
+src/capital/flown_weapons.gd      FlownWeapons: which mount fires in which mode of the trigger
+native/src/on_trigger.rs          a mount's place on the trigger, for the guns, the beams and the mine layers
 src/game/game_services.gd         build_player builds the seat for a capital's type
 ```
 
@@ -25,6 +27,15 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **Weak retros.** A hull with no real retros has a tenth of its mains' push as maneuvering thrust (`pod_retro_thrust`). Below
   `CapitalPropulsion.RETRO_BRAKE_SHARE` it is *weak*: an AI's helm turns round to brake just when it did without,
   and the retros push only while it does (`weak_retros` in `native/src/capital_helm.rs`). The pilot has them at any time.
+- **Weapons.** `FlownWeapons` (`src/capital/flown_weapons.gd`) sorts the hull's mounts into modes of one trigger, and the weapon
+  button cycles the modes the hull has: **guns** that cannot swing past `LOCKED_SWING_DEG`, **beams** whose emitter faces the bow,
+  **missiles** and torpedoes, **mines**. Every other mount picks its targets and fires by itself. When the ship joins, each trigger
+  mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
+  them the trigger and the selected target every tick (`pull_trigger`). `native/src/on_trigger.rs` is the shared state, with the
+  guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before. Shots locked ahead cross at the
+  selected target's range (`crossing_kernels`), or fly parallel with none or with one astern. A launcher needs a selected enemy in
+  its arc and range; a mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
+  `flown_weapons`.
 - **Where it starts.** Off Babylon 5's docking sphere, nose on the bay, as every hull too big for the bay (Q122), farther out by its
   own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in
   something solid (`FlownCapital.has_room`): then it starts there too.
@@ -33,5 +44,5 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **Loss.** Its damage is the capital's (`Combatant.damageable`). Disabled, it blows up at once: nobody is left to fly a hulk.
   `CapitalShip` draws its own break-up; the respawn brings the same hull back whole.
 - **Not offered:** fighters (the hangar and cradles are empty), docking, a jump through a gate or a jump point.
-- **Tests.** `test_flown_capital`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.

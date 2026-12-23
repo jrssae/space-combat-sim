@@ -383,6 +383,8 @@ these requirements (Q123):
 - **Camera:** the chase camera pulls out to the hull's size and stays clear of it; the HUD and the YOU panel show this hull.
 - **Flight:** every thruster axis answers on the hull's own spec; its slow turn is the intended feel.
 - **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
+- **Weapons:** what is locked ahead fires on the trigger, a mode at a time (guns, beams, missiles, mines); what turns by itself fires
+  on its own (Q195). Add the hull to the tables of `test_flown_weapons`.
 - **Fighter wings:** not offered yet (Q195).
 - **Respawn and swap:** it comes back as this hull; `Change ship` swaps it in place and back.
 - `changeship <type>` and `state ship_choice` do the same from the console for a capture.

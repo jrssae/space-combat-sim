@@ -13,6 +13,7 @@ extends Ship
 ##   `reset_to`, and through a velocity written to it, as anything that places the player's ship does.
 ## - **Damage** is the capital's: the `Combatant` holds the capital's own hull and marker. Disabled, it blows up at once rather
 ##   than leave its pilot in a drifting hulk; `reset_to` brings it back whole.
+## - **Weapons:** `FlownWeapons`: what is locked ahead fires on the trigger, a mode at a time; the rest fires on its own.
 ## - Third person only: there is no cockpit (`has_cockpit`).
 
 const SCENE: String = "res://src/capital/flown_capital.tscn"
@@ -22,6 +23,7 @@ const SEAT_PRIORITY: int = -200
 const LOOK_AHEAD_PER_OFFSET: float = 40.0 / 9.0
 
 var capital: CapitalShip = null
+var weapons: FlownWeapons = null
 
 var _put_velocity: Vector3 = Vector3.ZERO
 var _put_spin: Vector3 = Vector3.ZERO
@@ -40,6 +42,7 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 		return null
 	var seat := (load(SCENE) as PackedScene).instantiate() as FlownCapital
 	seat.capital = cap
+	seat.weapons = FlownWeapons.new(cap)
 	seat.console_owner = true
 	seat.spec = cap.spec
 	seat.world = p_world
@@ -109,6 +112,7 @@ func _ready() -> void:
 	targeting.setup(capital, console_owner)
 	if console_owner:
 		ShipConsole.register(self)
+		_register_weapons()
 
 
 func _notification(what: int) -> void:
@@ -123,6 +127,15 @@ func _exit_tree() -> void:
 	if is_instance_valid(capital) and capital.is_inside_tree():
 		capital.stow()  # out of play now: a ship that takes its place this tick meets no hull
 		capital.queue_free()
+
+
+func _register_weapons() -> void:
+	DebugConsole.registry.register_provider(&"flown_weapons", ConsoleVars.new({
+		&"mode": {"get": weapons.mode_name, "doc": "The weapon mode the trigger fires now (empty: the hull has none)"},
+		&"modes": {"get": func() -> String: return ", ".join(weapons.mode_names()), "doc": "The modes the weapon button cycles on this hull"},
+		&"trigger": {"get": func() -> bool: return weapons.held, "doc": "The trigger is held"},
+		&"ready": {"get": weapons.readiness, "doc": "How ready the mode's weapons are, 0 to 1"},
+	}), self)
 
 
 # The seat's numbers from the capital: no meshes, muzzles or flight model of its own.
@@ -141,6 +154,9 @@ func _physics_process(_delta: float) -> void:
 	_copy_pose()
 	if _take_combat_edges():
 		targeting.apply(_combat)
+		if _combat.weapon_next:
+			weapons.cycle()
+	weapons.pull(_combat.fire, _selected_body())
 
 
 ## A velocity rebase: the seat's copy loses `dv` as the capital does, so it is not taken for a velocity someone wrote.
@@ -241,6 +257,26 @@ func flight_command_now(delta: float) -> FlightCommand:
 ## Whether the pilot's assist flies this tick, and what the speed is read against: `[assist, own reference, velocity, accel]`.
 func flight_frame() -> Array:
 	return [_assist_on, _rest_set, _rest_velocity, _rest_accel]
+
+
+# The body the pilot has selected, null for none.
+func _selected_body() -> Node3D:
+	var id: int = targeting.selected_id()
+	var marker: Targetable = instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
+	return marker.get_parent() as Node3D if marker != null else null
+
+
+# Where the auto-track turns the bow: the lead of the mode chosen, or the target itself for a weapon that needs none.
+func _lead_offset() -> Vector3:
+	var readout: TargetReadout = targeting.selected_readout()
+	if readout == null:
+		return Vector3.ZERO
+	var weapon: WeaponSpec = weapons.lead_spec()
+	if weapon == null:
+		return readout.aim_position() - global_position
+	var lead: Dictionary = InterceptMath.solve(weapons.muzzle_center(), linear_velocity, readout.aim_position(), readout.velocity,
+			weapon.aim_speed_mps(), weapon.aim_lifetime_s())
+	return (lead["lead_point"] as Vector3) - global_position
 
 
 func set_assist(on: bool) -> void:

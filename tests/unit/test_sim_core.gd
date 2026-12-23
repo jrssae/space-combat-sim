@@ -105,7 +105,7 @@ const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;",
 const BEAM_KERNEL_FILE: String = "res://native/src/beam_kernels.rs"
 const BEAM_KERNEL_USER: String = "res://native/src/beam_rows.rs"
 const BEAM_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
-		"use crate::crossing_kernels::", "use crate::v3::"]
+		"use crate::crossing_kernels::", "use crate::on_trigger::", "use crate::v3::"]
 ## The line of a gun or beam locked ahead: where the two sides' shots cross. Its users are the gun and the beam kernels.
 const CROSSING_KERNEL_FILE: String = "res://native/src/crossing_kernels.rs"
 const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]
@@ -115,11 +115,16 @@ const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis,
 const CAPITAL_GUN_KERNEL_FILE: String = "res://native/src/capital_gun_kernels.rs"
 const CAPITAL_GUN_KERNEL_USER: String = "res://native/src/capital_gun_rows.rs"
 const CAPITAL_GUN_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
-		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::intercept_kernels::", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use locked_ahead::"]
+		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use locked_ahead::"]
 ## Their part for the guns locked ahead whose shots cross at the target's range.
 const LOCKED_AHEAD_FILE: String = "res://native/src/capital_gun_kernels/locked_ahead.rs"
 const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
 		"use crate::crossing_kernels::", "use crate::turret_kernels::", "use crate::v3::", "use super::{"]
+## Their part for the mounts on a pilot's trigger, and what those share with the beams and the mine layers.
+const PILOTED_FILE: String = "res://native/src/capital_gun_kernels/piloted.rs"
+const PILOTED_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::on_trigger::",
+		"use crate::turret_kernels as tk;", "use crate::v3::", "use super::{"]
+const ON_TRIGGER_FILE: String = "res://native/src/on_trigger.rs"
 ## The guns that turn through an arc: held to the kernels' rules; it imports the mount and the turret kernels' frame only.
 const CAPITAL_GUN_ARCS_FILE: String = "res://native/src/capital_gun_arcs.rs"
 const CAPITAL_GUN_ARCS_USE_ALLOWED: Array[String] = ["use std::f64::consts::", "use godot::builtin::Vector3;", "use crate::capital_gun_kernels::Mount;",
@@ -145,7 +150,7 @@ const DAMAGE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;"
 const MINE_KERNEL_FILES: Array[String] = ["res://native/src/mine_kernels.rs", "res://native/src/mine_layers.rs"]
 const MINE_KERNEL_USER: String = "res://native/src/mine_rows.rs"
 const MINE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::",
-		"use crate::mine_kernels::",
+		"use crate::mine_kernels::", "use crate::on_trigger::",
 		"use crate::rows::", "use crate::surface::", "use crate::v3::"]
 ## The capital ships' helm and brain (M10-T16): the helm's command, the brain's states, targets and attitude, held to the
 ## kernels' rules; they import the row tables, the surfaces' and the brains' maths and each other only. The shell
@@ -244,6 +249,8 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	assert_true(FileAccess.get_file_as_string(MINE_KERNEL_USER).contains("use crate::mine_kernels::"), "the shell reads the mine kernel")
 	violations.append_array(_engine_free_violations(CAPITAL_GUN_KERNEL_FILE, KERNEL_FORBIDDEN, CAPITAL_GUN_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(LOCKED_AHEAD_FILE, KERNEL_FORBIDDEN, LOCKED_AHEAD_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(PILOTED_FILE, KERNEL_FORBIDDEN, PILOTED_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(ON_TRIGGER_FILE, KERNEL_FORBIDDEN, [] as Array[String]))
 	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_gun_kernels"),
 			"the shell reads the capital gun kernel")
 	assert_false(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_FILE).contains("static mut"), "no shared state in the capital gun kernel")

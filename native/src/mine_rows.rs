@@ -12,6 +12,7 @@ use godot::prelude::*;
 use crate::grid_kernels::KIND_MISSILE;
 use crate::mine_kernels::{self as mk, KINDS, Mines, SPEC_LEN, Spec, StepOut, World};
 use crate::mine_layers::{self as ml, Lay, Layer};
+use crate::on_trigger::OnTrigger;
 use crate::rows::LOOK_NONE;
 use crate::sim_core::ScsSimCore;
 
@@ -408,6 +409,7 @@ impl ScsMineRows {
             drop_mps: s[6],
             clearance_m: s[7].max(0.0),
             blast_scale: 1.0,
+            trigger: None,
             next_at: 0.0,
             search_at: 0.0,
         });
@@ -428,6 +430,28 @@ impl ScsMineRows {
         if let Some(l) = usize::try_from(index).ok().and_then(|i| self.layers.get_mut(i)) {
             l.blast_scale = if scale.is_finite() { scale.max(0.0) } else { 1.0 };
         }
+    }
+
+    /// Layer `index` lays only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
+    #[func]
+    fn set_layer_trigger(&mut self, index: i64, mode: i64) {
+        if let Some(l) = usize::try_from(index).ok().and_then(|i| self.layers.get_mut(i)) {
+            l.trigger = OnTrigger::in_mode(mode);
+        }
+    }
+
+    /// Ship `owner`'s pilot holds the trigger in weapon mode `mode` (0: lets go).
+    #[func]
+    fn pull_trigger(&mut self, owner: i64, mode: i64) {
+        for t in self.layers.iter_mut().filter(|l| l.owner == owner).filter_map(|l| l.trigger.as_mut()) {
+            t.pull(mode, 0);
+        }
+    }
+
+    /// When layer `index` may lay again, sim seconds.
+    #[func]
+    fn layer_ready_at(&self, index: i64) -> f64 {
+        usize::try_from(index).ok().and_then(|i| self.layers.get(i)).map_or(0.0, |l| l.next_at)
     }
 
     /// Ship `owner` is gone: its layers stop for good (their indices stay).

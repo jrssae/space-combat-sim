@@ -482,3 +482,48 @@ fn a_locked_beam_stays_at_the_nearest_crossing_for_a_nearer_target() {
     assert!(run.steps(120).0.is_empty(), "the lines pass either side of it");
     assert_eq!(run.beams[0].aim, cross_k::direction(run.beams[0].local_at, Some(500.0)));
 }
+
+#[test]
+fn beams_on_the_trigger_fire_while_it_is_held_and_parallel_with_no_target() {
+    let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
+    let pull = |run: &mut Run, held: bool, target: i64| {
+        for b in &mut run.beams {
+            b.trigger = Some(OnTrigger { mode: 2, held, target });
+        }
+    };
+    pull(&mut run, false, 2);
+    assert!(run.steps(120).1.is_empty(), "an enemy on the line is the pilot's business");
+    pull(&mut run, true, 2);
+    assert_eq!(run.steps(120).0.len(), 2, "both cross on the selected target");
+    let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
+    pull(&mut run, true, 0);
+    let (hits, draws) = run.steps(120);
+    assert!(hits.is_empty(), "the lines pass either side");
+    assert_eq!(draws.iter().filter(|d| d.phase == COOLING).count(), 2, "but they fire");
+    assert!(run.beams.iter().all(|b| b.aim == v(0.0, 0.0, -1.0)));
+}
+
+#[test]
+fn letting_go_while_a_beam_charges_stops_it() {
+    let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
+    for b in &mut run.beams {
+        b.trigger = Some(OnTrigger { mode: 2, held: true, target: 0 });
+    }
+    run.steps(1);
+    assert_eq!(run.beams[0].phase, CHARGING);
+    for b in &mut run.beams {
+        b.trigger = Some(OnTrigger { mode: 2, held: false, target: 0 });
+    }
+    run.steps(1);
+    assert_eq!(run.beams[0].phase, READY);
+}
+
+#[test]
+fn a_beam_on_the_trigger_with_an_arc_turns_on_the_selected_target_inside_it_only() {
+    for (at, turns) in [(v(1000.0, 0.0, -3000.0), true), (v(3000.0, 0.0, -1000.0), false)] {
+        let mut run = Run::new(rows_of(&[SHOOTER, (2, at, 50.0, 0, 1, LIVE)], None), pulsed());
+        run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2 });
+        run.steps(300);
+        assert_eq!(run.beams[0].aim != v(0.0, 0.0, -1.0), turns, "{at:?}");
+    }
+}

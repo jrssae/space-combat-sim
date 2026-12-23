@@ -82,6 +82,23 @@ func refresh(ship: CapitalShip) -> void:
 		_field.rows.set_layer_works(int(layer["index"]), alive and ship.mount_works(str(layer["name"])))
 
 
+## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go).
+func pull_trigger(ship: CapitalShip, mode: int) -> void:
+	if _layers.has(ship) and _field != null and is_instance_valid(_field) and _field.rows != null:
+		_field.rows.pull_trigger(ship.get_instance_id(), mode)
+
+
+## How ready each working layer of `ship` is, 0 to 1.
+func readiness(ship: CapitalShip) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	if _field == null or not is_instance_valid(_field) or _field.rows == null:
+		return out
+	for layer: Dictionary in _layers.get(ship, []):
+		if ship.mount_works(str(layer["name"])):
+			out.append(FlownWeapons.share_ready(float(_field.rows.layer_ready_at(int(layer["index"]))), float(layer["cycle_s"])))
+	return out
+
+
 ## How many layers the battle's rows hold.
 func layer_count() -> int:
 	return int(_field.rows.layer_count()) if _field != null and _field.rows != null else 0
@@ -99,7 +116,9 @@ func _join(ship: CapitalShip, mounts: Array[Dictionary], world: WorldFrame) -> v
 		var index: int = _field.add_layer(ship.get_instance_id(), m["position"], m["forward"], int(m["kind"]), MineKinds.laying(int(m["kind"])))
 		if index >= 0:
 			_field.rows.set_layer_blast_scale(index, float(m["blast_scale"]))
-			made.append({"index": index, "name": m["name"]})
+			if ship.pilot != null:
+				_field.rows.set_layer_trigger(index, FlownWeapons.Mode.MINES)
+			made.append({"index": index, "name": m["name"], "cycle_s": float(MineKinds.laying(int(m["kind"]))[2])})
 	if made.is_empty():
 		return
 	_ships.append(ship)

@@ -1,0 +1,147 @@
+class_name FlownWeapons
+extends RefCounted
+## The weapons of a capital the player flies, as modes of one trigger (Q195). What is locked ahead, or needs the pilot's word, is on
+## the trigger; whatever turns by itself picks its targets and fires on its own, as on an AI's ship. The native rows do the firing
+## (`on_trigger.rs`): this says which mount is in which mode, cycles the modes the hull has, and hands the rows the trigger and
+## the pilot's selected target once a tick.
+##
+## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. Its shots cross at the selected target's range, or fly parallel.
+## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). One that faces elsewhere turns and fires on its own.
+## - **Missiles** (and torpedoes): they need a selected enemy in the launcher's arc and range.
+## - **Mines:** a drop each time the layer is ready.
+
+enum Mode { OWN = 0, GUNS = 1, BEAMS = 2, MISSILES = 3, MINES = 4 }
+
+## A gun that swings this far or less, degrees, is aimed by turning the ship: the Hyperion's bow guns (3), not the Vorchan's
+## wing guns (30) or the Avioki's light ones (15).
+const LOCKED_SWING_DEG: float = 5.0
+## The least cosine between a beam emitter's facing and the bow for it to be on the trigger (45 degrees).
+const BEAM_AHEAD_COS: float = 0.7071
+const NAMES: Dictionary = {Mode.OWN: "none", Mode.GUNS: "guns", Mode.BEAMS: "beams", Mode.MISSILES: "missiles", Mode.MINES: "mines"}
+
+## The modes the hull has, in the order the weapon button cycles them; empty for an unarmed one.
+var modes: Array[Mode] = []
+var mode: Mode = Mode.OWN
+## The trigger is held now.
+var held: bool = false
+
+var _capital: CapitalShip = null
+var _names: Dictionary = {}  # Mode -> what the HUD calls it on this hull
+var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame]
+
+
+func _init(capital: CapitalShip) -> void:
+	_capital = capital
+	var hardpoints: Dictionary = capital.hardpoints()
+	var by_mode: Dictionary = {}
+	for m: Dictionary in CapitalGunMounts.of_hardpoints(hardpoints, capital.type_id):
+		_note(by_mode, mode_of_gun(m), m)
+	for m: Dictionary in BeamMounts.of_hardpoints(hardpoints, capital.type_id):
+		_note(by_mode, mode_of_beam(m), m)
+	for m: Dictionary in MineLayers.of_hardpoints(hardpoints, capital.type_id):
+		_note(by_mode, Mode.MINES, m)
+	for each: Mode in [Mode.GUNS, Mode.BEAMS, Mode.MISSILES, Mode.MINES]:
+		if not by_mode.has(each):
+			continue
+		var mounts: Array = by_mode[each]
+		var middle := Vector3.ZERO
+		for m: Dictionary in mounts:
+			middle += m["position"] as Vector3
+		modes.append(each)
+		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size())]
+		_names[each] = NAMES[each]
+	if modes.has(Mode.MISSILES) and by_mode[Mode.MISSILES].all(func(m: Dictionary) -> bool:
+			return (m["spec"] as WeaponSpec).warhead == WeaponSpec.WARHEAD_TORPEDO):
+		_names[Mode.MISSILES] = "torpedoes"
+	if not modes.is_empty():
+		mode = modes[0]
+
+
+static func _note(by_mode: Dictionary, which: Mode, m: Dictionary) -> void:
+	if which != Mode.OWN:
+		(by_mode.get_or_add(which, []) as Array).append(m)
+
+
+## The mode a gun or launcher mount (`CapitalGunMounts` entry) fires in, OWN for one that fires by itself.
+static func mode_of_gun(m: Dictionary) -> Mode:
+	match str(m["kind"]):
+		"missile":
+			return Mode.MISSILES
+		"interceptor":
+			return Mode.OWN
+	return Mode.GUNS if bool(m["on_axis"]) and float(m["half_deg"]) <= LOCKED_SWING_DEG else Mode.OWN
+
+
+## The mode a beam emitter (`BeamMounts` entry) fires in, OWN for one that fires by itself.
+static func mode_of_beam(m: Dictionary) -> Mode:
+	return Mode.BEAMS if (m["forward"] as Vector3).normalized().dot(Vector3.FORWARD) >= BEAM_AHEAD_COS else Mode.OWN
+
+
+## The next mode the hull has, round again after the last.
+func cycle() -> void:
+	if not modes.is_empty():
+		mode = modes[(modes.find(mode) + 1) % modes.size()]
+
+
+## This tick's trigger, to the rows: `fire` held in the mode chosen, `target` the body the pilot has selected (null: none).
+func pull(fire: bool, target: Node3D) -> void:
+	held = fire and mode != Mode.OWN
+	var world: Node = _capital.get_parent()
+	var pulled: int = mode if held else Mode.OWN
+	var guns: CapitalGuns = CapitalGuns.of(world)
+	if guns != null:
+		guns.pull_trigger(_capital, pulled, target)
+	var beams: CapitalBeams = CapitalBeams.of(world)
+	if beams != null:
+		beams.pull_trigger(_capital, pulled, target)
+	var layers: MineLayers = MineLayers.of(world)
+	if layers != null:
+		layers.pull_trigger(_capital, pulled)
+
+
+## What the HUD calls the mode chosen, "" for an unarmed hull.
+func mode_name() -> String:
+	return str(_names.get(mode, ""))
+
+
+## Every mode the hull has, by name.
+func mode_names() -> PackedStringArray:
+	return PackedStringArray(modes.map(func(each: Mode) -> String: return str(_names[each])))
+
+
+## The mode chosen's weapon, for the lead it needs; null for what needs none (a beam, a guided round, a mine, an unarmed hull).
+func lead_spec() -> WeaponSpec:
+	return _shown[mode][0] as WeaponSpec if mode == Mode.GUNS else null
+
+
+## The middle of the mode chosen's mounts (World).
+func muzzle_center() -> Vector3:
+	return _capital.global_transform * (_shown[mode][1] as Vector3 if _shown.has(mode) else Vector3.ZERO)
+
+
+## How ready the mode chosen is, 0 to 1: the mean over its mounts that work, 0 with none left.
+func readiness() -> float:
+	var world: Node = _capital.get_parent()
+	var ready := PackedFloat64Array()
+	match mode:
+		Mode.GUNS, Mode.MISSILES:
+			var guns: CapitalGuns = CapitalGuns.of(world)
+			if guns != null:
+				ready = guns.readiness(_capital, mode)
+		Mode.BEAMS:
+			var beams: CapitalBeams = CapitalBeams.of(world)
+			if beams != null:
+				ready = beams.readiness(_capital, mode)
+		Mode.MINES:
+			var layers: MineLayers = MineLayers.of(world)
+			if layers != null:
+				ready = layers.readiness(_capital)
+	var sum: float = 0.0
+	for share: float in ready:
+		sum += share
+	return sum / float(ready.size()) if not ready.is_empty() else 0.0
+
+
+## A weapon's readiness, 0 to 1, that may fire again at `ready_at` (sim seconds) after a cycle of `cycle_s`.
+static func share_ready(ready_at: float, cycle_s: float) -> float:
+	return clampf(1.0 - (ready_at - SimClock.now()) / maxf(cycle_s, 0.001), 0.0, 1.0)

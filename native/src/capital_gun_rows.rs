@@ -21,6 +21,7 @@ use crate::capital_gun_kernels::{self as ck, GunSpec, GunWorld, Missile, Mount, 
 use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
 use crate::grid_kernels::{KIND_INTERCEPT, KIND_MISSILE};
 use crate::intercept_kernels::Battery;
+use crate::on_trigger::OnTrigger;
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
@@ -307,6 +308,22 @@ impl ScsCapitalGuns {
     fn set_mount_crossing(&mut self, index: i64, nearest_m: f64, apart_m: f64) {
         if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
             m.set_crossing(nearest_m, apart_m);
+        }
+    }
+
+    /// Mount `index` fires only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
+    #[func]
+    fn set_mount_trigger(&mut self, index: i64, mode: i64) {
+        if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
+            m.trigger = OnTrigger::in_mode(mode);
+        }
+    }
+
+    /// Ship `body`'s pilot holds the trigger in weapon mode `mode` (0: lets go) with body `target` selected (0: none).
+    #[func]
+    fn pull_trigger(&mut self, body: i64, mode: i64, target: i64) {
+        for t in self.mounts.iter_mut().filter(|m| m.owner == body).filter_map(|m| m.trigger.as_mut()) {
+            t.pull(mode, target);
         }
     }
 

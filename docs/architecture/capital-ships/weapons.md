@@ -123,8 +123,8 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   beam waits), and it holds targets in a cone 25 deg round the ship's middle line for the helm; the brain sees a gun with no swing.
   The Avioki's heavy pulse lasers, the Nova's fixed pairs and the Omega's bow pods use it. The Hyperion's bow heavies do not: they swing 3 deg
   and lay themselves; the Vorchans' stand on the middle line. The maths is `native/src/crossing_kernels.rs`.
-  A flown capital gives its target, or none for parallel lines, through the mount's order and `crossing_lines(ship, target)`
-  (`CapitalGuns`, `CapitalBeams`), which also tells where the lines run.
+  A flown capital's mounts take the pilot's selected target, or none for parallel lines, with the trigger
+  ([§22.18](flown-capital.md)); `crossing_lines(ship, target)` (`CapitalGuns`, `CapitalBeams`) tells where the lines run.
 - **Guns that turn through an arc** to one side of the ship (`rig`, `rig_up` and `arc` on the hardpoint; the Nova's swivel, interceptor
   and hangar pairs) have their own page: §22.17.
 - **Pick.** On a staggered beat every 15 ticks: its ship's order (`CapitalGuns.set_order`, for T16) for an anti-capital or

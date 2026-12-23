@@ -11,12 +11,13 @@ use crate::brain_maths::solve;
 use crate::capital_gun_arcs as arcs;
 use crate::crossing_kernels::{self as cross_k, Crossing};
 use crate::intercept_kernels::Battery;
+use crate::on_trigger::OnTrigger;
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows, Surface};
 use crate::surface::{enters_from_outside, into_body};
 use crate::turret_kernels::{self as tk, Gun, LINE_LIFT_M};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
 use crate::weapon_kernels::steer;
-use locked_ahead::{fire_crossing, hidden};
+use locked_ahead::{fire_crossing, hidden, segment_distance};
 
 /// A weapon's role (`loadouts.json`): anti-fighter, dual, anti-capital, and point defence (an interceptor battery, M10-T13: it
 /// never fires at a ship; `capital_intercepts` steps it).
@@ -141,6 +142,8 @@ pub struct Mount {
     /// Locked ahead, its shots crossing on the ship's middle line at the target's range (`crossing_kernels`); none: they
     /// follow the barrel.
     pub crossing: Option<Crossing>,
+    /// On its pilot's trigger (`on_trigger`); none: it picks and fires by itself.
+    pub trigger: Option<OnTrigger>,
     pub barrel_m: f64,
     pub spec: GunSpec,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
@@ -199,6 +202,7 @@ impl Mount {
             spread: false,
             capitals_only: false,
             crossing: None,
+            trigger: None,
             barrel_m: barrel_m.max(0.0),
             spec,
             works: true,
@@ -351,6 +355,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let basis = world.rows.bases[r];
         let origin = world.rows.positions[r];
         let pivot = add(origin, xform(&basis, m.local_at));
+        if let Some(t) = m.trigger {
+            piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
+            continue;
+        }
         if m.target != 0 && !bears(m, owner, world, r, &basis, pivot, m.target, PICK_REACH) {
             m.target = 0;
         }
@@ -611,18 +619,6 @@ fn line_meets<F: Fn(i64) -> Option<usize>>(
         }
         None => segment_distance(from, to, rows.positions[j]) <= rows.radii[j] + gun.hit_radius,
     }
-}
-
-// The distance from `p` to the segment `a`-`b`.
-fn segment_distance(a: Vector3, b: Vector3, p: Vector3) -> f64 {
-    let ab = sub(b, a);
-    let len_sq = f64::from(dot(ab, ab));
-    let t = if len_sq < 1e-12 {
-        0.0
-    } else {
-        (f64::from(dot(sub(p, a), ab)) / len_sq).clamp(0.0, 1.0)
-    };
-    f64::from(length(sub(p, add(a, scale(ab, t as f32)))))
 }
 
 /// Ship `body` leaves: its mounts and its owner go, the rest keep their order. Its missiles in flight fly on, guided as before,
@@ -992,6 +988,7 @@ fn unit_or(v: Vector3, fallback: Vector3) -> Vector3 {
 }
 
 mod locked_ahead;
+mod piloted;
 pub(crate) use locked_ahead::{crossing_open, crossing_range};
 
 #[cfg(test)]

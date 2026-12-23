@@ -7,6 +7,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::crossing_kernels::{self as cross_k, Crossing};
+use crate::on_trigger::OnTrigger;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::surface::{into_body, sweep};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
@@ -66,6 +67,9 @@ pub struct Beam {
     /// Locked ahead, its line crossing the ship's middle line at the target's range (`crossing_kernels`): it does not turn on
     /// its target by itself, and its arc, round the middle line, only says what it holds. None: it turns freely in its arc.
     pub crossing: Option<Crossing>,
+    /// On its pilot's trigger (`on_trigger`): it fires when that is held, at the selected target within its arc or ahead.
+    /// None: it picks and fires by itself.
+    pub trigger: Option<OnTrigger>,
     pub spec: BeamSpec,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
     pub works: bool,
@@ -97,6 +101,7 @@ impl Beam {
             local_fwd: fwd,
             arc_cos: libm::cos(arc_half_rad.clamp(0.0, std::f64::consts::PI)),
             crossing: None,
+            trigger: None,
             spec,
             works: true,
             rate: 1.0,
@@ -180,10 +185,17 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let basis = world.rows.bases[r];
         let origin = world.rows.positions[r];
         let from = add(origin, xform(&basis, b.local_at));
-        if b.target != 0 && !bears(b, owner, world, r, &basis, from, b.target) {
+        if let Some(t) = b.trigger {
+            let bow = xform(&basis, Vector3::new(0.0, 0.0, -1.0));
+            let selected = (t.target != 0 && !owner.bodies.contains(&t.target)).then(|| (world.row_of)(t.target)).flatten();
+            let ahead = selected.is_some_and(|j| dot(sub(world.rows.positions[j], origin), bow) > 0.0);
+            b.target = if ahead { t.target } else { 0 };
+        } else if b.target != 0 && !bears(b, owner, world, r, &basis, from, b.target) {
             b.target = 0;
         }
-        if b.phase == READY && b.target == 0 {
+        if b.trigger.is_some() {
+            // its pilot picks
+        } else if b.phase == READY && b.target == 0 {
             b.target = choose(b, owner, world, r, &basis, from);
         } else if b.phase == READY && holds_disabled(world, b.target) {
             // A disabled hull it holds gives way to anything live before each shot (M10-T14 review): a ready emitter charges
@@ -205,7 +217,8 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             let at = target_at(world, b.target, aim);
             b.aim = cross_k::direction(b.local_at, at.map(|at| c.range_m(&basis, origin, at)));
         } else {
-            let wanted = target_dir(world, &basis, from, b.target, aim).unwrap_or(rest);
+            let reachable = |d: &Vector3| b.trigger.is_none() || f64::from(dot(*d, b.local_fwd)) >= b.arc_cos;
+            let wanted = target_dir(world, &basis, from, b.target, aim).filter(reachable).unwrap_or(rest);
             b.aim = turned(b.aim, wanted, b.spec.turn_rad_s * dt);
         }
         match b.phase {
@@ -217,13 +230,13 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             READY => {
-                if b.target != 0 && on_target(world, &basis, from, b) {
+                if b.trigger.map_or_else(|| b.target != 0 && on_target(world, &basis, from, b), |t| t.held) {
                     b.phase = CHARGING;
                     b.timer = b.spec.charge_s;
                 }
             }
             CHARGING => {
-                if b.target == 0 {
+                if b.trigger.map_or(b.target == 0, |t| !t.held) {
                     b.phase = READY;
                 } else {
                     b.timer -= dt;
@@ -235,7 +248,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                         hit: false,
                     });
                     // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
-                    let on_line = b.crossing.is_none() || on_target(world, &basis, from, b);
+                    let on_line = b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b);
                     if b.timer <= TIMER_EPS && on_line {
                         if b.spec.kind == SUSTAINED {
                             b.phase = FIRING;

@@ -95,6 +95,8 @@ func join(ship: CapitalShip) -> void:
 			continue
 		if m.has("crossing_m"):
 			_rows.set_beam_crossing(index, m["crossing_m"])
+		if ship.pilot != null:
+			_rows.set_beam_trigger(index, FlownWeapons.mode_of_beam(m))
 		_owners.append(ship)
 		_mounts.append(m)
 	var changed: Callable = refresh.bind(ship)
@@ -104,6 +106,31 @@ func join(ship: CapitalShip) -> void:
 		(link[0] as Signal).connect(link[1])
 	_links[ship] = links
 	refresh(ship)
+
+
+## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none).
+func pull_trigger(ship: CapitalShip, mode: int, target: Node3D) -> void:
+	if _rows != null:
+		_rows.pull_trigger(ship.get_instance_id(), mode, target.get_instance_id() if target != null else 0)
+
+
+## How ready each working emitter of `ship` in weapon mode `mode` is, 0 to 1: a sustained beam on runs down, then recharges.
+func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for k: int in beams_of(ship):
+		var spec: WeaponSpec = _mounts[k]["spec"]
+		if FlownWeapons.mode_of_beam(_mounts[k]) != mode or not ship.mount_works(str(_mounts[k]["name"])):
+			continue
+		var now: Dictionary = state(k)
+		var left: float = now["timer"]
+		match int(now["phase"]):
+			PHASE_FIRING:
+				out.append(clampf(left / maxf(spec.beam_on_s, 0.001), 0.0, 1.0))
+			PHASE_COOLING:
+				out.append(clampf(1.0 - left / maxf(spec.shot_interval_s, 0.001), 0.0, 1.0))
+			_:
+				out.append(1.0)
+	return out
 
 
 ## The lines `ship`'s locked beams take now for `target` (null: none, so parallel): each lens and its way, World.

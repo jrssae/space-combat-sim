@@ -8,7 +8,7 @@ use super::{GunWorld, Mount, Owner, Shot, Tally, aim_point, is_capital, line_mee
 use crate::brain_maths::solve;
 use crate::crossing_kernels::{self as cross_k, Crossing};
 use crate::turret_kernels::{self as tk, Gun};
-use crate::v3::{add, cross, length, scale, sub, xform};
+use crate::v3::{add, cross, dot, length, scale, sub, xform};
 
 impl Mount {
     /// The mount's shots cross ahead, never nearer than `nearest_m` ahead of the ship's origin, its barrels `apart_m` from one
@@ -149,4 +149,16 @@ pub(super) fn hidden<F: Fn(i64) -> Option<usize>>(m: &Mount, world: &GunWorld<'_
         let (start, way) = m.crossing_line(c, basis, origin, Some(range_m), k);
         own_hull_blocks(world, owner, m.body, start, add(start, scale(way, m.spec.reach_m() as f32)))
     })
+}
+
+// The distance from `p` to the segment `a`-`b`.
+pub(super) fn segment_distance(a: Vector3, b: Vector3, p: Vector3) -> f64 {
+    let ab = sub(b, a);
+    let len_sq = f64::from(dot(ab, ab));
+    let t = if len_sq < 1e-12 {
+        0.0
+    } else {
+        (f64::from(dot(sub(p, a), ab)) / len_sq).clamp(0.0, 1.0)
+    };
+    f64::from(length(sub(p, add(a, scale(ab, t as f32)))))
 }
