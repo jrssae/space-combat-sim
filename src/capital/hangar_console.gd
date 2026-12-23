@@ -4,11 +4,12 @@ extends RefCounted
 ## `hangar` shows its stock, wings, bays, doors and lifts; `stock` fills it from its loadout (and the pool with it), `launch
 ## [type] [n]` sends craft out (carriers spawn full; `empty` empties one) (no type: its next wing), `recall` calls them home, `jump` calls them home and leaves after its
 ## wait, `auto on|off` lets it launch on its own or not, `door <bay> open|shut` drives a door by hand, `fold <ship name>`
-## folds or spreads a shuttle's wings.
+## folds or spreads a shuttle's wings. `order <wing|all> <order> [target]` gives its fighters' wings an order (`CarrierWings`).
 
 const PROVIDER: StringName = &"hangars"
 const COMMAND: StringName = &"hangar"
-const ACTIONS: Array[StringName] = [&"info", &"list", &"stock", &"empty", &"launch", &"recall", &"jump", &"auto", &"door", &"fold"]
+const ACTIONS: Array[StringName] = [&"info", &"list", &"stock", &"empty", &"launch", &"recall", &"jump", &"auto", &"door", &"fold", &"order"]
+const NO_ORDER: String = "hangar order <wing number|callsign|all> <attack|form|will|defend|recall|launch> [target]"
 
 var brains: CapitalBrains = null
 
@@ -37,11 +38,14 @@ func register() -> void:
 		&"tick_us": {"get": func() -> float: return _mean_tick_us(), "unit": "us",
 				"doc": "A hangar's own cost a tick, the mean over every carrier so far (the dock's rows and the hangar's decisions)"},
 		&"focus": {"get": func() -> String: return "; ".join(_describe(_focused())), "doc": "The focused carrier's hangar"},
+		&"orders": {"get": func() -> String: return "; ".join(_wing_lines(_focused())),
+				"doc": "The focused carrier's wings: fighters left, out and launching, and the order each flies under"},
+		&"formed_up": {"get": _formed_text, "doc": "The focused carrier's fighters in their places beside it, of those out"},
 	}), brains)
 	DebugConsole.registry.register_command(ConsoleCommand.new(COMMAND,
-			"Carrier hangars (M10-T17): info, list, stock, empty, launch [type|wing] [n], recall, jump, auto on|off, door <bay> open|shut, fold <ship name> (on the capital command's focus)",
+			"Carrier hangars (M10-T17): info, list, stock, empty, launch [type|wing] [n], recall, jump, auto on|off, door <bay> open|shut, fold <ship name>, order <wing|all> attack|form|will|defend|recall|launch [target] (on the capital command's focus)",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"what"),
-			ConsoleArg.string_optional(&"how")]), _cmd, brains)
+			ConsoleArg.string_optional(&"how"), ConsoleArg.string_optional(&"target")]), _cmd, brains)
 
 
 func _cmd(args: Dictionary) -> ConsoleResult:
@@ -76,6 +80,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 				return ConsoleResult.line("%s launches a wing of %d" % [label, h.launch_wing()])
 			var count: int = int(how) if how.is_valid_int() else 1
 			return ConsoleResult.line("%s launches %d %s" % [label, h.launch(StringName(what), count), what])
+		&"order":
+			return _order(h, what, how.to_lower(), str(args[&"target"]) if args[&"target"] != null else "")
 		&"recall":
 			return ConsoleResult.line("%s calls its craft home (%d on their way)" % [label, h.recall_all()])
 		&"jump":
@@ -90,6 +96,30 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			h.set_physics_process(true)  # an idle hangar shuts a door it did not open once its bay has been idle a while
 			return ConsoleResult.line("%s %s: %s" % [label, what, ("opening" if how != "shut" else "shutting") if moved else "no power"])
 	return ConsoleResult.success(_describe(h))
+
+
+# An order for one wing (its number from 1, or its callsign) or all of them. A carrier that follows its pilot's selection takes
+# no target's name.
+func _order(h: CapitalHangar, which: String, word: String, target: String) -> ConsoleResult:
+	var index: int = -1
+	if which.to_lower() != "all":
+		for w: CarrierWing in h.wings.list:
+			if which == str(w.index + 1) or which.to_lower() == w.wing.name.to_lower():
+				index = w.index
+		if index < 0:
+			return ConsoleResult.failure(NO_ORDER)
+	var label: String = h.ship.targetable.display_name
+	if word == "launch":
+		return ConsoleResult.line("%s launches %d fighters" % [label, h.wings.launch(index)])
+	var order: int = CarrierWing.order_from(word)
+	if order < 0:
+		return ConsoleResult.failure(NO_ORDER)
+	var marker: Targetable = Targetable.of(BeamConsole.target_named(brains.get_parent(), target)) if not target.is_empty() else null
+	if not target.is_empty() and marker == null:
+		return ConsoleResult.failure("hangar order: no target called %s" % target)
+	var answer: Dictionary = h.wings.give(index, order as CarrierWing.Order, marker.get_instance_id() if marker != null else 0)
+	var line: String = "%s: %s" % [label, answer["line"]]
+	return ConsoleResult.line(line) if bool(answer["ok"]) else ConsoleResult.failure(line)
 
 
 func _hangars() -> Array[CapitalHangar]:
@@ -140,6 +170,25 @@ static func _door_bays(h: CapitalHangar) -> PackedStringArray:
 	return out
 
 
+func _formed_text() -> String:
+	var h: CapitalHangar = _focused()
+	var formed: Vector2i = h.wings.formed_up() if h != null else Vector2i.ZERO
+	return "%d of %d" % [formed.x, formed.y]
+
+
+static func _wing_lines(h: CapitalHangar) -> PackedStringArray:
+	var out := PackedStringArray()
+	for k: int in h.wings.list.size() if h != null else 0:
+		var w: Dictionary = h.wings.state(k)
+		var doing: String = "aboard" if StringName(w["order"]) == &"" else String(w["order"])
+		if not String(w["target"]).is_empty():
+			doing += " " + String(w["target"])
+		out.append("%s: %d left, %d out%s, %s%s" % [w["callsign"], w["left"], w["out"],
+				", %d launching" % w["launching"] if int(w["launching"]) > 0 else "", doing if int(w["left"]) > 0 else "lost",
+				", %d lost" % w["lost"] if int(w["lost"]) > 0 else ""])
+	return out
+
+
 func _describe(h: CapitalHangar) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if h == null:
@@ -153,4 +202,6 @@ func _describe(h: CapitalHangar) -> PackedStringArray:
 		var lift: BayElevator = h.lift_of(bay)
 		lines.append("  %s: %s%s" % [bay, "door %.0f %% open" % (door.amount * 100.0) if door != null else "no door",
 				", lift %s" % lift.state_name() if lift != null else ""])
+	for line: String in _wing_lines(h):
+		lines.append("  " + line)
 	return lines

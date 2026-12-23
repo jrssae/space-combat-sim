@@ -13,4 +13,5 @@ lands; the design (D12.4 to D12.11) is on its own page, D12.1 and D12.2 in [the 
 - [Guns that turn through an arc](capital-ships/turning-guns.md): §22.17.
 - [Brain, carriers, docking and orders](capital-ships/brain-carriers-orders.md): §22.10 to §22.12, §22.15, §22.16.
 - [A capital the player flies](capital-ships/flown-capital.md): §22.18.
+- [A carrier's wings](capital-ships/carrier-wings.md): §22.19.
 - [Design](capital-ships/design.md): D12.4 to D12.11, the plan the sections above build.

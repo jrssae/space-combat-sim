@@ -85,6 +85,8 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     runs in on its mains without stopping, so the vortex opens for it on time. If it still passes with no vortex open, the jump ends there.
   - *The takes* that ride with the ship stand off by its size (`GateShotPool.player_scale`), and film the run-in's last
     `HULL_SHOTS_S`. Control comes back once the stern is clear.
-- **Not offered:** fighters (the hangar and cradles are empty), docking, opening its own jump point.
+- **Its fighters** wait aboard for orders and fly as wings ([A carrier's wings](carrier-wings.md)): the hangar launches and recalls
+  nothing by itself, but a badly hurt fighter comes home. By console for now (`hangar order`).
+- **Not offered:** the fighters of a hull that carries them on cradles (it has none aboard), docking, opening its own jump point.
 - **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_own_ship_status`, `test_own_ship_mines`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.

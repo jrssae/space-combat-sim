@@ -263,7 +263,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T175](m10/T175.md) | A | "Your ship" in the comms menu of a flown capital, with its turrets' orders: on my target, cease fire, at will (Q207) | T173 | Opus | in progress |
 | [T176](m10/T176.md) | A | The HUD shows a flown capital's orders and its turrets' status (Q207) | T175 | Opus | in progress |
 | [T177](m10/T177.md) | A | Mines arm only at a safe distance from their layer, and the player can make them safe or live (Q207) | T175, T176 | Opus | in progress |
-| [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | not started |
+| [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
 | [T179](m10/T179.md) | A | The wing menu of the player's own carrier, inside the comms menu, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | not started |
 | [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |

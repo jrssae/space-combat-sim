@@ -23,6 +23,8 @@ var jump_anchor: Dictionary = {}
 var jump_drive: JumpDrive = JumpDrive.new()
 ## Kept out of the low-attention tier (M6-T23): while it flies a jump vortex's funnel, as a pooled ship is (`VortexTransits`).
 var tier_exempt: bool = false
+## Kept out of it as well while its fighters fly beside it (`CarrierWings`): a parked hull leads nobody and takes nobody in.
+var tier_held: bool = false
 ## The cradles its fighters ride outside the hull (the raiders' strike carrier's pads), null for a hull with none.
 var pads: CarrierDock = null
 

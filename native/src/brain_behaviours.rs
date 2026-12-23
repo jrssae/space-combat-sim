@@ -423,6 +423,10 @@ pub struct Context {
     /// The squadron lost half its ships on a capital (M10-T16, `AiContext.capital_abort`, set by `WingDirector`): its
     /// fighters regroup off any capital they were running on and hold their fire there.
     pub capital_abort: bool,
+    /// The pilot flies in a carrier's wing (`AiContext.carrier_wing`): its leader, a wingmate or the carrier itself, and
+    /// the target it is sent at are found on the rows at any range, a carrier that leads is measured from its hull, and
+    /// it keeps off its friends in a fight as in formation.
+    pub carrier_wing: bool,
 }
 
 impl Context {
@@ -456,6 +460,7 @@ impl Context {
         self.form_leash_m = 0.0;
         self.form_off_slot_s = 0.0;
         self.capital_abort = false;
+        self.carrier_wing = false;
     }
 }
 

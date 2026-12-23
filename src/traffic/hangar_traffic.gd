@@ -71,6 +71,31 @@ func clear(bay: String = "") -> Array[StringName]:
 	return types
 
 
+## Launches of the carrier's wing `wing` (an entry's `wing`) still waiting.
+func waiting_of(wing: int) -> int:
+	var n: int = 0
+	for ticket: TrafficTicket in dock.traffic.tickets:
+		if ticket.kind == TrafficTicket.OUT:
+			for entry: Dictionary in ticket.entries:
+				n += 1 if int(entry.get("wing", -1)) == wing else 0
+	return n
+
+
+## Calls off the launches of wing `wing` still waiting. Returns their types, for the stock.
+func call_off(wing: int) -> Array[StringName]:
+	var types: Array[StringName] = []
+	for ticket: TrafficTicket in dock.traffic.tickets.duplicate():
+		if ticket.kind != TrafficTicket.OUT:
+			continue
+		for entry: Dictionary in ticket.entries.duplicate():
+			if int(entry.get("wing", -1)) == wing:
+				types.append(entry["type"] as StringName)
+				dock.traffic.drop_entry(entry)
+		if ticket.is_empty():
+			dock.traffic.aborted += 1
+	return types
+
+
 ## Whether a craft coming home to `bay` is near its mouth: cleared, drawn in, or flying within `RETURN_CLEAR_M` of its approach point.
 ## The bay's launches wait, so nothing leaves into a craft waiting to come in.
 func returning_near(bay: String) -> bool:

@@ -19,11 +19,12 @@ extends HangarBays
 ##   folds its wings (`WingFoldNode`) folds them before it enters and spreads them once it has left.
 ## - **Recovery.** Every craft out is called home once nothing hostile has been within reach for a while, a badly hurt one
 ##   alone, and all of them before a jump: the jump waits a time for them (`ready_to_jump`), then leaves the rest.
+## - **Orders** (`wings`, `CarrierWings`): its fighters fly as wings that take orders. The player's own carrier flies by them alone:
+##   it launches and recalls nothing by itself, but for a badly hurt fighter.
 ## - A hulk or a ship with no power launches nothing and takes nobody in (Q72, Q78), nor does a lost bay.
 ## - **Visitors** (M10-T53): a craft that is not the hangar's (`ShipDock` flies it: the player, a mission's shuttle) may take
 ##   a berth its own craft leave free (`free_for_visitor`, `set_visitor`); the hangar keeps the berth and works the door.
-## This node decides (stock, wings, recall, the brain's API) and sends craft; `HangarBays` is the bay table, doors, lifts and the
-## pump; `HangarCraft` makes the craft ready from the pool.
+## `HangarBays` is the bay table, doors, lifts and the pump; `HangarCraft` makes the craft ready from the pool.
 ## Console: command `hangar`, provider `hangars` (`HangarConsole`).
 
 ## The hangar finished a wing's queue: `wing` is its number (0 first), `size` the craft it sent.
@@ -68,6 +69,9 @@ var left_behind: int = 0
 var ticks: int = 0
 var tick_us: float = 0.0
 
+## Its fighters' wings and the orders they fly under.
+var wings: CarrierWings = null
+
 var _out: Dictionary = {}  # ship instance id -> {ship, combatant, type}
 var _decide_s: float = 0.0
 var _launching: bool = false
@@ -77,7 +81,6 @@ var _pool_ready: bool = false
 var _prepared: Dictionary = {}  # craft type -> ships this hangar has built into the pool
 var _held_floor: Vector2i = Vector2i.ZERO  # the fewest hostile fighters and warships within reach since the recall
 var _wings_gone: Array[int] = []  # the wings (0 first) out in this fight
-var _callsign_wing: int = 0  # the wing whose callsign the craft launching now take
 
 
 ## A hangar for `p_ship` from its bays and its hull's options; null when no bay takes craft. Call before it enters the tree.
@@ -95,6 +98,7 @@ static func make(p_ship: CapitalShip) -> CapitalHangar:
 	made.capture_gate = made._may_enter
 	made.native_bodies = true
 	made.build_bays(berths)
+	made.wings = CarrierWings.new(made)
 	if stocked_on_spawn:
 		made.stock_from_loadout()
 	return made
@@ -120,7 +124,7 @@ func _ready() -> void:
 
 
 ## Fills the hangar with the loadout's craft (`loadouts.json` `launches`) that its bays take and the catalogue has, up to the
-## bays' capacity. Returns how many came aboard.
+## bays' capacity, less those out. Returns how many came aboard.
 func stock_from_loadout() -> int:
 	_wake()
 	stock.clear()
@@ -128,11 +132,12 @@ func stock_from_loadout() -> int:
 	var total: int = 0
 	for raw: Variant in launches:
 		var type := StringName(str(raw))
-		var room: int = capacity_for(type)
-		var n: int = mini(int(launches[raw]), room)
+		var out: int = _out.values().filter(func(entry: Dictionary) -> bool: return entry["type"] == type).size()
+		var n: int = mini(int(launches[raw]), capacity_for(type)) - out
 		if n > 0 and ShipCatalog.has_type(type):
 			stock[type] = n
 			total += n
+	wings.restock()
 	return total
 
 
@@ -140,6 +145,7 @@ func stock_from_loadout() -> int:
 func empty() -> void:
 	_clear_queues()
 	stock.clear()
+	wings.restock()
 
 
 ## Makes sure the ship pool can field the stock: adds ships of each type to it up to the most this hangar has carried. Returns
@@ -230,17 +236,9 @@ func launch_wing(index: int = -1) -> int:
 		index = next_wing()
 	if index < 0 or _wings_gone.has(index):
 		return 0
-	var size: int = HangarRules.wing_size(options["wings"], index, fighters_aboard())
-	_callsign_wing = index
-	var types: Array[StringName] = []
-	var left: Dictionary = stock.duplicate()
-	for k: int in size:
-		var type: StringName = _next_fighter_type(left)
-		if type == &"":
-			break
-		types.append(type)
-		left[type] = int(left[type]) - 1
-	var queued: int = _ask_launch(types, "wing %d" % (index + 1))  # one group: nothing cuts in between its fighters
+	if wings.by_order:
+		return wings.launch(index)
+	var queued: int = launch_fighters(index, HangarRules.wing_size(options["wings"], index, fighters_aboard()))
 	if queued > 0:
 		_wings_gone.append(index)
 		wings_out += 1
@@ -251,6 +249,18 @@ func launch_wing(index: int = -1) -> int:
 	return queued
 
 
+## Queues `count` of the fighters aboard for wing `index`, as one group: nothing cuts in between them. Returns how many.
+func launch_fighters(index: int, count: int) -> int:
+	set_physics_process(true)
+	return _ask_launch(HangarCraft.next_fighters(stock, count), "wing %d" % (index + 1), index)
+
+
+## Calls off wing `index`'s launches still waiting: their fighters stay aboard.
+func call_off(index: int) -> void:
+	for type: StringName in rules.call_off(index):
+		stock[type] = int(stock.get(type, 0)) + 1
+
+
 ## How many wings it launches in a fight (`HangarRules`' sizes for its hull).
 func wing_count() -> int:
 	return (options["wings"] as Array).size()
@@ -258,13 +268,13 @@ func wing_count() -> int:
 
 ## Whether wing `index` (0 first) went out in this fight and its craft are not all home yet.
 func wing_is_out(index: int) -> bool:
-	return _wings_gone.has(index)
+	return _wings_gone.has(index) or (wings.by_order and wings.list[index].crew.size() + rules.waiting_of(index) > 0)
 
 
 ## The first wing still aboard (0 first), or -1 when every wing has gone.
 func next_wing() -> int:
 	for k: int in wing_count():
-		if not _wings_gone.has(k):
+		if not wing_is_out(k):
 			return k
 	return -1
 
@@ -272,11 +282,14 @@ func next_wing() -> int:
 ## Calls every craft out home. Returns how many it could send to a bay now (the rest are called again at the next decision).
 func recall_all() -> int:
 	set_physics_process(true)
-	recalling = true
+	if wings.by_order:
+		wings.give(-1, CarrierWing.Order.RECALL)
+	else:
+		recalling = true
 	var n: int = 0
 	for entry: Dictionary in _out.values():
 		n += 1 if _recall_one(entry) else 0
-	return n
+	return returning_count() if wings.by_order else n
 
 
 ## The player's recall (M10-T77, Q101): every craft home, and none of its own launches until a new threat comes within reach.
@@ -305,6 +318,30 @@ func ready_to_jump() -> bool:
 	return true
 
 
+## Calls craft `key` home. False when no bay can take it now (the next decision calls it again).
+func send_home(key: int) -> bool:
+	return _out.has(key) and _recall_one(_out[key])
+
+
+## Craft `key`, on its way home, is its pilot's again, unless it is cleared in already: that one docks.
+func turn_back(key: int) -> void:
+	var held: Dictionary = _held.get(key, {})
+	if not held.is_empty() and bool(held["returning"]) and bool(held["flying"]) and not bool(held.get("cleared", false)):
+		_let_go(key, false)
+
+
+## The carrier leaves the game: every craft out goes back to its pool.
+func stand_down() -> void:
+	_clear_queues()
+	var pool: ShipPool = ShipPool.for_tree(get_tree()) if is_inside_tree() else null
+	for key: int in _out.keys():
+		var combatant := _out[key]["combatant"] as Combatant
+		_let_go(key, false)
+		_forget(key)
+		if pool != null and is_instance_valid(combatant.ship) and combatant.ship.is_inside_tree():
+			pool.release(combatant)
+
+
 ## The craft out, each `{ship, combatant, type}`.
 func craft_out() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -324,6 +361,7 @@ func _physics_process(delta: float) -> void:
 	if _pump_s >= PUMP_S:
 		for bay: String in _bays:
 			_pump(bay, _pump_s)
+		wings.step()
 		_pump_s = 0.0
 		_decide_s += PUMP_S
 		if _decide_s >= DECIDE_S:
@@ -375,7 +413,11 @@ func _decide(dt: float) -> void:
 			recall_all()
 	for entry: Dictionary in _out.values():
 		var hull: Damageable = Damageable.of(entry["ship"])
-		if recalling or (auto and hull != null and HangarRules.goes_home(hull.hull.fraction(), options)):
+		var key: int = entry["ship"].get_instance_id()
+		var hurt: bool = (auto or wings.by_order) and hull != null and HangarRules.goes_home(hull.hull.fraction(), options)
+		if hurt:
+			wings.sent_home(key)
+		if recalling or hurt or wings.called_home(key):
 			_recall_one(entry)
 	if _out.is_empty() and queued_count() == 0 and not is_launching():
 		_all_home()
@@ -388,9 +430,11 @@ func _decide(dt: float) -> void:
 		launch_wing()
 
 
-# Takes a craft of `type` from the pool and sends it out of cradle `index`; it goes back to stock when none can come.
-func _send(type: StringName, index: int) -> void:
-	var combatant: Combatant = _acquire(type, index)
+# Takes the craft of launch `entry` from the pool and sends it out of cradle `index`; it goes back to stock when none can come.
+func _send(entry: Dictionary, index: int) -> void:
+	var type: StringName = entry["type"]
+	var wing: int = int(entry.get("wing", -1))
+	var combatant: Combatant = _acquire(type, index, maxi(wing, 0))
 	if combatant != null:
 		combatant.ship.tier_exempt = true  # its carrier's while out: parked in the tier it would read as lost (as CarrierJumps')
 	if combatant == null or not launch_ship(combatant.ship, index):
@@ -404,19 +448,21 @@ func _send(type: StringName, index: int) -> void:
 	_out[combatant.ship.get_instance_id()] = {"ship": combatant.ship, "combatant": combatant, "type": type, "lost": lost}
 	combatant.damageable.destroyed.connect(lost)
 	_rows.keep_clear_of(combatant.ship.get_instance_id(), combatant.ship.get_rid())
+	wings.joined(wing, combatant.ship.get_instance_id(), combatant)
 	var fold: WingFoldNode = WingFoldNode.attach(combatant.ship)
 	if fold != null:
 		fold.snap(true)  # it waited in the bay folded
 
 
-func _acquire(type: StringName, index: int) -> Combatant:
+func _acquire(type: StringName, index: int, callsign_wing: int = 0) -> Combatant:
 	return HangarCraft.acquire(ShipPool.for_tree(get_tree()), WorldFrame.of(ship), ship, carrier(), cradles, index, type, sent,
-			_callsign_wing)
+			callsign_wing)
 
 
 # Asks its traffic control for the launch of `types` as one ticket, each craft in the bay that takes it with the shortest
-# queue and still works, out of stock with it; it stops at the first it cannot queue. Returns how many it queued.
-func _ask_launch(types: Array[StringName], label: String) -> int:
+# queue and still works, out of stock with it; it stops at the first it cannot queue. Fighters of a wing carry its number.
+# Returns how many it queued.
+func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int:
 	if not has_power() or ShipPool.for_tree(get_tree()) == null:
 		return 0
 	var waiting: Dictionary = {}  # bay -> launches queued there, this order's too
@@ -438,7 +484,7 @@ func _ask_launch(types: Array[StringName], label: String) -> int:
 			break
 		waiting[best] = int(waiting[best]) + 1
 		stock[type] = int(stock[type]) - 1
-		entries.append({"type": type, "bay": best, "label": String(type)})
+		entries.append({"type": type, "bay": best, "label": String(type), "wing": wing})
 	if not entries.is_empty():
 		rules.ask_launches(entries, label)
 	return entries.size()
@@ -474,22 +520,15 @@ func _drop_gone() -> void:
 			_forget(key)
 
 
-# The hangar lets go of craft `key` for good: it is not listened to any more.
-func _forget(key: int) -> void:
+# The hangar lets go of craft `key` for good (`lost` or `docked`, or neither: left behind): it is not listened to any more.
+func _forget(key: int, lost: bool = false, docked: bool = false) -> void:
 	var entry: Dictionary = _out.get(key, {})
+	wings.gone(key, lost, docked)
 	_out.erase(key)
 	_rows.forget_out(key)
 	var combatant: Combatant = entry.get("combatant") as Combatant
 	if combatant != null and is_instance_valid(combatant.damageable) and combatant.damageable.destroyed.is_connected(entry["lost"]):
 		combatant.damageable.destroyed.disconnect(entry["lost"])
-
-
-# The first fighter type of `left` (a stock) with one aboard.
-func _next_fighter_type(left: Dictionary) -> StringName:
-	for type: Variant in left:
-		if HangarCraft.is_fighter(type) and int(left[type]) > 0:
-			return type
-	return &""
 
 
 # Tells the brain whether it is launching, when that changes: it holds its course meanwhile.
@@ -516,7 +555,7 @@ func _on_docked(craft: Ship) -> void:
 	if index >= 0:
 		take_from(index)
 	var entry: Dictionary = _out.get(craft.get_instance_id(), {})
-	_forget(craft.get_instance_id())
+	_forget(craft.get_instance_id(), false, true)
 	var type: StringName = entry.get("type", &"")
 	if type != &"":
 		stock[type] = int(stock.get(type, 0)) + 1
@@ -535,7 +574,7 @@ func _on_craft_destroyed(_info: HitInfo, key: int) -> void:
 	if _held.has(key):
 		_let_go(key, true)  # the rows place bodies natively: a dead craft leaves them at once
 	if _out.has(key):
-		_forget(key)
+		_forget(key, true)
 		wing_losses += 1
 
 
@@ -543,3 +582,4 @@ func _on_craft_destroyed(_info: HitInfo, key: int) -> void:
 func _on_hull_destroyed(_info: HitInfo) -> void:
 	_clear_queues()
 	stock.clear()
+	wings.hull_lost()

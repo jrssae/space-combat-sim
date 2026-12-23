@@ -5,8 +5,9 @@ extends Ship
 ## capital stays the body it is under an AI: its native flight step, sections, turrets, damage and break-up.
 ##
 ## - **The capital** stands beside the seat in the World, spawned with it and freed with it. Its brain is held (`set_course`): it
-##   still names targets for the weapons that aim themselves, and never steers, withdraws or jumps. Its hangar and cradles are
-##   empty and its bays stay shut. It is never a row of the low-attention tier.
+##   still names targets for the weapons that aim themselves, and never steers, withdraws or jumps. Its hangar is stocked and its
+##   fighters fly on the player's orders only (`CarrierWings`); a hull whose fighters ride on cradles carries none. It is never a
+##   row of the low-attention tier.
 ## - **Flight.** `CapitalFlight` flies the capital on the pilot's command (`flight_command_now`) in place of its helm's, with the
 ##   seat's assist and speed reference, on the capital's own thrusters.
 ## - **Pose.** The seat copies the capital's pose and velocities first thing every tick. It moves the capital only through
@@ -53,7 +54,7 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 	cap.world = p_world
 	cap.tier_exempt = true
 	cap.targetable.display_name = display_name
-	_keep_fighters_off(cap)
+	_order_fighters(cap, seat)
 	_take_god_mode(cap)
 	var c := Combatant.new()
 	c.faction = faction
@@ -75,10 +76,10 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 	return c
 
 
-# No fighters: nothing aboard to launch, on the cradles or in the bays.
-static func _keep_fighters_off(cap: CapitalShip) -> void:
+# The hangar's fighters wait for the pilot's orders and attack what it has selected; the cradles carry none.
+static func _order_fighters(cap: CapitalShip, seat: FlownCapital) -> void:
 	if cap.hangar != null:
-		cap.hangar.empty()
+		cap.hangar.wings.fly_by_order(seat.hostile_target_id)
 	var complement: CarrierComplement = CarrierComplement.of(cap)
 	if complement != null:
 		complement.enabled = false
@@ -128,6 +129,8 @@ func _notification(what: int) -> void:
 func _exit_tree() -> void:
 	super._exit_tree()
 	if is_instance_valid(capital) and capital.is_inside_tree():
+		if capital.hangar != null:
+			capital.hangar.stand_down()
 		capital.stow()  # out of play now: a ship that takes its place this tick meets no hull
 		capital.queue_free()
 
@@ -245,6 +248,8 @@ func _bring_back(xform: Transform3D) -> void:
 	capital.visible = true
 	capital.transform = xform
 	capital.enter_play()
+	if capital.hangar != null:
+		capital.hangar.stock_from_loadout()
 
 
 func _copy_pose() -> void:
@@ -287,6 +292,13 @@ func _selected_body() -> Node3D:
 	var id: int = targeting.selected_id()
 	var marker: Targetable = instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
 	return marker.get_parent() as Node3D if marker != null else null
+
+
+## The `Targetable` id of the hostile the pilot has selected, 0 for none: what a wing told to attack goes for.
+func hostile_target_id() -> int:
+	var id: int = targeting.selected_id()
+	var marker: Targetable = instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
+	return id if marker != null and Factions.is_hostile(capital.faction, marker.faction_seen_by(capital.faction)) else 0
 
 
 # Where the auto-track turns the bow: the lead of the mode chosen, or the target itself for a weapon that needs none.

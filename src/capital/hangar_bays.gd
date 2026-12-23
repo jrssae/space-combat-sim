@@ -42,7 +42,7 @@ func build_bays(berths: CarrierCradles) -> void:
 
 
 # Sends a craft of `type` out of cradle `index`: the hangar takes it from the pool. A subclass must override it.
-func _send(_type: StringName, _index: int) -> void:
+func _send(_entry: Dictionary, _index: int) -> void:
 	push_error("HangarBays._send: a subclass (CapitalHangar) must override it to send a craft out")
 
 
@@ -155,7 +155,7 @@ func _pump(bay: String, delta: float) -> void:
 		if cradles.states[i] == CarrierCradles.State.FREE and cradles.takes(i, type):
 			rules.launched(queue[0])
 			state["since_s"] = 0.0
-			_send(type, i)
+			_send(queue[0], i)
 			return
 
 
@@ -168,9 +168,9 @@ func _advance_lift(lift: BayElevator, delta: float) -> void:
 		var queue: Array[Dictionary] = rules.queue_of(_lift_bay[lift])
 		for i: int in state["cradles"]:
 			if not queue.is_empty() and cradles.takes(i, queue[0]["type"]):
-				var type: StringName = queue[0]["type"]
-				rules.launched(queue.pop_front())
-				_send(type, i)
+				var next: Dictionary = queue.pop_front()
+				rules.launched(next)
+				_send(next, i)
 		lift.rise()
 	elif lift.is_free():
 		_moving.erase(lift)

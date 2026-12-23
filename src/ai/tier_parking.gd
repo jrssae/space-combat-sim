@@ -97,7 +97,8 @@ func demote_ship(sim: SimCore, c: Combatant, world: WorldFrame, ships: ShipPool)
 
 ## Parks capital `cap` as a tier row. False when it cannot go now (hidden, exempt, the core refused).
 func demote_capital(sim: SimCore, cap: CapitalBody, world: WorldFrame) -> bool:
-	if not is_instance_valid(cap) or not cap.is_inside_tree() or not cap.can_process() or not cap.visible or cap.tier_exempt:
+	if not is_instance_valid(cap) or not cap.is_inside_tree() or not cap.can_process() or not cap.visible \
+			or cap.tier_exempt or cap.tier_held:
 		return false
 	var body_id: int = cap.get_instance_id()
 	var handle: int = int(sim.core.tier_add(SimCore.KIND_CAPITAL, body_id, cap.damageable.get_instance_id(), 0,
