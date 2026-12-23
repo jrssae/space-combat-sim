@@ -148,8 +148,8 @@ Re-check this table against `cargo metadata` whenever `Cargo.lock` changes.
 | Component | Licence | Why not now |
 |---|---|---|
 | gdUnit4 | MIT | Fine framework; GUT chosen for its simpler headless CLI |
-| Piper TTS (`OHF-Voice/piper1-gpl`; the original `rhasspy/piper` was MIT and is archived) | GPL-3.0 (voice models: per-voice `MODEL_CARD` licence) | Candidate for voiced dialog (roadmap M15), run offline on the user's machine; adopt only voices whose licence permits it |
-| Kokoro TTS | Apache-2.0 (code and weights) | Alternative TTS candidate for M15 |
+| Piper TTS (`OHF-Voice/piper1-gpl`; the original `rhasspy/piper` was MIT and is archived) | GPL-3.0 (voice models: per-voice `MODEL_CARD` licence) | Candidate for voiced dialog (roadmap M103), run offline on the user's machine; adopt only voices whose licence permits it |
+| Kokoro TTS | Apache-2.0 (code and weights) | Alternative TTS candidate for M103 |
 | espeak-ng | GPL-3.0 | Phonemizer used by Piper/Kokoro; also usable alone for synthetic radio voices |
 
 ## Content

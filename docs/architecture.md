@@ -597,9 +597,9 @@ Read [19.9 Far representations (D70, T15; changes §14.4)](architecture/world/tr
 
 Read [19.10 The jumpgate and the vortex (D69, Q12, T13, T14, T19)](architecture/world/jumpgate-and-vortex.md) — section 19.10.
 
-### 19.11 Seams for M9 and M11 (D71)
+### 19.11 Seams for time warp and hyperspace (D71)
 
-Read [19.11 Seams for M9 and M11 (D71)](architecture/world/true-scale-space.md) — section 19.11.
+Read [19.11 Seams for time warp and hyperspace (D71)](architecture/world/true-scale-space.md) — section 19.11.
 
 ### 19.12 Console and settings
 

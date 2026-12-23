@@ -46,7 +46,7 @@ of a gate in shadow. While the vortex forms, the arms' **ends** glow first (the 
 glows then merging into one flash in the centre.
 
 **The vortex** (the maintainer's description, 2026-11-11, from T14's screenshots). One effect for every jump point: a gate's,
-a capital ship's own (M12) and the open points raiders arrive through.
+a capital ship's own (M10) and the open points raiders arrive through.
 - **Fit at a gate.** The mouth lies at the arms' front ends, an ellipse whose rim comes **within 1 m of the arms** (semi-axes
   1 198 m across and 754 m up, the trusses reaching about 45 m in from the arms' axes). The funnel runs back along the arms and
   ends at their back ends: as deep as an arm is long (1 200 m). The numbers come from the gate's markers, not constants. A
@@ -111,8 +111,8 @@ seconds into the GIF; the game's values are in `data/jump/vortex_look.json`.
 | 16.0 to 17.4 | a thin blue ring opens beside the spark, wide and shallow, its dark centre most of it; it grows, thickens inward and deepens into a funnel with a dark eye a quarter of its radius | 1.4 s | `timing.grow_s`; `point.ring_start` 0.32 (the ring springs out a third of the mouth across, blue at once), `point.eye_share` 0.6, `point.shallow` 0.35 |
 | 17.6 to 18.0 | a flash at the eye as the ship comes through | 0.4 s | the ring flash |
 | 18.0 to 20.6 | open, the camera closing in | | |
-| **A jump into hyperspace through the gate (for M11, not built)** | | | |
-| 21.2 to 25.3 | an amber-orange vortex between the arms, the same feathers in orange and brown round a dark eye; the ship flies in and the view follows it down an amber tunnel | 4.1 s | recorded for M11 (Hyperspace); today's departure keeps M6's orange funnel |
+| **A jump into hyperspace through the gate (for M22, not built)** | | | |
+| 21.2 to 25.3 | an amber-orange vortex between the arms, the same feathers in orange and brown round a dark eye; the ship flies in and the view follows it down an amber tunnel | 4.1 s | recorded for M22 (Hyperspace); today's departure keeps M6's orange funnel |
 | 25.3 to 25.7 | a white flash, then the title card | | |
 
 The GIF shows no closing; the fold back and the closing flash stay as M6 built them. The point's pause is **not built**: M6-T19

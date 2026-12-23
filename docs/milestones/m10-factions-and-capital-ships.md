@@ -41,7 +41,7 @@ Each hull's faction, role, reference files and launches or pipeline are on its t
 - Built already: the Starfury (`EA_STARFURY_fighter.stl`), the raider fighter, the nine M5 civilians, the cargo pod (M7-T33),
   the jumpgate (M6), Babylon 5 (M7).
 - Stations (Q32; each is built by the milestone named, on M10's framework): the EA asteroid base (M31), the Centauri
-  station (M22), the Narn Jadul and Jastat stations (M24, M25) and the mining colony (M18).
+  station (M43), the Narn Jadul and Jastat stations (M45, M42) and the mining colony (M24).
 - Dropped: the raider control ship (Q7) and a second raider carrier (T20, dropped by M8-T27: not from the show).
 
 ## Scope
@@ -54,8 +54,8 @@ Out:
 - The player at a capital's helm (T49) and the Thunderbolt's `ShipSpec`, cockpit and unlock: M11.
 - M9.5's follow-ups (Q37).
 - Commanding fleets (orders to ships other than the player's).
-- Docking, recovering fighters into a bay, boarding and salvage of hulks (M32 or later).
-- Story missions with the fleets (M32); voiced lines (M33).
+- Docking, recovering fighters into a bay, boarding and salvage of hulks (no milestone yet).
+- Story missions with the fleets (a milestone each); voiced lines (M103).
 
 ## Design
 
@@ -229,7 +229,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T141](m10/T141.md) | A | Babylon 5 is the reference model: the default, scenarios and traffic at its size; the old stations removed | T140 | Opus | done |
 | [T142](m10/T142.md) | A | Floods and lamps on the reference Babylon 5, matched to the lighting references | T139 | Opus | done |
 | [T143](m10/T143.md) | A | Colours of the reference Babylon 5 from the T24 references: brightness, the blue | T142 | Opus | done |
-| [T144](m10/T144.md) | A | Far meshes (20 km first) and video memory of the reference Babylon 5 | T141, T125, T131, T150 | Opus | not started |
+| [T144](m10/T144.md) | A | Far meshes (20 km first) and video memory of the reference Babylon 5 | T141, T125, T131, T150 | Opus | in progress |
 | [T145](m10/T145.md) | G | Agent waits that cannot hang: `ci_wait.sh`, a hold limit in `godot_lock.sh`, renders that fail fast | - | Sonnet | done |
 | [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | done |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar: two GPU runs at once, `--gpu-index` from the lock, measured with sensors | T145 | Sonnet | done |
@@ -242,16 +242,16 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T154](m10/T154.md) | A | Capital ships steer around rocks; the civilian escort's carrier keeps out of the asteroid fields | T122 | Opus | in progress |
 | [T155](m10/T155.md) | A | Babylon 5's overlapping meshes found and fixed (the Cobra bay doors flicker) | T141 | Opus | in progress |
 | [T156](m10/T156.md) | A | Capital ships' event sounds: hooks for fighter launch, bay doors and break-up | T122 | Fable | not started |
-| [T157](m10/T157.md) | A | The 17-mount defense grid balanced: raid length and the cruiser fight back in their bands | T150 | Opus | not started |
+| [T157](m10/T157.md) | A | The 17-mount defense grid balanced: raid length and the cruiser fight back in their bands | T150, T90 | Opus | not started |
 | [T158](m10/T158.md) | A | The shader warm-up's engine errors in the real renderer (`instance_set_base` from `warmup_hold.gd`) | | Opus | in progress |
 | [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, Q149's starburst opening every jump point, the shot rules' two exceptions | T153 | Opus | done |
 | [T160](m10/T160.md) | A | The grid's deck turrets set into the hull: casings back-mounted with their doors flush, real hull openings, E1 on the frame ring | T150 | Opus | in progress |
 | [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | in progress |
-| [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | in progress |
-| [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a list grouped by target group and sorted by distance | | Opus | in progress |
+| [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | done |
+| [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a list grouped by target group and sorted by distance | | Opus | done |
 | [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges: an inner wall and torn-metal faces on the cuts (Q174) | T11 | Opus | not started |
 | [T165](m10/T165.md) | A | Every list menu wraps: down from the bottom row returns to the top and up from the top to the bottom (Q177) | T163 | Opus | in progress |
-| [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | in progress |
+| [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | done |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | in progress |
 | [T168](m10/T168.md) | A | Capital ships in free flight for the maintainer's play test: third person only, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
 | [T169](m10/T169.md) | A | Forward guns that cross at the target's range: the shots of a capital's guns and beams locked ahead turn inward, from the nearest crossing its hull allows out to parallel (Q196) | T31 | Opus | in progress |

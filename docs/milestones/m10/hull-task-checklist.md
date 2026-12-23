@@ -43,8 +43,8 @@ On top of it:
   generator and style where they fit (`docs/assets-starfury.md`).
 
 - **Big civilians (T51 to T56):** as the capital hulls, on T05: sections (cargo, fuel, habitat, engine, bridge),
-  hardpoints for engines and lights and, where a mission needs them, docking and berths (set when it is planned: M18 for
-  the mining transport, M24 for the Asimov liner). No weapons unless T01's notes say otherwise.
+  hardpoints for engines and lights and, where a mission needs them, docking and berths (set when it is planned: M24 for
+  the mining transport, M45 for the Asimov liner). No weapons unless T01's notes say otherwise.
   T56's doors move (Q43).
 - **Small craft (T57, T58):** M5's civilian pipeline (`docs/assets-civilian.md`), as the cargo pod (M7-T33): generator
   and style, hardpoints, `ShipSpec` (the Flyer's skin: Q45). The missions that need them wire them.
@@ -56,7 +56,7 @@ On top of it:
   shuttle the fleet's grey with one red band. Small craft by Q38's budgets: one 2 048 px atlas, 13.3 MB high and 3.3 MB
   low (a mip level down); about 13 and 14 MB of video memory measured. Hardpoints as the civilians', no turrets, plus
   `docking_ports[]` (the shuttle's stern hatch; none stands out on the atmospheric shuttle). `ShipSpec`s
-  `assets/ships/ea_shuttle.tres` and `ea_atmo_shuttle.tres` (first numbers; M24 tunes the shuttle as a player ship) and
+  `assets/ships/ea_shuttle.tres` and `ea_atmo_shuttle.tres` (first numbers; M45 tunes the shuttle as a player ship) and
   one catalogue entry each.
   **A catalogue flag was added**: `random_pool: false` keeps a civilian out of the hulls random traffic, encounters and
   `random_civilian` spawns draw from (`ShipCatalog.civilian_types`), so older scenarios' seeded picks stay as they were

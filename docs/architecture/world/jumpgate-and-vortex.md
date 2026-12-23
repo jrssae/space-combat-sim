@@ -46,7 +46,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   has unfolded, so a small disc or ring is as blue as the open funnel. A point is open 2.6 s after it is asked for
   (`VortexTiming.point_forming_s()`; 2.5 s before), a gate 4.6 s (3.5 s). The funnel's pale layer is **feathers**: short
   tongues along the spiral in two sizes, in the patch layer's place in `VortexLod`, so the detail levels and their cost are M6's.
-  The amber hyperspace side of the GIF is recorded for M11, not built.
+  The amber hyperspace side of the GIF is recorded for hyperspace (M22), not built.
 - **The opening starburst (Q149, M10-T159).** Every jump point, gate or ship-made, arriving or departing, opens on one common
   **starburst** in place of the round opening flash above (`jump_burst.gdshader`, data `burst` in `vortex_look.json`), after
   `references/show/jump_point/Jump_Point_Form.jpg`. A small star appears at the mouth's centre (`burst.from_size` 0.03 mouth
@@ -85,7 +85,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
 - **The player's jump** (`GateJumpPrompt`, `GateJump`, `GateAutopilot`, `JumpgateHost`): within 10 km with the gate targeted the HUD
   shows `HOLD X / SHIFT / MOUSE 4: JUMP` within 2 km (a 2 s hold since M7-T27, §20.5; a tap is auto-track); the controls lock, the autopilot lines up 1 440 m out (around the arms
   if behind) and runs in at 250 m/s under a `CinematicShot`, a flash, a fade and 2 s of black, then the ship comes **back out through
-  the blue vortex** at 200 m/s and control returns after 3 s or 500 m. In M6 the trip is a round trip; hyperspace (M11) replaces it.
+  the blue vortex** at 200 m/s and control returns after 3 s or 500 m. In M6 the trip is a round trip; hyperspace (M22) replaces it.
   The run-in (and with it the vortex and the shot) starts only once the ship is at the departure point and no longer flying away
   from the gate: a ship just back from a jump crosses that point outbound and turns round first (M7-T28). The gate takes the
   request only from within 2 km (`GateJumpRequest`, `data/jump/gate_request.json`; `JumpgateHost.jump_refusal` and
@@ -123,7 +123,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   guard test over all shot data checks the data; the director shares a stage out in even takes and lets the last one run on to its
   limit when the stage ends late). The beats are data (`data/jump/player_jump.json`, `GateJump`): the ship is swallowed from the mouth
   to the ring in 1.2 s (`VortexTransits` carries it at the speed that takes), the ring's flash shows 0.3 s, a hard cut to 0.75 s of
-  black (M28's hyperspace goes there), a hard cut to the arrival side, where the departure vortex is ended so the arrival opens at
+  black (hyperspace, M22, goes there), a hard cut to the arrival side, where the departure vortex is ended so the arrival opens at
   once on the pylons' glow, and the ship bursts out of the ring in 1.0 s with the core glowing behind it in its one ring flash, held
   at its peak until the ship is out (`VortexTransits.flash`'s `hold_s`; never a train of flashes, M10-T159), its running
   lights on and its mains glowing (`ThrusterVisuals.main_glow_floor`). No fades. During the shots the player's ship carries the

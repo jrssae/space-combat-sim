@@ -14,7 +14,7 @@ This is a navigation index.
 - [Organic hulls and the sheen layer (M10-T06)](assets-capital/shared.md)
 - [Class budgets (M10 Q38)](assets-capital/shared.md)
 - [Far meshes (M10-T89)](assets-capital/shared.md)
-- [`raider_strike_carrier` (M12-T19)](assets-capital/ships/raider_strike_carrier.md)
+- [`raider_strike_carrier` (M10-T19)](assets-capital/ships/raider_strike_carrier.md)
 - [`ea_omega` (M10-T21; rebuilt spec-first off the Agamemnon in M10-T68)](assets-capital/ships/ea_omega.md)
 - [`ea_nova` (M10-T23)](assets-capital/ships/ea_nova.md)
 - [`ea_hyperion` (M10-T22)](assets-capital/ships/ea_hyperion.md)
@@ -52,9 +52,9 @@ Read [Class budgets (M10 Q38)](assets-capital/shared.md).
 
 Read [Far meshes (M10-T89)](assets-capital/shared.md).
 
-### `raider_strike_carrier` (M12-T19)
+### `raider_strike_carrier` (M10-T19)
 
-Read [`raider_strike_carrier` (M12-T19)](assets-capital/ships/raider_strike_carrier.md).
+Read [`raider_strike_carrier` (M10-T19)](assets-capital/ships/raider_strike_carrier.md).
 
 ### `ea_omega` (M10-T21; rebuilt spec-first off the Agamemnon in M10-T68)
 
