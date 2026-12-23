@@ -104,12 +104,13 @@ capitals' placeholders: `gun_heavy`, `gun_medium`, `explosion_capital`.
 | Interceptors, fighters, mines | none |
 | Jump | its own point, 1 500 m ahead of the bow |
 | Mass, inertia | 4.27e8 kg (the manifest's), a solid box's |
-| Ahead, sideways and up (no retros) | 0.375, 0.10 m/s2 |
-| Turn build-up: pitch, yaw, roll | 0.228 deg/s2 each |
-| Top turn rate; a 180 deg turn (yaw) | 2.5 deg/s (roll 2); about 83 s |
+| Ahead, braking on its weak retros, sideways and up | 0.75, 0.075, 0.10 m/s2 |
+| Turn build-up: pitch, yaw, roll | 3, 3, 0.228 deg/s2 |
+| Top turn rate; a 180 deg turn (yaw) | 20 deg/s (roll 2); 18.4 s from rest to rest |
 
-- **Handling:** the Hyperion's per unit of mass and inertia, the nearest capital in size; balance is its own task. With no retros
-  it turns about to brake.
+- **Handling:** the Hyperion's per unit of mass and inertia, the nearest capital in size; balance is its own task. It
+  comes about as the Nova does (Q200, `tests/integration/test_warship_turns.gd`), its bow never past the heading. Its retros are too
+  weak to stop on, so an AI turns about to brake.
 - **The heavy lines:** the pods hold the guns 648 m apart and 116 and 131 m below the middle. The helm turns the bow onto the
   target's middle and the shots turn side to side to cross there (`docs/architecture/capital-ships/weapons.md` §22.7, "Locked
   ahead"), no nearer than the bow itself (640 m ahead of the ship's middle, 38 degrees in). Their height does not
