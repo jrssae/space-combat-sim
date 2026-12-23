@@ -186,6 +186,16 @@ class PrimusBuildTests(unittest.TestCase):
         assert_far_mesh_holds(self, self.dir, mesh, self.hp["length_m"])
         self.assertTrue(all(s["coat"] == COAT for s in mesh["surfaces"]))
 
+    def test_the_huds_wireframe_has_a_mesh_of_the_hulls_large_shapes(self) -> None:
+        wire = self.manifest["mesh"]["wire"]
+        self.assertEqual(self.manifest["pieces"][cap.HULL_PIECE]["mesh"]["wire"], wire)
+        self.assertIn(self.dir / wire["file"], [Path(p) for p in self.out.files])
+        drawn = glb_triangles(self.dir / wire["file"])
+        self.assertEqual(len(drawn), wire["triangles"])
+        lo, hi = drawn.min(axis=(0, 1)), drawn.max(axis=(0, 1))
+        np.testing.assert_allclose(lo[[0, 2]], np.array(self.manifest["aabb_min"])[[0, 2]], atol=12.0, err_msg="from wing to wing and to the prongs' tips")
+        np.testing.assert_allclose(hi[[0, 2]], np.array(self.manifest["aabb_max"])[[0, 2]], atol=12.0, err_msg="and to the tail's")
+
     def test_the_prongs_grooves_are_flagged_to_fade_from_afar(self) -> None:
         mesh = self.manifest["mesh"]
         self.assertEqual({s["edge_band"]["line_m"] for s in mesh["surfaces"] if not s["blend"]}, {GROOVE_M})

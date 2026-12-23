@@ -20,11 +20,15 @@ Options: ``spacing``, ``atlas_px``, ``detail_px`` (``core/capital.build``) and t
 
 from __future__ import annotations
 
+import dataclasses
 import functools
+from pathlib import Path
 
 from ..core import capital as cap
 from ..core import collision as col
+from ..core import wire_mesh
 from ..core.context import AssetOutputs, BuildContext
+from ..core.manifest import write_manifest
 from ..core.textured_mesh import import_sidecar
 from ..parts import capital as cp
 from ..parts import capital_gun_rigs as rigs
@@ -32,6 +36,7 @@ from ..parts import centauri_primus_guns as guns
 from ..parts import centauri_primus_hull as hull
 from ..parts import centauri_primus_marks as marks
 from ..parts import centauri_primus_source as source
+from ..parts import centauri_primus_wire as wire
 from ..styles.centauri_primus import COAT, LIGHTS, centauri_primus, trims, turret_style
 
 ASSET_ID = "centauri_primus"
@@ -107,13 +112,16 @@ def missing() -> str:
 
 def build(ctx: BuildContext) -> AssetOutputs:
     """Generate the Primus into ``ctx.out_dir``. Its color and glow maps take the better compression: the usual one turns dark grays pink
-    and green block by block."""
+    and green block by block. The HUD's wireframe has a mesh of its own."""
     out = cap.build(spec(), ctx)
+    manifest = out.manifest
+    wired = wire_mesh.add_wire(Path(ctx.out_dir), manifest, cap.HULL_PIECE, *wire.mesh())
+    write_manifest(Path(ctx.out_dir), manifest)
     fine = {f"{ASSET_ID}_{key}{low}.png.import": key for key in FINE_MAPS for low in ("", "_low")} | {f"{ASSET_ID}_detail_albedo.png.import": "albedo"}
     for path in out.files:
         if path.name in fine:
             path.write_text(import_sidecar(fine[path.name], high_quality=True), encoding="utf-8", newline="\n")
-    return out
+    return dataclasses.replace(out, files=(*out.files, *wired))
 
 
 def _build_turret(ctx: BuildContext, kind: str) -> AssetOutputs:

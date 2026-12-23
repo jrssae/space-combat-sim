@@ -68,6 +68,8 @@ The capital contract (`docs/assets-capital/shared.md`). No beams.
 - Every turret turns 360 degrees and rests dead ahead (`docs/architecture/capital-ships/turning-guns.md` §22.17); the lower ones are the
   same, upside down. The thin tubes above each pair of barrels are sights and never fire. The hull has only the seats; each turret is a
   model of its own with a moving body, collision and picture, and the hull's far mesh does not have it.
+- **The HUD's wireframe** has a mesh of its own (`parts/centauri_primus_wire.py`): the hull, prongs, wings, fins, engines and tail, the
+  bay as a box, and none of the plating. About 3 100 lines (the Omega 4 800, the Nova 6 300, the Vorchan 6 000).
 - `engines[]`: four, a quarter of the thrust each; no side or retro nozzles, since the drive is gravimetric.
 - `jump_point`: its own, 1 500 m ahead of the prongs' tips, a mouth of 650 m radius.
 - `lights[]`: the bay's light and four lamps at its mouth, a white core in a peach halo on each prong's tip, a red light on each tail

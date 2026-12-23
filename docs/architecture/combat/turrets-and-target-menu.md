@@ -195,11 +195,11 @@ menu's panel (ring and list) and the HUD's target box draw it as the outline of 
 (`TargetPreviewModel.fade_alpha`; `HudWires.target_alpha` for the box), with no lines inside and no damage colours. The solid
 is built once per hull with its asset (`tools/procgen/core/outline_mesh.py`, run by `build_one` for every hull that can be
 unknown: the catalogue's ships and capitals with a freighter's pods, the station and the display models): each mesh entry's
-far mesh (else the mesh), welded, its parts under 12 % of the hull's radius across dropped (aerials, turrets, loose plates),
+wire mesh or far mesh (else the mesh), welded, its parts under 12 % of the hull's radius across dropped (aerials, turrets, loose plates),
 thinned to 3 000 triangles where the shape allows, written beside the source as `<source>_outline.glb` and named in the
 entry's `outline`. `python3 -m tools.procgen outline <ids|all>` adds them to hulls already built. `HudWires.outline_parts_of`
 places them as `parts_of` places the wireframe; `WirePreview.show_hull(..., outline_only = true)` finds no edges and swaps the
-depth pass for `wire_silhouette.gdshader`: a line only where the solid meets space open to the view's edge along one of eight
+depth pass for `wire_silhouette.gdshader`: a line only where the solid meets space open to the view's edge along one of sixteen
 directions, gaps under about 1.6 % of the view's height closed, and a hole the hull closes round filled in the ground colour, so
 neither a slot nor a ring's middle shows. A known contact keeps the full wireframe.
 
@@ -234,10 +234,14 @@ frame; the frame rate stays at the 144 Hz cap in the dogfight and in `bench batt
 **The HUD's damage wireframes (M10-T78, Q74, Q120).** The YOU panel and the target box draw the same lines through two more
 `WirePreview`s (`HudWires`, a child of `Hud`, provider `hud_wires`), `fixed`: the hull holds still, bow toward the camera
 turned 30 degrees, seen from 30 degrees above (`WireFraming.FIXED_*`, framed by `fixed_view_height`), and the viewport draws one
-frame (`UPDATE_ONCE`) when the hull, its lines or a colour changes. Fighters and civilians are drawn from their hull mesh (with
+frame (`UPDATE_ONCE`) when the hull, its lines or a colour changes. They are drawn about twice the panels' size, smaller in a window under
+1 080 lines (`HudWires.view_px`), or thin lines would break into dots. Fighters and civilians are drawn from their hull mesh (with
 pods), capitals, Babylon 5 and the raider strike carrier from their far meshes (M10-T89, M10-T125: `RenderPiece.wire_mesh`, every rotating
 section's piece posed as it turns; the strike carrier's from its manifest, `HudWires.far_mesh_of`), except the Asimov, drawn from its
-full pieces (`HudWires.FULL_MESH_TYPES`: its far meshes are heavier than its full ones and draw five times the lines). `WireDamage` splits each part's lines by the zone of their middle,
+full pieces (`HudWires.FULL_MESH_TYPES`: its far meshes are heavier than its full ones and draw five times the lines). A hull whose far
+mesh still gives a tangle at the panel's size (the Primus, a wide hull covered in plates) brings a wire mesh of its large shapes: its
+generator calls `tools/procgen/core/wire_mesh.py`, the manifest's mesh entry names it (`wire`), and it takes the far mesh's place in
+both panels, the ship list and the unknown contact's outline. `WireDamage` splits each part's lines by the zone of their middle,
 one line mesh and material a zone: a fighter's `DamageZones` (where a hit is booked), a capital's sections (`CapitalDamage.nearest`)
 then its weapon kinds as small crosses at the mounts (turrets with the interceptors, beams, missiles), Babylon 5's section boxes,
 else the whole hull. Each zone's colour is `HudLayout.damage_color` of its severity (a section by its points, a weapon kind by

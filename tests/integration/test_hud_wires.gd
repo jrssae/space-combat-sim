@@ -5,6 +5,7 @@ extends GutTest
 ## a new target is framed for its own size in the frame it is first drawn.
 
 const OMEGA: StringName = &"ea_omega"
+const PRIMUS: StringName = &"centauri_primus"
 
 var main: Main
 
@@ -149,6 +150,16 @@ func test_the_you_panel_shows_the_hull_the_player_flies_held_still() -> void:
 	assert_not_null(main.hud.frame.own_wire)
 
 
+func test_a_small_window_draws_them_smaller_so_thin_lines_hold() -> void:
+	assert_eq(HudWires.view_px(1080.0), HudWires.VIEW_PX)
+	assert_eq(HudWires.view_px(2160.0), HudWires.VIEW_PX, "never larger")
+	assert_eq(HudWires.view_px(540.0), HudWires.VIEW_PX / 2, "the smallest window: still twice the panel")
+	await get_tree().process_frame
+	var want: Vector2i = HudWires.view_px(get_viewport().get_visible_rect().size.y)
+	assert_eq(main.hud.wires.own.size, want)
+	assert_eq(main.hud.wires.target.size, want)
+
+
 func test_the_players_damage_colours_its_zone() -> void:
 	var own: WirePreview = main.hud.wires.own
 	await _built(own)
@@ -227,6 +238,8 @@ func test_every_capital_and_the_station_draw_their_rotating_sections_from_far_me
 			assert_not_null(piece.far_node, "%s: its %s has a far mesh" % [type, piece.name])
 			if full:
 				assert_true(meshes.has(piece.whole_mesh()), "%s: its %s's full mesh is drawn" % [type, piece.name])
+			elif type == PRIMUS:
+				assert_true(meshes.has(piece.wire_mesh()) and piece.wire_mesh() != piece.far_node.mesh, "%s: its own wire mesh is drawn" % type)
 			elif piece.far_node != null:
 				assert_true(meshes.has(piece.far_node.mesh), "%s: its %s's far mesh is drawn" % [type, piece.name])
 		for rotor: CapitalRotor in cap.rotors:
@@ -253,6 +266,31 @@ func test_every_capital_and_the_station_draw_their_rotating_sections_from_far_me
 		assert_not_null(piece.far_node, "Babylon 5's %s has a far mesh" % piece.name)
 		if piece.far_node != null:
 			assert_true(meshes.has(piece.far_node.mesh), "Babylon 5's %s is drawn from its far mesh" % piece.name)
+
+
+func test_a_hull_with_its_own_wire_mesh_draws_it_everywhere() -> void:
+	# The Primus's far mesh gave a tangle at the panel's size: its wire mesh holds its large shapes alone.
+	var cap: CapitalShip = CapitalShip.create(PRIMUS, &"centauri", "Wire Primus", main.world.rest_velocity())
+	assert_not_null(cap, "the Primus is generated (scripts/gen_assets.sh)")
+	if cap == null:
+		return
+	main.world.spawn(cap, main.world.to_universe(main.ship.global_position + Vector3.RIGHT * 12000.0), Basis.IDENTITY)
+	await wait_physics_frames(1)
+	var entry: Dictionary = MeshAssets.read_manifest(String(PRIMUS))["pieces"]["hull"]["mesh"]
+	var parts: Array[Dictionary] = HudWires.parts_of(cap)
+	assert_eq(_meshes(parts), _meshes(HudWires.parts_of_type(PRIMUS)), "the ship list draws what the HUD draws")
+	assert_eq(parts.size(), 1)
+	assert_eq(String(entry["outline"]["source"]), String(entry["wire"]["file"]), "an unknown one's outline is made from it")
+	var wire: Mesh = parts[0]["mesh"]
+	assert_ne(wire, (cap.find_children("*", "RenderPiece", true, false)[0] as RenderPiece).far_node.mesh, "not its far mesh")
+	var lines: PackedVector3Array = FeatureEdges.from_mesh(wire)
+	var omega: int = 0
+	for part: Dictionary in HudWires.parts_of_type(OMEGA):
+		omega += FeatureEdges.from_mesh(part["mesh"]).size()
+	assert_lt(lines.size(), omega, "fewer lines than the Omega's")
+	var zones: Dictionary = HudWires.damage_of(cap).split(lines, parts[0]["transform"])
+	for zone: int in cap.damage.sections.size():
+		assert_true(zones.has(zone), "%s has lines to show its damage" % cap.damage.sections.keys()[zone])
 
 
 func test_the_strike_carrier_is_drawn_from_its_far_mesh() -> void:
