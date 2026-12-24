@@ -107,3 +107,5 @@ Primus fleet.
 3. T202's timed runs, on every machine, then a value of `capital_shadows` for each preset.
 4. The far tier's per-ship script.
 5. The engine writes of drums and gun pairs, batched.
+6. From M10 (the maintainer, 2026-12-24): **M10-T47**, a fleet action of several factions in view with the tick inside the 60 Hz budget, or a report with options
+   for what does not fit; **M10-T45's measuring half**, M4's targets measured again with real ships; T105's and T167's benches (100 Omegas, a Nova fleet).
