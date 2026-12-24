@@ -175,7 +175,8 @@ func test_a_hull_that_heals_back_over_the_limit_keeps_withdrawing_until_it_is_re
 	_recovery().join(a, {"rate": 0.02, "quiet_s": 1.0, "limit_share": 0.2})
 	# Its hull just under the limit, by hits spread over its sections.
 	for section: String in a.damage.sections:
-		_hit(a, section, a.damage.sections[section].max_hp * (0.85 if not a.damage.sections[section].is_subsystem() else 0.4))
+		var tough: float = float(CapitalData.section_toughness().get(a.damage.sections[section].kind, 1.0))
+		_hit(a, section, a.damage.sections[section].max_hp * (0.85 if not a.damage.sections[section].is_subsystem() else 0.4) / tough)
 	var over: float = 0.31 * a.damage.hull_max
 	_set_hull(a, 0.29)
 	await _fly(5.0, func() -> bool: return bool(brains.brain_state(a).get("leaving", false)))

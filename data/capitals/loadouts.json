@@ -720,7 +720,7 @@
   "ea_nova": {
    "task": "T23",
    "class": "dreadnought",
-   "hull": 36000,
+   "hull": 45000,
    "jump": "gate",
    "weapons": {
     "ea_pulse_cannon_fixed": 8,

@@ -75,11 +75,11 @@ var _slots: Dictionary = {}  # "mount:<name>", "engine:<name>", "bay:<name>" or 
 
 ## The damage model of a hull of `p_hull_max` points from its `sections` (`CapitalSections`) and `hardpoints`.
 static func build(p_sections: CapitalSections, hardpoints: Dictionary, p_hull_max: float) -> CapitalDamage:
-	return from_entries(p_sections.by_name, hardpoints, p_hull_max)
+	return from_entries(p_sections.by_name, hardpoints, p_hull_max, CapitalData.section_toughness())
 
 
 ## The same from section entries by name (`kind`, `piece`, `hull_share`, `aabb_min`, `aabb_max`): a station's too.
-static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max: float) -> CapitalDamage:
+static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max: float, toughness: Dictionary = {}) -> CapitalDamage:
 	var out := CapitalDamage.new()
 	for key: String in CapitalData.SECTION_DEFAULTS:
 		out._rules[key] = CapitalData.section_rule(key)
@@ -91,7 +91,7 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
 		s.name = name
 		s.kind = str(raw.get("kind", "structure"))
 		s.piece = str(raw.get("piece", CapitalSections.HULL))
-		s.max_hp = maxf(out.hull_max * float(raw.get("hull_share", 0.0)), HullHealth.MIN_MAX_HP)
+		s.max_hp = maxf(out.hull_max * float(raw.get("hull_share", 0.0)) * float(toughness.get(s.kind, 1.0)), HullHealth.MIN_MAX_HP)
 		s.hp = s.max_hp
 		var lo: Vector3 = _vec3(raw.get("aabb_min"))
 		s.box = AABB(lo, _vec3(raw.get("aabb_max")) - lo).abs()

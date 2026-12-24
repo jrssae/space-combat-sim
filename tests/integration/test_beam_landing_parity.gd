@@ -21,10 +21,12 @@ var _threads_backup: Variant = null
 
 func before_all() -> void:
 	CapitalHangar.stocked_on_spawn = false  # its capitals are alone here: their hangars stay empty (M10-T17)
+	RecordedOmega.plain_sections()
 
 
 func after_all() -> void:
 	CapitalHangar.stocked_on_spawn = true
+	RecordedOmega.restore_sections()
 
 
 func before_each() -> void:

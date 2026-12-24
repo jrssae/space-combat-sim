@@ -41,10 +41,12 @@ static var _live_reference: Dictionary = {}  # Windows mode: the six-thread run 
 # The Omegas' hangars stay empty (M10-T17's switch, when the hangar has it): only the hulls placed here.
 func before_all() -> void:
 	(CapitalHangar as GDScript).set(&"stocked_on_spawn", false)
+	RecordedOmega.plain_sections()
 
 
 func after_all() -> void:
 	(CapitalHangar as GDScript).set(&"stocked_on_spawn", true)
+	RecordedOmega.restore_sections()
 
 
 func before_each() -> void:

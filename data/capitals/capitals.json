@@ -45,7 +45,8 @@
   "power_stage_level": 0.5,
   "mount_reach_m": 10.0,
   "engine_hit_points": 1500.0,
-  "bay_hit_points": 1500.0
+  "bay_hit_points": 1500.0,
+  "section_toughness": {"bridge": 5.0, "fuel": 5.0}
  },
  "station_damage": {
   "_doc": "M10-T65 (Q72): a station takes damage by the capitals' rules (section_damage) on its own sections (StationSections, 5 000 points each) and grid mounts; its hull's total is its sections' points together. section_kinds: the sections that are its bridge and reactor (the rest are hull); blast: the class row and section kind of its death blast (blasts.sections, unscaled). Babylon 5 is always destructible: losing it fails the mission.",

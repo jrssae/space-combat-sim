@@ -109,6 +109,13 @@ static func section_rule(key: String) -> float:
 	return float(value) if value is float or value is int else float(SECTION_DEFAULTS.get(key, 0.0))
 
 
+## How many times its hull share a section of each kind holds (`section_damage.section_toughness`); a kind it does not list holds one.
+static func section_toughness() -> Dictionary:
+	var table: Variant = _read().get("section_damage")
+	var by_kind: Variant = (table as Dictionary).get("section_toughness") if table is Dictionary else null
+	return by_kind if by_kind is Dictionary else {}
+
+
 ## A mount's own hit points: by its weapon when the table names it, else by its weapon's kind when `weapon` names one in the
 ## loadouts, else by the hardpoint's `mount_kind`.
 static func mount_hit_points(weapon: String, mount_kind: String) -> float:

@@ -331,14 +331,15 @@ func test_a_mixed_fleet_is_real_ships_of_every_kind_and_leaves_nothing_behind() 
 	assert_false(BenchRunner.parse_options(PackedStringArray(["hull=boxes"]))["ok"])
 	assert_eq(BenchRunner.parse_options(PackedStringArray(["hull=mix"]))["arrive"], BenchRunner.ARRIVE_PLACED)
 	assert_false(_exec("bench furball 10 1 hull=mix").ok, "only a battle has capitals to mix")
-	assert_true(_exec("bench battle 40 2 warmup=0 seed=1 capitals=0.25 rocks=0 hull=mix label=mix_test").ok)
+	var kinds: int = BenchFleet.capitals().size()  # a quarter of the ships: one of every kind
+	assert_true(_exec("bench battle %d 2 warmup=0 seed=1 capitals=0.25 rocks=0 hull=mix label=mix_test" % (4 * kinds)).ok)
 	await _ticks(2)
 	var capitals: Array[CapitalShip] = []
 	for node: Node in main.world.get_children():
 		if node is CapitalShip:
 			capitals.append(node as CapitalShip)
-	assert_eq(capitals.size(), 10)
-	assert_eq(main.ships.alive().size(), 30, "and nothing from a hangar")
+	assert_eq(capitals.size(), kinds)
+	assert_eq(main.ships.alive().size(), 3 * kinds, "and nothing from a hangar")
 	assert_eq(main.bench.standins.capitals().size(), 0, "no boxes")
 	var drums: int = 0
 	var gun_pairs: int = 0
@@ -352,7 +353,7 @@ func test_a_mixed_fleet_is_real_ships_of_every_kind_and_leaves_nothing_behind() 
 	var s: Dictionary = _summary_of("mix_test")
 	assert_eq(String(s.get("aborted", "?")), "")
 	var fleet: Dictionary = s.get("fleet", {})
-	assert_eq(int(fleet.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)), 40)
+	assert_eq(int(fleet.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)), 4 * kinds)
 	for type: StringName in BenchFleet.capitals():
 		assert_eq(int(fleet.get(String(type), 0)), 1, "one %s" % type)
 	assert_false(BenchLayout.fleet_mix)
