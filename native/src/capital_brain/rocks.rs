@@ -41,7 +41,7 @@ const ROCKS_NEAR: i64 = 96;
 /// Below this speed, m/s, nothing is closed on fast enough to steer round (the filter's own floor).
 const MOVING_MPS: f64 = 3.0;
 /// The most a bow leans off its course so its mains help its side thrusters bend its way, rad (60 degrees).
-const LEAN_MAX_RAD: f64 = std::f64::consts::FRAC_PI_3;
+pub const LEAN_MAX_RAD: f64 = std::f64::consts::FRAC_PI_3;
 
 /// The look-ahead of a hull flying `spec`'s helm with a sphere of `radius`, s: a quarter turn from rest, a slide aside past
 /// the largest rock on the better of its mains and side thrusters, and a settle.

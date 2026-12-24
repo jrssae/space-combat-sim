@@ -138,7 +138,8 @@ func withdrawing_via(ship: CapitalShip) -> StringName:
 	return _via.get(ship, &"")
 
 
-## `ship`'s brain as the core holds it: `{state, target, aim, attitude, thinks, held, exit, withdraw_asked, order}`, empty
+## `ship`'s brain as the core holds it: `{state, target, aim, attitude, thinks, held, exit, withdraw_asked, order,
+## clear_shot_m}` (how far it has left to a place with a clear shot, 0 on no such move), empty
 ## when it has none.
 func brain_state(ship: CapitalShip) -> Dictionary:
 	var core: Object = _core()
@@ -146,7 +147,8 @@ func brain_state(ship: CapitalShip) -> Dictionary:
 	if raw.size() < 9:
 		return {}
 	return {"state": StringName(raw[0]), "target": int(raw[1]), "aim": raw[2], "attitude": int(raw[3]), "thinks": int(raw[4]),
-			"held": int(raw[5]) == 1, "exit": int(raw[6]), "withdraw_asked": bool(raw[7]), "order": int(raw[8])}
+			"held": int(raw[5]) == 1, "exit": int(raw[6]), "withdraw_asked": bool(raw[7]), "order": int(raw[8]),
+			"clear_shot_m": float(raw[16])}
 
 
 func _physics_process(delta: float) -> void:

@@ -26,7 +26,7 @@ pub const BRAIN_LEN: usize = 7;
 const RETROS_FULL: f64 = 1.0;
 const RETROS_WEAK: f64 = 2.0;
 /// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
-pub const TUNING_LEN: usize = 18;
+pub const TUNING_LEN: usize = 20;
 /// `FlightBatch`'s command layout per ship.
 const CMD_SCALARS: usize = 4;
 const CMD_VECTORS: usize = 6;
@@ -200,12 +200,14 @@ impl ScsSimCore {
             keep_bonus: n[10],
             attitude_margin: n[11],
             launch_m: n[12],
+            clear_shot_wait_s: n[13],
+            clear_shot_most_m: n[14],
             runs: RunTuning {
-                fire_from_m: n[13],
-                fire_to_m: n[14],
-                open_m: n[15],
-                replan_s: n[16],
-                regroup_m: n[17],
+                fire_from_m: n[15],
+                fire_to_m: n[16],
+                open_m: n[17],
+                replan_s: n[18],
+                regroup_m: n[19],
             },
         };
         true
@@ -580,7 +582,7 @@ impl ScsSimCore {
 
     /// `body`'s brain as the console and tests read it: `[state, target body, aim (or null), attitude, thinks, mode, exit,
     /// withdraw asked, order body, hostile fighters and warships within its launch reach, launching, the player's ordered
-    /// target, its part, jump out and attack (M10-T77)]`; empty without one.
+    /// target, its part, jump out and attack (M10-T77), its move for a clear shot (m left, 0 none; whether its bow turns onto it)]`; empty without one.
     #[func]
     fn capital_brain_state(&self, body: i64) -> VarArray {
         let mut out = VarArray::new();
@@ -603,6 +605,8 @@ impl ScsSimCore {
             out.push(&i64::from(row.entry.status.ordered_part).to_variant());
             out.push(&row.entry.status.ordered_out.to_variant());
             out.push(&row.entry.status.ordered_attack.to_variant());
+            out.push(&m.clear.left_m.max(0.0).to_variant());
+            out.push(&(m.clear.left_m > 0.0 && m.clear.turned).to_variant());
         }
         out
     }
@@ -702,6 +706,8 @@ impl ScsSimCore {
             word(u64::from(m.attitude));
             word(u64::from(row.entry.helm.flipping));
             word(m.thinks as u64);
+            word(u64::from(m.clear.held) | (u64::from(m.clear.tries) << 32));
+            word(m.clear.left_m.to_bits());
             word(u64::from(m.threat_fighters) | (u64::from(m.threat_warships) << 32));
         }
         h as i64

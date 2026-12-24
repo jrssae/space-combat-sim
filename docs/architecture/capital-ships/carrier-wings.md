@@ -139,7 +139,7 @@ capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of th
   take another target as a gun does.
 - **Not held.** Interceptors, whose pulses hit no hull; far capitals' rolls, which land on their target alone.
 - **Fleets.** A mount whose every line runs through a friend stays silent while they stand so: an Omega's missile cells beside a ship
-  450 m abreast, a battery with Babylon 5 between it and its foes.
+  450 m abreast. A captain whose guns are mostly held moves for a clear line ([§22.23](clear-shot.md)).
 - **Cost.** A side's friends are listed once a tick, on the first shot that asks, and each question walks that list.
 - **Console.** Providers `capital_guns` and `beams`, key `friend_waits`.
 - **Tests.** Rust `friend_lane/tests.rs`, `capital_gun_kernels/tests/friends.rs`, and in the beams' own; GUT

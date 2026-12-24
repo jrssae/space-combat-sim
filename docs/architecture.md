@@ -797,6 +797,10 @@ Read [22.18 The pilot's seat in a capital](architecture/capital-ships/flown-capi
 
 Read [22.22 Capital ships round rocks (Q148)](architecture/capital-ships/rocks.md) — section 22.22.
 
+### 22.23 A capital moves for a clear shot (Q239)
+
+Read [22.23 A capital moves for a clear shot (Q239)](architecture/capital-ships/clear-shot.md) — section 22.23.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.
