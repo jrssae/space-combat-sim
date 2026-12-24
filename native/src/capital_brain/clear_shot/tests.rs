@@ -11,11 +11,11 @@ use crate::kernels::contact::{Grid, sorted_cells_into};
 use crate::rows::{FLAG_RIGID, ROLE_SURFACE};
 use crate::surface::from_packed;
 
-const OURS: u32 = 0;
-const THEIRS: u32 = 1;
+pub(in crate::capital_brain) const OURS: u32 = 0;
+pub(in crate::capital_brain) const THEIRS: u32 = 1;
 const PERIOD: i64 = 12;
 
-fn v(x: f32, y: f32, z: f32) -> Vector3 {
+pub(in crate::capital_brain) fn v(x: f32, y: f32, z: f32) -> Vector3 {
     Vector3::new(x, y, z)
 }
 
@@ -86,7 +86,7 @@ impl Sky {
             rows.flags.push(FLAG_RIGID | FLAG_HULL_ACTIVE);
             rows.hull_ids.push(body + 1000);
             rows.handles.push(body);
-            rows.rigid.push(half == SHIP);
+            rows.rigid.push(half == SHIP || half == LONG);
             rows.is_static.push(false);
             rows.is_mine.push(false);
             rows.hull_fraction.push(1.0);
@@ -228,6 +228,8 @@ fn steer(rows: &mut Rows, r: usize, spec: &HelmSpec, helm: &mut Helm) {
 }
 
 pub(in crate::capital_brain) const SHIP: [f64; 3] = [30.0, 30.0, 200.0];
+/// An Omega's size, 1.7 km long.
+pub(in crate::capital_brain) const LONG: [f64; 3] = [136.0, 300.0, 857.0];
 const STATION: [f64; 3] = [400.0, 400.0, 2500.0];
 
 // Ours at the origin, its foe 4.2 km off its bow (its holding range) or its flank, and between them a hull of `half`.

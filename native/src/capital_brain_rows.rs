@@ -26,7 +26,7 @@ pub const BRAIN_LEN: usize = 7;
 const RETROS_FULL: f64 = 1.0;
 const RETROS_WEAK: f64 = 2.0;
 /// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
-pub const TUNING_LEN: usize = 21;
+pub const TUNING_LEN: usize = 22;
 /// `FlightBatch`'s command layout per ship.
 const CMD_SCALARS: usize = 4;
 const CMD_VECTORS: usize = 6;
@@ -213,12 +213,13 @@ impl ScsSimCore {
             clear_shot_wait_s: n[13],
             clear_shot_most_m: n[14],
             leave_mps: n[15],
+            apart_m: n[16],
             runs: RunTuning {
-                fire_from_m: n[16],
-                fire_to_m: n[17],
-                open_m: n[18],
-                replan_s: n[19],
-                regroup_m: n[20],
+                fire_from_m: n[17],
+                fire_to_m: n[18],
+                open_m: n[19],
+                replan_s: n[20],
+                regroup_m: n[21],
             },
         };
         true

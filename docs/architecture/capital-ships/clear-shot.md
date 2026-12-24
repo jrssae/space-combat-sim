@@ -32,7 +32,7 @@ seeded hash.
   ship does not close into what stands right ahead. It backs off a hull it lies against, or that leaves it no room to turn, at 10 m/s,
   never out of its main range.
 - **Others.** A friend on a move counts as where it is and as where it is going; of two that set off at once the one that joined first has its way; one
-  closing in lets a friend on its move past.
+  closing in lets a friend on its move past. Ships abreast, moving or not, keep room between their hulls ([§22.28](apart.md)).
 - **What wins.** The detour round rocks (§22.22) and the withdrawal. The one round stations ([§22.25](stations.md)) waits: the move looks at its own way. Under way it looks at the next 1 km at each think and brakes when that is no longer
   free.
 - **Time.** Past a ship 20 to 60 s. Past Babylon 5, from near its hull: 190 to 280 s, so 6 minutes is what `test_clear_shot` allows an Omega (1 degree a
@@ -44,4 +44,4 @@ seeded hash.
 - **Tests.** Rust `capital_brain::clear_shot::tests`; GUT `test_clear_shot` (an Omega round Babylon 5; two that fire through each other settle without a
   ram; 1 and 6 threads, threaded and delayed).
 - **Known gaps.** A hostile hull or station between a ship and its target is no reason to move (guns do not hold for it): a raider capital still
-  flies against Babylon 5. Ships abreast closer than their own length still touch as they turn, as before.
+  flies against Babylon 5.

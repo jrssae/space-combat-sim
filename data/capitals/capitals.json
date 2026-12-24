@@ -349,6 +349,7 @@
   "launch_m": 15000.0,
   "clear_shot_wait_s": 3.0,
   "clear_shot_most_m": 9000.0,
+  "apart_m": 150.0,
   "class_value": {
    "cruiser": 1.0,
    "destroyer": 2.0,

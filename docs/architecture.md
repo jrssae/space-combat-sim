@@ -817,6 +817,10 @@ Read [22.26 Healing and coming back](architecture/capital-ships/healing.md) — 
 
 Read [22.27 Fading in and out (Q223, Q305)](architecture/capital-ships/phase-transit.md) — section 22.27.
 
+### 22.28 Capital ships keep apart (Q304)
+
+Read [22.28 Capital ships keep apart (Q304)](architecture/capital-ships/apart.md) — section 22.28.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

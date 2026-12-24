@@ -10,6 +10,8 @@ fn scene(far: f32, locks: Vec<Lock>) -> (CapitalJob, Rows) {
     for m in &mut spec.mounts {
         m.range_m = 12000.0;
     }
+    let cap = &mut spec.helm.cap;
+    (cap.a_main, cap.a_retro, cap.a_rcs_x, cap.a_rcs_y) = (2.0, 1.0, 1.0, 1.0); // it closes only as fast as it can stop
     let mut rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(0.0, 0.0, -far), 1)]);
     rows.stealth.levels = vec![0, SHARED];
     rows.stealth.ranges_m = [[6000.0, 3000.0], [3000.0, 1200.0]];

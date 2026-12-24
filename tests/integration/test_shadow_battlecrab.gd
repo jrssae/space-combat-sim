@@ -290,8 +290,8 @@ func test_it_blows_up_whole_and_leaves_no_pieces_and_no_hulk() -> void:
 	assert_eq(main.world.find_children("*", "CapitalChunk", true, false).size(), 0, "nothing is left of it")
 
 
-# Three abreast on one enemy, their brains flying them: 2 km apart they turn and close in without touching, and none burns another. Nothing
-# holds captains apart as they converge on one target: abreast much closer than this, limbs of a kilometer's span do touch.
+# Three abreast on one enemy, their brains flying them: 2 km apart they turn and close in without touching, and none burns another. (Nearer
+# together: `test_capitals_apart`.)
 func test_three_abreast_fight_one_enemy_without_touching() -> void:
 	var fleet: Array[CapitalShip] = []
 	for x: float in [-2000.0, 0.0, 2000.0]:

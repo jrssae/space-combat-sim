@@ -32,6 +32,7 @@ use crate::stealth;
 use crate::v3::{add, clampf, dist_sq, distance, div_s, dot, length, maxf, minf, normalized, scale, sub};
 
 mod aim;
+pub mod apart;
 pub mod attitude;
 pub mod clear_shot;
 mod launch;
@@ -188,6 +189,8 @@ pub struct Tuning {
     /// It moves for a clear shot after its line was blocked this long, s, and at most this far, m (0: never).
     pub clear_shot_wait_s: f64,
     pub clear_shot_most_m: f64,
+    /// Capitals keep this much room between their hulls, m (0: they mind no other).
+    pub apart_m: f64,
     /// The fighters' attack runs on a capital (`RunTuning`).
     pub runs: RunTuning,
 }
@@ -249,6 +252,7 @@ impl Default for Tuning {
             launch_m: 15000.0,
             clear_shot_wait_s: 3.0,
             clear_shot_most_m: 9000.0,
+            apart_m: 150.0,
             runs: RunTuning::default(),
         }
     }
@@ -490,6 +494,9 @@ pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F
             continue;
         }
         let mut answer = think_one(job, k, rows, &row_of, r, origin, period as f64 / 60.0);
+        if let (Some(c), MODE_AUTO) = (answer.helm, job.entries[k].status.mode) {
+            answer.helm = Some(apart::keep(job, k, rows, &row_of, r, answer.memory.state, c));
+        }
         steer_clear(job, k, rows, &row_of, grid, &mut query, r, origin, period, &mut answer);
         job.answers.push(answer);
     }

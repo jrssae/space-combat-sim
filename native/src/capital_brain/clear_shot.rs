@@ -177,10 +177,10 @@ struct Big {
 }
 
 // The ship's own hull as a round bar along its keel: how far it reaches ahead of and behind its middle, and its half width, m.
-struct Bar {
-    ahead: f64,
-    astern: f64,
-    half: f64,
+pub(super) struct Bar {
+    pub ahead: f64,
+    pub astern: f64,
+    pub half: f64,
 }
 
 // What one think weighs: the ship and its line, and all that may stand in it or in the way.
@@ -792,7 +792,7 @@ fn bearing_guns(spec: &CapitalSpec, memory: &Memory, basis: &Basis, range_m: f64
 }
 
 // The hull on row `r` as a bar, from its surface's volumes (its sphere without one).
-fn bar_of(rows: &Rows, r: usize) -> Bar {
+pub(super) fn bar_of(rows: &Rows, r: usize) -> Bar {
     let Some(surface) = rows.surface(r) else {
         return Bar { ahead: 0.0, astern: 0.0, half: rows.radii[r] };
     };
