@@ -1,7 +1,7 @@
 class_name StationScene
 extends Node
-## The render comparison's second scene (M4-T27, Q24): Babylon 5's two hull pieces, drawn only (no body, no grid; the game's
-## own is `Station`), the drum turning by the frame's time, 10 capital ships of the bench's fleets holding station around it,
+## The render comparison's second scene (M4-T27, Q24): Babylon 5's two hull pieces, drawn only
+## (`StationPieces`), 10 capital ships of the bench's fleets holding station around it,
 ## 80 fighters in a fight beside it (40 Earth Alliance Starfuries, 40 raiders, invulnerable like the bench's) and a planet 40 km off,
 ## drawn only: a 12 km body pulls nothing (D66, M6-T07). Bench-only: nothing in a scenario builds it.
 ##
@@ -37,15 +37,12 @@ const SIDES: Array[Dictionary] = [
 ]
 
 var services: GameServices = null
-var station: Node3D = null
+var station: StationPieces = null
 var planet: MeshInstance3D = null
 var fighters: Array[Combatant] = []
 var capitals: Array[CapitalShip] = []
 ## The station's centre, universe frame (null while the scene is closed).
 var centre: UniversePos = null
-
-var _drum: Node3D = null
-var _drum_rad_s: float = 0.0
 
 
 func _ready() -> void:
@@ -56,11 +53,6 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
-
-
-func _process(delta: float) -> void:
-	if _drum != null:
-		_drum.rotate_object_local(Vector3.BACK, _drum_rad_s * delta)
 
 
 func is_open() -> bool:
@@ -89,7 +81,6 @@ func close() -> void:
 			node.get_parent().remove_child(node)
 			node.queue_free()
 	capitals.clear()
-	_drum = null
 	station = null
 	planet = null
 	centre = null
@@ -110,7 +101,7 @@ func place_player(view: StringName) -> void:
 
 func _build() -> bool:
 	var anchor: UniversePos = services.world.to_universe(services.ship.global_position - services.ship.global_basis.z * 3000.0)
-	station = _make_station()
+	station = StationPieces.create()
 	if station == null:
 		return false
 	centre = anchor
@@ -120,33 +111,6 @@ func _build() -> bool:
 	_spawn_capitals()
 	_spawn_fighters()
 	return true
-
-
-# Babylon 5's frame and drum as its asset has them; null when it was not generated.
-func _make_station() -> Node3D:
-	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
-	var pieces: Dictionary = manifest.get("pieces", {})
-	if not pieces.has("drum") or not pieces.has("frame"):
-		push_warning("StationScene: %s is not generated (run scripts/gen_assets.sh, then import)" % Station.ASSET_ID)
-		return null
-	var dir: String = ShipSpec.ASSET_ROOT.path_join(Station.ASSET_ID)
-	var made := Node3D.new()
-	made.name = "Station"
-	made.add_to_group(WorldFrame.SHIFTABLE_GROUP)
-	made.add_to_group(WorldFrame.ANCHORED_GROUP)
-	var frame := RenderPiece.new()
-	frame.build(dir, pieces["frame"])
-	made.add_child(frame)
-	_drum = Node3D.new()
-	_drum.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # turned each frame, not each tick
-	var pivot: Array = (pieces["drum"] as Dictionary).get("pivot", [0.0, 0.0, 0.0])
-	_drum.position = Vector3(float(pivot[0]), float(pivot[1]), float(pivot[2]))
-	_drum_rad_s = float((pieces["drum"] as Dictionary).get("spin_rad_s", 0.0))
-	made.add_child(_drum)
-	var drum := RenderPiece.new()
-	drum.build(dir, pieces["drum"])
-	_drum.add_child(drum)
-	return made
 
 
 func _spawn_capitals() -> void:

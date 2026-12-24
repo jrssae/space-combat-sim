@@ -35,6 +35,10 @@ const FILM_FOV_DEG: float = 50.0
 const RAIDER_PASS_S: float = 45.0
 ## How long past the last missile's flight time a salvo lasts, s.
 const SALVO_TAIL_S: float = 1.0
+## The practice salvo's missiles.
+const MISSILE_MPS: float = 350.0
+const MISSILE_LIFETIME_S: float = 20.0
+const PROJECTILE_SCENE: PackedScene = preload("res://src/weapons/projectile.tscn")
 var grid: StationGrid = null
 var mounts: Array[TurretMount] = []
 ## Each mount's console name (`small`, `rapid`, `interceptor`, `heavy`), in `mounts`' order.
@@ -458,19 +462,31 @@ func _salvo_done(delta: float) -> bool:
 	var from: Vector3 = station.to_world(_vec3(starts[missiles_launched % starts.size()]), body)
 	var at: Vector3 = station.to_world(_vec3(spec.get("missile_at")), body)
 	if _missiles_left <= 0:
-		_missile_s = from.distance_to(at) / MissileStandin.SPEED_MPS + SALVO_TAIL_S
+		_missile_s = from.distance_to(at) / MISSILE_MPS + SALVO_TAIL_S
 	if _missile_weapon == null:
-		_missile_weapon = MissileStandin.weapon().duplicate() as WeaponSpec
-		_missile_weapon.damage = 0.0  # a practice round: one that gets through does the station no harm
-	var missile := MissileStandin.PROJECTILE_SCENE.instantiate() as Projectile
+		_missile_weapon = _practice_round()
+	var missile := PROJECTILE_SCENE.instantiate() as Projectile
 	services.projectiles.add_child(missile)
 	missile.configure(_missile_weapon)
 	missile.set_kind(Projectile.KIND_MISSILE)
 	missile.faction = Factions.RAIDERS
 	missile.shooter_id = get_instance_id()  # how the interceptor knows the showcase's own missiles
-	missile.launch(from, (at - from).normalized() * MissileStandin.SPEED_MPS + services.world.rest_velocity(), SimClock.now())
+	missile.launch(from, (at - from).normalized() * MISSILE_MPS + services.world.rest_velocity(), SimClock.now())
 	missiles_launched += 1
 	return false
+
+
+# The salvo's missile: one that gets through does the station no harm.
+static func _practice_round() -> WeaponSpec:
+	var made := WeaponSpec.new()
+	made.muzzle_speed_mps = MISSILE_MPS
+	made.lifetime_s = MISSILE_LIFETIME_S
+	made.damage = 0.0
+	made.hit_radius_m = Projectile.hit_radius_for(Projectile.KIND_MISSILE)
+	made.bolt_length_m = 4.0
+	made.bolt_radius_m = 0.3
+	made.bolt_color = Color(3.0, 1.2, 0.4, 1.0)
+	return made
 
 
 static func _vec3(v: Variant) -> Vector3:

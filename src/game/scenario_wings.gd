@@ -5,7 +5,7 @@ extends RefCounted
 
 const WING_KEYS: Array[StringName] = [&"name", &"faction", &"leader", &"formation", &"order", &"home", &"flight", &"press",
 		&"members"]
-const CAPITAL_KEYS: Array[StringName] = [&"type", &"name", &"offset", &"forward", &"standin", &"hangar", &"helm"]
+const CAPITAL_KEYS: Array[StringName] = [&"type", &"name", &"offset", &"forward", &"hangar", &"helm"]
 ## A scenario capital's helm (`capitals[].helm`): held where it stands (its guns still free), or its brain's.
 const HELM_HOLD: StringName = &"hold"
 const HELM_FREE: StringName = &"free"
@@ -144,6 +144,8 @@ static func capitals(raw: Variant, source: String) -> Variant:
 		if not ((raw as Array)[i] is Dictionary):
 			return "%s must be an object" % where
 		var entry: Dictionary = (raw as Array)[i]
+		if entry.has("standin"):
+			return "%s: the standin option is gone: a capital is always its type's own ship; remove the key" % where
 		var stray: String = KeyCheck.problem(entry, CAPITAL_KEYS, where)
 		if not stray.is_empty():
 			return stray
@@ -158,6 +160,6 @@ static func capitals(raw: Variant, source: String) -> Variant:
 		if not (helm is String) or not CAPITAL_HELMS.has(StringName(helm as String)):
 			return "%s: helm must be one of %s, got %s" % [where, ", ".join(PackedStringArray(CAPITAL_HELMS)), JSON.stringify(helm)]
 		out.append({"type": StringName(type as String), "name": str(entry.get("name", "")),
-				"offset": offset as Vector3, "forward": forward as Vector3, "standin": bool(entry.get("standin", false)),
+				"offset": offset as Vector3, "forward": forward as Vector3,
 				"hangar": bool(entry.get("hangar", true)), "helm": StringName(helm as String)})
 	return out

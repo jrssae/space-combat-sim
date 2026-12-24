@@ -104,8 +104,14 @@ func _walk(guns: CapitalGuns) -> void:
 	values[Count.CAPITALS] = _ships.capitals_in_play()
 	values[Count.MINES] = _field.mines().alive_count() if _field.mines() != null else 0
 	if guns != null:
-		values[Count.INTERCEPTORS] = guns.battery_count()
-		values[Count.TURRETS] = guns.mount_count() - guns.battery_count()
+		var batteries: int = guns.battery_count()
+		var turrets: int = guns.mount_count() - batteries
+		for cap: CapitalShip in guns.ships():
+			if cap.damageable.hull.destroyed:  # a wreck's mounts stay on the rows, doing nothing
+				batteries -= guns.interceptors_of(cap).size()
+				turrets -= guns.mounts_of(cap).size()
+		values[Count.INTERCEPTORS] = batteries
+		values[Count.TURRETS] = turrets
 
 
 ## What the weapons did over the window, the near and the far capitals' together, and what each part cost a tick, us.

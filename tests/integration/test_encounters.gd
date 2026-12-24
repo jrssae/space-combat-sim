@@ -78,13 +78,12 @@ func test_a_raid_comes_in_behind_a_carrier_that_then_jumps_back() -> void:
 	# waits, and jumps out (M8-T08: once its drive has recharged).
 	main = await _make_main(true)
 	var carriers: CarrierJumps = CarrierJumps.attach(main.world)
-	assert_eq(carriers.size(), 2 * EncounterDirector.CARRIERS,
-			"the carriers are built with the pools, not in play (D22): cruisers, and the raiders' strike carriers")
+	assert_eq(carriers.size(), EncounterDirector.CARRIERS, "the strike carriers are built with the pools, not in play (D22)")
 	var e: EncounterEvent = _raid(false)
 	assert_true(_director().start(e))
 	assert_eq(carriers.runs().size(), 1, "one carrier brings the whole raid")
 	var run: CarrierRun = carriers.runs()[0]
-	assert_eq(run.carrier.carrier_class(), CarrierPool.STRIKE_CARRIER, "the strike carrier, not the cruiser stand-in")
+	assert_eq(run.carrier.carrier_class(), CarrierPool.STRIKE_CARRIER, "the strike carrier")
 	assert_eq(run.arrival.opener, run.carrier, "the carrier opened the point and holds it")
 	assert_almost_eq(run.arrival.hold_range_m, run.carrier.jump_hold_range_m(), 1e-3, "held within its hull's own range")
 	assert_gt(run.carrier.jump_hold_range_m(), (run.carrier.jump_anchor["position"] as Vector3).length(),

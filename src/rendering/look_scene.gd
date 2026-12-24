@@ -8,8 +8,7 @@ extends Node
 ## player's ship and the others wear. Bench-only: nothing in a scenario uses it.
 ##
 ## M4-T30d: the sheet also parks the hulls that are not pooled ships (`PROP_ASSETS`): a nav buoy, a ship's break-up chunks spread
-## apart (`raider_fighter_chunks`, `starfury_aurora_chunks`), a capital stand-in of each class (`capital_cruiser`, `capital_destroyer`,
-## `capital_carrier`) and the Babylon 5 station (`babylon5_station_ref`).
+## apart (`raider_fighter_chunks`, `starfury_aurora_chunks`) and the Babylon 5 station (`babylon5_station_ref`).
 ##
 ## M10-T19: the sheet parks a capital hull (`hull_assets`) as its bare textured mesh, its nearest corner `distance_m` away, with a
 ## Delta-V on one cradle for scale. `<asset>:<option>` shows a surface option built beside it
@@ -19,8 +18,7 @@ const LIGHTS: Array[StringName] = [&"lit", &"dark", &"off"]
 ## How the parked ship faces the camera: three-quarters on (the sheets' rows), its back (the dorsal number), or its left side.
 const VIEWS: Array[StringName] = [&"three_quarter", &"top", &"side", &"front", &"below"]
 ## The hulls that are not pooled ships, for the sheets (M4-T30d).
-const PROP_ASSETS: Array[String] = ["nav_buoy", "raider_fighter_chunks", "starfury_aurora_chunks", "capital_cruiser", "capital_destroyer",
-		"capital_carrier", Station.ASSET_ID]
+const PROP_ASSETS: Array[String] = ["nav_buoy", "raider_fighter_chunks", "starfury_aurora_chunks", Station.ASSET_ID]
 ## The cradle that holds the scale fighter beside a bare capital hull.
 const SCALE_FIGHTER: String = "raider_fighter"
 const SCALE_CRADLE: String = "outer_000"
@@ -219,21 +217,14 @@ func _show_prop(asset_id: String, camera: Camera3D, distance_m: float, light: St
 			chunk.position = (entry["offset"] as Vector3) * (1.0 + CHUNK_SPREAD)
 			group.add_child(chunk)
 		_prop = group
-	elif asset_id.begins_with("capital_"):
-		var cap: CapitalStandin = CapitalStandin.create(StringName(asset_id.trim_prefix("capital_")), Factions.NEUTRAL, "SHEET CAPITAL", Vector3.ZERO)
-		cap.freeze = true
-		_prop = cap
 	else:
-		var station := StationStandin.new()
-		if not station.build():
-			station.free()
+		var station: StationPieces = StationPieces.create()
+		if station == null:
 			return "the babylon5_station_ref asset is not generated (run scripts/gen_assets.sh, then import)"
 		_prop = station
 	_prop.name = "Sheet" + asset_id.to_pascal_case()
 	world.add_child(_prop)
 	_prop.global_transform = Transform3D(basis, at)
-	if _prop is CapitalStandin:
-		(_prop as CapitalStandin).set_look(CapitalStandin.LOOK_MESH)
 	for chunk: Node in _prop.get_children():
 		if chunk is DebrisChunk:
 			(chunk as DebrisChunk).launch(chunk.global_transform, Vector3.ZERO, Vector3.ZERO)

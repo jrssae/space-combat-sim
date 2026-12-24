@@ -132,8 +132,8 @@ func test_near_and_shrunk_draw_the_same_picture_either_side_of_the_pull() -> voi
 		prop.free()
 
 
-func _station() -> StationStandin:
-	var station := StationStandin.new()
+func _station() -> Station:
+	var station := Station.new()
 	assert_true(station.build(), "the station's asset is built")
 	FarPropHost.dress_station(station)
 	world.add_child(station)

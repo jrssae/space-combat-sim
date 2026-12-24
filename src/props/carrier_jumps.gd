@@ -8,11 +8,10 @@ extends Node3D
 ##
 ## The carriers are pooled (D22): `prepare` builds them at load, hidden and out of play; a run takes one and gives it back. The
 ## carrier holds its points (`JumpPointPool`'s rule): destroyed, or out of its hold range, its point collapses and kills the
-## fighters still in the funnel. Its helm is the raid's from its arrival to its jump back (`CapitalBody.set_course`); a bench
-## box's guns stay silent (no battle steps them). Any ship may also leave
+## fighters still in the funnel. Its helm is the raid's from its arrival to its jump back (`CapitalBody.set_course`). Any ship may also leave
 ## through a capable ship's open departure point (`send_through_point`), as through a gate. Console: provider `carriers`.
 ##
-## A raiders' raid comes behind the strike carrier (`CarrierPool.STRIKE_CARRIER`, a `CapitalShip`) instead of the cruiser box. Its fighters
+## A raid comes behind the strike carrier (`CarrierPool.STRIKE_CARRIER`, a `CapitalShip`). Its fighters
 ## come in docked on its cradles and are launched once it is clear of its point, or out of its point beside it, by the raid's
 ## data (`carrier.arrival`). What a carrier decides while it works (standing off, calling fighters home, fleeing) is
 ## `CarrierManeuvers`; the pool is `CarrierPool`; the console is `CarrierJumpsConsole` (command `carrier`).
@@ -130,7 +129,7 @@ func prepare(count: int, cls: StringName = DEFAULT_CLASS) -> void:
 	fleet.prepare(count, cls)
 
 
-## The class `faction`'s raids come behind: the strike carrier for the raiders, a cruiser otherwise.
+## The class `faction`'s raids come behind.
 static func class_for(faction: StringName) -> StringName:
 	return CarrierPool.class_for(faction)
 
@@ -150,7 +149,7 @@ func free_count() -> int:
 
 
 ## The carrier run a fighter of `faction` coming out at universe `at`, flying along `forward`, comes in with: one started close by
-## in the last second, else a new one: a free carrier (of `options.class` when one is free, a cruiser by default) opening a point
+## in the last second, else a new one: a free carrier (of `options.class` when one is free, its faction's by default) opening a point
 ## from `pool` at `at` and coming out of it. `options.then` is `depart` (the default) or `stay`; `options.name` is what it is
 ## called while the raid lasts. Null when it cannot (every carrier out, no point).
 func run_for(pool: JumpPointPool, at: UniversePos, forward: Vector3, faction: StringName, options: Dictionary = {}) -> CarrierRun:

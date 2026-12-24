@@ -172,7 +172,7 @@ func test_the_dots_light_follows_the_sun_as_the_mesh_does() -> void:
 
 
 func test_the_station_shrinks_both_pieces_and_its_drum_keeps_turning() -> void:
-	var station := StationStandin.new()
+	var station := Station.new()
 	if not station.build():
 		fail_test("the babylon5_station_ref asset is not generated")
 		station.free()
