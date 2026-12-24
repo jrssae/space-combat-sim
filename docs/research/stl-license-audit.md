@@ -90,7 +90,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Vorlon_Destroyer-Closed_petal_position.stl` | vorlon_destroyer | capital | thing:4394171 "Vorlon - Destroyer" (possible) | Badhaircut55 | unknown | unknown | Page found, license not in the archive |
 | `Vorlon_Destroyer (missing pedals) - 131m.stl` | vorlon_destroyer | capital | as above | Badhaircut55 | unknown | unknown |  |
 | `Vorlon_Destroyer-Open_petal_position.stl` | vorlon_destroyer | capital | as above | Badhaircut55 | unknown | unknown |  |
-| `Vorlon Dreadnought - 1528m.stl` | vorlon_heavy_cruiser | capital | none found |  | unknown | unknown |  |
+| `Vorlon Dreadnought - 1528m.stl` | vorlon_heavy_cruiser | capital | thing:4394203 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Vorlon_Light_Fighter (pedals open).stl` | vorlon_fighter | fighter | none found |  | unknown | unknown |  |
 | `Vree_Xill_cruiser_500m.stl` | vree_xill | capital | none found |  | unknown | unknown |  |
 
