@@ -177,7 +177,7 @@ func test_a_ships_own_point_stays_open_twenty_seconds_though_it_is_through_soone
 	assert_almost_eq(SimClock.now() - open_at, VortexTiming.POINT_HOLD_S, 0.1, "20 s from fully open")
 
 
-func test_a_slow_ships_arrival_point_waits_for_its_stern_and_five_seconds_more() -> void:
+func test_a_slow_ships_arrival_point_waits_for_its_stern_and_eight_seconds_more() -> void:
 	cap.linear_velocity = Vector3(0.0, 0.0, -9.0)
 	var point: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, cap)
