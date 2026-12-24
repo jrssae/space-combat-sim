@@ -39,10 +39,10 @@ func show_type(ship_type: StringName) -> void:
 		_apply()
 
 
-## A menu page's right panel for `type`: its name, `view` showing it, with `described` what the ship is and how it flies
-## (`ShipDescriptions`), then `text` a paragraph a line (`ObjectivesModel.briefing`'s shape, with a `view` line the panel shows
-## as the control itself).
-static func panel_content(view: ShipWireView, type: StringName, text: String, described: bool = false) -> Dictionary:
+## A menu page's right panel for `type`: its name, `view` showing it (this or a `ShipLiveryView`), with `described` what the ship
+## is and how it flies (`ShipDescriptions`), then `text` a paragraph a line (`ObjectivesModel.briefing`'s shape, with a `view` line
+## the panel shows as the control itself).
+static func panel_content(view: Control, type: StringName, text: String, described: bool = false) -> Dictionary:
 	var content: Dictionary = ObjectivesModel.briefing(FreeFlightShips.display_name(type), text)
 	var top: Array[Dictionary] = [{"text": "", "view": view}]
 	if described and not ShipDescriptions.about(type).is_empty():
@@ -55,7 +55,7 @@ static func panel_content(view: ShipWireView, type: StringName, text: String, de
 
 
 ## Frees a page's view as the page goes: at once when no panel holds it, else at the frame's end.
-static func release(view: ShipWireView) -> void:
+static func release(view: Control) -> void:
 	if view.get_parent() == null:
 		view.free()
 	else:

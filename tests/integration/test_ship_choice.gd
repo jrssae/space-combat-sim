@@ -121,7 +121,8 @@ func test_the_right_panel_shows_the_chosen_hull_turning_and_the_list_shows_the_h
 	assert_ne(view.wire.yaw(), yaw, "it turns")
 	var list: ShipListScreen = page.open_ship_list()
 	await get_tree().process_frame
-	assert_eq(_views(frame), [list.view] as Array[Control], "the list's own wireframe in the panel")
+	assert_eq(_views(frame), [list.panel_view()] as Array[Control], "the list's own views in the panel")
+	assert_true(list.view.wire.live, "its wireframe turning")
 	assert_false(view.wire.live, "the page's stops while hidden")
 	list.button_of(_second).grab_focus()
 	assert_eq(list.highlighted(), _second, "the highlight follows the focus")

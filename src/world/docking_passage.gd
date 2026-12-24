@@ -215,8 +215,8 @@ func keep_away(entry: Dictionary, s: Station, delta: float) -> void:
 		_put_outside(entry, s)
 
 
-# Hands the ship to a Cobra bay's launch: the arm the data names, or the next one that is not launching. False when none
-# takes it now.
+# Hands the ship to a Cobra bay's launch: the arm the data names (in free flight the player's wing's own), or the next one that is
+# not launching. False when none takes it now.
 func _relaunch(entry: Dictionary) -> bool:
 	var launches: LaunchDirector = _services.launches
 	if launches == null or launches.station() == null:
@@ -225,7 +225,7 @@ func _relaunch(entry: Dictionary) -> bool:
 	var visit: DockVisit = entry["visit"]
 	if leaves_by_bay(entry):
 		return _undock_player(entry)
-	var arms := PackedStringArray([_tuning.relaunch_wing])
+	var arms := PackedStringArray([_services.launch_arm(_tuning.relaunch_wing) if visit.is_player else _tuning.relaunch_wing])
 	for wing: String in LaunchDirector.WINGS:
 		if not arms.has(wing):
 			arms.append(wing)

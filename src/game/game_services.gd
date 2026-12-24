@@ -36,6 +36,8 @@ var player_hull: StringName = ShipCatalog.PLAYER_TYPE
 var player_faction: StringName = Factions.EARTH_ALLIANCE
 ## The dock the scenario says the player belongs to (`player.home`).
 var player_home: StringName = &""
+## The player's ship wears the livery picked for it, and its wing's name follows (`FreeFlightLivery`): free flight only.
+var livery_choice: bool = false
 ## False from the player's death until the respawn; input is ignored meanwhile.
 var player_alive: bool = true
 ## The pilot's input, and what turns it into commands once per physics tick.
@@ -166,6 +168,8 @@ func build_player(type: StringName) -> Combatant:
 	built.targetable.broadcast_range_m = ShipPool.ALLY_BROADCAST_RANGE_M
 	built.home = player_home
 	built.home_assigned = player_home != &""
+	if livery_choice:
+		built.ship.livery = FreeFlightLivery.paint(type, FreeFlightLivery.chosen(type))  # drawn when the hull is built
 	StationCall.set_out(built.ship, type)  # a Saturn sets out loaded, as its hull shows
 	return built
 
@@ -195,13 +199,19 @@ func adopt_player(next: Combatant, type: StringName) -> void:
 	player_hull = type
 
 
+## The Cobra arm the player's fighter leaves from: its own wing's where the livery names the wing, else `usual` (the station's data).
+func launch_arm(usual: String) -> String:
+	var own: String = wings.player_wing_name.to_lower() if livery_choice and wings != null else ""
+	return own if LaunchDirector.WINGS.has(own) else usual
+
+
 ## Free flight's start for the hull flying: a Starfury or a Thunderbolt launches from a Cobra bay, any other hull that fits
 ## the main docking bay launches out of it, and a bigger one starts off the docking sphere. "" or why not.
 func start_with_hull_launch() -> String:
 	var why: String = ""
 	match DockingBayFit.launch_of(player_hull):
 		DockingBayFit.Launch.COBRA_BAY:
-			why = launches.launch_player(docking.relaunch_wing, docking.relaunch_door, false)
+			why = launches.launch_player(launch_arm(docking.relaunch_wing), docking.relaunch_door, false)
 		DockingBayFit.Launch.DOCKING_BAY:
 			why = docking.launch_player_from_bay()
 		_:

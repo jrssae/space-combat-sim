@@ -1,6 +1,6 @@
 class_name WingReplenish
 extends RefCounted
-## Replacements for a wing's empty slots, and the callsigns newcomers take.
+## Replacements for a wing's empty slots, the callsigns newcomers take, and a wing's change of name.
 ##
 ## Replenish gives every empty slot of a wing an allied Starfury from the pool, named by `Wing.callsign(slot)`,
 ## `REPLENISH_DISTANCE_M` behind the leader along the body frame's +Z (the leader's velocity may be zero or anything), at the
@@ -94,6 +94,33 @@ static func place_callsign(place: Dictionary, pool: ShipPool) -> String:
 		return callsign_for(wing, slot, pool)
 	var callsign: String = wing.callsign(0)
 	return pool.next_name(wing.name, wing.first_number) if pool != null and _callsign_in_play(wing, callsign, pool) else callsign
+
+
+## Calls `wing` `new_name`: its ships and its lost wingmen keep their numbers under the new name (a number another ship in play has
+## already gives way to the next free one) and its ships wear the new wing's paint. A ship that flew under a name of its own
+## keeps it. Returns the callsigns that changed, old -> new.
+static func rename(wing: Wing, new_name: String, pool: ShipPool) -> Dictionary:
+	var old_name: String = wing.name
+	var renamed: Dictionary = {}
+	wing.name = new_name
+	var flown: Array[Combatant] = wing.members()
+	if wing.leader != null and not wing.leader.is_player:
+		flown.append(wing.leader)
+	for ship: Combatant in flown:
+		var parsed: Array = Livery.parse_name(ship.display_name)
+		if String(parsed[0]).to_lower() == old_name.to_lower():
+			var callsign: String = "%s %d" % [new_name, int(parsed[1])]
+			if pool != null and _callsign_in_play(wing, callsign, pool):
+				callsign = pool.next_name(new_name, wing.size + ShipPool.ALLY_FIRST_NUMBER)
+			renamed[ship.display_name] = callsign
+			ship.display_name = callsign
+			ship.targetable.display_name = callsign
+		WingFit.paint(wing, ship, WingFit.wing_number(wing, ship.display_name, maxi(wing.slot_of(ship), 0) + wing.first_number), pool)
+	for slot: int in range(1, wing.size + 1):
+		var lost: Array = Livery.parse_name(wing.lost_callsign(slot))
+		if String(lost[0]).to_lower() == old_name.to_lower():
+			wing.mark_lost(slot, "%s %d" % [new_name, int(lost[1])])
+	return renamed
 
 
 static func _callsign_in_play(wing: Wing, callsign: String, pool: ShipPool) -> bool:

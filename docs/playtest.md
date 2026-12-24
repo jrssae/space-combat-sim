@@ -335,3 +335,13 @@ runs it in the distroboxes and on the host (results in `docs/research-notes.md`)
       the menu closes onto the new ship at the same place, heading, speed and spin, with a full hull; the camera, HUD, target and
       radar follow it, your wing keeps forming on you, traffic and encounters carry on, and raiders that were after you turn on the
       new ship. Later respawns and Restart fly the new ship. `state ship_choice` shows it.
+
+## Play-testing the livery choice (M10-T107)
+
+- [ ] **(H) The list:** Free flight, Ship, Starfury: the right panel shows the painted fighter from above beside the turning
+      wireframe, `Alpha wing` under it, and a large CHANGE LIVERY. Left and right (arrow keys, D-pad, left stick, or a click on the two
+      arrows) go through Alpha, Beta, Delta, and Zeta. The Thunderbolt has the same wings and remembers its own; the EA crew shuttle has
+      Standard, Babylon 5, Asimov, and Hyperion; the Omega shows no such line. Back drops a pick, A keeps it.
+- [ ] **(H) Flying it:** start as Beta: you leave from Beta's Cobra bay, your wingmen are `BETA 2` to `BETA 4` in Beta's paint, and third
+      person shows your ship in it with number 01. Change ship in the pause menu to the Starfury in Zeta: the same ship is repainted
+      where it flies and the wing answers as Zeta. A respawn and Restart keep it. Missions still fly Alpha.

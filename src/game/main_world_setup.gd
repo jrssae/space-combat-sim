@@ -53,6 +53,8 @@ func read_scenario(path: String, player_ship: StringName, fleet_choice: Dictiona
 		_cast.fleets = scenario["fleets"]
 		services.scenario_routes = scenario["routes"]
 		_cast.wing_entries = scenario["wings"]
+		services.livery_choice = ShipSwapHost.offered_in(StringName(scenario["scenario_id"]),
+				not (scenario["mission"] as Dictionary).is_empty())
 	if not player_ship.is_empty() and (ShipCatalog.has_type(player_ship) or FlownCapital.is_built(player_ship)):
 		services.player_hull = player_ship
 	return scenario
@@ -63,12 +65,15 @@ func build_player_and_wing() -> void:
 	_spawn_ship()
 	var wings: WingDirector = _services.wings
 	var ships: ShipPool = _services.ships
-	# The player leads wing ALPHA (architecture §16); members join later. Only in a Starfury or a Thunderbolt: any other
-	# hull flies alone, with no wingmen.
+	# The player leads wing ALPHA (architecture §16), in free flight the wing whose livery they picked; members join later. Only in a
+	# Starfury or a Thunderbolt: any other hull flies alone, with no wingmen.
 	wings.setup(_services.world, ships)
 	wings.player_flies_alone = not ShipCatalog.is_wing_hull(_services.player_hull)
+	var picked_wing: String = FreeFlightLivery.wing_name(_services.player_hull) if _services.livery_choice else ""
+	if not picked_wing.is_empty():
+		wings.player_wing_name = picked_wing
 	if not _cast.ai_leads_player_wing() and not wings.player_flies_alone:
-		wings.create_wing(Wing.DEFAULT_NAME, _services.combatant).home = _services.combatant.home  # its wingmen belong where it does
+		wings.create_wing(wings.player_wing_name, _services.combatant).home = _services.combatant.home  # its wingmen belong where it does
 	wings.declare(_cast.wing_entries)
 	ships.world = _services.world
 	ships.projectiles = _services.projectiles

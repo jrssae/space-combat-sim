@@ -32,7 +32,8 @@ var objectives_source: Callable = Callable()
 var skip_source: Callable = Callable()
 var skip_taken: Callable = Callable()
 ## A Callable returning the ship the player flies while a change of ship is offered (free flight, M10-T98), else &"";
-## `ship_taken` takes the ship chosen on the Change ship page and returns "" or why not. Unset: no such entry.
+## `ship_taken` takes the ship chosen on the Change ship page and its livery ("" for none) and returns "" or
+## why not. Unset: no such entry.
 var ship_source: Callable = Callable()
 var ship_taken: Callable = Callable()
 ## Called when Quit to desktop is confirmed. Unset: quits the game.
@@ -123,8 +124,8 @@ func open_ship_change(start: StringName = &"") -> ShipListScreen:
 	if _flying().is_empty() or not _open:
 		return null
 	var page := ShipListScreen.new()
-	page.setup_ship_list("Change ship", _flying(), SHIP_CHANGE_TEXT, start)
-	page.chosen.connect(_on_ship_confirmed)
+	page.setup_ship_list("Change ship", _flying(), SHIP_CHANGE_TEXT, start, true)
+	page.chosen.connect(func(type: StringName) -> void: _on_ship_confirmed(type, page.picked_livery()))
 	_push(page)
 	return page
 
@@ -172,8 +173,8 @@ func _on_chosen(id: StringName) -> void:
 
 
 # A ship chosen on the Change ship page: the swap happens behind the menu, which closes onto the new ship.
-func _on_ship_confirmed(type: StringName) -> void:
-	var problem: String = String(ship_taken.call(type)) if ship_taken.is_valid() else "ships cannot be changed here"
+func _on_ship_confirmed(type: StringName, livery: String) -> void:
+	var problem: String = String(ship_taken.call(type, livery)) if ship_taken.is_valid() else "ships cannot be changed here"
 	if problem.is_empty():
 		close()
 	else:

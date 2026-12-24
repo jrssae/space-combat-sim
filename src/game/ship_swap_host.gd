@@ -6,7 +6,8 @@ extends Node
 ## flight reference, wing, sounds and console follow it, and AI ships that had the old one targeted turn on the new one once
 ## the game runs again. The wing follows only into a Starfury or a Thunderbolt (Q120): any other hull leaves it to its first
 ## wingman, and a wing hull later takes it back. The choice is kept in the `free_flight_ship` setting and in the run's request, so respawns and Restart
-## fly it too.
+## fly it too. A livery comes with the choice (`FreeFlightLivery`): the ship is painted in it, on the hull already flying in place,
+## and on a Starfury or a Thunderbolt the player's wing takes its name, with its callsigns and paint.
 ##
 ## Console: command `changeship`, provider `ship_choice`.
 
@@ -31,8 +32,8 @@ static func offered_in(scenario_id: StringName, has_mission: bool) -> bool:
 
 func _ready() -> void:
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"changeship",
-			"Change the player's ship in place in free flight, as the pause menu's Change ship does; `open [ship]` shows that page, `status` the choice",
-			[ConsoleArg.string_optional(&"what", "status"), ConsoleArg.string_optional(&"ship", "")]), _cmd_change_ship, self)
+			"Change the player's ship in place in free flight, as the pause menu's Change ship does; `<ship> [livery]` with a livery, `open [ship]` shows that page, `status` the choice",
+			[ConsoleArg.string_optional(&"what", "status"), ConsoleArg.string_optional(&"detail", "")]), _cmd_change_ship, self)
 	DebugConsole.registry.register_provider(&"ship_choice", ConsoleVars.new({
 		&"offered": {"get": func() -> bool: return offered, "doc": "This run offers a change of ship (free flight only)"},
 		&"flying": {"get": func() -> String: return String(services.player_type()), "doc": "The hull the player flies now"},
@@ -40,6 +41,10 @@ func _ready() -> void:
 				"doc": "The free-flight ship the setting names, resolved (an unknown one is the Starfury)"},
 		&"choices": {"get": func() -> String: return ", ".join(PackedStringArray(FreeFlightShips.types())),
 				"doc": "The ships the Free flight page and Change ship step through"},
+		&"livery": {"get": func() -> String: return FreeFlightLivery.chosen(services.player_type()),
+				"doc": "The livery picked for the hull flying (a Starfury's or Thunderbolt's is its wing), empty for one with no choice"},
+		&"liveries": {"get": func() -> String: return ", ".join(FreeFlightLivery.choices(services.player_type())),
+				"doc": "The liveries the hull flying can wear, empty for one with no choice"},
 		&"swaps": {"get": func() -> int: return swaps, "doc": "Ships changed in this run"},
 		&"last": {"get": func() -> String: return last_result, "doc": "How the last change went: ok, or why it was refused"},
 	}), self)
@@ -69,19 +74,38 @@ func refusal(type: StringName) -> String:
 	return ""
 
 
-## Keeps `type` as the choice and, when it is not the hull flying, swaps it in. Returns "" or why not (the pause menu's
-## `ship_taken`).
-func swap_to(type: StringName) -> String:
+## Keeps `type` and its `livery` ("" for the one kept before) as the choice, swaps the hull in when it is not the one flying, and
+## paints it. Returns "" or why not (the pause menu's `ship_taken`).
+func swap_to(type: StringName, livery: String = "") -> String:
 	var problem: String = refusal(type)
+	if problem.is_empty() and not livery.is_empty() and not FreeFlightLivery.choices(type).has(livery):
+		problem = "no livery '%s' for the %s (%s)" % [livery, FreeFlightShips.display_name(type),
+				", ".join(FreeFlightLivery.choices(type)) if not FreeFlightLivery.choices(type).is_empty() else "it has one only"]
 	last_result = problem if not problem.is_empty() else "ok"
 	if not problem.is_empty():
 		return problem
 	Settings.set_value(FreeFlightShips.SETTING, String(type))
+	FreeFlightLivery.store(type, livery)
 	_keep_in_request(type)
 	if type != services.player_type():
 		_swap(type)
 		swaps += 1
+	elif not FreeFlightLivery.chosen(type).is_empty():
+		services.ship.set_livery(FreeFlightLivery.paint(type, FreeFlightLivery.chosen(type)))
+	_name_wing(type)
 	return ""
+
+
+# The player's wing is the one whose paint its fighter wears. A wingman on its way to a dock is known there by its callsign.
+func _name_wing(type: StringName) -> void:
+	var wing_name: String = FreeFlightLivery.wing_name(type)
+	if wing_name.is_empty():
+		return
+	var renamed: Dictionary = services.wings.rename_player_wing(wing_name)
+	for old: String in renamed:
+		var visit: DockVisit = services.docking.visit_of(old) if services.docking != null else null
+		if visit != null:
+			visit.ship_name = renamed[old]
 
 
 func _physics_process(_delta: float) -> void:
@@ -197,10 +221,12 @@ func _cmd_change_ship(args: Dictionary) -> ConsoleResult:
 			if not offered:
 				return ConsoleResult.failure(refusal(&""))
 			services.pause_menu.open()
-			if services.pause_menu.open_ship_change(StringName(args[&"ship"])) == null:
+			if services.pause_menu.open_ship_change(StringName(args[&"detail"])) == null:
 				return ConsoleResult.failure("the Change ship page did not open")
 			return ConsoleResult.line("Change ship page open")
-	var problem: String = swap_to(StringName(what))
+	var problem: String = swap_to(StringName(what), String(args[&"detail"]))
 	if not problem.is_empty():
 		return ConsoleResult.failure(problem)
-	return ConsoleResult.line("flying the %s" % FreeFlightShips.display_name(services.player_type()))
+	var livery: String = FreeFlightLivery.display_name(services.player_type(), FreeFlightLivery.chosen(services.player_type()))
+	return ConsoleResult.line("flying the %s%s" % [FreeFlightShips.display_name(services.player_type()),
+			", %s" % livery if not livery.is_empty() else ""])

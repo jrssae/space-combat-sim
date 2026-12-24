@@ -88,7 +88,8 @@ func form(group: FleetGroup, ships: Array[Combatant]) -> void:
 			continue
 		if _leads(k):
 			var n: int = 0
-			while services.wings.wing_named(_wing_name(group, n)) != null or _wing_name(group, n) == Wing.DEFAULT_NAME:
+			while services.wings.wing_named(_wing_name(group, n)) != null \
+					or [Wing.DEFAULT_NAME, services.wings.player_wing_name].has(_wing_name(group, n)):
 				n += 1
 			ships[k].set_meta(WING_META, _wing_name(group, n))
 		else:

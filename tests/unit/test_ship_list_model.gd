@@ -95,10 +95,10 @@ func test_the_free_flight_list_follows_the_ship_line_up() -> void:
 			"Minbari Federation", "Narn Regime", "Raiders", "Shadows"] as Array[String])
 
 
-func test_every_pad_jump_has_a_key() -> void:
-	for entry: Dictionary in ShipListScreen.JUMPS:
+func test_every_pad_jump_and_livery_step_has_a_key() -> void:
+	for entry: Dictionary in ShipListScreen.JUMPS + ShipListScreen.LIVERY_STEPS:
 		assert_true(InputMap.has_action(entry["action"]), "%s exists" % entry["action"])
 		var key: bool = false
 		for event: InputEvent in InputMap.action_get_events(entry["action"]):
 			key = key or event is InputEventKey
-		assert_true(key, "%s (%s) has a key" % [entry["jump"], entry["action"]])
+		assert_true(key, "%s has a key" % entry["action"])

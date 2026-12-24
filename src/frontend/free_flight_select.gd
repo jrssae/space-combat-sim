@@ -3,7 +3,8 @@ extends MenuScreen
 ## The front end's Free flight page (architecture §18, D57): the ship to fly (M10-T98), three switches (civilian traffic,
 ## allied patrols, enemy encounters), then Start. Each switch starts from its setting (on by default) and keeps the player's
 ## choice there; any combination works and all off is an empty sky (M8-T28). The right panel shows the chosen ship turning.
-## The `Ship` row opens the ship list (`ShipListScreen`, Q122); a ship chosen there is kept in the `free_flight_ship` setting.
+## The `Ship` row opens the ship list (`ShipListScreen`, Q122); a ship chosen there is kept in the `free_flight_ship` setting,
+## with the livery picked for it (`FreeFlightLivery`).
 
 signal start_requested(encounters: bool)
 
@@ -57,8 +58,9 @@ func chosen_ship() -> StringName:
 ## The Ship row's press: the ship list over this page, on the chosen ship. A ship chosen there comes back here.
 func open_ship_list() -> ShipListScreen:
 	var list := ShipListScreen.new()
-	list.setup_ship_list("Ship", chosen_ship(), LIST_TEXT)
+	list.setup_ship_list("Ship", chosen_ship(), LIST_TEXT, &"", true)
 	list.chosen.connect(func(type: StringName) -> void:
+		FreeFlightLivery.store(type, list.picked_livery())
 		choose(type)
 		list.back_requested.emit())
 	push_requested.emit(list)

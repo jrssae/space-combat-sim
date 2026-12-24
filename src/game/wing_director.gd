@@ -61,6 +61,8 @@ var _declared: Dictionary = {}
 var _replenish: WingReplenish = WingReplenish.new()
 ## The player flies a hull that has no wing (Q120): `Main` sets it at load, `ShipSwapHost` on a change of ship.
 var player_flies_alone: bool = false
+## What the player's wing is called: free flight names it after the livery the player picked (`FreeFlightLivery`).
+var player_wing_name: String = Wing.DEFAULT_NAME
 ## How flights fly (M8-T19); a test may set its own.
 var flight_rules: FlightRules = FlightRules.shared()
 ## A squadron's most ships at once, by lowered name: what its losses on a capital ship count from (M10-T16).
@@ -305,19 +307,32 @@ func release_player(player: Combatant) -> void:
 		_left_wing = wing
 
 
-## The player is back in a wing hull (Q120): it leads the wing it left if that still flies, else a new empty ALPHA that fills
+## The player is back in a wing hull (Q120): it leads the wing it left if that still flies, else a new empty one that fills
 ## as the player's wing always does. Returns the player's wing.
 func retake_player(player: Combatant) -> Wing:
 	player_flies_alone = false
 	var wing: Wing = _left_wing if _left_wing != null and wings.has(_left_wing) else null
 	_left_wing = null
 	if wing == null:
-		wing = create_wing(Wing.DEFAULT_NAME, player)
+		wing = create_wing(player_wing_name, player)
 		wing.home = player.home
 		return wing
 	_lead(wing, player)  # its AI lead, if still flying, takes a slot again
 	refresh(wing)
 	return wing
+
+
+## Calls the player's wing `wing_name` from now on, and with it every flight of its squadron: callsigns and paint follow. Returns the
+## callsigns that changed, old -> new.
+func rename_player_wing(wing_name: String) -> Dictionary:
+	player_wing_name = wing_name
+	var wing: Wing = player_wing()
+	if wing == null or wing.leader == null or not wing.leader.is_player or wing.name == wing_name:
+		return {}
+	var renamed: Dictionary = {}
+	for each: Wing in (flights_of(wing.name) if wing.flight > 0 else ([wing] as Array[Wing])):
+		renamed.merge(WingReplenish.rename(each, wing_name, pool))
+	return renamed
 
 
 ## Forwards to `WingFit.hull_refusal`.

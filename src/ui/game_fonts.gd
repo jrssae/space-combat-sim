@@ -13,7 +13,7 @@ const THEME_PATH: String = "res://src/ui/game_theme.tres"
 ## How far the slanted body font leans, as a share of a letter's height.
 const ITALIC_SLANT: float = 0.2
 ## The label variations of the theme that use the title font.
-const TITLE_VARIATIONS: Array[StringName] = [&"Title", &"Headline", &"Heading"]
+const TITLE_VARIATIONS: Array[StringName] = [&"Title", &"Headline", &"Heading", &"Instruction"]
 const _ZERO: int = 48
 const _NINE: int = 57
 const _PIECES_KEPT: int = 512
