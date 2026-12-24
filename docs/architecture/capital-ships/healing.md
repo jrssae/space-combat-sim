@@ -10,6 +10,7 @@ native/src/damage_store/healing.rs   the healing itself, engine-free: every quie
 native/src/fights.rs                 where a side still fights: an ally and its nearest enemy, from the rows
 src/capital/capital_recovery.gd      CapitalRecovery (World child, priority 212): which ships and fighters heal, the steps, the shock
 src/capital/capital_comeback.gd      CapitalComeback: which ships that withdrew come back, when and where
+src/capital/carrier_return.gd        CarrierReturn: the fighters a carrier brings back
 src/capital/recovery_console.gd      the `recovery` provider and command
 data/capitals/capitals.json          `healing`: hulls and their rates, quiet time, limit
 ```
@@ -39,12 +40,14 @@ data/capitals/capitals.json          `healing`: hulls and their rates, quiet tim
   - A ship that is gone heals on out of play. Fit while an ally fights, or repaired, it comes out of its own point, once its drive is charged: 6 km
     and its own length behind the ally, its bow to the enemy, clear of every big hull. Repaired with no fight left, it comes out where it went.
   - An ally fights while an enemy is within 20 km of it (`ally_and_foe`, the first in the rows' order).
-  - A ship that left on orders stays away, and so does one that cannot open its own point. A carrier comes back without the fighters that left with it.
+  - A ship that left on orders stays away, and so does one that cannot open its own point (one that went by a gate or on a friend's).
+  - A carrier has the fighters that got away with it, no others (`CarrierReturn`): each is aboard as it crosses after its ship. They come out in its bays or on
+    its cradles, and it launches as in any fight once it is clear of its funnel. Those lost or left behind stay gone.
 - **Try it** on any hull: `recovery on`, `recovery heal 60`.
 - **On the HUD.** The hull bars of the pilot's ship and of the target (its box and the cockpit's panel) have a pale part past the fill: what will heal by itself
-(`HudFeed.healable_share`). The target's wireframe pulses in each section that heals now (`CapitalSection.healing_until`), between its damage color and an unhurt
-one's, over 1.5 s in eight steps (`WireDamage.pulsed`): each step draws the wireframe once, and only while something heals. An unknown contact shows neither.
+(`HudFeed.healable_share`). Both wireframes, the target's and the pilot's own, pulse in each section that heals now (`CapitalSection.healing_until`), between its damage
+color and an unhurt one's, over 1.5 s in eight steps (`WireDamage.pulsed`): each step draws the wireframe once, and only while something heals. An unknown contact shows neither.
 
 **Tests.** Rust `damage_store::tests::healing`, `fights::tests`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on the store and its
   copies, the data), `test_capital_recovery` (in the world: near and far, the limit, a retreat that holds, a fighter, the shock, the console),
-  `test_capital_comeback` (turning round, coming back, orders), `test_healing_threads` (1 and 6 threads and `delayed` alike).
+  `test_capital_comeback` (turning round, coming back, orders, a gate), `test_carrier_comeback` (whose fighters), `test_healing_threads` (1 and 6 threads and `delayed` alike).

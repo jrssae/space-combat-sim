@@ -19,6 +19,8 @@ pub const PASS_TICKS: i64 = 15;
 pub const NAMED_M: f64 = 1.0;
 /// A hull with a radius above this looks from a warship's distance, a smaller one from a fighter's, m.
 const BIG_RADIUS_M: f64 = 50.0;
+/// A friend this near a ship can use the lock on it, m: as near as counts for a fight (`CapitalComeback.FIGHT_M`).
+const USED_M: f64 = 20_000.0;
 const KIND_CAPITAL: u8 = 1;
 const KIND_MISSILE: u8 = 3;
 
@@ -100,8 +102,8 @@ pub fn reach_to(rows: &Rows, relations: Relations, r: Option<usize>, j: usize) -
 }
 
 /// What a ship's pilot is told of a target: whether it takes a lock at all, whether the ship has it, the body of the ship it
-/// comes from (its own, a friend's, or 0 while a lock no one has any more lasts out its time), and whether this ship is the one
-/// its side has it from.
+/// comes from (its own, a friend's, or 0 while a lock no one has any more lasts out its time), and whether a friend has it only
+/// through this ship.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LockState {
     pub needed: bool,
@@ -123,8 +125,20 @@ pub fn state(rows: &Rows, relations: Relations, r: usize, j: usize) -> LockState
         needed: true,
         locked: mine || shared.is_some(),
         giver: if mine { own } else { shared.map_or(0, |lock| lock.giver) },
-        i_give: rows.stealth.locks.iter().any(|lock| lock.target == rows.body_ids[j] && lock.giver == own),
+        i_give: rows.stealth.locks.iter().any(|lock| {
+            lock.target == rows.body_ids[j] && lock.giver == own && (0..rows.body_ids.len()).any(|a| uses(rows, a, own, j, lock.faction))
+        }),
     }
+}
+
+// Whether row `a` is a ship of `side` in play that fights near row `j` on the lock that the ship `giver` gives, having none itself.
+fn uses(rows: &Rows, a: usize, giver: i64, j: usize, side: u32) -> bool {
+    rows.faction_ix[a] == side
+        && rows.body_ids[a] != giver
+        && is_watching(rows, a)
+        && !rows.is_civilian(a)
+        && !within(rows, a, j, SHARED)
+        && distance_sq(wide(rows.positions[a]), wide(rows.positions[j])) <= USED_M * USED_M
 }
 
 /// Whether row `j`'s stealth still hides it: 0 it has none, 1 hidden, 2 an enemy has the lock on it.

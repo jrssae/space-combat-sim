@@ -12,7 +12,8 @@ extends Node
 ## - **Reach.** Those out keep as near the hull as a capital's wing at will (`CarrierWings`, the same limit); with nothing to
 ##   attack inside it they wait beside the ship, in wings of six.
 ## - A hulk or a ship with no power launches nothing (its dock refuses). The fighters on its cradles die with the ship or
-##   their section (`CarrierDock`); those clamped when it leaves play go with it, back to their pool.
+##   their section (`CarrierDock`); those clamped when it leaves play go with it, back to their pool,
+##   and are on their cradles again should it come back (`CarrierReturn`), with those that followed it out.
 ## A child of the ship, beside its dock; `of(ship)` finds it. Console: the `capital` provider's `complement`.
 
 const NODE_NAME: StringName = &"CarrierComplement"
@@ -41,6 +42,7 @@ var _ship: CapitalShip = null
 var _type: StringName = &""
 var _least: int = 0
 var _filled: bool = false
+var _away: int = 0  # its fighters that left play with it: on their cradles again once it is back
 var _label: String = ""  # the ship's name when its fighters came aboard: what its numbers are drawn from
 var _crew: Array[Combatant] = []  # every fighter it brought aboard and has not lost
 var _lost: Dictionary = {}  # combatant -> its destroyed callback
@@ -76,7 +78,7 @@ static func launch_count(ship_name: String, sortie_index: int, least: int, cradl
 static func gone_with(ship: Node) -> void:
 	var complement: CarrierComplement = of(ship)
 	if complement != null:
-		complement.stow_clamped()
+		complement._away += complement.stow_clamped()
 
 
 ## What the console shows of it.
@@ -89,19 +91,38 @@ func describe() -> String:
 ## It carries nothing from now on: those clamped go back to their pool, those out fly on alone.
 func empty() -> void:
 	enabled = false
+	_away = 0
 	stow_clamped()
 
 
-## Its clamped fighters leave play with the ship (it jumped out, it was taken away): back to their pool.
-func stow_clamped() -> void:
+## Its clamped fighters leave play with the ship (it jumped out, it was taken away): back to their pool. Returns how many.
+func stow_clamped() -> int:
 	var pool: ShipPool = ShipPool.for_tree(get_tree()) if is_inside_tree() else null
 	if not _filled or pool == null or _crew.is_empty():
-		return
+		return 0
+	var n: int = 0
 	for ship: Ship in _ship.pads.take_docked():
 		var c: Combatant = pool.combatant_of(ship)
 		if c != null and _crew.has(c):
 			_drop(c)
 			pool.release(c)
+			n += 1
+	return n
+
+
+## `craft`, its own until it was handed over, followed it out.
+func followed(craft: Ship) -> void:
+	if enabled and not _crew.any(func(c: Combatant) -> bool: return c.ship == craft):
+		_away += 1
+
+
+## It is back in play: those that left with it are on their cradles at once, and the next fight is a new sortie. Returns all clamped.
+func back() -> Array[Combatant]:
+	launched_now = 0
+	calm_for_s = 0.0
+	if _filled:
+		_man(_away)
+	return _crew.filter(func(c: Combatant) -> bool: return _ship.pads.is_docked(c.ship))
 
 
 ## The brain's count of hostiles within reach changed.
@@ -150,6 +171,8 @@ func _physics_process(delta: float) -> void:
 	if not _filled:
 		_fill()
 		return
+	if _away > 0:
+		_man(_away)  # one that came after it
 	if jumping:
 		waited_s += delta
 		return
@@ -200,10 +223,17 @@ func _fill() -> void:
 		return
 	_filled = true
 	_label = _ship.targetable.display_name
+	_man(_ship.pads.free_count())
+
+
+# `count` fighters from the pool onto free cradles.
+func _man(count: int) -> void:
+	_away = 0
+	var pool: ShipPool = ShipPool.for_tree(get_tree())
+	var world: WorldFrame = WorldFrame.of(_ship)
 	var pads: CarrierDock = _ship.pads
-	var free: int = pads.free_count()
-	pool.prepare(_type, maxi(free - pool.free_count(_type), 0))
-	for k: int in free:
+	pool.prepare(_type, maxi(count - pool.free_count(_type), 0))
+	for k: int in count:
 		var index: int = pads.cradles.first_in(CarrierCradles.State.FREE)
 		var c: Combatant = HangarCraft.acquire(pool, world, _ship, _ship, pads.cradles, index, _type, k, 0) if index >= 0 else null
 		if c == null:

@@ -8,7 +8,8 @@ extends RefCounted
 ##   every big hull. Only a ship that opens its own points comes back, once its drive is charged. After a repair with no fight left
 ##   it comes out where it went.
 ##
-## A ship that left on orders stays away.
+## A ship that left on orders stays away, and so does one that opens no point of its own. A carrier has the fighters that got away with
+## it (`CarrierReturn`).
 
 ## A hull above this share is fit to fight again (its reactor and engines must do as well: `fit`).
 const ABOVE: float = 0.5
@@ -28,6 +29,7 @@ var came_back: int = 0
 
 var _recovery: CapitalRecovery = null
 var _away: Dictionary[CapitalShip, bool] = {}  # the ships gone, and whether each was repaired since
+var _arriving: Array[CapitalShip] = []  # on their way out of their points
 var _pool: JumpPointPool = null
 
 
@@ -60,6 +62,7 @@ func away() -> Array[CapitalShip]:
 
 ## Looks at every ship that is leaving among `healers`, and at every one that is gone.
 func step(healers: Array[CapitalShip]) -> void:
+	_let_launch()
 	var brains: CapitalBrains = CapitalBrains.of(_recovery.get_parent())
 	for ship: CapitalShip in healers:
 		if not _away.has(ship) and ship.is_visible_in_tree() and brains != null and fit(ship) \
@@ -127,7 +130,21 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 			JumpVortex.Direction.ARRIVAL, false, ship)
 	if point != null:
 		VortexTransits.attach(world).begin_arrival(ship, point, ship.global_position, velocity)
+	CarrierReturn.come_in(ship, point)
+	_arriving.append(ship)
 	return true
+
+
+# The carriers that are out of their funnels may launch.
+func _let_launch() -> void:
+	var transits: VortexTransits = VortexTransits.of(_recovery.get_parent())
+	for ship: Variant in _arriving.duplicate():
+		if not is_instance_valid(ship):
+			_arriving.erase(ship)
+		elif transits == null or not transits.is_passing(ship as CapitalShip):
+			_arriving.erase(ship)
+			if CapitalBrains.of(_recovery.get_parent()).leave_of(ship as CapitalShip) == null:  # not on its way out again
+				CarrierReturn.let_launch(ship as CapitalShip)
 
 
 ## A place for `ship` behind the ally at `ally`, which faces `ahead`, clear of every big hull; null when none is.

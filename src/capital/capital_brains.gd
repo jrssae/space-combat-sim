@@ -235,7 +235,7 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 func call_up(ship: CapitalShip) -> CarrierLeave:
 	if not _leaves.has(ship):
 		_leaves[ship] = CarrierLeave.new(ship)
-		(_leaves[ship] as CarrierLeave).crossed.connect(_on_crossed)
+		(_leaves[ship] as CarrierLeave).crossed.connect(_on_crossed.bind(ship))
 	var leave: CarrierLeave = _leaves[ship]
 	leave.call_up(CarrierLeave.hostiles_near(ship))
 	return leave
@@ -327,9 +327,11 @@ func _on_lost(ship: CapitalShip) -> void:
 	withdraw(ship, _core(), true)
 
 
-func _on_crossed(_craft: Ship, went: bool) -> void:
+func _on_crossed(craft: Ship, went: bool, ship: CapitalShip) -> void:
 	craft_followed += 1 if went else 0
 	craft_left += 0 if went else 1
+	if went and is_instance_valid(ship):
+		CarrierReturn.take_in(ship, craft)
 
 
 # Through its exit: it leaves play (a mission sees it go).
@@ -341,6 +343,7 @@ func _on_through(_body: Node, ship: CapitalShip) -> void:
 	_friendly.erase(ship)
 	var via: StringName = _via.get(ship, &"")
 	withdrew.emit(ship, via)
+	CarrierReturn.close_bays(ship)
 	ship.leave_play()
 
 

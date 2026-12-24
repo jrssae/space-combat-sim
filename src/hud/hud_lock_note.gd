@@ -27,7 +27,7 @@ func shown(id: int, lock: PackedInt64Array, now_s: float) -> PackedInt64Array:
 	return _held if id == _target and now_s >= _held_at_s and now_s - _held_at_s < KEPT_S else lock
 
 
-## Who the lock comes from, "" when that is only the pilot: `own_id` is their ship's body.
+## Whose lock it is, "" when it is the pilot's and no friend has it through them: `own_id` is their ship's body.
 static func giver_text(lock: PackedInt64Array, own_id: int) -> String:
 	if lock[Stealth.Lock.NEEDED] == 0 or lock[Stealth.Lock.LOCKED] == 0:
 		return ""

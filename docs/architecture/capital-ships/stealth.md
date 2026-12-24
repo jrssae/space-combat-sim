@@ -34,7 +34,8 @@ data/capitals/capitals.json      `stealth`: hulls, distances, hold time
   (`CapitalContacts`): past the sensors such a ship is not there; nearer it is an unknown contact until 5 km or a lock. Friends and neutrals
   hear it as ever.
 - **Readouts for the HUD.** `Stealth.lock_state(own body, target marker)`: needed, locked, the giver's body (the ship's own, a friend's, 0 while the lock only
-  lasts out its time), and whether this ship is a giver. `Stealth.spotted(body)`: no stealth, hidden, spotted.
+  lasts out its time), and whether a friend has it only through this ship: a warship, fighter or station in play within 20 km of the target (`USED_M`) that is
+  not near enough for a lock of its own. `Stealth.spotted(body)`: no stealth, hidden, spotted.
 - **Who asks before it aims.** Everything that fires at a ship: the capitals' guns, launchers (`capital_gun_kernels`, near and in the far tier's rolls) and beams
   (`beam_kernels::takes`), the turrets (`turret_kernels::pick`, and `hides` in the turrets' step), the stations' grid (but a mount told its one target), and a
   fighter's trigger (`Brain::is_out_of_lock`, which the tier's fire obeys too). A computer-flown ship keeps a target it has no lock on, flies at it and holds
@@ -53,7 +54,7 @@ data/capitals/capitals.json      `stealth`: hulls, distances, hold time
 **On the HUD** (`HudLockNote`, fed by `HudFeed`). A target without a lock has its box in dashes and `NO LOCK` where its closing speed was, on the label, the cockpit's
 panel, the target menu's preview and the overlay; a flown capital's `MY TARGET` row says it too, in amber, and `AUTO-TRACK` and its lamp go out. Its name or `UNKNOWN`,
 range, hull bar and wireframe stay. A lock that is not only the pilot's own names its giver beside the faction and on the panel: `LOCK: ALPHA 2`, or `YOU GIVE THE
-LOCK` when the side has it from the pilot. A small ship's lock is each pilot's own and names no one. A lock just lost stays on the HUD for 0.3 s, or a Nial on the edge of its
+LOCK` while a friend has it only through the pilot, so never to one who flies alone or whose wings are all aboard. A small ship's lock is each pilot's own and names no one. A lock just lost stays on the HUD for 0.3 s, or a Nial on the edge of its
 distance would flicker; the guns lose it at once. The pilot's own stealthy ship reads `HIDDEN` or, in amber, `SPOTTED` after `HULL`; on the cockpit's screen that
 is in the top row, clear of the altitude.
 

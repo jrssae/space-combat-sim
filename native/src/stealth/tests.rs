@@ -166,6 +166,40 @@ fn a_friend_close_enough_gives_the_big_ships_lock_to_its_side_and_its_friends() 
 }
 
 #[test]
+fn a_ship_gives_the_lock_only_while_a_friend_near_the_target_has_it_through_it() {
+    let mut f = Fleet::new();
+    let sharlin = f.ship(WARSHIP, MINBARI, 0.0, SHARED);
+    let own = f.ship(FIGHTER, EA, 2500.0, NONE);
+    f.tick(0);
+    assert_eq!(f.state(own, sharlin), LockState { needed: true, locked: true, giver: f.rows.body_ids[own], i_give: false }, "alone");
+    let ally = f.ship(WARSHIP, EA, 20_000.0, NONE);
+    f.tick(15);
+    assert!(f.state(own, sharlin).i_give);
+    f.put(ally, 20_001.0);
+    assert!(!f.state(own, sharlin).i_give, "too far off to use it");
+    f.put(ally, 6000.0);
+    f.tick(30);
+    assert!(!f.state(own, sharlin).i_give, "it has the lock itself");
+    f.put(ally, 6001.0);
+    f.tick(45);
+    assert!(f.state(own, sharlin).i_give, "and lost it: it has the pilot's");
+    for gone in [0, FLAG_HULL_ACTIVE | FLAG_SHELTERED, FLAG_HULL_ACTIVE | FLAG_DISABLED, FLAG_HULL_ACTIVE | FLAG_HULK] {
+        f.rows.flags[ally] = gone;
+        assert!(!f.state(own, sharlin).i_give, "out of play, flags {gone}");
+    }
+    f.rows.flags[ally] = FLAG_TIER;
+    assert!(f.state(own, sharlin).i_give, "a far ship fights too");
+    f.rows.roles = vec![0, 0, crate::rows::ROLE_CIVILIAN];
+    assert!(!f.state(own, sharlin).i_give, "a freighter does not");
+    f.rows.roles.clear();
+    for (side, uses) in [(FRIEND, true), (ONLOOKER, false), (MINBARI, false)] {
+        f.rows.faction_ix[ally] = side;
+        f.tick(60);
+        assert_eq!(f.state(own, sharlin).i_give, uses, "side {side}");
+    }
+}
+
+#[test]
 fn a_small_ships_lock_is_each_ships_own() {
     let mut f = Fleet::new();
     let nial = f.ship(FIGHTER, MINBARI, 0.0, SMALL);

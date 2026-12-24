@@ -101,7 +101,8 @@ static func heard(indices: PackedInt32Array, body_ids: PackedInt64Array, observe
 
 
 ## Ship `own_id`'s lock on the target with marker `target_id`, as `Lock` lists it: whether it takes one, whether the ship has it,
-## the body of the ship it comes from (`own_id`, a friend's, or 0 while it only lasts out its time), and whether this ship gives it.
+## the body of the ship it comes from (`own_id`, a friend's, or 0 while it only lasts out its time), and whether a friend
+## near the target has it only through this ship.
 static func lock_state(own_id: int, target_id: int) -> PackedInt64Array:
 	var core: Object = _core()
 	return core.lock_state(own_id, target_id) if core != null and any() else PackedInt64Array(FREE)

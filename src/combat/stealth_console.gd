@@ -16,7 +16,7 @@ static func register(sim: SimCore) -> void:
 		&"locks": {"get": func() -> PackedStringArray: return _locks(sim), "doc": "The locks sides share: ship, the side that has it, the ship it comes from"},
 		&"target": {"get": func() -> String: return _target_lock(sim), "type": TYPE_STRING,
 				"doc": "The player's lock on its selection: not needed, own, from a friend by name, held (no one has it any more), or none"},
-		&"giving": {"get": func() -> bool: return _state(sim)[Stealth.Lock.I_GIVE] != 0, "type": TYPE_BOOL, "doc": "The player gives its side the lock on its selection"},
+		&"giving": {"get": func() -> bool: return _state(sim)[Stealth.Lock.I_GIVE] != 0, "type": TYPE_BOOL, "doc": "A friend near the player's selection has the lock only through the player"},
 		&"own": {"get": func() -> String: return SPOTTED[Stealth.spotted(_body_id(_player(sim)))], "type": TYPE_STRING,
 				"doc": "The player's own stealth: none, hidden, or spotted (an enemy has the lock)"},
 		&"step_us": {"get": func() -> int: return Stealth.step_us, "type": TYPE_INT, "unit": "us",

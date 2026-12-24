@@ -119,7 +119,19 @@ func test_a_sharlin_a_friend_has_the_lock_on() -> void:
 	main.ships.release(scout)
 	sharlin.global_position = _at(2500.0)
 	frame = await _hud()
-	assert_eq([frame.target_locked, frame.target_lock_note], [true, HudLockNote.I_GIVE_IT], "it is the pilot's now")
+	assert_eq([frame.target_locked, frame.target_lock_note], [true, ""], "it is the pilot's now, who flies alone")
+	scout = _craft(ShipPool.ALLY_TYPE, "ALPHA 2", _at(-1500.0))
+	scout.ship.tier_exempt = true
+	assert_eq((await _hud()).target_lock_note, HudLockNote.I_GIVE_IT, "its wingman has it through the pilot")
+	scout.ship.global_position = _at(1500.0)
+	scout.ship.linear_velocity = main.ship.linear_velocity
+	assert_eq((await _hud()).target_lock_note, "", "near enough for a lock of its own")
+	scout.ship.global_position = _at(-25000.0)
+	assert_eq((await _hud()).target_lock_note, "", "too far off to use it")
+	scout.ship.global_position = _at(-1500.0)
+	assert_eq((await _hud()).target_lock_note, HudLockNote.I_GIVE_IT)
+	main.ships.release(scout)
+	assert_eq((await _hud()).target_lock_note, "", "aboard its carrier")
 	assert_push_error_count(0)
 
 
@@ -157,12 +169,7 @@ func test_a_target_that_heals_pulses_and_shows_how_far_it_comes_back() -> void:
 	CapitalRecovery.of(main.world).join(omega, CapitalData.healing_rule(&"shadow_battlecrab"))
 	await _ticks(2)
 	main.ship.targeting.select_id(omega.targetable.get_instance_id())
-	var part: String = omega.damage.sections.keys()[0]
-	var info := HitInfo.new(omega.get_instance_id(), 0, &"", omega.damage.sections[part].max_hp * 0.5, omega.global_position)
-	info.set_meta(CapitalShip.SECTION_META, part)
-	info.set_meta(CapitalShip.REST_POINT_META, omega.damage.sections[part].box.get_center())
-	DebugConsole.flags.invulnerable = false
-	omega.damageable.apply_hit(info)
+	_wound(omega)
 	var frame: HudFrame = await _hud()
 	assert_almost_eq(frame.target_hull, omega.damage.hull_hp / omega.damageable.hull.max_hp, 1e-6)
 	assert_lt(frame.target_hull, 1.0)
@@ -173,8 +180,41 @@ func test_a_target_that_heals_pulses_and_shows_how_far_it_comes_back() -> void:
 	await _ticks(60 * 12)
 	_speed(false)
 	assert_eq(HudWires.healing_of(omega), PackedInt32Array([0]))
+	await _pulses(main.hud.wires.target)
+	assert_eq(DebugConsole.registry.read("hud_wires.target_healing")["value"], 1)
+	assert_eq(DebugConsole.registry.read("hud_wires.own_healing")["value"], 0)
+	assert_push_error_count(0)
+
+
+func test_the_players_own_ship_pulses_as_it_heals() -> void:
+	await _start(OMEGA)
+	var omega: CapitalShip = (main.ship as FlownCapital).capital
+	CapitalRecovery.of(main.world).join(omega, CapitalData.healing_rule(&"shadow_battlecrab"))
+	await _ticks(2)
+	_wound(omega)
+	await _hud()
+	assert_eq(DebugConsole.registry.read("hud_wires.own_healing")["value"], 0, "its wound is fresh")
+	_speed(true)
+	await _ticks(60 * 12)
+	_speed(false)
+	await _pulses(main.hud.wires.own)
+	assert_eq(DebugConsole.registry.read("hud_wires.own_healing")["value"], 1)
+	assert_push_error_count(0)
+
+
+# Takes half of its first section from `cap`.
+func _wound(cap: CapitalShip) -> void:
+	var part: String = cap.damage.sections.keys()[0]
+	var info := HitInfo.new(cap.get_instance_id(), 0, &"", cap.damage.sections[part].max_hp * 0.5, cap.global_position)
+	info.set_meta(CapitalShip.SECTION_META, part)
+	info.set_meta(CapitalShip.REST_POINT_META, cap.damage.sections[part].box.get_center())
+	DebugConsole.flags.invulnerable = false
+	cap.damageable.apply_hit(info)
+
+
+# The first section on `wire` swings through its colors, the next stands still.
+func _pulses(wire: WirePreview) -> void:
 	var seen: Dictionary[Color, bool] = {}
-	var wire: WirePreview = main.hud.wires.target
 	var until: float = SimClock.now() + WireDamage.PULSE_S
 	while SimClock.now() < until:
 		await get_tree().process_frame
@@ -182,4 +222,3 @@ func test_a_target_that_heals_pulses_and_shows_how_far_it_comes_back() -> void:
 			seen[wire.zone_color(0)] = true
 	assert_between(seen.size(), 2, WireDamage.PULSE_STEPS, "its section's color swings in steps")
 	assert_eq(wire.zone_color(1), Factions.HUD_LINE_COLOR, "the others are still")
-	assert_push_error_count(0)

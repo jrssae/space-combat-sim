@@ -1,10 +1,11 @@
 extends TestSteps
 ## A computer-flown capital that withdrew comes back (`CapitalComeback`, Q308) in the real main scene: healed above half its hull it
 ## turns back while an ally fights and not before, gone through its own point it comes out of another behind the ally, a repair
-## brings any ship back, and one that left on orders stays away.
+## brings any ship back, and one that left on orders or opens no point of its own stays away.
 
 const SPEED_UP: float = 8.0
 const OMEGA: StringName = &"ea_omega"
+const NOVA: StringName = &"ea_nova"
 const QUICK: Dictionary = {"rate": 0.05, "quiet_s": 1.0, "limit_share": 0.3}
 
 var main: Main
@@ -54,9 +55,9 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 
 
 # A ship `ahead_m` before the player and `aside_m` beside, whose weapons are held, so that nothing here is hurt but by the test.
-func _ship(display_name: String, faction: StringName, ahead_m: float, aside_m: float = 0.0) -> CapitalShip:
-	var cap: CapitalShip = CapitalShip.create(OMEGA, faction, display_name, main.world.rest_velocity())
-	assert_not_null(cap, "the Omega is generated (scripts/gen_assets.sh)")
+func _ship(display_name: String, faction: StringName, ahead_m: float, aside_m: float = 0.0, type: StringName = OMEGA) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(type, faction, display_name, main.world.rest_velocity())
+	assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % type)
 	var nose: Basis = main.ship.global_basis
 	main.world.spawn(cap, main.world.to_universe(main.ship.global_position - nose.z * ahead_m + nose.x * aside_m), nose)
 	CapitalGuns.of(main.world).hold(cap, true)
@@ -157,6 +158,32 @@ func test_a_repair_brings_a_ship_back_and_nothing_else_one_that_does_not_heal() 
 	await _fly(3.0)
 	assert_true(a.visible)
 	assert_eq(a.damageable.hull.fraction(), 1.0)
+
+
+func test_a_ship_that_left_by_a_gate_and_opens_no_point_of_its_own_stays_away() -> void:
+	var a: CapitalShip = _ship("Nova A", Factions.EARTH_ALLIANCE, 3000.0, 0.0, NOVA)
+	var gate: Transform3D = main.gates.gate().global_transform
+	a.global_transform = Transform3D(Basis.looking_at(gate.basis.z, gate.basis.y), gate * Vector3(300.0, 200.0, -2800.0))  # before its mouth
+	_recovery().join(a, QUICK)
+	assert_false(a.can_open_jump_point())
+	_set_hull(a, 0.25)
+	await _fly(10.0, func() -> bool: return _brains().withdrawing_via(a) == CapitalWithdraw.VIA_GATE)
+	assert_eq(_brains().withdrawing_via(a), CapitalWithdraw.VIA_GATE)
+	await _fly(300.0, func() -> bool: return not a.visible)
+	assert_false(a.visible, "it is gone")
+	assert_eq(_recovery().comeback.away(), [a] as Array[CapitalShip])
+	assert_false(JumpCapability.is_destroyed(a), "and whole")
+	var _ally: CapitalShip = _ship("Omega B", Factions.EARTH_ALLIANCE, 3000.0, 4000.0)
+	var _foe: CapitalShip = _ship("Raider Omega", Factions.RAIDERS, 9000.0, 4000.0)
+	await _fly(15.0)
+	assert_true(CapitalComeback.fit(a), "healed above half")
+	assert_false(_recovery().comeback.fight_of(a).is_empty(), "and its allies fight")
+	assert_false(a.visible)
+	a.damageable.restore()
+	await _fly(5.0)
+	assert_false(a.visible, "nor does a repair bring it back")
+	assert_eq(_recovery().comeback.came_back, 0)
+	assert_push_error_count(0)
 
 
 func test_a_ship_that_left_on_orders_stays_away() -> void:

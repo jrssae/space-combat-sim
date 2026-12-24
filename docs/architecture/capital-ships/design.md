@@ -119,10 +119,10 @@ Settled with the maintainer in T04 (Q297, Q298). Every number is a starting poin
   - A damaged section not hit for 10 s heals. The whole ship heals 0.1 % of its full hull a second (0.05 % for the semi-organic), shared among its quiet
     wounds, never to more than 30 % of the full hull above the lowest the hull has ever been (Q313), nor above full.
   - A destroyed section, beam mouth, engine, bay or turret stays destroyed. A Vorlon ship does not heal while its shield is up (Q235).
-  - Shown by a pale part of the hull bar (what can still heal), a pulse on the section in the target's wireframe, and a dull gray patch on the hull that
+  - Shown by a pale part of the hull bar (what can still heal), a pulse on the section in its wireframe (the target's and the pilot's own), and a dull gray patch on the hull that
     closes. Never violet veins (Q224) or a rippling skin (Q223), which mean other things.
   - A computer-flown ship that has begun to withdraw keeps withdrawing, even when healing lifts it back over the limit. It comes back after a repair, or once
-    healed above half its hull while its allies still fight (Q308).
+    healed above half its hull while its allies still fight (Q308), if it can open its own jump point; a carrier with the fighters that got away with it.
 - **Shock.** A Shadow ship that loses a section drifts and holds its fire for 8 s.
 - **Minbari stealth.** The Sharlin, the Nial and the Flyer cannot be locked from farther than this (the range the HUD shows):
 
