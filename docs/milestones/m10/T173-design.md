@@ -3,7 +3,7 @@
 Task: [T173](T173.md). The maintainer approved it on 2026-12-23 (Q207). It is what the build tasks [T175](T175.md) to [T180](T180.md) follow. The
 pictures named here are in `reports/M10-T173/` (not in the repo), drawn by its script over an old Nova screenshot.
 
-**The wing menu has no button of its own.** Y (pad) and G (keyboard) stay free on a capital for a later fleet menu, or a bridge view: wings are
+**The wing menu has no button of its own.** Y (pad) and G (keyboard) stay free on a capital for a later fleet menu: wings are
 ordered through the comms menu's WINGS entry, or by the keyboard's wing keys 1 to 4 and 6 for all wings that are out.
 
 ## The menu, page by page

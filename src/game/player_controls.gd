@@ -101,11 +101,14 @@ func step(delta: float) -> void:
 			services.launches.skip()  # a launch's shot skipped jumps the player to the hand-off
 			services.docking.skip()  # a docking's shot skipped jumps to the bay, then to the end of the repair
 			services.gates.skip()  # a gate run's shot skipped goes through the gate, as A on the line-up does
+			services.own_ship.jump.skip()  # and the own jump point's, the wait for its fighters too
 		else:
 			leg_skip.call()
 	if pc.ui.interact and not opening and abortable == &"" and not aborted:  # a hold spent on the opening or an abort runs nothing else
 		services.interactions.run_offered()
 	var autopilot: FlightCommand = services.gates.step_player(delta) if not tree.paused else null
+	if autopilot == null and not tree.paused:
+		autopilot = services.own_ship.jump.step_player(delta)  # or a capital into its own jump point
 	if autopilot == null and not tree.paused:
 		autopilot = services.docking.step_player(delta)  # the docking autopilot flies the ship into the bay
 	if autopilot == null and not tree.paused:
@@ -151,12 +154,14 @@ func _apply_debug_holds(pc: PilotCommand) -> void:
 
 
 # The skip of the autopilot leg flying the player with no shot on screen, or an empty Callable when the leg has none: the
-# gate's way in (through the gate), the docking bay's way in or out (into the bay, to the hand-over), the cargo visit's way to
+# gate's or the own jump point's way in (through it), the docking bay's way in or out (into the bay, to the hand-over), the cargo visit's way to
 # the hold point. Docking at a ship and a launch's burn have no skip.
 func _leg_skip() -> Callable:
 	var services: GameServices = _services
 	if services.gates != null and services.gates.skip_offered():
 		return services.gates.skip
+	if services.own_ship != null and services.own_ship.jump.skip_offered():
+		return services.own_ship.jump.skip
 	if services.docking != null and services.docking.skip_offered():
 		return services.docking.skip
 	if services.cargo_bay != null and services.cargo_bay.skip_offered():

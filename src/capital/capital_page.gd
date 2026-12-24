@@ -9,9 +9,14 @@ const PAYLOAD_PREFIX: String = "ship:"
 const TURRETS: String = "turrets"
 const WINGS: String = "wings"
 const MINES: String = "mines"
+const JUMP: String = "jump"
 ## A MINES payload's orders.
 const MINES_LIVE: int = 0
 const MINES_SAFE: int = 1
+## A JUMP payload's orders.
+const JUMP_OPEN: int = 0
+const JUMP_GO: int = 1
+const JUMP_CLOSE: int = 2
 ## The turret orders in ring order: on my target first, so A at once gives it.
 const TURRET_RING: Array[TurretOrders.Order] = [TurretOrders.Order.MY_TARGET, TurretOrders.Order.CEASE_FIRE, TurretOrders.Order.AT_WILL]
 const TURRET_DETAILS: Dictionary[TurretOrders.Order, String] = {
@@ -23,9 +28,10 @@ const TURRET_DETAILS: Dictionary[TurretOrders.Order, String] = {
 
 ## `ship`'s first ring: what its hull has. `turrets` is the order its turrets are under, `target` the name of the hostile the
 ## player has selected ("" for none), `mines` what `MineLayers.standing` says of its mines, `wings` what `WingPage.states` says of its
-## wings, whose target is `wing_target`.
+## wings, whose target is `wing_target`, and `jump` what `OwnJumpPoint.state` says of its jump point.
 static func systems(ship: CapitalShip, turrets: TurretOrders.Order, target: String,
-		mines: PackedInt64Array = MineLayers.NONE_LAID, wings: Array[Dictionary] = [], wing_target: String = "") -> Array[Dictionary]:
+		mines: PackedInt64Array = MineLayers.NONE_LAID, wings: Array[Dictionary] = [], wing_target: String = "",
+		jump: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if TurretOrders.weapons_of(ship) > 0:
 		out.append({"label": "TURRETS", "sub": TurretOrders.NAMES[turrets], "detail": "Orders for the guns that fire by themselves",
@@ -33,6 +39,8 @@ static func systems(ship: CapitalShip, turrets: TurretOrders.Order, target: Stri
 	var fighters: Dictionary = WingPage.entry(ship, wings, wing_target)
 	if not fighters.is_empty():
 		out.append(fighters)
+	if ship.can_open_jump_point():
+		out.append(jump_entry(ship, jump))
 	if MineLayers.lays(ship):
 		out.append(mines_entry(ship, mines))
 	return out
@@ -49,6 +57,34 @@ static func mines_entry(ship: CapitalShip, mines: PackedInt64Array) -> Dictionar
 		detail = "One press: the mines you lay will be %s" % ("live" if to_live else "safe")
 	return {"label": "MINES", "sub": "make %d %s" % [laid, "live" if to_live else "safe"] if laid > 0 else "none laid", "detail": detail,
 			"payload": payload(ship, MINES, MINES_LIVE if to_live else MINES_SAFE)}
+
+
+## The entry that opens `ship`'s jump point or, with it open, the page that goes through it or closes it.
+static func jump_entry(ship: CapitalShip, jump: Dictionary) -> Dictionary:
+	var out: Dictionary = {"label": "JUMP POINT", "sub": "open it", "detail": "Opens 2 km ahead of the bow, calls your wings and empties the drive",
+			"payload": payload(ship, JUMP, JUMP_OPEN)}
+	if float(jump.get("open_s", -1.0)) >= 0.0:
+		out.erase("payload")
+		out.merge({"sub": "open %.0f s" % ceilf(jump["open_s"]), "detail": "Go through it, or close it",
+				"page": {"title": "JUMP POINT", "entries": jump_ring(ship, jump)}}, true)
+	elif float(jump.get("drive_s", 0.0)) > 0.0:
+		out.merge({"sub": "drive %.0f s" % ceilf(jump["drive_s"]), "detail": "The jump drive is charging"}, true)
+	return out
+
+
+## The open point's page. You may also fly in by hand.
+static func jump_ring(ship: CapitalShip, jump: Dictionary) -> Array[Dictionary]:
+	return [{"label": "GO THROUGH", "sub": crew_text(jump), "detail": "Flies in now; the fighters close enough follow", "payload": payload(ship, JUMP, JUMP_GO)},
+			{"label": "CLOSE IT", "sub": "", "detail": "The wings get their orders back; the drive needs %.0f s again" % float(jump["recharge_s"]),
+			"payload": payload(ship, JUMP, JUMP_CLOSE)}]
+
+
+## How the fighters stand for the jump, in a few words: those out, close enough or on their way home.
+static func crew_text(jump: Dictionary) -> String:
+	var crew: Vector2i = jump["crew"]
+	if crew.y == 0:
+		return "all aboard"
+	return "%d coming home" % crew.y if bool(jump["docking"]) else "%d of %d formed up" % [crew.x, crew.y]
 
 
 ## `ship`'s turret orders; the one in force says "now". On my target names what it goes for in its detail, where the longest name fits.

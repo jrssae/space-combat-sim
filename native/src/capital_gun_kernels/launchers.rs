@@ -1,14 +1,15 @@
 //! Missile and torpedo launchers: an AI's launch at its target, a pilot's launch on the trigger, and the guidance of every round
 //! in flight. A pilot's launcher fires whatever lies ahead and wherever its target is: the round leaves clear of its own hull, turns
-//! onto its target (none: along the bow) and only then flies as every other round does.
+//! onto its target (none: along the bow) and only then flies as every other round does. So does any round that speeds up: it uses
+//! its sharp turn while it is slow.
 
 use godot::builtin::{Basis, Vector3};
 
 use super::{CELL_CLEAR_M, GunWorld, Mount, NO_BODY, Owner, Shot, enemy, friends::launch_waits, live_hull, own_hull_blocks, target_velocity};
 use super::Missile;
-use crate::brain_maths::solve;
 use crate::friend_lane::FriendLane;
-use crate::rows::{Bolts, FLAG_SHELTERED, Rows};
+use crate::round_pace::Pace;
+use crate::rows::{Bolts, FLAG_SHELTERED, Rows, Thrust};
 use crate::turret_kernels as tk;
 use crate::v3::{add, cross, dot, length, normalized, scale, sub, xform};
 use crate::weapon_kernels::{angle_to, steer, turned_toward};
@@ -17,21 +18,36 @@ use crate::weapon_kernels::{angle_to, steer, turned_toward};
 const LEAVE_MAX_RAD: f64 = std::f64::consts::FRAC_PI_4;
 
 /// How far ahead in time a round coming about works out its lead, s.
-const COME_ABOUT_LEAD_S: f64 = 40.0;
+const COME_ABOUT_LEAD_S: f64 = 45.0;
 /// The least share of a way that must run past the hull for the round to go that side.
 const ASIDE_MIN: f64 = 0.1;
 
-/// A pilot's round that has not yet turned onto its way: the bow at its launch (World) and the ship's velocity then, against the
-/// anchor. It turns at its own speed as seen from there.
+/// A round that has not yet turned onto its way: the bow at its launch (World) when a pilot fired it, where it flies with no
+/// target, and the ship's velocity then, against the anchor. It turns at its own speed as seen from there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Leaving {
-    pub bow: Vector3,
+    pub bow: Option<Vector3>,
     pub base: Vector3,
 }
 
-/// How a round just fired by launcher `m` of the ship at row `r` leaves: `None` for one that is not on a pilot's trigger.
-pub fn leaving(m: &Mount, rows: &Rows, r: usize, rest: Vector3) -> Option<Leaving> {
-    m.trigger.map(|_| Leaving { bow: bow_of(&rows.bases[r]), base: sub(rows.velocities[r], rest) })
+/// A round still speeding up, `age_s` after its launch: its speed is its own on top of `base`, the ship's velocity at launch
+/// against the anchor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Speeding {
+    pub pace: Pace,
+    pub age_s: f64,
+    pub base: Vector3,
+}
+
+/// How a round just fired by launcher `m` of the ship at row `r` leaves: whether it comes about first, and whether it speeds up.
+pub fn leaving(m: &Mount, rows: &Rows, r: usize, rest: Vector3) -> (Option<Leaving>, Option<Speeding>) {
+    let base = sub(rows.velocities[r], rest);
+    let pace = m.spec.pace();
+    let bow = m.trigger.map(|_| bow_of(&rows.bases[r]));
+    (
+        (bow.is_some() || pace.speeds_up()).then_some(Leaving { bow, base }),
+        pace.speeds_up().then_some(Speeding { pace, age_s: 0.0, base }),
+    )
 }
 
 fn bow_of(basis: &Basis) -> Vector3 {
@@ -73,19 +89,7 @@ pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
 /// so its guidance has a line to turn on.
 pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(m: &Mount, world: &GunWorld<'_, F>, r: usize, basis: &Basis, pivot: Vector3, j: usize) -> Vector3 {
     let rows = world.rows;
-    let lead = solve(
-        pivot,
-        rows.velocities[r],
-        rows.positions[j],
-        target_velocity(world, j),
-        m.spec.speed_mps,
-        m.spec.lifetime_s,
-    );
-    let toward = if lead.ok {
-        lead.aim_dir
-    } else {
-        normalized(sub(rows.positions[j], pivot))
-    };
+    let toward = lead(world, j, pivot, rows.velocities[r], &m.spec.pace(), 0.0, m.spec.lifetime_s);
     let cell = normalized(xform(basis, m.axis));
     let mut out = add(cell, toward);
     if f64::from(dot(out, out)) < 1e-6 {
@@ -128,7 +132,7 @@ fn release(
         shots.push(Shot {
             mount: i as u32,
             start,
-            velocity: add(ship_velocity, scale(out, m.spec.speed_mps as f32)),
+            velocity: add(ship_velocity, scale(out, m.spec.pace().launch_mps as f32)),
             target,
         });
     }
@@ -155,7 +159,7 @@ pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     let rows = world.rows;
     let mark = selected.filter(|&j| enemy(owner, world, r, j));
     let ship_velocity = rows.velocities[r];
-    let way = mark.map_or(bow_of(basis), |j| lead(world, j, pivot, ship_velocity, m.spec.speed_mps, m.spec.lifetime_s));
+    let way = mark.map_or(bow_of(basis), |j| lead(world, j, pivot, ship_velocity, &m.spec.pace(), 0.0, m.spec.lifetime_s));
     let cell = normalized(xform(basis, m.axis));
     let mut out = turned_toward(cell, way, LEAVE_MAX_RAD.min(0.5 * f64::from(angle_to(cell, way))));
     let clear = add(pivot, scale(cell, CELL_CLEAR_M as f32));
@@ -165,10 +169,18 @@ pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     release(m, i, pivot, ship_velocity, cell, out, mark.map_or(0, |j| rows.body_ids[j]), now_s, shots);
 }
 
-// The way (unit) a round of `speed_mps` thrown from `at` on a frame moving at `velocity` meets row `j`; at it where none does.
-fn lead<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, j: usize, at: Vector3, velocity: Vector3, speed_mps: f64, life_s: f64) -> Vector3 {
+// The way (unit) a round `age_s` old at `at` on a frame moving at `velocity` meets row `j`; at it where none does.
+fn lead<F: Fn(i64) -> Option<usize>>(
+    world: &GunWorld<'_, F>,
+    j: usize,
+    at: Vector3,
+    velocity: Vector3,
+    pace: &Pace,
+    age_s: f64,
+    life_s: f64,
+) -> Vector3 {
     let to = world.rows.positions[j];
-    let l = solve(at, velocity, to, target_velocity(world, j), speed_mps, life_s);
+    let l = pace.lead(at, velocity, to, target_velocity(world, j), age_s, life_s);
     if l.ok { l.aim_dir } else { normalized(sub(to, at)) }
 }
 
@@ -177,8 +189,8 @@ fn in_play(rows: &Rows, j: usize) -> bool {
     j < rows.flags.len() && rows.flags[j] & FLAG_SHELTERED == 0 && live_hull(rows, j)
 }
 
-// A pilot's round turning onto its way at its turn rate, round its own hull where that lies in between: the lead on its target, or
-// the bow. Once on it the round is any other: guided, or straight on. Its new velocity; `None` while its target cannot be read.
+// A round turning onto its way at its turn rate, round its own hull where that lies in between: the lead on its target, or a pilot's
+// bow. Once on it the round is any other: guided, or straight on. Its new velocity; `None` while its target cannot be read.
 fn come_about<F: Fn(i64) -> Option<usize>>(
     missile: &mut Missile,
     i: usize,
@@ -204,10 +216,15 @@ fn come_about<F: Fn(i64) -> Option<usize>>(
         return None;
     }
     let at = bolts.positions[i];
-    let wish = mark.map_or(l.bow, |j| lead(world, j, at, base, speed, COME_ABOUT_LEAD_S));
+    let steady = Pace { launch_mps: speed, top_mps: speed, ..Pace::default() };
+    let (pace, age_s) = missile.speeding.map_or((steady, 0.0), |s| (s.pace, s.age_s));
+    let Some(wish) = mark.map(|j| lead(world, j, at, base, &pace, age_s, COME_ABOUT_LEAD_S)).or(l.bow) else {
+        missile.leaving = None; // its target is gone: straight on
+        return None;
+    };
     let ship = owners.iter().find(|o| o.body == bolts.shooters[i]);
     let round = ship.and_then(|o| round_own_hull(o, world, at, wish, mark));
-    let turned = turned_toward(scale(own, (1.0 / speed) as f32), round.unwrap_or(wish), missile.turn_rad_s * dt);
+    let turned = turned_toward(scale(own, (1.0 / speed) as f32), round.unwrap_or(wish), turn_rad_s(missile) * dt);
     if round.is_none() && turned == wish {
         missile.leaving = None;
     }
@@ -239,9 +256,82 @@ fn round_own_hull<F: Fn(i64) -> Option<usize>>(
     [along, up, ahead].into_iter().find(|v| f64::from(length(*v)) > ASIDE_MIN).map(normalized)
 }
 
+// How fast a round may turn now.
+fn turn_rad_s(missile: &Missile) -> f64 {
+    missile.speeding.map_or(missile.turn_rad_s, |s| s.pace.turn_at(s.age_s))
+}
+
+// A round's velocity after its turn this tick, at the speed it had; `None` to fly straight on.
+fn turn<F: Fn(i64) -> Option<usize>>(
+    missile: &mut Missile,
+    i: usize,
+    bolts: &Bolts,
+    owners: &[Owner],
+    world: &GunWorld<'_, F>,
+    dt: f64,
+) -> Option<Vector3> {
+    if missile.leaving.is_some() {
+        return come_about(missile, i, bolts, owners, world, dt);
+    }
+    if missile.target == 0 {
+        return None;
+    }
+    let j = (world.row_of)(missile.target)?; // not readable this tick (touched): straight on, still guided at it
+    let rows = world.rows;
+    if !in_play(rows, j) {
+        missile.target = 0;
+        return None;
+    }
+    // One still speeding up holds its speed against the ship it left.
+    let rest = missile.speeding.map_or(world.rest, |s| add(s.base, world.rest));
+    let v = steer(
+        bolts.positions[i],
+        sub(bolts.velocities[i], rest),
+        rows.positions[j],
+        sub(target_velocity(world, j), rest),
+        missile.nav_gain,
+        turn_rad_s(missile),
+        dt,
+    );
+    Some(add(v, rest))
+}
+
+// A round's velocity `v` a tick of `dt` further on its way to its top speed; `None` once it is there.
+fn rise(missile: &mut Missile, v: Vector3, rest: Vector3, dt: f64) -> Option<Vector3> {
+    let s = missile.speeding.as_mut()?;
+    s.age_s += dt;
+    let base = add(s.base, rest);
+    let risen = add(base, scale(normalized(sub(v, base)), s.pace.speed_at(s.age_s) as f32));
+    if s.age_s + 1e-9 >= s.pace.over_s {
+        missile.speeding = None;
+    }
+    Some(risen)
+}
+
+/// Tells the bolt rows which rounds are speeding up, and how: whoever aims at one (an interceptor) leads it by that.
+pub fn publish_thrust(missiles: &[Missile], bolts: &mut Bolts, rest: Vector3) {
+    bolts.thrusts.clear();
+    for missile in missiles {
+        let Some(s) = missile.speeding else {
+            continue;
+        };
+        if let Some(i) = row_of_round(bolts, missile.bolt) {
+            let own = sub(bolts.velocities[i], add(s.base, rest));
+            let gain = (s.pace.top_mps - s.pace.launch_mps) / s.pace.over_s;
+            bolts.thrusts.push(Thrust { bolt: missile.bolt, accel: scale(normalized(own), gain as f32), left_s: s.pace.over_s - s.age_s });
+        }
+    }
+}
+
+// Owned bolts are in launch order with falling ids, so a binary search finds one.
+fn row_of_round(bolts: &Bolts, bolt: i64) -> Option<usize> {
+    bolts.ids[..bolts.owned.min(bolts.ids.len())].binary_search_by(|id| bolt.cmp(id)).ok()
+}
+
 /// One tick of every missile's guidance, in launch order: each bolt still in the table turned toward its target by
 /// proportional navigation (straight on without one), against the anchor's frame. Missiles whose bolt is gone (spent,
-/// shot down, expired) leave the list; one a pilot fired comes about first (`come_about`). Appends `(bolt index, new velocity)` for the caller to write.
+/// shot down, expired) leave the list; one still leaving comes about first (`come_about`), one still slow speeds up. Appends
+/// `(bolt index, new velocity)` for the caller to write.
 pub fn steer_missiles<F: Fn(i64) -> Option<usize>>(
     missiles: &mut Vec<Missile>,
     bolts: &Bolts,
@@ -250,41 +340,13 @@ pub fn steer_missiles<F: Fn(i64) -> Option<usize>>(
     dt: f64,
     out: &mut Vec<(usize, Vector3)>,
 ) {
-    let owned = &bolts.ids[..bolts.owned.min(bolts.ids.len())];
     missiles.retain_mut(|missile| {
-        // Owned bolts are in launch order with falling ids, so a binary search finds one.
-        let Ok(i) = owned.binary_search_by(|id| missile.bolt.cmp(id)) else {
+        let Some(i) = row_of_round(bolts, missile.bolt).filter(|&i| !bolts.spent[i]) else {
             return false;
         };
-        if bolts.spent[i] {
-            return false;
-        }
-        if missile.leaving.is_some() {
-            out.extend(come_about(missile, i, bolts, owners, world, dt).map(|v| (i, v)));
-            return true;
-        }
-        if missile.target == 0 {
-            return true;
-        }
-        let Some(j) = (world.row_of)(missile.target) else {
-            return true; // not readable this tick (touched): straight on, still guided at it
-        };
-        let rows = world.rows;
-        if !in_play(rows, j) {
-            missile.target = 0;
-            return true;
-        }
-        let rest = world.rest;
-        let v = steer(
-            bolts.positions[i],
-            sub(bolts.velocities[i], rest),
-            rows.positions[j],
-            sub(target_velocity(world, j), rest),
-            missile.nav_gain,
-            missile.turn_rad_s,
-            dt,
-        );
-        out.push((i, add(v, rest)));
+        let turned = turn(missile, i, bolts, owners, world, dt);
+        let risen = rise(missile, turned.unwrap_or(bolts.velocities[i]), world.rest, dt);
+        out.extend(risen.or(turned).map(|v| (i, v)));
         true
     });
 }

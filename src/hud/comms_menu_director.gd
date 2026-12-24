@@ -209,7 +209,7 @@ func _register_console() -> void:
 			+ "attack, form on me, engage, cover me, dock, form up, hold position; with Babylon 5 targeted its commands, M8-T34: "
 			+ "launch wing, recall, defense grid, fire support, shelter, sitrep; with an allied capital targeted its orders, M10-T77: attack, "
 			+ "launch wing, recall, escort, hold position, jump out, sitrep; in a capital you fly Your ship: turrets, then on my target, "
-			+ "cease fire, at will, wings, then all wings or one by its name and number, then its order, mines, and the selected station or ally by its name), highlight <entry> (points at it without sending), "
+			+ "cease fire, at will, wings, then all wings or one by its name and number, then its order, jump point (open it; open, then go through or close it), mines, and the selected station or ally by its name), highlight <entry> (points at it without sending), "
 			+ "back, close",
 			[ConsoleArg.enum_required(&"action", ACTIONS), ConsoleArg.string_optional(&"entry", "").with_suggestions(_console_entries)]),
 			_cmd_commsmenu, self)

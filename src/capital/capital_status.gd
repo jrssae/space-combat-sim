@@ -1,8 +1,8 @@
 class_name CapitalStatus
 extends RefCounted
 ## The rows a capital's pilot reads at the HUD's top left (Q207), pure but for `counts`, which reads the native rows: its
-## turrets with the order they are under and its interceptors, one row for each the hull has, one for each of its wings, and its mines
-## once some are laid.
+## turrets with the order they are under and its interceptors, one row for each the hull has, one for each of its wings, its mines
+## once some are laid, and its jump point while it is open or the drive charges.
 ##
 ## A row is `{label, share, bar, state, state_color, down}`: a bar of what still works (0 to 1) in the colour `bar`, the label
 ## beside it, and what it is doing in a column of its own. `HudStatusLayout.ship_rows` places them, however many there are.
@@ -18,6 +18,8 @@ const LOST: String = "LOST"
 const QUIET: float = 0.6
 ## Between an order and its count.
 const GAP: String = "   "
+## An open jump point's last seconds are drawn amber.
+const LAST_S: float = 15.0
 
 
 ## `ship`'s `Count`s, its guns' and beams' together.
@@ -33,9 +35,9 @@ static func counts(ship: CapitalShip) -> PackedInt64Array:
 
 
 ## The rows for `counts`, the turrets under `order` with a hostile selected or not (`has_target`), for `mines`
-## (`MineLayers.standing`) and for `wings` (`WingPage.states`).
+## (`MineLayers.standing`), for `wings` (`WingPage.states`) and for `jump` (`OwnJumpPoint.state`).
 static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool,
-		mines: PackedInt64Array = MineLayers.NONE_LAID, wings: Array[Dictionary] = []) -> Array[Dictionary]:
+		mines: PackedInt64Array = MineLayers.NONE_LAID, wings: Array[Dictionary] = [], jump: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if counted[Count.TURRETS] > 0:
 		var warns: bool = order == TurretOrders.Order.CEASE_FIRE or (order == TurretOrders.Order.MY_TARGET and not has_target)
@@ -45,6 +47,8 @@ static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_targe
 	out.append_array(wing_rows(wings))
 	if mines_laid(mines) > 0:
 		out.append(_mines_row(mines))
+	if float(jump.get("open_s", -1.0)) >= 0.0 or float(jump.get("drive_s", 0.0)) > 0.0:
+		out.append(jump_row(jump))
 	return out
 
 
@@ -129,6 +133,26 @@ static func _mines_row(mines: PackedInt64Array) -> Dictionary:
 	var color: Color = HudLayout.AMBER if made_safe > 0 else HudLayout.LINE_COLOR
 	return {"label": "MINES %d" % laid, "share": minf(float(laid) / float(maxi(mines[MineLayers.Standing.MOST], 1)), 1.0), "bar": color,
 			"state": "SAFE" if made_safe == laid else ", ".join(parts), "state_color": color, "down": false}
+
+
+## The jump point: how long it stays open and who has formed up, or the drive's recharge. Amber: the ship is about to leave its hold
+## range, or its time is nearly up.
+static func jump_row(jump: Dictionary) -> Dictionary:
+	var open_s: float = jump["open_s"]
+	if open_s < 0.0:
+		return {"label": "JUMP POINT", "share": jump["drive"], "bar": HudLayout.LINE_COLOR, "state": "DRIVE %.0f S" % ceilf(jump["drive_s"]),
+				"state_color": Color(HudLayout.LINE_COLOR, QUIET), "down": false}
+	var crew: Vector2i = jump["crew"]
+	var state: String = "OPEN %.0f S" % ceilf(open_s)
+	if bool(jump["going"]):
+		state = "GOING THROUGH"
+	elif bool(jump["near_edge"]):
+		state = "COLLAPSES IN %.0f M" % float(jump["edge_m"])
+	elif crew.y > 0:
+		state += GAP + ("%d COMING HOME" % crew.y if bool(jump["docking"]) else "%d OF %d FORMED" % [crew.x, crew.y])
+	var warns: bool = not bool(jump["going"]) and (bool(jump["near_edge"]) or open_s <= LAST_S)
+	var color: Color = HudLayout.AMBER if warns else HudLayout.LINE_COLOR
+	return {"label": "JUMP POINT", "share": open_s / OwnJumpPoint.WAIT_MOST_S, "bar": color, "state": state, "state_color": color, "down": false}
 
 
 static func _row(label: String, working: int, all: int, state: String, warns: bool) -> Dictionary:

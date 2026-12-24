@@ -48,7 +48,7 @@ jobs:
   assets:
     name: generated assets
     runs-on: ubuntu-latest
-    timeout-minutes: 90  # the heaviest bakes (the station, the capitals) build alone at 6-7 GB each
+    timeout-minutes: 150  # over an hour from nothing; the heaviest bakes (the station, the capitals) build alone at 6-7 GB each
     outputs:
       shards: ${{ steps.shards.outputs.shards }}
       gut_shards: ${{ steps.shards.outputs.gut_shards }}

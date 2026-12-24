@@ -44,6 +44,8 @@ var _fit_ship: Ship = null
 var _lights_before: Variant = null  # the running lights before the ship came back out lit, or null
 var _fade: ColorRect = null
 var _flash_colour: Color = JumpVortex.DEFAULT_FLASH
+## Black over the screen for another jump than a gate's (`OwnJumpPoint`), 0..1.
+var cover: float = 0.0
 ## The stand-alone points `vortex open` shows.
 var console_points: JumpPointPool = null
 
@@ -101,7 +103,7 @@ func _exit_tree() -> void:
 
 func _process(_delta: float) -> void:
 	var flash: float = jump.flash_level
-	var black: float = jump.black_level
+	var black: float = maxf(jump.black_level, cover)
 	_fade.visible = flash > 0.0 or black > 0.0
 	_fade.color = Color(_flash_colour.r * flash, _flash_colour.g * flash, _flash_colour.b * flash, maxf(flash, black))
 
@@ -589,4 +591,4 @@ func _origin_to_local(offset: PackedFloat64Array) -> Vector3:
 # A mission's lock or a cinematic of its own holds the controls: no jump is offered then.
 func _others_hold_controls() -> bool:
 	var held: bool = services.mission != null and services.mission.api != null and services.mission.api.controls_locked
-	return held or services.camera_rig.is_playing_shot()
+	return held or services.camera_rig.is_playing_shot() or (services.own_ship != null and services.own_ship.jump.locks_controls())

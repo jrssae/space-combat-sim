@@ -95,7 +95,7 @@ brain's.
 - **Who goes first.** The ship. It is taken down the funnel in 6 s (`VortexTransit.MAX_TRANSIT_S`), and the fighters, trailing
   it in a cluster as narrow as its mouth (`let_near` lets them near the open point), turn in up to 4 s before it crosses and fly
   so that none is in the mouth before it is out: the death of the ship would close the point on them. Its own point takes them
-  in for the rest of its 20 s or 5 s after the ship, whichever is longer (§19.16); a gate for `GateJump.FOLLOW_WINDOW_S` (20 s)
+  in for the rest of its 20 s or 8 s after the ship, whichever is longer (§19.16); a gate for `GateJump.FOLLOW_WINDOW_S` (20 s)
   past its crossing, and a friend's point the same. A friend's point must be wide enough for the ship's half diagonal. Each has
   a lane of its own across the mouth; they pass beside a friendly opener's hull, fire at nobody, and one being chased jinks
   toward the mouth.
@@ -104,7 +104,9 @@ brain's.
   `MissionFacts`. A mission's `destroyed` trigger means out of play, so it counts them as down, as it does raiders gone home docked.
 - **For a flown carrier.** `CapitalBrains.call_up(ship)` returns its `CarrierLeave`: `count()` (close enough, out), `last_s()`,
   `verdict`, `go()`, then `CapitalWithdraw.send` or `follow_point` as it crosses the mouth; `call_off(ship)` gives the wings their
-  earlier orders back; `leave_of(ship)`.
+  earlier orders back; `leave_of(ship)`. The player's own point (`OwnJumpPoint`, [§22.18](flown-capital.md)) sets `comes_back`: the fighters stay the
+  hangar's all the way, those docking are ordered home once (`call_home`) and nobody is given up for being late, since the pilot
+  leaves when they like; `pending()` lists those still on their way in.
 - **Console.** Provider `hangars`: `leaving`, `followed`, `left_behind`; `carriers`: the same for raids.
 - **Tests.** `test_carrier_leave` (unit: the verdicts, the clock, the lanes; integration: Nova, Omega and Hyperion slowly hurt, about
   to be lost, with nothing hostile, through a friendly point, a pilot's calls), `test_point_approach` (the ways in),
@@ -128,7 +130,8 @@ capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of th
   ahead just wait. A burst that cannot go on ends as it does for any other reason (§22.7).
 - **Beams.** One about to charge holds or takes another target; one charged waits; a sustained one goes off while a craft is in it
   and is on again when the line is clear, with the time it had left.
-- **Launchers** hold while a friend, where it is now, stands on the round's way out as it turns or on the line from there to the target. They
+- **Launchers** hold while a friend, where it is now, stands on the round's way out as it turns or on the line from there to the target (a round
+  that speeds up on a wide bend, asked piece by piece along it). They
   take another target as a gun does.
 - **Not held.** Interceptors, whose pulses hit no hull; far capitals' rolls, which land on their target alone.
 - **Fleets.** A mount whose every line runs through a friend stays silent while they stand so: an Omega's missile cells beside a ship

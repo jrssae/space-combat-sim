@@ -9,10 +9,10 @@ use std::collections::{HashMap, HashSet};
 
 use godot::builtin::Vector3;
 
-use crate::brain_maths::solve;
 use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{GunWorld, Missile, Mount, Owner, ROLE_PD, WARHEAD_TORPEDO, live_hull, own_hull_blocks};
 use crate::intercept_kernels::{self as ik, Incoming, KIND_MISSILE, PulseBook, PulseHit, PulseScratch};
+use crate::round_pace::{lead_on, time_for};
 use crate::rows::{Bolts, Rows};
 use crate::sweep_cells::CellGrid;
 use crate::turret_kernels as tk;
@@ -30,8 +30,7 @@ const PRUNE_EVERY: i64 = 60;
 /// arc allows; none for a shot it cannot lead, or would meet short of its muzzles.
 fn barrels_at(b: &ik::BatteryAt<'_>, bolts: &Bolts, p: usize, delta: f64, wait_s: f64) -> Option<(f64, f64)> {
     let pivot = add(b.frame.pivot, scale(b.velocity, wait_s as f32));
-    let ahead = add(bolts.positions[p], scale(bolts.velocities[p], (delta + wait_s) as f32));
-    let lead = solve(pivot, b.velocity, ahead, bolts.velocities[p], b.gun.muzzle_speed, b.gun.lifetime_s);
+    let lead = lead_on(bolts, p, pivot, b.velocity, delta + wait_s, b.gun.muzzle_speed, b.gun.lifetime_s);
     if !lead.ok || lead.t * b.gun.muzzle_speed <= f64::from(length(add(b.battery.trunnion, b.battery.muzzles[b.battery.next]))) {
         return None;
     }
@@ -482,9 +481,8 @@ fn side_time<F: Fn(i64) -> Option<usize>>(
         row_of(target)
             .filter(|&j| s.is_guarded.get(j).copied().unwrap_or(false))
             .and_then(|j| {
-                let speed = f64::from(length(bolts.velocities[p])).max(1.0);
                 let gap = (f64::from(dist_sq(bolts.positions[p], rows.positions[j])).sqrt() - rows.radii[j]).max(0.0);
-                let when = gap / speed;
+                let when = time_for(bolts, p, gap);
                 let life = bolts.expires_at[p] - now_s;
                 (when <= ik::INTERCEPT_HORIZON_S && (!life.is_finite() || when <= life)).then_some((when, j))
             })

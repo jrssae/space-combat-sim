@@ -58,6 +58,8 @@ var stayed: int = 0
 ## `func(ship: Ship)`: told of each instead of the default, which gives one through back to its pool and lets one left fly on.
 var on_followed: Callable = Callable()
 var on_stayed: Callable = Callable()
+## The ship comes out again with them (the player's own point): they stay its hangar's all the way, and `cancel` ends it.
+var comes_back: bool = false
 
 var _crew_of: Callable = Callable()
 var _since_s: float = 0.0
@@ -65,6 +67,7 @@ var _exit: UniversePos = null  # its far way out
 var _speed_mps: float = 1.0
 var _orders: Array[Dictionary] = []
 var _sent: Array = []  # ships on their way in after it
+var _told: Array[Combatant] = []  # told to follow, neither through nor left behind yet
 var _places: Dictionary = {}  # ship instance id -> its place astern
 
 
@@ -124,6 +127,21 @@ func call_up(in_combat: bool) -> void:
 		_since_s = SimClock.now()
 
 
+## Those docking are ordered home once and nobody is given up for being late, for a pilot who leaves when it likes.
+func call_home() -> void:
+	if stage == Stage.DOCKING and _orders.is_empty() and _hangar() != null:
+		_keep_orders(_hangar())
+		_hangar().wings.give(-1, CarrierWing.Order.RECALL)
+
+
+## The pilot gave wing `index` (-1: all) an order meanwhile: that is the one it has again if the ship stays.
+func reordered(index: int) -> void:
+	var now: Array[Dictionary] = _hangar().wings.orders() if _hangar() != null else ([] as Array[Dictionary])
+	for k: int in mini(now.size(), _orders.size()):
+		if index < 0 or k == index:
+			_orders[k] = now[k]
+
+
 func form_up() -> void:
 	stage = Stage.FORMING
 	_since_s = SimClock.now()
@@ -131,6 +149,7 @@ func form_up() -> void:
 	if hangar != null:
 		_keep_orders(hangar)
 		hangar.form_to_jump(true)
+		hangar.wings.lent = false
 		hangar.wings.give(-1, CarrierWing.Order.FORM_UP)
 	if carrier.pads != null:
 		carrier.pads.abandon()
@@ -201,7 +220,7 @@ func go_far(at: UniversePos, speed_mps: float, why: StringName = FORMED) -> void
 
 ## It stays after all: the wings have the orders they had, and the hangar works as before.
 func cancel() -> void:
-	if stage == Stage.HERE or stage == Stage.FOLLOWING:
+	if stage == Stage.HERE or (stage == Stage.FOLLOWING and not comes_back):
 		return
 	var hangar: CapitalHangar = _hangar()
 	if hangar != null:
@@ -241,11 +260,19 @@ func follow_point(point: JumpVortex, jumps: CarrierJumps, crosses_in_s: float = 
 	var shut_s: float = SimClock.now() + maxf(after_s, point.timing.open_at_s + point.timing.hold_s - point.age_s) - CarrierJumps.LATE_S
 	var frame: Transform3D = point.true_frame()
 	var out: Array[Combatant] = crew()
+	_told = out.duplicate()
 	var lanes_of: PackedVector2Array = _lanes_in(out, frame, point.fit.mouth_radius_m)
 	for i: int in out.size():
 		out[i].ship.add_collision_exception_with(carrier)  # it goes down its funnel faster than one just launched gets out of its way
 		var turn: float = turn_s(out[i].ship, frame.origin)
 		jumps.later(maxf(crosses_in_s, gone_s - fly_s(out[i].ship, frame.origin, _rest())) - turn, _follow_now.bind(out[i], lanes_of[i], point, jumps, shut_s, self))
+
+
+## The fighters told to follow that are neither through nor left behind yet.
+func pending() -> Array[Combatant]:
+	return _told.filter(func(c: Combatant) -> bool:
+		return is_instance_valid(c) and is_instance_valid(c.ship) and c.ship.is_visible_in_tree() \
+				and not JumpCapability.is_destroyed(c.ship) and (_hangar() == null or not _hangar().is_handling(c.ship)))  # one in a bay's hands lands
 
 
 # `c`'s turn; `_held` keeps this alive until then.
@@ -440,7 +467,7 @@ func _going(all: Array[Combatant], at: Vector3, within_s: float) -> Array[Combat
 	var out: Array[Combatant] = []
 	var hangar: CapitalHangar = _hangar()
 	if hangar != null:
-		all = all.filter(func(c: Combatant) -> bool: return hangar.hand_over(c.ship))
+		all = all.filter(func(c: Combatant) -> bool: return _leaves_bay(hangar, c))
 	var complement: CarrierComplement = CarrierComplement.of(carrier)
 	if complement != null:
 		all = all.filter(func(c: Combatant) -> bool: return complement.hand_over(c))
@@ -459,8 +486,17 @@ func _going(all: Array[Combatant], at: Vector3, within_s: float) -> Array[Combat
 	return out
 
 
+# Whether `c` is out of `hangar`'s hands, and no longer its own unless the ship comes back with it.
+func _leaves_bay(hangar: CapitalHangar, c: Combatant) -> bool:
+	if not comes_back:
+		return hangar.hand_over(c.ship)
+	hangar.turn_back(c.ship.get_instance_id())
+	return not hangar.is_handling(c.ship)
+
+
 # `ship` is on its own again: it meets the others as anyone does.
 func _solid(ship: Ship) -> void:
+	_told = _told.filter(func(c: Combatant) -> bool: return is_instance_valid(c) and c.ship != ship)
 	for body: PhysicsBody3D in ship.get_collision_exceptions():
 		if body == carrier or body is Ship:
 			ship.remove_collision_exception_with(body)

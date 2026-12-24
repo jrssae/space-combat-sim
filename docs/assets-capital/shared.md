@@ -534,7 +534,7 @@ example Omega launches), this section wins.
 | `beam_pulsed` | 100 | 8 s | instant | 8 000 | 4 deg/s | one tick, first hull on the line |
 | `beam_sustained` | 40 dps while on | 3 s on, 12 s cycle | instant | 7 000 | 3 deg/s sweep | each tick to the first hull under the line |
 | `missile` | 40 + blast | reload 12 s | 350 | 6 000 lock | PN gain 4, 0.6 rad/s, 20 s | M4's guidance; toughness 1 |
-| `torpedo` | 150 + blast | reload 20 s | 250 | 10 000 | 0.15 rad/s, 40 s | capitals only; toughness 3 |
+| `torpedo` | 150 + blast | reload 20 s | 50-250 | 10 000 | 0.4-0.15 rad/s, 43 s | capitals; toughness 3 |
 | `interceptor` | 0 | 4 pulses/s (4 barrels, each once a second); the Nova's pods and the Drazi 2/s (Q81) | 2 000 | 1 500 reach | 0.22 deg, 360 deg/s | the grid battery's model, shared (M10-T13, architecture §22.8) |
 
 **Traits:** `kinetic` (an interceptor needs 2 pulses to stop it); `push` was dropped with the push beams (Q56). **Toughness**

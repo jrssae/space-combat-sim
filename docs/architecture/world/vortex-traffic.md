@@ -74,7 +74,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   rim (`test_own_jump_points`). In the funnel a capital's turning sections shrink with it (`CapitalRotor.shrink`) and their
   bodies are out of play: the hull's stands for the whole ship.
 - **Time** (`VortexTiming`, `data/jump/vortex_look.json` `point`). Fully open, a ship's own point stays `hold_s` (20 s), or until
-  the whole ship is through and `after_s` (5 s) more, whichever is longer; arriving, until its stern is out and 5 s more. The
+  the whole ship is through and `after_s` (8 s) more, whichever is longer; arriving, until its stern is out and 8 s more. The
   battle's arrival points keep their own 4 s (`BenchShips`), which its waves are paced by; so does a point with no opener.
 - **Holding** (`JumpPointPool._physics_process`, its held points only, a hundred at most): a point holds while its opener is within
   `hold_range_m` of the mouth (the opener's position, or its tier row's). Out of range, destroyed, disabled (a hulk) or gone, it

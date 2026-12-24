@@ -155,27 +155,28 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   from the trunnion to the lead point (a fixed gun's barrel line, from its muzzle, so the pod round the barrel never hides the
   target) must clear its own hull, else it drops the target and picks again. A launcher fires a salvo of its
   barrels between its cells' axis and the target's lead, guided by proportional navigation at its gain and turn rate until its
-  bolt is spent; it launches only at a target its round reaches in 0.9 of its flight (`GunSpec::reach_m`: speed x lifetime,
-  under its range; a torpedo's range was its whole flight). Every shot is an owned bolt row (a missile's of the missile kind): the hit sweep lands it like any bolt, a
+  bolt is spent; it launches only at a target its round reaches in 0.9 of its flight, under its range (`GunSpec::reach_m`). Every shot is an owned bolt row (a missile's of the missile kind): the hit sweep lands it like any bolt, a
   capital's by the section its volume names (T08); a missile's or torpedo's warhead blasts there too (`BlastTable` rows `missile`
   and `torpedo`, `CapitalGuns.warhead_blast`). A ship's own bolts and missiles pass through its own rotating sections as through
   its hull (`Rows::is_part_of`: the sweep's shooter test takes the bodies `named_by` it). Interceptors (the grid's and the capitals', §22.8) see missiles as missile-kind bolts, each shot carrying its weapon's toughness.
+- **A round that speeds up** (Q216; the EA torpedo: 50 to 250 m/s in 6 s, its turn falling from 0.4 to 0.15 rad/s) has `launch_mps`,
+  `speed_up_s` and `launch_turn_rad_s` in its weapon's data. `native/src/round_pace.rs` gives its speed, distance and lead to all that
+  ask. It turns onto its lead first (`come_about`), then homes as usual.
+  `Bolts::thrusts` lets interceptors lead it.
 - **Works and the disguise.** `mount_lost`, `section_changed`, `ship_disabled`, `restored` and `destroyed` push each mount's
   `works` and the rate of fire (`fire_rate()`) to the rows; `CapitalGuns.hold` holds a ship's guns. A renegade capital broadcasts
   its faction's transponder from its spawn (Q55; `CapitalShip` calls `disguise_as`), and a disguised shooter's shot at the
   player or a friend of its transponder gives it away (`Transponder.note_shot_at`), as a hit does.
 - **Threads.** All on the main thread, from `SimCore.step_now` after the station turrets and before the bolts move, over the
   rows of the tick's sync, in mount order, the spread from a hash of the mount and the tick: 1 and 6 threads fire and land the
-  same byte for byte (`test_capital_gun_threads`). The parity recordings are untouched.
+  same byte for byte (`test_capital_gun_threads`).
 - **Cost** (release library, debug Godot): about 0.6 us per mount holding a target a tick (its lead and slew), well under that
-  idle; 8 Omegas (144 mounts) firing broadside 3 km apart, median 41 to 55 us a tick, mean 58 to 70 (p99 about 280 to 300 us, on
-  pick ticks with hulls hidden), alike with 1 and 6 threads; held, 5 to 10 us.
+  idle; 8 Omegas (144 mounts) firing broadside 3 km apart, median 41 to 55 us a tick (p99 about 300);
+  held, 5 to 10 us.
 - **Console.** `gun [info|fire [player|selection|<capital name>]|clear|hold|free]` on the `capital` command's focus; provider
   `capital_guns` (`info.md`).
-- **Tests.** Rust `capital_gun_kernels::tests` (review round: a held capital traded for a fighter, an order taken while
-  holding, disabled hulls last, launcher reach, `remove_owner` keeping each missile on its own mount, picks on the beat alike;
-  `rows::tests` the own drum), lead and cycle, friends and range, arcs, roles, orders, lost mounts and half rate,
-  the disguise, its own hull, a hidden centre aimed past, spreading picks and capitals only, fixed guns on their line, across a big hull, on its rotating section
+- **Tests.** Rust `capital_gun_kernels::tests` (launcher reach, a round that speeds up, lead and cycle, friends and range, arcs, roles,
+  orders, lost mounts and half rate, the disguise, its own hull, a hidden centre aimed past, spreading picks and capitals only, fixed guns on their line, across a big hull, on its rotating section
   and past their own pods, bursts, barrels,
   salvos, torpedoes, guidance, determinism); GUT `test_capital_gun_mounts` (every gun and launcher spec against the loadouts, no
   `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_capital_guns` (the main scene: Omegas

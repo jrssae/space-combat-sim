@@ -17,7 +17,7 @@ use crate::surface::{enters_from_outside, into_body};
 use crate::turret_kernels::{self as tk, Gun, LINE_LIFT_M};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
 use friends::{line_waits, waits};
-use launchers::launch;
+use launchers::{Leaving, launch};
 use locked_ahead::{fire_crossing, hidden, segment_distance};
 
 /// A weapon's role (`loadouts.json`): anti-fighter, dual, anti-capital, and point defence (an interceptor battery, M10-T13: it
@@ -55,66 +55,6 @@ pub const CAPITAL_AIM_MIN_M: f64 = 20.0;
 pub const AIM_POINTS_TRIED: usize = 6;
 /// How far from its cell a missile starts, m (clear of the launcher's own housing).
 pub const CELL_CLEAR_M: f64 = 6.0;
-
-/// One weapon's numbers, from its `WeaponSpec` (the hull's `damage_scale` already in `damage`).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct GunSpec {
-    /// A launcher (missiles, torpedoes) rather than a gun.
-    pub launcher: bool,
-    pub role: u8,
-    /// One bolt's or warhead impact's hull points.
-    pub damage: f64,
-    /// Bolts (or missiles) one shot fires together.
-    pub barrels: u32,
-    /// Shots a burst and the time between them; one shot a burst is a plain gun.
-    pub burst_shots: u32,
-    pub burst_spacing_s: f64,
-    /// From one shot's (or burst's) start to the next, s.
-    pub cycle_s: f64,
-    pub speed_mps: f64,
-    pub range_m: f64,
-    pub lifetime_s: f64,
-    pub hit_radius_m: f64,
-    pub spread_rad: f64,
-    pub traverse_rad_s: f64,
-    pub elevation_rad_s: f64,
-    /// A missile's guidance: proportional navigation's gain and its most turn, rad/s.
-    pub nav_gain: f64,
-    pub turn_rad_s: f64,
-    pub warhead: u8,
-    pub color: [f32; 4],
-    pub look: u8,
-    /// Interceptor pulses one of its shots takes to shoot down (Q81: 1, 2 or 3).
-    pub toughness: u8,
-}
-
-impl GunSpec {
-    /// The turret kernels' gun for the lead, the slew and the gate.
-    pub fn gun(&self) -> Gun {
-        Gun {
-            muzzle_speed: self.speed_mps,
-            interval_s: self.cycle_s,
-            lifetime_s: self.lifetime_s,
-            damage: self.damage,
-            hit_radius: self.hit_radius_m,
-            range_m: self.range_m,
-            spread_rad: self.spread_rad,
-            traverse_rad_s: self.traverse_rad_s,
-            elevation_rad_s: self.elevation_rad_s,
-            color: self.color,
-            look: self.look,
-        }
-    }
-
-    /// How far it fires: its range, a launcher's no further than its round flies in `FLIGHT_SHARE` of its life.
-    pub fn reach_m(&self) -> f64 {
-        if self.launcher {
-            self.range_m.min(FLIGHT_SHARE * self.speed_mps * self.lifetime_s)
-        } else {
-            self.range_m
-        }
-    }
-}
 
 /// The bodies that move with a gun (`Mount::body`), 0 for one it does not have.
 pub type GunBodies = [i64; 2];
@@ -308,8 +248,10 @@ pub struct Missile {
     pub nav_gain: f64,
     pub turn_rad_s: f64,
     pub warhead: u8,
-    /// Fired by a pilot and not yet on its way (`launchers::come_about`).
+    /// Not yet on its way (`launchers::come_about`): fired by a pilot, or slow enough at first to turn onto it sharply.
     pub leaving: Option<Leaving>,
+    /// Still speeding up; none once it flies at its top speed.
+    pub speeding: Option<Speeding>,
 }
 
 /// What a step reads beside the rows: the hull rows in the sweep's order, each owner's row (-1: not in the rows this tick),
@@ -987,7 +929,9 @@ mod friends;
 mod launchers;
 mod locked_ahead;
 mod piloted;
-pub(crate) use launchers::{Leaving, leaving, steer_missiles};
+mod spec;
+pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};
+pub(crate) use spec::{GunSpec, SpeedUp};
 pub(crate) use locked_ahead::{crossing_open, crossing_range};
 
 #[cfg(test)]

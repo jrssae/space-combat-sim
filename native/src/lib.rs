@@ -129,6 +129,7 @@ mod capital_far_fire;
 mod capital_gun_arcs;
 mod capital_gun_kernels;
 mod capital_gun_rows;
+mod round_pace;
 // Guns and beams locked ahead whose shots cross at the target's range, shared by the kernels above.
 mod crossing_kernels;
 // A capital's guns, beams and mine layers on its pilot's trigger, shared by the kernels above.

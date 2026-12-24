@@ -316,7 +316,7 @@ fn toughness_takes_that_many_pulses() {
     assert_eq!(sim.guards.tally.down[usize::from(SHOT_HEAVY)], 1);
     let mut torpedo = Sim::new(battery_spec(0.25, 4, 0.0));
     let t = torpedo.shoot(ENEMY, ik::KIND_MISSILE, v(0.0, 1450.0, 0.0), v(0.0, -400.0, 0.0), 3);
-    torpedo.missiles.push(Missile { bolt: t, target: OURS, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_TORPEDO, leaving: None });
+    torpedo.missiles.push(Missile { bolt: t, target: OURS, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_TORPEDO, leaving: None, speeding: None });
     torpedo.run(300);
     assert!(torpedo.spent(t));
     assert_eq!(torpedo.guards.tally.met, 3, "three for a torpedo");
@@ -349,7 +349,7 @@ fn missiles_first_then_its_own_hull_before_a_friends() {
     let at_friend = sim.shoot(FIGHTER, ik::KIND_BOLT, v(500.0, 600.0, 0.0), v(0.0, -1000.0, 0.0), 1);
     let at_us = sim.shoot(FIGHTER, ik::KIND_BOLT, v(0.0, 1200.0, 0.0), v(0.0, -1000.0, 0.0), 1);
     let missile = sim.shoot(FIGHTER, ik::KIND_MISSILE, v(450.0, 1400.0, 0.0), v(0.0, -300.0, 0.0), 1);
-    sim.missiles.push(Missile { bolt: missile, target: FRIEND, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None });
+    sim.missiles.push(Missile { bolt: missile, target: FRIEND, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None, speeding: None });
     sim.run(40);
     let order: Vec<i64> = sim.pulses.iter().map(|p| p.target).collect();
     assert_eq!(order[..3], [missile, at_us, at_friend], "the missile, then our hull, then the friend's");
@@ -391,8 +391,8 @@ fn a_guided_missile_is_judged_by_its_target_not_its_straight_path() {
     // Flying past us now, guided at the friend: taken. Flying straight at our deck, guided at the hostile hull: left.
     let at_friend = sim.shoot(FIGHTER, ik::KIND_MISSILE, v(-300.0, 600.0, 0.0), v(0.0, 0.0, -300.0), 1);
     let elsewhere = sim.shoot(WINGMAN, ik::KIND_MISSILE, v(30.0, 900.0, 0.0), v(0.0, -300.0, 0.0), 1);
-    sim.missiles.push(Missile { bolt: at_friend, target: FRIEND, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None });
-    sim.missiles.push(Missile { bolt: elsewhere, target: ENEMY, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None });
+    sim.missiles.push(Missile { bolt: at_friend, target: FRIEND, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None, speeding: None });
+    sim.missiles.push(Missile { bolt: elsewhere, target: ENEMY, mount: 0, nav_gain: 0.0, turn_rad_s: 0.0, warhead: WARHEAD_MISSILE, leaving: None, speeding: None });
     sim.run(20);
     assert!(sim.pulses_at(at_friend) >= 1);
     assert_eq!(sim.pulses_at(elsewhere), 0);

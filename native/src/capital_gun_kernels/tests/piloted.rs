@@ -91,10 +91,10 @@ fn fly(run: &Run, shot: &Shot, seconds: f64) -> Vec<Vector3> {
     let mut bolts = Bolts::default();
     bolts.insert_owned(-1, shot.start, shot.velocity, 0, 1, 3, 2.0, 40.0, [1.0; 4], 0, 99.0, 0);
     let (m, spec) = (&run.mounts[0], run.mounts[0].spec);
-    let leaving = leaving(m, rows, 0, Vector3::ZERO);
+    let (leaving, speeding) = leaving(m, rows, 0, Vector3::ZERO);
     assert!(leaving.is_some(), "a pilot's round");
     let mut missiles =
-        vec![Missile { bolt: -1, target: shot.target, mount: 0, nav_gain: spec.nav_gain, turn_rad_s: spec.turn_rad_s, warhead: 1, leaving }];
+        vec![Missile { bolt: -1, target: shot.target, mount: 0, nav_gain: spec.nav_gain, turn_rad_s: spec.turn_rad_s, warhead: 1, leaving, speeding }];
     let mut track = vec![shot.start];
     for _ in 0..(seconds / DT) as usize {
         let mut out = Vec::new();
@@ -135,7 +135,7 @@ fn a_launcher_on_the_trigger_reaches_a_selected_enemy_wherever_it_lies() {
             assert_eq!(shots[0].target, 2);
             let track = fly(&run, &shots[0], 26.0);
             assert_clear_of_the_hull(&track);
-            let miss = track.windows(2).map(|w| segment_distance(at, w[0], w[1])).fold(f64::INFINITY, f64::min);
+            let miss = track.windows(2).map(|w| segment_distance(w[0], w[1], at)).fold(f64::INFINITY, f64::min);
             assert!(miss < 10.0, "{at:?}: missed by {miss} m");
         }
     }
@@ -164,8 +164,8 @@ fn a_piloted_round_leaves_with_its_ships_motion_and_turns_as_seen_from_it() {
     run.rows.velocities[0] = v(0.0, 150.0, 200.0);
     pull(&mut run, true, 0);
     let (shots, _) = run.first_shots(2).expect("fires");
-    let l = leaving(&run.mounts[0], &run.rows, 0, v(0.0, 0.0, 50.0)).expect("a pilot's");
-    assert_eq!(l, Leaving { bow: v(0.0, 0.0, -1.0), base: v(0.0, 150.0, 150.0) });
+    let l = leaving(&run.mounts[0], &run.rows, 0, v(0.0, 0.0, 50.0));
+    assert_eq!(l, (Some(launchers::Leaving { bow: Some(v(0.0, 0.0, -1.0)), base: v(0.0, 150.0, 150.0) }), None));
     let own = sub(shots[0].velocity, run.rows.velocities[0]);
     assert!((f64::from(length(own)) - 350.0).abs() < 0.01 && own.x > 0.0 && own.z < 0.0, "{own:?}");
 }
@@ -175,6 +175,6 @@ fn an_ai_launcher_keeps_its_arc_and_range() {
     for (at, fires) in [(v(3000.0, 0.0, 100.0), true), (v(0.0, 0.0, -3000.0), false), (v(9000.0, 0.0, 100.0), false)] {
         let mut run = broadside(&[(2, at, 8.0, 0, 1, LIVE)], ROLE_AF);
         assert_eq!(run.first_shots(60).is_some(), fires, "{at:?}");
-        assert_eq!(leaving(&run.mounts[0], &run.rows, 0, Vector3::ZERO), None);
+        assert_eq!(leaving(&run.mounts[0], &run.rows, 0, Vector3::ZERO), (None, None));
     }
 }

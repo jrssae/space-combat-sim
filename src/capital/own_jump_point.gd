@@ -1,0 +1,553 @@
+class_name OwnJumpPoint
+extends Node
+## The jump point of the capital the player flies (Q207): opened `AHEAD_M` ahead of the bow, flown through by hand or by the
+## autopilot, or closed again. `OwnShipOrders`' child, on any hull that can open a point.
+##
+## - **Open** (`open`): the carrier's fighters are called (`CarrierLeave`: they dock, or form up with hostiles near). The point
+##   waits `WAIT_MOST_S` at most while the ship stays in its hold range (`near_edge` warns); past the range it collapses.
+## - **Through**: `go` flies the ship in (`GateHullRun`), or the pilot does. `CarrierLeave.TURN_S` before the bow's middle is at the
+##   mouth nothing turns it back: only then are the fighters told to follow, so none flies into a point its ship never enters.
+##   The point holds behind the ship as any ship's own does, and the screen waits outside for those on their way.
+## - **Back**: for now it leads out where it led in, as a gate does: a moment of black, the drive charged on the way, then a point
+##   at the same place, facing the other way, brings the ship and its fighters out. A mission may end on `went_through`.
+## - **Closed** (`close`, or its time is up): the wings have their earlier orders back; the drive charges anew.
+
+## What the pilot is told.
+signal said(line: String)
+## The ship is gone down its own point, and out again.
+signal went_through(ship: CapitalShip)
+signal came_back(ship: CapitalShip)
+
+## From GOING on the ship is out of the pilot's hands.
+enum Stage { SHUT, OPEN, GOING, PASSING, HOLD, AWAY, ARRIVING }
+const STAGE_NAMES: Array[String] = ["shut", "open", "going", "passing", "hold", "away", "arriving"]
+## The mouth opens this far ahead of the bow, m.
+const AHEAD_M: float = 2000.0
+## How long it waits for the ship once open, s.
+const WAIT_MOST_S: float = 120.0
+## The ship may drift this far at least before the point is out of its hold range, m.
+const ROOM_M: float = 1000.0
+## The warning comes with this share of that room left, or this long before the range is left at the ship's speed, s.
+const WARN_SHARE: float = 0.4
+const WARN_S: float = 10.0
+## Heading for the mouth, the fighters close up astern this long before the ship is there, s.
+const CLOSE_UP_S: float = 20.0
+const CALL_EVERY_S: float = 0.5
+## The autopilot gives up after a fighter's line-up and this many of the hull's turns end for end.
+const TURNS_TO_LINE_UP: float = 8.0
+## Past the plane this far, or this long after it should have crossed, it missed the mouth.
+const MISSED_M: float = 300.0
+const MISSED_S: float = 5.0
+const HOLD_MOST_S: float = 30.0
+const ARRIVING_MOST_S: float = 30.0
+const POOL_SIZE: int = 2
+
+var services: GameServices = null
+var stage: Stage = Stage.SHUT
+## Seconds in the stage.
+var stage_s: float = 0.0
+## The ship and its point now, null with none.
+var ship: CapitalShip = null
+var point: JumpVortex = null
+var wing: OwnJumpWing = OwnJumpWing.new()
+## Points opened, jumps finished, and fighters that came along or stayed at the last one.
+var opened: int = 0
+var jumps: int = 0
+var came_along: int = 0
+var stayed: int = 0
+
+var _pool: JumpPointPool = null
+var _shots: OwnJumpShots = null
+var _leave: CarrierLeave = null
+var _call_s: float = 0.0
+var _running: bool = false  # the autopilot is past its line-up
+var _crosses_s: float = 0.0  # when the ship should cross the mouth, s into PASSING
+var _assist_before: bool = true
+
+
+func _ready() -> void:
+	name = "OwnJumpPoint"
+	_shots = OwnJumpShots.new(services)
+
+
+func _physics_process(_delta: float) -> void:
+	# Built with the ship that can use it, before it is asked for.
+	if _pool == null and services != null and services.effects != null and _flown() != null and _flown().can_open_jump_point():
+		_pool = JumpPointPool.new()
+		_pool.name = "OwnJumpPoints"
+		_pool.world = services.world
+		services.effects.add_child(_pool)
+		_pool.prepare(POOL_SIZE)
+
+
+func _process(_delta: float) -> void:
+	_shots.update()
+
+
+# --- what the menu, the HUD and the console read ---------------------------------------------------------------------
+
+
+## How the jump point of the ship flown stands, {} for a hull that opens none: `open_s` (how long it still waits, -1 with none open),
+## `going`, `crew` (fighters close enough, fighters out), `docking`, `edge_m` (how far the ship may still drift) and `near_edge`,
+## `drive_s` and `drive` (its recharge: seconds left and share), `recharge_s`.
+func state() -> Dictionary:
+	var own: CapitalShip = _flown()
+	if own == null or not own.can_open_jump_point():
+		return {}
+	var now_s: float = SimClock.now()
+	var out: Dictionary = {"open_s": -1.0, "going": stage > Stage.OPEN, "crew": Vector2i.ZERO, "docking": false, "edge_m": INF, "near_edge": false,
+			"drive_s": own.jump_drive.left_s(now_s), "drive": own.jump_drive.level(now_s), "recharge_s": own.jump_drive.recharge_s}
+	if stage == Stage.SHUT:
+		return out
+	out["open_s"] = open_left_s()
+	if _leave != null:
+		out["crew"] = _leave.count()
+		out["docking"] = _leave.stage == CarrierLeave.Stage.DOCKING
+	if stage == Stage.OPEN:
+		out["edge_m"] = _edge_m()
+		out["near_edge"] = near_edge(_edge_m(), point.hold_range_m - AHEAD_M - ship.half_extents().z, _leaving_mps())
+	return out
+
+
+## How much longer the point waits for the ship, s.
+func open_left_s() -> float:
+	return clampf(WAIT_MOST_S - (point.age_s - point.timing.open_at_s), 0.0, WAIT_MOST_S) if point != null else 0.0
+
+
+## Whether a ship `edge_m` inside its hold range, `room_m` when the point opened, moving out at `mps`, is about to lose the point.
+static func near_edge(edge_m: float, room_m: float, mps: float) -> bool:
+	return edge_m <= WARN_SHARE * room_m or edge_m <= mps * WARN_S
+
+
+## The hold range of the player's own point: the hull's, and always room to drift.
+static func range_m(ship_range_m: float, half_length_m: float) -> float:
+	return maxf(ship_range_m, AHEAD_M + half_length_m + maxf(2.0 * half_length_m, ROOM_M))
+
+
+## Whether the jump has the ship's controls.
+func locks_controls() -> bool:
+	return stage > Stage.OPEN
+
+
+# --- the pilot's orders ------------------------------------------------------------------------------------------------
+
+
+## Opens the point. "" or why not.
+func open() -> String:
+	var own: CapitalShip = _flown()
+	if own == null or not own.can_open_jump_point():
+		return "this ship opens none"
+	if stage != Stage.SHUT:
+		return "it is open"
+	if not services.player_alive or services.controls_locked() or _pool == null:
+		return "not now"
+	var now_s: float = SimClock.now()
+	if not own.jump_drive.is_ready(now_s):
+		return "the drive needs %.0f s" % ceilf(own.jump_drive.left_s(now_s))
+	var ahead: Vector3 = -own.global_basis.z
+	var mouth: Vector3 = own.global_position + ahead * (own.half_extents().z + AHEAD_M)
+	point = _pool.open_with(Transform3D(Basis.looking_at(-ahead, own.global_basis.y), mouth), _fit_of(own), JumpVortex.Direction.DEPARTURE,
+			JumpPointPool.BY_RULE, own)
+	if point == null:
+		return "not now"
+	ship = own
+	point.hold_by(ship, range_m(ship.jump_hold_range_m(), ship.half_extents().z))
+	opened += 1
+	_running = false
+	_call_s = 0.0
+	_enter(Stage.OPEN)
+	_watch()
+	_call_crew()
+	return ""
+
+
+## Flies the ship in. "" or why not.
+func go() -> String:
+	if stage != Stage.OPEN:
+		return "it is under way" if stage > Stage.OPEN else "none is open"
+	_take_controls()
+	_running = false
+	if _leave != null:
+		_leave.go()
+	_enter(Stage.GOING)
+	return ""
+
+
+## Closes it; the wings have their earlier orders back. "" or why not.
+func close() -> String:
+	if stage != Stage.OPEN:
+		return "it is under way" if stage > Stage.OPEN else "none is open"
+	_shut()
+	return ""
+
+
+## Whether the pilot may still turn back from the autopilot's way in.
+func abort_offered() -> bool:
+	return stage == Stage.GOING
+
+
+## Ends the way in: the point stays open, and the ship is the pilot's again.
+func abort() -> String:
+	if not abort_offered():
+		return "no jump to abort, or the ship is at the mouth"
+	_give_controls()
+	if _leave != null:
+		_leave.form_up()
+	_enter(Stage.OPEN)
+	said.emit("jump point: it stays open")
+	return ""
+
+
+func skip_offered() -> bool:
+	return stage >= Stage.GOING and stage <= Stage.HOLD
+
+
+## Over the rest of the way in, or of the wait for the fighters: through at once, with those that would have made it.
+func skip() -> void:
+	if not skip_offered():
+		return
+	if stage != Stage.HOLD:
+		CarrierJumps.attach(services.world).cancel_departure(ship)
+		VortexTransits.attach(services.world).cancel(ship)
+		_through()
+	_go_away(true)
+
+
+## The pilot gave wing `index` (-1: all) an order while the point is open: it comes back to that one.
+func wings_ordered(index: int) -> void:
+	if _leave != null and stage == Stage.OPEN:
+		_leave.reordered(index)
+
+
+## Over at once, whatever it was at (a respawn, another ship): nobody stays hidden, nothing stays open.
+func cancel() -> void:
+	if stage == Stage.SHUT:
+		return
+	if is_instance_valid(ship):
+		CarrierJumps.attach(services.world).cancel_departure(ship)
+		VortexTransits.attach(services.world).cancel(ship)
+		if stage >= Stage.HOLD and ship.is_tier_parked() and _flown() == ship:
+			services.ship.set_away(false)
+	if point != null and point.is_active():
+		wing.put_back(point)
+		point.stop()
+	else:
+		wing.put_back(point)
+	_end()
+
+
+# --- one tick ------------------------------------------------------------------------------------------------------------
+
+
+## One tick of it (`PlayerControls` calls it): what the autopilot flies, or null while the pilot does.
+func step_player(delta: float) -> FlightCommand:
+	if stage == Stage.SHUT:
+		return null
+	if _flown() != ship or not is_instance_valid(point):
+		cancel()
+		return null
+	if not services.player_alive:
+		_lost()
+		return null
+	stage_s += delta
+	if stage <= Stage.PASSING and (not point.is_active() or point.collapse_reason != &""):
+		said.emit("jump point: lost, too far away" if point.collapse_reason == JumpCapability.OUT_OF_RANGE else "jump point: lost")
+		_end()
+		return null
+	match stage:
+		Stage.OPEN:
+			_wait(delta)
+		Stage.GOING:
+			return _fly_in(delta)
+		Stage.PASSING:
+			if not _is_passing() and stage_s > _crosses_s + MISSED_S:
+				said.emit("jump point: missed")
+				_shut()
+				return null
+			return FlightCommand.new() if _is_passing() else _run_in()
+		Stage.HOLD:
+			var waits: bool = _leave != null and not _leave.pending().is_empty() and point.is_active() and stage_s < HOLD_MOST_S
+			if not waits and stage_s >= GateJump.RING_HOLD_S:
+				_go_away(false)
+		Stage.AWAY:
+			if stage_s >= GateJump.AWAY_S:
+				_come_back()
+		Stage.ARRIVING:
+			if not _is_passing() or stage_s > ARRIVING_MOST_S:
+				_arrived()
+				return null
+	return FlightCommand.new() if locks_controls() else null
+
+
+## Where the camera looks while the jump flies the ship, null while it does not.
+func autopilot_look_point() -> Variant:
+	if not locks_controls() or not is_instance_valid(point):
+		return null
+	return AutopilotLook.ahead_of(services.ship) if stage == Stage.ARRIVING else point.true_frame().origin
+
+
+# The point waits for the pilot: open, or flown into by hand, or out of time.
+func _wait(delta: float) -> void:
+	if services.controls_locked():
+		_shut()  # a gate, a dock or a mission has the ship
+		return
+	_call_s += delta
+	if _call_s >= CALL_EVERY_S:
+		_call_s = 0.0
+		_call_crew()
+	var eta_s: float = _crossing_in_s()
+	if _is_at_mouth(eta_s):
+		_take_controls()
+		_commit(eta_s)
+		return
+	if _leave != null:
+		if eta_s <= CLOSE_UP_S and _leave.stage != CarrierLeave.Stage.GOING:
+			_leave.go()
+		elif eta_s > 2.0 * CLOSE_UP_S and _leave.stage == CarrierLeave.Stage.GOING:
+			_leave.form_up()  # the pilot turned away again
+	if open_left_s() <= 0.0 and not _is_bow_in():
+		said.emit("jump point: closed, it waited %.0f s" % WAIT_MOST_S)
+		_shut()
+
+
+# The autopilot: onto the mouth's axis, then in.
+func _fly_in(delta: float) -> FlightCommand:
+	_call_s += delta
+	if _call_s >= CALL_EVERY_S and _leave != null:
+		_call_s = 0.0
+		_leave.let_near(point)
+	var able: ShipCapability = GateDepartureOrder.capability_of(ship)
+	if stage_s > GateJump.LINE_UP_TIMEOUT_S + TURNS_TO_LINE_UP * GateFacing.turn_s(PI, able) or (_running and _local().z > MISSED_M):
+		abort()
+		return null
+	var eta_s: float = _crossing_in_s()
+	if _running and _is_at_mouth(eta_s):
+		_commit(eta_s)
+		return _run_in()
+	var into: Basis = point.true_frame().basis.inverse()
+	var reach_m: float = ship.half_extents().z
+	_running = _running or GateHullRun.settled(_local(), _velocity(), into * ship.global_basis, ship.angular_velocity.length(), able, reach_m,
+			GateFacing.reverse(ship), point.open_in_s(JumpVortex.Direction.DEPARTURE) + GateHullRun.OPEN_SPARE_S)
+	if _running:
+		return _run_in()
+	var from := Vector3(0.0, 0.0, -(reach_m + AHEAD_M))
+	return GateHullRun.line_up(_local(), _velocity(), into * ship.global_basis, GateHullRun.join_point(_local(), from, reach_m), able,
+			GateFacing.reverse(ship))
+
+
+func _run_in() -> FlightCommand:
+	var into: Basis = point.true_frame().basis.inverse()
+	return GateHullRun.run_in(_local(), _velocity(), into * ship.global_basis, Vector3.ZERO, GateDepartureOrder.capability_of(ship),
+			GateFacing.reverse(ship))
+
+
+# Nothing turns the ship back now, `eta_s` before the mouth: its fighters are told to follow, and the camera goes outside.
+func _commit(eta_s: float) -> void:
+	_crosses_s = eta_s
+	_enter(Stage.PASSING)
+	if _leave != null:
+		_leave.go()
+		_leave.follow_point(point, CarrierJumps.attach(services.world), eta_s)
+	_shots.way_in(point, ship.length_m())
+
+
+# The ship crossed the mouth: committed or not, it is going.
+func _on_mouth(_body: Node3D) -> void:
+	if stage == Stage.OPEN or stage == Stage.GOING:
+		if stage == Stage.OPEN:
+			_take_controls()
+		_commit(0.0)
+
+
+func _on_through(_body: Node3D) -> void:
+	if stage == Stage.PASSING:
+		_through()
+
+
+# The ship is through: out of sight behind the point, what was in its bays' hands aboard.
+func _through() -> void:
+	if ship.hangar != null:
+		ship.hangar.take_in_held()
+	var seat: Ship = services.ship
+	seat.reset_to(Transform3D(seat.global_basis, point.true_frame() * Vector3(0.0, 0.0, JumpgateHost.PARK_BEHIND_M)))
+	seat.set_away(true)
+	_enter(Stage.HOLD)
+	went_through.emit(ship)
+
+
+# To black. A fighter in the funnel goes along and one outside stays; `near_too` takes those that would have made it.
+func _go_away(near_too: bool) -> void:
+	var transits: VortexTransits = VortexTransits.attach(services.world)
+	var carriers: CarrierJumps = CarrierJumps.attach(services.world)
+	if _leave != null:
+		for c: Combatant in _leave.crew():
+			var comes: bool = transits.is_passing(c.ship) \
+					or (near_too and GateWingJump.run_s(c.ship, point.true_frame().origin, services.world.rest_velocity()) <= GateJump.FOLLOW_WINDOW_S)
+			carriers.cancel_departure(c.ship)
+			if comes:
+				transits.cancel(c.ship)
+				ship.hangar.turn_back(c.ship.get_instance_id())
+				wing.take(c.ship, point)
+			else:
+				point.let_off(c.ship)
+	services.gates.cover = 1.0
+	_enter(Stage.AWAY)
+
+
+# Out again where it went in, the other way round.
+func _come_back() -> void:
+	var world: WorldFrame = services.world
+	var seat: Ship = services.ship
+	var at: Transform3D = point.transform
+	if point.is_active():
+		point.stop()
+	services.gates.cover = 0.0
+	var ahead_m: float = 0.5 * ship.widest_m()
+	var xform := Transform3D(Basis.looking_at(-at.basis.z, at.basis.y), at * Vector3(0.0, 0.0, -ahead_m))
+	var velocity: Vector3 = world.rest_velocity() - at.basis.z.normalized() * CarrierJumps.CARRIER_SPEED_MPS
+	seat.set_away(false)
+	seat.reset_to(xform)
+	ship.linear_velocity = velocity
+	ship.jump_drive.charge()
+	point = _pool.open_with(at, _fit_of(ship), JumpVortex.Direction.ARRIVAL, JumpPointPool.BY_RULE, ship)
+	point.hold_by(ship, range_m(ship.jump_hold_range_m(), ship.half_extents().z))
+	came_along = wing.away.size()
+	stayed = _leave.crew().size() if _leave != null else 0
+	if _leave != null:
+		for c: Combatant in _leave.crew():
+			point.let_off(c.ship)  # left behind near its mouth: they keep clear, and it kills none of them
+	VortexTransits.attach(world).begin_arrival(ship, point, xform.origin, velocity, true)
+	wing.bring_out(point, velocity)
+	_enter(Stage.ARRIVING)
+	_shots.way_out(point, ship.length_m())
+
+
+func _arrived() -> void:
+	VortexTransits.attach(services.world).cancel(ship)
+	jumps += 1
+	var out: CapitalShip = ship
+	_shots.see_past(point)
+	_end()
+	came_back.emit(out)
+
+
+# --- its ends ------------------------------------------------------------------------------------------------------------
+
+
+# The point folds with the ship on this side of it.
+func _shut() -> void:
+	CarrierJumps.attach(services.world).cancel_departure(ship)
+	var closing: JumpVortex = point
+	_end()
+	closing.held = false
+	closing.close()
+
+
+# The ship was destroyed: its point collapses by itself.
+func _lost() -> void:
+	wing.put_back(point)
+	_end()
+
+
+func _end() -> void:
+	var brains: CapitalBrains = CapitalBrains.of(services.world)
+	if brains != null and _leave != null and is_instance_valid(ship):
+		brains.call_off(ship)
+	_leave = null
+	_shots.stop()
+	services.gates.cover = 0.0
+	if locks_controls() and is_instance_valid(services.ship):
+		_give_controls()
+		services.camera_rig.snap_chase()
+		services.adapter.resync_edges(services.input_source)
+	point = null
+	ship = null
+	_enter(Stage.SHUT)
+
+
+# --- inside ---------------------------------------------------------------------------------------------------------------
+
+
+func _enter(next: Stage) -> void:
+	stage = next
+	stage_s = 0.0
+
+
+func _flown() -> CapitalShip:
+	return services.own_ship.flown() if services != null and services.own_ship != null else null
+
+
+static func _fit_of(own: CapitalShip) -> VortexFit:
+	return VortexFit.for_ship(own.widest_m(), own.length_m())
+
+
+# The point is kept open and takes the ship down as it crosses the mouth, whoever flies it.
+func _watch() -> void:
+	CarrierJumps.attach(services.world).send_through_point(ship, point, _on_through,
+			{"on_mouth": _on_mouth, "swallow_s": CapitalWithdraw.PASSAGE_S})
+
+
+# The fighters out come: home, or beside the ship with hostiles near.
+func _call_crew() -> void:
+	var brains: CapitalBrains = CapitalBrains.of(services.world)
+	if ship.hangar == null or brains == null:
+		return
+	_leave = brains.call_up(ship)
+	_leave.comes_back = true
+	_leave.on_followed = func(craft: Ship) -> void: wing.take(craft, point)
+	_leave.on_stayed = func(_craft: Ship) -> void: pass
+	_leave.call_home()
+	_leave.let_near(point)
+
+
+func _take_controls() -> void:
+	_assist_before = services.ship.assist_on
+	services.ship.assist_on = true
+
+
+func _give_controls() -> void:
+	services.ship.assist_on = _assist_before
+
+
+func _is_passing() -> bool:
+	var transits: VortexTransits = VortexTransits.of(services.world)
+	return transits != null and transits.is_passing(ship)
+
+
+# The ship's middle and its velocity in the point's frame: the way in is +Z, the mouth at 0.
+func _local() -> Vector3:
+	return point.true_frame().affine_inverse() * ship.global_position
+
+
+func _velocity() -> Vector3:
+	return point.true_frame().basis.inverse() * (ship.linear_velocity - services.world.rest_velocity())
+
+
+## Seconds until a ship at `at` flying at `velocity` (the point's frame) crosses the mouth of `fit`; INF when it does not.
+static func crossing_s(at: Vector3, velocity: Vector3, fit: VortexFit) -> float:
+	if at.z >= 0.0 or velocity.z <= 1.0:
+		return INF
+	var t: float = -at.z / velocity.z
+	return t if fit.contains(Vector2(at.x + velocity.x * t, at.y + velocity.y * t)) else INF
+
+
+func _crossing_in_s() -> float:
+	return crossing_s(_local(), _velocity(), point.fit)
+
+
+func _is_at_mouth(eta_s: float) -> bool:
+	return eta_s <= CarrierLeave.TURN_S and point.open_in_s(JumpVortex.Direction.DEPARTURE) <= eta_s
+
+
+# Whether part of the hull is in the mouth already, on its way.
+func _is_bow_in() -> bool:
+	return _crossing_in_s() < INF and _local().z + ship.half_extents().z > 0.0
+
+
+func _edge_m() -> float:
+	return maxf(point.hold_range_m - JumpPointPool.opener_distance_m(point), 0.0)
+
+
+# How fast the ship moves away from the mouth, m/s.
+func _leaving_mps() -> float:
+	return maxf(_velocity().dot(_local().normalized()), 0.0)
