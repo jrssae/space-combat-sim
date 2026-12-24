@@ -24,6 +24,8 @@ var box := AABB()
 var lights: CapitalHulkLights = null
 
 var _held: bool = true
+# Seconds until it is gone (INF: it stays as wreckage).
+var _gone_in: float = INF
 var _pull := HeldPull.new()
 
 
@@ -66,7 +68,10 @@ func _init() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not _held:
+	_gone_in -= delta
+	if _gone_in <= 0.0:
+		queue_free()
+	elif not _held:
 		linear_velocity = _pull.kick(self, linear_velocity, delta)
 
 
@@ -97,6 +102,11 @@ func release(velocity: Vector3, spin: Vector3) -> void:
 	linear_velocity = velocity
 	angular_velocity = spin
 	_pull.reset()
+
+
+## Gone in `seconds`: a chunk of a hull that is blown to nothing goes inside its own fireball.
+func vanish_in(seconds: float) -> void:
+	_gone_in = maxf(seconds, 0.0)
 
 
 ## A velocity rebase: a loose chunk keeps its universe velocity (a held one follows its wreck).

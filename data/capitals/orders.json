@@ -16,6 +16,7 @@
     "escort": "COPY. WE'LL COVER YOU",
     "hold": "COPY. HOLDING POSITION",
     "jump": "OPENING A JUMP POINT",
+    "jump_fade": "WE LEAVE NORMAL SPACE",
     "jump_wait": "RECOVERING OUR FIGHTERS, THEN WE JUMP",
     "jump_charging": "NEGATIVE, OUR JUMP ENGINES ARE STILL CHARGING",
     "jump_cannot": "NEGATIVE, WE CANNOT OPEN OUR OWN JUMP POINT",

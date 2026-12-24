@@ -813,6 +813,10 @@ Read [22.25 Capital ships round stations and wrecks](architecture/capital-ships/
 
 Read [22.26 Healing and coming back](architecture/capital-ships/healing.md) — section 22.26.
 
+### 22.27 Fading in and out (Q223, Q305)
+
+Read [22.27 Fading in and out (Q223, Q305)](architecture/capital-ships/phase-transit.md) — section 22.27.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

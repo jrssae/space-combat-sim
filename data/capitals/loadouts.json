@@ -954,11 +954,44 @@
   "shadow_battlecrab": {
    "task": "T35",
    "class": "capital",
-   "hull": 120000,
+   "hull": 80000,
+   "damage_scale": 1.2,
+   "jump": "shimmer",
+   "uses_gates": false,
+   "weapons": {
+    "ancient_slicer": 2
+   },
+   "interceptors": {},
+   "launches": {
+    "shadow_fighter": 6
+   },
+   "lays_mines": null
+  },
+  "shadow_battlecrab_1500": {
+   "task": "T35",
+   "class": "capital",
+   "hull": 95000,
+   "damage_scale": 1.4,
+   "jump": "shimmer",
+   "uses_gates": false,
+   "weapons": {
+    "ancient_slicer": 2
+   },
+   "interceptors": {},
+   "launches": {
+    "shadow_fighter": 6
+   },
+   "lays_mines": null
+  },
+  "shadow_battlecrab_2000": {
+   "task": "T35",
+   "class": "capital",
+   "hull": 140000,
    "damage_scale": 1.6,
    "jump": "shimmer",
+   "uses_gates": false,
    "weapons": {
-    "ancient_slicer": 1
+    "ancient_slicer": 2
    },
    "interceptors": {},
    "launches": {

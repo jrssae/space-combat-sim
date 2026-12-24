@@ -12,8 +12,10 @@ from tools.procgen.core.floating import point_distance
 from tools.procgen.parts import capital as cp
 
 OFF_M = 1.0  # how far a muzzle may stand off the nearest face
-# Hulls whose lenses are a known way off, and no farther than this; a hull that is put right leaves the table.
-KNOWN_M = {"ea_hyperion": {"particle_r": 2.1, "particle_l": 2.1}, "ea_omega": {"beam_fore_r": 3.8, "beam_fore_l": 2.8}}
+# Hulls whose lenses are a known way off, and no farther than this; a hull that is put right leaves the table. The battlecrab's front beam
+# starts off its skin on purpose: its mouth lies in a notch, and from the skin the body would block most of its swing.
+KNOWN_M = {"ea_hyperion": {"particle_r": 2.1, "particle_l": 2.1}, "ea_omega": {"beam_fore_r": 3.8, "beam_fore_l": 2.8},
+           "shadow_battlecrab": {"beam_a": 15.5}}
 
 
 def muzzles(points: Sequence[cp.Hardpoint]) -> Iterator[tuple[str, np.ndarray]]:

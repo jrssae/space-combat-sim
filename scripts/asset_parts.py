@@ -39,9 +39,9 @@ KEY_PREFIX = "assets-Linux-py3.12-"  # the workflows restore by it
 
 # Seconds per asset on a CI runner, from the slower of two (run 51490225601, 2026-12-24, four builds at once; a faster runner took
 # three quarters of them). Only the balance depends on these: an asset with no entry counts as DEFAULT_SECONDS, about a new hull's.
-# The parts' logs give new ones ("built ..."). The Sharlin's and the White Star's are estimates from desktop builds until then.
+# The parts' logs give new ones ("built ..."). The Sharlin's, the White Star's and the battlecrabs' are estimates from desktop builds until then.
 SECONDS: dict[str, float] = {
-    "babylon5_station_ref": 1247, "minbari_sharlin": 900, "isa_whitestar": 800, "ea_omega": 532, "centauri_vorchan": 517, "centauri_vorchan_ii": 515, "ea_asimov": 441,
+    "babylon5_station_ref": 1247, "minbari_sharlin": 900, "isa_whitestar": 800, "shadow_battlecrab": 600, "shadow_battlecrab_1500": 600, "shadow_battlecrab_2000": 600, "ea_omega": 532, "centauri_vorchan": 517, "centauri_vorchan_ii": 515, "ea_asimov": 441,
     "brakiri_avioki": 347, "asteroids": 317, "raider_strike_carrier": 289, "centauri_primus": 277, "ea_nova": 274, "ea_hyperion": 249,
     "saturn_3_freighter": 214, "saturn_8_tanker": 195, "ea_thunderbolt": 181, "saturn_4_tanker": 177, "saturn_4_transport": 162,
     "ea_shuttle": 159, "saturn_8_transport": 158, "narn_frazi": 150, "raider_fighter": 143, "ea_panama": 120, "skylark_transport": 118,

@@ -292,7 +292,8 @@ func _jump(cap: CapitalShip, said: PackedStringArray) -> bool:
 	if core != null:
 		core.capital_set_exit(cap.get_instance_id(), 0, 0.0, 0.0, 0.0)  # a fresh exit search
 	_set_orders(cap, 0, 0, false, true)
-	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.out_count() > 0 else "jump"))
+	var going: String = "jump_fade" if CapitalData.fades(cap.type_id) else "jump"
+	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.out_count() > 0 else going))
 	return true
 
 

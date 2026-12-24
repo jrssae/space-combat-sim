@@ -8,7 +8,8 @@ extends RefCounted
 ##   wing), and not a civilian.
 ## - **Escort**: something to screen the player with (guns or a wing), and not a civilian.
 ## - **Hold position** and **sitrep**: every capital (its helm and its captain).
-## - **Jump out**: a hull that opens its own jump point (`ShipSpec.can_open_jump_point`; not the Nova or the Asimov).
+## - **Jump out**: a hull that opens its own jump point (`ShipSpec.can_open_jump_point`; not the Nova or the Asimov), or that fades out
+##   of normal space (`CapitalData.fades`).
 
 ## Every order a ring can offer, in ring order.
 const ORDERS: Array[StringName] = [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"]
@@ -37,7 +38,8 @@ static func from_traits(civilian: bool, armed: bool, fighters: bool, can_jump: b
 
 ## The orders `cap` can carry out, in ring order.
 static func of_ship(cap: CapitalShip) -> Array[StringName]:
-	return from_traits(cap.civilian, is_armed(cap.hardpoints()), carries_fighters(cap), cap.can_open_jump_point())
+	return from_traits(cap.civilian, is_armed(cap.hardpoints()), carries_fighters(cap),
+			cap.can_open_jump_point() or CapitalData.fades(cap.type_id))
 
 
 ## Whether `hardpoints` (a capital's `hardpoints.json`) hold a mount that fights ships.

@@ -80,7 +80,7 @@ func test_the_showcase_is_a_row_per_faction_civilians_first() -> void:
 	var factions: Dictionary = {}
 	for hull: Dictionary in hulls:
 		factions[ShipCatalog.data().text(hull["type"], "faction")] = true
-	assert_eq(factions.size(), 8, "Brakiri, Centauri, Drazi, Earth Alliance, the ISA, Minbari, Narn and the raiders")
+	assert_eq(factions.size(), 9, "Brakiri, Centauri, Drazi, Earth Alliance, the ISA, Minbari, Narn, the raiders and the Shadows")
 
 
 func test_the_rule_catches_misplaced_hulls() -> void:

@@ -71,6 +71,11 @@ static func never_hulk(faction: StringName, type_id: StringName) -> bool:
 	return (factions is Array and (factions as Array).has(String(faction))) or (hulls is Array and (hulls as Array).has(String(type_id)))
 
 
+## Whether hull `type_id` leaves wreckage when it blows up; one of `breakup.no_pieces` is blown to nothing.
+static func leaves_pieces(type_id: StringName) -> bool:
+	return not (table("breakup").get("no_pieces", []) as Array).has(String(type_id))
+
+
 ## How hull `type_id` heals (`healing`): `{rate, quiet_s, limit_share}`, the rate a share of its full hull a second;
 ## `limit_share` how far above its lowest it heals, a share too. Empty for a hull that does not.
 static func healing_rule(type_id: StringName) -> Dictionary:
@@ -184,6 +189,11 @@ static func hull_lists(hull_id: String, key: String, weapon: String) -> bool:
 ## Whether hull `hull_id` may go through a jumpgate, its size aside (its loadout's `uses_gates`, true when it says nothing).
 static func uses_gates(hull_id: StringName) -> bool:
 	return bool(hull_entry(String(hull_id)).get("uses_gates", true))
+
+
+## Whether hull `hull_id` comes and goes by fading (its loadout's `jump` is `shimmer`): no jump point, no gate (`PhaseTransit`).
+static func fades(hull_id: StringName) -> bool:
+	return str(hull_entry(String(hull_id)).get("jump", "")) == "shimmer"
 
 
 ## The file's table under `key` (M10-T09: `blasts`), empty when it has none. Shared and read-only to the caller.

@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## - **Still on its way out** it turns back, unless its own point is open already or it is in a funnel: then it goes, and comes back.
 ## - **Gone**, it heals on out of play; ready again, it opens its own point behind the ally that fights, its bow to the enemy, clear of
-##   every big hull. Only a ship that opens its own points comes back, once its drive is charged. After a repair with no fight left
+##   every big hull. Only a ship that opens its own points comes back, once its drive is charged,
+##   or one that fades (`PhaseTransit`), which appears there. After a repair with no fight left
 ##   it comes out where it went.
 ##
 ## A ship that left on orders stays away, and so does one that opens no point of its own. A carrier has the fighters that got away with
@@ -102,7 +103,8 @@ func fight_of(ship: CapitalShip) -> PackedVector3Array:
 # Brings `ship` out of its own point near `fight`; false while it cannot.
 func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 	var world := _recovery.get_parent() as WorldFrame
-	if world == null or not ship.can_open_jump_point() or not ship.jump_drive.is_ready(SimClock.now()):
+	var fades: bool = CapitalData.fades(ship.type_id)
+	if world == null or not fades and not (ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now())):
 		return false
 	var ahead: Vector3 = -ship.global_basis.z
 	var place: Variant = ship.global_position
@@ -126,6 +128,9 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 	ship.cruise_velocity = velocity
 	ship.enter_play()
 	ship.reset_physics_interpolation()
+	if fades:
+		PhaseTransit.attach(world).arrive(ship)
+		return true
 	var point: JumpVortex = _points(world).open_for(world.to_universe(place as Vector3), ahead, ship.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, ship)
 	if point != null:

@@ -40,7 +40,7 @@ data/capitals/capitals.json          `healing`: hulls and their rates, quiet tim
   - A ship that is gone heals on out of play. Fit while an ally fights, or repaired, it comes out of its own point, once its drive is charged: 6 km
     and its own length behind the ally, its bow to the enemy, clear of every big hull. Repaired with no fight left, it comes out where it went.
   - An ally fights while an enemy is within 20 km of it (`ally_and_foe`, the first in the rows' order).
-  - A ship that left on orders stays away, and so does one that cannot open its own point (one that went by a gate or on a friend's).
+  - A ship that left on orders stays away, and so does one that neither opens its own point nor fades ([§22.27](phase-transit.md)): one that went by a gate or on a friend's.
   - A carrier has the fighters that got away with it, no others (`CarrierReturn`): each is aboard as it crosses after its ship. They come out in its bays or on
     its cradles, and it launches as in any fight once it is clear of its funnel. Those lost or left behind stay gone.
 - **Try it** on any hull: `recovery on`, `recovery heal 60`.

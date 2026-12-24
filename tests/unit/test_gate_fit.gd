@@ -6,6 +6,8 @@ const FLYABLE: Array[StringName] = [&"raider_strike_carrier", &"ea_omega", &"ea_
 	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki", &"isa_whitestar"]
 ## The player flies these too, and no gate takes them: they stand taller than its mouth and leave by their own points.
 const TOO_TALL: Array[StringName] = [&"minbari_sharlin"]
+## And these leave by neither: they fade.
+const NO_GATES: Array[StringName] = [&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
 
 var gate: Jumpgate = null
 var mouth: VortexFit = null
@@ -58,7 +60,7 @@ func test_a_hull_whose_data_rules_gates_out_is_refused_whatever_its_size() -> vo
 func test_every_capital_the_player_flies_fits() -> void:
 	var types: Array = FreeFlightShips.types().filter(func(t: StringName) -> bool: return ShipCatalog.is_capital(t))
 	for type: StringName in types:
-		assert_has(FLYABLE + TOO_TALL, type)
+		assert_has(FLYABLE + TOO_TALL + NO_GATES, type)
 	for type: StringName in FLYABLE:
 		var ship: CapitalShip = CapitalShip.create(type, ShipCatalog.data().faction(type), "T", Vector3.ZERO)
 		add_child_autofree(ship)
@@ -74,6 +76,14 @@ func test_a_hull_taller_than_the_mouth_is_refused_and_has_its_own_jump_point() -
 		add_child_autofree(ship)
 		assert_eq(GateFit.of_capital(ship).refusal(mouth), GateFit.TOO_LARGE, "%s" % type)
 		assert_true(ship.spec.can_open_jump_point, "%s" % type)
+
+
+func test_a_hull_that_fades_takes_no_gate_and_opens_no_point() -> void:
+	for type: StringName in NO_GATES:
+		var ship: CapitalShip = CapitalShip.create(type, ShipCatalog.data().faction(type), "T", Vector3.ZERO)
+		add_child_autofree(ship)
+		assert_eq(GateFit.of_capital(ship).refusal(mouth), GateFit.NO_GATES, "%s" % type)
+		assert_false(ship.can_open_jump_point(), "%s" % type)
 
 
 ## The Drakh carrier is ruled out by its data, its size aside.

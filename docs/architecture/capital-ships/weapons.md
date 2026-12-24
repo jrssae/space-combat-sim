@@ -35,10 +35,12 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   emitter). Hostility is by what its ship perceives (`rows::seen_ix`, so a disguised renegade is left alone until it is revealed),
   from a table by the core's faction indices kept in step with `Factions`. Only a row with a target marker is a target: a hull-only
   piece (a capital's rotor) still stops a line.
+- **Its own ship in the way.** An emitter that swings past a hemisphere (the battlecrab's; `Beam::past_own_hull`) takes no target
+  behind its hull and goes off, keeping its time, when over it.
 - **The line.** From the emitter along its aim to its range, over the core's hulls in the sweep's order (near hulls, then tier rows):
   a big hull is met on its surface volumes (`surface::sweep` on the part of the line inside its bounding sphere; the volume names the
   section, as a bolt's does), any other on 0.7 of its bounding sphere; its own ship's bodies (hull and rotors) never stop it; mines
-  and sheltered ships do not. `surface::sweep` skips a volume the segment cannot reach before the best entry so far.
+  and sheltered ships do not.
 - **Landing** (`CapitalBeams`, main thread, priority 195: after the flight, before the hit resolver). The step's hits land in one
   native batch on the damage store (M10-T75, §15.4 "The beams' batch"): in the step's order, cause `beam`, a capital's on its
   surface volume's section; friend or foe stops the line, but only a hull a bolt of the shooter's side could hurt takes damage
@@ -48,9 +50,9 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   `ship_disabled`, `restored` and `destroyed` push each emitter's `works` and the rate to the rows. `CapitalBeams.hold(ship, held)`
   holds a ship's fire (an order for the AI and the missions). A ship out of the rows (parked in a pool) holds its state; a far ship in
   the tier keeps firing from its tier row, against the rows around it.
-- **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` per kind, so every beam of a kind is one draw
-  call: each beam two tubes (the colour's glow, and a core a third as wide, whiter), never thinner than 2 px on screen. A sustained
-  beam is drawn as the last tick left it; a pulse, one tick in the game, is drawn for 0.4 s, fading. A rebase moves the lines held. A mount with
+- **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` (one draw call) per kind: each beam two tubes (the colour's glow, and a
+  whiter core a third as wide), never thinner than 2 px on screen. A sustained
+  beam is drawn as the last tick left it; a pulse, one tick in the game, is drawn for 0.4 s, fading. A mount with
   a `twin` tip draws its beam as two of half the width, one from each.
 - **Fighter lances (M10-T58, Q122).** The Minbari Nial and Flyer fire green beam pulses, not bolts: a `WeaponSpec` with `role`
   fighter and `beam_kind` pulsed is a lance (`is_lance`), and `PulseCannon` fires it with the bolt's gate, capacitor, damage and

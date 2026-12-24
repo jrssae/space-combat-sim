@@ -155,7 +155,7 @@ func test_a_hull_with_no_rule_hears_nothing() -> void:
 
 
 func test_the_data_names_every_organic_hull_and_the_semi_organic_ones_at_half_the_rate() -> void:
-	for id: String in ["shadow_battlecrab", "shadow_scout", "vorlon_destroyer", "vorlon_heavy_cruiser", "shadow_fighter", "vorlon_fighter"]:
+	for id: String in ["shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000", "shadow_scout", "vorlon_destroyer", "vorlon_heavy_cruiser", "shadow_fighter", "vorlon_fighter"]:
 		assert_eq(CapitalData.healing_rule(StringName(id)), {"rate": RATE, "quiet_s": QUIET_S, "limit_share": LIMIT}, id)
 	for id: String in ["isa_whitestar", "isa_victory", "drakh_carrier", "drakh_raider"]:
 		assert_eq(CapitalData.healing_rule(StringName(id))["rate"], 0.5 * RATE, id)

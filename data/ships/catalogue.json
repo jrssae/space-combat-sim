@@ -166,6 +166,18 @@
       "name": "Avioki-class cruiser",
       "sounds": {"engine": {"main": "none", "rcs": "none"},
         "guns": {"brakiri_pulse_laser_heavy": "gun_heavy", "brakiri_pulse_laser": "gun_medium"},
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
+    {"id": "shadow_battlecrab", "finalized": true, "spec": "res://assets/ships/shadow_battlecrab.tres", "asset": "shadow_battlecrab",
+      "faction": "shadows", "role": "capital", "capital_class": "destroyer", "pooled": false, "name": "Shadow battlecrab",
+      "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {"ancient_slicer": "none"},
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
+    {"id": "shadow_battlecrab_1500", "finalized": true, "spec": "res://assets/ships/shadow_battlecrab_1500.tres", "asset": "shadow_battlecrab_1500",
+      "faction": "shadows", "role": "capital", "capital_class": "dreadnought", "pooled": false, "name": "Shadow battlecrab (1 500 m)",
+      "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {"ancient_slicer": "none"},
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
+    {"id": "shadow_battlecrab_2000", "finalized": true, "spec": "res://assets/ships/shadow_battlecrab_2000.tres", "asset": "shadow_battlecrab_2000",
+      "faction": "shadows", "role": "capital", "capital_class": "dreadnought", "pooled": false, "name": "Shadow battlecrab (2 000 m)",
+      "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {"ancient_slicer": "none"},
         "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}}
   ]
 }

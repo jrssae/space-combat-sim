@@ -94,6 +94,10 @@ brain's.
 - **The way out.** Ahead of its own bow, the fighters close up astern as it goes. To a gate or a friendly ship's point, which it has
   to fly to, the wings defend it on the way and close up for the last 35 s. It gets into line with a friend's point as it flies
   (`CapitalWithdraw.way_in`): round the opener's hull, then onto the axis, so that its own hull goes in clear of the rim.
+  Into any point it steers for a place `FAR_M` off, never for the funnel's end: a helm brakes for a place it comes to, and a hull
+  with weak retros turns end for end to brake, which swings the places astern to the far side of the mouth.
+- **Its fighters count wherever they are.** A hangar's and a cradle carrier's fighters stay out of the low-attention tier while they
+  are out: parked there they are hidden, and `crew()` would leave them out.
 - **Its way out is lost** (`CapitalBrains._on_lost`, `exits_lost`). The point it flies to is gone, open yet or not, because the friend
   was destroyed, disabled or strayed, or went through too long before it: it takes another way out at once with its fighters, or fights on with none left.
 - **Who goes first.** The ship. It is taken down the funnel in 6 s (`VortexTransit.MAX_TRANSIT_S`), and the fighters, trailing
@@ -114,7 +118,7 @@ brain's.
   leaves when they like; `pending()` lists those still on their way in.
 - **Console.** Provider `hangars`: `leaving`, `followed`, `left_behind`; `carriers`: the same for raids.
 - **Tests.** `test_carrier_leave` (unit: the verdicts, the clock, the lanes; integration: Nova, Omega and Hyperion slowly hurt, about
-  to be lost, with nothing hostile, through a friendly point, a pilot's calls), `test_point_approach` (the ways in),
+  to be lost, with nothing hostile, through a friendly point, a pilot's calls), `test_carrier_followers` (a strike carrier's twelve, through its own point and a gate), `test_point_approach` (the ways in),
   `test_strike_carrier_flight` (a raid), `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed).
 
 ## 22.21 A capital's guns hold for friends

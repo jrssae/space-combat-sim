@@ -249,16 +249,11 @@ static func _surface_named(surfaces: Array, name: String, index: int) -> Diction
 
 
 ## A surface's material: the standard one, or that of what it names: a `sheen` layer (M10-T06), a `band_tint` per ship (M10-T53), a
-## sharp `edge_band` on its creases (M10-T68) or a colored `highlight`.
+## sharp `edge_band` on its creases (M10-T68), a colored `highlight` or a living `shadow_skin`.
 static func paint_material(dir: String, surface: Dictionary) -> Material:
-	if HULL_SHEEN.wants(surface):
-		return HULL_SHEEN.make(dir, surface)
-	if BandTintMaterial.wants(surface):
-		return BandTintMaterial.make(dir, surface)
-	if HullEdgeBandMaterial.wants(surface):
-		return HullEdgeBandMaterial.make(dir, surface)
-	if TintedHighlightMaterial.wants(surface):
-		return TintedHighlightMaterial.make(dir, surface)
+	for kind: GDScript in [HULL_SHEEN, BandTintMaterial, HullEdgeBandMaterial, TintedHighlightMaterial, ShadowSkinMaterial]:
+		if kind.wants(surface):
+			return kind.make(dir, surface)
 	return textured_material(dir, surface)
 
 

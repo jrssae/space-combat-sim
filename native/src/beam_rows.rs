@@ -190,6 +190,14 @@ impl ScsBeamRows {
         }
     }
 
+    /// Emitter `index` swings so wide that its own ship can stand in its line (`beam_kernels::Beam::past_own_hull`).
+    #[func]
+    fn set_beam_past_own_hull(&mut self, index: i64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.past_own_hull = true;
+        }
+    }
+
     /// Emitter `index` fires only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
     #[func]
     fn set_beam_trigger(&mut self, index: i64, mode: i64) {

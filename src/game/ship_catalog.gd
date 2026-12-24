@@ -48,7 +48,7 @@ static func is_capital(type: StringName) -> bool:
 
 ## The spec of any hull in the catalogue, a capital's too, or null (with a warning) for an unknown one.
 static func hull_spec(type: StringName) -> ShipSpec:
-	return load(data().spec_path(type)) as ShipSpec if is_capital(type) else spec_for(type)
+	return CapitalHandling.spec_of(type) if is_capital(type) else spec_for(type)
 
 
 ## Whether ships of `type` carry the `civilian` role (Q24).

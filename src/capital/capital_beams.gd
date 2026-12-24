@@ -98,6 +98,8 @@ func join(ship: CapitalShip) -> void:
 			_rows.set_beam_crossing(index, m["crossing_m"])
 		if (m["spec"] as WeaponSpec).is_against_fighters():
 			_rows.set_beam_small_craft(index)
+		if BeamMounts.swings_past_own_hull(m):
+			_rows.set_beam_past_own_hull(index)
 		if ship.pilot != null:
 			_rows.set_beam_trigger(index, FlownWeapons.mode_of_beam(m))
 		_owners.append(ship)
