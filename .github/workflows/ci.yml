@@ -297,6 +297,8 @@ jobs:
         env:
           PYTHON_TESTS: "0"
           GUT_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          # A first import of every asset takes 6 to 10 minutes on these runners, by how fast the machine is.
+          GODOT_IMPORT_TIMEOUT: "1200"
           # The slow files (the long seeded parity fights, the pending balance runs) run here (M4-T36, Q58).
           GUT_SLOW: "1"
           # The full-run files (tests/fixtures/full_tests.gd) on the nightly and manual runs only, as windows-full.
