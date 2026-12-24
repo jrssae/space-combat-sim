@@ -1,7 +1,8 @@
 class_name CapitalDamage
 extends RefCounted
 ## A capital ship's damage by what a shot hits (M10-T08, D12.5, Q53; M10-T65, Q72). Pure: the manifest's sections and the
-## hardpoints in, states and what still works out. No armour: each section holds its share of the hull's points.
+## hardpoints in, states and what still works out. No armour: each section holds its share of the hull's points, a
+## bridge and a fuel section several times that (`section_toughness`): shares and points left are each section's own.
 ##
 ## - Only the part a shot hits takes its damage. A subsystem (a weapon mount, an engine, a bay within reach of the hit, or the
 ##   bridge or reactor section itself) takes the full damage and the ship's total `subsystem_hull_share` of it (no section

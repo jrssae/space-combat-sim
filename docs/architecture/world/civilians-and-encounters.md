@@ -99,7 +99,7 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   spot lies near its axis astern and a little below (its wide flanks see past the narrow cargo hull elsewhere). Each
   Saturn alone beat two raiders in 1 to 3 of 10 seeds and three raiders in none until M7-T55; since then it flees tail-on
   and rarely beats two (0 to 2 of 10, the band the maintainer accepted) and never three (`test_turret_balance`, behind
-  `GUT_BALANCE`): the light turret 6 damage every 2.4 s with 0.4 degree spread, hulls per variant (Saturn 3 640, Saturn 4
+  `GUT_BALANCE`): the light turret 6 damage every 2.4 s with 0.4 degree spread (0.9 since M10-T90; the counts here are from before), hulls per variant (Saturn 3 640, Saturn 4
   transport 540, Saturn 4 tanker 440, Saturn 8 transport 715, Saturn 8 tanker 380); the counts are in M5's T16 Done block,
   and M7-T16's (the raider rebuilt to its model) retune in M7's. **M7-T16 retune** (Q31's order: the turret first, then the
   hulls; never the raiders' specs or AI): with the raider's new hull the same fights came out within noise of before (turret

@@ -120,7 +120,7 @@ func test_it_spawns_named_and_two_novas_wear_their_own_letters() -> void:
 	assert_eq(first.capital_class, &"dreadnought")
 	assert_almost_eq(first.targetable.broadcast_range_m, 1.0e6, 1e-3, "a dreadnought is heard 1 000 km out (Q51)")
 	assert_almost_eq(first.jump_drive.recharge_s, CapitalData.jump_recharge_s(&"dreadnought"), 1e-6, "a dreadnought's drive recharge")
-	assert_eq(first.spec.hull_max, 36000.0, "the loadout's hull points (T03, Q53)")
+	assert_eq(first.spec.hull_max, 45000.0, "the loadout's hull points (T03, Q53)")
 	assert_false(first.can_open_jump_point(), "no jump engine of its own: it uses gates (Q171)")
 	assert_eq(first.spec.propulsion, CapitalPropulsion.REACTION)
 	assert_eq(CapitalPropulsion.main_count(first.layout), 4, "four nacelles")

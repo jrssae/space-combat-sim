@@ -79,10 +79,12 @@ func _run(line: String) -> ConsoleResult:
 	return DebugConsole.registry.execute_tokens(Array(line.split(" ")))
 
 
+# The points the sections have left of the hull's: a tough kind holds more than its share (`section_toughness`), taken out here.
 static func _section_hp(cap: CapitalShip) -> float:
 	var total: float = 0.0
 	for name: String in cap.damage.sections:
-		total += cap.damage.sections[name].hp
+		var s: CapitalSection = cap.damage.sections[name]
+		total += s.hp / float(CapitalData.section_toughness().get(s.kind, 1.0))
 	return total
 
 
@@ -130,10 +132,13 @@ func test_engines_lost_take_their_nozzles_a_lost_bridge_leaves_a_drifting_hulk_a
 	assert_true(cap.mount_works("interceptor_stern_l"))
 	assert_almost_eq(cap.damage.thrust_fraction(), 0.5, 1e-6)
 	var hull_before: float = cap.damageable.hull.hp
-	out = _run("capital damage bridge 1500")
+	var bridge: float = cap.damage.sections["bridge"].max_hp
+	assert_true(_run("capital damage bridge %f" % (bridge - 1.0)).ok)
+	assert_false(cap.damage.is_disabled, "the bridge still holds")
+	out = _run("capital damage bridge 1")
 	assert_true(out.ok, out.error)
 	assert_eq(cap.damage.sections["bridge"].state, CapitalSection.State.DISABLED, "the bridge is lost")
-	assert_almost_eq(hull_before - cap.damageable.hull.hp, 750.0, 0.01, "a subsystem hit: the hull takes half (Q72)")
+	assert_almost_eq(hull_before - cap.damageable.hull.hp, 0.5 * bridge, 0.01, "a subsystem hit: the hull takes half (Q72)")
 	assert_eq(disabled, [true], "no bridge: a hulk")
 	assert_true(cap.damage.is_disabled)
 	assert_false(cap.mount_works("beam_aft_top_r"), "no power: nothing fires")

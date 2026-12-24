@@ -97,7 +97,8 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
   volume the core's sweep entered first (`hit_bolts` returns it per pair, T08; `HitInfo.volume`), a ram's by its point
   (`CapitalSections.section_at`); `section_hit` says which.
 - **Damage by what is hit (T08, D12.5, Q53; T65, Q72).** No armour: each section holds its `hull_share` of the hull's points,
-  and the `Damageable`'s `hit_router` (the hull's and each rotor's) sends every hit to `CapitalDamage`. Only the part hit takes
+  times its kind's `section_toughness` (T90: a bridge and a fuel section five times), so the sections' points add up to more than the hull's
+  and only a section's own share left says how it stands; and the `Damageable`'s `hit_router` (the hull's and each rotor's) sends every hit to `CapitalDamage`. Only the part hit takes
   it: a live weapon mount within reach (10 m, or its barrel's length), an engine's nozzle or a bay's mouth (`CapitalPart`, their
   own points: `mount_hit_points`, `engine_hit_points`, `bay_hit_points`), or the bridge or reactor section itself, takes the full
   damage and the hull's total `subsystem_hull_share` (half) of it; any other hit lowers the section it lands in and the total; a
@@ -218,7 +219,7 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
   | capital_test_cruiser | 20000 | 1.0 | 1.0 | 1800 | 1000 m | 900 m | 770 m |
   | ea_hyperion | 17000 | 0.71 | 0.27 | 1220 | 1300 m | 1150 m | 920 m |
   | ea_omega | 30000 | 1.0 | 1.0 | 4500 | 2500 m | 2350 m | 2150 m |
-  | ea_nova | 36000 | 1.0 | 0.64 | 4800 | 2800 m | 2640 m | 2430 m |
+  | ea_nova | 45000 | 1.0 | 1.0 | 7500 | 3500 m | 3340 m | 3130 m |
   | ea_warlock (for scale) | 45000 | 1.48 | 1.22 | 9120 | 3860 m | 3700 m | 3490 m |
 
   Civilians keep `civilian_death` (400 at the centre, 300 m; the tankers 600 at 375 m).
