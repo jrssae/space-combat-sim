@@ -50,7 +50,7 @@ This is a navigation index.
 - [Minbari Nial heavy fighter (`minbari_nial`, T39)](design-references/m10-hulls/minbari-nial-heavy-fighter-minbari-nial-t39.md)
 - [Drazi Sky Serpent heavy fighter (`drazi_sky_serpent`, T39)](design-references/m10-hulls/drazi-sky-serpent-heavy-fighter-drazi-sky-serpent-t39.md)
 - [Brakiri Falkosi light interceptor (`brakiri_falkosi`, T40)](design-references/m10-hulls/brakiri-falkosi-light-interceptor-brakiri-falkosi-t40.md)
-- [Drakh fighter (`drakh_fighter`, T40)](design-references/m10-hulls/drakh-fighter-drakh-fighter-t40.md)
+- [Drakh raider (`drakh_raider`, T40)](design-references/m10-hulls/drakh-raider-drakh-raider-t40.md)
 - [Shadow fighter (`shadow_fighter`, T41)](design-references/m10-hulls/shadow-fighter-shadow-fighter-t41.md)
 - [Shadow scout (`shadow_scout`, T41)](design-references/m10-hulls/shadow-scout-shadow-scout-t41.md)
 - [Vorlon light fighter (`vorlon_fighter`, T42)](design-references/m10-hulls/vorlon-light-fighter-vorlon-fighter-t42.md)
@@ -250,9 +250,9 @@ Read [Drazi Sky Serpent heavy fighter (`drazi_sky_serpent`, T39)](design-referen
 
 Read [Brakiri Falkosi light interceptor (`brakiri_falkosi`, T40)](design-references/m10-hulls/brakiri-falkosi-light-interceptor-brakiri-falkosi-t40.md).
 
-### Drakh fighter (`drakh_fighter`, T40)
+### Drakh raider (`drakh_raider`, T40)
 
-Read [Drakh fighter (`drakh_fighter`, T40)](design-references/m10-hulls/drakh-fighter-drakh-fighter-t40.md).
+Read [Drakh raider (`drakh_raider`, T40)](design-references/m10-hulls/drakh-raider-drakh-raider-t40.md).
 
 ### Shadow fighter (`shadow_fighter`, T41)
 

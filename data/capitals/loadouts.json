@@ -649,7 +649,7 @@
    "damage": 7,
    "cycle_s": 0.2
   },
-  "drakh_fighter_gun": {
+  "drakh_raider_gun": {
    "kind": "fighter_gun",
    "faction": "drakh",
    "role": "fighter",
@@ -1020,7 +1020,7 @@
    },
    "interceptors": {},
    "launches": {
-    "drakh_fighter": 24
+    "drakh_raider": 24
    },
    "lays_mines": null
   },
@@ -1247,13 +1247,13 @@
    "launches": {},
    "lays_mines": null
   },
-  "drakh_fighter": {
+  "drakh_raider": {
    "task": "T40",
    "class": "fighter",
    "hull": 280,
    "jump": "none",
    "weapons": {
-    "drakh_fighter_gun": 1
+    "drakh_raider_gun": 1
    },
    "interceptors": {},
    "launches": {},

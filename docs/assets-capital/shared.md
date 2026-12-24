@@ -388,7 +388,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `minbari_nial` | T39 | Nial | **22.23** | TE 1.1 ("Minbari Fighter"); TBP | | y/x/z | 7.7 x 7.9 | **"Liara"**: no such craft on TBP or the web (the nearest name is the *Liandra*, a 160 m Ranger ship); the file's three-armed fighter is the Nial |
 | `drazi_sky_serpent` | T39 | Sky Serpent | **19.12** | TE 1.1 ("Drazi Fighter"); TBP; FN (19 m) | 15.3 (ITF); 30 (SotG, a two-seat variant) | y/x/z | 13.1 x 4.7 | |
 | `brakiri_falkosi` | T40 | Falkosi | **15** | SotG (est.) | | y/x/z | 12.1 x 8.7 | The only figure |
-| `drakh_fighter` | T40 | Drakh fighter | **200** (Q188; multi-crew, capital framework) | MD ("light raider", est.) | 76.2 (MD "heavy raider") | y/x/z | 9.1 x 8.6 | |
+| `drakh_raider` | T40 | Drakh raider | **200** (Q188; crew unknown, capital framework) | MD ("light raider", est.) | 76.2 (MD "heavy raider") | y/x/z | 9.1 x 8.6 | |
 | `shadow_fighter` | T41 | Shadow fighter | **40** (Q188) | ITF (via TBP); SotG | | x/y/z | 10.9 x 6.3 | |
 | `shadow_scout` | T41 | Shadow scout | **200** (Q188) | FN | 350 (SotG) | x/y/z | 168 x 120 | A small capital ship: **capital framework with the battlecrab's organic parts** (Q49). Shimmers (Q44) |
 | `vorlon_fighter` | T42 | Vorlon light fighter | **36** (Q188) | TE 1.1; TBP | 25.5 (a B5 game, per WPL; SotG) | y/x/z | 15.9 x 15.9 (petals open) | TBP: Vorlon fighters seem to jump on their own (for T04) |
@@ -466,7 +466,7 @@ is the approved length unless noted.
 | `minbari_nial` | `Minbari_Nial_22m.stl` | `-x +z +y` | bow at the petalled bulb (Q113; T39 had `+x +z -y`, fork first) |
 | `drazi_sky_serpent` | `Drazi_Sky_serpant_fighter_19m.stl` (19.12 m, Q106) | `-x +z +y` | bow at the pointed cone (Q112; T39 had `+x +z -y`, bulb first) |
 | `brakiri_falkosi` | `Brakiri_Falkosi_fighter.STL` | `-x +z +y` | |
-| `drakh_fighter` | `Drakh_Fighter_215m.stl` | `-x +z +y` | |
+| `drakh_raider` | `Drakh_Fighter_215m.stl` | `-x +z +y` | |
 | `shadow_fighter` | `Shadow_advanced_fighter_15.3m.stl` | `+y +z +x` | |
 | `shadow_scout` | `Shadow_Scout_fighter_356m.stl` | `+y +z +x` | |
 | `vorlon_fighter` | `Vorlon_Light_Fighter (pedals open).stl` | `+x +z -y` | |
@@ -591,7 +591,7 @@ excluding interceptors.
 | Shadow scout T41 | cruiser | 20 000 * | 1 slicer_small | | | | 88 * |
 | Vorlon destroyer T36 | cruiser | 25 000 * | 1 lance_small | | | | 156 * |
 | Vorlon heavy cruiser T60 | capital | 120 000 * | 1 lance (claws) | | 6 Vorlon fighters | | 312 * |
-| Drakh carrier T37 | dreadnought | 50 000 | 6 beam F/B; 12 pulse T; 8 light T | | 24 Drakh fighters | | 148 |
+| Drakh carrier T37 | dreadnought | 50 000 | 6 beam F/B; 12 pulse T; 8 light T | | 24 Drakh raiders | | 148 |
 | Explorer T52 | dreadnought | 60 000 | 4 pulse_medium T; 4 particle_array T | 4 | 24 Starfuries | | 74 |
 | Asimov T53, mining transport T56 | capital | 9 000 | unarmed | | | | 0 |
 | Strike carrier T19, test cruiser T07 | cruiser | 10 000, 20 000 | unarmed (as built) | | 6 Delta-Vs / none | | 0 |
@@ -610,7 +610,7 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 | Nial T39 | 380 | 14 / 0.3 |
 | Sky Serpent T39 | 300 | 11 / 0.3 |
 | Falkosi T40 | 180 | 7 / 0.2 |
-| Drakh fighter T40 | 280 | 10 / 0.25 |
+| Drakh raider T40 | 280 | 10 / 0.25 |
 | Shadow fighter T41 | 400 | beam 60 dps, 2 s on in 4 (T04) |
 | Vorlon fighter T42 | 400 | lance 120 / 3 s (T04) |
 

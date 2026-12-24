@@ -140,7 +140,7 @@ Settled with the maintainer in T04 (Q297, Q298). Every number is a starting poin
 - **No stealth or jamming for the Shadows, the Vorlons or the White Star** (Q298).
 - **Telepaths** freeze a Shadow ship only where a mission says so, for a time it sets.
 - **Settled in rows of their own:** the battlecrab's transit and beams (Q223), its shot at a jump point (Q224), the Vorlon beams, shield and
-  jumps (Q228, Q229, Q235), the Shadow, Vorlon and Drakh fighters (Q280 to Q282).
+  jumps (Q228, Q229, Q235), the Shadow and Vorlon fighters and the Drakh raider (Q280 to Q282).
 - Fixed input to T04 (Q44): Shadow ships shimmer in and out of hyperspace; no jump points, no gates.
 - Fixed whatever T04 decides: per-tick work in the native core, threads identical, gameplay through `FlightCommand` and
   `CombatCommand`, no wall clock.
