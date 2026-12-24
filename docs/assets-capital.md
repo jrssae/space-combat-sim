@@ -8,6 +8,7 @@ This is a navigation index.
 
 ## Pages
 
+- [Engine light on the big ships](assets-capital/engine-light.md)
 - [Output contract](assets-capital/shared.md)
 - [Compound collision (M7's D73; M7-T03's builder, the carrier's helpers merged in by M8-T07)](assets-capital/shared.md)
 - [Capital framework (M10-T05)](assets-capital/shared.md)

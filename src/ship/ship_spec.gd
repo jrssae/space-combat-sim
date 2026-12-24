@@ -60,6 +60,11 @@ const ASSET_ROOT: String = "res://assets/generated"
 @export var engine_glow_color: Color = Color(0.7, 0.9, 1.8, 1.0)
 ## An extra scale on the main plumes, on top of the size their nozzles give them (M10-T108).
 @export var main_plume_scale: float = 1.0
+## Whether the main nozzles draw plumes, whatever the drive kind. A fighter's or civilian's without them keep their light. A
+## capital's draw their nozzles' light too (`CapitalPlumes`), so a hull whose own texture still paints it says false.
+@export var main_plumes: bool = true
+## The share of its full light a capital's nozzle keeps when the ship coasts: 0 for a drive that burns, a little for a gravity drive.
+@export_range(0.0, 1.0) var engine_idle_glow: float = 0.0
 ## Which main components the HUD's damage silhouette shows (`DamageZones.layout_from_name`): `x_fighter` or `delta`.
 @export var damage_layout: StringName = &"x_fighter"
 ## The ship's guns; null falls back to a default `WeaponSpec` (the Starfury's M1 numbers).
@@ -90,8 +95,7 @@ const ASSET_ROOT: String = "res://assets/generated"
 
 ## How a capital hull moves (M10-T07, Q51): `reaction` (EA, Drazi and other reaction drives: mains, and retros where the hull
 ## has room, else it flips and burns) or `gravitic` (Minbari, Vorlon, Shadow, ISA: thrust along any axis, no flip). A fighter
-## or civilian ship flies the same either way, by its own thrust numbers; a gravitic one's main drive makes no plume, only
-## its nozzle light (Q92, `ThrusterVisuals.main_plumes`).
+## or civilian ship flies the same either way, by its own thrust numbers. Whether its engines show is `main_plumes`.
 @export var propulsion: StringName = &"reaction"
 ## A gravitic hull's thrust along any axis other than forward, as a fraction of its forward thrust (Q51); unused for reaction.
 @export_range(0.0, 1.0) var gravitic_fraction: float = 0.0

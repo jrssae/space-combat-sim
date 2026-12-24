@@ -52,7 +52,8 @@ Serpent (Q112), and the Omega's fighter count came up mid-build.
 1. **Size:** the length you build at, its source, and any disagreement (the reference file, published figures).
 2. **Nose orientation:** which end is the bow and how it maps to the reference's axes. The 90 % rule cannot see a hull
    turned end for end (fighter recipe, section 4).
-3. **Light sources:** what glows and where (windows, engine glow, running lights, floods, bay mouths).
+3. **Light sources:** what glows and where (windows, lamps, bays); engines:
+   `docs/assets-capital/engine-light.md`.
 4. **Thrust behaviour:** where the mains, retros and manoeuvring thrusters sit; how it turns and stops.
 5. **Weapons:** the loadout and where each weapon sits, on guns visible on the reference only. No extra mounts; one barrel
    may fire several kinds. A count that does not match goes to the maintainer, never silently changed. **Turrets go only

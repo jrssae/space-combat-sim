@@ -8,6 +8,7 @@ Each takes plain triangles or ``Mesh`` parts, so any capital, station or liner c
     a cut plane (Babylon 5's sections, M7-T19);
   * the skin: metres a texel per region of the atlas, and the detail tile's contrast falling as its features grow;
   * turrets only on the model's own guns: every mount on a seat the generator exported, none on a painted mark (M10-T68);
+  * no engine light painted in a nozzle: the game draws it, by the thrust;
   * moving parts keep all their geometry: nothing of the fixed hull inside a rotor's swept volume, nothing of the rotor outside;
   * a bay's hall as drawn: nothing standing in its open space, no see-through gap in its walls, its depth (M10-T68).
 """
@@ -194,6 +195,49 @@ def mounts_on_marks(hardpoints: Mapping) -> list[tuple[str, str]]:
             if (abs(float(d @ n)) < MARK_DEPTH_M and abs(float(d @ up)) < 0.5 * height + MARK_CLEAR_M
                     and abs(float(d @ side)) < 0.5 * width + MARK_CLEAR_M):
                 out.append((p["name"], mark["name"]))
+    return out
+
+
+def _mouth_axes(exhaust: Sequence[float]) -> np.ndarray:
+    """An engine mouth's width and height directions, the height as upright as the exhaust lets it be (``CapitalPlumes.seat_basis``)."""
+    out = np.asarray(exhaust, float) / np.linalg.norm(exhaust)
+    across = np.cross((0.0, 1.0, 0.0), out)
+    across = across / np.linalg.norm(across) if np.linalg.norm(across) > 1e-3 else np.array([1.0, 0.0, 0.0])
+    return np.stack([across, np.cross(out, across)])
+
+
+def painted_engine_light(folder: Path, hardpoints: Mapping, limit: int = 8) -> dict[str, list[str]]:
+    """The engines whose bell holds light in the hull's glow map, near and on the far mesh, by mesh file (the game draws an engine's
+    light itself, so a coasting ship's nozzles must be dark). An engine without a ``throat`` is listed too: its bell is unknown."""
+    from PIL import Image  # noqa: PLC0415
+
+    from tools.procgen.core.glb import read_glb  # noqa: PLC0415
+    from tools.refview import compare  # noqa: PLC0415
+
+    mesh = compare.read_asset_manifest(folder)["pieces"]["hull"]["mesh"]
+    maps = [(mesh["file"], next(s["emissive"] for s in mesh["surfaces"] if not s["blend"]))]
+    maps += [(lod["file"], lod["file"].replace(".glb", "_emissive.png")) for lod in mesh.get("lods", [])]
+    out = {}
+    for file, emissive in maps:
+        glow = np.asarray(Image.open(folder / emissive).convert("RGB")).max(axis=2)
+        parts = [p for p in read_glb(folder / file).primitives if p.uv is not None]
+        at = np.concatenate([np.asarray(p.positions, float)[np.asarray(p.indices).reshape(-1, 3)].mean(axis=1) for p in parts])
+        uv = np.concatenate([np.asarray(p.uv, float)[np.asarray(p.indices).reshape(-1, 3)].mean(axis=1) for p in parts])
+        texel = np.clip((uv * [glow.shape[1], glow.shape[0]]).astype(int), 0, [glow.shape[1] - 1, glow.shape[0] - 1])
+        lit = []
+        for engine in hardpoints["engines"]:
+            throat = engine.get("throat")
+            if throat is None:
+                lit.append(f"{engine['name']}: no throat")
+                continue
+            inward = (at - engine["position"]) @ -np.asarray(engine["exhaust"], float)
+            axes = _mouth_axes(engine["exhaust"])
+            across = (at - engine["position"]) @ axes.T / throat["half_m"]
+            inside = (inward > -0.1) & (inward < 1.2 * throat["depth_m"]) & (np.hypot(*across.T) < 1.0)
+            if glow[texel[inside, 1], texel[inside, 0]].max(initial=0) > limit:
+                lit.append(engine["name"])
+        if lit:
+            out[file] = lit
     return out
 
 

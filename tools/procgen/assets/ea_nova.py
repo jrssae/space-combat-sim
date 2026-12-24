@@ -40,10 +40,10 @@ from ..parts import ea_nova_hull as hull
 from ..parts import ea_nova_marks as marks
 from ..parts import ea_nova_source as source
 from ..parts import grid_turret_kit as kit
-from ..styles.ea_nova import COAT, DEFAULT_LIGHTNESS, ea_nova, engine_light, pair_style, retro_lamp, trim_paints
+from ..styles.ea_nova import COAT, DEFAULT_LIGHTNESS, ea_nova, pair_style, retro_lamp, trim_paints
 
 ASSET_ID = "ea_nova"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 SHIP_CLASS = "capital"
 LENGTH_M = hull.LENGTH_M
 ATLAS_PX = 4096
@@ -86,7 +86,6 @@ def modules(lightness: str = DEFAULT_LIGHTNESS) -> list[cp.Module]:
 
 
 def spec(lightness: str = DEFAULT_LIGHTNESS) -> cap.CapitalSpec:
-    (glow, core), (blue, halo) = engine_light()
     return cap.CapitalSpec(
         asset_id=ASSET_ID,
         generator_version=GENERATOR_VERSION,
@@ -101,7 +100,7 @@ def spec(lightness: str = DEFAULT_LIGHTNESS) -> cap.CapitalSpec:
         cover_reach_m=COVER_REACH_M,
         notes=("the renegades' red X marks are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
                "the swivel and hangar pairs' turning parts are the models their mounts' `rig` names; the hull holds only their bases and frames"),
-        markings=(*marks.flood_pools(), *hull.markings(trim_paints(), retro_lamp(), (glow, core), (blue, halo))),
+        markings=(*marks.flood_pools(), *hull.markings(trim_paints(), retro_lamp())),
     )  # fmt: skip
 
 

@@ -196,6 +196,5 @@ its highlight. The far mesh carries the same entry. No other hull has one; the p
 - **Balance, measured 2026-12-24, one start each** (asserted fights are M10-T90's): against one Omega it won 3 of 3 (in 33, 62 and 128 s, where
   the plan has 240 to 480), against two 2 of 3, against three 0 of 2. An Omega falls early, by its bridge (1 500 points). Twelve
   Starfuries lost 6 to 8 in ten minutes and left it 65 to 81 % of its hull.
-- **When M10-T186 lands** (engine plumes): set `main_plumes = false` in the ship's `.tres` and leave `engine_idle_glow` 0, so nothing is drawn at
-  its three places of push.
+- **No engine light:** `main_plumes = false` in the ship's `.tres`, so nothing is drawn at its three places of push.
 - **Tests:** `tests/integration/test_minbari_sharlin.gd`; its turn in `test_warship_turns.gd`.

@@ -38,7 +38,7 @@ from ..styles import Style
 from ..styles.ea_hyperion import COAT, DEFAULT_LOOK, ea_hyperion, gun_style
 
 ASSET_ID = "ea_hyperion"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3  # 3: dark nozzles, the game lights them
 SHIP_CLASS = "capital"
 LENGTH_M = hy.LENGTH_M
 ATLAS_PX = 4096

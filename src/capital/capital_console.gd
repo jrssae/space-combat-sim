@@ -30,6 +30,7 @@ func register() -> void:
 		&"type": {"get": func() -> String: return String(_focused().type_id) if _focused() != null else "",
 				"doc": "Its catalogue type and class"},
 		&"propulsion": {"get": _propulsion_text, "doc": "Reaction or gravitic (Q51), with retros or flipping to brake"},
+		&"plumes": {"get": _plumes_text, "doc": "Its engines' light: how many burn, and how brightly (off: the hull draws none)"},
 		&"complement": {"get": _complement_text, "doc": "Its cradles' own fighters: clamped, out, launched so far (empty: it has none)"},
 		&"speed_mps": {"get": func() -> float: return _focused().linear_velocity.length() if _focused() != null else 0.0,
 				"type": TYPE_FLOAT, "doc": "Its speed in the World frame, m/s"},
@@ -349,6 +350,11 @@ func _propulsion_text() -> String:
 		return "gravitic %.0f %%" % (100.0 * ship.spec.gravitic_fraction)
 	return "reaction, %s" % ("retros" if CapitalPropulsion.has_retros(ship.spec) else "flips to brake, weak retros" \
 			if CapitalPropulsion.has_weak_retros(ship.spec) else "flips to brake")
+
+
+func _plumes_text() -> String:
+	var plumes: CapitalPlumes = CapitalPlumes.of(_focused()) if _focused() != null else null
+	return plumes.describe() if plumes != null else ("" if _focused() == null else "off")
 
 
 func _helm_text() -> String:

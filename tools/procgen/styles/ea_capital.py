@@ -104,11 +104,11 @@ def ea_capital(look: str = DEFAULT_LOOK, livery: Mapping[str, int] | None = None
         raise ValueError(f"ea_capital has no finish {finish!r}; it has {list(FINISHES)}")
     chosen = LOOKS[look]
     if finish == "fleet":
-        return pinned(capital_style(chosen, f"ea_capital_{look}", PREFIX, fleet_mosaic(chosen), livery), FLEET_LINE_DARKNESS)
+        return pinned(capital_style(chosen, f"ea_capital_{look}", PREFIX, fleet_mosaic(chosen), livery, lit_engines=True), FLEET_LINE_DARKNESS)
     skin = PanelMosaic(plate_m=(18.0, 9.0), splits=2, tone=SOFT_TONE, grime=SOFT_GRIME, frames_m=30.0, major_every=4, patches=SOFT_PATCHES,
                        patch_tiers=SOFT_PATCH_TIERS)
     chosen = dataclasses.replace(chosen, paint={**chosen.paint, **SOFT_PAINT.get(look, {})})
-    style = capital_style(chosen, f"ea_capital_{look}_soft", PREFIX, skin, livery)
+    style = capital_style(chosen, f"ea_capital_{look}_soft", PREFIX, skin, livery, lit_engines=True)
     materials = {**style.style.materials, **bay_metal_materials(style.style.materials["hull"].name.removesuffix("_hull"))}
     return dataclasses.replace(style, style=dataclasses.replace(style.style, materials=materials))
 
@@ -119,9 +119,11 @@ def fleet_mosaic(chosen: Look) -> PanelMosaic:
     return PanelMosaic(plate_m=(18.0, 9.0), splits=2, tone=chosen.plate_tone, grime=chosen.plate_grime, frames_m=30.0, major_every=4, **LEGACY_SKIN)
 
 
-def capital_style(chosen: Look, name: str, prefix: str, skin: PanelMosaic, livery: Mapping[str, int] | None = None) -> CapitalStyle:
+def capital_style(chosen: Look, name: str, prefix: str, skin: PanelMosaic, livery: Mapping[str, int] | None = None,
+                  lit_engines: bool = False) -> CapitalStyle:
     """An EA warship style from a look: the fleet's roles and fixed paints, its lit bays and engines, under ``name`` with its
-    materials named from ``prefix``. Each class's style module (this one, ``ea_hyperion``) brings its own looks and skin."""
+    materials named from ``prefix``. Each class's style module (this one, ``ea_hyperion``) brings its own looks and skin. An engine's throat is dark metal, which the game lights as it burns; ``lit_engines`` paints its
+    light on the hull for good."""
     paint = {**FIXED, **chosen.paint, **dict(livery or {})}
     unknown = set(paint) - set(ROLES)
     if unknown:
@@ -134,8 +136,8 @@ def capital_style(chosen: Look, name: str, prefix: str, skin: PanelMosaic, liver
     materials["hazard"] = Material(f"{tag}_deck_lit", capture_albedo(0x8A8474), emissive=lin(DECK_GLOW), emissive_strength=0.6)
     materials["window"] = Material(f"{tag}_window", capture_albedo(0x2A2824), emissive=lin(WINDOW_GLOW), emissive_strength=1.5)
     materials.update(bay_light_materials(tag))
-    materials["nozzle_throat"] = Material(f"{tag}_nozzle_throat", capture_albedo(0x1C1B1A), metallic=0.8, roughness=0.45, emissive=lin(ENGINE_GLOW),
-                                          emissive_strength=ENGINE_STRENGTH)
+    materials["nozzle_throat"] = Material(f"{tag}_nozzle_throat", capture_albedo(0x1C1B1A), metallic=0.8, roughness=0.45,
+                                          **({"emissive": lin(ENGINE_GLOW), "emissive_strength": ENGINE_STRENGTH} if lit_engines else {}))
     style = Style(
         name=name,
         materials=materials,

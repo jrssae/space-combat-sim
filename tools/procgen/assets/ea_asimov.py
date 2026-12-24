@@ -26,7 +26,7 @@ from ..parts import ea_asimov as asi
 from ..styles.ea_asimov import PATTERN, band_bars, ea_asimov
 
 ASSET_ID = "ea_asimov"
-GENERATOR_VERSION = 4  # 4: far meshes with a back to the band and the bowl, which are drawn on their outer side alone
+GENERATOR_VERSION = 5  # 5: dark nozzles and light bell rims; 4: far meshes with a back to the band and the bowl, which are drawn on their outer side alone
 SHIP_CLASS = "capital"
 LENGTH_M = asi.LENGTH_M
 VARIANTS = ("liner",)

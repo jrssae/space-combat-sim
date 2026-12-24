@@ -126,6 +126,8 @@ class HyperionBuildTests(unittest.TestCase):
         for engine in self.hp["engines"]:
             self.assertEqual((engine["exhaust"], engine["radius_m"]), ([0.0, 0.0, 1.0], 32.6), "it faces aft, as wide as the bell's opening")
             self.assertAlmostEqual(float(self.authored(engine["position"])[2]), LENGTH, places=3, msg="at the bell's exit plane")
+            self.assertEqual(engine["throat"]["half_m"], [32.6, 32.6], "the light's own disc fills the mouth")
+            self.assertGreater(engine["housing"]["radius_m"], 32.6, "and a faction's paint finds the bell's outside")
         roles = Counter(light["role"] for light in self.hp["lights"])
         self.assertEqual(roles, {"tip": 9, "bay": 6, "beacon": 4, "flood": 7, "port": 1, "starboard": 1, "top": 1})
         port = next(light for light in self.hp["lights"] if light["role"] == "port")

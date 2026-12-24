@@ -238,6 +238,11 @@ func section_node(name: String) -> MeshInstance3D:
 	return _section_nodes.get(name) as MeshInstance3D
 
 
+## The mesh node that draws the hull at `z` (the piece's frame): a section's, or the whole one's.
+func mesh_node_at(z: float) -> MeshInstance3D:
+	return section_node(sections.section_at(z)) if sections != null else _mesh_node
+
+
 ## The mesh node of a section's interior faces (on `LightRig.INTERIOR_LAYER`), or null; `WHOLE` for a piece drawn whole.
 func interior_node(name: String) -> MeshInstance3D:
 	return _interior_nodes.get(name) as MeshInstance3D

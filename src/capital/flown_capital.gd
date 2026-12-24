@@ -15,6 +15,7 @@ extends Ship
 ## - **Damage** is the capital's: the `Combatant` holds the capital's own hull and marker. Disabled, it blows up at once rather
 ##   than leave its pilot in a drifting hulk; `reset_to` brings it back whole.
 ## - **Weapons:** `FlownWeapons`: what is locked ahead fires on the trigger, a mode at a time; the rest fires on its own.
+## - **Plumes** are the capital's own (`CapitalPlumes`).
 ## - Third person only: there is no cockpit (`has_cockpit`).
 
 const SCENE: String = "res://src/capital/flown_capital.tscn"
@@ -63,9 +64,13 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 	c.ship = seat
 	c.damageable = cap.damageable
 	c.targetable = cap.targetable
-	c.thrusters = ThrusterVisuals.new()
-	c.thrusters.name = "ThrusterVisuals"
-	seat.get_node(^"Thrusters").add_child(c.thrusters)
+	c.thrusters = CapitalPlumes.of(cap)
+	if c.thrusters != null:
+		c.thrusters.own_ship = true
+	else:
+		c.thrusters = ThrusterVisuals.new()  # a hull with no plumes: nothing is drawn, whoever holds the player's plumes finds a node
+		c.thrusters.name = "ThrusterVisuals"
+		seat.get_node(^"Thrusters").add_child(c.thrusters)
 	c.cannon = PulseCannon.new()
 	c.cannon.name = "PulseCannon"
 	seat.get_node(^"Guns").add_child(c.cannon)

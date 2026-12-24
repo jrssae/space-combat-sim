@@ -128,17 +128,15 @@ func test_acquire_gives_each_type_its_own_transponder_back() -> void:
 	assert_eq(raider.targetable.broadcast_range_m, 0.0, "raiders stay silent")
 
 
-func test_a_renegade_starfury_has_red_engines_and_marks_and_an_ally_keeps_blue_white() -> void:
+func test_a_renegade_starfury_has_its_marks_and_a_loyal_ones_engines() -> void:
 	assert_eq(pool.prepare(ShipPool.RENEGADE_TYPE, 1), 1)
 	var renegade: Combatant = pool.acquire("RENEGADE 1", UniversePos.new(0.0, 0.0, 300.0), Basis.IDENTITY, Vector3.ZERO, null, ShipPool.RENEGADE_TYPE)
 	var ally: Combatant = _ally_at(600.0)
 	assert_eq(renegade.faction, &"renegades")
-	assert_eq(renegade.thrusters.glow_color, Factions.table().engine_glow(&"renegades"))
+	assert_eq(renegade.thrusters.glow_color, ally.thrusters.glow_color, "hard to tell from a loyal one: no red engines")
 	assert_eq(renegade.ship.livery.marker, "renegades")
-	assert_gt(renegade.ship.livery.engine_tint.a, 0.0)
 	assert_eq(ally.thrusters.glow_color, ally.ship.spec.engine_glow_color)
 	assert_eq(ally.ship.livery.marker, "")
-	assert_eq(ally.ship.livery.engine_tint.a, 0.0)
 
 
 func test_a_renegade_passes_for_earth_alliance_until_it_hits_the_player() -> void:

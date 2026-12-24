@@ -36,6 +36,7 @@ from tools.procgen.tests import bay_interiors, mesh_checks
 from tools.procgen.tests import convex_gap as cg
 from tools.procgen.tests import test_ea_craft_bay_clearance as bay
 from tools.procgen.tests.budget_table import read_budgets
+from tools.refview import hull_gates
 from tools.refview.sections import PASS_IOU, section_score
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -138,6 +139,7 @@ class AsimovBuildTests(unittest.TestCase):
         self.assertEqual(loadout.read()["hulls"]["ea_asimov"]["launches"], {"ea_shuttle": 1, "ea_atmo_shuttle": 1}, "its two shuttles (Q84)")
         self.assertEqual(len(self.hp["engines"]), 4)
         self.assertAlmostEqual(sum(e["share"] for e in self.hp["engines"]), 1.0)
+        self.assertEqual(hull_gates.painted_engine_light(self.dir, self.hp), {}, "its nozzles are dark until the game lights them")
         roles = sorted(light["role"] for light in self.hp["lights"])
         self.assertEqual(roles, ["bay", "beacon", "beacon", "port", "starboard", "top"])
 

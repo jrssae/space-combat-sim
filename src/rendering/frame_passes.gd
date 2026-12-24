@@ -68,6 +68,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	add_child(CapitalPlumes.stand_in())
 	DebugConsole.registry.register_provider(&"frame", ConsoleVars.new({
 		&"plumes_us": {"get": func() -> int: return _cost_us[&"plumes"], "unit": "us", "doc": "Thruster plumes pass, last frame"},
 		&"plumes": {"get": func() -> int: return _plumes.size(), "doc": "Ships' plume sets in the pass (in play and shown)"},

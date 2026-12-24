@@ -1,0 +1,208 @@
+class_name CapitalPlumes
+extends ThrusterVisuals
+## A big ship's engines burning: the light that fills each main nozzle and the tail of thrust behind it, one instance an engine
+## (`capital_plume.gdshader`), so one draw call a ship and none while it coasts. Nothing of it is painted on the hull, so a coasting
+## ship's nozzles are dark near, on its far mesh and flown. A child of the `CapitalShip`; hulls whose spec has `main_plumes` get one.
+##
+## - **Seats** are the hardpoints' `engines[]`: `position`, `exhaust`, `radius_m` (the size of the tail) and `throat`, the bell seen
+##   from astern: `half_m` (its mouth's half width and half height), `floor` (its floor's size as a share of the mouth's) and `depth_m`.
+## - **An engine's level** is what the flight step gives the sides it pushes for, at the power the drive was last fitted with. A
+##   dead engine's is 0. The seats are matched to the sides again whenever the drive is refitted, never per frame.
+## - **Coasting**, a hull with an `engine_idle_glow` (a gravity drive) keeps that much light in its nozzles, and no tail.
+## - **Coming out of a gate** it stays dark, as it coasts: `main_glow_floor` is the small craft's alone.
+## - The smoothing, the nozzles' lights and the frame's pass are `ThrusterVisuals`'.
+
+const NODE_NAME: StringName = &"ThrusterVisuals"
+## A tail's length for its nozzle's radius: six tenths of a Starfury's.
+const LENGTH_PER_RADIUS: float = 3.63
+## The bell of an engine with no `throat`: its floor against its mouth, and its depth in mouth radii.
+const DEFAULT_FLOOR: float = 0.85
+const DEFAULT_DEPTH: float = 0.75
+## The plumes fade out from this much before to this much past this distance (9 to 10 km): before the low-attention tier takes the ship.
+const SEEN_TO_M: float = 9500.0
+const FADE_M: float = 500.0
+
+var ship: CapitalShip = null
+
+var _names := PackedStringArray()
+# Per engine: the flight output's main groups that push for it (0 right, 1 left), empty when it is dead.
+var _sides: Array[PackedInt32Array] = []
+var _targets := PackedFloat64Array()
+var _power: float = 1.0
+# What the seats were last matched to, and the levels of the two sides last read.
+var _fitted: ShipSpec = null
+var _flight: CapitalFlight = null
+var _right: float = 0.0
+var _left: float = 0.0
+
+
+## Gives `p_ship` its plumes, when its spec has them and its hardpoints an engine.
+static func add_to(p_ship: CapitalShip) -> void:
+	var engines: Variant = p_ship.hardpoints().get("engines")
+	if not p_ship.spec.main_plumes or not (engines is Array) or (engines as Array).is_empty():
+		return
+	var made := CapitalPlumes.new()
+	made.name = NODE_NAME
+	made.ship = p_ship
+	made.instanced = true
+	made.glow_color = p_ship.spec.engine_glow_color
+	p_ship.add_child(made)
+
+
+## The plumes of `p_ship`, or null.
+static func of(p_ship: Node3D) -> CapitalPlumes:
+	return p_ship.get_node_or_null(NodePath(NODE_NAME)) as CapitalPlumes
+
+
+## A hidden node that draws with the plumes' mesh and shader, for the shader warm-up to find before any big ship has come.
+static func stand_in() -> MultiMeshInstance3D:
+	var out := MultiMeshInstance3D.new()
+	out.name = "CapitalPlumeWarmup"
+	out.multimesh = _empty_multimesh(1)
+	out.multimesh.visible_instance_count = 0
+	out.material_override = PlumeMeshes.capital_material(DEFAULT_GLOW_COLOR)
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.visible = false
+	return out
+
+
+func _init() -> void:
+	super._init()
+	gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	visibility_range_end = SEEN_TO_M
+	visibility_range_end_margin = FADE_M
+	visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+
+func _ready() -> void:
+	var spec: ShipSpec = ship.spec
+	for engine: Dictionary in ship.hardpoints()["engines"]:
+		_add_engine(engine, spec)
+	_targets.resize(_names.size())
+	multimesh = _empty_multimesh(_names.size())
+	material_override = PlumeMeshes.capital_material(glow_color)
+	_upload()
+
+
+# The engine's instance: its mouth as the unit circle, its tail's length along +Y, the bell's shape and idle glow in the color.
+func _add_engine(engine: Dictionary, spec: ShipSpec) -> void:
+	var at: Array = engine["position"]
+	var out: Array = engine.get("exhaust", [0.0, 0.0, 1.0])
+	var y: Vector3 = Vector3(float(out[0]), float(out[1]), float(out[2])).normalized()
+	var basis: Basis = seat_basis(y)
+	var radius: float = float(engine.get("radius_m", REFERENCE_MAIN_NOZZLE_M))
+	var length: float = radius * LENGTH_PER_RADIUS * spec.main_plume_scale
+	var throat: Dictionary = engine.get("throat", {})
+	var half: Array = throat.get("half_m", [radius, radius])
+	var depth: float = float(throat.get("depth_m", DEFAULT_DEPTH * radius))
+	_add_plume(POD_PREFIX + str(engine["name"]), Vector3(float(at[0]), float(at[1]), float(at[2])), y, length, radius * spec.main_plume_scale, true)
+	_names.append(str(engine["name"]))
+	_sides.append(PackedInt32Array())
+	basis = basis * Basis.from_scale(Vector3(float(half[0]), length, float(half[1])))
+	_bases[-1].basis = basis
+	var origin: Vector3 = _bases[-1].origin
+	_buffer.append_array(PackedFloat32Array([basis.x.x, basis.y.x, basis.z.x, origin.x, basis.x.y, basis.y.y, basis.z.y, origin.y,
+			basis.x.z, basis.y.z, basis.z.z, origin.z, float(throat.get("floor", DEFAULT_FLOOR)), depth / length, spec.engine_idle_glow, 0.0]))
+
+
+## An engine's axes for its (unit) `exhaust`: X across the ship, Y the exhaust, Z along its mouth's height, so an oval mouth stands
+## upright however the engine is tilted. Straight up or down there is no upright.
+static func seat_basis(exhaust: Vector3) -> Basis:
+	var across: Vector3 = Vector3.UP.cross(exhaust)
+	if across.length_squared() < 1e-6:
+		return PlumeMeshes.plume_basis(exhaust)
+	across = across.normalized()
+	return Basis(across, exhaust, across.cross(exhaust))
+
+
+## A hull's plumes are its engines': there is no thruster layout to give them.
+func setup(_p_layout: ThrusterLayout, _p_source: Callable) -> void:
+	push_warning("CapitalPlumes.setup: a big ship's plumes read its own engines")
+
+
+## Moves every engine's light `delta` seconds toward the thrust the ship's flight step gives now.
+func advance(delta: float) -> void:
+	if _fitted != ship.flight_spec or _flight == null:
+		_match_engines()
+	var row: int = _flight.row_of(ship) if _flight != null else -1
+	var at: int = row * FlightBatch.OUT_SCALARS
+	var right: float = clampf(_flight.out_scalars[at], 0.0, 1.0) if row >= 0 else 0.0
+	var left: float = clampf(_flight.out_scalars[at + 1], 0.0, 1.0) if row >= 0 else 0.0
+	if _settled and right == _right and left == _left:
+		return
+	_right = right
+	_left = left
+	_settled = true
+	for i: int in _levels.size():
+		var target: float = _target(i, right, left)
+		_levels[i] = ThrusterGlowLevels.smooth(_levels[i], target, delta, smoothing_s)
+		if absf(_levels[i] - target) <= SETTLE_LEVEL:
+			_levels[i] = target
+		else:
+			_settled = false
+		_apply(i)
+	_nozzle_lights.shine(_levels)
+	_upload()
+
+
+## How many engines burn now, of how many, and at what level the brightest does: the console's readout.
+func describe() -> String:
+	var lit: int = 0
+	var top: float = 0.0
+	for i: int in _levels.size():
+		lit += 1 if glow_shown(i) else 0
+		top = maxf(top, _levels[i])
+	return "%d of %d lit, level %.2f" % [lit, _levels.size(), top]
+
+
+# The level engine `index` goes to: its sides' thrust at the drive's power, over the glow it keeps when it coasts.
+func _target(index: int, right: float, left: float) -> float:
+	var sides: PackedInt32Array = _sides[index]
+	if sides.is_empty():
+		return 0.0
+	var asked: float = 0.5 * (right + left) if sides.size() > 1 else (right if sides[0] == 0 else left)
+	var idle: float = ship.spec.engine_idle_glow
+	return _power * (idle + (1.0 - idle) * asked)
+
+
+# Which sides push for each engine, as the drive was last fitted: an engine left alone on its side pushes for both.
+func _match_engines() -> void:
+	_fitted = ship.flight_spec
+	_flight = CapitalFlight.of(ship.world)
+	_power = ship.drive.fitted_power
+	_settled = false
+	for i: int in _names.size():
+		var sides := PackedInt32Array()
+		if ship.damage.engine_works(_names[i]):
+			if ship.layout.pod_names.has(_names[i] + "_right"):
+				sides.append(0)
+			if ship.layout.pod_names.has(_names[i] + "_left"):
+				sides.append(1)
+		_sides[i] = sides
+
+
+# Only an engine's level changes: the shader sizes the tail by it.
+func _apply(index: int) -> void:
+	_buffer[index * STRIDE + STRIDE - 1] = _levels[index] if _levels[index] >= hide_below else 0.0
+
+
+func _upload() -> void:
+	if multimesh == null:
+		return
+	var burning: bool = false
+	for i: int in _levels.size():
+		burning = burning or _levels[i] >= hide_below
+	if burning:
+		MultiMeshUpload.set_buffer(multimesh, _buffer)
+	var shown: int = -1 if burning else 0
+	if multimesh.visible_instance_count != shown:
+		multimesh.visible_instance_count = shown
+
+
+static func _empty_multimesh(count: int) -> MultiMesh:
+	var out := MultiMesh.new()
+	out.transform_format = MultiMesh.TRANSFORM_3D
+	out.use_colors = true
+	out.mesh = PlumeMeshes.capital_mesh()
+	out.instance_count = count
+	return out

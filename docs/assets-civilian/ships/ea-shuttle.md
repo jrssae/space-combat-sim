@@ -35,7 +35,7 @@ section](#m10-t97-rebuild-q115) and the shared guide row below.
 The `ea_civilian` texture pack uses 3 cm seams, mixed 0.2 to 2.4 m plates and small proud hatches. The maintainer chose option C
 from the 2026-11-20 sheets in `references/screenshots/M10-T57 EA shuttles/`: worn darker grey (#8D8F8A; panels #73756F; machinery
 #3F4144), heavier grime and edge wear, a green band (#2E8B4E) round the nose from z 1.35 to 2.25, number 03 (#62D0BE) on the
-roof, five dark slots on each upper chine, and warm red-white stern panels (#FFB89A). Options A (pale grey-white, red-orange 25)
+roof, five dark slots on each upper chine, and blue-white stern panels (#DCE8FF, the Saturns'; no still shows the warm red-white they first had, Q301). Options A (pale grey-white, red-orange 25)
 and B (fleet grey, blue 18) were not chosen; show stills carry all three bands.
 
 ## Hardpoints

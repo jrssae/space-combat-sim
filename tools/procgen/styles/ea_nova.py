@@ -15,7 +15,7 @@ from ..core.color import capture_albedo
 from ..core.geometry import Material
 from . import Style
 from .capital import CapitalStyle
-from .ea_capital import DEFAULT_LOOK, ENGINE_GLOW, LOOKS, SOFT_PAINT, bay_metal_materials, capital_style
+from .ea_capital import DEFAULT_LOOK, LOOKS, SOFT_PAINT, bay_metal_materials, capital_style
 from .ea_civilian import lin
 from .ea_omega import EDGE_BAND, MOTTLE
 from .ea_omega import GREYS as OMEGA_GREYS
@@ -49,8 +49,6 @@ RING_HOLE = 0x141416
 RETRO_LAMP, RETRO_GLOW = (1.0, 0.9, 0.7), 0.015  # a faint warm light on the retro ovals' plates, so they read grey in their recess, the rings' holes dark
 BORE_LIP, BLACK = 0x161618, 0x020202  # a bore's first meters, and past them no light comes back
 COAT = {"share": 0.25, "roughness": 0.8}  # its part of the hulls' clear coat: the usual one puts a hard white spot on every plate facing the star
-HALO_BLUE = 0x6C9CFF
-GLOW_CORE, GLOW_HALO = 1.9, 0.75
 
 
 def _mix(a: tuple, b: tuple, share: float) -> tuple[float, float, float]:
@@ -117,11 +115,6 @@ def retro_lamp() -> tuple[tuple[float, float, float], float]:
     return RETRO_LAMP, RETRO_GLOW
 
 
-def engine_light() -> tuple[tuple[tuple[float, float, float], float], tuple[tuple[float, float, float], float]]:
-    """The engines' light, each a color and its strength: the hot middle, and the bluer light round it."""
-    return (lin(ENGINE_GLOW), GLOW_CORE), (lin(HALO_BLUE), GLOW_HALO)
-
-
 def pair_style() -> Style:
     """The turning pairs' paint: the hull's, as it reads under its near tile, which they go without, and with no edge band."""
     style, mean = ea_nova().style, skin_of().tile.mean()
@@ -129,4 +122,4 @@ def pair_style() -> Style:
     return dataclasses.replace(style, materials=materials, extra={**style.extra, "crease_band_m": 0.0})
 
 
-__all__ = ["COAT", "DEFAULT_LIGHTNESS", "LIGHTNESS", "ea_nova", "engine_light", "greys", "pair_style", "retro_lamp", "skin_of", "trim_paints"]
+__all__ = ["COAT", "DEFAULT_LIGHTNESS", "LIGHTNESS", "ea_nova", "greys", "pair_style", "retro_lamp", "skin_of", "trim_paints"]

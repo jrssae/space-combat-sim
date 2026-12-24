@@ -20,6 +20,8 @@ const RETRO_BRAKE_SHARE: float = 0.2
 var full_layout: ThrusterLayout = null
 ## The power the drive last had; kept while a disabled hull winds down.
 var drive_power: float = 1.0
+## The power the last refit gave the drive: what its engines burn with at full thrust (0 cold or destroyed).
+var fitted_power: float = 1.0
 
 
 ## The engines as the flight step's nozzles, about the hardpoints' centre of mass: each engine a main, with a stand-in retro
@@ -115,6 +117,7 @@ func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStage
 	var fitted: ThrusterLayout = live["layout"] if (live["layout"] as ThrusterLayout).valid else full_layout
 	var base: ShipSpec = flight_spec(spec, main_count(full_layout))
 	var power: float = _power_for_drive(damage, hulk_stages)
+	fitted_power = power
 	var per_nozzle: float = power * float(live["nozzle_scale"])
 	var scaled: ShipSpec = base.duplicate() as ShipSpec
 	scaled.pod_main_thrust = base.pod_main_thrust * per_nozzle

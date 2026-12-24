@@ -8,7 +8,7 @@ marks, as the Omega's).
 
 | What | Where |
 |---|---|
-| Generator | `tools/procgen/assets/ea_nova.py` (`GENERATOR_VERSION` 2; option `lightness`: `a2`, the default, `a` and `today`) |
+| Generator | `tools/procgen/assets/ea_nova.py` (`GENERATOR_VERSION` 3; option `lightness`: `a2`, the default, `a` and `today`) |
 | The model in the ship frame, its round parts given more sides | `tools/procgen/parts/ea_nova_source.py`, on `tools/procgen/core/stl_clean.py` and `core/curved_refine.py` |
 | Sections, engines, the chin's retro plates, lights, collision | `tools/procgen/parts/ea_nova_hull.py` |
 | The gun pairs, their carriages and the turning pairs' rigs | `tools/procgen/parts/ea_nova_guns.py` |
@@ -37,7 +37,7 @@ is one piece with no flicker or bleed by its own test.
 The model's 1 154 shells are drawn where it has them, but for two nothing can see; none is mirrored, since the bow's two sides differ.
 Faces of two shells in one plane are set a little apart, a few small parts that hang free are seated, and the round parts (canisters,
 tanks, booms, domes, the engine bells) get more sides; every other corner stays the model's. Added: a plate with three nozzle rings
-in each of the chin's two retro ovals, an engine mouth and its blue-white glow in each of the four bells, the name and the emblem on
+in each of the chin's two retro ovals, a dark engine mouth in each of the four bells (the light of thrust is the game's, `CapitalPlumes`), the name and the emblem on
 the bow's plates with their flood lamps, and the gun pairs.
 
 **Guns (Q189, Q190):** one gun model, a single 69 m barrel 14.4 m across in a faceted housing on a mast, **120 m** from muzzle to tail
@@ -97,7 +97,7 @@ checked at 1 455 m.
 | the chin's trim, the hangar barrels' band | yellow #9A8420 |
 | retro ovals | walls #26272A, plate #5A5C5F with grey rings #8E9092 and dark holes #141416, faintly lit |
 | guns | the hull's paint on their housings, black bores |
-| engines | a blue-white glow, as the Omega's |
+| engines | dark; blue-white under thrust, drawn by the game (`CapitalPlumes`) |
 
 - **Finish:** the hull band material's clear coat, a quarter of it on the Nova (`src/rendering/hull_edge_band_material.gd` takes a
   surface's own share since this ship and the Vorchan).

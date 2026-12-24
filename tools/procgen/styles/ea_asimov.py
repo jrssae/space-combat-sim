@@ -40,6 +40,7 @@ from .patch_skin import PatchSkin, Patches, Scratches  # the Agamemnon pattern, 
 PREFIX = "eaa"
 WINDOW_BLUE = 0x7FB8FF  # the show's pale blue window light
 WINDOW_STRENGTH = 2.2
+BELL_LIP = 0x6E7072  # the light paint of the ring round an engine's bore, between the bell's black and the nacelle's grey
 NAMES_TYPE = "ea_asimov"  # the names list a liner's livery is read from
 
 
@@ -93,7 +94,8 @@ def ea_asimov(livery: Mapping[str, int] | None = None) -> CapitalStyle:
     """The liner's style, any role repainted by ``livery`` (a build in one fixed band colour)."""
     style = capital_style(LOOK, "ea_asimov", PREFIX, SKIN, livery)
     window = Material(f"{PREFIX}_window", capture_albedo(0x1A2A40), emissive=lin(WINDOW_BLUE), emissive_strength=WINDOW_STRENGTH)
-    materials = {**style.style.materials, "window": window, **bay_metal_materials(PREFIX)}  # the shuttle bay's hall, as the fleet's
+    lip = Material(f"{PREFIX}_bell_lip", capture_albedo(BELL_LIP), metallic=0.2, roughness=0.55)
+    materials = {**style.style.materials, "window": window, "bell_lip": lip, **bay_metal_materials(PREFIX)}  # the shuttle bay's hall, as the fleet's
     extra = {**style.style.extra, "speckle": 0.06, "smudge": 0.1, "bare_metal": 0.05}
     return dataclasses.replace(style, style=dataclasses.replace(style.style, materials=materials, extra=extra), surface={"band_tint": band_tint()})
 

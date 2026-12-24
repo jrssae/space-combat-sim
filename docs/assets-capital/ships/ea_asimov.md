@@ -1,7 +1,7 @@
 # `ea_asimov` (M10-T53)
 
 `tools/procgen/assets/ea_asimov.py` on `parts/ea_asimov.py` (measured off the reference; `ea_asimov_fidelity.py` holds the planes)
-and its own style `styles/ea_asimov.py`, on the Omega's machinery (`styles/ea_capital.capital_style`: blue-white engines). An
+and its own style `styles/ea_asimov.py`, on the Omega's machinery (`styles/ea_capital.capital_style`; its nozzles are painted dark, and the game lights them under thrust). An
 unarmed Earth Alliance liner (Q84). The shape is in `docs/design-references.md`, "EA Asimov liner and mining transport". Option
 `variant`: only `liner` (T56 adds the mining transport; the band is built in two halves split at the equator, where its sphere parts).
 

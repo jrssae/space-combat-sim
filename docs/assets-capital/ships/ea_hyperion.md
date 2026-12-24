@@ -7,7 +7,7 @@ and Q253 (`docs/milestones/m10/decisions.md`), the task's notes `docs/milestones
 
 | What | Where |
 |---|---|
-| Generator | `tools/procgen/assets/ea_hyperion.py` (`GENERATOR_VERSION` 2; one look, `a`): the guns' places, the damage sections |
+| Generator | `tools/procgen/assets/ea_hyperion.py` (`GENERATOR_VERSION` 3; one look, `a`): the guns' places, the damage sections |
 | The structure's index | `tools/procgen/parts/ea_hyperion.py` |
 | Sizes, and which picture overrules the model where | `tools/procgen/parts/ea_hyperion_dims.py` |
 | Nose, forward hull, deck, keel pod, chin array, side wings | `tools/procgen/parts/ea_hyperion_fore.py` |
@@ -69,7 +69,7 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
   clear, whatever the hull's length) and a hall 15.5 m deep.
 - `docking_ports[]`: one round port on the tower's aft face, no door. One shuttle at a time berths outside it; the ship carries none of its own (Q213).
   The way in is `data/capitals/ship_docks.json`'s: the lane starts 150 m aft of the port, between the tower and the module.
-- `engines[]`: three bells, a third of the thrust each, facing aft, with their mouths' radius (32.6 m) for the plumes (T186).
+- `engines[]`: three bells, a third of the thrust each, facing aft, with their mouths' radius (32.6 m), `throat` and `housing` for the engine light (`../engine-light.md`).
   `lights[]`: the arrays' tips, the bays, the running lights, the tower's lamps and the floods. `jump_point`: 1 000 m ahead; its size is worked out from
   the hull (Q211). No capital has a bridge view (Q253).
 
@@ -85,8 +85,7 @@ Eleven, each one break-up chunk: `bow`, `magazine` (the forward hull's aft part 
 - **Paint:** hull #727D8A, deck and panels #6C7582, dark parts #22252A, bands #164AB0; the beams, domes, tanks and covers are plain dark steel.
   The bands close round the nose, the bow, the forward hull's aft end and the tower, with a line along the roof and the floor between them.
 - **The crown's yellow band gives light** and dims with the ship's lights, by the same path as the windows and lamps.
-- **Engines:** the light in the throats is painted. `THROAT_GLOW` in the style sets its share; at 0 the nozzles are dark, as a ship with
-  plumes shows them when it coasts (Q252).
+- **Engines:** the nozzles are dark; the game lights them and draws the tails under thrust (`../engine-light.md`).
 - **Markings** (`HullMarks`): the name across the bow's roof (light, over a dark print), along the roof on each side and on the tower's flanks
   over the Earth Alliance emblem; the hull number on each flank of the forward hull, hull-gray digits in a thin black line over a black print to
   their right and below. Name and number are each ship's own (`data/ships/names.json`); a number is two characters, 01 to ZZ.
@@ -109,4 +108,3 @@ Look sheets (gitignored): `references/screenshots/M10-T22 Hyperion look sheet/`.
 ### Open for the human tester `(H)`
 
 - The hull reads flat in shade; the maintainer left it for later.
-- The look at the engines once the plumes are in (T186).

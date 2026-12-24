@@ -54,8 +54,6 @@ instance uniform int livery_fields = 0;
 instance uniform int livery_number = 0;
 instance uniform int livery_marker = 0;
 instance uniform vec4 livery_marker_colour = vec4(0.7, 0.05, 0.04, 1.0);
-// The engine glow's hue for this ship (rgb, peak 1; a is 0 for the map's own blue-white): the renegades' red.
-instance uniform vec4 livery_engine_tint = vec4(0.0);
 
 varying vec3 v_obj_pos;
 varying vec3 v_obj_normal;
@@ -175,8 +173,5 @@ void fragment() {
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
 	CLEARCOAT = sheen * on_paint;
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
-	vec3 glow = texture(emissive_map, UV).rgb;
-	// A tint recolours the whole glow map (a fighter's is its engine rings and lamps) to the ship's engine colour, as bright as before.
-	glow = mix(glow, livery_engine_tint.rgb * dot(glow, vec3(0.3, 0.5, 0.2)) / max(dot(livery_engine_tint.rgb, vec3(0.3, 0.5, 0.2)), 1e-4), livery_engine_tint.a);
-	EMISSION = glow * emission_energy;
+	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 }

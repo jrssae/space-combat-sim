@@ -649,7 +649,8 @@ def _widened(m: cp.Module, centre_x: float, zs: Sequence[float], widths: Sequenc
 
 def engine(s: Style, name: str, section: str, up: float) -> cp.Module:
     """One starboard engine (``up`` +1 the upper, -1 the lower): an oval drum taller than wide and an oval bell wider than tall
-    (the reference's), open to its glowing bore, the engine's hardpoint at the mouth."""
+    (the reference's), open to its bore (dark: the game lights it), the engine's hardpoint at the mouth, a light
+    ring round the bore."""
     x, y = ENGINE_XY[0], up * ENGINE_XY[1]
     z0, z1 = ENGINE_Z
     hull, dark, metal, glow = s.material("hull_panel"), s.material("hull_dark"), s.material("nozzle"), s.material("nozzle_throat")
@@ -662,10 +663,10 @@ def engine(s: Style, name: str, section: str, up: float) -> cp.Module:
     length = z1 - BELL_Z
     bell_profile = [(0.0, 0.0), (0.0, 17.0), (23.0, 17.0), (25.0, 15.3), (length, 15.0), (length, 10.5), (length - 25.0, 10.2), (length - 25.0, 0.0)]
     bx, by = BELL_XY[0], up * BELL_XY[1]
-    bell = cs.round_body(f"{name}_bell", (bx, by, BELL_Z), (bx, by, z1), bell_profile, s, [dark, hull, dark, metal, metal, metal, glow], sides=24,
+    bell = cs.round_body(f"{name}_bell", (bx, by, BELL_Z), (bx, by, z1), bell_profile, s, [dark, hull, dark, metal, s.material("bell_lip"), metal, glow], sides=24,
                          creases=set(range(1, 7)), skin=cp.SKIN_FITTING, hollow_from=5)
     bell = _widened(bell, bx, (BELL_Z, BELL_Z + 23.0, BELL_Z + 25.0, z1), BELL_WIDEN)
-    point = cp.Hardpoint(name, cp.ENGINE, (bx, by, z1), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"share": 0.25, "radius_m": 12.0})
+    point = cp.Hardpoint(name, cp.ENGINE, (bx, by, z1), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"share": 0.25, "radius_m": 12.0, "throat": cp.throat(12.0, 10.4, 0.97, 25.0)})
     return _put(section, dataclasses.replace(cs.compound(name, [drum, bell]), hardpoints=(point,)), cp.RIGHT)
 
 

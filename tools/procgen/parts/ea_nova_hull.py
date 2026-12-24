@@ -132,31 +132,6 @@ def _from_engine(p: np.ndarray, n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return reach, (u * np.sign(p[:, 0]) * n[:, 0] + v * np.sign(p[:, 1]) * n[:, 1]) < -0.2 * reach
 
 
-def _fade(x: np.ndarray) -> np.ndarray:
-    """e to the power ``x``, the same bits on every machine (``core/portable_math``)."""
-    return np.expm1(x) + 1.0
-
-
-def _in_throat(p: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Which points lie in an engine's throat (by place alone, so the light has no edge at a face), how far off its axis, and how far
-    up the bell's inside."""
-    reach = hypot(np.abs(p[:, 0]) - ENGINE_XY, np.abs(p[:, 1]) - ENGINE_XY)
-    up = p[:, 2] - ENGINE_FLOOR_Z
-    return (up > -0.6) & (p[:, 2] < ENGINE_MOUTH_Z - 0.2) & (reach < ENGINE_MOUTH_R + 0.8), reach, np.maximum(up, 0.0)
-
-
-def engine_core(p: np.ndarray, n: np.ndarray) -> np.ndarray:
-    """The engines' hot middle: a soft spot on each throat's floor."""
-    inside, reach, up = _in_throat(p)
-    return inside * _fade(-((reach / 7.0) ** 2)) * _fade(-up / 2.0)
-
-
-def engine_halo(p: np.ndarray, n: np.ndarray) -> np.ndarray:
-    """The light round it: over the rest of the floor and gone up the bell's inside."""
-    inside, reach, up = _in_throat(p)
-    return inside * (0.12 + 0.88 * _fade(-((reach / 12.0) ** 2))) * _fade(-up / 5.0)
-
-
 def _from_retro(p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """How far points lie from their retro oval's middle line, and how far along it."""
     along = p[:, 1] - RETRO_XY[1]
@@ -219,16 +194,14 @@ def canister_frames(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     return out * ((np.abs(np.abs(p[:, 0]) - CANISTER_WALL_X) < 0.6) & (np.abs(n[:, 0]) > 0.9))
 
 
-def markings(trim: dict[str, Vec3], lamp: tuple[Vec3, float], core: tuple[Vec3, float], halo: tuple[Vec3, float]) -> tuple[tuple[str, Marking], ...]:
-    """What the hull's maps bake: the throats' light, its hot middle and what is round it; the outer tanks' red rings; and the retro
-    ovals' yellow trim and nozzle rings."""
+def markings(trim: dict[str, Vec3], lamp: tuple[Vec3, float]) -> tuple[tuple[str, Marking], ...]:
+    """What the hull's maps bake: the outer tanks' red rings, and the retro ovals' yellow trim and nozzle rings. Not the engines' light, which
+    follows the thrust (``throat``)."""
     out = [("tanks_fuel", Marking.paint("tanks_fuel", trim["red"], tank_rings, placed=True))]
     out += [(name, Marking.paint(name, trim["frame"], canister_frames, placed=True)) for name in CANISTER_ROWS]
     for name in ("retro_r", "retro_l"):
         out += [(name, Marking.paint(name, trim["yellow"], retro_trim, placed=True)), (name, Marking.paint(name, trim["ring"], retro_rings, placed=True)), (name, Marking.paint(name, trim["hole"], retro_holes, placed=True)),
                 (name, Marking.glow(name, *lamp, retro_lit))]
-    for name in ENGINES:
-        out += [(name, Marking.glow(name, *halo, engine_halo)), (name, Marking.glow(name, *core, engine_core))]
     return tuple(out)
 
 
@@ -274,7 +247,7 @@ def key_of(entry: dict) -> str:
 
 @functools.lru_cache(maxsize=1)
 def regions() -> dict[str, tuple[str, list[tuple[str, np.ndarray]]]]:
-    """Every module's section and its shells, each with its part's name; the spine cut into its sections."""
+    """Every module's section and its shells, each with its part's name; the spine cut into its sections and the engines at their collars."""
     out: dict[str, tuple[str, list[tuple[str, np.ndarray]]]] = {}
     for entry, soup in source.drawn():
         if entry["name"] == "core":
@@ -282,6 +255,8 @@ def regions() -> dict[str, tuple[str, list[tuple[str, np.ndarray]]]]:
                 out[f"core_{section}"] = (section, [("core", source.clipped(soup, 2, end, False))])
                 soup = source.clipped(soup, 2, end, True)
             continue
+        if entry["name"] == "engine":  # its last cone is one ring of long triangles: cut where the paint changes, or red and blue slivers interlock
+            soup = np.concatenate([source.clipped(soup, 2, ENGINE_COLLAR_Z, aft) for aft in (False, True)])
         out.setdefault(key_of(entry), (entry["section"], []))[1].append((entry["name"], soup))
     for key, sign in (("retro_r", 1.0), ("retro_l", -1.0)):
         out[key][1].append(("retro_plate", retro_plate(sign)))
@@ -430,7 +405,9 @@ def bay_points(glow: Vec3) -> list[cp.Hardpoint]:
 
 def engine_point(name: str) -> cp.Hardpoint:
     side, up = (1.0 if name.endswith("_r") else -1.0), (1.0 if "_top_" in name else -1.0)
-    return cp.Hardpoint(name, cp.ENGINE, (side * ENGINE_XY, up * ENGINE_XY, ENGINE_MOUTH_Z), AHEAD, UP, {"share": 0.25, "radius_m": ENGINE_MOUTH_R})
+    return cp.Hardpoint(name, cp.ENGINE, (side * ENGINE_XY, up * ENGINE_XY, ENGINE_MOUTH_Z), AHEAD, UP, {
+        "share": 0.25, "radius_m": ENGINE_MOUTH_R, "housing": cp.housing(31.0, 112.0),
+        "throat": cp.throat(ENGINE_MOUTH_R, ENGINE_MOUTH_R, round(ENGINE_FLOOR_R / ENGINE_MOUTH_R, 3), round(ENGINE_MOUTH_Z - ENGINE_FLOOR_Z, 2))})
 
 
 # --- the modules -------------------------------------------------------------------------------------------------------------------
@@ -458,4 +435,4 @@ def modules(s: Style, marks: Callable[[str], Sequence[cp.Hardpoint]]) -> list[cp
     return out
 
 
-__all__ = ["ENGINES", "ENGINE_MOUTH_Z", "HALL_AT", "HALL_CLEAR", "HALL_SIZE", "HALL_Z", "LENGTH_M", "PAINT", "STARFURIES", "engine_core", "engine_halo", "markings", "modules", "regions", "roles_of"]
+__all__ = ["ENGINES", "ENGINE_MOUTH_Z", "HALL_AT", "HALL_CLEAR", "HALL_SIZE", "HALL_Z", "LENGTH_M", "PAINT", "STARFURIES", "markings", "modules", "regions", "roles_of"]

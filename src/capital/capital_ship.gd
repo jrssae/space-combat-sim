@@ -246,6 +246,7 @@ func set_faction(p_faction: StringName) -> void:
 	CapitalAssembly.show_marks_for_faction(_marks, faction)
 	if targetable != null:
 		targetable.disguise_as(Factions.table().transponder(p_faction))
+	BellPaint.wear(self)
 
 
 ## Orders for the helm: the bow toward `heading` (World; zero holds the bow where it is) and `velocity` to hold (World

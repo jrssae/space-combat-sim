@@ -23,6 +23,8 @@ from tools.procgen.core import crossing
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.core.sections import SKIRT_INSET_M
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import capital_fittings as fittings
 from tools.procgen.parts import ea_nova_guns as guns
@@ -34,7 +36,7 @@ from tools.procgen.styles.ea_omega import SKIN as OMEGA_SKIN
 from tools.procgen.styles.ea_omega import ea_omega
 from tools.procgen.tests import bay_interiors, crossing_checks
 from tools.procgen.tests.budget_table import read_budgets
-from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
+from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
 from tools.refview import compare, dip_sweep, hull_gates
 
 TEST_OPTIONS = {"atlas_px": 2048, "detail_px": 128, "spacing": 4.0}  # the smallest atlas its 11 900 charts fit; coarser samples miss the boom's thin tip
@@ -46,6 +48,11 @@ MIN_IOU = 0.99  # the model's own faces are drawn, so far above the fleet's 0.90
 PAIRS = ("bow", "wing", "fore_top", "fore_low")  # the fixed ones, a side
 
 _FRESH: list[Future[list[tuple[str, str]]]] = []
+
+
+def soup(tris: np.ndarray) -> Mesh:
+    """Triangles as a mesh the scans read."""
+    return Mesh(tris.reshape(-1, 3), np.arange(3 * len(tris)).reshape(-1, 3), np.zeros(len(tris), dtype=int), (Material("gray", (0.5, 0.5, 0.5)),))
 
 
 def turning_rigs() -> tuple:
@@ -125,6 +132,22 @@ class NovaBuildTests(unittest.TestCase):
         self.assertEqual([s["name"] for s in listed], list(nova.HULL_SLICES))
         self.assertEqual(hull_gates.section_joins(listed), [])
 
+    def test_the_files_the_game_draws_do_not_flicker(self) -> None:
+        mesh = self.manifest["pieces"][cap.HULL_PIECE]["mesh"]
+        planes, near = [s["z1"] for s in mesh["sections"][:-1]], []
+        for s in mesh["sections"]:
+            tris = glb_triangles(self.dir / s["file"]) + np.array(s["origin"])
+            # The skirts, hidden walls just inside the cut planes, overlap each other by design; they are the file's last triangles.
+            hull_n = len(tris) - int(s["skirt_triangles"])
+            self.assertLess(np.abs(np.abs(tris[hull_n:, :, 2, None] - planes).min(axis=2) - SKIRT_INSET_M).max(), 1e-3, s["name"])
+            near.append((s["name"], soup(tris[:hull_n])))
+            if s.get("interior_file"):
+                near.append((f"{s['name']}_in", soup(glb_triangles(self.dir / s["interior_file"]) + np.array(s["origin"]))))
+        far = [(lod["file"], soup(glb_triangles(self.dir / lod["file"]))) for lod in mesh["lods"]]
+        self.assertTrue(far)
+        self.assertEqual(hull_gates.cut_plane_flicker(near, planes), [])
+        self.assertEqual(hull_gates.flicker_scan({"sections": near, "far": far}), {"sections": [], "far": []})
+
     def test_eighteen_pairs_of_guns_in_three_kinds(self) -> None:
         self.assertEqual(len(self.weapons), 18)
         self.assertTrue(all(w["barrels"] == 2 for w in self.weapons.values()))
@@ -197,6 +220,7 @@ class NovaBuildTests(unittest.TestCase):
         self.assertAlmostEqual(sum(e["share"] for e in self.hp["engines"]), 1.0)
         for e in self.hp["engines"]:
             self.assertAlmostEqual(self.authored(e["position"])[2], hull.ENGINE_MOUTH_Z, places=2)
+        self.assertEqual(hull_gates.painted_engine_light(self.dir, self.hp), {}, "its nozzles are dark until the game lights them")
         roles = sorted(light["role"] for light in self.hp["lights"])
         self.assertEqual(roles, ["bay", *["beacon"] * 3, *["flood"] * 2, "port", "starboard", *["tip"] * 13, "top"])
         port = next(light for light in self.hp["lights"] if light["role"] == "port")
@@ -244,6 +268,16 @@ class NovaLayoutTests(unittest.TestCase):
             corners = np.array([(x, y) for x in box[:, 0] for y in box[:, 1]])
             off = np.hypot(np.abs(corners[:, 0]) - hull.ENGINE_XY, np.abs(corners[:, 1]) - hull.ENGINE_XY)
             self.assertLess(float(off.max()), hull.ROUND_CELLS["engine"][0][2])
+
+    def test_the_engines_paint_changes_on_one_line(self) -> None:
+        for name in hull.ENGINES:
+            mesh = next(mesh for part, mesh in self.parts if part == name)
+            z = mesh.vertices[mesh.faces][..., 2]
+            role = np.array([m.name for m in mesh.materials])[mesh.face_material]
+            red, blue = z[role == "ean_engine_red"], z[role == "ean_engine_blue"]
+            self.assertTrue(len(red) and len(blue), name)
+            self.assertLessEqual(float(red.max()), hull.ENGINE_COLLAR_Z + 1e-6, f"{name}: no red aft of the collar's line")
+            self.assertGreaterEqual(float(blue.min()), hull.ENGINE_COLLAR_Z - 1e-6, f"{name}: no blue ahead of it")
 
     def test_it_is_one_hull(self) -> None:
         self.assertEqual(hull_gates.one_hull([mesh.vertices[mesh.faces] for _, mesh in self.parts]), [])
@@ -363,16 +397,6 @@ class NovaRulesTests(unittest.TestCase):
         self.assertEqual(at(hull.CANISTER_WALL_X + 2.0, *mid), 0.0, "not on the seats, which stand off the wall")
         self.assertEqual(at(hull.CANISTER_WALL_X, *mid, np.array([[0.0, 1.0, 0.0]])), 0.0, "not on a face turned another way")
         self.assertEqual([at(hull.CANISTER_WALL_X, y1 + 1.0, mid[1]), at(hull.CANISTER_WALL_X, mid[0], z1 + 1.0)], [0.0, 0.0])
-
-    def test_the_engines_light_is_hot_in_the_middle_and_fades_out(self) -> None:
-        x, y, z = hull.ENGINE_XY, hull.ENGINE_XY, hull.ENGINE_FLOOR_Z
-        points = np.array([[x, y, z], [x + 8.0, y, z], [x + 15.0, y, z], [x + 17.5, y, z + 8.0]])
-        ahead = np.array([[0.0, 0.0, 1.0]] * 3 + [[-1.0, 0.0, 0.0]])
-        core, halo = hull.engine_core(points, ahead), hull.engine_halo(points, ahead)
-        self.assertTrue(np.all(np.diff(core) < 0.0) and core[2] < 0.1 * core[0])
-        self.assertTrue(np.all(np.diff(halo) < 0.0) and halo[3] < 0.1 * halo[0], "gone up the bell")
-        for mirror in ((-1.0, 1.0, 1.0), (1.0, -1.0, 1.0)):
-            np.testing.assert_allclose(hull.engine_halo(points * mirror, ahead * mirror), halo)
 
     def test_a_light_stands_at_each_lit_tip_of_the_model(self) -> None:
         corners = source.reference()[0].reshape(-1, 3)

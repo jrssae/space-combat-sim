@@ -226,6 +226,7 @@ class OmegaBuildTests(unittest.TestCase):
         self.assertAlmostEqual(sum(e["share"] for e in self.hp["engines"]), 1.0)
         for e in self.hp["engines"]:
             self.assertAlmostEqual(self.authored(e["position"])[2], eo.om.ENGINE_MOUTH_Z, places=3)
+        self.assertEqual(hull_gates.painted_engine_light(self.dir, self.hp), {}, "its nozzles are dark until the game lights them")
         roles = sorted(light["role"] for light in self.hp["lights"])
         self.assertEqual(roles, ["bay"] * BAYS + ["beacon"] * 6 + ["flood"] * 4 + ["port", "starboard", "top"],
                          "one red light in each bay, beacons at the keel, the stern, the three tips and the bow, a flood under each name and emblem")

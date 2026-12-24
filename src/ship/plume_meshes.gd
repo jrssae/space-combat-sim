@@ -2,10 +2,15 @@ class_name PlumeMeshes
 extends RefCounted
 ## The thruster plumes' shared meshes and materials (architecture §7.1), built once and shared by every ship's
 ## `ThrusterVisuals`: the unit cone, the core disc, the instanced plume that bakes both into one surface, and the plume
-## material per engine colour.
+## material per engine colour. A big ship's (`CapitalPlumes`) are a mesh and a shader of their own.
 
 const PLUME_MATERIAL: Material = preload("res://assets/materials/thruster_plume.tres")
 const CORE_MATERIAL: Material = preload("res://assets/materials/thruster_glow.tres")
+const CAPITAL_SHADER: Shader = preload("res://assets/shaders/capital_plume.gdshader")
+## Sides of the light across a big ship's nozzle, and sides and rings of the tail behind it.
+const CAPITAL_DISC_SEGMENTS: int = 48
+const CAPITAL_SEGMENTS: int = 24
+const CAPITAL_RINGS: int = 10
 ## Sides of the cone, and rings along it (the rings carry the fade, so more of them make a smoother one).
 const CONE_SEGMENTS: int = 16
 const CONE_RINGS: int = 6
@@ -24,8 +29,11 @@ const CORE_FALLOFF: Array[Vector2] = [Vector2(0.0, 1.0), Vector2(0.3, 0.55), Vec
 static var _cone_mesh: ArrayMesh = null
 static var _core_mesh: QuadMesh = null
 static var _plume_mesh: ArrayMesh = null
+static var _capital_mesh: ArrayMesh = null
 # Instanced ships share one plume material per engine colour.
 static var _instanced_materials: Dictionary[Color, Material] = {}
+# Big ships share one per engine color.
+static var _capital_materials: Dictionary[Color, Material] = {}
 
 
 ## A basis whose +Y axis is `exhaust` (any length; zero falls back to +Z) and whose other axes are arbitrary but
@@ -113,6 +121,51 @@ static func instanced_material(color: Color) -> Material:
 		copy.vertex_color_use_as_albedo = true
 		_instanced_materials[color] = copy
 	return _instanced_materials[color]
+
+
+## A big ship's engine, drawn by `capital_plume.gdshader`: the disc across the nozzle's mouth and the tail's tube, both of radius 1
+## round +Y, the tail from 0 to 1. UV.x says which part a corner is of (0 the disc), UV.y how far along the tail it is.
+static func capital_mesh() -> ArrayMesh:
+	if _capital_mesh != null:
+		return _capital_mesh
+	var vertices := PackedVector3Array([Vector3.ZERO])
+	var uvs := PackedVector2Array([Vector2.ZERO])
+	var indices := PackedInt32Array()
+	for segment: int in CAPITAL_DISC_SEGMENTS:
+		var angle: float = TAU * float(segment) / float(CAPITAL_DISC_SEGMENTS)
+		vertices.append(Vector3(cos(angle), 0.0, sin(angle)))
+		uvs.append(Vector2.ZERO)
+		indices.append_array(PackedInt32Array([0, 1 + segment, 1 + (segment + 1) % CAPITAL_DISC_SEGMENTS]))
+	for ring: int in CAPITAL_RINGS + 1:
+		var along: float = float(ring) / float(CAPITAL_RINGS)
+		for segment: int in CAPITAL_SEGMENTS:
+			var angle: float = TAU * float(segment) / float(CAPITAL_SEGMENTS)
+			vertices.append(Vector3(cos(angle), along, sin(angle)))
+			uvs.append(Vector2(1.0, along))
+	for ring: int in CAPITAL_RINGS:
+		var a: int = 1 + CAPITAL_DISC_SEGMENTS + ring * CAPITAL_SEGMENTS
+		var b: int = a + CAPITAL_SEGMENTS
+		for segment: int in CAPITAL_SEGMENTS:
+			var next: int = (segment + 1) % CAPITAL_SEGMENTS
+			indices.append_array(PackedInt32Array([a + segment, b + segment, a + next, a + next, b + segment, b + next]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	_capital_mesh = ArrayMesh.new()
+	_capital_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return _capital_mesh
+
+
+## The material of `capital_mesh` in `color`, shared by every big ship of that color.
+static func capital_material(color: Color) -> Material:
+	if not _capital_materials.has(color):
+		var made := ShaderMaterial.new()
+		made.shader = CAPITAL_SHADER
+		made.set_shader_parameter(&"glow", color)
+		_capital_materials[color] = made
+	return _capital_materials[color]
 
 
 ## An own copy of `base` in `color`.

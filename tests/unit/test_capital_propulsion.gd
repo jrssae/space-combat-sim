@@ -82,6 +82,24 @@ func test_broadcast_range_by_class_from_the_data() -> void:
 	assert_almost_eq(CapitalData.broadcast_range_m(&"destroyer"), 5.0e5, 1e-3, "a class the file does not name is a capital")
 
 
+func test_a_refit_keeps_the_power_it_was_made_with() -> void:
+	var hardpoints: Dictionary = _hardpoints([25.0, -25.0])
+	var spec: ShipSpec = _spec(CapitalPropulsion.REACTION)
+	var damage: CapitalDamage = CapitalDamage.build(CapitalSections.new(), hardpoints, 1.0e6)
+	var stages: HulkStages = HulkStages.from_rules(1)
+	var drive := CapitalPropulsion.new()
+	drive.full_layout = CapitalPropulsion.layout(hardpoints)
+	drive.refit(hardpoints, damage, stages, spec)
+	assert_eq(drive.fitted_power, damage.power(), "whole: the reactors'")
+	assert_gt(drive.fitted_power, 0.0)
+	damage.is_disabled = true
+	drive.refit(hardpoints, damage, stages, spec)
+	assert_eq(drive.fitted_power, 1.0, "winding down: what it had before the loss")
+	stages.finish()
+	drive.refit(hardpoints, damage, stages, spec)
+	assert_eq(drive.fitted_power, 0.0, "cold")
+
+
 func test_the_live_engines_keep_their_thrust_as_built_when_one_side_is_lost() -> void:
 	var hardpoints: Dictionary = _hardpoints([25.0, 25.0, -25.0, -25.0])
 	var both: Dictionary = CapitalPropulsion.live_layout(hardpoints, PackedStringArray(["engine_0", "engine_2"]))

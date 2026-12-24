@@ -159,7 +159,7 @@ func light_wingmen(members: Array) -> void:
 
 
 static func _set_glow(ship: Node3D, floor_level: float) -> void:
-	var plumes: ThrusterVisuals = ship.get_node_or_null(^"ThrusterVisuals") as ThrusterVisuals
+	var plumes: ThrusterVisuals = ThrusterVisuals.of(ship)
 	if plumes != null:
 		plumes.main_glow_floor = floor_level
 

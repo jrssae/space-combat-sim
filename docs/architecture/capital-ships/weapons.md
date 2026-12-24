@@ -187,7 +187,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash or
   sound per shot; the far tier's own fire (`tier_fire`, the stand-ins) stays until T45; a real capital that is a tier row
   (beyond `tier_radius_m`) fires its guns and launchers as seeded rolls from these mounts (T85, §22.14); renegade capitals show the red X marks
-  but not yet red engines (capitals are not on the livery shader).
+  and red engine bells (`BellPaint`), disguised or not.
 
 ### §22.8 Interceptors (D12.9; T13, Q81)
 
