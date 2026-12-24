@@ -11,7 +11,8 @@ which share one Claude account (Pro). **Lane B** is Thesisus (Max), which takes 
 - **Built, waiting for the maintainer's look or play check (18):** T11, T17, T77, T78, T89, T112, T115, T117, T125, T128, T149, T153, T155,
   T160, T162, T163, T165, T166.
 - **Built, nothing to look at (3):** T127, T158, T161: closed by the maintainer on 2026-12-23 (Q239).
-- **Overtaken, to be validated before they close (4, Q239):** T23 and T67 (the Nova) by T167; T102 and T103 (reviews) have handed their fixes to each hull's own task.
+- **Overtaken:** T23 and T67 (the Nova) by T167: closed (Q253). T102 closes once the civilians without a score have one; T103 once its test is in
+  and the Starfury's corner lamps are dimmed (T129).
 - **Work left (9):** T22, T38, T50, T51, T53, T68, T93, T97, T114 (below).
 
 ## In order
@@ -33,11 +34,12 @@ which share one Claude account (Pro). **Lane B** is Thesisus (Max), which takes 
 | 1 | T154 capitals steer around rocks, T144 Babylon 5's far level: being pushed | - |
 | 2 | T111 sheen on small craft; T50 the Thunderbolt (46 %; M11 needs it) | - |
 | 3 | T133, then T136, T134: far meshes right before more hulls use them | T183: it edits the capital generators |
-| 3b | T186 engine plumes on the big ships, before T33 and T24 are flown | - |
+| 3b | T186 engine plumes on the big ships, before T33 and T24 are flown; then T188 a dead engine goes dark | - |
+| 3c | T167 the Nova: full suites, balance fights, the maintainer's OK | - |
 | 4 | T28 Sharlin, T35 battlecrab (M23, M36 and M38 need them), T25 G'Quan, T33 White Star, T24 Warlock | the maintainer's setup answers |
 | 5 | T38 the Frazi and Sentri, T114 the Nial, T93 the Sky Serpent's cockpit | T114 after T111 |
 | 6 | T36 Vorlon transport, T60 Vorlon heavy cruiser, T34 Victory, T41 Shadow fighter and scout, T42 Vorlon fighter | T60 after T36; T34 after T33; T41 after T35; T41 and T42 after T111 |
-| 7 | T56 mining transport (M24), T52 Explorer (M38), T51 the Panama's bridge, T53 the Asimov's review, bridge and a bay to dock in, T97 the shuttles' cockpits | T56 after T53 |
+| 7 | T56 mining transport (M24), T52 Explorer (M38), T53 the Asimov's review and a bay to dock in, T97 the small civilians' cockpits, T51 the Panama's last checks | T56 after T53 |
 | 8 | T29 Sunhawk, T30 Stormfalcon, T32 Xill, T37 Drakh carrier, T40 Falkosi and Drakh fighters, T59 Firehawk | - |
 | 9 | T68 the Omega's round parts, T81 red bay lamps, T88 with T74 the skin on the older hulls | - |
 | 10 | T107 livery choice, T105 drums in the native core, T164 closed break-up chunks, T151 the old station's leftovers | T164: held for a talk |
@@ -55,14 +57,14 @@ which share one Claude account (Pro). **Lane B** is Thesisus (Max), which takes 
 
 The model files of T114, T59, T36 and T60 are on Thesisus.
 
-Later rounds without a row of their own: the Primus with its mass driver, the Avioki's bridge and the Vorchan's cockpits.
+Later rounds without a row of their own: the Primus with its mass driver, and the Hyperion's flat look in shade (Q245).
 
 ## Pace (maintainer, 2026-12-23)
 
 - **The aim:** every hull in the game and looking right in about two weeks. Sounds, balance and the final acceptance come after.
 - **Questions in batches:** a lane prepares the gun sheets and setup questions of its next three or four ships together, so that the maintainer
   answers them in one sitting while other ships are built.
-- **Extras later:** a new hull's sounds, bridge and balance wait until all the hulls are in; a fighter's cockpit stays part of its rebuild.
+- **Extras later:** a new hull's sounds and balance wait until all the hulls are in; a fighter's cockpit stays part of its rebuild.
 - **Least certain ships last:** if time runs short, T59 (Firehawk) slips first. T52 (Explorer) and T56 (mining transport) no longer may:
   the missions M38 and M24 need them (2026-12-23).
 - **The Mac:** gobook, a 2020 M1 MacBook Pro on lane A's Claude account, is for macOS checks, measurements (T137's frame times) and a third

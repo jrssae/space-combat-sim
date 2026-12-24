@@ -113,7 +113,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T64](m10/T64.md) | G | Ship line-up beside Babylon 5: the ship comparison mission (`civilian_showcase`, renamed `ship_showcase`) parks every finalized hull, faction by faction, next to the station, not moving, for fly-bys of scale and look (maintainer 2026-11-21) | T22, T23; then each hull task adds its own | Sonnet | done |
 | [T65](m10/T65.md) | E | Subsystems targeted by kind: the nearest still-active part of a weapons, engines or bays kind, no single-part picks (Q60); and Q72's damage rules: only the part hit takes the damage (a subsystem the full, the hull half), plain hull hits are hull damage, a lost section's hits go to the hull, the reactor at 0 % explodes, the bridge at 0 % or the hull below 10 % makes a hulk with no power (lights, weapons, launches and docking off), Vorlon and Shadow ships explode instead; capitals and stations, Babylon 5 included | T18 | Opus | done |
 | [T66](m10/T66.md) | A | Fidelity checks: slice sweeps, front-face depth maps, STL against STL and screenshot sheets (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
-| [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | in progress |
+| [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | not needed (superseded by T167) |
 | [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | in progress |
 | [T69](m10/T69.md) | F | Re-size the small EA craft (Q65): `ea_construction_tender` to 8 m, `ea_atmo_shuttle` (Kestrel) to 29 m, `ea_shuttle` (crew shuttle) to 38 m; check each STL's proportions still hold (90 % rule at the new length), ShipSpecs (mass, thrust, hull points by size), hardpoints, collision, the docks and bays that hold them, the ship line-up spacing, docs/assets-capital.md and the catalogue page | T55, T57 | Sonnet | done |
 | [T70](m10/T70.md) | E | Clearance: the resized EA craft through B5's main docking bay (crew shuttle, Kestrel, tender) | T69 | Sonnet | done |
@@ -127,7 +127,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T78](m10/T78.md) | E | The target box's wireframe for every ship (Q74, Q120) | T65, T18 | Opus | in progress |
 | [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces in the model flicker in the interior view; found with `core/coplanar.py` (T67) and set apart as T67 did the capitals', the cockpit and interior parts first; the outside keeps the 90 % rule; before and after shots from the cockpit camera | - | Opus | done |
 | [T80](m10/T80.md) | G | ITF review (Q75) | - | Sonnet | done |
-| [T81](m10/T81.md) | A | Red lamps on the bay posts (Q75) | T67, T68 | Opus | not started |
+| [T81](m10/T81.md) | A | Red lamps on the Omega's bay posts (Q75, Q253) | T67, T68 | Opus | not started |
 | [T82](m10/T82.md) | A | Babylon 5 at its full size: the wide cylinder 5 miles (Q75, replaced 2026-12-14) | - | Opus | not needed (superseded by T141) |
 | T83 | G | Godot 4.8 evaluation (Q75): against the **4.8 beta**, available now (the maintainer, 2026-11-27; the latest beta when the task runs, its build named in the report: run on **4.8-rc1**, newer than the last beta, report in `docs/research/godot-4-8-evaluation.md`; checked again at the stable release), list what it brings and what it would cost to move (texture streaming, contact shadows, `Trail3D`, multi-bounce ambient occlusion, and the rest), measured on a scratch copy on the maintainer's GPU (fps, draw calls, VRAM, the visual change); a report with a recommendation; no switch without the maintainer's OK (`scripts/setup_godot.sh` pins the version) | - | Opus | not needed (Godot 4.8 adopted by M9.6) |
 | [T84](m10/T84.md) | A | Hyperion follow-up (Q75) | T22 | Opus | not started |
@@ -159,7 +159,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | T20 | F | not needed: dropped (M8-T27, not from the show) | - | - | not needed |
 | [T21](m10/T21.md) | F | EA Omega-class destroyer | T19, T62 | Fable | done |
 | [T22](m10/T22.md) | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | in progress |
-| [T23](m10/T23.md) | F | EA Nova-class dreadnought | T19, T62 | Fable | in progress |
+| [T23](m10/T23.md) | F | EA Nova-class dreadnought | T19, T62 | Fable | not needed (superseded by T167) |
 | [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
 | [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Opus | in progress |
 | [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | in progress |
@@ -188,7 +188,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | done |
 | [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | done |
 | [T102](m10/T102.md) | F | Existing fighters reviewed to the fighter recipe | T91, T97 | Opus | in progress |
-| [T103](m10/T103.md) | F | Cockpit views for every vessel | T100, T97 | Opus | in progress |
+| [T103](m10/T103.md) | F | Cockpit views for every fighter and small civilian vessel (Q253) | T100, T97 | Opus | in progress |
 | [T104](m10/T104.md) | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | done |
 | [T105](m10/T105.md) | E | Capital drums turned by the native core | T68, T16, T85 | Opus | not started |
 | [T106](m10/T106.md) | G | Livery colours converted once (Q125 follow-up): every livery colour (wing primary and secondary, number, faction marker) reaches the hull shader as `srgb_to_linear(authored)`, converted once, not twice; the crew shuttle's home table loses its compensation and looks the same | T97 | Opus | done |
@@ -273,6 +273,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a jumpgate's vortex and destroys the ships too close to it (Q224) | T35, T183 | Opus | not started |
 | [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | not started |
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | not started |
+| [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
