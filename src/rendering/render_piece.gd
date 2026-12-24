@@ -15,6 +15,10 @@ extends Node3D
 ## distance, by a copy that is never drawn (the cheap form).
 enum HullShadows { NONE, DRAWN, FAR_MESH }
 
+const NOTHING_SHADER: Shader = preload("res://assets/shaders/nothing.gdshader")
+
+## The surfaces of a hull's mesh that are its bay's shut door (the White Star's), by the start of their names.
+const DOOR_SURFACE: String = "door"
 ## The interior node's key for a piece drawn whole (a capital's bays, M10-T72).
 const WHOLE: String = ""
 
@@ -33,6 +37,8 @@ var section_shadows: bool = true
 ## What casts now; a capital's (`CapitalShadows`), never the station's, whose sections cast by `section_shadows`.
 var hull_shadows: HullShadows = HullShadows.NONE
 
+## Draws nothing: worn by the shut door's surfaces while the door is not shut.
+static var _nothing: ShaderMaterial = null
 ## The pieces with a far mesh, so the console can change how every one is used.
 static var _with_far: Array[RenderPiece] = []
 
@@ -83,6 +89,28 @@ func set_skin_variant(variant: float) -> void:
 		HullSheenMaterial.set_variant(node, variant)
 	if far_node != null:
 		HullSheenMaterial.set_variant(far_node, variant)
+
+
+## Draws the hull's own skin over its bay (the surfaces of a mesh that has its shut door in it), or leaves it out while the door's plates
+## stand in its place (`PlateDoorNode`). The far mesh keeps its door.
+func show_shut_door(shown: bool) -> void:
+	if _mesh_node == null or _mesh_node.mesh == null:
+		return
+	for i: int in _mesh_node.mesh.get_surface_count():
+		var material: Material = _mesh_node.mesh.surface_get_material(i)
+		if material == null or not material.resource_name.begins_with(DOOR_SURFACE):
+			continue
+		var left_out: bool = _mesh_node.get_surface_override_material(i) == nothing_material()
+		if left_out == shown:  # a hulk's dimmed skin keeps its own material
+			_mesh_node.set_surface_override_material(i, null if shown else nothing_material())
+
+
+## The material that draws nothing: every corner lies at one point.
+static func nothing_material() -> ShaderMaterial:
+	if _nothing == null:
+		_nothing = ShaderMaterial.new()
+		_nothing.shader = NOTHING_SHADER
+	return _nothing
 
 
 ## Has `how` of the piece's outside cast the star's shadow; its bays and halls never do. A piece with no far mesh casts as drawn.

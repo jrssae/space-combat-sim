@@ -306,6 +306,9 @@ looks at decays one mip level per 5 s down to level 3). The streamed importer al
 lossless mode, so the lettering atlases (hull digits, marks, emblems; `livery.digit_import_sidecar`, `glyphs.import_sidecar`)
 keep the plain lossless importer. `MeshAssets` loads the maps as `Texture2D`; `get_image()` still works.
 
+The plates of the White Star's bay door are not streamed either (`write_textured_mesh(streamed=False)`, the plain importer, 3.5 MB): they
+take the shut door's place in one frame, before a streamed map has its fine levels.
+
 The sky panorama stays on the plain importer (`panorama.import_sidecar`, BPTC with mipmaps, about 11 MB). Godot streams a
 texture by recreating it from a lower mip, smaller and with fewer levels; the sky shader writes no streaming feedback, so a
 streamed panorama sat at 512x256 (level 3) for a whole run, and the stars' `textureLod(nebula, uv, 3.0)` (§17.19) then read

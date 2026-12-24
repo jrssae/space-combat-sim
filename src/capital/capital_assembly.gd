@@ -132,12 +132,12 @@ static func _add_pads(ship: CapitalShip) -> void:
 		ship.add_child(complement)
 
 
-# The roll-up doors the hull carries, all shut.
+# The doors the hull carries, all shut.
 static func _add_doors(ship: CapitalShip) -> void:
 	for door: Dictionary in BayDoors.doors_of(ship._hardpoints):
 		var bay: String = BayDoors.bay_of(str(door.get("name", "")))
 		var node: BayDoorNode = BayDoorNode.create(door, BayDoors.door_light_of(ship._hardpoints, bay), BayDoors.is_steady(BayDoors.light_of(ship._hardpoints, bay)),
-				BayGlow.of(ship._hardpoints, bay))
+				BayGlow.of(ship._hardpoints, bay), ship._dir)
 		ship.bay_doors[node.bay] = node
 		ship.hull_piece.add_child(node)
 		if node.glow != null:

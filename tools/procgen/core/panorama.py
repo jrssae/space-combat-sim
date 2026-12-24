@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from .color import linear_to_srgb
-from .image import write_png
+from .image import resident_sidecar, write_png
 
 # Blobs facing the viewer at less than this cosine are skipped: their tangent-plane projection breaks down.
 _MIN_FACING = 0.05
@@ -146,16 +146,7 @@ def import_sidecar() -> str:
     The alpha is the nebula's opacity, so the importer must not bleed color into transparent texels (``fix_alpha_border`` off).
     The mipmaps still average the RGB of transparent texels with their neighbors'; that is safe because the panorama's RGB
     falls with its alpha (``sky_default.render_panorama``: both come from the gas's light), so clear sky is black."""
-    return (
-        "[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[params]\n\n"
-        "compress/mode=2\ncompress/high_quality=true\ncompress/high_quality_mode=0\ncompress/lossy_quality=0.7\ncompress/uastc_level=0\n"
-        "compress/rdo_quality_loss=0.0\ncompress/hdr_compression=1\ncompress/normal_map=2\ncompress/channel_pack=0\n"
-        "mipmaps/generate=true\nmipmaps/limit=-1\nmipmaps/preserve_alpha_test_coverage=false\nmipmaps/alpha_test_threshold=0.5\n"
-        "roughness/mode=0\nroughness/src_normal=\"\"\n"
-        "process/channel_remap/red=0\nprocess/channel_remap/green=1\nprocess/channel_remap/blue=2\nprocess/channel_remap/alpha=3\n"
-        "process/fix_alpha_border=false\nprocess/premult_alpha=false\nprocess/normal_map_invert_y=false\nprocess/hdr_as_srgb=false\n"
-        "process/hdr_clamp_exposure=false\nprocess/size_limit=0\ndetect_3d/compress_to=0\n"
-    )
+    return resident_sidecar(high_quality=True, normal_map=2, channel_pack=0)
 
 
 def write_panorama(path: Path, image: np.ndarray) -> list[Path]:

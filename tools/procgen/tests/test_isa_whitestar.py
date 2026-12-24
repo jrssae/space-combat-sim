@@ -1,13 +1,12 @@
 """``isa_whitestar`` (268 m): the Interstellar Alliance's cruiser on the capital framework, drawn with its source model's own faces (under Git LFS;
 docs/assets-capital/ships/isa_whitestar.md): its outline against the model's beside hulls that must fail it, and as built its size, sections,
-five guns locked ahead, the bay with its shutter, three dark nozzles for the game to light, the docking port, the class budget and the far mesh."""
+five guns locked ahead, the bay behind a door that is the tail's own skin, three dark nozzles for the game to light, the docking port, the class
+budget and the far mesh. The door's plates and the seam round it: ``test_isa_whitestar_door.py``."""
 
 from __future__ import annotations
 
 import json
-import tempfile
 import unittest
-from pathlib import Path
 
 import numpy as np
 
@@ -17,11 +16,11 @@ from tools.procgen.core import capital as cap
 from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
-from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
 from tools.procgen.parts import isa_whitestar_hull as hull
 from tools.procgen.parts import isa_whitestar_source as source
 from tools.procgen.tests import bay_interiors, crossing_checks
+from tools.procgen.tests.build_cache import shared_build
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
 from tools.refview import compare, hull_gates
 
@@ -40,17 +39,11 @@ def soup(tris: np.ndarray) -> Mesh:
 class WhiteStarBuildTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.dir = Path(cls._tmp.name) / star.ASSET_ID
-        star.build(BuildContext(cls.dir, seed=42, options=TEST_OPTIONS))
+        cls.dir = shared_build(star.ASSET_ID, star.build, options=TEST_OPTIONS).out_dir
         cls.manifest = manifest_io.read_manifest(cls.dir)
         cls.mesh = cls.manifest["pieces"][cap.HULL_PIECE]["mesh"]
         cls.hp = json.loads((cls.dir / "hardpoints.json").read_text(encoding="utf-8"))
         cls.weapons = {w["name"]: w for w in cls.hp["weapons"]}
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
 
     def test_size_sections_and_collision(self) -> None:
         manifest_io.validate_manifest(self.manifest)
@@ -71,7 +64,7 @@ class WhiteStarBuildTests(unittest.TestCase):
         self.assertEqual(hull_gates.doubled_seats(self.hp), [])
         self.assertEqual(hull_gates.mounts_on_marks(self.hp), [])
 
-    def test_a_bay_for_two_nials_shut_by_a_shutter_inside_its_mouth(self) -> None:
+    def test_a_bay_for_two_nials_behind_a_door_of_the_tails_own_skin(self) -> None:
         (bay,), (door,) = self.hp["bays"], self.hp["doors"]
         self.assertEqual((bay["craft"], bay["capacity"], tuple(bay["forward"])), ("minbari_nial", 2, (0.0, 0.0, 1.0)))
         bay_interiors.check(self, self.dir, self.manifest, self.hp, 1)
@@ -80,7 +73,10 @@ class WhiteStarBuildTests(unittest.TestCase):
         self.assertAlmostEqual(hull_gates.hall_depth(np.concatenate([inner, outer]), bay), HALL_DEPTH_M, delta=0.3)
         self.assertEqual(door["name"], f"{bay['name']}_door", "the hangar finds the door by its bay's name")
         self.assertEqual(tuple(door["size_m"][:2]), tuple(bay["mouth_m"]), "it shuts the whole mouth")
-        self.assertAlmostEqual(bay["exit"][2] - door["position"][2], 0.4, places=3)
+        surfaces = {s["name"]: s for s in self.mesh["surfaces"]}
+        for skin, shut in (("hull", "door"), ("lamps", "door_lamps")):
+            same = lambda s: {k: v for k, v in s.items() if k != "name"}  # noqa: E731
+            self.assertEqual(same(surfaces[shut]), same(surfaces[skin]), "the shut door is drawn from the hull's own maps, as the hull is")
 
     def test_three_nozzles_push_evenly_and_hold_no_light_of_their_own(self) -> None:
         engines = {e["name"]: e for e in self.hp["engines"]}
@@ -102,8 +98,9 @@ class WhiteStarBuildTests(unittest.TestCase):
 
     def test_the_hexagons_and_the_sheen_are_the_skins_alone(self) -> None:
         surfaces = {s["name"]: s for s in self.mesh["surfaces"]}
-        self.assertNotIn("sheen", surfaces[star.BARE_METAL])
-        self.assertNotIn("world_detail", surfaces[star.BARE_METAL])
+        for name in star.BARE_METAL:
+            self.assertNotIn("sheen", surfaces[name])
+            self.assertNotIn("world_detail", surfaces[name])
         self.assertTrue(any("sheen" in s and "world_detail" in s for s in surfaces.values()))
 
     def test_the_files_the_game_draws_do_not_flicker(self) -> None:
@@ -119,8 +116,7 @@ class WhiteStarLayoutTests(unittest.TestCase):
     def test_the_outline_is_the_source_models_and_a_wrong_hull_fails(self) -> None:
         model = source.model().tris
         own = {name: r.faces[..., :3] for name, r in hull.regions().items()}
-        door = np.concatenate([p.soup[..., :3] for p in hull.tail().plates])  # shut, it is the tail's own skin
-        score = lambda *without: compare.compare_shapes(model, np.concatenate([door, *(f for n, f in own.items() if not n.startswith(without))]) if without else np.concatenate([door, *own.values()]), star.LENGTH_M)  # noqa: E731
+        score = lambda *without: compare.compare_shapes(model, np.concatenate([f for n, f in own.items() if not without or not n.startswith(without)]), star.LENGTH_M)  # noqa: E731
         whole = score()
         for view, s in whole.views.items():
             self.assertGreaterEqual(s.iou, MIN_IOU, view)

@@ -23,11 +23,12 @@ from .centauri_primus_hull import _hull, mesh_of
 
 # Each module's section.
 SECTION = {"bow": "bow", "jaw": "bow", "mouth": "bow", "canopy": "bridge", "spine": "core", "belly": "reactor", "tail": "bay", "hall": "bay", "wing_upper": "wing", "wing_lower": "wing", "pod": "pod",
-           "fin": "fin", "gun_neutron": "bow", "gun_fusion": "pod", "drive": "reactor", "works": "bay"}  # fmt: skip
+           "fin": "fin", "gun_neutron": "bow", "gun_fusion": "pod", "drive": "reactor", "works": "bay", "door": "bay", "door_works": "bay", "door_inside": "bay"}  # fmt: skip
 SIDED = ("wing_upper", "wing_lower", "pod", "fin", "gun_neutron", "gun_fusion")
 SIDED_SECTIONS = ("wing", "pod", "fin")
-MACHINES = ("mouth", "drive", "works", "gun_neutron", "gun_fusion")
-UNPAINTED = ("hall", "plain")  # the parts that take no coat of paint
+MACHINES = ("mouth", "drive", "works", "door_works", "gun_neutron", "gun_fusion")
+UNPAINTED = ("hall", "plain", "door_inside")  # the parts that take no coat of paint
+PAINTED_AS = {"door": "tail"}  # the shut door wears the very coats of the skin round it
 BLACK_CASING = 714  # the long plain box in the mouth: its flat end would catch the sun just behind the lip
 PLAIN = ("wing_light", "nozzle_throat", "window", "lens", "bore")  # and what is taken out of the others for that: lights and black wells
 WING_X, POD_X, BOW_Z, CORE_Z = 18.0, 50.0, 72.0, 134.0
@@ -361,8 +362,10 @@ def regions() -> dict[str, Region]:
             add(_key(part, 1.0), soup, role)
             add(_key(part, -1.0), twin, role)
     add("drive", collar(), "hull_dark")
-    add("tail", cut.lining, "lining")
     add("canopy", bay.skirt(source.soups()[7]), "skirt")
+    add("door", cut.shut, "door_skin")
+    add("door_works", cut.shut_works, "door_works")
+    add("door_inside", bay.door_inside(), "door_inside")
     for role, soup in bay.hall():
         add("hall", soup, role)
     out = {}
@@ -380,8 +383,7 @@ def regions() -> dict[str, Region]:
 
 # --- hardpoints -----------------------------------------------------------------------------------------------------------------------
 CRAFT = "minbari_nial"
-SHUTTER_Z, SHUTTER_THICK_M, SLATS = bay.MOUTH_Z - 0.4, 0.2, 11  # the shutter stands just inside the bay's mouth, its corners in the cabin's walls
-SHUTTER_COLOR = [0.27, 0.23, 0.38]  # the deep paint of the tail round it (sRGB)
+DOOR_S = 4.0  # how long the door's plates take to slide open or shut
 
 
 def points(key: str) -> list[cp.Hardpoint]:
@@ -396,8 +398,8 @@ def points(key: str) -> list[cp.Hardpoint]:
         w, h = 2.0 * bay.HALL_X, bay.ROOF_Y - bay.FLOOR_Y
         params = {"exit": (0.0, 0.5 * (bay.ROOF_Y + bay.FLOOR_Y) - h / 6.0, bay.MOUTH_Z), "mouth_m": [w, h], "depth_m": bay.MOUTH_Z - bay.BACK_Z, "craft": CRAFT, "capacity": 2}
         out.append(cp.Hardpoint("bay", cp.BAY, (0.0, 0.5 * (bay.ROOF_Y + bay.FLOOR_Y) - h / 6.0, 0.5 * (bay.MOUTH_Z + bay.BACK_Z)), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), params))
-        shutter = {"size_m": [w, h, SHUTTER_THICK_M], "slats": SLATS, "colour": SHUTTER_COLOR}
-        out.append(cp.Hardpoint("bay_door", cp.DOOR, (0.0, 0.5 * (bay.ROOF_Y + bay.FLOOR_Y), SHUTTER_Z), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), shutter))
+        plates = {"size_m": [w, h, bay.THICK_M], "roll_s": DOOR_S}
+        out.append(cp.Hardpoint("bay_door", cp.DOOR, (0.0, 0.5 * (bay.ROOF_Y + bay.FLOOR_Y), bay.MOUTH_Z), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), plates))
         out.append(cp.Hardpoint("bay_light", cp.LIGHT, (0.0, 5.5, 160.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0), {"role": "bay", "colour": [0.62, 0.35, 1.0], "range_m": 26.0}))
     return out
 
@@ -489,4 +491,4 @@ def modules(s: Style, extra: Callable[[str], Sequence[cp.Hardpoint]] = lambda _k
     return out
 
 
-__all__ = ["CRAFT", "ENGINES", "MACHINES", "UNPAINTED", "Region", "hulls_of", "lamp_rows", "modules", "opening_strip", "points", "regions", "side_lamps", "tail"]
+__all__ = ["CRAFT", "DOOR_S", "ENGINES", "MACHINES", "PAINTED_AS", "UNPAINTED", "Region", "hulls_of", "lamp_rows", "modules", "opening_strip", "points", "regions", "side_lamps", "tail"]

@@ -43,6 +43,15 @@ class StreamedSidecarTests(unittest.TestCase):
     OPTIONS = {"compress/high_quality", "compress/hdr_compression", "compress/normal_map", "compress/channel_pack",
                "roughness/mode", "roughness/src_normal", "streaming/min_lod_override", "streaming/max_lod_override"}
 
+    def test_a_map_that_is_not_streamed_is_whole_and_packed_alike(self) -> None:
+        for kind in ("albedo", "normal", "orm", "emissive"):
+            streamed, whole = (textured_mesh.import_sidecar(kind, True, s).splitlines() for s in (True, False))
+            self.assertIn('importer="texture"', whole)
+            self.assertIn("compress/mode=2", whole, "VRAM compressed")
+            self.assertIn("mipmaps/generate=true", whole)
+            for option in ("compress/high_quality", "compress/normal_map", "compress/channel_pack"):
+                self.assertEqual(*([line for line in lines if line.startswith(option + "=")] for lines in (streamed, whole)))
+
     def test_every_map_kind_writes_every_streamed_option(self) -> None:
         for kind in ("albedo", "emissive", "normal", "orm", "band"):
             for high_quality in (False, True):
@@ -185,6 +194,22 @@ class WriterTests(unittest.TestCase):
             self.assertEqual(by_name["lamps"]["emissive_strength"], by_name["hull"]["emissive_strength"], "at the hull's strength")
             _, plain = write_textured_mesh(out, "plain", [parts[0], parts[2]], EARTHFORCE, atlas_px=256, texel_m=0.02, seed=3, occlusion=False)
             self.assertEqual([s["name"] for s in plain["surfaces"]], ["hull", "glass"])
+
+    def test_a_shut_door_goes_to_a_surface_of_its_own_whose_points_stay_as_written(self) -> None:
+        """Skin over a bay's mouth, so the game can leave it out; packed as it is imported, it would come away from the hull beside it."""
+        door = g.box((0.5, 0.5, 0.1), dataclasses.replace(GREY, name="door", door=True), center=(0.0, 0.0, 1.55))
+        parts = [TexturedPart(g.box((2.0, 1.0, 3.0), GREY), (0, 0, 0), name="hull"), TexturedPart(door, (1, 1, 1), name="door")]
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            files, section = write_textured_mesh(out, "thing", parts, EARTHFORCE, atlas_px=256, texel_m=0.02, seed=3, occlusion=False)
+            by_name = {p.material: p for p in read_glb(out / "thing.glb").primitives}
+            self.assertEqual(len(by_name["door"].indices) // 3, door.face_count)
+            self.assertIn("door", {s["name"] for s in section["surfaces"]})
+            sidecar = out / "thing.glb.import"
+            self.assertIn(sidecar, files)
+            self.assertIn("meshes/force_disable_compression=true", sidecar.read_text(encoding="utf-8"))
+            files, _ = write_textured_mesh(out, "plain", parts[:1], EARTHFORCE, atlas_px=256, texel_m=0.02, seed=3, occlusion=False)
+            self.assertFalse((out / "plain.glb.import").exists(), "every other hull is imported as before")
 
     def test_fine_lines_are_flagged_in_the_vertex_color(self) -> None:
         """Faces in a paint the style names as fine lines have an alpha of 0 in COLOR_0, in the whole mesh and across a cut into sections;

@@ -133,4 +133,20 @@ def streamed_sidecar(high_quality: bool, normal_map: int, channel_pack: int) -> 
     )
 
 
-__all__ = ["png_bytes", "read_png", "streamed_sidecar", "write_png"]
+def resident_sidecar(high_quality: bool, normal_map: int, channel_pack: int) -> str:
+    """Godot's ``.import`` for a texture that is whole on the card from the moment it loads: the plain texture importer, VRAM compressed with
+    mipmaps like a streamed one. It costs its full size all the time, so it is for a map that must be sharp the first time it is seen. The
+    choices are ``streamed_sidecar``'s."""
+    return (
+        "[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[params]\n\n"
+        f"compress/mode=2\ncompress/high_quality={'true' if high_quality else 'false'}\ncompress/high_quality_mode=0\ncompress/lossy_quality=0.7\ncompress/uastc_level=0\n"
+        f"compress/rdo_quality_loss=0.0\ncompress/hdr_compression=1\ncompress/normal_map={normal_map}\ncompress/channel_pack={channel_pack}\n"
+        "mipmaps/generate=true\nmipmaps/limit=-1\nmipmaps/preserve_alpha_test_coverage=false\nmipmaps/alpha_test_threshold=0.5\n"
+        "roughness/mode=0\nroughness/src_normal=\"\"\n"
+        "process/channel_remap/red=0\nprocess/channel_remap/green=1\nprocess/channel_remap/blue=2\nprocess/channel_remap/alpha=3\n"
+        "process/fix_alpha_border=false\nprocess/premult_alpha=false\nprocess/normal_map_invert_y=false\nprocess/hdr_as_srgb=false\n"
+        "process/hdr_clamp_exposure=false\nprocess/size_limit=0\ndetect_3d/compress_to=0\n"
+    )
+
+
+__all__ = ["png_bytes", "read_png", "resident_sidecar", "streamed_sidecar", "write_png"]

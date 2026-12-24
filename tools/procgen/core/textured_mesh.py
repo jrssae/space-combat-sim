@@ -21,7 +21,7 @@ from ..styles import Style
 from .geometry import Material, Mesh
 from .glb import GlbJoint, GlbPrimitive, fine_colors, write_glb
 from .color import linear_to_srgb, srgb_to_linear
-from .image import streamed_sidecar, write_png
+from .image import resident_sidecar, streamed_sidecar, write_png
 from .chunks import ChunkCut, chunk_mesh_name
 from .sections import SectionCut, write_sections
 from .livery import STARFURY, Scheme, digit_atlas, digit_import_sidecar, livery_section
@@ -43,6 +43,7 @@ DIGITS_KEY = "digits"
 OPAQUE_SURFACE = "hull"
 GLASS_SURFACE = "glass"
 LAMP_SURFACE = "lamps"  # the running lamps painted on the hull (M10-T97), present only on a hull that has some
+DOOR_SURFACE = "door"  # the skin over a bay that is part of its shut door, present only on a hull that has some (its bare metal: ``door_lamps``)
 PHASE_STEPS = 97
 
 
@@ -147,7 +148,7 @@ def atlas_of(parts: Sequence[TexturedPart], atlas_px: int = DEFAULT_ATLAS_PX, te
 def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool = False, face_mask: np.ndarray | None = None,
                 offset: Sequence[float] = (0.0, 0.0, 0.0), suffix: str = "", skinned: bool = False,
                 fine: np.ndarray | None = None) -> list[GlbPrimitive]:
-    """The opaque and glass primitives, then the lamps' when any kept face is a running lamp (M10-T97): a glb vertex per (mesh
+    """The opaque and glass primitives, then the lamps' when any kept face is a running lamp (M10-T97) and a shut door's when it has one: a glb vertex per (mesh
     vertex, UV), normals the parts' smooth vertex normals; with ``zones`` each vertex's livery zone in COLOR_0's red (zone / 255).
     ``face_mask`` keeps only some faces (a chunk's) and ``offset`` is subtracted from the positions; ``suffix`` follows the surfaces'
     names (a tier of a big piece, M7-T24); ``skinned`` gives each vertex its part's joint. ``fine`` is each vertex's color where
@@ -161,11 +162,13 @@ def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool 
     transmittance = np.array([m.transmittance for m in mesh.materials], dtype=float)[mesh.face_material]
     glass_face = transmittance > 0.0
     lamp_face = np.array([m.lamp for m in mesh.materials], dtype=bool)[mesh.face_material] & ~glass_face
+    door_face = np.array([m.door for m in mesh.materials], dtype=bool)[mesh.face_material] & ~glass_face
     keep = np.ones(mesh.face_count, dtype=bool) if face_mask is None else face_mask
-    # The lamps get a surface of their own so the game can put them out with the running lights; the opaque hull keeps the rest.
-    kinds = [(OPAQUE_SURFACE, ~glass_face & ~lamp_face, False), (GLASS_SURFACE, glass_face, True)]
-    if (lamp_face & keep).any():
-        kinds.append((LAMP_SURFACE, lamp_face, False))
+    # The lamps get a surface of their own so the game can put them out with the running lights, and a shut door so it can be left out
+    # while the door stands open; the opaque hull keeps the rest.
+    kinds = [(OPAQUE_SURFACE, ~glass_face & ~lamp_face & ~door_face, False), (GLASS_SURFACE, glass_face, True)]
+    extra = ((LAMP_SURFACE, lamp_face & ~door_face), (DOOR_SURFACE, door_face & ~lamp_face), (f"{DOOR_SURFACE}_{LAMP_SURFACE}", door_face & lamp_face))
+    kinds += [(name, faces, False) for name, faces in extra if (faces & keep).any()]
     out = []
     for name, chosen, glass in kinds:
         faces = np.flatnonzero(chosen & keep)
@@ -221,13 +224,13 @@ def shrink_map(image: np.ndarray, factor: int, key: str) -> np.ndarray:
     return np.clip(np.rint(blocks * 255.0), 0, 255).astype(np.uint8).reshape(h, w, *image.shape[2:])
 
 
-def import_sidecar(kind: str, high_quality: bool = False) -> str:
+def import_sidecar(kind: str, high_quality: bool = False, streamed: bool = True) -> str:
     """Godot's ``.import`` for one map: a streamed texture, so the card holds only the mip levels the view needs. The streamed
     importer always VRAM compresses with mipmaps; the normal map is flagged, the linear maps packed as data. ``high_quality``
-    asks for the better (twice the size) compression, without the colour noise of the usual one."""
+    asks for the better (twice the size) compression, without the colour noise of the usual one. A map that is not ``streamed`` stays on the card whole."""
     normal_map = {"albedo": 2, "emissive": 2, "normal": 1, "orm": 2, "band": 2}[kind]
     channel_pack = {"albedo": 0, "emissive": 0, "normal": 1, "orm": 1, "band": 1}[kind]  # the band's one channel: BC4, 8 bits
-    return streamed_sidecar(high_quality, normal_map, channel_pack)
+    return (streamed_sidecar if streamed else resident_sidecar)(high_quality, normal_map, channel_pack)
 
 
 # Godot's post-import script that makes a hull's levels of detail by shape alone (``tools/import/seamless_lods.gd``).
@@ -241,6 +244,22 @@ def seamless_lods_sidecar() -> str:
     assets/generated`` under the write lock), then import: a rebuild replaces Godot's ``.import`` file and forces a reimport; an
     import alone keeps the old levels."""
     return f"[remap]\n\nimporter=\"scene\"\n\n[params]\n\nimport_script/path=\"{SEAMLESS_LODS_SCRIPT}\"\n"
+
+
+def exact_points_sidecar() -> str:
+    """Godot's ``.import`` for a hull glb with a shut door in it. As it comes, Godot packs each surface's points into that surface's own box, so
+    two surfaces that share an edge end up to 4 mm apart on a capital, and light shows through the cut as a row of dots. This keeps the points
+    as they are written."""
+    return "[remap]\n\nimporter=\"scene\"\n\n[params]\n\nmeshes/force_disable_compression=true\n"
+
+
+def _write_hull(path: Path, primitives: Sequence[GlbPrimitive], name: str, joints: Sequence[GlbJoint] = ()) -> list[Path]:
+    """The glb, and its import settings when it has a shut door in it."""
+    paths = [write_glb(path, primitives, name, joints)]
+    if any(p.material.startswith(DOOR_SURFACE) and len(p.indices) for p in primitives):
+        paths.append(Path(f"{path}.import"))
+        paths[-1].write_text(exact_points_sidecar(), encoding="utf-8", newline="\n")
+    return paths
 
 
 def manifest_section(asset_id: str, parts: Sequence[TexturedPart], packed: PackedParts, primitives: Sequence[GlbPrimitive],
@@ -300,7 +319,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         surface_suffix: str = "", detail_shrink: Mapping[str, int] | None = None,
                         high_quality_keys: Sequence[str] = (), joints: Sequence[GlbJoint] = (),
                         livery_scheme: Scheme = STARFURY, whole_interior: bool = False, standard: StandardPaint | None = None,
-                        open_volume: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[list[Path], dict[str, Any]]:
+                        open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
+                        streamed: bool = True) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
     ``paintable`` material names the hull takes wing liveries (M4-T30b): the vertices carry their parts' zones, the albedo's alpha
     says where paint may go, and the digit atlas and the ``livery`` section (``livery_scheme``'s table) are written too. With ``fine_mesh`` the parts are a
@@ -318,7 +338,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     big piece (M7-T24, each its own atlas) draw with their own materials; ``detail_shrink`` writes a detail set's maps that many
     times smaller (a lighter set; above 1 the set names a glow map of its own, shrunk too); ``high_quality_keys`` are the maps imported with the better compression. With ``joints`` (M7-T33)
     the hull's glb is skinned, each part following its ``joint``, so the game can move parts without another draw call; chunks and
-    sections stay unskinned. ``standard`` is the paint of a standard piece some of the parts are copies of."""
+    sections stay unskinned. ``standard`` is the paint of a standard piece some of the parts are copies of. Without
+    ``streamed`` the maps are on the card whole from the start, for a mesh that must be sharp in the first frame it shows."""
     out_dir = Path(out_dir)
     if standard is not None and (standard.atlas_px != atlas_px or occlusion or normal_scale != 1 or paintable or style.extra.get("crease_band_m")):
         raise ValueError(f"{asset_id}: a standard piece's paint fits a plain hull's maps on an atlas of its own size only")
@@ -354,7 +375,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         raise ValueError(f"{asset_id}: a hull with livery zones cannot have fine lines")
     primitives = _primitives(parts, packed, zones=bool(paintable), suffix=surface_suffix, skinned=bool(joints), fine=fine,
                              face_mask=None if whole_inside is None else ~whole_inside)
-    paths = [write_glb(out_dir / f"{asset_id}.glb", primitives, asset_id, joints)]
+    paths = _write_hull(out_dir / f"{asset_id}.glb", primitives, asset_id, joints)
     if whole_inside is not None:
         inner = _primitives(parts, packed, zones=bool(paintable), face_mask=whole_inside, suffix=surface_suffix, skinned=bool(joints), fine=fine)[0]
         paths.append(write_glb(out_dir / interior_mesh_name(asset_id), [inner], f"{asset_id}_interior", joints))
@@ -368,12 +389,12 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         if not mask.any():
             raise ValueError(f"chunk {cut.name!r} has no faces")
         piece = _primitives(parts, packed, zones=bool(paintable), face_mask=mask, offset=cut.offset, suffix=surface_suffix, fine=fine)
-        paths.append(write_glb(out_dir / chunk_mesh_name(asset_id, cut.name), list(piece), f"{asset_id}_chunk_{cut.name}"))
+        paths += _write_hull(out_dir / chunk_mesh_name(asset_id, cut.name), list(piece), f"{asset_id}_chunk_{cut.name}")
     for key in MAP_KEYS:
         png = out_dir / f"{asset_id}_{key}.png"
         paths.append(write_png(png, maps[key]))
         sidecar = Path(str(png) + ".import")
-        sidecar.write_text(import_sidecar(key, key in high_quality_keys), encoding="utf-8", newline="\n")
+        sidecar.write_text(import_sidecar(key, key in high_quality_keys, streamed), encoding="utf-8", newline="\n")
         paths.append(sidecar)
     section = manifest_section(asset_id, parts, packed, primitives, maps, atlas, standard)
     if "band" in maps:  # the crease band's field (M10-T68's v5.1): the hull shader cuts the band from it, so its opaque surface names it
@@ -413,7 +434,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         for key, file in files.items():
             paths.append(write_png(out_dir / file, shrink_map(lesser[key], shrink, key)))
             sidecar = out_dir / (file + ".import")
-            sidecar.write_text(import_sidecar(key, key in high_quality_keys), encoding="utf-8", newline="\n")
+            sidecar.write_text(import_sidecar(key, key in high_quality_keys, streamed), encoding="utf-8", newline="\n")
             paths.append(sidecar)
         for surface in section["surfaces"]:
             surface.setdefault("detail", {})[name] = dict(files)
@@ -428,5 +449,5 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     return paths, section
 
 
-__all__ = ["DEFAULT_ATLAS_PX", "DEFAULT_TEXEL_M", "ChunkCut", "PackedParts", "SectionCut", "TexturedPart", "atlas_of", "band_edges", "import_sidecar", "interior_mesh_name",
+__all__ = ["DEFAULT_ATLAS_PX", "DEFAULT_TEXEL_M", "DOOR_SURFACE", "LAMP_SURFACE", "ChunkCut", "PackedParts", "SectionCut", "TexturedPart", "atlas_of", "band_edges", "exact_points_sidecar", "import_sidecar", "interior_mesh_name",
            "pack_parts", "seamless_lods_sidecar", "write_textured_mesh"]

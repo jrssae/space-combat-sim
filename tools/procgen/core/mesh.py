@@ -23,7 +23,8 @@ class Material:
     (0 = opaque hull, 0.7 = tinted glass); the textured mesh draws it as glass.
     ``paneled`` surfaces get the style's panel lines; ``smooth`` ones (gun barrels) take no weathering at all. ``metallic``, ``roughness`` (``None``: a default from the
     metalness) and the emissive colour and strength reach the textured mesh's maps. A ``lamp`` is a running lamp painted on
-    the hull: the textured mesh draws it on a surface of its own, so the game's running-lights switch can put it out.
+    the hull: the textured mesh draws it on a surface of its own, so the game's running-lights switch can put it out. A ``door`` is
+    skin over a bay's mouth, drawn on a surface of its own too, so the game can leave it out while the door stands open.
     """
 
     name: str
@@ -36,6 +37,7 @@ class Material:
     emissive_strength: float = 0.0
     smooth: bool = False
     lamp: bool = False
+    door: bool = False
 
     def __post_init__(self) -> None:
         if not self.name:

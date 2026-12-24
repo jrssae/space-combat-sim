@@ -1,8 +1,8 @@
 extends GutTest
 ## The White Star (268 m) in the real main scene, on its generated asset: it spawns from its catalog entry with five guns locked ahead and its
 ## nozzles' idle glow; no capital pulls ahead as hard, and it brakes with its bow held; it turns its bow to a warship and fires every gun
-## at it; its two Nials leave through the shutter at its stern and come home; the crew shuttle docks at its belly; it leaves by its own jump
-## point and dies by its plan.
+## at it; its two Nials leave through the door in its stern, which nobody sees while it is shut, and come home; the crew shuttle docks at
+## its belly; it leaves by its own jump point and dies by its plan.
 
 const STAR: StringName = &"isa_whitestar"
 const ISA: StringName = &"isa"
@@ -185,7 +185,7 @@ func test_it_turns_its_bow_to_a_warship_and_lands_all_five_guns_on_it() -> void:
 	assert_gt((-cap.global_basis.z).dot(cap.global_position.direction_to(enemy.global_position)), 0.99, "its bow is on it")
 
 
-func test_its_two_nials_leave_through_the_shutter_and_come_home() -> void:
+func test_its_two_nials_leave_through_the_door_and_come_home() -> void:
 	var cap: CapitalShip = _spawn(STAR, ISA, 3000.0)
 	if cap == null:
 		return

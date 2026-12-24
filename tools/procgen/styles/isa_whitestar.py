@@ -65,9 +65,9 @@ class Scales(HexGrid):
         return SeamLayout.of([])
 
 
-def _paint(role: str, srgb: int, rough: float = ROUGHNESS, metal: float = METALLIC, bare: bool = False) -> Material:
-    """A painted surface; ``bare`` metal is drawn apart from the skin, which alone has the hexagons and the sheen."""
-    return Material(f"{PREFIX}_{role}", _lin(srgb), paneled=True, metallic=metal, roughness=rough, lamp=bare)
+def _paint(role: str, srgb: int, rough: float = ROUGHNESS, metal: float = METALLIC, bare: bool = False, door: bool = False) -> Material:
+    """A painted surface; ``bare`` metal is drawn apart from the skin, which alone has the hexagons and the sheen, and so is the shut ``door``."""
+    return Material(f"{PREFIX}_{role}", _lin(srgb), paneled=True, metallic=metal, roughness=rough, lamp=bare, door=door)
 
 
 def _light(role: str, srgb: int, strength: float, lamp: bool = False) -> Material:
@@ -94,6 +94,8 @@ def white_star() -> CapitalStyle:
         "hazard": _paint("hazard", PALE), "hazard_dark": mech("hazard_dark", 0x181C27), "barrel": _paint("barrel", GUN, 0.36, 0.5, bare=True), "nozzle": mech("nozzle", 0x24262B), "rcs": mech("rcs", MECH),
         "canopy_glass": Material(f"{PREFIX}_canopy", (0.006, 0.007, 0.012), metallic=0.4, roughness=0.12), "canopy_frame": _paint("canopy_frame", PALE), **black,
         "lens": Material(f"{PREFIX}_lens", _lin(0x0C1016), metallic=0.5, roughness=0.14), "lining": _paint("lining", 0x2A2540, 0.7, 0.2), "skirt": _paint("skirt", 0x1D1A2C, 0.8, 0.1), "door_edge": _paint("door_edge", PAINTS["deep"], 0.6, 0.3),
+        # The shut door: the skin's own paint and the machinery's own metal, on surfaces the game can leave out.
+        "door_skin": _paint("door_skin", PALE, door=True), "door_works": _paint("door_works", MECH, 0.36, 0.82, bare=True, door=True), "door_inside": _paint("door_inside", 0x1D1A2C, 0.8, 0.1, door=True),
         "wing_light": _light("wing_light", WING_LIGHT, WING_STRENGTH), "window": _light("window", WINDOW_LIGHT, WINDOW_STRENGTH),
         # The strip round the bay's mouth is a surface of its own, so the game can light it only while the door is open.
         "rim_light": _light("rim_light", WING_LIGHT, WING_STRENGTH, lamp=True),

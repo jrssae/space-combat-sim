@@ -1,6 +1,7 @@
 """The White Star's bay, at the stern between the two central rear fins: the cut in the tail, the door that closes it and the hall behind.
 
-Shut, the tail looks as its model does: the door is the tail's own skin aft of the bay's mouth, cut out of it, so no edge of it shows.
+Shut, the tail is the model's own: the skin over the mouth is one piece (``Cut.shut``), joined to the hull at the very same points, and the
+hull's own mesh draws it. The plates are that skin cut up, a model of their own that takes its place while the door is not shut.
 It opens to port: its plates drop just under the skin and follow one another, edge to edge, round the flank into the hull, where they part
 into a stack; the bar behind the tail draws into its port stub, and the wall behind the cabin folds against the cabin's
 port side and drops into the flank after them. Two Nials stand in the hall one behind the other.
@@ -186,11 +187,17 @@ def _thick(soup: np.ndarray, deep: float = THICK_M) -> np.ndarray:
 
 # --- the tail and its door --------------------------------------------------------------------------------------------------------------
 class Cut(NamedTuple):
-    """The tail after the cut: each shell's faces left, the faces that line the cut, and the door's plates."""
+    """The tail after the cut: each shell's faces left, the door's plates, the shut door as the hull draws it (the skin and the machinery
+    over the mouth in one piece), and what is there for the open mouth alone: the faces that line the cut and the lip the skin reaches
+    under the moving plates with. Both are drawn with the plates, never with the shut door: they end at the skin or, where the tail
+    curves, come up through it, and would trace its outline in dots of light."""
 
     shells: dict[int, np.ndarray]
     lining: np.ndarray
     plates: tuple[Plate, ...]
+    shut: np.ndarray
+    shut_works: np.ndarray
+    lip: np.ndarray
 
 
 def _slot(soup: np.ndarray) -> np.ndarray:
@@ -253,7 +260,7 @@ def _upstand(soup: np.ndarray, at: float) -> np.ndarray:
 def cut(shells: dict[int, np.ndarray], loose: dict[int, np.ndarray]) -> Cut:
     """Opens the tail: ``shells`` are the skin's shells as soups, ``loose`` the machinery's, some of which goes with the cabin's wall."""
     left = {**shells, **loose}
-    top, bottom, bar = [], [], []
+    top, bottom, bar, shut, lips = [], [], [], [], []
     lining: list[np.ndarray] = []
     before, after = split(left[5], 2, BACK_Z - 0.3)
     left[5] = np.concatenate([before, after[~_slot(after)]])
@@ -268,18 +275,19 @@ def cut(shells: dict[int, np.ndarray], loose: dict[int, np.ndarray]) -> Cut:
     sill = np.concatenate([[ends[0]], sill[np.abs(sill[:, 0]) < HALF_X - 0.01], [ends[1]]])
     for shell in (5, 15, *BAR):
         ahead, aft = split(left[shell], 2, MOUTH_Z)
-        # Every cut is made through all of it at once, so that both sides of each have the same points along it.
-        aft = np.concatenate(split(aft, 2, LIP_Z))
         port, rest = split(aft, 0, -HALF_X)
         middle, starboard = split(rest, 0, HALF_X)
+        shut.append(middle)
+        # Every cut between plates is made through all of it at once, so that both sides of each have the same points along it.
+        middle = np.concatenate(split(middle, 2, LIP_Z))
         for at in () if shell in BAR else SEAMS_X:
             middle = np.concatenate(split(middle, 0, at))
         keep = np.concatenate([port, starboard])
-        lips = [_seam_lip(port, 0, -HALF_X, 1.0, PORT_LIP_M), _seam_lip(starboard, 0, HALF_X, -1.0)]
+        lips += [_seam_lip(port, 0, -HALF_X, 1.0, PORT_LIP_M), _seam_lip(starboard, 0, HALF_X, -1.0)]
         if shell != 15:
             front = _seam_lip(ahead, 2, MOUTH_Z, 1.0, back_m=0.5)  # from astern the eye looks far in under this edge
             lips.append(front[(np.abs(front[..., 0]) < HALF_X + 0.1).all(axis=1) & (front[..., 1].mean(axis=1) < 0.0)])
-        left[shell] = np.concatenate([ahead, keep, *lips])
+        left[shell] = np.concatenate([ahead, keep])
         lining += [capped(part, 0, at, turn, 0.06 if shell in BAR else 0.0) for part, at, turn in ((port, -HALF_X, 1.0), (starboard, HALF_X, -1.0)) if shell != 15 and len(part)]
         if shell in BAR:
             bar.append(middle)
@@ -290,7 +298,7 @@ def cut(shells: dict[int, np.ndarray], loose: dict[int, np.ndarray]) -> Cut:
             top.append(middle[up])
             bottom.append(middle[~up])
     # The cabin's rear wall, and what is set in it.
-    wall, tail_lamps = [], []
+    wall, panes, tail_lamps = [], [], []
     for shell in (16, *loose):
         ahead, aft = split(left[shell], 2, 176.6) if shell == 16 else (left[shell][:0], left[shell])
         if shell != 16:
@@ -301,7 +309,7 @@ def cut(shells: dict[int, np.ndarray], loose: dict[int, np.ndarray]) -> Cut:
                 continue
             if not (len(c) and c[:, 2].min() > 174.0 and np.abs(c[:, 0]).max() < WALL_X and c[:, 1].min() > 4.0 and c[:, 1].max() < WALL_TOP + 0.3):
                 continue
-            wall.append(aft)
+            panes.append(aft)
             left[shell] = aft[:0]
             continue
         port, rest = split(aft, 0, -WALL_X)
@@ -309,6 +317,7 @@ def cut(shells: dict[int, np.ndarray], loose: dict[int, np.ndarray]) -> Cut:
         lower, upper = split(middle, 1, WALL_TOP)
         flat_back = (lower[..., 5].mean(axis=1) > 0.2) | (lower[..., 2].mean(axis=1) > 177.2)
         wall.append(lower[flat_back])
+        shut.append(lower[flat_back])
         left[shell] = np.concatenate([ahead, port, starboard, upper, lower[~flat_back]])
         rim = _rims(lower[flat_back])[..., :3]
         edge = rim[(np.abs(np.abs(rim[..., 0]) - WALL_X) < 1e-3).all(axis=1) | (np.abs(rim[..., 1] - WALL_TOP) < 1e-3).all(axis=1)]
@@ -352,13 +361,17 @@ def cut(shells: dict[int, np.ndarray], loose: dict[int, np.ndarray]) -> Cut:
     skin = split(np.concatenate(wall), 1, WALL_FOOT)[1]  # its foot stands under the deck
     skin[..., 2] = np.maximum(skin[..., 2], WALL_Z - np.tan(np.radians(WALL_LEAN_DEG)) * (skin[..., 1] - WALL_Y) - WALL_DEEP_M)
     skin = skin[flat(skin[..., :3])[:, 0, 5] > -0.3]  # the inner sheet of the model's wall would stand before the window
+    frames = np.concatenate(panes)
+    frames[..., 2] = np.maximum(frames[..., 2], WALL_Z - np.tan(np.radians(WALL_LEAN_DEG)) * (frames[..., 1] - WALL_Y) - WALL_DEEP_M + 0.02)
     edges = np.linspace(-WALL_X, WALL_X, WALL_PLATES + 1)
     wide = edges[1] - edges[0]
     for k in range(WALL_PLATES):
         soup = between(skin, 0, edges[k], edges[k + 1])
         x = 0.5 * (edges[k] + edges[k + 1])
-        plates.append(Plate(f"wall_{k + 1}", _thick(soup, 0.06), (x, WALL_Y, WALL_Z), _fold(x, k, wide), len(soup)))
-    return Cut(left, _whole(np.concatenate([p for p in lining if len(p)])), tuple(plates))
+        frame = _whole(between(frames, 0, edges[k], edges[k + 1]))
+        plates.append(Plate(f"wall_{k + 1}", np.concatenate([_thick(soup, 0.06), frame]), (x, WALL_Y, WALL_Z), _fold(x, k, wide), len(soup), len(frame)))
+    return Cut(left, _whole(np.concatenate([p for p in lining if len(p)])), tuple(plates), np.concatenate(shut), np.concatenate([*panes, *tail_lamps]),
+               np.concatenate(lips))
 
 
 def _fold(x: float, k: int, wide: float) -> tuple:
@@ -401,6 +414,12 @@ def bulkhead(sill: np.ndarray) -> np.ndarray:
     return turned_to(np.concatenate([np.stack([ring, outer, o], axis=1), np.stack([ring, o, r], axis=1), under]), 2, 1.0)
 
 
+def door_inside() -> np.ndarray:
+    """What the hall sees of the shut door: a plain dark wall across the mouth. The skin over it is drawn from outside alone."""
+    ring = _ring(MOUTH_Z + 0.02)
+    return turned_to(np.array(_filled(ring, 2)), 2, -1.0)
+
+
 def rim_lamp() -> np.ndarray:
     """The strip of light round the mouth, just inside its edge; it goes with the door, so the game lights it as the door opens."""
     # It stands a little into the mouth: farther out the corners of the cabin's walls would cut across it.
@@ -425,7 +444,7 @@ def _both(soup: np.ndarray) -> np.ndarray:
     return np.concatenate([soup, twin])
 
 
-def _disk(x: float, y: float, z: float, rings: Sequence[tuple[float, float]], sides: int = 10) -> np.ndarray:
+def _disk(x: float, y: float, z: float, rings: Sequence[tuple[float, float]], sides: int = 8) -> np.ndarray:
     """A turned stand on the floor: (radius, height) from its foot up."""
     turn = 2.0 * np.pi * np.arange(sides) / sides
     p = np.array([[(x + r * np.cos(a), y + h, z + r * np.sin(a)) for a in turn] for r, h in rings])
@@ -550,4 +569,4 @@ def posed(plate: Plate, opened: float) -> np.ndarray:
     return out
 
 
-__all__ = ["ARCH", "BACK_Z", "FLOOR_Y", "HALF_X", "HALL_X", "MOUTH_Z", "NIALS", "ROOF_Y", "Cut", "Plate", "bulkhead", "cut", "flat", "hall", "pose", "posed", "rim_lamp", "skirt", "split"]
+__all__ = ["ARCH", "BACK_Z", "FLOOR_Y", "HALF_X", "HALL_X", "MOUTH_Z", "NIALS", "ROOF_Y", "Cut", "Plate", "bulkhead", "cut", "door_inside", "flat", "hall", "pose", "posed", "rim_lamp", "skirt", "split"]

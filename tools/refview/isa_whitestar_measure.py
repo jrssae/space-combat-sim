@@ -3,7 +3,7 @@
 
     python3 tools/refview/isa_whitestar_measure.py views|sections|depth|gates|holes|collision|far
 
-The sliding door the model has is put back shut on the hull for all of them. The reference is the source model's own mesh in the ship's frame (x to starboard,
+The hull has its door in it, shut, for all of them. The reference is the source model's own mesh in the ship's frame (x to starboard,
 y up, z aft from the bow's tip, m); every check reads the built files in ``assets/generated``.
 """
 
@@ -36,15 +36,13 @@ def reference() -> np.ndarray:
 
 
 def built() -> np.ndarray:
-    """The hull with its hall, and the plates of its sliding door shut, in the ship's frame."""
-    from tools.procgen.parts import isa_whitestar_hull as hull  # noqa: PLC0415
-
+    """The hull with its door shut, and its hall, in the ship's frame."""
     manifest = json.loads((HULL / "manifest.json").read_text())
     offset = np.asarray(manifest["centroid_offset"], dtype=float)
     files = [HULL / manifest["mesh"]["file"]]
     if manifest["mesh"].get("interior_file"):
         files.append(HULL / manifest["mesh"]["interior_file"])
-    return np.concatenate([*(compare.mesh_from_file(f, offset) for f in files), *(p.soup[..., :3] for p in hull.tail().plates)])
+    return np.concatenate([compare.mesh_from_file(f, offset) for f in files])
 
 
 def normals(tris: np.ndarray) -> np.ndarray:

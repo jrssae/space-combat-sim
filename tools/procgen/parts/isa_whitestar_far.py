@@ -4,13 +4,11 @@ The shared paint is a mean over the samples of every triangle near a texel, and 
 the machinery behind the bow's thin skin and the narrow lamps are thousands of small triangles, which would turn the bow black and the
 lamps into broad patches. So this paint takes one sample per small cell of space, and none in the bow that another face hides.
 
-The far mesh has the bay's door in it, shut: the door is an asset of its own, and at this distance nobody sees whether it is open.
+The far mesh has the bay's door in it, shut, as the hull's own mesh has: at this distance the open mouth would be four pixels wide.
 """
 
 from __future__ import annotations
 
-import shutil
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +16,7 @@ import numpy as np
 
 from ..core import far_mesh
 from ..core.color import linear_to_srgb
-from ..core.glb import read_glb, write_glb
+from ..core.glb import read_glb
 from ..core.image import read_png, write_png
 from ..core.raster import dilate, rasterize
 
@@ -94,21 +92,6 @@ def _lights(points: np.ndarray, s: far_mesh.Samples, glow: np.ndarray, texel_m: 
     return out
 
 
-def _with_door(out_dir: Path, mesh: dict[str, Any], build_door: Callable[[Path], dict[str, Any]]) -> dict[str, Any]:
-    """The hull's mesh entry with the shut door in the hall's place, which it hides. The door's own strip of light is left out."""
-    folder = out_dir / DOOR_DIR
-    door = build_door(folder)["mesh"]
-    surfaces = [{**f, "name": f"door_{f['name']}", **{k: f"{DOOR_DIR}/{f[k]}" for k in ("albedo", "normal", "orm", "emissive")}, "detail": {}} for f in door["surfaces"]]
-    faces = [p for p in read_glb(folder / door["file"]).primitives if p.material != "lamps" and len(p.indices)]
-    for p in faces:
-        p.material, p.joints = f"door_{p.material}", None
-    write_glb(folder / "faces.glb", faces, "door")
-    return {**mesh, "surfaces": [*mesh["surfaces"], *surfaces], "interior_file": f"{DOOR_DIR}/faces.glb"}
-
-
-DOOR_DIR = "far_door"
-
-
 def _paint(out_dir: Path, mesh: dict[str, Any], lod: dict[str, Any], before: float) -> None:
     surfaces = list(mesh["surfaces"])
     parts = [far_mesh.read_piece(out_dir / str(mesh[k]), surfaces) for k in ("file", "interior_file") if mesh.get(k)]
@@ -139,15 +122,13 @@ def _paint(out_dir: Path, mesh: dict[str, Any], lod: dict[str, Any], before: flo
     lod["mean_albedo"] = [round(float(c), 6) for c in baked["albedo"].mean(axis=0)]
 
 
-def add_far_mesh(out_dir: Path, manifest: dict[str, Any], ship_class: str, build_door: Callable[[Path], dict[str, Any]]) -> list[Path]:
-    """Writes the hull's far mesh into ``out_dir`` and lists it in the piece's ``mesh.lods``; returns the files written. ``build_door`` writes
-    the shut door into a folder and returns its manifest."""
+def add_far_mesh(out_dir: Path, manifest: dict[str, Any], ship_class: str) -> list[Path]:
+    """Writes the hull's far mesh into ``out_dir`` and lists it in the piece's ``mesh.lods``; returns the files written."""
     (piece,) = manifest["pieces"].values()
-    entry = _with_door(out_dir, piece["mesh"], build_door)
+    entry = {k: v for k, v in piece["mesh"].items() if k != "interior_file"}  # the shut door hides the hall
     files = far_mesh.add_far_meshes(out_dir, {**manifest, "pieces": {"hull": {"mesh": entry}}}, ship_class)
     _paint(out_dir, entry, entry["lods"][0], BOW_END - float(manifest["centroid_offset"][2]))
     piece["mesh"]["lods"] = entry["lods"]
-    shutil.rmtree(out_dir / DOOR_DIR)
     return files
 
 

@@ -284,7 +284,7 @@ only while the door is open (`BayDoorNode`'s `LightEmitter`, energy 3.5 times ho
 of the width; line darkness 0.89), the defaults for every new hull since Q69 ("Seam finish" above). `launch_bay(door=True)` builds a roll housing over the mouth and guide rails, and leaves a
 `door` hardpoint (`hardpoints.doors[]`: the shut shutter's centre, `forward`, `up`, `size_m`, `slats`), with rails and a sill that
 close the gap round it. `CapitalShip` draws each door as slats on a dark backing plate, so a shut door shows no light
-(`BayDoorNode`, rules in `BayDoors`), shut by default; `set_bay_door(bay, open)` winds it up into the housing (T17's hook; the
+(`ShutterDoorNode`, a `BayDoorNode`; rules in `BayDoors`), shut by default; `set_bay_door(bay, open)` winds it up into the housing (T17's hook; the
 console's `capital doors open|close[:<bay>]`).
 
 Sheets (gitignored, `references/screenshots/M10-T21 Omega/`): `look_sheet.png` with its shots in `look_sheet/` (from 50 m,

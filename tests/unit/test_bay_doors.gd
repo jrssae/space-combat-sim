@@ -129,7 +129,7 @@ func test_a_door_rolls_on_the_physics_tick_whatever_the_frame_rate() -> void:
 		if node.is_processing():
 			node._process(tick_s)  # the next frame draws the last tick
 		assert_false(node.is_processing(), "once the open door is drawn, the frames stop")
-		assert_eq(node.multimesh.visible_instance_count, BayDoors.slats(DOOR, 1.0).size(), "drawn open")
+		assert_eq((node as ShutterDoorNode).slats.multimesh.visible_instance_count, BayDoors.slats(DOOR, 1.0).size(), "drawn open")
 		assert_eq(drawn, ticks / ticks_a_frame, "drawn once a frame, not once a tick")
 		node.free()
 
@@ -214,9 +214,9 @@ func test_a_door_takes_its_own_colour_and_a_lit_hall_lights_its_inner_face() -> 
 	var lit: BayDoorNode = BayDoorNode.create(steel, {}, true)
 	autofree(plain)
 	autofree(lit)
-	var slats: StandardMaterial3D = (lit.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+	var slats: StandardMaterial3D = ((lit as ShutterDoorNode).slats.multimesh.mesh as BoxMesh).material as StandardMaterial3D
 	assert_eq(slats.albedo_color, Color(0.36, 0.4, 0.46))
-	assert_ne(((plain.multimesh.mesh as BoxMesh).material as StandardMaterial3D).albedo_color, slats.albedo_color, "the others keep theirs")
+	assert_ne((((plain as ShutterDoorNode).slats.multimesh.mesh as BoxMesh).material as StandardMaterial3D).albedo_color, slats.albedo_color, "the others keep theirs")
 	var inner: MeshInstance3D = lit.get_node(^"Backing") as MeshInstance3D
 	assert_eq(inner.layers, LightRig.INTERIOR_LAYER, "its inner face is in the hall's light alone")
 	assert_eq((inner.mesh as BoxMesh).material, slats, "in the slats' colour")
