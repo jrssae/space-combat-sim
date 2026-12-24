@@ -122,6 +122,7 @@ reversed Sky Serpent (Q112).
     (the camera, HUD and cockpit sit right, the thrusters answer), fire its guns if it has any (they leave the muzzles, the HUD
     lead sight works), die or press Back to respawn (it comes back as this fighter); then in the pause menu use Change ship (the
     same list) to swap to the Starfury and back (the swap keeps its place, heading and speed, nothing jumps, the target and the camera follow).
+    Give it its reviewed text in `data/ships/descriptions.json` (what it is, how it flies), which the list's right panel shows.
     `changeship <type>` and `state ship_choice` do the same from the console, and `throttle`, `stick` and `fire` fly and fire it
     for a capture. Add the type to `test_free_flight_ships.gd`'s `FIGHTERS`; `test_free_flight_all_ships.gd` then checks its
     thrust on every axis, the chase camera clear of the hull, its guns and its respawn.

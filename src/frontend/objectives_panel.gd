@@ -2,7 +2,7 @@ class_name ObjectivesPanel
 extends VBoxContainer
 ## The menu frame's right panel (architecture §18, D57, Q15): a heading and the lines of an `ObjectivesModel` content. It only
 ## draws what it is given; the frame decides whether that is a mission's objectives, the run, or a briefing. A line with a
-## `view` (a page's control, M10-T98) shows that control in its place.
+## `view` (a page's control, M10-T98) shows that control in its place; one with `italic: true` is set slanted.
 
 const DONE_COLOR: Color = Color(0.4, 0.75, 0.5)
 const FAILED_COLOR: Color = Color(1.0, 0.42, 0.36)
@@ -11,6 +11,8 @@ const OPTIONAL_COLOR: Color = Color(0.55, 1.0, 0.65, 0.7)
 const LINE_SEPARATION: int = 10
 const COMPACT_SEPARATION: int = 4
 const COMPACT_FONT_SIZE: int = 18
+## How far an italic line's letters lean: the theme's font has no slanted cut of its own.
+const ITALIC_SLANT: float = 0.2
 
 ## What is showing now (tests).
 var content: Dictionary = {"title": "", "lines": []}
@@ -102,6 +104,8 @@ func show_content(new_content: Dictionary) -> void:
 			label.theme_type_variation = &"Headline"
 		elif compact:
 			label.add_theme_font_size_override(&"font_size", COMPACT_FONT_SIZE)
+		if bool(line.get("italic", false)):
+			label.add_theme_font_override(&"font", _slanted(get_theme_font(&"font", &"Label")))
 		match StringName(line.get("state", &"")):
 			&"done":
 				label.add_theme_color_override(&"font_color", DONE_COLOR)
@@ -113,6 +117,13 @@ func show_content(new_content: Dictionary) -> void:
 		_lines.add_child(label)
 		_lines.move_child(label, index)
 		index += 1
+
+
+static func _slanted(font: Font) -> FontVariation:
+	var out := FontVariation.new()
+	out.base_font = font
+	out.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(ITALIC_SLANT, 1.0), Vector2.ZERO)
+	return out
 
 
 # A line that is a control of the page's (the Free flight page's turning ship, M10-T98): kept in place across refreshes, so it

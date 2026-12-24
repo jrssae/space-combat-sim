@@ -95,7 +95,7 @@ func jump(kind: StringName) -> void:
 
 
 func info() -> Dictionary:
-	return ShipWireView.panel_content(view, highlighted(), text) if model != null else {}
+	return ShipWireView.panel_content(view, highlighted(), text, true) if model != null else {}
 
 
 func _unhandled_input(event: InputEvent) -> void:

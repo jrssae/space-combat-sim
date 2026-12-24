@@ -39,11 +39,18 @@ func show_type(ship_type: StringName) -> void:
 		_apply()
 
 
-## A menu page's right panel for `type`: its name, `view` showing it, then `text` a paragraph a line
-## (`ObjectivesModel.briefing`'s shape, with a `view` line the panel shows as the control itself).
-static func panel_content(view: ShipWireView, type: StringName, text: String) -> Dictionary:
+## A menu page's right panel for `type`: its name, `view` showing it, with `described` what the ship is and how it flies
+## (`ShipDescriptions`), then `text` a paragraph a line (`ObjectivesModel.briefing`'s shape, with a `view` line the panel shows
+## as the control itself).
+static func panel_content(view: ShipWireView, type: StringName, text: String, described: bool = false) -> Dictionary:
 	var content: Dictionary = ObjectivesModel.briefing(FreeFlightShips.display_name(type), text)
-	(content["lines"] as Array).insert(1, {"text": "", "view": view})
+	var top: Array[Dictionary] = [{"text": "", "view": view}]
+	if described and not ShipDescriptions.about(type).is_empty():
+		top.append({"text": ShipDescriptions.about(type)})
+	if described and not ShipDescriptions.handling(type).is_empty():
+		top.append({"text": ShipDescriptions.handling(type), "italic": true})
+	var lines: Array = content["lines"]
+	content["lines"] = lines.slice(0, 1) + top + lines.slice(1)
 	return content
 
 

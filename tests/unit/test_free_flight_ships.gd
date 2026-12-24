@@ -66,6 +66,21 @@ func test_every_civilian_in_the_catalogue_is_offered() -> void:
 	assert_eq(civilians, CIVILIANS.size(), "no civilian left out")
 
 
+## Every ship offered says what it is and how it flies, and no text has a line break or a loose end.
+func test_every_ship_has_its_description() -> void:
+	for type: StringName in FreeFlightShips.types():
+		assert_ne(ShipDescriptions.about(type), "", "%s says what it is" % type)
+		assert_ne(ShipDescriptions.handling(type), "", "%s says how it flies" % type)
+	assert_gt(ShipDescriptions.types().size(), 0)
+	for type: StringName in ShipDescriptions.types():
+		for line: String in [ShipDescriptions.about(type), ShipDescriptions.handling(type)]:
+			assert_false(line.contains("\n"), "%s: one line" % type)
+			assert_false(line.contains("*") or line.contains("  "), "%s: plain text" % type)
+			assert_eq(line, line.strip_edges(), "%s: no space at an end" % type)
+			assert_true(line.is_empty() or line.ends_with(".") or line.ends_with("!") or line.ends_with("?"), "%s: whole sentences" % type)
+	assert_eq(ShipDescriptions.about(&"no_such_ship"), "", "an unknown ship says nothing")
+
+
 func test_next_steps_through_the_list_and_wraps_round() -> void:
 	var types: Array[StringName] = FreeFlightShips.types()
 	for i: int in types.size() - 1:
