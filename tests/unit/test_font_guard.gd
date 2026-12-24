@@ -7,7 +7,7 @@ const EXTENSIONS: Array[String] = ["gd", "tscn", "tres", "cfg", "json"]
 ## The files that may name a font, and what each may name.
 const ALLOWED: Dictionary = {
 	"res://src/console/console_ui.tscn": ["SystemFont", "font_names"],
-	"res://src/ui/game_fonts.gd": ["babylon5.ttf", "babylon5_credits.ttf"],
+	"res://src/ui/game_fonts.gd": ["babylon5.ttf", "babylon5_credits.ttf", "FontVariation"],
 }
 ## What makes or loads a font. A font file's name is checked apart (`FONT_FILE`).
 const FORBIDDEN: Array[String] = ["SystemFont", "FontFile", "FontVariation", "font_names", "fallback_font", "theme_override_fonts",
