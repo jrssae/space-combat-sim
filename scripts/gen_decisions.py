@@ -24,6 +24,8 @@ Q_ROW = re.compile(r"^\| (Q\d+[a-z]?) \| (.*)$")
 Q_HEAD = re.compile(r"^\| Q \| (.*)$")
 MILESTONE_FILE = re.compile(r"^m(\d+(?:\.\d+)?)-")
 HEADING = re.compile(r"^(#{1,6}) (.*)$")
+# A milestone with more answers than this gets further pages (`q-m10-2.md`), so each stays under the size limit of a document.
+PAGE_QUESTIONS = 200
 
 
 def milestone_of_d(did: str) -> str:
@@ -184,12 +186,22 @@ def render_questions(milestone: str, src: str, lines: list[str]) -> str:
     return "\n".join(head + lines) + "\n"
 
 
+def split_pages(lines: list[str]) -> list[list[str]]:
+    """The lines in pages of at most `PAGE_QUESTIONS`, in order."""
+    return [lines[i:i + PAGE_QUESTIONS] for i in range(0, len(lines), PAGE_QUESTIONS)]
+
+
 def build() -> dict[Path, str]:
     questions = collect_questions()
-    qfiles = [(m, f"q-{m.lower().replace('.', '-')}.md", len(lines), src) for m, src, lines, _ in questions]
-    pages = {OUT_HUB: render_decisions(collect_decisions(), qfiles)}
-    for (m, src, lines, _), (_, fname, _, _) in zip(questions, qfiles):
-        pages[OUT_DIR / fname] = render_questions(m, src, lines)
+    qfiles = []
+    pages = {}
+    for m, src, lines, _ in questions:
+        for number, part in enumerate(split_pages(lines), start=1):
+            fname = f"q-{m.lower().replace('.', '-')}{'' if number == 1 else f'-{number}'}.md"
+            name = m if number == 1 else f"{m}, page {number}"
+            qfiles.append((name, fname, len(part), src))
+            pages[OUT_DIR / fname] = render_questions(m, src, part)
+    pages[OUT_HUB] = render_decisions(collect_decisions(), qfiles)
     return pages
 
 
