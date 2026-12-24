@@ -24,6 +24,9 @@ extends RefCounted
 ## pods back off to the same places, and the aft block waits short of them until they have. A pair with nowhere to wait is
 ## worked one after the other, as before.
 ##
+## **By hand.** The crews are not in step to the tick: `CargoCrewHand` spreads their grips, the moments the blocks come free and
+## their places on the way a little, by `crew_seed`.
+##
 ## **An abort** (`abort`) keeps the blocks already carried; a block in a pod's grip goes back where it came from, the rest stay.
 ##
 ## **The cargo bay's doors** (the reference station's, `gate`): its blocks and pods cross the doors' plane only while they stand
@@ -62,7 +65,7 @@ var steps_gate: bool = false
 ## The job for `p_plan` (valid), unloading or loading the blocks named in `only` (all when empty), with at most `max_crafts`
 ## cargo pods out (more may join later, `add_craft`); its pods start hidden in the wall.
 static func create(p_plan: CargoFerryPlan, p_loading: bool, only: PackedStringArray = PackedStringArray(),
-		max_crafts: int = CONVOY_MAX) -> CargoFerryJob:
+		max_crafts: int = CONVOY_MAX, crew_seed: int = 0) -> CargoFerryJob:
 	var job := CargoFerryJob.new()
 	job.plan = p_plan
 	job.loading = p_loading
@@ -74,6 +77,7 @@ static func create(p_plan: CargoFerryPlan, p_loading: bool, only: PackedStringAr
 		if only.is_empty() or only.has(trip.pod_name):
 			job.pods.append(FerryPod.new(trip, p_loading))
 			job.trip_of.append(t)
+	CargoCrewHand.give(job.pods, crew_seed)
 	for k: int in mini(max_crafts, job.crafts_wanted()):
 		job.add_craft()
 	job._assign()
@@ -264,7 +268,8 @@ func _assign() -> void:
 		return x["way_m"] > y["way_m"] or (x["way_m"] == y["way_m"] and x["at"] < y["at"]))
 	for n: int in wave.size():
 		var pod: FerryPod = wave[n]["pod"]
-		free[n].carry(pod, wave[n]["k"], STAGGER_S * float(_queued_out(pod.trip.out_side)))
+		var k: int = wave[n]["k"]
+		free[n].carry(pod, k, STAGGER_S * float(_queued_out(pod.trip.out_side)) + pod.hand.launch_s(k))
 
 
 # Pods waiting in the wall to fly out on side `side` of the bay's line, or only just gone: a pod sent now leaves after them.
@@ -362,6 +367,7 @@ func _lane_rules() -> void:
 	for i: int in pods.size():
 		pods[i].room_m = _room(i, flying_out, homing)
 		_follow(i)
+	CargoCrewHand.keep_places(pods, trip_of, plan)
 
 
 # The doors' rules for the next tick (after the lane rules): each block's room shortened to where it waits for them, each pod's

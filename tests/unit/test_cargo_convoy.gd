@@ -35,7 +35,7 @@ static func _plan(hull: String) -> CargoFerryPlan:
 
 
 static func _box(p: FerryPod) -> AABB:
-	return p.trip.pose_at(p.s) * AABB(-p.trip.size * 0.5, p.trip.size)
+	return p.pose() * AABB(-p.trip.size * 0.5, p.trip.size)
 
 
 # Whether block `p` is somewhere a pod or another block could meet it (not inside the wall, not delivered into the bay).

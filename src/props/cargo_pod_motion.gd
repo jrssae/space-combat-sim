@@ -100,6 +100,8 @@ var _return_s: float = -1.0
 var _held_drops: int = 0
 # Time left standing still with the jaws opening after letting go.
 var _release_s: float = 0.0
+# At its hold: how long it has steadied itself there to take hold.
+var _steady_s: float = 0.0
 # Time since its lane rule let it set off home.
 var _home_quiet_s: float = 0.0
 # Having let go, it backed off to its stage and waits there.
@@ -162,8 +164,16 @@ func let_go() -> bool:
 	return phase == Phase.BACK and _hurry and pod != null
 
 
-## The job was aborted and its block needs it no more: on its way out it turns for home, hidden it stays in.
+## The job was aborted and its block needs it no more: on its way out it turns for home, at its hold it takes its place in the file
+## home with those that already hold on, hidden it stays in.
 func abandon() -> void:
+	if phase == Phase.WAIT and _route == out_route:
+		_route = out_route.reversed()
+		s = out_route.length_m - s
+		phase = Phase.BACK
+		speed_mps = 0.0
+		_release_s = 0.0
+		return
 	match phase:
 		Phase.OUT, Phase.WAIT:
 			phase = Phase.FLEE
@@ -297,11 +307,16 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 				if s >= _route.length_m:
 					phase = Phase.WAIT
 					speed_mps = 0.0
+					_steady_s = 0.0
 		Phase.WAIT:
 			if alarm or pod.done():
 				phase = Phase.FLEE
+				s = _route.length_m
 			elif pod.needs(k) and pod.state != FerryPod.State.MOVING and (pod.at_grab(k) or _route == _return_route):
-				_hold()
+				_steady_s += delta
+				s = _route.length_m - CargoCrewHand.RETRY_BACK_M * sin(PI * clampf(2.0 * _retry() - 1.0, 0.0, 1.0))
+				if _steady_s > pod.hand.steady_s(k, pod.starts) + (CargoCrewHand.RETRY_S if pod.hand.tries_again(k, pod.starts) else 0.0):
+					_hold()
 		Phase.CARRY:
 			if pod.state == FerryPod.State.DROPPED and pod.drops > _held_drops:
 				_let_go_in_a_fight()
@@ -316,7 +331,7 @@ func _step_carrying(delta: float, alarm: bool) -> void:
 				s = 0.0
 				speed_mps = 0.0
 				_hurry = false
-				_release_s = RELEASE_S
+				_release_s = RELEASE_S + pod.hand.linger_s(k)
 		Phase.BACK:
 			if _release_s > 0.0 and not alarm:
 				_release_s -= delta
@@ -351,6 +366,13 @@ func _way_out() -> BotRoute:
 	return _return_route if _return_route != null and absf(_return_s - pod.s) <= FerryPod.EPS_M else out_route
 
 
+# How far through a missed grip and its second try it is, 0 to 1 (0 when it needs none).
+func _retry() -> float:
+	if phase != Phase.WAIT or pod == null or not pod.hand.tries_again(crew_index, pod.starts):
+		return 0.0
+	return clampf((_steady_s - pod.hand.steady_s(crew_index, pod.starts)) / CargoCrewHand.RETRY_S, 0.0, 1.0)
+
+
 func _hold() -> void:
 	if phase == Phase.HIDDEN:
 		extend = 1.0  # loading: it takes the block behind the wall, already gripping
@@ -367,7 +389,9 @@ func _hold() -> void:
 func _let_go_in_a_fight() -> void:
 	pod.holding[crew_index] = 0
 	drops += 1
-	var home: BotRoute = BotRoute.from_points(pod.trip.escape_points(crew_index, pod.s))
+	var points: PackedVector3Array = pod.trip.escape_points(crew_index, pod.s)
+	points[0] += pod.sway()
+	var home: BotRoute = BotRoute.from_points(points)
 	_return_route = home.reversed()
 	_return_s = pod.s
 	_route = home
@@ -433,7 +457,7 @@ func _pose() -> void:
 			position = _route.point_at(s)
 			heading = -_route.direction_at(s)
 		Phase.CARRY:
-			position = pod.trip.bot_position(crew_index, pod.s)
+			position = pod.trip.bot_position(crew_index, pod.s) + pod.sway()
 			heading = pod.trip.bot_heading(crew_index)
 			up = pod.trip.bot_up(pod.s)
 			speed_mps = pod.speed_mps
@@ -452,6 +476,7 @@ func _move_arms(delta: float) -> void:
 			reach = 1.0 if _route != null and _route.length_m - s <= REACH_FROM_M else 0.0
 		Phase.WAIT:
 			reach = 1.0
+			open = 0.25 if _retry() > 0.0 and _retry() < 0.4 else 1.0  # its jaws miss, and open again
 		Phase.CARRY:
 			reach = 1.0
 			open = 0.0

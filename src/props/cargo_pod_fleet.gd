@@ -45,6 +45,7 @@ var _poll_s: float = 0.0
 var _raided: bool = false
 var _frame_parent: Node3D = null
 var _made: int = 0
+var _visits: int = 0
 
 
 ## The station's pods, on its frame, heeding its crew's alarms (if it has a crew).
@@ -106,6 +107,14 @@ func free_capacity() -> int:
 func note_raider() -> void:
 	raid.note(now_s())
 	_raided = true
+
+
+## The seed of the next freighter's crew (`CargoCrewHand`): the session's and how many came before it, so every visit differs and a
+## session played again is the same.
+func next_crew_seed() -> int:
+	_visits += 1
+	var services: GameServices = station.services if station != null else null
+	return hash([services.scenario_seed if services != null else 0, "cargo crew", _visits])
 
 
 ## Whether raiders hold the pods up now.

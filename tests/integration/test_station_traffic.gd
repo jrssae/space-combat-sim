@@ -75,10 +75,10 @@ func _run(line: String) -> ConsoleResult:
 	return DebugConsole.registry.execute(line)[0]
 
 
-# Whether a bot the pod needs is not holding it.
+# Whether a bot the pod needs is not holding it (one takes hold where the others have brought it to).
 static func _unheld(pod: FerryPod) -> bool:
 	for k: int in pod.holding.size():
-		if pod.needs(k) and pod.holding[k] == 0:
+		if pod.needs(k) and pod.holding[k] == 0 and not pod.at_grab(k):
 			return true
 	return false
 
@@ -264,6 +264,8 @@ func test_a_freighter_backs_in_and_the_cargo_pods_carry_its_first_block_into_the
 	assert_eq(cargo.crew_pods.size(), 3, "a convoy of cargo pods for it in the station's fleet, one a block (Q131)")
 	var moved_alone: Array[int] = [0]
 	var last: Array = [null, 0.0]
+	# How far the freighter lies from where the pods take its blocks as the first comes free: it glides on after it reaches the bay.
+	var off_m: Array[float] = [-1.0]
 	# The pods fly 2 km between the hold point and the cargo bay's doors each way.
 	var carried: bool = await _until(func() -> bool:
 		var pod: FerryPod = cargo.job.current() if is_instance_valid(cargo) and cargo.job != null else null
@@ -271,9 +273,12 @@ func test_a_freighter_backs_in_and_the_cargo_pods_carry_its_first_block_into_the
 			moved_alone[0] += 1
 		last[0] = pod
 		last[1] = pod.s if pod != null else 0.0
+		if off_m[0] < 0.0 and pod != null and pod.moved():
+			off_m[0] = station.to_local(ship.global_position).distance_to(cargo.job.plan.hold)
 		return main.traffic.pods_in >= 1, 400.0)
 	assert_true(carried, "a cargo pod carried the first block into the cargo bay")
 	assert_eq(moved_alone[0], 0, "no pod moved by itself")
+	assert_between(off_m[0], 0.0, 0.5, "the first block comes off where it hung (%.1f m off)" % off_m[0])
 	assert_eq(main.traffic.alive_of(&"freighter"), 1, "the freighter never went in")
 	assert_eq(rams, 0, "and touched nothing")
 	var pods_before: int = station.cargo_pods.pods.size()

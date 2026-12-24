@@ -224,6 +224,16 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     apart. Every block stays its own: an abort, a raid or a partial load is settled block by block.
     Cargo pods on one lane follow each other `CargoDoorGate.QUEUE_M` apart and wait in line at the doors; one that let go in a raid
     joins its lane home only behind a block still being carried in on it.
+  - **Crews are not in step to the tick** (`CargoCrewHand`, every number there). The blocks of a formation come free of the ship one
+    after another, 1.2 to 2.3 s from the first to the last, in another order each visit, hang 0.2 to 1 s and draw away; onto the
+    ship the same. A pod steadies 0.1 to 1.4 s before it grips, and one in 14 needs a second try (2.6 s more). Under way a block
+    wanders up to 1.1 m in height, 0.5 m to the side and about 1.6 m along (`FerryPod.sway`, `pace`), none of it near the ship or
+    the bay's mouth; the first ones off hold back for the last, and those behind fly up to 16 % faster until they are back in place.
+    Each value is a hash of the job's seed, the block and the step, and the seed a hash of `scenario_seed` and the number of the
+    visit (`CargoPodFleet.next_crew_seed`); `CargoLoadTime` runs seed 0. The Bokmai's blocks, one after another off a spindle, keep
+    their exact timing.
+  - The plan is made anew where the freighter lies once it is at rest (`TrafficCargo`): it glides 8 m on after it reaches its hold
+    point, and a block taken from anywhere else would jump by that much as it comes free.
   - **Fighting** (the fleet's alarm, `bots hide`): with the pod's leading face more than `DROP_SHORT_M` short of the mouth its bots
     let go and hurry home (the far bot over the pod), it waits where it is, and after the quiet they come back along the same way
     and carry on; nearer the bay they carry it on inside (unloading) or back inside (loading). An empty bot turns back as before.

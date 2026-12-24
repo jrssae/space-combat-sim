@@ -34,11 +34,13 @@ func _run(job: CargoFerryJob, seconds: float, alarm: bool = false, until: Callab
 		if until.is_valid() and until.call():
 			break
 		var before := PackedFloat64Array()
-		# Who held each as the tick began: a pod taking hold where the block has just stopped did not carry it.
+		# Who held each, and who had to, as the tick began: a pod taking hold where the block has just stopped did not carry it.
 		var held_before: Array[PackedByteArray] = []
+		var needed: Array[Array] = []
 		for pod: FerryPod in job.pods:
 			before.append(pod.s)
 			held_before.append(pod.holding.duplicate())
+			needed.append(range(pod.trip.bot_count()).map(func(k: int) -> bool: return pod.needs(k)))
 		for m: CargoPodMotion in job.crew:
 			m.step(dt, alarm)
 		for i: int in job.pods.size():
@@ -46,12 +48,12 @@ func _run(job: CargoFerryJob, seconds: float, alarm: bool = false, until: Callab
 			for k: int in pod.trip.bot_count():
 				var holder: CargoPodMotion = _holder(job, pod, k)
 				if absf(pod.s - before[i]) > 1e-6:
-					if pod.needs(k) and pod.holding[k] == 0:
+					if bool(needed[i][k]) and pod.needs(k) and pod.holding[k] == 0:
 						held_violations += 1
 					if held_before[i][k] != 0 and pod.holding[k] != 0 and holder != null and (holder.jaw_open > 0.0 or holder.extend < 1.0):
 						arm_violations += 1
 				if pod.holding[k] != 0 and holder != null:
-					offset_error = maxf(offset_error, holder.position.distance_to(pod.trip.bot_position(k, pod.s)))
+					offset_error = maxf(offset_error, holder.position.distance_to(pod.trip.bot_position(k, pod.s) + pod.sway()))
 		job.update()
 		t += dt
 	return t

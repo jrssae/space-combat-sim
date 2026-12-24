@@ -47,12 +47,21 @@ var room_m: float = INF
 ## fast that one draws away, m/s (the job's, every tick). It brakes with that block, so it needs no room to stop from its own speed.
 var follow_m: float = INF
 var follow_mps: float = 0.0
+## The small differences in how its crew works, and in a formation how much faster than cruise it flies to keep its place (the
+## job's, every tick).
+var hand := CargoCrewHand.new()
+var pace: float = 1.0
+## Times it started moving.
+var starts: int = 0
 ## Going back where it came from after an abort, and whether it has got there (`done` then means back, not delivered).
 var returning: bool = false
 
 var _clock_s: float = 0.0
 var _pending_alarm: bool = false
 var _held_s: float = 0.0
+# Held and free to go, how long it has waited to; and how long it has moved since it last started off its slot.
+var _ready_s: float = 0.0
+var _free_s: float = INF
 # Its box where it is now, kept until it moves: every block's rules read it many times a tick.
 var _here: AABB = AABB()
 var _here_s: float = -1.0
@@ -71,11 +80,17 @@ func _init(p_trip: CargoTrip, p_loading: bool) -> void:
 func take_over(old: FerryPod) -> void:
 	_clock_s = old._clock_s
 	holding = old.holding.duplicate()
+	hand = old.hand
 	best_s = s
 
 
 func pose() -> Transform3D:
-	return trip.pose_at(s)
+	return trip.pose_at(s).translated(sway())
+
+
+## How far off its trip's path its crew carries it now.
+func sway() -> Vector3:
+	return hand.sway(trip, s)
 
 
 func done() -> bool:
@@ -249,12 +264,19 @@ func _step(dt: float, alarm: bool) -> void:
 				drops += 1
 			if (not alarm or returning or (setting_on() and state == State.WAITING)) and berthed and gripped():
 				_held_s = minf(_held_s + dt, GRAB_S)
-				if _held_s >= GRAB_S and room_m > EPS_M and follow_m > EPS_M:
+				if _held_s < GRAB_S or room_m <= EPS_M or follow_m <= EPS_M:
+					return
+				_ready_s += dt
+				if _ready_s > hand.start_s(starts, s <= EPS_M or setting_on()):
 					state = State.MOVING
+					_free_s = 0.0 if s <= EPS_M else INF
+					starts += 1
 					_held_s = 0.0
+					_ready_s = 0.0
 					speed_mps = MIN_SPEED_MPS
 			else:
 				_held_s = 0.0
+				_ready_s = 0.0
 		State.MOVING:
 			if alarm and dir * (-1.0 if loading else 1.0) > 0.0 and not setting_on() and not returning:
 				if s <= trip.commit_s:
@@ -273,6 +295,11 @@ func held_fast() -> bool:
 	return gripped() and _held_s >= GRAB_S
 
 
+## Whether it goes on now or any moment: under way, or in every grip it needs.
+func held_or_moving() -> bool:
+	return state == State.MOVING or (not done() and gripped())
+
+
 ## Every bot needed for the next move holds it and no other does.
 func gripped() -> bool:
 	for k: int in holding.size():
@@ -287,7 +314,10 @@ func _move(dt: float, alarm: bool) -> void:
 	var remaining: float = absf(stop - s)
 	var end_mps: float = ENTER_MPS if stop >= trip.carry.length_m else 0.0
 	var limit: float = sqrt(maxf(end_mps * end_mps + 2.0 * ACCEL_MPS2 * remaining, 0.0))
-	var target: float = HURRY_MPS if alarm else CRUISE_MPS
+	var target: float = HURRY_MPS if alarm else CRUISE_MPS * pace
+	_free_s += dt
+	if _free_s < hand.hang_s():
+		target = MIN_SPEED_MPS
 	# The block ahead: slow so as to stop short of it, and wait while it is that near.
 	var room: float = maxf(room_m, 0.0)
 	if room < remaining:

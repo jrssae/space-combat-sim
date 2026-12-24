@@ -65,10 +65,10 @@ func _run(line: String) -> ConsoleResult:
 	return DebugConsole.registry.execute(line)[0]
 
 
-# Whether a bot the pod needs is not holding it.
+# Whether a bot the pod needs is not holding it (one takes hold where the others have brought it to).
 static func _unheld(pod: FerryPod) -> bool:
 	for k: int in pod.holding.size():
-		if pod.needs(k) and pod.holding[k] == 0:
+		if pod.needs(k) and pod.holding[k] == 0 and not pod.at_grab(k):
 			return true
 	return false
 

@@ -72,6 +72,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_gate_jump_hazards.gd": 235,
     "integration/test_jumpgate_in_play.gd": 224,
     "unit/test_cargo_carry_clearance.gd": 216,
+    "unit/test_cargo_crew_hand.gd": 60,
     "unit/test_cargo_crew_sizes.gd": 39,
     "unit/test_cargo_formation.gd": 42,
     "integration/test_strike_carrier.gd": 90,

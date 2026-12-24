@@ -5,6 +5,10 @@ extends RefCounted
 ## or tanks into the bay one by one (or, loading, out of the bay onto it; `FreighterCargo`), and leaves nose first when they
 ## are done. The player's cargo visit goes first: a freighter still positioning gives way to it.
 
+## A freighter at its hold point is at rest below this speed, m/s, or this long after it got there, s.
+const REST_MPS: float = 0.03
+const REST_LIMIT_S: float = 25.0
+
 ## Freighters' cargo blocks the cargo pods carried into the cargo bay, and onto freighters.
 var pods_in: int = 0
 var pods_out: int = 0
@@ -68,13 +72,23 @@ func cargo_wait_spot() -> Vector3:
 func step(entry: Dictionary, path: BehaviourFollowPath) -> void:
 	var holding_at_bay: bool = path != null and path.phase == BehaviourFollowPath.Phase.HOLD \
 			and path.index == int(entry["hold_index"])
+	if not holding_at_bay:
+		entry.erase("held_since_s")
 	if entry["cargo_state"] == &"" and holding_at_bay:
-		start(entry)
-	elif entry["cargo_state"] == &"working" and holding_at_bay and not bool(entry.get("berthed", true)):
+		start(entry, not _at_rest(entry))
+	elif entry["cargo_state"] == &"working" and holding_at_bay and not bool(entry.get("berthed", true)) and _at_rest(entry):
 		entry["berthed"] = true
 		(entry["cargo"] as FreighterCargo).berth(_ships.station())
 	if entry["cargo_state"] == &"done":
 		_depart(entry)
+
+
+# Whether a freighter at its hold point lies still: it glides on some meters after it gets there, and the pods take its blocks from
+# where it lies. One that never comes to rest is taken as it is after `REST_LIMIT_S`.
+func _at_rest(entry: Dictionary) -> bool:
+	var since: float = entry.get_or_add("held_since_s", SimClock.now())
+	var speed: Vector3 = (entry["combatant"] as Combatant).ship.linear_velocity - _services.world.rest_velocity()
+	return speed.length() < REST_MPS or SimClock.now() - since > REST_LIMIT_S
 
 
 ## The cargo pods come for a freighter's cargo now it holds at the bay (or, `early`, while it backs in: they wait for it to stop); with

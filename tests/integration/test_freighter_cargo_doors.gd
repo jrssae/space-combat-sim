@@ -87,7 +87,7 @@ func _check(cargo: FreighterCargo) -> void:
 	if cargo != null and is_instance_valid(cargo) and cargo.job != null:
 		for i: int in cargo.job.pods.size():
 			var p: FerryPod = cargo.job.pods[i]
-			var box: AABB = p.trip.pose_at(p.s) * AABB(-p.trip.size * 0.5, p.trip.size)
+			var box: AABB = p.pose() * AABB(-p.trip.size * 0.5, p.trip.size)
 			if not p.done() and box.position.z < gate.plane_z and box.end.z > gate.plane_z:
 				across.append("block %d" % i)
 			_seen_change("block %d" % i, p.inside_wall(), gate)
