@@ -234,6 +234,8 @@ func test_every_capital_and_the_station_draw_their_rotating_sections_from_far_me
 		var meshes: Array[Mesh] = _meshes(HudWires.parts_of(cap))
 		var pieces: Array[Node] = cap.find_children("*", "RenderPiece", true, false)
 		assert_eq(meshes.size(), pieces.size(), "%s: one part a piece" % type)
+		if type == &"capital_test_cruiser":  # its few-sided rotor is lighter than a far mesh would be, so it has none
+			pieces = pieces.filter(func(n: Node) -> bool: return (n as RenderPiece).far_node != null)
 		var full: bool = HudWires.FULL_MESH_TYPES.has(type)
 		for node: Node in pieces:
 			var piece := node as RenderPiece

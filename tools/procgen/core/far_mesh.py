@@ -62,6 +62,7 @@ THIN_DEPTHS = (1.0, 2.0)  # cells across a part to look for its inside before ca
 CLOSE_CELLS = 1  # gaps up to twice this many cells wide are filled
 FILL_DEPTH = 0.1  # how far inside a node taken in counts, in cells: the skin passes close by it
 MIN_BIT_CELLS = 2.5  # loose bits of skin smaller than this many cells are dropped: under a pixel at the swap
+MAX_TUNNELS = 750  # a tunnel through the skin keeps four triangles whatever the thinning does: past this a capital's far triangles are gone
 VISIBLE_REACH = (1.0, 2.0)  # a sample is seen from outside when the grid is open this many cells out along its facing
 FLAT_NORMAL = (128, 128, 255)
 MAX_NODES = 40_000_000  # the most grid nodes a piece's far mesh takes (memory)
@@ -309,6 +310,14 @@ def skin(corners: np.ndarray, samples: Samples, cell_m: float) -> tuple[np.ndarr
     vertices, faces = extract(field, grid.lo + grid.cell, hi - grid.cell, grid.cell, block=8)
     vertices, faces = without_bits(vertices, faces, MIN_BIT_CELLS * grid.cell)
     return vertices, faces, grid, open_, seen
+
+
+def tunnels(vertices: np.ndarray, faces: np.ndarray) -> int:
+    """How many holes run through a closed skin, all its pieces together (its genus)."""
+    edges = len(np.unique(np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1), axis=0))
+    used = np.unique(faces)
+    parts = len(np.unique(components(faces, len(vertices))[used]))
+    return parts - (len(used) - edges + len(faces)) // 2
 
 
 def farther(values: np.ndarray, cell: float, steps: int = FAR_STEPS) -> np.ndarray:
@@ -573,6 +582,9 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     if care.prepare is not None:
         samples = care.prepare(corners, samples, cell)
     vertices, faces, grid, _open, seen = skin(corners, samples, cell)
+    if (holes := tunnels(vertices, faces)) > MAX_TUNNELS:
+        raise ValueError(f"{entry['file']}: its far skin is a sieve of {holes} tunnels, which no thinning can close: skin drawn on one side "
+                         "only, with nothing behind it. Give it a back: FarCare(prepare=far_backing.with_backs)")
     full = (corners.reshape(-1, 3), np.arange(len(corners) * 3).reshape(-1, 3))
     vertices, faces, iou = thinned(vertices, faces, triangles, full, outline_px(length_m, from_m), MIN_BIT_CELLS * grid.cell,
                                     care.hold_tips)
@@ -687,6 +699,21 @@ def add_far_mesh(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas
     lod, files = build_far(out_dir, manifest["mesh"], far_triangles(ship_class), far_from_m(length), length, atlas_px, cells)
     manifest["mesh"]["lods"] = [lod]
     return files
+
+
+def without_heavier(out_dir: Path, manifest: dict[str, Any], files: Sequence[Path]) -> list[Path]:
+    """Drops every far mesh in ``manifest`` that is no lighter than its piece (a small rotor of a few boxes), with its files, and
+    returns the ``files`` left. The game then draws the piece itself at every distance."""
+    dropped: set[Path] = set()
+    for piece in manifest["pieces"].values():
+        mesh = piece["mesh"]
+        for lod in [lod for lod in mesh["lods"] if int(lod["triangles"]) >= int(mesh["triangles"])]:
+            mesh["lods"] = []
+            names = [str(lod["file"]), *(str(surface[key]) for surface in lod["surfaces"] for key in MAP_KEYS)]
+            dropped |= {Path(out_dir) / name for name in (*names, *(f"{name}.import" for name in names))}
+    for path in dropped:
+        path.unlink(missing_ok=True)
+    return [path for path in files if path not in dropped]
 
 
 __all__ = ["FAR_FROM_LENGTHS", "atlas_size", "FAR_MARGIN_SHARE", "FAR_SHARE", "FAR_SUFFIX", "FarCare", "add_far_mesh", "add_far_meshes", "build_far", "far_from_m", "far_name",

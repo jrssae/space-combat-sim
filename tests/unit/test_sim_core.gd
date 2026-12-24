@@ -481,9 +481,12 @@ const BRAIN_STEP_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin:
 ## vector maths, the flight kernel and the command row, nothing else. The core's shell (`tier_rows.rs`) is what reaches them.
 const TIER_FILE: String = "res://native/src/tier.rs"
 const TIER_SHELL_FILE: String = "res://native/src/tier_rows.rs"
+const TIER_DRAW_FILE: String = "res://native/src/tier_draw.rs"
+const TIER_DRAW_SHELL_FILE: String = "res://native/src/tier_draw_rows.rs"
+const TIER_DRAW_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::tier::", "use crate::v3::"]
 const TIER_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basis, Vector3};", "use crate::rows::",
 		"use crate::v3::", "use crate::kernels::", "use crate::row_commands::RowCommand;",
-		"use crate::row_commands::{CommandMap, IdMap, RowCommand};"]
+		"use crate::row_commands::{CommandMap, IdMap, RowCommand};", "use crate::tier_draw::Own;"]
 
 
 func test_the_tier_kernel_holds_no_engine_type() -> void:
@@ -491,11 +494,14 @@ func test_the_tier_kernel_holds_no_engine_type() -> void:
 	assert_eq(violations.size(), 0, "no engine type, call, crate path or stray import in the tier: %s" % violations)
 	var source: String = FileAccess.get_file_as_string(TIER_FILE)
 	for part: String in ["pub fn step(", "fn beat(", "pub fn rotate_basis(", "pub fn far_bodies(", "pub fn near_rows(",
-			"pub fn append_to(", "pub fn fill_dots(", "pub fn fill_hulls(", "pub fn clear_of_statics("]:  # the last three: M4-T23
+			"pub fn append_to(", "pub fn fill_dots(", "pub fn clear_of_statics("]:
 		assert_true(source.contains(part), "the tier holds %s" % part)
 	assert_false(source.contains("static mut") or source.contains("thread_local") or source.contains("Cell<"),
 			"no shared mutable state in the tier")
 	assert_true(FileAccess.get_file_as_string(TIER_SHELL_FILE).contains("use crate::tier::"), "the shell reads the tier")
+	violations = _engine_free_violations(TIER_DRAW_FILE, KERNEL_FORBIDDEN, TIER_DRAW_USE_ALLOWED)
+	assert_eq(violations.size(), 0, "nor in how its rows are drawn: %s" % violations)
+	assert_true(FileAccess.get_file_as_string(TIER_DRAW_SHELL_FILE).contains("use crate::tier_draw::"), "the shell reads that too")
 
 
 ## The tier's fire (M4-T22): the to-hit chance, the seeded roll and the far capitals' group rolls, held to the kernels'

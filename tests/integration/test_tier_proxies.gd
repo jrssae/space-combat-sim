@@ -150,7 +150,8 @@ func test_capitals_of_a_class_share_one_multimesh_and_another_class_has_its_own(
 	hulls.refresh()
 	assert_eq(hulls.class_count(), 2, "one class per mesh")
 	var counts: Array[int] = [hulls.instance_count(0), hulls.instance_count(1)]
-	var box: AABB = hulls.get_child(0).custom_aabb
+	var box: AABB = hulls.box_of(hulls.batches_drawn()[0])
+	assert_gt(box.size.length(), 0.0)
 	assert_lt(box.size.length(), 20000.0, "each class's bounds follow its instances, so its levels of detail work")
 	counts.sort()
 	assert_eq(counts, [1, 2] as Array[int], "two cruisers in one multimesh, the destroyer in the other")
@@ -367,8 +368,7 @@ func test_a_tier_freighter_keeps_its_hull_until_a_few_pixels_across_then_is_a_do
 
 
 func test_a_rebase_moves_the_far_hulls_with_the_world_at_once() -> void:
-	# M7-T26 fix: every class is world_shiftable (a rebase leaves nothing behind) and goes back to the origin with its instances
-	# moved instead, as the far dots do.
+	# The nodes stay at the World's origin: their instances are drawn again from the moved rows, with no frame at the old place.
 	var cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER", world.to_universe(Vector3(2000.0, 0.0, -16000.0)),
 			Basis.IDENTITY, Vector3.ZERO)
 	cap.damageable.invulnerable = true
@@ -377,12 +377,11 @@ func test_a_rebase_moves_the_far_hulls_with_the_world_at_once() -> void:
 	var hulls: FarHulls = FarHulls.of(world)
 	hulls.refresh()
 	var cruiser: int = hulls.class_of(cap.drawn_mesh())
-	var instance := hulls.get_child(cruiser) as MultiMeshInstance3D
-	assert_true(instance.is_in_group(WorldFrame.SHIFTABLE_GROUP), "the class moves with a rebase")
+	var instance: MultiMeshInstance3D = hulls.class_node(cruiser)
 	var before: Vector3 = instance.global_transform * hulls.instance_transform(cruiser, 0).origin
-	var box: AABB = instance.custom_aabb
+	var box: AABB = hulls.box_of(hulls.batches_drawn()[0])
 	world.rebase(Vector3(1000.0, 0.0, 0.0))
-	assert_almost_eq(instance.position, Vector3.ZERO, Vector3.ONE * 1e-3, "back at the origin")
+	assert_almost_eq(instance.position, Vector3.ZERO, Vector3.ONE * 1e-3, "it stays at the origin: its instances move")
 	var after: Vector3 = instance.global_transform * hulls.instance_transform(cruiser, 0).origin
 	assert_almost_eq(after, before - Vector3(1000.0, 0.0, 0.0), Vector3.ONE * 1e-2, "drawn where the world moved it, no frame behind")
-	assert_almost_eq(instance.custom_aabb.position, box.position - Vector3(1000.0, 0.0, 0.0), Vector3.ONE * 1e-2, "its bounds too")
+	assert_almost_eq(hulls.box_of(hulls.batches_drawn()[0]).position, box.position - Vector3(1000.0, 0.0, 0.0), Vector3.ONE * 1e-2, "its bounds too")

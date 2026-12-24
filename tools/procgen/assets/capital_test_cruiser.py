@@ -28,7 +28,7 @@ from ..parts import capital_weapons as weapons
 from ..styles.capital import FRAMEWORK_GREY
 
 ASSET_ID = "capital_test_cruiser"
-GENERATOR_VERSION = 2  # 2: the low texture set a mip level down, the manifest's notes (stage 2)
+GENERATOR_VERSION = 3  # 3: no far mesh for a rotor lighter than one; 2: the low texture set a mip level down, the manifest's notes (stage 2)
 SHIP_CLASS = "cruiser"
 LENGTH_M = 300.0
 STYLE = FRAMEWORK_GREY

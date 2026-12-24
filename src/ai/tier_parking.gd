@@ -116,7 +116,10 @@ func demote_capital(sim: SimCore, cap: CapitalBody, world: WorldFrame) -> bool:
 		sim.core.tier_set_hulk(body_id, true)
 		cap.settle_as_hulk()
 	var hulls: FarHulls = FarHulls.attach(world)
-	sim.core.tier_set_proxy(body_id, hulls.class_of(cap.drawn_mesh()) if hulls != null else -1, FarDots.DEFAULT_PAINT)
+	if hulls != null:
+		hulls.take_capital(sim.core, cap, cap.is_hulk())
+	if ship != null:
+		sim.core.tier_set_turns(body_id, PackedFloat64Array(ship.rotors.map(func(r: CapitalRotor) -> float: return r.angle)))
 	FarDots.attach(world)
 	cap.park_for_tier()
 	_tiered_capitals[body_id] = cap
@@ -153,6 +156,7 @@ func restore(body_id: int, state: Dictionary, world: WorldFrame, ships: ShipPool
 				cap.linear_velocity -= missed
 				cap.unpark_from_tier(cap.global_transform, cap.linear_velocity, cap.angular_velocity)
 			else:
+				_turn_on(cap, state)
 				cap.unpark_from_tier(Transform3D(state["basis"], state["position"]), state["velocity"], state["angular"])
 
 
@@ -201,7 +205,15 @@ func forget_capital(cap: CapitalBody, core: Object) -> void:
 	_park_origins.erase(body_id)
 	_park_boosts.erase(body_id)
 	if core != null:
+		_turn_on(cap, core.tier_state(body_id))  # it breaks up as it was drawn
 		core.tier_remove(body_id)  # dies, not a promotion
+
+
+# Turns `cap`'s rotating sections to where they were drawn: they turned on while its row flew.
+static func _turn_on(cap: CapitalBody, state: Dictionary) -> void:
+	if cap is CapitalShip:
+		for rotor: CapitalRotor in (cap as CapitalShip).rotors:
+			rotor.angle = rotor.angle_after(float(state.get("turned_s", 0.0)))
 
 
 ## Rows whose body is gone (a capital freed by the bench's clear) leave the tier.

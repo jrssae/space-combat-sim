@@ -65,6 +65,10 @@ mod sweep_cells;
 mod tier;
 mod tier_rows;
 
+// How the tier's rows are drawn: the instances of every mesh, an engine-free kernel, and the core's shell around it.
+mod tier_draw;
+mod tier_draw_rows;
+
 // M4-T22: the low-attention tier's fire, an engine-free kernel.
 mod tier_fire;
 

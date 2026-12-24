@@ -9,6 +9,7 @@ use godot::builtin::{Basis, Vector3};
 use crate::kernels::flight::{self, Body, Cmd, Rest};
 use crate::row_commands::{CommandMap, IdMap, RowCommand};
 use crate::rows::{FLAG_HULK, FLAG_HULL, FLAG_TIER, ROLE_CIVILIAN, ROLE_COMBAT, Rows};
+use crate::tier_draw::Own;
 use crate::v3::{
     add, cross, length, limit_length, normalized, scale, sub, xform, xform_inv,
 };
@@ -74,6 +75,9 @@ pub struct TierRows {
     pub proxy: Vec<i32>,
     /// A row with a far hull that is a dot for now (M7-T26): only a few pixels across from the camera (`update_view`).
     pub dotted: Vec<bool>,
+    /// Seconds the row has been in the tier (its rotating sections turn on by them), and what of its look is its own.
+    pub turned_s: Vec<f64>,
+    pub own: Vec<Own>,
     /// A far dot's paint, linear rgb.
     pub paint: Vec<[f32; 3]>,
     /// A capital's hull box (half extents in its own frame, fix round 1); zero for a fighter, held as a sphere.
@@ -145,6 +149,8 @@ impl TierRows {
         self.speed_limit.push(0.0);
         self.proxy.push(-1);
         self.dotted.push(false);
+        self.turned_s.push(0.0);
+        self.own.push(Own::default());
         self.paint.push([0.5, 0.5, 0.5]);
         self.half_extents.push(Vector3::ZERO);
         self.by_body.insert(body_id, at);
@@ -186,6 +192,8 @@ impl TierRows {
         self.speed_limit.swap_remove(at);
         self.proxy.swap_remove(at);
         self.dotted.swap_remove(at);
+        self.turned_s.swap_remove(at);
+        self.own.swap_remove(at);
         self.paint.swap_remove(at);
         self.half_extents.swap_remove(at);
         if at != last {
@@ -335,6 +343,7 @@ pub fn step(
         let w = add(t.angular[i], scale(t.alpha[i], dt32));
         t.angular[i] = w;
         t.bases[i] = rotate_basis(&t.bases[i], w, dt);
+        t.turned_s[i] += dt;
     }
     beats
 }
@@ -651,23 +660,6 @@ pub fn fill_dots(t: &TierRows, offset: Vector3, out: &mut [f32], start: usize) -
             paint[1],
             paint[2],
             t.radii[i] as f32,
-        ]);
-        n += 1;
-    }
-    n
-}
-
-/// Appends every row of far hull class `class` to `out` at its pose plus `offset`, a 3x4 transform each (MultiMesh's layout). Returns how many it appended.
-pub fn fill_hulls(t: &TierRows, class: i32, offset: Vector3, out: &mut Vec<f32>) -> usize {
-    let mut n = 0;
-    for i in 0..t.len() {
-        if t.proxy[i] != class || t.dotted[i] {
-            continue;
-        }
-        let r = &t.bases[i].rows;
-        let p = add(t.positions[i], offset);
-        out.extend_from_slice(&[
-            r[0].x, r[0].y, r[0].z, p.x, r[1].x, r[1].y, r[1].z, p.y, r[2].x, r[2].y, r[2].z, p.z,
         ]);
         n += 1;
     }

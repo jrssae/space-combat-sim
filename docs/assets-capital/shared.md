@@ -294,21 +294,23 @@ a fleet's textures are a gigabyte at high and about 270 MB at low. Pictures (git
 
 ## Far meshes (M10-T89)
 
-Every capital piece carries a far mesh, built from the finished piece by `core/far_mesh.py` and drawn by the game past
+Every capital piece has a far mesh, built from the finished piece by `core/far_mesh.py` and drawn past
 `from_m` (architecture §22.15): about 3 % of the class's triangles (3 000 for a capital), more (up to twice) when the outline needs
-them, an atlas of its own of at most 1 024 px. **The class budget counts the drawn mesh only** (maintainer, 2026-11-26), not
+them, its own atlas of at most 1 024 px. **The class budget counts the drawn mesh only** (maintainer, 2026-11-26), not
 the far mesh.
 
 **Q145:** the outline floor falls as the swap moves out (0.95 to 0.80) and the large shapes hold (`core/far_floor.py`); tests
 call `assert_far_mesh_holds`.
 
-| Hull (HEAD of 2026-11-27) | Full, triangles | Far, triangles | Outline IoU top / side / front | Swap, km | Far texel, m |
+One-sided skins need a back (`core/far_backing.py`).
+
+| Hull | Full, triangles | Far, triangles | Outline IoU top / side / front | Swap, km | Far texel, m |
 |---|---|---|---|---|---|
 | `ea_omega` hull + drum | 15 982 + 1 876 | 2 736 + 314 | 0.969 / 0.962 / 0.959 (drum 0.99) | 13.5 | 1.7 |
 | `ea_nova` | 24 136 | 6 170 (twice its share) | 0.959 / **0.949** / 0.957 | 11.9 | 2.0 |
 | `ea_hyperion` | 17 986 | 3 138 | 0.963 / 0.955 / 0.987 | 8.4 | 2.8 |
 
-The far step takes 20 to 35 s a hull and about 1.5 GB. **The GPU** (RX 6950 XT, `forward_plus`, 1920x1080; triangles and draw
+The far step takes 20 to 35 s a hull, 1.5 GB. **The GPU** (RX 6950 XT, `forward_plus`, 1920x1080; triangles and draw
 calls with the empty scene's 24 000 and 1 taken off; `scripts/far_mesh_probe.sh`, pictures in
 `references/screenshots/M10-T89 far mesh/probe2/`):
 

@@ -248,6 +248,12 @@ pub struct ScsSimCore {
     pub(crate) tier_types: Vec<crate::tier::Type>,
     pub(crate) tier_pull: Vec<Vector3>,
     pub(crate) tier_period: i64,
+    // How the rows are drawn (`tier_draw_rows.rs`): the camera (World-local), the looks by class, the last frame's instances
+    // and the multimeshes they go to.
+    pub(crate) tier_eye: Vector3,
+    pub(crate) tier_looks: Vec<crate::tier_draw::Look>,
+    pub(crate) tier_batches: crate::tier_draw::Batches,
+    pub(crate) tier_meshes: Vec<Option<crate::tier_draw_rows::BatchMesh>>,
     pub(crate) tier_name_ids: Vec<u32>,
     pub(crate) next_tier_handle: i64,
     pub(crate) next_tier_ordinal: i64,

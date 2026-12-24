@@ -273,7 +273,7 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
 - **The lights.** On the loss its hull's and rotors' glowing surfaces (a `StandardMaterial3D` with emission, a shader with
   `emission_energy` or the sheen's `glow_energy`) get copies of their materials as surface overrides, and `_process` sets their
   strength to the stage's lights level while it changes; whole again (`Damageable.restore`), the shared materials come back. The
-  copies do not follow a later `texture_detail` change, and a hulk drawn as a far hull in the tier (`FarHulls`) shares the lit mesh.
+  copies do not follow a later `texture_detail` change. In the tier a hulk has a dark look of its own (`FarHulls.class_of_capital`, §17.14).
 - **Rows.** In the low-attention tier it is a `FLAG_HULK` row (§17.14): no force, no brain, never removed for being idle, its cruise
   ignored, the pull still on it. A hulk demoted goes cold at once (`settle_as_hulk`); one disabled while in the tier has its row
   marked (`TierDirector.mark_hulk`) and goes cold; promoted, its own damage keeps it a hulk. The drift is native already (Jolt near,

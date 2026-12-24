@@ -51,6 +51,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/frame_rows.rs": "ScsSimCore methods",
 	"res://native/src/row_commands.rs": "ScsSimCore methods",
 	"res://native/src/surface_rows.rs": "ScsSimCore methods",
+	"res://native/src/tier_draw_rows.rs": "ScsSimCore methods",
 	"res://native/src/tier_rows.rs": "ScsSimCore methods",
 	"res://native/src/voice_rows.rs": "ScsSimCore methods",
 	"res://native/src/turret_rows.rs": "ScsSimCore methods",
@@ -83,7 +84,7 @@ static func _guarded() -> PackedStringArray:
 			SimCoreTest.LAUNCHERS_FILE, SimCoreTest.ON_TRIGGER_FILE, SimCoreTest.FRIEND_LANE_FILE, SimCoreTest.GUN_FRIENDS_FILE,
 			SimCoreTest.ROUND_PACE_FILE, SimCoreTest.GUN_SPEC_FILE,
 			SimCoreTest.VOICE_KERNEL_FILE, SimCoreTest.RAM_TRACKER_FILE, SimCoreTest.SURFACE_KERNEL_FILE,
-			SimCoreTest.WEAPON_KERNEL_FILE, SimCoreTest.BRAIN_STEP_FILE, SimCoreTest.TIER_FILE, SimCoreTest.TIER_FIRE_FILE,
+			SimCoreTest.WEAPON_KERNEL_FILE, SimCoreTest.BRAIN_STEP_FILE, SimCoreTest.TIER_FILE, SimCoreTest.TIER_FIRE_FILE, SimCoreTest.TIER_DRAW_FILE,
 			SimCoreTest.EPHEMERIS_FILE, SimCoreTest.GRAVITY_FILE, SimCoreTest.FRAME_FILE, SimCoreTest.RADAR_KERNEL_FILE,
 			SimCoreTest.LANE_RUN_FILE])
 	for list: Array[String] in [SimCoreTest.KERNEL_CHILD_FILES, SimCoreTest.BRAIN_FILES, SimCoreTest.TURRET_KERNEL_FILES,

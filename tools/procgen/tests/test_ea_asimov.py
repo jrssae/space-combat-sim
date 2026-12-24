@@ -33,7 +33,7 @@ from tools.procgen.parts import ea_asimov as asi
 from tools.procgen.parts import ea_asimov_fidelity as fid
 from tools.procgen.parts import ea_hyperion as hy
 from tools.procgen.styles import ea_asimov as st
-from tools.procgen.tests import bay_interiors
+from tools.procgen.tests import bay_interiors, mesh_checks
 from tools.procgen.tests import convex_gap as cg
 from tools.procgen.tests import test_ea_craft_bay_clearance as bay
 from tools.procgen.tests.budget_table import read_budgets
@@ -124,6 +124,14 @@ class AsimovBuildTests(unittest.TestCase):
         np.testing.assert_allclose(np.array(pieces["band"]["pivot"]) + self.offset, asi.BAND_PIVOT, atol=1e-3)
         self.assertEqual(pieces["band"]["axis"], [0.0, 0.0, 1.0])
         self.assertAlmostEqual(pieces["band"]["spin_rad_s"], ea.BAND_SPIN_RAD_S)
+
+    def test_its_far_meshes_are_light_and_hold_its_outline(self) -> None:
+        """The band and the core's bowl are bare one-sided skins, which once made far meshes heavier than the hull."""
+        for name, piece in self.manifest["pieces"].items():
+            mesh = piece["mesh"]
+            self.assertEqual(len(mesh["lods"]), 1, name)
+            self.assertLess(mesh["lods"][0]["triangles"], min(3000, mesh["triangles"]), name)
+            mesh_checks.assert_far_mesh_holds(self, self.dir, mesh, self.manifest["dimensions_m"]["length"], name)
 
     def test_unarmed_with_four_engines_and_its_lights(self) -> None:
         self.assertEqual(loadout.problems(self.hp, loadout.read(), "ea_asimov"), [])

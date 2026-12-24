@@ -237,33 +237,57 @@ src/combat/destruction_director.gd   a tier death where its row flew; every deat
 **Far proxies, the radar and the explosion level of detail (T23).**
 
 ```
-native/src/tier.rs               adds each row's proxy (a far dot's paint, or a far hull class), fill_dots, fill_hulls and
+native/src/tier.rs               adds each row's proxy (a far dot's paint, or a far hull class), fill_dots and
                                  clear_of_statics (a promoted row moved clear of a rock or mine), engine-free
-native/src/tier_rows.rs          tier_set_proxy, tier_fill_dots, tier_fill_hulls, tier_targets, tier_target, tier_position,
+native/src/tier_rows.rs          tier_set_proxy, tier_fill_dots, tier_targets, tier_target, tier_position,
                                  tier_cleared; tier_take clears the row of the statics first
+native/src/tier_draw.rs          every far hull's meshes as instances of the batches all ships share (fill), engine-free; tier_draw_rows.rs
+                                 is its shell (tier_set_look, tier_set_turns, tier_set_own, tier_draw)
 native/src/sim_core/events.rs, views.rs  radar_contacts (the radar's contacts from the rows); select answers a parked marker from its
                                  tier row (the broadcasts); tier rows carry their ship's selection
 native/src/radar_kernel.rs       the radar sphere's plot (RadarModel.plot's maths), engine-free; radar_plot.rs is its shell
                                  (ScsRadarPlot)
 native/src/weapon_kernels.rs     a mine's trigger and blast over the sweep's rows, tier rows among them (mine_can_hurt)
 src/rendering/far_dots.gd        FarDots: the tier rows a few pixels across as a second source in the same buffer
-src/rendering/far_hulls.gd       FarHulls: the tier rows' hulls, one MultiMesh per mesh their bodies draw
+src/rendering/far_hulls.gd       FarHulls: the tier rows' hulls: the looks, the batches and each frame's upload
+src/rendering/far_hull_look.gd   FarHullLook: what a kind of ship shows far away, taken from a body's own picture, as parts of batches
+src/rendering/far_hull_batch.gd  FarHullBatch: every far instance of one mesh in one material (and one opacity): one draw call
 src/rendering/far_flashes.gd     FarFlashes: far deaths as point flashes in one MultiMesh (far_flash.gdshader)
 src/combat/explosion_lod.gd      ExplosionLod: the level from the distance and the hull's size; the flash's maths
 src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker id, from their rows
 ```
 
-- **Drawn.** At demotion the director gives a row the class of the mesh its body draws (`FarHulls.class_of`: a ship's textured
-  hull, a capital's `CapitalStandin.drawn_mesh()`; the box look shares one mesh per class) and its paint (`FarDots.asset_paint`).
+- **Drawn.** At demotion the director gives a row the class of what its body draws far away (`FarHulls.class_of`: a ship's
+  `tier_mesh()`, a stand-in's `drawn_mesh()`, the box look sharing one mesh per class; a capital's below) and its paint
+  (`FarDots.asset_paint`).
   Since M7-T26 each frame `FarDots.view_rows` tells the core the camera (`tier_set_view`), and a row whose radius covers fewer than
   `settings.far_ship_dot_px` is a dot instead of its hull (back a tenth inside, a visual-only column `dotted`): a fighter beyond
   the tier radius is a dot, a freighter keeps its shape. Each class's bounds follow its instances, so the importer's levels work
   on the far hulls too.
   Each frame `FarDots` writes its near ships' dots and then asks the core to write the tier dots after them into the same
-  buffer (one draw call), and `FarHulls` asks the core for each class's transforms. A promotion takes the row and shows the body
+  buffer (one draw call), and `FarHulls` asks the core for every batch's instances (`tier_draw`). A promotion takes the row and shows the body
   in the same tick, and a demotion parks the body and adds the row in the same tick, so a ship is drawn by one of the two in
   every frame. The far proxies' CPU update at `battle` 1 000 is about 0.2 ms a frame (580 dots and 97 hull instances), under
   the 0.5 ms that would have called for a compute pass, so none was built.
+- **Capitals (M10-T133).** No far ship has a node of its own. What a body would show out there is taken apart once a type
+  (`FarHullLook.of_capital`), and every mesh in one material is one batch for all ships (`FarHullBatch`):
+  - **Parts.** Each piece's full meshes and its far mesh, the gun pairs, the bay halls, the marks and the tip lights, each to the
+    range its node has on a body. The core places them in one pass over the rows (`tier_draw::fill`): on the row's pose, on a
+    section's pivot turned on by the row's time in the tier (`turned_s`, from `tier_set_turns`), or on the pose a gun was last held in.
+  - **A ship's own** (`FarHulls.take_capital`, at its demotion): its coloring (custom data, `skin_variant` in the shaders), its
+    guns' poses and its marks. The letters of one atlas and color share a batch, each with its cell (`far_mark.gdshader`).
+  - **The swap.** A `MultiMesh` has one opacity, so a far mesh fades in through `FADE_STEPS` batches over the opaque full hull, which
+    goes, with what rides on it, once the far mesh is whole, as `FarMeshRange` has it on a body. A far mesh whose fade would begin
+    past the edge begins it there and takes over within 1 km (`FarMeshRange.in_tier`; never nearer than 10 km), so a full hull is
+    drawn to about 12 km and not to 15. At the edge a ship looks the same on both sides.
+  - **Hulks.** A hulk's look is another one, its glow out; `TierDirector.mark_hulk` changes it when a ship is disabled, or whole
+    again, out there. Coming back, and at a death in the tier, the sections stand where they were drawn (`TierParking._turn_on`).
+  - **Ahead of time.** A type's look and its hidden nodes are built in a frame after its first ship was spawned (`FarHulls.expect`),
+    before the shader warm-up for what a mission starts with, so a fleet that goes into the tier builds nothing. Of a tick's 64
+    handovers a capital going in takes eight (`TierDirector.CAPITAL_HANDOVERS`), so no tick parks a fleet; the rest are drawn by their
+    bodies meanwhile.
+  - **Cost:** the table in [T133](../../milestones/m10/T133.md) (`scripts/tier_capitals_probe.sh`). The draws go with the kinds of ship
+    out there and not with their number.
 - **Radar and targeting.** A tier ship's marker is parked, so the player's candidates, a selection, its readout and the nearest
   hostile read the row by the marker's id (`TierTargets`): the selection names the same `Targetable` before, during and after
   the tier. A controller whose own ship is in the tier reads its own position from its row. A tier think that names or drops a
@@ -299,7 +323,7 @@ src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker i
   (`TierDirector.flying_position`, `flying_velocity`, the pool's in-play list), not its parked node.
 - **Console.** Provider `tier` gains `proxy_dots`, `proxy_hulls`, `proxy_us`, `flashes`, `cleared`; `kill target` destroys any
   selected target with a hull.
-- **Tests.** `test_tier_proxies` (every tier row drawn and on the radar, one multimesh per capital mesh, the handover frame, the
+- **Tests.** `test_far_hulls` (capitals: at the edge all a body shows and nothing twice, the fade, the sections' turn, hulks, shared draw calls), `test_tier_proxies` (every tier row drawn and on the radar, one multimesh per capital mesh, the handover frame, the
   selection through promotion and demotion, candidates and broadcasts, the rock for a fighter and for a capital by its hull, a
   release or death not counted as a promotion, a mine's blast on a tier row, the bench counts without a dead capital),
   `test_explosion_lod_maths` (the levels from pixels, the switch moving with the lines, the flash visible at the switch with the

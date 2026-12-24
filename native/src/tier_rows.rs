@@ -149,6 +149,7 @@ impl ScsSimCore {
         out.set("hull_fraction", t.hull_fraction[i]);
         out.set("accel", t.accel[i]);
         out.set("alpha", t.alpha[i]);
+        out.set("turned_s", t.turned_s[i]);
         let rc = &t.commands[i];
         let mut command = PackedFloat64Array::new();
         for v in rc.cmd {
@@ -673,6 +674,7 @@ impl ScsSimCore {
     #[func]
     fn tier_set_view(&mut self, eye: Vector3, m_per_m: f64) {
         tier::update_view(&mut self.tier, eye, m_per_m);
+        self.tier_eye = eye;
     }
 
     /// Rows drawn as far dots.
@@ -696,14 +698,6 @@ impl ScsSimCore {
         out.push(&buf.to_variant());
         out.push(&(n as i64).to_variant());
         out
-    }
-
-    /// The rows of far hull class `class` as MultiMesh transforms at their poses plus `offset`.
-    #[func]
-    fn tier_fill_hulls(&self, class: i64, offset: Vector3) -> PackedFloat32Array {
-        let mut out: Vec<f32> = Vec::new();
-        tier::fill_hulls(&self.tier, class as i32, offset, &mut out);
-        PackedFloat32Array::from(out.as_slice())
     }
 
     /// The tier rows a ship at `own_position` could select (M4-T23): not body `own_body`, within `sensor_range` or their

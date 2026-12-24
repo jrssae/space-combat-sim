@@ -26,20 +26,12 @@ def _samples(corners: np.ndarray) -> fm.Samples:
     return fm.sample(corners, np.zeros((len(corners), 3, 2)), np.zeros(len(corners), dtype=np.int64), CELL / fm.SAMPLES_PER_CELL, True)
 
 
-def _holes(vertices: np.ndarray, faces: np.ndarray) -> int:
-    """How many holes run through a closed skin (its genus), its loose pieces together."""
-    edges = len(np.unique(np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1), axis=0))
-    used = np.unique(faces)
-    pieces = len(np.unique(fm.components(faces, len(vertices))[used]))
-    return pieces - (len(used) - edges + len(faces)) // 2
-
-
 class FarBackingTests(unittest.TestCase):
     def test_a_one_sided_tube_is_cut_as_one_whole_plate(self) -> None:
         corners = _tube(RADIUS)
         samples = with_backs(corners, _samples(corners), CELL)
         vertices, faces, *_ = fm.skin(corners, samples, CELL)
-        self.assertEqual(_holes(vertices, faces), 1, "the tube's own bore and no other hole")
+        self.assertEqual(fm.tunnels(vertices, faces), 1, "the tube's own bore and no other hole")
 
     def test_the_backs_shape_the_skin_and_have_no_paint(self) -> None:
         corners = _tube(RADIUS)

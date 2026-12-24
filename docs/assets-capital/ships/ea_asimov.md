@@ -14,6 +14,7 @@ unarmed Earth Alliance liner (Q84). The shape is in `docs/design-references.md`,
 | Span, height | 347.4 m x 347.4 m (the sphere, 173.7 m in radius, centre 331.5 m aft) |
 | Pieces | `hull` and `band` (the turning habitat band, 236 to 428 m, with the skin ahead of it from the ring's aft edge at 202 m; a `CapitalRotor` at 0.05 rad/s), a 4 096 px atlas each |
 | Triangles | 19 358 drawn (hull 12 494 with the collars and the shuttle bay, band 6 864; capital budget 100 000) |
+| Far meshes | 3 186 from 4.7 km (hull 2 122, outline 0.967 / 0.962 / 0.990 top, side and front; band 1 064, 0.995 / 0.994 / 0.971). The band and the core's bowl are one-sided skins with nothing behind them, so they are given a back first (`far_backing.with_backs`) |
 | Texture sets | 109.3 MB high, 29.3 MB low (two 4 096 px atlases) |
 
 Bow to stern: the saucer bridge (a lens 93 m across at 0 to 94 m) with its ridge, the keel under it; the spine lofted through six

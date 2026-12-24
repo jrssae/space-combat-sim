@@ -44,6 +44,8 @@ uniform int bar_count_choices = 0;
 
 // The ship's livery and bar count (`BandTintMaterial.variant` packs them from the ship's name).
 instance uniform float skin_variant = 0.0;
+// The same as this instance has it: its own where many ships are drawn at once (custom data, zero for a mesh of its own).
+varying flat float v_variant;
 // A piece cut into its own frame (a break-up chunk, a sliced section) sits at its own origin: this puts it back in the piece's
 // frame, where the bars' sphere and the detail tile are laid out.
 instance uniform vec3 piece_offset = vec3(0.0);
@@ -54,6 +56,7 @@ varying vec3 v_nrm;
 void vertex() {
 	v_pos = VERTEX + piece_offset;
 	v_nrm = NORMAL;
+	v_variant = skin_variant + INSTANCE_CUSTOM.x;
 }
 
 // The paint with its band texels repainted in livery `index`, their brightness kept.
@@ -91,7 +94,7 @@ vec3 barred(vec3 paint, int livery, int choice) {
 void fragment() {
 	vec3 n_obj = normalize(v_nrm);
 	vec3 orm = texture(orm_map, UV).rgb;
-	int variant = int(round(skin_variant));
+	int variant = int(round(v_variant));
 	int livery = variant % MAX_LIVERIES;
 	vec3 paint = tinted(texture(albedo_map, UV).rgb, livery);
 	if (bar_radius > 0.0) {

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from ..core import capital as cap
 from ..core import collision as col
+from ..core import far_backing, far_mesh
 from ..core.context import AssetOutputs, BuildContext
 from ..parts import capital as cp
 from ..parts import capital_fittings as fittings
@@ -25,7 +26,7 @@ from ..parts import ea_asimov as asi
 from ..styles.ea_asimov import PATTERN, band_bars, ea_asimov
 
 ASSET_ID = "ea_asimov"
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4  # 4: far meshes with a back to the band and the bowl, which are drawn on their outer side alone
 SHIP_CLASS = "capital"
 LENGTH_M = asi.LENGTH_M
 VARIANTS = ("liner",)
@@ -87,6 +88,7 @@ def spec(variant: str = "liner") -> cap.CapitalSpec:
         bridge=cap.Pose((asi.SAUCER_AT[0], asi.SAUCER_AT[1] + 16.0, asi.SAUCER_AT[2])),
         pieces=PIECES,
         collision=COLLISION,
+        far_care=far_mesh.FarCare(prepare=far_backing.with_backs),
         piece_surface={"band": {"band_bars": band_bars()}},
         notes=("unarmed; no jump engine (it travels by the gates)",
                "four docking collars on the rim's lower teeth (docking_ports); the shuttle bay behind the hexagonal mouth holds a crew shuttle and a Kestrel"),

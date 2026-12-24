@@ -171,9 +171,14 @@ func shrink(factor: float) -> void:
 		_set_moving(moving)
 
 
+## The turn it has `seconds` after now, radians.
+func angle_after(seconds: float) -> float:
+	return fposmod(angle + spin_rad_s * seconds, TAU)
+
+
 ## The turn as drawn `fraction` of the way through the frame's tick.
 func visual_angle(fraction: float) -> float:
-	return fposmod(angle + spin_rad_s * (fraction - 1.0) * SimClock.tick_s(), TAU)
+	return angle_after((fraction - 1.0) * SimClock.tick_s())
 
 
 # Whether the player flies within the near radius of its skin (the think rate's rule, M4-T04), with a margin to leave it; no

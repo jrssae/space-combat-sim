@@ -48,6 +48,24 @@ func test_the_margin_stays_inside_the_swap() -> void:
 	assert_eq(FarMeshRange.margin_m(LOD, FarMeshRange.Mode.FAR), 0.0)
 
 
+func test_in_the_tier_a_later_swap_begins_at_the_edge_and_one_under_way_goes_on() -> void:
+	var early: Dictionary = FarMeshRange.in_tier(LOD, 11000.0)
+	var auto: FarMeshRange.Mode = FarMeshRange.Mode.AUTO
+	assert_eq(FarMeshRange.far_alpha(11000.0, early, auto), 0.0, "at the edge it looks as its body does")
+	assert_eq(FarMeshRange.shown(11000.0 + FarMeshRange.TIER_FADE_M, early, auto), FarMeshRange.Shown.FAR)
+	assert_eq(LOD["from_m"], 13500.0, "the manifest's entry stays as it is")
+	assert_eq(FarMeshRange.in_tier(LOD, 12500.0), LOD, "its fade is under way at the edge: the body's own goes on")
+	assert_eq(FarMeshRange.in_tier(LOD, 20000.0), LOD, "nor is one moved out that is over by then")
+	assert_eq(FarMeshRange.in_tier({}, 11000.0), {})
+	assert_eq(FarMeshRange.in_tier(LOD, 500.0), FarMeshRange.in_tier(LOD, FarMeshRange.TIER_SWAP_FROM_M), "a tier set nearer keeps the full hull near")
+
+
+func test_the_core_takes_the_fade_as_its_two_ends() -> void:
+	assert_eq(FarMeshRange.fade_m(LOD, FarMeshRange.Mode.AUTO), Vector2(12150.0, 14850.0))
+	assert_eq(FarMeshRange.fade_m(LOD, FarMeshRange.Mode.FAR), Vector2.ZERO, "the far mesh at every range")
+	assert_gt(FarMeshRange.fade_m(LOD, FarMeshRange.Mode.FULL).x, 1.0e6, "and at none")
+
+
 func test_apply_sets_the_node_range() -> void:
 	var node: MeshInstance3D = autofree(MeshInstance3D.new())
 	FarMeshRange.apply(node, LOD, FarMeshRange.Mode.AUTO)

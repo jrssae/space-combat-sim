@@ -8,7 +8,7 @@ extends Node
 ##
 ## Each tick the core names the fighters and capitals in Jolt beyond the demotion radius (the radius plus `HYSTERESIS`)
 ## and the tier rows within the radius, from the player's position; the director hands over at most `HANDOVERS_PER_TICK`
-## of them, promotions first. A demoted ship keeps its name, pilot, hull and selection; its body is parked (hidden, not
+## of them, promotions first (a capital going in counts as `CAPITAL_HANDOVERS`). A demoted ship keeps its name, pilot, hull and selection; its body is parked (hidden, not
 ## processing: out of Jolt, out of the scan, its hosted driver not live, its cannon idle). A capital parks with its turrets
 ## and emitters. With no live player nothing moves. With the radius at 0, or the core off, every tier row is promoted.
 ##
@@ -37,6 +37,9 @@ const PRIORITY: int = SimCore.PRIORITY - 1
 const HYSTERESIS: float = 0.1
 ## Handovers a tick carries at most (a battle's start would otherwise park hundreds in one tick).
 const HANDOVERS_PER_TICK: int = 64
+## A capital that goes into the tier counts as this many of them: with its turrets, marks and pieces it takes far longer to park
+## than a fighter. The rest of a fleet stays in Jolt, drawn by its bodies, for a few ticks more.
+const CAPITAL_HANDOVERS: int = 8
 const TIER_META: StringName = TierParking.TIER_META
 
 static var _current: TierDirector = null
@@ -128,6 +131,11 @@ static func radius_m() -> float:
 	return float(Settings.get_value(&"tier_radius_m"))
 
 
+## The distance ships are demoted at, m.
+static func edge_m() -> float:
+	return radius_m() * (1.0 + HYSTERESIS)
+
+
 ## The beat's period in ticks for `tier_hz`.
 static func period_ticks() -> int:
 	return AiThinkRate.period_ticks(float(Settings.get_value(&"tier_hz")), SimClock.ticks_per_second())
@@ -212,12 +220,12 @@ func step() -> void:
 		budget -= 1
 	if budget > 0:
 		# Every far body is asked for: one the director cannot demote must not use up a handover.
-		var far: PackedInt64Array = sim.core.tier_far_bodies(at, player_body, radius * (1.0 + HYSTERESIS), sim.core.node_count())
+		var far: PackedInt64Array = sim.core.tier_far_bodies(at, player_body, edge_m(), sim.core.node_count())
 		for body_id: int in far:
 			if budget <= 0:
 				break
 			if demote_body(body_id):
-				budget -= 1
+				budget -= CAPITAL_HANDOVERS if _parking.has_capital(body_id) else 1
 	last_us = Time.get_ticks_usec() - started
 
 
@@ -279,6 +287,9 @@ func mark_hulk(cap: CapitalBody, on: bool) -> bool:
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	if cap == null or sim == null or sim.core == null or not _parking.has_capital(cap.get_instance_id()):
 		return false
+	var hulls: FarHulls = FarHulls.of(world)
+	if hulls != null:  # its lights go out, or on again, with it
+		hulls.take_capital(sim.core, cap, on)
 	return bool(sim.core.tier_set_hulk(cap.get_instance_id(), on))
 
 

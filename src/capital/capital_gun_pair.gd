@@ -97,6 +97,16 @@ func draw_turn(fraction: float) -> void:
 	_pitch.rotation = Vector3(turn.y, 0.0, 0.0)
 
 
+## Its picture's two frames on the ship as it is drawn now: what only turns, then what tilts too (`tilts`).
+func picture_poses() -> Array[Transform3D]:
+	return [visual_pivot.transform, visual_pivot.transform * _pitch.transform]
+
+
+## Whether `part` of its picture tilts with the guns.
+func tilts(part: MeshInstance3D) -> bool:
+	return part.get_parent() == _pitch
+
+
 ## What rides on its section's chunk when the ship breaks up: `{shapes, meshes}` as it stands now, the shapes as
 ## `CapitalSections.shapes_of` gives them and each mesh with its `transform`, in the ship's frame.
 func remains() -> Dictionary:

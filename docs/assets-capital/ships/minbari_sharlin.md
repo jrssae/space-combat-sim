@@ -128,8 +128,8 @@ so many slots, and wore down the blades and stalks instead (up to 54 m), while t
 more (`FAR_CARE`, `far_mesh.FarCare`): its outermost points are held where they are, with one more every 32 m within 123 m of each
 (`held_points`), so no blade thins to a neck under its tip; and the paint is weighed by surface. Every tip stays within 3 m. The model's
 ribs and lobes are sheets drawn on one side with nothing behind them: cut as they are they came out as a sieve of 3 300 holes, dark back layers
-showing through as dots and six times the triangles. `far_backing.with_backs` puts a back behind each. No other hull asks for any of it,
-and theirs are made as before.
+showing through as dots and six times the triangles. `far_backing.with_backs` puts a back behind each. Of the other hulls only the
+Asimov asks for a back; theirs are made as before.
 
 ### Wireframe
 
