@@ -285,6 +285,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T202](m10/T202.md) | A | Capital ships cast shadows on themselves: a trial (Q295) | - | Opus | in progress |
 | [T203](m10/T203.md) | A | Allied capital ships keep apart and stop ramming each other (Q304) | T201 | Opus | not started |
 | [T204](m10/T204.md) | A | A beaten capital retreats first, then jumps; a time limit on every ship's own jump point (Q305) | T201, T203 | Opus | not started |
+| [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
