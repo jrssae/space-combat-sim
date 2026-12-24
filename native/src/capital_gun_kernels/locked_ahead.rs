@@ -73,9 +73,10 @@ pub(crate) fn crossing_open<F: Fn(i64) -> Option<usize>>(
     let (basis, origin) = (&rows.bases[r], rows.positions[r]);
     let line = |k: u32| m.crossing_line(c, basis, origin, Some(range_m), k);
     let barrels = 0..m.spec.barrels.max(1);
+    let far = r >= rows.body_ids.len() - rows.tier_rows;
     let meets = barrels.clone().any(|k| {
         let (from, way) = line(k);
-        line_meets(world, j, gun, from, way, rows.velocities[r])
+        line_meets(world, j, gun, from, way, rows.velocities[r], far)
     });
     let blocked = meets
         && barrels.clone().any(|k| {

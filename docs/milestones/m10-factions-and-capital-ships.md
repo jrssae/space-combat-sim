@@ -190,7 +190,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T102](m10/T102.md) | F | Existing fighters reviewed to the fighter recipe | T91, T97 | Opus | done |
 | [T103](m10/T103.md) | F | Cockpit views for every fighter and small civilian vessel (Q253) | T100, T97 | Opus | in progress |
 | [T104](m10/T104.md) | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | done |
-| [T105](m10/T105.md) | E | Capital drums turned by the native core | T68, T16, T85 | Opus | not started |
+| [T105](m10/T105.md) | E | Capital drums turned by the native core | T68, T16, T85 | Opus | in progress |
 | [T106](m10/T106.md) | G | Livery colours converted once (Q125 follow-up) | T97 | Opus | done |
 | [T107](m10/T107.md) | G | Livery choice and ship descriptions in the ship list | T98, T100, T106 | Opus | not started |
 | [T108](m10/T108.md) | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | done |

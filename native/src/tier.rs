@@ -75,8 +75,7 @@ pub struct TierRows {
     pub proxy: Vec<i32>,
     /// A row with a far hull that is a dot for now (M7-T26): only a few pixels across from the camera (`update_view`).
     pub dotted: Vec<bool>,
-    /// Seconds the row has been in the tier (its rotating sections turn on by them), and what of its look is its own.
-    pub turned_s: Vec<f64>,
+    /// What of its look is its own.
     pub own: Vec<Own>,
     /// A far dot's paint, linear rgb.
     pub paint: Vec<[f32; 3]>,
@@ -149,7 +148,6 @@ impl TierRows {
         self.speed_limit.push(0.0);
         self.proxy.push(-1);
         self.dotted.push(false);
-        self.turned_s.push(0.0);
         self.own.push(Own::default());
         self.paint.push([0.5, 0.5, 0.5]);
         self.half_extents.push(Vector3::ZERO);
@@ -192,7 +190,6 @@ impl TierRows {
         self.speed_limit.swap_remove(at);
         self.proxy.swap_remove(at);
         self.dotted.swap_remove(at);
-        self.turned_s.swap_remove(at);
         self.own.swap_remove(at);
         self.paint.swap_remove(at);
         self.half_extents.swap_remove(at);
@@ -343,7 +340,6 @@ pub fn step(
         let w = add(t.angular[i], scale(t.alpha[i], dt32));
         t.angular[i] = w;
         t.bases[i] = rotate_basis(&t.bases[i], w, dt);
-        t.turned_s[i] += dt;
     }
     beats
 }

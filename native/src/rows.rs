@@ -94,6 +94,26 @@ pub struct Stealth {
     pub locks: Vec<Lock>,
 }
 
+/// A rotating section of a capital in the low-attention tier, where it stands this tick: its body, that body's hull and its pose.
+/// It is no contact and has no row of its own: only a far shot's line meets it (`Rows::piece`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FarPart {
+    pub body: i64,
+    pub hull: i64,
+    pub basis: Basis,
+    pub origin: Vector3,
+}
+
+/// A body with a surface as a line meets it, whether a row or a `FarPart` says where it stands.
+#[derive(Clone, Copy)]
+pub struct Piece<'a> {
+    pub body: i64,
+    pub hull: i64,
+    pub basis: &'a Basis,
+    pub origin: Vector3,
+    pub surface: &'a Surface,
+}
+
 /// The big hulls by body id.
 pub type Surfaces = HashMap<i64, Arc<Surface>>;
 
@@ -143,6 +163,8 @@ pub struct Rows {
     pub node_count: usize,
     // The low-attention tier's rows at the end (M4-T21): the scan GDScript holds stops before them.
     pub tier_rows: usize,
+    /// The rotating sections of the tier's capitals, sorted by body (they are not rows).
+    pub far_parts: Vec<FarPart>,
 }
 
 /// A round in flight that is still speeding up: its bolt, what its velocity gains a second (World), and for how much longer.
@@ -269,6 +291,7 @@ impl Clone for Rows {
             id_rows,
             node_count,
             tier_rows,
+            far_parts,
         } = source;
         self.body_ids.clone_from(body_ids);
         self.ids.clone_from(ids);
@@ -296,6 +319,7 @@ impl Clone for Rows {
         self.id_rows.clone_from(id_rows);
         self.node_count = *node_count;
         self.tier_rows = *tier_rows;
+        self.far_parts.clone_from(far_parts);
     }
 }
 
@@ -398,6 +422,7 @@ impl Rows {
         self.id_rows.clear();
         self.node_count = 0;
         self.tier_rows = 0;
+        self.far_parts.clear();
     }
 
     /// Rebuilds `id_rows` from `ids`.
@@ -505,6 +530,18 @@ impl Rows {
         }
         let surfaces = self.surfaces.as_ref()?;
         surfaces.get(self.body_ids.get(r)?).map(|s| s.as_ref())
+    }
+
+    /// Body `body` as a line meets it: at its row `row`, or without one as a far capital's rotating section. None for a body with no
+    /// surface.
+    pub fn piece(&self, body: i64, row: Option<usize>) -> Option<Piece<'_>> {
+        if let Some(r) = row {
+            let surface = self.surface(r)?;
+            return Some(Piece { body, hull: self.hull_ids[r], basis: &self.bases[r], origin: self.positions[r], surface });
+        }
+        let part = &self.far_parts[self.far_parts.binary_search_by_key(&body, |p| p.body).ok()?];
+        let surface = HashMap::get(self.surfaces.as_ref()?, &body)?;
+        Some(Piece { body, hull: part.hull, basis: &part.basis, origin: part.origin, surface })
     }
 
     /// Whether row `r` is part of body `owner`: the body itself or a rotating section of its hull (a capital's drum, the

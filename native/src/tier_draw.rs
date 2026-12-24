@@ -3,16 +3,14 @@
 // Engine-free: plain columns in, MultiMesh buffers out; the shell (tier_draw_rows.rs) takes the looks and hands the buffers over.
 use godot::builtin::{Basis, Vector3};
 
-use crate::tier::{TierRows, rotate_basis};
-use crate::v3::{add, length, scale, sub, xform};
+use crate::rotors::{Pose, Rotors, compose, place};
+use crate::tier::TierRows;
+use crate::v3::{add, length, sub};
 
 /// Floats an instance: a 3x4 transform, then four of custom data.
 pub const STRIDE: usize = 16;
 /// The batches after a far mesh's own that draw it part faded, from the faintest: a batch has one opacity for all it draws.
 pub const FADE_STEPS: usize = 6;
-
-/// A part's place: a basis and an origin in the frame it hangs in.
-pub type Pose = (Basis, Vector3);
 
 /// One mesh of a look, or of one ship alone.
 #[derive(Clone)]
@@ -32,14 +30,6 @@ pub struct Part {
     pub tinted: bool,
 }
 
-/// A rotating section: its place among the ship's turns, its pivot on the hull, its unit axis and its spin, rad/s.
-pub struct Section {
-    pub rotor: usize,
-    pub pivot: Vector3,
-    pub axis: Vector3,
-    pub spin: f64,
-}
-
 /// One piece's change from its full meshes (`near`) to its far mesh, which fades in between `from_m` and `to_m` over them.
 pub struct Swap {
     pub section: Option<usize>,
@@ -53,17 +43,17 @@ pub struct Swap {
 /// What ships of one kind are drawn with.
 #[derive(Default)]
 pub struct Look {
-    pub sections: Vec<Section>,
+    /// Its rotating sections: each one's place among the ship's turning pieces (`Rotors::of`).
+    pub sections: Vec<usize>,
     pub swaps: Vec<Swap>,
     pub loose: Vec<Part>,
 }
 
-/// What one ship has of its own: its coloring, its sections' turns when it came into the tier, the poses its guns are held in,
-/// and its marks (its name's letters), each with the swap that hides it, if one does.
+/// What one ship has of its own: its coloring, the poses its guns are held in, and its marks (its name's letters), each with the
+/// swap that hides it, if one does.
 #[derive(Default)]
 pub struct Own {
     pub tint: f32,
-    pub turns: Vec<f64>,
     pub held: Vec<Pose>,
     pub marks: Vec<(Option<usize>, Part)>,
 }
@@ -133,10 +123,10 @@ pub fn fade_batch(alpha: f64) -> usize {
     1 + ((alpha * FADE_STEPS as f64) as usize).min(FADE_STEPS - 1)
 }
 
-/// Writes every row that is drawn as a hull into `out` for a camera at `eye` (the rows' frame) with `zoom` (its projection's height
-/// scale), at its pose plus `offset`.
+/// Writes every row that is drawn as a hull into `out`, its sections turned as `rotors` has them, for a camera at `eye` (the rows'
+/// frame) with `zoom` (its projection's height scale), at its pose plus `offset`.
 /// Returns how many rows it drew.
-pub fn fill(t: &TierRows, looks: &[Look], eye: Vector3, zoom: f64, offset: Vector3, out: &mut Batches) -> usize {
+pub fn fill(t: &TierRows, rotors: &Rotors, looks: &[Look], eye: Vector3, zoom: f64, offset: Vector3, out: &mut Batches) -> usize {
     out.clear();
     let mut shown = 0;
     let mut turned: Vec<Pose> = Vec::new();
@@ -151,7 +141,8 @@ pub fn fill(t: &TierRows, looks: &[Look], eye: Vector3, zoom: f64, offset: Vecto
         let own = &t.own[i];
         let hull: Pose = (t.bases[i], t.positions[i]);
         turned.clear();
-        turned.extend(look.sections.iter().map(|s| section_pose(&hull, s, own, t.turned_s[i])));
+        let pieces = rotors.of(t.body_ids[i]);
+        turned.extend(look.sections.iter().map(|&k| pieces.get(k).map_or(hull, |r| r.pose(&hull))));
         let ship = Ship { hull, turned: &turned, own, eye, zoom, offset };
         for (k, swap) in look.swaps.iter().enumerate() {
             let middle = place(ship.frame(swap.section), swap.middle);
@@ -205,28 +196,6 @@ impl Ship<'_> {
         let custom = if part.tinted { [self.own.tint, 0.0, 0.0, 0.0] } else { part.custom };
         out.push(part.batch + step, &pose.0, add(pose.1, self.offset), part.reach, &custom);
     }
-}
-
-// The rotating section `s` on a hull at `hull`, `seconds` after the ship came into the tier.
-fn section_pose(hull: &Pose, s: &Section, own: &Own, seconds: f64) -> Pose {
-    let start = own.turns.get(s.rotor).copied().unwrap_or(0.0);
-    let turn = (start + s.spin * seconds).rem_euclid(std::f64::consts::TAU);
-    // About its axis as the hull holds it: a turn of `turn` in one step.
-    let basis = rotate_basis(&hull.0, scale(xform(&hull.0, s.axis), turn as f32), 1.0);
-    (basis, place(hull, s.pivot))
-}
-
-fn place(pose: &Pose, at: Vector3) -> Vector3 {
-    add(pose.1, xform(&pose.0, at))
-}
-
-fn compose(a: &Pose, b: &Pose) -> Pose {
-    let r = &b.0.rows;
-    let row = |k: usize| {
-        let f = a.0.rows[k];
-        add(add(scale(r[0], f.x), scale(r[1], f.y)), scale(r[2], f.z))
-    };
-    (Basis { rows: [row(0), row(1), row(2)] }, place(a, b.1))
 }
 
 fn distance(a: Vector3, b: Vector3) -> f64 {

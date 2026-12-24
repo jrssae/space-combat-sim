@@ -164,8 +164,8 @@ impl Run {
 fn a_line_at_a_big_hull_meets_its_surface_and_names_the_volume() {
     let rows = rows_of(&[(2, v(0.0, 0.0, -2000.0), 200.0, KIND_CAPITAL, 1, FLAG_TIER)]);
     let clock = Clock { now_s: 0.0, tick: 0, ticks_per_s: TPS, seed: 7 };
-    let (point, local, volume, row) = line_hit(&rows, 0, &[], Vector3::ZERO, v(0.0, 0.0, -2000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line");
-    assert_eq!(row, 0);
+    let Struck { point, local, volume, body, .. } = line_hit(&rows, 0, &[], Vector3::ZERO, v(0.0, 0.0, -2000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line");
+    assert_eq!(body, 2);
     assert_eq!(volume, 0);
     assert!((point.z + 1800.0).abs() < 0.1, "the near end of the box (z {})", point.z);
     assert!((local.z - 200.0).abs() < 0.1, "in its own frame");
@@ -196,22 +196,48 @@ fn a_line_meets_a_rotating_piece_standing_before_the_hull() {
         rest: Vector3::ZERO,
         tier_targets: true,
     };
-    assert_eq!(piece_rows(&world, 0), vec![1], "the drum is the hull's piece");
-    assert!(piece_rows(&world, 1).is_empty(), "and has none of its own");
+    let pieces = pieces_of(&world, 0);
+    assert_eq!(pieces.iter().map(|p| p.body).collect::<Vec<_>>(), vec![3], "the drum is the hull's piece");
+    assert!(pieces_of(&world, 1).is_empty(), "and has none of its own");
     let clock = Clock { now_s: 0.0, tick: 0, ticks_per_s: TPS, seed: 7 };
-    let (point, local, _, row) = line_hit(&rows, 0, &[1], Vector3::ZERO, v(0.0, 0.0, -2000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line");
-    assert_eq!(row, 1, "the drum before the hull takes the shot");
+    let Struck { point, local, body, hull, .. } = line_hit(&rows, 0, &pieces, Vector3::ZERO, v(0.0, 0.0, -2000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line");
+    assert_eq!((body, hull), (3, rows.hull_ids[1]), "the drum before the hull takes the shot");
     assert!((point.z + 1500.0).abs() < 0.1, "the near end of the drum (z {})", point.z);
     assert!((local.z - 200.0).abs() < 0.1, "in the drum's own frame");
     // Without its pieces the line reaches the hull.
-    assert_eq!(line_hit(&rows, 0, &[], Vector3::ZERO, v(0.0, 0.0, -2000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line").3, 0);
+    assert_eq!(line_hit(&rows, 0, &[], Vector3::ZERO, v(0.0, 0.0, -2000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line").body, 2);
+}
+
+#[test]
+fn a_line_meets_the_drum_of_a_far_hull_that_has_no_row() {
+    let mut rows = rows_of(&[(2, v(0.0, 0.0, -2000.0), 200.0, KIND_CAPITAL, 1, FLAG_TIER)]);
+    let mut drum = hull();
+    drum.named_by = 2;
+    rows.surfaces = Some(Arc::new(HashMap::from_iter([(2, Arc::new(hull())), (3, Arc::new(drum))])));
+    rows.far_parts.push(crate::rows::FarPart { body: 3, hull: -30, basis: Basis::IDENTITY, origin: v(0.0, 0.0, -1700.0) });
+    let world = GunWorld {
+        rows: &rows,
+        hull_rows: &[],
+        owner_rows: &[],
+        hostile: &[],
+        factions: 0,
+        row_of: |body: i64| rows.body_ids.iter().position(|&b| b == body),
+        rest: Vector3::ZERO,
+        tier_targets: true,
+    };
+    let clock = Clock { now_s: 0.0, tick: 0, ticks_per_s: TPS, seed: 7 };
+    let struck = line_hit(&rows, 0, &pieces_of(&world, 0), Vector3::ZERO, v(0.0, 0.0, -2000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line");
+    assert_eq!((struck.body, struck.hull), (3, -30), "the drum before the hull takes the shot");
+    assert!((struck.point.z + 1500.0).abs() < 0.1, "the near end of the drum (z {})", struck.point.z);
+    let aim = far_aim(&rows, 0, &pieces_of(&world, 0), Vector3::ZERO, Vector3::ZERO);
+    assert!((aim.z + 1500.0).abs() < 0.1, "a gun with no point of its own aims at the drum in its way (z {})", aim.z);
 }
 
 #[test]
 fn a_line_at_a_fighter_meets_its_sphere() {
     let rows = rows_of(&[(2, v(0.0, 0.0, -1000.0), 10.0, KIND_SHIP, 1, FLAG_TIER)]);
     let clock = Clock { now_s: 0.0, tick: 0, ticks_per_s: TPS, seed: 7 };
-    let (point, _, volume, _) = line_hit(&rows, 0, &[], Vector3::ZERO, v(0.0, 0.0, -1000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line");
+    let Struck { point, volume, .. } = line_hit(&rows, 0, &[], Vector3::ZERO, v(0.0, 0.0, -1000.0), 0.0, 0.0, &clock, 1, 0).expect("on the line");
     assert_eq!(volume, -1);
     assert!((point.z + 993.0).abs() < 0.01, "on 0.7 of its radius");
 }

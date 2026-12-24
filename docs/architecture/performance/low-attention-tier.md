@@ -242,7 +242,7 @@ native/src/tier.rs               adds each row's proxy (a far dot's paint, or a 
 native/src/tier_rows.rs          tier_set_proxy, tier_fill_dots, tier_targets, tier_target, tier_position,
                                  tier_cleared; tier_take clears the row of the statics first
 native/src/tier_draw.rs          every far hull's meshes as instances of the batches all ships share (fill), engine-free; tier_draw_rows.rs
-                                 is its shell (tier_set_look, tier_set_turns, tier_set_own, tier_draw)
+                                 is its shell (tier_set_look, tier_set_own, tier_draw)
 native/src/sim_core/events.rs, views.rs  radar_contacts (the radar's contacts from the rows); select answers a parked marker from its
                                  tier row (the broadcasts); tier rows carry their ship's selection
 native/src/radar_kernel.rs       the radar sphere's plot (RadarModel.plot's maths), engine-free; radar_plot.rs is its shell
@@ -273,7 +273,7 @@ src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker i
   (`FarHullLook.of_capital`), and every mesh in one material is one batch for all ships (`FarHullBatch`):
   - **Parts.** Each piece's full meshes and its far mesh, the gun pairs, the bay halls, the marks and the tip lights, each to the
     range its node has on a body. The core places them in one pass over the rows (`tier_draw::fill`): on the row's pose, on a
-    section's pivot turned on by the row's time in the tier (`turned_s`, from `tier_set_turns`), or on the pose a gun was last held in.
+    section's pivot at the turn the core has for it (`rotors.rs`; `tier_step` turns it on), or on the pose a gun was last held in.
   - **A ship's own** (`FarHulls.take_capital`, at its demotion): its coloring (custom data, `skin_variant` in the shaders), its
     guns' poses and its marks. The letters of one atlas and color share a batch, each with its cell (`far_mark.gdshader`).
   - **The swap.** A `MultiMesh` has one opacity, so a far mesh fades in through `FADE_STEPS` batches over the opaque full hull, which

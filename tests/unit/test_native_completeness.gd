@@ -11,6 +11,7 @@ const GUARDED_ELSEWHERE: Dictionary[String, String] = {
 	"res://native/src/sweep_cells.rs": "res://tests/unit/test_sweep_cells.gd",
 	"res://native/src/ram_sweep.rs": "res://tests/unit/test_ram_sweep_native.gd",
 	"res://native/src/stealth.rs": "res://tests/unit/test_stealth_rows.gd",
+	"res://native/src/rotors.rs": "res://tests/unit/test_rotor_core.gd",
 }
 ## The engine shells: files that hold engine types by design, each with the reason.
 const SHELLS: Dictionary[String, String] = {
@@ -54,6 +55,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/row_commands.rs": "ScsSimCore methods",
 	"res://native/src/surface_rows.rs": "ScsSimCore methods",
 	"res://native/src/tier_draw_rows.rs": "ScsSimCore methods",
+	"res://native/src/rotor_rows.rs": "ScsSimCore methods",
 	"res://native/src/tier_rows.rs": "ScsSimCore methods",
 	"res://native/src/voice_rows.rs": "ScsSimCore methods",
 	"res://native/src/turret_rows.rs": "ScsSimCore methods",

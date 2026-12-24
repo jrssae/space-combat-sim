@@ -362,12 +362,6 @@ func applied_force() -> Vector3:
 	return flight.out_vectors[row * FlightBatch.OUT_VECTORS + FlightBatch.Out.FORCE] if row >= 0 else Vector3.ZERO
 
 
-## One tick of its rotating sections (`CapitalFlight` calls it before Jolt's step).
-func step_rotors(delta: float) -> void:
-	for rotor: CapitalRotor in rotors:
-		rotor.step(delta)
-
-
 func unpark_from_tier(xform: Transform3D, velocity: Vector3, spin: Vector3) -> void:
 	super.unpark_from_tier(xform, velocity, spin)
 	# Its helm steered it in the tier too (M10-T16): the mirror takes the helm's course back, never the other way.

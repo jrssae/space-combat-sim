@@ -120,10 +120,12 @@ func _physics_process(delta: float) -> void:
 	var slots := PackedInt32Array()
 	var bodies := PackedInt64Array()
 	var states := PackedVector3Array()
+	var in_play: Array[CapitalShip] = []
 	for ship: CapitalShip in _ships:
-		if not is_instance_valid(ship) or not ship.is_inside_tree() or not ship.can_process() or ship.flight_slot < 0:
-			continue
-		ship.step_rotors(delta)
+		if is_instance_valid(ship) and ship.is_inside_tree() and ship.can_process() and ship.flight_slot >= 0:
+			in_play.append(ship)
+	CapitalRotorRows.turn_on(sim.core, in_play, delta)
+	for ship: CapitalShip in in_play:
 		ship.advance_hulk(delta)
 		var b: Basis = ship.global_basis
 		states.append_array([b.x, b.y, b.z, ship.linear_velocity])

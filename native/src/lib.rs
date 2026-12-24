@@ -62,6 +62,8 @@ mod bolt_sync;
 mod sweep_cells;
 
 // M4-T21: the low-attention tier's rows and integrator, and the core's shell around them.
+mod rotor_rows;
+mod rotors;
 mod tier;
 mod tier_rows;
 

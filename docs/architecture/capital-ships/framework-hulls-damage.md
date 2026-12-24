@@ -47,7 +47,9 @@ src/capital/capital_body.gd        CapitalBody (RigidBody3D): what every capital
                                    jump drive, tier hand-over); CapitalStandin (bench, until T45) and CapitalShip extend it
 src/capital/capital_ship.gd        CapitalShip: a catalogue capital built from its spec and manifest (T05's framework); the build, surfaces
                                    and drive refit are `capital_assembly.gd`, `capital_surfaces.gd`, `capital_propulsion.gd`
-src/capital/capital_rotor.gd       CapitalRotor (AnimatableBody3D): one rotating section, turned about its pivot each tick
+src/capital/capital_rotor.gd       CapitalRotor (AnimatableBody3D): one rotating section, put where the core has it
+src/capital/capital_rotor_rows.gd  CapitalRotorRows: the turning pieces to and from the core
+native/src/rotors.rs               every turning piece's turn, place and nearness; shell: rotor_rows.rs
 src/capital/capital_flight.gd      CapitalFlight (World child, priority -1): every capital through ScsFlightStep in one call
 native/src/capital_helm.rs         the helm (M10-T16, Q70; T07's GDScript CapitalHelm before): heading, velocity and top to a command (§22.10)
 src/capital/capital_propulsion.gd  CapitalPropulsion, pure: the engines as the step's nozzles; the gravitic flight spec (Q51)
@@ -83,7 +85,11 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
   (`top_level`), aimed one tick ahead of the hull (its velocity and spin) so the two move together through Jolt's step, its
   collision the piece's sections in its own frame, no collision with its own hull. Its picture turns on a pivot under the hull,
   interpolated each frame. A rebase or the tier's return puts it beside the hull as a teleport (static, placed, kinematic again),
-  as the station's drum. Its `Damageable` shares the capital's hull points and passes its signals on. Its break-up chunk draws
+  as the station's drum. The core works it out (`rotors.rs`), one row a piece: `CapitalFlight` has every piece in play turned in
+  one call before Jolt's step (`CapitalRotorRows.turn_on`: the turn, the place one tick on, and whether its body moves in Jolt, by
+  the player's distance) and the bodies take the answer on the main thread. The tier turns the same rows, so a drum has one turn
+  near and far, kept when its body comes back or breaks up (`take_turns`). A turning gun (`CapitalGunPair`) is such a row, posed
+  by its aim. Its `Damageable` shares the capital's hull points and passes its signals on. Its break-up chunk draws
   with its own piece's maps (`MeshAssets.chunk_mesh`'s `piece`).
 - **Hit volumes in the core.** The hull's and each rotor's section volumes, with the convex hulls they are fitted to, are the
   bodies' surfaces (`ScsSimCore.set_surface`, §20.1; the rotor named by its hull): the hit sweep lands bolts on the shape Jolt
@@ -133,12 +139,12 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
 - **Jump points.** `can_open_jump_point` per hull type (Q22; the test cruiser can, as a test hull); `open_own_point(pool)` opens
   a point at its `jump_point` anchor, sized for its anchor's mouth, held by it (hold range a length past the anchor) and
   collapsing as M6-T23 says; its drive recharges by class (`CapitalData`).
-- **Per tick and per event.** Native: the helm (M10-T16), the flight step, the surfaces, the rams. GDScript per tick and per
-  capital: the rotors' placing, the wind-down and the flight's packing.
+- **Per tick and per event.** Native: the helm (M10-T16), the flight step, the surfaces, the rams, the
+  turning pieces. GDScript per tick and per capital: moving the rotors' bodies, the wind-down and the flight's packing.
 - **Console.** Command `capital [info|list|spawn|helm|jump|focus|sections|damage]`, provider `capital` (`info.md`).
 - **Tests.** `test_capital_propulsion`, `test_capital_helm`, `test_capital_sections` (unit); `test_capital_ship` (the main
   scene: the body and damping, both drives flown natively, a flip, a rebase, the tier hand-over, a ram on the bow, a held point,
-  the console); `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
+  the console); Rust `rotors::tests` and `test_capital_rotor_parity`, `test_rotor_core`; `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
   reactor lost, a drifting hulk, the magazine blowing, the console).
   Healing and shock: Rust `damage_store::tests::healing`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on
   the store and its copies, the data), `test_capital_recovery` (in the world: near and far, the limit, a retreat that holds, the

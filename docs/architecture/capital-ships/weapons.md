@@ -334,29 +334,29 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   anti-capital and dual mounts, rank by role, what the ship perceives, so a disguised renegade is passed by, Q55; its arc; its own
   hull hiding the target). A fixed gun fires only with the target in its own cone (the helm's job). The shots are those its own
   cycle gives since the last roll (`turret_kernels::next_ready`: bursts, spacing, its ship's rate of fire), never shots it was
-  already owed, so a ship crossing the tier's edge either way neither bursts nor pauses: the near step and the rolls share the
+  already owed: the near step and the rolls share the
   mounts' timers. Each bolt's line is thrown off its aim by a uniform cone (the weapon's spread), a Gaussian of half the gate's
   allowance and the target's unforeseen manoeuvres over the flight (`FIGHTER_DODGE_MPS2`, `CAPITAL_DODGE_MPS2`), then met on the
   target's surface (§22.6's volumes; the point names its section), or a rotating piece's (an Omega's drum, a body of its own whose
   surface goes by the hull's name) when the line reaches that first, or on 0.7 of a fighter's sphere. The aim is the brain's
-  subsystem, else where the line to the centre meets the hull, else its largest volume.
+  subsystem, else where the line to the centre meets the hull or such a piece, else its largest volume.
+  A far ship's drum has no row: each sync keeps where it stands (`Rows::far_parts`), so a far line meets it and names its section, and
+  it hides a target from its own ship's guns, as near.
   A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
   (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's batteries take a share of what comes at its
-  hull: `PD_SHARE` (0.95, fitted to two Omegas broadside in play with their hangars empty) to the power of the shot's toughness, scaled by the batteries
+  hull: `PD_SHARE` (0.52, fitted to two Omegas broadside in play, hangars empty) to the power of the shot's toughness, scaled by the batteries
   still working; friendly fire and a disguised shooter's shots are not taken (Q81).
 - **Tier rows keep their surface.** A capital's tier row has `ROLE_SURFACE` (`tier_add`), so beams and the far rolls meet its
-  volumes and name a section; before, far beam hits met a sphere and fell to the per-hit GDScript path.
+  volumes and name a section.
 - **Landing.** Far hits land on the damage store in one batch (`ScsCapitalGuns.land_far`, T75's `landing::land`, the point in the
   body's frame from its row), with one `HitSummary` (cause `bolt`) a damaged ship a tick, the turrets' attacker memory and the
   disguise given away by a hit; `FarCapitalFire` (GDScript) takes the batches as `CapitalBeams` does, and a far shooter's shot at
   the player or its broadcast faction's side reveals it (`Transponder.note_shot_at`). Near guns take far rows as targets too
-  (`GunWorld.tier_targets`), so a fight across the tier's edge is fought from both ends.
+  (`GunWorld.tier_targets`).
 - **Readouts.** `ScsCapitalGuns.far_readouts`, `far_us`, `far_land_us`, `set_far_log`/`far_log`; provider `capital_guns` (`far_*`).
-- **Tests.** Rust `capital_far_fire::tests` (the line on a surface, on a drum before the hull and on a sphere, the cycle and its
-  hits, the hand-over's timers, seeded,
+- **Tests.** Rust `capital_far_fire::tests` (the line on a surface, on a drum before the hull and on a sphere, the cycle and its hits, the hand-over's timers,
   the disguise, a ship out of the far rows, the brain's order, the batteries' share, a round's flight and warhead, a lost round);
   GUT `test_capital_far_fire` (broadside far against in play, the disguise, a hulk, the hand-over), `test_capital_far_fire_threads`
   (24 far Omegas, 1 against 6 threads byte for byte, the cost); `test_sim_core`'s guard holds the kernel.
-- **Known gaps.** Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight (a
-  near ship's shots crossing the edge are rare), and they guard their own hull, not friends. Far beams fire by their kernel, as in
+- **Known gaps.** Only the far rolls meet a far drum: a bolt in play, a beam or a blast passes it and meets the hull. Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight, and guard their own hull only. Far beams fire by their kernel, as in
   play. The stand-ins' far rolls (`ScsWeaponRows`, `tier_fire`) stay until T45.

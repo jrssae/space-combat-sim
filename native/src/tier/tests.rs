@@ -82,7 +82,7 @@ fn hulled(radius: f64, distance: f32) -> TierRows {
 }
 
 fn hull_count(t: &TierRows) -> usize {
-    crate::tier_draw::fill(t, &[Default::default()], Vector3::ZERO, 1.0, Vector3::ZERO, &mut Default::default())
+    crate::tier_draw::fill(t, &Default::default(), &[Default::default()], Vector3::ZERO, 1.0, Vector3::ZERO, &mut Default::default())
 }
 
 #[test]

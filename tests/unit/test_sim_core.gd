@@ -483,7 +483,7 @@ const TIER_FILE: String = "res://native/src/tier.rs"
 const TIER_SHELL_FILE: String = "res://native/src/tier_rows.rs"
 const TIER_DRAW_FILE: String = "res://native/src/tier_draw.rs"
 const TIER_DRAW_SHELL_FILE: String = "res://native/src/tier_draw_rows.rs"
-const TIER_DRAW_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::tier::", "use crate::v3::"]
+const TIER_DRAW_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rotors::", "use crate::tier::", "use crate::v3::"]
 const TIER_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basis, Vector3};", "use crate::rows::",
 		"use crate::v3::", "use crate::kernels::", "use crate::row_commands::RowCommand;",
 		"use crate::row_commands::{CommandMap, IdMap, RowCommand};", "use crate::tier_draw::Own;"]

@@ -118,8 +118,6 @@ func demote_capital(sim: SimCore, cap: CapitalBody, world: WorldFrame) -> bool:
 	var hulls: FarHulls = FarHulls.attach(world)
 	if hulls != null:
 		hulls.take_capital(sim.core, cap, cap.is_hulk())
-	if ship != null:
-		sim.core.tier_set_turns(body_id, PackedFloat64Array(ship.rotors.map(func(r: CapitalRotor) -> float: return r.angle)))
 	FarDots.attach(world)
 	cap.park_for_tier()
 	_tiered_capitals[body_id] = cap
@@ -150,13 +148,13 @@ func restore(body_id: int, state: Dictionary, world: WorldFrame, ships: ShipPool
 	if cap != null:
 		_tiered_capitals.erase(body_id)
 		if is_instance_valid(cap):
+			_turn_on(cap)
 			cap.cruise_velocity -= missed  # the row's cruise was boosted with the rows; the body's copy was parked
 			if state.is_empty():
 				_reframe(cap, parked_origin, world)
 				cap.linear_velocity -= missed
 				cap.unpark_from_tier(cap.global_transform, cap.linear_velocity, cap.angular_velocity)
 			else:
-				_turn_on(cap, state)
 				cap.unpark_from_tier(Transform3D(state["basis"], state["position"]), state["velocity"], state["angular"])
 
 
@@ -205,15 +203,15 @@ func forget_capital(cap: CapitalBody, core: Object) -> void:
 	_park_origins.erase(body_id)
 	_park_boosts.erase(body_id)
 	if core != null:
-		_turn_on(cap, core.tier_state(body_id))  # it breaks up as it was drawn
+		_turn_on(cap)  # it breaks up as it was drawn
 		core.tier_remove(body_id)  # dies, not a promotion
 
 
-# Turns `cap`'s rotating sections to where they were drawn: they turned on while its row flew.
-static func _turn_on(cap: CapitalBody, state: Dictionary) -> void:
+# Turns `cap`'s rotating sections to where they were drawn: the core turned them on while its row flew.
+static func _turn_on(cap: CapitalBody) -> void:
 	if cap is CapitalShip:
-		for rotor: CapitalRotor in (cap as CapitalShip).rotors:
-			rotor.angle = rotor.angle_after(float(state.get("turned_s", 0.0)))
+		var ship: CapitalShip = cap
+		CapitalRotorRows.take_turns(ship.surfaces.core, ship.get_instance_id(), ship.rotors)
 
 
 ## Rows whose body is gone (a capital freed by the bench's clear) leave the tier.

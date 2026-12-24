@@ -1,5 +1,6 @@
 // The instances of the tier's far hulls (`tier_draw.rs`): the swap to a far mesh, what turns, what is held, what each batch holds.
 use super::*;
+use crate::rotors::Rotor;
 use crate::tier::{KIND_CAPITAL, TierRows};
 
 const NONE: Pose = (Basis::IDENTITY, Vector3::ZERO);
@@ -22,8 +23,12 @@ fn swapping() -> Look {
 }
 
 fn drawn(t: &TierRows, looks: &[Look]) -> (usize, Batches) {
+    turning(t, &Rotors::default(), looks)
+}
+
+fn turning(t: &TierRows, rotors: &Rotors, looks: &[Look]) -> (usize, Batches) {
     let mut out = Batches::default();
-    let shown = fill(t, looks, Vector3::ZERO, 1.0, Vector3::ZERO, &mut out);
+    let shown = fill(t, rotors, looks, Vector3::ZERO, 1.0, Vector3::ZERO, &mut out);
     (shown, out)
 }
 
@@ -66,19 +71,21 @@ fn the_fade_follows_the_engine_and_an_instant_swap_has_none() {
 }
 
 #[test]
-fn a_section_turns_on_from_the_turn_it_came_in_with_and_carries_its_swap_with_it() {
+fn a_section_stands_as_the_ships_drum_is_turned_and_carries_its_swap_with_it() {
     let mut t = TierRows::default();
     ship(&mut t, 1, 20_000.0);
     t.bases[0] = Basis::from_axis_angle(Vector3::new(0.0, 1.0, 0.0), 0.7);
-    t.own[0].turns = vec![0.0, 1.0];
-    t.turned_s[0] = 2.0;
     let axis = Vector3::new(0.0, 0.0, 1.0);
     let pivot = Vector3::new(0.0, 5.0, 100.0);
     let mut look = swapping();
-    look.sections.push(Section { rotor: 1, pivot, axis, spin: 0.25 });
+    look.sections.push(1);
+    let piece = Rotor { body: 11, hull: -11, pivot, axis, spin: 0.25, reach_m: 50.0, turn: 1.0, near: false, folded: false, stand: None };
+    let mut rotors = Rotors::default();
+    rotors.set(1, vec![Rotor { turn: 0.3, ..piece.clone() }, piece]);
+    rotors.turn_on(1, 2.0);
     look.swaps[0].section = Some(0);
     look.swaps[0].far[0].section = Some(0);
-    let (_, out) = drawn(&t, &[look]);
+    let (_, out) = turning(&t, &rotors, &[look]);
     let want = t.bases[0] * Basis::from_axis_angle(axis, 1.5);
     let at = t.positions[0] + t.bases[0] * pivot;
     let got = &out.data[1];
@@ -117,7 +124,7 @@ fn a_light_too_faint_for_the_view_is_left_out_and_a_longer_lens_shows_it_again()
     let looks = [Look { loose: vec![light], ..Look::default() }];
     let mut out = Batches::default();
     for (zoom, seen) in [(1.0, 0), (1.4, 0), (1.6, 1), (7.0, 1)] {
-        assert_eq!(fill(&t, &looks, Vector3::ZERO, zoom, Vector3::ZERO, &mut out), 1);
+        assert_eq!(fill(&t, &Rotors::default(), &looks, Vector3::ZERO, zoom, Vector3::ZERO, &mut out), 1);
         assert_eq!(counts(&out).iter().sum::<usize>(), seen, "zoom {zoom}");
     }
 }
@@ -151,15 +158,14 @@ fn a_batch_has_a_box_round_all_its_instances_and_nothing_of_the_frame_before() {
     ship(&mut t, 2, 15_000.0);
     let mut out = Batches::default();
     let offset = Vector3::new(100.0, 0.0, 0.0);
-    assert_eq!(fill(&t, &[swapping()], Vector3::ZERO, 1.0, offset, &mut out), 2);
+    assert_eq!(fill(&t, &Rotors::default(), &[swapping()], Vector3::ZERO, 1.0, offset, &mut out), 2);
     assert_eq!(counts(&out)[1], 2, "one batch for both");
     assert_eq!(out.boxes[1], (Vector3::new(90.0, -10.0, -15_010.0), Vector3::new(110.0, 10.0, -12_990.0)));
     t.dotted[0] = true;
-    assert_eq!(fill(&t, &[swapping()], Vector3::ZERO, 1.0, Vector3::ZERO, &mut out), 1);
+    assert_eq!(fill(&t, &Rotors::default(), &[swapping()], Vector3::ZERO, 1.0, Vector3::ZERO, &mut out), 1);
     assert_eq!(counts(&out)[1], 1, "a dot has no hull");
     assert_eq!(out.boxes[1].0.z, -15_010.0);
     t.own[1].tint = 4.0;
-    t.turned_s[1] = 3.0;
     t.remove(1);
-    assert_eq!((t.own[0].tint, t.turned_s[0]), (4.0, 3.0), "the last row brings its own into the gap");
+    assert_eq!(t.own[0].tint, 4.0, "the last row brings its own into the gap");
 }

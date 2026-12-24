@@ -4,11 +4,11 @@ use godot::classes::RenderingServer;
 use godot::classes::rendering_server::MultimeshTransformFormat;
 use godot::prelude::*;
 
+use crate::rotors::Pose;
 use crate::sim_core::ScsSimCore;
-use crate::tier_draw::{self, Look, Part, Pose, Section, Swap};
+use crate::tier_draw::{self, Look, Part, Swap};
 
-/// Floats a section, a swap and a part of a look take in `tier_set_look`'s arrays (`FarHullLook` packs them).
-const SECTION_LEN: usize = 8;
+/// Floats a swap and a part of a look take in `tier_set_look`'s arrays (`FarHullLook` packs them).
 const SWAP_LEN: usize = 6;
 const PART_LEN: usize = 27;
 
@@ -50,17 +50,14 @@ fn part_of(v: &[f64]) -> Part {
 
 #[godot_api(secondary)]
 impl ScsSimCore {
-    /// What the rows of far hull class `class` are drawn with: rotating sections as `[rotor, pivot (3), axis (3), rad/s]`, the pieces'
+    /// What the rows of far hull class `class` are drawn with: rotating sections, each its place among the ship's turning pieces, the pieces'
     /// swaps to their far meshes as `[section, middle (3), from m, to m]` and the meshes as `part_of` reads them.
     #[func]
-    fn tier_set_look(&mut self, class: i64, sections: PackedFloat64Array, swaps: PackedFloat64Array, parts: PackedFloat64Array) {
+    fn tier_set_look(&mut self, class: i64, sections: PackedInt32Array, swaps: PackedFloat64Array, parts: PackedFloat64Array) {
         let Ok(class) = usize::try_from(class) else {
             return;
         };
-        let mut look = Look::default();
-        for v in sections.as_slice().chunks_exact(SECTION_LEN) {
-            look.sections.push(Section { rotor: v[0].max(0.0) as usize, pivot: vector(&v[1..]), axis: vector(&v[4..]), spin: v[7] });
-        }
+        let mut look = Look { sections: sections.as_slice().iter().map(|&k| k.max(0) as usize).collect(), ..Look::default() };
         for v in swaps.as_slice().chunks_exact(SWAP_LEN) {
             look.swaps.push(Swap { section: place(v[0]), middle: vector(&v[1..]), from_m: v[4], to_m: v[5], near: Vec::new(), far: Vec::new() });
         }
@@ -75,17 +72,6 @@ impl ScsSimCore {
             self.tier_looks.resize_with(class + 1, Look::default);
         }
         self.tier_looks[class] = look;
-    }
-
-    /// The turn, radians, each rotating section of body `body_id` has as it goes into the tier; they turn on from there.
-    #[func]
-    fn tier_set_turns(&mut self, body_id: i64, turns: PackedFloat64Array) -> bool {
-        let Some(i) = self.tier.index_of(body_id) else {
-            return false;
-        };
-        self.tier.own[i].turns = turns.to_vec();
-        self.tier.turned_s[i] = 0.0;
-        true
     }
 
     /// What of body `body_id`'s look is its own: its coloring `tint`, the poses its guns are held in, and its marks, unit quads
@@ -146,7 +132,7 @@ impl ScsSimCore {
     /// hulls, then the batches with any instance.
     #[func]
     fn tier_draw(&mut self, offset: Vector3, zoom: f64) -> PackedInt32Array {
-        let shown = tier_draw::fill(&self.tier, &self.tier_looks, self.tier_eye, zoom, offset, &mut self.tier_batches);
+        let shown = tier_draw::fill(&self.tier, &self.rotors, &self.tier_looks, self.tier_eye, zoom, offset, &mut self.tier_batches);
         let filled = self.tier_batches.data.iter().enumerate().filter(|(_, d)| !d.is_empty()).map(|(k, _)| k as i32);
         std::iter::once(shown as i32).chain(filled).collect()
     }

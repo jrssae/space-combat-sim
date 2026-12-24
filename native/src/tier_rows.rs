@@ -127,6 +127,9 @@ impl ScsSimCore {
             period,
             &mut self.tier_scratch,
         ) as i64;
+        for (&body, _) in self.tier.body_ids.iter().zip(&self.tier.kinds).filter(|&(_, &kind)| kind == KIND_CAPITAL) {
+            self.rotors.turn_on(body, delta);
+        }
         self.tier_step_us = started.elapsed().as_micros() as i64;
     }
 
@@ -149,7 +152,6 @@ impl ScsSimCore {
         out.set("hull_fraction", t.hull_fraction[i]);
         out.set("accel", t.accel[i]);
         out.set("alpha", t.alpha[i]);
-        out.set("turned_s", t.turned_s[i]);
         let rc = &t.commands[i];
         let mut command = PackedFloat64Array::new();
         for v in rc.cmd {

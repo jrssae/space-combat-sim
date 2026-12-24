@@ -29,7 +29,7 @@ var hull_swap: int = -1
 ## Whether its lights are out (a hulk's).
 var dark: bool = false
 
-var _sections := PackedFloat64Array()
+var _sections := PackedInt32Array()  # the place among the ship's rotors of each section that turns
 var _swaps: Array[Swap] = []
 var _parts := PackedFloat64Array()
 
@@ -54,9 +54,9 @@ static func of_capital(ship: CapitalShip, p_dark: bool, hulls: FarHulls) -> FarH
 		apart.append(ship.rotors[i].visual_pivot)
 		if ship.rotors[i].spin_rad_s != 0.0:
 			var turning: CapitalRotor = ship.rotors[i]
-			look._sections.append_array([i, turning.pivot.x, turning.pivot.y, turning.pivot.z, turning.axis.x, turning.axis.y, turning.axis.z, turning.spin_rad_s])
+			look._sections.append(i)
 			for child: Node in turning.visual_pivot.get_children():
-				look._add_piece(child as RenderPiece, look._sections.size() / 8 - 1, turning.pivot.length(), hulls)
+				look._add_piece(child as RenderPiece, look._sections.size() - 1, turning.pivot.length(), hulls)
 	look._add_shown(ship, Transform3D.IDENTITY, -1, -1, hulls, apart)
 	if look._parts.is_empty():
 		return null

@@ -68,6 +68,11 @@ func _opacities(hulls: FarHulls, mesh: Mesh) -> Array:
 	return Array(hulls.batches_of(mesh)).map(func(index: int) -> float: return hulls.batch(index).opacity)
 
 
+# The turn the core has for its first rotating section.
+func _turn(ship: CapitalShip) -> float:
+	return tw.sim.core.capital_rotor_turns(ship.get_instance_id())[0]
+
+
 # Whether `poses` has one at `wanted`.
 func _has_pose(poses: Array[Transform3D], wanted: Transform3D) -> bool:
 	return poses.any(func(at: Transform3D) -> bool: return at.origin.distance_to(wanted.origin) < 0.05 and at.basis.is_equal_approx(wanted.basis))
@@ -80,12 +85,13 @@ func _section(name_of: String, ship: CapitalShip) -> MeshInstance3D:
 func test_past_the_swap_a_capital_is_an_instance_of_each_far_mesh_with_its_drum_turned_on() -> void:
 	var ship: CapitalShip = _capital(OMEGA, 16000.0)
 	ship.rotors[0].angle = 1.0
+	CapitalRotorRows.register(tw.sim.core, ship.get_instance_id(), ship.rotors)
 	var hulls: FarHulls = await _drawn(10)
 	assert_true(ship.is_tier_parked())
 	assert_eq(hulls.shown, 1, "one ship, however many meshes it has")
 	assert_eq(hulls.batches_drawn().size(), 2, "the hull and the drum: no marks, no full hull")
 	assert_eq(_opacities(hulls, _far(ship)), [1.0])
-	var turned: float = ship.rotors[0].angle_after(float(tw.sim.core.tier_state(ship.get_instance_id())["turned_s"]))
+	var turned: float = _turn(ship)
 	assert_gt(turned, ship.rotors[0].angle, "the drum turns on in the tier")
 	assert_true(_has_pose(hulls.poses_of(_far(ship)), _row(ship)), "the hull at its row")
 	var drum := ship.rotors[0].visual_pivot.get_child(0) as RenderPiece
@@ -99,14 +105,13 @@ func test_at_the_edge_everything_its_body_shows_is_drawn_where_the_body_has_it()
 		var ship: CapitalShip = _capital(type, 11200.0)
 		for pair: CapitalGunPair in ship.gun_pairs:  # aimed somewhere of its own, and drawn so
 			pair.aimed += Vector2(0.4, 0.2)
-			pair.step(0.0)
+			pair.take(pair.angle, pair.moving, pair.global_transform)
 			pair.draw_turn(1.0)
 		var hulls: FarHulls = await _drawn()
 		assert_true(ship.is_tier_parked(), type)
-		var turned: float = float(tw.sim.core.tier_state(ship.get_instance_id())["turned_s"])
 		for rotor: CapitalRotor in ship.rotors:
 			if rotor.spin_rad_s != 0.0:
-				rotor.visual_pivot.transform = Transform3D(Basis(rotor.axis, rotor.angle_after(turned)), rotor.pivot)
+				rotor.visual_pivot.transform = Transform3D(Basis(rotor.axis, _turn(ship)), rotor.pivot)
 		var seen: int = 0
 		for node: Node in ship.find_children("*", "MeshInstance3D", true, false):
 			var part := node as MeshInstance3D
@@ -164,7 +169,7 @@ func test_the_far_mesh_fades_in_from_the_edge_on_over_the_full_hull() -> void:
 func test_coming_back_the_instances_go_the_tick_the_body_shows_and_the_drum_stands_where_it_was() -> void:
 	var ship: CapitalShip = _capital(OMEGA, 11200.0)
 	var hulls: FarHulls = await _drawn(20)
-	var drawn: float = ship.rotors[0].angle_after(float(tw.sim.core.tier_state(ship.get_instance_id())["turned_s"]))
+	var drawn: float = _turn(ship)
 	assert_gt(hulls.batches_drawn().size(), 0)
 	Settings.set_value(&"tier_radius_m", 30000.0)
 	await _ticks(1)
@@ -179,7 +184,7 @@ func test_coming_back_the_instances_go_the_tick_the_body_shows_and_the_drum_stan
 func test_a_ship_lost_in_the_tier_breaks_up_with_its_drum_as_it_was_drawn() -> void:
 	var ship: CapitalShip = _capital(OMEGA, 14000.0)
 	await _drawn(60)
-	var drawn: float = ship.rotors[0].angle_after(float(tw.sim.core.tier_state(ship.get_instance_id())["turned_s"]))
+	var drawn: float = _turn(ship)
 	TierDirector.current().forget_capital(ship)
 	assert_almost_eq(ship.rotors[0].angle, drawn, 1e-6)
 	assert_false(bool(tw.sim.core.tier_has(ship.get_instance_id())))
