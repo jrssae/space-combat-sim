@@ -15,7 +15,7 @@ const MODES: Dictionary = {
 const ON_TRIGGER: Dictionary = {
 	&"ea_omega": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2, FlownWeapons.Mode.MISSILES: 2, FlownWeapons.Mode.OWN: 20},
 	&"ea_nova": {FlownWeapons.Mode.GUNS: 8, FlownWeapons.Mode.OWN: 6},
-	&"ea_hyperion": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2, FlownWeapons.Mode.MISSILES: 2, FlownWeapons.Mode.OWN: 6},
+	&"ea_hyperion": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2, FlownWeapons.Mode.MISSILES: 4, FlownWeapons.Mode.OWN: 6},
 	&"centauri_vorchan": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.OWN: 6},
 	&"centauri_vorchan_ii": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.OWN: 6},
 	&"brakiri_avioki": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.OWN: 4}, &"centauri_primus": {FlownWeapons.Mode.OWN: 8},

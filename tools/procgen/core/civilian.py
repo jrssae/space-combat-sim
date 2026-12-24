@@ -282,6 +282,7 @@ def write_hull(
     open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
     standard: StandardPaint | None = None,
     chunk_centres: Mapping[str, np.ndarray] | None = None,
+    high_quality_color: bool = False,
 ) -> HullFiles:
     """The hull as ``<id>.glb`` with its maps, the fallback ``<id>.obj`` and one chunk per group in ``chunk_order``
     (``<id>_chunk_<name>.obj`` and its cut of the textured mesh, placed by its visible surface's centroid). Options:
@@ -291,7 +292,8 @@ def write_hull(
     each piece's zone by name, the materials it may paint) lets the game paint each ship (M10-T97, Q125: the crew shuttle's home).
     ``open_volume`` (points, body frame -> inside a bay's hall) keeps the render sections' skirts out of the halls. ``standard`` is the
     paint of a standard piece some parts are copies of; the hull's own texel stays what it is with a set of charts for every copy.
-    ``chunk_centres`` (body frame) places the chunks named by a point of theirs in place of their surface's centroid."""
+    ``chunk_centres`` (body frame) places the chunks named by a point of theirs in place of their surface's centroid. ``high_quality_color``
+    asks for the better compression of the color and glow maps."""
     out_dir = Path(out_dir)
     unknown = {p.group for p in parts} - set(chunk_order)
     if unknown:
@@ -319,7 +321,8 @@ def write_hull(
         out_dir, asset_id, textured, at_texel(style, texel), atlas_px=atlas_px, texel_m=texel, seed=ctx.seed,
         occlusion=bool(ctx.option("occlusion", False)), normal_scale=1, chunks=cuts, grid=False, detail_levels=DETAIL_LEVELS,
         detail_shrink={name: low_shrink for name in DETAIL_LEVELS}, interior=interior, sections=sections, whole_interior=True,
-        open_volume=open_volume, standard=standard, **({"livery_scheme": livery[0], "paintable": livery[2]} if livery else {}),
+        open_volume=open_volume, standard=standard, high_quality_keys=("albedo", "emissive") if high_quality_color else (),
+        **({"livery_scheme": livery[0], "paintable": livery[2]} if livery else {}),
     )  # fmt: skip
     files += paths
     lo, hi = hull_mesh.bounds()

@@ -1,7 +1,7 @@
 extends GutTest
 ## Capital carriers launch and recover their craft (M10-T17, D12.10, Q58, Q71, Q73) in the real main scene, on their generated
 ## assets: the Nova brings a wing up its hidden lift and out of its forward bay; the Hyperion opens a bay's door only for that
-## bay's own craft and shuts it after; a Kestrel folds its wings before it enters the shuttle bay and spreads them once it has
+## bay's own craft and shuts it after; a Kestrel folds its wings before it enters the Asimov's bay and spreads them once it has
 ## left; a hostile within 15 km launches the first wing on its own, losses send the second; the fight over, the craft come
 ## home; a jump waits for them, then leaves the rest; a hulk launches nothing and takes nobody in.
 
@@ -139,7 +139,7 @@ func test_the_hyperion_opens_a_door_only_for_its_own_craft_and_shuts_it_after() 
 		return
 	var h: CapitalHangar = cap.hangar
 	assert_eq(int(h.stock[&"starfury_ally"]), 6, "six Starfuries (Q58)")
-	assert_eq(int(h.stock.get(&"ea_shuttle", 0)), 2, "and two shuttles")
+	assert_eq(h.stock.keys(), [&"starfury_ally"], "and no shuttles")
 	var doors: Array[String] = []
 	for bay: String in h.bay_names():
 		assert_not_null(h.door_of(bay), "%s has its roll-up door" % bay)
@@ -177,13 +177,13 @@ func test_the_hyperion_opens_a_door_only_for_its_own_craft_and_shuts_it_after() 
 
 
 func test_a_kestrel_folds_its_wings_to_enter_and_spreads_them_after_it_leaves() -> void:
-	var cap: CapitalShip = _carrier(&"ea_hyperion")
+	var cap: CapitalShip = _carrier(&"ea_asimov")
 	if cap == null:
 		return
 	var h: CapitalHangar = cap.hangar
 	h.stock = {&"ea_atmo_shuttle": 1}
 	h.prepare_pool()
-	assert_eq(h.launch(&"ea_atmo_shuttle", 1), 1, "the shuttle bay takes the Kestrel (its pose)")
+	assert_eq(h.launch(&"ea_atmo_shuttle", 1), 1, "the liner's bay takes the Kestrel")
 	var kestrel: Array[Ship] = [null]
 	var folded_at_release: Array[float] = [-1.0]
 	h.launched.connect(func(craft: Ship) -> void:

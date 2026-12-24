@@ -40,6 +40,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "ea_atmo_shuttle": ea_shuttles.build_atmo,
     "ea_construction_tender": ea_work_ships.build_tender,
     "ea_hyperion": ea_hyperion.build,
+    "ea_hyperion_cannon": ea_hyperion.build_cannon,
     "ea_asimov": ea_asimov.build,
     "ea_nova": ea_nova.build,
     "ea_nova_hangar_pair": ea_nova.build_hangar_pair,

@@ -67,7 +67,7 @@ static func approach_mps() -> float:
 
 
 ## Books `ship`'s way out and returns `{via, at}` (`at` the universe point its helm flies for, null for none). `pool` opens its
-## own point; `on_through(ship)` runs once it is through, `on_lost(point)` when a point is gone before that; `leave`'s fighters
+## own point; `on_through(ship)` runs once it is through, `on_lost` when a point is gone before that; `leave`'s fighters
 ## follow it from the mouth.
 static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool, on_through: Callable,
 		leave: CarrierLeave = null, on_lost: Callable = Callable()) -> Dictionary:
@@ -108,7 +108,7 @@ static func send(ship: CapitalShip, point: JumpVortex, carriers: CarrierJumps, o
 		leave.let_near(point)
 	var on_stay: Callable = func(_body: Node3D) -> void:
 		if on_lost.is_valid():
-			on_lost.call(point if is_instance_valid(point) else null)
+			on_lost.call()
 	carriers.send_through_point(ship, point, on_through,
 			{"on_near": on_near, "near_s": CarrierLeave.TURN_S, "swallow_s": PASSAGE_S, "on_stay": on_stay})
 
@@ -151,7 +151,19 @@ static func _inside(point: JumpVortex) -> Vector3:
 	return point.true_frame() * Vector3(0.0, 0.0, point.fit.depth_m)
 
 
-# The nearest open departure point a friendly ship holds within reach, wide enough for `ship`.
+# About how much longer a friend's `point` takes ships in, s: until it closes behind an opener that is leaving through it itself,
+# without end while the opener stays.
+static func _open_for_s(point: JumpVortex, world: WorldFrame) -> float:
+	if point.opener_through_at_s >= 0.0:
+		return point.behind_opener_s()
+	var opener := point.opener as CapitalShip
+	var brains: CapitalBrains = CapitalBrains.of(world)
+	if opener == null or brains == null or brains.withdrawing_via(opener) != VIA_OWN_POINT:
+		return INF
+	return reach_s(opener, point.true_frame().origin, approach_mps(), world.rest_velocity()) + VortexTiming.POINT_AFTER_S
+
+
+# The nearest open departure point a friendly ship holds within reach, wide enough for `ship` and open until it is through.
 static func _friendly_point(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool, carriers: CarrierJumps) -> JumpVortex:
 	var candidates: Array[JumpVortex] = carriers.held_departures()
 	if pool != null:
@@ -166,6 +178,8 @@ static func _friendly_point(ship: CapitalShip, world: WorldFrame, pool: JumpPoin
 			continue
 		var opener_side: StringName = point.opener.get("faction") if point.opener.get("faction") != null else &""
 		if opener_side.is_empty() or Factions.relation(ship.faction, opener_side) != Factions.Relation.FRIENDLY:
+			continue
+		if reach_s(ship, point.true_frame().origin, approach_mps(), world.rest_velocity()) > _open_for_s(point, world):
 			continue
 		var d: float = ship.global_position.distance_to(point.true_frame().origin)
 		if d < best_d:

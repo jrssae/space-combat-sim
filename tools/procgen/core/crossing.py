@@ -30,7 +30,7 @@ AHEAD_COS = math.cos(math.radians(5.0))  # and faces ahead when its axis is this
 OFF_LINE_M = 1.0  # nearer the middle line than this there is nothing to turn
 MUZZLE_CLEAR_M = 0.5  # the sweep starts this far ahead of the muzzle: the barrel's own lip is round the shot there
 # Mounts locked ahead off the middle line that keep their own aim, and why.
-EXEMPT = {("ea_hyperion", "ea_plasma_heavy"): "its two bow guns swing 3 degrees each way and lay themselves on the target"}
+EXEMPT = {("ea_hyperion", "ea_plasma_heavy"): "its two roof cannons stand 9 m off the middle line and lay their own tilt; a crossing gun has none"}
 
 
 def locked_ahead(h: cp.Hardpoint) -> cp.Hardpoint:

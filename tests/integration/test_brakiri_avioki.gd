@@ -329,7 +329,9 @@ func test_left_to_its_brain_it_turns_the_whole_ship_to_bring_a_capital_onto_its_
 
 
 func test_its_brain_aims_the_bow_high_so_the_heavy_guns_hit_a_hull_at_its_own_height() -> void:
-	for sight: Array in [[&"raider_strike_carrier", 180.0], [&"raider_strike_carrier", 90.0], [&"ea_nova", 90.0], [&"ea_hyperion", 90.0]]:
+	CapitalHangar.stocked_on_spawn = false  # no fighters left behind where the next target is spawned
+	# The Hyperion lies at 60 degrees: exactly abeam, a level line at its middle passes through its open truss.
+	for sight: Array in [[&"raider_strike_carrier", 180.0], [&"raider_strike_carrier", 90.0], [&"ea_nova", 90.0], [&"ea_hyperion", 60.0]]:
 		var target: CapitalShip = _spawn(sight[0], Factions.RAIDERS, 7200.0, 0.0, sight[1])
 		var cap: CapitalShip = _spawn(AVIOKI, BRAKIRI, 3000.0, 0.0, 0.0, true)  # at the range it holds: no flip to open it
 		if cap == null or target == null:

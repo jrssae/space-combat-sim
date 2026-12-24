@@ -308,7 +308,7 @@ One-sided skins need a back (`core/far_backing.py`).
 |---|---|---|---|---|---|
 | `ea_omega` hull + drum | 15 982 + 1 876 | 2 736 + 314 | 0.969 / 0.962 / 0.959 (drum 0.99) | 13.5 | 1.7 |
 | `ea_nova` | 24 136 | 6 170 (twice its share) | 0.959 / **0.949** / 0.957 | 11.9 | 2.0 |
-| `ea_hyperion` | 17 986 | 3 138 | 0.963 / 0.955 / 0.987 | 8.4 | 2.8 |
+| `ea_hyperion` | 62 970 | 3 174 | 0.959 / 0.958 / 0.994 | 9.4 | 3.6 |
 
 The far step takes 20 to 35 s a hull, 1.5 GB. **The GPU** (RX 6950 XT, `forward_plus`, 1920x1080; triangles and draw
 calls with the empty scene's 24 000 and 1 taken off; `scripts/far_mesh_probe.sh`, pictures in
@@ -319,7 +319,6 @@ calls with the empty scene's 24 000 and 1 taken off; `scripts/far_mesh_probe.sh`
 | Omega at 1 km / 3 km | 17 858 tris, 3 draws | the same |
 | Omega at 15 km | 17 858 tris, 3 draws | 3 050 tris, 2 draws |
 | Nova at 15 km | 24 136, 2 | 6 170, 1 |
-| Hyperion at 15 km | 17 830, 2 | 3 138, 1 |
 | Raider carrier at 1 / 3 / 15 km | 10 440 / 4 032 / 1 292, 1 (the importer's levels) | no far mesh: not needed |
 | 16 capitals, 15 to 30 km | 222 814, 23 | 64 840, 13 |
 | 16 capitals, 20 to 40 km | 188 418, 28 | 64 840, 16 |
@@ -361,7 +360,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | Id | Task | Hull | Length (m) | Sources | Alternatives | Axes L/W/H | Box W x H (m) | Gate | Opens | Pipeline | Flags |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `ea_omega` | T21 | Omega destroyer | **1 714.3** | TE 1.0, 1.2; TBP | ~1 700 (forums); 989 (an RPG sheet, outlier) | x/y/z | 474 x 545 | yes | own | capital | |
-| `ea_hyperion` | T22 | Hyperion heavy cruiser | **1 025.39** | TE 1.2; TBP (beam 286.5); WPL | 245 (B5W) | y/x/z | 249 x 267 | yes | own (TBP: jump engine) | capital | **Launches 6 Starfuries and 2 shuttles** (TBP, WPL; Q49) |
+| `ea_hyperion` | T22 | Hyperion heavy cruiser | **1 188** (Q213) | [chart](chart-lengths.md) | 1 025.39 (TE 1.2; TBP, beam 286.5; WPL); 245 (B5W) | y/x/z | 308 x 341 (as built) | yes | own (TBP: jump engine) | capital | 6 Starfuries, no shuttles (Q213) |
 | `ea_nova` | T23 | Nova dreadnought | **1 502.1** | TE 1.2 (labelled "EA Gunboat"); TBP; SotG | | y/x/z | 210 x 446 | yes | own | capital | TE names it a gunboat; TBP and SotG give the figure to the Nova |
 | `ea_warlock` | T24 | Warlock destroyer | **1 992.4** | TE 1.0, 1.2 | | y/x/z | 575 x 349 | yes | own | capital | |
 | `narn_gquan` | T25 | G'Quan heavy cruiser | **1 200** (Q188) | none canon | 450 (B5W); 1 000 (the STL is modelled exactly 1 000 units long); "over 1 km" (unsourced) | y/x/z | 943 x 206 | yes | own (TBP: jump yes) | capital | **No published length.** Launches 6 to 12 Frazi (B5W, Traveller) |
@@ -421,7 +420,7 @@ in T19 (Q26).
 All lengths approved, with these changes (already in the rows above): the Sunhawk and the Firehawk 197 m (the files'
 350 m are wrong); the Drakh carrier 3 316 m, using gates (replaced: Q67); the Victory 2 012 m, still opening its own points; the Vorlon
 remap (T36 the 131 m destroyer with its petals, T60 the 1 528 m heavy cruiser, no separate dreadnought); the
-battlecrab's 1 500 m is its leg span. Launches follow the sources: the Hyperion 6 Starfuries and 2 shuttles, the Avioki,
+battlecrab's 1 500 m is its leg span. Launches follow the sources: the Hyperion 6 Starfuries, the Avioki,
 the Firehawk and the Primus none. Pipelines as proposed (the Panama and the construction tender civilian, the Shadow scout
 on the capital framework, T53 and T56 one generator). The jump-point list below is T03's starting point.
 
@@ -574,7 +573,7 @@ excluding interceptors.
 | Hull | Class | Hull pts | Weapons | Intercep. | Launches | Mines | dps |
 |---|---|---|---|---|---|---|---|
 | Omega T21 | capital | 30 000 | 4 plasma_heavy T; 6 sweep_beam (2 F, 4 A hemispheres); 14 pulse_medium T; 2 missile | 6 | 32 Starfuries | scenario only | 187 |
-| Hyperion T22 | capital | 17 000 | 2 plasma_heavy X; 2 plasma_medium T; 2 particle_cannon F/B; 4 pulse_light T; 2 torpedo F | 4 | 6 Starfuries, 2 shuttles | | 92 |
+| Hyperion T22 | capital | 17 000 | 2 plasma_heavy X (hinged up and down); 2 plasma_medium T; 2 particle_cannon X; 4 pulse_light T; 4 torpedo, vertical tubes (Q216) | 2 | 6 Starfuries | | 107 |
 | Nova T23 | dreadnought | 36 000 | 12 pulse_cannon_fixed (8 F, 4 A; Q71, no beams), 2 pulse_cannon_swivel (the hangar pods, M10-T14) | 4 pods | 24 Starfuries | | 210 |
 | Warlock T24 | dreadnought | 45 000 | 2 particle_cannon_heavy X; 12 torpedo silos (salvos of 4); 8 plasma_medium T; 6 railgun T; 6 pulse_light T | 8 | 12 Starfuries (Thunderbolts after M11) | | 254 |
 | G'Quan T25 | capital | 30 000 | 2 heavy_laser F; 2 twin_particle T; 6 light_pulse T; 2 energy_mine F | | 12 Frazi | energy | 134 |
@@ -634,7 +633,7 @@ square law (N ships even with M Omegas when N = M / sqrt(power)), the form T16 w
 | Narn G'Quan | 0.71 | 95 | 0.5 | 3 ~ 2 Omegas |
 | ISA White Star | 2.28 | 210 | 0.3 | 2 ~ 1 Omega |
 | EA Explorer | 0.38 | 28 | 0.3 | 2 ~ 1 Omega (mostly hull) |
-| EA Hyperion | 0.71 | 65 | 0.2 | 2 to 3 ~ 1 Omega |
+| EA Hyperion | 0.71 | 76 | 0.2 | 2 to 3 ~ 1 Omega |
 
 Unchanged: Omega 1.0, Nova 1.35, Primus 0.74, Stormfalcon 0.33, Avioki 0.30, Vorchan 0.13 (now 0.39), Xill 0.12, Sunhawk and Firehawk
 0.03 (6 ~ 1 Omega). Launched fighters are not in the power figure.

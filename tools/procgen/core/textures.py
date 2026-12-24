@@ -275,6 +275,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         albedo[sel] *= np.where(painted, factor, 1.0)[:, None]
         on_line[sel] |= painted & (drawn.line > 0.5)
         plate_rough[sel] = np.where(painted, drawn.rough, 0.0)
+        metallic[sel] += np.where(painted, drawn.metal, 0.0)
 
     # Weathering, seeded: worn sharp edges, streaks trailing aft from the seams, smudges and grime over the paint (Q37: no bare metal
     # unless the style asks for it).

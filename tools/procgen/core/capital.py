@@ -88,6 +88,7 @@ class PieceSpec:
     pivot: Vec3 = (0.0, 0.0, 0.0)
     axis: Vec3 = (0.0, 0.0, 1.0)
     spin_rad_s: float = 0.0
+    high_quality_color: bool = False  # its color and glow maps imported with the better compression: dark grays and dim light keep an even hue
     band_shrink: int = 1  # its crease band map this many times smaller than its atlas (1 or 2; M10-T68, Q121)
     # An enormous piece is drawn in render sections, each its own LOD chain (docs/howto-capital-ship.md, "Slicing an enormous
     # hull"): their names bow to stern, and the cut planes between them as authored z (one fewer, ascending).
@@ -416,7 +417,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         cuts = cuts_from_planes(p.slices, [z - float(piece.frame[2]) for z in p.slice_z]) if p.slices else ()
         own = [h for section, h in halls if by_name[section].piece == p.name]
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
-                                   low_shrink=LOW_SHRINK, interior=_hall_faces(own, piece.frame), sections=cuts,
+                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, interior=_hall_faces(own, piece.frame), sections=cuts,
                                    open_volume=_hall_space(own, piece.frame))
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
@@ -475,7 +476,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         hp["jump_point"] = {"position": cv.r(np.array([0.0, 0.0, float(whole_lo[2]) - spec.jump_point.ahead_m]) - offset),
                             "forward": [0.0, 0.0, -1.0]}
     if lists["marks"]:
-        mark_files, hp["mark_atlas"] = glyphs.write_atlas(out_dir, spec.asset_id, outlined=any(m.get("outline") for m in lists["marks"]))
+        mark_files, hp["mark_atlas"] = glyphs.write_atlas(out_dir, spec.asset_id, glyphs.line_of(lists["marks"]))
         files += mark_files
         pictures = [m for m in lists["marks"] if "image" in m]
         if pictures:

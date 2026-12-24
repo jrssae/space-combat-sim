@@ -39,6 +39,16 @@ func test_a_ship_wears_its_names_hull_number() -> void:
 	assert_eq(ShipNames.hull_number_of("EAS Other", lists), "", "no number, no paint")
 
 
+func test_a_hull_number_is_two_characters_digits_or_letters() -> void:
+	var lists: Dictionary = ShipNames.parse('{"hull_numbers": {"One": "4C", "Two": 7, "Three": "zz", "Four": "123", "Five": "A-", "Six": "É1"}}')
+	assert_eq(ShipNames.hull_number_of("EAS One", lists), "4C")
+	assert_eq(ShipNames.hull_number_of("EAS Two", lists), "07", "a plain number is padded")
+	assert_eq(ShipNames.hull_number_of("EAS Three", lists), "ZZ")
+	for bad: String in ["Four", "Five", "Six"]:
+		assert_eq(ShipNames.hull_number_of(bad, lists), "", "%s is not a hull number" % bad)
+	assert_eq(ShipNames.hull_number_of("EAS Hyperion"), "21", "the show's")
+
+
 func test_every_hyperion_name_has_its_own_hull_number() -> void:
 	var seen: Dictionary = {}
 	for n: String in ShipNames.names_for(&"ea_hyperion"):

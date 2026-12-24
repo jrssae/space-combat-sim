@@ -96,14 +96,14 @@ func test_a_big_hall_launches_from_lanes_at_its_back_and_single_bays_from_mid_ha
 	var c: CarrierCradles = BayBerths.of({"bays": [_bay("bay_fore", {"capacity": 32})]}, HangarRules.options(&"ea_omega"))
 	assert_eq(c.count(), 3)
 	assert_almost_eq(c.positions[0].z, -470.0 + 140.0 - BayBerths.BACK_GAP_M, 1e-3, "near the back wall")
-	var single := _bay("bay_fury_1_r", {"forward": [1.0, 0.0, 0.0], "exit": [16.5, 39.3, 73.0], "mouth_m": [21.9, 12.1],
+	var single := _bay("bay_fury_1_r", {"forward": [1.0, 0.0, 0.0], "exit": [20.0, 40.0, 80.0], "mouth_m": [21.9, 12.1],
 			"depth_m": 15.5, "capacity": 1})
-	var shuttle := _bay("bay_shuttle", {"forward": [0.0, 0.0, 1.0], "exit": [0.0, 84.3, -14.0], "mouth_m": [28.0, 24.0],
-			"depth_m": 42.0, "craft": "ea_shuttle", "capacity": 2, "berths": 1, "poses": {"ea_shuttle": {}, "ea_atmo_shuttle": {}}})
+	var shuttle := _bay("bay_shuttle", {"forward": [0.0, 0.0, 1.0], "exit": [0.0, 90.0, -20.0], "mouth_m": [30.0, 25.0],
+			"depth_m": 40.0, "craft": "ea_shuttle", "capacity": 2, "berths": 1, "poses": {"ea_shuttle": {}, "ea_atmo_shuttle": {}}})
 	var h: CarrierCradles = BayBerths.of({"bays": [single, shuttle, {"name": "hangar_door", "kind": "door"}]}, HangarRules.options(&"ea_hyperion"))
 	assert_eq(h.count(), 2, "one each: a single-fury bay, a one-berth shuttle bay")
-	assert_almost_eq(h.positions[0].x, 16.5 - 7.75, 1e-3, "mid-hall")
-	assert_almost_eq(h.positions[0].y, 39.3 - 12.1 / 3.0, 1e-3)
+	assert_almost_eq(h.positions[0].x, 20.0 - 7.75, 1e-3, "mid-hall")
+	assert_almost_eq(h.positions[0].y, 40.0 - 12.1 / 3.0, 1e-3)
 	assert_true(h.takes(1, &"ea_atmo_shuttle") and h.takes(1, &"ea_shuttle") and not h.takes(1, &"starfury_ally"),
 			"the shuttle bay takes the Kestrel too (its poses)")
 	assert_true(h.takes(0, &"starfury_ally") and not h.takes(0, &"ea_shuttle"))

@@ -1,9 +1,7 @@
 extends GutTest
 ## The EA torpedo in play: it leaves its tube slowly, turns sharply while slow and speeds up, so tubes that point straight up strike
-## a ship close abreast and one below. A stand-in: the Hyperion with its two torpedo tubes turned up, in its back.
+## a ship close abreast, one far off and one below. Fired from the Hyperion's four vertical tubes.
 
-## Where the tubes are, beside the dome on its deck, body frame.
-const TUBE_AT := Vector3(12.0, 68.0, -211.0)
 const TICKS_PER_S: int = 60
 
 var main: Main = null
@@ -26,18 +24,7 @@ func after_each() -> void:
 	DebugConsole.flags.invulnerable = false
 
 
-## `cap` with its torpedo tubes pointing straight up out of its back, before it is spawned.
-static func with_tubes(cap: CapitalShip) -> CapitalShip:
-	var hardpoints: Dictionary = cap.hardpoints().duplicate(true)
-	for w: Dictionary in hardpoints["weapons"]:
-		if str(w["weapon"]) == "ea_torpedo":
-			var side: float = signf(float((w["position"] as Array)[0]))
-			w.merge({"position": [side * TUBE_AT.x, TUBE_AT.y, TUBE_AT.z], "forward": [0.0, 1.0, 0.0], "up": [0.0, 0.0, -1.0], "arc_deg": 125.0}, true)
-	cap._hardpoints = hardpoints
-	return cap
-
-
-# The stand-in and a silent hostile Omega beside it, `abreast_m` off and `below_m` lower, both still and with no wings out.
+# A Hyperion and a silent hostile Omega beside it, `abreast_m` off and `below_m` lower, both still and with no wings out.
 func _pair(abreast_m: float, below_m: float) -> Array[CapitalShip]:
 	var rest: Vector3 = main.world.rest_velocity()
 	var out: Array[CapitalShip] = []
@@ -49,7 +36,7 @@ func _pair(abreast_m: float, below_m: float) -> Array[CapitalShip]:
 			return []
 		var nose: Basis = main.ship.global_basis
 		var at: Vector3 = main.ship.global_position - nose.z * 4000.0
-		main.world.spawn(with_tubes(cap) if ours else cap, main.world.to_universe(at if ours else at + nose.x * abreast_m - nose.y * below_m), nose)
+		main.world.spawn(cap, main.world.to_universe(at if ours else at + nose.x * abreast_m - nose.y * below_m), nose)
 		out.append(cap)
 	await wait_physics_frames(1)
 	var guns: CapitalGuns = CapitalGuns.of(main.world)
@@ -92,17 +79,17 @@ func test_a_torpedo_leaves_slowly_and_reaches_its_top_speed_in_six_seconds() -> 
 		await wait_physics_frames(1)
 	var base: Vector3 = pair[0].linear_velocity
 	await wait_physics_frames(6)
-	assert_eq(guns.missiles_launched, 2, "one from each tube")
 	var first: float = await _speed(base)
 	assert_between(first, 50.0, 62.0, "slow out of its tube")
 	await wait_physics_frames(roundi(6.2 * TICKS_PER_S))
 	var then: float = await _speed(base)
 	assert_almost_eq(then, 250.0, 3.0, "at its top speed")
+	assert_eq(guns.missiles_launched, 4, "one from each tube")
 
 
-func test_tubes_that_point_up_strike_a_ship_close_abreast_and_one_below() -> void:
+func test_tubes_that_point_up_strike_a_ship_abreast_and_one_below() -> void:
 	var ends: Array = []
-	for place: Vector2 in [Vector2(600.0, 0.0), Vector2(1100.0, 500.0)]:
+	for place: Vector2 in [Vector2(700.0, 0.0), Vector2(1500.0, 0.0), Vector2(2500.0, 0.0), Vector2(1100.0, 500.0)]:
 		var pair: Array[CapitalShip] = await _pair(place.x, place.y)
 		if pair.is_empty():
 			return
@@ -113,7 +100,7 @@ func test_tubes_that_point_up_strike_a_ship_close_abreast_and_one_below() -> voi
 		Engine.physics_ticks_per_second = TICKS_PER_S * 4
 		Engine.time_scale = 4.0
 		var t0: float = SimClock.now()
-		while SimClock.now() - t0 < 14.0:
+		while SimClock.now() - t0 < 17.0:
 			await get_tree().physics_frame
 		Engine.time_scale = 1.0
 		Engine.physics_ticks_per_second = TICKS_PER_S

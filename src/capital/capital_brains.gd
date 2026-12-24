@@ -294,12 +294,10 @@ func _steer_in(ship: CapitalShip, core: Object) -> void:
 	core.capital_set_exit(ship.get_instance_id(), 1, at.x, at.y, at.z)
 
 
-# The point `ship` was to leave through collapsed first, open or not: its opener was destroyed, disabled or strayed. It takes
-# another way out, or fights on.
-func _on_lost(point: JumpVortex, ship: CapitalShip) -> void:
+# The point `ship` was to leave through is gone first, open yet or not: its opener was destroyed, disabled or strayed, or went
+# through too long before it. It takes another way out, or fights on.
+func _on_lost(ship: CapitalShip) -> void:
 	if not is_instance_valid(ship) or not _via.has(ship) or ship.is_hulk() or _core() == null:
-		return
-	if point != null and point.collapse_reason in [JumpCapability.HOLDS, JumpCapability.OPENER_THROUGH]:
 		return
 	_via.erase(ship)
 	_friendly.erase(ship)

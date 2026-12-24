@@ -71,7 +71,7 @@ static func mode_of_gun(m: Dictionary) -> Mode:
 			return Mode.MISSILES
 		"interceptor":
 			return Mode.OWN
-	return Mode.GUNS if bool(m["on_axis"]) and float(m["half_deg"]) <= LOCKED_SWING_DEG else Mode.OWN
+	return Mode.GUNS if bool(m["on_axis"]) and (m.has("arc") or float(m["half_deg"]) <= LOCKED_SWING_DEG) else Mode.OWN  # a hinge too
 
 
 ## The mode a beam emitter (`BeamMounts` entry) fires in, OWN for one that fires by itself: any small one against fighters too.

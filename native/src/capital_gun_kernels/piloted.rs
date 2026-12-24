@@ -1,6 +1,6 @@
 //! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead, a friend too. A gun locked
-//! ahead crosses its shots at the selected target's range, or fires parallel with none; one with a small swing leads that target
-//! within it; a launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`).
+//! ahead crosses its shots at the selected target's range, or fires parallel with none; one with a small swing, or on a hinge, leads
+//! that target within it; a launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`).
 
 use godot::builtin::{Basis, Vector3};
 
@@ -54,6 +54,11 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     for barrel in 0..m.spec.barrels.max(1) {
         let (start, velocity) = match &m.crossing {
             Some(c) => m.crossing_bolt(c, rows, r, range_m, barrel, Some(tick)),
+            None if m.hinged() => {
+                let way = tk::spread(axis, m.spec.spread_rad, m.lane_of(barrel), tick);
+                let start = m.battery.muzzle_at(&frame_of(m, basis, pivot), m.azimuth, m.elevation, barrel);
+                (start, tk::shot(pivot, axis, way, m.barrel_m, rows.velocities[r], m.spec.speed_mps).1)
+            }
             None => tk::shot(pivot, axis, tk::spread(axis, m.spec.spread_rad, m.lane_of(barrel), tick), m.barrel_m, rows.velocities[r], m.spec.speed_mps),
         };
         shots.push(Shot { mount: i as u32, start, velocity, target: m.target });
@@ -76,16 +81,15 @@ fn laid<F: Fn(i64) -> Option<usize>>(
     selected: Option<usize>,
     dt: f64,
 ) -> Vector3 {
-    let up = normalized(xform(basis, m.axis));
-    let Some(j) = selected.filter(|&j| m.crossing.is_none() && ahead(world, r, basis, j)) else {
+    let frame = frame_of(m, basis, pivot);
+    let target = selected.filter(|&j| m.crossing.is_none() && ahead(world, r, basis, j));
+    if m.hinged() {
+        let at = target.map(|j| (aim_point(world.rows, j, m.aim_local), target_velocity(world, j)));
+        return m.lay_hinge(&frame, world.rows.velocities[r], at, dt);
+    }
+    let Some(j) = target else {
         m.elevation = std::f64::consts::FRAC_PI_2;
-        return up;
-    };
-    let frame = tk::Frame {
-        pivot,
-        up,
-        forward: normalized(xform(basis, m.zero)),
-        side: normalized(xform(basis, cross(m.axis, m.zero))),
+        return frame.up;
     };
     let a = tk::aim(
         &frame,
@@ -101,4 +105,14 @@ fn laid<F: Fn(i64) -> Option<usize>>(
     m.azimuth = a.azimuth;
     m.elevation = a.elevation;
     a.axis
+}
+
+// Where mount `m` stands in World: its pivot, its axis and azimuth 0.
+fn frame_of(m: &Mount, basis: &Basis, pivot: Vector3) -> tk::Frame {
+    tk::Frame {
+        pivot,
+        up: normalized(xform(basis, m.axis)),
+        forward: normalized(xform(basis, m.zero)),
+        side: normalized(xform(basis, cross(m.axis, m.zero))),
+    }
 }

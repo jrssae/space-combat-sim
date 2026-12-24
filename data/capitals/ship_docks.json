@@ -53,6 +53,18 @@
     {"name": "stern", "min": [-142, -293, 190], "max": [142, 207, 810]}
    ]
   },
+  "ea_hyperion": {
+   "_doc": "Its one port looks aft from the tower, over the truss: a craft joins its lane between the tower and the launch module, whose dome stands under the lane's height only just, so the lane is short. The forward hull with its wings, the tower, the tower's fin, the truss, the module with the spine and the tanks, and the engine block.",
+   "join_out_m": 150.0,
+   "keep_out": [
+    {"name": "hull", "min": [-116, -85, -642], "max": [116, 89, -115]},
+    {"name": "tower", "min": [-36, -184, -230], "max": [36, 157, -77]},
+    {"name": "fin", "min": [-28, -99, -82], "max": [28, 78, -36]},
+    {"name": "truss", "min": [-69, -78, -40], "max": [69, 56, 167]},
+    {"name": "stern", "min": [-98, -74, 165], "max": [98, 94, 430]},
+    {"name": "engines", "min": [-154, -74, 429], "max": [154, 94, 547]}
+   ]
+  },
   "ea_asimov": {
    "_doc": "The sphere with its collar's teeth and the engine frame as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it).",
    "keep_out": [

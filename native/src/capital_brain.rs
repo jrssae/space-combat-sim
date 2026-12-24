@@ -61,6 +61,8 @@ pub const MOUNT_LAUNCHER: u8 = 2;
 pub const MOUNT_BEAM: u8 = 3;
 #[allow(dead_code)] // GDScript's number for an interceptor; the brain reads its role
 pub const MOUNT_PD: u8 = 4;
+/// A gun locked ahead on a hinge: it tilts onto its target by itself, so the bow is never pitched for it (`attitude::locked_height`).
+pub const MOUNT_HINGED: u8 = 5;
 pub const ROLE_AF: u8 = 0;
 pub const ROLE_DUAL: u8 = 1;
 pub const ROLE_AC: u8 = 2;

@@ -34,7 +34,7 @@ Nothing in the game, the generators or the shared assets changed.
 | Class | Importer LODs (by size on screen) | Far mesh (`mesh.lods[0]`) | Dot (2 px radius ships, 4 px props) | Past 50 km |
 |---|---|---|---|---|
 | Babylon 5 (8 km) | sections and props, near-only props by range | 63.2 km: **never reached** | 709 km (`FarProp`) | shrunk toward the eye, `lod_bias` 100 |
-| Big capitals | weak (box hulls) | 7.9 lengths: Omega 13.5, Nova 11.9, Hyperion 8.4, Asimov 4.7 km | 150 to 355 km | not drawn (far plane) |
+| Big capitals | weak (box hulls) | 7.9 lengths: Omega 13.5, Nova 11.9, Asimov 4.7 km | 150 to 355 km | not drawn (far plane) |
 | Small capital (strike carrier, then 112 m) | good: 10.4 k, then 4.0 k at 5 km, 1.3 k from 10 km | built (2.8 k at 0.9 km) but not swapped in then (`CapitalStandin`); since rebuilt at 293 m as a `CapitalShip` that swaps to its far mesh (`docs/assets-capital/ships/raider_strike_carrier.md`) | 32 km | not drawn |
 | Civilians | weak: Saturn 8 33.6 k, then 16.8 k; Panama and Skylark full to 10 km | none | Saturn 8 54, Saturn 4 37, Panama 25, Skylark 14 km | not drawn |
 | Fighters | good | none | Starfury 3.8, Frazi 3.7, Nial 4.8 km | - |
@@ -61,13 +61,14 @@ Past the shrink (50 km and more) the station still draws 66 to 84 k triangles wi
 far`), 145 k without. The rest is probably the station's other meshes drawn at full detail by the shrunk path's `lod_bias` 100
 (not traced).
 
-### Big capitals (Omega, Nova, Hyperion, Asimov)
+### Big capitals (Omega, Nova, Asimov)
+
+The Hyperion was measured too, before it was rebuilt; the new hull (63 k triangles, its far mesh from 9.4 km) is not measured here.
 
 | Hull | Today, near | Today's far (from, triangles, outline) | Proposed |
 |---|---|---|---|
 | Omega (hull + drum) | 193 to 219 k, 19 to 24 draws to 5 km; 153 k at 10 km; 102 k at 20 km in `full` | 13.5 km, 5.0 k, 0.93 / 0.95 | **near level 24 k at about 7 km** (190 px, outline 0.943); keep the 5 k far level. Between 7 and 13.5 km: about 130 k triangles and 17 draws fewer each (slope: 0.02 ms an Omega, 0.3 ms for 16) |
 | Nova | 24.1 k, 2 draws, at every distance to 20 km | 11.9 km, 6.1 k, 0.946 | nothing: a 12 k level at 6 km (0.95) saves 12 k, 0.002 ms |
-| Hyperion | 17.9 k, 2 draws | 8.4 km, 3.1 k, 0.955 | nothing |
 | Asimov (hull + band) | 19.4 k at 0.5 km, 9.7 k at 1 to 2 km, 7.3 k at 5 km, 3.3 k at 20 km | 4.7 km, **33.7 k**, 0.87 / 0.89 | **drop the far mesh** (the importer's LODs do better) or rebuild it under 3 k. 16 at 8 km: −0.26 ms GPU |
 
 A far level at half today's triangles scores 0.92 to 0.93 on every big capital, at every distance from 5 to 150 km (the outline

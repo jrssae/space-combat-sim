@@ -4,9 +4,9 @@
     "earth_alliance": "EAS"
   },
   "hull_numbers": {
-    "Hyperion": 21, "Lexington": 34, "Clarkstown": 17, "Cronus": 42, "Oceanus": 56, "Atlas": 63, "Helios": 28, "Iapetus": 71,
-    "Themis": 14, "Hermes": 85, "Artemis": 39, "Ares": 47, "Hephaestus": 52, "Castor": 66, "Pollux": 73, "Manchester": 19,
-    "Bristol": 88, "Coventry": 25, "York": 31, "Plymouth": 44, "Portsmouth": 58, "Canterbury": 77, "Exeter": 92, "Durham": 36
+    "Hyperion": "21", "Lexington": "34", "Clarkstown": "17", "Cronus": "4C", "Oceanus": "56", "Atlas": "63", "Helios": "H8", "Iapetus": "7A",
+    "Themis": "14", "Hermes": "85", "Artemis": "39", "Ares": "A7", "Hephaestus": "52", "Castor": "66", "Pollux": "P3", "Manchester": "19",
+    "Bristol": "88", "Coventry": "C5", "York": "31", "Plymouth": "44", "Portsmouth": "5P", "Canterbury": "77", "Exeter": "92", "Durham": "0D"
   },
   "names": {
     "ea_hyperion": [

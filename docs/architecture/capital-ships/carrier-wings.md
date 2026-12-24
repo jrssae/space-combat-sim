@@ -94,13 +94,14 @@ brain's.
 - **The way out.** Ahead of its own bow, the fighters close up astern as it goes. To a gate or a friendly ship's point, which it has
   to fly to, the wings defend it on the way and close up for the last 35 s. It gets into line with a friend's point as it flies
   (`CapitalWithdraw.way_in`): round the opener's hull, then onto the axis, so that its own hull goes in clear of the rim.
-- **Its way out is lost** (`CapitalBrains._on_lost`, `exits_lost`). The point it flies to collapses, open yet or not, because the friend
-  was destroyed, disabled or strayed: it takes another way out at once with its fighters, or fights on with none left.
+- **Its way out is lost** (`CapitalBrains._on_lost`, `exits_lost`). The point it flies to is gone, open yet or not, because the friend
+  was destroyed, disabled or strayed, or went through too long before it: it takes another way out at once with its fighters, or fights on with none left.
 - **Who goes first.** The ship. It is taken down the funnel in 6 s (`VortexTransit.MAX_TRANSIT_S`), and the fighters, trailing
   it in a cluster as narrow as its mouth (`let_near` lets them near the open point), turn in up to 4 s before it crosses and fly
   so that none is in the mouth before it is out: the death of the ship would close the point on them. Its own point takes them
   in for the rest of its 20 s or 8 s after the ship, whichever is longer (§19.16); a gate for `GateJump.FOLLOW_WINDOW_S` (20 s)
-  past its crossing, and a friend's point the same. A friend's point must be wide enough for the ship's half diagonal. Each has
+  past its crossing, and a friend's point the same. A friend's point must be wide enough for the ship's half diagonal, and open
+  long enough: one whose opener is leaving through it is taken only when the ship is through before it closes. Each has
   a lane of its own across the mouth; they pass beside a friendly opener's hull, fire at nobody, and one being chased jinks
   toward the mouth.
 - **Left behind.** One that cannot reach the mouth in time stays and flies on with its own pilot; the close spares it.

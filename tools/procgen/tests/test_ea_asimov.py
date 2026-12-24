@@ -31,7 +31,6 @@ from tools.procgen.core.seams import Plates
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_asimov as asi
 from tools.procgen.parts import ea_asimov_fidelity as fid
-from tools.procgen.parts import ea_hyperion as hy
 from tools.procgen.styles import ea_asimov as st
 from tools.procgen.tests import bay_interiors, mesh_checks
 from tools.procgen.tests import convex_gap as cg
@@ -44,7 +43,7 @@ SHUTTLE = ROOT / "assets" / "generated" / "ea_shuttle" / "hardpoints.json"  # th
 DOCK_GAP_M = 0.3  # data/capitals/ship_docks.json, gap_m
 CRAFT_DIR = ROOT / "assets" / "generated"
 REST_GAP_M = 0.05  # CarrierDock.DOCK_GAP_M: a berthed craft's belly over the deck
-KESTREL_FOLD = tuple(hy.SHUTTLE_POSES["ea_atmo_shuttle"]["fold_joint_m"])  # its wings turn up about these roots (Q73)
+KESTREL_FOLD = (10.77, -1.064)  # its wings turn up about these roots, 90 degrees (data/ships/wing_folds.json)
 DECK_SHAPES = ("cap_bay_low", "core_bay_low")  # the bay's deck: a berthed craft stands on it
 SWEEP_OUT_M, SWEEP_STEP_M = 150.0, 1.0  # a lane is swept from the berth to clear of the bowl
 OFF_LANE = [(dx, dy, roll) for dx in (-0.75, 0.75) for dy in (-0.75, 0.75) for roll in (-2.0, 2.0)]

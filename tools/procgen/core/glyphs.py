@@ -11,6 +11,7 @@ are original, only drawn to the show's style.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +26,7 @@ GLYPH_PX = 160  # the cap height inside a cell; the rest is margin for the mip c
 STROKE = 0.17  # the stroke's width, in cap heights
 TRACKING = 0.1  # the gap between letters, in cap heights
 SPACE = 0.32  # a space's advance, in cap heights
-OUTLINE = 0.06  # a black outline's width round the letters, in cap heights (the Hyperion's bow name and hull number)
+OUTLINE = 0.06  # a black outline's width round the letters, in cap heights, unless a mark gives its own
 ATLAS_NAME = "{asset}_marks.png"
 OUTLINED_NAME = "{asset}_marks_outlined.png"
 
@@ -211,25 +212,25 @@ def glyph(char: str) -> np.ndarray:
     return np.clip(0.5 - _cell_distance(char) * GLYPH_PX, 0.0, 1.0)
 
 
-def outlined_glyph(char: str) -> tuple[np.ndarray, np.ndarray]:
-    """One glyph with a black outline :data:`OUTLINE` wide round it: the coverage of letter and outline together, and how much of
+def outlined_glyph(char: str, line: float = OUTLINE) -> tuple[np.ndarray, np.ndarray]:
+    """One glyph with a black outline ``line`` wide round it: the coverage of letter and outline together, and how much of
     that is the letter (its value: 1 on the letter, 0 on the outline), both edges smoothed over a texel."""
     d = _cell_distance(char)
-    ink, cover = np.clip(0.5 - d * GLYPH_PX, 0.0, 1.0), np.clip(0.5 - (d - OUTLINE) * GLYPH_PX, 0.0, 1.0)
+    ink, cover = np.clip(0.5 - d * GLYPH_PX, 0.0, 1.0), np.clip(0.5 - (d - line) * GLYPH_PX, 0.0, 1.0)
     return cover, np.where(cover > 0.0, ink / np.maximum(cover, 1e-6), 0.0)
 
 
-def atlas(outlined: bool = False) -> np.ndarray:
-    """The RGBA atlas, 8-bit: white glyphs, the coverage in alpha; ``outlined``, each glyph rimmed in black (the game's tint colours
+def atlas(line: float = 0.0) -> np.ndarray:
+    """The RGBA atlas, 8-bit: white glyphs, the coverage in alpha; with a ``line``, each glyph rimmed in black that wide (the game's tint colours
     only the white)."""
     size = COLUMNS * CELL_PX
     image = np.zeros((size, size, 4), dtype=np.uint8)
-    image[..., :3] = 0 if outlined else 255
+    image[..., :3] = 0 if line > 0.0 else 255
     for i, char in enumerate(CHARS):
         row, col = divmod(i, COLUMNS)
         cell = (slice(row * CELL_PX, (row + 1) * CELL_PX), slice(col * CELL_PX, (col + 1) * CELL_PX))
-        if outlined:
-            cover, value = outlined_glyph(char)
+        if line > 0.0:
+            cover, value = outlined_glyph(char, line)
             image[cell[0], cell[1], :3] = np.round(value * 255.0).astype(np.uint8)[..., None]
             image[cell[0], cell[1], 3] = np.round(cover * 255.0).astype(np.uint8)
         else:
@@ -250,20 +251,25 @@ def import_sidecar() -> str:
     )
 
 
-def write_atlas(out_dir: Path, asset_id: str, outlined: bool = False) -> tuple[list[Path], dict[str, object]]:
-    """Writes the atlas and its sidecar into ``out_dir`` (and the outlined print beside it when a mark asks for one); returns the
+def line_of(marks: Sequence[Mapping[str, object]]) -> float:
+    """How wide a hull's outlined marks are rimmed, 0 when none is: a mark's ``outline`` is ``True`` for :data:`OUTLINE` or a width of its own."""
+    return max((OUTLINE if m["outline"] is True else float(m["outline"]) for m in marks if m.get("outline")), default=0.0)
+
+
+def write_atlas(out_dir: Path, asset_id: str, line: float = 0.0) -> tuple[list[Path], dict[str, object]]:
+    """Writes the atlas and its sidecar into ``out_dir`` (and, with a ``line``, the print outlined that wide beside it); returns the
     files and the entry the game reads the layout and spacing from."""
     files: list[Path] = []
-    for name, image in ((ATLAS_NAME, atlas()), *(((OUTLINED_NAME, atlas(outlined=True)),) if outlined else ())):
+    for name, image in ((ATLAS_NAME, atlas()), *(((OUTLINED_NAME, atlas(line)),) if line > 0.0 else ())):
         png = write_png(out_dir / name.format(asset=asset_id), image)
         sidecar = Path(str(png) + ".import")
         sidecar.write_text(import_sidecar(), encoding="utf-8", newline="\n")
         files += [png, sidecar]
     entry = {"file": files[0].name, "chars": CHARS, "columns": COLUMNS, "glyph_height_share": GLYPH_PX / CELL_PX,
              "widths": [round(width(c), 4) for c in CHARS], "tracking": TRACKING, "space": SPACE,
-             **({"outlined_file": files[2].name} if outlined else {})}
+             **({"outlined_file": files[2].name} if line > 0.0 else {})}
     return files, entry
 
 
 __all__ = ["ATLAS_NAME", "CELL_PX", "CHARS", "COLUMNS", "GLYPHS", "GLYPH_PX", "OUTLINE", "OUTLINED_NAME", "SPACE", "STROKE", "TRACKING", "atlas",
-           "distance", "glyph", "import_sidecar", "outlined_glyph", "width", "write_atlas"]
+           "distance", "glyph", "import_sidecar", "line_of", "outlined_glyph", "width", "write_atlas"]

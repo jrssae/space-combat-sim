@@ -12,6 +12,11 @@ func _capability() -> ShipCapability:
 	return cap
 
 
+func _hardpoints(type_id: String) -> Dictionary:
+	var path: String = "res://assets/generated/%s/hardpoints.json" % type_id
+	return JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary if FileAccess.file_exists(path) else {}
+
+
 func test_a_hulls_options_lie_over_the_defaults() -> void:
 	var liner: Dictionary = ShipDockRules.options(&"ea_asimov")
 	for key: String in ShipDockRules.DEFAULTS:
@@ -34,6 +39,29 @@ func test_the_way_to_a_lane_goes_round_the_hull() -> void:
 	assert_ne(first, goal, "from astern the sphere is in the way")
 	assert_false(way.blocked(from_astern, first), "its first turning point is in the clear")
 	assert_lt(way.distance_left(from_astern), 3000.0, "and a way round is known")
+
+
+func test_the_hyperions_lane_and_waiting_places_are_clear_of_its_hull() -> void:
+	var hardpoints: Dictionary = _hardpoints("ea_hyperion")
+	if hardpoints.is_empty():
+		pending("the Hyperion is not generated (scripts/gen_assets.sh)")
+		return
+	var opts: Dictionary = ShipDockRules.options(&"ea_hyperion")
+	var ports: ShipDockPorts = ShipDockPorts.of(hardpoints)
+	assert_eq(ports.count(), 1, "one port, one craft on it at a time")
+	var hatch: Dictionary = ShipDockPorts.craft_port(_hardpoints("ea_shuttle"))
+	var goal: Vector3 = ports.lane_point(0, hatch, float(opts["gap_m"]), float(opts["join_out_m"]))
+	var way: DockKeepOut = ShipDockRules.keep_out(opts, goal)
+	assert_eq(way.inside(goal), -1, "the lane starts clear of the hull's boxes")
+	for x: float in [-1.0, 0.0, 1.0]:
+		for y: float in [-1.0, 0.0, 1.0]:
+			for z: float in [-1.0, 0.0, 1.0]:
+				var from := Vector3(x, y, z) * 1500.0
+				if from != Vector3.ZERO:
+					assert_lt(way.distance_left(from), 3.0 * from.length(), "a way in from %s" % from)
+	for rank: int in 2:
+		var spot: Vector3 = goal + Vector3(0.0, 0.0, BerthTraffic.SPOT_OUT_M) + Vector3.RIGHT * (BerthTraffic.SPOT_SIDE_M + BerthTraffic.SPOT_STEP_M * rank)
+		assert_eq(way.inside(spot), -1, "a craft waiting its turn stands clear, %s" % spot)
 
 
 func test_no_docking_while_the_ship_is_under_way() -> void:

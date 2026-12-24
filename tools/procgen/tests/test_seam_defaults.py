@@ -52,25 +52,21 @@ PINNED_STYLES: dict[str, Style] = {
     "raider_strike_carrier": SURFACE.style, "jumpgate": jumpgate.JUMPGATE, "capital_hulls": capital_hulls._style(1.0),
     "asteroids": asteroids.rock_style((GREY, GREY, GREY)),
 }
-# The capital styles pinned with their skins (the fleet finish, the Hyperion's option looks, the framework's test hull, the organic test hull).
+# The capital styles pinned with their skins (the fleet finish, the framework's test hull, the organic test hull).
 PINNED_CAPITALS: dict[str, CapitalStyle] = {
-    "ea_omega (fleet finish)": ea_capital(), "ea_hyperion look b": ea_hyperion("b"), "ea_hyperion look c": ea_hyperion("c"),
+    "ea_omega (fleet finish)": ea_capital(),
     "capital_test_cruiser": FRAMEWORK_GREY, "organic_test_hull minbari": pinned(organic("minbari")), "organic_test_hull vorlon": pinned(organic("vorlon")),
 }
 
 
 class DefaultsTests(unittest.TestCase):
-    def test_the_defaults_are_the_hyperions(self) -> None:
+    def test_the_defaults_are_the_soft_finishs(self) -> None:
         """Q69: commit 5e083eb9's values: grooves 0.22 as deep, lines 0.6 as wide, lines 0.89 dark, the near tile half as deep and dark,
         a fifth of the plates painted up to half as dark."""
         self.assertEqual((SEAM_DEPTH_SHARE, SEAM_WIDTH_SHARE, SEAM_LINE_DARKNESS), (0.22, 0.6, 0.89))
         self.assertEqual((TILE_SOFT, PATCH_SHARE, PATCH_DARKEST), (0.5, 0.2, 0.5))
-        hyperion = ea_hyperion()
-        self.assertEqual((hyperion.style.seam_depth, hyperion.style.seam_width, hyperion.style.panel_line_darkness),
-                         (SEAM_DEPTH_SHARE, SEAM_WIDTH_SHARE, SEAM_LINE_DARKNESS))
-        skin, fresh = hyperion.skin, PanelMosaic()
-        for name in ("tile_width", "tile_soft", "patches", "darkest", "patch_tiers"):
-            self.assertEqual(getattr(skin, name), getattr(fresh, name), f"the Hyperion's skin is the default's in {name}")
+        fresh = PanelMosaic()
+        self.assertEqual((fresh.tile_width, fresh.tile_soft, fresh.patches, fresh.darkest, fresh.patch_tiers), (SEAM_WIDTH_SHARE, TILE_SOFT, PATCH_SHARE, PATCH_DARKEST, ()))
 
     def test_a_new_style_and_skin_take_them(self) -> None:
         style, cap = _new_style(), CapitalStyle("new_capital", _new_style())
@@ -128,8 +124,7 @@ class PinTests(unittest.TestCase):
             for key, value in LEGACY_SKIN.items():
                 if hasattr(cap.skin, key):
                     self.assertEqual(getattr(cap.skin, key), value, f"{name}: {key}")
-        for name in ("ea_omega (fleet finish)", "ea_hyperion look b", "ea_hyperion look c"):
-            self.assertEqual(PINNED_CAPITALS[name].style.panel_line_darkness, FLEET_LINE_DARKNESS, name)
+        self.assertEqual(PINNED_CAPITALS["ea_omega (fleet finish)"].style.panel_line_darkness, FLEET_LINE_DARKNESS)
 
     def test_a_pinned_style_bakes_exactly_as_before(self) -> None:
         """At full shares the bake gets the very style and atlas it was given, so the pinned hulls' maps cannot change."""
@@ -141,9 +136,9 @@ class PinTests(unittest.TestCase):
         layout = SeamLayout.of([Cut()])
         self.assertIs(layout.softened(1.0, 1.0), layout)
 
-    def test_the_hyperions_finish_moved_without_a_change(self) -> None:
-        """The softening the Hyperion's skin did itself before T73, now done by the bake: the same features."""
-        skin, style = ea_hyperion().skin, ea_hyperion().style
+    def test_the_soft_finish_moved_without_a_change(self) -> None:
+        """The softening the skin once did itself is done by the bake: the same features."""
+        skin, style = PanelMosaic(), _new_style()
         drawn = skin.hull_layout((-10.0, -10.0, 0.0), (10.0, 10.0, 200.0), 7).softened(style.seam_depth, style.seam_width).features()
         full = dataclasses.replace(skin, patches=0.0).hull_layout((-10.0, -10.0, 0.0), (10.0, 10.0, 200.0), 7).features()
         before = [dataclasses.replace(f, depth=f.depth * 0.22, width=f.width * 0.6) if f.depth > 0.0 else f for f in full]
