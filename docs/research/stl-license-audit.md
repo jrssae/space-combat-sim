@@ -42,7 +42,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Drazi_Sky_serpant_fighter_19m.stl` | drazi_sky_serpent | fighter | thing:4238788 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Drazi_Stormfalcon_cruiser_820m.stl` | drazi_stormfalcon | capital | thing:4287601 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Drazi_Sunhawk_crusier_350m.stl` | drazi_sunhawk | capital | thing:4287565 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
-| `EA Asimov liner 600m.stl` | ea_asimov | civilian | thing:4295670 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
+| `EA Asimov liner 600m.stl` | ea_asimov | civilian | thing:4295670 | Badhaircut55 | CC BY-NC-SA 4.0 (the maintainer, 2026-12-24) | yes |  |
 | `EA_Asteroid_Base.stl` | (EA asteroid base, planned M31) | station | thing:6528463 | JH1984 | CC BY-SA (the maintainer, 2026-12-23) | yes | SA; on the mining transport's page |
 | `EA_Atmospheric_Shuttle.stl` | ea_atmo_shuttle | civilian | thing:4387168 "EA - Kestrel Shuttle" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA Babylon 5 Station.stl` | (old procedural station, removed) | station | none found |  | unknown | unknown | The game's Babylon 5 is the CC0 model by Chris Kuhn, a different file |
