@@ -102,7 +102,7 @@ func test_the_arms_and_lamps_stand_outside_the_rim() -> void:
 	var points := PackedVector3Array()
 	for child: Node in gate.collision_body.get_children():
 		if child is CollisionShape3D:
-			for p: Vector3 in GateFit._corners(child as CollisionShape3D):
+			for p: Vector3 in GateFit.corners(child as CollisionShape3D):
 				points.append(p)
 	for lamp: Dictionary in Jumpgate._shared_data["lights"]:
 		points.append(Jumpgate._vec(lamp["position"], Vector3.ZERO))
