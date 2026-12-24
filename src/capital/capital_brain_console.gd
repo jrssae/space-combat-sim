@@ -27,6 +27,8 @@ func register() -> void:
 				"doc": "Brain answers dropped because their ship left or rejoined meanwhile"},
 		&"withdrawals": {"get": func() -> int: return brains.withdraw_asks, "type": TYPE_INT,
 				"doc": "Times a brain asked for a way out"},
+		&"exits_lost": {"get": func() -> int: return brains.exits_lost, "type": TYPE_INT,
+				"doc": "Points that were gone before their capital was through: it took another way out, or fought on"},
 		&"gone": {"get": func() -> int: return brains.gone, "type": TYPE_INT,
 				"doc": "Capitals that withdrew through their exit and left play"},
 		&"focus": {"get": func() -> String: return "; ".join(_describe(_focused())),
@@ -115,6 +117,8 @@ func _describe(ship: CapitalShip) -> PackedStringArray:
 	lines.append("helm: heading %s, %.1f m/s%s%s" % [(helm.get("heading", Vector3.ZERO) as Vector3).snappedf(0.01),
 			(helm.get("velocity", Vector3.ZERO) as Vector3).length(), ", flipping" if bool(helm.get("flipping", false)) else "",
 			", round rocks" if bool(helm.get("detour", false)) else ""])
+	if float(s["clear_shot_m"]) > 0.0:
+		lines.append("moves for a clear shot, %.0f m left" % float(s["clear_shot_m"]))
 	var via: StringName = brains.withdrawing_via(ship)
 	if not via.is_empty():
 		lines.append("withdrawing via %s" % via)

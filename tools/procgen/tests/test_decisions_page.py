@@ -49,6 +49,12 @@ class DecisionsPageTests(unittest.TestCase):
         out = gen_decisions.cut(text, 100)
         self.assertIn("Superseded in part by Q12", out)
 
+    def test_a_long_list_of_questions_is_split_into_pages_without_loss(self) -> None:
+        lines = [f"- **Q{i}**" for i in range(1, 2 * gen_decisions.PAGE_QUESTIONS + 2)]
+        pages = gen_decisions.split_pages(lines)
+        self.assertEqual([len(page) for page in pages], [gen_decisions.PAGE_QUESTIONS, gen_decisions.PAGE_QUESTIONS, 1])
+        self.assertEqual([line for page in pages for line in page], lines)
+
     def test_questions_come_from_the_decisions_file_when_one_exists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             milestone = Path(tmp) / "m7-station.md"

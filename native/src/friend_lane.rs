@@ -183,9 +183,9 @@ impl FriendLane {
     }
 }
 
-// Whether the line from `a` to `b` enters row `j`'s surface grown by `wide`, or, when it starts that close to it already (a gun
-// beside a friend's hull, a ship at a station's dock), touches the surface itself.
-fn enters(rows: &Rows, j: usize, a: Vector3, b: Vector3, wide: f64) -> bool {
+/// Whether the line from `a` to `b` enters row `j`'s surface grown by `wide`, or, when it starts that close to it already (a gun
+/// beside a friend's hull, a ship at a station's dock), touches the surface itself.
+pub(crate) fn enters(rows: &Rows, j: usize, a: Vector3, b: Vector3, wide: f64) -> bool {
     let Some(surface) = rows.surface(j) else {
         return false;
     };

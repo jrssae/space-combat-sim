@@ -303,6 +303,7 @@ fn run_body(
     run_batch(work, snapshot, runner, total, &rel, params);
     work.rel_scratch = rel;
     pick_turrets(snapshot, &work.grid, params.now_s);
+    snapshot.capitals.friendly_fire = params.friendly_fire;
     think_capitals(snapshot, params.origin, &work.grid);
     if params.from_rows {
         write_commands(work, snapshot, total);

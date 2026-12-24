@@ -40,7 +40,7 @@ The sky is not lit: stars and nebula are emitters.
 roughness and metal packed as ORM, and emission (sRGB, at the surface's `emissive_strength`). A Starfury's hull is
 `hull_livery.gdshader`, the same maps with the wing's livery layered in the shader; its glass is `hull_glass.gdshader`.
 
-**Ambient.** `settings.ambient_level` (0.3) is the environment's ambient light, white, on every side, so the dark side of a hull stays
+**Ambient.** `settings.ambient_level` (0.1) is the environment's ambient light, white, on every side, so the dark side of a hull stays
 legible against the black sky; it applies live. Sky reflections are off, so the hulls keep the look they were approved with.
 
 **Nothing on a hull lights anything else.** Windows, the buoy's lens, the nozzle throats and the Starfury's cabin glow are emissive
@@ -155,6 +155,14 @@ and feeds them each frame. Console: `flare [on|off]`, `blur [on|off]`, provider 
   samples a hull pixel, so the hull's paint is not dragged across the stars. While `settings.motion_blur` is off the effect is disabled,
   so the renderer is not asked for motion vectors and nothing runs. **Rebase:** `World.rebased` calls `MotionBlurGate.note_rebase`;
   the next two frames get strength 0 (the previous-frame transforms the renderer holds are kilometres off), then the blur returns.
+- **Camera cuts.** A cut moves the view in one frame, which the velocities report as motion, so the first frame of the new view would
+  smear whole (seen for as long as that frame lasts: 2.6 s on an M1 Mac after a ship swap). The gate
+  blanks the same two frames. `CameraRig.view_cut` tells of every jump of the rig's view: another camera made current (a shot's start
+  and end, the backdrop, cockpit and chase), a shot over another, a cut or a new round inside a shot (`CinematicShot.angle_index`), the
+  chase camera snapped, and any teleport of the ship followed (whoever moves a ship calls `reset_physics_interpolation`, and the rig's
+  node under the cockpit anchor gets Godot's notification). Behind it `MotionBlurGate.see_view` compares the drawn camera with
+  the last frame's, so a camera outside the rig, or a step no flight covers (10 km/s), is a cut too. A fast turn or fly-by is
+  neither. New code that moves the camera or the ship needs no call to the blur. Tests: `test_blur_at_cuts.gd`.
 - **Bolts stay sharp (M7-T52).** An additive bolt wrote no depth, so the blur took its pixels for sky and smeared them sideways with
   the camera's turn, like the stars. The bolt materials now write depth (`DEPTH_DRAW_ALWAYS`) and no velocity, so the blur leaves a
   bolt where it is drawn; its flight shows in its teardrop. They draw after the other see-through effects (`render_priority` 127),

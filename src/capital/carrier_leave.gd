@@ -3,7 +3,7 @@ extends RefCounted
 ## A carrier leaving with its fighters, from the call to the last one through (`CapitalBrains` and the raids run it for AI
 ## carriers; a flown one's pilot calls the same steps).
 ##
-## - **Called up** (`call_up`): with hostiles near nobody docks, the fighters form up; else they dock first.
+## - **Called up** (`call_up`): with hostiles near nobody docks, the fighters form up; else they dock first, and those late form up.
 ## - **When to go** (`verdict`, asked again all the while): once every fighter is close enough; at once when the ship would be lost
 ##   before the last one is there (`SinkingClock`); or when they have had their time. A pilot who decides alone calls `go`.
 ## - **On the way out** (`go`) they trail the ship in a cluster as narrow as its mouth. To a far way out they cover it first and
@@ -189,11 +189,11 @@ func last_s() -> float:
 func verdict(exit_s: float, far: bool) -> StringName:
 	step()
 	if stage == Stage.DOCKING:
-		if _home():
-			return HOME
-		if clock.left_s() > last_s() + exit_s + SPARE_S:
-			return WAITS
-		form_up()
+		if SimClock.now() - _since_s < wait_s and clock.left_s() > last_s() + exit_s + SPARE_S:
+			return HOME if _home() else WAITS
+		form_up()  # those not aboard yet come along
+	if far and crew().any(_in_bay) and clock.left_s() > exit_s + SPARE_S and SimClock.now() - _since_s < wait_s:
+		return WAITS  # one coming in flies ahead of the ship, into a gate opening for it
 	var here: Vector2i = count()
 	return judge(here.x, here.y, last_s(), clock.left_s(), exit_s, far, SimClock.now() - _since_s, wait_s)
 
@@ -229,12 +229,11 @@ func cancel() -> void:
 		if not _orders.is_empty():
 			hangar.wings.put_back(_orders)
 	var complement: CarrierComplement = CarrierComplement.of(carrier)
-	if complement != null:
-		complement.jumping = false
 	for c: Combatant in crew():
 		if _places.has(c.ship.get_instance_id()) and not _in_wings(c):
 			_let_go(c)
 	if complement != null:
+		complement.jumping = false
 		complement.keep_near()
 	_orders.clear()
 	_places.clear()
@@ -272,7 +271,7 @@ func follow_point(point: JumpVortex, jumps: CarrierJumps, crosses_in_s: float = 
 func pending() -> Array[Combatant]:
 	return _told.filter(func(c: Combatant) -> bool:
 		return is_instance_valid(c) and is_instance_valid(c.ship) and c.ship.is_visible_in_tree() \
-				and not JumpCapability.is_destroyed(c.ship) and (_hangar() == null or not _hangar().is_handling(c.ship)))  # one in a bay's hands lands
+				and not JumpCapability.is_destroyed(c.ship) and not _in_bay(c))  # one in a bay's hands lands
 
 
 # `c`'s turn; `_held` keeps this alive until then.
@@ -423,10 +422,8 @@ func _trail(out: Array[Combatant]) -> void:
 	_places.clear()
 	var across: PackedVector2Array = spots(out.size(), MOUTH_SHARE * VortexFit.for_ship(carrier.widest_m()).mouth_radius_m)
 	var into: Transform3D = carrier.global_transform.affine_inverse()
-	var ids := PackedInt64Array()
+	var ids := PackedInt64Array(out.map(func(c: Combatant) -> int: return c.targetable.get_instance_id()))
 	var waiting: Array[Combatant] = out.duplicate()
-	for c: Combatant in out:
-		ids.append(c.targetable.get_instance_id())
 	for k: int in across.size():
 		var place := Vector3(across[k].x, across[k].y, carrier.half_extents().z + ASTERN_M + float(k % ROWS) * ROW_M)
 		var best: Combatant = waiting[0]
@@ -446,9 +443,7 @@ func _in_wings(c: Combatant) -> bool:
 # Tells those again whom something else has told otherwise (a raid's wing that lost its lead).
 func _keep_told() -> void:
 	var out: Array[Combatant] = crew()
-	var ids := PackedInt64Array()
-	for c: Combatant in out:
-		ids.append(c.targetable.get_instance_id())
+	var ids := PackedInt64Array(out.map(func(c: Combatant) -> int: return c.targetable.get_instance_id()))
 	for c: Combatant in out:
 		var pilot: AiPilot = WingBriefing.pilot_of(c)
 		if pilot != null and pilot.context.leader_id != carrier.targetable.get_instance_id() and _places.has(c.ship.get_instance_id()):
@@ -565,7 +560,12 @@ func _keep_orders(hangar: CapitalHangar) -> void:
 		_orders = hangar.wings.orders()
 
 
-# Whether everyone is aboard, or had the time to be. Asking calls them home.
+# Whether `c` is in a bay's hands.
+func _in_bay(c: Combatant) -> bool:
+	return _hangar() != null and _hangar().is_handling(c.ship)
+
+
+# Whether everyone is aboard. Asking calls them home.
 func _home() -> bool:
 	var complement: CarrierComplement = CarrierComplement.of(carrier)
 	var hangar: CapitalHangar = _hangar()

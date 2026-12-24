@@ -14,6 +14,8 @@
 //!   withdraw does.
 //! - **Rocks** (`rocks`, Q148): whatever course the helm is to fly, the brain's or the caller's, is bent round the rocks
 //!   ahead into a detour the helm flies until the next think.
+//! - **A clear shot** (`clear_shot`, Q239): with a friendly capital or station in its line for a few seconds, it slides or climbs
+//!   to the nearest place with a clear one while it fights.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out. No randomness:
 //! the same frozen rows give the same answers on any thread.
@@ -29,10 +31,10 @@ use crate::v3::{add, clampf, dist_sq, distance, div_s, length, scale, sub};
 
 mod aim;
 pub mod attitude;
+pub mod clear_shot;
 mod launch;
 pub mod rocks;
 mod targets;
-
 
 /// The brain's states (`STATE_NAMES`). Launch (M10-T17): a carrier whose hangar is launching holds its course.
 pub const STATE_IDLE: u8 = 0;
@@ -178,8 +180,19 @@ pub struct Tuning {
     pub attitude_margin: f64,
     /// A carrier counts the hostiles within this for its hangar, m (15 km, M10-T17).
     pub launch_m: f64,
+    /// It moves for a clear shot after its line was blocked this long, s, and at most this far, m (0: never).
+    pub clear_shot_wait_s: f64,
+    pub clear_shot_most_m: f64,
     /// The fighters' attack runs on a capital (`RunTuning`).
     pub runs: RunTuning,
+}
+
+impl Tuning {
+    /// How far off its target a capital wants to fight. Its approach, its fight and its move for a clear shot all ask here, so a
+    /// rule that brings a ship nearer belongs here and nowhere else.
+    pub fn stand_range_m(&self, spec: &CapitalSpec) -> f64 {
+        self.engage_share * spec.main_range_m()
+    }
 }
 
 /// The fighters' attack runs on a capital (`capitals.json`, `capital_brain.fighter_runs`): they fire from `fire_from_m` down
@@ -222,6 +235,8 @@ impl Default for Tuning {
             keep_bonus: 1.25,
             attitude_margin: 1.1,
             launch_m: 15000.0,
+            clear_shot_wait_s: 3.0,
+            clear_shot_most_m: 9000.0,
             runs: RunTuning::default(),
         }
     }
@@ -333,6 +348,8 @@ pub struct Memory {
     /// A carrier's hostile fighters and warships within its launch reach at its last think (M10-T17).
     pub threat_fighters: u32,
     pub threat_warships: u32,
+    /// Its line of fire, blocked or clear, and the move it makes for a clear one.
+    pub clear: clear_shot::ClearShot,
 }
 
 /// The helm's course a think gives: the bow's heading, the velocity held (World frame) and the way the top should face (zero:
@@ -400,6 +417,8 @@ pub struct CapitalJob {
     pub answers: Vec<Answer>,
     /// The raiders' faction index, which never attacks a warship (D12.10); none while the core has not seen them.
     pub raiders_ix: Option<u32>,
+    /// `settings.friendly_fire`: while on, guns hold for friends (`friend_lane`), so a captain keeps its line clear.
+    pub friendly_fire: bool,
     /// How long the job's capital thinks took, ns (a readout the shell writes; the kernel never reads a clock).
     pub think_ns: u64,
 }
@@ -467,7 +486,7 @@ fn think_one<F: Fn(i64) -> i64>(
     row_of: &F,
     r: usize,
     origin: [f64; 3],
-    _dt: f64,
+    period_s: f64,
 ) -> Answer {
     let e = &job.entries[k];
     let spec = &e.spec;
@@ -521,7 +540,7 @@ fn think_one<F: Fn(i64) -> i64>(
     } else if e.status.charge != 0 && usize::try_from(row_of(e.status.charge)).is_ok_and(|c| c < rows.positions.len()) {
         STATE_SCREEN
     } else if let Some(p) = pick {
-        let hold = t.engage_share * spec.main_range_m();
+        let hold = t.stand_range_m(spec);
         let near = if e.memory.state == STATE_ENGAGE { 1.3 } else { 1.15 };
         if p.range_m > hold * near {
             STATE_APPROACH
@@ -556,6 +575,16 @@ fn think_one<F: Fn(i64) -> i64>(
     if fighting && memory.cruise.is_none() {
         memory.cruise = Some((e.helm.heading, sub(e.helm.velocity, job.rest)));
     }
+    // A friend in its line for a few seconds: a move across it, while it fights and steers itself.
+    let shot = match (attitude, target_row) {
+        (Some((_, heading, _)), Some(j)) if matches!(memory.state, STATE_APPROACH | STATE_ENGAGE) => {
+            clear_shot::step(job, k, rows, row_of, r, j, heading, &mut memory, period_s)
+        }
+        _ => {
+            memory.clear = Default::default();
+            None
+        }
+    };
     // The helm's course in the World frame (the rows' velocities are against the World's rest).
     answer.helm = match memory.state {
         STATE_HOLD => None,
@@ -579,14 +608,17 @@ fn think_one<F: Fn(i64) -> i64>(
             let way = sub(rows.positions[j], position);
             let d = f64::from(length(way)).max(1e-3);
             let dir = div_s(way, d as f32);
-            let hold = t.engage_share * spec.main_range_m();
+            let hold = t.stand_range_m(spec);
             let closing = if memory.state == STATE_APPROACH {
                 t.approach_mps
             } else {
                 clampf((d - hold) / t.arrive_s, -t.approach_mps, t.approach_mps)
             };
-            let velocity = add(add(rows.velocities[j], job.rest), scale(dir, closing as f32));
+            // A move for a clear shot goes round what stands in its line rather than closing on it.
+            let (base, closing, across) = shot.map_or((rows.velocities[j], closing, Vector3::ZERO), |m| (m.base, m.closing, m.velocity));
+            let velocity = add(add(base, job.rest), add(scale(dir, closing as f32), across));
             match (memory.state, attitude) {
+                _ if shot.is_some_and(|m| m.bow.is_some()) => shot.and_then(|m| m.bow).map(|(heading, up)| Course { heading, velocity, up }),
                 (STATE_ENGAGE, Some((_, heading, up))) => Some(Course { heading, velocity, up }),
                 (_, Some((0, heading, _))) if bow_on || attitude::locked_height(spec).is_some() => Some(Course::bow(heading, velocity)),
                 _ => Some(Course::bow(dir, velocity)),

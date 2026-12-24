@@ -271,6 +271,13 @@ func take_index(t: float) -> int:
 	return _take_at(fposmod(t, duration_s) if loop and duration_s > 0.0 else t)
 
 
+## Counts the angles shown up to `t`, a looping shot's further rounds included, so every cut inside a shot changes it: from take
+## to take, and from the last key back to the first.
+func angle_index(t: float) -> int:
+	var rounds: int = floori(t / duration_s) if loop and duration_s > 0.0 else 0
+	return rounds * take_count() + take_index(t)
+
+
 # The take holding `t`: the last whose first key is at or before it.
 func _take_at(t: float) -> int:
 	var take: int = 0

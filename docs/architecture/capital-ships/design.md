@@ -112,10 +112,35 @@ Settled in T03 (Q16, Q17, Q53).
 
 ### D12.11 The ancients' and special mechanics
 
-- **To be settled with the maintainer in T04** and written here (Q6). The list T04 starts from: Shadow phasing in and
-  out, Shadow jamming (hard to lock for younger races), the slicer beam, the Shadows' and Vorlons' self-repair, the Vorlon
-  lightning beam, how Shadow and Vorlon fighters fight, the ancients' arrivals, the Drakh's Shadow-derived technology,
-  Minbari stealth (Q13), and the show's counters to them.
+Settled with the maintainer in T04 (Q297, Q298). Every number is a starting point that balance testing (T90) may move.
+
+- **Healing.** Who: the Shadows' and the Vorlons' ships with sections (organic hulls), and at half their rate the White Star and the Victory
+  (semi-organic). Fighters, the Drakh and everyone else never heal.
+  - A damaged section not hit for 10 s heals. The whole ship heals 0.1 % of its full hull a second (0.05 % for the semi-organic), shared among its quiet
+    wounds, and at most 20 % of its full hull in one battle. The hull never goes above full.
+  - A destroyed section, beam mouth, engine, bay or turret stays destroyed. A Vorlon ship does not heal while its shield is up (Q235).
+  - Shown by a pale part of the hull bar (what can still heal), a pulse on the section in the target's wireframe, and a dull gray patch on the hull that
+    closes. Never violet veins (Q224) or a rippling skin (Q223), which mean other things.
+  - A computer-flown ship that has begun to withdraw keeps withdrawing, even when healing lifts it back over the limit.
+- **Shock.** A Shadow ship that loses a section drifts and holds its fire for 8 s.
+- **Minbari stealth.** The Sharlin, the Nial and the Flyer cannot be locked from farther than this (the range the HUD shows):
+
+  | Target | From a warship | From a fighter |
+  |---|---|---|
+  | Sharlin | 6 km | 3 km |
+  | Nial, Flyer | 3 km | 1.2 km |
+
+  - Without a lock: the contact, a dashed box, its range and `NO LOCK` stay, and wing orders still work. There is no lead marker, auto-track, choice of a
+    part or closing speed, nor a name if it is not identified yet. The player's guns still fire, by eye; a computer-flown ship holds its fire.
+    Missiles fly straight on and home only within 1 km. Mines need no lock.
+  - **Allies extend the range:** any friend with the lock gives it to the whole side, until 5 s after the last one loses it; for ships with sections
+    only, not the Nial or the Flyer. The HUD says who gives the lock, and tells the one who does.
+  - Friends and neutrals see the ship as usual. Player and computer follow the same rule, and a stealthy ship does not broadcast its identity to enemies.
+  - A computer-flown attacker without a lock closes to 0.9 of the lock distance, or it would stand off out of reach and never fire.
+- **No stealth or jamming for the Shadows, the Vorlons or the White Star** (Q298).
+- **Telepaths** freeze a Shadow ship only where a mission says so, for a time it sets.
+- **Settled in rows of their own:** the battlecrab's transit and beams (Q223), its shot at a jump point (Q224), the Vorlon beams, shield and
+  jumps (Q228, Q229, Q235), the Shadow, Vorlon and Drakh fighters (Q280 to Q282).
 - Fixed input to T04 (Q44): Shadow ships shimmer in and out of hyperspace; no jump points, no gates.
 - Fixed whatever T04 decides: per-tick work in the native core, threads identical, gameplay through `FlightCommand` and
   `CombatCommand`, no wall clock.

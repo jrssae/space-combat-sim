@@ -26,6 +26,7 @@ from typing import Any
 from .assets import ASSETS, BUILD_ALONE, DEFAULT_PEAK_MB, PEAK_MB, buildable
 from .core.context import DEFAULT_OUT_ROOT, DEFAULT_SEED
 from .build import BuildResult, timed_build
+from .recorded import entry_of, record_build
 
 WORKER_DIED = "its worker process died (killed, or out of memory?)"
 
@@ -111,6 +112,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="KEY=VALUE",
         help="extra BuildContext option (JSON value), e.g. --option overlap=1.2; repeatable",
     )
+    build.add_argument(
+        "--record",
+        action="store_true",
+        help="build each asset from an empty folder and write down what it read (tools/procgen/recorded.py; CI's builds)",
+    )
     outline = sub.add_parser("outline", help="add the unknown contact's outline to hulls already built (no rebuild)")
     outline.add_argument("assets", nargs="+", metavar="asset_id", help="asset ids, or 'all' for every hull that can be unknown")
     outline.add_argument("--out", type=Path, default=DEFAULT_OUT_ROOT, help="output root (default: <repo>/assets/generated)")
@@ -195,17 +201,25 @@ def memory_budget_mb() -> int:
         return 1 << 30  # no way to know: the job count is the only limit
 
 
-def _parallel(asset_ids: Sequence[str], jobs: int, seed: int, out_root: Path, options: dict[str, Any]) -> list[BuildResult]:
+def _parallel(asset_ids: Sequence[str], jobs: int, seed: int, out_root: Path, options: dict[str, Any],
+              record: bool = False) -> list[BuildResult]:
     """Build ``asset_ids`` in up to ``jobs`` workers, starting a build only while the running ones' measured peaks
     (``PEAK_MB``) fit the memory budget, so the machine never swaps or kills the job. Each build gets a fresh worker, so no
     worker carries one build's memory into the next. When a worker dies, every asset that had not finished is built again in a
     worker of its own, so only the one that kills its worker is reported failed. The ``BUILD_ALONE`` assets, and any too big
-    for the budget beside another, wait for the pool and are then built one at a time."""
+    for the budget beside another, wait for the pool and are then built one at a time. ``record``: each build is watched (``recorded``), in a process that
+    starts empty."""
     budget = memory_budget_mb()
     results: dict[str, BuildResult] = {}
     alone = [a for a in asset_ids if a in BUILD_ALONE or PEAK_MB.get(a, DEFAULT_PEAK_MB) * 2 > budget]
     pending = [a for a in asset_ids if a not in alone]
     unfinished: list[str] = []
+
+    def submit(executor: ProcessPoolExecutor, asset_id: str) -> Future[BuildResult]:
+        if record:
+            return executor.submit(record_build, entry_of(asset_id), asset_id, seed, out_root, options)
+        return executor.submit(timed_build, asset_id, seed, out_root, options)
+
     if pending:
         context = _pool_context() or multiprocessing.get_context("spawn")
         fresh = {} if context.get_start_method() == "fork" else {"max_tasks_per_child": 1}  # tests fork, which cannot recycle
@@ -216,7 +230,7 @@ def _parallel(asset_ids: Sequence[str], jobs: int, seed: int, out_root: Path, op
                 fits = [a for a in pending if not running or in_use + PEAK_MB.get(a, DEFAULT_PEAK_MB) <= budget]
                 if fits and len(running) < jobs:
                     pending.remove(fits[0])
-                    running[executor.submit(timed_build, fits[0], seed, out_root, options)] = fits[0]
+                    running[submit(executor, fits[0])] = fits[0]
                     continue
                 done, _ = wait(running, return_when=FIRST_COMPLETED)
                 for future in done:
@@ -235,11 +249,11 @@ def _parallel(asset_ids: Sequence[str], jobs: int, seed: int, out_root: Path, op
                     unfinished += pending
                     pending, running = [], {}
     for asset_id in [a for a in asset_ids if a in unfinished or a in alone]:
-        with ProcessPoolExecutor(max_workers=1, mp_context=_pool_context()) as single:
+        with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn") if record else _pool_context()) as single:
             try:
-                results[asset_id] = single.submit(timed_build, asset_id, seed, out_root, options).result()
+                results[asset_id] = submit(single, asset_id).result()
             except BrokenProcessPool:
-                results[asset_id] = (None, WORKER_DIED, 0.0)
+                results[asset_id] = (None, WORKER_DIED, 0.0, 0)
     return [results[asset_id] for asset_id in asset_ids]
 
 
@@ -282,13 +296,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     options: dict[str, Any] = dict(args.option)
 
-    if args.jobs > 1 and len(asset_ids) > 1:
-        results = _parallel(asset_ids, args.jobs, args.seed, args.out, options)
+    workers = args.record or (args.jobs > 1 and len(asset_ids) > 1)
+    if workers:
+        results = _parallel(asset_ids, args.jobs, args.seed, args.out, options, args.record)
     else:
         results = (timed_build(asset_id, args.seed, args.out, options) for asset_id in asset_ids)
 
     failed = 0
-    for asset_id, (outputs, error, elapsed) in zip(asset_ids, results):
+    for asset_id, (outputs, error, elapsed, peak) in zip(asset_ids, results):
         if outputs is None:
             print(
                 f"error: {asset_id} failed: {error}",
@@ -298,7 +313,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             continue
         print(
             f"built {asset_id}: {outputs.summary}, {len(outputs.files)} files "
-            f"-> {_display(outputs.out_dir)} ({elapsed:.1f}s)"
+            f"-> {_display(outputs.out_dir)} ({elapsed:.1f}s{f', {peak} MB' if workers and peak else ''})"
         )
         for warning in outputs.warnings:
             print(f"  warning: {warning}", file=sys.stderr)

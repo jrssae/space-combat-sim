@@ -21,6 +21,9 @@ extends Node3D
 ## - Every cut is logged in `cuts` (`CutLog`, M10-T100) with the views either side, so a test or a capture can check that no cut
 ##   lands on nearly the same angle (`CutAngle`); `camera.cut_frames <dir>` saves the frames either side of each.
 ##
+## - `view_cut` tells whoever compares one frame with the last (the motion blur) that the drawn view jumped: a change of camera, a
+##   shot over another, a cut inside a shot, the chase camera snapped, a teleport of the ship followed.
+##
 ## - The rig's process mode is always. While the tree is paused its physics step does nothing and its frame step keeps the chase
 ##   camera on the drawn ship, which can still settle by a tick or two after the pause; a shot holds still.
 ##
@@ -38,6 +41,8 @@ enum Mode { COCKPIT, CHASE, CINEMATIC }
 
 ## Emitted after the active camera has changed (not for a `set_mode` to the mode already active).
 signal mode_changed(new_mode: Mode)
+## The drawn view jumps from this frame on, so nothing may be carried over from the last one.
+signal view_cut
 ## A shot has ended: it ran out, or `stop_shot` cut it.
 signal shot_finished(shot_id: StringName)
 
@@ -94,11 +99,10 @@ var cuts: CutLog = CutLog.new()
 var cut_frames: String = ""
 # A shot stopped this frame: `{id, before, after, frame}`, logged as a cut to the pilot's camera unless another shot follows at once.
 var _leaving: Dictionary = {}
-# The take of the shot on screen, to log the cuts inside a shot of several takes.
-var _shot_take: int = 0
+# The angle of the shot on screen (`CinematicShot.angle_index`), to tell and log the cuts inside a shot.
+var _shot_angle: int = 0
 # The point the shot on screen aims at, the subject a cut to it is measured against.
 var _shot_look: Vector3 = Vector3.ZERO
-var _frames_saved: int = 0
 
 @onready var cockpit_pivot: Node3D = $CockpitPivot
 @onready var cockpit_camera: Camera3D = $CockpitPivot/CockpitCamera
@@ -202,7 +206,9 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 		if _remote.get_parent() != null:
 			_remote.get_parent().remove_child(_remote)  # so the new one can take its name
 		_remote.queue_free()
-	_remote = RemoteTransform3D.new()
+	var remote := AnchorRemote.new()
+	remote.teleported.connect(view_cut.emit)
+	_remote = remote
 	_remote.name = _REMOTE_NAME
 	_remote.update_scale = false  # the anchor is a pose, never a scale
 	cockpit_anchor.add_child(_remote)
@@ -381,7 +387,8 @@ func play_shot(shot: CinematicShot, actor_pose: Callable, origin_to_local: Calla
 	_shot_origin_to_local = origin_to_local
 	_shot_time_s = 0.0
 	_shot_prev_time_s = 0.0
-	_shot_take = shot.take_index(0.0)
+	_shot_angle = shot.angle_index(0.0)
+	view_cut.emit()
 	update_cinematic(1.0)
 	cinematic_camera.reset_physics_interpolation()
 	set_mode(Mode.CINEMATIC)
@@ -440,11 +447,15 @@ func update_cinematic(fraction: float) -> void:
 	var pose: CinematicShot.Pose = _shot.pose_at(t, _shot_actor_pose, _shot_origin_to_local)
 	if pose == null:
 		return
-	var take: int = _shot.take_index(t)
-	if take != _shot_take:  # a cut inside the shot, from one of its takes to the next
-		_log_cut("%s#%d" % [_shot.id, _shot_take], cinematic_camera.global_transform, "%s#%d" % [_shot.id, take], pose.transform,
-				_filmed(pose.transform, pose.look_at, pose.fov))
-		_shot_take = take
+	var angle: int = _shot.angle_index(t)
+	if angle != _shot_angle:  # a cut inside the shot
+		var from_take: int = _shot_angle % _shot.take_count()
+		var take: int = angle % _shot.take_count()
+		if take != from_take:
+			_log_cut("%s#%d" % [_shot.id, from_take], cinematic_camera.global_transform, "%s#%d" % [_shot.id, take], pose.transform,
+					_filmed(pose.transform, pose.look_at, pose.fov))
+		_shot_angle = angle
+		view_cut.emit()
 	_shot_look = pose.look_at
 	cinematic_camera.global_transform = pose.transform
 	cinematic_camera.fov = pose.fov
@@ -467,6 +478,7 @@ func snap_chase() -> void:
 		return
 	chase_camera.global_transform = ChaseCameraMath.target_pose(_target.get_global_transform_interpolated(),
 			chase_config, _chase_look_basis())
+	view_cut.emit()
 
 
 static func mode_name(m: Mode) -> StringName:
@@ -504,20 +516,7 @@ func _filmed(view: Transform3D, look_at: Vector3, fov_deg: float) -> Vector3:
 func _log_cut(from_id: String, before: Transform3D, to_id: String, after: Transform3D, subject: Vector3) -> void:
 	cuts.record(from_id, before, to_id, after, subject)
 	if not cut_frames.is_empty() and is_inside_tree():
-		_save_cut_frames(cuts.entries.back())
-
-
-# The frame before the cut (the last one drawn) and the first one after it, numbered in order, for review sheets.
-func _save_cut_frames(cut: Dictionary) -> void:
-	_frames_saved += 1
-	var stem: String = "%s/cut%03d_%s__%s" % [cut_frames, _frames_saved, String(cut["from"]).validate_filename(),
-			String(cut["to"]).validate_filename()]
-	DirAccess.make_dir_recursive_absolute(cut_frames)
-	get_viewport().get_texture().get_image().save_png(stem + "_a.png")
-	await RenderingServer.frame_post_draw
-	if is_inside_tree():
-		get_viewport().get_texture().get_image().save_png(stem + "_b.png")
-		print("CUT FRAMES %s %s" % [stem, cut["text"]])
+		cuts.save_frames(get_viewport(), cut_frames)
 
 
 func _has_target() -> bool:
@@ -545,6 +544,7 @@ func _apply_mode() -> void:
 	if not is_node_ready():
 		return  # `_ready` applies the starting mode
 	active_camera().make_current()
+	view_cut.emit()
 	_notify_interior()
 	_apply_bolt_scale()
 

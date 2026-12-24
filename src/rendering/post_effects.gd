@@ -5,8 +5,8 @@ extends Node
 ## WorldEnvironment to tell it where the star is; this node does that job instead, so the add-on stays as vendored.
 ##
 ## `settings.lens_flare`, `settings.motion_blur` and `settings.motion_blur_strength` apply live. A disabled effect does no work
-## (and the blur then asks the renderer for no motion vectors). A rebase blanks the blur for the frames around it
-## (`MotionBlurGate`).
+## (and the blur then asks the renderer for no motion vectors). A rebase and a camera cut blank the blur for the frames around
+## them (`MotionBlurGate`).
 ##
 ## A jump flash gets a flare too (M7-T23): the brightest one showing (`FlashFlare`) drives a second pass of the same effect, added
 ## the first time a flash needs it and off whenever none does.
@@ -50,8 +50,8 @@ func _ready() -> void:
 		&"blur": {"get": func() -> bool: return _blur != null and _blur.enabled,
 				"doc": "The motion blur effect is on (settings.motion_blur)"},
 		&"blur_strength": {"get": func() -> float: return _blur.strength if _blur != null else 0.0,
-				"doc": "Strength the blur was last given: 0 while a rebase's frames are blanked"},
-		&"blur_skipping": {"get": _gate.skipping, "doc": "Frames the blur is still blanked after a rebase"},
+				"doc": "Strength the blur was last given: 0 while the frames of a rebase or a camera cut are blanked"},
+		&"blur_skipping": {"get": _gate.skipping, "doc": "Frames the blur is still blanked after a rebase or a camera cut"},
 		&"sun_uv": {"get": func() -> Vector2: return _sun_uv, "doc": "Where the star is in the picture, 0-1 (y down)"},
 		&"sun_facing": {"get": func() -> float: return _sun_facing, "doc": "1 looking at the star, -1 looking away"},
 		&"flash_flare": {"get": func() -> float: return _flash_weight,
@@ -72,8 +72,8 @@ func _exit_tree() -> void:
 	_remove_flash_flare()
 
 
-func _process(_delta: float) -> void:
-	_update_blur()
+func _process(delta: float) -> void:
+	_update_blur(delta)
 	_update_flare()
 	_update_flash_flare()
 
@@ -85,6 +85,13 @@ func watch_world(world: WorldFrame) -> void:
 	_world = world
 	if _world != null:
 		_world.rebased.connect(_on_rebased)
+
+
+## The drawn view jumped (`CameraRig.view_cut`): no blur on the frame about to be drawn, nor on the next.
+func note_cut() -> void:
+	_gate.note_cut()
+	if _blur != null:
+		_blur.strength = 0.0  # a cut made after this node's `_process` is drawn this frame too
 
 
 ## Tints the flare to the star. `color` is linear, as the picture the flare is added to.
@@ -209,10 +216,13 @@ func _remove_flash_flare() -> void:
 	_flash_flare = null
 
 
-## The gate ages every frame, blur on or off, so a rebase's blank frames never outlast it.
-func _update_blur() -> void:
+## The gate ages every frame, blur on or off, so the blank frames of a rebase or a cut never outlast it.
+func _update_blur(delta: float) -> void:
 	if _blur == null:
 		return
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera != null:
+		_gate.see_view(camera.get_instance_id(), camera.global_position, delta)
 	var wanted: float = float(Settings.get_value(&"motion_blur_strength")) if _blur.enabled else 0.0
 	_blur.strength = _gate.take(wanted)
 

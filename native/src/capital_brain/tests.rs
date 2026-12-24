@@ -143,6 +143,7 @@ fn job(entries: Vec<Entry>) -> CapitalJob {
         rest: Vector3::ZERO,
         answers: Vec::new(),
         raiders_ix: None,
+        friendly_fire: true,
         think_ns: 0,
     }
 }
