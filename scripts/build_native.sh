@@ -12,13 +12,16 @@
 # newer, which an engine swapped under the same path need not be. Cargo then rebuilds what changed.
 # With no cargo it says so and exits 1. The Rust version comes from native/rust-toolchain.toml; rustup installs it on
 # first use.
-# Cargo's build files go to .tools/native-target (CARGO_TARGET_DIR overrides it).
+# Cargo's build files go to .tools/native-target, a scratch copy's to its own .native-target: the copies share .tools, and a shared
+# folder can hand one copy the library of another (CARGO_TARGET_DIR overrides both).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT}/scripts/native_lib_name.sh"
 CRATE="${ROOT}/native"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${ROOT}/.tools/native-target}"
+default_target="${ROOT}/.tools/native-target"
+if [[ -f "${ROOT}/.scratch_project" ]]; then default_target="${ROOT}/.native-target"; fi
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${default_target}}"
 
 TARGET=""
 CHECK=0
