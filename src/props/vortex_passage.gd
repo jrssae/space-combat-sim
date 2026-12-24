@@ -11,6 +11,10 @@ var scaler: TransitScale = null
 ## Its radius across its line of flight and its bounding radius, m, at its whole size.
 var lateral_radius_m: float = 0.0
 var bounding_radius_m: float = 0.0
+## A capital's outline, which must stand inside the funnel whole; null for a craft small against any funnel.
+var hull: VortexHull = null
+## A departure ends this deep at the latest: a hull shrunk to the ring would touch the base there, m.
+var end_m: float = INF
 ## Arriving: its offset across the mouth (the vortex's x and y, m), the velocity it leaves the funnel with (against the frame's
 ## rest), and whether it has come out of the ring yet (it waits through its vortex's opening flash).
 var lateral: Vector2 = Vector2.ZERO

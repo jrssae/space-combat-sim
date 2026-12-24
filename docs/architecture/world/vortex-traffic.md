@@ -44,6 +44,12 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   and never above 1; every ship reaches the ring's share of the mouth (0.24) at the base, and one too big for that shrinks further.
   The size used is the radius across the line of flight. In a ship-made point the funnel keeps T19's depth and the passage takes
   `MIN_TRANSIT_S` (2.5 s) to `MAX_TRANSIT_S` (6 s) instead, the ship's own speed held between them.
+- **A capital fits whole** (`VortexHull`, `VortexShape`). The law above looks only at where the ship's middle is, and a long hull's stern then stood through the wall or
+  behind the base. So a capital is no larger than what fits, bow to stern, into the funnel as it is drawn at that moment: `VortexShape` is the funnel's picture and its measure
+  both, unfolding, open or folding; `VortexHull` is the hull's outline from its solid parts, turning sections swept round, read once a type. Coming out, it grows out of the base
+  while the funnel unfolds round it, and is whole once its stern fits, at or a little past the mouth. Going in, it is gone once it would touch the base at the ring's size. The
+  funnel stays open until the stern is out (`LEAVING_MOST_S`, 60 s, at most). A small craft keeps the law above. `test_hulls_inside_the_funnel` measures every capital's drawn hull,
+  in and out, by its own point and by the gate.
 - **Normal, scaled, in transit** (`TransitScale`). The body is never scaled; its children and Jolt shapes are, and so are the hit
   volumes (`Damageable.set_hull_scale`), so the ship stays targetable and collides at its scaled size. Mass, inertia and zero damping
   are kept. Ships in one funnel do not collide with each other. Rebuilds are throttled (6 a tick, exactly 1 at the end).

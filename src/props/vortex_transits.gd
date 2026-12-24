@@ -29,6 +29,8 @@ const COLLISION_STEPS_PER_TICK: int = 6
 ## A passage taking this many times its planned time (or a departure this long) is ended anyway: something stopped the ship.
 const STALL_FACTOR: float = 3.0
 const DEPARTURE_LIMIT_S: float = 30.0
+## A funnel stays open round the stern of a ship coming out of it this long at most, s.
+const LEAVING_MOST_S: float = 60.0
 
 ## Passages begun and finished (arrivals out of the mouth, departures through the ring), and flashes shown, so far.
 var arrivals_begun: int = 0
@@ -43,6 +45,7 @@ var step_us: int = 0
 var worst_step_us: int = 0
 
 var _passages: Array[VortexPassage] = []
+var _leaving: Array[VortexPassage] = []  # arrivals whose stern is still in the funnel, their passage over
 var _steps_left: int = 0  # this tick's shape rebuilds still allowed
 var _by_body: Dictionary = {}  # body -> VortexPassage
 var _flash_mesh: QuadMesh = null  # the rendering-server multimesh's mesh and material, kept alive with it
@@ -150,6 +153,8 @@ func begin_departure(body: RigidBody3D, vortex: JumpVortex, on_through: Callable
 	var ship := body as Ship
 	if p.driver != null and ship != null and ship.spec != null:
 		p.capability = ShipCapability.from_spec(ship.spec, ship.get_layout())
+	if p.hull != null:
+		p.end_m = p.hull.deepest_m(VortexShape.whole(vortex.fit), VortexTransit.ring_scale(vortex.fit, p.lateral_radius_m), _astern(p))
 	departures_begun += 1
 	return true
 
@@ -255,6 +260,7 @@ func _physics_process(delta: float) -> void:
 	for i: int in range(_passages.size() - 1, -1, -1):
 		if i < _passages.size():
 			_step(_passages[i], delta)
+	_step_leaving(delta)
 	_step_flashes(delta)
 	_sync_processing()
 	step_us = Time.get_ticks_usec() - started
@@ -277,8 +283,9 @@ func _step(p: VortexPassage, delta: float) -> void:
 			return
 		_emerge(p, frame)
 	var local: Vector3 = frame.affine_inverse() * body.global_position
-	var factor: float = VortexTransit.scale_at(fit, local.z, p.lateral_radius_m)
-	if p.scaler.apply(factor, _steps_left > 0):
+	var factor: float = _scale_at(p, local)
+	# A big hull growing out of the base has no solid shape to speak of before the ring's size.
+	if p.scaler.apply(factor, _steps_left > 0 and (p.hull == null or factor >= 0.5 * VortexTransit.RING_SHARE)):
 		_steps_left -= 1
 	var left_m: float = maxf(local.z, 0.0) if p.kind == VortexPassage.Kind.ARRIVAL else maxf(fit.depth_m - local.z, 0.0)
 	p.vortex.extend(left_m / maxf(p.speed_mps, 1.0) + KEEP_OPEN_S)
@@ -287,6 +294,9 @@ func _step(p: VortexPassage, delta: float) -> void:
 			body.linear_velocity = _rest() + p.exit_velocity_rel
 			arrivals_done += 1
 			_end(p)
+			if p.hull != null:
+				p.age_s = 0.0
+				_leaving.append(p)
 		return
 	if p.burst_s > 0.0:
 		body.linear_velocity = _rest() + frame.basis.z.normalized() * p.speed_mps
@@ -298,11 +308,11 @@ func _step(p: VortexPassage, delta: float) -> void:
 				p.capability, GateFacing.reverse(ship)))
 	# Its one flash starts a moment before it reaches the ring and peaks as it does.
 	var nose_m: float = p.bounding_radius_m * factor
-	var to_ring_s: float = maxf(fit.depth_m - local.z - nose_m, 0.0) / maxf(p.speed_mps, 1.0)
+	var to_ring_s: float = maxf(minf(fit.depth_m - nose_m, p.end_m) - local.z, 0.0) / maxf(p.speed_mps, 1.0)
 	if not p.flashed and to_ring_s <= VortexTransit.FLASH_LEAD_S:
 		p.flashed = true
 		flash(p.vortex, frame * Vector3(local.x, local.y, fit.depth_m - nose_m), 0.0, to_ring_s)
-	if VortexTransit.reached_base(fit, local.z, nose_m) or p.age_s > p.limit_s:
+	if VortexTransit.reached_base(fit, local.z, nose_m) or local.z + p.speed_mps * delta >= p.end_m or p.age_s > p.limit_s:
 		if not p.flashed:
 			flash(p.vortex, body.global_position)
 		if p.vortex.opener == body and p.vortex.held:
@@ -332,6 +342,8 @@ func _start(body: RigidBody3D, vortex: JumpVortex, kind: VortexPassage.Kind) -> 
 	if &"tier_exempt" in body:  # a pooled ship or a capital stand-in
 		p.tier_exempt_was = bool(body.get(&"tier_exempt"))
 		body.set(&"tier_exempt", true)
+	if body is CapitalShip:
+		p.hull = VortexHull.of_capital(body as CapitalShip, vortex.fit)
 	for child: Node in body.get_children():
 		if child is AiPilotDriver and (child as AiPilotDriver).brain != null:
 			p.driver = child as AiPilotDriver
@@ -396,10 +408,37 @@ func _emerge(p: VortexPassage, frame: Transform3D) -> void:
 		body.global_transform = xform
 		body.angular_velocity = Vector3.ZERO
 	body.linear_velocity = _rest() + frame.basis * out.normalized() * p.speed_mps
-	p.scaler.apply(VortexTransit.scale_at(fit, fit.depth_m, p.lateral_radius_m))
+	p.scaler.apply(_scale_at(p, start))
 	body.reset_physics_interpolation()  # no blend from where it waited, or from its held size
 	# A burst out (M8-T29): its one flash holds behind the ship all the way out, so the ship reads as a silhouette.
 	flash(p.vortex, at, out.length() / maxf(p.speed_mps, 1.0) if p.burst_s > 0.0 else 0.0)
+
+
+# The scale of a passing ship whose middle is at `local` in its vortex's frame: a big hull's no larger than fits into the funnel as it
+# is drawn now, so one coming out grows out of the base as the funnel unfolds round it.
+func _scale_at(p: VortexPassage, local: Vector3) -> float:
+	var fit: VortexFit = p.vortex.fit
+	var factor: float = VortexTransit.scale_at(fit, local.z, p.lateral_radius_m)
+	if p.hull == null or not p.vortex.is_active():
+		return factor
+	return maxf(p.hull.largest(p.vortex.shape(), local, fit.aspect(), _astern(p), factor), VortexTransit.HELD_SCALE)
+
+
+# Which way its stern points along the funnel: 1 down it, coming out; -1 out of it, going in.
+func _astern(p: VortexPassage) -> float:
+	return 1.0 if p.body.global_basis.z.dot(p.vortex.true_frame().basis.z) >= 0.0 else -1.0
+
+
+# Keeps the funnel open round the stern of a ship that has come out, which flies on by itself.
+func _step_leaving(delta: float) -> void:
+	for i: int in range(_leaving.size() - 1, -1, -1):
+		var p: VortexPassage = _leaving[i]
+		p.age_s += delta
+		if p.age_s > LEAVING_MOST_S or not is_instance_valid(p.body) or not p.body.is_inside_tree() or not is_instance_valid(p.vortex) \
+				or not p.vortex.is_active() or _by_body.has(p.body) or (p.vortex.true_frame().affine_inverse() * p.body.global_position).z < -(p.body as CapitalShip).half_extents().z:
+			_leaving.remove_at(i)
+			continue
+		p.vortex.extend(KEEP_OPEN_S)
 
 
 # The passage's end: the body whole, its pilot let go, back in the tier's reach, colliding with everything again.
@@ -527,7 +566,7 @@ static func _destroyed(body: Node) -> bool:
 
 # Ticks only while a ship is in a funnel or a flash shows.
 func _sync_processing() -> void:
-	set_physics_process(not _passages.is_empty() or not _flash_age.is_empty())
+	set_physics_process(not _passages.is_empty() or not _leaving.is_empty() or not _flash_age.is_empty())
 
 
 func _register_console() -> void:

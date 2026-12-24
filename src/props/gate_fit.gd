@@ -42,7 +42,7 @@ static func of_capital(ship: CapitalShip) -> GateFit:
 	var points := PackedVector2Array()
 	for child: Node in ship.get_children():
 		if child is CollisionShape3D:
-			for p: Vector3 in _corners(child as CollisionShape3D):
+			for p: Vector3 in corners(child as CollisionShape3D):
 				points.append(Vector2(p.x, p.y))
 	var solid := Rect2(points[0], Vector2.ZERO) if not points.is_empty() else Rect2()
 	for p: Vector2 in points:
@@ -57,7 +57,7 @@ static func of_capital(ship: CapitalShip) -> GateFit:
 		var reach: float = 0.0
 		for child: Node in rotor.get_children():
 			if child is CollisionShape3D:
-				for p: Vector3 in _corners(child as CollisionShape3D):
+				for p: Vector3 in corners(child as CollisionShape3D):
 					reach = maxf(reach, (p - rotor.axis * p.dot(rotor.axis)).length() if absf(rotor.axis.z) > 0.99 else p.length())
 		for i: int in SWEEP_CORNERS:
 			points.append(Vector2(rotor.pivot.x, rotor.pivot.y) + Vector2.from_angle(TAU * i / SWEEP_CORNERS) * reach / cos(PI / SWEEP_CORNERS))
@@ -92,8 +92,8 @@ func _inside(axes: Vector2) -> bool:
 	return true
 
 
-# The corners of a collision shape in its body's frame: a hull's own points, any other shape's box.
-static func _corners(node: CollisionShape3D) -> PackedVector3Array:
+## The corners of a collision shape in its body's frame: a hull's own points, any other shape's box.
+static func corners(node: CollisionShape3D) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	if node.shape is ConvexPolygonShape3D:
 		out = (node.shape as ConvexPolygonShape3D).points

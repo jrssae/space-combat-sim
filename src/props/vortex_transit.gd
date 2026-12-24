@@ -8,7 +8,9 @@ extends RefCounted
 ## The scale law: the ship keeps its share of the funnel's width as the funnel narrows (so every ship shrinks with it, down to
 ## the ring's share of the mouth at the base), and it never takes more than `MARGIN` of the width (so a ship too big for the
 ## funnel, a capital at a gate, shrinks further: it fits inside the ring at the base). In front of the mouth it is whole; a ship
-## too wide even for the mouth starts shrinking a little in front of it, so nothing jumps at the mouth.
+## too wide even for the mouth starts shrinking a little in front of it, so nothing jumps at the mouth. That is by the width where
+## the ship's middle is; a capital, long enough for its bow or stern to stand where the funnel is much narrower, or past its base,
+## is held to what fits whole (`VortexHull`).
 ##
 ## Arriving, a ship starts at the ring (its offset across the mouth shrunk by the ring's share) and flies straight out to its
 ## place in the mouth; departing, it flies down until its nose touches the base. Ship-made points are shallow (1.6 mouth radii),

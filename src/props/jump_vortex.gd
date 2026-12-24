@@ -406,6 +406,11 @@ func true_frame() -> Transform3D:
 	return global_transform if is_inside_tree() else transform
 
 
+## The funnel as it is drawn now.
+func shape() -> VortexShape:
+	return VortexShape.new(fit, timing, age_s, burst, ring_start, shallow)
+
+
 func phase_name() -> String:
 	return timing.phase_name(age_s) if _active else "closed"
 
@@ -469,17 +474,11 @@ func update_visuals_for(camera_position: Vector3, px_per_unit: float) -> void:
 		return
 	var grown: float = timing.growth(age_s)
 	funnel.visible = grown > 0.0
-	# Wide and shallow as it starts to unfold, its eye a share of what has unfolded; the full funnel and eye once open.
-	var settled: float = smoothstep(0.0, 0.7, grown)
-	var full_depth_m: float = fit.depth_m * lerpf(shallow, 1.0, settled)
-	# Opening, the funnel starts at the starburst's size, its rays shooting forward to form its walls: its rim widens in the
-	# mouth's plane while its base goes back with the star's core. Otherwise a point's funnel springs out as a ring, then grows,
-	# and a gate's grows from its centre.
-	var opening: bool = age_s < timing.close_from_s
-	var depth_m: float = full_depth_m * (maxf(timing.burst_travel(age_s), 1e-3) if opening else 1.0)
-	var shown: float = lerpf(burst.size(timing, age_s), 1.0, grown) if opening and grown > 0.0 \
-			else lerpf(ring_start * minf(grown * 10.0, 1.0), 1.0, grown)
-	var eye: float = lerpf(eye_share * shown, _throat, smoothstep(0.5, 1.0, grown))
+	var now: VortexShape = shape()
+	var opening: bool = now.opening
+	var depth_m: float = now.depth_m
+	# Its eye is a share of what has unfolded, the full eye once open.
+	var eye: float = lerpf(eye_share * now.shown, _throat, smoothstep(0.5, 1.0, grown))
 	funnel.scale = Vector3(fit.mouth_half_width_m, fit.mouth_radius_m, depth_m)
 	var xform: Transform3D = global_transform if is_inside_tree() else transform
 	var to_camera: Vector3 = camera_position - xform.origin
@@ -488,11 +487,11 @@ func update_visuals_for(camera_position: Vector3, px_per_unit: float) -> void:
 	var from_base: Vector3 = camera_position - xform * Vector3(0.0, 0.0, depth_m)
 	var facing: float = (from_base + axis * 1e-3).normalized().dot(axis)
 	# The base glows from the side and behind, and fades to black looking down the funnel from in front.
-	funnel.set_instance_shader_parameter(&"vortex_state", Vector4(shown, smoothstep(-0.45, -0.05, facing), SimClock.now(), eye))
+	funnel.set_instance_shader_parameter(&"vortex_state", Vector4(now.shown, smoothstep(-0.45, -0.05, facing), SimClock.now(), eye))
 	# A camera deep down the funnel sees its walls lit to the base rather than the dark throat filling the picture.
 	var cam_local: Vector3 = xform.affine_inverse() * camera_position
 	var inside: float = 1.0 - smoothstep(0.8, 1.0, Vector2(cam_local.x / fit.mouth_half_width_m, cam_local.y / fit.mouth_radius_m).length())
-	funnel.set_instance_shader_parameter(&"vortex_near", smoothstep(0.45, 0.85, cam_local.z / maxf(full_depth_m, 1.0)) * inside)
+	funnel.set_instance_shader_parameter(&"vortex_near", smoothstep(0.45, 0.85, cam_local.z / maxf(now.full_m, 1.0)) * inside)
 	if opening != _mouth_pinned:
 		_mouth_pinned = opening
 		funnel.set_instance_shader_parameter(&"vortex_mouth", 1.0 if opening else 0.0)
