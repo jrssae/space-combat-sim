@@ -37,7 +37,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   answer (state, target, aim, attitude, course, events) is applied at the join to the entry whose stamp it was thought for (a ship
   that left or joined again meanwhile drops it, `stale`); the helm flies the course from the next tick. No randomness.
   States: **hold** on orders; **withdraw** at hull under 30 %, reactor under 50 % or every main engine lost, once its exit is
-  found (asked for once, `EVENT_WITHDRAW`; none found and it fights on); **screen** with a charge (the `capital_charge` meta, a
+  found (`EVENT_WITHDRAW`; none: it fights on); **screen** with a charge (the `capital_charge` meta, a
   body id): 0.8 to 1.2 km off it on the threat's side, matching its motion, bearing on the target; **approach** a target beyond
   1.15 x the hold (1.3 once engaged), bow on at `approach_mps`; **engage** at `engage_share` (0.7) of the main weapon's range (the
   range whose guns and beams give the most dps, launchers and anti-fighter guns left out: the Omega's pulse cannons, 4 km), the
@@ -79,10 +79,11 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   passes over a capital with a brain, and over one firing at it; the bench's stand-ins until T45 are not covered.
 - **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one and its drive is charged (booked with
   `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
-  (asked of the gate's traffic control); the brain flies for the far end of the point. Through the gate the control flies it
-  on its helm (M10-T116, `CapitalShip.set_course` at the brain's `approach_mps`): round to the gate's axis in front, then in on
-  `GateFacing.helm_course` with its bow on the axis (Q14), held short while an arrival has the gate (the jumpgate page);
-  through, the ship leaves play (`CapitalBrains.withdrew`). None: it fights on.
+  its hull fits (`GateFit`), asked of its traffic control; the brain flies for the far end of the point. Through the gate the control
+  flies its helm (`CapitalShip.set_course` at the brain's `approach_mps`): round to the gate's axis in front, then in on
+  `GateFacing.helm_course` with its bow on the axis (Q14), held short while an arrival has the gate;
+  through, the ship leaves play (`CapitalBrains.withdrew`). None: it
+  fights on, and looks again once its own drive has charged (`waits_for_drive`).
 - **Threads.** The brain on the job's frozen rows, its answers applied at the join; the helm on the main thread from the bodies'
   state: 1 and 6 threads keep every brain, helm and order and every ship's place byte for byte (`test_capital_brain_threads`, four
   Omegas across the seeded battle). The helm matches the recorded GDScript helm (`test_capital_helm_parity`, Q70's recording,

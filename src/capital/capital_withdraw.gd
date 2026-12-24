@@ -1,8 +1,8 @@
 class_name CapitalWithdraw
 extends RefCounted
 ## Where a capital ship withdraws to (M10-T16, D12.10): through its own jump point when it can open one, else a friendly
-## departure point within `FRIENDLY_POINT_M`, else the nearest jumpgate (asking its traffic control, which flies it in), else
-## nowhere (it fights on). Per event: once when its brain asks. Pure but for the point it opens and the departure it books.
+## departure point within `FRIENDLY_POINT_M`, else the nearest jumpgate it fits (asking its traffic control, which flies it in),
+## else nowhere (it fights on, and asks again once a drive of its own is ready: `waits_for_drive`). Per event: once when its brain asks. Pure but for the point it opens and the departure it books.
 
 ## How far a friendly departure point may be to be worth flying to, m.
 const FRIENDLY_POINT_M: float = 20000.0
@@ -42,6 +42,11 @@ static func way_out(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool) -
 	out["at"] = world.to_universe(at)
 	out["exit_s"] = reach_s(ship, at, approach_mps(), world.rest_velocity())
 	return out
+
+
+## Whether `ship`, with nowhere to go now, has a jump drive that will open its own point later.
+static func waits_for_drive(ship: CapitalShip) -> bool:
+	return ship.can_open_jump_point() and not ship.jump_anchor.is_empty() and not ship.jump_drive.is_ready(SimClock.now())
 
 
 ## About how long `ship` needs to fly to `at` (World) at `mps` from the speed it has, and through the mouth there, s.
@@ -163,15 +168,20 @@ static func _friendly_point(ship: CapitalShip, world: WorldFrame, pool: JumpPoin
 	return best
 
 
+# The nearest gate `ship` goes through: its data allows gates and its hull fits the mouth.
 static func _nearest_gate(ship: CapitalShip, world: WorldFrame) -> Jumpgate:
 	var best: Jumpgate = null
 	if not CapitalData.uses_gates(ship.type_id):
 		return null
+	var fit: GateFit = null
 	for node: Node in ship.get_tree().get_nodes_in_group(Jumpgate.GROUP):
 		var gate := node as Jumpgate
 		if gate == null or not gate.is_inside_tree() or gate.vortex == null or not world.is_ancestor_of(gate):
 			continue
 		if best == null or ship.global_position.distance_squared_to(gate.global_position) \
 				< ship.global_position.distance_squared_to(best.global_position):
-			best = gate
+			if fit == null:
+				fit = GateFit.of_capital(ship)
+			if fit.refusal(gate.vortex.fit).is_empty():
+				best = gate
 	return best

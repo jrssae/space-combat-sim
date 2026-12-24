@@ -182,6 +182,14 @@ impl ScsBeamRows {
         }
     }
 
+    /// Emitter `index` is a small one against small craft (`beam_kernels::Beam::small_craft`).
+    #[func]
+    fn set_beam_small_craft(&mut self, index: i64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.small_craft = true;
+        }
+    }
+
     /// Emitter `index` fires only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
     #[func]
     fn set_beam_trigger(&mut self, index: i64, mode: i64) {

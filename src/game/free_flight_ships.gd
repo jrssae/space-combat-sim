@@ -38,6 +38,7 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"ea_hyperion", "name": "Hyperion"},
 	{"type": &"minbari_flyer", "name": "Minbari Flyer"},
 	{"type": &"minbari_nial", "name": "Nial"},
+	{"type": &"minbari_sharlin", "name": "Sharlin"},
 	{"type": &"narn_transport", "name": "Narn transport"},
 	{"type": &"narn_frazi", "name": "Frazi"},
 	{"type": &"raider_fighter", "name": "Delta-V raider"},

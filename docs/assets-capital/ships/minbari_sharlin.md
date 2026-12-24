@@ -165,3 +165,35 @@ same color at every angle, from the sun alone, none on the black hollows. With s
 its highlight. The far mesh carries the same entry. No other hull has one; the player's hull sheen setting, a white coat, does not touch it.
 
 **No light but the windows.** They are thin dashes of mixed length in three strengths: full, a tenth and a thirtieth. The drive is gravitic: no thrust, no glow, the lobes' open ends dark.
+
+### In the game
+
+`assets/ships/minbari_sharlin.tres`, catalog id the same, capital class `destroyer` (its 90 s jump recharge). It stands in the Minbari row of
+`ship_showcase`, and free flight offers it. Sounds are the other capitals' placeholders. Stealth is M10-T43's.
+
+| | Sharlin |
+|---|---|
+| Hull points | 58 000; its main beams' damage is taken 1.55 times (`damage_scale`) |
+| Main beams (`minbari_neutron_cannon`, role `ac`) | 6 (4 ahead, 2 astern), each 150 (232 with the scale) every 8 s to 9 km, yellow-green |
+| Small beams (`minbari_fusion_cannon`, role `af`) | 13 (11 ahead, 2 astern), each 8 every 1.4 s to 3 km, turning 40 deg/s, purple-white |
+| Interceptors, electromagnetic pulse, missiles, mines | none |
+| Fighters | 15 Nials in three wings of five, out in about 20 s and home in about 50 |
+| Jump | its own point, 3 900 m ahead of the longest stalk; a 90 s recharge. The mouth is 3 904 m across, twice the ship's height. No jumpgate takes it: it stands taller than the gate's mouth |
+| Mass | 1.493e9 kg; its inertia is the build's estimate |
+| Drive | gravitic (`gravitic_fraction` 0.5): 1.5 m/s2 ahead, 0.75 back, sideways and up; it brakes with its bow held |
+| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 1.3, 1.3, 0.23 deg/s2; 8 deg/s (roll 2); 30.9 s by its AI, 28.3 s by hand |
+
+- **Targets:** the main beams take capitals first. The small ones keep to small craft: they do not follow the brain's order, take ships before
+  capitals, and of the ships in reach one the fewest of the others hold, so they part among a squadron (`Beam::small_craft`,
+  `docs/architecture/capital-ships/weapons.md`, "Aim and pick"). With nothing smaller in reach they take a capital.
+- **Flown:** the trigger fires the four main beams ahead; the two astern and the small ones fire by themselves.
+- **Bays:** a Nial leaves and lands through each of the four side openings. Minbari Flyers put down there too, and any craft that fits whose
+  side is not hostile (`data/capitals/ship_docks.json`), kept clear of the fins, vanes and pods by five boxes.
+- **Thin parts:** the blades and stalks have collision of their own, so a bolt hits them where they show and passes where they do not
+  (`ON_THIN` and `PAST_TIPS` in the test).
+- **Balance, measured 2026-12-24, one start each** (asserted fights are M10-T90's): against one Omega it won 3 of 3 (in 33, 62 and 128 s, where
+  the plan has 240 to 480), against two 2 of 3, against three 0 of 2. An Omega falls early, by its bridge (1 500 points). Twelve
+  Starfuries lost 6 to 8 in ten minutes and left it 65 to 81 % of its hull.
+- **When M10-T186 lands** (engine plumes): set `main_plumes = false` in the ship's `.tres` and leave `engine_idle_glow` 0, so nothing is drawn at
+  its three places of push.
+- **Tests:** `tests/integration/test_minbari_sharlin.gd`; its turn in `test_warship_turns.gd`.

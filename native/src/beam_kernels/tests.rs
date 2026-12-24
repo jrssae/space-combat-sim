@@ -340,6 +340,55 @@ fn capitals_come_before_fighters_and_an_order_before_both() {
     assert_eq!(run.beams[0].target, 4, "the brain's order");
 }
 
+// A shooter with three small emitters side by side, a capital ahead and `fighters` nearer.
+fn small_beams(fighters: &[Vector3]) -> Run {
+    let mut bodies = vec![SHOOTER, (2, v(0.0, 0.0, -2500.0), 300.0, 1, 1, LIVE)];
+    bodies.extend(fighters.iter().enumerate().map(|(k, &at)| (3 + k as i64, at, 8.0, 0, 1, LIVE)));
+    let mut run = Run::new(rows_of(&bodies, None), BeamSpec { turn_rad_s: 40f64.to_radians(), cycle_s: 1.5, charge_s: 0.2, ..pulsed() });
+    run.beams[0].small_craft = true;
+    run.beams = vec![run.beams[0].clone(); 3];
+    run.owner_of = vec![0; 3];
+    run.owners[0].order = 2;
+    run
+}
+
+#[test]
+fn small_beams_take_fighters_first_and_part_among_them() {
+    let mut run = small_beams(&[v(100.0, 0.0, -1000.0), v(-100.0, 0.0, -1500.0)]);
+    run.steps(1);
+    let held: Vec<i64> = run.beams.iter().map(|b| b.target).collect();
+    assert_eq!(held, [3, 4, 3], "one each, then the nearer again, never the capital their brain ordered");
+    run.beams[0].works = false;
+    run.beams[2].target = 0;
+    run.beams[2].phase = READY;
+    run.beams[2].pick_wait = 0;
+    run.steps(1);
+    assert_eq!(run.beams[2].target, 3, "a dead mount's target is free");
+}
+
+#[test]
+fn a_small_beam_takes_a_capital_for_want_of_fighters_and_leaves_it_for_one() {
+    let mut run = small_beams(&[]);
+    let (hits, _) = run.steps(60);
+    assert_eq!(hits.len(), 3, "a pulse each");
+    assert!(run.beams.iter().all(|b| b.target == 2));
+    let held = run.beams.clone();
+    run = small_beams(&[v(0.0, 0.0, -1000.0)]);
+    run.beams = held;
+    run.steps(120);
+    assert!(run.beams.iter().all(|b| b.target == 3), "before its next shot");
+}
+
+#[test]
+fn a_small_beam_keeps_to_the_target_its_pilot_selected() {
+    let mut run = small_beams(&[v(0.0, 0.0, -1000.0)]);
+    run.owners[0].fire.on_target = true;
+    run.steps(1);
+    assert!(run.beams.iter().all(|b| b.target == 2));
+    run.steps(300);
+    assert!(run.beams.iter().all(|b| b.target == 2), "a fighter in reach does not draw it off");
+}
+
 #[test]
 fn a_hull_only_piece_stops_a_line_but_is_never_taken_as_a_target() {
     let mut rows = rows_of(

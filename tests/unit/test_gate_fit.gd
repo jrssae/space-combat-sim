@@ -4,6 +4,8 @@ extends GutTest
 
 const FLYABLE: Array[StringName] = [&"raider_strike_carrier", &"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov",
 	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki"]
+## The player flies these too, and no gate takes them: they stand taller than its mouth and leave by their own points.
+const TOO_TALL: Array[StringName] = [&"minbari_sharlin"]
 
 var gate: Jumpgate = null
 var mouth: VortexFit = null
@@ -56,7 +58,7 @@ func test_a_hull_whose_data_rules_gates_out_is_refused_whatever_its_size() -> vo
 func test_every_capital_the_player_flies_fits() -> void:
 	var types: Array = FreeFlightShips.types().filter(func(t: StringName) -> bool: return ShipCatalog.is_capital(t))
 	for type: StringName in types:
-		assert_has(FLYABLE, type)
+		assert_has(FLYABLE + TOO_TALL, type)
 	for type: StringName in FLYABLE:
 		var ship: CapitalShip = CapitalShip.create(type, ShipCatalog.data().faction(type), "T", Vector3.ZERO)
 		add_child_autofree(ship)
@@ -64,6 +66,14 @@ func test_every_capital_the_player_flies_fits() -> void:
 		gut.p("%s: %.0f m to spare" % [type, fit.room_m(mouth)])
 		assert_eq(fit.refusal(mouth), "", "%s" % type)
 		assert_gt(fit.room_m(mouth), GateFit.MARGIN_M, "%s" % type)
+
+
+func test_a_hull_taller_than_the_mouth_is_refused_and_has_its_own_jump_point() -> void:
+	for type: StringName in TOO_TALL:
+		var ship: CapitalShip = CapitalShip.create(type, ShipCatalog.data().faction(type), "T", Vector3.ZERO)
+		add_child_autofree(ship)
+		assert_eq(GateFit.of_capital(ship).refusal(mouth), GateFit.TOO_LARGE, "%s" % type)
+		assert_true(ship.spec.can_open_jump_point, "%s" % type)
 
 
 ## The Drakh carrier is ruled out by its data, its size aside.

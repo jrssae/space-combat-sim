@@ -44,6 +44,7 @@ var _hangar_console: HangarConsole = null
 var _leaves: Dictionary = {}  # ship -> its CarrierLeave, from the call to its crossing
 var _asked: Dictionary = {}  # the ships of those whose withdraw waits for its fighters
 var _leave_due_s: float = 0.0
+var _drive_due: Dictionary = {}  # the ships that found no way out while their own jump drive charged
 
 
 func _init() -> void:
@@ -108,6 +109,7 @@ func leave(ship: CapitalShip) -> void:
 	_mount_names.erase(ship)
 	_point_keys.erase(ship)
 	_via.erase(ship)
+	_drive_due.erase(ship)
 	call_off(ship)
 	for link: Array in _links.get(ship, []):
 		if (link[0] as Signal).is_connected(link[1]):
@@ -156,6 +158,7 @@ func _physics_process(delta: float) -> void:
 	if _leave_due_s <= 0.0:
 		_leave_due_s = LEAVE_S
 		_step_leaves(core)
+		_ask_again(core)
 	var changes: Array = core.capital_take_changes()
 	var bodies: PackedInt64Array = changes[0]
 	if bodies.is_empty():
@@ -190,6 +193,7 @@ func _physics_process(delta: float) -> void:
 ## `ship` wants out (its brain asked, or the console): the exit is booked and its place handed to the brain, or none (it
 ## fights on). A carrier's fighters are called up first, and it goes when their `CarrierLeave` says so.
 func withdraw(ship: CapitalShip, core: Object) -> void:
+	_drive_due.erase(ship)
 	var world: WorldFrame = get_parent() as WorldFrame
 	var way: Dictionary = CapitalWithdraw.way_out(ship, world, _jump_pool())
 	var leave: CarrierLeave = null
@@ -212,6 +216,8 @@ func withdraw(ship: CapitalShip, core: Object) -> void:
 	if at == null:
 		call_off(ship)
 		core.capital_set_exit(ship.get_instance_id(), 2, 0.0, 0.0, 0.0)
+		if CapitalWithdraw.waits_for_drive(ship):
+			_drive_due[ship] = true
 		return
 	_via[ship] = via
 	if found.has("point"):
@@ -259,6 +265,16 @@ func _step_leaves(core: Object) -> void:
 		else:
 			(_leaves[ship] as CarrierLeave).step()
 			_steer_in(ship as CapitalShip, core)
+
+
+# A ship that found no way out looks for one again once its own drive is ready: its brain asks if it still wants to leave.
+func _ask_again(core: Object) -> void:
+	for ship: Variant in _drive_due.keys():
+		if not is_instance_valid(ship):
+			_drive_due.erase(ship)
+		elif (ship as CapitalShip).jump_drive.is_ready(SimClock.now()):
+			_drive_due.erase(ship)
+			core.capital_set_exit((ship as CapitalShip).get_instance_id(), 0, 0.0, 0.0, 0.0)
 
 
 # `ship` on its way to a friendly ship's point gets into line with it as it flies.

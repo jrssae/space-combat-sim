@@ -12,7 +12,7 @@ src/capital/capital_beams.gd CapitalBeams: joins each CapitalShip's emitters, st
 src/capital/beam_console.gd  the `beam` command and the `beams` provider
 src/weapons/beam_draw.gd     BeamDraw: one multimesh per kind (pulsed, sustained), visual only
 assets/shaders/beam.gdshader the tube: additive, bright where it faces the eye
-assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capitals/loadouts.json (20; fighter beams wait for T04)
+assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capitals/loadouts.json (18)
 ```
 
 - **Kinds** (T03, Q53; `docs/assets-capital.md`, "Kinds and base numbers"). A **pulsed** beam lands `damage` once on the first hull
@@ -22,6 +22,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches the cooldown. The `WeaponSpec`'s new groups:
   `weapon_id`, `role`, `weapon_trait` (Capital) and `beam_kind`, `beam_dps`, `beam_on_s`, `beam_charge_s`, `beam_range_m`,
   `beam_width_m` (Beam); the turn is `turret_traverse_deg_s` (4 deg/s pulsed, 3 deg/s sustained), the colour `bolt_color`.
+- **Small beams** (`role` af, `Beam::small_craft`) part among the ships in reach first, whatever the brain orders.
 - **Mounts.** `BeamMounts` reads the hull's `hardpoints.json` `weapons[]` of kind `beam`: the place and `forward` in the body frame
   (rotating pieces at rest), the arc's half angle from the mount's `arc_deg`, else half the weapon's `arc_deg` in the loadouts, else a
   hemisphere. An anti-capital weapon's damage is multiplied by the hull's `damage_scale` (Q54). The Omega's six `ea_sweep_beam`s: two
@@ -37,8 +38,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
 - **The line.** From the emitter along its aim to its range, over the core's hulls in the sweep's order (near hulls, then tier rows):
   a big hull is met on its surface volumes (`surface::sweep` on the part of the line inside its bounding sphere; the volume names the
   section, as a bolt's does), any other on 0.7 of its bounding sphere; its own ship's bodies (hull and rotors) never stop it; mines
-  and sheltered ships do not. `surface::sweep` now skips a volume the segment cannot reach before the best entry so far (same answers,
-  about a third less work on a long line along a hull).
+  and sheltered ships do not. `surface::sweep` skips a volume the segment cannot reach before the best entry so far.
 - **Landing** (`CapitalBeams`, main thread, priority 195: after the flight, before the hit resolver). The step's hits land in one
   native batch on the damage store (M10-T75, §15.4 "The beams' batch"): in the step's order, cause `beam`, a capital's on its
   surface volume's section; friend or foe stops the line, but only a hull a bolt of the shooter's side could hurt takes damage

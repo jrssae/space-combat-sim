@@ -280,6 +280,21 @@ func test_with_no_way_out_it_fights_on() -> void:
 	assert_true(_state(a) == &"engage" or _state(a) == &"approach", "so it fights on (%s)" % _state(a))
 
 
+func test_a_hull_with_no_drive_of_its_own_asks_for_a_way_out_once() -> void:
+	var nova: CapitalShip = CapitalShip.create(&"ea_nova", Factions.EARTH_ALLIANCE, "Nova A", main.world.rest_velocity())
+	assert_not_null(nova, "the Nova is generated (scripts/gen_assets.sh)")
+	if nova == null:
+		return
+	main.world.spawn(nova, main.world.to_universe(main.ship.global_position - main.ship.global_basis.z * 3000.0), main.ship.global_basis)
+	assert_false(nova.can_open_jump_point())
+	for gate: Node in get_tree().get_nodes_in_group(Jumpgate.GROUP):
+		gate.remove_from_group(Jumpgate.GROUP)
+	_hurt(nova, 0.25)
+	await _fly(30.0)
+	assert_eq(_brains().exits, {CapitalWithdraw.VIA_NONE: 1}, "nowhere to go, and no drive to wait for")
+	assert_eq(_brains().withdrawing_via(nova), &"")
+
+
 func test_with_its_drive_empty_it_makes_for_the_gate() -> void:
 	var a: CapitalShip = _omega("Omega A", Factions.EARTH_ALLIANCE, 3000.0)
 	if a == null:

@@ -6,7 +6,8 @@ extends RefCounted
 ## the pilot's selected target once a tick.
 ##
 ## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. Its shots cross at the selected target's range, or fly parallel.
-## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). One that faces elsewhere turns and fires on its own.
+## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). One that faces elsewhere, or a small one against fighters, turns and
+##   fires on its own.
 ## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
 ##   they fly ahead along the bow, from a launcher in the ship's side too.
 ## - **Mines:** a drop each time the layer is ready.
@@ -73,8 +74,10 @@ static func mode_of_gun(m: Dictionary) -> Mode:
 	return Mode.GUNS if bool(m["on_axis"]) and float(m["half_deg"]) <= LOCKED_SWING_DEG else Mode.OWN
 
 
-## The mode a beam emitter (`BeamMounts` entry) fires in, OWN for one that fires by itself.
+## The mode a beam emitter (`BeamMounts` entry) fires in, OWN for one that fires by itself: any small one against fighters too.
 static func mode_of_beam(m: Dictionary) -> Mode:
+	if (m["spec"] as WeaponSpec).is_against_fighters():
+		return Mode.OWN
 	return Mode.BEAMS if (m["forward"] as Vector3).normalized().dot(Vector3.FORWARD) >= BEAM_AHEAD_COS else Mode.OWN
 
 
