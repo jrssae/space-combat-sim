@@ -84,7 +84,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Narn_Transport.stl` | narn_transport | civilian | thing:4238805 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Rader_strike_carrier.stl` | raider_strike_carrier | capital | thing:4262544 | Badhaircut55 (T148) | CC BY-NC-SA 4.0 [R] | yes | Already in git under LFS |
 | `Raider_Fighter_16m.stl` | raider_fighter | fighter | thing:4134929 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
-| `Shadow_advanced_fighter_15.3m.stl` | shadow_fighter | fighter | thing:4265283 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
+| `Shadow_Fighter.stl` (Q280; replaces `Shadow_advanced_fighter_15.3m.stl`, thing:4265283) | shadow_fighter | fighter | thing:4220664 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Shadow_Battlecrab_3_sizes.stl` | shadow_battlecrab | capital | thing:40536 "Shadow Battlecrab - Babylon 5" (possible, unconfirmed) | VGer | unknown (that page: CC BY-SA 4.0 [W 2025-08-15]) | unknown | Yes if the match is confirmed |
 | `Shadow_Scout_fighter_356m.stl` | shadow_scout | fighter | thing:4232581 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Vorlon_Destroyer-Closed_petal_position.stl` | vorlon_destroyer | capital | thing:4394171 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
