@@ -24,6 +24,7 @@ from tools.procgen.styles.minbari_sharlin import HIGHLIGHT
 from tools.procgen.tests import bay_interiors
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
 from tools.refview import hull_gates
+from tools.refview import minbari_sharlin_guns as sweep
 
 TEST_OPTIONS = {"atlas_px": 2048, "detail_px": 128, "spacing": 5.0}
 LENGTH_M, SPAN_M, HEIGHT_M = 1600.0, 557.4, 1952.1  # the source model's box
@@ -31,6 +32,7 @@ PAIRED = ("bay", "ventral", "side_vane", "aft_vane")
 SECTIONS = ("bow", "bridge", "core", "reactor", "tail", "dorsal", *(f"{name}_{side}" for name in PAIRED for side in "rl"))
 MAINS = {"main_bow_top": 1, "main_bow_low": 1, "main_pod_r": 1, "main_pod_l": 1, "main_stern_r": -1, "main_stern_l": -1}  # 1 ahead, -1 astern
 HALL_DEPTH_M = 57.0  # clear, from the lip to the inner door's frame
+BEAM_HALF_M = 1.5  # half the width each of a pair's two beams is drawn at
 TIP_M = 3.0  # how near the far mesh comes to the hull's farthest points
 
 
@@ -87,22 +89,56 @@ class SharlinBuildTests(unittest.TestCase):
         self.assertEqual(len(self.weapons), 19)
         self.assertEqual({w["kind"] for w in self.weapons.values()}, {"beam"})
         for name, w in self.weapons.items():
-            self.assertGreaterEqual(w["arc_deg"], 25.0, f"{name} swings")
-        self.assertEqual(hull_gates.mounts_off_seats(self.hp, ("beam",), 25.0), [], "each just off a bulb the model has")  # 25 m: a pair fires as one from between its two
+            self.assertGreaterEqual(w["arc_deg"], 16.0 if name == "small_dish" else 24.0, f"{name} swings")  # the dish's bowl stands round its feed
+        self.assertEqual(hull_gates.mounts_off_seats(self.hp, ("beam",), 0.1), [], "each on the tip of a bulb the model has")
         self.assertEqual(hull_gates.doubled_seats(self.hp), [])
         self.assertEqual(hull_gates.mounts_on_marks(self.hp), [])
         self.assertEqual([s["role"] for s in self.hp["seats"] if s["name"] == "tractor"], ["tractor"], "a place for the tractor beam, no weapon on it")
 
     def test_no_beam_can_reach_its_own_ship(self) -> None:
-        """A cone as wide as each beam's arc, from its muzzle, meets no face of the hull."""
+        """A cone as wide as each beam's arc, from every tip it is drawn from, meets no face of the hull but its own bulb's behind the tip."""
+        points = self.drawn_points()
+        for name, w in self.weapons.items():
+            for tip in self.tips(w):
+                _way, far, ahead = self.clear_of_the_bulb(points, tip, w)
+                off = np.degrees(np.arccos(np.clip(ahead / far, -1.0, 1.0)))
+                self.assertGreater(float(off.min()), w["arc_deg"], name)
+
+    def test_a_pair_fires_as_one_from_both_its_bulbs_and_neither_line_crosses_the_hull(self) -> None:
+        """Drawn to where the pair's one shot ends, near or far, at the edge of its arc: the two lines come together there."""
+        self.assertEqual({n for n, w in self.weapons.items() if "twin" in w}, {"main_stern_r", "main_stern_l"})
+        points = self.drawn_points()
+        round_it = np.radians(np.arange(0.0, 360.0, 15.0))
+        for name in ("main_stern_r", "main_stern_l"):
+            w = self.weapons[name]
+            tips, arc = self.tips(w), np.radians(w["arc_deg"])
+            self.assertAlmostEqual(float(np.linalg.norm(tips[1] - tips[0])), 47.5, delta=1.0, msg="the two bulbs, one over the other")
+            ways = np.stack([np.sin(arc) * np.cos(round_it), np.sin(arc) * np.sin(round_it), np.full(len(round_it), np.cos(arc))], axis=1)
+            for tip in tips:
+                way, far, ahead = self.clear_of_the_bulb(points, tip, w)
+                way = way[ahead > 0.7 * far]  # no line leaves its bulb further off than that
+                for end in (tips[0] + reach * out for reach in (200.0, 600.0, 9000.0) for out in ways):
+                    line = (end - tip) / np.linalg.norm(end - tip)
+                    along = way @ line
+                    aside = np.linalg.norm(way - along[:, None] * line, axis=1)
+                    self.assertGreater(float(aside[(along > 0.0) & (along < np.linalg.norm(end - tip))].min(initial=np.inf)), BEAM_HALF_M, name)
+
+    def drawn_points(self) -> np.ndarray:
         tris = np.concatenate([glb_triangles(self.dir / self.mesh[k]) for k in ("file", "interior_file")])
         weights = np.array([(a, b, 1.0 - a - b) for a in np.linspace(0, 1, 4) for b in np.linspace(0, 1, 4) if a + b <= 1.0])
-        points = np.einsum("wk,fkc->wfc", weights, tris).reshape(-1, 3)
-        for name, w in self.weapons.items():
-            way = points - np.array(w["position"])
-            far = np.linalg.norm(way, axis=1)
-            off = np.degrees(np.arccos(np.clip((way @ np.array(w["forward"])) / far, -1.0, 1.0)))
-            self.assertGreater(float(off[far > 1.0].min()), w["arc_deg"], name)
+        return np.einsum("wk,fkc->wfc", weights, tris).reshape(-1, 3)
+
+    @staticmethod
+    def tips(w: dict) -> list[np.ndarray]:
+        return [np.array(w[key]) for key in ("position", "twin") if key in w]
+
+    @staticmethod
+    def clear_of_the_bulb(points: np.ndarray, tip: np.ndarray, w: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The way to every point but the bulb's own, behind the tip or level with it; how far, and how far ahead."""
+        way = points - tip
+        far, ahead = np.linalg.norm(way, axis=1), way @ np.array(w["forward"])
+        keep = (far > sweep.BULB_M) | (ahead > sweep.TIP_M)
+        return way[keep], far[keep], ahead[keep]
 
     def test_four_hangars_for_nials_where_a_flyer_puts_down_too(self) -> None:
         bays = {b["name"]: b for b in self.hp["bays"]}

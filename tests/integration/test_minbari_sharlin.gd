@@ -223,6 +223,36 @@ func test_a_beam_turns_only_as_far_as_its_arc() -> void:
 	assert_eq(_held(cap, MAIN_BEAM).get(abeam.ship.get_instance_id(), 0), 2, "astern: the two that look there")
 
 
+func test_a_stern_pair_lands_one_shot_and_shows_a_thin_beam_from_each_bulb() -> void:
+	var cap: CapitalShip = _spawn(SHARLIN, MINBARI, 2000.0, -9000.0)
+	var enemy: CapitalShip = _target(&"ea_hyperion", -2500.0, -9000.0)
+	if cap == null or enemy == null:
+		return
+	enemy.damageable.invulnerable = false
+	var pairs: Array[Dictionary] = BeamMounts.of_hardpoints(cap.hardpoints(), SHARLIN).filter(func(m: Dictionary) -> bool: return m.has("twin"))
+	assert_eq(pairs.map(func(m: Dictionary) -> String: return m["name"]), ["main_stern_r", "main_stern_l"])
+	var draw: BeamDraw = BeamDraw.of(main.world)
+	_beams().set_hit_log(true)
+	# Two pulses shown for each shot that landed, whichever of the two pairs fires first.
+	await _fly(12.0, func() -> bool: return _beams().hit_log_size() > 0, 1.0)
+	var shown: Array[Array] = draw._pulses.duplicate(true)
+	var spec: WeaponSpec = pairs[0]["spec"]
+	assert_gt(_beams().hit_log_size(), 0, "it fired astern")
+	assert_eq(shown.size(), 2 * _beams().hit_log_size())
+	for hit: Array in _beams().hit_log():
+		assert_almost_eq(float(hit[3]), 150.0 * 1.55, 0.01, "the whole shot in one hit")
+	var starts: Array[Vector3] = []
+	for m: Dictionary in pairs:
+		starts.append_array([m["position"], (m["position"] as Vector3) + (m["twin"] as Vector3)])
+	for k: int in shown.size():
+		var from: Vector3 = cap.global_transform.affine_inverse() * (main.world.global_transform * (shown[k][0] as Vector3))
+		assert_true(starts.any(func(tip: Vector3) -> bool: return tip.distance_to(from) < 5.0), "from a bulb: %s" % from)
+		assert_eq(shown[k][3], 0.5 * spec.beam_width_m)
+		if k % 2 == 1:
+			assert_eq(shown[k][1], shown[k - 1][1], "both to where the shot landed")
+			assert_almost_eq((shown[k][0] as Vector3).distance_to(shown[k - 1][0]), 47.5, 1.0)
+
+
 func test_its_thin_blades_and_stalks_stop_a_bolt_where_they_show_and_nowhere_else() -> void:
 	var cap: CapitalShip = _spawn(SHARLIN, MINBARI, 5000.0)
 	if cap == null:

@@ -400,16 +400,26 @@ func _draw(out: Array) -> void:
 	var lines: Array[Array] = []
 	lines_last = 0
 	for k: int in emitters.size():
+		if phases[k] != PHASE_FIRING and phases[k] != PHASE_COOLING:
+			continue
+		lines_last += 1
 		var spec: WeaponSpec = _mounts[emitters[k]]["spec"]
-		if phases[k] == PHASE_FIRING:
-			lines.append([starts[k], ends[k], spec.bolt_color, spec.beam_width_m])
-			lines_last += 1
-		elif phases[k] == PHASE_COOLING:
-			lines_last += 1
-			if draw != null:
-				draw.add_pulse(starts[k], ends[k], spec.bolt_color, spec.beam_width_m)
+		for line: Array in _tubes(emitters[k], starts[k], ends[k], spec):
+			if phases[k] == PHASE_FIRING:
+				lines.append(line)
+			elif draw != null:
+				draw.add_pulse(line[0], line[1], line[2], line[3])
 	if draw != null:
 		draw.set_lines(lines)
+
+
+# Emitter `index`'s one beam as `BeamDraw` takes it: a line, or for a pair that fires as one two of half its width, from the tip of each
+# to the same end.
+func _tubes(index: int, from: Vector3, to: Vector3, spec: WeaponSpec) -> Array[Array]:
+	if not _mounts[index].has("twin") or not is_instance_valid(_owners[index]):
+		return [[from, to, spec.bolt_color, spec.beam_width_m]]
+	var second: Vector3 = from + _owners[index].global_basis * (_mounts[index]["twin"] as Vector3)
+	return [[from, to, spec.bolt_color, 0.5 * spec.beam_width_m], [second, to, spec.bolt_color, 0.5 * spec.beam_width_m]]
 
 
 func _native() -> Object:

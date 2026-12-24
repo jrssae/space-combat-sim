@@ -209,6 +209,12 @@ def groups(tris: np.ndarray, gap: float = 0.05) -> np.ndarray:
     return np.argsort(rank)[inverse]
 
 
+def point_distance(point: np.ndarray, tris: np.ndarray) -> float:
+    """How far a point stands from the nearest of some triangles."""
+    p = np.asarray(point, dtype=float)
+    return min(float(np.linalg.norm(_closest_points(p[None], tris[k:k + 65536]) - p, axis=-1).min()) for k in range(0, len(tris), 65536))
+
+
 def touching(tris_a: np.ndarray, tris_b: np.ndarray, gap: float = 0.05) -> bool:
     """Whether two triangle sets touch as :func:`groups` joins parts: a corner within ``gap`` of the other's faces, or the two
     surfaces cutting into each other, looked for only where their boxes meet."""
@@ -236,4 +242,4 @@ def loose_groups(tris: np.ndarray, gap: float = 0.05) -> list[tuple[float, np.nd
     return sorted(out, key=lambda r: -r[0])
 
 
-__all__ = ["floating", "groups", "loose_groups", "nearest_pair", "parts", "touching"]
+__all__ = ["floating", "groups", "loose_groups", "nearest_pair", "parts", "point_distance", "touching"]

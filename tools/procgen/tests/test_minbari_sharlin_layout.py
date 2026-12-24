@@ -15,6 +15,7 @@ from tools.procgen.parts import minbari_sharlin_guns as guns
 from tools.procgen.parts import minbari_sharlin_hull as hull
 from tools.procgen.parts import minbari_sharlin_source as source
 from tools.procgen.styles.minbari_sharlin import HIGHLIGHT, minbari_sharlin
+from tools.procgen.tests import beam_checks
 from tools.procgen.tests.budget_table import read_budgets
 from tools.refview import compare, hull_gates
 from tools.refview import minbari_sharlin_guns as sweep
@@ -56,7 +57,10 @@ class SharlinLayoutTests(unittest.TestCase):
         points = sweep.hull_points()
         for seat in guns.seats():
             self.assertLessEqual(seat.arc_deg, sweep.cone(seat, points), seat.name)
-            self.assertGreater(seat.arc_deg, 20.0, seat.name)
+            self.assertGreater(seat.arc_deg, 15.0 if seat.name == "small_dish" else 23.0, seat.name)  # the dish's bowl stands round its feed
+
+    def test_every_beam_starts_on_the_hull(self) -> None:
+        self.assertEqual(beam_checks.check(self, "minbari_sharlin", self.modules), 21, "nineteen beams, and the second bulb of each stern pair")
 
     def test_a_beam_leaves_each_kind_of_bulb_that_has_one(self) -> None:
         kinds = [s.kind for s in guns.seats()]

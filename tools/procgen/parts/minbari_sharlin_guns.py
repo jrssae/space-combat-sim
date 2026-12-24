@@ -2,11 +2,11 @@
 holds only the seats (docs/assets-capital/ships/minbari_sharlin.md, "Guns").
 
 * six main beams on the eight biggest bulbs: two on the bow, one on each ventral fin's pod, and a pair in each upper lobe's stern end,
-  whose two bulbs fire as one;
+  whose two bulbs fire as one: one shot, drawn as two thin beams;
 * twelve small beams: four on the bow plate, two on the chin, two on each side vane, one on each aft vane;
 * the dish, a thirteenth small beam.
 
-Nothing turns: a beam leaves its bulb anywhere within its arc, the widest cone the hull leaves clear
+Nothing turns: a beam leaves the tip of its bulb (the dish's, its feed) anywhere within its arc, the widest cone the hull leaves clear
 (``tools/refview/minbari_sharlin_guns.py`` sweeps it).
 """
 
@@ -35,12 +35,11 @@ class Kind(NamedTuple):
 
 KINDS = {MAIN: Kind("minbari_neutron_cannon", 9000.0, 2.5, 9.0), SMALL: Kind("minbari_fusion_cannon", 3000.0, 0.8, 4.0)}
 AHEAD, ASTERN = (0.0, 0.0, -1.0), (0.0, 0.0, 1.0)
-OFF_M = 4.0  # a beam starts this far off its bulb's tip
 
 
 class Seat(NamedTuple):
     """One beam: where it leaves the ship, the way it points at rest and how far it swings (half angle). ``bulbs`` are the tips it is drawn
-    from: a pair that fires as one has two, and its muzzle stands between them."""
+    from: the first is its muzzle, the second (a pair that fires as one) its twin."""
 
     name: str
     kind: str
@@ -51,10 +50,7 @@ class Seat(NamedTuple):
 
     @property
     def muzzle(self) -> Vec3:
-        n = len(self.bulbs)
-        way = self.forward[2]
-        z = max(b[2] * way for b in self.bulbs) * way + OFF_M * way
-        return (sum(b[0] for b in self.bulbs) / n, sum(b[1] for b in self.bulbs) / n, z)
+        return self.bulbs[0]
 
 
 # The bulbs' tips as measured on the model, starboard; port mirrors a name that ends in ``_r``.
@@ -68,11 +64,11 @@ _SEATS = (
     Seat("small_chin_r", SMALL, "stalk_3", AHEAD, ((37.5, -308.5, 247.2),)),
     Seat("small_side_top_r", SMALL, "side_vane_r", AHEAD, ((179.5, -297.5, 434.5),)),
     Seat("small_side_low_r", SMALL, "side_vane_r", AHEAD, ((180.0, -313.5, 417.0),)),
-    Seat("small_aft_r", SMALL, "aft_vane_r", ASTERN, ((119.0, -86.5, 1433.6),)),
-    Seat("small_dish", SMALL, "dish", AHEAD, ((0.0, 202.0, 414.7),)),
+    Seat("small_aft_r", SMALL, "aft_vane_r", ASTERN, ((118.9, -86.1, 1433.1),)),
+    Seat("small_dish", SMALL, "dish", AHEAD, ((0.4, 202.0, 457.7),)),
 )
 # The tractor beam: the thin rod between the bow cluster's two big bulbs, which no gun uses.
-TRACTOR = ("tractor", "stalk_1", (0.0, -104.5, 147.8 - OFF_M), 30.0)
+TRACTOR = ("tractor", "stalk_1", (0.0, -104.5, 147.8), 30.0)
 
 
 def _port(seat: Seat) -> Seat:
@@ -96,7 +92,8 @@ def points_on(module: str) -> list[cp.Hardpoint]:
         if s.module != module:
             continue
         kind = KINDS[s.kind]
-        out.append(cp.Hardpoint(s.name, cp.BEAM, s.muzzle, s.forward, (0.0, 1.0, 0.0), {"arc_deg": s.arc_deg, "aperture_m": kind.aperture_m, "weapon": kind.weapon}))
+        params = {"arc_deg": s.arc_deg, "aperture_m": kind.aperture_m, "weapon": kind.weapon, **({"twin": s.bulbs[1]} if len(s.bulbs) > 1 else {})}
+        out.append(cp.Hardpoint(s.name, cp.BEAM, s.muzzle, s.forward, (0.0, 1.0, 0.0), params))
         out += [cp.Hardpoint(f"seat_{s.name}_{k + 1}", cp.SEAT, b, s.forward, (0.0, 1.0, 0.0)) for k, b in enumerate(s.bulbs)]
     name, holder, at, arc = TRACTOR
     if module == holder:

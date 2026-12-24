@@ -50,7 +50,8 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   the tier keeps firing from its tier row, against the rows around it.
 - **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` per kind, so every beam of a kind is one draw
   call: each beam two tubes (the colour's glow, and a core a third as wide, whiter), never thinner than 2 px on screen. A sustained
-  beam is drawn as the last tick left it; a pulse, one tick in the game, is drawn for 0.4 s, fading. A rebase moves the lines held.
+  beam is drawn as the last tick left it; a pulse, one tick in the game, is drawn for 0.4 s, fading. A rebase moves the lines held. A mount with
+  a `twin` tip draws its beam as two of half the width, one from each.
 - **Fighter lances (M10-T58, Q122).** The Minbari Nial and Flyer fire green beam pulses, not bolts: a `WeaponSpec` with `role`
   fighter and `beam_kind` pulsed is a lance (`is_lance`), and `PulseCannon` fires it with the bolt's gate, capacitor, damage and
   muzzle lines (convergence too), so the rate and the damage a shot are the bolt's. They do not use the emitters above (those turn,
@@ -67,7 +68,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   `test_lance_fire.gd`, Rust `bolt_kernels` (two).
 - **Threads.** All of it on the main thread from the rows of the tick's sync, in emitter order, with no randomness: 1 and 6 threads
   land the same hits byte for byte (`test_beam_threads`, two Omegas beaming each other across the seeded battle, a third of the
-  hits on fighters crossing the lines). The parity recordings are untouched.
+  hits on fighters crossing the lines).
 - **Cost** (release library, debug Godot, beside the seeded battle's 106 rows, Omega pairs 3.2 km apart beaming each other): the
   native step about 4 us per firing beam (12 emitters, 4 firing: 18 us; 96 emitters, 32 firing: 127 us), mostly the line through
   the target's surface volumes; an idle emitter well under 1 us. Landing in GDScript about 6 to 9 us per hit (a sustained beam lands
@@ -86,8 +87,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   until its beam gives it away; the console); `test_beam_threads`; `test_sim_core`'s guard holds the kernel to the kernels' rules.
 - **Known gaps.** The `capital` brain (T16) names a ship's target and the point to sweep (`set_order_at`), and when it bears the
   beams take it; else they pick their own; a renegade capital is not disguised
-  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; the
-  `push` trait is gone (Q56: no push beams; the Brakiri carry pulse lasers); charging draws nothing and a hit draws no impact flash; the far tier's own beam
+  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; charging draws nothing and a hit draws no impact flash; the far tier's own beam
   rolls (`tier_fire`, the stand-ins) stay until T45; interceptors never stop beams (D12.9), so T13 has nothing to do here.
 
 ### §22.7 Capital guns and missiles (D12.9; T14)

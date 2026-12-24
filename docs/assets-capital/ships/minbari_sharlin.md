@@ -89,19 +89,21 @@ each), all in the middle's height. Losing the tail costs half the push.
 
 ### Guns
 
-Nineteen beams, each from a bulb that does not turn. `arc_deg` is half the cone, the widest that is clear of the ship's own hull all round,
+Nineteen beams, each starting on the tip of a bulb that does not turn (the dish's on the feed in its bowl). A stern pair is one shot, with
+one beam's target, damage, range and rate, drawn as two beams of half the width, one from each bulb to where the shot ends (`twin` in
+`hardpoints.json`). No muzzle is more than 0.8 m off the drawn hull (`beam_checks.py` holds every hull to 1 m). `arc_deg` is half the cone, the widest that is clear of the ship's own hull all round,
 less 2 degrees (`arcs.json`). The bulbs' numbers are those of the measurements for the setup questions.
 
 | Seats | Weapon | Reach | Half arc |
 |---|---|---|---|
-| `main_bow_top`, `main_bow_low` (1b, 1c) | `minbari_neutron_cannon`, green | 9 km | 35, 37 |
-| `main_pod_r`, `_l` (7a) | the same | 9 km | 50 |
-| `main_stern_r`, `_l` (8b with 8c, the pair fires as one, astern) | the same | 9 km | 29 |
-| `small_bow_top`, `small_bow_low`, a pair each (2a, 2b) | `minbari_fusion_cannon`, purple-white | 3 km | 25, 27 |
-| `small_chin`, a pair (3a) | the same | 3 km | 44 |
-| `small_side_top`, `small_side_low`, a pair each (6a, 6c) | the same | 3 km | 32, 35 |
-| `small_aft`, a pair, astern (9c) | the same | 3 km | 32 |
-| `small_dish` (5) | the same | 3 km | 29 |
+| `main_bow_top`, `main_bow_low` (1b, 1c) | `minbari_neutron_cannon`, green | 9 km | 32, 35 |
+| `main_pod_r`, `_l` (7a) | the same | 9 km | 49 |
+| `main_stern_r`, `_l` (8b with 8c, the pair fires as one, astern) | the same | 9 km | 27 |
+| `small_bow_top`, `small_bow_low`, a pair each (2a, 2b) | `minbari_fusion_cannon`, purple-white | 3 km | 24, 26 |
+| `small_chin`, a pair (3a) | the same | 3 km | 43 |
+| `small_side_top`, `small_side_low`, a pair each (6a, 6c) | the same | 3 km | 32, 31 |
+| `small_aft`, a pair, astern (9c) | the same | 3 km | 31 |
+| `small_dish` (5) | the same | 3 km | 16, inside its bowl |
 
 `tractor` is a seat on the thin rod between the bow's two big bulbs (1d). Nothing uses it yet. No interceptors.
 

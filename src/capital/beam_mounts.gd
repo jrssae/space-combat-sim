@@ -12,8 +12,9 @@ const SPEC_LEN: int = 8
 
 ## Every beam mount of `hardpoints` (a capital's `hardpoints.json`) for hull `type_id`, in the file's order: dictionaries
 ## `{name, weapon, section, position, forward, arc_half_deg, pick_half_deg, spec, packed}` (body frame with the rotating pieces at
-## rest), with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a
-## fixed gun's wider cone, `pick_half_deg`. A mount whose weapon has no beam spec is left out with a warning.
+## rest), with `twin` for a pair that fires as one (the way from its position to the second tip its beam is drawn from too), and
+## with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a fixed
+## gun's wider cone, `pick_half_deg`. A mount whose weapon has no beam spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weapons: Variant = hardpoints.get("weapons", [])
@@ -41,6 +42,8 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			"spec": spec,
 			"packed": packed(spec, damage_scale(type_id, spec)),
 		}
+		if entry.has("twin"):
+			m["twin"] = _vec3(entry["twin"], m["position"]) - (m["position"] as Vector3)
 		if locked:
 			m["crossing_m"] = float(entry["nearest_crossing_m"])
 		out.append(m)

@@ -47,8 +47,8 @@ WEAPON_KINDS = (TURRET, BEAM, INTERCEPTOR, MISSILE, MINE)
 LAUNCH_KINDS = (BAY, TUBE)
 HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE)
 
-# Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift).
-POINT_PARAMS = ("exit", "elevator")
+# Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift, a beam's second tip).
+POINT_PARAMS = ("exit", "elevator", "twin")
 
 SKIN_HULL, SKIN_FITTING, SKIN_NONE = "hull", "fitting", "none"
 SKINS = (SKIN_HULL, SKIN_FITTING, SKIN_NONE)

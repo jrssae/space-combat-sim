@@ -84,6 +84,19 @@ func test_a_mount_without_its_own_arc_takes_half_its_weapons_or_a_hemisphere() -
 	assert_eq(BeamMounts.arc_half_deg({}, "ea_sweep_beam"), BeamMounts.DEFAULT_ARC_HALF_DEG)
 
 
+func test_a_pair_that_fires_as_one_is_one_mount_with_the_way_to_its_second_tip() -> void:
+	var entry: Dictionary = {"name": "main_stern_r", "kind": "beam", "weapon": "minbari_neutron_cannon", "section": "reactor", "arc_deg": 27.0,
+			"position": [122.0, 243.0, 384.0], "twin": [122.0, 275.0, 349.0], "forward": [0.0, 0.0, 1.0]}
+	var mounts: Array[Dictionary] = BeamMounts.of_hardpoints({"weapons": [entry]}, &"minbari_sharlin")
+	assert_eq(mounts.size(), 1)
+	assert_eq(mounts[0]["twin"], Vector3(0.0, 32.0, -35.0))
+	var packed: PackedFloat64Array = mounts[0]["packed"]
+	entry.erase("twin")
+	var alone: Dictionary = BeamMounts.of_hardpoints({"weapons": [entry]}, &"minbari_sharlin")[0]
+	assert_false(alone.has("twin"))
+	assert_eq(alone["packed"], packed, "the same shot either way: damage, rate and range")
+
+
 func test_a_mount_naming_no_beam_spec_is_left_out() -> void:
 	var mounts: Array[Dictionary] = BeamMounts.of_hardpoints({"weapons": [{"name": "x", "kind": "beam", "weapon": "nope"}]}, &"x")
 	assert_eq(mounts.size(), 0, "warned and skipped")

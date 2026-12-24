@@ -3,7 +3,7 @@
 
 The model turns nothing: a beam leaves a bulb and is laid by the emitter, so an arc is a cone round the way the seat points. The hull as
 drawn is sampled no more than :data:`STEP_M` apart; every sample within the beam's own half width of a line from the muzzle blocks that
-line. :func:`cone` is the widest cone with nothing in it, :func:`free` the whole picture by bearing for the gun sheet.
+line. A pair that fires as one swings as far as both its tips may. :func:`cone` is the widest cone with nothing in it, :func:`free` the whole picture by bearing for the gun sheet.
 
     python3 tools/refview/minbari_sharlin_guns.py            # the table; with --write the arcs into parts/minbari_sharlin_data/arcs.json
 """
@@ -26,7 +26,7 @@ from tools.refview.centauri_primus_guns import samples
 STEP_M = 2.0
 MOST_DEG = 75.0  # a cone wider than this is given as this: the emitters are bulbs on stalks, not turrets
 MARGIN_DEG = 2.0  # what an arc leaves of its clear cone, for the samples' spacing and the ship's own flexing collision
-CLEAR_M = 1.0  # the beam's own bulb ends this far behind the muzzle
+BULB_M, TIP_M = 12.0, 2.0  # the beam's own bulb: what is this near the muzzle and no farther than this ahead of it
 
 
 def hull_points() -> np.ndarray:
@@ -40,7 +40,7 @@ def off_axis(seat: guns.Seat, points: np.ndarray) -> tuple[np.ndarray, np.ndarra
     d = points - muzzle
     far = np.sqrt((d * d).sum(axis=1))
     ahead = d @ way
-    keep = far > CLEAR_M
+    keep = (far > BULB_M) | (ahead > TIP_M)
     d, far, ahead = d[keep], far[keep], ahead[keep]
     angle = np.degrees(np.arccos(np.clip(ahead / far, -1.0, 1.0))) - np.degrees(np.arcsin(np.clip((guns.KINDS[seat.kind].half_width_m + 0.5 * STEP_M) / far, 0.0, 1.0)))
     right = np.cross(way, (0.0, 1.0, 0.0))
@@ -56,8 +56,9 @@ def free(seat: guns.Seat, points: np.ndarray, bins: int = 180) -> np.ndarray:
 
 
 def cone(seat: guns.Seat, points: np.ndarray) -> float:
-    """The half angle of the widest clear cone, less the margin, whole degrees."""
-    return float(np.floor(min(MOST_DEG, float(off_axis(seat, points)[0].min()) - MARGIN_DEG)))
+    """The half angle of the widest cone clear from every tip the beam is drawn from, less the margin, whole degrees."""
+    clear = min(float(off_axis(seat._replace(bulbs=(tip,)), points)[0].min()) for tip in seat.bulbs)
+    return float(np.floor(min(MOST_DEG, clear - MARGIN_DEG)))
 
 
 def main(argv: list[str]) -> int:
