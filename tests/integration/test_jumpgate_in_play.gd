@@ -163,6 +163,14 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 				var aim: Vector3 = _offset(key["look_at"]) - _offset(key["position"])
 				return rad_to_deg(aim.angle_to(Vector3.FORWARD)) < 30.0)
 	var openings: Array[String] = []
+	var view := DrawnView.new()
+	view.main = main
+	view.gate = gate
+	view.on_ship = on_ship
+	view.at_ship = at_ship
+	view.looks_in = looks_in
+	view.axis = axis
+	add_child_autofree(view)
 	for n: int in waits.size():
 		await _ticks(waits[n])
 		var label: String = "jump %d" % (n + 1)
@@ -175,15 +183,12 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 			label += " rolled %.0f degrees" % rolls_deg[n]
 		var openings_before: int = gate.vortex.openings
 		main.camera_rig.cuts.clear()
+		view.clear()
 		assert_eq(main.gates.start_jump(gate), "", label)
 		var departures: int = 0
 		var arrivals: int = 0
 		var was_active: bool = gate.vortex.is_active()  # the last jump's blue vortex may still be open (M8-T29: quicker jumps)
 		var was_direction: JumpVortex.Direction = gate.vortex.direction  # the arrival opens the tick the departure ends (M8-T29)
-		var worst_off_axis_deg: float = 0.0
-		var worst_off_ship_deg: float = 0.0
-		var farthest_m: float = 0.0
-		var watched_other: int = 0
 		var squares: int = 0
 		var line_up_shots: int = 0
 		var first_nose_deg: float = -1.0
@@ -222,21 +227,6 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 				line_up_shots += 1
 			if state == GateJump.State.RUN_IN and main.camera_rig.is_playing_shot() and first_nose_deg < 0.0:
 				first_nose_deg = rad_to_deg((-main.ship.global_basis.z).angle_to(axis))
-			var filmed: bool = state == GateJump.State.CLEARING or (state == GateJump.State.RUN_IN and main.gates.shot_eta_s >= 0.0)
-			if main.ship.visible and filmed:
-				var cam: Camera3D = main.camera_rig.active_camera()
-				var to_ship: Vector3 = main.ship.get_global_transform_interpolated().origin - cam.global_position
-				if cam != main.camera_rig.cinematic_camera or main.gates._actor_pose("player") != main.ship.get_global_transform_interpolated():
-					watched_other += 1
-				var shot_id: StringName = main.camera_rig.playing_shot().id if main.camera_rig.is_playing_shot() else &""
-				var trailing: bool = bool(on_ship.get(shot_id, true))
-				if trailing:
-					farthest_m = maxf(farthest_m, to_ship.length())
-				# Whole, in front of the mouth: down the funnel it shrinks, and a tick's lag is a large angle at that size.
-				if gate.local_of(main.ship.global_position).z < 0.0 and bool(at_ship.get(shot_id, true)):
-					worst_off_ship_deg = maxf(worst_off_ship_deg, rad_to_deg((-cam.global_basis.z).angle_to(to_ship)))
-				if state == GateJump.State.RUN_IN and bool(looks_in.get(shot_id, true)):
-					worst_off_axis_deg = maxf(worst_off_axis_deg, rad_to_deg((-cam.global_basis.z).angle_to(axis)))
 			if not main.gates.jump.is_active():
 				break
 		assert_eq(main.gates.jump.completed, n + 1, "%s finished (%s)" % [label, main.gates.jump.ended_why])
@@ -245,10 +235,11 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		assert_eq(departures, 1, "%s: the orange vortex opened once" % label)
 		assert_eq(arrivals, 1, "%s: the blue vortex opened once" % label)
 		assert_eq(gate.vortex.openings - openings_before, 2, "%s: two openings in all" % label)
-		assert_eq(watched_other, 0, "%s: the cinematic camera follows the player's own ship every tick" % label)
+		assert_gt(view.frames, 0, "%s: the camera was seen" % label)
+		assert_eq(view.watched_other, 0, "%s: the cinematic camera follows the player's own ship every frame" % label)
 		assert_eq(line_up_shots, 0, "%s: no shot while it lines up (Q135)" % label)
 		assert_between(first_nose_deg, 0.0, GateAutopilot.FINAL_RUN_DEG + 1.0, "%s: the shots start with its nose on the axis" % label)
-		assert_lt(farthest_m, 800.0, "%s: a trailing camera stays by the ship (the wide trail is at most about 710 m back)" % label)
+		assert_lt(view.farthest_m, 800.0, "%s: a trailing camera stays by the ship (the wide trail is at most about 710 m back)" % label)
 		var opening: String = main.gates.shots.sequence()[0]
 		# Q136: the cut from the free look into the opening lands on a new angle. Q137: from the default view (behind the ship, on
 		# the gate) several approach takes keep it, so no jump opens as the last one did.
@@ -261,8 +252,8 @@ func test_jumping_again_opens_the_vortex_once_each_way_and_the_camera_stays_on_t
 		assert_eq(seen_pilot_cuts, PackedStringArray(), "%s: no cut back to the pilot's camera on a same angle in sight" % label)
 		openings.append(opening)
 		gut.p("%s opened on %s" % [label, opening])
-		assert_lt(worst_off_ship_deg, 30.0, "%s: with the ship in the picture" % label)
-		assert_lt(worst_off_axis_deg, 35.0, "%s: looking into the gate all the way in, not swinging round with a turning ship" % label)
+		assert_lt(view.worst_off_ship_deg, 30.0, "%s: with the ship in the picture" % label)
+		assert_lt(view.worst_off_axis_deg, 35.0, "%s: looking into the gate all the way in, not swinging round with a turning ship" % label)
 		assert_eq(squares, 0, "%s: no target square over the gate while the cinematic plays" % label)
 		assert_false(main.camera_rig.is_playing_shot(), "%s: the shot ended" % label)
 		assert_false(main.controls_locked(), "%s: the controls are back" % label)
@@ -365,3 +356,49 @@ func test_an_encounter_raid_comes_out_of_the_gate_when_its_file_asks() -> void: 
 	for c: Combatant in director.alive():
 		assert_lt(gate.local_of(c.ship.global_position).length(), gate.fit.depth_m + 100.0,
 				"%s came out of the gate's funnel" % c.display_name)
+
+
+# What the jump's camera shows, taken once a drawn frame after the camera rig has moved: between frames the ship flies on and the
+# camera does not, so a machine that runs several ticks a frame would measure an angle nobody sees.
+class DrawnView extends Node:
+	var main: Main
+	var gate: Jumpgate
+	var on_ship: Dictionary
+	var at_ship: Dictionary
+	var looks_in: Dictionary
+	var axis: Vector3
+	var frames: int = 0
+	var watched_other: int = 0
+	var worst_off_axis_deg: float = 0.0
+	var worst_off_ship_deg: float = 0.0
+	var farthest_m: float = 0.0
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func clear() -> void:
+		frames = 0
+		watched_other = 0
+		worst_off_axis_deg = 0.0
+		worst_off_ship_deg = 0.0
+		farthest_m = 0.0
+
+	func _process(_delta: float) -> void:
+		var state: GateJump.State = main.gates.jump.state
+		var filmed: bool = state == GateJump.State.CLEARING or (state == GateJump.State.RUN_IN and main.gates.shot_eta_s >= 0.0)
+		if not main.ship.visible or not filmed:
+			return
+		frames += 1
+		var cam: Camera3D = main.camera_rig.active_camera()
+		var pose: Transform3D = main.ship.get_global_transform_interpolated()
+		var to_ship: Vector3 = pose.origin - cam.global_position
+		if cam != main.camera_rig.cinematic_camera or main.gates._actor_pose("player") != pose:
+			watched_other += 1
+		var shot_id: StringName = main.camera_rig.playing_shot().id if main.camera_rig.is_playing_shot() else &""
+		if bool(on_ship.get(shot_id, true)):
+			farthest_m = maxf(farthest_m, to_ship.length())
+		# Whole, in front of the mouth: down the funnel it shrinks, and a small lag is a large angle at that size.
+		if gate.local_of(main.ship.global_position).z < 0.0 and bool(at_ship.get(shot_id, true)):
+			worst_off_ship_deg = maxf(worst_off_ship_deg, rad_to_deg((-cam.global_basis.z).angle_to(to_ship)))
+		if state == GateJump.State.RUN_IN and bool(looks_in.get(shot_id, true)):
+			worst_off_axis_deg = maxf(worst_off_axis_deg, rad_to_deg((-cam.global_basis.z).angle_to(axis)))

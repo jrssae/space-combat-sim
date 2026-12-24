@@ -16,7 +16,8 @@ seeded hash.
 - **Who.** A captain in approach (within 1.5 of its main range) or engage, with `friendly_fire` on. Not one on orders to hold or fly,
   screening, launching or withdrawing, nor a ship the player flies. Closing in, it minds only a friend that stands in its own way too.
 - **Blocked.** More than half the firepower that bears on its target in reach (its mounts gathered in six parts of the hull) meets a friendly big
-  hull's surface. Fighters and wrecks never count.
+  hull's surface. Fighters and wrecks never count. Come round a station for its line, it wants that wholly clear: more than a tenth held, with
+  40 m to spare, and it looks again.
 - **When.** After 3 to 4.5 s, unless the line clears by itself within 20 s as all fly on. Every move or vain search doubles the wait (at most
   five times), until the line has been clear for 60 s: two ships in each other's lines do not dance.
 - **Where.** A place round its target, at its range or, when it is further off than it fights from, at the range it fights at; past a
@@ -32,7 +33,7 @@ seeded hash.
   never out of its main range.
 - **Others.** A friend on a move counts as where it is and as where it is going; of two that set off at once the one that joined first has its way; one
   closing in lets a friend on its move past.
-- **What wins.** The detour round rocks (§22.22) and the withdrawal. Under way it looks at the next 1 km at each think and brakes when that is no longer
+- **What wins.** The detour round rocks (§22.22) and the withdrawal. The one round stations ([§22.25](stations.md)) waits: the move looks at its own way. Under way it looks at the next 1 km at each think and brakes when that is no longer
   free.
 - **Time.** Past a ship 20 to 60 s. Past Babylon 5, from near its hull: 190 to 280 s, so 6 minutes is what `test_clear_shot` allows an Omega (1 degree a
   second, 0.1 m/s2 aside).

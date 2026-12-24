@@ -4,7 +4,7 @@
 
 ```
 native/src/capital_brain/rocks.rs          the detour round the rocks ahead of whatever course the helm holds
-native/src/capital_brain.rs                `steer_round_rocks`: the detour in every think's answer, orders or not
+native/src/capital_brain.rs                `steer_clear`: the detour, on top of the one round stations (§22.25), in every think's answer, orders or not
 native/src/capital_helm.rs                 `Helm.detour`: flown in place of the heading and velocity until it runs out
 ```
 
@@ -24,7 +24,7 @@ A rock is a lethal ram for any hull, so every capital steers round the rocks in 
   the side thrusters; a gravitic hull keeps its told bow. When the summed dodges among close rocks still meet one, it keeps the
   detour it flies while that is clear, else takes the line nearest its way clear of every rock in its look-ahead (cones of 6
   to 90 degrees, 8 bearings each from its tie).
-- **Readouts.** `capital_helm_state`'s fifth entry, `CapitalShip.helm_state()["detour"]`, and `round rocks` in the `capital`
+- **Readouts.** `capital_helm_state`'s fifth entry, `CapitalShip.helm_state()["detour"]`, and `on a detour` in the `capital`
   and `capbrain` helm lines.
 - **Cost.** About 1.6 us a think a capital (0.13 us a tick at 5 Hz), 75 us at worst when the search runs in a cluster (release
   build, the Rust model's belts).

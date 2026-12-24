@@ -116,7 +116,7 @@ func _ready() -> void:
 	capital.angular_velocity = angular_velocity
 	world.spawn(capital, world.to_universe(world.global_transform.affine_inverse() * global_position), global_basis)
 	capital.damageable.register_console_provider()
-	capital.set_course(Vector3.ZERO, linear_velocity)
+	capital.set_course(Vector3.ZERO, linear_velocity, true)
 	_build()
 	targeting.setup(capital, console_owner)
 	if console_owner:
@@ -268,7 +268,7 @@ func _copy_pose() -> void:
 func _push_velocities() -> void:
 	capital.linear_velocity = linear_velocity
 	capital.angular_velocity = angular_velocity
-	capital.set_course(Vector3.ZERO, linear_velocity)
+	capital.set_course(Vector3.ZERO, linear_velocity, true)
 	_put_velocity = linear_velocity
 	_put_spin = angular_velocity
 

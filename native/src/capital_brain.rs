@@ -28,13 +28,14 @@ use crate::brain_maths::hash_int;
 use crate::capital_helm::{Helm, HelmSpec};
 use crate::kernels::contact::{Grid, Query};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Rows, seen_ix};
-use crate::v3::{add, clampf, dist_sq, distance, div_s, length, scale, sub};
+use crate::v3::{add, clampf, dist_sq, distance, div_s, dot, length, maxf, normalized, scale, sub};
 
 mod aim;
 pub mod attitude;
 pub mod clear_shot;
 mod launch;
 pub mod rocks;
+pub mod stations;
 mod targets;
 
 /// The brain's states (`STATE_NAMES`). Launch (M10-T17): a carrier whose hangar is launching holds its course.
@@ -298,6 +299,8 @@ pub struct Status {
     pub charge: i64,
     pub exit: u8,
     pub exit_at: [f64; 3],
+    /// Its orders lead close to a station on purpose (a docking, a traffic slot, a departure): it does not steer round one.
+    pub close_in: bool,
     /// Its hangar is launching (M10-T17): it holds its course.
     pub launching: bool,
     /// The player's orders (M10-T77, Q101): the body to attack (0 none) and the kind of part to aim at there (`PART_*`), whether
@@ -319,6 +322,7 @@ impl Default for Status {
             charge: 0,
             exit: EXIT_UNKNOWN,
             exit_at: [0.0; 3],
+            close_in: false,
             launching: false,
             ordered: 0,
             ordered_part: PART_NONE,
@@ -476,7 +480,7 @@ pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F
             continue;
         }
         let mut answer = think_one(job, k, rows, &row_of, r, origin, period as f64 / 60.0);
-        steer_round_rocks(job, k, rows, grid, &mut query, r, period, &mut answer);
+        steer_clear(job, k, rows, &row_of, grid, &mut query, r, origin, period, &mut answer);
         job.answers.push(answer);
     }
 }
@@ -596,12 +600,7 @@ fn think_one<F: Fn(i64) -> i64>(
         STATE_HOLD => None,
         STATE_LAUNCH => Some(Course::bow(attitude::nose(&basis), own_v)),
         STATE_WITHDRAW if e.status.exit == EXIT_FOUND => {
-            let goal = Vector3::new(
-                (e.status.exit_at[0] - origin[0]) as f32,
-                (e.status.exit_at[1] - origin[1]) as f32,
-                (e.status.exit_at[2] - origin[2]) as f32,
-            );
-            let way = sub(goal, position);
+            let way = sub(place_of(e.status.exit_at, origin), position);
             let d = f64::from(length(way));
             let dir = if d > 1.0 { div_s(way, d as f32) } else { attitude::nose(&basis) };
             let speed = clampf(d / t.arrive_s, 0.0, t.approach_mps);
@@ -642,16 +641,18 @@ fn think_one<F: Fn(i64) -> i64>(
     answer
 }
 
-// The answer's detour round the rocks: the course the helm will fly after the join (the think's own when its brain steers,
-// else the one it holds) bent by `rocks::detour`. A hulk steers nothing.
+// The answer's detour: the course the helm will fly after the join (the think's own when its brain steers, else the one it
+// holds) bent round the stations ahead (`stations`), and that round the rocks (`rocks`). A hulk steers nothing.
 #[allow(clippy::too_many_arguments)]
-fn steer_round_rocks(
+fn steer_clear<F: Fn(i64) -> i64>(
     job: &CapitalJob,
     k: usize,
     rows: &Rows,
+    row_of: &F,
     grid: &Grid,
     query: &mut Query,
     r: usize,
+    origin: [f64; 3],
     period: i64,
     answer: &mut Answer,
 ) {
@@ -659,15 +660,59 @@ fn steer_round_rocks(
     if rows.flags[r] & (FLAG_DISABLED | FLAG_HULK) != 0 || rows.hull_fraction[r] == 0.0 {
         return;
     }
+    let own = e.status.mode == MODE_AUTO;
     let (heading, velocity) = match answer.helm {
-        Some(c) if e.status.mode == MODE_AUTO => (c.heading, c.velocity),
+        Some(c) if own => (c.heading, c.velocity),
         _ => (e.helm.heading, e.helm.velocity),
     };
     let wish = sub(velocity, job.rest);
     let previous = e.helm.detour.map(|(_, v)| sub(v, job.rest));
-    answer.detour = rocks::detour(&e.spec.helm, rows, grid, query, r, heading, wish, previous, hash_int(e.ordinal))
+    let tie = hash_int(e.ordinal);
+    // A move for a clear shot looks at its own way, and while its guns are held it is that move's to say where it goes.
+    let past = if e.status.mode == MODE_HELD && e.status.close_in || answer.memory.clear.left_m > 0.0 {
+        None
+    } else {
+        let waits = answer.memory.clear.held > 0 || answer.memory.clear.looked > 0;
+        let to_go = if own { goes_m(job, e, rows, row_of, r, origin, &answer.memory, wish) } else { f64::INFINITY };
+        stations::detour(&e.spec.helm, rows, row_of, r, &stations::Course { heading, wish, to_go, waits, previous }, tie)
+    };
+    let (heading, wish) = past.unwrap_or((heading, wish));
+    answer.detour = rocks::detour(&e.spec.helm, rows, grid, query, r, heading, wish, previous, tie)
+        .or(past)
         .map(|(heading, v)| Course::bow(heading, add(v, job.rest)));
     answer.detour_until = e.age + 2 * period;
+}
+
+// How far a brain that steers itself goes along `wish` before it stops, m: to where it fights its target from, or to its exit;
+// infinite when it flies on.
+#[allow(clippy::too_many_arguments)]
+fn goes_m<F: Fn(i64) -> i64>(
+    job: &CapitalJob,
+    e: &Entry,
+    rows: &Rows,
+    row_of: &F,
+    r: usize,
+    origin: [f64; 3],
+    memory: &Memory,
+    wish: Vector3,
+) -> f64 {
+    let at = rows.positions[r];
+    let (goal, stand_m) = match memory.state {
+        STATE_APPROACH | STATE_ENGAGE => match usize::try_from(row_of(memory.target)).ok().filter(|&j| j < rows.positions.len()) {
+            Some(j) => (rows.positions[j], job.tuning.stand_range_m(&e.spec)),
+            None => return f64::INFINITY,
+        },
+        STATE_WITHDRAW if e.status.exit == EXIT_FOUND => (place_of(e.status.exit_at, origin), 0.0),
+        _ => return f64::INFINITY,
+    };
+    let way = sub(goal, at);
+    let along = f64::from(dot(normalized(way), normalized(wish)));
+    if along < 0.9 { f64::INFINITY } else { maxf(f64::from(length(way)) - stand_m, 0.0) }
+}
+
+// A place in universe coordinates in the World's frame.
+fn place_of(at: [f64; 3], origin: [f64; 3]) -> Vector3 {
+    Vector3::new((at[0] - origin[0]) as f32, (at[1] - origin[1]) as f32, (at[2] - origin[2]) as f32)
 }
 
 // Whether a carrier's threat count changed between two thinks' memories.

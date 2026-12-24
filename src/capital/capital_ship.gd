@@ -109,7 +109,7 @@ var _half: Vector3 = Vector3.ZERO
 var _hull_shapes: int = 0
 var _world_signals: WorldFrame = null
 var _lights: CapitalHulkLights = null  # its own glow, dimming, while disabled
-var _orders: Array = []  # [heading, velocity] given before its helm joined the core
+var _orders: Array = []  # [heading, velocity, close_in] given before its helm joined the core
 var _door_holders: Dictionary = {}  # bay -> who holds its door open (a set of names)
 var _tier_type: int = -1  # its thrusters as the tier flies them, for `_tier_type_core` and `_tier_type_spec`
 var _tier_type_core: Object = null
@@ -250,14 +250,14 @@ func set_faction(p_faction: StringName) -> void:
 
 
 ## Orders for the helm: the bow toward `heading` (World; zero holds the bow where it is) and `velocity` to hold (World
-## frame). Its brain holds (it still names its weapons' target) until `release_helm`. A disabled hull takes no orders.
-func set_course(heading: Vector3, velocity: Vector3) -> void:
+## frame), past any station in its way unless `close_in`. Its brain holds until `release_helm`. A disabled hull takes no orders.
+func set_course(heading: Vector3, velocity: Vector3, close_in: bool = false) -> void:
 	if is_hulk():
 		return
 	cruise_velocity = velocity
-	_orders = [heading, velocity]
+	_orders = [heading, velocity, close_in]
 	if surfaces.core != null and is_instance_valid(surfaces.core):
-		surfaces.core.capital_set_course(get_instance_id(), heading, velocity)
+		surfaces.core.capital_set_course(get_instance_id(), heading, velocity, close_in)
 
 
 func course_heading() -> Vector3:
@@ -275,7 +275,7 @@ func release_helm() -> void:
 		surfaces.core.capital_release(get_instance_id())
 
 
-## Its helm as the core holds it: `{heading, velocity, flipping, detour}` (detour: it flies round rocks; empty before it
+## Its helm as the core holds it: `{heading, velocity, flipping, detour}` (detour: it flies round something; empty before it
 ## joined).
 func helm_state() -> Dictionary:
 	var raw: Array = surfaces.core.capital_helm_state(get_instance_id()) if surfaces.core != null and is_instance_valid(surfaces.core) else []
@@ -490,7 +490,7 @@ func _join_brain() -> void:
 		return
 	surfaces.core.capital_set_helm_velocity(get_instance_id(), cruise_velocity)
 	if not _orders.is_empty():
-		surfaces.core.capital_set_course(get_instance_id(), _orders[0], _orders[1])
+		surfaces.core.capital_set_course(get_instance_id(), _orders[0], _orders[1], _orders[2])
 
 
 # The sections' hit volumes to the native core, as the body's surface and each rotor's (named by this hull).

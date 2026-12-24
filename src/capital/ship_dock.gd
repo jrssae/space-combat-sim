@@ -277,7 +277,7 @@ func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = 
 func hold_station() -> void:
 	var world: WorldFrame = WorldFrame.of(ship)
 	if world != null:
-		ship.set_course(Vector3.ZERO, world.rest_velocity())
+		ship.set_course(Vector3.ZERO, world.rest_velocity(), true)
 
 
 # --- visits --------------------------------------------------------------------------------------------------------------

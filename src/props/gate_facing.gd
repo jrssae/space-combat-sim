@@ -24,6 +24,13 @@ const OPEN_SLACK_S: float = 2.0
 ## run-in holds at `GateAutopilot.WAIT_SHORT_M`), m and m/s.
 const HELD_SHORT_M: float = GateAutopilot.WAIT_SHORT_M + 50.0
 const HELD_MPS: float = 5.0
+## A helm leaves to its side thrusters what they make good in this long, and never turns for less than this, s and m/s.
+const SIDE_S: float = 30.0
+const SIDE_MIN_MPS: float = 2.0
+## The share of the room between a hull and the rim that a run-in uses.
+const CLEAR_SHARE: float = 0.7
+## A helm coming to a turn flies no slower than this, m/s.
+const CREEP_MPS: float = 10.0
 
 
 ## Whether `body` goes through tail first (its hull listed under `jump_facing.reverse`).
@@ -123,15 +130,56 @@ static func lined_up_to_open(entry: Dictionary, ship: Node3D, local: Vector3, ax
 
 
 ## The course a ship on its own helm (a capital: `CapitalShip.set_course`, a stand-in's heading and cruise velocity) flies on
-## its run-in through `centre` along `axis` (World, unit): its jump axis on the gate's, at `speed` but no faster than lets it
-## finish turning before the plane, and pulled onto the axis. [heading, velocity against the gate's rest].
-static func helm_course(body: Node3D, centre: Vector3, axis: Vector3, speed: float) -> Array[Vector3]:
-	var rel: Vector3 = body.global_position - centre
-	var lateral: Vector3 = rel - axis * rel.dot(axis)
+## its run-in through `gate`, moving at `moving` against the gate's rest (World): its jump axis on the gate's, pulled onto the
+## axis, at `speed` but no faster than lets it finish turning and come clear of the rim before the plane. A drift that would
+## take it to the rim it burns off first (`helm_heading`), when it has the time to turn there and back; a slow turner slides.
+## [heading, velocity against the gate's rest].
+static func helm_course(body: Node3D, gate: Jumpgate, speed: float, moving: Vector3) -> Array[Vector3]:
+	var axis: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
+	var heading: Vector3 = nose_for(axis, reverse(body))
+	var rel: Vector3 = body.global_position - gate.global_position
+	var to_plane_m: float = -rel.dot(axis)
+	var lateral: Vector3 = rel + axis * to_plane_m
 	var capability: ShipCapability = GateDepartureOrder.capability_of(body)
-	if capability != null:
-		speed = minf(speed, run_in_cap_mps(-rel.dot(axis), jump_axis(body).angle_to(axis), capability))
-	return [nose_for(axis, reverse(body)), axis * speed + lateral_pull(lateral, capability)]
+	if capability == null:
+		return [heading, axis * speed + lateral_pull(lateral, null)]
+	var room_m: float = clear_m(body, gate.fit)
+	speed = minf(speed, run_in_cap_mps(to_plane_m, jump_axis(body).angle_to(axis), capability))
+	speed = minf(speed, onto_lane_cap_mps(to_plane_m, lateral.length() - room_m + ON_LANE_M, capability))
+	var wanted: Vector3 = axis * speed + lateral_pull(lateral, capability)
+	var crosses_s: float = maxf(to_plane_m, 0.0) / maxf(maxf(speed, moving.dot(axis)), 1.0)
+	var there_and_back_s: float = 2.0 * turn_s(PI / 2.0, capability)
+	if there_and_back_s < crosses_s and (lateral + moving.slide(axis) * crosses_s).length() > room_m:
+		heading = helm_heading(heading, wanted, moving, capability)
+	return [heading, wanted]
+
+
+## How far off the axis the middle of `body` still passes `mouth` using `share` of the room between its hull and the rim, m.
+static func clear_m(body: Node3D, mouth: VortexFit, share: float = CLEAR_SHARE) -> float:
+	var capital := body as CapitalBody
+	var half: Vector3 = capital.half_extents() if capital != null else Vector3.ZERO
+	var semi: Vector2 = mouth.semi_axes()
+	return maxf(share * (minf(semi.x, semi.y) - Vector2(half.x, half.y).length()), 0.0)
+
+
+## Where a ship on its own helm points its bow to come from `moving` to `wanted` (World): along `heading`, or onto the burn while
+## the change across it is more than its side thrusters make in `SIDE_S`. Without that its mains only add speed along the
+## heading and it swings wide round the gate.
+static func helm_heading(heading: Vector3, wanted: Vector3, moving: Vector3, capability: ShipCapability) -> Vector3:
+	var change: Vector3 = wanted - moving
+	var across_mps: float = change.slide(heading).length()
+	if capability == null or across_mps <= maxf(minf(capability.a_rcs.x, capability.a_rcs.y) * SIDE_S, SIDE_MIN_MPS):
+		return heading
+	return change.normalized()
+
+
+## The fastest a ship on its own helm, at `now_mps`, flies to a turn `ahead_m` on: slow enough to come about and stop there on
+## its mains, but never slower than `CREEP_MPS`.
+static func turn_in_mps(ahead_m: float, now_mps: float, capability: ShipCapability) -> float:
+	if capability == null:
+		return INF
+	var room_m: float = ahead_m - now_mps * turn_s(PI, capability)
+	return maxf(GateLineUp.stop_speed_mps(room_m, capability) * StoppingDistance.PLAN_MARGIN, CREEP_MPS)
 
 
 ## The sideways velocity that pulls a ship `lateral` (World) off the axis back onto it: proportional, and never faster than its

@@ -260,7 +260,7 @@ func _place(visit: LinerVisit, at: Transform3D, velocity: Vector3) -> void:
 		# every visit would leave two more ships there. A launch takes a free one, or builds it then.
 		liner.hangar.empty()
 	world.spawn(liner, world.to_universe(at.origin), at.basis)
-	liner.set_course(-at.basis.z, world.rest_velocity() + velocity)
+	liner.set_course(-at.basis.z, world.rest_velocity() + velocity, true)
 	visit.ship = liner
 	visit.phase = LinerVisit.INBOUND
 	liners_come += 1
@@ -342,7 +342,7 @@ func _fly_to(visit: LinerVisit, target: Vector3, stop: bool, cap_mps: float = IN
 		speed = minf(cruise_mps, sqrt(2.0 * brake_mps2 * maxf(dist - 0.3 * arrive_m, 0.0)))
 	var wanted: Vector3 = along * speed
 	liner.set_course(_bow(along, wanted - (liner.linear_velocity - rest)) if dist > TURN_IN_M or not stop else _face(visit),
-			rest + wanted)
+			rest + wanted, true)
 	return dist
 
 
@@ -394,11 +394,11 @@ func _fly_out(visit: LinerVisit) -> void:
 	var held: bool = gate.traffic.instruction_of(visit.ship) == TrafficControl.HOLD
 	if visit.out_leg == 1 and local.z < 0.0 and Vector2(local.x, local.y).length() < gate.radius_m:
 		# On the axis: its bow on the gate's axis through the plane (Q14), sliding onto the axis.
-		var course: Array[Vector3] = GateFacing.helm_course(visit.ship, gate.global_position,
-				(gate.global_basis * gate.departure_forward).normalized(), 0.0 if held else cruise_mps)
-		visit.ship.set_course(course[0], traffic.services.world.rest_velocity() + course[1])
+		var course: Array[Vector3] = GateFacing.helm_course(visit.ship, gate, 0.0 if held else cruise_mps,
+				visit.ship.linear_velocity - traffic.services.world.rest_velocity())
+		visit.ship.set_course(course[0], traffic.services.world.rest_velocity() + course[1], true)
 	elif held and visit.out_leg == 1:
-		visit.ship.set_course(Vector3.ZERO, traffic.services.world.rest_velocity())
+		visit.ship.set_course(Vector3.ZERO, traffic.services.world.rest_velocity(), true)
 	else:
 		var across: float = Vector2(aim.x - local.x, aim.y - local.y).length() / maxf(aim.distance_to(local), 1.0)
 		_fly_to(visit, gate.global_transform * aim, false, AXIS_DRIFT_MPS / across if visit.out_leg == 0 and across > 0.0 else INF)

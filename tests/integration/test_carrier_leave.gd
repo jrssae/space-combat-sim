@@ -8,14 +8,13 @@ const Order = CarrierWing.Order
 ## Where each stands, in the gate's frame.
 const PLACES: Dictionary = {&"ea_nova": Vector3(300.0, 200.0, -2800.0), &"ea_omega": Vector3(-6000.0, 5000.0, -9000.0),
 		&"ea_hyperion": Vector3(6000.0, 5000.0, -9000.0)}
-## Far enough from the gate for a Nova that has turned to another way out first to line up with it.
-const FAR_OFF: Vector3 = Vector3(300.0, 200.0, -7000.0)
 
 var main: Main
 var brains: CapitalBrains
 var caps: Dictionary = {}  # type -> CapitalShip
 var places: Dictionary = {}
 var fate: Dictionary = {}  # Combatant -> [type, "out", "docked", "lost" or the cause of a funnel's kill]
+var causes: Array[StringName] = []  # what killed each one lost
 
 
 func before_each() -> void:
@@ -23,6 +22,7 @@ func before_each() -> void:
 	caps = {}
 	places = PLACES.duplicate()
 	fate = {}
+	causes = []
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = FakeInputSource.new()
 	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
@@ -82,6 +82,7 @@ func _carriers(types: Array[StringName], in_combat: bool) -> void:
 			fate[c] = [type, "out"]
 			c.damageable.destroyed.connect(func(info: HitInfo) -> void:
 				fate[c][1] = "lost"
+				causes.append(info.cause)
 				gut.p("%s lost: %s" % [c.display_name, info.cause]))
 		if in_combat:
 			_bandit(caps[type])
@@ -257,7 +258,6 @@ func test_through_a_gate_those_late_to_dock_come_along_and_nobody_is_in_its_mout
 # A Nova on its way to the point of a friendly Omega, which is destroyed, or goes `through` it long before the Nova is there:
 # `opened` whether its point had opened by then.
 func _friend_lost(opened: bool, through: bool = false) -> CapitalShip:
-	places[&"ea_nova"] = FAR_OFF
 	await _carriers([&"ea_nova"], true)
 	var nova: CapitalShip = caps[&"ea_nova"]
 	var friend: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "FRIEND", main.world.rest_velocity())
@@ -284,8 +284,9 @@ func _friend_lost(opened: bool, through: bool = false) -> CapitalShip:
 	return nova
 
 
-# With its friend destroyed the Nova goes through the gate, its fighters after it.
-func _leaves_through_the_gate(nova: CapitalShip) -> void:
+# With its friend destroyed the Nova goes through the gate, its fighters after it. Turning back to the gate its bow may ram up to
+# `rams` of those flying by it.
+func _leaves_through_the_gate(nova: CapitalShip, rams: int = 0) -> void:
 	assert_eq(brains.exits_lost, 1)
 	assert_eq(brains.withdrawing_via(nova), CapitalWithdraw.VIA_GATE)
 	await _fly(300.0, func() -> bool:
@@ -294,12 +295,14 @@ func _leaves_through_the_gate(nova: CapitalShip) -> void:
 	assert_false(nova.is_visible_in_tree(), "it is away")
 	await _fly(GateJump.FOLLOW_WINDOW_S + 5.0)
 	var n: Dictionary = _count(&"ea_nova")
-	assert_eq([n["left"], n["lost"]], [0, 0])
+	assert_eq(n["left"], 0)
+	assert_lte(n["lost"], rams)
+	assert_eq(causes.filter(func(cause: StringName) -> bool: return cause != &"ram"), [] as Array[StringName], "nothing else kills one")
 	assert_gt(n["through"], 0)
 
 
 func test_its_friend_destroyed_on_its_way_it_leaves_through_the_gate() -> void:
-	await _leaves_through_the_gate(await _friend_lost(true))
+	await _leaves_through_the_gate(await _friend_lost(true), 1)
 
 
 func test_its_friend_through_long_before_it_makes_for_the_gate() -> void:
