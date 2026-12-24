@@ -25,6 +25,7 @@ mod names;
 mod views;
 mod hits;
 mod events;
+mod fights;
 mod stealth;
 
 // `BodyKind` (src/ai/body_kind.gd) in value order, then the projectile kinds the core adds (`SimCore.KIND_*`).

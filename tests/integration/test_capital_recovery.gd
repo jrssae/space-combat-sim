@@ -1,7 +1,7 @@
 extends TestSteps
 ## `CapitalRecovery` in the real main scene (D12.11, Q297), on test hulls: a near and a far ship heal alike and the core's hull
-## fraction follows, a ship that comes back into play keeps what it had healed, a hull that heals back over the limit keeps
-## withdrawing, a Shadow ship that loses a section drifts and holds its fire for 8 s, near, far and under the player, and a
+## fraction follows, a ship that comes back into play keeps the lowest it has been, a fighter heals its one hull, a hull that heals back over
+## the limit keeps withdrawing until it is above half while an ally fights, a ship that is gone comes back then or after a repair, a Shadow ship that loses a section drifts and holds its fire for 8 s, near, far and under the player, and a
 ## mission's `hold` outlives the shock.
 
 const SPEED_UP: float = 8.0
@@ -143,7 +143,7 @@ func test_a_near_and_a_far_ship_heal_alike_and_the_core_follows() -> void:
 	assert_eq(near.damage.healed, healed)
 	near.enter_play()
 	_recovery().join(near, QUICK)
-	assert_eq(float(_recovery().state(near)["healed"]), healed, "what it had healed still counts")
+	assert_eq(float(_recovery().state(near)["healed"]), healed)
 	# Its shield up, it does not heal; repaired, it starts afresh.
 	_recovery().pause(far, true)
 	healed = far.damage.healed
@@ -160,6 +160,33 @@ func test_a_near_and_a_far_ship_heal_alike_and_the_core_follows() -> void:
 	_recovery().pause(plain, false)
 	_recovery().heal(5.0)
 	assert_gt(plain.damageable.hull.hp, hurt)
+	assert_push_error_count(0)
+
+
+# No fighter in the game heals yet: a Starfury given the rule, near and in the tier, and one without it.
+func test_a_fighter_heals_its_one_hull_near_and_far() -> void:
+	await _start()
+	var nose: Vector3 = -main.ship.global_basis.z
+	var craft: Array[Combatant] = []
+	main.ships.prepare(ShipPool.ALLY_TYPE, 3)
+	for ahead_m: float in [1500.0, FAR_M, 1800.0]:
+		craft.append(main.ships.acquire("Craft %d" % ahead_m, main.world.to_universe(main.ship.global_position + nose * ahead_m),
+				main.ship.global_basis, main.world.rest_velocity(), null, ShipPool.ALLY_TYPE))
+	for c: Combatant in craft.slice(0, 2):
+		CapitalRecovery.attach(main.world).join_craft(c.damageable, &"", QUICK)
+	assert_eq(_recovery().healer_count(), 0, "no capital")
+	await _fly(5.0, func() -> bool: return bool(_core().tier_has(craft[1].ship.get_instance_id())))
+	assert_true(bool(_core().tier_has(craft[1].ship.get_instance_id())))
+	var full: float = craft[0].damageable.hull.max_hp
+	for c: Combatant in craft:
+		c.damageable.apply_hit(HitInfo.new(c.ship.get_instance_id(), 0, &"", 0.6 * full, c.ship.global_position))
+	assert_almost_eq(craft[0].damageable.hull.healable(), 0.2 * full, 1e-6)
+	await _fly(20.0)
+	for c: Combatant in craft.slice(0, 2):
+		var healed: float = c.damageable.hull.fraction()
+		assert_between(healed, 0.4 + 0.002 * 16.0, 0.4 + 0.002 * 19.0, c.display_name)
+		assert_almost_eq(float(_core().row_hull_fraction(_core().row_of_id(c.ship.get_instance_id()))), healed, 0.0011, "the core follows, a step behind at most")
+	assert_almost_eq(craft[2].damageable.hull.fraction(), 0.4, 1e-9, "one with no rule")
 	assert_push_error_count(0)
 
 

@@ -2,6 +2,8 @@
 use godot::builtin::Vector3;
 
 use crate::damage_store::capital::{self as cap, Capital, Part, Rules, Section};
+use crate::damage_store::healing::HealOut;
+use crate::damage_store::landing::ON_HULL;
 use crate::damage_store::{DamageStore, Hull, Log, LOG_WIDTH};
 
 const RULES: Rules = Rules {
@@ -12,10 +14,10 @@ const RULES: Rules = Rules {
     hulk_below: 0.1,
 };
 const HULL: f64 = 10_000.0;
-/// 0.1 % of `HULL` a second, a section quiet for 10 s, 20 % of it in all.
+/// 0.1 % of `HULL` a second, a section quiet for 10 s, to 30 % of it above its lowest.
 const RATE: f64 = 0.001;
 const QUIET_S: f64 = 10.0;
-const LIMIT: f64 = 0.2;
+const LIMIT: f64 = 0.3;
 const STEP: f64 = 0.5;
 
 const BOW: i64 = 0;
@@ -130,22 +132,64 @@ fn only_a_quiet_section_heals_while_another_is_under_fire() {
 }
 
 #[test]
-fn it_heals_a_fifth_of_its_hull_and_no_more_until_it_is_repaired() {
+fn it_heals_to_three_tenths_above_its_lowest_ever() {
     let mut c = ship();
-    hurt(&mut c, BOW, 3500.0);
-    run(&mut c, 1000.0);
-    near(c.sections[0].hp, 2500.0);
-    near(c.hull_hp, HULL - 1500.0);
-    hurt(&mut c, STERN, 500.0);
-    assert_eq!(run(&mut c, 1000.0), 0.0, "quiet for long: the limit stands");
+    for s in &mut c.sections {
+        (s.max_hp, s.hp) = (20_000.0, 20_000.0); // sections that never close or are lost here: the limit alone
+    }
+    let to = |c: &mut Capital, share: f64| hurt(c, BOW, c.hull_hp - share * HULL);
+    for (down, back) in [(0.4, 0.7), (0.5, 0.7), (0.69, 0.7), (0.2, 0.5), (0.45, 0.5)] {
+        to(&mut c, down);
+        near(c.hull_hp, down * HULL);
+        near(c.healable(), (back - down) * HULL);
+        run(&mut c, 1000.0);
+        near(c.hull_hp, back * HULL);
+        assert_eq!((c.healable() < 1e-6, run(&mut c, 1000.0) < 1e-6), (true, true), "time changes nothing");
+    }
     c.set_healing(-1, 0.0, QUIET_S, LIMIT, 0.0);
     c.set_healing(-1, RATE, QUIET_S, LIMIT, 0.0);
-    assert_eq!(run(&mut c, 1000.0), 0.0, "out of play and back is no fresh start");
+    assert!(run(&mut c, 1000.0) < 1e-6, "nor does leaving play and coming back");
     c.restore();
-    assert_eq!(c.heal.as_ref().map(|h| h.healed), Some(0.0));
-    hurt(&mut c, BOW, 500.0);
+    assert_eq!((c.hull_low, c.heal.as_ref().map(|h| h.healed)), (HULL, Some(0.0)), "only a repair does");
+    to(&mut c, 0.75);
     assert_eq!(run(&mut c, 10.0), 0.0, "its quiet time started again too");
-    assert!(run(&mut c, 1.0) > 0.0);
+    run(&mut c, 1000.0);
+    near(c.hull_hp, HULL);
+}
+
+#[test]
+fn the_lowest_counts_from_before_it_healed_at_all() {
+    let mut c = ship();
+    c.heal = None;
+    hurt(&mut c, BOW, 3500.0);
+    hurt(&mut c, STERN, 2500.0);
+    c.set_healing(-1, RATE, QUIET_S, LIMIT, 0.0);
+    run(&mut c, 1000.0);
+    near(c.hull_hp, 0.7 * HULL);
+}
+
+#[test]
+fn what_it_can_heal_is_what_comes_back() {
+    // The points lost of each section, and the hull's own (through a part): the bridge and the reactor count by half.
+    for (lost, more) in [
+        ([0.0, 0.0, 600.0, 0.0], 0.0),
+        ([3500.0, 0.0, 600.0, 700.0], 0.0),
+        ([3500.0, 1000.0, 800.0, 0.0], 0.0),
+        ([100.0, 0.0, 600.0, 0.0], 3000.0),
+        ([0.0, 4000.0, 0.0, 300.0], 0.0),
+    ] {
+        let mut c = ship();
+        for (i, &d) in lost.iter().enumerate() {
+            hurt(&mut c, i as i64, d);
+        }
+        c.set(cap::HULL_HP, 0, 0, c.hull_hp - more);
+        let (before, promised) = (c.hull_hp, c.healable());
+        assert!(promised > 0.0);
+        run(&mut c, 2000.0);
+        near(c.hull_hp - before, promised);
+        near(c.healable(), 0.0);
+        assert!(c.hull_hp <= c.hull_low + LIMIT * HULL + 1e-6);
+    }
 }
 
 #[test]
@@ -233,7 +277,7 @@ fn the_store_raises_both_totals_alike_and_leaves_a_wreck_alone() {
         assert_eq!(store.hulls.get(hull).unwrap().hp, store.capitals.get(id as i64).unwrap().hull_hp);
     }
     assert_eq!(steps, 207, "1 033 points at 5 a step, then nothing");
-    assert_eq!(store.heal_step(STEP), crate::damage_store::healing::HealOut::default());
+    assert_eq!(store.heal_step(STEP), HealOut::default());
     store.capitals.get_mut(id as i64).unwrap().hit_part(cap::PART_SECTION, BOW, 100.0, &mut Log::default());
     store.hulls.get_mut(hull).unwrap().apply(HULL);
     for _ in 0..60 {
@@ -311,4 +355,66 @@ fn a_pause_told_before_it_starts_to_heal_holds() {
     assert_eq!(run(&mut c, 60.0), 0.0);
     c.pause_healing(false);
     assert!(run(&mut c, STEP) > 0.0);
+}
+
+fn fighter(store: &mut DamageStore, first_s: f64) -> i64 {
+    let id = store.hulls.add(Hull::new(400.0)) as i64;
+    store.set_hull_healing(id, RATE, QUIET_S, LIMIT, first_s);
+    id
+}
+
+fn hull(store: &mut DamageStore, id: i64) -> &mut Hull {
+    store.hulls.get_mut(id).unwrap()
+}
+
+#[test]
+fn a_fighter_heals_its_one_hull_by_the_same_rule() {
+    let mut store = DamageStore::default();
+    let plain = store.hulls.add(Hull::new(400.0)) as i64;
+    let id = fighter(&mut store, 0.0);
+    hull(&mut store, plain).apply(240.0);
+    hull(&mut store, id).apply(240.0);
+    near(hull(&mut store, id).healable(), 120.0);
+    for _ in 0..20 {
+        assert_eq!(store.heal_step(STEP), HealOut::default(), "ten seconds of quiet first");
+    }
+    let out = store.heal_step(STEP);
+    assert_eq!((out.hulls, out.healed, out.events), (vec![id], vec![], vec![]));
+    assert_eq!(out.writes, vec![f64::from(ON_HULL), id as f64, 0.0, 160.2, 0.0, 0.0]);
+    for (hit, back) in [(0.0, 280.0), (80.0, 280.0), (200.0, 200.0)] {
+        hull(&mut store, id).apply(hit);
+        for _ in 0..2000 {
+            store.heal_step(STEP);
+        }
+        near(hull(&mut store, id).hp, back);
+    }
+    assert_eq!(hull(&mut store, plain).hp, 160.0, "no other hull does");
+    hull(&mut store, id).restore();
+    assert_eq!((hull(&mut store, id).hp, hull(&mut store, id).healable()), (400.0, 0.0));
+    hull(&mut store, id).apply(60.0);
+    near(hull(&mut store, id).healable(), 60.0);
+    hull(&mut store, id).apply(1000.0);
+    for _ in 0..60 {
+        assert!(store.heal_step(STEP).hulls.is_empty(), "a dead one stays dead");
+    }
+}
+
+#[test]
+fn a_fighter_hit_between_two_steps_waits_its_full_time_and_a_freed_one_is_forgotten() {
+    let mut store = DamageStore::default();
+    let id = fighter(&mut store, STEP);
+    hull(&mut store, id).apply(100.0);
+    for late in [0, 13, 29] {
+        for _ in 0..700 + late {
+            store.heal_tick(1.0 / 60.0, STEP);
+        }
+        hull(&mut store, id).apply(10.0);
+        let first = 1 + (0..700).position(|_| !store.heal_tick(1.0 / 60.0, STEP).hulls.is_empty()).unwrap();
+        assert!((601..=630).contains(&first), "it heals {first} ticks later");
+    }
+    store.hulls.remove(id);
+    store.heal_tick(1.0 / 60.0, STEP);
+    assert!(store.healing_hulls.is_empty());
+    let next = store.hulls.add(Hull::new(400.0)) as i64;
+    assert_eq!((next, hull(&mut store, next).heal.is_none()), (id, true), "its slot's next hull does not heal");
 }

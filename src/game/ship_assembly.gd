@@ -117,6 +117,8 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 	combatant.thrusters.setup(ship.get_layout(), ship.get_flight_output)
 	combatant.damageable.setup(ship.get_hardpoints().collision, ship.spec.hull_max, combatant.faction,
 			combatant.is_player, console_owner, ship.spec.damage_layout)
+	if ship.world != null and not CapitalData.healing_rule(ship.spec.asset_id).is_empty():  # a fighter that heals
+		CapitalRecovery.attach(ship.world).join_craft(combatant.damageable, ship.spec.asset_id)
 	combatant.damageable.ram_safe_dv_mps = ship.spec.ram_safe_dv_mps
 	combatant.damageable.ram_lethal_dv_mps = ship.spec.ram_lethal_dv_mps
 	combatant.cargo_pods = CargoPods.build_for(ship)  # M5-T16: before the turrets, so the hull is whole when they bind

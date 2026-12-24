@@ -27,6 +27,8 @@ pub struct Hull {
     pub hp: f64,
     pub destroyed: bool,
     pub destroyed_now: bool,
+    /// How it heals by itself, a fighter's; none for every hull that does not, a capital's among them (its sections do).
+    pub heal: Option<Box<healing::HullHealing>>,
 }
 
 /// A capacity below this (zero, negative or NaN) is raised to it, so a fraction never divides by zero.
@@ -40,6 +42,7 @@ impl Hull {
             hp: max_hp,
             destroyed: false,
             destroyed_now: false,
+            heal: None,
         }
     }
 
@@ -56,6 +59,9 @@ impl Hull {
             self.destroyed = true;
             self.destroyed_now = true;
         }
+        if let Some(h) = &mut self.heal {
+            h.disturb(self.hp);
+        }
         applied
     }
 
@@ -63,6 +69,9 @@ impl Hull {
         self.hp = self.max_hp;
         self.destroyed = false;
         self.destroyed_now = false;
+        if let Some(h) = &mut self.heal {
+            h.restore(self.hp);
+        }
     }
 }
 
@@ -154,6 +163,8 @@ pub struct DamageStore {
     pub sections: Slots<StationSections>,
     pub mounts: Slots<GridMounts>,
     pub stations: Slots<Station>,
+    /// The one-piece hulls that heal, in the order they joined (`healing`).
+    pub healing_hulls: Vec<i64>,
 }
 
 impl DamageStore {

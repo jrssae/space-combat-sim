@@ -27,12 +27,17 @@ func register() -> void:
 				"doc": "The focused capital's healing, hull points a second (0: it does not heal)"},
 		&"healed": {"get": func() -> float: return _healing("healed"), "type": TYPE_FLOAT, "doc": "Points it has healed so far"},
 		&"limit": {"get": func() -> float: return _healing("limit"), "type": TYPE_FLOAT,
-				"doc": "The most it heals until it is repaired, points"},
+				"doc": "The hull points it heals up to until it is repaired"},
 		&"healable": {"get": func() -> float: return _focused().damage.healable() if _focused() != null else 0.0, "type": TYPE_FLOAT,
 				"doc": "Hull points it can still heal"},
 		&"quiet": {"get": func() -> int: return int(_healing("quiet")), "type": TYPE_INT, "doc": "Its wounds that are healing now"},
 		&"shock_left_s": {"get": func() -> float: return recovery.shock_left_s(_focused()), "type": TYPE_FLOAT,
 				"doc": "Seconds it still is in shock (0: it is not)"},
+		&"away": {"get": func() -> int: return recovery.comeback.away().size(), "type": TYPE_INT, "doc": "Ships that withdrew and may come back"},
+		&"turned_back": {"get": func() -> int: return recovery.comeback.turned_back, "type": TYPE_INT,
+				"doc": "Ships that turned back on their way out"},
+		&"came_back": {"get": func() -> int: return recovery.comeback.came_back, "type": TYPE_INT,
+				"doc": "Ships that came back out of a jump point"},
 		&"step_us": {"get": func() -> int: return recovery.last_us, "type": TYPE_INT,
 				"doc": "Wall-clock cost of the last tick of healing, us (a readout)"},
 	}), recovery)
@@ -64,7 +69,7 @@ func _describe(ship: CapitalShip) -> String:
 	var s: Dictionary = recovery.state(ship)
 	var text: String = "%s: does not heal" % ship.targetable.display_name
 	if not s.is_empty():
-		text = "%s: heals %.1f points a second, %.0f of %.0f healed, %d wounds healing%s" % [ship.targetable.display_name,
+		text = "%s: heals %.1f points a second, %.0f healed so far, up to a hull of %.0f, %d wounds healing%s" % [ship.targetable.display_name,
 				float(s["rate"]) * ship.damage.hull_max, s["healed"], s["limit"], s["quiet"], " (paused)" if bool(s["paused"]) else ""]
 	var left: float = recovery.shock_left_s(ship)
 	return text + (", in shock for %.1f s" % left if left > 0.0 else "")

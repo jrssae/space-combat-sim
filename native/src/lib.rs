@@ -119,6 +119,8 @@ mod dock_rows;
 
 // The lock on stealthy ships, an engine-free kernel; the core's methods around it are in `sim_core/stealth.rs`.
 mod stealth;
+// Where a side still fights, an engine-free kernel.
+mod fights;
 
 // M10-T115: the lane run into a jump gate's mouth, an engine-free kernel the brains' job flies and its calls for GDScript.
 mod lane_run;

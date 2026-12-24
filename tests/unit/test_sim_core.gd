@@ -66,9 +66,8 @@ const TURRET_KERNEL_FILES: Array[String] = [TURRET_KERNEL_FILE, "res://native/sr
 		"res://native/src/turret_kernels/rig.rs", "res://native/src/turret_kernels/twins.rs"]
 const TURRET_KERNEL_USERS: Array[String] = ["res://native/src/turret_rows.rs", "res://native/src/brain_step.rs"]
 const TURRET_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basis, Vector3};",
-		"use godot::builtin::Vector3;", "use crate::rows::",
-		"use crate::v3::", "use crate::brain_maths::", "use crate::grid_kernels::", "use crate::kernels::contact::", "use super::",
-		"use self::"]
+		"use godot::builtin::Vector3;", "use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::grid_kernels::",
+		"use crate::kernels::contact::", "use super::", "use self::"]
 ## The station grid's kinds (M7-T07): the guns' pick, the latch and the interceptors, held to the kernels' rules.
 const GRID_KERNEL_FILE: String = "res://native/src/grid_kernels.rs"
 const GRID_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::intercept_kernels::",
@@ -163,11 +162,12 @@ const DAMAGE_KERNEL_FILES: Array[String] = ["res://native/src/damage_store.rs", 
 const DAMAGE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
 		"use std::collections::HashMap;", "use crate::v3::",
 		"use super::", "use capital::", "use station::"]
+## Where a side still fights, for a ship that may come back: it imports the row tables, the turrets' relations and the vector maths.
+const FIGHTS_FILE: String = "res://native/src/fights.rs"
 const MINE_KERNEL_FILES: Array[String] = ["res://native/src/mine_kernels.rs", "res://native/src/mine_layers.rs"]
 const MINE_KERNEL_USER: String = "res://native/src/mine_rows.rs"
 const MINE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::",
-		"use crate::mine_kernels::", "use crate::on_trigger::",
-		"use crate::rows::", "use crate::surface::", "use crate::v3::"]
+		"use crate::mine_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::surface::", "use crate::v3::"]
 ## The capital ships' helm and brain (M10-T16): the helm's command, the brain's states, targets and attitude, held to the
 ## kernels' rules; they import the row tables, the surfaces' and the brains' maths, the contact grid and the fighters'
 ## avoidance (for the rocks ahead), the guns' question whether a friend stands in a line, and each other only. The shell (`capital_brain_rows.rs`) is what GDScript reaches; the AI
@@ -273,6 +273,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(LAUNCHERS_FILE, KERNEL_FORBIDDEN, LAUNCHERS_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(ROUND_PACE_FILE, KERNEL_FORBIDDEN, ROUND_PACE_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(GUN_SPEC_FILE, KERNEL_FORBIDDEN, GUN_SPEC_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(FIGHTS_FILE, KERNEL_FORBIDDEN, LOCKED_AHEAD_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(FRIEND_LANE_FILE, KERNEL_FORBIDDEN, FRIEND_LANE_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(GUN_FRIENDS_FILE, KERNEL_FORBIDDEN, GUN_FRIENDS_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(ON_TRIGGER_FILE, KERNEL_FORBIDDEN, [] as Array[String]))

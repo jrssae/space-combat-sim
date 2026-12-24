@@ -251,6 +251,28 @@ func call_off(ship: CapitalShip) -> void:
 		leave.cancel()
 
 
+## `ship` no longer withdraws: whatever it had booked is called off, and it asks again if it still wants out. False, and nothing changed,
+## when it cannot turn back: its own point is open ahead of it, or it is in a funnel.
+func stay(ship: CapitalShip) -> bool:
+	var core: Object = _core()
+	var transits: VortexTransits = VortexTransits.of(get_parent())
+	var in_play: bool = ship.is_visible_in_tree()
+	if core == null or (in_play and _via.get(ship, &"") == CapitalWithdraw.VIA_OWN_POINT) or (transits != null and transits.is_passing(ship)):
+		return false
+	if _via.has(ship):
+		CarrierJumps.attach(get_parent()).cancel_departure(ship)
+		for node: Node in get_tree().get_nodes_in_group(Jumpgate.GROUP):
+			var gate := node as Jumpgate
+			if gate != null and gate.traffic != null and gate.traffic.ticket_of(ship) != null:
+				gate.traffic.cancel(ship)
+	_via.erase(ship)
+	_drive_due.erase(ship)
+	call_off(ship)
+	core.capital_repaired(ship.get_instance_id())
+	core.capital_set_exit(ship.get_instance_id(), 0, 0.0, 0.0, 0.0)
+	return true
+
+
 ## How `ship`'s fighters stand as it leaves, or null.
 func leave_of(ship: CapitalShip) -> CarrierLeave:
 	return _leaves.get(ship)

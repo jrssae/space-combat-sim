@@ -71,14 +71,14 @@ static func never_hulk(faction: StringName, type_id: StringName) -> bool:
 	return (factions is Array and (factions as Array).has(String(faction))) or (hulls is Array and (hulls as Array).has(String(type_id)))
 
 
-## How hull `type_id` heals (`healing`): `{rate, quiet_s, limit_share}`, the rate a share of its full hull a second; empty for a
-## hull that does not.
+## How hull `type_id` heals (`healing`): `{rate, quiet_s, limit_share}`, the rate a share of its full hull a second;
+## `limit_share` how far above its lowest it heals, a share too. Empty for a hull that does not.
 static func healing_rule(type_id: StringName) -> Dictionary:
 	var rule: Dictionary = table("healing")
 	var rate: Variant = (rule.get("hulls", {}) as Dictionary).get(String(type_id))
 	if not (rate is float or rate is int) or float(rate) <= 0.0:
 		return {}
-	return {"rate": float(rate), "quiet_s": float(rule.get("quiet_s", 10.0)), "limit_share": float(rule.get("limit_share", 0.2))}
+	return {"rate": float(rate), "quiet_s": float(rule.get("quiet_s", 10.0)), "limit_share": float(rule.get("limit_share", 0.3))}
 
 
 ## How long a ship of `faction` is in shock after it loses a section (`shock`), s; 0 for a side that shrugs it off.

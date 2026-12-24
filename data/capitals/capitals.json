@@ -69,16 +69,20 @@
   }
  },
  "healing": {
-  "_doc": "D12.11 (Q297): the hulls that heal (CapitalRecovery, damage_store/healing.rs). hulls: the share of its full hull each heals a second, shared among its sections not hit for quiet_s; the organic hulls (every Shadow and Vorlon ship with sections) 0.001, the semi-organic White Star and Victory half of it. limit_share: the most a ship heals, a share of its full hull, until it is repaired. A lost section, a mount, an engine or a bay never heals.",
+  "_doc": "D12.11 (Q297, Q307, Q313): the hulls that heal (CapitalRecovery, damage_store/healing.rs). hulls: the share of its full hull each heals a second, shared among its sections not hit for quiet_s (a fighter: its one hull); the organic hulls (every Shadow and Vorlon ship, their fighters too) 0.001, the semi-organic White Star and Victory and the Drakh ships half of it. limit_share: a ship heals to this share of its full hull above the lowest it has ever been, until it is repaired. A lost section, a mount, an engine or a bay never heals.",
   "quiet_s": 10.0,
-  "limit_share": 0.2,
+  "limit_share": 0.3,
   "hulls": {
    "shadow_battlecrab": 0.001,
    "shadow_scout": 0.001,
    "vorlon_destroyer": 0.001,
    "vorlon_heavy_cruiser": 0.001,
    "isa_whitestar": 0.0005,
-   "isa_victory": 0.0005
+   "isa_victory": 0.0005,
+   "drakh_carrier": 0.0005,
+   "shadow_fighter": 0.001,
+   "vorlon_fighter": 0.001,
+   "drakh_raider": 0.0005
   }
  },
  "shock": {

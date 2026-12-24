@@ -114,14 +114,15 @@ Settled in T03 (Q16, Q17, Q53).
 
 Settled with the maintainer in T04 (Q297, Q298). Every number is a starting point that balance testing (T90) may move.
 
-- **Healing.** Who: the Shadows' and the Vorlons' ships with sections (organic hulls), and at half their rate the White Star and the Victory
-  (semi-organic). Fighters, the Drakh and everyone else never heal.
+- **Healing.** Who: the Shadows' and the Vorlons' ships and fighters (organic hulls), and at half their rate the White Star, the Victory, the Drakh
+  carrier and the Drakh raider (Q307). Everyone else never heals.
   - A damaged section not hit for 10 s heals. The whole ship heals 0.1 % of its full hull a second (0.05 % for the semi-organic), shared among its quiet
-    wounds, and at most 20 % of its full hull in one battle. The hull never goes above full.
+    wounds, never to more than 30 % of the full hull above the lowest the hull has ever been (Q313), nor above full.
   - A destroyed section, beam mouth, engine, bay or turret stays destroyed. A Vorlon ship does not heal while its shield is up (Q235).
   - Shown by a pale part of the hull bar (what can still heal), a pulse on the section in the target's wireframe, and a dull gray patch on the hull that
     closes. Never violet veins (Q224) or a rippling skin (Q223), which mean other things.
-  - A computer-flown ship that has begun to withdraw keeps withdrawing, even when healing lifts it back over the limit.
+  - A computer-flown ship that has begun to withdraw keeps withdrawing, even when healing lifts it back over the limit. It comes back after a repair, or once
+    healed above half its hull while its allies still fight (Q308).
 - **Shock.** A Shadow ship that loses a section drifts and holds its fire for 8 s.
 - **Minbari stealth.** The Sharlin, the Nial and the Flyer cannot be locked from farther than this (the range the HUD shows):
 

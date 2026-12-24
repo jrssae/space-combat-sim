@@ -809,6 +809,10 @@ Read [22.24 The lock on stealthy ships (Q298)](architecture/capital-ships/stealt
 
 Read [22.25 Capital ships round stations and wrecks](architecture/capital-ships/stations.md) — section 22.25.
 
+### 22.26 Healing and coming back
+
+Read [22.26 Healing and coming back](architecture/capital-ships/healing.md) — section 22.26.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

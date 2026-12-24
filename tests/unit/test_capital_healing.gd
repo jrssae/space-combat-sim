@@ -1,5 +1,5 @@
 extends GutTest
-## Healing as GDScript sees it (D12.11, Q297): each step's writes and events reach the ship's copies, the ledger's total and the
+## Healing as GDScript sees it (D12.11, Q297, Q307, Q313): each step's writes and events reach the ship's copies, the ledger's total and the
 ## `HullHealth` stay one number, a whole section and a reactor back to full power say so, a hull with no rule hears nothing, and
 ## the data names the hulls that heal. Reports what a tick costs with 100 wounded ships. The rule itself is tested in Rust
 ## (`damage_store/tests/healing.rs`).
@@ -7,7 +7,7 @@ extends GutTest
 const HULL: float = 10000.0
 const RATE: float = 0.001
 const QUIET_S: float = 10.0
-const LIMIT: float = 0.2
+const LIMIT: float = 0.3
 const STEP_S: float = CapitalRecovery.STEP_S
 
 var _changes: Array = []
@@ -31,7 +31,6 @@ func _model() -> CapitalDamage:
 
 func _heals(m: CapitalDamage, hull: HullHealth, turn: int = 1) -> void:
 	DamageStore.store.capital_set_healing(m.ledger, hull.id, RATE, QUIET_S, LIMIT, STEP_S * turn / CapitalRecovery.TURNS)
-	m.heal_limit = LIMIT * HULL
 
 
 func _hurt(m: CapitalDamage, hull: HullHealth, section: String, damage: float) -> void:
@@ -86,9 +85,10 @@ func test_what_it_can_still_heal_stops_at_its_limit_and_at_what_is_lost() -> voi
 	var hull := HullHealth.new(HULL)
 	_heals(m, hull)
 	_hurt(m, hull, "bow", 3500.0)
-	assert_eq(m.healable(), 2000.0, "a fifth of its hull")
+	assert_eq(m.healable(), 3000.0, "three tenths of its hull")
 	_run(m, 60.0)
-	assert_almost_eq(m.healable(), 2000.0 - m.healed, 1e-6)
+	assert_gt(m.healed, 400.0)
+	assert_almost_eq(m.healable(), 3000.0 - m.healed, 1e-6)
 	assert_gt(m.sections["bow"].healing_until, SimClock.now(), "the section shows as healing")
 	_hurt(m, hull, "bow", 1000.0)
 	assert_eq(m.healable(), 0.0, "the bow is lost")
@@ -100,26 +100,45 @@ func test_what_it_can_still_heal_stops_at_its_limit_and_at_what_is_lost() -> voi
 	assert_eq(m.healed, 0.0, "a repair starts it afresh")
 
 
-# Every point of the limit in the bridge or the reactor gives the hull half a point.
-func test_what_it_can_still_heal_is_never_more_than_what_comes_back() -> void:
-	for case: Array in [[{"bridge": 600.0}, 1700.0, 150.0], [{"bridge": 600.0, "bow": 3000.0}, 1700.0, 150.0],
-			[{"bridge": 200.0, "bow": 3000.0}, 1700.0, 200.0], [{"bridge": 600.0, "reactor": 700.0, "bow": 900.0}, 0.0, 1350.0],
-			[{"bridge": 600.0, "bow": 100.0}, 0.0, 400.0]]:
-		var m: CapitalDamage = _model()
-		var hull := HullHealth.new(HULL)
-		_heals(m, hull)
-		if float(case[1]) > 0.0:  # so much of its limit is spent
-			_hurt(m, hull, "stern", case[1])
-			_run(m, 200.0)
-			assert_almost_eq(m.healed, float(case[1]), 1e-6)
-		for section: String in case[0]:
-			_hurt(m, hull, section, case[0][section])
-		var promised: float = m.healable()
-		assert_almost_eq(promised, float(case[2]), 1e-6, str(case))
-		var before: float = hull.hp
-		_run(m, 400.0)
-		assert_gte(hull.hp - before, promised - 1e-6, "%s: at least that comes back" % [case])
-		assert_almost_eq(m.healable(), 0.0, 1e-6)
+# The rule by the maintainer's own numbers: the sections as big as the hull, so the limit alone counts.
+func test_it_heals_to_three_tenths_above_the_lowest_it_has_ever_been() -> void:
+	var m: CapitalDamage = CapitalDamage.from_entries({"bow": {"kind": "structure", "hull_share": 3.0, "aabb_min": [-20.0, -20.0, 0.0],
+			"aabb_max": [20.0, 20.0, 400.0]}}, {}, HULL)
+	var hull := HullHealth.new(HULL)
+	_heals(m, hull)
+	for case: Array in [[0.4, 0.7], [0.5, 0.7], [0.2, 0.5]]:
+		_hurt(m, hull, "bow", m.hull_hp - float(case[0]) * HULL)
+		assert_almost_eq(m.healable(), (float(case[1]) - float(case[0])) * HULL, 1e-6, str(case))
+		_run(m, 600.0)
+		assert_almost_eq(hull.fraction(), float(case[1]), 1e-9, "down to %s, back to %s" % case)
+	m.restore()
+	hull.restore()
+	_hurt(m, hull, "bow", 0.3 * HULL)
+	_run(m, 600.0)
+	assert_almost_eq(hull.fraction(), 1.0, 1e-9, "repaired, it starts afresh")
+
+
+# A fighter has one hull and no sections.
+func test_a_fighters_hull_heals_by_the_same_rule() -> void:
+	var hull := HullHealth.new(400.0)
+	var other := HullHealth.new(400.0)
+	DamageStore.store.hull_set_healing(hull.id, RATE, QUIET_S, LIMIT, STEP_S)
+	hull.apply(300.0)
+	other.apply(300.0)
+	assert_eq([hull.healable(), other.healable()], [120.0, 0.0])
+	var out: Array = []
+	for i: int in 21:
+		assert_true(out.is_empty(), "quiet for ten seconds first")
+		out = DamageStore.store.capital_heal_step(STEP_S)
+	assert_eq(out[3], PackedInt64Array([hull.id]))
+	DamageStore.take_writes(out[0])
+	assert_almost_eq(hull.hp, 100.2, 1e-9, "the copy follows")
+	for i: int in 1000:
+		out = DamageStore.store.capital_heal_step(STEP_S)
+		if not out.is_empty():
+			DamageStore.take_writes(out[0])
+	assert_almost_eq(hull.hp, 220.0, 1e-9)
+	assert_eq(other.hp, 100.0)
 
 
 func test_a_hull_with_no_rule_hears_nothing() -> void:
@@ -136,23 +155,23 @@ func test_a_hull_with_no_rule_hears_nothing() -> void:
 
 
 func test_the_data_names_every_organic_hull_and_the_semi_organic_ones_at_half_the_rate() -> void:
-	for id: String in ["shadow_battlecrab", "shadow_scout", "vorlon_destroyer", "vorlon_heavy_cruiser"]:
+	for id: String in ["shadow_battlecrab", "shadow_scout", "vorlon_destroyer", "vorlon_heavy_cruiser", "shadow_fighter", "vorlon_fighter"]:
 		assert_eq(CapitalData.healing_rule(StringName(id)), {"rate": RATE, "quiet_s": QUIET_S, "limit_share": LIMIT}, id)
-	for id: String in ["isa_whitestar", "isa_victory"]:
+	for id: String in ["isa_whitestar", "isa_victory", "drakh_carrier", "drakh_raider"]:
 		assert_eq(CapitalData.healing_rule(StringName(id))["rate"], 0.5 * RATE, id)
-	for id: String in ["ea_omega", "minbari_sharlin", "drakh_carrier", "shadow_fighter", "vorlon_fighter"]:
+	for id: String in ["ea_omega", "minbari_sharlin", "minbari_nial", "starfury_aurora", "raider_strike_carrier"]:
 		assert_eq(CapitalData.healing_rule(StringName(id)), {}, "%s does not heal" % id)
 	for id: String in CapitalData.table("healing")["hulls"]:
-		assert_false(CapitalData.hull_class(id) in ["", "fighter", "small_craft"], "%s is a hull with sections" % id)
+		assert_ne(CapitalData.hull_class(id), "", "%s is a hull of the loadouts" % id)
 	assert_eq(CapitalData.shock_s(&"shadows"), 8.0)
 	assert_eq(CapitalData.shock_s(&"vorlons"), 0.0)
 
 
-func test_every_capital_the_ancients_get_has_its_rule() -> void:
-	for id: StringName in ShipCatalog.data().ids_where("role", "capital"):
-		var heals: bool = ShipCatalog.entry_text(id, "faction") in ["shadows", "vorlons"]
-		if heals or ShipCatalog.entry_text(id, "faction") == "drakh":
-			assert_eq(not CapitalData.healing_rule(id).is_empty(), heals, "%s (capitals.json, healing.hulls)" % id)
+func test_every_ship_of_the_ancients_and_the_drakh_has_its_rule() -> void:
+	for role: String in ["capital", "fighter"]:
+		for id: StringName in ShipCatalog.data().ids_where("role", role):
+			if ShipCatalog.entry_text(id, "faction") in ["shadows", "vorlons", "drakh"]:
+				assert_false(CapitalData.healing_rule(id).is_empty(), "%s (capitals.json, healing.hulls)" % id)
 	assert_true(CapitalData.healing_rule(&"ea_omega").is_empty())
 
 

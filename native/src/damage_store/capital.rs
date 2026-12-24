@@ -118,6 +118,8 @@ pub struct Capital {
     pub bays: Vec<Part>,
     pub hull_max: f64,
     pub hull_hp: f64,
+    /// The lowest its hull has ever been; only a repair forgets it (`healing`).
+    pub hull_low: f64,
     pub disabled: bool,
     pub destroyed: bool,
     pub blown: i32,
@@ -158,6 +160,7 @@ impl Capital {
             bays,
             hull_max,
             hull_hp: hull_max,
+            hull_low: hull_max,
             disabled: false,
             destroyed: false,
             blown: -1,
@@ -219,12 +222,13 @@ impl Capital {
             p.alive = true;
         }
         self.hull_hp = self.hull_max;
+        self.hull_low = self.hull_max;
         self.disabled = false;
         self.destroyed = false;
         self.blown = -1;
         if let Some(h) = &mut self.heal {
             h.healed = 0.0;
-            h.quiet.fill(-h.since_s);
+            h.quiet.fill(-h.beat.since_s);
         }
     }
 
@@ -252,7 +256,10 @@ impl Capital {
                     p.alive = value != 0.0;
                 }
             }
-            HULL_HP => self.hull_hp = value,
+            HULL_HP => {
+                self.hull_hp = value;
+                self.hull_low = self.hull_low.min(value);
+            }
             FLAG_DISABLED => self.disabled = value != 0.0,
             FLAG_DESTROYED => self.destroyed = value != 0.0,
             BLOWN => self.blown = value as i32,
@@ -364,6 +371,7 @@ impl Capital {
             return to_hull;
         }
         self.hull_hp = maxf(self.hull_hp - to_hull, 0.0);
+        self.hull_low = self.hull_low.min(self.hull_hp);
         log.push(HULL_HP, self.hull_hp, 0.0, 0.0);
         self.check_disabled(log);
         to_hull

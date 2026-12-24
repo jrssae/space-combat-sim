@@ -67,6 +67,11 @@ func restore() -> void:
 	take(max_hp, false, false)
 
 
+## The points it heals if nothing hits it again; 0 for a hull that does not heal by itself (`CapitalRecovery.join_craft`).
+func healable() -> float:
+	return float(DamageStore.store.hull_healable(id))
+
+
 ## Remaining hull as 0.0 (dead) to 1.0 (full).
 func fraction() -> float:
 	return clampf(hp / max_hp, 0.0, 1.0)

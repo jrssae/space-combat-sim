@@ -59,9 +59,8 @@ var blown: String = "":
 		_push(DamageStore.BLOWN, float(_order.find(value)))
 ## Its ledger's handle in the damage store.
 var ledger: int = -1
-## A hull that heals (`CapitalRecovery`): the points it has healed so far and the most it can; 0 and 0 for any other.
+## A hull that heals (`CapitalRecovery`): the points its sections have healed since its last repair; 0 for any other.
 var healed: float = 0.0
-var heal_limit: float = 0.0
 
 var _rules: Dictionary = {}
 var _order := PackedStringArray()  # the sections in manifest order (ties go to the earlier)
@@ -242,23 +241,10 @@ func hull_fraction() -> float:
 	return clampf(hull_hp / hull_max, 0.0, 1.0)
 
 
-## The hull points it is sure to heal if nothing hits it again: what its standing sections miss, no more than its limit has left.
-## The limit counts the sections' points, of which the bridge's and the reactor's give the hull only a share, so they are taken to
-## come first: with the limit near it may heal more than this, never less. 0 for a hull that does not heal.
+## The hull points it heals if nothing hits it again: what its standing sections miss, up to its limit above the lowest its hull has
+## been. 0 for a hull that does not heal.
 func healable() -> float:
-	if heal_limit <= healed or not has_power():
-		return 0.0
-	var plain: float = 0.0
-	var subsystems: float = 0.0
-	for s: CapitalSection in _section_list:
-		if s.is_subsystem() and not s.lost():
-			subsystems += s.max_hp - s.hp
-		elif not s.lost():
-			plain += s.max_hp - s.hp
-	var left: float = heal_limit - healed
-	var first: float = minf(subsystems, left)
-	var gained: float = first * float(_rules["subsystem_hull_share"]) + minf(plain, left - first)
-	return minf(gained, maxf(hull_max - hull_hp, 0.0))
+	return float(DamageStore.store.capital_healable(ledger))
 
 
 ## The share of the engines' thrust still standing (0 with no engines).

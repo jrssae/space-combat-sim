@@ -4,8 +4,9 @@ extends Node
 ## the tick, so near and far ships (their ledgers are the same) are alike:
 ##
 ## - **Healing.** The hulls the data names (`CapitalData.healing_rule`) close their quiet wounds twice a second, each on its own
-##   beat by the order they joined in, those whose turn a tick is in one native call (`damage_store/healing.rs`). A ship's limit
-##   starts fresh only when it is repaired.
+##   beat by the order they joined in, those whose turn a tick is in one native call (`damage_store/healing.rs`). A hull heals so far
+##   above the lowest it has ever been; only a repair forgets that. A fighter that heals (`join_craft`) has one hull and no sections.
+## - **Coming back** (`CapitalComeback`): a ship its damage sent out comes back repaired, or healed above half while its allies fight.
 ## - **Shock.** A ship of a faction the data names (`CapitalData.shock_s`) that loses a section drifts, without a command or
 ##   assist, and fires nothing for a few seconds, whoever flies it. Its course, orders and target stay, its fighters still
 ##   launch, and a mission's `hold` on its weapons outlives the shock. Another section lost starts the time again.
@@ -25,14 +26,20 @@ const TIME_SLACK_S: float = 1e-6
 var last_us: int = 0
 
 var _ships: Array[CapitalShip] = []
+## Who comes back after it withdrew.
+var comeback: CapitalComeback = null
+
 var _healers: Dictionary[int, CapitalShip] = {}  # by their ledgers
+var _craft: Dictionary[int, WeakRef] = {}  # the `Damageable`s of the fighters that heal, by their hulls
 var _shock: Dictionary[CapitalShip, float] = {}  # the seconds each has left
 var _turn: int = 0  # the next ship's, counted in the order they join
+var _look_s: float = 0.0  # since it last asked who comes back
 
 
 func _init() -> void:
 	name = NODE_NAME
 	process_physics_priority = PRIORITY
+	comeback = CapitalComeback.new(self)
 
 
 static func attach(world: Node) -> CapitalRecovery:
@@ -59,7 +66,7 @@ func _exit_tree() -> void:
 
 
 ## Takes `ship` in. It heals by `rule` (`{rate, quiet_s, limit_share}`; empty: its hull's own in the data, none for most). A ship
-## that comes back keeps what it had healed.
+## that comes back keeps the lowest it has been.
 func join(ship: CapitalShip, rule: Dictionary = {}) -> void:
 	if ship == null:
 		return
@@ -68,17 +75,35 @@ func join(ship: CapitalShip, rule: Dictionary = {}) -> void:
 		ship.section_changed.connect(_on_section_changed.bind(ship))
 		ship.damageable.restored.connect(_end_shock.bind(ship))
 		ship.ship_disabled.connect(_end_shock.bind(ship))
+		ship.damageable.restored.connect(comeback.repaired.bind(ship))
+		_watch_exits()
 	var own: Dictionary = rule if not rule.is_empty() else CapitalData.healing_rule(ship.type_id)
 	var rate: float = float(own.get("rate", 0.0))
 	if rate <= 0.0:
 		_stop_healing(ship)
 		return
 	if not _healers.has(ship.damage.ledger):
-		_turn = _turn % TURNS + 1
+		_next_turn()
 	_healers[ship.damage.ledger] = ship
-	ship.damage.heal_limit = float(own["limit_share"]) * ship.damage.hull_max
 	DamageStore.store.capital_set_healing(ship.damage.ledger, ship.damageable.hull.id, rate, float(own["quiet_s"]),
 			float(own["limit_share"]), STEP_S * _turn / TURNS)
+
+
+## The fighter `hull` belongs to heals its one hull from now on, by `rule` (empty: hull `type_id`'s own in the data, none for most).
+## Once per ship: the hull keeps its rule through its pool's parking and re-use, and its respawns.
+func join_craft(hull: Damageable, type_id: StringName, rule: Dictionary = {}) -> void:
+	var own: Dictionary = rule if not rule.is_empty() else CapitalData.healing_rule(type_id)
+	if hull == null or own.is_empty():
+		return
+	_next_turn()
+	_craft[hull.hull.id] = weakref(hull)
+	DamageStore.store.hull_set_healing(hull.hull.id, float(own["rate"]), float(own["quiet_s"]), float(own["limit_share"]),
+			STEP_S * _turn / TURNS)
+
+
+# The next ship's place among the beats.
+func _next_turn() -> void:
+	_turn = _turn % TURNS + 1
 
 
 func leave(ship: CapitalShip) -> void:
@@ -90,6 +115,8 @@ func leave(ship: CapitalShip) -> void:
 	ship.section_changed.disconnect(_on_section_changed.bind(ship))
 	ship.damageable.restored.disconnect(_end_shock.bind(ship))
 	ship.ship_disabled.disconnect(_end_shock.bind(ship))
+	ship.damageable.restored.disconnect(comeback.repaired.bind(ship))
+	comeback.forget(ship)
 
 
 ## How many ships heal.
@@ -103,8 +130,8 @@ func pause(ship: CapitalShip, on: bool) -> void:
 	DamageStore.store.capital_pause_healing(ship.damage.ledger, on)
 
 
-## `ship`'s healing as the store holds it: `{rate, limit, healed, paused, quiet}` (`limit` and `healed` in hull points, `quiet` how
-## many of its wounds are healing now), empty for a hull that does not heal.
+## `ship`'s healing as the store holds it: `{rate, limit, healed, paused, quiet}` (`limit` the hull points it heals up to, `healed` those
+## its sections got so far, `quiet` how many of its wounds are healing now), empty for a hull that does not heal.
 func state(ship: CapitalShip) -> Dictionary:
 	if ship == null or not _healers.has(ship.damage.ledger):
 		return {}
@@ -112,9 +139,9 @@ func state(ship: CapitalShip) -> Dictionary:
 	var open: int = 0
 	for name: String in ship.damage.sections:
 		var s: CapitalSection = ship.damage.sections[name]
-		if not s.lost() and s.hp < s.max_hp and raw[5 + s.slot] > raw[1]:
+		if not s.lost() and s.hp < s.max_hp and raw[6 + s.slot] > raw[1]:
 			open += 1
-	return {"rate": raw[0], "limit": raw[2] * ship.damage.hull_max, "healed": raw[3], "paused": raw[4] != 0.0, "quiet": open}
+	return {"rate": raw[0], "limit": minf(raw[5] / ship.damage.hull_max + raw[2], 1.0) * ship.damage.hull_max, "healed": raw[3], "paused": raw[4] != 0.0, "quiet": open}
 
 
 ## `seconds` of healing at once for every ship that heals (the console, the tests).
@@ -133,6 +160,10 @@ func _take(out: Array) -> void:
 			if ship != null and sim != null and sim.core != null:
 				var hull: HullHealth = ship.damageable.hull
 				sim.core.note_hull(ship.get_instance_id(), hull.hp, hull.max_hp)  # what the brains and the far tier read
+		for id: int in out[3] as PackedInt64Array:
+			var craft: Damageable = _craft[id].get_ref() as Damageable if _craft.has(id) else null
+			if craft != null and craft.body() != null and sim != null and sim.core != null:
+				sim.core.note_hull(craft.body().get_instance_id(), craft.hull.hp, craft.hull.max_hp)
 
 
 ## `ship` is in shock for `seconds` from now, whatever was left of an earlier one; not a hulk or a wreck.
@@ -154,7 +185,11 @@ func _physics_process(delta: float) -> void:
 		_shock[ship] -= delta
 		if _shock[ship] <= TIME_SLACK_S:
 			_end_shock(ship)
-	if _healers.is_empty():
+	_look_s += delta
+	if _look_s >= STEP_S:
+		_look_s = 0.0
+		comeback.step(_healers.values())
+	if _healers.is_empty() and _craft.is_empty():
 		return
 	var started: int = Time.get_ticks_usec()  # readout only
 	_take(DamageStore.store.capital_heal_tick(delta, STEP_S))
@@ -193,5 +228,15 @@ func _set_shock(ship: CapitalShip, on: bool) -> void:
 
 func _stop_healing(ship: CapitalShip) -> void:
 	if _healers.erase(ship.damage.ledger):
-		ship.damage.heal_limit = 0.0
 		DamageStore.store.capital_set_healing(ship.damage.ledger, ship.damageable.hull.id, 0.0, 0.0, 0.0, 0.0)
+
+
+# A ship gone through its exit is asked after from then on.
+func _watch_exits() -> void:
+	var brains: CapitalBrains = CapitalBrains.of(get_parent())
+	if brains != null and not brains.withdrew.is_connected(_on_withdrew):
+		brains.withdrew.connect(_on_withdrew)
+
+
+func _on_withdrew(ship: CapitalShip, _via: StringName) -> void:
+	comeback.went(ship, bool(CapitalBrains.of(get_parent()).brain_state(ship).get("leaving", false)))
