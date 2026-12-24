@@ -72,7 +72,21 @@ Ships in the low-attention tier now draw their far mesh, with sections, guns, ma
   keeps more full bodies (T07, T16) meets it.
 - A fleet of 60 arriving at once: worst frame 14 to 16 ms, was 18 to 27.
 
-## 4. How to measure (paid for in M10)
+## 4. Drums and turning guns in the native core (M10-T105)
+
+100 Omegas in play, headless, medians a tick over several runs on a busy machine:
+
+| Part | Before | After |
+|---|---|---|
+| Drums | 230 to 331 us | 241 to 305 us |
+| Capital flight step | 546 to 875 us | 559 to 738 us |
+| Of it the native turn | - | 11 to 18 us |
+
+**No measurable gain.** The turn itself is nearly free now; what is left is writing each pose to its body and picture on the main thread, one engine call at a
+time. Work of that kind gains from fewer or batched engine writes, not from moving the arithmetic. Not measured: a quiet machine, 100 of them in the tier, a
+Primus fleet.
+
+## 5. How to measure (paid for in M10)
 
 - **Read GPU ms and render CPU ms, not FPS, when the CPU is the limit.** At 1 000 ships a frame got 5.5 ms longer with shadows on; 0.5 ms of that was
   shadows, the rest noise in the tick.
@@ -84,9 +98,10 @@ Ships in the low-attention tier now draw their far mesh, with sections, guns, ma
   6.6 (M10-T68).
 - The card's clock moves with the load, which moves GPU ms by up to 1.6 times between runs of the same scene (M10-T133). Note the clock.
 
-## 5. Left for M10.5
+## 6. Left for M10.5
 
 1. Split the tick at 500, 1 000 and 2 000 mixed ships, and take the largest part first.
 2. The AI's slow single ticks.
 3. T202's timed runs, on every machine, then a value of `capital_shadows` for each preset.
 4. The far tier's per-ship script.
+5. The engine writes of drums and gun pairs, batched.
