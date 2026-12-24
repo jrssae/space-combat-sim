@@ -27,6 +27,7 @@ func before_each() -> void:
 	_scale_backup = Engine.time_scale
 	_steps_backup = Engine.max_physics_steps_per_frame
 	_radius_backup = Settings.get_value(&"tier_radius_m")
+	add_child_autofree(JoltPace.new())  # many Jolt steps a frame: let the worker pool keep up
 	await _launch()
 
 

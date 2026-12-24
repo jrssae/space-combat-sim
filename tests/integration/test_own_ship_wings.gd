@@ -187,7 +187,7 @@ func test_a_lost_wing_leaves_the_ring_and_a_respawn_brings_it_back() -> void:
 
 func test_only_hulls_with_wings_show_them() -> void:
 	await _start(ShipCatalog.PLAYER_TYPE)
-	var with_wings: Dictionary[StringName, int] = {&"ea_omega": 4, &"ea_nova": 2, &"ea_hyperion": 1}
+	var with_wings: Dictionary[StringName, int] = {&"ea_omega": 4, &"ea_nova": 2, &"ea_hyperion": 1, &"minbari_sharlin": 3}
 	for type: StringName in FreeFlightShips.types():
 		if not ShipCatalog.is_capital(type):
 			continue

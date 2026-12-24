@@ -61,6 +61,7 @@ func test_a_liner_comes_through_the_gate_sends_its_shuttles_twice_and_leaves_thr
 		pending("the station or the jumpgate is not generated")
 		return
 	main.combatant.damageable.invulnerable = true
+	add_child_autofree(JoltPace.new())  # many Jolt steps a frame: let the worker pool keep up
 	Engine.physics_ticks_per_second = roundi(60.0 * speed_up)
 	Engine.time_scale = speed_up
 	Engine.max_physics_steps_per_frame = maxi(_steps_backup, roundi(speed_up))
