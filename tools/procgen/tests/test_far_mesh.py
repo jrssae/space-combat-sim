@@ -20,6 +20,7 @@ from tools.procgen.core import far_floor as ff
 from tools.procgen.core import far_mesh as fm
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.decimate import decimate
 from tools.procgen.core.geometry import Material, Mesh, box
 from tools.procgen.core.glb import GlbPrimitive, read_glb, write_glb
 from tools.procgen.core.image import read_png, write_png
@@ -185,6 +186,45 @@ class FarMeshTests(unittest.TestCase):
             lod, _ = fm.build_far(folder, entry, 400, fm.far_from_m(LENGTH), LENGTH, cells=96)
             self.assertEqual(lod, self.lod)
             self.assertEqual((folder / lod["file"]).read_bytes(), (self.dir / self.lod["file"]).read_bytes())
+
+    def test_held_tips_stay_and_the_standard_far_mesh_may_wear_them(self) -> None:
+        # A thin blade standing up from a body, thinned to far fewer triangles than it wants.
+        m = Material("hull", (0.5, 0.5, 0.5))
+        parts = [box((40.0, 30.0, LENGTH), m), box((3.0, 90.0, 20.0), m, (0.0, 60.0, 0.0))]
+        corners = Mesh.concatenate(parts)
+        corners = corners.vertices[corners.faces]
+        uv, owner = np.zeros((len(corners), 3, 2)), np.zeros(len(corners), dtype=np.int64)
+        cell = 2.0
+        samples = fm.sample(corners, uv, owner, cell / fm.SAMPLES_PER_CELL)
+        v, f, _grid, _open, _seen = fm.skin(corners, samples, cell)
+        tips = fm.outermost(v)
+        self.assertGreater(len(tips), 8)
+        self.assertIn(v[:, 1].max(), v[tips, 1])
+        held = fm.held_points(v)
+        self.assertTrue(set(tips) < set(held), "points round the tips are held too")
+        self.assertLess(len(held), len(v) / 10)
+        held_v, held_f = decimate(v, f, 60, held)
+        self.assertLess(len(held_f), len(f) / 10)
+        for tip in v[tips]:
+            self.assertLess(float(np.linalg.norm(held_v - tip, axis=1).min()), 1e-9)
+        self.assertEqual(edge_faults(held_f), edge_faults(f))
+        plain_v, _plain_f = decimate(v, f, 60)
+        self.assertGreater(max(float(np.linalg.norm(plain_v - t, axis=1).min()) for t in v[tips]), 0.0)
+
+    def test_paint_by_area_lets_a_large_face_outweigh_many_small_ones(self) -> None:
+        # Nine tiny bright faces and one large dark one in the same bucket.
+        corners = [[[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [0.0, 4.0, 0.0]]]
+        corners += [[[1.0, 1.0, 0.0], [1.1, 1.0, 0.0], [1.0, 1.1, 0.0]]] * 9
+        owner = np.array([0] + [1] * 9)
+        means = {}
+        for by_area in (False, True):
+            samples = fm.sample(np.array(corners), np.zeros((10, 3, 2)), owner, 8.0, by_area)
+            bright = (samples.surface == 1).astype(float)[:, None] * np.ones(3)
+            baked = fm.bake(np.array([[1.0, 1.0, 0.0]]), np.array([[0.0, 0.0, 1.0]]), samples,
+                            {"albedo": bright, "orm": bright, "emissive": bright}, 10.0, np.zeros(3))
+            means[by_area] = float(baked["albedo"][0, 0])
+        self.assertGreater(means[False], 0.5)
+        self.assertLess(means[True], 0.02)
 
     def test_the_grid_scales_with_the_hull_down_to_half(self) -> None:
         """A hull of 240 m and more keeps the full grid; a smaller one's has fewer cells along its length, never under half (a fine grid

@@ -1,0 +1,173 @@
+"""``minbari_sharlin`` (1 600 m): the Minbari warcruiser on the capital framework, drawn with its source model's own faces (under Git LFS;
+docs/assets-capital/ships/minbari_sharlin.md), as built: size, sections, the nineteen beams on the model's bulbs with their arcs clear of the
+ship, the four hangars, a drive with no light, the jump point, the highlight, collision coverage, the class budget and a far mesh whose
+blades keep their tips. The hull before it is built is ``test_minbari_sharlin_layout.py``'s: apart, so the two run side by side."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from tools.procgen.assets import minbari_sharlin as sharlin
+from tools.procgen.core import capital as cap
+from tools.procgen.core import far_mesh
+from tools.procgen.core import loadout
+from tools.procgen.core import manifest as manifest_io
+from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
+from tools.procgen.core.context import BuildContext
+from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.styles.minbari_sharlin import HIGHLIGHT
+from tools.procgen.tests import bay_interiors
+from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
+from tools.refview import hull_gates
+
+TEST_OPTIONS = {"atlas_px": 2048, "detail_px": 128, "spacing": 5.0}
+LENGTH_M, SPAN_M, HEIGHT_M = 1600.0, 557.4, 1952.1  # the source model's box
+PAIRED = ("bay", "ventral", "side_vane", "aft_vane")
+SECTIONS = ("bow", "bridge", "core", "reactor", "tail", "dorsal", *(f"{name}_{side}" for name in PAIRED for side in "rl"))
+MAINS = {"main_bow_top": 1, "main_bow_low": 1, "main_pod_r": 1, "main_pod_l": 1, "main_stern_r": -1, "main_stern_l": -1}  # 1 ahead, -1 astern
+HALL_DEPTH_M = 57.0  # clear, from the lip to the inner door's frame
+TIP_M = 3.0  # how near the far mesh comes to the hull's farthest points
+
+
+def soup(tris: np.ndarray) -> Mesh:
+    """Triangles as a mesh the scans read."""
+    return Mesh(tris.reshape(-1, 3), np.arange(3 * len(tris)).reshape(-1, 3), np.zeros(len(tris), dtype=int), (Material("gray", (0.5, 0.5, 0.5)),))
+
+
+class SharlinBuildTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name) / sharlin.ASSET_ID
+        cls.out = sharlin.build(BuildContext(cls.dir, seed=42, options=TEST_OPTIONS))
+        cls.manifest = manifest_io.read_manifest(cls.dir)
+        cls.mesh = cls.manifest["pieces"][cap.HULL_PIECE]["mesh"]
+        cls.hp = json.loads((cls.dir / "hardpoints.json").read_text(encoding="utf-8"))
+        cls.offset = np.array(cls.manifest["centroid_offset"])
+        cls.weapons = {w["name"]: w for w in cls.hp["weapons"]}
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def test_built_and_covered(self) -> None:
+        manifest_io.validate_manifest(self.manifest)
+        cover = self.manifest["collision"]["coverage"]
+        self.assertGreater(cover["covered"], 0.99, "the collision covers the hull")
+        self.assertLess(cover["worst_gap_m"], 25.0)
+        self.assertGreater(cover["within_reach"], 0.94, "and stands off it at the lobes' open stern ends alone")
+        self.assertLess(cover["worst_excess_m"], 75.0)
+        counts = [len(p["shapes"]) for p in self.manifest["collision"]["pieces"]]
+        self.assertLessEqual(max(counts), sharlin.COLLISION.max_shapes)
+        self.assertLessEqual(sum(counts), 340)
+
+    def test_size_frame_and_sections(self) -> None:
+        dims = self.manifest["dimensions_m"]
+        for key, want in (("length", LENGTH_M), ("span", SPAN_M), ("height", HEIGHT_M)):
+            self.assertAlmostEqual(dims[key], want, delta=1.0, msg=key)
+        self.assertEqual(sorted(s["name"] for s in self.manifest["sections"]), sorted(SECTIONS))
+        self.assertAlmostEqual(sum(s["hull_share"] for s in self.manifest["sections"]), 1.0, places=9)
+        self.assertEqual([s["name"] for s in self.manifest["sections"] if s.get("blast_energy_j", 0.0) > 0.0], ["reactor"])
+        self.assertEqual(list(self.manifest["pieces"]), [cap.HULL_PIECE])
+
+    def test_the_render_sections_join_without_a_step(self) -> None:
+        listed = self.mesh["sections"]
+        self.assertEqual([s["name"] for s in listed], list(sharlin.HULL_SLICES))
+        self.assertEqual(hull_gates.section_joins(listed), [])
+
+    def test_nineteen_beams_on_the_models_bulbs_built_to_the_loadout(self) -> None:
+        self.assertEqual(loadout.problems(self.hp, json.loads(loadout.LOADOUTS.read_text(encoding="utf-8")), sharlin.ASSET_ID), [])
+        mains = {n: w for n, w in self.weapons.items() if n.startswith("main_")}
+        self.assertEqual({n: -int(w["forward"][2]) for n, w in mains.items()}, MAINS, "four ahead and two astern")
+        self.assertEqual(len(self.weapons), 19)
+        self.assertEqual({w["kind"] for w in self.weapons.values()}, {"beam"})
+        for name, w in self.weapons.items():
+            self.assertGreaterEqual(w["arc_deg"], 25.0, f"{name} swings")
+        self.assertEqual(hull_gates.mounts_off_seats(self.hp, ("beam",), 25.0), [], "each just off a bulb the model has")  # 25 m: a pair fires as one from between its two
+        self.assertEqual(hull_gates.doubled_seats(self.hp), [])
+        self.assertEqual(hull_gates.mounts_on_marks(self.hp), [])
+        self.assertEqual([s["role"] for s in self.hp["seats"] if s["name"] == "tractor"], ["tractor"], "a place for the tractor beam, no weapon on it")
+
+    def test_no_beam_can_reach_its_own_ship(self) -> None:
+        """A cone as wide as each beam's arc, from its muzzle, meets no face of the hull."""
+        tris = np.concatenate([glb_triangles(self.dir / self.mesh[k]) for k in ("file", "interior_file")])
+        weights = np.array([(a, b, 1.0 - a - b) for a in np.linspace(0, 1, 4) for b in np.linspace(0, 1, 4) if a + b <= 1.0])
+        points = np.einsum("wk,fkc->wfc", weights, tris).reshape(-1, 3)
+        for name, w in self.weapons.items():
+            way = points - np.array(w["position"])
+            far = np.linalg.norm(way, axis=1)
+            off = np.degrees(np.arccos(np.clip((way @ np.array(w["forward"])) / far, -1.0, 1.0)))
+            self.assertGreater(float(off[far > 1.0].min()), w["arc_deg"], name)
+
+    def test_four_hangars_for_nials_where_a_flyer_puts_down_too(self) -> None:
+        bays = {b["name"]: b for b in self.hp["bays"]}
+        self.assertEqual({n: b["capacity"] for n, b in bays.items()}, {"bay_fore_r": 4, "bay_fore_l": 3, "bay_aft_r": 4, "bay_aft_l": 4}, "fifteen in all")
+        bay_interiors.check(self, self.dir, self.manifest, self.hp, 4)
+        inner, outer = (glb_triangles(self.dir / self.mesh[k]) for k in ("interior_file", "file"))
+        for name, bay in bays.items():
+            self.assertEqual((bay["craft"], bay["berths"], bay["berth_craft"], bay["visitors"]), ("minbari_nial", 1, ["minbari_flyer"], True), name)
+            self.assertAlmostEqual(abs(bay["forward"][0]), 1.0, msg=f"{name} looks abeam")
+            self.assertEqual(hull_gates.hall_strays(outer, bay), 0, name)
+            self.assertAlmostEqual(hull_gates.hall_depth(np.concatenate([inner, outer]), bay), HALL_DEPTH_M, delta=1.0, msg=name)
+
+    def test_the_drive_pushes_through_the_middle_and_shows_no_light(self) -> None:
+        engines = self.hp["engines"]
+        sections = {s["name"]: s["kind"] for s in self.manifest["sections"]}
+        self.assertEqual({sections[e["section"]] for e in engines}, {"engine"}, "a section lost takes its push")
+        self.assertAlmostEqual(sum(e["share"] for e in engines), 1.0)
+        middle = sum(e["share"] * np.array(e["position"]) for e in engines)
+        np.testing.assert_allclose(middle[:2], np.array(self.hp["center_of_mass"])[:2], atol=0.5, err_msg="no push that pitches or yaws it")
+        self.assertEqual((self.hp["lights"], self.hp["nav_lights"]), ([], {}))
+
+    def test_its_own_jump_point_stands_ahead_of_the_stalks(self) -> None:
+        self.assertAlmostEqual(self.manifest["aabb_min"][2] - self.hp["jump_point"]["position"][2], 3900.0, delta=1.0)
+
+    def test_the_chase_camera_sees_a_target_dead_ahead_over_the_dorsal_fin(self) -> None:
+        _x, up, back = self.hp["chase_anchor"]["position"]
+        hull = glb_triangles(self.dir / self.mesh["file"]).reshape(-1, 3)
+        for target_m in (5000.0, 9000.0):
+            line = up * (hull[:, 2] + target_m) / (back + target_m)  # the height of the line of sight over each point of the hull
+            self.assertLess(float((hull[:, 1] - line).max()), -50.0, f"{target_m} m off")
+        self.assertGreater(back, 1.3 * HEIGHT_M, "and the whole ship is in the picture")
+
+    def test_the_highlight_is_the_styles_on_every_level(self) -> None:
+        for entry in (self.mesh, *self.mesh["lods"]):
+            lit = [s["highlight"] for s in entry["surfaces"] if "highlight" in s]
+            self.assertTrue(lit)
+            for highlight in lit:
+                self.assertEqual(highlight["strength"], HIGHLIGHT["strength"])
+
+    def test_inside_the_capital_budget_with_a_low_set_and_a_far_mesh_that_keeps_its_tips(self) -> None:
+        budget = self.manifest["budget"]
+        self.assertEqual(budget["class"], "capital")
+        self.assertEqual(over_budget("capital", budget["triangles"], texture_mb([sharlin.ATLAS_PX], 1024), low_set_mb([sharlin.ATLAS_PX], 1024)), [])
+        assert_far_mesh_holds(self, self.dir, self.mesh, self.hp["length_m"])
+        full, far = (glb_triangles(self.dir / f).reshape(-1, 3) for f in (self.mesh["file"], self.mesh["lods"][0]["file"]))
+        cell = LENGTH_M / far_mesh.GRID_CELLS
+        for way in ((0, 1, 0), (0, -1, 0), (0, 0, 1), (1, 0, 0), (-1, 0, 0)):
+            d = np.array(way, dtype=float)
+            self.assertAlmostEqual(float((full @ d).max()), float((far @ d).max()), delta=max(TIP_M, 2.0 * cell), msg=str(way))
+
+    def test_the_huds_wireframe_has_a_mesh_of_the_big_shapes(self) -> None:
+        wire = self.manifest["mesh"]["wire"]
+        self.assertEqual(self.manifest["pieces"][cap.HULL_PIECE]["mesh"]["wire"], wire)
+        self.assertIn(self.dir / wire["file"], [Path(p) for p in self.out.files])
+        drawn = glb_triangles(self.dir / wire["file"])
+        self.assertEqual(len(drawn), wire["triangles"])
+        self.assertLess(len(drawn), 4000)
+        spread = np.abs(np.ptp(drawn.reshape(-1, 3), axis=0) - (SPAN_M, HEIGHT_M, LENGTH_M))
+        self.assertLess(float(spread.max()), 40.0, "the blades' tips and the lobes' sides are in it")
+
+    def test_the_files_the_game_draws_do_not_flicker(self) -> None:
+        near = [(k, soup(glb_triangles(self.dir / self.mesh[k]))) for k in ("file", "interior_file")]
+        far = [(lod["file"], soup(glb_triangles(self.dir / lod["file"]))) for lod in self.mesh["lods"]]
+        self.assertEqual(hull_gates.flicker_scan({"LOD0": near, "far": far}), {"LOD0": [], "far": []})
+
+
+if __name__ == "__main__":
+    unittest.main()

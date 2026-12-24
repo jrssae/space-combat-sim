@@ -323,21 +323,12 @@
    "range_m": 9000
   },
   "minbari_fusion_cannon": {
-   "kind": "bolt_medium",
-   "faction": "minbari",
-   "role": "dual",
-   "damage": 8,
-   "cycle_s": 1.4,
-   "speed_mps": 2500,
-   "range_m": 5000
-  },
-  "minbari_em_pulse": {
    "kind": "beam_pulsed",
    "faction": "minbari",
-   "role": "ac",
-   "damage": 50,
-   "cycle_s": 8.0,
-   "range_m": 6000
+   "role": "af",
+   "damage": 8,
+   "cycle_s": 1.4,
+   "range_m": 3000
   },
   "drazi_particle_beam": {
    "kind": "beam_pulsed",
@@ -843,8 +834,7 @@
    "jump": "own",
    "weapons": {
     "minbari_neutron_cannon": 6,
-    "minbari_fusion_cannon": 12,
-    "minbari_em_pulse": 1
+    "minbari_fusion_cannon": 13
    },
    "interceptors": {},
    "launches": {

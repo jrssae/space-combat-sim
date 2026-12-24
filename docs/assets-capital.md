@@ -21,6 +21,7 @@ This is a navigation index.
 - [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md)
 - [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/ships/centauri_vorchan.md)
 - [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md)
+- [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md)
 - [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
 - [Ship lengths from the comparison chart](assets-capital/chart-lengths.md)
@@ -79,6 +80,10 @@ Read [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/shi
 ### `centauri_primus` (M10-T27)
 
 Read [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md).
+
+### `minbari_sharlin` (M10-T28)
+
+Read [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md).
 
 ### `brakiri_avioki` (M10-T31)
 

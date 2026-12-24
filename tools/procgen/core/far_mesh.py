@@ -19,7 +19,7 @@ and where the game swaps it in (``from_m`` and ``margin_m``).
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -69,6 +69,9 @@ FAR_STEPS = 24  # grid steps the field is graded over away from the skin
 NEAREST_CHUNK = 2_000_000  # samples per pass of the nearest search, to bound its memory
 NEIGHBOUR_REACH = 3  # bake buckets searched around a texel whose own has no paint
 SRGB_KEYS = ("albedo", "emissive")
+NO_SURFACE = -1  # a sample that shapes the skin and has no paint to give (``FarCare.prepare``)
+TIP_DIRECTIONS = 300  # ways out a hull's outermost points are looked for: about 12 degrees apart
+TIP_REACH, TIP_SPACING = 1.0 / 13.0, 1.0 / 50.0  # round each tip a point in every cell of this size is held too, in shares of the hull's longest side
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,22 @@ class Samples:
     normal: np.ndarray
     uv: np.ndarray
     surface: np.ndarray
+    area: np.ndarray | None = None  # the surface each stands for, m2 (``FarCare.by_area``)
+
+    def where(self, keep: np.ndarray) -> Samples:
+        return Samples(self.position[keep], self.normal[keep], self.uv[keep], self.surface[keep], None if self.area is None else self.area[keep])
+
+
+@dataclass(frozen=True)
+class FarCare:
+    """What a hull may ask of its far mesh beyond the standard one. ``hold_tips`` keeps the skin's outermost points and some round them where
+    they are, for a hull whose blades and stalks the thinning would shorten or notch (``held_points``). ``by_area`` weighs the paint by surface, for a hull with many tiny bright faces
+    (window panes), which otherwise count as much as the wall round them and run together into a white patch. ``prepare`` changes the samples
+    before the skin is cut, given the triangles' corners, the samples and the cell in metres (``far_backing.with_backs``)."""
+
+    hold_tips: bool = False
+    by_area: bool = False
+    prepare: Callable[[np.ndarray, Samples, float], Samples] | None = None
 
 
 def far_triangles(ship_class: str) -> int:
@@ -131,12 +150,14 @@ def read_piece(path: Path, surfaces: Sequence[Mapping[str, Any]]) -> tuple[np.nd
     return np.concatenate(corners), np.concatenate(uvs), np.concatenate(owner)
 
 
-def sample(corners: np.ndarray, uvs: np.ndarray, owner: np.ndarray, spacing: float) -> Samples:
-    """Points on every triangle no further apart than ``spacing`` (a lattice in each triangle, so long thin ones are covered)."""
+def sample(corners: np.ndarray, uvs: np.ndarray, owner: np.ndarray, spacing: float, by_area: bool = False) -> Samples:
+    """Points on every triangle no further apart than ``spacing`` (a lattice in each triangle, so long thin ones are covered);
+    with ``by_area`` each knows its share of its triangle."""
     edges = np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2).max(axis=1)
     steps = np.clip(np.ceil(edges / spacing), 1, MAX_STEPS).astype(np.int64)
     normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-30)
+    doubled = np.linalg.norm(normal, axis=1, keepdims=True)
+    normal /= np.maximum(doubled, 1e-30)
     out: list[tuple[np.ndarray, ...]] = []
     for k in np.unique(steps):
         faces = np.flatnonzero(steps == k)
@@ -147,8 +168,9 @@ def sample(corners: np.ndarray, uvs: np.ndarray, owner: np.ndarray, spacing: flo
         uv = np.einsum("pc,fcx->fpx", bary, uvs[faces]).reshape(-1, 2)
         count = len(bary)
         out.append((position.astype(np.float32), np.repeat(normal[faces], count, axis=0).astype(np.float32), uv.astype(np.float32),
-                    np.repeat(owner[faces], count).astype(np.int32)))
-    return Samples(*(np.concatenate([o[n] for o in out]) for n in range(4)))
+                    np.repeat(owner[faces], count).astype(np.int32), np.repeat(0.5 * doubled[faces, 0] / count, count)))
+    joined = [np.concatenate([o[n] for o in out]) for n in range(5)]
+    return Samples(*joined[:4], joined[4] if by_area else None)
 
 
 # --- the shape -----------------------------------------------------------------------------------------------------------
@@ -246,7 +268,7 @@ def skin(corners: np.ndarray, samples: Samples, cell_m: float) -> tuple[np.ndarr
     seen = np.zeros(len(samples.position), dtype=bool)
     for reach in VISIBLE_REACH:
         seen |= open_.reshape(-1)[grid.flat(grid.index(samples.position + samples.normal * reach * grid.cell))]
-    visible = Samples(samples.position[seen], samples.normal[seen], samples.uv[seen], samples.surface[seen])
+    visible = samples.where(seen)
     best, which = _nearest(grid, visible)
     near = which >= 0
 
@@ -419,8 +441,10 @@ def bake(points: np.ndarray, normals: np.ndarray, samples: Samples, values: Mapp
     for facing in (_facing_bin(samples.normal), np.full(len(cell), 6)):
         keys, inverse = np.unique(key(cell, facing), return_inverse=True)
         sums = np.zeros((len(keys), stacked.shape[1]))
-        np.add.at(sums, inverse, stacked)
-        tables.append((keys, sums / np.bincount(inverse, minlength=len(keys))[:, None]))
+        np.add.at(sums, inverse, stacked if samples.area is None else stacked * samples.area[:, None])
+        shares = np.bincount(inverse, minlength=len(keys)) if samples.area is None \
+            else np.maximum(np.bincount(inverse, weights=samples.area, minlength=len(keys)), 1e-30)
+        tables.append((keys, sums / shares[:, None]))
     result = np.tile(stacked.mean(axis=0), (len(points), 1))
     missing = np.ones(len(points), dtype=bool)
     at = np.floor((points - lo) / bucket_m).astype(np.int64)
@@ -476,14 +500,36 @@ def outline_iou(full: tuple[np.ndarray, np.ndarray], far: tuple[np.ndarray, np.n
     return out
 
 
+def outermost(vertices: np.ndarray) -> np.ndarray:
+    """The vertices that stand furthest out in ``TIP_DIRECTIONS`` directions spread evenly over the sphere: a hull's tips."""
+    k = np.arange(TIP_DIRECTIONS) + 0.5
+    up = 1.0 - 2.0 * k / TIP_DIRECTIONS
+    round_, turn = np.sqrt(1.0 - up * up), math.pi * (1.0 + math.sqrt(5.0)) * k
+    directions = np.stack([round_ * np.cos(turn), up, round_ * np.sin(turn)], axis=1)
+    return np.unique([int(np.argmax(vertices @ d)) for d in directions])
+
+
+def held_points(vertices: np.ndarray) -> np.ndarray:
+    """What the thinning leaves in place on a hull with long blades: its tips, and near each a point in every ``TIP_SPACING`` cell, else a
+    blade keeps its tip and loses its edge just below it."""
+    tips = outermost(vertices)
+    size = float(np.ptp(vertices, axis=0).max())
+    near = np.zeros(len(vertices), dtype=bool)
+    for tip in vertices[tips]:
+        near |= np.linalg.norm(vertices - tip, axis=1) < TIP_REACH * size
+    near_ids = np.flatnonzero(near)
+    _, first = np.unique(np.floor(vertices[near_ids] / (TIP_SPACING * size)).astype(int), axis=0, return_index=True)
+    return np.union1d(tips, near_ids[first])
+
+
 def thinned(vertices: np.ndarray, faces: np.ndarray, triangles: int, full: tuple[np.ndarray, np.ndarray], res: int,
-            smallest_m: float) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
+            smallest_m: float, hold_tips: bool = False) -> tuple[np.ndarray, np.ndarray, dict[str, float]]:
     """The skin thinned to the fewest of ``triangles`` times ``BUDGET_STEPS`` whose outline holds ``OUTLINE_MIN`` in every view
-    against ``full`` (else the largest), with its IoU."""
+    against ``full`` (else the largest), with its IoU. ``hold_tips`` keeps ``held_points``."""
     tried = []
     v, f = vertices, faces
     for step in sorted(BUDGET_STEPS, reverse=True):
-        v, f = decimate(v, f, int(round(triangles * step)))
+        v, f = decimate(v, f, int(round(triangles * step)), held_points(v) if hold_tips else None)
         v, f = without_bits(v, f, smallest_m)
         tried.append((v, f, outline_iou(full, (v, f), res)))
     for v, f, iou in reversed(tried):
@@ -511,7 +557,8 @@ def _far_surface(surface: Mapping[str, Any], stem: str) -> dict[str, Any]:
 
 
 def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: float, length_m: float,
-              atlas_px: int = ATLAS_PX, cells: int = GRID_CELLS, suffix: str = FAR_SUFFIX) -> tuple[dict[str, Any], list[Path]]:
+              atlas_px: int = ATLAS_PX, cells: int = GRID_CELLS, suffix: str = FAR_SUFFIX,
+              care: FarCare = FarCare()) -> tuple[dict[str, Any], list[Path]]:
     """The far mesh of the piece whose textured-mesh section is ``entry`` (files under ``out_dir``) on a hull ``length_m`` long
     (its grid is ``cells`` along that length, whatever the piece's own size): its ``lods`` entry and the files written. Its
     files are named after the piece's with ``suffix``, which must not be a name the piece's own files already use."""
@@ -522,10 +569,13 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
         inner = read_piece(out_dir / str(entry["interior_file"]), surfaces)
         corners, uvs, owner = (np.concatenate([a, b]) for a, b in zip((corners, uvs, owner), inner, strict=True))
     cell = float(length_m) / cells
-    samples = sample(corners, uvs, owner, cell / SAMPLES_PER_CELL)
+    samples = sample(corners, uvs, owner, cell / SAMPLES_PER_CELL, care.by_area)
+    if care.prepare is not None:
+        samples = care.prepare(corners, samples, cell)
     vertices, faces, grid, _open, seen = skin(corners, samples, cell)
     full = (corners.reshape(-1, 3), np.arange(len(corners) * 3).reshape(-1, 3))
-    vertices, faces, iou = thinned(vertices, faces, triangles, full, outline_px(length_m, from_m), MIN_BIT_CELLS * grid.cell)
+    vertices, faces, iou = thinned(vertices, faces, triangles, full, outline_px(length_m, from_m), MIN_BIT_CELLS * grid.cell,
+                                    care.hold_tips)
 
     # Faceted: every face its own corners, so the flat normal map shades it as the plates it stands for.
     corner_pos = vertices[faces]
@@ -543,7 +593,7 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
                         np.zeros(len(faces), dtype=np.int32), packed.face_chart(len(faces)), np.zeros((len(faces), 3), dtype=bool))
     dilate(buffers, GUTTER_PX)
 
-    visible = Samples(samples.position[seen], samples.normal[seen], samples.uv[seen], samples.surface[seen])
+    visible = samples.where(seen & (samples.surface != NO_SURFACE))
     values = with_edge_band(map_values(visible, [_surface_files(s) for s in surfaces], out_dir), visible.surface, surfaces)
     texels = np.flatnonzero(buffers.filled.reshape(-1))
     baked = bake(buffers.position.reshape(-1, 3)[texels], buffers.normal.reshape(-1, 3)[texels], visible, values,
@@ -611,11 +661,11 @@ def piece_shares(entries: Mapping[str, Mapping[str, Any]], total: int) -> dict[s
 
 def add_far_meshes(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas_px: int = ATLAS_PX,
                    cells: int = GRID_CELLS, length_m: float | None = None, suffix: str = FAR_SUFFIX,
-                   triangles: int | None = None) -> list[Path]:
+                   triangles: int | None = None, care: FarCare = FarCare()) -> list[Path]:
     """Writes every piece's far mesh into ``out_dir`` and lists it in the piece's ``mesh.lods`` (in ``manifest``, changed in
     place); returns the files written. Every piece has one, a rotating one too, posed with its piece. ``length_m`` is the
     whole's length when the manifest has no ``dimensions_m`` (the station's); ``triangles`` the pieces' total when it is not
-    the class's."""
+    the class's; ``care`` what this hull asks beyond the standard far mesh."""
     pieces: dict[str, Any] = manifest["pieces"]
     length = float(length_m) if length_m is not None else float(manifest["dimensions_m"]["length"])
     from_m = far_from_m(length)
@@ -623,7 +673,7 @@ def add_far_meshes(out_dir: Path, manifest: dict[str, Any], ship_class: str, atl
     total = triangles if triangles is not None else far_triangles(ship_class)
     for name, share in piece_shares(pieces, total).items():
         mesh = pieces[name]["mesh"]
-        lod, written = build_far(out_dir, mesh, share, from_m, length, atlas_px, cells, suffix)
+        lod, written = build_far(out_dir, mesh, share, from_m, length, atlas_px, cells, suffix, care)
         mesh["lods"] = [lod]
         files += written
     return files
@@ -639,5 +689,5 @@ def add_far_mesh(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas
     return files
 
 
-__all__ = ["FAR_FROM_LENGTHS", "atlas_size", "FAR_MARGIN_SHARE", "FAR_SHARE", "FAR_SUFFIX", "add_far_mesh", "add_far_meshes", "build_far", "far_from_m", "far_name",
-           "far_triangles", "grid_cells", "outline_iou", "outline_px", "piece_shares", "sample", "skin", "with_edge_band"]
+__all__ = ["FAR_FROM_LENGTHS", "atlas_size", "FAR_MARGIN_SHARE", "FAR_SHARE", "FAR_SUFFIX", "FarCare", "add_far_mesh", "add_far_meshes", "build_far", "far_from_m", "far_name",
+           "far_triangles", "grid_cells", "held_points", "outline_iou", "outermost", "outline_px", "piece_shares", "sample", "skin", "with_edge_band"]

@@ -93,6 +93,11 @@ func is_lance() -> bool:
 	return beam_kind == BEAM_PULSED and role == &"fighter"
 
 
+## Whether a capital's weapon is there for fighters (`role` af), which it takes before capitals.
+func is_against_fighters() -> bool:
+	return role == &"af"
+
+
 ## What a pilot and the HUD lead a target with: a bolt's speed and life, or a lance's, which crosses its whole reach in the
 ## one tick the hit resolver sweeps it (so the lead is next to nothing and ends at its range).
 func aim_speed_mps() -> float:

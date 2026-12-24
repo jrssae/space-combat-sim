@@ -1,0 +1,24 @@
+{
+ "_licence": "CC BY (https://creativecommons.org/licenses/by/4.0/): measured from a third-party reference model by Canison (https://www.thingiverse.com/thing:3784126), not GPL; attribution in docs/third-party.md, 'Reference-derived data'",
+ "half_angle_deg": {
+  "main_bow_top": 35.0,
+  "main_bow_low": 37.0,
+  "main_pod_r": 50.0,
+  "main_pod_l": 50.0,
+  "main_stern_r": 29.0,
+  "main_stern_l": 29.0,
+  "small_bow_top_r": 25.0,
+  "small_bow_top_l": 25.0,
+  "small_bow_low_r": 27.0,
+  "small_bow_low_l": 27.0,
+  "small_chin_r": 44.0,
+  "small_chin_l": 44.0,
+  "small_side_top_r": 32.0,
+  "small_side_top_l": 32.0,
+  "small_side_low_r": 35.0,
+  "small_side_low_l": 35.0,
+  "small_aft_r": 32.0,
+  "small_aft_l": 32.0,
+  "small_dish": 29.0
+ }
+}

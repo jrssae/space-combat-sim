@@ -1,9 +1,8 @@
 class_name MeshAssets
 extends RefCounted
 ## Loads a hull's mesh (M4-T30a, architecture §7, §17.18): the textured mesh the generator wrote under the manifest's `mesh` section
-## (`<asset>.glb` with its UV atlas and the four maps, one material per surface lit by the scene's lights). Every hull has one from
-## M4-T30d, the break-up chunks too (`chunk_mesh`, on their parent's materials). One material per surface per asset, so the renderer
-## instances every copy of a hull. Godot's scene importer builds each mesh's levels of detail.
+## (`<asset>.glb` with its UV atlas and the four maps), the break-up chunks too (`chunk_mesh`, on their parent's materials). One
+## material per surface per asset, so the renderer instances every copy of a hull. Godot's importer builds the levels of detail.
 
 const LIVERY_SHADER: Shader = preload("res://assets/shaders/hull_livery.gdshader")
 const HULL_GLASS_SHADER: Shader = preload("res://assets/shaders/hull_glass.gdshader")
@@ -22,9 +21,8 @@ const GLASS_SURFACE: String = "glass"
 ## The surface the generator puts a hull's painted running lamps on (M10-T97), so they can go out with the running lights.
 const LAMP_SURFACE: String = "lamps"
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
-## The maps a texture detail set replaces (`settings.texture_detail`, M5-T40); the glow is the same in every set.
+## The maps a texture detail set replaces (`settings.texture_detail`, M5-T40); the glow is the same in every set; glass has no normal map.
 const DETAIL_KEYS: Array[String] = ["albedo", "normal", "orm"]
-## The same for a glass surface, which has no normal map.
 const GLASS_DETAIL_KEYS: Array[String] = ["albedo", "orm"]
 ## Every map a glass surface draws: a set written smaller names its own glow map too (M10-T50).
 const GLASS_KEYS: Array[String] = ["albedo", "orm", "emissive"]
@@ -250,8 +248,8 @@ static func _surface_named(surfaces: Array, name: String, index: int) -> Diction
 	return surfaces[index] if index < surfaces.size() else {}
 
 
-## A surface's material: the standard one, the sheen layer's for a surface that names a `sheen` (M10-T06), the per-ship band
-## colours' for one that names a `band_tint` (M10-T53), or the sharp crease band's for one that names an `edge_band` (M10-T68).
+## A surface's material: the standard one, or that of what it names: a `sheen` layer (M10-T06), a `band_tint` per ship (M10-T53), a
+## sharp `edge_band` on its creases (M10-T68) or a colored `highlight`.
 static func paint_material(dir: String, surface: Dictionary) -> Material:
 	if HULL_SHEEN.wants(surface):
 		return HULL_SHEEN.make(dir, surface)
@@ -259,6 +257,8 @@ static func paint_material(dir: String, surface: Dictionary) -> Material:
 		return BandTintMaterial.make(dir, surface)
 	if HullEdgeBandMaterial.wants(surface):
 		return HullEdgeBandMaterial.make(dir, surface)
+	if TintedHighlightMaterial.wants(surface):
+		return TintedHighlightMaterial.make(dir, surface)
 	return textured_material(dir, surface)
 
 

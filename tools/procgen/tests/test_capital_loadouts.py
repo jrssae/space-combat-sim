@@ -92,6 +92,15 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual([self.weapons[wid]["role"] for wid in primus["weapons"]], ["ac", "af"], "the big capitals first, the small fighters first")
         self.assertEqual((primus["hull"], primus["jump"], primus["interceptors"], primus["launches"]), (30000, "own", {}, {}))
 
+    def test_the_sharlin_has_beams_alone_big_ones_for_capitals_and_small_ones_for_fighters(self) -> None:
+        sharlin = self.hulls["minbari_sharlin"]
+        self.assertEqual(sharlin["weapons"], {"minbari_neutron_cannon": 6, "minbari_fusion_cannon": 13}, "12 small ones and the dish")
+        big, small = (self.weapons[wid] for wid in sharlin["weapons"])
+        self.assertEqual([(w["kind"], w["role"], w["range_m"]) for w in (big, small)], [("beam_pulsed", "ac", 9000), ("beam_pulsed", "af", 3000)])
+        self.assertGreater(big["cycle_s"], small["cycle_s"], "the big ones recharge more slowly")
+        self.assertNotIn("minbari_em_pulse", self.weapons)
+        self.assertEqual((sharlin["interceptors"], sharlin["launches"], sharlin["jump"]), ({}, {"minbari_nial": 15}, "own"))
+
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]
         for ship in ships:
@@ -158,6 +167,11 @@ class ManifestCheckTests(unittest.TestCase):
         self.assertIn("bays launch", loadout.problems(self.built(bays=[visitors], cradles=pads[:3]), self.LOADOUTS, "ship")[0])
         own = {**visitors, "visitors_only": False}
         self.assertIn("bays launch", loadout.problems(self.built(bays=[own], cradles=pads), self.LOADOUTS, "ship")[0])
+
+    def test_a_craft_only_the_berths_name_is_a_visitor(self) -> None:
+        """The Sharlin's bays: they launch the ship's own fighters, and a shuttle berths there too."""
+        shared = {"name": "bay", "craft": "starfury_ally", "capacity": 4, "berths": 1, "berth_craft": ["shuttle"], "visitors": True}
+        self.assertEqual(loadout.problems(self.built(bays=[shared]), self.LOADOUTS, "ship"), [])
 
     def test_a_fixed_gun_turns_no_further_than_its_arc(self) -> None:
         data = {"weapons": {"bow": {"kind": "bolt_fixed"}, "gimbal": {"kind": "bolt_fixed", "arc_deg": 16}},
