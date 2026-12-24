@@ -40,7 +40,7 @@ The sky is not lit: stars and nebula are emitters.
 roughness and metal packed as ORM, and emission (sRGB, at the surface's `emissive_strength`). A Starfury's hull is
 `hull_livery.gdshader`, the same maps with the wing's livery layered in the shader; its glass is `hull_glass.gdshader`.
 
-**Ambient.** `settings.ambient_level` (0.3) is the environment's ambient light, white, on every side, so the dark side of a hull stays
+**Ambient.** `settings.ambient_level` (0.1) is the environment's ambient light, white, on every side, so the dark side of a hull stays
 legible against the black sky; it applies live. Sky reflections are off, so the hulls keep the look they were approved with.
 
 **Nothing on a hull lights anything else.** Windows, the buoy's lens, the nozzle throats and the Starfury's cabin glow are emissive
