@@ -235,7 +235,7 @@ at the target's range (`docs/architecture/capital-ships/weapons.md` §22.7, "Loc
    A shot that touches the hull even straight ahead stops the build: move the muzzle clear.
 3. Hold it in the hull's test with `crossing_checks.check(...)`, and add the hull to `tests/integration/test_capital_crossing.gd`.
 
-A build stops when such a mount does not opt in. A gun that lays itself within a small swing (the Hyperion's 3 deg) goes in
+A build stops when such a mount does not opt in. A gun that lays itself (the Hyperion's hinged cannons) goes in
 `crossing.EXEMPT` with its reason.
 
 ### Guns that turn

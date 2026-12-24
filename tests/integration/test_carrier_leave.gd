@@ -210,6 +210,17 @@ func test_with_no_drive_they_go_through_a_friendly_ships_point() -> void:
 	assert_gt(n["through"], 0)
 
 
+func test_a_friends_point_that_closes_before_it_is_there_is_no_way_out() -> void:
+	await _carriers([&"ea_nova", &"ea_hyperion"], true)
+	var friend: CapitalShip = caps[&"ea_hyperion"]
+	friend.release_helm()
+	_hull_to(friend, 0.29)
+	await _fly(100.0, func() -> bool: return brains.withdrawing_via(friend) == CapitalWithdraw.VIA_OWN_POINT)
+	assert_eq(brains.withdrawing_via(friend), CapitalWithdraw.VIA_OWN_POINT)
+	var way: Dictionary = CapitalWithdraw.way_out(caps[&"ea_nova"], main.world, brains._jump_pool())
+	assert_eq(way["via"], CapitalWithdraw.VIA_GATE, "its friend is gone long before it could follow")
+
+
 func test_with_nothing_hostile_about_they_dock_first() -> void:
 	await _carriers([&"ea_hyperion"], false)
 	var cap: CapitalShip = caps[&"ea_hyperion"]
@@ -244,8 +255,9 @@ func test_through_a_gate_those_late_to_dock_come_along_and_nobody_is_in_its_mout
 	assert_gt(n["through"], 0, "those late flew in after it")
 
 
-# A Nova on its way to the point of a friendly Omega, which is destroyed: `opened` whether its point had opened by then.
-func _friend_lost(opened: bool) -> CapitalShip:
+# A Nova on its way to the point of a friendly Omega, which is destroyed, or goes `through` it long before the Nova is there:
+# `opened` whether its point had opened by then.
+func _friend_lost(opened: bool, through: bool = false) -> CapitalShip:
 	await _carriers([&"ea_nova"], true)
 	var nova: CapitalShip = caps[&"ea_nova"]
 	var friend: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "FRIEND", main.world.rest_velocity())
@@ -263,8 +275,11 @@ func _friend_lost(opened: bool) -> CapitalShip:
 		return brains.withdrawing_via(nova) == CapitalWithdraw.VIA_FRIENDLY_POINT and (not opened or point.is_open_for(JumpVortex.Direction.DEPARTURE)))
 	assert_eq(brains.withdrawing_via(nova), CapitalWithdraw.VIA_FRIENDLY_POINT)
 	assert_eq(point.is_open_for(JumpVortex.Direction.DEPARTURE), opened)
-	friend.damageable.kill()
-	await _fly(6.0)
+	if through:
+		point.opener_through_at_s = SimClock.now()
+	else:
+		friend.damageable.kill()
+	await _fly(30.0 if through else 6.0)
 	assert_false(point.is_active(), "its point went with it")
 	return nova
 
@@ -288,6 +303,14 @@ func _leaves_through_the_gate(nova: CapitalShip, rams: int = 0) -> void:
 
 func test_its_friend_destroyed_on_its_way_it_leaves_through_the_gate() -> void:
 	await _leaves_through_the_gate(await _friend_lost(true), 1)
+
+
+func test_its_friend_through_long_before_it_makes_for_the_gate() -> void:
+	var nova: CapitalShip = await _friend_lost(true, true)
+	assert_eq(brains.exits_lost, 1)
+	assert_eq(brains.withdrawing_via(nova), CapitalWithdraw.VIA_GATE)
+	assert_eq(_count(&"ea_nova")["lost"], 0)
+	assert_not_null(brains.leave_of(nova), "its fighters are still with it")
 
 
 func test_its_friend_destroyed_before_the_point_opens_it_leaves_through_the_gate() -> void:

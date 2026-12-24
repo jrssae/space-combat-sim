@@ -35,16 +35,17 @@ _NO_HI: Vec3 = (_INF, _INF, _INF)
 @dataclass
 class Relief:
     """What a layout paints on some points: height in metres (0 the plate), seam line cover 0..1, the plate's albedo factor and
-    roughness shift."""
+    its roughness and metal shifts."""
 
     height: np.ndarray
     line: np.ndarray
     tint: np.ndarray
     rough: np.ndarray
+    metal: np.ndarray
 
     @staticmethod
     def flat(n: int) -> Relief:
-        return Relief(np.zeros(n), np.zeros(n), np.ones(n), np.zeros(n))
+        return Relief(np.zeros(n), np.zeros(n), np.ones(n), np.zeros(n), np.zeros(n))
 
 
 def _keyed_hash(keys: np.ndarray, *salts: int) -> np.ndarray:
@@ -136,9 +137,9 @@ def _on_allowed(feature: Feature, p: np.ndarray, n: np.ndarray, line_m: float, d
         feature._paint_all(p, n, line_m, depth_m, out, ok)
         return
     sub = np.flatnonzero(ok)
-    part = Relief(out.height[sub], out.line[sub], out.tint[sub], out.rough[sub])
+    part = Relief(out.height[sub], out.line[sub], out.tint[sub], out.rough[sub], out.metal[sub])
     feature._paint_all(p[sub], n[sub], line_m, depth_m, part, np.ones(len(sub), dtype=bool))
-    out.height[sub], out.line[sub], out.tint[sub], out.rough[sub] = part.height, part.line, part.tint, part.rough
+    out.height[sub], out.line[sub], out.tint[sub], out.rough[sub], out.metal[sub] = part.height, part.line, part.tint, part.rough, part.metal
 
 
 @dataclass(frozen=True)

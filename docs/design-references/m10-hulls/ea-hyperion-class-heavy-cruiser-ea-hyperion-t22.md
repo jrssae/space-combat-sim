@@ -1,22 +1,19 @@
 # EA Hyperion-class heavy cruiser (`ea_hyperion`, T22)
 
-- **Reference.** `EA Hyperion Class Heavy Cruiser.stl`, mapping `--right=+x --up=+z --aft=-y`, 1 025.39 m. Box 249 m wide,
-  267 m tall. Show: `ea_hyperion/` (four stills; the name painted on the hull).
-- **Forward hull** (0 to 45 %). A long wedge, widest (about 140 m) at 30 to 40 %, tapering to a blunt bow 60 m wide; its
-  top is flat, its keel slopes up to the bow. At the bow, a cluster of **four gun barrels** about 60 m long (the heavy
-  plasma cannons) projects forward. Dome turrets (about 25 m) sit on the roof at 27 % and 37 %, on the flanks at 27 %
-  and 37 %, and under the keel.
-- **Command tower** (33 to 45 %). A tall fin rises from the forward hull's roof to y +120 with a dome turret on top; a
-  matching ventral fin drops to y -120 with two turret domes. These are the "big guns mounted forward" and the bridge.
-- **Truss** (45 to 66 %). The hull narrows into an **open lattice spine** (two triangulated girders about 60 m wide, 50 m
-  deep) carrying a dorsal service pipe; a box module (66 to 72 %, about 60 m square) with a dome turret sits on it.
-- **Aft spine** (72 to 85 %): a narrower solid spine to the engine block.
-- **Engine block** (85 to 94 %). A wide flat block (about 240 m across, 50 m tall) with fuel tanks at its four corners
-  and a dome turret on top; **three engine bells** (90 to 100 %), each about 45 m across, in a row.
-- **Weapons and bays (TBP, WPL).** 2 heavy and 2 medium plasma pulse cannons, 2 phased particle cannons, 4 pulse discharge
-  cannons (the domes), 2 torpedo tubes. **Launches 6 Starfuries and 2 shuttles** (Q49): a launch bay in the forward
-  hull's flank at 40 to 45 % (the show's still 03 shows a lit bay door low on the flank).
-- **Subsystems.** Bridge: the command tower. Reactor: the box module on the truss. Hangar: forward hull flank. Engines:
-  the block.
-- **Colours (show).** Light grey hull with **broad royal-blue bands** round the hull and the tower, white panels,
-  "HYPERION" in dark letters on the flank, the EA roundel; engines glow blue.
+- **Reference.** `EA Hyperion Class Heavy Cruiser.stl`, mapping `--right=+x --up=+z --aft=-y`, at **1 188 m** (Q213). It is a print
+  miniature: its shape and proportions count, and the show's stills win on a detail. As built, with every size:
+  `docs/assets-capital/ships/ea_hyperion.md`.
+- **Nose.** A blunt face with an array of antenna rods running straight ahead, small lights at their tips; a second array in the dark opening of the
+  keel pod's chin. Neither is a weapon.
+- **Forward hull.** A long wedge that widens to its aft end, flat on top with rounded edges; a raised deck behind an open well that holds the two hinged
+  heavy cannons; a keel pod under it; dome turrets on the deck and the flanks; stubby side wings at its aft end with a beam in each front.
+- **Command tower.** A tall rounded block through the hull, up and down, with a blue band round each half; a fin behind it with rows of lit windows; a crown
+  with a drum, a yellow-banded saucer and a dome turret on top; two turret drums at its foot; a forward dish. A round docking port in its aft face.
+- **Spine.** A light cover over a deep dark beam, the hangar bump with three Starfury bay doors in each flank, and an open truss beneath.
+- **Module.** A square box on the spine with a dome turret and four round torpedo covers on its roof.
+- **Engine block.** A wide flat block with fuel tanks ahead of its corners and a dome turret on top; **three engine bells** in a row.
+- **Weapons and bays (Q216, Q213).** 2 heavy plasma cannons that only tilt, 2 medium plasma, 2 particle beams, 4 light pulse turrets, 4 vertical
+  torpedo tubes, 2 interceptors. **Launches 6 Starfuries**; no shuttles of its own.
+- **Subsystems.** Bridge: the command tower. Reactor: the module. Hangar: the bump. Engines: the block.
+- **Colors (show).** Light gray sheet metal with **broad royal-blue bands** round the hull and the tower, dark steel domes and beams, the name on the
+  bow and the tower, the hull number large on each flank, the Earth Alliance emblem on the tower; engines glow blue.

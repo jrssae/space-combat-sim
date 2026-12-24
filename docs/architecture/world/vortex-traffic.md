@@ -70,7 +70,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
 - **Size** (`VortexFit.for_ship`, Q211). The mouth is twice as wide as the larger of the opener's width and height (never under 120 m),
   arriving and leaving; its length does not count. The funnel is 1.6 mouth radii deep, or as deep as the ship is long if that is
   more. Coming out as a group, the mouth widens only as far as its outermost ship needs (`widen_for`). Across: Primus 1 870 m,
-  Avioki 2 616, Vorchan II 1 569, Omega 1 239, Hyperion 639, strike carrier 448; the hull reaches 0.50 to 0.60 of the way to the
+  Avioki 2 616, Vorchan II 1 569, Omega 1 239, Hyperion 681, strike carrier 448; the hull reaches 0.50 to 0.60 of the way to the
   rim (`test_own_jump_points`). In the funnel a capital's turning sections shrink with it (`CapitalRotor.shrink`) and their
   bodies are out of play: the hull's stands for the whole ship.
 - **Time** (`VortexTiming`, `data/jump/vortex_look.json` `point`). Fully open, a ship's own point stays `hold_s` (20 s), or until

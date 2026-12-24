@@ -9,7 +9,10 @@ extends RefCounted
 ## rests; `tilt_deg` the least and most it lifts from the plane it turns in; `floor_deg`, for a gun its own hull lets dip less at some
 ## bearings, `[bearing, lowest tilt]` points with straight lines between them; and `neighbor`, the pair beside it (`name`): of the two
 ## only one at a time turns past abeam toward the other, which keeps `keep_off_deg` off its own way back, and within `near_deg` of
-## that way a pair is raised `near_tilt_deg` or more.
+## that way a pair is raised `near_tilt_deg` or more. `rest_tilt_deg` is how high the barrels lie at rest (level without it).
+##
+## An arc with no width (`from_deg` = `to_deg` = 0) is a **hinge**: the gun only tilts, and its ship's helm turns it onto a target. It
+## counts as a fixed gun (`on_axis`), locked ahead for the brain and the pilot, and fires once its barrels' line meets the target.
 
 ## A cone for what weighs a mount by a cone alone (the capital's brain): round the arc's middle, never wider than this, deg; for a
 ## gun that turns all the way round, everything over its lowest tilt.
@@ -23,7 +26,7 @@ static func has_arc(entry: Dictionary) -> bool:
 
 
 ## What the arc of `entry` changes in its mount (`CapitalGunMounts`): `axis`, `zero`, `half_deg` and `pick_half_deg` in the arc's
-## own frame, `cone_axis` and `cone_half_deg`, and `arc`: `{half_deg, max_elevation_deg, rest_deg, floor_deg, neighbor}` with the
+## own frame, `cone_axis` and `cone_half_deg`, and `arc`: `{half_deg, max_elevation_deg, rest_deg, rest_tilt_deg, floor_deg, neighbor}` with the
 ## floor's points as azimuths in that frame and the neighbor's entry as the file gives it. Empty without one.
 static func of_entry(entry: Dictionary) -> Dictionary:
 	if not has_arc(entry):
@@ -39,6 +42,7 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 	var middle: Vector3 = _round(ahead, out, 0.5 * (from + to))
 	var rest: Vector3 = _round(ahead, out, deg_to_rad(float(arc.get("rest_deg", 0.0))))
 	var full: bool = absf(to - from) >= TAU - 1e-6
+	var hinge: bool = is_equal_approx(from, to)
 	var low := PackedFloat64Array()
 	for point: Array in arc.get("floor_deg", []):
 		low.append_array([rad_to_deg(azimuth(up, middle, _round(ahead, out, deg_to_rad(float(point[0]))))), float(point[1])])
@@ -48,14 +52,16 @@ static func of_entry(entry: Dictionary) -> Dictionary:
 		"zero": middle,
 		"half_deg": 90.0 - float(tilt[0]),
 		"pick_half_deg": 90.0 - float(tilt[0]),
-		"on_axis": false,
-		"cone_axis": up if full else (middle * cos(mid_tilt) + up * sin(mid_tilt)).normalized(),
-		"cone_half_deg": 90.0 - float(tilt[0]) if full else minf(CONE_HALF_LEVEL_DEG + float(tilt[1]) - float(tilt[0]), CONE_HALF_MAX_DEG),
+		"on_axis": hinge,
+		"cone_axis": middle if hinge else up if full else (middle * cos(mid_tilt) + up * sin(mid_tilt)).normalized(),
+		"cone_half_deg": 0.0 if hinge else 90.0 - float(tilt[0]) if full \
+				else minf(CONE_HALF_LEVEL_DEG + float(tilt[1]) - float(tilt[0]), CONE_HALF_MAX_DEG),
 		"arc": {
 			"half_deg": rad_to_deg(0.5 * absf(to - from)),
 			"max_elevation_deg": float(tilt[1]),
 			"rest_deg": rad_to_deg(azimuth(up, middle, rest)),
 			"rest": rest,
+			"rest_tilt_deg": float(arc.get("rest_tilt_deg", 0.0)),
 			"floor_deg": low,
 			"neighbor": arc.get("neighbor", {}),
 		},
@@ -81,6 +87,8 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 			toward = rad_to_deg(azimuth(m["axis"], m["zero"], places[other] - (m["position"] as Vector3)))
 		rows.set_mount_arc(index, arc["half_deg"], arc["max_elevation_deg"], arc["rest_deg"], indices.get(other, -1), toward,
 				float(beside.get("keep_off_deg", 0.0)), float(beside.get("near_deg", 0.0)), float(beside.get("near_tilt_deg", 0.0)))
+		if float(arc["rest_tilt_deg"]) != 0.0:
+			rows.set_mount_rest_tilt(index, arc["rest_tilt_deg"])
 		if not (arc["floor_deg"] as PackedFloat64Array).is_empty():
 			rows.set_mount_floor(index, arc["floor_deg"])
 		var rig: Dictionary = TurretRig.entry_of(str(m.get("rig", "")))

@@ -8,7 +8,7 @@ in [Weapons](weapons.md) §22.7, the interceptors in §22.8.
 ```
 native/src/capital_gun_arcs.rs      the arc's limits, the lay inside it, the neighbor rule, the way back to rest; engine-free, under
                                     test_sim_core's guard; Rust tests in capital_gun_arcs/tests.rs
-native/src/capital_gun_rows.rs      + set_mount_arc, set_mount_barrels, set_mount_body; arc_poses, the angles the models show
+native/src/capital_gun_rows.rs      + set_mount_arc, set_mount_rest_tilt, set_mount_barrels, set_mount_body; arc_poses, the angles the models show
 src/capital/capital_gun_arcs.gd     CapitalGunArcs: a hardpoint's `arc` read into the rows' frame, and joined to the rows
 src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model that turns, its body and hit surface, posed from the rows
 ```
@@ -22,6 +22,11 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   interceptor may have one. A mount without an `arc` runs none of this and behaves as before. No code names a hull.
 - **All the way round.** A turret's `arc` runs from -180 to 180 degrees (`side` `round`): it has no end to stop at, so it turns the
   shorter way, past dead astern too, and the picture with it. The brain weighs it by everything over its lowest tilt.
+- **A hinge.** An `arc` with no width (`from_deg` and `to_deg` both 0) only tilts (`Mount::hinged`): the gun lays its own height and
+  its ship's helm turns it onto the target, so everything else is a fixed gun's (§22.7). It holds targets up to 25 degrees outside its
+  swing for the helm, and fires once its barrels' line meets the hull. `rest_tilt_deg` is how high it rests. The brain counts it as
+  locked ahead, so the bow is kept on the target, but never pitches the bow for it (`MOUNT_HINGED`); on its pilot's trigger it lies on the
+  selected target, or level. The Hyperion's roof cannons (`ea_hyperion_guns.py`): 4 degrees below level to 41 above.
 - **The neighbor rule.** `neighbor` names the pair beside it (`name`) and the rule the two share: only one of them at a time turns
   past abeam toward the other, which keeps `keep_off_deg` off its own way back; within `near_deg` of that way a pair is raised
   `near_tilt_deg` or more. The lay holds each pose to it every tick (`refresh`, `lay`), not only the picks; a pair waits beside the
@@ -44,7 +49,7 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
 - **The Nova** (`tools/procgen/parts/ea_nova_guns.py`): 4 aft swivel pairs, 180 degrees outboard and 0 to 45 of tilt; 4 interceptor
   pairs, the same but down to 10 below level (`floor_deg`: less ahead and astern), so that two level Novas meet each other's bolts; and
   2 hangar pairs, 180 degrees and level. An interceptor pair cannot meet a shot coming in steeper than its tilt.
-- **Tests.** Rust `capital_gun_arcs::tests`; GUT `test_capital_gun_pairs` (arc, tilt, neighbor, body, fire, wreck),
+- **Tests.** Rust `capital_gun_arcs::tests`; `capital_gun_kernels::tests::hinged`; GUT `test_ea_hyperion` (the hinge), `test_capital_gun_pairs` (arc, tilt, neighbor, body, fire, wreck),
   `test_capital_gun_pair_threads` (two Novas, 1 against 6 threads, the cost), `test_capital_gun_mounts`, `test_capital_interceptors`;
   Python `test_ea_nova` (the arcs, the shapes, no pose reaching a crossing line).
 

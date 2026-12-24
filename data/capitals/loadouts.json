@@ -716,14 +716,13 @@
     "ea_plasma_medium": 2,
     "ea_particle_cannon": 2,
     "ea_pulse_light": 4,
-    "ea_torpedo": 2
+    "ea_torpedo": 4
    },
    "interceptors": {
-    "ea_interceptor": 4
+    "ea_interceptor": 2
    },
    "launches": {
-    "starfury_ally": 6,
-    "ea_shuttle": 2
+    "starfury_ally": 6
    },
    "lays_mines": null
   },

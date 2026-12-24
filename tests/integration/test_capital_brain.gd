@@ -158,7 +158,7 @@ func test_only_a_hull_whose_loadout_asks_is_told_to_fight_bow_on() -> void:
 		var cap: CapitalShip = CapitalShip.create(type, Factions.EARTH_ALLIANCE, "Asked", Vector3.ZERO)
 		var numbers: PackedFloat64Array = CapitalBrainSpec.brain_numbers(cap)
 		assert_eq(numbers[-1], 1.0 if type == &"ea_omega" else 0.0, String(type))
-		assert_eq(_locked(cap).is_empty(), type != &"ea_omega", "%s: guns locked ahead" % type)
+		assert_false(_locked(cap).is_empty(), "%s: both have weapons locked ahead, one asks" % type)
 		cap.free()
 
 

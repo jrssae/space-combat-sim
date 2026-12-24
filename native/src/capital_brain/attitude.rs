@@ -9,7 +9,7 @@ use crate::rows::Surface;
 use crate::surface;
 use crate::v3::{add, cross, dot, length, neg, normalized, rotated, scale, xform};
 
-use super::{BrainMount, CapitalSpec, Memory, ROLE_PD, Tuning};
+use super::{BrainMount, CapitalSpec, MOUNT_HINGED, Memory, ROLE_PD, Tuning};
 
 const S2: f32 = std::f32::consts::FRAC_1_SQRT_2;
 const S3: f32 = 0.577_350_26;
@@ -154,9 +154,10 @@ fn locked_ahead(m: &BrainMount) -> bool {
 }
 
 /// How high over the ship's middle the lines of its weapons locked ahead run, m (each weighed by its damage), when the bow must
-/// be aimed for them: none without any, or when they balance about the middle and the bow does as well.
+/// be aimed for them: none without any, or when they balance about the middle and the bow does as well. Guns on a hinge tilt by
+/// themselves and are left out.
 pub fn locked_height(spec: &CapitalSpec) -> Option<f64> {
-    let (sum, dps) = locked(spec).fold((0.0, 0.0), |(s, d), m| (s + m.dps * f64::from(m.at.y), d + m.dps));
+    let (sum, dps) = locked(spec).filter(|m| m.kind != MOUNT_HINGED).fold((0.0, 0.0), |(s, d), m| (s + m.dps * f64::from(m.at.y), d + m.dps));
     (dps > 0.0).then(|| sum / dps).filter(|h| h.abs() > BALANCED_M)
 }
 

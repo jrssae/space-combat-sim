@@ -7,7 +7,7 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Ship | Id | Chart (m) | In the game (m) | Taken by |
 |---|---|---|---|---|
 | White Star | `isa_whitestar` | **268** | not built | T33 |
-| Hyperion | `ea_hyperion` | **1 188** | 1 069 | T22 (Q213) |
+| Hyperion | `ea_hyperion` | **1 188** | 1 188 | done (T22, Q213) |
 | Omega | `ea_omega` | **1 717** | 1 714.3 | its next rebuild |
 | Nova | `ea_nova` | **1 455** | 1 455 | done |
 | Starfury | `starfury_aurora` | **9.56** | 9.83 | T129 |

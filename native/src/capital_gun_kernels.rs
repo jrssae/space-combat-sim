@@ -75,7 +75,8 @@ pub struct Mount {
     pub zero: Vector3,
     /// The lowest elevation above the cone's base plane, rad (the cone's half angle is 90 deg less this).
     pub min_elevation: f64,
-    /// A fixed gun (Q71): it fires along its axis when its ship's helm brings the target onto the line.
+    /// A fixed gun (Q71): it fires along its axis when its ship's helm brings the target onto the line. With an arc it is a gun on a
+    /// hinge (`hinged`), which tilts along that line by itself.
     pub fixed: bool,
     /// The lowest elevation a target may lie at to be picked or held, rad: the aim's own, wider for a fixed gun so it holds
     /// a target the helm is turning onto.
@@ -459,7 +460,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     if !open {
         return;
     }
-    let from = line_from(m, pivot, frame.up);
+    let from = if m.hinged() { add(pivot, scale(a.axis, m.barrel_m as f32)) } else { line_from(m, pivot, frame.up) };
     // A fixed gun's bolt flies down its barrel's line, wherever its aim point lies.
     let to = if m.fixed { add(pivot, scale(a.axis, a.range_m as f32)) } else { a.lead_point };
     if own_hull_blocks(world, owner, m.body, from, to) {
@@ -604,7 +605,7 @@ pub(crate) fn target_velocity<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, 
 }
 
 // How far off row `j`'s aim point a gun's line may pass and still fire, m.
-fn aim_allowance(rows: &Rows, j: usize) -> f64 {
+pub(crate) fn aim_allowance(rows: &Rows, j: usize) -> f64 {
     if is_capital(rows, j) {
         (rows.radii[j] * CAPITAL_AIM_SHARE).max(CAPITAL_AIM_MIN_M)
     } else {
@@ -623,10 +624,10 @@ pub fn target_hull(rows: &Rows, j: usize, tier: bool) -> bool {
     live_hull(rows, j) || (tier && rows.flags[j] & FLAG_TIER != 0 && !rows.is_mine[j])
 }
 
-// Where a mount's line of fire starts for the own-hull test: a turret's just over its base, a fixed gun's at its muzzle (its
-// bolt starts there, so the pod around its barrel never hides the target). `up` is the mount's axis in World.
+// Where a mount's line of fire starts for the own-hull test: a turret's just over its base (a hinged gun's over its hinge), a fixed
+// gun's at its muzzle (its bolt starts there, so the pod around its barrel never hides the target). `up` is the mount's axis in World.
 pub(crate) fn line_from(m: &Mount, pivot: Vector3, up: Vector3) -> Vector3 {
-    let lift = if m.fixed { m.barrel_m } else { LINE_LIFT_M };
+    let lift = if m.fixed && !m.hinged() { m.barrel_m } else { LINE_LIFT_M };
     add(pivot, scale(up, lift as f32))
 }
 
@@ -702,7 +703,8 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     }
     if let Some(arc) = &m.arc {
         let frame = tk::frame(basis, Vector3::ZERO, Vector3::ZERO, m.axis, m.zero);
-        return d < 1e-6 || arc.bears(&frame, scale(rel, (1.0 / d) as f32), m.min_elevation, aim_allowance(rows, j) / d);
+        let slack = aim_allowance(rows, j) / d.max(1e-6) + if m.fixed { arcs::HELM_RAD } else { 0.0 };
+        return d < 1e-6 || arc.bears(&frame, scale(rel, (1.0 / d) as f32), m.min_elevation, slack);
     }
     if m.crossing.is_some() {
         // The helm aims it, so its cone stands round the ship's middle line and a pair either side holds the same targets.
@@ -874,11 +876,11 @@ fn visible_point<F: Fn(i64) -> Option<usize>>(
     let surface = rows.surface(j)?;
     let (basis, origin) = (&rows.bases[j], rows.positions[j]);
     // The parts lying highest over the mount's base (for a fixed gun, nearest its line) clear its own hull most easily.
-    let axis = normalized(xform(own_basis, m.axis));
+    let axis = normalized(xform(own_basis, m.helm_line()));
     // A gun with no swing never points at them: when its barrel's own line is free, its helm can bring that line onto the target.
     let line_free = m.fixed
         && m.crossing.is_none()
-        && m.min_elevation >= std::f64::consts::FRAC_PI_2
+        && (m.hinged() || m.min_elevation >= std::f64::consts::FRAC_PI_2)
         && !own_hull_blocks(world, owner, m.body, from, add(from, scale(axis, m.spec.reach_m() as f32)));
     points.clear();
     points.extend(surface.volumes.iter().enumerate().map(|(k, v)| {
