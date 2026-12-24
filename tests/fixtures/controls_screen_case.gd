@@ -1,6 +1,6 @@
 class_name ControlsScreenCase
 extends GutTest
-## The shared harness of the Controls page tests: the frame and the page on a scratch user folder, a recording game, and the
+## The shared harness of the mapping pages' tests: the frame and the page on a scratch user folder, a recording game, and the
 ## helpers that dispatch pad, key and mouse events and read the list back.
 
 const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
@@ -49,18 +49,20 @@ func _clean() -> void:
 # --- Helpers -----------------------------------------------------------------------------------------------------
 
 
-## A frame whose root is a one-entry page, with the Controls page pushed on it: B can leave Controls and `depth()` is 2.
-func _open_controls() -> void:
+## A frame whose root is a one-entry page, with a mapping page pushed on it: B can leave the page and `depth()` is 2. The
+## focus is on the profile row, the first of the keyboard's page and the one under the layout on the controller's.
+func _open_controls(device: StringName = ControlsModel.PAD) -> void:
 	frame = FrameScene.instantiate() as MenuFrame
 	add_child_autofree(frame)
 	var home := ChoiceListScreen.new()
 	home.setup("HOME", [{"id": &"controls", "text": "Controls"}] as Array[Dictionary])
 	frame.set_root(home)
-	screen = MenuScreens.controls() as ControlsScreen
+	screen = MenuScreens.mapping(device) as ControlsScreen
 	screen.persist = false
 	frame.push_screen(screen)
 	await wait_process_frames(2)
-	await _pad(&"ui_down")  # the first row is the controller layout; most tests start on the profile below it
+	if device == ControlsModel.PAD:
+		await _pad(&"ui_down")
 
 
 func _dispatch(event: InputEvent) -> void:

@@ -510,7 +510,7 @@ func test_prompt_tab_history_and_enter() -> void:
 	_key(KEY_TAB, true)
 	_key(KEY_TAB, false)
 	assert_eq(prompt.text, "help ", "Tab completes")
-	prompt.text = "get settings.invert_"
+	prompt.text = "get settings.invert_y"
 	_key(KEY_TAB, true)
 	_key(KEY_TAB, false)
 	assert_eq(prompt.text, "get settings.invert_y ")

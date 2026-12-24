@@ -43,7 +43,7 @@ docking bay's way to the lane and in (into the bay) or out past the mouth (to th
 (straight through: `GateJump.skip_through`, the black, then the arrival) and the cargo visit's way to the hold point (put there,
 the pods start). Start still opens the pause menu there; the A that skipped fires nothing until released. Docking at a ship and a
 launch's burn have no such skip. The debug overlay is F3
-only. The mouse flies (its speed, smoothed over a few ticks, is the pitch and yaw rate command; `settings.mouse_full_rate_px_s`),
+only. The mouse flies (its speed, smoothed over a few ticks, is the pitch and yaw rate command, scaled by `settings.mouse_sensitivity`),
 mouse 1 fires, mouse 2 is the tap-or-hold target button, the wheel steps through the targets, the middle button is free look.
 The mouse is captured while flying and freed by holding Alt, the console, the pause or a lost window focus
 (`GodotInputSource.mouse_free` then reads it as idle).
@@ -206,7 +206,7 @@ those parts, so a player sees which button is which.
 **Pad layout (M10-T63).** Bindings are positional (the Xbox 360 layout: `a` bottom, `b` right, `x` left, `y` top). `PadLayout`
 (pure) names the layout in force (setting `pad_layout`: auto, xbox360, xbox_one, switch, playstation, generic; `Joypads` keeps
 `PadLayout.active` current from the setting and the first pad's name and GUID) and words each pad part through
-`PadLegend.tag_of`, so prompts, comms lines, hints and the Controls page show the printed labels. SDL3 reports a Nintendo pad's
+`PadLegend.tag_of`, so prompts, comms lines, hints and the mapping pages show the printed labels. SDL3 reports a Nintendo pad's
 face buttons by label, so under the Switch layout A/B and X/Y are swapped where buttons are read, captured and lit, and on the
 menus' `ui_*` pad actions (`PadUiBindings`).
 
@@ -379,7 +379,10 @@ unsaved, emits `changed(key, value)`), `reset(key)`, `save()`, `revert()`. Nothi
 
 | Key | Type | Default | Range / choices |
 |---|---|---|---|
-| `invert_y` | bool | false | |
+| `mouse_sensitivity` | float | 1.0 | 0.1-12.0; higher is more sensitive, for the ship and the free look alike (`MouseFeel`: 1 is 1200 px/s for the full turn rate and 0.12 degrees of look per pixel). A file with the older `mouse_full_rate_px_s` and `mouse_look_deg_per_px` loads with the same feel (`SettingsSchema.converted`) |
+| `mouse_look_ratio` | float | 1.0 | 0.005-70; console only: the free look's share of the sensitivity, other than 1 when an older file had tuned the two apart; the page's Defaults resets it too |
+| `invert_y` | bool | false | the ship's pitch, by the right stick and the mouse |
+| `invert_look_y` | bool | false | the free look's up and down, by the same; a file from before it takes the value of `invert_y`, which turned both |
 | `stick_deadzone` | float | 0.15 | 0.0-0.30 |
 | `trigger_deadzone` | float | 0.05 | 0.0-0.20 |
 | `target_hold_s` | float | 0.35 | 0.15-1.0 |

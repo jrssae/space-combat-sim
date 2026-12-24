@@ -121,7 +121,7 @@ static func wheel_steps(popup: PopupMenu) -> void:
 		popup.set_input_as_handled())
 
 
-## Whether the mouse wheel steps the rows now. A page waiting for a press (the controls page's capture) says no.
+## Whether the mouse wheel steps the rows now. A page waiting for a press (a mapping page's capture) says no.
 func takes_wheel() -> bool:
 	return true
 

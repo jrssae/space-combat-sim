@@ -68,11 +68,30 @@ func test_a_binding_it_cannot_name_is_shown_as_it_is() -> void:
 	assert_eq(ControlsModel.binding_text("pad:button:99"), "pad:button:99")
 
 
-func test_a_row_lists_the_action_and_all_its_bindings() -> void:
+func test_a_row_lists_the_action_and_its_bindings_on_the_pages_side() -> void:
 	var profile: ControlProfile = _profile({&"fire": ["pad:button:0", "key:Space", "mouse:1"], &"brake": []})
-	assert_eq(ControlsModel.row_text(profile, InputAdapter.FIRE), "Fire: A, Key Space, Mouse left")
-	assert_eq(ControlsModel.row_text(profile, InputAdapter.BRAKE), "Brake: (unbound)")
-	assert_eq(ControlsModel.row_text(profile, InputAdapter.AUTOTRACK), "Auto-track: (unbound)", "an action the profile lacks")
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.FIRE, ControlsModel.PAD), "Fire: A")
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.FIRE, ControlsModel.KEYS), "Fire: Key Space, Mouse left")
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.BRAKE, ControlsModel.PAD), "Brake: (unbound)")
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.AUTOTRACK, ControlsModel.KEYS), "Auto-track: (unbound)", "an action the profile lacks")
+
+
+func test_the_mouses_movement_is_named_where_it_flies_the_ship() -> void:
+	var profile: ControlProfile = _profile({&"pitch_up": ["pad:axis:3+", "key:K"]})
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.PITCH_UP, ControlsModel.KEYS), "Pitch up: Mouse movement, Key K")
+	assert_eq(ControlsModel.row_text(profile, InputAdapter.PITCH_UP, ControlsModel.PAD), "Pitch up: R stick down")
+
+
+func test_every_binding_is_on_exactly_one_side() -> void:
+	var profile: ControlProfile = ControlProfiles.store.default_profile()
+	for action: StringName in InputAdapter.ACTIONS:
+		var both: PackedStringArray = ControlsModel.descriptors_on(profile, action, ControlsModel.PAD)
+		both.append_array(ControlsModel.descriptors_on(profile, action, ControlsModel.KEYS))
+		var all: PackedStringArray = profile.descriptors_for(action)
+		both.sort()
+		all.sort()
+		assert_eq(both, all, "%s shows every binding on one of the two pages" % action)
+	assert_eq(ControlsModel.device_of("?Shift+E"), ControlsModel.KEYS, "one it cannot name still shows somewhere")
 
 
 func test_the_profile_row_flags_unsaved_changes() -> void:

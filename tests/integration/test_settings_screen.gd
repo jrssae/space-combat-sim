@@ -157,8 +157,6 @@ func test_changes_drive_the_audio_bus_volume() -> void:
 
 func test_a_group_page_lists_only_its_categories_and_is_titled() -> void:
 	for group: Dictionary in SettingsSchema.GROUPS:
-		if group["id"] == &"controls":
-			continue
 		var page: SettingsScreen = MenuScreens.settings_screen(group["id"]) as SettingsScreen
 		page.settings = settings
 		frame.push_screen(page)
@@ -169,3 +167,156 @@ func test_a_group_page_lists_only_its_categories_and_is_titled() -> void:
 		assert_false(wanted.is_empty())
 		assert_false(page.show_pad, "no controller diagram on a settings page")
 		frame.go_back()
+
+
+# --- The Controls page: the links to the mapping pages, the mouse and the two inversions ------------------------------
+
+
+func _open_controls() -> SettingsScreen:
+	var page: SettingsScreen = MenuScreens.settings_screen(&"controls") as SettingsScreen
+	page.settings = settings
+	frame.push_screen(page)
+	await wait_process_frames(2)
+	return page
+
+
+# A key or a pad button, down and up, through the real input path.
+func _tap(event: InputEvent) -> void:
+	for pressed: bool in [true, false]:
+		var sent: InputEvent = event.duplicate()
+		sent.set(&"pressed", pressed)
+		Input.parse_input_event(sent)
+		Input.flush_buffered_events()
+		await get_tree().process_frame
+
+
+func _key(code: Key) -> InputEventKey:
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.physical_keycode = code
+	return key
+
+
+func _pad_button(index: JoyButton) -> InputEventJoypadButton:
+	var button := InputEventJoypadButton.new()
+	button.button_index = index
+	return button
+
+
+func _click(control: Control, at: Vector2 = Vector2(0.5, 0.5)) -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = control.get_global_rect().position + control.get_global_rect().size * at
+	click.global_position = click.position
+	control.notification(Control.NOTIFICATION_MOUSE_ENTER)  # the headless window is too small for a real hover there
+	for pressed: bool in [true, false]:
+		var sent := click.duplicate() as InputEventMouseButton
+		sent.pressed = pressed
+		get_viewport().push_input(sent, true)
+		await get_tree().process_frame
+
+
+func test_the_controls_page_starts_with_the_mapping_pages_then_the_mouse_and_the_inversions() -> void:
+	var page: SettingsScreen = await _open_controls()
+	assert_eq(page.title, "Controls")
+	assert_eq(page.focused_option(), page.page_button(ControlsModel.PAD), "the first row has the focus")
+	assert_eq(page.listed_keys().slice(0, 3), [&"mouse_sensitivity", &"invert_y", &"invert_look_y"] as Array[StringName])
+	assert_eq(page.value_text(&"mouse_sensitivity"), "100%")
+	assert_string_contains(page.row_text(&"invert_y"), "the ship")
+	assert_string_contains(page.row_text(&"invert_look_y"), "the camera")
+	assert_string_contains(String(settings.schema.get_entry(&"mouse_sensitivity")["doc"]), "higher is more sensitive")
+
+
+func test_every_row_of_the_controls_page_answers_to_the_pad_and_to_the_keyboard() -> void:
+	var devices: Array[Dictionary] = [
+		{"name": "keyboard", "down": _key(KEY_DOWN), "left": _key(KEY_LEFT), "right": _key(KEY_RIGHT),
+			"accept": _key(KEY_ENTER), "back": _key(KEY_ESCAPE)},
+		{"name": "pad", "down": _pad_button(JOY_BUTTON_DPAD_DOWN), "left": _pad_button(JOY_BUTTON_DPAD_LEFT),
+			"right": _pad_button(JOY_BUTTON_DPAD_RIGHT), "accept": _pad_button(JOY_BUTTON_A), "back": _pad_button(JOY_BUTTON_B)}]
+	for device: Dictionary in devices:
+		var page: SettingsScreen = await _open_controls()
+		for id: StringName in [ControlsModel.PAD, ControlsModel.KEYS]:
+			assert_eq(page.focused_option(), page.page_button(id), "%s: on the row of %s" % [device["name"], id])
+			await _tap(device["accept"])
+			var mapping: ControlsScreen = frame.current_page() as ControlsScreen
+			assert_not_null(mapping, "%s: it opens" % device["name"])
+			if mapping == null:
+				return
+			assert_eq(mapping.device, id)
+			await _tap(device["back"])
+			assert_eq(frame.current_page(), page, "%s: and back" % device["name"])
+			await _tap(device["down"])
+		for key: StringName in page.listed_keys():
+			assert_eq(page.focused_key(), key, "%s: down reaches %s" % [device["name"], key])
+			var before: Variant = settings.get_value(key)
+			await _tap(device["right"])
+			assert_ne(settings.get_value(key), before, "%s: right raises %s" % [device["name"], key])
+			await _tap(device["left"])
+			assert_almost_eq(float(settings.get_value(key)), float(before), 1e-6, "%s: left puts %s back" % [device["name"], key])
+			await _tap(device["down"])
+		assert_eq(page.focused_option(), page.action_button(&"apply"), "%s: past the last row are the buttons" % device["name"])
+		await _tap(device["back"])
+
+
+func test_the_mouse_works_every_row_of_the_controls_page() -> void:
+	frame.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	frame.size = Vector2(1280.0, 720.0)
+	frame.position = Vector2(2000.0, 0.0)  # clear of the test runner's own window, which would take the clicks
+	var page: SettingsScreen = await _open_controls()
+	var scroll: ScrollContainer = _scroll_of(page)
+	for id: StringName in [ControlsModel.PAD, ControlsModel.KEYS]:
+		await _show(scroll, page.page_button(id))
+		await _click(page.page_button(id))
+		var opened: bool = frame.current_page() is ControlsScreen
+		assert_true(opened, "a click opens the %s page" % id)
+		if not opened:
+			return
+		frame.go_back()
+		await wait_process_frames(2)
+	for key: StringName in page.listed_keys():
+		var before: Variant = settings.get_value(key)
+		await _show(scroll, page.control_of(key))
+		await _click(page.control_of(key), Vector2(0.9, 0.5))
+		assert_ne(settings.get_value(key), before, "a click changes %s" % key)
+
+
+func _scroll_of(page: Control) -> ScrollContainer:
+	var at: Node = page
+	while at != null and not at is ScrollContainer:
+		at = at.get_parent()
+	return at as ScrollContainer
+
+
+func _show(scroll: ScrollContainer, control: Control) -> void:
+	scroll.ensure_control_visible(control)
+	await wait_process_frames(2)
+
+
+func test_the_sensitivitys_slider_travels_by_ratio() -> void:
+	var page: SettingsScreen = await _open_controls()
+	var slider: HSlider = page.control_of(&"mouse_sensitivity") as HSlider
+	assert_true(slider.exp_edit)
+	assert_between(slider.ratio, 0.4, 0.6, "the default sits near the middle of a range from a tenth to twelve times it")
+	assert_false((page.control_of(&"stick_deadzone") as HSlider).exp_edit)
+
+
+func test_defaults_also_puts_back_a_free_look_tuned_apart_by_an_older_file() -> void:
+	settings.set_value(&"mouse_look_ratio", 3.0)
+	settings.set_value(&"mouse_sensitivity", 2.0)
+	var page: SettingsScreen = await _open_controls()
+	page.action_button(&"defaults").pressed.emit()
+	assert_eq(settings.get_value(&"mouse_sensitivity"), 1.0)
+	assert_eq(settings.get_value(&"mouse_look_ratio"), 1.0)
+
+
+func test_a_save_made_on_a_mapping_page_clears_the_marks_on_the_way_back() -> void:
+	var page: SettingsScreen = await _open_controls()
+	settings.set_value(&"invert_look_y", true)
+	assert_true(page.row_text(&"invert_look_y").ends_with("*"))
+	page.page_button(ControlsModel.PAD).pressed.emit()
+	await wait_process_frames(2)
+	settings.save()  # as choosing a profile there does
+	frame.go_back()
+	await wait_process_frames(2)
+	assert_false(page.row_text(&"invert_look_y").ends_with("*"))
+	assert_eq(page.status(), "")

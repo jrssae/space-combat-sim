@@ -2,7 +2,7 @@ class_name PadDiagram
 extends Control
 ## A generic XInput controller drawn in code with a legend of what each button does (architecture §18, D57, Q15). The outline,
 ## sticks, D-pad, face buttons, bumpers, triggers, Back and Start are original line art, no image. The legend is a
-## `PadLegend`, so a rebind redraws it; the controls page can light the buttons of the action in focus.
+## `PadLegend`, so a rebind redraws it; a mapping page can light the buttons of the action in focus.
 
 const DESIGN: Vector2 = Vector2(900.0, 300.0)  # the layout's own units: the pad in the middle, the legend either side
 const PAD_OFFSET: Vector2 = Vector2(240.0, 12.0)
@@ -66,7 +66,7 @@ func set_legend(new_legend: PadLegend) -> void:
 	queue_redraw()
 
 
-## Lights these pad parts (the controls page: the action in focus). An empty list lights nothing.
+## Lights these pad parts (a mapping page: the action in focus). An empty list lights nothing.
 func set_highlight(widgets: Array[StringName]) -> void:
 	_lit = widgets.duplicate()
 	queue_redraw()

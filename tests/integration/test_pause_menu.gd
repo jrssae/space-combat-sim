@@ -235,8 +235,14 @@ func test_settings_and_controls_open_in_the_frame_and_start_steps_back() -> void
 	await _pad(&"ui_accept")
 	await _pad(&"ui_down")
 	await _pad(&"ui_accept")
-	assert_true(_menu().frame().current_page() is ControlsScreen, "Controls is reached through Settings")
+	assert_eq(_menu().frame().current_page().title, "Controls", "Controls is reached through Settings")
 	assert_eq(_menu().frame().depth(), 3)
+	for mapping: String in ["Controller mapping", "Keyboard and mouse mapping"]:
+		await _pad(&"ui_accept")
+		assert_eq(_menu().frame().current_page().title, mapping)
+		await _tap(InputAdapter.PAUSE)
+		assert_eq(_menu().frame().depth(), 3, "Start steps back one page here too")
+		await _pad(&"ui_down")
 	await _pad(&"ui_cancel")
 	assert_eq(_menu().frame().depth(), 2, "B steps back to the Settings list")
 	await _pad(&"ui_cancel")
@@ -391,7 +397,7 @@ func test_the_backdrop_runs_while_the_tree_is_paused_and_resume_restores_the_vie
 
 func test_the_backdrop_keeps_running_in_a_sub_page() -> void:
 	await _open()
-	_menu().frame().push_screen(MenuScreens.controls())
+	_menu().frame().push_screen(MenuScreens.mapping(ControlsModel.PAD))
 	await _ticks(2)
 	assert_true(main.camera_rig.is_backdrop_running())
 

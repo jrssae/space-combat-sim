@@ -1,5 +1,5 @@
 extends ControlsScreenCase
-## The Controls page's rebinding by a press (pad, d-pad, stick, key, mouse; cancel and give-up), unbinding, and the rules that
+## The mapping pages' rebinding by a press (pad, d-pad, stick, key, mouse; cancel and give-up), unbinding, and the rules that
 ## refuse a change (the last pad binding, modifiers, shared bindings, the `ui_*` actions).
 
 # --- Rebinding by a press ----------------------------------------------------------------------------------------
@@ -8,7 +8,7 @@ extends ControlsScreenCase
 func test_a_pad_press_is_bound_and_does_not_navigate_or_act() -> void:
 	await _open_controls()
 	await _start_capture_on("Fire")
-	assert_string_contains(screen.status(), "Press a button or key for Fire")
+	assert_string_contains(screen.status(), "Press a button, stick, or trigger for Fire")
 	var focus: String = _focused_text()
 	await _press_button(JOY_BUTTON_X)
 	assert_has(_bindings(InputAdapter.FIRE), "pad:button:2")
@@ -75,7 +75,7 @@ func test_a_wait_nobody_answers_gives_up() -> void:
 
 
 func test_a_key_is_bound_by_its_physical_key() -> void:
-	await _open_controls()
+	await _open_controls(ControlsModel.KEYS)
 	await _start_capture_on("Brake")
 	await _press_key(KEY_J)
 	assert_has(_bindings(InputAdapter.BRAKE), "key:J")
@@ -92,7 +92,7 @@ func test_a_stick_pushed_is_bound_with_its_direction() -> void:
 
 
 func test_a_mouse_button_is_bound() -> void:
-	await _open_controls()
+	await _open_controls(ControlsModel.KEYS)
 	await _start_capture_on("Brake")
 	for pressed: bool in [true, false]:
 		var event := InputEventMouseButton.new()
@@ -100,6 +100,33 @@ func test_a_mouse_button_is_bound() -> void:
 		event.pressed = pressed
 		await _dispatch(event)
 	assert_has(_bindings(InputAdapter.BRAKE), "mouse:3")
+
+
+func test_each_page_takes_its_own_sides_press_and_says_so() -> void:
+	await _open_controls(ControlsModel.KEYS)
+	await _start_capture_on("Brake")
+	var before: PackedStringArray = _bindings(InputAdapter.BRAKE)
+	await _press_button(JOY_BUTTON_X)
+	assert_true(screen.is_capturing(), "a controller's button does not bind on the keyboard's page")
+	assert_string_contains(screen.status(), "the controller has its own")
+	await _press_button(JOY_BUTTON_B)
+	assert_true(screen.is_capturing(), "nor does a tap of B")
+	assert_eq(_bindings(InputAdapter.BRAKE), before)
+	await _dispatch(_button_event(JOY_BUTTON_B, true))
+	screen.advance(BindingCapture.CANCEL_HOLD_S + 0.1)
+	await _dispatch(_button_event(JOY_BUTTON_B, false))
+	assert_false(screen.is_capturing(), "but a held B still cancels, for a player with the pad in hand")
+	screen.advance(ControlsScreen.GRACE_S + 0.1)
+	await _pad(&"ui_accept")
+	await _press_key(KEY_J)
+	assert_has(_bindings(InputAdapter.BRAKE), "key:J")
+	await _open_controls()
+	await _start_capture_on("Brake")
+	await _press_key(KEY_K)
+	assert_true(screen.is_capturing(), "a key does not bind on the controller's page")
+	assert_string_contains(screen.status(), "have their own")
+	await _press_button(JOY_BUTTON_X)
+	assert_has(_bindings(InputAdapter.BRAKE), "pad:button:2")
 
 
 func test_replace_swaps_a_binding_for_the_pressed_one() -> void:
@@ -142,7 +169,7 @@ func test_a_change_made_elsewhere_shows_in_the_list_at_once() -> void:
 
 
 func test_unbind_removes_one_binding() -> void:
-	await _open_controls()
+	await _open_controls(ControlsModel.KEYS)
 	await _walk_to("Fire:")
 	await _pad(&"ui_accept")
 	await _walk_to("Unbind Mouse left")
@@ -170,7 +197,7 @@ func test_the_last_pad_binding_cannot_be_unbound_and_the_reason_is_shown() -> vo
 
 
 func test_a_refused_bind_shows_its_reason() -> void:
-	await _open_controls()
+	await _open_controls(ControlsModel.KEYS)
 	await _start_capture_on("Brake")
 	var before: PackedStringArray = _bindings(InputAdapter.BRAKE)
 	await _press_key(KEY_QUOTELEFT)  # the console key
@@ -182,7 +209,7 @@ func test_a_refused_bind_shows_its_reason() -> void:
 
 
 func test_a_modifier_alone_is_refused_with_a_hint_and_the_wait_goes_on() -> void:
-	await _open_controls()
+	await _open_controls(ControlsModel.KEYS)
 	await _start_capture_on("Brake")
 	var shift := InputEventKey.new()
 	shift.keycode = KEY_SHIFT

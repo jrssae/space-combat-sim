@@ -123,7 +123,7 @@ const EDGE_ACTIONS: Array[StringName] = [
 ]
 
 const AIM_EXPO := 1.5
-## Default for `mouse_full_rate_px_s` (`Settings.mouse_full_rate_px_s`).
+## Default for `mouse_full_rate_px_s`: the full-turn speed at a mouse sensitivity of 1 (`MouseFeel`).
 const MOUSE_FULL_RATE_PX_S := 1200.0
 ## Share of the gap to the mouse's current speed that the smoothed rate closes each tick.
 const MOUSE_SMOOTHING := 0.4
@@ -145,7 +145,10 @@ const TARGET_HOLD_S := 0.35
 const _HOLD_EPS := 1e-6
 
 var stick_deadzone: float = 0.15
+## The right stick and the mouse turn the ship's nose the other way up and down (`Settings.invert_y`).
 var invert_y: bool = false
+## They turn the free look's camera the other way up and down (`Settings.invert_look_y`).
+var invert_look_y: bool = false
 ## `target_next` (keyboard T, Mouse 2) and `target_cycle` (pad B) are tap-or-hold buttons, on separate timers: released
 ## sooner than this they give the tap on the release; held this long they give the hold once, as the threshold is crossed,
 ## and the release then gives nothing, so a hold never also taps and never repeats (`Settings.target_hold_s`).
@@ -158,7 +161,7 @@ var interact_hold_s: float = HoldInteract.HOLD_S:
 	set(value):
 		interact_hold_s = value
 		hold.hold_s = value
-## Mouse speed, pixels per second, that commands the full turn rate (`Settings.mouse_full_rate_px_s`).
+## Mouse speed, pixels per second, that commands the full turn rate (from `Settings.mouse_sensitivity`).
 var mouse_full_rate_px_s: float = MOUSE_FULL_RATE_PX_S
 
 ## The command produced by the most recent sample (console `input` provider, overlay).
@@ -299,9 +302,9 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	cmd.ui.look_active = look_held
 	cmd.ui.look_reset = look_reset
 	if looking:
-		var look_y: float = -aim.y if not invert_y else aim.y
+		var look_y: float = -aim.y if not invert_look_y else aim.y
 		cmd.ui.look_stick = Vector2(aim.x, look_y)
-		cmd.ui.look_mouse_px = Vector2(mouse_px.x, -mouse_px.y if not invert_y else mouse_px.y)
+		cmd.ui.look_mouse_px = Vector2(mouse_px.x, -mouse_px.y if not invert_look_y else mouse_px.y)
 
 	last = cmd
 	return cmd

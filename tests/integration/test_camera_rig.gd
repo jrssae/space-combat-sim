@@ -525,6 +525,19 @@ func test_look_holds_the_view_until_look_off() -> void:
 	assert_lt(rig.look_goal().x, 170.0, "let go, it eases back to the nose")
 
 
+func test_the_mouse_sensitivity_scales_the_look() -> void:
+	rig = _make_wired_rig()
+	var travel := Vector2(100.0, 0.0)
+	rig.set_look(0.1, true, Vector2.ZERO, travel)
+	assert_almost_eq(rig.look_goal().x, 100.0 * MouseFeel.LOOK_DEG_PER_PX, TOL)
+	Settings.set_value(&"mouse_sensitivity", 2.0)
+	Settings.set_value(&"mouse_look_ratio", 1.5)
+	rig.set_look(0.1, true, Vector2.ZERO, travel)
+	Settings.reset(&"mouse_sensitivity")
+	Settings.reset(&"mouse_look_ratio")
+	assert_almost_eq(rig.look_goal().x, 100.0 * MouseFeel.LOOK_DEG_PER_PX * (1.0 + 3.0), TOL, "three times as far for the same travel")
+
+
 func test_look_rejects_nonsense() -> void:
 	rig = _make_wired_rig()
 	assert_false(_console("look north").ok)

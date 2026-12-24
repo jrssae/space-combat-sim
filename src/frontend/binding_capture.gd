@@ -1,11 +1,12 @@
 class_name BindingCapture
 extends RefCounted
-## Waits for one press to bind (architecture §18, D57; M5-T04). The controls page feeds it every input event while it waits;
+## Waits for one press to bind (architecture §18, D57; M5-T04). A mapping page feeds it every input event while it waits;
 ## it answers whether the event belongs to the wait, so the page can swallow it and the press neither navigates the menu nor
 ## reaches the game. A press becomes a descriptor (`ControlProfile` grammar) for `ControlProfiles.bind`.
 ##
 ## The wait ends with a press (`CAPTURED`), a held B or Esc (`CANCELLED`) or silence (`TIMED_OUT`). B and Esc are bindable
-## too, so they count as a press only when let go in time. Pure: no InputMap, no scene.
+## too, so they count as a press only when let go in time. A page takes presses of its own side alone (`device`): one from the
+## other side is swallowed with a hint, and only its B or Esc still cancels. Pure: no InputMap, no scene.
 
 enum State { IDLE, WAITING, CAPTURED, CANCELLED, TIMED_OUT }
 
@@ -19,16 +20,19 @@ const CANCEL_BINDINGS: Array[String] = ["pad:button:1", "key:Escape"]
 var state: State = State.IDLE
 ## The press, once `state` is `CAPTURED`.
 var descriptor: String = ""
-## Why the last event was ignored (a modifier key, a button the game does not use); empty when nothing was.
+## Why the last event was ignored (a modifier key, a button the game does not use, the other side's press); empty when nothing was.
 var hint: String = ""
 
+var _device: StringName = &""
 var _left_s: float = 0.0
 var _holding: String = ""  # the B or Esc that is down and may turn out to be a cancel
 var _held_s: float = 0.0
 var _rested: Dictionary = {}  # axis -> true once seen near rest
 
 
-func start(timeout_s: float = TIMEOUT_S) -> void:
+## Starts the wait for a press of `device` (`ControlsModel.PAD` or `KEYS`); empty takes any.
+func start(timeout_s: float = TIMEOUT_S, device: StringName = &"") -> void:
+	_device = device
 	state = State.WAITING
 	descriptor = ""
 	hint = ""
@@ -138,6 +142,10 @@ func _press_or_release(text: String, pressed: bool) -> void:
 
 
 func _capture(text: String) -> void:
+	_holding = ""
+	if _device != &"" and ControlsModel.device_of(text) != _device:
+		hint = "This page binds the controller; the keyboard and mouse have their own" if _device == ControlsModel.PAD \
+				else "This page binds keys and mouse buttons; the controller has its own"
+		return
 	state = State.CAPTURED
 	descriptor = text
-	_holding = ""

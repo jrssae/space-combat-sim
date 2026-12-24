@@ -8,7 +8,7 @@ const FRAME_SIZE: Vector2 = Vector2(960.0, 540.0)
 const DT: float = 1.0 / 60.0
 const MENUS: Array[String] = [
 	"main menu", "new game", "test scenarios", "free flight", "ship list", "fleet sandbox", "settings groups", "settings page",
-	"controls", "controls profiles", "controls action", "pause menu", "change ship", "confirm", "debrief",
+	"controls", "keyboard mapping", "controller mapping", "controls profiles", "controls action", "pause menu", "change ship", "confirm", "debrief",
 ]
 const SOURCES: Array[String] = ["key", "d-pad", "stick", "wheel"]
 
@@ -159,8 +159,12 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 			page = MenuScreens.settings()
 		"settings page":
 			page = MenuScreens.settings_screen(group)
-		"controls", "controls profiles", "controls action":
-			page = MenuScreens.controls()
+		"controls":
+			page = MenuScreens.settings_screen(&"controls")
+		"controller mapping", "controls profiles", "controls action":
+			page = MenuScreens.mapping(ControlsModel.PAD)
+		"keyboard mapping":
+			page = MenuScreens.mapping(ControlsModel.KEYS)
 		"pause menu":
 			var paused := ChoiceListScreen.new()
 			paused.setup("PAUSED", PauseMenu.ENTRIES)

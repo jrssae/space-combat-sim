@@ -57,7 +57,7 @@ see a pad, Steam included.
 4. The pad switches itself off after 10 minutes without input (flying on the keyboard, reading, waiting for a run), and the
    game says `Gamepad disconnected`. Press Home and wait again.
 
-**Controller layout (M10-T63).** The first row of Settings, Controls is the controller layout: Auto (guessed from the pad's
+**Controller layout (M10-T63).** The first row of Settings, Controls, Controller mapping is the controller layout: Auto (guessed from the pad's
 name and GUID, shown as `Auto (detected: Nintendo Switch)`) or Xbox 360, Xbox One/Series, Nintendo Switch, PlayStation,
 Generic; `joypads` prints the layout in force. Every default binding is by position (bottom face button fires, right toggles
 assist, left auto-tracks, top camera), and every button name on screen is the printed one for the layout. (H) With the Nova
@@ -136,9 +136,9 @@ they hold formation and engage only hostiles within 2 km of you, and a wingman m
 and you go on alone) are M8-T19's; any other order lifts them. The acknowledgement line stays on screen 3.5 s.
 
 The ` key opens the debug console; it frees the mouse while open. Hunting a hull "jump" under thrust: `throttle 1` holds both main
-pods, then try `set settings.physics_jitter_fix 0` (no frame-time smoothing) while it happens and note whether it stops. `window max` / `window normal` / `window 1800 900` resize the window from the console. Mouse feel: `set settings.mouse_full_rate_px_s 1200`
-(the mouse speed that commands the full turn rate; lower = more sensitive) and `set settings.mouse_look_deg_per_px 0.12`
-(free look). Sizes: `set settings.debug_text_size 22` (overlay text) and `set settings.chase_bolt_scale 3` (how much larger bolts
+pods, then try `set settings.physics_jitter_fix 0` (no frame-time smoothing) while it happens and note whether it stops. `window max` / `window normal` / `window 1800 900` resize the window from the console. Mouse feel: Settings, Controls, Mouse sensitivity,
+or `set settings.mouse_sensitivity 1.5` (higher = more sensitive, for the ship and the free look); `set settings.mouse_look_ratio 0.5`
+halves the free look alone. Sizes: `set settings.debug_text_size 22` (overlay text) and `set settings.chase_bolt_scale 3` (how much larger bolts
 are drawn in the chase view) and `set settings.hud_chase_opacity 0.7` (how solid the HUD is in the chase view; in the cockpit view the
 radar, speed and bars are on the console's screens) and `set settings.cockpit_light_energy 1.0` (the cabin lamp that lights the grey cockpit a dark red, 1.0 by default since M4-T30b; takes effect on the next spawn). Hull lighting: `set settings.ambient_level 0.3` (how much light the dark side of a hull gets) changes it live. Add `save` to keep a setting.
 
@@ -196,7 +196,7 @@ spawn raider aggro 3000    a raider that patrols dark and lights up when it atta
 
 ### Control profiles
 
-Alternate layouts live in saved profiles you switch from the console or from Settings, Controls (M5). Two are
+Alternate layouts live in saved profiles you switch from the console or from either mapping page of Settings, Controls. Two are
 built in and read-only: `default` (the layout above) and `m1_classic` (the original M1 pad layout: right stick X
 yaws, D-pad Left/Right rolls, D-pad Up targets, B toggles assist; keyboard and mouse as in `default`).
 

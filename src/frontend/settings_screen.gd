@@ -2,7 +2,8 @@ class_name SettingsScreen
 extends MenuScreen
 ## The settings page (architecture §18, D57, AC3), opened from the pause menu and the front end inside the `MenuFrame`.
 ## It is built from `SettingsSchema` through `SettingsMenuModel`: a heading per category, then a switch, a slider or an option
-## list per entry; nothing is written here per setting. Entries the schema marks `menu: false` do not appear.
+## list per entry; nothing is written here per setting. Entries the schema marks `menu: false` do not appear. A group with pages
+## of its own (Controls: the two mapping pages) lists them first, as rows that open them.
 ##
 ## The pad: D-pad up and down walk the rows, left and right change the value in the row, A flips a switch, opens an option
 ## list and confirms in it, and presses Apply, Revert and Defaults at the top; B goes back. A change applies at once, so a
@@ -16,6 +17,8 @@ const NAME_MIN_WIDTH: float = 150.0
 const SLIDER_WIDTH: float = 190.0
 const VALUE_WIDTH: float = 96.0
 const CHOICE_WIDTH: float = 190.0
+## A heading under other rows is this tall, its text at the bottom, so it stands clear of the row above it.
+const HEADING_HEIGHT: float = 48.0
 const ACTIONS: Array[Dictionary] = [
 	{"id": &"apply", "text": "Apply", "help": "Write the settings to the settings file, so they are kept next time."},
 	{"id": &"revert", "text": "Revert", "help": "Drop the changes made since the last Apply and go back to the saved settings."},
@@ -33,6 +36,7 @@ var _controls: Dictionary = {}  # key -> the Control the pad focuses (CheckButto
 var _names: Dictionary = {}  # key -> its Label
 var _values: Dictionary = {}  # key -> the Label that reads a slider's value
 var _actions: Dictionary = {}  # action id -> Button
+var _pages: Dictionary = {}  # id of a page the group links to -> its Button
 var _help: Dictionary = {}  # focusable Control -> right-panel content
 var _status: Label = null
 var _refreshing: bool = false
@@ -43,7 +47,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	show_pad = false  # the diagram has nothing to say here; the Controls page keeps it
+	show_pad = false  # the diagram has nothing to say here; the controller's mapping page keeps it
 	_apply_group()
 	if settings == null:
 		settings = get_node_or_null(^"/root/Settings") as SettingsScript
@@ -86,6 +90,11 @@ func action_button(id: StringName) -> Button:
 	return _actions.get(id)
 
 
+## The row that opens the group's page `id`, or null when the group has no such page.
+func page_button(id: StringName) -> Button:
+	return _pages.get(id)
+
+
 ## The setting whose row has the focus, or "" when the focus is on one of the buttons.
 func focused_key() -> StringName:
 	var holder: Control = focused_option()
@@ -121,13 +130,21 @@ func info() -> Dictionary:
 	return _help.get(holder, {})
 
 
-## The first setting takes the focus, so the pad's first press already acts on it; Apply is one press up.
+## The first row takes the focus, so the pad's first press already acts on it; Apply is one press up.
 func focus_first() -> void:
-	var first: Control = _controls.get(listed_keys()[0]) if not _controls.is_empty() else null
+	var rows: Array[Control] = _rows()
+	var first: Control = rows[0] if not rows.is_empty() else null
 	if first != null:
 		_grab_silently(first)
 	else:
 		super.focus_first()
+
+
+## Back from a page opened over this one, which may have saved or changed a setting: the values and marks are read again.
+func restore_focus() -> void:
+	if settings != null:
+		refresh_all()
+	super.restore_focus()
 
 
 # --- Building --------------------------------------------------------------------------------------------------------
@@ -141,14 +158,35 @@ func _build() -> void:
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
+	_add_pages()
 	for section: Dictionary in model.sections():
-		var heading := Label.new()
-		heading.text = String(section["title"]).to_upper()
-		heading.theme_type_variation = &"Heading"
-		add_child(heading)
+		_add_heading(String(section["title"]))
 		for row: Dictionary in section["rows"]:
 			_add_row(row)
 	_link_focus()
+
+
+# The rows that open the group's own pages, above its settings.
+func _add_pages() -> void:
+	var pages: Array[Dictionary] = SettingsSchema.pages_of_group(group)
+	if pages.is_empty():
+		return
+	_add_heading("Mapping")
+	for page: Dictionary in pages:
+		var id: StringName = page["id"]
+		var button: Button = add_option("%s..." % page["title"], func() -> void: push_requested.emit(MenuScreens.mapping(id)))
+		_pages[id] = button
+		_help[button] = _panel(String(page["title"]), String(page["help"]))
+
+
+func _add_heading(text: String) -> void:
+	var heading := Label.new()
+	heading.text = text.to_upper()
+	heading.theme_type_variation = &"Heading"
+	if get_child(get_child_count() - 1) != _status:  # the first has the status line's room above it
+		heading.custom_minimum_size.y = HEADING_HEIGHT
+		heading.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	add_child(heading)
 
 
 func _add_action(bar: HBoxContainer, entry: Dictionary) -> void:
@@ -207,6 +245,7 @@ func _make_slider(key: StringName, row: Dictionary, line: HBoxContainer) -> Cont
 	slider.min_value = float(row["min"])
 	slider.max_value = float(row["max"])
 	slider.step = float(row["step"])
+	slider.exp_edit = bool(row["exp"])
 	slider.scrollable = false  # the wheel scrolls the list, it does not move a setting
 	slider.custom_minimum_size.x = SLIDER_WIDTH
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -251,6 +290,14 @@ func _link_focus() -> void:
 ## The first button of the bar, then every listed row.
 func focus_column() -> Array[Control]:
 	var out: Array[Control] = [_bar()[0]]
+	out.append_array(_rows())
+	return out
+
+
+# The rows under the bar in the order shown: the group's pages, then its settings.
+func _rows() -> Array[Control]:
+	var out: Array[Control] = []
+	out.assign(_pages.values())
 	for key: StringName in listed_keys():
 		out.append(_controls[key])
 	return out
@@ -351,6 +398,8 @@ func _run_action(id: StringName) -> void:
 		&"defaults":
 			for key: StringName in listed_keys():
 				settings.reset(key)
+				for other: StringName in settings.schema.reset_with(key):
+					settings.reset(other)
 			refresh_all()
 			_set_status("Defaults restored. Apply keeps them.", true)
 		&"back":

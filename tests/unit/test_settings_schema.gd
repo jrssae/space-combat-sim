@@ -241,6 +241,8 @@ func test_the_steps_fit_the_ranges() -> void:
 		assert_gt(schema.step_of(key), 0.0, "%s: step above zero" % key)
 		assert_lte(schema.step_of(key), span, "%s: a step fits in the range" % key)
 		assert_gte(span / schema.step_of(key), 4.0, "%s: at least four steps, or a slider is pointless" % key)
+		if bool(entry.get("exp", false)):
+			continue  # its steps grow with the value; test_settings_menu_model counts the presses
 		assert_lte(span / schema.step_of(key), 100.0, "%s: at most a hundred steps, or the D-pad takes forever" % key)
 
 

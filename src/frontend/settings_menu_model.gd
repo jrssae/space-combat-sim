@@ -11,6 +11,10 @@ const CATEGORY_TITLES: Dictionary[StringName, String] = {
 	&"flight": "Flight", &"controls": "Controls", &"camera": "Camera", &"hud": "HUD",
 	&"graphics": "Graphics", &"audio": "Audio", &"game": "Game"}
 
+## An `exp` setting's D-pad step: its `step` times the first of these that moves the value by at least `EXP_STEP_SHARE`.
+const EXP_STEP_TIMES: Array[int] = [1, 2, 5, 10, 20]
+const EXP_STEP_SHARE: float = 0.05
+
 var schema: SettingsSchema
 ## The categories this model lists, in the order given; empty lists every category in `SettingsSchema.CATEGORIES` order.
 ## A settings group page passes its group's categories (`SettingsSchema.GROUPS`).
@@ -53,6 +57,7 @@ func row(key: StringName) -> Dictionary:
 			out["min"] = entry["min"]
 			out["max"] = entry["max"]
 			out["step"] = schema.step_of(key)
+			out["exp"] = bool(entry.get("exp", false))
 		KIND_CHOICE:
 			out["choices"] = schema.get_choices(key)
 	return out
@@ -91,7 +96,7 @@ func flipped(_key: StringName, current: Variant) -> bool:
 	return not bool(current)
 
 
-## How a value reads on its row: On and Off, a capitalised choice, a percentage or a plain number.
+## How a value reads on its row: On and Off, a capitalised choice, a percentage or a plain number with its unit, if it has one.
 func format_value(key: StringName, value: Variant) -> String:
 	match kind_of(key):
 		KIND_TOGGLE:
@@ -101,9 +106,8 @@ func format_value(key: StringName, value: Variant) -> String:
 	var entry: Dictionary = schema.get_entry(key)
 	if bool(entry.get("percent", false)):
 		return "%d%%" % roundi(float(value) * 100.0)
-	if schema.get_type(key) == TYPE_INT:
-		return _grouped(int(value))
-	return _plain(float(value))
+	var number: String = _grouped(int(value)) if schema.get_type(key) == TYPE_INT else _plain(float(value))
+	return ("%s %s" % [number, entry["unit"]]) if entry.has("unit") else number
 
 
 ## What the right panel says about a setting: its doc without task ids, then its default and range.
@@ -116,21 +120,32 @@ func help_text(key: StringName) -> String:
 	return "\n".join(lines)
 
 
-# One step from `current` on the grid that starts at the range's minimum, so repeated presses never drift and a value set
-# off the grid (the console) lands on it. Ints stay ints.
+# One step from `current` on the grid that starts at the range's minimum (an `exp` setting's at 0), so repeated presses never
+# drift and a value set off the grid (the console) lands on it. Ints stay ints.
 func _stepped(key: StringName, current: float, sign: int) -> Variant:
 	var entry: Dictionary = schema.get_entry(key)
 	var low: float = float(entry["min"])
 	var high: float = float(entry["max"])
 	var step: float = schema.step_of(key)
-	var position: float = (current - low) / step
+	var origin: float = low
+	if bool(entry.get("exp", false)):
+		step = _exp_step(step, current)
+		origin = 0.0  # so the values stay round as the step grows
+	var position: float = (current - origin) / step
 	if absf(position - roundf(position)) < 1e-6:
 		position = roundf(position)
 	var target: float = (floorf(position) + 1.0) if sign > 0 else (ceilf(position) - 1.0)
-	var value: float = clampf(snappedf(low + target * step, 1e-9), low, high)
+	var value: float = clampf(snappedf(origin + target * step, 1e-9), low, high)
 	if schema.get_type(key) == TYPE_INT:
 		return roundi(value)
 	return value
+
+
+static func _exp_step(step: float, current: float) -> float:
+	for times: int in EXP_STEP_TIMES:
+		if step * float(times) >= current * EXP_STEP_SHARE - 1e-9:
+			return step * float(times)
+	return step * float(EXP_STEP_TIMES.back())
 
 
 static func _plain(value: float) -> String:

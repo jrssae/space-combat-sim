@@ -143,6 +143,11 @@ func revert() -> Error:
 	if not _is_player_file(config_path) and FileAccess.file_exists(config_path):
 		err = cfg.load(config_path)
 		if err == OK:
+			var saved: Dictionary = {}
+			if cfg.has_section(_SECTION):
+				for file_key: String in cfg.get_section_keys(_SECTION):
+					saved[StringName(file_key)] = cfg.get_value(_SECTION, file_key)
+			loaded.merge(schema.converted(saved), true)
 			for key: StringName in schema.keys():
 				var file_key: String = _file_key(cfg, key)
 				if not file_key.is_empty():

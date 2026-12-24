@@ -1,7 +1,9 @@
 class_name ControlsScreen
 extends MenuScreen
-## The Controls page (architecture §18, D57, Q15; M5-T04), in the options panel of a `MenuFrame`: pick a profile, list every game
+## A mapping page (architecture §18, D57, Q15; M5-T04), in the options panel of a `MenuFrame`: pick a profile, list every game
 ## action with its bindings, add, replace or unbind one by pressing a button or key, and save the layout under a new name.
+## Controls opens it twice: for the controller, with its layout row and the diagram, and for the keyboard and mouse (`device`).
+## Each shows and takes its own side's bindings; a profile holds both, so either page can pick or save one.
 ## `ControlProfiles` does the validating and the applying; a refusal is shown with its reason, never swallowed. The diagram in
 ## the frame follows at once, because every change comes back through `ControlProfiles.applied`.
 ##
@@ -22,10 +24,19 @@ const NAME_MAX_LENGTH: int = 32  # ControlProfile.NAME_PATTERN
 const KEY_LAYOUT: StringName = &"@layout"
 const KEY_PROFILE: StringName = &"@profile"
 const KEY_SAVE: StringName = &"@save"
-const KEY_SETTINGS: StringName = &"@settings"
+const TITLES: Dictionary[StringName, String] = {
+	ControlsModel.PAD: "Controller mapping", ControlsModel.KEYS: "Keyboard and mouse mapping"}
+## The right panel's words for the rows that are not an action.
+const ROW_HELP: Dictionary[StringName, String] = {
+	KEY_LAYOUT: "Which controller you hold, so the names on screen match the ones printed on it. Auto guesses it.",
+	KEY_PROFILE: "A profile holds the controller's, the keyboard's, and the mouse's bindings together. Choosing one here changes both mapping pages.",
+	KEY_SAVE: "Keeps the bindings you have now, the controller's and the keyboard's, under a name of your own.",
+}
 
 enum View { LIST, PROFILES, ACTION, SAVE_AS }
 
+## The side this page maps (`ControlsModel.PAD` or `KEYS`), set before the page is shown.
+var device: StringName = ControlsModel.PAD
 var profiles: ControlProfilesScript = null  ## null: /root/ControlProfiles
 ## Keep the profile in use for the next start after choosing or saving one (writes the settings file).
 var persist: bool = true
@@ -45,11 +56,9 @@ var _name_edit: LineEdit = null
 @onready var _status: Label = %Status
 
 
-func _init() -> void:
-	title = "Controls"
-
-
 func _ready() -> void:
+	title = TITLES[device]
+	show_pad = device == ControlsModel.PAD  # the diagram has nothing to say about keys
 	set_process(false)
 	set_process_input(false)
 	if profiles == null:
@@ -94,9 +103,12 @@ func name_edit() -> LineEdit:
 	return _name_edit
 
 
-## The right panel shows the bindings of the action in focus; elsewhere the frame's own content (the objectives) stays.
+## The right panel shows the bindings of the action in focus, or what the layout, profile and save rows are for; elsewhere the
+## frame's own content (the objectives) stays.
 func info() -> Dictionary:
 	var key: StringName = _focused_key()
+	if ROW_HELP.has(key) and _view == View.LIST:
+		return ControlsModel.panel(title.to_upper(), [ROW_HELP[key]])
 	if profiles == null or not InputAdapter.ACTIONS.has(key):
 		return {}
 	return ControlsModel.action_panel(_live(), key)
@@ -172,19 +184,14 @@ func _row(text: String, on_accept: Callable, key: StringName = &"") -> Button:
 func _show_list(focus_key: StringName = &"") -> void:
 	_begin_view(View.LIST, "")
 	var live: ControlProfile = _live()
-	_row(ControlsModel.layout_row_text(_layout_setting(), _detected_layout()), _cycle_layout, KEY_LAYOUT)
+	if device == ControlsModel.PAD:
+		_row(ControlsModel.layout_row_text(_layout_setting(), _detected_layout()), _cycle_layout, KEY_LAYOUT)
 	_row(ControlsModel.profile_row_text(profiles.active_name, profiles.is_unsaved()), _show_profiles, KEY_PROFILE)
 	for action: StringName in InputAdapter.ACTIONS:
-		_row(ControlsModel.row_text(live, action), _open_action.bind(action), action)
+		_row(ControlsModel.row_text(live, action, device), _open_action.bind(action), action)
 	_row("Save as a new profile...", _show_save_as, KEY_SAVE)
-	_row("Sensitivity and deadzones...", _open_settings, KEY_SETTINGS)
 	add_back_option()
 	_focus_key(focus_key)
-
-
-# The `controls` settings (invert pitch, deadzones, hold time, mouse speeds) open over this page (M5-T45).
-func _open_settings() -> void:
-	push_requested.emit(MenuScreens.settings_screen(&"controls"))
 
 
 # The controller layout (M10-T63) steps to the next choice and the list is redrawn, so every button name on the page follows.
@@ -233,8 +240,8 @@ func _open_action(action: StringName) -> void:
 func _show_action(action: StringName) -> void:
 	_action = action
 	_begin_view(View.ACTION, ControlsModel.action_title(action))
-	_row("Add a binding: press a button or key", _begin_capture.bind(""), action)
-	for descriptor: String in _live().descriptors_for(action):
+	_row("Add a binding: %s" % ("press a button" if device == ControlsModel.PAD else "press a key or mouse button"), _begin_capture.bind(""), action)
+	for descriptor: String in ControlsModel.descriptors_on(_live(), action, device):
 		var named: String = ControlsModel.binding_text(descriptor)
 		_row("Replace %s" % named, _begin_capture.bind(descriptor), action)
 		_row("Unbind %s" % named, _unbind.bind(descriptor), action)
@@ -290,10 +297,10 @@ func _unbind(descriptor: String) -> void:
 
 func _begin_capture(replacing: String) -> void:
 	_replacing = replacing
-	_capture.start()
+	_capture.start(BindingCapture.TIMEOUT_S, device)
 	_shown_hint = ""
-	_prompt = "Press a button or key for %s.\nHold B or Esc to cancel; it gives up after %d seconds." % [
-			ControlsModel.action_title(_action), int(BindingCapture.TIMEOUT_S)]
+	_prompt = "%s\nHold B or Esc to cancel; it gives up after %d seconds." % [
+			ControlsModel.press_text(device, _action), int(BindingCapture.TIMEOUT_S)]
 	set_process(true)
 	set_process_input(true)
 	_say(_prompt)

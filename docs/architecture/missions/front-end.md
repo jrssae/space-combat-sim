@@ -53,7 +53,7 @@ and pause menu (§18.6, §18.27, §18.28, §18.34), the debrief (§18.7), the se
 | `debrief` | Game (T09) | `result` (`success`, `failure`), `reason`, `time` (`m:ss`), `kills`, `assists`, `wing_losses`, `shots_fired`, `shots_hit`, `accuracy` (`45%` or `no shots fired`), `objectives` (`id state, ...`); every key `none` until a mission ends |
 | `camera` | CameraRig (M1; T08 adds) | `mode` now also reads `cinematic` while a shot plays (setting it then picks the view after the shot), `shot` (the shot's id or `none`), `shot_time_s` |
 | `encounters` | EncounterDirector (T17), free flight only | `on`, `pools_built`, `seed`, `interval_s`, `max_ships`, `alive`, `raiders`, `patrol`, `traffic`, `next_index`, `next_in_s`, `waiting`, `started`, `released`, `last_event`, `check_work`, `build_ms` |
-| `pause_menu` | PauseMenu (T02) | `open`, `page` (the title of the page on top: `PAUSED`, `Settings`, a group's name, `Controls`), `depth` (pages open, 1 is the pause list) |
+| `pause_menu` | PauseMenu (T02) | `open`, `page` (the title of the page on top: `PAUSED`, `Settings`, a group's name such as `Controls`, `Controller mapping`, `Keyboard and mouse mapping`), `depth` (pages open, 1 is the pause list) |
 | `dialog` | CommsPanel (T06), only while a mission runs | whether a line shows, its id, callsign and text, lines queued, time left, lines shown |
 | `belts` | Main (T29) | `count`, `rocks`, `spheres`, `draw_groups` |
 | `target_menu` | TargetMenuDirector (T25) | open, the ring and its entries, the highlight, the target and waypoint as the HUD names them, the last pick, `focus` (T44) |
@@ -124,7 +124,7 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
   it cannot build instead of failing on a null.
 - **Sky.** The front end's camera has the rig's far plane (50 km): the sky sphere is 20 km across and a default far plane clips the stars.
 - **Pad diagram.** The legend lists each side's rows top to bottom by where the button sits, pushed apart where several are close
-  (`PadDiagram.stack_rows`); the face buttons carry their letter and need no leader line. The controls page lights the buttons of the
+  (`PadDiagram.stack_rows`); the face buttons carry their letter and need no leader line. The controller's mapping page lights the buttons of the
   action in focus through `MenuFrame.highlight_actions`.
 
 ### §18.7 The debrief as built (T09)
@@ -184,29 +184,36 @@ TestScenarioSelect   MissionCatalog.test_scenarios (every other scenario but fre
 MenuScreen           show_pad, show_right (the frame hides those panels); push_requested(page) (the frame pushes it)
 MenuFrame            _apply_layout(): panels per top page; right panel hidden -> Detail label under the list (detail_text())
 SettingsSchema.GROUPS  gameplay (game, flight) | controls | camera_hud (camera, hud) | video (graphics) | audio
-MenuScreens          settings() -> SettingsGroupsScreen; settings_screen(group) -> SettingsScreen; controls() -> ControlsScreen
+                     controls also has `pages`: pad (Controller mapping), keys (Keyboard and mouse mapping)
+MenuScreens          settings() -> SettingsGroupsScreen; settings_screen(group) -> SettingsScreen; mapping(device) -> ControlsScreen
 PauseMenu            Resume | Restart | Settings | Quit to menu; Settings pushes the same SettingsGroupsScreen
 ```
 
 Both hosts push one `SettingsGroupsScreen`; choosing a group emits `push_requested` with its page, so the pause menu and the
-front end share the five groups with no code of their own. Controls opens `ControlsScreen`, whose list ends with "Sensitivity
-and deadzones..." pushing the `controls` category's `SettingsScreen`. A test fails when a menu entry falls in no group.
+front end share the five groups with no code of their own. A group's `pages` are rows above its settings that push pages of their
+own: Controls opens on Controller mapping and Keyboard and mouse mapping, then the mouse sensitivity, the two inversions, the
+deadzones, and the hold times. A test fails when a menu entry falls in no group.
 
 ### §18.31 The settings and controls menus and the audio buses as built (T03, T04)
 
 ```
 SettingsSchema        every entry has a category; `menu: false` hides debug and tuning switches (test: no entry without one)
 SettingsMenuModel     pure: a toggle, slider or option list per entry, unsaved rows marked `*`
+                      `unit` follows a number (`0.35 s`); `exp` lets the slider and the D-pad's steps grow with the value
 SettingsScreen        Apply, Revert, Defaults, Back -> Settings.save, revert, reset; the entry's description on the right
 ControlsModel         pure: the profile list (built-in and saved) and each action's bindings (InputAdapter.ACTIONS only)
 BindingCapture        pure: the next pad button, stick direction, key or mouse button is the binding; B, Esc or 6 s cancels
-ControlsScreen        profile picker, add | replace | unbind, save as; every refusal from ControlProfiles shown with its reason
+ControlsScreen        one mapping page (`device` pad or keys): profile picker, add | replace | unbind, save as; every refusal from ControlProfiles shown with its reason
 default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume, sfx_volume, ui_volume, comms_volume live
 ```
 
 - **One page per group.** T45 (§18.28) opens a `SettingsScreen` per group instead of one long page; the model and the
   screen are unchanged.
-- **A press binds and does nothing else.** While the controls page waits, the press is swallowed; after a bind B has a
+- **Two mapping pages, one profile.** The controller's page has the layout row and the diagram; each page lists every action with
+  its own side's bindings and binds only that side's presses (the other side's gets a hint, its held B or Esc still cancels). A
+  profile holds both sides, so choosing or saving one on either page concerns both; the right panel says so. The four actions the
+  mouse's movement does read "Mouse movement" on the keyboard's page.
+- **A press binds and does nothing else.** While a mapping page waits, the press is swallowed; after a bind B has a
   0.35 s grace, so the pause action from the same press does not close the page. `MenuScreen.back_step` lets B step back
   inside the page before it leaves it.
 - **`ui_*` stay.** Only `InputAdapter.ACTIONS` are listed and applied, so no change the page makes can unbind the menus.

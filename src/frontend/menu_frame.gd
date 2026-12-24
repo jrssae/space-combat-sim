@@ -226,7 +226,7 @@ func message() -> String:
 	return _message.text
 
 
-## Lights the pad parts of these game actions (the controls page: the action in focus).
+## Lights the pad parts of these game actions (a mapping page: the action in focus).
 func highlight_actions(actions: Array[StringName]) -> void:
 	_lit_actions = actions.duplicate()
 	refresh_legend()

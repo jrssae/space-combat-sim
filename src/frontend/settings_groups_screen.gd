@@ -1,7 +1,7 @@
 class_name SettingsGroupsScreen
 extends ChoiceListScreen
-## The Settings list (M5-T45): the five groups of `SettingsSchema.GROUPS`, each opening its page. Controls opens the controls
-## page (profiles and rebinding, with the controls settings inside it); the others open a `SettingsScreen` for their categories.
+## The Settings list (M5-T45): the five groups of `SettingsSchema.GROUPS`, each opening a `SettingsScreen` for its
+## categories; the Controls page also links to the two mapping pages (`ControlsScreen`).
 ## Both the start screen and the pause menu push this page, so they offer the same five.
 
 
@@ -16,4 +16,4 @@ func _init() -> void:
 
 
 func _on_chosen(id: StringName) -> void:
-	push_requested.emit(MenuScreens.controls() if id == &"controls" else MenuScreens.settings_screen(id))
+	push_requested.emit(MenuScreens.settings_screen(id))

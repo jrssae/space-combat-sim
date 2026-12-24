@@ -19,9 +19,12 @@ const DRIFT_YAW_RATE: float = 0.035  # rad/s: one sway in about three minutes
 const DRIFT_PITCH_DEG: float = 6.0
 const DRIFT_PITCH_RATE: float = 0.021
 
-## The "no gamepad" notice's distance from the window's bottom left corner, and its width.
-const NOTICE_MARGIN: float = 48.0
-const NOTICE_WIDTH: float = 640.0
+## Where the "no gamepad" notice stands: inside the options panel's border at the window's bottom left, as wide as that panel's
+## share of the window, so it neither crosses the border nor climbs onto the controller diagram.
+const NOTICE_LEFT: float = 66.0
+const NOTICE_BOTTOM: float = 50.0
+const NOTICE_RIGHT_SHARE: float = 0.55
+const NOTICE_RIGHT: float = 18.0
 
 const MAIN_ENTRIES: Array[Dictionary] = [
 	{"id": &"new_game", "text": "New game"},
@@ -139,8 +142,10 @@ func _add_joypad_notice() -> void:
 	_joypad_notice.theme = _frame.theme
 	_joypad_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_joypad_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_joypad_notice.custom_minimum_size.x = NOTICE_WIDTH
-	_joypad_notice.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, int(NOTICE_MARGIN))
+	_joypad_notice.set_anchor_and_offset(SIDE_LEFT, 0.0, NOTICE_LEFT)
+	_joypad_notice.set_anchor_and_offset(SIDE_RIGHT, NOTICE_RIGHT_SHARE, -NOTICE_RIGHT)
+	_joypad_notice.set_anchor_and_offset(SIDE_TOP, 1.0, -NOTICE_BOTTOM)
+	_joypad_notice.set_anchor_and_offset(SIDE_BOTTOM, 1.0, -NOTICE_BOTTOM)
 	_joypad_notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_joypad_notice)
 	joypads.changed.connect(_refresh_joypad_notice)

@@ -39,9 +39,10 @@ func _apply_input_settings() -> void:
 	var adapter: InputAdapter = _services.adapter
 	adapter.stick_deadzone = float(Settings.get_value(&"stick_deadzone"))
 	adapter.invert_y = bool(Settings.get_value(&"invert_y"))
+	adapter.invert_look_y = bool(Settings.get_value(&"invert_look_y"))
 	adapter.target_hold_s = float(Settings.get_value(&"target_hold_s"))
 	adapter.interact_hold_s = float(Settings.get_value(&"interact_hold_s"))
-	adapter.mouse_full_rate_px_s = float(Settings.get_value(&"mouse_full_rate_px_s"))
+	adapter.mouse_full_rate_px_s = MouseFeel.full_rate_px_s(float(Settings.get_value(&"mouse_sensitivity")))
 	Engine.physics_jitter_fix = float(Settings.get_value(&"physics_jitter_fix"))
 	Engine.max_physics_steps_per_frame = int(Settings.get_value(&"physics_max_steps_per_frame"))
 	var godot_source := _services.input_source as GodotInputSource
@@ -50,8 +51,8 @@ func _apply_input_settings() -> void:
 
 
 func _on_setting_changed(key: StringName, _value: Variant) -> void:
-	if key in [&"stick_deadzone", &"invert_y", &"target_hold_s", &"interact_hold_s", &"trigger_deadzone", &"mouse_full_rate_px_s", &"physics_jitter_fix",
-			&"physics_max_steps_per_frame"]:
+	if key in [&"stick_deadzone", &"invert_y", &"invert_look_y", &"target_hold_s", &"interact_hold_s", &"trigger_deadzone", &"mouse_sensitivity",
+			&"physics_jitter_fix", &"physics_max_steps_per_frame"]:
 		_apply_input_settings()
 
 

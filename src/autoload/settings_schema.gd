@@ -9,12 +9,18 @@ const TYPE_ENUM := -1  # pseudo type for string settings restricted to `choices`
 ## The groups the settings menu lists entries under (M5-T03, D57), in the order it shows them. Every entry names one in `category`.
 const CATEGORIES: Array[StringName] = [&"flight", &"controls", &"camera", &"hud", &"graphics", &"audio", &"game"]
 ## The five pages the start screen's and the pause menu's Settings list opens (M5-T45), in the order shown. Each takes whole
-## categories; a menu entry's category falls in exactly one group (a test fails when one falls in none).
+## categories; a menu entry's category falls in exactly one group (a test fails when one falls in none). `pages` are pages of
+## their own the group's page links to, above its settings (`MenuScreens.mapping`).
 const GROUPS: Array[Dictionary] = [
 	{"id": &"gameplay", "title": "Gameplay", "categories": [&"game", &"flight"],
 		"help": "Encounters, friendly fire, ram damage and the flight start."},
 	{"id": &"controls", "title": "Controls", "categories": [&"controls"],
-		"help": "Profiles and rebinding, invert pitch, deadzones, target hold time and mouse speeds."},
+		"help": "Controller, keyboard, and mouse mapping, mouse sensitivity, inversion, deadzones, and hold times.",
+		"pages": [
+			{"id": &"pad", "title": "Controller mapping",
+				"help": "What each button, stick, and trigger does. Change a binding, pick a profile, or name the controller you have."},
+			{"id": &"keys", "title": "Keyboard and mouse mapping",
+				"help": "What each key and mouse button does. Change a binding or pick a profile."}]},
 	{"id": &"camera_hud", "title": "Camera & HUD", "categories": [&"camera", &"hud"],
 		"help": "The default view, the camera feel and what the HUD shows."},
 	{"id": &"video", "title": "Video", "categories": [&"graphics"],
@@ -24,18 +30,30 @@ const GROUPS: Array[Dictionary] = [
 ]
 ## Menu fields an entry may carry besides its type, default, range and `doc`: `category` (required), `label` (the menu's
 ## name for it), `menu: false` (console-only: debug switches, tuning knobs, text a pad cannot edit), `step` (what one D-pad
-## press moves a number) and `percent: true` (a 0..1 number the menu shows as 0..100 %).
+## press moves a number), `percent: true` (a number the menu shows in per cent, 1 as 100 %), `exp: true` (the slider's travel and
+## the D-pad's steps grow with the value, for a range of many times its default; `min` is a multiple of `step`, above 0), `unit`
+## (shown after a number, such as `s`) and `reset_with` (a console-only entry the page's Defaults puts back together with the
+## entry named).
 
 const ENTRIES: Dictionary = {
 	&"pad_layout": {"type": TYPE_ENUM, "default": &"auto", "choices": [&"auto", &"xbox360", &"xbox_one", &"switch", &"playstation", &"generic"],
 		"category": &"controls", "label": "Controller layout", "menu": false,
-		"doc": "Which pad the button names and face-button positions follow: auto (guessed from the pad's name and GUID), xbox360, xbox_one, switch, playstation or generic. The Controls page's first row cycles it (M10-T63)"},
+		"doc": "Which pad the button names and face-button positions follow: auto (guessed from the pad's name and GUID), xbox360, xbox_one, switch, playstation or generic. The Controller mapping page's first row cycles it (M10-T63)"},
 	&"control_profile": {"type": TYPE_STRING, "default": "default", "pattern": "^[a-z0-9_]{1,32}$",
 		"category": &"controls", "label": "Control profile", "menu": false,
 		"doc": "Control profile applied at start-up and on change (console: controls list)"},
+	&"mouse_sensitivity": {"type": TYPE_FLOAT, "default": 1.0, "min": 0.1, "max": 12.0,
+		"category": &"controls", "label": "Mouse sensitivity", "step": 0.05, "percent": true, "exp": true,
+		"doc": "How far the ship and the free look turn for the same mouse movement; higher is more sensitive"},
+	&"mouse_look_ratio": {"type": TYPE_FLOAT, "default": 1.0, "min": 0.005, "max": 70.0,
+		"category": &"controls", "label": "Free look's share of the mouse sensitivity", "menu": false, "reset_with": &"mouse_sensitivity",
+		"doc": "The free look's mouse sensitivity as a multiple of mouse_sensitivity; other than 1 only when an older settings file had tuned the two apart"},
 	&"invert_y": {"type": TYPE_BOOL, "default": false,
-		"category": &"controls", "label": "Invert pitch",
-		"doc": "Invert pitch: stick back = nose down"},
+		"category": &"controls", "label": "Invert pitch (the ship)",
+		"doc": "Turns the ship's nose the other way up and down, by the right stick and the mouse. Off: pull back and the nose goes up. On: pull back and it goes down. The free look has its own switch"},
+	&"invert_look_y": {"type": TYPE_BOOL, "default": false,
+		"category": &"controls", "label": "Invert free look (the camera)",
+		"doc": "Turns the camera the other way up and down while you look around, by the right stick and the mouse; the ship is not affected. Off: push forward and the view goes up. On: push forward and it goes down"},
 	&"stick_deadzone": {"type": TYPE_FLOAT, "default": 0.15, "min": 0.0, "max": 0.30,
 		"category": &"controls", "label": "Stick deadzone", "step": 0.01,
 		"doc": "Radial stick deadzone, rescaled so full deflection still reaches 1"},
@@ -43,10 +61,10 @@ const ENTRIES: Dictionary = {
 		"category": &"controls", "label": "Trigger deadzone", "step": 0.01,
 		"doc": "Trigger deadzone applied after rest calibration"},
 	&"target_hold_s": {"type": TYPE_FLOAT, "default": 0.35, "min": 0.15, "max": 1.0,
-		"category": &"controls", "label": "Target button hold time", "step": 0.05,
+		"category": &"controls", "label": "Target button hold time", "step": 0.05, "unit": "s",
 		"doc": "Hold a target button (pad B, keyboard T, Mouse 2) this long to open the target menu; a shorter tap selects the nearest enemy"},
 	&"interact_hold_s": {"type": TYPE_FLOAT, "default": 2.0, "min": 0.5, "max": 5.0,
-		"category": &"controls", "label": "Interaction hold time", "step": 0.25,
+		"category": &"controls", "label": "Interaction hold time", "step": 0.25, "unit": "s",
 		"doc": "Hold the auto-track button (pad X, Tab, Mouse 4) this long to act on the targeted gate or bay (M7-T27); a tap still toggles auto-track"},
 	&"assist_default": {"type": TYPE_BOOL, "default": true,
 		"category": &"flight", "label": "Flight assist at start",
@@ -67,7 +85,7 @@ const ENTRIES: Dictionary = {
 		"category": &"game", "label": "Free flight ship", "menu": false,
 		"doc": "The ship free flight starts in: the Free flight page's Ship row and the pause menu's Change ship keep their choice here (`FreeFlightShips`); a ship not in that list flies the Starfury (M10-T98)"},
 	&"encounter_interval_s": {"type": TYPE_FLOAT, "default": 120.0, "min": 20.0, "max": 600.0,
-		"category": &"game", "label": "Time between encounters", "step": 10.0,
+		"category": &"game", "label": "Time between encounters", "step": 10.0, "unit": "s",
 		"doc": "Sim seconds between free-flight encounters on average (each comes half an interval early to half late); read when encounters start (M5-T17)"},
 	&"encounter_max_ships": {"type": TYPE_INT, "default": 24, "min": 4, "max": 48,
 		"category": &"game", "label": "Most encounter ships", "step": 2,
@@ -85,7 +103,7 @@ const ENTRIES: Dictionary = {
 		"category": &"camera", "label": "Pause menu camera move",
 		"doc": "A slow figure-8 camera around your ship behind the pause menu; off = the frozen frame (M5-T42)"},
 	&"pause_backdrop_loop_s": {"type": TYPE_FLOAT, "default": 30.0, "min": 10.0, "max": 120.0,
-		"category": &"camera", "label": "Pause camera loop time", "step": 5.0,
+		"category": &"camera", "label": "Pause camera loop time", "step": 5.0, "unit": "s",
 		"doc": "Seconds one loop of the pause menu's camera move takes (M5-T42)"},
 	&"particle_density": {"type": TYPE_FLOAT, "default": 1.0, "min": 0.0, "max": 1.0,
 		"category": &"graphics", "label": "Spark and debris density", "step": 0.05, "percent": true,
@@ -118,7 +136,7 @@ const ENTRIES: Dictionary = {
 		"category": &"graphics", "label": "Motion blur strength", "step": 0.05, "percent": true,
 		"doc": "How much of each frame's motion the blur smears, 0 (none) to 1 (the whole frame) (M3-T25)"},
 	&"camera_chase_smoothing_s": {"type": TYPE_FLOAT, "default": 0.0, "min": 0.0, "max": 0.5,
-		"category": &"camera", "label": "Chase camera lag", "step": 0.05,
+		"category": &"camera", "label": "Chase camera lag", "step": 0.05, "unit": "s",
 		"doc": "Chase camera orientation lag, s; 0 = rigid mount locked to the ship"},
 	&"chase_bolt_scale": {"type": TYPE_FLOAT, "default": 3.0, "min": 1.0, "max": 10.0,
 		"category": &"camera", "label": "Bolt size in the chase view", "step": 0.5,
@@ -126,12 +144,6 @@ const ENTRIES: Dictionary = {
 	&"debug_text_size": {"type": TYPE_FLOAT, "default": 22.0, "min": 8.0, "max": 64.0,
 		"category": &"hud", "label": "Debug text size", "menu": false, "step": 2.0,
 		"doc": "Font size in pixels of the debug overlay text (1080p; it does not scale with the window)"},
-	&"mouse_full_rate_px_s": {"type": TYPE_FLOAT, "default": 1200.0, "min": 100.0, "max": 10000.0,
-		"category": &"controls", "label": "Mouse full-turn speed", "step": 100.0,
-		"doc": "Mouse speed in pixels per second that commands the full turn rate; lower = more sensitive"},
-	&"mouse_look_deg_per_px": {"type": TYPE_FLOAT, "default": 0.12, "min": 0.01, "max": 1.0,
-		"category": &"controls", "label": "Mouse look sensitivity", "step": 0.01,
-		"doc": "Degrees the camera turns per pixel of mouse travel while free look is held"},
 	&"show_overlay": {"type": TYPE_BOOL, "default": true,
 		"category": &"hud", "label": "Debug overlay", "menu": false,
 		"doc": "Show the debug overlay"},
@@ -279,8 +291,10 @@ const ENTRIES: Dictionary = {
 ## only schema keys, so a saved file's old line is ignored and dropped on the next `save`.)
 const RENAMED: Dictionary = {}
 
-## Settings that became several: a saved value of the old key loads into each new one (M8-T28).
-const SPLIT: Dictionary = {&"encounters": [&"encounters_civilian", &"encounters_allied", &"encounters_enemy"]}
+## Settings that became several: a saved value of the old key loads into each new one (M8-T28). The old key may live on for part of
+## what it did: `invert_y` turned the free look too, so a file from before `invert_look_y` keeps the look it had.
+const SPLIT: Dictionary = {&"encounters": [&"encounters_civilian", &"encounters_allied", &"encounters_enemy"],
+		&"invert_y": [&"invert_look_y"]}
 
 ## Settings removed with the old paths (M4-T37, Q67) or the old stations: `Settings.revert` reads only schema keys, so a saved file that still
 ## holds one of these loads without it, and the next `save` drops it.
@@ -318,6 +332,14 @@ func retired_value(key: StringName, value: Variant) -> Variant:
 	return value
 
 
+## What a saved file that measured something another way loads as, by today's keys: the two mouse settings from before
+## `mouse_sensitivity`, so that both keep their feel. `saved` holds the file's values by key; empty when it has nothing to convert.
+func converted(saved: Dictionary) -> Dictionary:
+	if saved.has(&"mouse_sensitivity") or not (saved.has(MouseFeel.OLD_FULL_RATE) or saved.has(MouseFeel.OLD_LOOK_GAIN)):
+		return {}
+	return MouseFeel.from_old_settings(saved.get(MouseFeel.OLD_FULL_RATE), saved.get(MouseFeel.OLD_LOOK_GAIN))
+
+
 ## Former names of `key` (see `RENAMED`).
 func old_names(key: StringName) -> Array[StringName]:
 	var out: Array[StringName] = []
@@ -347,6 +369,15 @@ func is_menu(key: StringName) -> bool:
 ## The menu's name for `key`; the key itself, spaced out, when the entry gives none.
 func label_of(key: StringName) -> String:
 	return String(get_entry(key).get("label", String(key).replace("_", " ").capitalize()))
+
+
+## The console-only keys the settings page's Defaults puts back together with `key` (`reset_with`).
+func reset_with(key: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for other: StringName in ENTRIES.keys():
+		if get_entry(other).get("reset_with", &"") == key:
+			out.append(other)
+	return out
 
 
 ## What one D-pad press moves a number setting: the entry's `step`, else a twentieth of the range (a whole number for ints).
@@ -487,6 +518,15 @@ static func group_of_category(category: StringName) -> StringName:
 		if (group["categories"] as Array).has(category):
 			return group["id"]
 	return &""
+
+
+## The pages the group `group_id` links to (`{id, title, help}`), empty for a group with settings alone.
+static func pages_of_group(group_id: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for group: Dictionary in GROUPS:
+		if group["id"] == group_id:
+			out.assign(group.get("pages", []))
+	return out
 
 
 ## The categories of the group `group_id`, in the order the group lists them; empty for an unknown group.

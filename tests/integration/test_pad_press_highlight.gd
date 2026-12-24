@@ -87,13 +87,13 @@ func test_the_pause_menu_lights_what_is_pressed() -> void:
 	await _button(JOY_BUTTON_Y, false)
 
 
-func test_the_controls_page_lights_what_is_pressed_beside_the_action_in_focus() -> void:
+func test_the_controllers_page_lights_what_is_pressed_beside_the_action_in_focus() -> void:
 	var frame := FrameScene.instantiate() as MenuFrame
 	add_child_autofree(frame)
 	var home := ChoiceListScreen.new()
 	home.setup("HOME", [{"id": &"controls", "text": "Controls"}] as Array[Dictionary])
 	frame.set_root(home)
-	var screen := MenuScreens.controls() as ControlsScreen
+	var screen := MenuScreens.mapping(ControlsModel.PAD) as ControlsScreen
 	screen.persist = false
 	frame.push_screen(screen)
 	await wait_process_frames(2)

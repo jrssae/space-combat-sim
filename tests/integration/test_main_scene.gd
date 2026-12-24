@@ -82,6 +82,17 @@ func test_a_tap_of_the_target_button_never_takes_a_buoy_and_a_hold_opens_the_tar
 	assert_eq(main.ship.targeting.selected_name(), "", "nothing was targeted on the way")
 
 
+func test_the_mouse_and_inversion_settings_reach_the_adapter_at_once() -> void:
+	Settings.set_value(&"mouse_sensitivity", 2.0)
+	Settings.set_value(&"invert_look_y", true)
+	assert_almost_eq(main.adapter.mouse_full_rate_px_s, InputAdapter.MOUSE_FULL_RATE_PX_S / 2.0, 1e-6, "twice as sensitive")
+	assert_true(main.adapter.invert_look_y)
+	assert_false(main.adapter.invert_y, "the ship's own switch is another setting")
+	Settings.reset(&"mouse_sensitivity")
+	Settings.reset(&"invert_look_y")
+	assert_almost_eq(main.adapter.mouse_full_rate_px_s, InputAdapter.MOUSE_FULL_RATE_PX_S, 1e-6)
+
+
 func test_triggers_fly_the_ship() -> void:
 	source.hold(InputAdapter.MAIN_LEFT, 1.0)
 	source.hold(InputAdapter.MAIN_RIGHT, 1.0)

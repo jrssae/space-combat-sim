@@ -243,7 +243,7 @@ func set_look(dt: float, active: bool, stick: Vector2, mouse_px: Vector2) -> voi
 	autopilot_look.end()
 	if _look_held or _shot != null or _backdrop != null:
 		return
-	_look.step(dt, active, stick, mouse_px, float(Settings.get_value(&"mouse_look_deg_per_px")))
+	_look.step(dt, active, stick, mouse_px, _mouse_look_gain())
 
 
 ## Free look while an autopilot flies the ship (M10-T110), called once per physics tick in place of `set_look`: the stick and the
@@ -255,7 +255,12 @@ func set_autopilot_look(dt: float, destination: Vector3, stick: Vector2, mouse_p
 	var ship: Transform3D = _target.global_transform
 	var eye: Vector3 = cockpit_pivot.global_position if _mode == Mode.COCKPIT else ship.origin
 	var aim: Variant = AutopilotLook.aim_of(ship.basis.orthonormalized().inverse() * (destination - eye))
-	autopilot_look.step(_look, dt, aim, stick, mouse_px, float(Settings.get_value(&"mouse_look_deg_per_px")), reset)
+	autopilot_look.step(_look, dt, aim, stick, mouse_px, _mouse_look_gain(), reset)
+
+
+# Degrees the free look turns per pixel of mouse travel, by the player's mouse sensitivity.
+func _mouse_look_gain() -> float:
+	return MouseFeel.look_deg_per_px(float(Settings.get_value(&"mouse_sensitivity")), float(Settings.get_value(&"mouse_look_ratio")))
 
 
 ## The look angles the view is easing toward, degrees (yaw right, pitch up).

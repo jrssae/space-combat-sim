@@ -223,6 +223,35 @@ func test_camera_look_gives_the_stick_and_mouse_to_the_camera() -> void:
 	assert_eq(cmd.ui.look_stick, Vector2.ZERO)
 
 
+func test_each_inversion_turns_its_own_and_not_the_others() -> void:
+	adapter.stick_deadzone = 0.0
+	for under_autopilot: bool in [false, true]:
+		adapter.reset()
+		adapter.autopilot_look = under_autopilot
+		source.release_all()
+		if not under_autopilot:
+			source.hold(InputAdapter.CAMERA_LOOK)
+		source.hold(InputAdapter.PITCH_UP, 1.0)  # stick pulled back
+		for ship: bool in [false, true]:
+			adapter.invert_y = ship
+			adapter.invert_look_y = false
+			source.push_mouse(Vector2(30.0, -10.0))
+			var ui: UiCommand = adapter.sample(source, DT).ui
+			assert_almost_eq(ui.look_stick.y, -1.0, 1e-6, "Invert pitch leaves the look alone")
+			assert_eq(ui.look_mouse_px, Vector2(30.0, 10.0))
+			adapter.invert_look_y = true
+			source.push_mouse(Vector2(30.0, -10.0))
+			ui = adapter.sample(source, DT).ui
+			assert_almost_eq(ui.look_stick.y, 1.0, 1e-6, "the stick pulled back looks up")
+			assert_eq(ui.look_mouse_px, Vector2(30.0, -10.0), "the mouse pushed forward looks down; left and right stay")
+	adapter.reset()
+	adapter.autopilot_look = false
+	adapter.invert_y = false
+	source.release_all()
+	source.hold(InputAdapter.PITCH_UP, 1.0)
+	assert_almost_eq(adapter.sample(source, DT).flight.rot.x, 1.0, 1e-6, "and Invert free look leaves the ship's pitch alone")
+
+
 func test_the_mouse_does_not_turn_the_ship_while_looking() -> void:
 	source.hold(InputAdapter.CAMERA_LOOK)
 	var cmd: PilotCommand

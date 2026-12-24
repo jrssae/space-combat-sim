@@ -49,7 +49,7 @@ func test_a_row_kind_fits_the_type() -> void:
 	assert_eq(_row(&"stick_deadzone")["min"], 0.0)
 	assert_eq(_row(&"stick_deadzone")["max"], 0.30)
 	assert_eq(_row(&"stick_deadzone")["step"], 0.01)
-	assert_eq(_row(&"invert_y")["label"], "Invert pitch")
+	assert_eq(_row(&"invert_y")["label"], "Invert pitch (the ship)")
 	assert_eq(_row(&"invert_y")["default"], false)
 
 
@@ -127,6 +127,28 @@ func test_every_slider_can_walk_from_end_to_end_with_values_the_schema_accepts()
 		assert_lt(steps, 200, "%s takes under 200 presses" % key)
 
 
+func test_every_time_on_the_menu_says_its_unit() -> void:
+	for key: StringName in model.visible_keys():
+		if String(key).ends_with("_s"):
+			assert_eq(model.schema.get_entry(key).get("unit", ""), "s", "%s is in seconds" % key)
+
+
+func test_the_mouse_sensitivitys_steps_grow_with_it() -> void:
+	var key: StringName = &"mouse_sensitivity"
+	assert_almost_eq(float(model.next_value(key, 1.0, 1)), 1.05, 1e-9, "fine around the default")
+	assert_almost_eq(float(model.next_value(key, 1.0, -1)), 0.95, 1e-9)
+	assert_almost_eq(float(model.next_value(key, 4.0, 1)), 4.25, 1e-9, "coarser where a fine step would not be felt")
+	assert_almost_eq(float(model.next_value(key, 1200.0 / 1700.0, 1)), 0.75, 1e-9, "a converted value lands on the grid")
+	for direction: int in [1, -1]:
+		var value: float = 0.1 if direction > 0 else 12.0
+		var presses: int = 0
+		while presses < 100 and float(model.next_value(key, value, direction)) != value:
+			value = float(model.next_value(key, value, direction))
+			presses += 1
+		assert_almost_eq(value, 12.0 if direction > 0 else 0.1, 1e-9, "from end to end")
+		assert_lt(presses, 60, "the D-pad does not take forever")
+
+
 func test_a_choice_cycles_and_wraps() -> void:
 	assert_eq(model.next_value(&"camera_default", &"chase", 1), &"cockpit")
 	assert_eq(model.next_value(&"camera_default", &"cockpit", 1), &"chase", "past the last is the first")
@@ -139,9 +161,11 @@ func test_a_choice_cycles_and_wraps() -> void:
 func test_values_read_as_words_numbers_or_percentages() -> void:
 	assert_eq(model.format_value(&"invert_y", true), "On")
 	assert_eq(model.format_value(&"invert_y", false), "Off")
+	assert_eq(model.format_value(&"target_hold_s", 0.35), "0.35 s", "a time says its unit")
+	assert_eq(model.format_value(&"interact_hold_s", 2.0), "2 s")
 	assert_eq(model.format_value(&"camera_default", &"cockpit"), "Cockpit")
 	assert_eq(model.format_value(&"stick_deadzone", 0.15), "0.15")
-	assert_eq(model.format_value(&"target_hold_s", 1.0), "1")
+	assert_eq(model.format_value(&"target_hold_s", 1.0), "1 s")
 	assert_eq(model.format_value(&"sfx_volume", 0.8), "80%", "a volume reads as a percentage")
 	assert_eq(model.format_value(&"master_volume", 1.0), "100%")
 	assert_eq(model.format_value(&"engine_voice_cap", 24), "24")

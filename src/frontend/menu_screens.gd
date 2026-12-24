@@ -18,6 +18,9 @@ static func settings_screen(group: StringName = &"") -> MenuScreen:
 	return page
 
 
-## The controls page (M5-T04): a new one each time, so a page left open elsewhere is never shared.
-static func controls() -> MenuScreen:
-	return ControlsScene.instantiate() as MenuScreen
+## One mapping page (M5-T04): the controller's (`ControlsModel.PAD`) or the keyboard's and mouse's (`ControlsModel.KEYS`), a new
+## one each time, so a page left open elsewhere is never shared.
+static func mapping(device: StringName) -> MenuScreen:
+	var page: ControlsScreen = ControlsScene.instantiate() as ControlsScreen
+	page.device = device
+	return page

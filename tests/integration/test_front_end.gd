@@ -402,41 +402,30 @@ func test_settings_lists_five_groups_and_each_opens_its_page() -> void:
 		await _pad(&"ui_down")
 
 
-func test_controls_inside_settings_keeps_the_pad_diagram() -> void:
+func test_the_controls_page_opens_both_mapping_pages() -> void:
 	var front: FrontEnd = await _front_end()
 	for i: int in 3:
 		await _pad(&"ui_down")
 	await _pad(&"ui_accept")
 	await _pad(&"ui_down")
-	await _pad(&"ui_accept")
-	assert_true(front.frame().current_page() is ControlsScreen)
-	assert_true(front.frame().pad_diagram().is_visible_in_tree(), "it highlights the button of the action in focus")
-	await _pad(&"ui_cancel")
-	await _pad(&"ui_cancel")
-	await _pad(&"ui_cancel")
-	assert_eq(_page_title(front), "SPACE COMBAT SIM")
-	assert_eq(_focused_text(front), "Settings")
-
-
-func test_the_controls_settings_open_from_the_controls_page() -> void:
-	var front: FrontEnd = await _front_end()
-	for i: int in 3:
-		await _pad(&"ui_down")
-	await _pad(&"ui_accept")
-	await _pad(&"ui_down")
-	await _pad(&"ui_accept")
-	var controls: ControlsScreen = front.frame().current_page() as ControlsScreen
-	var row: Button = null
-	for child: Node in controls.get_children():
-		if child is Button and (child as Button).text.begins_with("Sensitivity"):
-			row = child
-	assert_not_null(row, "a row for the controls settings")
-	row.grab_focus()
 	await _pad(&"ui_accept")
 	var page: SettingsScreen = front.frame().current_page() as SettingsScreen
-	assert_not_null(page)
+	assert_not_null(page, "Controls is a settings page")
 	assert_eq(page.listed_keys(), SettingsMenuModel.new(null, [&"controls"] as Array[StringName]).visible_keys())
-	assert_true(page.listed_keys().has(&"invert_y"))
+	assert_eq(_focused_text(front), "Controller mapping...")
+	await _pad(&"ui_accept")
+	assert_eq(_page_title(front), "Controller mapping")
+	assert_true(front.frame().pad_diagram().is_visible_in_tree(), "it highlights the button of the action in focus")
+	await _pad(&"ui_cancel")
+	await _pad(&"ui_down")
+	assert_eq(_focused_text(front), "Keyboard and mouse mapping...")
+	await _pad(&"ui_accept")
+	assert_eq(_page_title(front), "Keyboard and mouse mapping")
+	assert_false(front.frame().pad_diagram().is_visible_in_tree(), "the diagram has nothing to say about keys")
+	for i: int in 3:
+		await _pad(&"ui_cancel")
+	assert_eq(_page_title(front), "SPACE COMBAT SIM")
+	assert_eq(_focused_text(front), "Settings")
 
 
 # --- Sound and sky -----------------------------------------------------------------------------------------------
