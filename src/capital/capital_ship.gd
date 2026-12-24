@@ -395,9 +395,8 @@ func open_own_point(pool: JumpPointPool, direction: JumpVortex.Direction = JumpV
 		return null
 	var fwd: Vector3 = -global_basis.z
 	var mouth: Vector3 = global_transform * (jump_anchor["position"] as Vector3)
-	var r: float = maxf(float(jump_anchor["mouth_radius_m"]), VortexFit.POINT_RADII_PER_SHIP * cross_radius_m())
 	var xform := Transform3D(Basis.looking_at(-fwd, global_basis.y), mouth)  # its way out faces the ship
-	return pool.open_with(xform, VortexFit.new(r, r * VortexFit.POINT_DEPTH_RATIO), direction, VortexTiming.DEFAULT_HOLD_S, self)
+	return pool.open_with(xform, VortexFit.for_ship(widest_m(), length_m()), direction, JumpPointPool.BY_RULE, self)
 
 
 ## The break-up chunk `chunk_name`'s mesh, drawn with its own piece's maps (a rotor's chunk with the rotor's); null when missing.

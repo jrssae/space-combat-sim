@@ -449,7 +449,6 @@ func test_it_opens_its_own_point_two_kilometers_ahead_and_leaves_by_it() -> void
 	assert_almost_eq(cap.jump_drive.recharge_s, 90.0, 1e-6)
 	var bow: float = float((MeshAssets.read_manifest(String(PRIMUS))["aabb_min"] as Array)[2])
 	assert_almost_eq(bow - (cap.jump_anchor["position"] as Vector3).z, 2000.0, 1.0, "its point stands 2 km ahead of the bow")
-	assert_eq(float(cap.jump_anchor["mouth_radius_m"]), 650.0)
 	cap.damageable.hull.hp = 0.25 * cap.damageable.hull.max_hp
 	SimCore.for_tree(get_tree()).core.note_hull(cap.get_instance_id(), cap.damageable.hull.hp, cap.damageable.hull.max_hp)
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
@@ -460,7 +459,7 @@ func test_it_opens_its_own_point_two_kilometers_ahead_and_leaves_by_it() -> void
 	for node: Node in main.find_children("*", "JumpVortex", true, false):
 		var point := node as JumpVortex
 		if point.opener == cap:
-			gut.p("its mouth: %.0f m in radius, %.0f m ahead" % [point.fit.mouth_radius_m, bow - (cap.global_transform.affine_inverse() * point.global_position).z])
+			assert_almost_eq(point.fit.mouth_radius_m, cap.widest_m(), 0.1, "twice as wide as its wings")
 	await _fly(600.0, func() -> bool: return gone[0], FAST)
 	assert_true(gone[0], "it went through and left play")
 

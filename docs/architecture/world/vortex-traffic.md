@@ -67,22 +67,30 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   leaves through a gate or through an open point a capable ship holds, of any side. `JumpPointPool.open_for` / `open_with` take the
   `opener` and refuse one that cannot (`refused`); a point with no opener is a debug tool's (`vortex open`, a fighter's
   `transit arrive point`) or a test's, held by nothing.
+- **Size** (`VortexFit.for_ship`, Q211). The mouth is twice as wide as the larger of the opener's width and height (never under 120 m),
+  arriving and leaving; its length does not count. The funnel is 1.6 mouth radii deep, or as deep as the ship is long if that is
+  more. Coming out as a group, the mouth widens only as far as its outermost ship needs (`widen_for`). Across: Primus 1 870 m,
+  Avioki 2 616, Vorchan II 1 569, Omega 1 239, Hyperion 639, strike carrier 448; the hull reaches 0.50 to 0.60 of the way to the
+  rim (`test_own_jump_points`). In the funnel a capital's turning sections shrink with it (`CapitalRotor.shrink`) and their
+  bodies are out of play: the hull's stands for the whole ship.
+- **Time** (`VortexTiming`, `data/jump/vortex_look.json` `point`). Fully open, a ship's own point stays `hold_s` (20 s), or until
+  the whole ship is through and `after_s` (5 s) more, whichever is longer; arriving, until its stern is out and 5 s more. The
+  battle's arrival points keep their own 4 s (`BenchShips`), which its waves are paced by; so does a point with no opener.
 - **Holding** (`JumpPointPool._physics_process`, its held points only, a hundred at most): a point holds while its opener is within
   `hold_range_m` of the mouth (the opener's position, or its tier row's). Out of range, destroyed, disabled (a hulk) or gone, it
   collapses at once (`JumpVortex.collapse`, `VortexTiming.collapse_now`: no fold, the closing flash at its peak) and every ship in
   its funnel, arriving or departing, is destroyed (`VortexTransits.kill_in`, `HitInfo.CAUSE_VORTEX_COLLAPSE`, no shooter, no kill
-  credit). An opener that touches the black ring of its own point holds it `OWN_DEPARTURE_HOLD_S` (3 s) more, then it collapses on
-  whatever is still inside; while ships asked through the point after it (a carrier's craft) can still come, at most
-  `GateJump.FOLLOW_WINDOW_S` past its crossing of the mouth, or are in its funnel, it holds for them (`JumpVortex.craft_until_s`,
-  `CarrierJumps`, Q11). An opener on its way down its own funnel is in range however deep the funnel. A craft whose time is up
+  credit). An opener gone through its own point holds it for the rest of its time (`JumpVortex.behind_opener_s`), then it collapses on
+  whatever is still inside; while ships that followed it (a carrier's craft) are in its funnel it holds for them
+  (`JumpVortex.craft_until_s`, `CarrierJumps`). An opener on its way down its own funnel is in range however deep the funnel. A craft whose time is up
   before the mouth is let off (`JumpVortex.let_off`): it keeps clear, and the close spares it. Gates are exempt: their vortex closes by its timing and waits for its ships (T22).
 - **Raids and missions, by data.** A mission spawn says `arrival: "jump"` with `via: "carrier"` or `via: "gate"` (`arrival: "gate"`
   is the same as `via: "gate"`; a `jump` with no `via` is only for a capable ship, else an error), and optionally
   `carrier: {"class", "then"}`. An encounter pools file has `via: {"raid": "carrier" | "gate"}` and `carrier`; its `gate` share still
   sends raids through the gate while the player is within 25 km of it. `CarrierJumps` (one per World, the carriers pooled at load,
   D22: 3 for a mission, 3 for the encounters) brings a capital stand-in (a cruiser by default) out of its own point where the raid
-  comes in; fighters of one side arriving within 2 km in that second come out of the same point, each at 0.6 mouth radii round its
-  axis. Once they are out the carrier waits 2 s, lets its arrival point close, opens a departure point 3 s of its 20 m/s ahead of
+  comes in; fighters of one side arriving within 2 km in that second come out of the same point, each midway between its hull and
+  the rim. Once they are out the carrier waits 2 s, leaves its arrival point to its time, opens a departure point 3 s of its 20 m/s ahead of
   its bow and leaves through it (or stays, `then: "stay"`), back to the pool at the ring. Its guns are silent; it can be shot. A
   departing AI ship with no gate (`MissionStage.depart`, `MissionArrivals.depart`) routes to the nearest departure point a capable ship holds
   (`CarrierJumps.send_through_point`).

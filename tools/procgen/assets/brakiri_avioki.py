@@ -51,8 +51,8 @@ SECTIONS = (
     cap.Section("wing_r", "structure", 0.04),
     cap.Section("pod_r", "engine", 0.06),
 )
-# Its own jump point: the mouth clears the fins, whose tips stand 653 m from the middle, and opens this far ahead of the bow.
-JUMP_POINT = cap.JumpPoint(ahead_m=1500.0, mouth_radius_m=800.0)
+# Its own jump point opens this far ahead of the bow.
+JUMP_POINT = cap.JumpPoint(ahead_m=1500.0)
 BUDGET = col.Budget(max_shapes=64, max_hull_points=32)
 BRIDGE = (0.0, 345.0, 690.0)  # just ahead of the upper fin's leading edge
 

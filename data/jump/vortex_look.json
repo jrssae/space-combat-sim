@@ -1,5 +1,5 @@
 {
-	"about": "The jumpgate's activation, the jump vortex and a ship's own jump point: timings (seconds) and colours (linear RGB), read off the maintainer's GIF (M7-T23; docs/design-references.md, 'The GIF's sequence'). Read by VortexLook. point.lead_s is the pause before a point's flare: 0 by the maintainer's decision.",
+	"about": "The jumpgate's activation, the jump vortex and a ship's own jump point: timings (seconds) and colours (linear RGB), read off the maintainer's GIF (M7-T23; docs/design-references.md, 'The GIF's sequence'). Read by VortexLook. point.lead_s is the pause before a point's flare: 0 by the maintainer's decision. A ship's own point stays open point.hold_s, or until the whole ship is through and point.after_s more, whichever is longer.",
 	"timing": {
 		"flash_s": 1.4,
 		"grow_s": 1.2,
@@ -35,6 +35,8 @@
 	},
 	"point": {
 		"lead_s": 0.0,
+		"hold_s": 20.0,
+		"after_s": 5.0,
 		"spark_rise_s": 0.2,
 		"spark_level": 0.3,
 		"flash_peak": 0.7,

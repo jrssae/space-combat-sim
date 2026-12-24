@@ -113,6 +113,7 @@ func _leave_hurt(a_second: float, seconds: float) -> Dictionary:
 			return false
 		for type: StringName in caps:
 			var cap: CapitalShip = caps[type]
+			_watch(cap)
 			if cap.is_visible_in_tree():
 				_hull_to(cap, cap.damageable.hull.fraction() - a_second * (now - last[0]))
 				var leave: CarrierLeave = brains.leave_of(cap)
@@ -125,13 +126,27 @@ func _leave_hurt(a_second: float, seconds: float) -> Dictionary:
 	return why
 
 
+# Notes which of `cap`'s fighters go through after it, once it is leaving.
+func _watch(cap: CapitalShip) -> void:
+	var leave: CarrierLeave = brains.leave_of(cap)
+	if leave == null or leave.crossed.is_connected(_on_crossed):
+		return
+	leave.crossed.connect(_on_crossed)
+
+
+func _on_crossed(craft: Ship, went: bool) -> void:
+	for c: Combatant in fate:
+		if c.ship == craft and went:
+			fate[c][1] = "through"
+
+
 # How `type`'s fighters ended: `{docked, through, left, lost}`.
 func _count(type: StringName) -> Dictionary:
 	var n: Dictionary = {"docked": 0, "through": 0, "left": 0, "lost": 0}
 	for c: Combatant in fate:
 		if fate[c][0] == type:
 			var end: String = fate[c][1]
-			n[end if end != "out" else "left" if c.ship.is_visible_in_tree() else "through"] += 1
+			n[end if end != "out" else "left"] += 1
 	gut.p("%s: %s" % [type, n])
 	return n
 
@@ -175,7 +190,15 @@ func test_with_no_drive_they_go_through_a_friendly_ships_point() -> void:
 	var point: JumpVortex = friend.open_own_point(brains._jump_pool())
 	assert_not_null(point)
 	point.held = true
+	var off: Array[float] = [INF]
+	var watch: Callable = func() -> void:  # how far off the axis it is as it comes to the mouth
+		var at: Vector3 = point.true_frame().affine_inverse() * nova.global_position
+		if at.z < 0.0 and nova.is_visible_in_tree() and point.is_active():
+			off[0] = Vector2(at.x, at.y).length()
+	get_tree().physics_frame.connect(watch)
 	await _leave_hurt(0.0004, 240.0)
+	get_tree().physics_frame.disconnect(watch)
+	assert_lt(off[0] + nova.cross_radius_m(), point.fit.mouth_radius_m, "its hull goes in clear of the rim")
 	assert_eq(brains.withdrawing_via(nova), CapitalWithdraw.VIA_FRIENDLY_POINT)
 	var n: Dictionary = _count(&"ea_nova")
 	assert_eq([n["docked"], n["left"], n["lost"]], [0, 0, 0], "the same as through its own")

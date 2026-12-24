@@ -39,6 +39,9 @@ var moving: bool = true
 ## The farthest its skin reaches from the pivot, m (for the distance to the player).
 var reach_m: float = 0.0
 
+## The size its ship has in a jump vortex's funnel, 1 outside one (`shrink`).
+var size: float = 1.0
+
 # Its shapes' parked copies: shape owners on the capital, at the rest turn, enabled only while parked.
 var _parked_owners := PackedInt32Array()
 # The player's place and the near radius, read once a tick for every rotor.
@@ -114,7 +117,7 @@ func pose_for(hull_xform: Transform3D, turn: float) -> Transform3D:
 ## One tick: turned on by `delta` and aimed where the hull will be after this tick's step.
 func step(delta: float) -> void:
 	angle = fposmod(angle + spin_rad_s * delta, TAU)
-	if not is_inside_tree():
+	if not is_inside_tree() or size != 1.0:
 		return
 	var near: bool = _near_player()
 	if near != moving:
@@ -131,7 +134,7 @@ func apply_pose(xform: Transform3D) -> void:
 ## Puts the rotor where it belongs now with no motion (spawn, a rebase, back from the tier): moved as a kinematic body it would
 ## sweep the whole jump and ram whatever it crossed.
 func snap() -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or size != 1.0:
 		return
 	var target: Transform3D = pose_for(capital.global_transform, angle)
 	var rid: RID = get_rid()
@@ -146,7 +149,26 @@ func snap() -> void:
 
 ## Turns the picture to where it stands `fraction` of the way through the frame's tick.
 func draw_turn(fraction: float) -> void:
-	visual_pivot.transform = Transform3D(Basis(axis, visual_angle(fraction)), pivot)
+	visual_pivot.transform = Transform3D(Basis(axis, visual_angle(fraction)) * size, pivot * size)
+
+
+## Its ship is `factor` of its size (`TransitScale`): the picture shrinks with it. Its body is out of play meanwhile, for Jolt and
+## for the core: the hull's stands for the whole ship, and a full-size drum would stop the craft flying in behind.
+func shrink(factor: float) -> void:
+	if factor == size:
+		return
+	var folded: bool = size != 1.0
+	size = factor
+	draw_turn(1.0)
+	if (factor != 1.0) == folded or not is_inside_tree():
+		return
+	visible = folded
+	if not folded:
+		PhysicsServer3D.body_set_space(get_rid(), RID())
+		for owner_id: int in _parked_owners:
+			capital.shape_owner_set_disabled(owner_id, true)
+	else:
+		_set_moving(moving)
 
 
 ## The turn as drawn `fraction` of the way through the frame's tick.

@@ -103,8 +103,7 @@ class BrakiriAviokiBuild(unittest.TestCase):
         port = next(light for light in self.hp["lights"] if light["role"] == "port")
         self.assertLess(port["position"][0], -340.0, "red on the port pod")
         jump = self.hp["jump_point"]
-        self.assertGreater(jump["mouth_radius_m"], 0.5 * SIZE_M[1] + 100.0, "the mouth clears the fins")
-        self.assertGreater(self.manifest["aabb_min"][2] - jump["position"][2], jump["mouth_radius_m"], "well ahead of the bow")
+        self.assertGreater(self.manifest["aabb_min"][2] - jump["position"][2], max(SIZE_M[:2]), "the bow clear of a mouth as far from its rim as the hull is wide")
 
     def test_inside_the_capital_budget_with_a_low_set_and_a_far_mesh(self) -> None:
         budget, mesh = self.manifest["budget"], self.manifest["mesh"]

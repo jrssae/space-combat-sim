@@ -31,6 +31,7 @@ var _unrest: Basis = Basis.IDENTITY
 var _now: Vector2 = Vector2.ZERO
 var _was: Vector2 = Vector2.ZERO
 var _drawn: Vector2 = Vector2.INF
+var _drawn_size: float = 1.0
 var _pitch: Node3D = null
 var _volumes: int = 0
 
@@ -88,10 +89,11 @@ func step(delta: float) -> void:
 
 func draw_turn(fraction: float) -> void:
 	var turn := Vector2(lerp_angle(_was.x, _now.x, fraction), lerpf(_was.y, _now.y, fraction))  # by the shorter way: a turret passes 180
-	if turn == _drawn:
+	if turn == _drawn and size == _drawn_size:
 		return
 	_drawn = turn
-	visual_pivot.transform = Transform3D(CapitalGunArcs.turned(_up, _zero, turn.x), _at)
+	_drawn_size = size
+	visual_pivot.transform = Transform3D(CapitalGunArcs.turned(_up, _zero, turn.x) * size, _at * size)
 	_pitch.rotation = Vector3(turn.y, 0.0, 0.0)
 
 

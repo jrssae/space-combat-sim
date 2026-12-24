@@ -188,6 +188,8 @@ func test_a_pooled_carrier_comes_back_whole_for_its_next_raid() -> void:
 	assert_eq(run.state, CarrierRun.State.DONE, "it jumped out")
 	assert_eq(carriers.free_count(), carriers.size(), "back in its pool")
 	assert_false(cap.surfaces_held(), "stowed: off the core's rows")
+	for left: Combatant in main.ships.alive().duplicate():  # with no pilots they drift where the next carrier comes out
+		main.ships.release(left)
 	assert_true(_run("transit docked").ok)
 	var again: CarrierRun = carriers.runs()[0]
 	assert_eq(again.carrier, cap, "the same hull is taken again")

@@ -78,10 +78,9 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 				out_dir * 40.0 + services.world.rest_velocity())
 		if body == null:
 			return ConsoleResult.failure("no free ship to bring in")
-		var radius: float = _cross_radius(body)
 		# A capital opens and holds its own point; a fighter's is a debug point nothing holds (M6-T23).
 		var opener: Node3D = body if JumpCapability.can_open(body) else null
-		var point: JumpVortex = host.console_points.open_for(services.world.to_universe(at), out_dir, radius,
+		var point: JumpVortex = host.console_points.open_for(services.world.to_universe(at), out_dir, JumpCapability.widest_of(body),
 				JumpVortex.Direction.ARRIVAL, true, opener)
 		if point == null or not transits.begin_arrival(body, point, at, body.linear_velocity, true):
 			return ConsoleResult.failure("no point to bring it through")
@@ -212,8 +211,3 @@ func _leave(body: Node3D) -> void:
 		if c.ship == body:
 			services.ships.release(c)
 			return
-
-
-static func _cross_radius(body: RigidBody3D) -> float:
-	var damageable: Damageable = Damageable.of(body)
-	return VortexTransit.lateral_radius(damageable.ram_bounds) if damageable != null else 10.0

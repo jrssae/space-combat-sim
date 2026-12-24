@@ -17,7 +17,7 @@ var targetable: Targetable = null
 var damageable: Damageable = null
 ## The hull's numbers; null for the bench's boxes.
 var spec: ShipSpec = null
-## Where it opens its own jump point (`{position, mouth_radius_m}` in its frame), empty for a hull that gives none.
+## Where it opens its own jump point (`{position}` in its frame), empty for a hull that gives none.
 var jump_anchor: Dictionary = {}
 ## Its jump drive (M8-T08): it needs its class's recharge after a jump before it opens another point.
 var jump_drive: JumpDrive = JumpDrive.new()
@@ -50,7 +50,13 @@ func length_m() -> float:
 	return 2.0 * half_extents().z
 
 
-## The radius across its nose, m: what its own jump point is sized for (it comes out nose first).
+## The larger of its width and height, m: what its own jump point is sized for (it goes through nose first).
+func widest_m() -> float:
+	var half: Vector3 = half_extents()
+	return 2.0 * maxf(half.x, half.y)
+
+
+## The radius across its nose, m.
 func cross_radius_m() -> float:
 	var half: Vector3 = half_extents()
 	return Vector2(half.x, half.y).length()

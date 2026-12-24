@@ -104,10 +104,9 @@ class Pose:
 
 @dataclass(frozen=True)
 class JumpPoint:
-    """Where the ship opens its own jump point: this far ahead of its bow on the axis, with this mouth."""
+    """Where the ship opens its own jump point: this far ahead of its bow on the axis. The game sizes the mouth by the hull."""
 
     ahead_m: float
-    mouth_radius_m: float
 
 
 @dataclass(frozen=True)
@@ -470,7 +469,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     }
     if spec.jump_point is not None:
         hp["jump_point"] = {"position": cv.r(np.array([0.0, 0.0, float(whole_lo[2]) - spec.jump_point.ahead_m]) - offset),
-                            "forward": [0.0, 0.0, -1.0], "mouth_radius_m": float(spec.jump_point.mouth_radius_m)}
+                            "forward": [0.0, 0.0, -1.0]}
     if lists["marks"]:
         mark_files, hp["mark_atlas"] = glyphs.write_atlas(out_dir, spec.asset_id, outlined=any(m.get("outline") for m in lists["marks"]))
         files += mark_files

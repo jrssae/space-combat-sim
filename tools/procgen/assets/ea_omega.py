@@ -447,7 +447,7 @@ def spec(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> cap.Capit
         style=style(look),
         bridge=cap.Pose((0.0, 0.0, 180.0)),
         pieces=PIECES,
-        jump_point=cap.JumpPoint(ahead_m=1500.0, mouth_radius_m=450.0),
+        jump_point=cap.JumpPoint(ahead_m=1500.0),
         notes=("the renegades' red X marks (M10-T02) are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
                "the floods' pools of light and the big plates' darker edge band are baked into the hull's maps; the name, the Earth Alliance "
                "emblem and the warning stickers are marks the game draws sharp (M10-T68)"),

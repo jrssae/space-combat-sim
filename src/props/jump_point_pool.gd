@@ -2,7 +2,7 @@ class_name JumpPointPool
 extends Node3D
 ## Open jump points away from any gate (M6-T19, Q12 revised; it replaces M5's `JumpArrival` flash): a fixed set of stand-alone
 ## `JumpVortex`es, built once at load and reused, so no node enters the tree during play (D22). Missions and encounters open one
-## where a ship comes out of hyperspace; it is sized for that ship (`VortexFit.for_ship`) and faces the way it flies, and the ship
+## where a ship comes out of hyperspace; it is sized for that ship (`VortexFit.for_ship`), stays open for it (below) and faces the way it flies, and the ship
 ## appears in its centre flash, then the funnel unfolds behind it. A ship of the same group arriving close by in the same second
 ## comes out of the same point, which widens to hold it. With every point open, the oldest is taken back (a new arrival matters
 ## more than one closing). Sits under `World/Effects` at the identity; its points are shiftable.
@@ -16,13 +16,18 @@ extends Node3D
 ## while it stays within its hold range of the mouth. Each tick the pool checks its held points (a hundred at most, cheap): one
 ## whose opener is out of range, destroyed or disabled collapses at once in its closing flash, and every ship in its funnel is
 ## destroyed (`HitInfo.CAUSE_VORTEX_COLLAPSE`, no kill credit); an opener gone through its own point holds it
-## `JumpCapability.OWN_DEPARTURE_HOLD_S` more (or while its craft follow it in, `JumpVortex.craft_until_s`), then the same. A
+## `JumpVortex.behind_opener_s` more (or while its craft are in the funnel, `JumpVortex.craft_until_s`), then the same. A
 ## point with no opener is a debug tool's (the console) or a test's.
+##
+## How long (`BY_RULE`): a ship's own point stays open `VortexTiming.POINT_HOLD_S`, or until the whole ship is through and
+## `VortexTiming.POINT_AFTER_S` more, whichever is longer; a point with no opener `VortexTiming.DEFAULT_HOLD_S`.
 ##
 ## Opening a point empties its opener's jump drive (M8-T08, D83): until its class's recharge has passed the pool refuses it
 ## another (`refused_charging`). Jumpgates are not the pool's and need no drive.
 
 const DEFAULT_COUNT: int = 4
+## The hold of a point opened with none given.
+const BY_RULE: float = -1.0
 ## The most points one pool holds: the 1 000-ship battle's arrival waves open this many at once.
 const MAX_POINTS: int = 100
 ## At most this many points start their arrival sound in any one second; the rest arrive silently.
@@ -82,13 +87,15 @@ func _process(_delta: float) -> void:
 		_drawn[i].lit = lit.has(i)
 
 
-## Opens a point (or joins one just opened close by) for a ship of `ship_radius_m` coming out at universe `at`, flying along
+## Opens a point (or joins one just opened close by) for a ship `widest_m` across (`JumpCapability.widest_of`) coming out at universe `at`, flying along
 ## `forward` (World frame), and returns it; null without points. The mouth sits just behind the ship, so it comes out of it.
 ## `share` false always opens a new point (a caller that has grouped its ships already, as the battle's arrivals, then `join`s
 ## the rest of the group to it). `opener` is the jump-capable ship that opens and holds it (M6-T23); a ship that cannot open a
-## point is refused (null). With no opener the point is a debug tool's, held by nothing.
-func open_for(at: UniversePos, forward: Vector3, ship_radius_m: float,
-		direction: JumpVortex.Direction = JumpVortex.Direction.ARRIVAL, share: bool = true, opener: Node3D = null) -> JumpVortex:
+## point is refused (null). With no opener the point is a debug tool's, held by nothing. `hold_s` other than `BY_RULE` holds it that
+## long and no longer.
+func open_for(at: UniversePos, forward: Vector3, widest_m: float,
+		direction: JumpVortex.Direction = JumpVortex.Direction.ARRIVAL, share: bool = true, opener: Node3D = null,
+		hold_s: float = BY_RULE) -> JumpVortex:
 	if world == null or _points.is_empty():
 		return null
 	if opener != null and not JumpCapability.can_open(opener):
@@ -101,40 +108,45 @@ func open_for(at: UniversePos, forward: Vector3, ship_radius_m: float,
 		for point: JumpVortex in _points:
 			if point.is_active() and point.direction == direction and point.age_s < SHARE_S \
 					and point.position.distance_to(local) < SHARE_M and (opener == null or point.held):
-				_widen(point, local, ship_radius_m)
+				_widen(point, local, widest_m)
 				return point
 	if not _drive_ready(opener):
 		return null
 	var up: Vector3 = Vector3.UP if absf(ahead.dot(Vector3.UP)) < 0.99 else Vector3.BACK
-	var mouth: Vector3 = local - ahead * maxf(ship_radius_m, 0.0)
+	var mouth: Vector3 = local - ahead * 0.5 * maxf(widest_m, 0.0)
 	var point: JumpVortex = _take()
-	var r: float = maxf(VortexFit.POINT_RADII_PER_SHIP * maxf(ship_radius_m, 0.0), VortexFit.MIN_POINT_RADIUS_M)
-	point.fit.mouth_radius_m = r
-	point.fit.mouth_half_width_m = r
-	point.fit.depth_m = r * VortexFit.POINT_DEPTH_RATIO
-	point.fit.mouth_z_m = 0.0
-	_open(point, Transform3D(Basis.looking_at(ahead, up), mouth), direction, VortexTiming.DEFAULT_HOLD_S)
-	if opener != null:
-		point.hold_by(opener, JumpCapability.hold_range_of(opener))
-		_fire_drive(opener)
+	point.fit.take(VortexFit.for_ship(widest_m, JumpCapability.length_of(opener) if opener != null else 0.0))
+	_open(point, Transform3D(Basis.looking_at(ahead, up), mouth), direction, hold_s, opener)
 	return point
 
 
-# Collapses each held point whose opener has lost it.
+# Keeps each point open for its opener still coming out of it, and collapses each held one whose opener has lost it.
 func _physics_process(_delta: float) -> void:
 	for point: JumpVortex in _points:
+		if point.waits_for_opener and point.is_active() and point.direction == JumpVortex.Direction.ARRIVAL and is_opener_inside(point):
+			point.extend(VortexTiming.POINT_AFTER_S)
 		if point.held and point.is_active():
 			var why: StringName = hold_verdict(point)
 			if why != JumpCapability.HOLDS:
 				collapse(point, why)
 
 
+## Whether `point`'s opener, coming out of it, has not left it whole yet: its stern is still behind the mouth.
+static func is_opener_inside(point: JumpVortex) -> bool:
+	var opener: Node3D = point.opener if is_instance_valid(point.opener) else null
+	if opener == null or not opener.is_inside_tree() or JumpCapability.is_destroyed(opener):
+		return false
+	var half_m: float = 0.5 * JumpCapability.length_of(opener)
+	var z: float = (point.true_frame().affine_inverse() * TierDirector.flying_position(opener)).z
+	return z > -half_m and z < point.fit.depth_m + half_m
+
+
 ## Whether `point` still holds, and if not, why (`JumpCapability`'s reasons).
 static func hold_verdict(point: JumpVortex) -> StringName:
 	var opener: Node3D = point.opener
 	var through_s: float = SimClock.now() - point.opener_through_at_s if point.opener_through_at_s >= 0.0 else -1.0
-	if through_s >= 0.0 and SimClock.now() < point.craft_until_s:
-		through_s = 0.0  # its craft still coming through (`CarrierJumps`): held as if its opener had just gone
+	if through_s >= 0.0 and (SimClock.now() < point.craft_until_s or point.behind_opener_s() > 0.0):
+		through_s = 0.0  # its hold not over, or its craft still in the funnel (`CarrierJumps`): as if its opener had just gone
 	var alive: bool = opener != null and is_instance_valid(opener)
 	if alive and through_s < 0.0 and JumpCapability.is_destroyed(opener):
 		return JumpCapability.DESTROYED  # its wreck is taken out of play in the same tick
@@ -170,23 +182,23 @@ static func opener_distance_m(point: JumpVortex) -> float:
 	return TierDirector.flying_position(point.opener).distance_to(point.true_frame().origin)
 
 
-## Brings another ship of `point`'s group out of it: a ship of `ship_radius_m` coming out at universe `at`; the mouth widens to
+## Brings another ship of `point`'s group out of it: a ship `widest_m` across coming out at universe `at`; the mouth widens to
 ## hold its whole point.
-func join(point: JumpVortex, at: UniversePos, ship_radius_m: float) -> void:
+func join(point: JumpVortex, at: UniversePos, widest_m: float) -> void:
 	if world != null and point != null:
-		_widen(point, world.universe_to_local(at), ship_radius_m)
+		_widen(point, world.universe_to_local(at), widest_m)
 
 
-func _widen(point: JumpVortex, local: Vector3, ship_radius_m: float) -> void:
+func _widen(point: JumpVortex, local: Vector3, widest_m: float) -> void:
 	var axis: Vector3 = -point.basis.z.normalized()
 	var off: Vector3 = local - point.position
-	point.fit.widen_for((off - axis * off.dot(axis)).length(), ship_radius_m)
+	point.fit.widen_for((off - axis * off.dot(axis)).length(), widest_m)
 
 
 ## Opens a point at World-local `xform` (the origin the mouth's centre, -Z the way out) with the size `p_fit`; the oldest point
-## is taken back when all are open. Null without points. `opener` as in `open_for` (none: a debug tool's point).
+## is taken back when all are open. Null without points. `opener` and `hold_s` as in `open_for` (no opener: a debug tool's point).
 func open_with(xform: Transform3D, p_fit: VortexFit, direction: JumpVortex.Direction,
-		hold_s: float = VortexTiming.DEFAULT_HOLD_S, opener: Node3D = null) -> JumpVortex:
+		hold_s: float = BY_RULE, opener: Node3D = null) -> JumpVortex:
 	if _points.is_empty():
 		return null
 	if opener != null and not JumpCapability.can_open(opener):
@@ -196,14 +208,8 @@ func open_with(xform: Transform3D, p_fit: VortexFit, direction: JumpVortex.Direc
 	if not _drive_ready(opener):
 		return null
 	var chosen: JumpVortex = _take()
-	chosen.fit.mouth_radius_m = p_fit.mouth_radius_m
-	chosen.fit.mouth_half_width_m = p_fit.mouth_half_width_m
-	chosen.fit.depth_m = p_fit.depth_m
-	chosen.fit.mouth_z_m = p_fit.mouth_z_m
-	_open(chosen, xform, direction, hold_s)
-	if opener != null:
-		chosen.hold_by(opener, JumpCapability.hold_range_of(opener))
-		_fire_drive(opener)
+	chosen.fit.take(p_fit)
+	_open(chosen, xform, direction, hold_s, opener)
 	return chosen
 
 
@@ -239,16 +245,23 @@ func _take() -> JumpVortex:
 	return oldest
 
 
-# Opens `point` (its fit already filled in) at `xform`, sounding only while the second's few voices last.
-func _open(point: JumpVortex, xform: Transform3D, direction: JumpVortex.Direction, hold_s: float) -> void:
+# Opens `point` (its fit already filled in) at `xform`, held by `opener`, sounding only while the second's few voices last.
+func _open(point: JumpVortex, xform: Transform3D, direction: JumpVortex.Direction, hold_s: float, opener: Node3D) -> void:
 	var now: float = SimClock.now()
 	if now - _sound_window_s >= 1.0:
 		_sound_window_s = now
 		_sounds = 0
 	point.muted = _sounds >= SOUND_VOICES
 	_sounds += 0 if point.muted else 1
+	var by_rule: bool = hold_s < 0.0
+	if by_rule:
+		hold_s = VortexTiming.POINT_HOLD_S if opener != null else VortexTiming.DEFAULT_HOLD_S
 	point.open_at(xform, point.fit, direction, hold_s)
 	opened += 1
+	if opener != null:
+		point.hold_by(opener, JumpCapability.hold_range_of(opener))
+		point.waits_for_opener = by_rule
+		_fire_drive(opener)
 
 
 ## Ends every opening at once, with no close and no collapse, and lets the ships in their funnels go whole (a run's end).

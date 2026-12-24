@@ -23,6 +23,10 @@ static var CLOSE_S: float = VortexLook.number("timing", "close_s", 1.0)
 static var END_FLASH_S: float = VortexLook.number("timing", "end_flash_s", 1.0)
 ## Open long enough for a ship that is already lined up to pass (3 to 4 s in the clips).
 static var DEFAULT_HOLD_S: float = VortexLook.number("timing", "hold_s", 4.0)
+## A ship's own point stays open this long once fully open, or until the whole ship is through and `POINT_AFTER_S` more,
+## whichever is longer.
+static var POINT_HOLD_S: float = VortexLook.number("point", "hold_s", 20.0)
+static var POINT_AFTER_S: float = VortexLook.number("point", "after_s", 5.0)
 ## An opening holds its lead-in at most this long while AI pilots are still leaving its funnel (M8-T17: `JumpVortex`).
 static var CLEAR_WAIT_S: float = VortexLook.number("timing", "clear_wait_s", 6.0)
 ## A ship's own jump point: a small star that holds this long before it flares (the lead-in of a point).
@@ -46,6 +50,8 @@ static var BURST_SWELL_SHARE: float = VortexLook.number("burst", "swell_share", 
 var lead_s: float = 0.0
 ## Age at which the funnel is fully open.
 var open_at_s: float = FLASH_S + GROW_S
+## How long it was opened for once fully open, whatever kept it open longer.
+var hold_s: float = DEFAULT_HOLD_S
 ## Age at which the close starts.
 var close_from_s: float = open_at_s + DEFAULT_HOLD_S
 ## The opening collapsed (M6-T23): straight into its closing flash, whatever phase it was in.
@@ -54,13 +60,13 @@ var collapsed: bool = false
 var spark: bool = false
 
 
-func _init(hold_s: float = DEFAULT_HOLD_S, p_lead_s: float = 0.0, p_spark: bool = false) -> void:
-	reset(hold_s, p_lead_s, p_spark)
+func _init(p_hold_s: float = DEFAULT_HOLD_S, p_lead_s: float = 0.0, p_spark: bool = false) -> void:
+	reset(p_hold_s, p_lead_s, p_spark)
 
 
-## A ship's own jump point held `hold_s`: the star and its pause, then the flare.
-static func for_point(hold_s: float = DEFAULT_HOLD_S) -> VortexTiming:
-	return VortexTiming.new(hold_s, POINT_LEAD_S, true)
+## A ship's own jump point held `p_hold_s`: the star and its pause, then the flare.
+static func for_point(p_hold_s: float = DEFAULT_HOLD_S) -> VortexTiming:
+	return VortexTiming.new(p_hold_s, POINT_LEAD_S, true)
 
 
 ## How long a ship's own point takes from its star to fully open.
@@ -68,12 +74,13 @@ static func point_forming_s() -> float:
 	return POINT_LEAD_S + FLASH_S + GROW_S
 
 
-## Starts over as a new opening held `hold_s` after the lead-in `p_lead_s` (a pooled vortex reuses its timing).
-func reset(hold_s: float = DEFAULT_HOLD_S, p_lead_s: float = 0.0, p_spark: bool = false) -> void:
+## Starts over as a new opening held `p_hold_s` after the lead-in `p_lead_s` (a pooled vortex reuses its timing).
+func reset(p_hold_s: float = DEFAULT_HOLD_S, p_lead_s: float = 0.0, p_spark: bool = false) -> void:
 	lead_s = maxf(p_lead_s, 0.0)
 	spark = p_spark
 	open_at_s = lead_s + FLASH_S + GROW_S
-	close_from_s = open_at_s + maxf(hold_s, 0.0)
+	hold_s = maxf(p_hold_s, 0.0)
+	close_from_s = open_at_s + hold_s
 	collapsed = false
 
 
@@ -129,10 +136,10 @@ func delay(by_s: float) -> void:
 	close_from_s += by_s
 
 
-## Keeps it open at least `hold_s` past `age_s`, while it has not begun to close.
-func extend(age_s: float, hold_s: float) -> void:
+## Keeps it open at least `by_s` past `age_s`, while it has not begun to close.
+func extend(age_s: float, by_s: float) -> void:
 	if age_s < close_from_s:
-		close_from_s = maxf(close_from_s, maxf(age_s, open_at_s) + hold_s)
+		close_from_s = maxf(close_from_s, maxf(age_s, open_at_s) + by_s)
 
 
 ## Starts the close now, or as soon as the funnel is fully open.

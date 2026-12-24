@@ -4,8 +4,8 @@ extends RefCounted
 ## piece, its marks, doors, bay interiors, hangar, hit volumes and docking collars are added, then every rotating piece.
 ## Static; it writes into the ship it is given, once, at creation, and keeps no reference to it.
 ##
-## The `hardpoints.json` keys the build reads (a new hull needs no code, only these): `jump_point` (`position`,
-## `mouth_radius_m`) here; `mark_atlas` and the marks list (`HullMarks`); `doors` and `bays` (`BayDoors`, `InteriorZones`,
+## The `hardpoints.json` keys the build reads (a new hull needs no code, only these): `jump_point` (`position`)
+## here; `mark_atlas` and the marks list (`HullMarks`); `doors` and `bays` (`BayDoors`, `InteriorZones`,
 ## `CapitalBayLamps`, `BayBerths` through the hangar); `chunks`; the engines and the rest through `CapitalPropulsion`,
 ## `CapitalSections`, `CapitalDamage` and `ShipDock` (`docking_ports`).
 ##
@@ -191,5 +191,4 @@ static func _read_jump_anchor(ship: CapitalShip) -> void:
 	var anchor: Variant = ship._hardpoints.get("jump_point")
 	if anchor is Dictionary and (anchor as Dictionary).get("position") is Array and ((anchor as Dictionary)["position"] as Array).size() == 3:
 		var at: Array = (anchor as Dictionary)["position"]
-		ship.jump_anchor = {"position": Vector3(float(at[0]), float(at[1]), float(at[2])),
-				"mouth_radius_m": float((anchor as Dictionary).get("mouth_radius_m", 0.0))}
+		ship.jump_anchor = {"position": Vector3(float(at[0]), float(at[1]), float(at[2]))}

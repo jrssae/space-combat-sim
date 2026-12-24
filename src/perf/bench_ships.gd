@@ -7,8 +7,6 @@ extends RefCounted
 ## no capital come through the battle's jumpgate. The report's `arrivals` (`summary`) gives the points and the waves.
 ## `arrive=placed` puts every ship in place at the start instead (the comparison); a `hull=` run's real capitals are placed.
 
-## A real capital's cross-section radius for the arrival bookkeeping, m (a `hull=` run places its ships, so it is not used for a point).
-const REAL_CAPITAL_RADIUS_M: float = 150.0
 ## The battle's jumpgate, for the fighter groups with no capital to bring them: this far below the first fight, facing
 ## up into the battle. Past the low-attention tier's reach from the player (10 km and its 10 % hysteresis, with 3 km to spare)
 ## and below the battle's lowest layer of fights, so its arrivals come in as far ships, not beside the player.
@@ -49,7 +47,7 @@ var _plan: Array[Dictionary] = []
 var _names := PackedStringArray()
 var _anchor: UniversePos = null
 var _next_point: int = 0  # the next point of `arrivals` to open
-var _radii := PackedFloat32Array()  # by plan entry: the ship's radius once it is in play
+var _widths := PackedFloat32Array()  # by plan entry: the larger of the ship's width and height once it is in play
 var _real_capitals: Array[CapitalShip] = []  # the real capitals a `hull=` run placed, freed when the next run sets up
 var _bodies: Array[RigidBody3D] = []  # each plan entry's body once in play (null before), for its passage out of its point
 var _arrival_spawn_us: int = 0  # the worst tick's own cost of bringing ships in, us
@@ -79,8 +77,8 @@ func begin(services: GameServices, standins: StandinDirector, plan: Array[Dictio
 	_plan = plan
 	_anchor = anchor
 	_names = _ship_names(plan)
-	_radii = PackedFloat32Array()
-	_radii.resize(plan.size())
+	_widths = PackedFloat32Array()
+	_widths.resize(plan.size())
 	_bodies.clear()
 	_bodies.resize(plan.size())
 	_arrival_spawn_us = 0
@@ -162,7 +160,7 @@ func _place_fighter(i: int, rest: Vector3, xform: Variant = null, velocity: Vari
 	if placed.faction != StringName(e["faction"]):
 		set_faction(placed, StringName(e["faction"]))
 	placed_counts[type] = int(placed_counts[type]) + 1
-	_radii[i] = placed.ship.bounding_radius()
+	_widths[i] = JumpCapability.widest_of(placed.ship)
 	_bodies[i] = placed.ship
 	if not String(e["wing"]).is_empty():
 		_services.wings.join(String(e["wing"]), placed)
@@ -182,15 +180,13 @@ func place_capital(i: int, rest: Vector3) -> void:
 		_services.world.spawn(ship, _anchor.plus_local(e["offset"]), e["basis"])
 		ship.set_course(-(e["basis"] as Basis).z, velocity)
 		_real_capitals.append(ship)
-		_radii[i] = REAL_CAPITAL_RADIUS_M
+		_widths[i] = ship.widest_m()
 		_bodies[i] = ship
 		return
 	var cap: CapitalStandin = _standins.add_capital(StringName(e["class"]), StringName(e["faction"]), _names[i],
 			_anchor.plus_local(e["offset"]), e["basis"], (e["velocity"] as Vector3) + rest)
 	cap.damageable.invulnerable = true
-	# It comes out nose first, so its point fits its cross-section, not its length.
-	var spec: Dictionary = CapitalStandin.CLASSES.get(StringName(e["class"]), CapitalStandin.CLASSES[&"cruiser"])
-	_radii[i] = 0.5 * Vector2(float(spec["width"]), float(spec["height"])).length()
+	_widths[i] = cap.widest_m()
 	_bodies[i] = cap
 
 
@@ -227,8 +223,8 @@ func open_due(now_s: float) -> int:
 		if cap == null or not is_instance_valid(cap):
 			continue
 		var e: Dictionary = _plan[i]
-		var opened: JumpVortex = jumps.open_for(_anchor.plus_local(e["offset"]), -(e["basis"] as Basis).z, _radii[i],
-				JumpVortex.Direction.ARRIVAL, false, cap)
+		var opened: JumpVortex = jumps.open_for(_anchor.plus_local(e["offset"]), -(e["basis"] as Basis).z, _widths[i],
+				JumpVortex.Direction.ARRIVAL, false, cap, VortexTiming.DEFAULT_HOLD_S)  # the waves' own pace
 		unit["point"] = opened
 		if opened != null and transits != null and cap.is_inside_tree():
 			transits.begin_arrival(cap, opened, cap.global_position, cap.linear_velocity)

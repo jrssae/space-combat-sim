@@ -9,6 +9,12 @@ const FRIENDLY_POINT_M: float = 20000.0
 ## A capital is through a point's funnel this long after it crosses the mouth, s, whatever its speed: while it is in there, its
 ## death would close the point on everyone behind it.
 const PASSAGE_S: float = VortexTransit.MAX_TRANSIT_S
+## On its way to a friendly ship's point it keeps this far off the friend and the rim, m.
+const BESIDE_M: float = 100.0
+## The place it steers for is this far off at least, m.
+const FAR_M: float = 5000.0
+## Of the room beside its hull in the mouth, the share it may still be off the axis by as its bow comes to the mouth.
+const OFF_SHARE: float = 0.7
 const VIA_NONE: StringName = &"none"
 const VIA_OWN_POINT: StringName = &"own_point"
 const VIA_FRIENDLY_POINT: StringName = &"friendly_point"
@@ -71,7 +77,7 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 	var friendly: JumpVortex = _friendly_point(ship, world, pool, carriers)
 	if friendly != null:
 		send(ship, friendly, carriers, on_through, leave)
-		return {"via": VIA_FRIENDLY_POINT, "at": world.to_universe(_inside(friendly))}
+		return {"via": VIA_FRIENDLY_POINT, "at": world.to_universe(way_in(ship, friendly)), "point": friendly}
 	var gate: Jumpgate = _nearest_gate(ship, world)
 	if gate != null:
 		# The gate's traffic control flies it in on its helm (round to the axis, bow on it, through the mouth) under its grant.
@@ -86,12 +92,47 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 	return none
 
 
-## Sends `ship` into `point`, `leave`'s fighters after it as it crosses the mouth.
+## Sends `ship` into `point`, `leave`'s fighters after it, told `CarrierLeave.TURN_S` before it crosses the mouth.
 static func send(ship: CapitalShip, point: JumpVortex, carriers: CarrierJumps, on_through: Callable, leave: CarrierLeave) -> void:
-	var on_mouth: Callable = func(_body: Node3D) -> void:
+	var on_near: Callable = func(_body: Node3D, crosses_in_s: float) -> void:
 		if leave != null:
-			leave.follow_point(point, carriers)
-	carriers.send_through_point(ship, point, on_through, {"on_mouth": on_mouth, "swallow_s": PASSAGE_S})
+			leave.follow_point(point, carriers, crosses_in_s)
+	if leave != null:
+		leave.let_near(point)
+	carriers.send_through_point(ship, point, on_through, {"on_near": on_near, "near_s": CarrierLeave.TURN_S, "swallow_s": PASSAGE_S})
+
+
+## Where `ship` steers for now to go into a friendly `point`, World: round the hull of its opener lying before it, onto the axis, and
+## in with room all round. Asked again as it flies, always a way off, since a helm slows down for a place it comes to.
+static func way_in(ship: CapitalBody, point: JumpVortex) -> Vector3:
+	var frame: Transform3D = point.true_frame()
+	var at: Vector3 = frame.affine_inverse() * ship.global_position
+	var opener: CapitalBody = point.opener as CapitalBody if is_instance_valid(point.opener) and point.opener != ship else null
+	var opener_z: Vector2 = Vector2.INF  # its stern and its bow
+	var clear_m: float = 0.0
+	if opener != null and opener.is_visible_in_tree():
+		opener_z = Vector2.ONE * (frame.affine_inverse() * opener.global_position).z + Vector2(-1.0, 1.0) * opener.half_extents().z
+		clear_m = opener.cross_radius_m() + ship.cross_radius_m() + BESIDE_M
+	var to: Vector3 = steer(at, ship.half_extents().z, ship.cross_radius_m(), point.fit.mouth_radius_m, opener_z, clear_m)
+	return ship.global_position + frame.basis * (to - at).normalized() * maxf(at.distance_to(to), FAR_M)
+
+
+## `way_in` by the numbers, in the point's frame: a ship at `at`, `half_m` long to each end and `reach_m` across from its middle, the
+## opener's hull before the mouth from `opener_z.x` to `opener_z.y` (none when that is not before it), kept `clear_m` off.
+static func steer(at: Vector3, half_m: float, reach_m: float, mouth_m: float, opener_z: Vector2, clear_m: float) -> Vector3:
+	var off_m: float = Vector2(at.x, at.y).length()
+	var aside: Vector3 = Vector3(at.x, at.y, 0.0) / off_m if off_m > 1.0 else Vector3.DOWN
+	if opener_z.y < 0.0 and at.z < opener_z.y:
+		if at.z < opener_z.x and off_m < clear_m - 1.0:  # behind it: out to its side before its stern
+			return aside * clear_m + Vector3(0.0, 0.0, maxf(at.z, opener_z.x - half_m))
+		return aside * clear_m + Vector3(0.0, 0.0, opener_z.y)
+	var spare_m: float = OFF_SHARE * maxf(mouth_m - reach_m, 0.0)
+	if off_m <= spare_m and at.z < 0.0:
+		return Vector3(0.0, 0.0, at.z + maxf(off_m, half_m))
+	if at.z < -half_m:
+		return aside * 0.5 * spare_m + Vector3(0.0, 0.0, -half_m)  # in line by the time its bow is at the mouth
+	var past_rim_m: float = mouth_m + reach_m + BESIDE_M  # beside the mouth or behind it: out past the rim, then round to the front
+	return aside * (past_rim_m + BESIDE_M) + Vector3(0.0, 0.0, at.z if off_m < past_rim_m else -2.0 * half_m)
 
 
 # The far end of a point's funnel, World: what a ship flies for to go through it.
@@ -99,7 +140,7 @@ static func _inside(point: JumpVortex) -> Vector3:
 	return point.true_frame() * Vector3(0.0, 0.0, point.fit.depth_m)
 
 
-# The nearest open departure point a friendly ship holds within reach.
+# The nearest open departure point a friendly ship holds within reach, wide enough for `ship`.
 static func _friendly_point(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool, carriers: CarrierJumps) -> JumpVortex:
 	var candidates: Array[JumpVortex] = carriers.held_departures()
 	if pool != null:
@@ -109,7 +150,8 @@ static func _friendly_point(ship: CapitalShip, world: WorldFrame, pool: JumpPoin
 	for point: JumpVortex in candidates:
 		if point == null or not is_instance_valid(point) or not point.is_active() or not point.held:
 			continue
-		if point.direction != JumpVortex.Direction.DEPARTURE or point.opener == null or not is_instance_valid(point.opener):
+		if point.direction != JumpVortex.Direction.DEPARTURE or point.opener == null or not is_instance_valid(point.opener) \
+				or point.fit.mouth_radius_m < ship.cross_radius_m():
 			continue
 		var opener_side: StringName = point.opener.get("faction") if point.opener.get("faction") != null else &""
 		if opener_side.is_empty() or Factions.relation(ship.faction, opener_side) != Factions.Relation.FRIENDLY:

@@ -31,6 +31,7 @@ var _shape_node_base: Array[Transform3D] = []
 var _owners := PackedInt32Array()
 var _owner_base: Array[Transform3D] = []
 var _damageable: Damageable = null
+var _rotors: Array[CapitalRotor] = []  # a capital's turning pieces, which place their own pictures
 var _pinned_inertia: bool = false
 var _pinned_com: bool = false
 
@@ -38,12 +39,16 @@ var _pinned_com: bool = false
 ## Captures `p_body`'s children and shapes as they are now (its whole size).
 func _init(p_body: RigidBody3D) -> void:
 	body = p_body
+	var pictures: Array[Node] = []
+	if body is CapitalShip:
+		_rotors.assign((body as CapitalShip).rotors)
+		pictures.assign(_rotors.map(func(rotor: CapitalRotor) -> Node: return rotor.visual_pivot))
 	for child: Node in body.get_children():
 		if child is CollisionShape3D:
 			_shape_nodes.append(child as CollisionShape3D)
 			_shape_node_base.append((child as CollisionShape3D).transform)
-		elif child is Marker3D:
-			continue  # a point, not a look: the cockpit camera's anchor keeps its place (its camera must not be scaled)
+		elif child is Marker3D or child is CapitalRotor or child in pictures:
+			continue  # a rotor's (above), or a point, not a look: the cockpit camera's anchor keeps its place (its camera must not be scaled)
 		elif child is Node3D:
 			_visuals.append(child as Node3D)
 			_visual_base.append((child as Node3D).transform)
@@ -69,6 +74,9 @@ func apply(factor: float, may_step: bool = true) -> bool:
 		for i: int in _visuals.size():
 			if is_instance_valid(_visuals[i]):
 				_visuals[i].transform = s * _visual_base[i]
+		for rotor: CapitalRotor in _rotors:
+			if is_instance_valid(rotor):
+				rotor.shrink(factor)
 	if factor == collision_scale:
 		return false
 	if factor != 1.0 and (not may_step or absf(factor / collision_scale - 1.0) < COLLISION_STEP):

@@ -28,7 +28,8 @@ signal mission_ended(result: Dictionary)
 
 ## After `HitResolver` (200), `RamResolver` (210), `WingDirector` (290) and `WaveDirector` (300).
 const PRIORITY: int = 400
-const JUMP_POINTS: int = JumpPointPool.DEFAULT_COUNT
+## Room for the arrival and departure points of every carrier at once.
+const JUMP_POINTS: int = 8
 ## Carriers a mission's raids may bring in at once: each brings a whole wave and jumps back within half a minute, and a skipped
 ## run brings the civilian escort's three waves in at once.
 const CARRIERS: int = 3

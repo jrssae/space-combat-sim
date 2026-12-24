@@ -43,7 +43,7 @@ func _frames(n: int) -> void:
 
 # The cruiser's own arrival point at its place, the raider waiting in its funnel to come out beside it.
 func _capital_point_with_the_raider_inside() -> JumpVortex:
-	var point: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.cross_radius_m(),
+	var point: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, cap)
 	var exit: Transform3D = CarrierJumps.ride_transform(point, 0, raider.ship)
 	raider.ship.reset_to(exit)
@@ -57,7 +57,7 @@ func test_a_fighter_cannot_open_a_point_and_a_capital_holds_its_own() -> void:
 	assert_null(refused, "a raider cannot open a jump point")
 	assert_eq(pool.refused, 1)
 	assert_eq(pool.open_count(), 0)
-	var point: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.cross_radius_m(),
+	var point: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, cap)
 	assert_not_null(point, "a cruiser stand-in can")
 	assert_true(point.held)
@@ -106,7 +106,7 @@ func test_a_point_collapses_when_its_opener_is_destroyed() -> void:
 
 func test_a_capital_opens_no_second_point_until_its_drive_has_recharged() -> void:
 	# M8-T08, D83: the jump in empties the drive; the pool refuses another point until the class's recharge has passed.
-	var first: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.cross_radius_m(),
+	var first: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, cap)
 	assert_not_null(first)
 	assert_false(JumpCapability.drive_ready(cap, SimClock.now()), "opening a point empties its drive")
@@ -115,7 +115,7 @@ func test_a_capital_opens_no_second_point_until_its_drive_has_recharged() -> voi
 	var fit := VortexFit.new(60.0, 96.0)
 	assert_null(pool.open_with(xform, fit, JumpVortex.Direction.DEPARTURE, VortexTiming.DEFAULT_HOLD_S, cap),
 			"still recharging: no point out")
-	assert_null(pool.open_for(world.to_universe(Vector3(0.0, 900.0, 0.0)), Vector3.FORWARD, cap.cross_radius_m(),
+	assert_null(pool.open_for(world.to_universe(Vector3(0.0, 900.0, 0.0)), Vector3.FORWARD, cap.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, cap))
 	assert_eq(pool.refused_charging, 2)
 	assert_eq(pool.refused, 0, "not for want of a drive")
@@ -130,9 +130,8 @@ func test_a_capital_opens_no_second_point_until_its_drive_has_recharged() -> voi
 
 func test_an_opener_leaving_through_its_own_point_holds_it_briefly_then_it_collapses_on_whatever_is_inside() -> void:
 	# The cruiser flies into its own departure point 50 m ahead at 150 m/s; the raider follows far behind, slowly.
-	var r: float = maxf(VortexFit.POINT_RADII_PER_SHIP * cap.cross_radius_m(), VortexFit.MIN_POINT_RADIUS_M)
 	var xform := Transform3D(Basis.looking_at(Vector3.BACK, Vector3.UP), Vector3(0.0, 0.0, -50.0))
-	var point: JumpVortex = pool.open_with(xform, VortexFit.new(r, r * VortexFit.POINT_DEPTH_RATIO),
+	var point: JumpVortex = pool.open_with(xform, VortexFit.for_ship(cap.widest_m(), cap.length_m()),
 			JumpVortex.Direction.DEPARTURE, VortexTiming.DEFAULT_HOLD_S, cap)
 	assert_not_null(point)
 	while not point.is_passable_for(JumpVortex.Direction.DEPARTURE):
@@ -160,3 +159,37 @@ func test_an_opener_leaving_through_its_own_point_holds_it_briefly_then_it_colla
 	assert_eq(pool.collapses, 1, "then it closes")
 	assert_eq(pool.last_collapse, JumpCapability.OPENER_THROUGH)
 	assert_true(raider.damageable.hull.destroyed, "the raider still in the funnel dies")
+
+
+func test_a_ships_own_point_stays_open_twenty_seconds_though_it_is_through_sooner() -> void:
+	var xform := Transform3D(Basis.looking_at(Vector3.BACK, Vector3.UP), Vector3(0.0, 0.0, -200.0))
+	var point: JumpVortex = pool.open_with(xform, VortexFit.for_ship(cap.widest_m(), cap.length_m()),
+			JumpVortex.Direction.DEPARTURE, JumpPointPool.BY_RULE, cap)
+	while not point.is_open_for(JumpVortex.Direction.DEPARTURE):
+		await _frames(1)
+	var open_at: float = SimClock.now()
+	assert_true(transits.begin_departure(cap, point, func(_body: Node3D) -> void: pass, 1.0))
+	while point.opener_through_at_s < 0.0 and SimClock.now() - open_at < 5.0:
+		await _frames(1)
+	assert_gte(point.opener_through_at_s, 0.0)
+	while pool.collapses == 0 and SimClock.now() - open_at < 30.0:
+		await _frames(1)
+	assert_almost_eq(SimClock.now() - open_at, VortexTiming.POINT_HOLD_S, 0.1, "20 s from fully open")
+
+
+func test_a_slow_ships_arrival_point_waits_for_its_stern_and_five_seconds_more() -> void:
+	cap.linear_velocity = Vector3(0.0, 0.0, -9.0)
+	var point: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.widest_m(),
+			JumpVortex.Direction.ARRIVAL, false, cap)
+	assert_true(transits.begin_arrival(cap, point, cap.global_position, cap.linear_velocity))
+	var clear_at: float = -1.0
+	while not point.is_open_for(JumpVortex.Direction.ARRIVAL):
+		await _frames(1)
+	var open_at: float = SimClock.now()
+	while point.is_open_for(JumpVortex.Direction.ARRIVAL) and SimClock.now() - open_at < 60.0:
+		if clear_at < 0.0 and (point.true_frame().affine_inverse() * cap.global_position).z < -0.5 * cap.length_m():
+			clear_at = SimClock.now()
+		await _frames(1)
+	assert_gt(clear_at - open_at, VortexTiming.POINT_HOLD_S - VortexTiming.POINT_AFTER_S, "a slow one: its length counts here")
+	assert_almost_eq(SimClock.now() - clear_at, VortexTiming.POINT_AFTER_S, 0.1)
+	assert_eq(pool.collapses, 0, "it folds, it does not collapse")

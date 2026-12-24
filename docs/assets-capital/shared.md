@@ -10,7 +10,7 @@ capital adds:
 |---|---|
 | `manifest.collision` | the compound collision (below): `max_shapes`, `max_hull_points`, `pieces[]` (one per break-up chunk, each with its convex shapes and their hit volumes) and `coverage` |
 | `hardpoints.cradles[]` | docking hardpoints for a carrier's fighters (below) |
-| `hardpoints.jump_point` | where the ship opens its own jump point: `position`, `forward`, `mouth_radius_m` |
+| `hardpoints.jump_point` | where the ship opens its own jump point: `position`, `forward` |
 | `hardpoints.collision` | empty: the legacy box and capsule list is replaced by `manifest.collision` |
 
 ## Compound collision (M7's D73; M7-T03's builder, the carrier's helpers merged in by M8-T07)
