@@ -71,7 +71,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `EA_STARFURY_fighter.stl` | starfury_aurora | fighter | thing:12730 "Babylon 5 - Starfury" | SevensThree | CC BY-SA [R] | yes | Author from the archived page title |
 | `EA_Thunderbolt_fighter.stl` | ea_thunderbolt | fighter | thing:3727755 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA-Warlock_destroyer_1992m.stl` | ea_warlock | capital | none found |  | unknown | unknown |  |
-| `ISA Destroyer  2990m.stl` | isa_victory | capital | thing:4297684 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA; the separate gun files' license is not confirmed |
+| `ISA Destroyer  2990m.stl` | isa_victory | capital | thing:4297684 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA; the separate gun files (`ISA_Victory_High_poly_gun*.stl`) are from the same page |
 | `ISA Whitestar 266m.stl` | isa_whitestar | capital | thing:4297684 "ISA Destroyer class White Star" | Badhaircut55 | unknown | unknown | README points here; the 2023 archive shows no license. The earlier Cults3D model forbids AI use |
 | `Minbari_Flyer_diplomat_transport_40m.stl` | minbari_flyer | civilian | thing:4238760 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Minbari_Nial_22m.stl` | minbari_nial | fighter | thing:4354480 | unconfirmed | CC BY [R] | yes | Replaced as the Nial's reference by the file below |
