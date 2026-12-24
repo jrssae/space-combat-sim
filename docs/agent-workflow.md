@@ -53,6 +53,8 @@ Parallel agents share one machine. Wrap every Godot or asset-building command in
 unlocked, and CI sets `SCS_NO_LOCK=1`.
 
 - `write` for `--import`, the native build and builds into `assets/generated/` (`gen_assets.sh`, `python3 -m tools.procgen build`).
+- A command that reads and writes only inside a scratch copy takes a lock of its own, `SCS_GODOT_LOCK=/tmp/scs-<task>.lock`, so
+  that a copy's long asset build never holds up another agent. The GPU lock (`--gpu`) stays shared.
 - `read` for tests, the compile check, smokes and `--console-exec` runs (readers overlap).
 - Add `--gpu` for anything that opens a window. The Godot lock comes before the GPU lock, never the reverse.
 - With two GPUs (oscar) there is one GPU lock per card, so two `--gpu` runs go at once (renders take the `read` Godot lock).
