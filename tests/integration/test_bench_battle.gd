@@ -14,8 +14,8 @@ func test_a_short_battle_writes_every_entity_count_and_puts_the_factions_back() 
 			if a != b:
 				assert_true(Factions.is_hostile(a, b), "during the run %s and %s fight" % [a, b])
 	var mix: Dictionary = BenchLayout.mix(BenchLayout.BATTLE, 50)
-	assert_eq(main.bench.standins.capitals().size(), int(mix["capitals"]), "the capitals are in play")
-	assert_eq(main.bench.standins.asteroid_count(), int(mix["asteroids"]), "and the rocks")
+	assert_eq(_capitals().size(), int(mix["capitals"]), "the capitals are in play")
+	assert_eq(main.bench.field.asteroid_count(), int(mix["asteroids"]), "and the rocks")
 	assert_eq(main.world.anchor_text(), "orbit %s" % BenchLayout.GRAVITY_BODY, "the battle is flown in a low orbit of a body of the data")
 	assert_true(main.world.gravity_active(), "so it pulls")
 	assert_gt(main.world.environment_accel(Vector3(0.0, 0.0, -5000.0)).length(), 1e-3, "5 km out: the tide of a real body")
@@ -36,14 +36,16 @@ func test_a_short_battle_writes_every_entity_count_and_puts_the_factions_back() 
 	assert_eq(int(entities.get("turrets", 0)), int(mix["turrets"]))
 	assert_eq(int(entities.get("interceptors", 0)), int(mix["interceptors"]))
 	assert_eq(int(entities.get("asteroids", 0)), int(mix["asteroids"]))
-	assert_eq(int(entities.get("beams", 0)), int(mix["beams"]), "every capital's beam emitters (M4-T12)")
+	assert_eq(int(entities.get("beams", 0)), int(mix["beams"]), "every capital's beam emitters")
 	assert_between(int(entities.get("mines", 0)), roundi(0.9 * int(mix["mines"])), int(mix["mines"]), "the belts hold the mix")
-	assert_between(int(entities.get("missiles", 0)), 1, int(mix["missiles"]), "missiles in flight, up to the mix")
+	assert_gt(int(entities.get("missiles", 0)), 0, "missiles and torpedoes in flight")
 	assert_eq(int(entities.get("sides", 0)), 4)
 	assert_eq(int(entities.get("fighters_near", 0)) + int(entities.get("fighters_far", 0)), int(mix["fighters"]),
 			"every fighter is near or far")
 	assert_true((s.get("mix", {}) as Dictionary).has("turrets"), "the mix the run asked for")
-	assert_true((s.get("stages", {}) as Dictionary).has("standins"), "the stand-ins' own stage")
+	var weapons: Dictionary = s.get("weapons", {})
+	assert_eq((weapons.get("parts_us", {}) as Dictionary).keys(), BenchCounts.PARTS, "what the capitals' weapons cost, by part")
+	assert_gt(int(weapons.get("gun_shots", 0)), 0, "and that they fired")
 	assert_true(FileAccess.get_file_as_string(ROOT.path_join("battle_test/summary.md")).contains("turrets"), "the page lists them")
 	assert_eq(Factions.table(), game_table, "the game's faction table is back")
 	assert_false(Factions.is_known(sides[2]), "the bench factions are gone")
@@ -52,31 +54,32 @@ func test_a_short_battle_writes_every_entity_count_and_puts_the_factions_back() 
 	assert_eq(main.world.anchor_text(), anchor_before, "the frame's anchor is back (%s)" % anchor_before)
 	assert_eq(main.world.environment_accel(Vector3(0.0, 0.0, -5000.0)), Vector3.ZERO, "and nothing pulls on the station's rail")
 	# The battle flies on after its window, so nothing the player was looking at vanishes when the run ends.
-	var standins: StandinDirector = main.bench.standins
-	assert_eq(standins.capitals().size(), int(mix["capitals"]), "the capitals stay in play")
-	for cap: CapitalStandin in standins.capitals():
+	var field: BenchField = main.bench.field
+	assert_eq(_capitals().size(), int(mix["capitals"]), "the capitals stay in play")
+	for cap: CapitalShip in _capitals():
 		assert_true(cap.is_inside_tree(), "%s is still in the world" % cap.name)
 		assert_true(Factions.is_known(cap.faction), "%s flies for a game faction (%s)" % [cap.name, cap.faction])
 		assert_eq(cap.targetable.faction, cap.faction)
 		assert_eq(cap.damageable.faction, cap.faction)
 		assert_false(cap.damageable.invulnerable, "%s is mortal once the run is over (M7-T59)" % cap.name)
-	assert_eq(standins.asteroid_count(), int(mix["asteroids"]), "the rocks stay")
+	assert_eq(field.asteroid_count(), int(mix["asteroids"]), "the rocks stay")
 	var drawn: int = 0
-	for rocks: Node in standins.get_node("Asteroids").get_children():
+	for rocks: Node in field.get_node("Asteroids").get_children():
 		if rocks is MultiMeshInstance3D and (rocks as MultiMeshInstance3D).is_visible_in_tree():
 			drawn += (rocks as MultiMeshInstance3D).multimesh.instance_count
 	assert_eq(drawn, int(mix["asteroids"]), "and are drawn")
-	var mines: MineField = standins.mines()
+	var mines: MineField = field.mines()
 	assert_not_null(mines, "the mines stay")
 	if mines != null:
 		for i: int in mines.count():
 			assert_true(Factions.is_known(mines.faction_of(i)), "mine %d is a game faction's (%s)" % [i, mines.faction_of(i)])
 	for k: int in StaticRows.count():
 		assert_true(Factions.is_known(StaticRows.factions[k]), "static row %d is a game faction's" % k)
-	assert_true(standins.active, "their guns go on")
-	assert_false(standins.launcher.is_valid(), "but the carriers no longer swap the run's fighters")
-	await _ticks(30)
-	assert_eq(standins.weapons_path(), &"native", "the weapons step on the native rows over the game's sides")
+	assert_eq(CapitalGuns.of(main.world).mount_count(), int(mix["turrets"]) + int(mix["interceptors"]), "their guns go on")
+	assert_eq(CapitalBeams.of(main.world).emitter_count(), int(mix["beams"]), "and their beams, over the game's sides")
+	var launched: int = main.bench.launches()
+	await _ticks(roundi(1.2 * BenchShips.LAUNCH_PERIOD_S * SimClock.ticks_per_second()))
+	assert_eq(main.bench.launches(), launched, "but the carriers no longer swap the run's fighters")
 	# The fighters are mortal too, near or far, so far deaths can be watched.
 	var fighters: Array[Combatant] = main.ships.alive()
 	assert_gt(fighters.size(), 1, "fighters are still flying")
@@ -85,12 +88,12 @@ func test_a_short_battle_writes_every_entity_count_and_puts_the_factions_back() 
 	assert_false(mines.relays if mines != null else true, "a mine that goes off now stays gone")
 	await _assert_mines_go_off_after_the_run(mines)
 	await _assert_killed_fighters_leave_play(fighters)
-	await _assert_killed_capitals_leave_play(standins)
+	await _assert_killed_capitals_leave_play()
 	# The next run starts clean: nothing of this one flies in it.
 	await _run("bench furball 10 1 warmup=0 seed=1 label=after_battle_test")
-	assert_eq(standins.capitals().size(), 0, "the next run takes the capitals away")
-	assert_eq(standins.asteroid_count(), 0, "and the rocks")
-	assert_null(standins.mines(), "and the mines")
+	assert_eq(_capitals().size(), 0, "the next run takes the capitals away")
+	assert_eq(field.asteroid_count(), 0, "and the rocks")
+	assert_null(field.mines(), "and the mines")
 	for c: Combatant in main.ships.alive():
 		assert_false(c.damageable.hull.destroyed, "the new run starts %s whole" % c.display_name)
 
@@ -113,6 +116,7 @@ func _assert_mines_go_off_after_the_run(mines: MineField) -> void:
 	for key: String in ["mines.by_shot", "mines.by_touch", "mines.by_blast", "combat.mines_struck"]:
 		before[key] = int(_read(key))
 	var alive_before: int = mines.alive_count()
+	var triggered: int = mines.by_trigger
 	for group: PackedInt32Array in [own[0], foe[0]]:
 		# The group's mine furthest along +Z, so the bolt flying in along -Z meets it first.
 		var i: int = group[0]
@@ -144,7 +148,10 @@ func _assert_mines_go_off_after_the_run(mines: MineField) -> void:
 	assert_gte(int(_read("mines.by_shot")) - int(before["mines.by_shot"]), 2, "two by a shot")
 	assert_gte(int(_read("combat.mines_struck")) - int(before["combat.mines_struck"]), 2, "the bolts stopped on them")
 	assert_gte(int(_read("mines.by_touch")) - int(before["mines.by_touch"]), 2, "two by a touch")
-	assert_gte(int(_read("mines.by_blast")) - int(before["mines.by_blast"]), gone - 4, "the rest of each group by the chain")
+	# An enemy mine beside the one touched may sense the player itself in the same check.
+	var sensed: int = mines.by_trigger - triggered
+	assert_lte(sensed, foe[1].size() - 1, "none but the touched enemy group's own")
+	assert_gte(int(_read("mines.by_blast")) - int(before["mines.by_blast"]), gone - 4 - sensed, "the rest of each group by the chain")
 	await _hold_player_beside(mines, home, 30)  # back where the fighters and capitals fly near
 	DebugConsole.flags.invulnerable = false
 	main.combatant.damageable.restore()
@@ -205,7 +212,7 @@ func test_ai_fighters_set_off_mines_in_a_battle_of_300() -> void:
 		return
 	assert_true(_exec("bench battle 300 5 warmup=0 seed=1 label=battle_mines_test").ok)
 	await _ticks(2)
-	var mines: MineField = main.bench.standins.mines()
+	var mines: MineField = main.bench.field.mines()
 	assert_not_null(mines, "the mines are laid")
 	if mines == null:
 		return
@@ -287,30 +294,30 @@ func _assert_killed_fighters_leave_play(fighters: Array[Combatant]) -> void:
 
 
 # The same for capitals, one shot down and one killed on the console.
-func _assert_killed_capitals_leave_play(standins: StandinDirector) -> void:
-	var living: Array[CapitalStandin] = []
-	for cap: CapitalStandin in standins.capitals():
+func _assert_killed_capitals_leave_play() -> void:
+	var living: Array[CapitalShip] = []
+	for cap: CapitalShip in _capitals():
 		if is_instance_valid(cap) and not cap.damageable.hull.destroyed:
 			living.append(cap)
 	assert_gt(living.size(), 1, "capitals are still flying")
 	if living.size() < 2:
 		return
-	var in_play: int = standins.capitals_in_play()
-	var shot: CapitalStandin = living[0]
-	var named: CapitalStandin = living[1]
+	var in_play: int = main.bench.capitals_in_play()
+	var shot: CapitalShip = living[0]
+	var named: CapitalShip = living[1]
 	shot.damageable.apply_hit(HitInfo.new(shot.get_instance_id(), 0, Factions.RAIDERS, shot.damageable.hull.max_hp * 10.0,
 			shot.global_position, Vector3.ZERO, 0.0, HitInfo.CAUSE_BOLT))
 	assert_true(_exec('set targeting.selected "%s"' % named.targetable.display_name).ok, "the capital can be selected")
 	assert_true(_exec("kill").ok)
 	await _ticks(2)
-	for cap: CapitalStandin in [shot, named]:
+	for cap: CapitalShip in [shot, named]:
 		assert_true(cap.damageable.hull.destroyed, "%s is destroyed" % cap.name)
 		assert_false(cap.targetable.is_active(), "%s cannot be targeted" % cap.name)
 		assert_false(cap.is_tier_parked(), "%s has no tier row" % cap.name)
-	assert_lte(standins.capitals_in_play(), in_play - 2, "the capital count dropped by the two")
-	var after: int = standins.capitals_in_play()
+	assert_lte(main.bench.capitals_in_play(), in_play - 2, "the capital count dropped by the two")
+	var after: int = main.bench.capitals_in_play()
 	await _ticks(120)
-	assert_lte(standins.capitals_in_play(), after, "and none came back")
+	assert_lte(main.bench.capitals_in_play(), after, "and none came back")
 
 
 func test_a_short_typical_run_writes_its_summary() -> void:
@@ -321,7 +328,7 @@ func test_a_short_typical_run_writes_its_summary() -> void:
 	for key: String in ENTITY_KEYS:
 		assert_true(entities.has(key), "the summary counts %s" % key)
 	assert_eq(int(entities.get("capitals", 0)), 8)
-	assert_eq(int(entities.get("turrets", 0)), 78)
+	assert_eq(int(entities.get("turrets", 0)), 60, "the Omega's, the two Novas' and the Hyperion's")
 	assert_eq(int(entities.get("sides", 0)), 2)
 	assert_gt(int(entities.get("launches", 0)), 0, "the carriers launched")
 	assert_eq(int(s.get("ships_max", 0)), 51, "the fighters and the player; capitals are counted apart")

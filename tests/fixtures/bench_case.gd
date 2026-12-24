@@ -30,6 +30,11 @@ func after_each() -> void:
 	Factions.reset()
 
 
+# The bench's capitals in play whose type is `type` (any when empty).
+func _capitals(type: StringName = &"") -> Array[CapitalShip]:
+	return main.bench.capitals().filter(func(c: CapitalShip) -> bool: return type == &"" or c.type_id == type)
+
+
 func _read(path: String) -> Variant:
 	return DebugConsole.registry.read(path)["value"]
 

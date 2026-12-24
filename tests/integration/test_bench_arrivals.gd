@@ -33,13 +33,19 @@ func test_a_battle_comes_in_through_jump_points_in_waves() -> void:
 			BattleArrivals.VIA_GATE:
 				first_gate += count
 	assert_gt(first_gate, 0, "the first wave has gate groups (seed 1)")
-	assert_eq(main.bench.standins.capitals().size(), first_capitals, "the first wave's capitals are in")
+	assert_eq(_capitals().size(), first_capitals, "the first wave's capitals are in")
 	assert_eq(main.ships.alive().size(), first_riders, "with the fighters riding their points; the gate's wait for its vortex")
 	assert_lt(first_riders + first_gate + first_capitals, plan.size(), "the rest are still to come")
 	assert_eq(main.bench.jumps.open_count(), first_capitals, "one point per capital, none for a fighter group")
+	var unheld: int = 0
 	for point: JumpVortex in main.bench.jumps.points():
 		if point.is_active():
-			assert_true(point.held and point.opener is CapitalStandin, "every point is held by the capital that opened it")
+			if point.opener == null:
+				unheld += 1
+				continue
+			assert_true(point.held and point.opener is CapitalShip, "a capital's point is held by the capital that opened it")
+	var gate_hulls: int = _capitals().filter(func(c: CapitalShip) -> bool: return not c.can_open_jump_point()).size()
+	assert_eq(unheld, gate_hulls, "only a hull that cannot open one comes out of the bench's own point")
 	var gate: Jumpgate = main.bench.gate
 	assert_not_null(gate, "the battle has its own jumpgate")
 	assert_gt(gate.global_position.distance_to(main.ship.global_position),
@@ -87,7 +93,7 @@ func test_a_placed_battle_has_every_ship_from_the_start() -> void:
 	var mix: Dictionary = BenchLayout.mix(BenchLayout.BATTLE, 50)
 	assert_null(main.bench.arrivals)
 	assert_eq(main.ships.alive().size(), int(mix["fighters"]), "every fighter in place at once")
-	assert_eq(main.bench.standins.capitals().size(), int(mix["capitals"]))
+	assert_eq(_capitals().size(), int(mix["capitals"]))
 	assert_true(main.bench.jumps == null or main.bench.jumps.open_count() == 0, "no jump point")
 	await wait_for_signal(main.bench.finished, 60.0, "the bench finishes")
 	assert_eq(String((_summary_of("placed_test").get("arrivals", {}) as Dictionary).get("mode", "")), "placed")
@@ -104,13 +110,8 @@ func test_a_hull_run_places_real_capitals_of_that_type() -> void:
 	assert_true(_exec("bench battle 4 1 warmup=0 seed=1 capitals=1 hull=ea_omega label=hull_test").ok)
 	await _ticks(2)
 	var mix: Dictionary = BenchLayout.mix(BenchLayout.BATTLE, 4)
-	var omegas: Array[CapitalShip] = []
-	for node: Node in main.world.get_children():
-		if node is CapitalShip:
-			omegas.append(node as CapitalShip)
-	assert_eq(omegas.size(), int(mix["capitals"]), "every capital a real ship")
-	assert_true(omegas.all(func(c: CapitalShip) -> bool: return c.type_id == &"ea_omega"), "all of the asked type")
-	assert_eq(main.bench.standins.capitals().size(), 0, "no stand-in boxes")
+	assert_eq(_capitals().size(), int(mix["capitals"]), "every capital in play")
+	assert_eq(_capitals(&"ea_omega").size(), int(mix["capitals"]), "all of the asked type")
 	await wait_for_signal(main.bench.finished, 60.0, "the bench finishes")
 	assert_false(_summary_of("hull_test").is_empty(), "the report is written")
 

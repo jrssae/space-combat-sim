@@ -6,12 +6,11 @@ extends Node
 ## the pools, warms up, records ticks with the `PerfProbe`, writes the report and puts back what it changed; the ships stay in
 ## play.
 ##
-## `battle` and `typical` (M4-T07, §17.6) also bring the battle's stand-ins through `standins` (`World/Standins`): the
-## capitals with their turrets and beam lasers, the generated asteroids (`rocks=` overrides the mix's count; 0 for none), the mine
-## belts and the missiles the mix holds in flight (M4-T12), a low orbit of a body of the star system's data for its gravity
-## (M6-T07; the frame's anchor is put back after), the carriers' launch cycle, and for four sides a session
-## faction table and the bench factions on the fighters of sides three and four.
-## All of it goes when the run ends.
+## `battle` and `typical` (M4-T07, §17.6) also bring the mix's capitals, real ships of each side's fleet (`BattleMix`,
+## `BenchShips`) with their carriers' launch cycle, the generated asteroids (`rocks=` overrides the mix's count; 0 for none) and
+## the mines (`BenchField`), a low orbit of a body of the star system's data for its gravity (M6-T07; the frame's anchor is put
+## back after), and for four sides a session faction table with the bench factions on sides three and four.
+## When the run ends its ships, rocks and mines fly on in the game's own factions until the next run.
 ##
 ## `boost=` (M6-T06) boosts the frame off its anchor once the scene is placed, so the run measures the frame falling
 ## freely (the anchor-tied things drift every tick) with the same relative motion as a run that rides the anchor. The
@@ -20,9 +19,8 @@ extends Node
 ## Arrivals (M6-T20, AC13): in `battle` and `typical` every ship comes in out of a jump point, in waves during the warm-up,
 ## which is stretched until the last wave is in (`BenchShips`); `arrive=placed` puts every ship in place at the start instead.
 ## The report's `engine_ticks` gives the engine's tick time in the warm-up against the window, `render` what the GPU drew
-## (with a window; `BenchRecords`). `hull=<type>` (M10-T68) makes every capital of the mix a real capital ship of that catalog
-## type (`CapitalShip`, its own mesh, far mesh, guns and sections) in place of the stand-in boxes, placed at the start; with
-## `capitals=1` the whole run is that class (the all-Omega render test).
+## (with a window; `BenchRecords`). `hull=<type>` (M10-T68) makes every capital of the mix a ship of that catalog type in place
+## of the fleets' own, placed at the start; with `capitals=1` the whole run is that class (the all-Omega render test).
 
 ## The report is written; the run's summary.
 signal finished(summary: Dictionary)
@@ -51,8 +49,10 @@ const GATE_ARRIVALS_PER_TICK: int = BenchShips.GATE_ARRIVALS_PER_TICK
 
 var services: GameServices = null
 var probe: PerfProbe = null
-## The battle's stand-ins (M4-T07); Main makes it.
+## The stand-in capitals the `transit` tool flies; no bench run uses them. Main makes them.
 var standins: StandinDirector = null
+## The battle's rocks and mines, made at the first battle or typical run and kept.
+var field: BenchField = null
 ## Where reports go; a label is a path below it. The default moves to `user://reports/perf` in an exported build (`BenchPaths`).
 var report_root: String = DEFAULT_ROOT
 var running: bool = false
@@ -88,6 +88,9 @@ var wave_points: int:
 	set(value):
 		_ships.wave_points = value
 
+## What a battle holds, by entity type: the probe reads it.
+var counts := BenchCounts.new()
+
 var _ships: BenchShips = null
 var _records := BenchRecords.new()
 
@@ -115,7 +118,7 @@ func _exit_tree() -> void:
 ## Reads the words after `bench <layout> <n>`: an optional window in seconds first, then `key=value` options.
 ## `{"ok", "error", "seconds", "warmup", "seed", "label", "paired", "rebase_m", "keep_sleep", "rocks", "capitals", "boost", "arrive",
 ## "hull"}` (`rocks` and `capitals`, the capital share, -1: the mix's; `boost`, m/s, 0 for none; `arrive`, jump or placed; `hull`,
-## the capital type every capital is, empty for the stand-ins; a hull places its ships).
+## the capital type every capital is, empty for the fleets' own; a hull places its ships).
 static func parse_options(words: PackedStringArray) -> Dictionary:
 	var out: Dictionary = {"ok": true, "error": "", "seconds": DEFAULT_SECONDS, "warmup": DEFAULT_WARMUP_S, "seed": 1, "label": "",
 			"paired": false, "rebase_m": REBASE_THRESHOLD_M, "keep_sleep": false, "rocks": -1,
@@ -179,7 +182,7 @@ static func parse_options(words: PackedStringArray) -> Dictionary:
 			_:
 				return _bad("unknown option '%s' (%s)" % [key, ", ".join(PackedStringArray(OPTION_KEYS))])
 	if not String(out["hull"]).is_empty():
-		out["arrive"] = ARRIVE_PLACED  # real capitals come in placed: the jump arrivals drive the stand-ins
+		out["arrive"] = ARRIVE_PLACED  # one class against another: the same start, whether or not it can open a point
 	return out
 
 
@@ -248,10 +251,11 @@ func _set_up_scene() -> void:
 	DebugConsole.flags.invulnerable = true
 	for c: Combatant in services.ships.alive():
 		services.ships.release(c)
-	if standins != null and is_instance_valid(standins):
-		standins.clear()  # a past run's capitals, rocks and mines go with its ships (M7-T50)
-	_ships.free_capitals()
+	_ships.free_capitals()  # a past run's capitals, rocks and mines go with its ships (M7-T50)
+	if field != null and is_instance_valid(field):
+		field.clear()
 	BenchLayout.capital_share = float(_options.get("capitals", -1.0))
+	BenchLayout.capital_hull = StringName(_options.get("hull", ""))
 	var plan: Array[Dictionary] = BenchLayout.plan(_layout, _n, int(_options["seed"]))
 	if TierDirector.current() != null:
 		TierDirector.current().seed_value = int(_options["seed"])  # the tier's rolls follow the bench's seed (M4-T22)
@@ -274,11 +278,11 @@ func _set_up_scene() -> void:
 		Factions.use_table(session_table)
 	var anchor: UniversePos = services.world.to_universe(ship.global_position)
 	_records.reset()
-	_ships.begin(services, standins, plan, anchor, _layout, _n, _options)
+	_ships.begin(services, plan, anchor, _layout, _n, _options)
 	_mix = BenchLayout.mix(_layout, _n)
 	_rocks_placed = 0
-	if not _mix.is_empty() and standins != null:
-		_set_up_standins(plan, anchor)
+	if not _mix.is_empty():
+		_set_up_battle(plan, anchor)
 	if arrivals != null:
 		_ships.open_due(0.0)
 	if DisplayServer.get_name() == "headless" and not bool(_options["keep_sleep"]):
@@ -293,30 +297,23 @@ func _set_up_scene() -> void:
 	probe.enabled = true
 
 
-# The capitals, the rocks, the orbit and the launch cycle of a battle or typical run (M4-T07).
-func _set_up_standins(plan: Array[Dictionary], anchor: UniversePos) -> void:
-	standins.clear()
-	standins.sides = int(_mix["sides"])
+# The capitals, the rocks, the mines and the orbit of a battle or typical run (M4-T07).
+func _set_up_battle(plan: Array[Dictionary], anchor: UniversePos) -> void:
+	field = BenchField.attach(services.world)
 	for i: int in plan.size():
 		if StringName(plan[i]["kind"]) == BenchLayout.KIND_CAPITAL and _ships.arrives_at_start(i):
 			_ships.place_capital(i, Vector3.ZERO)
 	var rocks: Array[Dictionary] = BenchLayout.rocks(_layout, _n, int(_options["seed"]), int(_options.get("rocks", -1)))
 	if not rocks.is_empty():
-		standins.add_asteroids(rocks, anchor)
+		field.add_asteroids(rocks, anchor)
 	_rocks_placed = rocks.size()
 	var belts: Array[Dictionary] = BenchLayout.mines(_layout, _n, int(_options["seed"]), rocks)
 	if not belts.is_empty():
-		standins.add_mines(belts, anchor)
-	standins.missile_target = int(_mix.get("missiles", 0))
-	MissileStandin.steers = 0
-	MissileStandin.steer_us = 0
-	MissileStandin.native_steers = 0
+		field.add_mines(belts, anchor)
 	var orbit: Dictionary = BenchLayout.gravity_orbit(_layout)
 	if not orbit.is_empty():
 		_fly_in_orbit(orbit, anchor)
-	_ships.clear_launches()
-	standins.launcher = _ships.launch_from
-	standins.active = true
+	counts.begin(services, _ships, field, int(_mix["sides"]))
 
 
 # The battle's gravity (M6-T07): the frame falls on the circular orbit `orbit` names, placed so that the battle's centre
@@ -349,6 +346,21 @@ func _restore_frame() -> void:
 			services.world.clear_anchor()
 
 
+## The latest battle's capitals, in play until the next run (the destroyed ones among them).
+func capitals() -> Array[CapitalShip]:
+	return _ships.capitals()
+
+
+## Those not destroyed.
+func capitals_in_play() -> int:
+	return _ships.capitals_in_play()
+
+
+## Fighters the carriers launched in the latest run so far.
+func launches() -> int:
+	return _ships.launches
+
+
 ## Gives a pooled ship another faction (`BenchShips.set_faction`).
 static func set_faction(c: Combatant, faction: StringName) -> void:
 	BenchShips.set_faction(c, faction)
@@ -377,17 +389,15 @@ func _physics_process(_delta: float) -> void:
 	if _tick > 2:  # the first ticks' engine time holds the load
 		_records.note_engine(_tick <= _warmup_ticks + 1)
 	_ships.tick(_tick)
+	counts.tick()
 	if _tick == first:
 		probe.clear_series()
 		probe.recording = true
 		_wall_start_us = now
-		if standins != null:
-			standins.restart_weapon_counters()
+		if counts.is_counting():
+			counts.reset_window()
 		if SimCore.current() != null:
 			SimCore.current().reset_window()
-		MissileStandin.steers = 0
-		MissileStandin.steer_us = 0
-		MissileStandin.native_steers = 0
 	elif _tick == last + 1:
 		_finish(now, "")
 		return
@@ -429,8 +439,7 @@ func _finish(now: int, aborted: String) -> void:
 		"mix_line": BattleMix.describe(_mix),
 		"rocks_placed": _rocks_placed,
 		"fights_in_slab": BenchLayout.fights_in_slab(_layout, _n),
-		"intercepts": standins.intercepts if standins != null else 0,
-		"weapons": _weapons(),
+		"weapons": counts.weapons(),
 		"core": SimCore.current().window_summary() if SimCore.current() != null else {},
 		"rebase_threshold_m": float(_options["rebase_m"]),
 		"boost_mps": float(_options.get("boost", 0.0)),
@@ -446,7 +455,7 @@ func _finish(now: int, aborted: String) -> void:
 	if bool(_options["paired"]):
 		meta["probe_cost"] = _records.probe_cost(series[PerfProbe.Field.TICK])
 	if _mix.is_empty():
-		for key: String in ["mix", "mix_line", "rocks_placed", "fights_in_slab", "intercepts", "weapons"]:
+		for key: String in ["mix", "mix_line", "rocks_placed", "fights_in_slab", "weapons"]:
 			meta.erase(key)
 	var summary: Dictionary = BenchReport.run_summary(meta, series)
 	var dir: String = _report_dir()
@@ -473,12 +482,12 @@ static func game_factions(layout: StringName) -> Dictionary:
 	return out
 
 
-# Everything the run changed, back as it was; its ships, capitals, rocks and mines stay in play until the next run.
 # This run's report folder, in the user's folder when the project takes no files (an exported build).
 func _report_dir() -> String:
 	return BenchPaths.resolve(report_root.path_join(String(_options["label"])))
 
 
+# Everything the run changed, back as it was; its ships, capitals, rocks and mines stay in play until the next run.
 func _put_back() -> void:
 	if _restore.is_empty():
 		return
@@ -488,6 +497,8 @@ func _put_back() -> void:
 	probe.enabled = bool(_restore["probe"])
 	OS.low_processor_usage_mode_sleep_usec = int(_restore["sleep"])
 	BenchLayout.capital_share = -1.0
+	BenchLayout.capital_hull = &""
+	counts.end()
 	DebugConsole.flags.invulnerable = bool(_restore["god"])
 	if services != null and is_instance_valid(services.world):
 		services.world.auto_rebase_distance_m = float(_restore["threshold"])
@@ -496,8 +507,10 @@ func _put_back() -> void:
 			services.world.boost_to_anchor()
 	if jumps != null and is_instance_valid(jumps):
 		jumps.stop_all()  # before their capitals go: a point losing its opener would collapse on whatever is in it
-	if standins != null and is_instance_valid(standins):
-		standins.keep_after_run(game_factions(_layout))  # the battle flies on, as its ships do (M7-T50)
+	if services != null and is_instance_valid(services.world):  # the battle flies on, as its ships do (M7-T50)
+		_ships.keep_after_run(game_factions(_layout))
+		if field != null and is_instance_valid(field):
+			field.keep_after_run(game_factions(_layout))
 	_ships.free_gate()
 	_restore_frame()
 	if services != null and is_instance_valid(services.ships):
@@ -516,17 +529,3 @@ func _put_back() -> void:
 ## What the GPU drew in each part of a run with a window (`BenchRecords.render_phases`).
 static func render_phases(frames: Array[PackedFloat64Array], window_s: float) -> Dictionary:
 	return BenchRecords.render_phases(frames, window_s)
-
-
-# What the battle's weapons did over the measured window (M4-T12) and what each stand-in part cost per tick, us.
-func _weapons() -> Dictionary:
-	if standins == null:
-		return {}
-	var ticks: int = maxi(standins.ticks, 1)
-	return {"missile_launches": standins.missile_launches, "missile_intercepts": standins.missile_intercepts,
-			"beam_shots": standins.beam_shots, "detonations": standins.detonations, "ticks": standins.ticks,
-			"parts_us": standins.part_means_us(), "missile_steer_us": float(MissileStandin.steer_us) / float(ticks),
-			"missile_steers_per_tick": float(MissileStandin.steers) / float(ticks),
-			"path": String(standins.weapons_path()), "missile_native_steers_per_tick": float(MissileStandin.native_steers) / float(ticks),
-			"tier": TierDirector.current().window_summary() if TierDirector.current() != null else {},
-			"tier_capital_hits": standins.tier_hits_landed}

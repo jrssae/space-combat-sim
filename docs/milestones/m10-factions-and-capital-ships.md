@@ -299,7 +299,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | not started |
 | [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | not started |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |
-| [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11), M4's bars measured again | T85, T14, T15, T17, the hulls | Opus | not started |
+| [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11), M4's bars measured again | T85, T14, T15, T17, the hulls | Opus | in progress |
 | [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Sonnet | not started |
 | [T47](m10/T47.md) | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not started |
 | [T90](m10/T90.md) | G | Balance testing and adjustment | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T47 | Opus | not started |

@@ -2,7 +2,7 @@ extends GutTest
 ## BenchLayout (M4-T01): where the benchmark's ships start, pure and seeded. `furball`: everyone in one fight within 5 km;
 ## `spread`: fights of about 12 (6 against 6, the setting's full squadron) 20 km apart; `transit`: wings of four on looped
 ## routes, no fight. Half allies, half raiders, in a frame where the player sits at the origin with its nose along -Z.
-## `battle` and `typical` (M4-T07): fights of 24 on an 8 km lattice with capital stand-ins behind each side, the mix
+## `battle` and `typical` (M4-T07): fights of 24 on an 8 km lattice with capitals behind each side, the mix
 ## `BattleMix` states, an asteroid slab and a gravity source; four sides every pair hostile, or two.
 
 const SENSOR_M: float = ContactScan.SENSOR_RANGE_M
@@ -230,7 +230,8 @@ func test_battle_holds_the_mix_with_a_quarter_of_the_capitals_a_side() -> void:
 		for c: Dictionary in capitals:
 			per_side[int(c["side"])] = int(per_side.get(int(c["side"]), 0)) + 1
 			per_class[String(c["class"])] = int(per_class.get(String(c["class"]), 0)) + 1
-			assert_true(CapitalStandin.CLASSES.has(StringName(c["class"])), "%d: a known class" % n)
+			assert_true(ShipCatalog.is_capital(StringName(c["type"])), "%d: %s is a capital of the game" % [n, c["type"]])
+			assert_eq(StringName(c["type"]), BattleMix.FLEETS[int(c["side"])][String(c["class"])] as StringName, "%d: its side's hull for its class" % n)
 		assert_eq(per_side.size(), 4, "%d: every side has capitals" % n)
 		for side: int in per_side:
 			assert_lte(absi(int(per_side[side]) * 4 - capitals.size()), 4, "%d: a quarter a side (%s)" % [n, per_side])
@@ -299,13 +300,35 @@ func test_a_sides_capitals_sit_five_km_behind_its_fight_heading_into_it() -> voi
 		var back: Vector3 = BenchLayout.side_direction(int(c["side"]))
 		var from_fight: Vector3 = (c["offset"] as Vector3) - (c["fight_centre"] as Vector3)
 		assert_almost_eq(from_fight.dot(back), BenchLayout.CAPITAL_STANDOFF_M, 1e-2, "behind its side's fighters")
+		assert_almost_eq(from_fight.y, BenchLayout.CAPITAL_HEIGHTS_M[int(c["side"])], 1e-2, "at its side's height")
 		var nose: Vector3 = -(c["basis"] as Basis).z
 		assert_almost_eq(nose.dot(-back), 1.0, 1e-5, "nose toward the fight")
-		assert_almost_eq((c["velocity"] as Vector3).length(), CapitalStandin.CRUISE_MPS, 1e-3, "cruising")
+		assert_almost_eq((c["velocity"] as Vector3).length(), BenchLayout.CAPITAL_CRUISE_MPS, 1e-3, "cruising")
 		assert_almost_eq((c["velocity"] as Vector3).normalized().dot(nose), 1.0, 1e-5, "along its nose")
 	for f: Dictionary in _of_kind(plan, BenchLayout.KIND_FIGHTER):
 		var toward: Vector3 = (f["fight_centre"] as Vector3) - (f["offset"] as Vector3)
 		assert_gt((-(f["basis"] as Basis).z).dot(toward.normalized()), 0.0, "a fighter faces into its fight")
+
+
+func test_columns_of_different_sides_pass_clear_of_each_other() -> void:
+	for a: int in BattleMix.FLEETS.size():
+		for b: int in range(a + 1, BattleMix.FLEETS.size()):
+			for hull_a: StringName in (BattleMix.FLEETS[a] as Dictionary).values():
+				for hull_b: StringName in (BattleMix.FLEETS[b] as Dictionary).values():
+					var apart: float = absf(BenchLayout.CAPITAL_HEIGHTS_M[a] - BenchLayout.CAPITAL_HEIGHTS_M[b])
+					var need: float = 0.5 * (BenchLayout.hull_size(hull_a).y + BenchLayout.hull_size(hull_b).y)
+					assert_gt(apart - need, BenchLayout.MIN_SPACING_M, "%s over %s" % [hull_a, hull_b])
+
+
+func test_a_hull_run_flies_every_capital_as_that_hull() -> void:
+	BenchLayout.capital_hull = &"ea_omega"
+	var mix: Dictionary = BenchLayout.mix(BenchLayout.BATTLE, 100)
+	var capitals: Array[Dictionary] = _of_kind(BenchLayout.plan(BenchLayout.BATTLE, 100, 1), BenchLayout.KIND_CAPITAL)
+	BenchLayout.capital_hull = &""
+	assert_eq(mix["by_hull"], {"ea_omega": 15})
+	assert_eq(int(mix["beams"]), 15 * int(BattleMix.mounts_of(&"ea_omega")["beams"]), "and the mix counts its weapons")
+	assert_true(capitals.all(func(c: Dictionary) -> bool: return StringName(c["type"]) == &"ea_omega"))
+	assert_gt((BenchLayout.mix(BenchLayout.BATTLE, 100)["by_hull"] as Dictionary).size(), 1, "back to the fleets")
 
 
 func test_typical_is_two_fights_of_two_sides() -> void:

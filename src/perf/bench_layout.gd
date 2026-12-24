@@ -15,12 +15,12 @@ extends RefCounted
 ##
 ## - `battle` (M4-T07, Q15, Q19, Q21): the grand multi-side battle, `BattleMix.GRAND`. Fights of 24 on an 8 km lattice, the
 ##   player's fight first, four sides every pair hostile, each side's fighters coming in from its own direction (+Z, -Z, +X,
-##   -X) and its capitals 5 km behind its fights, cruising into them. An asteroid slab over the player's fight, the battle in a low orbit of Epsilon III.
+##   -X) and its capitals 5 km behind its fights, cruising into them, each side at its own height so no two columns meet. An asteroid slab over the player's fight, the battle in a low orbit of Epsilon III.
 ##   Mines (M4-T12, M7-T65) in small chained groups where the fighters fight inside the slab (`mines`).
 ## - `typical` (M4-T07, Q21): most missions, `BattleMix.TYPICAL`: two fights of about 25 on two sides, the capitals behind.
 ##   N counts fighters and capitals; the mix fixes how many of each.
 ##
-## Each entry: `kind` (`fighter` or `capital`), `type` (pool type; `capital` for a capital), `class` (a capital's), `faction`,
+## Each entry: `kind` (`fighter` or `capital`), `type` (its catalog type), `class` (a capital's slot in the mix), `faction`,
 ## `side` (index into `sides`), `radius` (m, a capital's hull sphere, 0 for a fighter), `offset` (m, from the player),
 ## `basis`, `velocity` (m/s), `behaviour` (a `BrainFactory` spec; a transit leader's carries its `patrol` route, relative to
 ## the player), `seed` (the brain's), `group` (the fight or wing index), `fight_centre` (battle and typical), `wing` (the
@@ -65,6 +65,11 @@ const FIGHT_SIDE_OFFSET_M: float = 800.0
 const FIGHT_SIDE_RADIUS_M: float = 400.0
 const CAPITAL_STANDOFF_M: float = 5000.0
 const CAPITAL_LATERAL_M: float = 2500.0
+## Each side's capitals fly this far above their fight's middle, m: columns of opposite sides pass over each other, hull clear
+## of hull (the tallest are the Avioki, 1 308 m, and the Omega, 620 m).
+const CAPITAL_HEIGHTS_M: Array[float] = [400.0, -400.0, -1200.0, 1500.0]
+## A capital's cruise into its fight, m/s.
+const CAPITAL_CRUISE_MPS: float = 30.0
 ## The sides, the first two the game's own; the bench factions exist only while a battle runs (`faction_table`).
 const BATTLE_SIDES: Array[StringName] = [Factions.EARTH_ALLIANCE, Factions.RAIDERS, &"bench_c", &"bench_d"]
 ## Each side's fighters: the pool they come from and the profile they fly.
@@ -96,13 +101,17 @@ static func fights(layout: StringName) -> bool:
 	return layout != TRANSIT
 
 
-## Whether the layout carries the battle's stand-ins and its mix (M4-T07).
+## Whether the layout has a mix: capitals, rocks and mines beside its fighters (M4-T07).
 static func has_mix(layout: StringName) -> bool:
 	return layout == BATTLE or layout == TYPICAL
 
 
 ## The capital share a run uses in place of its profile's (the 1 000 stretch's upper edge, M4-T25); below 0 the profile's.
 static var capital_share: float = -1.0
+## The hull every capital of a run is (`hull=`), in place of the fleets' own; empty for the fleets.
+static var capital_hull: StringName = &""
+
+static var _hull_sizes: Dictionary[StringName, Vector3] = {}
 
 
 ## The `BattleMix` counts of `layout` at `n` ships; empty for a layout without a mix.
@@ -117,7 +126,27 @@ static func mix(layout: StringName, n: int) -> Dictionary:
 			return {}
 	if capital_share >= 0.0:
 		p["capital_share"] = capital_share
+	if capital_hull != &"":
+		var fleet: Dictionary = {}
+		for class_name_text: String in BattleMix.CLASS_NAMES:
+			fleet[class_name_text] = capital_hull
+		var fleets: Array[Dictionary] = []
+		fleets.resize(int(p["sides"]))
+		fleets.fill(fleet)
+		p["fleets"] = fleets
 	return BattleMix.counts(p, n)
+
+
+## Hull `type`'s box from its generated asset (width, height, length), m; zero with an error when it is not generated.
+static func hull_size(type: StringName) -> Vector3:
+	if not _hull_sizes.has(type):
+		var spec: ShipSpec = ShipCatalog.hull_spec(type)
+		var dims: Dictionary = MeshAssets.read_manifest(spec.asset_id).get("dimensions_m", {}) if spec != null else {}
+		if dims.is_empty():
+			push_error("bench: %s is not generated; run scripts/gen_assets.sh, then import" % type)
+			return Vector3.ZERO
+		_hull_sizes[type] = Vector3(float(dims["span"]), float(dims["height"]), float(dims["length"]))
+	return _hull_sizes[type]
 
 
 ## The factions that fly in `layout`, by side index.
@@ -308,6 +337,7 @@ static func _battle(out: Array[Dictionary], layout: StringName, n: int, rng: Ran
 	var placed: PackedInt32Array = PackedInt32Array()
 	placed.resize(side_count)
 	var classes: Array[StringName] = BattleMix.class_order(m)
+	var hulls: Array[StringName] = m["hulls"]
 	for j: int in classes.size():
 		var side: int = j % side_count
 		var k: int = placed[side]
@@ -318,17 +348,18 @@ static func _battle(out: Array[Dictionary], layout: StringName, n: int, rng: Ran
 		var across: Vector3 = Vector3.RIGHT if absf(direction.z) > 0.5 else Vector3.BACK
 		# Slot 0 straight behind the fight, then alternately either side of it.
 		var lateral: float = float((slot + 1) / 2) * (1.0 if slot % 2 == 1 else -1.0) * CAPITAL_LATERAL_M
-		var at: Vector3 = centres[fight] + direction * CAPITAL_STANDOFF_M + across * lateral
+		var at: Vector3 = centres[fight] + direction * CAPITAL_STANDOFF_M + across * lateral \
+				+ Vector3.UP * CAPITAL_HEIGHTS_M[side]
 		out.append({
 			"kind": KIND_CAPITAL,
-			"type": KIND_CAPITAL,
+			"type": hulls[j],
 			"class": String(classes[j]),
 			"faction": BATTLE_SIDES[side],
 			"side": side,
-			"radius": CapitalStandin.hull_radius(classes[j]),
+			"radius": 0.5 * hull_size(hulls[j]).length(),
 			"offset": at,
 			"basis": Basis.looking_at(-direction, Vector3.UP),
-			"velocity": -direction * CapitalStandin.CRUISE_MPS,
+			"velocity": -direction * CAPITAL_CRUISE_MPS,
 			"behaviour": {},
 			"seed": 0,
 			"group": fight,

@@ -4,11 +4,22 @@ extends RefCounted
 ## profile is a Dictionary of parameters and `counts` turns it and a ship count into the numbers every layout, summary and
 ## per-entity counter uses. Two profiles: `typical`, most missions (under 10 capitals and about 50 fighters on two sides), and
 ## `grand`, the multi-side battle that is the headline (15 % capitals, four sides). The 1 000 stretch is `grand` at 1 000, or
-## with `capital_share` 0.2 for its upper edge. Missiles, beams and mines are counted here; their stand-ins are M4-T12's.
+## with `capital_share` 0.2 for its upper edge.
+##
+## The capitals are the game's own hulls: each side's fleet (`fleets`) names the ship it sends for each class, the capitals
+## going to the sides in turn. The turrets (guns and launchers), beams and interceptors are what those hulls carry in
+## `data/capitals/loadouts.json`.
 
 const TYPICAL: StringName = &"typical"
 const GRAND: StringName = &"grand"
 const CLASS_NAMES: Array[String] = ["carrier", "destroyer", "cruiser"]
+## Each side's hull per class, by side index (`BenchLayout.BATTLE_SIDES`).
+const FLEETS: Array[Dictionary] = [
+	{"carrier": &"ea_omega", "destroyer": &"ea_nova", "cruiser": &"ea_hyperion"},
+	{"carrier": &"raider_strike_carrier", "destroyer": &"raider_strike_carrier", "cruiser": &"raider_strike_carrier"},
+	{"carrier": &"centauri_primus", "destroyer": &"centauri_primus", "cruiser": &"centauri_vorchan"},
+	{"carrier": &"brakiri_avioki", "destroyer": &"brakiri_avioki", "cruiser": &"brakiri_avioki"},
+]
 
 # Every number a parameter. Capitals are `round(capital_share * n)`; carriers `floor(carrier_share * capitals)`, destroyers
 # `round(destroyer_share * capitals)`, cruisers the rest. The area grows with the square root of N past `area_ref_n`.
@@ -17,10 +28,7 @@ const _PROFILES: Dictionary = {
 		"capital_share": 1.0 / 7.0,
 		"carrier_share": 0.25,
 		"destroyer_share": 0.375,
-		"turrets_per_class": {"carrier": 12, "destroyer": 10, "cruiser": 8},
-		"beams_per_capital": 2,
-		"interceptors_per_capital": 4,
-		"missiles_per_fighter": 0.4,
+		"fleets": FLEETS,
 		"mines_per_ship": 1.0,
 		"mines_min": 100,
 		"asteroids": 1000,
@@ -33,10 +41,7 @@ const _PROFILES: Dictionary = {
 		"capital_share": 0.15,
 		"carrier_share": 0.2,
 		"destroyer_share": 1.0 / 3.0,
-		"turrets_per_class": {"carrier": 12, "destroyer": 10, "cruiser": 8},
-		"beams_per_capital": 2,
-		"interceptors_per_capital": 4,
-		"missiles_per_fighter": 0.4,
+		"fleets": FLEETS,
 		"mines_per_ship": 1.0,
 		"mines_min": 100,
 		"asteroids": 1000,
@@ -63,11 +68,23 @@ static func counts(p: Dictionary, n: int) -> Dictionary:
 	var carriers: int = floori(float(p["carrier_share"]) * capitals + 1e-9)  # 0.2 * 15 must give 3, not 2.999...
 	var destroyers: int = mini(roundi(float(p["destroyer_share"]) * capitals), capitals - carriers)
 	var cruisers: int = capitals - carriers - destroyers
-	var per_class: Dictionary = p["turrets_per_class"]
 	var fighters: int = ships - capitals
 	var area: Vector3 = p["area_m"]
 	var grow: float = sqrt(float(maxi(ships, int(p["area_ref_n"]))) / float(p["area_ref_n"]))
 	var any: bool = ships > 0
+	var classes: Array[StringName] = class_order({"carriers": carriers, "destroyers": destroyers, "cruisers": cruisers})
+	var hulls: Array[StringName] = []
+	var by_hull: Dictionary = {}
+	var mounts: Dictionary = {"turrets": 0, "beams": 0, "interceptors": 0}
+	var fleets: Array = p["fleets"]
+	for j: int in classes.size():
+		var hull: StringName = (fleets[j % int(p["sides"])] as Dictionary)[String(classes[j])]
+		hulls.append(hull)
+		by_hull[String(hull)] = int(by_hull.get(String(hull), 0)) + 1
+	for hull: String in by_hull:
+		var carried: Dictionary = mounts_of(StringName(hull))
+		for key: String in mounts:
+			mounts[key] = int(mounts[key]) + int(carried[key]) * int(by_hull[hull])
 	return {
 		"ships": ships,
 		"fighters": fighters,
@@ -75,16 +92,34 @@ static func counts(p: Dictionary, n: int) -> Dictionary:
 		"carriers": carriers,
 		"destroyers": destroyers,
 		"cruisers": cruisers,
-		"turrets": carriers * int(per_class["carrier"]) + destroyers * int(per_class["destroyer"]) + cruisers * int(per_class["cruiser"]),
-		"beams": capitals * int(p["beams_per_capital"]),
-		"interceptors": capitals * int(p["interceptors_per_capital"]),
-		"missiles": roundi(float(p["missiles_per_fighter"]) * fighters),
+		"hulls": hulls,
+		"by_hull": by_hull,
+		"turrets": mounts["turrets"],
+		"beams": mounts["beams"],
+		"interceptors": mounts["interceptors"],
 		"mines": maxi(int(p["mines_min"]), roundi(float(p["mines_per_ship"]) * ships)) if any else 0,
 		"asteroids": int(p["asteroids"]) if any else 0,
 		"gravity_sources": int(p["gravity_sources"]) if any else 0,
 		"sides": int(p["sides"]),
 		"area_m": Vector3(area.x * grow, area.y, area.z * grow),
 	}
+
+
+## What a capital of `hull` carries (its loadout): `{turrets (guns and launchers), beams, interceptors}`.
+static func mounts_of(hull: StringName) -> Dictionary:
+	var out: Dictionary = {"turrets": 0, "beams": 0, "interceptors": 0}
+	var entry: Dictionary = CapitalData.hull_entry(String(hull))
+	var weapons: Dictionary = entry.get("weapons", {})
+	for weapon: String in weapons:
+		var kind: String = CapitalData.weapon_kind(weapon)
+		if kind.begins_with("mine"):
+			continue
+		var key: String = "beams" if kind.begins_with("beam") else "turrets"
+		out[key] = int(out[key]) + int(weapons[weapon])
+	var batteries: Dictionary = entry.get("interceptors", {})
+	for weapon: String in batteries:
+		out["interceptors"] = int(out["interceptors"]) + int(batteries[weapon])
+	return out
 
 
 ## The capital classes of `c` (a `counts` result) in placement order: carriers, then destroyers, then cruisers.
@@ -101,7 +136,10 @@ static func describe(c: Dictionary) -> String:
 	if c.is_empty():
 		return "no mix"
 	var area: Vector3 = c["area_m"]
-	return "%d fighters, %d capitals (%d carriers, %d destroyers, %d cruisers), %d turrets, %d interceptors, %d beams, %d missiles, %d mines, %d asteroids, %d sides, %.0f x %.0f x %.0f km" % [
-			int(c["fighters"]), int(c["capitals"]), int(c["carriers"]), int(c["destroyers"]), int(c["cruisers"]), int(c["turrets"]),
-			int(c["interceptors"]), int(c["beams"]), int(c["missiles"]), int(c["mines"]), int(c["asteroids"]), int(c["sides"]),
-			area.x * 1e-3, area.z * 1e-3, area.y * 1e-3]
+	var by_hull: Dictionary = c["by_hull"]
+	var fleet := PackedStringArray()
+	for hull: String in by_hull:
+		fleet.append("%d %s" % [int(by_hull[hull]), hull])
+	return "%d fighters, %d capitals (%s), %d turrets, %d interceptors, %d beams, %d mines, %d asteroids, %d sides, %.0f x %.0f x %.0f km" % [
+			int(c["fighters"]), int(c["capitals"]), ", ".join(fleet), int(c["turrets"]), int(c["interceptors"]), int(c["beams"]),
+			int(c["mines"]), int(c["asteroids"]), int(c["sides"]), area.x * 1e-3, area.z * 1e-3, area.y * 1e-3]

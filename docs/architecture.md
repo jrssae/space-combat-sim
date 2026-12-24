@@ -337,9 +337,9 @@ Read [17.4 Cycle 3: the AI think rate and nearest-k contacts (T04)](architecture
 
 Read [17.5 The native library (cycle 4, T05)](architecture/performance/harness.md) — section 17.5.
 
-### 17.6 The battle and typical layouts and the stand-ins (T07)
+### 17.6 The battle and typical layouts (T07)
 
-Read [17.6 The battle and typical layouts and the stand-ins (T07)](architecture/performance/harness.md) — section 17.6.
+Read [17.6 The battle and typical layouts (T07)](architecture/performance/harness.md) — section 17.6.
 
 ### 17.7 The hit broad phase and projectile kinds (T08)
 
