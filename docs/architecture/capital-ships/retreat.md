@@ -44,6 +44,9 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
   | White Star (by the formula) | 22 | 768 | 13.7 | 15.5 | 155 |
   | Raiders' strike carrier | 20 | 795 | 21.5 | 13.1 | 201 |
 
+- **Far from the player.** A capital in the low-attention tier that wants out is a real body again from then until it is gone or stays
+  (`CapitalBrains._bring_into_play`), whatever way out it takes. Parked, its body stands where it was parked while its row flies on: its point would open
+  there, nothing would push the ship, and nothing would cross the mouth. Where the checks above ask about other ships, they ask where a parked one's row is.
 - **Coming back** (§22.26). Whole again, turning back, or back in play, its breaking off and its run are forgotten (`CapitalBrains.stay`): it runs again only
   when it is losing anew. It is not fit while anything that could make it break off is at 35 % or below: its hull may be sound and its bridge nearly gone.
 - **A friend's point** is still a way out, for a ship that can be through before the friend's drive gives out: at its approach speed
@@ -52,6 +55,7 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
   line, and the player's wings the same before the ship's own point. Until then the player's fighters are called up as the point opens; those in
   their places in time go along, the others stay behind unhurt, clear of the mouth, and take up the orders they had.
 - **Tests.** Rust `capital_brain::tests::breaking_off`, `stations::tests` (`on_way`, a ship running in is not led off); GUT `test_capital_retreat`, `test_jump_run`,
-  `test_jump_run_rules`, `test_carrier_leave`, `test_own_jump_point`.
+  `test_jump_run_rules`, `test_carrier_leave`, `test_own_jump_point`, `test_far_exits` (a strike carrier, an Omega, and a White Star with their fighters,
+  15 and 40 km from the player, 1 and 6 threads).
 - **Known gaps.** Small craft in the way are not looked at. A hull that turns and stops sliding slowly (the Omega) often opens late, at 80 to 150 m/s. When a
   captain gives up is tuned with the balance (M10-T90).

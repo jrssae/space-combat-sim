@@ -153,6 +153,16 @@ func hand_over(c: Combatant) -> bool:
 	return true
 
 
+## `ship` is on its way out and launches nobody more (`on`), or stays: it launches by its rules again.
+static func hold_launches(ship: Node, on: bool) -> void:
+	var complement: CarrierComplement = of(ship)
+	if complement == null:
+		return
+	complement.jumping = on
+	if not on:
+		complement.keep_near()
+
+
 ## The ship wants to jump: those out are called home and the jump waits for them, up to `wait_s`, then leaves the rest. True
 ## once it may go.
 func ready_to_jump() -> bool:

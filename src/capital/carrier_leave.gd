@@ -151,6 +151,7 @@ func form_up() -> void:
 		hangar.form_to_jump(true)
 		hangar.wings.lent = false
 		hangar.wings.give(-1, CarrierWing.Order.FORM_UP)
+	CarrierComplement.hold_launches(carrier, true)
 	if carrier.pads != null:
 		carrier.pads.abandon()
 	_trail(crew().filter(func(c: Combatant) -> bool: return not _in_wings(c)))
@@ -228,13 +229,10 @@ func cancel() -> void:
 		hangar.wings.lent = false
 		if not _orders.is_empty():
 			hangar.wings.put_back(_orders)
-	var complement: CarrierComplement = CarrierComplement.of(carrier)
 	for c: Combatant in crew():
 		if _places.has(c.ship.get_instance_id()) and not _in_wings(c):
 			_let_go(c)
-	if complement != null:
-		complement.jumping = false
-		complement.keep_near()
+	CarrierComplement.hold_launches(carrier, false)
 	_orders.clear()
 	_places.clear()
 	stage = Stage.HERE

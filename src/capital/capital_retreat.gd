@@ -106,8 +106,10 @@ static func least(left: PackedFloat32Array) -> float:
 static func escape_s(ship: CapitalShip, foe: CapitalShip) -> float:
 	var able: ShipCapability = ShipCapability.from_spec(ship.flight_spec, ship.layout)
 	var turn_rad: float = 0.0
+	var row: Array = TierDirector.row_pose(ship)  # a far ship's body stands where it was parked
+	var pose: Transform3D = row[0] if not row.is_empty() else ship.global_transform
 	if foe != null:
-		turn_rad = maxf((-ship.global_basis.z).angle_to(ship.global_position - foe.global_position) - deg_to_rad(TURN_END_DEG), 0.0)
+		turn_rad = maxf((-pose.basis.z).angle_to(pose.origin - TierDirector.flying_position(foe)) - deg_to_rad(TURN_END_DEG), 0.0)
 	var rate: float = maxf(minf(able.rate_max_rad.x, able.rate_max_rad.y), 1e-3)
 	var alpha: float = maxf(minf(able.alpha_max_rad.x, able.alpha_max_rad.y), 1e-4)
 	var turn_s: float = turn_rad / rate + rate / alpha if turn_rad > 0.0 else 0.0
@@ -123,7 +125,7 @@ static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, r
 		for other: CapitalShip in all:
 			if other == ship or not is_instance_valid(other) or not other.is_inside_tree() or other.is_hulk():
 				continue
-			var off: Vector3 = ship.global_position - other.global_position
+			var off: Vector3 = ship.global_position - TierDirector.flying_position(other)
 			if off.length() <= NEAR_M and Factions.relation(ship.faction, other.faction) == Factions.Relation.HOSTILE:
 				away += off / maxf(off.length_squared() * off.length(), 1.0)
 		if away != Vector3.ZERO and rad_to_deg(bow.angle_to(away)) > OPEN_MOST_DEG:
@@ -134,7 +136,7 @@ static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, r
 	for other: CapitalShip in all:
 		if other == ship or not is_instance_valid(other) or not other.is_inside_tree():
 			continue
-		var at: Vector3 = into * other.global_position
+		var at: Vector3 = into * TierDirector.flying_position(other)
 		var reach_m: float = other.damageable.bounding_radius + ROOM_M
 		if VortexHazard.inside(fit, at, reach_m):
 			return MOUTH_TAKEN

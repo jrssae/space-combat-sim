@@ -257,7 +257,7 @@ func send_through_point(body: RigidBody3D, point: JumpVortex, on_through: Callab
 	if body == null or point == null:
 		return
 	var entry: Dictionary = {"body": body, "point": point, "on_through": on_through,
-			"z": (point.true_frame().affine_inverse() * body.global_position).z}
+			"z": PointRoute.start_z(point, body.global_position)}
 	entry.merge(extra)
 	point.spare(body)  # going in on purpose: its pilot does not keep clear of the funnel, and the funnel does not kill it
 	_departures.append(entry)

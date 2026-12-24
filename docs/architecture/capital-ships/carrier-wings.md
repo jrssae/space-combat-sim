@@ -97,7 +97,9 @@ brain's.
   Into any point it steers for a place `FAR_M` off, never for the funnel's end: a helm brakes for a place it comes to, and a hull
   with weak retros turns end for end to brake, which swings the places astern to the far side of the mouth.
 - **Its fighters count wherever they are.** A hangar's and a cradle carrier's fighters stay out of the low-attention tier while they
-  are out: parked there they are hidden, and `crew()` would leave them out.
+  are out: parked there they are hidden, and `crew()` would leave them out. From the call to form up neither launches anybody more.
+- **In the funnel already.** One still closing on its place as the ship is taken down may coast through the open mouth before its turn.
+  It is taken on down from there (`PointRoute.start_z`), not sent out and round to the front.
 - **Its way out is lost** (`CapitalBrains._on_lost`, `exits_lost`). The point it flies to is gone, open yet or not, because the friend
   was destroyed, disabled or strayed, or went through too long before it: it takes another way out at once with its fighters, or fights on with none left.
 - **Who goes first.** The ship. It is taken down the funnel in 6 s (`VortexTransit.MAX_TRANSIT_S`), and the fighters, trailing

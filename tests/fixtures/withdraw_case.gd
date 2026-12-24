@@ -76,6 +76,7 @@ func _send_out(cap: CapitalShip, stray: Combatant) -> Dictionary:
 	SimCore.for_tree(get_tree()).core.note_hull(cap.get_instance_id(), cap.damageable.hull.hp, cap.damageable.hull.max_hp)
 	cap.release_helm()
 	var seen: Array[CarrierLeave] = [null]
+	var gone: int = brains.gone  # not whether it is seen: a far ship's body is hidden while its row flies
 	await _fly(240.0, func() -> bool:
 		var leave: CarrierLeave = brains.leave_of(cap)
 		if leave != null and leave.stage == CarrierLeave.Stage.GOING and seen[0] == null:
@@ -83,7 +84,7 @@ func _send_out(cap: CapitalShip, stray: Combatant) -> Dictionary:
 			leave.crossed.connect(func(_craft: Ship, went: bool) -> void: fate["through" if went else "left"] += 1)
 			if stray != null:
 				stray.ship.reset_to(Transform3D(stray.ship.global_basis, stray.ship.global_position + Vector3(0.0, 60000.0, 0.0)))
-		return not cap.visible)
+		return brains.gone > gone)
 	assert_false(cap.visible, "it is gone")
 	await _fly(GateJump.FOLLOW_WINDOW_S)
 	return fate

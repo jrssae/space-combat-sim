@@ -26,3 +26,10 @@ static func into(point: JumpVortex, world: WorldFrame, cruise_mps: float, lane: 
 	for z: float in [0.0, point.fit.depth_m] if straight else [-line_up_m, 0.0, point.fit.depth_m]:
 		route.add(world.to_universe(frame * Vector3(lane.x, lane.y, z)))
 	return route
+
+
+## Where a ship at `at` (World) starts from along `point`'s axis, m, the mouth at 0. One in the funnel already (it came in behind its
+## carrier faster than that went down) counts as just before the mouth: it is taken on down, not sent out and round again.
+static func start_z(point: JumpVortex, at: Vector3) -> float:
+	var from: Vector3 = point.true_frame().affine_inverse() * at
+	return minf(from.z, -0.01) if from.z >= 0.0 and VortexHazard.inside(point.fit, from, 0.0) else from.z

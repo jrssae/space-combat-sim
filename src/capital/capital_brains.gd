@@ -50,6 +50,7 @@ var _hangar_console: HangarConsole = null
 var _leaves: Dictionary = {}  # ship -> its CarrierLeave, from the call to its crossing
 var _asked: Dictionary = {}  # the ships of those whose withdraw waits for its fighters
 var _leave_due_s: float = 0.0
+var _brought: Dictionary = {}  # ship on its way out -> whether it was kept out of the low-attention tier before
 var _drive_due: Dictionary = {}  # the ships that found no way out while their own jump drive charged
 
 
@@ -208,6 +209,7 @@ func _physics_process(delta: float) -> void:
 func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 	_drive_due.erase(ship)
 	_runs_since.get_or_add(ship, SimClock.now())
+	_bring_into_play(ship)
 	var world: WorldFrame = get_parent() as WorldFrame
 	var way: Dictionary = CapitalWithdraw.way_out(ship, world, _jump_pool())
 	var leave: CarrierLeave = null
@@ -240,6 +242,20 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 	if found.has("point"):
 		_friendly[ship] = found["point"]
 	core.capital_set_exit(ship.get_instance_id(), 3 if via == CapitalWithdraw.VIA_OWN_POINT else 1, at.x, at.y, at.z)
+
+
+# However far from the player, `ship` is a real body from now until it has left or stays: parked in the low-attention tier its body stands
+# where it was parked while its row flies on, so its point would open there and nothing would ever cross the mouth.
+func _bring_into_play(ship: CapitalShip) -> void:
+	if not _brought.has(ship):
+		_brought[ship] = ship.tier_exempt
+		FleetWings.stay_real(ship)
+
+
+func _let_park(ship: CapitalShip) -> void:
+	if _brought.has(ship) and is_instance_valid(ship):
+		ship.tier_exempt = _brought[ship]
+	_brought.erase(ship)
 
 
 # Whether `ship` may open its own point now; why not is kept for the readout.
@@ -275,6 +291,7 @@ func call_off(ship: CapitalShip) -> void:
 	_asked.erase(ship)
 	refused.erase(ship)
 	_friendly.erase(ship)
+	_let_park(ship)
 	var leave: CarrierLeave = _leaves.get(ship)
 	_leaves.erase(ship)
 	if leave != null and is_instance_valid(ship):
@@ -318,6 +335,7 @@ func _step_leaves(core: Object) -> void:
 			_leaves.erase(ship)
 			_asked.erase(ship)
 			_friendly.erase(ship)
+			_brought.erase(ship)
 		elif (ship as CapitalShip).is_hulk() or JumpCapability.is_destroyed(ship as Node):
 			call_off(ship as CapitalShip)
 		elif _asked.has(ship):
@@ -377,6 +395,7 @@ func _on_through(_body: Node, ship: CapitalShip) -> void:
 	var via: StringName = _via.get(ship, &"")
 	withdrew.emit(ship, via)
 	CarrierReturn.close_bays(ship)
+	_let_park(ship)
 	ship.leave_play()
 
 
