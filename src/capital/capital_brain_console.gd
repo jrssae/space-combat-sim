@@ -116,7 +116,7 @@ func _describe(ship: CapitalShip) -> PackedStringArray:
 			int(s["attitude"]), int(s["thinks"])])
 	lines.append("helm: heading %s, %.1f m/s%s%s" % [(helm.get("heading", Vector3.ZERO) as Vector3).snappedf(0.01),
 			(helm.get("velocity", Vector3.ZERO) as Vector3).length(), ", flipping" if bool(helm.get("flipping", false)) else "",
-			", round rocks" if bool(helm.get("detour", false)) else ""])
+			", on a detour" if bool(helm.get("detour", false)) else ""])
 	if float(s["clear_shot_m"]) > 0.0:
 		lines.append("moves for a clear shot, %.0f m left" % float(s["clear_shot_m"]))
 	var via: StringName = brains.withdrawing_via(ship)

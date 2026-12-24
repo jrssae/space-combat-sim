@@ -249,16 +249,16 @@ func _steer(entry: Dictionary, ship: Node3D, local: Vector3, held: bool) -> void
 	var moving: Vector3 = helm.linear_velocity - rest
 	if on_axis:
 		var course: Array[Vector3] = GateFacing.helm_course(helm, gate, 0.0 if held else cruise, moving)
-		helm.set_course(course[0], rest + course[1])
+		helm.set_course(course[0], rest + course[1], true)
 	elif held:
-		helm.set_course(Vector3.ZERO, rest)
+		helm.set_course(Vector3.ZERO, rest, true)
 	else:
 		var target: Vector3 = CarrierTactics.gate_run_target(local, gate.departure_point.z, gate.radius_m)
 		var way: Vector3 = (gate.global_transform * target - helm.global_position).normalized()
 		var able: ShipCapability = GateDepartureOrder.capability_of(helm)
 		if Vector2(target.x, target.y).is_zero_approx():  # the last leg: it turns onto the axis at its end
 			cruise = minf(cruise, GateFacing.turn_in_mps(local.distance_to(target), moving.length(), able))
-		helm.set_course(GateFacing.helm_heading(way, way * cruise, moving, able), rest + way * cruise)
+		helm.set_course(GateFacing.helm_heading(way, way * cruise, moving, able), rest + way * cruise, true)
 	if held or entry.get("instruction", &"") != TrafficControl.CLEARED:
 		entry["instruction"] = TrafficControl.HOLD if held else TrafficControl.LINE_UP
 

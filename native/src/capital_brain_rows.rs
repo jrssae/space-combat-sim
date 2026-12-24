@@ -343,12 +343,14 @@ impl ScsSimCore {
     }
 
     /// Orders for `body`'s helm: its bow toward `heading` (World; zero holds it) and `velocity` held (World frame). From now
-    /// its brain no longer steers (Hold) until `capital_release`.
+    /// its brain no longer steers (Hold) until `capital_release`. `close_in`: the course leads close to a station on purpose, so
+    /// the ship does not steer round one.
     #[func]
-    fn capital_set_course(&mut self, body: i64, heading: Vector3, velocity: Vector3) {
+    fn capital_set_course(&mut self, body: i64, heading: Vector3, velocity: Vector3, close_in: bool) {
         if let Some(i) = self.capitals.index_of(body) {
             let row = &mut self.capitals.rows[i];
             row.entry.status.mode = MODE_HELD;
+            row.entry.status.close_in = close_in;
             row.entry.helm.up = Vector3::ZERO;
             row.entry.helm.heading = if crate::v3::length_squared(heading) > 1e-12 {
                 crate::v3::normalized(heading)

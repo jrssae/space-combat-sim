@@ -70,9 +70,9 @@ const BEND_MOST: f64 = 1.2;
 /// The furthest it goes round its target, rad (100 degrees).
 const ROUND_MOST: f64 = 1.75;
 /// It lights its mains with the bow this near its new heading (cosine, 25 degrees).
-const LIT_COS: f32 = 0.9;
+pub(super) const LIT_COS: f32 = 0.9;
 /// It is setting off while slower than this share of its move's speed.
-const SETTING_OFF: f64 = 0.5;
+pub(super) const SETTING_OFF: f64 = 0.5;
 /// How fast it backs off a hull it lies against, m/s.
 const BACK_MPS: f64 = 10.0;
 /// The room astern it wants for that, m.
@@ -281,8 +281,12 @@ pub fn step<F: Fn(i64) -> i64>(
             m.left_m = if m.stops { speed * speed / (2.0 * BRAKE_SHARE * maxf(braking(&e.spec.helm, &scene.basis, m.way, m.turned), 1e-3)) } else { 0.0 };
         }
     } else {
-        let now = scene.blocked(ZERO, CLEARANCE_M);
-        if now > BLOCKED {
+        // Come round a station for its line, it wants that wholly clear, with room to spare: it took long enough to get there.
+        let round = past.is_some_and(|p| p.1);
+        let room = CLEARANCE_M + if round { LINE_ROOM_M } else { 0.0 };
+        let now = scene.blocked(ZERO, room);
+        let most = if round { CLEAR } else { BLOCKED };
+        if now > most {
             m.held += 1;
             m.clear = 0;
             // What goes on standing right ahead is not flown into, and what it lies against is backed off from, with room astern.
@@ -322,8 +326,8 @@ pub fn step<F: Fn(i64) -> i64>(
         // Backed off, it looks again at once.
         let wait_s = if m.backs { minf(wait_s, BACK_ROOM_M / BACK_MPS) } else { wait_s };
         let goes_on = m.looked > 0;
-        let due = now > BLOCKED && moves && (goes_on || f64::from(m.held) * period_s >= wait_s);
-        if due && (goes_on || !scene.clears_itself(rows.velocities[r], rows.velocities[j])) {
+        let due = now > most && moves && (goes_on || f64::from(m.held) * period_s >= wait_s);
+        if due && (goes_on || !scene.clears_itself(rows.velocities[r], rows.velocities[j], room)) {
             m.held = 0;
             if !goes_on {
                 m.backs = false;
@@ -545,15 +549,15 @@ impl Scene<'_> {
         held / maxf(all, 1e-9)
     }
 
-    // Whether all flying on as they do, itself at `own` and its target at `foe` (velocities), has its line clear soon.
-    fn clears_itself(&self, own: Vector3, foe: Vector3) -> bool {
+    // Whether all flying on as they do, itself at `own` and its target at `foe` (velocities), has its line clear by `room` soon.
+    fn clears_itself(&self, own: Vector3, foe: Vector3, room: f64) -> bool {
         let on = |p: Vector3, v: Vector3, s: f64| add(p, scale(v, s as f32));
         SOON_S.iter().any(|&s| {
             let to = on(self.target_at, foe, s);
             let held = |g: &&(Vector3, f64)| {
                 self.bigs.iter().filter(|b| b.friend).any(|b| {
                     let its = scale(b.velocity, s as f32);
-                    self.meets(b, sub(on(add(self.at, g.0), own, s), its), sub(to, its), CLEARANCE_M)
+                    self.meets(b, sub(on(add(self.at, g.0), own, s), its), sub(to, its), room)
                 })
             };
             let all: f64 = self.guns.iter().map(|g| g.1).sum();
@@ -804,7 +808,7 @@ fn bar_of(rows: &Rows, r: usize) -> Bar {
 }
 
 // The hull as it lies once its bow has come onto `heading` by the shortest turn.
-fn facing(basis: &Basis, heading: Vector3) -> Basis {
+pub(super) fn facing(basis: &Basis, heading: Vector3) -> Basis {
     let bow = nose(basis);
     let axis = cross(bow, heading);
     let sin = length(axis);
@@ -825,7 +829,7 @@ fn square_to(line: Vector3, want: Vector3, other: Vector3) -> Vector3 {
 
 // How hard it pushes along `way` with its hull lying as `basis`, m/s2, both to start and to stop; a hull that cannot brake
 // along its keel has none that way.
-fn push(helm: &HelmSpec, basis: &Basis, way: Vector3) -> f64 {
+pub(super) fn push(helm: &HelmSpec, basis: &Basis, way: Vector3) -> f64 {
     let (cap, b) = (&helm.cap, xform_inv(basis, way));
     let keel = if helm.retros || helm.gravitic { minf(cap.a_main, cap.a_retro) } else { 0.0 };
     [(b.x, cap.a_rcs_x), (b.y, cap.a_rcs_y), (b.z, keel)]
@@ -855,14 +859,14 @@ fn travel_s(far: f64, push: f64, brake: f64, most_mps: f64) -> f64 {
 }
 
 // How long it takes to turn by `angle`, s.
-fn turn_s(helm: &HelmSpec, angle: f64) -> f64 {
+pub(super) fn turn_s(helm: &HelmSpec, angle: f64) -> f64 {
     let rate = maxf(minf(f64::from(helm.cap.rate_max.x), f64::from(helm.cap.rate_max.y)), 1e-4);
     let alpha = maxf(minf(f64::from(helm.cap.alpha_max.x), f64::from(helm.cap.alpha_max.y)), 1e-5);
     if angle < rate * rate / alpha { 2.0 * (angle / alpha).sqrt() } else { angle / rate + rate / alpha }
 }
 
 // The angle between two ways, rad.
-fn between(a: Vector3, b: Vector3) -> f64 {
+pub(super) fn between(a: Vector3, b: Vector3) -> f64 {
     libm::acos(clampf(f64::from(dot(normalized(a), normalized(b))), -1.0, 1.0))
 }
 
@@ -879,4 +883,4 @@ fn share(hash: i64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -358,7 +358,7 @@ func _helm_text() -> String:
 	var helm: Dictionary = ship.helm_state()
 	var heading: Vector3 = helm.get("heading", Vector3.ZERO)
 	return "heading %s, holding %.1f m/s%s%s" % [heading.snappedf(0.01), ship.cruise_velocity.length(),
-			", flipping" if bool(helm.get("flipping", false)) else "", ", round rocks" if bool(helm.get("detour", false)) else ""]
+			", flipping" if bool(helm.get("flipping", false)) else "", ", on a detour" if bool(helm.get("detour", false)) else ""]
 
 
 func _state_text() -> String:

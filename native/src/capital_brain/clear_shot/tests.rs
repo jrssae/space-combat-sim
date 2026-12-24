@@ -20,7 +20,7 @@ fn v(x: f32, y: f32, z: f32) -> Vector3 {
 }
 
 // A 400 m hull, 60 m wide and high, that brakes on its retros: turns by 2 degrees a second, 1 m/s2 aside.
-fn ship(body: i64, bow_on: bool) -> CapitalSpec {
+pub(in crate::capital_brain) fn ship(body: i64, bow_on: bool) -> CapitalSpec {
     let gun = |at: Vector3, axis: Vector3| BrainMount {
         at,
         axis,
@@ -62,15 +62,15 @@ fn ship(body: i64, bow_on: bool) -> CapitalSpec {
 }
 
 // A sky of capitals and stations: each `(body, place, faction, half extents)`; those in `job` have a brain.
-struct Sky {
-    rows: Rows,
-    job: CapitalJob,
+pub(in crate::capital_brain) struct Sky {
+    pub(in crate::capital_brain) rows: Rows,
+    pub(in crate::capital_brain) job: CapitalJob,
     /// Its ships turn and push as their helms tell them, else each takes its course at once and lies as it did.
-    helms: bool,
+    pub(in crate::capital_brain) helms: bool,
 }
 
 impl Sky {
-    fn new(hulls: &[(i64, Vector3, u32, [f64; 3])], brains: &[CapitalSpec]) -> Sky {
+    pub(in crate::capital_brain) fn new(hulls: &[(i64, Vector3, u32, [f64; 3])], brains: &[CapitalSpec]) -> Sky {
         let mut rows = Rows::default();
         let mut surfaces = HashMap::new();
         for &(body, at, faction, half) in hulls {
@@ -143,7 +143,7 @@ impl Sky {
     }
 
     // Flies `seconds`: every brain on its beat, each ship onto its course at once within its thrust, its facing let be.
-    fn fly(&mut self, seconds: f64) {
+    pub(in crate::capital_brain) fn fly(&mut self, seconds: f64) {
         let row = |rows: &Rows, body: i64| rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
         for _ in 0..(seconds * 60.0) as i64 {
             let rows = &self.rows;
@@ -179,7 +179,17 @@ impl Sky {
         }
     }
 
-    fn at(&self, body: i64) -> Vector3 {
+    // Flies `seconds` on the helms as they are, no brain thinking.
+    pub(in crate::capital_brain) fn drift(&mut self, seconds: f64) {
+        for _ in 0..(seconds * 60.0) as i64 {
+            for e in &mut self.job.entries {
+                let r = self.rows.body_ids.iter().position(|&b| b == e.spec.body).unwrap();
+                steer(&mut self.rows, r, &e.spec.helm, &mut e.helm);
+            }
+        }
+    }
+
+    pub(in crate::capital_brain) fn at(&self, body: i64) -> Vector3 {
         self.rows.positions[self.rows.body_ids.iter().position(|&b| b == body).unwrap()]
     }
 
@@ -217,7 +227,7 @@ fn steer(rows: &mut Rows, r: usize, spec: &HelmSpec, helm: &mut Helm) {
     }
 }
 
-const SHIP: [f64; 3] = [30.0, 30.0, 200.0];
+pub(in crate::capital_brain) const SHIP: [f64; 3] = [30.0, 30.0, 200.0];
 const STATION: [f64; 3] = [400.0, 400.0, 2500.0];
 
 // Ours at the origin, its foe 4.2 km off its bow (its holding range) or its flank, and between them a hull of `half`.
@@ -506,4 +516,19 @@ fn it_ends_its_move_though_the_friend_it_went_round_flies_off() {
     assert_eq!(sky.shot(0).left_m, 0.0, "it is over");
     sky.fly(20.0);
     assert!(sky.at(1).z < -100.0 && sky.at(1).x.abs() < 20.0, "it closes in: {:?}", sky.at(1));
+}
+
+#[test]
+fn come_round_a_station_it_wants_its_line_clear_with_room() {
+    let half = [900.0, 9000.0, 900.0];
+    for (past, moves) in [(0, false), (3, true)] {
+        // The station's side stands 30 m off its middle's line.
+        let mut sky = Sky::new(
+            &[(1, v(0.0, 0.0, 100.0), OURS, SHIP), (2, v(0.0, 0.0, -2400.0), THEIRS, SHIP), (3, v(930.0, 0.0, -1200.0), OURS, half)],
+            &[ship(1, true)],
+        );
+        sky.job.entries[0].memory.clear.past = past;
+        sky.fly(90.0);
+        assert_eq!(sky.at(1).x < -10.0, moves, "past {past}: {:?} {:?}", sky.at(1), sky.shot(0));
+    }
 }

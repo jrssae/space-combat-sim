@@ -203,7 +203,7 @@ fn clearance(rows: &Rows, near: &[i32], at: Vector3, velocity: Vector3, look_s: 
 
 // The bow for the bent course: a gravitic hull keeps the one it was told; any other turns it as the course turned (onto the
 // course itself when it was told none).
-fn bent_heading(spec: &HelmSpec, heading: Vector3, wish: Vector3, v_des: Vector3) -> Vector3 {
+pub(super) fn bent_heading(spec: &HelmSpec, heading: Vector3, wish: Vector3, v_des: Vector3) -> Vector3 {
     let told = f64::from(length_squared(heading)) > 1e-12;
     if spec.gravitic && told {
         return heading;

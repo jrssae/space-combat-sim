@@ -801,6 +801,10 @@ Read [22.22 Capital ships round rocks (Q148)](architecture/capital-ships/rocks.m
 
 Read [22.23 A capital moves for a clear shot (Q239)](architecture/capital-ships/clear-shot.md) — section 22.23.
 
+### 22.24 Capital ships round stations and wrecks
+
+Read [22.24 Capital ships round stations and wrecks](architecture/capital-ships/stations.md) — section 22.24.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.
