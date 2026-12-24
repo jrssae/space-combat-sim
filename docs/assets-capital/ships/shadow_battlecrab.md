@@ -148,9 +148,9 @@ capitals' placeholders.
 | Beams (`ancient_slicer`) | 2, each 875 points/s for 4 s every 10 s, to 8 km, times 1.2 | the same, times 1.4 | the same, times 1.6 |
 | Turrets, interceptors, pulse, missiles, mines, stealth | none | none | none |
 | Fighters | 6 Shadow fighters in the data; they launch once M10-T41 builds them, out through the six `fighter_exit` marks | the same | the same |
-| Turning against the raider carrier (Q325): rate, acceleration and side thrust | +20 % | +10 % | the same |
-| Drive, gravitic: ahead; back, sideways and up | 12; 2.4 m/s2 | 11; 2.2 | 10; 2.0 |
-| Top turn rate on every axis; a 180 deg turn by its AI | 43.2 deg/s; 5.9 s | 39.6; 6.3 s | 36; 6.7 s |
+| All its handling against the White Star's (Q331) | 80 % | 73 % | 67 % |
+| Drive, gravitic: ahead; back, sideways, and up | 24; 12 m/s2 | 22; 11 | 20; 10 |
+| Top turn rate on every axis; a 180 deg turn by its AI | 48 deg/s (roll 72); 4.8 s | 44 (66); 5.1 s | 40 (60); 5.6 s |
 
 The handling is one row a size in `data/capitals/handling.json`; `scripts/capital_handling.py` writes it into the `.tres`. The beams'
 numbers are placeholders for the fight bench (M10-T90). Captains converge on a shared target and keep apart on the way

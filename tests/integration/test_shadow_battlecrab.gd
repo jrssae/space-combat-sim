@@ -10,8 +10,8 @@ const CRAB: StringName = &"shadow_battlecrab"
 const SHADOWS: StringName = &"shadows"
 const SLICER: String = "ancient_slicer"
 ## What each is to do ahead, m/s2, and aside, up and back as a share of what the raider carrier does aside.
-const AHEAD_MPS2: Array[float] = [12.0, 11.0, 10.0]
-const ASIDE_SHARE: Array[float] = [1.2, 1.1, 1.0]
+const AHEAD_MPS2: Array[float] = [24.0, 22.0, 20.0]
+const ASIDE_SHARE: Array[float] = [6.0, 5.5, 5.0]
 const SPEED_UP: float = 4.0
 
 var main: Main
@@ -194,7 +194,7 @@ func _carrier_slide() -> float:
 func _push(cap: CapitalShip, way: Vector3) -> float:
 	var rest: Vector3 = main.world.rest_velocity()
 	cap.linear_velocity = rest
-	cap.set_course(-cap.global_basis.z, rest + way * 300.0)
+	cap.set_course(-cap.global_basis.z, rest + way * 600.0)
 	var at: Array[Vector2] = []
 	var t0: float = SimClock.now()
 	await _fly(12.0, func() -> bool:
