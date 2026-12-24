@@ -47,6 +47,8 @@ One paused battle of 1 000 ships, the setting switched back and forth on the sam
 
 - At 2 000 flying ships `all` adds about 1.0 ms (4.13 to 5.12). Render CPU: within the noise.
 - The card ran at 0.9 to 1.4 of its 2.7 GHz, so these are upper bounds here. They say nothing about oscar or the Mac.
+- **A fault found afterward:** the trial's build left the shadow map at the engine's 4 096 until something changed its size. The flying runs, and the first round of
+  the paused one, are therefore at 4 096, not 8 192; the later paused rounds are right and differ by 0.01 to 0.02 ms. Fixed before the commit.
 - `near` costs a third of `all`, but a shadow goes when its ship passes 10 to 11 km. A smaller atlas saves nothing; a shorter reach saves little.
 - Both the far mesh and the body cast while one fades into the other (Vorchan: 183 000 shadow triangles instead of 166 000); under 0.02 ms.
 - **For the presets (T05):** cheap enough for High. Low needs oscar's own number.
