@@ -348,9 +348,13 @@ func test_the_shipped_test_scenarios_are_every_scenario_but_the_missions_and_fre
 	for id: StringName in [&"belt_showcase", &"combat_sandbox", &"dogfight", &"instructor_route", &"liner_dock", &"ship_showcase",
 			&"station_dock", &"station_launch", &"station_showcase"]:
 		assert_has(listed, id)
+	page.button_of(FleetSandbox.SCENARIO).pressed.emit()
+	assert_true(front.frame().current_page() is FleetSandboxScreen, "the fleet sandbox asks what to bring first")
+	front.frame().go_back()
+	listed.erase(FleetSandbox.SCENARIO)
 	for id: StringName in listed:
 		page.button_of(id).pressed.emit()
-	assert_eq(game.played.size(), listed.size(), "each starts from the page")
+	assert_eq(game.played.size(), listed.size(), "each other one starts from the page")
 	for i: int in listed.size():
 		assert_eq(game.played[i], GameFlow.make_request(&"sandbox", listed[i]))
 		assert_true(FileAccess.file_exists(GameFlow.scenario_path(listed[i])), "%s exists" % listed[i])

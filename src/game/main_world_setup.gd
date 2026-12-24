@@ -19,8 +19,9 @@ func _init(services: GameServices, cast: ScenarioCast, feed: HudFeed, fx: FxPool
 	_rams = rams
 
 
-## The scenario at `path`, with what the player's start, the system and the scene's ships read from it.
-func read_scenario(path: String, player_ship: StringName) -> Dictionary:
+## The scenario at `path`, with what the player's start, the system and the scene's ships read from it. `fleet_choice` is the fleet
+## sandbox page's (`FleetSandbox`); without one the file's own fleets come.
+func read_scenario(path: String, player_ship: StringName, fleet_choice: Dictionary = {}) -> Dictionary:
 	var services: GameServices = _services
 	var scenario: Dictionary = ScenarioLoader.load(path)
 	ScenarioLoader.resolve_random_civilian(scenario, services.scenario_seed)
@@ -29,6 +30,12 @@ func read_scenario(path: String, player_ship: StringName) -> Dictionary:
 	if not bool(scenario.get("ok", false)):
 		push_warning("Main: %s; spawning at the origin with no props" % scenario.get("error", "no scenario"))
 	else:
+		var asked_hull: bool = not player_ship.is_empty() and (ShipCatalog.has_type(player_ship) or FlownCapital.is_built(player_ship))
+		if scenario["scenario_id"] == FleetSandbox.SCENARIO and (asked_hull or not fleet_choice.is_empty()):
+			var why: String = FleetSandbox.fill(scenario, fleet_choice if not fleet_choice.is_empty() else FleetSandbox.defaults(),
+					player_ship if asked_hull else StringName(scenario["player"]["type"]))
+			if not why.is_empty():
+				push_warning("Main: %s; the file's own fleets come" % why)
 		Factions.apply_overrides(scenario["relations"], services.scene_id)
 		var player: Dictionary = scenario["player"]
 		services.spawn_position = player["position"]
@@ -36,12 +43,14 @@ func read_scenario(path: String, player_ship: StringName) -> Dictionary:
 		services.start_velocity = player["velocity"]
 		services.player_home = player.get("home", &"")
 		services.player_hull = player.get("type", ShipCatalog.PLAYER_TYPE)
+		services.player_faction = player.get("faction", Factions.EARTH_ALLIANCE)
 		services.system_id = scenario["system_id"]
 		# Every position the scenario places is in its own system, the World's origin too.
 		var world: WorldFrame = services.world
 		world.origin = UniversePos.new(world.origin.x, world.origin.y, world.origin.z, services.system_id)
 		_cast.spawns = scenario["spawns"]
 		_cast.capitals = scenario["capitals"]
+		_cast.fleets = scenario["fleets"]
 		services.scenario_routes = scenario["routes"]
 		_cast.wing_entries = scenario["wings"]
 	if not player_ship.is_empty() and (ShipCatalog.has_type(player_ship) or FlownCapital.is_built(player_ship)):
@@ -296,6 +305,9 @@ func setup_perf() -> PerfProbe:
 	CapitalGuns.attach(world)  # their guns and launchers fire here, and its `gun` console is in every flight scene
 	CapitalBrains.attach(world)  # their brains think here, and its `capbrain` console is in every flight scene
 	_cast.spawn_capitals()
+	services.fleets = FleetSpawner.attach(services)  # its `fleet` console is in every flight scene
+	for entry: Dictionary in _cast.fleets:
+		services.fleets.add(entry)
 	var perf_probe := PerfProbe.new()
 	perf_probe.name = "PerfProbe"
 	perf_probe.process_mode = Node.PROCESS_MODE_PAUSABLE

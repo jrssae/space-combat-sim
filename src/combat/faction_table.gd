@@ -195,8 +195,9 @@ func display_name(id: StringName) -> String:
 	return _names.get(id, String(id))
 
 
-## Checks a scenario's `relations[]` (`{a, b, relation}`, the same shape as the file's) against this table's factions.
-## Returns the list as {"a", "b", "relation"} with StringName ids and the `Factions.Relation` value, or the path-qualified error.
+## Checks a scenario's `relations[]` (`{a, b, relation}`, the same shape as the file's, and `open`: both sides broadcast who they
+## are) against this table's factions. Returns the list as {"a", "b", "relation", "open"} with StringName ids and the
+## `Factions.Relation` value, or the path-qualified error.
 func overrides_from(raw: Variant, where: String = "relations") -> Variant:
 	if not (raw is Array):
 		return "%s must be an array" % where
@@ -218,7 +219,10 @@ func overrides_from(raw: Variant, where: String = "relations") -> Variant:
 		var rel: int = relation_from_name(entry.get("relation"))
 		if rel < 0:
 			return "%s.relation must be one of %s, got %s" % [path, _choices(), JSON.stringify(entry.get("relation"))]
-		out.append({"a": StringName(entry["a"] as String), "b": StringName(entry["b"] as String), "relation": rel})
+		if not entry.get("open", false) is bool:
+			return "%s.open must be true or false, got %s" % [path, JSON.stringify(entry["open"])]
+		out.append({"a": StringName(entry["a"] as String), "b": StringName(entry["b"] as String), "relation": rel,
+				"open": bool(entry.get("open", false))})
 	return out
 
 
@@ -261,6 +265,12 @@ func bell_paint(id: StringName) -> Color:
 ## Earth Alliance, M10-T02); `&""` when they broadcast their own.
 func transponder(id: StringName) -> StringName:
 	return StringName(_profile_of(id)["transponder"])
+
+
+## Ships of faction `id` made from now on broadcast who they are: no transponder of another's.
+func fly_own_colors(id: StringName) -> void:
+	if has(id):
+		_profiles[id]["transponder"] = ""
 
 
 ## The relation of a known pair that `relations` does not list.

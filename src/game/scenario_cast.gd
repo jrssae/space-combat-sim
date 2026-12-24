@@ -12,9 +12,10 @@ var instructor: Combatant = null
 var instructor_path: BehaviourFollowPath = null
 ## The capital hulls the scenario's `capitals[]` parked, each tagged with its catalogue type in meta `line_up_type`.
 var scenario_capitals: Array[CapitalBody] = []
-## The scenario's `spawns`, `capitals` and `wings` entries, as the loader read them.
+## The scenario's `spawns`, `capitals`, `fleets` and `wings` entries, as the loader read them.
 var spawns: Array[Dictionary] = []
 var capitals: Array[Dictionary] = []
+var fleets: Array[Dictionary] = []
 var wing_entries: Array[Dictionary] = []
 
 var _services: GameServices
@@ -40,7 +41,7 @@ func spawn_capitals() -> void:
 	var named: Dictionary = {}
 	for entry: Dictionary in capitals:
 		var type: StringName = entry["type"]
-		var faction: StringName = ShipCatalog.data().faction(type)
+		var faction: StringName = entry["faction"]
 		var label: String = String(entry["name"])
 		if label.is_empty():
 			label = ShipNames.pick(type, faction, int(named.get(type, 0)))

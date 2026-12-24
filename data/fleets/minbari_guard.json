@@ -1,0 +1,7 @@
+{"id": "minbari_guard", "name": "Minbari guard", "faction": "minbari",
+ "text": "One Sharlin war cruiser and her Nials. Few captains ask for a second look.",
+ "capitals": [
+   {"type": "minbari_sharlin", "offset": [0, 0, 0], "fighters": 15}],
+ "wings": [
+   {"type": "minbari_nial", "count": 4, "offset": [900, 0, -1100]},
+   {"type": "minbari_nial", "count": 4, "offset": [-900, 0, -1100]}]}

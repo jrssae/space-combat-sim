@@ -1,0 +1,9 @@
+{"id": "ea_line", "name": "EarthForce line", "faction": "earth_alliance",
+ "text": "An Omega leads, with a Hyperion and a Nova on her flanks and two wings of Starfuries ahead.",
+ "capitals": [
+   {"type": "ea_omega", "offset": [0, 0, 0], "fighters": 12},
+   {"type": "ea_hyperion", "offset": [1800, 200, 600], "fighters": 6},
+   {"type": "ea_nova", "offset": [-1800, -150, 700], "fighters": 12}],
+ "wings": [
+   {"type": "starfury_ally", "count": 4, "offset": [500, 300, -1300]},
+   {"type": "starfury_ally", "count": 4, "offset": [-500, 300, -1300]}]}

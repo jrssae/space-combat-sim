@@ -31,7 +31,8 @@ adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a 
 - `CLAUDE.md` (1.9k)
 - `docs/missions/authoring.md` (5.3k)
 - `docs/missions/api.md` (3.1k)
-- `docs/missions/scenario-schema.md` (5.1k)
+- `docs/missions/scenario-schema.md` (5.3k)
+- `docs/missions/fleets.md` (0.7k): whole fleets as data
 - `docs/catalogue/ships.md` (2.1k)
 - `docs/catalogue/ai-profiles.md` (0.7k)
 - `docs/catalogue/factions.md` (0.7k)

@@ -6,11 +6,12 @@ extends Control
 ## missions), Test scenarios (every other scenario but free flight) and Free flight start a run through `Game.play` (the loading
 ## screen); Settings opens the shared pages in the frame; Quit leaves. Everything is reachable and usable with the pad alone.
 ##
-## Console: `freeflight` (the Free flight page, for captures and tests).
+## Console: `freeflight` and `fleetsandbox` (the Free flight and Fleet sandbox pages, for captures and tests).
 
 const GameScript := preload("res://src/autoload/game.gd")
 const JoypadsScript := preload("res://src/autoload/joypads.gd")
 const FREE_FLIGHT_STEPS: Array[StringName] = [&"open", &"list", &"next", &"start"]
+const FLEET_SANDBOX_STEPS: Array[StringName] = [&"open", &"own", &"enemy", &"range", &"arrive", &"ship", &"start"]
 
 ## The sky's drift (without the hangar): the camera sways about the view that has the nebula in it, never turning to the empty side.
 const DRIFT_YAW_DEG: float = 30.0
@@ -65,6 +66,10 @@ func _ready() -> void:
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"freeflight",
 			"The Free flight page: open it, open its ship list (`list`), choose the next ship (`next`) or press Start",
 			[ConsoleArg.enum_optional(&"step", FREE_FLIGHT_STEPS, &"open")]), _cmd_free_flight, self)
+	DebugConsole.registry.register_command(ConsoleCommand.new(&"fleetsandbox",
+			"The Fleet sandbox page: open it, set a row (own, enemy, range in km, arrive, ship) or press Start",
+			[ConsoleArg.enum_optional(&"step", FLEET_SANDBOX_STEPS, &"open"), ConsoleArg.string_optional(&"value", "")]),
+			_cmd_fleet_sandbox, self)
 	_backdrop.environment = $Sky/SpaceEnvironment as SpaceEnvironment
 	if _backdrop.load_interior():
 		_camera.transform = _backdrop.camera_pose()
@@ -179,7 +184,11 @@ func _on_main_chosen(id: StringName) -> void:
 			scenarios.assign(test_scenario_entries.call() if test_scenario_entries.is_valid() else MissionCatalog.test_scenarios())
 			var page := TestScenarioSelect.new()
 			page.setup_test_scenarios(scenarios)
-			page.chosen.connect(func(picked: StringName) -> void: _start(GameFlow.make_request(&"sandbox", picked)))
+			page.chosen.connect(func(picked: StringName) -> void:
+				if picked == FleetSandbox.SCENARIO:
+					open_fleet_sandbox()
+				else:
+					_start(GameFlow.make_request(&"sandbox", picked)))
 			_frame.push_screen(page)
 		&"free_flight":
 			open_free_flight()
@@ -228,6 +237,40 @@ func _cmd_free_flight(args: Dictionary) -> ConsoleResult:
 			page.start_requested.emit(page.any_on())
 			return ConsoleResult.line("starting free flight in the %s" % FreeFlightShips.display_name(page.chosen_ship()))
 	return ConsoleResult.line("Free flight page, ship: %s" % FreeFlightShips.display_name(page.chosen_ship()))
+
+
+## Pushes the Fleet sandbox page; its Start asks for the chosen fight in the chosen ship.
+func open_fleet_sandbox() -> FleetSandboxScreen:
+	var page := FleetSandboxScreen.new()
+	page.setup_fleet_sandbox()
+	page.start_requested.connect(func(choice: Dictionary) -> void:
+		_start(GameFlow.make_request(&"sandbox", FleetSandbox.SCENARIO, false, session_seed(), page.ship, choice)))
+	_frame.push_screen(page)
+	return page
+
+
+func _cmd_fleet_sandbox(args: Dictionary) -> ConsoleResult:
+	var page := _frame.current_page() as FleetSandboxScreen
+	var value: String = str(args[&"value"])
+	var step := StringName(args[&"step"])
+	if page == null and step == &"open":
+		page = open_fleet_sandbox()
+	if page == null:
+		return ConsoleResult.failure("the Fleet sandbox page is not open (fleetsandbox open)")
+	var why: String = ""
+	match step:
+		&"own", &"enemy", &"arrive":
+			why = page.choose(step, StringName(value))
+		&"range":
+			why = page.choose(&"range_m", value.to_float() * 1000.0)
+		&"ship":
+			if FreeFlightShips.has(StringName(value)):
+				page.choose_ship(StringName(value))
+			else:
+				why = "no ship '%s'" % value
+		&"start":
+			page.start_requested.emit(page.choice.duplicate())
+	return ConsoleResult.line(page.describe()) if why.is_empty() else ConsoleResult.failure(why)
 
 
 func _start(request: Dictionary) -> void:

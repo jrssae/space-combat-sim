@@ -1,0 +1,57 @@
+extends GutTest
+## A scenario's `fleets`, the flag of one of its capitals and the player's own: read as written, and refused with the reason.
+
+
+func _load(extra: Dictionary) -> Dictionary:
+	var data: Dictionary = {"scenario_id": "test", "system_id": "local",
+			"player": {"position": [0, 0, 0], "forward": [0, 0, -1]}, "props": []}
+	data.merge(extra, true)
+	return ScenarioLoader.from_data(data, "case")
+
+
+func _refused(extra: Dictionary, fragment: String) -> void:
+	var result: Dictionary = _load(extra)
+	assert_false(result["ok"], "refused: %s" % fragment)
+	assert_string_contains(String(result["error"]), fragment)
+
+
+func test_a_fleet_line_reads_as_written() -> void:
+	var result: Dictionary = _load({"fleets": [{"fleet": "ea_picket", "faction": "renegades", "at": [1000, 2, -3], "forward": [0, 0, 1],
+			"arrive": "jump", "at_s": 12, "helm": "hold"}]})
+	assert_true(result["ok"], result["error"])
+	var line: Dictionary = result["fleets"][0]
+	assert_eq(line["fleet"]["id"], &"ea_picket")
+	assert_eq(line["faction"], &"renegades")
+	assert_eq((line["at"] as UniversePos).x, 1000.0)
+	assert_eq(line["forward"], Vector3.BACK)
+	assert_eq([line["arrive"], line["at_s"], line["helm"]], [FleetData.JUMP, 12.0, &"hold"])
+
+
+func test_a_bare_fleet_line_is_there_at_once_under_its_own_flag() -> void:
+	var line: Dictionary = _load({"fleets": [{"fleet": "minbari_guard", "at": [0, 0, -9000]}]})["fleets"][0]
+	assert_eq([line["faction"], line["arrive"], line["at_s"], line["helm"]], [&"minbari", FleetData.PLACED, 0.0, &"free"])
+
+
+func test_a_scenario_without_fleets_has_none() -> void:
+	assert_eq((_load({})["fleets"] as Array).size(), 0)
+
+
+func test_wrong_fleet_lines_are_refused() -> void:
+	_refused({"fleets": {}}, "fleets must be an array")
+	_refused({"fleets": [{"fleet": "nobody", "at": [0, 0, 0]}]}, "no fleet 'nobody'")
+	_refused({"fleets": [{"fleet": "ea_line"}]}, "fleets[0].at")
+	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "arrive": "swim"}]}, "fleets[0].arrive")
+	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "faction": "nobody"}]}, "fleets[0].faction")
+	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "at_s": -1}]}, "fleets[0].at_s")
+	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "colour": 1}]}, "colour")
+
+
+func test_a_capital_and_the_player_fly_another_flag() -> void:
+	var capital: Dictionary = {"type": "ea_hyperion", "offset": [0, 0, -5000], "forward": [0, 0, 1], "faction": "renegades"}
+	var result: Dictionary = _load({"capitals": [capital], "player": {"position": [0, 0, 0], "forward": [0, 0, -1], "faction": "minbari"}})
+	assert_true(result["ok"], result["error"])
+	assert_eq(result["capitals"][0]["faction"], &"renegades")
+	assert_eq(result["player"]["faction"], &"minbari")
+	capital["faction"] = "nobody"
+	_refused({"capitals": [capital]}, "faction")
+	_refused({"player": {"position": [0, 0, 0], "forward": [0, 0, -1], "faction": "nobody"}}, "faction")

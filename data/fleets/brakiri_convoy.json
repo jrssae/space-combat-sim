@@ -1,0 +1,7 @@
+{"id": "brakiri_convoy", "name": "Brakiri convoy", "faction": "brakiri",
+ "text": "Four Bokmai haulers between two Avioki cruisers. The Syndicracy pays for its guns.",
+ "capitals": [
+   {"type": "brakiri_avioki", "offset": [-1100, 0, 0]},
+   {"type": "brakiri_avioki", "offset": [1100, 0, 300]}],
+ "wings": [
+   {"type": "brakiri_bokmai", "count": 4, "offset": [0, 0, 300]}]}

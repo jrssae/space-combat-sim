@@ -102,6 +102,9 @@ static func apply_overrides(pairs: Array[Dictionary], owner_id: int = 0) -> void
 	_override_owner = owner_id if _overridden else 0
 	for pair: Dictionary in pairs:
 		table().set_relation(pair["a"], pair["b"], pair["relation"])
+		if bool(pair.get("open", false)):
+			table().fly_own_colors(pair["a"])
+			table().fly_own_colors(pair["b"])
 
 
 ## The scenario `owner_id` ran has ended: its overrides come off, back to the file. Overrides a later scenario applied

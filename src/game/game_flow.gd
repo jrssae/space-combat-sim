@@ -108,12 +108,15 @@ func debrief_problem() -> String:
 
 
 ## A request: what to play, with or without free-flight encounters, and the seed that makes it repeatable. `ship` is the hull
-## free flight puts the player in (M10-T98); without one the scenario's own (the Starfury) flies.
+## free flight puts the player in (M10-T98); without one the scenario's own (the Starfury) flies. `fleets` is the fleet sandbox's
+## choice (`FleetSandbox`).
 static func make_request(kind: StringName, scenario_id: StringName, encounters: bool = false, seed_value: int = 0,
-		ship: StringName = &"") -> Dictionary:
+		ship: StringName = &"", fleets: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = {"kind": kind, "scenario_id": scenario_id, "encounters": encounters, "seed": seed_value}
 	if not ship.is_empty():
 		out["ship"] = ship
+	if not fleets.is_empty():
+		out["fleets"] = fleets.duplicate()
 	return out
 
 
@@ -136,6 +139,8 @@ static func validate_request(candidate: Dictionary) -> String:
 		return "a request needs an integer seed"
 	if candidate.has("ship") and (not (candidate["ship"] is StringName or candidate["ship"] is String) or String(candidate["ship"]).is_empty()):
 		return "a request's ship must name a hull, got %s" % candidate["ship"]
+	if candidate.has("fleets") and not (candidate["fleets"] is Dictionary and (candidate["fleets"] as Dictionary).has_all(["own", "enemy", "range_m", "arrive"])):
+		return "a request's fleets must name both sides, their range and how they come in, got %s" % candidate["fleets"]
 	return ""
 
 
@@ -166,7 +171,11 @@ static func describe_request(value: Dictionary) -> String:
 		return "none"
 	var text: String = "%s (%s), encounters %s, seed %d" % [value.get("scenario_id", ""), value.get("kind", ""),
 			"on" if bool(value.get("encounters", false)) else "off", int(value.get("seed", 0))]
-	return text + (", ship %s" % value["ship"] if value.has("ship") else "")
+	text += ", ship %s" % value["ship"] if value.has("ship") else ""
+	if value.get("fleets") is Dictionary:
+		var fleets: Dictionary = value["fleets"]
+		text += ", %s against %s at %d km, %s" % [fleets["own"], fleets["enemy"], roundi(float(fleets["range_m"]) / 1000.0), fleets["arrive"]]
+	return text
 
 
 static func describe_result(value: Dictionary) -> String:
