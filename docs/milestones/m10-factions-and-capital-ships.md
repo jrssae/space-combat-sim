@@ -278,6 +278,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T190](m10/T190.md) | A | The Thunderbolt's missiles: under the wings, a limited number, for the player and the AI (Q256) | T50 | Opus | not started |
 | [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes from nothing, a few minutes for one changed hull | - | Opus | in progress |
 | [T192](m10/T192.md) | A | One standard cargo box for the Saturns; only the box or the tank comes off, its arm stays (Q261) | T97 | Opus | not started |
+| [T193](m10/T193.md) | A | The gate jump's camera check that fails, and a Nova that drifts past the gate's mouth | T189 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
