@@ -213,7 +213,6 @@ class HyperionSpecTests(unittest.TestCase):
         self.assertIn("thing:917326", table["_licence"])
 
 
-@unittest.skipUnless(measure.STL.is_file(), "the reference model is gitignored, so it is not on every machine")
 class RoofCannonTests(unittest.TestCase):
     """The model of what tilts on the roof cannons' hinges."""
 
@@ -249,6 +248,7 @@ class RoofCannonTests(unittest.TestCase):
             self.assertFalse(((ahead > -7.0) & (ahead <= 14.0) & (np.abs(over) < 4.0)).any(), f"the cradle meets the hull at {np.degrees(tilt):.0f} degrees")
 
 
+@unittest.skipUnless(measure.STL.is_file(), "the reference model is gitignored, so it is not on every machine")
 class HyperionSectionTests(unittest.TestCase):
     """Each part's sections against the reference model: IoU >= 0.90, or waived for the picture that overrules it."""
 
