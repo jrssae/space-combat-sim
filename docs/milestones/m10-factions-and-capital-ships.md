@@ -192,7 +192,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T104](m10/T104.md) | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | done |
 | [T105](m10/T105.md) | E | Capital drums turned by the native core | T68, T16, T85 | Opus | in progress |
 | [T106](m10/T106.md) | G | Livery colours converted once (Q125 follow-up) | T97 | Opus | done |
-| [T107](m10/T107.md) | G | Livery choice and ship descriptions in the ship list | T98, T100, T106 | Opus | not started |
+| [T107](m10/T107.md) | G | Livery choice and ship descriptions in the ship list | T98, T100, T106 | Opus | in progress |
 | [T108](m10/T108.md) | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | done |
 | [T109](m10/T109.md) | G | Names for Earth's civilian ships | T97, T101 | Opus | done |
 | [T110](m10/T110.md) | G | A free camera under the autopilot | T100, T101 | Opus | done |
@@ -303,7 +303,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | in progress |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |
 | [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | not started |
-| [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Sonnet | not started |
+| [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Opus | in progress |
 | [T47](m10/T47.md) | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not needed (moved to M10.5, Q306) |
 | [T90](m10/T90.md) | G | Balance testing and adjustment | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T203, T204 | Opus | not started |
 | [T48](m10/T48.md) | - | Integration, full suite, docs and acceptance | all | controller | not started |
