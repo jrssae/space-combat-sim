@@ -1,7 +1,8 @@
 extends GutTest
 ## Every catalogue capital's order ring offers only the orders it can carry out (M10-T77, Q171): attack only with guns, launch
 ## and recall only with fighters aboard, no military order for a civilian, jump out only with its own jump engine (not the Nova,
-## the Asimov or the smaller Vorchan). The table names each hull's ring; a capital added to the catalogue needs a row.
+## the Asimov or the smaller Vorchan) or by fading (the battlecrabs). The table names each hull's ring; a capital added to the
+## catalogue needs a row.
 
 ## Each catalogue capital's ring, in ring order.
 const EXPECTED: Dictionary = {
@@ -17,9 +18,9 @@ const EXPECTED: Dictionary = {
 	&"minbari_sharlin": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"isa_whitestar": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"brakiri_avioki": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
-	&"shadow_battlecrab": [&"attack", &"escort", &"hold", &"sitrep"],
-	&"shadow_battlecrab_1500": [&"attack", &"escort", &"hold", &"sitrep"],
-	&"shadow_battlecrab_2000": [&"attack", &"escort", &"hold", &"sitrep"],
+	&"shadow_battlecrab": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_battlecrab_1500": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_battlecrab_2000": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 }
 ## The ring's labels by order.
 const LABELS: Dictionary = {&"attack": "ATTACK", &"launch": "LAUNCH WING", &"recall": "RECALL", &"escort": "ESCORT",
@@ -46,7 +47,7 @@ func test_every_catalogue_capital_offers_only_what_it_can_carry_out() -> void:
 		for order: StringName in want:
 			want_labels.append(str(LABELS[order]))
 		assert_eq(labels, want_labels, "%s's ring" % type)
-		assert_eq(orders.has(&"jump"), cap.can_open_jump_point(), "%s: jump out only with its own jump engine" % type)
+		assert_eq(orders.has(&"jump"), cap.can_open_jump_point() or CapitalData.fades(type), "%s: jump out only with its own jump engine, or by fading" % type)
 		if cap.civilian:
 			for order: StringName in [&"attack", &"launch", &"recall", &"escort"]:
 				assert_false(orders.has(order), "%s is a civilian: no %s" % [type, order])

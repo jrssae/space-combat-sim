@@ -168,7 +168,8 @@ abreast 2 km apart do not touch (703 m at the nearest), 1.3 km apart they do, as
   (`breakup.no_pieces`).
 - **The veins are dark in play**, its beams firing or not. `ShadowSkinMaterial.set_vein_glow` lights them, for the jump point
   weapon's shot alone (Q224, M10-T185).
-- **No jumpgate and no jump point** takes it.
+- **No jumpgate and no jump point** takes it: it fades out of normal space and into it
+  ([phase-transit.md](../../architecture/capital-ships/phase-transit.md)).
 
 ### Scores (`battlecrab_score`, the 1 000 m build against the model)
 

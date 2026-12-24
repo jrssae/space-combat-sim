@@ -252,12 +252,15 @@ func call_off(ship: CapitalShip) -> void:
 
 
 ## `ship` no longer withdraws: whatever it had booked is called off, and it asks again if it still wants out. False, and nothing changed,
-## when it cannot turn back: its own point is open ahead of it, or it is in a funnel.
+## when it cannot turn back: its own point is open ahead of it, it is in a funnel, or it fades out.
 func stay(ship: CapitalShip) -> bool:
 	var core: Object = _core()
 	var transits: VortexTransits = VortexTransits.of(get_parent())
 	var in_play: bool = ship.is_visible_in_tree()
+	var fades: PhaseTransit = PhaseTransit.of(get_parent())
 	if core == null or (in_play and _via.get(ship, &"") == CapitalWithdraw.VIA_OWN_POINT) or (transits != null and transits.is_passing(ship)):
+		return false
+	if fades != null and not fades.call_off(ship):
 		return false
 	if _via.has(ship):
 		CarrierJumps.attach(get_parent()).cancel_departure(ship)
@@ -345,6 +348,13 @@ func _on_through(_body: Node, ship: CapitalShip) -> void:
 	withdrew.emit(ship, via)
 	CarrierReturn.close_bays(ship)
 	ship.leave_play()
+
+
+## Whether `ship`, on its way out, still wants to leave: no once its brain wanted to (`did[0]`) and does no more (an order taken back).
+func wants_out(ship: CapitalShip, did: Array[bool]) -> bool:
+	var leaves: bool = brain_state(ship).get("state", &"") == &"withdraw"
+	did[0] = did[0] or leaves
+	return leaves or not did[0]
 
 
 # `ship` is whole again: the withdrawal its damage began is over (healing alone never ends one).

@@ -35,7 +35,7 @@ data/capitals/orders.json          the captain's lines and the sitrep's reach
   within its launch reach (15 km) than the fewest there have been since the recall, so a hostile not counted then has come in
   (`HangarRules.new_threat`); a launch order lifts the hold too. Escort is the brain's charge (the player's ship, followed across
   a respawn). Hold is `set_course` at the World's rest. Jump out sets the order's `out`: the brain withdraws as when hurt
-  (`EVENT_WITHDRAW`, `CapitalBrains.withdraw`, a carrier recovering first); refused while its jump drive charges. A hulk answers
+  (`EVENT_WITHDRAW`, `CapitalBrains.withdraw`, a carrier recovering first; a battlecrab fades, [phase-transit.md](phase-transit.md)); refused while its jump drive charges. A hulk answers
   "no power" to all but the sitrep (hull and systems lost, wings out, hostile fighters and warships within 15 km).
 - **The captain** speaks on the comms panel (the mission's when one runs) as a speaker made for the ship: its name as the
   callsign, its faction's colour.

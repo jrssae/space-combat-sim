@@ -191,6 +191,11 @@ static func uses_gates(hull_id: StringName) -> bool:
 	return bool(hull_entry(String(hull_id)).get("uses_gates", true))
 
 
+## Whether hull `hull_id` comes and goes by fading (its loadout's `jump` is `shimmer`): no jump point, no gate (`PhaseTransit`).
+static func fades(hull_id: StringName) -> bool:
+	return str(hull_entry(String(hull_id)).get("jump", "")) == "shimmer"
+
+
 ## The file's table under `key` (M10-T09: `blasts`), empty when it has none. Shared and read-only to the caller.
 static func table(key: String) -> Dictionary:
 	var found: Variant = _read().get(key)
