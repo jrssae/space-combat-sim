@@ -309,6 +309,7 @@ impl ScsSimCore {
                 .filter(|&i| self.rows.flags[i] & FLAG_TIER != 0)
                 .map(|i| i as u32),
         );
+        self.mark_stealth();
         // The rows name their names through the table as it stands now.
         if self.names_stale || self.rows.names.is_none() {
             self.names_shared = Arc::new(self.name_table.clone());

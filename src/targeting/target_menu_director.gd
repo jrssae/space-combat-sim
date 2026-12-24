@@ -293,7 +293,7 @@ func _subsystems_of(id: int) -> Array[Dictionary]:
 	if cap == null or cap.damage == null:
 		return []
 	var range_m: float = TargetingSystem.range_between(services.ship.global_position, cap.global_position)
-	if not TargetCategories.is_identified(range_m, cap.targetable.broadcast_range_m):
+	if not TargetCategories.is_identified(range_m, cap.targetable.broadcast_to(services.ship.flown_body().get_instance_id())):
 		return []
 	return CapitalSubsystems.list(cap.damage, cap.global_transform.affine_inverse() * services.ship.global_position)
 

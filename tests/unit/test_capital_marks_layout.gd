@@ -53,6 +53,14 @@ func test_a_far_hostile_capital_is_marked_with_its_class_and_range() -> void:
 	assert_true(f.items.has(HudSurface.CAPITALS), "drawn on the window")
 
 
+func test_an_unknown_capital_is_marked_in_the_unknown_color() -> void:
+	var c: Dictionary = _capital(5, Vector3(0.0, 0.0, -8500.0), Factions.RAIDERS, TargetMenu.UNKNOWN_LABEL)
+	c["unknown"] = true
+	var marks: Array[Dictionary] = _marks(_hud_input([c]))
+	assert_eq(marks[0]["label"], TargetMenu.UNKNOWN_LABEL)
+	assert_eq(marks[0]["color"], TargetCategories.COLORS[TargetCategories.Category.UNKNOWN], "its side is not known either")
+
+
 func test_close_up_its_hull_reads_and_the_marker_hides() -> void:
 	assert_eq(_marks(_hud_input([_capital(5, Vector3(0.0, 0.0, -2000.0))])).size(), 0, "at 2 km the hull is big enough to read")
 	var f: HudFrame = HudLayout.compute(_hud_input([_capital(5, Vector3(0.0, 0.0, -2000.0))]))

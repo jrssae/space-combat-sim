@@ -76,6 +76,24 @@ pub struct Surface {
     pub named_by: i64,
 }
 
+/// The lock a side holds together on a big stealthy ship (`stealth.rs`): the ship's body, the faction index that has the lock, and
+/// the body of the friend it comes from (0 once none is near enough and it only lasts out its time).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lock {
+    pub target: i64,
+    pub faction: u32,
+    pub giver: i64,
+}
+
+/// What the rows hold of the ships' stealth (`stealth.rs`): each row's level (empty while no ship has any), how near a warship
+/// and a fighter must come to lock a ship of level 1 and of level 2, m, and the shared locks, sorted by target and faction.
+#[derive(Debug, Default)]
+pub struct Stealth {
+    pub levels: Vec<u8>,
+    pub ranges_m: [[f64; 2]; 2],
+    pub locks: Vec<Lock>,
+}
+
 /// The big hulls by body id.
 pub type Surfaces = HashMap<i64, Arc<Surface>>;
 
@@ -117,6 +135,8 @@ pub struct Rows {
     // The big hulls' surfaces by body id (M7-T06), shared with the core that set them; `clear` keeps it. A row reads its
     // own only when its role is `ROLE_SURFACE`.
     pub surfaces: Option<Arc<Surfaces>>,
+    // The ships' stealth and the locks on them, filled by body id once the rows are built, so a block of rows brings none.
+    pub stealth: Stealth,
     // The rows by marker id, sorted by id, rebuilt with the rows (M4-T17): a kernel finds a contact by its id in a binary
     // search instead of a scan.
     pub id_rows: Vec<(i64, u32)>,
@@ -245,6 +265,7 @@ impl Clone for Rows {
             names,
             roles,
             surfaces,
+            stealth,
             id_rows,
             node_count,
             tier_rows,
@@ -271,9 +292,25 @@ impl Clone for Rows {
         self.names.clone_from(names);
         self.roles.clone_from(roles);
         self.surfaces.clone_from(surfaces);
+        self.stealth.clone_from(stealth);
         self.id_rows.clone_from(id_rows);
         self.node_count = *node_count;
         self.tier_rows = *tier_rows;
+    }
+}
+
+impl Clone for Stealth {
+    fn clone(&self) -> Self {
+        let mut out = Self::default();
+        out.clone_from(self);
+        out
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        let Stealth { levels, ranges_m, locks } = source;
+        self.levels.clone_from(levels);
+        self.ranges_m = *ranges_m;
+        self.locks.clone_from(locks);
     }
 }
 
@@ -356,6 +393,8 @@ impl Rows {
         self.reach.clear();
         self.name_ids.clear();
         self.roles.clear();
+        self.stealth.levels.clear();
+        self.stealth.locks.clear();
         self.id_rows.clear();
         self.node_count = 0;
         self.tier_rows = 0;

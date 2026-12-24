@@ -103,6 +103,7 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 	combatant.targetable = targetable
 	# A faction that broadcasts another's transponder (the renegades) is found out by its first hostile shot (M10-T02).
 	targetable.disguise_as(Factions.table().transponder(combatant.faction))
+	targetable.set_stealth(Stealth.level_for(spec.asset_id))
 	if not Factions.table().transponder(combatant.faction).is_empty():
 		cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: Transponder.note_shot(targetable))
 

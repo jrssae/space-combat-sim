@@ -40,7 +40,7 @@ const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/
 ## The behaviours' modules import each other through their parent (`use super::`), and the parent its modules (`use self::`).
 const BRAIN_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
 		"use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::kernels::", "use crate::civilian;",
-		"use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use super::",
+		"use crate::stealth;", "use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use super::",
 		"use self::"]
 ## The big hulls' surfaces (M7-T06): the station's volumes, nearest points, the sweep and the drum's skin speed, held to the
 ## kernels' rules; they import the row tables and the vector maths only. The core's shell (`surface_rows.rs`) reaches them.

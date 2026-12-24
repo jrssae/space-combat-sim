@@ -213,7 +213,8 @@ func build_hud_input() -> HudInput:
 	var capital_rules: CapitalMarkerRules = services.capital_rules
 	input.capital_rules = capital_rules
 	if capital_rules != null and capital_rules.enabled:
-		input.capitals = CapitalContacts.gather(tree, ship.flown_body(), capital_rules.max_range_m)
+		input.capitals = CapitalContacts.gather(tree, ship.flown_body(), capital_rules.max_range_m,
+				ship.targeting.system.sensor_range_m)
 	input.status_line = status_line
 	var cargo_bay: CargoBayHost = services.cargo_bay
 	if not cargo_bay.visit_line().is_empty():

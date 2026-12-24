@@ -138,6 +138,7 @@ func _ready() -> void:
 		world.rebased.connect(_on_rebased)
 	_current = self
 	SimCoreConsole.register(self)
+	StealthConsole.register(self)
 	PulseCannon.rebind_all()
 	TargetingController.rebind_all()
 	for body_id: int in _civilians.keys():
@@ -165,6 +166,7 @@ func _ready() -> void:
 			core.set_disguise(body_id, _disguised[body_id])
 		else:
 			_disguised.erase(body_id)
+	Stealth.attach(core)
 	TurretMount.rebind_all()
 
 
@@ -437,6 +439,7 @@ func _sync_in() -> void:
 	var before_core: int = Time.get_ticks_usec()
 	core.set_sim_tick(SimClock.ticks)  # the beats and seeded rolls count the sim clock's ticks (M10-T11 fix)
 	core.sync_in(frame, delta)
+	Stealth.step(self)  # the locks on stealthy ships, before anything reads the rows
 	core_sync_us = Time.get_ticks_usec() - before_core
 	reader.read(core, tree.get_nodes_in_group(Projectile.GROUP), frame, delta, true, false)
 	synced_frame = frame

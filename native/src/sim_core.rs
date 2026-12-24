@@ -25,6 +25,7 @@ mod names;
 mod views;
 mod hits;
 mod events;
+mod stealth;
 
 // `BodyKind` (src/ai/body_kind.gd) in value order, then the projectile kinds the core adds (`SimCore.KIND_*`).
 const KIND_NAMES: [&str; 10] = [
@@ -302,6 +303,11 @@ pub struct ScsSimCore {
     pub(crate) disabled: std::collections::HashSet<i64>,
     // The ships broadcasting another faction's transponder, by body id (M10-T02, `set_disguise`): the faction index to show.
     pub(crate) disguised: std::collections::HashMap<i64, u32>,
+    // The stealthy ships by body id with their levels (`set_stealth`), how near a warship and a fighter lock each level, and the
+    // locks the sides share (`sim_core/stealth.rs`).
+    stealthy: IdMap<u8>,
+    lock_ranges_m: [[f64; 2]; 2],
+    shared_locks: crate::stealth::Locks,
 }
 
 #[godot_api]

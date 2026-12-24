@@ -430,7 +430,8 @@ func _note_identified() -> void:
 		return
 	var target := instance_from_id(system.selected_id()) as Targetable
 	if target != null:
-		selection_identified = TargetCategories.is_identified(selected_offset().length(), target.broadcast_range_m)
+		selection_identified = TargetCategories.is_identified(selected_offset().length(),
+				target.broadcast_to(_body.get_instance_id()))
 
 
 func _emit_if_changed(before: int) -> void:

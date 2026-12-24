@@ -5,6 +5,7 @@ use crate::brain_maths::{self, FlightCmd};
 use crate::keep_out;
 use crate::kernels::{contact, pilot};
 use crate::rows::{Bolts, Rows};
+use crate::stealth;
 use crate::surface;
 use crate::v3::{add, col_c, cross, distance, length, neg, scale, sub, xform};
 
@@ -201,6 +202,15 @@ impl Brain {
             SENSOR_RANGE_M,
             &mut scratch.broadcasts,
         );
+        // A hostile stealthy ship is silent to this one.
+        if !rows.stealth.levels.is_empty() {
+            let hostile_row = &scratch.hostile_row;
+            scratch.broadcasts.retain(|&i| {
+                let j = i as usize;
+                let shown = rows.seen_ix(j, view.observer) as usize;
+                stealth::level(rows, j) == stealth::NONE || hostile_row.get(shown) != Some(&true)
+            });
+        }
         self.contacts_seen = scratch.contacts.len() as i64;
         // A civilian is frightened by any ship's fire that comes close to its hull, and when that ship had it
         // selected the fire was meant: its turrets may answer (the job hands the pair to the turrets' memory).

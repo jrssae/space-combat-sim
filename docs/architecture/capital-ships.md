@@ -20,4 +20,5 @@ lands; the design (D12.4 to D12.11) is on its own page, D12.1 and D12.2 in [the 
 - [A carrier's wings](capital-ships/carrier-wings.md): §22.19 its orders, §22.20 leaving a fight with them, §22.21 their carrier's guns hold for them.
 - [Rocks](capital-ships/rocks.md): §22.22.
 - [A clear shot](capital-ships/clear-shot.md): §22.23.
+- [Stealth](capital-ships/stealth.md): §22.24, who has the lock on a Minbari ship, and its silent broadcast.
 - [Design](capital-ships/design.md): D12.4 to D12.11, the plan the sections above build.

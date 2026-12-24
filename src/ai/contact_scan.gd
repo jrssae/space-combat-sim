@@ -310,7 +310,7 @@ func broadcasts_for(own_body_id: int, own_position: Vector3, own_faction: String
 	var stamped: Array[Contact] = _stamped_for(own_faction)
 	var field: Object = _native()
 	if field != null:
-		return _pick(own_faction, stamped, field.broadcasts(own_body_id, own_position, near_m))
+		return _pick(own_faction, stamped, Stealth.heard(field.broadcasts(own_body_id, own_position, near_m), _body_ids, own_body_id))
 	return _no_contacts
 
 

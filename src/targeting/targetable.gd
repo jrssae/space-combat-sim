@@ -200,6 +200,20 @@ func faction_seen_by(observer: StringName) -> StringName:
 	return Transponder.seen_faction(faction, transponder, observer)
 
 
+## Gives this ship stealth of `level` (`Stealth`), or takes it away.
+func set_stealth(level: Stealth.Level) -> void:
+	var body: Node = get_parent()
+	if body != null:
+		Stealth.set_level(body.get_instance_id(), level)
+
+
+## How far ship `observer_id` (its body) hears this one, m: its broadcast range, but a hostile stealthy ship is silent until locked.
+func broadcast_to(observer_id: int) -> float:
+	if not Stealth.any() or get_parent() == null:
+		return broadcast_range_m
+	return Stealth.reach_to(observer_id, get_parent().get_instance_id(), broadcast_range_m)
+
+
 ## The `Targetable` among `body`'s children, or null.
 static func of(body: Node) -> Targetable:
 	if body == null:

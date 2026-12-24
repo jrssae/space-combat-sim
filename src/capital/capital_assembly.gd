@@ -91,6 +91,7 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 	ship.targetable.broadcast_range_m = CapitalData.broadcast_range_m(ship.capital_class)
 	ship.add_child(ship.targetable)
 	ship.targetable.disguise_as(Factions.table().transponder(ship.faction))  # capitals broadcast it too
+	ship.targetable.set_stealth(Stealth.level_for(ship.type_id))
 	ship.damageable = Damageable.new()
 	ship.damageable.name = "Damageable"
 	ship.damageable.ram_safe_dv_mps = ship.spec.ram_safe_dv_mps

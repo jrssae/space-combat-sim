@@ -85,6 +85,18 @@
   "hold_s": 8.0,
   "factions": ["shadows"]
  },
+ "stealth": {
+  "_doc": "D12.11 (Q298): the Minbari hulls no one hostile can lock from far away (Stealth, native/src/stealth.rs). hulls: 1 a big ship, whose lock one friend close enough gives its whole side; 2 a small one, each ship for itself. ranges_m: by level, how near a warship and a fighter must come to lock it. hold_s: how long a side keeps a shared lock once no one of it has it. missile_home_m: a missile in flight without a lock homes again this close. close_share: a computer-flown capital closes to this share of its lock distance.",
+  "ranges_m": {"1": [6000.0, 3000.0], "2": [3000.0, 1200.0]},
+  "hold_s": 5.0,
+  "missile_home_m": 1000.0,
+  "close_share": 0.9,
+  "hulls": {
+   "minbari_sharlin": 1,
+   "minbari_nial": 2,
+   "minbari_flyer": 2
+  }
+ },
  "jump_facing": {
   "_doc": "M9.6-T14 (Q14): which way a hull faces as it crosses a jumpgate's plane, its jump-facing axis held within 5 degrees of the gate's axis. Every hull goes through nose first (forward) but those listed under reverse, which go through tail first (the Vorlons).",
   "reverse": ["vorlon_destroyer", "vorlon_heavy_cruiser", "vorlon_fighter"]

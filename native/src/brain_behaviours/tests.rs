@@ -12,6 +12,7 @@ use crate::surface;
 mod carrier_wing;
 mod civilians;
 mod flight;
+mod hearing;
 mod shelter_runs;
 mod station;
 mod wing;

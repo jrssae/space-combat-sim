@@ -154,6 +154,7 @@ func acquire(display_name: String, at: UniversePos, basis: Basis = Basis.IDENTIT
 				Factions.table(), combatant.faction, section))
 	_tint_engines(combatant)
 	combatant.targetable.disguise_as(Factions.table().transponder(combatant.faction))  # a used ship's reveal does not carry over
+	combatant.targetable.set_stealth(Stealth.level_for(ship.spec.asset_id))  # nor what the console gave it
 	_set_brain(combatant, brain)
 	_in_use.append(combatant)
 	acquired.emit(combatant)
