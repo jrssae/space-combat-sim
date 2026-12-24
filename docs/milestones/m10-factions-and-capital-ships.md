@@ -199,7 +199,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | not started |
 | [T112](m10/T112.md) | E | Fleeing civilians stop short of a station | T100 | Opus | in progress |
 | [T113](m10/T113.md) | - | Shorter test times (moved from M9-T32) | M9's merge into `m10` | Opus | done |
-| [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | in progress |
+| [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | not started |
 | [T115](m10/T115.md) | E | Traffic control | M9.6-T14, T101 | Opus | in progress |
 | [T116](m10/T116.md) | E | Traffic control at the gates | T115 | Opus | done |
 | [T117](m10/T117.md) | E | Traffic control at the bays | T115 | Opus | in progress |
@@ -218,7 +218,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | not started |
 | [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | done |
 | [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | done |
-| [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | not started |
+| [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | in progress |
 | [T134](m10/T134.md) | A | A nearer far level for the Omega: far meshes become a list of levels | T131, T125 | Opus | not started |
 | [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4 far meshes, the crew shuttle's missing LODs, the far grid scaled to the hull | T131 | Sonnet | done |
 | [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen (camera FOV and output height), not fixed distance | T132, T125 | Opus | not started |
