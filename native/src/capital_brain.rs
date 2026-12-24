@@ -195,7 +195,12 @@ impl Tuning {
     /// lock. Its approach, its fight and its move for a clear shot all ask here, so a rule that brings a ship nearer belongs here
     /// and nowhere else.
     pub fn stand_range_m(&self, spec: &CapitalSpec, rows: &Rows, r: usize, j: usize) -> f64 {
-        minf(self.engage_share * spec.main_range_m(), stealth::stand_off_m(rows, r, j))
+        minf(self.gun_stand_m(spec), stealth::stand_off_m(rows, r, j))
+    }
+
+    /// How far off a target that needs no lock of its own it wants to fight, m.
+    pub fn gun_stand_m(&self, spec: &CapitalSpec) -> f64 {
+        self.engage_share * spec.main_range_m()
     }
 }
 

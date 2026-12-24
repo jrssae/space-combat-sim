@@ -123,3 +123,27 @@ func test_the_console_brings_a_fleet_in_and_sends_it_away() -> void:
 	assert_eq(spawner.groups[0].faction, Factions.RAIDERS)
 	assert_true(_run("fleet leave raider_band").ok)
 	assert_false(_run("fleet leave ea_line").ok)
+
+
+func test_a_held_fleet_under_way_stops_before_its_fighting_range() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	var fleet: Dictionary = {"capitals": [{"type": "ea_hyperion", "offset": [0, 0, 0], "fighters": 0}]}
+	_add(fleet, FleetData.PLACED, AT + Vector3(0.0, 0.0, -7000.0), &"raiders", &"hold")
+	var group: FleetGroup = _add(fleet, FleetData.PLACED, AT, &"", &"hold", true)
+	await _fly(0.5)
+	assert_gt(-_way_of(group, group.capitals[0]).z, FleetClosing.end_mps() + 5.0)
+	await _fly(TIME_LIMIT_S * 2.0, func() -> bool: return group.closing == null)
+	assert_null(group.closing)
+	await _fly(50.0)
+	assert_almost_eq(_way_of(group, group.capitals[0]), Vector3.ZERO, Vector3.ONE * 2.0, "it stands still")
+	assert_almost_eq(float(CapitalBrains.of(main.world).brain_state(group.capitals[0])["stand_m"]), 2800.0, 1.0, "0.7 of its main guns' 4 km")
+	assert_gt(group.capitals[0].global_position.distance_to(spawner.groups[0].capitals[0].global_position), 1500.0)
+
+
+func test_a_fleet_under_way_with_nobody_to_meet_flies_on() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	var group: FleetGroup = _add({"capitals": [{"type": "ea_hyperion", "offset": [0, 0, 0], "fighters": 0}]}, FleetData.PLACED, AT, &"",
+			&"free", true)
+	await _fly(20.0)
+	assert_null(group.closing, "its brain has the helm")
+	assert_almost_eq(-_way_of(group, group.capitals[0]).z, FleetClosing.COAST_MPS, 5.0)

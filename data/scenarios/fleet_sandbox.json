@@ -3,5 +3,5 @@
  "player": {"position": [0, 0, 0], "forward": [0, 0, -1], "faction": "earth_alliance", "home": "none"},
  "relations": [{"a": "earth_alliance", "b": "renegades", "relation": "hostile", "open": true}],
  "fleets": [
-   {"fleet": "ea_line", "faction": "earth_alliance", "at": [0, 0, 0], "forward": [0, 0, -1], "arrive": "placed", "at_s": 0},
-   {"fleet": "ea_renegades", "faction": "renegades", "at": [0, 0, -8000], "forward": [0, 0, 1], "arrive": "placed", "at_s": 0}]}
+   {"fleet": "ea_line", "faction": "earth_alliance", "at": [0, 0, 0], "forward": [0, 0, -1], "arrive": "placed", "at_s": 0, "closing": true},
+   {"fleet": "ea_renegades", "faction": "renegades", "at": [0, 0, -8000], "forward": [0, 0, 1], "arrive": "placed", "at_s": 0, "closing": true}]}

@@ -57,14 +57,41 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 
 
 # A fleet from data, for `faction` ("" its own), gathering at `at` (World-local) and facing -z.
-func _add(data: Dictionary, arrive: StringName, at: Vector3, faction: StringName = &"", helm: StringName = &"free") -> FleetGroup:
+func _add(data: Dictionary, arrive: StringName, at: Vector3, faction: StringName = &"", helm: StringName = &"free",
+		closing: bool = false) -> FleetGroup:
 	var full: Dictionary = {"id": "t", "name": "Test fleet", "text": "A line.", "faction": "earth_alliance", "capitals": [], "wings": []}
 	full.merge(data, true)
 	var fleet: Variant = FleetData.from_data(full)
 	assert_true(fleet is Dictionary, str(fleet))
 	return spawner.add({"fleet": fleet, "faction": faction if not faction.is_empty() else StringName(full["faction"]),
-			"arrive": arrive, "at": main.world.to_universe(at), "forward": Vector3.FORWARD, "helm": helm})
+			"arrive": arrive, "at": main.world.to_universe(at), "forward": Vector3.FORWARD, "helm": helm, "closing": closing})
 
 
 func _is_here(group: FleetGroup) -> bool:
 	return group.state == FleetGroup.State.HERE
+
+
+# How far the fleet's warships are off their places, the first one's taken as right, m.
+func _off_places(group: FleetGroup) -> float:
+	var worst: float = 0.0
+	var lead: Vector3 = TierDirector.flying_position(group.capitals[0])
+	for i: int in group.capitals.size():
+		if FleetGroup.is_in_play(group.capitals[i]):
+			var place: Vector3 = lead + group.basis * (group.places[i] - group.places[0])
+			worst = maxf(worst, TierDirector.flying_position(group.capitals[i]).distance_to(place))
+	return worst
+
+
+# A warship's velocity in its fleet's frame, against the World's rest.
+func _way_of(group: FleetGroup, ship: CapitalShip) -> Vector3:
+	return group.basis.inverse() * (TierDirector.flying_velocity(ship) - main.world.rest_velocity())
+
+
+# Every warship that rammed something from now on.
+func _count_rams() -> Array[String]:
+	var out: Array[String] = []
+	(main.find_child("RamResolver", true, false) as RamResolver).ram_resolved.connect(func(info: HitInfo) -> void:
+		var by: Node = instance_from_id(info.shooter_id) as Node
+		if by is CapitalShip:
+			out.append(String(by.name)))
+	return out

@@ -13,6 +13,8 @@ extends Node
 ## - `gate`: through the scene's jumpgate and its traffic control, one warship at a time; a hull the gate does not take opens a
 ##   point of its own, or is placed. With no gate in the scene it comes by jump point.
 ## Until a ship is whole and out of its funnel it launches nobody, and its helm is held until it is at its place.
+## A fleet that is `closing` is under way from the start, or keeps its speed out of the funnel, and its helms are held until it is
+## near its fighting range (`FleetClosing`); one that comes through the gate gathers at rest.
 ##
 ## Leaving (`leave`): each warship by the way its brain would withdraw (`CapitalBrains.withdraw`), its fighters with it; the loose
 ## wings through the point one of the fleet's ships holds open.
@@ -56,7 +58,7 @@ func _exit_tree() -> void:
 
 
 ## Builds the fleet of `entry` and brings it in as it says, at `entry.at_s` seconds from now. `entry` is a scenario's `fleets` line as
-## read: `{fleet, faction, at, forward, arrive, at_s, helm}` with `at` a `UniversePos`.
+## read: `{fleet, faction, at, forward, arrive, at_s, helm, closing}` with `at` a `UniversePos`.
 func add(entry: Dictionary) -> FleetGroup:
 	var group := FleetGroup.new()
 	group.fleet = entry["fleet"]
@@ -77,8 +79,12 @@ func add(entry: Dictionary) -> FleetGroup:
 	var here: bool = group.arrive == FleetData.PLACED and float(entry.get("at_s", 0.0)) <= 0.0
 	for i: int in group.capitals.size():
 		_world().spawn(group.capitals[i], group.at.plus_local(group.basis * group.places[i]), group.basis)
-		if not here:
-			_stow(group.capitals[i])
+	if bool(entry.get("closing", false)) and group.arrive != FleetData.GATE:
+		group.closing = FleetClosing.new()
+		group.closing.take(group.capitals, CapitalBrains.of(_world()))  # while they are in play: a stowed ship has no brain
+	if not here:
+		for ship: CapitalShip in group.capitals:
+			_stow(ship)
 	_craft.reserve(group)
 	if group.arrive == FleetData.JUMP:
 		_pool()
@@ -102,6 +108,14 @@ func arrive_now(group: FleetGroup) -> void:
 			for i: int in group.capitals.size():
 				_enter(group.capitals[i], _slot(group, i), _rest())
 			_place(group)
+			_set_off(group)
+
+
+## Sets every placed fleet that is to be under way going, now that all of them stand in the scene.
+func set_off() -> void:
+	for group: FleetGroup in groups:
+		if group.state == FleetGroup.State.HERE:
+			_set_off(group)
 
 
 ## Sends `group` away. "" or why not.
@@ -112,6 +126,7 @@ func leave(group: FleetGroup) -> String:
 	if CapitalBrains.of(_world()) == null or sim == null:
 		return "no capital brains to fly them out"
 	group.leaving = true
+	group.closing = null
 	group.sent.clear()
 	for ship: CapitalShip in group.live_capitals():
 		FleetWings.stay_real(ship)
@@ -143,6 +158,11 @@ func _physics_process(delta: float) -> void:
 				_step_arrival(group)
 			FleetGroup.State.SPREADING:
 				_step_spread(group)
+			FleetGroup.State.HERE:
+				if group.closing != null and group.closing.speed_mps == 0.0:
+					_set_off(group)  # one brought in during play
+				elif look and group.closing != null:
+					_step_closing(group)
 		if look and group.leaving:
 			_craft.send_out(group)
 
@@ -257,10 +277,66 @@ func _hand_over(group: FleetGroup, ship: CapitalShip) -> void:
 	ship.tier_exempt = false
 	if not FleetGroup.is_in_play(ship):
 		return
-	if group.held:
+	if group.closing != null:
+		var ahead: Vector3 = group.basis * Vector3.FORWARD
+		ship.set_course(ahead, _rest() + group.closing.velocity_of(ship, ahead, group.closing.speed_mps))
+	elif group.held:
 		ship.set_course(group.basis * Vector3.FORWARD, _rest())
 	else:
 		ship.release_helm()
+
+
+# --- under way toward the enemy ----------------------------------------------------------------------------------------------
+
+
+# A placed fleet, its wings with it, is at its speed at once.
+func _set_off(group: FleetGroup) -> void:
+	if group.closing == null or group.closing.speed_mps > 0.0:
+		return
+	group.closing.choose(group, groups, _world())
+	var velocity: Vector3 = _rest() + group.basis * Vector3.FORWARD * group.closing.speed_mps
+	for ship: CapitalShip in group.live_capitals():
+		_give_velocity(ship, velocity)
+		ship.set_course(group.basis * Vector3.FORWARD, velocity)
+	for c: Combatant in group.live_craft():
+		_give_velocity(c.ship, velocity)
+
+
+# A body in the tier flies on its row, not by its own velocity: out of it first.
+static func _give_velocity(body: RigidBody3D, velocity: Vector3) -> void:
+	if body.has_meta(TierDirector.TIER_META) and TierDirector.current() != null:
+		TierDirector.current().promote_body(body.get_instance_id())
+	body.linear_velocity = velocity
+
+
+# Near its fighting range its brains take the helm; ships told to hold stand still there, or steam on with no enemy before them.
+func _step_closing(group: FleetGroup) -> void:
+	if not group.closing.step(group, groups, _world()):
+		return
+	var steams_on: bool = group.held and not group.closing.met
+	group.closing = null
+	if steams_on:
+		return
+	for ship: CapitalShip in group.live_capitals():
+		_hand_over(group, ship)
+
+
+# What the ships of a closing `group` come out of the funnel with, in `order`: its speed at once, and their ways out from their
+# `lanes` to their places, against the first's.
+func _run_out(group: FleetGroup, order: PackedInt32Array, lanes: PackedVector2Array) -> PackedVector3Array:
+	var lead: Vector3 = group.places[order[0]]
+	var ways: Dictionary[CapitalShip, Vector3] = {}
+	for k: int in order.size():
+		ways[group.capitals[order[k]]] = group.basis * (group.places[order[k]] - lead - Vector3(lanes[k].x, lanes[k].y, 0.0))
+	group.closing.open_out(ways)
+	group.closing.choose(group, groups, _world())
+	var out := PackedVector3Array()
+	for k: int in order.size():
+		var ship: CapitalShip = group.capitals[order[k]]
+		out.append(_rest() + group.closing.velocity_of(ship, group.basis * Vector3.FORWARD, group.closing.speed_mps))
+		ship.linear_velocity = out[k]
+		ship.set_course(Vector3.ZERO, out[k])
+	return out
 
 
 # --- by jump point ---------------------------------------------------------------------------------------------------------
@@ -285,6 +361,9 @@ func _bring_out(group: FleetGroup, order: PackedInt32Array, with_wings: bool) ->
 		var way: Vector3 = group.places[order[k]] - ((plan["mouth"] as Vector3) + lane)
 		velocities.append(_rest() + basis * way / out_s)
 		_enter(group.capitals[order[k]], Transform3D(basis, mouth + basis * lane), velocities[k])
+	if group.closing != null:
+		velocities = _run_out(group, order, lanes)
+		out_s = 0.0
 	var point: JumpVortex = _pool().open_with(Transform3D(basis, mouth), plan["fit"], JumpVortex.Direction.ARRIVAL, JumpPointPool.BY_RULE, lead)
 	if point == null:
 		push_warning("FleetSpawner: %s could not open its jump point; the fleet stands where it would have come out" % lead.name)

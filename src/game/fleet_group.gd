@@ -38,6 +38,8 @@ var there_s: Dictionary[CapitalShip, float] = {}
 ## What each ship still in a funnel flies once it is out: ship -> [heading, velocity against the World's rest].
 var courses: Dictionary[CapitalShip, PackedVector3Array] = {}
 var leaving: bool = false
+## Its way toward the enemy, while it is under way there; null for a fleet at rest or one whose brains have the helm.
+var closing: FleetClosing = null
 ## Its craft already sent into a way out.
 var sent: Dictionary[Combatant, bool] = {}
 

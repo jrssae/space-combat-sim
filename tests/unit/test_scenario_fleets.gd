@@ -17,19 +17,20 @@ func _refused(extra: Dictionary, fragment: String) -> void:
 
 func test_a_fleet_line_reads_as_written() -> void:
 	var result: Dictionary = _load({"fleets": [{"fleet": "ea_picket", "faction": "renegades", "at": [1000, 2, -3], "forward": [0, 0, 1],
-			"arrive": "jump", "at_s": 12, "helm": "hold"}]})
+			"arrive": "jump", "at_s": 12, "helm": "hold", "closing": true}]})
 	assert_true(result["ok"], result["error"])
 	var line: Dictionary = result["fleets"][0]
 	assert_eq(line["fleet"]["id"], &"ea_picket")
 	assert_eq(line["faction"], &"renegades")
 	assert_eq((line["at"] as UniversePos).x, 1000.0)
 	assert_eq(line["forward"], Vector3.BACK)
-	assert_eq([line["arrive"], line["at_s"], line["helm"]], [FleetData.JUMP, 12.0, &"hold"])
+	assert_eq([line["arrive"], line["at_s"], line["helm"], line["closing"]], [FleetData.JUMP, 12.0, &"hold", true])
 
 
 func test_a_bare_fleet_line_is_there_at_once_under_its_own_flag() -> void:
 	var line: Dictionary = _load({"fleets": [{"fleet": "minbari_guard", "at": [0, 0, -9000]}]})["fleets"][0]
 	assert_eq([line["faction"], line["arrive"], line["at_s"], line["helm"]], [&"minbari", FleetData.PLACED, 0.0, &"free"])
+	assert_false(line["closing"], "at rest unless the line says so")
 
 
 func test_a_scenario_without_fleets_has_none() -> void:
@@ -43,6 +44,7 @@ func test_wrong_fleet_lines_are_refused() -> void:
 	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "arrive": "swim"}]}, "fleets[0].arrive")
 	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "faction": "nobody"}]}, "fleets[0].faction")
 	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "at_s": -1}]}, "fleets[0].at_s")
+	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "closing": 1}]}, "fleets[0].closing")
 	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "colour": 1}]}, "colour")
 
 

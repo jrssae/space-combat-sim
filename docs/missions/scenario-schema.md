@@ -245,6 +245,7 @@ Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
 | `arrive` | str | `placed` | how it comes in |
 | `at_s` | num | 0 | when, s after the start |
 | `helm` | str | `free` | its warships' helm |
+| `closing` | bool | false | under way toward the enemy at once, or straight out of its jump point; false: at rest, or it stops at its place ([fleets.md](fleets.md) "Under way"); a fleet that takes the gate ignores it |
 
 ### `asteroid_belts`
 

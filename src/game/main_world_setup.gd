@@ -308,6 +308,7 @@ func setup_perf() -> PerfProbe:
 	services.fleets = FleetSpawner.attach(services)  # its `fleet` console is in every flight scene
 	for entry: Dictionary in _cast.fleets:
 		services.fleets.add(entry)
+	services.fleets.set_off()
 	var perf_probe := PerfProbe.new()
 	perf_probe.name = "PerfProbe"
 	perf_probe.process_mode = Node.PROCESS_MODE_PAUSABLE

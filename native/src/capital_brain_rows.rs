@@ -623,7 +623,8 @@ impl ScsSimCore {
     /// `body`'s brain as the console and tests read it: `[state, target body, aim (or null), attitude, thinks, mode, exit,
     /// withdraw asked, order body, hostile fighters and warships within its launch reach, launching, the player's ordered
     /// target, its part, jump out and attack (M10-T77), its move for a clear shot (m left, 0 none; whether its bow turns onto it),
-    /// whether its damage sent it out for good (`Memory::leaving`), whether it drifts]`; empty without one.
+    /// whether its damage sent it out for good (`Memory::leaving`), whether it drifts, how far off a target in plain sight it fights from, m]`;
+    /// empty without one.
     #[func]
     fn capital_brain_state(&self, body: i64) -> VarArray {
         let mut out = VarArray::new();
@@ -650,6 +651,7 @@ impl ScsSimCore {
             out.push(&(m.clear.left_m > 0.0 && m.clear.turned).to_variant());
             out.push(&m.leaving.to_variant());
             out.push(&row.drift.to_variant());
+            out.push(&self.capitals.tuning.gun_stand_m(&row.entry.spec).to_variant());
         }
         out
     }

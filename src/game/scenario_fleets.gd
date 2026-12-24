@@ -3,7 +3,7 @@ extends RefCounted
 ## Reads a scenario's `fleets`: which fleet files come into the scene, for whom, where, how and when. Pure; `FleetSpawner` brings
 ## them in.
 
-const KEYS: Array[StringName] = [&"fleet", &"faction", &"at", &"forward", &"arrive", &"at_s", &"helm"]
+const KEYS: Array[StringName] = [&"fleet", &"faction", &"at", &"forward", &"arrive", &"at_s", &"helm", &"closing"]
 
 
 ## `fleets[]`, each as `FleetSpawner.add` takes it, or an error string.
@@ -40,6 +40,10 @@ static func read(raw: Variant, system: StringName, source: String) -> Variant:
 		var helm: Variant = entry.get("helm", String(ScenarioWings.HELM_FREE))
 		if not helm is String or not ScenarioWings.CAPITAL_HELMS.has(StringName(helm as String)):
 			return "%s.helm must be one of %s, got %s" % [where, ", ".join(PackedStringArray(ScenarioWings.CAPITAL_HELMS)), JSON.stringify(helm)]
+		var closing: Variant = entry.get("closing", false)
+		if not closing is bool:
+			return "%s.closing must be true or false" % where
 		out.append({"fleet": fleet, "faction": StringName(faction as String), "at": at as UniversePos, "forward": forward as Vector3,
-				"arrive": StringName(arrive as String), "at_s": float(at_s), "helm": StringName(helm as String)})
+				"arrive": StringName(arrive as String), "at_s": float(at_s), "helm": StringName(helm as String),
+				"closing": closing as bool})
 	return out

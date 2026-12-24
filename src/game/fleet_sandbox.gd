@@ -47,17 +47,18 @@ static func enemy_faction(own: StringName, enemy: StringName) -> StringName:
 	return enemy if enemy != own else RIVALS.get(own, Factions.RAIDERS)
 
 
-## The scenario `fleets` lines of `choice`, as the file would write them: the player's side at the origin facing -z, the enemy ahead.
+## The scenario `fleets` lines of `choice`, as the file would write them: the player's side at the origin facing -z, the enemy ahead,
+## both under way toward each other.
 static func lines(choice: Dictionary) -> Array[Dictionary]:
 	var own: Dictionary = FleetData.load_fleet(StringName(choice["own"]))
 	var enemy: Dictionary = FleetData.load_fleet(StringName(choice["enemy"]))
 	var jump: bool = StringName(choice["arrive"]) == FleetData.JUMP
 	return [
 		{"fleet": String(choice["own"]), "faction": String(own["faction"]), "at": [0.0, 0.0, 0.0], "forward": [0.0, 0.0, -1.0],
-				"arrive": String(choice["arrive"]), "at_s": OWN_JUMP_S if jump else 0.0},
+				"arrive": String(choice["arrive"]), "at_s": OWN_JUMP_S if jump else 0.0, "closing": true},
 		{"fleet": String(choice["enemy"]), "faction": String(enemy_faction(own["faction"], enemy["faction"])),
 				"at": [0.0, 0.0, -float(choice["range_m"])], "forward": [0.0, 0.0, 1.0],
-				"arrive": String(choice["arrive"]), "at_s": ENEMY_JUMP_S if jump else 0.0},
+				"arrive": String(choice["arrive"]), "at_s": ENEMY_JUMP_S if jump else 0.0, "closing": true},
 	]
 
 
