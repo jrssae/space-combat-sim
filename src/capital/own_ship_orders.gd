@@ -89,8 +89,11 @@ func hud_rows() -> Array[Dictionary]:
 		return []
 	var now_s: float = SimClock.now()
 	if ship.get_instance_id() != _status_of or absf(now_s - _status_at_s) >= STATUS_EVERY_S:
-		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not target().is_empty(), MineLayers.standing(ship),
-				WingPage.states(ship), jump.state())
+		var hostile: Dictionary = target()
+		var marker: Targetable = hostile.get("marker")
+		var locked: bool = marker == null or TargetMenuFacts.is_locked(ship.get_instance_id(), marker.get_instance_id())
+		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not hostile.is_empty(), MineLayers.standing(ship),
+				WingPage.states(ship), jump.state(), locked)
 		_status_of = ship.get_instance_id()
 		_status_at_s = now_s
 		status_reads += 1

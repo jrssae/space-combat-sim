@@ -57,6 +57,7 @@ static func left_screen(size: Vector2) -> HudSurface:
 	surface.speed_text_width = (width - 16.0) * s
 	surface.speed_max_lines = 2  # REF and ALT: a third would run into the hull bar
 	surface.running_lights_pos = Vector2(46.0, 18.0) * s  # the top row, beside YOU: the speed block below runs wide
+	surface.own_stealth_pos = Vector2(150.0, 18.0) * s  # the same row, after the lights: the altitude runs beside the hull bar's caption
 	surface.fuel_rect = Rect2(Vector2(8.0, 122.0) * s, Vector2(60.0, 5.0) * s)  # under the silhouette, left of the speed
 	surface.hull_rect = Rect2(Vector2(8.0, 219.0) * s, Vector2(width - 16.0, 26.0) * s)
 	surface.bar_caption_size = 17.0

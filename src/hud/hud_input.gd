@@ -47,6 +47,10 @@ var faction: StringName = Factions.EARTH_ALLIANCE
 
 ## Gauges, 0..1 (fuel is 1 and `fuel_unlimited` true while the tank is never drawn down).
 var hull_fraction: float = 1.0
+## The share of the hull that will heal by itself, on top of `hull_fraction` (0: nothing).
+var hull_healable: float = 0.0
+## Whether the player's own stealth, if the ship has any, still hides it.
+var own_spotted: Stealth.Spotted = Stealth.Spotted.NO_STEALTH
 ## Damage by main component of the player's ship (the silhouette over the hull gauge), 0..1 per zone of `damage_layout`.
 var damage_layout: DamageZones.Layout = DamageZones.Layout.NONE
 var damage_zones: PackedFloat32Array = PackedFloat32Array()
@@ -67,6 +71,10 @@ var fire_mode: String = "alternating"
 var target: TargetReadout = null
 ## The selected target has not been identified (M5-T25): it shows as UNKNOWN in grey, with no name, hull or faction colour.
 var target_unknown: bool = false
+## Who gives the lock on a stealthy target when that is not only the player (`HudLockNote.giver_text`), and the share of the target's
+## hull that will heal by itself.
+var target_lock_note: String = ""
+var target_healable: float = 0.0
 ## Every targetable in sensor range as of this tick, and which one is selected (0 = none).
 var contacts: Array[TargetInfo] = []
 ## The radar's contacts as packed arrays (M4-T36): `Main` gathers them each frame without building a `TargetInfo` each; when null

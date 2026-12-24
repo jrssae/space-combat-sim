@@ -140,6 +140,30 @@ func test_the_cockpits_screens_draw_nothing_over_anything() -> void:
 						"the %s screen at %s%s" % [id, view, ", with a target" if with_target else ""])
 
 
+# The longest a stealthy ship adds: the pilot's own state beside `HULL`, and who gives the lock on the target, or that there is none.
+func test_what_the_hud_says_of_a_lock_draws_over_nothing() -> void:
+	for view: Vector2 in VIEWS:
+		for cockpit: bool in [false, true]:
+			for note: String in ["", "LOCK: SOVEREIGN OF THE SEAS", HudLockNote.I_GIVE_IT]:
+				var input: HudInput = _hud_input(view, cockpit)
+				input.show_velocity_marker = false  # it follows the flight, over whatever is there
+				input.own_spotted = Stealth.Spotted.SPOTTED
+				input.target = _target()
+				input.selected_id = 7
+				input.target.lock = PackedInt64Array([1, 0 if note.is_empty() else 1, 0, 0])
+				input.target_lock_note = note
+				var frame: HudFrame = HudLayout.compute(input)
+				var drawn := PackedStringArray()
+				for surface: HudSurface in ([frame.screens[&"left"], frame.screens[&"right"]] if cockpit else [frame]) as Array[HudSurface]:
+					var boxes: Array[Dictionary] = await _painted(frame, surface)
+					for box: Dictionary in boxes:
+						drawn.append(box["text"])
+					assert_eq(_clashes(boxes, _gauges(surface), surface), PackedStringArray(), "%s at %s, cockpit %s" % [note, view, cockpit])
+				assert_has(drawn, "SPOTTED")
+				var wanted: String = note if not note.is_empty() else HudLockNote.NO_LOCK
+				assert_true(Array(drawn).any(func(text: String) -> bool: return text.ends_with(wanted)), "%s is drawn" % wanted)
+
+
 func test_the_cockpits_window_keeps_its_lines_apart() -> void:
 	for view: Vector2 in VIEWS:
 		var frame: HudFrame = HudLayout.compute(_hud_input(view, true))

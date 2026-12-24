@@ -56,8 +56,12 @@ var target_range_m: float = 0.0
 var target_closing_mps: float = 0.0
 ## False for a stealthy enemy this ship has no lock on: no lead, no closing speed, no part.
 var target_locked: bool = true
+## Who gives the lock on a stealthy target ("" when that is only the pilot, or it takes none).
+var target_lock_note: String = ""
 ## 0..1, or -1 without a hull (no bar).
 var target_hull: float = -1.0
+## The share of its hull that will heal, drawn pale past the bar's fill.
+var target_healable: float = 0.0
 ## A navigation target (a nav buoy, a gate, a station bay; M7-T27): drawn as a diamond in the navigation colour, not brackets.
 var target_nav: bool = false
 ## The approach cue on a navigation target with an interaction (M8-T18): its readout (`+450 m/s  BRAKE`), the bar's fill (the
@@ -86,7 +90,11 @@ var lead_tof_s: float = 0.0
 ## Bottom-edge gauges.
 var hull_fraction: float = 1.0
 var hull_color: Color = Factions.HUD_LINE_COLOR
+var hull_healable: float = 0.0
 var god: bool = false
+## A stealthy ship's own state beside `HULL` (`HudLockNote.OWN`), "" without stealth, and its color.
+var own_stealth: String = ""
+var own_stealth_color: Color = Factions.HUD_LINE_COLOR
 var fuel_fraction: float = 1.0
 var fuel_unlimited: bool = true
 ## Damage by zone: the player's (over the hull gauge) and the selected target's (beside the radar), and their damage

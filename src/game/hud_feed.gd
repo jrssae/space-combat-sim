@@ -18,6 +18,7 @@ var render_status: RenderStatus = null
 var _services: GameServices
 var _cast: ScenarioCast
 var _overlay_in_s: float = 0.0
+var _lock_note := HudLockNote.new()
 
 
 func _init(services: GameServices, cast: ScenarioCast) -> void:
@@ -58,7 +59,7 @@ func snapshot() -> Dictionary:
 		if readout != null:
 			s["target_name"] = readout.display_name
 			s["target_range_m"] = readout.range_m
-			s["target_closing_mps"] = readout.closing_mps
+			s["target_closing_mps"] = readout.closing_mps if readout.is_locked() else NAN
 			var cam: Camera3D = camera_rig.active_camera()
 			s["target_behind"] = cam != null and cam.is_position_behind(readout.position)
 		else:
@@ -193,6 +194,8 @@ func build_hud_input() -> HudInput:
 	input.weapon_lifetime_s = cannon.weapon.aim_lifetime_s()
 	input.faction = combatant.faction
 	input.hull_fraction = combatant.damageable.hull.fraction()
+	input.hull_healable = healable_share(ship.flown_body())
+	input.own_spotted = Stealth.spotted(ship.flown_body().get_instance_id())
 	input.damage_layout = combatant.damageable.zones.layout
 	input.damage_zones = combatant.damageable.zone_severities()
 	input.god = DebugConsole.flags.invulnerable
@@ -206,7 +209,7 @@ func build_hud_input() -> HudInput:
 		_feed_flown_weapons(input, (ship as FlownCapital).weapons)
 	input.target = ship.targeting.selected_readout()
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
-	_feed_wires(input, ship)
+	_feed_target(input, ship)
 	# The radar's contacts straight from the targetables: the candidate list is built only when something cycles it.
 	input.radar_contacts = RadarContacts.gather(tree, ship.flown_body(), ship.targeting.system.sensor_range_m)
 	input.selected_id = ship.targeting.selected_id()
@@ -247,14 +250,29 @@ func build_hud_input() -> HudInput:
 	return input
 
 
-# The damage wireframes: the flown hull's, and the target's (an unidentified one's outline only, Q181).
-func _feed_wires(input: HudInput, ship: Ship) -> void:
+## The share of `body`'s whole hull that will heal by itself, 0..1.
+static func healable_share(body: Node) -> float:
+	var damageable: Damageable = Damageable.of(body)
+	if damageable == null or damageable.hull.max_hp <= 0.0:
+		return 0.0
+	var cap := body as CapitalShip
+	return (cap.damage.healable() if cap != null and cap.damage != null else damageable.hull.healable()) / damageable.hull.max_hp
+
+
+# The target's lock and what of its hull will heal, and the damage wireframes: the flown hull's, and the target's (an unidentified
+# one's outline only, Q181).
+func _feed_target(input: HudInput, ship: Ship) -> void:
+	var marker := instance_from_id(input.target.id) as Targetable if input.target != null \
+			and is_instance_id_valid(input.target.id) else null
+	var body: Node = marker.get_parent() if marker != null else null
+	if input.target != null:
+		input.target.lock = _lock_note.shown(input.target.id, input.target.lock, SimClock.now())
+		input.target_lock_note = HudLockNote.giver_text(input.target.lock, ship.flown_body().get_instance_id())
+		input.target_healable = healable_share(body) if not input.target_unknown else 0.0
 	var wires: HudWires = _services.hud.wires if _services.hud != null else null
 	if wires == null:
 		return
-	var marker := instance_from_id(input.target.id) as Targetable if input.target != null \
-			and is_instance_id_valid(input.target.id) else null
-	wires.follow(ship.flown_body(), marker.get_parent() if marker != null else null, input.target_unknown)
+	wires.follow(ship.flown_body(), body, input.target_unknown)
 	input.own_wire = wires.own_texture()
 	input.target_wire = wires.target_texture()
 	input.target_wire_alpha = wires.target_alpha()

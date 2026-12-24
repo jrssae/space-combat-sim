@@ -7,6 +7,7 @@ extends Node
 ## target menu. The HUD's feed calls `follow` every frame; a viewport draws a frame only when its hull or a colour changes.
 ## `HudPainter` draws the textures into the YOU and target rects on every canvas, the cockpit's screens too. An unknown
 ## target shows its outline only (`outline_parts_of`, Q181), no damage, fading in and out as the target menu's does (Q176).
+## The target's sections that heal pulse (`WireDamage.pulsed`).
 ##
 ## Console: provider `hud_wires`.
 
@@ -28,6 +29,7 @@ var _damage: Dictionary = {}
 # How long the target box has shown its unknown outline, seconds, and the body it is of (the fade's seed).
 var _outline_s: float = 0.0
 var _outline_seed: int = 0
+var _target_healing: int = 0
 
 
 func _ready() -> void:
@@ -39,6 +41,7 @@ func _ready() -> void:
 		&"cache": {"get": func() -> int: return WirePreview.cache_size(), "doc": "Meshes whose edges are kept for the session"},
 		&"target_outline": {"get": func() -> bool: return target != null and target.has_hull() and target.outline_only,
 				"doc": "The target box shows an unknown contact's outline only (no lines inside, no damage)"},
+		&"target_healing": {"get": func() -> int: return _target_healing, "doc": "Sections of the target that pulse now: they heal"},
 		&"target_alpha": {"get": target_alpha, "doc": "How opaque the target box's wireframe is drawn now (an unknown's outline fades)"},
 	}), self)
 
@@ -225,6 +228,12 @@ static func severities_of(body: Node) -> PackedFloat32Array:
 	return hull.zone_severities()
 
 
+## The zones of a body that heal now: a capital's sections, none of any other's.
+static func healing_of(body: Node) -> PackedInt32Array:
+	var cap := body as CapitalShip
+	return WireDamage.capital_healing(cap.damage, SimClock.now()) if cap != null and cap.damage != null else PackedInt32Array()
+
+
 func _make(wire_name: String) -> WirePreview:
 	var wire := WirePreview.new()
 	wire.name = wire_name
@@ -235,6 +244,8 @@ func _make(wire_name: String) -> WirePreview:
 
 
 func _follow(wire: WirePreview, body: Node, outline_only: bool = false) -> void:
+	if wire == target:
+		_target_healing = 0
 	if body != null and not is_instance_valid(body):
 		body = null
 	var key: String = "" if body == null else "%d|%s%s" % [body.get_instance_id(), hull_key_of(body), "|outline" if outline_only else ""]
@@ -259,7 +270,11 @@ func _follow(wire: WirePreview, body: Node, outline_only: bool = false) -> void:
 			wire.show_hull(hull_key_of(body), parts, damage)
 		wire.set_live(true)
 	if wire.has_hull() and body != null and not wire.outline_only:
-		wire.set_zone_colors(WireDamage.colors(severities_of(body)))
+		var colors: PackedColorArray = WireDamage.colors(severities_of(body))
+		var healing: PackedInt32Array = healing_of(body) if wire == target else PackedInt32Array()
+		if wire == target:
+			_target_healing = healing.size()
+		wire.set_zone_colors(colors if healing.is_empty() else WireDamage.pulsed(colors, healing, SimClock.now()))
 
 
 func _describe(wire: WirePreview) -> String:

@@ -268,8 +268,9 @@ func _sync_preview() -> void:
 	var own: Vector3 = services.ship.global_position
 	if source is TargetInfo:
 		var info: TargetInfo = source
-		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, services.ship.linear_velocity, services.combatant.faction,
-				TargetMenuFacts.facts(info.id, services.combatant.targetable))
+		var facts: Dictionary = TargetMenuFacts.facts(info.id, services.combatant.targetable)
+		facts["locked"] = TargetMenuFacts.is_locked(services.ship.flown_body().get_instance_id(), info.id)
+		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, services.ship.linear_velocity, services.combatant.faction, facts)
 		# An unknown contact shows its outline alone (Q181).
 		preview.show_model(model, TargetMenuFacts.hull_key(info.id, model.hull_id),
 				TargetMenuFacts.outline_parts(info.id) if model.fading else TargetMenuFacts.parts(info.id))

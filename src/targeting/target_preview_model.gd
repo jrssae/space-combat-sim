@@ -88,8 +88,8 @@ static func none(p_title: String = "", p_subtitle: String = "") -> TargetPreview
 
 ## A ship or a beacon from the menu's list, seen by a pilot of `own_faction` at `own_position` moving at `own_velocity`.
 ## `facts` is what the list does not carry: `asset_id` (the hull), `class` (what it is when it has no hull of its own: a station's
-## bay, M7-T27), `cargo_pods` and `cargo_mounts` (a hull with pod mounts), `attacking_you`. A contact too far to identify shows
-## none of them.
+## bay, M7-T27), `cargo_pods` and `cargo_mounts` (a hull with pod mounts), `attacking_you`, and `locked`, false for a stealthy enemy
+## the pilot has no lock on. A contact too far to identify shows only that last one.
 static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vector3, own_faction: StringName,
 		facts: Dictionary = {}) -> TargetPreviewModel:
 	var out := TargetPreviewModel.new()
@@ -117,7 +117,7 @@ static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vecto
 		if out.kind == Kind.SHIP and bool(facts.get("attacking_you", false)):
 			out.flag = FLAG_ATTACKING
 	var values: Dictionary = {"hull": info.hull_fraction, "range": readout.range_m, "closing": readout.closing_mps,
-			"cargo_pods": int(facts.get("cargo_pods", -1)), "cargo_mounts": int(facts.get("cargo_mounts", 0))}
+			"locked": bool(facts.get("locked", true)), "cargo_pods": int(facts.get("cargo_pods", -1)), "cargo_mounts": int(facts.get("cargo_mounts", 0))}
 	out._fill(values)
 	return out
 
@@ -190,7 +190,8 @@ static func _row(field: StringName, values: Dictionary) -> Dictionary:
 		&"range":
 			return {"field": field, "label": "RANGE", "value": TargetMenu.range_text(float(values.get("range", 0.0)))}
 		&"closing":
-			return {"field": field, "label": "CLOSING", "value": closing_text(float(values.get("closing", 0.0)))}
+			return {"field": field, "label": "CLOSING", "value": closing_text(float(values.get("closing", 0.0))) \
+					if bool(values.get("locked", true)) else HudLockNote.NO_LOCK}
 		&"cargo":
 			var mounts: int = int(values.get("cargo_mounts", 0))
 			if int(values.get("cargo_pods", -1)) < 0 or mounts <= 0:

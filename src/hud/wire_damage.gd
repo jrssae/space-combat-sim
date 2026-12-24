@@ -11,6 +11,10 @@ extends RefCounted
 const MARK_SHARE: float = 0.025
 ## The weapon kinds a capital's marks stand for, after its sections.
 const MOUNT_KINDS: Array[String] = [CapitalSubsystems.TURRETS, CapitalSubsystems.BEAMS, CapitalSubsystems.MISSILES]
+## A section that heals swings from its damage color to an unhurt one's and back in this time, s, in this many steps: the drawing is
+## made again at each.
+const PULSE_S: float = 1.5
+const PULSE_STEPS: int = 8
 
 ## Zones it colours (lines and marks).
 var zone_count: int = 1
@@ -87,6 +91,28 @@ static func capital_severities(damage: CapitalDamage) -> PackedFloat32Array:
 		for part: Dictionary in parts:
 			hurt += 1.0 - (float(part["fraction"]) if bool(part["standing"]) else 0.0)
 		out.append(hurt / float(parts.size()) if not parts.is_empty() else 0.0)
+	return out
+
+
+## The zones of `for_capital` that heal at sim time `now_s`: its sections whose wounds are closing.
+static func capital_healing(damage: CapitalDamage, now_s: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var zone: int = 0
+	for section_name: String in damage.sections:
+		var s: CapitalSection = damage.sections[section_name]
+		if s.healing_until > now_s and not s.lost():
+			out.append(zone)
+		zone += 1
+	return out
+
+
+## `zone_colors` with those of the `healing` zones as far on their swing as they are at `now_s`.
+static func pulsed(zone_colors: PackedColorArray, healing: PackedInt32Array, now_s: float) -> PackedColorArray:
+	var out: PackedColorArray = zone_colors.duplicate()
+	var step: int = floori(fposmod(now_s, PULSE_S) / PULSE_S * float(PULSE_STEPS))
+	var share: float = 0.5 - 0.5 * cos(TAU * float(step) / float(PULSE_STEPS))
+	for zone: int in healing:
+		out[zone] = out[zone].lerp(Factions.HUD_LINE_COLOR, share)
 	return out
 
 

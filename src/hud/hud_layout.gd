@@ -225,7 +225,9 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	f.target_range_m = t.range_m
 	f.target_closing_mps = t.closing_mps
 	f.target_locked = t.is_locked()
+	f.target_lock_note = input.target_lock_note if f.target_locked else ""
 	f.target_hull = t.hull_fraction
+	f.target_healable = clampf(input.target_healable, 0.0, 1.0)
 	f.target_relation = Factions.relation(input.faction, t.faction)
 	f.target_color = TargetCategories.color_for(f.target_relation, t.role)  # its category's: a civilian is not an ally (M7-T56)
 	if t.role == Targetable.Role.BEACON:
@@ -336,7 +338,10 @@ static func _waypoint(input: HudInput, f: HudFrame) -> void:
 static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.hull_fraction = clampf(input.hull_fraction, 0.0, 1.0)
 	f.hull_color = hull_color(f.hull_fraction)
+	f.hull_healable = clampf(input.hull_healable, 0.0, 1.0)
 	f.god = input.god
+	f.own_stealth = HudLockNote.OWN[input.own_spotted]
+	f.own_stealth_color = HudLockNote.own_color(input.own_spotted)
 	f.fuel_fraction = clampf(input.fuel_fraction, 0.0, 1.0)
 	f.fuel_unlimited = input.fuel_unlimited
 	f.own_layout = input.damage_layout

@@ -50,9 +50,17 @@ data/capitals/capitals.json      `stealth`: hulls, distances, hold time
   stays there; the others fight from their own range on its lock. Were all to go back out, they would lose the lock and return, over and over. Once the giver
   is gone the rest come at once. Without a lock it has no part of the target to aim at.
 
+**On the HUD** (`HudLockNote`, fed by `HudFeed`). A target without a lock has its box in dashes and `NO LOCK` where its closing speed was, on the label, the cockpit's
+panel, the target menu's preview and the overlay; a flown capital's `MY TARGET` row says it too, in amber, and `AUTO-TRACK` and its lamp go out. Its name or `UNKNOWN`,
+range, hull bar and wireframe stay. A lock that is not only the pilot's own names its giver beside the faction and on the panel: `LOCK: ALPHA 2`, or `YOU GIVE THE
+LOCK` when the side has it from the pilot. A small ship's lock is each pilot's own and names no one. A lock just lost stays on the HUD for 0.3 s, or a Nial on the edge of its
+distance would flicker; the guns lose it at once. The pilot's own stealthy ship reads `HIDDEN` or, in amber, `SPOTTED` after `HULL`; on the cockpit's screen that
+is in the top row, clear of the altitude.
+
 **Confirmed by the maintainer (Q309):** a lock names the ship; stations, freighters and big hulls lock at the warship's distance; a disabled Minbari ship loses its
 stealth.
 
 **Tests.** Rust `stealth::tests`, and a `stealth` module or test beside the guns, beams, turrets, grid, fighters' flight and capital brain; GUT `test_stealth_rows`,
 `test_stealth_ships` (who has the lock, what is heard), `test_stealth_fights` (an Omega closes and fires, near and far; a scout's lock; a pilot by eye),
-`test_stealth_threads` (1 and 6 threads and `delayed` alike).
+`test_stealth_threads` (1 and 6 threads and `delayed` alike); the HUD in `test_hud_lock` (every text and state) and `test_hud_stealth` (a live Nial and Sharlin from
+a Starfury and an Omega, the player's own Nial).

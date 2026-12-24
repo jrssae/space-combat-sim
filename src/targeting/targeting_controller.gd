@@ -196,7 +196,7 @@ func selected_capital() -> CapitalShip:
 	var cap := marker.get_parent() as CapitalShip if marker != null else null
 	if cap == null or cap.damage == null:
 		return null
-	return cap if Stealth.lock_state(_body.get_instance_id() if _has_body() else 0, marker.get_instance_id())[Stealth.Lock.LOCKED] != 0 else null
+	return cap if Stealth.lock_state(body_id(), marker.get_instance_id())[Stealth.Lock.LOCKED] != 0 else null
 
 
 ## The subsystem kinds of the selected capital, each aimed at its standing part nearest the player; empty when it is not one (or
@@ -447,6 +447,11 @@ func _emit_if_changed(before: int) -> void:
 		if _body != null:
 			SimCore.note_selection_changed(_body.get_instance_id(), system.selected_id())  # the core's column (M4-T35)
 		target_changed.emit(system.selected_id())
+
+
+## The body this ship targets from, 0 while it has none.
+func body_id() -> int:
+	return _body.get_instance_id() if _has_body() else 0
 
 
 func _has_body() -> bool:

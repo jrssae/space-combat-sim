@@ -41,6 +41,10 @@ data/capitals/capitals.json          `healing`: hulls and their rates, quiet tim
   - An ally fights while an enemy is within 20 km of it (`ally_and_foe`, the first in the rows' order).
   - A ship that left on orders stays away, and so does one that cannot open its own point. A carrier comes back without the fighters that left with it.
 - **Try it** on any hull: `recovery on`, `recovery heal 60`.
-- **Tests.** Rust `damage_store::tests::healing`, `fights::tests`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on the store and its
+- **On the HUD.** The hull bars of the pilot's ship and of the target (its box and the cockpit's panel) have a pale part past the fill: what will heal by itself
+(`HudFeed.healable_share`). The target's wireframe pulses in each section that heals now (`CapitalSection.healing_until`), between its damage color and an unhurt
+one's, over 1.5 s in eight steps (`WireDamage.pulsed`): each step draws the wireframe once, and only while something heals. An unknown contact shows neither.
+
+**Tests.** Rust `damage_store::tests::healing`, `fights::tests`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on the store and its
   copies, the data), `test_capital_recovery` (in the world: near and far, the limit, a retreat that holds, a fighter, the shock, the console),
   `test_capital_comeback` (turning round, coming back, orders), `test_healing_threads` (1 and 6 threads and `delayed` alike).
