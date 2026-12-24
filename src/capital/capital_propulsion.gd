@@ -9,12 +9,16 @@ extends RefCounted
 ##   way at the spec's `pod_retro_thrust` a nozzle. Below `RETRO_BRAKE_SHARE` of the mains they are only maneuvering thrust: the
 ##   hull turns about and burns to brake (the native helm, M10-T16), as one with none (0) does.
 ## - **Gravitic** (Minbari, Vorlon, Shadow, ISA): the same nozzles, but backward and sideways thrust are `gravitic_fraction` of the
-##   forward thrust, so it never needs to flip.
+##   forward thrust, so it never needs to flip. A gravitic hull with no `engines[]` at all (the Shadows') is its own drive
+##   (`HULL_DRIVE`): it pushes at its centre of mass as two main nozzles, no hit takes a part of it, and only the reactor's
+##   power weakens it.
 
 const REACTION: StringName = &"reaction"
 const GRAVITIC: StringName = &"gravitic"
 ## The least share of the main thrust a hull's retros need for its helm to brake on them with the bow held.
 const RETRO_BRAKE_SHARE: float = 0.2
+## The one drive of a gravitic hull that has no engines.
+const HULL_DRIVE: StringName = &"hull"
 
 ## Every engine's nozzles, as built.
 var full_layout: ThrusterLayout = null
@@ -26,11 +30,15 @@ var fitted_power: float = 1.0
 
 ## The engines as the flight step's nozzles, about the hardpoints' centre of mass: each engine a main, with a stand-in retro
 ## at its place. An engine on the centre line (x = 0), or every engine with `both_sides`, is listed on both sides, so its thrust
-## counts twice. Invalid (with its `error`) when there are no engines, or they are all on one side without `both_sides`.
-static func layout(hardpoints: Dictionary, both_sides: bool = false) -> ThrusterLayout:
+## counts twice. Invalid (with its `error`) when there are no engines, or they are all on one side without `both_sides`; with
+## `gravitic` (what the hull flies on) a hull without engines gets its `HULL_DRIVE` instead.
+static func layout(hardpoints: Dictionary, both_sides: bool = false, gravitic: bool = false) -> ThrusterLayout:
 	var pods: Array = []
-	var engines: Variant = hardpoints.get("engines")
-	for raw: Variant in (engines as Array) if engines is Array else []:
+	var engines: Array = [{"name": HULL_DRIVE, "position": hardpoints.get("center_of_mass", [0.0, 0.0, 0.0])}] \
+			if gravitic and is_engineless(hardpoints) else _engines(hardpoints)
+	# On the hull's own middle, whichever side of x = 0 that lies.
+	both_sides = both_sides or (gravitic and is_engineless(hardpoints))
+	for raw: Variant in engines:
 		if not (raw is Dictionary):
 			continue
 		var engine: Dictionary = raw
@@ -77,6 +85,16 @@ static func live_layout(hardpoints: Dictionary, live: PackedStringArray) -> Dict
 	return {"layout": out, "nozzle_scale": float(built_nozzles) / float(nozzles) if nozzles > 0 else 0.0}
 
 
+## Whether a hull's hardpoints name no engine.
+static func is_engineless(hardpoints: Dictionary) -> bool:
+	return _engines(hardpoints).is_empty()
+
+
+## Whether a hull flying `spec` is its own drive: gravitic, with no engine named.
+static func is_own_drive(hardpoints: Dictionary, spec: ShipSpec) -> bool:
+	return is_gravitic(spec) and is_engineless(hardpoints)
+
+
 ## Whether `spec` flies a gravitic drive.
 static func is_gravitic(spec: ShipSpec) -> bool:
 	return spec != null and spec.propulsion == GRAVITIC
@@ -113,7 +131,8 @@ static func main_count(layout: ThrusterLayout) -> int:
 
 ## The layout and flight spec for the engines `damage` leaves live: `{layout, flight_spec}`.
 func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStages, spec: ShipSpec) -> Dictionary:
-	var live: Dictionary = live_layout(hardpoints, damage.live_engines())
+	var live: Dictionary = {"layout": full_layout, "nozzle_scale": 1.0} if is_own_drive(hardpoints, spec) \
+			else live_layout(hardpoints, damage.live_engines())
 	var fitted: ThrusterLayout = live["layout"] if (live["layout"] as ThrusterLayout).valid else full_layout
 	var base: ShipSpec = flight_spec(spec, main_count(full_layout))
 	var power: float = _power_for_drive(damage, hulk_stages)
@@ -127,6 +146,11 @@ func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStage
 	scaled.rcs_force_max = base.rcs_force_max * side
 	scaled.rcs_torque_max = base.rcs_torque_max * power
 	return {"layout": fitted, "flight_spec": scaled}
+
+
+static func _engines(hardpoints: Dictionary) -> Array:
+	var engines: Variant = hardpoints.get("engines")
+	return engines if engines is Array else []
 
 
 # The power the drive flies with: the reactors' while it fights; while a disabled hull winds down, what it had before the loss

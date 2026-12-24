@@ -65,7 +65,7 @@
   "lights_fade_s": 3.0,
   "never_hulk": {
    "factions": ["vorlons", "shadows"],
-   "hulls": []
+   "hulls": ["shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000"]
   }
  },
  "healing": {
@@ -74,6 +74,8 @@
   "limit_share": 0.3,
   "hulls": {
    "shadow_battlecrab": 0.001,
+   "shadow_battlecrab_1500": 0.001,
+   "shadow_battlecrab_2000": 0.001,
    "shadow_scout": 0.001,
    "vorlon_destroyer": 0.001,
    "vorlon_heavy_cruiser": 0.001,
@@ -307,7 +309,7 @@
   }
  },
  "breakup": {
-  "_doc": "M10-T11 (D12.8): a capital's death is a staged break-up (BreakupPlan.for_sections, CapitalWrecks). The section that blew goes first (else the one the killing hit landed on, else one drawn from the seed); the others follow outward from it, nearest first, each step_s after the last, and the reactors last, reactor_after_s after the rest. Each section comes apart as its chunk on its own motion, kicked outward at kick_mps and tumbling at up to spin_deg_s, and blows as it goes: an explosive section (magazine, fuel, reactor) with its blasts.sections row, any other with that row's structure (a section that already blew, none). A chunk burns for fire_s (fire_radius_m fireballs every fire_every_s, drawn only, no damage). The fireball of a step is fireball_per_box times its section's box radius, at least fireball_share of its blast's radius. one_blast: the death is one blast, the reactor's row, and the rest come apart with none (the ancients, who explode rather than break up). classes: by blast class (blasts.classes and blasts.factions map a hull to one). Chunks stay as drifting wreckage with collision (no hit volumes); past chunks_max the oldest wreck's go. Placeholders until the maintainer sets them.",
+  "_doc": "M10-T11 (D12.8): a capital's death is a staged break-up (BreakupPlan.for_sections, CapitalWrecks). The section that blew goes first (else the one the killing hit landed on, else one drawn from the seed); the others follow outward from it, nearest first, each step_s after the last, and the reactors last, reactor_after_s after the rest. Each section comes apart as its chunk on its own motion, kicked outward at kick_mps and tumbling at up to spin_deg_s, and blows as it goes: an explosive section (magazine, fuel, reactor) with its blasts.sections row, any other with that row's structure (a section that already blew, none). A chunk burns for fire_s (fire_radius_m fireballs every fire_every_s, drawn only, no damage). The fireball of a step is fireball_per_box times its section's box radius, at least fireball_share of its blast's radius. one_blast: the death is one blast, the reactor's row, and the rest come apart with none (the ancients, who explode rather than break up). classes: by blast class (blasts.classes and blasts.factions map a hull to one). Chunks stay as drifting wreckage with collision (no hit volumes); past chunks_max the oldest wreck's go. no_pieces: hulls that are blown to nothing; each section is gone vanish_s after its blast, inside the fireball. Placeholders until the maintainer sets them.",
   "classes": {
    "cruiser": {"step_s": [0.4, 0.9], "reactor_after_s": 1.2, "kick_mps": [2.0, 6.0], "spin_deg_s": 3.0, "fire_s": [3.0, 6.0], "fire_every_s": [0.8, 1.8], "fire_radius_m": 12.0},
    "capital": {"step_s": [0.5, 1.1], "reactor_after_s": 1.6, "kick_mps": [1.5, 5.0], "spin_deg_s": 2.0, "fire_s": [4.0, 8.0], "fire_every_s": [0.8, 1.8], "fire_radius_m": 18.0},
@@ -316,7 +318,18 @@
   },
   "fireball_per_box": 0.6,
   "fireball_share": 0.12,
-  "chunks_max": 96
+  "chunks_max": 96,
+  "no_pieces": ["shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000"],
+  "vanish_s": 0.3
+ },
+ "handling": {
+  "_doc": "How the capitals handle (CapitalHandling), against the baseline hull: turning is a share of its turn rate, turn acceleration and side thrust alike; ahead_mps2 the push ahead as flown (all main nozzles together; an engine on the center line counts as two). A hull not listed flies its ShipSpec's numbers.",
+  "baseline": "raider_strike_carrier",
+  "hulls": {
+   "shadow_battlecrab": {"turning": 1.2, "ahead_mps2": 12.0},
+   "shadow_battlecrab_1500": {"turning": 1.1, "ahead_mps2": 11.0},
+   "shadow_battlecrab_2000": {"turning": 1.0, "ahead_mps2": 10.0}
+  }
  },
  "capital_brain": {
   "_doc": "M10-T16 (D12.10): the capital brain's numbers. think_hz thinks a second, staggered; engage_share of the main weapon's range is held; approach_mps and arrive_s pace closing and opening; sensor_m is how far it looks; an escort screens screen_min_m to screen_max_m off its charge; it withdraws under withdraw_hull of its hull or withdraw_reactor of its reactor (or with every main engine lost); outgunned_ratio of the target's dps over its own sends its heavy weapons at the mounts bearing on it; keep_bonus and attitude_margin hold a target and an attitude against near ties. launch_m (M10-T17): a carrier counts the hostiles within this for its hangar and holds its course while launching. clear_shot_wait_s and clear_shot_most_m: with a friendly capital or station in its line that long it moves to a place with a clear one, at most that far (0: never). class_value: a class's worth as a target. doctrine: per faction, threat_w and value_w are the exponents of threat and value in threat x value / time_to_kill, cripple aims at a withdrawing target's engines (default for any faction not listed). fighter_runs: the fighters' attack runs on a capital (fire_from_m to fire_to_m at a subsystem, open to open_m, re-plan every replan_s, regroup at regroup_m after the squadron loses abort_share).",

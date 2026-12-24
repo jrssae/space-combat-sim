@@ -30,6 +30,8 @@ var type_id: StringName = &""
 var capital_class: StringName = &""
 var faction: StringName = &""
 var label: String = ""
+## Whether its sections fly on as wreckage; false for a hull that is blown to nothing (`CapitalData.leaves_pieces`).
+var leaves_pieces: bool = true
 ## Its class's `breakup` row.
 var numbers: Dictionary = {}
 ## The first blast (the death's own): set off at once, it goes on the killing hit's event.
@@ -59,6 +61,7 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 	var cls: StringName = BlastTable.capital_class(ship.type_id, ship.capital_class, ship.faction)
 	var classes: Dictionary = CapitalData.table("breakup").get("classes", {})
 	b.numbers = classes.get(String(cls), classes.get(String(BlastTable.DEFAULT_CLASS), {}))
+	b.leaves_pieces = CapitalData.leaves_pieces(ship.type_id)
 	var chunk_by_name: Dictionary = {}
 	for raw: Variant in ship.hardpoints().get("chunks", []):
 		if raw is Dictionary:

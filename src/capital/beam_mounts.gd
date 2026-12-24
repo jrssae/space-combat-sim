@@ -59,6 +59,12 @@ static func arc_half_deg(entry: Dictionary, weapon: String) -> float:
 	return 0.5 * float(row["arc_deg"]) if row.has("arc_deg") else DEFAULT_ARC_HALF_DEG
 
 
+## Whether `m` (an entry of `of_hardpoints`) swings back past its own ship (more than a hemisphere): its arc says nothing of the hull in
+## its way, so the core looks for it along each line.
+static func swings_past_own_hull(m: Dictionary) -> bool:
+	return float(m["arc_half_deg"]) > DEFAULT_ARC_HALF_DEG
+
+
 ## What hull `type_id` multiplies weapon `spec`'s damage by: its own damage for that weapon (`weapon_damage`) over the weapon's,
 ## times its `damage_scale` for an anti-capital weapon.
 static func damage_scale(type_id: StringName, spec: WeaponSpec) -> float:

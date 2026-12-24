@@ -7,7 +7,7 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::crossing_kernels::{self as cross_k, Crossing};
-use crate::friend_lane::{Asker, FriendLane, Sides, Wait};
+use crate::friend_lane::{Asker, FriendLane, Sides, Wait, enters_body};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
 use crate::stealth;
@@ -76,6 +76,9 @@ pub struct Beam {
     /// A small emitter against small craft: it takes ships before capitals and leaves its brain's order to the big ones (never its
     /// pilot's word), and of the ships it holds one the fewest of its ship's other small emitters are on.
     pub small_craft: bool,
+    /// It swings so wide that its own ship can stand in its line: it holds no target behind its own hull, and never burns through
+    /// it (one that is on goes off until its line is clear). The other emitters' arcs keep clear of the hull by themselves.
+    pub past_own_hull: bool,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
     pub works: bool,
     /// Its ship's rate of fire, 0 to 1 (half on last orders with the bridge lost).
@@ -115,6 +118,7 @@ impl Beam {
             trigger: None,
             spec,
             small_craft: false,
+            past_own_hull: false,
             works: true,
             rate: 1.0,
             phase: READY,
@@ -126,6 +130,13 @@ impl Beam {
             passed: 0,
             wait: Wait::default(),
         }
+    }
+
+    // It goes off with its time on not used up: charged still, it keeps what is left.
+    fn stay_charged(&mut self) {
+        self.phase = CHARGING;
+        self.left_s = self.timer;
+        self.timer = 0.0;
     }
 
     // Its time on is over, all of it used or given up: it recharges.
@@ -279,10 +290,13 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             let at = target_at(world, b.target, aim);
             b.aim = cross_k::direction(b.local_at, at.map(|at| c.range_m(&basis, origin, at)));
         } else {
-            let reachable = |d: &Vector3| b.trigger.is_none() || f64::from(dot(*d, b.local_fwd)) >= b.arc_cos;
+            let reachable = |d: &Vector3| {
+                b.trigger.is_none() || (f64::from(dot(*d, b.local_fwd)) >= b.arc_cos && !own_hull_along(b, owner, world, from, xform(&basis, *d)))
+            };
             let wanted = target_dir(world, &basis, from, b.target, aim).filter(reachable).unwrap_or(rest);
             b.aim = turned(b.aim, wanted, b.spec.turn_rad_s * dt);
         }
+        let own_hull = b.phase != COOLING && own_hull_along(b, owner, world, from, normalized(xform(&basis, b.aim)));
         match b.phase {
             COOLING => {
                 b.timer -= dt * b.rate;
@@ -292,7 +306,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             READY => {
-                if b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b), |t| t.held) {
+                if !own_hull && b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b), |t| t.held) {
                     if friend_in_line(b, lane, owner, world, r, &basis, from) {
                         hold(b, lane, owner, world, r, &basis, from, &others);
                         continue;
@@ -318,7 +332,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                         hit: false,
                     });
                     // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
-                    let on_line = b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b);
+                    let on_line = !own_hull && (b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b));
                     if b.timer <= TIMER_EPS && on_line {
                         if friend_in_line(b, lane, owner, world, r, &basis, from) {
                             hold(b, lane, owner, world, r, &basis, from, &others);
@@ -338,10 +352,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             FIRING => {
+                if own_hull {
+                    b.stay_charged(); // it swept onto its own ship: on again once it is past
+                    continue;
+                }
                 if friend_in_line(b, lane, owner, world, r, &basis, from) {
-                    b.phase = CHARGING; // charged still: it is on again as soon as the line is clear
-                    b.left_s = b.timer;
-                    b.timer = 0.0;
+                    b.stay_charged(); // it is on again as soon as the line is clear
                     b.wait.hold();
                     continue;
                 }
@@ -364,6 +380,11 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             _ => b.phase = READY,
         }
     }
+}
+
+// Whether its own ship stands in the line of an emitter that can swing onto it, from `from` along unit `dir` (World).
+fn own_hull_along<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &BeamWorld<'_, F>, from: Vector3, dir: Vector3) -> bool {
+    b.past_own_hull && owner.bodies.iter().any(|&body| enters_body(world.rows, body, (world.row_of)(body), from, add(from, scale(dir, b.spec.range_m as f32))))
 }
 
 // Whether a friend is in emitter `b`'s line, short of where it stops; one on its pilot's trigger never asks.
@@ -636,7 +657,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
         let middle = add(xform_inv(basis, rel), sub(b.local_at, cross_k::middle(b.local_at)));
         return f64::from(dot(unit_or_zero(middle), b.local_fwd)) >= b.arc_cos;
     }
-    d < 1e-6 || f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd)) >= b.arc_cos
+    d < 1e-6 || (f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd)) >= b.arc_cos && !own_hull_along(b, owner, world, from, normalized(rel)))
 }
 
 fn hostile<F: Fn(i64) -> Option<usize>>(

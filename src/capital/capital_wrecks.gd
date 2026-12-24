@@ -99,15 +99,16 @@ func play(b: CapitalBreakup, delta: float) -> void:
 	var due: PackedInt32Array = b.wreck.advance(delta, WorldFrame.of(self))
 	var bodies: Array = _bodies.get(b, [])
 	for i: int in bodies.size():
-		var chunk: CapitalChunk = bodies[i]
-		if chunk != null and is_instance_valid(chunk) and not b.wreck.is_released(i):
-			chunk.hold(b.wreck.chunk_transform(i))
+		if not b.wreck.is_released(i) and is_instance_valid(bodies[i]):  # one let go may be gone already
+			(bodies[i] as CapitalChunk).hold(b.wreck.chunk_transform(i))
 	for i: int in due:
 		_let_go(b, i, bodies)
 	for fire: Array in b.fires_due():
 		_fire(b, int(fire[0]), fire[1] as Vector3, bodies)
 	if b.finished():
 		_playing.erase(b)
+		if not b.leaves_pieces:
+			_bodies.erase(b)
 
 
 ## The break-ups still playing.
@@ -142,6 +143,8 @@ func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
 	if chunk != null and is_instance_valid(chunk):
 		chunk.hold(b.wreck.chunk_transform(index))
 		chunk.release(b.wreck.release_velocity(index), b.wreck.release_spin(index))
+		if not b.leaves_pieces:
+			chunk.vanish_in(float(CapitalData.table("breakup").get("vanish_s", 0.0)))
 	b.light_fires(index)
 	var spec: BlastSpec = b.blast_of(index)
 	var at: Vector3 = b.blast_point(index)
@@ -163,8 +166,8 @@ func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
 func _fire(b: CapitalBreakup, index: int, local: Vector3, bodies: Array) -> void:
 	if director == null or not is_instance_valid(director):
 		return
-	var chunk: CapitalChunk = bodies[index] if index < bodies.size() else null
-	if chunk == null or not is_instance_valid(chunk):
+	var chunk: CapitalChunk = bodies[index] if index < bodies.size() and is_instance_valid(bodies[index]) else null
+	if chunk == null:
 		return  # a wreck with no bodies (in the tier, or freed) burns unseen
 	var at: Vector3 = chunk.global_transform * local
 	var velocity: Vector3 = chunk.linear_velocity + chunk.angular_velocity.cross(at - chunk.global_position)

@@ -47,6 +47,9 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `minbari_sharlin` | minbari | capital (destroyer) | 1600.0 x 557.4 x 1952.1 | 58000 | none | yes | no |
 | `isa_whitestar` | isa | capital (cruiser) | 268.3 x 129.3 x 46.3 | 25000 | none | yes | no |
 | `brakiri_avioki` | brakiri | capital (destroyer) | 999.9 x 696.1 x 1307.9 | 19000 | none | yes | no |
+| `shadow_battlecrab` | shadows | capital (destroyer) | 425.9 x 996.0 x 205.0 | 80000 | none | no | no |
+| `shadow_battlecrab_1500` | shadows | capital (dreadnought) | 638.8 x 1494.0 x 307.5 | 95000 | none | no | no |
+| `shadow_battlecrab_2000` | shadows | capital (dreadnought) | 851.8 x 1992.0 x 410.0 | 140000 | none | no | no |
 
 ## What other code reads from each entry
 
@@ -95,3 +98,6 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `minbari_sharlin` | `res://assets/ships/minbari_sharlin.tres` | - | no | - | - | - | Sharlin-class warcruiser | - | - |
 | `isa_whitestar` | `res://assets/ships/isa_whitestar.tres` | - | no | - | - | - | White Star-class cruiser | - | - |
 | `brakiri_avioki` | `res://assets/ships/brakiri_avioki.tres` | - | no | - | - | - | Avioki-class cruiser | - | - |
+| `shadow_battlecrab` | `res://assets/ships/shadow_battlecrab.tres` | - | no | - | - | - | Shadow battlecrab | - | - |
+| `shadow_battlecrab_1500` | `res://assets/ships/shadow_battlecrab_1500.tres` | - | no | - | - | - | Shadow battlecrab (1 500 m) | - | - |
+| `shadow_battlecrab_2000` | `res://assets/ships/shadow_battlecrab_2000.tres` | - | no | - | - | - | Shadow battlecrab (2 000 m) | - | - |

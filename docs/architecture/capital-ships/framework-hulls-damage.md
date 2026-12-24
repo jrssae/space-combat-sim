@@ -74,13 +74,14 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
   Q51: cruiser 200 km, capital 500 km, dreadnought 1 000 km); its hull points are its sections' (T08, below).
 - **Flight.** The hardpoints' `engines[]` become the step's mains with a stand-in retro at each main's place, pointing the other
   way (`CapitalPropulsion.layout`; an engine on the centre line counts on both sides). A `reaction` spec flies as written: its
-  `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back once it
-  is met; under 3 m/s it coasts rather than turning). A `gravitic` spec flies a copy whose retros and RCS give
-  `gravitic_fraction` of the forward thrust, so the helm pushes along every axis with the bow held. `CapitalFlight` packs each
-  ship's helm command and calls `step_core` once a tick on its own `ScsFlightStep` (the fighters' slots and parity recordings
-  untouched); forces are re-applied every tick, the core adds the frame's pull. The helm's turns are paced to what the torque can
-  stop. Its `capital` brain steers the helm (M10-T16, §22.10) until `set_course` gives it orders; every helm is worked out
-  natively in one call a tick (`ScsSimCore.capital_helm_commands`) and `CapitalFlight` shapes only a disabled hull's command.
+  `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back; under 3 m/s it
+  coasts). A `gravitic` spec flies a copy whose retros and RCS give `gravitic_fraction` of the forward thrust, so the helm pushes along
+  every axis with the bow held. A gravitic hull with no `engines[]` (the Shadows') is its own drive (`HULL_DRIVE`), weakened only with its
+  reactors. A `handling` row in `capitals.json` sets its turning and thrust (`CapitalHandling`). `CapitalFlight` packs each ship's helm
+  command and calls `step_core` once a tick on its own `ScsFlightStep`; forces are re-applied every tick, the core adds the frame's pull.
+  The helm's turns are paced to what the torque can stop. Its `capital` brain steers the helm (M10-T16, §22.10) until `set_course` gives
+  it orders; every helm is worked out natively in one call a tick (`ScsSimCore.capital_helm_commands`) and `CapitalFlight` shapes only a
+  disabled hull's command.
 - **Rotating sections.** Each rotating piece is a `CapitalRotor`: a kinematic body under the capital but placed by script
   (`top_level`), aimed one tick ahead of the hull (its velocity and spin) so the two move together through Jolt's step, its
   collision the piece's sections in its own frame, no collision with its own hull. Its picture turns on a pivot under the hull,
@@ -328,13 +329,13 @@ until T45 replaces it).
 - **The plan.** `CapitalBreakup.from_ship` reads the dying ship once: its sections (kind, box, state), each section's break-up
   chunk (`hardpoints.json` `chunks[]`: offset, piece; a rotor's chunk turned as the rotor stopped) and collision piece, and its
   class's row of `breakup` in `data/capitals/capitals.json`. `BreakupPlan.for_sections` (pure, seeded from the ship's name and
-  type, so a death plays the same with any thread count) orders the sections: the one that blew first (else the one the
-  killing hit named or landed nearest, else, for a death with no point, the reactor, as T09's death blast was), the rest
+  type) orders the sections: the one that blew first (else the one the
+  killing hit named or landed nearest, else, for a death with no point, the reactor), the rest
   outward from it nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each section blows as
   it goes: an explosive kind with its `blasts.sections` row, any other with the class's `structure` row
   (`BlastTable.capital_section`, scaled to the hull as the death is), a section that already blew with none. `one_blast` (the
-  ancients) makes the death one blast, the reactor's row, and the rest come apart silently. `StagedWreck` (M3's, now with
-  per-chunk poses) holds what has not gone yet on the ship's last motion.
+  ancients) makes the death one blast, the reactor's row, and the rest come apart silently. `breakup.no_pieces`
+  hulls leave no chunks. `StagedWreck` holds what has not gone yet on the ship's last motion.
 - **Playing it.** `CapitalWrecks` (a `World` child, physics priority 205: after the hit resolver, before the rams) advances
   every plan each tick. A section that lets go releases its `CapitalChunk`, sets off its blast through `BlastResolver` (a D12.6
   blast in the native batch: it hurts, pushes, sets off mines and chains like any other) and draws it at its level of

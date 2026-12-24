@@ -30,6 +30,6 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Vorlon fighter | `vorlon_fighter` | **36** | not built | T42 |
 | Shadow fighter | `shadow_fighter` | **40** | not built | T41 |
 | Shadow scout | `shadow_scout` | **200** | not built | T41 |
-| Shadow battlecrab | `shadow_battlecrab` | **1 000**, 1 500, 2 000 | not built (1 500 planned) | T35: one model in three sizes, 1 000 the most common and the standard (Q215) |
+| Shadow battlecrab | `shadow_battlecrab` | **1 000**, 1 500, 2 000 | 996, 1 494, 1 993 | T35: one model in three sizes, 1 000 the most common and the standard (Q215) |
 
 A new length moves mass, collision, hardpoints and how hard a fighter is to hit: its task reruns the hull's balance fights.

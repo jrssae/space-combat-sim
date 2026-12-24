@@ -17,6 +17,9 @@ const EXPECTED: Dictionary = {
 	&"minbari_sharlin": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"isa_whitestar": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"brakiri_avioki": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_battlecrab": [&"attack", &"escort", &"hold", &"sitrep"],
+	&"shadow_battlecrab_1500": [&"attack", &"escort", &"hold", &"sitrep"],
+	&"shadow_battlecrab_2000": [&"attack", &"escort", &"hold", &"sitrep"],
 }
 ## The ring's labels by order.
 const LABELS: Dictionary = {&"attack": "ATTACK", &"launch": "LAUNCH WING", &"recall": "RECALL", &"escort": "ESCORT",

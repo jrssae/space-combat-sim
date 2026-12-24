@@ -37,6 +37,8 @@ var mounts: Dictionary[String, CapitalMount] = {}
 var engines: Dictionary[String, CapitalPart] = {}
 var bays: Dictionary[String, CapitalPart] = {}
 var engine_shares: Dictionary[String, float] = {}
+## The hull itself is the drive, with no engine to lose (`CapitalPropulsion.is_own_drive`).
+var own_drive: bool = false
 var engine_sections: Dictionary[String, String] = {}
 var bay_sections: Dictionary[String, String] = {}
 ## The ship's total hull points, which every hit lowers by its hull share (the `HullHealth` takes the same).
@@ -248,7 +250,7 @@ func healable() -> float:
 	return float(DamageStore.store.capital_healable(ledger))
 
 
-## The share of the engines' thrust still standing (0 with no engines).
+## The share of the engines' thrust still standing: 1 for a hull that is its own drive, 0 for any other with no engines.
 func engine_share() -> float:
 	var total: float = 0.0
 	var live: float = 0.0
@@ -256,7 +258,7 @@ func engine_share() -> float:
 		total += engine_shares[engine]
 		if engine_works(engine):
 			live += engine_shares[engine]
-	return live / total if total > 0.0 else 0.0
+	return live / total if total > 0.0 else (1.0 if own_drive else 0.0)
 
 
 ## The share of full thrust it can give now: the live engines' share at the power it has; 0 disabled or destroyed.

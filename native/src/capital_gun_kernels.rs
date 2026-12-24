@@ -9,7 +9,7 @@ use godot::builtin::{Basis, Vector3};
 
 use crate::capital_gun_arcs as arcs;
 use crate::crossing_kernels::{self as cross_k, Crossing};
-use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait};
+use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait, enters_body};
 use crate::intercept_kernels::Battery;
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows};
@@ -634,11 +634,7 @@ pub(crate) fn line_from(m: &Mount, pivot: Vector3, up: Vector3) -> Vector3 {
 /// Whether the line from `from` to `to` enters one of the ship's own hulls (its hull, rotating sections and other turning guns)
 /// from outside. `gun` is the firing mount's own bodies (`Mount::body`): they turn with the line, so they are never in the way.
 pub fn own_hull_blocks<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, gun: GunBodies, from: Vector3, to: Vector3) -> bool {
-    owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| {
-        world.rows.piece(b, (world.row_of)(b)).is_some_and(|p| {
-            enters_from_outside(p.surface, into_body(p.basis, p.origin, from), into_body(p.basis, p.origin, to))
-        })
-    })
+    owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| enters_body(world.rows, b, (world.row_of)(b), from, to))
 }
 
 // Whether mount `m` of the ship at row `r` can hold body `target`: a live hostile ship or capital its ship perceives as

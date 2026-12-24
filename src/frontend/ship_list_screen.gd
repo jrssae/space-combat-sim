@@ -154,10 +154,13 @@ func _reveal() -> void:
 	var index: int = _reveal_index
 	if scroll == null or index < 0 or index >= _buttons.size() or not _buttons[index].is_inside_tree():
 		return
+	# In one step: the controls move only after a scroll, so a second one would start from where they were.
+	var wanted: Rect2 = _buttons[index].get_global_rect()
 	var header: Label = _headers.get(model.scroll_row(index))
 	if header != null:
-		scroll.ensure_control_visible(header)
-	scroll.ensure_control_visible(_buttons[index])
+		wanted = wanted.merge(header.get_global_rect())
+	var shown: Rect2 = scroll.get_global_rect()
+	scroll.scroll_vertical += roundi(minf(wanted.position.y - shown.position.y, 0.0) + maxf(wanted.end.y - shown.end.y, 0.0))
 
 
 func _scroll_container() -> ScrollContainer:

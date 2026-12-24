@@ -427,6 +427,50 @@ fn its_own_hull_never_stops_its_beam() {
     assert_eq!(hits[0].row, 1, "it passes through its own volumes");
 }
 
+// A shooter with a hull of its own (`hull`, body 7) whose emitter hangs 20 m under it, looks down and swings almost all round.
+fn wide_swing(target: Vector3, spec: BeamSpec) -> Run {
+    let rows = rows_of(&[(7, Vector3::ZERO, 250.0, 1, 0, LIVE), (2, target, 30.0, 1, 1, LIVE)], Some(hull()));
+    let mut run = Run::new(rows, spec);
+    run.owners[0].body = 7;
+    run.owners[0].bodies = vec![7];
+    let mut beam = Beam::new(7, v(0.0, -20.0, 0.0), v(0.0, -1.0, 0.0), 175f64.to_radians(), spec);
+    beam.past_own_hull = true;
+    run.beams[0] = beam;
+    run
+}
+
+#[test]
+fn an_emitter_that_swings_past_its_own_hull_takes_nothing_behind_it() {
+    let wide = BeamSpec { turn_rad_s: 3.0, ..pulsed() };
+    assert!(!wide_swing(v(0.0, -3000.0, 0.0), wide).steps(120).0.is_empty(), "below: nothing in the way");
+    assert!(!wide_swing(v(3000.0, 100.0, 0.0), wide).steps(120).0.is_empty(), "abeam and a little above: past the hull's side");
+    let mut above = wide_swing(v(600.0, 3000.0, 0.0), wide);
+    assert!(above.steps(120).0.is_empty(), "above: the ship itself is in the way");
+    assert_eq!(above.beams[0].target, 0, "so it does not hold it");
+    above.beams[0].past_own_hull = false;
+    assert!(!above.steps(120).0.is_empty(), "an emitter whose arc is taken as clear asks nothing");
+}
+
+#[test]
+fn a_beam_that_sweeps_onto_its_own_hull_goes_off_and_burns_no_hole_in_it() {
+    let mut run = wide_swing(v(3000.0, -200.0, 0.0), BeamSpec { turn_rad_s: 3.0, on_s: 6.0, ..sustained() });
+    let mut lit = 0;
+    for tick in 0..300 {
+        // The target goes over the ship's back and down its far side.
+        let t = f64::from(tick - 90).clamp(0.0, 180.0).to_radians();
+        run.rows.positions[1] = v((3000.0 * t.cos()) as f32, (3000.0 * t.sin()) as f32 - 200.0, 0.0);
+        let (hits, draws) = run.steps(1);
+        for d in draws.iter().filter(|d| d.phase == FIRING) {
+            lit += 1;
+            assert!(!enters_body(&run.rows, 7, Some(0), d.from, d.to), "tick {tick}: the beam goes through its own ship");
+        }
+        assert!(hits.iter().all(|h| h.row == 1));
+        let overhead = (80.0..=100.0).contains(&t.to_degrees());
+        assert!(!overhead || hits.is_empty(), "tick {tick}: its own hull is between them");
+    }
+    assert!(lit > 10, "it was on ({lit} ticks)");
+}
+
 #[test]
 fn a_ship_out_of_the_rows_holds_its_beams() {
     let rows = rows_of(&[(2, v(0.0, 0.0, -2000.0), 200.0, 1, 1, LIVE)], None);
