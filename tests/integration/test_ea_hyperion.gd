@@ -1,6 +1,6 @@
 extends GutTest
 ## The Hyperion-class heavy cruiser in the real main scene (M10-T22; the hull checklist's headless test), on its generated asset:
-## it spawns from its catalogue entry under the show's name and the next on its list, wears its name on the roof and the tower,
+## it spawns from its catalogue entry under the show's name and the next on its list, wears its name on the bow, the roof and the tower,
 ## flies on the native flight step, takes the player's fire on its sections (flown by the renegades, so the Starfury's guns can
 ## hurt it) and, when destroyed, leaves play by the destruction director's plan with its sections gone from the core. Its own
 ## guns wait for T14.
@@ -81,8 +81,8 @@ func _fly(seconds: float, done: Callable = Callable()) -> void:
 # The painted letters on `cap`'s hull (or, with `faction_marks`, the faction-only marks).
 func _letters(cap: CapitalShip, faction_marks: bool = false) -> Array[HullMarkNode]:
 	var out: Array[HullMarkNode] = []
-	for node: Node in cap.hull_piece.get_children():
-		if node is HullMarkNode and (node as HullMarkNode).only_faction.is_empty() != faction_marks:
+	for node: HullMarkNode in cap.marks():
+		if node.only_faction.is_empty() != faction_marks:
 			out.append(node)
 	return out
 
@@ -107,23 +107,23 @@ func test_it_spawns_named_and_wears_its_name() -> void:
 	assert_eq(CapitalPropulsion.main_count(cap.layout), 4, "three bells, the centre one listed on both sides")
 	assert_true(cap.surfaces_held())
 	assert_true(cap.rotors.is_empty(), "no rotating section")
-	# HYPERION across the roof and on each flank of the tower, its hull number 21 on each flank of the hull, one quad a letter, and the
-	# emblem on each flank of the tower as one sharp picture; no red X on a loyal ship.
+	# HYPERION across the bow over its dark print, along each side of the roof and on each flank of the tower; its hull number 21 over a
+	# dark print on each flank of the hull; one quad a letter. The emblem on each flank of the tower is one sharp picture; no red X on a loyal ship.
 	var letters: Array[HullMarkNode] = _letters(cap)
-	assert_eq(letters.size(), 3 * "HYPERION".length() + 2 * "21".length() + 2, "the name three times, the hull number and the emblem on each flank")
+	assert_eq(letters.size(), 6 * "HYPERION".length() + 4 * "21".length() + 2, "the names, the hull numbers, their prints and the emblems")
 	var emblems: Array[HullMarkNode] = letters.filter(func(n: HullMarkNode) -> bool: return String(n.name).begins_with("MarkMarkEmblem"))
 	assert_eq(emblems.size(), 2, "the emblem on each flank of the tower")
 	for node: HullMarkNode in emblems:
 		var m := node.material_override as StandardMaterial3D
 		assert_not_null(m.albedo_texture, "drawn from its own image")
 		assert_true(m.emission_enabled, "lit by the lamp under it")
-		assert_almost_eq((node.mesh as QuadMesh).size.x, 42.0, 0.01, "as wide as the name is long")
+		assert_almost_eq((node.mesh as QuadMesh).size.x, 41.0, 0.01, "about as wide as the name is long")
 	var outlined: int = 0
 	for node: HullMarkNode in letters:
 		var tex: Texture2D = (node.material_override as StandardMaterial3D).albedo_texture
 		if tex != null and tex.resource_path.ends_with("_marks_outlined.png"):
 			outlined += 1
-	assert_eq(outlined, "HYPERION".length() + 2 * "21".length(), "the bow's name and the hull numbers are outlined in black")
+	assert_eq(outlined, 2 * "21".length(), "the hull numbers have their thin black outline")
 	for node: HullMarkNode in _letters(cap, true):
 		assert_false(node.visible, "a loyal Hyperion wears no X")
 	var spawned_again: ConsoleResult = DebugConsole.registry.execute_tokens(["capital", "spawn", String(TYPE), "9000"])
@@ -206,14 +206,14 @@ func test_its_bay_doors_are_shut_and_roll_open_on_command() -> void:
 	if cap == null:
 		return
 	main.world.add_child(cap)
-	assert_eq(cap.bay_doors.size(), 7, "a door for each of the six Starfury bays and the shuttle bay")
+	assert_eq(cap.bay_doors.size(), 6, "a door for each of the six Starfury bays; the docking port has none")
 	for bay: String in cap.bay_doors:
 		assert_false(cap.bay_door_open(bay), "%s is shut when idle" % bay)
-	assert_true(cap.set_bay_door("bay_shuttle", true, true))
-	assert_true(cap.bay_door_open("bay_shuttle"))
+	assert_true(cap.set_bay_door("bay_fury_2_l", true, true))
+	assert_true(cap.bay_door_open("bay_fury_2_l"))
 	assert_false(cap.bay_door_open("bay_fury_1_r"), "the others stay shut")
-	assert_true(cap.set_bay_door("bay_shuttle", false, true))
-	assert_false(cap.bay_door_open("bay_shuttle"))
+	assert_true(cap.set_bay_door("bay_fury_2_l", false, true))
+	assert_false(cap.bay_door_open("bay_fury_2_l"))
 	assert_false(cap.set_bay_door("bay_nowhere", true), "an unknown bay has no door")
 	DebugConsole.registry.execute_tokens(["capital", "spawn", String(TYPE), "4000"])
 	var result: ConsoleResult = DebugConsole.registry.execute_tokens(["capital", "doors", "open"])

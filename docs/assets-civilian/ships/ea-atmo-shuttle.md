@@ -160,8 +160,7 @@ place of geometry.
 with it (`ATMO_PAINT_K`); the five chunks and the wing folds (`data/ships/wing_folds.json`); the thrusters (now on the measured skin:
 the wing roots' side and lift ports, the nose's retros and ports), the running lights, the engine plumes (out of the measured throat,
 radius 0.66 m, on the nacelles' measured axis, y -0.532), the ShipSpec and the catalogue entry (29.0 x 51.6 x 9.7 m). It has no
-docking port. The Hyperion's Kestrel pose (`SHUTTLE_POSES` in `parts/ea_hyperion_dims.py`) is re-measured on the new hull: 23.3 m across
-and 19.5 m tall folded; the Asimov's bay berth and T70's clearances pass unchanged.
+docking port. Folded for a bay (90 degrees about the wing roots) it is 23.3 m across and 19.5 m tall; the Asimov's bay berth and T70's clearances pass unchanged.
 
 **Changed.**
 - The pieces are named for the table (`body`, `spine`, `intake_r`, `wing_r`, `tail`, `engine_c`, `engine_r`, `vanes`).

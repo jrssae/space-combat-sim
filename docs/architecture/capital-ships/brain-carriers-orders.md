@@ -131,7 +131,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
 - **Bays** (`BayBerths`, from `hardpoints.json` `bays`). Each bay gives cradles nose out of its mouth on its floor (a third of the
   mouth under the exit point): a bay with a lift (the Nova, Q71) `elevator_abreast` (3) lanes side by side in `elevator_rows` (2)
   rows 14 m apart on the lift; a big hall
-  (the Omega) `lanes` (3) at its back; a bay with `berths` (the Hyperion's shuttle bay) that many mid-hall; any other one
+  (the Omega) `lanes` (3) at its back; a bay with `berths` (the Asimov's) that many mid-hall; any other one
   mid-hall (the Hyperion's single-fury bays, Q58). A bay takes its `craft` and any its `poses` name (the Kestrel).
 - **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a
   `TrafficControl` (`traffic`, label `<ship> hangar` or `<ship> pads`, on the `atc` console) with `HangarTraffic` rules; no
@@ -313,8 +313,8 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
 - **Console.** `capital far [auto|full|far]` (every live piece and every one built after: by distance, never, always), provider
   key `capital.far_mesh`.
 - **Measured** (RX 6950 XT, 1920x1080, the HEAD hulls of 2026-11-27; `scripts/far_mesh_probe.sh`): see `docs/assets-capital.md`,
-  "Far meshes". At 15 km an Omega draws 3.1 k triangles instead of 17.9 k, a Nova 6.2 k instead of 24.1 k, a Hyperion 3.1 k
-  instead of 17.8 k; 16 capitals 15 to 30 km off 65 k instead of 223 k, in 13 draw calls instead of 23. Under 1 MB of maps a hull.
+  "Far meshes". At 15 km an Omega draws 3.1 k triangles instead of 17.9 k, a Nova 6.2 k instead of 24.1 k;
+  16 capitals 15 to 30 km off 65 k instead of 223 k, in 13 draw calls instead of 23. Under 1 MB of maps a hull.
 - **Tests.** Python `test_far_mesh` (a toy hull: budget, outline, thin parts kept and buried ones gone, a closed skin, paint by
   facing, glow, the manifest entry, determinism; the test cruiser's build); GUT `test_far_mesh_range` (swap distances by mode, the
   fade with no gap, the node's range), `test_far_mesh_asset` (every piece's far mesh and its dependents, children added later,

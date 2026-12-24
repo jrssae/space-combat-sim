@@ -47,10 +47,8 @@ PRESETS: dict[str, dict] = {
     "omega_kit": {"npy": "EA Omega kit assembled.npy", "asset": "ea_omega"},  # the four-part kit, tools/refview/kit.py (the secondary reference)
     "nova": {"stl": "EA Nova class destroyer.STL", "mapping": ("-x", "+z", "+y"), "length": 1455.0, "axis": (0.0, 42.0, 0.0),
              "asset": "ea_nova", "turn": None},  # the model the hull draws (parts/ea_nova_source.py)
-    "hyperion": {"stl": "EA-Hyperion-V5c.stl", "mapping": ("-x", "+z", "+y"), "length": 1025.39, "axis": (0.0, 0.0, 0.0),
-                 "asset": "ea_hyperion", "turn": None},
-    "hyperion1": {"stl": "EA Hyperion Class Heavy Cruiser.stl", "mapping": ("+x", "+z", "-y"), "length": 1025.39, "axis": (-3.4, 0.0, 0.0),
-                  "asset": "ea_hyperion", "turn": None},
+    "hyperion": {"stl": "EA Hyperion Class Heavy Cruiser.stl", "mapping": ("+x", "+z", "-y"), "length": 1188.0, "axis": (-4.0, 0.0, 0.0),
+                 "asset": "ea_hyperion", "turn": None},  # its rods and bells are longer than the ship's: tools/refview/ea_hyperion_measure.py
 }
 DEFAULT_TOLERANCE_M = 2.0
 

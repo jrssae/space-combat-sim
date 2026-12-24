@@ -196,7 +196,7 @@ func test_the_hyperions_heavies_are_fixed_and_its_damage_scale_takes_its_anti_ca
 				assert_eq(m["half_deg"], 3.0, "within their 3 deg gimbal")
 				assert_almost_eq(packed[2], spec.damage * scale, 1e-9, "Q54's scale on an anti-capital gun")
 			"ea_torpedo":
-				assert_eq(m["half_deg"], CapitalGunMounts.TORPEDO_ARC_HALF_DEG)
+				assert_eq(m["half_deg"], 125.0, "its tubes stand upright: their cone reaches below level")
 				assert_eq(int(packed[16]), WeaponSpec.WARHEAD_TORPEDO)
 				assert_almost_eq(packed[2], spec.damage * scale, 1e-9)
 			_:

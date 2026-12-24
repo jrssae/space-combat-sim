@@ -82,7 +82,7 @@ license: no). The license audit of all 62 STLs (T148's first part) waits; from t
 | `ea_thunderbolt` | CC BY-NC-SA 4.0 | 186 330 | fighter | stay unless thinned hard (80 %) |
 | `saturn_8_transport` | CC BY-NC-SA 4.0 | 135 517 | small craft | stay, or thin by 80 % |
 | `jumpgate` | CC BY-SA | 132 840 | (prop) | try: one thinning of its arms' trusses decides |
-| `ea_hyperion` | CC BY-NC-SA 4.0 | (an ASCII file, not counted) | capital | move when next reworked |
+| `ea_hyperion` | CC BY-NC-SA 4.0 | (an ASCII file, not counted) | capital | rebuilt from its measured table (M10-T22): a print miniature, so the show's pictures overrule it in places |
 
 By size: the larger the hull, the more A gains (the rebuild's cost grows with the parts, the model's does not), and the more it
 needs thinning. Hulls already accepted stay as they are until a task reworks them; every new hull whose license is known starts on

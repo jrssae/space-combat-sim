@@ -22,7 +22,7 @@ from .image import write_png
 from .portable_math import hypot
 
 DESIGN_W, DESIGN_H = 600.0, 191.0
-EMBLEM = "ea_emblem"  # the emblem's key among the decal images (:data:`IMAGES`)
+EMBLEM, EMBLEM_WIDE = "ea_emblem", "ea_emblem_wide"  # the emblem's keys among the decal images (:data:`IMAGES`), the second as the Hyperion wears it
 EMBLEM_BLUE, EMBLEM_YELLOW = (8, 57, 148), (255, 206, 0)  # the reference's colours (sRGB)
 IMAGE_PX = 2048  # a decal image's width; at the Hyperion's 42 m emblem, two centimetres a texel
 BORDER = 13.0  # the yellow border's width, in design units
@@ -35,6 +35,16 @@ _BODY = ((85.5, 30.0), (511.5, 30.0), (561.5, 62.0), (360.0, 188.0), (248.0, 188
 # Drawing order: the cap and the feet first, the body over them. The corners were fitted to the reference by pixel agreement.
 PIECES = ((_CAP,), (_LEFT_FOOT,), (_RIGHT_FOOT,), (_BODY,))
 BARS = (((294.5, 94.5), (560.0, 94.5)), ((292.5, 139.0), (470.0, 139.0)))
+
+WIDE_BLUE = (9, 11, 88)  # (sRGB)
+# The Hyperion's print of it (03.jpg): a darker blue, no cap, a slanting E whose stem runs down between two feet as far apart as the body is wide, and a
+# broad yellow edge round the whole of it and between the pieces.
+WIDE_W, WIDE_H = 600.0, 336.0
+WIDE_BORDER, WIDE_ROUND = 26.0, 7.0  # the yellow edge's width and the blue corners' radius, in design units
+WIDE_PIECES = (((56.0, 34.0), (548.0, 37.0), (558.0, 54.0), (504.0, 98.0), (218.0, 100.0), (218.0, 131.0), (466.0, 131.0), (346.0, 203.0), (186.0, 205.0), (186.0, 230.0), (308.0, 230.0), (288.0, 292.0), (200.0, 298.0),
+                (92.0, 160.0)),
+               ((66.0, 178.0), (76.0, 178.0), (156.0, 278.0), (146.0, 286.0), (36.0, 286.0), (34.0, 246.0)),
+               ((398.0, 206.0), (430.0, 206.0), (530.0, 258.0), (518.0, 300.0), (356.0, 304.0), (344.0, 284.0)))
 
 
 def _inside_distance(x: np.ndarray, y: np.ndarray, poly: tuple[tuple[float, float], ...]) -> np.ndarray:
@@ -51,19 +61,42 @@ def _inside_distance(x: np.ndarray, y: np.ndarray, poly: tuple[tuple[float, floa
     return out
 
 
+def _corner_distance(x: np.ndarray, y: np.ndarray, poly: tuple[tuple[float, float], ...]) -> np.ndarray:
+    """How far inside any simple polygon each point is (negative outside), to its nearest edge or corner."""
+    pts = np.asarray(poly)
+    near, odd = np.full(x.shape, np.inf), np.zeros(x.shape, dtype=bool)
+    for a, b in zip(pts, np.roll(pts, -1, axis=0), strict=True):
+        edge = b - a
+        t = np.clip(((x - a[0]) * edge[0] + (y - a[1]) * edge[1]) / (edge @ edge), 0.0, 1.0)
+        near = np.minimum(near, hypot(x - a[0] - t * edge[0], y - a[1] - t * edge[1]))
+        if edge[1] != 0.0:
+            odd ^= ((a[1] > y) != (b[1] > y)) & (x < a[0] + edge[0] * (y - a[1]) / edge[1])
+    return np.where(odd, near, -near)
+
+
+def _wide_emblem(x: np.ndarray, y: np.ndarray, soft: float) -> tuple[np.ndarray, np.ndarray]:
+    """The Hyperion's print: blue pieces with a little round to their corners, one yellow edge round them all."""
+    inside = np.max([_corner_distance(x, y, poly) for poly in WIDE_PIECES], axis=0)
+    body = np.clip((inside + WIDE_ROUND) / soft + 0.5, 0.0, 1.0)
+    return body, np.clip((inside + WIDE_ROUND + WIDE_BORDER) / soft + 0.5, 0.0, 1.0) - body
+
+
 def _bar_distance(x: np.ndarray, y: np.ndarray, a: tuple[float, float], b: tuple[float, float]) -> np.ndarray:
     """Distance from a horizontal segment, so a bar has round ends."""
     cx = np.clip(x, a[0], b[0])
     return hypot(x - cx, y - a[1])
 
 
-def emblem(uv: np.ndarray, height_m: float, soft_m: float) -> tuple[np.ndarray, np.ndarray]:
+def emblem(uv: np.ndarray, height_m: float, soft_m: float, wide: bool = False) -> tuple[np.ndarray, np.ndarray]:
     """The emblem's blue body and yellow trim coverage (0..1 each, never overlapping) at ``uv`` (metres from its centre, u to the
-    reader's right, v up), the emblem ``height_m`` tall; edges are ``soft_m`` wide."""
-    unit_m = height_m / DESIGN_H
-    x = uv[:, 0] / unit_m + 0.5 * DESIGN_W
-    y = 0.5 * DESIGN_H - uv[:, 1] / unit_m
+    reader's right, v up), the emblem ``height_m`` tall; edges are ``soft_m`` wide. ``wide`` draws the Hyperion's print of it."""
+    design_w, design_h = (WIDE_W, WIDE_H) if wide else (DESIGN_W, DESIGN_H)
+    unit_m = height_m / design_h
+    x = uv[:, 0] / unit_m + 0.5 * design_w
+    y = 0.5 * design_h - uv[:, 1] / unit_m
     soft = max(soft_m / unit_m, 1e-3)
+    if wide:
+        return _wide_emblem(x, y, soft)
     body = np.zeros(len(uv))
     trim = np.zeros(len(uv))
     for piece in PIECES:
@@ -79,16 +112,17 @@ def emblem(uv: np.ndarray, height_m: float, soft_m: float) -> tuple[np.ndarray, 
     return body - bar, trim + bar
 
 
-def emblem_image(width_px: int = IMAGE_PX) -> np.ndarray:
+def emblem_image(width_px: int = IMAGE_PX, wide: bool = False) -> np.ndarray:
     """The emblem as an 8-bit sRGB RGBA image, ``width_px`` wide: its colours, and its coverage in alpha with edges smoothed over a
     texel. Clear texels carry the border's yellow, so the mip chain does not darken the edge."""
-    height_px = round(width_px * DESIGN_H / DESIGN_W)
+    design_h = WIDE_H if wide else DESIGN_H
+    height_px = round(width_px * design_h / DESIGN_W)
     unit = DESIGN_W / width_px
     j, i = np.meshgrid(np.arange(width_px) + 0.5, np.arange(height_px) + 0.5)
     uv = np.stack([(j.ravel() - 0.5 * width_px) * unit, (0.5 * height_px - i.ravel()) * unit], axis=1)
-    body, trim = emblem(uv, DESIGN_H, unit)
+    body, trim = emblem(uv, design_h, unit, wide)
     cover = body + trim
-    blue, yellow = np.asarray(EMBLEM_BLUE, dtype=float), np.asarray(EMBLEM_YELLOW, dtype=float)
+    blue, yellow = np.asarray(WIDE_BLUE if wide else EMBLEM_BLUE, dtype=float), np.asarray(EMBLEM_YELLOW, dtype=float)
     rgb = np.where(cover[:, None] > 1e-6, (body[:, None] * blue + trim[:, None] * yellow) / np.maximum(cover, 1e-6)[:, None], yellow)
     out = np.concatenate([rgb, 255.0 * cover[:, None]], axis=1).reshape(height_px, width_px, 4)
     return np.round(np.clip(out, 0.0, 255.0)).astype(np.uint8)
@@ -111,7 +145,7 @@ def hazard_image(width_px: int = HAZARD_PX) -> np.ndarray:
     return np.concatenate([rgb, np.full(rgb.shape[:2] + (1,), 255.0)], axis=2).astype(np.uint8)
 
 
-IMAGES: dict[str, Callable[[], np.ndarray]] = {EMBLEM: emblem_image, HAZARD: hazard_image}
+IMAGES: dict[str, Callable[[], np.ndarray]] = {EMBLEM: emblem_image, EMBLEM_WIDE: lambda: emblem_image(wide=True), HAZARD: hazard_image}
 
 
 def _to_linear(c: np.ndarray) -> np.ndarray:
@@ -179,5 +213,5 @@ def flood_pool(p: np.ndarray, n: np.ndarray, at: np.ndarray, direction: np.ndarr
     return cone * cone * (3.0 - 2.0 * cone) * reach * reach * np.sqrt(facing)
 
 
-__all__ = ["BARS", "BORDER", "DESIGN_H", "DESIGN_W", "EMBLEM", "EMBLEM_BLUE", "EMBLEM_YELLOW", "IMAGES", "IMAGE_PX", "PIECES", "emblem",
+__all__ = ["BARS", "BORDER", "DESIGN_H", "DESIGN_W", "EMBLEM", "EMBLEM_BLUE", "EMBLEM_WIDE", "EMBLEM_YELLOW", "IMAGES", "IMAGE_PX", "PIECES", "emblem",
            "emblem_image", "flood_pool", "glow_image", "write_images"]

@@ -274,7 +274,7 @@ light baked as glow, so a lit pool costs the GPU nothing (the lamp itself is a `
 picture as a mark (`capital_fittings.hull_image`, `image` naming a `hull_decals.IMAGES` key): the build writes its image at 2 cm a
 texel and, with a `glow`, its lamp's light on it (`<asset>_<mark>_glow.png`), and `HullMarkNode` draws it as one sharp quad
 (the Hyperion's emblem, which baked into the hull blurred to the plating's texels). A mark with `outline` prints from the
-glyph atlas's outlined twin (`<asset>_marks_outlined.png`, black rims 0.06 cap heights wide, written only when a mark asks).
+glyph atlas's outlined twin (`<asset>_marks_outlined.png`, black rims 0.06 cap heights wide, or the width the mark gives as its `outline`, one a hull; written only when a mark asks).
 Materials with `smooth` (the Hyperion's barrels and bores) take no grime, chips or dirt. `launch_bay(rim=False)`
 keeps a lit bay's red inside the hall; `launch_bay(metal=True)` lines it as Babylon 5's docking bay (the Hyperion's, after the
 maintainer's look round): grey `bay_metal` (the station's `bay_tunnel`: #A8AAAE, metallic 0.7, roughness 0.32, faint red 0.04;

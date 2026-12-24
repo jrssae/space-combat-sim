@@ -86,14 +86,20 @@ class GlyphTests(unittest.TestCase):
         from pathlib import Path  # noqa: PLC0415
 
         with tempfile.TemporaryDirectory() as d:
-            files, entry = glyphs.write_atlas(Path(d), "x", outlined=True)
+            files, entry = glyphs.write_atlas(Path(d), "x", glyphs.OUTLINE)
             self.assertEqual(len(files), 4)
             self.assertEqual(entry["outlined_file"], glyphs.OUTLINED_NAME.format(asset="x"))
             self.assertTrue((Path(d) / entry["outlined_file"]).is_file())
             _, plain = glyphs.write_atlas(Path(d), "y")
         self.assertNotIn("outlined_file", plain)
-        a = glyphs.atlas(outlined=True)
+        a = glyphs.atlas(glyphs.OUTLINE)
         self.assertEqual(int(a[..., :3][a[..., 3] == 0].max()), 0, "clear texels are black, so the rim's edge keeps its colour in the mips")
+
+    def test_a_hull_may_have_a_thinner_outline(self) -> None:
+        self.assertEqual(glyphs.line_of([{"text": "A"}]), 0.0)
+        self.assertEqual(glyphs.line_of([{"text": "A", "outline": True}, {"text": "B"}]), glyphs.OUTLINE)
+        self.assertEqual(glyphs.line_of([{"text": "A", "outline": 0.04}]), 0.04)
+        self.assertLess(float(glyphs.outlined_glyph("O", 0.04)[0].sum()), float(glyphs.outlined_glyph("O")[0].sum()))
 
     def test_the_build_is_deterministic(self) -> None:
         self.assertTrue(np.array_equal(glyphs.atlas(), glyphs.atlas()))

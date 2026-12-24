@@ -278,6 +278,7 @@ def write_hull(
     sections: Sequence[SectionCut] = (),  # its render sections: an enormous hull drawn as slabs, each its own LOD chain (D72)
     livery: tuple[Scheme, dict[str, int], tuple[str, ...]] | None = None,
     open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
+    high_quality_color: bool = False,
 ) -> HullFiles:
     """The hull as ``<id>.glb`` with its maps, the fallback ``<id>.obj`` and one chunk per group in ``chunk_order``
     (``<id>_chunk_<name>.obj`` and its cut of the textured mesh, placed by its visible surface's centroid). Options:
@@ -285,7 +286,8 @@ def write_hull(
     ``low_shrink`` writes the low texture set's maps that many times smaller (the capitals', M10's Q38). ``interior`` flags the
     faces inside the hull's bays (body frame), drawn out of the sun's light (``write_textured_mesh``, M10-T72). ``livery`` (its table,
     each piece's zone by name, the materials it may paint) lets the game paint each ship (M10-T97, Q125: the crew shuttle's home).
-    ``open_volume`` (points, body frame -> inside a bay's hall) keeps the render sections' skirts out of the halls."""
+    ``open_volume`` (points, body frame -> inside a bay's hall) keeps the render sections' skirts out of the halls. ``high_quality_color`` asks for the
+    better compression of the color and glow maps."""
     out_dir = Path(out_dir)
     unknown = {p.group for p in parts} - set(chunk_order)
     if unknown:
@@ -313,7 +315,7 @@ def write_hull(
         out_dir, asset_id, textured, at_texel(style, texel), atlas_px=atlas_px, texel_m=texel, seed=ctx.seed,
         occlusion=bool(ctx.option("occlusion", False)), normal_scale=1, chunks=cuts, grid=False, detail_levels=DETAIL_LEVELS,
         detail_shrink={name: low_shrink for name in DETAIL_LEVELS}, interior=interior, sections=sections, whole_interior=True,
-        open_volume=open_volume, **({"livery_scheme": livery[0], "paintable": livery[2]} if livery else {}),
+        open_volume=open_volume, high_quality_keys=("albedo", "emissive") if high_quality_color else (), **({"livery_scheme": livery[0], "paintable": livery[2]} if livery else {}),
     )  # fmt: skip
     files += paths
     lo, hi = hull_mesh.bounds()

@@ -116,7 +116,7 @@ func test_an_omega_shoots_down_missile_salvos_and_torpedoes_headed_for_it() -> v
 		return
 	_guns().hold(omega, true)  # its guns and launchers: only its batteries work here
 	assert_eq(_guns().interceptors_of(omega).size(), 6, "the Omega's six batteries are on the rows")
-	assert_eq(_guns().interceptors_of(torpedoes).size(), 4, "the Hyperion's four")
+	assert_eq(_guns().interceptors_of(torpedoes).size(), 2, "the Hyperion's two")
 	_guns().reset_stats()
 	await _fly(60.0, func() -> bool: return _guns().downed[2] > 0 and _guns().downed[3] > 0)
 	var share: PackedInt64Array = _guns().intercept_share(omega)

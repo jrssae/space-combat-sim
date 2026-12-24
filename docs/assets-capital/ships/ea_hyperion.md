@@ -1,70 +1,108 @@
 # `ea_hyperion` (M10-T22)
 
-`tools/procgen/assets/ea_hyperion.py` on `parts/ea_hyperion.py`, `parts/ea_hyperion_dims.py` and `parts/ea_hyperion_aft.py` (measured off the reference; `ea_hyperion_fidelity.py` holds the
-numbers) and its own style `styles/ea_hyperion.py` (the show's light grey with royal-blue bands, plated in the fleet's mosaic),
-on the Omega's machinery (`styles/ea_capital.capital_style`: lit red bays, blue-white engines). Earth Alliance and the renegades.
-The shape is in `docs/design-references.md`, "EA Hyperion-class heavy cruiser".
+The Earth Alliance Hyperion-class heavy cruiser at **1 188 m** (Q213), measured off a print miniature and drawn after the show's pictures.
+A capital by its budget class. Earth Alliance and the renegades (their red X marks, as the Omega's). The decisions are Q213, Q216, Q221, Q252
+and Q253 (`docs/milestones/m10/decisions.md`), the task's notes `docs/milestones/m10/T22.md`, the shape `docs/design-references.md`
+("EA Hyperion-class heavy cruiser").
+
+| What | Where |
+|---|---|
+| Generator | `tools/procgen/assets/ea_hyperion.py` (`GENERATOR_VERSION` 2; one look, `a`): the guns' places, the damage sections |
+| The structure's index | `tools/procgen/parts/ea_hyperion.py` |
+| Sizes, and which picture overrules the model where | `tools/procgen/parts/ea_hyperion_dims.py` |
+| Nose, forward hull, deck, keel pod, chin array, side wings | `tools/procgen/parts/ea_hyperion_fore.py` |
+| Tower, fin, docking port, crown, the drums under the tower | `tools/procgen/parts/ea_hyperion_tower.py` |
+| Spine, truss, hangar bump and bays, module, tanks, engines | `tools/procgen/parts/ea_hyperion_aft.py` |
+| Dome turrets, roof cannons, beam emitters, torpedo covers | `tools/procgen/parts/ea_hyperion_guns.py` |
+| Name, number, emblem, X marks, lamps and floods | `tools/procgen/parts/ea_hyperion_marks.py` |
+| Rounded shells and small fittings any hull may use | `tools/procgen/parts/capital_lofts.py` |
+| Colors and finish; the sheet-metal panels | `tools/procgen/styles/ea_hyperion.py`, `styles/panel_skin.py` |
+| Measured table and its script | `tools/procgen/parts/ea_hyperion_data/stations.json`, `tools/refview/ea_hyperion_measure.py` |
+| Reference model (not in the repository; credit in `docs/third-party.md`) | `references/EA Hyperion Class Heavy Cruiser.stl` |
+| Tests | `tools/procgen/tests/test_ea_hyperion.py`, `test_panel_skin.py`, `tests/integration/test_ea_hyperion.gd` |
 
 ### Measurements
 
 | | |
 |---|---|
-| Reference | `EA Hyperion Class Heavy Cruiser.stl`, mapping `+x +z -y` (T01); the reference is lopsided by modelling slop, so the hull is built symmetric (the maintainer approved) |
-| Length | **1 025.39 m** (T01) |
-| Span, height | 249.4 m x 266.2 m (the STL 248.7 x 267.4) |
-| Pieces | `hull`, one 4 096 px atlas |
-| Triangles | 10 176 (capital budget 100 000) |
-| Texture sets | 56.0 MB high, 16.0 MB low |
+| Length, span, height | 1 188, 307.8, 340.6 m (the height with the aerials) |
+| Triangles (capital budget 100 000) | 62 970 |
+| Atlas | 4 096 px, 39 cm a texel, 71 % filled |
+| Textures, high and low set | 67 and 27 MB by the manifest |
+| Far mesh | 3 174 triangles from 9.4 km; outline 0.959 top, 0.958 side, 0.994 front |
+| Collision shapes | 438 in eleven sections (at most 64 a section); covered 1.0 at 1.5 m, within reach 1.0 at 4 m |
+| Build | about 3.5 minutes on an Apple laptop |
 
-### Sections and hardpoints
+### Two sources: the model's shape, the show's details
 
-Eleven sections: `bow`, `magazine`, `bridge` (the tower, blade, fin and pods), both `hangar` sponsons, `truss`, `reactor`,
-`spine_aft`, both `fuel` tanks and `engines`. Mounts as `data/capitals/loadouts.json` (T03): 2 heavy plasma in the bow face,
-2 particle cannons (deck and keel), 2 medium and 4 light plasma/pulse domes, 2 torpedo tubes, 4 interceptors, and in each
-sponson a lit Starfury bay over a lit shuttle bay (6 Starfuries, 2 shuttles).
+The model maps `--right=+x --up=+z --aft=-y`. It is a print miniature that leans about 4 m to one side, so every half width is the mean of
+its two sides and the hull is symmetric but for the two antenna arrays, the nose's fittings and the running lights. Its rods and bells are longer than the show's; the
+table is in the ship's frame, where the body fills what the show's shorter ones leave. Where a picture of the show clearly differs from the
+model, the picture wins, and the size stands in `ea_hyperion_dims.py` beside the picture's name, read with a camera fitted on the model. The
+official ship guide's views are for looking at only: no size comes from them (Q221).
 
-**Paint** (the maintainer, 2026-11-21): the royal-blue band is a continuous ring, as in the show's stills. Two rings round the
-forward hull (172 to 192 m and 318 to 338 m), each painted across the roof, both flanks and the belly (the hull lengths,
-the deck and the keel strake are cut at the band so it closes under the hull), and one round the tower. The old single stripe
-along the roof's starboard edge is gone.
+**Sections against the model** (`ea_hyperion_fidelity.py`, the test's floor 0.90): 26 planes over the forward hull, deck, tower, side wings,
+spine, module and engine block. Eight are waived, each for the picture that overrules the model:
 
-**Name and hull number**: the ship's whole name in the bands' blue across the forward roof and on each flank of the tower
-(`mark_name_*`, `text: "name"`), and its hull number, the show's "21" (still 02), white outlined in black like the bow's name (Q65), on each flank of the forward
-hull between the bow band and the flank dome turret (`mark_number_r` and `_l`, 26 m, `text: "number"`; each leans with the
-widening flank so neither digit sinks into it). The number is data:
-`data/ships/names.json` `hull_numbers` gives each Hyperion name its own (`Hyperion` 21, `Lexington` 34, ...); `ShipNames.hull_number_of`
-reads it (a repeated name, "Hyperion 2", keeps its number) and `HullMarks.text_for` prints it. **Renegades**: red X marks on
-both tower flanks and the roof (`only_faction` `renegades`).
+| Planes | What the show has |
+|---|---|
+| the forward hull at 99 and 158 m | a nose narrower at its face that widens faster, and the keel pod's open chin under it |
+| the deck at 238 m | a rounder front than the model's square step |
+| the spine at 608, 702 and 741 m | a light cover over a wider, deep dark beam, for the model's narrow bar |
+| the engine block at 1 087 and 1 117 m | a deeper floor and round long edges; its width stays the model's |
 
-**Nose, emblem and floods (M10-T22 refinement)**: the bow's face is hull grey with a blue ring just behind it (`nose_ring_lip`
-and `nose_ring`, 50.3 to 58 m, behind a 0.3 m grey lip). Its centre is recessed 3.25 m (the V5c's 3.26 m) inside a 3 m lip
-(`nose_recess`; the V5c's lip is 7 to 11.5 m, too wide for the first STL's outer rods), the floor grey (`nose_face`); the antenna
-rods (lowered 2.5 m, `ARRAY_LOWER_M`), the torpedo tubes and the bow lamp all root in the floor. A forward dish hangs under the
-crown's saucer as both STLs have it (`forward_dish`, the V5c's: a flat face 11.3 m in radius at 346.1 m, no tilt, a feed ahead
-and a boom and post back to the saucer). The bow name and hull number are outlined in black; the emblem is a picture mark. The emblem and the tower's name sit on the smooth tower flank aft of the forward hull and
-the sponson (`EMBLEM_Z`), the emblem lit by a lamp on a bracket directly below it shining up (`flood_emblem`); a lamp on a post
-at the front of the roof lights the bow's name (`flood_name_roof`, on the axis); the crown floods as before. Each flood's pool
-is baked onto every hull part it reaches (`Flood.parts`).
+### Hardpoints
 
-### Fidelity (Q10)
+The capital contract (`docs/assets-capital/shared.md`), the counts `data/capitals/loadouts.json`'s (Q216).
 
-Against `references/EA-Hyperion-V5c.stl` (Q58): silhouettes top 0.944, side 0.918, front 0.963; width and height within 1 %,
-length 4.3 % over (the old STL's antenna rods reach past the V5c's bow); 31 per-part sections (`parts/ea_hyperion_fidelity.py`,
-`test_ea_hyperion.py`) all at 0.926 or over, no exemptions.
+| Weapon | Mounts | Where |
+|---|---|---|
+| `ea_plasma_heavy` | `plasma_heavy_r`, `_l` | two stacked barrels each in the well of the deck's slope, on a hinge: up and down only, from 5 degrees below level to 40 above (45 in all), at rest 12 above; the ship turns to aim them |
+| `ea_plasma_medium` | `plasma_flank_r`, `_l` | dome turrets on the forward hull's flanks |
+| `ea_pulse_light` | `pulse_tower`, `pulse_deck`, `pulse_engines`, `pulse_keel` | dome turrets on the crown, the deck, the engine block and the aft drum under the tower |
+| `ea_interceptor` | `interceptor_module`, `interceptor_keel` | dome turrets on the module and the fore drum under the tower |
+| `ea_particle_cannon` | `particle_r`, `_l` | round lenses in the fronts of the stubby side wings |
+| `ea_torpedo` | `torpedo_1`, `torpedo_2`, `_r` and `_l` | four vertical tubes under round covers on the module's roof |
+
+- The nose's and the chin's rod arrays are antennas, straight ahead; they hold no weapon.
+- `bays[]`: three single-Starfury bays in each flank of the hangar bump, each with a roll-up door 21.9 x 12.1 m (a 17.9 x 8.1 m Starfury with 2 m
+  clear, whatever the hull's length) and a hall 15.5 m deep.
+- `docking_ports[]`: one round port on the tower's aft face, no door. One shuttle at a time berths outside it; the ship carries none of its own (Q213).
+- `engines[]`: three bells, a third of the thrust each, facing aft, with their mouths' radius (32.6 m) for the plumes (T186).
+  `lights[]`: the arrays' tips, the bays, the running lights, the tower's lamps and the floods. `jump_point`: 1 000 m ahead; its size is worked out from
+  the hull (Q211). No capital has a bridge view (Q253).
+
+### Sections
+
+Eleven, each one break-up chunk: `bow`, `magazine` (the forward hull's aft part and the side wings), `bridge` (the tower), `hangar_r` and
+`hangar_l`, `truss`, `reactor` (the module), `spine_aft`, `fuel_r` and `fuel_l`, `engines`.
+
+### Surface (Q221): painted sheet metal
+
+- **Panels** (`styles/panel_skin.py`): panels of mixed sizes with joints that line up, whole panels a little apart in tone and gloss, fine
+  streaks along them, over a near tile of chips and scratches. On the forward hull's sides the joints run through, as staggered ones read as masonry there.
+- **Paint:** hull #727D8A, deck and panels #6C7582, dark parts #22252A, bands #164AB0; the beams, domes, tanks and covers are plain dark steel.
+  The bands close round the nose, the bow, the forward hull's aft end and the tower, with a line along the roof and the floor between them.
+- **The crown's yellow band gives light** and dims with the ship's lights, by the same path as the windows and lamps.
+- **Engines:** the light in the throats is painted. `THROAT_GLOW` in the style sets its share; at 0 the nozzles are dark, as a ship with
+  plumes shows them when it coasts (Q252).
+- **Markings** (`HullMarks`): the name across the bow's roof (light, over a dark print), along the roof on each side and on the tower's flanks
+  over the Earth Alliance emblem; the hull number on each flank of the forward hull, hull-gray digits in a thin black line over a black print to
+  their right and below. Name and number are each ship's own (`data/ships/names.json`); a number is two characters, 01 to ZZ.
+  A mark's `layer` orders prints that lie over each other. The renegades' red X stands on the tower's flanks and the deck.
+- **Floods** on the crown, the emblem and the chin; each one's pool of light is baked on the parts it reaches.
 
 ### In the game
 
-`assets/ships/ea_hyperion.tres`, catalogue `ea_hyperion` (class `destroyer`), 17 000 hull points (T03), reaction drive, opens its
-own jump points. `capital spawn ea_hyperion` names it from the list (`EAS Hyperion`, `EAS Lexington`, ...).
+`assets/ships/ea_hyperion.tres`, catalogue `ea_hyperion` (class `destroyer`), 17 000 hull points (T03), reaction drive, opens its own
+jump points. `capital spawn ea_hyperion` names it from the list (`EAS Hyperion`, `EAS Lexington`, ...).
 
-**Handling (Q200):** it comes about as the Nova does: pitch and yaw at up to 20 degrees a second on 1.225e12 and 1.215e12 N m
-(3 degrees a second squared), a half turn from rest to rest in 18.4 s with its bow never past the heading
-(`tests/integration/test_warship_turns.gd`). Roll, mass, mains and retros are T22's.
+**Handling (Q200):** pitch and yaw at up to 20 degrees a second, a half turn from rest to rest in 18.4 s with its bow never past the heading
+(`tests/integration/test_warship_turns.gd`).
 
-Look sheet (gitignored): `references/screenshots/M10-T22 Hyperion/look_sheet_final.png` (`model_sheet.sh` shots and the in-game
-broadside with the painted name and number, `in_game/broadside_name_number.png`).
+Look sheets (gitignored): `references/screenshots/M10-T22 Hyperion look sheet/`.
 
 ### Open for the human tester `(H)`
 
-- The look against the stills: light grey, band widths, the white hull number's outline in shadow.
-- At the player's flank view the number is easily hidden by a Starfury; it reads best from the capital's own side.
+- The hull reads flat in shade; the maintainer left it for later.
+- The look at the engines once the plumes are in (T186).

@@ -42,7 +42,9 @@ static func parse(text: String) -> Dictionary:
 	var numbers: Dictionary = {}
 	if raw.get("hull_numbers") is Dictionary:
 		for n: Variant in raw["hull_numbers"]:
-			numbers[str(n)] = str(int(raw["hull_numbers"][n]))
+			var number: String = _hull_number(raw["hull_numbers"][n])
+			if not number.is_empty():
+				numbers[str(n)] = number
 	return {"prefixes": prefixes, "names": names, "hull_numbers": numbers, "pools": _parse_pools(raw.get("pools"), names)}
 
 
@@ -159,6 +161,17 @@ static func hull_number_of(display_name: String, lists: Dictionary = {}) -> Stri
 	if words.size() > 1 and words[words.size() - 1].is_valid_int():
 		return numbers.get(" ".join(words.slice(0, words.size() - 1)), "")
 	return ""
+
+
+# A hull number as painted: two characters, digits or capital letters (`01` to `ZZ`), from text or a plain number; "" for anything else.
+static func _hull_number(raw: Variant) -> String:
+	var text: String = str(int(raw)).pad_zeros(2) if raw is float or raw is int else str(raw).to_upper()
+	if text.length() != 2:
+		return ""
+	for c: String in text:
+		if not (c >= "0" and c <= "9" or c >= "A" and c <= "Z"):
+			return ""
+	return text
 
 
 # The pools in `raw`, each with its names kept in order, once each, and without any a class list in `class_lists` already gives.

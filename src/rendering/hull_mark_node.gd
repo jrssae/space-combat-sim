@@ -54,7 +54,7 @@ static func create(mark: Dictionary, text: String, index: int, atlas: Dictionary
 	var quad := QuadMesh.new()
 	quad.size = Vector2(side * stretch, side)
 	node.mesh = quad
-	node.material_override = _material(texture, path, cell, int(atlas.get("columns", 1)), _colour(mark.get("colour")))
+	node.material_override = _material(texture, path, cell, int(atlas.get("columns", 1)), _colour(mark.get("colour")), int(mark.get("layer", 0)))
 	node.only_faction = StringName(str(mark.get("only_faction", "")))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.transform = Transform3D(basis, _vec(mark.get("position")) + normal.normalized() * HullMarks.STANDOFF_M + basis.x * shift)
@@ -148,8 +148,8 @@ static func picture_material(texture: Texture2D) -> StandardMaterial3D:
 	return m
 
 
-static func _material(texture: Texture2D, path: String, cell: Vector2i, columns: int, colour: Color) -> StandardMaterial3D:
-	var key: String = "%s|%d,%d|%s" % [path, cell.x, cell.y, colour.to_html()]
+static func _material(texture: Texture2D, path: String, cell: Vector2i, columns: int, colour: Color, layer: int = 0) -> StandardMaterial3D:
+	var key: String = "%s|%d,%d|%s|%d" % [path, cell.x, cell.y, colour.to_html(), layer]
 	if _materials.has(key):
 		return _materials[key]
 	var m := StandardMaterial3D.new()
@@ -161,6 +161,7 @@ static func _material(texture: Texture2D, path: String, cell: Vector2i, columns:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC  # crisp when the hull is seen edge-on
 	m.roughness = 0.6
 	m.metallic = 0.2
+	m.render_priority = layer  # see-through quads are sorted by their middles, which puts a dark print over its letters from ahead
 	_materials[key] = m
 	return m
 
