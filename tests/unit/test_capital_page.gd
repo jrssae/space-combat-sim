@@ -9,6 +9,8 @@ const TURRETS: Dictionary[StringName, int] = {
 	&"raider_strike_carrier": 0, &"ea_asimov": 0,
 }
 const LAYS_MINES: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii"]
+## The hulls that go by jumpgate only: they never show JUMP POINT.
+const NO_JUMP_POINT: Array[StringName] = [&"ea_nova", &"centauri_vorchan", &"ea_asimov"]
 const SMALLEST: Vector2 = Vector2(960.0, 540.0)
 ## The most entries the design gives a ship's first ring.
 const MOST_SYSTEMS: int = 5
@@ -48,6 +50,8 @@ func test_a_ring_shows_only_what_the_hull_has() -> void:
 		var expected: Array[String] = []
 		if TURRETS.get(type, 0) > 0:
 			expected.append("TURRETS")
+		if not NO_JUMP_POINT.has(type):
+			expected.append("JUMP POINT")
 		if LAYS_MINES.has(type):
 			expected.append("MINES")
 		assert_eq(_labels(CapitalPage.systems(cap, TurretOrders.Order.AT_WILL, "")), expected, "%s: its ring" % type)
@@ -81,6 +85,30 @@ func test_the_mines_entry_says_what_one_press_does() -> void:
 		assert_eq(CapitalPage.read(entry["payload"]), {"ship": ship, "system": CapitalPage.MINES, "order": case[2]}, str(case[0]))
 
 
+# What `OwnJumpPoint.state` says of a point, `open_s` -1 with none open.
+func _jump(open_s: float, drive_s: float, crew := Vector2i.ZERO, docking := false) -> Dictionary:
+	return {"open_s": open_s, "going": false, "crew": crew, "docking": docking, "edge_m": 900.0, "near_edge": false, "drive_s": drive_s,
+			"drive": 0.5, "recharge_s": 90.0}
+
+
+func test_the_jump_point_opens_in_one_press_and_then_has_a_page() -> void:
+	ship = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
+	for case: Array in [[_jump(-1.0, 0.0), "open it"], [_jump(-1.0, 41.2), "drive 42 s"]]:
+		var entry: Dictionary = CapitalPage.jump_entry(ship, case[0])
+		assert_eq(entry["sub"], case[1])
+		assert_eq(CapitalPage.read(entry["payload"]), {"ship": ship, "system": CapitalPage.JUMP, "order": CapitalPage.JUMP_OPEN})
+	var open: Dictionary = CapitalPage.jump_entry(ship, _jump(89.4, 80.0, Vector2i(13, 16)))
+	assert_eq(open["sub"], "open 90 s")
+	assert_false(open.has("payload"), "one press more: it is open already")
+	var ring: Array[Dictionary] = (open["page"] as Dictionary)["entries"]
+	assert_eq(_labels(ring), ["GO THROUGH", "CLOSE IT"] as Array[String])
+	assert_eq(ring[0]["sub"], "13 of 16 formed up")
+	assert_eq([CapitalPage.read(ring[0]["payload"])["order"], CapitalPage.read(ring[1]["payload"])["order"]], [CapitalPage.JUMP_GO, CapitalPage.JUMP_CLOSE])
+	assert_string_contains(ring[1]["detail"], "90 s again")
+	assert_eq(CapitalPage.crew_text(_jump(50.0, 0.0)), "all aboard")
+	assert_eq(CapitalPage.crew_text(_jump(50.0, 0.0, Vector2i(2, 5), true)), "5 coming home")
+
+
 func test_an_entry_carries_the_ship_it_is_for() -> void:
 	ship = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
 	var payload: String = CapitalPage.turret_ring(ship, TurretOrders.Order.AT_WILL, "")[1]["payload"]
@@ -106,7 +134,10 @@ func test_every_line_fits_in_the_smallest_window() -> void:
 		first.append(CapitalPage.mines_entry(ship, mines))
 	for title: String in [CommsMenuDirector.STATION_TITLE, "EAS THEMISTOCLES"]:
 		first.append(CapitalPage.guest({"title": title, "entries": []}))
-	var rings: Array = [[first, MOST_SYSTEMS]]
+	var open: Dictionary = _jump(120.0, 90.0, Vector2i(48, 48))
+	for jump: Dictionary in [_jump(-1.0, 120.0), open]:
+		first.append(CapitalPage.jump_entry(ship, jump))
+	var rings: Array = [[first, MOST_SYSTEMS], [CapitalPage.jump_ring(ship, open), 2]]
 	for order: TurretOrders.Order in TurretOrders.NAMES:
 		var ring: Array[Dictionary] = CapitalPage.turret_ring(ship, order, "EAS THEMISTOCLES BEAM EMITTERS")
 		rings.append([ring, ring.size()])

@@ -13,6 +13,8 @@ const PATH: String = "res://data/controls/autopilot_abort.json"
 const DEFAULT_HOLD_S: float = 1.0
 const GATE: StringName = &"gate"
 const DOCK: StringName = &"dock"
+## A capital's way into its own jump point.
+const JUMP_POINT: StringName = &"jump_point"
 const SHIP_DOCK: StringName = &"ship_dock"
 ## The player's cargo visit at Babylon 5's cargo bay, at any stage (M10-T101, Q127).
 const CARGO: StringName = &"cargo"
@@ -58,12 +60,14 @@ func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 
 
-## Which autopilot may be aborted now: `GATE`, `DOCK`, `CARGO`, or &"" (none flies the ship, or it is past its point of no return).
+## Which autopilot may be aborted now: `GATE`, `JUMP_POINT`, `DOCK`, `CARGO`, or &"" (none flies the ship, or it is past its point of no return).
 func offered() -> StringName:
 	if services == null or not services.player_alive:
 		return &""
 	if services.gates != null and services.gates.abort_offered():
 		return GATE
+	if services.own_ship != null and services.own_ship.jump.abort_offered():
+		return JUMP_POINT
 	if services.docking != null and services.docking.abort_offered():
 		return DOCK
 	if services.cargo_bay != null and services.cargo_bay.abort_offered():
@@ -107,6 +111,8 @@ func abort() -> String:
 	match kind:
 		GATE:
 			why = services.gates.abort()
+		JUMP_POINT:
+			why = services.own_ship.jump.abort()
 		DOCK:
 			why = services.docking.abort()
 		SHIP_DOCK:
@@ -127,7 +133,7 @@ func abort() -> String:
 func _register_console() -> void:
 	DebugConsole.registry.register_provider(&"autopilot", ConsoleVars.new({
 		&"offered": {"get": func() -> String: return String(offered()) if offered() != &"" else "none",
-				"doc": "Which autopilot a hold of X aborts now: gate, dock, cargo (a cargo visit, any stage), ship_dock, undock (mated on a ship's collar: the hold leaves it), or none (none flies, or it is past its point of no return)"},
+				"doc": "Which autopilot a hold of X aborts now: gate, jump_point (a capital into its own), dock, cargo (a cargo visit, any stage), ship_dock, undock (mated on a ship's collar: the hold leaves it), or none (none flies, or it is past its point of no return)"},
 		&"hold_s": {"get": hold_s, "unit": "s", "doc": "How long X is held to abort (data/controls/autopilot_abort.json)"},
 		&"prompt": {"get": prompt_line, "doc": "The abort prompt on screen"},
 		&"progress": {"get": progress, "doc": "How far the abort's hold has run, 0..1 (the bar)"},

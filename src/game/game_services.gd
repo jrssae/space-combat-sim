@@ -125,7 +125,8 @@ func player_type() -> StringName:
 func controls_locked() -> bool:
 	return (mission != null and mission.api != null and mission.api.controls_locked) or (gates != null and gates.locks_controls()) \
 			or (launches != null and launches.locks_controls()) or (docking != null and docking.locks_controls()) \
-			or (ship_docks != null and ship_docks.locks_controls()) or (cargo_bay != null and cargo_bay.locks_controls())
+			or (ship_docks != null and ship_docks.locks_controls()) or (cargo_bay != null and cargo_bay.locks_controls()) \
+			or (own_ship != null and own_ship.jump.locks_controls())
 
 
 ## Where the camera looks while an autopilot flies the player's ship, a world point, or null when none does: the one place
@@ -134,6 +135,8 @@ func autopilot_look_point() -> Variant:
 	if not player_alive or ship == null:
 		return null
 	var point: Variant = gates.autopilot_look_point() if gates != null else null
+	if point == null and own_ship != null:
+		point = own_ship.jump.autopilot_look_point()
 	if point == null and docking != null:
 		point = docking.autopilot_look_point()
 	if point == null and ship_docks != null and ship_docks.player_visit() != null:

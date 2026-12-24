@@ -104,7 +104,9 @@ brain's.
   `MissionFacts`. A mission's `destroyed` trigger means out of play, so it counts them as down, as it does raiders gone home docked.
 - **For a flown carrier.** `CapitalBrains.call_up(ship)` returns its `CarrierLeave`: `count()` (close enough, out), `last_s()`,
   `verdict`, `go()`, then `CapitalWithdraw.send` or `follow_point` as it crosses the mouth; `call_off(ship)` gives the wings their
-  earlier orders back; `leave_of(ship)`.
+  earlier orders back; `leave_of(ship)`. The player's own point (`OwnJumpPoint`, [§22.18](flown-capital.md)) sets `comes_back`: the fighters stay the
+  hangar's all the way, those docking are ordered home once (`call_home`) and nobody is given up for being late, since the pilot
+  leaves when they like; `pending()` lists those still on their way in.
 - **Console.** Provider `hangars`: `leaving`, `followed`, `left_behind`; `carriers`: the same for raids.
 - **Tests.** `test_carrier_leave` (unit: the verdicts, the clock, the lanes; integration: Nova, Omega and Hyperion slowly hurt, about
   to be lost, with nothing hostile, through a friendly point, a pilot's calls), `test_point_approach` (the ways in),

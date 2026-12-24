@@ -16,6 +16,9 @@ src/capital/capital_page.gd       CapitalPage, the rings of orders for the ship 
 src/capital/wing_page.gd          WingPage, the wings' rings and what the HUD and they read of a wing
 src/capital/turret_orders.gd      TurretOrders: the order each ship's turrets are under
 src/capital/capital_status.gd     CapitalStatus: the HUD's rows for the ship flown
+src/capital/own_jump_point.gd     OwnJumpPoint (OwnShipOrders' child): the ship's own jump point, opened, flown through or closed
+src/capital/own_jump_wing.gd      OwnJumpWing: the fighters that go along and come out with it
+src/capital/own_jump_shots.gd     OwnJumpShots: the takes outside the point, going in and coming out
 src/game/game_services.gd         build_player builds the seat for a capital's type
 ```
 
@@ -43,9 +46,8 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
   keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
   `flown_weapons`.
-- **Its orders** (Q207). The comms menu opens on "Your ship" with one entry per system the hull has (`CapitalPage.systems`; the
-  jump point joins there), and the selected station or ally as the last. An entry's payload names its ship, so an ally or a
-  fleet can use the same rings. No button of its own: Y and G stay free for a fleet menu.
+- **Its orders** (Q207). The comms menu opens on "Your ship" with one entry per system the hull has (`CapitalPage.systems`), and the
+  selected station or ally as the last. An entry's payload names its ship, so an ally or a fleet can use the same rings. No button of its own: Y and G stay free for a fleet menu.
 - **Turret orders** (`TurretOrders`) go to every gun and beam that fires by itself, as one group, the Omega's aft beams
   included (Q204); a hull with none shows no TURRETS. Interceptors and what is on the trigger never take them.
   - *On my target* follows the selected hostile and the part picked on it, live, through the ship's brain as an ally's attack order does
@@ -70,14 +72,32 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   - The wing keys 1 to 4 and 6 give the same five to all wings that are out (`OwnShipOrders.wing_keys`), and launch nobody; 7 and 8 do nothing
     here. In any other ship the keys and the ring are the player's own wing's.
   - Console: `shipcmd wings attack|form|will|defend|recall|launch [wing]`, `own_ship.wings`.
+- **Jump point** (`OwnJumpPoint`; size, time and what it does to ships: [§19.16](../world/vortex-traffic.md)). JUMP POINT, only on a hull
+  that opens one (`can_open_jump_point`), is one press: the point opens `AHEAD_M` (2 km) ahead of the bow. While the drive charges the entry shows
+  the seconds left. With the point open it leads to GO THROUGH, with how many fighters have formed up, and CLOSE IT.
+  - *Open.* The wings are called up as an AI's are ([§22.20](carrier-wings.md)): they dock, or form up with a hostile near. An order given to a
+    wing meanwhile is the one it goes back to. The point waits `WAIT_MOST_S` (120 s), longer while the bow is in the mouth or the autopilot flies.
+    Its hold range leaves the ship at least `ROOM_M` (1 km) to drift; the HUD warns with 40 % of that left, or 10 s before it is lost.
+    Past the range the point collapses. A gate jump, a docking or a mission that takes the controls closes it.
+  - *Through.* GO THROUGH flies the ship in (`GateHullRun`), or the pilot does by hand. Holding X gives the controls back until
+    `CarrierLeave.TURN_S` (4 s) before the mouth; from then on nothing turns the ship, and only then do the fighters follow, so none flies into
+    a point its ship never enters. A skips the takes; fighters that would have made it come along.
+  - *Behind it.* The view stays outside until the last fighter on its way is through or left, `HOLD_MOST_S` (30 s) at most. Then black, and the
+    ship comes out where it went in, facing the other way, with those that followed (for now, Q207). Those left behind fly on, clear of
+    the mouth. The chase camera is then still in the funnel, which is not drawn for it until it is out (`OwnJumpShots.is_veiled`).
+    The drive charged on the way, so opening the point out empties it again.
+  - *For a mission*: the signals `went_through` (in hyperspace) and `came_back`.
+  - Console: `shipcmd jump open|go|close`, `own_ship.jump`, `own_ship.jumps`; the abort is `autopilot`'s, kind `jump_point`.
 - **On the HUD** (`CapitalStatus`), in the wing roster's place at the top left: TURRETS with a bar of what still works, the order, and how many of
   those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING); INTERCEPTORS with its bar and ON;
   one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED, LOST);
-  MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe.
-  Amber: a cease fire, an order on a target with no hostile selected or, for a wing, one out of its reach (WAITS FOR), safe mines. Red and DOWN: none works; red and LOST: a wing with none left. A hull has a row only for what it has, and
+  MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe;
+  JUMP POINT, while one is open (the seconds left, fighters formed or coming home) or the drive charges (DRIVE and the seconds).
+  Amber: a cease fire, an order on a target with no hostile selected or, for a wing, one out of its reach (WAITS FOR), safe mines, a jump point
+  about to be lost (COLLAPSES IN, m) or in its last seconds. Red and DOWN: none works; red and LOST: a wing with none left. A hull has a row only for what it has, and
   a fighter none. The counts are the native rows' own (`standing` in `capital_gun_rows.rs` and `beam_rows.rs`), read every
   `OwnShipOrders.STATUS_EVERY_S` and at once after an order. A new system adds one more `{label, share, bar, state, state_color, down}` to
-  `CapitalStatus.rows`; `test_hud_text_overlap` holds the room for the jump point too. A line under the status line
+  `CapitalStatus.rows`; `test_hud_text_overlap` holds the room for all of them. A line under the status line
   confirms each order for `NOTICE_S`. Console: `shipcmd status`, `own_ship.status`.
 - **Where it starts.** Off Babylon 5's docking sphere, nose on the bay, as every hull too big for the bay (Q122), farther out by its
   own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in
@@ -99,6 +119,6 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     `HULL_SHOTS_S`. Control comes back once the stern is clear.
 - **Its fighters** wait aboard for orders and fly as wings ([A carrier's wings](carrier-wings.md)): the hangar launches and recalls
   nothing by itself, but a badly hurt fighter comes home.
-- **Not offered:** the fighters of a hull that carries them on cradles (it has none aboard), docking, opening its own jump point.
-- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_own_ship_status`, `test_own_ship_mines`, `test_own_ship_wings`, `test_wing_page`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+- **Not offered:** the fighters of a hull that carries them on cradles (it has none aboard), docking.
+- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_own_ship_status`, `test_own_ship_mines`, `test_own_ship_wings`, `test_own_jump_point`, `test_own_jump_rules`, `test_wing_page`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.

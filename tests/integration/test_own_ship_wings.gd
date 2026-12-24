@@ -85,7 +85,7 @@ func test_the_menu_launches_a_wing_straight_into_its_order_by_keys_and_pad() -> 
 	await _start(&"ea_omega")
 	assert_eq(_rows().get("DELTA 8"), "ABOARD")
 	await _press(InputAdapter.COMMS_MENU)
-	assert_eq(_entries(), PackedStringArray(["turrets", "wings"]))
+	assert_eq(_entries(), PackedStringArray(["turrets", "wings", "jump point"]))
 	assert_eq(main.comms.menu.radial.slots()[1]["sub"], "0 of 4 out")
 	await _press(InputAdapter.RADIAL_ENTRIES[1])
 	assert_eq(_entries(), PackedStringArray(["all wings", "delta 8", "echo 8", "foxtrot 8", "gamma 8"]))

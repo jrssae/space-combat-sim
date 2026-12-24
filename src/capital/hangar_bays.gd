@@ -51,6 +51,11 @@ func _wake() -> void:
 	push_error("HangarBays._wake: a subclass (CapitalHangar) must override it to wake its tick")
 
 
+# A craft is home: aboard, and back to its pool. A subclass must override it.
+func _on_docked(_craft: Ship) -> void:
+	push_error("HangarBays._on_docked: a subclass (CapitalHangar) must override it to take a craft in")
+
+
 ## The roll-up door of `bay` (null when it has none).
 func door_of(bay: String) -> BayDoorNode:
 	return ship.bay_doors.get(bay) as BayDoorNode
@@ -97,6 +102,17 @@ func mouth_in_use(bay: String) -> bool:
 		if cradles.bays[int(entry["cradle"])] == bay and not bool(entry["flying"]):
 			return true
 	return false
+
+
+## Every craft still in a bay's hands, out or in, is aboard now: the ship is off in its jump with them.
+func take_in_held() -> void:
+	for key: int in _held.keys():
+		var craft: Ship = _held[key]["ship"]
+		for bay: String in _bays:
+			(_bays[bay]["aboard"] as Array).erase(craft)
+		_let_go(key, false)
+		if is_instance_valid(craft) and not JumpCapability.is_destroyed(craft):
+			_on_docked(craft)
 
 
 # Whether every bay is at rest: nothing queued, its door shut, its lift up.
