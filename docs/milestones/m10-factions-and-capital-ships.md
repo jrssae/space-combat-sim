@@ -274,10 +274,11 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | not started |
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | not started |
 | [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not started |
+| [T190](m10/T190.md) | A | The Thunderbolt's missiles: under the wings, a limited number, for the player and the AI (Q256) | T50 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
-| [T50](m10/T50.md) | F | EA Thunderbolt fighter, model only | T01, T62; the Starfury's generator and style | Fable | in progress |
+| [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62; the Starfury's generator and style | Fable | in progress |
 | [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | in progress |
 | [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | not started |
 | [T53](m10/T53.md) | F | EA Asimov liner (Q84): the hull, its rotating band, a shuttle bay for two and four docking collars, AI shuttles docking and a player test scenario; liners in free-flight traffic (Q85) | T19, T62 | Fable | in progress |

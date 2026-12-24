@@ -32,7 +32,7 @@ which share one Claude account (Pro). **Lane B** is Thesisus (Max), which takes 
 | # | Task | Needs first |
 |---|---|---|
 | 1 | T154 capitals steer around rocks, T144 Babylon 5's far level: being pushed | - |
-| 2 | T111 sheen on small craft; T50 the Thunderbolt (46 %; M11 needs it) | - |
+| 2 | T111 sheen on small craft; T50 the Thunderbolt, then T190 its missiles | - |
 | 3 | T133, then T136, T134: far meshes right before more hulls use them | T183: it edits the capital generators |
 | 3b | T186 engine plumes on the big ships, before T33 and T24 are flown; then T188 a dead engine goes dark | - |
 | 3c | T167 the Nova: full suites, balance fights, the maintainer's OK | - |
