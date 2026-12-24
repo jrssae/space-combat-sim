@@ -75,9 +75,9 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
 - **Flight.** The hardpoints' `engines[]` become the step's mains with a stand-in retro at each main's place, pointing the other
   way (`CapitalPropulsion.layout`; an engine on the centre line counts on both sides). A `reaction` spec flies as written: its
   `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back; under 3 m/s it
-  coasts). A `gravitic` spec flies a copy whose retros and RCS give `gravitic_fraction` of the forward thrust, so the helm pushes along
-  every axis with the bow held. A gravitic hull with no `engines[]` (the Shadows') is its own drive (`HULL_DRIVE`), weakened only with its
-  reactors. A `handling` row in `capitals.json` sets its turning and thrust (`CapitalHandling`). `CapitalFlight` packs each ship's helm
+  coasts). A `gravitic` spec flies a copy whose retros and RCS give `gravitic_fraction` of the forward thrust (aside,
+  `gravitic_side_fraction`), so the helm pushes along every axis with the bow held. A gravitic hull with no `engines[]` (the Shadows') is
+  its own drive (`HULL_DRIVE`), weakened only with its reactors. `CapitalFlight` packs each ship's helm
   command and calls `step_core` once a tick on its own `ScsFlightStep`; forces are re-applied every tick, the core adds the frame's pull.
   The helm's turns are paced to what the torque can stop. Its `capital` brain steers the helm (M10-T16, §22.10) until `set_course` gives
   it orders; every helm is worked out natively in one call a tick (`ScsSimCore.capital_helm_commands`) and `CapitalFlight` shapes only a

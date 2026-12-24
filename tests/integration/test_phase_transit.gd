@@ -110,11 +110,11 @@ func test_a_beaten_one_gets_away_first_and_then_fades_with_no_jump_point() -> vo
 	var last: Dictionary = {"hp": INF, "covered": false}
 	var fired: Array[bool] = [false]
 	var stages: Array[int] = []
-	var points: Array[int] = [0]
+	var points: Array[int] = [0]  # its own: the enemy may flee by one
 	await _fly(60.0, func() -> bool:
 		var transit: PhaseTransit = _transit()
 		points[0] = maxi(points[0], get_tree().get_nodes_in_group(JumpVortex.GROUP).filter(
-				func(n: Node) -> bool: return (n as JumpVortex).is_active()).size())
+				func(n: Node) -> bool: return (n as JumpVortex).is_active() and (n as JumpVortex).opener == cap).size())
 		var stage: int = transit.stage_of(cap) if transit != null else -1
 		if stage >= 0 and (stages.is_empty() or stages.back() != stage):
 			stages.append(stage)

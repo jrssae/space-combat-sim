@@ -10,8 +10,9 @@ const CENTAURI: StringName = &"centauri"
 const BIG: String = "turret_big"
 const SMALL: String = "turret_small"
 ## What it is to do ahead, back and sideways, m/s2.
-const AHEAD_MPS2: float = 2.0
-const ASIDE_MPS2: float = 1.0
+const AHEAD_MPS2: float = 4.0
+const BACK_MPS2: float = 2.0
+const ASIDE_MPS2: float = 1.5
 ## How far off its lane, and off its heading, a craft may be between the prongs: the build test sweeps both craft in at this much.
 const OFF_LANE_M: float = 0.75
 const OFF_HEADING_DEG: float = 2.0
@@ -174,7 +175,7 @@ func test_it_spawns_from_its_catalog_entry_with_the_models_eight_turrets_and_not
 		assert_eq(pair.visual_pivot.find_children("*", "MeshInstance3D", true, false).is_empty(), pair.turns_only, "%s: the pair draws both" % pair.piece_name)
 
 
-func test_it_pushes_2_meters_a_second_squared_ahead_and_half_that_back_and_aside_with_its_bow_held() -> void:
+func test_it_pushes_ahead_back_and_aside_with_its_bow_held() -> void:
 	var cap: CapitalShip = _spawn(PRIMUS, CENTAURI, 5000.0)
 	if cap == null:
 		return
@@ -182,10 +183,10 @@ func test_it_pushes_2_meters_a_second_squared_ahead_and_half_that_back_and_aside
 	var bow: Vector3 = -cap.global_basis.z
 	var aside: Vector3 = cap.global_basis.x
 	var least_bow: Array[float] = [1.0]
-	for leg: Array in [[bow, AHEAD_MPS2], [-bow, ASIDE_MPS2], [aside, ASIDE_MPS2]]:
+	for leg: Array in [[bow, AHEAD_MPS2], [-bow, BACK_MPS2], [aside, ASIDE_MPS2]]:
 		var way: Vector3 = leg[0]
 		cap.linear_velocity = rest
-		cap.set_course(bow, rest + way * 200.0)
+		cap.set_course(bow, rest + way * 400.0)
 		var at: Array[Vector2] = []
 		var t0: float = SimClock.now()
 		await _fly(25.0, func() -> bool:

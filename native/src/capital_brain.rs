@@ -166,6 +166,8 @@ pub struct Tuning {
     pub engage_share: f64,
     /// How fast it closes or opens, m/s, and over how long it meets a range error, s.
     pub approach_mps: f64,
+    /// The pace to a way out: one its fighters keep up with round the turns before it.
+    pub leave_mps: f64,
     pub arrive_s: f64,
     /// How far it looks for targets, m.
     pub sensor_m: f64,
@@ -234,6 +236,7 @@ impl Default for Tuning {
             think_hz: 5.0,
             engage_share: 0.7,
             approach_mps: 40.0,
+            leave_mps: 40.0,
             arrive_s: 30.0,
             sensor_m: 30000.0,
             screen_min_m: 800.0,
@@ -610,7 +613,7 @@ fn think_one<F: Fn(i64) -> i64>(
             let way = sub(place_of(e.status.exit_at, origin), position);
             let d = f64::from(length(way));
             let dir = if d > 1.0 { div_s(way, d as f32) } else { attitude::nose(&basis) };
-            let speed = clampf(d / t.arrive_s, 0.0, t.approach_mps);
+            let speed = clampf(d / t.arrive_s, 0.0, t.leave_mps);
             Some(Course::bow(dir, add(job.rest, scale(dir, speed as f32))))
         }
         STATE_WITHDRAW => Some(Course::bow(attitude::nose(&basis), own_v)), // its exit is being found: it holds its course

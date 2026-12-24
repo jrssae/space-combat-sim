@@ -95,8 +95,8 @@ row of `ship_showcase`, behind the Vorchan II, and free flight offers it. Sounds
 | Beams, interceptors, fighters, mines | none |
 | Jump | its own point, 2 000 m ahead of the bow; a 90 s recharge. The mouth is 1 870 m across, twice the larger of its width and height (`VortexFit.for_ship`) |
 | Mass | 8.2e8 kg; its inertia is the build's estimate |
-| Drive | gravimetric (`gravitic`, `gravitic_fraction` 0.5): 2 m/s2 ahead, 1 back, sideways and up; it brakes with its bow held |
-| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 3, 3, 0.31 deg/s2; 20 deg/s (roll 2.4); 18.4 s, as the Nova |
+| Drive | gravimetric (`gravitic`, `gravitic_fraction` 0.5): 4 m/s2 ahead, 2 back, 1.5 sideways and up (`data/capitals/handling.json`, Q320); it brakes with its bow held |
+| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 35, 22, 44 deg/s2; 27 deg/s; 8.4 s: 75 % of the raider carrier's |
 
 - **Targets:** every turret spreads (`spread_targets`): each takes a target no other holds, the big ones capitals first, the small ones
   fighters first, and shares one, evenly, only when none is free. None fires through its own hull or another turret. Ordered onto a

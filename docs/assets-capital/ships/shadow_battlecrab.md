@@ -152,7 +152,7 @@ capitals' placeholders.
 | Drive, gravitic: ahead; back, sideways and up | 12; 2.4 m/s2 | 11; 2.2 | 10; 2.0 |
 | Top turn rate on every axis; a 180 deg turn by its AI | 43.2 deg/s; 5.9 s | 39.6; 6.3 s | 36; 6.7 s |
 
-The handling is one row a size in `handling` of `data/capitals/capitals.json` (`CapitalHandling`), not in the `.tres`. The beams'
+The handling is one row a size in `data/capitals/handling.json`; `scripts/capital_handling.py` writes it into the `.tres`. The beams'
 numbers are placeholders for the fight bench (M10-T90). Captains converge on a shared target and nothing holds them apart: three
 abreast 2 km apart do not touch (703 m at the nearest), 1.3 km apart they do, as they did with slower handling.
 

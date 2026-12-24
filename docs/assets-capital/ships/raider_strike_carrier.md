@@ -124,9 +124,10 @@ in the file and not built.
 A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/architecture/capital-ships.md`), spec
 `assets/ships/raider_strike_carrier.tres`:
 
-- **Flight:** 111 000 t, 2 m/s2 from its main engine, no retros (it turns about to brake), 2 m/s2 of side thrust, 36 degrees
-  a second at all times. A 180-degree turn takes about 6.0 s and ends 9.8 degrees past its heading, within 5 degrees after
-  6.2 s. 10 000 hull points; it opens its own jump point.
+- **Flight:** the baseline every capital's handling is measured against (Q320, `data/capitals/handling.json`). 111 000 t, 4 m/s2
+  from its one main engine (on the center line, so the flight step counts it on both sides), weak retros of 0.4 m/s2 (it turns about
+  to brake), 2 m/s2 of side thrust, 36 degrees a second at all times. A 180-degree turn takes 6.7 s from rest to rest, no more than
+  0.2 degrees past its heading. 10 000 hull points; it opens its own jump point.
 - **Damage:** the ten sections above, a hulk once it is disabled (a kill for a raid and a mission; the wreck
   stays), then the break-up by chunk. Only a raid's hulk is counted (`capitals_destroyed`): a carrier a mission places
   counts, as any capital, once it is destroyed. A lost section loses its cradles and kills the fighters clamped on it.

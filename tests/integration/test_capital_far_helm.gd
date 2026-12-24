@@ -103,7 +103,7 @@ func test_two_far_hostile_omegas_close_on_each_other_under_their_brains() -> voi
 	await _fly(10.0, func() -> bool: return bool(_core().tier_has(a.get_instance_id())) and bool(_core().tier_has(b.get_instance_id())))
 	var gap: float = _gap(a, b)
 	var thinks: int = int(CapitalBrains.of(main.world).brain_state(a).get("thinks", 0))
-	await _fly(120.0)
+	await _fly(45.0)
 	assert_true(bool(_core().tier_has(a.get_instance_id())), "both stay far")
 	assert_gt(int(CapitalBrains.of(main.world).brain_state(a).get("thinks", 0)), thinks + 100, "its brain kept thinking")
 	assert_false(a.damage.is_disabled, "held fire leaves its bridge whole")

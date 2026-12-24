@@ -97,8 +97,8 @@ Eleven, each one break-up chunk: `bow`, `magazine` (the forward hull's aft part 
 `assets/ships/ea_hyperion.tres`, catalogue `ea_hyperion` (class `destroyer`), 17 000 hull points (T03), reaction drive, opens its own
 jump points. `capital spawn ea_hyperion` names it from the list (`EAS Hyperion`, `EAS Lexington`, ...).
 
-**Handling (Q200):** pitch and yaw at up to 20 degrees a second, a half turn from rest to rest in 18.4 s with its bow never past the heading
-(`tests/integration/test_warship_turns.gd`). The mass is a set number; the inertia is this hull's, and the torques go with it.
+**Handling (Q320):** 95 % of the raider carrier's turning and side thrust and its 4 m/s2 ahead (`data/capitals/handling.json`): at up to 34.2
+degrees a second, a half turn from rest to rest in 7.0 s (`tests/integration/test_warship_turns.gd`). The mass is a set number; the inertia is this hull's, and the torques go with it.
 
 **Weapons:** the brain keeps the bow on its target, since its heavy cannons and beams bear nowhere else. On its pilot's trigger the cannons
 are the guns, then the beams and the torpedoes; the domes fire by themselves.

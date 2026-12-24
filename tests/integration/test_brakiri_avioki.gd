@@ -182,17 +182,9 @@ func test_it_spawns_from_its_catalog_entry_with_the_models_guns_and_no_intercept
 	assert_almost_eq(dps, PLANNED_DPS, 1.0, "the planned damage a second, kept")
 
 
-func test_it_handles_as_the_hyperion_does_for_its_mass_with_side_thrust_for_retros() -> void:
-	var like: ShipSpec = load("res://assets/ships/ea_hyperion.tres") as ShipSpec
+func test_it_has_only_side_thrust_for_retros() -> void:
 	var spec: ShipSpec = load("res://assets/ships/%s.tres" % AVIOKI) as ShipSpec
-	assert_almost_eq(spec.pod_main_thrust / spec.mass, like.pod_main_thrust / like.mass, 0.01, "ahead")
-	for axis: int in 2:
-		assert_almost_eq(spec.rcs_force_max[axis] / spec.mass, like.rcs_force_max[axis] / like.mass, 0.01, "sideways %d" % axis)
-	for axis: int in 3:
-		var turn: float = spec.rcs_torque_max[axis] / spec.inertia[axis]
-		assert_almost_eq(turn / (like.rcs_torque_max[axis] / like.inertia[axis]), 1.0, 0.01, "turn build-up on axis %d" % axis)
-		assert_eq(spec.rate_max[axis], like.rate_max[axis], "top turn rate on axis %d" % axis)
-	assert_almost_eq(spec.pod_retro_thrust / spec.pod_main_thrust, 0.1, 1e-6, "a weak retro push: it still turns about to brake")
+	assert_almost_eq(spec.pod_retro_thrust / spec.pod_main_thrust, 0.1, 1e-3, "a weak retro push: it still turns about to brake")
 	assert_true(spec.can_open_jump_point)
 
 

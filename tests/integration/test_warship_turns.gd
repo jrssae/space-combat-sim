@@ -1,12 +1,10 @@
 extends TestSteps
-## The Hyperion, the Avioki and the Primus come about as the Nova does (test_nova_handling.gd), the Sharlin more slowly, the
-## battlecrabs and the White Star much faster: half a turn from rest to rest in about 18.4 s, up to 30, or 4 to 7, without swinging past,
-## pitch as quick as yaw, by their own helm and under a pilot's hand. Each turn is flown and timed.
+## Each big warship comes about in the time its share of the raider carrier's turning gives it (data/capitals/handling.json): half a turn
+## from rest to rest without swinging past, pitch as quick as yaw, by its own helm and under a pilot's hand. Each turn is flown and timed.
 
-## Each hull's half turn, s: the Nova's, or a mightier or a nimbler hull's own.
-const NOVA_S: float = 18.4
-const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": NOVA_S, &"brakiri_avioki": NOVA_S, &"centauri_primus": NOVA_S,
-		&"minbari_sharlin": 30.0, &"isa_whitestar": 4.0,
+## Each hull's half turn by its helm, s.
+const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": 7.0, &"brakiri_avioki": 6.7, &"ea_nova": 7.3, &"ea_omega": 7.6,
+		&"centauri_primus": 8.4, &"minbari_sharlin": 8.4, &"isa_whitestar": 4.1,
 		&"shadow_battlecrab": 5.9, &"shadow_battlecrab_1500": 6.3, &"shadow_battlecrab_2000": 6.7}
 ## How near it each comes.
 const NEAR_S: float = 1.0

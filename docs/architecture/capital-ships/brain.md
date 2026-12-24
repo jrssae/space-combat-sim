@@ -32,6 +32,11 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   the row helmed (`capital_tier_helm`); each tick, before the tier's step, its helm's command is worked out from the row's
   pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course
   (`test_capital_far_fleet`: about 0.9 us a tick a capital, 1 and 6 threads byte for byte).
+- **Handling, one table** (Q320). `data/capitals/handling.json` says how every capital turns, slides and pulls ahead: the raider carrier's
+  numbers, each hull's share of its turning and side thrust, and its push ahead in m/s2, as flown. `scripts/capital_handling.py` writes them
+  into the specs as newtons for their mass and inertia (`--check` compares; a Python test runs it), and `test_capital_handling` flies every
+  built hull against the table. How a hull brakes stays its own: its retros' share of the mains, or its `gravitic_fraction`. The computer's captains close and open the
+  range at `approach_mps`, 80 m/s, and fly to a way out at `leave_mps`, 40: faster, their fighters swing wide of the mouth and miss it.
 - **The brain.** It thinks in the AI job (`brain_step::think_capitals`, after the fighters' pass) on the job's frozen rows, at 5 Hz:
   each capital on its own beat (its age in flown ticks plus its place at joining, never the core's clock), once a tick at most. Its
   answer (state, target, aim, attitude, course, events) is applied at the join to the entry whose stamp it was thought for (a ship
@@ -80,7 +85,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
 - **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one and its drive is charged (booked with
   `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
   its hull fits (`GateFit`), asked of its traffic control; the brain flies for the far end of the point. Through the gate the control
-  flies its helm (`CapitalShip.set_course` at the brain's `approach_mps`): round to the gate's axis in front, then in on
+  flies its helm (`CapitalShip.set_course` at the brain's `leave_mps`): round to the gate's axis in front, then in on
   `GateFacing.helm_course` with its bow on the axis (Q14), held short while an arrival has the gate;
   through, the ship leaves play (`CapitalBrains.withdrew`). None: it
   fights on, and looks again once its own drive has charged (`waits_for_drive`).

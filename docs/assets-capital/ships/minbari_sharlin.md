@@ -182,8 +182,8 @@ its highlight. The far mesh carries the same entry. No other hull has one; the p
 | Fighters | 15 Nials in three wings of five, out in about 20 s and home in about 50 |
 | Jump | its own point, 3 900 m ahead of the longest stalk; a 90 s recharge. The mouth is 3 904 m across, twice the ship's height. No jumpgate takes it: it stands taller than the gate's mouth |
 | Mass | 1.493e9 kg; its inertia is the build's estimate |
-| Drive | gravitic (`gravitic_fraction` 0.5): 1.5 m/s2 ahead, 0.75 back, sideways and up; it brakes with its bow held |
-| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 1.3, 1.3, 0.23 deg/s2; 8 deg/s (roll 2); 30.9 s by its AI, 28.3 s by hand |
+| Drive | gravitic (`gravitic_fraction` 0.5): 4 m/s2 ahead, 2 back, 1.5 sideways and up (`data/capitals/handling.json`, Q320); it brakes with its bow held |
+| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 35, 22, 44 deg/s2; 27 deg/s; 8.4 s by its AI, 8.1 s by hand: 75 % of the raider carrier's |
 
 - **Targets:** the main beams take capitals first. The small ones keep to small craft: they do not follow the brain's order, take ships before
   capitals, and of the ships in reach one the fewest of the others hold, so they part among a squadron (`Beam::small_craft`,

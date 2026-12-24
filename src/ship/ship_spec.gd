@@ -99,6 +99,8 @@ const ASSET_ROOT: String = "res://assets/generated"
 @export var propulsion: StringName = &"reaction"
 ## A gravitic hull's thrust along any axis other than forward, as a fraction of its forward thrust (Q51); unused for reaction.
 @export_range(0.0, 1.0) var gravitic_fraction: float = 0.0
+## Sideways and up, when that is another fraction than the one it brakes with; under 0 it is `gravitic_fraction` there too.
+@export_range(-1.0, 1.0) var gravitic_side_fraction: float = -1.0
 
 
 ## Whether the asset has a first-person `cockpit_interior.obj` (the Starfury does; AI ships such as the raider do not,

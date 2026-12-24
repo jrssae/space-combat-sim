@@ -122,7 +122,7 @@ var _tier_type_spec: ShipSpec = null
 static func create(type: StringName, p_faction: StringName, display_name: String, velocity: Vector3,
 		spec_override: ShipSpec = null) -> CapitalShip:
 	var catalog: ShipCatalogData = ShipCatalog.data()
-	var loaded: ShipSpec = CapitalHandling.spec_of(type) if catalog.has(type) and catalog.role(type) == &"capital" else null
+	var loaded: ShipSpec = load(catalog.spec_path(type)) as ShipSpec if catalog.has(type) and catalog.role(type) == &"capital" else null
 	if loaded != null and spec_override != null:
 		loaded = spec_override
 	if loaded == null:

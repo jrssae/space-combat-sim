@@ -254,8 +254,8 @@ pieces within 2 cm, facing the same way, overlapping): 481 pairs before, mostly 
 ### In the game
 
 `assets/ships/ea_omega.tres`, catalogue `ea_omega`, capital class `destroyer` (heard 500 km out, a 90 s jump recharge):
-1.05e9 kg, 1.2 m/s2 on its four mains with stand-in retros at half a main (reaction, Q51: no flip), turns at 2 degrees a
-second (1.5 in roll), 30 000 hull points, opens its own jump points. `CapitalShip` builds it; the drum is a `CapitalRotor`
+1.05e9 kg, 4.4 m/s2 on its four mains with stand-in retros at half a main (reaction, Q51: no flip), turns at 30.6 degrees a
+second, a half turn in 7.6 s, 85 % of the raider carrier's (`data/capitals/handling.json`, Q320), 30 000 hull points, opens its own jump points. `CapitalShip` builds it; the drum is a `CapitalRotor`
 (an `AnimatableBody3D`, as the station's drum) whose hits are named `drum_hub`, `hangar_r` or `hangar_l`. Destroyed, it leaves
 play through the destruction director, its sections gone from the core; the staged break-up along its section chunks is
 T11's. Its guns, beams, missiles and interceptors fire when T12 to T14 put capital weapons on the native rows; the weapon

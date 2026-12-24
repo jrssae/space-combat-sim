@@ -7,8 +7,8 @@ extends GutTest
 const STAR: StringName = &"isa_whitestar"
 const ISA: StringName = &"isa"
 ## What it is to do ahead, back and sideways, m/s2.
-const AHEAD_MPS2: float = 8.0
-const ASIDE_MPS2: float = 4.0
+const AHEAD_MPS2: float = 30.0
+const ASIDE_MPS2: float = 15.0
 const SPEED_UP: float = 4.0
 const FAST: float = 8.0
 
@@ -135,7 +135,7 @@ func test_no_capital_pulls_ahead_as_hard_and_it_brakes_with_its_bow_held() -> vo
 	for leg: Array in [[bow, AHEAD_MPS2], [-bow, ASIDE_MPS2], [cap.global_basis.x, ASIDE_MPS2]]:
 		var way: Vector3 = leg[0]
 		cap.linear_velocity = rest
-		cap.set_course(bow, rest + way * 400.0)
+		cap.set_course(bow, rest + way * 900.0)
 		var at: Array[Vector2] = []
 		var t0: float = SimClock.now()
 		await _fly(12.0, func() -> bool:

@@ -387,7 +387,7 @@ these requirements (Q123):
 - **Spawn:** a capital is too big for any bay, so free flight starts with it near Babylon 5's docking sphere, facing the
   docking bay, out of the traffic lanes (Q122). Check the spawn is clear of the station and the lanes.
 - **Camera:** the chase camera pulls out to the hull's size and stays clear of it; the HUD and the YOU panel show this hull.
-- **Flight:** every thruster axis answers on the hull's own spec; its slow turn is the intended feel.
+- **Flight:** `data/capitals/handling.json` has its row (Q320), written by `scripts/capital_handling.py`.
 - **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
 - **Weapons:** what is locked ahead fires on the trigger, a mode at a time (guns, beams, missiles, mines); what turns by itself fires
   on its own (Q195). Add the hull to the tables of `test_flown_weapons`.

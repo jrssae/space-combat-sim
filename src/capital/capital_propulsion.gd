@@ -8,10 +8,10 @@ extends RefCounted
 ## - **Reaction** (EA, Drazi and other reaction drives): the mains, and stand-in retros at the mains' places pointing the other
 ##   way at the spec's `pod_retro_thrust` a nozzle. Below `RETRO_BRAKE_SHARE` of the mains they are only maneuvering thrust: the
 ##   hull turns about and burns to brake (the native helm, M10-T16), as one with none (0) does.
-## - **Gravitic** (Minbari, Vorlon, Shadow, ISA): the same nozzles, but backward and sideways thrust are `gravitic_fraction` of the
-##   forward thrust, so it never needs to flip. A gravitic hull with no `engines[]` at all (the Shadows') is its own drive
-##   (`HULL_DRIVE`): it pushes at its centre of mass as two main nozzles, no hit takes a part of it, and only the reactor's
-##   power weakens it.
+## - **Gravitic** (Minbari, Vorlon, Shadow, ISA): the same nozzles, but backward and sideways thrust are fractions of the forward
+##   thrust (`gravitic_fraction`, `gravitic_side_fraction`), so it never needs to flip. A gravitic hull with no `engines[]` at all
+##   (the Shadows') is its own drive (`HULL_DRIVE`): it pushes at its centre of mass as two main nozzles, no hit takes a part of it,
+##   and only the reactor's power weakens it.
 
 const REACTION: StringName = &"reaction"
 const GRAVITIC: StringName = &"gravitic"
@@ -112,15 +112,17 @@ static func has_weak_retros(spec: ShipSpec) -> bool:
 
 
 ## The spec the flight step is given: `spec` itself for a reaction hull; for a gravitic one a copy whose retros and RCS give
-## `gravitic_fraction` of the forward thrust (`mains` main nozzles of `pod_main_thrust` each) along every other axis.
+## their fractions of the forward thrust (`mains` main nozzles of `pod_main_thrust` each): `gravitic_fraction` backward,
+## `gravitic_side_fraction` sideways and up.
 static func flight_spec(spec: ShipSpec, mains: int) -> ShipSpec:
 	if not is_gravitic(spec):
 		return spec
 	var out: ShipSpec = spec.duplicate() as ShipSpec
 	var fraction: float = clampf(spec.gravitic_fraction, 0.0, 1.0)
-	var forward: float = spec.pod_main_thrust * float(maxi(mains, 0))
+	var side: float = fraction if spec.gravitic_side_fraction < 0.0 else minf(spec.gravitic_side_fraction, 1.0)
+	side *= spec.pod_main_thrust * float(maxi(mains, 0))
 	out.pod_retro_thrust = spec.pod_main_thrust * fraction
-	out.rcs_force_max = Vector3(forward * fraction, forward * fraction, 0.0)
+	out.rcs_force_max = Vector3(side, side, 0.0)
 	return out
 
 

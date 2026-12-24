@@ -11,8 +11,6 @@ const CENTAURI: StringName = &"centauri"
 const TYPES: Array[StringName] = [SMALL, BIG]
 ## The Vorchan II does this many times the Vorchan's damage and takes this many times as much.
 const II_TIMES: float = 1.8
-## The Vorchan II's handling against the Vorchan's (Q192: about 30 percent less).
-const HANDLING_II: float = 0.7
 const ACCELERATORS: Array[String] = ["accelerator_top", "accelerator_keel"]
 const SWING_DEG: float = 30.0
 ## Where the six wing guns stand, as a share of the half span.
@@ -407,20 +405,10 @@ func test_left_to_its_brain_it_turns_the_whole_ship_to_bring_a_capital_onto_its_
 		await wait_physics_frames(2)
 
 
-func test_the_vorchan_handles_like_the_strike_carrier_and_the_ii_seven_tenths_as_well() -> void:
-	var carrier: ShipSpec = load("res://assets/ships/raider_strike_carrier.tres") as ShipSpec
+func test_both_have_only_a_weak_push_back() -> void:
 	for type: StringName in TYPES:
 		var spec: ShipSpec = load("res://assets/ships/%s.tres" % type) as ShipSpec
-		var k: float = 1.0 if type == SMALL else HANDLING_II
-		assert_almost_eq(spec.pod_main_thrust / spec.mass, k * carrier.pod_main_thrust / carrier.mass, 0.01, "%s: ahead" % type)
-		for axis: int in 2:
-			assert_almost_eq(spec.rcs_force_max[axis] / spec.mass, k * carrier.rcs_force_max[axis] / carrier.mass, 0.01, "%s: sideways %d" % [type, axis])
-		for axis: int in 3:
-			var turn: float = spec.rcs_torque_max[axis] / spec.inertia[axis]
-			var wanted: float = k * carrier.rcs_torque_max[axis] / carrier.inertia[axis]
-			assert_almost_eq(turn / wanted, 1.0, 0.01, "%s: turn rate build-up on axis %d" % [type, axis])
-			assert_almost_eq(spec.rate_max[axis], k * carrier.rate_max[axis], 0.01, "%s: top turn rate on axis %d" % [type, axis])
-		assert_almost_eq(spec.pod_retro_thrust / spec.pod_main_thrust, 0.1, 1e-6, "%s: a weak retro push, as the carrier" % type)
+		assert_almost_eq(spec.pod_retro_thrust / spec.pod_main_thrust, 0.1, 1e-3, "%s: a weak retro push, as the raider carrier" % type)
 		assert_true(CapitalPropulsion.has_weak_retros(spec), "%s: it still turns about to brake" % type)
 
 

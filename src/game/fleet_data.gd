@@ -217,7 +217,7 @@ static func hull_name(type: StringName) -> String:
 
 # The hull's numbers, a capital's too (`ShipCatalog.spec_for` knows the small ones only).
 static func _spec(type: StringName) -> ShipSpec:
-	return CapitalHandling.spec_of(type)
+	return load(ShipCatalog.data().spec_path(type)) as ShipSpec if ShipCatalog.data().has(type) else null
 
 
 static func _capitals(raw: Variant, source: String) -> Variant:

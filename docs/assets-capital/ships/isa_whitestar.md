@@ -95,8 +95,8 @@ Sounds are the other capitals' placeholders.
 | Fighters | 2 Nials, one after the other through the stern |
 | Jump | its own point, a 60 s recharge; it fits a jumpgate too |
 | Mass | 1.94e7 kg; its inertia is the build's estimate |
-| Drive | gravitic (`gravitic_fraction` 0.5): 8 m/s2 ahead, the hardest of all capitals (the next have 4), 4 back, sideways and up |
-| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 75, 75, 135 deg/s2; 54 deg/s (roll 81); about 4 s |
+| Drive | gravitic (`gravitic_fraction` 0.5): 30 m/s2 ahead, as the Starfury (Q320, `data/capitals/handling.json`), 15 back, sideways and up |
+| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 90, 90, 180 deg/s2; 60 deg/s (roll 90), all as the Starfury; 4.1 s |
 
 - **Every gun is locked ahead** (`crossing.locked_ahead`): the four beside the middle line meet on it at the target's range, no nearer than
   119 m. The laser on it has nothing to turn; it is locked for the 25 degree cone in which the helm finds its targets.

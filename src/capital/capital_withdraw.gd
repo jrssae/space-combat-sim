@@ -67,7 +67,7 @@ static func reach_s(ship: CapitalBody, at: Vector3, mps: float, rest: Vector3) -
 
 ## How fast a capital flies to its way out, m/s.
 static func approach_mps() -> float:
-	return maxf(float(CapitalData.table("capital_brain").get("approach_mps", 40.0)), 1.0)
+	return maxf(float(CapitalData.table("capital_brain").get("leave_mps", 40.0)), 1.0)
 
 
 ## Books `ship`'s way out and returns `{via, at}` (`at` the universe point its helm flies for, null for none). `pool` opens its

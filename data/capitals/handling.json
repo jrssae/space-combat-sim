@@ -1,0 +1,31 @@
+{
+ "_doc": "M10-T210 (Q320): how every capital handles, in one place. scripts/capital_handling.py writes these numbers into assets/ships/<id>.tres (run it after an edit; its --check and tests/integration/test_capital_handling.gd fail when a spec and this table disagree). baseline: the raider carrier's top turn rate, turn build-up (pitch, yaw, roll) and side thrust. ships: share is a hull's part of all three; ahead_mps2 what its mains give it, all nozzles together; nozzles how many main nozzles it flies with (an engine on the center line counts twice, and a hull that is its own drive flies on two, CapitalPropulsion.layout). A ship with rate_dps, turn_dps2 and side_mps2 of its own has no share. Retros are not here: a hull keeps its spec's share of the mains. A hull with no spec yet waits here for the one that builds it, which adds its nozzles.",
+ "baseline": {"rate_dps": [36.0, 36.0, 36.0], "turn_dps2": [46.68, 29.65, 58.17], "side_mps2": 2.0},
+ "ships": {
+  "raider_strike_carrier": {"share": 1.0, "ahead_mps2": 4.0, "nozzles": 2},
+  "brakiri_avioki": {"share": 1.0, "ahead_mps2": 4.0, "nozzles": 2},
+  "centauri_vorchan": {"share": 1.1, "ahead_mps2": 4.0, "nozzles": 2},
+  "ea_hyperion": {"share": 0.95, "ahead_mps2": 4.0, "nozzles": 4},
+  "ea_nova": {"share": 0.9, "ahead_mps2": 4.0, "nozzles": 4},
+  "centauri_vorchan_ii": {"share": 0.9, "ahead_mps2": 4.0, "nozzles": 2},
+  "ea_omega": {"share": 0.85, "ahead_mps2": 4.4, "nozzles": 4},
+  "ea_asimov": {"share": 0.85, "ahead_mps2": 4.0, "nozzles": 4},
+  "minbari_sharlin": {"share": 0.75, "ahead_mps2": 4.0, "nozzles": 4},
+  "centauri_primus": {"share": 0.75, "ahead_mps2": 4.0, "nozzles": 4},
+  "isa_whitestar": {"rate_dps": [60.0, 60.0, 90.0], "turn_dps2": [89.76, 89.76, 179.9], "side_mps2": 15.0, "ahead_mps2": 30.0, "nozzles": 4},
+  "shadow_battlecrab": {"share": 1.2, "ahead_mps2": 12.0, "nozzles": 2},
+  "shadow_battlecrab_1500": {"share": 1.1, "ahead_mps2": 11.0, "nozzles": 2},
+  "shadow_battlecrab_2000": {"share": 1.0, "ahead_mps2": 10.0, "nozzles": 2},
+  "narn_gquan": {"share": 0.85, "ahead_mps2": 4.0},
+  "ea_warlock": {"share": 0.95, "ahead_mps2": 6.0},
+  "isa_victory": {"share": 0.85, "ahead_mps2": 8.0},
+  "ea_explorer": {"share": 0.7, "ahead_mps2": 3.0},
+  "drakh_carrier": {"share": 0.7, "ahead_mps2": 3.0},
+  "drazi_sunhawk": {"share": 1.1, "ahead_mps2": 6.0},
+  "drazi_stormfalcon": {"share": 1.1, "ahead_mps2": 6.0},
+  "drazi_warbird": {"share": 1.1, "ahead_mps2": 6.0},
+  "vree_xill": {"share": 1.15, "ahead_mps2": 6.0},
+  "vorlon_transport": {"share": 1.15, "ahead_mps2": 14.0},
+  "vorlon_heavy_cruiser": {"share": 1.0, "ahead_mps2": 8.0}
+ }
+}

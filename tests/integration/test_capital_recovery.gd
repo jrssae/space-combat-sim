@@ -257,7 +257,7 @@ func test_a_shadow_ship_that_loses_a_section_drifts_and_holds_its_fire_for_eight
 	var bow: Vector3 = -main.ship.global_basis.z
 	for cap: CapitalShip in caps:
 		cap.set_course(bow.rotated(main.ship.global_basis.y, 1.0), rest + bow * 40.0)
-	await _fly(6.0)
+	await _fly(2.0)  # still coming about
 	assert_true(_is_far(far) and not _is_far(near))
 	for cap: CapitalShip in caps:
 		cap.damageable.invulnerable = false
