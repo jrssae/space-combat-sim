@@ -163,8 +163,8 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
   m into the side walls (`AirlockLeaves.CARGO_KINDS`, `cargo_bay_doors_across`); open, they end inside the 337 m side hull. Floods
   `cargo_bay_flood_*` light the room red behind them and their front in the mouth's dimmer red. The pods' traffic heeds them
   (`CargoDoorGate`): a block or a cargo pod crosses their plane only while they stand open, goes into the back wall or comes out
-  of it only while they are shut, and up to four blocks lie behind them, each on a lane of its own (`CargoFerryPlan.SLOTS`, 2 by
-  2); they open for anything waiting at them (a mover within `commit_m` of its stop with them open counts as in the doorway) and
+  of it only while they are shut, and blocks lie behind them on up to four lanes (`CargoFerryPlan.SLOTS`, 2 by
+  2), a formation's nose to tail; they open for anything waiting at them (a mover within `commit_m` of its stop with them open counts as in the doorway) and
   shut once the doorway is empty and something waits at the wall, unless a block is still coming in. The job tells them what waits
   where (`CargoFerryJob.gate`) and the fleet does for every pod; the station steps them (`StationCargoDoors`), and
   `CargoLoadTime`'s off-screen run steps its own, so the visit's time counts them. Timing in `data/station/cargo_doors.json`.

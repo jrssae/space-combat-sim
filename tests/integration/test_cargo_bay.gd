@@ -324,6 +324,8 @@ func test_a_rolled_ship_is_righted_before_the_pods_come_so_the_tanks_go_on_their
 	var s: Station = main.far_props.station
 	var xform: Transform3D = main.ship.global_transform
 	main.ship.reset_to(Transform3D(Basis(-xform.basis.z, PI * 0.5) * xform.basis, xform.origin))
+	# Pods for one tank only, so the ship is still at work when it is on.
+	_keep_busy(s.cargo_pods, CargoPodFleet.CAPACITY - 2)
 	await _ticks(2)
 	assert_gt(main.ship.global_basis.y.angle_to(s.global_basis.y), 1.0, "on its side")
 	_fast()
@@ -339,3 +341,15 @@ func test_a_rolled_ship_is_righted_before_the_pods_come_so_the_tanks_go_on_their
 	var slot: Vector3 = main.ship.global_transform * (cargo._pods[trip.pod_name]["offset"] as Vector3)
 	assert_lt(s.to_global(trip.pose_at(0.0).origin).distance_to(slot), 3.0, "where the pods brought it")
 	assert_true(main.cargo_bay.abort().is_empty())
+
+
+# `n` of the station's cargo pods are out on another job: they hang in the bay and never come home.
+func _keep_busy(fleet: CargoPodFleet, n: int) -> void:
+	var plan: CargoFerryPlan = CargoFerryPlan.build(main.far_props.station.hardpoints.cargo_bay,
+			Hardpoints.load_collision_only(CargoPodScene.HARDPOINTS))
+	for i: int in n:
+		var m := CargoPodMotion.new()
+		var routes: Array[BotRoute] = plan.routes_for(i)
+		m.setup(routes[0], routes[1], Vector3.UP, 0.0)
+		m.carry(null, 0)
+		fleet.add_pod(m)

@@ -25,10 +25,10 @@ only in how many cargo sections they carry and of which kind.
 | `hull_cylinder` | a horizontal `lathe` with 5.9 m domes and a straight barrel, paint bands as per-segment materials. `parts/hull.py`'s `cylinder_hull` paints bands the same way but stands on Y with conical shoulders, so this is a new part. Also every tank. | 17.53 m x 75.5 m |
 | `engine_section` | a `lathe` collar, four `lathe` propellant tanks round a central one, U-shaped `sweep_rect` feed pipes, and `propulsion.nozzle` for the bell | 9.6 m collar, bell exit 6.3 m, 22.6 m long |
 | `cargo_arm` | a `box` arm and a `sweep_rect` brace | 13.0 x 6.0 x 4.5 m |
-| `pod_rail` | a `lathe` rod with `box` end blocks | 2.74 m x 41.4 m |
-| `transport_pod` | `prism` of the kite outline (inboard end face 6.02 m, ridge 17.27 m at 31 % of the width, outboard end face 3.80 m) extruded along the pod's length and turned so the extrusion runs along z (along x for the Saturn 3). The end faces are recessed: an inset ring (`inset_convex_polygon`) with ladder ribs as `box`es inside. The 3.65 m end bands are a second, slightly larger prism. Trim (stripe, hazard band, rust-red top) is material bands on the prism's faces. | 31.06 x 17.27 x 43.03 m |
+| `pod_rail` | a `lathe` rod with `box` end blocks; the box hangs on it, and it stays on the ship when the box comes off (its own collision box, in the hull's or the bow's chunk) | 2.74 m x 41.4 m |
+| `transport_pod` | `prism` of the kite outline (inboard end face 6.02 m, ridge 17.27 m at 31 % of the width, outboard end face 3.80 m) extruded along the pod's length and turned so the extrusion runs along z (along x for the Saturn 3). The end faces are recessed: an inset ring (`inset_convex_polygon`) with ladder ribs as `box`es inside. The 3.65 m end bands are a second, slightly larger prism. Trim (red stripe, hazard band) is material bands on the prism's faces, the same on every ship. | 31.06 x 17.27 x 43.03 m |
 | `transport_section` | a hull cylinder, four arms, four rails and four pods at the section-local stations of the design references | 100 m |
-| `tank_section` | three hull cylinders (the spine tank and two lower tanks at x ±16.51, 13.53 m below) with `sweep_rect` braces between them | 100 m |
+| `tank_section` | three hull cylinders (the spine tank and two lower tanks at x ±16.51, 13.53 m below) with `sweep_rect` braces between them; the braces' saddles follow the tank's round, belong to the spine tank's chunk and stay on the ship when a lower tank comes off | 100 m |
 | `junction` | the Saturn 8 transport's hexagonal `prism` module with struts to both domes; the Saturn 8 tanker's three hexagonal `prism` modules with recessed panels, `lathe` necks and joining plates | 13.3 x 10.6 m; 18.3 x 16.8 x 19.1 m each |
 | Saturn 3 cross-beam and pod blocks | `box`, `tapered_box`, and `wing.vent_grille` for the grilles | beam 56.4 m wide; blocks 6.3 x 4.4 x 13.4 m |
 
@@ -42,8 +42,13 @@ only in how many cargo sections they carry and of which kind.
 
 The length rule (Q16) is lead ship plus cargo: 49.3 m of lead ship ahead of the first section, 100 m per section, and
 the engine section's last 9.2 m behind the last section. The section's own stations, the Saturn 3's stack and every
-variant's z table are in the design references. Per-variant trim is variant data: the transports' pods get the red
-top stripe and the hazard band, the Saturn 3 pods rust-red tops, every tank the red and off-white bands.
+variant's z table are in the design references. Per-variant trim is variant data: every tank gets the red
+and off-white bands, every transport's and the Saturn 3's pods the standard box's paint.
+
+**The standard cargo box.** The Saturn 3, 4 and 8 carry one box: the same mesh, painted once in its own frame at 5 cm a texel
+(`BOX_TEXEL_M`, `core/standard_paint.py`) into the top rows of each hull's atlas, so every box draws the same texels wherever it
+hangs; a port box is the starboard one turned half round, not mirrored. Each box is a break-up chunk of its own whose origin is
+its middle, so any box fits any arm.
 
 ### Saturns: the rebuild, stage 1: the lead ship and the engine (M10-T97, Q129)
 
@@ -131,8 +136,8 @@ the GPU shots loaded and unloaded; the review's in `review/`).
 
 ## M5-T27 baseline mesh and texture budget (historical)
 
-These are the pre-rebuild counts and caps. M10-T97 supersedes them: the current hull counts are 23,830 / 22,326 / 33,626 /
-31,134 / 19,720 triangles for the Saturn 4 transport, Saturn 4 tanker, Saturn 8 transport, Saturn 8 tanker and Saturn 3
+These are the pre-rebuild counts and caps. M10-T97 supersedes them: the current hull counts are 23,830 / 22,446 / 33,626 /
+31,374 / 20,200 triangles for the Saturn 4 transport, Saturn 4 tanker, Saturn 8 transport, Saturn 8 tanker and Saturn 3
 respectively. The cruiser cap is 60,000 triangles, and `TEXEL_MAX_M` is 0.1 m.
 
 | Hull | Length | Triangles | Texel | Atlas fill | Turret triangles |
@@ -164,16 +169,16 @@ Per variant:
 
 | Variant | Length L | Mains at z | More turrets | Port / starboard | Top, top lamp | Chunks |
 |---|---|---|---|---|---|---|
-| `saturn_4_transport` | 158.5 | 158.48 | `dorsal_aft` (0, +9.3, 124.4) | the first pods' outboard tips (±53.4, -7.29, 74.3) | (0, +8.9, 75.0), lamp (0, +16.6, 99.4), range 48 m | `bow`, `hull`, `engine`, `pods_l`, `pods_r` |
+| `saturn_4_transport` | 158.5 | 158.48 | `dorsal_aft` (0, +9.3, 124.4) | the first pods' outboard tips (±53.4, -7.29, 74.3) | (0, +8.9, 75.0), lamp (0, +16.6, 99.4), range 48 m | `bow`, `hull` (with the arms and rails), `engine`, `pod_1l`, `pod_1r`, `pod_2l`, `pod_2r` |
 | `saturn_4_tanker` | 158.5 | 158.48 | `dorsal_aft` (0, +9.3, 124.4) | the lower tanks' flanks (±25.6, -13.53, 99.4) | (0, +8.9, 75.0), lamp (0, +16.6, 99.4), range 48 m | `bow`, `spine`, `engine`, `tank_l`, `tank_r` |
-| `saturn_8_transport` | 258.5 | 258.48 | `dorsal_mid` (0, +7.2, 149.4) | (±53.4, -7.29, 74.3) | (0, +8.9, 75.0), lamp (0, +21.5, 149.4), range 78 m | `bow`, `hull_1`, `junction`, `hull_2`, `engine`, `pods_1l`, `pods_1r`, `pods_2l`, `pods_2r` |
+| `saturn_8_transport` | 258.5 | 258.48 | `dorsal_mid` (0, +7.2, 149.4) | (±53.4, -7.29, 74.3) | (0, +8.9, 75.0), lamp (0, +21.5, 149.4), range 78 m | `bow`, `hull_1`, `junction`, `hull_2`, `engine`, `pod_1l`, `pod_1r` to `pod_4l`, `pod_4r` (the arms and rails with their `hull`) |
 | `saturn_8_tanker` | 258.5 | 258.48 | `dorsal_mid` (0, +9.0, 149.4) | (±25.6, -13.53, 99.4) | (0, +8.9, 75.0), lamp (0, +21.5, 149.4), range 78 m | `bow`, `spine_1`, `junction`, `spine_2`, `engine`, `tanks_1l`, `tanks_1r`, `tanks_2l`, `tanks_2r` |
-| `saturn_3_freighter` | 96.8 | 96.80 | none (Q19, Q20) | the lower pods' outboard ends (±46.8, -5.46, 79.7) | the top pod's ridge (0, +21.03, 74.08), lamp (0, +27.8, 79.7), range 36 m | `bow` (with the cross-beam and blocks), `pod_top`, `pod_l`, `pod_r`, `engine` (with the truss behind the drum frame) |
+| `saturn_3_freighter` | 96.8 | 96.80 | none (Q19, Q20) | the lower pods' outboard ends (±46.8, -5.46, 79.7) | the top pod's ridge (0, +21.03, 74.08), lamp (0, +27.8, 79.7), range 36 m | `bow` (with the cross-beam, blocks and rails), `pod_top`, `pod_l`, `pod_r`, `engine` (with the truss behind the drum frame) |
 
 Collision, per part (the main shapes; `hardpoints.json` has every primitive): the disc a box 28.26 x 7.6 x 27.63 m with the antenna inside it; each
 frame (forward and aft) a box 9.56 x 11.3 x 12.0 m round its members and a box round each side box and plate; the drum
 frame a box 21.7 x 19.3 x 8.2 m; each hull cylinder or tank a capsule of radius 8.77 m (it covers the 17.53 x 17.27 m polygon) and
-height 81.21 m along z (with its domes); each pod a box 35.2 x 17.22 x 44.8 m (turned for the Saturn 3) that also wraps its rail and blocks; each arm
+height 81.21 m along z (with its domes); each pod a box 31.06 x 17.22 x 43.03 m (turned for the Saturn 3) and its rail with the end blocks a box of its own, 4.47 x 5.75 x 44.83 m; each arm
 a box 13.0 x 4.5 x 6.0 m; the engine section a capsule of radius 4.8 m and height 22.6 m; the Saturn 8 transport's
 junction a box 15.36 x 13.3 x 24.52 m; the Saturn 8 tanker's three junction modules boxes of 18.3 x 16.8 x 19.1 m.
 

@@ -1,8 +1,9 @@
 extends GutTest
 ## The reference station's cargo bay doors as the cargo pods' traffic sees them (`CargoDoorGate`): they open for a mover waiting to
 ## cross and shut for one waiting at the back wall, stay open while anything is in the doorway, and every Saturn's and the
-## Bokmai's unload and load runs through them: blocks and pods cross the doors' plane only while they stand open, go into the back wall or come out of it
-## only while they are shut, up to four blocks lie behind them side by side, one on each lane there, and the job still finishes.
+## Bokmai's unload and load runs through them: blocks and pods cross the doors' plane only while they stand open, go into the back
+## wall or come out of it only while they are shut, blocks lie behind them on up to four lanes side by side, two on one lane only
+## when they fly as one formation, with room between them, and the job still finishes.
 
 const DT: float = 0.1
 const LIMIT_S: float = 1800.0
@@ -11,12 +12,14 @@ const HULLS: Array[String] = ["saturn_3_freighter", "saturn_4_transport", "satur
 
 var bay: Dictionary = {}
 ## Over a run: ticks something lay across the doors' plane, and those where the doors were not open then; what came out of or went
-## into the wall, and while the doors were not shut; the most blocks behind them at once, and two of them on one lane or touching.
+## into the wall, and while the doors were not shut; the most lanes with blocks and the most blocks behind them at once, and two
+## strangers on one lane, or two blocks touching.
 var crossing_ticks: int = 0
 var crossing_unopen: Array[String] = []
 var wall_changes: int = 0
 var wall_unshut: Array[String] = []
 var most_behind: int = 0
+var most_blocks: int = 0
 var crowded: Array[String] = []
 var _seen: Dictionary = {}
 
@@ -32,6 +35,7 @@ func before_each() -> void:
 	wall_changes = 0
 	wall_unshut.clear()
 	most_behind = 0
+	most_blocks = 0
 	crowded.clear()
 	_seen = {}
 
@@ -141,10 +145,12 @@ func test_every_cargo_vessel_both_ways_passes_only_open_doors_and_works_only_beh
 			assert_eq(crossing_unopen, [] as Array[String], "%s: crossed only while open" % label)
 			assert_gt(wall_changes, 0, "%s: things went into the wall or came out" % label)
 			assert_eq(wall_unshut, [] as Array[String], "%s: in and out of the wall only while shut" % label)
-			assert_between(most_behind, 1, job.gate.most_behind, "%s: no more blocks behind the doors than the room takes" % label)
+			assert_between(most_behind, 1, job.gate.most_behind, "%s: blocks on no more lanes behind the doors than the room takes" % label)
 			if loading:
 				assert_eq(most_behind, mini(plan.trips.size(), job.gate.most_behind), "%s: all go out together" % label)
-			assert_eq(crowded, [] as Array[String], "%s: one block on each lane behind the doors, none touching" % label)
+			if hull == "saturn_8_transport":
+				assert_eq(most_blocks, 8, "%s: the whole formation behind the doors at once" % label)
+			assert_eq(crowded, [] as Array[String], "%s: no strangers on one lane behind the doors, none touching" % label)
 			gut.p("%s with the doors: %.0f s" % [label, t])
 
 
@@ -165,9 +171,9 @@ func _run(job: CargoFerryJob) -> float:
 func _check(job: CargoFerryJob, at: String) -> void:
 	var gate: CargoDoorGate = job.gate
 	var crossing: Array[String] = []
-	var behind: int = 0
 	var boxes: Array[AABB] = []
-	var lanes: Array[int] = []
+	var lanes: Dictionary = {}
+	var behind: int = 0
 	for i: int in job.pods.size():
 		var p: FerryPod = job.pods[i]
 		var box: AABB = p.trip.pose_at(p.s) * AABB(-p.trip.size * 0.5, p.trip.size)
@@ -175,10 +181,12 @@ func _check(job: CargoFerryJob, at: String) -> void:
 			crossing.append("block %d" % i)
 		if not p.inside_wall() and box.end.z > gate.plane_z and not (p.done() and p.aboard()):
 			behind += 1
-			if lanes.has(p.trip.slot):
-				crowded.append("block %d shares lane %d at %s" % [i, p.trip.slot, at])
-			lanes.append(p.trip.slot)
-		if not p.done():
+			for other: int in lanes.get_or_add(p.trip.slot, []):
+				if not job.plan.together(job.trip_of[i], other):
+					crowded.append("block %d shares lane %d at %s" % [i, p.trip.slot, at])
+			(lanes[p.trip.slot] as Array).append(job.trip_of[i])
+		# In the back wall a block is in the station's store, hidden: more than four wait there for a lane.
+		if not p.done() and not p.inside_wall():
 			for k: int in boxes.size():
 				if boxes[k].intersects(box):
 					crowded.append("block %d touches another at %s" % [i, at])
@@ -189,7 +197,8 @@ func _check(job: CargoFerryJob, at: String) -> void:
 		if m.is_visible() and absf(m.position.z - gate.plane_z) < CargoFerryPlan.CRAFT_HALF_M:
 			crossing.append("pod %d" % k)
 		_seen_change("pod %d" % k, not m.is_visible(), at, gate)
-	most_behind = maxi(most_behind, behind)
+	most_behind = maxi(most_behind, lanes.size())
+	most_blocks = maxi(most_blocks, behind)
 	if not crossing.is_empty():
 		crossing_ticks += 1
 		if not gate.doors.is_open():

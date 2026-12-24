@@ -54,7 +54,8 @@ func test_a_pod_holding_a_tank_keeps_its_hands_on_the_face_as_the_tank_rolls() -
 			if craft.motion.pod != pod:
 				continue
 			var k: int = craft.motion.crew_index  # the longer way out leaves first (Q134), so the crew's order is not the hands'
-			var face: Vector3 = pod.pose().origin + pod.trip.offsets[k].normalized() * (pod.trip.size.z * 0.5 + CargoFerryPlan.GRIP_GAP_M)
+			var half_m: float = 0.5 * (pod.trip.size.x if pod.trip.side_held else pod.trip.size.z)
+			var face: Vector3 = pod.pose().origin + pod.trip.offsets[k].normalized() * (half_m + CargoFerryPlan.GRIP_GAP_M)
 			var hands: Vector3 = (craft.grip_point("r") + craft.grip_point("l")) * 0.5
 			worst = maxf(worst, hands.distance_to(face))
 			held += 1

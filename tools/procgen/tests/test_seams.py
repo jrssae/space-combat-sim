@@ -336,7 +336,11 @@ class CivilianLayoutTests(unittest.TestCase):
         pieces = saturn_family.with_twins(saturn_family.assemble(v, EA_CIVILIAN))
         drawn = {p.name for p in pieces if p.part.seams}
         self.assertEqual(sum(1 for name in drawn if name.endswith("cylinder")), 2)
-        self.assertEqual(sum(1 for name in drawn if "pod" in name), 8, "four pods and their twins")
+        boxes = [p for p in pieces if p.box is not None and "ribs" not in p.name]
+        self.assertEqual(len(boxes), 8, "four pods and their twins")
+        standard = saturn_family._place(saturn.transport_pod(EA_CIVILIAN), "box")  # what their one paint is drawn from
+        self.assertTrue(next(p for p in standard if p.name == "pod").part.seams)
+        self.assertEqual({p.box.part.name for p in boxes}, {"pod"}, "every one wears it")
         self.assertIn("disc", drawn)
         for p in pieces:
             if (any(word in p.name for word in PLAIN_WORDS) and not p.name.startswith("drum_")) or p.name.endswith(("arm", "arm_r", "arm_l")):

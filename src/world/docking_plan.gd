@@ -21,9 +21,9 @@ const AIRLOCK_SHORT_M: float = 145.0
 ## A docking ship stops at its lane's end, in the void behind the inner doors, and waits there until they have shut (M7-T25).
 const DOCKED_HOLD_S: float = 120.0
 ## Seconds a freighter rests at its turning point (so it slows into it), and the longest it waits at the hold point (the traffic
-## sends it on as soon as the bots have carried its cargo).
+## sends it on as soon as its cargo has been carried): longer than one cargo pod alone takes over a Saturn 8's eight boxes.
 const TURN_STOP_S: float = 1.0
-const WAIT_S: float = 1800.0
+const WAIT_S: float = 2400.0
 ## Lane speeds, m/s: the docking lane (through a 34 m tunnel) and the freighter's (a Saturn brakes at a few hundredths of a g).
 const DOCK_CRUISE_MPS: float = 45.0
 ## From the approach's far point in, a docking ship flies slower (M7-T25): it stops in the void behind the inner doors, and a

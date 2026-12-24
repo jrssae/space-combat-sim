@@ -8,7 +8,7 @@ extends GutTest
 
 const SCENARIO: String = "res://data/scenarios/station_launch.json"
 const SPEED_UP: float = 8.0
-const PODS: Dictionary = {"saturn_3_freighter": 3, "saturn_4_transport": 2, "saturn_4_tanker": 2, "saturn_8_transport": 4,
+const PODS: Dictionary = {"saturn_3_freighter": 3, "saturn_4_transport": 4, "saturn_4_tanker": 2, "saturn_8_transport": 8,
 		"saturn_8_tanker": 4}
 
 var main: Main
@@ -135,6 +135,35 @@ func test_each_saturn_is_unloaded_by_the_cargo_pods_and_leaves() -> void:
 		_run("traffic clear")
 
 
+func test_boxes_go_in_one_by_one_and_every_arm_stays_on_the_ship() -> void:
+	if not await _start():
+		pending("the babylon5_station_ref asset (or its cargo pods) is not generated")
+		return
+	var cargo: FreighterCargo = await _freighter("traffic freighter saturn_4_transport hold")
+	assert_not_null(cargo)
+	if cargo == null:
+		return
+	assert_eq(cargo.job.crew.size(), 4, "a cargo pod for each of the four boxes")
+	assert_true(await _until(func() -> bool: return cargo.job.pods_done() > 0, 600.0, cargo), "the first boxes are in the bay")
+	# They came as one formation, the foremost two level with each other, and count box by box.
+	var first: PackedStringArray = cargo.job.delivered_names()
+	assert_true(first.size() <= 2 and first.has("pod_2l"), "the aft two first (%s)" % ", ".join(first))
+	assert_eq(cargo.blocks_on().size(), 4 - first.size(), "the others are not in yet")
+	# Seen from near, so the freighter is drawn in full and not as a far dot.
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.global_position = cargo.ship.global_position + Vector3(0.0, 100.0, 250.0)
+	camera.make_current()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_false(cargo.ship.is_far_dot(), "near enough to see")
+	for entry: Dictionary in FreighterCargo.chunk_boxes(cargo.ship):
+		if FreighterCargo.is_cargo(String(entry["name"])):
+			continue
+		var part := cargo.get_node_or_null(NodePath(String(entry["name"]).to_pascal_case())) as MeshInstance3D
+		assert_true(part != null and part.visible, "%s, with its arms, is still drawn on the ship" % entry["name"])
+
+
 func test_a_saturn_come_to_load_gets_its_pods_and_its_hull_back() -> void:
 	if not await _start():
 		pending("the babylon5_station_ref asset (or its cargo pods) is not generated")
@@ -145,8 +174,8 @@ func test_a_saturn_come_to_load_gets_its_pods_and_its_hull_back() -> void:
 		return
 	var ship: Ship = cargo.ship
 	assert_false(ship.hull.visible, "it came without its pods")
-	var done: bool = await _until(func() -> bool: return main.traffic.pods_out == 2, 600.0, cargo)
-	assert_true(done, "both pods carried out onto it (%d)" % main.traffic.pods_out)
+	var done: bool = await _until(func() -> bool: return main.traffic.pods_out == 4, 600.0, cargo)
+	assert_true(done, "all four boxes carried out onto it (%d)" % main.traffic.pods_out)
 	assert_eq(moved_alone, 0, "no pod moved by itself")
 	# The hull comes back once the cargo pods are home from the last block.
 	var whole: bool = await _until(func() -> bool: return ship.get_node_or_null(NodePath(FreighterCargo.NODE_NAME)) == null, 120.0)
@@ -170,7 +199,8 @@ func test_fighting_makes_the_cargo_pods_let_go_and_after_the_quiet_they_come_bac
 		if craft.motion.pod != pod:
 			continue
 		var k: int = craft.motion.crew_index  # the longer way out leaves first (Q134), so the crew's order is not the hands'
-		var face: Vector3 = pod.pose().origin + pod.trip.offsets[k].normalized() * (pod.trip.size.z * 0.5 + CargoFerryPlan.GRIP_GAP_M)
+		var half_m: float = 0.5 * (pod.trip.size.x if pod.trip.side_held else pod.trip.size.z)
+		var face: Vector3 = pod.pose().origin + pod.trip.offsets[k].normalized() * (half_m + CargoFerryPlan.GRIP_GAP_M)
 		var hands: Vector3 = (craft.grip_point("r") + craft.grip_point("l")) * 0.5
 		assert_almost_eq(hands, face, Vector3.ONE * 0.05, "cargo pod %d's hands on the block's face" % k)
 		assert_eq(craft.rig.jaw_open, 0.0, "its jaws shut")

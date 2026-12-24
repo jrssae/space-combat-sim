@@ -7,8 +7,14 @@ extends RefCounted
 ##
 ## The block lifts straight off the hull (outboard), slides aft past the stern, eases onto the bay's centre line and goes in through
 ## the back wall. A tank turns onto its side on the way, before the bay's mouth, so it fits the opening. A long block has two pods
-## (front and back), a short one one; a pod whose end of the block is boxed in on the hull takes hold after the lift instead. A pod
-## holds an end face at its centre, its hands on the face and its nose toward the block, turning with a tank as it rolls.
+## (front and back), a short one one; a pod whose end of the block is boxed in on the hull takes hold after the lift instead. Boxes
+## hung end to end are held by their outboard sides. A pod holds the face at its centre, its hands on it and its nose toward the
+## block, turning with a tank as it rolls.
+
+## Letting a block go, a pod holding its side flies home this far outboard of it, past the blocks and pods ahead in line, m, and
+## comes back onto its lane over the last stretch before the bay's mouth.
+const ASIDE_M: float = 10.0
+const ASIDE_BACK_M: float = 50.0
 
 ## Pod centre path, metres along it: 0 on the hull, `carry.length_m` behind the bay's back wall.
 var carry: BotRoute = null
@@ -30,6 +36,12 @@ var stops := PackedFloat64Array()
 var offsets: Array[Vector3] = []
 var grab_s := PackedFloat64Array()
 var out_routes: Array[BotRoute] = []
+## Which side of the bay's line its pods fly out on (-1 or 1): the block's own side of the freighter.
+var out_side: int = -1
+## Held by its outboard side: another block hangs end to end with it, so no pod fits at that end.
+var side_held: bool = false
+## It comes off a spindle (the Bokmai's).
+var on_spindle: bool = false
 ## A block on a spindle (the Bokmai's, M10-T97): where along its route each cargo pod waits beside the lane while the block before
 ## it is carried off, metres; empty for any other block.
 var wait_s := PackedFloat64Array()
@@ -40,6 +52,8 @@ var lane_from_z: float = INF
 ## The bay's back wall (station z) and how far a bot sinks into it to be hidden.
 var wall_z: float = 0.0
 var sink_m: float = 5.0
+## Where the bay's mouth is (station z).
+var mouth_z: float = INF
 
 
 func bot_count() -> int:
@@ -89,6 +103,8 @@ func half_height_at(s: float) -> float:
 ## The way home for bot `k` letting go of the pod at `s` (fighting started): a bot at the bay's end follows the pod's own path on
 ## into the wall; one at the far end first rises over the pod. Points from where it is to inside the wall.
 func escape_points(k: int, s: float) -> PackedVector3Array:
+	if side_held:
+		return _escape_aside(k, s)
 	var bay_points := PackedVector3Array()
 	var start: Vector3 = bot_position(0, s)
 	bay_points.append(start)
@@ -111,4 +127,26 @@ func escape_points(k: int, s: float) -> PackedVector3Array:
 	var out := PackedVector3Array([mine, mine + rise, start + rise])
 	for i: int in range(1, bay_points.size()):
 		out.append(bay_points[i])
+	return out
+
+
+## Where that way joins the block's lane (station z): a pod holding its side flies beside the lane until then, any other along it.
+func home_from_z() -> float:
+	return mouth_z - ASIDE_BACK_M if side_held else -INF
+
+
+# The same for a pod holding the block's side: out to the side, along the block's way and into the wall.
+func _escape_aside(k: int, s: float) -> PackedVector3Array:
+	var start: Vector3 = bot_position(k, s)
+	var aside: Vector3 = offsets[k].normalized() * ASIDE_M
+	var out := PackedVector3Array([start])
+	var at: float = s + 12.0
+	while at < carry.length_m:
+		var p: Vector3 = carry.point_at(at) + offsets[k]
+		out.append(p + aside * clampf((mouth_z - p.z) / ASIDE_BACK_M, 0.0, 1.0))
+		if p.z >= wall_z + sink_m:
+			return out
+		at += 12.0
+	var last: Vector3 = out[out.size() - 1]
+	out.append(Vector3(last.x, last.y, wall_z + sink_m))
 	return out

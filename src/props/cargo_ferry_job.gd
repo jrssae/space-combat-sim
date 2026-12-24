@@ -3,13 +3,20 @@ extends RefCounted
 ## A freighter's cargo carried between it and the cargo bay by the station's cargo pods (M7-T30, M7-T34). Pure: `FreighterCargo`
 ## draws the blocks and `CargoPodFleet` steps the pods.
 ##
-## **The convoy (M10-T101, Q131).** Up to `CONVOY_MAX` cargo pods go out together, staggered, each crew taking one block (a short
-## block one pod, a long block or a tank two) and going home as soon as its block is done; a pod home again goes out for the next
+## **The convoy (M10-T101, Q131).** Up to `CONVOY_MAX` cargo pods go out together, staggered, each crew taking one block (a box
+## one pod, a tank two) and going home as soon as its block is done; a pod home again goes out for the next
 ## block while any remain. Blocks are worked in the plan's order (the one nearest the bay first, so a block in another's way goes
-## first; loading the reverse). They move in single file, `GAP_M` apart along the bay's line. The line past the stern is one lane,
+## first; loading the reverse). Blocks of one formation leave together (below); any others move in single file, `GAP_M` apart along
+## the bay's line. The line past the stern is one lane,
 ## used one way at a time: unloading, no block leaves its slot while pods still fly out and none enters the lane while they fly
 ## along it; loading, a pod that let go waits beside the freighter while a block is on its way out, and no block leaves the wall
 ## while a pod flies home.
+##
+## **A formation.** Blocks the plan lets go together (`CargoFerryPlan.together`) are taken hold of at the same time: none
+## leaves the hull until every one of them that has a crew is in its pods' grip. They are carried as they hung, level side by side,
+## nose to tail in line, each braking with the one ahead, and the ones in line may share a lane behind the doors as far as it holds
+## them. Loading is the reverse: the fore blocks come out first. Each block stays its own, so a partial load, an abort or a fight
+## works block by block as before.
 ##
 ## **One wave (Q134).** Every block's crew goes out at once, even for a block in another's way (`CargoFerryPlan.conflicts`: on a
 ## Saturn 8 the aft pods' before the fore ones on their side): its pods wait on their way, clear of the other block's work
@@ -20,9 +27,10 @@ extends RefCounted
 ## **An abort** (`abort`) keeps the blocks already carried; a block in a pod's grip goes back where it came from, the rest stay.
 ##
 ## **The cargo bay's doors** (the reference station's, `gate`): its blocks and pods cross the doors' plane only while they stand
-## open, go into the back wall or come out of it only while they are shut, and up to four blocks lie behind them, side by side,
-## one on each lane there (`CargoDoorGate`, `CargoFerryPlan.SLOTS`). The job tells the doors what waits where each tick; `CargoLoadTime`'s off-screen run has the job step its own
-## doors (`steps_gate`), so the time it gives counts them.
+## open, go into the back wall or come out of it only while they are shut, and blocks lie behind them on up to four lanes side by
+## side, one on each or blocks of one formation nose to tail (`CargoDoorGate`, `CargoFerryPlan.SLOTS`). The job tells the doors
+## what waits where each tick; `CargoLoadTime`'s off-screen run has the job step its own doors (`steps_gate`), so the time it gives
+## counts them.
 
 ## The most cargo pods one freighter's job sends out (B5's convoy, Q131).
 const CONVOY_MAX: int = 8
@@ -232,49 +240,61 @@ func ship_left() -> void:
 			p.put_back()
 
 
-# Free pods take the next blocks, in order (a block whose pods have nowhere to wait waits for the one in its way).
+# Free pods take the next blocks, in order (a block whose pods have nowhere to wait waits for the one in its way). A formation's pods
+# leave the longest way first, a side each side by side, so they reach their holds together and none passes another at its own.
 func _assign() -> void:
+	var free: Array[CargoPodMotion] = _free_crafts()
+	var wave: Array[Dictionary] = []
+	var first: int = -1
+	var group: int = 0
 	for i: int in pods.size():
 		var pod: FerryPod = pods[i]
 		if pod.done() or _crewed(pod):
 			continue
-		if _waits_for_earlier(i):
-			return
-		var free: Array[CargoPodMotion] = _free_crafts()
-		if free.size() < pod.trip.bot_count():
-			return
-		# The pod with the longer way out leaves first: it passes where the other may wait.
-		var ks: Array[int] = []
+		if _waits_for_earlier(i) or free.size() - wave.size() < pod.trip.bot_count():
+			break
+		if first < 0 or not _mates(first, i):
+			first = i
+			group += 1
 		for k: int in pod.trip.bot_count():
-			ks.append(k)
-		ks.sort_custom(func(x: int, y: int) -> bool:
-			return pod.trip.out_routes[x].length_m > pod.trip.out_routes[y].length_m + 0.5 or \
-					(absf(pod.trip.out_routes[x].length_m - pod.trip.out_routes[y].length_m) <= 0.5 and x < y))
-		for n: int in ks.size():
-			free[n].carry(pod, ks[n], STAGGER_S * float(_queued_out()))
+			wave.append({"pod": pod, "k": k, "group": group, "way_m": roundf(pod.trip.out_routes[k].length_m), "at": wave.size()})
+	wave.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		if x["group"] != y["group"]:
+			return x["group"] < y["group"]
+		return x["way_m"] > y["way_m"] or (x["way_m"] == y["way_m"] and x["at"] < y["at"]))
+	for n: int in wave.size():
+		var pod: FerryPod = wave[n]["pod"]
+		free[n].carry(pod, wave[n]["k"], STAGGER_S * float(_queued_out(pod.trip.out_side)))
 
 
-# Pods waiting in the wall to fly out, or only just gone: a pod sent now leaves after them.
-func _queued_out() -> int:
+# Pods waiting in the wall to fly out on side `side` of the bay's line, or only just gone: a pod sent now leaves after them.
+func _queued_out(side: int) -> int:
 	var n: int = 0
 	for m: CargoPodMotion in crew:
-		if m.idle or m.pod == null or m.pod.done() or m.pod.started():
+		if m.idle or m.pod == null or m.pod.done() or m.pod.started() or m.pod.trip.out_side != side:
 			continue
 		if m.phase == CargoPodMotion.Phase.HIDDEN or (m.phase == CargoPodMotion.Phase.OUT and m.s < SPACING_M):
 			n += 1
 	return n
 
 
-# Pods setting off home from beside the freighter go one by one, `STAGGER_S` apart, behind any only just gone.
+# Pods setting off home from beside the freighter go one by one on each side, the nearest the bay first, `STAGGER_S` apart, behind
+# any only just gone.
 func _space_out() -> void:
-	var rank: int = 0
+	var waiting: Array[CargoPodMotion] = []
+	var rank: Dictionary = {-1: 0, 1: 0}
 	for m: CargoPodMotion in crew:
-		if m.phase == CargoPodMotion.Phase.BACK and m.s > 0.0 and m.s < SPACING_M:
-			rank += 1
-	for m: CargoPodMotion in crew:
-		if m.phase == CargoPodMotion.Phase.BACK and (m.s <= 0.0 or m.at_stage()):
-			m.home_stagger_s = STAGGER_S * float(rank)
-			rank += 1
+		if m.phase != CargoPodMotion.Phase.BACK or m.pod == null:
+			continue
+		if m.s <= 0.0 or m.at_stage():
+			waiting.append(m)
+		if m.s > 0.0 and m.s < SPACING_M:
+			rank[m.pod.trip.out_side] += 1
+	waiting.sort_custom(func(x: CargoPodMotion, y: CargoPodMotion) -> bool:
+		return x.route().length_m - x.s < y.route().length_m - y.s)
+	for m: CargoPodMotion in waiting:
+		m.home_stagger_s = STAGGER_S * float(rank[m.pod.trip.out_side])
+		rank[m.pod.trip.out_side] += 1
 
 
 func _crewed(pod: FerryPod) -> bool:
@@ -290,7 +310,7 @@ func _waits_for_earlier(i: int) -> bool:
 	for a: int in i:
 		var first: int = mini(trip_of[a], trip_of[i])
 		var later: int = maxi(trip_of[a], trip_of[i])
-		if not plan.conflicts(first, later) or plan.staged(first, later):
+		if not plan.conflicts(first, later) or plan.staged(first, later) or plan.together(first, later):
 			continue
 		if not pods[a].done():
 			return true
@@ -341,6 +361,7 @@ func _lane_rules() -> void:
 	_space_out()
 	for i: int in pods.size():
 		pods[i].room_m = _room(i, flying_out, homing)
+		_follow(i)
 
 
 # The doors' rules for the next tick (after the lane rules): each block's room shortened to where it waits for them, each pod's
@@ -348,21 +369,12 @@ func _lane_rules() -> void:
 func _door_rules() -> void:
 	if gate == null:
 		return
-	var flags: int = 0
-	for m: CargoPodMotion in crew:
-		flags |= gate.rule_craft(m)
-	# A block let out of the wall this tick lies behind the doors for the blocks after it. Each lane there holds one block, the room
-	# at most `gate.most_behind`.
+	var flags: int = gate.rule_crafts(crew)
+	# A block let out of the wall this tick lies behind the doors for the blocks after it.
 	var let_out: Array[int] = []
 	for i: int in pods.size():
 		var p: FerryPod = pods[i]
-		var count: int = let_out.size()
-		var taken: bool = let_out.has(p.trip.slot)
-		for j: int in pods.size():
-			if j != i and gate.behind(pods[j]):
-				count += 1
-				taken = taken or pods[j].trip.slot == p.trip.slot
-		var rule: Dictionary = gate.rule_block(p, taken or count >= gate.most_behind)
+		var rule: Dictionary = gate.rule_block(p, _lane_taken(i, let_out))
 		flags |= int(rule["flags"])
 		if p.done():
 			continue
@@ -371,8 +383,74 @@ func _door_rules() -> void:
 		elif not is_inf(float(rule["limit"])):
 			p.room_m = minf(p.room_m, p.room_to(float(rule["limit"])))
 		if p.dir < 0.0 and p.inside_wall() and p.room_m > 0.0:
-			let_out.append(p.trip.slot)
+			let_out.append(i)
 	gate.report(self, flags)
+
+
+# Whether block `i` finds no room behind the doors: its lane holds a block it does not fly with, or no more of those it does, or
+# blocks lie on as many lanes as the room takes.
+func _lane_taken(i: int, let_out: Array[int]) -> bool:
+	var trip: CargoTrip = pods[i].trip
+	var lanes: Array[int] = []
+	var length: float = trip.size.z + 2.0 * CargoFerryPlan.CREW_REACH_M
+	for j: int in pods.size():
+		if j == i or not (gate.behind(pods[j]) or let_out.has(j)):
+			continue
+		var other: CargoTrip = pods[j].trip
+		if other.slot == trip.slot:
+			if not _mates(i, j):
+				return true
+			length += other.size.z + maxf(plan.file_gap(trip_of[i], trip_of[j]), plan.file_gap(trip_of[j], trip_of[i]))
+		elif not lanes.has(other.slot):
+			lanes.append(other.slot)
+	return length > gate.lane_m() or lanes.size() >= gate.most_behind
+
+
+# Whether blocks `i` and `j` leave as one formation.
+func _mates(i: int, j: int) -> bool:
+	return plan.together(trip_of[i], trip_of[j])
+
+
+# A formation, unloading: whether a block of it still on the hull waits for its pods' grip (one nobody was sent for is not waited for).
+func _mates_wait(i: int) -> bool:
+	for j: int in pods.size():
+		if _mates(i, j) and pods[j].aboard() and not pods[j].done() and _crewed(pods[j]) and not pods[j].held_fast():
+			return true
+	return false
+
+
+# A formation: block `i` follows the ones of it ahead in line. Out of the bay the fore block goes first; behind the doors one on
+# another lane may come up level and waits at the doorway for its place.
+func _follow(i: int) -> void:
+	var p: FerryPod = pods[i]
+	p.follow_m = INF
+	p.follow_mps = 0.0
+	if p.done():
+		return
+	var nearest: FerryPod = null
+	var nearest_z: float = INF * p.dir
+	for j: int in pods.size():
+		var q: FerryPod = pods[j]
+		if j == i or q.done() or not _mates(i, j) or plan.abreast(trip_of[i], trip_of[j]):
+			continue
+		var limit: float = 0.0
+		if p.dir > 0.0:
+			if q.inside_wall() or _beside(q, p) or not _ahead(q, j, p, i, 1.0):
+				continue
+			limit = q.rear_z() - plan.file_gap(trip_of[j], trip_of[i])
+		else:
+			if trip_of[j] < trip_of[i]:
+				continue
+			limit = q.front_z() + plan.file_gap(trip_of[i], trip_of[j])
+			if gate != null and q.trip.slot != p.trip.slot and limit > gate.inner_z():
+				p.room_m = minf(p.room_m, p.room_to(gate.inner_z()))
+				continue
+		if (limit - nearest_z) * p.dir < 0.0:
+			nearest = q
+			nearest_z = limit
+	if nearest != null:
+		p.follow_m = p.follow_to(nearest_z)
+		p.follow_mps = nearest.line_mps() if nearest.dir == p.dir and not is_inf(p.follow_m) else 0.0
 
 
 # How far block `i` may go the way it goes now: short of the block ahead in single file, the lane rules and one wave's waits.
@@ -382,13 +460,13 @@ func _room(i: int, flying_out: bool, homing: bool) -> float:
 		return INF
 	if p.dir > 0.0:
 		# Unloading, it stays on its slot while pods fly out past it, and until each block in its way is past.
-		if not loading and not p.returning and p.aboard() and (flying_out or _behind_unloading(i)):
+		if not loading and not p.returning and p.aboard() and (flying_out or _mates_wait(i) or _behind_unloading(i)):
 			return 0.0
 		# Toward the bay: its front stays a gap behind the back of any block ahead (a block inside the wall is out of the way).
 		var limit: float = INF
 		for j: int in pods.size():
 			var q: FerryPod = pods[j]
-			if j == i or q.done() or q.inside_wall() or _beside(q, p) or not _ahead(q, j, p, i, 1.0):
+			if j == i or q.done() or _mates(i, j) or q.inside_wall() or _beside(q, p) or not _ahead(q, j, p, i, 1.0):
 				continue
 			limit = minf(limit, q.rear_z() - GAP_M)
 		if flying_out and not p.returning and p.front_z() <= lane_z - LANE_SHORT_M + 1.0:
@@ -401,7 +479,7 @@ func _room(i: int, flying_out: bool, homing: bool) -> float:
 	var low: float = -INF
 	for j: int in pods.size():
 		var q: FerryPod = pods[j]
-		if j == i or q.done():
+		if j == i or q.done() or _mates(i, j):
 			continue
 		if _beside(q, p):
 			# Side by side behind the doors, a block never leads one worked before it, so they meet the bay's line in the order
@@ -425,7 +503,7 @@ func _room(i: int, flying_out: bool, homing: bool) -> float:
 func _waits_on(i: int, j: int) -> bool:
 	var first: int = trip_of[i] if loading else trip_of[j]
 	var later: int = trip_of[j] if loading else trip_of[i]
-	return first < later and plan.conflicts(first, later) and plan.staged(first, later)
+	return first < later and plan.conflicts(first, later) and plan.staged(first, later) and not plan.together(first, later)
 
 
 # Unloading: whether a block in block `i`'s way is still too near for it (or its pods) to go on.
@@ -447,7 +525,7 @@ func _settled(j: int) -> bool:
 	if not pods[j].done():
 		return false
 	for m: CargoPodMotion in crew:
-		if m.pod == pods[j] and not m.idle and m.stage_s >= 0.0 and not m.at_stage():
+		if m.pod == pods[j] and not m.idle and m.phase != CargoPodMotion.Phase.HIDDEN and m.stage_s >= 0.0 and not m.at_stage():
 			return false
 	return true
 
@@ -465,7 +543,8 @@ func _stage_of(m: CargoPodMotion) -> float:
 		var waits: bool = _waits_on(a, b) if loading else _waits_on(b, a)
 		if a == b or not waits:
 			continue
-		if (pods[a].done() if loading else _past(a, b)):
+		# Loading, a block nobody was sent for yet is not waited for: with few pods it is this one that fetches it next.
+		if (pods[a].done() or not _crewed(pods[a]) if loading else _past(a, b)):
 			continue
 		var first: int = mini(trip_of[a], trip_of[b])
 		at = minf(at, plan.stage_s(first, maxi(trip_of[a], trip_of[b]), m.crew_index))

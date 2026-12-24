@@ -43,12 +43,19 @@ var retreats: int = 0
 var best_s: float = 0.0
 ## How far it may still go along its way before closing on the block ahead, m (the job's, every tick).
 var room_m: float = INF
+## In a formation: how far it may close on the block ahead of it that it follows, m (below 0 when it is already too near), and how
+## fast that one draws away, m/s (the job's, every tick). It brakes with that block, so it needs no room to stop from its own speed.
+var follow_m: float = INF
+var follow_mps: float = 0.0
 ## Going back where it came from after an abort, and whether it has got there (`done` then means back, not delivered).
 var returning: bool = false
 
 var _clock_s: float = 0.0
 var _pending_alarm: bool = false
 var _held_s: float = 0.0
+# Its box where it is now, kept until it moves: every block's rules read it many times a tick.
+var _here: AABB = AABB()
+var _here_s: float = -1.0
 
 
 func _init(p_trip: CargoTrip, p_loading: bool) -> void:
@@ -97,15 +104,15 @@ func started() -> bool:
 
 ## Its box's extent along the bay's line now (station z): the face toward the bay, the face away from it, and its centre.
 func front_z() -> float:
-	return _box(s).end.z
+	return _box_now().end.z
 
 
 func rear_z() -> float:
-	return _box(s).position.z
+	return _box_now().position.z
 
 
 func centre_z() -> float:
-	return pose().origin.z
+	return _box_now().get_center().z
 
 
 ## How far it may go along its way, the way it goes now, before its face passes `limit_z` (toward the bay its front may not pass
@@ -131,9 +138,27 @@ func room_to(limit_z: float) -> float:
 	return absf(near - s)
 
 
+## The same for a block it follows: below 0 by how far its face is past `limit_z` already.
+func follow_to(limit_z: float) -> float:
+	var past: float = front_z() - limit_z if dir > 0.0 else limit_z - rear_z()
+	return -past if past > 0.0 else room_to(limit_z)
+
+
+## How fast it moves along the bay's line now, the way it goes, m/s (none while it lifts off the hull or is set on).
+func line_mps() -> float:
+	return speed_mps * absf(trip.carry.direction_at(s).z) if state == State.MOVING else 0.0
+
+
 func _short_of(at: float, limit_z: float, toward_bay: bool) -> bool:
 	var box: AABB = _box(at)
 	return box.end.z <= limit_z if toward_bay else box.position.z >= limit_z
+
+
+func _box_now() -> AABB:
+	if _here_s != s:
+		_here = _box(s)
+		_here_s = s
+	return _here
 
 
 func _box(at: float) -> AABB:
@@ -200,7 +225,7 @@ func at_grab(k: int) -> bool:
 
 ## Whether it is inside the bay's back wall (not drawn): its face toward the freighter is past the wall.
 func inside_wall() -> bool:
-	return pose().origin.z - trip.size.z * 0.5 > trip.wall_z
+	return centre_z() - trip.size.z * 0.5 > trip.wall_z
 
 
 ## Called by each of its bots every tick with that bot's own clock: the first one this tick moves the pod.
@@ -222,9 +247,9 @@ func _step(dt: float, alarm: bool) -> void:
 			if alarm and state == State.WAITING and s <= trip.commit_s and holding.has(1) and not setting_on() and not returning:
 				state = State.DROPPED
 				drops += 1
-			if (not alarm or returning or (setting_on() and state == State.WAITING)) and berthed and _crew_ready() and room_m > EPS_M:
-				_held_s += dt
-				if _held_s >= GRAB_S:
+			if (not alarm or returning or (setting_on() and state == State.WAITING)) and berthed and gripped():
+				_held_s = minf(_held_s + dt, GRAB_S)
+				if _held_s >= GRAB_S and room_m > EPS_M and follow_m > EPS_M:
 					state = State.MOVING
 					_held_s = 0.0
 					speed_mps = MIN_SPEED_MPS
@@ -243,8 +268,13 @@ func _step(dt: float, alarm: bool) -> void:
 			_move(dt, alarm)
 
 
-# Every bot needed for the next move holds it and no other does.
-func _crew_ready() -> bool:
+## Its bots hold it and have for as long as they do before it moves.
+func held_fast() -> bool:
+	return gripped() and _held_s >= GRAB_S
+
+
+## Every bot needed for the next move holds it and no other does.
+func gripped() -> bool:
 	for k: int in holding.size():
 		if (holding[k] != 0) != needs(k):
 			return false
@@ -265,8 +295,15 @@ func _move(dt: float, alarm: bool) -> void:
 		if room <= EPS_M:
 			speed_mps = 0.0
 			return
+	# The block it follows moves on meanwhile.
+	var closing: float = follow_m + follow_mps * dt
+	if closing <= EPS_M:
+		speed_mps = 0.0
+		return
+	if not is_inf(closing):
+		limit = minf(limit, sqrt(follow_mps * follow_mps + 2.0 * ACCEL_MPS2 * maxf(follow_m, 0.0)))
 	speed_mps = maxf(MIN_SPEED_MPS, move_toward(speed_mps, minf(target, limit), ACCEL_MPS2 * dt))
-	var moved: float = minf(speed_mps * dt, minf(remaining, room))
+	var moved: float = minf(minf(speed_mps * dt, closing), minf(remaining, room))
 	s += moved * dir
 	best_s = minf(best_s, s) if loading else maxf(best_s, s)
 	# Within the stop's own band it has arrived (the next stop is looked for past half of it).

@@ -296,10 +296,12 @@ func test_a_freighter_sent_to_shelter_mid_unload_keeps_the_blocks_moved() -> voi
 	assert_eq(main.traffic.set_shelter(true), 1)
 	assert_eq(main.traffic.state_of(c), &"shelter")
 	# As an aborted cargo visit (Q131): the block carried stays carried, the other goes back on (or stays) on its slot.
-	assert_eq(StationCall.blocks_on(ship).size(), 1, "one of two blocks still on")
+	var left: int = 4 - main.traffic.pods_in
+	assert_between(left, 1, 3, "some of the four boxes still to go")
+	assert_eq(StationCall.blocks_on(ship).size(), left, "every box not carried in is still on")
 	assert_true(StationCall.is_loaded(ship), "loaded until every block is off")
 	assert_true(await _until(func() -> bool: return not is_instance_valid(cargo) or cargo.job.cargo_done(), 120.0), "settled")
-	assert_true(is_instance_valid(cargo) and not cargo.restored, "its look shows the one block left")
+	assert_true(is_instance_valid(cargo) and not cargo.restored, "its look shows the boxes left")
 	assert_false(ship.hull.visible)
 	main.traffic.set_shelter(false)
 

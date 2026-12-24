@@ -2,11 +2,12 @@ class_name CargoDoorGate
 extends RefCounted
 ## The cargo bay's doors as the cargo pods' traffic sees them (the reference Babylon 5, `cargo_bay_doors`): a block or a cargo pod
 ## crosses the doors' plane only while they stand open, sinks into the bay's back wall or comes out of it only while they are shut,
-## and up to `most_behind` blocks lie behind them, one on each of the lanes there (`CargoFerryPlan.SLOTS`). The doors open for
-## anything waiting at them and shut once nothing is in the doorway and something waits at the wall (or nothing waits at all); open,
-## they stay so for a block still on its way in, so blocks close behind each other go in together. Pure: whoever flies the pods tells it, each tick, what waits where
-## (`report`, from `rule_craft` and `rule_block`), and whoever owns it steps it (`StationCargoDoors` in play, the job itself in
-## `CargoLoadTime`'s off-screen run). Timing from `data/station/cargo_doors.json`.
+## and blocks lie behind them on up to `most_behind` lanes (`CargoFerryPlan.SLOTS`), one on each or several of one formation.
+## The doors open for anything waiting at them and shut once nothing is in the doorway and something waits at the wall (or
+## nothing waits at all); open, they stay so for a block still on its way in, so blocks close behind each other go in together.
+## Pure: whoever flies the pods tells it, each tick, what waits where (`report`, from `rule_craft` and `rule_block`), and
+## whoever owns it steps it (`StationCargoDoors` in play, the job itself in `CargoLoadTime`'s off-screen run). Timing from
+## `data/station/cargo_doors.json`.
 
 const DATA_PATH: String = "res://data/station/cargo_doors.json"
 ## What a mover tells the doors: it waits to cross, it is in the doorway, it waits at (or goes through) the back wall.
@@ -18,6 +19,8 @@ const COMING: int = 8
 ## A claim counts for this many steps after it was made (the doors and the traffic step in either order).
 const CLAIM_STEPS: int = 2
 const EPS_M: float = 0.01
+## Cargo pods on one lane keep this far behind each other, m.
+const QUEUE_M: float = 10.0
 
 ## The doors' plane and the bay's back wall (station z, the bay's line runs along +Z into it).
 var plane_z: float = 0.0
@@ -30,11 +33,11 @@ var ask_m: float = 120.0
 var commit_m: float = 40.0
 ## Short of the back wall, where a mover waits for the doors to shut before it goes in, m.
 var wall_gap_m: float = 1.0
-## The most blocks behind the doors at once (each on a lane of its own).
+## The most lanes with blocks on them behind the doors at once.
 var most_behind: int = 4
 var doors := AirlockDoors.new()
 
-var _claims: Dictionary = {}  # source -> [flags, step]
+var _claims: Dictionary = {}  # source -> [flags, step, the flags it gave]
 var _steps: int = 0
 var _edges: Dictionary = {}  # BotRoute -> [door s, wall s at the start, wall s at the end]
 
@@ -64,9 +67,11 @@ func load_data() -> void:
 	most_behind = maxi(int(data.get("most_behind", most_behind)), 1)
 
 
-## What `source` (a job, the pod fleet) has waiting this tick: `PASS`, `DOORWAY` and `WALL` or'd together.
+## What `source` (a job, the pod fleet) has waiting this tick: `PASS`, `DOORWAY` and `WALL` or'd together. What was at the wall a tick
+## ago has only just gone in: the doors stay shut for it that tick longer.
 func report(source: Variant, flags: int) -> void:
-	_claims[source] = [flags, _steps]
+	var before: int = int((_claims[source] as Array)[2]) if _claims.has(source) else 0
+	_claims[source] = [flags | (before & WALL), _steps, flags]
 
 
 ## `source` has nothing at the doors any more.
@@ -125,7 +130,65 @@ func state_name() -> String:
 	return doors.state_name()
 
 
+## Behind the doors: the station z the back of a block on its way out may come to before it is in the doorway, and the length a lane
+## has between the doorway and the back wall, m.
+func inner_z() -> float:
+	return plane_z + clear_m + CargoFerryPlan.CREW_REACH_M
+
+
+func lane_m() -> float:
+	return wall_z - wall_gap_m - plane_z - clear_m
+
+
 # --- the cargo pods -------------------------------------------------------------------------------------------------------------
+
+
+## The door rules for every one of `crafts` (`rule_craft`), and those on one lane kept in line: each follows the one ahead of it, so
+## they wait at the doors and at the wall one behind the other, and one leaves the wall only once the last to leave is clear of it.
+## What they have waiting, or'd.
+func rule_crafts(crafts: Array[CargoPodMotion]) -> int:
+	var flags: int = 0
+	for i: int in crafts.size():
+		var m: CargoPodMotion = crafts[i]
+		flags |= rule_craft(m)
+		m.follow_m = INF
+		m.follow_mps = 0.0
+		for j: int in crafts.size():
+			var n: CargoPodMotion = crafts[j]
+			if n == m or Vector2(n.position.x - m.position.x, n.position.y - m.position.y).length() > QUEUE_M:
+				continue
+			if m.phase == CargoPodMotion.Phase.HIDDEN:
+				var leaves_first: bool = n.waits_at_wall and j < i
+				m.wall_hold = m.wall_hold or leaves_first or (n.phase == CargoPodMotion.Phase.OUT and m.position.z - n.position.z < QUEUE_M)
+			elif _in_line(m) and _in_line(n) and (n.phase == CargoPodMotion.Phase.OUT) == (m.phase == CargoPodMotion.Phase.OUT):
+				var ahead: float = (n.position.z - m.position.z) * (-1.0 if m.phase == CargoPodMotion.Phase.OUT else 1.0)
+				if (ahead > EPS_M or (absf(ahead) <= EPS_M and j < i)) and ahead - QUEUE_M < m.follow_m:
+					m.follow_m = ahead - QUEUE_M
+					m.follow_mps = n.speed_mps
+		if m.let_go():
+			_follow_blocks(m, crafts)
+	return flags
+
+
+# A pod that let its block go joins its lane home again only behind a block still being carried in on it (`CargoTrip.home_from_z`).
+func _follow_blocks(m: CargoPodMotion, crafts: Array[CargoPodMotion]) -> void:
+	for n: CargoPodMotion in crafts:
+		if n.phase != CargoPodMotion.Phase.CARRY or n.pod == m.pod or n.pod.trip.slot != m.pod.trip.slot:
+			continue
+		if n.pod.dir < 0.0 or n.pod.inside_wall() or n.pod.front_z() < m.position.z:
+			continue
+		var behind_z: float = n.pod.rear_z() - CargoFerryPlan.CREW_REACH_M
+		var from_z: float = m.pod.trip.home_from_z()
+		var room: float = maxf(behind_z, from_z) - m.position.z
+		if room < m.follow_m:
+			m.follow_m = room
+			m.follow_mps = n.pod.line_mps() if behind_z >= from_z else 0.0
+
+
+# Whether `m` flies its lane by itself, this side of the back wall.
+func _in_line(m: CargoPodMotion) -> bool:
+	return not m.idle and m.position.z < wall_z \
+			and m.phase in [CargoPodMotion.Phase.OUT, CargoPodMotion.Phase.BACK, CargoPodMotion.Phase.FLEE]
 
 
 ## Sets a cargo pod's door rules for its next tick (`CargoPodMotion.door_stop_s`, `wall_hold`) and says what it has waiting. A pod
@@ -251,8 +314,9 @@ func rule_block(p: FerryPod, room_taken: bool) -> Dictionary:
 			if p.state == FerryPod.State.MOVING:
 				flags |= WALL  # coming out of the wall
 			else:
-				# Gripped, it asks for the doors shut only once no other block is behind them (until then it waits anyway).
-				if p.holding.has(1) and not room_taken:
+				# Gripped, it asks for the doors shut only once it may leave: no other block behind them, and its lane free (a pod on
+				# its way home needs them open first).
+				if p.holding.has(1) and not room_taken and p.room_m > EPS_M:
 					flags |= WALL
 				if not may_wall() or room_taken:
 					out["hold"] = true
