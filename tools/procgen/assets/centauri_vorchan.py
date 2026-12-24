@@ -52,8 +52,8 @@ SECTIONS = (
     cap.Section("fin_top", "structure", 0.03),
     cap.Section("fin_keel", "structure", 0.03),
 )
-# The Vorchan II opens its own jump points: the mouth clears the hull's 470 m half diagonal, this far ahead of the beak.
-JUMP_POINT = cap.JumpPoint(ahead_m=700.0, mouth_radius_m=560.0)
+# The Vorchan II opens its own jump points, this far ahead of the beak.
+JUMP_POINT = cap.JumpPoint(ahead_m=700.0)
 BUDGET = col.Budget(max_shapes=64, max_hull_points=32)
 BRIDGE = (0.0, 14.5, 46.0)  # over the beak's deck, at 304 m
 

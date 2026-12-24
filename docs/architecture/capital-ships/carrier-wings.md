@@ -90,11 +90,15 @@ brain's.
   10 s. The last fighter's way to its place and the ship's way out take their time. Less left than both and 5 s: it goes at once
   (`sinking`). Every fighter within 500 m of its place: it goes (`formed`). `wait_s` (90 s) passed: it goes (`late`).
 - **The way out.** Ahead of its own bow, the fighters close up astern as it goes. To a gate or a friendly ship's point, which it has
-  to fly to, the wings defend it on the way and close up for the last stretch.
-- **Who goes first.** The ship. It is taken down the funnel in 6 s (`VortexTransit.MAX_TRANSIT_S`), and the fighters set off so
-  that none is in the mouth before it is out: the death of the ship would close the point on them. Its point holds for them at
-  most `GateJump.FOLLOW_WINDOW_S` (20 s) past its crossing, and folds once the last is through. Each has a lane of its own across the
-  mouth; they pass beside a friendly opener's hull, fire at nobody, and one being chased jinks toward the mouth.
+  to fly to, the wings defend it on the way and close up for the last 35 s. It gets into line with a friend's point as it flies
+  (`CapitalWithdraw.way_in`): round the opener's hull, then onto the axis, so that its own hull goes in clear of the rim.
+- **Who goes first.** The ship. It is taken down the funnel in 6 s (`VortexTransit.MAX_TRANSIT_S`), and the fighters, trailing
+  it in a cluster as narrow as its mouth (`let_near` lets them near the open point), turn in up to 4 s before it crosses and fly
+  so that none is in the mouth before it is out: the death of the ship would close the point on them. Its own point takes them
+  in for the rest of its 20 s or 5 s after the ship, whichever is longer (§19.16); a gate for `GateJump.FOLLOW_WINDOW_S` (20 s)
+  past its crossing, and a friend's point the same. A friend's point must be wide enough for the ship's half diagonal. Each has
+  a lane of its own across the mouth; they pass beside a friendly opener's hull, fire at nobody, and one being chased jinks
+  toward the mouth.
 - **Left behind.** One that cannot reach the mouth in time stays and flies on with its own pilot; the close spares it.
 - **Gone, not lost.** Those through go back to their pool as the docked ones do: no `ship_destroyed`, no kill, no loss in
   `MissionFacts`. A mission's `destroyed` trigger means out of play, so it counts them as down, as it does raiders gone home docked.
@@ -103,8 +107,8 @@ brain's.
   earlier orders back; `leave_of(ship)`.
 - **Console.** Provider `hangars`: `leaving`, `followed`, `left_behind`; `carriers`: the same for raids.
 - **Tests.** `test_carrier_leave` (unit: the verdicts, the clock, the lanes; integration: Nova, Omega and Hyperion slowly hurt, about
-  to be lost, with nothing hostile, through a friendly point, a pilot's calls), `test_strike_carrier_flight` (a raid),
-  `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed).
+  to be lost, with nothing hostile, through a friendly point, a pilot's calls), `test_point_approach` (the ways in),
+  `test_strike_carrier_flight` (a raid), `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed).
 
 ## 22.21 A capital's guns hold for friends
 

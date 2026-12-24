@@ -35,6 +35,7 @@ var _mount_names: Dictionary = {}  # ship -> PackedStringArray, in `capital_add`
 var _point_keys: Dictionary = {}  # ship -> PackedStringArray
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]
 var _via: Dictionary = {}  # ship -> how it is withdrawing
+var _friendly: Dictionary = {}  # ship -> the friendly ship's point it flies to
 var _hostility := NativeHostility.new()
 var _tuned_core: Object = null
 var _pool: JumpPointPool = null
@@ -213,6 +214,8 @@ func withdraw(ship: CapitalShip, core: Object) -> void:
 		core.capital_set_exit(ship.get_instance_id(), 2, 0.0, 0.0, 0.0)
 		return
 	_via[ship] = via
+	if found.has("point"):
+		_friendly[ship] = found["point"]
 	core.capital_set_exit(ship.get_instance_id(), 1, at.x, at.y, at.z)
 
 
@@ -230,6 +233,7 @@ func call_up(ship: CapitalShip) -> CarrierLeave:
 ## `ship` stays: its fighters are under the orders they had.
 func call_off(ship: CapitalShip) -> void:
 	_asked.erase(ship)
+	_friendly.erase(ship)
 	var leave: CarrierLeave = _leaves.get(ship)
 	_leaves.erase(ship)
 	if leave != null and is_instance_valid(ship):
@@ -247,12 +251,26 @@ func _step_leaves(core: Object) -> void:
 		if not is_instance_valid(ship):
 			_leaves.erase(ship)
 			_asked.erase(ship)
+			_friendly.erase(ship)
 		elif (ship as CapitalShip).is_hulk() or JumpCapability.is_destroyed(ship as Node):
 			call_off(ship as CapitalShip)
 		elif _asked.has(ship):
 			withdraw(ship as CapitalShip, core)
 		else:
 			(_leaves[ship] as CarrierLeave).step()
+			_steer_in(ship as CapitalShip, core)
+
+
+# `ship` on its way to a friendly ship's point gets into line with it as it flies.
+func _steer_in(ship: CapitalShip, core: Object) -> void:
+	var point: Variant = _friendly.get(ship)
+	if point == null:
+		return
+	if not is_instance_valid(point) or not (point as JumpVortex).is_active() or VortexTransits.for_node(self).is_passing(ship):
+		_friendly.erase(ship)
+		return
+	var at: UniversePos = (get_parent() as WorldFrame).to_universe(CapitalWithdraw.way_in(ship, point as JumpVortex))
+	core.capital_set_exit(ship.get_instance_id(), 1, at.x, at.y, at.z)
 
 
 func _on_crossed(_craft: Ship, went: bool) -> void:
@@ -266,6 +284,7 @@ func _on_through(_body: Node, ship: CapitalShip) -> void:
 		return
 	gone += 1
 	_leaves.erase(ship)
+	_friendly.erase(ship)
 	var via: StringName = _via.get(ship, &"")
 	withdrew.emit(ship, via)
 	ship.leave_play()
@@ -292,7 +311,7 @@ func _jump_pool() -> JumpPointPool:
 		_pool.name = "CapitalWithdrawPoints"
 		_pool.world = get_parent() as WorldFrame
 		get_parent().add_child(_pool)
-		_pool.prepare(2)
+		_pool.prepare()
 	return _pool
 
 

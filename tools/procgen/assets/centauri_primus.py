@@ -55,8 +55,8 @@ SECTIONS = (
     cap.Section("wing_r", "structure", 0.07),
     cap.Section("engine_r", "engine", 0.06),
 )
-# Its own jump point: the mouth clears the hull's 491 m half diagonal, and opens this far ahead of the prongs' tips.
-JUMP_POINT = cap.JumpPoint(ahead_m=2000.0, mouth_radius_m=650.0)
+# Its own jump point opens this far ahead of the prongs' tips.
+JUMP_POINT = cap.JumpPoint(ahead_m=2000.0)
 BRIDGE = (0.0, 48.0, 700.0)  # over the crown, looking out between the prongs
 
 

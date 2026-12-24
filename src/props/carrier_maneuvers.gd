@@ -473,8 +473,7 @@ func _nearest_gate(cap: CapitalBody) -> Jumpgate:
 # moves off.
 func close_arrival(run: CarrierRun) -> void:
 	if is_instance_valid(run.arrival) and run.arrival.opener == run.carrier and run.arrival.held:
-		run.arrival.held = false
-		run.arrival.close()
+		run.arrival.held = false  # it closes by its own time, its carrier's fate no longer its own
 
 
 # The run's fighters in the fight: flying on their own, not on their way to a cradle.

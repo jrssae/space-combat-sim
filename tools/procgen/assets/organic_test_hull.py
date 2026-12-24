@@ -129,7 +129,7 @@ def spec(ctx: BuildContext) -> cap.CapitalSpec:
         style=style,
         bridge=cap.Pose((0.0, 12.0, 44.0)),
         pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX),),
-        jump_point=cap.JumpPoint(ahead_m=500.0, mouth_radius_m=200.0),
+        jump_point=cap.JumpPoint(ahead_m=500.0),
         cover_tolerance_m=4.0,
         cover_reach_m=8.0,
         notes=NOTES,

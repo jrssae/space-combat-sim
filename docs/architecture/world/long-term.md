@@ -282,7 +282,7 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   away with its stern to it; a fighter under its hull share is called back), `fleeing` (the retreat rules below), then
   leaving through a point it opens at its hull's `jump_point` anchor (it holds that point to a length past the anchor, since
   the anchor is beyond the usual two lengths). Fighters still on their way home as it crosses its point's mouth follow it
-  through when they can reach the mouth within `GateJump.FOLLOW_WINDOW_S` (20 s, Q11) and are left behind otherwise (below);
+  through when they can reach the mouth while it takes them in (§19.16) and are left behind otherwise (below);
   the docked ones leave with it and go back to their pool. Destroyed, its docked fighters are destroyed with it
   (`HitInfo.CAUSE_CARRIER_LOST`, no credit) and the points it holds collapse (§19.16).
 - **The retreat rules** (M8-T08, D83, the maintainer 2026-11-18; they replace M10-T19's thresholds). The numbers are data:
@@ -302,7 +302,7 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   from the nearest enemy (`run`) until the drive is ready. `wait_s` only bounds how long it holds still for its fighters
   before it jumps. M10-T116 (M9.6-T21, Q11): as the carrier crosses the mouth of its way out (its own point or the gate) its
   fighters still on their way home are taken off the dock; those with an AI pilot that can reach that mouth within
-  `GateJump.FOLLOW_WINDOW_S` (20 s, at their own run-in speed, `GateWingJump.run_s`) follow it as one group with it (at the
+  the gate's `GateJump.FOLLOW_WINDOW_S` (20 s) or its own point's time (§19.16), at their own run-in speed (`GateWingJump.run_s`), follow it as one group with it (at the
   gate each on its own lane, lined up and held short until in line, not paced, since they come off their way home fast and
   facing anywhere; at its own point flying its way in, spared by the point from the moment they are sent, so their pilots do
   not keep clear of its funnel), and the way out is held for them that long at most; its own point takes the carrier from the

@@ -53,8 +53,7 @@ SECTIONS = (
     cap.Section("engine", "engine", 0.09),
 )
 BUDGET = col.Budget(max_shapes=64, max_hull_points=32)
-# The carrier's own jump point: its mouth clears the hull's 160 m half diagonal, and opens this far ahead of the bow.
-JUMP_MOUTH_RADIUS_M = 260.0
+# The carrier's own jump point opens this far ahead of the bow.
 JUMP_AHEAD_M = 650.0
 
 UP, DOWN, RIGHT, LEFT = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)
@@ -109,7 +108,7 @@ def spec(look: str = DEFAULT_LOOK) -> cap.CapitalSpec:
         style=carrier_style(look),
         bridge=cap.Pose(hull.gallery_view()),
         pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX),),
-        jump_point=cap.JumpPoint(ahead_m=JUMP_AHEAD_M, mouth_radius_m=JUMP_MOUTH_RADIUS_M),
+        jump_point=cap.JumpPoint(ahead_m=JUMP_AHEAD_M),
         collision=BUDGET,
     )
 

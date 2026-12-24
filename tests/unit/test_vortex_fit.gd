@@ -70,8 +70,11 @@ func test_a_ship_made_point_is_sized_for_its_ship() -> void:
 	var fighter: VortexFit = VortexFit.for_ship(12.0)
 	assert_eq(fighter.mouth_radius_m, VortexFit.MIN_POINT_RADIUS_M, "a fighter gets the smallest point")
 	var capital: VortexFit = VortexFit.for_ship(400.0)
-	assert_almost_eq(capital.mouth_radius_m, 1600.0, 0.01, "four bounding radii: room to spare")
-	assert_almost_eq(capital.depth_m, 1600.0 * VortexFit.POINT_DEPTH_RATIO, 0.01, "the gate's proportions")
+	assert_almost_eq(capital.mouth_radius_m, 400.0, 0.01, "twice as wide across as the ship's wider side")
+	assert_almost_eq(capital.depth_m, 400.0 * VortexFit.POINT_DEPTH_RATIO, 0.01, "the gate's proportions")
+	var long: VortexFit = VortexFit.for_ship(400.0, 1500.0)
+	assert_almost_eq(long.mouth_radius_m, 400.0, 0.01, "its length does not widen the mouth")
+	assert_almost_eq(long.depth_m, 1500.0, 0.01, "but the funnel holds the whole ship")
 	assert_eq(capital.aspect(), 1.0, "no arms shape it: round")
 	assert_eq(capital.mouth_z_m, 0.0)
 

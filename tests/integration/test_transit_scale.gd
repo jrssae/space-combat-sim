@@ -166,3 +166,24 @@ static func _swept(shapes: Array[HitShape], a: Vector3, b: Vector3) -> bool:
 		if shape.sweep(a, b) >= 0.0:
 			return true
 	return false
+
+
+# A capital's drum stands by itself in the World: it shrinks with its ship, its body out of the way of the craft behind it.
+func test_a_capitals_drum_shrinks_with_it_and_comes_back() -> void:
+	var cap: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "OMEGA", Vector3.ZERO)
+	world.spawn(cap, world.to_universe(Vector3.ZERO), Basis.IDENTITY)
+	await _frames(3)
+	assert_gt(cap.rotors.size(), 0, "it has a drum")
+	var drum: CapitalRotor = cap.rotors[0]
+	var before: Vector3 = drum.visual_pivot.position
+	var scale_of := TransitScale.new(cap)
+	scale_of.apply(0.5)
+	await _frames(2)
+	assert_almost_eq(drum.visual_pivot.basis.get_scale().x, 0.5, 0.001, "drawn at its ship's size")
+	assert_almost_eq(drum.visual_pivot.position.length(), 0.5 * before.length(), 0.01, "and at its place on it")
+	assert_eq(PhysicsServer3D.body_get_space(drum.get_rid()), RID(), "its body is out of Jolt")
+	scale_of.restore()
+	await _frames(2)
+	assert_almost_eq(drum.visual_pivot.basis.get_scale().x, 1.0, 0.001, "whole again")
+	assert_eq(drum.size, 1.0)
+	assert_eq(PhysicsServer3D.body_get_space(drum.get_rid()), cap.get_world_3d().space, "and solid")

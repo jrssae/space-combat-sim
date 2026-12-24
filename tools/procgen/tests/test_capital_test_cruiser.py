@@ -197,8 +197,6 @@ class CapitalTestCruiserTests(unittest.TestCase):
         self.assertTrue(60.0 < bridge[2] < 75.0 and bridge[1] > 11.0, "the view from the tower's front")
         jump = self.hp["jump_point"]
         self.assertAlmostEqual(self.authored(jump["position"])[2], -500.0, places=3)
-        half_diagonal = 0.5 * float(np.linalg.norm([LENGTH, SPAN, HEIGHT]))
-        self.assertGreater(jump["mouth_radius_m"], half_diagonal, "the mouth clears the hull")
 
     def test_a_mount_for_every_weapon_kind(self) -> None:
         counts: dict[str, int] = {}

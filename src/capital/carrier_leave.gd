@@ -8,7 +8,7 @@ extends RefCounted
 ##   before the last one is there (`SinkingClock`); or when they have had their time. A pilot who decides alone calls `go`.
 ## - **On the way out** (`go`) they trail the ship in a cluster as narrow as its mouth. To a far way out they cover it first and
 ##   close up for the last stretch.
-## - **Through**: the ship first, so its point never closes on them; as it crosses the mouth they follow on lanes of their own
+## - **Through**: the ship first, so its point never closes on them; as it is gone they follow on lanes of their own
 ##   (`follow_point`, `follow_gate`) while the point holds for them. Through, they are gone with their ship, not lost: back to
 ##   their pool. One that cannot make it stays and flies on.
 ## - **Called off** (`cancel`): the wings have their earlier orders back.
@@ -31,16 +31,19 @@ const CLOSE_M: float = 500.0
 ## The ship counts as lost this much earlier than its rate of loss says, s.
 const SPARE_S: float = 5.0
 ## Covering the ship to a far way out, they close up this much earlier than the last one needs, s.
-const LINE_UP_S: float = 15.0
+const LINE_UP_S: float = 35.0
 ## The trail: how far behind the stern it starts, the gap between two fighters across it, and its rows' depth, m.
-const ASTERN_M: float = 250.0
+const ASTERN_M: float = 150.0
 const GAP_M: float = 70.0
-const ROW_M: float = 80.0
+const ROW_M: float = 50.0
 const ROWS: int = 3
 ## How far they pass beside the hull of a friendly ship whose point they use, m.
 const BESIDE_M: float = 150.0
 ## The share of the mouth's radius they keep within.
 const MOUTH_SHARE: float = 0.6
+## They are told of the crossing this long before it, time to turn right round onto the way in, s.
+const TURN_S: float = 4.0
+const SMALL_RAD: float = 0.3
 
 var carrier: CapitalBody = null
 var stage: Stage = Stage.HERE
@@ -61,6 +64,7 @@ var _since_s: float = 0.0
 var _exit: UniversePos = null  # its far way out
 var _speed_mps: float = 1.0
 var _orders: Array[Dictionary] = []
+var _sent: Array = []  # ships on their way in after it
 var _places: Dictionary = {}  # ship instance id -> its place astern
 
 
@@ -218,34 +222,65 @@ func cancel() -> void:
 	stage = Stage.HERE
 
 
-## The ship crosses `point`'s mouth: those that can make it fly in after it, watched by `jumps`. They start as late as lets
-## none of them in while the ship is still in the funnel, where its death would close the point on them.
-func follow_point(point: JumpVortex, jumps: CarrierJumps) -> void:
+## The ship is on its way into `point`: its fighters keep their places behind it instead of keeping clear of the point.
+func let_near(point: JumpVortex) -> void:
+	for c: Combatant in crew():
+		point.spare(c.ship)
+
+
+## The ship crosses `point`'s mouth in `crosses_in_s`: those that can make it fly in after it, watched by `jumps`. Each turns onto its
+## way before the crossing and flies as the funnel takes the stern out of its way, but none so soon that it would be in the funnel
+## with the ship, whose death would close the point on it.
+func follow_point(point: JumpVortex, jumps: CarrierJumps, crosses_in_s: float = 0.0) -> void:
 	if point == null or not is_instance_valid(point):
 		return
-	var first_s: float = INF
-	for c: Combatant in crew():
-		c.ship.add_collision_exception_with(carrier)  # it goes down its funnel faster than one just launched gets out of its way
-		first_s = minf(first_s, GateWingJump.run_s(c.ship, point.true_frame().origin, _rest()))
-	jumps.later(CapitalWithdraw.PASSAGE_S - first_s, _follow_now.bind(point, jumps, self))
-
-
-# `_held` keeps this alive until its turn.
-func _follow_now(point: JumpVortex, jumps: CarrierJumps, _held: CarrierLeave) -> void:
-	if not is_instance_valid(point) or not point.is_active():
-		return
-	for c: Combatant in crew():
-		point.let_off(c.ship)  # its close kills none of them, in time or not
+	var gone_s: float = crosses_in_s + CapitalWithdraw.PASSAGE_S
+	# It takes them in until the ship is through and a little more, or as long as it was opened for, whichever ends later; a friend that
+	# stays holds its own for them as a gate does.
+	var after_s: float = gone_s + VortexTiming.POINT_AFTER_S if point.opener == carrier else crosses_in_s + GateJump.FOLLOW_WINDOW_S
+	var shut_s: float = SimClock.now() + maxf(after_s, point.timing.open_at_s + point.timing.hold_s - point.age_s) - CarrierJumps.LATE_S
 	var frame: Transform3D = point.true_frame()
-	var going: Array[Combatant] = _going(frame.origin)
-	var lanes: PackedVector2Array = _lanes_in(going, frame, point.fit.mouth_radius_m)
-	for i: int in going.size():
-		var ship: Ship = going[i].ship
-		_drawn_to(going[i], frame * Vector3(lanes[i].x, lanes[i].y, point.fit.depth_m))
-		BehaviourFollowPath.attach(WingBriefing.pilot_of(going[i]),
-				_way_in(point, lanes[i], frame.affine_inverse() * ship.global_position))
-		jumps.send_through_point(ship, point, func(_body: Node3D) -> void: _through(ship),
-				{"on_stay": func(_body: Node3D) -> void: _stays(ship), "until_s": SimClock.now() + GateJump.FOLLOW_WINDOW_S})
+	var out: Array[Combatant] = crew()
+	var lanes_of: PackedVector2Array = _lanes_in(out, frame, point.fit.mouth_radius_m)
+	for i: int in out.size():
+		out[i].ship.add_collision_exception_with(carrier)  # it goes down its funnel faster than one just launched gets out of its way
+		var turn: float = turn_s(out[i].ship, frame.origin)
+		jumps.later(maxf(crosses_in_s, gone_s - fly_s(out[i].ship, frame.origin, _rest())) - turn, _follow_now.bind(out[i], lanes_of[i], point, jumps, shut_s, self))
+
+
+# `c`'s turn; `_held` keeps this alive until then.
+func _follow_now(c: Combatant, lane: Vector2, point: JumpVortex, jumps: CarrierJumps, shut_s: float, _held: CarrierLeave) -> void:
+	if not is_instance_valid(point) or not point.is_active() or not is_instance_valid(c) or c not in crew():
+		return
+	var ship: Ship = c.ship
+	point.let_off(ship)  # its close kills none of them, in time or not
+	var frame: Transform3D = point.true_frame()
+	if _going([c], frame.origin, shut_s - SimClock.now()).is_empty():
+		point.unspare(ship)
+		return
+	_drawn_to(c, frame * Vector3(lane.x, lane.y, point.fit.depth_m))
+	BehaviourFollowPath.attach(WingBriefing.pilot_of(c), _way_in(point, lane, frame.affine_inverse() * ship.global_position))
+	jumps.send_through_point(ship, point, func(_body: Node3D) -> void: _through(ship),
+			{"on_stay": func(_body: Node3D) -> void: _stays(ship), "until_s": shut_s})
+
+
+## About how long `ship` takes to turn its nose to `at`, s (none for a small angle: it turns as it goes).
+static func turn_s(ship: Ship, at: Vector3) -> float:
+	var angle: float = (-ship.global_basis.z).angle_to(at - ship.global_position)
+	var able: ShipCapability = ShipCapability.from_spec(ship.spec, ship.get_layout())
+	return 0.0 if angle < SMALL_RAD else angle / maxf(able.rate_max_rad.x, 0.1) + able.rate_max_rad.x / maxf(able.alpha_max_rad.x, 0.1)
+
+
+## About how long `ship`, its nose on its way, takes to fly to `at` from the speed it has, s.
+static func fly_s(ship: Ship, at: Vector3, rest: Vector3) -> float:
+	var way: Vector3 = at - ship.global_position
+	var a_main: float = maxf(ShipCapability.from_spec(ship.spec, ship.get_layout()).a_main, 1.0)
+	var v: float = maxf((ship.linear_velocity - rest).dot(way.normalized()), 0.0)
+	var top: float = maxf(Jumpgate.AI_RUN_IN_MPS, v)
+	var run_up_m: float = (top * top - v * v) / (2.0 * a_main)
+	if way.length() <= run_up_m:
+		return (sqrt(v * v + 2.0 * a_main * way.length()) - v) / a_main
+	return (top - v) / a_main + (way.length() - run_up_m) / top
 
 
 # The way into `point` on `lane` from `from` (its frame): round the hull of a friendly opener lying before its own mouth.
@@ -276,7 +311,7 @@ func _through_at(way: Route, frame: Transform3D, places: Array[Vector3], depth_m
 ## The ship crossed `gate`'s mouth: those that can make it join its group.
 func follow_gate(gate: Jumpgate, ticket: TrafficTicket) -> void:
 	var frame: Transform3D = gate.vortex.true_frame()
-	var going: Array[Combatant] = _going(frame.origin)
+	var going: Array[Combatant] = _going(crew(), frame.origin, GateJump.FOLLOW_WINDOW_S)
 	if going.is_empty():
 		return
 	var lanes: PackedVector2Array = _lanes_in(going, frame, gate.radius_m)
@@ -359,7 +394,7 @@ func _close_up() -> void:
 # The fighters of `out` fly their places behind the stern, handed out so that they cross as little as can be.
 func _trail(out: Array[Combatant]) -> void:
 	_places.clear()
-	var across: PackedVector2Array = spots(out.size(), MOUTH_SHARE * 0.5 * VortexFit.POINT_RADII_PER_SHIP * carrier.cross_radius_m())
+	var across: PackedVector2Array = spots(out.size(), MOUTH_SHARE * VortexFit.for_ship(carrier.widest_m()).mouth_radius_m)
 	var into: Transform3D = carrier.global_transform.affine_inverse()
 	var ids := PackedInt64Array()
 	var waiting: Array[Combatant] = out.duplicate()
@@ -399,11 +434,10 @@ func _place_of(c: Combatant) -> Vector3:
 	return carrier.global_transform * place
 
 
-# Those who can reach the mouth at `at` in time, off the dock and out of formation; the others stay now.
-func _going(at: Vector3) -> Array[Combatant]:
+# Those of `all` who can reach the mouth at `at` within `within_s`, off the dock and out of formation; the others stay now.
+func _going(all: Array[Combatant], at: Vector3, within_s: float) -> Array[Combatant]:
 	stage = Stage.FOLLOWING
 	var out: Array[Combatant] = []
-	var all: Array[Combatant] = crew()
 	var hangar: CapitalHangar = _hangar()
 	if hangar != null:
 		all = all.filter(func(c: Combatant) -> bool: return hangar.hand_over(c.ship))
@@ -413,12 +447,14 @@ func _going(at: Vector3) -> Array[Combatant]:
 	for c: Combatant in all:
 		_let_go(c)
 		_only_fly(c)
-		if WingBriefing.pilot_of(c) == null or GateWingJump.run_s(c.ship, at, _rest()) > GateJump.FOLLOW_WINDOW_S:
+		if WingBriefing.pilot_of(c) == null or GateWingJump.run_s(c.ship, at, _rest()) > within_s:
 			_stays(c.ship)
 			continue
 		c.ship.add_collision_exception_with(carrier)
-		for other: Combatant in out:
-			c.ship.add_collision_exception_with(other.ship)  # flown in together: they never ram each other
+		for other: Ship in _sent:
+			if is_instance_valid(other):
+				c.ship.add_collision_exception_with(other)  # flown in together: they never ram each other
+		_sent.append(c.ship)
 		out.append(c)
 	return out
 

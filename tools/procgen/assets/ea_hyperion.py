@@ -128,7 +128,7 @@ def spec(look: str = DEFAULT_LOOK) -> cap.CapitalSpec:
         style=ea_hyperion(look),
         bridge=cap.Pose((0.0, 96.0, 385.0)),
         pieces=PIECES,
-        jump_point=cap.JumpPoint(ahead_m=1000.0, mouth_radius_m=300.0),
+        jump_point=cap.JumpPoint(ahead_m=1000.0),
         notes=("the renegades' red X marks (M10-T02) are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
                "the floods' pools of light are baked into the hull's maps; the Earth Alliance emblem on the tower's flanks is a picture mark the "
                "game draws as a sharp decal, lit as the pools are (M10-T22)"),

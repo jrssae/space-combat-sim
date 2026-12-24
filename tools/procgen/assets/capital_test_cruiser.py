@@ -122,7 +122,7 @@ def spec() -> cap.CapitalSpec:
         style=STYLE,
         bridge=cap.Pose((0.0, 14.0, 69.5)),
         pieces=PIECES,
-        jump_point=cap.JumpPoint(ahead_m=500.0, mouth_radius_m=200.0),
+        jump_point=cap.JumpPoint(ahead_m=500.0),
         notes=NOTES,
     )
 

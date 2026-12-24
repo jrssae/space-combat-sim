@@ -124,11 +124,10 @@ class RaiderStrikeCarrierBuildTests(unittest.TestCase):
         self.assertEqual((engine["exhaust"], engine["share"], engine["section"]), ([0.0, 0.0, 1.0], 1.0, "engine"))
         self.assertEqual(sorted(light["role"] for light in self.hp["lights"]), ["bay", "beacon", "corner_glow", "port", "starboard", "top"])
 
-    def test_the_jump_point_opens_ahead_of_the_bow_and_clears_the_hull(self) -> None:
+    def test_the_jump_point_opens_ahead_of_the_bow(self) -> None:
         jump = self.hp["jump_point"]
         np.testing.assert_allclose(self.authored(jump["position"]), [0.0, 0.0, -rsc.JUMP_AHEAD_M], atol=1e-3)
         self.assertEqual(jump["forward"], [0.0, 0.0, -1.0])
-        self.assertGreater(jump["mouth_radius_m"], 2.0 * 0.5 * max(SPAN, HEIGHT), "a mouth twice the hull across")
 
     # --- the cradles -----------------------------------------------------------------------------------------------------
     def test_eighteen_cradles_on_the_drum_and_the_rings(self) -> None:

@@ -9,12 +9,12 @@ extends RefCounted
 ##
 ## A point holds only while its opener is near it: within its hold range (by default twice its length) from the ship to the
 ## funnel's mouth. Out of range, destroyed or disabled, the point collapses at once and kills every ship in its funnel. An opener
-## leaving through its own point holds it a few seconds more for the ships behind it. Gates are exempt.
+## leaving through its own point holds it a few seconds more for the ships behind it, and for its whole hold. Gates are exempt.
 
 ## A ship's hold range, in lengths, when its type gives none.
 const HOLD_LENGTHS: float = 2.0
 ## How long a point stays open after its opener touched its own black ring, for the ships behind it, s.
-const OWN_DEPARTURE_HOLD_S: float = 3.0
+static var OWN_DEPARTURE_HOLD_S: float = VortexTiming.POINT_AFTER_S
 
 ## Why a point collapses (`verdict`); empty while it holds.
 const HOLDS: StringName = &""
@@ -100,6 +100,16 @@ static func length_of(ship: Node) -> float:
 	if damageable == null or damageable.ram_bounds.size == Vector3.ZERO:
 		return 0.0
 	return damageable.ram_bounds.size.z / maxf(damageable.hull_scale, 1e-3)
+
+
+## The larger of `ship`'s width and height at its whole size, m: what its own point is sized for (it goes nose first).
+static func widest_of(ship: Node) -> float:
+	if ship is CapitalBody:
+		return (ship as CapitalBody).widest_m()
+	var damageable: Damageable = Damageable.of(ship)
+	if damageable == null:
+		return 0.0
+	return maxf(damageable.ram_bounds.size.x, damageable.ram_bounds.size.y) / maxf(damageable.hull_scale, 1e-3)
 
 
 ## Whether `ship` cannot hold anything open: destroyed, or a disabled hulk.

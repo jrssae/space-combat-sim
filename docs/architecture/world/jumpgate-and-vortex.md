@@ -14,12 +14,12 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
 - **The vortex** (`JumpVortex`, `jump_vortex.tscn`, `jump_vortex.gdshader`) is its own logic and scene, sized and placed by whoever
   opens it: `JumpVortex.create(colours, standalone)`, then `open_at(transform, VortexFit, direction, hold_s, lead_s)` (origin at the
   mouth's centre, -Z the way out). `VortexFit` holds the mouth's semi-axes and depth: `for_gate` from the marker, `for_ship` for an
-  open point (mouth radius 4 bounding radii, never under 60 m, depth 1.6 radii, one ship radius behind the ship, facing its
-  heading; widened to hold a group). The funnel's triangles run from the base out to the rim, the base drawn first with the walls
+  open point (twice as wide as the ship is wide or high, §19.16; half that width behind the ship, facing its heading; widened to
+  hold a group). The funnel's triangles run from the base out to the rim, the base drawn first with the walls
   (72 % opaque) blending over it, so the walls hide the dark circle on the base from oblique views; from the side or behind the base
   glows white. Meshes and shaders only (D22).
 - **Timing** (`VortexTiming`, pure, a function of the age in sim seconds): an optional lead-in belonging to the opener, then the
-  phases `activate`, `flash` (1.4 s), `grow` (1.2 s, the funnel unfolds from the centre point to the rim), `open` (4 s by default,
+  phases `activate`, `flash` (1.4 s), `grow` (1.2 s, the funnel unfolds from the centre point to the rim), `open` (4 s by default, a ship's own point 20 s or more,
   `extend` while a ship is on its way, `close_now`), `closing` (1 s, folding back to the point), `end_flash` (1 s, a white flash like
   the opening one, in both directions and at every point) and `closed`. Nothing passes from `closing` on (`is_open` false, `open_in_s`
   INF); a departing ship counts as through at half grown. A gate's lead-in is `GateActivation` (2 s: the 40 lamps flash from the

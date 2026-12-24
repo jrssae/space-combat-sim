@@ -97,7 +97,7 @@ func _jump_in(placed: Combatant, entry: Dictionary, at: UniversePos, basis: Basi
 		push_error("Mission: spawn %s: a %s cannot open a jump point; say via \"gate\" or via \"carrier\"" % [
 				placed.display_name, entry["type"]])
 		return
-	var point: JumpVortex = jumps.open_for(at, -basis.z, placed.ship.bounding_radius(), JumpVortex.Direction.ARRIVAL, true,
+	var point: JumpVortex = jumps.open_for(at, -basis.z, JumpCapability.widest_of(placed.ship), JumpVortex.Direction.ARRIVAL, true,
 			placed.ship)
 	if point != null and transits != null:
 		transits.begin_arrival(placed.ship, point, placed.ship.global_position, placed.ship.linear_velocity)

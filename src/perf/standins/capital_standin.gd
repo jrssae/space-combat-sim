@@ -90,7 +90,7 @@ func jump_hold_range_m() -> float:
 	return JumpCapability.hold_range_m(length_m(), float((CLASSES[ship_class] as Dictionary).get("jump_hold_range_m", 0.0)), 0.0)
 
 
-## The radius across its nose, m: what its own jump point is sized for (it comes out nose first).
+## The radius across its nose, m.
 func cross_radius_m() -> float:
 	var spec: Dictionary = CLASSES[ship_class]
 	return 0.5 * Vector2(float(spec["width"]), float(spec["height"])).length()

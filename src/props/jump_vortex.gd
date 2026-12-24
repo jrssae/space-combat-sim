@@ -78,9 +78,11 @@ var opener: Node3D = null
 var held: bool = false
 ## How far from the mouth the opener may be, m.
 var hold_range_m: float = 0.0
+## Kept open until its opener is wholly out of it and `VortexTiming.POINT_AFTER_S` more, whatever its hold (a ship's own point).
+var waits_for_opener: bool = false
 ## Sim time at which the opener touched this point's own black ring on its way out (-1: it has not).
 var opener_through_at_s: float = -1.0
-## Sim time until which the point holds after its opener went through, for its craft still coming (-1: none).
+## Sim time until which the point holds after its opener went through, for its craft in the funnel (-1: none).
 var craft_until_s: float = -1.0
 ## Why the last opening collapsed (`JumpCapability`'s reasons; empty when it closed by its timing).
 var collapse_reason: StringName = &""
@@ -230,10 +232,7 @@ func open_at(xform: Transform3D, p_fit: VortexFit, p_direction: Direction, hold_
 	if _active:
 		return false
 	transform = xform
-	fit.mouth_radius_m = p_fit.mouth_radius_m
-	fit.mouth_half_width_m = p_fit.mouth_half_width_m
-	fit.depth_m = p_fit.depth_m
-	fit.mouth_z_m = p_fit.mouth_z_m
+	fit.take(p_fit)
 	reset_physics_interpolation()
 	return open(p_direction, hold_s, lead_s)
 
@@ -253,6 +252,7 @@ func open(p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, l
 	opener = null
 	held = false
 	hold_range_m = 0.0
+	waits_for_opener = false
 	opener_through_at_s = -1.0
 	craft_until_s = -1.0
 	collapse_reason = &""
@@ -305,6 +305,14 @@ func hold_by(ship: Node3D, range_m: float) -> void:
 	hold_range_m = range_m
 	opener_through_at_s = -1.0
 	craft_until_s = -1.0
+
+
+## How much longer it takes ships in behind its opener, s: its hold, or `VortexTiming.POINT_AFTER_S` after its opener went through
+## its ring, whichever ends later (INF while the opener has not).
+func behind_opener_s() -> float:
+	if opener_through_at_s < 0.0:
+		return INF
+	return maxf(opener_through_at_s + VortexTiming.POINT_AFTER_S - SimClock.now(), timing.open_at_s + timing.hold_s - age_s)
 
 
 ## Ends the opening at once, with no close (a pool taking its oldest point back).

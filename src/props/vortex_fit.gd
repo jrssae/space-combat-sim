@@ -6,12 +6,12 @@ extends RefCounted
 ## At a jumpgate (from its markers): the four arms run parallel to the vortex's axis at its top, bottom and sides, the side arms
 ## further out; the mouth lies at their front ends, an ellipse wider than tall whose rim comes within a metre of the arms, and
 ## the funnel runs back to their back ends (as deep as an arm is long). At a ship-made point: round (no arms shape it), sized
-## for the ship that comes through (`for_ship`), with the gate's proportions, and widened when more ships of the same group
+## for the ship that comes through (`for_ship`), and widened when more ships of the same group
 ## come out of it (`widen_for`).
 
-## A ship-made point: the mouth is this many times the ship's bounding radius across (a fighter sits well inside it), never
-## smaller than `MIN_POINT_RADIUS_M`; the funnel is `POINT_DEPTH_RATIO` mouth radii deep, about a gate's 1 200 m to 754 m.
-const POINT_RADII_PER_SHIP: float = 4.0
+## A ship-made point: the mouth is twice as wide as the larger of the ship's width and height, so its radius is that side, never
+## smaller than `MIN_POINT_RADIUS_M`. The funnel is `POINT_DEPTH_RATIO` mouth radii deep, about a gate's 1 200 m to 754 m, and at
+## least as deep as the ship is long: in a shallower one the bow would be out of its base before the stern is in.
 const MIN_POINT_RADIUS_M: float = 60.0
 const POINT_DEPTH_RATIO: float = 1.6
 ## Where a gate's markers are missing: the generator's 1 200 m arms 800 m from the axis (the sides 1 240 m).
@@ -56,10 +56,18 @@ static func for_gate(hardpoints: Dictionary) -> VortexFit:
 	return VortexFit.new(rim, depth, mouth, half_width)
 
 
-## A ship-made point for a ship of `ship_radius_m` (its bounding radius).
-static func for_ship(ship_radius_m: float) -> VortexFit:
-	var r: float = maxf(POINT_RADII_PER_SHIP * maxf(ship_radius_m, 0.0), MIN_POINT_RADIUS_M)
-	return VortexFit.new(r, r * POINT_DEPTH_RATIO)
+## A ship-made point for a ship `widest_m` across (the larger of its width and height) and `length_m` long.
+static func for_ship(widest_m: float, length_m: float = 0.0) -> VortexFit:
+	var r: float = maxf(widest_m, MIN_POINT_RADIUS_M)
+	return VortexFit.new(r, maxf(r * POINT_DEPTH_RATIO, length_m))
+
+
+## Takes `other`'s size and place (a pooled point keeps its own fit).
+func take(other: VortexFit) -> void:
+	mouth_radius_m = other.mouth_radius_m
+	mouth_half_width_m = other.mouth_half_width_m
+	depth_m = other.depth_m
+	mouth_z_m = other.mouth_z_m
 
 
 ## The mouth's half width and half height, metres.
@@ -78,9 +86,9 @@ func contains(lateral: Vector2, margin: float = 1.0) -> bool:
 
 
 ## The mouth wide enough for another ship of the group, `lateral_m` off the axis: its whole point fits inside the rim.
-func widen_for(lateral_m: float, ship_radius_m: float) -> void:
-	var need: float = lateral_m + for_ship(ship_radius_m).mouth_radius_m
+func widen_for(lateral_m: float, widest_m: float) -> void:
+	var need: float = lateral_m + for_ship(widest_m).mouth_radius_m
 	if need > mouth_radius_m:
 		mouth_half_width_m *= need / mouth_radius_m
 		mouth_radius_m = need
-		depth_m = need * POINT_DEPTH_RATIO
+		depth_m = maxf(depth_m, need * POINT_DEPTH_RATIO)
