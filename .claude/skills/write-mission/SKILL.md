@@ -12,7 +12,7 @@ Do not read the whole codebase. The guide is the contract; this skill only order
 1. `CLAUDE.md` (already in context; it still counts in the budget)
 2. `docs/missions/authoring.md`
 3. `docs/missions/api.md`
-4. `docs/missions/scenario-schema.md`
+4. `docs/missions/scenario-schema.md`; `docs/missions/fleets.md` for whole fleets
 5. `docs/catalogue/ships.md`
 6. `docs/catalogue/ai-profiles.md` and `docs/catalogue/factions.md` (profile and faction ids)
 7. `tests/fixtures/missions/templates/escort/` (script, scenario, dialog, test)

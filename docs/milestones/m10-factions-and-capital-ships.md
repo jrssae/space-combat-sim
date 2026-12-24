@@ -184,8 +184,8 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T96](m10/T96.md) | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
 | [T97](m10/T97.md) | F | Civilian hulls rebuilt to the fighter recipe | T57, T58, T53 | Fable | in progress |
 | [T98](m10/T98.md) | G | Ship choice in free flight (Q116): a cycling ship row (Starfury, EA crew shuttle), the chosen ship's turning wireframe in the right panel, the start flies it; a free-flight-only `Change ship` page in the pause menu swaps the ship in place; then the fighter recipe's last step adds and tests a new ship there | T57, T91 | Opus | done |
-| [T99](m10/T99.md) | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide a context-free agent reads before building or rebuilding a capital ship or station, and a generic fidelity harness lifted from the Omega's tools (measure, score with negative controls, connectivity, bleed-through, flicker, bench gate); its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | done |
-| [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119): the free-flight list grows to every civilian and fighter hull, each one checked and fixed until it starts, flies, fires if armed, respawns and swaps in, with the camera clear of large hulls; a GUT test loops over the list | T98 | Opus | done |
+| [T99](m10/T99.md) | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide, and a generic fidelity harness; its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | done |
+| [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119): the list grows to every such hull, each checked in a test | T98 | Opus | done |
 | [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | done |
 | [T102](m10/T102.md) | F | Existing fighters reviewed to the fighter recipe | T91, T97 | Opus | done |
 | [T103](m10/T103.md) | F | Cockpit views for every fighter and small civilian vessel (Q253) | T100, T97 | Opus | in progress |
@@ -290,6 +290,10 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T207](m10/T207.md) | A | The player's own jump point: autopilot target (Q319) | T201 | Opus | not started |
 | [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | not started |
 | [T209](m10/T209.md) | F | Big ships stay inside the vortex (Q319) | - | Opus | not started |
+| [T210](m10/T210.md) | A | Capital handling, one baseline: the raider carrier's (Q320) | T201 | Opus | not started |
+| [T211](m10/T211.md) | A | Forward guns cross at the target's true range (Q321) | T169 | Opus | not started |
+| [T212](m10/T212.md) | A | The chase camera behind every big hull, and a distance setting (Q322) | T168 | Opus | not started |
+| [T213](m10/T213.md) | E | Control settings: sensitivity, inversion, mapping pages (Q322) | - | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
