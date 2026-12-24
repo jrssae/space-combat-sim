@@ -185,7 +185,7 @@ func _in_a_capital(view: Vector2) -> HudInput:
 	input.ship_rows.append_array(CapitalStatus.wing_rows(wings))
 	input.ship_rows.append({"label": "MINES 12", "share": 1.0, "bar": Factions.FRIENDLY_COLOR, "state": "12 LIVE, 12 ARMING",
 			"state_color": HudLayout.LINE_COLOR, "down": false})
-	input.ship_rows.append(CapitalStatus.jump_row({"open_s": 120.0, "going": false, "crew": Vector2i(48, 48), "docking": false, "near_edge": false}))
+	input.ship_rows.append(CapitalStatus.jump_row({"open_s": 30.0, "hold_s": 30.0, "going": false, "crew": Vector2i(48, 48), "docking": false, "near_edge": false}))
 	input.ack_line = "ALL LAUNCHED WINGS: ATTACKING SOVEREIGN OF THE SEAS"
 	return input
 

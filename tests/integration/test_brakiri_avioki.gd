@@ -345,7 +345,7 @@ func test_its_brain_aims_the_bow_high_so_the_heavy_guns_hit_a_hull_at_its_own_he
 		await wait_physics_frames(3)
 
 
-func test_it_opens_its_own_point_fifteen_hundred_meters_ahead_and_leaves_by_it() -> void:
+func test_it_opens_its_own_point_a_kilometer_ahead_and_leaves_by_it() -> void:
 	var cap: CapitalShip = _spawn(AVIOKI, BRAKIRI, 5000.0, 0.0, 0.0, true)
 	if cap == null:
 		return
@@ -354,12 +354,12 @@ func test_it_opens_its_own_point_fifteen_hundred_meters_ahead_and_leaves_by_it()
 	assert_almost_eq(cap.jump_drive.recharge_s, CapitalData.jump_recharge_s(&"destroyer"), 1e-6, "a destroyer's recharge")
 	var bow: float = float((MeshAssets.read_manifest(String(AVIOKI))["aabb_min"] as Array)[2])
 	var anchor: Vector3 = cap.jump_anchor["position"]
-	assert_almost_eq(bow - anchor.z, 1500.0, 1.0, "its point stands 1 500 m ahead of the bow")
+	assert_almost_eq(bow - anchor.z, 1000.0, 1.0, "its point stands 1 000 m ahead of the bow")
 	_hurt(cap, 0.25)
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
 	var gone: Array[bool] = [false]
 	brains.withdrew.connect(func(ship: CapitalShip, _via: StringName) -> void: gone[0] = gone[0] or ship == cap)
-	await _fly(20.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
+	await _fly(90.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
 	assert_eq(brains.withdrawing_via(cap), CapitalWithdraw.VIA_OWN_POINT, "it opened its own point")
 	await _fly(600.0, func() -> bool: return gone[0], FAST)
 	assert_true(gone[0], "it went through and left play")

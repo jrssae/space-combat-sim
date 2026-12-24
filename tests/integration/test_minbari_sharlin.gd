@@ -362,12 +362,12 @@ func test_it_opens_its_own_point_and_leaves_by_it() -> void:
 	assert_almost_eq(cap.jump_drive.recharge_s, CapitalData.jump_recharge_s(&"destroyer"), 1e-6)
 	assert_almost_eq(cap.jump_drive.recharge_s, 90.0, 1e-6)
 	var bow: float = float((MeshAssets.read_manifest(String(SHARLIN))["aabb_min"] as Array)[2])
-	assert_almost_eq(bow - (cap.jump_anchor["position"] as Vector3).z, 3900.0, 1.0, "its point stands 3.9 km ahead of the foremost stalk")
+	assert_almost_eq(bow - (cap.jump_anchor["position"] as Vector3).z, 1500.0, 1.0, "its point stands 1.5 km ahead of the foremost stalk")
 	_hurt(cap)
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
 	var gone: Array[bool] = [false]
 	brains.withdrew.connect(func(ship: CapitalShip, _via: StringName) -> void: gone[0] = gone[0] or ship == cap)
-	await _fly(20.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
+	await _fly(90.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
 	assert_eq(brains.withdrawing_via(cap), CapitalWithdraw.VIA_OWN_POINT, "it opened its own point")
 	for node: Node in main.find_children("*", "JumpVortex", true, false):
 		var point := node as JumpVortex
@@ -401,7 +401,7 @@ func test_with_its_drive_empty_it_keeps_off_the_gate_it_does_not_fit_and_leaves_
 	await _fly(cap.jump_drive.left_s(SimClock.now()) - 5.0)
 	assert_eq(brains.withdrawing_via(cap), &"", "it stays while its drive charges")
 	assert_eq(brains.exits, {CapitalWithdraw.VIA_NONE: 1}, "and asks once only")
-	await _fly(20.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
+	await _fly(90.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
 	assert_eq(brains.withdrawing_via(cap), CapitalWithdraw.VIA_OWN_POINT, "then it opens its own point")
 	assert_false(brains.exits.has(CapitalWithdraw.VIA_GATE), "it never booked the gate")
 

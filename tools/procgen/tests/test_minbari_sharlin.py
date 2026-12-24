@@ -161,7 +161,7 @@ class SharlinBuildTests(unittest.TestCase):
         self.assertEqual((self.hp["lights"], self.hp["nav_lights"]), ([], {}))
 
     def test_its_own_jump_point_stands_ahead_of_the_stalks(self) -> None:
-        self.assertAlmostEqual(self.manifest["aabb_min"][2] - self.hp["jump_point"]["position"][2], 3900.0, delta=1.0)
+        self.assertAlmostEqual(self.manifest["aabb_min"][2] - self.hp["jump_point"]["position"][2], 1500.0, delta=1.0)
 
     def test_the_chase_camera_sees_a_target_dead_ahead_over_the_dorsal_fin(self) -> None:
         _x, up, back = self.hp["chase_anchor"]["position"]

@@ -71,7 +71,7 @@ The capital contract (`docs/assets-capital/shared.md`). No beams.
 - **The HUD's wireframe** has a mesh of its own (`parts/centauri_primus_wire.py`): the hull, prongs, wings, fins, engines and tail, the
   bay as a box, and none of the plating. About 3 100 lines (the Omega 4 800, the Nova 6 300, the Vorchan 6 000).
 - `engines[]`: four, a quarter of the thrust each; no side or retro nozzles, since the drive is gravimetric.
-- `jump_point`: its own, 2 000 m ahead of the prongs' tips.
+- `jump_point`: its own, 1 500 m ahead of the prongs' tips.
 - `lights[]`: the bay's light and four lamps at its mouth, a white core in a peach halo on each prong's tip, a red light on each tail
   fin's hook, and at each engine's mouth a glow with a bright heart in a faint haze, half the throat's half height astern:
   close on the nozzle from the side, and glow and heart inside its rim from astern.
@@ -93,7 +93,7 @@ row of `ship_showcase`, behind the Vorchan II, and free flight offers it. Sounds
 | Big turrets (`centauri_ion_cannon`, role `ac`) | 4, each 2 x 8 every 1.8 s to 4 km: 36 a second |
 | Small turrets (`centauri_light_particle`, role `af`) | 4, each 2 x 6 every 2.2 s to 3 km: 22 a second |
 | Beams, interceptors, fighters, mines | none |
-| Jump | its own point, 2 000 m ahead of the bow; a 90 s recharge. The mouth is 1 870 m across, twice the larger of its width and height (`VortexFit.for_ship`) |
+| Jump | its own point, 1 500 m ahead of the bow; a 90 s recharge. The mouth is 1 870 m across, twice the larger of its width and height (`VortexFit.for_ship`) |
 | Mass | 8.2e8 kg; its inertia is the build's estimate |
 | Drive | gravimetric (`gravitic`, `gravitic_fraction` 0.5): 4 m/s2 ahead, 2 back, 1.5 sideways and up (`data/capitals/handling.json`, Q320); it brakes with its bow held |
 | Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 35, 22, 44 deg/s2; 27 deg/s; 8.4 s: 75 % of the raider carrier's |

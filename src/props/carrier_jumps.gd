@@ -38,6 +38,8 @@ const RING_SHARE: float = 0.6
 const DEPART_LEAD_S: float = 1.5
 ## A carrier that has not gone through its departure point this long after starting to leave is taken out anyway, s.
 const LEAVE_LIMIT_S: float = 60.0
+## On its run into its own point its helm is told to fly this much faster than it does, m/s.
+const RUN_AHEAD_MPS: float = 20.0
 ## Its departure point takes the carrier from the mouth to the ring in this long, s, as its arrival point brought it out: at its
 ## own cruise a big hull would crawl down its deep funnel, in the way of its craft flying in after it.
 const SWALLOW_S: float = VortexTransit.MAX_TRANSIT_S
@@ -45,10 +47,6 @@ const SWALLOW_S: float = VortexTransit.MAX_TRANSIT_S
 const DEPARTURE_KEEP_S: float = 1.5
 ## A ship behind a point's opener is let go this much before the point stops taking ships in, s.
 const LATE_S: float = 0.2
-## A ship at least this far in front of a mouth flies straight in; one nearer goes round, m.
-const RUN_IN_M: float = 100.0
-## One beside the way in gets into line this share of its way across in front of the mouth.
-const LINE_UP_SHARE: float = 0.6
 
 ## The carrier pool, and what the carriers decide and count while they work.
 var fleet: CarrierPool = CarrierPool.new()
@@ -292,26 +290,6 @@ func held_departures() -> Array[JumpVortex]:
 	return out
 
 
-## The way into `point` for a departing AI ship, in universe positions, on `lane` across the mouth: in front of it, its plane,
-## then down the funnel. One at `from` (the point's frame) that is in front of the mouth already flies straight in.
-static func departure_route(point: JumpVortex, world: WorldFrame, cruise_mps: float, lane: Vector2 = Vector2.ZERO,
-		from: Vector3 = Vector3.ZERO) -> Route:
-	var frame: Transform3D = point.true_frame()
-	var route := Route.new()
-	route.name = "JUMP POINT DEPARTURE"
-	route.pace = Route.PACE_NONE
-	route.loop = false
-	route.cruise_mps = cruise_mps
-	var in_front: bool = from.z < -RUN_IN_M
-	var line_up_m: float = 2.0 * point.fit.mouth_radius_m
-	if in_front:  # from beside the mouth it gets into line nearer to it, only as far out as it has to come across
-		line_up_m = minf(line_up_m, maxf(LINE_UP_SHARE * lane.distance_to(Vector2(from.x, from.y)), RUN_IN_M))
-	var straight: bool = in_front and point.fit.contains(Vector2(from.x, from.y), 1.0)
-	for z: float in [0.0, point.fit.depth_m] if straight else [-line_up_m, 0.0, point.fit.depth_m]:
-		route.add(world.to_universe(frame * Vector3(lane.x, lane.y, z)))
-	return route
-
-
 ## Calls `what` in `seconds` of the sim's time (at once when that is past).
 func later(seconds: float, what: Callable) -> void:
 	if seconds <= 0.0:
@@ -429,6 +407,9 @@ func _step_run(run: CarrierRun, delta: float) -> void:
 		CarrierRun.State.LEAVING:
 			if now - run.state_at_s > LEAVE_LIMIT_S:
 				_gone(run, cap)
+			elif not cap.jump_anchor.is_empty() and (transits == null or not transits.is_passing(cap)):
+				var bow: Vector3 = -cap.global_basis.z  # its engines stay open on the run
+				cap.set_course(Vector3.ZERO, _rest() + bow * maxf((cap.linear_velocity - _rest()).dot(bow) + RUN_AHEAD_MPS, CARRIER_SPEED_MPS), true)
 
 
 # The carrier lets its arrival point close and opens a departure point ahead of its bow, then flies into it.
@@ -439,9 +420,8 @@ func _leave(run: CarrierRun) -> void:
 	var mouth: Vector3 = cap.global_position + fwd * (cap.length_m() * 0.5 + CARRIER_SPEED_MPS * DEPART_LEAD_S)
 	if not cap.jump_anchor.is_empty():  # a real hull says where it opens its point (M10-T19)
 		mouth = cap.global_transform * (cap.jump_anchor["position"] as Vector3)
-	cap.set_course(Vector3.ZERO, _rest() + fwd * maxf(run.out_mps, CARRIER_SPEED_MPS))  # under way again, into its point
-	var up: Vector3 = cap.global_basis.y
-	var xform := Transform3D(Basis.looking_at(-fwd, up), mouth)  # its way out faces the carrier: it flies in along +Z
+	cap.set_course(Vector3.ZERO, _rest() + fwd * maxf(run.out_mps, CARRIER_SPEED_MPS), true)  # under way again, into its point
+	var xform := Transform3D(Basis.looking_at(-fwd, cap.global_basis.y), mouth)  # its way out faces the carrier: it flies in along +Z
 	run.departure = run.pool.open_with(xform, VortexFit.for_ship(cap.widest_m(), cap.length_m()), JumpVortex.Direction.DEPARTURE,
 			JumpPointPool.BY_RULE, cap)
 	run.state = CarrierRun.State.LEAVING
@@ -454,7 +434,17 @@ func _leave(run: CarrierRun) -> void:
 		run.leave.let_near(run.departure)
 	send_through_point(cap, run.departure, func(_body: Node3D) -> void: _gone(run, cap),
 			{"on_near": func(_body: Node3D, crosses_in_s: float) -> void: _craft_follow_point(run, run.departure, crosses_in_s),
-			"near_s": CarrierLeave.TURN_S, "swallow_s": SWALLOW_S})
+			"near_s": CarrierLeave.TURN_S, "swallow_s": SWALLOW_S, "runs": true,
+			"on_stay": func(_body: Node3D) -> void: _shut_out(run)})
+
+
+# Its point closed before it was in: it flees on, by a gate or until its drive is ready again.
+func _shut_out(run: CarrierRun) -> void:
+	if run.state != CarrierRun.State.LEAVING:
+		return
+	run.state = CarrierRun.State.FLEEING
+	run.state_at_s = SimClock.now()
+	run.decided_s = -INF
 
 
 # The carrier crosses its own point's mouth in `crosses_in_s`: its craft that can make it in time fly in after it (`CarrierManeuvers`).
@@ -539,6 +529,17 @@ func _step_departures() -> void:
 			if is_instance_valid(body) and body.is_inside_tree() and not JumpCapability.is_destroyed(body):
 				_tell_stay(entry)  # the point went without it
 			continue
+		var own := body as CapitalBody if body == point.opener and bool(entry.get("runs", false)) else null  # it runs in
+		if own != null:
+			body.apply_central_force(JumpRun.push(own, point, _rest()) * body.mass)
+		if JumpRun.left_s(point) <= 0.0 and not JumpRun.nearly_in(body, point, _rest()):  # the drive holds it no longer
+			_departures.remove_at(i)
+			if body == point.opener:
+				point.held = false
+				point.close()
+			_keep_clear(entry)
+			_tell_stay(entry)
+			continue
 		if point.behind_opener_s() <= LATE_S or now >= float(entry.get("until_s", INF)):
 			_departures.remove_at(i)  # too late to follow its opener: it stays
 			point.let_off(body)
@@ -550,7 +551,7 @@ func _step_departures() -> void:
 		entry["z"] = local.z
 		if entry.has("on_near"):
 			var closing_mps: float = (body.linear_velocity - _rest()).dot(point.true_frame().basis.z)
-			var left_s: float = maxf(-local.z, 0.0) / maxf(closing_mps, 1.0)
+			var left_s: float = minf(JumpRun.cross_s(-local.z, maxf(closing_mps, 1.0), JumpRun.accel_mps2(own) if own != null else 0.0), 1.0e4)
 			if left_s <= float(entry["near_s"]):
 				var on_near: Callable = entry["on_near"]
 				entry.erase("on_near")
@@ -568,6 +569,13 @@ func _step_departures() -> void:
 			if transits == null or not transits.begin_departure(body, point, on_through, float(entry.get("swallow_s", 0.0))):
 				on_through.call(body)
 	_hold_for_craft(now)
+
+
+## `body` runs into its own point from now on (`runs`), or no longer.
+func set_running(body: Node, runs: bool) -> void:
+	for entry: Dictionary in _departures:
+		if entry["body"] == body:
+			entry["runs"] = runs
 
 
 func _tell_stay(entry: Dictionary) -> void:

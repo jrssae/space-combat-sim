@@ -36,6 +36,7 @@ pub mod apart;
 pub mod attitude;
 pub mod clear_shot;
 mod launch;
+pub mod retreat;
 pub mod rocks;
 pub mod stations;
 mod targets;
@@ -96,6 +97,8 @@ pub const PART_MISSILES: u8 = 7;
 pub const EXIT_UNKNOWN: u8 = 0;
 pub const EXIT_FOUND: u8 = 1;
 pub const EXIT_NONE: u8 = 2;
+/// Its own point is open ahead of its bow: it runs through it at the speed it has and more.
+pub const EXIT_AHEAD: u8 = 3;
 
 /// An answer's events for GDScript (`Answer.events`): its order changed, it wants an exit to withdraw through.
 pub const EVENT_ORDER: u8 = 1;
@@ -324,6 +327,9 @@ pub struct Status {
     pub ordered_part: u8,
     pub ordered_attack: bool,
     pub ordered_out: bool,
+    /// Its captain breaks off: it will not live through this fight (`CapitalRetreat`). A ship that runs does it at `run_mps`.
+    pub break_off: bool,
+    pub run_mps: f64,
 }
 
 impl Default for Status {
@@ -342,6 +348,8 @@ impl Default for Status {
             ordered_part: PART_NONE,
             ordered_attack: false,
             ordered_out: false,
+            break_off: false,
+            run_mps: 150.0,
         }
     }
 }
@@ -555,8 +563,9 @@ fn think_one<F: Fn(i64) -> i64>(
     let basis = rows.bases[r];
     let own_v = add(rows.velocities[r], job.rest);
     // The state: orders first, then a withdraw, an escort's screen, a fight, else it holds its course.
-    let due = withdraw_due(&e.status, rows.hull_fraction[r], t);
-    let can_leave = e.status.exit != EXIT_NONE;
+    let disarmed = retreat::disarmed(spec);
+    let due = withdraw_due(&e.status, rows.hull_fraction[r], t) || e.status.break_off || disarmed;
+    let can_leave = e.status.exit != EXIT_NONE || disarmed; // with nothing to fight with it runs, way out or none
     memory.leaving &= can_leave; // no way out: it fights on, and only new damage sends it out later
     let wants_out = e.status.ordered_out || due || memory.leaving;
     memory.state = if e.status.mode == MODE_HELD {
@@ -623,7 +632,13 @@ fn think_one<F: Fn(i64) -> i64>(
             let speed = clampf(d / t.arrive_s, 0.0, t.leave_mps);
             Some(Course::bow(dir, add(job.rest, scale(dir, speed as f32))))
         }
-        STATE_WITHDRAW => Some(Course::bow(attitude::nose(&basis), own_v)), // its exit is being found: it holds its course
+        STATE_WITHDRAW if e.status.exit == EXIT_AHEAD => {
+            let goal = [0, 1, 2].map(|k| (e.status.exit_at[k] - origin[k]) as f32);
+            let dir = attitude::unit_or(sub(Vector3::new(goal[0], goal[1], goal[2]), position), attitude::nose(&basis));
+            Some(retreat::through(dir, own_v, job.rest, e.status.run_mps))
+        }
+        // No point open for it yet: it runs from its enemies.
+        STATE_WITHDRAW => Some(retreat::course(retreat::away(job, spec, rows, row_of, r), &basis, own_v, job.rest, e.status.run_mps)),
         STATE_SCREEN => Some(screen_course(job, e, rows, row_of, r, target_row, &basis, t)),
         STATE_APPROACH | STATE_ENGAGE => {
             let j = target_row.unwrap_or(r);
@@ -686,7 +701,9 @@ fn steer_clear<F: Fn(i64) -> i64>(
     let previous = e.helm.detour.map(|(_, v)| sub(v, job.rest));
     let tie = hash_int(e.ordinal);
     // A move for a clear shot looks at its own way, and while its guns are held it is that move's to say where it goes.
-    let past = if e.status.mode == MODE_HELD && e.status.close_in || answer.memory.clear.left_m > 0.0 {
+    // The way through its own point was clear as it opened, and the point is held for seconds only: nothing beyond turns it off.
+    let runs_in = own && answer.memory.state == STATE_WITHDRAW && e.status.exit == EXIT_AHEAD;
+    let past = if runs_in || e.status.mode == MODE_HELD && e.status.close_in || answer.memory.clear.left_m > 0.0 {
         None
     } else {
         let waits = answer.memory.clear.held > 0 || answer.memory.clear.looked > 0;

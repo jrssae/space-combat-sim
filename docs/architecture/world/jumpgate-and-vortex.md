@@ -142,7 +142,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   the space it forms in is destroyed; when its funnel folds away, every ship still in it is. The space is the funnel from the
   mouth's plane to its base, as wide as the funnel at each depth, a hull counting from its edge (`VortexHazard.inside`). It holds
   at the gate and at every point a ship opens (`JumpVortex.advance` sweeps once as it forms and once as it closes), for the player
-  too; spared are the point's opener and the ships it carries (`VortexTransits.is_passing`). Kills go through `Damageable.kill`
+  too; spared are the point's opener and the ships it carries (`VortexTransits.is_passing`). A captain therefore opens its point only where no
+  other capital, station or wreck lies (`CapitalRetreat.refusal`, [§22.29](../capital-ships/retreat.md)). Kills go through `Damageable.kill`
   with `HitInfo.CAUSE_VORTEX`, credited to no one. The HUD's acknowledgement line warns a pilot sitting where a vortex is about to
   form (`VortexHazard.warning`). Ships waiting in the low-attention tier have no body in the world and are not reached. Console
   `gate trap [raider|player]`; `gate.vortex_kills`.

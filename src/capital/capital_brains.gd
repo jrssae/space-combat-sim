@@ -31,6 +31,10 @@ var exits: Dictionary = {}
 var gone: int = 0
 ## Ways out that were gone before their ship was through.
 var exits_lost: int = 0
+## When its captains give a fight up, and why each that wants out does not open its own point yet (ship -> `CapitalRetreat`'s reason).
+var retreat := CapitalRetreat.new()
+var refused: Dictionary = {}
+var _runs_since: Dictionary = {}  # ship -> when it first wanted out, sim time
 
 var _ships: Array[CapitalShip] = []
 var _mount_names: Dictionary = {}  # ship -> PackedStringArray, in `capital_add`'s order
@@ -101,6 +105,7 @@ func join(ship: CapitalShip) -> void:
 			(link[0] as Signal).connect(link[1])
 		_links[ship] = links
 	refresh(ship)
+	retreat.joined(ship, core)
 
 
 func leave(ship: CapitalShip) -> void:
@@ -112,6 +117,8 @@ func leave(ship: CapitalShip) -> void:
 	_point_keys.erase(ship)
 	_via.erase(ship)
 	_drive_due.erase(ship)
+	retreat.forget(ship)
+	_runs_since.erase(ship)
 	call_off(ship)
 	for link: Array in _links.get(ship, []):
 		if (link[0] as Signal).is_connected(link[1]):
@@ -163,6 +170,7 @@ func _physics_process(delta: float) -> void:
 		_leave_due_s = LEAVE_S
 		_step_leaves(core)
 		_ask_again(core)
+		retreat.step(_ships, core, brain_state, CapitalWithdraw.way_out.bind(get_parent() as WorldFrame, _jump_pool()))
 	var changes: Array = core.capital_take_changes()
 	var bodies: PackedInt64Array = changes[0]
 	if bodies.is_empty():
@@ -199,6 +207,7 @@ func _physics_process(delta: float) -> void:
 ## `under_way` already and lost its exit.
 func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 	_drive_due.erase(ship)
+	_runs_since.get_or_add(ship, SimClock.now())
 	var world: WorldFrame = get_parent() as WorldFrame
 	var way: Dictionary = CapitalWithdraw.way_out(ship, world, _jump_pool())
 	var leave: CarrierLeave = null
@@ -207,6 +216,9 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 		var why: StringName = leave.reason if under_way else leave.verdict(float(way["exit_s"]), bool(way["far"]))
 		if why == CarrierLeave.WAITS:
 			_asked[ship] = true
+			return
+		if StringName(way["via"]) == CapitalWithdraw.VIA_OWN_POINT and not _may_open(ship, world):
+			_asked[ship] = true  # it runs on, and asks again
 			return
 		if bool(way["far"]):
 			leave.go_far(way["at"], CapitalWithdraw.approach_mps(), why)
@@ -227,7 +239,24 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 	_via[ship] = via
 	if found.has("point"):
 		_friendly[ship] = found["point"]
-	core.capital_set_exit(ship.get_instance_id(), 1, at.x, at.y, at.z)
+	core.capital_set_exit(ship.get_instance_id(), 3 if via == CapitalWithdraw.VIA_OWN_POINT else 1, at.x, at.y, at.z)
+
+
+# Whether `ship` may open its own point now; why not is kept for the readout.
+func _may_open(ship: CapitalShip, world: WorldFrame) -> bool:
+	var flight: CapitalFlight = CapitalFlight.of(world)
+	var all: Array[CapitalShip] = flight.ships() if flight != null else _ships
+	refused[ship] = CapitalRetreat.refusal(ship, all, world.rest_velocity())
+	if refused[ship] == CapitalRetreat.CLEAR and not _is_ordered_out(ship) \
+			and SimClock.now() - float(_runs_since.get_or_add(ship, SimClock.now())) < CapitalRetreat.rule("run_first_s"):
+		refused[ship] = CapitalRetreat.RUNS_FIRST
+	return refused[ship] == CapitalRetreat.CLEAR
+
+
+# Whether orders send `ship` out, not its captain.
+func _is_ordered_out(ship: CapitalShip) -> bool:
+	var raw: Array = _core().capital_brain_state(ship.get_instance_id())
+	return raw.size() > 14 and bool(raw[14])
 
 
 ## `ship` wants to leave: its fighters form up beside it, or dock when nothing hostile is near. Returns how that stands
@@ -244,6 +273,7 @@ func call_up(ship: CapitalShip) -> CarrierLeave:
 ## `ship` stays: its fighters are under the orders they had.
 func call_off(ship: CapitalShip) -> void:
 	_asked.erase(ship)
+	refused.erase(ship)
 	_friendly.erase(ship)
 	var leave: CarrierLeave = _leaves.get(ship)
 	_leaves.erase(ship)
@@ -271,7 +301,7 @@ func stay(ship: CapitalShip) -> bool:
 	_via.erase(ship)
 	_drive_due.erase(ship)
 	call_off(ship)
-	core.capital_repaired(ship.get_instance_id())
+	_give_up_retreat(ship, core)
 	core.capital_set_exit(ship.get_instance_id(), 0, 0.0, 0.0, 0.0)
 	return true
 
@@ -357,11 +387,18 @@ func wants_out(ship: CapitalShip, did: Array[bool]) -> bool:
 	return leaves or not did[0]
 
 
-# `ship` is whole again: the withdrawal its damage began is over (healing alone never ends one).
+# `ship` is whole again: the withdrawal its damage began is over.
 func _on_repaired(ship: CapitalShip) -> void:
 	var core: Object = _core()
 	if core != null and is_instance_valid(ship):
-		core.capital_repaired(ship.get_instance_id())
+		_give_up_retreat(ship, core)
+
+
+# `ship` no longer runs: its captain judges the fight afresh, and a later run starts from the beginning.
+func _give_up_retreat(ship: CapitalShip, core: Object) -> void:
+	core.capital_repaired(ship.get_instance_id())
+	retreat.forget(ship)
+	_runs_since.erase(ship)
 
 
 # The ship an escort screens (0: none): set by a mission or the console as `capital_charge` meta, a body id.

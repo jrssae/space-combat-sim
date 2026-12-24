@@ -140,6 +140,32 @@ func test_a_beaten_one_gets_away_first_and_then_fades_with_no_jump_point() -> vo
 	assert_eq(_transit().left, 1)
 
 
+func test_its_captain_knows_no_other_retreat() -> void:
+	var cap: CapitalShip = _spawn(CRAB, &"shadows", Vector3(0.0, 0.0, -6000.0), true)
+	var enemy: CapitalShip = _enemy(Vector3(0.0, 0.0, -10000.0), false)
+	if cap == null or enemy == null:
+		return
+	var brains: CapitalBrains = CapitalBrains.of(main.world)
+	await _fly(4.0)
+	assert_true(StringName(brains.brain_state(cap)["state"]) in [&"approach", &"engage"], "it fights")
+	var most: float = cap.damageable.hull.max_hp
+	var hurt: Callable = func(share: float) -> void:
+		cap.damage.hull_hp = share * cap.damage.hull_max
+		cap.damageable.hull.hp = share * most
+		_core().note_hull(cap.get_instance_id(), cap.damageable.hull.hp, most)
+	# Lost within seconds at this rate, from 45 % down to just above the 30 % at which it withdraws.
+	for k: int in 13:
+		hurt.call(0.45 - 0.01 * k)
+		await _fly(0.5)
+	assert_lt((brains.retreat._clocks[cap] as SinkingClock).left_s(), 60.0, "any other captain gives up now")
+	assert_false(brains.retreat.has_broken_off(cap), "this one fights on")
+	assert_ne(brains.brain_state(cap)["state"], &"withdraw")
+	hurt.call(0.25)
+	await _fly(3.0)
+	assert_eq(brains.exits.get(CapitalWithdraw.VIA_FADE, 0), 1, "at 30 % it goes the one way it has")
+	assert_false(brains.retreat.has_broken_off(cap) or brains.refused.has(cap), "it asks nothing of a point it does not open")
+
+
 func test_nothing_finds_it_from_half_faded_on() -> void:
 	var cap: CapitalShip = _spawn(CRAB, &"shadows", Vector3(0.0, 0.0, -4000.0), false)
 	if cap == null:

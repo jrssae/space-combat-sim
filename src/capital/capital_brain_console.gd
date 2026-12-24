@@ -64,7 +64,7 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			ship.release_helm()
 			sim.core.capital_set_exit(ship.get_instance_id(), 0, 0.0, 0.0, 0.0)
 			brains.withdraw(ship, sim.core)
-			return ConsoleResult.line("%s withdraws via %s" % [label, brains.withdrawing_via(ship) if not brains.withdrawing_via(ship).is_empty() else "nothing (it fights on)"])
+			return ConsoleResult.line("%s withdraws via %s" % [label, _way_text(ship)])
 		&"charge":
 			var wanted: String = str(args[&"name"]) if args[&"name"] != null else "none"
 			if wanted == "none":
@@ -77,6 +77,14 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			brains.refresh(ship)
 			return ConsoleResult.line("%s screens %s" % [label, wanted])
 	return ConsoleResult.success(_describe(ship))
+
+
+func _way_text(ship: CapitalShip) -> String:
+	var via: StringName = brains.withdrawing_via(ship)
+	if not via.is_empty():
+		return via
+	var why: StringName = brains.refused.get(ship, CapitalRetreat.CLEAR)
+	return "its own point, not open yet (%s)" % String(why).replace("_", " ") if why != CapitalRetreat.CLEAR else "nothing (it fights on)"
 
 
 func _focused() -> CapitalShip:
@@ -122,6 +130,10 @@ func _describe(ship: CapitalShip) -> PackedStringArray:
 	var via: StringName = brains.withdrawing_via(ship)
 	if not via.is_empty():
 		lines.append("withdrawing via %s" % via)
+	elif brains.refused.get(ship, CapitalRetreat.CLEAR) != CapitalRetreat.CLEAR:
+		lines.append("wants out, does not open its point yet: %s" % String(brains.refused[ship]).replace("_", " "))
+	if brains.retreat.has_broken_off(ship):
+		lines.append("gave the fight up")
 	if bool(s["leaving"]):
 		lines.append("leaves for its damage until it is repaired")
 	if bool(s["drifts"]):

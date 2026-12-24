@@ -86,6 +86,8 @@ func step(healers: Array[CapitalShip]) -> void:
 static func fit(ship: CapitalShip) -> bool:
 	if ship.is_hulk() or ship.damageable.hull.fraction() <= ABOVE:
 		return false
+	if not CapitalData.fades(ship.type_id) and CapitalRetreat.least(SinkingClock.margins(ship)) <= CapitalRetreat.rule("hurt_share"):
+		return false  # its bridge, say, is as bad as when its captain broke off
 	var status: Array = CapitalBrainSpec.status(ship)
 	var least: float = float(CapitalData.table("capital_brain").get("withdraw_reactor", 0.5))
 	return float(status[0]) >= least and (int(status[1]) > 0 or int(status[2]) == 0)

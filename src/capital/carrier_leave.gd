@@ -311,7 +311,7 @@ static func fly_s(ship: Ship, at: Vector3, rest: Vector3) -> float:
 
 # The way into `point` on `lane` from `from` (its frame): round the hull of a friendly opener lying before its own mouth.
 func _way_in(point: JumpVortex, lane: Vector2, from: Vector3) -> Route:
-	var way: Route = CarrierJumps.departure_route(point, _world(), Jumpgate.AI_RUN_IN_MPS, lane, from)
+	var way: Route = PointRoute.into(point, _world(), Jumpgate.AI_RUN_IN_MPS, lane, from)
 	var opener: CapitalBody = point.opener as CapitalBody if is_instance_valid(point.opener) and point.opener != carrier else null
 	if opener == null or not opener.is_visible_in_tree():
 		return way

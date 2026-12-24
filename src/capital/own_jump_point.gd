@@ -1,11 +1,12 @@
 class_name OwnJumpPoint
 extends Node
-## The jump point of the capital the player flies (Q207): opened `AHEAD_M` ahead of the bow, flown through by hand or by the
+## The jump point of the capital the player flies (Q207): opened where the hull opens its own ahead of the bow, flown through by hand or by the
 ## autopilot, or closed again. `OwnShipOrders`' child, on any hull that can open a point.
 ##
 ## - **Open** (`open`): the carrier's fighters are called (`CarrierLeave`: they dock, or form up with hostiles near). The point
-##   waits `WAIT_MOST_S` at most while the ship stays in its hold range (`near_edge` warns); past the range it collapses.
-## - **Through**: `go` flies the ship in (`GateHullRun`), or the pilot does. `CarrierLeave.TURN_S` before the bow's middle is at the
+##   waits as long as the ship's drive holds it (`JumpRun.hold_most_s`) while the ship stays in its hold range (`near_edge` warns);
+##   past the range it collapses.
+## - **Through**: `go` flies the ship in (`GateHullRun`, its drive throwing it forward: `JumpRun`), or the pilot does. `CarrierLeave.TURN_S` before the bow's middle is at the
 ##   mouth nothing turns it back: only then are the fighters told to follow, so none flies into a point its ship never enters.
 ##   The point holds behind the ship as any ship's own does, and the screen waits outside for those on their way.
 ## - **Back**: for now it leads out where it led in, as a gate does: a moment of black, the drive charged on the way, then a point
@@ -21,10 +22,6 @@ signal came_back(ship: CapitalShip)
 ## From GOING on the ship is out of the pilot's hands.
 enum Stage { SHUT, OPEN, GOING, PASSING, HOLD, AWAY, ARRIVING }
 const STAGE_NAMES: Array[String] = ["shut", "open", "going", "passing", "hold", "away", "arriving"]
-## The mouth opens this far ahead of the bow, m.
-const AHEAD_M: float = 2000.0
-## How long it waits for the ship once open, s.
-const WAIT_MOST_S: float = 120.0
 ## The ship may drift this far at least before the point is out of its hold range, m.
 const ROOM_M: float = 1000.0
 ## The warning comes with this share of that room left, or this long before the range is left at the ship's speed, s.
@@ -89,13 +86,14 @@ func _process(_delta: float) -> void:
 
 ## How the jump point of the ship flown stands, {} for a hull that opens none: `open_s` (how long it still waits, -1 with none open),
 ## `going`, `crew` (fighters close enough, fighters out), `docking`, `edge_m` (how far the ship may still drift) and `near_edge`,
-## `drive_s` and `drive` (its recharge: seconds left and share), `recharge_s`.
+## `hold_s` (how long its drive holds it), `drive_s` and `drive` (its recharge: seconds left and share), `recharge_s`.
 func state() -> Dictionary:
 	var own: CapitalShip = _flown()
 	if own == null or not own.can_open_jump_point():
 		return {}
 	var now_s: float = SimClock.now()
-	var out: Dictionary = {"open_s": -1.0, "going": stage > Stage.OPEN, "crew": Vector2i.ZERO, "docking": false, "edge_m": INF, "near_edge": false,
+	var out: Dictionary = {"open_s": -1.0, "going": stage > Stage.OPEN, "crew": Vector2i.ZERO, "docking": false, "edge_m": INF,
+			"near_edge": false, "hold_s": JumpRun.hold_most_s(own),
 			"drive_s": own.jump_drive.left_s(now_s), "drive": own.jump_drive.level(now_s), "recharge_s": own.jump_drive.recharge_s}
 	if stage == Stage.SHUT:
 		return out
@@ -105,13 +103,13 @@ func state() -> Dictionary:
 		out["docking"] = _leave.stage == CarrierLeave.Stage.DOCKING
 	if stage == Stage.OPEN:
 		out["edge_m"] = _edge_m()
-		out["near_edge"] = near_edge(_edge_m(), point.hold_range_m - AHEAD_M - ship.half_extents().z, _leaving_mps())
+		out["near_edge"] = near_edge(_edge_m(), point.hold_range_m - JumpRun.mouth_m(ship), _leaving_mps())
 	return out
 
 
 ## How much longer the point waits for the ship, s.
 func open_left_s() -> float:
-	return clampf(WAIT_MOST_S - (point.age_s - point.timing.open_at_s), 0.0, WAIT_MOST_S) if point != null else 0.0
+	return clampf(JumpRun.left_s(point), 0.0, JumpRun.hold_most_s(ship)) if point != null else 0.0
 
 
 ## Whether a ship `edge_m` inside its hold range, `room_m` when the point opened, moving out at `mps`, is about to lose the point.
@@ -120,8 +118,8 @@ static func near_edge(edge_m: float, room_m: float, mps: float) -> bool:
 
 
 ## The hold range of the player's own point: the hull's, and always room to drift.
-static func range_m(ship_range_m: float, half_length_m: float) -> float:
-	return maxf(ship_range_m, AHEAD_M + half_length_m + maxf(2.0 * half_length_m, ROOM_M))
+static func range_m(ship_range_m: float, half_length_m: float, mouth_m: float) -> float:
+	return maxf(ship_range_m, mouth_m + maxf(2.0 * half_length_m, ROOM_M))
 
 
 ## Whether the jump has the ship's controls.
@@ -145,13 +143,13 @@ func open() -> String:
 	if not own.jump_drive.is_ready(now_s):
 		return "the drive needs %.0f s" % ceilf(own.jump_drive.left_s(now_s))
 	var ahead: Vector3 = -own.global_basis.z
-	var mouth: Vector3 = own.global_position + ahead * (own.half_extents().z + AHEAD_M)
+	var mouth: Vector3 = own.global_transform * (own.jump_anchor["position"] as Vector3)
 	point = _pool.open_with(Transform3D(Basis.looking_at(-ahead, own.global_basis.y), mouth), _fit_of(own), JumpVortex.Direction.DEPARTURE,
 			JumpPointPool.BY_RULE, own)
 	if point == null:
 		return "not now"
 	ship = own
-	point.hold_by(ship, range_m(ship.jump_hold_range_m(), ship.half_extents().z))
+	point.hold_by(ship, range_m(ship.jump_hold_range_m(), ship.half_extents().z, JumpRun.mouth_m(ship)))
 	opened += 1
 	_running = false
 	_call_s = 0.0
@@ -191,6 +189,7 @@ func abort() -> String:
 	if not abort_offered():
 		return "no jump to abort, or the ship is at the mouth"
 	_give_controls()
+	CarrierJumps.attach(services.world).set_running(ship, false)
 	if _leave != null:
 		_leave.form_up()
 	_enter(Stage.OPEN)
@@ -305,9 +304,18 @@ func _wait(delta: float) -> void:
 			_leave.go()
 		elif eta_s > 2.0 * CLOSE_UP_S and _leave.stage == CarrierLeave.Stage.GOING:
 			_leave.form_up()  # the pilot turned away again
-	if open_left_s() <= 0.0 and not _is_bow_in():
-		said.emit("jump point: closed, it waited %.0f s" % WAIT_MOST_S)
-		_shut()
+	_shut_if_out_of_time()
+
+
+# The drive holds it no longer: it closes, unless the bow is in its mouth.
+func _shut_if_out_of_time() -> bool:
+	if open_left_s() > 0.0 or _is_bow_in():
+		return false
+	said.emit("jump point: closed, the drive held it %.0f s" % JumpRun.hold_most_s(ship))
+	if stage != Stage.OPEN:
+		_give_controls()
+	_shut()
+	return true
 
 
 # The autopilot: onto the mouth's axis, then in.
@@ -316,6 +324,8 @@ func _fly_in(delta: float) -> FlightCommand:
 	if _call_s >= CALL_EVERY_S and _leave != null:
 		_call_s = 0.0
 		_leave.let_near(point)
+	if _shut_if_out_of_time():
+		return null
 	var able: ShipCapability = GateDepartureOrder.capability_of(ship)
 	if stage_s > GateJump.LINE_UP_TIMEOUT_S + TURNS_TO_LINE_UP * GateFacing.turn_s(PI, able) or (_running and _local().z > MISSED_M):
 		abort()
@@ -330,15 +340,19 @@ func _fly_in(delta: float) -> FlightCommand:
 			GateFacing.reverse(ship), point.open_in_s(JumpVortex.Direction.DEPARTURE) + GateHullRun.OPEN_SPARE_S)
 	if _running:
 		return _run_in()
-	var from := Vector3(0.0, 0.0, -(reach_m + AHEAD_M))
+	var from := Vector3(0.0, 0.0, -JumpRun.mouth_m(ship))
 	return GateHullRun.line_up(_local(), _velocity(), into * ship.global_basis, GateHullRun.join_point(_local(), from, reach_m), able,
 			GateFacing.reverse(ship))
 
 
 func _run_in() -> FlightCommand:
+	CarrierJumps.attach(services.world).set_running(ship, true)
 	var into: Basis = point.true_frame().basis.inverse()
-	return GateHullRun.run_in(_local(), _velocity(), into * ship.global_basis, Vector3.ZERO, GateDepartureOrder.capability_of(ship),
+	var cmd: FlightCommand = GateHullRun.run_in(_local(), _velocity(), into * ship.global_basis, Vector3.ZERO, GateDepartureOrder.capability_of(ship),
 			GateFacing.reverse(ship))
+	cmd.retro_left = 0.0  # its drive takes it past the autopilot's own speed
+	cmd.retro_right = 0.0
+	return cmd
 
 
 # Nothing turns the ship back now, `eta_s` before the mouth: its fighters are told to follow, and the camera goes outside.
@@ -410,7 +424,7 @@ func _come_back() -> void:
 	ship.linear_velocity = velocity
 	ship.jump_drive.charge()
 	point = _pool.open_with(at, _fit_of(ship), JumpVortex.Direction.ARRIVAL, JumpPointPool.BY_RULE, ship)
-	point.hold_by(ship, range_m(ship.jump_hold_range_m(), ship.half_extents().z))
+	point.hold_by(ship, range_m(ship.jump_hold_range_m(), ship.half_extents().z, JumpRun.mouth_m(ship)))
 	came_along = wing.away.size()
 	stayed = _leave.crew().size() if _leave != null else 0
 	if _leave != null:

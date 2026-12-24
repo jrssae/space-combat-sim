@@ -821,6 +821,10 @@ Read [22.27 Fading in and out (Q223, Q305)](architecture/capital-ships/phase-tra
 
 Read [22.28 Capital ships keep apart (Q304)](architecture/capital-ships/apart.md) — section 22.28.
 
+### 22.29 A beaten capital retreats first, then jumps (Q305, Q317)
+
+Read [22.29 A beaten capital retreats first, then jumps (Q305, Q317)](architecture/capital-ships/retreat.md) — section 22.29.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

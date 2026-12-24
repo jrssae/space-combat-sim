@@ -180,7 +180,7 @@ its highlight. The far mesh carries the same entry. No other hull has one; the p
 | Small beams (`minbari_fusion_cannon`, role `af`) | 13 (11 ahead, 2 astern), each 8 every 1.4 s to 3 km, turning 40 deg/s, purple-white |
 | Interceptors, electromagnetic pulse, missiles, mines | none |
 | Fighters | 15 Nials in three wings of five, out in about 20 s and home in about 50 |
-| Jump | its own point, 3 900 m ahead of the longest stalk; a 90 s recharge. The mouth is 3 904 m across, twice the ship's height. No jumpgate takes it: it stands taller than the gate's mouth |
+| Jump | its own point, 1 500 m ahead of the longest stalk; a 90 s recharge. The mouth is 3 904 m across, twice the ship's height. No jumpgate takes it: it stands taller than the gate's mouth |
 | Mass | 1.493e9 kg; its inertia is the build's estimate |
 | Drive | gravitic (`gravitic_fraction` 0.5): 4 m/s2 ahead, 2 back, 1.5 sideways and up (`data/capitals/handling.json`, Q320); it brakes with its bow held |
 | Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 35, 22, 44 deg/s2; 27 deg/s; 8.4 s by its AI, 8.1 s by hand: 75 % of the raider carrier's |

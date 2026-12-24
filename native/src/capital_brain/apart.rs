@@ -18,7 +18,7 @@ use godot::builtin::Vector3;
 
 use super::attitude::{nose, unit_or};
 use super::clear_shot::{Bar, bar_of};
-use super::{CapitalJob, Course, EXIT_UNKNOWN, STATE_WITHDRAW};
+use super::{CapitalJob, Course, EXIT_AHEAD, EXIT_FOUND, STATE_WITHDRAW};
 use crate::rows::Rows;
 use crate::v3::{UP, add, clampf, dot, length, length_squared, maxf, minf, normalized, scale, sub};
 
@@ -39,7 +39,7 @@ const PASSES: usize = 3;
 /// `course` of capital `k` on row `r`, kept off the other capitals.
 pub fn keep<F: Fn(i64) -> i64>(job: &CapitalJob, k: usize, rows: &Rows, row_of: &F, r: usize, state: u8, course: Course) -> Course {
     let room_m = job.tuning.apart_m;
-    if room_m <= 0.0 || (state == STATE_WITHDRAW && job.entries[k].status.exit != EXIT_UNKNOWN) {
+    if room_m <= 0.0 || (state == STATE_WITHDRAW && matches!(job.entries[k].status.exit, EXIT_FOUND | EXIT_AHEAD)) {
         return course;
     }
     let e = &job.entries[k];

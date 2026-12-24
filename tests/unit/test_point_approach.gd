@@ -1,6 +1,6 @@
 extends GutTest
 ## How ships get into line with a jump point's mouth: a capital steering for a friendly ship's point, round that ship's hull
-## (`CapitalWithdraw.steer`), and a fighter's route in (`CarrierJumps.departure_route`).
+## (`CapitalWithdraw.steer`), and a fighter's route in (`PointRoute.into`).
 
 const HALF_M: float = 560.0
 const REACH_M: float = 310.0
@@ -58,7 +58,7 @@ func test_a_fighter_beside_the_way_in_lines_up_near_the_mouth() -> void:
 	pool.prepare(1)
 	var point: JumpVortex = pool.open_with(Transform3D.IDENTITY, VortexFit.for_ship(1000.0), JumpVortex.Direction.DEPARTURE)
 	var first_z: Callable = func(from: Vector3) -> float:
-		var route: Route = CarrierJumps.departure_route(point, world, 100.0, Vector2(200.0, 0.0), from)
+		var route: Route = PointRoute.into(point, world, 100.0, Vector2(200.0, 0.0), from)
 		return (point.true_frame().affine_inverse() * world.universe_to_local(route.waypoints[0].position)).z
 	assert_almost_eq(first_z.call(Vector3(100.0, 0.0, -900.0)), 0.0, 0.1, "before the mouth already: straight in")
 	assert_almost_eq(first_z.call(Vector3(1700.0, 0.0, -900.0)), -900.0, 0.1, "beside it: as far out as it has to come across")

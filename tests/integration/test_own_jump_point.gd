@@ -80,6 +80,14 @@ func _hostile_near() -> void:
 	assert_true(CarrierLeave.hostiles_near(cap))
 
 
+# The wings out form up beside the ship before it opens its point: its drive holds that too briefly to wait for them.
+func _formed() -> void:
+	assert_true(_exec("shipcmd wings form").ok)
+	assert_true(await _fly(90.0, func() -> bool:
+		var close: Vector2i = cap.hangar.wings.formed_up(CarrierLeave.CLOSE_M)
+		return close.y > 0 and close.x == close.y), "formed up")
+
+
 func _orders() -> Array:
 	return cap.hangar.wings.list.map(func(w: CarrierWing) -> StringName: return cap.hangar.wings.state(w.index)["order"])
 
@@ -101,17 +109,18 @@ func test_the_wings_go_through_behind_the_ship_and_come_out_with_it() -> void:
 	await _hostile_near()
 	var out: int = cap.hangar.out_count()
 	assert_eq(out, 16)
+	await _formed()
 	assert_true(_exec("shipcmd jump open").ok)
 	assert_eq(_orders().slice(0, 2), [&"form", &"form"], "a hostile near: they form up")
 	var mouth: UniversePos = main.world.to_universe(jump.point.true_frame().origin)
-	assert_almost_eq(jump.point.true_frame().origin.distance_to(cap.global_position), cap.half_extents().z + OwnJumpPoint.AHEAD_M, 5.0)
-	assert_true(await _fly(90.0, func() -> bool: return jump.state()["crew"] == Vector2i(16, 16)), "formed up: %s" % [jump.state()])
+	assert_almost_eq(jump.point.true_frame().origin.distance_to(cap.global_position), JumpRun.mouth_m(cap), 5.0)
+	assert_true(await _fly(5.0, func() -> bool: return jump.state()["crew"] == Vector2i(16, 16)), "they stay: %s" % [jump.state()])
 	assert_string_starts_with(_row()["state"], "OPEN ")
 	assert_string_ends_with(_row()["state"], " OF 16 FORMED")
 	assert_true(_exec("shipcmd jump go").ok)
 	assert_true(main.controls_locked())
 	assert_eq(main.autopilot_abort.offered(), AutopilotAbort.JUMP_POINT)
-	assert_true(await _fly(90.0, _reached(Stage.PASSING)), "at the mouth")
+	assert_true(await _fly(30.0, _reached(Stage.PASSING)), "at the mouth")
 	assert_eq(main.autopilot_abort.offered(), &"", "nothing turns it back now")
 	watch_signals(jump)
 	assert_true(await _fly(20.0, _reached(Stage.HOLD)), "through")
@@ -126,7 +135,7 @@ func test_the_wings_go_through_behind_the_ship_and_come_out_with_it() -> void:
 	assert_false(main.controls_locked())
 	assert_eq(jump.jumps, 1)
 	assert_gt(cap.jump_drive.left_s(SimClock.now()), 0.0, "coming out emptied the drive")
-	assert_eq(_orders().slice(0, 2), [&"will", &"will"], "their orders are back")
+	assert_eq(_orders().slice(0, 2), [&"form", &"form"], "their orders are back")
 	var behind: JumpVortex = jump._shots._behind
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -148,14 +157,15 @@ func test_flown_in_by_hand_the_fighters_follow_too() -> void:
 	await _start(&"ea_hyperion")
 	await _wings_out(1, "defend")
 	await _hostile_near()
+	await _formed()
 	assert_true(_exec("shipcmd jump open").ok)
-	assert_true(await _fly(90.0, func() -> bool: return jump.state()["crew"] == Vector2i(6, 6)), "formed up")
+	assert_true(await _fly(5.0, func() -> bool: return jump.state()["crew"] == Vector2i(6, 6)), "they stay")
 	var into: Vector3 = jump.point.true_frame().basis.z
 	# Heading past the rim it is not on its way in, and nobody is sent.
 	main.ship.linear_velocity = main.world.rest_velocity() + (into + cap.global_basis.x).normalized() * 150.0
 	await _fly(4.0, func() -> bool: return false)
 	assert_eq([jump.stage, main.controls_locked()], [Stage.OPEN, false])
-	main.ship.reset_to(Transform3D(cap.global_basis, jump.point.true_frame() * Vector3(60.0, 0.0, -2500.0)))
+	main.ship.reset_to(Transform3D(cap.global_basis, jump.point.true_frame() * Vector3(60.0, 0.0, -1800.0)))
 	main.ship.linear_velocity = main.world.rest_velocity() + into * 150.0
 	assert_true(await _fly(40.0, _reached(Stage.PASSING)), "into the mouth: %s" % jump.stage)
 	assert_true(main.controls_locked(), "nothing turns it back")
@@ -164,7 +174,7 @@ func test_flown_in_by_hand_the_fighters_follow_too() -> void:
 	assert_eq(jump.came_along + jump.stayed, 6)
 	assert_true(await _fly(60.0, func() -> bool: return jump.stage == Stage.SHUT and jump._pool.open_count() == 0))
 	assert_eq(cap.hangar.out_count(), 6)
-	assert_eq(_orders(), [&"defend"])
+	assert_eq(_orders(), [&"form"])
 	assert_eq(_kills, [] as Array[StringName])
 
 
@@ -192,19 +202,18 @@ func test_with_nobody_near_they_dock_and_closing_gives_the_orders_back() -> void
 	assert_eq(_orders()[0], &"defend")
 
 
-func test_it_waits_two_minutes_at_most() -> void:
+func test_it_stays_open_as_long_as_the_drive_holds_it() -> void:
 	await _start(&"ea_omega")
 	await _wings_out(1, "will")
 	assert_true(_exec("shipcmd jump open").ok)
 	var t0: float = SimClock.now()
-	assert_true(await _fly(100.0, func() -> bool: return cap.hangar.out_count() == 0), "the wing docks meanwhile")
+	await _fly(20.0, func() -> bool: return false)
 	assert_eq(jump.stage, Stage.OPEN)
 	assert_true(jump.point.is_open_for(JumpVortex.Direction.DEPARTURE))
-	assert_true(await _fly(130.0, _reached(Stage.SHUT)))
-	assert_almost_eq(SimClock.now() - t0, OwnJumpPoint.WAIT_MOST_S + VortexTiming.point_forming_s(), 1.0)
-	assert_string_contains(main._build_hud_input().ack_line, "IT WAITED 120 S")
+	assert_true(await _fly(40.0, _reached(Stage.SHUT)))
+	assert_almost_eq(SimClock.now() - t0, JumpRun.hold_most_s(cap) + VortexTiming.point_forming_s(), 1.0)
+	assert_string_contains(main._build_hud_input().ack_line, "HELD IT 30 S")
 	assert_eq(_kills, [] as Array[StringName])
-	assert_eq(cap.hangar.fighters_aboard(), 32, "all aboard again")
 
 
 func test_the_hud_warns_before_the_ship_leaves_its_range_and_the_point_collapses_past_it() -> void:
@@ -229,8 +238,9 @@ func test_the_way_in_can_be_called_off_or_skipped() -> void:
 	await _start(&"ea_omega")
 	await _wings_out(1, "will")
 	await _hostile_near()
+	await _formed()
 	assert_true(_exec("shipcmd jump open").ok)
-	assert_true(await _fly(90.0, func() -> bool: return jump.state()["crew"] == Vector2i(8, 8)))
+	assert_true(await _fly(5.0, func() -> bool: return jump.state()["crew"] == Vector2i(8, 8)))
 	assert_true(_exec("shipcmd jump go").ok)
 	await _fly(3.0, func() -> bool: return false)
 	assert_true(_exec("autopilot abort").ok)
@@ -245,7 +255,7 @@ func test_the_way_in_can_be_called_off_or_skipped() -> void:
 	assert_true(await _fly(5.0, _reached(Stage.ARRIVING)))
 	assert_eq([jump.came_along, jump.stayed, main.gates.cover], [8, 0, 0.0])
 	assert_true(await _fly(60.0, _reached(Stage.SHUT)))
-	assert_eq(_orders()[0], &"will")
+	assert_eq(_orders()[0], &"form")
 	assert_eq(_kills, [] as Array[StringName])
 
 

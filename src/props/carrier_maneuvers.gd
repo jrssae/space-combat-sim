@@ -151,7 +151,9 @@ func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 			if run.out_mps < 0.0:  # as fast as it runs now: a heavy hull takes long to slow down
 				run.out_mps = clampf((cap.linear_velocity - _rest()).dot(bow), 0.0, float(run.options["flee_mps"]))
 			cap.set_course(Vector3.ZERO, _rest() + bow * run.out_mps)
-			if _lined_up(cap):
+			if not _may_open(cap):
+				_run_along(run, cap, bow)  # straight on, until it may
+			elif _lined_up(cap):
 				_count_aboard(run, cap)
 				leave.call(run)
 		CarrierTactics.MOVE_GATE:
@@ -191,6 +193,14 @@ func _lined_up(cap: CapitalBody) -> bool:
 	return (cap.linear_velocity - cap.cruise_velocity).length() < LINED_UP_MPS and cap.angular_velocity.length() < LINED_UP_RAD_S
 
 
+# Whether it can be through its own point in time from here, and no other capital lies where the point forms or on the way to it.
+func _may_open(cap: CapitalBody) -> bool:
+	var flight: CapitalFlight = CapitalFlight.of(world)
+	if flight == null or cap.jump_anchor.is_empty():
+		return true
+	return CapitalRetreat.refusal(cap, flight.ships(), _rest(), false) in [CapitalRetreat.CLEAR, CapitalRetreat.TURNING, CapitalRetreat.OFF_LINE]
+
+
 # Whether the fighters forming up let it go now; once they do, they close up behind it for good.
 func _may_go(run: CarrierRun, cap: CapitalBody) -> bool:
 	if run.leave.stage == CarrierLeave.Stage.GOING:
@@ -198,7 +208,8 @@ func _may_go(run: CarrierRun, cap: CapitalBody) -> bool:
 		return true
 	var mouth_m: float = (cap.jump_anchor["position"] as Vector3).length() if not cap.jump_anchor.is_empty() else cap.length_m()
 	var mouth: Vector3 = cap.global_position - cap.global_basis.z * mouth_m
-	var exit_s: float = CapitalWithdraw.reach_s(cap, mouth, CARRIER_SPEED_MPS, _rest()) + (0.0 if _lined_up(cap) else LINE_UP_S)
+	var exit_s: float = (CapitalWithdraw.own_exit_s(cap, _rest()) if not cap.jump_anchor.is_empty()
+			else CapitalWithdraw.reach_s(cap, mouth, CARRIER_SPEED_MPS, _rest())) + (0.0 if _lined_up(cap) else LINE_UP_S)
 	var why: StringName = run.leave.verdict(exit_s, false)
 	if why != CarrierLeave.WAITS:
 		run.leave.go(why)

@@ -56,8 +56,8 @@ The capital contract (`docs/assets-capital/shared.md`). Places are in the genera
   so no shot crosses a heavy barrel.
 - The thin rods in the heavy barrels' muzzle housings are not guns. The model shows no interceptor, turret or bay, so there are none.
 - `engines[]`: one in each pod's back end, half the thrust each, no retro. `lights[]`: green to starboard and red to port on the pods'
-  flanks, white on the upper fin's tip, an orange beacon on the lower one's. `jump_point`: its own, 1 500 m ahead of the bow, mouth
-  radius 800 m. The cockpit camera stands just ahead of the upper fin's leading edge, where the bridge is to be built.
+  flanks, white on the upper fin's tip, an orange beacon on the lower one's. `jump_point`: its own, 1 000 m ahead of the bow.
+  The cockpit camera stands just ahead of the upper fin's leading edge, where the bridge is to be built.
 
 ### Sections
 
@@ -102,7 +102,7 @@ capitals' placeholders: `gun_heavy`, `gun_medium`, `explosion_capital`.
 | Heavy pulse lasers (`capitals_only`) | 4, fixed straight ahead, each a burst of 3 x 41 every 10 s: 49.2 a second |
 | Light pulse lasers (`spread_targets`, role `af`) | 4, 15 deg each way round their outward-leaning axes, each 6 every 0.6 s: 40 a second |
 | Interceptors, fighters, mines | none |
-| Jump | its own point, 1 500 m ahead of the bow |
+| Jump | its own point, 1 000 m ahead of the bow |
 | Mass, inertia | 4.27e8 kg (the manifest's), a solid box's |
 | Ahead, braking on its weak retros, sideways and up | 4.0, 0.4, 2.0 m/s2 |
 | Turn build-up: pitch, yaw, roll | 46.7, 29.6, 58.2 deg/s2 |

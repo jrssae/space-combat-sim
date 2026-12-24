@@ -9,6 +9,11 @@ const LEAST_S: float = 1.0
 
 var _at: PackedFloat64Array = PackedFloat64Array()
 var _left: Array[PackedFloat32Array] = []
+var _window_s: float = WINDOW_S
+
+
+func _init(window_s: float = WINDOW_S) -> void:
+	_window_s = window_s
 
 
 ## What `carrier` has left of all it cannot lose, as shares: its hull down to a hulk's, and a capital's bridge, reactors,
@@ -33,7 +38,7 @@ func sample(now: float, left: PackedFloat32Array) -> void:
 		return
 	_at.append(now)
 	_left.append(left)
-	while _at.size() > 2 and now - _at[1] >= WINDOW_S:
+	while _at.size() > 2 and now - _at[1] >= _window_s:
 		_at.remove_at(0)
 		_left.remove_at(0)
 

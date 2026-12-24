@@ -155,7 +155,7 @@ static func jump_row(jump: Dictionary) -> Dictionary:
 		state += GAP + ("%d COMING HOME" % crew.y if bool(jump["docking"]) else "%d OF %d FORMED" % [crew.x, crew.y])
 	var warns: bool = not bool(jump["going"]) and (bool(jump["near_edge"]) or open_s <= LAST_S)
 	var color: Color = HudLayout.AMBER if warns else HudLayout.LINE_COLOR
-	return {"label": "JUMP POINT", "share": open_s / OwnJumpPoint.WAIT_MOST_S, "bar": color, "state": state, "state_color": color, "down": false}
+	return {"label": "JUMP POINT", "share": open_s / float(jump["hold_s"]), "bar": color, "state": state, "state_color": color, "down": false}
 
 
 static func _row(label: String, working: int, all: int, state: String, warns: bool) -> Dictionary:

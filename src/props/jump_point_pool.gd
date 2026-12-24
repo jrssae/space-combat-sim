@@ -256,6 +256,8 @@ func _open(point: JumpVortex, xform: Transform3D, direction: JumpVortex.Directio
 	var by_rule: bool = hold_s < 0.0
 	if by_rule:
 		hold_s = VortexTiming.POINT_HOLD_S if opener != null else VortexTiming.DEFAULT_HOLD_S
+		if opener != null and direction == JumpVortex.Direction.DEPARTURE:
+			hold_s = VortexTiming.POINT_AFTER_S  # whoever goes in keeps it open that long; it closes behind a ship soon through
 	point.open_at(xform, point.fit, direction, hold_s)
 	opened += 1
 	if opener != null:

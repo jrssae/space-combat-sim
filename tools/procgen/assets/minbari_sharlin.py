@@ -61,7 +61,7 @@ SECTIONS = (
     cap.Section("aft_vane_r", "engine", 0.02),
 )
 # Its own jump point opens this far ahead of the foremost stalk.
-JUMP_POINT = cap.JumpPoint(ahead_m=3900.0)
+JUMP_POINT = cap.JumpPoint(ahead_m=1500.0)
 CHASE_ANCHOR = (0.0, 1800.0, 3600.0)  # high enough to see a target dead ahead over the dorsal fin's tip, and far enough back for the whole ship
 BRIDGE = (0.0, -190.0, 272.0)  # before the bow plate's window field, under the stalks
 # Cut clear of every window field (z 566 to 790) and hangar (794 to 916): ahead of both, and astern of the lobes' ends (1 015).

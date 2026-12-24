@@ -139,6 +139,8 @@ func _lose_locked(ship: CapitalShip, one: bool) -> void:
 		if not one or (m["position"] as Vector3).x < 0.0:
 			ship.damage.hit_mount(m["name"], 1e6)
 			assert_false(ship.mount_works(m["name"]), "%s is gone" % m["name"])
+	ship.damage.hull_hp = ship.damage.hull_max  # such hits take the hull with them: only the mounts are to go
+	_hurt(ship, 1.0)
 
 
 # `ship`'s guns and beams locked ahead.
@@ -252,8 +254,9 @@ func test_under_a_third_of_its_hull_it_withdraws_through_its_own_point() -> void
 		return
 	CapitalGuns.of(main.world).hold(b, true)
 	CapitalBeams.of(main.world).hold(b, true)
+	b.global_position += main.ship.global_basis.x * 1500.0  # so it turns off to the left, clear of the station
 	_hurt(a, 0.25)
-	await _fly(10.0, func() -> bool: return not _brains().withdrawing_via(a).is_empty())
+	await _fly(180.0, func() -> bool: return not _brains().withdrawing_via(a).is_empty())  # it turns off its enemy and runs first
 	assert_eq(_brains().withdrawing_via(a), CapitalWithdraw.VIA_OWN_POINT, "it opened its own point")
 	assert_eq(_state(a), &"withdraw")
 	var gone: Array[bool] = [false]

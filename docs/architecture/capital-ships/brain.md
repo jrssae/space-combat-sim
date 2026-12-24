@@ -41,7 +41,8 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   each capital on its own beat (its age in flown ticks plus its place at joining, never the core's clock), once a tick at most. Its
   answer (state, target, aim, attitude, course, events) is applied at the join to the entry whose stamp it was thought for (a ship
   that left or joined again meanwhile drops it, `stale`); the helm flies the course from the next tick. No randomness.
-  States: **hold** on orders; **withdraw** at hull under 30 %, reactor under 50 % or every main engine lost, once its exit is
+  States: **hold** on orders; **withdraw** at hull under 30 %, reactor under 50 % or every main engine lost, or once its captain gives the
+  fight up or it is disarmed, running from its enemies until it may open its point ([§22.29](retreat.md)), once its exit is
   found (`EVENT_WITHDRAW`), and from then on until it is repaired or fit to come back ([§22.26](healing.md)); with no way out it fights on, and
   stays if it heals before one opens; **screen** with a charge (the `capital_charge` meta, a body id): 0.8 to 1.2 km off it on the threat's side, matching its motion, bearing on the target; **approach** a target beyond
   1.15 x the hold (1.3 once engaged), bow on at `approach_mps`; **engage** at `engage_share` (0.7) of the main weapon's range, nearer to a stealthy ship it needs its own lock on ([§22.24](stealth.md)) (the
@@ -82,8 +83,8 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   that has lost `abort_share` (half) of the most ships it had (`WingDirector.capital_abort_of`) regroups `regroup_m` (5 km) off
   with its fire held, unless its scenario wing says `press` (B10). **Raiders never attack warships** (D12.10): a raider's attack
   passes over a capital with a brain, and over one firing at it; the bench's stand-ins until T45 are not covered.
-- **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one and its drive is charged (booked with
-  `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
+- **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one, its drive is charged and `CapitalRetreat.refusal` finds the way
+  clear (booked with `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km that it can be through in time, else the nearest jumpgate
   its hull fits (`GateFit`), asked of its traffic control; the brain flies for the far end of the point. Through the gate the control
   flies its helm (`CapitalShip.set_course` at the brain's `leave_mps`): round to the gate's axis in front, then in on
   `GateFacing.helm_course` with its bow on the axis (Q14), held short while an arrival has the gate;

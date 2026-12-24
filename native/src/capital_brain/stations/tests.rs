@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::capital_brain::CapitalSpec;
+use crate::capital_brain::{CapitalSpec, EXIT_AHEAD, EXIT_UNKNOWN, STATE_WITHDRAW};
 use crate::capital_brain::clear_shot::tests::{SHIP, Sky as Space, ship};
 use crate::rows::Surfaces;
 use crate::surface::from_packed;
@@ -231,4 +231,37 @@ fn the_rounds_entry_is_where_it_comes_as_near_as_told() {
     assert_eq!(enters([-300.0, 0.0, 60.0], [300.0, 0.0, 60.0]), None, "over its end");
     assert_eq!(enters([-300.0, 101.0, 0.0], [300.0, 101.0, 0.0]), None, "beside it");
     assert_eq!(enters([-300.0, 0.0, 0.0], [-101.0, 0.0, 0.0]), None, "short of it");
+}
+
+#[test]
+fn a_station_or_a_wreck_on_a_straight_way_is_seen_and_a_ship_is_not() {
+    let mut sky = cruising(ship(1, true), NEAR);
+    let taken = |sky: &Space, to: Vector3, wide: f64| {
+        let row = |body: i64| sky.rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
+        on_way(&sky.rows, &row, sky.at(1), to, wide)
+    };
+    // The station's face is at -8500 m, its side 500 m off the way.
+    assert!(taken(&sky, v(0.0, 0.0, -8600.0), 100.0));
+    assert!(!taken(&sky, v(0.0, 0.0, -8000.0), 100.0), "it ends before it");
+    assert!(taken(&sky, v(0.0, 0.0, -8000.0), 600.0), "too wide for the gap");
+    sky.rows.positions[0].y = 700.0;
+    assert!(!taken(&sky, v(0.0, 700.0, -12000.0), 150.0), "it passes over it");
+    assert!(taken(&sky, v(0.0, 700.0, -12000.0), 250.0));
+    sky.rows.rigid[1] = true;
+    assert!(!taken(&sky, v(0.0, 0.0, -12000.0), 250.0), "a ship flies on: the captain looks at those himself");
+    sky.rows.flags[1] |= FLAG_HULK;
+    assert!(taken(&sky, v(0.0, 0.0, -12000.0), 250.0), "a wreck does not");
+}
+
+#[test]
+fn a_ship_running_into_its_own_point_is_not_led_off_it() {
+    for exit in [EXIT_UNKNOWN, EXIT_AHEAD] {
+        let mut sky = cruising(ship(1, true), NEAR);
+        let s = &mut sky.job.entries[0].status;
+        (s.break_off, s.run_mps, s.exit, s.exit_at) = (true, 120.0, exit, [0.0, 0.0, -6500.0]);
+        sky.fly(1.0);
+        let e = &sky.job.entries[0];
+        assert_eq!(e.memory.state, STATE_WITHDRAW);
+        assert_eq!(e.helm.detour.is_none(), exit == EXIT_AHEAD, "exit {exit}: {:?}", e.helm.detour);
+    }
 }

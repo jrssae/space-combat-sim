@@ -75,7 +75,7 @@ func jump_hold_range_m() -> float:
 
 ## Orders for the helm: the bow toward `heading` (World; zero holds it where it is) and `velocity` to hold (World frame).
 ## A bench box has no helm: it holds the velocity only.
-func set_course(_heading: Vector3, velocity: Vector3) -> void:
+func set_course(_heading: Vector3, velocity: Vector3, _close_in: bool = false) -> void:
 	cruise_velocity = velocity
 
 

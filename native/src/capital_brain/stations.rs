@@ -219,6 +219,25 @@ fn quarter_turn_s(spec: &HelmSpec) -> f64 {
     FRAC_PI_2 / rate + rate / alpha
 }
 
+/// Whether a station or a wreck comes within `wide` of the straight way from `from` to `to`, m (the rows' places, now).
+pub fn on_way<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, from: Vector3, to: Vector3, wide: f64) -> bool {
+    (0..rows.positions.len()).any(|h| stands(rows, row_of, h) && enters(rows, h, from, to, wide).is_some())
+}
+
+// Whether row `h` is a hull that steers clear of nobody: a station's, or a capital's wreck.
+fn stands<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, h: usize) -> bool {
+    let Some(surface) = rows.surface(h) else {
+        return false;
+    };
+    if rows.flags[h] & FLAG_HULL_ACTIVE == 0 || rows.flags[h] & FLAG_TIER != 0 {
+        return false;
+    }
+    // A capital's turning part is named by its ship, which flies and has a captain of its own; a station's body does neither.
+    let ship = if surface.named_by != 0 { surface.named_by } else { rows.body_ids[h] };
+    let body = usize::try_from(row_of(ship)).ok().filter(|&b| b < rows.positions.len()).unwrap_or(h);
+    !rows.rigid[body] || rows.flags[body] & FLAG_HULK != 0
+}
+
 // The stations and wrecks a ship at `at` could meet: each hull's row and the room the ship keeps from it, and how far it looks, m.
 struct Sky<'a> {
     rows: &'a Rows,
@@ -238,18 +257,12 @@ impl<'a> Sky<'a> {
         let room = rows.radii[r] + PAD_M;
         let mut sky = Sky { rows, at, hulls: Vec::new(), far_m: 0.0, room, against: false, speed };
         for h in 0..rows.positions.len() {
+            if h == r || !stands(rows, row_of, h) {
+                continue;
+            }
             let Some(surface) = rows.surface(h) else {
                 continue;
             };
-            if h == r || rows.flags[h] & FLAG_HULL_ACTIVE == 0 || rows.flags[h] & FLAG_TIER != 0 {
-                continue;
-            }
-            // A capital's turning part is named by its ship, which flies and has a captain of its own; a station's body does neither.
-            let ship = if surface.named_by != 0 { surface.named_by } else { rows.body_ids[h] };
-            let body = usize::try_from(row_of(ship)).ok().filter(|&b| b < rows.positions.len()).unwrap_or(h);
-            if rows.rigid[body] && rows.flags[body] & FLAG_HULK == 0 {
-                continue;
-            }
             let look_m = speed * look_ahead_s(spec, rows.radii[r], surface.girth);
             if f64::from(length(sub(rows.positions[h], at))) > look_m + rows.radii[h] + room {
                 continue;
@@ -296,16 +309,8 @@ impl<'a> Sky<'a> {
         found.copied().unwrap_or(scale(way, -1.0))
     }
 
-    // The share of the way from `a` to `b` at which it comes within `wide` of hull `h`, or none. A turning drum counts as the
-    // round it sweeps, so no way leads through a gap that will have turned shut.
     fn enters(&self, h: usize, a: Vector3, b: Vector3, wide: f64) -> Option<f64> {
-        let surface = self.rows.surface(h)?;
-        let place = |p: Vector3| into_body(&self.rows.bases[h], self.rows.positions[h], p);
-        let (a, b) = (place(a), place(b));
-        if surface.spin_rad_s == 0.0 {
-            return sweep(surface, a, b, wide).map(|(share, _)| share);
-        }
-        surface.volumes.iter().filter_map(|v| enters_round(a, b, v.swept[1] + wide, v.swept[2] - wide, v.swept[3] + wide)).reduce(minf)
+        enters(self.rows, h, a, b, wide)
     }
 
     // The direction nearest `way` with a clear line, cone by cone, of a cone's clear ones the one nearest how it flies; with none
@@ -345,6 +350,18 @@ fn round(way: Vector3, cone: f64, tie_hash: i64) -> impl Iterator<Item = Vector3
         let (bs, bc) = libm::sincos(turn + TAU * k as f64 / BEARINGS as f64);
         normalized(add(scale(way, cos as f32), add(scale(side, (sin * bc) as f32), scale(up, (sin * bs) as f32))))
     })
+}
+
+// The share of the way from `a` to `b` at which it comes within `wide` of hull `h`, or none. A turning drum counts as the round it
+// sweeps, so no way leads through a gap that will have turned shut.
+fn enters(rows: &Rows, h: usize, a: Vector3, b: Vector3, wide: f64) -> Option<f64> {
+    let surface = rows.surface(h)?;
+    let place = |p: Vector3| into_body(&rows.bases[h], rows.positions[h], p);
+    let (a, b) = (place(a), place(b));
+    if surface.spin_rad_s == 0.0 {
+        return sweep(surface, a, b, wide).map(|(share, _)| share);
+    }
+    surface.volumes.iter().filter_map(|v| enters_round(a, b, v.swept[1] + wide, v.swept[2] - wide, v.swept[3] + wide)).reduce(minf)
 }
 
 // The share of the way from `a` to `b` (a hull's own frame) at which it enters the round of radius `wide` about the hull's z axis

@@ -6,6 +6,32 @@
   "dreadnought": 120.0,
   "strike_carrier": 240.0
  },
+ "jump_hold_s": {
+  "_doc": "How long a hull's drive holds its own jump point once it is open, s (JumpRun): by hull, else by class, else default. The run that takes it through follows from it.",
+  "default": 25.0,
+  "strike_carrier": 20.0,
+  "cruiser": 22.0,
+  "destroyer": 24.0,
+  "carrier": 28.0,
+  "capital": 28.0,
+  "dreadnought": 30.0,
+  "raider_strike_carrier": 20.0,
+  "ea_hyperion": 25.0,
+  "brakiri_avioki": 26.0,
+  "centauri_primus": 28.0,
+  "ea_omega": 30.0,
+  "minbari_sharlin": 30.0
+ },
+ "retreat": {
+  "_doc": "When a computer captain gives a fight up and runs, and when it may open its own point (CapitalRetreat, which explains the keys).",
+  "hurt_share": 0.35,
+  "losing_by": 2.5,
+  "spare_s": 10.0,
+  "run_mps": 150.0,
+  "run_first_s": 20.0,
+  "margin_s": 2.0,
+  "window_s": 30.0
+ },
  "broadcast_range_m": {
   "cruiser": 200000.0,
   "capital": 500000.0,

@@ -8,7 +8,7 @@ use godot::prelude::*;
 
 use crate::brain_maths::Capability;
 use crate::capital_brain::{
-    Answer, BrainMount, BrainPoint, CapitalJob, CapitalSpec, Doctrine, EVENT_ORDER, EVENT_THREAT, EVENT_WITHDRAW, EXIT_FOUND, EXIT_NONE,
+    Answer, BrainMount, BrainPoint, CapitalJob, CapitalSpec, Doctrine, EVENT_ORDER, EVENT_THREAT, EVENT_WITHDRAW, EXIT_AHEAD, EXIT_FOUND, EXIT_NONE,
     EXIT_UNKNOWN, Entry, MODE_AUTO, MODE_HELD, Memory, RunTuning, STATE_NAMES, Status, Tuning,
 };
 use crate::capital_helm::{self as ch, Helm, HelmSpec};
@@ -425,6 +425,7 @@ impl ScsSimCore {
         if let Some(i) = self.capitals.index_of(body) {
             let entry = &mut self.capitals.rows[i].entry;
             entry.memory.leaving = false;
+            entry.status.break_off = false;
             entry.stamp = stamp;
         }
     }
@@ -464,6 +465,16 @@ impl ScsSimCore {
         }
     }
 
+    /// Whether `body`'s captain breaks off its fight, and how fast it runs, m/s (`CapitalRetreat`).
+    #[func]
+    fn capital_set_retreat(&mut self, body: i64, break_off: bool, run_mps: f64) {
+        if let Some(i) = self.capitals.index_of(body) {
+            let s = &mut self.capitals.rows[i].entry.status;
+            s.break_off = break_off;
+            s.run_mps = run_mps.max(1.0);
+        }
+    }
+
     /// Which of `body`'s mounts and points still work, one byte each in `capital_add`'s order.
     #[func]
     fn capital_set_works(&mut self, body: i64, mounts: PackedByteArray, points: PackedByteArray) {
@@ -479,7 +490,8 @@ impl ScsSimCore {
         }
     }
 
-    /// The withdraw's exit for `body`: `kind` 1 found (at universe `x, y, z`), 2 none (it fights on), 0 not asked yet.
+    /// The withdraw's exit for `body`: `kind` 1 found (at universe `x, y, z`), 2 none (it fights on), 3 its own point ahead
+    /// of its bow (it runs through to `x, y, z`), 0 not asked yet.
     #[func]
     fn capital_set_exit(&mut self, body: i64, kind: i64, x: f64, y: f64, z: f64) {
         if let Some(i) = self.capitals.index_of(body) {
@@ -487,6 +499,7 @@ impl ScsSimCore {
             row.entry.status.exit = match kind {
                 1 => EXIT_FOUND,
                 2 => EXIT_NONE,
+                3 => EXIT_AHEAD,
                 _ => EXIT_UNKNOWN,
             };
             row.entry.status.exit_at = [x, y, z];
@@ -494,6 +507,12 @@ impl ScsSimCore {
                 row.entry.memory.withdraw_asked = false;
             }
         }
+    }
+
+    /// Whether a station or a capital's wreck comes within `wide` of the straight way from `from` to `to`, m (World).
+    #[func]
+    fn capital_way_taken(&self, from: Vector3, to: Vector3, wide: f64) -> bool {
+        crate::capital_brain::stations::on_way(&self.rows, &|b| self.row_for_kernel(b), from, to, wide)
     }
 
     /// This tick's helm commands for `bodies`, `states` holding each ship's basis columns and velocity (4 vectors, World):

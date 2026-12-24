@@ -47,15 +47,17 @@ func after_each() -> void:
 	ContactScan.invalidate()
 
 
-# A capital of `type` for `faction` `ahead_m` along the player's nose, across it, at rest and held there.
-func _capital(type: StringName, faction: StringName, label: String, ahead_m: float) -> CapitalShip:
+# A capital of `type` for `faction` `ahead_m` along the player's nose, across it, at rest and held there: its bow to the player's
+# right, where Babylon 5 is, or to the left (`off_station`).
+func _capital(type: StringName, faction: StringName, label: String, ahead_m: float, off_station: bool = false) -> CapitalShip:
 	var rest: Vector3 = main.world.rest_velocity()
 	var cap: CapitalShip = CapitalShip.create(type, faction, label, rest)
 	assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % type)
 	if cap == null:
 		return null
 	var player: Basis = main.ship.global_basis
-	main.world.spawn(cap, main.world.to_universe(main.ship.global_position - player.z * ahead_m), Basis(player.z, player.y, -player.x))
+	var facing: Basis = Basis(-player.z, player.y, player.x) if off_station else Basis(player.z, player.y, -player.x)
+	main.world.spawn(cap, main.world.to_universe(main.ship.global_position - player.z * ahead_m), facing)
 	cap.set_course(Vector3.ZERO, rest)
 	return cap
 
@@ -243,7 +245,7 @@ func test_a_capital_refuses_an_order_it_cannot_carry_out() -> void:
 
 
 func test_escort_hold_and_jump_out_go_to_its_brain() -> void:
-	var ally: CapitalShip = _capital(&"ea_omega", Factions.EARTH_ALLIANCE, "AGAMEMNON", 3000.0)
+	var ally: CapitalShip = _capital(&"ea_omega", Factions.EARTH_ALLIANCE, "AGAMEMNON", 3000.0, true)
 	if ally == null:
 		return
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
@@ -258,7 +260,7 @@ func test_escort_hold_and_jump_out_go_to_its_brain() -> void:
 	assert_false(ally.has_meta(&"capital_charge"), "the escort ended")
 	await _fly(1.0)
 	assert_eq(brains.brain_state(ally)["state"], &"hold", "held on orders")
-	assert_true(_run("capcmd jump").ok)
+	assert_true(_run("capcmd jump").ok)  # its way is clear: the station is astern
 	assert_eq(main.capital_orders.last_line, "OPENING A JUMP POINT")
 	await _fly(2.0, func() -> bool: return not brains.withdrawing_via(ally).is_empty())
 	assert_eq(brains.withdrawing_via(ally), CapitalWithdraw.VIA_OWN_POINT, "out through its own point (Q22)")

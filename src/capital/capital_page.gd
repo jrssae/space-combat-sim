@@ -61,7 +61,7 @@ static func mines_entry(ship: CapitalShip, mines: PackedInt64Array) -> Dictionar
 
 ## The entry that opens `ship`'s jump point or, with it open, the page that goes through it or closes it.
 static func jump_entry(ship: CapitalShip, jump: Dictionary) -> Dictionary:
-	var out: Dictionary = {"label": "JUMP POINT", "sub": "open it", "detail": "Opens 2 km ahead of the bow, calls your wings and empties the drive",
+	var out: Dictionary = {"label": "JUMP POINT", "sub": "open it", "detail": "Opens ahead of the bow for 20 to 30 s, calls your wings and empties the drive",
 			"payload": payload(ship, JUMP, JUMP_OPEN)}
 	if float(jump.get("open_s", -1.0)) >= 0.0:
 		out.erase("payload")

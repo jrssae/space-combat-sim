@@ -440,7 +440,7 @@ func test_its_bay_takes_every_side_not_hostile_to_it() -> void:
 	assert_eq(dock.visits().size(), 1)
 
 
-func test_it_opens_its_own_point_two_kilometers_ahead_and_leaves_by_it() -> void:
+func test_it_opens_its_own_point_fifteen_hundred_meters_ahead_and_leaves_by_it() -> void:
 	var cap: CapitalShip = _spawn(PRIMUS, CENTAURI, 5000.0, 0.0, 0.0, true)
 	if cap == null:
 		return
@@ -449,13 +449,13 @@ func test_it_opens_its_own_point_two_kilometers_ahead_and_leaves_by_it() -> void
 	assert_almost_eq(cap.jump_drive.recharge_s, CapitalData.jump_recharge_s(&"destroyer"), 1e-6)
 	assert_almost_eq(cap.jump_drive.recharge_s, 90.0, 1e-6)
 	var bow: float = float((MeshAssets.read_manifest(String(PRIMUS))["aabb_min"] as Array)[2])
-	assert_almost_eq(bow - (cap.jump_anchor["position"] as Vector3).z, 2000.0, 1.0, "its point stands 2 km ahead of the bow")
+	assert_almost_eq(bow - (cap.jump_anchor["position"] as Vector3).z, 1500.0, 1.0, "its point stands 1 500 m ahead of the bow")
 	cap.damageable.hull.hp = 0.25 * cap.damageable.hull.max_hp
 	SimCore.for_tree(get_tree()).core.note_hull(cap.get_instance_id(), cap.damageable.hull.hp, cap.damageable.hull.max_hp)
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
 	var gone: Array[bool] = [false]
 	brains.withdrew.connect(func(ship: CapitalShip, _via: StringName) -> void: gone[0] = gone[0] or ship == cap)
-	await _fly(20.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
+	await _fly(90.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
 	assert_eq(brains.withdrawing_via(cap), CapitalWithdraw.VIA_OWN_POINT, "it opened its own point")
 	for node: Node in main.find_children("*", "JumpVortex", true, false):
 		var point := node as JumpVortex

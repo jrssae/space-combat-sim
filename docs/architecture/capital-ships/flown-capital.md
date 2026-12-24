@@ -73,13 +73,14 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     here. In any other ship the keys and the ring are the player's own wing's.
   - Console: `shipcmd wings attack|form|will|defend|recall|launch [wing]`, `own_ship.wings`.
 - **Jump point** (`OwnJumpPoint`; size, time and what it does to ships: [§19.16](../world/vortex-traffic.md)). JUMP POINT, only on a hull
-  that opens one (`can_open_jump_point`), is one press: the point opens `AHEAD_M` (2 km) ahead of the bow. While the drive charges the entry shows
+  that opens one (`can_open_jump_point`), is one press: the point opens at the hull's own mark ahead of the bow, where a computer captain's does. While the drive charges the entry shows
   the seconds left. With the point open it leads to GO THROUGH, with how many fighters have formed up, and CLOSE IT.
   - *Open.* The wings are called up as an AI's are ([§22.20](carrier-wings.md)): they dock, or form up with a hostile near. An order given to a
-    wing meanwhile is the one it goes back to. The point waits `WAIT_MOST_S` (120 s), longer while the bow is in the mouth or the autopilot flies.
-    Its hold range leaves the ship at least `ROOM_M` (1 km) to drift; the HUD warns with 40 % of that left, or 10 s before it is lost.
+    wing meanwhile is the one it goes back to. The drive holds the point 20 to 30 s, by hull (`JumpRun.hold_most_s`, [§22.29](retreat.md)), a little longer only
+    while the bow is in the mouth. Fighters far off cannot form up in that time: FORM UP or RECALL first. Its hold range leaves the ship at least `ROOM_M`
+    (1 km) to drift; the HUD warns with 40 % of that left, or 10 s before it is lost.
     Past the range the point collapses. A gate jump, a docking or a mission that takes the controls closes it.
-  - *Through.* GO THROUGH flies the ship in (`GateHullRun`), or the pilot does by hand. Holding X gives the controls back until
+  - *Through.* GO THROUGH flies the ship in (`GateHullRun`, the drive throwing it forward: the jump run), or the pilot does by hand. Holding X gives the controls back until
     `CarrierLeave.TURN_S` (4 s) before the mouth; from then on nothing turns the ship, and only then do the fighters follow, so none flies into
     a point its ship never enters. A skips the takes; fighters that would have made it come along.
   - *Behind it.* The view stays outside until the last fighter on its way is through or left, `HOLD_MOST_S` (30 s) at most. Then black, and the

@@ -34,7 +34,8 @@ data/capitals/capitals.json          `healing`: hulls and their rates, quiet tim
   call lifts it.
 - **A withdrawal holds.** A brain that began to withdraw for its damage keeps withdrawing whatever the hull says later (`Memory.leaving`), until the ship is
   repaired (`Damageable.restored`, `capital_repaired`) or fit to come back. One that found no way out never left: healed over the limit, it stays.
-- **Coming back** (`CapitalComeback`, asked twice a second). Fit: the hull above half, the reactor above the withdrawal's limit, an engine left.
+- **Coming back** (`CapitalComeback`, asked twice a second). Fit: the hull above half, the reactor above the withdrawal's limit, an engine left,
+  and nothing it cannot lose at 35 % or below ([§22.29](retreat.md)).
   - A healing ship on its way out turns round once it is fit and an ally still fights (`CapitalBrains.stay`), unless its own point is open or it is in a
     funnel: then it goes, and comes back.
   - A ship that is gone heals on out of play. Fit while an ally fights, or repaired, it comes out of its own point, once its drive is charged: 6 km

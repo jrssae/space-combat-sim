@@ -8,6 +8,9 @@ const Order = CarrierWing.Order
 ## Where each stands, in the gate's frame.
 const PLACES: Dictionary = {&"ea_nova": Vector3(300.0, 200.0, -2800.0), &"ea_omega": Vector3(-6000.0, 5000.0, -9000.0),
 		&"ea_hyperion": Vector3(6000.0, 5000.0, -9000.0)}
+## Where the friend's mouth stands from a Nova beside it: off to its side, m, and ahead, s at the speed the Nova goes at.
+const FRIEND_ASIDE_M: float = -450.0
+const FRIEND_MOUTH_S: float = 20.0
 
 var main: Main
 var brains: CapitalBrains
@@ -26,7 +29,7 @@ func before_each() -> void:
 	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
 	main.input_source = FakeInputSource.new()
 	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
-	main.scenario_seed = 5
+	main.scenario_seed = 6
 	main.waves_auto_start = false
 	add_child_autofree(main)
 	await _ticks(2)
@@ -174,24 +177,44 @@ func test_about_to_be_lost_they_go_at_once() -> void:
 		c.ship.reset_to(Transform3D(c.ship.global_basis, c.ship.global_position + Vector3(0.0, 9000.0, 0.0)))
 		c.ship.linear_velocity = main.world.rest_velocity()
 	var t0: float = SimClock.now()
-	var why: Dictionary = await _leave_hurt(0.0019, 110.0)
+	var why: Dictionary = await _leave_hurt(0.003, 110.0)
+	var through: int = 0
 	for type: StringName in caps:
 		assert_eq(why.get(type), CarrierLeave.SINKING)
 		assert_false((caps[type] as CapitalShip).is_hulk(), "%s got away in %.0f s" % [type, SimClock.now() - t0])
 		assert_false((caps[type] as CapitalShip).is_visible_in_tree())
 		var n: Dictionary = _count(type)
-		assert_eq(n["docked"] + n["lost"], 0)
-		assert_gt(n["through"], n["left"], "%s: most of them made it" % type)
+		assert_eq(n["docked"] + n["lost"], 0, "%s: those too far off stay behind, unhurt" % type)
+		through += n["through"]
+	assert_gt(through, 0, "its point stays long enough for some")
+
+
+# A Nova under way, its fighters formed up on it, beside a Sharlin that opens its own point just ahead of both: near enough to be
+# through before the Sharlin's drive gives out, which holds a point for seconds only.
+func _nova_beside_a_friend() -> CapitalShip:
+	places[&"ea_nova"] = Vector3(4500.0, 0.0, -3000.0)  # the wide point beside it forms clear of the gate
+	await _carriers([&"ea_nova"], true)
+	var nova: CapitalShip = caps[&"ea_nova"]
+	var leave: CarrierLeave = brains.call_up(nova)
+	await _fly(90.0, func() -> bool: return leave.count().x == fate.size())
+	assert_eq(leave.count().x, fate.size(), "all formed up")
+	var ahead: Vector3 = -nova.global_basis.z * CapitalWithdraw.approach_mps()
+	nova.linear_velocity += ahead
+	for c: Combatant in leave.crew():
+		c.ship.linear_velocity += ahead
+	nova.set_course(Vector3.ZERO, main.world.rest_velocity() + ahead)
+	var friend: CapitalShip = CapitalShip.create(&"minbari_sharlin", Factions.EARTH_ALLIANCE, "FRIEND", main.world.rest_velocity())
+	friend.tier_exempt = true
+	var mouth: Vector3 = Vector3(FRIEND_ASIDE_M, 0.0, -FRIEND_MOUTH_S * CapitalWithdraw.approach_mps())
+	main.world.spawn(friend, main.world.to_universe(nova.global_transform * (mouth - (friend.jump_anchor["position"] as Vector3))), nova.global_basis)
+	friend.set_course(Vector3.ZERO, main.world.rest_velocity())
+	await _ticks(3)
+	return friend
 
 
 func test_with_no_drive_they_go_through_a_friendly_ships_point() -> void:
-	await _carriers([&"ea_nova"], true)
+	var friend: CapitalShip = await _nova_beside_a_friend()
 	var nova: CapitalShip = caps[&"ea_nova"]
-	var friend: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "FRIEND", main.world.rest_velocity())
-	friend.tier_exempt = true
-	main.world.spawn(friend, main.world.to_universe(nova.global_transform * Vector3(0.0, 1200.0, 0.0)), nova.global_basis)
-	friend.set_course(Vector3.ZERO, main.world.rest_velocity())
-	await _ticks(3)
 	var point: JumpVortex = friend.open_own_point(brains._jump_pool())
 	assert_not_null(point)
 	point.held = true
@@ -206,8 +229,8 @@ func test_with_no_drive_they_go_through_a_friendly_ships_point() -> void:
 	assert_lt(off[0] + nova.cross_radius_m(), point.fit.mouth_radius_m, "its hull goes in clear of the rim")
 	assert_eq(brains.withdrawing_via(nova), CapitalWithdraw.VIA_FRIENDLY_POINT)
 	var n: Dictionary = _count(&"ea_nova")
-	assert_eq([n["docked"], n["left"], n["lost"]], [0, 0, 0], "the same as through its own")
-	assert_gt(n["through"], 0)
+	assert_eq([n["docked"], n["lost"]], [0, 0])
+	assert_gt(n["through"], 2 * n["left"], "most are in before the friend's drive gives out, the others stay behind unhurt")
 
 
 func test_a_friends_point_that_closes_before_it_is_there_is_no_way_out() -> void:
@@ -255,16 +278,11 @@ func test_through_a_gate_those_late_to_dock_come_along_and_nobody_is_in_its_mout
 	assert_gt(n["through"], 0, "those late flew in after it")
 
 
-# A Nova on its way to the point of a friendly Omega, which is destroyed, or goes `through` it long before the Nova is there:
+# A Nova on its way to the point of a friendly Sharlin, which is shot dead, or goes `through` it long before the Nova is there:
 # `opened` whether its point had opened by then.
 func _friend_lost(opened: bool, through: bool = false) -> CapitalShip:
-	await _carriers([&"ea_nova"], true)
+	var friend: CapitalShip = await _nova_beside_a_friend()
 	var nova: CapitalShip = caps[&"ea_nova"]
-	var friend: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "FRIEND", main.world.rest_velocity())
-	friend.tier_exempt = true
-	main.world.spawn(friend, main.world.to_universe(nova.global_transform * Vector3(0.0, 3000.0, 0.0)), nova.global_basis)
-	friend.set_course(Vector3.ZERO, main.world.rest_velocity())
-	await _ticks(3)
 	var point: JumpVortex = friend.open_own_point(brains._jump_pool())
 	point.held = true
 	if not opened:
@@ -278,18 +296,18 @@ func _friend_lost(opened: bool, through: bool = false) -> CapitalShip:
 	if through:
 		point.opener_through_at_s = SimClock.now()
 	else:
-		friend.damageable.kill()
+		_hull_to(friend, 0.05)  # dead in space: near enough to use its point, a friend that blows up takes the fighters with it
 	await _fly(30.0 if through else 6.0)
 	assert_false(point.is_active(), "its point went with it")
 	return nova
 
 
-# With its friend destroyed the Nova goes through the gate, its fighters after it. Turning back to the gate its bow may ram up to
+# With its friend lost the Nova goes through the gate, its fighters after it. Turning back to the gate its bow may ram up to
 # `rams` of those flying by it.
 func _leaves_through_the_gate(nova: CapitalShip, rams: int = 0) -> void:
 	assert_eq(brains.exits_lost, 1)
 	assert_eq(brains.withdrawing_via(nova), CapitalWithdraw.VIA_GATE)
-	await _fly(300.0, func() -> bool:
+	await _fly(500.0, func() -> bool:
 		_watch(nova)
 		return not nova.is_visible_in_tree())
 	assert_false(nova.is_visible_in_tree(), "it is away")
@@ -301,7 +319,7 @@ func _leaves_through_the_gate(nova: CapitalShip, rams: int = 0) -> void:
 	assert_gt(n["through"], 0)
 
 
-func test_its_friend_destroyed_on_its_way_it_leaves_through_the_gate() -> void:
+func test_its_friend_lost_on_its_way_it_leaves_through_the_gate() -> void:
 	await _leaves_through_the_gate(await _friend_lost(true), 1)
 
 
@@ -313,11 +331,11 @@ func test_its_friend_through_long_before_it_makes_for_the_gate() -> void:
 	assert_not_null(brains.leave_of(nova), "its fighters are still with it")
 
 
-func test_its_friend_destroyed_before_the_point_opens_it_leaves_through_the_gate() -> void:
-	await _leaves_through_the_gate(await _friend_lost(false))
+func test_its_friend_lost_before_the_point_opens_it_leaves_through_the_gate() -> void:
+	await _leaves_through_the_gate(await _friend_lost(false), 1)
 
 
-func test_its_friend_destroyed_and_no_gate_it_fights_on() -> void:
+func test_its_friend_lost_and_no_gate_it_fights_on() -> void:
 	for node: Node in get_tree().get_nodes_in_group(Jumpgate.GROUP):
 		node.remove_from_group(Jumpgate.GROUP)
 	var nova: CapitalShip = await _friend_lost(true)

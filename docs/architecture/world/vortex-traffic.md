@@ -76,6 +76,8 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
 - **Time** (`VortexTiming`, `data/jump/vortex_look.json` `point`). Fully open, a ship's own point stays `hold_s` (20 s), or until
   the whole ship is through and `after_s` (8 s) more, whichever is longer; arriving, until its stern is out and 8 s more. The
   battle's arrival points keep their own 4 s (`BenchShips`), which its waves are paced by; so does a point with no opener.
+- **The drive's limit** (`JumpRun`, `jump_hold_s`): the point a ship opens to leave by closes 20 to 30 s after it is open at the latest, by hull, or
+  `after_s` behind its opener; the opener is thrown through in that time ([§22.29](../capital-ships/retreat.md)).
 - **Holding** (`JumpPointPool._physics_process`, its held points only, a hundred at most): a point holds while its opener is within
   `hold_range_m` of the mouth (the opener's position, or its tier row's). Out of range, destroyed, disabled (a hulk) or gone, it
   collapses at once (`JumpVortex.collapse`, `VortexTiming.collapse_now`: no fold, the closing flash at its peak) and every ship in
@@ -90,8 +92,8 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   sends raids through the gate while the player is within 25 km of it. `CarrierJumps` (one per World, the carriers pooled at load,
   D22: 3 for a mission, 3 for the encounters) brings a capital stand-in (a cruiser by default) out of its own point where the raid
   comes in; fighters of one side arriving within 2 km in that second come out of the same point, each midway between its hull and
-  the rim. Once they are out the carrier waits 2 s, leaves its arrival point to its time, opens a departure point 3 s of its 20 m/s ahead of
-  its bow and leaves through it (or stays, `then: "stay"`), back to the pool at the ring. Its guns are silent; it can be shot. A
+  the rim. Once they are out the carrier waits 2 s, leaves its arrival point to its time, opens a departure point where its hull says (a
+  stand-in: 3 s of its 20 m/s ahead of its bow) and leaves through it by the jump run (or stays, `then: "stay"`), back to the pool at the ring. Its guns are silent; it can be shot. A
   departing AI ship with no gate (`MissionStage.depart`, `MissionArrivals.depart`) routes to the nearest departure point a capable ship holds
   (`CarrierJumps.send_through_point`).
 - **The battle** (`BattleArrivals`, `BenchRunner`): units and waves as T20 (the same 353 units in 4 waves at `battle 1000`); each

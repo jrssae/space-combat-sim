@@ -264,7 +264,7 @@ func test_it_opens_its_own_point_and_leaves_by_it() -> void:
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
 	var gone: Array[bool] = [false]
 	brains.withdrew.connect(func(ship: CapitalShip, _via: StringName) -> void: gone[0] = gone[0] or ship == cap)
-	await _fly(20.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
+	await _fly(90.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
 	assert_eq(brains.withdrawing_via(cap), CapitalWithdraw.VIA_OWN_POINT, "it opened its own point")
 	await _fly(300.0, func() -> bool: return gone[0], FAST)
 	assert_true(gone[0], "it went through and left play")

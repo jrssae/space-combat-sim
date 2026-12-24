@@ -176,7 +176,7 @@ class PrimusBuildTests(unittest.TestCase):
 
     def test_its_own_jump_point_stands_ahead_of_the_prongs(self) -> None:
         jump = self.hp["jump_point"]
-        self.assertAlmostEqual(self.manifest["aabb_min"][2] - jump["position"][2], 2000.0, delta=1.0, msg="2 km ahead of the prongs' tips")
+        self.assertAlmostEqual(self.manifest["aabb_min"][2] - jump["position"][2], 1500.0, delta=1.0, msg="1.5 km ahead of the prongs' tips")
 
     def test_inside_the_capital_budget_with_a_low_set_and_a_far_mesh(self) -> None:
         budget, mesh = self.manifest["budget"], self.manifest["mesh"]

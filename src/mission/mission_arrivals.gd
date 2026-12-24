@@ -167,7 +167,7 @@ func depart(ship_name: String, combatant: Combatant, in_play: bool, done: Callab
 		return false
 	pilot.context.objective_name = ""
 	if gate == null:
-		BehaviourFollowPath.attach(pilot, CarrierJumps.departure_route(point, world, DEPART_CRUISE_MPS))
+		BehaviourFollowPath.attach(pilot, PointRoute.into(point, world, DEPART_CRUISE_MPS))
 		CarrierJumps.attach(world).send_through_point(combatant.ship, point, done)
 		return true
 	BehaviourFollowPath.attach(pilot, gate.departure_route(world, DEPART_CRUISE_MPS))

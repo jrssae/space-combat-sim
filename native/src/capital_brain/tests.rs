@@ -8,6 +8,7 @@ use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 use crate::v3::{dot, length, normalized};
 
+mod breaking_off;
 mod stealth;
 mod withdraw;
 

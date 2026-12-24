@@ -44,8 +44,15 @@ static func way_out(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool) -
 		out["via"] = VIA_FRIENDLY_POINT if friendly != null else VIA_GATE
 		at = friendly.true_frame().origin if friendly != null else gate.global_position
 	out["at"] = world.to_universe(at)
-	out["exit_s"] = reach_s(ship, at, approach_mps(), world.rest_velocity())
+	out["exit_s"] = own_exit_s(ship, world.rest_velocity()) if out["via"] == VIA_OWN_POINT \
+			else reach_s(ship, at, approach_mps(), world.rest_velocity())
 	return out
+
+
+## How long `ship` takes to be through its own point from now, opening it now, s.
+static func own_exit_s(ship: CapitalBody, rest: Vector3) -> float:
+	var in_s: float = JumpRun.cross_s(JumpRun.mouth_m(ship), maxf((ship.linear_velocity - rest).dot(-ship.global_basis.z), 0.0), JumpRun.accel_mps2(ship))
+	return maxf(in_s, VortexTiming.point_forming_s()) + PASSAGE_S
 
 
 ## Whether `ship`, with nowhere to go now, has a jump drive that will open its own point later.
@@ -122,7 +129,7 @@ static func send(ship: CapitalShip, point: JumpVortex, carriers: CarrierJumps, o
 		if on_lost.is_valid():
 			on_lost.call()
 	carriers.send_through_point(ship, point, on_through,
-			{"on_near": on_near, "near_s": CarrierLeave.TURN_S, "swallow_s": PASSAGE_S, "on_stay": on_stay})
+			{"on_near": on_near, "near_s": CarrierLeave.TURN_S, "swallow_s": PASSAGE_S, "on_stay": on_stay, "runs": point.opener == ship})
 
 
 ## Where `ship` steers for now to go into a friendly `point`, World: round the hull of its opener lying before it, onto the axis, and
@@ -163,16 +170,18 @@ static func _inside(point: JumpVortex) -> Vector3:
 	return point.true_frame() * Vector3(0.0, 0.0, point.fit.depth_m)
 
 
-# About how much longer a friend's `point` takes ships in, s: until it closes behind an opener that is leaving through it itself,
-# without end while the opener stays.
+# About how much longer a friend's `point` takes ships in, s: until it closes behind an opener that is leaving through it itself, else
+# until its opener's drive gives out.
 static func _open_for_s(point: JumpVortex, world: WorldFrame) -> float:
 	if point.opener_through_at_s >= 0.0:
 		return point.behind_opener_s()
 	var opener := point.opener as CapitalShip
 	var brains: CapitalBrains = CapitalBrains.of(world)
 	if opener == null or brains == null or brains.withdrawing_via(opener) != VIA_OWN_POINT:
-		return INF
-	return reach_s(opener, point.true_frame().origin, approach_mps(), world.rest_velocity()) + VortexTiming.POINT_AFTER_S
+		return JumpRun.left_s(point)
+	var way: Vector3 = point.true_frame().origin - opener.global_position
+	var mps: float = maxf((opener.linear_velocity - world.rest_velocity()).dot(way.normalized()), 0.0)
+	return JumpRun.cross_s(way.length(), mps, JumpRun.accel_mps2(opener)) + PASSAGE_S + VortexTiming.POINT_AFTER_S
 
 
 # The nearest open departure point a friendly ship holds within reach, wide enough for `ship` and open until it is through.

@@ -161,7 +161,7 @@ func test_an_opener_leaving_through_its_own_point_holds_it_briefly_then_it_colla
 	assert_true(raider.damageable.hull.destroyed, "the raider still in the funnel dies")
 
 
-func test_a_ships_own_point_stays_open_twenty_seconds_though_it_is_through_sooner() -> void:
+func test_the_point_a_ship_leaves_by_shuts_eight_seconds_after_it_is_through() -> void:
 	var xform := Transform3D(Basis.looking_at(Vector3.BACK, Vector3.UP), Vector3(0.0, 0.0, -200.0))
 	var point: JumpVortex = pool.open_with(xform, VortexFit.for_ship(cap.widest_m(), cap.length_m()),
 			JumpVortex.Direction.DEPARTURE, JumpPointPool.BY_RULE, cap)
@@ -174,7 +174,7 @@ func test_a_ships_own_point_stays_open_twenty_seconds_though_it_is_through_soone
 	assert_gte(point.opener_through_at_s, 0.0)
 	while pool.collapses == 0 and SimClock.now() - open_at < 30.0:
 		await _frames(1)
-	assert_almost_eq(SimClock.now() - open_at, VortexTiming.POINT_HOLD_S, 0.1, "20 s from fully open")
+	assert_almost_eq(SimClock.now() - point.opener_through_at_s, VortexTiming.POINT_AFTER_S, 0.1, "however soon that was")
 
 
 func test_a_slow_ships_arrival_point_waits_for_its_stern_and_eight_seconds_more() -> void:

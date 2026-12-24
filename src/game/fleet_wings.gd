@@ -117,7 +117,7 @@ func send_out(group: FleetGroup) -> void:
 		pilot.context.guard_name = ""
 		var gone: Callable = func(_body: Node3D) -> void: services.ships.release(c)
 		if point != null:
-			BehaviourFollowPath.attach(pilot, CarrierJumps.departure_route(point, services.world, LEAVE_MPS))
+			BehaviourFollowPath.attach(pilot, PointRoute.into(point, services.world, LEAVE_MPS))
 			carriers.send_through_point(c.ship, point, gone, {"on_stay": func(_body: Node3D) -> void: group.sent.erase(c)})
 		else:
 			BehaviourFollowPath.attach(pilot, gate.departure_route(services.world, LEAVE_MPS))

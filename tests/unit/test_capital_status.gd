@@ -57,7 +57,8 @@ func test_the_mines_row_shows_once_some_are_laid() -> void:
 
 ## `jump` as `OwnJumpPoint.state` gives it.
 func test_the_jump_point_has_a_row_while_it_is_open_or_the_drive_charges() -> void:
-	var shut: Dictionary = {"open_s": -1.0, "going": false, "crew": Vector2i.ZERO, "docking": false, "edge_m": INF, "near_edge": false, "drive_s": 0.0, "drive": 1.0}
+	var shut: Dictionary = {"open_s": -1.0, "going": false, "crew": Vector2i.ZERO, "docking": false, "edge_m": INF, "near_edge": false, "hold_s": 120.0,
+			"drive_s": 0.0, "drive": 1.0}
 	assert_eq(CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, MineLayers.NONE_LAID, [], shut).size(), 2, "ready: nothing to say")
 	var open: Dictionary = shut.merged({"open_s": 89.2, "drive_s": 60.0, "drive": 0.3, "edge_m": 1400.0}, true)
 	var line: Color = HudLayout.LINE_COLOR

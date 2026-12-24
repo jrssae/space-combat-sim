@@ -20,6 +20,8 @@ const HULK_DEFAULTS: Dictionary = {"control_loss_s": 2.0, "cold_s": 6.0, "lights
 const DEFAULT_MOUNT_HP: float = 800.0
 ## A class the file does not name recharges this long, s.
 const DEFAULT_RECHARGE_S: float = 60.0
+## A file without `jump_hold_s` lets a ship hold its own point this long, s.
+const DEFAULT_JUMP_HOLD_S: float = 25.0
 
 static var _data: Dictionary = {}
 static var _loaded: bool = false
@@ -33,6 +35,12 @@ static func jump_recharge_s(cls: StringName) -> float:
 	var table: Variant = _read().get("jump_recharge_s")
 	var value: Variant = (table as Dictionary).get(String(cls)) if table is Dictionary else null
 	return maxf(float(value), 0.0) if value is float or value is int else DEFAULT_RECHARGE_S
+
+
+## How long hull `type_id` of class `cls` holds its own jump point once it is open, s (`JumpRun`).
+static func jump_hold_s(type_id: StringName, cls: StringName) -> float:
+	var held: Dictionary = table("jump_hold_s")
+	return maxf(float(held.get(String(type_id), held.get(String(cls), held.get("default", DEFAULT_JUMP_HOLD_S)))), 1.0)
 
 
 ## How far a capital of `cls` is heard, by every side, m (M10-T07, Q51): the file's `broadcast_range_m` for the class, or its
