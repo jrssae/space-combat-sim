@@ -205,6 +205,17 @@ func test_with_no_drive_they_go_through_a_friendly_ships_point() -> void:
 	assert_gt(n["through"], 0)
 
 
+func test_a_friends_point_that_closes_before_it_is_there_is_no_way_out() -> void:
+	await _carriers([&"ea_nova", &"ea_hyperion"], true)
+	var friend: CapitalShip = caps[&"ea_hyperion"]
+	friend.release_helm()
+	_hull_to(friend, 0.29)
+	await _fly(100.0, func() -> bool: return brains.withdrawing_via(friend) == CapitalWithdraw.VIA_OWN_POINT)
+	assert_eq(brains.withdrawing_via(friend), CapitalWithdraw.VIA_OWN_POINT)
+	var way: Dictionary = CapitalWithdraw.way_out(caps[&"ea_nova"], main.world, brains._jump_pool())
+	assert_eq(way["via"], CapitalWithdraw.VIA_GATE, "its friend is gone long before it could follow")
+
+
 func test_with_nothing_hostile_about_they_dock_first() -> void:
 	await _carriers([&"ea_hyperion"], false)
 	var cap: CapitalShip = caps[&"ea_hyperion"]
