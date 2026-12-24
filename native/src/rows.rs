@@ -125,6 +125,14 @@ pub struct Rows {
     pub tier_rows: usize,
 }
 
+/// A round in flight that is still speeding up: its bolt, what its velocity gains a second (World), and for how much longer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Thrust {
+    pub bolt: i64,
+    pub accel: Vector3,
+    pub left_s: f64,
+}
+
 /// The bolts in flight, column by column: first the rows the core owns (M4-T35, stepped by `bolt_kernels`, in launch
 /// order), then the projectiles still read from nodes, in `projectiles` group order.
 #[derive(Default)]
@@ -151,6 +159,8 @@ pub struct Bolts {
     pub flown: Vec<f32>,
     // Interceptor pulses each shot still takes before it is shot down (M10-T13, Q81: its weapon's toughness); a node's row 1.
     pub hits_left: Vec<u8>,
+    /// The rounds still speeding up, as the capitals' launchers last told (`round_pace`); no entry for any other bolt.
+    pub thrusts: Vec<Thrust>,
     /// How many rows at the front the core owns.
     pub owned: usize,
     // The multimesh instance each owned bolt is drawn in (-1 for none): a bolt keeps its slot for life, so instance k
@@ -292,6 +302,7 @@ impl Clone for Bolts {
             spent,
             flown,
             hits_left,
+            thrusts,
             owned,
             draw_slots,
             slots_used,
@@ -313,6 +324,7 @@ impl Clone for Bolts {
         self.spent.clone_from(spent);
         self.flown.clone_from(flown);
         self.hits_left.clone_from(hits_left);
+        self.thrusts.clone_from(thrusts);
         self.owned = *owned;
         self.draw_slots.clone_from(draw_slots);
         self.slots_used.clone_from(slots_used);
@@ -489,6 +501,7 @@ impl Bolts {
         self.spent.clear();
         self.flown.clear();
         self.hits_left.clear();
+        self.thrusts.clear();
         self.draw_slots.clear();
         self.slots_used.clear();
         self.keep_scratch.clear();

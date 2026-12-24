@@ -320,7 +320,7 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
     let barrels = m.spec.barrels.max(1);
     let target_body = rows.body_ids[j];
     if m.spec.launcher {
-        let flight_s = (d - rows.radii[j]).max(0.0) / m.spec.speed_mps.max(1.0);
+        let flight_s = m.spec.pace().time_for((d - rows.radii[j]).max(0.0), 0.0);
         let arrive = clock.tick + ((flight_s * clock.ticks_per_s as f64).ceil() as i64).max(1);
         let chance = if capital { 1.0 } else { round_fighter_chance(d) };
         let damage = m.spec.damage + warheads.get(usize::from(m.spec.warhead)).copied().unwrap_or(0.0);

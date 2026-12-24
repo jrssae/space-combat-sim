@@ -128,7 +128,8 @@ capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of th
   ahead just wait. A burst that cannot go on ends as it does for any other reason (§22.7).
 - **Beams.** One about to charge holds or takes another target; one charged waits; a sustained one goes off while a craft is in it
   and is on again when the line is clear, with the time it had left.
-- **Launchers** hold while a friend, where it is now, stands on the round's way out as it turns or on the line from there to the target. They
+- **Launchers** hold while a friend, where it is now, stands on the round's way out as it turns or on the line from there to the target (a round
+  that speeds up on a wide bend, asked piece by piece along it). They
   take another target as a gun does.
 - **Not held.** Interceptors, whose pulses hit no hull; far capitals' rolls, which land on their target alone.
 - **Fleets.** A mount whose every line runs through a friend stays silent while they stand so: an Omega's missile cells beside a ship

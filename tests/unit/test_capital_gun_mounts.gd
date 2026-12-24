@@ -47,6 +47,10 @@ func test_every_capital_gun_and_launcher_in_the_loadouts_has_a_spec_with_its_num
 		assert_eq(spec.warhead, warhead, "%s's warhead" % id)
 		if warhead != WeaponSpec.WARHEAD_NONE:
 			assert_eq(spec.toughness, int(row.get("toughness", 1)), id)
+			assert_eq([spec.speed_up_s, spec.launch_speed_mps, spec.launch_turn_rad_s],
+					[float(row.get("speed_up_s", 0.0)), float(row.get("launch_mps", 0.0)), float(row.get("launch_turn_rad_s", 0.0))], id)
+			if row.has("speed_up_s"):
+				assert_eq([spec.missile_turn_rad_s, spec.lifetime_s], [float(row["turn_rad_s"]), float(row["flight_s"])], id)
 	assert_eq(count, 29, "every capital gun and launcher kind of every faction")
 
 

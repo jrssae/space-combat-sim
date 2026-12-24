@@ -74,6 +74,7 @@ fn gun(role: u8) -> GunSpec {
         elevation_rad_s: 1.0,
         nav_gain: 0.0,
         turn_rad_s: 0.0,
+        speed_up: None,
         warhead: WARHEAD_NONE,
         color: [1.0; 4],
         look: 0,

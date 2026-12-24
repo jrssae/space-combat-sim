@@ -17,7 +17,7 @@ use std::collections::{HashMap, HashSet};
 
 use godot::builtin::{Basis, Vector3};
 
-use crate::brain_maths::solve;
+use crate::round_pace::{lead_on, mean_velocity, time_along};
 use crate::rows::{Bolts, Rows, Surface};
 use crate::surface;
 use crate::sweep_cells::CellGrid;
@@ -87,13 +87,14 @@ pub fn first_hull_hit_within(
     let life = bolts.expires_at[p] - now_s;
     let horizon = if life.is_finite() && life > 0.0 { life.min(INTERCEPT_HORIZON_S) } else { INTERCEPT_HORIZON_S };
     let start = bolts.positions[p];
+    let velocity = mean_velocity(bolts, p, horizon);
     let mut best: Option<(f64, usize)> = None;
     for (k, &j) in guarded.iter().enumerate() {
         let Some(s) = rows.surface(j) else {
             continue;
         };
         let (basis, origin): (&Basis, Vector3) = (&rows.bases[j], rows.positions[j]);
-        let relative = sub(bolts.velocities[p], rows.velocities[j]);
+        let relative = sub(velocity, rows.velocities[j]);
         let end = add(start, scale(relative, horizon as f32));
         if let Some(&bound) = bounds.get(k)
             && segment_distance(start, end, origin) > bound + 1.8 * bolts.radii[p] + 1.0
@@ -103,7 +104,7 @@ pub fn first_hull_hit_within(
         let a = surface::into_body(basis, origin, start);
         let b = surface::into_body(basis, origin, end);
         if let Some((t, _)) = surface::sweep(s, a, b, bolts.radii[p]) {
-            let when = t * horizon;
+            let when = time_along(bolts, p, t, horizon);
             if best.is_none_or(|(w, _)| when < w) {
                 best = Some((when, j));
             }
@@ -496,10 +497,7 @@ where
     let mount_velocity = b.velocity;
     let trunnion = muzzle_point(f, b.azimuth, b.elevation, b.battery.trunnion, Vector3::ZERO);
     // A pulse does not move on its launch tick: it is led to where the target will be when it starts to fly.
-    let lead_from = |from: Vector3, p: usize| {
-        let ahead = add(bolts.positions[p], scale(bolts.velocities[p], delta as f32));
-        solve(from, mount_velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s)
-    };
+    let lead_from = |from: Vector3, p: usize| lead_on(bolts, p, from, mount_velocity, delta, gun.muzzle_speed, gun.lifetime_s);
     let from = tk::own_hull::line_start(f);
     choose_by(candidates, class, |c| {
         let p = c.bolt as usize;
@@ -521,10 +519,7 @@ where
 pub fn next_shot(b: &BatteryAt<'_>, bolts: &Bolts, p: usize, ahead_s: f64) -> BatteryShot {
     let (f, gun, mount_velocity) = (&b.frame, b.gun, b.velocity);
     let trunnion = muzzle_point(f, b.azimuth, b.elevation, b.battery.trunnion, Vector3::ZERO);
-    let lead_from = |from: Vector3| {
-        let ahead = add(bolts.positions[p], scale(bolts.velocities[p], ahead_s as f32));
-        solve(from, mount_velocity, ahead, bolts.velocities[p], gun.muzzle_speed, gun.lifetime_s)
-    };
+    let lead_from = |from: Vector3| lead_on(bolts, p, from, mount_velocity, ahead_s, gun.muzzle_speed, gun.lifetime_s);
     let lead = lead_from(trunnion);
     battery_shot(
         f,

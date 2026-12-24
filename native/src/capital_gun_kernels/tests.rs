@@ -12,6 +12,7 @@ mod friends;
 mod heavy_spread;
 mod orders;
 mod piloted;
+mod speeding;
 
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 const DT: f64 = 1.0 / 60.0;
@@ -75,12 +76,9 @@ fn gun(role: u8) -> GunSpec {
         spread_rad: 0.0,
         traverse_rad_s: 360f64.to_radians(),
         elevation_rad_s: 360f64.to_radians(),
-        nav_gain: 0.0,
-        turn_rad_s: 0.0,
-        warhead: WARHEAD_NONE,
         color: [1.0; 4],
-        look: 0,
         toughness: 1,
+        ..GunSpec::default()
     }
 }
 
@@ -436,7 +434,7 @@ fn a_missile_turns_toward_its_target_and_leaves_the_list_once_its_bolt_is_gone()
     let rows = rows_of(&[(2, v(1000.0, 0.0, -3000.0), 8.0, 0, 1, LIVE)], None);
     let mut bolts = Bolts::default();
     bolts.insert_owned(-1, v(0.0, 0.0, 0.0), v(0.0, 0.0, -350.0), 0, 1, 3, 2.0, 40.0, [1.0; 4], 0, 20.0, 0);
-    let mut missiles = vec![Missile { bolt: -1, target: 2, mount: 0, nav_gain: 4.0, turn_rad_s: 0.6, warhead: WARHEAD_MISSILE, leaving: None }];
+    let mut missiles = vec![Missile { bolt: -1, target: 2, mount: 0, nav_gain: 4.0, turn_rad_s: 0.6, warhead: WARHEAD_MISSILE, leaving: None, speeding: None }];
     let hull_rows = [0_u32];
     let hostile = table();
     let world = GunWorld {
@@ -753,7 +751,7 @@ fn a_ship_leaving_keeps_every_other_missile_on_its_own_mount() {
         Owner { body: 30, bodies: vec![30], ..Owner::default() },
     ];
     let mut owner_of = vec![0, 1, 0, 2];
-    let missile = |mount: u32| Missile { bolt: -1, target: 0, mount, nav_gain: 4.0, turn_rad_s: 0.6, warhead: WARHEAD_MISSILE, leaving: None };
+    let missile = |mount: u32| Missile { bolt: -1, target: 0, mount, nav_gain: 4.0, turn_rad_s: 0.6, warhead: WARHEAD_MISSILE, leaving: None, speeding: None };
     let mut missiles = vec![missile(0), missile(1), missile(2), missile(3)];
     remove_owner(&mut mounts, &mut owners, &mut owner_of, &mut missiles, 10);
     assert_eq!(mounts.iter().map(|m| m.id).collect::<Vec<_>>(), vec![2, 4]);

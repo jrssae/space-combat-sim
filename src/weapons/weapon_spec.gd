@@ -80,6 +80,11 @@ extends Resource
 @export var missile_nav_gain: float = 4.0
 @export var missile_turn_rad_s: float = 0.6
 @export var toughness: int = 1
+## A round that speeds up: it leaves its tube at `launch_speed_mps`, turning `launch_turn_rad_s` at most, and reaches
+## `muzzle_speed_mps` and its usual turn evenly over `speed_up_s`. 0 s: at its full speed from the start.
+@export var speed_up_s: float = 0.0
+@export var launch_speed_mps: float = 0.0
+@export var launch_turn_rad_s: float = 0.0
 
 
 ## Whether a fighter's cannon fires this weapon as beam pulses (M10-T58, Q122): each shot an instant lance `beam_range_m` long,
