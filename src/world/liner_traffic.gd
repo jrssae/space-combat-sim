@@ -394,8 +394,8 @@ func _fly_out(visit: LinerVisit) -> void:
 	var held: bool = gate.traffic.instruction_of(visit.ship) == TrafficControl.HOLD
 	if visit.out_leg == 1 and local.z < 0.0 and Vector2(local.x, local.y).length() < gate.radius_m:
 		# On the axis: its bow on the gate's axis through the plane (Q14), sliding onto the axis.
-		var course: Array[Vector3] = GateFacing.helm_course(visit.ship, gate.global_position,
-				(gate.global_basis * gate.departure_forward).normalized(), 0.0 if held else cruise_mps)
+		var course: Array[Vector3] = GateFacing.helm_course(visit.ship, gate, 0.0 if held else cruise_mps,
+				visit.ship.linear_velocity - traffic.services.world.rest_velocity())
 		visit.ship.set_course(course[0], traffic.services.world.rest_velocity() + course[1])
 	elif held and visit.out_leg == 1:
 		visit.ship.set_course(Vector3.ZERO, traffic.services.world.rest_velocity())

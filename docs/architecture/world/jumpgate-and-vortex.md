@@ -249,7 +249,13 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   within `LINE_UP_ZONE_M` only). A native capital withdrawing through the gate is flown by the control on its helm
   (`cruise_mps` in its entry; `CapitalShip.set_course` holds its brain's helm): round the gate to the axis in front
   (`CarrierTactics.gate_run_target`), then in on `GateFacing.helm_course`. Told `HOLD` (an arrival has the gate), the
-  withdrawing capital, the liner and a fleeing carrier hold short: stopped on the axis, or where they are off it. Getting into line has no time limit (Q14 supersedes Q10's bounds): a slow turner takes
+  withdrawing capital, the liner and a fleeing carrier hold short: stopped on the axis, or where they are off it. Such a hull's side
+  thrusters are weak (the Nova's give 0.1 m/s^2, its mains 2), so it turns its bow onto a sideways drift and burns it off on its
+  mains (`GateFacing.helm_heading`): on the way round for any drift its side thrusters need more than 30 s for; on the run-in only
+  for one that would carry it out of the clear part of the mouth (`clear_m`: 70 % of the room between hull and rim), and only with
+  the time to turn there and back before the plane (the liner has not: it slides). It slows for the turn onto the axis early
+  enough to come about and brake (`turn_in_mps`), and once running in it is not sent round again while it still fits the mouth
+  (`running_in` in its entry): turning beside the gate swings the hull into the arms. Getting into line has no time limit (Q14 supersedes Q10's bounds): a slow turner takes
   minutes; only the open time and the 20 s hold for followers are timed. Every hull's run-in turn is checked in
   `test_gate_facing.gd`; `test_gate_line_up_hulls.gd` flies one hull per turn-rate class.
 - **A long rejoin (M8-T17, maintainer 2026-11-20).** A ship in formation (the player's wing or a flight) farther than

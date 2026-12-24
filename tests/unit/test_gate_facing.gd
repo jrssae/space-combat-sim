@@ -155,6 +155,25 @@ func test_every_hull_in_the_catalog_turns_its_jump_axis_onto_the_gate_before_the
 	assert_eq(hulls, ShipCatalog.types().size(), "every hull's thrust and turn rates read")
 
 
+func test_a_helm_burns_off_a_drift_its_side_thrusters_cannot() -> void:
+	var nova: ShipCapability = _capability(0.35)
+	nova.a_main = 2.0
+	nova.a_rcs = Vector2(0.1, 0.1)
+	var wanted: Vector3 = AXIS * 40.0
+	assert_eq(GateFacing.helm_heading(AXIS, wanted, wanted + Vector3(2.0, 0.0, 0.0), nova), AXIS, "its side thrusters have that")
+	assert_eq(GateFacing.helm_heading(AXIS, wanted, Vector3.ZERO, nova), AXIS, "speeding up along the axis needs no turn")
+	var turned: Vector3 = GateFacing.helm_heading(AXIS, wanted, wanted + Vector3(15.0, 0.0, 0.0), nova)
+	assert_almost_eq(turned, Vector3.LEFT, Vector3.ONE * 1e-5, "the bow against the drift")
+	assert_eq(GateFacing.helm_heading(AXIS, wanted, wanted + Vector3(15.0, 0.0, 0.0), _capability()), AXIS, "a nimble hull slides")
+
+
+func test_a_helm_slows_for_the_turn_onto_the_axis() -> void:
+	var nova: ShipCapability = _capability(0.35)
+	assert_eq(GateFacing.turn_in_mps(500.0, 40.0, null), INF)
+	assert_lt(GateFacing.turn_in_mps(700.0, 40.0, nova), GateFacing.turn_in_mps(2000.0, 40.0, nova))
+	assert_eq(GateFacing.turn_in_mps(0.0, 40.0, nova), GateFacing.CREEP_MPS, "it never stops short")
+
+
 # A hull's capability as it flies: a ship's from its spec and thruster layout, a capital's from its flight spec.
 func _hull_capability(type: StringName) -> ShipCapability:
 	var spec: ShipSpec = ShipCatalog.spec_for(type)

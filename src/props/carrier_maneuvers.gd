@@ -167,8 +167,8 @@ func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 				# On the run-in near the gate: its bow on the gate's axis through the plane (Q14), sliding onto the axis; held
 				# short there while the gate's traffic control holds it (an arrival has the gate).
 				var held: bool = gate.traffic.instruction_of(cap) == TrafficControl.HOLD
-				var course: Array[Vector3] = GateFacing.helm_course(cap, gate.global_position,
-						(gate.global_basis * gate.departure_forward).normalized(), 0.0 if held else float(run.options["flee_mps"]))
+				var course: Array[Vector3] = GateFacing.helm_course(cap, gate,
+						0.0 if held else float(run.options["flee_mps"]), cap.linear_velocity - _rest())
 				cap.set_course(course[0], _rest() + course[1])
 			if run.gate != gate:
 				drop_gate(run, cap)

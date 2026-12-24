@@ -240,18 +240,25 @@ func _steer(entry: Dictionary, ship: Node3D, local: Vector3, held: bool) -> void
 		return
 	var cruise: float = float(entry["cruise_mps"])
 	var rest: Vector3 = _rest()
-	var on_axis: bool = local.z < 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M \
-			and Vector2(local.x, local.y).length() <= CarrierTactics.GATE_AXIS_RADII * gate.radius_m
+	# Once running in it stays so while it still fits the mouth: sent round again there it would swing its hull into the arms.
+	var axis_m: float = CarrierTactics.GATE_AXIS_RADII * gate.radius_m
+	if entry.get("running_in", false):
+		axis_m = maxf(axis_m, GateFacing.clear_m(helm, gate.fit, 1.0))
+	var on_axis: bool = local.z < 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M and Vector2(local.x, local.y).length() <= axis_m
+	entry["running_in"] = on_axis
+	var moving: Vector3 = helm.linear_velocity - rest
 	if on_axis:
-		var course: Array[Vector3] = GateFacing.helm_course(helm, gate.global_position,
-				(gate.global_basis * gate.departure_forward).normalized(), 0.0 if held else cruise)
+		var course: Array[Vector3] = GateFacing.helm_course(helm, gate, 0.0 if held else cruise, moving)
 		helm.set_course(course[0], rest + course[1])
 	elif held:
 		helm.set_course(Vector3.ZERO, rest)
 	else:
-		var way: Vector3 = (gate.global_transform * CarrierTactics.gate_run_target(local, gate.departure_point.z, gate.radius_m)
-				- helm.global_position).normalized()
-		helm.set_course(way, rest + way * cruise)
+		var target: Vector3 = CarrierTactics.gate_run_target(local, gate.departure_point.z, gate.radius_m)
+		var way: Vector3 = (gate.global_transform * target - helm.global_position).normalized()
+		var able: ShipCapability = GateDepartureOrder.capability_of(helm)
+		if Vector2(target.x, target.y).is_zero_approx():  # the last leg: it turns onto the axis at its end
+			cruise = minf(cruise, GateFacing.turn_in_mps(local.distance_to(target), moving.length(), able))
+		helm.set_course(GateFacing.helm_heading(way, way * cruise, moving, able), rest + way * cruise)
 	if held or entry.get("instruction", &"") != TrafficControl.CLEARED:
 		entry["instruction"] = TrafficControl.HOLD if held else TrafficControl.LINE_UP
 
