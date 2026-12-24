@@ -265,16 +265,18 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T177](m10/T177.md) | A | Mines arm only at a safe distance from their layer, and the player can make them safe or live (Q207) | T175, T176 | Opus | in progress |
 | [T178](m10/T178.md) | A | A carrier's fighters fly as real wings that take orders (Q207) | T173 | Opus | in progress |
 | [T179](m10/T179.md) | A | The wing menu of the player's own carrier, inside the comms menu, and the wing keys (Q207) | T175, T176, T178, T174 | Opus | in progress |
-| [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | not started |
+| [T180](m10/T180.md) | A | The player's own capital opens, uses and closes its jump point (Q207) | T175, T176, T174, T183 | Opus | in progress |
 | [T181](m10/T181.md) | A | A carrier's wings stay within 4 km of their ship, 10 km when ordered at a target (Q209) | T178, T174 | Opus | in progress |
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
-| [T183](m10/T183.md) | A | A ship's own jump point is twice as wide as the ship is wide or high, and open 20 s or until it is through plus 5 s (Q211) | T174, T181 | Opus | in progress |
-| [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | not started |
+| [T183](m10/T183.md) | A | A ship's own jump point is twice as wide as the ship is wide or high, and open 20 s or until it is through plus 8 s (Q211) | T174, T181 | Opus | in progress |
+| [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | in progress |
 | [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a jumpgate's vortex and destroys the ships too close to it (Q224) | T35, T183 | Opus | not started |
 | [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | not started |
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | not started |
 | [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not started |
+| [T189](m10/T189.md) | A | A jump gate's forming vortex no longer kills a carrier's fighters that are docking near it | T183, T180 | Opus | not started |
 | [T190](m10/T190.md) | A | The Thunderbolt's missiles: under the wings, a limited number, for the player and the AI (Q256) | T50 | Opus | not started |
+| [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes from nothing, a few minutes for one changed hull | - | Opus | not started |
 | [T192](m10/T192.md) | A | One standard cargo box for the Saturns; only the box or the tank comes off, its arm stays (Q261) | T97 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |

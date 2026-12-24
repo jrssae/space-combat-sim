@@ -6,8 +6,13 @@ use godot::builtin::{Basis, Vector3};
 use super::{CELL_CLEAR_M, GunWorld, Mount, Owner, aim_point, is_capital, launchers::way_out, target_velocity};
 use crate::brain_maths::solve;
 use crate::friend_lane::{Asker, FriendLane, PAST_M};
+use crate::round_pace::Pace;
 use crate::v3::{add, length, normalized, scale, sub, xform};
-use crate::weapon_kernels::angle_to;
+use crate::weapon_kernels::{angle_to, turned_toward};
+
+/// The bend of a round that speeds up is asked for friends in straight pieces this long, s, at most so many.
+const PIECE_S: f64 = 0.25;
+const MOST_PIECES: usize = 60;
 
 fn asker<'a, F: Fn(i64) -> Option<usize>>(owner: &'a Owner, world: &GunWorld<'_, F>, r: usize, target: usize) -> Asker<'a> {
     Asker { faction: world.rows.faction_ix[r], own: &owner.bodies, target: Some(target) }
@@ -57,13 +62,48 @@ pub(super) fn launch_waits<F: Fn(i64) -> Option<usize>>(
     let from = add(pivot, scale(out, (CELL_CLEAR_M + m.barrel_m) as f32));
     let to = rows.positions[j];
     let gap = f64::from(length(sub(to, from)));
-    let turn_s = f64::from(angle_to(out, normalized(sub(to, from)))) / spec.turn_rad_s.max(1e-3);
-    let turned = add(from, scale(out, (spec.speed_mps * turn_s).min(0.5 * gap) as f32));
     // It ends at a big hull's near side.
     let near = if is_capital(rows, j) { rows.radii[j] } else { 0.0 };
-    let end = add(to, scale(normalized(sub(turned, to)), near.min(f64::from(length(sub(turned, to)))) as f32));
     let (sides, by) = (world.sides(), asker(owner, world, r, j));
-    [(from, turned), (turned, end)].iter().any(|&(a, b)| lane.crosses(&sides, &by, a, b, spec.hit_radius_m))
+    let mut crosses = |a: Vector3, b: Vector3| lane.crosses(&sides, &by, a, b, spec.hit_radius_m);
+    let turned = if spec.speed_up.is_some() {
+        match along_turn(&spec.pace(), from, out, to, near, &mut crosses) {
+            Some(at) => at,
+            None => return true,
+        }
+    } else {
+        let turn_s = f64::from(angle_to(out, normalized(sub(to, from)))) / spec.turn_rad_s.max(1e-3);
+        let turned = add(from, scale(out, (spec.speed_mps * turn_s).min(0.5 * gap) as f32));
+        if crosses(from, turned) {
+            return true;
+        }
+        turned
+    };
+    crosses(turned, add(to, scale(normalized(sub(turned, to)), near.min(f64::from(length(sub(turned, to)))) as f32)))
+}
+
+// The bend a round that speeds up flies from `from`, leaving along `out`, until it faces `to` or is within `near` of it, asked for
+// friends piece by piece (`crosses`): where it ends, `None` when a friend is on it.
+fn along_turn(pace: &Pace, from: Vector3, out: Vector3, to: Vector3, near: f64, mut crosses: impl FnMut(Vector3, Vector3) -> bool) -> Option<Vector3> {
+    let (mut at, mut way, mut age_s) = (from, out, 0.0);
+    for _ in 0..MOST_PIECES {
+        let line = sub(to, at);
+        let wish = normalized(line);
+        if way == wish || f64::from(length(line)) <= near {
+            break;
+        }
+        // Turned half the piece's turn before its straight and half after: the chord of its arc.
+        let half = 0.5 * PIECE_S * pace.turn_at(age_s + 0.5 * PIECE_S);
+        way = turned_toward(way, wish, half);
+        let next = add(at, scale(way, (pace.flown_m(age_s + PIECE_S) - pace.flown_m(age_s)) as f32));
+        way = turned_toward(way, wish, half);
+        if crosses(at, next) {
+            return None;
+        }
+        at = next;
+        age_s += PIECE_S;
+    }
+    Some(at)
 }
 
 /// Whether a friend is in the way of mount `m` at `pivot` to row `j`, aimed at `aim_local` on it: down the line a gun would fire from

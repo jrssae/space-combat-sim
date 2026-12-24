@@ -55,6 +55,24 @@ func test_the_mines_row_shows_once_some_are_laid() -> void:
 	assert_eq(CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, [0, 0, 0, 12, 1] as PackedInt64Array).size(), 2, "none laid, no row")
 
 
+## `jump` as `OwnJumpPoint.state` gives it.
+func test_the_jump_point_has_a_row_while_it_is_open_or_the_drive_charges() -> void:
+	var shut: Dictionary = {"open_s": -1.0, "going": false, "crew": Vector2i.ZERO, "docking": false, "edge_m": INF, "near_edge": false, "drive_s": 0.0, "drive": 1.0}
+	assert_eq(CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, MineLayers.NONE_LAID, [], shut).size(), 2, "ready: nothing to say")
+	var open: Dictionary = shut.merged({"open_s": 89.2, "drive_s": 60.0, "drive": 0.3, "edge_m": 1400.0}, true)
+	var line: Color = HudLayout.LINE_COLOR
+	for case: Array in [[shut.merged({"drive_s": 41.5, "drive": 0.5}, true), "DRIVE 42 S", Color(line, CapitalStatus.QUIET), 0.5],
+			[open, "OPEN 90 S", line, 89.2 / 120.0],
+			[open.merged({"crew": Vector2i(13, 16)}, true), "OPEN 90 S   13 OF 16 FORMED", line, 89.2 / 120.0],
+			[open.merged({"crew": Vector2i(0, 4), "docking": true}, true), "OPEN 90 S   4 COMING HOME", line, 89.2 / 120.0],
+			[open.merged({"near_edge": true, "edge_m": 240.0}, true), "COLLAPSES IN 240 M", HudLayout.AMBER, 89.2 / 120.0],
+			[open.merged({"open_s": 9.0}, true), "OPEN 9 S", HudLayout.AMBER, 9.0 / 120.0],
+			[open.merged({"going": true, "near_edge": true}, true), "GOING THROUGH", line, 89.2 / 120.0]]:
+		var rows: Array[Dictionary] = CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, MineLayers.NONE_LAID, [], case[0])
+		assert_eq([rows.size(), rows[2]["label"], rows[2]["state"], rows[2]["state_color"]], [3, "JUMP POINT", case[1], case[2]])
+		assert_almost_eq(float(rows[2]["share"]), float(case[3]), 0.001)
+
+
 func test_the_rows_stand_in_the_rosters_place_and_a_wing_follows_under_them() -> void:
 	var input := HudInput.new()
 	input.viewport_size = Vector2(1920.0, 1080.0)

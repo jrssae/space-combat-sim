@@ -27,7 +27,7 @@ use crate::sim_core::{KIND_BOLT, ScsSimCore};
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
 /// burst spacing (s), cycle (s), speed (m/s), range (m), lifetime (s), hit radius (m), spread (deg), traverse (deg/s),
 /// elevation (deg/s), nav gain, turn (rad/s), warhead, look, toughness (the pulses one of its shots takes, Q81).
-const SPEC_LEN: usize = 19;
+const SPEC_LEN: usize = 22;
 
 /// Every capital's gun turrets and launchers as rows with no node, stepped once a tick over the core's rows. Never calls
 /// the engine or `Factions`: the caller passes the hostility table (by the core's faction indices).
@@ -198,6 +198,7 @@ impl ScsCapitalGuns {
             color: [color.r, color.g, color.b, color.a],
             look: (s[17] as i64).clamp(0, 255) as u8,
             toughness: (s[18] as i64).clamp(1, 255) as u8,
+            speed_up: (s[20] > 0.0).then(|| ck::SpeedUp { from_mps: s[19].max(1.0), over_s: s[20], turn_rad_s: s[21].max(0.0) }),
         };
         self.next_id += 1;
         let mut mount = Mount::new(
@@ -887,7 +888,7 @@ impl ScsCapitalGuns {
             c.bolts.set_newest_owned_hits(spec.toughness);
             if spec.launcher {
                 let owner_row = self.owner_rows[self.owner_of[s.mount as usize] as usize];
-                let leaving = usize::try_from(owner_row).ok().and_then(|r| ck::leaving(m, &c.rows, r, rest));
+                let (leaving, speeding) = usize::try_from(owner_row).map_or((None, None), |r| ck::leaving(m, &c.rows, r, rest));
                 self.missiles.push(Missile {
                     bolt: id,
                     target: s.target,
@@ -896,6 +897,7 @@ impl ScsCapitalGuns {
                     turn_rad_s: spec.turn_rad_s,
                     warhead: spec.warhead,
                     leaving,
+                    speeding,
                 });
                 self.missiles_total += 1;
             } else {
@@ -907,6 +909,7 @@ impl ScsCapitalGuns {
             missile.push(u8::from(spec.launcher));
             targets.push(s.target);
         }
+        ck::publish_thrust(&self.missiles, &mut c.bolts, rest);
         drop(c);
         out.push(&PackedInt32Array::from(mounts.as_slice()).to_variant());
         out.push(&PackedVector3Array::from(starts.as_slice()).to_variant());

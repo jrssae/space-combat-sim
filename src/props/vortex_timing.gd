@@ -26,7 +26,7 @@ static var DEFAULT_HOLD_S: float = VortexLook.number("timing", "hold_s", 4.0)
 ## A ship's own point stays open this long once fully open, or until the whole ship is through and `POINT_AFTER_S` more,
 ## whichever is longer.
 static var POINT_HOLD_S: float = VortexLook.number("point", "hold_s", 20.0)
-static var POINT_AFTER_S: float = VortexLook.number("point", "after_s", 5.0)
+static var POINT_AFTER_S: float = VortexLook.number("point", "after_s", 8.0)
 ## An opening holds its lead-in at most this long while AI pilots are still leaving its funnel (M8-T17: `JumpVortex`).
 static var CLEAR_WAIT_S: float = VortexLook.number("timing", "clear_wait_s", 6.0)
 ## A ship's own jump point: a small star that holds this long before it flares (the lead-in of a point).

@@ -19,7 +19,7 @@ extends RefCounted
 ##   fires its barrels in turn at what comes at its ship or a friend, and never at a ship (role `pd`).
 
 ## Numbers `ScsCapitalGuns.add_mount` takes for a weapon.
-const SPEC_LEN: int = 19
+const SPEC_LEN: int = 22
 ## A mount whose traverse is under this is fixed to its axis, deg.
 const FIXED_TRAVERSE_DEG: float = 90.0
 ## A fixed gun's azimuth round its axis turns this fast (it barely moves the barrel near the axis), deg/s.
@@ -135,13 +135,14 @@ static func launcher_half_deg(entry: Dictionary, weapon: String, spec: WeaponSpe
 
 ## `spec`'s numbers for the native rows, damage times `scale` and the azimuth turning at `traverse_deg_s`: launcher, role,
 ## damage, barrels, burst shots and spacing, cycle, speed, range, lifetime, hit radius, spread, traverse, elevation rate,
-## guidance gain and turn, warhead, the bolts' look, and the interceptor pulses one of its shots takes (`toughness`, Q81).
+## guidance gain and turn, warhead, the bolts' look, the interceptor pulses one of its shots takes (`toughness`, Q81), and for a
+## round that speeds up its launch speed, how long until full speed (0: none) and its turn at launch.
 static func packed(spec: WeaponSpec, scale: float, traverse_deg_s: float) -> PackedFloat64Array:
 	return PackedFloat64Array([1.0 if spec.warhead != WeaponSpec.WARHEAD_NONE else 0.0, maxi(ROLES.find(spec.role), 0),
 			spec.damage * scale, maxi(spec.barrels, 1), maxi(spec.burst_shots, 1), spec.burst_spacing_s, spec.shot_interval_s,
 			spec.muzzle_speed_mps, spec.turret_range_m, spec.lifetime_s, spec.hit_radius_m, spec.turret_spread_deg,
 			traverse_deg_s, spec.turret_elevation_deg_s, spec.missile_nav_gain, spec.missile_turn_rad_s, spec.warhead,
-			BoltMesh.look_for(spec), maxi(spec.toughness, 1)])
+			BoltMesh.look_for(spec), maxi(spec.toughness, 1), spec.launch_speed_mps, spec.speed_up_s, spec.launch_turn_rad_s])
 
 
 # What a pair that turns through an arc changes in its mount, and the model that turns; empty for the rest.

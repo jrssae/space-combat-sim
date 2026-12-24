@@ -2,17 +2,20 @@ class_name OwnShipOrders
 extends Node
 ## The orders the player gives the capital they fly (Q207): the comms menu opens on "Your ship" with what the hull has
 ## (`CapitalPage`), and the selected station or ally as one more entry. Main's child; the turrets' orders are `TurretOrders`'.
-## The wings' orders go to the hangar's (`CarrierWings`), from the menu or the wing keys. An order ends with another, a change of
+## The wings' orders go to the hangar's (`CarrierWings`), from the menu or the wing keys, the jump point's to `OwnJumpPoint`. An order ends with another, a change of
 ## ship or a respawn, but the mines laid stay as they are. The HUD's top left shows what
 ## the ship is doing (`CapitalStatus`), and a line confirms each order.
 ##
 ## Console: command `shipcmd`, provider `own_ship`.
 
 const PROVIDER: StringName = &"own_ship"
-const SYSTEMS: Array[StringName] = [&"turrets", &"wings", &"mines", &"status"]
+const SYSTEMS: Array[StringName] = [&"turrets", &"wings", &"mines", &"jump", &"status"]
 const TURRET_WORDS: Dictionary[String, TurretOrders.Order] = {"target": TurretOrders.Order.MY_TARGET,
 		"cease": TurretOrders.Order.CEASE_FIRE, "will": TurretOrders.Order.AT_WILL}
 const MINE_WORDS: Dictionary[String, bool] = {"safe": true, "live": false}
+const JUMP_WORDS: Dictionary[String, int] = {"open": CapitalPage.JUMP_OPEN, "go": CapitalPage.JUMP_GO, "close": CapitalPage.JUMP_CLOSE}
+const JUMP_LINES: Dictionary[int, String] = {CapitalPage.JUMP_OPEN: "opening", CapitalPage.JUMP_GO: "going through",
+		CapitalPage.JUMP_CLOSE: "closing"}
 const LAUNCH_WORD: String = "launch"
 const NOTHING: String = "nothing to order on this ship"
 const NOTICE_S: float = 3.0
@@ -21,6 +24,8 @@ const STATUS_EVERY_S: float = 0.2
 
 var services: GameServices = null
 var turrets: TurretOrders = TurretOrders.new()
+## The ship's own jump point.
+var jump: OwnJumpPoint = OwnJumpPoint.new()
 
 ## Times the rows were read from the weapons (tests).
 var status_reads: int = 0
@@ -34,6 +39,9 @@ var _status_at_s: float = -INF
 
 func _ready() -> void:
 	name = "OwnShipOrders"
+	jump.services = services
+	jump.said.connect(_say)
+	add_child(jump)
 	_register_console()
 
 
@@ -66,7 +74,7 @@ func target() -> Dictionary:
 func page(selected: Dictionary) -> Dictionary:
 	var ship: CapitalShip = flown()
 	var entries: Array[Dictionary] = CapitalPage.systems(ship, turrets.order_of(ship), _target_name(), MineLayers.standing(ship),
-			WingPage.states(ship), _wing_target())
+			WingPage.states(ship), _wing_target(), jump.state())
 	if entries.is_empty():
 		return selected
 	if not selected.is_empty():
@@ -82,7 +90,7 @@ func hud_rows() -> Array[Dictionary]:
 	var now_s: float = SimClock.now()
 	if ship.get_instance_id() != _status_of or absf(now_s - _status_at_s) >= STATUS_EVERY_S:
 		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not target().is_empty(), MineLayers.standing(ship),
-				WingPage.states(ship))
+				WingPage.states(ship), jump.state())
 		_status_of = ship.get_instance_id()
 		_status_at_s = now_s
 		status_reads += 1
@@ -109,6 +117,8 @@ func run_payload(payload: String) -> void:
 			order_wings(order["ship"], int(order["order"]), int(order["wing"]))
 		CapitalPage.MINES:
 			_order_mines(order["ship"], int(order["order"]) == CapitalPage.MINES_SAFE)
+		CapitalPage.JUMP:
+			order_jump(int(order["order"]))
 
 
 ## The wing keys in a capital, for all its wings that are out: attack, form up, at will, defend the ship and recall. False in any other
@@ -147,6 +157,7 @@ func order_wings(ship: CapitalShip, order: int, index: int) -> bool:
 		if bool(answer["ok"]) or took == 0:
 			said = str(answer["line"]).get_slice(": ", 1)
 		took += 1 if bool(answer["ok"]) else 0
+		jump.wings_ordered(w["index"])
 	_say("%s: %s" % [chosen[0]["callsign"] if not chosen.is_empty() and (index != WingPage.ALL or states.size() == 1) else all, said])
 	return took > 0
 
@@ -156,9 +167,25 @@ func _launch_wing(ship: CapitalShip, index: int) -> Dictionary:
 	return {"ok": n > 0, "line": "launching" if n > 0 else "cannot launch"}
 
 
-## A respawn: the ship is as new, its orders gone; the mines it laid stay as they are.
+## Opens the jump point, goes through it or closes it (`CapitalPage`'s JUMP orders). Returns whether it was done; the HUD says so, or why not.
+func order_jump(order: int) -> bool:
+	var why: String = "no such order"
+	match order:
+		CapitalPage.JUMP_OPEN:
+			why = jump.open()
+		CapitalPage.JUMP_GO:
+			why = jump.go()
+		CapitalPage.JUMP_CLOSE:
+			why = jump.close()
+	_status_at_s = -INF
+	_say("jump point: %s" % (JUMP_LINES[order] if why.is_empty() else why))
+	return why.is_empty()
+
+
+## A respawn: the ship is as new, its orders and its jump point gone; the mines it laid stay as they are.
 func forget() -> void:
 	_status_at_s = -INF
+	jump.cancel()
 	if flown() != null:
 		turrets.forget(flown())
 		MineLayers.forget_safe(flown())
@@ -219,16 +246,19 @@ func _register_console() -> void:
 				"doc": "The hostile selected, and the part picked on it, that on my target goes for; with none they fire at will"},
 		&"status": {"get": func() -> String: return "; ".join(_status_lines()) if not hud_rows().is_empty() else "none",
 				"doc": "The HUD's rows: what share of the turrets and interceptors works, the turrets' order "
-				+ "and how many hold a target, each wing's fighters left and its order, the mines laid"},
+				+ "and how many hold a target, each wing's fighters left and its order, the mines laid, the jump point"},
+		&"jump": {"get": _jump_line, "doc": "Its own jump point: open, how long it waits and who follows; the jump under way; or the drive's charge"},
+		&"jumps": {"get": func() -> int: return jump.jumps, "doc": "Jumps through its own point so far"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"shipcmd",
 			"Orders for the capital you fly, as the comms menu's Your ship gives them: turrets target (the hostile you select), "
 			+ "turrets cease (they track but hold their fire; interceptors stay on), turrets will (each picks its own); "
 			+ "wings attack (the hostile you select), form (up beside the ship), will, defend (the ship), recall or launch, for all that are "
 			+ "out or the one named (its callsign or number); "
-			+ "mines safe (all it laid and lays: no trigger, no homing, no fuse), mines live; status (the HUD's rows)",
+			+ "mines safe (all it laid and lays: no trigger, no homing, no fuse), mines live; "
+			+ "jump open (its own point, 2 km ahead of the bow), jump go (through it), jump close; status (the HUD's rows)",
 			[ConsoleArg.enum_required(&"system", SYSTEMS), ConsoleArg.string_optional(&"order", "").with_suggestions(
-					func() -> PackedStringArray: return PackedStringArray(TURRET_WORDS.keys() + MINE_WORDS.keys()
+					func() -> PackedStringArray: return PackedStringArray(TURRET_WORDS.keys() + MINE_WORDS.keys() + JUMP_WORDS.keys()
 							+ CarrierWing.WORDS + [LAUNCH_WORD])),
 					ConsoleArg.string_optional(&"wing", "all")]),
 			_cmd, self)
@@ -254,6 +284,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 	var word: String = String(args[&"order"]).strip_edges().to_lower()
 	if StringName(args[&"system"]) == &"mines":
 		return _cmd_mines(word)
+	if StringName(args[&"system"]) == &"jump":
+		return _cmd_jump(word)
 	if StringName(args[&"system"]) == &"wings":
 		return _cmd_wings(word, String(args[&"wing"]).strip_edges().to_lower())
 	if not TURRET_WORDS.has(word):
@@ -275,6 +307,24 @@ func _cmd_mines(word: String) -> ConsoleResult:
 		return ConsoleResult.failure("this ship lays no mines")
 	_order_mines(flown(), MINE_WORDS[word])
 	return ConsoleResult.line("mines: %s" % _mines_line())
+
+
+func _jump_line() -> String:
+	var now: Dictionary = jump.state()
+	if now.is_empty():
+		return "none"
+	if jump.stage == OwnJumpPoint.Stage.SHUT:
+		return "shut, drive %s" % ("ready" if float(now["drive_s"]) <= 0.0 else "%.0f s" % float(now["drive_s"]))
+	return "%s, %.0f s left, %s" % [OwnJumpPoint.STAGE_NAMES[jump.stage], now["open_s"], CapitalPage.crew_text(now)]
+
+
+func _cmd_jump(word: String) -> ConsoleResult:
+	if not JUMP_WORDS.has(word):
+		return ConsoleResult.failure("shipcmd jump <%s>" % "|".join(PackedStringArray(JUMP_WORDS.keys())))
+	if flown() == null:
+		return ConsoleResult.failure("you are not flying a capital")
+	var done: bool = order_jump(JUMP_WORDS[word])
+	return ConsoleResult.line(notice_text().to_lower()) if done else ConsoleResult.failure(notice_text().to_lower())
 
 
 func _wings_line() -> String:

@@ -22,6 +22,8 @@ const BURN_MPS: float = 4.0
 const INSIDE_ARMS_M: float = 250.0
 ## The run-in spares the vortex this long to open beyond its own lead, s.
 const OPEN_SPARE_S: float = 1.0
+## From asking a gate at rest to its vortex open, that spare included, s.
+static var GATE_OPENS_S: float = GateActivation.DURATION_S + VortexTiming.FLASH_S + VortexTiming.GROW_S + OPEN_SPARE_S
 
 
 ## Where the line-up brings the hull's middle: onto the axis square to where it is, in front of the gate; for one beside or
@@ -64,16 +66,15 @@ static func run_in(local: Vector3, velocity: Vector3, basis: Basis, up: Vector3,
 
 
 ## Whether the run-in may start: on the axis or sliding to rest there, the jump axis on the gate's and still, and far enough out
-## for the vortex to open before the hull is there. `turning`: rad/s.
+## for the vortex to open before the hull is there, `opens_s` from now. `turning`: rad/s.
 static func settled(local: Vector3, velocity: Vector3, basis: Basis, turning: float, capability: ShipCapability,
-		reach_m: float, reverse: bool) -> bool:
+		reach_m: float, reverse: bool, opens_s: float = GATE_OPENS_S) -> bool:
 	var slide := Vector2(velocity.x, velocity.y)
 	if Vector2(local.x, local.y).length() > SETTLED_M or slide.length() > SETTLED_MPS or turning > SETTLED_RAD_S:
 		return false
 	if (-basis.z).angle_to(GateFacing.nose_for(Vector3.BACK, reverse)) > deg_to_rad(GateFacing.ALIGNED_DEG):
 		return false
 	var accel: float = capability.a_retro if reverse else capability.a_main
-	var opens_s: float = GateActivation.DURATION_S + VortexTiming.FLASH_S + VortexTiming.GROW_S + OPEN_SPARE_S
 	return local.z <= -(reach_m + 0.5 * BOW_SHORT_M) and GateFacing.eta_s(-local.z, velocity.z, GateAutopilot.RUN_IN_MPS, accel) >= opens_s
 
 

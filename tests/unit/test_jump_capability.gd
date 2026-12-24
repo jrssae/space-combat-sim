@@ -65,7 +65,7 @@ func test_a_point_holds_until_its_opener_is_lost() -> void:
 
 func test_an_opener_gone_through_its_own_point_holds_it_a_moment_more() -> void:
 	var hold: float = JumpCapability.OWN_DEPARTURE_HOLD_S
-	assert_between(hold, 2.0, 5.0, "a few seconds")
+	assert_between(hold, 5.0, 10.0, "long enough for fighters trailing it")
 	assert_eq(JumpCapability.verdict(false, false, false, 0.0, 600.0, 0.0), JumpCapability.HOLDS, "just through: gone, yet held")
 	assert_eq(JumpCapability.verdict(false, false, false, 0.0, 600.0, hold - 0.01), JumpCapability.HOLDS)
 	assert_eq(JumpCapability.verdict(false, false, false, 0.0, 600.0, hold), JumpCapability.OPENER_THROUGH)

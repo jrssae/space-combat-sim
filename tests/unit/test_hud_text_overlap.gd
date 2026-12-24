@@ -148,7 +148,7 @@ func test_the_cockpits_window_keeps_its_lines_apart() -> void:
 
 
 # A capital's rows at their fullest: its turrets and interceptors at their longest, four wings in the longest states a wing has, the
-# mines, then what later joins them (the jump point), and the longest line that confirms an order.
+# mines, the jump point, and the longest line that confirms an order.
 func _in_a_capital(view: Vector2) -> HudInput:
 	var input: HudInput = _hud_input(view, false)
 	input.roster = []
@@ -159,9 +159,9 @@ func _in_a_capital(view: Vector2) -> HudInput:
 		wings.append({"callsign": wing[0], "order": wing[1], "target": wing[2], "waiting": wing[3], "left": 12, "out": wing[4], "launching": 0,
 				"lost": 0, "full": 12, "formed": 11})
 	input.ship_rows.append_array(CapitalStatus.wing_rows(wings))
-	for later: Array in [["MINES 12", "12 LIVE, 12 ARMING"], ["JUMP POINT", "OPEN 90 s   48 OF 48 FORMED"]]:
-		input.ship_rows.append({"label": later[0], "share": 1.0, "bar": Factions.FRIENDLY_COLOR, "state": later[1],
-				"state_color": HudLayout.LINE_COLOR, "down": false})
+	input.ship_rows.append({"label": "MINES 12", "share": 1.0, "bar": Factions.FRIENDLY_COLOR, "state": "12 LIVE, 12 ARMING",
+			"state_color": HudLayout.LINE_COLOR, "down": false})
+	input.ship_rows.append(CapitalStatus.jump_row({"open_s": 120.0, "going": false, "crew": Vector2i(48, 48), "docking": false, "near_edge": false}))
 	input.ack_line = "ALL LAUNCHED WINGS: ATTACKING SOVEREIGN OF THE SEAS"
 	return input
 

@@ -36,7 +36,7 @@
 	"point": {
 		"lead_s": 0.0,
 		"hold_s": 20.0,
-		"after_s": 5.0,
+		"after_s": 8.0,
 		"spark_rise_s": 0.2,
 		"spark_level": 0.3,
 		"flash_peak": 0.7,
