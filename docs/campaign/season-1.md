@@ -61,8 +61,8 @@ attack, the turrets open up. TODO: whether wingmen wait out of sensor range, or 
 ## 7. The mining colony (M24)
 
 Defend a mining colony and its mining ship against raider strike carriers. Needs: the colony, a small station built here, and the EA
-mining transport (M10-T56, the mining variant of the liner's generator), which M10 may no longer let slip. TODO: which system the
-colony is in, and what it looks like.
+mining transport (M10-T56, the mining variant of the liner's generator), which M10 may no longer let slip. The colony is an asteroid base with one or
+two towers and a shuttle bay (M10's Q286). TODO: which system it is in.
 
 ## 8. Left Behind (M25)
 

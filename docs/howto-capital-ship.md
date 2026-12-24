@@ -96,8 +96,7 @@ Serpent (Q112), and the Omega's fighter count came up mid-build.
 
 ## 3. Look sheet before the build
 
-One sheet goes to the maintainer before the build and is approved once. Why: with no look spec, the Omega's skin took 5
-passes, each finding the next item.
+One sheet goes to the maintainer before the build and is approved once. Why: without one, the Omega's skin took 5 passes.
 
 - **What it holds:** the lit grey value (hex), metallic and roughness, the pattern's scale (plate sizes, value steps between
   them), the edge band (width, shade), every marking (where, painted on the hull or on a raised plate, its colour), and the
@@ -105,9 +104,10 @@ passes, each finding the next item.
 - **Mock-ups at three ranges:** close-ups at about 50 m, 300 m and 1.5 km beside a show still. Why: the Omega's blur showed
   at 50 m and its tile repeat at 300 m, neither visible on a wide shot.
 - **Show over spec:** where the show and the reference differ (the Omega's diagonal strips, the raised boards behind its
-  letter and emblem, Q109), list each and ask. Why: the maintainer removed them one at a time after the build.
-- **Tone is judged by eye with the maintainer, at a matched angle.** Why: a brightness ratio against the name board misled
-  (the boards differ), and the builder's 0.52 came from a different angle than the still's.
+  letter and emblem, Q109), list each and ask.
+- **Tone is judged by eye with the maintainer, at a matched angle and with the sun fitted to the still,** never behind the
+  camera. Compare the spread of brightness, not one patch: a wrong dark end is the light, a missing bright end the
+  highlight, both shifted the paint. Every hull has some highlight.
 - **The untextured reference beats heavy relief.** Keep the normal-map bump subtle. Why: the maintainer called the
   Omega's bump "far too intense".
 - **Approved paint stays approved.** Do not change a confirmed colour on your own; raise it after a GPU check.

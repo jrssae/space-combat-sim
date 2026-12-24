@@ -42,7 +42,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Drazi_Sky_serpant_fighter_19m.stl` | drazi_sky_serpent | fighter | thing:4238788 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Drazi_Stormfalcon_cruiser_820m.stl` | drazi_stormfalcon | capital | thing:4287601 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Drazi_Sunhawk_crusier_350m.stl` | drazi_sunhawk | capital | thing:4287565 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
-| `EA Asimov liner 600m.stl` | ea_asimov | civilian | thing:4295670 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
+| `EA Asimov liner 600m.stl` | ea_asimov | civilian | thing:4295670 | Badhaircut55 | CC BY-NC-SA 4.0 (the maintainer, 2026-12-24) | yes |  |
 | `EA_Asteroid_Base.stl` | (EA asteroid base, planned M31) | station | thing:6528463 | JH1984 | CC BY-SA (the maintainer, 2026-12-23) | yes | SA; on the mining transport's page |
 | `EA_Atmospheric_Shuttle.stl` | ea_atmo_shuttle | civilian | thing:4387168 "EA - Kestrel Shuttle" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA Babylon 5 Station.stl` | (old procedural station, removed) | station | none found |  | unknown | unknown | The game's Babylon 5 is the CC0 model by Chris Kuhn, a different file |
@@ -84,7 +84,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Narn_Transport.stl` | narn_transport | civilian | thing:4238805 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Rader_strike_carrier.stl` | raider_strike_carrier | capital | thing:4262544 | Badhaircut55 (T148) | CC BY-NC-SA 4.0 [R] | yes | Already in git under LFS |
 | `Raider_Fighter_16m.stl` | raider_fighter | fighter | thing:4134929 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
-| `Shadow_advanced_fighter_15.3m.stl` | shadow_fighter | fighter | thing:4265283 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
+| `Shadow_Fighter.stl` (Q280; replaces `Shadow_advanced_fighter_15.3m.stl`, thing:4265283) | shadow_fighter | fighter | thing:4220664 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Shadow_Battlecrab_3_sizes.stl` | shadow_battlecrab | capital | thing:40536 "Shadow Battlecrab - Babylon 5" (possible, unconfirmed) | VGer | unknown (that page: CC BY-SA 4.0 [W 2025-08-15]) | unknown | Yes if the match is confirmed |
 | `Shadow_Scout_fighter_356m.stl` | shadow_scout | fighter | thing:4232581 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Vorlon_Destroyer-Closed_petal_position.stl` | vorlon_destroyer | capital | thing:4394171 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |

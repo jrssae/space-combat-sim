@@ -13,6 +13,8 @@ var entries: Array[Dictionary] = []
 ## Print each cut as it is made (console `set camera.cut_log true`).
 var printing: bool = false
 
+var _frames_saved: int = 0
+
 
 func record(from_id: String, before: Transform3D, to_id: String, after: Transform3D, subject: Vector3) -> Dictionary:
 	var entry: Dictionary = {"from": from_id, "to": to_id, "before": before, "after": after, "subject": subject,
@@ -24,6 +26,21 @@ func record(from_id: String, before: Transform3D, to_id: String, after: Transfor
 	if printing:
 		print("CUT %s%s" % [entry["text"], "" if entry["new"] else "  SAME ANGLE"])
 	return entry
+
+
+## Saves the frame before the last cut (the last one drawn) and the first one after it in `folder`, numbered in order, for review
+## sheets.
+func save_frames(viewport: Viewport, folder: String) -> void:
+	var cut: Dictionary = entries.back()
+	_frames_saved += 1
+	var stem: String = "%s/cut%03d_%s__%s" % [folder, _frames_saved, String(cut["from"]).validate_filename(),
+			String(cut["to"]).validate_filename()]
+	DirAccess.make_dir_recursive_absolute(folder)
+	viewport.get_texture().get_image().save_png(stem + "_a.png")
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(viewport):
+		viewport.get_texture().get_image().save_png(stem + "_b.png")
+		print("CUT FRAMES %s %s" % [stem, cut["text"]])
 
 
 ## The cuts from one shot straight to another (the pilot's camera on neither side).

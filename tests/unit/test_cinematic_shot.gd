@@ -293,6 +293,15 @@ func test_an_up_key_keeps_the_picture_upright_against_its_actor() -> void:
 
 # M8-T30: a shot of several takes cuts between camera angles: each take curves only between its own keys, the camera jumps at
 # the cut, the lengths add up, and a looping shot starts its takes again.
+func test_every_cut_inside_a_shot_changes_the_angle_index() -> void:
+	var key: Dictionary = {"position": {"origin": [0, 0, 0]}, "look_at": {"origin": [0, 0, -10]}}
+	var take: Dictionary = {"keys": [key.merged({"t": 0.0}), key.merged({"t": 2.0})]}
+	var once: CinematicShot = CinematicShot.from_dict(&"once", {"takes": [take, take]})["shot"]
+	assert_eq([once.angle_index(0.0), once.angle_index(1.9), once.angle_index(2.0), once.angle_index(9.0)], [0, 0, 1, 1])
+	var held: CinematicShot = CinematicShot.from_dict(&"held", {"takes": [take], "loop": true})["shot"]
+	assert_eq([held.angle_index(1.9), held.angle_index(2.1), held.angle_index(4.1)], [0, 1, 2], "each round of a loop cuts back to its start")
+
+
 func test_takes_cut_between_angles_and_a_loop_starts_again() -> void:
 	var raw: Dictionary = {"takes": [
 		{"keys": [{"t": 0, "position": {"origin": [0, 0, 0]}, "look_at": {"origin": [0, 0, -10]}},
