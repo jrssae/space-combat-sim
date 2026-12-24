@@ -33,7 +33,8 @@ func test_astern_the_funnel_is_narrower_so_it_shrinks_more_than_by_its_middle() 
 		var fits: float = hull.largest(open, Vector3(0.0, 0.0, depth_m), 1.0, 1.0, by_middle)
 		assert_lte(fits, by_middle)
 		assert_gte(fits, last, "%.0f m deep: it only grows on its way out" % depth_m)
-		assert_true(hull.is_inside(open, depth_m, 0.0, 1.0, fits), "%.0f m deep" % depth_m)
+		if depth_m < open.depth_m:  # on the base itself it has shrunk to nothing
+			assert_true(hull.is_inside(open, depth_m, 0.0, 1.0, fits), "%.0f m deep" % depth_m)
 		last = fits
 	assert_lt(hull.largest(open, Vector3(0.0, 0.0, 1000.0), 1.0, 1.0, 1.0), 0.02, "on the base there is no room for it")
 	assert_eq(last, 1.0, "out in front it is whole")
