@@ -325,3 +325,51 @@ func test_a_short_typical_run_writes_its_summary() -> void:
 	assert_eq(int(entities.get("sides", 0)), 2)
 	assert_gt(int(entities.get("launches", 0)), 0, "the carriers launched")
 	assert_eq(int(s.get("ships_max", 0)), 51, "the fighters and the player; capitals are counted apart")
+
+
+func test_a_mixed_fleet_is_real_ships_of_every_kind_and_leaves_nothing_behind() -> void:
+	assert_false(BenchRunner.parse_options(PackedStringArray(["hull=boxes"]))["ok"])
+	assert_eq(BenchRunner.parse_options(PackedStringArray(["hull=mix"]))["arrive"], BenchRunner.ARRIVE_PLACED)
+	assert_false(_exec("bench furball 10 1 hull=mix").ok, "only a battle has capitals to mix")
+	assert_true(_exec("bench battle 40 2 warmup=0 seed=1 capitals=0.25 rocks=0 hull=mix label=mix_test").ok)
+	await _ticks(2)
+	var capitals: Array[CapitalShip] = []
+	for node: Node in main.world.get_children():
+		if node is CapitalShip:
+			capitals.append(node as CapitalShip)
+	assert_eq(capitals.size(), 10)
+	assert_eq(main.ships.alive().size(), 30, "and nothing from a hangar")
+	assert_eq(main.bench.standins.capitals().size(), 0, "no boxes")
+	var drums: int = 0
+	var gun_pairs: int = 0
+	for cap: CapitalShip in capitals:
+		assert_eq(_hull_lost_to_hits(cap), 0.0, "%s holds the count, hit on its hull and on each piece that turns" % cap.type_id)
+		gun_pairs += cap.gun_pairs.size()
+		drums += cap.rotors.size() - cap.gun_pairs.size()
+	assert_gt(drums, 0, "a drum was hit")
+	assert_gt(gun_pairs, 0, "and a gun pair")
+	await wait_for_signal(main.bench.finished, 120.0, "the bench finishes")
+	var s: Dictionary = _summary_of("mix_test")
+	assert_eq(String(s.get("aborted", "?")), "")
+	var fleet: Dictionary = s.get("fleet", {})
+	assert_eq(int(fleet.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)), 40)
+	for type: StringName in BenchFleet.capitals():
+		assert_eq(int(fleet.get(String(type), 0)), 1, "one %s" % type)
+	assert_false(BenchLayout.fleet_mix)
+	assert_true(CapitalHangar.stocked_on_spawn, "hangars are stocked again")
+	assert_eq(BenchFleet.keep_out.size(), 0)
+	for cap: CapitalShip in capitals:
+		assert_gt(_hull_lost_to_hits(cap), 0.0, "%s is mortal again" % cap.type_id)
+		assert_true(Factions.is_known(cap.faction), "%s flies for a game faction" % cap.type_id)
+
+
+# The hull points `cap` loses to one bolt on its hull and one on every drum, band and gun pair of it.
+func _hull_lost_to_hits(cap: CapitalShip) -> float:
+	var before: float = cap.damageable.hull.hp
+	var bodies: Array[Damageable] = [cap.damageable]
+	for rotor: CapitalRotor in cap.rotors:
+		bodies.append(rotor.hull)
+	for body: Damageable in bodies:
+		var at: Vector3 = (body.get_parent() as Node3D).global_position
+		body.apply_hit(HitInfo.new(cap.get_instance_id(), 0, &"", 50.0, at, Vector3.ZERO, 0.0, HitInfo.CAUSE_BOLT))
+	return before - cap.damageable.hull.hp

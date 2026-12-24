@@ -76,6 +76,7 @@ var _kill_round: int = 0
 var _last_kill_usec: int = 0
 var _ticks_in_frame: int = 0
 var _window_ticks: int = 0
+var _rams_before: int = 0
 var _window_start_usec: int = 0
 var _places: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
@@ -264,6 +265,7 @@ func _on_frame() -> void:
 	if elapsed_s >= warmup:
 		if not measuring:
 			measuring = true
+			_rams_before = int(_read("ram.events"))
 			_window_start_usec = now
 			_last_second_usec = now
 		_sample(now)
@@ -400,6 +402,7 @@ func _finish() -> void:
 			explosions])
 	print("[measure] %s: last tick's ai.think_us mean %.0f p99 %.0f, combat.resolve_us mean %.0f p99 %.0f, ram.resolve_us mean %.0f p99 %.0f" % [
 			label, _mean(ai_us), _percentile(ai_us, 0.99), _mean(hit_us), _percentile(hit_us, 0.99), _mean(ram_us), _percentile(ram_us, 0.99)])
+	print("[measure] %s: rams %d before the window, %d in it" % [label, _rams_before, int(_read("ram.events")) - _rams_before])
 	print("[measure] %s: renderer %s, gpu %s, %dx%d, vsync %d, ambient %.2f, particle_density %.2f, lens_flare %s, motion_blur %s, running_lights %s" % [
 			label, _read("render.renderer"), _read("render.gpu"), get_window().size.x, get_window().size.y, DisplayServer.window_get_vsync_mode(),
 			float(Settings.get_value(&"ambient_level")), Settings.get_value(&"particle_density"), Settings.get_value(&"lens_flare"), Settings.get_value(&"motion_blur"),

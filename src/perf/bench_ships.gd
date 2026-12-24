@@ -5,7 +5,8 @@ extends RefCounted
 ## wave at the start, the rest in later waves during the warm-up, which the runner stretches until the last wave is in, so the
 ## measured window holds the whole battle. A capital opens its own point and its riders come out of it; the fighter groups with
 ## no capital come through the battle's jumpgate. The report's `arrivals` (`summary`) gives the points and the waves.
-## `arrive=placed` puts every ship in place at the start instead (the comparison); a `hull=` run's real capitals are placed.
+## `arrive=placed` puts every ship in place at the start instead (the comparison); a `hull=` run's real capitals are placed. A
+## `hull=mix` run takes every ship's type from its plan entry (`BenchFleet`), and `fleet_problem` says when a ship in play is not real.
 
 ## The battle's jumpgate, for the fighter groups with no capital to bring them: this far below the first fight, facing
 ## up into the battle. Past the low-attention tier's reach from the player (10 km and its 10 % hysteresis, with 3 km to spare)
@@ -30,7 +31,7 @@ var arrivals: BattleArrivals = null
 var gate: Jumpgate = null
 ## The most points a wave opens: the pool's hundred; a test asks for fewer to see several waves in a small battle.
 var wave_points: int = JumpPointPool.MAX_POINTS
-## Fighters placed so far this run, by pool type.
+## Ships placed so far this run, by type: the pooled craft and a `hull=` run's real capitals.
 var placed_counts: Dictionary = {}
 
 var _is_running: Callable
@@ -66,6 +67,42 @@ func free_capitals() -> void:
 	_real_capitals.clear()
 
 
+## Gives the real capitals the run placed back to the game when it ends: mortal, and flying for a faction it knows.
+func release_capitals() -> void:
+	for cap: CapitalShip in _real_capitals:
+		if not is_instance_valid(cap):
+			continue
+		set_invulnerable(cap, false)
+		if not Factions.is_known(cap.faction):
+			cap.set_faction(StringName(ShipCatalog.entry_text(cap.type_id, "faction")))
+
+
+## Has `ship` take no damage, or take it again: its hull and everything that turns on it (drums, bands, gun pairs), each of which
+## answers for its own hits.
+static func set_invulnerable(ship: CapitalShip, on: bool) -> void:
+	ship.damageable.invulnerable = on
+	for rotor: CapitalRotor in ship.rotors:
+		rotor.hull.invulnerable = on
+
+
+## Why the ships in play are not the mixed fleet their plan asks for: a stand-in box, a ship that is not there or one with no model
+## of its own; "" when they are.
+func fleet_problem() -> String:
+	if _standins != null and _standins.capitals_in_play() > 0:
+		return "%d stand-in boxes in play" % _standins.capitals_in_play()
+	var wanted: Dictionary[StringName, int] = BenchFleet.counts(_plan)
+	for type: StringName in wanted:
+		if int(placed_counts.get(type, 0)) != wanted[type]:
+			return "%d of %d %s in play" % [int(placed_counts.get(type, 0)), wanted[type], type]
+	for cap: CapitalShip in _real_capitals:
+		if is_instance_valid(cap) and cap.drawn_mesh() == null:
+			return "%s has no model" % cap.type_id
+	for c: Combatant in _services.ships.alive():
+		if c.ship.tier_mesh() == null:
+			return "%s has no model" % _services.ships.type_of(c)
+	return ""
+
+
 ## Starts a run's ships: its plan and frame anchor, its jump points or placed fighters. Every input is this run's.
 func begin(services: GameServices, standins: StandinDirector, plan: Array[Dictionary], anchor: UniversePos, layout: StringName,
 		n: int, options: Dictionary) -> void:
@@ -87,7 +124,7 @@ func begin(services: GameServices, standins: StandinDirector, plan: Array[Dictio
 	if BenchLayout.has_mix(_layout) and StringName(_options.get("arrive", BenchRunner.ARRIVE_JUMP)) == BenchRunner.ARRIVE_JUMP:
 		_ensure_jumps()
 		arrivals = BattleArrivals.plan(plan, mini(wave_points, jumps.size()))
-	placed_counts = {ShipPool.ALLY_TYPE: 0, ShipPool.DEFAULT_TYPE: 0}
+	placed_counts = {}
 	_riders.clear()
 	_rider_queue.clear()
 	_gate_slot = 0
@@ -118,20 +155,25 @@ func clear_launches() -> void:
 	_launch_turn.clear()
 
 
-# Every plan entry's name: fighters numbered per pool type, capitals per class, in plan order.
+# Every plan entry's name: small craft numbered per type, capitals per class or, a real one of a mixed fleet, per type, in plan order.
 static func _ship_names(plan: Array[Dictionary]) -> PackedStringArray:
 	var out := PackedStringArray()
 	var numbers: Dictionary = {ShipPool.ALLY_TYPE: ShipPool.ALLY_FIRST_NUMBER, ShipPool.DEFAULT_TYPE: 1}
 	for e: Dictionary in plan:
 		if StringName(e["kind"]) == BenchLayout.KIND_CAPITAL:
-			var cls: String = String(e["class"])
+			var cls: String = String(e["class"]) if StringName(e["type"]) == BenchLayout.KIND_CAPITAL else String(e["type"])
 			numbers[cls] = int(numbers.get(cls, 0)) + 1
-			out.append("%s %d" % [cls.to_upper(), int(numbers[cls])])
+			out.append("%s %d" % [cls.to_upper().replace("_", " "), int(numbers[cls])])
 			continue
 		var type: StringName = e["type"]
-		var prefix: String = ShipPool.ALLY_NAME_PREFIX if type == ShipPool.ALLY_TYPE else ShipPool.NAME_PREFIX
-		out.append("%s %d" % [prefix, int(numbers[type])])
-		numbers[type] = int(numbers[type]) + 1
+		var prefix: String = String(type).to_upper().replace("_", " ")
+		if type == ShipPool.ALLY_TYPE:
+			prefix = ShipPool.ALLY_NAME_PREFIX
+		elif type == ShipPool.DEFAULT_TYPE:
+			prefix = ShipPool.NAME_PREFIX
+		var number: int = int(numbers.get(type, 1))
+		out.append("%s %d" % [prefix, number])
+		numbers[type] = number + 1
 	return out
 
 
@@ -159,7 +201,7 @@ func _place_fighter(i: int, rest: Vector3, xform: Variant = null, velocity: Vari
 	placed.damageable.invulnerable = true
 	if placed.faction != StringName(e["faction"]):
 		set_faction(placed, StringName(e["faction"]))
-	placed_counts[type] = int(placed_counts[type]) + 1
+	placed_counts[type] = int(placed_counts.get(type, 0)) + 1
 	_widths[i] = JumpCapability.widest_of(placed.ship)
 	_bodies[i] = placed.ship
 	if not String(e["wing"]).is_empty():
@@ -167,10 +209,12 @@ func _place_fighter(i: int, rest: Vector3, xform: Variant = null, velocity: Vari
 	return placed
 
 
-## Plan entry `i`, a capital, into play as a stand-in, or as a real capital of the run's `hull` type.
+## Plan entry `i`, a capital, into play as a stand-in, or as a real capital of the run's `hull` type or its own of a mixed fleet.
 func place_capital(i: int, rest: Vector3) -> void:
 	var e: Dictionary = _plan[i]
 	var hull_type: String = String(_options.get("hull", ""))
+	if hull_type == BenchRunner.HULL_MIX:
+		hull_type = String(e["type"])
 	if not hull_type.is_empty():
 		var velocity: Vector3 = (e["velocity"] as Vector3) + rest
 		var ship: CapitalShip = CapitalShip.create(StringName(hull_type), StringName(e["faction"]), _names[i], velocity)
@@ -179,7 +223,10 @@ func place_capital(i: int, rest: Vector3) -> void:
 			return
 		_services.world.spawn(ship, _anchor.plus_local(e["offset"]), e["basis"])
 		ship.set_course(-(e["basis"] as Basis).z, velocity)
+		if String(_options.get("hull", "")) == BenchRunner.HULL_MIX:
+			set_invulnerable(ship, true)  # as the boxes are, so the count and every section hold
 		_real_capitals.append(ship)
+		placed_counts[ship.type_id] = int(placed_counts.get(ship.type_id, 0)) + 1
 		_widths[i] = ship.widest_m()
 		_bodies[i] = ship
 		return

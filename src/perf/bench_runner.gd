@@ -2,7 +2,7 @@ class_name BenchRunner
 extends Node
 ## Runs one many-ships benchmark on the live main scene (M4-T01, architecture §17.1): `bench <layout> <n> [seconds]
 ## [warmup=<s>] [seed=<k>] [label=<name>] [probe=paired] [rebase_m=<m>] [sleep=keep] [rocks=<count>] [capitals=<share>] [boost=<m/s>]
-## [arrive=jump|placed] [hull=<capital type>]`. Sets the scene up from
+## [arrive=jump|placed] [hull=<capital type>|mix]`. Sets the scene up from
 ## the pools, warms up, records ticks with the `PerfProbe`, writes the report and puts back what it changed; the ships stay in
 ## play.
 ##
@@ -22,7 +22,9 @@ extends Node
 ## The report's `engine_ticks` gives the engine's tick time in the warm-up against the window, `render` what the GPU drew
 ## (with a window; `BenchRecords`). `hull=<type>` (M10-T68) makes every capital of the mix a real capital ship of that catalog
 ## type (`CapitalShip`, its own mesh, far mesh, guns and sections) in place of the stand-in boxes, placed at the start; with
-## `capitals=1` the whole run is that class (the all-Omega render test).
+## `capitals=1` the whole run is that class (the all-Omega render test). `hull=mix` flies a seeded fleet of every
+## finished ship of the catalog, one small craft in four a civilian (`BenchFleet`), with empty hangars so N holds; the report's
+## `fleet` counts it by type, and a run with a box or a missing model in play is cut short as failed.
 
 ## The report is written; the run's summary.
 signal finished(summary: Dictionary)
@@ -42,6 +44,8 @@ const DEFAULT_ROOT: String = "res://reports/perf"
 const OPTION_KEYS: Array[String] = ["warmup", "seed", "label", "probe", "rebase_m", "sleep", "rocks", "capitals", "boost", "arrive", "hull"]
 const ARRIVE_JUMP: StringName = &"jump"
 const ARRIVE_PLACED: StringName = &"placed"
+## The `hull` of a mixed fleet.
+const HULL_MIX: String = "mix"
 ## With arrivals, the measured window starts at least this long after the last point opened: its ships fly out of the funnel
 ## first (M6-T22, at most `VortexTransit.MAX_TRANSIT_S`), and the gate's groups wait for its vortex to open (M6-T23).
 static var ARRIVAL_SETTLE_S: float = 1.0 + VortexTransit.MAX_TRANSIT_S + GateActivation.DURATION_S + VortexTiming.FLASH_S \
@@ -99,7 +103,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"bench",
-			"Fly a benchmark layout (%s) with n ships from the pools, measure [seconds] (30) after warmup=<s> (5), and write reports/perf/<label>/ (under user:// in an exported build) (seed=<k> label=<name> probe=paired rebase_m=<m> rocks=<count> capitals=<share> boost=<m/s> arrive=jump|placed: battle and typical ships come in through jump points, in waves, or are placed)"
+			"Fly a benchmark layout (%s) with n ships from the pools, measure [seconds] (30) after warmup=<s> (5), and write reports/perf/<label>/ (under user:// in an exported build) (seed=<k> label=<name> probe=paired rebase_m=<m> rocks=<count> capitals=<share> boost=<m/s> arrive=jump|placed: battle and typical ships come in through jump points, in waves, or are placed; hull=<capital type>|mix: real capitals of that type, or a mixed fleet of every finished ship)"
 			% ", ".join(PackedStringArray(BenchLayout.NAMES)),
 			[ConsoleArg.enum_required(&"layout", BenchLayout.NAMES), ConsoleArg.int_required(&"n", 1, 2000),
 			ConsoleArg.string_rest(&"options").make_optional("")]), _cmd_bench, self)
@@ -115,7 +119,7 @@ func _exit_tree() -> void:
 ## Reads the words after `bench <layout> <n>`: an optional window in seconds first, then `key=value` options.
 ## `{"ok", "error", "seconds", "warmup", "seed", "label", "paired", "rebase_m", "keep_sleep", "rocks", "capitals", "boost", "arrive",
 ## "hull"}` (`rocks` and `capitals`, the capital share, -1: the mix's; `boost`, m/s, 0 for none; `arrive`, jump or placed; `hull`,
-## the capital type every capital is, empty for the stand-ins; a hull places its ships).
+## the capital type every capital is, `mix` for a mixed fleet, empty for the stand-ins; a hull places its ships).
 static func parse_options(words: PackedStringArray) -> Dictionary:
 	var out: Dictionary = {"ok": true, "error": "", "seconds": DEFAULT_SECONDS, "warmup": DEFAULT_WARMUP_S, "seed": 1, "label": "",
 			"paired": false, "rebase_m": REBASE_THRESHOLD_M, "keep_sleep": false, "rocks": -1,
@@ -173,8 +177,8 @@ static func parse_options(words: PackedStringArray) -> Dictionary:
 					return _bad("arrive must be jump or placed")
 				out["arrive"] = StringName(text)
 			"hull":
-				if ShipCatalog.entry_text(StringName(text), "role") != "capital":
-					return _bad("hull must be a capital type (%s)" % ", ".join(ShipCatalog.data().ids_where("role", "capital")))
+				if text != HULL_MIX and ShipCatalog.entry_text(StringName(text), "role") != "capital":
+					return _bad("hull must be mix or a capital type (%s)" % ", ".join(ShipCatalog.data().ids_where("role", "capital")))
 				out["hull"] = text
 			_:
 				return _bad("unknown option '%s' (%s)" % [key, ", ".join(PackedStringArray(OPTION_KEYS))])
@@ -202,6 +206,11 @@ func start(layout: StringName, n: int, options: Dictionary) -> ConsoleResult:
 		return ConsoleResult.failure("bench: needs the main scene")
 	if not BenchLayout.is_layout(layout):
 		return ConsoleResult.failure("bench: unknown layout '%s'" % layout)
+	if String(options.get("hull", "")) == HULL_MIX:
+		if not BenchLayout.has_mix(layout):
+			return ConsoleResult.failure("bench: hull=mix needs the battle or the typical layout")
+		if not BenchFleet.missing().is_empty():
+			return ConsoleResult.failure("bench: hull=mix needs %s; run scripts/gen_assets.sh, then import" % ", ".join(BenchFleet.missing()))
 	_layout = layout
 	_n = n
 	_options = options
@@ -226,11 +235,37 @@ func start(layout: StringName, n: int, options: Dictionary) -> ConsoleResult:
 				arrivals.points.size(), arrivals.waves, arrivals.max_open(), arrivals.last_at_s()])
 		print("[bench] %s" % result.lines[-1])
 	if not _mix.is_empty():
-		result.lines.append("bench %s %d mix: %s; %d rocks placed, %d fights among them" % [layout, n, BattleMix.describe(_mix),
+		result.lines.append("bench %s %d mix: %s; %d rocks placed, %d fights among them" % [layout, n,
+				"%d small craft, %d capitals, no boxes' guns" % [int(_mix["fighters"]), int(_mix["capitals"])] if _is_mixed() else BattleMix.describe(_mix),
 				_rocks_placed, BenchLayout.fights_in_slab(layout, n)])
+		print("[bench] %s" % result.lines[-1])
+	if _is_mixed():
+		result.lines.append("bench %s %d fleet: %s" % [layout, n, _fleet_line()])
 		print("[bench] %s" % result.lines[-1])
 	result.wait_frames = HOLD_FRAMES
 	return result
+
+
+# Whether this run flies the mixed fleet.
+func _is_mixed() -> bool:
+	return String(_options.get("hull", "")) == HULL_MIX
+
+
+func _fleet_line() -> String:
+	var parts := PackedStringArray()
+	for type: StringName in ShipCatalog.data().ids():
+		if _ships.placed_counts.has(type):
+			parts.append("%s %d" % [type, int(_ships.placed_counts[type])])
+	return ", ".join(parts)
+
+
+# Babylon 5's box in the player's frame when it stands there, for a mixed fleet to keep clear of.
+func _station_box() -> Array[AABB]:
+	var station: Station = services.far_props.station if services.far_props != null else null
+	if station == null or not is_instance_valid(station):
+		return []
+	var box: AABB = station.global_transform * AABB(-station.half_extent, 2.0 * station.half_extent)
+	return [AABB(box.position - services.ship.global_position, box.size)]
 
 
 func _set_up_scene() -> void:
@@ -243,6 +278,7 @@ func _set_up_scene() -> void:
 		"probe": probe.enabled,
 		"sleep": OS.low_processor_usage_mode_sleep_usec,
 		"relation": Factions.relation(Factions.EARTH_ALLIANCE, Factions.RAIDERS),
+		"stocked": CapitalHangar.stocked_on_spawn,
 	}
 	services.waves.stop()
 	DebugConsole.flags.invulnerable = true
@@ -252,13 +288,17 @@ func _set_up_scene() -> void:
 		standins.clear()  # a past run's capitals, rocks and mines go with its ships (M7-T50)
 	_ships.free_capitals()
 	BenchLayout.capital_share = float(_options.get("capitals", -1.0))
+	BenchLayout.fleet_mix = _is_mixed()
+	if _is_mixed():
+		CapitalHangar.stocked_on_spawn = false  # an Omega alone would bring 32 more ships
+		BenchFleet.keep_out = _station_box()
 	var plan: Array[Dictionary] = BenchLayout.plan(_layout, _n, int(_options["seed"]))
 	if TierDirector.current() != null:
 		TierDirector.current().seed_value = int(_options["seed"])  # the tier's rolls follow the bench's seed (M4-T22)
-	var wanted: Dictionary = {ShipPool.ALLY_TYPE: 0, ShipPool.DEFAULT_TYPE: 0}
+	var wanted: Dictionary = {}
 	for e: Dictionary in plan:
 		if StringName(e["kind"]) == BenchLayout.KIND_FIGHTER:
-			wanted[e["type"]] = int(wanted[e["type"]]) + 1
+			wanted[e["type"]] = int(wanted.get(e["type"], 0)) + 1
 	for type: StringName in wanted:
 		services.ensure_pool(type, int(wanted[type]))
 	# The layout's frame: the player at its origin, nose along -Z, cruising so the world rebases as in play.
@@ -377,6 +417,12 @@ func _physics_process(_delta: float) -> void:
 	if _tick > 2:  # the first ticks' engine time holds the load
 		_records.note_engine(_tick <= _warmup_ticks + 1)
 	_ships.tick(_tick)
+	if _is_mixed() and (_tick == 1 or _tick == first):
+		var problem: String = _ships.fleet_problem()
+		if not problem.is_empty():
+			push_error("bench: not the mixed fleet: %s" % problem)
+			_finish(now, "not the mixed fleet: %s" % problem)
+			return
 	if _tick == first:
 		probe.clear_series()
 		probe.recording = true
@@ -425,6 +471,7 @@ func _finish(now: int, aborted: String) -> void:
 		"wall_s": float(now - _wall_start_us) * 1e-6 if _wall_start_us > 0 and recorded > 0 else 0.0,
 		"load_ms": _load_ms,
 		"placed": {"allies": int(_ships.placed_counts.get(ShipPool.ALLY_TYPE, 0)), "raiders": int(_ships.placed_counts.get(ShipPool.DEFAULT_TYPE, 0))},
+		"fleet": _ships.placed_counts.duplicate() if _is_mixed() else {},
 		"mix": BenchRecords.json_mix(_mix),
 		"mix_line": BattleMix.describe(_mix),
 		"rocks_placed": _rocks_placed,
@@ -445,6 +492,8 @@ func _finish(now: int, aborted: String) -> void:
 	}
 	if bool(_options["paired"]):
 		meta["probe_cost"] = _records.probe_cost(series[PerfProbe.Field.TICK])
+	if not _is_mixed():
+		meta.erase("fleet")
 	if _mix.is_empty():
 		for key: String in ["mix", "mix_line", "rocks_placed", "fights_in_slab", "intercepts", "weapons"]:
 			meta.erase(key)
@@ -488,6 +537,9 @@ func _put_back() -> void:
 	probe.enabled = bool(_restore["probe"])
 	OS.low_processor_usage_mode_sleep_usec = int(_restore["sleep"])
 	BenchLayout.capital_share = -1.0
+	BenchLayout.fleet_mix = false
+	BenchFleet.keep_out = []
+	CapitalHangar.stocked_on_spawn = bool(_restore["stocked"])
 	DebugConsole.flags.invulnerable = bool(_restore["god"])
 	if services != null and is_instance_valid(services.world):
 		services.world.auto_rebase_distance_m = float(_restore["threshold"])
@@ -508,6 +560,7 @@ func _put_back() -> void:
 				set_faction(c, own)
 	Factions.use_table(_restore["table"] as FactionTable)
 	Factions.table().set_relation(Factions.EARTH_ALLIANCE, Factions.RAIDERS, int(_restore["relation"]) as Factions.Relation)
+	_ships.release_capitals()
 	_mix = {}
 	_restore = {}
 	_ships.end()

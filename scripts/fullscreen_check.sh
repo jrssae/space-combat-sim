@@ -13,7 +13,10 @@
 #              `setting` leaves the 3D to the upscaler settings, M4-T40, e.g. with FULLSCREEN_EXEC="upscale fsr2 quality";
 #              FULLSCREEN_EXEC runs at set-up right after the bench starts, since M4-T40's fix round; before it, it never ran),
 #              FULLSCREEN_BENCH_OPTS (more bench options, e.g. "rocks=0"), FULLSCREEN_PAUSE_AT (seconds after the start at which the
-#              game is paused, so the window measures the drawing alone, as render_compare.sh's frozen runs do), GODOT_BIN.
+#              game is paused, so the window measures the drawing alone, as render_compare.sh's frozen runs do),
+#              FULLSCREEN_PRE_EXEC (console statements before the bench starts, e.g. "far station" to take Babylon 5 away),
+#              FULLSCREEN_WINDOW_FLAGS (Godot's window flags, `--fullscreen` by default; "--display-driver x11" for a window of
+#              FULLSCREEN_RES that no compositor paces), GODOT_BIN.
 # Writes reports/perf/<label>/fullscreen.md (a verdict and, since M4-P2, Q48's row: average FPS, the 1 % low, the p99 frame time) and
 # fullscreen.log, and a screenshot. Opens a window for about a minute.
 set -euo pipefail
@@ -47,8 +50,10 @@ touch reports/.gdignore  # or the next --import takes the screenshot for a game 
 BENCH_S=$(( WARMUP + WINDOW + 30 ))
 EXEC="bench ${LAYOUT} ${N} ${BENCH_S} warmup=0 seed=${SEED} label=${LABEL}/bench ${FULLSCREEN_BENCH_OPTS:-}"
 [[ -n "${EXTRA}" ]] && EXEC="${EXEC}; ${EXTRA}"
+[[ -n "${FULLSCREEN_PRE_EXEC:-}" ]] && EXEC="${FULLSCREEN_PRE_EXEC}; ${EXEC}"
+read -r -a WINDOW_FLAGS <<< "${FULLSCREEN_WINDOW_FLAGS:---fullscreen}"
 status=0
-"${GODOT_LOCK_SH}" read --gpu --bench -- "${RENDER_WATCH}" -- timeout $(( WARMUP + WINDOW + 240 )) "${GODOT}" --path . --resolution "${RES}" --fullscreen --disable-vsync \
+"${GODOT_LOCK_SH}" read --gpu --bench -- "${RENDER_WATCH}" -- timeout $(( WARMUP + WINDOW + 240 )) "${GODOT}" --path . --resolution "${RES}" "${WINDOW_FLAGS[@]}" --disable-vsync \
     -s res://scripts/measure_fight.gd -- scene=quiet camera=chase warmup="${WARMUP}" window="${WINDOW}" label="${LAYOUT}_${N}" \
     exec="${EXEC}" scale3d="${SCALE}" pause_at="${PAUSE_AT}" shot="${OUT}/fullscreen.png" > "${LOG}" 2>&1 || status=$?
 grep -E '^\[measure\]|^\[bench\]|SCRIPT ERROR' "${LOG}" || true
