@@ -22,6 +22,9 @@ python3 -m unittest discover -s tools/procgen/tests -t . -v
 - `--jobs N` (default 1): build up to N assets at once in worker processes (M4-T30d); the output is the same either way.
 - `--option KEY=VALUE` (repeatable, JSON values): any `BuildContext.options` entry, e.g. `render_triangles=20000`, `atlas_px=4096`,
   `spacing=0.05` (the surface samples' spacing). Assets ignore options they do not know.
+- `--record`: build each asset from an empty folder, watched, and write down what it read and wrote
+  (`DIR/.records/<asset_id>.json`, `recorded.py`). CI builds this way and rebuilds an asset only when its record no longer holds
+  (`scripts/asset_parts.py`); try it on a new generator before a push.
 - `build all` builds every registered asset in sorted order, but names and skips one whose source is not on this machine
   (`NEEDS_SOURCE` in `assets/__init__.py`: `babylon5_station_ref` without Pillow or its Git LFS source). If `all` appears among
   other ids it wins.

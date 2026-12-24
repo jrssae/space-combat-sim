@@ -188,6 +188,8 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
 - **The hull's Python test module builds the hull once** (a cached build or `setUpClass`), runs in about 5 minutes or less,
   and has its CI time (not a local one) in `scripts/python_shards.py`. Why: `test_ea_omega` built the hull per test, 19
   minutes on CI; it is now three files sharing `tools/procgen/tests/omega_fixture.py`.
+- **Give the asset its CI seconds** in `scripts/asset_parts.py` (`SECONDS`) and its peak in `PEAK_MB`, both from the log of its
+  first CI build (`built <id>: ... (274.1s, 5900 MB)`). Why: they balance CI's parts; until then it counts as 300 s.
 
 ### Slicing an enormous hull
 
