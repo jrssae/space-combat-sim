@@ -332,7 +332,7 @@ func _draw_target_panel(f: HudFrame, surface: HudSurface, s: float, w: float) ->
 				surface.target_text_width)
 		_cue_bar(surface.target_bar_rect, f, w)
 		return
-	_fitted("%s  %+.0f m/s" % [HudReadouts.range_text(f.target_range_m), f.target_closing_mps], at + Vector2(0.0, 26.0 * s), 16.0 * s, LINE_COLOR,
+	_fitted(_range_line(f), at + Vector2(0.0, 26.0 * s), 16.0 * s, LINE_COLOR,
 			surface.target_text_width)
 	if f.target_hull >= 0.0:
 		_bar(surface.target_bar_rect, f.target_hull, f.target_color, w)
@@ -351,7 +351,13 @@ func _cue_bar(rect: Rect2, f: HudFrame, w: float) -> void:
 
 
 static func _target_line(f: HudFrame) -> String:
-	return "%s  %s  %+.0f m/s" % [f.target_name, HudReadouts.range_text(f.target_range_m), f.target_closing_mps]
+	return "%s  %s" % [f.target_name, _range_line(f)]
+
+
+# The target's range, and how fast it closes when that can be told.
+static func _range_line(f: HudFrame) -> String:
+	var range_text: String = HudReadouts.range_text(f.target_range_m)
+	return "%s  %+.0f m/s" % [range_text, f.target_closing_mps] if f.target_locked else range_text
 
 
 # The route's next waypoint (M3-T09): a plain diamond with `NAV n` and the range, or an edge arrow. T11 draws the final look.

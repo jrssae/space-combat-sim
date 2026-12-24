@@ -35,7 +35,24 @@ data/capitals/capitals.json      `stealth`: hulls, distances, hold time
   hear it as ever.
 - **Readouts for the HUD.** `Stealth.lock_state(own body, target marker)`: needed, locked, the giver's body (the ship's own, a friend's, 0 while the lock only
   lasts out its time), and whether this ship is a giver. `Stealth.spotted(body)`: no stealth, hidden, spotted.
-- **Not built yet:** no weapon and no brain asks for the lock before it shoots; `missile_home_m` and `close_share` wait in the data for them.
+- **Who asks before it aims.** Everything that fires at a ship: the capitals' guns, launchers (`capital_gun_kernels`, near and in the far tier's rolls) and beams
+  (`beam_kernels::takes`), the turrets (`turret_kernels::pick`, and `hides` in the turrets' step), the stations' grid (but a mount told its one target), and a
+  fighter's trigger (`Brain::is_out_of_lock`, which the tier's fire obeys too). A computer-flown ship keeps a target it has no lock on, flies at it and holds
+  its fire. A beam that is on when the lock goes runs out its time. Mines, point defense and rams need none.
+- **By eye.** The player's guns fire without a lock, but nothing helps them: a barrel with a swing or a crossing line lies as with nothing selected, and
+  the HUD shows no lead, closing speed or part; the auto-track rests and no part can be chosen (`TargetReadout.lock`, `TargetingController.selected_capital`). The
+  part picked before is held for when the lock is back. `hides` spares a friend's ship, which a pilot may select too.
+- **Guided rounds** (`guides`) home while the ship that fired them or its side has the lock, or once within `missile_home_m` (1 km) of the hull's bounding
+  sphere. Else they fly straight on and keep their target, so a lock found again in flight turns them. A pilot's launch without a lock leaves along
+  the bow.
+- **The stand-off** (`stand_off_m`, in `Tuning::stand_range_m`, which the approach, the fight and the move for a clear shot all ask). A capital that needs its own
+  lock comes to `close_share` (0.9) of its lock distance when its guns' range is longer: 5.4 km from the Sharlin. Only the ship its side has the lock from
+  stays there; the others fight from their own range on its lock. Were all to go back out, they would lose the lock and return, over and over. Once the giver
+  is gone the rest come at once. Without a lock it has no part of the target to aim at.
 
-**Not yet confirmed by the maintainer** (built as suggested): a lock names the ship; stations, freighters and big hulls lock at the warship's distance; a
-disabled Minbari ship loses its stealth.
+**Confirmed by the maintainer (Q309):** a lock names the ship; stations, freighters and big hulls lock at the warship's distance; a disabled Minbari ship loses its
+stealth.
+
+**Tests.** Rust `stealth::tests`, and a `stealth` module or test beside the guns, beams, turrets, grid, fighters' flight and capital brain; GUT `test_stealth_rows`,
+`test_stealth_ships` (who has the lock, what is heard), `test_stealth_fights` (an Omega closes and fires, near and far; a scout's lock; a pilot by eye),
+`test_stealth_threads` (1 and 6 threads and `delayed` alike).

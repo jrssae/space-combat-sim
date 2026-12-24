@@ -28,7 +28,8 @@ use crate::brain_maths::hash_int;
 use crate::capital_helm::{Helm, HelmSpec};
 use crate::kernels::contact::{Grid, Query};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Rows, seen_ix};
-use crate::v3::{add, clampf, dist_sq, distance, div_s, dot, length, maxf, normalized, scale, sub};
+use crate::stealth;
+use crate::v3::{add, clampf, dist_sq, distance, div_s, dot, length, maxf, minf, normalized, scale, sub};
 
 mod aim;
 pub mod attitude;
@@ -190,10 +191,11 @@ pub struct Tuning {
 }
 
 impl Tuning {
-    /// How far off its target a capital wants to fight. Its approach, its fight and its move for a clear shot all ask here, so a
-    /// rule that brings a ship nearer belongs here and nowhere else.
-    pub fn stand_range_m(&self, spec: &CapitalSpec) -> f64 {
-        self.engage_share * spec.main_range_m()
+    /// How far off its target (row `j`) the capital of row `r` wants to fight: nearer than its guns reach where it needs its own
+    /// lock. Its approach, its fight and its move for a clear shot all ask here, so a rule that brings a ship nearer belongs here
+    /// and nowhere else.
+    pub fn stand_range_m(&self, spec: &CapitalSpec, rows: &Rows, r: usize, j: usize) -> f64 {
+        minf(self.engage_share * spec.main_range_m(), stealth::stand_off_m(rows, r, j))
     }
 }
 
@@ -533,7 +535,7 @@ fn think_one<F: Fn(i64) -> i64>(
     answer.ordered = ordered.is_some();
     let pick = ordered.or_else(|| targets::choose(job, spec, &memory, rows, row_of, r, own_ix));
     memory.target = pick.map_or(0, |p| p.body);
-    memory.aim = pick.and_then(|p| p.aim);
+    memory.aim = pick.filter(|p| stealth::locks(rows, r, p.row)).and_then(|p| p.aim); // no part to choose without a lock
     let position = rows.positions[r];
     let basis = rows.bases[r];
     let own_v = add(rows.velocities[r], job.rest);
@@ -549,7 +551,7 @@ fn think_one<F: Fn(i64) -> i64>(
     } else if e.status.charge != 0 && usize::try_from(row_of(e.status.charge)).is_ok_and(|c| c < rows.positions.len()) {
         STATE_SCREEN
     } else if let Some(p) = pick {
-        let hold = t.stand_range_m(spec);
+        let hold = t.stand_range_m(spec, rows, r, p.row);
         let near = if e.memory.state == STATE_ENGAGE { 1.3 } else { 1.15 };
         if p.range_m > hold * near {
             STATE_APPROACH
@@ -613,7 +615,7 @@ fn think_one<F: Fn(i64) -> i64>(
             let way = sub(rows.positions[j], position);
             let d = f64::from(length(way)).max(1e-3);
             let dir = div_s(way, d as f32);
-            let hold = t.stand_range_m(spec);
+            let hold = t.stand_range_m(spec, rows, r, j);
             let closing = if memory.state == STATE_APPROACH {
                 t.approach_mps
             } else {
@@ -699,7 +701,7 @@ fn goes_m<F: Fn(i64) -> i64>(
     let at = rows.positions[r];
     let (goal, stand_m) = match memory.state {
         STATE_APPROACH | STATE_ENGAGE => match usize::try_from(row_of(memory.target)).ok().filter(|&j| j < rows.positions.len()) {
-            Some(j) => (rows.positions[j], job.tuning.stand_range_m(&e.spec)),
+            Some(j) => (rows.positions[j], job.tuning.stand_range_m(&e.spec, rows, r, j)),
             None => return f64::INFINITY,
         },
         STATE_WITHDRAW if e.status.exit == EXIT_FOUND => (place_of(e.status.exit_at, origin), 0.0),

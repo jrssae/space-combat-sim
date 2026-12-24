@@ -182,17 +182,21 @@ func selected_readout() -> TargetReadout:
 	if info == null:
 		return null
 	var readout: TargetReadout = TargetingSystem.compute_readout(info, _ship_position(), _body.linear_velocity, _ship_forward())
+	readout.lock = Stealth.lock_state(_body.get_instance_id(), info.id)
 	_note_subsystem(readout)
 	return readout
 
 
-## The selected target as a capital whose subsystems the pilot may pick: identified, and with its damage model; else null.
+## The selected target as a capital whose subsystems the pilot may pick: identified, locked if it is a stealthy enemy, and with its
+## damage model; else null. The kind picked before a lock is lost is held for when it is back.
 func selected_capital() -> CapitalShip:
 	if not system.has_selection() or not selection_identified:
 		return null
 	var marker := instance_from_id(system.selected_id()) as Targetable if is_instance_id_valid(system.selected_id()) else null
 	var cap := marker.get_parent() as CapitalShip if marker != null else null
-	return cap if cap != null and cap.damage != null else null
+	if cap == null or cap.damage == null:
+		return null
+	return cap if Stealth.lock_state(_body.get_instance_id() if _has_body() else 0, marker.get_instance_id())[Stealth.Lock.LOCKED] != 0 else null
 
 
 ## The subsystem kinds of the selected capital, each aimed at its standing part nearest the player; empty when it is not one (or

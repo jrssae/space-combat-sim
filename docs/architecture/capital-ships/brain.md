@@ -39,7 +39,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   States: **hold** on orders; **withdraw** at hull under 30 %, reactor under 50 % or every main engine lost, once its exit is
   found (`EVENT_WITHDRAW`), and from then on until it is repaired, however it heals (§22.2); with no way out it fights on, and
   stays if it heals before one opens; **screen** with a charge (the `capital_charge` meta, a body id): 0.8 to 1.2 km off it on the threat's side, matching its motion, bearing on the target; **approach** a target beyond
-  1.15 x the hold (1.3 once engaged), bow on at `approach_mps`; **engage** at `engage_share` (0.7) of the main weapon's range (the
+  1.15 x the hold (1.3 once engaged), bow on at `approach_mps`; **engage** at `engage_share` (0.7) of the main weapon's range, nearer to a stealthy ship it needs its own lock on ([§22.24](stealth.md)) (the
   range whose guns and beams give the most dps, launchers and anti-fighter guns left out: the Omega's pulse cannons, 4 km), the
   range met over `arrive_s`, in the attitude below; **idle** with no target: the course it had before the fight, taken up again.
   **launch** (M10-T17, §22.11): a carrier whose hangar is launching holds its course and bow (over approach, engage and idle).

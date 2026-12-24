@@ -59,6 +59,35 @@ pub fn locks(rows: &Rows, r: usize, j: usize) -> bool {
     }
 }
 
+/// Whether row `r` is kept from aiming at row `j`: a stealthy ship hostile to it that it has no lock on. For who asks without having
+/// tested for an enemy, such as a pilot who may select a friend.
+pub fn hides(rows: &Rows, relations: Relations, r: usize, j: usize) -> bool {
+    level(rows, j) != NONE && relations.hostile(rows, rows.faction_ix[r], j) && !locks(rows, r, j)
+}
+
+/// Whether a round of side `side` at `at` homes on row `j`: while the ship that fired it (`shooter`, if it still flies) or its
+/// side has the lock, and without one once it is near the hull.
+pub fn guides(rows: &Rows, shooter: Option<usize>, side: u32, at: Vector3, j: usize) -> bool {
+    let level = level(rows, j);
+    if level == NONE || level == SHARED && held(rows, j, side).is_some() || shooter.is_some_and(|r| locks(rows, r, j)) {
+        return true;
+    }
+    let near = rows.stealth.home_m + rows.radii[j];
+    distance_sq(wide(at), wide(rows.positions[j])) <= near * near
+}
+
+/// How far from row `j` the warship of row `r` may stand off at most, m. Endless where its weapons need no lock of its own: no
+/// stealth, or a friend that gives it one. Else within its own lock distance: the ship its side has the lock from stays near, and
+/// without one every ship comes. (Were all with a lock to go back to their guns' range, they would lose it and return, over and over.)
+pub fn stand_off_m(rows: &Rows, r: usize, j: usize) -> f64 {
+    let level = level(rows, j);
+    let lent = |lock: &Lock| lock.giver != 0 && lock.giver != rows.body_ids[r];
+    if level == NONE || level == SHARED && held(rows, j, rows.faction_ix[r]).is_some_and(lent) {
+        return f64::INFINITY;
+    }
+    rows.stealth.close_share * range_m(rows, r, level)
+}
+
 /// How far row `j`'s broadcast reaches the ship of row `r` (none for an observer without a row), m: a hostile stealthy ship is
 /// silent, and only named once it is locked.
 pub fn reach_to(rows: &Rows, relations: Relations, r: Option<usize>, j: usize) -> f64 {

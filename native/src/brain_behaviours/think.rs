@@ -418,7 +418,7 @@ impl Brain {
             } else {
                 0
             };
-            if !self.profile.fires {
+            if !self.profile.fires || (fire && self.is_out_of_lock(rows, own_row, inputs.relations)) {
                 fire = false;
             }
             out.flight = cmd;
@@ -542,5 +542,15 @@ impl Brain {
             }
         }
         out
+    }
+
+    // Whether what it aims at is a hostile stealthy ship it has no lock on: it flies at it and holds its fire.
+    fn is_out_of_lock(&self, rows: &Rows, own_row: usize, relations: &[u8]) -> bool {
+        if rows.stealth.levels.is_empty() || self.wanted_target_id <= 0 {
+            return false;
+        }
+        let shown = |j: usize| relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize);
+        let target = usize::try_from(rows.row_of_id(self.wanted_target_id)).ok();
+        target.is_some_and(|j| shown(j) == Some(&pilot::HOSTILE) && !stealth::locks(rows, own_row, j))
     }
 }

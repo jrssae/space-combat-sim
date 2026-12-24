@@ -20,15 +20,17 @@ impl ScsSimCore {
         self.touch(body_id);
     }
 
-    /// The rules: how near a warship and a fighter must come to lock a level 1 ship, then a level 2 one, m. False, after logging
-    /// why, when there are not four distances.
+    /// The rules: how near a warship and a fighter must come to lock a level 1 ship, then a level 2 one, m; how near a round without
+    /// a lock homes, m; and to what share of its lock distance a computer-flown capital closes. False, after logging why, when
+    /// there are not four distances.
     #[func]
-    fn set_stealth_rules(&mut self, ranges_m: PackedFloat64Array) -> bool {
+    fn set_stealth_rules(&mut self, ranges_m: PackedFloat64Array, home_m: f64, close_share: f64) -> bool {
         let &[big, big_small, small, small_small] = ranges_m.as_slice() else {
             godot_error!("ScsSimCore.set_stealth_rules: {} distances, not 4; the rules stay", ranges_m.len());
             return false;
         };
         self.lock_ranges_m = [[big, big_small], [small, small_small]];
+        self.lock_uses = [home_m, close_share];
         true
     }
 
@@ -112,6 +114,7 @@ impl ScsSimCore {
             return;
         }
         marks.ranges_m = self.lock_ranges_m;
+        [marks.home_m, marks.close_share] = self.lock_uses;
         marks.levels.resize(self.rows.body_ids.len(), stealth::NONE);
         for (body_id, &level) in &self.stealthy {
             if let Some(&r) = self.row_of_id.get(body_id) {
@@ -123,6 +126,11 @@ impl ScsSimCore {
     // How far row `j`'s broadcast reaches the ship of row `r`.
     pub(super) fn reach_to(&self, r: Option<usize>, j: usize) -> f64 {
         stealth::reach_to(&self.rows, self.relations(), r, j)
+    }
+
+    // Whether row `j` is a stealthy ship hostile to row `r` that it has no lock on, so nothing of it aims there.
+    pub(crate) fn hides(&self, r: usize, j: usize) -> bool {
+        stealth::hides(&self.rows, self.relations(), r, j)
     }
 
     fn relations(&self) -> Relations<'_> {

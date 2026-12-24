@@ -86,12 +86,15 @@ pub struct Lock {
 }
 
 /// What the rows hold of the ships' stealth (`stealth.rs`): each row's level (empty while no ship has any), how near a warship
-/// and a fighter must come to lock a ship of level 1 and of level 2, m, and the shared locks, sorted by target and faction.
+/// and a fighter must come to lock a ship of level 1 and of level 2, m, and the shared locks, sorted by target and faction; how
+/// near a round without a lock homes, m, and to what share of its lock distance a computer-flown capital closes.
 #[derive(Debug, Default)]
 pub struct Stealth {
     pub levels: Vec<u8>,
     pub ranges_m: [[f64; 2]; 2],
     pub locks: Vec<Lock>,
+    pub home_m: f64,
+    pub close_share: f64,
 }
 
 /// A rotating section of a capital in the low-attention tier, where it stands this tick: its body, that body's hull and its pose.
@@ -331,10 +334,11 @@ impl Clone for Stealth {
     }
 
     fn clone_from(&mut self, source: &Self) {
-        let Stealth { levels, ranges_m, locks } = source;
+        let Stealth { levels, ranges_m, locks, home_m, close_share } = source;
         self.levels.clone_from(levels);
         self.ranges_m = *ranges_m;
         self.locks.clone_from(locks);
+        (self.home_m, self.close_share) = (*home_m, *close_share);
     }
 }
 

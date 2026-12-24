@@ -8,6 +8,8 @@ use super::*;
 use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
+mod stealth;
+
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 const DT: f64 = 1.0 / 60.0;
 

@@ -306,10 +306,11 @@ func hostile_target_id() -> int:
 	return id if marker != null and Factions.is_hostile(capital.faction, marker.faction_seen_by(capital.faction)) else 0
 
 
-# Where the auto-track turns the bow: the lead of the mode chosen, or the target itself for a weapon that needs none.
+# Where the auto-track turns the bow: the lead of the mode chosen, or the target itself for a weapon that needs none; nowhere without a
+# lock on a stealthy enemy.
 func _lead_offset() -> Vector3:
 	var readout: TargetReadout = targeting.selected_readout()
-	if readout == null:
+	if readout == null or not readout.is_locked():
 		return Vector3.ZERO
 	var weapon: WeaponSpec = weapons.lead_spec()
 	if weapon == null:

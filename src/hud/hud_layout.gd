@@ -224,6 +224,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	f.target_iff = "" if t.role == Targetable.Role.BEACON else Factions.table().display_name(t.faction).to_upper()
 	f.target_range_m = t.range_m
 	f.target_closing_mps = t.closing_mps
+	f.target_locked = t.is_locked()
 	f.target_hull = t.hull_fraction
 	f.target_relation = Factions.relation(input.faction, t.faction)
 	f.target_color = TargetCategories.color_for(f.target_relation, t.role)  # its category's: a civilian is not an ally (M7-T56)
@@ -248,8 +249,8 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		f.edge_arrow_pos = edge["pos"]
 		f.edge_arrow_angle = edge["angle"]
 		f.edge_arrow_visible = true
-	if f.target_nav:
-		return  # a place to fly to, not to shoot at: no lead (M7-T27)
+	if f.target_nav or not f.target_locked:
+		return  # a place to fly to, not to shoot at (M7-T27), or shot at by eye: no lead
 	if not t.subsystem.is_empty() and not input.target_unknown:
 		_subsystem(input, f, t)
 	# The lead: where the bolt meets the target (a picked subsystem's point), from the mean muzzle position, hidden when there is no solution in range.

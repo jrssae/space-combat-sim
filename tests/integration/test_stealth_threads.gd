@@ -39,7 +39,7 @@ func _battle(threads: int, mode: String) -> Dictionary:
 	var ships: Array[Combatant] = fight["ships"]
 	var index_of: Dictionary = fight["index_of"]
 	var core: Object = (fight["sim"] as SimCore).core
-	core.set_stealth_rules(PackedFloat64Array(SHORT_M))
+	core.set_stealth_rules(PackedFloat64Array(SHORT_M), 300.0, 0.9)
 	for k: int in range(0, ships.size(), EVERY):
 		ships[k].targetable.set_stealth(Stealth.Level.SHARED if k % (2 * EVERY) == 0 else Stealth.Level.SMALL)
 	var digests := PackedInt64Array()

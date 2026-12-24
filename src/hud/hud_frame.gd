@@ -54,6 +54,8 @@ var target_name: String = ""
 var target_iff: String = ""
 var target_range_m: float = 0.0
 var target_closing_mps: float = 0.0
+## False for a stealthy enemy this ship has no lock on: no lead, no closing speed, no part.
+var target_locked: bool = true
 ## 0..1, or -1 without a hull (no bar).
 var target_hull: float = -1.0
 ## A navigation target (a nav buoy, a gate, a station bay; M7-T27): drawn as a diamond in the navigation colour, not brackets.

@@ -310,6 +310,7 @@ pub struct ScsSimCore {
     // locks the sides share (`sim_core/stealth.rs`).
     stealthy: IdMap<u8>,
     lock_ranges_m: [[f64; 2]; 2],
+    lock_uses: [f64; 2],
     shared_locks: crate::stealth::Locks,
 }
 

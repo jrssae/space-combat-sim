@@ -27,6 +27,7 @@ use crate::intercept_kernels::{
 };
 use crate::kernels::contact::{self, Grid, Query, View};
 use crate::rows::{Bolts, Rows};
+use crate::stealth;
 use crate::surface;
 use crate::turret_kernels::{self as tk, PickMount, REL_FRIENDLY, REL_HOSTILE, relation};
 use crate::v3::{add, dist_sq, dot, normalized, scale, sub, xform};
@@ -254,7 +255,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
             if rows.body_ids[j] != m.only {
                 continue;
             }
-        } else if relation(ctx.relations, ctx.stride, m.faction_ix, side) != REL_HOSTILE {
+        } else if relation(ctx.relations, ctx.stride, m.faction_ix, side) != REL_HOSTILE || !stealth::locks(rows, own, j) {
             continue;
         }
         let covered = cover.map(|(at, _)| f64::from(dist_sq(rows.positions[j], at)));

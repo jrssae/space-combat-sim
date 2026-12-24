@@ -531,10 +531,11 @@ func _update_tracking(delta: float, to_body: Basis) -> void:
 
 
 # World-frame offset from the ship to the lead point of the selected target (the same solution as the HUD's lead reticle:
-# where a bolt fired now meets it), or to the target itself when there is no intercept in range. Zero without a target.
+# where a bolt fired now meets it), or to the target itself when there is no intercept in range. Zero without a target or a lock
+# on a stealthy one.
 func _lead_offset() -> Vector3:
 	var readout: TargetReadout = targeting.selected_readout()
-	if readout == null or spec == null:
+	if readout == null or spec == null or not readout.is_locked():
 		return Vector3.ZERO
 	var weapon: WeaponSpec = spec.weapon if spec.weapon != null else WeaponSpec.new()
 	var muzzle_centre: Vector3 = global_position

@@ -672,7 +672,7 @@ impl ScsSimCore {
             let Some(tr) = tk::usable_row(&self.rows, self.row_for_kernel(target)) else {
                 continue;
             };
-            if self.rows.body_ids[tr] == body {
+            if self.rows.body_ids[tr] == body || (m.only[s] == 0 && self.hides(own, tr)) {
                 continue;
             }
             aimed[s] = target;

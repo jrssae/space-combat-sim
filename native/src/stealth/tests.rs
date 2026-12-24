@@ -278,6 +278,51 @@ fn a_hostile_stealthy_ship_is_silent_until_it_is_locked_and_then_only_named() {
 }
 
 #[test]
+fn only_a_hostile_without_a_lock_is_kept_from_aiming() {
+    let mut f = Fleet::new();
+    let hidden = f.ship(WARSHIP, MINBARI, 0.0, SHARED);
+    let far = f.ship(WARSHIP, EA, 6500.0, NONE);
+    let near = f.ship(WARSHIP, EA, 5900.0, NONE);
+    let onlooker = f.ship(WARSHIP, ONLOOKER, 9000.0, NONE);
+    let seen = |r| hides(&f.rows, f.relations(), r, hidden);
+    assert_eq!([seen(far), seen(near), seen(onlooker)], [true, false, false]);
+    assert!(!hides(&f.rows, f.relations(), hidden, far), "no stealth, nothing hidden");
+}
+
+#[test]
+fn a_round_homes_with_its_sides_lock_its_shooters_or_near_the_hull() {
+    let mut f = Fleet::new();
+    f.rows.stealth.home_m = 1000.0;
+    let hidden = f.ship(WARSHIP, MINBARI, 0.0, SHARED);
+    let shooter = f.ship(WARSHIP, EA, 6500.0, NONE);
+    let at = |ahead: f32| Vector3::new(0.0, 0.0, -ahead);
+    let homes = |f: &Fleet, shooter, ahead| guides(&f.rows, shooter, EA, at(ahead), hidden);
+    assert!(!homes(&f, Some(shooter), 3000.0) && !homes(&f, None, 1401.0));
+    assert!(homes(&f, None, 1399.0), "a kilometer off its 400 m hull");
+    f.rows.positions[shooter] = at(5900.0);
+    assert!(homes(&f, Some(shooter), 5000.0) && !homes(&f, None, 5000.0));
+    f.tick(0);
+    assert!(homes(&f, None, 5000.0), "the side has the lock");
+    assert!(guides(&f.rows, None, EA, at(90_000.0), shooter), "a plain ship");
+}
+
+#[test]
+fn a_warship_that_needs_its_own_lock_stands_off_inside_its_distance() {
+    let mut f = Fleet::new();
+    f.rows.stealth.close_share = 0.9;
+    let hidden = f.ship(WARSHIP, MINBARI, 0.0, SHARED);
+    let small = f.ship(FIGHTER, MINBARI, 0.0, SMALL);
+    let giver = f.ship(WARSHIP, EA, 5400.0, NONE);
+    let gunner = f.ship(WARSHIP, EA, 9000.0, NONE);
+    let off = |f: &Fleet, r, j| stand_off_m(&f.rows, r, j);
+    assert_eq!([off(&f, giver, hidden), off(&f, gunner, hidden)], [5400.0, 5400.0], "no one has the lock: both come");
+    f.tick(0);
+    assert_eq!([off(&f, giver, hidden), off(&f, gunner, hidden)], [5400.0, f64::INFINITY], "one gives it, the other needs none of its own");
+    assert_eq!(off(&f, gunner, small), 2700.0, "a small ship's lock is each ship's own");
+    assert_eq!(off(&f, hidden, gunner), f64::INFINITY);
+}
+
+#[test]
 fn a_copy_of_the_rows_brings_the_locks() {
     let mut f = Fleet::new();
     let sharlin = f.ship(WARSHIP, MINBARI, 0.0, SHARED);

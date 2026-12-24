@@ -13,6 +13,7 @@ use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait};
 use crate::intercept_kernels::Battery;
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows};
+use crate::stealth;
 use crate::surface::{enters_from_outside, into_body};
 use crate::turret_kernels::{self as tk, Gun, LINE_LIFT_M};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
@@ -670,8 +671,13 @@ fn enemy<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &GunWorld<'_, F>, r:
     if rows.ids[j] == rows.body_ids[j] {
         return false;
     }
-    let observer = rows.faction_ix[r];
-    let (a, s, n) = (observer as usize, rows.seen_ix(j, observer) as usize, world.factions);
+    hostile(world, r, j)
+}
+
+// Whether the ship at row `r` takes row `j` for a hostile one.
+fn hostile<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, r: usize, j: usize) -> bool {
+    let observer = world.rows.faction_ix[r];
+    let (a, s, n) = (observer as usize, world.rows.seen_ix(j, observer) as usize, world.factions);
     a < n && s < n && world.hostile[a * n + s]
 }
 
@@ -688,7 +694,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     reach: f64,
 ) -> bool {
     let rows = world.rows;
-    if !enemy(owner, world, r, j) || (m.capitals_only || m.spec.launcher && m.spec.role == ROLE_AC) && !is_capital(rows, j) {
+    if !enemy(owner, world, r, j) || !stealth::locks(rows, r, j) || (m.capitals_only || m.spec.launcher && m.spec.role == ROLE_AC) && !is_capital(rows, j) {
         return false;
     }
     let rel = sub(rows.positions[j], pivot);

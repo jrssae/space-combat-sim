@@ -39,6 +39,20 @@ fn row_of(bench: &Bench, id: i64) -> usize {
 }
 
 #[test]
+fn a_ship_holds_its_fire_at_a_stealthy_hostile_it_has_no_lock_on() {
+    let mut bench = flight_bench(&[(BANDIT, Vector3::new(0.0, 0.0, -600.0))]);
+    let hidden = row_of(&bench, BANDIT);
+    bench.rows.stealth.levels = vec![0; bench.rows.ids.len()];
+    bench.rows.stealth.levels[hidden] = crate::stealth::SMALL;
+    for (lock_m, fires) in [(500.0, false), (700.0, true)] {
+        bench.rows.stealth.ranges_m = [[lock_m; 2]; 2];
+        let mut brain = flight_member(ORDER_FORM_ON_ME);
+        assert_eq!(bench.think(&mut brain, 0.0, 0, NEVER, 12).fire, fires, "locked from {lock_m} m");
+        assert_eq!(brain.wanted_target_id, BANDIT, "it keeps its nose on it either way");
+    }
+}
+
+#[test]
 fn a_ship_in_its_slot_fires_on_a_hostile_in_reach_and_keeps_the_slot() {
     // Form on me, a hostile 600 m ahead: the wingman stays in formation, holds the trigger and shows the target.
     let mut bench = flight_bench(&[(BANDIT, Vector3::new(0.0, 0.0, -600.0))]);

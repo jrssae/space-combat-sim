@@ -2,7 +2,7 @@ class_name Stealth
 extends RefCounted
 ## The stealthy ships: a hostile one is seen like any other, but a ship has the lock on it only from close by, and until then
 ## its broadcast stays silent. The hulls, the distances and the hold time are in the capitals' data file (`stealth`); the native core keeps the
-## locks (`native/src/stealth.rs`) and this is what the game asks. A big ship's lock is shared: one friend close enough gives
+## locks (`native/src/stealth.rs`), its weapons and brains ask them, and this is what the rest of the game asks. A big ship's lock is shared: one friend close enough gives
 ## it to its whole side.
 
 ## A ship's level: none, a big ship's (its lock is shared), a small one's (each ship for itself).
@@ -60,7 +60,7 @@ static func attach(core: Object) -> void:
 	for level: Level in [Level.SHARED, Level.SMALL]:
 		for metres: Variant in ranges.get(str(level), [0.0, 0.0]) as Array:
 			flat.append(float(metres))
-	core.set_stealth_rules(flat)
+	core.set_stealth_rules(flat, float(rule.get("missile_home_m", 0.0)), float(rule.get("close_share", 1.0)))
 	_hold_s = float(rule.get("hold_s", 0.0))
 	for body_id: int in _levels.keys():
 		if is_instance_id_valid(body_id):

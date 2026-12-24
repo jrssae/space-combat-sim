@@ -10,6 +10,7 @@ use crate::crossing_kernels::{self as cross_k, Crossing};
 use crate::friend_lane::{Asker, FriendLane, Sides, Wait};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
+use crate::stealth;
 use crate::surface::{into_body, sweep};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
 
@@ -227,7 +228,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         if let Some(t) = b.trigger {
             let bow = xform(&basis, Vector3::new(0.0, 0.0, -1.0));
             let selected = (t.target != 0 && !owner.bodies.contains(&t.target)).then(|| (world.row_of)(t.target)).flatten();
-            let ahead = selected.is_some_and(|j| dot(sub(world.rows.positions[j], origin), bow) > 0.0);
+            // At a hostile stealthy ship without a lock the pilot aims by eye.
+            let by_eye = |j: usize| hostile(world, world.rows.faction_ix[r], world.rows.seen_ix(j, world.rows.faction_ix[r])) && !stealth::locks(world.rows, r, j);
+            let ahead = selected.is_some_and(|j| dot(sub(world.rows.positions[j], origin), bow) > 0.0 && !by_eye(j));
             b.target = if ahead { t.target } else { 0 };
         } else if b.target != 0 && !bears(b, owner, world, r, &basis, from, b.target) {
             b.target = 0;
@@ -619,6 +622,9 @@ fn takes<F: Fn(i64) -> Option<usize>>(
         rows.faction_ix[r],
         rows.seen_ix(j, rows.faction_ix[r]),
     ) {
+        return false;
+    }
+    if !stealth::locks(rows, r, j) {
         return false;
     }
     let rel = sub(rows.positions[j], from);
