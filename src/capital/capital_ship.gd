@@ -94,6 +94,9 @@ var hulk_stages: HulkStages = null
 var surfaces: CapitalSurfaces = CapitalSurfaces.new()
 var drive: CapitalPropulsion = CapitalPropulsion.new()
 
+## In shock (`CapitalRecovery`): it drifts and fires nothing, whoever flies it.
+var in_shock: bool = false
+
 ## The player's seat when the player flies it: `CapitalFlight` flies the pilot's command in place of the helm's. Null under an AI.
 var pilot: FlownCapital = null
 
@@ -184,6 +187,7 @@ func enter_play() -> void:
 		CapitalBeams.attach(_world_signals).join(self)  # its beam emitters on the native rows (M10-T12)
 		CapitalGuns.attach(_world_signals).join(self)  # its guns and launchers on the native rows (M10-T14)
 		MineLayers.join_ship(self, _world_signals)  # its mine mounts, laid by the core (M10-T15)
+		CapitalRecovery.attach(_world_signals).join(self)  # it heals, or goes into shock, if its kind does
 	var destruction: DestructionDirector = DestructionDirector.current()
 	if destruction != null:
 		destruction.watch_capital(self)  # its death is drawn and takes it out of play (M10-T21)
@@ -204,21 +208,11 @@ func stow() -> void:
 # Off the core's helm, brain, flight and weapon rows, its surface with them.
 func _leave_tables() -> void:
 	if _world_signals != null and is_instance_valid(_world_signals):
-		var flight: CapitalFlight = CapitalFlight.of(_world_signals)
-		if flight != null:
-			flight.leave(self)
-		var brains: CapitalBrains = CapitalBrains.of(_world_signals)
-		if brains != null:
-			brains.leave(self)
-		var beams: CapitalBeams = CapitalBeams.of(_world_signals)
-		if beams != null:
-			beams.leave(self)
-		var guns: CapitalGuns = CapitalGuns.of(_world_signals)
-		if guns != null:
-			guns.leave(self)
-		var layers: MineLayers = MineLayers.of(_world_signals)
-		if layers != null:
-			layers.leave(self)
+		var tables: Array[Node] = [CapitalRecovery.of(_world_signals), CapitalFlight.of(_world_signals), CapitalBrains.of(_world_signals),
+				CapitalBeams.of(_world_signals), CapitalGuns.of(_world_signals), MineLayers.of(_world_signals)]
+		for table: Node in tables:
+			if table != null:
+				table.call(&"leave", self)
 	surfaces.clear(get_instance_id(), rotors)
 
 

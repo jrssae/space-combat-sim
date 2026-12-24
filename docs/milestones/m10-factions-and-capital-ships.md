@@ -297,7 +297,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T58](m10/T58.md) | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
 | [T59](m10/T59.md) | F | Drazi Warbird (called Firehawk until Q259) | T19, T62 | Fable | not started |
 | [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | not started |
-| [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | not started |
+| [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | in progress |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |
 | [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11), M4's bars measured again | T85, T14, T15, T17, the hulls | Opus | not started |
 | [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Sonnet | not started |

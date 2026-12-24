@@ -9,7 +9,8 @@ extends Node
 ## A ship joins in its `_ready` and leaves when it exits the tree; a parked one (the tier, the pool) is skipped. Each ship's
 ## type is registered once with its flight spec (`CapitalPropulsion.flight_spec`); a ship whose spec changes joins again.
 ##
-## The capital the player flies (`CapitalShip.pilot`) takes its row's command, assist and speed reference from the pilot's seat.
+## The capital the player flies (`CapitalShip.pilot`) takes its row's command, assist and speed reference from the pilot's seat,
+## but in shock (`CapitalRecovery`), when it drifts as any other does.
 ##
 ## Disabled hulks (M10-T10, D12.7, Q19): each tick a disabled ship's wind-down moves on before its command, and its assist goes
 ## with its control. The hulks are listed oldest first (`hulks`); there is no cap on them.
@@ -144,6 +145,8 @@ func _physics_process(delta: float) -> void:
 		if ship.needs_hulk_command():
 			var shaped: FlightCommand = ship.hulk_command(_unpack(scalars, vectors, flags, row))
 			FlightBatch.pack_command(shaped, Vector3.ZERO, ship.flight_assist(), true, scalars, vectors, flags, row)
+		elif ship.pilot != null and ship.in_shock:
+			ship.cruise_velocity = ship.linear_velocity  # the row as the core left it: no command, no assist
 		elif ship.pilot != null:
 			_take_pilot(ship, delta, scalars, vectors, flags, row)
 	_commands = [scalars, vectors, flags]

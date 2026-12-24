@@ -96,7 +96,7 @@ func join(ship: CapitalShip) -> void:
 		_ships.append(ship)
 		var changed: Callable = refresh.bind(ship)
 		var links: Array = [[ship.mount_lost, changed.unbind(1)], [ship.section_changed, changed.unbind(2)],
-				[ship.ship_disabled, changed], [ship.damageable.restored, changed]]
+				[ship.ship_disabled, changed], [ship.damageable.restored, changed], [ship.damageable.restored, _on_repaired.bind(ship)]]
 		for link: Array in links:
 			(link[0] as Signal).connect(link[1])
 		_links[ship] = links
@@ -141,8 +141,8 @@ func withdrawing_via(ship: CapitalShip) -> StringName:
 
 
 ## `ship`'s brain as the core holds it: `{state, target, aim, attitude, thinks, held, exit, withdraw_asked, order,
-## clear_shot_m}` (how far it has left to a place with a clear shot, 0 on no such move), empty
-## when it has none.
+## clear_shot_m, leaving, drifts}` (how far it has left to a place with a clear shot, 0 on no such move; whether its damage sent it
+## out until it is repaired; whether it drifts in shock), empty when it has none.
 func brain_state(ship: CapitalShip) -> Dictionary:
 	var core: Object = _core()
 	var raw: Array = core.capital_brain_state(ship.get_instance_id()) if core != null and ship != null else []
@@ -150,7 +150,7 @@ func brain_state(ship: CapitalShip) -> Dictionary:
 		return {}
 	return {"state": StringName(raw[0]), "target": int(raw[1]), "aim": raw[2], "attitude": int(raw[3]), "thinks": int(raw[4]),
 			"held": int(raw[5]) == 1, "exit": int(raw[6]), "withdraw_asked": bool(raw[7]), "order": int(raw[8]),
-			"clear_shot_m": float(raw[16])}
+			"clear_shot_m": float(raw[16]), "leaving": bool(raw[18]), "drifts": bool(raw[19])}
 
 
 func _physics_process(delta: float) -> void:
@@ -322,6 +322,13 @@ func _on_through(_body: Node, ship: CapitalShip) -> void:
 	var via: StringName = _via.get(ship, &"")
 	withdrew.emit(ship, via)
 	ship.leave_play()
+
+
+# `ship` is whole again: the withdrawal its damage began is over (healing alone never ends one).
+func _on_repaired(ship: CapitalShip) -> void:
+	var core: Object = _core()
+	if core != null and is_instance_valid(ship):
+		core.capital_repaired(ship.get_instance_id())
 
 
 # The ship an escort screens (0: none): set by a mission or the console as `capital_charge` meta, a body id.

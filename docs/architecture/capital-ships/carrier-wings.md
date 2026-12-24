@@ -1,7 +1,7 @@
 # Architecture: A carrier's wings
 
 Part of [Factions and capital ships](../capital-ships.md). The hangar that launches and recovers them is §22.11
-([Brain, carriers, docking and orders](brain-carriers-orders.md)); the player's own capital is §22.18
+([Carriers launch and recover](carrier-launch.md)); the player's own capital is §22.18
 ([A capital the player flies](flown-capital.md)).
 
 ## 22.19 A carrier's fighters fly as wings that take orders

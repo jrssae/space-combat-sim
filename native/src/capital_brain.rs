@@ -5,8 +5,9 @@
 //! - **States.** Approach a hostile capital until 0.7 x its main weapon's range; Engage: hold that range with the attitude
 //!   that brings the most mount dps to bear (`attitude`); Screen: an escort holds 0.8 to 1.2 km off its charge; Withdraw at
 //!   hull under 30 %, reactor under 50 % or every main engine lost (GDScript finds the exit: its own point, a friendly point,
-//!   a gate; none and it fights on); Hold on orders (the helm is the caller's); Launch (M10-T17): a carrier holds its course
-//!   while its hangar launches, and counts the hostiles within reach for it (`launch`).
+//!   a gate; none and it fights on), and goes on withdrawing even when its hull heals; Hold on orders (the helm is the
+//!   caller's); Launch (M10-T17): a carrier holds its course while its hangar launches, and counts the hostiles within reach
+//!   for it (`launch`).
 //! - **Targets** (`targets`): `threat x value / time_to_kill` with the faction's doctrine weights; anti-capital mounts take
 //!   it, with a subsystem to aim at when outgunned or when a withdrawing target is to be crippled.
 //! - **The player's orders** (M10-T77, Q101): a target its orders name (and the kind of part to aim at there) comes before its
@@ -338,6 +339,8 @@ pub struct Memory {
     pub bearings: Vec<u32>,
     /// It asked for a withdraw's exit already.
     pub withdraw_asked: bool,
+    /// It began to withdraw because of its damage, and goes on whatever heals, until it is repaired (`capital_repaired`).
+    pub leaving: bool,
     pub thinks: i64,
     /// The age of its last think, so a second job in the same tick (a single think) does not think it again.
     pub thought_at: i64,
@@ -529,8 +532,10 @@ fn think_one<F: Fn(i64) -> i64>(
     let basis = rows.bases[r];
     let own_v = add(rows.velocities[r], job.rest);
     // The state: orders first, then a withdraw, an escort's screen, a fight, else it holds its course.
-    let wants_out = e.status.ordered_out || withdraw_due(&e.status, rows.hull_fraction[r], t);
+    let due = withdraw_due(&e.status, rows.hull_fraction[r], t);
     let can_leave = e.status.exit != EXIT_NONE;
+    memory.leaving &= can_leave; // no way out: it fights on, and only new damage sends it out later
+    let wants_out = e.status.ordered_out || due || memory.leaving;
     memory.state = if e.status.mode == MODE_HELD {
         STATE_HOLD
     } else if wants_out && can_leave {
@@ -552,6 +557,7 @@ fn think_one<F: Fn(i64) -> i64>(
     if spec.carrier && e.status.launching && matches!(memory.state, STATE_IDLE | STATE_APPROACH | STATE_ENGAGE) {
         memory.state = STATE_LAUNCH;
     }
+    memory.leaving |= memory.state == STATE_WITHDRAW && due; // not on an order alone, which can be taken back
     if memory.state == STATE_WITHDRAW && !memory.withdraw_asked {
         memory.withdraw_asked = true;
         answer.events |= EVENT_WITHDRAW;

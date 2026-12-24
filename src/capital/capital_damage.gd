@@ -59,6 +59,9 @@ var blown: String = "":
 		_push(DamageStore.BLOWN, float(_order.find(value)))
 ## Its ledger's handle in the damage store.
 var ledger: int = -1
+## A hull that heals (`CapitalRecovery`): the points it has healed so far and the most it can; 0 and 0 for any other.
+var healed: float = 0.0
+var heal_limit: float = 0.0
 
 var _rules: Dictionary = {}
 var _order := PackedStringArray()  # the sections in manifest order (ties go to the earlier)
@@ -239,6 +242,25 @@ func hull_fraction() -> float:
 	return clampf(hull_hp / hull_max, 0.0, 1.0)
 
 
+## The hull points it is sure to heal if nothing hits it again: what its standing sections miss, no more than its limit has left.
+## The limit counts the sections' points, of which the bridge's and the reactor's give the hull only a share, so they are taken to
+## come first: with the limit near it may heal more than this, never less. 0 for a hull that does not heal.
+func healable() -> float:
+	if heal_limit <= healed or not has_power():
+		return 0.0
+	var plain: float = 0.0
+	var subsystems: float = 0.0
+	for s: CapitalSection in _section_list:
+		if s.is_subsystem() and not s.lost():
+			subsystems += s.max_hp - s.hp
+		elif not s.lost():
+			plain += s.max_hp - s.hp
+	var left: float = heal_limit - healed
+	var first: float = minf(subsystems, left)
+	var gained: float = first * float(_rules["subsystem_hull_share"]) + minf(plain, left - first)
+	return minf(gained, maxf(hull_max - hull_hp, 0.0))
+
+
 ## The share of the engines' thrust still standing (0 with no engines).
 func engine_share() -> float:
 	var total: float = 0.0
@@ -332,6 +354,7 @@ func restore() -> void:
 	is_disabled = false
 	is_destroyed = false
 	blown = ""
+	healed = 0.0
 	DamageStore.quiet = was
 
 
@@ -440,6 +463,7 @@ func replay(out: PackedFloat64Array) -> float:
 		match code:
 			DamageStore.SEC_HP:
 				_section_list[int(a)].hp = b
+				_section_list[int(a)].healing_until = 0.0
 			DamageStore.SEC_STATE:
 				_section_list[int(a)].state = int(b) as CapitalSection.State
 			DamageStore.SECTION_CHANGED:
@@ -462,6 +486,8 @@ func replay(out: PackedFloat64Array) -> float:
 				drive_changed.emit()
 			DamageStore.HULL_HP:
 				hull_hp = a
+			DamageStore.HEALED:
+				healed = a
 			DamageStore.BECAME_DISABLED:
 				is_disabled = true
 				DamageStore.quiet = was
@@ -475,16 +501,21 @@ func replay(out: PackedFloat64Array) -> float:
 	return out[0] if not out.is_empty() else 0.0
 
 
-## The writes of a beam batch (`DamageStore.take_writes`): entries `from` to `to` of `entries`, six numbers each, no events.
+## The writes of a beam batch or a step of healing (`DamageStore.take_writes`): entries `from` to `to` of `entries`, six numbers
+## each, no events.
 func take_writes(entries: PackedFloat64Array, from: int, to: int) -> void:
 	var was: bool = DamageStore.quiet
 	DamageStore.quiet = true
 	for i: int in range(from, to, DamageStore.OUT_WIDTH):
 		var code: int = int(entries[i + 2])
 		if code == DamageStore.SEC_HP:
-			_section_list[int(entries[i + 3])].hp = entries[i + 4]
+			var s: CapitalSection = _section_list[int(entries[i + 3])]
+			s.healing_until = SimClock.now() + CapitalSection.HEALING_SHOWN_S if entries[i + 4] > s.hp else 0.0
+			s.hp = entries[i + 4]
 		elif code == DamageStore.HULL_HP:
 			hull_hp = entries[i + 3]
+		elif code == DamageStore.HEALED:
+			healed = entries[i + 3]
 		elif code == DamageStore.PART_HP:
 			var list: int = int(entries[i + 3])
 			if list == DamageStore.PART_MOUNT:

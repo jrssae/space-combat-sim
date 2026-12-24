@@ -40,6 +40,7 @@ var _owners: Array[CapitalShip] = []
 var _mounts: Array[Dictionary] = []
 var _console: BeamConsole = null
 var _held: Dictionary = {}  # ship -> true: told to hold its beams' fire
+var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]: what tells it a ship's emitters changed
 var _hostility := NativeHostility.new()
 
@@ -154,6 +155,7 @@ func leave(ship: CapitalShip) -> void:
 			(link[0] as Signal).disconnect(link[1])
 	_links.erase(ship)
 	_held.erase(ship)
+	_stunned.erase(ship)
 
 
 ## Pushes whether each of `ship`'s emitters works, and its rate of fire, to the rows.
@@ -161,7 +163,7 @@ func refresh(ship: CapitalShip) -> void:
 	if not is_instance_valid(ship) or not _ships.has(ship):
 		return
 	var rate: float = ship.damage.fire_rate()
-	var alive: bool = not ship.damageable.hull.destroyed and not _held.has(ship)
+	var alive: bool = not ship.damageable.hull.destroyed and not _held.has(ship) and not _stunned.has(ship)
 	for k: int in _owners.size():
 		if _owners[k] == ship:
 			_rows.set_works(k, alive and ship.mount_works(str(_mounts[k]["name"])), rate)
@@ -173,6 +175,16 @@ func hold(ship: CapitalShip, held: bool) -> void:
 		_held[ship] = true
 	else:
 		_held.erase(ship)
+	refresh(ship)
+
+
+## `ship` is stunned (`on`) and fires nothing, a beam that is on stopped, or comes round again (`CapitalRecovery`'s shock): apart from `hold`,
+## so the end of a shock frees no ship that was told to hold.
+func stun(ship: CapitalShip, on: bool) -> void:
+	if on:
+		_stunned[ship] = true
+	else:
+		_stunned.erase(ship)
 	refresh(ship)
 
 

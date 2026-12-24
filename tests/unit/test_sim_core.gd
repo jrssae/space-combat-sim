@@ -159,7 +159,7 @@ const CAPITAL_FAR_FIRE_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis
 ## `blast_batch.rs`) are what GDScript reaches.
 const DAMAGE_KERNEL_FILES: Array[String] = ["res://native/src/damage_store.rs", "res://native/src/damage_store/capital.rs",
 		"res://native/src/damage_store/station.rs", "res://native/src/damage_store/landing.rs",
-		"res://native/src/damage_store/blasts.rs"]
+		"res://native/src/damage_store/blasts.rs", "res://native/src/damage_store/healing.rs"]
 const DAMAGE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
 		"use std::collections::HashMap;", "use crate::v3::",
 		"use super::", "use capital::", "use station::"]

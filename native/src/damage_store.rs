@@ -7,6 +7,7 @@
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 pub mod blasts;
 pub mod capital;
+pub mod healing;
 pub mod landing;
 pub mod station;
 
@@ -132,6 +133,11 @@ impl<T> Slots<T> {
             .ok()
             .and_then(|i| self.items.get_mut(i))
             .and_then(Option::as_mut)
+    }
+
+    /// The live ones with their ids, in id order.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (usize, &mut T)> {
+        self.items.iter_mut().enumerate().filter_map(|(i, slot)| slot.as_mut().map(|t| (i, t)))
     }
 
     /// How many are live.

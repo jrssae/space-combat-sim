@@ -462,6 +462,7 @@ and raid and mission code read `CapitalBody`, never a hull class. Rules the stri
 - **Cradles** (`cradles[]`, each naming its damage section) become `ship.pads`; outside a raid `CarrierComplement` fills
   them. `"hangar": false` in a scenario empties bays and cradles.
 - **A hulk is a kill** for a raid and a mission; the wreck stays in play.
+- **Healing:** add the hull to `healing.hulls`.
 - **Seed by the display name,** never the node name.
 - **Tests:** a capital far from the player waits in the low-attention tier (its children do not tick); a new `class_name`
   needs `--import`; let an arrival's braking turn finish before measuring.

@@ -122,4 +122,8 @@ func _describe(ship: CapitalShip) -> PackedStringArray:
 	var via: StringName = brains.withdrawing_via(ship)
 	if not via.is_empty():
 		lines.append("withdrawing via %s" % via)
+	if bool(s["leaving"]):
+		lines.append("leaves for its damage until it is repaired")
+	if bool(s["drifts"]):
+		lines.append("drifts in shock")
 	return lines

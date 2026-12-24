@@ -55,6 +55,9 @@ src/capital/capital_sections.gd    CapitalSections, pure: the collision pieces a
 src/capital/capital_damage.gd      CapitalDamage, pure: damage by section (T08, D12.5): states, mounts, engines, bays, power
 src/capital/capital_section.gd     CapitalSection, pure: one section's points, state and what it holds
 src/capital/capital_mount.gd       CapitalMount, pure: one weapon mount's own points and reach
+src/capital/capital_recovery.gd    CapitalRecovery (World child, priority 212): which ships heal, the steps, the shock (D12.11)
+src/capital/recovery_console.gd    the `recovery` provider and command
+native/src/damage_store/healing.rs the healing itself: every quiet wound of every ship in one call
 src/capital/capital_console.gd     the `capital` provider and command
 src/capital/hulk_stages.gd         HulkStages, pure: a disabled hull's wind-down (T10, §22.5)
 src/capital/hulk_roster.gd         HulkRoster, pure: the hulks kept, oldest first, and the cap (T10)
@@ -103,6 +106,28 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
   on both, scaled by the power); `mount_works`, `bay_works`, `damage.fire_rate()`, `damage.is_disabled` (the one source of
   disabled status) and the signals `section_changed`, `mount_lost`, `part_lost`, `disabled`, `blew` are what T09 to T18 build
   on. All of it runs per event in GDScript (about 6 us a hit); the native change is the sweep's volume column.
+- **Healing** (D12.11, Q297). `healing` in `capitals.json` names the hulls and the share of their full hull each heals a second
+  (0.1 %; the White Star and the Victory 0.05 %). `CapitalRecovery` has each ship heal twice a second, on the ledgers near and
+  far ships share, so the tier changes nothing. Each has its own beat, one of `TURNS` (30) given in the order they join, so a
+  fleet's cost is spread over the ticks; the ships whose step is due share one native call (`capital_heal_tick`). A step covers
+  the time since the ship's last one. Its points are split evenly among the sections that are damaged, not lost, and quiet for
+  more than `quiet_s` (10 s) when it ends, so a wound starts to close 10 to 10.5 s after its last hit; what one does not need
+  goes to the others. The hull's total rises with the sections, by half for a bridge or a reactor, as their hits lower it. A
+  ship heals at most `limit_share` (20 %) of its full hull, counted in the points its sections got. Time never starts that limit
+  afresh, nor does leaving play and coming back: only a repair does (`CapitalDamage.restore`). A lost section, a mount, an
+  engine and a bay never heal. Writes come back as damage's do (`DamageStore.take_writes`, code `HEALED`), and
+  `CapitalSection.healing_until` marks a section that is closing. `CapitalRecovery.pause(ship, on)` stops a ship's healing while
+  something holds it (a Vorlon shield), also when told before the ship joins; only another call lifts it.
+  `CapitalDamage.healable()` is what the hull is sure to get back. The planned hulls' ids are in the table already. Try both
+  rules on any hull with the console's `recovery on` and `recovery shock`.
+- **A withdrawal holds.** A brain that began to withdraw for its damage keeps withdrawing whatever the hull says later
+  (`Memory.leaving`), until the ship is repaired (`Damageable.restored`, `capital_repaired`). One that found no way out never
+  left: healed over the limit, it stays.
+- **Shock** (D12.11). A ship of a faction in `shock.factions` that loses a section is in shock for `hold_s` (8 s), and another
+  section lost starts the time again. It drifts: no thrust, no turning command, flight assist off, near (the helm) and in the tier
+  (its row), flown by its brain or by the player (`capital_set_drift`). Its guns, launchers, batteries and beams hold their fire
+  (`stun`, apart from a mission's `hold`, which outlives it). Its brain thinks on, so course and target are there when it ends;
+  its fighters still launch, and it lays no mines. A repair or the loss of its power ends the shock.
 - **The tier.** A capital beyond the radius is a capital row (§17.14) holding `cruise_velocity`, the velocity its helm holds;
   parked, hull and rotors leave Jolt and the flight step; promoted, it comes back where its row is with the rotors placed.
 - **Jump points.** `can_open_jump_point` per hull type (Q22; the test cruiser can, as a test hull); `open_own_point(pool)` opens
@@ -115,6 +140,9 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
   scene: the body and damping, both drives flown natively, a flip, a rebase, the tier hand-over, a ram on the bow, a held point,
   the console); `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
   reactor lost, a drifting hulk, the magazine blowing, the console).
+  Healing and shock: Rust `damage_store::tests::healing`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on
+  the store and its copies, the data), `test_capital_recovery` (in the world: near and far, the limit, a retreat that holds, the
+  shock, the console), `test_healing_threads` (1 and 6 threads and `delayed` alike).
 - **Known gaps.** A rotor is kinematic, so as heavy as the world to Jolt: a capital ramming another's rotor is stopped as by a
   wall, and a ram on a rotor takes the rotor's motion but not its skin's own turn (a few m/s at the test hull). The tier's
   capital law caps at 2 m/s^2 whatever the hull. Engines with unequal shares fly as equal until the step takes a thrust per

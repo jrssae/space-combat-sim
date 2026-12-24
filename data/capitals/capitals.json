@@ -67,6 +67,24 @@
    "hulls": []
   }
  },
+ "healing": {
+  "_doc": "D12.11 (Q297): the hulls that heal (CapitalRecovery, damage_store/healing.rs). hulls: the share of its full hull each heals a second, shared among its sections not hit for quiet_s; the organic hulls (every Shadow and Vorlon ship with sections) 0.001, the semi-organic White Star and Victory half of it. limit_share: the most a ship heals, a share of its full hull, until it is repaired. A lost section, a mount, an engine or a bay never heals.",
+  "quiet_s": 10.0,
+  "limit_share": 0.2,
+  "hulls": {
+   "shadow_battlecrab": 0.001,
+   "shadow_scout": 0.001,
+   "vorlon_destroyer": 0.001,
+   "vorlon_heavy_cruiser": 0.001,
+   "isa_whitestar": 0.0005,
+   "isa_victory": 0.0005
+  }
+ },
+ "shock": {
+  "_doc": "D12.11 (Q297): a capital of one of these factions that loses a section drifts and holds its fire for hold_s (CapitalRecovery); another section lost starts it again.",
+  "hold_s": 8.0,
+  "factions": ["shadows"]
+ },
  "jump_facing": {
   "_doc": "M9.6-T14 (Q14): which way a hull faces as it crosses a jumpgate's plane, its jump-facing axis held within 5 degrees of the gate's axis. Every hull goes through nose first (forward) but those listed under reverse, which go through tail first (the Vorlons).",
   "reverse": ["vorlon_destroyer", "vorlon_heavy_cruiser", "vorlon_fighter"]
