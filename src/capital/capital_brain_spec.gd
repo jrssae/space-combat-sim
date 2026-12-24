@@ -10,6 +10,7 @@ const MOUNT_FIXED: int = 1
 const MOUNT_LAUNCHER: int = 2
 const MOUNT_BEAM: int = 3
 const MOUNT_PD: int = 4
+const MOUNT_HINGED: int = 5
 const ROLE_AC: int = 2
 const ROLE_PD: int = 3
 const POINT_ENGINE: int = 0
@@ -84,7 +85,11 @@ static func mounts(ship: CapitalShip) -> Dictionary:
 	var hardpoints: Dictionary = ship.hardpoints()
 	for m: Dictionary in CapitalGunMounts.of_hardpoints(hardpoints, ship.type_id):
 		var p: PackedFloat64Array = m["packed"]
-		var kind: int = MOUNT_LAUNCHER if p[0] > 0.5 else (MOUNT_FIXED if bool(m["on_axis"]) else MOUNT_TURRET)
+		var kind: int = MOUNT_TURRET
+		if p[0] > 0.5:
+			kind = MOUNT_LAUNCHER
+		elif bool(m["on_axis"]):
+			kind = MOUNT_HINGED if m.has("arc") else MOUNT_FIXED
 		var dps: float = p[2] * p[3] * p[4] / maxf(p[6], 0.01)
 		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), dps, p[8], kind, int(p[1]), ship)
 	for m: Dictionary in CapitalGunMounts.interceptors_of(hardpoints, ship.type_id):

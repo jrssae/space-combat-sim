@@ -57,17 +57,18 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
 
 | Weapon | Mounts | Where |
 |---|---|---|
-| `ea_plasma_heavy` | `plasma_heavy_r`, `_l` | two stacked barrels each in the well of the deck's slope, on a hinge: up and down only, from 5 degrees below level to 40 above (45 in all), at rest 12 above; the ship turns to aim them |
+| `ea_plasma_heavy` | `plasma_heavy_r`, `_l` | two stacked barrels each in the well of the deck's slope, on a hinge: up and down only, from 4 degrees below level to 41 above (45 in all; any lower and the shot meets the front of the bow's roof), at rest 12 above; the ship turns to aim them. The cradle and barrels are a model of their own, `ea_hyperion_cannon`; the hull holds the cheeks |
 | `ea_plasma_medium` | `plasma_flank_r`, `_l` | dome turrets on the forward hull's flanks |
 | `ea_pulse_light` | `pulse_tower`, `pulse_deck`, `pulse_engines`, `pulse_keel` | dome turrets on the crown, the deck, the engine block and the aft drum under the tower |
 | `ea_interceptor` | `interceptor_module`, `interceptor_keel` | dome turrets on the module and the fore drum under the tower |
-| `ea_particle_cannon` | `particle_r`, `_l` | round lenses in the fronts of the stubby side wings |
-| `ea_torpedo` | `torpedo_1`, `torpedo_2`, `_r` and `_l` | four vertical tubes under round covers on the module's roof |
+| `ea_particle_cannon` | `particle_r`, `_l` | round lenses in the fronts of the stubby side wings; their lines swing in to cross at the target's range, at most parallel. The forward hull's flanks let them turn in 4.3 degrees, so they cross no nearer than about 800 m ahead of the rods' tips |
+| `ea_torpedo` | `torpedo_1`, `torpedo_2`, `_r` and `_l` | four vertical tubes under round covers on the module's roof; their cone is 125 degrees round straight up, so they take a target at the ship's own height |
 
 - The nose's and the chin's rod arrays are antennas, straight ahead; they hold no weapon.
 - `bays[]`: three single-Starfury bays in each flank of the hangar bump, each with a roll-up door 21.9 x 12.1 m (a 17.9 x 8.1 m Starfury with 2 m
   clear, whatever the hull's length) and a hall 15.5 m deep.
 - `docking_ports[]`: one round port on the tower's aft face, no door. One shuttle at a time berths outside it; the ship carries none of its own (Q213).
+  The way in is `data/capitals/ship_docks.json`'s: the lane starts 150 m aft of the port, between the tower and the module.
 - `engines[]`: three bells, a third of the thrust each, facing aft, with their mouths' radius (32.6 m) for the plumes (T186).
   `lights[]`: the arrays' tips, the bays, the running lights, the tower's lamps and the floods. `jump_point`: 1 000 m ahead; its size is worked out from
   the hull (Q211). No capital has a bridge view (Q253).
@@ -98,7 +99,10 @@ Eleven, each one break-up chunk: `bow`, `magazine` (the forward hull's aft part 
 jump points. `capital spawn ea_hyperion` names it from the list (`EAS Hyperion`, `EAS Lexington`, ...).
 
 **Handling (Q200):** pitch and yaw at up to 20 degrees a second, a half turn from rest to rest in 18.4 s with its bow never past the heading
-(`tests/integration/test_warship_turns.gd`).
+(`tests/integration/test_warship_turns.gd`). The mass is a set number; the inertia is this hull's, and the torques go with it.
+
+**Weapons:** the brain keeps the bow on its target, since its heavy cannons and beams bear nowhere else. On its pilot's trigger the cannons
+are the guns, then the beams and the torpedoes; the domes fire by themselves.
 
 Look sheets (gitignored): `references/screenshots/M10-T22 Hyperion look sheet/`.
 

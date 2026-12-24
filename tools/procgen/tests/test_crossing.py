@@ -106,7 +106,7 @@ class OptIn(unittest.TestCase):
         for (hull_id, weapon), why in crossing.EXEMPT.items():
             self.assertIn(weapon, data["hulls"][hull_id]["weapons"], "an exemption for a gun the ship no longer carries")
             self.assertGreater(len(why), 20)
-        plasma = {**gun("bow"), crossing.OPT_IN: False, "weapon": "ea_plasma_heavy", "traverse_deg": 3.0}
+        plasma = {**gun("bow"), crossing.OPT_IN: False, "weapon": "ea_plasma_heavy", "traverse_deg": 0.0}
         self.assertEqual(crossing.not_crossing("ea_hyperion", [plasma]), [])
         self.assertEqual(len(crossing.not_crossing("ea_omega", [plasma])), 1)
 

@@ -257,6 +257,10 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
     });
     let on_line = match &crossing {
         Some((_, _, (meets, _))) => *meets,
+        None if m.hinged() => m.arc.is_some_and(|arc| {
+            let frame = tk::frame(&basis, Vector3::ZERO, Vector3::ZERO, m.axis, m.zero);
+            d < 1e-6 || arc.bears(&frame, scale(sub(aim, pivot), (1.0 / d) as f32), m.min_elevation, ck::aim_allowance(rows, j) / d)
+        }),
         None => !m.fixed || in_aim_cone(m, &basis, sub(aim, pivot), d),
     };
     let from = ck::line_from(m, pivot, normalized(xform(&basis, m.axis)));
@@ -274,7 +278,7 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
         return;
     }
     // A turret stays laid on its target, so back in play it fires without slewing round from where it last was.
-    if !m.fixed && !m.spec.launcher {
+    if (!m.fixed || m.hinged()) && !m.spec.launcher {
         let frame = tk::Frame {
             pivot,
             up: normalized(xform(&basis, m.axis)),

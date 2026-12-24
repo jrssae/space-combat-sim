@@ -297,6 +297,21 @@ fn guns_locked_ahead_below_the_middle_have_the_bow_pitched_up_until_their_line_m
 }
 
 #[test]
+fn guns_on_a_hinge_keep_the_bow_on_the_target_and_pitch_nothing() {
+    let at = v(1500.0, 0.0, -2600.0);
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, at, 1)]);
+    let mut high = hung_low(1);
+    high.mounts.iter_mut().for_each(|m| m.kind = MOUNT_HINGED);
+    let a = &think(&mut job(vec![entry(high.clone(), 0)]), &rows)[0];
+    assert_eq!(a.memory.attitude, 0, "they bear only ahead");
+    assert!((a.helm.expect("it steers").heading - normalized(at)).length() < 1e-3, "straight at it: they tilt by themselves");
+    // Beside a beam locked ahead the bow is pitched for the beam alone.
+    high.mounts.push(mount(v(0.0, -45.0, -200.0), v(0.0, 0.0, -1.0), 0.0, 5.0, 6000.0, MOUNT_BEAM, ROLE_AC));
+    let c = think(&mut job(vec![entry(high, 0)]), &rows)[0].helm.expect("it steers");
+    assert!(passes_over(c.heading, at, -45.0).abs() < 1.0, "the beam's line meets it: {:?}", c.heading);
+}
+
+#[test]
 fn guns_that_turn_or_balance_about_the_middle_pitch_nothing() {
     let at = v(0.0, 0.0, -4000.0);
     let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, at, 1)]);

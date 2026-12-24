@@ -106,8 +106,8 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   (`assets/weapons/<id>.tres`, T03's numbers; `barrels` bolts a shot, `burst_shots` a burst; the hull's `damage_scale` on an
   anti-capital weapon, Q54; a hull's own `weapon_damage` in place of a weapon's usual damage, its mines' too: the Vorchan II hits
   1.8 times as hard, Q185). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
-  usual 10 deg below the base) and slews at its traverse and elevation rates; a **fixed gun** (traverse under 90 deg: the
-  Hyperion's bow heavies, the Nova's 8 fixed pairs, Q71) aims only within its gimbal round its `forward` and holds targets in a
+  usual 10 deg below the base) and slews at its traverse and elevation rates; a **fixed gun** (traverse under 90 deg:
+  the Nova's 8 fixed pairs, Q71) aims only within its gimbal round its `forward` and holds targets in a
   cone 25 deg wider, so the helm can bring one onto its line; a **launcher** covers 120 deg round its cells' axis (its rounds climb
   out and turn; a torpedo tube 45 deg). Interceptor mounts are rows of the same table (§22.8), beams T12's.
 - **Locked ahead, crossing at the target's range (Q196).** Guns or beams that face straight ahead, off the ship's middle line and
@@ -121,8 +121,8 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   Every barrel of a mount has its own line to the point. Each shot of a burst, each tick of a sustained beam and each far roll
   (§22.14) takes the range of that moment. Such a gun or beam fires only when its turned line meets the target's hull (a charged
   beam waits), and it holds targets in a cone 25 deg round the ship's middle line for the helm; the brain sees a gun with no swing.
-  The Avioki's heavy pulse lasers, the Nova's fixed pairs and the Omega's bow pods use it. The Hyperion's bow heavies do not: they swing 3 deg
-  and lay themselves; the Vorchans' stand on the middle line. The maths is `native/src/crossing_kernels.rs`.
+  The Avioki's heavy pulse lasers, the Nova's fixed pairs, the Omega's bow pods and the Hyperion's beams use it. The Hyperion's roof cannons do
+  not: they tilt on a hinge (§22.17); the Vorchans' stand on the middle line. The maths is `native/src/crossing_kernels.rs`.
   A flown capital's mounts take the pilot's selected target, or none for parallel lines, with the trigger
   ([§22.18](flown-capital.md)); `crossing_lines(ship, target)` (`CapitalGuns`, `CapitalBeams`) tells where the lines run.
 - **Guns that turn through an arc** to one side of the ship (`rig`, `rig_up` and `arc` on the hardpoint; the Nova's swivel, interceptor

@@ -10,6 +10,7 @@ use crate::surface::from_packed;
 
 mod friends;
 mod heavy_spread;
+mod hinged;
 mod orders;
 mod piloted;
 

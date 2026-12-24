@@ -1,13 +1,14 @@
 //! Guns that turn on their ship: through an arc to one side of it, as a capital's swivel and hinged pairs do, or all the way
 //! round, as a turret does. How far round they turn, how far they tilt away from their base (and below level, where they may),
 //! where they rest, and the rule two neighbors share so they never swing into each other. A mount with an arc aims in the arc's own frame (its `axis` the turning axis, azimuth 0 the arc's middle); a mount
-//! without one never runs any of this. No engine type in this file but the maths builtins, and nothing allocated per tick.
+//! without one never runs any of this. A gun on a hinge that cannot turn at all (`Mount::hinged`) lays its tilt here and leaves the rest
+//! to its ship's helm. No engine type in this file but the maths builtins, and nothing allocated per tick.
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 use godot::builtin::Vector3;
 
 use crate::capital_gun_kernels::Mount;
-use crate::turret_kernels::{Aim, Frame, Gun, aim_by, angles_of, rig};
+use crate::turret_kernels::{Aim, Frame, Gun, aim_by, angles_of, direction_of, rig};
 
 /// A neighbor turns past abeam toward the other only while the other stays at least `keep_off` off its own way back.
 const ABEAM: f64 = FRAC_PI_2;
@@ -15,6 +16,8 @@ const ABEAM: f64 = FRAC_PI_2;
 /// pair is clear of its neighbor, so an idle one never keeps the other from its target.
 const IDLE_S: f64 = 2.0;
 const REST_RATE_RAD_S: f64 = 0.35;
+/// A hinged gun holds a target this far outside its swing, rad, so its ship's helm can bring it onto the line.
+pub const HELM_RAD: f64 = 25.0 * PI / 180.0;
 /// A battery starts to turn to its next shot this long before it can fire, s, and fires once laid this near its lead, rad.
 pub const AIM_AHEAD_S: f64 = 0.25;
 pub const LAID_RAD: f64 = 0.035;
@@ -66,8 +69,9 @@ pub struct Arc {
     pub half: f64,
     pub max_elevation: f64,
     pub floor: Floor,
-    /// The azimuth it rests at, level.
+    /// The azimuth it rests at, and how high its barrels lie there (level as made).
     pub rest: f64,
+    pub rest_tilt: f64,
     /// The mount it shares the air with (an index in the same rows), if any, and the azimuth of the way to it.
     pub neighbor: Option<usize>,
     pub toward: f64,
@@ -92,6 +96,7 @@ impl Arc {
             max_elevation: max_elevation.clamp(-FRAC_PI_2, FRAC_PI_2),
             floor: Floor::default(),
             rest: wrap(rest).clamp(-half, half),
+            rest_tilt: 0.0,
             neighbor: None,
             toward: 0.0,
             keep_off: 0.0,
@@ -248,8 +253,38 @@ pub fn aim(arc: &Arc, m: &Mount, f: &Frame, ship_velocity: Vector3, gun: &Gun, a
     })
 }
 
+impl Mount {
+    /// Whether it is a gun on a hinge: it tilts by itself, and its ship's helm turns it round. It fires as a fixed gun does, once
+    /// its barrels' line meets the target.
+    pub fn hinged(&self) -> bool {
+        self.fixed && self.arc.is_some()
+    }
+
+    /// The ship-frame way its helm brings onto a target: a hinged gun's level line, a fixed gun's axis (for a turret, its base's up).
+    pub fn helm_line(&self) -> Vector3 {
+        if self.hinged() { self.zero } else { self.axis }
+    }
+
+    /// Lays a hinged gun on its pilot's trigger for one tick: on the target at `at` moving at `velocity`, or level with none. The way
+    /// its barrels point (World).
+    pub fn lay_hinge(&mut self, f: &Frame, ship_velocity: Vector3, target: Option<(Vector3, Vector3)>, dt: f64) -> Vector3 {
+        let Some(arc) = self.arc else {
+            return f.up;
+        };
+        let gun = self.spec.gun();
+        (self.azimuth, self.elevation) = match target {
+            Some((at, velocity)) => {
+                let a = aim(&arc, self, f, ship_velocity, &gun, at, velocity, dt);
+                (a.azimuth, a.elevation)
+            }
+            None => arc.lay(self.azimuth, self.elevation, 0.0, 0.0, self.min_elevation, gun.traverse_rad_s * dt, gun.elevation_rad_s * dt),
+        };
+        direction_of(f, self.azimuth, self.elevation)
+    }
+}
+
 /// One tick of a mount on an arc that is not aiming as a gun does: a battery turns to where it wants its barrels, and one with
-/// nothing to aim at goes back to its rest, level, after a while.
+/// nothing to aim at goes back to its rest after a while.
 pub fn idle(m: &mut Mount, dt: f64) {
     let Some(mut arc) = m.arc else {
         return;
@@ -262,7 +297,7 @@ pub fn idle(m: &mut Mount, dt: f64) {
         arc.idle_s += dt;
     } else {
         let (turn, raise) = (traverse.min(REST_RATE_RAD_S) * dt, lift.min(REST_RATE_RAD_S) * dt);
-        (m.azimuth, m.elevation) = arc.lay(m.azimuth, m.elevation, arc.rest, 0.0, m.min_elevation, turn, raise);
+        (m.azimuth, m.elevation) = arc.lay(m.azimuth, m.elevation, arc.rest, arc.rest_tilt, m.min_elevation, turn, raise);
     }
     m.arc = Some(arc);
 }

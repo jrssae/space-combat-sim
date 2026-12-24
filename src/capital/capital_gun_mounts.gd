@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## - A **turret** (traverse all round) covers a cone round its base's `up` down to its lowest elevation (the usual 200 deg: 10
 ##   below the base); its barrel rests on the base toward the bow.
-## - A **fixed gun** (a mount whose traverse is under 90 deg: the Hyperion's bow guns, the Nova's pulse cannons, Q71) aims within
+## - A **fixed gun** (a mount whose traverse is under 90 deg: the Nova's pulse cannons, Q71) aims within
 ##   its gimbal round its `forward` and rests on that axis; its azimuth turns freely so only the elevation rate holds it back. It
 ##   holds targets in a wider cone (`FIXED_PICK_MARGIN_DEG` more) and fires when its ship's helm brings one onto its line.
 ## - A mount **locked ahead** (`crosses_ahead`, whatever its weapon does on other mounts) is a fixed gun with no swing whose shots
@@ -67,7 +67,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 					"barrel_m": float(entry.get("barrel_m", 0.0)), "crossing_m": float(entry["nearest_crossing_m"]),
 					"apart_m": float(entry.get("spread_m", 0.0))})
 			traverse = FIXED_AZIMUTH_DEG_S
-		elif float(entry.get("traverse_deg", 180.0)) < FIXED_TRAVERSE_DEG:
+		elif float(entry.get("traverse_deg", 180.0)) < FIXED_TRAVERSE_DEG and not CapitalGunArcs.has_arc(entry):
 			var elevations: Array = entry.get("elevation_deg", [-3.0, 3.0])
 			var gimbal: float = maxf(float(entry.get("traverse_deg", 0.0)), maxf(absf(float(elevations[0])), absf(float(elevations[1]))))
 			m.merge({"axis": forward, "zero": up, "half_deg": gimbal, "pick_half_deg": gimbal + FIXED_PICK_MARGIN_DEG, "on_axis": true,

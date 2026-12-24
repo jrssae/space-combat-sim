@@ -151,6 +151,21 @@ func test_a_turret_turns_all_the_way_round_and_tilts_below_level() -> void:
 		assert_gt(rad_to_deg(axis.angle_to(Vector3(0.0, -up, 0.0))), float(m["cone_half_deg"]), "but not through the ship")
 
 
+func test_a_hinge_only_tilts_and_rests_raised() -> void:
+	var entry: Dictionary = {"name": "gun", "kind": "turret", "position": [9.0, 38.0, -434.0], "rig_up": [0.0, 1.0, 0.0],
+			"arc": {"from_deg": 0.0, "to_deg": 0.0, "rest_deg": 0.0, "tilt_deg": [-5.0, 40.0], "rest_tilt_deg": 12.0}}
+	var m: Dictionary = CapitalGunArcs.of_entry(entry)
+	assert_eq([m["axis"], m["zero"]], [Vector3.UP, Vector3.FORWARD])
+	var rows: Object = NativeLib.instantiate(&"ScsCapitalGuns")
+	rows.add_owner(1, PackedInt64Array([1]))
+	var packed: PackedFloat64Array = CapitalGunMounts.packed(WeaponSpec.of_weapon(&"ea_plasma_heavy"), 1.0, 8.0)
+	var index: int = int(rows.add_mount(1, Vector3.ZERO, m["axis"], m["zero"], m["half_deg"], m["pick_half_deg"], m["on_axis"], 50.0, packed, Color.WHITE))
+	rows.set_mount_arc(index, 0.0, 40.0, 0.0, -1, 0.0, 0.0, 0.0, 0.0)
+	for tilt: float in [12.0, 60.0, -30.0]:
+		rows.set_mount_rest_tilt(index, tilt)
+		assert_almost_eq(rad_to_deg((rows.arc_poses(1) as PackedFloat64Array)[1]), clampf(tilt, -5.0, 40.0), 1e-6, "it rests there, inside its swing")
+
+
 func test_a_floor_by_bearing_is_the_same_on_every_side_of_the_ship() -> void:
 	for up: float in [1.0, -1.0]:
 		for side: float in [1.0, -1.0]:
@@ -181,7 +196,7 @@ func test_a_gun_that_tilts_below_level_starts_level() -> void:
 		assert_almost_eq(rad_to_deg(poses[2 * k + 1]), [0.0, 0.0, 10.0][k], 1e-6, "level, or its lowest where that is above")
 
 
-func test_the_hyperions_heavies_are_fixed_and_its_damage_scale_takes_its_anti_capital_weapons() -> void:
+func test_the_hyperions_heavies_are_hinged_and_its_damage_scale_takes_its_anti_capital_weapons() -> void:
 	var hp: Dictionary = _hardpoints("ea_hyperion")
 	if hp.is_empty():
 		pending("the Hyperion is not generated (scripts/gen_assets.sh)")
@@ -192,8 +207,12 @@ func test_the_hyperions_heavies_are_fixed_and_its_damage_scale_takes_its_anti_ca
 		var packed: PackedFloat64Array = m["packed"]
 		match str(m["weapon"]):
 			"ea_plasma_heavy":
-				assert_true(m["on_axis"], "the bow heavies are fixed")
-				assert_eq(m["half_deg"], 3.0, "within their 3 deg gimbal")
+				var arc: Dictionary = m["arc"]
+				assert_true(m["on_axis"], "the roof cannons never turn: the helm aims them")
+				assert_eq([arc["half_deg"], 90.0 - float(m["half_deg"]), arc["max_elevation_deg"], arc["rest_tilt_deg"]], [0.0, -4.0, 41.0, 12.0],
+						"they tilt through 45 degrees")
+				assert_eq([m["cone_axis"], m["cone_half_deg"]], [Vector3.FORWARD, 0.0], "locked ahead, for the brain")
+				assert_eq(FlownWeapons.mode_of_gun(m), FlownWeapons.Mode.GUNS, "on its pilot's trigger")
 				assert_almost_eq(packed[2], spec.damage * scale, 1e-9, "Q54's scale on an anti-capital gun")
 			"ea_torpedo":
 				assert_eq(m["half_deg"], 125.0, "its tubes stand upright: their cone reaches below level")

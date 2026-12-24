@@ -1,4 +1,4 @@
-"""``ea_hyperion``: the Hyperion-class heavy cruiser on the capital framework. Size, sections, the sixteen mounts with their arcs, the six
+"""``ea_hyperion``: the Hyperion-class heavy cruiser on the capital framework. Size, sections, the sixteen mounts with their arcs, the roof cannons' own model, the six
 Starfury bays and the docking port, the marks and the lamps, a symmetric hull, collision coverage, the class budget, its look, the
 measured table's license and each part's sections against the reference model (docs/agent-workflow.md, "STL fidelity").
 
@@ -18,6 +18,7 @@ import numpy as np
 from tools.procgen.assets import ASSETS, BUILD_ALONE
 from tools.procgen.assets import ea_hyperion as eh
 from tools.procgen.core import capital as cap
+from tools.procgen.core import collision as col
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
@@ -25,7 +26,8 @@ from tools.procgen.core.geometry import Mesh
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_hyperion_dims as dims
 from tools.procgen.parts import ea_hyperion_fidelity as fid
-from tools.procgen.styles.ea_hyperion import DEFAULT_LOOK, LOOKS, ea_hyperion
+from tools.procgen.parts import ea_hyperion_guns as guns
+from tools.procgen.styles.ea_hyperion import DEFAULT_LOOK, LOOKS, ea_hyperion, gun_style
 from tools.procgen.tests import bay_interiors
 from tools.procgen.tests.budget_table import read_budgets
 from tools.refview import ea_hyperion_measure as measure
@@ -81,18 +83,21 @@ class HyperionBuildTests(unittest.TestCase):
             self.assertAlmostEqual(self.weapons[name]["position"][0], 0.0, places=4, msg=f"{name} is on the axis")
         self.assertLess(self.weapons["interceptor_keel"]["position"][2], self.weapons["pulse_keel"]["position"][2], "the fore one under the tower")
 
-    def test_the_roof_cannons_look_ahead_over_the_bow(self) -> None:
+    def test_the_roof_cannons_only_tilt_and_their_lowest_shot_clears_the_bow(self) -> None:
         for side in "rl":
             gun = self.weapons[f"plasma_heavy_{side}"]
-            self.assertEqual((gun["forward"], gun["barrels"]), ([0.0, 0.0, -1.0], 2))
+            arc = gun["arc"]
+            self.assertEqual((gun["rig"], gun["rig_up"], gun["traverse_deg"], gun["barrels"]), (guns.CANNON_RIG, [0.0, 1.0, 0.0], 0.0, 2))
+            self.assertEqual((arc["from_deg"], arc["to_deg"], arc["tilt_deg"], arc["rest_tilt_deg"]), (0.0, 0.0, [-4.0, 41.0], 12.0), "45 degrees in all, the ship turns to aim")
             hinge = self.authored(gun["position"])
-            at_bow = hinge[1] + np.tan(np.radians(gun["elevation_deg"][0])) * (hinge[2] - dims.BOW_Z)
-            self.assertGreater(float(at_bow), dims.ROOF_Y, "the lowest shot passes over the bow's roof")
+            at_bow = hinge[1] + np.tan(np.radians(-4.0)) * (hinge[2] - dims.BOW_Z) - guns.CANNON_GAP / np.cos(np.radians(4.0))
+            self.assertGreater(float(at_bow) - dims.ROOF_Y, 1.5, "the lower barrel's lowest shot, 1 m in radius, passes over the bow's roof")
 
-    def test_the_beams_look_straight_ahead_and_the_torpedoes_leave_upward(self) -> None:
+    def test_the_beams_cross_ahead_and_the_torpedoes_leave_upward(self) -> None:
         for side in "rl":
             beam = self.weapons[f"particle_{side}"]
-            self.assertEqual((beam["forward"], beam["arc_deg"]), ([0.0, 0.0, -1.0], 7.0))
+            self.assertEqual((beam["forward"], beam["arc_deg"], beam["crosses_ahead"]), ([0.0, 0.0, -1.0], 0.0, True))
+            self.assertLess(beam["nearest_crossing_m"], 1500.0, "from the ship's middle: the forward hull's flanks let them turn in some 4 degrees")
         tubes = [w for w in self.hp["weapons"] if w["kind"] == "missile"]
         module = self.authored(self.weapons["interceptor_module"]["position"])
         for tube in tubes:
@@ -196,6 +201,12 @@ class HyperionSpecTests(unittest.TestCase):
             band = style.material("saucer_yellow")
             self.assertTrue(0.3 < band.emissive_strength <= 1.0 and band.emissive[0] > band.emissive[1] > 4.0 * band.emissive[2], "the crown's yellow band glows, without a flare")
 
+    def test_the_domes_barrels_are_not_solid(self) -> None:
+        barrels = [m for m in eh.modules() if "_barrels" in m.name]
+        self.assertEqual(len(barrels), 7, "six on the middle line and the starboard flank's")
+        for m in barrels:
+            self.assertEqual((m.shapes, m.covered), ((), False), f"{m.name} would block its own turret's shots ahead")
+
     def test_the_measured_table_carries_its_license(self) -> None:
         table = dims.measured()
         self.assertIn("CC BY-NC-SA 4.0", table["_licence"])
@@ -203,6 +214,41 @@ class HyperionSpecTests(unittest.TestCase):
 
 
 @unittest.skipUnless(measure.STL.is_file(), "the reference model is gitignored, so it is not on every machine")
+class RoofCannonTests(unittest.TestCase):
+    """The model of what tilts on the roof cannons' hinges."""
+
+    def setUp(self) -> None:
+        self.rig = guns.cannon_rig(gun_style())
+        self.tilting = next(n for n in self.rig.nodes if n.name == "pitch")
+
+    def test_it_builds_in_the_turret_rigs_format(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = ASSETS[guns.CANNON_RIG](BuildContext(Path(tmp), seed=42, options={"model_atlas_px": 256}))
+        self.assertEqual([n["name"] for n in out.manifest["turret"]["rig"]], ["yaw", "pitch"])
+        self.assertEqual([p["name"] for p in out.manifest["collision"]["pieces"]], ["pair"], "the hinge is not solid: the cheeks are the hull's")
+        self.assertEqual(out.manifest["turret"]["pitch_muzzles"], [[0.0, -3.4, -50.0], [0.0, 3.4, -50.0]])
+
+    def test_its_shapes_cover_the_gun_and_a_shot_starts_ahead_of_them(self) -> None:
+        shapes = guns.cannon_shapes()
+        col.check_budget(guns.CANNON_RIG, list(shapes))
+        points = np.concatenate([m.vertices[m.faces].mean(axis=1) for _, m in self.tilting.meshes])
+        self.assertLess(col.gaps(shapes, points).max(), 1.6)
+        self.assertGreater(min(float(np.asarray(q.points)[:, 2].min()) for q in shapes), -guns.CANNON_LENGTH)
+
+    def test_no_tilt_brings_it_into_the_hull(self) -> None:
+        hull = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in cp.with_twins(eh.modules())])
+        hull = hull - np.array([guns.CANNON_X, guns.CANNON_Y, guns.CANNON_Z])
+        near = hull[(np.abs(hull[..., 0]).min(axis=1) < 2.7) & (hull[..., 2].max(axis=1) > -60.0) & (hull[..., 2].min(axis=1) < 12.0) & (hull[..., 1].max(axis=1) > -40.0)]
+        w = np.random.default_rng(3).dirichlet((1.0, 1.0, 1.0), 400)
+        skin = np.einsum("kc,tcx->tkx", w, near).reshape(-1, 3)
+        skin = skin[np.abs(skin[:, 0]) < 2.7]
+        for tilt in np.radians(np.linspace(*guns.CANNON_TILT_DEG, 10)):
+            c, d = np.cos(tilt), np.sin(tilt)
+            ahead, over = -c * skin[:, 2] + d * skin[:, 1], d * skin[:, 2] + c * skin[:, 1]  # in the cradle's own frame
+            self.assertFalse(((ahead > 14.0) & (ahead < 50.0) & (np.abs(over) < 5.4)).any(), f"a barrel meets the hull at {np.degrees(tilt):.0f} degrees")
+            self.assertFalse(((ahead > -7.0) & (ahead <= 14.0) & (np.abs(over) < 4.0)).any(), f"the cradle meets the hull at {np.degrees(tilt):.0f} degrees")
+
+
 class HyperionSectionTests(unittest.TestCase):
     """Each part's sections against the reference model: IoU >= 0.90, or waived for the picture that overrules it."""
 

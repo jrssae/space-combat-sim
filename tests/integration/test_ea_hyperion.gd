@@ -2,8 +2,8 @@ extends GutTest
 ## The Hyperion-class heavy cruiser in the real main scene (M10-T22; the hull checklist's headless test), on its generated asset:
 ## it spawns from its catalogue entry under the show's name and the next on its list, wears its name on the bow, the roof and the tower,
 ## flies on the native flight step, takes the player's fire on its sections (flown by the renegades, so the Starfury's guns can
-## hurt it) and, when destroyed, leaves play by the destruction director's plan with its sections gone from the core. Its own
-## guns wait for T14.
+## hurt it) and, when destroyed, leaves play by the destruction director's plan with its sections gone from the core. Its
+## roof cannons tilt by themselves onto what its helm brings ahead, and a crew shuttle docks at its one port.
 
 const TYPE: StringName = &"ea_hyperion"
 const SPEED_UP: float = 4.0
@@ -106,7 +106,7 @@ func test_it_spawns_named_and_wears_its_name() -> void:
 	assert_eq(cap.spec.propulsion, CapitalPropulsion.REACTION)
 	assert_eq(CapitalPropulsion.main_count(cap.layout), 4, "three bells, the centre one listed on both sides")
 	assert_true(cap.surfaces_held())
-	assert_true(cap.rotors.is_empty(), "no rotating section")
+	assert_eq(cap.rotors.size(), 2, "the two roof cannons' moving models, and no rotating section")
 	# HYPERION across the bow over its dark print, along each side of the roof and on each flank of the tower; its hull number 21 over a
 	# dark print on each flank of the hull; one quad a letter. The emblem on each flank of the tower is one sharp picture; no red X on a loyal ship.
 	var letters: Array[HullMarkNode] = _letters(cap)
@@ -219,3 +219,142 @@ func test_its_bay_doors_are_shut_and_roll_open_on_command() -> void:
 	var result: ConsoleResult = DebugConsole.registry.execute_tokens(["capital", "doors", "open"])
 	assert_true(result.ok, result.error)
 	assert_string_contains(DebugConsole.registry.execute_tokens(["capital", "doors"]).text(), "open")
+
+
+# A capital of `type` holding still `ahead_m` along `cap`'s bow, `aside_m` to its right and `up_m` over it, that never shoots or dies.
+func _target(cap: CapitalShip, type: StringName, ahead_m: float, up_m: float, aside_m: float = 0.0) -> CapitalShip:
+	var target: CapitalShip = CapitalShip.create(type, Factions.RAIDERS, "Target", main.world.rest_velocity())
+	assert_not_null(target)
+	if target == null:
+		return null
+	var at: Vector3 = cap.global_transform * Vector3(aside_m, up_m, -ahead_m)
+	main.world.spawn(target, main.world.to_universe(at), cap.global_basis.rotated(cap.global_basis.y, 0.5 * PI))
+	target.set_course(-target.global_basis.z, main.world.rest_velocity())
+	target.damageable.invulnerable = true
+	CapitalGuns.of(main.world).hold(target, true)
+	CapitalGuns.of(main.world).hold_interceptors(target, true)
+	CapitalBeams.of(main.world).hold(target, true)
+	return target
+
+
+# The Hyperion alone at rest 4 km ahead of the player, its helm holding its heading.
+func _holding() -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(TYPE, Factions.EARTH_ALLIANCE, "EAS Hyperion", main.world.rest_velocity())
+	assert_not_null(cap, "the Hyperion is generated (scripts/gen_assets.sh)")
+	if cap == null:
+		return null
+	main.world.spawn(cap, main.world.to_universe(main.ship.global_position - main.ship.global_basis.z * 4000.0), main.ship.global_basis)
+	cap.set_course(-cap.global_basis.z, main.world.rest_velocity())
+	return cap
+
+
+func _tilt_deg(pair: CapitalGunPair) -> float:
+	return rad_to_deg(asin((-pair.tilted(pair.aimed).basis.z).y))
+
+
+func test_its_roof_cannons_tilt_onto_a_target_ahead_and_fire_down_their_barrels() -> void:
+	var cap: CapitalShip = _holding()
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	assert_eq(cap.gun_pairs.size(), 2, "a moving model on each roof cannon")
+	for pair: CapitalGunPair in cap.gun_pairs:
+		assert_eq(pair.section, "bow")
+		assert_almost_eq(_tilt_deg(pair), 12.0, 0.01, "%s rests raised" % pair.mount)
+	var off: Array[float] = []
+	var own_hits: Array[String] = []
+	cap.section_hit.connect(func(section: String, _info: HitInfo) -> void: own_hits.append(section))
+	CapitalGuns.of(main.world).shot_fired.connect(func(at: Vector3, weapon: String, ship_id: int) -> void:
+		if weapon != "ea_plasma_heavy" or ship_id != cap.get_instance_id():
+			return
+		var best: float = INF
+		for pair: CapitalGunPair in cap.gun_pairs:
+			for y: float in [-3.4, 3.4]:
+				best = minf(best, (cap.global_transform * pair.tilted(pair.aimed) * Vector3(0.0, y, -50.0)).distance_to(at))
+		off.append(best))
+	var hits: Array[int] = [0]
+	for up_deg: float in [25.0, -3.0]:
+		var target: CapitalShip = _target(cap, &"ea_nova", 4000.0 * cos(deg_to_rad(up_deg)), 4000.0 * sin(deg_to_rad(up_deg)))
+		if target == null:
+			return
+		target.section_hit.connect(func(_section: String, info: HitInfo) -> void:
+			hits[0] += 1 if info.shooter_id == cap.get_instance_id() and info.cause == HitInfo.CAUSE_BOLT and info.damage > 25.0 else 0)
+		off.clear()
+		hits[0] = 0
+		await _fly(16.0)
+		for pair: CapitalGunPair in cap.gun_pairs:
+			assert_almost_eq(_tilt_deg(pair), up_deg, 3.0, "%s lies on a target %.0f degrees up" % [pair.mount, up_deg])
+			assert_almost_eq(pair.aimed.x, 0.0, 1e-6, "and never turned")
+		assert_gte(off.size(), 6, "both fire at %.0f degrees" % up_deg)
+		assert_lt(off.max() if not off.is_empty() else INF, 3.0, "from their drawn muzzles")
+		assert_gt(hits[0], 3, "and hit it at %.0f degrees" % up_deg)
+		target.queue_free()
+		await wait_physics_frames(3)
+	assert_eq(own_hits, [] as Array[String], "nothing it fires hits itself")
+	await _fly(8.0)
+	for pair: CapitalGunPair in cap.gun_pairs:
+		assert_almost_eq(_tilt_deg(pair), 12.0, 0.1, "%s goes back to its rest" % pair.mount)
+
+
+func test_its_dome_turrets_fire_over_their_own_barrels_ahead_and_abeam(ahead: bool = use_parameters([true, false])) -> void:
+	var cap: CapitalShip = _holding()
+	if cap == null:
+		return
+	var target: CapitalShip = _target(cap, &"ea_nova", 2600.0 if ahead else 0.0, 0.0, 0.0 if ahead else 2600.0)
+	if target == null:
+		return
+	await _fly(16.0)
+	var guns: CapitalGuns = CapitalGuns.of(main.world)
+	var shots: Dictionary[String, int] = {}
+	for k: int in guns.mounts_of(cap):
+		var s: Dictionary = guns.state(k)
+		shots[str(s["mount"]["name"])] = int(s["shots"])
+	for mount: String in ["pulse_tower", "pulse_deck", "pulse_keel", "plasma_flank_r"] + ([] if ahead else ["pulse_engines"]):
+		assert_gt(shots[mount], 0, "%s fires %s (%s)" % [mount, "ahead" if ahead else "abeam", shots])
+	assert_eq(shots["plasma_flank_l"] > 0, ahead, "the far flank's only ahead")
+	for mount: String in ["torpedo_1_r", "torpedo_1_l", "torpedo_2_r", "torpedo_2_l"]:
+		assert_gt(shots[mount], 0, "%s takes a target at the ship's own height" % mount)
+
+
+func test_its_brain_turns_the_ship_to_bring_the_roof_cannons_on() -> void:
+	var cap: CapitalShip = _holding()
+	if cap == null:
+		return
+	var target: CapitalShip = _target(cap, &"ea_nova", 0.0, 0.0, 4000.0)
+	if target == null:
+		return
+	var heavy: Array[int] = [0]
+	CapitalGuns.of(main.world).shot_fired.connect(func(_at: Vector3, weapon: String, ship_id: int) -> void:
+		heavy[0] += 1 if weapon == "ea_plasma_heavy" and ship_id == cap.get_instance_id() else 0)
+	await _fly(5.0)
+	assert_eq(heavy[0], 0, "a target abeam is off their line")
+	cap.release_helm()
+	await _fly(90.0, func() -> bool: return heavy[0] >= 6)
+	assert_gte(heavy[0], 6, "its helm turned them onto it")
+	assert_gt((-cap.global_basis.z).dot((target.global_position - cap.global_position).normalized()), 0.99, "bow on")
+
+
+func test_a_crew_shuttle_docks_at_its_port_and_leaves_again() -> void:
+	var cap: CapitalShip = _holding()
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	var dock: ShipDock = cap.dock
+	assert_not_null(dock, "its port makes it a place to dock")
+	if dock == null:
+		return
+	assert_eq(dock.ports.count(), 1)
+	assert_eq(dock.free_count(), 1)
+	var why: Array[String] = []
+	var shuttle: Combatant = main.ship_docks.send_craft(dock, &"ea_shuttle", 0, why)
+	assert_not_null(shuttle, "a crew shuttle is sent in: %s" % [why])
+	if shuttle == null:
+		return
+	await _fly(240.0, func() -> bool: return dock.docked_count() == 1)
+	assert_eq(dock.docked_count(), 1, "it mated (%s)" % dock.describe_visits())
+	assert_eq(dock.free_count(), 0, "one craft at a time")
+	assert_eq(shuttle.damageable.hull.fraction(), 1.0, "and never touched the hull")
+	assert_eq(main.ship_docks.undock_ship(shuttle.display_name), "")
+	await _fly(90.0, func() -> bool: return dock.free_count() == 1)
+	assert_eq(dock.free_count(), 1, "it left")
+	assert_eq(shuttle.damageable.hull.fraction(), 1.0)

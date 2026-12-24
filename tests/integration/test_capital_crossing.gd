@@ -1,17 +1,18 @@
 extends GutTest
-## Guns and beams locked ahead whose shots cross at the target's range, on the three hulls that have them (the Avioki's heavy
-## pulse lasers, the Nova's fixed pairs, the Omega's bow pods): both sides' lines meet on the ship's middle line at the target's
+## Guns and beams locked ahead whose shots cross at the target's range, on the hulls that have them (the Avioki's heavy
+## pulse lasers, the Nova's fixed pairs, the Omega's bow pods, the Hyperion's beams): both sides' lines meet on the ship's middle line at the target's
 ## range, close, middling and far; nearer than the ship's nearest safe crossing they stay there; with no target they run straight
 ## ahead; and a hull narrower than the guns stand apart, bow-on at the guns' height, is hit from both sides.
 
 const SPEED_UP: float = 4.0
 ## Per hull: its catalog id, its faction, its mounts that cross (by the start of their names) and how many there are, the ranges (m) its shots are flown
-## at, and how far below its middle those guns stand.
+## at, how far below its middle those guns stand, and how many hits each of its beams lands at least in one flight (a sustained one's by default).
 const HULLS: Dictionary = {
 	&"brakiri_avioki": {"faction": &"brakiri", "mounts": ["pulse_heavy"], "count": 4, "ranges": [1200.0, 2500.0, 5000.0], "drop_m": 123.0},
 	&"ea_nova": {"faction": &"earth_alliance", "mounts": ["pulse_bow", "pulse_wing", "pulse_fore"], "count": 8,
 			"ranges": [1800.0, 2600.0, 3600.0], "drop_m": 0.0},
 	&"ea_omega": {"faction": &"earth_alliance", "mounts": ["beam_fore", "pulse_bow"], "count": 4, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0},
+	&"ea_hyperion": {"faction": &"earth_alliance", "mounts": ["particle"], "count": 2, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 45.0, "beam_hits": 1},
 }
 
 var main: Main
@@ -202,17 +203,18 @@ func test_its_shots_land_from_both_sides_on_a_narrow_hull_at_every_range_and_nev
 		var lit: Dictionary = {}
 		await _fly(16.0, func() -> bool:
 			for k: int in emitters:
-				if int(beams.state(k)["phase"]) == 2:
+				if int(beams.state(k)["phase"]) in [1, 2]:  # charging or firing: a pulse is over in a tick
 					lit[k] = true
 			return false)
 		var fired: Dictionary = {}
 		for k: int in rows:
 			if int(guns.state(k)["shots"]) > int(shots[k]):
 				fired[signf((guns.state(k)["mount"]["position"] as Vector3).x)] = true
-		assert_eq(fired.size(), 2, "%s: guns on both sides fire at %.0f m" % [type, range_m])
-		assert_gt(landed[0], 4, "%s: their bolts land at %.0f m" % [type, range_m])
+		if not rows.is_empty():
+			assert_eq(fired.size(), 2, "%s: guns on both sides fire at %.0f m" % [type, range_m])
+			assert_gt(landed[0], 4, "%s: their bolts land at %.0f m" % [type, range_m])
 		assert_eq(lit.size(), emitters.size(), "%s: every locked beam lights at %.0f m" % [type, range_m])
-		assert_gte(landed[1], 60 * emitters.size(), "%s: and land at %.0f m" % [type, range_m])
+		assert_gte(landed[1], int(hull.get("beam_hits", 60)) * emitters.size(), "%s: and land at %.0f m" % [type, range_m])
 		gut.p("%s at %.0f m: %d bolts landed, %d beam hits, %d of %d guns fired, %d of %d beams" % [type, range_m, landed[0], landed[1],
 				rows.filter(func(k: int) -> bool: return int(guns.state(k)["shots"]) > int(shots[k])).size(), rows.size(), lit.size(), emitters.size()])
 	assert_eq(own_hits, [] as Array[String], "nothing it fires hits itself")

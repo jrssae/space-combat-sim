@@ -17,6 +17,7 @@ from collections.abc import Mapping
 
 from ..core.color import capture_albedo
 from ..core.geometry import Material
+from . import Style
 from .capital import CapitalStyle
 from .ea_capital import Look, bay_metal_materials, capital_style
 from .ea_civilian import lin
@@ -61,6 +62,14 @@ def ea_hyperion(look: str = DEFAULT_LOOK, livery: Mapping[str, int] | None = Non
     return dataclasses.replace(style, style=dataclasses.replace(style.style, materials=materials, panel_line_darkness=SEAM_SHADE, extra=extra), surface={"edge_band": dict(EDGE_BAND), "coat": dict(COAT)})
 
 
+def gun_style(look: str = DEFAULT_LOOK) -> Style:
+    """The paint of a gun that is a model of its own: the hull's, as it reads under its near tile, which the gun goes without, and with no
+    edge band."""
+    style, mean = ea_hyperion(look).style, TILE.mean()
+    materials = {k: m if m.emissive_strength > 0.0 else dataclasses.replace(m, albedo=tuple(c * mean for c in m.albedo)) for k, m in style.materials.items()}
+    return dataclasses.replace(style, materials=materials, extra={**style.extra, "crease_band_m": 0.0})
+
+
 # The roles only this hull paints: (sRGB, metallic, roughness, plain without weathering).
 TRIM: dict[str, tuple[int, float, float, bool]] = {
     "antenna": (0x3A3C40, 0.6, 0.45, True), "teal": (0x3E6E74, 0.25, 0.6, False),
@@ -92,4 +101,4 @@ def smooth_barrels(materials: Mapping[str, Material]) -> dict[str, Material]:
     return {role: dataclasses.replace(m, smooth=True) if role in SMOOTH_ROLES else m for role, m in materials.items()}
 
 
-__all__ = ["DEFAULT_LOOK", "LOOKS", "PAINT", "SKIN", "SMOOTH_ROLES", "ea_hyperion", "smooth_barrels", "trim_materials"]
+__all__ = ["COAT", "DEFAULT_LOOK", "LOOKS", "PAINT", "SKIN", "SMOOTH_ROLES", "ea_hyperion", "gun_style", "smooth_barrels", "trim_materials"]

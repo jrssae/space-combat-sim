@@ -1,10 +1,11 @@
 """``ea_hyperion``: the Earth Alliance Hyperion-class heavy cruiser on the capital framework (``core/capital.py``;
-docs/assets-capital/ships/ea_hyperion.md), 1 188 m from the antenna rods' tips to the bells. A different class from the Omega: its own parts and its
+docs/assets-capital/ships/ea_hyperion.md), and ``ea_hyperion_cannon``, its roof cannon's tilting part. 1 188 m from the antenna rods' tips to the bells. A different class from the Omega: its own parts and its
 own style (``styles/ea_hyperion.py``), with the fleet's shared features (red-lit bays, the renegades' red X, the loadout check).
 
 The structure is ``parts/ea_hyperion.py``; this file stands the guns on it and names the damage sections. The guns:
 
-* 2 heavy plasma cannons on the bow's roof, two stacked barrels each, hinged up and down; the ship turns to aim them;
+* 2 heavy plasma cannons on the bow's roof, two stacked barrels each, hinged up and down; the ship turns to aim them. What tilts is a
+  model of its own, which the mount's ``rig`` names, and its ``arc`` says how far it goes;
 * 2 beams in the fronts of the stubby side wings, crossing on the target;
 * 2 medium plasma dome turrets, one on each flank;
 * 4 light pulse turrets: the crown's, the deck's and the engine block's domes and the aft drum under the tower;
@@ -27,13 +28,14 @@ from ..core import capital as cap
 from ..core.bleed import split_hard_corners
 from ..core.context import AssetOutputs, BuildContext
 from ..parts import capital as cp
+from ..parts import capital_gun_rigs as rigs
 from ..parts import ea_hyperion as hy
 from ..parts import ea_hyperion_guns as guns
 from ..parts.capital_flush import set_back_flush_parts
 from ..parts.ea_hyperion_dims import BLOCK_Y, DECK_TOP, MODULE_Y
 from ..parts.ea_hyperion_tower import CROWN_DRUM_TOP, CROWN_Z, DRUM_FOOT, DRUM_ZS
 from ..styles import Style
-from ..styles.ea_hyperion import DEFAULT_LOOK, ea_hyperion
+from ..styles.ea_hyperion import COAT, DEFAULT_LOOK, ea_hyperion, gun_style
 
 ASSET_ID = "ea_hyperion"
 GENERATOR_VERSION = 2
@@ -63,22 +65,27 @@ COVER_TOLERANCE_M, COVER_REACH_M = 1.5, 4.0  # the reach: half the width of the 
 
 PULSE, PLASMA_MEDIUM, PLASMA_HEAVY = "ea_pulse_light", "ea_plasma_medium", "ea_plasma_heavy"
 PARTICLE, TORPEDO, INTERCEPTOR = "ea_particle_cannon", "ea_torpedo", "ea_interceptor"
+Vec3 = tuple[float, float, float]
 UP, DOWN, RIGHT, FORE, AFT = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 0.0, 1.0)
 
 
 def weapon_modules(s: Style) -> list[cp.Module]:
     """Every weapon mount in its place and section (centre mounts and the starboard one of each pair)."""
-    dome = guns.dome_turret
+
+    def dome(section: str, weapon: str, name: str, radius: float, at: Vec3, up: Vec3, forward: Vec3 = FORE) -> list[tuple[str, cp.Module, str]]:
+        kind, tilt = (cp.INTERCEPTOR, (0.0, 90.0)) if weapon == INTERCEPTOR else (cp.TURRET, (-5.0, 85.0))
+        return [(section, m.mounted(at, up, forward), weapon) for m in guns.dome_turret(name, radius, s, kind, tilt)]
+
     centre = [
-        ("bridge", dome("pulse_tower", 15.6, s).mounted((0.0, CROWN_DRUM_TOP - 0.2, CROWN_Z), UP, FORE), PULSE),
-        ("magazine", dome("pulse_deck", 21.3, s).mounted((0.0, DECK_TOP[-1][1] - 0.2, 346.3), UP, FORE), PULSE),
-        ("reactor", dome("interceptor_module", 21.3, s, cp.INTERCEPTOR, (0.0, 90.0)).mounted((0.0, MODULE_Y[1] - 0.2, 853.0), UP, FORE), INTERCEPTOR),
-        ("engines", dome("pulse_engines", 21.3, s).mounted((0.0, BLOCK_Y[1] - 0.2, 1118.0), UP, FORE), PULSE),
-        ("bridge", dome("interceptor_keel", 15.0, s, cp.INTERCEPTOR, (0.0, 90.0)).mounted((0.0, DRUM_FOOT + 0.2, DRUM_ZS[0]), DOWN, FORE), INTERCEPTOR),
-        ("bridge", dome("pulse_keel", 15.0, s).mounted((0.0, DRUM_FOOT + 0.2, DRUM_ZS[1]), DOWN, AFT), PULSE),
+        *dome("bridge", PULSE, "pulse_tower", 15.6, (0.0, CROWN_DRUM_TOP - 0.2, CROWN_Z), UP),
+        *dome("magazine", PULSE, "pulse_deck", 21.3, (0.0, DECK_TOP[-1][1] - 0.2, 346.3), UP),
+        *dome("reactor", INTERCEPTOR, "interceptor_module", 21.3, (0.0, MODULE_Y[1] - 0.2, 853.0), UP),
+        *dome("engines", PULSE, "pulse_engines", 21.3, (0.0, BLOCK_Y[1] - 0.2, 1118.0), UP),
+        *dome("bridge", INTERCEPTOR, "interceptor_keel", 15.0, (0.0, DRUM_FOOT + 0.2, DRUM_ZS[0]), DOWN),
+        *dome("bridge", PULSE, "pulse_keel", 15.0, (0.0, DRUM_FOOT + 0.2, DRUM_ZS[1]), DOWN, AFT),
     ]
     right = [
-        ("magazine", dome("plasma_flank_r", 23.0, s).mounted((77.0, -4.8, 349.5), RIGHT, FORE), PLASMA_MEDIUM),
+        *dome("magazine", PLASMA_MEDIUM, "plasma_flank_r", 23.0, (77.0, -4.8, 349.5), RIGHT),
         ("bow", guns.roof_cannon("plasma_heavy_r", s), PLASMA_HEAVY),
         ("magazine", guns.beam_emitter("particle_r", s), PARTICLE),
         *(("reactor", guns.torpedo_cover(f"torpedo_{k + 1}_r", place, s), TORPEDO) for k, place in enumerate(guns.COVER_AT)),
@@ -111,7 +118,8 @@ def spec(look: str = DEFAULT_LOOK) -> cap.CapitalSpec:
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
         jump_point=cap.JumpPoint(ahead_m=1000.0),
-        notes=("the renegades' red X marks (M10-T02) are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
+        notes=("the roof cannons' tilting parts are the model their mounts' `rig` names; the hull holds only their cheeks",
+               "the renegades' red X marks (M10-T02) are `mark` hardpoints with `only_faction`: the game draws them on a renegade ship",
                "the floods' pools of light are baked into the hull's maps; the Earth Alliance emblem on the tower's flanks is a picture mark the "
                "game draws as a sharp decal, lit as the pools are"),
         markings=tuple(hy.flood_pools()),
@@ -123,4 +131,10 @@ def build(ctx: BuildContext) -> AssetOutputs:
     return cap.build(spec(str(ctx.option("look", DEFAULT_LOOK))), ctx)
 
 
-__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "SECTIONS", "SHIP_CLASS", "build", "modules", "spec", "weapon_modules"]
+def build_cannon(ctx: BuildContext) -> AssetOutputs:
+    """Generate the roof cannon's tilting part into ``ctx.out_dir``."""
+    style = gun_style()
+    return rigs.write_rig(ctx, guns.cannon_rig(style), style, COAT, {rigs.TILTING: guns.cannon_shapes()})
+
+
+__all__ = ["ASSET_ID", "GENERATOR_VERSION", "HULL_SLICES", "HULL_SLICE_Z", "LENGTH_M", "PIECES", "SECTIONS", "SHIP_CLASS", "build", "build_cannon", "modules", "spec", "weapon_modules"]

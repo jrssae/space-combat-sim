@@ -278,6 +278,18 @@ impl ScsCapitalGuns {
         m.arc = Some(arc);
     }
 
+    /// How high mount `index`, which has an arc, holds its barrels at rest, deg; level without this.
+    #[func]
+    fn set_mount_rest_tilt(&mut self, index: i64, tilt_deg: f64) {
+        let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) else {
+            return;
+        };
+        if let Some(arc) = m.arc.as_mut().filter(|_| tilt_deg.is_finite()) {
+            arc.rest_tilt = tilt_deg.to_radians().clamp(m.min_elevation, arc.max_elevation);
+            m.elevation = arc.rest_tilt;
+        }
+    }
+
     /// How low mount `index`, which has an arc, may tilt by where it points: `[azimuth, elevation, ...]` in deg, in the arc's frame.
     #[func]
     fn set_mount_floor(&mut self, index: i64, points_deg: PackedFloat64Array) {

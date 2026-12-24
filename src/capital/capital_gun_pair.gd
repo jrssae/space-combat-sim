@@ -15,7 +15,8 @@ const SEEN_RAD: float = 0.005
 ## The hardpoint it stands on, and that hardpoint's section.
 var mount: String = ""
 var section: String = ""
-## Where the rows aim it, azimuth and elevation (rad) in its arc's frame, and the azimuth it rests at.
+## Where the rows aim it, azimuth and elevation (rad) in its arc's frame, and the azimuth it rests at. Its body's frame has the ship's
+## axes with the barrels level there, whatever tilt they rest at.
 var aimed: Vector2 = Vector2.ZERO
 var rest: float = 0.0
 ## The housing under it, null when its model has none that is solid; and whether this body is one.
@@ -139,7 +140,7 @@ static func _of(ship: CapitalShip, entry: Dictionary, rig: Dictionary, solid: Di
 	pair.rest = deg_to_rad((turning["arc"] as Dictionary)["rest_deg"])
 	var rest_yaw: Basis = CapitalGunArcs.turned(pair._up, pair._zero, pair.rest)
 	pair._unrest = rest_yaw.inverse()
-	pair.aimed = Vector2(pair.rest, 0.0)
+	pair.aimed = Vector2(pair.rest, deg_to_rad((turning["arc"] as Dictionary)["rest_tilt_deg"]))
 	pair._now = pair.aimed
 	pair._was = pair.aimed
 	var place: Vector3 = pair._at + (Vector3.ZERO if p_turns_only else rest_yaw * pair._trunnion)
