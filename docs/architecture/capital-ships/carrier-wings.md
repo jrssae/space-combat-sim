@@ -85,13 +85,17 @@ carrier; a flown carrier calls the same steps. All of it is decided twice a seco
 brain's.
 
 - **Called up** (`call_up`). With a hostile within the hangar's launch reach (a raid: attacked, or an enemy ship within `watch_m`) nobody
-  docks: the wings FORM UP, those coming home turn back, no new wing starts. Else they dock first, and form up if a fight starts.
+  docks: the wings FORM UP, those coming home turn back, no new wing starts. Else they dock first, and form up if a fight starts
+  or `wait_s` is up: those not aboard yet come along.
 - **When it goes** (`verdict`). `SinkingClock` divides what is left (hull to its hulk share, the reactor) by the loss of the last
   10 s. The last fighter's way to its place and the ship's way out take their time. Less left than both and 5 s: it goes at once
   (`sinking`). Every fighter within 500 m of its place: it goes (`formed`). `wait_s` (90 s) passed: it goes (`late`).
+  To a gate or a friend's point it waits for those in a bay's hands: they fly in ahead of its bow, where the vortex would form on them.
 - **The way out.** Ahead of its own bow, the fighters close up astern as it goes. To a gate or a friendly ship's point, which it has
   to fly to, the wings defend it on the way and close up for the last 35 s. It gets into line with a friend's point as it flies
   (`CapitalWithdraw.way_in`): round the opener's hull, then onto the axis, so that its own hull goes in clear of the rim.
+- **Its way out is lost** (`CapitalBrains._on_lost`, `exits_lost`). The point it flies to collapses, open yet or not, because the friend
+  was destroyed, disabled or strayed: it takes another way out at once with its fighters, or fights on with none left.
 - **Who goes first.** The ship. It is taken down the funnel in 6 s (`VortexTransit.MAX_TRANSIT_S`), and the fighters, trailing
   it in a cluster as narrow as its mouth (`let_near` lets them near the open point), turn in up to 4 s before it crosses and fly
   so that none is in the mouth before it is out: the death of the ship would close the point on them. Its own point takes them

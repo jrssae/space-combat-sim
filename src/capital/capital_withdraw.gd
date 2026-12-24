@@ -62,9 +62,10 @@ static func approach_mps() -> float:
 
 
 ## Books `ship`'s way out and returns `{via, at}` (`at` the universe point its helm flies for, null for none). `pool` opens its
-## own point; `on_through(ship)` runs once it is through; `leave`'s fighters follow it from the mouth.
+## own point; `on_through(ship)` runs once it is through, `on_lost(point)` when a point is gone before that; `leave`'s fighters
+## follow it from the mouth.
 static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool, on_through: Callable,
-		leave: CarrierLeave = null) -> Dictionary:
+		leave: CarrierLeave = null, on_lost: Callable = Callable()) -> Dictionary:
 	var none: Dictionary = {"via": VIA_NONE, "at": null}
 	if ship == null or world == null:
 		return none
@@ -72,11 +73,11 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 	if ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now()):
 		var own: JumpVortex = ship.open_own_point(pool, JumpVortex.Direction.DEPARTURE)
 		if own != null:
-			send(ship, own, carriers, on_through, leave)
+			send(ship, own, carriers, on_through, leave, on_lost)
 			return {"via": VIA_OWN_POINT, "at": world.to_universe(_inside(own))}
 	var friendly: JumpVortex = _friendly_point(ship, world, pool, carriers)
 	if friendly != null:
-		send(ship, friendly, carriers, on_through, leave)
+		send(ship, friendly, carriers, on_through, leave, on_lost)
 		return {"via": VIA_FRIENDLY_POINT, "at": world.to_universe(way_in(ship, friendly)), "point": friendly}
 	var gate: Jumpgate = _nearest_gate(ship, world)
 	if gate != null:
@@ -93,13 +94,18 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 
 
 ## Sends `ship` into `point`, `leave`'s fighters after it, told `CarrierLeave.TURN_S` before it crosses the mouth.
-static func send(ship: CapitalShip, point: JumpVortex, carriers: CarrierJumps, on_through: Callable, leave: CarrierLeave) -> void:
+static func send(ship: CapitalShip, point: JumpVortex, carriers: CarrierJumps, on_through: Callable, leave: CarrierLeave,
+		on_lost: Callable = Callable()) -> void:
 	var on_near: Callable = func(_body: Node3D, crosses_in_s: float) -> void:
 		if leave != null:
 			leave.follow_point(point, carriers, crosses_in_s)
 	if leave != null:
 		leave.let_near(point)
-	carriers.send_through_point(ship, point, on_through, {"on_near": on_near, "near_s": CarrierLeave.TURN_S, "swallow_s": PASSAGE_S})
+	var on_stay: Callable = func(_body: Node3D) -> void:
+		if on_lost.is_valid():
+			on_lost.call(point if is_instance_valid(point) else null)
+	carriers.send_through_point(ship, point, on_through,
+			{"on_near": on_near, "near_s": CarrierLeave.TURN_S, "swallow_s": PASSAGE_S, "on_stay": on_stay})
 
 
 ## Where `ship` steers for now to go into a friendly `point`, World: round the hull of its opener lying before it, onto the axis, and

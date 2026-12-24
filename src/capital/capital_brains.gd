@@ -29,6 +29,8 @@ var craft_followed: int = 0
 var craft_left: int = 0
 var exits: Dictionary = {}
 var gone: int = 0
+## Ways out that were gone before their ship was through.
+var exits_lost: int = 0
 
 var _ships: Array[CapitalShip] = []
 var _mount_names: Dictionary = {}  # ship -> PackedStringArray, in `capital_add`'s order
@@ -188,14 +190,15 @@ func _physics_process(delta: float) -> void:
 
 
 ## `ship` wants out (its brain asked, or the console): the exit is booked and its place handed to the brain, or none (it
-## fights on). A carrier's fighters are called up first, and it goes when their `CarrierLeave` says so.
-func withdraw(ship: CapitalShip, core: Object) -> void:
+## fights on). A carrier's fighters are called up first, and it goes when their `CarrierLeave` says so; at once when it was
+## `under_way` already and lost its exit.
+func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 	var world: WorldFrame = get_parent() as WorldFrame
 	var way: Dictionary = CapitalWithdraw.way_out(ship, world, _jump_pool())
 	var leave: CarrierLeave = null
 	if StringName(way["via"]) != CapitalWithdraw.VIA_NONE:
 		leave = call_up(ship)
-		var why: StringName = leave.verdict(float(way["exit_s"]), bool(way["far"]))
+		var why: StringName = leave.reason if under_way else leave.verdict(float(way["exit_s"]), bool(way["far"]))
 		if why == CarrierLeave.WAITS:
 			_asked[ship] = true
 			return
@@ -205,7 +208,7 @@ func withdraw(ship: CapitalShip, core: Object) -> void:
 			leave.go(why)
 	_asked.erase(ship)
 	withdraw_asks += 1
-	var found: Dictionary = CapitalWithdraw.find_exit(ship, world, _jump_pool(), _on_through.bind(ship), leave)
+	var found: Dictionary = CapitalWithdraw.find_exit(ship, world, _jump_pool(), _on_through.bind(ship), leave, _on_lost.bind(ship))
 	var via: StringName = found["via"]
 	exits[via] = int(exits.get(via, 0)) + 1
 	var at: UniversePos = found["at"]
@@ -271,6 +274,19 @@ func _steer_in(ship: CapitalShip, core: Object) -> void:
 		return
 	var at: UniversePos = (get_parent() as WorldFrame).to_universe(CapitalWithdraw.way_in(ship, point as JumpVortex))
 	core.capital_set_exit(ship.get_instance_id(), 1, at.x, at.y, at.z)
+
+
+# The point `ship` was to leave through collapsed first, open or not: its opener was destroyed, disabled or strayed. It takes
+# another way out, or fights on.
+func _on_lost(point: JumpVortex, ship: CapitalShip) -> void:
+	if not is_instance_valid(ship) or not _via.has(ship) or ship.is_hulk() or _core() == null:
+		return
+	if point != null and point.collapse_reason in [JumpCapability.HOLDS, JumpCapability.OPENER_THROUGH]:
+		return
+	_via.erase(ship)
+	_friendly.erase(ship)
+	exits_lost += 1
+	withdraw(ship, _core(), true)
 
 
 func _on_crossed(_craft: Ship, went: bool) -> void:

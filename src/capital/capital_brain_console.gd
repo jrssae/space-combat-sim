@@ -27,6 +27,8 @@ func register() -> void:
 				"doc": "Brain answers dropped because their ship left or rejoined meanwhile"},
 		&"withdrawals": {"get": func() -> int: return brains.withdraw_asks, "type": TYPE_INT,
 				"doc": "Times a brain asked for a way out"},
+		&"exits_lost": {"get": func() -> int: return brains.exits_lost, "type": TYPE_INT,
+				"doc": "Points that were gone before their capital was through: it took another way out, or fought on"},
 		&"gone": {"get": func() -> int: return brains.gone, "type": TYPE_INT,
 				"doc": "Capitals that withdrew through their exit and left play"},
 		&"focus": {"get": func() -> String: return "; ".join(_describe(_focused())),
