@@ -14,7 +14,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - [M9.5](decisions/q-m9-5.md): 14 questions, from `docs/milestones/m9.5-opus-maintainability.md`
 - [M9.6](decisions/q-m9-6.md): 14 questions, from `docs/milestones/m9.6-godot-4-8.md`
 - [M10](decisions/q-m10.md): 200 questions, from `docs/milestones/m10/decisions.md`
-- [M10, page 2](decisions/q-m10-2.md): 73 questions, from `docs/milestones/m10/decisions.md`
+- [M10, page 2](decisions/q-m10-2.md): 76 questions, from `docs/milestones/m10/decisions.md`
 - [M13.5](decisions/q-m13-5.md): 7 questions, from `docs/milestones/m13.5-fit-and-finish.md`
 
 ## Decisions
@@ -125,4 +125,4 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - **D12.8** (M10) Staged break-up. A capital's death is a plan, not one effect: secondary blasts walk from the explosive section outward, sections come [architecture/capital-ships/design.md](../architecture/capital-ships/design.md#d128-staged-break-up)
 - **D12.9** (M10) Weapons. Settled in T03 (Q53). Kinds, numbers, every hull's loadout, mines and the balance fights [architecture/capital-ships/design.md](../architecture/capital-ships/design.md#d129-weapons)
 - **D12.10** (M10) Capital AI and carriers. Settled in T03 (Q16, Q17, Q53). [architecture/capital-ships/design.md](../architecture/capital-ships/design.md#d1210-capital-ai-and-carriers)
-- **D12.11** (M10) The ancients' and special mechanics. To be settled with the maintainer in T04 and written here (Q6). The list T04 starts from: Shadow phasing in and [architecture/capital-ships/design.md](../architecture/capital-ships/design.md#d1211-the-ancients-and-special-mechanics)
+- **D12.11** (M10) The ancients' and special mechanics. Settled with the maintainer in T04 (Q297, Q298). Every number is a starting point that balance testing (T90) [architecture/capital-ships/design.md](../architecture/capital-ships/design.md#d1211-the-ancients-and-special-mechanics)
