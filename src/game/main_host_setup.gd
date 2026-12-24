@@ -109,8 +109,9 @@ func build_flight_view(scenario: Dictionary) -> void:
 	camera_rig.mode_changed.connect(_feed.on_camera_mode_changed)
 	# Ram contact points outlive a tick; they move with the rebase.
 	_rams.world = world
-	# The motion blur skips the frames around a rebase.
+	# The motion blur skips the frames around a rebase and a camera cut.
 	services.space_environment.post_effects.watch_world(world)
+	camera_rig.view_cut.connect(services.space_environment.post_effects.note_cut)
 	services.space_environment.use_star_of(services.system_id)
 
 

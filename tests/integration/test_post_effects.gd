@@ -196,10 +196,10 @@ func test_a_rebase_blanks_the_blur_then_it_returns() -> void:
 	await _frame()
 	assert_almost_eq(post.blur_effect().strength, 0.6, 0.0001, "blurring")
 	world.rebase(Vector3(5000.0, 0.0, 0.0))
-	assert_eq(post.blur_gate().skipping(), MotionBlurGate.SKIP_FRAMES_AFTER_REBASE)
+	assert_eq(post.blur_gate().skipping(), MotionBlurGate.SKIP_FRAMES)
 	await get_tree().process_frame
 	assert_eq(post.blur_effect().strength, 0.0, "the rebase frame is not smeared")
-	for i: int in MotionBlurGate.SKIP_FRAMES_AFTER_REBASE + 1:
+	for i: int in MotionBlurGate.SKIP_FRAMES + 1:
 		await get_tree().process_frame
 	assert_almost_eq(post.blur_effect().strength, 0.6, 0.0001, "and the blur is back")
 
