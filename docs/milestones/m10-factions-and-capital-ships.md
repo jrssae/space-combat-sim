@@ -115,10 +115,10 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T66](m10/T66.md) | A | Fidelity checks: slice sweeps, front-face depth maps, STL against STL and screenshot sheets (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
 | [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | not needed (superseded by T167) |
 | [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | in progress |
-| [T69](m10/T69.md) | F | Re-size the small EA craft (Q65): `ea_construction_tender` to 8 m, `ea_atmo_shuttle` (Kestrel) to 29 m, `ea_shuttle` (crew shuttle) to 38 m; check each STL's proportions still hold (90 % rule at the new length), ShipSpecs (mass, thrust, hull points by size), hardpoints, collision, the docks and bays that hold them, the ship line-up spacing, docs/assets-capital.md and the catalogue page | T55, T57 | Sonnet | done |
+| [T69](m10/T69.md) | F | The small EA craft re-sized (Q65) | T55, T57 | Sonnet | done |
 | [T70](m10/T70.md) | E | Clearance: the resized EA craft through B5's main docking bay (crew shuttle, Kestrel, tender) | T69 | Sonnet | done |
 | [T71](m10/T71.md) | F | Re-size the Panama (Q66): `ea_panama` scaled uniformly to 20 m tall (about 124 x 31 x 20 m, scale 0.69), as T69 did for the small craft: the 90 % rule at the new size, ShipSpec (mass, thrust, hull points), hardpoints, collision and chunks, its docks and routes (B5's bay, civilian traffic), the line-up, docs and the catalogue page | T69 | Opus | done |
-| [T72](m10/T72.md) | A | Interior layer for the built hulls (Q68): as B5's (`InteriorZones` and the interior faces flagged by the generator; see docs/assets-station.md), for every built ship with an open interior: Hyperion (Starfury bays, shuttle bay), Omega and Nova (forward bay), raider strike carrier, and any civilian with an open hold or bay; sunlight kept out, the interiors lit only by their own lights; closed doors still show nothing; tests and before/after shots with the sun shining into an open bay | T22 | Opus | done |
+| [T72](m10/T72.md) | A | Interior light layer for the built hulls (Q68) | T22 | Opus | done |
 | [T73](m10/T73.md) | A | Seam and plating defaults (Q69): the Hyperion's final seam depth, width and darkness and its patch scheme (`PatchPlates`: each ship's main colour, some panels slightly darker, a few several shades darker, shades from that ship's own palette) become the shared defaults in tools/procgen (core/seams.py and the styles), so every NEW hull gets them; every EXISTING hull pins its current values so its build stays byte-identical until T74; tests, a sample new-default hull sheet | T22 | Opus | done |
 | [T74](m10/T74.md) | A | Apply the new seam and plating defaults to the existing hulls (Q69) | T73 | Opus | not started |
 | [T75](m10/T75.md) | D | Beam hit landing in Rust (Q70): the per-tick beam hits (damage by section, mounts, subsystems, reveal of a disguised shooter) applied in a native batch instead of one GDScript call per hit; events (destroyed sections, kills) still raised to GDScript once each; measured before/after with 32 sustained beams | T12, T08 | Opus | done |
@@ -283,6 +283,8 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T200](m10/T200.md) | F | No blur for a moment after a camera cut (Q289) | - | Opus | in progress |
 | [T201](m10/T201.md) | A | Computer-flown capitals steer around stations, not only rocks | T154, T187 | Opus | not started |
 | [T202](m10/T202.md) | A | Capital ships cast shadows on themselves: a trial (Q295) | - | Opus | in progress |
+| [T203](m10/T203.md) | A | Allied capital ships keep apart and stop ramming each other (Q304) | T201 | Opus | not started |
+| [T204](m10/T204.md) | A | A beaten capital retreats first, then jumps; a time limit on every ship's own jump point (Q305) | T201, T203 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
@@ -299,10 +301,10 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | not started |
 | [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | in progress |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |
-| [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11), M4's bars measured again | T85, T14, T15, T17, the hulls | Opus | not started |
+| [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | not started |
 | [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Sonnet | not started |
-| [T47](m10/T47.md) | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not started |
-| [T90](m10/T90.md) | G | Balance testing and adjustment | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T47 | Opus | not started |
+| [T47](m10/T47.md) | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not needed (moved to M10.5, Q306) |
+| [T90](m10/T90.md) | G | Balance testing and adjustment | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T203, T204 | Opus | not started |
 | [T48](m10/T48.md) | - | Integration, full suite, docs and acceptance | all | controller | not started |
 
 "Before a hull starts" (working rules) adds T05, T07 and T61 to the hull rows.
