@@ -72,8 +72,9 @@ were measured into a committed table is credited under "Reference-derived data" 
 | Ship | Reference file | Made by | Source | Licence |
 |---|---|---|---|---|
 | `starfury_aurora` | `references/EA_STARFURY_fighter.stl` | The author of Thingiverse thing:12730 | https://www.thingiverse.com/thing:12730 | Creative Commons Attribution-ShareAlike (CC BY-SA, as its Thingiverse page states) |
-| `ea_thunderbolt` | `references/EA_Thunderbolt_fighter.stl` | The author of Thingiverse thing:3727755 | https://www.thingiverse.com/thing:3727755 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `ea_thunderbolt` | `references/EA_Thunderbolt_fighter.stl` | "alpokemon" | https://www.thingiverse.com/thing:3727755 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
 | `narn_frazi` | `references/Narn_Fighter 16.8m.stl` | The author of Thingiverse thing:4238801 | https://www.thingiverse.com/thing:4238801 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
+| `centauri_sentri` | `references/Centari_Sentri_Fighter.stl` | "Badhaircut55" | https://www.thingiverse.com/thing:4163809 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
 | `minbari_nial` | `references/Minbari_Nial_22m.stl` | The author of Thingiverse thing:4354480 | https://www.thingiverse.com/thing:4354480 | Creative Commons Attribution (CC BY, as its Thingiverse page states) |
 | `raider_fighter` | `references/Raider_Fighter_16m.stl` | The author of Thingiverse thing:4134929 | https://www.thingiverse.com/thing:4134929 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |
 | `ea_hyperion` | `references/EA Hyperion Class Heavy Cruiser.stl` | The author of Thingiverse thing:917326 | https://www.thingiverse.com/thing:917326 | Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) |

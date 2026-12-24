@@ -29,7 +29,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Brakiri_Avioki_cruiser.stl` | brakiri_avioki | capital | thing:4266853 "Brakiri Avioki v3" (title match) | Badhaircut55 | CC BY-NC-SA 4.0 [W 2025-11-06] | yes | Matched by title. Built from the model itself since M10-T31 |
 | `Brakiri_Bokmai_transport_80m.STL` | brakiri_bokmai | civilian | thing:4289918 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes | Measured table already credited |
 | `Brakiri_Falkosi_fighter.STL` | brakiri_falkosi | fighter | none found |  | unknown | unknown |  |
-| `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | none found |  | unknown | unknown |  |
+| `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | thing:4163809 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Centauri_Brezebel_Transport.stl` | centauri_brezebel | civilian | thing:4264727 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Centauri_Primus_1586m.stl` | centauri_primus | capital | none found (a mirror lists a Thingiverse "Centauri Primus Battleship"; uploader and license not shown) |  | unknown | unknown |  |
 | `Centauri_Primus_w_mass_driver.stl` | centauri_primus | capital | as above |  | unknown | unknown |  |
@@ -69,13 +69,13 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `EA Shuttle.stl` | ea_shuttle | civilian | thing:4232565 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA_Skylark_transport.stl` | skylark_transport | civilian | thing:4269275 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA_STARFURY_fighter.stl` | starfury_aurora | fighter | thing:12730 "Babylon 5 - Starfury" | SevensThree | CC BY-SA [R] | yes | Author from the archived page title |
-| `EA_Thunderbolt_fighter.stl` | ea_thunderbolt | fighter | thing:3727755 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
+| `EA_Thunderbolt_fighter.stl` | ea_thunderbolt | fighter | thing:3727755 | alpokemon (the maintainer, 2026-12-23) | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA-Warlock_destroyer_1992m.stl` | ea_warlock | capital | none found |  | unknown | unknown |  |
 | `ISA Destroyer  2990m.stl` | isa_victory | capital | thing:4297684 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA; the separate gun files (`ISA_Victory_High_poly_gun*.stl`) are from the same page |
 | `ISA Whitestar 266m.stl` | isa_whitestar | capital | thing:4297684 "ISA Destroyer class White Star" | Badhaircut55 | unknown | unknown | README points here; the 2023 archive shows no license. The earlier Cults3D model forbids AI use |
 | `Minbari_Flyer_diplomat_transport_40m.stl` | minbari_flyer | civilian | thing:4238760 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Minbari_Nial_22m.stl` | minbari_nial | fighter | thing:4354480 | unconfirmed | CC BY [R] | yes | Replaced as the Nial's reference by the file below |
-| `Minbari_Nial_support2.stl` | minbari_nial | fighter | thing:4220670 | unconfirmed | CC BY-NC-SA 4.0 (maintainer, Q139) | yes |  |
+| `Minbari_Nial_support2.stl` | minbari_nial | fighter | thing:4220670 | Badhaircut55 (the maintainer, 2026-12-23) | CC BY-NC-SA 4.0 (maintainer, Q139) | yes |  |
 | `Minbari_Sharlin_cruiser_1600m.stl` | minbari_sharlin | capital | none found |  | unknown | unknown |  |
 | `Narn_Fighter 16.8m.stl` | narn_frazi | fighter | thing:4238801 "Narn Frazi V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] (maintainer, Q146) | yes | The page credits upstream models (B5 X3 mod, a Celestia model, Hard Light); see Caveats |
 | `Narn Gquon battlecruiser 1400m.stl` | narn_gquan | capital | none found |  | unknown | unknown |  |
@@ -99,7 +99,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 Redistributable and serving a game hull, by size class. Triangle counts and budget fits are in
 [stl-as-the-model.md](stl-as-the-model.md); this list adds what the audit found.
 
-- **Fighter:** `raider_fighter`, `narn_frazi`, `minbari_nial` (two files), `drazi_sky_serpent`, `ea_thunderbolt`, `starfury_aurora`.
+- **Fighter:** `raider_fighter`, `narn_frazi`, `centauri_sentri`, `minbari_nial` (two files), `drazi_sky_serpent`, `ea_thunderbolt`, `starfury_aurora`.
 - **Civilian:** `cargo_pod_craft`, `saturn_3_freighter`, `saturn_4_transport`, `saturn_8_transport`, `saturn_4_tanker` and
   `saturn_8_tanker`, `skylark_transport`, `narn_transport`, `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle`,
   `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`, `ea_asimov`.
@@ -109,9 +109,9 @@ Redistributable and serving a game hull, by size class. Triangle counts and budg
 
 ## Hulls that must stay procedural
 
-No license could be read, so the rebuild path stays (33 files):
+No license could be read, so the rebuild path stays (32 files):
 
-- **Fighter:** `brakiri_falkosi`, `centauri_sentri`, `drakh_fighter` (page possible), `shadow_fighter`, `shadow_scout`, `vorlon_fighter`.
+- **Fighter:** `brakiri_falkosi`, `drakh_fighter` (page possible), `shadow_fighter`, `shadow_scout`, `vorlon_fighter`.
 - **Civilian:** `ea_construction_tender`, `ea_mining_transport` (two files).
 - **Capital:** `centauri_primus` (two files), `drakh_carrier`, `drazi_firehawk`,
   `drazi_stormfalcon`, `drazi_sunhawk`, `ea_explorer`, `ea_warlock`, `isa_victory` and `isa_whitestar` (page possible), `minbari_sharlin`,
