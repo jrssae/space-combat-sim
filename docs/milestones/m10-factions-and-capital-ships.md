@@ -281,11 +281,15 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T193](m10/T193.md) | A | The gate jump's camera check that fails, and a Nova that drifts past the gate's mouth | T189 | Opus | in progress |
 | [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | not started |
 | [T200](m10/T200.md) | F | No blur for a moment after a camera cut (Q289) | - | Opus | in progress |
-| [T201](m10/T201.md) | A | Computer-flown capitals steer around stations, not only rocks | T154, T187 | Opus | in progress |
-| [T202](m10/T202.md) | A | Capital ships cast shadows on themselves: a trial (Q295) | - | Opus | in progress |
-| [T203](m10/T203.md) | A | Allied capital ships keep apart and stop ramming each other (Q304) | T201 | Opus | not started |
-| [T204](m10/T204.md) | A | A beaten capital retreats first, then jumps; a time limit on every ship's own jump point (Q305) | T201, T203 | Opus | not started |
+| [T201](m10/T201.md) | A | AI capitals steer round stations | T154, T187 | Opus | in progress |
+| [T202](m10/T202.md) | A | Capitals' own shadows: a trial (Q295) | - | Opus | in progress |
+| [T203](m10/T203.md) | A | Allied capitals keep apart (Q304) | T201 | Opus | not started |
+| [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | not started |
 | [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | not started |
+| [T206](m10/T206.md) | A | A ship calls its jump to its allies (Q317) | T204, fleet logic | Opus | not started |
+| [T207](m10/T207.md) | A | The player's own jump point: autopilot target (Q319) | T201 | Opus | not started |
+| [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | not started |
+| [T209](m10/T209.md) | F | Big ships stay inside the vortex (Q319) | - | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
@@ -305,7 +309,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | not started |
 | [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Opus | in progress |
 | [T47](m10/T47.md) | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not needed (moved to M10.5, Q306) |
-| [T90](m10/T90.md) | G | Balance testing and adjustment | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T203, T204 | Opus | not started |
+| [T90](m10/T90.md) | G | Balance testing and adjustment | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T203, T204 | Opus | in progress |
 | [T48](m10/T48.md) | - | Integration, full suite, docs and acceptance | all | controller | not started |
 
 "Before a hull starts" (working rules) adds T05, T07 and T61 to the hull rows.
