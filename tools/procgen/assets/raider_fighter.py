@@ -62,7 +62,7 @@ from ..styles.raider import RAIDER, TEXTURED_ALBEDO
 ASSET_ID = "raider_fighter"
 # 7: built at the model's scale, 16 m long; 6: the shape rebuilt to the reference model at 90 %, painted metal not plastic (M7-T16); 5: drawn surface layouts, low and high texture sets (M7-T15); 4: the textured mesh only (M4-T31); 3: the textured mesh and chunk
 # meshes (M4-T30d)
-GENERATOR_VERSION = 7
+GENERATOR_VERSION = 8
 OBJ_NAME = "raider_fighter.obj"
 HARDPOINTS_NAME = "hardpoints.json"
 MESH_NAME = "raider_fighter.glb"
@@ -393,12 +393,13 @@ def hardpoints(placed: list[Placed], spec: RaiderSpec, chunks: list[dict[str, An
 
     rcs = []
     wing = spec.wing
-    ports = []  # cosmetic RCS ports: wing tips up/down, the leading edge outboard of the notch, sideways
+    ports = []  # cosmetic RCS ports, all on the wing tips' skin: up, down, and sideways out of the edge
+    tip_x, tip_z = wing.half_span, 0.5 * (wing.tip_leading_z + wing.tip_trailing_z)
+    skin_y = 0.5 * float(wing.thickness(np.array([tip_x - 0.1]), np.array([tip_z]))[0])
     for sx, tag in ((1.0, "r"), (-1.0, "l")):
-        z_tip = k * 0.5 * (wing.tip_leading_z + wing.tip_trailing_z) - float(offset[2])
         for sy, ey in (("u", 1.0), ("d", -1.0)):
-            ports.append((f"{tag}_tip_{sy}", np.array([sx * k * (wing.half_span - 0.1), 0.0 - float(offset[1]), z_tip]), np.array([0.0, ey, 0.0])))
-        ports.append((f"{tag}_edge_x", np.array([sx * k * 4.0, 0.0 - float(offset[1]), k * (float(wing.leading_z(4.0)) + 0.4) - float(offset[2])]), np.array([sx, 0.0, 0.0])))
+            ports.append((f"{tag}_tip_{sy}", k * np.array([sx * (tip_x - 0.1), ey * skin_y, tip_z]) - offset, np.array([0.0, ey, 0.0])))
+        ports.append((f"{tag}_edge_x", k * np.array([sx * tip_x, 0.0, tip_z]) - offset, np.array([sx, 0.0, 0.0])))
     for name, position, exhaust in ports:
         rcs.append({"name": name, "pod": name.split("_")[0], "position": _r(position), "exhaust": _r(exhaust), "tags": pilot_tags(position, exhaust, com)})
 

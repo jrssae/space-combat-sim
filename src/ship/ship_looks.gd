@@ -161,16 +161,24 @@ static func show_far_dot(ship: Ship, world: WorldFrame, on: bool) -> void:
 	for path: NodePath in [^"ThrusterVisuals", ^"Thrusters", ^"RunningLights", ^"Guns", ^"CargoPods"]:
 		var node := ship.get_node_or_null(path) as Node3D
 		if node != null:
-			node.visible = not on
+			_show_part(node, not on)
 	for child: Node in ship.get_children():
 		if child is TurretMount:
-			(child as TurretMount).visible = not on
+			_show_part(child as TurretMount, not on)
 	var dots: FarDots = FarDots.attach(world) if on else FarDots.of(world)
 	if dots != null:
 		if on:
 			dots.add(ship)
 		else:
 			dots.remove(ship)
+
+
+# Hides or shows a part. The engine leaves a hidden branch at the pose it was last drawn with, and this runs between two ticks, so a
+# part coming back is marked as moved: it is drawn on the hull from its first frame, with everything that hangs from it.
+static func _show_part(node: Node3D, shown: bool) -> void:
+	node.visible = shown
+	if shown:
+		node.transform = node.transform
 
 
 ## A far dot's ship is not interpolated: nothing of it is drawn but a dot, so a rebase has no history to reset on its nodes.

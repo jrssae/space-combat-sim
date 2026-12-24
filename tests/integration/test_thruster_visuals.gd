@@ -199,7 +199,7 @@ func test_the_shared_cone_fades_from_the_nozzle_to_the_far_end() -> void:
 func test_plumes_start_dark_and_hidden() -> void:
 	for i: int in visuals.glow_count():
 		assert_eq(visuals.glow_level(i), 0.0)
-		assert_false(visuals.glow(i).visible)
+		assert_false(visuals.glow_shown(i))
 
 
 func test_plume_positions_are_ship_local_when_the_node_is_a_child_of_the_ship() -> void:
@@ -230,7 +230,7 @@ func test_pod_plumes_follow_the_main_and_retro_levels() -> void:
 			var expected: float = table[nozzle_name]
 			assert_almost_eq(visuals.glow_level(index), expected, 0.002, nozzle_name)
 			var plume: Node3D = _pod_plume(nozzle_name)
-			assert_eq(plume.visible, expected > 0.0, "%s visible only when lit" % nozzle_name)
+			assert_eq(_cone_of(plume).visible, expected > 0.0, "%s visible only when lit" % nozzle_name)
 			if expected > 0.0:
 				assert_almost_eq(_cone_of(plume).transparency, 1.0 - expected, 0.002, "%s cone alpha follows the level" % nozzle_name)
 				assert_almost_eq(_core_of(plume).transparency, 1.0 - expected, 0.002, "%s core alpha follows the level" % nozzle_name)
@@ -284,14 +284,14 @@ func test_levels_respond_with_an_80_ms_lag() -> void:
 func test_plumes_fade_out_when_the_level_drops() -> void:
 	output = _levels([1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0])
 	_settle()
-	assert_true(_pod_plume("ur_main").visible)
+	assert_true(_cone_of(_pod_plume("ur_main")).visible)
 	output = _levels([0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0])
 	visuals.advance(0.08)
 	var index: int = layout.nozzle_names.find("ur_main")
 	assert_almost_eq(visuals.glow_level(index), exp(-1.0), 1e-3, "decays the same way")
-	assert_true(_pod_plume("ur_main").visible, "not cut off instantly")
+	assert_true(_cone_of(_pod_plume("ur_main")).visible, "not cut off instantly")
 	_settle()
-	assert_false(_pod_plume("ur_main").visible)
+	assert_false(_cone_of(_pod_plume("ur_main")).visible)
 
 
 func test_no_output_fades_every_plume_out() -> void:
@@ -300,7 +300,7 @@ func test_no_output_fades_every_plume_out() -> void:
 	output = null
 	_settle()
 	for i: int in visuals.glow_count():
-		assert_false(visuals.glow(i).visible, "plume %d" % i)
+		assert_false(visuals.glow_shown(i), "plume %d" % i)
 
 
 func test_process_drives_the_plumes_each_frame() -> void:
@@ -337,14 +337,14 @@ func test_rcs_plume_lights_only_for_its_own_directions() -> void:
 		var plume: Node3D = _rcs_plume(layout.rcs_nozzles[j]["name"])
 		if tags.has("sway_right"):
 			lit += 1
-			assert_true(plume.visible, "%s pushes right" % layout.rcs_nozzles[j]["name"])
+			assert_true(_cone_of(plume).visible, "%s pushes right" % layout.rcs_nozzles[j]["name"])
 			var length: float = visuals.plume_length(layout.nozzle_count() + j)
 			assert_almost_eq(_cone_of(plume).scale.y, length, 0.01 * length)
 		else:
-			assert_false(plume.visible, "%s does not push right" % layout.rcs_nozzles[j]["name"])
+			assert_false(_cone_of(plume).visible, "%s does not push right" % layout.rcs_nozzles[j]["name"])
 	assert_gt(lit, 0)
 	for i: int in layout.nozzle_count():
-		assert_false(visuals.glow(i).visible, "pod plumes stay dark under pure RCS")
+		assert_false(visuals.glow_shown(i), "pod plumes stay dark under pure RCS")
 
 
 func test_rcs_plumes_are_smaller_than_pod_plumes() -> void:
@@ -370,7 +370,7 @@ func test_a_missing_source_leaves_the_plumes_dark_without_errors() -> void:
 	for i: int in 10:
 		visuals.advance(DT)
 	for i: int in visuals.glow_count():
-		assert_false(visuals.glow(i).visible)
+		assert_false(visuals.glow_shown(i))
 
 
 func test_a_source_returning_null_means_no_output() -> void:

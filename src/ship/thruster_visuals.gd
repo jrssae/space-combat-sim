@@ -47,8 +47,8 @@ extends MultiMeshInstance3D
 ## pod's braking thrust, and that pod's own retro nozzle then draws none; a vectored port (`swing` limits) turns its plume
 ## against the side thrust asked of it, smoothed like the levels, and holds its last direction while it fades.
 ##
-## The plumes ride with the interpolated hull (children of the ship, or this node's instances); only their scale and alpha
-## change per frame, which is invisible next to a 16 ms tick. How it looks is (H).
+## The plumes ride with the interpolated hull (children of the ship, or this node's instances); only their scale, their alpha and
+## whether their meshes show change per frame, so a plume is at its nozzle from its first frame. How it looks is (H).
 
 const PLUME_MATERIAL: Material = PlumeMeshes.PLUME_MATERIAL
 const CORE_MATERIAL: Material = PlumeMeshes.CORE_MATERIAL
@@ -223,7 +223,8 @@ func glow_count() -> int:
 
 
 ## The plume node at `index` (pod nozzles in `ThrusterLayout` order, then RCS nozzles in hardpoint order), or null when
-## instanced. Its position is the nozzle position and its local +Y axis the exhaust direction; `Cone` and `Core` are its children.
+## instanced. Its position is the nozzle position and its local +Y axis the exhaust direction; `Cone` and `Core` are its children,
+## and they show and hide, not this node.
 func glow(index: int) -> Node3D:
 	return null if instanced else _plumes[index]
 
@@ -258,7 +259,7 @@ func plume_length(index: int) -> float:
 func glow_shown(index: int) -> bool:
 	if _drawn[index] == 0:
 		return false
-	return _levels[index] >= hide_below if instanced else _plumes[index].visible
+	return _levels[index] >= hide_below if instanced else _cones[index].visible
 
 
 ## Smoothed level 0..1 of the plume at `index`; what its length, radius and alpha are drawn from.
@@ -394,12 +395,13 @@ func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float
 		var plume := Node3D.new()
 		plume.name = plume_name
 		plume.transform = Transform3D(PlumeMeshes.plume_basis(exhaust), at)
-		plume.visible = false
+		plume.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # posed each frame, not each tick
 
 		var cone_node := MeshInstance3D.new()
 		cone_node.name = CONE_NAME
 		cone_node.mesh = PlumeMeshes.cone_mesh()
 		cone_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cone_node.visible = false
 		cone_node.material_override = _tinted_plume_material
 		plume.add_child(cone_node)
 
@@ -407,6 +409,7 @@ func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float
 		core_node.name = CORE_NAME
 		core_node.mesh = PlumeMeshes.core_mesh()
 		core_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		core_node.visible = false
 		core_node.material_override = _tinted_core_material
 		core_node.position = Vector3(0.0, CORE_OFFSET_M, 0.0)
 		core_node.rotation = Vector3(-PI / 2.0, 0.0, 0.0)  # the quad faces +Z; turn it to face along the plume's +Y
@@ -451,7 +454,11 @@ func _apply(index: int) -> void:
 		_buffer[b + 14] = 1.0
 		_buffer[b + 15] = level if level >= hide_below and _drawn[index] != 0 else 0.0
 		return
-	_plumes[index].visible = level >= hide_below and _drawn[index] != 0
+	# The meshes hide, never the node they hang from: the engine leaves a hidden branch at the pose it was last drawn with, and a
+	# mesh that shows between two ticks would be drawn there for a frame, wherever the ship was then.
+	var lit: bool = level >= hide_below and _drawn[index] != 0
+	_cones[index].visible = lit
+	_cores[index].visible = lit
 	_cones[index].scale = Vector3(radius, _lengths[index] * shown, radius)
 	_cones[index].transparency = 1.0 - level
 	_cores[index].scale = Vector3.ONE * (radius * CORE_DIAMETER_PER_RADIUS)

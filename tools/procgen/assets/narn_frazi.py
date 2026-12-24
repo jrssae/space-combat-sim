@@ -64,7 +64,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "narn_frazi"
 STYLE = FRAZI
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at Q67's length; the 90 % rule scores against it.
@@ -441,9 +441,9 @@ def _rcs_ports(offset: np.ndarray) -> list[tuple[str, str, np.ndarray, np.ndarra
     """Cosmetic RCS ports (centred frame): up, down and outboard at each prong's front, up and down at each wing corner, and
     outboard at each aft prong; the port side mirrors starboard."""
     starboard = (
-        ("nose_u", (2.15, 0.40, 0.9), (0.0, 1.0, 0.0)), ("nose_d", (2.15, 0.13, 0.9), (0.0, -1.0, 0.0)),
-        ("nose_x", (2.30, 0.24, 1.1), (1.0, 0.0, 0.0)), ("tip_u", (3.95, 0.40, 8.95), (0.0, 1.0, 0.0)),
-        ("tip_d", (3.95, 0.05, 8.95), (0.0, -1.0, 0.0)), ("tail_x", (2.55, 0.25, 14.0), (1.0, 0.0, 0.0)),
+        ("nose_u", (2.15, 0.26, 0.9), (0.0, 1.0, 0.0)), ("nose_d", (2.15, 0.13, 0.9), (0.0, -1.0, 0.0)),
+        ("nose_x", (2.30, 0.24, 1.1), (1.0, 0.0, 0.0)), ("tip_u", (3.95, 0.325, 8.95), (0.0, 1.0, 0.0)),
+        ("tip_d", (3.95, 0.155, 8.95), (0.0, -1.0, 0.0)), ("tail_x", (2.55, 0.25, 14.0), (1.0, 0.0, 0.0)),
     )  # fmt: skip
     out = []
     for side, sign in (("r", 1.0), ("l", -1.0)):

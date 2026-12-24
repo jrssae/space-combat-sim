@@ -51,7 +51,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "drazi_sky_serpent"
 STYLE = SKY_SERPENT
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at T01's length (Q106); the 90 % rule scores against it.
@@ -396,8 +396,8 @@ def _rcs_ports(offset: np.ndarray) -> list[tuple[str, str, np.ndarray, np.ndarra
     """Cosmetic RCS ports (centred frame): up, down and outboard on the cone, up and down at each fin's tip, outboard on the tail
     bulb; the port side mirrors starboard."""
     starboard = (
-        ("nose_u", (0.6, 1.35, 2.6), (0.0, 1.0, 0.0)), ("nose_d", (0.6, -0.3, 2.6), (0.0, -1.0, 0.0)),
-        ("nose_x", (1.4, 0.85, 2.8), (1.0, 0.0, 0.0)), ("tip_u", (6.2, 1.52, 6.3), (0.0, 1.0, 0.0)),
+        ("nose_u", (0.6, 1.35, 2.6), (0.0, 1.0, 0.0)), ("nose_d", (0.6, -0.07, 2.6), (0.0, -1.0, 0.0)),
+        ("nose_x", (1.49, 0.85, 2.8), (1.0, 0.0, 0.0)), ("tip_u", (6.2, 1.52, 6.3), (0.0, 1.0, 0.0)),
         ("tip_d", (6.2, 1.28, 6.3), (0.0, -1.0, 0.0)), ("tail_x", (1.55, 0.6, 16.6), (1.0, 0.0, 0.0)),
     )  # fmt: skip
     out = []

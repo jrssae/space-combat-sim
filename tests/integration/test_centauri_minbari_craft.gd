@@ -158,7 +158,7 @@ func test_the_flyers_gravitic_drive_lights_but_makes_no_plume_and_its_blade_thru
 	for i: int in _nozzles(layout, true):
 		assert_gt(thrusters.glow_level(i), 0.9, "the drive is at full thrust")
 		assert_false(thrusters.glow_shown(i), "and draws no plume")
-		assert_false(thrusters.glow(i).visible)
+		assert_false(thrusters.glow_shown(i))
 		assert_gt(thrusters.nozzle_light(i).energy, 0.0, "but it glows: its light follows the thrust")
 	# Braking (Q97): the two pods on each blade fire forward from their holes; the pod's own retro nozzle draws nothing.
 	var brake := FlightCommand.new()

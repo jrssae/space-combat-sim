@@ -50,7 +50,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "centauri_sentri"
 STYLE = SENTRI
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 TEXEL_M = 0.02  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at T01's length; the 90 % rule scores against it.
@@ -419,7 +419,7 @@ def _rcs_ports(offset: np.ndarray) -> list[tuple[str, str, np.ndarray, np.ndarra
     rear bay's corners; the port side mirrors starboard."""
     tip = at_span(16.5)
     starboard = (
-        ("nose_u", (0.9, 4.05, 10.0), (0.0, 1.0, 0.0)), ("nose_d", (1.5, at_span(1.5).y_low, 12.2), (0.0, -1.0, 0.0)),
+        ("nose_u", (0.9, 4.15, 10.0), (0.0, 1.0, 0.0)), ("nose_d", (1.5, at_span(1.5).y_low, 12.2), (0.0, -1.0, 0.0)),
         ("nose_x", (1.67, 3.3, 10.0), (1.0, 0.0, 0.0)), ("tip_u", (16.5, tip.y_high, 6.5), (0.0, 1.0, 0.0)),
         ("tip_d", (16.5, tip.y_low, 6.5), (0.0, -1.0, 0.0)), ("tail_x", (4.05, 2.0, 20.2), (1.0, 0.0, 0.0)),
     )  # fmt: skip
