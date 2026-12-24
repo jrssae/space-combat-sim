@@ -153,6 +153,7 @@ func _enter_tree() -> void:
 	_by_body[get_instance_id()] = self
 	if damage != null and damage.is_disabled:
 		SimCore.set_disabled(get_instance_id(), true)  # back in play still disabled
+	CapitalShadows.dress(self)
 
 
 func _ready() -> void:

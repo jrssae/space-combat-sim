@@ -66,9 +66,18 @@ inside a station's halls and bays is on `LightRig.INTERIOR_LAYER`, which the sta
 8 km cannot keep the sun out of a 40 m hall: lamps, glow and ambient light it. The omni slots cast no shadow and light every
 layer. Before, nothing cast a shadow, and the sun glinted off a station's night side and shone into its bays. So the rule
 "no light casts shadows" holds for every light but the key star, and for every caster but the station (the maintainer,
-2026-11-14). Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
+2026-11-14) and, while their trial is on, the capitals. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
 measures it under load. A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
+
+**Capital ships' own shadows, a trial (M10-T202).** `settings.capital_shadows` (off by default, in no menu, live) lets capitals into the
+key star's shadow map, and nothing changes on the light: `CapitalShadows` has their hulls cast and puts them on the casters' layer.
+`near`: the capitals in the scene, as drawn (sections, rotating pieces, gun pairs, the far mesh; while the far mesh fades in, it and the full hull both cast, one shape over the other). `all`: those
+and the far capitals' batches in `FarHulls`, known by the hull mesh they draw (a far hulk of several materials draws a dark copy, which casts none). `far_mesh`: the cheap form, every capital by its far mesh alone; near, a
+copy that is never drawn casts it, so expect shade that does not match the hull. `craft`: `all` and the small craft in the scene, for the
+price. Bays, doors, marks, windows, glow and lights never cast. `get lights.capital_shadows` counts what casts now;
+`lights.shadow_reach_m` and `lights.shadow_atlas_px` make the whole map smaller for a trial, Babylon 5's shadow included. At 20 km of
+reach a texel of the nearest cascade is about 1.5 m.
 
 **Contact shadows (M9.6-T18).** `settings.contact_shadows` (Video page, default off, live) turns on Godot 4.8's screen-space contact
 shadows for the key star: the `RendererSwitches` autoload sets the project switch

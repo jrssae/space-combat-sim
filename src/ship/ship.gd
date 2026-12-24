@@ -477,6 +477,7 @@ func _build() -> void:
 		_hit_volumes.build(self, _hardpoints, lean)
 		_build_muzzles()
 	livery = _looks.load_visuals(spec, hull, cockpit_interior, livery, console_owner, display_name())
+	CapitalShadows.dress_craft(self)
 	_apply_hull_visuals()
 	_build_running_lights()
 	if console_owner:

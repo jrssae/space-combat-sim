@@ -11,6 +11,10 @@ extends Node3D
 ## A piece whose mesh lists a far level (a capital's, M10-T89) draws that far away instead (`FarMeshRange`): the full mesh, or
 ## every section of a sliced one (the Omega's, M10-T68), and whatever else hangs on the piece are the far mesh's visibility dependents.
 
+## What of the piece casts the key star's shadow by `set_hull_shadows`: nothing, the hull as it is drawn, or its far mesh at any
+## distance, by a copy that is never drawn (the cheap form).
+enum HullShadows { NONE, DRAWN, FAR_MESH }
+
 ## The interior node's key for a piece drawn whole (a capital's bays, M10-T72).
 const WHOLE: String = ""
 
@@ -26,6 +30,9 @@ var far_lod: Dictionary = {}
 ## would, with none.
 var section_shadows: bool = true
 
+## What casts now; a capital's (`CapitalShadows`), never the station's, whose sections cast by `section_shadows`.
+var hull_shadows: HullShadows = HullShadows.NONE
+
 ## The pieces with a far mesh, so the console can change how every one is used.
 static var _with_far: Array[RenderPiece] = []
 
@@ -37,6 +44,8 @@ var _section_nodes: Dictionary = {}
 ## The mesh nodes of the sections' interior faces, by section name (only the sections that have any).
 var _interior_nodes: Dictionary = {}
 var _prop_nodes: Array[MultiMeshInstance3D] = []
+# The far mesh's copy that only casts, made on first ask. No mesh node, so what takes a hull apart into its meshes leaves it out.
+var _shadow_copy: GeometryInstance3D = null
 
 
 ## Builds the mesh from `entry`, files under `dir`.
@@ -76,13 +85,52 @@ func set_skin_variant(variant: float) -> void:
 		HullSheenMaterial.set_variant(far_node, variant)
 
 
+## Has `how` of the piece's outside cast the star's shadow; its bays and halls never do. A piece with no far mesh casts as drawn.
+func set_hull_shadows(how: HullShadows) -> void:
+	if how == hull_shadows:
+		return
+	hull_shadows = how
+	var copy: bool = how == HullShadows.FAR_MESH and far_node != null
+	for node: MeshInstance3D in _outside_nodes():
+		LightRig.set_caster(node, how != HullShadows.NONE and not copy)
+	if copy and _shadow_copy == null:
+		_shadow_copy = GeometryInstance3D.new()
+		_shadow_copy.name = "ShadowCopy"
+		_shadow_copy.set_base(far_node.mesh.get_rid())
+		_shadow_copy.layers = LightRig.SHADOW_CASTER_LAYER
+		_shadow_copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_shadow_copy.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		add_child(_shadow_copy)
+	if _shadow_copy != null:
+		_shadow_copy.visible = copy
+
+
+## The meshes the piece's outside is drawn with: the whole one or the sections', and the far one.
+func hull_meshes() -> Array[Mesh]:
+	var out: Array[Mesh] = []
+	for node: MeshInstance3D in _outside_nodes():
+		if node.mesh != null:
+			out.append(node.mesh)
+	return out
+
+
+func _outside_nodes() -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if _mesh_node != null:
+		out.append(_mesh_node)
+	out.append_array(_section_nodes.values())
+	if far_node != null:
+		out.append(far_node)
+	return out
+
+
 ## Makes everything on the piece but its far mesh (the full mesh, and what was added since: marks, doors) draw only while the
 ## far mesh does not (M10-T89). Call it again after adding children.
 func hide_when_far() -> void:
 	if far_node == null:
 		return
 	for child: Node in get_children():
-		if child != far_node and child is Node3D:
+		if child != far_node and child != _shadow_copy and child is Node3D:
 			(child as Node3D).visibility_parent = (child as Node3D).get_path_to(far_node)
 
 
