@@ -238,6 +238,7 @@ func _man(count: int) -> void:
 		var c: Combatant = HangarCraft.acquire(pool, world, _ship, _ship, pads.cradles, index, _type, k, 0) if index >= 0 else null
 		if c == null:
 			break
+		c.ship.tier_exempt = true  # its carrier's while out, as a hangar's: parked in the tier, hidden, it would read as gone
 		if not pads.dock_now(c.ship):
 			pool.release(c)
 			break

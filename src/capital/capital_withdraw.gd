@@ -89,7 +89,9 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 		var own: JumpVortex = ship.open_own_point(pool, JumpVortex.Direction.DEPARTURE)
 		if own != null:
 			send(ship, own, carriers, on_through, leave, on_lost)
-			return {"via": VIA_OWN_POINT, "at": world.to_universe(_inside(own))}
+			# Well past the funnel: a helm slows down for a place it comes to, and one with weak retros turns end for end to do so, which
+			# swings its fighters' places astern to the far side of the mouth.
+			return {"via": VIA_OWN_POINT, "at": world.to_universe(_inside(own) + own.true_frame().basis.z * FAR_M)}
 	var friendly: JumpVortex = _friendly_point(ship, world, pool, carriers)
 	if friendly != null:
 		send(ship, friendly, carriers, on_through, leave, on_lost)
