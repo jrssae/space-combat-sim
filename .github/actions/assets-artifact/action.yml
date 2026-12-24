@@ -1,40 +1,53 @@
 # Hands the generated assets to jobs on another system as the artifact "generated-assets" (M9 D9.1: the generator never runs
 # on Windows; shared by ci.yml and release.yml, M9-T17). Runs on Linux only.
 name: Generated assets as an artifact
-description: Restores the cached generated assets (building them if the cache has none) and uploads them.
+description: Restores the cached generated assets (building what the cache lacks) and uploads them.
+
+inputs:
+  key:
+    description: The joined assets' cache key (ci.yml's job assets). Without it (a release) the newest assets are brought up to date here.
+    default: ""
 
 runs:
   using: composite
   steps:
-    # First: its list of LFS ids is part of the cache key below.
-    - name: Source model (Git LFS)
-      uses: ./.github/actions/lfs-source
-
-    - name: Restore generated assets
-      id: assets
+    - name: Restore the joined assets
+      if: inputs.key != ''
       uses: actions/cache/restore@v4
       with:
         path: assets/generated
-        key: assets-Linux-py3.12-${{ hashFiles('tools/procgen/**', 'tools/*.py', 'scripts/build_numpy_noblas.sh', 'reports/lfs-oids.txt') }}
+        key: ${{ inputs.key }}
+        fail-on-cache-miss: true
 
-    # Only on a cache miss (in CI: the entry evicted since the assets job, or never saved by it).
+    - name: Restore the last joined assets
+      if: inputs.key == ''
+      uses: actions/cache/restore@v4
+      with:
+        path: assets/generated
+        key: assets-Linux-py3.12-none
+        restore-keys: assets-Linux-py3.12-
+
+    - name: Source model (Git LFS)
+      if: inputs.key == ''
+      uses: ./.github/actions/lfs-source
+
     - name: Set up Python
-      if: steps.assets.outputs.cache-hit != 'true'
+      if: inputs.key == ''
       uses: actions/setup-python@v5
       with:
         python-version: "3.12"
 
     - name: NumPy without BLAS
-      if: steps.assets.outputs.cache-hit != 'true'
+      if: inputs.key == ''
       uses: ./.github/actions/numpy-noblas
 
-    - name: Generate assets
-      if: steps.assets.outputs.cache-hit != 'true'
+    # Builds the assets whose inputs have changed since (scripts/asset_parts.py), all of them if the cache has none.
+    - name: Bring the assets up to date
+      if: inputs.key == ''
       shell: bash
-      run: |
-        scripts/gen_assets.sh
-        test -f assets/generated/babylon5_station_ref/manifest.json
+      run: python scripts/asset_parts.py update
 
+    # The records of the builds (the hidden folder .records) stay out of the artifact.
     - name: Upload generated assets
       uses: actions/upload-artifact@v4
       with:

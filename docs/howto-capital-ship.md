@@ -188,6 +188,8 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
 - **The hull's Python test module builds the hull once** (a cached build or `setUpClass`), runs in about 5 minutes or less,
   and has its CI time (not a local one) in `scripts/python_shards.py`. Why: `test_ea_omega` built the hull per test, 19
   minutes on CI; it is now three files sharing `tools/procgen/tests/omega_fixture.py`.
+- **Give the asset its CI seconds and peak memory** (`SECONDS` in `scripts/asset_parts.py`, `PEAK_MB`) from its first CI build's
+  log. Why: they balance CI's parts; until then it counts as 300 s.
 
 ### Slicing an enormous hull
 
@@ -412,14 +414,13 @@ As the fighter recipe, section 2 step 12; it lists a capital's slots too.
   `SCS_RECORD_FIXTURES=1` and say why in the commit (`tests/fixtures/parity/README.md`). Why: the Omega rebuild broke
   `test_capital_beams` (a beam hit the new spine) and `test_capital_far_fire` (0.35 against 0.5 to 2.5).
 - **Regenerate `docs/catalogue/ships.md`** after any change to the catalogue entry, the `.tres` or the generator
-  (`scripts/gen_ship_catalog.sh` in the staged copy, then copy the page back). Why: a stale page turned CI red after the
-  Omega's drum moved, and three more runs red in T97.
+  (`scripts/gen_ship_catalog.sh` in the staged copy, then copy the page back). Why: a stale page turned four CI runs red.
 - **Locks and mute:** wrap Godot and asset builds in `scripts/godot_lock.sh` with `SCS_LOCK_LABEL`; add `--audio-driver
   Dummy` to windowed runs. Builds of every asset hold the write lock for many minutes; plan test runs around it.
 - **Stage only your hunks** in shared files, build a private index from HEAD right before committing, and check that `git
   diff --stat` of your commit lists only your files. Why: commits in the shared checkout have swept in, and reverted, other
   agents' work.
-- **Never amend, rebase or rewrite a commit;** fix with a new one. Why: an amended pushed commit split `m8` from origin.
+- **Never amend, rebase or rewrite a commit;** fix with a new one.
 - **Native changes:** use `--build-native` in the staged copy, and rebuild `bin/libscs_native.so` in the main checkout after
   the push (`scripts/build_native.sh`), since the maintainer plays there.
 - **CI green:** the maintainer gets an email for every red run. The overseer pushes, waits with `scripts/ci_wait.sh <commit>`
@@ -436,8 +437,8 @@ As the fighter recipe, section 2 step 12; it lists a capital's slots too.
      `references/screenshots/<task> .../showcase/`.
   5. Only then `--clean` the scratch copy.
 
-  Why: a copy is fast and byte for byte what was reviewed (the generators are deterministic). T68's skin rounds v4 to v5.3
-  were all built in scratch copies, so the showcase still showed the Omega of 2026-11-24 after v5.3 was committed (2026-12-03).
+  Why: a copy is fast and byte for byte what was reviewed. T68's rounds were built only in scratch copies, so the showcase still
+  showed the old Omega.
 
 ## 14. Completion only with the maintainer's OK
 

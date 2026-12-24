@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import dataclasses
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -32,17 +33,26 @@ def build_one(asset_id: str, seed: int, out_root: Path, options: dict[str, Any] 
     return outputs
 
 
-BuildResult = tuple[AssetOutputs | None, str, float]
+BuildResult = tuple[AssetOutputs | None, str, float, int]
+
+
+def peak_mb() -> int:
+    """The most memory this process has held, MB (0 on Windows, which does not say): a build's own only in a worker of its own."""
+    try:
+        import resource
+    except ImportError:
+        return 0
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // (1 << 20 if sys.platform == "darwin" else 1 << 10)
 
 
 def timed_build(asset_id: str, seed: int, out_root: Path, options: dict[str, Any]) -> BuildResult:
-    """One asset's build: its outputs (or why it failed) and how long it took."""
+    """One asset's build: its outputs (or why it failed), how long it took and the process's peak memory."""
     started = time.perf_counter()
     try:
         outputs = build_one(asset_id, seed, out_root, options)
     except Exception as exc:  # noqa: BLE001 - report which asset failed, keep building the rest
-        return None, f"{type(exc).__name__}: {exc}", time.perf_counter() - started
-    return outputs, "", time.perf_counter() - started
+        return None, f"{type(exc).__name__}: {exc}", time.perf_counter() - started, peak_mb()
+    return outputs, "", time.perf_counter() - started, peak_mb()
 
 
 def add_outlines(outputs: AssetOutputs) -> AssetOutputs:

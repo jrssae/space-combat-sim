@@ -34,7 +34,8 @@ The heavy builds (the station, the big capitals) need up to about 7 GB each (`PE
 ```
 tools/procgen/
   __main__.py, build.py  CLI: python3 -m tools.procgen list | build <asset_id>... | build all
-                         [--seed N] [--out DIR] [--jobs N] [--option KEY=VALUE]
+                         [--seed N] [--out DIR] [--jobs N] [--option KEY=VALUE] [--record]
+  recorded.py            --record: a build that writes down all it read, for CI's cache (§9.5)
   assets/__init__.py     the registry: ASSETS maps each asset id to build(ctx) -> AssetOutputs (47 ids; the planets and
                          the Saturn family register through their modules' BUILDERS); BUILD_ALONE and PEAK_MB say which
                          builds run alone and how much memory each needs, so --jobs starts a build only while it fits
@@ -133,10 +134,28 @@ a fighter keeps its boxes and capsules in `hardpoints.json` instead.
 ### §9.5 Running
 
 `scripts/gen_assets.sh` runs `python3 -m tools.procgen build all --jobs N` (N the cores, at most four, or `PROCGEN_JOBS`);
-`PROCGEN_MEM_MB` caps the memory the builds share. `scripts/run_tests.sh` runs the generator's unittests (`python3 -m unittest`) and, in `--quick`, warns when `assets/generated/` is older than `tools/procgen`. CI caches `assets/generated/`
-under a hash of `tools/procgen/**` and builds on Linux only when that cache misses; the Windows and macOS jobs get the assets as an
-artifact (M9 D9.1). Assets are never committed. A human opening the project in the editor runs `scripts/gen_assets.sh` once
+`PROCGEN_MEM_MB` caps the memory the builds share. `scripts/run_tests.sh` runs the generator's unittests (`python3 -m unittest`) and, in `--quick`, warns when `assets/generated/` is older than `tools/procgen`. CI builds
+on Linux only; the Windows and macOS jobs get the assets as an artifact (M9 D9.1). Assets are never committed. A human opening the project in the editor runs `scripts/gen_assets.sh` once
 (Python 3.11+ and NumPy are the only requirements).
+
+**On CI, in parts, and only what changed** (`scripts/asset_parts.py`, jobs `assets-plan`, `assets-part`, `assets`). CI builds with
+`--record` (`tools/procgen/recorded.py`): each build runs in a process of its own that watches itself and leaves
+`assets/generated/.records/<id>.json`, a digest of every repository file it opened, looked for or listed and of every module it
+ran, the versions of Python, NumPy, Pillow and zlib, its output files' SHA-256, its seconds and its peak memory.
+
+- *Plan:* the newest joined assets come from the cache; an asset whose record still holds is kept, the others are split over at
+  most `PARTS` runners by `SECONDS` (an asset with no entry counts as a new hull's 300 s).
+- *Join:* the parts' assets go among the kept ones. It fails on an asset that is missing, out of date or not the files its record
+  names, prints each asset's hash, and saves the whole under one key, made of every record. Every later job restores that key.
+- *No list of inputs to keep:* a generator that starts to read a new file has it in its record. A build that cannot be watched
+  fails: one that starts another process, or reads another generated asset. A generator may not import the registry
+  (`assets/__init__.py`), which would tie it to every asset (`test_asset_parts`).
+- *Two reads are narrowed* (`NARROW`), because their files change with every ship: whether the ship catalogue has the asset
+  (`outline_mesh.wanted`) and a weapon's shot width (`crossing.shot_width`). The record keeps what that function returned.
+- *The check on it all:* the nightly and the manual run build every asset; an asset whose record still held but whose bytes differ
+  fails the join.
+- `python3 scripts/asset_parts.py show` prints the split. A release takes the same cache and builds what is stale on one runner
+  (`asset_parts.py update`).
 
 M10's design for capital and organic hulls follows (D12.1, D12.2), moved from the milestone file on 2026-12-14 (T127);
 [§22.1 and §22.3](capital-ships/framework-hulls-damage.md) say how it was built.

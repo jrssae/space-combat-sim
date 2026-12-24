@@ -56,7 +56,7 @@ jobs:
     name: generated assets
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 90  # as ci.yml's: the heaviest bakes (the station, the capitals) build alone at 6-7 GB each
+    timeout-minutes: 150  # over an hour if the cache has no assets: one runner builds them all
     steps:
       - name: Check out
         uses: actions/checkout@v4
