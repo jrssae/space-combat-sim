@@ -6,7 +6,7 @@ use godot::builtin::Vector3;
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, Rows};
 use crate::v3::{length, sub};
 
-use super::aim::{aim, aim_at_kind};
+use super::aim::{aim, aim_at_kind, solid_middle};
 use super::{CapitalJob, CapitalSpec, Memory, PART_NONE, Status, ignored, is_warship_row, range_sq};
 
 // `BodyKind.SHIP`: a fighter or other small craft.
@@ -27,6 +27,8 @@ pub struct Pick {
     pub row: usize,
     pub range_m: f64,
     pub aim: Option<Vector3>,
+    /// Where its bow goes for guns locked ahead: the part it was ordered onto, else solid hull near the middle (none: its centre).
+    pub bow: Option<Vector3>,
 }
 
 /// The best hostile warship for capital `spec` at row `r`, or none.
@@ -79,6 +81,7 @@ pub fn choose<F: Fn(i64) -> i64>(
                     row: j,
                     range_m,
                     aim: None,
+                    bow: None,
                 },
             ));
         }
@@ -86,6 +89,7 @@ pub fn choose<F: Fn(i64) -> i64>(
     let (_, mut pick) = best?;
     if let Some(other) = job.entry_of(pick.body) {
         pick.aim = aim(spec, &other.spec, other.memory.state, rows, r, pick.row, t.outgunned_ratio);
+        pick.bow = solid_middle(&other.spec);
     }
     Some(pick)
 }
@@ -116,6 +120,7 @@ pub fn ordered<F: Fn(i64) -> i64>(
         row: j,
         range_m: f64::from(length(sub(rows.positions[j], rows.positions[r]))),
         aim: None,
+        bow: None,
     };
     if let Some(other) = job.entry_of(body) {
         let wanted = if named.is_some() && status.ordered_part != PART_NONE {
@@ -123,6 +128,7 @@ pub fn ordered<F: Fn(i64) -> i64>(
         } else {
             None
         };
+        pick.bow = wanted.or_else(|| solid_middle(&other.spec));
         pick.aim = wanted.or_else(|| aim(spec, &other.spec, other.memory.state, rows, r, j, job.tuning.outgunned_ratio));
     }
     Some(pick)

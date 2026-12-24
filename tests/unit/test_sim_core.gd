@@ -46,6 +46,8 @@ const BRAIN_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vect
 ## kernels' rules; they import the row tables and the vector maths only. The core's shell (`surface_rows.rs`) reaches them.
 const SURFACE_KERNEL_FILE: String = "res://native/src/surface.rs"
 const SURFACE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::v3::"]
+const SOLID_POINT_FILE: String = "res://native/src/solid_point.rs"  # where a hull is solid, to aim at
+const SOLID_POINT_USE_ALLOWED: Array[String] = ["use crate::rows::", "use crate::surface::", "use super::*;"]
 const KERNEL_FORBIDDEN: Array[String] = ["Gd<", "Variant", "InstanceId", "instance_id", "singleton", "PhysicsServer",
 		"godot_error", "godot_print", "godot_warn", "#[func]", "#[godot_api]", "GodotClass", ".get(&", ".call(", "Node",
 		"RigidBody", "StringName", "GString", "Scs", "pub use", "/*", "unsafe"]
@@ -247,6 +249,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(VOICE_KERNEL_FILE, KERNEL_FORBIDDEN, VOICE_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(RAM_TRACKER_FILE, KERNEL_FORBIDDEN, RAM_TRACKER_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(SURFACE_KERNEL_FILE, KERNEL_FORBIDDEN, SURFACE_KERNEL_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(SOLID_POINT_FILE, KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string("res://native/src/surface_rows.rs").contains("use crate::surface;"),
 			"the core's shell reads the surfaces")
 	violations.append_array(_engine_free_violations(DOCK_KERNEL_FILE, KERNEL_FORBIDDEN, DOCK_KERNEL_USE_ALLOWED))

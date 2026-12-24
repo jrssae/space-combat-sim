@@ -28,7 +28,8 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   fore, locked ahead in its bow pods ("Locked ahead" in §22.7), and four aft hemispheres.
 - **Aim and pick.** An emitter's aim is a unit vector in its ship's frame, turned toward its target at its turn rate (resting forward
   with none; a sustained beam that loses its target holds its line for the rest of its time on), so a beam sweeps after a crossing
-  target. It fires once its aim is within half a degree of the target's centre (or the angle half the target's size subtends). It
+  target. It fires once its aim is within half a degree of its order's point, else of the target's centre (or the
+  angle half its size subtends). It
   holds its ship's order (`CapitalBeams.set_order`, the `capital` brain's target from T16) when that bears, else picks the nearest
   hostile capital, else the nearest hostile ship, in range and inside the mount's arc, every 15 ticks while it has none (staggered by
   emitter). Hostility is by what its ship perceives (`rows::seen_ix`, so a disguised renegade is left alone until it is revealed),

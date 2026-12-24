@@ -466,6 +466,33 @@ fn locked_beams_cross_at_the_targets_range_and_follow_it_every_tick() {
 }
 
 #[test]
+fn a_beam_told_to_aim_at_the_end_of_a_broadside_hull_fires_again_and_again() {
+    // A hull 1 000 m long lies across the line 4.5 km ahead, a solid block at each end of it.
+    let block = |x: f64| [0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, x, 0.0, 0.0, 40.0, 40.0, 40.0];
+    let hull = from_packed(&[block(-460.0), block(460.0)].concat(), 0.0);
+    let mut run = Run::new(rows_of(&[SHOOTER, (7, v(0.0, 0.0, -4500.0), 520.0, 1, 1, LIVE)], Some(hull)), pulsed());
+    run.owners[0].order = 7;
+    for x in [460.0, -460.0] {
+        run.owners[0].order_aim = Some(v(x, 0.0, 0.0));
+        let (hits, _) = run.steps(40 * 60);
+        assert!(hits.len() >= 4, "{} pulses in 40 s at x {x}", hits.len());
+        assert!(hits.iter().all(|h| (h.point.x - x).abs() < 45.0), "every one on that end");
+    }
+}
+
+#[test]
+fn a_beam_waits_until_it_lies_on_the_point_it_is_told_to_hit() {
+    // Its line crosses the hull's middle on the way: not there yet.
+    let mut run = Run::new(rows_of(&[SHOOTER, (7, v(0.0, 0.0, -2000.0), 520.0, 1, 1, LIVE)], Some(hull())), pulsed());
+    run.owners[0].order = 7;
+    run.owners[0].order_aim = Some(v(350.0, 0.0, 0.0)); // 10 degrees off, 4 a second
+    run.steps(130);
+    assert_eq!(run.beams[0].phase, READY);
+    run.steps(30);
+    assert_eq!(run.beams[0].phase, CHARGING);
+}
+
+#[test]
 fn a_locked_beam_with_no_target_is_parallel_and_waits_for_its_line() {
     // Off the bow by more than its size: held, charged at most, never fired; then the helm brings it on.
     let mut run = crossing_pair(v(300.0, 5.0, -3000.0), pulsed());

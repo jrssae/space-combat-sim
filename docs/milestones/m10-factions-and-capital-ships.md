@@ -279,7 +279,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes from nothing, a few minutes for one changed hull | - | Opus | in progress |
 | [T192](m10/T192.md) | A | One standard cargo box for the Saturns; only the box or the tank comes off, its arm stays (Q261) | T97 | Opus | in progress |
 | [T193](m10/T193.md) | A | The gate jump's camera check that fails, and a Nova that drifts past the gate's mouth | T189 | Opus | in progress |
-| [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | not started |
+| [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | in progress |
 | [T200](m10/T200.md) | F | No blur for a moment after a camera cut (Q289) | - | Opus | in progress |
 | [T201](m10/T201.md) | A | Computer-flown capitals steer around stations, not only rocks | T154, T187 | Opus | in progress |
 | [T202](m10/T202.md) | A | Capital ships cast shadows on themselves: a trial (Q295) | - | Opus | not started |

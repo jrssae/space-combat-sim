@@ -280,7 +280,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             READY => {
-                if b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b), |t| t.held) {
+                if b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b, aim), |t| t.held) {
                     if friend_in_line(b, lane, owner, world, r, &basis, from) {
                         hold(b, lane, owner, world, r, &basis, from);
                         continue;
@@ -306,7 +306,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                         hit: false,
                     });
                     // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
-                    let on_line = b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b);
+                    let on_line = b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b, aim);
                     if b.timer <= TIMER_EPS && on_line {
                         if friend_in_line(b, lane, owner, world, r, &basis, from) {
                             hold(b, lane, owner, world, r, &basis, from);
@@ -724,13 +724,14 @@ fn target_dir<F: Fn(i64) -> Option<usize>>(
     Some(normalized(xform_inv(basis, rel)))
 }
 
-// Whether emitter `b`'s aim lies within its gate of its target: half a degree, or the angle half the target's size subtends;
-// a locked beam's when its line really meets the target.
+// Whether emitter `b` lies on its target: within half a degree of the point `aim` it is told to hit there; without one, within
+// half a degree of its middle or the angle half its size subtends; a locked beam when its line really meets the target.
 fn on_target<F: Fn(i64) -> Option<usize>>(
     world: &BeamWorld<'_, F>,
     basis: &Basis,
     from: Vector3,
     b: &Beam,
+    aim: Option<Vector3>,
 ) -> bool {
     let Some(j) = (world.row_of)(b.target) else {
         return false;
@@ -738,10 +739,12 @@ fn on_target<F: Fn(i64) -> Option<usize>>(
     if b.crossing.is_some() {
         return line_meets(world, j, from, normalized(xform(basis, b.aim)), b.spec.range_m);
     }
-    let rel = sub(world.rows.positions[j], from);
-    let d = f64::from(length(rel)).max(1e-6);
-    let gate = GATE_MIN_RAD.max(libm::atan(0.5 * world.rows.radii[j] * SPHERE_FACTOR / d));
-    let want = normalized(xform_inv(basis, rel));
+    let Some(want) = target_dir(world, basis, from, b.target, aim) else {
+        return true; // it stands in the target
+    };
+    let d = f64::from(length(sub(world.rows.positions[j], from))).max(1e-6);
+    let size = if aim.is_some() { 0.0 } else { libm::atan(0.5 * world.rows.radii[j] * SPHERE_FACTOR / d) };
+    let gate = GATE_MIN_RAD.max(size);
     libm::acos(f64::from(dot(b.aim, want)).clamp(-1.0, 1.0)) <= gate
 }
 

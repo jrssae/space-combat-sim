@@ -52,7 +52,8 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   reactor, magazine and bridge, nearest first. Available: standing, inside the cone of one of the ship's heavy weapons, on a line
   its own hull does not cross that first meets the target within 5 m of the part's box (at most 8 weapons tried a part). The
   parts are `CapitalBrainSpec.points` (every section by the box round its largest collision volume, since a section's own box
-  can be open space, the Omega's two fuel tanks; the engines, the bays), re-picked at each think. The
+  can be open space, the Omega's two fuel tanks; the engines, the bays), re-picked at each think.
+  What is handed on is solid hull in that part ([§22.25](aim-points.md)). The
   anti-capital and dual mounts take the order (`CapitalGuns.set_order_id`), the heavy ones at the aim when their own hull does not
   hide it; the beams sweep at it (`CapitalBeams.set_order_id`). Orders are handed on per change (`capital_take_changes`).
 - **Attitude** (`attitude.rs`). Each mount bears along those of 26 directions (faces, edges, corners of its frame) inside its cone
@@ -60,9 +61,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   direction to hold the target on that bears the most dps (mounts out of reach at a quarter), the held one kept within 10 %; of
   near-equal ones (a flank and its mirror) the one the hull reaches soonest. The hull's chosen axis turns onto the
   target by the shortest way; bow-on and stern-on leave the roll alone.
-  **Aiming locked guns** (Q198). Bow-on, the heading lays the locked guns' line on the target, not the bow's
-  (`attitude::locked_height`, `over`): their height over the middle, weighed by damage, pitches the hull (the Avioki's, 123 m low, 1.7
-  degrees up at 4.2 km). Lines averaging within 40 m of the middle (every other hull's) change nothing.
+  With guns locked ahead the bow goes to solid hull near the target's middle, or the ordered part, pitched for guns that hang low ([§22.25](aim-points.md)).
   **Fighting bow-on** (Q197). A hull whose loadout says `fights_bow_on` (the Omega's; `data/capitals/loadouts.json`) keeps its bow
   straight at its target through approach and engage while a gun or beam locked dead ahead (a 0 degree arc, §22.7) still works,
   whatever bears more elsewhere. The helm trails a heading that swings round (it paces its turns to what it can stop), so the

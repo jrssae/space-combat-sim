@@ -5,9 +5,9 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::capital_helm::trails_by;
-use crate::rows::Surface;
+use crate::rows::{Rows, Surface};
 use crate::surface;
-use crate::v3::{add, cross, dot, length, neg, normalized, rotated, scale, xform};
+use crate::v3::{add, cross, dot, length, neg, normalized, rotated, scale, sub, xform};
 
 use super::{BrainMount, CapitalSpec, MOUNT_HINGED, Memory, ROLE_PD, Tuning};
 
@@ -84,12 +84,14 @@ pub fn bearings(spec: &CapitalSpec, own: Option<&Surface>) -> Vec<u32> {
 }
 
 /// The attitude toward a target `to_target` away (World), as an index of `DIRECTIONS`, and the heading and top that bring
-/// the ship's hull round to it from `basis` by the shortest turn. The held attitude stays unless another brings `margin` more.
+/// the ship's hull round to it from `basis` by the shortest turn; with the bow to it, the bow goes to `bow_to` (`bow_to`). The held
+/// attitude stays unless another brings `margin` more.
 pub fn choose(
     spec: &CapitalSpec,
     memory: &Memory,
     basis: &Basis,
     to_target: Vector3,
+    bow_to: Vector3,
     held: u8,
     t: &Tuning,
 ) -> (u8, Vector3, Vector3) {
@@ -127,12 +129,27 @@ pub fn choose(
         }
     }
     let (heading, up) = match locked_height(spec).filter(|_| best == 0) {
-        Some(height) => (over(basis, to_target, height), Vector3::ZERO),
-        None => heading_for(basis, DIRECTIONS[best], to_target),
+        Some(height) => (over(basis, bow_to, height), Vector3::ZERO),
+        None => heading_for(basis, DIRECTIONS[best], if best == 0 { bow_to } else { to_target }),
     };
     // Bow-on and stern-on attitudes leave the roll alone: every top serves.
     let up = if best == 0 || best == 5 { Vector3::ZERO } else { up };
     (best as u8, heading, up)
+}
+
+/// Whether a weapon locked dead ahead still works: only the helm aims it.
+pub fn locks_ahead(spec: &CapitalSpec) -> bool {
+    locked(spec).next().is_some()
+}
+
+/// The way (World, its length the range) from the ship at row `r` to where its bow belongs in a fight with row `j`: to `at` (that
+/// row's frame), solid hull, while a weapon locked ahead works, else to the target's middle.
+pub fn bow_to(spec: &CapitalSpec, rows: &Rows, r: usize, j: usize, at: Option<Vector3>) -> Vector3 {
+    let at = match at.filter(|_| locks_ahead(spec)) {
+        Some(local) => add(rows.positions[j], xform(&rows.bases[j], local)),
+        None => rows.positions[j],
+    };
+    sub(at, rows.positions[r])
 }
 
 /// Whether the ship fights bow-on: its hull asks for it, and a weapon locked dead ahead (a cone of no width about the bow)
@@ -140,7 +157,7 @@ pub fn choose(
 /// its guns turn) asks for the bow itself, and keeps it on its target while any weapon works.
 pub fn bow_on(spec: &CapitalSpec) -> bool {
     spec.bow_on
-        && (locked(spec).next().is_some() || !spec.mounts.iter().any(locked_ahead) && spec.mounts.iter().any(BrainMount::fights))
+        && (locks_ahead(spec) || !spec.mounts.iter().any(locked_ahead) && spec.mounts.iter().any(BrainMount::fights))
 }
 
 // Its working weapons locked dead ahead.

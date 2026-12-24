@@ -17,4 +17,5 @@ lands; the design (D12.4 to D12.11) is on its own page, D12.1 and D12.2 in [the 
 - [Rocks](capital-ships/rocks.md): §22.22.
 - [A clear shot](capital-ships/clear-shot.md): §22.23.
 - [Stations and wrecks](capital-ships/stations.md): §22.24.
+- [Where capitals aim](capital-ships/aim-points.md): §22.25.
 - [Design](capital-ships/design.md): D12.4 to D12.11, the plan the sections above build.

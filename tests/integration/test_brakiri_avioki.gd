@@ -330,8 +330,9 @@ func test_left_to_its_brain_it_turns_the_whole_ship_to_bring_a_capital_onto_its_
 
 func test_its_brain_aims_the_bow_high_so_the_heavy_guns_hit_a_hull_at_its_own_height() -> void:
 	CapitalHangar.stocked_on_spawn = false  # no fighters left behind where the next target is spawned
-	# The Hyperion lies at 60 degrees: exactly abeam, a level line at its middle passes through its open truss.
-	for sight: Array in [[&"raider_strike_carrier", 180.0], [&"raider_strike_carrier", 90.0], [&"ea_nova", 90.0], [&"ea_hyperion", 60.0]]:
+	# How it lies, and how high over its middle the solid hull is that the bow goes for (the Hyperion's middle is an open truss).
+	for sight: Array in [[&"raider_strike_carrier", 180.0, 5.0], [&"raider_strike_carrier", 90.0, 5.0], [&"ea_nova", 90.0, 0.0],
+			[&"ea_hyperion", 90.0, -20.0]]:
 		var target: CapitalShip = _spawn(sight[0], Factions.RAIDERS, 7200.0, 0.0, sight[1])
 		var cap: CapitalShip = _spawn(AVIOKI, BRAKIRI, 3000.0, 0.0, 0.0, true)  # at the range it holds: no flip to open it
 		if cap == null or target == null:
@@ -344,10 +345,11 @@ func test_its_brain_aims_the_bow_high_so_the_heavy_guns_hit_a_hull_at_its_own_he
 		target.section_hit.connect(func(_section: String, info: HitInfo) -> void:
 			hits[0] += 1 if info.shooter_id == cap.get_instance_id() and info.damage > 30.0 else 0)
 		await _fly(40.0, func() -> bool: return hits[0] >= 12)
-		assert_gte(hits[0], 12, "%s lying at %.0f deg: its heavy guns hit it" % sight)
+		assert_gte(hits[0], 12, "%s lying at %.0f deg: its heavy guns hit it" % [sight[0], sight[1]])
 		var way: Vector3 = target.global_position - cap.global_position
 		var over_deg: float = rad_to_deg(asin((-cap.global_basis.z).dot(main.ship.global_basis.y)))
-		assert_almost_eq(over_deg, rad_to_deg(asin(123.4 / way.length())), 0.1, "its bow points over it, so the guns' line meets it")
+		assert_almost_eq(over_deg, rad_to_deg(asin((123.4 + float(sight[2])) / way.length())), 0.1,
+				"its bow points over it, so the guns' line meets it")
 		cap.queue_free()
 		target.queue_free()
 		await wait_physics_frames(3)

@@ -89,6 +89,7 @@ func join(ship: CapitalShip) -> void:
 	var points: Dictionary = CapitalBrainSpec.points(ship)
 	core.capital_add(ship.get_instance_id(), CapitalBrainSpec.helm_numbers(ship.flight_spec, ship.layout),
 			CapitalBrainSpec.brain_numbers(ship), mounts["packed"], points["packed"])
+	core.capital_set_aims(ship.get_instance_id(), mounts["aims"], points["aims"], CapitalAimPoints.solid_in_the_middle(ship))
 	_mount_names[ship] = mounts["names"]
 	_point_keys[ship] = points["keys"]
 	if not _ships.has(ship):

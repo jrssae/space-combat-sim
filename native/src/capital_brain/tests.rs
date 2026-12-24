@@ -56,6 +56,7 @@ fn hull() -> Surface {
 fn mount(at: Vector3, axis: Vector3, half_deg: f32, dps: f64, range_m: f64, kind: u8, role: u8) -> BrainMount {
     BrainMount {
         at,
+        aim: at,
         axis: normalized(axis),
         cos_half: half_deg.to_radians().cos(),
         dps,
@@ -98,6 +99,7 @@ fn spec(body: i64, mounts: Vec<BrainMount>) -> CapitalSpec {
         bow_on: false,
         mounts,
         points: parts(),
+        solid: false,
     }
 }
 
@@ -105,6 +107,7 @@ fn spec(body: i64, mounts: Vec<BrainMount>) -> CapitalSpec {
 fn parts() -> Vec<BrainPoint> {
     let part = |at: Vector3, kind: u8, half: Vector3| BrainPoint {
         at,
+        aim: at,
         kind,
         works: true,
         half,
@@ -494,6 +497,62 @@ fn a_vital_spot_outside_every_heavy_weapons_arc_is_not_taken() {
     let mut j = job(vec![entry(bow_guns(1), 0), entry(broadside(2), 7)]);
     let aim = think(&mut j, &rows)[0].order_aim.expect("a part");
     assert_eq!(aim, v(0.0, 0.0, -120.0), "the nearest section, not the reactor its guns cannot bear on");
+}
+
+// A target 400 m long, a thin truss amidships, its solid ends 60 m thick (aimed at off their boxes' middles), the stern's nearer
+// the middle.
+fn open_frame(body: i64) -> CapitalSpec {
+    let mut s = broadside(body);
+    let part = |z: f32, half: Vector3, aim: Vector3, kind: u8| BrainPoint { at: v(0.0, 0.0, z), aim, kind, works: true, half };
+    s.points = vec![
+        part(0.0, v(40.0, 4.0, 60.0), v(0.0, 0.0, 0.0), POINT_SECTION),
+        part(-160.0, v(30.0, 30.0, 40.0), v(0.0, -8.0, -160.0), POINT_SECTION),
+        part(160.0, v(30.0, 30.0, 40.0), v(0.0, 8.0, 150.0), POINT_SECTION),
+        part(195.0, v(20.0, 10.0, 10.0), v(0.0, 3.0, 194.0), POINT_ENGINE),
+    ];
+    s
+}
+
+#[test]
+fn a_ship_with_guns_locked_ahead_lays_its_bow_on_solid_hull_near_its_targets_middle() {
+    // The bow's end is a little nearer; the stern's is nearer the middle.
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 10.0), 1)]);
+    let heading = |own: CapitalSpec, part: u8, lost: &[usize]| {
+        let mut j = job(vec![entry(own, 0), entry(open_frame(2), 7)]);
+        for &k in lost {
+            Arc::make_mut(&mut j.entries[1].spec).points[k].works = false;
+        }
+        j.entries[0].status.ordered = 2;
+        j.entries[0].status.ordered_part = part;
+        let a = &think(&mut j, &rows)[0];
+        assert_eq!(a.memory.attitude, 0, "bow-on");
+        a.helm.expect("it steers").heading
+    };
+    let onto = |heading: Vector3, x: f32, y: f32, z: f32| {
+        assert!(dot(heading, normalized(v(4000.0 + x, y, 10.0 + z))) > 0.999_999, "the bow on ({x}, {y}, {z}): {heading:?}");
+    };
+    for asks in [true, false] {
+        let own = || {
+            let mut s = bow_guns(1);
+            s.mounts.iter_mut().for_each(|m| m.cos_half = 1.0);
+            s.bow_on = asks;
+            s
+        };
+        onto(heading(own(), PART_NONE, &[]), 0.0, 8.0, 150.0);
+        onto(heading(own(), PART_ENGINES, &[]), 0.0, 3.0, 194.0);
+        onto(heading(own(), PART_NONE, &[2]), 0.0, -8.0, -160.0);
+        onto(heading(own(), PART_NONE, &[1, 2]), 0.0, 0.0, 0.0);
+    }
+    // A target solid in the middle is one to aim the bow at there.
+    let mut s = bow_guns(1);
+    s.mounts.iter_mut().for_each(|m| m.cos_half = 1.0);
+    let mut j = job(vec![entry(s, 0), entry(open_frame(2), 7)]);
+    Arc::make_mut(&mut j.entries[1].spec).solid = true;
+    onto(think(&mut j, &rows)[0].helm.expect("it steers").heading, 0.0, 0.0, 0.0);
+    // Guns that turn by themselves leave the bow on the middle.
+    let mut turrets = broadside(1);
+    turrets.bow_on = true;
+    onto(heading(turrets, PART_ENGINES, &[]), 0.0, 0.0, 0.0);
 }
 
 #[test]

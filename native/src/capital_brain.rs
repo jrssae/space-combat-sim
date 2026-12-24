@@ -110,6 +110,8 @@ const ROLE_SURFACE: u8 = 2;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BrainMount {
     pub at: Vector3,
+    /// Where to aim to hit it: solid hull at its base.
+    pub aim: Vector3,
     pub axis: Vector3,
     pub cos_half: f32,
     pub dps: f64,
@@ -127,10 +129,11 @@ impl BrainMount {
 }
 
 /// A part the brain or an attacker aims at, in its hull's frame: its place, kind, whether it still stands, and the half
-/// extents of the box it fills (a section's box; a nozzle's or mouth's size).
+/// extents of the box it fills (a section's box; a nozzle's or mouth's size), with the point to aim at, inside its collision.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BrainPoint {
     pub at: Vector3,
+    pub aim: Vector3,
     pub kind: u8,
     pub works: bool,
     pub half: Vector3,
@@ -258,6 +261,8 @@ pub struct CapitalSpec {
     pub bow_on: bool,
     pub mounts: Vec<BrainMount>,
     pub points: Vec<BrainPoint>,
+    /// Its very middle lies in thick solid hull: a good place to lay a line on.
+    pub solid: bool,
 }
 
 impl CapitalSpec {
@@ -531,6 +536,7 @@ fn think_one<F: Fn(i64) -> i64>(
     let pick = ordered.or_else(|| targets::choose(job, spec, &memory, rows, row_of, r, own_ix));
     memory.target = pick.map_or(0, |p| p.body);
     memory.aim = pick.and_then(|p| p.aim);
+    let bow_at = pick.and_then(|p| p.bow);
     let position = rows.positions[r];
     let basis = rows.bases[r];
     let own_v = add(rows.velocities[r], job.rest);
@@ -566,10 +572,11 @@ fn think_one<F: Fn(i64) -> i64>(
     let bow_on = matches!(memory.state, STATE_APPROACH | STATE_ENGAGE) && attitude::bow_on(spec);
     let attitude = target_row.map(|j| {
         let to_target = sub(rows.positions[j], position);
+        let bow_to = attitude::bow_to(spec, rows, r, j, bow_at);
         if bow_on {
-            return attitude::ahead(spec, &basis, to_target, sub(rows.velocities[j], rows.velocities[r]));
+            return attitude::ahead(spec, &basis, bow_to, sub(rows.velocities[j], rows.velocities[r]));
         }
-        attitude::choose(spec, &memory, &basis, to_target, memory.attitude, t)
+        attitude::choose(spec, &memory, &basis, to_target, bow_to, memory.attitude, t)
     });
     if let Some((index, _, _)) = attitude {
         memory.attitude = index;
@@ -601,7 +608,7 @@ fn think_one<F: Fn(i64) -> i64>(
             Some(Course::bow(dir, add(job.rest, scale(dir, speed as f32))))
         }
         STATE_WITHDRAW => Some(Course::bow(attitude::nose(&basis), own_v)), // its exit is being found: it holds its course
-        STATE_SCREEN => Some(screen_course(job, e, rows, row_of, r, target_row, &basis, t)),
+        STATE_SCREEN => Some(screen_course(job, e, rows, row_of, r, target_row, bow_at, &basis, t)),
         STATE_APPROACH | STATE_ENGAGE => {
             let j = target_row.unwrap_or(r);
             let way = sub(rows.positions[j], position);
@@ -619,7 +626,7 @@ fn think_one<F: Fn(i64) -> i64>(
             match (memory.state, attitude) {
                 _ if shot.is_some_and(|m| m.bow.is_some()) => shot.and_then(|m| m.bow).map(|(heading, up)| Course { heading, velocity, up }),
                 (STATE_ENGAGE, Some((_, heading, up))) => Some(Course { heading, velocity, up }),
-                (_, Some((0, heading, _))) if bow_on || attitude::locked_height(spec).is_some() => Some(Course::bow(heading, velocity)),
+                (_, Some((0, heading, _))) if bow_on || attitude::locks_ahead(spec) => Some(Course::bow(heading, velocity)),
                 _ => Some(Course::bow(dir, velocity)),
             }
         }
@@ -744,6 +751,7 @@ fn screen_course<F: Fn(i64) -> i64>(
     row_of: &F,
     r: usize,
     target_row: Option<usize>,
+    bow_at: Option<Vector3>,
     basis: &Basis,
     t: &Tuning,
 ) -> Course {
@@ -765,7 +773,9 @@ fn screen_course<F: Fn(i64) -> i64>(
     match target_row {
         Some(j) => {
             let memory = &e.memory;
-            let (_, heading, up) = attitude::choose(&e.spec, memory, basis, sub(rows.positions[j], rows.positions[r]), memory.attitude, t);
+            let to_target = sub(rows.positions[j], rows.positions[r]);
+            let bow_to = attitude::bow_to(&e.spec, rows, r, j, bow_at);
+            let (_, heading, up) = attitude::choose(&e.spec, memory, basis, to_target, bow_to, memory.attitude, t);
             Course { heading, velocity, up }
         }
         None => Course::bow(attitude::nose(&rows.bases[c]), velocity),

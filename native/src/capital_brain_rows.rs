@@ -273,6 +273,7 @@ impl ScsSimCore {
                 .iter()
                 .map(|c| BrainMount {
                     at: v3(c, 0),
+                    aim: v3(c, 0),
                     axis: crate::v3::normalized(v3(c, 3)),
                     cos_half: libm::cos(c[6].to_radians()) as f32,
                     dps: c[7],
@@ -288,11 +289,13 @@ impl ScsSimCore {
                 .iter()
                 .map(|c| BrainPoint {
                     at: v3(c, 0),
+                    aim: v3(c, 0),
                     kind: c[3] as u8,
                     works: c[4] != 0.0,
                     half: v3(c, 5),
                 })
                 .collect(),
+            solid: false,
         };
         let stamp = self.capitals.new_stamp();
         let t = &mut self.capitals;
@@ -425,6 +428,23 @@ impl ScsSimCore {
             s.ordered_part = u8::try_from(part).unwrap_or(0);
             s.ordered_attack = attack;
             s.ordered_out = out;
+        }
+    }
+
+    /// Where to aim to hit each of `body`'s mounts and points (its frame), in `capital_add`'s order: solid hull (`solid_points`).
+    /// Until it is told, their own places. `solid`: its very middle lies in thick hull.
+    #[func]
+    fn capital_set_aims(&mut self, body: i64, mounts: PackedVector3Array, points: PackedVector3Array, solid: bool) {
+        let Some(i) = self.capitals.index_of(body) else {
+            return;
+        };
+        let spec = Arc::make_mut(&mut self.capitals.rows[i].entry.spec);
+        spec.solid = solid;
+        for (m, &aim) in spec.mounts.iter_mut().zip(mounts.as_slice()) {
+            m.aim = aim;
+        }
+        for (p, &aim) in spec.points.iter_mut().zip(points.as_slice()) {
+            p.aim = aim;
         }
     }
 
