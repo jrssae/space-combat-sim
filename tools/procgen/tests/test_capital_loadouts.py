@@ -81,9 +81,9 @@ class LoadoutTests(unittest.TestCase):
             self.assertEqual(self.hulls[hid]["spread_targets"], ["centauri_light_particle"], hid)
             self.assertEqual(self.hulls[hid]["capitals_only"], ["centauri_plasma_accelerator"], hid)
 
-    def test_two_hulls_ask_to_fight_bow_on(self) -> None:
+    def test_three_hulls_ask_to_fight_bow_on(self) -> None:
         asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
-        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True})
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True})
 
     def test_the_primus_has_its_eight_turrets_and_no_beam_each_with_a_target_of_its_own(self) -> None:
         primus = self.hulls["centauri_primus"]

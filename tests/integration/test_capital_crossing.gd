@@ -13,6 +13,7 @@ const HULLS: Dictionary = {
 			"ranges": [1800.0, 2600.0, 3600.0], "drop_m": 0.0},
 	&"ea_omega": {"faction": &"earth_alliance", "mounts": ["beam_fore", "pulse_bow"], "count": 4, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0},
 	&"ea_hyperion": {"faction": &"earth_alliance", "mounts": ["particle"], "count": 2, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 45.0, "beam_hits": 1},
+	&"isa_whitestar": {"faction": &"isa", "mounts": ["neutron", "fusion"], "count": 5, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 0.0, "beam_hits": 1},
 }
 
 var main: Main
@@ -131,7 +132,8 @@ func test_both_sides_meet_at_the_targets_range_never_nearer_than_is_safe_and_run
 	assert_eq(straight.size(), barrels, "a line for every barrel")
 	var sides: Dictionary = {}
 	for line: PackedVector3Array in straight:
-		sides[signf(line[0].x)] = true
+		if absf(line[0].x) > 1.0:  # a gun on the middle line has no side
+			sides[signf(line[0].x)] = true
 		assert_almost_eq(line[1].distance_to(Vector3.FORWARD), 0.0, 1e-5, "no target: straight ahead")
 	assert_eq(sides.size(), 2, "guns on both sides")
 	for ahead_m: float in [safe + 50.0, 2.0 * safe, 6000.0, 20000.0]:

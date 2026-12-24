@@ -171,7 +171,7 @@ func send_craft(dock: ShipDock, type: StringName = SEND_TYPE, port: int = -1, wh
 	var label: String = pool.name_for(type, hash([String(dock.ship.name), "dock name", sent]),
 			ShipCatalog.entry_text(type, "callsign").capitalize() if not ShipCatalog.entry_text(type, "callsign").is_empty() else "Shuttle")
 	var made: Dictionary = BrainFactory.from_behaviour({"type": "idle", "hold": false}, world.to_universe(at), hash([label, sent]))
-	var combatant: Combatant = pool.acquire(label, world.to_universe(at), Basis.looking_at(hull.basis * -out, hull.basis.y),
+	var combatant: Combatant = pool.acquire(label, world.to_universe(at), Basis.looking_at(hull.basis * -out, hull.basis * dock.ports.ups[index]),
 			dock.ship.linear_velocity, made["brain"] as PilotBrain, type) if bool(made.get("ok", false)) else null
 	if combatant == null:
 		why.append("the pool gave no %s" % type)

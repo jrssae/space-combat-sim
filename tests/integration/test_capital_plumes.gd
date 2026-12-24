@@ -1,13 +1,13 @@
 extends GutTest
 ## A big ship's engines show its thrust, in the real main scene: every engine of each hull that burns lights its nozzle
-## and draws its tail at its own seat while it burns, and coasting it draws nothing. A dead engine is dark, a damaged reactor dims
+## and draws its tail at its own seat while it burns, and coasting it draws nothing, or its idle glow. A dead engine is dark, a damaged reactor dims
 ## them all, a hulk's go out with its drive, the low-attention tier hides them and gives them back, and the player's own ship draws
 ## the same ones. A gravity drive gets them by its spec alone. Every hull that burns brings the data it needs. How it looks is (H).
 
-const HULLS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_asimov", &"ea_hyperion", &"capital_test_cruiser"]
+const HULLS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_asimov", &"ea_hyperion", &"capital_test_cruiser", &"isa_whitestar"]
 const CRUISER: StringName = &"capital_test_cruiser"
 ## The capitals that draw plumes; every other's hull still paints its engines' light, or its drive shows none.
-const BURNING: Array[StringName] = [&"capital_test_cruiser", &"ea_asimov", &"ea_hyperion", &"ea_nova", &"ea_omega"]
+const BURNING: Array[StringName] = [&"capital_test_cruiser", &"ea_asimov", &"ea_hyperion", &"ea_nova", &"ea_omega", &"isa_whitestar"]
 const SPEED_UP: float = 4.0
 ## Faster than any helm gets to in a test, so its mains stay at full.
 const FAR_OFF_MPS: float = 400.0
@@ -172,7 +172,7 @@ func test_a_tilted_engines_mouth_stands_upright() -> void:
 	assert_almost_eq(CapitalPlumes.seat_basis(Vector3.UP).determinant(), 1.0, 1e-5, "straight up: any width will do")
 
 
-func test_every_engine_burns_at_its_seat_and_coasting_draws_nothing() -> void:
+func test_every_engine_burns_at_its_seat_and_coasting_draws_nothing_or_its_idle_glow() -> void:
 	await _main()
 	for type: StringName in HULLS:
 		var cap: CapitalShip = await _spawn(type)
@@ -180,10 +180,11 @@ func test_every_engine_burns_at_its_seat_and_coasting_draws_nothing() -> void:
 			continue
 		var plumes: CapitalPlumes = CapitalPlumes.of(cap)
 		var engines: Array = cap.hardpoints()["engines"]
+		var at_rest: float = cap.spec.engine_idle_glow
 		assert_eq(plumes.glow_count(), engines.size(), "%s: one an engine" % type)
 		await _fly(1.0)
-		assert_eq(_levels(plumes), _of_all(plumes, 0.0), "%s: dark at rest" % type)
-		assert_eq(plumes.multimesh.visible_instance_count, 0, "%s: and nothing is drawn" % type)
+		_assert_levels(plumes, at_rest, "%s at rest" % type)
+		assert_eq(plumes.multimesh.visible_instance_count, 0 if at_rest == 0.0 else -1, "%s: a dark ship draws nothing" % type)
 		await _burn(cap)
 		for i: int in engines.size():
 			var engine: Dictionary = engines[i]
@@ -199,9 +200,14 @@ func test_every_engine_burns_at_its_seat_and_coasting_draws_nothing() -> void:
 		assert_string_contains(str(plumes.describe()), "%d of %d lit" % [engines.size(), engines.size()])
 		cap.set_course(-cap.global_basis.z, cap.linear_velocity)  # fast enough: it coasts
 		await _fly(2.0)
-		assert_eq(_levels(plumes), _of_all(plumes, 0.0), "%s: dark again as it coasts" % type)
+		_assert_levels(plumes, at_rest, "%s as it coasts" % type)
 		cap.queue_free()
 		await wait_physics_frames(2)
+
+
+func _assert_levels(plumes: CapitalPlumes, level: float, what: String) -> void:
+	for i: int in plumes.glow_count():
+		assert_almost_eq(plumes.glow_level(i), level, 0.01, "%s: engine %d" % [what, i])
 
 
 func test_a_dead_engine_is_dark_and_a_damaged_reactor_dims_the_rest() -> void:

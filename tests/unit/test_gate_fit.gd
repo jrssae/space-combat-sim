@@ -3,7 +3,7 @@ extends GutTest
 ## mouth, whose arms and lamps all stand outside it.
 
 const FLYABLE: Array[StringName] = [&"raider_strike_carrier", &"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov",
-	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki"]
+	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki", &"isa_whitestar"]
 ## The player flies these too, and no gate takes them: they stand taller than its mouth and leave by their own points.
 const TOO_TALL: Array[StringName] = [&"minbari_sharlin"]
 

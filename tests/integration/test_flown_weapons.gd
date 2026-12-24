@@ -10,6 +10,7 @@ const MODES: Dictionary = {
 	&"centauri_vorchan": ["guns", "mines"],
 	&"centauri_vorchan_ii": ["guns", "mines"],
 	&"brakiri_avioki": ["guns"], &"centauri_primus": [], &"minbari_sharlin": ["beams"],
+	&"isa_whitestar": ["guns", "beams"],
 }
 ## How many mounts each mode has on each hull; the rest fire on their own.
 const ON_TRIGGER: Dictionary = {
@@ -20,6 +21,7 @@ const ON_TRIGGER: Dictionary = {
 	&"centauri_vorchan_ii": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.OWN: 6},
 	&"brakiri_avioki": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.OWN: 4}, &"centauri_primus": {FlownWeapons.Mode.OWN: 8},
 	&"minbari_sharlin": {FlownWeapons.Mode.BEAMS: 4, FlownWeapons.Mode.OWN: 15},
+	&"isa_whitestar": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 3},
 }
 
 var main: Main = null

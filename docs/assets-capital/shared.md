@@ -371,7 +371,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `drazi_stormfalcon` | T30 | Stormfalcon | **820** | SotG (est.); FN | | x/y/z | 706 x 200 | yes | own (SotG hyperdrive) | capital | SotG complement: 12 Star Snake light fighters, 1 Sky Serpent, 2 shuttles |
 | `brakiri_avioki` | T31 | Avioki cruiser | **1 000** (Q67) | SotG; TBP ("over a kilometre") | | x/y/z | 694 x 1 306 | yes | own (SotG, TBP) | capital | Taller (the fins) than long. **Launches none**: SotG lists 2 assault shuttles (Q49) |
 | `vree_xill` | T32 | Xill | **500** (Q67) | SotG (est.) | 500 (a hidden, unsourced TBP note) | x (diameter)/y/z | 350 x 97 | yes | gate (Q22) | capital | OG: jump engine, 15 antimatter cannons, 1 500 troops |
-| `isa_whitestar` | T33 | White Star | **268** (Q188) | TE 1.0, 1.3; TBP; WPL | | x/y/z | 222 x 78 | yes | own (its signature) | capital | Opening its own points is canon and iconic; an exception to Q22's "small ships use gates" |
+| `isa_whitestar` | T33 | White Star | **268** (Q188) | TE 1.0, 1.3; TBP; WPL | | x/y/z | 129 x 46 | yes | own (its signature) | capital | Opening its own points is canon and iconic; an exception to Q22's "small ships use gates" |
 | `isa_victory` | T34 | Victory destroyer | **2 990** (Q67) | episode dialogue ("a mile and a quarter", per WPL); Q49 | 2 990.31 (TE 1.0, as *Excalibur*; TBP; SotG): too big for a gate | x/y/z | 1 324 x 1 107 | yes | own (a destroyer) | capital | |
 | `shadow_battlecrab` | T35 | Shadow battlecrab | **1 500** (the leg span, Q49) | SotG ("Shadow cruiser") | 1 000 (merzo.net chart); 1 to 2 km (h2g2); TBP: "variable" | span x / run y / z | run 641, height 310 | yes | shimmer (Q44) | capital + organic (T06) | The span is the STL's largest extent (148 units); the body's run is 63. Fighters: 6 (B5W) to 36 (SotG, Traveller) |
 | `vorlon_destroyer` | T36 | Vorlon destroyer (Q49) | **131** | FN; TBP (the Vorlon transport, the same shape) | 925 (SotG "Vorlon Destroyer") | y/x/z (round) | 20 x 20 (body only) | yes | own | capital + organic | **Show images: the folder `references/show/m10/vorlon_heavy_cruiser/`** (named before Q49). Petals from its two petal STLs (stage 2). No source lists fighters |
@@ -485,7 +485,7 @@ would close edge to edge.
 **Mining transport doors (Q43).** The two STLs are one mesh moved: the sphere parts across its middle and the halves
 slide apart 24.2 units (84 m at the liner's scale), the hold crossed by posts. One rigid moving part, two states.
 
-**Launches settled (Q50).** The White Star launches 4 Nials; the Victory Starfuries, Thunderbolts and Kestrel shuttles.
+**Launches settled (Q50).** The White Star launches 2 Nials; the Victory Starfuries, Thunderbolts and Kestrel shuttles.
 
 ## Weapons and loadouts (T03)
 
@@ -560,7 +560,7 @@ The numbers are in `loadouts.json` under `weapons`.
 | Drazi | `drazi_particle_beam` (beam_pulsed 80, nose +/-15 deg), `drazi_plasma_medium` (13), `drazi_heavy_particle` (2 x 35 / 8 s), `drazi_solar_cannon` (beam_sustained 150 dps, 3 s on, 25 s, bow +/-5 deg), `drazi_missile`, `drazi_interceptor` (half rate), `drazi_mine` |
 | Brakiri | Pulse lasers and interceptor lasers only (Q56, no push beams): `brakiri_pulse_laser_heavy` (bolt_heavy 3 x 41 / 10 s, fore 90 deg; takes the graviton beams' 49 dps), `brakiri_pulse_laser` (bolt_medium 6 / 0.6 s; was the graviton pulsar), `brakiri_interceptor`, `brakiri_mine` |
 | Vree | `vree_antimatter` (bolt_heavy single 30 / 4 s, 3 km, belly hemisphere) |
-| ISA | `isa_neutron_laser` (the White Star's main gun; beam_pulsed 200 / 6 s, bow), `isa_neutron_cannon` (67 / 5 s, 120 deg), `isa_fusion_cannon` (2 x 8 / 1 s), `isa_fusion_beam` (Victory; beam_sustained 250 dps, 5 s on, 45 s, fore +/-15 deg), `isa_array`, `isa_pulse_light`, `isa_interceptor` |
+| ISA | `isa_neutron_laser` (the White Star's main gun; beam_pulsed 200 / 6 s, bow), `isa_neutron_cannon` (67 / 5 s, ahead), `isa_fusion_cannon` (2 x 8 / 1 s), `isa_fusion_beam` (Victory; beam_sustained 250 dps, 5 s on, 45 s, fore +/-15 deg), `isa_array`, `isa_pulse_light`, `isa_interceptor` |
 | Drakh | `drakh_pulse` (8 / 1.8 s), `drakh_beam` (beam_pulsed 100), `drakh_light` |
 | Ancients (T04 placeholders) | `ancient_slicer` (875 dps, 4 s on, 10 s), `ancient_slicer_small` (220), `ancient_lance` (2 500 / 8 s, 12 km), `ancient_lance_small` (1 250) |
 
@@ -585,7 +585,7 @@ excluding interceptors.
 | Stormfalcon T30 | capital | 16 000 | 2 solar_cannon X; 6 heavy_particle T; 4 plasma_medium T | 4 (half rate) | 13 Sky Serpents (1 + 12 for the Star Snakes) | | 114 |
 | Avioki T31 | capital | 19 000 | 4 pulse_laser_heavy X; 4 pulse_laser F (Q187) | | | | 89 |
 | Xill T32 | cruiser | 6 000 | 15 antimatter V (strafing) | | | | 112 |
-| White Star T33 | cruiser | 8 000 | 1 neutron_laser X; 2 neutron_cannon F; 2 fusion_cannon T | | 4 Nial | | 92 |
+| White Star T33 | cruiser | 25 000 | 1 neutron_laser, 2 neutron_cannon, 2 fusion_cannon X | | 2 Nial | | 92 |
 | Victory T34 | dreadnought | 75 000 | 2 fusion_beam F; 12 array T; 16 pulse_light T | 10 | 12 Starfuries (Thunderbolts after M11), 2 Kestrel | | 240 |
 | Battlecrab T35 | capital | 120 000 * | 1 slicer F (belly front) | | 6 Shadow fighters | | 350 * |
 | Shadow scout T41 | cruiser | 20 000 * | 1 slicer_small | | | | 88 * |
@@ -631,7 +631,7 @@ square law (N ships even with M Omegas when N = M / sqrt(power)), the form T16 w
 | Vorlon destroyer (T04 placeholder) | 1.73 | 270 | 1.2 | 1 ~ 1 Omega |
 | Shadow scout (T04 placeholder) | 1.93 | 170 | 0.6 | 4 ~ 3 Omegas |
 | Narn G'Quan | 0.71 | 95 | 0.5 | 3 ~ 2 Omegas |
-| ISA White Star | 2.28 | 210 | 0.3 | 2 ~ 1 Omega |
+| ISA White Star | 2.28 | 210 | 0.9 | 1 ~ 1 Omega |
 | EA Explorer | 0.38 | 28 | 0.3 | 2 ~ 1 Omega (mostly hull) |
 | EA Hyperion | 0.71 | 76 | 0.2 | 2 to 3 ~ 1 Omega |
 

@@ -169,7 +169,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | not started |
 | [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Opus | in progress |
 | [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | not started |
-| [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | not started |
+| [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | in progress |
 | [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | not started |
 | [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | in progress |
 | [T36](m10/T36.md) | F | Vorlon transport, 100 m, with its petals (Q49, Q215) | T06, T19, T62 | Fable | not started |

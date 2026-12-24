@@ -1,12 +1,12 @@
 extends TestSteps
-## The Hyperion, the Avioki and the Primus come about as the Nova does (test_nova_handling.gd), the Sharlin more slowly: half a turn from
-## rest to rest in about 18.4 s, or 30, without swinging past, pitch as quick as yaw, by their own helm and under a pilot's hand. Each turn is
-## flown and timed.
+## The Hyperion, the Avioki and the Primus come about as the Nova does (test_nova_handling.gd), the Sharlin more slowly and the White Star
+## much faster: half a turn from rest to rest in about 18.4 s, 30 or 4, without swinging past, pitch as quick as yaw, by their own helm and
+## under a pilot's hand. Each turn is flown and timed.
 
-## Each hull's half turn, s: the Nova's, or a mightier hull's own.
+## Each hull's half turn, s: the Nova's, or a mightier or a nimbler hull's own.
 const NOVA_S: float = 18.4
 const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": NOVA_S, &"brakiri_avioki": NOVA_S, &"centauri_primus": NOVA_S,
-		&"minbari_sharlin": 30.0}
+		&"minbari_sharlin": 30.0, &"isa_whitestar": 4.0}
 ## How near it each comes.
 const NEAR_S: float = 1.0
 const SPEED_UP: float = 8.0

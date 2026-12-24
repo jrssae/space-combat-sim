@@ -36,6 +36,7 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"ea_omega", "name": "Omega"},
 	{"type": &"ea_nova", "name": "Nova"},
 	{"type": &"ea_hyperion", "name": "Hyperion"},
+	{"type": &"isa_whitestar", "name": "White Star"},
 	{"type": &"minbari_flyer", "name": "Minbari Flyer"},
 	{"type": &"minbari_nial", "name": "Nial"},
 	{"type": &"minbari_sharlin", "name": "Sharlin"},

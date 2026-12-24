@@ -65,6 +65,17 @@
     {"name": "engines", "min": [-154, -74, 429], "max": [154, 94, 547]}
    ]
   },
+  "isa_whitestar": {
+   "_doc": "Its one port looks straight down from the belly, ahead of the middle nozzle; its bay is its Nials' alone. The bow, the body with the bridge and the tail, the wings with their pods, and the long fins.",
+   "join_out_m": 150.0,
+   "accepts": "not_hostile",
+   "keep_out": [
+    {"name": "bow", "min": [-18, -9, -118], "max": [18, 16, -33]},
+    {"name": "body", "min": [-35, -21, -62], "max": [35, 23, 110]},
+    {"name": "wings", "min": [-65, -19, -31], "max": [65, 7, 74]},
+    {"name": "fins", "min": [-23, -24, 51], "max": [23, 13, 151]}
+   ]
+  },
   "ea_asimov": {
    "_doc": "The sphere with its collar's teeth and the engine frame as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it).",
    "keep_out": [

@@ -18,4 +18,4 @@ beam_dps = 0.0
 beam_on_s = 0.0
 beam_charge_s = 0.5
 beam_range_m = 6000.0
-beam_width_m = 3.0
+beam_width_m = 1.2

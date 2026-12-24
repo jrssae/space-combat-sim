@@ -1,0 +1,141 @@
+"""``isa_whitestar`` (268 m): the Interstellar Alliance's cruiser on the capital framework, drawn with its source model's own faces (under Git LFS;
+docs/assets-capital/ships/isa_whitestar.md): its outline against the model's beside hulls that must fail it, and as built its size, sections,
+five guns locked ahead, the bay with its shutter, three dark nozzles for the game to light, the docking port, the class budget and the far mesh."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from tools.procgen.assets import ASSETS, BUILD_ALONE, NEEDS_SOURCE, PEAK_MB
+from tools.procgen.assets import isa_whitestar as star
+from tools.procgen.core import capital as cap
+from tools.procgen.core import loadout
+from tools.procgen.core import manifest as manifest_io
+from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
+from tools.procgen.core.context import BuildContext
+from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.parts import isa_whitestar_hull as hull
+from tools.procgen.parts import isa_whitestar_source as source
+from tools.procgen.tests import bay_interiors, crossing_checks
+from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
+from tools.refview import compare, hull_gates
+
+TEST_OPTIONS = {"atlas_px": 1024, "detail_px": 128, "spacing": 1.5}
+LENGTH_M, SPAN_M, HEIGHT_M = 268.3, 129.3, 46.3
+SECTIONS = ("bow", "bridge", "core", "reactor", "bay", *(f"{name}_{side}" for name in ("wing", "pod", "fin") for side in "rl"))
+MIN_IOU, CONTROL_MARGIN = 0.97, 0.05
+HALL_DEPTH_M = 34.2
+
+
+def soup(tris: np.ndarray) -> Mesh:
+    """Triangles as a mesh the scans read."""
+    return Mesh(tris.reshape(-1, 3), np.arange(3 * len(tris)).reshape(-1, 3), np.zeros(len(tris), dtype=int), (Material("gray", (0.5, 0.5, 0.5)),))
+
+
+class WhiteStarBuildTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name) / star.ASSET_ID
+        star.build(BuildContext(cls.dir, seed=42, options=TEST_OPTIONS))
+        cls.manifest = manifest_io.read_manifest(cls.dir)
+        cls.mesh = cls.manifest["pieces"][cap.HULL_PIECE]["mesh"]
+        cls.hp = json.loads((cls.dir / "hardpoints.json").read_text(encoding="utf-8"))
+        cls.weapons = {w["name"]: w for w in cls.hp["weapons"]}
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def test_size_sections_and_collision(self) -> None:
+        manifest_io.validate_manifest(self.manifest)
+        for key, want in (("length", LENGTH_M), ("span", SPAN_M), ("height", HEIGHT_M)):
+            self.assertAlmostEqual(self.manifest["dimensions_m"][key], want, delta=0.3, msg=key)
+        self.assertEqual(sorted(s["name"] for s in self.manifest["sections"]), sorted(SECTIONS))
+        self.assertAlmostEqual(sum(s["hull_share"] for s in self.manifest["sections"]), 1.0, places=9)
+        self.assertEqual([s["name"] for s in self.manifest["sections"] if s.get("blast_energy_j", 0.0) > 0.0], ["reactor"])
+        self.assertGreater(self.manifest["collision"]["coverage"]["covered"], 0.99)
+
+    def test_five_guns_locked_ahead_built_to_the_loadout(self) -> None:
+        self.assertEqual(loadout.problems(self.hp, json.loads(loadout.LOADOUTS.read_text(encoding="utf-8")), star.ASSET_ID), [])
+        self.assertEqual({n: w["kind"] for n, w in self.weapons.items()},
+                         {"neutron_laser": "beam", "neutron_r": "beam", "neutron_l": "beam", "fusion_r": "turret", "fusion_l": "turret"})  # fmt: skip
+        self.assertEqual({(tuple(w["forward"]), w.get("arc_deg", w.get("traverse_deg"))) for w in self.weapons.values()}, {((0.0, 0.0, -1.0), 0.0)})
+        crossing_checks.check(self, self.dir, self.manifest, self.hp, ("neutron_laser", "neutron_r", "neutron_l", "fusion_r", "fusion_l"), ())
+        self.assertEqual(hull_gates.mounts_off_seats(self.hp, ("beam", "turret"), 0.15), [], "each at a barrel or lens the model has")
+        self.assertEqual(hull_gates.doubled_seats(self.hp), [])
+        self.assertEqual(hull_gates.mounts_on_marks(self.hp), [])
+
+    def test_a_bay_for_two_nials_shut_by_a_shutter_inside_its_mouth(self) -> None:
+        (bay,), (door,) = self.hp["bays"], self.hp["doors"]
+        self.assertEqual((bay["craft"], bay["capacity"], tuple(bay["forward"])), ("minbari_nial", 2, (0.0, 0.0, 1.0)))
+        bay_interiors.check(self, self.dir, self.manifest, self.hp, 1)
+        inner, outer = (glb_triangles(self.dir / self.mesh[k]) for k in ("interior_file", "file"))
+        self.assertEqual(hull_gates.hall_strays(outer, bay), 0)
+        self.assertAlmostEqual(hull_gates.hall_depth(np.concatenate([inner, outer]), bay), HALL_DEPTH_M, delta=0.3)
+        self.assertEqual(door["name"], f"{bay['name']}_door", "the hangar finds the door by its bay's name")
+        self.assertEqual(tuple(door["size_m"][:2]), tuple(bay["mouth_m"]), "it shuts the whole mouth")
+        self.assertAlmostEqual(bay["exit"][2] - door["position"][2], 0.4, places=3)
+
+    def test_three_nozzles_push_evenly_and_hold_no_light_of_their_own(self) -> None:
+        engines = {e["name"]: e for e in self.hp["engines"]}
+        self.assertEqual({n: e["share"] for n, e in engines.items()}, {"engine_r": 0.4, "engine_l": 0.4, "engine_c": 0.2})
+        self.assertTrue(all(tuple(e["exhaust"]) == (0.0, 0.0, 1.0) and e["throat"]["depth_m"] > 0.0 for e in engines.values()))
+        self.assertEqual(hull_gates.painted_engine_light(self.dir, self.hp), {})
+
+    def test_the_docking_port_looks_down_from_the_belly_ahead_of_the_middle_nozzle(self) -> None:
+        (port,) = self.hp["docking_ports"]
+        self.assertEqual((port["position"][0], tuple(port["out"])), (0.0, (0.0, -1.0, 0.0)))
+        nozzle = next(e for e in self.hp["engines"] if e["name"] == "engine_c")
+        self.assertLess(port["position"][2], nozzle["position"][2] - 15.0)
+
+    def test_inside_the_cruiser_budget_with_a_far_mesh_that_holds(self) -> None:
+        budget = self.manifest["budget"]
+        self.assertEqual(budget["class"], "cruiser")
+        self.assertEqual(over_budget("cruiser", budget["triangles"], texture_mb([star.ATLAS_PX], 1024), low_set_mb([star.ATLAS_PX], 1024)), [])
+        assert_far_mesh_holds(self, self.dir, self.mesh, self.hp["length_m"])
+
+    def test_the_hexagons_and_the_sheen_are_the_skins_alone(self) -> None:
+        surfaces = {s["name"]: s for s in self.mesh["surfaces"]}
+        self.assertNotIn("sheen", surfaces[star.BARE_METAL])
+        self.assertNotIn("world_detail", surfaces[star.BARE_METAL])
+        self.assertTrue(any("sheen" in s and "world_detail" in s for s in surfaces.values()))
+
+    def test_the_files_the_game_draws_do_not_flicker(self) -> None:
+        near = [(k, soup(glb_triangles(self.dir / self.mesh[k]))) for k in ("file", "interior_file")]
+        far = [(lod["file"], soup(glb_triangles(self.dir / lod["file"]))) for lod in self.mesh["lods"]]
+        self.assertEqual(hull_gates.flicker_scan({"LOD0": near, "far": far}), {"LOD0": [], "far": []})
+
+
+class WhiteStarLayoutTests(unittest.TestCase):
+    def test_the_spec_has_no_problems(self) -> None:
+        self.assertEqual(cap.problems(star.spec()), [])
+
+    def test_the_outline_is_the_source_models_and_a_wrong_hull_fails(self) -> None:
+        model = source.model().tris
+        own = {name: r.faces[..., :3] for name, r in hull.regions().items()}
+        door = np.concatenate([p.soup[..., :3] for p in hull.tail().plates])  # shut, it is the tail's own skin
+        score = lambda *without: compare.compare_shapes(model, np.concatenate([door, *(f for n, f in own.items() if not n.startswith(without))]) if without else np.concatenate([door, *own.values()]), star.LENGTH_M)  # noqa: E731
+        whole = score()
+        for view, s in whole.views.items():
+            self.assertGreaterEqual(s.iou, MIN_IOU, view)
+        for side, ratio in whole.ratios.items():
+            self.assertAlmostEqual(ratio, 1.0, delta=0.01, msg=side)
+        for view, missing in {"side": ("fin",), "front": ("wing",), "top": ("wing",)}.items():
+            self.assertLess(score(*missing).views[view].iou, MIN_IOU - CONTROL_MARGIN, f"the {view} view must see what is missing")
+
+    def test_registered_and_its_source_is_fetched(self) -> None:
+        self.assertEqual(source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")
+        self.assertIs(ASSETS[star.ASSET_ID], star.build)
+        self.assertIn(star.ASSET_ID, BUILD_ALONE, "a 4 096 px atlas: built alone")
+        self.assertIn(star.ASSET_ID, PEAK_MB)
+        self.assertIs(NEEDS_SOURCE[star.ASSET_ID], star.missing)
+
+
+if __name__ == "__main__":
+    unittest.main()
