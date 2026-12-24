@@ -40,15 +40,15 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Drakh_Fighter_215m.stl` | drakh_fighter | fighter | thing:4322578 "Drakh Raider Light/Heavy" (possible, unconfirmed) | Badhaircut55 | unknown | unknown | Page found, license not in the archive |
 | `Drazi_Firehawk_350m.stl` | drazi_firehawk | capital | none found |  | unknown | unknown | thing:4287588 "Drazi Warbird" is another class |
 | `Drazi_Sky_serpant_fighter_19m.stl` | drazi_sky_serpent | fighter | thing:4238788 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
-| `Drazi_Stormfalcon_cruiser_820m.stl` | drazi_stormfalcon | capital | none found |  | unknown | unknown |  |
-| `Drazi_Sunhawk_crusier_350m.stl` | drazi_sunhawk | capital | none found |  | unknown | unknown |  |
+| `Drazi_Stormfalcon_cruiser_820m.stl` | drazi_stormfalcon | capital | thing:4287601 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
+| `Drazi_Sunhawk_crusier_350m.stl` | drazi_sunhawk | capital | thing:4287565 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `EA Asimov liner 600m.stl` | ea_asimov | civilian | thing:4295670 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA_Asteroid_Base.stl` | (EA asteroid base, planned M31) | station | none found |  | unknown | unknown |  |
 | `EA_Atmospheric_Shuttle.stl` | ea_atmo_shuttle | civilian | thing:4387168 "EA - Kestrel Shuttle" | Badhaircut55 | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA Babylon 5 Station.stl` | (old procedural station, removed) | station | none found |  | unknown | unknown | The game's Babylon 5 is the CC0 model by Chris Kuhn, a different file |
 | `EA_cargo_pod.stl` | cargo_pod_craft | civilian | thing:4269354 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `EA_construction_tender.stl` | ea_construction_tender | civilian | none found |  | unknown | unknown |  |
-| `EA Explorer class 6103m.stl` | ea_explorer | capital | none found |  | unknown | unknown |  |
+| `EA Explorer class 6103m.stl` | ea_explorer | capital | thing:4343445 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `EA Hyperion Class Heavy Cruiser.stl` | ea_hyperion | capital | thing:917326 "Earth Force Hyperion class starship" | Mike1701 | CC BY-NC-SA 4.0 (maintainer, Q146; the 2016 archive's CC BY-SA 3.0 is an earlier edit) | yes | An ASCII STL |
 | `EA_Jump_Gate.stl` | jumpgate | station | thing:6499749 "Babylon 5 Jump Gate" | JH1984 | CC BY-SA 4.0 [W]; third-party.md says CC BY-SA | yes | A prop |
 | `EA_Mining_Transport_600m.stl` | ea_mining_transport | civilian | none found |  | unknown | unknown |  |
@@ -87,9 +87,9 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Shadow_advanced_fighter_15.3m.stl` | shadow_fighter | fighter | none found |  | unknown | unknown |  |
 | `Shadow_Battlecrab_3_sizes.stl` | shadow_battlecrab | capital | thing:40536 "Shadow Battlecrab - Babylon 5" (possible, unconfirmed) | VGer | unknown (that page: CC BY-SA 4.0 [W 2025-08-15]) | unknown | Yes if the match is confirmed |
 | `Shadow_Scout_fighter_356m.stl` | shadow_scout | fighter | none found |  | unknown | unknown |  |
-| `Vorlon_Destroyer-Closed_petal_position.stl` | vorlon_destroyer | capital | thing:4394171 "Vorlon - Destroyer" (possible) | Badhaircut55 | unknown | unknown | Page found, license not in the archive |
-| `Vorlon_Destroyer (missing pedals) - 131m.stl` | vorlon_destroyer | capital | as above | Badhaircut55 | unknown | unknown |  |
-| `Vorlon_Destroyer-Open_petal_position.stl` | vorlon_destroyer | capital | as above | Badhaircut55 | unknown | unknown |  |
+| `Vorlon_Destroyer-Closed_petal_position.stl` | vorlon_destroyer | capital | thing:4394171 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
+| `Vorlon_Destroyer (missing pedals) - 131m.stl` | vorlon_destroyer | capital | thing:4394171 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
+| `Vorlon_Destroyer-Open_petal_position.stl` | vorlon_destroyer | capital | thing:4394171 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Vorlon Dreadnought - 1528m.stl` | vorlon_heavy_cruiser | capital | thing:4394203 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Vorlon_Light_Fighter (pedals open).stl` | vorlon_fighter | fighter | none found |  | unknown | unknown |  |
 | `Vree_Xill_cruiser_500m.stl` | vree_xill | capital | none found |  | unknown | unknown |  |

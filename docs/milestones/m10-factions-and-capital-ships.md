@@ -212,7 +212,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T124](m10/T124.md) | E | One tick's sim time at any time scale | T121 | Opus | done |
 | [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (Babylon 5's part superseded by T144) | T89, T78 | Opus | in progress |
 | [T126](m10/T126.md) | A | Babylon 5 from a reference model (experiment, branch `m10-b5-ref`): an A/B test against today's station scaled up | T82, T86 | Opus | done |
-| [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | in progress |
+| [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | done |
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
 | [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | not started |
 | [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | not started |
@@ -243,10 +243,10 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T155](m10/T155.md) | A | Babylon 5's overlapping meshes found and fixed (the Cobra bay doors flicker) | T141 | Opus | in progress |
 | [T156](m10/T156.md) | A | Capital ships' event sounds: hooks for fighter launch, bay doors and break-up | T122 | Fable | not started |
 | [T157](m10/T157.md) | A | The 17-mount defense grid balanced: raid length and the cruiser fight back in their bands | T150, T90 | Opus | not started |
-| [T158](m10/T158.md) | A | The shader warm-up's engine errors in the real renderer (`instance_set_base` from `warmup_hold.gd`) | | Opus | in progress |
+| [T158](m10/T158.md) | A | The shader warm-up's engine errors in the real renderer (`instance_set_base` from `warmup_hold.gd`) | | Opus | done |
 | [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, Q149's starburst opening every jump point, the shot rules' two exceptions | T153 | Opus | done |
 | [T160](m10/T160.md) | A | The grid's deck turrets set into the hull: casings back-mounted with their doors flush, real hull openings, E1 on the frame ring | T150 | Opus | in progress |
-| [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | in progress |
+| [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | done |
 | [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | done |
 | [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a list grouped by target group and sorted by distance | | Opus | done |
 | [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges: an inner wall and torn-metal faces on the cuts (Q174) | T11 | Opus | not started |
@@ -271,6 +271,8 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T183](m10/T183.md) | A | A ship's own jump point is twice as wide as the ship is wide or high, and open 20 s or until it is through plus 5 s (Q211) | T174, T181 | Opus | not started |
 | [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | not started |
 | [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a jumpgate's vortex and destroys the ships too close to it (Q224) | T35, T183 | Opus | not started |
+| [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | not started |
+| [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh fighters | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |

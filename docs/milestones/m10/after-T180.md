@@ -10,8 +10,8 @@ which share one Claude account (Pro). **Lane B** is Thesisus (Max), which takes 
 
 - **Built, waiting for the maintainer's look or play check (18):** T11, T17, T77, T78, T89, T112, T115, T117, T125, T128, T149, T153, T155,
   T160, T162, T163, T165, T166.
-- **Built, nothing to look at (3):** T127, T158, T161.
-- **Overtaken (4):** T23 and T67 (the Nova) by T167; T102 and T103 (reviews) have handed their fixes to each hull's own task.
+- **Built, nothing to look at (3):** T127, T158, T161: closed by the maintainer on 2026-12-23 (Q239).
+- **Overtaken, to be validated before they close (4, Q239):** T23 and T67 (the Nova) by T167; T102 and T103 (reviews) have handed their fixes to each hull's own task.
 - **Work left (9):** T22, T38, T50, T51, T53, T68, T93, T97, T114 (below).
 
 ## In order
@@ -21,6 +21,7 @@ which share one Claude account (Pro). **Lane B** is Thesisus (Max), which takes 
 | # | Task | Needs first |
 |---|---|---|
 | 1 | T183 jump points sized to the ship, T180 the player's own jump point, T184 torpedoes that speed up | T180 after T183 |
+| 1b | T187 an AI capital moves for a clear shot | T184 |
 | 2 | T22 the Hyperion rebuilt, on gobook; takes in T84, its guns and tower | T184 for its guns |
 | 3 | T129 the Starfury, T130 the raider: rebuilt to the recipe (58 % and 43 % today) | - |
 | 4 | macOS checks and T137's measurements on gobook; windowed checks for lane B on oscar's second GPU | T137 after T136 |
@@ -32,6 +33,7 @@ which share one Claude account (Pro). **Lane B** is Thesisus (Max), which takes 
 | 1 | T154 capitals steer around rocks, T144 Babylon 5's far level: being pushed | - |
 | 2 | T111 sheen on small craft; T50 the Thunderbolt (46 %; M11 needs it) | - |
 | 3 | T133, then T136, T134: far meshes right before more hulls use them | T183: it edits the capital generators |
+| 3b | T186 engine plumes on the big ships, before T33 and T24 are flown | - |
 | 4 | T28 Sharlin, T35 battlecrab (M23, M36 and M38 need them), T25 G'Quan, T33 White Star, T24 Warlock | the maintainer's setup answers |
 | 5 | T38 the Frazi and Sentri, T114 the Nial, T93 the Sky Serpent's cockpit | T114 after T111 |
 | 6 | T36 Vorlon transport, T60 Vorlon heavy cruiser, T34 Victory, T41 Shadow fighter and scout, T42 Vorlon fighter | T60 after T36; T34 after T33; T41 after T35; T41 and T42 after T111 |
