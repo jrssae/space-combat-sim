@@ -5,7 +5,8 @@ extends ThrusterVisuals
 ## ship's nozzles are dark near, on its far mesh and flown. A child of the `CapitalShip`; hulls whose spec has `main_plumes` get one.
 ##
 ## - **Seats** are the hardpoints' `engines[]`: `position`, `exhaust`, `radius_m` (the size of the tail) and `throat`, the bell seen
-##   from astern: `half_m` (its mouth's half width and half height), `floor` (its floor's size as a share of the mouth's) and `depth_m`.
+##   from astern (upright, or leaning with `mouth_up`): `half_m` (its mouth's half width and half height), `floor` (its floor's size as a share of the mouth's), `depth_m`
+##   and `square` (the mouth is a rectangle, not an oval).
 ## - **An engine's level** is what the flight step gives the sides it pushes for, at the power the drive was last fitted with. A
 ##   dead engine's is 0. The seats are matched to the sides again whenever the drive is refitted, never per frame.
 ## - **Coasting**, a hull with an `engine_idle_glow` (a gravity drive) keeps that much light in its nozzles, and no tail.
@@ -34,6 +35,7 @@ var _power: float = 1.0
 # What the seats were last matched to, and the levels of the two sides last read.
 var _fitted: ShipSpec = null
 var _flight: CapitalFlight = null
+var _lit: float = 1.0  # the share of its glow a ship short of power has (`dim`)
 var _right: float = 0.0
 var _left: float = 0.0
 
@@ -120,7 +122,8 @@ func _add_engine(engine: Dictionary, spec: ShipSpec) -> void:
 	var at: Array = engine["position"]
 	var out: Array = engine.get("exhaust", [0.0, 0.0, 1.0])
 	var y: Vector3 = Vector3(float(out[0]), float(out[1]), float(out[2])).normalized()
-	var basis: Basis = seat_basis(y)
+	var up: Array = engine.get("mouth_up", [0.0, 1.0, 0.0])
+	var basis: Basis = seat_basis(y, Vector3(float(up[0]), float(up[1]), float(up[2])))
 	var radius: float = float(engine.get("radius_m", REFERENCE_MAIN_NOZZLE_M))
 	var length: float = radius * LENGTH_PER_RADIUS * spec.main_plume_scale
 	var throat: Dictionary = engine.get("throat", {})
@@ -133,13 +136,18 @@ func _add_engine(engine: Dictionary, spec: ShipSpec) -> void:
 	_bases[-1].basis = basis
 	var origin: Vector3 = _bases[-1].origin
 	_buffer.append_array(PackedFloat32Array([basis.x.x, basis.y.x, basis.z.x, origin.x, basis.x.y, basis.y.y, basis.z.y, origin.y,
-			basis.x.z, basis.y.z, basis.z.z, origin.z, float(throat.get("floor", DEFAULT_FLOOR)), depth / length, spec.engine_idle_glow, 0.0]))
+			basis.x.z, basis.y.z, basis.z.z, origin.z, bell_floor(throat), depth / length, spec.engine_idle_glow, 0.0]))
+
+
+## The size of a bell's floor as the shader takes it: a rectangular mouth's comes with 2 added.
+static func bell_floor(throat: Dictionary) -> float:
+	return float(throat.get("floor", DEFAULT_FLOOR)) + (2.0 if bool(throat.get("square", false)) else 0.0)
 
 
 ## An engine's axes for its (unit) `exhaust`: X across the ship, Y the exhaust, Z along its mouth's height, so an oval mouth stands
-## upright however the engine is tilted. Straight up or down there is no upright.
-static func seat_basis(exhaust: Vector3) -> Basis:
-	var across: Vector3 = Vector3.UP.cross(exhaust)
+## upright however the engine is tilted. Straight up or down there is no upright. `up` leans the mouth over (a hardpoint's `mouth_up`).
+static func seat_basis(exhaust: Vector3, up: Vector3 = Vector3.UP) -> Basis:
+	var across: Vector3 = up.cross(exhaust)
 	if across.length_squared() < 1e-6:
 		return PlumeMeshes.plume_basis(exhaust)
 	across = across.normalized()
@@ -176,6 +184,12 @@ func advance(delta: float) -> void:
 	_upload()
 
 
+## The engines' glow at `level` of what they would show: a ship without power is dark, coasting or not.
+func dim(level: float) -> void:
+	_lit = level
+	_settled = false
+
+
 ## How many engines burn now, of how many, and at what level the brightest does: the console's readout.
 func describe() -> String:
 	var lit: int = 0
@@ -193,7 +207,7 @@ func _target(index: int, right: float, left: float) -> float:
 		return 0.0
 	var asked: float = 0.5 * (right + left) if sides.size() > 1 else (right if sides[0] == 0 else left)
 	var idle: float = ship.spec.engine_idle_glow
-	return _power * (idle + (1.0 - idle) * asked)
+	return _lit * _power * (idle + (1.0 - idle) * asked)
 
 
 # Which sides push for each engine, as the drive was last fitted: an engine left alone on its side pushes for both.

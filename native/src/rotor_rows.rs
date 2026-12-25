@@ -64,13 +64,18 @@ impl ScsSimCore {
         }
     }
 
-    /// Piece `index` of capital `ship` opens and closes (`rotors::Swing`): it stands at `turn` rad now, closed at `closed` from open,
-    /// `speed` rad/s on the way, bound for its closed pose while `shut`.
+    /// Piece `index` of capital `ship` opens and closes (`rotors::Swing`): it stands at `turn` now, `poses` are its turns open and
+    /// closed (rad, or meters along its axis when it `slides`), `speed` how fast it goes, bound for its closed pose while `shut`.
     #[func]
-    fn capital_set_rotor_swing(&mut self, ship: i64, index: i64, closed: f64, speed: f64, turn: f64, shut: bool) {
+    #[allow(clippy::too_many_arguments)]
+    fn capital_set_rotor_swing(&mut self, ship: i64, index: i64, poses: PackedFloat64Array, speed: f64, turn: f64, shut: bool, slides: bool) {
+        let &[open, closed] = poses.as_slice() else {
+            godot_error!("ScsSimCore.capital_set_rotor_swing: {} poses, 2 wanted", poses.len());
+            return;
+        };
         if let Some(r) = usize::try_from(index).ok().and_then(|i| self.rotors.of_mut(ship).get_mut(i)) {
             r.turn = turn;
-            r.swing = Some(Swing { closed, speed, shut });
+            r.swing = Some(Swing { open, closed, speed, shut, slides });
         }
     }
 
@@ -78,6 +83,14 @@ impl ScsSimCore {
     #[func]
     fn capital_close_parts(&mut self, ship: i64, shut: bool) {
         self.rotors.close(ship, shut);
+    }
+
+    /// Piece `index` of capital `ship` spins at `spin` rad/s from now on (0 stands still), near or in the tier.
+    #[func]
+    fn capital_set_rotor_spin(&mut self, ship: i64, index: i64, spin: f64) {
+        if let (Ok(index), true) = (usize::try_from(index), spin.is_finite()) {
+            self.rotors.spin(ship, index, spin);
+        }
     }
 
     /// The pieces of capital `ship` leave.

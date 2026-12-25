@@ -8,7 +8,9 @@ extends Node
 ## from nose-on, to match a show still's angle); `aim` the model point
 ## (`x;y;z`, its own frame) held `distance_m` ahead of the camera (empty: its centre); `livery` a `wing:number` (empty: plain).
 ## `lit+bays` or `dark+bays` also lights every bay's red lamp, as an open door does in the game (M10-T22); `lit+noglow` turns the
-## model's glow off (its engines dark, M10-T68); `lit+glow:<share>` scales it (a hull drive at rest or at full thrust). A `livery` of
+## model's glow off (its engines dark, M10-T68); `lit+glow:<share>` scales it (a hull drive at rest or at full thrust);
+## `lit+brake` and `lit+burn` light a small craft's braking jets or main engines; `lit+far` draws its far mesh, as the game does past the
+## swap distance; `+beam` fires its beam mounts straight ahead (`beam=<r>;<g>;<b>;<width m>` tries a colour and width other than its weapon's). A `livery` of
 ## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53). A
 ## hull with painted marks shot without a name says on the picture that they are left out. Its tip lights are always drawn.
 ## `guns` (`turn;tilt`, degrees) turns the turning guns a capital's mounts name (`rig`) outboard from their rest and tilts them up (below
@@ -23,9 +25,12 @@ const YAW_DEG: float = 38.0
 const PITCH_DEG: float = 16.0
 const FIELDS: int = 9
 const BARE_NOTE: String = "bare model: its painted name, letter and emblem are left out"
+## A beam on a sheet: how long it is drawn, and its colour when its weapon has no spec yet (then it is as wide as its mouth).
+const BEAM_SHOWN_M: float = 8000.0
+const BEAM_COLOR: Color = Color(0.25, 1.0, 0.85)
 
 var main: Main
-var options: Dictionary = {"out": "", "settle": "50", "shots": ""}
+var options: Dictionary = {"out": "", "settle": "50", "shots": "", "beam": ""}
 var shots: Array[PackedStringArray] = []
 var _key_star: DirectionalLight3D = null
 var _model: MeshInstance3D = null
@@ -85,6 +90,8 @@ func _next() -> void:
 	if _model != null:
 		_model.queue_free()
 		_model = null
+	if BeamDraw.of(main.world) != null:
+		BeamDraw.of(main.world).set_lines([])
 	if _index >= shots.size():
 		print("[model sheet] renderer %s, gpu %s" % [DebugConsole.registry.read("render.renderer")["value"],
 				DebugConsole.registry.read("render.gpu")["value"]])
@@ -110,6 +117,9 @@ func _park(shot: PackedStringArray) -> String:
 	if shot[1].contains(":"):
 		root = root.path_join("%s_options" % asset_id).path_join(shot[1].get_slice(":", 1))
 	var mesh: Mesh = MeshAssets.for_asset(asset_id, root)
+	if shot[5].ends_with("+far"):
+		var lod: Dictionary = MeshAssets.far_lod_of(asset_id, root)
+		mesh = MeshAssets.load_textured(root.path_join(asset_id), lod) if not lod.is_empty() else null
 	if mesh == null:
 		return "%s is not generated or not imported under %s" % [asset_id, root]
 	_model = MeshInstance3D.new()
@@ -138,9 +148,13 @@ func _park(shot: PackedStringArray) -> String:
 		_no_glow(_model)
 	if shot[5].contains("+glow:"):
 		_scale_glow(_model, float(shot[5].get_slice("+glow:", 1)))
+	if shot[5].ends_with("+brake") or shot[5].ends_with("+burn"):
+		_burn(asset_id, root, shot[5].ends_with("+brake"))
 	if shot[5].ends_with("+bays"):
 		_add_bay_lamps(asset_id, root)
 	var hardpoints: Dictionary = _hardpoints(asset_id, root)
+	if shot[5].contains("+beam"):
+		_fire_beams(hardpoints)
 	var tips: CapitalTipLights = CapitalTipLights.make(hardpoints)
 	if tips != null:
 		_model.add_child(tips)
@@ -152,7 +166,44 @@ func _park(shot: PackedStringArray) -> String:
 	return ""
 
 
+# A small craft's jets burning, as the game draws them: the braking ones, or the main engines.
+func _burn(asset_id: String, root: String, braking: bool) -> void:
+	var spec := load("res://assets/ships/%s.tres" % asset_id) as ShipSpec
+	var output := FlightOutput.new()
+	output.main_levels = PackedFloat64Array([0.0, 0.0, 0.0, 0.0] if braking else [1.0, 1.0, 1.0, 1.0])
+	output.retro_levels = PackedFloat64Array([1.0, 1.0, 1.0, 1.0] if braking else [0.0, 0.0, 0.0, 0.0])
+	var jets := ThrusterVisuals.new()
+	jets.take_spec(spec)
+	_model.add_child(jets)
+	jets.setup(ThrusterLayout.load_file(root.path_join(asset_id).path_join("hardpoints.json")), func() -> FlightOutput: return output)
+	jets.advance(10.0)
+
+
 # The model's hardpoints, or an empty dictionary when it has none.
+# Every beam mount's beam straight ahead, drawn as the game draws a sustained beam, in its weapon's own colour and width
+# unless the sheet tries another.
+func _fire_beams(hardpoints: Dictionary) -> void:
+	var to_world: Transform3D = main.world.global_transform.affine_inverse() * _model.global_transform
+	var lines: Array[BeamDraw.Line] = []
+	for entry: Variant in hardpoints.get("weapons", []):
+		var point: Dictionary = entry
+		if String(point.get("kind", "")) != "beam":
+			continue
+		var spec: WeaponSpec = WeaponSpec.of_weapon(StringName(String(point.get("weapon", ""))))
+		var at: Array = point["position"]
+		var way: Array = point["forward"]
+		var from: Vector3 = to_world * Vector3(at[0], at[1], at[2])
+		var to: Vector3 = from + to_world.basis * Vector3(way[0], way[1], way[2]) * BEAM_SHOWN_M
+		var color: Color = spec.bolt_color if spec != null else BEAM_COLOR
+		var width: float = spec.beam_width_m if spec != null else float(point.get("aperture_m", 3.0))
+		var tried: PackedStringArray = String(options["beam"]).split(";", false)
+		if tried.size() == 4:
+			color = Color(float(tried[0]), float(tried[1]), float(tried[2]))
+			width = float(tried[3])
+		lines.append(BeamDraw.Line.new(from, to, color, width))
+	BeamDraw.attach(main.world).set_lines(lines)
+
+
 func _hardpoints(asset_id: String, root: String) -> Dictionary:
 	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(root.path_join(asset_id).path_join("hardpoints.json")))
 	return read if read is Dictionary else {}
@@ -265,6 +316,8 @@ func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 		var up: Vector3 = TurretRig._vec3(mount["rig_up"])
 		var forward: Vector3 = TurretRig._vec3(mount["forward"])
 		var outboard: float = signf(up.cross(forward).x * at.x)
+		if is_zero_approx(outboard):  # a gun that turns about an axis pointing off the ship's side: its twin mirrors it
+			outboard = signf(up.x)
 		var lowest: float = float(((mount.get("arc", {}) as Dictionary).get("tilt_deg", [0.0]) as Array)[0])
 		var parents: Dictionary[String, Node3D] = {}
 		for node: Dictionary in entry["rig"]:
@@ -286,11 +339,15 @@ func _add_guns(asset_id: String, root: String, pose: PackedStringArray) -> void:
 # The model with its engines and lamps dark (M10-T68): its materials' glow off, to see what the glow hides.
 func _no_glow(model: MeshInstance3D) -> void:
 	for i: int in model.mesh.get_surface_count():
-		var material := model.mesh.surface_get_material(i) as BaseMaterial3D
-		if material != null:
+		var material: Material = model.mesh.surface_get_material(i)
+		if material is BaseMaterial3D:
 			var dark := material.duplicate() as BaseMaterial3D
 			dark.emission_enabled = false
 			model.set_surface_override_material(i, dark)
+		elif material is ShaderMaterial:  # a hull with a sheen layer draws its glow in its own shader
+			var unlit := material.duplicate() as ShaderMaterial
+			unlit.set_shader_parameter(&"emission_energy", 0.0)
+			model.set_surface_override_material(i, unlit)
 
 
 # Stands the sun `right` and `up` degrees round from behind the camera, as seen from the model.

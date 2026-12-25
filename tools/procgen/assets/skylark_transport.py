@@ -35,11 +35,11 @@ from ..core import civilian as cv
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
-from ..parts import Part, mass_centroid, total_mass
+from ..parts import Part, mass_centroid, skylark_bridge, total_mass
 from ..parts import skylark as sp
 from ..parts.propulsion import pilot_tags
 from ..parts.turret import write_turret
-from ..styles.ea_civilian import ea_civilian
+from ..styles.ea_civilian import ea_civilian, with_canopy
 
 ASSET_ID = "skylark_transport"
 FAR_CLASS = "cruiser"  # the class whose far triangles the far mesh takes (the hull has no class budget of its own)
@@ -54,7 +54,7 @@ CHUNK_ORDER = ("capsule", "body", "nacelle_l", "nacelle_r")
 SKYLARK_PAINT = {"hull": 0xA9A68E, "hull_panel": 0x7A7659, "hull_dark": 0x4A4839, "stripe": 0xB8452B, "nozzle": 0x4A4A46}
 ENGINE_GLOW_SRGB = 0xFFE9C2  # warm white (7Tango7.JPG): the throats' glow and a ShipSpec tint (T16)
 # The EA civilian texture pack, its plating finer and more patched, as Transport 1.png shows the Skylark.
-STYLE = replace(ea_civilian(SKYLARK_PAINT, ENGINE_GLOW_SRGB), panel_size_m=2.4, panel_line_width_m=0.25, panel_tint_jitter=0.1)
+STYLE = with_canopy(replace(ea_civilian(SKYLARK_PAINT, ENGINE_GLOW_SRGB), panel_size_m=2.4, panel_line_width_m=0.25, panel_tint_jitter=0.1), "hull")
 
 TURRET = sp.TURRET  # the EA turret at two thirds: barrel_m 3.0; the body's seat is sized to its base
 TURRET_ARC_DEG = 200.0  # a hemisphere plus 10 degrees below the mount's base
@@ -265,6 +265,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
     files += turret_files
 
     hp = hardpoints(everything, hull.chunks, offset)
+    hp["nav_lights"]["cabin_color"] = list(skylark_bridge.CABIN_LAMP)
+    files += cv.write_cabin(out_dir, hp, *skylark_bridge.cabin(np.array(hp["cockpit_camera"]["position"])), comments)
     hp_path = out_dir / HARDPOINTS_NAME
     hp_path.write_text(json.dumps(hp, indent=2) + "\n", encoding="utf-8", newline="\n")
     files.append(hp_path)

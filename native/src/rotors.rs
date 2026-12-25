@@ -33,13 +33,16 @@ pub struct Stand {
     pub turns_only: bool,
 }
 
-/// The two poses of a part that opens and closes (`CapitalPosedPart`): open at turn 0, closed at `closed` (rad, either way round),
-/// moving at `speed` (rad/s) to the one it was last told.
+/// The two poses of a part that opens and closes (`CapitalPosedPart`): the turns it has open and closed (rad, either way round; as
+/// built it stands at 0), moving at `speed` (rad/s) to the one it was last told. A part that `slides` goes along its axis in place
+/// of round it, its turns in meters.
 #[derive(Clone, Copy, Debug)]
 pub struct Swing {
+    pub open: f64,
     pub closed: f64,
     pub speed: f64,
     pub shut: bool,
+    pub slides: bool,
 }
 
 /// One turning piece of a ship.
@@ -53,7 +56,7 @@ pub struct Rotor {
     pub axis: Vector3,
     pub spin: f64,
     pub reach_m: f64,
-    /// Its turn now, radians: from 0 to a full turn, or between its two poses.
+    /// Its turn now, radians: from 0 to a full turn, or between its two poses (meters for one that slides).
     pub turn: f64,
     /// Whether its body moves in Jolt: near the player.
     pub near: bool,
@@ -70,7 +73,7 @@ impl Rotor {
     pub fn turn_on(&mut self, dt: f64) {
         self.turn = match self.swing {
             Some(swing) => {
-                let to = if swing.shut { swing.closed } else { 0.0 };
+                let to = if swing.shut { swing.closed } else { swing.open };
                 let (left, step) = (to - self.turn, swing.speed * dt);
                 if left.abs() <= step { to } else { self.turn + step.copysign(left) }
             }
@@ -82,6 +85,9 @@ impl Rotor {
     pub fn pose(&self, hull: &Pose) -> Pose {
         match &self.stand {
             Some((stand, aim)) => compose(hull, &stand.held(*aim)),
+            None if self.swing.is_some_and(|swing| swing.slides) => {
+                compose(hull, &(Basis::IDENTITY, add(self.pivot, scale(self.axis, self.turn as f32))))
+            }
             None => compose(hull, &(turned(self.axis, self.turn), self.pivot)),
         }
     }
@@ -200,6 +206,13 @@ impl Rotors {
     /// The parts of ship `ship` that open and close go to their closed pose, or to their open one.
     pub fn close(&mut self, ship: i64, shut: bool) {
         self.of_mut(ship).iter_mut().filter_map(|r| r.swing.as_mut()).for_each(|swing| swing.shut = shut);
+    }
+
+    /// Piece `index` of ship `ship` spins at `spin` rad/s from now on, from the turn it has.
+    pub fn spin(&mut self, ship: i64, index: usize, spin: f64) {
+        if let Some(r) = self.of_mut(ship).get_mut(index) {
+            r.spin = spin;
+        }
     }
 
     /// Ship `ship`, a tier row, turned on by `dt` seconds.

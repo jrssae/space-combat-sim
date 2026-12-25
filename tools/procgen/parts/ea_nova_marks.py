@@ -168,5 +168,5 @@ def flood_pools() -> list[tuple[str, Marking]]:
             for f in floods(side)]
 
 
-__all__ = ["BEACON_RED", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOOD_LAMP", "FLOOD_RGB", "LETTER_M", "NAME_AT", "NAME_INK", "PLATE_X", "TIPS", "brackets", "flood_pools", "floods", "lamps", "marks_on",
+__all__ = ["BEACON_RED", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOOD_LAMP", "FLOOD_RGB", "LETTER_M", "NAME_AT", "NAME_INK", "PLATE_X", "PROBE_TIP_M", "TIPS", "TIP_RED", "brackets", "flood_pools", "floods", "lamps", "marks_on",
            "plate_marks", "running_lights"]

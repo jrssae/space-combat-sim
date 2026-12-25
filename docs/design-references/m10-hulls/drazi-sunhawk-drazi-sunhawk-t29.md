@@ -13,3 +13,4 @@
 - **Subsystems.** Bridge: the canopy blister. Reactor: the fusion bulb. Engines: the bulb's aft end and the pods' sterns.
 - **Colours (show).** Gunmetal grey hull, red rings on the pods, and the bulb glowing **red-orange in a cellular
   pattern** (still 01).
+- **As built:** [the Sunhawk's page](../../assets-capital/ships/drazi_sunhawk.md): the hull and its weapons; the paint is still to come.

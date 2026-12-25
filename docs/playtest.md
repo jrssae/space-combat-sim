@@ -350,8 +350,24 @@ runs it in the distroboxes and on the host (results in `docs/research-notes.md`)
 
 - [ ] **(H) The list:** Free flight, Ship, Starfury: the right panel shows the painted fighter from above beside the turning
       wireframe, `Alpha wing` under it, and a large CHANGE LIVERY. Left and right (arrow keys, D-pad, left stick, or a click on the two
-      arrows) go through Alpha, Beta, Delta, and Zeta. The Thunderbolt has the same wings and remembers its own; the EA crew shuttle has
-      Standard, Babylon 5, Asimov, and Hyperion; the Omega shows no such line. Back drops a pick, A keeps it.
+      arrows) go through Alpha, Beta, Delta, and Zeta. The Thunderbolt has the same wings after its own red (Standard) and remembers its
+      own; the EA crew shuttle has Standard, Babylon 5, Asimov, and Hyperion; the Omega shows no such line. Back drops a pick, A keeps it.
 - [ ] **(H) Flying it:** start as Beta: you leave from Beta's Cobra bay, your wingmen are `BETA 2` to `BETA 4` in Beta's paint, and third
       person shows your ship in it with number 01. Change ship in the pause menu to the Starfury in Zeta: the same ship is repainted
       where it flies and the wing answers as Zeta. A respawn and Restart keep it. Missions still fly Alpha.
+
+## Play-testing the Thunderbolt's missiles (M10-T190)
+
+- [ ] **(H) Firing them:** Free flight, Ship, Thunderbolt. The charge line on the HUD ends in `MSL 6`, and in third person six finned missiles hang
+      under the lower wings. The fire mode button (D-pad Down, Mouse 5) goes from the linked guns to the missiles: the line reads `MISSILES 6`. Select an enemy one to
+      three kilometers off and press the trigger: one missile leaves, turns after the target and one is gone from under the wing. Good: one press, one
+      missile, two seconds between them, no gun shot with it.
+- [ ] **(H) Empty and full again:** after the sixth the trigger is the guns' again and the fire mode button passes the missiles by. Dock at Babylon 5: all
+      six hang there again.
+- [ ] **(H) Theirs:** fight a flight of Thunderbolts. Good: a missile now and then, not a volley from each; you can outfly one or shoot on.
+
+## Play-testing the mining transport (M10-T56)
+
+- [ ] **(H) Opening it:** Free flight, Ship, Mining transport, come to a stop, then in the console `capital parts open`. Good: the bow slides
+      away in about 40 s, the gears start to turn, the hold lights up, and the ship does not answer the throttle. `capital parts close`: 40 s
+      later it goes dark and still, and flies again.

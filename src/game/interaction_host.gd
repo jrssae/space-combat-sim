@@ -148,6 +148,9 @@ func prompt_line() -> String:
 		return _notice
 	if services != null and services.gates != null and services.gates.jump.state == GateJump.State.LINE_UP:
 		return GatePlayerLine.text(services.gates.jump_gate, services.ship.flown_body())
+	var shut: String = GatePlayerLine.out_text(services.gates.targeted_gate()) if services != null and services.gates != null else ""
+	if not shut.is_empty():
+		return shut
 	var interaction: TargetInteraction = _offered_anywhere()
 	if interaction == null:
 		return _ruled_out_text()

@@ -262,7 +262,8 @@ class CentauriShuttleRecipeTests(unittest.TestCase):
         self.assertLess(max(glass.albedo), 0.02)
         self.assertEqual(canopy.face_count, 48)
         lo, hi = canopy.vertices.min(axis=0), canopy.vertices.max(axis=0)
-        self.assertTrue(7.0 < lo[2] < cp.EYE[2] < hi[2] < 8.0, "the panes lie between the canopy's two bars, the pilot's eye in the middle one")
+        self.assertTrue(7.0 < lo[2] < hi[2] < 8.0, "the panes lie between the canopy's two bars")
+        self.assertTrue(0.1 < cp.EYE[2] - hi[2] < 0.5, "the pilot's eye in the cabin right behind them")
         self.assertGreater(hi[0] - lo[0], 2.5, "across the canopy's whole width")
 
     def test_six_nozzles_stand_in_the_stern_s_pocket_with_their_collars(self) -> None:

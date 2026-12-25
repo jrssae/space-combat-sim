@@ -41,7 +41,7 @@ from ..core.sampling import SurfaceSamples, sample_mesh
 from ..core.standard_paint import StandardPaint, standard_paint
 from ..core.textured_mesh import TexturedPart, phase_steps
 from ..parts import Part, mass_centroid, total_mass
-from ..parts import layouts
+from ..parts import layouts, saturn_bridge
 from ..parts import saturn as sp
 from ..parts import saturn_lead as sl
 from ..parts.propulsion import pilot_tags
@@ -472,7 +472,7 @@ def nav_lights(v: Variant, everything: Sequence[Piece], offset: np.ndarray) -> d
         "top": _r(np.array([0.0, top_y, v.top_light_z]) - offset),
         "top_lamp": _r(np.array(v.top_lamp) - offset),
         "top_lamp_range_m": v.top_lamp_range_m,
-        "cabin": _r(np.array(sp.COCKPIT_EYE) - offset),
+        "cabin": _r(np.array(saturn_bridge.EYE) - offset),
         "cabin_range_m": round(CABIN_RANGE * v.length, 3),
     }
 
@@ -526,7 +526,7 @@ def hardpoints(v: Variant, everything: list[Piece], chunks: list[dict[str, Any]]
         "mass_kg": round(mass, 1),
         "inertia_estimate_kg_m2": _r(inertia),
         "center_of_mass": _r(com_c),
-        "cockpit_camera": {"position": _r(np.array(sp.COCKPIT_EYE) - offset), "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0]},
+        "cockpit_camera": {"position": _r(np.array(saturn_bridge.EYE) - offset), "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0]},
         "chase_anchor": {"position": _r((0.0, CHASE_UP * length, CHASE_BACK * length))},
         "muzzles": [],
         "pods": pods,
@@ -580,6 +580,8 @@ def build_variant(asset_id: str, ctx: BuildContext) -> AssetOutputs:
     files += turret_files
 
     hp = hardpoints(v, everything, chunk_entries, offset)
+    hp["nav_lights"]["cabin_color"] = list(saturn_bridge.CABIN_LAMP)
+    files += cv.write_cabin(out_dir, hp, *saturn_bridge.cabin(np.array(hp["cockpit_camera"]["position"])), comments)
     hp_path = out_dir / HARDPOINTS_NAME
     hp_path.write_text(json.dumps(hp, indent=2) + "\n", encoding="utf-8", newline="\n")
     files.append(hp_path)

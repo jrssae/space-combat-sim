@@ -26,11 +26,13 @@ from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..core.obj import write_obj
 from ..core.seams import MAJOR
-from ..core.textured_mesh import TexturedPart, write_textured_mesh
+from ..core.textured_mesh import DRIVE_SURFACE, TexturedPart, write_textured_mesh
 from ..core.textures import NORMAL_SCALE
 from ..styles import Style
 from .starfury_aurora import Placed
 
+GLINT_FADE = 1.0  # a sheen's highlights spread where the hull turns too sharply for a pixel (`hull_organic.gdshader`)
+FAR_MATTE = 0.6  # how dull its far mesh is at least: the few flat faces would flash white under a wet gloss
 AREAL_DENSITY_KG_M2 = 83.0  # the Starfury's design mass over its hull's area
 SHIP_CLASS = "fighter"
 ATLAS_PX = 2048
@@ -96,6 +98,7 @@ class FighterFiles:
     atlas_px: int = ATLAS_PX
     extra_files: dict[str, str] = field(default_factory=dict)  # more entries of the manifest's ``files`` (a cockpit's mesh)
     extra_paths: tuple[Path, ...] = ()  # and what the generator wrote for them
+    sheen: dict[str, Any] | None = None  # the sheen layer its skin wears, near and far (``core/sheen.py``); the drive's light has none
     coat: dict[str, float] | None = None  # the share and the roughness of the hulls' clear coat it wears; the game's own when None
     far_mesh: bool = False  # a far mesh of its own (``civilian.add_far_mesh``), for a hull with many triangles
 
@@ -146,6 +149,12 @@ def write_fighter(ctx: BuildContext, files: FighterFiles, placed: list[Placed], 
     )
     if files.far_mesh:
         written += add_far_mesh(ctx, manifest, SHIP_CLASS)
+    if files.sheen is not None:
+        for entry in (mesh_entry, *mesh_entry.get("lods", ())):
+            for surface in entry["surfaces"]:
+                if not surface["blend"] and not surface["name"].startswith(DRIVE_SURFACE):
+                    surface["sheen"] = files.sheen
+                    surface["glint_fade"], surface["matte"] = GLINT_FADE, 0.0 if entry is mesh_entry else FAR_MATTE
     written.append(write_manifest(out_dir, manifest))
     return AssetOutputs(asset_id, out_dir, manifest, tuple(written), ())
 

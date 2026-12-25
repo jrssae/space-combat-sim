@@ -28,20 +28,23 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `ea_omega` | earth_alliance | capital (destroyer) | 1714.3 x 272.5 x 619.6 | 30000 | none | yes | no |
 | `ea_nova` | earth_alliance | capital (dreadnought) | 1455.0 x 275.4 x 432.1 | 45000 | none | no | no |
 | `ea_hyperion` | earth_alliance | capital (destroyer) | 1188.1 x 307.8 x 340.6 | 17000 | none | yes | no |
-| `ea_asimov` | earth_alliance | capital (cruiser, civilian) | 599.5 x 347.4 x 347.4 | 9000 | none | no | no |
+| `ea_explorer` | earth_alliance | capital (dreadnought) | 6103.0 x 845.6 x 2525.8 | 60000 | none | yes | no |
+| `ea_asimov` | earth_alliance | capital (cruiser, civilian) | 600.0 x 347.4 x 347.4 | 9000 | none | no | no |
+| `ea_mining_transport` | earth_alliance | capital (cruiser, civilian) | 632.4 x 347.4 x 347.4 | 9000 | none | no | no |
 | `ea_shuttle` | earth_alliance | civilian | 38.0 x 18.8 x 10.7 | 400 | none | no | no |
 | `ea_atmo_shuttle` | earth_alliance | civilian | 29.0 x 51.6 x 9.7 | 300 | none | no | no |
 | `ea_panama` | earth_alliance | civilian | 121.6 x 30.3 x 19.9 | 185 | none | no | no |
 | `ea_construction_tender` | earth_alliance | civilian | 8.0 x 11.2 x 3.8 | 50 | none | no | no |
 | `starfury_renegade` | renegades | fighter | 9.8 x 15.4 x 7.5 | 300 | fixed `pulse_cannon_ef` | no | no |
-| `ea_thunderbolt` | earth_alliance | fighter | 16.2 x 12.0 x 6.3 | 300 | fixed `pulse_cannon_ef` | no | no |
+| `ea_thunderbolt` | earth_alliance | fighter | 15.5 x 11.7 x 6.2 | 360 | fixed `thunderbolt_guns` | no | no |
 | `centauri_shuttle` | centauri | civilian | 36.0 x 52.0 x 13.5 | 250 | none | no | no |
 | `minbari_flyer` | minbari | civilian | 40.0 x 18.4 x 8.2 | 300 | fixed `minbari_flyer_plasma` | no | no |
 | `narn_frazi` | narn | fighter | 22.0 x 11.0 x 4.6 | 320 | fixed `frazi_gun` | no | no |
-| `centauri_sentri` | centauri | fighter | 22.3 x 36.0 x 9.5 | 430 | fixed `sentri_gun` | no | no |
+| `centauri_sentri` | centauri | fighter | 15.5 x 25.0 x 6.6 | 430 | fixed `sentri_gun` | no | no |
 | `minbari_nial` | minbari | fighter | 16.0 x 7.4 x 6.9 | 380 | fixed `nial_fusion` | no | no |
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
 | `brakiri_falkosi` | brakiri | fighter | 15.0 x 12.1 x 8.7 | 220 | fixed `falkosi_bolt` | no | no |
+| `vorlon_fighter` | vorlons | fighter | 36.0 x 26.1 x 26.0 | 400 | fixed `vorlon_fighter_lance` | no | no |
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 7000 | none | no | no |
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 12600 | none | yes | no |
 | `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 30000 | none | yes | no |
@@ -49,10 +52,14 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `narn_gquan` | narn | capital (destroyer) | 1200.0 x 754.3 x 164.7 | 30000 | none | yes | no |
 | `isa_whitestar` | isa | capital (cruiser) | 268.3 x 129.3 x 46.3 | 25000 | none | yes | no |
 | `drakh_raider` | drakh | capital (cruiser) | 199.9 x 102.0 x 97.2 | 7000 | none | no | no |
+| `drazi_warbird` | drazi | capital (cruiser) | 350.0 x 252.1 x 79.3 | 4500 | none | no | no |
+| `drazi_stormfalcon` | drazi | capital (destroyer) | 820.0 x 705.9 x 200.2 | 16000 | none | yes | no |
+| `isa_victory` | isa | capital (dreadnought) | 2990.0 x 1577.1 x 1474.5 | 75000 | none | yes | no |
 | `brakiri_avioki` | brakiri | capital (destroyer) | 999.9 x 696.1 x 1307.9 | 19000 | none | yes | no |
 | `shadow_battlecrab` | shadows | capital (destroyer) | 425.9 x 996.0 x 205.0 | 80000 | none | no | no |
 | `shadow_battlecrab_1500` | shadows | capital (dreadnought) | 638.8 x 1494.0 x 307.5 | 95000 | none | no | no |
 | `shadow_battlecrab_2000` | shadows | capital (dreadnought) | 851.8 x 1992.0 x 410.0 | 140000 | none | no | no |
+| `drakh_carrier` | drakh | capital (dreadnought) | 6881.6 x 2155.0 x 1039.0 | 50000 | none | yes | yes (40 cradles) |
 
 ## What other code reads from each entry
 
@@ -82,7 +89,9 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `ea_omega` | `res://assets/ships/ea_omega.tres` | - | no | - | - | - | Omega-class destroyer | - | - |
 | `ea_nova` | `res://assets/ships/ea_nova.tres` | - | no | - | - | - | Nova-class dreadnought | - | - |
 | `ea_hyperion` | `res://assets/ships/ea_hyperion.tres` | - | no | - | - | - | Hyperion-class heavy cruiser | - | - |
+| `ea_explorer` | `res://assets/ships/ea_explorer.tres` | - | no | - | - | - | Explorer-class exploration vessel | - | - |
 | `ea_asimov` | `res://assets/ships/ea_asimov.tres` | - | no | - | - | - | Asimov-class liner | - | - |
+| `ea_mining_transport` | `res://assets/ships/ea_mining_transport.tres` | - | no | - | - | - | Mining transport | - | - |
 | `ea_shuttle` | `res://assets/ships/ea_shuttle.tres` | civilian | yes | no | - | pool | EA shuttle | SHUTTLE | - |
 | `ea_atmo_shuttle` | `res://assets/ships/ea_atmo_shuttle.tres` | civilian | yes | no | - | pool | EA atmospheric shuttle | KESTREL | - |
 | `ea_panama` | `res://assets/ships/ea_panama.tres` | civilian | yes | no | - | pool | Panama transport | PANAMA | - |
@@ -96,6 +105,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `minbari_nial` | `res://assets/ships/minbari_nial.tres` | minbari_fighter | yes | - | - | pool | Nial | - | - |
 | `drazi_sky_serpent` | `res://assets/ships/drazi_sky_serpent.tres` | drazi_fighter | yes | - | - | pool | Sky Serpent | - | - |
 | `brakiri_falkosi` | `res://assets/ships/brakiri_falkosi.tres` | brakiri_fighter | yes | - | - | pool | Falkosi | - | - |
+| `vorlon_fighter` | `res://assets/ships/vorlon_fighter.tres` | vorlon_fighter | yes | - | - | pool | Vorlon fighter | - | - |
 | `centauri_vorchan` | `res://assets/ships/centauri_vorchan.tres` | - | no | - | - | - | Vorchan-class warship | - | - |
 | `centauri_vorchan_ii` | `res://assets/ships/centauri_vorchan_ii.tres` | - | no | - | - | - | Vorchan II-class warship | - | - |
 | `centauri_primus` | `res://assets/ships/centauri_primus.tres` | - | no | - | - | - | Primus-class battlecruiser | - | - |
@@ -103,7 +113,11 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `narn_gquan` | `res://assets/ships/narn_gquan.tres` | - | no | - | - | - | G'Quan-class heavy cruiser | - | - |
 | `isa_whitestar` | `res://assets/ships/isa_whitestar.tres` | - | no | - | - | - | White Star-class cruiser | - | - |
 | `drakh_raider` | `res://assets/ships/drakh_raider.tres` | - | no | - | - | - | Drakh raider | - | - |
+| `drazi_warbird` | `res://assets/ships/drazi_warbird.tres` | - | no | - | - | - | Warbird-class cruiser | - | - |
+| `drazi_stormfalcon` | `res://assets/ships/drazi_stormfalcon.tres` | - | no | - | - | - | Stormfalcon-class heavy cruiser | - | - |
+| `isa_victory` | `res://assets/ships/isa_victory.tres` | - | no | - | - | - | Victory-class destroyer | - | - |
 | `brakiri_avioki` | `res://assets/ships/brakiri_avioki.tres` | - | no | - | - | - | Avioki-class cruiser | - | - |
 | `shadow_battlecrab` | `res://assets/ships/shadow_battlecrab.tres` | - | no | - | - | - | Shadow battlecrab | - | - |
 | `shadow_battlecrab_1500` | `res://assets/ships/shadow_battlecrab_1500.tres` | - | no | - | - | - | Shadow battlecrab (1 500 m) | - | - |
 | `shadow_battlecrab_2000` | `res://assets/ships/shadow_battlecrab_2000.tres` | - | no | - | - | - | Shadow battlecrab (2 000 m) | - | - |
+| `drakh_carrier` | `res://assets/ships/drakh_carrier.tres` | - | no | - | - | - | Drakh carrier | - | - |

@@ -85,7 +85,7 @@ static func tuning() -> PackedFloat64Array:
 
 
 ## `ship`'s mounts as the brain weighs them, in a fixed order: `{names, packed}` with `ScsSimCore.MOUNT_LEN` numbers each
-## (place, axis, cone half angle in degrees, dps, range, shape, role, works), and `aims`, solid hull at each one's base.
+## but the gun that takes all power, which it does not count on (place, axis, cone half angle in degrees, dps, range, shape, role, works), and `aims`, solid hull at each one's base.
 static func mounts(ship: CapitalShip) -> Dictionary:
 	var names := PackedStringArray()
 	var packed := PackedFloat64Array()
@@ -102,6 +102,8 @@ static func mounts(ship: CapitalShip) -> Dictionary:
 	for m: Dictionary in CapitalGunMounts.interceptors_of(hardpoints, ship.type_id):
 		_add(names, packed, m["name"], m["position"], m.get("cone_axis", m["axis"]), m.get("cone_half_deg", m["half_deg"]), 0.0, 0.0, MOUNT_PD, ROLE_PD, ship)
 	for m: Dictionary in BeamMounts.of_hardpoints(hardpoints, ship.type_id):
+		if (m["spec"] as WeaponSpec).takes_all_power():
+			continue
 		var b: PackedFloat64Array = m["packed"]
 		var cycle: float = maxf(b[4], 0.01)
 		var dps: float = b[1] / cycle if int(b[0]) == WeaponSpec.BEAM_PULSED else b[2] * b[3] / cycle

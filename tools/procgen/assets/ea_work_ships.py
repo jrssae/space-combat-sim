@@ -25,6 +25,7 @@ from ..core.textures import Marking
 from ..parts import Part
 from ..parts import ea_construction_tender as tp
 from ..parts import ea_panama as pp
+from ..parts import ea_tender_cockpit
 from ..styles.ea_civilian import WINDOW_STRENGTH
 from ..styles.ea_work_ships import PANAMA_LOOK, PANAMA_PAINT, PLATE_SCALE, TENDER_LOOK, WorkLook, panama_band_tint
 from .ea_shuttles import CLOSED, NAV_CLEARANCE_M, Craft, Port, build_craft
@@ -249,7 +250,8 @@ PANAMA = Craft(PANAMA_ID, PANAMA_SPACING_M, ("bow", "hold_fore", "hold_aft", "st
                far_mesh=True)  # fmt: skip
 TENDER = Craft(TENDER_ID, 0.4, ("body", "stern", "boom_l", "boom_r", "claws_l", "claws_r"), TENDER_LOOK, tp.assemble, dress_tender, tp.POD_AT[1],
                (("l", "left", "pod_l", 1.4), ("r", "right", "pod_r", 1.4)), 0.0, (tp.POD_AT[0], tp.POD_AT[1], tp.POD_Z[0] + 1.3, 1.4),
-               tender_ports, tender_lights, tender_joints, no_docks, scale=TENDER_LENGTH_M / tp.LENGTH_M)  # fmt: skip
+               tender_ports, tender_lights, tender_joints, no_docks, scale=TENDER_LENGTH_M / tp.LENGTH_M,
+               cabin=ea_tender_cockpit.cabin, cabin_lamp=ea_tender_cockpit.CABIN_LAMP)  # fmt: skip
 
 
 # --- the Panama against its reference (M10-T97) ------------------------------------------------------------------------------

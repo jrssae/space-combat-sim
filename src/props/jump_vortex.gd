@@ -321,9 +321,9 @@ func behind_opener_s() -> float:
 	return maxf(maxf(opener_through_at_s + VortexTiming.POINT_AFTER_S, fleet_until_s) - SimClock.now(), timing.open_at_s + timing.hold_s - age_s)
 
 
-## How long it may still be open, s (INF without a limit).
+## How long it may still be open, s (INF without a limit): until the collapse once it was hit.
 func left_s() -> float:
-	return timing.open_at_s + limit_s - age_s
+	return minf(timing.open_at_s + limit_s, timing.doomed_at_s) - age_s
 
 
 ## Ends the opening at once, with no close (a pool taking its oldest point back).

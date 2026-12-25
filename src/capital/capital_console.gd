@@ -31,6 +31,7 @@ func register() -> void:
 				"doc": "Its catalogue type and class"},
 		&"propulsion": {"get": _propulsion_text, "doc": "Reaction or gravitic (Q51), with retros or flipping to brake"},
 		&"plumes": {"get": _plumes_text, "doc": "Its engines' light: how many burn, and how brightly (off: the hull draws none)"},
+		&"jets": {"get": _jets_text, "doc": "Its maneuvering jets: how many burn, and how brightly (off: the hull has none)"},
 		&"complement": {"get": _complement_text, "doc": "Its cradles' own fighters: clamped, out, launched so far (empty: it has none)"},
 		&"speed_mps": {"get": func() -> float: return _focused().linear_velocity.length() if _focused() != null else 0.0,
 				"type": TYPE_FLOAT, "doc": "Its speed in the World frame, m/s"},
@@ -70,7 +71,7 @@ func register() -> void:
 		&"far_mesh": {"get": _far_text, "doc": "Far meshes (M10-T89): the mode (auto, full, far), how much farther the lens moves the swaps out, the live ones, and the focused hull's (triangles, swap distance)"},
 	}), flight)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"Capital ships (M10-T07): info, list, spawn <type[:faction]> [ahead_m], helm <speed_mps> [yaw_deg], jump, focus <name>, sections, damage <section|mount|engine|bay> <amount>, disable, scuttle, hulks, doors <open|close>[:<bay>], lights [on|off], far [auto|full|far], fade <out|in>, parts [close|free]",
+			"Capital ships (M10-T07): info, list, spawn <type[:faction]> [ahead_m], helm <speed_mps> [yaw_deg], jump, focus <name>, sections, damage <section|mount|engine|bay> <amount>, disable, scuttle, hulks, doors <open|close>[:<bay>], lights [on|off], far [auto|full|far], fade <out|in>, parts [open|close|free]",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"a"),
 					ConsoleArg.float_optional(&"b", null)]), _cmd, flight)
 
@@ -343,15 +344,18 @@ func _helm(speed_text: String, yaw: Variant) -> ConsoleResult:
 	return ConsoleResult.line("%s: %s" % [ship.targetable.display_name, _helm_text()])
 
 
-# Holds the focused ship's parts closed, or lets them go by the ship's own rules again; no argument says how they stand.
+# Holds the focused ship's parts closed, lets them go by the ship's own rules again, or orders a ship that flies closed (a mining ship)
+# to open; no argument says how they stand.
 func _parts(how: String) -> ConsoleResult:
 	var ship: CapitalShip = _focused()
 	if ship == null or ship.poses == null:
 		return ConsoleResult.failure("capital parts: no ship with parts that open and close")
-	if how not in ["", "close", "free"]:
-		return ConsoleResult.failure("capital parts [close|free]")
+	if how not in ["", "open", "close", "free"]:
+		return ConsoleResult.failure("capital parts [open|close|free]")
 	if not how.is_empty():
 		ship.poses.hold_closed(PROVIDER, how == "close")
+		if not ship.poses.order_open(how == "open") and how == "open":
+			return ConsoleResult.failure("capital parts open: %s's stand open by themselves" % ship.targetable.display_name)
 	return ConsoleResult.line("%s: %s" % [ship.targetable.display_name, _parts_text()])
 
 
@@ -421,6 +425,11 @@ func _propulsion_text() -> String:
 func _plumes_text() -> String:
 	var plumes: CapitalPlumes = CapitalPlumes.of(_focused()) if _focused() != null else null
 	return plumes.describe() if plumes != null else ("" if _focused() == null else "off")
+
+
+func _jets_text() -> String:
+	var jets: CapitalJets = CapitalJets.jets_of(_focused()) if _focused() != null else null
+	return jets.describe() if jets != null else ("" if _focused() == null else "off")
 
 
 func _helm_text() -> String:

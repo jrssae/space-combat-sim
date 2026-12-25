@@ -37,7 +37,10 @@ from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..core.textures import Marking
 from ..parts import brakiri as bp
+from ..parts import brakiri_bokmai_cockpit as cockpit
+from ..parts import brakiri_bokmai_windows as windows
 from ..parts import layouts, mass_centroid, total_mass
+from ..parts.cabin_kit import cleared
 from ..parts.propulsion import pilot_tags
 from ..styles.brakiri import BRAKIRI, BRAKIRI_POD, WINDOW_SRGB, YELLOW_SRGB, _lin
 
@@ -65,6 +68,7 @@ TURRET_ARC_DEG = 200.0  # a hemisphere plus 10 degrees below the mount's base (o
 TURRET = bp.BrakiriTurretSpec()
 
 BURIED_MARGIN_M = 0.03
+IN_BRIDGE = ("bow", "crown", "inset_r")  # the pieces round the bridge
 CHASE_ANCHOR_SHARE = (0.3, 1.2)
 NAV_CLEARANCE_M = 0.15
 NAV_SIDE_Z = 40.0  # the arms' outer faces at mid-length
@@ -367,8 +371,17 @@ def markings(pieces: list[cv.Piece]) -> dict[str, tuple[Marking, ...]]:
 
 # --- build -------------------------------------------------------------------------------------------------------------
 def hull_pieces() -> list[cv.Piece]:
-    """The hull as drawn: the faces another piece buries whole left out."""
-    return bp.drawn(bp.assemble(BRAKIRI))
+    """The hull as drawn: the faces another piece buries whole left out, the bridge's windows laid on the bow, and what stands round the
+    bridge left out of the cockpit view."""
+    pieces = bp.drawn(bp.assemble(BRAKIRI))
+    pieces.append(windows.band(pieces, BRAKIRI))
+    return [replace(p, part=replace(p.part, mesh=cleared(p.part.mesh))) if p.name in IN_BRIDGE else p for p in pieces]
+
+
+def bridge(eye: np.ndarray) -> tuple[Mesh, np.ndarray, dict[str, dict]]:
+    """The bridge round the pilot's eye (body frame), looking out through the bow's window: its mesh, its light, its screens."""
+    mesh, light = cockpit.lit(cockpit.interior(eye, windows.bow_skin(bp.drawn(bp.assemble(BRAKIRI))), cockpit.style()), eye)
+    return mesh, light, cockpit.screens(eye)
 
 
 def budget(hull: dict[str, Any], pod: dict[str, Any], turret: dict[str, Any]) -> dict[str, Any]:
@@ -423,6 +436,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     turret_entry = cv.turret_entry(TURRET_STEM, turret_part, TURRET.barrel_m, section)
 
     hp = hardpoints(pieces, hull.chunks, offset)
+    files += cv.write_cabin(out_dir, hp, *bridge(np.array(hp["cockpit_camera"]["position"])), comments)
     hp_path = out_dir / HARDPOINTS_NAME
     hp_path.write_text(json.dumps(hp, indent=2) + "\n", encoding="utf-8", newline="\n")
     files.append(hp_path)

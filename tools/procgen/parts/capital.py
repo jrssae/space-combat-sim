@@ -44,12 +44,16 @@ SEAT = "seat"  # a gun the model itself shows (M10-T68): the turrets' mounts sta
 # out from the hull; ``approach_m`` is how far out along ``up`` a returning craft is handed to the pad.
 CRADLE = "cradle"
 EMITTER = "emitter"  # one of the points whose beams meet before they go on as one (``core/capital.MeetingPoint``)
+# A small maneuvering jet: ``forward`` is the push it gives the ship; ``radius_m`` and ``throat`` as an engine's. The game burns it while the
+# ship turns that way (``src/capital/capital_jets.gd``); it adds no thrust of its own.
+JET = "jet"
 WEAPON_KINDS = (TURRET, BEAM, INTERCEPTOR, MISSILE, MINE)
 LAUNCH_KINDS = (BAY, TUBE)
-HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE, EMITTER)
+HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE, EMITTER, JET)
 
 # Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift, a beam's second tip).
 POINT_PARAMS = ("exit", "elevator", "twin")
+POINT_LIST_PARAMS = ("more_tips",)  # and those that are a list of points (the other barrels of a beam that leaves three or more)
 
 SKIN_HULL, SKIN_FITTING, SKIN_NONE = "hull", "fitting", "none"
 SKINS = (SKIN_HULL, SKIN_FITTING, SKIN_NONE)
@@ -85,17 +89,18 @@ class Hardpoint:
 
     def transformed(self, rotation: np.ndarray, translation: Sequence[float] = (0.0, 0.0, 0.0)) -> Hardpoint:
         r, t = np.asarray(rotation, dtype=float), np.asarray(translation, dtype=float)
-        params = {k: tuple(float(c) for c in r @ np.asarray(v, dtype=float) + t) if k in POINT_PARAMS else v for k, v in self.params.items()}
+        moved = lambda p: tuple(float(c) for c in r @ np.asarray(p, dtype=float) + t)  # noqa: E731
+        params = {k: moved(v) if k in POINT_PARAMS else [moved(p) for p in v] if k in POINT_LIST_PARAMS else v for k, v in self.params.items()}
         return dataclasses.replace(self, position=r @ self.position + t, forward=r @ self.forward, up=r @ self.up, params=params)
 
     def renamed(self, name: str) -> Hardpoint:
         return dataclasses.replace(self, name=name)
 
 
-def throat(half_w: float, half_h: float, floor: float, depth: float) -> dict[str, Any]:
+def throat(half_w: float, half_h: float, floor: float, depth: float, square: bool = False) -> dict[str, Any]:
     """An engine's bell as the game lights it while it burns (``src/capital/capital_plumes.gd``): the half width and half height of its mouth, its
-    floor's size as a share of the mouth's, and how deep it is, m. The hull's own faces there stay dark, so a coasting ship's engines are."""
-    return {"half_m": [half_w, half_h], "floor": floor, "depth_m": depth}
+    floor's size as a share of the mouth's, and how deep it is, m; ``square`` when the mouth is a rectangle, not an oval. The hull's own faces there stay dark, so a coasting ship's engines are."""
+    return {"half_m": [half_w, half_h], "floor": floor, "depth_m": depth, **({"square": True} if square else {})}
 
 
 def housing(radius: float, length: float) -> dict[str, float]:

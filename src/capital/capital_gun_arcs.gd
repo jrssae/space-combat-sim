@@ -13,6 +13,9 @@ extends RefCounted
 ##
 ## An arc with no width (`from_deg` = `to_deg` = 0) is a **hinge**: the gun only tilts, and its ship's helm turns it onto a target. It
 ## counts as a fixed gun (`on_axis`), locked ahead for the brain and the pilot, and fires once its barrels' line meets the target.
+##
+## A model whose barrels are of two kinds says which are whose: `interceptor_barrels`, and `beam_barrels` for a beam of its own
+## (`BeamMounts`, `turret`). A turret that folds away (`folds`) rises in its model's `deploy_s`.
 
 ## A cone for what weighs a mount by a cone alone (the capital's brain): round the arc's middle, never wider than this, deg; for a
 ## gun that turns all the way round, everything over its lowest tilt.
@@ -96,12 +99,22 @@ static func join(rows: Object, mounts: Array[Dictionary], indices: Dictionary[St
 			var muzzles := PackedVector3Array()
 			for raw: Variant in rig.get("pitch_muzzles", []):
 				muzzles.append(vec3(raw, Vector3.ZERO))
-			rows.set_mount_barrels(index, vec3(rig.get("trunnion"), Vector3.ZERO), muzzles)
+			rows.set_mount_barrels(index, vec3(rig.get("trunnion"), Vector3.ZERO), _barrels(rig, "%s_barrels" % m["kind"], muzzles))
+			if bool(m.get("folds", false)):
+				rows.set_mount_fold(index, float(rig.get("deploy_s", 1.0)), _barrels(rig, "beam_barrels", muzzles)[0])
 		for pair: CapitalGunPair in pairs:
 			if pair.mount == str(m["name"]) and not pair.turns_only:
 				rows.set_mount_body(index, pair.get_instance_id(), pair.housing.get_instance_id() if pair.housing != null else 0)
 		turning.append(str(m["name"]))
 	return turning
+
+
+# The muzzles of `rig` its list `whose` names; all of them when it has no such list.
+static func _barrels(rig: Dictionary, whose: String, muzzles: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k: Variant in rig.get(whose, []):
+		out.append(muzzles[int(k)])
+	return out if not out.is_empty() else muzzles
 
 
 ## The azimuth (rad) of direction `toward` in the frame of a mount turning round `up` from `zero`, as the core measures it.

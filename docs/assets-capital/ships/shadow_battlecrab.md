@@ -127,7 +127,7 @@ plates in a matte net, never mirrors, and nothing on it glows.
 | Fill light | the skin takes a fifth of the scene's fill light |
 | Cell size | 5 m on the body's middle, then 3.4, 2.3 and 1.6 m outward along the limbs, each size passing softly into the next. The same in meters on all three hulls |
 | Far | the net's paint fades from about 300 m (limbs) to 1.5 km (body), so the far hull is black; slopes too small to draw widen the shine (no crawl, no sparkle) |
-| `vein_glow` | per ship, 0 at rest to 1 firing: a coarser net (22 m meshes) of thick, smoky, broken veins lights up pale violet over the body, strongest within 170 m of `collapse_ball`, gone a short way up the limbs, which keep a thin rim of light (M10-T185 drives it) |
+| `vein_glow` | per ship, 0 at rest to 1 firing: a coarser net (22 m meshes) of thick, smoky, broken veins lights up pale violet over the body, strongest within 170 m of `collapse_ball`, gone a short way up the limbs, which keep a thin rim of light (`JumpCollapser` drives it) |
 | `phase` | per ship, 1 here to 0 gone: sideways ripples up to 18 m, the outline draws in, the limbs go from their tips and smooth 45 m wisps thin out to nothing (`hull_shadow_skin_phase.gdshader`) |
 
 The limbs' roots stay solid at rest and while the weapon fires (Q223): nothing but `phase` makes any of the hull
@@ -167,7 +167,9 @@ numbers are placeholders for the fight bench (M10-T90). Captains converge on a s
 - **Its end:** always destroyed, never a hulk (`never_hulk`), and nothing of it is left: its parts vanish inside the fireballs
   (`breakup.no_pieces`).
 - **The veins are dark in play**, its beams firing or not. `ShadowSkinMaterial.set_vein_glow` lights them, for the jump point
-  weapon's shot alone (Q224, M10-T185).
+  weapon's shot alone (Q224): up over 2 s with the ball, and faded 2 s after it is away.
+- **It shoots down jump points**: a ball of energy from `collapse_ball` into an enemy's point or gate vortex, from 9 km or less
+  ([vortex-traffic.md](../../architecture/world/vortex-traffic.md) §19.16, "Shot down from outside"; all three ids are in `jump_collapser.hulls`).
 - **No jumpgate and no jump point** takes it: it fades out of normal space and into it
   ([phase-transit.md](../../architecture/capital-ships/phase-transit.md)).
 

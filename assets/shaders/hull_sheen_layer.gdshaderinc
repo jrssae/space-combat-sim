@@ -7,6 +7,8 @@
 //     cells may drift, their seams may stand up as ridges, and each cell between the ridges may be a pool of glossy liquid,
 //     its surface drawn up at its edges and dished in its middle (the Shadows');
 //   glow: a faint light of the hull's own (the Vorlons' bioluminescence);
+//   brush: brushed metal, fine lines round the hull's length that change its polish and its shade a little (`hull_brushed.gdshader`
+//     also draws the highlights out across them);
 //   variant: a second colouring of the same hull (the red-based Vorlons), chosen per ship by the including shader.
 // Everything that moves reads TIME: a visual only, gameplay never sees it.
 // A shader includes this file, fills a `SheenSurface` with its paint and calls `sheen_layer`. The uniform `sheen` of the hull
@@ -43,6 +45,12 @@ uniform float glow_veins = 0.0;
 uniform float glow_rim = 0.0;
 uniform float glow_pulse_s = 0.0;
 uniform float glow_pulse = 0.0;
+uniform float brush = 0.0;
+uniform float brush_width_m = 1.0;
+uniform float brush_length_m = 30.0;
+uniform float brush_rough = 0.0;
+uniform float brush_dark = 0.0;
+uniform float brush_stretch = 0.0;
 // The share of `settings.hull_sheen`'s clear coat the skin takes (the including shader applies it).
 uniform float coat = 1.0;
 // The variant's colouring: what the warm paint's brightness is multiplied by, its iridescence and its glow; `variant_all` makes
@@ -180,6 +188,23 @@ void sheen_layer(vec3 pos, vec3 normal, vec3 view, float footprint_m, float time
 	s.roughness = clamp(s.roughness + pattern_rough * (ink + (tone - 0.5) * 0.6), 0.04, 1.0);
 	// A seam between cells is dull as well as dark: with its shine left on, a web of ridges glints over a black hull.
 	s.specular *= 1.0 - pattern_dark * ink * pattern_cells;
+
+	if (brush > 0.0) {
+		// Three widths of line, each gone where it would be finer than the picture. Long round the hull, thin along it.
+		float line = 0.0;
+		float wide = 6.0;
+		for (int i = 0; i < 3; i++) {
+			float w = brush_width_m * wide;
+			float seen = smoothstep(1.0, 0.3, footprint_m / w);
+			if (seen > 0.0) {
+				line += seen * (sheen_noise(vec3(pos.xy / (brush_length_m * (0.5 + 0.1 * wide)), pos.z / w) + 17.3 * float(i)) - 0.5);
+			}
+			wide *= 0.36;
+		}
+		line *= brush * smoothstep(0.05, 0.3, length(normal.xy));
+		s.roughness = clamp(s.roughness + brush_rough * line, 0.04, 1.0);
+		s.albedo *= max(1.0 + brush_dark * line, 0.0);
+	}
 
 	float facing = clamp(dot(normal, view), 0.0, 1.0);
 	float rim = pow(1.0 - facing, iri_power);

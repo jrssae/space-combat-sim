@@ -94,11 +94,31 @@ func hud_rows() -> Array[Dictionary]:
 		var marker: Targetable = hostile.get("marker")
 		var locked: bool = marker == null or TargetMenuFacts.is_locked(ship.get_instance_id(), marker.get_instance_id())
 		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not hostile.is_empty(), MineLayers.standing(ship),
-				WingPage.states(ship), jump.state(), locked)
+				WingPage.states(ship), jump.state(), locked, _main_gun_state(ship))
 		_status_of = ship.get_instance_id()
 		_status_at_s = now_s
 		status_reads += 1
 	return _status
+
+
+func _main_gun_state(ship: CapitalShip) -> Dictionary:
+	var gun: MainGun = MainGun.of(ship)
+	return gun.state() if gun != null else {}
+
+
+## The line that stands over all others in a capital with a gun that takes all its power: how long until the power is back, and while
+## that gun is chosen what its shot costs. "" for neither.
+func power_text() -> String:
+	var ship: CapitalShip = flown()
+	var gun: MainGun = MainGun.of(ship)
+	if gun == null:
+		return ""
+	var left_s: float = gun.left_s()
+	if left_s > 0.0:
+		return "NO POWER: %.0f S" % ceilf(left_s)
+	if ship.pilot != null and ship.pilot.weapons.mode == FlownWeapons.Mode.MAIN_GUN:
+		return "BIG GUN: %.0f S WITHOUT POWER AFTER THE SHOT" % gun.spec.blackout_s
+	return ""
 
 
 ## Says on the HUD for a moment that this hull has nothing to order.

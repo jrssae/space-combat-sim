@@ -154,7 +154,7 @@ func test_its_hull_is_drawn_in_sections_under_two_far_levels() -> void:
 		var node: MeshInstance3D = piece.section_node(String(s["name"]))
 		assert_not_null(node.mesh, "%s is generated" % s["name"])
 		assert_eq(node.get_node(node.visibility_parent), piece.far_nodes[0], "%s hides behind the near level" % s["name"])
-		assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "drawn as the whole hull was, with no shadow")
+		assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "it casts, for the shadows the hull throws on itself")
 		assert_eq(node.get_instance_shader_parameter(&"piece_offset"), s["origin"], "its tile in the piece's frame")
 	assert_gt(cap.marks().size(), 0)
 	for mark: HullMarkNode in cap.marks():
@@ -202,6 +202,31 @@ func test_it_spawns_named_with_its_drum_on_its_own_body() -> void:
 	assert_eq(flight.ships()[-1].targetable.display_name, "EAS Achilles", "the next name on the list")
 
 
+# The lamps on the four posts round the launch bay that are lit.
+func _post_lamps_lit(cap: CapitalShip) -> int:
+	var lit: int = 0
+	for i: int in cap.tip_lights.places.size() if cap.tip_lights != null and cap.tip_lights.is_visible_in_tree() else 0:
+		lit += 1 if cap.tip_lights.drawn(i).get_luminance() > 0.0 else 0
+	return lit
+
+
+func test_the_posts_round_its_bay_carry_red_lamps_that_go_out_with_a_disabled_ship() -> void:
+	var cap: CapitalShip = _spawn_broadside(RENEGADES)
+	if cap == null:
+		return
+	assert_not_null(cap.tip_lights, "it has lamps on its bay's posts")
+	if cap.tip_lights == null:
+		return
+	assert_eq(cap.tip_lights.places.size(), 4, "one a post")
+	assert_eq(_post_lamps_lit(cap), 4, "all lit")
+	for i: int in cap.tip_lights.places.size():
+		var tint: Color = cap.tip_lights.drawn(i)
+		assert_gt(tint.r, 10.0 * maxf(tint.g, tint.b), "red")
+	assert_true(cap.scuttle())
+	await _fly(cap.hulk_stages.lights_fade_s + 0.6, func() -> bool: return not cap.hulk_stages.lights_fading())
+	assert_eq(_post_lamps_lit(cap), 0, "out with its other lights")
+
+
 func test_it_flies_on_its_mains_and_brakes_on_its_retros() -> void:
 	var rest: Vector3 = main.world.rest_velocity()
 	var cap: CapitalShip = CapitalShip.create(TYPE, Factions.EARTH_ALLIANCE, "EAS Agamemnon", rest)
@@ -239,10 +264,12 @@ func test_it_takes_fire_on_its_sections_and_dies_by_the_plan() -> void:
 		assert_true(DRUM_SECTIONS.has(section), "named by the drum's section they hit (%s)" % section)
 	var destroyed: Array[CapitalBody] = []
 	main.director.capital_destroyed.connect(func(c: CapitalBody, _info: HitInfo) -> void: destroyed.append(c))
+	assert_eq(_post_lamps_lit(cap), 4, "its bay's lamps lit to the last")
 	assert_true(cap.damageable.kill(), "killed")
 	await wait_physics_frames(2)
 	assert_eq(destroyed, [cap] as Array[CapitalBody], "the destruction director took its death")
 	assert_false(cap.visible, "it left play")
+	assert_eq(_post_lamps_lit(cap), 0, "the lamps on its bay's posts with it: the bow comes apart without them")
 	assert_false(cap.can_process())
 	assert_false(cap.surfaces_held(), "its sections are gone from the core")
 	assert_false(CapitalFlight.of(main.world).flown.has(cap), "and from the flight step")

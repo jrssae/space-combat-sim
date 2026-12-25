@@ -35,7 +35,7 @@ This is a navigation index.
 - [Centauri Primus-class battlecruiser (`centauri_primus`, T27)](design-references/m10-hulls/centauri-primus-class-battlecruiser-centauri-primus-t27.md)
 - [Minbari Sharlin-class warcruiser (`minbari_sharlin`, T28)](design-references/m10-hulls/minbari-sharlin-class-warcruiser-minbari-sharlin-t28.md)
 - [Drazi Sunhawk (`drazi_sunhawk`, T29)](design-references/m10-hulls/drazi-sunhawk-drazi-sunhawk-t29.md)
-- [Drazi Firehawk (`drazi_firehawk`, T59)](design-references/m10-hulls/drazi-firehawk-drazi-firehawk-t59.md)
+- [Drazi Warbird (`drazi_warbird`, T59)](design-references/m10-hulls/drazi-warbird-drazi-warbird-t59.md)
 - [Drazi Stormfalcon (`drazi_stormfalcon`, T30)](design-references/m10-hulls/drazi-stormfalcon-drazi-stormfalcon-t30.md)
 - [Brakiri Avioki cruiser (`brakiri_avioki`, T31)](design-references/m10-hulls/brakiri-avioki-cruiser-brakiri-avioki-t31.md)
 - [Vree Xill (`vree_xill`, T32)](design-references/m10-hulls/vree-xill-vree-xill-t32.md)
@@ -190,9 +190,9 @@ Read [Minbari Sharlin-class warcruiser (`minbari_sharlin`, T28)](design-referenc
 
 Read [Drazi Sunhawk (`drazi_sunhawk`, T29)](design-references/m10-hulls/drazi-sunhawk-drazi-sunhawk-t29.md).
 
-### Drazi Firehawk (`drazi_firehawk`, T59)
+### Drazi Warbird (`drazi_warbird`, T59)
 
-Read [Drazi Firehawk (`drazi_firehawk`, T59)](design-references/m10-hulls/drazi-firehawk-drazi-firehawk-t59.md).
+Read [Drazi Warbird (`drazi_warbird`, T59)](design-references/m10-hulls/drazi-warbird-drazi-warbird-t59.md).
 
 ### Drazi Stormfalcon (`drazi_stormfalcon`, T30)
 

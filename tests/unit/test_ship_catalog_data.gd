@@ -177,4 +177,5 @@ func test_a_civilian_capital_keeps_its_role_and_is_flagged() -> void:
 
 func test_the_asimov_is_a_civilian_capital() -> void:
 	assert_true(ShipCatalog.data().is_civilian_capital(&"ea_asimov"), "Q122")
+	assert_true(ShipCatalog.data().is_civilian_capital(&"ea_mining_transport"))
 	assert_false(ShipCatalog.data().is_civilian_capital(&"ea_omega"))

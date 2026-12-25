@@ -3,16 +3,19 @@ extends TestSteps
 ## button cycles the modes the hull has; what turns by itself fires on its own; the selected target sets where shots cross.
 
 const MODES: Dictionary = {
-	&"raider_strike_carrier": [], &"ea_asimov": [],
+	&"raider_strike_carrier": [], &"ea_asimov": [], &"ea_mining_transport": [], &"ea_explorer": [],
 	&"ea_omega": ["guns", "beams", "missiles"],
 	&"ea_nova": ["guns"],
 	&"ea_hyperion": ["guns", "beams", "torpedoes"],
 	&"centauri_vorchan": ["guns", "mines"],
 	&"centauri_vorchan_ii": ["guns", "mines"],
 	&"brakiri_avioki": ["guns"], &"centauri_primus": [], &"minbari_sharlin": ["beams"],
-	&"isa_whitestar": ["guns", "beams"],
+	&"isa_whitestar": ["guns", "beams"], &"isa_victory": ["beams", "big gun"],
 	&"narn_gquan": ["guns", "beams", "mines"], &"drakh_raider": ["beams"],
+	&"drazi_warbird": ["guns", "beams", "missiles"],
+	&"drazi_stormfalcon": ["guns", "beams"],
 	&"shadow_battlecrab": ["beams"], &"shadow_battlecrab_1500": ["beams"], &"shadow_battlecrab_2000": ["beams"],
+	&"drakh_carrier": ["beams"],
 }
 ## How many mounts each mode has on each hull; the rest fire on their own.
 const ON_TRIGGER: Dictionary = {
@@ -26,9 +29,13 @@ const ON_TRIGGER: Dictionary = {
 	&"isa_whitestar": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.BEAMS: 1},
 	&"narn_gquan": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2},
 	&"drakh_raider": {FlownWeapons.Mode.BEAMS: 1},
+	&"drazi_warbird": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.MISSILES: 12},
+	&"drazi_stormfalcon": {FlownWeapons.Mode.GUNS: 8, FlownWeapons.Mode.BEAMS: 1},
+	&"isa_victory": {FlownWeapons.Mode.BEAMS: 4, FlownWeapons.Mode.MAIN_GUN: 1, FlownWeapons.Mode.OWN: 19},
 	&"shadow_battlecrab": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_1500": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_2000": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
+	&"drakh_carrier": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 6},
 }
 
 var main: Main = null

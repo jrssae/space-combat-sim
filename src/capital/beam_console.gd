@@ -38,6 +38,8 @@ func register() -> void:
 				"doc": "Hits the batch left to GDScript since the last reset (a hull with no landing; should stay 0)"},
 		&"friend_waits": {"get": func() -> String: return GunConsole.waits_line(beams.friend_waits(_focused())),
 				"doc": "How long the focused capital's beams held for a friend in their line"},
+		&"big_guns": {"get": func() -> String: return big_guns_line(beams),
+				"doc": "Each big gun that takes its ship's power: how far charged, ready again, or the seconds without power left"},
 		&"focus": {"get": func() -> String: return "; ".join(_describe(_focused())),
 				"doc": "The focused capital's emitters: mount, phase, seconds left, target, working"},
 	}), beams)
@@ -63,6 +65,23 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			beams.set_order(ship, null)
 			return ConsoleResult.line("%s: its beams pick their own targets" % ship.targetable.display_name)
 	return ConsoleResult.success(_describe(ship))
+
+
+## The big guns in the world, a ship each: "VICTORY charge 40 %", "VICTORY ready 100 %" or "VICTORY no power 34 s".
+static func big_guns_line(p_beams: CapitalBeams) -> String:
+	var lines := PackedStringArray()
+	for ship: CapitalShip in p_beams.ships():
+		var gun: MainGun = p_beams.main_gun(ship)
+		if gun == null:
+			continue
+		var now: Dictionary = gun.state()
+		var text: String = "ready %d %%" % roundi(100.0 * float(now["ready"]))
+		if float(now["left_s"]) > 0.0:
+			text = "no power %d s" % ceili(now["left_s"])
+		elif gun.charge > 0.0:
+			text = "charge %d %%" % roundi(100.0 * gun.charge)
+		lines.append("%s %s" % [ship.targetable.display_name, text])
+	return "; ".join(lines)
 
 
 # The focused capital, when it has beams.

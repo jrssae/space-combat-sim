@@ -22,6 +22,8 @@ var rest: float = 0.0
 ## The housing under it, null when its model has none that is solid; and whether this body is one.
 var housing: CapitalGunPair = null
 var turns_only: bool = false
+## How far up it stands, 0 folded on the hull to 1; always 1 for a pair that never folds. Only its picture folds: it is as solid folded.
+var raised: float = 1.0
 
 var _at: Vector3 = Vector3.ZERO
 var _up: Vector3 = Vector3.UP
@@ -33,7 +35,12 @@ var _now: Vector2 = Vector2.ZERO
 var _was: Vector2 = Vector2.ZERO
 var _drawn: Vector2 = Vector2.INF
 var _drawn_size: float = 1.0
+var _was_raised: float = 1.0
+var _now_raised: float = 1.0
+var _drawn_raised: float = -1.0
 var _pitch: Node3D = null
+# What moves as it unfolds: `{node, at, motion}`, as `TurretRig` moves it.
+var _moving: Array[Dictionary] = []
 var _volumes: int = 0
 
 
@@ -65,6 +72,15 @@ static func aim_all(ship: CapitalShip, names: PackedStringArray, poses: PackedFl
 			pair.aimed = Vector2(poses[k], poses[k + 1])
 
 
+## Hands each of `ship`'s folding turrets how far up it is, from `lines` (the rows' `fold_lines`), `names` the mounts they are for.
+static func raise_all(ship: CapitalShip, names: PackedStringArray, lines: PackedFloat64Array) -> void:
+	var each: int = lines.size() / maxi(names.size(), 1)
+	for pair: CapitalGunPair in ship.gun_pairs:
+		var k: int = names.find(pair.mount)
+		if k >= 0 and each > 0:
+			pair.raised = lines[k * each]
+
+
 ## Its model's tilting frame on the ship at `turn` (azimuth, elevation): its muzzles and collision are given in it.
 func tilted(turn: Vector2) -> Transform3D:
 	var yaw: Basis = CapitalGunArcs.turned(_up, _zero, turn.x)
@@ -84,7 +100,9 @@ func pose_for(hull_xform: Transform3D, _turn: float) -> Transform3D:
 
 func take(turn: float, near: bool, pose: Transform3D) -> void:
 	_was = _now
+	_was_raised = _now_raised
 	_now = aimed
+	_now_raised = raised
 	super.take(turn, near, pose)
 
 
@@ -94,8 +112,13 @@ func hand_stand(core: Object, body_id: int, index: int) -> void:
 
 func draw_turn(fraction: float) -> void:
 	var turn := Vector2(lerp_angle(_was.x, _now.x, fraction), lerpf(_was.y, _now.y, fraction))  # by the shorter way: a turret passes 180
-	if turn == _drawn and size == _drawn_size:
+	var up: float = lerpf(_was_raised, _now_raised, fraction)
+	if turn == _drawn and size == _drawn_size and up == _drawn_raised:
 		return
+	if up != _drawn_raised:
+		_drawn_raised = up
+		for item: Dictionary in _moving:
+			TurretRig.move(item["node"], item["at"], item["motion"], up)
 	_drawn = turn
 	_drawn_size = size
 	visual_pivot.transform = Transform3D(CapitalGunArcs.turned(_up, _zero, turn.x) * size, _at * size)
@@ -104,12 +127,17 @@ func draw_turn(fraction: float) -> void:
 
 ## Its picture's two frames on the ship as it is drawn now: what only turns, then what tilts too (`tilts`).
 func picture_poses() -> Array[Transform3D]:
-	return [visual_pivot.transform, visual_pivot.transform * _pitch.transform]
+	return [visual_pivot.transform, visual_pivot.transform * _in_pivot(_pitch)]
 
 
 ## Whether `part` of its picture tilts with the guns.
 func tilts(part: MeshInstance3D) -> bool:
 	return part.get_parent() == _pitch
+
+
+## Where `part` of its picture stands now in the one of its two frames it rides in.
+func place_of(part: MeshInstance3D) -> Transform3D:
+	return part.transform if tilts(part) else _in_pivot(part)
 
 
 ## What rides on its section's chunk when the ship breaks up: `{shapes, meshes}` as it stands now, the shapes as
@@ -124,13 +152,18 @@ func remains() -> Dictionary:
 			shapes.append({"name": "%s_%s" % [mount, shape.name], "shape": shape.shape, "transform": stands * shape.transform})
 	draw_turn(1.0)
 	for part: MeshInstance3D in visual_pivot.find_children("*", "MeshInstance3D", true, false):
-		var at: Transform3D = part.transform
-		var parent: Node3D = part.get_parent() as Node3D
-		while parent != visual_pivot:
-			at = parent.transform * at
-			parent = parent.get_parent() as Node3D
-		meshes.append({"mesh": part.mesh, "transform": visual_pivot.transform * at})
+		meshes.append({"mesh": part.mesh, "transform": visual_pivot.transform * _in_pivot(part)})
 	return {"shapes": shapes, "meshes": meshes}
+
+
+# Where `node` of its picture stands in what turns.
+func _in_pivot(node: Node3D) -> Transform3D:
+	var at: Transform3D = node.transform
+	var parent: Node3D = node.get_parent() as Node3D
+	while parent != visual_pivot:
+		at = parent.transform * at
+		parent = parent.get_parent() as Node3D
+	return at
 
 
 static func _join(ship: CapitalShip, body: CapitalGunPair) -> void:
@@ -157,6 +190,10 @@ static func _of(ship: CapitalShip, entry: Dictionary, rig: Dictionary, solid: Di
 	pair.aimed = Vector2(pair.rest, deg_to_rad((turning["arc"] as Dictionary)["rest_tilt_deg"]))
 	pair._now = pair.aimed
 	pair._was = pair.aimed
+	if bool(entry.get("folds", false)):
+		pair.raised = 0.0
+		pair._was_raised = 0.0
+		pair._now_raised = 0.0
 	var place: Vector3 = pair._at + (Vector3.ZERO if p_turns_only else rest_yaw * pair._trunnion)
 	var turned := Transform3D(rest_yaw, Vector3.ZERO)
 	var shapes: Array[Dictionary] = []
@@ -185,7 +222,8 @@ static func _turned_shape(shape: Dictionary, turned: Transform3D) -> Dictionary:
 	return out
 
 
-# The model's cuts: what turns only on the pivot, what tilts too on the pin. A housing's body shows none: its pair's picture has it.
+# The model's cuts: what turns only on the pivot, what tilts too on the pin, an arm's links between them on nodes of their own. A
+# housing's body shows none: its pair's picture has it.
 func _build_picture(rig: Dictionary, rig_id: String) -> void:
 	visual_pivot = Node3D.new()
 	visual_pivot.name = "%sPivot" % piece_name.to_pascal_case()
@@ -193,9 +231,22 @@ func _build_picture(rig: Dictionary, rig_id: String) -> void:
 	_pitch = Node3D.new()
 	_pitch.name = "Pitch"
 	_pitch.position = _trunnion
-	visual_pivot.add_child(_pitch)
+	var holders: Dictionary[String, Node3D] = {}
 	var seen_m: float = float(rig.get("barrel_m", 0.0)) / SEEN_RAD
 	for node: Dictionary in rig.get("rig", []):
+		var parent: Node3D = holders.get(str(node.get("parent", "")), visual_pivot)
+		var holder: Node3D = parent
+		if str(node["name"]) == TurretRig.PITCH:
+			holder = _pitch
+			if parent != visual_pivot:
+				_pitch.position = CapitalGunArcs.vec3(node.get("origin"), Vector3.ZERO)
+				parent.add_child(_pitch)
+		elif node.get("motion") is Dictionary:
+			holder = Node3D.new()
+			holder.position = CapitalGunArcs.vec3(node.get("origin"), Vector3.ZERO)
+			parent.add_child(holder)
+			holders[str(node["name"])] = holder
+			_moving.append({"node": holder, "at": holder.position, "motion": node["motion"]})
 		var mesh: Mesh = MeshAssets.section_mesh(ShipSpec.ASSET_ROOT.path_join(rig_id), rig.get("mesh", {}), str(node.get("file", "")))
 		if mesh == null:
 			continue
@@ -203,7 +254,9 @@ func _build_picture(rig: Dictionary, rig_id: String) -> void:
 		part.name = str(node["name"]).to_pascal_case()
 		part.mesh = mesh
 		part.visibility_range_end = seen_m
-		(_pitch if str(node["name"]) == TurretRig.PITCH else visual_pivot).add_child(part)
+		holder.add_child(part)
+	if _pitch.get_parent() == null:
+		visual_pivot.add_child(_pitch)
 	draw_turn(1.0)
 
 

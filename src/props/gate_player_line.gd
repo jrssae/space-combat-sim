@@ -6,6 +6,7 @@ extends RefCounted
 const NEXT_TEXT: String = "GATE: HOLD, YOU ARE NEXT"
 const AHEAD_TEXT: String = "GATE: HOLD, %d AHEAD"
 const CLEARED_TEXT: String = "GATE: CLEARED TO JUMP"
+const OUT_TEXT: String = "GATE: OUT OF ACTION, %d S"
 ## The gate gives nobody the way until the player's jump is over, this long at most past its hold for the wing, s.
 const RETURN_S: float = 15.0
 
@@ -25,10 +26,28 @@ static func holds(gate: Jumpgate, body: Node) -> bool:
 static func text(gate: Jumpgate, body: Node) -> String:
 	if not is_instance_valid(gate) or gate.traffic.ticket_of(body) == null:
 		return ""
+	if gate.out_left_s() > 0.0:
+		return out_text(gate)
 	if not holds(gate, body):
 		return CLEARED_TEXT
 	var ahead: int = (gate.traffic.rules as GateTraffic).line.ahead_of(gate.traffic, gate.traffic.ticket_of(body))
 	return AHEAD_TEXT % ahead if ahead > 0 else NEXT_TEXT
+
+
+## That `gate` is out of action and for how long, "" when it works or there is none.
+static func out_text(gate: Jumpgate) -> String:
+	return OUT_TEXT % ceili(gate.out_left_s()) if is_instance_valid(gate) and gate.out_left_s() > 0.0 else ""
+
+
+## Why the player's jump ends now, "" while it goes on: the gate is gone, or its vortex was hit during the run-in and `body` can still stop
+## short of it.
+static func why_off(gate: Jumpgate, body: Node3D, state: GateJump.State) -> String:
+	if not is_instance_valid(gate):
+		return "the gate is gone"
+	if state != GateJump.State.RUN_IN or not gate.is_shut() or gate.to_local(body.global_position).z >= 0.0:
+		return ""
+	var entry: Dictionary = gate.traffic.entry_of(body)
+	return "" if entry.is_empty() or (gate.traffic.rules as GateTraffic).goes_on(entry) else "the jump point is collapsing"
 
 
 ## The run-in starts: the gate opens for it from now on.

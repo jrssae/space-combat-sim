@@ -12,17 +12,23 @@ const EXPECTED: Dictionary = {
 	&"ea_nova": [&"attack", &"launch", &"recall", &"escort", &"hold", &"sitrep"],
 	&"ea_hyperion": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"ea_asimov": [&"hold", &"sitrep"],
+	&"ea_explorer": [&"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"ea_mining_transport": [&"hold", &"sitrep"],
 	&"centauri_vorchan": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"centauri_vorchan_ii": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"centauri_primus": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"minbari_sharlin": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"isa_victory": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"isa_whitestar": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"narn_gquan": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"drazi_stormfalcon": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"drakh_raider": [&"attack", &"escort", &"hold", &"sitrep"],
+	&"drazi_warbird": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"brakiri_avioki": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_battlecrab": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_battlecrab_1500": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_battlecrab_2000": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"drakh_carrier": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],  # its raiders hang on cradles, no hangar
 }
 ## The ring's labels by order.
 const LABELS: Dictionary = {&"attack": "ATTACK", &"launch": "LAUNCH WING", &"recall": "RECALL", &"escort": "ESCORT",

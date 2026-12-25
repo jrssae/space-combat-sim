@@ -28,4 +28,6 @@ lands; the design (D12.4 to D12.11) is on its own page, D12.1 and D12.2 in [the 
 - [Retreat and the jump run](capital-ships/retreat.md): §22.29.
 - [Where capitals aim](capital-ships/aim-points.md): §22.30.
 - [Parts with two poses, emitters whose beams meet](capital-ships/posed-parts.md): §22.31.
+- [A fighter's missiles](capital-ships/fighter-missiles.md): §22.32.
+- [The big gun, beams in turn and turrets that fold](capital-ships/big-gun-and-folding-turrets.md): §22.33.
 - [Design](capital-ships/design.md): D12.4 to D12.11, the plan the sections above build.

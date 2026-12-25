@@ -1,12 +1,12 @@
 extends GutTest
-## Docking at a ship (M10-T53, Q84) in the real main scene, on the generated liner and shuttles: the `liner_dock` scene puts
-## the player in a crew shuttle off an Asimov that holds station; an AI crew shuttle flies to a collar, backs onto it, rides
+## Docking at a ship (M10-T53, Q84) in the real main scene, on the generated liner and shuttles: the player in a crew
+## shuttle off an Asimov that holds station, its own shuttles away (the `liner_empty_bay` fixture); an AI crew shuttle flies to a collar, backs onto it, rides
 ## mated and leaves again; the player docks with the hold of X on the collars and leaves with the same hold; a docking under
 ## way can be called off. Stage 2's shuttle bay (Q96): a crew shuttle and a Kestrel, which has no lock, fly through the mouth
 ## to their berths and out again; the player picks the bay or a collar; the liner's own shuttles launch from the bay and
-## come home to it (`CapitalHangar`), and leave visitors no room while they are aboard.
+## come home to it (`CapitalHangar`), and keep their two berths while they are aboard. The visitors' own berth: `test_ship_dock_visitors`.
 
-const SCENARIO: String = "res://data/scenarios/liner_dock.json"
+const SCENARIO: String = "res://tests/fixtures/docking/liner_empty_bay.json"
 const SPEED_UP: float = 4.0
 
 var main: Main
@@ -59,7 +59,6 @@ func test_the_scene_puts_the_player_in_a_crew_shuttle_off_a_liner_with_four_coll
 	var liner: CapitalShip = _liner()
 	if liner == null:
 		return
-	assert_true(Main.SCENARIO_CHOICES.has(&"liner_dock"), "the scene is in the scenario list")
 	assert_eq(main.ship.spec.asset_id, "ea_shuttle", "the player flies a crew shuttle (Q84)")
 	assert_false(ShipDock.lock_of(main.ship).is_empty(), "with its stern hatch")
 	var dock: ShipDock = liner.dock
@@ -67,8 +66,8 @@ func test_the_scene_puts_the_player_in_a_crew_shuttle_off_a_liner_with_four_coll
 	assert_eq(ShipDock.of(liner), dock)
 	assert_eq(dock.ports.collar_count(), 4, "four docking collars (Q84)")
 	assert_eq(dock.free_count(), 4)
-	assert_eq(dock.ports.bay_count(), 2, "and two berths in its shuttle bay")
-	assert_eq(dock.free_berths(), 2, "free: its own shuttles are away in this scene")
+	assert_eq(dock.ports.bay_count(), 3, "and three berths in its shuttle bay")
+	assert_eq(dock.free_berths(), 3, "free: its own shuttles are away in this scene")
 	assert_not_null(liner.hangar, "the bay is its hangar's")
 	assert_true(liner.hangar.stock.is_empty())
 	assert_true(dock.bay_nav.is_in_group(NavPoint.DOCKS_GROUP), "the bay is a dock the player can target too")
@@ -77,7 +76,7 @@ func test_the_scene_puts_the_player_in_a_crew_shuttle_off_a_liner_with_four_coll
 	assert_true(dock.nav.is_in_group(NavPoint.DOCKS_GROUP), "its collars are a dock the player can target")
 	var bow: Vector3 = -liner.global_basis.z
 	for i: int in dock.ports.count():
-		assert_gt((liner.global_basis * dock.ports.outs[i]).dot(bow), 0.99 if not dock.ports.is_berth(i) else 0.9,
+		assert_gt((liner.global_basis * dock.ports.outs[i]).dot(bow), 0.99 if not dock.ports.is_berth(i) else 0.88,
 				"%s faces forward" % dock.ports.names[i])
 	assert_eq(main.ship_docks.docks().size(), 1)
 	assert_eq(main.ship_docks.dock_named("ea_asimov"), dock)
@@ -180,7 +179,7 @@ func test_a_docking_on_its_way_in_is_aborted_with_the_hold() -> void:
 	assert_eq(main.autopilot_abort.offered(), &"")
 
 
-func test_a_kestrel_is_sent_to_the_bay_and_a_second_waits_for_its_berth() -> void:
+func test_a_kestrel_is_sent_to_the_bay_a_second_to_the_visitors_berth_and_a_third_waits() -> void:
 	var liner: CapitalShip = _liner()
 	if liner == null:
 		return
@@ -192,19 +191,26 @@ func test_a_kestrel_is_sent_to_the_bay_and_a_second_waits_for_its_berth() -> voi
 	if kestrel == null:
 		return
 	assert_eq(dock.ports.names[dock.port_of(kestrel.ship)], "bay_shuttle_1", "in the Kestrel's berth")
-	assert_eq([dock.free_count(), dock.free_berths()], [4, 1], "and it kept no collar")
+	assert_eq([dock.free_count(), dock.free_berths()], [4, 2], "and it kept no collar")
 	assert_string_contains(dock.refusal_for("ea_shuttle", true, dock.port_of(kestrel.ship)), "takes ea_atmo_shuttle", "a berth is for its own craft")
 	var second: Combatant = main.ship_docks.send_craft(dock, &"ea_atmo_shuttle", -1, why)
 	assert_not_null(second, "a second Kestrel is sent too: %s" % [why])
 	if second == null:
 		return
-	assert_true(dock.is_waiting(second.ship), "and waits for the berth (Q142)")
-	assert_eq(dock.port_of(second.ship), dock.port_of(kestrel.ship), "the same one")
-	assert_eq(main.ship_docks.cancel_ship(kestrel.display_name), "")
-	await wait_physics_frames(2)
-	assert_false(dock.is_waiting(second.ship), "the berth is free: the waiting Kestrel has it")
+	assert_eq(dock.ports.names[dock.port_of(second.ship)], "bay_shuttle_2", "to the visitors' berth")
+	assert_false(dock.is_waiting(second.ship))
+	var third: Combatant = main.ship_docks.send_craft(dock, &"ea_atmo_shuttle", -1, why)
+	assert_not_null(third, "and a third: %s" % [why])
+	if third == null:
+		return
+	assert_true(dock.is_waiting(third.ship), "which waits for a berth (Q142)")
+	assert_eq(dock.port_of(third.ship), dock.port_of(second.ship), "the visitors' own")
 	assert_eq(main.ship_docks.cancel_ship(second.display_name), "")
-	assert_eq(dock.free_berths(), 2)
+	await wait_physics_frames(2)
+	assert_false(dock.is_waiting(third.ship), "the berth is free: the waiting Kestrel has it")
+	assert_eq(main.ship_docks.cancel_ship(third.display_name), "")
+	assert_eq(main.ship_docks.cancel_ship(kestrel.display_name), "")
+	assert_eq(dock.free_berths(), 3)
 	var first: Combatant = main.ship_docks.send_craft(dock, &"ea_shuttle", 0)
 	assert_not_null(first)
 	if first == null:
@@ -216,7 +222,7 @@ func test_a_kestrel_is_sent_to_the_bay_and_a_second_waits_for_its_berth() -> voi
 	assert_string_contains(main.ship_docks.dock_ship("NOBODY"), "no craft")
 	assert_eq(main.ship_docks.cancel_ship(first.display_name), "", "a craft on its way in can be called off")
 	assert_eq(gave_up, ["cancelled"])
-	assert_eq(dock.given_up, 3, "the Kestrels' and this one")
+	assert_eq(dock.given_up, 4, "the Kestrels' and this one")
 	assert_false(first.driver.in_passage, "its pilot has it again")
 	assert_eq(dock.free_count(), 4)
 	assert_eq(main.ship_docks.dock_ship(first.display_name, "ea_asimov", "collar_lower_l"), "", "and sent again by name, as a mission does")
@@ -323,7 +329,7 @@ func test_a_crew_shuttle_and_a_kestrel_berth_in_the_bay_and_leave_again() -> voi
 	if kestrel == null or crew == null:
 		return
 	assert_eq([dock.ports.names[dock.port_of(crew.ship)], dock.ports.names[dock.port_of(kestrel.ship)]], ["bay_shuttle_0", "bay_shuttle_1"])
-	assert_eq(dock.free_berths(), 0)
+	assert_eq(dock.free_berths(), 1)
 	assert_eq(liner.hangar.cradles.count_in(CarrierCradles.State.BUSY), 2, "the hangar keeps both berths for them")
 	var door_opened: Array[bool] = [false]
 	await _fly(400.0, func() -> bool:
@@ -340,7 +346,7 @@ func test_a_crew_shuttle_and_a_kestrel_berth_in_the_bay_and_leave_again() -> voi
 		var craft: Ship = visitor.ship
 		var port: int = dock.port_of(craft)
 		assert_true(_in_hall(liner, craft), "%s is inside the hall" % visitor.display_name)
-		var rest: Vector3 = ShipDock.points_of(craft)["rest"]
+		var rest: Vector3 = ShipDockPorts.points_of(craft)["rest"]
 		assert_almost_eq(liner.global_transform.affine_inverse() * (craft.global_transform * rest), dock.ports.positions[port],
 				Vector3.ONE * 0.05, "%s stands on its berth's point of the deck" % visitor.display_name)
 		assert_gt((-craft.global_basis.z).dot(liner.global_basis * dock.ports.outs[port]), 0.999, "nose out along its lane")
@@ -354,8 +360,8 @@ func test_a_crew_shuttle_and_a_kestrel_berth_in_the_bay_and_leave_again() -> voi
 	assert_eq(main.ship_docks.undock_ship(kestrel.display_name), "")
 	await _fly(240.0, func() -> bool: return dock.undockings == 2)
 	assert_eq(dock.undockings, 2, "both left through the mouth, one after the other: %s" % [dock.describe_visits()])
-	assert_eq(dock.free_berths(), 2)
-	assert_eq(liner.hangar.cradles.count_in(CarrierCradles.State.FREE), 2, "the hangar has its berths back")
+	assert_eq(dock.free_berths(), 3)
+	assert_eq(liner.hangar.cradles.count_in(CarrierCradles.State.FREE), 3, "the hangar has its berths back")
 	for visitor: Combatant in [crew, kestrel]:
 		assert_false(_in_hall(liner, visitor.ship))
 		assert_false(visitor.driver.in_passage, "its pilot has it again")
@@ -418,13 +424,13 @@ func test_the_liners_own_shuttles_launch_from_the_bay_and_come_home() -> void:
 	assert_eq(hangar.stock_from_loadout(), 2, "a crew shuttle and a Kestrel (Q84)")
 	assert_eq([int(hangar.stock[&"ea_shuttle"]), int(hangar.stock[&"ea_atmo_shuttle"])], [1, 1])
 	hangar.prepare_pool()
-	assert_eq(dock.free_berths(), 0, "with its own shuttles aboard the bay has no room")
+	assert_eq(dock.free_berths(), 1, "with its own shuttles aboard only the visitors' berth is free")
 	assert_eq(dock.refusal_for("ea_atmo_shuttle", false), "", "a visitor would wait for its berth (Q142)")
 	assert_eq(dock.refusal(main.ship), "", "the collars are still free")
 	assert_eq(hangar.launch(&"ea_shuttle", 1) + hangar.launch(&"ea_atmo_shuttle", 1), 2)
 	await _fly(60.0, func() -> bool: return hangar.out_count() == 2 and not hangar.is_launching())
 	assert_eq([hangar.sent, hangar.out_count(), hangar.refused], [2, 2, 0], "both flew out through the mouth")
-	assert_eq(dock.free_berths(), 0, "their berths wait for them")
+	assert_eq(dock.free_berths(), 1, "their berths wait for them")
 	var types: Array[String] = []
 	for entry: Dictionary in hangar.craft_out():
 		types.append(String(entry["type"]))
@@ -435,7 +441,7 @@ func test_the_liners_own_shuttles_launch_from_the_bay_and_come_home() -> void:
 	assert_eq(hangar.recoveries, 2, "both came home (out %d)" % hangar.out_count())
 	assert_eq([int(hangar.stock[&"ea_shuttle"]), int(hangar.stock[&"ea_atmo_shuttle"])], [1, 1])
 	hangar.empty()
-	assert_eq(dock.free_berths(), 2, "emptied, it takes visitors again")
+	assert_eq(dock.free_berths(), 3, "emptied, it takes visitors in every berth")
 
 
 func test_the_console_lists_the_docks_and_sends_a_shuttle() -> void:
@@ -444,7 +450,7 @@ func test_the_console_lists_the_docks_and_sends_a_shuttle() -> void:
 		return
 	var listed: ConsoleResult = _run("shipdock list")
 	assert_true(listed.ok, "shipdock list")
-	assert_string_contains(listed.lines[0], "4 collars, 4 free, 2 berths, 2 free")
+	assert_string_contains(listed.lines[0], "4 collars, 4 free, 3 berths, 3 free")
 	assert_true(_run("shipdock hold").ok)
 	var sent: ConsoleResult = _run("shipdock send ea_shuttle collar_upper_r")
 	assert_true(sent.ok, "shipdock send: %s" % sent.error)
@@ -453,8 +459,8 @@ func test_the_console_lists_the_docks_and_sends_a_shuttle() -> void:
 	var to_bay: ConsoleResult = _run("shipdock send ea_atmo_shuttle bay")
 	assert_true(to_bay.ok, "shipdock send to the bay: %s" % to_bay.error)
 	assert_string_contains(to_bay.lines[0] if to_bay.ok else "", "bay_shuttle_1")
-	assert_eq(int(DebugConsole.registry.read("ship_docks.berths")["value"]), 2)
-	assert_eq(liner.dock.free_berths(), 1)
+	assert_eq(int(DebugConsole.registry.read("ship_docks.berths")["value"]), 3)
+	assert_eq(liner.dock.free_berths(), 2)
 	assert_eq(int(DebugConsole.registry.read("ship_docks.visiting")["value"]), 2)
 	assert_eq(main.ship_docks.cancel_ship(liner.dock.visits()[1].ship_name), "")
 	assert_false(_run("shipdock undock NOBODY").ok)

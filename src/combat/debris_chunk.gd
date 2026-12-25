@@ -54,6 +54,7 @@ static func create(entry: Dictionary, asset_dir: String) -> DebrisChunk:
 		chunk.mesh_instance.mesh = _obj_mesh(asset_dir.path_join(String(entry.get("obj", ""))))
 	else:
 		chunk.mesh_instance.mesh = chunk.textured_mesh
+	HullSheenMaterial.set_piece(chunk.mesh_instance, chunk.offset)
 	chunk.add_child(chunk.mesh_instance)
 	chunk._park_state()
 	return chunk
@@ -116,6 +117,12 @@ func set_livery(livery: Livery) -> void:
 	if mesh_instance == null or textured_mesh == null or not (textured_mesh.surface_get_material(0) is ShaderMaterial):
 		return  # a hull without a livery table (a raider's) takes no livery values
 	(livery if livery != null else Livery.new()).apply(mesh_instance)
+
+
+## Wears the coloring of its ship's own (`HullSheenMaterial.variant_of_asset`; 0: the asset's first).
+func set_variant(variant: float) -> void:
+	if textured_mesh != null:
+		HullSheenMaterial.set_variant(mesh_instance, variant)
 
 
 ## True from `launch` until the chunk parks.

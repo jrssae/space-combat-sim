@@ -95,6 +95,8 @@ var missed: int = 0
 ## ticks so no single tick pays for all of it.
 var arrivals_per_tick: int = 0
 
+## Out of action until then, s of the sim's time: its vortex was made to collapse (`JumpCollapser`).
+var out_until_s: float = -INF
 ## Who goes through next: the gate's traffic control, its rules `GateTraffic`.
 var traffic: TrafficControl = null
 # Per activation glow: the lamp's station rank (0 the front), or -1 for a back end.
@@ -160,17 +162,20 @@ func _mark_hull(mesh_instance: MeshInstance3D) -> void:
 	if mesh_instance.mesh == null:
 		return
 	for i: int in mesh_instance.mesh.get_surface_count():
-		var source := mesh_instance.mesh.surface_get_material(i) as BaseMaterial3D
-		if source == null:
-			continue
-		if not _marked.has(source):
+		var source: Material = mesh_instance.mesh.surface_get_material(i)
+		if HullPaintMaterial.is_paint(source) and not _marked.has(source):
+			var paint := source.duplicate() as ShaderMaterial
+			paint.shader = HullPaintMaterial.OVER_VORTEX
+			_marked[source] = paint
+		elif source is BaseMaterial3D and not _marked.has(source):
 			var marked := source.duplicate() as BaseMaterial3D
 			marked.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
 			marked.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
 			marked.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
 			marked.stencil_reference = HULL_STENCIL
 			_marked[source] = marked
-		mesh_instance.set_surface_override_material(i, _marked[source])
+		if _marked.has(source):
+			mesh_instance.set_surface_override_material(i, _marked[source])
 
 
 func _process(_delta: float) -> void:
@@ -178,9 +183,21 @@ func _process(_delta: float) -> void:
 
 
 ## Opens the vortex `direction` after the gate's activation (or keeps the one opening that way open); false while it runs the
-## other way.
-func open_vortex(direction: JumpVortex.Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S) -> bool:
+## other way, or while the gate is shut, but for the player on the way back (`returning`).
+func open_vortex(direction: JumpVortex.Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, returning: bool = false) -> bool:
+	if is_shut() and not returning:
+		return false
 	return vortex.open(direction, hold_s, GateActivation.DURATION_S)
+
+
+## How much longer it is out of action, s (0: it works).
+func out_left_s() -> float:
+	return maxf(out_until_s - SimClock.now(), 0.0)
+
+
+## Whether it takes nobody now: out of action, or its vortex about to collapse.
+func is_shut() -> bool:
+	return out_left_s() > 0.0 or vortex != null and vortex.is_active() and vortex.timing.is_doomed()
 
 
 ## Puts the activation's lamps and tips on the vortex's age. Public for tests and captures.

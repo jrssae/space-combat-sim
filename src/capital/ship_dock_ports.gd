@@ -7,7 +7,9 @@ extends RefCounted
 ## Stage 2's bay: the berths of a bay that takes visitors (`visitors` in its `bays` entry: the Asimov's shuttle bay) are
 ## places too, listed after the collars. A berth's `position` is its point on the deck, its `out` its lane out of the mouth;
 ## a craft rests on it nose out, on its own rest point, and needs no lock, only to be a craft the berth takes. Where a bay's
-## berths give the place of a craft's middle (`BayBerths.are_middles`), its middle comes to rest there.
+## berths give the place of a craft's middle (`BayBerths.are_middles`), its middle comes to rest there. A berth for visitors alone
+## (`BayBerths.is_visitors`) takes any craft that fits the bay's mouth (`BayMouthFit`): it hangs there at the height it flew in at,
+## its stern over the place.
 
 ## The name that asks for a ship's bay rather than one berth of it.
 const BAY: String = "bay"
@@ -21,6 +23,8 @@ var cradles: PackedInt32Array = PackedInt32Array()
 var crafts: Array[PackedStringArray] = []
 var bays: PackedStringArray = PackedStringArray()
 var middles: Array[bool] = []
+## The mouth a visitors' berth lies behind, null for every other place.
+var mouths: Array[BayMouthFit] = []
 ## The middle of the visitors' bay's mouth and the way out of it, the hull's frame (where the player targets it).
 var bay_mouth: Vector3 = Vector3.ZERO
 var bay_out: Vector3 = Vector3.FORWARD
@@ -42,6 +46,7 @@ static func of(hardpoints: Dictionary) -> ShipDockPorts:
 		found.crafts.append(PackedStringArray())
 		found.bays.append("")
 		found.middles.append(false)
+		found.mouths.append(null)
 	return found
 
 
@@ -66,6 +71,7 @@ func add_berths(hardpoints: Dictionary, berths: CarrierCradles) -> void:
 		crafts.append(berths.crafts[i])
 		bays.append(berths.bays[i])
 		middles.append(BayBerths.are_middles(open[berths.bays[i]]))
+		mouths.append(BayMouthFit.of_bay(open[berths.bays[i]]) if BayBerths.is_visitors(open[berths.bays[i]], berths.lanes[i]) else null)
 
 
 ## One port as `{position, out, up}` (unit directions, `up` square to `out`), empty when the entry is not one.
@@ -111,17 +117,52 @@ func bay_count() -> int:
 	return count() - collar_count()
 
 
-## Whether place `index` takes a craft of `type`: a collar any craft with a lock of its own, a berth the craft it is for.
+## Whether place `index` is a berth for visitors alone.
+func is_visitors(index: int) -> bool:
+	return mouths[index] != null
+
+
+## Whether place `index` takes a craft of `type`: a collar any craft with a lock of its own, a berth the craft it is for, a
+## visitors' berth any that fits the mouth.
 func takes(index: int, type: String, has_lock: bool) -> bool:
+	if is_visitors(index):
+		return mouths[index].fits(type)
 	return crafts[index].has(type) if is_berth(index) else has_lock
 
 
-## The berth for a craft of `type` (the first), -1 when no bay here takes it.
-func berth_for(type: String) -> int:
+## The berth for a craft of `type`: the first of its own that is not `taken`, else the visitors', else its own. -1 when no bay here
+## takes it.
+func berth_for(type: String, taken: Array[bool] = []) -> int:
+	var own: int = -1
+	var visitors: int = -1
 	for i: int in count():
-		if is_berth(i) and crafts[i].has(type):
+		if not is_berth(i) or not takes(i, type, false):
+			continue
+		if is_visitors(i):
+			visitors = i if visitors < 0 else visitors
+		elif i >= taken.size() or not taken[i]:
 			return i
+		elif own < 0:
+			own = i
+	return visitors if visitors >= 0 else own
+
+
+## The place that is not `taken` for a craft of `type`, the nearest to `local`: a collar when it has a lock, else a berth, the
+## visitors' last. -1 when there is none.
+func place_for(type: String, has_lock: bool, local: Vector3, taken: Array[bool]) -> int:
+	for visitors: bool in [false, true]:
+		var shut: Array[bool] = []
+		for i: int in count():
+			shut.append(taken[i] or is_visitors(i) != visitors or is_berth(i) == has_lock or not takes(i, type, has_lock))
+		var place: int = nearest_free(local, shut)
+		if place >= 0:
+			return place
 	return -1
+
+
+## Whether a bay here has a berth for visitors.
+func has_visitors_berth() -> bool:
+	return mouths.any(func(mouth: BayMouthFit) -> bool: return mouth != null)
 
 
 ## The collar called `port_name`, -1 when there is none.
@@ -131,10 +172,13 @@ func index_of(port_name: String) -> int:
 
 ## The craft's pose in the hull's frame when its lock `craft` faces collar `index` with `gap_m` between them: the two `out`s
 ## opposed, the craft's up along the collar's. On a berth it rests nose out with its `rest` point on the deck, or its `middle` on
-## the place.
+## the place; a visitor (`type`) hangs over it at its own height, its stern ahead of it.
 func mate(index: int, craft: Dictionary, gap_m: float = 0.0) -> Transform3D:
 	if is_berth(index):
 		var nose_out: Basis = Hardpoints.look_basis(outs[index], ups[index])
+		if is_visitors(index):
+			var fit: Dictionary = mouths[index].of_craft(str(craft.get("type", "")))
+			return Transform3D(nose_out, positions[index] + ups[index] * float(fit["height_m"]) + outs[index] * float(fit["aft_m"]))
 		return Transform3D(nose_out, positions[index] - nose_out * (craft.get("middle" if middles[index] else "rest", Vector3.ZERO) as Vector3))
 	var hull_frame: Basis = _frame(-outs[index], ups[index])
 	var craft_frame: Basis = _frame(craft["out"], craft["up"])
@@ -159,6 +203,17 @@ func nearest_free(local: Vector3, taken: Array[bool]) -> int:
 			best_d = d
 			best = i
 	return best
+
+
+## What of `craft` meets a place: its lock's keys (none without one), `rest`, the point that stands on a berth's deck, `middle`,
+## the middle of its box, and `type`, its hull.
+static func points_of(craft: Ship) -> Dictionary:
+	var points: Dictionary = ShipDock.lock_of(craft).duplicate()
+	var mesh: Mesh = craft.hull_mesh() if craft != null else null
+	points["type"] = craft.spec.asset_id if craft != null and craft.spec != null else ""
+	points["middle"] = mesh.get_aabb().get_center() if mesh != null else Vector3.ZERO
+	points["rest"] = CarrierCradles.rest_point(mesh.get_aabb(), CarrierDock.DOCK_GAP_M) if mesh != null else Vector3.ZERO
+	return points
 
 
 # A right-handed frame whose z is `along` and whose y is `up` (already square to it).

@@ -84,7 +84,8 @@ class LoadoutTests(unittest.TestCase):
 
     def test_the_hulls_that_ask_to_fight_bow_on(self) -> None:
         asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
-        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "narn_gquan": True, "drakh_raider": True})
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "isa_victory": True, "narn_gquan": True, "drakh_raider": True, "drazi_sunhawk": True,
+                                 "drazi_stormfalcon": True, "drazi_warbird": True})
 
     def test_the_white_star_alone_holds_its_beam(self) -> None:
         held = {hid: hull["held_beams"] for hid, hull in self.hulls.items() if "held_beams" in hull}
@@ -107,6 +108,10 @@ class LoadoutTests(unittest.TestCase):
         self.assertNotIn("minbari_em_pulse", self.weapons)
         self.assertEqual((sharlin["interceptors"], sharlin["launches"], sharlin["jump"]), ({}, {"minbari_nial": 15}, "own"))
 
+    def test_the_explorer_is_unarmed_and_has_two_dozen_starfuries(self) -> None:
+        ship = self.hulls["ea_explorer"]
+        self.assertEqual((ship["weapons"], ship["interceptors"], ship["launches"]), ({}, {}, {"starfury_ally": 24}))
+
     def test_the_gquan_has_its_ahead_weapons_and_racks_and_a_dozen_or_two_frazi(self) -> None:
         gquan = self.hulls["narn_gquan"]
         self.assertEqual(gquan["weapons"], {"narn_heavy_laser": 2, "narn_twin_particle": 2, "narn_energy_mine": 2}, "no turret of its own")
@@ -114,6 +119,56 @@ class LoadoutTests(unittest.TestCase):
         for hid, hull in self.hulls.items():
             for count in hull.get("chance_fighters", []):
                 self.assertLessEqual(count, sum(hull["launches"].values()), hid)
+
+    def test_the_stormfalcon_has_its_models_guns_at_its_planned_strength(self) -> None:
+        falcon = self.hulls["drazi_stormfalcon"]
+        self.assertEqual(falcon["weapons"], {"drazi_solar_cannon": 1, "drazi_heavy_particle": 4, "drazi_plasma_medium": 4}, "the model's own guns")
+        self.assertEqual((falcon["interceptors"], falcon["launches"], falcon["jump"]), ({"drazi_interceptor": 1}, {"drazi_sky_serpent": 13}, "own"))
+        self.assertEqual((falcon["damage_scale"], falcon["weapon_damage"]), (2.0, {"drazi_heavy_particle": 26.25}))
+
+    def test_the_warbird_has_the_sunhawks_guns_at_four_fifths_of_their_damage(self) -> None:
+        hawk, bird = self.hulls["drazi_sunhawk"], self.hulls["drazi_warbird"]
+        self.assertEqual((bird["weapons"], bird["class"], bird["jump"], bird["launches"]), (hawk["weapons"], hawk["class"], hawk["jump"], {}))
+        for weapon in bird["weapons"]:
+            hers = hawk.get("weapon_damage", {}).get(weapon, self.data["weapons"][weapon]["damage"])
+            self.assertAlmostEqual(bird["weapon_damage"][weapon] / hers, 0.8, places=6, msg=weapon)
+        self.assertEqual(bird["hull"], 4500)
+
+    def _of_one_beam(self, hid: str, wid: str) -> tuple[float, float]:
+        """What one of a hull's beams does to a capital: hull points a shot, and a second with its recharge counted."""
+        hull, weapon = self.hulls[hid], self.weapons[wid]
+        own = hull.get("weapon_damage", {}).get(wid, weapon["damage"]) * weapon.get("barrels", 1)
+        shot = hull["damage_scale"] * (own + weapon.get("beam_dps", 0.0) * weapon.get("beam_on_s", 0.0))
+        return shot, shot / weapon["cycle_s"]
+
+    def test_a_shot_of_each_victory_beam_is_stronger_than_a_white_stars_or_a_sharlins(self) -> None:
+        self.assertEqual(self.hulls["isa_victory"]["weapons"]["isa_fusion_beam"], 8, "four ahead and four astern")
+        shot, a_second = self._of_one_beam("isa_victory", "isa_fusion_beam")
+        for hid, wid in (("isa_whitestar", "isa_neutron_laser"), ("minbari_sharlin", "minbari_neutron_cannon")):
+            other = self._of_one_beam(hid, wid)
+            self.assertGreater(shot, other[0], f"{hid}: a shot")
+        # The White Star's one beam is its two joined, and recharges four times as fast: by the second it does more.
+        self.assertGreater(a_second, self._of_one_beam("minbari_sharlin", "minbari_neutron_cannon")[1], "a second")
+
+    def test_the_victorys_big_gun_destroys_every_hull_but_the_two_mightiest(self) -> None:
+        gun = self.weapons["isa_main_gun"]
+        self.assertEqual((self.hulls["isa_victory"]["weapons"]["isa_main_gun"], gun["blackout_s"], gun["range_m"]), (1, 60.0, 12000))
+        self.assertEqual({hid for hid, hull in self.hulls.items() if hull["hull"] > gun["damage"]}, {"shadow_battlecrab_2000", "vorlon_heavy_cruiser"})
+        self.assertEqual([wid for wid, weapon in self.weapons.items() if "blackout_s" in weapon], ["isa_main_gun"])
+
+    def test_a_victory_turret_has_a_beam_and_two_interceptor_barrels(self) -> None:
+        victory, beam = self.hulls["isa_victory"], self.weapons["isa_turret_beam"]
+        self.assertEqual((victory["weapons"]["isa_turret_beam"], victory["interceptors"]), (15, {"isa_interceptor": 15}))
+        self.assertEqual((beam["kind"], beam["role"], beam["range_m"]), ("beam_pulsed", "af", 3000))
+        self.assertEqual(self.weapons["isa_interceptor"]["barrels"], 2)
+
+    def test_the_warlock_carries_its_gun_plan_on_the_models_turrets(self) -> None:
+        warlock = self.hulls["ea_warlock"]
+        self.assertEqual(warlock["weapons"], {"ea_particle_cannon_heavy": 2, "ea_torpedo": 2, "ea_railgun": 6, "ea_plasma_medium": 6, "ea_particle_cannon_light": 12},
+                         "two bow cannons, a torpedo pod a side, twelve big turrets and twelve small cannons")
+        self.assertEqual((warlock["interceptors"], warlock["launches"], warlock["jump"], warlock["hull"]), ({"ea_interceptor": 12}, {"starfury_ally": 12}, "own", 45000))
+        light = self.weapons["ea_particle_cannon_light"]
+        self.assertEqual((light["kind"], light["role"]), ("bolt_light", "af"), "the small cannons take fighters first")
 
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]
@@ -186,6 +241,11 @@ class ManifestCheckTests(unittest.TestCase):
         """The Sharlin's bays: they launch the ship's own fighters, and a shuttle berths there too."""
         shared = {"name": "bay", "craft": "starfury_ally", "capacity": 4, "berths": 1, "berth_craft": ["shuttle"], "visitors": True}
         self.assertEqual(loadout.problems(self.built(bays=[shared]), self.LOADOUTS, "ship"), [])
+
+    def test_a_berth_that_names_no_craft_holds_none_of_the_hulls_own(self) -> None:
+        """The Asimov's third berth: any visitor's."""
+        bay = {"name": "bay", "craft": "starfury_ally", "capacity": 2, "berths": 3, "berth_craft": ["starfury_ally", "starfury_ally", ""], "visitors": True}
+        self.assertEqual(loadout.problems(self.built(bays=[bay, {**bay, "name": "other"}]), self.LOADOUTS, "ship"), [])
 
     def test_a_lane_all_the_fighters_of_a_bay_leave_by_counts_them_all(self) -> None:
         """The G'Quan's halls: one lane out, for every fighter the hall holds."""

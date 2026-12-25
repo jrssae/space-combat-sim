@@ -251,6 +251,7 @@ mod landing_tests {
             point: Vector3::new(0.0, 0.0, 0.0),
             volume: -1,
             local: Some(Vector3::new(3.0, 1.0, 0.0)),
+            whole: false,
         }
     }
 
@@ -282,6 +283,22 @@ mod landing_tests {
         assert_eq!(out.sync.len(), dl::OUT_WIDTH, "one coalesced write: the hull's last points");
         assert_eq!(out.sync[3], 70.0);
         assert_eq!(out.attackers.len(), 3);
+    }
+
+    #[test]
+    fn a_hull_with_its_shield_up_has_each_hit_landed_by_gdscript_but_a_blast() {
+        let mut store = DamageStore::default();
+        let mut targets = HashMap::new();
+        let mut t = fighter(&mut store, 100.0);
+        t.shielded = true;
+        targets.insert(7, t);
+        let hits = [hit(7, 10.0, 1), hit(7, 10.0, 1)];
+        let mut out = LandOut::default();
+        assert_eq!(dl::land(&mut store, &targets, &hits, 0, &ctx(), &mut out), 1);
+        assert_eq!((out.deferred, out.hits, out.stopped), (Some(0), 0, true), "the shield takes its share there");
+        let blast = Ctx { blast: true, ..ctx() };
+        assert_eq!(dl::land(&mut store, &targets, &hits, 0, &blast, &mut out), 2);
+        assert_eq!((out.deferred, out.damage), (None, 20.0), "a blast is no shot from ahead");
     }
 
     #[test]
@@ -371,5 +388,21 @@ mod landing_tests {
         targets.get_mut(&5).unwrap().hull = store.hulls.add(Hull::new(10.0)) as i64;
         dl::land(&mut store, &targets, &[stray], 0, &ctx(), &mut out);
         assert_eq!(out.deferred, Some(0), "a volume it cannot name");
+    }
+}
+
+#[test]
+fn a_hit_on_the_whole_hull_kills_wherever_it_lands_and_leaves_a_larger_hull_alive() {
+    let mut log = Log::default();
+    for z in [50.0f32, 150.0, 250.0, 350.0] {
+        let mut c = ship();
+        let deadly = c.hull_max;
+        assert_eq!(c.hit_whole(-1, Vector3::new(0.0, 0.0, z), deadly, &mut log), deadly);
+        assert!(c.hull_hp <= 0.0 || c.destroyed, "at z {z}");
+        let mut c = ship();
+        let heavy = 0.7 * c.hull_max;
+        c.hit_whole(-1, Vector3::new(0.0, 0.0, z), heavy, &mut log);
+        assert!(!c.destroyed && !c.disabled, "a hull with three tenths left fights on, hit at z {z}");
+        assert!((c.hull_hp - 0.3 * c.hull_max).abs() < 1e-6);
     }
 }

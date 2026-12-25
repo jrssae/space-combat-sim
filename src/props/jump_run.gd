@@ -25,8 +25,11 @@ static func hold_most_s(body: Node3D) -> float:
 	return CapitalData.jump_hold_s(&"", (body as CapitalBody).carrier_class() if body is CapitalBody else &"")
 
 
-## How long `point` may still be held for a ship that is not through, s (INF: nobody holds it, or its opener is through already).
+## How long `point` may still be held for a ship that is not through, s (INF: nobody holds it, or its opener is through already);
+## no longer than until its collapse once it was hit.
 static func left_s(point: JumpVortex) -> float:
+	if point.timing.is_doomed():
+		return point.left_s()
 	if not is_instance_valid(point.opener) or point.opener_through_at_s >= 0.0:
 		return INF
 	return hold_most_s(point.opener) - (point.age_s - point.timing.open_at_s)

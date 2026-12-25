@@ -1,0 +1,18 @@
+{"scenario_id": "thunderbolt_fight", "description": "Four Thunderbolts against four renegade Starfuries, 4 km apart, both engaging at will.", "system_id": "local",
+ "anchor": {"place": "babylon5", "at": [5500, -1200, -6000]}, "epoch": 7482671,
+ "player": {"position": [3000, 0, 0], "forward": [-1, 0, 0]},
+ "relations": [{"a": "earth_alliance", "b": "renegades", "relation": "hostile", "open": true}],
+ "pools": {"ea_thunderbolt": 4, "starfury_renegade": 4},
+ "wings": [
+   {"name": "RENEGADE", "faction": "renegades", "leader": "RENEGADE 2", "order": "engage", "formation": "finger_four",
+    "members": [
+      {"type": "starfury_renegade", "name": "RENEGADE 2", "anchor": "origin", "offset": [0, 0, 2000], "behaviour": {"type": "ai", "profile": "ally_starfury"}},
+      {"type": "starfury_renegade", "name": "RENEGADE 3", "anchor": "origin", "offset": [-60, 0, 2040], "behaviour": {"type": "ai", "profile": "ally_starfury"}},
+      {"type": "starfury_renegade", "name": "RENEGADE 4", "anchor": "origin", "offset": [60, 0, 2040], "behaviour": {"type": "ai", "profile": "ally_starfury"}},
+      {"type": "starfury_renegade", "name": "RENEGADE 5", "anchor": "origin", "offset": [120, 0, 2080], "behaviour": {"type": "ai", "profile": "ally_starfury"}}]},
+   {"name": "THUNDER", "faction": "earth_alliance", "leader": "THUNDER 1", "order": "engage", "formation": "finger_four",
+    "members": [
+      {"type": "ea_thunderbolt", "name": "THUNDER 1", "anchor": "origin", "offset": [0, 50, -2000], "forward": [0, 0, 1], "behaviour": {"type": "ai", "profile": "ally_starfury"}},
+      {"type": "ea_thunderbolt", "name": "THUNDER 2", "anchor": "origin", "offset": [-60, 50, -2040], "forward": [0, 0, 1], "behaviour": {"type": "ai", "profile": "ally_starfury"}},
+      {"type": "ea_thunderbolt", "name": "THUNDER 3", "anchor": "origin", "offset": [60, 50, -2040], "forward": [0, 0, 1], "behaviour": {"type": "ai", "profile": "ally_starfury"}},
+      {"type": "ea_thunderbolt", "name": "THUNDER 4", "anchor": "origin", "offset": [120, 50, -2080], "forward": [0, 0, 1], "behaviour": {"type": "ai", "profile": "ally_starfury"}}]}]}

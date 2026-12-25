@@ -39,7 +39,7 @@ func test_the_drakh_raiders_weapon_alone_has_pulses() -> void:
 			with_pulses.append(path)
 		else:
 			assert_eq([spec.beam_pulse_m, spec.beam_pulse_spacing_m, spec.beam_pulse_mps, spec.beam_strike_m], [0.0, 0.0, 0.0, 0.0], path)
-			assert_eq(spec.beam_flash_color.a, 0.0, "%s: the usual flash" % path)
+			assert_eq(spec.beam_flash_color.a > 0.0, spec.gathers(), "%s: the usual flash, but for the ball where a gathering lance's beams meet" % path)
 	assert_eq(with_pulses, [RAIDER] as Array[String])
 
 

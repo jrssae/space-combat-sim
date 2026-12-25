@@ -59,9 +59,16 @@ WEIGHTS: dict[str, float] = {
     "integration/test_brakiri_avioki.gd": 95,
     "integration/test_minbari_sharlin.gd": 95,
     "integration/test_isa_whitestar.gd": 60,
+    "integration/test_isa_victory.gd": 90,
     "integration/test_shadow_battlecrab.gd": 60,
     "integration/test_narn_gquan.gd": 60,
+    "integration/test_ea_explorer.gd": 60,
+    "integration/test_beam_charge_light.gd": 5,
+    "integration/test_drazi_stormfalcon.gd": 40,
     "integration/test_drakh_raider.gd": 60,
+    "integration/test_drazi_warbird.gd": 15,
+    "integration/test_fused_beam_and_jets.gd": 15,
+    "integration/test_drakh_carrier.gd": 90,
     "integration/test_centauri_primus.gd": 150,
     "integration/test_civilian_flee_stop_short.gd": 96,
     "integration/test_cargo_bay.gd": 202,
@@ -195,6 +202,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_ai_patrol.gd": 16,
     "integration/test_docking_wing.gd": 16,
     "integration/test_ea_asimov.gd": 16,
+    "integration/test_ea_mining_transport.gd": 25,
     "integration/test_ea_nova.gd": 16,
     "integration/test_capital_breakup.gd": 15,
     "integration/test_capital_missile_strikes.gd": 15,
@@ -276,7 +284,8 @@ EXTRA_SECONDS: dict[int, float] = {1: 310}
 # timeout; eight bring each back to about 24.
 # Nine (M9.6-T14): the gate line-up files grew to 461 and 533 s, which left eight at about 25.7 minutes, past 60 %; nine put
 # each near 23.
-SHARDS = 9
+# Ten: nine new capital hulls' tests left nine at 60 % of the timeout to the second; ten put each near 22.
+SHARDS = 10
 
 
 # Files whose asserts read the machine's wall clock (WallClockBudget's budgets, the bench harness's real-time runs): beside other

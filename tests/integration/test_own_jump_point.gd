@@ -383,7 +383,7 @@ func test_the_menu_opens_it_in_two_presses_and_only_on_hulls_that_can() -> void:
 	assert_eq(main.comms._console_entries(), PackedStringArray(["go through", "close it"]))
 	await _press(InputAdapter.RADIAL_ENTRIES[1])
 	assert_eq(jump.stage, Stage.SHUT)
-	for type: StringName in [&"ea_nova", &"centauri_vorchan", &"ea_asimov"]:
+	for type: StringName in [&"ea_nova", &"centauri_vorchan", &"ea_asimov", &"ea_mining_transport"]:
 		assert_eq(main.ship_swap.swap_to(type), "")
 		await _ticks(3)
 		var ring: Array = main.own_ship.page({}).get("entries", [])

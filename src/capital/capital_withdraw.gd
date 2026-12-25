@@ -193,8 +193,8 @@ static func _friendly_point(ship: CapitalShip, world: WorldFrame, pool: JumpPoin
 	var best: JumpVortex = null
 	var best_d: float = FRIENDLY_POINT_M
 	for point: JumpVortex in candidates:
-		if point == null or not is_instance_valid(point) or not point.is_active() or not point.held or point.fleet_until_s >= 0.0:
-			continue  # a fleet's has its lanes given out already
+		if point == null or not is_instance_valid(point) or not point.is_active() or not point.held or point.fleet_until_s >= 0.0 or point.timing.is_doomed():
+			continue  # a fleet's has its lanes given out already, and one that was hit is about to collapse
 		if point.direction != JumpVortex.Direction.DEPARTURE or point.opener == null or not is_instance_valid(point.opener) \
 				or point.fit.mouth_radius_m < ship.cross_radius_m():
 			continue

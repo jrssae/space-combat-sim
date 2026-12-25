@@ -9,6 +9,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/shaders/hull_edge_on.gdshaderinc"
+
 const int MAX_LIVERIES = 8;
 const int MAX_BAR_COUNTS = 4;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -34,9 +36,10 @@ uniform vec3 band_colours[MAX_LIVERIES];
 uniform int band_count = 1;
 
 // The bars: the sphere they lie on (radius about the piece's origin, 0 for a piece without bars), their span along its axis (z),
-// half a bar's width, the white they are painted over and the counts a ship may have.
+// a stretch of it without bars (the sunken window band; none while its ends are equal), half a bar's width, the white they are painted over and the counts a ship may have.
 uniform float bar_radius = 0.0;
 uniform vec2 bar_span = vec2(0.0);
+uniform vec2 bar_gap = vec2(0.0);
 uniform float bar_half_m = 12.0;
 uniform vec3 band_white = vec3(0.65);
 uniform int bar_counts[MAX_BAR_COUNTS];
@@ -83,6 +86,9 @@ vec3 barred(vec3 paint, int livery, int choice) {
 	if (bar_count_choices < 1 || v_pos.z < bar_span.x || v_pos.z > bar_span.y || off < -3.0 || off > 0.5) {
 		return paint;
 	}
+	if (bar_gap.y > bar_gap.x && v_pos.z >= bar_gap.x && v_pos.z <= bar_gap.y) {
+		return paint;
+	}
 	float sector = TAU / float(max(bar_counts[clamp(choice, 0, min(bar_count_choices, MAX_BAR_COUNTS) - 1)], 1));
 	float across = abs(mod(atan(v_pos.y, v_pos.x) + 0.5 * sector, sector) - 0.5 * sector) * length(v_pos.xy);
 	float soft = max(fwidth(across), 1e-4);
@@ -118,13 +124,14 @@ void fragment() {
 	}
 	// The clear coat on painted skin only, as the hulls' other shaders have it.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
+	float edge_on = hull_edge_on(NORMAL, VIEW);
 	NORMAL = n;
 	ALBEDO = paint;
 	AO = orm.r;
-	ROUGHNESS = orm.g;
+	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
 	METALLIC = orm.b;
 	SPECULAR = 0.5;
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
-	CLEARCOAT = sheen * on_paint;
+	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
 }

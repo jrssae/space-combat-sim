@@ -7,7 +7,8 @@ layout (Chris Kuhn's, a style reference only: nothing copied or sampled) place t
 * **floods**: a lamp on a short bracket under each, shining up the panel, their pools baked into the panel's maps;
 * **beacons**: red lamps beside the dorsal mast's tip, the keel mast's tip and the probe's tip;
 * **warning stickers**: black and yellow stripes on the spine's core beside the fore collar and the housing;
-* **bow lamp**: a red lamp on the deck block's face beside the bay.
+* **bow lamp**: a red lamp on the deck block's face beside the bay;
+* **bay post lamps**: a small red point at the tip of each of the four posts that reach ahead of the launch bay's corners.
 
 The letter on the lower panel stays in ``parts/ea_omega.py``. Frame and numbers as ``parts/ea_omega.py``'s.
 """
@@ -27,7 +28,7 @@ from . import capital as cp
 from . import capital_fittings as fittings
 from . import capital_solids as cs
 from .ea_hyperion import Flood
-from .ea_nova_marks import BEACON_RED, FLOOD_LAMP, FLOOD_RGB, NAME_INK, _linear
+from .ea_nova_marks import BEACON_RED, FLOOD_LAMP, FLOOD_RGB, NAME_INK, PROBE_TIP_M, TIP_RED, _linear
 from .ea_omega import PANEL
 
 RIGHT = (1.0, 0.0, 0.0)
@@ -44,6 +45,14 @@ BEACONS = (("light_mast_top", (0.0, 177.7, 236.65), (0.0, 1.0, 0.0), "bridge"), 
 STICKERS = (("sticker_fore", 63.0, 492.0, "spine_fore"), ("sticker_aft", 63.0, 1226.0, "spine_aft"))  # on the raised flank plates
 STICKER_SIZE_M, STICKER_Y = (16.0, 4.0), 12.0  # under the red fittings, clear of the flank's panels
 BOW_LAMP_AT = (44.0, 31.0, 204.1)  # its foot just into the deck block's face (at z 204) beside and above the bay (the stills' red lamp)
+POST_TIP = (27.82, 19.17, 113.17)  # the starboard upper post's tip round the launch bay; the other three mirror it across the bay's axis
+
+
+def post_lamps() -> tuple[cp.Hardpoint, ...]:
+    """The lamps at the tips of the four posts round the launch bay, points the game draws as it does the Nova's (``CapitalTipLights``)."""
+    x, y, z = POST_TIP
+    return tuple(fittings.tip_light(f"tip_post_{row}_{side}", (sx * x, sy * y, z), (0.0, 0.0, -1.0), TIP_RED, PROBE_TIP_M)
+                 for row, sy in (("top", 1.0), ("low", -1.0)) for side, sx in (("r", 1.0), ("l", -1.0)))
 
 
 def bow_lamp() -> cp.Module:
@@ -112,5 +121,5 @@ def flood_pools() -> list[tuple[str, Marking]]:
             for f in FLOODS for part in f.parts for tag, sx in (("r", 1.0), ("l", -1.0))]
 
 
-__all__ = ["BEACONS", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOODS", "NAME_AT", "NAME_BOARD", "STICKERS",
-           "bow_lamp", "emblem_mark", "flood_pools", "lamps", "name_mark", "stickers"]
+__all__ = ["BEACONS", "EMBLEM_AT", "EMBLEM_WIDTH_M", "FLOODS", "NAME_AT", "NAME_BOARD", "POST_TIP", "STICKERS",
+           "bow_lamp", "emblem_mark", "flood_pools", "lamps", "name_mark", "post_lamps", "stickers"]

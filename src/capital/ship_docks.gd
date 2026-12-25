@@ -118,7 +118,7 @@ func dock_ship(craft_name: String, ship_name: String = "", port_name: String = "
 		return "no ship with docking collars%s" % ("" if ship_name.is_empty() else " called '%s'" % ship_name)
 	var port: int = dock.place_named(port_name, craft.spec.asset_id) if not port_name.is_empty() else -1
 	if not port_name.is_empty() and port < 0:
-		return "%s has no place '%s' for it (%s)" % [dock.ship.targetable.display_name, port_name, ", ".join(dock.ports.names)]
+		return dock.no_place_text(port_name, craft.spec.asset_id)
 	return dock.start(craft, port)
 
 
@@ -223,7 +223,7 @@ func start_player(dock: ShipDock, place: Variant = -1) -> String:
 	if place is String and not (place as String).is_empty():
 		port = dock.place_named(place, services.ship.spec.asset_id)
 		if port < 0:
-			return "%s has no place '%s' for a %s" % [dock.ship.targetable.display_name, place, services.ship.spec.asset_id]
+			return dock.no_place_text(place, services.ship.spec.asset_id)
 	var refused: String = dock.start(services.ship, port, true, DockVisit.WHY_HOLD)
 	if refused.is_empty():
 		_player_dock = dock
@@ -294,7 +294,7 @@ func _register_console() -> void:
 		&"list": {"get": func() -> String: return "; ".join(_describe_all()), "doc": "Every dock and its visitors"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(COMMAND,
-			"Docking at ships (M10-T53): status, list, dock <craft> [ship] [place], undock <craft>, cancel <craft>, send [type] [place] (a pooled shuttle flies in and docks), player [place] (the player's hold of X: dock, or leave when mated), hold (the ship holds station); a place is a collar's or a berth's name, or bay (the shuttle bay's berth for that craft)",
+			"Docking at ships (M10-T53): status, list, dock <craft> [ship] [place], undock <craft>, cancel <craft>, send [type] [place] (a pooled shuttle flies in and docks), player [place] (the player's hold of X: dock, or leave when mated), hold (the ship holds station); a place is a collar's or a berth's name, or bay (the shuttle bay's berth for that craft; a liner's third berth takes any craft that fits the mouth)",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"status"), ConsoleArg.string_optional(&"what"),
 			ConsoleArg.string_optional(&"where"), ConsoleArg.string_optional(&"collar")] as Array[ConsoleArg]), _cmd, self)
 
@@ -324,7 +324,7 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 					(services.ship.spec.asset_id if services != null and is_instance_valid(services.ship) else "")
 			var port: int = dock.place_named(named, flown) if not named.is_empty() else -1
 			if not named.is_empty() and port < 0:
-				return ConsoleResult.failure("places are %s, and bay" % ", ".join(dock.ports.names))
+				return ConsoleResult.failure(dock.no_place_text(named, flown))
 			var label: String = dock.ship.targetable.display_name
 			if action == &"hold":
 				dock.hold_station()

@@ -71,6 +71,10 @@ var armed: bool = true
 var fire_mode: String = "alternating"
 ## Whether the beams the trigger switches are on: "on" or "off", "" for a weapon it does not switch.
 var beams: String = ""
+## Missiles still under the ship's wings, -1 for a hull that carries none.
+var missiles_left: int = -1
+## The weapon switch is on them: the charge bar is the next one's.
+var missiles_chosen: bool = false
 
 ## The selected target (position, velocity, faction, name, range, closing speed, hull or -1, bounding radius), or null.
 var target: TargetReadout = null

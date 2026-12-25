@@ -57,11 +57,13 @@ def problems(hardpoints: Mapping[str, Any], loadouts: Mapping[str, Any], hull_id
     for bay in hardpoints.get("bays", []):
         if bay.get("visitors_only"):  # a bay that holds no craft of the hull's own (the strike carrier's)
             continue
-        berths = bay.get("berth_craft") or []
+        berths = [craft for craft in bay.get("berth_craft") or [] if craft]  # a berth for any visitor names no craft (the Asimov's third)
         if berths and bay.get("craft", berths[0]) in berths and int(bay.get("capacity", 0)) <= len(berths):  # each berth its own craft (the Asimov's)
             launched.update(berths)
-        else:  # its own fighters, through one lane or more (the G'Quan's); a craft only its berths name is a visitor (the Sharlin's Flyers)
+        else:  # its own fighters, through one lane or more (the G'Quan's); a craft only its berths name is a visitor (the Sharlin's Flyers), unless the loadout has it (the Victory's Kestrels)
             launched[bay.get("craft", "?")] += int(bay.get("capacity", 0))
+            for craft in sorted(set(berths) - {bay.get("craft")}):
+                launched[craft] += min(int(bay.get("berths", 0)), int(entry["launches"].get(craft, 0)))
     pads = Counter(str(cradle.get("craft", "?")) for cradle in hardpoints.get("cradles", []))
     for craft, count in pads.items():  # a hull may carry fewer craft than it has pads for them
         launched[craft] += min(count, int(entry["launches"].get(craft, 0)))

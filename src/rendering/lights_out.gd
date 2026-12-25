@@ -4,9 +4,9 @@ extends RefCounted
 ## material with the glow at zero. A twin is made once and shared by every dark ship of the hull, so dark hulls batch as lit ones do, a
 ## whole fleet going dark makes nothing new, and nothing runs per frame. It goes by what a material does, so a new hull needs nothing.
 ##
-## What stays lit: a drive's own surface and the canopy glass, by the start of the surface's name (`KEPT`), a Shadow skin's veins, which are
-## its beam's light, and the nozzles of a small craft whose engine light is painted in the same glow map as its windows: its twin draws the
-## map again round the nozzles alone.
+## What stays lit: a drive's own surface, unless it follows the ship's beam (`DriveLight.BEAM`), and the canopy glass, by the start of the
+## surface's name (`KEPT`), a Shadow skin's veins, which are its beam's light, and the nozzles of a small craft whose engine light is
+## painted in the same glow map as its windows: its twin draws the map again round the nozzles alone.
 
 ## Surfaces that keep their light, by the start of their names.
 const KEPT: Array[String] = ["drive", "glass", "canopy"]
@@ -101,6 +101,8 @@ static func _keeps(material: Material) -> bool:
 	var painted := material as ShaderMaterial
 	if painted != null and (painted.shader == ShadowSkinMaterial.SHADER or painted.shader == ShadowSkinMaterial.PHASE_SHADER):
 		return true  # it glows only while its beam fires
+	if String(material.get_meta(DriveLight.LIT_BY, "")) == DriveLight.BEAM:
+		return false
 	return KEPT.any(func(start: String) -> bool: return material.resource_name.begins_with(start))
 
 

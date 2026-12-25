@@ -35,6 +35,7 @@ from . import Anchor, Collision, flat_fill, layouts, slabs
 from .ea_shuttle import charted as shuttle_charted
 from .ea_shuttle import skin as shuttle_skin
 from .ea_shuttle import CHART_LONG_M, CHART_THIN_M, HIDDEN, MIRROR, UNSEEN_TEXELS, box_of, drawn, fitting_boxes, piece, recess, reach, solid_of, soup
+from .skylark_bridge import EYE
 from .solids import Solid, union
 from .turret import TurretSpec
 
@@ -54,7 +55,6 @@ TURRET_Z = 37.5  # Q19: the only turret, seated on the body's ridge ahead of the
 SEAT_RISE_M = 0.03  # the turret's base over the lowest hull under its rim
 TURRET = TurretSpec().scaled(2.0 / 3.0)  # the EA turret at two thirds of its size: barrel_m 3.0, base 2.4 m across
 TURRET_BASE_R = 0.5 * TURRET.base_diameter
-EYE = (0.0, 3.6, 11.8)  # inside the bridge, behind its glazed front
 BURIED_M = 0.02
 NEEDLE_M = 0.02  # an edge this short is a needle the thinning left, closed up (``welded``); under the thinning's bound
 LEAN_TOL_M = 0.03  # the thinning's bound (``ea_shuttle.skin``): under a texel
@@ -247,7 +247,7 @@ def roles(entry: dict, shell: slabs.Shell, tris: np.ndarray) -> list[str]:
         return ["hull_dark" if c else "stripe" if b else "hull_panel" if z > TANK_NECK_Z else "hull" for b, c, z in zip(band, cup, mid[:, 2], strict=True)]
     if name == "bridge":
         glass = (mid[:, 2] < GLASS_Z) & (n[:, 1] > -0.5)
-        return ["canopy_glass" if g else "hull" for g in glass]
+        return ["canopy_glass" if g else "canopy_hull" for g in glass]
     if name == "body":
         return body_roles(tris)
     if name == "nacelle":
@@ -593,7 +593,7 @@ FINE = {"nose": 0.6, "nose_r": 0.6, "nose_a": 0.6, "intake_ribs_r": 0.6, "bell_r
         "spine_vanes_a": 0.7, "aft_blocks_r": 0.7, "pylons_r": 0.8, "bridge": 0.7}  # thin parts sampled finer so their outline counts
 
 
-BANDED = {"capsule": tuple(z for band in BAND_Z for z in band), "tank": TANK_BAND_Z + (TANK_NECK_Z,)}  # where the paint changes
+BANDED = {"capsule": tuple(z for band in BAND_Z for z in band), "tank": TANK_BAND_Z + (TANK_NECK_Z,), "bridge": (GLASS_Z,)}  # where the paint changes
 
 
 def welded(tris: np.ndarray) -> np.ndarray:

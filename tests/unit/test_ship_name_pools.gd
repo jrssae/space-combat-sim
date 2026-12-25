@@ -42,14 +42,14 @@ func test_each_type_draws_from_its_list_and_the_excluded_keep_theirs() -> void:
 	var expected: Dictionary[StringName, StringName] = {
 		&"saturn_3_freighter": &"earth_civilian", &"saturn_4_transport": &"earth_civilian", &"saturn_4_tanker": &"earth_civilian",
 		&"saturn_8_transport": &"earth_civilian", &"saturn_8_tanker": &"earth_civilian", &"skylark_transport": &"earth_civilian",
-		&"ea_panama": &"earth_civilian", &"ea_atmo_shuttle": &"earth_civilian",
+		&"ea_panama": &"earth_civilian", &"ea_atmo_shuttle": &"earth_civilian", &"ea_mining_transport": &"earth_civilian",
 		&"capital_test_cruiser": &"earth_military",
 		&"narn_transport": &"narn", &"centauri_brezebel": &"centauri", &"centauri_shuttle": &"centauri",
 		&"minbari_flyer": &"minbari", &"brakiri_bokmai": &"brakiri",
 		# Not named from a pool: crew shuttles, the tender, the classes with their own lists, every fighter, the raiders.
 		&"ea_shuttle": &"", &"ea_construction_tender": &"", &"ea_asimov": &"", &"ea_omega": &"", &"ea_nova": &"",
 		&"ea_hyperion": &"", &"starfury_ally": &"", &"ea_thunderbolt": &"", &"narn_frazi": &"", &"centauri_sentri": &"",
-		&"minbari_nial": &"", &"drazi_sky_serpent": &"", &"brakiri_falkosi": &"", &"raider_fighter": &"", &"raider_strike_carrier": &"",
+		&"minbari_nial": &"", &"drazi_sky_serpent": &"", &"brakiri_falkosi": &"", &"vorlon_fighter": &"", &"raider_fighter": &"", &"raider_strike_carrier": &"",
 	}
 	for type: StringName in expected:
 		assert_eq(ShipNames.pool_of(type), expected[type], "%s draws from %s" % [type, expected[type]])

@@ -8,6 +8,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/shaders/hull_edge_on.gdshaderinc"
+
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D orm_map : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -31,6 +33,11 @@ uniform bool detail_turns = false;
 uniform float band_threshold = 0.5;
 uniform float band_shade = 0.3;
 uniform float band_rough = 0.1;
+
+// How strongly the paint mirrors a light, and how rough the skin gets where it is seen edge-on (0: no rougher): without it a low sun
+// ahead turns whole plates into a white flare.
+uniform float specular = 0.5;
+uniform float grazing_rough = 0.0;
 
 // Fine lines (faces whose vertex color has alpha 0 and the way out of the line in its rgb): how wide they look, m, and the paint and roughness and metal round them. A line
 // thinner than a pixel breaks into dots, so it fades into that paint as a pixel grows to its width, and then its faces
@@ -123,14 +130,16 @@ void fragment() {
 		n = normalize(n + tilt_view - n * dot(tilt_view, n));
 	}
 	float rough = clamp(orm.g + band_rough * band, 0.02, 1.0);
+	rough = max(rough, mix(rough, grazing_rough, 1.0 - smoothstep(0.15, 0.6, dot(n, VIEW))));
+	float edge_on = hull_edge_on(NORMAL, VIEW);
 	NORMAL = n;
 	ALBEDO = paint;
 	AO = orm.r;
-	ROUGHNESS = rough;
+	ROUGHNESS = hull_edge_roughness(rough, edge_on);
 	METALLIC = orm.b;
-	SPECULAR = 0.5;
+	SPECULAR = specular;
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 	// The clear coat over the whole skin, as the standard hull material has it, so the far mesh and this one shine alike.
-	CLEARCOAT = sheen;
+	CLEARCOAT = sheen * (1.0 - edge_on);
 	CLEARCOAT_ROUGHNESS = sheen_roughness;
 }

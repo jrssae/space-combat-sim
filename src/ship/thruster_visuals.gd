@@ -87,14 +87,15 @@ const REFERENCE_MAIN_RADIUS_M: float = 0.4
 @export var rcs_radius_m: float = 0.06
 ## HDR colour of the plumes; differs from the default only for ships with another engine colour.
 @export var glow_color: Color = DEFAULT_GLOW_COLOR
+## HDR color of the braking jets where it is not `glow_color` (`ShipSpec.retro_glow_color`); no alpha: the same. Set before `setup`.
+@export var retro_glow_color: Color = Color(0.0, 0.0, 0.0, 0.0)
 ## The player's own ship: its nozzle lights outrank every other emitter, so they stay picked while it fires.
 @export var own_ship: bool = false
 ## Time constant of the level smoothing, s.
 @export var smoothing_s: float = 0.08
 ## Plumes with a smoothed level under this are hidden.
 @export var hide_below: float = 0.01
-## Whether the main nozzles draw a plume (`ShipSpec.main_plumes`). Without one they keep their light, which still follows the
-## thrust, and the hull's own glow. Set before `setup`.
+## Whether the main nozzles draw a plume (`ShipSpec.main_plumes`). Without one their light and the hull's own glow stay. Set before `setup`.
 @export var main_plumes: bool = true
 ## Nothing of the drive is seen (`ShipSpec.dark_drive`): no plume at any nozzle or port, and no nozzle light. The levels still follow the
 ## thrust, for whoever reads them. Set before `setup`.
@@ -115,8 +116,7 @@ const SWING_HOLD_LEVEL: float = 0.02
 
 var _layout: ThrusterLayout = null
 var _output_source: Callable = Callable()
-var _tinted_plume_material: Material = null
-var _tinted_core_material: Material = null
+var _tints := PlumeTints.new()
 var _plumes: Array[Node3D] = []
 var _cones: Array[MeshInstance3D] = []
 var _cores: Array[MeshInstance3D] = []
@@ -132,6 +132,10 @@ var _swing_exhausts: PackedVector3Array = PackedVector3Array()
 var _swings: PackedVector2Array = PackedVector2Array()
 # Instanced: each plume's pose at the nozzle (before its scale), and the buffer the multimesh draws.
 var _bases: Array[Transform3D] = []
+# Instanced: each plume's color over the shared material's.
+var _colors := PackedColorArray()
+# The glow about braking jets of their own color, or null.
+var _halos: JetHalos = null
 var _buffer: PackedFloat32Array = PackedFloat32Array()
 # The nozzle lights, one entry per plume.
 var _nozzle_lights: NozzleLights = NozzleLights.new()
@@ -144,8 +148,7 @@ var _last_torque: Vector3 = Vector3.ZERO
 var _last_had_output: bool = false
 
 
-## The main nozzles glow at least this much whatever the thrust (M8-T29: the player's ship lit as it comes back out of a gate,
-## coasting); 0 = off.
+## The main nozzles glow at least this much whatever the thrust, so the player's ship is lit as it coasts out of a gate; 0 = off.
 var main_glow_floor: float = 0.0:
 	set(value):
 		main_glow_floor = value
@@ -194,17 +197,31 @@ func _notification(what: int) -> void:
 						passes.remove_plumes(self)
 
 
+## The colors and sizes `spec` gives its plumes. Call once, before `setup`.
+func take_spec(spec: ShipSpec) -> void:
+	glow_color = spec.engine_glow_color
+	main_plumes = spec.main_plumes
+	dark = spec.dark_drive
+	main_length_m *= spec.main_plume_scale
+	main_radius_m *= spec.main_plume_scale
+	retro_glow_color = spec.retro_glow_color
+	retro_length_m *= spec.retro_plume_length_scale
+	retro_radius_m *= spec.retro_plume_width_scale
+
+
 ## Called by Main with the ship's thruster layout and a Callable returning the latest `FlightOutput` (or null).
 ## Builds the plumes, replacing any from an earlier call. An unusable layout leaves the node empty with a warning.
 func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 	_clear()
 	_output_source = output_source
 	_layout = layout
-	_build_tint_materials()
+	_tints = PlumeTints.new(glow_color, retro_glow_color, instanced)
 	if layout == null or not layout.valid:
 		push_warning("ThrusterVisuals.setup: no usable thruster layout (%s)" % ("none" if layout == null else layout.error))
 		_layout = null
 		return
+	# A hull with neither main plumes nor a single port moves without jets: it shows none when it brakes either.
+	var jets: bool = main_plumes or not layout.rcs_nozzles.is_empty()
 	var rcs_size: float = 1.0
 	for i: int in layout.nozzle_count():
 		var is_main: bool = ThrusterLayout.is_main_group(layout.nozzle_groups[i])
@@ -213,7 +230,7 @@ func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 		var size: float = plume_scale(layout.nozzle_radii[i], REFERENCE_MAIN_NOZZLE_M if is_main else REFERENCE_RETRO_NOZZLE_M)
 		_add_plume(POD_PREFIX + layout.nozzle_names[i], layout.nozzle_positions[i], layout.nozzle_exhausts[i],
 				(main_length_m if is_main else retro_length_m) * size, (main_radius_m if is_main else retro_radius_m) * size,
-				is_main, main_plumes if is_main else not layout.retro_drawn_by_ports(layout.nozzle_pods[i]))
+				is_main, main_plumes if is_main else jets and not layout.retro_drawn_by_ports(layout.nozzle_pods[i]), not is_main)
 	for entry: Dictionary in layout.rcs_nozzles:
 		var radius: float = entry["radius"] if float(entry["radius"]) > 0.0 else rcs_radius_m * rcs_size
 		if not (entry["swing"] as PackedFloat64Array).is_empty():
@@ -224,6 +241,8 @@ func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 		_add_plume(RCS_PREFIX + str(entry["name"]), entry["position"], entry["exhaust"], rcs_length_m * radius / rcs_radius_m, radius)
 	if instanced:
 		_build_multimesh()
+	if retro_glow_color.a > 0.0:
+		_halos = JetHalos.about(self, layout, _drawn, _radii, retro_glow_color)
 
 
 ## Has the drive's light painted on the hull (`nodes`: its mesh and its far mesh) follow the main nozzles, keeping `rest` of it while the
@@ -306,7 +325,7 @@ func glow_level(index: int) -> float:
 func plume_material() -> Material:
 	if instanced:
 		return material_override
-	return _tinted_plume_material if _tinted_plume_material != null else PLUME_MATERIAL
+	return _tints.cone() if _tints.cone() != null else PLUME_MATERIAL
 
 
 ## Instanced: the pose (scale included) the plume at `index` was last drawn with, in this node's frame.
@@ -358,6 +377,8 @@ func advance(delta: float) -> void:
 		_apply(i)
 	_nozzle_lights.shine(_levels)
 	_upload()
+	if _halos != null:
+		_halos.shine(_levels)
 	_settled = settled
 	if settled:
 		_note_output(output)
@@ -407,6 +428,8 @@ func reset() -> void:
 		_apply(i)
 	_nozzle_lights.put_out()
 	_upload()
+	if _halos != null:
+		_halos.shine(_levels)
 
 
 ## A basis whose +Y axis is `exhaust` (`PlumeMeshes.plume_basis`).
@@ -420,12 +443,13 @@ static func cone_mesh() -> ArrayMesh:
 
 
 func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float, radius: float, lit: bool = false,
-		drawn: bool = true) -> void:
+		drawn: bool = true, retro: bool = false) -> void:
 	var light_scale: float = radius / REFERENCE_MAIN_RADIUS_M if lit else 0.0
 	var anchor: Node3D = self
 	var offset: Vector3 = at + exhaust.normalized() * EmitterCurves.nozzle_offset(light_scale)  # out along the exhaust
 	if instanced:
 		_bases.append(Transform3D(PlumeMeshes.plume_basis(exhaust), at))
+		_colors.append(_tints.instance(retro))
 	else:
 		var plume := Node3D.new()
 		plume.name = plume_name
@@ -437,7 +461,7 @@ func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float
 		cone_node.mesh = PlumeMeshes.cone_mesh()
 		cone_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cone_node.visible = false
-		cone_node.material_override = _tinted_plume_material
+		cone_node.material_override = _tints.cone(retro)
 		plume.add_child(cone_node)
 
 		var core_node := MeshInstance3D.new()
@@ -445,7 +469,7 @@ func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float
 		core_node.mesh = PlumeMeshes.core_mesh()
 		core_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		core_node.visible = false
-		core_node.material_override = _tinted_core_material
+		core_node.material_override = _tints.core(retro)
 		core_node.position = Vector3(0.0, CORE_OFFSET_M, 0.0)
 		core_node.rotation = Vector3(-PI / 2.0, 0.0, 0.0)  # the quad faces +Z; turn it to face along the plume's +Y
 		plume.add_child(core_node)
@@ -484,9 +508,9 @@ func _apply(index: int) -> void:
 		_buffer[b + 9] = basis.y.z
 		_buffer[b + 10] = basis.z.z
 		_buffer[b + 11] = origin.z
-		_buffer[b + 12] = 1.0
-		_buffer[b + 13] = 1.0
-		_buffer[b + 14] = 1.0
+		_buffer[b + 12] = _colors[index].r
+		_buffer[b + 13] = _colors[index].g
+		_buffer[b + 14] = _colors[index].b
 		_buffer[b + 15] = level if level >= hide_below and _drawn[index] != 0 else 0.0
 		return
 	# The meshes hide, never the node they hang from: the engine leaves a hidden branch at the pose it was last drawn with, and a
@@ -520,16 +544,6 @@ func _upload() -> void:
 	_shine_drive()
 	if instanced and multimesh != null and multimesh.instance_count > 0:
 		MultiMeshUpload.set_buffer(multimesh, _buffer)
-
-
-# Own copies of the two materials in `glow_color`, or none (null overrides) for the default colour.
-func _build_tint_materials() -> void:
-	_tinted_plume_material = null
-	_tinted_core_material = null
-	if instanced or glow_color.is_equal_approx(DEFAULT_GLOW_COLOR):
-		return
-	_tinted_plume_material = PlumeMeshes.tinted(PLUME_MATERIAL, glow_color)
-	_tinted_core_material = PlumeMeshes.tinted(CORE_MATERIAL, glow_color)
 
 
 # Joins the plumes pass (once); an instanced ship that is hidden joins when it shows.
@@ -569,6 +583,10 @@ func _clear() -> void:
 	_cones.clear()
 	_cores.clear()
 	_bases.clear()
+	_colors.clear()
+	if _halos != null:
+		_halos.free()
+		_halos = null
 	_lengths.clear()
 	_radii.clear()
 	_drawn.clear()

@@ -10,6 +10,8 @@ const SETTLE_S: float = 1.0
 const MIN_RADIUS_PER_NOZZLE: float = 0.9
 ## A plume at least this many nozzle radii long reaches well past the bell's lip.
 const MIN_LENGTH_PER_NOZZLE: float = 3.0
+## Hulls that move without a jet of any kind.
+const JETLESS: Array[StringName] = [&"vorlon_fighter"]
 
 var output: FlightOutput = null
 
@@ -27,9 +29,7 @@ func _source() -> FlightOutput:
 func _visuals(spec: ShipSpec, layout: ThrusterLayout, as_instanced: bool) -> ThrusterVisuals:
 	var made := ThrusterVisuals.new()
 	made.instanced = as_instanced
-	made.main_plumes = spec.main_plumes
-	made.main_length_m *= spec.main_plume_scale
-	made.main_radius_m *= spec.main_plume_scale
+	made.take_spec(spec)
 	add_child_autofree(made)
 	made.setup(layout, _source)
 	return made
@@ -74,6 +74,9 @@ func test_every_hull_shows_mains_retros_and_rcs_when_fired_player_and_ai() -> vo
 			var visuals: ThrusterVisuals = _visuals(spec, layout, as_instanced)
 			var mains: bool = _fire(visuals, layout, 1.0, 0.0, Vector3.ZERO, true)
 			assert_true(mains or not visuals.main_plumes, "%s: a main plume shows at full thrust" % who)
+			if JETLESS.has(type):
+				assert_false(_fire(visuals, layout, 1.0, 1.0, Vector3.ONE, false), "%s: no jet of any kind shows" % who)
+				continue
 			assert_true(_fire(visuals, layout, 0.0, 1.0, Vector3.ZERO, false), "%s: a retro plume shows when braking" % who)
 			# Pitch and yaw only: the Saturns' and the Minbari Flyer's ports carry no roll tag (reported in M10-T108).
 			for turn: Vector3 in [Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0)]:

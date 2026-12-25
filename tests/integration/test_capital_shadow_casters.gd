@@ -22,6 +22,7 @@ func before_each() -> void:
 	camera.far = 50000.0
 	tw.player.ship.add_child(camera)
 	camera.make_current()
+	_choose(CapitalShadows.OFF)
 	Settings.changed.connect(_follow_setting)  # what the light rig does in the game
 
 

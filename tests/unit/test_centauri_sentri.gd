@@ -57,7 +57,7 @@ func test_its_combat_numbers_are_t03s() -> void:
 	# Sustained, the capacitor holds it to T03's 8 per 0.25 s (32 per second), the Starfury's about 36.
 	var sustained: float = spec.weapon.capacitor_recharge_per_s / spec.weapon.capacitor_cost_per_shot * spec.weapon.damage
 	assert_almost_eq(sustained, float(row["damage"]) / float(row["cycle_s"]), 0.01)
-	assert_false(spec.has_cockpit_interior)
+	assert_true(spec.has_cockpit_interior)
 
 
 # One look for every Centauri vessel, the fighter's bolts smaller: orange-red, a pale core in a wide red light.

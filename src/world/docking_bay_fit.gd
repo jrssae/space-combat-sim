@@ -180,21 +180,22 @@ static func docking_shapes(type: StringName) -> Array[Dictionary]:
 	var spec: ShipSpec = ShipCatalog.spec_for(type) if ShipCatalog.has_type(type) else null
 	if spec == null:
 		return [] as Array[Dictionary]
+	if WingFold.folds_for_station(spec.asset_id):
+		return folded_shapes(spec.asset_id)
 	var hp: Hardpoints = Hardpoints.load_file(spec.hardpoints_path())
-	if not hp.valid:
+	return hp.collision if hp.valid else [] as Array[Dictionary]
+
+
+## The collision shapes of craft `asset` with its wings folded, as they are when it has no fold; empty for an unknown asset.
+static func folded_shapes(asset: String) -> Array[Dictionary]:
+	var path: String = "%s/%s/hardpoints.json" % [ShipSpec.ASSET_ROOT, asset]
+	var hp: Hardpoints = Hardpoints.load_file(path) if FileAccess.file_exists(path) else null
+	if hp == null or not hp.valid:
 		return [] as Array[Dictionary]
-	var fold: Dictionary = WingFold.of_asset(spec.asset_id)
-	if not WingFold.folds_for_station(spec.asset_id):
+	var fold: Dictionary = WingFold.of_asset(asset)
+	if fold.is_empty():
 		return hp.collision
-	var out: Array[Dictionary] = []
-	for entry: Dictionary in hp.collision:
-		var turned: Dictionary = entry.duplicate()
-		for chunk: Variant in hp.raw.get("chunks", []) as Array:
-			var chunk_name: String = str((chunk as Dictionary).get("name", "")) if chunk is Dictionary else ""
-			if WingFold.WINGS.has(chunk_name) and str(entry["name"]).begins_with(chunk_name):
-				turned["transform"] = WingFold.wing_turn(chunk, 1.0, float(fold.get("fold_deg", 0.0))) * (entry["transform"] as Transform3D)
-		out.append(turned)
-	return out
+	return WingFold.turned_volumes(hp.collision, hp.raw.get("chunks", []) as Array, fold, 1.0)
 
 
 static func _answer(type: StringName) -> Dictionary:

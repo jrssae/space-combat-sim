@@ -19,15 +19,23 @@ This is a navigation index.
 - [`ea_omega` (M10-T21; rebuilt spec-first off the Agamemnon in M10-T68)](assets-capital/ships/ea_omega.md)
 - [`ea_nova` (M10-T23)](assets-capital/ships/ea_nova.md)
 - [`ea_hyperion` (M10-T22)](assets-capital/ships/ea_hyperion.md)
+- [`ea_warlock` (M10-T24)](assets-capital/ships/ea_warlock.md)
 - [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md)
+- [`ea_mining_transport` (M10-T56)](assets-capital/ships/ea_mining_transport.md)
 - [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/ships/centauri_vorchan.md)
 - [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md)
 - [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md)
 - [`isa_whitestar` (M10-T33)](assets-capital/ships/isa_whitestar.md)
 - [`drakh_raider` (M10-T40)](assets-capital/ships/drakh_raider.md)
+- [`drazi_sunhawk` (M10-T29)](assets-capital/ships/drazi_sunhawk.md)
+- [`drazi_warbird` (M10-T59)](assets-capital/ships/drazi_warbird.md)
+- [`drazi_stormfalcon` (M10-T30)](assets-capital/ships/drazi_stormfalcon.md)
+- [`isa_victory` (M10-T34)](assets-capital/ships/isa_victory.md)
 - [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md)
 - [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md)
+- [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md)
 - [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md)
+- [`drakh_carrier` (M10-T37)](assets-capital/ships/drakh_carrier.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
 - [Ship lengths from the comparison chart](assets-capital/chart-lengths.md)
 - [Weapons and loadouts (T03)](assets-capital/shared.md)
@@ -74,9 +82,17 @@ Read [`ea_nova` (M10-T23)](assets-capital/ships/ea_nova.md).
 
 Read [`ea_hyperion` (M10-T22)](assets-capital/ships/ea_hyperion.md).
 
+### `ea_warlock` (M10-T24)
+
+Read [`ea_warlock` (M10-T24)](assets-capital/ships/ea_warlock.md).
+
 ### `ea_asimov` (M10-T53)
 
 Read [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md).
+
+### `ea_mining_transport` (M10-T56)
+
+Read [`ea_mining_transport` (M10-T56)](assets-capital/ships/ea_mining_transport.md).
 
 ### `centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)
 
@@ -98,9 +114,21 @@ Read [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md).
 
 Read [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md).
 
+### `ea_explorer` (M10-T52)
+
+Read [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md).
+
+### `isa_victory` (M10-T34)
+
+Read [`isa_victory` (M10-T34)](assets-capital/ships/isa_victory.md).
+
 ### `shadow_battlecrab` in three sizes (M10-T35)
 
 Read [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md).
+
+### `drakh_carrier` (M10-T37)
+
+Read [`drakh_carrier` (M10-T37)](assets-capital/ships/drakh_carrier.md).
 
 ### M10 lengths (T01)
 

@@ -336,7 +336,7 @@ pub fn publish_thrust(missiles: &[Missile], bolts: &mut Bolts, rest: Vector3) {
 }
 
 // Owned bolts are in launch order with falling ids, so a binary search finds one.
-fn row_of_round(bolts: &Bolts, bolt: i64) -> Option<usize> {
+pub(super) fn row_of_round(bolts: &Bolts, bolt: i64) -> Option<usize> {
     bolts.ids[..bolts.owned.min(bolts.ids.len())].binary_search_by(|id| bolt.cmp(id)).ok()
 }
 

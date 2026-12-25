@@ -3,7 +3,7 @@
 > "The setting's fleets." (`docs/roadmap.md`)
 
 **Status:** in progress (resumed 2026-12-13 after M9.6); started 2026-11-20 (Q48).
-Branch `m10`. Every task checks M7 and M8 as built before relying on them.
+Branch `m10`. Every task checks M7 and M8 as built before use.
 
 Planned as M12, renumbered 2026-11-18 (older subjects: M12-Txx); re-scoped (Q32,
 Q34 to Q47). Its design decisions, D12.x, are in the architecture docs ("Design" below).
@@ -316,7 +316,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
-| [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
+| [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |
 | [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62; the Starfury's generator and style | Fable | in progress |
 | [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | in progress |
 | [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | in progress |
@@ -326,7 +326,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T56](m10/T56.md) | F | EA mining transport (Q43): the mining variant of T53's generator | T53 | Fable | not started |
 | [T57](m10/T57.md) | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
 | [T58](m10/T58.md) | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
-| [T59](m10/T59.md) | F | Drazi Warbird (called Firehawk until Q259) | T19, T62 | Fable | not started |
+| [T59](m10/T59.md) | F | Drazi Warbird (was Firehawk, Q259) | T19, T62 | Fable | in progress |
 | [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | not started |
 | [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | in progress |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |

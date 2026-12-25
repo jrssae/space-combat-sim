@@ -38,6 +38,7 @@ from ..core.seams import Cut, Feature, Hatch, Plates, SeamLayout
 from ..core.textured_mesh import seamless_lods_sidecar
 from ..core.textures import Marking
 from ..parts import Part, mass_centroid, total_mass
+from ..parts import ea_atmo_cockpit, ea_shuttle_cockpit
 from ..parts import ea_atmo_shuttle as ap
 from ..parts import ea_shuttle as sp
 from ..parts.propulsion import pilot_tags
@@ -100,9 +101,12 @@ class Craft:
     # The hull's levels of detail made by shape alone (``seamless_lods_sidecar``): the crew shuttle's many small charts stop
     # Godot 4.8's own chain at 9 822 triangles, over the 8 000 a ship a few pixels across may cost.
     seamless_lods: bool = False
+    cabin_lamp: tuple[float, float, float] | None = None  # the color of the cabin's lamp, where it is not the game's own
     # A far mesh for the hull (``far_mesh.py``), where the importer's levels start late: the crew shuttle's first (11.8 k of 23.9 k
     # triangles) starts at 5.2 km, when it is under 6 px long; its far mesh takes over from 300 m with 1.3 k.
     far_mesh: bool = False
+    # The cabin the cockpit view shows, for the pilot's eye (body frame): its mesh, the light on it and its dash's screens.
+    cabin: Callable[[np.ndarray], tuple[Mesh, np.ndarray, dict[str, dict]]] | None = None
 
 
 # --- surfaces ------------------------------------------------------------------------------------------------------------------
@@ -212,7 +216,7 @@ def dress_atmo(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict
 # Its nose band and number come from its home, as a Starfury's come from its wing: the game repaints each ship (``HomeLivery``).
 SHUTTLE_ZONES = {"hull": 1, "cheeks": 2}
 SHUTTLE_ZONE_OF = {"hull_bow": 1, "hull_cabin": 1, "hull_stern": 1, "nose_pipes_r": 2, "nose_pipes_l": 2}
-SHUTTLE_PAINTABLE_ROLES = ("hull", "hull_dark")  # the band crosses the hull's grey and the cheek pods' dark
+SHUTTLE_PAINTABLE_ROLES = ("hull", "canopy_hull", "hull_dark")  # the band crosses the hull's grey, also round the cabin, and the cheek pods' dark
 NUMBER_WEIGHT = 0.84  # the stroke as the baked number had it, in glyph units (0.14 of its height)
 BAND_PATTERN, NUMBER_FIELD = "band", "roof"
 
@@ -327,11 +331,12 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
 SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
                 (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
                 shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn,
-                seamless_lods=True, far_mesh=True)  # fmt: skip
+                seamless_lods=True, far_mesh=True, cabin=ea_shuttle_cockpit.cabin, cabin_lamp=ea_shuttle_cockpit.CABIN_LAMP)  # fmt: skip
 ATMO = Craft(ATMO_ID, 0.28, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), ap.ENGINE_SPLIT_M,
-             ap.RETRO, atmo_ports, atmo_lights, atmo_joints, no_docks, drawn=ap.drawn)  # fmt: skip
+             ap.RETRO, atmo_ports, atmo_lights, atmo_joints, no_docks, drawn=ap.drawn,
+             cabin=ea_atmo_cockpit.cabin, cabin_lamp=ea_atmo_cockpit.CABIN_LAMP)  # fmt: skip
 
 
 # --- the crew shuttle against its reference (M10-T97) ------------------------------------------------------------------------
@@ -492,6 +497,7 @@ def hardpoints(craft: Craft, pieces: list[cv.Piece], chunks: list[dict[str, Any]
             "top_lamp_range_m": round(NAV_LAMP_RANGE_SHARE * length, 2),
             "cabin": at(eye),
             "cabin_range_m": round(max(NAV_CABIN_RANGE_SHARE * length, 1.0), 2),
+            **({"cabin_color": list(craft.cabin_lamp)} if craft.cabin_lamp else {}),
             **({"corners": [at(p) for p in lights["corners"]]} if "corners" in lights else {}),
         },
         "turrets": [],
@@ -538,6 +544,8 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
         files.append(sidecar)
 
     hp = hardpoints(craft, pieces, hull.chunks, offset)
+    if craft.cabin is not None:
+        files += cv.write_cabin(out_dir, hp, *craft.cabin(np.array(hp["cockpit_camera"]["position"])), comments)
     hp_path = out_dir / HARDPOINTS_NAME
     hp_path.write_text(json.dumps(hp, indent=2) + "\n", encoding="utf-8", newline="\n")
     files.append(hp_path)

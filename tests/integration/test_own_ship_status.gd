@@ -156,4 +156,6 @@ func test_only_a_hull_with_turrets_or_interceptors_has_rows() -> void:
 			expected.append("TURRETS")
 		if not CapitalGunMounts.interceptors_of(own.hardpoints(), type).is_empty():
 			expected.append("INTERCEPTORS")
+		if MainGun.of(own) != null:
+			expected.append("BIG GUN")
 		assert_eq(labels, expected, str(type))

@@ -63,7 +63,7 @@ Coordinates are authored-frame values before the generated centroid offset is su
 | Nose lift RCS | `nose_up/down`: (0, +0.2384 / -0.7317, 1.13) m |
 | Wing-root side RCS | `r/l_root`: x ±12.47, y -0.1628, z 19.1459 m; radius 0.2 m |
 | Wing-root lift RCS | `r/l_root_up`: x ±13.37, y 0.4933, z 19.7063 m; `r/l_root_down`: y 0.0898 m at the same x/z; radius 0.2 m |
-| Cockpit eye | (0, 0.85, 3.2) m |
+| Cockpit eye | (0, 0.708, 2.862) m, in the cabin behind the windshield's middle pane ("The cabin", below) |
 | Navigation lights | wing tips, tailplane crest, cabin light behind windshield |
 | Docking | none |
 | Collision | 102 boxes on the measured body, wings, nacelles and other parts |
@@ -166,7 +166,7 @@ docking port. Folded for a bay (90 degrees about the wing roots) it is 23.3 m ac
 - The pieces are named for the table (`body`, `spine`, `intake_r`, `wing_r`, `tail`, `engine_c`, `engine_r`, `vanes`).
 - The windshield's glass is its three panes only (0.66 m²): a forward-facing canopy face ahead of z 2.95 sunk more than 2 cm inside
   its section's convex outline (`_sunk`, `PANE_DEPTH_M`); the solid front, the frames and the posts are hull grey, as on the
-  reference (T57 and the first rebuild glazed the whole slope). The eye stays at (0, 0.85, 3.2); `test_cockpit_views.py` passes.
+  reference (T57 and the first rebuild glazed the whole slope). `test_cockpit_views.py` passes.
 - The pieces' members: `engine_r` is the outer nacelle with its vanes and struts; `vanes` is the centre engine's set.
 - The windshield's solid front wears the hull's plates laid on its slope (`dress_atmo`, `ATMO_FRONT_PLATE_M`): by each facet's
   facing they changed field from facet to facet, and plates a few texels across blurred into dark blots seen square on.
@@ -191,3 +191,18 @@ The first-build T57/T69 score is 0.973 / 0.974 / 0.932. The T97 row is below.
 | Ship | Part | Top | Side | Front | Length | Width | Height | Date |
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | `ea_atmo_shuttle` | whole craft at 29 m, after T97 rebuild | 0.998 | 0.996 | 0.993 | 1.000 | 1.000 | 1.000 | 2026-12-03 |
+
+## The cabin
+
+`cockpit_interior.obj`, drawn by `tools/procgen/parts/ea_atmo_cockpit.py` with the kit the small Earth civilians share
+(`parts/ea_cockpit_kit.py`: paints, dash, panels, keys, vents, lamps, the seat and stick, the baked light).
+- **The view out** is the windshield's own three panes, each framed from inside by a stepped gray frame; thick posts stand between them.
+  The eye lies just behind the middle pane, so the cabin is drawn in meters round the eye and shrunk toward it (`SCALE`): what the pilot
+  sees is the same, and nothing stands outside the hull's glass.
+- **Inside:** gray boards with dark insets, green and amber keys, a red band under the dash and on the consoles, the uniform three
+  screens with a square radar block, the lamp row, a brown seat, a stick, a door in the bulkhead.
+- **Cockpit view:** the hull's faces that pass through the cabin wear the hull's paint under a name with `canopy` in it
+  (`CABIN_ROLE`), so the game leaves them out while the pilot looks through it. The textures and the textured hull are byte for byte the
+  ones from before.
+- `tools/procgen/tests/test_ea_cockpits.py` holds the cabin against the hull: every line of sight out passes a pane, no piece of the
+  hull shows inside.

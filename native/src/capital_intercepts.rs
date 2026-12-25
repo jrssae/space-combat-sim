@@ -309,7 +309,7 @@ impl Guards {
                     }
                 }
             }
-            let ready = now_s + 1e-6 >= m.ready_at && m.battery.barrel_ready(now_s);
+            let ready = now_s + 1e-6 >= m.ready_at && m.battery.barrel_ready(now_s) && m.is_up();
             // A battery on an arc has to turn to its shot first, so it starts a little before it can fire.
             let turning = m.arc.is_some() && now_s + arcs::AIM_AHEAD_S >= m.ready_at;
             if !(ready || turning) || self.incoming.is_empty() {

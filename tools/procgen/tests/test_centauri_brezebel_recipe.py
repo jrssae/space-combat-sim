@@ -25,9 +25,9 @@ from tools.procgen.tests.test_centauri_brezebel import ray_hits
 
 REPO = Path(__file__).resolve().parents[3]
 REFERENCE_STL = REPO / "references" / "Centauri_Brezebel_Transport.stl"  # gitignored, on the maintainer's machine
-DRAWN_TRIANGLES = 18_630  # as built
+DRAWN_TRIANGLES = 20_382  # as built
 PIECES = 565  # cuts through the reference's shells of 0.3 m or more
-PIECES_FILLED = 503
+PIECES_FILLED = 505
 # The pieces under the bar are small fittings the budget builds plainer: rim ports, coil springs, the drum's ribs, fin lamps
 # and grille vanes (docs/assets-civilian.md, "Brezebel: the rebuild").
 PIECE_FLOOR = 0.75
@@ -163,7 +163,7 @@ class CentauriBrezebelRecipeTests(unittest.TestCase):
             "fairing_r": ((10.73, 18.45), (-3.9, 3.73), (21.73, 42.78)),
             "fin_top_r": ((9.13, 12.48), (0.84, 12.71), (41.41, 57.17)),
             "fin_bot_r": ((9.12, 12.5), (-12.63, -1.04), (41.41, 57.17)),
-            "rail_r": ((10.27, 18.12), (-3.77, 3.57), (18.55, 59.68)),
+            "rail_r": ((10.27, 18.13), (-3.70, 3.49), (18.55, 59.68)),
             "arm_r": (None, None, (19.0, 60.0)),
         }
         for name, spans in expected.items():

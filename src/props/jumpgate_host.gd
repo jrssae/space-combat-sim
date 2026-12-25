@@ -345,8 +345,8 @@ func cancel_jump(why: String = "cancelled") -> void:
 func step_player(delta: float) -> FlightCommand:
 	if not jump.is_active() or jump_gate == null:
 		return null
-	if not is_instance_valid(jump_gate):
-		cancel_jump("the gate is gone")
+	if not GatePlayerLine.why_off(jump_gate, services.ship.flown_body(), jump.state).is_empty():
+		cancel_jump(GatePlayerLine.why_off(jump_gate, services.ship.flown_body(), jump.state))
 		return null
 	var ship: Ship = services.ship
 	var body: RigidBody3D = ship.flown_body()

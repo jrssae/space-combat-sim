@@ -69,7 +69,7 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
 `tests/integration/test_console_command_list.gd`; the keys above are the ones a script is likely to read. M5's settings:
 `skip_front_end`, `encounters`, `encounter_interval_s`, `encounter_max_ships` (§18.12), `master_volume`, `sfx_volume`,
 `ui_volume`, `comms_volume`, `engine_voice_cap` (§18.31, §18.32), `target_hold_s`, `target_menu_blur` (§18.19, §18.21),
-`pause_backdrop`, `pause_backdrop_loop_s` (§18.27), `hull_sheen`, `ambient_level` (§18.14) and `texture_detail` (§18.30).
+`pause_backdrop`, `pause_backdrop_loop_s` (§18.27), `hull_sheen`, `ambient_level` (§18.14) and `texture_detail` (§18.30). M10's: `capital_shadows` ([rendering](../rendering.md)).
 
 ### §18.6 Front end and pause menu as built (T02)
 

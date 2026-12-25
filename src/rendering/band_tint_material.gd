@@ -47,6 +47,7 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	material.set_shader_parameter(&"band_colours", colours)
 	material.set_shader_parameter(&"band_count", mini((tint.get("colours", []) as Array).size(), MAX_LIVERIES))
 	_set_bars(material, tint, surface.get("band_bars", {}) as Dictionary)
+	material.set_meta(&"coat", surface.get("coat", {}))  # its share of the hulls' sheen, as the standard material reads it
 	apply_set(material, dir, surface)
 	_made.append({"material": material, "dir": dir, "surface": surface})
 	if not Settings.changed.is_connected(_on_setting_changed):
@@ -65,6 +66,8 @@ static func _set_bars(material: ShaderMaterial, tint: Dictionary, bars: Dictiona
 	var span: Array = bars.get("span_m", [0.0, 0.0])
 	material.set_shader_parameter(&"bar_radius", float(bars.get("radius_m", 0.0)))
 	material.set_shader_parameter(&"bar_span", Vector2(float(span[0]), float(span[1])))
+	var gap: Array = bars.get("gap_m", [0.0, 0.0])
+	material.set_shader_parameter(&"bar_gap", Vector2(float(gap[0]), float(gap[1])))
 	material.set_shader_parameter(&"bar_half_m", float(bars.get("half_width_m", 0.0)))
 	material.set_shader_parameter(&"band_white", _vec(tint.get("white", [0.65, 0.65, 0.65])))
 	material.set_shader_parameter(&"bar_count_choices", counts.size())

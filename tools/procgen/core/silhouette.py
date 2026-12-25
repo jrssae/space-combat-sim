@@ -73,31 +73,45 @@ def silhouette_area(vertices: np.ndarray, faces: np.ndarray, direction: np.ndarr
 
 
 def _fill(image: np.ndarray, tri: np.ndarray) -> None:
+    """Paint every pixel whose middle a triangle covers. The candidates are each row's stretch between the triangle's edges, a pixel
+    wider at both ends, not its whole box: a truss's long thin triangles have boxes that cover much of the picture."""
     res = image.shape[0]
-    x0 = np.clip(np.floor(tri[:, :, 0].min(axis=1) - 0.5).astype(np.int64), 0, res - 1)
-    x1 = np.clip(np.ceil(tri[:, :, 0].max(axis=1) - 0.5).astype(np.int64), 0, res - 1)
     y0 = np.clip(np.floor(tri[:, :, 1].min(axis=1) - 0.5).astype(np.int64), 0, res - 1)
     y1 = np.clip(np.ceil(tri[:, :, 1].max(axis=1) - 0.5).astype(np.int64), 0, res - 1)
-    w = x1 - x0 + 1
-    n = w * (y1 - y0 + 1)
-    total = int(n.sum())
-    if total == 0:
+    of, y = _runs(y0, y1)
+    rows, middle = tri[of], y + 0.5
+    left, right = np.full(len(y), np.inf), np.full(len(y), -np.inf)
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        a, b = rows[:, i], rows[:, j]
+        crossed = (np.minimum(a[:, 1], b[:, 1]) <= middle) & (np.maximum(a[:, 1], b[:, 1]) >= middle) & (a[:, 1] != b[:, 1])
+        x = a[crossed, 0] + (b[crossed, 0] - a[crossed, 0]) * (middle[crossed] - a[crossed, 1]) / (b[crossed, 1] - a[crossed, 1])
+        left[crossed], right[crossed] = np.minimum(left[crossed], x), np.maximum(right[crossed], x)
+    met = left <= right
+    of, y = of[met], y[met]
+    x0 = np.clip(np.floor(left[met] - 1.5).astype(np.int64), 0, res - 1)
+    x1 = np.clip(np.ceil(right[met] + 0.5).astype(np.int64), 0, res - 1)
+    row, x = _runs(x0, x1)
+    if len(x) == 0:
         return
-    owner = np.repeat(np.arange(len(tri)), n)
-    k = np.arange(total) - np.repeat(np.cumsum(n) - n, n)
-    x = x0[owner] + k % w[owner]
-    y = y0[owner] + k // w[owner]
+    y = y[row]
     cx = x + 0.5
     cy = y + 0.5
-    c = tri[owner]
-    inside_pos = np.ones(total, dtype=bool)
-    inside_neg = np.ones(total, dtype=bool)
+    c = tri[of[row]]
+    inside_pos = np.ones(len(x), dtype=bool)
+    inside_neg = np.ones(len(x), dtype=bool)
     for i, j in ((0, 1), (1, 2), (2, 0)):
         e = (c[:, j, 0] - c[:, i, 0]) * (cy - c[:, i, 1]) - (c[:, j, 1] - c[:, i, 1]) * (cx - c[:, i, 0])
         inside_pos &= e >= 0.0
         inside_neg &= e <= 0.0
     hit = inside_pos | inside_neg
     image[y[hit], x[hit]] = True
+
+
+def _runs(first: np.ndarray, last: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Every whole number of each run ``first`` to ``last``, and which run it is of."""
+    n = last - first + 1
+    of = np.repeat(np.arange(len(n)), n)
+    return of, first[of] + np.arange(len(of)) - np.repeat(np.cumsum(n) - n, n)
 
 
 def far_section(vertices: np.ndarray, faces: np.ndarray, spiral: int = DEFAULT_SPIRAL, res: int = DEFAULT_RES) -> dict[str, Any]:

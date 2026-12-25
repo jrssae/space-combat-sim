@@ -1,8 +1,8 @@
 class_name BayDoorNode
 extends Node3D
 ## One bay's door (M10-T22, Q58), shut by default, and its hall's lamp. What it looks like is its kind's: a shutter that rolls up
-## (`ShutterDoorNode`) or, for a door with `plates`, plates that slide away under the hull (`PlateDoorNode`); whoever opens a door need
-## not know which it is. The door moves on the physics tick, as the ships that wait for it fly, so it is where the sim thinks it is at
+## (`ShutterDoorNode`), a blind whose slats part and fold along the hall (`BlindDoorNode`) or, for a door with `plates`, plates that slide
+## away under the hull (`PlateDoorNode`); whoever opens a door need not know which it is. The door moves on the physics tick, as the ships that wait for it fly, so it is where the sim thinks it is at
 ## any sim speed and frame rate; a frame only draws it.
 
 ## It starts to roll open (`opening`) or shut, `at` its middle (World-local): once a move, never for a door set in place
@@ -36,7 +36,7 @@ var _rig: LightRig = null
 ## hall behind it is lit with the door shut too, so its inner face is drawn in the hall's light, in the slats' colour. `dir`: the
 ## hull's folder, which holds the meshes of a door's plates.
 static func create(door: Dictionary, light: Dictionary = {}, hall_lit: bool = false, corner_glow: Dictionary = {}, dir: String = "") -> BayDoorNode:
-	var node: BayDoorNode = PlateDoorNode.new() if door.has("plates") else ShutterDoorNode.new()
+	var node: BayDoorNode = _of_kind(door)
 	node.bay = BayDoors.bay_of(str(door.get("name", "")))
 	node.name = "Door%s" % node.bay.to_pascal_case().validate_node_name()
 	node._door = door
@@ -58,6 +58,12 @@ static func create(door: Dictionary, light: Dictionary = {}, hall_lit: bool = fa
 	node.set_process(false)
 	node.set_physics_process(false)
 	return node
+
+
+static func _of_kind(door: Dictionary) -> BayDoorNode:
+	if door.has("plates"):
+		return PlateDoorNode.new()
+	return BlindDoorNode.new() if BayDoors.is_blind(door) else ShutterDoorNode.new()
 
 
 func _enter_tree() -> void:

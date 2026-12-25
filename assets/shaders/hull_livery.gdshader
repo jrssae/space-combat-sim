@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/shaders/hull_edge_on.gdshaderinc"
+
 const int MAX_STRIPES = 48;
 const int MAX_PATTERNS = 12;
 const int MAX_FIELDS = 8;
@@ -22,6 +24,10 @@ uniform float sheen = 0.0;
 uniform float sheen_roughness = 0.35;
 // The hull paint the base map was painted with (linear): paint is darkened as the base is (panel lines, grime, streaks).
 uniform vec3 hull_paint = vec3(0.35);
+// A hull whose wings recolor its own stripes (the manifest's `stripe_paint`): the albedo's alpha is then the stripes' mask, a wing's
+// first color takes the place of `stripe_paint` there under any pattern but the plain one, and numbers and marks go on the bare hull.
+uniform bool recolors_stripe = false;
+uniform vec3 stripe_paint = vec3(0.0);
 
 // Each stripe: axis (w 1: |x|), range (lo, hi, slot, zone bits), facing (xyz, w minimum cosine).
 uniform vec4 stripe_axis[MAX_STRIPES];
@@ -157,7 +163,12 @@ void fragment() {
 				coverage = cover + coverage * (1.0 - cover);
 			}
 		}
-		float wear = clamp(dot(base.rgb, vec3(1.0)) / max(dot(hull_paint, vec3(1.0)), 1e-4), 0.0, 1.4);
+		vec3 clean = recolors_stripe ? mix(hull_paint, stripe_paint, base.a) : hull_paint;
+		float wear = clamp(dot(base.rgb, vec3(1.0)) / max(dot(clean, vec3(1.0)), 1e-4), 0.0, 1.4);
+		if (recolors_stripe) {
+			float striped = livery_pattern > 0 ? base.a : 0.0;
+			base = vec4(max(base.rgb + (livery_primary.rgb - stripe_paint) * wear * striped, vec3(0.0)), 1.0);
+		}
 		// `paint` is premultiplied by `coverage`; the albedo's alpha keeps it off chips, markings and unpainted materials.
 		colour = base.rgb * (1.0 - coverage * base.a) + paint * wear * base.a;
 	}
@@ -165,13 +176,14 @@ void fragment() {
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	vec3 orm = texture(orm_map, UV).rgb;
 	AO = orm.r;
-	ROUGHNESS = orm.g;
+	float edge_on = hull_edge_on(NORMAL, VIEW);
+	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
 	METALLIC = orm.b;
 	SPECULAR = 0.35;  // matte paint (Q34: less gloss)
 	// The clear coat is on the paint only, and as worn as the paint under it (M7-T17): none on bare metal, duller on grime and
 	// wear, its sharpness following each plate's roughness, so it never lies over the hull as one even plastic shell.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
-	CLEARCOAT = sheen * on_paint;
+	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 }

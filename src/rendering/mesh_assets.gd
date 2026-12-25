@@ -158,7 +158,7 @@ static func piece_materials(dir: String, entry: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for surface: Dictionary in entry.get("surfaces", []):
 		# The station's tiers draw with its own hull material (M7-T24); other pieces with the standard one.
-		var material: Material = paint_material(dir, surface)
+		var material: Material = paint_material(dir, surface, not bool(surface.get("blend", false)))
 		out[String(surface.get("name", ""))] = _with_sheen(material, not bool(surface.get("blend", false)))
 	_cache[key] = out
 	return out
@@ -191,7 +191,7 @@ static func is_textured(asset_id: String, asset_root: String = ShipSpec.ASSET_RO
 	return not (read_manifest(asset_id, asset_root).get("mesh", {}) as Dictionary).is_empty()
 
 
-## The textured mesh a manifest `mesh` section names, under `dir`, each surface with its own `StandardMaterial3D` from the maps;
+## The textured mesh a manifest `mesh` section names, under `dir`, each surface with its own material from the maps;
 ## cached per file. Null when the glb is missing or not imported. A hull's paint takes `settings.hull_sheen`; pass `sheen` false
 ## for what is not painted metal (rocks).
 static func load_textured(dir: String, entry: Dictionary, sheen: bool = true) -> Mesh:
@@ -220,7 +220,8 @@ static func _surface_material(dir: String, surface: Dictionary, livery: Dictiona
 		return glass_material(dir, surface)
 	if not livery.is_empty():
 		return _with_sheen(livery_material(dir, surface, livery), sheen)
-	return _with_sheen(paint_material(dir, surface), sheen and not bool(surface.get("blend", false)))
+	var starlit: bool = sheen and not bool(surface.get("blend", false))
+	return _with_sheen(paint_material(dir, surface, starlit), starlit)
 
 
 # The manifest surface whose name the imported material carries, else the one at the primitive's index.
@@ -233,8 +234,8 @@ static func _surface_named(surfaces: Array, name: String, index: int) -> Diction
 
 ## A surface's material: the standard one, or that of what it names: a `sheen` layer (M10-T06), a `band_tint` per ship (M10-T53), a
 ## sharp `edge_band` on its creases (M10-T68), a colored `highlight`, a living `shadow_skin` or the station's shader. A drive's
-## light has its own, whatever the hull round it wears.
-static func paint_material(dir: String, surface: Dictionary) -> Material:
+## light has its own, whatever the hull round it wears. `starlit`: a hull's outside, whose plain paint is `HullPaintMaterial`.
+static func paint_material(dir: String, surface: Dictionary, starlit: bool = false) -> Material:
 	if DriveLight.wants(surface):
 		return DriveLight.make(surface, func(material: ShaderMaterial) -> void:
 			_apply_surface_maps(material, dir, surface, MAP_KEYS)
@@ -242,12 +243,17 @@ static func paint_material(dir: String, surface: Dictionary) -> Material:
 	for kind: GDScript in [STATION_HULL, HULL_SHEEN, BandTintMaterial, HullEdgeBandMaterial, TintedHighlightMaterial, ShadowSkinMaterial]:
 		if kind.wants(surface):
 			return kind.make(dir, surface)
+	if starlit:
+		return HullPaintMaterial.make(dir, surface, func(material: ShaderMaterial) -> void:
+			_apply_surface_maps(material, dir, surface, MAP_KEYS)
+			_watch_detail(material, dir, surface, MAP_KEYS))
 	return textured_material(dir, surface)
 
 
 ## A PBR material for one surface of a textured mesh: the albedo (sRGB), the normal map, occlusion, roughness and metal from the
 ## ORM map's channels, the emissive map at the surface's strength; glass as an alpha-blended, two-sided surface that lets the
-## manifest's transmittance through. `coat`: the share of the hulls' sheen a dark or matt paint wears, and that sheen's roughness.
+## manifest's transmittance through. `coat`: the share of the hulls' sheen a dark or matt paint wears, and that sheen's roughness;
+## `glint`: its `specular`, how strongly the paint mirrors a light.
 static func textured_material(dir: String, surface: Dictionary) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.resource_name = String(surface.get("name", ""))
@@ -261,6 +267,7 @@ static func textured_material(dir: String, surface: Dictionary) -> StandardMater
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	apply_world_detail(material, dir, surface)
 	material.set_meta(&"coat", surface.get("coat", {}))
+	material.metallic_specular = float((surface.get("glint", {}) as Dictionary).get("specular", 0.5))
 	return material
 
 
@@ -273,8 +280,8 @@ static func apply_world_detail(material: StandardMaterial3D, dir: String, surfac
 	var tile_m: float = float(detail.get("tile_m", 0.0))
 	if detail.is_empty() or tile_m <= 0.0:
 		return
-	var albedo: Texture2D = _texture(dir.path_join(String(detail.get("albedo", ""))))
-	var normal: Texture2D = _texture(dir.path_join(String(detail.get("normal", ""))))
+	var albedo: Texture2D = map_at(dir.path_join(String(detail.get("albedo", ""))))
+	var normal: Texture2D = map_at(dir.path_join(String(detail.get("normal", ""))))
 	if albedo == null or normal == null:
 		push_warning("MeshAssets: the detail tile of %s is missing or not imported" % dir)
 		return
@@ -312,7 +319,7 @@ static func _apply_surface_maps(material: Material, dir: String, surface: Dictio
 	var maps: Dictionary = {}
 	for key: String in keys:
 		var file: String = map_file(surface, key)
-		var texture: Texture2D = _texture(dir.path_join(file)) if not file.is_empty() else null
+		var texture: Texture2D = map_at(dir.path_join(file)) if not file.is_empty() else null
 		if texture == null and not file.is_empty():
 			push_warning("MeshAssets: %s is missing or not imported" % dir.path_join(file))
 		maps[key] = texture
@@ -385,8 +392,13 @@ static func livery_material(dir: String, surface: Dictionary, section: Dictionar
 	material.set_shader_parameter(&"emission_energy", float(surface.get("emissive_strength", 1.0)))
 	var paint: Array = section.get("hull_paint", [0.35, 0.35, 0.35])
 	material.set_shader_parameter(&"hull_paint", Vector3(float(paint[0]), float(paint[1]), float(paint[2])))
+	if section.has("stripe_paint"):  # the hull's own stripes take the wing's color
+		var stripe: Array = section["stripe_paint"]
+		material.set_shader_parameter(&"recolors_stripe", true)
+		material.set_shader_parameter(&"stripe_paint", Vector3(float(stripe[0]), float(stripe[1]), float(stripe[2])))
 	var digits: Dictionary = section.get("digits", {})
-	material.set_shader_parameter(&"digit_map", _texture(dir.path_join(String(digits.get("file", "")))))
+	if digits.has("file"):  # a far mesh takes the wing's color and no number
+		material.set_shader_parameter(&"digit_map", map_at(dir.path_join(String(digits["file"]))))
 	var cell: Array = digits.get("cell_px", [96, 128])
 	var per_unit: float = float(digits.get("px_per_unit", 16.0))
 	material.set_shader_parameter(&"digit_layout", Vector4(float(cell[0]) / per_unit, float(cell[1]) / per_unit,
@@ -554,7 +566,8 @@ static func _on_setting_changed(key: StringName, _value: Variant) -> void:
 			_apply_surface_maps(entry["material"] as Material, String(entry["dir"]), entry["surface"] as Dictionary, keys)
 
 
-static func _texture(path: String) -> Texture2D:
+## The texture at `path`; null when it is missing or not imported.
+static func map_at(path: String) -> Texture2D:
 	if not ResourceLoader.exists(path):
 		return null
 	return load(path) as Texture2D

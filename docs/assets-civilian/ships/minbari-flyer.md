@@ -45,7 +45,7 @@ No docking_ports entry; the Flyer lands in a bay (Q93).
 | `pods[]` retro | each bow blade's nose, (±8.35, 0, 0.96), between its two thruster pods, which draw it (Q97) |
 | `rcs[]` | each blade's two thruster pods, (±8.33, ±1.28, 0), firing forward from their holes and tagged `retro` (they draw their side's braking), radius 0.34; the outer hull's front just inside each blade, (±7.42, 0, 1.7), a vectored port: `"vector"` 85° up and down, 80° inboard, 20° outboard, radius 0.27 (6, Q97) |
 | `muzzles[]` | `l_gun`, `r_gun` at the mouths of the bores in the inner hulls' fronts either side of the fuselage, (±3.59, 0, 3.8), firing forward (Q91, Q97) |
-| `cockpit_camera`, `nav_lights.cabin` | inside the glass cap, (0, 0.3, 1.35) (M10-T97: at (0, 1.4, 4.2) the petals filled the view) |
+| `cockpit_camera`, `nav_lights.cabin`, `screens` | in the cabin, (0, 0, 3.38), the round window 1.4 m ahead at the glass cap's foot ("The cabin", below) |
 | `nav_lights` port and starboard, top | the spindles' flanks; the fuselage's crown |
 | Chunks | `body`, `bow`, `tail`, `crossbar`, `spindle_l`, `spindle_r` |
 | Collision | 55 boxes, round runs of the full measured table (T97): the fuselage in four runs, its cap and petals; per side the inner hull, the outer hull and the web in four runs each, the blade in three and its two thruster pods, the two waist pods, the fin and the spindle in two runs each and the rods; the crossbar |
@@ -62,6 +62,17 @@ No docking_ports entry; the Flyer lands in a bay (Q93).
 | Hull points (`loadouts.json`) | 300 |
 | Guns | `assets/weapons/minbari_flyer_plasma.tres`: the Starfury's `pulse_cannon_ef` numbers (10 a shot, the pair 8 shots a second, the same capacitor). Since 2026-12-03 (Q122, M10-T58) each shot is a green beam pulse, not a bolt: an instant lance 1.5 km long, drawn for 0.1 s, the Nial's green (`beam_kind` pulsed, `beam_range_m` 1500; `docs/assets-fighters.md`, "The gun"; architecture §22, "Fighter lances") |
 | Plumes | none from the drive: its nozzle lights and the glow on the spindles' tails follow the thrust, the glow at a fifth while it coasts (`../../assets-capital/engine-light.md`); plumes from the blades' four forward pods when it brakes or turns, and from the inner pods, swung against the thrust, when it slides sideways or vertically (Q97) |
+
+## The cabin
+
+`tools/procgen/parts/minbari_flyer_cockpit.py` (`cockpit_interior.obj`, `mf_cockpit_*`), after the show's cabin for shapes and colors; original geometry.
+
+- **Window:** the Nial's round window with its ring of glyphs, lights, lamps and three screens (`nial_cockpit.window_ring`), 2.2 times the size
+  and as far from the eye, so the view is the Nial's. It stands at the foot of the ship's own glass cap; the look out is glass to its rim.
+- **Room:** slate-blue slanted walls, dark angular panels in three steps with pale gray-blue tiles, black ribbed tubes, yellow bars; a dark
+  console either side with keypads and a flame-orange screen; three seats, a pointed door aft. All of it inside the fuselage.
+- **View:** the fuselage, its petals and the cap carry `canopy` in their paints' names (`cabin_kit.cleared`): the game leaves them out of the
+  cockpit view. From outside the hull is unchanged.
 
 ## Compare command
 

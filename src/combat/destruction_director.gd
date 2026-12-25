@@ -213,7 +213,7 @@ func _on_destroyed(info: HitInfo, combatant: Combatant) -> void:
 			spin = pose[2]
 	var radius: float = combatant.damageable.bounding_radius
 	var hardpoints: Hardpoints = ship.get_hardpoints()
-	var staged: bool = combatant.damageable.zones.layout == DamageZones.Layout.X_FIGHTER and hardpoints.valid and not hardpoints.chunks.is_empty()
+	var staged: bool = combatant.damageable.zones.layout == DamageZones.Layout.X_FIGHTER and hardpoints.valid and _is_starfury(hardpoints.chunks)
 	var first: int = first_chunk(hardpoints.chunks, info, xform) if staged else -1
 	# The ship leaves play in this very tick, before anything else in it looks at it.
 	if combatant == player:
@@ -434,7 +434,9 @@ func _spawn_effects(ship: Ship, xform: Transform3D, velocity: Vector3, spin: Vec
 		if staged:
 			debris.stage_wreck(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, first, ship.livery, ship.running_lights)
 		else:
-			debris.burst(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, ship.livery, true, ship.running_lights)
+			var variant: float = HullSheenMaterial.variant_of_asset(ship.spec.asset_id, ship.display_name())
+			for chunk: DebrisChunk in debris.burst(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, ship.livery, true, ship.running_lights):
+				chunk.set_variant(variant)
 		var pods: CargoPods = CargoPods.of(ship)
 		if pods != null and pods.count > 0:
 			# A Bokmai sheds its mounted pods with its chunks (M5-T16, D59).
@@ -469,6 +471,11 @@ static func capital_blast(cap: CapitalBody, xform: Transform3D) -> Array:
 	var kind: String = section.kind if section != null else BlastTable.DEFAULT_KIND
 	var centre: Vector3 = xform * section.box.get_center() if section != null else xform.origin
 	return [BlastTable.capital_death(ship.type_id, ship.capital_class, cap.faction, kind), centre]
+
+
+# Whether `chunks` are a Starfury's, which breaks up in stages; another hull drawn as an X (the Vorlon fighter) bursts at once.
+static func _is_starfury(chunks: Array[Dictionary]) -> bool:
+	return chunks.any(func(c: Dictionary) -> bool: return StringName(c["name"]) == ZONE_CHUNKS[DamageZones.CABIN])
 
 
 ## The index in `chunks` of the part the killing hit landed on (`info.point` is World-local, put into the ship's frame by

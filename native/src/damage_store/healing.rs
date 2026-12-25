@@ -203,6 +203,8 @@ pub struct HullHealing {
     pub limit_share: f64,
     pub lowest: f64,
     pub quiet_for_s: f64,
+    /// s its healing still stands still (`Hull::pause_healing`).
+    pub paused_s: f64,
     pub beat: Beat,
 }
 
@@ -235,10 +237,18 @@ impl Hull {
                 limit_share,
                 lowest: hp,
                 quiet_for_s: 0.0,
+                paused_s: 0.0,
                 beat: Beat { since_s: 0.0, wait_s: first_s },
             })
         });
         (h.rate, h.quiet_s, h.limit_share) = (rate, quiet_s, limit_share);
+    }
+
+    /// Its healing stands still for `seconds` from now, or longer when it was told so before; its quiet time runs on.
+    pub fn pause_healing(&mut self, seconds: f64) {
+        if let Some(h) = &mut self.heal {
+            h.paused_s = maxf(h.paused_s, h.beat.since_s + seconds);
+        }
     }
 
     // The points it may still regain: up to its limit above its lowest, never past the full hull.
@@ -262,7 +272,9 @@ impl Hull {
             return 0.0;
         };
         h.quiet_for_s += dt;
-        if h.quiet_for_s <= h.quiet_s + SLACK_S || !(room > 0.0) {
+        let paused = h.paused_s > SLACK_S;
+        h.paused_s = maxf(h.paused_s - dt, 0.0);
+        if paused || h.quiet_for_s <= h.quiet_s + SLACK_S || !(room > 0.0) {
             return 0.0;
         }
         let points = (h.rate * max_hp * dt).min(room);

@@ -72,13 +72,18 @@ license: no). The license audit of all 62 STLs (T148's first part) waits; from t
 |---|---|---|---|---|
 | `raider_fighter` | CC BY-NC-SA 4.0 | 8 381 | fighter, 40 000 | move: fits whole |
 | `narn_frazi` | CC BY-NC-SA 4.0 | 18 433 | fighter, 40 000 | moved (T38): drawn whole |
+| `centauri_sentri` | CC BY-NC-SA 4.0 | 11 226 | fighter, 40 000 | moved (T38): drawn whole |
 | `minbari_nial` | CC BY | 30 914 | fighter, 40 000 | move: fits whole |
 | `brakiri_falkosi` | CC BY-NC-SA 4.0 | 6 128 | fighter, 40 000 | built on it (T40), rounded to 34 112 |
+| `vorlon_fighter` | CC BY-NC-SA 4.0 | 43 834 | fighter, 40 000 | built on it (T42), thinned to 38 838 |
 | `drakh_raider` | CC BY-NC-SA 4.0 | 31 020 | cruiser, 60 000 | built on it (T40), 56 470 |
+| `drazi_sunhawk` | CC BY-NC-SA | 134 812 | cruiser, 60 000 | built on it (T29), thinned to 48 081 |
+| `drazi_warbird` | CC BY | 92 725 | cruiser, 60 000 | built on it (T59), thinned to 51 120 |
+| `drazi_stormfalcon` | CC BY-NC-SA | 358 283 | capital, 100 000 | built on it (T30), thinned to 99 404 |
 | `cargo_pod_craft` | CC BY-NC-SA 4.0 | 5 881 | small craft | move |
 | `saturn_4_tanker`, `saturn_8_tanker` | CC BY-NC-SA 4.0 | 14 328 | small craft | move |
 | `saturn_3_freighter` | CC BY-NC-SA 4.0 | 42 402 | small craft, 30 000 | move, thinned |
-| `ea_asimov` | CC BY-NC-SA 4.0 | 67 477 | capital, 100 000 | move when it is next reworked |
+| `ea_asimov` | CC BY-NC-SA 4.0 | 67 477 | capital, 100 000 | moved (T53): drawn whole but for the face and the sphere's skin, 73 213 |
 | `ea_nova` (with guns) | CC BY-NC-SA 4.0 (the gun model CC BY-NC) | 74 887 | capital | move when next reworked; the blend of two models needs a plan |
 | `starfury_aurora` | CC BY-SA | 97 814 | fighter, 40 000 | stay: the player's ship has a cockpit and its own detail; the model would need 60 % thinned |
 | `ea_thunderbolt` | CC BY-NC-SA 4.0 | 186 330 | fighter | stay unless thinned hard (80 %) |

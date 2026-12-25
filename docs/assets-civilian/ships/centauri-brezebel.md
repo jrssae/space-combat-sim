@@ -44,10 +44,34 @@ main sits on the skin and fires clear of it (T108's audit).
 
 **As built:** silhouettes 0.969 / 0.984 / 0.970 against the raw STL, L/W/H 1.000 / 1.000 / 1.003; 71 of 72 section planes at 0.90
 against the moved reference, the upper fin's hook top 0.94 to 0.97 between y 11.6 and 12.29 (T15's 0.94 to 0.98; a cut at
-y 12.3 runs through the hook tip's corners and reads a slab seam as open); 503 of 565 pieces filled; 18 630 drawn triangles
+y 12.3 runs through the hook tip's corners and reads a slab seam as open); 505 of 565 pieces filled; 20 382 drawn triangles
 (T15's build: 16 810); 0.063 m a texel on the 2 048 px atlas (the test's ceiling rises from 0.06 to 0.065: far more skin on the same atlas). One hull,
 no flicker, no bleed (`hull_gates`).
 
 **Waivers** (review of 2026-12-04): the symmetrised build (above); `tip` at z 59.7, 0.03 (past the arm's tip face the game's
-main nozzle stands in for the reference's cone, T15's design); 62 small pieces under 0.90, none under 0.75 (the rim ports' round
+main nozzle stands in for the reference's cone, T15's design); 60 small pieces under 0.90, none under 0.75 (the rim ports' round
 mouths, the C-coils and coil springs, the drum's ribs, fin lamps and grille vanes); the texel ceiling.
+
+### The bow's fittings from their own corners
+
+Three groups of fittings came out badly as thinned slabs: whole faces were missing, since a face with its middle and two corners in the
+hull counted as buried. They are now built from their own corners (`tools/procgen/parts/brezebel_front.py`), and one of their faces is
+left out only when all of it lies inside. Their entries stay in the table, which still counts and places them.
+- **The dorsal fitting:** one raked front with a beveled top edge and five recesses 0.165 m deep, a pane on each recess's floor; the two
+  slanted posts a side and the foot bar; the shoulder's shelf with its rail; the strip on the roof with its ten louvers.
+- **The bow's ports:** 15 oval discs, 1.25 m by 0.56 m, 5 cm proud, that follow the bow's drawn skin.
+- **The fairings' grilles:** 27 slanted vanes behind each of the four front lips, evenly spaced as on the model.
+
+The drawn mesh went from 18 630 to 20 382 triangles.
+
+### The bridge
+
+`cockpit_interior.obj`, drawn by `tools/procgen/parts/centauri_brezebel_cockpit.py` with the kit it shares with the shuttle
+(`parts/centauri_cabin.py`) and the Sentri's `st_cockpit_*` materials.
+- **The view out** is through the ship's five windows: the bridge's front wall lies in the plane of the recesses' floors, and each tall
+  six-sided window stands inside its recess (0.54 m by 1.12 m, 0.93 m apart). The openings are the model's; the panes' backs are not drawn.
+- **The eye** is at (0, 2.68, 2.88) in the authored frame, 0.79 m behind the middle window.
+- **Inside:** the uniform three screens and lamp row on the dash, a long console under the windows and back along both sides (key rows, a
+  vent block, a padded rest), gold-ringed shafts between the windows, a course plot in each upper corner, violet lattices, crew seats, the
+  great fan between two doors on the bulkhead.
+- **Cockpit view:** the bow, its fittings and the panes carry `canopy` in their paints' names, as on the shuttle.

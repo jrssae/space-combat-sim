@@ -6,7 +6,8 @@ extends RefCounted
 ## `free_flight_liveries` setting as `hull=livery` pairs. The player's own ship always wears number 1. Pure.
 
 const SETTING: StringName = &"free_flight_liveries"
-## The choice that names no home: the table's plain livery, with the number the table gives it.
+## The choice that names no home and no wing, on a hull whose table gives its pilot none: the table's plain livery, with the number the
+## table gives it. In a fighter the player leads the usual wing in it.
 const STANDARD: String = "standard"
 ## What the ship list calls the homes; any other is its key made readable.
 const HOME_NAMES: Dictionary = {STANDARD: "Standard", "babylon5": "Babylon 5", "ea_asimov": "Asimov", "ea_hyperion": "Hyperion"}
@@ -16,7 +17,7 @@ const HOME_NAMES: Dictionary = {STANDARD: "Standard", "babylon5": "Babylon 5", "
 static func choices(type: StringName) -> PackedStringArray:
 	var section: Dictionary = _section(type)
 	var out := PackedStringArray()
-	if HomeLivery.by_home(section):
+	if section.has("player") and String((section["player"] as Dictionary).get("wing", "")).is_empty():
 		out.append(STANDARD)
 	for key: String in section.get("liveries", {}):
 		out.append(key)
@@ -66,14 +67,17 @@ static func step(type: StringName, key: String, by: int) -> String:
 static func display_name(type: StringName, key: String) -> String:
 	if key.is_empty():
 		return ""
-	if not HomeLivery.by_home(_section(type)):
+	if key != STANDARD and not HomeLivery.by_home(_section(type)):
 		return "%s wing" % key.capitalize()
 	return String(HOME_NAMES.get(key, key.capitalize()))
 
 
 ## The wing the player leads in `type` as painted now (`BETA`), "" for a hull whose livery is no wing.
 static func wing_name(type: StringName) -> String:
-	return chosen(type).to_upper() if ShipCatalog.is_wing_hull(type) and not HomeLivery.by_home(_section(type)) else ""
+	if not ShipCatalog.is_wing_hull(type) or HomeLivery.by_home(_section(type)):
+		return ""
+	var key: String = chosen(type)
+	return (Livery.PLAYER_WING if key == STANDARD else key).to_upper()
 
 
 ## The paint of the player's `type` in livery `key`; null for a hull with no choice.
@@ -81,7 +85,7 @@ static func paint(type: StringName, key: String) -> Livery:
 	if key.is_empty():
 		return null
 	if key == STANDARD:
-		return Livery.for_wing("", 0, _section(type))
+		return Livery.player(_section(type))
 	return Livery.for_wing(key, Livery.PLAYER_NUMBER, _section(type))
 
 

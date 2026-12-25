@@ -23,7 +23,7 @@ const BALANCE_LIMIT_S: float = 300.0
 ## One row per faction fighter. `gate_seed` is the seed the gate flies; `seeds` the balance tier's sped-up seeds; `min_lost`,
 ## when above 0, counts the ships lost over those seeds instead of asking each seed for one (the Frazi: about one seed in three
 ## loses nobody in seven minutes, 3 of 10 seeds on Godot 4.7.2 and on 4.8; seed 1 loses none on 4.8). `f1` is the share of the
-## time-scale-1 fights the fighter wins, as [low, high], or empty for none.
+## time-scale-1 fights the fighter wins, as [low, high], or empty for none. `foe`: the Starfuries it meets, the allied ones when left out.
 const FIGHTS: Array[Dictionary] = [
 	{"name": "Sentri", "type": &"centauri_sentri", "pilot": &"centauri_fighter", "faction": &"centauri",
 		"scenario": "res://tests/fixtures/scenarios/sentri_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0, "f1": []},
@@ -40,6 +40,13 @@ const FIGHTS: Array[Dictionary] = [
 	{"name": "Falkosi", "type": &"brakiri_falkosi", "pilot": &"brakiri_fighter", "faction": &"brakiri",
 		"scenario": "res://tests/fixtures/scenarios/falkosi_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0,
 		"f1": [0.1, 0.5]},
+	# Against renegade Starfuries, the same ship and pilot as the allied ones: what decides it is the ship. `f1` is empty until its
+	# share is decided: with its nine guns in one volley it won 5 fights of 5.
+	{"name": "Thunderbolt", "type": &"ea_thunderbolt", "pilot": &"ally_starfury", "faction": &"earth_alliance", "foe": &"starfury_renegade",
+		"scenario": "res://tests/fixtures/scenarios/thunderbolt_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0,
+		"f1": []},
+	{"name": "Vorlon fighter", "type": &"vorlon_fighter", "pilot": &"vorlon_fighter", "faction": &"vorlons",
+		"scenario": "res://tests/fixtures/scenarios/vorlon_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0, "f1": []},
 ]
 
 var _scale_backup: float = 1.0
@@ -101,6 +108,10 @@ func _launch(row: Dictionary, seed_value: int, speed_up: float) -> Main:
 	return main
 
 
+func _foe(row: Dictionary) -> StringName:
+	return row.get("foe", STARFURY)
+
+
 func _close(main: Main) -> void:
 	Engine.time_scale = 1.0
 	remove_child(main)
@@ -129,13 +140,13 @@ func _fight(main: Main, row: Dictionary, limit_s: float, until_blooded: bool) ->
 	var left := Vector2i(4, 4)
 	while SimClock.now() - t0 < limit_s and left.x > 0 and left.y > 0:
 		await get_tree().physics_frame
-		var now := Vector2i(_alive(main, type), _alive(main, STARFURY))
+		var now := Vector2i(_alive(main, type), _alive(main, _foe(row)))
 		if now != left:
 			left = now
 			kills.append("%.0f s %d-%d" % [SimClock.now() - t0, left.x, left.y])
-		if until_blooded and not kills.is_empty() and _hull_lost(main, type, 4) > 0.0 and _hull_lost(main, STARFURY, 4) > 0.0:
+		if until_blooded and not kills.is_empty() and _hull_lost(main, type, 4) > 0.0 and _hull_lost(main, _foe(row), 4) > 0.0:
 			break
-	return {"kills": kills, "left": left, "lost": Vector2(_hull_lost(main, type, 4), _hull_lost(main, STARFURY, 4))}
+	return {"kills": kills, "left": left, "lost": Vector2(_hull_lost(main, type, 4), _hull_lost(main, _foe(row), 4))}
 
 
 func _line(row: Dictionary, seed_value: int, fight: Dictionary) -> String:
@@ -162,8 +173,8 @@ func test_the_wings_are_placed_hostile_and_flown_by_their_pilots() -> void:
 		var main: Main = await _launch(row, 1, SPEED_UP)
 		Engine.time_scale = 1.0
 		assert_eq(_alive(main, type), 4, row["name"])
-		assert_eq(_alive(main, STARFURY), 4, row["name"])
-		assert_true(Factions.is_hostile(row["faction"], &"earth_alliance"), "%s: the scenario makes them enemies" % row["name"])
+		assert_eq(_alive(main, _foe(row)), 4, row["name"])
+		assert_true(Factions.is_hostile(row["faction"], ShipCatalog.faction_for(_foe(row))), "%s: the scenario makes them enemies" % row["name"])
 		for c: Combatant in main.ships.alive(type):
 			assert_eq((c.driver.brain as AiPilot).base_profile.resource_path, AiProfile.PATHS[row["pilot"]], c.display_name)
 			assert_eq(c.ship.spec.asset_id, String(type))
@@ -219,7 +230,7 @@ func test_f1_the_fights_at_time_scale_one_go_as_each_fighter_should() -> void:
 			continue
 		var type: StringName = row["type"]
 		var hull_max: float = ShipCatalog.spec_for(type).hull_max
-		var fury_max: float = ShipCatalog.spec_for(STARFURY).hull_max
+		var fury_max: float = ShipCatalog.spec_for(_foe(row)).hull_max
 		var wins: int = 0
 		var lines := PackedStringArray()
 		for seed_value: int in BALANCE_SEEDS:

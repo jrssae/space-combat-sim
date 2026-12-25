@@ -64,11 +64,7 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 
 	var thrusters := ThrusterVisuals.new()
 	thrusters.name = "ThrusterVisuals"
-	thrusters.glow_color = spec.engine_glow_color
-	thrusters.main_plumes = spec.main_plumes
-	thrusters.dark = spec.dark_drive
-	thrusters.main_length_m *= spec.main_plume_scale
-	thrusters.main_radius_m *= spec.main_plume_scale
+	thrusters.take_spec(spec)
 	thrusters.own_ship = combatant.is_player
 	thrusters.instanced = ship.lean
 	if ship.lean:
@@ -122,12 +118,17 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 			combatant.is_player, console_owner, ship.spec.damage_layout)
 	if ship.world != null and not CapitalData.healing_rule(ship.spec.asset_id).is_empty():  # a fighter that heals
 		CapitalRecovery.attach(ship.world).join_craft(combatant.damageable, ship.spec.asset_id)
+	BowShield.join(ship.spec.asset_id, combatant.damageable, combatant.cannon)
+	WingFoldNode.join_fight(ship, combatant.cannon, combatant.damageable)
 	combatant.damageable.ram_safe_dv_mps = ship.spec.ram_safe_dv_mps
 	combatant.damageable.ram_lethal_dv_mps = ship.spec.ram_lethal_dv_mps
+	if ship.spec.weapon != null and ship.spec.weapon.gathers():
+		combatant.cannon.gather_from(_emitters(ship))
 	combatant.cargo_pods = CargoPods.build_for(ship)  # M5-T16: before the turrets, so the hull is whole when they bind
 	if combatant.civilian:
 		SimCore.set_civilian(ship.get_instance_id(), true)
 	_mount_turrets(combatant)
+	combatant.missiles = MissileRack.build_for(ship, not combatant.is_player)
 	if ship.lean:
 		# No marker per muzzle (M4-T35): the cannon fires from the hardpoints' transforms, the World's pool flashes them.
 		var transforms: Array[Transform3D] = ship.get_muzzle_transforms()
@@ -154,6 +155,15 @@ static func _drawn_hulls(ship: Ship) -> Array[MeshInstance3D]:
 		var node := ship.get_node_or_null(NodePath(node_name)) as MeshInstance3D
 		if node != null:
 			out.append(node)
+	return out
+
+
+# Where the hull's `emitters` stand, in its frame.
+static func _emitters(ship: Ship) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for entry: Variant in ship.get_hardpoints().raw.get("emitters", []) as Array:
+		var at: Array = (entry as Dictionary)["position"]
+		out.append(Vector3(at[0], at[1], at[2]))
 	return out
 
 

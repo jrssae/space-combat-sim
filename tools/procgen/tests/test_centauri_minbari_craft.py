@@ -34,6 +34,7 @@ from tools.procgen.core.seams import Hexes
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
 from tools.procgen.styles import centauri_shuttle as cs_style
 from tools.procgen.styles import minbari_flyer as mf_style
+from tools.procgen.tests.test_centauri_cabins import assert_built_cabin
 from tools.procgen.tests.test_ea_shuttles import PILOT_TERMS, inside_primitive
 from tools.procgen.tests.mesh_checks import TEST_OPTIONS, assert_chunks_cut_the_hull, assert_hull_mesh, assert_mirror_symmetric, glowing_points, painted_faces, painted_points
 
@@ -186,7 +187,7 @@ class CraftChecks:
         keys = {"asset_id", "generator_version", "frame", "units", "length_m", "span_m", "height_m", "mass_kg",
                 "inertia_estimate_kg_m2", "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods", "rcs",
                 "collision", "nav_lights", "turrets", "docking_ports", "chunks"}  # fmt: skip
-        self.assertEqual(set(self.hp), keys)
+        self.assertEqual(set(self.hp), keys | ({"screens"} if self.CRAFT.cabin else set()))
         self.assertEqual(self.hp["turrets"], [], "no turrets")
         self.assertEqual(self.hp["docking_ports"], [], "it lands in bays (Q93)")
         self.assertGreater(self.hp["mass_kg"], 0.0)
@@ -281,6 +282,10 @@ class CentauriShuttleTests(CraftChecks, unittest.TestCase):
     THRUST_Y = -2.28  # the nozzles' axes
     PORTS = {"r_nose", "l_nose", "nose_up", "nose_down", "r_root", "l_root", "r_root_up", "l_root_up", "r_root_down", "l_root_down"}
     TEXEL_MAX = 0.05  # T97: three and a half times the first build's skin (both wing skins, the pocket, the engines) on the same atlas
+
+    def test_the_cabin_wears_its_light_and_shows_the_screens(self) -> None:
+        self.assertIn("cockpit_interior.obj", {p.name for p in self.out_a.files})
+        assert_built_cabin(self, self.dir_a, self.hp)
 
     def test_the_wing_roots_lift_and_roll_it(self) -> None:
         """Q97: a port up and a port down on each wing's root, beside the side thruster, for the lift and the roll."""

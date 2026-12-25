@@ -24,7 +24,9 @@ from tools.procgen.tests import beam_checks
 
 # Hulls whose modules take a minute or more to make: checked in the test that makes them anyway.
 ELSEWHERE = {"ea_omega": "test_ea_omega_modules.py", "minbari_sharlin": "test_minbari_sharlin_layout.py",
-             "shadow_battlecrab": "test_shadow_battlecrab.py", "drakh_raider": "test_drakh_raider.py"}
+             "isa_victory": "test_isa_victory_layout.py",
+             "shadow_battlecrab": "test_shadow_battlecrab.py", "drakh_raider": "test_drakh_raider.py", "drazi_sunhawk": "drazi_hawk_checks.py",
+             "drazi_stormfalcon": "test_drazi_stormfalcon.py", "drazi_warbird": "drazi_hawk_checks.py", "ea_warlock": "test_ea_warlock.py"}
 
 
 def capitals() -> Iterator[tuple[str, ModuleType]]:
@@ -42,7 +44,7 @@ class BeamMuzzleTests(unittest.TestCase):
             if name not in ELSEWHERE:
                 needs = [p for p in inspect.signature(module.spec).parameters.values() if p.default is p.empty]
                 counts[name] = beam_checks.check(self, name, cap.all_modules(module.spec(*[BuildContext(Path("."), seed=42) for _ in needs])))
-        self.assertEqual({n: k for n, k in counts.items() if k}, {"ea_hyperion": 2, "capital_test_cruiser": 2, "isa_whitestar": 1, "narn_gquan": 2,
+        self.assertEqual({n: k for n, k in counts.items() if k}, {"drakh_carrier": 1, "ea_hyperion": 2, "capital_test_cruiser": 2, "isa_whitestar": 1, "narn_gquan": 2,
                                                                     "organic_test_hull": 1})
 
     def test_the_slow_hulls_are_checked_where_they_are_made(self) -> None:

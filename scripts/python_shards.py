@@ -34,6 +34,7 @@ PACKAGE = "tools.procgen.tests"
 WEIGHTS: dict[str, float] = {
     "test_ea_asimov": 1067,
     "test_saturn_family": 724,
+    "test_ea_mining_transport": 600,  # from a busy desktop, until it has run on CI
     "test_raider_strike_carrier": 439,
     "test_ea_omega_build": 396,
     "test_station_ref_flicker": 336,
@@ -44,29 +45,42 @@ WEIGHTS: dict[str, float] = {
     "test_babylon5_station_ref": 220,
     "test_raider_fighter": 202,
     "test_starfury_aurora": 202,
+    "test_ea_thunderbolt": 200,  # estimated, until it has run on CI
     "test_textured_hulls": 198,
     "test_ea_nova": 196,
     "test_ea_omega_modules": 181,
     "test_minbari_sharlin": 400,  # this and its layout from a busy desktop, until they have run on CI
     "test_minbari_sharlin_layout": 110,
     "test_isa_whitestar": 300,  # from a busy desktop too
+    "test_isa_victory": 400,  # this and its layout estimated from the Sharlin's, until they have run on CI
+    "test_isa_victory_layout": 90,
     "test_shadow_battlecrab": 200,
     "test_drakh_raider": 200,
+    "test_drazi_sunhawk": 200,
+    "test_drazi_warbird": 200,
+    "test_ea_warlock": 400,  # from a busy desktop as well
     "test_isa_whitestar_door": 300,  # and this, which shares the build above when both run in one shard
     "test_narn_gquan": 200,
+    "test_ea_explorer": 300,
+    "test_drazi_stormfalcon": 200,
+    "test_drakh_carrier": 600,  # a first guess, from a busy desktop
     "test_centauri_primus": 170,  # this and the next estimated from the Nova's, until they have run on CI
     "test_centauri_primus_layout": 60,
-    "test_centauri_brezebel": 167,
+    "test_centauri_brezebel": 220,  # with its bridge; this and the cabins from a busy desktop
     "test_organic_test_hull": 155,
     "test_brakiri_bokmai": 149,
     "test_ea_shuttles": 145,
     "test_textured_mesh": 114,
     "test_brakiri_avioki": 109,
+    "test_ea_thunderbolt_far": 100,  # estimated
+    "test_ea_thunderbolt_paint": 100,  # estimated
     "test_starfury_hardpoints": 80,
     "test_station_ref_points": 80,
     "test_seams": 69,
     "test_centauri_brezebel_recipe": 65,
+    "test_centauri_cabins": 45,
     "test_ea_work_ships": 64,
+    "test_ea_cockpits": 130,
     "test_asteroids": 55,
     "test_skylark_recipe": 55,
     "test_capital_test_cruiser": 50,
@@ -84,14 +98,14 @@ WEIGHTS: dict[str, float] = {
     "test_asset_parts": 21,  # estimated, until it has run on CI
     "test_planet": 21,
     "test_brakiri_falkosi": 45,
+    "test_vorlon_fighter": 150,  # estimated, until it has run on CI
     "test_drazi_sky_serpent": 20,
     "test_brakiri_bokmai_recipe": 19,
     "test_station_ref_cobra": 18,
     "test_ea_panama_recipe": 17,
     "test_sky_default": 16,
-    "test_ea_thunderbolt": 15,
     "test_tests_for": 13,
-    "test_centauri_sentri": 11,
+    "test_centauri_sentri": 190,  # rebuilt from its model; from a busy desktop, until it has run on CI
     "test_minbari_nial": 300,  # rebuilt from its model; from a busy desktop, until it has run on CI
     "test_textures": 11,
     "test_sfx_combat": 10,

@@ -31,6 +31,8 @@ from ..core.civilian import CENTRE, LONE, RIGHT, Piece
 from ..core.geometry import Material, Mesh, box
 from ..styles import Style
 from . import Anchor, Collision, Part, flat_fill, slabs
+from . import ea_shuttle_cabin as cabin
+from .ea_shuttle_cabin import EYE
 from .narn import LoftSolid
 from .solids import Solid, union
 
@@ -42,7 +44,6 @@ MIRROR = np.array([-1.0, 1.0, 1.0])
 HULL_MASS_KG = 478_700.0  # shared out by each shell's measured skin
 CHUNK_CUTS = (11.11, 26.09)  # where the hull breaks into bow, cabin and stern (z)
 CHUNKS = ("bow", "cabin", "stern")
-EYE = (0.0, 2.38, 5.9)  # the pilot's eye behind the hood's window
 LEAN_TOL_M = 0.03  # the thinned mesh strays this far from the table at most: under a texel
 LEAN_FINE_M, LEAN_SLENDER_M = 0.01, 0.6  # a shell thinner than the second is thinned by the first
 ENGINE_R = 1.22  # each engine panel's plume
@@ -355,10 +356,11 @@ def material_of(style: Style, role: str) -> Material:
     if role.startswith(HIDDEN):
         material = material_of(style, role[len(HIDDEN) :])
         return replace(material, name=material.name + HIDDEN)
-    if role != SLOT_ROLE:
+    if role not in (SLOT_ROLE, cabin.WELL_ROLE):
         return style.material(role)
     glass = style.material("canopy_glass")
-    return replace(glass, name=f"{glass.name}_slot", roughness=1.0)
+    paint = glass if role == SLOT_ROLE else style.material("hull_dark")
+    return replace(paint, name=f"{glass.name}_{'slot' if role == SLOT_ROLE else 'well'}", roughness=1.0)
 
 
 def soup(style: Style, batches: Sequence[tuple[np.ndarray, list[str], np.ndarray]], chart_of: Callable = charted) -> Mesh:
@@ -416,6 +418,14 @@ def shut_in(entry: dict, tris: np.ndarray, margin: float = BURIED_M, push: float
             # A shell of a mirrored pair stands for its twin too.
             inside |= solid.contains(flat if other["side"] == "a" else starboard, margin)
     return inside.reshape(len(tris), -1).all(axis=1)
+
+
+def hide(mesh: Mesh, faces: np.ndarray) -> Mesh:
+    """The mesh with the chosen ``faces`` marked hidden: they stay part of its shape and are not drawn (``drawn``)."""
+    if not faces.any():
+        return mesh
+    twins = tuple(replace(m, name=m.name + HIDDEN) for m in mesh.materials)
+    return replace(mesh, materials=mesh.materials + twins, face_material=mesh.face_material + len(mesh.materials) * faces)
 
 
 def drawn(mesh: Mesh) -> Mesh:
@@ -660,7 +670,14 @@ def hull_pieces(style: Style, full: bool = False) -> list[Piece]:
         (tris, shut), table = hull_skin(span, full), hull_skin(span, full=True)[0]
         lo, hi = table.reshape(-1, 3).min(axis=0), table.reshape(-1, 3).max(axis=0)
         slots = in_slots(tris) if chunk == SLOTTED else np.zeros(len(tris), dtype=bool)
-        mesh = soup(style, [(tris, [SLOT_ROLE if dark else "hull" for dark in slots], shut | shut_in(entry, tris))])
+        open_ = cabin.floors(tris, slots, chine(tris)[0]) if slots.any() else slots
+        kinds = [HIDDEN + SLOT_ROLE if o else SLOT_ROLE if s else cabin.CABIN_ROLE if c else "hull" for o, s, c in zip(open_, slots, cabin.in_cabin(tris), strict=True)]
+        unseen = shut | shut_in(entry, tris)
+        if slots.any():  # the slots stand open to the space inside; their floors stay as hidden faces, so the hull keeps its shape
+            wells = cabin.wells()
+            tris, kinds = np.concatenate([tris, wells]), kinds + [cabin.WELL_ROLE] * len(wells)
+            slots, unseen = (np.concatenate([a, np.ones(len(wells), dtype=bool)]) for a in (slots, unseen))  # one dark tone: a sliver of the atlas does
+        mesh = soup(style, [(tris, kinds, unseen)])
         if slots.any():
             mesh = replace(mesh, vertex_normal=slot_normals(tris, slots))
         # A box down the middle, inside the chines: it closes the hit volumes where a chunk breaks off.
@@ -703,7 +720,7 @@ def assemble(style: Style, full: bool = False) -> list[Piece]:
         batches = []
         for entry, shell in members:
             tris = skin(entry, shell, full)
-            kinds = roles(entry, shell, tris)
+            kinds = [cabin.CABIN_ROLE if inside and kind == "hull" else kind for kind, inside in zip(roles(entry, shell, tris), cabin.in_cabin(tris), strict=True)]
             if not full:
                 kinds = [HIDDEN + kind if gone else kind for kind, gone in zip(kinds, hidden(entry, tris), strict=True)]
             batches.append((tris, kinds, shut_in(entry, tris)))

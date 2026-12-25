@@ -287,68 +287,37 @@ in `test_textured_mesh.py`, `test_textures.py`, `test_livery.py`; the Godot half
 
 ## Thunderbolt (`ea_thunderbolt`, M10-T50)
 
-The Earth Alliance Thunderbolt as a **model only** (M11 gives it a `ShipSpec`, a cockpit and its unlock), on the Starfury's
-generator: `tools/procgen/assets/ea_thunderbolt.py` places parts from `parts/thunderbolt.py` in the Earthforce fighter
-finish repainted (`styles/ea_thunderbolt.py`), with the surface drawn by `layouts.thunderbolt()`. Outputs as the Starfury's
-table above (`ea_thunderbolt.glb`, the four maps and their `_low` set, the digit atlas, the OBJ, five chunks, `hardpoints.json`,
-`manifest.json`), without a cockpit interior. It has no `ShipSpec` and no catalogue entry: nothing in the game spawns it yet.
+The Earth Alliance Thunderbolt, a fighter the player and the AI fly. **The hull is a fan model itself** (alpokemon's thing:3727755, CC BY-NC-SA,
+`docs/third-party.md`; Git LFS, `assets/source/ea_thunderbolt/`): every build converts the file, and without it the build says so and the tests skip.
+`tools/procgen/assets/ea_thunderbolt.py` puts together the parts of `parts/thunderbolt_hull.py` (read and sorted by `parts/thunderbolt_source.py`),
+`parts/thunderbolt_cockpit.py` and the paint of `parts/thunderbolt_paint.py` in the finish of `styles/ea_thunderbolt.py`. Outputs as the Starfury's table
+above, plus a far mesh.
 
-- **Reference.** `references/EA_Thunderbolt_fighter.stl` at 16.24 m, squared up with `--turn z=42` (the file lies 42 degrees
-  askew about its z; `refview` and `compare` turn it before the mapping `--right=-x --up=+z --aft=+y`). The authored frame is
-  the reference's ship frame: the nose at z = 0, +z aft, x and y on its box centre; `manifest.centroid_offset` is
-  (0, -0.213, 10.199).
-- **Shape.** A long two-seat fuselage with a glazed spine (two panes, a dark cabin floor under them), a chin box, three
-  guns under the nose with a store behind each side gun; two wing plates a side, a delta over the fuselage inboard, swept
-  back to x = 3.25 and bent forward again into the pods, a small blister on each near the kink; a trunk between the plates,
-  a block on the upper deck's rear, a cannon housing in each upper wing root and a store under each lower one; four
-  eight-sided pods (5.3 m) with a recessed collar, a retro bell in the nose and three thruster ports; behind each an engine
-  on a thin shaft, plates round it (the inner one a long prong) and a fin swept inboard. The lower pods are the upper ones
-  moved down 3.99 m, not mirrored; wings and tails are authored per level, the port side mirrors starboard. 16.24 m long,
-  12.05 m across, 6.34 m tall.
-- **Fidelity (the 90 % rule).** Top 0.926, side 0.941, front 0.908; length 1.000, width 1.004, height 1.000 of the model's
-  (`.venv/bin/python3 -I tools/refview/compare.py references/EA_Thunderbolt_fighter.stl ea_thunderbolt --length 16.24
-  --right=-x --up=+z --aft=+y --turn z=42`; overlays in `references/screenshots/M10-T50 Thunderbolt/compare/`). The model's
-  0.2 m gap at z = 8.4 to 8.6 (where its print halves meet) is closed here and costs about two points from above and from
-  the side.
-- **Hardpoints** (the Starfury's contract, centred Godot frame): `muzzles` in firing order `nose`, `left`, `right` (the
-  battery under the chin), `root_left`, `root_right` (the cannons in the upper wing roots), all along -Z; four `pods` `ur`,
-  `lr`, `ul`, `ll` at x = +-5.22 (the main bell in the tail, 4.3 m aft of the origin; the retro bell in the pod's nose);
-  twelve cosmetic `rcs` ports (outboard, up and down on each pod) with pilot tags; `nav_lights` (red and green on the upper
-  pods' tops, white on the deck's rear block, a lamp over the deck, the cabin glow at the front seat); `cockpit_camera` at
-  the front seat under the first pane; the centre of mass trimmed onto the four bells' centre line. No `screens`.
-- **Collision.** 44 primitives, named by part: the fuselage in three boxes along its length, canopy, chin, gun battery,
-  the two cannon housings and stores, trunk and block, each deck in two steps (the narrow delta, the full width), and per
-  arm two wing panels swept with the plate, the pod's body and nose block, a capsule round the engine and its plates, the
-  long prong and the fin as plates' boxes. They cover 99.7 % of the surface samples within 0.15 m and leave the space ahead
-  of the swept wings, between the wings and ahead of the fins free.
-- **Chunks.** `cabin` and `arm_ur`, `arm_lr`, `arm_ul`, `arm_ll` (a wing, a pod and a tail each), every one with its
-  textured mesh cut from the hull's and its `joint` where the wing leaves the centre body (x = +-1.8): the X-fighter's
-  damage zones fit as they are.
-- **Liveries.** The mesh takes wing liveries in the Starfury's zones (fuselage, canopy, chin and trunk as the fuselage, the
-  decks and wings as upper and lower struts, pods, the tails as claws, the gun battery as the gun mount), so every named
-  and fallback livery paints it; M11 may want patterns of its own (the Starfury's are placed for its shorter body).
-- **Look** (the maintainer's choice of three, 2026-11-20): the show's pale grey-white with dark seams, red bands across
-  the wings (x = 2.25 to 2.75), round the pods behind their collars and on the fin tips, a black anti-glare strip ahead of
-  the windscreen, "EA" on the flanks, bare-metal engines and plates. The cabin's red light is dimmer than the Starfury's
-  (far more glass shows).
-- **Budget (Q38, a fighter).** 8 600 triangles of 40 000. One 2 048 px atlas at 1.7 cm a texel (65.9 % filled) with a
-  4 096 px normal map: 29.3 MB of 32. The low set is a mip level down, its glow map included (Q52: the maintainer compared
-  it with a full-size low set and chose the half size for new fighters): 7.3 MB of 10. **Video memory measured** (RX 6950
-  XT, `forward_plus`, 1920x1080, the game's scene with and without the model): 32 MB with the high set, 8 MB with the low.
-- **In the game.** `MeshAssets` gives the fighters' livery and glass materials the glow map of the texture set in use
-  (M10-T05's open point): this hull's low set names its own half-size one, the Starfury's still shares the full one.
-- **Sheets.** `scripts/model_sheet.sh` photographs a model the game has no `ShipSpec` for (the game's scene, light and
-  materials; any texture set, light, view and livery; `-` for the empty scene's video memory) and
-  `tools/refview/model_sheets.py` lays the shots out. In `references/screenshots/M10-T50 Thunderbolt/`: `look_sheet.png`
-  (8, 30 and 150 m lit and lit from behind, the square views, close views, the low set, two liveries), `option_sheet.png`
-  (the three looks offered) and `low_set_half_vs_full_lit.png`, `_dark.png` (Q52's comparison). Judging the look is (H).
-- **Tests.** `tools/procgen/tests/test_ea_thunderbolt.py` (22: files, the low set's sizes, budget, zones, the look's paint,
-  dimensions, the pods moved not mirrored, the 90 % compare where the model is present, frames, exact x symmetry, chunks
-  and joints, hardpoints, collision coverage and what it leaves free, determinism by SHA-256);
-  `tests/integration/test_ea_thunderbolt.gd` (4: the import with the livery and glass shaders, the low set's four maps at
-  half size switched by `settings.texture_detail`, the Starfury's glow map left as it was, hardpoints and chunks);
-  `test_refview.py` and `test_refview_compare.py` hold the turn.
-- **Known limits.** Faces buried in other parts (the decks inside the fuselage, the plates' ends in the pods) still take
-  atlas space. The model's small parts are simplified: the gun cluster's pipework, the stores' fins and rails, the engines'
-  plates (flat where the model's are bent), the hatches (drawn, not built). The retro bells and the thruster ports glow
-  always, as the Starfury's do until its flight model drives them.
+- **Frame.** Authored: the nose at z = 0, +z aft, meters; starboard is the model's, port mirrors it. The files are centered on the hull's centroid.
+- **Shape.** 15.54 x 11.66 x 6.16 m. Corners closer than 12 mm are merged, the cut the model was sliced along for printing is closed, the wings are cut
+  from the decks and capped. Silhouettes top 0.977, side 0.991, front 0.944 against the model; every section above 0.89 (own test).
+- **Guns.** Nine muzzles, each on its barrel's mouth: the cannon under the nose, two pairs at the chin, two barrels at each wing root. **All nine fire
+  together** (`assets/weapons/thunderbolt_guns.tres`, `fire_linked`): nine bolts of 4 every 0.45 s, the Starfury's hull points a second in a volley and over a
+  long burst. The weapon switch lets them take turns.
+- **Flight** (`assets/ships/ea_thunderbolt.tres`), against the Starfury: 54 t (an eighth more), mains and turn-in a tenth harder, brakes and side
+  thrust the same, top rates 64, 64 and 96 deg/s, hull 360. The mass and inertia are the hull's own (`mass_kg`, `inertia_estimate_kg_m2`). Far off it fights with
+  `tier_hit_scale` 2.3: losses of 1.5 Starfuries' hull to one of its own, 1.6 in full.
+- **Engines and jets.** Four pods (`ur`, `lr`, `ul`, `ll`), each with a main bell in the engine unit behind it and a braking jet in its nose, whose plumes are warm
+  yellow with a halo (`ShipSpec.retro_glow_color`, `JetHalos`); 20 side jets, so every turn and slide shows one. `engine_units` lists each engine, its
+  prongs and its fin as one part with the shaft it can turn about; nothing turns them in the game yet.
+- **Missiles.** A rack under each lower wing; `missile_stations` lists where the six hang, in the order they are fired. One round is a file of its own
+  (`missile.obj`, `parts/thunderbolt_missile.py`: 2.5 m, 320 triangles, four fins), which the game draws at every station still full and takes away as it is fired
+  (`MissileRack`, `docs/architecture/capital-ships/fighter-missiles.md`).
+- **Cockpit.** Brown V struts, a low console, the uniform screens and lamps (M10-T103), the nose in view. Where the wing's livery recolors the stripes, that nose
+  is painted in its color too (`ShipLooks`).
+- **Paint and liveries.** Cool white, the red on the pods' noses, the nose's top, the engines' collars and long stripes on wings and fins. **A wing recolors
+  those same stripes** and none of the Starfuries' patterns: the albedo's alpha is the stripes' mask, `mesh.livery.stripe_paint` the red it replaces
+  (`hull_livery.gdshader`, `recolors_stripe`). The player's ship and one without a wing are red. What the paint is lies apart from the shape
+  (`parts/thunderbolt_paint.py`, `styles/ea_thunderbolt.py`, `test_ea_thunderbolt_paint.py`).
+- **Collision.** 47 shapes; 97 % of the surface within 15 cm of one, the space between the wings and ahead of the fins free.
+- **Chunks.** `cabin` and `arm_ur`, `arm_lr`, `arm_ul`, `arm_ll`: the X-fighter's damage zones fit as they are.
+- **Budget (Q38, a fighter).** About 30 600 of 40 000 triangles; one 2 048 px atlas with a 4 096 px normal map, 29.3 MB, and 7.3 MB for the low set, a mip level
+  down (Q52). **Far mesh** from 123 m, 4 830 triangles: twice a fighter's share, for with less its open wings and thin fins leave the outline; its 512 px map has a texel each 7 cm, or the stripes run. It keeps the
+  stripes' mask, so a wing's color shows from afar.
+- **Tests.** `test_ea_thunderbolt.py` (shape, hardpoints, collision, budget, determinism), `_paint.py`, `_far.py`; `tests/unit/test_ea_thunderbolt.gd` (flight,
+  guns, livery from afar and on the nose), `tests/integration/test_ea_thunderbolt.gd` (the import and the texture sets), a row in `test_faction_fights.gd`.

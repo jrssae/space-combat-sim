@@ -4,8 +4,8 @@ extends GutTest
 ## runs the engines (the hangar, the low-attention tier) it rests, and a piece broken off has none. Every hull that paints one brings the
 ## data it needs. How it looks is (H).
 
-const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drakh_raider"]
-const FLYER: StringName = &"minbari_flyer"
+const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drazi_warbird", &"drakh_raider", &"drakh_carrier"]
+const SMALL_CRAFT: Array[StringName] = [&"minbari_flyer", &"centauri_sentri"]
 const REST: float = 0.2
 const SPEED_UP: float = 4.0
 const FAR_OFF_MPS: float = 400.0
@@ -89,7 +89,9 @@ func _engines(cap: CapitalShip) -> Array:
 func _assert_shown(cap: CapitalShip, level: float, what: String) -> void:
 	var nodes: Array[MeshInstance3D] = _lit_nodes(cap)
 	# The Primus's throats are too deep in for its far mesh to show their paint: there its bright hearts are the light.
-	assert_eq(nodes.size(), 1 if cap.tip_lights != null and cap.tip_lights.has_drive() else 2, "%s: the hull and its far mesh" % what)
+	var far: int = nodes.filter(cap.hull_piece.is_far_level).size()
+	assert_eq(far, 0 if cap.tip_lights != null and cap.tip_lights.has_drive() else 1, "%s: the far mesh" % what)
+	assert_gt(nodes.size() - far, 0, "%s: the hull, or those of its sections that hold a part of the drive" % what)
 	for node: MeshInstance3D in nodes:
 		var shown: Vector4 = node.get_instance_shader_parameter(DriveLight.LEVELS)
 		for i: int in _engines(cap).size():
@@ -108,14 +110,14 @@ func test_it_is_dim_coasting_and_full_under_thrust_near_and_far() -> void:
 			continue
 		assert_null(plumes.multimesh, "%s: no plume" % type)
 		await _fly(1.0)
-		_assert_shown(cap, REST, "%s at rest" % type)
+		_assert_shown(cap, cap.spec.engine_idle_glow, "%s at rest" % type)
 		assert_true(plumes.is_settled(), "%s: no work while nothing changes" % type)
 		_course(cap, FAR_OFF_MPS)
 		await _fly(2.0)
 		_assert_shown(cap, 1.0, "%s under thrust" % type)
 		cap.set_course(-cap.global_basis.z, cap.linear_velocity)
 		await _fly(2.0)
-		_assert_shown(cap, REST, "%s as it coasts" % type)
+		_assert_shown(cap, cap.spec.engine_idle_glow, "%s as it coasts" % type)
 		cap.queue_free()
 		await wait_physics_frames(2)
 
@@ -181,15 +183,23 @@ func _assert_tips(tips: CapitalTipLights, level: float, what: String) -> void:
 
 
 func test_the_flyers_drive_follows_its_thrust() -> void:
+	await _assert_small_drive(&"minbari_flyer")
+
+
+func test_the_sentris_drive_follows_its_thrust() -> void:
+	await _assert_small_drive(&"centauri_sentri")
+
+
+func _assert_small_drive(type: StringName) -> void:
 	var world := WorldFrame.new()
 	add_child_autofree(world)
 	var projectiles := Node3D.new()
 	world.add_child(projectiles)
-	var flyer: Combatant = ShipAssembly.build(ShipCatalog.spec_for(FLYER), world, projectiles, {ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE, ShipAssembly.OPT_DISPLAY_NAME: "Flyer"})
+	var flyer: Combatant = ShipAssembly.build(ShipCatalog.spec_for(type), world, projectiles, {ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE, ShipAssembly.OPT_DISPLAY_NAME: str(type)})
 	world.spawn(flyer.ship, world.to_universe(Vector3.ZERO))
 	await wait_physics_frames(2)
 	var hull := flyer.ship.get_node(^"Hull") as MeshInstance3D
-	assert_false(DriveLight.materials_of(hull.mesh).is_empty(), "its tail is on a surface of its own")
+	assert_false(DriveLight.materials_of(hull.mesh).is_empty(), "%s: its light is on a surface of its own" % type)
 	flyer.ship.set_assist(false)
 	for thrust: float in [0.0, 1.0, 0.0]:
 		var command := FlightCommand.new()
@@ -200,13 +210,14 @@ func test_the_flyers_drive_follows_its_thrust() -> void:
 		flyer.thrusters.advance(1.0)
 		flyer.thrusters.advance(1.0)
 		var shown: Vector4 = hull.get_instance_shader_parameter(DriveLight.LEVELS)
-		assert_almost_eq(shown[0], REST if thrust == 0.0 else 1.0, 0.02, "thrust %.0f" % thrust)
+		for i: int in flyer.ship.get_layout().pod_count():
+			assert_almost_eq(shown[i], REST if thrust == 0.0 else 1.0, 0.02, "%s: thrust %.0f, engine %d" % [type, thrust, i])
 	flyer.thrusters.reset()
-	assert_almost_eq((hull.get_instance_shader_parameter(DriveLight.LEVELS) as Vector4)[0], REST, 1e-4, "back in play it starts as it coasts")
+	assert_almost_eq((hull.get_instance_shader_parameter(DriveLight.LEVELS) as Vector4)[0], REST, 1e-4, "%s: back in play it starts as it coasts" % type)
 
 
 func test_a_piece_of_a_broken_ship_has_no_drive_light() -> void:
-	for type: StringName in HULLS + [FLYER]:
+	for type: StringName in HULLS + SMALL_CRAFT:
 		var spec: ShipSpec = ShipCatalog.hull_spec(type) if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
 		var dir: String = Ship.asset_dir(spec)
 		var hardpoints: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(spec.hardpoints_path()))
@@ -228,7 +239,7 @@ func test_every_drive_with_no_plume_shows_none_or_follows_its_thrust() -> void:
 		if spec == null:
 			continue
 		var surfaces: Array = MeshAssets.read_manifest(spec.asset_id).get("mesh", {}).get("surfaces", [])
-		assert_eq(missing_for_a_drive(type, spec, surfaces.any(DriveLight.wants)), PackedStringArray())
+		assert_eq(missing_for_a_drive(type, spec, surfaces.any(func(s: Dictionary) -> bool: return DriveLight.wants(s) and not DriveLight.follows_beam(s))), PackedStringArray())
 
 
 # What `type` lacks, each line saying what to change.

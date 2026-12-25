@@ -2,7 +2,7 @@
 
 ### §22.31 Parts with two poses, and emitters whose beams meet (M10-T36)
 
-Tests: `test_capital_poses`, `test_beam_focus`, Rust `rotors::tests`.
+Tests: `test_capital_poses`, `test_opening_hull`, `test_ea_mining_transport`, `test_beam_focus`, Rust `rotors::tests`.
 
 - **Parts with two poses.** A piece whose manifest entry has `swing {closed_deg, move_s}` in place of a spin is a
   `CapitalPosedPart`: modeled open, it closes round its `axis` through its `pivot` by `closed_deg` (up to 180, either way) in
@@ -11,11 +11,17 @@ Tests: `test_capital_poses`, `test_beam_focus`, Rust `rotors::tests`.
   closed while the ship fights (its brain engages, its pilot fires, or it is hit) until `poses.calm_s` (`capitals.json`) after,
   while a craft is at its dock, and while anyone holds it with `hold_closed(who, on)`. A capital has no docking of its own yet:
   whoever adds it calls that. Without power the parts stay as they are; `reset()` (pool, respawn) opens them at once.
-  One turn round one joint: no slide, no second joint. The generators' crossing check still sweeps such a piece all the way round.
+  One turn round one joint, or one slide along one line. The generators' crossing check still sweeps a turning piece all the way round.
+- **A hull that opens by order** (the mining transport). A swing `{open_m, move_s}` is modeled closed and slides `open_m` along its `axis`.
+  Such a ship flies closed: `ship.poses.order_open(true)` opens it once it lies still (under `poses.still_mps`), `order_open(false)` shuts
+  it, and so do the holders above and a brain that sends it anywhere (`LEAVING`). Until it is shut `ship.stands_open()` holds:
+  `hulk_command` empties every flight command, the player's too; it neither jumps (`CapitalRetreat.STANDS_OPEN`, `JumpPointPool`) nor takes a craft on its
+  collars (`ShipDock.closed_reason`). A piece with `runs_open` turns at its `spin_rad_s` only then (`capital_set_rotor_spin`), and
+  lights of role `hold` burn only then (`CapitalBayLamps`). Console: `capital parts open`, `close`, `free`. No brain or key orders it yet.
 - **Emitters that meet.** `hardpoints.json` may list `emitters` (`name`, `section`, `position`, `forward`; two or more, on the
   hull that does not turn) and one `meeting_point` (`name`, `position`); one without the other is refused. `BeamFocus`
   (`ship.beam_focus`) holds them. It fires nothing: that is the weapon's.
-- **What a hull brings.** For moving parts, `PieceSpec(name, atlas, pivot, axis, closed_deg, move_s)` per part and its sections on
-  that piece. For the emitters, hardpoints of kind `emitter` and `CapitalSpec.meeting_point`. For two paints, a sheen with
+- **What a hull brings.** For moving parts, `PieceSpec(name, atlas, pivot, axis, closed_deg, move_s)` per part (`open_m` for
+  a slide, `runs_open` for what turns in a hold; `CapitalSpec.indoors` puts the hold's walls on the interior layer) and its sections on that piece. For the emitters, hardpoints of kind `emitter` and `CapitalSpec.meeting_point`. For two paints, a sheen with
   `variant_share` 0.2 and its second colors (`docs/assets-capital/shared.md`): the display name picks, so a ship keeps its
   paint, on its moving parts too. No script. A broken swing or focus stops the build with a warning that names the entry.

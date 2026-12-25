@@ -16,6 +16,8 @@ var damageable: Damageable = null
 var driver: AiPilotDriver = null
 ## The defensive turrets (M5-T21), one per `turrets[]` entry of the hull's hardpoints, built when the ship is ready.
 var turrets: Array[TurretMount] = []
+## The missiles under its wings, or null for a hull that carries none.
+var missiles: MissileRack = null
 ## A civilian ship (M5-T21): other civilians' turrets defend it too.
 var civilian: bool = false
 ## The hull's removable cargo pods (M5-T16: the Bokmai), or null for a hull without pod mounts.
@@ -37,4 +39,12 @@ var home_assigned: bool = false
 func apply_commands(flight: FlightCommand, combat: CombatCommand) -> void:
 	ship.set_flight_command(flight)
 	ship.set_combat_command(combat)
-	cannon.set_combat_command(combat)
+	cannon.set_combat_command(missiles.take(combat, cannon) if missiles != null else combat)
+
+
+## Its guns charged and ready, and a missile at every station: a repair in a dock, a respawn, a ship out of the pool.
+func rearm() -> void:
+	if cannon != null:
+		cannon.reset_gate()
+	if missiles != null:
+		missiles.refill()

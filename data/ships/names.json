@@ -17,12 +17,13 @@
       "Agamemnon", "Achilles", "Alexander", "Apollo", "Athena", "Charon", "Heracles", "Hector", "Jason", "Leonidas",
       "Nemesis", "Odysseus", "Orion", "Pericles", "Perseus", "Prometheus", "Poseidon", "Themistocles", "Theseus", "Ajax"
     ],
+    "ea_explorer": ["Cortez", "De Soto", "Magellan", "Amundsen", "Shackleton", "Cook", "Vespucci", "Balboa", "Champlain", "Hudson", "Bering", "Tasman", "Da Gama", "Drake", "Lewis", "Clark", "Nansen", "Ibn Battuta", "Zheng He", "Livingstone", "Humboldt", "Peary"],
     "ea_nova": ["Schwarzkopf", "Einstein", "Bohr", "Curie", "Newton", "Galileo", "Kepler", "Copernicus", "Darwin", "Faraday", "Maxwell", "Planck", "Feynman", "Hawking", "Fermi", "Rutherford", "Tesla", "Pasteur", "Heisenberg", "Sagan"],
     "ea_warlock": ["Warlock", "Merlin", "Foxfire", "Titans", "Hexfire", "Stormcrow", "Blackthorn", "Moonfall", "Nightshade", "Spellfire", "Tempest", "Shadowflame", "Starweaver", "Runeblade", "Emberstorm", "Obsidian", "Darkstar", "Witchlight", "Stormveil", "Ironwood", "Starfall", "Dragonheart", "Nightfire", "Frostfire", "Soulforge", "Stormglass", "Netherwing", "Spellstorm", "Ravenfire", "Ashen Star", "Voidstar", "Moonshadow", "Starcloak", "Emberwake", "Hexwing", "Stormwraith", "Cinderfang", "Nightglass", "Ashfall", "Thornfire", "Moonreaver", "Shadowmere", "Duskbringer", "Runekeeper", "Black Comet", "Silver Hex", "Wild Hunt", "Grimwatch", "Veilpiercer"],
     "ea_asimov": ["Asimov", "Callisto", "Heinlein", "Clarke", "Bradbury", "Le Guin", "Herbert", "Verne", "Wells", "Butler", "Sturgeon", "Pohl", "Niven", "Dick", "Shelley", "Bester", "Simak", "Zelazny", "Cherryh", "Vonnegut", "Lem"]
   },
   "pools": {
-    "earth_civilian": {"types": ["saturn_3_freighter", "saturn_4_transport", "saturn_4_tanker", "saturn_8_transport", "saturn_8_tanker", "skylark_transport", "ea_panama", "ea_atmo_shuttle"], "prefix": false,
+    "earth_civilian": {"types": ["saturn_3_freighter", "saturn_4_transport", "saturn_4_tanker", "saturn_8_transport", "saturn_8_tanker", "skylark_transport", "ea_panama", "ea_atmo_shuttle", "ea_mining_transport"], "prefix": false,
       "names": [
         "Starlight", "Moonshadow", "Sunburst", "Solar Wind", "Supernova", "Pulsar", "Quasar", "Nebula", "Singularity",
         "Event Horizon", "Lightyear", "Parsec", "Andromeda's Reach", "Sirius", "Vega", "Altair", "Deneb", "Rigel", "Betelgeuse",

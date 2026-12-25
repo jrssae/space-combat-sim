@@ -11,15 +11,18 @@ const OUTSIDE := DockingBayFit.Launch.OUTSIDE
 const EXPECTED: Dictionary = {
 	&"starfury_aurora": COBRA, &"ea_thunderbolt": COBRA,
 	&"raider_fighter": BAY, &"centauri_sentri": BAY, &"minbari_nial": BAY, &"narn_frazi": BAY, &"drazi_sky_serpent": BAY, &"brakiri_falkosi": BAY,
+	&"vorlon_fighter": BAY,
 	&"ea_shuttle": BAY, &"ea_atmo_shuttle": BAY, &"ea_panama": BAY, &"ea_construction_tender": BAY, &"skylark_transport": BAY,
 	&"centauri_shuttle": BAY, &"centauri_brezebel": BAY, &"minbari_flyer": BAY, &"narn_transport": BAY,
 	&"saturn_3_freighter": OUTSIDE, &"saturn_4_transport": OUTSIDE, &"saturn_4_tanker": OUTSIDE, &"saturn_8_transport": OUTSIDE,
 	&"saturn_8_tanker": OUTSIDE, &"brakiri_bokmai": OUTSIDE,
-	&"ea_omega": OUTSIDE, &"ea_nova": OUTSIDE, &"ea_hyperion": OUTSIDE, &"ea_asimov": OUTSIDE,
+	&"ea_omega": OUTSIDE, &"ea_nova": OUTSIDE, &"ea_hyperion": OUTSIDE, &"ea_asimov": OUTSIDE, &"ea_mining_transport": OUTSIDE,
 	&"raider_strike_carrier": OUTSIDE, &"centauri_vorchan": OUTSIDE, &"centauri_vorchan_ii": OUTSIDE,
-	&"centauri_primus": OUTSIDE, &"minbari_sharlin": OUTSIDE, &"isa_whitestar": OUTSIDE, &"brakiri_avioki": OUTSIDE, &"narn_gquan": OUTSIDE,
-	&"drakh_raider": OUTSIDE,
+	&"centauri_primus": OUTSIDE, &"minbari_sharlin": OUTSIDE, &"isa_whitestar": OUTSIDE, &"isa_victory": OUTSIDE,
+	&"brakiri_avioki": OUTSIDE, &"narn_gquan": OUTSIDE, &"ea_explorer": OUTSIDE,
+	&"drakh_raider": OUTSIDE, &"drazi_stormfalcon": OUTSIDE, &"drazi_warbird": OUTSIDE,
 	&"shadow_battlecrab": OUTSIDE, &"shadow_battlecrab_1500": OUTSIDE, &"shadow_battlecrab_2000": OUTSIDE,
+	&"drakh_carrier": OUTSIDE,
 }
 
 
@@ -87,9 +90,9 @@ func test_the_centauri_shuttle_fits_only_with_its_wings_folded() -> void:
 func test_wide_hulls_fit_only_lying_level() -> void:
 	if not _ready_bay():
 		return
-	assert_true(DockingBayFit.level_only(&"centauri_sentri"), "the Sentri's wings fit the band, not the core")
 	assert_true(DockingBayFit.level_only(&"ea_panama"), "the Panama is taller than the band on its side")
 	assert_false(DockingBayFit.level_only(&"starfury_aurora"), "a Starfury fits at any square roll")
+	assert_false(DockingBayFit.level_only(&"centauri_sentri"), "and so does the Sentri, 25 m across")
 
 
 func test_controls_of_known_size() -> void:

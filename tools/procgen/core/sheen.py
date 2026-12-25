@@ -100,6 +100,10 @@ class Sheen:
     seams between blotches alone; ``glow_rim`` the extra at the rim; ``glow_pulse_s`` its breathing period (0: steady)
     and ``glow_pulse`` how deep it breathes.
 
+    Brush: ``brush`` 1 for a skin of brushed metal: fine lines round the hull's length, ``brush_width_m`` wide and about
+    ``brush_length_m`` long (and wider, fainter ones), that change its roughness by ``brush_rough`` and its shade by the share
+    ``brush_dark``; ``brush_stretch`` how far a highlight is drawn out across the lines (0: round).
+
     ``coat`` is the share of the game's clear coat (``settings.hull_sheen``, the painted hulls' gloss) this skin takes: a
     black skin with the whole coat reads grey under the sun.
 
@@ -139,6 +143,12 @@ class Sheen:
     glow_rim: float = 0.0
     glow_pulse_s: float = 0.0
     glow_pulse: float = 0.0
+    brush: float = 0.0
+    brush_width_m: float = 1.0
+    brush_length_m: float = 30.0
+    brush_rough: float = 0.0
+    brush_dark: float = 0.0
+    brush_stretch: float = 0.0
     coat: float = 1.0
     variant_share: float = 0.0
     variant_tint: RGB = (1.0, 1.0, 1.0)
@@ -152,9 +162,11 @@ class Sheen:
                 raise ValueError(f"a sheen's iridescence is {SH_COUNT} RGB coefficients")
         if self.pattern_scale_m <= 0.0:
             raise ValueError("a sheen's pattern needs a size")
+        if self.brush_width_m <= 0.0 or self.brush_length_m <= 0.0:
+            raise ValueError("a sheen's brushed lines need a size")
         for name in ("iri_strength", "iri_base", "iri_view", "iri_metal", "pattern_cells", "pattern_edge", "pattern_cover", "pattern_dark",
                      "pattern_iri", "glow_veins", "glow_pulse", "coat", "iri_wave", "pattern_spots", "pattern_pulse", "pattern_relief", "liquid", "liquid_dish",
-                     "variant_share", "variant_all"):
+                     "variant_share", "variant_all", "brush", "brush_rough", "brush_dark", "brush_stretch"):
             if not 0.0 <= float(getattr(self, name)) <= 1.0:
                 raise ValueError(f"a sheen's {name} is a share, 0 to 1")
 

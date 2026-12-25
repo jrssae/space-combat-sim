@@ -23,6 +23,9 @@ var piece_name: String = ""
 var pivot: Vector3 = Vector3.ZERO
 var axis: Vector3 = Vector3.BACK
 var spin_rad_s: float = 0.0
+## The spin it has while it runs, rad/s, and whether it runs only while its ship stands open (`runs_open` in the manifest: a hold's gears).
+var built_spin_rad_s: float = 0.0
+var runs_open: bool = false
 ## Its turn now, radians: the core's, as of the last tick in play.
 var angle: float = 0.0
 var hull: Damageable = null
@@ -52,7 +55,9 @@ func setup(cap: CapitalShip, p_name: String, entry: Dictionary, shapes: Array[Di
 	pivot = _vec3(entry.get("pivot", [0.0, 0.0, 0.0]))
 	var raw_axis: Vector3 = _vec3(entry.get("axis", [0.0, 0.0, 1.0]))
 	axis = raw_axis.normalized() if raw_axis.length() > 1e-6 else Vector3.BACK
-	spin_rad_s = float(entry.get("spin_rad_s", 0.0))
+	built_spin_rad_s = float(entry.get("spin_rad_s", 0.0))
+	runs_open = bool(entry.get("runs_open", false))
+	spin_rad_s = 0.0 if runs_open else built_spin_rad_s
 	top_level = true
 	sync_to_physics = false  # the script places it each tick: Jolt moves it there with the speed that takes
 	collision_layer = cap.collision_layer
@@ -118,12 +123,23 @@ func is_folded() -> bool:
 
 ## Whether it turns by itself, so far away it is drawn at its own turn (a gun is drawn as its mount aims it).
 func turns() -> bool:
-	return spin_rad_s != 0.0
+	return built_spin_rad_s != 0.0
 
 
 ## Every place a point `p` of its frame can be while it turns, in the ship's frame; empty for one that goes all the way round.
 func places_of(_p: Vector3) -> PackedVector3Array:
 	return PackedVector3Array()
+
+
+## Sets one that runs only while its ship stands open going, or stops it; it is drawn only when `shown`, not inside the closed hull.
+func run(on: bool, shown: bool) -> void:
+	if not runs_open:
+		return
+	spin_rad_s = built_spin_rad_s if on else 0.0
+	visual_pivot.visible = shown
+	var core: Object = capital.surfaces.core
+	if core != null and is_instance_valid(core):
+		core.capital_set_rotor_spin(capital.get_instance_id(), capital.rotors.find(self), spin_rad_s)
 
 
 ## Tells `core` how it stands on its ship when it is more than a drum on its axle (piece `index` of the ship's body `body_id`).
@@ -149,7 +165,8 @@ func snap() -> void:
 
 ## Turns the picture to where it stands `fraction` of the way through the frame's tick.
 func draw_turn(fraction: float) -> void:
-	visual_pivot.transform = Transform3D(Basis(axis, visual_angle(fraction)) * size, pivot * size)
+	var stands: Transform3D = pose_for(Transform3D.IDENTITY, visual_angle(fraction))
+	visual_pivot.transform = Transform3D(stands.basis * size, stands.origin * size)
 
 
 ## Its ship is `factor` of its size (`TransitScale`): the picture shrinks with it. Its body is out of play meanwhile, for Jolt and

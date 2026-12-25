@@ -11,7 +11,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -86,6 +86,17 @@ def gap(a: Body, b: Body) -> tuple[float, str]:
     return float(found[i, j]), f"{a.names[i]} / {b.names[j]}"
 
 
+def least_gap(places: Iterable[Body], others: Body) -> tuple[float, str]:
+    """The least ``gap`` from a body to ``others`` over the places of a sweep. A piece farther from the body's box than the least gap
+    so far cannot lower it, so each place measures only the pieces nearer than that."""
+    best = (math.inf, "")
+    for body in places:
+        lo, hi = body.bounds()
+        pad = max(best[0], 0.0)
+        best = min(best, gap(body, others if math.isinf(pad) else others.near(lo - pad, hi + pad)), key=lambda found: found[0])
+    return best
+
+
 def shape_points(shape: dict) -> np.ndarray:
     """Points whose convex hull holds a collision shape of a ``hardpoints.json`` or a manifest: a hull's own, a box's corners,
     and for a capsule the corners of a cube round each end's sphere (a little outside it)."""
@@ -131,4 +142,4 @@ def rolled(axes: np.ndarray, roll_deg: float) -> np.ndarray:
     return axes @ np.array([[math.cos(r), -math.sin(r), 0.0], [math.sin(r), math.cos(r), 0.0], [0.0, 0.0, 1.0]])
 
 
-__all__ = ["Body", "craft_body", "gap", "nose_along", "rolled", "shape_points"]
+__all__ = ["Body", "craft_body", "gap", "least_gap", "nose_along", "rolled", "shape_points"]

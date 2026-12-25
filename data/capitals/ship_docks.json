@@ -88,11 +88,35 @@
     {"name": "stern", "min": [-302, -64, 200], "max": [302, 64, 569]}
    ]
   },
-  "ea_asimov": {
-   "_doc": "The sphere with its collar's teeth and the engine frame as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it).",
+  "isa_victory": {
+   "_doc": "Two Kestrels' berths in the hall that opens astern under the engine block; a craft joins its lane behind the stern. The prow on its neck, the body, the stern with the hall, the upright wing, and the two low wings as steps out to their pods.",
+   "accepts": "not_hostile",
    "keep_out": [
-    {"name": "sphere", "min": [-176, -180, -170], "max": [176, 172, 268]},
-    {"name": "spine", "min": [-54, 6, -338], "max": [54, 82, -168]}
+    {"name": "prow", "min": [-84, -147, -1990], "max": [84, 47, -1230]},
+    {"name": "neck", "min": [-72, -162, -1500], "max": [72, -5, -180]},
+    {"name": "body", "min": [-155, -293, -1116], "max": [155, 230, 1002]},
+    {"name": "wing_top", "min": [-22, 170, -4], "max": [22, 850, 700]},
+    {"name": "pod_top", "min": [-94, 761, -298], "max": [94, 948, 503]},
+    {"name": "wings_in", "min": [-460, -350, -78], "max": [460, 0, 565]},
+    {"name": "wings_out", "min": [-694, -434, -140], "max": [694, -80, 582]},
+    {"name": "pod_r", "min": [592, -529, -426], "max": [789, -345, 377]},
+    {"name": "pod_l", "min": [-789, -529, -426], "max": [-592, -345, 377]}
+   ]
+  },
+  "ea_mining_transport": {
+   "_doc": "Closed, as it is whenever a craft docks: the sphere with its collar's teeth and the engines as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it).",
+   "keep_out": [
+    {"name": "sphere", "min": [-177, -179, -176], "max": [177, 175, 291]},
+    {"name": "spine", "min": [-62, 3, -346], "max": [62, 92, -174]}
+   ]
+  },
+  "ea_asimov": {
+   "_doc": "The sphere with its collar's teeth and the engine frame as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it). The lanes start and end farther out than most: the shuttle bay's berths lie up to 100 m behind its mouth.",
+   "join_out_m": 265.0,
+   "bay_release_m": 235.0,
+   "keep_out": [
+    {"name": "sphere", "min": [-177, -181, -176], "max": [177, 172, 262]},
+    {"name": "spine", "min": [-57, 3, -344], "max": [57, 82, -174]}
    ]
   }
  }

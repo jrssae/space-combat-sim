@@ -31,6 +31,7 @@ from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
 from tools.procgen.parts import Part
 from tools.procgen.parts import brakiri as bp
 from tools.procgen.styles.brakiri import BOLT_SRGB, BRAKIRI, BRAKIRI_POD, GLOW_SRGB
+from tools.procgen.tests.cabin_checks import assert_built_cabin
 from tools.procgen.tests.mesh_checks import (
     TEST_OPTIONS,
     assert_chunks_cut_the_hull,
@@ -329,7 +330,7 @@ class BrakiriBokmaiTests(unittest.TestCase):
     def test_hardpoints_schema(self) -> None:
         keys = {"asset_id", "generator_version", "frame", "units", "length_m", "span_m", "height_m", "mass_kg",
                 "inertia_estimate_kg_m2", "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods", "rcs",
-                "collision", "nav_lights", "turrets", "cargo_pods", "chunks"}  # fmt: skip
+                "collision", "nav_lights", "turrets", "cargo_pods", "chunks", "screens"}  # fmt: skip
         self.assertEqual(set(self.hp), keys)
         self.assertEqual(self.hp["muzzles"], [])
         self.assertEqual(self.hp["frame"], "godot")
@@ -387,6 +388,7 @@ class BrakiriBokmaiTests(unittest.TestCase):
         self.assertEqual(cam["forward"], [0.0, 0.0, -1.0])
         bow = next(p for p in bp.assemble(BRAKIRI) if p.name == "bow")
         self.assertTrue(bool(bow.solid.contains(self.authored(cam["position"])[None], 0.5)[0]), "inside the blade")
+        assert_built_cabin(self, self.dir_a, self.hp)
 
     def test_the_top_lamp_stands_over_the_spine_and_the_bow_joint_on_the_structure(self) -> None:
         lamp = self.authored(self.hp["nav_lights"]["top_lamp"])
@@ -527,7 +529,7 @@ class BrakiriBokmaiTests(unittest.TestCase):
             {"bow", "crown", "keel", "inset_r", "inset_l", "spine", "spindle", "web_r", "web_l", "arm_r", "arm_l", "strut_r",
              "strut_l", "post_r", "post_l", "nacelle_r", "nacelle_l", "dome_r", "dome_l", "hood_r", "hood_l", "retro_r", "retro_l",
              "fin_top_r", "fin_top_l", "fin_bot_r", "fin_bot_l", "fin_panel_in_r", "fin_panel_in_l", "fin_panel_out_r",
-             "fin_panel_out_l"},
+             "fin_panel_out_l", "bridge_windows"},
         )  # fmt: skip
         self.assertTrue(all(p.mesh.face_count > 0 for p in parts))
         self.assertEqual(len(self.obj.faces), sum(p.mesh.face_count for p in parts), "the hull OBJ is every piece")

@@ -9,17 +9,17 @@ whose `faction` is the row's (`docs/catalogue/ships.md` has their roles and size
 
 | id | name | style | fighters | capitals and other ships | weapons | mines | hostile to | friendly to |
 |---|---|---|---|---|---|---|---|---|
-| `earth_alliance` | Earth Alliance | earthforce | `starfury_aurora`, `ea_thunderbolt`, `starfury_ally` | `saturn_3_freighter`, `saturn_4_transport`, `saturn_4_tanker`, `saturn_8_transport`, `saturn_8_tanker`, `skylark_transport`, `capital_test_cruiser`, `ea_omega`, `ea_nova`, `ea_hyperion`, `ea_asimov`, `ea_shuttle`, `ea_atmo_shuttle`, `ea_panama`, `ea_construction_tender` | 19 | `ea_mine` | renegades, raiders, shadows, drakh | - |
+| `earth_alliance` | Earth Alliance | earthforce | `starfury_aurora`, `ea_thunderbolt`, `starfury_ally` | `saturn_3_freighter`, `saturn_4_transport`, `saturn_4_tanker`, `saturn_8_transport`, `saturn_8_tanker`, `skylark_transport`, `capital_test_cruiser`, `ea_omega`, `ea_nova`, `ea_hyperion`, `ea_explorer`, `ea_asimov`, `ea_mining_transport`, `ea_shuttle`, `ea_atmo_shuttle`, `ea_panama`, `ea_construction_tender` | 19 | `ea_mine` | renegades, raiders, shadows, drakh | - |
 | `renegades` | Earthforce Renegades | earthforce | `starfury_aurora`, `ea_thunderbolt`, `starfury_renegade` | - | 19 | `ea_mine` | earth_alliance, raiders, shadows, drakh | - |
 | `raiders` | Raiders | raider | `raider_fighter` | `raider_strike_carrier` | 1 | - | earth_alliance, renegades, narn, centauri, minbari, drazi, brakiri, vree, isa, shadows, vorlons, drakh | - |
 | `narn` | Narn Regime | narn | `narn_frazi` | `narn_transport`, `narn_gquan` | 4 | `narn_mine`, `narn_energy_mine` | raiders, shadows, drakh | - |
 | `centauri` | Centauri Republic | centauri | `centauri_sentri` | `centauri_brezebel`, `centauri_shuttle`, `centauri_vorchan`, `centauri_vorchan_ii`, `centauri_primus` | 6 | `centauri_mine`, `centauri_guided_mine` | raiders, shadows, drakh | - |
 | `minbari` | Minbari Federation | minbari | `minbari_nial` | `minbari_flyer`, `minbari_sharlin` | 4 | - | raiders, shadows, drakh | - |
-| `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | - | 7 | `drazi_mine` | raiders, shadows, drakh | - |
+| `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | `drazi_warbird`, `drazi_stormfalcon` | 7 | `drazi_mine` | raiders, shadows, drakh | - |
 | `brakiri` | Brakiri Syndicracy | brakiri | `brakiri_falkosi` | `brakiri_bokmai`, `brakiri_avioki` | 4 | `brakiri_mine` | raiders, shadows, drakh | - |
 | `vree` | Vree | vree | - | - | 1 | - | raiders, shadows, drakh | - |
-| `isa` | Interstellar Alliance | isa | - | `isa_whitestar` | 7 | - | raiders, shadows, drakh | - |
+| `isa` | Interstellar Alliance | isa | - | `isa_whitestar`, `isa_victory` | 7 | - | raiders, shadows, drakh | - |
 | `shadows` | Shadows | shadow | `shadow_fighter` | `shadow_battlecrab`, `shadow_battlecrab_1500`, `shadow_battlecrab_2000` | 3 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | drakh |
 | `vorlons` | Vorlons | vorlon | `vorlon_fighter` | - | 3 | - | raiders, shadows, drakh | - |
-| `drakh` | Drakh | drakh | - | `drakh_raider` | 4 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | shadows |
+| `drakh` | Drakh | drakh | - | `drakh_raider`, `drakh_carrier` | 4 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | shadows |
 | `neutral` | Neutral | - | - | - | 0 | - | - | - |

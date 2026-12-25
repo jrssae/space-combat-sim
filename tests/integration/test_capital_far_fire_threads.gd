@@ -82,7 +82,7 @@ func _fleet(threads: int, step: StringName = &"threaded") -> Dictionary:
 			caps.append(cap)
 	var core: Object = SimCore.for_tree(get_tree()).core
 	var guns: CapitalGuns = CapitalGuns.of(main.world)
-	var rows: Object = guns._native()
+	var rows: Object = guns.native()
 	await get_tree().physics_frame
 	for cap: CapitalShip in caps:
 		guns.hold(cap, true)  # nothing fires until the comparison starts, the tier holding them all

@@ -144,6 +144,7 @@ res://tests/unit/test_wing_away.gd
 res://tests/unit/test_flight_rules.gd
 # Jumpgate and jump vortex (M6-T14, T19)
 res://tests/unit/test_vortex_timing.gd
+res://tests/unit/test_collapse_zone.gd
 res://tests/unit/test_gate_jump.gd
 res://tests/unit/test_jumpgate_data.gd
 res://tests/unit/test_jumpgate_broadcast.gd

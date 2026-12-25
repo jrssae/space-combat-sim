@@ -34,7 +34,7 @@ import numpy as np
 
 from ..parts import capital as cp
 from ..parts import capital_bays as bays
-from ..parts import mass_centroid, total_mass
+from ..parts import Part, mass_centroid, total_mass
 from ..styles.capital import CapitalStyle
 from . import civilian as cv
 from . import collision as col
@@ -82,7 +82,8 @@ class Section:
 @dataclass(frozen=True)
 class PieceSpec:
     """A render piece: its atlas, and for a rotating one its pivot (authored frame, on its axis), axis and spin. A part with two poses
-    has a swing in place of a spin: it is modeled open, and closes round its axis by ``closed_deg`` in ``move_s`` seconds."""
+    has a swing in place of a spin, done in ``move_s`` seconds: modeled open, it closes round its axis by ``closed_deg``; modeled closed, it
+    opens by sliding ``open_m`` along its axis. A piece that ``runs_open`` spins only while its ship stands open."""
 
     name: str = HULL_PIECE
     atlas_px: int = 2048
@@ -91,6 +92,8 @@ class PieceSpec:
     spin_rad_s: float = 0.0
     closed_deg: float = 0.0
     move_s: float = 0.0
+    open_m: float = 0.0
+    runs_open: bool = False
     high_quality_color: bool = False  # its color and glow maps imported with the better compression: dark grays and dim light keep an even hue
     band_shrink: int = 1  # its crease band map this many times smaller than its atlas (1 or 2; M10-T68, Q121)
     # An enormous piece is drawn in render sections, each its own LOD chain (docs/howto-capital-ship.md, "Slicing an enormous
@@ -103,8 +106,13 @@ class PieceSpec:
 
     def motion(self) -> dict[str, Any]:
         """How the piece moves, as the game reads it: its spin, and its swing when it has one."""
-        swing = {"swing": {"closed_deg": float(self.closed_deg), "move_s": float(self.move_s)}} if self.closed_deg != 0.0 else {}
-        return {"spin_rad_s": float(self.spin_rad_s), **swing}
+        way = {"closed_deg": float(self.closed_deg)} if self.closed_deg != 0.0 else {"open_m": float(self.open_m)}
+        swing = {"swing": {**way, "move_s": float(self.move_s)}} if self.swings else {}
+        return {"spin_rad_s": float(self.spin_rad_s), **swing, **({"runs_open": True} if self.runs_open else {})}
+
+    @property
+    def swings(self) -> bool:
+        return self.closed_deg != 0.0 or self.open_m != 0.0
 
 
 @dataclass(frozen=True)
@@ -151,9 +159,11 @@ class CapitalSpec:
     detail_px: int = 1024
     notes: tuple[str, ...] = ()
     markings: tuple[tuple[str, Marking], ...] = ()  # painted or lit decals baked into the hull's maps, by the module they belong to
+    indoors: Mapping[str, Callable[[np.ndarray], np.ndarray]] = dataclasses.field(default_factory=dict)  # by piece: which points (authored frame) lie in a hold the sun never lights, beside the bays' halls
     piece_surface: Mapping[str, Mapping[str, Any]] = dataclasses.field(default_factory=dict)  # more keys for one piece's opaque surface entries
     far_care: far_mesh.FarCare = far_mesh.FarCare()  # what its far meshes are cut with
     far_levels: tuple[far_levels.FarLevel, ...] = far_levels.STANDARD  # the lighter meshes that stand in for it, nearest first
+    mass_off_axis: bool = False  # its mass lies well above or below y = 0: the ship turns about where that is, not about the axis
 
 
 # --- the section model (pure) ------------------------------------------------------------------------------------------
@@ -218,12 +228,14 @@ def problems(spec: CapitalSpec) -> list[str]:
     if engines and abs(thrust - 1.0) > SHARE_TOLERANCE:
         out.append(f"the engines' thrust shares add up to {thrust:.6f}, not 1")
     for p in spec.pieces:
-        if p.name != HULL_PIECE and (p.spin_rad_s == 0.0) == (p.closed_deg == 0.0):
+        if p.name != HULL_PIECE and (p.spin_rad_s == 0.0) != p.swings or p.closed_deg != 0.0 and p.open_m != 0.0:
             out.append(f"piece {p.name!r}: a piece beside the hull moves, and needs a spin or a closed pose, not both")
-        if p.name == HULL_PIECE and (p.spin_rad_s != 0.0 or p.closed_deg != 0.0):
+        if p.name == HULL_PIECE and (p.spin_rad_s != 0.0 or p.swings):
             out.append("the hull piece does not spin or swing")
-        if abs(p.closed_deg) > 180.0 or (p.closed_deg != 0.0 and p.move_s <= 0.0):
+        if abs(p.closed_deg) > 180.0 or (p.swings and p.move_s <= 0.0):
             out.append(f"piece {p.name!r}: it closes by up to 180 degrees either way, in some time")
+        if p.runs_open and (p.spin_rad_s == 0.0 or not any(q.open_m != 0.0 for q in spec.pieces)):
+            out.append(f"piece {p.name!r}: only a spin runs while the ship stands open, and only in a ship that opens")
     turning = {s.name for s in sections if s.piece != HULL_PIECE}
     emitters = [(m.section, h.name) for m in modules for h in m.hardpoints if h.kind == cp.EMITTER]
     if (len(emitters) >= 2) != (spec.meeting_point is not None) or len(emitters) == 1:
@@ -265,17 +277,18 @@ def default_spacing(length_m: float) -> float:
 
 # --- hardpoints ----------------------------------------------------------------------------------------------------------
 def _json_params(params: dict[str, Any], offset: np.ndarray) -> dict[str, Any]:
-    return {k: cv.r(np.asarray(v, dtype=float) - offset) if k in cp.POINT_PARAMS else v for k, v in params.items()}
+    moved = lambda p: cv.r(np.asarray(p, dtype=float) - offset)  # noqa: E731
+    return {k: moved(v) if k in cp.POINT_PARAMS else [moved(p) for p in v] if k in cp.POINT_LIST_PARAMS else v for k, v in params.items()}
 
 
 def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[str, list[dict[str, Any]]]:
     """The capital hardpoints by list (body frame): ``weapons``, ``bays``, ``engines``, ``lights``, ``marks`` (painted
     lettering, ``core/glyphs.py``) and, when the hull has any, ``doors`` (a bay's roll-up door), ``docking_ports`` (collars, in
     the small craft's form: ``position``, ``out``, ``up``), ``seats`` (the guns the model shows, M10-T68), ``cradles`` (the
-    pads fighters dock on outside the hull, in the form ``CarrierCradles`` reads) and ``emitters`` (whose beams meet at the spec's
-    ``meeting_point``), in module order."""
+    pads fighters dock on outside the hull, in the form ``CarrierCradles`` reads), ``emitters`` (whose beams meet at the spec's
+    ``meeting_point``) and ``jets`` (its maneuvering jets), in module order."""
     out: dict[str, list[dict[str, Any]]] = {"weapons": [], "bays": [], "engines": [], "lights": [], "marks": [], "doors": [], "docking_ports": [],
-                                            "seats": [], "cradles": [], "emitters": []}
+                                            "seats": [], "cradles": [], "emitters": [], "jets": []}
     for m in modules:
         for h in m.hardpoints:
             base = {"name": h.name, "section": m.section, "position": cv.r(h.position - offset)}
@@ -286,6 +299,8 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
                 out["bays"].append({**base, "kind": h.kind, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             elif h.kind == cp.ENGINE:
                 out["engines"].append({**base, "thrust": cv.r(h.forward), "exhaust": cv.r(-h.forward), **params})
+            elif h.kind == cp.JET:
+                out["jets"].append({**base, "thrust": cv.r(h.forward), "exhaust": cv.r(-h.forward), **params})
             elif h.kind == cp.MARK:
                 out["marks"].append({**base, "normal": cv.r(h.forward), "up": cv.r(h.up), **params})
             elif h.kind == cp.DOOR:
@@ -302,7 +317,7 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
                 out["emitters"].append({**base, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             else:
                 out["lights"].append({**base, "direction": cv.r(h.forward), **params})
-    for optional in ("doors", "docking_ports", "seats", "cradles", "emitters"):
+    for optional in ("doors", "docking_ports", "seats", "cradles", "emitters", "jets"):
         if not out[optional]:
             del out[optional]  # a hull without them writes what it always did
     return out
@@ -368,11 +383,11 @@ def _joint(section: Section, shapes: Sequence[col.Shape], centre: np.ndarray) ->
     return np.clip(centre, lo, hi)
 
 
-def _hall_faces(halls: Sequence[bays.Hall], frame: np.ndarray) -> Callable[[np.ndarray, np.ndarray], np.ndarray] | None:
-    """Which of a piece's faces (its own frame) lie in its bays' halls, kept out of the sun's light (M10-T72); None with no bays."""
-    if not halls:
+def _hall_faces(halls: Sequence[bays.Hall], frame: np.ndarray, hold: Callable[[np.ndarray], np.ndarray] | None) -> Callable[[np.ndarray, np.ndarray], np.ndarray] | None:
+    """Which of a piece's faces (its own frame) lie in its bays' halls or its ``hold``, kept out of the sun's light (M10-T72); None with neither."""
+    if not halls and hold is None:
         return None
-    return lambda points, _normals: bays.inside_halls(halls, points + frame)
+    return lambda points, _normals: bays.inside_halls(halls, points + frame) | (hold(points + frame) if hold is not None else False)
 
 
 def _hall_space(halls: Sequence[bays.Hall], frame: np.ndarray) -> Callable[[np.ndarray], np.ndarray] | None:
@@ -398,7 +413,9 @@ def _set_crossings(weapons: list[dict[str, Any]], pieces: Sequence[_Piece], offs
 
 def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     """Generate the capital hull into ``ctx.out_dir``. Options: ``spacing`` (m, the surface samples'), ``atlas_px`` (every
-    piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes)."""
+    piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes),
+    ``cover_spacing`` (m: the skin samples the collision's cover is measured on are thinned to this, for a hull whose skin
+    has millions of them; default the surface samples' own)."""
     outputs = _build_ship(spec, ctx)
     if not ctx.option("far_mesh", True):
         return outputs
@@ -411,6 +428,12 @@ def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         validate_mesh_section(piece["mesh"])
     write_manifest(Path(ctx.out_dir), manifest)
     return dataclasses.replace(outputs, files=(*outputs.files, *files))
+
+
+def mass_center(spec: CapitalSpec, parts: Sequence[Part]) -> np.ndarray:
+    """Where the ship turns about: its parts' middle along the hull, on the axis unless ``mass_off_axis`` (built frame)."""
+    _x, y, z = mass_centroid(parts)
+    return np.array([0.0, float(y) if spec.mass_off_axis else 0.0, float(z)])
 
 
 def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
@@ -456,7 +479,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         own = [h for section, h in halls if by_name[section].piece == p.name]
         solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
-                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, interior=_hall_faces(own, piece.frame), sections=cuts,
+                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
                                    open_volume=_hall_space(own, piece.frame), solid=solid)
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
@@ -474,7 +497,10 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
 
     greebles = {m.name for m in originals if not m.covered}  # shots pass through them: no shapes need cover their surface
     skin = np.concatenate([s.samples.positions for s in sampled if s.piece.part.name not in greebles and s.paint_name not in greebles])
-    cover = col.skin_coverage([s for group in shapes.values() for s in group], skin, spec.cover_tolerance_m, spec.cover_reach_m, spacing)
+    cover_spacing = float(ctx.option("cover_spacing", spacing))
+    if cover_spacing > spacing:  # one sample a cell of that size: the cover's tolerance is many times it
+        skin = skin[np.unique(np.floor(skin / cover_spacing).astype(np.int64), axis=0, return_index=True)[1]]
+    cover = col.skin_coverage([s for group in shapes.values() for s in group], skin, spec.cover_tolerance_m, spec.cover_reach_m, max(spacing, cover_spacing))
     collision = col.section({name: [s.translated(-piece_of[name].frame) for s in group] for name, group in shapes.items()}, spec.collision)
     for entry in collision["pieces"]:
         entry["piece"] = by_name[entry["name"]].piece
@@ -483,7 +509,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     lists = hardpoint_lists(modules, offset)
     _set_crossings(lists["weapons"], pieces, offset)
     parts = [m.part for m in modules]
-    com = np.array([0.0, 0.0, float(mass_centroid(parts)[2])])
+    com = mass_center(spec, parts)
     bridge = cv.r(np.asarray(spec.bridge.position, dtype=float) - offset)
     rotors = [{"name": p.spec.name, "piece": p.spec.name, "pivot": cv.r(p.frame - offset), "axis": cv.r(p.spec.axis),
                **p.spec.motion(), "sections": list(p.sections)} for p in pieces if p.spec.name != HULL_PIECE]

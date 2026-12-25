@@ -13,9 +13,9 @@ const CABIN_LAMP_COLOR: Color = Color(0.42, 0.07, 0.045)
 
 
 ## One entry per marker, port first, then any corner lamps: `name`, `position` (ship frame), `color`. Empty when the hull names
-## no lights.
+## no lights, or its cabin alone.
 static func markers(nav: Dictionary) -> Array[Dictionary]:
-	if nav.is_empty():
+	if not nav.has("port"):
 		return [] as Array[Dictionary]
 	var out: Array[Dictionary] = [
 		{"name": "Port", "position": nav["port"], "color": PORT_COLOR},

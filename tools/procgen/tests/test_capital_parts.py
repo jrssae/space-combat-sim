@@ -3,6 +3,7 @@ and hardpoints agree and move together, names its hardpoint's kind and numbers, 
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import unittest
 
@@ -255,6 +256,14 @@ class CapitalPartsTests(unittest.TestCase):
             self.assertLessEqual(float(col.gaps(moved.shapes, moved.part.mesh.vertices).max()), float(col.gaps(m.shapes, m.part.mesh.vertices).max()) + 1e-6)
         bay = self.parts["launch_bay"].translated((1.0, 2.0, 3.0))
         np.testing.assert_allclose(bay.hardpoints[0].params["exit"], (1.0, 0.5, 3.0), err_msg="the exit moves with the bay")
+
+    def test_a_beams_other_barrels_move_and_mirror_with_it(self) -> None:
+        tips = [(4.0, 1.0, -2.0), (-3.0, 1.0, -2.0)]
+        beam = cp.Hardpoint("beam_r", cp.BEAM, (10.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"more_tips": tips})
+        turn, shift = rotation_y(0.7), np.array([12.0, -3.0, 40.0])
+        np.testing.assert_allclose(beam.transformed(turn, shift).params["more_tips"], np.array(tips) @ turn.T + shift, atol=1e-9)
+        module = dataclasses.replace(self.parts["beam_emitter"], hardpoints=(beam,)).on_side(cp.RIGHT)
+        np.testing.assert_allclose(module.twin().hardpoints[0].params["more_tips"], np.array(tips) * (-1.0, 1.0, 1.0))
 
     def test_mounted_stands_a_part_on_any_face(self) -> None:
         turret = self.parts["turret_mount"].mounted((30.0, 0.0, 50.0), up=(1.0, 0.0, 0.0), forward=(0.0, 0.0, -1.0))

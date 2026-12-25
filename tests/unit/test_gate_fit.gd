@@ -2,12 +2,15 @@ extends GutTest
 ## Whether a hull goes through a jumpgate (`GateFit`): the pure rule on made-up hulls, and every capital's own room in the gate's
 ## mouth, whose arms and lamps all stand outside it.
 
-const FLYABLE: Array[StringName] = [&"raider_strike_carrier", &"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov",
-	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki", &"isa_whitestar", &"narn_gquan", &"drakh_raider"]
+const FLYABLE: Array[StringName] = [&"raider_strike_carrier", &"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov", &"ea_mining_transport",
+	&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki", &"isa_whitestar", &"narn_gquan", &"drakh_raider",
+	&"drazi_stormfalcon", &"drazi_warbird"]
 ## The player flies these too, and no gate takes them: they stand taller than its mouth and leave by their own points.
-const TOO_TALL: Array[StringName] = [&"minbari_sharlin"]
+const TOO_TALL: Array[StringName] = [&"minbari_sharlin", &"ea_explorer", &"isa_victory"]
 ## And these leave by neither: they fade.
 const NO_GATES: Array[StringName] = [&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
+## And this one is too big for any gate and opens its own points.
+const OWN_POINTS_ONLY: Array[StringName] = [&"drakh_carrier"]
 
 var gate: Jumpgate = null
 var mouth: VortexFit = null
@@ -60,7 +63,7 @@ func test_a_hull_whose_data_rules_gates_out_is_refused_whatever_its_size() -> vo
 func test_every_capital_the_player_flies_fits() -> void:
 	var types: Array = FreeFlightShips.types().filter(func(t: StringName) -> bool: return ShipCatalog.is_capital(t))
 	for type: StringName in types:
-		assert_has(FLYABLE + TOO_TALL + NO_GATES, type)
+		assert_has(FLYABLE + TOO_TALL + NO_GATES + OWN_POINTS_ONLY, type)
 	for type: StringName in FLYABLE:
 		var ship: CapitalShip = CapitalShip.create(type, ShipCatalog.data().faction(type), "T", Vector3.ZERO)
 		add_child_autofree(ship)

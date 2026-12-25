@@ -47,7 +47,7 @@ Coordinates are authored-frame points before `hardpoints.json` subtracts the gen
 | Bow flank RCS | (±1.7183, 4.0, 7.0) m, exhaust sideways, 5 cm off the skin |
 | Nacelle flank RCS | (±15.8332, 2.09, 74.0) m, exhaust sideways, 5 cm off the skin |
 | Prow RCS | (0, 9.0, 0.015) m, exhaust forward |
-| Cockpit camera and cabin glow | authored eye (0, 8.5, 6.5) m; exported in the centroid-shifted body frame |
+| Cockpit camera, `screens`, cabin glow | authored eye (0, 9.95, 3.0) m, on the bridge (below); exported in the centroid-shifted body frame |
 | Port/starboard lights | port (-14.1181, -0.1246, 40.2573) m; starboard (14.1181, -0.1246, 40.2573) m |
 | Top light | (0, 13.4417, 16.0) m; top lamp (0, 18.927, 40.0) m, range 24 m |
 | Turrets | `flank_l/r`: (±2.035, 8.45, 6.58) m; outboard up, 200° arc, 3 m barrel |
@@ -57,6 +57,14 @@ Coordinates are authored-frame points before `hardpoints.json` subtracts the gen
 
 `hardpoints.json` stores all positions after the centroid shift. The tables here retain authored coordinates to match the measured
 reference frame.
+
+**The bridge.** No show picture exists; the maintainer's style: light green with darker green accents, wide windows, a boardroom.
+- **Windows** (`tools/procgen/parts/brakiri_bokmai_windows.py`): the reference has none, so one band of dark glass lies on the bow's upper leading edge,
+  round the nose to 94 degrees either side: y 9.35 to 10.98 m, five panes, four slim posts, a dark frame. Its own piece (`bridge_windows`, 1 328
+  triangles, 4.5 cm proud, the frame 7.5 cm), so the measured bow is untouched. It covers a few of the painted window lights there.
+- **Room** (`parts/brakiri_bokmai_cockpit.py`, `bk_cockpit_*`): posts and frame behind those outside, a desk along the window, the uniform three
+  screens and lamp row in a slim dash, a level brow, light panels in the ceiling, chart walls, a long table with seven chairs and a wall display.
+- **View:** `bow`, `crown` and `inset` carry `canopy` in their paints' names (`cabin_kit.cleared`): the game leaves them out of the cockpit view.
 
 **Paint (Q130 item 4, the Avioki's look).** A warmer olive (`#5F6B46`, dark `#3D4530`), fine mottled matte plating (1.2 m panels,
 a 3 m mottle at 25 %, a 12 % plate-to-plate tint, speckle and light wear, roughness 0.7), tiny lit windows in eight groups where the Avioki shows them, never
@@ -91,7 +99,7 @@ lugs, top plate, saddles and rails.
 
 **As built:** silhouettes 0.969 / 0.985 / 0.973 against the raw STL with the three pods mounted (`compare.py`), L/W/H 1.000 / 1.000 / 0.999; 100 of 100 section planes
 through every part at 0.90 (`SECTION_PLANES`, 21 groups) and 24 of the baseline's 24, the lowest 0.911; 50 of 62 pieces
-filled; 34 043 triangles with three pods aboard against the cruiser's 60 000 (the hull 24 635, was 9 284, 44 218 before the
+filled; 35 371 triangles with three pods aboard against the cruiser's 60 000 (the hull 24 635 and its bridge windows 1 328, was 9 284, 44 218 before the
 reduction pass; each pod 3 136, was 4 352); 53.7 MB of textures
 with the detail tile against 56 (the low set 15.4 against 16): 0.035 m a texel on the hull's 3 840 px atlas, the pod 0.066 m on
 its 1 024 px one, the turret 0.014 m on 512 px. One hull, no flicker, no bleed (`hull_gates`).

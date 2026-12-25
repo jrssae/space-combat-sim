@@ -832,6 +832,14 @@ Read [22.30 Aim points and the guns the helm aims (Q198, Q288)](architecture/cap
 
 Read [22.31 Parts with two poses, and emitters whose beams meet (M10-T36)](architecture/capital-ships/posed-parts.md) — section 22.31.
 
+### 22.32 Missiles under a fighter's wings (Q256, Q257)
+
+Read [22.32 Missiles under a fighter's wings (Q256, Q257)](architecture/capital-ships/fighter-missiles.md) — section 22.32.
+
+### 22.33 The big gun, beams in turn and turrets that fold
+
+Read [22.33 The big gun, beams in turn and turrets that fold](architecture/capital-ships/big-gun-and-folding-turrets.md) — section 22.33.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

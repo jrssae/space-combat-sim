@@ -58,10 +58,10 @@ def shot_width(weapon: str) -> tuple[float, float]:
 
 
 def muzzles(mount: Mapping[str, Any]) -> list[np.ndarray]:
-    """Where a mount's shots leave (body frame): a beam's lens, each of a gun's barrels, ``spread_m`` apart across the mount."""
+    """Where a mount's shots leave (body frame): a beam's lens (every barrel of one that leaves several), each of a gun's barrels, ``spread_m`` apart across the mount."""
     at, forward = np.asarray(mount["position"], dtype=float), np.asarray(mount["forward"], dtype=float)
     if mount["kind"] == cp.BEAM:
-        return [at]
+        return [at, *(np.asarray(p, dtype=float) for p in mount.get("more_tips", ()))]
     tip = at + float(mount.get("barrel_m", 0.0)) * forward
     count, apart = int(mount.get("barrels", 1)), float(mount.get("spread_m", 0.0))
     if count < 2 or apart == 0.0:

@@ -380,6 +380,10 @@ events with one and six threads, threaded and delayed.
 model's origin by 2.2 cm. Its drum's place moved by exactly that in every pose recorded; its turns, its bases and the other ships are as they were,
 but for one Omega pose in its last bit (the C runtime's cosine, which the test allows).
 
+**M10-T53 re-recorded `capital_rotors` for the Asimov alone**: its hull is drawn from its own model since then, which moved the ship's
+middle, the origin its turning band is placed from, 5.9 m aft and 0.35 m up. The band's place moved by exactly that (5.8985 m) in every pose
+recorded; its turns, its bases, the ticks it moves on and the other ships are as they were.
+
 **M10-T210 re-recorded `weapon_rows_battle` alone**: every capital handles by the raider carrier's baseline since then, so the bench's
 Omegas push and turn faster (4.4 m/s2 in place of 1.2, 30.6 degrees a second in place of 2) and fight the seeded battle from other places. What moved
 (old → new): 1 298, 314, 1 638, 3 012, 90, 446, 8 → 1 254, 347, 1 348, 4 112, 90, 369, 8. The commits just before it give the old counts

@@ -14,7 +14,8 @@ src/capital/ship_dock_rules.gd      ShipDockRules (pure): a hull's options, the 
 src/capital/ship_docks.gd           ShipDocks (Main's child): orders by name, a pooled shuttle sent in, the player's docking;
                                     command `shipdock`, provider `ship_docks`
 data/capitals/ship_docks.json       `defaults` and a hull's own entry: speeds, the lane, the gap, the keep-out boxes
-data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`) 1.5 km off an Asimov's bow
+src/capital/bay_mouth_fit.gd        which craft fit a bay's mouth to its visitors' berth, and how high each flies there
+data/scenarios/liner_dock.json      the player in a Starfury 1.5 km off an Asimov's bow, the liner's own shuttles aboard
 ```
 
 - **What was generalised.** M8-T06's docking pieces were already pure and frame-free (§21.1): `DockKeepOut` routes round
@@ -68,7 +69,7 @@ data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`)
   - *the ship's own* (its loadout's `launches`) are the hangar's: pooled, flown on the dock rows, gone back to their pool
     once docked (§22.11, unchanged);
   - *visitors* (the player, a mission's shuttle, `shipdock send`) are `ShipDock`'s: the same visit as at a collar, except
-    that the craft needs no lock, rests on its `rest` point nose out (`ShipDock.points_of`), passes through the hull from
+    that the craft needs no lock, rests on its `rest` point nose out (`ShipDockPorts.points_of`), passes through the hull from
     the lane's start (the lane is flown true; `test_ea_asimov.py` holds its clearance), folds its wings before it moves down
     the lane and spreads them when it is let go `bay_release_m` out, and stays in play there.
   The two share the mouth through three calls on `CapitalHangar`: `free_for_visitor(cradle)` (the cradle is free and the
@@ -77,11 +78,19 @@ data/scenarios/liner_dock.json      the player in a crew shuttle (`player.type`)
   `mouth_in_use(bay)` (a visitor waits while one of the hangar's craft is in the mouth). One visitor passes at a time
   (`BerthTraffic.mouth_free`).
   Berths side by side (`berth_across_m`: the Primus's) give the place of the craft's middle.
+  **A berth for visitors alone** (Q284: the Asimov's third, `visitor` in the hardpoint's `berth_use`) names no craft, so the hangar
+  neither counts it as room for its own nor sends them there (`BayBerths.is_visitors`), and the ship's own craft do not reserve it.
+  `BayMouthFit` (pure) says who may use it: a craft's collision outline seen from ahead, its wings folded where it has a fold, against
+  the mouth's corners (`aperture_outline`), at the height where the frame is farthest from it: 2 m to spare all round, 1 m over the
+  deck, at most 37 m wide and 41 m long, so it passes the ship's own craft in their berths. The craft flies in at that height and
+  hangs there, its stern over the berth's place (the cradle arm on the hall's back wall). A bigger one is refused for its size.
+  A craft whose type has a berth of its own goes there first while that is free; the visitors' berth is what a queue waits for.
   A fanned bay (`berth_fan_deg`, `berth_run_m`, `berth_craft` in the hardpoint) gives each berth its own straight lane
   through the middle of the mouth's sill: `BayBerths._fan`; any other bay is read as before. With no place named, a craft
-  without a lock goes to its berth, one with a lock to a collar; `bay` names its berth (`place_named`). The player targets the collars or the bay (`ShipDock.nav`, `bay_nav`). A docking called off after the craft is among the hull's walls turns it round: it flies out along its lane and is
+  without a lock goes to its berth, one with a lock to a collar; `bay` names its berth, a free one first (`place_named`). The player targets the collars or the bay (`ShipDock.nav`, `bay_nav`). A docking called off after the craft is among the hull's walls turns it round: it flies out along its lane and is
   let go there. `WingFoldNode` now turns the wings' hit volumes with the wings (`Ship.turn_collision`): a folded Kestrel
   rests beside another craft, which its spread hit volumes would reach.
-- Tests: `tests/unit/test_ship_dock_ports.gd`, `test_ship_dock_rules.gd`, `tests/integration/test_ship_dock.gd`; the collars
-  and a crew shuttle swept onto each, and both shuttles swept down the bay's lanes, in
+- Tests: `tests/unit/test_ship_dock_ports.gd`, `test_ship_dock_rules.gd`, `test_bay_mouth_fit.gd`, `tests/integration/test_ship_dock.gd`,
+  `test_ship_dock_visitors.gd`; the collars and a crew shuttle swept onto each, both shuttles swept down the bay's lanes, and every
+  visiting craft flown to its berth past them, in
   `tools/procgen/tests/test_ea_asimov.py`.

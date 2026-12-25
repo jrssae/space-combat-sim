@@ -428,11 +428,11 @@ def _on_parts(modules: list[cp.Module]) -> list[cp.Module]:
 
 
 def _with_marks(m: cp.Module) -> cp.Module:
-    """The parts that wear paint marks: the starboard shield's vertical panel its name and emblem, the spine blocks their warning
-    stickers (``parts/ea_omega_marks.py``)."""
+    """The parts that wear paint marks or points of light: the starboard shield's vertical panel its name and emblem, the spine blocks
+    their warning stickers, the bow's fittings the lamps on the bay's posts (``parts/ea_omega_marks.py``)."""
     (fore, fore_x, fore_z, _), (aft, aft_x, aft_z, _) = marks.STICKERS
     extra = {"shield_mid_r": (marks.name_mark(), marks.emblem_mark()), "spine_fore_core": marks.stickers(fore, fore_x, fore_z),
-             "spine_aft_core": marks.stickers(aft, aft_x, aft_z)}
+             "spine_aft_core": marks.stickers(aft, aft_x, aft_z), "bow_fittings_bow": marks.post_lamps()}
     if m.name not in extra:
         return m
     return dataclasses.replace(m, hardpoints=(*m.hardpoints, *extra[m.name]))

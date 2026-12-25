@@ -9,6 +9,8 @@ extends RefCounted
 ## loads (with warnings) before `scripts/gen_assets.sh` has run.
 
 const COCKPIT_MESH_FILE: String = "cockpit_interior.obj"
+## How the material of a hull's own stripes is named in its OBJ.
+const STRIPE_MATERIAL: String = "_stripe"
 
 static var _clear_material: StandardMaterial3D = null
 static var _warned_no_screens: bool = false
@@ -22,6 +24,8 @@ var far_lod: Dictionary = {}
 var cockpit_hull: Mesh = null
 ## The cabin lamp: a short-range emitter that competes for a light slot while the cockpit view is on, and lights the frame.
 var cabin_emitter: LightEmitter = null
+# The livery the hull wears.
+var _worn: Livery = null
 
 
 ## Loads the hull's textured mesh, paints it, and on a ship with a cockpit loads the interior and the hull's OBJ its view was
@@ -85,6 +89,10 @@ func apply_hull_visuals(hull: MeshInstance3D, interior_visible: bool, far_dot: b
 	hull.mesh = cockpit_hull if inside else hull_mesh
 	hull.visible = not far_dot
 	_apply_canopy_glass(hull, inside)
+	if inside:
+		_paint_nose(hull)
+	if interior_visible and not inside:
+		HullSheenMaterial.set_inside(hull)  # a Vorlon pilot looks out through the skin itself
 
 
 ## Paints the hull in `livery` (its wing's colours and pattern and its number); null gives back the plain livery, or none for
@@ -96,18 +104,20 @@ func set_livery(spec: ShipSpec, livery: Livery, hull: MeshInstance3D) -> Livery:
 	return worn
 
 
-## Paints the hull's accent in this ship's own colour (the Panama's band, picked from its name as the Asimov liners' are). A
-## hull whose bands are not repainted per ship is left alone.
+## Paints the hull in this ship's own colour, picked from its name: the Panama's band, as the Asimov liners' are, or a Vorlon's second
+## coloring. A hull whose ships all look the same is left alone.
 func apply_band_livery(hull: MeshInstance3D, spec: ShipSpec, display_name: String) -> void:
 	if hull == null or spec == null:
 		return
-	var tint: Dictionary = MeshAssets.band_tint_of(spec.asset_id)
-	if not tint.is_empty():
-		var variant: float = float(BandTintMaterial.variant(tint, display_name))
+	if HullSheenMaterial.varies(spec.asset_id):
+		var variant: float = HullSheenMaterial.variant_of_asset(spec.asset_id, display_name)
 		HullSheenMaterial.set_variant(hull, variant)
 		var far := hull.get_parent().get_node_or_null(NodePath(HullFarMesh.NODE_NAME)) as MeshInstance3D
-		if far != null:  # the far mesh's band is tinted by the same ship colour
+		if far != null:  # the far mesh is tinted by the same ship colour
 			HullSheenMaterial.set_variant(far, variant)
+		var folding: WingFoldNode = WingFoldNode.of(hull.get_parent())
+		if folding != null:
+			folding.set_variant(variant)
 
 
 # A soft lamp, red unless the ship's spec or its hull's lights name another color, just behind and above the pilot's eyes. Its range stops short of the wings, so it lights only the cockpit frame.
@@ -200,10 +210,29 @@ func remove_cabin_emitter(ship: Node3D) -> void:
 		rig.remove_emitter(cabin_emitter)
 
 
-# The hull node carries the livery as instance values.
-static func _apply_livery(livery: Livery, hull: MeshInstance3D) -> void:
-	if livery != null and hull != null:
-		livery.apply(hull)
+# The hull node carries the livery as instance values, and so does its far mesh where that takes one. The cockpit view keeps the
+# color for the nose it shows.
+func _apply_livery(livery: Livery, hull: MeshInstance3D) -> void:
+	_worn = livery
+	if livery == null or hull == null:
+		return
+	livery.apply(hull)
+	if far_lod.has("livery"):
+		livery.apply_far(hull.get_parent().get_node_or_null(NodePath(HullFarMesh.NODE_NAME)) as MeshInstance3D)
+	if cockpit_hull != null and hull.mesh == cockpit_hull:
+		_paint_nose(hull)
+
+
+# The nose the pilot sees over the panel is painted with the ship's own stripe: where a wing's livery recolors the stripes, it does here.
+func _paint_nose(hull: MeshInstance3D) -> void:
+	if _worn == null or not _worn.recolors_stripe or _worn.pattern_index == 0:
+		return
+	for i: int in hull.mesh.get_surface_count():
+		var material := hull.mesh.surface_get_material(i) as BaseMaterial3D
+		if material != null and String(material.resource_name).ends_with(STRIPE_MATERIAL):
+			var painted := material.duplicate() as BaseMaterial3D
+			painted.albedo_color = _worn.primary.linear_to_srgb()
+			hull.set_surface_override_material(i, painted)
 
 
 # From inside, the interior is the whole cabin: the hull's canopy glass would tint the view and its window frames would cross the

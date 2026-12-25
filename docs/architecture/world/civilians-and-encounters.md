@@ -203,8 +203,12 @@ tests/unit/test_encounter_plan.gd, tests/integration/test_encounters.gd, tests/f
   Brakiri pods are painted #C8CCB4 directly. Re-measure with a probe if the key light, the ambient default or the tonemap change.
 - **Ambient.** `settings.ambient_level` defaults to 0.1 (was 0.3): darker shadow sides, as in the show.
 - **Sheen.** `settings.hull_sheen` (0.25, live): `MeshAssets` gives every hull's paint a clear coat (roughness 0.35;
-  `StandardMaterial3D.clearcoat`, the livery shader's `sheen`), and `SpaceEnvironment` turns on the sky's reflection
+  the hull shaders' `sheen`), and `SpaceEnvironment` turns on the sky's reflection
   (radiance 128) while it is above 0. Glass and rocks take none; 0 is the old flat paint.
+- **Calm edge-on.** Against a low sun the clear coat and smooth paint seen edge-on flared white with bloom. Every hull shader
+  includes `hull_edge_on.gdshaderinc`: as a face turns edge-on its coat fades and its skin roughens. A hull that names no material
+  of its own wears `HullPaintMaterial` (`hull_paint.gdshader`), the standard material's look plus this; props, halls, glass, and rocks
+  keep the standard one.
 - **Plating.** The civilians paint no generic staggered grid (seams, tint patchwork, hatches, rivets); T40 draws their
   surfaces per part (§18.30). The fighters keep the grid.
 

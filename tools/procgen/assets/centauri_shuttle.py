@@ -5,25 +5,30 @@ Composition only: the pieces of ``parts/centauri_shuttle.py`` in the chosen look
 the shuttles' shared build (``assets/ea_shuttles.py``, ``build_craft``): one textured mesh with a full and a low texture
 set, the break-up chunks, ``hardpoints.json`` and the manifest. A small craft by the class budgets (M10 Q38), unarmed, on a
 reaction drive whose plumes come from the main nozzle either side of the stern column; it lands in bays and has no docking
-port (Q93).
+port (Q93). The pilot's cabin comes from ``parts/centauri_shuttle_cockpit.py``.
 
 ``SECTION_PLANES`` are the cuts the shape is held to against the reference (the 90 % rule's per-part sections, T97).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from ..core import civilian as cv
 from ..core.context import AssetOutputs, BuildContext
 from ..core.color import capture_albedo
+from ..core.geometry import Mesh
 from ..core.portable_math import hypot
 from ..core.seams import MAJOR, Feature, Relief, SeamLayout
 from ..core.textures import Marking, value_noise
 from ..parts import Part
+from ..parts import centauri_cabin
 from ..parts import centauri_shuttle as cp
+from ..parts import centauri_shuttle_cockpit as cockpit
+from ..parts.ea_shuttle import drawn, hide
+from ..styles import Style
 from ..styles.centauri_shuttle import BRASS_SRGB, SHUTTLE_LOOK, Look
 from .ea_shuttles import NAV_CLEARANCE_M, ROOT_PORT, Craft, Port, build_craft, no_docks
 
@@ -269,9 +274,47 @@ def joints(by_name: dict[str, Part]) -> dict[str, np.ndarray]:
     return {"body": np.array([0.0, cp.NOZZLE_Y, 18.0]), "stern": np.array([0.0, cp.NOZZLE_Y, 32.0]), "wing_r": wing, "wing_l": wing * np.array([-1.0, 1.0, 1.0])}
 
 
-CRAFT = Craft(ASSET_ID, 0.25, ("body", "stern", "wing_l", "wing_r"), SHUTTLE_LOOK, cp.assemble, dress, cp.NOZZLE_Y,
+BEHIND_M = 0.01  # a face this far behind the window's plane is out of sight
+WINDOW_X = 1.55  # half the canopy's window, its frame included
+IN_CABIN = ("body", "spine", "canopy", "nose_fit", "spine_fit")  # the pieces that reach into the cabin or stand before its window
+
+
+def _window_backs(mesh: Mesh) -> np.ndarray:
+    """The faces behind the window that look back at the cabin: the panes' backs and ends, and the ends of the bars and the nose's fin under
+    them. Nobody sees them from outside, and they would close the window off."""
+    _, foot, head = cp.window_plane()
+    out = np.array([0.0, head[1] - foot[1], foot[0] - head[0]])  # the way the window faces: up and ahead
+    out /= np.linalg.norm(out)
+    middle, normal = mesh.vertices[mesh.faces].mean(axis=1), mesh.face_normals()
+    behind = (np.abs(middle[:, 0]) < WINDOW_X) & (middle[:, 2] > foot[1] - 0.05) & (middle[:, 2] < cp.EYE[2]) & ((middle - (0.0, *foot)) @ out < -BEHIND_M)
+    return behind & ((normal @ out < -0.9) | (normal[:, 2] > 0.9))
+
+
+def assemble(style: Style) -> list[cv.Piece]:
+    """The ship's pieces; those round the cabin and before its window are left out of the cockpit view (``centauri_cabin.cleared``),
+    and the faces that would close the window off from the cabin are not drawn."""
+    out = []
+    for p in cp.assemble(style):
+        if p.part.name.removesuffix("_r") in IN_CABIN:
+            mesh = p.part.mesh
+            backs = _window_backs(mesh) if p.name in ("canopy", "nose_fit") else np.zeros(mesh.face_count, dtype=bool)
+            p = replace(p, part=replace(p.part, mesh=hide(centauri_cabin.cleared(mesh), backs)))
+        out.append(p)
+    return out
+
+
+def cabin(eye: np.ndarray) -> tuple[Mesh, np.ndarray, dict[str, dict]]:
+    """The cabin round the pilot's eye (body frame), looking out through the canopy's window."""
+    panes, foot, head = cp.window_plane()
+    y, z = cp.EYE[1:]
+    mesh, light = centauri_cabin.lit(cockpit.interior(eye, panes, foot - (y, z), head - (y, z), CABIN), eye)
+    return mesh, light, cockpit.screens(eye)
+
+
+CABIN = replace(SHUTTLE_LOOK.style, materials={**SHUTTLE_LOOK.style.materials, **centauri_cabin.cabin_materials()})
+CRAFT = Craft(ASSET_ID, 0.25, ("body", "stern", "wing_l", "wing_r"), SHUTTLE_LOOK, assemble, dress, cp.NOZZLE_Y,
               (("l", "left", "engine_l", cp.NOZZLE_EXIT_R), ("r", "right", "engine_r", cp.NOZZLE_EXIT_R)), 0.0,
-              (*cp.RETRO_AT, RETRO_R), ports, lights, joints, no_docks)  # fmt: skip
+              (*cp.RETRO_AT, RETRO_R), ports, lights, joints, no_docks, drawn=drawn, cabin=cabin)  # fmt: skip
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

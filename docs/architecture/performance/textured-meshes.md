@@ -19,7 +19,7 @@ tools/procgen/core/textured_mesh.py   write_textured_mesh: the glb, the four map
 tools/procgen/core/manifest.py        validate_mesh_section: the contract's keys
 tools/procgen/styles/__init__.py      Style.panel_lattice (what shade_panels paints, per point) and the wear, groove and hatch parameters
 tools/procgen/assets/starfury_aurora.py  markings_for: the pods' bands and squadron numbers, the flanks' letters, the soot
-src/rendering/mesh_assets.gd          MeshAssets: a hull's textured mesh with a StandardMaterial3D per surface (or T27's painted mesh)
+src/rendering/mesh_assets.gd          MeshAssets: a hull's textured mesh with a material per surface (HullPaintMaterial: a hull's plain paint)
 src/rendering/paint_meshes.gd (removed) PaintMeshes: the old name, a subclass of MeshAssets until T31 removed it
 src/rendering/look_scene.gd           LookScene: the `sheet` command that parks one ship for the look sheets
 src/environment/space_environment.gd  settings.ambient_level: the environment's ambient light, live
@@ -60,7 +60,7 @@ scripts/look_sheet.sh, look_sheet.gd  the look sheet: every shot and the compose
   albedo and emissive packed for colour and the data maps for data, 3D detection off), so a fresh import never lands at the lossless
   default. The manifest's `mesh` section (validated by `validate_mesh_section`) names them. The painted mesh (`_mesh.glb`, `paint_mesh`)
   is still written beside them until T31.
-- **Godot.** `MeshAssets.for_asset` gives the textured mesh when the manifest has `mesh` (one `StandardMaterial3D` per surface: the
+- **Godot.** `MeshAssets.for_asset` gives the textured mesh when the manifest has `mesh` (one material per surface: the
   albedo, the normal map, the ORM map's three channels, the emission map at the surface's strength, glass alpha-blended and two-sided at
   one minus the transmittance), else T27's painted mesh, cached per file so every copy of a hull shares its materials and the renderer
   instances them (20 textured Starfuries are one draw call per surface per pass; the probe's "painted meshes" phase with `asset=`). The

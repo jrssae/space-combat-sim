@@ -1,9 +1,10 @@
 """``ea_asimov`` (M10-T53, Q84, Q86, Q87): the Asimov-class liner on the capital framework. Files and pieces, size, the sections and
 the habitat band's turning piece, an unarmed loadout, the open hexagonal mouth, the halves the mining variant will part, collision
-coverage, the class budget, the look (the patch skin, no seam lines), the band liveries and bars, the forward bowl, and each
-part's sections against the reference STL (docs/agent-workflow.md, "STL fidelity"; the face's planes exempted by Q95), and stage 2's docking
-collars with a crew shuttle swept onto each (as M10-T70 sweeps the craft through Babylon 5's bay) and its shuttle bay (Q96): the
-hall inside the fixed core the band turns round, on the interior layer, with both shuttles swept down their lanes into their berths.
+coverage, the class budget, the look (the patch skin, no seam lines), the band liveries and bars, the sunken window band, the forward
+bowl, walls that never share a plane, and each part's sections against the model it is drawn from (docs/agent-workflow.md, "STL fidelity";
+the face's planes exempted by Q95), and stage 2's docking collars with a crew shuttle swept onto each (as M10-T70 sweeps the craft through
+Babylon 5's bay) and its shuttle bay (Q96, Q284): the hall inside the fixed core the band turns round, on the interior layer, with both own
+shuttles swept down their lanes into their berths and every craft that fits the mouth flown to the visitors' berth past them.
 
 The expected numbers are typed in from docs/assets-capital.md, data/capitals/loadouts.json and the generator's docstring.
 """
@@ -30,6 +31,8 @@ from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.seams import Plates
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_asimov as asi
+from tools.procgen.parts import ea_asimov_hull as hull
+from tools.procgen.parts import ea_asimov_source as source
 from tools.procgen.parts import ea_asimov_fidelity as fid
 from tools.procgen.styles import ea_asimov as st
 from tools.procgen.tests import bay_interiors, mesh_checks
@@ -46,11 +49,15 @@ CRAFT_DIR = ROOT / "assets" / "generated"
 REST_GAP_M = 0.05  # CarrierDock.DOCK_GAP_M: a berthed craft's belly over the deck
 KESTREL_FOLD = (10.77, -1.064)  # its wings turn up about these roots, 90 degrees (data/ships/wing_folds.json)
 DECK_SHAPES = ("cap_bay_low", "core_bay_low")  # the bay's deck: a berthed craft stands on it
-SWEEP_OUT_M, SWEEP_STEP_M = 150.0, 1.0  # a lane is swept from the berth to clear of the bowl
+SWEEP_OUT_M, SWEEP_STEP_M = 190.0, 2.0  # a lane is swept from the berth to clear of the bowl
+ARM_SHAPE = "bay_arm"  # the visitors' cradle arm: a berthed craft's stern hangs just off it
+# Every craft that flies into the visitors' berth (the game's rule is ``BayMouthFit``), with its wings' fold: the
+# joint and the angle (data/ships/wing_folds.json).
+VISITORS = ("starfury_aurora", "ea_thunderbolt", "narn_frazi", "minbari_nial", "drazi_sky_serpent", "centauri_sentri", "raider_fighter", "ea_shuttle",
+            "ea_atmo_shuttle", "minbari_flyer", "centauri_shuttle", "ea_construction_tender")
 OFF_LANE = [(dx, dy, roll) for dx in (-0.75, 0.75) for dy in (-0.75, 0.75) for roll in (-2.0, 2.0)]
-STL = ROOT / "references" / "EA Asimov liner 600m.stl"
 NAMES = ROOT / "data" / "ships" / "names.json"
-TEST_OPTIONS = {"atlas_px": 512, "detail_px": 128}
+TEST_OPTIONS = {"atlas_px": 1024, "detail_px": 128}  # the smallest atlas its charts fit
 LENGTH, SPAN, HEIGHT = 600.0, 347.4, 347.4
 SECTIONS = ("bridge", "spine", "face", "habitat", "sphere_aft", "reactor", "engine_r", "engine_l")
 
@@ -144,13 +151,17 @@ class AsimovBuildTests(unittest.TestCase):
         self.assertEqual(roles, ["bay", "beacon", "beacon", "port", "starboard", "top"])
 
     # --- the shuttle bay (Q84, Q96) --------------------------------------------------------------------------------------
-    def test_the_shuttle_bay_is_a_lit_hall_with_a_door_and_two_berths(self) -> None:
+    def test_the_shuttle_bay_is_a_lit_hall_with_a_door_and_three_berths(self) -> None:
         (b,) = self.hp["bays"]
         self.assertEqual((b["name"], b["kind"], b["section"]), (asi.BAY_NAME, cp.BAY, "face"))
         self.assertEqual((b["forward"], b["up"]), ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0]), "it opens forward, into the bowl")
-        self.assertEqual((b["mouth_m"], b["depth_m"]), ([70.0, 23.2], 70.0), "the hall runs 70 m straight back (Q96)")
+        self.assertEqual((b["mouth_m"], b["depth_m"]), ([110.0, 23.2], 105.0), "the hall runs 105 m straight back (Q284)")
         self.assertEqual(b["aperture_m"], [45.0, 27.0], "behind the hexagonal mouth")
-        self.assertEqual((b["capacity"], b["berths"], b["berth_craft"]), (2, 2, ["ea_shuttle", "ea_atmo_shuttle"]), "a crew shuttle and a Kestrel (Q84)")
+        self.assertEqual((b["capacity"], b["berths"]), (2, 3), "two craft of its own and a place for a visitor")
+        self.assertEqual(b["berth_craft"], ["ea_shuttle", "ea_atmo_shuttle", ""], "a crew shuttle and a Kestrel (Q84)")
+        self.assertEqual(b["berth_use"], ["own", "own", "visitor"], "the third for visitors (Q284)")
+        outline = np.array(b["aperture_outline"]) + [0.0, asi.BAY_DECK_Y]
+        np.testing.assert_allclose(outline, np.array(asi.HEX), atol=1e-3, err_msg="the mouth's corners, up from the deck")
         self.assertTrue(b["visitors"], "craft that are not the liner's own may berth in it")
         hall = bay_interiors.halls(self.hp)[0]
         front = float((hall.centre + hall.axes[2] * hall.half[2] + self.offset)[2])
@@ -165,6 +176,8 @@ class AsimovBuildTests(unittest.TestCase):
         np.testing.assert_allclose(at[:2], np.array(asi.HEX).mean(axis=0), atol=1e-3)
         (lamp,) = [light for light in self.hp["lights"] if light["role"] == "bay"]
         self.assertEqual(lamp["name"], f"{asi.BAY_NAME}_light", "the door lights the hall as it opens")
+        red, green, blue = lamp["colour"]
+        self.assertLess(red - min(green, blue), 0.15, "white: no red bay lamps on a liner (Q253)")
         self.assertTrue(bay_interiors.halls(self.hp)[0].name == asi.BAY_NAME)
 
     def test_the_bay_hall_is_on_the_interior_layer(self) -> None:
@@ -184,7 +197,8 @@ class AsimovBuildTests(unittest.TestCase):
             if pts[:, 2].min() < asi.CORE_END_Z - 0.01 and float(np.hypot(pts[:, 0], pts[:, 1]).max()) > asi.CORE_R + 1.0:
                 ring += 1 if shape["name"].startswith("band_fore_") else 0  # the others are the clamps on the skin
                 self.assertGreaterEqual(float(np.hypot(pts[:, 0], pts[:, 1]).min()), asi.CORE_R - 1e-3, f"{shape['name']} stays off the core")
-        self.assertEqual(ring, 2 * asi.CORE_SIDES, "two steps of sectors round the core")
+        steps = 2 + len(asi._outline(asi.FORE_GROOVE[-1][0], asi.SPHERE_Z)) - 1
+        self.assertEqual(ring, steps * asi.CORE_SIDES, "the sunken band's two steps of sectors round the core and the skin's behind it")
         half, top = 0.5 * asi.BAY_SIZE[0], asi.BAY_DECK_Y + asi.BAY_SIZE[1]
         far = max(math.hypot(half, y) for y in (asi.BAY_DECK_Y, top))
         self.assertGreaterEqual(inner - far, 3.0, "the hall's far corners to the turning ring")
@@ -193,9 +207,11 @@ class AsimovBuildTests(unittest.TestCase):
         self.assertEqual(shapes["face"]["piece"], "hull", "the core and the hall do not turn")
         core = [s for s in shapes["face"]["shapes"] if s["name"].startswith("core_")]
         self.assertEqual(len(core), 5, "the core round the hall and its solid end")
+        self.assertAlmostEqual(asi.CORE_END_Z, asi.SPHERE_Z, msg="the core ends where the band's halves meet: the aft one is solid")
 
-    def _berths(self) -> list[tuple[str, np.ndarray, np.ndarray]]:
-        """The bay's berths as the game reads them (``BayBerths``): the craft, its point on the deck and its lane's way out."""
+    def _all_berths(self) -> list[tuple[str, np.ndarray, np.ndarray]]:
+        """The bay's berths as the game reads them (``BayBerths``): the craft, its point on the deck and its lane's way out; the
+        visitors' names no craft."""
         (b,) = self.hp["bays"]
         forward, up = np.array(b["forward"]), np.array(b["up"])
         right = np.cross(forward, up)
@@ -204,6 +220,37 @@ class AsimovBuildTests(unittest.TestCase):
         for craft, deg, run in zip(b["berth_craft"], b["berth_fan_deg"], b["berth_run_m"], strict=True):
             way = forward * math.cos(math.radians(deg)) + right * math.sin(math.radians(deg))
             out.append((craft, sill - way * run, way))
+        return out
+
+    def _berths(self) -> list[tuple[str, np.ndarray, np.ndarray]]:
+        """The ship's own two berths."""
+        return [b for b in self._all_berths() if b[0]]
+
+    def _visitors(self) -> list[tuple[str, cg.Body]]:
+        """Every visiting craft that is built, resting in the visitors' berth as the game puts it there: at the height with the most
+        room to the mouth's frame (a meter off the deck at least), its stern on the berth's place."""
+        (_, deck, way), = [b for b in self._all_berths() if not b[0]]
+        np.testing.assert_allclose(way, [0.0, 0.0, -1.0], atol=1e-9)
+        outline = np.array(self.hp["bays"][0]["aperture_outline"])
+        inward = np.roll(outline, -1, 0) - outline
+        inward = np.column_stack([-inward[:, 1], inward[:, 0]]) / np.linalg.norm(inward, axis=1)[:, None]
+        inward *= np.sign(np.einsum("ij,ij->i", inward, outline.mean(axis=0) - outline))[:, None]
+        folds = json.loads((ROOT / "data" / "ships" / "wing_folds.json").read_text(encoding="utf-8"))
+        out = []
+        for craft in VISITORS:
+            hardpoints = CRAFT_DIR / craft / "hardpoints.json"
+            if not hardpoints.exists():
+                continue
+            wings = {c["name"]: c for c in json.loads(hardpoints.read_text(encoding="utf-8")).get("chunks", [])}
+            joint = tuple(np.abs(wings["wing_r"]["joint"][:1])) + tuple(wings["wing_r"]["joint"][1:2]) if craft in folds else None
+            body = cg.craft_body(hardpoints, joint, folds[craft]["fold_deg"] if craft in folds else 90.0)
+            pts = body.corners.reshape(-1, 3)
+            heights = np.arange(1.0 - pts[:, 1].min(), 30.0, 0.05)
+            edges = (np.einsum("ek,pk->ep", inward, pts[:, :2]) - np.einsum("ek,ek->e", inward, outline)[:, None]).min(axis=1)
+            room = (edges[:, None] + inward[:, 1:2] * heights).min(axis=0)
+            height = float(heights[np.argmax(room)])
+            self.assertGreaterEqual(float(room.max()), 2.0, f"{craft} fits the mouth")
+            out.append((craft, body.moved(np.eye(3), deck + [0.0, height, 0.0] + way * float(pts[:, 2].max()))))
         return out
 
     def _liner(self) -> cg.Body:
@@ -238,8 +285,7 @@ class AsimovBuildTests(unittest.TestCase):
         body, rest = self._craft(craft)
         ends = [self._on_lane(body, rest, deck, way, t, off).bounds() for t in (0.0, SWEEP_OUT_M)]
         near = others.near(np.min([e[0] for e in ends], axis=0) - 15.0, np.max([e[1] for e in ends], axis=0) + 15.0)
-        return min((cg.gap(self._on_lane(body, rest, deck, way, t, off), near) for t in np.arange(0.0, SWEEP_OUT_M + 0.5, SWEEP_STEP_M)),
-                   key=lambda found: found[0])
+        return cg.least_gap((self._on_lane(body, rest, deck, way, t, off) for t in np.arange(0.0, SWEEP_OUT_M + 0.5, SWEEP_STEP_M)), near)
 
     def _need_craft(self) -> None:
         for craft in asi.BAY_CRAFT:
@@ -258,6 +304,40 @@ class AsimovBuildTests(unittest.TestCase):
             self.assertGreaterEqual(centred, 2.5, f"{craft} on its lane ({where})")
             worst = min(self._lane_gap(craft, deck, way, self._liner(), off)[0] for off in OFF_LANE)
             self.assertGreaterEqual(worst, 1.0, f"{craft} off by 0.75 m and 2 degrees of roll")
+
+    def test_every_visitor_flies_to_its_berth_clear_of_the_hull(self) -> None:
+        """Each craft that fits the mouth, straight in on the bay's middle line at its own height, on its lane and off it."""
+        visitors = self._visitors()
+        if not visitors:
+            self.skipTest("no visiting craft is built")
+        whole = self._liner()
+        self.assertIn(ARM_SHAPE, whole.names)
+        for craft, berthed in visitors:
+            with self.subTest(craft=craft):
+                lo, hi = berthed.bounds()
+                near = whole.near(lo - [5.0, 5.0, SWEEP_OUT_M], hi + 5.0)
+                stern = asi.HEX_BACK_Z + asi.BAY_DEPTH - (hi[2] + self.offset[2])
+                self.assertAlmostEqual(stern, asi.VISITOR_GAP_M, delta=0.01, msg="its stern ahead of the back wall")
+                self.assertGreater(stern - asi.ARM_REACH_M, 0.4, "and just off the cradle arm")
+                for limit, off in ((2.0, (0.0, 0.0, 0.0)), *((0.8, o) for o in OFF_LANE if o[1] * o[2] > 0.0)):
+                    turned = berthed.moved(np.eye(3), (0.0, 0.0, 0.0))
+                    middle = 0.5 * (lo + hi)
+                    axes = cg.rolled(np.eye(3), off[2])
+                    turned = turned.moved(axes, middle - axes @ middle + [off[0], off[1], 0.0])
+                    found = cg.least_gap((turned.moved(np.eye(3), (0.0, 0.0, -t)) for t in np.arange(8.0, SWEEP_OUT_M, 6.0)), near)
+                    self.assertGreaterEqual(found[0], limit, f"off by {off} ({found[1]})")
+
+    def test_visitors_and_the_ships_own_craft_pass_each_other(self) -> None:
+        """A visitor flies in past both own shuttles in their berths, and they fly out and in past a berthed visitor."""
+        self._need_craft()
+        placed = [(craft, self._on_lane(*self._craft(craft), deck, way)) for craft, deck, way in self._berths()]
+        for visitor, berthed in self._visitors():
+            with self.subTest(visitor=visitor):
+                for craft, own in placed:
+                    passing = cg.least_gap((berthed.moved(np.eye(3), (0.0, 0.0, -t)) for t in np.arange(0.0, 110.0, 3.0)), own)[0]
+                    self.assertGreaterEqual(passing, 3.0, f"past the berthed {craft}")
+                for craft, deck, way in self._berths():
+                    self.assertGreaterEqual(self._lane_gap(craft, deck, way, berthed)[0], 2.0, f"{craft} on its lane past it")
 
     def test_the_two_berths_and_the_collars_leave_each_other_room(self) -> None:
         """A craft flies in or out past the other in its berth, and past crew shuttles mated on the collars."""
@@ -283,7 +363,7 @@ class AsimovBuildTests(unittest.TestCase):
             at = np.array(port["position"]) - pivot
             self.assertEqual((port["out"], port["up"], port["section"]), ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0], "face"), name)
             self.assertAlmostEqual(float(np.hypot(at[0], at[1])), 67.5, delta=0.01, msg=f"{name} on its tooth's tip")
-            self.assertAlmostEqual(float(at[2]), asi.POD_Z[0] - asi.COLLAR_REACH - asi.SPHERE_Z, delta=0.01, msg=f"{name} stands ahead of its tooth")
+            self.assertAlmostEqual(float(at[2]), asi.COLLAR_FACE_Z - asi.SPHERE_Z, delta=0.01, msg=f"{name} stands ahead of its tooth")
             self.assertLess(at[1], -30.0, f"{name} below the spine")
             twin = ports[cp.left_name(name) if name.endswith("_r") else name[:-2] + "_r"]
             self.assertEqual([-twin["position"][0], *twin["position"][1:]], port["position"], f"{name} has its twin")
@@ -358,6 +438,7 @@ class AsimovBuildTests(unittest.TestCase):
             for surface in piece["mesh"]["surfaces"]:
                 if not surface["blend"]:
                     self.assertEqual(surface["band_tint"], st.band_tint())
+                    self.assertEqual(surface["coat"], st.COAT, "nearly matt")
 
     def test_only_the_band_carries_the_bars(self) -> None:
         """The game's shader draws a ship's bars where ``band_bars`` says, in the band's own frame (Q95): no atlas a count."""
@@ -368,7 +449,9 @@ class AsimovBuildTests(unittest.TestCase):
         self.assertFalse(any("band_bars" in surface for surface in pieces["hull"]["mesh"]["surfaces"]))
         bars = st.band_bars()
         self.assertAlmostEqual(bars["radius_m"], asi.SPHERE_R)
-        self.assertEqual(bars["span_m"], [st.PATTERN.ring_end_z - asi.SPHERE_Z, asi.AFT_SEAM_Z - asi.SEAM_WIDTH - asi.SPHERE_Z])
+        np.testing.assert_allclose(bars["span_m"], [st.PATTERN.ring_end_z - asi.SPHERE_Z, asi.AFT_GROOVE[0][0] - asi.SPHERE_Z], atol=1e-3)
+        np.testing.assert_allclose(bars["gap_m"], [asi.FORE_GROOVE[0][0] - asi.SPHERE_Z, asi.FORE_GROOVE[-1][0] - asi.SPHERE_Z], atol=1e-3,
+                                   err_msg="none across the sunken window band")
         self.assertEqual(st.band_tint()["bar_counts"], [6, 8])
 
 
@@ -376,12 +459,17 @@ class AsimovSpecTests(unittest.TestCase):
     def test_the_spec_has_no_problems(self) -> None:
         self.assertEqual(cap.problems(ea.spec()), [])
 
-    def test_the_end_faces_in_sight_do_not_share_a_plane(self) -> None:
-        """The lofts of the command spine share end faces too, but inside the hull."""
+    def test_no_two_walls_share_a_plane(self) -> None:
+        """Walls flush with each other flicker; every fitting and recess stands off its neighbor."""
         parts = [(m.name, m.part.mesh) for m in cp.with_twins(ea.modules())]
-        in_sight = [h for h in hull_gates.flicker_scan({"LOD0": parts})["LOD0"]
-                    if "frame_bar" in h.first + h.second or {h.first, h.second} == {"column_ledge", "crest_1"}]
-        self.assertEqual(in_sight, [])
+        hits = hull_gates.flicker_scan({"LOD0": parts})["LOD0"]
+        self.assertEqual([f"{h.first} / {h.second}" for h in hits], [])
+
+    def test_the_hull_is_drawn_from_its_model(self) -> None:
+        """Every part of the model that is not the sphere's own skin is on the ship."""
+        drawn = {m.name for m in ea.modules()}
+        for name in {part[0] for part in hull.PARTS.values()}:
+            self.assertTrue(any(have.startswith(name) for have in drawn), name)
 
     def test_only_the_liner_variant_so_far(self) -> None:
         self.assertEqual(ea.VARIANTS, ("liner",))
@@ -415,7 +503,7 @@ class AsimovSpecTests(unittest.TestCase):
             w1, w2 = cross(ray - a, c - a) / d, cross(b - a, ray - a) / d
             if w1 >= 0.0 and w2 >= 0.0 and w1 + w2 <= 1.0:
                 hit_z.append(float(t[0, 2] + w1 * (t[1, 2] - t[0, 2]) + w2 * (t[2, 2] - t[0, 2])))
-        self.assertAlmostEqual(min(hit_z), asi.HEX_BACK_Z + asi.BAY_DEPTH, places=3, msg="the first surface down the mouth's axis is the hall's back wall")
+        self.assertAlmostEqual(min(hit_z), asi.HEX_BACK_Z + asi.BAY_DEPTH - asi.ARM_REACH_M, places=3, msg="the first surface down the mouth's axis is the visitors' cradle arm")
 
     def test_the_forward_face_is_a_deep_bowl_with_the_mouth_in_its_floor(self) -> None:
         """Q95: the show's cavity. The bowl narrows terrace by terrace to a floor wide enough for the mouth, and its collision
@@ -465,13 +553,22 @@ class AsimovSpecTests(unittest.TestCase):
         for m in ea.modules():
             if m.name in ("band_fore", "band_aft", "band_lead"):
                 self.assertFalse(any(mat.name.endswith("_stripe") for mat in m.part.mesh.materials), "no bars baked")
-            if m.name.endswith("_windows") and m.name.startswith("band_"):
-                v = m.part.mesh.vertices
-                deg = np.degrees(np.arctan2(v[:, 1], v[:, 0]))
-                for count in st.PATTERN.bar_counts:
-                    sector = 360.0 / count
-                    off = np.abs((deg + 0.5 * sector) % sector - 0.5 * sector)
-                    self.assertGreater(float((np.radians(off) * np.hypot(v[:, 0], v[:, 1])).min()), st.PATTERN.bar_half_m, f"{m.name}, {count} bars")
+
+    def test_the_windows_lie_in_the_dark_sunken_band(self) -> None:
+        """Q284: groups of lit panes on the floor of a dark band sunk in the white skin, off its walls; the bars skip the band."""
+        by_name = {m.name: m.part.mesh for m in ea.modules()}
+        v = by_name["band_windows"].vertices
+        r = np.hypot(v[:, 0], v[:, 1])
+        depth = np.array([asi.sphere_r(z) for z in v[:, 2]]) - r
+        self.assertGreater(float(depth.min()), 2.0, "sunk under the skin")
+        self.assertGreater(float(v[:, 2].min()), asi.FORE_GROOVE[0][0] + 2.0)
+        self.assertLess(float(v[:, 2].max()), asi.FORE_GROOVE[-1][0] - 2.0)
+        self.assertEqual(len(by_name["band_windows"].faces), 2 * asi.WINDOW_GROUPS * asi.WINDOW_PANES * len(asi.WINDOW_ROWS_Z))
+        fore = by_name["band_fore"]
+        z = fore.vertices[fore.faces][:, :, 2].mean(axis=1)
+        dark = np.array([fore.materials[k].name.endswith("_hull_dark") for k in fore.face_material])
+        self.assertTrue(dark[z < asi.FORE_GROOVE[-1][0]].all(), "a dark floor and walls")
+        self.assertFalse(dark[z > asi.FORE_GROOVE[-1][0]].any(), "white behind it")
 
     def test_the_liveries(self) -> None:
         self.assertGreaterEqual(len(st.LIVERIES), 4, "the show's green and at least three more (Q86)")
@@ -487,18 +584,13 @@ class AsimovSpecTests(unittest.TestCase):
         self.assertGreaterEqual(len(names), 15)
 
 
-@unittest.skipUnless(STL.is_file(), "the reference STL is gitignored; it is on the maintainer's machine")
+@unittest.skipIf(source.missing(), source.missing())
 class AsimovSectionTests(unittest.TestCase):
-    """The silhouettes and each part's sections against the STL: IoU >= 0.90."""
+    """The silhouettes and each part's sections against the model it is drawn from: IoU >= 0.90."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        from tools.refview import refview  # noqa: PLC0415
-
-        raw, _ = refview.read_stl(STL)
-        axes = fid.REFERENCE_MAPPING
-        model, _ = refview.to_ship_frame(raw, refview.frame_matrix(axes["right"], axes["up"], axes["aft"]), LENGTH)
-        cls.stl = np.asarray(model).reshape(-1, 3, 3)
+        cls.stl = source.reference()
         mesh = Mesh.concatenate([m.part.mesh for m in cp.with_twins(ea.modules())])
         cls.model = mesh.vertices[mesh.faces]
 

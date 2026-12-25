@@ -469,6 +469,7 @@ impl ScsBlastBatch {
             point: p.point,
             volume: p.volume,
             local,
+            whole: false,
         };
         let ctx = Ctx {
             blast: true,

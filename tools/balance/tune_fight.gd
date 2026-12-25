@@ -7,6 +7,7 @@ extends GutTest
 const STARFURY: StringName = &"starfury_ally"
 
 var _cfg: Dictionary = {}
+var _foe: StringName = STARFURY  # the config's `foe`: the Starfuries of a fixture that flies others
 var _fighter: StringName = &""
 var _scenario: String = ""
 var _base: Dictionary = {}
@@ -18,11 +19,12 @@ func before_all() -> void:
 	_cfg = JSON.parse_string(FileAccess.get_file_as_string(path))
 	_fighter = StringName(String(_cfg["fighter"]))
 	_scenario = String(_cfg["scenario"])
+	_foe = StringName(String(_cfg.get("foe", STARFURY)))
 	var s: ShipSpec = ShipCatalog.spec_for(_fighter)
 	_keep = s
 	_base = {"main": s.pod_main_thrust, "retro": s.pod_retro_thrust, "rcs": s.rcs_force_max, "torque": s.rcs_torque_max, "rate": s.rate_max,
 		"hull": s.hull_max, "damage": s.weapon.damage, "cost": s.weapon.capacitor_cost_per_shot,
-		"recharge": s.weapon.capacitor_recharge_per_s}
+		"recharge": s.weapon.capacitor_recharge_per_s, "linked": s.weapon.fire_linked}
 
 
 func before_each() -> void:
@@ -44,6 +46,7 @@ func _apply(p: Dictionary) -> void:
 	s.rate_max = _base["rate"] * rate
 	s.hull_max = float(p.get("hull", _base["hull"]))
 	s.weapon.damage = float(p.get("damage", _base["damage"]))
+	s.weapon.fire_linked = bool(p.get("linked", _base["linked"]))
 	# The capacitor scales with the damage so a set changes the gun's punch, not its fire pattern.
 	var ratio: float = s.weapon.damage / _base["damage"]
 	s.weapon.capacitor_cost_per_shot = _base["cost"] * ratio
@@ -92,11 +95,12 @@ func test_sweep() -> void:
 			while SimClock.now() - t0 < limit and n > 0 and f > 0:
 				await get_tree().physics_frame
 				n = main.ships.alive(_fighter).size()
-				f = main.ships.alive(STARFURY).size()
+				f = main.ships.alive(_foe).size()
 			var nh: float = _hull_frac(main, _fighter)
-			var fh: float = _hull_frac(main, STARFURY)
+			var fh: float = _hull_frac(main, _foe)
 			var won: bool = n > f or (n == f and nh > fh)
 			wins += 1 if won else 0
+			print("TUNE fight s%d %d-%d %s" % [seed_value, n, f, "W" if won else "L"])  # a sweep takes long: say how far it is
 			line += " s%d %d-%d(%.1f/%.1f,%.0fs)%s" % [seed_value, n, f, nh, fh, SimClock.now() - t0, "W" if won else "L"]
 			remove_child(main)
 			main.free()

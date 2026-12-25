@@ -135,6 +135,21 @@ class MapTests(unittest.TestCase):
         self.assertGreater(float(orm[hull][:, 1].mean()), float(orm[throat][:, 1].mean()), "paint is rougher than metal")
         self.assertEqual(int(orm[b.mask][:, 0].min()), 255, "occlusion off: fully open")
 
+    def test_a_refinish_sets_its_parts_roughness_and_metal_and_no_color(self) -> None:
+        import dataclasses  # noqa: PLC0415
+
+        finish = Marking.refinish("hull", lambda p, n, rough, metal: (np.full(len(p), 0.4), np.where(p[:, 0] > 0.0, 0.8, metal)))
+        parts = [dataclasses.replace(self.parts[0], markings=(finish,)), *self.parts[1:]]
+        atlas = atlas_of(parts, atlas_px=512, texel_m=0.01)
+        maps = bake_maps(atlas, EARTHFORCE, seed=42, occlusion=False)
+        for name in ("albedo", "normal", "emissive"):
+            np.testing.assert_array_equal(maps[name], self.maps[name], name)
+        b = atlas.buffers
+        hull = b.filled & (b.part == 0)
+        np.testing.assert_array_equal(maps["orm"][b.filled & ~hull], self.maps["orm"][b.filled & ~hull], "the other parts keep theirs")
+        self.assertEqual(set(maps["orm"][hull][:, 1]), {102})
+        self.assertEqual(set(maps["orm"][hull & (b.position[..., 0] > 0.0)][:, 2]), {204})
+
     def test_two_bakes_with_one_seed_are_identical_and_seeds_differ(self) -> None:
         again = bake_maps(self.atlas, EARTHFORCE, seed=42, occlusion=False)
         for name in ("albedo", "normal", "orm", "emissive"):
@@ -321,6 +336,19 @@ class CleanEdgeTests(unittest.TestCase):
 
 class LightMarkingTests(unittest.TestCase):
     """Light of any shape, and single lit windows."""
+
+    def test_a_finish_changes_the_roughness_and_the_metal_alone_and_only_where_it_lies(self) -> None:
+        box = _panel_box(1.0)
+        glossy = Marking.finish("box", -0.2, lambda p, n: (p[:, 0] > 0.0).astype(float), metal=0.1)
+        plain, worn = (bake_maps(atlas_of([TexturedPart(box, (0, 0, 0), own, name="box")], atlas_px=128, texel_m=0.02), EARTHFORCE, seed=1, occlusion=False)
+                       for own in ((), (glossy,)))
+        for key in ("albedo", "normal", "emissive"):
+            np.testing.assert_array_equal(plain[key], worn[key], key)
+        more = worn["orm"].astype(int) - plain["orm"].astype(int)
+        self.assertFalse(more[..., 0].any(), "the occlusion stays")
+        for channel, added in ((1, -0.2), (2, 0.1)):
+            self.assertAlmostEqual(float(np.median(more[..., channel][more[..., channel] != 0])), added * 255.0, delta=1.0)
+        self.assertGreater(float((more[..., 1] == 0).mean()), 0.4, "nothing where it does not lie")
 
     def test_a_glow_gives_light_alone_by_its_own_cover(self) -> None:
         glow = Marking.glow("hull", (1.0, 0.5, 0.0), 4.0, lambda p, n: p[:, 0])

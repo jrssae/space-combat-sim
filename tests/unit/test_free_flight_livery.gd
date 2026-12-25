@@ -21,7 +21,8 @@ func after_each() -> void:
 func test_the_fighters_have_their_wings_and_the_crew_shuttle_its_homes() -> void:
 	var wings := PackedStringArray(["alpha", "beta", "delta", "zeta"])
 	assert_eq(FreeFlightLivery.choices(STARFURY), wings)
-	assert_eq(FreeFlightLivery.choices(THUNDERBOLT), wings)
+	assert_eq(FreeFlightLivery.choices(THUNDERBOLT), PackedStringArray(["standard"]) + wings, "the ship's own red before them")
+	assert_eq(FreeFlightLivery.display_name(THUNDERBOLT, "standard"), "Standard")
 	assert_eq(FreeFlightLivery.choices(SHUTTLE), PackedStringArray(["standard", "babylon5", "ea_asimov", "ea_hyperion"]))
 
 
@@ -30,7 +31,7 @@ func test_every_hull_with_several_liveries_in_its_manifest_has_the_choice() -> v
 	var with_choice: int = 0
 	for type: StringName in FreeFlightShips.types():
 		var section: Dictionary = MeshAssets.livery_section(ShipCatalog.hull_spec(type).asset_id)
-		var named: int = (section.get("liveries", {}) as Dictionary).size() + (1 if HomeLivery.by_home(section) else 0)
+		var named: int = (section.get("liveries", {}) as Dictionary).size() + (1 if section.has("player") else 0)
 		assert_eq(FreeFlightLivery.choices(type).size(), named if named > 1 else 0, "%s" % type)
 		with_choice += 1 if named > 1 else 0
 	assert_gte(with_choice, 3)
@@ -47,7 +48,8 @@ func test_a_ship_with_one_livery_has_no_choice() -> void:
 
 func test_the_default_is_what_the_player_wore_before_there_was_a_choice() -> void:
 	assert_eq(FreeFlightLivery.chosen(STARFURY), "alpha")
-	assert_eq(FreeFlightLivery.chosen(THUNDERBOLT), "alpha")
+	assert_eq(FreeFlightLivery.chosen(THUNDERBOLT), "standard", "the show's red")
+	assert_eq(FreeFlightLivery.wing_name(THUNDERBOLT), "ALPHA", "in which the player leads Alpha as ever")
 	assert_eq(FreeFlightLivery.chosen(SHUTTLE), "standard")
 	for type: StringName in [STARFURY, THUNDERBOLT, SHUTTLE]:
 		var before: Livery = Livery.player(MeshAssets.livery_section(ShipCatalog.hull_spec(type).asset_id))
@@ -93,7 +95,7 @@ func test_the_names_the_list_shows() -> void:
 
 
 func test_the_player_wears_number_one_and_the_standard_shuttle_its_own() -> void:
-	assert_eq(FreeFlightLivery.paint(THUNDERBOLT, "delta").describe(), "delta 01 (chevron)")
+	assert_eq(FreeFlightLivery.paint(THUNDERBOLT, "delta").describe(), "delta 01 (stripe)")
 	assert_eq(FreeFlightLivery.paint(SHUTTLE, "ea_hyperion").number, 1)
 	assert_eq(FreeFlightLivery.paint(SHUTTLE, "standard").number, 3)
 

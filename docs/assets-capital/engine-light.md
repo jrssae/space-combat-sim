@@ -19,7 +19,7 @@ The tail ends round and fades out over its length, the same on every big ship.
 
 ## A drive that glows and makes no plume
 
-A gravity drive with no tail (both Vorchans, the Avioki, the Primus, the Minbari Flyer, the Nial, the Drakh raider) keeps its light in the hull's own paint, on faces the
+A gravity drive with no tail (both Vorchans, the Avioki, the Primus, the Minbari Flyer, the Nial, the Drakh raider and carrier) keeps its light in the hull's own paint, on faces the
 game can dim: a dim glow while the ship coasts, the paint's full light at full thrust, engine by engine, so a turn brightens the side that
 pushes and a dead engine goes out. It is one way for every hull, big or small; a new one needs no code:
 
@@ -32,6 +32,8 @@ pushes and a dead engine goes out. It is one way for every hull, big or small; a
   a gravitic hull with no engine (the Drakh raider) is its own drive, and all of its light follows the ship's thrust.
   A light point that is part of the glow (the Primus's bright hearts) says `drive=True` in `tip_light(...)` and follows its engine too.
 - Only light of the drive belongs on such a face: a lamp or a window there would dim with it.
+- **A light that follows the ship's beam** instead (the Stormfalcon's bulb): the same `drive=True`, and `"lit_by": "beam"` in the style's
+  `surface`. `BeamChargeLight` rests it at 0.55 and raises it while a beam charges and fires; it goes out with the ship's lights.
 
 `DriveLight` (`src/rendering/drive_light.gd`, `assets/shaders/hull_drive.gdshader`) draws it; `CapitalPlumes` or `ThrusterVisuals` gives it the
 levels, and only while they change. Where nobody runs the engines (the hangar, the low-attention tier past 10 km) the light rests at the
@@ -39,6 +41,13 @@ coasting level, so a dead engine out there shows it too. A broken-off piece has 
 not braking or a push sideways.
 
 `tests/integration/test_drive_light.gd` says what such a hull still lacks; `test_engine_light.py` finds light left on the `hull` surface at an engine.
+
+## Maneuvering jets
+
+A big ship on a gravity drive may show small jets that burn as it turns (`CapitalJets`, `src/capital/capital_jets.gd`). Its build gives each nozzle a
+`cp.JET` hardpoint (`jets[]`: `position` in the mouth's plane, `thrust` the push on the ship, `radius_m`, `throat`), and the `.tres` nothing more:
+the plumes take `engine_glow_color`. A jet burns with the torque the flight step asks for on the axes it can turn the ship about, is dark while
+the ship coasts, and goes out with its section or the ship's power. It adds no thrust. `state capital.jets` says what burns.
 
 ## A drive with no light at all
 

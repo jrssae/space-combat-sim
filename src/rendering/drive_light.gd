@@ -7,17 +7,24 @@ extends RefCounted
 ##
 ## The material is shared by every ship of the hull; the levels are the meshes' own (`LEVELS`). Where nobody sets them (the hangar's
 ## pictures, the low-attention tier) the light rests at `REST`, and a piece broken off the hull has none (`dark`).
+##
+## A hull may light the surface by its beam instead (`lit_by` "beam" in the manifest's entry; `BeamChargeLight` hands it the level). That
+## light is no engine's, so it goes out with the ship's outside lights.
 
 const SURFACE: String = "drive"
 const SHADER: Shader = preload("res://assets/shaders/hull_drive.gdshader")
 const LEVELS: StringName = &"drive_levels"
 const OFFSET: StringName = &"drive_offset"
 const REST: StringName = &"rest"
+## What a light that follows the ship's beam says of itself, in the manifest and on its material.
+const LIT_BY: StringName = &"lit_by"
+const BEAM: String = "beam"
 ## The engines one hull can have: the shader's table.
 const MAX_ENGINES: int = 4
 
 # Each material's twin with no light, for the pieces of a broken-up hull.
 static var _dark: Dictionary[Material, Material] = {}
+static var _lit: Dictionary[Material, Material] = {}  # and back
 
 ## The levels last shown, engine by engine; negative before the first.
 var levels: Vector4 = -Vector4.ONE
@@ -30,11 +37,17 @@ static func wants(surface: Dictionary) -> bool:
 	return String(surface.get("name", "")).begins_with(SURFACE) and not bool(surface.get("blend", false))
 
 
+## Whether a surface entry of a manifest is a light that follows the ship's beam, not its engines.
+static func follows_beam(surface: Dictionary) -> bool:
+	return wants(surface) and String(surface.get(LIT_BY, "")) == BEAM
+
+
 ## The material of a surface that asks for it; `MeshAssets` gives it its maps (`textures`, called with the material).
 static func make(surface: Dictionary, textures: Callable) -> ShaderMaterial:
-	var lit: ShaderMaterial = _material(surface, float(surface.get("emissive_strength", 1.0)), textures)
-	_dark[lit] = _material(surface, 0.0, textures)
-	return lit
+	var made: ShaderMaterial = _material(surface, float(surface.get("emissive_strength", 1.0)), textures)
+	_dark[made] = _material(surface, 0.0, textures)
+	_lit[_dark[made]] = made
+	return made
 
 
 static func _material(surface: Dictionary, energy: float, textures: Callable) -> ShaderMaterial:
@@ -43,6 +56,7 @@ static func _material(surface: Dictionary, energy: float, textures: Callable) ->
 	out.resource_name = String(surface.get("name", ""))
 	out.set_shader_parameter(&"emission_energy", energy)
 	out.set_meta(&"coat", surface.get("coat", {}))
+	out.set_meta(LIT_BY, surface.get(LIT_BY, ""))
 	textures.call(out)
 	return out
 
@@ -50,6 +64,11 @@ static func _material(surface: Dictionary, energy: float, textures: Callable) ->
 ## The twin with no light of a drive's material; any other material as it is.
 static func dark(material: Material) -> Material:
 	return _dark.get(material, material)
+
+
+## The lit material a twin with no light stands for; any other material as it is.
+static func lit(material: Material) -> Material:
+	return _lit.get(material, material)
 
 
 ## The drive's surfaces of `mesh`.
@@ -84,6 +103,22 @@ static func on(nodes: Array[MeshInstance3D], at: PackedVector3Array, rest: float
 	if at.size() > MAX_ENGINES:
 		push_warning("DriveLight: %d engines, but the drive's surface follows %d" % [at.size(), MAX_ENGINES])
 	return out
+
+
+## Has `node`, a piece of the hull drawn apart from it, its frame `offset` from the hull's, show the drive's light as the hull does.
+func join(node: MeshInstance3D, offset: Vector3) -> void:
+	var paints: bool = false
+	for i: int in node.mesh.get_surface_count() if node.mesh != null else 0:
+		var own: Material = node.mesh.surface_get_material(i)
+		if lit(own) != own:
+			node.set_surface_override_material(i, lit(own))
+			paints = true
+	if not paints:
+		return
+	node.set_instance_shader_parameter(OFFSET, offset)
+	if levels.x >= 0.0:
+		node.set_instance_shader_parameter(LEVELS, levels)
+	_nodes.append(node)
 
 
 ## Draws engine k's light at `now[k]` of its full strength; `now` may hold more than the engines.

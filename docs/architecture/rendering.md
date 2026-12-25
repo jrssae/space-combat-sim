@@ -63,16 +63,16 @@ while the cockpit interior is shown.
 
 **Shadows and the interior layer (M7).** The key star casts shadows, of the big sectioned pieces alone (a station): they are on
 `LightRig.SHADOW_CASTER_LAYER` beside their own layer, the star's `shadow_caster_mask` is that layer, four cascades reach 20 km.
-Ships cast none (500 of them in four cascades is the cost the light budget avoids) and are shaded by the station. What stands
+Small craft cast none (500 of them in four cascades is the cost the light budget avoids) and are shaded by the rest. What stands
 inside a station's halls and bays is on `LightRig.INTERIOR_LAYER`, which the star's light leaves out, since a shadow map over
 8 km cannot keep the sun out of a 40 m hall: lamps, glow and ambient light it. The omni slots cast no shadow and light every
 layer. Before, nothing cast a shadow, and the sun glinted off a station's night side and shone into its bays. So the rule
-"no light casts shadows" holds for every light but the key star, and for every caster but the station (the maintainer,
-2026-11-14) and, while their trial is on, the capitals. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
+"no light casts shadows" holds for every light but the key star, and for every caster but the station and
+the capitals. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
 measures it under load. Each section of the station casts through a lighter twin (`ShadowLod`; [far-meshes](capital-ships/far-meshes.md)). A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
 
-**Capital ships' own shadows, a trial (M10-T202).** `settings.capital_shadows` (off by default, in no menu, live) lets capitals into the
+**Capital ships' own shadows (M10-T202).** `settings.capital_shadows` (Video page, default `near`, live; `off` for a slow card) lets capitals into the
 key star's shadow map, and nothing changes on the light: `CapitalShadows` has their hulls cast and puts them on the casters' layer.
 `near`: the capitals in the scene, as drawn (sections, rotating pieces, gun pairs, the far mesh; while the far mesh fades in, it and the full hull both cast, one shape over the other). `all`: those
 and the far capitals' batches in `FarHulls`, known by the hull mesh they draw (a far hulk of several materials draws a dark copy, which casts none). `far_mesh`: the cheap form, every capital by its far mesh alone; near, a
@@ -109,10 +109,10 @@ frame reads it, and radar and AI contact lists never do.
 
 **Lights off (Q345)** is how a ship hides: every outside light goes out, near and far, and comes back as it was.
 - **Painted lights** (windows, floods, lamps, a skin's veins) are in the glow maps. `LightsOut` draws a surface that glows in an unlit twin of its
-  material, made once and shared by every dark ship of the hull: dark hulls batch as lit ones do and nothing runs per frame. It goes by what a
-  material does, so a new hull needs nothing.
-- **What stays lit:** plumes, a hull's `drive` surface (`DriveLight`), canopy glass, and the nozzles of a small craft whose engine light shares a glow
-  map with its windows (`hull_nozzles_kept.gdshader` draws it again round them). A gravity drive with no `drive` surface goes dark with the hull.
+  material, made once and shared by every dark ship of the hull: dark hulls batch as lit ones do and nothing runs per frame.
+- **What stays lit:** plumes, a hull's `drive` surface (`DriveLight`) unless it follows the ship's beam (`BeamChargeLight`), canopy glass, and
+  the nozzles of a small craft whose engine light shares a glow map with its windows (`hull_nozzles_kept.gdshader` draws it again round them).
+  A gravity drive with no `drive` surface goes dark with the hull.
 - **Who:** `RunningLights.dress_hull` for a small craft (hull, far mesh, pods, folding wings); `CapitalLights` (§22.2) for a capital and its own craft.
   In the low-attention tier a dark ship has a look of its own (`FarHullBatch.Glow`).
 

@@ -1,21 +1,17 @@
-"""``centauri_sentri``: the Centauri Sentri medium fighter, a pooled AI fighter (M10-T38; docs/assets-capital.md, "Sentri").
+"""``centauri_sentri``: the Centauri Sentri medium fighter, a pooled AI fighter (docs/assets-fighters/ships/centauri_sentri.md).
 
-Composition only: parts from ``parts/sentri.py`` (and the Frazi's generic ones in ``parts/frazi.py``) in the Sentri's paint on the
-Centauri texture pack (``styles/centauri_sentri.py``), the surface drawn by ``layouts.sentri()``, and every output derived from the
-placed parts by the faction fighters' shared writer (``faction_fighter``), so the mesh, the OBJ, the hardpoints and the chunks agree
-by construction.
+Composition only: the hull is the source model's own faces (``parts/centauri_sentri_source.py``, ``parts/centauri_sentri_hull.py``) at
+15.45 m, in the Sentri's paint on the Centauri texture pack (``styles/centauri_sentri.py``, ``parts/centauri_sentri_marks.py``), the surface
+drawn by ``layouts.sentri()``, the pilot's cockpit from ``parts/centauri_sentri_cockpit.py``, and every output derived from the placed
+parts by the faction fighters' shared writer (``faction_fighter``), so the mesh, the OBJ, the hardpoints and the chunks agree by construction.
 
-The shape is the reference model's (``references/Centari_Sentri_Fighter.stl`` at 22.25 m; never committed), held to the 90 % rule.
-Authored frame, metres: the reference's ship frame, the horns' tips at z = 0 and +z aft (Godot's -Z forward), x and y on the
-reference's box centre:
+Authored frame, meters: x to starboard, y up from the model's middle, z aft from the horns' tips (Godot's -Z forward):
 
-* a crescent 36 m across: a slab bent into an arc across the span (its root high, its horns drooping 4.7 m below the box centre),
-  flat fore and aft, cut to the crescent's outline, its leading edge a square face; built as the root's deck and, a side, the
-  inner wing and the horn;
-* the pod fuselage on the root, its canopy at the front, tapering to a point at the stern; under the pod's nose a strut down to
-  the crescent's leading edge;
-* a gun barrel each side ahead of the leading edge near the root, under a fairing on the crescent's top;
-* four engines in the root's rear bay; under the root a belly tray on two slanted walls.
+* a crescent 25 m across, bent into an arc across the span (its root high, its horns drooping), its leading edge a lattice of open bays;
+  drawn as the deck under the pod and, a side, the inner wing and the horn;
+* the pod on the deck, its window at the front, tapering to a point at the stern; under its nose a strut down to the leading edge;
+* a gun a side ahead of the leading edge near the root, under a fairing on the crescent's top;
+* four engines in the deck's rear bay; the retros in the leading edge's bays ahead of them.
 
 The sample set is exactly mirror-symmetric in x; the samples' centroid's y and z are moved to the origin, so the hardpoints frame
 equals the rendered frame. Class budget (M10 Q38): a fighter, one 2 048 px atlas with a 4 096 px normal map; the low texture set a
@@ -24,312 +20,78 @@ mip level down, its glow map included (Q52).
 
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass, replace
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 
 from ..core.color import capture_albedo
 from ..core.context import AssetOutputs, BuildContext
-from ..core.geometry import Mesh, lathe
-from ..core.portable_math import hypot
+from ..core.geometry import Mesh
+from ..core.obj import write_obj
 from ..core.sampling import sample_mesh
 from ..core.textured_mesh import TexturedPart, phase_steps
 from ..core.textures import Marking
-from ..parts import Anchor, Collision, Part, layouts
-from ..parts.frazi import HexStation, chamfered_box, fitted_box, hex_loft, retro_port
-from ..parts.propulsion import NozzleSpec, nozzle, pilot_tags
-from ..parts.narn import LoftSolid
-from ..parts.sentri import OvalStation, SpanStation, oval_loft, oval_solid, prism, span_boxes, span_loft, span_solid
-from ..parts.solids import box_solid
+from ..parts import Part, layouts
+from ..parts import centauri_sentri_cockpit as cockpit
+from ..parts import centauri_sentri_hull as hull
+from ..parts import centauri_sentri_marks as marks
+from ..parts.centauri_sentri_source import HORN_ROOT_X, WING_ROOT_X, missing
+from ..parts.propulsion import pilot_tags
 from ..styles import Style
-from ..styles.centauri_sentri import RECESS, RIB, SENTRI
+from ..styles.centauri_sentri import COAT, DULL_ROUGHNESS, GOLD, GOLD_METAL, GOLD_ROUGHNESS, PAINT, SENTRI, SMUDGE, sheen
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
 
 ASSET_ID = "centauri_sentri"
 STYLE = SENTRI
-GENERATOR_VERSION = 2
-TEXEL_M = 0.02  # the packer grows it until the hull fits the atlas
+GENERATOR_VERSION = 3
+TEXEL_M = 0.009  # the packer grows it until the hull fits the atlas
 
-# The reference model: its file's axes onto (right, up, aft) at T01's length; the 90 % rule scores against it.
-REFERENCE_LENGTH_M = 22.25
+# The source model: its file's axes onto (right, up, aft) at the built length, for the scores.
+REFERENCE_LENGTH_M = 15.45
 REFERENCE_MAPPING = ("+y", "+z", "+x")
 
-DEFAULT_SPACING_M = 0.08  # the surface samples' spacing: the centroid, the buried faces, the chunks, the inertia
-BURIED_MARGIN_M = 0.01
-CHASE_ANCHOR = (0.0, 6.0, 26.0)  # behind and above the centroid
+DEFAULT_SPACING_M = 0.07  # the surface samples' spacing: the centroid, the chunks, the inertia
+CHASE_ANCHOR = (0.0, 4.2, 18.0)  # behind and above the centroid
 CHUNK_ORDER = ("hull", "wing_l", "wing_r", "horn_l", "horn_r")
 MUZZLE_ORDER = ("left", "right")  # the two barrels take turns (ALTERNATING)
-POD_SIDES = (("lo", "left", -1.0, 1), ("li", "left", -1.0, 0), ("ri", "right", 1.0, 0), ("ro", "right", 1.0, 1))  # name, side, sign, engine
-WING_ROOT_X = 4.5  # where the inner wing leaves the root's deck: its chunk's joint
-HORN_ROOT_X = 11.0  # where the horn leaves the inner wing
+POD_SIDES = (("lo", "left", "l", 1), ("li", "left", "l", 0), ("ri", "right", "r", 0), ("ro", "right", "r", 1))  # name, side, part's side, engine
 NAV_LIGHT_CLEARANCE_M = 0.12
-NAV_LAMP_HEIGHT_M = 2.2
-NAV_LAMP_RANGE_M = 6.5
+NAV_LAMP_HEIGHT_M = 1.6
+NAV_LAMP_RANGE_M = 4.6
 NAV_CABIN_RANGE_M = 1.4
-RETRO_PROUD_M = 0.02  # how far a retro port's mouth stands out of the leading edge's face
-
-# The crescent's ribs (raised frames, and the posts between the leading edge's bays) fan out from this point on the centre line (z, authored), roughly the centre of the leading edge's arc.
-CRESCENT_CENTRE_Z = -9.8
-RIB_ANGLES_DEG = (5.0, 10.5, 15.0, 22.0, 27.0, 32.0, 36.5, 41.0, 45.0, 49.0, 53.0, 57.0)
-
-
-# --- the parametric description (authored frame; measured off the reference's silhouettes and sections) -----------------
-# How the crescent's edges thin along the span, (|x|, metres): the leading edge's face runs back this far to the top, the belly
-# slopes up to the trailing edge from this far ahead of it. The root's rear bay (|x| <= 4) ends square round the engines.
-LE_RUN = ((0.0, 0.6), (12.0, 0.6), (14.0, 1.0), (16.0, 1.1), (17.5, 0.8), (18.02, 0.25))
-TE_RUN = ((4.05, 0.6), (9.0, 0.7), (12.0, 0.9), (13.0, 1.2), (14.0, 1.2), (16.0, 0.9), (18.02, 0.25))
-LIP_M = 0.15  # the leading edge's lip under its face
-EDGE_M = 0.08  # the trailing edge's thickness
-BAY_X = 4.0  # the rear bay's side wall: inboard of it the trailing edge is square
+SHOWING_SKIN_M2 = 481.0  # the hull that shows, for the mass (40 t): the model's shells overlap
+PORT_PAINT_M = 0.055  # the dark disc round each maneuvering port
+PORTS = (  # the maneuvering ports: name, part, place and exhaust, starboard; each drawn onto the skin where a line along its exhaust meets it
+    ("nose_u", "pod", (0.62, 2.9, 8.75), (0.0, 1.0, 0.0)), ("nose_d", "deck", (1.0, 1.2, 8.75), (0.0, -1.0, 0.0)),
+    ("nose_x", "pod", (1.2, 2.3, 8.75), (1.0, 0.0, 0.0)), ("tip_u", "horn_r", (11.45, -1.9, 4.6), (0.0, 1.0, 0.0)),
+    ("tip_d", "horn_r", (11.45, -1.9, 4.6), (0.0, -1.0, 0.0)), ("tail_x", "deck", (2.6, 1.7, 13.3), (1.0, 0.0, 0.0)),
+)  # fmt: skip
 
 
-def _station(x: float, z_le: float, z_te: float, y_low: float, y_high: float) -> SpanStation:
-    """A crescent section with its edges thinned as the span tables say."""
-    chord, thick = z_te - z_le, y_high - y_low
-    le_run = min(float(np.interp(x, *zip(*LE_RUN, strict=True))), 0.35 * chord)
-    lip = min(LIP_M, 0.4 * thick)
-    if x <= BAY_X:  # square: the rear face holds the engines
-        return SpanStation(x, z_le, z_te, y_low, y_high, lip, le_run, 0.02, 0.5 * thick)
-    te_run = min(float(np.interp(x, *zip(*TE_RUN, strict=True))), 0.35 * chord)
-    return SpanStation(x, z_le, z_te, y_low, y_high, lip, le_run, te_run, min(EDGE_M, 0.4 * thick))
+def build_parts(style: Style, ctx: BuildContext, spacing: float) -> list[Placed]:
+    """Every part in the authored frame, sampled, the port side mirrored from the starboard one (so the set is exactly symmetric)."""
+    surface = layouts.sentri(hull.ARC_CENTER_Z)
 
+    def sampled(part: Part) -> Any:
+        return sample_mesh(part.mesh, spacing, ctx.rng("surface", part.name))
 
-def _stations(rows: tuple[tuple[float, ...], ...]) -> tuple[SpanStation, ...]:
-    return tuple(_station(*row) for row in rows)
-
-
-# x, leading edge z, trailing edge z, belly y, top y: the root's deck (starboard half; the rear bay ends at x = 4),
-DECK = _stations((
-    (0.0, 11.62, 20.75, 1.17, 3.30), (0.5, 11.57, 20.74, 1.12, 3.26), (1.0, 11.51, 20.72, 1.08, 3.22), (2.0, 11.39, 20.68, 0.98, 3.15),
-    (3.0, 11.23, 20.64, 0.88, 3.05), (4.0, 11.05, 20.6, 0.77, 2.92), (4.05, 11.04, 19.72, 0.76, 2.91), (4.5, 10.93, 19.71, 0.66, 2.85),
-))  # fmt: skip
-# the inner wing,
-WING = _stations((
-    (4.5, 10.93, 19.71, 0.66, 2.85), (5.0, 10.81, 19.58, 0.63, 2.72), (5.5, 10.70, 19.45, 0.56, 2.60), (6.0, 10.54, 19.32, 0.46, 2.47),
-    (6.5, 10.37, 19.19, 0.36, 2.34), (7.0, 10.20, 19.04, 0.26, 2.19), (7.5, 10.02, 18.84, 0.14, 2.01), (8.0, 9.80, 18.63, -0.03, 1.82),
-    (9.0, 9.36, 18.23, -0.34, 1.46), (10.0, 8.80, 17.70, -0.69, 1.05), (11.0, 8.20, 17.10, -1.07, 0.58),
-))  # fmt: skip
-# and the horn, out to its tip.
-HORN = _stations((
-    (11.0, 8.20, 17.10, -1.07, 0.58), (12.0, 7.54, 16.36, -1.46, 0.08), (13.0, 6.73, 15.53, -1.91, -0.48), (14.0, 5.82, 14.31, -2.39, -1.12),
-    (15.0, 4.82, 12.86, -2.90, -1.82), (16.0, 3.53, 10.97, -3.46, -2.58), (16.5, 2.70, 9.76, -3.75, -3.02), (17.0, 1.78, 8.10, -4.08, -3.48),
-    (17.3, 1.19, 6.80, -4.27, -3.78), (17.6, 0.47, 5.00, -4.47, -4.12), (17.8, 0.05, 3.50, -4.60, -4.36), (17.94, 0.0, 2.20, -4.71, -4.57),
-    (18.02, 0.5, 1.30, -4.73, -4.65),
-))  # fmt: skip
-SPAN = DECK[:-1] + WING[:-1] + HORN  # the whole starboard half, for lookups
-
-POD = tuple(HexStation(*row) for row in (
-    # z, ridge, shoulder x and y, chine x and y, keel x and y
-    (8.5, 3.70, 0.55, 3.62, 0.79, 3.35, 0.60, 3.16), (9.0, 3.98, 0.85, 3.86, 1.17, 3.30, 0.92, 3.04),
-    (10.0, 4.23, 1.04, 4.14, 1.67, 3.30, 1.15, 2.92), (11.0, 4.43, 1.32, 4.12, 1.94, 3.30, 1.25, 2.87),
-    (12.5, 4.72, 1.35, 4.45, 2.03, 3.25, 1.25, 2.82), (15.0, 4.51, 1.16, 4.24, 1.67, 3.25, 1.05, 2.82),
-    (17.5, 4.11, 0.70, 3.97, 1.04, 3.20, 0.73, 2.85), (20.0, 3.73, 0.40, 3.60, 0.53, 3.20, 0.45, 2.89),
-    (22.25, 3.32, 0.04, 3.30, 0.06, 3.25, 0.04, 3.20),
-))  # fmt: skip
-CANOPY_Z = (8.5, 12.5)  # the glass: the roof faces between these stations
-FAIRING = tuple(OvalStation(*row) for row in (
-    # z, centre x, half width, belly y, top y
-    (10.15, 7.75, 0.35, 1.80, 2.40), (10.4, 7.62, 0.72, 1.47, 2.68), (10.7, 7.38, 0.96, 1.48, 2.66), (11.0, 7.27, 1.02, 1.48, 2.63),
-    (12.2, 7.27, 0.88, 1.47, 2.51), (13.4, 7.26, 0.68, 1.46, 2.24), (14.66, 7.23, 0.42, 1.45, 1.95),
-))  # fmt: skip
-
-
-@dataclass(frozen=True)
-class SentriSpec:
-    """Everything else, by its place in the authored frame (starboard where there are two)."""
-
-    barrel_at: tuple[float, float, float] = (7.09, 1.21, 6.19)  # the muzzle, at the bore's mouth
-    barrel: tuple[tuple[float, float], ...] = (
-        (0.3, 0.0), (0.3, 0.055), (0.0, 0.055), (0.0, 0.11), (0.03, 0.143), (0.6, 0.2), (0.8, 0.3), (1.2, 0.36), (2.0, 0.47), (2.25, 0.45),
-        (2.4, 0.39), (3.6, 0.41), (3.8, 0.5), (4.0, 0.64), (4.6, 0.72), (5.58, 0.66), (5.58, 0.0),
-    )  # (z behind the muzzle, radius); the bore's glowing floor and wall (0.11 m across, 0.3 m deep), the tip's chamfered face, the
-    # flash suppressor's bulb, the barrel, the breech in the wing  # fmt: skip
-    engines_x: tuple[float, float] = (1.05, 2.96)  # inboard, outboard
-    engine_y: float = 2.12
-    engine_exit_z: float = 21.42
-    engine: NozzleSpec = NozzleSpec(throat_r=0.3, exit_r=0.44, length=1.0, wall=0.07, segments=20, profile_steps=4)
-    retro_y: float = 1.9
-    retro_radius: float = 0.12
-    strut: tuple[tuple[float, float, float], tuple[float, float, float]] = ((-0.18, 1.68, 10.22), (0.18, 3.04, 11.79))
-    tray: tuple[tuple[float, float, float], tuple[float, float, float]] = ((-3.45, -0.17, 17.4), (3.45, 0.28, 20.5))
-    wall: tuple[tuple[float, float], ...] = ((3.3, -0.17), (3.6, -0.17), (5.4, 0.55), (4.2, 0.85), (3.3, 0.28))  # a slanted wall's section (x, y)
-    wall_z: tuple[float, float] = (16.6, 19.55)
-    eye: tuple[float, float, float] = (0.0, 3.95, 10.8)
-
-
-DEFAULT_SPEC = SentriSpec()
-
-
-def at_span(x: float) -> SpanStation:
-    """The crescent's section at ``|x|`` (linear between the tabled stations)."""
-    xs = [s.x for s in SPAN]
-    v = abs(float(x))
-    return SpanStation(v, *(float(np.interp(v, xs, [getattr(s, k) for s in SPAN])) for k in ("z_le", "z_te", "y_low", "y_high", "lip", "le_run",
-                                                                                          "te_run", "edge")))
-
-
-def _mirrored(stations: tuple[SpanStation, ...]) -> tuple[SpanStation, ...]:
-    """A centre piece's stations from port to starboard."""
-    port = tuple(replace(s, x=-s.x) for s in reversed(stations) if s.x > 0.0)
-    return port + stations
-
-
-# --- parts ------------------------------------------------------------------------------------------------------------------
-def _barrel(spec: SentriSpec, style: Style) -> Part:
-    """A barrel along -z from its breech to the muzzle at the origin: a slim tip, the flash suppressor's bulb, the barrel, the
-    breech; a bore with a faintly glowing floor in the tip."""
-    profile = list(spec.barrel)
-    materials = [style.material("gun_glow"), style.material("bore")] + [style.material("barrel")] * (len(profile) - 3)
-    mesh = lathe(profile, 16, materials, creases=set(range(1, len(profile) - 1)))
-    length = profile[-1][0]
-    hit = Collision("capsule", (0.0, 0.0, 0.5 * length), radius=0.5, height=length)
-    return Part("gun", mesh, {"muzzle": Anchor([0.0, 0.0, 0.0], [0.0, 0.0, -1.0])}, [hit])
-
-
-def _deck(style: Style) -> Part:
-    """The crescent's root under the pod, both sides at once, the rear bay's engines facing aft out of its back."""
-    stations = _mirrored(DECK)
-    part = span_loft(stations, style.material("hull"), "deck")
-    middle = [s for s in stations if abs(s.x) <= 4.0]
-    sides = [fitted_box(np.concatenate([s.ring() for s in stations if sign * s.x >= 4.0]), f"side_{n}") for sign, n in ((1.0, "r"), (-1.0, "l"))]
-    return Part("deck", part.mesh, collision=[fitted_box(np.concatenate([s.ring() for s in middle]), "root"), *sides])
-
-
-def _wing(style: Style) -> Part:
-    """The inner wing (starboard), from the deck to the horn, the gun's fairing on its top."""
-    part = span_loft(WING, style.material("hull"), "wing")
-    return Part("wing", part.mesh, collision=span_boxes(WING, ((0, 4), (4, 7), (7, 10)), "span"))
-
-
-def _horn(style: Style) -> Part:
-    """The horn (starboard), from the inner wing to its tip."""
-    part = span_loft(HORN, style.material("hull"), "horn")
-    return Part("horn", part.mesh, collision=span_boxes(HORN, ((0, 2), (2, 4), (4, 6), (6, 8), (8, 12)), "span"))
-
-
-def _pod(spec: SentriSpec, style: Style) -> Part:
-    """The pod fuselage, its canopy on the roof of the nose."""
-    hull, glass = style.material("hull"), style.material("canopy_glass")
-    paints = []
-    for a, b in zip(POD[:-1], POD[1:], strict=True):
-        roof = glass if CANOPY_Z[0] <= a.z and b.z <= CANOPY_Z[1] else hull
-        paints.append([hull, hull, roof, roof, hull, hull, hull])
-    mesh, _ = hex_loft(POD, paints, hull)
-    pts = np.concatenate([s.ring() for s in POD])
-    boxes = [fitted_box(pts[(pts[:, 2] >= z0) & (pts[:, 2] <= z1)], name) for name, z0, z1 in (("nose", 8.5, 11.0), ("mid", 11.0, 15.0), ("tail", 15.0, 22.25))]
-    return Part("pod", mesh, {"eye": Anchor(spec.eye, [0.0, 0.0, -1.0])}, boxes)
-
-
-def _engines(spec: SentriSpec, style: Style) -> Part:
-    """The rear bay's two engines a side (starboard), each a bell facing aft, with a retro port ahead of it in the leading edge's
-    face."""
-    pieces, anchors = [], {}
-    for k, x in enumerate(spec.engines_x):
-        bell = nozzle(spec.engine, style).translated((x, spec.engine_y, spec.engine_exit_z - spec.engine.length))
-        retro = retro_port(spec.retro_radius, style).translated((x, spec.retro_y, at_span(x).z_le - RETRO_PROUD_M))
-        pieces += [bell.mesh, retro.mesh]
-        anchors |= {f"main_{k}": bell.anchor("exit"), f"retro_{k}": retro.anchor("exit"),
-                    f"center_{k}": Anchor((x, spec.engine_y, spec.engine_exit_z - 0.5 * spec.engine.length))}
-    r = spec.engine.exit_r + spec.engine.wall
-    lo = (spec.engines_x[0] - r, spec.engine_y - r, spec.engine_exit_z - spec.engine.length)
-    hi = (spec.engines_x[1] + r, spec.engine_y + r, spec.engine_exit_z)
-    return Part("engines", Mesh.concatenate(pieces), anchors, [fitted_box(np.array([lo, hi]), "")])
-
-
-def _tray(spec: SentriSpec, style: Style) -> Part:
-    lo, hi = spec.tray
-    return Part("tray", chamfered_box(lo, hi, 0.08, style.material("hull_dark")), collision=[fitted_box(np.array([lo, hi]), "")])
-
-
-def _wall(spec: SentriSpec, style: Style) -> Part:
-    """A slanted wall (starboard) from the tray's edge up into the crescent's belly."""
-    z0, z1 = spec.wall_z
-    pts = np.array([(x, y, z) for x, y in spec.wall for z in (z0, z1)])
-    a, b = np.array(spec.wall[1]), np.array(spec.wall[2])
-    rise = np.array([b[0] - a[0], b[1] - a[1], 0.0])
-    up = rise / np.linalg.norm(rise)
-    basis = np.column_stack([np.cross(up, [0.0, 0.0, 1.0]), up, [0.0, 0.0, 1.0]])
-    if np.linalg.det(basis) < 0.0:
-        basis[:, 0] *= -1.0
-    return Part("wall", prism(spec.wall, z0, z1, style.material("hull_dark")), collision=[fitted_box(pts, "", basis)])
-
-
-def _strut(spec: SentriSpec, style: Style) -> Part:
-    lo, hi = spec.strut
-    return Part("strut", chamfered_box(lo, hi, 0.05, style.material("hull_dark")), collision=[fitted_box(np.array([lo, hi]), "")])
-
-
-def _solids(spec: SentriSpec) -> dict[str, Any]:
-    """What a part's hidden faces lie inside, by the name of the part that owns it (authored frame, both sides at once)."""
-    hull = STYLE.material("hull")
-    _, pod = hex_loft(POD, [[hull] * 7] * (len(POD) - 1), hull)
-    deck = span_solid(_mirrored(DECK))
-    wing, horn = span_solid(WING), span_solid(HORN)
-    (tx0, ty0, tz0), (tx1, ty1, tz1) = spec.tray
-    tray = box_solid((tx1 - tx0, ty1 - ty0, tz1 - tz0), (0.5 * (tx0 + tx1), 0.5 * (ty0 + ty1), 0.5 * (tz0 + tz1)))
-    (sx0, sy0, sz0), (sx1, sy1, sz1) = spec.strut
-    strut = box_solid((sx1 - sx0, sy1 - sy0, sz1 - sz0), (0.5 * (sx0 + sx1), 0.5 * (sy0 + sy1), 0.5 * (sz0 + sz1)))
-    fairing = oval_solid(FAIRING)
-    wall = LoftSolid(2, spec.wall_z, (np.array(spec.wall), np.array(spec.wall)))
-    bx, by, bz = spec.barrel_at
-    length = spec.barrel[-1][0]
-
-    def sided(test):
-        def inside(points: np.ndarray, margin: float) -> np.ndarray:
-            p = np.array(points, dtype=float).reshape(-1, 3)
-            p[:, 0] = np.abs(p[:, 0])
-            return test(p, margin)
-
-        return inside
-
-    def barrel(p: np.ndarray, margin: float) -> np.ndarray:
-        radius = np.interp(p[:, 2] - bz, [z for z, _ in spec.barrel[3:-1]], [r for _, r in spec.barrel[3:-1]])
-        along = (p[:, 2] > bz + margin) & (p[:, 2] < bz + length - margin)
-        return along & (hypot(p[:, 0] - bx, p[:, 1] - by) < radius - margin)
-
-    return {"pod": pod.contains, "deck": deck.contains, "wing": sided(wing.contains), "horn": sided(horn.contains), "tray": tray.contains,
-            "strut": strut.contains, "fairing": sided(fairing.contains), "gun": sided(barrel), "wall": sided(wall.contains)}
-
-
-def build_parts(spec: SentriSpec, style: Style, ctx: BuildContext, spacing: float) -> list[Placed]:
-    """Every part in the authored frame, sampled, the port side mirrored from the starboard one (so the set is exactly symmetric);
-    samples inside another body are dropped."""
-    surface = layouts.sentri(CRESCENT_CENTRE_Z, RIB_ANGLES_DEG)
-    solids = _solids(spec)
-
-    def placed(part: Part, own: str, symmetric: bool) -> Placed:
-        samples = sample_mesh(part.mesh, spacing, ctx.rng("surface", part.name))
-        buried = np.zeros(len(samples), dtype=bool)
-        for name, inside in solids.items():
-            if name != own:
-                buried |= inside(samples.positions, BURIED_MARGIN_M)
-        samples = samples.subset(~buried)
-        return Placed(part, samples.symmetrized("x") if symmetric else samples)
-
-    def middle(part: Part, own: str) -> Placed:
-        seams = surface.get(part.name)
-        part = part.renamed(part.name, group="hull")
-        return placed(part.with_seams(seams.mirrored_too()) if seams else part, own, True)
-
-    centre_parts = [middle(_deck(style), "deck"), middle(_pod(spec, style), "pod"), middle(_tray(spec, style), "tray"),
-                    middle(_strut(spec, style), "strut")]
-    starboard = [
-        (_wing(style).with_seams(surface["wing_r"]), "wing"),
-        (_horn(style).with_seams(surface["horn_r"]), "horn"),
-        (oval_loft(FAIRING, style.material("hull_panel"), "fairing").with_seams(surface["fairing_r"]), "fairing"),
-        (_barrel(spec, style).translated(spec.barrel_at), "gun"),
-        (_engines(spec, style), "engines"),
-        (_wall(spec, style).with_seams(surface["wall_r"]), "wall"),
-    ]
-    sides: list[Placed] = []
-    for part, own in starboard:
-        right = placed(part.renamed(f"{part.name}_r"), own, False)
-        left = Placed(right.part.mirrored("x").renamed(f"{part.name}_l"), right.samples.mirrored("x"))
-        sides += [right, left]
-    return centre_parts + sides
+    middle, starboard = hull.parts(style)
+    out = []
+    for part in middle:
+        placed = part.renamed(part.name, group="hull")
+        if part.name in surface:
+            placed = placed.with_seams(surface[part.name].mirrored_too())
+        out.append(Placed(placed, sampled(placed).symmetrized("x")))
+    for part in starboard:
+        right = part.renamed(f"{part.name}_r")
+        if right.name in surface:
+            right = right.with_seams(surface[right.name])
+        samples = sampled(right)
+        out += [Placed(right, samples), Placed(right.mirrored("x").renamed(f"{part.name}_l"), samples.mirrored("x"))]
+    interior = Part("cockpit_interior", cockpit.interior(hull.EYE, style), group="hull")
+    return [*out, Placed(interior, None, hull=False)]
 
 
 def chunk_of(part_name: str) -> str:
@@ -343,130 +105,133 @@ def chunk_of(part_name: str) -> str:
 
 
 # --- paint ----------------------------------------------------------------------------------------------------------------
-RIB_WIDTH_M = 0.16  # the gold posts between the leading edge's bays (the faces carry no gold ribs, Q113)
-LE_FRAME_M = 0.14  # the gold frame round each dark bay in the leading edge's face
-LE_FACE_DOT = 0.4  # how squarely a face must look forward-inward to be the leading edge's
+def _disc(at: np.ndarray, facing: np.ndarray, radius: float) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
+    """The cover of a small round port on the faces that look its way."""
 
+    def cover(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
+        d = points - at
+        return np.clip((radius - np.sqrt((d * d).sum(axis=1))) / 0.01 + 0.5, 0.0, 1.0) * (normals @ facing > 0.3)
 
-def _within(values: np.ndarray, lo: float, hi: float, soft: float = 0.01) -> np.ndarray:
-    return np.clip((np.minimum(values - lo, hi - values)) / soft + 0.5, 0.0, 1.0)
-
-
-def _rib_distance(a: np.ndarray) -> np.ndarray:
-    """How far (m, across the crescent) each point lies from the nearest rib (authored frame)."""
-    x, z = np.abs(a[:, 0]), a[:, 2] - CRESCENT_CENTRE_Z
-    radius, turn = hypot(x, z), np.arctan2(x, z)
-    return np.min([radius * np.abs(np.sin(turn - math.radians(deg))) for deg in RIB_ANGLES_DEG], axis=0)
-
-
-def _leading_face(a: np.ndarray, normals: np.ndarray) -> np.ndarray:
-    """Points on the crescent's leading edge face (authored frame): within its run behind the leading edge, facing forward and in
-    towards the crescent's centre."""
-    x, z = np.abs(a[:, 0]), a[:, 2] - CRESCENT_CENTRE_Z
-    radius = np.maximum(hypot(x, z), 1e-6)
-    inward = np.column_stack([-np.sign(a[:, 0]) * x / radius, np.zeros(len(a)), -z / radius])
-    xs = [s.x for s in SPAN]
-    front = np.interp(x, xs, [s.z_le + s.le_run for s in SPAN]) + 0.05
-    return (np.einsum("ij,ij->i", normals, inward) > LE_FACE_DOT) & (a[:, 2] <= front)
-
-
-def recess_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
-    """The dark bays between the ribs in the leading edge's face, each framed in gold (centred frame)."""
-    a = points + offset
-    face = _leading_face(a, normals)
-    x = np.abs(a[:, 0])
-    below_top = np.interp(x, [s.x for s in SPAN], [s.y_high for s in SPAN]) - a[:, 1]
-    above_belly = a[:, 1] - np.interp(x, [s.x for s in SPAN], [s.y_low for s in SPAN])
-    inset = np.minimum(np.minimum(below_top, above_belly), _rib_distance(a) - 0.5 * RIB_WIDTH_M)
-    return face * _within(inset, LE_FRAME_M, 99.0)
-
-
-def le_frame_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
-    """The gold frame round the bays: the whole leading edge's face, the bays painted over it (centred frame)."""
-    return _leading_face(points + offset, normals).astype(float)
+    return cover
 
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
-    """What the maps paint on each part beyond its plating (centred frame): soot behind the engines and round the retro ports and
-    the gold-framed dark bays in the leading edge's face; the wing faces stay plain plating (Q113)."""
+    """What the maps paint on each part beyond its plating (centered frame): soot in the engines' bay and round the retro ports, the retros'
+    and the maneuvering jets' dark ports, the gold panels with their small purple scrolls, the gold scroll on each wing, and
+    smudges over them."""
     off = np.asarray(offset, dtype=float)
-    gold, recess = capture_albedo(RIB), capture_albedo(RECESS)
-    out: dict[str, list[Marking]] = {}
-    for p in placed:
-        name, kind = p.part.name, p.part.name.rpartition("_")[0]
-        marks = out.setdefault(name, [])
-        if kind == "engines":
+    dark, smudge, gold, purple = capture_albedo(0x100C12), sheen(SMUDGE), sheen(GOLD), sheen(PAINT["hull"])
+    out: dict[str, list[Marking]] = {p.part.name: [] for p in placed}
+    by_name = {p.part.name: p.part for p in placed}
+
+    gilt: dict[str, Callable[[np.ndarray, np.ndarray], np.ndarray]] = {}
+
+    def paint(name: str, color: Any, cover: Callable[[np.ndarray, np.ndarray], np.ndarray]) -> None:
+        out[name].append(Marking.paint(name, color, lambda q, n: cover(q + off, n)))
+        if color is gold:
+            gilt[name] = cover
+            out[name].append(Marking.finish(name, GOLD_ROUGHNESS, lambda q, n: cover(q + off, n), GOLD_METAL))
+
+    for name in out:
+        kind = name.rpartition("_")[0] or name
+        if kind in ("deck", "wing", "fairing"):
+            paint(name, gold, marks.root_cover)
+            paint(name, purple, lambda a, n: marks.small_cover(a, n, marks.ROOT_SCROLL))
+        elif kind == "pod":
+            paint(name, gold, marks.pod_cover)
+            paint(name, purple, lambda a, n: marks.small_cover(a, n, marks.POD_SCROLL))
+            paint(name, purple, marks.spike_cover)
+        elif kind == "horn":
+            paint(name, gold, marks.scroll_cover)
+        elif kind == "engines":
             for k in range(2):
-                main, retro = p.part.anchor(f"main_{k}"), p.part.anchor(f"retro_{k}")
-                marks.append(Marking.soot(name, main.position, main.direction, 0.5, 0.4, 0.8))
-                marks.append(Marking.soot(name, retro.position, retro.direction, 0.15, 0.2, 0.6))
-        elif kind in ("wing", "horn") or name == "deck":
-            marks.append(Marking.paint(name, gold, lambda q, n: le_frame_cover(q, n, off)))
-            marks.append(Marking.paint(name, recess, lambda q, n: recess_cover(q, n, off)))
-    return {name: tuple(marks) for name, marks in out.items() if marks}
+                main, retro = by_name[name].anchor(f"main_{k}"), by_name[name].anchor(f"retro_{k}")
+                out[name].append(Marking.soot(name, main.position, main.direction, 0.32, 0.3, 0.8))
+                out["deck"].append(Marking.paint("deck", dark, _disc(retro.position, retro.direction, hull.RETRO_RADIUS_M)))
+                out["deck"].append(Marking.soot("deck", retro.position, retro.direction, 0.16, 0.2, 0.6))
+    for name in ("deck", "wing_r", "wing_l", "horn_r", "horn_l", "fairing_r", "fairing_l", "pod"):
+        paint(name, smudge, marks.smudge_cover)
+        out[name].append(Marking.finish(name, DULL_ROUGHNESS, lambda q, n, bare=gilt[name]: marks.dull_cover(q + off, n) * (1.0 - bare(q + off, n))))
+    for _, _, part, at, exhaust in rcs_ports(by_name, off):
+        out[part].append(Marking.paint(part, dark, _disc(at, exhaust, PORT_PAINT_M)))
+    return {name: tuple(m) for name, m in out.items() if m}
 
 
 def textured_parts(placed: list[Placed], offset: np.ndarray) -> list[TexturedPart]:
     """The hull parts as the textured mesh takes them: mesh, panel phase, markings and drawn surface; no livery."""
-    marks = markings_for(placed, offset)
-    return [TexturedPart(p.part.mesh, phase_steps(p.part.name, True), marks.get(p.part.name, ()), p.part.name, 0, p.part.seams)
+    painted = markings_for(placed, offset)
+    return [TexturedPart(p.part.mesh, phase_steps(p.part.name, True), painted.get(p.part.name, ()), p.part.name, 0, p.part.seams)
             for p in placed if p.hull]
 
 
 # --- hardpoints -----------------------------------------------------------------------------------------------------------
-def _rcs_ports(offset: np.ndarray) -> list[tuple[str, str, np.ndarray, np.ndarray]]:
-    """Cosmetic RCS ports (centred frame): up, down and outboard at the nose, up and down near each horn's tip, outboard at the
-    rear bay's corners; the port side mirrors starboard."""
-    tip = at_span(16.5)
-    starboard = (
-        ("nose_u", (0.9, 4.15, 10.0), (0.0, 1.0, 0.0)), ("nose_d", (1.5, at_span(1.5).y_low, 12.2), (0.0, -1.0, 0.0)),
-        ("nose_x", (1.67, 3.3, 10.0), (1.0, 0.0, 0.0)), ("tip_u", (16.5, tip.y_high, 6.5), (0.0, 1.0, 0.0)),
-        ("tip_d", (16.5, tip.y_low, 6.5), (0.0, -1.0, 0.0)), ("tail_x", (4.05, 2.0, 20.2), (1.0, 0.0, 0.0)),
-    )  # fmt: skip
+def on_skin(mesh: Mesh, start: np.ndarray, way: np.ndarray) -> np.ndarray:
+    """Where a line from ``start`` along ``way`` leaves the mesh for the last time."""
+    a, b, c = (mesh.vertices[mesh.faces[:, k]] for k in range(3))
+    e1, e2 = b - a, c - a
+    q = np.cross(np.broadcast_to(way, e2.shape), e2)
+    det = (e1 * q).sum(axis=1)
+    safe = np.where(np.abs(det) > 1e-12, det, np.inf)
+    s = start - a
+    u = (s * q).sum(axis=1) / safe
+    r = np.cross(s, e1)
+    v, t = (r @ way) / safe, (e2 * r).sum(axis=1) / safe
+    hit = (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (np.abs(det) > 1e-12)
+    if not hit.any():
+        raise ValueError(f"no skin along {way} from {start}")
+    return start + way * float(t[hit].max())
+
+
+def rcs_ports(by_name: dict[str, Part], offset: np.ndarray) -> list[tuple[str, str, str, np.ndarray, np.ndarray]]:
+    """The maneuvering ports on the skin (centered frame): name, pod, part, place, exhaust; the port side mirrors starboard."""
     out = []
-    for side, pod, sign in (("r", "ro", 1.0), ("l", "lo", -1.0)):
-        flip = np.array([sign, 1.0, 1.0])
-        for place, at, exhaust in starboard:
-            out.append((f"{side}_{place}", pod, np.array(at) * flip - offset, np.array(exhaust) * flip))
+    for place, part, at, exhaust in PORTS:
+        skin = on_skin(by_name[part].mesh, np.array(at) - offset, np.array(exhaust))
+        for side, pod, sign in (("r", "ro", 1.0), ("l", "lo", -1.0)):
+            flip = np.array([sign, 1.0, 1.0])
+            own = part if side == "r" or not part.endswith("_r") else f"{part[:-2]}_l"
+            out.append((f"{side}_{place}", pod, own, skin * flip, np.array(exhaust) * flip))
     return out
 
 
 def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, Any]]) -> dict[str, Any]:
-    """The hardpoints document (centred Godot frame) from the placed parts; ``chunks`` are the ``write_chunks`` entries."""
+    """The hardpoints document (centered Godot frame) from the placed parts; ``chunks`` are the ``write_chunks`` entries."""
     by_name = {p.part.name: p.part for p in placed}
     lo, hi = Mesh.concatenate(p.part.mesh for p in placed if p.hull).bounds()
     thrust_y = float(by_name["engines_r"].anchor("main_0").position[1])
-    mass = mass_properties(placed, thrust_y)
+    mass = mass_properties(placed, thrust_y, SHOWING_SKIN_M2)
 
     pods = []
-    for name, side, sign, k in POD_SIDES:
-        engines = by_name["engines_r" if sign > 0.0 else "engines_l"]
+    for name, side, s, k in POD_SIDES:
+        engines = by_name[f"engines_{s}"]
         main, retro = engines.anchor(f"main_{k}"), engines.anchor(f"retro_{k}")
         pods.append({
             "name": name,
             "side": side,
             "center": rounded(engines.anchor(f"center_{k}").position),
-            "main": {"position": rounded(main.position), "exhaust": rounded(main.direction), "radius": DEFAULT_SPEC.engine.exit_r},
-            "retro": {"position": rounded(retro.position), "exhaust": rounded(retro.direction), "radius": DEFAULT_SPEC.retro_radius},
+            "main": {"position": rounded(main.position), "exhaust": rounded(main.direction), "radius": hull.BELL_RADIUS_M},
+            "retro": {"position": rounded(retro.position), "exhaust": rounded(retro.direction), "radius": hull.RETRO_RADIUS_M},
         })
     rcs = [{"name": n, "pod": pod, "position": rounded(at), "exhaust": rounded(ex), "tags": pilot_tags(at, ex, mass.center_of_mass)}
-           for n, pod, at, ex in _rcs_ports(offset)]
+           for n, pod, _, at, ex in rcs_ports(by_name, offset)]
     muzzles = [{"name": n, "position": rounded(by_name[f"gun_{s}"].anchor("muzzle").position), "direction": rounded(by_name[f"gun_{s}"].anchor("muzzle").direction)}
                for n, s in zip(MUZZLE_ORDER, ("l", "r"), strict=True)]
 
-    def joint(x: float) -> np.ndarray:
-        s = at_span(x)
-        return np.array([x, 0.5 * (s.y_low + s.y_high), 0.5 * (s.z_le + s.z_te)])
+    def joint(part: str, x: float) -> np.ndarray:
+        """The middle of a crescent piece's cut at its inner end."""
+        v = by_name[part].mesh.vertices
+        cut = v[np.abs(np.abs(v[:, 0]) - x) < 1e-3]
+        return 0.5 * (cut.min(axis=0) + cut.max(axis=0))
 
-    joints = {
-        "hull": np.array([0.0, thrust_y, 0.0]),
-        **{f"wing_{s}": joint(sign * WING_ROOT_X) - offset for s, sign in (("l", -1.0), ("r", 1.0))},
-        **{f"horn_{s}": joint(sign * HORN_ROOT_X) - offset for s, sign in (("l", -1.0), ("r", 1.0))},
-    }
+    joints = {"hull": np.array([0.0, thrust_y, 0.0])}
+    for s in ("l", "r"):
+        joints |= {f"wing_{s}": joint(f"wing_{s}", WING_ROOT_X), f"horn_{s}": joint(f"horn_{s}", HORN_ROOT_X)}
     eye = by_name["pod"].anchor("eye")
-    tip = HORN[-1]
-    wing_tip = np.array([tip.x + NAV_LIGHT_CLEARANCE_M, 0.5 * (tip.y_low + tip.y_high), 0.5 * (tip.z_le + tip.z_te)]) - offset
+    horn = by_name["horn_r"].mesh.vertices
+    outer = horn[np.argmax(horn[:, 0])]
+    tip = horn[horn[:, 0] > outer[0] - 0.02].mean(axis=0) + np.array([NAV_LIGHT_CLEARANCE_M, 0.0, 0.0])
     pod_top = float(by_name["pod"].mesh.bounds()[1][1])
+    back = on_skin(by_name["pod"].mesh, np.array([0.02, 2.5, 10.4]) - offset, np.array([0.0, 1.0, 0.0]))
     return {
         "asset_id": ASSET_ID,
         "generator_version": GENERATOR_VERSION,
@@ -486,14 +251,16 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
         "rcs": rcs,
         "collision": collision_entries(placed),
         "nav_lights": {
-            "port": rounded(wing_tip * np.array([-1.0, 1.0, 1.0])),
-            "starboard": rounded(wing_tip),
-            "top": rounded((0.0, pod_top - 0.25 + NAV_LIGHT_CLEARANCE_M, 15.0 - offset[2])),
-            "top_lamp": rounded((0.0, pod_top + NAV_LAMP_HEIGHT_M, 13.0 - offset[2])),
+            "port": rounded(tip * np.array([-1.0, 1.0, 1.0])),
+            "starboard": rounded(tip),
+            "top": rounded((0.0, back[1] + NAV_LIGHT_CLEARANCE_M, back[2])),
+            "top_lamp": rounded((0.0, pod_top + NAV_LAMP_HEIGHT_M, 9.0 - offset[2])),
             "top_lamp_range_m": NAV_LAMP_RANGE_M,
             "cabin": rounded(eye.position),
             "cabin_range_m": NAV_CABIN_RANGE_M,
         },
+        "screens": {name: {key: rounded(screen[key]) for key in ("center", "size", "normal", "up")} | {"corner": round(float(screen["corner"]), 5)}
+                    for name, screen in cockpit.screens(eye.position).items()},
         "chunks": [{**c, "joint": rounded(joints[c["name"]])} for c in chunks],
     }
 
@@ -502,15 +269,21 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
 def build(ctx: BuildContext) -> AssetOutputs:
     """Generate the fighter into ``ctx.out_dir``.
 
-    Options: ``spacing`` (m, the surface samples'), ``atlas_px``, ``texel_m``, ``occlusion``.
+    Options: ``spacing`` (m, the surface samples'), ``atlas_px``, ``texel_m``, ``occlusion``, ``far_mesh``.
     """
     spacing = float(ctx.option("spacing", DEFAULT_SPACING_M))
     if spacing <= 0.0:
         raise ValueError("spacing must be positive")
-    placed, offset = centre(build_parts(DEFAULT_SPEC, STYLE, ctx, spacing))
-    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M)
+    placed, offset = centre(build_parts(STYLE, ctx, spacing))
+    interior = next(p.part.mesh for p in placed if p.part.name == "cockpit_interior")
+    ctx.out_dir.mkdir(parents=True, exist_ok=True)
+    cabin, light = cockpit.lit(interior, np.array(hull.EYE) - offset)
+    comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
+    # The light's square root keeps its dark steps fine in the 8 bits a vertex color has.
+    paths = write_obj(ctx.out_dir / "cockpit_interior.obj", cabin, "cockpit_interior", comments, colors=np.sqrt(light))
+    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M, extra_paths=tuple(paths), coat=dict(COAT), far_mesh=True)
     return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset), lambda chunks: hardpoints(placed, offset, chunks))
 
 
-__all__ = ["ASSET_ID", "CHUNK_ORDER", "DEFAULT_SPEC", "GENERATOR_VERSION", "HORN", "REFERENCE_LENGTH_M", "REFERENCE_MAPPING", "STYLE",
-           "SentriSpec", "at_span", "build", "build_parts", "chunk_of", "hardpoints", "markings_for"]
+__all__ = ["ASSET_ID", "CHUNK_ORDER", "GENERATOR_VERSION", "REFERENCE_LENGTH_M", "REFERENCE_MAPPING", "STYLE", "build", "build_parts", "chunk_of",
+           "hardpoints", "markings_for", "missing", "rcs_ports"]

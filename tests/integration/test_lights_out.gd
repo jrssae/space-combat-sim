@@ -8,7 +8,7 @@ const OMEGA: StringName = &"ea_omega"
 const HYPERION: StringName = &"ea_hyperion"
 const STAR: StringName = &"isa_whitestar"
 const SHADOW: StringName = &"shadow_battlecrab"
-## What may glow on a dark ship: a drive's own surface and a canopy, by the start of the surface's name.
+## What may glow on a dark ship: a drive's own surface, but one that follows the ship's beam, and a canopy, by the start of the surface's name.
 const KEPT: Array[String] = ["drive", "glass", "canopy"]
 const RADIUS_M: float = 10000.0
 ## In the tier: just past its edge, where the full hull and its marks are drawn, and far out, where the far mesh is.
@@ -69,7 +69,7 @@ static func _glow(material: Material) -> float:
 
 
 static func _is_kept(material: Material) -> bool:
-	return material != null and KEPT.any(func(start: String) -> bool: return material.resource_name.begins_with(start))
+	return material != null and String(material.get_meta(DriveLight.LIT_BY, "")) != DriveLight.BEAM and KEPT.any(func(start: String) -> bool: return material.resource_name.begins_with(start))
 
 
 # Every surface `node` draws: its place and its material.
@@ -261,10 +261,13 @@ func test_an_open_bays_hall_is_lit_while_a_craft_goes_through_it() -> void:
 	assert_false(hall.is_empty(), "the Omega's hall is seen from outside")
 	var lamp: LightEmitter = ship.bay_lamps.emitters[0]
 	var energy: float = lamp.energy
+	assert_true(_tips_lit(ship), "the lamps on the posts round its mouth")
 	ship.lights.on = false
 	assert_eq(lamp.energy, 0.0, "dark at rest")
+	assert_false(_tips_lit(ship), "its posts too")
 	ship.lights.set_bay_in_use(bay, true)
 	assert_eq(lamp.energy, energy, "lit for the craft")
+	assert_false(_tips_lit(ship), "but not its posts, which are seen from outside")
 	var lit_halls: int = 0
 	for node: Node in hall:
 		lit_halls += _glowing(_surfaces(node as GeometryInstance3D)).size()
@@ -277,6 +280,8 @@ func test_an_open_bays_hall_is_lit_while_a_craft_goes_through_it() -> void:
 	ship.lights.set_bay_in_use(bay, false)
 	assert_eq(lamp.energy, 0.0, "and dark after it")
 	assert_eq(_glowing(_drawn(ship)), [] as Array[String])
+	ship.lights.on = true
+	assert_true(_tips_lit(ship), "lit again with the switch")
 
 
 func test_a_disabled_ships_lights_stay_out_whatever_the_switch_says() -> void:

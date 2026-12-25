@@ -124,6 +124,18 @@ class Marking:
         return Marking("windows", part, tuple(colour), {"mode": "field", "cover": cover, "strength": float(strength), "origin": (0.0, 0.0, 0.0)})
 
     @staticmethod
+    def refinish(part: str, field: Callable[[np.ndarray, np.ndarray, np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]) -> Marking:
+        """How the part shines: ``field(points, normals, roughness, metal)`` gives both back, laid over the paint and the wear and never
+        touching a color. It stays in the frame it was authored in."""
+        return Marking("refinish", part, params={"field": field})
+
+    @staticmethod
+    def finish(part: str, rough: float, cover: Callable[[np.ndarray, np.ndarray], np.ndarray], metal: float = 0.0, placed: bool = False) -> Marking:
+        """A change of finish alone: ``rough`` and ``metal`` added to the paint's roughness and metal by ``cover(points, normals)`` (0..1), ``placed``
+        as ``paint`` has it. The color and the glow under it stay as they are."""
+        return Marking("finish", part, params={"cover": cover, "rough": float(rough), "metal": float(metal), **({"origin": (0.0, 0.0, 0.0)} if placed else {})})
+
+    @staticmethod
     def window_cells(part: str, centre: Sequence[float], right: Sequence[float], up: Sequence[float], facing: Sequence[float], pitch_m: Sequence[float],
                      window_m: Sequence[float], colour: Vec3, strength: float, cells: Sequence[tuple[int, int]],
                      soft_m: float = 0.0) -> Marking:
@@ -166,11 +178,14 @@ class Marking:
                                                       "strength": float(strength), "reach_m": float(range_m)})
 
     @staticmethod
-    def paint(part: str, colour: Vec3, cover: Callable[[np.ndarray, np.ndarray], np.ndarray], placed: bool = False) -> Marking:
+    def paint(part: str, colour: Vec3, cover: Callable[[np.ndarray, np.ndarray], np.ndarray], placed: bool = False,
+              livery: bool = False) -> Marking:
         """A base coat of ``colour`` wherever ``cover(points, normals)`` (0..1 per point, in the part's frame) says, laid before the
         seams and the wear so they show through it (the station's blue panel blocks, too irregular for bands and decals).
-        ``placed`` keeps ``cover`` in the frame it was authored in when the part is moved (a capital's edge bands)."""
-        return Marking("paint", part, tuple(colour), {"cover": cover, **({"origin": (0.0, 0.0, 0.0)} if placed else {})})
+        ``placed`` keeps ``cover`` in the frame it was authored in when the part is moved (a capital's edge bands). ``livery`` coats
+        are the ones a wing recolors, on a hull written with ``livery_stripe`` (``write_textured_mesh``)."""
+        return Marking("paint", part, tuple(colour), {"cover": cover, **({"origin": (0.0, 0.0, 0.0)} if placed else {}),
+                                                         **({"livery": True} if livery else {})})
 
     @staticmethod
     def soot(part: str, exit_point: Sequence[float], direction: Sequence[float], radius_m: float, length_m: float, strength: float = 1.0) -> Marking:

@@ -68,6 +68,8 @@ func snapshot() -> Dictionary:
 	if services.cannon != null:
 		s["weapon_mode"] = String(PulseCannonGate.mode_name(services.cannon.gate.mode)) if not ship is FlownCapital \
 				else (ship as FlownCapital).weapons.mode_name()
+		if services.combatant.missiles != null and services.combatant.missiles.selected:
+			s["weapon_mode"] = MissileRack.MODE_NAME
 	s["timescale"] = Engine.time_scale
 	s["renderer"] = String(RenderStatus.renderer())
 	s["fps"] = Engine.get_frames_per_second()
@@ -86,14 +88,14 @@ func reference_point() -> UniversePos:
 	return _services.spawn_position
 
 
-## Whether the trigger does anything in the hull the player flies: a gun of its own or turrets it directs. The HUD hides the
-## charge bar otherwise.
+## Whether the hull the player flies has a gun of its own. The HUD leaves out the charge bar, the guns lamp and the lead otherwise:
+## turrets have none of these, also while the trigger directs them.
 func player_armed() -> bool:
 	var combatant: Combatant = _services.combatant
 	var ship: Ship = _services.ship
 	if ship is FlownCapital:
 		return not (ship as FlownCapital).weapons.modes.is_empty()
-	return combatant != null and ship != null and (not ship.get_muzzles().is_empty() or not combatant.turrets.is_empty())
+	return combatant != null and ship != null and not ship.get_muzzles().is_empty()
 
 
 # A flown capital's weapon mode in place of a fighter's cannon: its name, how ready it is, and where its lead is worked out from
@@ -212,6 +214,15 @@ func build_hud_input() -> HudInput:
 	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
 	if cannon.switches_beams():
 		input.beams = "on" if cannon.beams_on() else "off"
+	var missiles: MissileRack = combatant.missiles
+	if missiles != null:
+		input.missiles_left = missiles.left
+		if missiles.selected:
+			input.missiles_chosen = true
+			input.fire_mode = MissileRack.MODE_NAME
+			input.charge_fraction = missiles.readiness()
+			input.guns_ready = input.charge_fraction >= 1.0
+			input.weapon_speed_mps = 0.0  # a guided round needs no lead
 	if ship is FlownCapital:
 		_feed_flown_weapons(input, (ship as FlownCapital).weapons)
 	input.target = ship.targeting.selected_readout()
@@ -240,6 +251,8 @@ func build_hud_input() -> HudInput:
 		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
 	if not services.own_ship.notice_text().is_empty():
 		input.ack_line = services.own_ship.notice_text()  # an order to the capital's own turrets, or nothing to order
+	if not services.own_ship.power_text().is_empty():
+		input.ack_line = services.own_ship.power_text()  # the ship's one big gun: what it costs, and how long that lasts
 	input.prompt_line = services.interactions.prompt_line()
 	var mines: String = MineMarks.warning(input.radar_contacts, combatant.faction, ship.global_position)
 	if not mines.is_empty():

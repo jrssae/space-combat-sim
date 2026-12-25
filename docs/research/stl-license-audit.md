@@ -29,7 +29,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Brakiri_Avioki_cruiser.stl` | brakiri_avioki | capital | thing:4266853 "Brakiri Avioki v3" (title match) | Badhaircut55 | CC BY-NC-SA 4.0 [W 2025-11-06] | yes | Matched by title. Built from the model itself since M10-T31 |
 | `Brakiri_Bokmai_transport_80m.STL` | brakiri_bokmai | civilian | thing:4289918 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes | Measured table already credited |
 | `Brakiri_Falkosi_fighter.STL` | brakiri_falkosi | fighter | thing:4289955 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
-| `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | thing:4163809 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
+| `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | thing:4163809 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | Built from the model itself since M10-T38 |
 | `Centauri_Brezebel_Transport.stl` | centauri_brezebel | civilian | thing:4264727 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Centauri_Primus_1586m.stl` | centauri_primus | capital | none found (a mirror lists a Thingiverse "Centauri Primus Battleship"; uploader and license not shown) |  | unknown | unknown |  |
 | `Centauri_Primus_w_mass_driver.stl` | centauri_primus | capital | as above |  | unknown | unknown |  |
@@ -38,7 +38,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Centauri Vorchan Cruiser 304m.stl` | centauri_vorchan | capital | thing:4285571 "Centauri Vorchan" | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-19) | yes | Built from the model itself since M10-T26 |
 | `Drakh carrier 7km.STL` | drakh_carrier | capital | thing:4322810 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Drakh_Fighter_215m.stl` | drakh_raider | fighter | thing:4322578 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
-| `Drazi_Firehawk_350m.stl` | drazi_firehawk | capital | thing:4287588 "Drazi Warbird" | Badhaircut55 | CC BY (the maintainer, 2026-12-23) | yes | Credit only. The file and its task called it Firehawk; the ship is the Drazi Warbird (Q259) |
+| `Drazi_Firehawk_350m.stl` | drazi_warbird | capital | thing:4287588 "Drazi Warbird" | Badhaircut55 | CC BY (the maintainer, 2026-12-23) | yes | Credit only. The file and its task called it Firehawk; the ship is the Drazi Warbird (Q259) |
 | `Drazi_Sky_serpant_fighter_19m.stl` | drazi_sky_serpent | fighter | thing:4238788 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Drazi_Stormfalcon_cruiser_820m.stl` | drazi_stormfalcon | capital | thing:4287601 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Drazi_Sunhawk_crusier_350m.stl` | drazi_sunhawk | capital | thing:4287565 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
@@ -102,9 +102,9 @@ Redistributable and serving a game hull, by size class. Triangle counts and budg
 - **Fighter:** `raider_fighter`, `narn_frazi`, `centauri_sentri`, `minbari_nial` (two files), `drazi_sky_serpent`, `ea_thunderbolt`, `starfury_aurora`.
 - **Civilian:** `cargo_pod_craft`, `saturn_3_freighter`, `saturn_4_transport`, `saturn_8_transport`, `saturn_4_tanker` and
   `saturn_8_tanker`, `skylark_transport`, `narn_transport`, `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle`,
-  `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`, `ea_asimov`.
-- **Capital:** `ea_hyperion`, `ea_nova` (both files), `ea_omega` (four kit parts); `raider_strike_carrier`, `centauri_vorchan` and
-  `brakiri_avioki` are already on it.
+  `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`.
+- **Capital:** `ea_hyperion`, `ea_nova` (both files), `ea_omega` (four kit parts); `raider_strike_carrier`, `centauri_vorchan`,
+  `brakiri_avioki` and `ea_asimov` are already on it.
 - **Station and prop:** `jumpgate`.
 
 ## Hulls that must stay procedural
@@ -116,7 +116,7 @@ No license could be read, so the rebuild path stays (32 files):
 
 - **Fighter:** `brakiri_falkosi`, `drakh_raider` (page possible), `shadow_fighter`, `shadow_scout`, `vorlon_fighter`.
 - **Civilian:** `ea_construction_tender`, `ea_mining_transport` (two files).
-- **Capital:** `centauri_primus` (two files), `drakh_carrier`, `drazi_firehawk`,
+- **Capital:** `centauri_primus` (two files), `drakh_carrier`, `drazi_warbird`,
   `drazi_stormfalcon`, `drazi_sunhawk`, `ea_explorer`, `ea_warlock`, `isa_victory` and `isa_whitestar` (page possible), `minbari_sharlin`,
   `narn_gquan`, `shadow_battlecrab` (page possible; that page is BY-SA 4.0), `vorlon_destroyer` (three files; page possible),
   `vorlon_heavy_cruiser`, `vree_xill`.

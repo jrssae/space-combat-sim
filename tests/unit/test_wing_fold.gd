@@ -52,3 +52,42 @@ func test_the_fold_eases_over_its_time() -> void:
 	assert_almost_eq(WingFold.eased(0.5), 0.5, 1e-6)
 	assert_lt(WingFold.eased(0.1), 0.1, "slow at the start")
 	assert_eq(WingFold.advance(1.0, 1.0, 0.1, 4.0), 1.0)
+
+
+func test_a_craft_may_name_the_parts_that_move() -> void:
+	var fold: Dictionary = {"parts": {"petal": {"axis": [1, 0, 0], "deg": 90.0}}}
+	var petal: Dictionary = {"name": "petal", "joint": [0, 2, 10], "offset": [0, 6, 10]}
+	var hull: Dictionary = {"name": "hull", "joint": [0, 0, 0], "offset": [0, 0, 0]}
+	assert_true(WingFold.has_parts([hull, petal], fold))
+	assert_false(WingFold.has_parts([hull], fold), "a part that is no chunk of its own")
+	assert_false(WingFold.moves("wing_l", fold), "wings only where they are named")
+	assert_true(WingFold.piece_transform(petal, 0.0, fold).origin.is_equal_approx(Vector3(0.0, 6.0, 10.0)))
+	assert_true(WingFold.piece_transform(petal, 1.0, fold).origin.is_equal_approx(Vector3(0.0, 2.0, 14.0)), "round its joint")
+	assert_true(WingFold.piece_transform(hull, 1.0, fold).origin.is_zero_approx(), "the hull stays")
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.0, 6.0, 1.0)
+	var volumes: Array[Dictionary] = [{"name": "petal_0", "shape": box, "transform": Transform3D(Basis.IDENTITY, Vector3(0.0, 6.0, 10.0))},
+			{"name": "body_0", "shape": box, "transform": Transform3D.IDENTITY}]
+	var turned: Array[Dictionary] = WingFold.turned_volumes(volumes, [hull, petal], fold, 1.0)
+	assert_true((turned[0]["transform"] as Transform3D).origin.is_equal_approx(Vector3(0.0, 2.0, 14.0)), "its volume goes with it")
+	assert_eq(turned[1]["transform"], Transform3D.IDENTITY)
+	assert_true((volumes[0]["transform"] as Transform3D).origin.is_equal_approx(Vector3(0.0, 6.0, 10.0)), "the spread ones are kept")
+
+
+func test_a_far_mesh_folds_by_the_volume_each_vertex_lies_in() -> void:
+	var fold: Dictionary = {"parts": {"petal": {"axis": [1, 0, 0], "deg": 90.0}}}
+	var chunks: Array = [{"name": "petal", "joint": [0, 2, 10], "offset": [0, 6, 10]}, {"name": "hull", "joint": [0, 0, 0]}]
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.0, 6.0, 1.0)
+	var volumes: Array[Dictionary] = [{"name": "petal_0", "shape": box, "transform": Transform3D(Basis.IDENTITY, Vector3(0.0, 6.0, 10.0))},
+			{"name": "hull_0", "shape": box, "transform": Transform3D.IDENTITY}]
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 8, 10), Vector3(0.5, 8, 10), Vector3(0, 7, 10), Vector3(0, 1, 0), Vector3(0, 2, 0), Vector3(1, 1, 0)])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var folded: Array = WingFold.folded_mesh(mesh, volumes, chunks, fold).surface_get_arrays(0)
+	assert_true((folded[Mesh.ARRAY_VERTEX] as PackedVector3Array)[0].is_equal_approx(Vector3(0.0, 2.0, 16.0)))
+	assert_true((folded[Mesh.ARRAY_VERTEX] as PackedVector3Array)[3].is_equal_approx(Vector3(0.0, 1.0, 0.0)), "the hull's stays")
+	assert_almost_eq((folded[Mesh.ARRAY_NORMAL] as PackedVector3Array)[0].z, 1.0, 0.01, "and its normal turns")

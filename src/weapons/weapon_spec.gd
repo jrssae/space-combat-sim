@@ -65,7 +65,8 @@ extends Resource
 ## `beam_charge_s` of charge, as far as `beam_range_m`, its emitter turning at `turret_traverse_deg_s`; it is drawn in
 ## `bolt_color`, `beam_width_m` across. A pulsed emitter with `burst_shots` barrels lands them as one pulse.
 ## A fighter's weapon (`role` fighter) with a pulsed kind is a lance (M10-T58, `is_lance`): it reads only `beam_range_m`,
-## `beam_on_s` (how long each pulse is drawn) and `beam_width_m`; the rest is its bolt numbers.
+## `beam_on_s` (how long each pulse is drawn), `beam_width_m` and, for a gathering one, `beam_gather_width_m`, `beam_flash_m` and
+## `beam_flash_color`; the rest is its bolt numbers.
 @export_enum("none", "pulsed", "sustained") var beam_kind: int = 0
 @export var beam_dps: float = 0.0
 @export var beam_on_s: float = 0.0
@@ -78,6 +79,9 @@ extends Resource
 @export var beam_flash_m: float = 0.0
 ## That flash's halo, HDR; clear (alpha 0) for the usual white with a touch of blue.
 @export var beam_flash_color: Color = Color(0.0, 0.0, 0.0, 0.0)
+## A gathering lance (a Vorlon fighter's): how wide the beams are, m, that run from the hull's `emitters` to the muzzle, where they meet
+## in a ball of light `beam_flash_m` across, for as long as the ship keeps firing (0: the lance leaves the muzzle alone).
+@export var beam_gather_width_m: float = 0.0
 ## Bright pulses that travel along a sustained beam (`BeamPulses`), looks alone: how long one is, from one to the next, m, and how fast
 ## they go, m/s (0: a steady line).
 @export var beam_pulse_m: float = 0.0
@@ -85,6 +89,11 @@ extends Resource
 @export var beam_pulse_mps: float = 0.0
 ## How wide the flash with sparks where such a beam strikes is, m (0: none).
 @export var beam_strike_m: float = 0.0
+## A pulse's flash at the muzzle, against a bolt's: 0 for none.
+@export var beam_flare: float = 0.0
+## A gun that takes all of its ship's power (`MainGun`): after its shot the ship has none for this long, s. Its damage is the same from
+## every hull, and the whole hull it strikes takes it. 0 for every other weapon.
+@export var blackout_s: float = 0.0
 
 @export_group("Missile")
 ## M10-T14 (D12.9): 0 a gun's bolt, 1 a guided missile, 2 a torpedo; a missile's or torpedo's warhead blasts where it strikes
@@ -108,6 +117,11 @@ func is_lance() -> bool:
 	return beam_kind == BEAM_PULSED and role == &"fighter"
 
 
+## Whether its hull's emitters feed the muzzle with beams that meet there (`beam_gather_width_m`).
+func gathers() -> bool:
+	return is_lance() and beam_gather_width_m > 0.0
+
+
 ## s from one shot of a capital's gun to its next: barrels that fire in turn share the cycle.
 func shot_spacing_s() -> float:
 	return shot_interval_s / float(maxi(barrels, 1)) if barrels_in_turn else shot_interval_s
@@ -116,6 +130,11 @@ func shot_spacing_s() -> float:
 ## Whether a capital's weapon is there for fighters (`role` af), which it takes before capitals.
 func is_against_fighters() -> bool:
 	return role == &"af"
+
+
+## Whether its shot leaves its ship without power.
+func takes_all_power() -> bool:
+	return blackout_s > 0.0
 
 
 ## What a pilot and the HUD lead a target with: a bolt's speed and life, or a lance's, which crosses its whole reach in the

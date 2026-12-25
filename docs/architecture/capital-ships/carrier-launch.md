@@ -15,8 +15,8 @@ src/capital/carrier_complement.gd   CarrierComplement: a cradle carrier's own fi
 src/traffic/hangar_traffic.gd       HangarTraffic: the rules of a carrier's traffic control (its bays' or pads' launches and recoveries)
 src/traffic/bay_holds.gd            BayHolds, pure: where craft wait beside a bay's lanes, each launch's way out of its lane
 src/capital/hangar_motion.gd         HangarMotion: what the carrier's own thrust and turning mean for its craft
-src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint
-src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks
+src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint; or a hull's own named parts (the Vorlon fighter's petals)
+src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks; with a `fight_s` they fold in a fight too
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
 native/src/capital_brain/launch.rs  the brain's count of hostiles within `launch_m` for a carrier's hangar
 data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lanes, the wait; `capital_brain.launch_m` (15 km)
@@ -35,7 +35,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   rows 14 m apart on the lift; a big hall
   (the Omega) `lanes` (3; the White Star 1, since its Nials leave in line) at its back; a bay with `berths` (the Asimov's) that many mid-hall; any other one
   mid-hall (the Hyperion's single-fury bays, Q58).
-  A bay with `break_up` (the G'Quan's halls, whose lanes lie between its lasers: 1 up from the upper, -1 down from the lower, Q243)
+  A bay with `break_up` (the G'Quan's halls, whose lanes lie between its lasers: 1 up from the upper, -1 down from the lower, Q243; the Stormfalcon's, down from under its bow)
   sends each launch off to that side at `BayHolds.BREAK_DEG` (40 to 70 degrees) as soon as it is let go, and its craft coming home wait
   on that side and come in from there, so none crosses the beams. A bay takes its `craft` and any its `poses` name (the Kestrel).
 - **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a

@@ -18,6 +18,7 @@ const float RAMP = 0.2;  // the thrust by which the tail has its full light: it 
 const float NEARER = 0.0005;
 
 varying flat vec4 engine;  // the floor's radius and the bell's depth (drawn space), the level it idles at, its level
+varying flat float square;  // 1: the mouth is a rectangle (its floor came with 2 added), else an oval
 varying flat vec3 eye;
 varying flat float slender;  // the tail's length in mouth radii
 varying vec3 at;
@@ -30,6 +31,8 @@ float thrust_of(vec4 e) {
 
 void vertex() {
 	engine = COLOR;
+	square = step(1.5, engine.r);
+	engine.r -= 2.0 * square;
 	part = UV;
 	float thrust = thrust_of(engine);
 	if (part.x > 0.5) {
@@ -38,6 +41,7 @@ void vertex() {
 		VERTEX.y *= mix(0.3, 1.0, thrust);
 		VERTEX *= step(DARK, thrust);
 	} else {
+		VERTEX.xz /= mix(1.0, max(max(abs(VERTEX.x), abs(VERTEX.z)) / max(length(VERTEX.xz), 1e-6), 0.5), square);
 		VERTEX *= step(DARK, engine.a);
 	}
 	at = VERTEX;
@@ -52,12 +56,18 @@ vec2 bell(vec3 from, vec3 way) {
 	float depth = engine.g;
 	float to_floor = -depth / way.y;
 	vec2 on_floor = from.xz + way.xz * to_floor;
-	float off = length(on_floor) / floor_r;
+	float off = mix(length(on_floor), max(abs(on_floor.x), abs(on_floor.y)), square) / floor_r;
 	if (off <= 1.0) {
 		return vec2(mix(1.0, 0.72, smoothstep(0.2, 1.0, off)), mix(1.0, 0.45, smoothstep(0.1, 1.0, off)));
 	}
 	// The wall: where the line leaves the cone from the mouth's circle to the floor's.
 	float lean = (1.0 - floor_r) / depth;
+	if (square > 0.5) {
+		vec2 toward = sign(way.xz);
+		vec2 run = (1.0 - toward * from.xz) / max(abs(way.xz) - lean * way.y, vec2(1e-6));
+		float up_wall = clamp(1.0 + way.y * min(min(run.x, run.y), to_floor) / depth, 0.0, 1.0);
+		return vec2(mix(0.62, 0.19, up_wall), mix(0.45, 0.0, up_wall));
+	}
 	float a = dot(way.xz, way.xz) - lean * lean * way.y * way.y;
 	float b = dot(from.xz, way.xz) - lean * way.y;
 	float c = dot(from.xz, from.xz) - 1.0;

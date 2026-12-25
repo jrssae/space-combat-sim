@@ -49,7 +49,7 @@ class CapitalHandlingTest(unittest.TestCase):
         self.assertAlmostEqual(ch._read(nova, "pod_retro_thrust")[0] / ch._read(nova, "pod_main_thrust")[0], 0.25, 3)
 
     def test_a_ship_with_a_spec_needs_its_nozzles_and_one_without_waits(self) -> None:
-        self.assertNotIn("nozzles", self.table["ships"]["isa_victory"])
+        self.assertNotIn("nozzles", self.table["ships"]["vree_xill"])
         del self.table["ships"]["ea_nova"]["nozzles"]
         self._save()
         self.assertEqual(ch.main([], self.root), 1)

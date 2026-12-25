@@ -37,11 +37,14 @@ from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..core.sampling import SurfaceSamples
 from ..parts import Part, layouts, mass_centroid, total_mass
+from ..parts import narn_frazi_cockpit, narn_transport_cockpit
 from ..parts import narn_transport as nt
+from ..parts.cabin_kit import cleared
 from ..parts.narn import NarnTurretSpec, narn_turret
 from ..parts.propulsion import pilot_tags
 from ..styles import Style
 from ..styles.narn import NARN
+from ..styles.narn_frazi import FRAZI
 
 ASSET_ID = "narn_transport"
 GENERATOR_VERSION = 3  # 2: textured meshes (M5-T27); 3: rebuilt from the reference's measured shells (M10-T97)
@@ -151,9 +154,9 @@ def paint_name(name: str) -> str:
 
 
 def hull_parts(placed: list[Placed]) -> list[cv.HullPart]:
-    """The (centred) hull parts as the textured mesh takes them."""
+    """The (centred) hull parts as the textured mesh takes them; the cockpit block, which the bridge fills, is left out of the cockpit view."""
     return [
-        cv.HullPart(p.part.name, p.part.group, p.part.mesh, p.samples.positions if p.samples is not None else np.zeros((0, 3)),
+        cv.HullPart(p.part.name, p.part.group, cleared(p.part.mesh) if p.part.name == "cockpit" else p.part.mesh, p.samples.positions if p.samples is not None else np.zeros((0, 3)),
                     paint_name(p.part.name), seams=p.part.seams)
         for p in placed if p.hull
     ]  # fmt: skip
@@ -283,6 +286,12 @@ def hardpoints(placed: list[Placed], chunks: list[dict[str, Any]], offset: np.nd
     }
 
 
+def bridge(eye: np.ndarray) -> tuple[Mesh, np.ndarray, dict[str, dict]]:
+    """The bridge round the pilot's eye (body frame), looking out through the canopy hood: its mesh, its light, its screens."""
+    mesh, light = narn_frazi_cockpit.lit(narn_transport_cockpit.interior(eye, FRAZI), eye, edge_m=narn_transport_cockpit.LIGHT_EDGE_M)
+    return mesh, light, narn_transport_cockpit.screens(eye)
+
+
 # --- build -------------------------------------------------------------------------------------------------------------
 def build(ctx: BuildContext) -> AssetOutputs:
     """Generate the ship and its turret into ``ctx.out_dir``.
@@ -309,6 +318,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     turret_entry = cv.turret_entry(TURRET_STEM, turret_part, TURRET.barrel_m, section)
 
     hp = hardpoints(placed, hull.chunks, offset)
+    files += cv.write_cabin(out_dir, hp, *bridge(np.array(hp["cockpit_camera"]["position"])), comments)
     hp_path = out_dir / HARDPOINTS_NAME
     hp_path.write_text(json.dumps(hp, indent=2) + "\n", encoding="utf-8", newline="\n")
     files.append(hp_path)

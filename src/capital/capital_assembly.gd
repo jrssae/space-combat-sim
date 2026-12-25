@@ -12,7 +12,7 @@ extends RefCounted
 ## Child order, which the rest relies on: the hull's collision shapes, `Hull` (its marks and doors inside it), the bay
 ## interiors, the hangar, `Targetable`, `Damageable`, the docking collars, the cradles (`cradles`: `CarrierDock`) and what
 ## holds the doors open for them; then each rotor's pivot and body, each turning gun pair's, and the engines'
-## plumes (`CapitalPlumes`).
+## plumes (`CapitalPlumes`) and the light that follows its beam's charge (`BeamChargeLight`).
 
 
 ## Fills `ship` from `loaded` (its catalogue spec); false, with a warning, when its asset is missing or broken.
@@ -57,6 +57,8 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 	ship.poses = CapitalPoses.make(ship)
 	CapitalGunPair.add_to(ship)
 	CapitalPlumes.add_to(ship)
+	CapitalJets.add_to(ship)
+	BeamChargeLight.add_to(ship)
 	BellPaint.wear(ship)
 	return true
 
@@ -195,6 +197,8 @@ static func _build_rotor(ship: CapitalShip, piece_name: String, entry: Dictionar
 	picture.name = piece_name.to_pascal_case()
 	picture.build(ship._dir, entry)
 	picture.set_skin_variant(ship.skin_variant)
+	if rotor.runs_open:
+		InteriorLight.set_inside(picture, true)  # it runs in the hold, lit by the lamps there and not by the sun
 	rotor.visual_pivot.add_child(picture)
 	ship.add_child(rotor)
 	ship.rotors.append(rotor)

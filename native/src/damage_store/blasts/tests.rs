@@ -104,6 +104,7 @@ fn hit(target: i64, damage: f64, shooter: i64) -> LandHit {
         point: Vector3::ZERO,
         volume: -1,
         local: None,
+        whole: false,
     }
 }
 

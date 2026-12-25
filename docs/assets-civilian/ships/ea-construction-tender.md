@@ -65,3 +65,16 @@ Every visible surface sample lies inside a primitive grown by one sample spacing
 | Ship | Part | Top IoU | Side IoU | Front IoU | Length | Width | Height | Date |
 |---|---|---|---|---|---|---|---|---|
 | `ea_construction_tender` | whole craft at 8 m (no shift; M10-T55, re-run at T69's size) | 0.934 | 0.959 | 0.926 | 1.000 | 1.000 | 1.000 | 2026-11-23 |
+
+## The cabin
+
+`cockpit_interior.obj`, drawn by `tools/procgen/parts/ea_tender_cockpit.py` with the small Earth civilians' kit (`parts/ea_cockpit_kit.py`),
+after the Starfury's cockpit. The hull is unchanged.
+- **The view** is the glazed nose on every side: one open pane ahead, six round it. The beams run along the edges of the nose's own hexagons
+  (`rings`), a little nearer the eye, so each covers the bar seen from outside. The game leaves the glass and the outer bars out of the
+  cockpit view.
+- **Inside:** rust beams with a gray strip, a cable and clamps, and a bolted plate over each joint; an octagonal radar between two screens
+  with key columns beside it, a hazard band under them, a readout and switches outboard; low sills with the arms' levers and two sticks;
+  a bulkhead behind the seat with a hatch and two lockers.
+- The arms and their claws stand in sight beside and below the nose, as they do outside.
+- `tools/procgen/tests/test_ea_cockpits.py` holds the cabin against the hull, the beams against its bars too.

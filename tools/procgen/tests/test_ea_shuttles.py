@@ -205,7 +205,7 @@ class ShuttleChecks:
         keys = {"asset_id", "generator_version", "frame", "units", "length_m", "span_m", "height_m", "mass_kg",
                 "inertia_estimate_kg_m2", "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods", "rcs",
                 "collision", "nav_lights", "turrets", "docking_ports", "chunks"}  # fmt: skip
-        self.assertEqual(set(self.hp), keys)
+        self.assertEqual(set(self.hp), keys | ({"screens"} if self.CRAFT.cabin else set()))
         self.assertEqual((self.hp["muzzles"], self.hp["turrets"]), ([], []), "unarmed")
         self.assertGreater(self.hp["mass_kg"], 0.0)
 
@@ -317,7 +317,7 @@ class EaShuttleTests(ShuttleChecks, unittest.TestCase):
     LENGTH, SPAN, HEIGHT = 38.0, 9.21 * K, 5.27 * K  # Q65's length and the reference's box at it
     TEXEL_M = TEXEL_REBUILT_M
     CHUNKS = ("bow", "cabin", "stern")
-    THRUST_Y = -0.31 * K  # the hull's centre line under the box centre
+    THRUST_Y = -0.632  # the hull's centre line under the box centre, as the generator has it
     ASYMMETRIC = ("nose_blocks",)
     BAND_SRGB = 0x2E8B4E  # the maintainer's choice (2026-11-20): worn dark grey, green band, number 03
 
@@ -387,6 +387,10 @@ class EaAtmoShuttleTests(ShuttleChecks, unittest.TestCase):
     THRUST_Y = -0.532  # the three nacelles' axes, as measured (M10-T97)
     TEXEL_M = TEXEL_REBUILT_M  # rebuilt from its reference's shells too (M10-T97): its curved skin no longer shares texels
     BAND_SRGB = 0xA8322C  # the maintainer's choice (2026-11-20): fleet grey, one red band
+
+    def test_the_cabin_is_written_with_its_light(self) -> None:
+        self.assertIn("cockpit_interior.obj", {p.name for p in self.out_a.files})
+        self.assertEqual(set(self.hp["screens"]), {"octagon", "left", "right"})
 
     def test_the_wing_roots_lift_and_roll_it(self) -> None:
         """M10 Q97: a port up and a port down on each wing's root, beside the side thruster, for the lift and the roll."""

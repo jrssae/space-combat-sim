@@ -206,10 +206,11 @@ def worn_seams(style: Style, atlas: Atlas) -> tuple[Style, Atlas]:
 
 
 def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, paintable: Sequence[str] = (),
-              normal_scale: int = NORMAL_SCALE) -> dict[str, np.ndarray]:
+              normal_scale: int = NORMAL_SCALE, stripe_mask: bool = False) -> dict[str, np.ndarray]:
     """The four maps as 8-bit RGB arrays: ``albedo`` (sRGB), ``normal`` (tangent space, +Y up, ``normal_scale`` times the atlas),
     ``orm`` and ``emissive`` (sRGB). With ``paintable`` material names the albedo is RGBA, its alpha where a livery may paint (M4-T30b):
-    those materials, less the chipped edges and the markings."""
+    those materials, less the chipped edges and the markings. With ``stripe_mask`` the alpha is instead how much of a texel is the
+    ``livery`` coats' paint, which a wing recolors."""
     style, atlas = worn_seams(style, atlas)
     b = atlas.buffers
     size = b.size
@@ -230,6 +231,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
     names = list(atlas.part_names)
 
     # Base coats painted by pattern (M7-T04), under the plating, the seams and the wear.
+    striped = np.zeros(n if stripe_mask else 0)  # how much of each texel is a coat the livery recolors
     for marking in atlas.markings:
         if marking.kind != "paint":
             continue
@@ -239,6 +241,8 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
                           lambda m=marking, sel=sel: np.clip(np.asarray(m.params["cover"](pos[sel] - np.asarray(m.params.get("origin", (0.0, 0.0, 0.0))),
                                                                                        nrm[sel]), dtype=float), 0.0, 1.0))
             albedo[sel] = albedo[sel] * (1.0 - cover)[:, None] + np.asarray(marking.colour, dtype=float) * cover[:, None]
+            if stripe_mask:
+                striped[sel] = striped[sel] * (1.0 - cover) + (cover if marking.params.get("livery") else 0.0)
 
     # The paint: each part's plating (panel lines and tint) with the part's own phase.
     on_line = np.zeros(n, dtype=bool)
@@ -364,7 +368,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
     window_glow = np.zeros((n, 3))
     window_strength = np.zeros(n)
     for marking in atlas.markings:
-        if marking.kind == "paint":
+        if marking.kind in ("paint", "refinish"):
             continue
         sel = np.ones(n, dtype=bool) if not marking.part else part == names.index(marking.part)
         sel &= ~glass
@@ -377,6 +381,12 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         colour = np.asarray(marking.colour, dtype=float)
         cover = np.zeros(int(sel.sum()))
         q = marking.params
+        if marking.kind == "finish":
+            at = p - np.asarray(q.get("origin", (0.0, 0.0, 0.0)))
+            laid = np.clip(np.asarray(q["cover"](at, nrm[sel]), dtype=float), 0.0, 1.0) * paneled[sel]
+            roughness[sel] += q["rough"] * laid
+            metallic[sel] += q["metal"] * laid
+            continue
         if marking.kind == "band":
             axis = np.asarray(q["axis"])
             along = (p - np.asarray(q["centre"])) @ axis
@@ -454,6 +464,13 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         dirty = ((paneled & ~glass) if finish.get("dirt_on_paint_only") else ~glass) & ~plain
         roughness, metallic = metal_finish(finish, pos, paneled & ~glass, roughness, metallic, dirt * dirty, seed, memo)
 
+    # A part finished anew, over everything that set its roughness and metal so far.
+    for marking in atlas.markings:
+        if marking.kind == "refinish":
+            sel = (np.ones(n, dtype=bool) if not marking.part else part == names.index(marking.part)) & ~glass
+            if sel.any():
+                roughness[sel], metallic[sel] = marking.params["field"](pos[sel], nrm[sel], roughness[sel], metallic[sel])
+
     # The normal map: the plating's relief at twice the atlas's resolution, Godot's +Y up (Q34).
     normal8 = _normal_map(atlas, style, platings, normal_scale, seam_height)
 
@@ -486,9 +503,13 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
     albedo8 = np.empty((size, size, 3), dtype=np.uint8)
     albedo8[idx] = _srgb8(np.clip(albedo, 0.0, 1.0))
     albedo8[~filled] = _to8(linear_to_srgb(np.clip(mean, 0.0, 1.0)[None, :]))[0]
+    if stripe_mask:
+        mask = np.zeros((size, size))
+        mask[idx] = striped * (1.0 - marked)
+        albedo8 = np.concatenate([albedo8, _to8(mask)[..., None]], axis=-1)
     if style.extra.get("clean_edges"):
-        _fill_outward(albedo8, filled)
-    if paintable:
+        _fill_outward(albedo8, filled)  # the mask with its paint, so no edge keeps the built color under a wing's
+    if paintable and not stripe_mask:
         may_paint = np.isin(np.array([m.name for m in table])[mat], list(paintable)) & ~glass
         paint = np.zeros((size, size))
         paint[idx] = np.maximum(np.where(may_paint, np.clip(1.0 - chips - marked, 0.0, 1.0), 0.0), ground * ~glass)

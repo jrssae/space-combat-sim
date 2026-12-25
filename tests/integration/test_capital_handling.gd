@@ -58,7 +58,7 @@ func before_each() -> void:
 		var cap: CapitalShip = CapitalShip.create(StringName(id), Factions.EARTH_ALLIANCE, "Test %d" % i, main.world.rest_velocity())
 		assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % id)
 		if cap != null:
-			var at := Vector3(3000.0 * (i % 4 - 1.5), 9000.0 + 3000.0 * floorf(i / 4.0), 0.0)
+			var at := Vector3(8000.0 * (i % 4 - 1.5), 9000.0 + 3000.0 * floorf(i / 4.0), 0.0)
 			main.world.spawn(cap, main.world.to_universe(main.ship.global_position + at), Basis.IDENTITY)
 			ships.append(cap)
 	await wait_physics_frames(3)

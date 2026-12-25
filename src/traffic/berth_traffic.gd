@@ -70,8 +70,11 @@ func wait(entry: Dictionary) -> void:
 
 
 ## The place a craft of `type` waits for when every place for it is taken: the nearest to `local` (the hull's frame) that
-## takes it, taken or not. -1 when the ship has none for it.
+## takes it, taken or not; a berth for visitors alone before one the ship's own craft use. -1 when the ship has none for it.
 func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
+	for i: int in dock.ports.count():
+		if not has_lock and dock.ports.is_visitors(i) and dock.ports.takes(i, type, has_lock):
+			return i
 	var shut: Array[bool] = []
 	for i: int in dock.ports.count():
 		shut.append(dock.ports.is_berth(i) == has_lock or not dock.ports.takes(i, type, has_lock))

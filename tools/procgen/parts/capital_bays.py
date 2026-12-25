@@ -62,13 +62,14 @@ def _shell(w: float, h: float, z0: float, z1: float, material, inward: bool, bac
 
 
 def launch_bay(name: str, mouth_m: tuple[float, float], depth_m: float, style: Style, wall_m: float = 1.5, lit: bool = False,
-               rim: bool = True, door: bool = False, metal: bool = False, housing: bool = True) -> Module:
+               rim: bool = True, door: bool = False, metal: bool = False, housing: bool = True, deck_role: str = "") -> Module:
     """A launch bay: a housing ``wall_m`` thick round a hall ``mouth_m`` wide and high and ``depth_m`` deep, open at -z,
     the hall dark with a lit deck (or, ``lit``, in the hull's paint and red light; ``rim=False`` leaves the mouth's outer band and corner
     lamps off, the red staying inside; ``door`` adds a roll-up door: its housing over the mouth and a door hardpoint the game draws as
     a shutter; ``metal``, with ``lit``, lines the hall in grey metal lit red by its light alone, as Babylon 5's docking bay, with
     small lamps and no glowing strips; ``housing=False`` builds the hall alone, for a bay inside a hull that has its own mouth:
-    no outer shell and no frame round the mouth). A craft starts at the hall's middle, a third of its height above the deck."""
+    no outer shell and no frame round the mouth; ``deck_role`` is the deck's own paint). A craft starts at the hall's middle, a
+    third of its height above the deck."""
     w, h = mouth_m
     if w <= 0.0 or h <= 0.0 or depth_m <= 0.0 or wall_m <= 0.0:
         raise ValueError(f"launch bay {name!r} needs a mouth, a depth and a wall")
@@ -80,7 +81,7 @@ def launch_bay(name: str, mouth_m: tuple[float, float], depth_m: float, style: S
     # The deck, a hair over the hall's floor (lit warm, or dark under a lit bay's red), and the frame round the mouth.
     deck = flat([(-0.4 * w, -0.5 * h + 0.05, 0.05 * depth_m), (0.4 * w, -0.5 * h + 0.05, 0.05 * depth_m),
                  (0.4 * w, -0.5 * h + 0.05, 0.95 * depth_m), (-0.4 * w, -0.5 * h + 0.05, 0.95 * depth_m)],
-                style.material("hull_dark" if metal else "interior" if lit else "hazard"), (0.0, -h, 0.5 * depth_m))
+                style.material(deck_role or ("hull_dark" if metal else "interior" if lit else "hazard")), (0.0, -h, 0.5 * depth_m))
     x, y, X, Y = 0.5 * w, 0.5 * h, 0.5 * ow, 0.5 * oh
     frame_mat = style.material("hull" if lit else "hazard_dark")
     frame = [flat([(a[0], a[1], 0.0), (b[0], b[1], 0.0), (c[0], c[1], 0.0), (d[0], d[1], 0.0)], frame_mat, (0.0, 0.0, 1.0))

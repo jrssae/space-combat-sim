@@ -166,11 +166,11 @@ func _take(out: Array) -> void:
 				sim.core.note_hull(craft.body().get_instance_id(), craft.hull.hp, craft.hull.max_hp)
 
 
-## `ship` is in shock for `seconds` from now, whatever was left of an earlier one; not a hulk or a wreck.
+## `ship` is in shock for `seconds` from now, or for what is left of an earlier one if that is longer; not a hulk or a wreck.
 func shock(ship: CapitalShip, seconds: float) -> void:
 	if ship == null or seconds <= 0.0 or not _ships.has(ship) or not ship.damage.has_power():
 		return
-	_shock[ship] = seconds
+	_shock[ship] = maxf(seconds, _shock.get(ship, 0.0))
 	if not ship.in_shock:
 		_set_shock(ship, true)
 

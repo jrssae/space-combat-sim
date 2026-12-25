@@ -230,8 +230,9 @@ class OmegaBuildTests(unittest.TestCase):
             self.assertAlmostEqual(self.authored(e["position"])[2], eo.om.ENGINE_MOUTH_Z, places=3)
         self.assertEqual(hull_gates.painted_engine_light(self.dir, self.hp), {}, "its nozzles are dark until the game lights them")
         roles = sorted(light["role"] for light in self.hp["lights"])
-        self.assertEqual(roles, ["bay"] * BAYS + ["beacon"] * 6 + ["flood"] * 4 + ["port", "starboard", "top"],
-                         "one red light in each bay, beacons at the keel, the stern, the three tips and the bow, a flood under each name and emblem")
+        self.assertEqual(roles, ["bay"] * BAYS + ["beacon"] * 6 + ["flood"] * 4 + ["port", "starboard"] + ["tip"] * 4 + ["top"],
+                         "one red light in each bay, beacons at the keel, the stern, the three tips and the bow, a flood under each name and emblem, "
+                         "a lamp on each of the bay's four posts")
         bay_lights = {light["name"]: light for light in self.hp["lights"] if light["role"] == "bay"}
         for bay in self.hp["bays"]:
             light = bay_lights[f"{bay['name']}_light"]

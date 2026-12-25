@@ -31,7 +31,7 @@ PIECES = 62  # the reference's shells of 0.3 m or more
 # are left out. Those 12 shells' cuts read as built, the rest all fill.
 RAILS_AND_COUPLERS = 12
 RAIL_AT = ((7.5, 7.0), (8.3, 6.1))  # |x|, y of the two rails on each side
-TRIANGLES_AS_BUILT = 34_100  # the hull as drawn (24 635) and three pods (3 136 each) after the reduction pass, 2026-12-04
+TRIANGLES_AS_BUILT = 35_400  # the hull as drawn (24 635), its bridge windows (1 328) and three pods (3 136 each)
 TEXEL_MAX_M = 0.04  # at the hull's 3 840 px atlas
 
 
