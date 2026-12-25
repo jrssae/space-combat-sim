@@ -26,7 +26,7 @@ from ..core.civilian import scaled_part, scaled_solid
 from ..core.geometry import Material, Mesh
 from ..core.portable_math import hypot
 from ..styles import Style
-from . import Collision, Part, flat_fill, slabs
+from . import Collision, Part, flat_fill, saturn_bridge, slabs
 from .saturn import CENTRE, COLLAR_RADIUS, ENGINE_LENGTH, RIGHT, Piece
 from .solids import Solid, union
 
@@ -482,7 +482,7 @@ def _pieces(region: str, style: Style, skip: Sequence[str] = ()) -> list[Piece]:
             if entry["side"] == CENTRE:
                 tris, roles = both_halves(tris, roles)
             batches.append((tris, roles, _round(name, entry), smooth_normals(tris) if dish else None))
-        mesh = soup(style, batches)
+        mesh = saturn_bridge.named(soup(style, batches)) if name == "disc" else soup(style, batches)
         solid = union(*(solid_of(entry, shell) for entry, shell in members))
         key = name if side == CENTRE else f"{name}_r"
         mass = MASS.get(key, 2_000.0)  # a fitting not listed

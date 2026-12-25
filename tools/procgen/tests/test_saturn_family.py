@@ -33,6 +33,7 @@ from tools.procgen.core.context import BuildContext
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
+from tools.procgen.parts import saturn_bridge
 from tools.procgen.tests.mesh_checks import (
     TEST_OPTIONS,
     assert_far_mesh_holds,
@@ -175,7 +176,7 @@ class SaturnVariantChecks:
 
     def test_all_files_are_written_and_listed(self) -> None:
         aid = self.ASSET_ID
-        expected = {f"{aid}.obj", f"{aid}.mtl", saturn.HARDPOINTS_NAME, "manifest.json"}
+        expected = {f"{aid}.obj", f"{aid}.mtl", saturn.HARDPOINTS_NAME, "manifest.json", "cockpit_interior.obj", "cockpit_interior.mtl"}
         for stem in (aid, f"{aid}_turret"):
             expected |= {f"{stem}.glb"} | {f"{stem}_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         # The hull's low texture set (M5-T40), a mip level down with its own emissive (Q129); the turret has no layouts, so one set.
@@ -313,7 +314,7 @@ class SaturnVariantChecks:
     def test_hardpoints_schema(self) -> None:
         for key in ("asset_id", "generator_version", "frame", "units", "length_m", "span_m", "height_m", "mass_kg",
                     "inertia_estimate_kg_m2", "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods",
-                    "rcs", "collision", "nav_lights", "chunks", "turrets"):
+                    "rcs", "collision", "nav_lights", "chunks", "turrets", "screens"):
             self.assertIn(key, self.hp)
         self.assertEqual((self.hp["frame"], self.hp["units"]), ("godot", "m"))
         self.assertEqual(self.hp["muzzles"], [], "turrets carry their own barrels")
@@ -349,7 +350,7 @@ class SaturnVariantChecks:
 
     def test_cockpit_camera_and_cabin_light_on_the_bridge(self) -> None:
         cam = self.hp["cockpit_camera"]
-        np.testing.assert_allclose(self.authored(cam["position"]), [0.0, 0.8, 8.0], atol=POS_TOL)
+        np.testing.assert_allclose(self.authored(cam["position"]), saturn_bridge.EYE, atol=POS_TOL)
         self.assertEqual((cam["forward"], cam["up"]), ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0]))
         nav = self.hp["nav_lights"]
         np.testing.assert_allclose(nav["cabin"], cam["position"], atol=1e-6)

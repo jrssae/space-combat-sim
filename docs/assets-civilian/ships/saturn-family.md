@@ -159,7 +159,7 @@ The lead ship gives every variant the same reverse thrusters, cockpit, RCS and t
 |---|---|
 | Retros (`l`, `r`) | the reverse thrusters: the two lower drums' black front caps (Q131, M10-T97), (±9.26, -10.55, 41.9), exhaust (0, 0, -1), radius 1.4 |
 | Mains (`l`, `r`) | the bell's exit split in two, (±0.95, 0, length), exhaust (0, 0, 1), radius 2.2; on the Saturn 3's slim engine (Q20, 0.583 scale) (±0.55, 0, length), radius 1.28 |
-| `cockpit_camera` | inside the disc's front rim, (0, +0.8, 8.0) |
+| `cockpit_camera` | in the disc's front rim, behind the port front window, (-1.35, -0.06, 6.95) |
 | `cabin` | the same point, `cabin_range_m` 0.05 L |
 | RCS | the aft ends of the two lower drums, (±9.27, -10.55, 50.1), and of the top drum, (0, +5.55, 50.1), exhausting +z (the lower drums' fronts are the reverse thrusters, Q131; the top drum's is behind the crossed plates; 9 ports); the disc's flanks (±14.13, 0, 19.06) exhausting ±x; four on the engine collar 1.06 m behind its front (M10-T97), (±4.78, 0, z) and (0, ±4.78, z), exhausting outward |
 | Turrets | `flank_l` (-14.43, 0, 19.1), up (-1, 0, 0), and `flank_r` (14.43, 0, 19.1), up (1, 0, 0), on slim posts (0.8 m radius) sunk into the disc rim (Q32, which replaced Q19's `dorsal_fwd` on the hub) |
@@ -182,6 +182,16 @@ a box 13.0 x 4.5 x 6.0 m; the engine section a capsule of radius 4.8 m and heigh
 junction a box 15.36 x 13.3 x 24.52 m; the Saturn 8 tanker's three junction modules boxes of 18.3 x 16.8 x 19.1 m.
 
 The Saturns' thrust line is the spine axis, so their centre of mass is trimmed onto it although the cargo hangs below.
+
+### The Saturns' bridge
+
+`cockpit_interior.obj`, the same on all five hulls: the bridge the Earth civilians of 60 m and more share (`tools/procgen/parts/ea_bridge.py`), with this
+hull's windows in `parts/saturn_bridge.py`.
+- **Where:** in the command disc's rim, behind the port one of its two front windows; both panes look out through that one window, the second to
+  port. The grid screen is in the upper starboard corner.
+- **From outside nothing changes.** The two windows and the disc's inner faces in the cabin's space wear the paints they had under `eac_canopy_*`
+  names, which the cockpit view leaves out.
+- `tools/procgen/tests/test_ea_cockpits.py` holds the bridge against all five hulls.
 
 ### Fidelity compare command
 
