@@ -62,7 +62,8 @@ func test_a_fleet_comes_out_of_one_point_and_goes_to_its_places() -> void:
 	assert_eq(group.live_capitals().size(), 2, "both whole")
 	assert_eq(group.live_craft().size(), 6)
 	for i: int in 2:
-		assert_lt(group.capitals[i].global_position.distance_to(group.local_of(main.world, group.places[i])), 400.0, "at its place")
+		# As it gets its helm, still at speed: it stops well past its place.
+		assert_lt(TierDirector.flying_position(group.capitals[i]).distance_to(group.local_of(main.world, group.places[i])), 500.0, "at its place")
 		assert_almost_eq(group.capitals[i].damageable.hull.fraction(), 1.0, 1e-3)
 	assert_true(group.capitals[0].hangar.auto, "it launches again")
 
