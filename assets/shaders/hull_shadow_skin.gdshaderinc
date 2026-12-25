@@ -15,7 +15,8 @@
 //     draws in and smooth wisps of it go first. Nothing here times it.
 //   small craft (`tools/procgen/styles/shadow_craft.py`; off on every other hull): the light deep in the fighter's snout, dim
 //     at rest and bright for a moment before each shot (`shot`). With `cell_relief` below zero the cells are dished and the
-//     net stands proud. The drive gives no light on any hull.
+//     net stands proud, and `pearl` turns the shine from its own violet to a warm pearl where it is brightest. The drive gives
+//     no light on any hull.
 // A shader includes this file, calls `shadow_ripple` in its vertex function and `shadow_skin` in its fragment function, and
 // lights the skin with `shadow_shine` in its light function.
 
@@ -46,6 +47,9 @@ uniform float wet_roughness = 0.2;
 uniform float wet_patch_m = 11.0;
 uniform float wet_break = 0.6;
 uniform float shine_limit = 0.55;
+// How far the shine turns from its own color to `pearl_colour` as it nears `shine_limit`; 0 leaves it as it is.
+uniform float pearl = 0.0;
+uniform vec3 pearl_colour = vec3(1.0, 0.92, 0.96);
 uniform vec3 glow_colour = vec3(0.5, 0.45, 1.0);
 uniform float glow_energy = 0.7;
 uniform vec3 glow_origin = vec3(0.0);
@@ -342,5 +346,9 @@ vec3 shadow_shine(vec3 n, vec3 view, vec3 light, vec3 light_colour, float roughn
 	float lobes = hide_share * shadow_lobe(roughness, n_h, n_l, n_v) + film * shadow_lobe(film_roughness, n_h, n_l, n_v);
 	vec3 shine = (shine_colour + (1.0 - shine_colour) * graze) * lobes * n_l * light_colour;
 	float most = max(max(shine.r, shine.g), max(shine.b, 1e-6));
-	return shine * (shine_limit * (1.0 - exp(-most / shine_limit)) / most);
+	float share = 1.0 - exp(-most / shine_limit);
+	if (pearl > 0.0) {
+		shine = mix(shine, pearl_colour * most, pearl * share * share);
+	}
+	return shine * (shine_limit * share / most);
 }

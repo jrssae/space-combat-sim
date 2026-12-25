@@ -29,12 +29,15 @@ Frame: x starboard, y up, z aft from the snout's rim, authored. The model maps `
   points held, thinned to 36 000 triangles and mirrored to the last face.
 - **Fidelity.** Top 0.98, side 0.98, front 0.97; length, width and height within 0.1 %; 19 sections, worst 0.92 (near the upper
   spine's tip); one hull.
-- **Skin.** The battlecrab's wet hide with the net raised: strands dark blue and matte, about 0.35 m wide, cells low, black and
-  glossy, 0.78 m from middle to middle (the frames give 0.95 m on two, less on the one from above).
+- **Skin.** The battlecrab's hide with the net raised: strands dark violet and matte, about 0.35 m wide, cells low and black,
+  0.78 m from middle to middle (the frames give 0.95 m on two, less on the one from above).
+- **Sheen.** As in the show's still, the whole lit back shines, each cell evenly: roughness 0.66 and a tighter film at 0.34, the
+  cells hardly leaning (`cell_lean` 0.08). `pearl` 0.7 turns the shine from violet, where it is faint, to a warm pearl where it is
+  bright; the sides away from the light go black. Beside the still, middle of the flank: 68, 55, 64 (of 255) against 62, 49, 55.
 - **Lights.** `shot` 0 to 1: the snout goes from dim purple to blue-white before each ball and back after it (`SnoutLight`: up over
   the last 0.6 s of the reload while the trigger is held, down in 0.35 s). The drive gives no light,
   coasting or at full thrust, near or far.
-- **From inside.** Nothing of the net within 25 degrees of the aim point; from there it fades in to a thin veil, 10 % opaque from 40 degrees on.
+- **From inside.** Nothing of the net within 25 degrees of the aim point; from there it fades in to a thin violet veil, 10 % opaque from 40 degrees on.
 - **Break-up.** `core`, `snout`, `side_r`, `side_l`, `stern`; the pieces are open where they part.
 - **Collision.** 27 primitives: 5 boxes along the body, two capsules a spine.
 - **Far mesh.** 1 200 triangles from 316 m, its normals smooth, in the same skin; `assert_far_mesh_holds`.

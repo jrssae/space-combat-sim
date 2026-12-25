@@ -6,12 +6,12 @@ render_mode blend_premul_alpha, unshaded, cull_front, depth_draw_never, shadows_
 
 #include "res://assets/shaders/hull_shadow_skin.gdshaderinc"
 
-uniform vec3 inside_colour = vec3(0.03, 0.045, 0.13);
+uniform vec3 inside_colour = vec3(0.045, 0.028, 0.12);
 uniform float inside_opacity = 0.1;
 uniform float inside_clear = 0.0;
 uniform float inside_clear_deg = 25.0;
 uniform float inside_full_deg = 40.0;
-uniform float inside_light = 0.12;
+uniform float inside_light = 0.06;
 
 varying vec3 v_pos;
 varying vec3 v_nrm;

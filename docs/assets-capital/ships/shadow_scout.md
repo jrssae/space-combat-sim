@@ -31,7 +31,7 @@ Frame: x starboard, y up (0 in the middle of the box), z aft from the feelers' t
   model's (`fill`), thinned to 56 000 triangles, mirrored to the last face. The limbs never move.
 - **Fidelity.** Top 0.99, side 0.98, front 0.98; length, width and height within 0.4 %; 20 sections, worst 0.94; one hull.
 - **Sections.** `head`, `body`, `upper_r`, `upper_l`, `lower_r`, `lower_l`.
-- **Skin.** The battlecrab's: wet, never a mirror; cells 5 m on the body and smaller along the limbs. No light, engine or plume;
+- **Skin.** The battlecrab's with its net a trace violet: wet, never a mirror; cells 5 m on the body and smaller along the limbs. No light, engine or plume;
   the ship leaves by fading (`phase`).
 - **Far mesh.** 1 800 triangles from 1.57 km; outline 0.96 or better in every view.
 - **Collision.** 190 convex hulls: the head 10, the body 36, each limb 12 bands along its length.
