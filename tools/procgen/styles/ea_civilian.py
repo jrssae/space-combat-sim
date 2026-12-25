@@ -15,6 +15,7 @@ Valjean.JPG; the Skylark's throats take its warm white.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 import numpy as np
 
@@ -87,6 +88,13 @@ def ea_civilian(overrides: Mapping[str, int] | None = None, engine_glow: int = E
         **TEXTURE_PACK,
         **LEGACY_SEAMS,  # the seams before Q69, pinned until T74
     )
+
+
+def with_canopy(style: Style, *roles: str) -> Style:
+    """``style`` with ``roles``' paints once more as ``canopy_<role>``, under names the cockpit view leaves out: for the hull's faces that
+    would cross the pilot's view."""
+    twins = {f"canopy_{role}": replace(style.materials[role], name=style.materials[role].name.replace(role, f"canopy_{role}")) for role in roles}
+    return replace(style, materials={**style.materials, **twins})
 
 
 # The texture pack at a fighter's scale (``core/civilian.py``'s ``at_texel`` scales it to the hull's texel).

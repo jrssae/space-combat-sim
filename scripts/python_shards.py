@@ -79,7 +79,7 @@ WEIGHTS: dict[str, float] = {
     "test_centauri_brezebel_recipe": 65,
     "test_centauri_cabins": 45,
     "test_ea_work_ships": 64,
-    "test_ea_cockpits": 40,
+    "test_ea_cockpits": 130,
     "test_asteroids": 55,
     "test_skylark_recipe": 55,
     "test_capital_test_cruiser": 50,

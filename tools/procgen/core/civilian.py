@@ -270,7 +270,8 @@ def texel_of(parts: Sequence[TexturedPart], atlas_px: int) -> float:
 def write_cabin(out_dir: Path, hardpoints: dict[str, Any], cabin: Mesh, light: np.ndarray, screens: Mapping[str, Mapping[str, Any]],
                 comments: Sequence[str] = ()) -> list[Path]:
     """The cabin the cockpit view shows as ``cockpit_interior.obj``, its light (``parts/cabin_light.py``) in the vertex colors as its square
-    root, which keeps the dark steps fine in 8 bits; its dash's screens go into ``hardpoints``."""
+    root, which keeps the dark steps fine in 8 bits; its dash's screens go into ``hardpoints``, with their own tint and
+    fineness where the cabin names them."""
     hardpoints["screens"] = {name: {**{key: r(screen[key]) for key in ("center", "size", "normal", "up")}, "corner": round(float(screen["corner"]), 5),
                                     **({"tint": r(screen["tint"])} if "tint" in screen else {}),
                                     **({"texels_per_m": round(float(screen["texels_per_m"]), 1)} if "texels_per_m" in screen else {})}

@@ -119,7 +119,7 @@ class SkylarkTransportTests(unittest.TestCase):
         self.assertEqual(self.hp["asset_id"], "skylark_transport")
 
     def test_all_files_are_written_and_listed(self) -> None:
-        expected = {sky.OBJ_NAME, "skylark_transport.mtl", sky.HARDPOINTS_NAME, "manifest.json"}
+        expected = {sky.OBJ_NAME, "skylark_transport.mtl", sky.HARDPOINTS_NAME, "manifest.json", "cockpit_interior.obj", "cockpit_interior.mtl"}
         for stem in ("skylark_transport", "skylark_transport_turret"):
             expected |= {f"{stem}.glb"} | {f"{stem}_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         # The hull's low texture set (M5-T40); the turret has no layouts, so one set.
@@ -276,7 +276,7 @@ class SkylarkTransportTests(unittest.TestCase):
         hp = self.hp
         for key in ("asset_id", "generator_version", "frame", "units", "length_m", "span_m", "height_m", "mass_kg",
                     "inertia_estimate_kg_m2", "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods",
-                    "rcs", "collision", "nav_lights", "chunks", "turrets"):  # fmt: skip
+                    "rcs", "collision", "nav_lights", "chunks", "turrets", "screens"):  # fmt: skip
             self.assertIn(key, hp)
         self.assertEqual((hp["frame"], hp["units"]), ("godot", "m"))
         self.assertEqual(hp["generator_version"], sky.GENERATOR_VERSION)
@@ -348,7 +348,7 @@ class SkylarkTransportTests(unittest.TestCase):
         self.assertEqual(cam["forward"], [0.0, 0.0, -1.0])
         self.assertEqual(cam["up"], [0.0, 1.0, 0.0])
         eye = np.array([cam["position"]])
-        self.assertEqual(eye[0, 0], 0.0)
+        self.assertTrue(-0.3 < eye[0, 0] < 0.0, "the port one of the wedge's two seats")
         bridge = [c for c in self.hp["collision"] if c["name"].startswith("bridge")]
         self.assertTrue(bridge and any(inside_primitive(eye, c, 0.0)[0] for c in bridge), "inside the bridge plate")
         authored = self.authored(cam["position"])

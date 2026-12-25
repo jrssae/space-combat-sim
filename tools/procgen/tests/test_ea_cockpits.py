@@ -14,7 +14,7 @@ from types import ModuleType
 import numpy as np
 
 from tools.procgen.core.obj import read_obj
-from tools.procgen.parts import ea_atmo_cockpit, ea_shuttle_cabin, ea_shuttle_cockpit, ea_tender_cockpit
+from tools.procgen.parts import ea_atmo_cockpit, ea_shuttle_cabin, ea_shuttle_cockpit, ea_tender_cockpit, skylark_bridge
 from tools.procgen.parts.cockpit import INDICATORS, cockpit_screens
 from tools.procgen.tests.test_cockpit_views import FRUSTUM, REPO, ROOT
 
@@ -32,8 +32,10 @@ CABINS = {
     "ea_atmo_shuttle": Cabin(ea_atmo_cockpit, 2.0),
     "ea_shuttle": Cabin(ea_shuttle_cockpit, 2.0),
     "ea_construction_tender": Cabin(ea_tender_cockpit, 0.3, ("eac_canopy_glass", FRAME)),
+    "skylark_transport": Cabin(skylark_bridge, 2.0),
 }
 SPHERE_RAYS = 3000
+NEAR_M = 12.0  # farther pieces of a hull can neither glaze a cabin nor stand in it
 BEYOND_M = 5.0  # what is seen through a slot is outside, not the slot's own chine
 
 
@@ -74,6 +76,15 @@ def hull(ship: str) -> tuple[np.ndarray, np.ndarray]:
 
 
 @cache
+def hull_near(ship: str) -> tuple[np.ndarray, np.ndarray]:
+    """The part of ``hull`` whose triangles' boxes come within ``NEAR_M`` of the eye."""
+    tris, names = hull(ship)
+    gap = np.maximum(np.maximum(tris.min(axis=1), -tris.max(axis=1)), 0.0)
+    near = np.linalg.norm(gap, axis=1) < NEAR_M
+    return tris[near], names[near]
+
+
+@cache
 def cabin(ship: str) -> tuple[np.ndarray, np.ndarray]:
     part = CABINS[ship].part
     mesh = part.interior()
@@ -95,7 +106,7 @@ class EaCockpitTests(unittest.TestCase):
                 inside = nearest(cabin(ship)[0], rays)
                 open_ = np.isinf(inside)
                 self.assertGreater(int(open_.sum()), SPHERE_RAYS // 100, "there are windows")
-                tris, names = hull(ship)
+                tris, names = hull_near(ship)
                 pane = nearest(tris[[name.startswith(entry.panes) for name in names]], rays[open_])
                 self.assertEqual(int(np.isinf(pane).sum()), 0, "every line of sight out of the cabin passes one of the hull's panes")
                 drawn = tris[np.char.find(names.astype(str), "canopy") < 0]
@@ -106,7 +117,7 @@ class EaCockpitTests(unittest.TestCase):
         for ship in CABINS:
             with self.subTest(ship=ship):
                 rays = sphere(SPHERE_RAYS)
-                tris, names = hull(ship)
+                tris, names = hull_near(ship)
                 drawn = tris[np.char.find(names.astype(str), "canopy") < 0]
                 inside, outside = nearest(cabin(ship)[0], rays), nearest(drawn, rays)
                 through = np.isfinite(inside) & (outside < inside)
@@ -151,6 +162,7 @@ class EaCockpitTests(unittest.TestCase):
                     at, wanted = np.array(screen["center"]) - eye, np.array(uniform[name]["center"])
                     np.testing.assert_allclose(at / np.linalg.norm(at), wanted / np.linalg.norm(wanted), atol=2e-3)
                     np.testing.assert_allclose(np.array(screen["size"]) / np.linalg.norm(at), np.array(uniform[name]["size"]) / np.linalg.norm(wanted), atol=5e-3)
+                    self.assertGreater(screen["texels_per_m"] * screen["size"][0], 440.0, "sharp however near the eye it stands")
                     self.assertTrue(np.isfinite(nearest(cabin(ship)[0], (at / np.linalg.norm(at))[None]))[0], "a screen has the dash behind it")
                 lamps = {m.removeprefix("ef_cockpit_ind_") for m in cabin(ship)[1] if m.startswith("ef_cockpit_ind_")}
                 self.assertEqual(lamps, set(INDICATORS))

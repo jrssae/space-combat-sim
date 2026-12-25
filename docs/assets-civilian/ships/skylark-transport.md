@@ -103,6 +103,17 @@ Sheets: `references/screenshots/M10-T97 civilian rebuild/skylark_transport/`.
 .venv/bin/python3 -I tools/refview/skylark_measure.py
 ```
 
+### The bridge
+
+`cockpit_interior.obj`: the bridge the Earth civilians of 60 m and more share (`tools/procgen/parts/ea_bridge.py`), with this hull's windows in
+`parts/skylark_bridge.py`.
+- **The windows:** the wedge's whole front ahead of z 12.6 is glass now, both sides alike; before, only one slanting triangle of its roof was.
+  The wedge's shape is unchanged. The cockpit view leaves the wedge's own faces out (`eac_canopy_*`).
+- **The view:** over the capsule's nose, through a big five-cornered pane ahead and a second to starboard, split by the slotted mauve-brown mullion.
+- **Inside:** hazard bands on the frame's top and the dash's edge; a gray console with rows of pastel keys, vent blocks and black pipes round the
+  three screens; the grid screen in the upper starboard corner; panels along the leaning walls; two crew stations either side of a door aft.
+- `tools/procgen/tests/test_ea_cockpits.py` holds the bridge against the hull.
+
 ## Shared-guide records
 
 ### Mesh and texture budget
@@ -117,7 +128,7 @@ Per-hull test caps: 30,000 triangles; 6 cm maximum texel.
 
 | Hull | Pods (`l`, `r`): main / retro | RCS | Cockpit camera | Port / starboard light | Chunks |
 |---|---|---|---|---|---|
-| Skylark | main: the bells' exits on the nacelles' axis, (±13.026, -0.259, 55.477), radius 1.49; retro: the intakes' mouths, (±13.026, -0.259, 35.641), radius 1.194 (M10-T97: measured off the reference's recesses; T13's ±13.03, -0.26) | the tips of the nacelles' two pods each, the four nose vanes' tips, the outer pylons' tips, the dorsal fin's crest and the keel aft (12) | in the bridge plate behind its glazing, (0, +3.6, 11.8) | the nacelles' outboard flanks, (±15.84, -0.26, 46.5) | `capsule` (nose, vanes, capsule, bridge, belly fins, spine and its vanes, collar, side tanks and their fittings), `body` (body, dorsal fin, centre engine, aft blocks), `nacelle_l`, `nacelle_r` (intake, pods, ribs, claws, pylons) |
+| Skylark | main: the bells' exits on the nacelles' axis, (±13.026, -0.259, 55.477), radius 1.49; retro: the intakes' mouths, (±13.026, -0.259, 35.641), radius 1.194 (M10-T97: measured off the reference's recesses; T13's ±13.03, -0.26) | the tips of the nacelles' two pods each, the four nose vanes' tips, the outer pylons' tips, the dorsal fin's crest and the keel aft (12) | on the bridge behind its glazing, a little to port, (-0.2, +3.86, 12.75) | the nacelles' outboard flanks, (±15.84, -0.26, 46.5) | `capsule` (nose, vanes, capsule, bridge, belly fins, spine and its vanes, collar, side tanks and their fittings), `body` (body, dorsal fin, centre engine, aft blocks), `nacelle_l`, `nacelle_r` (intake, pods, ribs, claws, pylons) |
 
 The centre cone glows but is cosmetic: it is not an engine pod.
 

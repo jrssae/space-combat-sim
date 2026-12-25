@@ -42,6 +42,11 @@ const COCKPIT_GLOW: Dictionary = {
 	"ec_cockpit_haze": Color(0.47, 0.558, 0.658),
 	"ec_cockpit_lamp": Color(0.589, 0.582, 0.55),
 	"ec_cockpit_rim": Color(0.753, 0.785, 0.795),
+	"ec_cockpit_mint": Color(0.323, 0.693, 0.532),
+	"ec_cockpit_pink": Color(0.801, 0.515, 0.497),
+	"ec_cockpit_lilac": Color(0.587, 0.549, 0.771),
+	"ec_cockpit_peach": Color(0.82, 0.572, 0.367),
+	"ec_cockpit_grid": Color(0.367, 0.323, 0.323),
 	"nl_cockpit_amber": Color(0.46, 0.21, 0.05),
 	"nl_cockpit_orange": Color(0.27, 0.08, 0.02),
 	# The Bokmai's ceiling lights, lit lines, charts, keys and the radar's rim.
