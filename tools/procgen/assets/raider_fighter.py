@@ -57,7 +57,7 @@ from ..parts.raider import LobeStation, RaiderLobe, RaiderRidge, RaiderWing, Rid
 from ..parts.weapons import BarrelSpec, gun_barrel
 from ..parts.wing import vent_grille
 from ..styles import Style
-from ..styles.raider import RAIDER, TEXTURED_ALBEDO
+from ..styles.raider import COAT, RAIDER, TEXTURED_ALBEDO
 
 ASSET_ID = "raider_fighter"
 # 7: built at the model's scale, 16 m long; 6: the shape rebuilt to the reference model at 90 %, painted metal not plastic (M7-T16); 5: drawn surface layouts, low and high texture sets (M7-T15); 4: the textured mesh only (M4-T31); 3: the textured mesh and chunk
@@ -539,6 +539,8 @@ def build(ctx: BuildContext) -> AssetOutputs:
         fine_mesh=hull_mesh if render_triangles > 0 else None, normal_scale=NORMAL_SCALE, chunks=cuts,
         grid=False, detail_levels=DETAIL_LEVELS,
     )
+    for surface in mesh_entry["surfaces"]:
+        surface["coat"] = dict(COAT)
     if render_triangles > 0:
         mesh_entry["render_triangles"] = render_triangles
         mesh_entry["fine_triangles"] = int(hull_mesh.face_count)

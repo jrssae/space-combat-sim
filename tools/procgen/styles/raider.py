@@ -43,18 +43,20 @@ TEXTURED_ALBEDO: dict[str, tuple[float, float, float]] = {
     "rd_rcs": _lin(0x3E3A37),
 }
 
-# Painted metal, not plastic (M7-T16): the plating is moderately metallic with a satin roughness that steps from panel to panel; the
-# grilles, the engine housings, nozzles and barrels are bare metal, more metallic and smoother; dirt is rougher and duller (the
+COAT = {"share": 0.2, "roughness": 0.8}  # its part of the hulls' clear coat: the whole of it puts a hard white spot on the engine housings
+
+# Painted metal, not plastic (M7-T16): the plating is moderately metallic with a dull roughness that steps from panel to panel; the
+# grilles and the engine housings are more metallic and a little smoother, nozzles and barrels bare metal; dirt is rougher and duller (the
 # ``metal_finish`` extra). Colours are the M4-T30d paint's, unchanged. The values are listed in docs/assets-raider.md.
 RAIDER = Style(
     name="raider",
     materials={
-        "hull": Material("rd_hull", _lin(0xA89F96), metallic=0.45, roughness=0.50, paneled=True),
-        "hull_dark": Material("rd_hull_dark", _lin(0x37312D), metallic=0.75, roughness=0.36, paneled=True),
-        "hull_panel": Material("rd_hull_panel", _lin(0x544E48), metallic=0.50, roughness=0.46, paneled=True),
-        "hull_metal": Material("rd_hull_metal", _lin(0xA89F96), metallic=0.72, roughness=0.34, paneled=True),
-        "stripe": Material("rd_stripe", _lin(0xB88A3A), metallic=0.35, roughness=0.55, paneled=True),
-        "hazard": Material("rd_hazard", _lin(0xB88A3A), metallic=0.35, roughness=0.55, paneled=True),
+        "hull": Material("rd_hull", _lin(0xA89F96), metallic=0.45, roughness=0.67, paneled=True),
+        "hull_dark": Material("rd_hull_dark", _lin(0x37312D), metallic=0.75, roughness=0.62, paneled=True),
+        "hull_panel": Material("rd_hull_panel", _lin(0x544E48), metallic=0.50, roughness=0.65, paneled=True),
+        "hull_metal": Material("rd_hull_metal", _lin(0xA89F96), metallic=0.72, roughness=0.65, paneled=True),
+        "stripe": Material("rd_stripe", _lin(0xB88A3A), metallic=0.35, roughness=0.68, paneled=True),
+        "hazard": Material("rd_hazard", _lin(0xB88A3A), metallic=0.35, roughness=0.68, paneled=True),
         "hazard_dark": Material("rd_hazard_dark", _lin(0x1C1A18), metallic=0.3, roughness=0.6),
         "canopy_glass": Material("rd_canopy", (0.006, 0.007, 0.009), roughness=0.12),
         "canopy_frame": Material("rd_canopy_frame", _lin(0x4A4541), metallic=0.6, roughness=0.4),
@@ -78,7 +80,7 @@ RAIDER = Style(
     streaks=0.3,
     grime=0.14,
     extra={"bare_metal": 0.8, "smudge": 0.3, "smudge_scale_m": 0.6, "speckle": 0.08, "streak_length_m": 0.4,
-           "metal_finish": {"panel_m": 0.9, "panel_rough": 0.12, "noise_m": 0.35, "noise_rough": 0.06, "dirt_rough": 0.3,
+           "metal_finish": {"panel_m": 0.9, "panel_rough": 0.08, "noise_m": 0.35, "noise_rough": 0.06, "dirt_rough": 0.3,
                             "dirt_metal": 0.5, "grime_dirt": 0.5}},
     **LEGACY_SEAMS,  # the seams before Q69, pinned until T74
 )
