@@ -1,7 +1,7 @@
 extends TestSteps
-## The Drazi Sunhawk in the real main scene, on its generated asset: it spawns from its catalog entry as a cruiser, its three fuselage
-## barrels fire one beam, its pod guns and its twelve racks fire at a warship ahead under its own brain, its drive shows no plume and
-## its pods' jets burn as it turns. How it looks is not judged here: its paint is a placeholder.
+## What the two Drazi hawks, the Warbird and the Sunhawk, are held to in the real main scene, on the generated asset: a hawk spawns from its
+## catalog entry as a cruiser, its three fuselage barrels fire one beam, its pod guns and its twelve racks fire at a warship ahead under its
+## own brain, its drive shows no plume and its pods' jets burn as it turns. A ship's own test extends this and names the ship.
 
 const DRAZI: StringName = &"drazi"
 
@@ -9,9 +9,9 @@ var main: Main
 var _tier_backup: Variant = null
 
 
-# The ship under test; the Warbird's test, the same hull with other guns behind it, names its own.
+# The ship under test.
 func type() -> StringName:
-	return &"drazi_sunhawk"
+	return &""
 
 
 func before_each() -> void:

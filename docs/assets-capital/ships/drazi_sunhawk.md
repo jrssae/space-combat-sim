@@ -4,7 +4,7 @@
 `parts/drazi_hawk_{source,hull}.py`, which the [Warbird](drazi_warbird.md) shares,
 placeholder finish `styles/drazi_sunhawk.py`, measured table `parts/drazi_sunhawk_data/shells.json` (`tools/refview/drazi_sunhawk_measure.py`).
 
-**The look is not made yet.** The finish is one plain gray with a plain white drive; paint, lights, the drive's color and the look sheets are to come.
+**Not in the game yet:** no catalog row, so nobody can pick or meet it, and `build all` leaves it out. **The look is not made.** The finish is one plain gray with a plain white drive; paint, lights, the drive's color and the look sheets are to come.
 
 ## Reference
 
@@ -46,4 +46,4 @@ atlas; walls inside where a section breaks off.
 | Jump | none of its own; it fits a jumpgate |
 
 - **`fights_bow_on`** is set: its beam and its plasma guns are locked ahead.
-- **Tests:** `tools/procgen/tests/test_drazi_sunhawk.py`, `tests/integration/test_drazi_sunhawk.gd`, `tests/integration/test_fused_beam_and_jets.gd`.
+- **Tests:** `tools/procgen/tests/test_drazi_sunhawk.py`, `tests/integration/drazi_hawk_steps.gd` (the Warbird's test runs it), `tests/integration/test_fused_beam_and_jets.gd`.

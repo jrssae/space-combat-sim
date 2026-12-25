@@ -22,7 +22,6 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"centauri_primus", "name": "Primus"},
 	{"type": &"drakh_raider", "name": "Drakh raider"},
 	{"type": &"drazi_sky_serpent", "name": "Sky Serpent"},
-	{"type": &"drazi_sunhawk", "name": "Sunhawk"},
 	{"type": &"drazi_warbird", "name": "Warbird"},
 	{"type": &"drazi_stormfalcon", "name": "Stormfalcon"},
 	{"type": &"saturn_8_transport", "name": "Saturn 8 transport"},

@@ -15,7 +15,7 @@ whose `faction` is the row's (`docs/catalogue/ships.md` has their roles and size
 | `narn` | Narn Regime | narn | `narn_frazi` | `narn_transport`, `narn_gquan` | 4 | `narn_mine`, `narn_energy_mine` | raiders, shadows, drakh | - |
 | `centauri` | Centauri Republic | centauri | `centauri_sentri` | `centauri_brezebel`, `centauri_shuttle`, `centauri_vorchan`, `centauri_vorchan_ii`, `centauri_primus` | 6 | `centauri_mine`, `centauri_guided_mine` | raiders, shadows, drakh | - |
 | `minbari` | Minbari Federation | minbari | `minbari_nial` | `minbari_flyer`, `minbari_sharlin` | 4 | - | raiders, shadows, drakh | - |
-| `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | `drazi_sunhawk`, `drazi_warbird`, `drazi_stormfalcon` | 7 | `drazi_mine` | raiders, shadows, drakh | - |
+| `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | `drazi_warbird`, `drazi_stormfalcon` | 7 | `drazi_mine` | raiders, shadows, drakh | - |
 | `brakiri` | Brakiri Syndicracy | brakiri | `brakiri_falkosi` | `brakiri_bokmai`, `brakiri_avioki` | 4 | `brakiri_mine` | raiders, shadows, drakh | - |
 | `vree` | Vree | vree | - | - | 1 | - | raiders, shadows, drakh | - |
 | `isa` | Interstellar Alliance | isa | - | `isa_whitestar` | 7 | - | raiders, shadows, drakh | - |

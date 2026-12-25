@@ -1,5 +1,5 @@
-extends "res://tests/integration/test_drazi_sunhawk.gd"
-## The Drazi Warbird in the real main scene, held to all the Sunhawk is (its hull but for the stern): its class, its loadout's hull points,
+extends "res://tests/integration/drazi_hawk_steps.gd"
+## The Drazi Warbird in the real main scene, held to all a Drazi hawk is (`drazi_hawk_steps.gd`): its class, its loadout's hull points,
 ## the beam from three barrels, a drive with no plume, the pods' jets, and a brain that brings its bow and every weapon to bear. Its shots
 ## take four fifths of what the Sunhawk's do.
 
