@@ -1,11 +1,12 @@
 class_name OwnJumpPoint
 extends Node
-## The jump point of the capital the player flies (Q207): opened where the hull opens its own ahead of the bow, flown through by hand or by the
-## autopilot, or closed again. `OwnShipOrders`' child, on any hull that can open a point.
+## The jump point of the capital the player flies (Q207): opened where the hull opens its own ahead of the bow, on the ship's course (`OwnJumpCourse`),
+## flown through by hand or by the autopilot, or closed again. `OwnShipOrders`' child, on any hull that can open a point.
 ##
-## - **Open** (`open`): the carrier's fighters are called (`CarrierLeave`: they dock, or form up with hostiles near). The point
-##   waits as long as the ship's drive holds it (`JumpRun.hold_most_s`) while the ship stays in its hold range (`near_edge` warns);
-##   past the range it collapses.
+## - **Open** (`open`): it is the pilot's selected target at once (`OwnJumpMark`) and the autopilot flies in (`go`), the carrier's
+##   fighters called up behind it (`CarrierLeave`). `abort` gives the ship back with the point still open and still a target, the
+##   fighters formed up beside the ship. The point waits as long as the ship's drive holds it (`JumpRun.hold_most_s`) while the
+##   ship stays in its hold range (`near_edge` warns); past the range it collapses.
 ## - **Through**: `go` flies the ship in (`GateHullRun`, its drive throwing it forward: `JumpRun`), or the pilot does. `CarrierLeave.TURN_S` before the bow's middle is at the
 ##   mouth nothing turns it back: only then are the fighters told to follow, so none flies into a point its ship never enters.
 ##   The point holds behind the ship as any ship's own does, and the screen waits outside for those on their way.
@@ -47,6 +48,8 @@ var stage_s: float = 0.0
 var ship: CapitalShip = null
 var point: JumpVortex = null
 var wing: OwnJumpWing = OwnJumpWing.new()
+## The point as the pilot's target, null once nothing turns the ship back.
+var mark: NavPoint = null
 ## Points opened, jumps finished, and fighters that came along or stayed at the last one.
 var opened: int = 0
 var jumps: int = 0
@@ -130,7 +133,7 @@ func locks_controls() -> bool:
 # --- the pilot's orders ------------------------------------------------------------------------------------------------
 
 
-## Opens the point. "" or why not.
+## Opens the point, selects it and starts the way in. "" or why not.
 func open() -> String:
 	var own: CapitalShip = _flown()
 	if own == null or not own.can_open_jump_point():
@@ -143,7 +146,8 @@ func open() -> String:
 	if not own.jump_drive.is_ready(now_s):
 		return "the drive needs %.0f s" % ceilf(own.jump_drive.left_s(now_s))
 	var ahead: Vector3 = -own.global_basis.z
-	var mouth: Vector3 = own.global_transform * (own.jump_anchor["position"] as Vector3)
+	var mouth: Vector3 = own.global_transform * (own.jump_anchor["position"] as Vector3) \
+			+ OwnJumpCourse.lead(own, own.linear_velocity - services.world.rest_velocity(), JumpRun.mouth_m(own))
 	point = _pool.open_with(Transform3D(Basis.looking_at(-ahead, own.global_basis.y), mouth), _fit_of(own), JumpVortex.Direction.DEPARTURE,
 			JumpPointPool.BY_RULE, own)
 	if point == null:
@@ -156,7 +160,9 @@ func open() -> String:
 	_enter(Stage.OPEN)
 	_watch()
 	_call_crew()
-	return ""
+	mark = OwnJumpMark.put_on(point, go, func() -> bool: return stage == Stage.OPEN)
+	OwnJumpMark.select(mark, services.ship)
+	return go()
 
 
 ## Flies the ship in. "" or why not.
@@ -336,8 +342,8 @@ func _fly_in(delta: float) -> FlightCommand:
 		return _run_in()
 	var into: Basis = point.true_frame().basis.inverse()
 	var reach_m: float = ship.half_extents().z
-	_running = _running or GateHullRun.settled(_local(), _velocity(), into * ship.global_basis, ship.angular_velocity.length(), able, reach_m,
-			GateFacing.reverse(ship), point.open_in_s(JumpVortex.Direction.DEPARTURE) + GateHullRun.OPEN_SPARE_S)
+	_running = _running or OwnJumpCourse.leads_in(ship, _local(), _velocity(), into * ship.global_basis, point.fit,
+			point.open_in_s(JumpVortex.Direction.DEPARTURE) + GateHullRun.OPEN_SPARE_S)
 	if _running:
 		return _run_in()
 	var from := Vector3(0.0, 0.0, -JumpRun.mouth_m(ship))
@@ -358,6 +364,7 @@ func _run_in() -> FlightCommand:
 # Nothing turns the ship back now, `eta_s` before the mouth: its fighters are told to follow, and the camera goes outside.
 func _commit(eta_s: float) -> void:
 	_crosses_s = eta_s
+	_unmark()
 	_enter(Stage.PASSING)
 	if _leave != null:
 		_leave.go()
@@ -474,12 +481,20 @@ func _end() -> void:
 		_give_controls()
 		services.camera_rig.snap_chase()
 		services.adapter.resync_edges(services.input_source)
+	_unmark()
 	point = null
 	ship = null
 	_enter(Stage.SHUT)
 
 
 # --- inside ---------------------------------------------------------------------------------------------------------------
+
+
+# The point is no target any more.
+func _unmark() -> void:
+	if is_instance_valid(mark):
+		mark.queue_free()
+	mark = null
 
 
 func _enter(next: Stage) -> void:

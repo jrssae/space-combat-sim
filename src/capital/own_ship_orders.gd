@@ -14,7 +14,7 @@ const TURRET_WORDS: Dictionary[String, TurretOrders.Order] = {"target": TurretOr
 		"cease": TurretOrders.Order.CEASE_FIRE, "will": TurretOrders.Order.AT_WILL}
 const MINE_WORDS: Dictionary[String, bool] = {"safe": true, "live": false}
 const JUMP_WORDS: Dictionary[String, int] = {"open": CapitalPage.JUMP_OPEN, "go": CapitalPage.JUMP_GO, "close": CapitalPage.JUMP_CLOSE}
-const JUMP_LINES: Dictionary[int, String] = {CapitalPage.JUMP_OPEN: "opening", CapitalPage.JUMP_GO: "going through",
+const JUMP_LINES: Dictionary[int, String] = {CapitalPage.JUMP_OPEN: "opening, going in", CapitalPage.JUMP_GO: "going through",
 		CapitalPage.JUMP_CLOSE: "closing"}
 const LAUNCH_WORD: String = "launch"
 const NOTHING: String = "nothing to order on this ship"
@@ -259,7 +259,7 @@ func _register_console() -> void:
 			+ "wings attack (the hostile you select), form (up beside the ship), will, defend (the ship), recall or launch, for all that are "
 			+ "out or the one named (its callsign or number); "
 			+ "mines safe (all it laid and lays: no trigger, no homing, no fuse), mines live; "
-			+ "jump open (its own point ahead of the bow, for 20 to 30 s), jump go (through it), jump close; status (the HUD's rows)",
+			+ "jump open (its own point ahead of the bow, for 20 to 30 s, and in; hold X or `autopilot abort` to stay), jump go (through it after all), jump close; status (the HUD's rows)",
 			[ConsoleArg.enum_required(&"system", SYSTEMS), ConsoleArg.string_optional(&"order", "").with_suggestions(
 					func() -> PackedStringArray: return PackedStringArray(TURRET_WORDS.keys() + MINE_WORDS.keys() + JUMP_WORDS.keys()
 							+ CarrierWing.WORDS + [LAUNCH_WORD])),

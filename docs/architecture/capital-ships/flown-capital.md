@@ -17,6 +17,8 @@ src/capital/wing_page.gd          WingPage, the wings' rings and what the HUD an
 src/capital/turret_orders.gd      TurretOrders: the order each ship's turrets are under
 src/capital/capital_status.gd     CapitalStatus: the HUD's rows for the ship flown
 src/capital/own_jump_point.gd     OwnJumpPoint (OwnShipOrders' child): the ship's own jump point, opened, flown through or closed
+src/capital/own_jump_course.gd    OwnJumpCourse: where it opens for a ship that drifts, and when its course leads in
+src/capital/own_jump_mark.gd      OwnJumpMark: that point as the pilot's selected target
 src/capital/own_jump_wing.gd      OwnJumpWing: the fighters that go along and come out with it
 src/capital/own_jump_shots.gd     OwnJumpShots: the takes outside the point, going in and coming out
 src/game/game_services.gd         build_player builds the seat for a capital's type
@@ -73,13 +75,17 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     here. In any other ship the keys and the ring are the player's own wing's.
   - Console: `shipcmd wings attack|form|will|defend|recall|launch [wing]`, `own_ship.wings`.
 - **Jump point** (`OwnJumpPoint`; size, time and what it does to ships: [§19.16](../world/vortex-traffic.md)). JUMP POINT, only on a hull
-  that opens one (`can_open_jump_point`), is one press: the point opens at the hull's own mark ahead of the bow, where a computer captain's does. While the drive charges the entry shows
-  the seconds left. With the point open it leads to GO THROUGH, with how many fighters have formed up, and CLOSE IT.
-  - *Open.* The wings are called up as an AI's are ([§22.20](carrier-wings.md)): they dock, or form up with a hostile near. An order given to a
-    wing meanwhile is the one it goes back to. The drive holds the point 20 to 30 s, by hull (`JumpRun.hold_most_s`, [§22.29](retreat.md)), a little longer only
-    while the bow is in the mouth. Fighters far off cannot form up in that time: FORM UP or RECALL first. Its hold range leaves the ship at least `ROOM_M`
-    (1 km) to drift; the HUD warns with 40 % of that left, or 10 s before it is lost.
+  that opens one (`can_open_jump_point`), is one press: the point opens at the hull's own mark ahead of the bow, where a computer captain's does,
+  becomes the selected target (`OwnJumpMark`), and the autopilot flies in at once, the wings behind it. While the drive charges the entry shows the seconds left.
+  - *Staying.* Holding X (pad X, Tab, Mouse 4) calls the way in off, as on the way to a jumpgate. The helm is free, the wings form up beside the ship, and
+    the point stays open and selected for as long as the drive holds it: a hold of X on it goes in after all, as does GO THROUGH in the menu, which also has CLOSE IT. It is no
+    target once nothing turns the ship back.
+  - *Open.* An order given to a wing meanwhile is the one it goes back to. The drive holds the point 20 to 30 s, by hull (`JumpRun.hold_most_s`,
+    [§22.29](retreat.md)), a little longer only while the bow is in the mouth. Fighters far off cannot form up in that time: FORM UP or RECALL first. Its hold range leaves the
+    ship at least `ROOM_M` (1 km) to drift; the HUD warns with 40 % of that left, or 10 s before it is lost.
     Past the range the point collapses. A gate jump, a docking or a mission that takes the controls closes it.
+  - *In time* (`OwnJumpCourse`). A heavy hull takes minutes to stop a sideways drift, so the point opens to the side by as much as the drift will carry the ship on its way (half
+    the way ahead at most), and the ship runs in as soon as its course leads through the middle of the mouth, turning or not. All from the hull's own figures.
   - *Through.* GO THROUGH flies the ship in (`GateHullRun`, the drive throwing it forward: the jump run), or the pilot does by hand. Holding X gives the controls back until
     `CarrierLeave.TURN_S` (4 s) before the mouth; from then on nothing turns the ship, and only then do the fighters follow, so none flies into
     a point its ship never enters. A skips the takes; fighters that would have made it come along.
