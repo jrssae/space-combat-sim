@@ -29,7 +29,7 @@ var turned_back: int = 0
 var came_back: int = 0
 
 var _recovery: CapitalRecovery = null
-var _away: Dictionary[CapitalShip, bool] = {}  # the ships gone, and whether each was repaired since
+var _away: Dictionary[Variant, bool] = {}  # the ships gone, and whether each was repaired since (`Variant`: it lets go of a freed one)
 var _arriving: Array[CapitalShip] = []  # on their way out of their points
 var _pool: JumpPointPool = null
 

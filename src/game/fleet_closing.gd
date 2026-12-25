@@ -36,7 +36,7 @@ var brakes_s: float = -1.0
 ## Whether the last step had an enemy ahead.
 var met: bool = false
 
-var _hulls: Dictionary[CapitalShip, PackedFloat64Array] = {}  # ship -> its helm's numbers (`CapitalBrainSpec.helm_numbers`)
+var _hulls: Dictionary[Variant, PackedFloat64Array] = {}  # ship (`Variant`: it lets go of a freed one) -> its helm's numbers (`CapitalBrainSpec.helm_numbers`)
 var _stand_m: float = 0.0
 var _opens: Dictionary[CapitalShip, Vector3] = {}  # ship -> the velocity it moves out to its place with at first, World
 var _opens_s: float = 0.0  # how long that takes to die away, s

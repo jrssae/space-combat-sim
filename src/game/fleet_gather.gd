@@ -20,7 +20,7 @@ const LATE_S: float = 90.0
 ## A ship this much too fast or slow to the side of its way turns its bow to burn that off, m/s.
 const OFF_MPS: float = 10.0
 
-var _legs: Dictionary[CapitalShip, Dictionary] = {}
+var _legs: Dictionary[Variant, Dictionary] = {}  # by ship (`Variant`: it lets go of a freed one)
 
 
 ## `ship` flies from where it is to `place` (the fleet's frame) from now on, at `mps` at most and `side_mps` across its bow. `ahead` is

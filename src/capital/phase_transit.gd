@@ -23,7 +23,7 @@ const STAGE_NAMES: Array[String] = ["getting away", "fading out", "fading in"]
 var left: int = 0
 var arrived: int = 0
 
-var _moves: Dictionary[CapitalShip, Dictionary] = {}
+var _moves: Dictionary[Variant, Dictionary] = {}
 
 
 static func of(world: Node) -> PhaseTransit:

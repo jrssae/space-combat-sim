@@ -5,6 +5,8 @@
 - GDScript 4, **statically typed everywhere** (`var x: float`, typed arrays, return types). Enable
   `debug/gdscript/warnings/untyped_declaration = error` and treat warnings as errors in CI
   (`--check-only` is per-file; the import step surfaces parse errors).
+- A table that drops its freed nodes has `Variant` keys (`Dictionary[Variant, float]`): with an object type as key, `erase` of a freed
+  one is an error and the entry stays (`test_freed_keys`).
 - One class per file, `class_name` in PascalCase matching the file name in snake_case
   (`flight_model.gd` -> `FlightModel`). Commit `.uid` files.
 - Private members prefixed `_`. Constants `UPPER_SNAKE`. Signals are past-tense events (`assist_toggled`,
