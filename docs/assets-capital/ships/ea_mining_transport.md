@@ -55,6 +55,12 @@ than its shapes), the shell within 3.5 m.
 Sections: saucer, spine, collar, engine frame and engines 0.999 to 1.000; the sphere 0.975 to 0.999; the gears 0.992 to 0.995; the open ship cut
 lengthwise 0.952. The hold's wall lies within 2.2 m of the model's stepped one.
 
+## Paint
+
+No picture of the ship exists. The liner's grays (`hull_panel` for the bow, the collar and the engines, `hull_dark` for decks, bands and the frame), a dusty gray-white
+sphere (`hull`), an orange ring round the face with no bars aft of it (`stripe`), and warning stripes, 96 cells of 8 m in yellow and black, along
+both edges of the parting. The hold and the gears are plain worn steel, light enough to read under the work lamps.
+
 ## In the game
 
 `assets/ships/ea_mining_transport.tres`, catalogue `ea_mining_transport` (class `cruiser`, civilian, `random_pool` false): 9 000 hull points, no jump
