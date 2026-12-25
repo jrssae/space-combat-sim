@@ -205,6 +205,17 @@ func nearest_free(local: Vector3, taken: Array[bool]) -> int:
 	return best
 
 
+## What of `craft` meets a place: its lock's keys (none without one), `rest`, the point that stands on a berth's deck, `middle`,
+## the middle of its box, and `type`, its hull.
+static func points_of(craft: Ship) -> Dictionary:
+	var points: Dictionary = ShipDock.lock_of(craft).duplicate()
+	var mesh: Mesh = craft.hull_mesh() if craft != null else null
+	points["type"] = craft.spec.asset_id if craft != null and craft.spec != null else ""
+	points["middle"] = mesh.get_aabb().get_center() if mesh != null else Vector3.ZERO
+	points["rest"] = CarrierCradles.rest_point(mesh.get_aabb(), CarrierDock.DOCK_GAP_M) if mesh != null else Vector3.ZERO
+	return points
+
+
 # A right-handed frame whose z is `along` and whose y is `up` (already square to it).
 static func _frame(along: Vector3, up: Vector3) -> Basis:
 	return Basis(up.cross(along).normalized(), up, along)

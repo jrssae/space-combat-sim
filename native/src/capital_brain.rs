@@ -15,7 +15,8 @@
 //!   withdraw does.
 //! - **Rocks** (`rocks`, Q148): whatever course the helm is to fly, the brain's or the caller's, is bent round the rocks
 //!   ahead into a detour the helm flies until the next think.
-//! - **Asteroid fields** (`fields`): a hull too big to thread one goes round it whole, and to its edge when it is bound inside.
+//! - **Asteroid fields** (`fields`): it goes in and through; one too dense for its hull it goes round whole, and to its edge when it is
+//!   bound inside.
 //! - **A clear shot** (`clear_shot`, Q239): with a friendly capital or station in its line for a few seconds, it slides or climbs
 //!   to the nearest place with a clear one while it fights.
 //!
@@ -37,6 +38,7 @@ pub mod apart;
 pub mod attitude;
 pub mod clear_shot;
 pub mod fields;
+mod bends;
 mod gaps;
 mod launch;
 pub mod retreat;
@@ -724,8 +726,13 @@ fn steer_clear<F: Fn(i64) -> i64>(
     // The way through its own point was clear as it opened, and the point is held for seconds only: nothing beyond turns it off.
     let runs_in = own && answer.memory.state == STATE_WITHDRAW && e.status.exit == EXIT_AHEAD;
     let bound = !(runs_in || e.status.mode == MODE_HELD && e.status.close_in);
-    let mut near = if bound { fields::too_tight(&job.fields, rows, r) } else { Vec::new() };
-    let mut among = fields::stands_in(&near, rows.positions[r], 0.0);
+    let (mut near, open): (Vec<_>, Vec<_>) =
+        fields::close(&job.fields, rows, r).into_iter().partition(|f| fields::too_dense(&e.spec.helm, rows, r, f.field));
+    let looks_m = rocks::gap_range_m(&e.spec.helm, rows, r);
+    let mut among = fields::stands_in(&near, rows.positions[r], 0.0) || fields::stands_in(&open, rows.positions[r], looks_m);
+    if !bound {
+        near.clear();
+    }
     let mut left_m = f64::INFINITY;
     let past = if !bound || answer.memory.clear.left_m > 0.0 {
         None
@@ -736,8 +743,8 @@ fn steer_clear<F: Fn(i64) -> i64>(
         if !near.is_empty() && !waits {
             let goal = if own { goal_of(job, e, rows, row_of, r, origin, &answer.memory) } else { None };
             let pace = (job.tuning.approach_mps, job.tuning.arrive_s);
-            let (count, close) = (near.len(), fields::stands_in(&near, rows.positions[r], rocks::GAP_LOOK_RADII * rows.radii[r]));
-            course = fields::course(&e.spec.helm, rows, r, &mut near, goal, course, pace, previous);
+            let (count, close) = (near.len(), fields::stands_in(&near, rows.positions[r], looks_m));
+            course = fields::course(rows, r, &mut near, goal, course, pace, previous);
             // Close to a field it has to enter it looks for gaps already: its sphere has no line in.
             among |= close && near.len() < count;
         }

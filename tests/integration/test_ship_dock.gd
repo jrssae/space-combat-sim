@@ -346,7 +346,7 @@ func test_a_crew_shuttle_and_a_kestrel_berth_in_the_bay_and_leave_again() -> voi
 		var craft: Ship = visitor.ship
 		var port: int = dock.port_of(craft)
 		assert_true(_in_hall(liner, craft), "%s is inside the hall" % visitor.display_name)
-		var rest: Vector3 = ShipDock.points_of(craft)["rest"]
+		var rest: Vector3 = ShipDockPorts.points_of(craft)["rest"]
 		assert_almost_eq(liner.global_transform.affine_inverse() * (craft.global_transform * rest), dock.ports.positions[port],
 				Vector3.ONE * 0.05, "%s stands on its berth's point of the deck" % visitor.display_name)
 		assert_gt((-craft.global_basis.z).dot(liner.global_basis * dock.ports.outs[port]), 0.999, "nose out along its lane")

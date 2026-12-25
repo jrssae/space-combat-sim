@@ -28,8 +28,9 @@ const RETROS_FULL: f64 = 1.0;
 const RETROS_WEAK: f64 = 2.0;
 /// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
 pub const TUNING_LEN: usize = 22;
-/// Numbers per field in `set_rock_fields`: its middle off its rock (3), its x, y and z axes (9), half sizes (3), the space between rocks (m).
-pub const FIELD_LEN: usize = 16;
+/// Numbers per field in `set_rock_fields`: its middle off its rock (3), its x, y and z axes (9), half sizes (3), the space between rocks and
+/// their size (m).
+pub const FIELD_LEN: usize = 17;
 /// `FlightBatch`'s command layout per ship.
 const CMD_SCALARS: usize = 4;
 const CMD_VECTORS: usize = 6;
@@ -78,9 +79,12 @@ impl CapitalTable {
         self.next_stamp
     }
 
-    /// Every velocity the core holds loses `dv` (a velocity rebase, M6-T05): the helms' too.
+    /// Every velocity the core holds loses `dv` (a velocity rebase, M6-T05): the helms' too. An answer still out was thought in
+    /// the old frame: the new stamps drop it.
     pub fn boost(&mut self, dv: Vector3) {
+        let stamp = self.new_stamp();
         for r in &mut self.rows {
+            r.entry.stamp = stamp;
             r.entry.helm.velocity = crate::v3::sub(r.entry.helm.velocity, dv);
             if let Some((_, v)) = r.entry.helm.detour.as_mut() {
                 *v = crate::v3::sub(*v, dv);
@@ -209,6 +213,7 @@ impl ScsSimCore {
             basis: Basis::from_cols(v3(f, 3), v3(f, 6), v3(f, 9)),
             half: [f[12], f[13], f[14]],
             spacing_m: f[15],
+            rock_m: f[16],
         }));
         true
     }
@@ -545,6 +550,7 @@ impl ScsSimCore {
     /// of its bow (it runs through to `x, y, z`), 0 not asked yet.
     #[func]
     fn capital_set_exit(&mut self, body: i64, kind: i64, x: f64, y: f64, z: f64) {
+        let stamp = self.capitals.new_stamp();
         if let Some(i) = self.capitals.index_of(body) {
             let row = &mut self.capitals.rows[i];
             row.entry.status.exit = match kind {
@@ -556,6 +562,7 @@ impl ScsSimCore {
             row.entry.status.exit_at = [x, y, z];
             if kind == 0 {
                 row.entry.memory.withdraw_asked = false;
+                row.entry.stamp = stamp; // an answer still out remembers it as asked
             }
         }
     }

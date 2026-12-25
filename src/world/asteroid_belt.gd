@@ -59,7 +59,7 @@ static func seeded_look(seed_value: int) -> Dictionary:
 func build(layout: BeltLayout, space: RID, world: Node, shape_list: Array = shapes()) -> void:
 	build_rocks(layout.rocks, space, world, shape_list)
 	if not _row_ids.is_empty():
-		StaticRows.register_field(_row_ids[0], layout.bounds(), global_transform, layout.rocks.size())
+		StaticRows.register_field(_row_ids[0], layout.bounds(), global_transform, layout.rocks.size(), layout.rock_m())
 
 
 ## Builds `rocks` (each `offset` m from this node, `radius` its bounding radius, `shape` any index, wrapped over the shapes, and

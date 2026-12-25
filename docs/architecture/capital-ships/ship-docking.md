@@ -69,7 +69,7 @@ data/scenarios/liner_dock.json      the player in a Starfury 1.5 km off an Asimo
   - *the ship's own* (its loadout's `launches`) are the hangar's: pooled, flown on the dock rows, gone back to their pool
     once docked (§22.11, unchanged);
   - *visitors* (the player, a mission's shuttle, `shipdock send`) are `ShipDock`'s: the same visit as at a collar, except
-    that the craft needs no lock, rests on its `rest` point nose out (`ShipDock.points_of`), passes through the hull from
+    that the craft needs no lock, rests on its `rest` point nose out (`ShipDockPorts.points_of`), passes through the hull from
     the lane's start (the lane is flown true; `test_ea_asimov.py` holds its clearance), folds its wings before it moves down
     the lane and spreads them when it is let go `bay_release_m` out, and stays in play there.
   The two share the mouth through three calls on `CapitalHangar`: `free_for_visitor(cradle)` (the cradle is free and the

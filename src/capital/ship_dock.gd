@@ -84,17 +84,6 @@ static func lock_of(craft: Ship) -> Dictionary:
 	return ShipDockPorts.craft_port(loaded.raw) if loaded != null and loaded.valid else {}
 
 
-## What of `craft` meets a place: its lock's keys (none without one), `rest`, the point that stands on a berth's deck, `middle`,
-## the middle of its box, and `type`, its hull.
-static func points_of(craft: Ship) -> Dictionary:
-	var points: Dictionary = lock_of(craft).duplicate()
-	var mesh: Mesh = craft.hull_mesh() if craft != null else null
-	points["type"] = craft.spec.asset_id if craft != null and craft.spec != null else ""
-	points["middle"] = mesh.get_aabb().get_center() if mesh != null else Vector3.ZERO
-	points["rest"] = CarrierCradles.rest_point(mesh.get_aabb(), CarrierDock.DOCK_GAP_M) if mesh != null else Vector3.ZERO
-	return points
-
-
 func _ready() -> void:
 	add_to_group(GROUP)
 	set_physics_process(false)
@@ -306,7 +295,7 @@ func start(craft: Ship, port: int = -1, is_player: bool = false, why: StringName
 	if not refused.is_empty():
 		return refused
 	var local: Vector3 = ship.global_transform.affine_inverse() * craft.global_position
-	var lock: Dictionary = points_of(craft)
+	var lock: Dictionary = ShipDockPorts.points_of(craft)
 	var has_lock: bool = lock.has("position")
 	var index: int = port if port >= 0 else place_for(craft.spec.asset_id, has_lock, local)
 	if index < 0:
@@ -353,12 +342,17 @@ func cancel(craft: Ship, reason: String = "cancelled") -> String:
 	var visit: DockVisit = entry["visit"]
 	if not visit.can_cancel():
 		return "it is mated: undock it"
-	if bool(entry["berth"]) and bool(entry["excepted"]):
-		entry["turned_back"] = true  # among the hull's walls it cannot be let go: it flies back out along its lane first
-		visit.enter(DockVisit.State.LAUNCHING)
-		return ""
-	_end(entry, reason)
+	_call_off(entry, reason)
 	return ""
+
+
+# Ends the visit of a craft on its way in; among the hull's walls it cannot be let go: it flies back out along its lane first.
+func _call_off(entry: Dictionary, reason: String) -> void:
+	if bool(entry["berth"]) and bool(entry["excepted"]):
+		entry["turned_back"] = true
+		(entry["visit"] as DockVisit).enter(DockVisit.State.LAUNCHING)
+	else:
+		_end(entry, reason)
 
 
 ## Lets go of every craft at once, mated or not (the ship is lost, a respawn, a scene's end).
@@ -403,10 +397,10 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 	match visit.state:
 		DockVisit.State.APPROACH, DockVisit.State.LANE:
 			if not closed.is_empty():
-				_end(entry, closed)  # the ship got under way or went dark: the docking is off (Q84, Q78)
+				_call_off(entry, closed)  # the ship got under way or went dark: the docking is off (Q84, Q78)
 				return
 			if visit.total_s > float(options["timeout_s"]):
-				_end(entry, "it took too long")
+				_call_off(entry, "it took too long")
 				return
 			if visit.state == DockVisit.State.APPROACH:
 				var start_at: Vector3 = ship.global_transform * (entry["way"] as DockKeepOut).goal
@@ -424,6 +418,9 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 			_hold(craft, mated)
 		DockVisit.State.LAUNCHING:
 			var release_m: float = float(options["bay_release_m"] if bool(entry["berth"]) else options["release_m"])
+			if bool(entry["berth"]) and not ship.damage.has_power() and not _cleared(entry):  # its door never opens: let out past it
+				craft.global_position = mated.origin + ship.global_basis * ports.outs[int(entry["port"])] * (release_m + 1.0)
+				craft.reset_physics_interpolation()
 			if _along(craft.global_position, mated, int(entry["port"])) >= release_m:
 				var port: int = int(entry["port"])
 				var turned_back: bool = bool(entry["turned_back"])

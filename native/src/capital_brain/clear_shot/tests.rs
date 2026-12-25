@@ -152,7 +152,10 @@ impl Sky {
         for _ in 0..(seconds * 60.0) as i64 {
             let rows = &self.rows;
             let mut grid = Grid { cell_m: 5000.0, max_static_radius: 200.0, ..Default::default() };
-            sorted_cells_into(&rows.positions, grid.cell_m, &mut grid.cells);
+            // Only a beat's thinks read it.
+            if self.job.entries.iter().any(|e| (e.age + e.ordinal).rem_euclid(PERIOD) == 0) {
+                sorted_cells_into(&rows.positions, grid.cell_m, &mut grid.cells);
+            }
             think_all(&mut self.job, rows, |b| row(rows, b), [0.0; 3], &grid);
             for a in std::mem::take(&mut self.job.answers) {
                 let Some(e) = self.job.entries.iter_mut().find(|e| e.spec.body == a.body) else { continue };

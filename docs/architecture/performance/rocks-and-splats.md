@@ -27,7 +27,7 @@ native/src/contact_field.rs         + set_friendly_row; statics(..., faction, ..
   RID body, and `free_bodies` removes the rows with the bodies. The field keeps only its multimesh node; `on_rebased` still moves
   the RID bodies (a node rebase does not reach them), the rows move with the world.
 - **Fields.** `AsteroidBelt.build` also registers the box round its rocks (`StaticRows.register_field`: one rock's id, the box from
-  that rock, the count). `SimCore` hands the fields to the capital brain with the rows (`set_rock_fields`), again only when
+  that rock, the count, the rocks' usual size). `SimCore` hands the fields to the capital brain with the rows (`set_rock_fields`), again only when
   `version` changes, and a field goes with its rock (§22.22).
 - **Live rocks (M6-T21).** Only the rocks a rigid hull could reach soon are live Jolt bodies (`RockBodies`, shared by the
   stand-ins' field and `AsteroidBelt`): each tick, late (just before `sync_out`), the native `ScsRockStream` sweeps the core's

@@ -15,6 +15,8 @@ extends Node
 ## hull with painted marks shot without a name says on the picture that they are left out. Its tip lights are always drawn.
 ## `guns` (`turn;tilt`, degrees) turns the turning guns a capital's mounts name (`rig`) outboard from their rest and tilts them up (below
 ## 0: down, as far as the mount's `arc` lets it).
+## Instead of `lit`, `sun:<right>:<up>` stands the sun that many degrees round from behind the camera, seen from the model: to match a
+## still's light. The additions above still follow it.
 ## An option is read from `<asset>_options/<option>/<asset>/`, as the hull sheets'. An asset of `-` is a shot of the empty
 ## scene, whose video memory is the baseline for the model's.
 
@@ -140,6 +142,8 @@ func _park(shot: PackedStringArray) -> String:
 	var at: Vector3 = camera.global_position - camera.global_basis.z * float(shot[2])
 	_model.global_transform = Transform3D(basis, at - basis * aim)
 	_light(camera, shot[5].begins_with("dark"))
+	if shot[5].begins_with("sun:") and _key_star != null:
+		_aim_sun(camera, float(shot[5].get_slice(":", 1)), float(shot[5].get_slice(":", 2)))
 	if shot[5].ends_with("+noglow"):
 		_no_glow(_model)
 	if shot[5].contains("+glow:"):
@@ -344,6 +348,14 @@ func _no_glow(model: MeshInstance3D) -> void:
 			var unlit := material.duplicate() as ShaderMaterial
 			unlit.set_shader_parameter(&"emission_energy", 0.0)
 			model.set_surface_override_material(i, unlit)
+
+
+# Stands the sun `right` and `up` degrees round from behind the camera, as seen from the model.
+func _aim_sun(camera: Camera3D, right: float, up: float) -> void:
+	var yaw: float = deg_to_rad(right)
+	var pitch: float = deg_to_rad(up)
+	var to_sun: Vector3 = camera.global_basis * Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	_key_star.global_transform = Transform3D(Basis.looking_at(-to_sun, camera.global_basis.y), _key_star.global_position)
 
 
 # Scales the model's painted glow by `share`: how a hull that is its own drive looks at rest and at full thrust.
