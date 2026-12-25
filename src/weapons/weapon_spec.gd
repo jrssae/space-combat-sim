@@ -56,6 +56,8 @@ extends Resource
 @export var weapon_trait: StringName = &""
 ## M10-T14: bolts (or missiles) a capital gun (or launcher) fires together each shot, side by side; the loadouts' `barrels`.
 @export var barrels: int = 1
+## Those barrels fire one after the other, each every `shot_interval_s`, not all together.
+@export var barrels_in_turn: bool = false
 
 @export_group("Beam")
 ## M10-T12 (D12.9): 0 not a beam, 1 pulsed (one tick, `damage` on the first hull on the line), 2 sustained (on for `beam_on_s`,
@@ -70,6 +72,8 @@ extends Resource
 @export var beam_charge_s: float = 0.0
 @export var beam_range_m: float = 0.0
 @export var beam_width_m: float = 3.0
+## The bright core's own color, HDR; clear (alpha 0) for `bolt_color` whitened.
+@export var beam_core_color: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 @export_group("Missile")
 ## M10-T14 (D12.9): 0 a gun's bolt, 1 a guided missile, 2 a torpedo; a missile's or torpedo's warhead blasts where it strikes
@@ -91,6 +95,11 @@ extends Resource
 ## drawn for `beam_on_s`, at the bolt's rate, damage per shot and capacitor cost.
 func is_lance() -> bool:
 	return beam_kind == BEAM_PULSED and role == &"fighter"
+
+
+## s from one shot of a capital's gun to its next: barrels that fire in turn share the cycle.
+func shot_spacing_s() -> float:
+	return shot_interval_s / float(maxi(barrels, 1)) if barrels_in_turn else shot_interval_s
 
 
 ## Whether a capital's weapon is there for fighters (`role` af), which it takes before capitals.

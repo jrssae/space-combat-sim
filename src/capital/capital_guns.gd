@@ -131,7 +131,7 @@ func join(ship: CapitalShip) -> void:
 				m["pick_half_deg"], m["on_axis"], m["barrel_m"], m["packed"], spec.bolt_color))
 		if index < 0:
 			continue
-		_rows.set_mount_picks(index, bool(m.get("spread", false)), bool(m.get("capitals_only", false)))
+		_rows.set_mount_picks(index, bool(m.get("spread", false)), bool(m.get("capitals_only", false)), spec.barrels_in_turn)
 		indices[str(m["name"])] = index
 		if m.has("crossing_m"):
 			_rows.set_mount_crossing(index, m["crossing_m"], m["apart_m"])
@@ -283,7 +283,7 @@ func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	for k: int in mounts_of(ship):
 		if FlownWeapons.mode_of_gun(_mounts[k]) == mode and ship.mount_works(str(_mounts[k]["name"])):
-			out.append(FlownWeapons.share_ready(state(k)["ready_at"], (_mounts[k]["spec"] as WeaponSpec).shot_interval_s))
+			out.append(FlownWeapons.share_ready(state(k)["ready_at"], (_mounts[k]["spec"] as WeaponSpec).shot_spacing_s()))
 	return out
 
 

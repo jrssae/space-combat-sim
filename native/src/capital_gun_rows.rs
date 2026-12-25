@@ -233,12 +233,14 @@ impl ScsCapitalGuns {
     }
 
     /// How mount `index` picks beyond its role, as its ship's loadout asks: `spread` takes a target no other spreading gun of
-    /// its ship holds before one they hold; `capitals_only` never takes a fighter.
+    /// its ship holds before one they hold; `capitals_only` never takes a fighter. `in_turn`: its barrels fire one after the
+    /// other, each once a cycle, not all together.
     #[func]
-    fn set_mount_picks(&mut self, index: i64, spread: bool, capitals_only: bool) {
+    fn set_mount_picks(&mut self, index: i64, spread: bool, capitals_only: bool, in_turn: bool) {
         if let Some(m) = usize::try_from(index).ok().and_then(|i| self.mounts.get_mut(i)) {
             m.spread = spread;
             m.capitals_only = capitals_only;
+            m.in_turn = in_turn;
         }
     }
 

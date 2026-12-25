@@ -17,7 +17,7 @@
 | Bow, jaw, spine, wings, pods, fins, canopy | the whole outline | the model's skin, thinned; shaded with the fine model's normals; no hidden face is left out, or a joint opens |
 | Mouth, recesses, pod ends | z 8 to 76 | the model's machinery, thinned; black in its depth; the ribs behind the lower lip stand 0.35 m farther in |
 | Neutron laser | lens (0, 4.45, 8.6), one, ahead | lens in the mouth; beam 1.7 m wide |
-| Neutron cannons | muzzle (±8.07, 11.74, 26.8) | turned barrels; beam 1.2 m wide, half a meter clear of the recess's lip |
+| Neutron cannons | muzzle (±8.07, 11.74, 26.8) | turned barrels, pulse guns; the shot starts clear of the recess's lip |
 | Fusion cannons | muzzles (±56.94 and ±60.74, -10.05, 95.7) | turned barrels, two a pod |
 | Wing lights | upper wing's edge along the opening x 12.5 to 33.6; pod's nose; lower wing's root; chin; jaw's tip; beside the belly nozzle | the first is swept through the model's panes on a painted bed; the others are the panes joined; always lit |
 | Opening's rim | lower wing's rear edge x 11.5 to 47 | a strip of ours: the model has none, the show does |
@@ -88,9 +88,9 @@ Sounds are the other capitals' placeholders.
 | | White Star |
 |---|---|
 | Hull points | 25 000, healing by itself (`capitals.json`, `healing`) |
-| Neutron laser, on the middle line | 200 (456 with `damage_scale` 2.28) every 6 s to 8 km |
-| Neutron cannons, two | each 67 (153) every 5 s to 6 km |
-| Fusion cannons, two pairs | each barrel 8 every second to 5 km |
+| Neutron laser, on the middle line | the only beam, green: 361 (823 with `damage_scale` 2.28) every 6 s to 8 km |
+| Neutron cannons, two | pulse guns: each 8 twice a second to 5 km |
+| Fusion cannons, two pairs | each barrel 8 twice a second to 5 km, the two of a pod in turn: a shot every quarter second |
 | Interceptors, missiles, mines | none |
 | Fighters | 2 Nials, one after the other through the stern |
 | Jump | its own point, a 60 s recharge; it fits a jumpgate too |
@@ -100,6 +100,9 @@ Sounds are the other capitals' placeholders.
 
 - **Every gun is locked ahead** (`crossing.locked_ahead`): the four beside the middle line meet on it at the target's range, no nearer than
   119 m. The laser on it has nothing to turn; it is locked for the 25 degree cone in which the helm finds its targets.
+- **Weapons in play (Q324):** one green beam, from the lens on the nose, does what three did (200 + 2 x 67 x 6 / 5 every 6 s). The two guns
+  beside the middle line fire pulses on the same trigger as the pods'. The guns' damage a second went from 32 to 96: 64 from the pods, twice
+  as fast, and 32 from the bow. The beam's green is measured off a still: a yellow-green core a third as wide as its halo.
 - **`fights_bow_on` is set** (`loadouts.json`), as for the Omega: its brain keeps the bow on the target while a gun works, and leads a target
   that crosses.
 - **Engine light:** `engine_idle_glow` 0.2, so the nozzles keep a small pale blue glow while it coasts. The belly nozzle stands on the

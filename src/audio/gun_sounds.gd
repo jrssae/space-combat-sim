@@ -13,7 +13,11 @@ const BY_KIND: Dictionary[String, StringName] = {
 	"fighter_gun": &"pulse_fire",
 }
 ## Weapons that sound unlike their kind.
-const BY_WEAPON: Dictionary[String, StringName] = {"ea_railgun": &"gun_railgun"}
+const BY_WEAPON: Dictionary[String, StringName] = {
+	"ea_railgun": &"gun_railgun",
+	"isa_fusion_cannon": &"gun_light",
+	"isa_neutron_cannon": &"gun_light",
+}
 ## How much louder a bigger gun plays, dB on top of its `SoundMix` level (the station grid's heavy cannon's +6 the top).
 const VOLUME_DB: Dictionary[StringName, float] = {&"gun_light": 1.0, &"gun_medium": 3.0, &"gun_railgun": 3.0, &"gun_heavy": 6.0}
 ## Every shot plays a little off its pitch, so a burst does not drone.

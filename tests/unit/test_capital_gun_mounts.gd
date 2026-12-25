@@ -41,6 +41,8 @@ func test_every_capital_gun_and_launcher_in_the_loadouts_has_a_spec_with_its_num
 		assert_eq(spec.muzzle_speed_mps, float(row["speed_mps"]), id)
 		assert_eq(spec.turret_range_m, float(row["range_m"]), id)
 		assert_eq(spec.barrels, int(row.get("barrels", 1)), id)
+		assert_eq(spec.barrels_in_turn, bool(row.get("barrels_in_turn", false)), id)
+		assert_eq(spec.shot_spacing_s(), float(row["cycle_s"]) / (float(row["barrels"]) if row.has("barrels_in_turn") else 1.0), id)
 		assert_eq(spec.burst_shots, int(row.get("burst", 1)), id)
 		assert_eq(spec.weapon_trait, StringName(str(row.get("trait", ""))), id)
 		var warhead: int = {"missile": WeaponSpec.WARHEAD_MISSILE, "torpedo": WeaponSpec.WARHEAD_TORPEDO}.get(kind, WeaponSpec.WARHEAD_NONE)
@@ -51,7 +53,7 @@ func test_every_capital_gun_and_launcher_in_the_loadouts_has_a_spec_with_its_num
 					[float(row.get("speed_up_s", 0.0)), float(row.get("launch_mps", 0.0)), float(row.get("launch_turn_rad_s", 0.0))], id)
 			if row.has("speed_up_s"):
 				assert_eq([spec.missile_turn_rad_s, spec.lifetime_s], [float(row["turn_rad_s"]), float(row["flight_s"])], id)
-	assert_eq(count, 28, "every capital gun and launcher kind of every faction")
+	assert_eq(count, 29, "every capital gun and launcher kind of every faction")
 
 
 func test_no_push_trait_and_the_brakiri_carry_pulse_lasers_and_interceptors_only() -> void:

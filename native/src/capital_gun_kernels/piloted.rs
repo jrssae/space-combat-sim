@@ -52,17 +52,9 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     if !(t.held || m.burst_fired > 0) || now_s + 1e-6 < m.ready_at {
         return;
     }
-    let next = tk::next_ready(
-        m.spec.cycle_s,
-        m.spec.burst_shots,
-        m.spec.burst_spacing_s,
-        &mut m.burst_fired,
-        &mut m.burst_started_s,
-        now_s,
-    );
-    m.ready_at = now_s + (next - now_s) / m.rate;
-    m.shots += 1;
-    for barrel in 0..m.spec.barrels.max(1) {
+    let barrels = m.volley();
+    m.fired(now_s);
+    for barrel in barrels {
         let (start, velocity) = match &m.crossing {
             Some(c) => m.crossing_bolt(c, rows, r, range_m, barrel, Some(tick)),
             None if m.hinged() => {

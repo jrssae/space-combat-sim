@@ -42,7 +42,7 @@ class BeamMuzzleTests(unittest.TestCase):
             if name not in ELSEWHERE:
                 needs = [p for p in inspect.signature(module.spec).parameters.values() if p.default is p.empty]
                 counts[name] = beam_checks.check(self, name, cap.all_modules(module.spec(*[BuildContext(Path("."), seed=42) for _ in needs])))
-        self.assertEqual({n: k for n, k in counts.items() if k}, {"ea_hyperion": 2, "capital_test_cruiser": 2, "isa_whitestar": 3, "organic_test_hull": 1})
+        self.assertEqual({n: k for n, k in counts.items() if k}, {"ea_hyperion": 2, "capital_test_cruiser": 2, "isa_whitestar": 1, "organic_test_hull": 1})
 
     def test_the_slow_hulls_are_checked_where_they_are_made(self) -> None:
         self.assertLessEqual(set(ELSEWHERE), {name for name, _ in capitals()})

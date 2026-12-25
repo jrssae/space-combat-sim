@@ -159,7 +159,7 @@
     {"id": "isa_whitestar", "finalized": true, "spec": "res://assets/ships/isa_whitestar.tres", "asset": "isa_whitestar",
       "faction": "isa", "role": "capital", "capital_class": "cruiser", "pooled": false, "name": "White Star-class cruiser",
       "sounds": {"engine": {"main": "none", "rcs": "none"},
-        "guns": {"isa_neutron_laser": "none", "isa_neutron_cannon": "none", "isa_fusion_cannon": "gun_medium"},
+        "guns": {"isa_neutron_laser": "none", "isa_neutron_cannon": "gun_light", "isa_fusion_cannon": "gun_light"},
         "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
     {"id": "brakiri_avioki", "finalized": true, "spec": "res://assets/ships/brakiri_avioki.tres", "asset": "brakiri_avioki",
       "faction": "brakiri", "role": "capital", "capital_class": "destroyer", "pooled": false, "also_civilian": true,

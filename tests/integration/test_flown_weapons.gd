@@ -22,7 +22,7 @@ const ON_TRIGGER: Dictionary = {
 	&"centauri_vorchan_ii": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.OWN: 6},
 	&"brakiri_avioki": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.OWN: 4}, &"centauri_primus": {FlownWeapons.Mode.OWN: 8},
 	&"minbari_sharlin": {FlownWeapons.Mode.BEAMS: 4, FlownWeapons.Mode.OWN: 15},
-	&"isa_whitestar": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 3},
+	&"isa_whitestar": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.BEAMS: 1},
 	&"shadow_battlecrab": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_1500": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_2000": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},

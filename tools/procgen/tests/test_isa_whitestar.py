@@ -57,7 +57,7 @@ class WhiteStarBuildTests(unittest.TestCase):
     def test_five_guns_locked_ahead_built_to_the_loadout(self) -> None:
         self.assertEqual(loadout.problems(self.hp, json.loads(loadout.LOADOUTS.read_text(encoding="utf-8")), star.ASSET_ID), [])
         self.assertEqual({n: w["kind"] for n, w in self.weapons.items()},
-                         {"neutron_laser": "beam", "neutron_r": "beam", "neutron_l": "beam", "fusion_r": "turret", "fusion_l": "turret"})  # fmt: skip
+                         {"neutron_laser": "beam", "neutron_r": "turret", "neutron_l": "turret", "fusion_r": "turret", "fusion_l": "turret"})  # fmt: skip
         self.assertEqual({(tuple(w["forward"]), w.get("arc_deg", w.get("traverse_deg"))) for w in self.weapons.values()}, {((0.0, 0.0, -1.0), 0.0)})
         crossing_checks.check(self, self.dir, self.manifest, self.hp, ("neutron_laser", "neutron_r", "neutron_l", "fusion_r", "fusion_l"), ())
         self.assertEqual(hull_gates.mounts_off_seats(self.hp, ("beam", "turret"), 0.15), [], "each at a barrel or lens the model has")

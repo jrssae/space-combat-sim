@@ -104,6 +104,38 @@ func test_a_lance_is_drawn_riding_with_its_ship_until_its_pulse_ends() -> void:
 	assert_eq(draw.shown(WeaponSpec.BEAM_PULSED), 0)
 
 
+func test_a_capitals_beam_runs_from_its_ship_to_what_it_struck_while_both_move() -> void:
+	var world := Node3D.new()
+	add_child_autofree(world)
+	var bodies: Array[Node3D] = []
+	for z: float in [0.0, -1000.0]:
+		var body := Node3D.new()
+		body.position = Vector3(0.0, 0.0, z)
+		world.add_child(body)
+		body.reset_physics_interpolation()
+		bodies.append(body)
+	var draw: BeamDraw = BeamDraw.attach(world)
+	draw.set_process(false)
+	var hit := BeamDraw.Line.new(Vector3(0.0, 1.0, -5.0), Vector3(0.0, 0.0, -990.0), Color.GREEN, 2.0, Color.YELLOW)
+	hit.ride(bodies[0], bodies[1], draw)
+	var miss := BeamDraw.Line.new(Vector3(0.0, 1.0, -5.0), Vector3(0.0, 1.0, -8000.0), Color.GREEN, 2.0)
+	miss.ride(bodies[0], null, draw)
+	draw.add_line(hit)
+	draw.set_lines([miss])
+	bodies[0].position = Vector3(30.0, 0.0, 0.0)
+	bodies[1].position = Vector3(0.0, 40.0, -1000.0)
+	for body: Node3D in bodies:
+		body.reset_physics_interpolation()
+	draw._process(0.05)
+	assert_eq([hit.from, hit.to], [Vector3(30.0, 1.0, -5.0), Vector3(0.0, 40.0, -990.0)], "each end on its own body")
+	assert_eq([miss.from, miss.to], [Vector3(30.0, 1.0, -5.0), Vector3(30.0, 1.0, -8000.0)], "one that struck nothing swings with its ship")
+	assert_eq(hit.core, Color.YELLOW, "a core of its own color")
+	assert_gt(minf(miss.core.r, miss.core.b), 2.0, "or a whitened one")
+	bodies[1].free()
+	draw._process(0.05)
+	assert_eq(hit.to, Vector3(0.0, 40.0, -990.0), "what it struck is gone: that end stays")
+
+
 func test_a_capitals_pulse_still_lasts_its_own_time() -> void:
 	var world := Node3D.new()
 	add_child_autofree(world)

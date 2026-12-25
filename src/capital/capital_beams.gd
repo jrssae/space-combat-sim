@@ -398,36 +398,43 @@ func _info(emitter: int, body_id: int, damage: float, point: Vector3) -> HitInfo
 			facing.normalized() if facing.length_squared() > 1e-12 else Vector3.ZERO, 0.0, HitInfo.CAUSE_BEAM)
 
 
-# The step's lines to `BeamDraw`: the sustained beams on now, and each pulse just fired.
+# The step's lines to `BeamDraw`: the sustained beams on now, and each pulse just fired, riding on the ship and on what it struck.
 func _draw(out: Array) -> void:
 	var draw: BeamDraw = BeamDraw.of(get_parent())
 	var emitters: PackedInt32Array = out[6]
 	var phases: PackedByteArray = out[7]
 	var starts: PackedVector3Array = out[8]
 	var ends: PackedVector3Array = out[9]
-	var lines: Array[Array] = []
+	var lines: Array[BeamDraw.Line] = []
 	lines_last = 0
 	for k: int in emitters.size():
 		if phases[k] != PHASE_FIRING and phases[k] != PHASE_COOLING:
 			continue
 		lines_last += 1
-		var spec: WeaponSpec = _mounts[emitters[k]]["spec"]
-		for line: Array in _tubes(emitters[k], starts[k], ends[k], spec):
+		if draw == null:
+			continue
+		var hit: int = (out[0] as PackedInt32Array).find(emitters[k])
+		var struck: Node3D = BeamDraw.Line.body_of((out[2] as PackedInt64Array)[hit]) if hit >= 0 else null
+		for line: BeamDraw.Line in _tubes(emitters[k], starts[k], ends[k]):
+			if is_instance_valid(_owners[emitters[k]]):
+				line.ride(_owners[emitters[k]], struck, draw)
 			if phases[k] == PHASE_FIRING:
 				lines.append(line)
-			elif draw != null:
-				draw.add_pulse(line[0], line[1], line[2], line[3])
+			else:
+				draw.add_line(line)
 	if draw != null:
 		draw.set_lines(lines)
 
 
 # Emitter `index`'s one beam as `BeamDraw` takes it: a line, or for a pair that fires as one two of half its width, from the tip of each
 # to the same end.
-func _tubes(index: int, from: Vector3, to: Vector3, spec: WeaponSpec) -> Array[Array]:
+func _tubes(index: int, from: Vector3, to: Vector3) -> Array[BeamDraw.Line]:
+	var spec: WeaponSpec = _mounts[index]["spec"]
 	if not _mounts[index].has("twin") or not is_instance_valid(_owners[index]):
-		return [[from, to, spec.bolt_color, spec.beam_width_m]]
+		return [BeamDraw.Line.new(from, to, spec.bolt_color, spec.beam_width_m, spec.beam_core_color)]
 	var second: Vector3 = from + _owners[index].global_basis * (_mounts[index]["twin"] as Vector3)
-	return [[from, to, spec.bolt_color, 0.5 * spec.beam_width_m], [second, to, spec.bolt_color, 0.5 * spec.beam_width_m]]
+	var width: float = 0.5 * spec.beam_width_m
+	return [BeamDraw.Line.new(from, to, spec.bolt_color, width, spec.beam_core_color), BeamDraw.Line.new(second, to, spec.bolt_color, width, spec.beam_core_color)]
 
 
 func _native() -> Object:

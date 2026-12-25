@@ -53,7 +53,7 @@ def points_on(module: str) -> list[cp.Hardpoint]:
     if module[:-2] == "gun_neutron":
         b = BARRELS["neutron"]
         at, seat = (side * b.x, b.y, b.z - MUZZLE_OFF_M), (side * b.x, b.y, b.z)
-        gun = cp.Hardpoint(f"neutron{module[-2:]}", cp.BEAM, at, AHEAD, UP, {"weapon": "isa_neutron_cannon", "arc_deg": 0.0, "aperture_m": 1.2})
+        gun = cp.Hardpoint(f"neutron{module[-2:]}", cp.TURRET, at, AHEAD, UP, {"weapon": "isa_neutron_cannon", "barrels": 1, "spread_m": 0.0, "length_m": 0.0})
     elif module[:-2] == "gun_fusion":
         a, b = BARRELS["fusion_in"], BARRELS["fusion_out"]
         at = seat = (side * 0.5 * (a.x + b.x), a.y, a.z - MUZZLE_OFF_M)
@@ -63,7 +63,7 @@ def points_on(module: str) -> list[cp.Hardpoint]:
     return [crossing.locked_ahead(gun), cp.Hardpoint(f"seat_{gun.name}", cp.SEAT, seat, AHEAD, UP)]
 
 
-MUZZLE_OFF_M = 0.1  # a neutron beam of 1.2 m passes the recess's lip half a meter clear from here
+MUZZLE_OFF_M = 0.1  # a neutron pulse passes the recess's lip clear from here
 
 
 def turned(profile: tuple[tuple[float, float], ...], sides: int, inward: bool = False) -> np.ndarray:

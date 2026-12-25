@@ -92,6 +92,8 @@ pub struct Mount {
     pub crossing: Option<Crossing>,
     /// Where its pilot has its shots cross (`crossing_kernels::pilots`).
     pub pilots: PilotsCrossing,
+    /// Its barrels fire one after the other, each once a cycle; off: all of them together.
+    pub in_turn: bool,
     /// On its pilot's trigger (`on_trigger`); none: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
     pub barrel_m: f64,
@@ -155,6 +157,7 @@ impl Mount {
             capitals_only: false,
             crossing: None,
             pilots: PilotsCrossing::default(),
+            in_turn: false,
             trigger: None,
             barrel_m: barrel_m.max(0.0),
             spec,
@@ -190,6 +193,31 @@ impl Mount {
     // Barrel `barrel`'s own lane of the spread's hash, so two barrels never throw the same.
     fn lane_of(&self, barrel: u32) -> i64 {
         self.id.wrapping_mul(8).wrapping_add(i64::from(barrel))
+    }
+
+    // The barrels its next shot leaves from.
+    fn volley(&self) -> std::ops::Range<u32> {
+        let barrels = self.spec.barrels.max(1);
+        if !self.in_turn {
+            return 0..barrels;
+        }
+        let next = self.shots.rem_euclid(i64::from(barrels)) as u32;
+        next..next + 1
+    }
+
+    // It fires now: when its next shot, or its next burst, may follow.
+    fn fired(&mut self, now_s: f64) {
+        let turns = if self.in_turn { self.spec.barrels.max(1) } else { 1 };
+        let next = tk::next_ready(
+            self.spec.cycle_s / f64::from(turns),
+            self.spec.burst_shots,
+            self.spec.burst_spacing_s,
+            &mut self.burst_fired,
+            &mut self.burst_started_s,
+            now_s,
+        );
+        self.ready_at = now_s + (next - now_s) / self.rate;
+        self.shots += 1;
     }
 
     // A friend is in its line: the shot waits, and it looks for another target on the next tick when that is news.
@@ -483,7 +511,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
         // A gun that turns: from its muzzle as its model, turned and tilted, holds it.
         (if m.arc.is_some() { m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel) } else { start }, velocity)
     };
-    let barrels = 0..m.spec.barrels.max(1);
+    let barrels = m.volley();
     // Neither the line it points along nor any bolt as it would be thrown may meet a friend.
     let lines = barrels.clone().flat_map(|k| [bolt(m, k, None), bolt(m, k, Some(tick))]);
     if waits(m, lane, owner, world, r, j, a.range_m, lines) {
@@ -491,16 +519,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
         return;
     }
     m.wait.fired();
-    let next = tk::next_ready(
-        m.spec.cycle_s,
-        m.spec.burst_shots,
-        m.spec.burst_spacing_s,
-        &mut m.burst_fired,
-        &mut m.burst_started_s,
-        now_s,
-    );
-    m.ready_at = now_s + (next - now_s) / m.rate;
-    m.shots += 1;
+    m.fired(now_s);
     for barrel in barrels {
         let (start, velocity) = bolt(m, barrel, Some(tick));
         shots.push(Shot {

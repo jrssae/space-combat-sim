@@ -236,7 +236,7 @@ func test_a_stern_pair_lands_one_shot_and_shows_a_thin_beam_from_each_bulb() -> 
 	_beams().set_hit_log(true)
 	# Two pulses shown for each shot that landed, whichever of the two pairs fires first.
 	await _fly(12.0, func() -> bool: return _beams().hit_log_size() > 0, 1.0)
-	var shown: Array[Array] = draw._pulses.duplicate(true)
+	var shown: Array[BeamDraw.Line] = draw.lines_shown()
 	var spec: WeaponSpec = pairs[0]["spec"]
 	assert_gt(_beams().hit_log_size(), 0, "it fired astern")
 	assert_eq(shown.size(), 2 * _beams().hit_log_size())
@@ -246,12 +246,12 @@ func test_a_stern_pair_lands_one_shot_and_shows_a_thin_beam_from_each_bulb() -> 
 	for m: Dictionary in pairs:
 		starts.append_array([m["position"], (m["position"] as Vector3) + (m["twin"] as Vector3)])
 	for k: int in shown.size():
-		var from: Vector3 = cap.global_transform.affine_inverse() * (main.world.global_transform * (shown[k][0] as Vector3))
+		var from: Vector3 = cap.global_transform.affine_inverse() * (main.world.global_transform * shown[k].from)
 		assert_true(starts.any(func(tip: Vector3) -> bool: return tip.distance_to(from) < 5.0), "from a bulb: %s" % from)
-		assert_eq(shown[k][3], 0.5 * spec.beam_width_m)
+		assert_eq(shown[k].width_m, 0.5 * spec.beam_width_m)
 		if k % 2 == 1:
-			assert_eq(shown[k][1], shown[k - 1][1], "both to where the shot landed")
-			assert_almost_eq((shown[k][0] as Vector3).distance_to(shown[k - 1][0]), 47.5, 1.0)
+			assert_eq(shown[k].to, shown[k - 1].to, "both to where the shot landed")
+			assert_almost_eq(shown[k].from.distance_to(shown[k - 1].from), 47.5, 1.0)
 
 
 func test_its_thin_blades_and_stalks_stop_a_bolt_where_they_show_and_nowhere_else() -> void:

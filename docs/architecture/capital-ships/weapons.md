@@ -48,12 +48,11 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   bolt. Each damaged ship gets one `HitSummary` a tick (`Damageable.hits_landed`), not a `hit_taken` a hit; events end a batch.
 - **Works.** A lost mount, a lost section, a disabled (hulk) or destroyed ship stops its beams: `mount_lost`, `section_changed`,
   `ship_disabled`, `restored` and `destroyed` push each emitter's `works` and the rate to the rows. `CapitalBeams.hold(ship, held)`
-  holds a ship's fire (an order for the AI and the missions). A ship out of the rows (parked in a pool) holds its state; a far ship in
-  the tier keeps firing from its tier row, against the rows around it.
-- **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` (one draw call) per kind: each beam two tubes (the colour's glow, and a
-  whiter core a third as wide), never thinner than 2 px on screen. A sustained
-  beam is drawn as the last tick left it; a pulse, one tick in the game, is drawn for 0.4 s, fading. A mount with
-  a `twin` tip draws its beam as two of half the width, one from each.
+  holds a ship's fire. A ship out of the rows (in a pool) holds its state; a far one keeps firing from its tier row.
+- **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` (one draw call) per kind: each beam a glow and
+  a core a third as wide, whiter or `beam_core_color`, at least 2 px wide. A pulse is drawn for 0.4 s, fading.
+  Every line rides (`Line.ride`): each frame its start is on its lens, its end on the body it struck (a miss swings with the
+  ship). A `twin` mount draws two of half the width, one from each tip.
 - **Fighter lances (M10-T58, Q122).** The Minbari Nial and Flyer fire green beam pulses, not bolts: a `WeaponSpec` with `role`
   fighter and `beam_kind` pulsed is a lance (`is_lance`), and `PulseCannon` fires it with the bolt's gate, capacitor, damage and
   muzzle lines (convergence too), so the rate and the damage a shot are the bolt's. They do not use the emitters above (those turn,
@@ -105,7 +104,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
 ```
 
 - **Mounts.** Every `turret` and `missile` mount of a capital's hardpoints whose weapon has a bolt or launcher `WeaponSpec`
-  (`assets/weapons/<id>.tres`, T03's numbers; `barrels` bolts a shot, `burst_shots` a burst; the hull's `damage_scale` on an
+  (`assets/weapons/<id>.tres`, T03's numbers; `barrels` bolts a shot, or one after the other, each once a cycle, with `barrels_in_turn`; `burst_shots` a burst; the hull's `damage_scale` on an
   anti-capital weapon, Q54; a hull's own `weapon_damage` in place of a weapon's usual damage, its mines' too: the Vorchan II hits
   1.8 times as hard, Q185). Three shapes: a **turret** covers the cone round its base's up down to its lowest elevation (the
   usual 10 deg below the base) and slews at its traverse and elevation rates; a **fixed gun** (traverse under 90 deg:

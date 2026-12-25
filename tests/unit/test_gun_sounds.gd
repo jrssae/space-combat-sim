@@ -10,6 +10,7 @@ func test_bolt_guns_play_their_size_of_the_shot() -> void:
 	assert_eq(GunSounds.of_weapon("ea_pulse_cannon_fixed"), &"gun_medium", "a fixed gun by its bolt")
 	assert_eq(GunSounds.of_weapon("ea_plasma_heavy"), &"gun_heavy")
 	assert_eq(GunSounds.of_weapon("ea_railgun"), &"gun_railgun", "the railgun's own row, though a medium bolt")
+	assert_eq(GunSounds.of_weapon("isa_fusion_cannon"), &"gun_light", "rapid fire, so the short crack")
 	assert_eq(GunSounds.of_weapon("pulse_cannon_ef"), &"pulse_fire", "a fighter's gun is the Starfury's")
 
 

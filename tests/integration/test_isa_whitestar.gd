@@ -1,7 +1,8 @@
 extends GutTest
 ## The White Star (268 m) in the real main scene, on its generated asset: it spawns from its catalog entry with five guns locked ahead and its
-## nozzles' idle glow; no capital pulls ahead as hard, and it brakes with its bow held; it turns its bow to a warship and fires every gun
-## at it; its two Nials leave through the door in its stern, which nobody sees while it is shut, and come home; the crew shuttle docks at
+## nozzles' idle glow; its one beam is green and leaves the lens on its nose, on a flying and turning ship too, and its four pulse guns
+## fire fast; no capital pulls ahead as hard, and it brakes with its bow held; it turns its bow to a warship and fires every gun at it;
+## its two Nials leave through the door in its stern, which nobody sees while it is shut, and come home; the crew shuttle docks at
 ## its belly; it leaves by its own jump point and dies by its plan.
 
 const STAR: StringName = &"isa_whitestar"
@@ -11,6 +12,19 @@ const AHEAD_MPS2: float = 30.0
 const ASIDE_MPS2: float = 15.0
 const SPEED_UP: float = 4.0
 const FAST: float = 8.0
+
+
+## Looks at each frame once everything in it is in its place.
+class AfterDrawing:
+	extends Node
+	var look: Callable
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func _process(_delta: float) -> void:
+		look.call()
+
 
 var main: Main
 var _rate_backup: int = 60
@@ -120,6 +134,66 @@ func test_it_spawns_from_its_catalog_entry_with_five_guns_ahead_and_a_glow_in_it
 	assert_eq(plumes.glow_count(), 3)
 	await wait_physics_frames(60)  # a level moves smoothly
 	assert_almost_eq(plumes.glow_level(0), 0.2, 0.01, "a little light at rest")
+
+
+func test_its_one_green_beam_stays_on_the_lens_of_a_ship_that_flies_on_and_turns() -> void:
+	var cap: CapitalShip = _spawn(STAR, ISA, 2000.0)
+	var enemy: CapitalShip = _target(&"ea_hyperion", 5000.0)  # end on, in the line of every gun
+	if cap == null or enemy == null:
+		return
+	await wait_physics_frames(3)
+	assert_eq(_beams().beams_of(cap).size(), 1, "no beam but the nose's")
+	var mount: Dictionary = _beams().state(_beams().beams_of(cap)[0])["mount"]
+	var lens: Vector3 = mount["position"]
+	assert_eq([mount["name"], lens.x], ["neutron_laser", 0.0], "on the middle line")
+	var fore_z: float = (cap.hardpoints()["weapons"] as Array).map(func(w: Dictionary) -> float: return w["position"][2]).min()
+	assert_almost_eq(lens.z, fore_z, 1e-3, "ahead of every gun")
+	var color: Color = (mount["spec"] as WeaponSpec).bolt_color
+	assert_gt(color.g, 2.0 * maxf(color.r, color.b), "green")
+	var draw: BeamDraw = BeamDraw.of(main.world)
+	await _fly(20.0, func() -> bool: return not draw.lines_shown().is_empty())
+	assert_eq(draw.lines_shown().size(), 1, "it fired")
+	if draw.lines_shown().is_empty():
+		return
+	var line: BeamDraw.Line = draw.lines_shown()[0]
+	var at: Vector3 = cap.global_position
+	cap.linear_velocity += cap.global_basis.x * 400.0
+	cap.angular_velocity = cap.global_basis.y * 0.5
+	var off: Array[float] = []
+	var watch := AfterDrawing.new()
+	watch.look = func() -> void:
+		if line in draw.lines_shown():
+			var drawn: Vector3 = cap.get_global_transform_interpolated().affine_inverse() * (draw.global_transform * line.from)
+			off.append(drawn.distance_to(lens))
+	add_child_autofree(watch)
+	while line in draw.lines_shown():
+		await get_tree().process_frame
+	assert_gt(off.size(), 5, "watched as it faded")
+	assert_lt(off.max() if not off.is_empty() else INF, 0.05, "its start is on the lens")
+	assert_gt(cap.global_position.distance_to(at), 50.0, "while the ship flew on")
+
+
+func test_its_four_pulse_guns_fire_fast_barrel_after_barrel() -> void:
+	var cap: CapitalShip = _spawn(STAR, ISA, 2000.0)
+	var enemy: CapitalShip = _target(&"ea_hyperion", 5000.0)  # end on, in the line of every gun
+	if cap == null or enemy == null:
+		return
+	await wait_physics_frames(3)
+	var shots: Callable = func() -> Dictionary:
+		var out: Dictionary = {}
+		for k: int in _guns().mounts_of(cap):
+			out[str(_guns().state(k)["mount"]["name"])] = int(_guns().state(k)["shots"])
+		return out
+	await _fly(30.0, func() -> bool: return (shots.call() as Dictionary).values().all(func(n: int) -> bool: return n > 0))
+	var before: Dictionary = shots.call()
+	var t0: float = SimClock.now()
+	await _fly(5.0)
+	var spent: float = SimClock.now() - t0
+	var after: Dictionary = shots.call()
+	assert_eq(after.size(), 4)
+	for gun: String in after:
+		var pace: float = float(after[gun] - before[gun]) / spent
+		assert_almost_eq(pace, 4.0 if gun.begins_with("fusion") else 2.0, 0.5, "%s: %.1f shots a second" % [gun, pace])
 
 
 func test_no_capital_pulls_ahead_as_hard_and_it_brakes_with_its_bow_held() -> void:

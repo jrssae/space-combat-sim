@@ -130,23 +130,14 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
         return;
     }
     let bolt = |m: &Mount, k: u32, tick: Option<i64>| m.crossing_bolt(c, rows, r, Some(range_m), k, tick);
-    let barrels = 0..m.spec.barrels.max(1);
+    let barrels = m.volley();
     let lines = barrels.clone().flat_map(|k| [bolt(m, k, None), bolt(m, k, Some(tick))]);
     if waits(m, lane, owner, world, r, j, f64::from(length(sub(rows.positions[j], pivot))), lines) {
         m.hold_for_friend();
         return;
     }
     m.wait.fired();
-    let next = tk::next_ready(
-        m.spec.cycle_s,
-        m.spec.burst_shots,
-        m.spec.burst_spacing_s,
-        &mut m.burst_fired,
-        &mut m.burst_started_s,
-        now_s,
-    );
-    m.ready_at = now_s + (next - now_s) / m.rate;
-    m.shots += 1;
+    m.fired(now_s);
     for barrel in barrels {
         let (start, velocity) = bolt(m, barrel, Some(tick));
         shots.push(Shot { mount: i as u32, start, velocity, target: m.target });

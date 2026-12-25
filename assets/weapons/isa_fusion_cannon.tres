@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_weapon_spec")
 muzzle_speed_mps = 2500.0
-shot_interval_s = 1.0
+shot_interval_s = 0.5
 damage = 8.0
 lifetime_s = 2.3
 hit_radius_m = 0.8
@@ -22,4 +22,5 @@ turret_elevation_deg_s = 20.0
 weapon_id = &"isa_fusion_cannon"
 role = &"dual"
 barrels = 2
+barrels_in_turn = true
 toughness = 1

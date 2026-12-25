@@ -231,3 +231,27 @@ fn an_ai_launcher_keeps_its_arc_and_range() {
         assert_eq!(leaving(&run.mounts[0], &run.rows, 0, Vector3::ZERO), (None, None));
     }
 }
+
+#[test]
+fn barrels_in_turn_share_the_cycle_on_the_trigger_and_off_it() {
+    let bodies = [(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, -30.0, -1500.0), 8.0, 0, 1, LIVE)];
+    for on_trigger in [true, false] {
+        let mut run = crossing_pair(&bodies, GunSpec { barrels: 2, cycle_s: 0.5, spread_rad: 0.0, ..gun(ROLE_DUAL) });
+        for m in &mut run.mounts {
+            m.set_crossing(500.0, 4.0);
+            m.in_turn = true;
+        }
+        if on_trigger {
+            pull(&mut run, true, 2);
+        }
+        let mut left = Vec::new(); // the starts of the first mount's shots, tick by tick
+        for tick in 0..121 {
+            let of_one: Vec<Shot> = run.tick().0.into_iter().filter(|s| s.mount == 0).collect();
+            assert!(of_one.len() <= 1, "tick {tick}: one barrel at a time");
+            left.extend(of_one.iter().map(|s| (tick, s.start.x)));
+        }
+        assert_eq!(left.iter().map(|s| s.0).collect::<Vec<_>>(), [0, 15, 30, 45, 60, 75, 90, 105, 120], "each barrel twice a second");
+        assert!((left[0].1 - left[1].1).abs() > 3.0, "from one barrel, then the other");
+        assert_eq!(left[0].1, left[2].1, "and round again");
+    }
+}

@@ -2,12 +2,15 @@ class_name BeamDraw
 extends Node3D
 ## Draws every capital beam (M10-T12, D12.9): one multimesh per kind (pulsed, sustained), so all beams of a kind are one draw
 ## call however many fire. Each beam is two tubes along its line, a coloured glow and a whiter core (`beam.gdshader`), never
-## thinner on screen than `MIN_PX`. A sustained beam is drawn as the last tick left it; a pulse lasts one tick in the game but
-## is drawn for `PULSE_S`, fading. A child of `World` at its origin, its lines in World-local metres, moved with a rebase.
-## Visual only: `CapitalBeams` hands it the lines each tick; `_process` writes the buffers.
+## thinner on screen than `MIN_PX`. A pulse lasts one tick in the game but is drawn for `PULSE_S`, fading. A child of `World` at
+## its origin, its lines in World-local metres, moved with a rebase. Visual only: `CapitalBeams` hands it the lines each tick;
+## `_process` writes the buffers.
 ##
-## A fighter's lance (M10-T58, Q122) is a pulse too, in the same batch: it rides with its ship for its short life
-## (`add_lance`), and the hit resolver cuts it where it struck (`stop_lance`).
+## A line may ride (`Line.ride`): each frame its start is put back on the ship that fires it, as that ship is drawn, and its end on
+## the body it struck, so that a beam never leaves its lens while the ship flies on or turns. Every capital's beam does.
+##
+## A fighter's lance (M10-T58, Q122) is a pulse too, in the same batch, and rides with its ship alone (`add_lance`); the hit
+## resolver cuts it where it struck (`stop_lance`).
 
 const NODE_NAME: StringName = &"BeamDraw"
 const SHADER: Shader = preload("res://assets/shaders/beam.gdshader")
@@ -21,17 +24,83 @@ const CORE_WHITE: float = 2.5
 ## Floats per instance: a 3x4 transform, then the colour.
 const STRIDE: int = 16
 
+
+## One beam as it is drawn: where it runs (World-local), how it looks, how long it has been and will be shown, and what it rides on.
+class Line:
+	var from: Vector3
+	var to: Vector3
+	var color: Color
+	var core: Color
+	var width_m: float
+	var age_s: float = 0.0
+	var life_s: float = PULSE_S
+	## The shot's id of a lance, 0 for the rest.
+	var key: int = 0
+	# The bodies its start and its end keep their place on, and those places in the bodies' frames; 0: none.
+	var _from_body: int = 0
+	var _to_body: int = 0
+	var _from_local: Vector3
+	var _to_local: Vector3
+
+
+	## `p_core`: the core's own color; clear for the beam's color whitened.
+	func _init(p_from: Vector3, p_to: Vector3, p_color: Color, p_width_m: float, p_core: Color = Color(0.0, 0.0, 0.0, 0.0)) -> void:
+		from = p_from
+		to = p_to
+		color = p_color
+		width_m = p_width_m
+		core = p_core if p_core.a > 0.0 else Color(p_color.r * 0.3 + CORE_WHITE, p_color.g * 0.3 + CORE_WHITE, p_color.b * 0.3 + CORE_WHITE)
+
+
+	## Rides from now on: its start on `shooter`, its end on `struck` (null: it struck nothing, and swings with the shooter), both
+	## where they are on this tick. `world` is the frame the line lies in.
+	func ride(shooter: Node3D, struck: Node3D, world: Node3D) -> void:
+		_from_body = shooter.get_instance_id()
+		_from_local = shooter.global_transform.affine_inverse() * (world.global_transform * from)
+		var end_on: Node3D = struck if struck != null else shooter
+		_to_body = end_on.get_instance_id()
+		_to_local = end_on.global_transform.affine_inverse() * (world.global_transform * to)
+
+
+	## Puts both ends where their bodies are drawn on this frame; one whose body is gone stays where it was.
+	func follow(world: Node3D) -> void:
+		if _from_body == 0:
+			return
+		var into: Transform3D = world.global_transform.affine_inverse()
+		var a: Node3D = body_of(_from_body)
+		var b: Node3D = body_of(_to_body)
+		if a != null:
+			from = into * (a.get_global_transform_interpolated() * _from_local)
+		if b != null:
+			to = into * (b.get_global_transform_interpolated() * _to_local)
+
+
+	## Cuts a line that rides on one body at the point `at` (World-local) along it; false when that body is gone.
+	func stop(at: Vector3, world: Node3D) -> bool:
+		var body: Node3D = body_of(_from_body)
+		if body == null:
+			return false
+		var along: Vector3 = _to_local - _from_local
+		var struck: Vector3 = body.global_transform.affine_inverse() * (world.global_transform * at)
+		_to_local = _from_local + along.normalized() * clampf((struck - _from_local).dot(along.normalized()), 0.0, along.length())
+		return true
+
+
+	static func body_of(id: int) -> Node3D:
+		var body: Node3D = instance_from_id(id) as Node3D if is_instance_id_valid(id) else null
+		return body if body != null and body.is_inside_tree() else null
+
+
 ## Instances drawn by the last frame, per kind (readouts for tests and the console).
 var pulsed_shown: int = 0
 var sustained_shown: int = 0
 
 var _pulsed: MultiMeshInstance3D = null
 var _sustained: MultiMeshInstance3D = null
-# The sustained lines of the last tick and the pulses still shown: [from, to, colour, width, age_s, life_s, lance key].
-var _lines: Array[Array] = []
-var _pulses: Array[Array] = []
-# The lances still shown, by the shot's id: [body id, muzzle and end in the body's frame, the pulse it draws].
-var _lances: Dictionary[int, Array] = {}
+# The sustained lines of the last tick and the pulses still shown, and of those the lances by the shot's id.
+var _lines: Array[Line] = []
+var _pulses: Array[Line] = []
+var _lances: Dictionary[int, Line] = {}
 var _buffer := PackedFloat32Array()
 
 
@@ -66,38 +135,39 @@ func _ready() -> void:
 
 
 ## The sustained beams on this tick, replacing the last tick's.
-func set_lines(lines: Array[Array]) -> void:
+func set_lines(lines: Array[Line]) -> void:
 	_lines = lines
 
 
 ## A pulse just fired from `from` to `to`, drawn for `PULSE_S`.
 func add_pulse(from: Vector3, to: Vector3, color: Color, width_m: float) -> void:
-	_pulses.append([from, to, color, width_m, 0.0, PULSE_S, 0])
+	add_line(Line.new(from, to, color, width_m))
+
+
+## A pulse just fired, drawn for its `life_s`.
+func add_line(line: Line) -> void:
+	_pulses.append(line)
 
 
 ## A fighter's lance just fired (M10-T58): drawn for `life_s` from `from_local` to `to_local` in `body`'s frame, riding with
 ## it. `key` is the shot's id (its bolt row's or its projectile's), which `stop_lance` names.
 func add_lance(key: int, body: Node3D, from_local: Vector3, to_local: Vector3, color: Color, width_m: float, life_s: float) -> void:
-	var pulse: Array = [Vector3.ZERO, Vector3.ZERO, color, width_m, 0.0, maxf(life_s, 1e-3), key]
-	_lances[key] = [body.get_instance_id(), from_local, to_local, pulse]
-	_ride(_lances[key])
-	_pulses.append(pulse)
+	var at: Transform3D = global_transform.affine_inverse() * body.global_transform
+	var line := Line.new(at * from_local, at * to_local, color, width_m)
+	line.life_s = maxf(life_s, 1e-3)
+	line.key = key
+	line.ride(body, null, self)
+	line.follow(self)
+	_lances[key] = line
+	_pulses.append(line)
 
 
 ## Lance `key` struck something at `at` (World-local): it is drawn no farther. True when it is still shown.
 func stop_lance(key: int, at: Vector3) -> bool:
-	var lance: Array = _lances.get(key, [])
-	if lance.is_empty():
+	var lance: Line = _lances.get(key)
+	if lance == null or not lance.stop(at, self):
 		return false
-	var body := instance_from_id(int(lance[0])) as Node3D if is_instance_id_valid(int(lance[0])) else null
-	if body == null or not body.is_inside_tree():
-		return false
-	var from_local: Vector3 = lance[1]
-	var along: Vector3 = (lance[2] as Vector3) - from_local
-	var struck: Vector3 = body.global_transform.affine_inverse() * (global_transform * at)
-	var reach: float = clampf((struck - from_local).dot(along.normalized()), 0.0, along.length())
-	lance[2] = from_local + along.normalized() * reach
-	_ride(lance)
+	lance.follow(self)
 	return true
 
 
@@ -108,19 +178,15 @@ func lance_count() -> int:
 
 ## Lance `key`'s line now, `[from, to]` World-local; empty when it is gone.
 func lance_line(key: int) -> PackedVector3Array:
-	var lance: Array = _lances.get(key, [])
-	return PackedVector3Array() if lance.is_empty() else PackedVector3Array([lance[3][0], lance[3][1]])
+	var lance: Line = _lances.get(key)
+	return PackedVector3Array() if lance == null else PackedVector3Array([lance.from, lance.to])
 
 
-# Puts a lance's pulse where its ship is on this frame; a ship that is gone leaves the line where it was.
-func _ride(lance: Array) -> void:
-	var body := instance_from_id(int(lance[0])) as Node3D if is_instance_id_valid(int(lance[0])) else null
-	if body == null or not body.is_inside_tree():
-		return
-	var frame: Transform3D = global_transform.affine_inverse() * body.get_global_transform_interpolated()
-	var pulse: Array = lance[3]
-	pulse[0] = frame * (lance[1] as Vector3)
-	pulse[1] = frame * (lance[2] as Vector3)
+## The capital beams drawn now, sustained ones and pulses (a readout for the tests).
+func lines_shown() -> Array[Line]:
+	var out: Array[Line] = _lines.duplicate()
+	out.append_array(_pulses.filter(func(l: Line) -> bool: return l.key == 0))
+	return out
 
 
 ## Instances of `kind` (`WeaponSpec.BEAM_PULSED` or `BEAM_SUSTAINED`) the last frame drew: two tubes a beam.
@@ -130,22 +196,24 @@ func shown(kind: int) -> int:
 
 func _process(delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	var kept: Array[Array] = []
-	for p: Array in _pulses:
-		p[4] = float(p[4]) + delta
-		if float(p[4]) < float(p[5]):
+	var kept: Array[Line] = []
+	for p: Line in _pulses:
+		p.age_s += delta
+		if p.age_s < p.life_s:
 			kept.append(p)
-		elif int(p[6]) != 0:
-			_lances.erase(int(p[6]))
+		elif p.key != 0:
+			_lances.erase(p.key)
 	_pulses = kept
-	for lance: Array in _lances.values():
-		_ride(lance)
+	for line: Line in _pulses:
+		line.follow(self)
+	for line: Line in _lines:
+		line.follow(self)
 	pulsed_shown = _write(_pulsed, _pulses, camera, true)
 	sustained_shown = _write(_sustained, _lines, camera, false)
 
 
 # The lines `lines` into `batch`'s buffer, a glow and a core each; how many instances it drew.
-func _write(batch: MultiMeshInstance3D, lines: Array[Array], camera: Camera3D, fading: bool) -> int:
+func _write(batch: MultiMeshInstance3D, lines: Array[Line], camera: Camera3D, fading: bool) -> int:
 	var count: int = lines.size() * 2
 	var mm: MultiMesh = batch.multimesh
 	if mm.instance_count < count:
@@ -157,16 +225,12 @@ func _write(batch: MultiMeshInstance3D, lines: Array[Array], camera: Camera3D, f
 	var px_rad: float = _pixel_angle(camera)
 	var eye: Vector3 = global_transform.affine_inverse() * camera.global_position if camera != null else Vector3.ZERO
 	var k: int = 0
-	for line: Array in lines:
-		var from: Vector3 = line[0]
-		var to: Vector3 = line[1]
-		var color: Color = line[2]
-		var fade: float = 1.0 - float(line[4]) / float(line[5]) if fading else 1.0
-		var near: float = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, from, to)) if camera != null else 0.0
-		var width: float = maxf(float(line[3]), near * px_rad * MIN_PX)
-		_put(k, from, to, width, Color(color.r, color.g, color.b, fade))
-		var white := Color(color.r * 0.3 + CORE_WHITE, color.g * 0.3 + CORE_WHITE, color.b * 0.3 + CORE_WHITE, fade)
-		_put(k + 1, from, to, width * CORE_WIDTH, white)
+	for line: Line in lines:
+		var fade: float = 1.0 - line.age_s / line.life_s if fading else 1.0
+		var near: float = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, line.from, line.to)) if camera != null else 0.0
+		var width: float = maxf(line.width_m, near * px_rad * MIN_PX)
+		_put(k, line.from, line.to, width, Color(line.color, fade))
+		_put(k + 1, line.from, line.to, width * CORE_WIDTH, Color(line.core, fade))
 		k += 2
 	mm.buffer = _buffer
 	mm.visible_instance_count = count
@@ -239,9 +303,6 @@ func _batch(material: ShaderMaterial, label: String) -> MultiMeshInstance3D:
 
 # A rebase moved the World by `offset`: the lines held move with it.
 func _on_rebased(offset: Vector3) -> void:
-	for line: Array in _lines:
-		line[0] = (line[0] as Vector3) - offset
-		line[1] = (line[1] as Vector3) - offset
-	for p: Array in _pulses:
-		p[0] = (p[0] as Vector3) - offset
-		p[1] = (p[1] as Vector3) - offset
+	for line: Line in _lines + _pulses:
+		line.from -= offset
+		line.to -= offset
