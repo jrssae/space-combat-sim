@@ -397,3 +397,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q425 | Shadow scout's HUD words (2026-12-25, T41) | The maintainer: IN ARC and OUT OF ARC stay |
 | Q426 | The collapsed jump point's look (2026-12-25, T185, T234) | The maintainer: approved with its reach of 2 to 3 mouth widths; the net a touch more amber |
 | Q427 | The collapser for the player (2026-12-25, T234) | The maintainer: "a **standard weapon mode** that auto-targets the jump point of the ship being targetted, even if that ship is using another ship's jump point"; the opening itself need not be targeted |
+| Q428 | The Omega's bow gun housings (2026-12-25, T231) | The maintainer, with a still: two barrels in each housing beside the forward hull, "**a larger one on top and a smaller one below. the larger one fires the pulses, the smaller fires the beam**" |
