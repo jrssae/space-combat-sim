@@ -20,6 +20,7 @@ from .earthforce import EARTHFORCE
 
 RIB = 0xA67C3A  # the gold-bronze lattice that frames the leading edge's bays
 GOLD = 0x7C542C  # the panels on the wing roots and the pod, and the scroll on each wing
+SMUDGE = 0x1C0F18  # soft dark clouds over the paint
 COAT = {"share": 0.2, "roughness": 0.7}  # its part of the hulls' clear coat: the usual one turns the black bays and the maroon gray
 PAINT_METAL, PAINT_ROUGHNESS = 0.7, 0.6  # a metal paint: on one this dark a plain gloss shows gray, a metal's sheen keeps the paint's color
 THROAT_STRENGTH, CORE_STRENGTH = 0.16, 2.2  # the drive's light at full thrust: the bells' walls, and the hot core at their floor
@@ -77,5 +78,5 @@ def _sentri() -> Style:
 
 SENTRI = _sentri()
 
-__all__ = ["COAT", "COCKPIT", "CORE_STRENGTH", "GOLD", "GUN_GLOW_STRENGTH", "PAINT", "PAINT_METAL", "PAINT_ROUGHNESS", "RIB", "SENTRI", "THROAT_STRENGTH", "TIP_LAMP_STRENGTH",
+__all__ = ["COAT", "COCKPIT", "CORE_STRENGTH", "GOLD", "GUN_GLOW_STRENGTH", "PAINT", "PAINT_METAL", "PAINT_ROUGHNESS", "RIB", "SENTRI", "SMUDGE", "THROAT_STRENGTH", "TIP_LAMP_STRENGTH",
            "sheen"]

@@ -9,6 +9,7 @@ import json
 import multiprocessing
 import tempfile
 import unittest
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -28,9 +29,10 @@ from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
 from tools.procgen.parts import centauri_sentri_cockpit as cockpit
 from tools.procgen.parts import centauri_sentri_hull as hull
+from tools.procgen.parts import centauri_sentri_marks as marks
 from tools.procgen.parts import centauri_sentri_source as source
 from tools.procgen.styles.centauri import CENTAURI
-from tools.procgen.styles.centauri_sentri import RIB
+from tools.procgen.styles.centauri_sentri import GOLD, RIB, sheen
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
 from tools.procgen.tests.test_narn_frazi import PILOT_TERMS, inside_primitive, without_backs
 from tools.refview import compare, sections
@@ -185,6 +187,31 @@ class SentriTests(unittest.TestCase):
         cabin = (np.abs(middle[:, 0]) < hull.CABIN_X) & (middle[:, 2] < hull.CABIN_AFT_Z)
         self.assertGreater(int(cabin.sum()), 0)
         self.assertFalse(bool((shown & cabin).any()))
+
+    # --- the paint -----------------------------------------------------------------------------------------------
+    def test_the_gold_and_the_scrolls_stand_where_the_stills_show_them(self) -> None:
+        up, down = np.array([[0.0, 1.0, 0.0]]), np.array([[0.0, -1.0, 0.0]])
+
+        def shown(cover: Callable[[np.ndarray, np.ndarray], np.ndarray], x: float, z: float, normal: np.ndarray = up) -> float:
+            return float(cover(np.array([[x, 0.0, z]]), normal)[0])
+
+        for x, z in ((3.0, 9.0), (4.9, 7.5), (4.5, 11.5)):  # the wing root, the gun fairing, the point aft
+            for side in (1.0, -1.0):
+                self.assertEqual(shown(marks.root_cover, side * x, z), 1.0, (x, z))
+        self.assertEqual(shown(marks.root_cover, 3.0, 9.0, down), 0.0, "the belly is plain")
+        self.assertEqual(shown(marks.root_cover, 7.0, 9.0), 0.0, "the wing beyond the root is plain")
+        self.assertEqual(shown(marks.pod_cover, 0.0, 12.0), 1.0)
+        self.assertEqual(shown(marks.pod_cover, 0.8, 12.0), 0.0, "narrowing aft")
+        self.assertEqual(shown(marks.pod_cover, 0.0, 8.0), 0.0, "clear of the window")
+        ring = [shown(marks.scroll_cover, s * x, z) for s in (1.0, -1.0) for x, z in ((8.8, 6.62), (9.24, 7.3), (10.9, 6.3))]
+        self.assertEqual(ring, [1.0] * 6, "the ring and the foot, on both wings")
+        self.assertEqual(shown(marks.scroll_cover, 8.2, 7.0), 0.0, "purple inside the ring")
+
+    def test_every_painted_part_gets_its_marks(self) -> None:
+        painted = st.markings_for(self.placed, self.offset)
+        gold = sheen(GOLD)
+        parts = {name for name, own in painted.items() if any(np.allclose(m.colour, gold) for m in own)}
+        self.assertEqual(parts, {"deck", "pod", "wing_l", "wing_r", "fairing_l", "fairing_r", "horn_l", "horn_r"})
 
     # --- frames, symmetry, chunks --------------------------------------------------------------------------
     def test_the_samples_are_centred_and_the_aabb_is_the_hulls(self) -> None:

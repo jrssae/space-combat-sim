@@ -2,7 +2,8 @@
 
 The Centauri Sentri medium fighter (Q102: on par with the Starfury, nimbler), drawn from its source model's own faces (Q214, Q255).
 `tools/procgen/assets/centauri_sentri.py` places the parts of `parts/centauri_sentri_hull.py`, which draws the model as
-`parts/centauri_sentri_source.py` reads it, in the Sentri's paint on the Centauri texture pack (`styles/centauri_sentri.py`), the plating drawn by `layouts.sentri()`; the cockpit is `parts/centauri_sentri_cockpit.py`. Outputs:
+`parts/centauri_sentri_source.py` reads it, in the Sentri's paint on the Centauri texture pack (`styles/centauri_sentri.py`,
+`parts/centauri_sentri_marks.py`), the plating drawn by `layouts.sentri()`; the cockpit is `parts/centauri_sentri_cockpit.py`. Outputs:
 `centauri_sentri.glb`, its four maps and their `_low` set, the far mesh, the OBJ, the cockpit's OBJ, five chunks, `hardpoints.json`,
 `manifest.json`. Game side: `assets/ships/centauri_sentri.tres`, `assets/weapons/sentri_gun.tres`, `assets/ai/centauri_fighter.tres`, the
 catalogue entry `centauri_sentri`, parked in `ship_showcase` in the Centauri row. No carrier launches it (Q49); scenarios place it. It fits
@@ -25,7 +26,9 @@ Babylon 5's docking bay at any square roll (`test_docking_bay_fit.gd`; at 22.25 
   surface samples within 0.15 m and leave the crescent's hollow, the gap over the tray and the space behind the trailing edge free.
 - **Chunks.** `hull` (the deck, the pod, the engines, the strut), `wing_l`, `wing_r` (an inner wing with its gun and fairing), `horn_l`,
   `horn_r`, each with its textured mesh and its `joint` (x = +-2.85 and +-7.3).
-- **Look** (Q102, Q113, Q255; judging it is (H)). Dark purple-maroon plating (#4E2A35 lit) in long strips along the crescent's arc. No gold stripes across the faces. The lattice is
+- **Look** (Q102, Q113, Q255; judging it is (H)). Dark purple-maroon plating (#4E2A35 lit) in long strips along the crescent's arc, plain but for
+  the show's paint: a gold star on the wing roots that runs over the gun fairings, gold on the pod's back narrowing to a point, a gold
+  scroll on each wing's top, small purple scrolls on the gold, soft dark smudges over it all. No gold stripes across the faces. The lattice is
   gold-bronze (#A67C3A), its bays near black. A small warm lamp at each horn's tip. The paint is a metal's (0.7,
   roughness 0.6) and the hull wears 0.2 of the game's clear coat: under a plain gloss a maroon this dark turned gray wherever the star faced
   it. `sheen()` in the style gives the albedo that shows a still's color in the game's warm light.

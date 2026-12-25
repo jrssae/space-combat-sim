@@ -1,7 +1,7 @@
 """``centauri_sentri``: the Centauri Sentri medium fighter, a pooled AI fighter (docs/assets-fighters/ships/centauri_sentri.md).
 
 Composition only: the hull is the source model's own faces (``parts/centauri_sentri_source.py``, ``parts/centauri_sentri_hull.py``) at
-15.45 m, in the Sentri's paint on the Centauri texture pack (``styles/centauri_sentri.py``), the surface
+15.45 m, in the Sentri's paint on the Centauri texture pack (``styles/centauri_sentri.py``, ``parts/centauri_sentri_marks.py``), the surface
 drawn by ``layouts.sentri()``, the pilot's cockpit from ``parts/centauri_sentri_cockpit.py``, and every output derived from the placed
 parts by the faction fighters' shared writer (``faction_fighter``), so the mesh, the OBJ, the hardpoints and the chunks agree by construction.
 
@@ -35,10 +35,11 @@ from ..core.textures import Marking
 from ..parts import Part, layouts
 from ..parts import centauri_sentri_cockpit as cockpit
 from ..parts import centauri_sentri_hull as hull
+from ..parts import centauri_sentri_marks as marks
 from ..parts.centauri_sentri_source import HORN_ROOT_X, WING_ROOT_X, missing
 from ..parts.propulsion import pilot_tags
 from ..styles import Style
-from ..styles.centauri_sentri import COAT, SENTRI
+from ..styles.centauri_sentri import COAT, GOLD, PAINT, SENTRI, SMUDGE, sheen
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
 
@@ -116,19 +117,35 @@ def _disc(at: np.ndarray, facing: np.ndarray, radius: float) -> Callable[[np.nda
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
     """What the maps paint on each part beyond its plating (centered frame): soot in the engines' bay and round the retro ports, the retros'
-    and the maneuvering jets' dark ports."""
+    and the maneuvering jets' dark ports, the gold panels with their small purple scrolls, the gold scroll on each wing, and
+    smudges over them."""
     off = np.asarray(offset, dtype=float)
-    dark = capture_albedo(0x100C12)
+    dark, smudge, gold, purple = capture_albedo(0x100C12), sheen(SMUDGE), sheen(GOLD), sheen(PAINT["hull"])
     out: dict[str, list[Marking]] = {p.part.name: [] for p in placed}
     by_name = {p.part.name: p.part for p in placed}
 
+    def paint(name: str, color: Any, cover: Callable[[np.ndarray, np.ndarray], np.ndarray]) -> None:
+        out[name].append(Marking.paint(name, color, lambda q, n: cover(q + off, n)))
+
     for name in out:
-        if name.startswith("engines_"):
+        kind = name.rpartition("_")[0] or name
+        if kind in ("deck", "wing", "fairing"):
+            paint(name, gold, marks.root_cover)
+            paint(name, purple, lambda a, n: marks.small_cover(a, n, marks.ROOT_SCROLL))
+        elif kind == "pod":
+            paint(name, gold, marks.pod_cover)
+            paint(name, purple, lambda a, n: marks.small_cover(a, n, marks.POD_SCROLL))
+            paint(name, purple, marks.spike_cover)
+        elif kind == "horn":
+            paint(name, gold, marks.scroll_cover)
+        elif kind == "engines":
             for k in range(2):
                 main, retro = by_name[name].anchor(f"main_{k}"), by_name[name].anchor(f"retro_{k}")
                 out[name].append(Marking.soot(name, main.position, main.direction, 0.32, 0.3, 0.8))
                 out["deck"].append(Marking.paint("deck", dark, _disc(retro.position, retro.direction, hull.RETRO_RADIUS_M)))
                 out["deck"].append(Marking.soot("deck", retro.position, retro.direction, 0.16, 0.2, 0.6))
+    for name in ("deck", "wing_r", "wing_l", "horn_r", "horn_l", "fairing_r", "fairing_l", "pod"):
+        paint(name, smudge, marks.smudge_cover)
     for _, _, part, at, exhaust in rcs_ports(by_name, off):
         out[part].append(Marking.paint(part, dark, _disc(at, exhaust, PORT_PAINT_M)))
     return {name: tuple(m) for name, m in out.items() if m}
