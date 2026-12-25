@@ -96,7 +96,7 @@ def modules() -> list[cp.Module]:
 
 
 def markings(drive: float = look.DRIVE_FULL) -> tuple[tuple[str, Marking], ...]:
-    """Every coat of paint over the base and every light, on every module."""
+    """Every coat of paint over the base, every light and the skin's uneven gloss, on every module."""
     colors, lights = look.paints(), look.lights(drive)
 
     def laid(strength: float, cover: paint.Cover) -> paint.Cover:
@@ -112,6 +112,7 @@ def markings(drive: float = look.DRIVE_FULL) -> tuple[tuple[str, Marking], ...]:
             out.append((name, Marking.paint(name, colors[role], laid(strength, cover), placed=True)))
         if not fitting:
             out += [(name, Marking.glow(name, *lights[role], cover)) for role, cover in paint.GLOWS]
+            out += [(name, Marking.finish(name, look.FINISH[role], cover, placed=True)) for role, cover in paint.FINISHES]
     return tuple(out)
 
 

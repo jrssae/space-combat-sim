@@ -25,8 +25,15 @@
 | Snout beam | `beam_snout`: a dish 164 x 84 across and 24 deep in the snout's tip, z about 640, y about 190 | `mouth()` in `parts/drakh_carrier_hull.py`, cut into the body field; dark with a faint teal floor; the beam starts on the floor |
 | Gun pods | bow (513, 489, 1 898), 336 long, 86 thick; upper stern (227, 365, 5 923), 210 x 58; lower stern (437, 158, 5 873), 214 x 58 | models of their own that turn and tilt (Guns); the hull holds the necks they stand on, narrowed under each to a seat a fifth of the pod's thickness long |
 | Recesses | forty: 5 across (x 0, 190, 380) by 8 along (z 2 245 to 4 135, every 270), each 124 x 228, 24 deep, walls sloping over 34 | `recess_depth()`, added to the body field; a tone darker than the belly |
-| Drive | the arms' inner faces, z 4 520 to 6 660 | no nozzle and no plume: teal light baked as glow, faint at rest (Q252) |
+| Drive | the arms' inner faces, z 4 520 to 6 660 | no nozzle and no plume: teal light that follows the thrust, faint at rest (Q252) |
 | Windows | round the fang's root and on its flanks, z 1 180 to 2 260 | white, 4 x 9 m, in deck rows 44 m apart, lit in runs of five |
+
+## Finish
+
+The skin looks wet (`parts/drakh_carrier_paint.py`, `FINISHES`; `styles/drakh_carrier.py`, `GLOSS`, `FINISH`): each hexagon scale (72 m) is
+glossy, roughness 0.36 to 0.48 from scale to scale, with a rim 7 m wide that is up to 0.30 duller. So the scales show inside the star's
+highlight and hardly outside it. The belly, the hollows, the drive faces and the fittings are dull (0.9). Only the roughness map
+carries this; the paint has no highlight in it.
 
 ## Guns
 

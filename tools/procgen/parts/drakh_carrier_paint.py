@@ -36,6 +36,7 @@ BAND_SOFT = 0.16
 BAND_BREAK_M = 420.0  # bands thin out and break in patches this size
 SCALE_M = 72.0  # a big scale, across its flats
 SCALE_SEAM_M = 2.2
+SCALE_RIM_M = 7.0  # from a scale's edge inward: how far the skin loses its gloss, so the scales show inside a highlight alone
 PLATE_ROW_M, PLATE_RUN_M = 46.0, (70.0, 190.0)  # the belly's plates: a row's width, and a plate's least and greatest length
 PLATE_GAP_M = 1.6
 BELLY_Z = (1950.0, 4470.0)
@@ -109,6 +110,34 @@ def scale_shades(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     """A shade for every big scale: a third of them a little darker."""
     key, _ = _scales(p)
     return _step(0.62, 1.0, _hash(key, seed=3)) * _step(0.3, 0.6, np.abs(n[:, 1])) * (1.0 - underside(p, n))
+
+
+def _scales_all_round(p: np.ndarray, n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The big scales, and how far each place is from its scale's edge: as painted on the back and below, laid from the side on the flanks."""
+    key, edge = _scales(p)
+    side_key, side_edge = Hexes(cell_m=SCALE_M, seed=5).cells(p[:, 1], p[:, 2])
+    side = np.abs(n[:, 0]) > np.abs(n[:, 1])
+    return np.where(side, side_key + 1, key), np.where(side, side_edge, edge)
+
+
+def scale_rims(p: np.ndarray, n: np.ndarray) -> np.ndarray:
+    """The dull rims between the glossy scales; the belly is dull all over."""
+    _, edge = _scales_all_round(p, n)
+    return (1.0 - _step(0.35 * SCALE_RIM_M, SCALE_RIM_M, edge)) * (1.0 - underside(p, n))
+
+
+def scale_wear(p: np.ndarray, n: np.ndarray) -> np.ndarray:
+    """How worn each scale's gloss is, a little different from its neighbor's."""
+    key, _ = _scales_all_round(p, n)
+    return _hash(key, seed=7) * (1.0 - underside(p, n))
+
+
+def matte(p: np.ndarray, n: np.ndarray) -> np.ndarray:
+    """Where the skin has no gloss: the belly's plates, the recesses, the mouth and the drive's lit faces."""
+    bow = np.flatnonzero(p[:, 2] < BELLY_Z[0])  # the mouth is there; the body's own field is slow to ask everywhere
+    mouth = np.zeros(len(p))
+    mouth[bow] = hollows(p[bow], n[bow])
+    return np.maximum.reduce([underside(p, n), recess_shade(p, n), mouth, drive_faces(p, n)])
 
 
 def _plates(p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -207,5 +236,9 @@ COATS: tuple[tuple[str, float, Cover], ...] = (
 # The lights: (the light's name in the style, its cover).
 GLOWS: tuple[tuple[str, Cover], ...] = (("drive", drive_glow), ("window", windows), ("mouth", mouth_glow))
 
+# What is added to the skin's roughness, laid in this order: (the amount's name in the style, its cover).
+FINISHES: tuple[tuple[str, Cover], ...] = (("rim", scale_rims), ("wear", scale_wear), ("matte", matte))
 
-__all__ = ["COATS", "GLOWS", "Cover", "bands", "belly", "drive_faces", "drive_glow", "hollows", "mouth_glow", "plate_shades", "recess_shade", "scale_seams", "underside", "windows"]
+
+__all__ = ["COATS", "FINISHES", "GLOWS", "Cover", "bands", "belly", "drive_faces", "drive_glow", "hollows", "matte", "mouth_glow", "plate_shades", "recess_shade",
+           "scale_rims", "scale_seams", "scale_wear", "underside", "windows"]

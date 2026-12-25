@@ -42,7 +42,11 @@ PAINTS = {
 TEAL, WHITE = 0x44EAD2, 0xD8FFF2
 DRIVE_REST, DRIVE_FULL = 0.22, 2.6
 LIGHTS = {"drive": (TEAL, DRIVE_FULL), "window": (WHITE, 1.3), "mouth": (TEAL, 0.12)}
-ROUGHNESS, METALLIC = 0.9, 0.05
+# The skin is wet: a scale is glossy (``GLOSS``), its rim, the belly and the hollows are dull, so the scales show inside the star's
+# highlight and nowhere else. ``FINISH`` is what each cover of the paint module adds to the skin's roughness.
+ROUGHNESS, METALLIC = 0.9, 0.05  # the necks', the pods' and every other fitting's
+GLOSS = 0.36
+FINISH = {"rim": 0.30, "wear": 0.12, "matte": ROUGHNESS - GLOSS}
 SKIN_COAT = Sheen(coat=0.08)
 POD_COAT = {"share": 0.08, "roughness": ROUGHNESS}  # the pods' part of the hulls' clear coat, as the skin's
 
@@ -81,7 +85,7 @@ def drakh_carrier() -> CapitalStyle:
     skin = lambda role, color, rough=ROUGHNESS, metal=METALLIC: Material(f"{PREFIX}_{role}", paint[color], paneled=True, metallic=metal, roughness=rough)  # noqa: E731
     dark = Material(f"{PREFIX}_bore", paint["hollow"], metallic=0.0, roughness=1.0)
     materials = {
-        "hull": skin("skin", "hull"), "drive": replace(skin("drive_skin", "hull"), drive=True), "hull_panel": skin("belly", "belly"), "hull_dark": skin("fitting", "fitting"), "stripe": skin("band", "band"),
+        "hull": skin("skin", "hull", GLOSS), "drive": replace(skin("drive_skin", "hull", GLOSS), drive=True), "hull_panel": skin("belly", "belly"), "hull_dark": skin("fitting", "fitting"), "stripe": skin("band", "band"),
         "hazard": skin("scale", "scale"), "hazard_dark": skin("band_core", "band_core"), "barrel": skin("barrel", "barrel", 0.5, 0.4),
         "canopy_glass": skin("lamp", "lamp", 0.35), "canopy_frame": skin("frame", "fitting"), "nozzle": skin("nozzle", "barrel"), "nozzle_throat": dark,
         "bore": dark, "interior": dark, "rcs": skin("rcs", "barrel"),
@@ -97,4 +101,4 @@ def pod_style() -> Style:
     return dataclasses.replace(style, extra={**style.extra, "crease_band_m": 0.0})
 
 
-__all__ = ["DRIVE_FULL", "DRIVE_REST", "LIGHTS", "PAINTS", "POD_COAT", "drakh_carrier", "lights", "paints", "pod_style"]
+__all__ = ["DRIVE_FULL", "DRIVE_REST", "FINISH", "GLOSS", "LIGHTS", "PAINTS", "POD_COAT", "drakh_carrier", "lights", "paints", "pod_style"]

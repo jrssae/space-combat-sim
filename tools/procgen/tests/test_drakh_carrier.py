@@ -23,6 +23,7 @@ from tools.procgen.parts import capital_gun_rigs as rigs
 from tools.procgen.parts import drakh_carrier_body as body
 from tools.procgen.parts import drakh_carrier_guns as guns
 from tools.procgen.parts import drakh_carrier_hull as hull
+from tools.procgen.parts import drakh_carrier_paint as paint
 from tools.procgen.styles import drakh_carrier as look
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
 from tools.refview import compare, drakh_carrier_measure, hull_gates
@@ -145,6 +146,25 @@ class DrakhCarrierBuild(unittest.TestCase):
             self.assertGreaterEqual(score.iou, MIN_IOU, view)
         for side, ratio in found.ratios.items():
             self.assertAlmostEqual(ratio, 1.0, delta=0.02, msg=side)
+
+
+class DrakhCarrierGloss(unittest.TestCase):
+    """The wet skin (no hull build): glossy scales with dull rims, on the back and the flanks, and a dull belly."""
+
+    def test_a_scale_is_glossy_in_its_middle_and_dull_at_its_rim(self) -> None:
+        for normal, across in (((0.0, 1.0, 0.0), 0), ((1.0, 0.0, 0.0), 1)):
+            run = np.zeros((200, 3))
+            run[:, 2] = 3000.0
+            run[:, across] = np.linspace(0.0, 2.0 * paint.SCALE_M, len(run))
+            rims = paint.scale_rims(run, np.tile(normal, (len(run), 1)))
+            self.assertGreater(float((rims == 0.0).mean()), 0.6, "most of a scale is glossy")
+            self.assertEqual(float(rims.max()), 1.0, "with a dull rim round it")
+
+    def test_the_belly_is_dull_and_the_back_is_not(self) -> None:
+        middle = np.array([[0.0, -300.0, 3000.0]])
+        self.assertAlmostEqual(float(paint.matte(middle, np.array([[0.0, -1.0, 0.0]]))[0]), 1.0)
+        self.assertAlmostEqual(float(paint.matte(-middle * [1.0, 1.0, -1.0], np.array([[0.0, 1.0, 0.0]]))[0]), 0.0)
+        self.assertAlmostEqual(look.GLOSS + look.FINISH["matte"], look.ROUGHNESS)
 
 
 class DrakhCarrierPods(unittest.TestCase):
