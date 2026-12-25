@@ -316,7 +316,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | in progress |
 | [T234](m10/T234.md) | A | The battlecrab's collapser as a weapon mode (Q427) | T185 | Opus | in progress |
 | [T235](m10/T235.md) | A | Hostile vessels attack Babylon 5, its defense grid once hit by it (Q437) | T233 | Opus | not started |
-| [T236](m10/T236.md) | A | Vorlon ships: hold fire to shield, let go to fire; bow first in a fight (Q442) | T36, T42, T60 | Opus | not started |
+| [T236](m10/T236.md) | A | Vorlon ships: tap to fire, hold to shield; bow first in a fight (Q443) | T36, T42, T60 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |
