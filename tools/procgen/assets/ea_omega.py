@@ -34,6 +34,7 @@ from ..core import capital as cap
 from ..core import collision as col
 from ..core import coplanar
 from ..core import crossing
+from ..core import far_levels
 from ..core import floating
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import rotation_z
@@ -60,12 +61,15 @@ from ..styles.ea_capital import DEFAULT_LOOK
 from ..styles.ea_omega import ea_omega as ea_omega_style
 
 ASSET_ID = "ea_omega"
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 SHIP_CLASS = "capital"
 LENGTH_M = om.LENGTH_M
 DRUM_SPIN_RAD_S = 0.1  # about a third of a g at the arms' bodies, a turn a minute as the show's
 REST_DRUM_DEG = 90.0  # the rotating section at rest: its arms up and down, the kit's pose (M10-T68)
 ATLAS_PX = 4096
+# It draws 85 k triangles in two dozen parts, so a nearer level stands in for it from 7 km on, about 190 pixels long: cut on a grid twice as
+# fine as the far mesh's, or its outline would show.
+FAR_LEVELS = (far_levels.FarLevel(lengths=4.1, triangles=24_000, cells=768, suffix="mid"), far_levels.FarLevel())
 
 # Blast energies (docs/assets-capital.md, "Sections, mounts and blasts": 5e6 J a point of D0; a capital's rows).
 BLAST_J = {"magazine": 5.0e6 * 1800.0, "fuel": 5.0e6 * 1200.0, "reactor": 5.0e6 * 4500.0}
@@ -452,6 +456,7 @@ def spec(look: str = DEFAULT_LOOK, drum_deg: float = REST_DRUM_DEG) -> cap.Capit
                "the floods' pools of light and the big plates' darker edge band are baked into the hull's maps; the name, the Earth Alliance "
                "emblem and the warning stickers are marks the game draws sharp (M10-T68)"),
         markings=markings(look),
+        far_levels=FAR_LEVELS,
     )
 
 

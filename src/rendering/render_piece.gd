@@ -26,9 +26,11 @@ const WHOLE: String = ""
 var radius_m: float = 0.0
 ## The sections and props, or null for a piece drawn whole.
 var sections: PieceSections = null
-## The far mesh drawn past its swap distance (M10-T89), or null when the piece has none.
+## The piece's far levels (M10-T89), the nearest first, each drawn past its own swap distance, and their manifest entries.
+var far_nodes: Array[MeshInstance3D] = []
+var far_levels: Array[Dictionary] = []
+## The last of them, which is what "the far mesh" means (the wireframes, the shadows), or null when the piece has none; and its entry.
 var far_node: MeshInstance3D = null
-## The far level's manifest entry (`mesh.lods[0]`), empty without one.
 var far_lod: Dictionary = {}
 ## Whether the sections cast the key star's shadow (set before `build`): the station's do; a capital's draw as its whole hull
 ## would, with none.
@@ -41,7 +43,7 @@ var hull_shadows: HullShadows = HullShadows.NONE
 static var _nothing: ShaderMaterial = null
 
 var _mesh_node: MeshInstance3D = null
-var _far_id: int = 0  # the far mesh's node, for when it is gone before the piece
+var _far_ids: PackedInt64Array = []  # the far levels' nodes, for when they are gone before the piece
 var _dir: String = ""
 var _mesh_entry: Dictionary = {}
 ## Each section's mesh node, by name.
@@ -86,8 +88,8 @@ func set_skin_variant(variant: float) -> void:
 		HullSheenMaterial.set_variant(_interior_nodes[WHOLE] as MeshInstance3D, variant)
 	for node: MeshInstance3D in _section_nodes.values():
 		HullSheenMaterial.set_variant(node, variant)
-	if far_node != null:
-		HullSheenMaterial.set_variant(far_node, variant)
+	for node: MeshInstance3D in far_nodes:
+		HullSheenMaterial.set_variant(node, variant)
 
 
 ## Draws the hull's own skin over its bay (the surfaces of a mesh that has its shut door in it), or leaves it out while the door's plates
@@ -132,7 +134,7 @@ func set_hull_shadows(how: HullShadows) -> void:
 		_shadow_copy.visible = copy
 
 
-## The meshes the piece's outside is drawn with: the whole one or the sections', and the far one.
+## The meshes the piece's outside is drawn with: the whole one or the sections', and the far levels.
 func hull_meshes() -> Array[Mesh]:
 	var out: Array[Mesh] = []
 	for node: MeshInstance3D in _outside_nodes():
@@ -146,19 +148,23 @@ func _outside_nodes() -> Array[MeshInstance3D]:
 	if _mesh_node != null:
 		out.append(_mesh_node)
 	out.append_array(_section_nodes.values())
-	if far_node != null:
-		out.append(far_node)
+	out.append_array(far_nodes)
 	return out
 
 
-## Makes everything on the piece but its far mesh (the full mesh, and what was added since: marks, doors) draw only while the
-## far mesh does not (M10-T89). Call it again after adding children.
+## Whether `node` draws one of the piece's far levels (a typed array may not be asked about a node of another type).
+func is_far_level(node: Node) -> bool:
+	return node is MeshInstance3D and far_nodes.has(node)
+
+
+## Makes everything on the piece but its far levels (the full mesh, and what was added since: marks, doors) draw only while the
+## nearest of them does not (M10-T89). Call it again after adding children.
 func hide_when_far() -> void:
-	if far_node == null:
+	if far_nodes.is_empty():
 		return
 	for child: Node in get_children():
-		if child != far_node and child != _shadow_copy and child is Node3D:
-			(child as Node3D).visibility_parent = (child as Node3D).get_path_to(far_node)
+		if child is Node3D and not is_far_level(child) and child != _shadow_copy:
+			(child as Node3D).visibility_parent = (child as Node3D).get_path_to(far_nodes[0])
 
 
 ## The mesh the HUD's damage wireframe is drawn from: the piece's own wire mesh, which a few hulls have, else the far mesh (a
@@ -176,27 +182,33 @@ func wire_mesh() -> Mesh:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and _far_id != 0:
-		FarSwaps.drop(_far_id)
+	if what == NOTIFICATION_PREDELETE:
+		for id: int in _far_ids:
+			FarSwaps.drop(id)
 
 
-# The far mesh (M10-T89) on the hull's own material pipeline, swapped in by Godot's visibility ranges (`FarSwaps`).
+# The far levels (M10-T89) on the hull's own material pipeline, swapped in by Godot's visibility ranges (`FarSwaps`). Each is the
+# visibility parent of the one before it, and the nearest that of all else: the engine hides a node only behind an opaque parent, so
+# a level needs no end of its own and there is never a gap.
 func _add_far(dir: String, mesh_entry: Dictionary) -> void:
-	var lod: Dictionary = FarMeshRange.lod_of(mesh_entry)
-	if lod.is_empty():
-		return
-	var mesh: Mesh = MeshAssets.load_textured(dir, lod)
-	if mesh == null:
-		return
-	far_lod = lod
-	far_node = MeshInstance3D.new()
-	far_node.name = "FarMesh"
-	far_node.mesh = mesh
-	far_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	far_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(far_node)
-	_far_id = far_node.get_instance_id()
-	FarSwaps.add(far_node, lod)
+	for lod: Dictionary in FarMeshRange.levels_of(mesh_entry):
+		var mesh: Mesh = MeshAssets.load_textured(dir, lod)
+		if mesh == null:
+			continue
+		far_lod = lod
+		far_node = MeshInstance3D.new()
+		far_node.name = "FarMesh" if far_nodes.is_empty() else "FarMesh%d" % (far_nodes.size() + 1)
+		far_node.mesh = mesh
+		far_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		far_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		add_child(far_node)
+		if not far_nodes.is_empty():
+			far_nodes.back().visibility_parent = far_nodes.back().get_path_to(far_node)
+		far_nodes.append(far_node)
+		far_levels.append(lod)
+		_far_ids.append(far_node.get_instance_id())
+	for k: int in far_nodes.size():
+		FarSwaps.add(far_nodes[k], far_levels[k], k, far_nodes.size())
 	hide_when_far()
 
 

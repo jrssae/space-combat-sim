@@ -23,7 +23,7 @@ const ALL: StringName = &"all"
 const FAR_MESH: StringName = &"far_mesh"
 const CRAFT: StringName = &"craft"
 
-# The capitals' hull meshes by id, and whether each is a far mesh.
+# The capitals' hull meshes by id, and whether each is a far level.
 static var _hull_meshes: Dictionary[int, bool] = {}
 static var _followed: Array[FarHulls] = []
 
@@ -55,8 +55,9 @@ static func dress(ship: CapitalShip) -> void:
 	for piece: RenderPiece in pieces_of(ship):
 		piece.set_hull_shadows(how)
 		if now != OFF:
+			var far: Array = piece.far_nodes.map(func(node: MeshInstance3D) -> Mesh: return node.mesh)
 			for mesh: Mesh in piece.hull_meshes():
-				_hull_meshes[mesh.get_instance_id()] = piece.far_node != null and mesh == piece.far_node.mesh
+				_hull_meshes[mesh.get_instance_id()] = mesh in far
 	for part: MeshInstance3D in gun_parts_of(ship):
 		LightRig.set_caster(part, how == RenderPiece.HullShadows.DRAWN)
 	var world: WorldFrame = WorldFrame.of(ship)

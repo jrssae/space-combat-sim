@@ -71,13 +71,16 @@ def shape_cover(full: tuple[np.ndarray, np.ndarray], far: tuple[np.ndarray, np.n
 
 
 def far_failures(out_dir: Path, entry: Mapping[str, Any], length_m: float) -> list[str]:
-    """What the far mesh of the piece ``entry`` (a mesh section with its ``lods``, files under ``out_dir``) on a hull ``length_m``
-    long misses: its outline under the floor for its swap, or a large shape lost. Empty when it holds."""
-    lod = entry["lods"][0]
-    floor = outline_floor(length_m, float(lod["from_m"]))
-    out = [f"outline {view} {iou} < {floor}" for view, iou in lod["outline_iou"].items() if iou < floor]
-    shapes = shape_cover(full_shape(out_dir, entry), far_shape(out_dir, lod))
-    out += [f"large shapes {view} {share} < {SHAPE_MIN}" for view, share in shapes.items() if share < SHAPE_MIN]
+    """What the far meshes of the piece ``entry`` (a mesh section with its ``lods``, files under ``out_dir``) on a hull ``length_m``
+    long miss, each level by itself: an outline under the floor for its swap, or a large shape lost. Empty when all hold."""
+    full = full_shape(out_dir, entry)
+    out = []
+    for lod in entry["lods"]:
+        level = f"{lod['file']}: " if len(entry["lods"]) > 1 else ""
+        floor = outline_floor(length_m, float(lod["from_m"]))
+        out += [f"{level}outline {view} {iou} < {floor}" for view, iou in lod["outline_iou"].items() if iou < floor]
+        shapes = shape_cover(full, far_shape(out_dir, lod))
+        out += [f"{level}large shapes {view} {share} < {SHAPE_MIN}" for view, share in shapes.items() if share < SHAPE_MIN]
     return out
 
 

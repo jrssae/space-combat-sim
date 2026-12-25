@@ -112,23 +112,31 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			_state_text(), _propulsion_text(), _helm_text(), ship.damageable.hull.fraction(), _collision_text(), _jump_text()])
 
 
-# How every far mesh is used, the capitals' and the freighters': by distance, never or always; no argument says how it is now.
+# How every far mesh is used, the capitals' and the freighters': by distance, never, always the last level, or always level 1, 2 and on;
+# no argument says how it is now.
 func _far(mode_text: String) -> ConsoleResult:
 	if mode_text.is_empty():
 		return ConsoleResult.line(_far_text())
 	var mode: int = FarMeshRange.mode_named(mode_text)
-	if mode < 0:
-		return ConsoleResult.failure("capital far [auto|full|far]")
-	FarSwaps.set_mode(mode as FarMeshRange.Mode)
+	var level: int = FarMeshRange.level_named(mode_text)
+	if mode < 0 and level < 0:
+		return ConsoleResult.failure("capital far [auto|full|far|<level>]")
+	if level >= 0:
+		FarSwaps.set_mode(FarMeshRange.Mode.FAR, level)
+	else:
+		FarSwaps.set_mode(mode as FarMeshRange.Mode)
 	return ConsoleResult.line(_far_text())
 
 
 func _far_text() -> String:
 	var text: String = "%s x%.2f, %d far meshes" % [FarMeshRange.mode_name(FarMeshRange.mode), FarSwaps.scale, FarSwaps.count()]
 	var ship: CapitalShip = _focused()
-	if ship != null and ship.hull_piece != null and not ship.hull_piece.far_lod.is_empty():
-		text += "; %s hull %d triangles from %.1f km" % [ship.targetable.display_name, int(ship.hull_piece.far_lod.get("triangles", 0)),
-				FarMeshRange.begin_m(ship.hull_piece.far_lod, FarMeshRange.Mode.AUTO, FarSwaps.scale) / 1000.0]
+	if FarMeshRange.mode == FarMeshRange.Mode.FAR and FarMeshRange.level != FarMeshRange.LAST_LEVEL:
+		text = "level %d, %s" % [FarMeshRange.level + 1, text]
+	if ship != null and ship.hull_piece != null and not ship.hull_piece.far_levels.is_empty():
+		var levels: Array = ship.hull_piece.far_levels.map(func(lod: Dictionary) -> String:
+			return "%d triangles from %.1f km" % [int(lod.get("triangles", 0)), FarMeshRange.begin_m(lod, FarMeshRange.Mode.AUTO, FarSwaps.scale) / 1000.0])
+		text += "; %s hull %s" % [ship.targetable.display_name, ", ".join(PackedStringArray(levels))]
 	return text
 
 

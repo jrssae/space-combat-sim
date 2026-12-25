@@ -94,6 +94,7 @@ block 2.
 | Span, height | 272 m, 616 m: the yard across the bow (the Agamemnon's); the drum's arms' reach up and down (at rest) |
 | Pieces | `hull` and `drum`, the rotating section (546 to 872 m from the probe's tip), on its own atlas, turning at 0.1 rad/s about the spine's axis; at rest its arms stand up and down (`drum_deg` turns it, 0 puts them to port and starboard) |
 | Triangles | drawn at LOD0: 89 698 (hull 55 914  drum 33 784; hull, drum and bay hall; the bar: 90 000, the drawn mesh only, the break-up chunks not counted) |
+| Far levels | the near level from 7.0 km, 25 088 (hull 14 868, drum 10 220), 24 000 asked, outline at least 0.973 (hull) and 0.978 (drum); the far mesh from 13.5 km, 4 996 (3 698, 1 298) (architecture, `far-meshes.md`) |
 | Collision | 383 shapes over twelve sections (the bar: under 400, at most 64 a section), coverage 1.0 within 1 m, no shape more than 2.5 m off the skin |
 | Texture sets | two 4 096 px atlases (the hull 0.91 m a texel, the drum 0.68 m): 106.7 MB high, 26.7 MB low |
 | Build | 326.6 s for the whole asset (far meshes and break-up chunks included: 145 272 triangles written) |

@@ -157,11 +157,11 @@ def normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
 
 
 def _source(entry: Mapping[str, Any]) -> str:
-    """The file an entry's outline is made from: its wire mesh (``wire_mesh``), else its far mesh, else its own."""
+    """The file an entry's outline is made from: its wire mesh (``wire_mesh``), else its far mesh (the last level), else its own."""
     if isinstance(entry.get("wire"), Mapping):
         return str(entry["wire"]["file"])
     lods = entry.get("lods") or []
-    return str(lods[0]["file"]) if lods and isinstance(lods[0], Mapping) and lods[0].get("file") else str(entry["file"])
+    return str(lods[-1]["file"]) if lods and isinstance(lods[-1], Mapping) and lods[-1].get("file") else str(entry["file"])
 
 
 def add_outline(out_dir: Path, entry: dict[str, Any], radius_m: float) -> Path | None:

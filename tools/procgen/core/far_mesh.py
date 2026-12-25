@@ -29,6 +29,7 @@ import numpy as np
 from .budgets import CLASS_BUDGETS
 from .color import linear_to_srgb, srgb_to_linear
 from .decimate import decimate
+from .far_levels import FAR_FROM_LENGTHS, FAR_MARGIN_SHARE, FAR_SUFFIX, STANDARD, FarLevel
 from .geometry import Material, Mesh
 from .glb import GlbPrimitive, read_glb, write_glb
 from .image import read_png, write_png
@@ -38,10 +39,7 @@ from .silhouette import _fill
 from .textured_mesh import MAP_KEYS, import_sidecar
 from .uv_atlas import Chart, Packed, charts_of, pack
 
-FAR_SUFFIX = "far"  # the far mesh's files are the piece's own name with this after it
 FAR_SHARE = 0.03  # of the class's triangle budget: an Omega-size capital (100 k) draws about 3 k far away
-FAR_FROM_LENGTHS = 7.9  # the swap, in hull lengths: an Omega (1 714 m) fades over 12.2 to 14.9 km, about 100 px long on 1 080 lines
-FAR_MARGIN_SHARE = 0.1  # the cross-fade either side of the swap, a share of its distance
 MIN_PIECE_TRIANGLES = 200  # a small rotating piece still keeps its shape
 GRID_CELLS = 384  # grid cells along the hull's length
 GRID_CELLS_PER_M = 1.6  # a smaller hull's grid has this many cells a metre (a cell 0.63 m), down to ``MIN_GRID_CELLS``
@@ -106,9 +104,9 @@ def far_triangles(ship_class: str) -> int:
     return int(round(CLASS_BUDGETS[ship_class].triangles * FAR_SHARE))
 
 
-def far_from_m(length_m: float) -> float:
-    """Where the game swaps a hull ``length_m`` long to its far mesh."""
-    return round(FAR_FROM_LENGTHS * float(length_m), 1)
+def far_from_m(length_m: float, lengths: float = FAR_FROM_LENGTHS) -> float:
+    """Where the game swaps a hull ``length_m`` long to its far mesh, or to a level that takes over ``lengths`` hull lengths off."""
+    return round(lengths * float(length_m), 1)
 
 
 def grid_cells(length_m: float) -> int:
@@ -673,21 +671,25 @@ def piece_shares(entries: Mapping[str, Mapping[str, Any]], total: int) -> dict[s
 
 def add_far_meshes(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas_px: int = ATLAS_PX,
                    cells: int = GRID_CELLS, length_m: float | None = None, suffix: str = FAR_SUFFIX,
-                   triangles: int | None = None, care: FarCare = FarCare()) -> list[Path]:
-    """Writes every piece's far mesh into ``out_dir`` and lists it in the piece's ``mesh.lods`` (in ``manifest``, changed in
+                   triangles: int | None = None, care: FarCare = FarCare(), levels: Sequence[FarLevel] = STANDARD) -> list[Path]:
+    """Writes every piece's far mesh, or its ``levels`` from the nearest to the farthest, into ``out_dir`` and lists it in the piece's ``mesh.lods`` (in ``manifest``, changed in
     place); returns the files written. Every piece has one, a rotating one too, posed with its piece. ``length_m`` is the
     whole's length when the manifest has no ``dimensions_m`` (the station's); ``triangles`` the pieces' total when it is not
     the class's; ``care`` what this hull asks beyond the standard far mesh."""
     pieces: dict[str, Any] = manifest["pieces"]
     length = float(length_m) if length_m is not None else float(manifest["dimensions_m"]["length"])
-    from_m = far_from_m(length)
     files: list[Path] = []
-    total = triangles if triangles is not None else far_triangles(ship_class)
-    for name, share in piece_shares(pieces, total).items():
-        mesh = pieces[name]["mesh"]
-        lod, written = build_far(out_dir, mesh, share, from_m, length, atlas_px, cells, suffix, care)
-        mesh["lods"] = [lod]
-        files += written
+    standard = triangles if triangles is not None else far_triangles(ship_class)
+    shares = [piece_shares(pieces, level.triangles or standard) for level in levels]
+    for name, piece in pieces.items():
+        lods = []
+        for level, share in zip(levels, shares, strict=True):
+            named = suffix if level.suffix == FAR_SUFFIX else level.suffix
+            lod, written = build_far(out_dir, piece["mesh"], share[name], far_from_m(length, level.lengths), length, atlas_px,
+                                     level.cells or cells, named, care)
+            lods.append(lod)
+            files += written
+        piece["mesh"]["lods"] = lods
     return files
 
 
@@ -702,13 +704,13 @@ def add_far_mesh(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas
 
 
 def without_heavier(out_dir: Path, manifest: dict[str, Any], files: Sequence[Path]) -> list[Path]:
-    """Drops every far mesh in ``manifest`` that is no lighter than its piece (a small rotor of a few boxes), with its files, and
+    """Drops every far mesh and level in ``manifest`` that is no lighter than its piece (a small rotor of a few boxes), with its files, and
     returns the ``files`` left. The game then draws the piece itself at every distance."""
     dropped: set[Path] = set()
     for piece in manifest["pieces"].values():
         mesh = piece["mesh"]
         for lod in [lod for lod in mesh["lods"] if int(lod["triangles"]) >= int(mesh["triangles"])]:
-            mesh["lods"] = []
+            mesh["lods"].remove(lod)
             names = [str(lod["file"]), *(str(surface[key]) for surface in lod["surfaces"] for key in MAP_KEYS)]
             dropped |= {Path(out_dir) / name for name in (*names, *(f"{name}.import" for name in names))}
     for path in dropped:

@@ -6,10 +6,10 @@ use godot::prelude::*;
 
 use crate::rotors::Pose;
 use crate::sim_core::ScsSimCore;
-use crate::tier_draw::{self, Look, Part, Swap, View};
+use crate::tier_draw::{self, Level, Look, Part, Swap, View};
 
-/// Floats a swap and a part of a look take in `tier_set_look`'s arrays (`FarHullLook` packs them).
-const SWAP_LEN: usize = 6;
+/// Floats a level of a swap and a part of a look take in `tier_set_look`'s arrays (`FarHullLook` packs them).
+const SWAP_LEN: usize = 7;
 const PART_LEN: usize = 27;
 
 /// Where a batch's instances go: how many its multimesh has room for and how many of them it shows.
@@ -33,7 +33,7 @@ fn pose(t: Transform3D) -> Pose {
     (t.basis, t.origin)
 }
 
-// A part of a look: `[batch, swap, far, section, held, end_m, reach, tinted, middle (3), basis by rows (9), origin (3), custom (4)]`.
+// A part of a look, `far` 0 for one of the full hull's and else its level, from 1: `[batch, swap, far, section, held, end_m, reach, tinted, middle (3), basis by rows (9), origin (3), custom (4)]`.
 fn part_of(v: &[f64]) -> Part {
     Part {
         batch: v[0].max(0.0) as usize,
@@ -51,7 +51,8 @@ fn part_of(v: &[f64]) -> Part {
 #[godot_api(secondary)]
 impl ScsSimCore {
     /// What the rows of far hull class `class` are drawn with: rotating sections, each its place among the ship's turning pieces, the pieces'
-    /// swaps to their far meshes as `[section, middle (3), from m, to m]` and the meshes as `part_of` reads them.
+    /// swaps to their far levels as `[section, middle (3), from m, to m, level]`, where level 0 starts the next piece's and the others follow
+    /// it, and the meshes as `part_of` reads them.
     #[func]
     fn tier_set_look(&mut self, class: i64, sections: PackedInt32Array, swaps: PackedFloat64Array, parts: PackedFloat64Array) {
         let Ok(class) = usize::try_from(class) else {
@@ -59,12 +60,19 @@ impl ScsSimCore {
         };
         let mut look = Look { sections: sections.as_slice().iter().map(|&k| k.max(0) as usize).collect(), ..Look::default() };
         for v in swaps.as_slice().chunks_exact(SWAP_LEN) {
-            look.swaps.push(Swap { section: place(v[0]), middle: vector(&v[1..]), from_m: v[4], to_m: v[5], near: Vec::new(), far: Vec::new() });
+            if v[6] == 0.0 {
+                look.swaps.push(Swap { section: place(v[0]), near: Vec::new(), levels: Vec::new() });
+            }
+            if let Some(swap) = look.swaps.last_mut() {
+                swap.levels.push(Level { middle: vector(&v[1..]), from_m: v[4], to_m: v[5], parts: Vec::new() });
+            }
         }
         for v in parts.as_slice().chunks_exact(PART_LEN) {
             match place(v[1]).and_then(|k| look.swaps.get_mut(k)) {
-                Some(swap) if v[2] != 0.0 => swap.far.push(part_of(v)),
-                Some(swap) => swap.near.push(part_of(v)),
+                Some(swap) => match place(v[2] - 1.0).and_then(|k| swap.levels.get_mut(k)) {
+                    Some(level) => level.parts.push(part_of(v)),
+                    None => swap.near.push(part_of(v)),
+                },
                 None => look.loose.push(part_of(v)),
             }
         }

@@ -130,8 +130,8 @@ func test_the_red_x_marks_show_on_a_renegade_omega_only() -> void:
 	assert_eq(shown.get(&"renegades"), 3, "a renegade one wears three")
 
 
-# M10-T68's cut plan (2026-12-03): the hull drawn in four sections on one far mesh, its marks riding their sections, the drum whole.
-func test_its_hull_is_drawn_in_sections_under_one_far_mesh() -> void:
+# M10-T68's cut plan (2026-12-03): the hull drawn in four sections under its far levels, its marks riding their sections, the drum whole.
+func test_its_hull_is_drawn_in_sections_under_two_far_levels() -> void:
 	var rest: Vector3 = main.world.rest_velocity()
 	var cap: CapitalShip = CapitalShip.create(TYPE, Factions.EARTH_ALLIANCE, "EAS Agamemnon", rest)
 	assert_not_null(cap, "the Omega is generated (scripts/gen_assets.sh)")
@@ -145,11 +145,15 @@ func test_its_hull_is_drawn_in_sections_under_one_far_mesh() -> void:
 	assert_eq(piece.sections.names(), PackedStringArray(["bow", "spine_fore", "midship", "stern"]))
 	assert_null(piece.mesh(), "no whole mesh is drawn")
 	assert_not_null(cap.drawn_mesh(), "the tier's far proxy still has the whole hull to draw")
-	assert_not_null(piece.far_node, "one far mesh for the whole hull")
+	assert_eq(piece.far_nodes.size(), 2, "a near level from 7 km and the far mesh, each of the whole hull")
+	if piece.far_nodes.size() != 2:
+		return
+	assert_eq(piece.far_nodes[0].get_node(piece.far_nodes[0].visibility_parent), piece.far_node, "the near level hides behind the far mesh")
+	assert_between(piece.far_nodes[0].visibility_range_begin, 6500.0, 7500.0)
 	for s: Dictionary in piece.sections.sections:
 		var node: MeshInstance3D = piece.section_node(String(s["name"]))
 		assert_not_null(node.mesh, "%s is generated" % s["name"])
-		assert_eq(node.get_node(node.visibility_parent), piece.far_node, "%s hides behind the far mesh" % s["name"])
+		assert_eq(node.get_node(node.visibility_parent), piece.far_nodes[0], "%s hides behind the near level" % s["name"])
 		assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "drawn as the whole hull was, with no shadow")
 		assert_eq(node.get_instance_shader_parameter(&"piece_offset"), s["origin"], "its tile in the piece's frame")
 	assert_gt(cap.marks().size(), 0)

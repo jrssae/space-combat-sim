@@ -19,10 +19,12 @@ from tools.procgen.assets import capital_test_cruiser as ctc
 from tools.procgen.core import civilian as cv
 from tools.procgen.core import far_backing
 from tools.procgen.core import far_floor as ff
+from tools.procgen.core import far_levels
 from tools.procgen.core import far_mesh as fm
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.decimate import decimate
+from tools.procgen.core.far_levels import FarLevel
 from tools.procgen.core.geometry import Material, Mesh, box
 from tools.procgen.core.glb import GlbPrimitive, read_glb, write_glb
 from tools.procgen.core.image import read_png, write_png
@@ -257,6 +259,49 @@ class FarMeshTests(unittest.TestCase):
         self.assertEqual(shares, {"hull": 2700, "drum": 300})
         self.assertEqual(fm.piece_shares({"hull": {"mesh": {"triangles": 9900}}, "ring": {"mesh": {"triangles": 10}}}, 3000)["ring"],
                          fm.MIN_PIECE_TRIANGLES)
+
+    def _levels(self, folder: Path, **asked: object) -> tuple[dict, list[Path]]:
+        entry = _write_piece(folder)
+        entry["triangles"] = 5000  # as a real piece, heavier than its levels
+        manifest = {"dimensions_m": {"length": LENGTH}, "pieces": {"hull": {"mesh": entry}}}
+        return manifest["pieces"]["hull"]["mesh"], fm.add_far_meshes(folder, manifest, "fighter", cells=96, triangles=400, **asked)
+
+    def test_two_levels(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            mesh, files = self._levels(folder, levels=(FarLevel(4.0, 1200, 128, "mid"), FarLevel()))
+            near, far = mesh["lods"]
+            self.assertEqual((near["file"], far["file"]), ("toy_mid.glb", "toy_far.glb"), "nearest first")
+            self.assertEqual((near["from_m"], far["from_m"]), (fm.far_from_m(LENGTH, 4.0), fm.far_from_m(LENGTH)))
+            self.assertGreater(near["triangles"], far["triangles"])
+            self.assertEqual(far_levels.problems(mesh["lods"]), [])
+            self.assertTrue(all(path.is_file() for path in files))
+            self.assertEqual((folder / far["file"]).read_bytes(), (self.dir / self.lod["file"]).read_bytes(), "the far mesh is cut from the whole piece")
+            self.assertEqual(far, self.lod)
+
+    def test_the_standard_level_is_byte_identical(self) -> None:
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            plain, files = self._levels(Path(a))
+            asked, same = self._levels(Path(b), levels=(FarLevel(fm.FAR_FROM_LENGTHS, 400, 96, fm.FAR_SUFFIX),))
+            self.assertEqual(plain["lods"], [self.lod])
+            self.assertEqual(asked["lods"], plain["lods"])
+            self.assertEqual([p.name for p in files], [p.name for p in same])
+            self.assertEqual([p.read_bytes() for p in files], [p.read_bytes() for p in same])
+
+    def test_levels_out_of_order_or_overlapping_are_refused(self) -> None:
+        def level(from_m: float, triangles: int) -> dict:
+            return {"file": "x.glb", "from_m": from_m, "margin_m": 0.1 * from_m, "triangles": triangles}
+
+        def refused(*lods: dict) -> str:
+            section = {**self.lod, "triangles": 90_000, "lods": list(lods)}
+            with self.assertRaises(ValueError) as raised:
+                manifest_io.validate_mesh_section(section)
+            return str(raised.exception)
+
+        manifest_io.validate_mesh_section({**self.lod, "triangles": 90_000, "lods": [level(7000.0, 24_000), level(13_500.0, 3700)]})
+        self.assertIn("farther out", refused(level(13_500.0, 24_000), level(7000.0, 3700)))
+        self.assertIn("is whole", refused(level(7000.0, 24_000), level(8000.0, 3700)))
+        self.assertIn("no lighter than lods[0]", refused(level(7000.0, 3700), level(13_500.0, 3700)))
 
     def test_one_mesh_hull_and_other_file_names(self) -> None:
         """A hull drawn as one mesh (the strike carrier) lists its far mesh in its own ``mesh``; a suffix keeps the far mesh's files

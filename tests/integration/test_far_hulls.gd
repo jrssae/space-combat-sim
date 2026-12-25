@@ -79,6 +79,25 @@ func _has_pose(poses: Array[Transform3D], wanted: Transform3D) -> bool:
 	return poses.any(func(at: Transform3D) -> bool: return at.origin.distance_to(wanted.origin) < 0.05 and at.basis.is_equal_approx(wanted.basis))
 
 
+# What its hull draws under the fade of its far mesh: the level before that one, or its full mesh.
+func _under(ship: CapitalShip) -> Mesh:
+	var piece: RenderPiece = ship.hull_piece
+	if piece.far_nodes.size() > 1:
+		return piece.far_nodes[-2].mesh
+	return piece.mesh() if piece.sections == null else piece.section_node(piece.sections.names()[0]).mesh
+
+
+# Whether a nearer level of its piece stands in for `part` at the edge.
+func _behind_a_level(ship: CapitalShip, part: Node3D) -> bool:
+	var up: Node3D = part
+	while up != ship:
+		var piece := up.get_parent() as RenderPiece
+		if piece != null and piece.far_nodes.size() > 1 and not piece.is_far_level(up):
+			return true
+		up = up.get_parent() as Node3D
+	return false
+
+
 func _section(name_of: String, ship: CapitalShip) -> MeshInstance3D:
 	return ship.hull_piece.section_node(name_of)
 
@@ -117,7 +136,7 @@ func test_at_the_edge_everything_its_body_shows_is_drawn_where_the_body_has_it()
 		for node: Node in ship.find_children("*", "MeshInstance3D", true, false):
 			var part := node as MeshInstance3D
 			var ends: float = part.visibility_range_end
-			if part.mesh == null or not _shown_on(ship, part) or (ends > 0.0 and ends < 11200.0):
+			if part.mesh == null or not _shown_on(ship, part) or (ends > 0.0 and ends < 11200.0) or _behind_a_level(ship, part):
 				continue
 			var at := Transform3D.IDENTITY
 			var up: Node3D = part
@@ -151,20 +170,33 @@ func _shown_on(ship: CapitalShip, part: Node3D) -> bool:
 	return true
 
 
-func test_the_far_mesh_fades_in_from_the_edge_on_over_the_full_hull() -> void:
-	var ship: CapitalShip = _capital(OMEGA, 11450.0)
-	var other: CapitalShip = _capital(OMEGA, 12050.0, "EAS Hyperion")
+func test_the_far_mesh_fades_in_from_the_edge_on_over_what_is_nearer() -> void:
+	for type: StringName in [OMEGA, PRIMUS]:
+		var ship: CapitalShip = _capital(type, 11450.0)
+		var other: CapitalShip = _capital(type, 12050.0, "EAS Hyperion")
+		var hulls: FarHulls = await _drawn()
+		assert_lt(ship.global_position.length(), ship.hull_piece.far_node.visibility_range_begin - ship.hull_piece.far_node.visibility_range_begin_margin,
+				"%s: its body would not have begun to" % type)
+		assert_eq(hulls.poses_of(_under(ship)).size(), 2, "%s: both hulls whole under it: neither far mesh is" % type)
+		var opacities: Array = _opacities(hulls, _far(ship))
+		assert_eq(opacities.size(), 2, "%s: each at its own step of the fade" % type)
+		assert_lt(opacities.min(), 0.4, "%s: it has only begun" % type)
+		assert_gt(opacities.max(), 0.8, "%s: it is nearly over" % type)
+		for index: int in hulls.batches_of(_far(ship)):
+			assert_almost_eq(hulls.batch(index).node.transparency, 1.0 - hulls.batch(index).opacity, 1e-6)
+		for gone: CapitalShip in [ship, other]:
+			gone.leave_play()
+			gone.free()
+		await _ticks(2)
+
+
+func test_the_near_level_is_drawn_at_the_edge() -> void:
+	var ship: CapitalShip = _capital(OMEGA, 11050.0)
 	var hulls: FarHulls = await _drawn()
-	assert_lt(ship.global_position.length(), ship.hull_piece.far_node.visibility_range_begin - ship.hull_piece.far_node.visibility_range_begin_margin,
-			"its body would not have begun to")
-	assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 2, "both full hulls: neither far mesh is whole")
-	var opacities: Array = _opacities(hulls, _far(ship))
-	assert_eq(opacities.size(), 2, "each at its own step of the fade")
-	assert_lt(opacities.min(), 0.4, "it has only begun")
-	assert_gt(opacities.max(), 0.8, "it is nearly over")
-	assert_true(is_instance_valid(other))
-	for index: int in hulls.batches_of(_far(ship)):
-		assert_almost_eq(hulls.batch(index).node.transparency, 1.0 - hulls.batch(index).opacity, 1e-6)
+	assert_eq(ship.hull_piece.far_nodes.size(), 2, GEN_ASSETS_HINT)
+	assert_eq(_opacities(hulls, ship.hull_piece.far_nodes[0].mesh), [1.0], "whole, as on its body")
+	assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 0, "nothing of the full hull")
+	assert_eq(hulls.batches_of(hulls._mark_quad).size(), 0, "nor its marks, which ride it")
 
 
 func test_a_long_lens_keeps_the_full_hull_in_the_tier() -> void:
@@ -187,11 +219,14 @@ func test_at_the_edge_body_and_row_agree_at_every_scale() -> void:
 	var hulls: FarHulls = await _drawn()
 	assert_true(ship.is_tier_parked())
 	var far: MeshInstance3D = ship.hull_piece.far_node
-	for step: int in [0, 1, 8, 38, 60]:
+	var near: MeshInstance3D = ship.hull_piece.far_nodes[0]
+	for step: int in [0, 1, 4, 12, 38, 60]:
 		FarSwaps.set_step(step)
 		hulls.refresh()
-		assert_lt(11050.0, far.visibility_range_begin - far.visibility_range_begin_margin, "step %d: a body here shows its full hull" % step)
-		assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 1, "step %d: and so does its row" % step)
+		var behind: bool = 11050.0 > near.visibility_range_begin + near.visibility_range_begin_margin
+		assert_eq(behind, step <= 4, "step %d: on a body here the near level is whole" % step)
+		assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 0 if behind else 1, "step %d: and so on its row" % step)
+		assert_lt(11050.0, far.visibility_range_begin - far.visibility_range_begin_margin, "step %d: the body's far mesh has not begun" % step)
 		for opacity: float in _opacities(hulls, _far(ship)):
 			assert_lt(opacity, 0.1, "step %d" % step)
 
@@ -339,6 +374,11 @@ func test_the_console_mode_holds_in_the_tier() -> void:
 	FarSwaps.set_mode(FarMeshRange.Mode.FAR)
 	hulls.refresh()
 	assert_eq(_opacities(hulls, _far(ship)), [1.0])
+	assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 0)
+	FarSwaps.set_mode(FarMeshRange.Mode.FAR, 0)
+	hulls.refresh()
+	assert_eq(_opacities(hulls, ship.hull_piece.far_nodes[0].mesh), [1.0], "level 1 alone")
+	assert_eq(_opacities(hulls, _far(ship)), [])
 	assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 0)
 
 

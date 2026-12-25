@@ -15,8 +15,8 @@ const NODE_NAME: String = "FarSwaps"
 static var step: int = 0
 static var scale: float = 1.0
 
-# Each live far mesh's manifest entry, by its node's id.
-static var _lods: Dictionary[int, Dictionary] = {}
+# Each live far mesh by its node's id: its manifest entry, which of its piece's levels it is and how many there are.
+static var _live: Dictionary[int, Array] = {}
 
 
 func _init() -> void:
@@ -29,15 +29,16 @@ func _process(_delta: float) -> void:
 	update(get_viewport().get_camera_3d())
 
 
-## Has `node` swapped in as `lod` says, now and whenever the lens or the console's mode changes, until `drop`.
-static func add(node: GeometryInstance3D, lod: Dictionary) -> void:
-	_lods[node.get_instance_id()] = lod
-	_apply(node, lod)
+## Has `node` swapped in as `lod` says, now and whenever the lens or the console's mode changes, until `drop`. It is level `index` of
+## its piece's `count`, 0 the nearest.
+static func add(node: GeometryInstance3D, lod: Dictionary, index: int = 0, count: int = 1) -> void:
+	_live[node.get_instance_id()] = [lod, index, count]
+	_apply(node, lod, index, count)
 
 
 ## Forgets the far mesh node with the id `node_id`, which is about to go.
 static func drop(node_id: int) -> void:
-	_lods.erase(node_id)
+	_live.erase(node_id)
 
 
 ## Takes the step for what `camera` sees; without a camera the last one stays. Only a new step touches the nodes.
@@ -56,27 +57,28 @@ static func set_step(to: int) -> void:
 	_apply_all()
 
 
-## Uses every live far mesh as `mode` says (the console's `capital far`), and every one built from now on.
-static func set_mode(mode: FarMeshRange.Mode) -> void:
+## Uses every live far mesh as `mode` says (the console's `capital far`), and every one built from now on; `Mode.FAR` draws `level`.
+static func set_mode(mode: FarMeshRange.Mode, level: int = FarMeshRange.LAST_LEVEL) -> void:
 	FarMeshRange.mode = mode
+	FarMeshRange.level = level
 	_apply_all()
 
 
 ## Live far meshes.
 static func count() -> int:
-	return _lods.size()
+	return _live.size()
 
 
 static func _apply_all() -> void:
-	for id: int in _lods.keys():
+	for id: int in _live.keys():
 		var node := instance_from_id(id) as GeometryInstance3D
 		if node == null:
-			_lods.erase(id)
+			_live.erase(id)
 		else:
-			_apply(node, _lods[id])
+			_apply(node, _live[id][0], _live[id][1], _live[id][2])
 
 
-static func _apply(node: GeometryInstance3D, lod: Dictionary) -> void:
-	FarMeshRange.apply(node, lod, FarMeshRange.mode, scale)
+static func _apply(node: GeometryInstance3D, lod: Dictionary, index: int, count: int) -> void:
+	FarMeshRange.apply(node, lod, FarMeshRange.mode_of(index, count), scale)
 	if node is HullFarMesh:
 		(node as HullFarMesh).follow_hull()  # a ship's shows only while its hull does

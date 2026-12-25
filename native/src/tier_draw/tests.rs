@@ -18,8 +18,12 @@ fn ship(t: &mut TierRows, id: i64, distance: f32) -> usize {
 
 // Batch 0 the full hull, 1 the far mesh and 2 to 9 its faded copies.
 fn swapping() -> Look {
-    let swap = Swap { section: None, middle: Vector3::ZERO, from_m: 11_000.0, to_m: 12_000.0, near: vec![part(0)], far: vec![part(1)] };
+    let swap = Swap { section: None, near: vec![part(0)], levels: vec![level(11_000.0, 12_000.0, 1)] };
     Look { swaps: vec![swap], ..Look::default() }
+}
+
+fn level(from_m: f64, to_m: f64, batch: usize) -> Level {
+    Level { middle: Vector3::ZERO, from_m, to_m, parts: vec![part(batch)] }
 }
 
 fn drawn(t: &TierRows, looks: &[Look]) -> (usize, Batches) {
@@ -92,6 +96,28 @@ fn the_swap_goes_out_with_the_scale_and_its_fade_with_it() {
 }
 
 #[test]
+fn three_levels_fade_one_over_the_other_and_never_leave_a_gap() {
+    let mut t = TierRows::default();
+    ship(&mut t, 1, 1_000.0);
+    t.own[0].marks = vec![(Some(0), part(30))];
+    let levels = vec![level(4_000.0, 5_000.0, 1), level(8_000.0, 9_000.0, 10), level(13_000.0, 14_000.0, 20)];
+    let looks = [Look { swaps: vec![Swap { section: None, near: vec![part(0)], levels }], ..Look::default() }];
+    let mut out = Batches::default();
+    for scale in [1.0, 2.0] {
+        for metres in (3_000..15_000).step_by(50) {
+            t.positions[0] = Vector3::new(0.0, 0.0, -(metres as f32 * scale as f32));
+            assert_eq!(fill(&t, &Rotors::default(), &looks, &view(1.0, scale), &mut out), 1);
+            let drawn: Vec<usize> = (0..out.data.len()).filter(|&k| !out.data[k].is_empty()).collect();
+            let whole: Vec<usize> = drawn.iter().copied().filter(|k| [0, 1, 10, 20].contains(k)).collect();
+            let want = [(5_000, 0), (9_000, 1), (14_000, 10)].iter().find(|(to, _)| metres < *to).map_or(20, |&(_, k)| k);
+            assert_eq!(whole, [want], "{metres} m: one level whole, whatever fades in over it");
+            assert_eq!(drawn.contains(&30), metres < 5_000, "{metres} m: the marks go with the full hull");
+            assert!(drawn.len() - whole.len() - usize::from(drawn.contains(&30)) <= 1, "{metres} m: one fade at a time");
+        }
+    }
+}
+
+#[test]
 fn a_section_stands_as_the_ships_drum_is_turned_and_carries_its_swap_with_it() {
     let mut t = TierRows::default();
     ship(&mut t, 1, 20_000.0);
@@ -105,7 +131,7 @@ fn a_section_stands_as_the_ships_drum_is_turned_and_carries_its_swap_with_it() {
     rotors.set(1, vec![Rotor { turn: 0.3, ..piece.clone() }, piece]);
     rotors.turn_on(1, 2.0);
     look.swaps[0].section = Some(0);
-    look.swaps[0].far[0].section = Some(0);
+    look.swaps[0].levels[0].parts[0].section = Some(0);
     let (_, out) = turning(&t, &rotors, &[look]);
     let want = t.bases[0] * Basis::from_axis_angle(axis, 1.5);
     let at = t.positions[0] + t.bases[0] * pivot;

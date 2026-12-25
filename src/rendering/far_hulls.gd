@@ -43,6 +43,7 @@ var _mark_quad: QuadMesh = null
 var _drawn: PackedInt32Array = []
 # How the far meshes are used, where ships go into the tier, m, and the core, as the looks were last handed over.
 var _mode: FarMeshRange.Mode = FarMeshRange.Mode.AUTO
+var _level: int = FarMeshRange.LAST_LEVEL
 var _edge_m: float = 0.0
 var _core: Object = null
 
@@ -217,7 +218,7 @@ func _add_look(key: Array, look: FarHullLook) -> int:
 	_looks.append(look)
 	_by_look[key] = _looks.size() - 1
 	if _core != null:
-		look.hand_to(_core, _looks.size() - 1, _mode, _edge_m)
+		look.hand_to(_core, _looks.size() - 1, _edge_m)
 	return _looks.size() - 1
 
 
@@ -340,7 +341,7 @@ func _node_of(index: int) -> MultiMeshInstance3D:
 
 # The looks and nodes again when what they hang on changed: the console's far mesh mode, the tier's edge, or the core itself.
 func _hand_over(core: Object) -> void:
-	if core == _core and _mode == FarMeshRange.mode and _edge_m == TierDirector.edge_m():
+	if core == _core and _mode == FarMeshRange.mode and _level == FarMeshRange.level and _edge_m == TierDirector.edge_m():
 		return
 	if core != _core:
 		_core = core
@@ -348,9 +349,10 @@ func _hand_over(core: Object) -> void:
 			if _batches[index].node != null:
 				core.tier_set_batch(index, _batches[index].node.multimesh.get_rid())
 	_mode = FarMeshRange.mode
+	_level = FarMeshRange.level
 	_edge_m = TierDirector.edge_m()
 	for index: int in _looks.size():
-		_looks[index].hand_to(core, index, _mode, _edge_m)
+		_looks[index].hand_to(core, index, _edge_m)
 
 
 # How much the camera enlarges: its projection's height scale.

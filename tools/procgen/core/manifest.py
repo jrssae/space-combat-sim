@@ -8,6 +8,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from . import far_levels
+
 MANIFEST_NAME = "manifest.json"
 KIND_ASSET = "asset"  # the default: a generated model (``aabb_*``, ``centroid_offset``, usually a textured ``mesh``)
 KIND_AUDIO = "audio"  # a sound set: ``sounds`` and no bounds
@@ -270,6 +272,8 @@ def validate_mesh_section(entry: Any) -> None:
             raise ValueError(f"manifest mesh.lods[{index}].triangles must be a positive integer")
         if lod["triangles"] >= entry["triangles"]:
             raise ValueError(f"manifest mesh.lods[{index}] is no lighter than the mesh it stands in for: {lod['triangles']} of {entry['triangles']} triangles")
+    if wrong := far_levels.problems(lods):
+        raise ValueError("manifest mesh." + "; mesh.".join(wrong))
 
 
 def _validate_livery(livery: Any) -> None:

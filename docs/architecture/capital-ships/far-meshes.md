@@ -30,11 +30,16 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   surfaces seen from outside facing the same way (six bins), colour in linear light; ORM and glow the same; a flat normal map (the
   skin is faceted). The surface entry is the hull's, without the detail tile and texture sets, so the far mesh is drawn by
   `MeshAssets.load_textured` with the hull's own material kinds (sheen, band tints).
-- **Manifest.** The piece's `mesh.lods[0]` (the textured mesh's contract): `file`, `triangles`, `from_m` (7.9 hull lengths: an
+- **Levels (M10-T134).** A hull has a list of far levels (`core/far_levels.py`: `FarLevel`, `CapitalSpec.far_levels`), nearest first,
+  each with its own distance, triangles and grid, each made from the finished piece. The last is what "the far mesh" means everywhere:
+  wireframes, outline solids, the shadow copy and the tier's early swap use it alone. Every hull has that one; the Omega has a
+  nearer one too (files `_mid`, 24 k triangles asked on a grid of 768 cells, from 4.1 lengths: 7.0 km), as it costs the most to draw whole.
+  `far_levels.problems` holds the order: farther, lighter, and no fade begun before the level before is whole.
+- **Manifest.** The piece's `mesh.lods`, nearest first, each entry (the textured mesh's contract): `file`, `triangles`, `from_m` (7.9 hull lengths: an
   Omega at 13.5 km), `margin_m` (a tenth of it), the atlas and surfaces, `outline_iou`.
-- **The swap.** `RenderPiece` adds `FarMesh` with `visibility_range_begin` at `from_m` and `VISIBILITY_RANGE_FADE_SELF` over the
+- **The swap.** `RenderPiece` adds a node a level (`far_nodes`; the last is `far_node`, `FarMesh`) with `visibility_range_begin` at `from_m` and `VISIBILITY_RANGE_FADE_SELF` over the
   margin; the full mesh and every other child of the piece (bay halls, and the marks and doors `CapitalShip` adds, then
-  `hide_when_far`) take it as their `visibility_parent`. Godot draws a dependent while its parent is hidden for being near or is
+  `hide_when_far`) take the nearest level as their `visibility_parent`, and each level the next one, so no level needs an end range. Godot draws a dependent while its parent is hidden for being near or is
   fading, so the full hull stays opaque under the far mesh fading in, and stops only once the far mesh is opaque: never a frame
   with neither, no pop, and no flapping on the boundary, since the fade is a function of distance alone (the hysteresis is the band).
   Only the fading far mesh goes through the transparent pass. A rotor's picture builds its own far mesh, turning with its pivot.
@@ -46,7 +51,8 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   `FramePasses`, it runs after the cameras and before `FarHulls`, so a cut has its own ranges from its first frame, and it writes to the
   nodes only on a new step. The freighters' far meshes (`HullFarMesh`) are in the same list. Plumes, lifts and gun barrels still end at
   fixed distances.
-- **Console.** `capital far [auto|full|far]` (every live far mesh and every one built after: by distance, never, always), provider
+- **Console.** `capital far [auto|full|far|<level>]` (every live far mesh and every one built after: by distance, never, always the
+  last, always level 1, 2 and on), provider
   key `capital.far_mesh`.
 - **Measured** (RX 6950 XT, 1920x1080, the HEAD hulls of 2026-11-27; `scripts/far_mesh_probe.sh`): see `docs/assets-capital.md`,
   "Far meshes". At 15 km an Omega draws 3.1 k triangles instead of 17.9 k, a Nova 6.2 k instead of 24.1 k;
@@ -57,7 +63,7 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   the console's modes, a hulk's glow, the chunks), `test_far_swaps` (the lens's step on every live node).
 - **Known gaps.** The Nova keeps its side outline at 0.949 even at twice the budget (6.2 k): the thinning eats its thin side struts
   first. The full hull's window lights show as sharp dots at range (tiny triangles caught at pixel centres); the far atlas spreads
-  them into a faint glow of the same light. No intermediate level yet (the maintainer's call, after T68's Omega).
+  them into a faint glow of the same light. Only the Omega has a second level: another hull's would save under 0.005 ms.
 - **Babylon 5 and the raider strike carrier (T125).** Both have far meshes for the HUD's wireframe (§18.20). The 8 km station's two
   pieces (its generator removed in M10-T141; `babylon5_station_ref` writes its own) took 9 000 triangles on a grid of 768 cells: its frame's thin solar arrays, edge
   on in the front view, hold the 0.95 outline only there (frame 9.5 k, drum 4.4 k, against 31 k and 28 k). Their files end in

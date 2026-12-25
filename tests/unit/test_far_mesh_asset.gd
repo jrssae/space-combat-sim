@@ -35,7 +35,7 @@ func test_every_piece_draws_its_far_mesh_past_the_swap() -> void:
 			assert_eq(name, "rotor", "only the test hull's few-sided rotor is lighter than its far mesh would be")
 			assert_null(piece.far_node, "drawn in full at every range")
 			continue
-		var lod: Dictionary = lods[0]
+		var lod: Dictionary = lods.back()
 		assert_not_null(piece.far_node, "%s: %s" % [name, GEN_ASSETS_HINT])
 		if piece.far_node == null:
 			continue
@@ -70,6 +70,29 @@ func test_what_is_added_later_goes_with_the_full_mesh() -> void:
 	piece.hide_when_far()
 	assert_eq(mark.get_node(mark.visibility_parent), piece.far_node, "a mark or a door added by the ship")
 	assert_true(piece.far_node.visibility_parent.is_empty(), "the far mesh depends on nothing")
+
+
+func test_a_piece_with_two_levels_hangs_each_on_the_next() -> void:
+	var omega: Dictionary = MeshAssets.read_manifest("ea_omega")
+	var piece := RenderPiece.new()
+	add_child_autofree(piece)
+	piece.build(ShipSpec.ASSET_ROOT.path_join("ea_omega"), (omega.get("pieces", {}) as Dictionary).get("drum", {}))
+	assert_eq(piece.far_nodes.size(), 2, GEN_ASSETS_HINT)
+	if piece.far_nodes.size() != 2:
+		return
+	var near: MeshInstance3D = piece.far_nodes[0]
+	assert_same(piece.far_node, piece.far_nodes[1], "the far mesh is the last level")
+	assert_eq(near.get_node(near.visibility_parent), piece.far_node)
+	assert_true(piece.far_node.visibility_parent.is_empty())
+	var full: MeshInstance3D = piece.get_node("HullMesh") as MeshInstance3D
+	assert_eq(full.get_node(full.visibility_parent), near, "what is nearer hangs on the near level")
+	assert_eq(near.visibility_range_end, 0.0, "its parent hides it: no end of its own, so no gap")
+	assert_lt(near.visibility_range_begin + near.visibility_range_begin_margin, piece.far_node.visibility_range_begin - piece.far_node.visibility_range_begin_margin)
+	FarSwaps.set_mode(FarMeshRange.Mode.FAR, 0)
+	assert_true(near.visible and not piece.far_node.visible, "level 1 alone")
+	assert_almost_eq(near.visibility_range_begin, FarMeshRange.ALWAYS_M, 1e-6)
+	FarSwaps.set_mode(FarMeshRange.Mode.FAR)
+	assert_true(near.visible and piece.far_node.visible, "the far mesh hides the near level, and through it the full mesh")
 
 
 func test_the_console_mode_reaches_every_live_piece() -> void:

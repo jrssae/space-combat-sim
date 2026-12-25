@@ -44,7 +44,7 @@ func test_near_its_outside_and_gun_pairs_cast_and_nothing_else() -> void:
 		var wanted: Array[String] = []
 		for piece: RenderPiece in CapitalShadows.pieces_of(ship):
 			for node: Node in piece.get_children():
-				if node == piece.far_node or node.name == &"HullMesh" or node.name.begins_with("Sec_"):
+				if piece.is_far_level(node) or node.name == &"HullMesh" or node.name.begins_with("Sec_"):
 					wanted.append(String(ship.get_path_to(node)))
 		for part: MeshInstance3D in CapitalShadows.gun_parts_of(ship):
 			wanted.append(String(ship.get_path_to(part)))

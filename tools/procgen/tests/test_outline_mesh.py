@@ -112,8 +112,10 @@ class OutlineFiles(unittest.TestCase):
         _write(out / "hull_far.glb", *_box((0, 0, 0), (40, 10, 10)))
         _write(out / "drum.glb", *_box((0, 0, 0), (10, 10, 10)))
         return {"aabb_min": [-20, -5, -5], "aabb_max": [20, 8.5, 5],
-                "mesh": {"file": "hull.glb", "lods": [{"file": "hull_far.glb", "triangles": 12, "from_m": 500.0}]},
-                "pieces": {"hull": {"mesh": {"file": "hull.glb", "lods": [{"file": "hull_far.glb", "triangles": 12, "from_m": 500.0}]}},
+                "mesh": {"file": "hull.glb", "lods": [{"file": "hull_mid.glb", "triangles": 24, "from_m": 200.0},
+                                                          {"file": "hull_far.glb", "triangles": 12, "from_m": 500.0}]},
+                "pieces": {"hull": {"mesh": {"file": "hull.glb", "lods": [{"file": "hull_mid.glb", "triangles": 24, "from_m": 200.0},
+                                                                           {"file": "hull_far.glb", "triangles": 12, "from_m": 500.0}]}},
                            "drum": {"mesh": {"file": "drum.glb", "lods": []}}}}
 
     def test_each_entry_gets_its_outline_beside_its_source(self) -> None:
@@ -122,7 +124,7 @@ class OutlineFiles(unittest.TestCase):
             manifest = self._asset(out)
             written = om.add_outlines(out, manifest)
             self.assertEqual(sorted(p.name for p in written), ["drum_outline.glb", "hull_far_outline.glb"],
-                             "the far mesh is the source; a hull and its piece share one file")
+                             "the last far level is the source; a hull and its piece share one file")
             entry = manifest["mesh"]["outline"]
             self.assertEqual(entry["file"], "hull_far_outline.glb")
             self.assertEqual(entry["source"], "hull_far.glb")

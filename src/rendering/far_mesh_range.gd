@@ -4,6 +4,7 @@ extends RefCounted
 ## the swap, per camera and with no script per frame: the far mesh fades in over `margin_m` either side of `from_m`, drawn over
 ## the full hull while that is still opaque; the full hull and what rides on it (its marks, doors and bay halls) are the far
 ## mesh's visibility dependents, so they stop drawing only once the far mesh is opaque and come back as soon as it starts to fade.
+## A piece can have several levels, each the visibility parent of the one before it (`levels_of`).
 ## There is never a frame with neither, and the fade, a function of distance alone, cannot flap at the boundary. Pure.
 ##
 ## The distances are for a view of `VIEW_FOV_DEG`. A longer lens moves them out by `scale_of` its step, so a hull changes at the same
@@ -15,10 +16,13 @@ enum Mode { AUTO, FULL, FAR }
 
 ## The mode the pieces built from now on take, and `FarSwaps.set_mode` gives the live ones.
 static var mode: Mode = Mode.AUTO
+## The level that `Mode.FAR` draws, 0 the nearest; past a piece's last, its last (the far mesh).
+static var level: int = LAST_LEVEL
 
 ## What a piece's camera sees at a distance: the full mesh alone, both (the far one fading in) or the far mesh alone.
 enum Shown { FULL, BOTH, FAR }
 
+const LAST_LEVEL: int = 1000
 ## Below this a range is off in Godot; the far mesh drawn from here on counts as always.
 const ALWAYS_M: float = 0.001
 ## How long the fade is, m, for a ship whose far mesh takes over as it goes into the low-attention tier (`in_tier`).
@@ -35,13 +39,26 @@ const STEP_HELD: float = 1.5
 const STEP_SLACK: float = 0.001
 
 
-## The piece's far level of detail (its manifest `mesh.lods` entry), or empty when it has none.
-static func lod_of(mesh_entry: Dictionary) -> Dictionary:
+## The piece's far levels of detail (its manifest's `mesh.lods`), the nearest first; each takes over from the one before.
+static func levels_of(mesh_entry: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	var lods: Variant = mesh_entry.get("lods", [])
-	if not lods is Array or (lods as Array).is_empty() or not (lods as Array)[0] is Dictionary:
-		return {}
-	var lod: Dictionary = (lods as Array)[0]
-	return lod if not String(lod.get("file", "")).is_empty() and float(lod.get("from_m", 0.0)) > 0.0 else {}
+	for lod: Variant in lods if lods is Array else []:
+		if lod is Dictionary and not String(lod.get("file", "")).is_empty() and float(lod.get("from_m", 0.0)) > 0.0:
+			out.append(lod)
+	return out
+
+
+## The piece's far mesh: the last of its levels, or empty when it has none.
+static func lod_of(mesh_entry: Dictionary) -> Dictionary:
+	var levels: Array[Dictionary] = levels_of(mesh_entry)
+	return levels.back() if not levels.is_empty() else {}
+
+
+## How level `index` of a piece with `count` is used now. To draw one level alone, those before it count as taken over too, so what hangs on
+## them stays hidden, and those after it never come in.
+static func mode_of(index: int, count: int) -> Mode:
+	return Mode.FULL if mode == Mode.FAR and index > mini(level, count - 1) else mode
 
 
 ## The far level as a ship in the low-attention tier uses it: a body goes in at `edge_m`, and one whose far mesh would only take
@@ -130,6 +147,11 @@ static func far_alpha(distance_m: float, lod: Dictionary, p_mode: Mode, scale: f
 	var begin: float = begin_m(lod, p_mode, scale)
 	var margin: float = margin_m(lod, p_mode, scale)
 	return smoothstep(0.0, 1.0, (distance_m - (begin - margin)) / (2.0 * margin))
+
+
+## The level a console's `text` names, 0 for its "1", or -1 for none.
+static func level_named(text: String) -> int:
+	return maxi(int(text) - 1, -1) if text.is_valid_int() else -1
 
 
 ## The mode named `text` (`auto`, `full`, `far`), or -1.

@@ -30,14 +30,20 @@ pub struct Part {
     pub tinted: bool,
 }
 
-/// One piece's change from its full meshes (`near`) to its far mesh, which fades in between `from_m` and `to_m` over them.
-pub struct Swap {
-    pub section: Option<usize>,
+/// A lighter stand-in for a piece, which fades in between `from_m` and `to_m` over whatever is drawn nearer. `middle` is what the
+/// distance is measured to.
+pub struct Level {
     pub middle: Vector3,
     pub from_m: f64,
     pub to_m: f64,
+    pub parts: Vec<Part>,
+}
+
+/// One piece's change from its full meshes (`near`) to its far levels, the nearest first.
+pub struct Swap {
+    pub section: Option<usize>,
     pub near: Vec<Part>,
-    pub far: Vec<Part>,
+    pub levels: Vec<Level>,
 }
 
 /// What ships of one kind are drawn with.
@@ -153,15 +159,19 @@ pub fn fill(t: &TierRows, rotors: &Rotors, looks: &[Look], view: &View, out: &mu
         turned.extend(look.sections.iter().map(|&k| pieces.get(k).map_or(hull, |r| r.pose(&hull))));
         let ship = Ship { hull, turned: &turned, own, view };
         for (k, swap) in look.swaps.iter().enumerate() {
-            let middle = place(ship.frame(swap.section), swap.middle);
-            let alpha = far_alpha(distance(middle, view.eye), swap.from_m * view.swap_scale, swap.to_m * view.swap_scale);
-            if alpha < 1.0 {
+            // From the farthest level in, until one hides all that is nearer.
+            let hidden = swap.levels.iter().rev().any(|level| {
+                let middle = place(ship.frame(swap.section), level.middle);
+                let alpha = far_alpha(distance(middle, view.eye), level.from_m * view.swap_scale, level.to_m * view.swap_scale);
+                if alpha > 0.0 {
+                    let step = if alpha < 1.0 { fade_batch(alpha) } else { 0 };
+                    level.parts.iter().for_each(|p| ship.draw(p, step, out));
+                }
+                alpha >= 1.0
+            });
+            if !hidden {
                 swap.near.iter().for_each(|p| ship.draw(p, 0, out));
                 own.marks.iter().filter(|(of, _)| *of == Some(k)).for_each(|(_, p)| ship.draw(p, 0, out));
-            }
-            if alpha > 0.0 {
-                let step = if alpha < 1.0 { fade_batch(alpha) } else { 0 };
-                swap.far.iter().for_each(|p| ship.draw(p, step, out));
             }
         }
         look.loose.iter().for_each(|p| ship.draw(p, 0, out));

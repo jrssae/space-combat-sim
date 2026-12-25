@@ -6,7 +6,46 @@ extends GutTest
 const LOD: Dictionary = {"file": "x_far.glb", "triangles": 3000, "from_m": 13500.0, "margin_m": 1350.0}
 
 
-func test_the_far_level_is_the_first_lods_entry_with_a_file_and_a_distance() -> void:
+const NEAR: Dictionary = {"file": "x_mid.glb", "triangles": 24000, "from_m": 7000.0, "margin_m": 700.0}
+
+
+func after_each() -> void:
+	FarMeshRange.mode = FarMeshRange.Mode.AUTO
+	FarMeshRange.level = FarMeshRange.LAST_LEVEL
+
+
+func test_the_last_level_is_the_far_mesh() -> void:
+	assert_eq(FarMeshRange.levels_of({"lods": [NEAR, LOD]}), [NEAR, LOD] as Array[Dictionary])
+	assert_eq(FarMeshRange.lod_of({"lods": [NEAR, LOD]}), LOD)
+	assert_eq(FarMeshRange.levels_of({"lods": [{"file": ""}, LOD]}), [LOD] as Array[Dictionary], "one never made is left out")
+	assert_eq(FarMeshRange.levels_of({}), [] as Array[Dictionary])
+
+
+func test_levels_leave_no_gap_and_no_overlap_at_any_scale() -> void:
+	var auto := FarMeshRange.Mode.AUTO
+	for scale: float in [1.0, 1.35, 13.45]:
+		for km: int in range(1, 20):
+			var d: float = km * 1000.0 * scale
+			var near: FarMeshRange.Shown = FarMeshRange.shown(d, NEAR, auto, scale)
+			var far: FarMeshRange.Shown = FarMeshRange.shown(d, LOD, auto, scale)
+			assert_true(far == FarMeshRange.Shown.FULL or near == FarMeshRange.Shown.FAR, "%.0f m: the far mesh only comes in over a whole near level" % d)
+
+
+func test_one_level_alone_hides_those_before_it_and_leaves_out_those_after() -> void:
+	var full := FarMeshRange.Mode.FULL
+	var far := FarMeshRange.Mode.FAR
+	FarMeshRange.mode = far
+	assert_eq([FarMeshRange.mode_of(0, 2), FarMeshRange.mode_of(1, 2)], [far, far], "the last")
+	FarMeshRange.level = FarMeshRange.level_named("1")
+	assert_eq([FarMeshRange.mode_of(0, 2), FarMeshRange.mode_of(1, 2), FarMeshRange.mode_of(0, 1)], [far, full, far])
+	FarMeshRange.level = FarMeshRange.level_named("2")
+	assert_eq([FarMeshRange.mode_of(0, 2), FarMeshRange.mode_of(1, 2), FarMeshRange.mode_of(0, 1)], [far, far, far], "a hull of one level draws that")
+	FarMeshRange.mode = FarMeshRange.Mode.AUTO
+	assert_eq(FarMeshRange.mode_of(1, 2), FarMeshRange.Mode.AUTO)
+	assert_eq([FarMeshRange.level_named("near"), FarMeshRange.level_named("0"), FarMeshRange.level_named("-3")], [-1, -1, -1])
+
+
+func test_the_far_level_is_the_last_lods_entry_with_a_file_and_a_distance() -> void:
 	assert_eq(FarMeshRange.lod_of({"lods": [LOD]}), LOD)
 	assert_true(FarMeshRange.lod_of({"lods": []}).is_empty(), "a hull built before T89")
 	assert_true(FarMeshRange.lod_of({}).is_empty())

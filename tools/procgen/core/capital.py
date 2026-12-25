@@ -38,7 +38,7 @@ from ..parts import mass_centroid, total_mass
 from ..styles.capital import CapitalStyle
 from . import civilian as cv
 from . import collision as col
-from . import crossing, far_mesh, glyphs, hull_decals
+from . import crossing, far_levels, far_mesh, glyphs, hull_decals
 from .budgets import LOW_SHRINK, low_set_mb, texture_mb
 from .context import AssetOutputs, BuildContext
 from .image import write_png
@@ -133,6 +133,7 @@ class CapitalSpec:
     markings: tuple[tuple[str, Marking], ...] = ()  # painted or lit decals baked into the hull's maps, by the module they belong to
     piece_surface: Mapping[str, Mapping[str, Any]] = dataclasses.field(default_factory=dict)  # more keys for one piece's opaque surface entries
     far_care: far_mesh.FarCare = far_mesh.FarCare()  # what its far meshes are cut with
+    far_levels: tuple[far_levels.FarLevel, ...] = far_levels.STANDARD  # the lighter meshes that stand in for it, nearest first
 
 
 # --- the section model (pure) ------------------------------------------------------------------------------------------
@@ -366,7 +367,7 @@ def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         return outputs
     # Made from the finished pieces once the build's working data is gone: the far meshes read them back from disk (M10-T89).
     manifest = outputs.manifest
-    files = far_mesh.add_far_meshes(Path(ctx.out_dir), manifest, spec.ship_class, care=spec.far_care)
+    files = far_mesh.add_far_meshes(Path(ctx.out_dir), manifest, spec.ship_class, care=spec.far_care, levels=spec.far_levels)
     files = far_mesh.without_heavier(Path(ctx.out_dir), manifest, files)
     validate_manifest(manifest)
     for piece in manifest["pieces"].values():

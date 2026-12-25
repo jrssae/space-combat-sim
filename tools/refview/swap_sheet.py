@@ -49,7 +49,7 @@ def main(assets: Path, shots: Path, out: Path, ids: list[str]) -> None:
     draw = ImageDraw.Draw(image)
     for row, asset in enumerate(ids):
         mesh = json.loads((assets / asset / "manifest.json").read_text(encoding="utf-8"))["mesh"]
-        far = mesh["lods"][0]
+        far = mesh["lods"][-1]
         y = row * (size[1] + LABEL_H)
         draw.text((10, y + 6), f"{asset} at {far['from_m']:.0f} m, its far mesh's swap distance", fill=INK, font=font(22))
         draw.text((10, y + 32), f"left: the hull and its importer levels ({mesh['triangles']} triangles whole)", fill=INK, font=font(18))
