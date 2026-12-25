@@ -36,11 +36,20 @@ block in the notch with the hood on its sunk top; the dorsal block, the bar aft 
 the fin, the tower with its slotted crown and three bent vanes, the bell on its aft face; the box with its wedge front, the rear
 chamfer, the aft cut and the two grilles (five slots each) on its top. Every port sits on the skin and fires clear (T108's audit):
 the retros on the middle vane's front (±15.0, 5.0, 35.69, on the thinned vane; T14's were 6 cm inside it), the mains in the bells' mouths (exit z 44.72), the 14 RCS
-ports on the prong tips, fin tips and box's aft corners. The cockpit eye moves to (0, 0.7, 10.4), inside the hood under the
-cockpit's roof (at T14's y 1.2 the roof, 0.45 m above, filled the top of the view), 1.1 m behind the hood's glass front.
+ports on the prong tips, fin tips and box's aft corners. The cockpit eye is at (0, 0.7, 12.0), on the bridge ("The bridge", below).
 
 **Kept:** the paint (above), the seam layout (`layouts.narn`), the ShipSpec (mass, inertia), the four chunks, the hardpoints'
 contract, the turret seats on the crowns, the catalogue entry (70.0 x 46.0 m; the height reads 18.1 for 18.0: the measured crowns and box floor sit 3 cm further out).
+
+**The bridge** (`tools/procgen/parts/narn_transport_cockpit.py`, `cockpit_interior.obj`): the Frazi's cockpit at the size of a bridge, in its own
+materials (`fz_cockpit_*`) with its light baked the same way.
+- **Windows:** the canopy hood's own. The beams stand along the hood's creases (`HOOD_FOOT`, `HOOD_HEAD`, its corners), the green lattice
+  on the two beside the front pane; a brow with key rows and lamp banks closes the top.
+- **Room:** the Frazi's dash with the uniform three screens and lamp row, a desk of lamps and keys along the windows' foot, red ribbed
+  strips on the walls and ceiling, triangular lamp panels, the green sign on the bulkhead, seats, a lower deck either side of the pilot's.
+- **View:** the cockpit block's paints carry `canopy` in their names (`cabin_kit.cleared`), so the game leaves the block out while the pilot
+  looks through it. Outside, the hull and its textures are the same.
+- The ceiling and the brow's corners reach up to 0.46 m past the hood's skin. The room is drawn only in the cockpit view, so this never shows.
 
 **Scores** (`tools/procgen/tests/test_narn_transport_recipe.py`; "before" is T14's build on the same planes):
 

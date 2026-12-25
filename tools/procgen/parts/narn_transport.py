@@ -45,7 +45,7 @@ WING_END_Z = 46.65  # where each crescent half ends aft, the far end of its seam
 # T14's masses (kg) by part, kept: the plates share the dorsal's by skin, the vanes the tower's.
 MASSES = {"crescent_centre": 150_000.0, "crescent_r": 80_000.0, "cockpit": 50_000.0, "dorsal": 12_000.0, "fin_r": 12_000.0,
           "tower_r": 49_000.0, "box": 450_000.0}  # fmt: skip
-EYE = (0.0, 0.7, 10.4)  # inside the canopy hood under its roof, looking out through its front
+EYE = (0.0, 0.7, 12.0)  # on the bridge, behind the canopy hood's front pane
 THRUST = (15.0, 5.0)  # the main nozzles' axis on the towers' aft faces (x, y)
 CROWN_CENTRE = (14.85, 41.715)  # the middle of the tower's slotted crown (x, z), where the turret sits
 NOZZLE = NozzleSpec(throat_r=0.95, exit_r=1.4, length=0.9, wall=0.08, segments=24, profile_steps=3, mass_kg=4_000.0)

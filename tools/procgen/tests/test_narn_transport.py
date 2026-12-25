@@ -22,6 +22,7 @@ from tools.procgen.core.color import capture_albedo, linear_to_srgb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.obj import read_obj
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
+from tools.procgen.tests.cabin_checks import assert_built_cabin
 from tools.procgen.tests.mesh_checks import (
     TEST_OPTIONS,
     assert_chunks_cut_the_hull,
@@ -88,7 +89,7 @@ class NarnTransportTests(unittest.TestCase):
 
     # --- files, manifest, budgets ------------------------------------------------------------------------------------
     def test_all_files_are_written_and_listed(self) -> None:
-        expected = {narn.OBJ_NAME, "narn_transport.mtl", narn.HARDPOINTS_NAME, "manifest.json"}
+        expected = {narn.OBJ_NAME, "narn_transport.mtl", narn.HARDPOINTS_NAME, "manifest.json", "cockpit_interior.obj", "cockpit_interior.mtl"}
         for stem in ("narn_transport", "narn_transport_turret"):
             expected |= {f"{stem}.glb"} | {f"{stem}_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         # The hull's low texture set (M5-T40); the turret has no layouts, so one set.
@@ -266,15 +267,21 @@ class NarnTransportTests(unittest.TestCase):
         self.assertEqual(eye[0, 0], 0.0)
         cockpit = [c for c in self.hp["collision"] if c["name"].startswith("cockpit")]
         self.assertTrue(any(inside_primitive(eye, c, 0.0)[0] for c in cockpit), "inside the cockpit block")
-        # Closed in by hull: the windscreen just ahead, the block's roof just above, the keel below.
+        # Closed in by hull: the windscreen ahead over the dash, the block's roof above, the keel below.
         x, y, z = (self.xyz[:, k] - eye[0, k] for k in range(3))
         near_x = np.abs(x) < 0.5
         ahead = -z[near_x & (np.abs(y) < 0.5) & (z < 0.0)]
         above = y[near_x & (np.abs(z) < 0.5) & (y > 0.0)]
         below = -y[near_x & (np.abs(z) < 0.5) & (y < 0.0)]
-        for label, gaps, reach in (("ahead", ahead, 1.5), ("above", above, 1.5), ("below", below, 5.0)):
+        for label, gaps, reach in (("ahead", ahead, 5.0), ("above", above, 2.5), ("below", below, 5.0)):
             self.assertGreater(len(gaps), 0, f"no hull {label} of the eye: it is outside the ship")
             self.assertLess(float(gaps.min()), reach, f"the hull {label} of the eye is too far")
+
+    def test_the_bridge_is_built_and_the_block_round_it_is_left_out_of_its_view(self) -> None:
+        assert_built_cabin(self, self.dir_a, self.hp)
+        for chunk in self.hp["chunks"]:
+            clear = {"canopy" in name for name in read_obj(self.dir_a / chunk["obj"]).materials}
+            self.assertEqual(True in clear, chunk["name"] == "cockpit", chunk["name"])
 
     def test_chase_anchor_is_behind_and_above_by_the_length(self) -> None:
         anchor = self.hp["chase_anchor"]["position"]
