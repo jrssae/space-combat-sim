@@ -61,7 +61,7 @@ def _style(name: str, hull: int, panel: int, dark: int, metallic: float) -> Styl
         "canopy_glass": Material(f"{name}_canopy", capture_albedo(GLASS_SRGB), metallic=0.3, roughness=0.12),
         "canopy_frame": Material(f"{name}_canopy_frame", capture_albedo(dark), metallic=0.5),
         "nozzle": Material(f"{name}_nozzle", capture_albedo(dark), metallic=0.6),
-        "nozzle_throat": Material(f"{name}_drive", capture_albedo(0x6C7CB0), metallic=0.3, emissive=lin(GLOW_SRGB), emissive_strength=2.5),
+        "nozzle_throat": Material(f"{name}_drive", capture_albedo(0x6C7CB0), metallic=0.3, emissive=lin(GLOW_SRGB), emissive_strength=2.5, drive=True),
         "barrel": Material(f"{name}_barrel", capture_albedo(dark), metallic=0.6),
         "bore": Material(f"{name}_bore", capture_albedo(0x10101A)),
         "interior": Material(f"{name}_interior", capture_albedo(0x10101A)),

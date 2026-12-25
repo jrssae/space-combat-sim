@@ -27,6 +27,7 @@ ram_lethal_dv_mps = 12.0
 has_cockpit_interior = false
 engine_glow_color = Color(0.9, 1.3, 2, 1)
 main_plumes = false
+engine_idle_glow = 0.2
 damage_layout = &""
 weapon = ExtResource("2_weapon")
 tier_hit_scale = 1.0

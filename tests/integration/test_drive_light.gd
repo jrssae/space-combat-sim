@@ -5,6 +5,7 @@ extends GutTest
 ## data it needs. How it looks is (H).
 
 const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus"]
+const FLYER: StringName = &"minbari_flyer"
 const REST: float = 0.2
 const SPEED_UP: float = 4.0
 const FAR_OFF_MPS: float = 400.0
@@ -175,8 +176,33 @@ func _assert_tips(tips: CapitalTipLights, level: float, what: String) -> void:
 		assert_almost_eq(tips.drawn(i).r, tips.tints[i].r * (level if tips.engines[i] >= 0 else 1.0), 0.03, "%s: light %d" % [what, i])
 
 
+func test_the_flyers_drive_follows_its_thrust() -> void:
+	var world := WorldFrame.new()
+	add_child_autofree(world)
+	var projectiles := Node3D.new()
+	world.add_child(projectiles)
+	var flyer: Combatant = ShipAssembly.build(ShipCatalog.spec_for(FLYER), world, projectiles, {ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE, ShipAssembly.OPT_DISPLAY_NAME: "Flyer"})
+	world.spawn(flyer.ship, world.to_universe(Vector3.ZERO))
+	await wait_physics_frames(2)
+	var hull := flyer.ship.get_node(^"Hull") as MeshInstance3D
+	assert_false(DriveLight.materials_of(hull.mesh).is_empty(), "its tail is on a surface of its own")
+	flyer.ship.set_assist(false)
+	for thrust: float in [0.0, 1.0, 0.0]:
+		var command := FlightCommand.new()
+		command.main_left = thrust
+		command.main_right = thrust
+		flyer.ship.set_flight_command(command)
+		await wait_physics_frames(3)
+		flyer.thrusters.advance(1.0)
+		flyer.thrusters.advance(1.0)
+		var shown: Vector4 = hull.get_instance_shader_parameter(DriveLight.LEVELS)
+		assert_almost_eq(shown[0], REST if thrust == 0.0 else 1.0, 0.02, "thrust %.0f" % thrust)
+	flyer.thrusters.reset()
+	assert_almost_eq((hull.get_instance_shader_parameter(DriveLight.LEVELS) as Vector4)[0], REST, 1e-4, "back in play it starts as it coasts")
+
+
 func test_a_piece_of_a_broken_ship_has_no_drive_light() -> void:
-	for type: StringName in HULLS:
+	for type: StringName in HULLS + [FLYER]:
 		var spec: ShipSpec = ShipCatalog.hull_spec(type) if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
 		var dir: String = Ship.asset_dir(spec)
 		var hardpoints: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(spec.hardpoints_path()))

@@ -61,7 +61,7 @@ No docking_ports entry; the Flyer lands in a bay (Q93).
 | Inertia; RCS torque | (7.5, 9.0, 1.9) x 10⁶ kg m²; (9.0, 10.8, 2.9) MN m |
 | Hull points (`loadouts.json`) | 300 |
 | Guns | `assets/weapons/minbari_flyer_plasma.tres`: the Starfury's `pulse_cannon_ef` numbers (10 a shot, the pair 8 shots a second, the same capacitor). Since 2026-12-03 (Q122, M10-T58) each shot is a green beam pulse, not a bolt: an instant lance 1.5 km long, drawn for 0.1 s, the Nial's green (`beam_kind` pulsed, `beam_range_m` 1500; `docs/assets-fighters.md`, "The gun"; architecture §22, "Fighter lances") |
-| Plumes | none from the drive: its nozzle lights follow the thrust and the spindles' tails glow on the hull; plumes from the blades' four forward pods when it brakes or turns, and from the inner pods, swung against the thrust, when it slides sideways or vertically (Q97) |
+| Plumes | none from the drive: its nozzle lights and the glow on the spindles' tails follow the thrust, the glow at a fifth while it coasts (`../../assets-capital/engine-light.md`); plumes from the blades' four forward pods when it brakes or turns, and from the inner pods, swung against the thrust, when it slides sideways or vertically (Q97) |
 
 ## Compare command
 

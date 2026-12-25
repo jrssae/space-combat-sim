@@ -115,6 +115,8 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owner: bool) -> void:
 	var ship: Ship = combatant.ship
 	combatant.thrusters.setup(ship.get_layout(), ship.get_flight_output)
+	if not ship.spec.main_plumes:
+		combatant.thrusters.light_drive(_drawn_hulls(ship), ship.spec.engine_idle_glow)
 	combatant.damageable.setup(ship.get_hardpoints().collision, ship.spec.hull_max, combatant.faction,
 			combatant.is_player, console_owner, ship.spec.damage_layout)
 	if ship.world != null and not CapitalData.healing_rule(ship.spec.asset_id).is_empty():  # a fighter that heals
@@ -142,6 +144,16 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 			push_warning("ShipAssembly: %s has no muzzles; its cannon cannot fire" % ship.spec.asset_id)
 		return
 	combatant.cannon.setup(ship, muzzles, projectiles_parent, ship.spec.weapon, console_owner, combatant.faction)
+
+
+# The nodes that draw the ship's hull from outside: its mesh, and its far mesh when it has one.
+static func _drawn_hulls(ship: Ship) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for node_name: String in ["Hull", HullFarMesh.NODE_NAME]:
+		var node := ship.get_node_or_null(NodePath(node_name)) as MeshInstance3D
+		if node != null:
+			out.append(node)
+	return out
 
 
 # A mount per `turrets[]` entry of the hull's hardpoints (M5-T21); the mounts bind themselves to the core as they enter.

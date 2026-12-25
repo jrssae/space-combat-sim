@@ -98,6 +98,10 @@ const REFERENCE_MAIN_RADIUS_M: float = 0.4
 @export var main_plumes: bool = true
 ## The light of a drive with no plume, painted on the hull: drawn at the main nozzles' levels. Null for a hull without one.
 var drive_light: DriveLight = null
+## The share of its full light that drive keeps while the ship coasts (`ShipSpec.engine_idle_glow`).
+var drive_rest: float = 0.0
+# The main nozzles by their plumes' places, in the order the drive's light has its engines.
+var _drive_nozzles := PackedInt32Array()
 ## A plume's direction this close to its target counts as there, rad.
 const SETTLE_SWING_RAD: float = 1e-3
 ## Below this much side thrust a vectored plume keeps the direction it had.
@@ -217,6 +221,32 @@ func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 		_add_plume(RCS_PREFIX + str(entry["name"]), entry["position"], entry["exhaust"], rcs_length_m * radius / rcs_radius_m, radius)
 	if instanced:
 		_build_multimesh()
+
+
+## Has the drive's light painted on the hull (`nodes`: its mesh and its far mesh) follow the main nozzles, keeping `rest` of it while the
+## ship coasts. Call it after `setup`; a hull that paints none is left as it is.
+func light_drive(nodes: Array[MeshInstance3D], rest: float) -> void:
+	_drive_nozzles.clear()
+	drive_light = null
+	if _layout == null:
+		return
+	var at := PackedVector3Array()
+	for i: int in _layout.nozzle_count():
+		if ThrusterLayout.is_main_group(_layout.nozzle_groups[i]):
+			_drive_nozzles.append(i)
+			at.append(_layout.nozzle_positions[i])
+	drive_light = DriveLight.on(nodes, at, rest)
+	drive_rest = rest
+	_shine_drive()
+
+
+func _shine_drive() -> void:
+	if drive_light == null:
+		return
+	var now := PackedFloat64Array()
+	for i: int in _drive_nozzles:
+		now.append(lerpf(drive_rest, 1.0, _levels[i]))
+	drive_light.show_levels(now)
 
 
 ## Number of plumes: every pod nozzle plus every RCS nozzle.
@@ -483,6 +513,7 @@ func _build_multimesh() -> void:
 
 
 func _upload() -> void:
+	_shine_drive()
 	if instanced and multimesh != null and multimesh.instance_count > 0:
 		MultiMeshUpload.set_buffer(multimesh, _buffer)
 

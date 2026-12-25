@@ -19,7 +19,7 @@ The tail ends round and fades out over its length, the same on every big ship.
 
 ## A drive that glows and makes no plume
 
-A gravity drive with no tail (both Vorchans, the Avioki, the Primus) keeps its light in the hull's own paint, on faces the
+A gravity drive with no tail (both Vorchans, the Avioki, the Primus, the Minbari Flyer) keeps its light in the hull's own paint, on faces the
 game can dim: a dim glow while the ship coasts, the paint's full light at full thrust, engine by engine, so a turn brightens the side that
 pushes and a dead engine goes out. It is one way for every hull, big or small; a new one needs no code:
 
