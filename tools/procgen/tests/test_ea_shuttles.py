@@ -317,7 +317,7 @@ class EaShuttleTests(ShuttleChecks, unittest.TestCase):
     LENGTH, SPAN, HEIGHT = 38.0, 9.21 * K, 5.27 * K  # Q65's length and the reference's box at it
     TEXEL_M = TEXEL_REBUILT_M
     CHUNKS = ("bow", "cabin", "stern")
-    THRUST_Y = -0.31 * K  # the hull's centre line under the box centre
+    THRUST_Y = -0.632  # the hull's centre line under the box centre, as the generator has it
     ASYMMETRIC = ("nose_blocks",)
     BAND_SRGB = 0x2E8B4E  # the maintainer's choice (2026-11-20): worn dark grey, green band, number 03
 

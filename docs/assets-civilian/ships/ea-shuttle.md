@@ -67,7 +67,7 @@ The measured build keeps the thrust axis at y -0.632 m. Authored coordinates bel
 | Stern side RCS | `r/l_stern`: x ±8.9604, y -0.632, z 31.6 m; side exhaust |
 | Bow lift RCS | `r/l_bow_up/down`: x ±2.85, y +1.4892 / -2.7533, z 3.7 m |
 | Stern lift RCS | `r/l_stern_up/down`: x ±3.1, y +4.0544 / -5.2953, z 29.6 m |
-| Cockpit eye | (0, 2.38, 5.9) m in the authored frame; `hardpoints.json` subtracts the generated centroid offset |
+| Cockpit eye | (-1.05, 2.365, 5.84) m, in the port seat behind that half of the hood's window ("The cabin and the open slots", below); `hardpoints.json` subtracts the generated centroid offset |
 | Navigation lights | side lights on flank blocks, top light on the stern crown, cabin light behind the hood |
 | Docking | `stern_hatch` at z 37.2385 m, out aft |
 | Collision | 128 boxes/slabs following the measured shells; no slab extends over 0.3 m beyond the hull box |
@@ -171,8 +171,7 @@ braking ports on the nose's face, the six cosmetic RCS ports a side, the running
 three chunks, the ShipSpec, the catalogue entry and its size on the catalogue page (38.0 x 18.8 x 10.7 m).
 
 **Changed.**
-- The pilot's eye sits behind the hood's measured window, (0, 2.38, 5.9) in the authored frame (0.39 m lower and 0.58 m further
-  forward than T57's in the body frame); `test_cockpit_views.py` passes.
+- The pilot's eye sits behind the hood's measured window; `test_cockpit_views.py` passes.
 - The hit volumes follow the measured shells: a slab under each large flat side of the hull, a box round each fitting of 0.6 m or
   more (neighbours merged), 128 boxes against 65. No slab stands more than 0.3 m past the hull's own box.
 - The pieces are named for the table (`hull_bow`, `hull_cabin`, `hull_stern`, `nose_blocks`, `nose_pipes_r`, `hood`, `spine`,
@@ -197,3 +196,22 @@ Sheets: `references/screenshots/M10-T97 civilian rebuild/ea_shuttle/before_after
 | Ship | Part | Top | Side | Front | Length | Width | Height | Date |
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | `ea_shuttle` | whole craft at 38 m; T57 was 0.984 / 0.984 / 0.971 | 0.999 | 0.998 | 0.996 | 1.000 | 1.000 | 0.999 | 2026-12-03 |
+
+## The cabin and the open slots
+
+`cockpit_interior.obj`, drawn by `tools/procgen/parts/ea_shuttle_cockpit.py` with the small Earth civilians' kit
+(`parts/ea_cockpit_kit.py`). What the hull and the interior share (the eye, the window, the slots, the space inside) is in
+`parts/ea_shuttle_cabin.py`.
+- **The view ahead** is the hood's own window. The pilot has the port seat, square behind the port pane: from the middle, the wall
+  between the two panes would stand in the line of sight. The starboard pane is sunk behind its mouth, so from the port seat only a
+  narrow part of it is open.
+- **The ten slots are openings.** Each slot's floor is a hidden face (`HIDDEN`: it still closes the hull's shape, and is not drawn), with a
+  dark space 0.8 m deep behind it, nine flat sides a slot (`wells`). Their paint takes a sliver of the atlas. Over the half-high
+  bulkhead the pilot sees them along the passenger hold, looking over either shoulder.
+- **Inside:** dark charcoal, two seats, pale square grips on pedestals, a console with green keys between the seats, red slanted
+  strips on the starboard wall, gray-blue screens on the port one, two small red lights high on the bulkhead, yellow and red lines on
+  the dash's gray blocks, the uniform three screens with a square radar and the lamp row.
+- **Cockpit view:** the hull's faces that run through the cabin (`in_cabin`: the nose's roof, some of the hood) wear the hull's paint
+  under a name with `canopy` in it, so the game leaves them out while the pilot looks through it; the livery paints them as before.
+- The body's origin moved 2 mm and the center of mass 12 mm with the slots' faces.
+- `tools/procgen/tests/test_ea_cockpits.py` holds the cabin against the hull, the slots too.

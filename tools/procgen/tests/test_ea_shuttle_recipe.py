@@ -188,7 +188,7 @@ class EaShuttleRecipeTests(unittest.TestCase):
     def test_the_hood_has_its_window_and_the_stern_its_engine_panels(self) -> None:
         """The hood's sunk window is dark glass in a frame; each wing plate's sunk panel glows, and nothing else does."""
         hood, engine = self.by_name()["hood"], self.by_name()["engine_r"]
-        self.assertEqual({m.name for m in hood.materials}, {self.style.material(r).name for r in ("hull", "canopy_frame", "canopy_glass")})
+        self.assertEqual({m.name for m in hood.materials}, {self.style.material(r).name for r in ("hull", "canopy_hull", "canopy_frame", "canopy_glass")})
         glass = hood.vertices[np.unique(hood.faces[hood.face_material == hood.material_index(self.style.material("canopy_glass").name)])]
         self.assertLess(float(np.ptp(glass[:, 2])), 0.02, "the panes lie flat in the window's floor")
         self.assertGreater(float(np.ptp(glass[:, 0])), 3.0, "across the window's width")
@@ -221,6 +221,12 @@ class EaShuttleRecipeTests(unittest.TestCase):
         shade = cabin.vertex_normals()[cabin.faces[cabin.face_material == cabin.material_index(dark)]].reshape(-1, 3)
         self.assertLess(float(np.ptp(np.abs(shade), axis=0).max()), 1e-6, "one normal for every slot face, mirrored port")
         self.assertAlmostEqual(float(shade[0, 1]), 0.84, delta=0.01, msg="the chine's")
+        # The floors are openings into the hull: kept as hidden faces, with a dark space behind each.
+        whole = next(p for p in self.pieces if p.name == "hull_cabin").part.mesh
+        self.assertIn(dark + sp.HIDDEN, {m.name for m in whole.materials})
+        self.assertNotIn(dark + sp.HIDDEN, {m.name for m in cabin.materials})
+        well = cabin.vertices[cabin.faces[cabin.face_material == cabin.material_index(sp.material_of(self.style, "canopy_well").name)]]
+        self.assertEqual(len(well), 180, "nine flat sides behind each of the ten")
         for name in ("hull_bow", "hull_stern"):
             self.assertNotIn(dark, {m.name for m in self.by_name()[name].materials}, name)
 

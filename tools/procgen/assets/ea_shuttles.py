@@ -38,7 +38,7 @@ from ..core.seams import Cut, Feature, Hatch, Plates, SeamLayout
 from ..core.textured_mesh import seamless_lods_sidecar
 from ..core.textures import Marking
 from ..parts import Part, mass_centroid, total_mass
-from ..parts import ea_atmo_cockpit
+from ..parts import ea_atmo_cockpit, ea_shuttle_cockpit
 from ..parts import ea_atmo_shuttle as ap
 from ..parts import ea_shuttle as sp
 from ..parts.propulsion import pilot_tags
@@ -216,7 +216,7 @@ def dress_atmo(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict
 # Its nose band and number come from its home, as a Starfury's come from its wing: the game repaints each ship (``HomeLivery``).
 SHUTTLE_ZONES = {"hull": 1, "cheeks": 2}
 SHUTTLE_ZONE_OF = {"hull_bow": 1, "hull_cabin": 1, "hull_stern": 1, "nose_pipes_r": 2, "nose_pipes_l": 2}
-SHUTTLE_PAINTABLE_ROLES = ("hull", "hull_dark")  # the band crosses the hull's grey and the cheek pods' dark
+SHUTTLE_PAINTABLE_ROLES = ("hull", "canopy_hull", "hull_dark")  # the band crosses the hull's grey, also round the cabin, and the cheek pods' dark
 NUMBER_WEIGHT = 0.84  # the stroke as the baked number had it, in glyph units (0.14 of its height)
 BAND_PATTERN, NUMBER_FIELD = "band", "roof"
 
@@ -331,7 +331,7 @@ def no_docks(by_name: dict[str, Part]) -> list[tuple[str, np.ndarray, np.ndarray
 SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_shuttle, sp.AXIS_Y,
                 (("l", "left", "engine_l", sp.ENGINE_R), ("r", "right", "engine_r", sp.ENGINE_R)), 0.0, (sp.RETRO[0], sp.AXIS_Y, sp.RETRO[1], sp.RETRO[2]),
                 shuttle_ports, shuttle_lights, shuttle_joints, shuttle_docks, livery=shuttle_livery, drawn=sp.drawn,
-                seamless_lods=True, far_mesh=True)  # fmt: skip
+                seamless_lods=True, far_mesh=True, cabin=ea_shuttle_cockpit.cabin, cabin_lamp=ea_shuttle_cockpit.CABIN_LAMP)  # fmt: skip
 ATMO = Craft(ATMO_ID, 0.28, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), ap.ENGINE_SPLIT_M,

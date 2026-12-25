@@ -14,7 +14,7 @@ from types import ModuleType
 import numpy as np
 
 from tools.procgen.core.obj import read_obj
-from tools.procgen.parts import ea_atmo_cockpit
+from tools.procgen.parts import ea_atmo_cockpit, ea_shuttle_cabin, ea_shuttle_cockpit
 from tools.procgen.parts.cockpit import INDICATORS, cockpit_screens
 from tools.procgen.tests.test_cockpit_views import FRUSTUM, REPO, ROOT
 
@@ -28,8 +28,10 @@ class Cabin:
 
 CABINS = {
     "ea_atmo_shuttle": Cabin(ea_atmo_cockpit, 2.0),
+    "ea_shuttle": Cabin(ea_shuttle_cockpit, 2.0),
 }
 SPHERE_RAYS = 3000
+BEYOND_M = 5.0  # what is seen through a slot is outside, not the slot's own chine
 
 
 def sphere(count: int) -> np.ndarray:
@@ -112,6 +114,19 @@ class EaCockpitTests(unittest.TestCase):
         for ship in CABINS:
             with self.subTest(ship=ship):
                 self.assertTrue(np.isinf(nearest(cabin(ship)[0], middle)).all())
+
+    def test_the_shuttles_ten_slots_are_open_to_the_eye(self) -> None:
+        eye, middle = np.array(ea_shuttle_cabin.EYE), []
+        for z0, z1 in ea_shuttle_cabin.SLOT_Z:
+            x, y = np.mean(ea_shuttle_cabin.SLOT_FLOOR, axis=0)
+            middle += [(side * x, y, 0.5 * (z0 + z1)) for side in (-1.0, 1.0)]
+        rays = np.array(middle) - eye
+        far = np.linalg.norm(rays, axis=1)
+        rays /= far[:, None]
+        self.assertTrue(np.isinf(nearest(cabin("ea_shuttle")[0], rays)).all(), "over the bulkhead, through each of the chines' slots")
+        tris, names = hull("ea_shuttle")
+        drawn = tris[np.char.find(names.astype(str), "canopy") < 0]
+        self.assertTrue((nearest(drawn, rays) > far + BEYOND_M).all(), "and on: the hull there is the ship's own stern, further aft")
 
     def test_the_screens_and_lamps_stand_in_the_uniform_places(self) -> None:
         for ship, entry in CABINS.items():

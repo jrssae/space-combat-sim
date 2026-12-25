@@ -87,6 +87,9 @@ def wall_round(panel: _Panel, corners: np.ndarray, hole: np.ndarray, material: M
 def lifted(panel: _Panel, high: float) -> _Panel:
     """The same places on a surface standing ``high`` over a panel: the top of a plate raised on it."""
     top = copy(panel)
+    if isinstance(panel, PicturePanel):
+        top.plane = (np.asarray(panel.plane[0]) + high * panel.normal, panel.plane[1])
+        return top
     top.a, top.b, top.c, top.d = (p + high * panel.normal for p in (panel.a, panel.b, panel.c, panel.d))
     return top
 
@@ -245,10 +248,12 @@ def dash_panel(shell: _Shell, spec: CockpitSpec) -> PicturePanel:
 Lamp = tuple[Sequence[float], Sequence[float], float]  # where it hangs, its color and strength, how far it reaches
 
 
-def lit(mesh: Mesh, eye: Sequence[float] | np.ndarray, scale: float, lamps: Sequence[Lamp], floor: float = 0.05, half: bool = True) -> tuple[Mesh, np.ndarray]:
+def lit(mesh: Mesh, eye: Sequence[float] | np.ndarray, scale: float, lamps: Sequence[Lamp], floor: float = 0.05, half: bool = True,
+        edge_m: float = FINE_M) -> tuple[Mesh, np.ndarray]:
     """The interior cut fine, shrunk to its place at ``eye``, with the light baked on it as an RGB share per vertex: grooves and the feet of
-    raised plates dark, ``lamps`` on the rest, what glows of itself a little dimmer toward its edges. ``half``: the cabin is a mirror image."""
-    coarse, cut = mesh, cabin_light.fine(mesh, FINE_M)
+    raised plates dark, ``lamps`` on the rest, what glows of itself a little dimmer toward its edges. ``half``: the cabin is a mirror image.
+    ``edge_m``: the longest edge a face keeps."""
+    coarse, cut = mesh, cabin_light.fine(mesh, edge_m)
     at, looks, back = cabin_light.corners(cut)
     names = np.array([m.name.rpartition("_")[2] for m in mesh.materials])
     kind = np.empty(len(at), dtype=names.dtype)
@@ -276,6 +281,14 @@ def lit(mesh: Mesh, eye: Sequence[float] | np.ndarray, scale: float, lamps: Sequ
     return placed, np.clip(np.round(out, 3), 0.0, 1.0)[back]
 
 
+def joined(meshes: Sequence[Mesh]) -> Mesh:
+    """Meshes as one, each paint once."""
+    paints = tuple(dict.fromkeys(m for mesh in meshes for m in mesh.materials))
+    base = np.cumsum([0, *(len(mesh.vertices) for mesh in meshes)])
+    index = [np.array([paints.index(m) for m in mesh.materials])[mesh.face_material] for mesh in meshes]
+    return Mesh(np.concatenate([m.vertices for m in meshes]), np.concatenate([m.faces + b for m, b in zip(meshes, base, strict=False)]), np.concatenate(index), paints)
+
+
 def around(yaw_deg: float, distance: float, y: float = 0.0) -> np.ndarray:
     """A point ``yaw_deg`` to starboard of the nose, that far from the eye across the deck."""
     a = math.radians(yaw_deg)
@@ -288,5 +301,5 @@ def meet(a: Plane, b: Plane, y: float) -> np.ndarray:
     return np.linalg.solve(rows, np.array([a[1] @ a[0], b[1] @ b[0], y]))
 
 
-__all__ = ["GLOWING", "PAINTS", "PicturePanel", "around", "beam", "bolts", "console", "dash_panel", "face", "hazard", "keys", "lamp", "lifted", "lit", "meet", "paint",
+__all__ = ["GLOWING", "PAINTS", "PicturePanel", "around", "beam", "bolts", "console", "dash_panel", "face", "hazard", "joined", "keys", "lamp", "lifted", "lit", "meet", "paint",
            "radar_block", "readout", "rect", "rings", "screens", "seat", "state_lamp", "stick", "vent", "wall", "wall_round", "_bezel", "_inset", "_raised"]
