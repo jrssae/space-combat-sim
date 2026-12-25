@@ -41,8 +41,6 @@ OPEN_ABOVE = {"brakiri_falkosi"}  # one large pane from the dash to over the pil
 KNOWN = {
     # The corner lamps, and a sliver of the wing's root through the side sill.
     "starfury_aurora": ("ef_cockpit_lamp outshines", "the hull stands before the cabin's walls in 5 looks"),
-    "minbari_nial": ("no guns lamp", "no lights lamp"),  # behind the radar's rim
-    "minbari_flyer": ("no guns lamp", "no lights lamp"),
 }
 NEAR_M = 0.05  # the cockpit camera's near plane (src/camera/camera_rig.tscn)
 NEAR_MARGIN_M = 0.1  # nothing seen closer than this, so a free-look turn never clips a face

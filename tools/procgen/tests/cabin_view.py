@@ -189,7 +189,7 @@ ROW = Layout({"left": (-468.6, -347.2), "octagon": (0.0, -335.2), "right": (468.
 # The same order set into the ring of a Minbari window, the lamps four of the ring's light segments.
 RING = Layout({"left": (-592.0, -328.0), "octagon": (0.0, -392.0), "right": (592.0, -328.0)},
               {"left": (274.0, 199.0), "octagon": (288.0, 218.0), "right": (274.0, 199.0)},
-              {"assist": (-225.3, -283.8), "guns": (-170.5, -315.2), "lights": (170.5, -315.2), "track": (225.3, -283.8)})
+              {"assist": (-274.8, -244.7), "guns": (-225.3, -283.8), "lights": (225.3, -283.8), "track": (274.8, -244.7)})
 LAYOUT_PX = 3.0
 SHARP = 1.2  # a screen's texels for each pixel it covers: under one, its text blurs
 DASH_BEHIND_M = 0.03

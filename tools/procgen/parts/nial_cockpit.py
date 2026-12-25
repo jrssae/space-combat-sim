@@ -250,7 +250,7 @@ def _glyphs(s: _Shell, ring: _Ring, style: Style) -> None:
 
 # --- the cabin --------------------------------------------------------------------------------------------------------------
 LIGHTS_DEG = ((-6.0, 7.0), (6.0, 7.0), (30.0, 9.0), (43.0, 6.0), (138.0, 7.0), (149.0, 9.0), (173.0, 7.0), (185.0, 7.0))  # the white segments: middle, width
-LAMPS_DEG = {"assist": 236.0, "guns": 245.0, "lights": 295.0, "track": 304.0}  # either side of the radar, on the lip
+LAMPS_DEG = {"assist": 227.0, "guns": 236.0, "lights": 304.0, "track": 313.0}  # either side of the radar, on the lip, clear of the radar's rim
 
 
 def _surround(s: _Shell, screen: dict, style: Style) -> None:
