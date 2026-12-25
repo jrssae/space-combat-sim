@@ -225,7 +225,7 @@ scripts/godot_lock.sh write -- .tools/godot/godot --headless --path . --import
 
 **The balance harnesses** (`tools/balance/`) are GUT scripts outside `res://tests`, so the normal suite never runs them. Each
 reads a JSON config named by `BALANCE_CONFIG`; copy `tools/balance/example_tune.json` or `tools/balance/example_tier.json` and
-set the fighter, fixture or faction, pilot, seeds and parameter sets or terms. Results print as `TUNE` or `TIER` lines and append
+set the fighter, fixture or faction, pilot, seeds and parameter sets or terms. `foe` picks the Starfuries it meets (`starfury_renegade` for an EarthForce fighter). Results print as `TUNE` or `TIER` lines and append
 to `reports/balance/<id>_tune_results.txt` or `<id>_tier_results.txt` (or the config's `results`).
 
 ```
@@ -235,7 +235,7 @@ BALANCE_CONFIG=tools/balance/example_tier.json scripts/godot_lock.sh read -- .to
     --path . -s addons/gut/gut_cmdln.gd -gtest=res://tools/balance/tier_fit.gd -gexit
 ```
 
-A `tune_fight` set scales the fighter's flight (`accel`, `turn`, `rate`, `retro`) and sets `hull` and `damage`; an empty set is the
+A `tune_fight` set scales the fighter's flight (`accel`, `turn`, `rate`, `retro`) and sets `hull`, `damage` and `linked` (its guns together or in turn); an empty set is the
 spec as committed. A fight lasts at most `limit_s` sim seconds (300 for F1, 10 seeds). `tier_fit` runs six a side for 60 s (the
 fits so far used seeds 101 to 106); pick the term whose wins and hit share are nearest full fidelity's. One 300 s F1 fight takes a few
 minutes of wall time, so sweep a few sets at a time.

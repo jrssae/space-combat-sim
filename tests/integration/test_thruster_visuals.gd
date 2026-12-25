@@ -259,6 +259,29 @@ func test_retro_plumes_are_smaller_than_main_plumes() -> void:
 	assert_lt(retro_cone.scale.x, main_cone.scale.x)
 
 
+func test_braking_jets_may_have_a_color_of_their_own() -> void:
+	for instanced: bool in [false, true]:
+		var made := ThrusterVisuals.new()
+		made.retro_glow_color = Color(2.4, 1.9, 1.05)
+		made.instanced = instanced
+		add_child_autofree(made)
+		made.setup(layout, _source)
+		output = _levels([1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0])
+		made.advance(1.0)
+		for i: int in layout.nozzle_count():
+			var wanted: Color = made.glow_color if ThrusterLayout.is_main_group(layout.nozzle_groups[i]) else made.retro_glow_color
+			var own: Material = null if instanced else made.cone(i).material_override
+			var drawn: Material = made.material_override if instanced else (own if own != null else ThrusterVisuals.PLUME_MATERIAL)
+			var shown: Color = (drawn as StandardMaterial3D).albedo_color * (made.instance_color(i) if instanced else Color.WHITE)
+			assert_almost_eq(Vector3(shown.r, shown.g, shown.b), Vector3(wanted.r, wanted.g, wanted.b), _vec_tol(1e-4), "%s, instanced %s" % [layout.nozzle_names[i], instanced])
+		var halos := made.get_node(^"JetHalos") as JetHalos
+		assert_eq([halos.multimesh.instance_count, halos.visible], [4, true], "a glow about each jet")
+		output = _levels([1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 0.0, 0.0])
+		made.advance(1.0)
+		assert_false(halos.visible, "and none while the jets are out")
+	assert_null(visuals.get_node_or_null(^"JetHalos"), "a ship with one color has no halos")
+
+
 func test_a_dark_plume_never_has_a_singular_scale() -> void:
 	output = _levels([0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0])
 	_settle()

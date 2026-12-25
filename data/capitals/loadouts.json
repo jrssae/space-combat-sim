@@ -600,12 +600,14 @@
    "barrels": 2,
    "tres": "res://assets/weapons/minbari_flyer_plasma.tres"
   },
-  "thunderbolt_pod": {
+  "thunderbolt_guns": {
    "kind": "fighter_gun",
    "faction": "earth_alliance",
    "role": "fighter",
-   "damage": 16,
-   "cycle_s": 1.0
+   "damage": 4,
+   "cycle_s": 0.45,
+   "barrels": 9,
+   "tres": "res://assets/weapons/thunderbolt_guns.tres"
   },
   "frazi_gun": {
    "kind": "fighter_gun",
@@ -1235,8 +1237,7 @@
    "hull": 360,
    "jump": "none",
    "weapons": {
-    "pulse_cannon_ef": 1,
-    "thunderbolt_pod": 1,
+    "thunderbolt_guns": 1,
     "ea_missile": 1
    },
    "interceptors": {},

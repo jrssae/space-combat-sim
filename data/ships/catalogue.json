@@ -114,7 +114,7 @@
         "death": "explosion"}},
     {"id": "ea_thunderbolt", "finalized": true, "spec": "res://assets/ships/ea_thunderbolt.tres", "asset": "ea_thunderbolt", "faction": "earth_alliance", "role": "fighter", "ai_profile": "ally_starfury", "name": "Thunderbolt", "look_sheet": "pool", "wing": true,
       "sounds": {"engine": {"main": "main_burst", "rcs": "rcs_burst"},
-        "guns": {"pulse_cannon_ef": "pulse_fire", "thunderbolt_pod": "none", "ea_missile": "none"}, "death": "explosion"}},
+        "guns": {"thunderbolt_guns": "pulse_fire", "ea_missile": "none"}, "death": "explosion"}},
     {"id": "centauri_shuttle", "finalized": true, "spec": "res://assets/ships/centauri_shuttle.tres", "asset": "centauri_shuttle",
       "faction": "centauri", "role": "civilian", "ai_profile": "civilian", "name": "Centauri shuttle",
       "look_sheet": "pool", "docking": "tunnel", "callsign": "CENTAURI SHUTTLE", "traffic_only": true,

@@ -328,6 +328,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         high_quality_keys: Sequence[str] = (), joints: Sequence[GlbJoint] = (),
                         livery_scheme: Scheme = STARFURY, whole_interior: bool = False, standard: StandardPaint | None = None,
                         open_volume: Callable[[np.ndarray], np.ndarray] | None = None, solid: Callable[[np.ndarray], np.ndarray] | None = None,
+                        open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
+                        livery_stripe: Sequence[float] | None = None,
                         streamed: bool = True) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
     ``paintable`` material names the hull takes wing liveries (M4-T30b): the vertices carry their parts' zones, the albedo's alpha
@@ -348,7 +350,9 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     times smaller (a lighter set; above 1 the set names a glow map of its own, shrunk too); ``high_quality_keys`` are the maps imported with the better compression. With ``joints`` (M7-T33)
     the hull's glb is skinned, each part following its ``joint``, so the game can move parts without another draw call; chunks and
     sections stay unskinned. ``standard`` is the paint of a standard piece some of the parts are copies of. Without
-    ``streamed`` the maps are on the card whole from the start, for a mesh that must be sharp in the first frame it shows."""
+    ``streamed`` the maps are on the card whole from the start, for a mesh that must be sharp in the first frame it shows.
+    ``livery_stripe`` is the color (linear) of the hull's ``livery`` coats: the albedo's alpha is then their mask, and a wing
+    recolors them instead of painting over the hull."""
     out_dir = Path(out_dir)
     if standard is not None and (standard.atlas_px != atlas_px or occlusion or normal_scale != 1 or paintable or style.extra.get("crease_band_m")):
         raise ValueError(f"{asset_id}: a standard piece's paint fits a plain hull's maps on an atlas of its own size only")
@@ -364,7 +368,9 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     atlas = Atlas(buffers, mesh.materials, tuple(p.name for p in parts), phases, tuple(m for p in parts for m in p.markings),
                   packed.packed.texel_m, mesh, tuple(plating_for(p.name, p.mesh, style) for p in parts) if grid else (), fine_mesh,
                   tuple(p.seams for p in parts), grid)
-    maps = bake_maps(atlas, style, seed, occlusion, paintable, normal_scale)
+    if livery_stripe is not None and not paintable:
+        raise ValueError(f"{asset_id}: only a hull that takes liveries has a stripe they recolor")
+    maps = bake_maps(atlas, style, seed, occlusion, paintable, normal_scale, livery_stripe is not None)
     if standard is not None:
         maps = standard.stamp(maps)
         maps["mean_albedo"] = _drawn_mean(packed, maps["mean_albedo"], standard.mean_albedo)
@@ -434,7 +440,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         if not drawn and int((detail_shrink or {}).get(name, 1)) <= 1:
             continue
         lesser = maps if not drawn else bake_maps(dataclasses.replace(atlas, part_seams=tuple(p.seams.up_to(level) for p in parts)), style,
-                                                  seed, occlusion, paintable, normal_scale)
+                                                  seed, occlusion, paintable, normal_scale, livery_stripe is not None)
         if standard is not None and lesser is not maps:
             lesser = standard.stamp(lesser, name)
         files = {key: f"{asset_id}_{key}_{name}.png" for key in DETAIL_KEYS}
@@ -457,6 +463,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         paths.append(sidecar)
         hull = style.materials.get("hull")
         section["livery"] = livery_section(digits.name, hull.albedo if hull is not None else (0.35, 0.35, 0.35), livery_scheme)
+        if livery_stripe is not None:
+            section["livery"]["stripe_paint"] = [round(float(c), 5) for c in livery_stripe]
     return paths, section
 
 

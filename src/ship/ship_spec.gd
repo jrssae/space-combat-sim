@@ -60,6 +60,11 @@ const ASSET_ROOT: String = "res://assets/generated"
 @export var engine_glow_color: Color = Color(0.7, 0.9, 1.8, 1.0)
 ## An extra scale on the main plumes, on top of the size their nozzles give them (M10-T108).
 @export var main_plume_scale: float = 1.0
+## HDR color of the braking jets; with no alpha they burn in `engine_glow_color`. With a color of their own a soft halo stands about them
+## (`JetHalos`). And extra scales on their width and their length.
+@export var retro_glow_color: Color = Color(0.0, 0.0, 0.0, 0.0)
+@export var retro_plume_width_scale: float = 1.0
+@export var retro_plume_length_scale: float = 1.0
 ## Whether the main nozzles draw plumes, whatever the drive kind. A fighter's or civilian's without them keep their light. A
 ## capital's draw their nozzles' light too (`CapitalPlumes`), so a hull whose own texture paints it says false; that light follows the
 ## thrust when the hull has a `drive` surface (`DriveLight`).

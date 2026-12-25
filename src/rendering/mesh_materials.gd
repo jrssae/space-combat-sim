@@ -40,9 +40,15 @@ const COCKPIT_GLOW: Dictionary = {
 	"bf_cockpit_dark": Color(0.002, 0.004, 0.003),
 	"bf_cockpit_sill": Color(0.034, 0.056, 0.040),
 	"bf_cockpit_metal": Color(0.006, 0.010, 0.007),
+	# The Thunderbolt's brown cabin: a dim warm light of its own.
+	"ef_bolt_cockpit_strut": Color(0.030, 0.011, 0.005),
+	"ef_bolt_cockpit_strut_dim": Color(0.014, 0.005, 0.0025),
+	"ef_bolt_cockpit_dark": Color(0.007, 0.0028, 0.0018),
+	"ef_bolt_cockpit_sill": Color(0.018, 0.007, 0.004),
+	"ef_bolt_cockpit_metal": Color(0.022, 0.009, 0.005),
 }
 ## Cockpit surfaces drawn as a flat colour, whatever lights the cabin: the round lamps and the screens' rims.
-const COCKPIT_UNLIT: Array[String] = ["ef_cockpit_lamp", "ef_cockpit_rim", "nl_cockpit_light"]
+const COCKPIT_UNLIT: Array[String] = ["ef_cockpit_lamp", "ef_cockpit_rim", "ef_bolt_cockpit_amber", "ef_bolt_cockpit_rim", "nl_cockpit_light"]
 ## Cockpits whose meshes carry their light in their vertex colors, by the start of their materials' names: drawn with `COCKPIT_SHADE`.
 const COCKPIT_SHADED: Array[String] = ["fz_cockpit_", "nl_cockpit_", "st_cockpit_"]
 const COCKPIT_SHADE: Shader = preload("res://src/rendering/cockpit_shade.gdshader")

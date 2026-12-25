@@ -166,11 +166,14 @@ class Marking:
                                                       "strength": float(strength), "reach_m": float(range_m)})
 
     @staticmethod
-    def paint(part: str, colour: Vec3, cover: Callable[[np.ndarray, np.ndarray], np.ndarray], placed: bool = False) -> Marking:
+    def paint(part: str, colour: Vec3, cover: Callable[[np.ndarray, np.ndarray], np.ndarray], placed: bool = False,
+              livery: bool = False) -> Marking:
         """A base coat of ``colour`` wherever ``cover(points, normals)`` (0..1 per point, in the part's frame) says, laid before the
         seams and the wear so they show through it (the station's blue panel blocks, too irregular for bands and decals).
-        ``placed`` keeps ``cover`` in the frame it was authored in when the part is moved (a capital's edge bands)."""
-        return Marking("paint", part, tuple(colour), {"cover": cover, **({"origin": (0.0, 0.0, 0.0)} if placed else {})})
+        ``placed`` keeps ``cover`` in the frame it was authored in when the part is moved (a capital's edge bands). ``livery`` coats
+        are the ones a wing recolors, on a hull written with ``livery_stripe`` (``write_textured_mesh``)."""
+        return Marking("paint", part, tuple(colour), {"cover": cover, **({"origin": (0.0, 0.0, 0.0)} if placed else {}),
+                                                         **({"livery": True} if livery else {})})
 
     @staticmethod
     def soot(part: str, exit_point: Sequence[float], direction: Sequence[float], radius_m: float, length_m: float, strength: float = 1.0) -> Marking:

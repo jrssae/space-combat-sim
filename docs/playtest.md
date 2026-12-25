@@ -350,8 +350,8 @@ runs it in the distroboxes and on the host (results in `docs/research-notes.md`)
 
 - [ ] **(H) The list:** Free flight, Ship, Starfury: the right panel shows the painted fighter from above beside the turning
       wireframe, `Alpha wing` under it, and a large CHANGE LIVERY. Left and right (arrow keys, D-pad, left stick, or a click on the two
-      arrows) go through Alpha, Beta, Delta, and Zeta. The Thunderbolt has the same wings and remembers its own; the EA crew shuttle has
-      Standard, Babylon 5, Asimov, and Hyperion; the Omega shows no such line. Back drops a pick, A keeps it.
+      arrows) go through Alpha, Beta, Delta, and Zeta. The Thunderbolt has the same wings after its own red (Standard) and remembers its
+      own; the EA crew shuttle has Standard, Babylon 5, Asimov, and Hyperion; the Omega shows no such line. Back drops a pick, A keeps it.
 - [ ] **(H) Flying it:** start as Beta: you leave from Beta's Cobra bay, your wingmen are `BETA 2` to `BETA 4` in Beta's paint, and third
       person shows your ship in it with number 01. Change ship in the pause menu to the Starfury in Zeta: the same ship is repainted
       where it flies and the wing answers as Zeta. A respawn and Restart keep it. Missions still fly Alpha.

@@ -35,7 +35,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `ea_panama` | earth_alliance | civilian | 121.6 x 30.3 x 19.9 | 185 | none | no | no |
 | `ea_construction_tender` | earth_alliance | civilian | 8.0 x 11.2 x 3.8 | 50 | none | no | no |
 | `starfury_renegade` | renegades | fighter | 9.8 x 15.4 x 7.5 | 300 | fixed `pulse_cannon_ef` | no | no |
-| `ea_thunderbolt` | earth_alliance | fighter | 16.2 x 12.0 x 6.3 | 300 | fixed `pulse_cannon_ef` | no | no |
+| `ea_thunderbolt` | earth_alliance | fighter | 15.5 x 11.7 x 6.2 | 360 | fixed `thunderbolt_guns` | no | no |
 | `centauri_shuttle` | centauri | civilian | 36.0 x 52.0 x 13.5 | 250 | none | no | no |
 | `minbari_flyer` | minbari | civilian | 40.0 x 18.4 x 8.2 | 300 | fixed `minbari_flyer_plasma` | no | no |
 | `narn_frazi` | narn | fighter | 22.0 x 11.0 x 4.6 | 320 | fixed `frazi_gun` | no | no |

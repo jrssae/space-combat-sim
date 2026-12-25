@@ -44,6 +44,7 @@ WEIGHTS: dict[str, float] = {
     "test_babylon5_station_ref": 220,
     "test_raider_fighter": 202,
     "test_starfury_aurora": 202,
+    "test_ea_thunderbolt": 200,  # estimated, until it has run on CI
     "test_textured_hulls": 198,
     "test_ea_nova": 196,
     "test_ea_omega_modules": 181,
@@ -66,6 +67,8 @@ WEIGHTS: dict[str, float] = {
     "test_ea_shuttles": 145,
     "test_textured_mesh": 114,
     "test_brakiri_avioki": 109,
+    "test_ea_thunderbolt_far": 100,  # estimated
+    "test_ea_thunderbolt_paint": 100,  # estimated
     "test_starfury_hardpoints": 80,
     "test_station_ref_points": 80,
     "test_seams": 69,
@@ -94,7 +97,6 @@ WEIGHTS: dict[str, float] = {
     "test_station_ref_cobra": 18,
     "test_ea_panama_recipe": 17,
     "test_sky_default": 16,
-    "test_ea_thunderbolt": 15,
     "test_tests_for": 13,
     "test_centauri_sentri": 190,  # rebuilt from its model; from a busy desktop, until it has run on CI
     "test_minbari_nial": 300,  # rebuilt from its model; from a busy desktop, until it has run on CI

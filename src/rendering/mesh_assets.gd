@@ -385,8 +385,13 @@ static func livery_material(dir: String, surface: Dictionary, section: Dictionar
 	material.set_shader_parameter(&"emission_energy", float(surface.get("emissive_strength", 1.0)))
 	var paint: Array = section.get("hull_paint", [0.35, 0.35, 0.35])
 	material.set_shader_parameter(&"hull_paint", Vector3(float(paint[0]), float(paint[1]), float(paint[2])))
+	if section.has("stripe_paint"):  # the hull's own stripes take the wing's color
+		var stripe: Array = section["stripe_paint"]
+		material.set_shader_parameter(&"recolors_stripe", true)
+		material.set_shader_parameter(&"stripe_paint", Vector3(float(stripe[0]), float(stripe[1]), float(stripe[2])))
 	var digits: Dictionary = section.get("digits", {})
-	material.set_shader_parameter(&"digit_map", _texture(dir.path_join(String(digits.get("file", "")))))
+	if digits.has("file"):  # a far mesh takes the wing's color and no number
+		material.set_shader_parameter(&"digit_map", _texture(dir.path_join(String(digits["file"]))))
 	var cell: Array = digits.get("cell_px", [96, 128])
 	var per_unit: float = float(digits.get("px_per_unit", 16.0))
 	material.set_shader_parameter(&"digit_layout", Vector4(float(cell[0]) / per_unit, float(cell[1]) / per_unit,

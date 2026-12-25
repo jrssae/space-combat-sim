@@ -27,9 +27,7 @@ func _source() -> FlightOutput:
 func _visuals(spec: ShipSpec, layout: ThrusterLayout, as_instanced: bool) -> ThrusterVisuals:
 	var made := ThrusterVisuals.new()
 	made.instanced = as_instanced
-	made.main_plumes = spec.main_plumes
-	made.main_length_m *= spec.main_plume_scale
-	made.main_radius_m *= spec.main_plume_scale
+	made.take_spec(spec)
 	add_child_autofree(made)
 	made.setup(layout, _source)
 	return made

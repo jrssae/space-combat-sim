@@ -108,6 +108,7 @@ NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "ea_explorer": ea_explorer.missing,
     "ea_asimov": ea_asimov.missing,
     "ea_nova": ea_nova.missing,
+    "ea_thunderbolt": ea_thunderbolt.missing,
     "isa_whitestar": isa_whitestar.missing,
     "minbari_nial": minbari_nial.missing,
     "minbari_sharlin": minbari_sharlin.missing,

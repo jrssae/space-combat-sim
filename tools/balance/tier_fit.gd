@@ -13,11 +13,13 @@ var _saved: Dictionary = {}
 var _keep: ShipSpec
 var _cfg: Dictionary = {}
 var _fighter: StringName = &""
+var _foe: StringName = ShipPool.ALLY_TYPE  # the config's `foe`: the Starfuries it meets, the allied ones when left out
 
 
 func before_all() -> void:
 	_cfg = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("BALANCE_CONFIG")))
 	_fighter = StringName(String(_cfg["fighter"]))
+	_foe = StringName(String(_cfg.get("foe", _foe)))
 	_keep = ShipCatalog.spec_for(_fighter)
 
 
@@ -43,14 +45,19 @@ func _fight(seed_value: int, tier_on: bool) -> Dictionary:
 	Settings.set_value(&"tier_hz", 20.0)
 	Settings.set_value(&"tier_brain_hz", float(SettingsSchema.ENTRIES[&"tier_brain_hz"]["default"]))
 	Factions.reset()
-	Factions.table().set_relation(StringName(String(_cfg["faction"])), &"earth_alliance", Factions.Relation.HOSTILE)
+	var against: StringName = ShipCatalog.faction_for(_foe)
+	Factions.table().set_relation(StringName(String(_cfg["faction"])), against, Factions.Relation.HOSTILE)
+	Factions.table().fly_own_colors(against)
 	ContactScan.invalidate()
 	SimClock.reset()
 	w = TierWorld.new()
 	w.build(self, 0, N)
 	w.pool.prepare(_fighter, N)
+	if _foe != ShipPool.ALLY_TYPE:
+		w.pool.prepare(_foe, N)
 	for c: Combatant in w.pool.all_ships():
-		if c.ship.spec.asset_id == String(_fighter):
+		var id: StringName = w.pool.type_of(c)
+		if id == _fighter or (id == _foe and _foe != ShipPool.ALLY_TYPE):
 			c.damageable.hit_taken.connect(w._on_hit.bind(c))
 	await get_tree().physics_frame
 	w.tier.seed_value = seed_value
@@ -61,8 +68,8 @@ func _fight(seed_value: int, tier_on: bool) -> Dictionary:
 	for i: int in N:
 		var jitter := Vector3(rng.randf_range(-150.0, 150.0), rng.randf_range(-100.0, 100.0), rng.randf_range(-150.0, 150.0))
 		var lane := Vector3(float(i % 3) * 150.0 - 150.0, float(i / 3) * 120.0 - 60.0, 0.0)
-		furies.append(w.fighter(ShipPool.ALLY_TYPE, "ALPHA %d" % (i + 2), FIGHT_AT + lane + jitter + Vector3(0.0, 0.0, 900.0),
-				seed_value * 100 + i, Basis.IDENTITY, Vector3(0.0, 0.0, -40.0)))
+		furies.append(w.fighter(_foe, "ALPHA %d" % (i + 2), FIGHT_AT + lane + jitter + Vector3(0.0, 0.0, 900.0),
+				seed_value * 100 + i, Basis.IDENTITY, Vector3(0.0, 0.0, -40.0), "ally_starfury"))
 		mine.append(w.fighter(_fighter, "FIGHTER %d" % (i + 1), FIGHT_AT + lane - jitter - Vector3(0.0, 0.0, 900.0),
 				seed_value * 100 + 50 + i, Basis(Vector3.UP, PI), Vector3(0.0, 0.0, 40.0), String(_cfg["pilot"])))
 	var fury_ids: Dictionary = {}

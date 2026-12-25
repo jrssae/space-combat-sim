@@ -16,6 +16,8 @@ var number: int = 0
 var primary: Color = Color(0.3, 0.3, 0.3)
 var secondary: Color = Color(0.3, 0.3, 0.3)
 var number_colour: Color = Color(0.8, 0.8, 0.8)
+## Whether the hull's own stripes take the first color, under any pattern but the plain one (the section's `stripe_paint`).
+var recolors_stripe: bool = false
 var pattern: String = "plain"
 var fields: PackedStringArray = PackedStringArray()
 ## The pattern's index and the number fields' bits in the section's tables, as the shader reads them.
@@ -40,6 +42,7 @@ static func for_wing(p_wing: String, p_number: int, section: Dictionary) -> Live
 	var out := Livery.new()
 	var key: String = p_wing.strip_edges().to_lower()
 	out.wing = key
+	out.recolors_stripe = section.has("stripe_paint")
 	var named: Dictionary = section.get("liveries", {})
 	var row: Dictionary = {}
 	if key.is_empty() or section.is_empty():
@@ -125,6 +128,15 @@ func apply(instance: GeometryInstance3D) -> void:
 	instance.set_instance_shader_parameter(&"livery_number", number)
 	instance.set_instance_shader_parameter(&"livery_marker", marker_index)
 	instance.set_instance_shader_parameter(&"livery_marker_colour", shader_value(marker_colour))
+
+
+## Gives a hull's far mesh this livery: its colors and pattern, without the numbers and marks too small to see from there.
+func apply_far(instance: GeometryInstance3D) -> void:
+	if instance == null:
+		return
+	apply(instance)
+	instance.set_instance_shader_parameter(&"livery_fields", 0)
+	instance.set_instance_shader_parameter(&"livery_marker", 0)
 
 
 ## A linear table colour as the shader must receive it: unchanged, as a vector the engine does not convert.

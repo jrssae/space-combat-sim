@@ -1,5 +1,5 @@
 extends GutTest
-## The Thunderbolt as a model (M10-T50; M11 gives it a `ShipSpec`): it imports as a textured mesh that takes wing liveries,
+## The Thunderbolt as a model (its flight and guns are `tests/unit/test_ea_thunderbolt.gd`'s): it imports as a textured mesh that takes wing liveries,
 ## its low texture set is a mip level down and the hull's and the glass's materials take that set's own glow map (the first
 ## fighter whose low set is written smaller), and its hardpoints and chunks read as a fighter's. Skips, saying why, without
 ## the generated asset.
@@ -69,6 +69,27 @@ func test_it_imports_as_a_textured_mesh_that_takes_wing_liveries() -> void:
 	assert_eq(int(instance.get_instance_shader_parameter(&"livery_number")), 7, "a wing's number rides on the instance")
 
 
+func test_a_wing_recolors_the_ships_own_stripes_and_the_player_flies_the_red() -> void:
+	if _skipped():
+		return
+	var section: Dictionary = MeshAssets.livery_section(ASSET_ID)
+	var hull := MeshAssets.for_asset(ASSET_ID).surface_get_material(0) as ShaderMaterial
+	var red: Array = section["stripe_paint"]
+	assert_true(bool(hull.get_shader_parameter(&"recolors_stripe")))
+	assert_eq(hull.get_shader_parameter(&"stripe_paint"), Vector3(red[0], red[1], red[2]))
+	for pattern: String in section["patterns"]:
+		assert_true((section["patterns"][pattern] as Array).is_empty(), "%s paints no band over the hull" % pattern)
+	var mine: Livery = Livery.player(section)
+	assert_eq([mine.pattern_index, mine.number_text()], [0, "01"], "the red as built, with a number")
+	assert_eq(Livery.for_wing("", 0, section).number_text(), "", "an unnamed ship has none")
+	for wing: String in ["alpha", "beta", "delta", "zeta", "kilo"]:
+		assert_gt(Livery.for_wing(wing, 2, section).pattern_index, 0, "%s puts its color on the stripes" % wing)
+	var starfury := MeshAssets.for_asset("starfury_aurora")
+	if starfury != null:
+		var other := starfury.surface_get_material(0) as ShaderMaterial
+		assert_null(other.get_shader_parameter(&"recolors_stripe"), "a Starfury's liveries paint over its hull as before")
+
+
 func test_the_low_set_is_a_mip_level_down_and_brings_its_own_glow_map() -> void:
 	if _skipped():
 		return
@@ -120,9 +141,9 @@ func test_its_hardpoints_and_chunks_read_as_a_fighters() -> void:
 		return
 	var hp: Hardpoints = Hardpoints.load_file(_dir().path_join("hardpoints.json"))
 	assert_true(hp.valid, hp.error)
-	assert_eq(hp.muzzles.size(), 5, "the nose battery's three and the wing roots' two")
+	assert_eq(hp.muzzles.size(), 9, "the nose cannon, two pairs at the chin and two at the wing roots")
 	assert_eq((hp.raw.get("pods", []) as Array).size(), 4)
-	assert_eq((hp.raw.get("rcs", []) as Array).size(), 12)
+	assert_eq((hp.raw.get("rcs", []) as Array).size(), 20)
 	assert_gt(hp.collision.size(), 20)
 	var names: Array[String] = []
 	for entry: Dictionary in hp.chunks:

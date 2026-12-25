@@ -1,5 +1,6 @@
-"""``ea_thunderbolt`` (M10-T50): files, frames, chunks, the hardpoints contract, collision coverage, the class budget with
-the low texture set a mip level down, the look, determinism; the shape against its reference model (the 90 % rule)."""
+"""``ea_thunderbolt``: files, frames, chunks, the hardpoints contract, collision coverage, the class budget with the low texture set a
+mip level down, the look, the cockpit, determinism; the shape against its source model. Its source is a Git LFS file: where it has
+not been fetched the build is skipped with the reason."""
 
 from __future__ import annotations
 
@@ -20,12 +21,12 @@ from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.image import read_png
 from tools.procgen.core.livery import ZONES
 from tools.procgen.core.obj import read_obj
-from tools.procgen.core.textures import Marking
-from tools.procgen.styles.earthforce import EARTHFORCE_FIGHTER
+from tools.procgen.parts import thunderbolt_cockpit, thunderbolt_source
+from tools.procgen.parts import thunderbolt_hull as hull
 
 REPO = Path(__file__).resolve().parents[3]
-REFERENCE_STL = REPO / "references" / "EA_Thunderbolt_fighter.stl"  # gitignored: the score test runs where the maintainer keeps it
-SMALL = {"atlas_px": 512, "spacing": 0.12}  # a quick build: the design is the same, the maps are small
+MISSING = bolt.missing()
+SMALL = {"atlas_px": 1024, "spacing": 0.12, "occlusion": False, "far_mesh": False}  # a quick build: the design is the same, the maps are small
 PODS = ("ur", "lr", "ul", "ll")
 PILOT_TERMS = {
     "sway_left", "sway_right", "heave_up", "heave_down", "pitch_up", "pitch_down",
@@ -48,6 +49,7 @@ def inside_primitive(points: np.ndarray, c: dict, inflate: float) -> np.ndarray:
     return np.linalg.norm(local - axis_point, axis=1) <= c["radius"] + inflate
 
 
+@unittest.skipIf(MISSING, MISSING)
 class ThunderboltTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -57,7 +59,7 @@ class ThunderboltTests(unittest.TestCase):
         cls.out_a = bolt.build(BuildContext(cls.dir_a, seed=42, options=SMALL))
         cls.out_b = bolt.build(BuildContext(cls.dir_b, seed=42, options=SMALL))
         cls.manifest = manifest_io.read_manifest(cls.dir_a)
-        cls.placed, cls.offset = bolt.centre(bolt.build_parts(bolt.DEFAULT_SPEC, bolt.STYLE, BuildContext(cls.dir_a, seed=42), SMALL["spacing"]))
+        cls.placed, cls.offset = bolt.centre(bolt.build_parts(bolt.STYLE, BuildContext(cls.dir_a, seed=42), SMALL["spacing"]))
         cls.samples = np.concatenate([p.samples.positions for p in cls.placed if p.samples is not None])
         cls.hp = json.loads((cls.dir_a / bolt.HARDPOINTS_NAME).read_text(encoding="utf-8"))
         cls.obj = read_obj(cls.dir_a / bolt.OBJ_NAME)
@@ -69,7 +71,7 @@ class ThunderboltTests(unittest.TestCase):
     # --- files, manifest, budget ---------------------------------------------------------------------------
     def test_it_is_registered_and_every_file_is_listed(self) -> None:
         self.assertIs(ASSETS[bolt.ASSET_ID], bolt.build)
-        expected = {bolt.OBJ_NAME, "ea_thunderbolt.mtl", bolt.HARDPOINTS_NAME, "manifest.json", "ea_thunderbolt.glb", "ea_thunderbolt_digits.png",
+        expected = {bolt.OBJ_NAME, "ea_thunderbolt.mtl", bolt.COCKPIT_NAME, "cockpit_interior.mtl", bolt.HARDPOINTS_NAME, "manifest.json", "ea_thunderbolt.glb", "ea_thunderbolt_digits.png",
                     "ea_thunderbolt_digits.png.import"}
         expected |= {f"ea_thunderbolt_{k}{s}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for s in ("", "_low") for ext in ("", ".import")}
         for entry in self.hp["chunks"]:
@@ -79,7 +81,7 @@ class ThunderboltTests(unittest.TestCase):
 
     def test_the_low_texture_set_is_a_mip_level_down_glow_map_included(self) -> None:
         mesh = self.manifest["mesh"]
-        self.assertEqual(mesh["map_px"], {"albedo": 512, "normal": 1024, "orm": 512, "emissive": 512})
+        self.assertEqual(mesh["map_px"], {"albedo": 1024, "normal": 2048, "orm": 1024, "emissive": 1024})
         for surface in mesh["surfaces"]:
             low = surface["detail"]["low"]
             self.assertEqual(set(low), {"albedo", "normal", "orm", "emissive"})
@@ -94,7 +96,7 @@ class ThunderboltTests(unittest.TestCase):
         self.assertEqual(self.manifest["budget"]["class"], "fighter")
         self.assertEqual(self.manifest["budget"]["over"], [])
         self.assertEqual(self.manifest["budget"]["low_shrink"], 2)
-        self.assertLess(self.manifest["mesh"]["triangles"], budget.triangles)
+        self.assertLess(self.manifest["mesh"]["triangles"], 0.8 * budget.triangles)
         self.assertEqual(bolt.ATLAS_PX, budget.atlas_px)
         high = texture_mb([bolt.ATLAS_PX], normal_px=bolt.ATLAS_PX * NORMAL_SCALE)
         low = texture_mb([bolt.ATLAS_PX // 2], normal_px=bolt.ATLAS_PX * NORMAL_SCALE // 2)
@@ -112,66 +114,71 @@ class ThunderboltTests(unittest.TestCase):
         self.assertEqual(zones["gun_mount"], ZONES["gun_mount"])
         self.assertTrue(all(z > 0 for z in zones.values()))
 
-    def test_the_look_is_the_shows_white_with_red_bands_and_an_anti_glare_strip(self) -> None:
-        style = bolt.STYLE
-        self.assertEqual(style.material("hull").name, "ef_hull", "the paint keeps its name, so a livery may paint over it")
-        hull, fleet = np.array(style.material("hull").albedo), np.array(EARTHFORCE_FIGHTER.material("hull").albedo)
-        self.assertGreater(float(hull.mean()), 1.15 * float(fleet.mean()), "lighter than the Starfury's fleet grey")
-        self.assertLess(float(np.ptp(hull)) / float(hull.mean()), 0.2, "a neutral white-grey, where the fleet's grey is blue")
-        self.assertGreater(float(np.ptp(fleet)) / float(fleet.mean()), 0.3)
-        self.assertLess(style.material("canopy_glass").emissive_strength, EARTHFORCE_FIGHTER.material("canopy_glass").emissive_strength)
-        marks = bolt.markings_for(self.placed, self.offset)
-        offset = np.asarray(self.offset)
-        for pod in PODS:
-            self.assertTrue(any(m.kind == "soot" for m in marks[f"pod_{pod}"]) and any(m.kind == "soot" for m in marks[f"tail_{pod}"]), pod)
-            for kind in ("wing", "pod", "tail"):
-                self.assertTrue(any(m.kind == "paint" for m in marks[f"{kind}_{pod}"]), f"{kind}_{pod} carries a red band")
-        self.assertEqual([m.kind for m in marks["fuselage"]].count("text"), 2, "EA on both flanks")
-        band = next(m for m in marks["wing_ur"] if m.kind == "paint")
-        self.assertGreater(band.colour[0], 3.0 * band.colour[2], "red")
-        at = lambda x: np.array([[x, 1.5, 0.0]])  # noqa: E731
-        up = np.array([[0.0, 1.0, 0.0]])
-        self.assertEqual(float(band.params["cover"](at(2.5), up)[0]), 1.0)
-        self.assertEqual(float(band.params["cover"](at(3.2), up)[0]), 0.0)
-        glare = next(m for m in marks["canopy"] if m.kind == "paint")
-        ahead = np.array([[0.0, 0.2, 1.4]]) - offset  # on the spine ahead of the windscreen
-        glass = np.array([[0.0, 0.5, 3.0]]) - offset
-        self.assertEqual(float(glare.params["cover"](ahead, up)[0]), 1.0)
-        self.assertEqual(float(glare.params["cover"](glass, up)[0]), 0.0)
-        self.assertLess(max(glare.colour), 0.02, "black")
-        self.assertIsInstance(glare, Marking)
+    def test_ea_stands_on_both_flanks_as_sharp_letters(self) -> None:
+        part = next(p.part for p in self.placed if p.part.name == "lettering")
+        tris = part.mesh.vertices[part.mesh.faces]
+        self.assertEqual({m.name for m in part.mesh.materials}, {"ef_bolt_stencil"})
+        lo, hi = part.mesh.bounds()
+        self.assertAlmostEqual(hi[1] - lo[1], hull.LETTERS_H, delta=0.01)
+        self.assertAlmostEqual(hi[2] - lo[2], hull.LETTERS_H * hull.LETTERS_W, delta=0.01)
+        for side in (1.0, -1.0):
+            on = tris[tris[..., 0].mean(axis=1) * side > 0.0]
+            self.assertGreater(len(on), 10)
+            # The E's spine is the leftmost for the reader, who looks at the starboard flank with the nose to the right.
+            spine = on[..., 2].max() if side > 0.0 else on[..., 2].min()
+            near = np.abs(on[..., 2].mean(axis=1) - spine) < 0.15 * hull.LETTERS_H
+            up = on[near][..., 1]
+            self.assertGreater(float(np.ptp(up)), 0.98 * hull.LETTERS_H, "a full upright")
 
     def test_invalid_options_are_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "spacing"):
             bolt.build(BuildContext(self.dir_a / "bad", seed=42, options={**SMALL, "spacing": 0.0}))
 
     # --- the shape -------------------------------------------------------------------------------------------
-    def test_dimensions_are_the_references(self) -> None:
+    def test_the_size_is_the_models(self) -> None:
+        tris, _ = thunderbolt_source.closed()
+        size = np.ptp(tris.reshape(-1, 3), axis=0)
         d = self.manifest["dimensions_m"]
-        self.assertAlmostEqual(d["length"], bolt.REFERENCE_LENGTH_M, delta=0.05)
-        self.assertAlmostEqual(d["span"], 12.0, delta=0.1)
-        self.assertAlmostEqual(d["height"], 6.34, delta=0.1)
+        self.assertAlmostEqual(d["length"], thunderbolt_source.LENGTH_M, delta=0.01)
+        self.assertAlmostEqual(d["span"] / size[0], 1.0, delta=0.02)
+        self.assertAlmostEqual(d["height"] / size[1], 1.0, delta=0.02)
 
-    def test_the_lower_pods_are_the_upper_ones_moved_down_not_mirrored(self) -> None:
-        by_name = {p.part.name: p.part for p in self.placed}
-        upper, lower = by_name["pod_ur"].mesh, by_name["pod_lr"].mesh
-        shift = np.array([0.0, bolt.POD_Y["l"] - bolt.POD_Y["u"], 0.0])
-        np.testing.assert_allclose(lower.vertices, upper.vertices + shift, atol=1e-9)
-        np.testing.assert_allclose(by_name["pod_ul"].mesh.vertices, upper.vertices * np.array([-1.0, 1.0, 1.0]), atol=1e-9)
+    def test_the_silhouettes_and_sections_are_the_models(self) -> None:
+        from tools.refview import compare, sections
 
-    @unittest.skipUnless(REFERENCE_STL.is_file(), "the reference model is not in this checkout")
-    def test_the_silhouettes_score_ninety_percent_against_the_model(self) -> None:
-        import sys
-
-        sys.path.insert(0, str(REPO))
-        from tools.refview import compare, refview
-
-        raw, _ = refview.read_stl(REFERENCE_STL)
-        rotation = refview.file_rotation(*bolt.REFERENCE_MAPPING, bolt.REFERENCE_TURN)
-        model, _ = refview.to_ship_frame(raw, rotation, bolt.REFERENCE_LENGTH_M)
-        hull = Mesh.concatenate(p.part.mesh for p in self.placed if p.hull)
-        result = compare.compare_shapes(model, hull.vertices[hull.faces] + self.offset, float(np.ptp(model[..., 2])))
+        model, _ = thunderbolt_source.closed()
+        mesh = Mesh.concatenate(p.part.mesh for p in self.placed if p.hull and p.part.name != "sensor")
+        drawn = mesh.vertices[mesh.faces] + self.offset
+        result = compare.compare_shapes(model, drawn, thunderbolt_source.LENGTH_M)
         self.assertEqual(compare.judge({n: v.iou for n, v in result.views.items()}, result.ratios), [])
+        self.assertGreater(min(v.iou for v in result.views.values()), 0.93)
+        # The starboard half is the one drawn; the model's port half has its loose pieces a few centimeters off.
+        # Its nose sits 2 cm off its own middle line, and the drawn one is on it: hence the lower mark there.
+        for z, least in ((0.7, 0.88), (3.0, 0.90), (5.6, 0.90), (7.0, 0.90), (9.7, 0.90), (11.5, 0.90), (13.3, 0.90)):
+            plane = sections.SectionPlane(f"z {z}", 2, z, (0.0, 6.0, -3.3, 3.3))
+            self.assertGreater(sections.section_score(model, drawn, plane, 0.02).iou, least, plane.name)
+
+    def test_the_sensor_pod_is_on_one_side(self) -> None:
+        sensor = next(p for p in self.placed if p.part.name == "sensor")
+        self.assertIsNone(sensor.samples, "outside the symmetric set")
+        self.assertLess(float(sensor.part.mesh.vertices[:, 0].mean()), -0.05)
+
+    def test_a_broken_off_arm_is_closed_where_it_left_the_deck(self) -> None:
+        for name, way in (("wing_ur", -1.0), ("deck_upper", 1.0), ("wing_lr", -1.0), ("deck_lower", 1.0)):
+            mesh = next(p.part.mesh for p in self.placed if p.part.name == name)
+            at = np.abs(mesh.vertices[mesh.faces][..., 0] - hull.WING_CUT_X).max(axis=1) < 1e-6
+            self.assertGreater(float(mesh.face_areas()[at].sum()), 0.15, name)
+            self.assertTrue((mesh.face_normals()[at][:, 0] * way > 0.99).all(), name)
+
+    def test_an_engine_unit_turns_clear_of_its_pod(self) -> None:
+        parts = {p.part.name: p.part for p in self.placed}
+        self.assertEqual([u["pod"] for u in self.hp["engine_units"]], list(PODS))
+        for unit in self.hp["engine_units"]:
+            tail, pod = parts[unit["part"]].mesh, parts[f"pod_{unit['pod']}"].mesh
+            np.testing.assert_allclose(unit["axis"], [0.0, 0.0, 1.0], atol=1e-6)
+            self.assertGreater(float(tail.vertices[:, 2].min()), float(pod.vertices[:, 2].max()), "the whole unit lies aft of its pod")
+            main = next(p for p in self.hp["pods"] if p["name"] == unit["pod"])["main"]["position"]
+            np.testing.assert_allclose(unit["pivot"][:2], main[:2], atol=0.02)
 
     # --- frames, symmetry, chunks --------------------------------------------------------------------------
     def test_the_samples_are_centred_and_the_aabb_is_the_hulls(self) -> None:
@@ -199,7 +206,7 @@ class ThunderboltTests(unittest.TestCase):
         self.assertLess(arms["arm_ll"]["offset"][0], -3.0)
         self.assertGreater(arms["arm_ur"]["offset"][1], 0.0)
         self.assertLess(arms["arm_lr"]["offset"][1], 0.0)
-        self.assertAlmostEqual(arms["arm_ur"]["joint"][0], bolt.DEFAULT_SPEC.upper_wing.split_x, places=3)  # where the wing leaves the body
+        self.assertAlmostEqual(arms["arm_ur"]["joint"][0], hull.WING_CUT_X, places=3)  # where the wing leaves the body
         self.assertEqual(self.hp["chunks"][0]["joint"][0], 0.0)
 
     def test_every_hull_part_is_in_one_chunk_and_carries_a_layout_where_one_is_drawn(self) -> None:
@@ -207,14 +214,14 @@ class ThunderboltTests(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         self.assertEqual(sum(bolt.chunk_of(n) != "cabin" for n in names), 12)  # a wing, a pod and a tail per arm
         for p in self.placed:
-            if p.part.name.split("_")[0] in ("fuselage", "canopy", "chin", "trunk", "deck", "wing", "pod", "tail"):
+            if p.part.name.split("_")[0] not in ("gun", "fittings", "sensor", "cockpit", "lettering"):
                 self.assertTrue(p.part.seams, p.part.name)
 
     # --- hardpoints ------------------------------------------------------------------------------------------
     def test_hardpoints_schema(self) -> None:
         hp = self.hp
         for key in ("asset_id", "generator_version", "frame", "units", "length_m", "span_m", "height_m", "mass_kg", "inertia_estimate_kg_m2",
-                    "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods", "rcs", "collision", "nav_lights", "chunks"):
+                    "center_of_mass", "cockpit_camera", "chase_anchor", "muzzles", "pods", "rcs", "collision", "nav_lights", "chunks", "screens", "engine_units", "missile_stations"):
             self.assertIn(key, hp)
         self.assertEqual((hp["asset_id"], hp["frame"], hp["units"]), ("ea_thunderbolt", "godot", "m"))
         self.assertEqual(hp["generator_version"], bolt.GENERATOR_VERSION)
@@ -225,7 +232,7 @@ class ThunderboltTests(unittest.TestCase):
         hull_aft = self.manifest["aabb_max"][2]
         for pod in self.hp["pods"]:
             sign = 1.0 if pod["side"] == "right" else -1.0
-            self.assertGreater(sign * pod["center"][0], 5.0)
+            self.assertGreater(sign * pod["center"][0], 4.9)
             np.testing.assert_allclose(pod["main"]["exhaust"], [0.0, 0.0, 1.0], atol=1e-6)
             np.testing.assert_allclose(pod["retro"]["exhaust"], [0.0, 0.0, -1.0], atol=1e-6)
             self.assertGreater(pod["main"]["position"][2], pod["center"][2] + 3.0)
@@ -235,22 +242,47 @@ class ThunderboltTests(unittest.TestCase):
         self.assertAlmostEqual(float(mains[:, 1].mean()), self.hp["center_of_mass"][1], places=4)  # no pitch from the main engines
         self.assertAlmostEqual(float(mains[:, 0].sum()), 0.0, places=4)
 
-    def test_five_forward_muzzles_the_sides_taking_turns(self) -> None:
+    def test_nine_forward_muzzles_the_old_five_first(self) -> None:
         muzzles = self.hp["muzzles"]
-        self.assertEqual([m["name"] for m in muzzles], ["nose", "left", "right", "root_left", "root_right"])
+        self.assertEqual([m["name"] for m in muzzles], list(hull.MUZZLES))
+        self.assertEqual([m["name"] for m in muzzles[:5]], ["nose", "left", "right", "root_left", "root_right"])
         for m in muzzles:
             np.testing.assert_allclose(m["direction"], [0.0, 0.0, -1.0], atol=1e-6)
+            # Its shot starts at the barrel's mouth: hull within a bore's width of it, none ahead of it.
+            at = self.obj.vertices - np.array(m["position"])
+            round_it = np.hypot(at[:, 0], at[:, 1]) < 0.2
+            self.assertLess(float(np.linalg.norm(at[round_it], axis=1).min()), 0.15, m["name"])
+            self.assertFalse(((np.hypot(at[:, 0], at[:, 1]) < 0.05) & (at[:, 2] < -0.03)).any(), m["name"])
         by_name = {m["name"]: m["position"] for m in muzzles}
         self.assertEqual(by_name["nose"][0], 0.0)
-        for a, b in (("left", "right"), ("root_left", "root_right")):
+        for a, b in (("left", "right"), ("root_left", "root_right"), ("chin_left", "chin_right"), ("root_inner_left", "root_inner_right")):
             self.assertLess(by_name[a][0], 0.0)
             np.testing.assert_allclose(by_name[a], np.array(by_name[b]) * [-1.0, 1.0, 1.0], atol=1e-5)
-        self.assertLess(by_name["nose"][2], by_name["root_right"][2])  # the nose battery is ahead of the wing roots' cannons
+
+    def test_six_missile_stations_three_under_each_lower_wing(self) -> None:
+        stations = np.array(self.hp["missile_stations"])
+        self.assertEqual(stations.shape, (6, 3))
+        self.assertEqual(sorted(np.sign(stations[:, 0])), [-1.0] * 3 + [1.0] * 3)
+        np.testing.assert_allclose(stations[0::2] * [-1.0, 1.0, 1.0], stations[1::2], atol=1e-6)
+
+    def test_the_cockpit_has_the_uniform_screens_and_clears_the_cabins_own_frame(self) -> None:
+        self.assertEqual(set(self.hp["screens"]), {"octagon", "left", "right"})
+        interior = read_obj(self.dir_a / bolt.COCKPIT_NAME)
+        eye = np.array(self.hp["cockpit_camera"]["position"])
+        self.assertTrue((np.abs(interior.vertices - eye).max(axis=0) < 1.6).all())
+        self.assertIn("ef_canopy_frame", (self.dir_a / bolt.OBJ_NAME).read_text(encoding="utf-8"))
+        view = Mesh.concatenate([bolt.cockpit_view_mesh(self.placed, self.offset, bolt.STYLE)])
+        kept = ~np.isin(view.face_material, [i for i, m in enumerate(view.materials) if "canopy" in m.name])
+        middle = view.face_centroids()[kept] - eye
+        self.assertFalse(((np.abs(middle[:, 0]) < 0.5) & (np.abs(middle[:, 1]) < 0.4) & (np.abs(middle[:, 2]) < 1.2)).any(), "hull in the cabin")
+        self.assertLess(float(middle[:, 2].min()), -2.8, "the nose stays in view")
+        self.assertGreater(thunderbolt_cockpit.SPEC.opening_px_at_horizon, 190.0)
 
     def test_cosmetic_rcs_ports_carry_pilot_terms(self) -> None:
         rcs = self.hp["rcs"]
-        self.assertEqual(len(rcs), 12)
-        self.assertEqual(len({r["name"] for r in rcs}), 12)
+        self.assertEqual(len(rcs), 20)  # five a pod: up, out and ahead of its middle, two behind it
+        self.assertEqual(len({r["name"] for r in rcs}), 20)
+        self.assertEqual({t for r in rcs for t in r["tags"]}, PILOT_TERMS, "every way the pilot can turn or slide shows a jet")
         for r in rcs:
             self.assertIn(r["pod"], PODS)
             self.assertTrue(r["tags"] and set(r["tags"]) <= PILOT_TERMS, r)
@@ -259,12 +291,11 @@ class ThunderboltTests(unittest.TestCase):
     def test_the_eye_is_under_the_glass_and_the_lights_are_on_their_sides(self) -> None:
         offset = np.asarray(self.offset)
         eye = np.array(self.hp["cockpit_camera"]["position"]) + offset
-        panes = bolt.DEFAULT_SPEC.canopy.panes
-        self.assertTrue(panes[0][0] < eye[2] < panes[-1][1])
+        self.assertTrue(hull.PANES[0][2] < eye[2] < hull.PANES[0][3], "behind the windscreen")
         self.assertEqual(self.hp["cockpit_camera"]["forward"], [0.0, 0.0, -1.0])
         lights = self.hp["nav_lights"]
-        self.assertLess(lights["port"][0], -5.0)
-        self.assertGreater(lights["starboard"][0], 5.0)
+        self.assertLess(lights["port"][0], -4.9)
+        self.assertGreater(lights["starboard"][0], 4.9)
         self.assertEqual(lights["top"][0], 0.0)
         self.assertGreater(lights["top_lamp"][1], lights["top"][1])
         np.testing.assert_allclose(lights["cabin"], self.hp["cockpit_camera"]["position"], atol=1e-6)
@@ -305,16 +336,16 @@ class ThunderboltTests(unittest.TestCase):
             point = np.array([authored]) - offset
             return any(inside_primitive(point, c, inflate).any() for c in self.hp["collision"])
 
-        self.assertTrue(hit((2.5, 1.45, 10.6)), "on the upper wing")
-        self.assertTrue(hit((-4.3, -1.9, 11.0)), "on the lower port wing by its pod")
-        self.assertTrue(hit((5.22, 1.82, 10.0)), "in a pod")
-        self.assertTrue(hit((-2.6, 2.80, 15.0)), "on a fin near its tip")
-        self.assertTrue(hit((4.5, 1.95, 16.0)), "on a prong behind the engine")
-        self.assertTrue(hit((0.0, 0.5, 3.0)), "in the canopy")
+        self.assertTrue(hit((2.4, 1.35, 10.2)), "on the upper wing")
+        self.assertTrue(hit((-3.9, -1.8, 10.6)), "on the lower port wing by its pod")
+        self.assertTrue(hit((5.03, 1.7, 10.0)), "in a pod")
+        self.assertTrue(hit((-2.35, 2.79, 14.4)), "on a fin near its tip")
+        self.assertTrue(hit((0.0, 0.4, 3.0)), "in the canopy")
+        self.assertTrue(hit((0.43, -1.5, 1.5)), "in a gun under the chin")
         self.assertFalse(hit((3.0, 1.5, 8.5)), "ahead of the swept wing there is nothing")
         self.assertFalse(hit((3.0, 0.0, 10.5)), "between the upper and the lower wing")
         self.assertFalse(hit((1.5, 0.3, 4.0)), "beside the forward fuselage")
-        self.assertFalse(hit((3.0, 2.6, 13.0)), "ahead of a fin's leading edge")
+        self.assertFalse(hit((2.4, 2.7, 13.0)), "ahead of a fin's leading edge")
         for p in self.hp["pods"]:  # the bells' exits are inside the engines' hit volumes
             exit_point = np.array([p["main"]["position"]]) - np.array([0.0, 0.0, 0.02])
             self.assertTrue(any(inside_primitive(exit_point, c, 0.0).any() for c in self.hp["collision"]), p["name"])
@@ -325,7 +356,7 @@ class ThunderboltTests(unittest.TestCase):
             self.assertEqual(sha256(path), sha256(self.dir_b / path.name), path.name)
 
     def test_the_obj_is_valid_and_holds_the_textured_meshs_triangles(self) -> None:
-        self.assertEqual(len(self.obj.faces), self.manifest["mesh"]["triangles"])
+        self.assertGreaterEqual(len(self.obj.faces), self.manifest["mesh"]["triangles"])  # the view's cut through the cabin adds a few
         self.assertTrue(np.isfinite(self.obj.vertices).all())
 
 

@@ -8,7 +8,8 @@ extends Node
 ## from nose-on, to match a show still's angle); `aim` the model point
 ## (`x;y;z`, its own frame) held `distance_m` ahead of the camera (empty: its centre); `livery` a `wing:number` (empty: plain).
 ## `lit+bays` or `dark+bays` also lights every bay's red lamp, as an open door does in the game (M10-T22); `lit+noglow` turns the
-## model's glow off (its engines dark, M10-T68); `lit+glow:<share>` scales it (a hull drive at rest or at full thrust). A `livery` of
+## model's glow off (its engines dark, M10-T68); `lit+glow:<share>` scales it (a hull drive at rest or at full thrust);
+## `lit+brake` and `lit+burn` light a small craft's braking jets or main engines. A `livery` of
 ## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53). A
 ## hull with painted marks shot without a name says on the picture that they are left out. Its tip lights are always drawn.
 ## `guns` (`turn;tilt`, degrees) turns the turning guns a capital's mounts name (`rig`) outboard from their rest and tilts them up (below
@@ -134,6 +135,8 @@ func _park(shot: PackedStringArray) -> String:
 		_no_glow(_model)
 	if shot[5].contains("+glow:"):
 		_scale_glow(_model, float(shot[5].get_slice("+glow:", 1)))
+	if shot[5].ends_with("+brake") or shot[5].ends_with("+burn"):
+		_burn(asset_id, root, shot[5].ends_with("+brake"))
 	if shot[5].ends_with("+bays"):
 		_add_bay_lamps(asset_id, root)
 	var hardpoints: Dictionary = _hardpoints(asset_id, root)
@@ -146,6 +149,19 @@ func _park(shot: PackedStringArray) -> String:
 		_add_marks(asset_id, root, shot[7].trim_prefix("name:"))
 		_paint_for(asset_id, root, shot[7].trim_prefix("name:"))
 	return ""
+
+
+# A small craft's jets burning, as the game draws them: the braking ones, or the main engines.
+func _burn(asset_id: String, root: String, braking: bool) -> void:
+	var spec := load("res://assets/ships/%s.tres" % asset_id) as ShipSpec
+	var output := FlightOutput.new()
+	output.main_levels = PackedFloat64Array([0.0, 0.0, 0.0, 0.0] if braking else [1.0, 1.0, 1.0, 1.0])
+	output.retro_levels = PackedFloat64Array([1.0, 1.0, 1.0, 1.0] if braking else [0.0, 0.0, 0.0, 0.0])
+	var jets := ThrusterVisuals.new()
+	jets.take_spec(spec)
+	_model.add_child(jets)
+	jets.setup(ThrusterLayout.load_file(root.path_join(asset_id).path_join("hardpoints.json")), func() -> FlightOutput: return output)
+	jets.advance(10.0)
 
 
 # The model's hardpoints, or an empty dictionary when it has none.

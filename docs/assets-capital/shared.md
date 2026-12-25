@@ -605,7 +605,7 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 
 | Fighter | Hull | Gun (damage / interval) |
 |---|---|---|
-| Thunderbolt T50 | 360 | Starfury nose gun + pod cannon 16 / 1.0 + missile (M11 flies it) |
+| Thunderbolt T50 | 360 | nine together, 4 each / 0.45; six missiles |
 | Frazi T38 | 320 | 10 / 0.3 (trimmed 2026-11-29, Q102; T03 had 12) |
 | Sentri T38 | 430 (240 until Q102 raised it for parity) | 8 / 0.25 |
 | Nial T39 | 380 | 14 / 0.3 |

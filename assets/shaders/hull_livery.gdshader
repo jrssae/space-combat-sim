@@ -22,6 +22,10 @@ uniform float sheen = 0.0;
 uniform float sheen_roughness = 0.35;
 // The hull paint the base map was painted with (linear): paint is darkened as the base is (panel lines, grime, streaks).
 uniform vec3 hull_paint = vec3(0.35);
+// A hull whose wings recolor its own stripes (the manifest's `stripe_paint`): the albedo's alpha is then the stripes' mask, a wing's
+// first color takes the place of `stripe_paint` there under any pattern but the plain one, and numbers and marks go on the bare hull.
+uniform bool recolors_stripe = false;
+uniform vec3 stripe_paint = vec3(0.0);
 
 // Each stripe: axis (w 1: |x|), range (lo, hi, slot, zone bits), facing (xyz, w minimum cosine).
 uniform vec4 stripe_axis[MAX_STRIPES];
@@ -157,7 +161,12 @@ void fragment() {
 				coverage = cover + coverage * (1.0 - cover);
 			}
 		}
-		float wear = clamp(dot(base.rgb, vec3(1.0)) / max(dot(hull_paint, vec3(1.0)), 1e-4), 0.0, 1.4);
+		vec3 clean = recolors_stripe ? mix(hull_paint, stripe_paint, base.a) : hull_paint;
+		float wear = clamp(dot(base.rgb, vec3(1.0)) / max(dot(clean, vec3(1.0)), 1e-4), 0.0, 1.4);
+		if (recolors_stripe) {
+			float striped = livery_pattern > 0 ? base.a : 0.0;
+			base = vec4(max(base.rgb + (livery_primary.rgb - stripe_paint) * wear * striped, vec3(0.0)), 1.0);
+		}
 		// `paint` is premultiplied by `coverage`; the albedo's alpha keeps it off chips, markings and unpainted materials.
 		colour = base.rgb * (1.0 - coverage * base.a) + paint * wear * base.a;
 	}

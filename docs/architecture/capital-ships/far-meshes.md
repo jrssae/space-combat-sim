@@ -14,6 +14,8 @@ tools/procgen/core/far_floor.py     how close a far mesh must stay (Q145): the o
 tools/procgen/core/far_smooth.py    a level still large on screen (`FarCare.smooth`): shaped, shaded and painted from the hull's own surface
 tools/procgen/core/far_hollow.py    a thin hull with open ends (`FarCare.hollow`): its inside taken as solid
 tools/procgen/core/far_shells.py    a hull of closed parts in an open lattice (`FarCare.own_shells`): its own shells, welded
+tools/procgen/core/far_tips.py      the points kept on a hull with long blades (`FarCare.hold_tips`)
+tools/procgen/core/far_stripe.py    a small craft's livery stripe on its far mesh
 tools/procgen/core/far_outline.py   the outline views and their overlap (IoU), used by the thinning and the floor
 src/rendering/far_mesh_range.gd     FarMeshRange, pure: the swap distances and fade, the console's modes
 src/rendering/far_swaps.gd          FarSwaps: every live far mesh, its swap moved out by the lens, the console's mode
