@@ -51,7 +51,7 @@ console commands and providers (§6.4), `SettingsSchema` entries and `info.md` k
 
 Out:
 - Stations and the raider control ship ("Not in M10" above).
-- The Thunderbolt's unlock: M11 (T50 builds the ship whole).
+- The Thunderbolt's unlock: M11.
 - M9.5's follow-ups (Q37).
 - Commanding fleets (orders to ships other than the player's).
 - Docking, recovering fighters into a bay, boarding and salvage of hulks (no milestone yet).
