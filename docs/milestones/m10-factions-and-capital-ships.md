@@ -300,6 +300,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T218](m10/T218.md) | A | Recalled fighters always dock and can launch again | T116, T210 | Opus | in progress |
 | [T219](m10/T219.md) | A | A ship's own jump point is four times as wide as its larger side | T183, T209 | Opus | in progress |
 | [T221](m10/T221.md) | A | A fleet shares jump points that keep their size (Q334) | T46, T219 | Opus | not started |
+| [T222](m10/T222.md) | A | A hurt Starfury always gets its turn at the station bay, on macOS too | T218 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
