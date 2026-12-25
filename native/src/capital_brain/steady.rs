@@ -39,8 +39,15 @@ const ROOM_M: f64 = 60.0;
 pub fn brakes(spec: &HelmSpec, bow: Vector3, way: Vector3) -> f64 {
     let along = f64::from(dot(bow, way));
     let aside = (1.0 - along * along).max(0.0).sqrt();
-    let lengthwise = if along > 0.0 { spec.cap.a_retro } else { spec.cap.a_main };
-    1.0 / maxf(along.abs() / maxf(lengthwise, 1e-6), aside / maxf(minf(spec.cap.a_rcs_x, spec.cap.a_rcs_y), 1e-6))
+    let lengthwise = if along > 0.0 {
+        spec.cap.a_retro
+    } else {
+        spec.cap.a_main
+    };
+    1.0 / maxf(
+        along.abs() / maxf(lengthwise, 1e-6),
+        aside / maxf(minf(spec.cap.a_rcs_x, spec.cap.a_rcs_y), 1e-6),
+    )
 }
 
 /// How fast a ship told to close at `mps` may do so `range_m` off its target, where it fights from `hold_m` off, its guns reach `guns_m`
@@ -51,7 +58,11 @@ pub fn pace(spec: &HelmSpec, mps: f64, range_m: f64, hold_m: f64, guns_m: f64, b
     }
     if !spec.retros && range_m > guns_m {
         let at_guns = stops_from(mps, guns_m - hold_m, brake);
-        return if range_m > guns_m + slows_m(spec, mps, at_guns) { mps } else { at_guns };
+        return if range_m > guns_m + slows_m(spec, mps, at_guns) {
+            mps
+        } else {
+            at_guns
+        };
     }
     stops_from(mps, range_m - hold_m, brake)
 }
@@ -64,12 +75,20 @@ fn stops_from(mps: f64, far_m: f64, brake: f64) -> f64 {
 // The way it flies turning about, slowing from `mps` to `to_mps` on its mains and coming round again.
 fn slows_m(spec: &HelmSpec, mps: f64, to_mps: f64) -> f64 {
     let turn = turn_s(spec, std::f64::consts::PI);
-    (mps + to_mps) * turn + maxf(mps * mps - to_mps * to_mps, 0.0) / (2.0 * SHARE * maxf(spec.cap.a_main, 1e-6))
+    (mps + to_mps) * turn
+        + maxf(mps * mps - to_mps * to_mps, 0.0) / (2.0 * SHARE * maxf(spec.cap.a_main, 1e-6))
 }
 
 /// Whether the capital `k` on row `r`, fighting row `j`, holds its bow and brakes on its thrusters alone: in reach of its target, and on the
 /// last of its way there from when it is slow enough for them.
-pub fn holds<F: Fn(i64) -> i64>(job: &CapitalJob, k: usize, rows: &Rows, row_of: &F, r: usize, j: usize) -> bool {
+pub fn holds<F: Fn(i64) -> i64>(
+    job: &CapitalJob,
+    k: usize,
+    rows: &Rows,
+    row_of: &F,
+    r: usize,
+    j: usize,
+) -> bool {
     let e = &job.entries[k];
     let spec = &e.spec.helm;
     let way = sub(rows.positions[j], rows.positions[r]);
@@ -93,14 +112,28 @@ pub fn holds<F: Fn(i64) -> i64>(job: &CapitalJob, k: usize, rows: &Rows, row_of:
     if runs_past(spec, rows, r, j, job.rest, hold_m, e.helm.flipping) {
         return false;
     }
-    let others = job.entries.iter().filter_map(|o| usize::try_from(row_of(o.spec.body)).ok()).filter(|&o| o < rows.positions.len() && o != r);
-    others.chain([j]).all(|o| stops_short(spec, rows, r, o, share))
+    let others = job
+        .entries
+        .iter()
+        .filter_map(|o| usize::try_from(row_of(o.spec.body)).ok())
+        .filter(|&o| o < rows.positions.len() && o != r);
+    others
+        .chain([j])
+        .all(|o| stops_short(spec, rows, r, o, share))
 }
 
 // Whether the ship on row `r` runs on far inside `hold_m` of its foe on row `j` before its thrusters stop it, by its own speed: a foe that
 // comes at it is no reason to turn its back. Once turned about (`turned`) about there it goes on till it is slow, so that a foe still slowing
 // down does not make it turn again.
-fn runs_past(spec: &HelmSpec, rows: &Rows, r: usize, j: usize, rest: Vector3, hold_m: f64, turned: bool) -> bool {
+fn runs_past(
+    spec: &HelmSpec,
+    rows: &Rows,
+    r: usize,
+    j: usize,
+    rest: Vector3,
+    hold_m: f64,
+    turned: bool,
+) -> bool {
     let near_m = NEAR_SHARE * hold_m;
     let way = sub(rows.positions[j], rows.positions[r]);
     let (range_m, dir) = (f64::from(length(way)), normalized(way));
@@ -115,7 +148,8 @@ fn runs_past(spec: &HelmSpec, rows: &Rows, r: usize, j: usize, rest: Vector3, ho
     if range_m * aside > near_m * f64::from(length(own)) {
         return false;
     }
-    turned && range_m <= AT_HOLD * hold_m || range_m - closing * closing / (2.0 * SHARE * brakes(spec, dir, dir)) < near_m
+    turned && range_m <= AT_HOLD * hold_m
+        || range_m - closing * closing / (2.0 * SHARE * brakes(spec, dir, dir)) < near_m
 }
 
 /// How far its guns reach, m: its main weapon's range, but never less than where it fights from.

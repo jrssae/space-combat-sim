@@ -14,13 +14,21 @@ pub struct Hold {
 impl Hold {
     // One tick of the trigger, held or not: whether it has been held long enough.
     pub(super) fn step(&mut self, held: bool, dt: f64) -> bool {
-        self.held_s = if held && !self.spent { (self.held_s + dt).min(self.need_s) } else { 0.0 };
+        self.held_s = if held && !self.spent {
+            (self.held_s + dt).min(self.need_s)
+        } else {
+            0.0
+        };
         held && !self.spent && self.held_s + TIMER_EPS >= self.need_s
     }
 
     /// How much of the hold is done, 0 to 1.
     pub fn share(&self) -> f64 {
-        if self.need_s > 0.0 { self.held_s / self.need_s } else { 0.0 }
+        if self.need_s > 0.0 {
+            self.held_s / self.need_s
+        } else {
+            0.0
+        }
     }
 }
 

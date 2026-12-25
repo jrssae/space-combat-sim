@@ -33,7 +33,14 @@ impl Bend {
         let axis = normalized(across);
         let half = libm::tan(0.5 * turn);
         let round_m = round_m.max(0.0).min(corner_m / half);
-        Some(Bend { way, from_m: corner_m - round_m * half, round_m, turn, axis, aside: normalized(cross(axis, out)) })
+        Some(Bend {
+            way,
+            from_m: corner_m - round_m * half,
+            round_m,
+            turn,
+            axis,
+            aside: normalized(cross(axis, out)),
+        })
     }
 
     /// The place `along_m` out on the lane against where it starts, and the turn from the way out of the bay to the way it runs there.
@@ -43,11 +50,21 @@ impl Bend {
         if past <= 0.0 {
             return (scale(out, along_m), Basis::IDENTITY);
         }
-        let turned = if self.round_m > 0.0 { (past / self.round_m).min(self.turn) } else { self.turn };
+        let turned = if self.round_m > 0.0 {
+            (past / self.round_m).min(self.turn)
+        } else {
+            self.turn
+        };
         let (s, c) = (libm::sin(turned), libm::cos(turned));
-        let bent = add(scale(out, (self.from_m + self.round_m * s) as f32), scale(self.aside, (self.round_m * (1.0 - c)) as f32));
+        let bent = add(
+            scale(out, (self.from_m + self.round_m * s) as f32),
+            scale(self.aside, (self.round_m * (1.0 - c)) as f32),
+        );
         let on = (past - self.round_m * self.turn).max(0.0);
-        (add(bent, scale(self.way, on as f32)), about(self.axis, s as f32, c as f32))
+        (
+            add(bent, scale(self.way, on as f32)),
+            about(self.axis, s as f32, c as f32),
+        )
     }
 
     /// How far out along the lane the place nearest to `rel` lies, `rel` against where the lane starts.
@@ -56,19 +73,33 @@ impl Bend {
         if straight <= self.from_m {
             return straight;
         }
-        let end = self.at(out, (self.from_m + self.round_m * self.turn) as f32).0;
+        let end = self
+            .at(out, (self.from_m + self.round_m * self.turn) as f32)
+            .0;
         let on = f64::from(dot(sub(rel, end), self.way));
         if on >= 0.0 {
             return self.from_m + self.round_m * self.turn + on;
         }
         // Round the corner's center: the angle its place makes there.
-        let (x, y) = (straight - self.from_m, self.round_m - f64::from(dot(rel, self.aside)));
+        let (x, y) = (
+            straight - self.from_m,
+            self.round_m - f64::from(dot(rel, self.aside)),
+        );
         self.from_m + self.round_m * libm::atan2(x, y).clamp(0.0, self.turn)
     }
 }
 
 // The turn about `axis` (unit) with this sine and cosine.
 fn about(axis: Vector3, s: f32, c: f32) -> Basis {
-    let col = |e: Vector3| add(add(scale(e, c), scale(axis, dot(axis, e) * (1.0 - c))), scale(cross(axis, e), s));
-    Basis::from_cols(col(Vector3::new(1.0, 0.0, 0.0)), col(Vector3::new(0.0, 1.0, 0.0)), col(Vector3::new(0.0, 0.0, 1.0)))
+    let col = |e: Vector3| {
+        add(
+            add(scale(e, c), scale(axis, dot(axis, e) * (1.0 - c))),
+            scale(cross(axis, e), s),
+        )
+    };
+    Basis::from_cols(
+        col(Vector3::new(1.0, 0.0, 0.0)),
+        col(Vector3::new(0.0, 1.0, 0.0)),
+        col(Vector3::new(0.0, 0.0, 1.0)),
+    )
 }
