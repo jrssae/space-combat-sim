@@ -12,8 +12,7 @@ extends Node
 ## opens one and who goes in beside it. A ship about to jump calls it, and allies free to go come along (`JumpCalls`).
 ##
 ## Priority -5: after `BrainBatch` (-9) joins the job, before the flight (-1) and the guns (`SimCore.step_now`).
-## Console: command `capbrain`, provider `capital_brain` (`CapitalBrainConsole`); command `hangar`, provider `hangars`
-## (`HangarConsole`).
+## Console: command `capbrain`, provider `capital_brain` (`CapitalBrainConsole`); command `hangar`, provider `hangars` (`HangarConsole`).
 
 ## A ship went through its exit and left play (D12.10's withdraw).
 signal withdrew(ship: CapitalShip, via: StringName)
