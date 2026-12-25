@@ -388,3 +388,9 @@ recorded; its turns, its bases, the ticks it moves on and the other ships are as
 Omegas push and turn faster (4.4 m/s2 in place of 1.2, 30.6 degrees a second in place of 2) and fight the seeded battle from other places. What moved
 (old → new): 1 298, 314, 1 638, 3 012, 90, 446, 8 → 1 254, 347, 1 348, 4 112, 90, 369, 8. The commits just before it give the old counts
 and it gives the new ones, as does everything merged since. Recorded with M10-T45's command above.
+
+**M10-T154 recorded `weapon_rows_battle` with another seed, as `battle_100_omegas_seed_4`**: since then a capital with no clear line between rocks
+slows and goes through bow first, so among the bench's 1 000 rocks its Omegas fly on other lines, and with seed 1 none comes near a mine within the
+30 s (mines set off 8 → 0, gun shots 1 348 → 1 505, the other counts within 10 %; the commit before gives the old counts). The mines are not at
+fault: before that task seeds 2 and 3 set off none either, and after it seed 4 sets off 6. The new recording: 1 226, 331, 1 490, 3 654, 88, 425, 6.
+Run with M10-T45's command above.

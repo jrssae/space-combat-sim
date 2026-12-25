@@ -13,8 +13,8 @@ const POOLS_JSON: String = '''{"prefixes": {"earth_alliance": "EAS"},
 		"broken": "x"}}'''
 
 ## Each pool's size in the maintainer's lists (`references/t109_*_names.txt`), less the names a class list already gives
-## (Kepler, Galileo and Copernicus are Novas, Lexington a Hyperion).
-const POOL_SIZES: Dictionary[StringName, int] = {&"earth_civilian": 192, &"earth_military": 93, &"narn": 100, &"centauri": 88,
+## (Kepler, Galileo and Copernicus are Novas, Lexington a Hyperion, Merlin and Moonshadow Warlocks).
+const POOL_SIZES: Dictionary[StringName, int] = {&"earth_civilian": 190, &"earth_military": 93, &"narn": 100, &"centauri": 88,
 		&"minbari": 100, &"drazi": 100, &"brakiri": 97}
 
 

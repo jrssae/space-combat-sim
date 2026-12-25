@@ -17,6 +17,17 @@ func test_the_omegas_carry_twenty_greek_names_led_by_the_agamemnon() -> void:
 	assert_eq(ShipCatalog.data().faction(&"ea_omega"), Factions.EARTH_ALLIANCE, "every Omega is Earth Alliance")
 
 
+func test_the_warlocks_carry_their_own_names_led_by_the_warlock() -> void:
+	var names: PackedStringArray = ShipNames.names_for(&"ea_warlock")
+	assert_eq(names.size(), 49)
+	assert_eq(ShipNames.pick(&"ea_warlock", Factions.EARTH_ALLIANCE, 0), "EAS Warlock", "the class ship first")
+	assert_eq(ShipNames.pick(&"ea_warlock", Factions.EARTH_ALLIANCE, 44), "EAS Black Comet", "two words stay two")
+	var unique: Dictionary = {}
+	for n: String in names:
+		unique[n] = true
+	assert_eq(unique.size(), names.size(), "no name twice")
+
+
 func test_a_list_goes_round_with_a_number_and_a_prefix_by_faction() -> void:
 	var lists: Dictionary = ShipNames.parse(LISTS_JSON)
 	assert_eq(ShipNames.pick(&"hull_a", Factions.EARTH_ALLIANCE, 1, lists), "EAS Two")
