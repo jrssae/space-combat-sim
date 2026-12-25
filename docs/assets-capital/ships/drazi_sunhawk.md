@@ -1,6 +1,7 @@
 # The Drazi Sunhawk
 
-`assets/generated/drazi_sunhawk`. Class `cruiser`. Generator `tools/procgen/assets/drazi_sunhawk.py`, its parts `parts/drazi_sunhawk_{source,hull}.py`,
+`assets/generated/drazi_sunhawk`. Class `cruiser`. Generator `tools/procgen/assets/drazi_sunhawk.py`, its parts `parts/drazi_sunhawk_{source,hull}.py` over
+`parts/drazi_hawk_{source,hull}.py`, which the [Warbird](drazi_warbird.md) shares,
 placeholder finish `styles/drazi_sunhawk.py`, measured table `parts/drazi_sunhawk_data/shells.json` (`tools/refview/drazi_sunhawk_measure.py`).
 
 **The look is not made yet.** The finish is one plain gray with a plain white drive; paint, lights, the drive's color and the look sheets are to come.

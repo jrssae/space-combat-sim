@@ -38,7 +38,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Centauri Vorchan Cruiser 304m.stl` | centauri_vorchan | capital | thing:4285571 "Centauri Vorchan" | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-19) | yes | Built from the model itself since M10-T26 |
 | `Drakh carrier 7km.STL` | drakh_carrier | capital | thing:4322810 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Drakh_Fighter_215m.stl` | drakh_raider | fighter | thing:4322578 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
-| `Drazi_Firehawk_350m.stl` | drazi_firehawk | capital | thing:4287588 "Drazi Warbird" | Badhaircut55 | CC BY (the maintainer, 2026-12-23) | yes | Credit only. The file and its task called it Firehawk; the ship is the Drazi Warbird (Q259) |
+| `Drazi_Firehawk_350m.stl` | drazi_warbird | capital | thing:4287588 "Drazi Warbird" | Badhaircut55 | CC BY (the maintainer, 2026-12-23) | yes | Credit only. The file and its task called it Firehawk; the ship is the Drazi Warbird (Q259) |
 | `Drazi_Sky_serpant_fighter_19m.stl` | drazi_sky_serpent | fighter | thing:4238788 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Drazi_Stormfalcon_cruiser_820m.stl` | drazi_stormfalcon | capital | thing:4287601 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Drazi_Sunhawk_crusier_350m.stl` | drazi_sunhawk | capital | thing:4287565 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
@@ -116,7 +116,7 @@ No license could be read, so the rebuild path stays (32 files):
 
 - **Fighter:** `brakiri_falkosi`, `drakh_raider` (page possible), `shadow_fighter`, `shadow_scout`, `vorlon_fighter`.
 - **Civilian:** `ea_construction_tender`, `ea_mining_transport` (two files).
-- **Capital:** `centauri_primus` (two files), `drakh_carrier`, `drazi_firehawk`,
+- **Capital:** `centauri_primus` (two files), `drakh_carrier`, `drazi_warbird`,
   `drazi_stormfalcon`, `drazi_sunhawk`, `ea_explorer`, `ea_warlock`, `isa_victory` and `isa_whitestar` (page possible), `minbari_sharlin`,
   `narn_gquan`, `shadow_battlecrab` (page possible; that page is BY-SA 4.0), `vorlon_destroyer` (three files; page possible),
   `vorlon_heavy_cruiser`, `vree_xill`.

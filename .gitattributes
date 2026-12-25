@@ -35,7 +35,7 @@
 # GitHub Linguist: vendored third-party addons are not "our" code
 addons/** linguist-vendored
 # Built assets are never committed: they are regenerated from tools/. The binary sources in git are the fan-made models in
-# assets/source/ (the CC0 Babylon 5 and White Star models and their textures, the CC BY-NC-SA Nial, Raider strike carrier, Vorchan, Avioki, Frazi, Sentri, G'Quan, Explorer, Falkosi, Drakh raider, Asimov liner, Drazi Sunhawk and Drazi Stormfalcon STLs, the CC BY-NC Nova STL), under Git LFS
+# assets/source/ (the CC0 Babylon 5 and White Star models and their textures, the CC BY Drazi Warbird STL, the CC BY-NC-SA Nial, Raider strike carrier, Vorchan, Avioki, Frazi, Sentri, G'Quan, Explorer, Falkosi, Drakh raider, Asimov liner, Drazi Sunhawk and Drazi Stormfalcon STLs, the CC BY-NC Nova STL), under Git LFS
 # (run `git lfs install` once before cloning or pulling; docs/third-party.md).
 
 # Git LFS, the source models only (after the rules above, so these win).

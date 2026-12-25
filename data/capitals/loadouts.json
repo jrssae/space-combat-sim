@@ -869,14 +869,21 @@
    "launches": {},
    "lays_mines": null
   },
-  "drazi_firehawk": {
+  "drazi_warbird": {
    "task": "T59",
    "class": "cruiser",
    "hull": 4500,
    "jump": "gate",
+   "weapon_damage": {
+    "drazi_particle_beam": 64,
+    "drazi_plasma_medium": 10.4,
+    "drazi_missile": 5.36
+   },
+   "fights_bow_on": true,
    "weapons": {
-    "drazi_solar_cannon": 1,
-    "drazi_heavy_particle": 2
+    "drazi_particle_beam": 1,
+    "drazi_plasma_medium": 4,
+    "drazi_missile": 12
    },
    "interceptors": {},
    "launches": {},

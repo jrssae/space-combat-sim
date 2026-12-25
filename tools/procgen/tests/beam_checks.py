@@ -19,12 +19,14 @@ KNOWN_M = {"ea_hyperion": {"particle_r": 2.1, "particle_l": 2.1}, "ea_omega": {"
 
 
 def muzzles(points: Sequence[cp.Hardpoint]) -> Iterator[tuple[str, np.ndarray]]:
-    """Each tip a beam is drawn from: a mount's own, and its twin's."""
+    """Each tip a beam is drawn from: a mount's own, its twin's, and those of more barrels."""
     for h in points:
         if h.kind == cp.BEAM:
             yield h.name, h.position
             if "twin" in h.params:
                 yield f"{h.name} twin", np.asarray(h.params["twin"], dtype=float)
+            for k, tip in enumerate(h.params.get("more_tips", ())):
+                yield f"{h.name} tip {k + 2}", np.asarray(tip, dtype=float)
 
 
 def off_the_hull(modules: Sequence[cp.Module]) -> dict[str, float]:

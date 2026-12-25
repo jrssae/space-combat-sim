@@ -13,6 +13,7 @@ const MODES: Dictionary = {
 	&"isa_whitestar": ["guns", "beams"],
 	&"narn_gquan": ["guns", "beams", "mines"], &"drakh_raider": ["beams"],
 	&"drazi_sunhawk": ["guns", "beams", "missiles"],
+	&"drazi_warbird": ["guns", "beams", "missiles"],
 	&"drazi_stormfalcon": ["guns", "beams"],
 	&"shadow_battlecrab": ["beams"], &"shadow_battlecrab_1500": ["beams"], &"shadow_battlecrab_2000": ["beams"],
 }
@@ -29,6 +30,7 @@ const ON_TRIGGER: Dictionary = {
 	&"narn_gquan": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2},
 	&"drakh_raider": {FlownWeapons.Mode.BEAMS: 1},
 	&"drazi_sunhawk": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.MISSILES: 12},
+	&"drazi_warbird": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.MISSILES: 12},
 	&"drazi_stormfalcon": {FlownWeapons.Mode.GUNS: 8, FlownWeapons.Mode.BEAMS: 1},
 	&"shadow_battlecrab": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_1500": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},

@@ -3,11 +3,15 @@ extends TestSteps
 ## barrels fire one beam, its pod guns and its twelve racks fire at a warship ahead under its own brain, its drive shows no plume and
 ## its pods' jets burn as it turns. How it looks is not judged here: its paint is a placeholder.
 
-const SUNHAWK: StringName = &"drazi_sunhawk"
 const DRAZI: StringName = &"drazi"
 
 var main: Main
 var _tier_backup: Variant = null
+
+
+# The ship under test; the Warbird's test, the same hull with other guns behind it, names its own.
+func type() -> StringName:
+	return &"drazi_sunhawk"
 
 
 func before_each() -> void:
@@ -33,10 +37,10 @@ func after_each() -> void:
 
 
 # A capital `ahead_m` along the player's nose, its bow along the player's turned by `yaw_deg`; it holds still, or its brain flies it.
-func _spawn(type: StringName, faction: StringName, ahead_m: float, yaw_deg: float = 0.0, brain: bool = false) -> CapitalShip:
+func _spawn(id: StringName, faction: StringName, ahead_m: float, yaw_deg: float = 0.0, brain: bool = false) -> CapitalShip:
 	var rest: Vector3 = main.world.rest_velocity()
-	var cap: CapitalShip = CapitalShip.create(type, faction, "%s %s" % [type, faction], rest)
-	assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % type)
+	var cap: CapitalShip = CapitalShip.create(id, faction, "%s %s" % [id, faction], rest)
+	assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % id)
 	if cap == null:
 		return null
 	var nose: Basis = main.ship.global_basis
@@ -48,14 +52,14 @@ func _spawn(type: StringName, faction: StringName, ahead_m: float, yaw_deg: floa
 
 
 func test_it_spawns_as_a_cruiser_with_its_loadout_no_plume_and_six_jets() -> void:
-	var cap: CapitalShip = _spawn(SUNHAWK, DRAZI, 3000.0)
+	var cap: CapitalShip = _spawn(type(), DRAZI, 3000.0)
 	if cap == null:
 		return
 	await wait_physics_frames(3)
 	assert_eq([cap.faction, cap.capital_class], [DRAZI, &"cruiser"])
-	assert_eq(cap.spec.hull_max, float(CapitalData.hull_entry(String(SUNHAWK))["hull"]), "the loadout's hull points")
+	assert_eq(cap.spec.hull_max, float(CapitalData.hull_entry(String(type()))["hull"]), "the loadout's hull points")
 	assert_eq(cap.damage.sections.size(), 12)
-	var beams: Array[Dictionary] = BeamMounts.of_hardpoints(cap.hardpoints(), SUNHAWK)
+	var beams: Array[Dictionary] = BeamMounts.of_hardpoints(cap.hardpoints(), type())
 	assert_eq(beams.map(func(m: Dictionary) -> String: return m["weapon"]), ["drazi_particle_beam"])
 	assert_eq((beams[0]["more_tips"] as PackedVector3Array).size(), 2, "from three barrels")
 	assert_not_null(CapitalPlumes.of(cap).drive_light, "its light is its drive")
@@ -67,7 +71,7 @@ func test_it_spawns_as_a_cruiser_with_its_loadout_no_plume_and_six_jets() -> voi
 
 
 func test_its_jets_burn_as_it_turns_and_are_dark_on_course() -> void:
-	var cap: CapitalShip = _spawn(SUNHAWK, DRAZI, 3000.0)
+	var cap: CapitalShip = _spawn(type(), DRAZI, 3000.0)
 	if cap == null:
 		return
 	await wait_physics_frames(120)
@@ -86,7 +90,7 @@ func test_its_jets_burn_as_it_turns_and_are_dark_on_course() -> void:
 
 func test_its_brain_turns_its_bow_to_a_warship_and_every_weapon_lands() -> void:
 	var enemy: CapitalShip = _spawn(&"ea_hyperion", Factions.EARTH_ALLIANCE, 4500.0)
-	var cap: CapitalShip = _spawn(SUNHAWK, Factions.RAIDERS, 2000.0, 90.0, true)
+	var cap: CapitalShip = _spawn(type(), Factions.RAIDERS, 2000.0, 90.0, true)
 	if cap == null or enemy == null:
 		return
 	enemy.damageable.invulnerable = true

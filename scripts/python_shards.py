@@ -53,6 +53,7 @@ WEIGHTS: dict[str, float] = {
     "test_shadow_battlecrab": 200,
     "test_drakh_raider": 200,
     "test_drazi_sunhawk": 200,
+    "test_drazi_warbird": 200,
     "test_isa_whitestar_door": 300,  # and this, which shares the build above when both run in one shard
     "test_narn_gquan": 200,
     "test_ea_explorer": 300,

@@ -376,7 +376,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `shadow_battlecrab` | T35 | Shadow battlecrab | **1 000** (the span), 1 500, 2 000 (Q215) | SotG | 1 000 (merzo.net chart); 1 to 2 km (h2g2); TBP: "variable" | span x / run y / z | run 426, height 205 | yes | shimmer (Q44) | capital + organic (T06) | The span is the STL's largest extent (148 units); the body's run is 63. Fighters: 6 (B5W) to 36 (SotG, Traveller) |
 | `vorlon_destroyer` | T36 | Vorlon destroyer (Q49) | **131** | FN; TBP (the Vorlon transport, the same shape) | 925 (SotG "Vorlon Destroyer") | y/x/z (round) | 20 x 20 (body only) | yes | own | capital + organic | **Show images: the folder `references/show/m10/vorlon_heavy_cruiser/`** (named before Q49). Petals from its two petal STLs (stage 2). No source lists fighters |
 | `drakh_carrier` | T37 | Drakh carrier | **7 000** (Q67; own jump points) | TE 1.0 (the Drakh cruiser, "essentially identical" in shape, TBP) | 14 000 (MD); "much larger than a cruiser" (TBP) | y/x/z | 1 021 x 504 | yes | **own**, never a gate (too big) | capital | MD complement: 10 heavy or 40 light raiders, 40 shuttles |
-| `drazi_firehawk` | T59 | Firehawk | **350** (Q188) | the Sunhawk's length: the STL is the Sunhawk's hull | 270 (SotG, est.); 350 (FN) | x/y/z | 142 x 44 | yes | gate (Q22) | capital | SotG's Drazi "Firehawk Advanced Cruiser", a Mongoose design (not seen in the show) carrying a solar cannon. **Launches none** (Q49). Its STL has the Sunhawk's box to 1 % (the same hull, other weapons) |
+| `drazi_warbird` | T59 | Warbird | **350** (Q188) | the Sunhawk's length: the same hull | none | x/y/z | 252 x 79 | yes | gate (Q22) | capital | Called Firehawk until Q259. **Launches none** (Q49), the Sunhawk's guns (Q262). [Its page](ships/drazi_warbird.md) |
 | `vorlon_heavy_cruiser` | T60 | Vorlon heavy cruiser (Q49) | **1 528** | FN; ITF gave the heavy cruiser 1 330 | "over 1 300" (a B5 game, per WPL and TBP, for a "Star Dreadnought") | y/x/z | 461 x 302 | yes (ellipse 0.08) | own | capital + organic | The file says "Dreadnought"; it is the heavy cruiser (Q49). **Show images: the folder `references/show/m10/vorlon_dreadnought/`**, plus `vorlon_heavy_cruiser/Pasted image.png`. B5W: 6 Vorlon fighters, 2 shuttles |
 
 ### Fighters
@@ -417,16 +417,16 @@ in T19 (Q26).
 
 ### The maintainer's answers (Q49, 2026-11-20)
 
-All lengths approved, with these changes (already in the rows above): the Sunhawk and the Firehawk 197 m (the files'
-350 m are wrong); the Drakh carrier 3 316 m, using gates (replaced: Q67); the Victory 2 012 m, still opening its own points; the Vorlon
+All lengths approved, with these changes (already in the rows above): the Sunhawk and the Warbird 197 m (the files'
+350 m are wrong; 350 again since Q188); the Drakh carrier 3 316 m, using gates (replaced: Q67); the Victory 2 012 m, still opening its own points; the Vorlon
 remap (T36 the 131 m destroyer with its petals, T60 the 1 528 m heavy cruiser, no separate dreadnought); the
 battlecrab's length is its leg span. Launches follow the sources: the Hyperion 6 Starfuries, the Avioki,
-the Firehawk and the Primus none. Pipelines as proposed (the Panama and the construction tender civilian, the Shadow scout
+the Warbird and the Primus none. Pipelines as proposed (the Panama and the construction tender civilian, the Shadow scout
 on the capital framework, T53 and T56 one generator). The jump-point list below is T03's starting point.
 
 **Jump points, first list** (for T03): own for the Omega, Hyperion, Warlock, G'Quan, Primus, Sharlin, Stormfalcon,
 Avioki, White Star (canon, though small), Victory, the Vorlons and the Explorer; gates for the Nova, Vorchan, Sunhawk,
-Firehawk, Xill and every civilian; the Shadows shimmer (Q44). The Drakh carrier (Q67) and the Explorer
+Warbird, Xill and every civilian; the Shadows shimmer (Q44). The Drakh carrier (Q67) and the Explorer
 (its mast) cannot pass a gate; the Sharlin passes only rolled.
 
 **Vorlon show folders** (gitignored, named before Q49, not renamed): `references/show/m10/vorlon_heavy_cruiser/` shows
@@ -451,7 +451,7 @@ is the approved length unless noted.
 | `centauri_primus` | `Centauri_Primus_1586m.stl` | `-x +z +y` | bow at the twin barrels |
 | `centauri_primus` (mass driver) | `Centauri_Primus_w_mass_driver.stl` | `+y +z +x` | the driver: ventral, 16 to 46 %, 253 m across its mounts, to y -115 |
 | `minbari_sharlin` | `Minbari_Sharlin_cruiser_1600m.stl` | `+y +z +x` | |
-| `drazi_sunhawk`, `drazi_firehawk` | `Drazi_Sunhawk_crusier_350m.stl`, `Drazi_Firehawk_350m.stl` | `+y +z +x` | one hull; the Firehawk's aft bulb is windowed |
+| `drazi_sunhawk`, `drazi_warbird` | `Drazi_Sunhawk_crusier_350m.stl`, `Drazi_Firehawk_350m.stl` | `+y +z +x` | one hull; a windowed cowl covers the Warbird's bulb |
 | `drazi_stormfalcon` | `Drazi_Stormfalcon_cruiser_820m.stl` | `+y +z +x` | |
 | `brakiri_avioki` | `Brakiri_Avioki_cruiser.stl` | `+y +z +x` | |
 | `vree_xill` | `Vree_Xill_cruiser_500m.stl` | `+y +z +x` | a saucer: the bow is chosen |
@@ -581,7 +581,7 @@ excluding interceptors.
 | Primus T27 | capital | 30 000 | 4 ion_cannon T; 4 light_particle T | | | | 57 |
 | Sharlin T28 | capital | 58 000 | 6 neutron_cannon, 4 ahead and 2 astern; 13 fusion_cannon | | 15 Nial | | 187 |
 | Sunhawk T29 | cruiser | 4 000 | 1 particle_beam X; 4 plasma_medium X; 12 missile of 6.7 (Q237) | | | | 43 |
-| Firehawk T59 | cruiser | 4 500 | 1 solar_cannon X; 2 twin heavy_particle F | | | | 36 |
+| Warbird T59 | cruiser | 4 500 | as the Sunhawk's, at 80 % | | | | 36 |
 | Stormfalcon T30 | capital | 16 000 | 1 solar_cannon X; 4 heavy_particle X; 4 plasma_medium X (Q238) | 1 | 13 Sky Serpents | | 114 |
 | Avioki T31 | capital | 19 000 | 4 pulse_laser_heavy X; 4 pulse_laser F (Q187) | | | | 89 |
 | Xill T32 | cruiser | 6 000 | 15 antimatter V (strafing) | | | | 112 |
@@ -635,7 +635,7 @@ square law (N ships even with M Omegas when N = M / sqrt(power)), the form T16 w
 | EA Explorer | 0.38 | 28 | 0.3 | 2 ~ 1 Omega (mostly hull) |
 | EA Hyperion | 0.71 | 76 | 0.2 | 2 to 3 ~ 1 Omega |
 
-Unchanged: Omega 1.0, Nova 1.35, Primus 0.74, Stormfalcon 0.33, Avioki 0.30, Vorchan 0.13 (now 0.39), Xill 0.12, Sunhawk and Firehawk
+Unchanged: Omega 1.0, Nova 1.35, Primus 0.74, Stormfalcon 0.33, Avioki 0.30, Vorchan 0.13 (now 0.39), Xill 0.12, Sunhawk and Warbird
 0.03 (6 ~ 1 Omega). Launched fighters are not in the power figure.
 
 ### Sections, mounts and blasts
@@ -697,7 +697,7 @@ As built (M10-T15, `docs/architecture.md` 22.9): the numbers above are `data/cap
 From Q49's list:
 - **Own point:** Omega, Hyperion, Warlock, Vorchan II, G'Quan, Primus, Sharlin, Stormfalcon, Avioki, White Star, Victory, both
   Vorlons (subject to T04), the Explorer, the Drakh carrier (no gates, Q67).
-- **Gate or another ship's point:** Nova (Q171), Vorchan, Sunhawk, Firehawk, Xill and every civilian.
+- **Gate or another ship's point:** Nova (Q171), Vorchan, Sunhawk, Warbird, Xill and every civilian.
 - **Shimmer:** the battlecrab and the Shadow scout.
 - **Never:** fighters.
 
