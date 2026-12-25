@@ -67,7 +67,7 @@ The capital contract (`docs/assets-capital/shared.md`), with no muzzles, turrets
   `bay_dock_glow`, a dim red glow in the hall's four corners (level 0.28, fading over 14 m, with the hall's outline and
   corners), not a light; port red and starboard green on the boxes' flanks, a white lamp on the bridge housing, an orange
   beacon over the reactor.
-- **`engines[]`** and **`pods[]`**: one, `main`, on the axis at the bell's mouth, exhaust aft, radius 6.76 m. No retro and
+- **`engines[]`** and **`pods[]`**: one, `main`, on the axis at the bell's mouth, exhaust aft, radius 6.76 m, with the bell's `throat` for the engine light (`../engine-light.md`). No retro and
   no side nozzle is modelled.
 - **`jump_point`**: 650 m ahead of the bow on the axis, mouth radius 260 m (the hull's far radius is 174 m).
 - **`cockpit_camera`**: on the bridge's gallery on the hall's back wall, in its upper third, looking out through the mouth.
@@ -114,7 +114,7 @@ key light is warm, so the paints are bluer than they read when lit:
 | a cradle pad's face | #39424D |
 | the hall | matte dark steel (roughness 0.9), so its dim lamp shows it |
 | lit slats | cool white #C9D2DC, glowing at 0.35 |
-| engine | dark metal, the raiders' yellow-white glow |
+| engine | dark metal; the game lights the bell in the raiders' yellow-white and draws the plume under thrust, dark while it coasts |
 
 Plating: bricks of 6 x 3 m cut twice, frames every 6 m, light tone, grime and sheen. Look B (dark blue-grey steel) is kept
 in the file and not built.

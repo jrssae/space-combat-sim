@@ -58,6 +58,7 @@ JUMP_AHEAD_M = 650.0
 
 UP, DOWN, RIGHT, LEFT = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)
 RUNNING_RED = (1.0, 0.22, 0.05)
+THROAT = cp.throat(6.4, 6.4, 0.5, 15.0)  # the bell inside its lip: its mouth, its floor and depth
 LAMP_M, LAMP_RANGE_M, BEACON_RANGE_M = 1.2, 150.0, 200.0
 
 
@@ -68,7 +69,7 @@ def _shell(name: str) -> dict:
 def engine_point() -> cp.Hardpoint:
     """The one engine: its exhaust leaves the bell's mouth along the ship's axis."""
     lo, hi = rcs.box_of(_shell("engine"))
-    return cp.Hardpoint("main", cp.ENGINE, (0.0, 0.0, float(hi[2])), (0.0, 0.0, -1.0), UP, {"share": 1.0, "radius_m": round(0.5 * float(hi[0] - lo[0]), 3)})
+    return cp.Hardpoint("main", cp.ENGINE, (0.0, 0.0, float(hi[2])), (0.0, 0.0, -1.0), UP, {"share": 1.0, "radius_m": round(0.5 * float(hi[0] - lo[0]), 3), "throat": THROAT})
 
 
 def light_modules() -> list[cp.Module]:

@@ -4,10 +4,10 @@ extends GutTest
 ## them all, a hulk's go out with its drive, the low-attention tier hides them and gives them back, and the player's own ship draws
 ## the same ones. A gravity drive gets them by its spec alone. Every hull that burns brings the data it needs. How it looks is (H).
 
-const HULLS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_asimov", &"ea_hyperion", &"capital_test_cruiser", &"isa_whitestar"]
+const HULLS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_asimov", &"ea_hyperion", &"capital_test_cruiser", &"isa_whitestar", &"raider_strike_carrier"]
 const CRUISER: StringName = &"capital_test_cruiser"
 ## The capitals that draw plumes; every other's hull still paints its engines' light, or its drive shows none.
-const BURNING: Array[StringName] = [&"capital_test_cruiser", &"ea_asimov", &"ea_hyperion", &"ea_nova", &"ea_omega", &"isa_whitestar"]
+const BURNING: Array[StringName] = [&"capital_test_cruiser", &"ea_asimov", &"ea_hyperion", &"ea_nova", &"ea_omega", &"isa_whitestar", &"raider_strike_carrier"]
 const SPEED_UP: float = 4.0
 ## Faster than any helm gets to in a test, so its mains stay at full.
 const FAR_OFF_MPS: float = 400.0

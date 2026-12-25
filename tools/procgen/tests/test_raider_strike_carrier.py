@@ -122,6 +122,7 @@ class RaiderStrikeCarrierBuildTests(unittest.TestCase):
         np.testing.assert_allclose(at[:2], [0.0, 0.0], atol=1e-3)
         self.assertGreater(at[2], 0.95 * LENGTH, "at the stern, on the axis")
         self.assertEqual((engine["exhaust"], engine["share"], engine["section"]), ([0.0, 0.0, 1.0], 1.0, "engine"))
+        self.assertEqual(engine["throat"], rsc.THROAT, "the bell the game lights")
         self.assertEqual(sorted(light["role"] for light in self.hp["lights"]), ["bay", "beacon", "corner_glow", "port", "starboard", "top"])
 
     def test_the_jump_point_opens_ahead_of_the_bow(self) -> None:

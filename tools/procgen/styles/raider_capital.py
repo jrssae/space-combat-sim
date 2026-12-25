@@ -112,7 +112,6 @@ STEEL = {"hull": 0x4A5361, "hull_panel": 0x5B6675, "hull_dark": 0x232C36, "accen
 DARK_STEEL = {"hull": 0x36414F, "hull_panel": 0x47566A, "hull_dark": 0x1A222C, "accent": 0x3E5470, "stripe": 0x2A333D, "rcs": 0x2E353E,
               "barrel": 0x3E4853, "nozzle": 0x282C31, "interior": 0x2E353E, "hazard_dark": 0x090B0E}
 SLAT, SLAT_GLOW = 0xC9D2DC, 0.35  # the lit slats: a cool white, weak enough that the bloom keeps their posts visible
-ENGINE_GLOW, ENGINE_STRENGTH = (1.0, 0.86, 0.58), 4.0  # the raiders' yellow-white
 PAINT_METALLIC, PAINT_ROUGHNESS = 0.25, 0.62  # painted plating
 STEEL_METALLIC, STEEL_ROUGHNESS = 0.6, 0.38  # the rings and the arms: bare enough to catch a highlight
 HALL_ROUGHNESS = 0.9
@@ -140,8 +139,7 @@ def carrier_style(look: str = DEFAULT_LOOK) -> CapitalStyle:
         "canopy_glass": Material(f"{prefix}_canopy", (0.006, 0.007, 0.009)),
         "canopy_frame": Material(f"{prefix}_canopy_frame", paint["hull_dark"], metallic=0.5),
         "nozzle": Material(f"{prefix}_nozzle", paint["nozzle"], metallic=0.8),
-        "nozzle_throat": Material(f"{prefix}_nozzle_throat", _lin(0x0E0D0C), metallic=0.8, roughness=0.45, emissive=ENGINE_GLOW,
-                                  emissive_strength=ENGINE_STRENGTH),
+        "nozzle_throat": Material(f"{prefix}_nozzle_throat", _lin(0x0E0D0C), metallic=0.8, roughness=0.45),  # dark: the game lights it by the thrust
         "barrel": Material(f"{prefix}_barrel", paint["barrel"], metallic=0.7),
         "bore": Material(f"{prefix}_bore", (0.01, 0.01, 0.01)),
         # The hall: bare dark steel, matte, so its dim lamp lights it evenly with no hot spot on a wall.
