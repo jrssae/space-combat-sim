@@ -669,7 +669,8 @@ impl ScsSimCore {
             if target == 0 {
                 continue;
             }
-            let Some(tr) = tk::usable_row(&self.rows, self.row_for_kernel(target)) else {
+            let at_row = self.row_for_kernel(target);
+            let Some(tr) = (if grid { gk::target_row(&self.rows, at_row) } else { tk::usable_row(&self.rows, at_row) }) else {
                 continue;
             };
             if self.rows.body_ids[tr] == body || (m.only[s] == 0 && self.hides(own, tr)) {
@@ -683,6 +684,12 @@ impl ScsSimCore {
                 self.rows.velocities[own]
             };
             let gun = m.gun[s];
+            // A grid gun aims at a big hull's skin; a ship's turret, and a grid gun at a fighter, at the middle.
+            let (aim_at, allowance) = if grid {
+                gk::aim_on(&self.rows, &surface_rows, tr, at.pivot)
+            } else {
+                (self.rows.positions[tr], self.rows.radii[tr])
+            };
             let a = match m.rig[s].filter(|r| r.limited()) {
                 Some(limits) => tk::aim_limited(
                     &at,
@@ -692,7 +699,7 @@ impl ScsSimCore {
                     m.min_elevation[s],
                     &limits,
                     &gun,
-                    self.rows.positions[tr],
+                    aim_at,
                     self.rows.velocities[tr],
                     delta,
                 ),
@@ -703,7 +710,7 @@ impl ScsSimCore {
                     m.elevation[s],
                     m.min_elevation[s],
                     &gun,
-                    self.rows.positions[tr],
+                    aim_at,
                     self.rows.velocities[tr],
                     delta,
                 ),
@@ -715,14 +722,14 @@ impl ScsSimCore {
                 Some(r) if r.charge_s > 0.0 => m.ready_at[s] - r.charge_s,
                 _ => m.ready_at[s],
             };
-            if !tk::gate(&a, &gun, self.rows.radii[tr], opens_at, now_s) {
+            if !tk::gate(&a, &gun, allowance, opens_at, now_s) {
                 continue;
             }
             // Q33: the ship's own hull stops the shot; the line runs from the trunnion to the lead point. A grid gun's is
             // the station's frame and drum (every big hull).
             let from = add(f.pivot, scale(f.up, m.line_lift(s) as f32));
             let blocked = if grid {
-                gk::line_blocked(&self.rows, &surface_rows, from, a.lead_point)
+                gk::line_blocked(&self.rows, &surface_rows, target, from, a.lead_point)
             } else {
                 let own_hull = self.turrets.hulls.of(body);
                 tk::own_hull::line_blocked(&self.rows.bases[own], self.rows.positions[own], from, a.lead_point, own_hull)

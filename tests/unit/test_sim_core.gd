@@ -71,9 +71,9 @@ const TURRET_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::built
 		"use crate::kernels::contact::", "use super::", "use self::"]
 ## The station grid's kinds (M7-T07): the guns' pick, the latch and the interceptors, held to the kernels' rules.
 const GRID_KERNEL_FILE: String = "res://native/src/grid_kernels.rs"
-const GRID_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::intercept_kernels::",
-		"use crate::kernels::contact::", "use crate::rows::", "use crate::stealth;", "use crate::surface;", "use crate::sweep_cells::",
-		"use crate::turret_kernels::", "use crate::v3::"]
+const GRID_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::capital_far_fire::far_aim;",
+		"use crate::capital_gun_kernels::aim_allowance;", "use crate::intercept_kernels::", "use crate::kernels::contact::", "use crate::rows::",
+		"use crate::stealth;", "use crate::surface;", "use crate::sweep_cells::", "use crate::turret_kernels::", "use crate::v3::"]
 ## The interceptor batteries the grid and the capitals share (M10-T13): held to the kernels' rules; they import the row tables,
 ## the surfaces' maths, the broad phase's cells, the turret kernels' frames and the brains' lead only. The grid's shell
 ## (`turret_rows.rs`) and the capitals' kernel (`capital_intercepts.rs`) both call it.

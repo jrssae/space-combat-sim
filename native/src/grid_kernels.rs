@@ -6,19 +6,25 @@
 //!   look at incoming fire). The pick reads a frozen copy in the AI job.
 //! - **The pick** (in the AI job, one tick behind) looks up hostiles near each gun through the brains' broad phase, not the
 //!   attacker memory: light pulse turrets take fighters first, heavy cannons capitals first, each the other class only when
-//!   none of its own is in reach; inside the arc before outside it, nearest first. A knocked-out mount neither picks nor fires.
+//!   none of its own is in reach, a disabled hull or a hulk only when nothing live is; inside the arc before outside it, nearest
+//!   first. A knocked-out mount neither picks nor fires.
 //! - **Sub-points.** Each grid mount's place and whether it still works (`mount_points`), for the AI to aim at (T10).
 //! - **Interceptors** (main thread: a shot down projectile is gone the same tick) take hostile missiles and pulse bolts whose
 //!   path meets the station's hull, on the battery model the capitals share (`intercept_kernels`, M10-T13): missiles first,
 //!   then the bolt that hits soonest, one per battery per interval, inside its arc and not behind the station's hull; a pulse
 //!   flies, can miss, and a tough shot takes several (Q81). The grid reads true factions (Q55) and guards every big hull.
-//! - **Line of fire.** Every big hull's surface (the station's frame and drum) blocks a grid gun's line.
+//! - **Line of fire.** Every big hull's surface (the station's frame and drum, any capital between) blocks a grid gun's line, but
+//!   for the target's own (`line_blocked`).
+//! - **Capitals.** A real capital carries a surface of its own, as the station does; what tells them apart is that it flies (a
+//!   rigid body, or a far row of the low-attention tier, `target_row`). It is aimed at on its hull (`aim_on`).
 #![allow(clippy::too_many_arguments)]
 
 // The grid's tests read the builtins through this module.
 #[cfg_attr(not(test), allow(unused_imports))]
 use godot::builtin::{Basis, Vector3};
 
+use crate::capital_far_fire::far_aim;
+use crate::capital_gun_kernels::aim_allowance;
 use crate::intercept_kernels::{self as ik, Incoming};
 #[cfg(test)]
 use crate::intercept_kernels::{
@@ -26,7 +32,7 @@ use crate::intercept_kernels::{
     time_to_hull,
 };
 use crate::kernels::contact::{self, Grid, Query, View};
-use crate::rows::{Bolts, Rows};
+use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_TIER, Piece, Rows};
 use crate::stealth;
 use crate::surface;
 use crate::turret_kernels::{self as tk, PickMount, REL_FRIENDLY, REL_HOSTILE, relation};
@@ -56,6 +62,8 @@ const CLASS_PENALTY: f64 = 16.0;
 // What taking its lead's target costs a split twin's second gun: less than leaving its arc, so it still shares a target it
 // alone can reach rather than turn to one outside its arc.
 const SHARE_PENALTY: f64 = 2.0;
+// A disabled hull or a hulk ranks behind everything live, whatever its class and wherever it lies.
+const DISABLED_PENALTY: f64 = 32.0;
 // Under covering fire, every hostile outside the covered ship's radius ranks behind every one inside it.
 const COVER_PENALTY: f64 = 64.0;
 
@@ -135,9 +143,10 @@ pub fn is_capital(rows: &Rows, r: usize) -> bool {
 }
 
 /// Whether the World line from `from` to `to` enters a big hull among `surface_rows` (rows with a surface) that `from` is not
-/// already inside: the station's own frame and drum blocking a grid gun.
-pub fn line_blocked(rows: &Rows, surface_rows: &[usize], from: Vector3, to: Vector3) -> bool {
-    surface_rows.iter().any(|&j| {
+/// already inside: the station's own frame and drum blocking a grid gun. The hull and turning sections of `target` (a body id,
+/// 0 for none) are what the shot is for, so they block nothing.
+pub fn line_blocked(rows: &Rows, surface_rows: &[usize], target: i64, from: Vector3, to: Vector3) -> bool {
+    surface_rows.iter().filter(|&&j| target == 0 || !rows.is_part_of(j, target)).any(|&j| {
         rows.surface(j).is_some_and(|s| {
             let (basis, origin) = (&rows.bases[j], rows.positions[j]);
             surface::enters_from_outside(s, surface::into_body(basis, origin, from), surface::into_body(basis, origin, to))
@@ -161,6 +170,37 @@ pub fn surface_rows_of<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, bodies: &[i64
 /// The row a grid mount fires from: a live hull (a big hull has no rigid body), not a tier row.
 pub fn firing_row(rows: &Rows, row: i64) -> Option<usize> {
     tk::usable_row(rows, row)
+}
+
+/// The row of a ship a grid gun may shoot at: a live one that flies (a rigid body: not a station, not a capital's turning
+/// section), or a capital far from the player, a row of the low-attention tier.
+pub fn target_row(rows: &Rows, row: i64) -> Option<usize> {
+    let far_capital = || {
+        let r = usize::try_from(row).ok().filter(|&r| r < rows.flags.len())?;
+        (rows.flags[r] & FLAG_TIER != 0 && is_capital(rows, r)).then_some(r)
+    };
+    tk::usable_row(rows, row).or_else(far_capital).filter(|&r| rows.rigid[r])
+}
+
+/// Where a grid gun at `from` aims on row `j` and how far off it a shot may pass, m: a fighter's place and radius; on a hull with
+/// a surface the point its skin shows on the way to its middle, or its largest part when its middle is open space, as the
+/// capitals' guns do (`far_aim`, `aim_allowance`), so its range is its near side's.
+pub fn aim_on(rows: &Rows, surface_rows: &[usize], j: usize, from: Vector3) -> (Vector3, f64) {
+    if rows.surface(j).is_none() {
+        return (rows.positions[j], rows.radii[j]);
+    }
+    let body = rows.body_ids[j];
+    let near = surface_rows.iter().filter(|&&k| k != j && rows.is_part_of(k, body));
+    let mut pieces: Vec<Piece<'_>> = near.filter_map(|&k| rows.piece(rows.body_ids[k], Some(k))).collect();
+    pieces.extend(rows.far_pieces().map(|(_, p)| p).filter(|p| p.hull == body));
+    (far_aim(rows, j, &pieces, Vector3::ZERO, from), aim_allowance(rows, j))
+}
+
+/// The big hulls among `surface_rows` the batteries of grid people `grid` guard: all but those hostile to it, whose own shots
+/// leave past their own hull.
+pub fn guarded_rows(rows: &Rows, surface_rows: &[usize], grid: u32, relations: &[u8], stride: usize, out: &mut Vec<usize>) {
+    out.clear();
+    out.extend(surface_rows.iter().filter(|&&j| relation(relations, stride, grid, rows.faction_ix[j]) != REL_HOSTILE));
 }
 
 /// A grid mount's velocity at `pivot`: its row's, plus a turning surface's skin speed there (the drum's mounts).
@@ -190,7 +230,8 @@ pub struct PickCtx<'a> {
 /// A grid gun's target (a body id, 0 for none): the nearest hostile of a side the grid is weapons free against within its
 /// reach, looked up through the broad phase. A light pulse turret takes fighters first and a capital only when no fighter is
 /// in reach; a heavy cannon the other way round.
-/// Inside the arc before outside it; a target the station's hull hides is never picked. A grid that is off picks nothing.
+/// Anything live comes before a disabled hull or a hulk, and inside the arc before outside it; a target the station's hull hides
+/// is never picked. A grid that is off picks nothing.
 /// Under covering fire (M8-T34) any hostile within the covered ship's radius comes first, nearest that ship first, whatever
 /// its class and whether or not the grid is weapons free against its side.
 /// A mount told its one target (`PickMount::only`) takes that body alone, whatever its side and whatever the latch says (off,
@@ -243,12 +284,9 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
     let mut best = 0;
     let mut best_score = f64::INFINITY;
     for &c in ctx.found.iter() {
-        let Some(j) = tk::usable_row(rows, i64::from(c)) else {
+        let Some(j) = target_row(rows, i64::from(c)) else {
             continue;
         };
-        if !rows.rigid[j] || rows.surface(j).is_some() {
-            continue;
-        }
         let side = rows.faction_ix[j];
         if told {
             if rows.body_ids[j] != m.only {
@@ -281,6 +319,9 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
         if m.avoid != 0 && rows.body_ids[j] == m.avoid {
             score += SHARE_PENALTY * reach_sq;
         }
+        if rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0 {
+            score += DISABLED_PENALTY * reach_sq;
+        }
         if !near {
             // Each gun's own class first: a light turret's fighters, a heavy cannon's capitals (maintainer, after T07).
             if (m.kind == MOUNT_HEAVY) != capital {
@@ -291,7 +332,7 @@ pub fn pick<F: Fn(i64) -> i64>(rows: &Rows, row_of: &F, m: &PickMount, ctx: &mut
             }
         }
         // The hull is tested only for a candidate that would win, off the common path.
-        if score < best_score && !line_blocked(rows, ctx.surface_rows, from, rows.positions[j]) {
+        if score < best_score && !line_blocked(rows, ctx.surface_rows, rows.body_ids[j], from, rows.positions[j]) {
             best_score = score;
             best = rows.body_ids[j];
         }
@@ -392,7 +433,7 @@ pub fn choose_in_reach(
         let (_, elevation) = tk::angles_of(f, normalized(sub(at, f.pivot)));
         !taken.get(c.bolt as usize).copied().unwrap_or(false)
             && elevation >= min_elevation
-            && !line_blocked(rows, surface_rows, from, at)
+            && !line_blocked(rows, surface_rows, 0, from, at)
     })
 }
 

@@ -38,19 +38,28 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   by `set_grid_free` (the console). Nothing clears it but `set_grid_free(grid, side, false)` (`grid hold`), which also drops the
   grid guns' targets. The launch copies it into the job with the surfaces' body ids; `turret_digest` hashes it.
 - **The guns' pick** (in the AI job, `pick_all` now takes the brains' `Grid`): for a gun whose people are weapons free, the
-  rows within its reach (1.25 times its range) from `contact::contacts_into` on the job's broad phase; candidates are live
-  rigid hulls, not tier rows, not big hulls, of a hostile side the latch frees. A light pulse turret ranks fighters (radius
-  up to 50 m and not of kind capital) ahead of capitals, a heavy cannon capitals ahead of fighters: each takes the other class
-  only when none of its own is in reach (maintainer, after T07). Inside the arc before
-  outside it, nearest first; the would-be winner's line from the trunnion is tested against every big hull's surface
-  (`enters_from_outside`: a volume the line starts in does not count). Work: one broad-phase query per gun and a line test per
-  improving candidate. Interceptors are not in the job.
+  rows within its reach (1.25 times its range) from `contact::contacts_into` on the job's broad phase; candidates
+  (`target_row`) are live ships that fly (a rigid body: not a station's hull, not a capital's turning section) of a hostile side
+  the latch frees, in play; a capital also as a far row of the low-attention tier. A real capital has a surface of its own, as
+  the station does, so having one rules nothing out. A light pulse turret ranks fighters (radius up to 50 m and not of kind
+  capital) ahead of capitals, a heavy cannon capitals ahead of fighters: each takes the other class only when none of its own is
+  in reach (maintainer, after T07), and a disabled hull or a hulk only when nothing live is. Inside the arc before outside it,
+  nearest first; the would-be winner's line from the trunnion is tested against every big hull's surface (`line_blocked`,
+  `enters_from_outside`: a volume the line starts in does not count) but the target's own hull and turning sections, so an allied
+  or neutral capital in between holds the shot. Work: one broad-phase query per gun and a line test per improving candidate.
+  Interceptors are not in the job.
+- **Aim at a big hull** (`aim_on`): the step aims at the skin the line to its middle meets first (`far_aim`, as the far
+  capitals' guns), so the range is its near side's, and opens the gate only when the barrel's miss is within `aim_allowance`
+  (a tenth of the hull's radius), not its bounding sphere: a long hull is thin. A capital's own interceptors stop the guns'
+  pulses like any other's, so a low Omega takes far fewer hits than one passing over the cannon.
 - **The batteries** (main thread, in `step_turrets` after the guns): per battery, the core's bolt rows that are missiles or
-  pulse bolts (never beams or mines), not spent, of a side hostile to it, within its reach, whose straight path over their life
-  (at most 6 s), relative to each big hull, meets a surface (`time_to_hull`, swept once per bolt a tick and shared by the
-  batteries). Each sets the latch, shootable or not; a ready battery picks one it can shoot (inside its arc, its line from the
-  trunnion clear of every big hull, tested only for the would-be winner; M7-T40): a missile before any bolt, then the soonest
-  to hit, among equals the earlier row, one a tick per battery and none picked twice.
+  pulse bolts (never beams or mines), not spent, of a side hostile to it, within its reach, whose straight path over their
+  life (at most 6 s), relative to each big hull, meets a surface (`time_to_hull`, swept once per bolt a tick and shared by
+  the batteries). A hull hostile to the grid is not guarded (`guarded_rows`): a hostile capital's shots leave past its own
+  hull, and must not free the grid. Each shot sets the latch, shootable or not; a ready battery picks one it can shoot
+  (inside its arc, its line from the trunnion clear of every big hull, tested only for the would-be winner; M7-T40): a
+  missile before any bolt, then the soonest to hit, among equals the earlier row, one a tick per battery and none picked
+  twice.
 - **Pulses, not kills at the trigger** (M7-T41, the maintainer after the show's clip). A battery's shot is a pulse: an owned
   bolt row of kind `KIND_INTERCEPT` (9), drawn by `BoltMesh` with the interceptor's look, damage 0. `grid_kernels::Battery` (one
   per battery slot, `set_battery_barrels` from `StationGrid.muzzles_for`, the model's `turret.pitch_muzzles`) holds the

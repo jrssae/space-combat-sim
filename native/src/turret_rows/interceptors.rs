@@ -72,6 +72,8 @@ impl ScsSimCore {
         let stride = self.turrets.stride;
         // New pulses join the rows after the loop: adding a row moves the rows the loop indexes.
         let mut fired: Vec<(usize, ik::Fired)> = Vec::new();
+        // The hulls the batteries guard, by the people they fire for (one, but for a second side's station).
+        let (mut guarded, mut guarded_for) = (Vec::new(), None);
         for s in 0..m.taken.len() {
             if !m.taken[s] || !m.live[s] || m.out[s] || m.kind[s] != MOUNT_INTERCEPTOR {
                 continue;
@@ -88,9 +90,14 @@ impl ScsSimCore {
             };
             let f = tk::frame(&self.rows.bases[own], self.rows.positions[own], m.local[s], m.up[s], m.forward[s]);
             let g = m.faction_ix[s];
+            if guarded_for != Some(g) {
+                guarded_for = Some(g);
+                gk::guarded_rows(&self.rows, surface_rows, g, &relations, stride, &mut guarded);
+                hull_times.fill(ik::NOT_SWEPT);
+            }
             gk::incoming(
                 &self.rows,
-                surface_rows,
+                &guarded,
                 &self.bolts,
                 g,
                 &relations,
@@ -129,7 +136,7 @@ impl ScsSimCore {
                 gun: &gun,
                 lane: m.id[s].wrapping_mul(1 << 20).wrapping_add(m.shots[s]),
             };
-            let line_clear = |from, to| !gk::line_blocked(rows, surface_rows, from, to);
+            let line_clear = |from, to| !gk::line_blocked(rows, surface_rows, 0, from, to);
             let shot = if charges {
                 // A battery that charges does so for a shot it will take: the charge begins with one in hand that will still
                 // be coming when the charge is full, and one with nothing left to take is dropped. It fires once charged and

@@ -9,6 +9,8 @@ use crate::kernels::contact::sorted_cells_into;
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_SURFACE, Surface};
 use crate::turret_kernels::{PICK_REACH, REL_NEUTRAL};
 
+mod capitals;
+
 const STATION: i64 = 100;
 const KIND_BEAM: u8 = 8;
 // Factions: 0 the station's people, 1 raiders (hostile), 2 a second hostile people, 3 neutral.
@@ -217,11 +219,11 @@ fn the_stations_hull_hides_a_target_from_a_gun_on_its_far_side() {
     let m = gun(MOUNT_LIGHT, 3000.0);
     assert_eq!(pick_with(&rows, &m, &free_against(&[1])), 2);
     let from = Vector3::new(0.0, 52.0 + tk::LINE_LIFT_M as f32, 0.0);
-    assert!(line_blocked(&rows, &[0], from, Vector3::new(0.0, -300.0, 0.0)));
-    assert!(!line_blocked(&rows, &[0], from, Vector3::new(0.0, 1200.0, 0.0)));
+    assert!(line_blocked(&rows, &[0], 0, from, Vector3::new(0.0, -300.0, 0.0)));
+    assert!(!line_blocked(&rows, &[0], 0, from, Vector3::new(0.0, 1200.0, 0.0)));
     // A gun standing inside a volume's box still fires out of it.
     let inside = Vector3::new(0.0, 49.0, 0.0);
-    assert!(!line_blocked(&rows, &[0], inside, Vector3::new(0.0, 1200.0, 0.0)));
+    assert!(!line_blocked(&rows, &[0], 0, inside, Vector3::new(0.0, 1200.0, 0.0)));
 }
 
 #[test]
@@ -342,8 +344,8 @@ fn a_battery_takes_only_a_projectile_inside_its_arc_that_the_hull_does_not_hide(
     assert_eq!(list.iter().map(|c| c.bolt).collect::<Vec<_>>(), vec![0, 1, 2], "all three come at the hull");
     assert!(list[0].hit_in_s < list[1].hit_in_s && list[1].hit_in_s < list[2].hit_in_s, "{list:?}");
     let from = tk::own_hull::line_start(&f);
-    assert!(line_blocked(&rows, &[0], from, bolts.positions[0]));
-    assert!(!line_blocked(&rows, &[0], from, bolts.positions[1]));
+    assert!(line_blocked(&rows, &[0], 0, from, bolts.positions[0]));
+    assert!(!line_blocked(&rows, &[0], 0, from, bolts.positions[1]));
     assert_eq!(choose(&list, &[false; 3]).unwrap().bolt, 0, "unfiltered, the soonest");
     let pick = |taken: &[bool]| choose_in_reach(&rows, &[0], &bolts, &f, low, &list, taken).map(|c| c.bolt);
     assert_eq!(pick(&[false; 3]), Some(2), "the one above, past the hidden and the low");

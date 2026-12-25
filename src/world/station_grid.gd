@@ -435,6 +435,8 @@ func _register_console() -> void:
 		&"cover": {"get": func() -> int: return cover_body(), "doc": "The body covering fire protects (M8-T34), 0 for none"},
 		&"free": {"get": func() -> String: return ", ".join(free_sides()) if not free_sides().is_empty() else "holding",
 				"doc": "The sides the grid is weapons free against (it never fires first; a hostile shot at the station frees it)"},
+		&"targets": {"get": func() -> String: return targets_text(),
+				"doc": "What the grid's guns aim at now, each target by name with the mounts on it"},
 		&"knocked_out": {"get": func() -> String: return _knocked_out_text(),
 				"doc": "The mounts knocked out (dark and silent until grid repair), and each damaged one's health"},
 		&"shots": {"get": func() -> String: return _shots_text(),
@@ -472,6 +474,26 @@ func _knocked_out_text() -> String:
 			parts.append("%s %s" % [health.names[i], "KNOCKED OUT" if health.is_out(i) else "%.0f/%.0f" % [health.health[i],
 					health.max_health[i]]])
 	return "%d knocked out%s" % [health.out_count(), (": " + ", ".join(parts)) if not parts.is_empty() else ""]
+
+
+## What the guns hold as their targets now: each one's name with the mounts on it (`Raider Omega (S3-H, S1-Ts)`), or none.
+func targets_text() -> String:
+	var on: Dictionary[int, PackedStringArray] = {}
+	var sim: SimCore = _sim()
+	for m: TurretMount in mounts:
+		for slot: int in m.slots():
+			var id: int = int(sim.core.turret_state(slot).get("target", 0)) if sim != null else 0
+			if id == 0 or (on.has(id) and on[id].has(m.mount_name)):
+				continue
+			var names: PackedStringArray = on.get(id, PackedStringArray())
+			names.append(m.mount_name)
+			on[id] = names
+	var parts := PackedStringArray()
+	for id: int in on:
+		var body := instance_from_id(id) as Node3D if is_instance_id_valid(id) else null
+		var targetable: Targetable = Targetable.of(body) if body != null else null
+		parts.append("%s (%s)" % [targetable.display_name if targetable != null else "unknown", ", ".join(on[id])])
+	return ", ".join(parts) if not parts.is_empty() else "none"
 
 
 func _shots_text() -> String:
@@ -544,6 +566,6 @@ func _cmd_grid(args: Dictionary) -> ConsoleResult:
 		&"showcase":
 			return _cmd_showcase(side, str(args[&"what"]) if args[&"what"] != null else "",
 					str(args[&"which"]) if args[&"which"] != null else "")
-	return ConsoleResult.line("grid: %s; %s; free against %s; %s; %s; showcase: %s" % [_mounts_text(), _up_text(),
-			", ".join(free_sides()) if not free_sides().is_empty() else "nobody (holding)", _knocked_out_text(), _shots_text(),
-			_showcase_text()])
+	return ConsoleResult.line("grid: %s; %s; free against %s; targets: %s; %s; %s; showcase: %s" % [_mounts_text(), _up_text(),
+			", ".join(free_sides()) if not free_sides().is_empty() else "nobody (holding)", targets_text(), _knocked_out_text(),
+			_shots_text(), _showcase_text()])
