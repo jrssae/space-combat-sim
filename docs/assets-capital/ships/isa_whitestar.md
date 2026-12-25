@@ -104,7 +104,8 @@ Sounds are the other capitals' placeholders.
   119 m. The laser on it has nothing to turn; it is locked for the 25 degree cone in which the helm finds its targets.
 - **Weapons in play (Q324):** one green beam, from the lens on the nose, does what three did (200 + 2 x 67 x 6 / 5 every 6 s). The two guns
   beside the middle line fire pulses on the same trigger as the pods'. The guns' damage a second went from 32 to 96: 64 from the pods, twice
-  as fast, and 32 from the bow. The beam's green is measured off a still: a yellow-green core a third as wide as its halo.
+  as fast, and 32 from the bow. The beam's green is measured off a still: a yellow-green core a third as wide as its halo. A white flash 16 m wide
+  burns on the lens for as long as the beam is shown (Q339, `beam_flash_m`).
 - **`fights_bow_on` is set** (`loadouts.json`), as for the Omega: its brain keeps the bow on the target while a gun works, and leads a target
   that crosses.
 - **Engine light:** `engine_idle_glow` 0.2, so the nozzles keep a small pale blue glow while it coasts. The belly nozzle stands on the

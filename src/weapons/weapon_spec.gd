@@ -74,6 +74,8 @@ extends Resource
 @export var beam_width_m: float = 3.0
 ## The bright core's own color, HDR; clear (alpha 0) for `bolt_color` whitened.
 @export var beam_core_color: Color = Color(0.0, 0.0, 0.0, 0.0)
+## How wide the white flash where the beam leaves the ship is, m, shown as long as the beam (0: none).
+@export var beam_flash_m: float = 0.0
 
 @export_group("Missile")
 ## M10-T14 (D12.9): 0 a gun's bolt, 1 a guided missile, 2 a torpedo; a missile's or torpedo's warhead blasts where it strikes

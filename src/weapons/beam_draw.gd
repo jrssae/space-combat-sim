@@ -9,11 +9,16 @@ extends Node3D
 ## A line may ride (`Line.ride`): each frame its start is put back on the ship that fires it, as that ship is drawn, and its end on
 ## the body it struck, so that a beam never leaves its lens while the ship flies on or turns. Every capital's beam does.
 ##
+## A line with a `flash_m` has a white flash at its start for as long as it is shown: one more batch (`beam_flash.gdshader`).
+##
 ## A fighter's lance (M10-T58, Q122) is a pulse too, in the same batch, and rides with its ship alone (`add_lance`); the hit
 ## resolver cuts it where it struck (`stop_lance`).
 
 const NODE_NAME: StringName = &"BeamDraw"
 const SHADER: Shader = preload("res://assets/shaders/beam.gdshader")
+const FLASH_SHADER: Shader = preload("res://assets/shaders/beam_flash.gdshader")
+## The flash's halo: white with a touch of blue (its core is plain white).
+const FLASH_COLOR := Color(1.0, 1.1, 1.25)
 ## How long a pulse stays on screen, s (fading out).
 const PULSE_S: float = 0.4
 ## The least width a beam is drawn on screen, px.
@@ -32,6 +37,8 @@ class Line:
 	var color: Color
 	var core: Color
 	var width_m: float
+	## How wide the flash at its start is, m (0: none).
+	var flash_m: float = 0.0
 	var age_s: float = 0.0
 	var life_s: float = PULSE_S
 	## The shot's id of a lance, 0 for the rest.
@@ -94,9 +101,12 @@ class Line:
 ## Instances drawn by the last frame, per kind (readouts for tests and the console).
 var pulsed_shown: int = 0
 var sustained_shown: int = 0
+## Flashes drawn by the last frame.
+var flashes_shown: int = 0
 
 var _pulsed: MultiMeshInstance3D = null
 var _sustained: MultiMeshInstance3D = null
+var _flashes: MultiMeshInstance3D = null
 # The sustained lines of the last tick and the pulses still shown, and of those the lances by the shot's id.
 var _lines: Array[Line] = []
 var _pulses: Array[Line] = []
@@ -124,8 +134,11 @@ func _init() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
-	_pulsed = _batch(material, "Pulsed")
-	_sustained = _batch(material, "Sustained")
+	var flash := ShaderMaterial.new()
+	flash.shader = FLASH_SHADER
+	_pulsed = _batch(material, _tube(), "Pulsed")
+	_sustained = _batch(material, _tube(), "Sustained")
+	_flashes = _batch(flash, QuadMesh.new(), "Flashes")
 
 
 func _ready() -> void:
@@ -210,18 +223,15 @@ func _process(delta: float) -> void:
 		line.follow(self)
 	pulsed_shown = _write(_pulsed, _pulses, camera, true)
 	sustained_shown = _write(_sustained, _lines, camera, false)
+	flashes_shown = _write_flashes()
 
 
 # The lines `lines` into `batch`'s buffer, a glow and a core each; how many instances it drew.
 func _write(batch: MultiMeshInstance3D, lines: Array[Line], camera: Camera3D, fading: bool) -> int:
 	var count: int = lines.size() * 2
-	var mm: MultiMesh = batch.multimesh
-	if mm.instance_count < count:
-		mm.instance_count = maxi(count, mm.instance_count * 2)
-	if count == 0:
-		mm.visible_instance_count = 0
+	var mm: MultiMesh = _room(batch, count)
+	if mm == null:
 		return 0
-	_buffer.resize(mm.instance_count * STRIDE)
 	var px_rad: float = _pixel_angle(camera)
 	var eye: Vector3 = global_transform.affine_inverse() * camera.global_position if camera != null else Vector3.ZERO
 	var k: int = 0
@@ -237,6 +247,36 @@ func _write(batch: MultiMeshInstance3D, lines: Array[Line], camera: Camera3D, fa
 	return count
 
 
+# The flash at the start of each line that has one, fading with its pulse; how many it drew.
+func _write_flashes() -> int:
+	var lit: Array[Line] = []
+	for line: Line in _pulses + _lines:
+		if line.flash_m > 0.0:
+			lit.append(line)
+	var mm: MultiMesh = _room(_flashes, lit.size())
+	if mm == null:
+		return 0
+	for k: int in lit.size():
+		var line: Line = lit[k]
+		_put_axes(k, Vector3.RIGHT * line.flash_m, Vector3.UP * line.flash_m, Vector3.BACK * line.flash_m, line.from,
+				Color(FLASH_COLOR, 1.0 - line.age_s / line.life_s))
+	mm.buffer = _buffer
+	mm.visible_instance_count = lit.size()
+	return lit.size()
+
+
+# `batch`'s multimesh with room for `count` instances, and the buffer at its size; null, and nothing shown, for none.
+func _room(batch: MultiMeshInstance3D, count: int) -> MultiMesh:
+	var mm: MultiMesh = batch.multimesh
+	if mm.instance_count < count:
+		mm.instance_count = maxi(count, mm.instance_count * 2)
+	if count == 0:
+		mm.visible_instance_count = 0
+		return null
+	_buffer.resize(mm.instance_count * STRIDE)
+	return mm
+
+
 # Instance `k`: a unit tube along `from` to `to`, `width` across, in `color`.
 func _put(k: int, from: Vector3, to: Vector3, width: float, color: Color) -> void:
 	var along: Vector3 = to - from
@@ -244,10 +284,11 @@ func _put(k: int, from: Vector3, to: Vector3, width: float, color: Color) -> voi
 	var axis: Vector3 = along / length if length > 1e-4 else Vector3.UP
 	var side: Vector3 = axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.RIGHT).normalized()
 	var up: Vector3 = side.cross(axis)
-	var bx: Vector3 = side * width
-	var by: Vector3 = axis * maxf(length, 1e-3)
-	var bz: Vector3 = up * width
-	var o: Vector3 = (from + to) * 0.5
+	_put_axes(k, side * width, axis * maxf(length, 1e-3), up * width, (from + to) * 0.5, color)
+
+
+# Instance `k`: its axes, its origin and its color.
+func _put_axes(k: int, bx: Vector3, by: Vector3, bz: Vector3, o: Vector3, color: Color) -> void:
 	var b: int = k * STRIDE
 	_buffer[b] = bx.x
 	_buffer[b + 1] = by.x
@@ -275,7 +316,7 @@ func _pixel_angle(camera: Camera3D) -> float:
 	return deg_to_rad(camera.fov) / height
 
 
-func _batch(material: ShaderMaterial, label: String) -> MultiMeshInstance3D:
+func _tube() -> CylinderMesh:
 	var tube := CylinderMesh.new()
 	tube.height = 1.0
 	tube.top_radius = 0.5
@@ -284,6 +325,10 @@ func _batch(material: ShaderMaterial, label: String) -> MultiMeshInstance3D:
 	tube.rings = 0
 	tube.cap_top = false
 	tube.cap_bottom = false
+	return tube
+
+
+func _batch(material: ShaderMaterial, mesh: Mesh, label: String) -> MultiMeshInstance3D:
 	var batch := MultiMeshInstance3D.new()
 	batch.name = label
 	batch.material_override = material
@@ -294,7 +339,7 @@ func _batch(material: ShaderMaterial, label: String) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = tube
+	mm.mesh = mesh
 	mm.visible_instance_count = 0
 	batch.multimesh = mm
 	add_child(batch)

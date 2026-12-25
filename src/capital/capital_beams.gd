@@ -430,11 +430,15 @@ func _draw(out: Array) -> void:
 # to the same end.
 func _tubes(index: int, from: Vector3, to: Vector3) -> Array[BeamDraw.Line]:
 	var spec: WeaponSpec = _mounts[index]["spec"]
-	if not _mounts[index].has("twin") or not is_instance_valid(_owners[index]):
-		return [BeamDraw.Line.new(from, to, spec.bolt_color, spec.beam_width_m, spec.beam_core_color)]
-	var second: Vector3 = from + _owners[index].global_basis * (_mounts[index]["twin"] as Vector3)
-	var width: float = 0.5 * spec.beam_width_m
-	return [BeamDraw.Line.new(from, to, spec.bolt_color, width, spec.beam_core_color), BeamDraw.Line.new(second, to, spec.bolt_color, width, spec.beam_core_color)]
+	var starts: Array[Vector3] = [from]
+	if _mounts[index].has("twin") and is_instance_valid(_owners[index]):
+		starts.append(from + _owners[index].global_basis * (_mounts[index]["twin"] as Vector3))
+	var out: Array[BeamDraw.Line] = []
+	for start: Vector3 in starts:
+		var line := BeamDraw.Line.new(start, to, spec.bolt_color, spec.beam_width_m / starts.size(), spec.beam_core_color)
+		line.flash_m = spec.beam_flash_m
+		out.append(line)
+	return out
 
 
 func _native() -> Object:

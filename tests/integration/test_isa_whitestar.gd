@@ -156,19 +156,23 @@ func test_its_one_green_beam_stays_on_the_lens_of_a_ship_that_flies_on_and_turns
 	if draw.lines_shown().is_empty():
 		return
 	var line: BeamDraw.Line = draw.lines_shown()[0]
+	assert_gt(line.flash_m, line.width_m, "a flash round the lens")
 	var at: Vector3 = cap.global_position
 	cap.linear_velocity += cap.global_basis.x * 400.0
 	cap.angular_velocity = cap.global_basis.y * 0.5
 	var off: Array[float] = []
+	var flashes: Array[int] = []
 	var watch := AfterDrawing.new()
 	watch.look = func() -> void:
 		if line in draw.lines_shown():
 			var drawn: Vector3 = cap.get_global_transform_interpolated().affine_inverse() * (draw.global_transform * line.from)
 			off.append(drawn.distance_to(lens))
+			flashes.append(draw.flashes_shown)
 	add_child_autofree(watch)
 	while line in draw.lines_shown():
 		await get_tree().process_frame
 	assert_gt(off.size(), 5, "watched as it faded")
+	assert_eq([flashes.min(), flashes.max()], [1, 1], "the flash burns as long as the beam")
 	assert_lt(off.max() if not off.is_empty() else INF, 0.05, "its start is on the lens")
 	assert_gt(cap.global_position.distance_to(at), 50.0, "while the ship flew on")
 
