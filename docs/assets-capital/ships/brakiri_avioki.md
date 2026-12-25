@@ -78,7 +78,7 @@ Read off the show's and the fan renders' images; nothing of them is copied. Thre
 | emblem (our own drawing: a square loop with a doubled top) on the upper band, its whole side to the bow | dark disc #24262C |
 | barrels, collars and fins, mount plate | #454E44, #525B50, #2C3228 |
 | windows | near white #F2F6FF, in loose clusters on both flanks |
-| engines | a tall yellow slit #FFB428 in a red glow #E03006 that goes to black-red at the rim |
+| engines | a tall yellow slit #FFB428 in a red glow #E03006 that goes to black-red at the rim, as at full thrust; coasting, a fifth of it (`../engine-light.md`) |
 | heavy muzzles | a small yellow lamp #FFC832 in a black bore behind a thin lip |
 
 - **Courses** (`paint.chart_of`): staggered plates 28 by 6 m that lie level round the bow and the fins, run along the spine, the rails,

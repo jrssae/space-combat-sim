@@ -34,3 +34,20 @@ func test_they_dim_and_come_back_without_touching_another_ships() -> void:
 	assert_almost_eq(sister.drawn(0).r, 1.0, 0.001)
 	tips.set_level(1.0)
 	assert_almost_eq(tips.drawn(0).r, 1.0, 0.001)
+
+
+func test_a_light_of_the_drive_follows_the_engine_nearest_to_it() -> void:
+	var made: Dictionary = {"engines": [{"name": "engine_r", "position": [10.0, 0.0, 50.0]}, {"name": "engine_l", "position": [-10.0, 0.0, 50.0]}],
+			"lights": [HARDPOINTS["lights"][1], {"name": "heart_l", "role": "tip", "drive": true, "position": [-10.0, 0.0, 52.0], "colour": [1.0, 0.5, 0.2], "radius_m": 3.0}]}
+	var tips: CapitalTipLights = autofree(CapitalTipLights.make(made))
+	assert_false((autofree(CapitalTipLights.make(HARDPOINTS)) as CapitalTipLights).has_drive(), "a mast's light is no drive's")
+	assert_eq(tips.engines, PackedInt32Array([-1, 1]))
+	tips.rest = 0.2
+	tips.set_engine_levels(PackedFloat64Array())
+	assert_almost_eq(tips.drawn(1).r, 0.2, 0.001, "nobody runs them: it rests")
+	tips.set_engine_levels(PackedFloat64Array([0.0, 1.0]))
+	assert_almost_eq(tips.drawn(1).r, 1.0, 0.001)
+	assert_almost_eq(tips.drawn(0).r, 1.0, 0.001, "the mast's as before")
+	tips.set_engine_levels(PackedFloat64Array([1.0, 0.0]))
+	assert_eq(tips.drawn(1).r, 0.0, "its engine dead")
+	assert_almost_eq(tips.resting_tints()[1].r, 0.2, 0.001)

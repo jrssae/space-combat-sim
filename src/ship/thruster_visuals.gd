@@ -96,6 +96,8 @@ const REFERENCE_MAIN_RADIUS_M: float = 0.4
 ## Whether the main nozzles draw a plume (`ShipSpec.main_plumes`). Without one they keep their light, which still follows the
 ## thrust, and the hull's own glow. Set before `setup`.
 @export var main_plumes: bool = true
+## The light of a drive with no plume, painted on the hull: drawn at the main nozzles' levels. Null for a hull without one.
+var drive_light: DriveLight = null
 ## A plume's direction this close to its target counts as there, rad.
 const SETTLE_SWING_RAD: float = 1e-3
 ## Below this much side thrust a vectored plume keeps the direction it had.

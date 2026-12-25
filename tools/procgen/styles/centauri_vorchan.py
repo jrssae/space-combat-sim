@@ -102,7 +102,7 @@ def vorchan_style() -> CapitalStyle:
         "canopy_glass": Material("vorchan_canopy", (0.006, 0.007, 0.009)),
         "canopy_frame": Material("vorchan_canopy_frame", paint["hull_dark"], metallic=0.5),
         "nozzle": Material("vorchan_nozzle", paint["nozzle"], metallic=0.5),
-        "nozzle_throat": Material("vorchan_throat", lit(THROAT_EDGE), roughness=0.8),
+        "nozzle_throat": Material("vorchan_throat", lit(THROAT_EDGE), roughness=0.8, drive=True),
         "barrel": Material("vorchan_barrel", paint["barrel"], metallic=0.5),
         "bore": Material("vorchan_bore", capture_albedo(0x141218)),
         "interior": Material("vorchan_interior", capture_albedo(0x141218)),

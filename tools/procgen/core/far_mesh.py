@@ -39,7 +39,7 @@ from .image import read_png, write_png
 from .isosurface import extract
 from .raster import dilate, rasterize
 from .silhouette import _fill
-from .textured_mesh import MAP_KEYS, import_sidecar
+from .textured_mesh import DRIVE_SURFACE, MAP_KEYS, import_sidecar
 from .uv_atlas import Chart, Packed, charts_of, pack
 
 FAR_SHARE = 0.03  # of the class's triangle budget: an Omega-size capital (100 k) draws about 3 k far away
@@ -71,6 +71,7 @@ FAR_STEPS = 24  # grid steps the field is graded over away from the skin
 NEAREST_CHUNK = 2_000_000  # samples per pass of the nearest search, to bound its memory
 NEIGHBOUR_REACH = 3  # bake buckets searched around a texel whose own has no paint
 SRGB_KEYS = ("albedo", "emissive")
+DRIVE_LIT = 1.0 / 255.0  # a texel with this much of a drive's light in it (linear) puts its face on the drive's surface
 NO_SURFACE = -1  # a sample that shapes the skin and has no paint to give (``FarCare.prepare``)
 HULL_PIECE = "hull"  # the piece the marks are on
 TIP_DIRECTIONS = 300  # ways out a hull's outermost points are looked for: about 12 degrees apart
@@ -444,7 +445,8 @@ def bake(points: np.ndarray, normals: np.ndarray, samples: Samples, values: Mapp
          lo: np.ndarray) -> dict[str, np.ndarray]:
     """Each map at ``points`` (facing ``normals``): the mean of the samples in its bucket facing the same way, else of the
     nearest bucket round it that has some, else of any facing; the whole piece's mean where nothing is near."""
-    stacked = np.concatenate([values[k] for k in ("albedo", "orm", "emissive")], axis=1)
+    keys_of = [k for k in ("albedo", "orm", "emissive", DRIVE_SURFACE) if k in values]
+    stacked = np.concatenate([values[k] for k in keys_of], axis=1)
     cell = np.floor((samples.position - lo) / bucket_m).astype(np.int64)
     span = int(cell.max()) + 2 * NEIGHBOUR_REACH + 2
 
@@ -476,7 +478,15 @@ def bake(points: np.ndarray, normals: np.ndarray, samples: Samples, values: Mapp
             found = keys[slot] == k
             result[want[found]] = means[slot[found]]
             missing[want[found]] = False
-    return {"albedo": result[:, 0:3], "orm": result[:, 3:6], "emissive": result[:, 6:9]}
+    return {k: result[:, 3 * n:3 * n + 3] for n, k in enumerate(keys_of)}
+
+
+def drive_faces(faces: np.ndarray, texel_face: np.ndarray, light: np.ndarray) -> np.ndarray:
+    """Which of the skin's ``faces`` go on the drive's surface, so the game can dim them with the thrust: those with a drive's ``light``
+    (RGB, linear) in one of their texels (``texel_face``: each texel's face), and those round them, into which the maps' coarser levels blur it."""
+    lit = np.zeros(len(faces), dtype=bool)
+    lit[texel_face[light.max(axis=1) > DRIVE_LIT]] = True
+    return np.isin(faces, faces[lit]).any(axis=1)
 
 
 # --- the outline ---------------------------------------------------------------------------------------------------------
@@ -623,12 +633,15 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     atlas_px = packed.atlas_px
     uv01 = packed.face_uv01(len(faces))
     corner_normals = np.repeat(normal[:, None, :], 3, axis=1)
-    buffers = rasterize(atlas_px, uv01, corner_pos, corner_normals, np.zeros(len(faces), dtype=np.int32),
+    buffers = rasterize(atlas_px, uv01, corner_pos, corner_normals, np.arange(len(faces), dtype=np.int32),
                         np.zeros(len(faces), dtype=np.int32), packed.face_chart(len(faces)), np.zeros((len(faces), 3), dtype=bool))
     dilate(buffers, GUTTER_PX)
 
     visible = samples.where(seen & (samples.surface != NO_SURFACE))
     values = with_edge_band(map_values(visible, [_surface_files(s) for s in surfaces], out_dir), visible.surface, surfaces)
+    drive = next((k for k, s in enumerate(surfaces) if str(s["name"]).startswith(DRIVE_SURFACE)), None)
+    if drive is not None:  # the drive's own light, apart: which of the skin's faces show it
+        values[DRIVE_SURFACE] = values["emissive"] * (visible.surface == drive)[:, None]
     texels = np.flatnonzero(buffers.filled.reshape(-1))
     baked = bake(buffers.position.reshape(-1, 3)[texels], buffers.normal.reshape(-1, 3)[texels], visible, values,
                  max(1.5 * packed.texel_m, 0.5 * grid.cell), grid.lo)
@@ -655,9 +668,11 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
         files.append(sidecar)
 
     opaque = next((s for s in surfaces if not s.get("blend", False)), surfaces[0])
-    primitive = GlbPrimitive(corner_pos.reshape(-1, 3), np.repeat(normal, 3, axis=0), uv01.reshape(-1, 2),
-                             np.arange(len(faces) * 3), str(opaque["name"]))
-    files.append(write_glb(out_dir / f"{stem}.glb", [primitive], stem))
+    on_drive = np.zeros(len(faces), dtype=bool) if drive is None else drive_faces(faces, buffers.part.reshape(-1)[texels], baked[DRIVE_SURFACE])
+    drawn = [(opaque, ~on_drive)] + ([(surfaces[drive], on_drive)] if on_drive.any() else [])
+    primitives = [GlbPrimitive(corner_pos[mine].reshape(-1, 3), np.repeat(normal[mine], 3, axis=0), uv01[mine].reshape(-1, 2),
+                               np.arange(int(mine.sum()) * 3), str(surface["name"])) for surface, mine in drawn]
+    files.append(write_glb(out_dir / f"{stem}.glb", primitives, stem))
 
     lo, hi = vertices.min(axis=0), vertices.max(axis=0)
     lod = {
@@ -672,7 +687,7 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
         "atlas_px": int(atlas_px),
         "map_px": {key: int(maps[key].shape[0]) for key in MAP_KEYS},
         "mean_albedo": [round(float(c), 6) for c in mean_albedo],
-        "surfaces": [_far_surface(opaque, stem)],
+        "surfaces": [_far_surface(surface, stem) for surface, _ in drawn],
         "outline_iou": iou,
     }
     return lod, files

@@ -239,6 +239,7 @@ class CapitalPartsTests(unittest.TestCase):
         self.assertEqual(point.kind, cp.LIGHT)
         np.testing.assert_allclose(point.position, (1.0, 21.0, 3.0))
         self.assertEqual(point.params, {"role": fittings.TIP, "colour": [1.0, 0.1, 0.05], "radius_m": 2.0})
+        self.assertIs(fittings.tip_light("heart", (1.0, 20.0, 3.0), (0.0, 0.0, 1.0), (1.0, 0.1, 0.05), 2.0, drive=True).params["drive"], True, "it follows its engine")
         with self.assertRaises(ValueError):
             fittings.tip_light("tip", (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.0)
 

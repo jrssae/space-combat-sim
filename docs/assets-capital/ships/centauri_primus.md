@@ -74,7 +74,8 @@ The capital contract (`docs/assets-capital/shared.md`). No beams.
 - `jump_point`: its own, 1 500 m ahead of the prongs' tips.
 - `lights[]`: the bay's light and four lamps at its mouth, a white core in a peach halo on each prong's tip, a red light on each tail
   fin's hook, and at each engine's mouth a glow with a bright heart in a faint haze, half the throat's half height astern:
-  close on the nozzle from the side, and glow and heart inside its rim from astern.
+  close on the nozzle from the side, and glow and heart inside its rim from astern. These three and the light painted in the throat follow
+  their engine's thrust: a fifth while it coasts, all of it at full thrust (`../engine-light.md`).
 
 ### Sections
 

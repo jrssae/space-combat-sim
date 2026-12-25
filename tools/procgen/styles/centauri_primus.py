@@ -68,8 +68,8 @@ def _paint(role: str, srgb: int, paneled: bool = False, rough: float = ROUGHNESS
 
 
 def _black(role: str) -> Material:
-    """An inside that shows no sheen: near black metal."""
-    return Material(f"{PREFIX}_{role}", _lin(0x020202), metallic=1.0, roughness=1.0)
+    """An inside that shows no sheen: near black metal. The engines' throats hold the drive's light."""
+    return Material(f"{PREFIX}_{role}", _lin(0x020202), metallic=1.0, roughness=1.0, drive=role == "nozzle_throat")
 
 
 def centauri_primus() -> CapitalStyle:

@@ -24,10 +24,20 @@ from . import hidden_faces
 from .glb import GlbPrimitive, write_glb
 
 EPS_M = 1e-6
-OPAQUE, GLASS, INTERIOR = 0, 1, 2  # a face's kind: which primitive, and which file, it is written to
+OPAQUE, GLASS, INTERIOR, DRIVE = 0, 1, 2, 3  # a face's kind: which primitive, and which file, it is written to
 INTERIOR_SUFFIX = "_in"
 SKIRT_M = 6.0  # how far a skirt reaches into the hull: more than a level's chord error near the joint, less than a thin part
 SKIRT_INSET_M = 0.1  # and how far behind its cut plane it stands, so it never shares a plane with a hull face that ends there
+
+
+@dataclass(frozen=True)
+class DriveFaces:
+    """The faces of a piece that hold a drive's light (``Material.drive``): the surface they go on, a flag per face, and the import
+    settings of a section that has some."""
+
+    surface: str
+    faces: np.ndarray
+    sidecar: str
 
 
 @dataclass(frozen=True)
@@ -176,7 +186,7 @@ def _joined(a: SectionCorners, b: SectionCorners) -> SectionCorners:
 
 
 def _primitive(corners: SectionCorners, kind: int, origin: np.ndarray, name: str, base: tuple[float, float, float, float]) -> GlbPrimitive:
-    """The faces of one kind (``OPAQUE``, ``GLASS`` or ``INTERIOR``) as a primitive."""
+    """The faces of one kind (``OPAQUE``, ``GLASS``, ``INTERIOR`` or ``DRIVE``) as a primitive."""
     glass = kind == GLASS
     faces = np.flatnonzero(corners.glass == kind)
     if len(faces) == 0:
@@ -193,7 +203,7 @@ def _primitive(corners: SectionCorners, kind: int, origin: np.ndarray, name: str
 def write_section(out_dir: Path, asset_id: str, cut: SectionCut, corners: SectionCorners, names: tuple[str, str],
                   bases: tuple[tuple[float, ...], tuple[float, ...]],
                   open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
-                  uncut: SectionCorners | None = None, skirts_apart: bool = False) -> tuple[list[Path], dict[str, Any]]:
+                  uncut: SectionCorners | None = None, skirts_apart: bool = False, drive: DriveFaces | None = None) -> tuple[list[Path], dict[str, Any]]:
     """Write one section from its triangles and return its files and its manifest entry (``write_sections`` says what is in it).
     ``uncut`` are more of its triangles, of parts no plane cuts: they may reach past the section's planes and hang no skirt.
     ``skirts_apart``: where the walls of shells lying within a skirt's depth of each other overlap in the cut plane, the hidden
@@ -211,7 +221,13 @@ def write_section(out_dir: Path, asset_id: str, cut: SectionCut, corners: Sectio
     drawn = _joined(corners, skirt)
     prims = [_primitive(drawn, k, origin, names[k], bases[k]) for k in (OPAQUE, GLASS)]
     file = section_mesh_name(asset_id, cut.name)
+    lit = drive is not None and bool((corners.glass == DRIVE).any())
+    if lit:
+        prims.append(_primitive(drawn, DRIVE, origin, drive.surface, bases[OPAQUE]))
     files = [write_glb(out_dir / file, prims, f"{asset_id}_sec_{cut.name}")]
+    if lit:
+        files.append(out_dir / f"{file}.import")
+        files[-1].write_text(drive.sidecar, encoding="utf-8", newline="\n")
     inside = int((corners.glass == INTERIOR).sum())
     inside_entry: dict[str, Any] = {}
     if inside > 0:
@@ -236,27 +252,31 @@ def write_section(out_dir: Path, asset_id: str, cut: SectionCut, corners: Sectio
 def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals: np.ndarray, uvs: np.ndarray, glass: np.ndarray,
                    cuts: Sequence[SectionCut], names: tuple[str, str], bases: tuple[tuple[float, ...], tuple[float, ...]],
                    interior: np.ndarray | None = None,
-                   open_volume: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[list[Path], list[dict[str, Any]]]:
+                   open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
+                   drive: DriveFaces | None = None) -> tuple[list[Path], list[dict[str, Any]]]:
     """Write each section's glb (its opaque and glass primitives, named as the whole piece's ``names``, so it draws with the
     piece's materials) and return the files and the manifest's ``sections`` entries: ``name``, ``file``, ``origin`` (in the piece's
     frame: on the axis, half way along the section's triangles), ``z0`` and ``z1`` (its slab, ``null`` at an open end),
     ``aabb_min`` and ``aabb_max`` (about its origin), ``triangles`` (the hull's) and ``skirt_triangles``. A section with no
     triangles is left out. The faces flagged in ``interior`` (inside a hall or a bay, where the sun cannot reach) go to a glb of
     their own, ``interior_file`` (``interior_triangles`` of the section's ``triangles``), in the same frame and on the same
-    material, so the game can draw them out of the sun's light. ``open_volume`` keeps the skirts out of the halls (``skirts``)."""
+    material, so the game can draw them out of the sun's light. ``open_volume`` keeps the skirts out of the halls (``skirts``).
+    The faces of ``drive`` go on a surface of their own in their section's glb."""
     files: list[Path] = []
     entries: list[dict[str, Any]] = []
     kind = np.where(np.asarray(glass, dtype=bool), GLASS, OPAQUE).astype(np.int8)
+    if drive is not None:
+        kind[np.asarray(drive.faces, dtype=bool) & (kind == OPAQUE)] = DRIVE
     if interior is not None:
         kind[np.asarray(interior, dtype=bool) & (kind == OPAQUE)] = INTERIOR
     for cut, corners in zip(cuts, cut_corners(positions, normals, uvs, kind, cuts), strict=True):
         if len(corners.glass) == 0:
             continue
-        written, entry = write_section(out_dir, asset_id, cut, corners, names, bases, open_volume)
+        written, entry = write_section(out_dir, asset_id, cut, corners, names, bases, open_volume, drive=drive)
         files += written
         entries.append(entry)
     return files, entries
 
 
-__all__ = ["INTERIOR_SUFFIX", "SKIRT_M", "SectionCut", "SectionCorners", "cut_corners", "cuts_from_planes", "section_mesh_name", "skirts", "write_section",
+__all__ = ["INTERIOR_SUFFIX", "SKIRT_M", "DriveFaces", "SectionCut", "SectionCorners", "cut_corners", "cuts_from_planes", "section_mesh_name", "skirts", "write_section",
            "write_sections"]

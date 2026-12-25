@@ -23,7 +23,7 @@ from .glb import GlbJoint, GlbPrimitive, fine_colors, write_glb
 from .color import linear_to_srgb, srgb_to_linear
 from .image import resident_sidecar, streamed_sidecar, write_png
 from .chunks import ChunkCut, chunk_mesh_name
-from .sections import SectionCut, write_sections
+from .sections import DriveFaces, SectionCut, write_sections
 from .livery import STARFURY, Scheme, digit_atlas, digit_import_sidecar, livery_section
 from .raster import continued_in_plane, dilate, flat_outlines, rasterize, sharp_edges
 from .seams import EMPTY, SeamLayout
@@ -44,6 +44,7 @@ OPAQUE_SURFACE = "hull"
 GLASS_SURFACE = "glass"
 LAMP_SURFACE = "lamps"  # the running lamps painted on the hull (M10-T97), present only on a hull that has some
 DOOR_SURFACE = "door"  # the skin over a bay that is part of its shut door, present only on a hull that has some (its bare metal: ``door_lamps``)
+DRIVE_SURFACE = "drive"  # the faces that hold the light of a drive with no plume, present only on a hull that has some
 PHASE_STEPS = 97
 
 
@@ -148,7 +149,7 @@ def atlas_of(parts: Sequence[TexturedPart], atlas_px: int = DEFAULT_ATLAS_PX, te
 def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool = False, face_mask: np.ndarray | None = None,
                 offset: Sequence[float] = (0.0, 0.0, 0.0), suffix: str = "", skinned: bool = False,
                 fine: np.ndarray | None = None) -> list[GlbPrimitive]:
-    """The opaque and glass primitives, then the lamps' when any kept face is a running lamp (M10-T97) and a shut door's when it has one: a glb vertex per (mesh
+    """The opaque and glass primitives, then the lamps' when any kept face is a running lamp (M10-T97), a shut door's and a drive's light when it has one: a glb vertex per (mesh
     vertex, UV), normals the parts' smooth vertex normals; with ``zones`` each vertex's livery zone in COLOR_0's red (zone / 255).
     ``face_mask`` keeps only some faces (a chunk's) and ``offset`` is subtracted from the positions; ``suffix`` follows the surfaces'
     names (a tier of a big piece, M7-T24); ``skinned`` gives each vertex its part's joint. ``fine`` is each vertex's color where
@@ -163,11 +164,13 @@ def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool 
     glass_face = transmittance > 0.0
     lamp_face = np.array([m.lamp for m in mesh.materials], dtype=bool)[mesh.face_material] & ~glass_face
     door_face = np.array([m.door for m in mesh.materials], dtype=bool)[mesh.face_material] & ~glass_face
+    drive_face = _drive_faces(mesh)
     keep = np.ones(mesh.face_count, dtype=bool) if face_mask is None else face_mask
     # The lamps get a surface of their own so the game can put them out with the running lights, and a shut door so it can be left out
-    # while the door stands open; the opaque hull keeps the rest.
-    kinds = [(OPAQUE_SURFACE, ~glass_face & ~lamp_face & ~door_face, False), (GLASS_SURFACE, glass_face, True)]
-    extra = ((LAMP_SURFACE, lamp_face & ~door_face), (DOOR_SURFACE, door_face & ~lamp_face), (f"{DOOR_SURFACE}_{LAMP_SURFACE}", door_face & lamp_face))
+    # while the door stands open, and a drive's light so it can follow the thrust; the opaque hull keeps the rest.
+    kinds = [(OPAQUE_SURFACE, ~glass_face & ~lamp_face & ~door_face & ~drive_face, False), (GLASS_SURFACE, glass_face, True)]
+    extra = ((LAMP_SURFACE, lamp_face & ~door_face), (DOOR_SURFACE, door_face & ~lamp_face), (f"{DOOR_SURFACE}_{LAMP_SURFACE}", door_face & lamp_face),
+             (DRIVE_SURFACE, drive_face))
     kinds += [(name, faces, False) for name, faces in extra if (faces & keep).any()]
     out = []
     for name, chosen, glass in kinds:
@@ -192,6 +195,11 @@ def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool 
         out.append(GlbPrimitive(mesh.vertices[source] - np.asarray(offset, dtype=float), normals[source], unique[:, 1:3], inverse.reshape(-1),
                                 name + suffix, base, glass, colors=colors, joints=vertex_joint[source] if skinned else None))
     return out
+
+
+def _drive_faces(mesh: Mesh) -> np.ndarray:
+    """Which faces hold a drive's light (``Material.drive``); a lamp, a door or glass is that first."""
+    return np.array([m.drive and not (m.lamp or m.door or m.transmittance > 0.0) for m in mesh.materials], dtype=bool)[mesh.face_material]
 
 
 def fine_lines(mesh: Mesh, materials: Sequence[str], axis: int) -> np.ndarray | None:
@@ -247,16 +255,16 @@ def seamless_lods_sidecar() -> str:
 
 
 def exact_points_sidecar() -> str:
-    """Godot's ``.import`` for a hull glb with a shut door in it. As it comes, Godot packs each surface's points into that surface's own box, so
+    """Godot's ``.import`` for a hull glb with a shut door or a drive's light in it. As it comes, Godot packs each surface's points into that surface's own box, so
     two surfaces that share an edge end up to 4 mm apart on a capital, and light shows through the cut as a row of dots. This keeps the points
     as they are written."""
     return "[remap]\n\nimporter=\"scene\"\n\n[params]\n\nmeshes/force_disable_compression=true\n"
 
 
 def _write_hull(path: Path, primitives: Sequence[GlbPrimitive], name: str, joints: Sequence[GlbJoint] = ()) -> list[Path]:
-    """The glb, and its import settings when it has a shut door in it."""
+    """The glb, and its import settings when it has a shut door or a drive's light in it."""
     paths = [write_glb(path, primitives, name, joints)]
-    if any(p.material.startswith(DOOR_SURFACE) and len(p.indices) for p in primitives):
+    if any(p.material.startswith((DOOR_SURFACE, DRIVE_SURFACE)) and len(p.indices) for p in primitives):
         paths.append(Path(f"{path}.import"))
         paths[-1].write_text(exact_points_sidecar(), encoding="utf-8", newline="\n")
     return paths
@@ -411,11 +419,13 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         section["interior_triangles"] = int(whole_inside.sum())
     if sections:
         glass_face = np.array([m.transmittance for m in mesh.materials], dtype=float)[mesh.face_material] > 0.0
+        drive_face = _drive_faces(mesh)
+        drive = DriveFaces(DRIVE_SURFACE + surface_suffix, drive_face, exact_points_sidecar()) if drive_face.any() else None
         cut_files, section["sections"] = write_sections(
             out_dir, asset_id, mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces],
             packed.face_uv01 if fine is None else np.concatenate([packed.face_uv01, fine[mesh.faces]], axis=2), glass_face, sections,
             (OPAQUE_SURFACE + surface_suffix, GLASS_SURFACE + surface_suffix), ((1.0, 1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 0.3)),
-            inside, open_volume)
+            inside, open_volume, drive)
         paths += cut_files
     drawn = any(p.seams for p in parts)
     for name, level in (detail_levels or {}).items():
@@ -449,5 +459,5 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     return paths, section
 
 
-__all__ = ["DEFAULT_ATLAS_PX", "DEFAULT_TEXEL_M", "DOOR_SURFACE", "LAMP_SURFACE", "ChunkCut", "PackedParts", "SectionCut", "TexturedPart", "atlas_of", "band_edges", "exact_points_sidecar", "import_sidecar", "interior_mesh_name",
+__all__ = ["DEFAULT_ATLAS_PX", "DEFAULT_TEXEL_M", "DOOR_SURFACE", "DRIVE_SURFACE", "LAMP_SURFACE", "ChunkCut", "PackedParts", "SectionCut", "TexturedPart", "atlas_of", "band_edges", "exact_points_sidecar", "import_sidecar", "interior_mesh_name",
            "pack_parts", "seamless_lods_sidecar", "write_textured_mesh"]

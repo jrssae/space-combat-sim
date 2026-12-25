@@ -1,15 +1,22 @@
 """No built hull whose engines the game lights has light painted in their bells: every asset in ``assets/generated`` whose engines have a
-``throat``, near and on its far mesh (docs/assets-capital/engine-light.md)."""
+``throat``, near and on its far mesh. A drive that glows without a plume has all of its light on the ``drive`` surface, which the game dims
+with the thrust (docs/assets-capital/engine-light.md)."""
 
 from __future__ import annotations
 
 import json
+import re
 import unittest
 from pathlib import Path
 
 from tools.refview import hull_gates
 
-BUILT = Path(__file__).resolve().parents[3] / "assets" / "generated"
+ROOT = Path(__file__).resolve().parents[3]
+BUILT = ROOT / "assets" / "generated"
+SMALL_NOZZLE_M = 1.0  # a small craft's nozzle, where its hardpoints give no radius
+MAX_ENGINES = 4  # DriveLight.MAX_ENGINES (src/rendering/drive_light.gd)
+# Hulls whose engines glow in plain paint; each leaves the list with its next build.
+STILL_PAINTED = {"minbari_flyer", "minbari_nial", "raider_strike_carrier"}
 
 
 def lit_by_the_game() -> dict[Path, dict]:
@@ -20,6 +27,45 @@ def lit_by_the_game() -> dict[Path, dict]:
         if any("throat" in engine for engine in hardpoints.get("engines", [])):
             out[path.parent] = hardpoints
     return out
+
+
+def without_plumes() -> dict[str, tuple[bool, dict]]:
+    """Every built hull whose data says it draws no plumes: whether it glows as it coasts (``engine_idle_glow``), and its engines (name:
+    place, radius)."""
+    out = {}
+    for path in sorted((ROOT / "assets" / "ships").glob("*.tres")):
+        data = path.read_text(encoding="utf-8")
+        asset = re.search(r'^asset_id = &?"(\w+)"', data, re.MULTILINE)
+        file = BUILT / asset[1] / "hardpoints.json" if asset else None
+        if file is None or "\nmain_plumes = false" not in data or not file.is_file():
+            continue
+        hardpoints = json.loads(file.read_text(encoding="utf-8"))
+        engines = {e["name"]: (e["position"], e["radius_m"]) for e in hardpoints.get("engines", [])}
+        glows = re.search(r"^engine_idle_glow = 0*\.?0*[1-9]", data, re.MULTILINE) is not None
+        out[asset[1]] = glows, engines or {p["name"]: (p["main"]["position"], p["main"].get("radius", SMALL_NOZZLE_M)) for p in hardpoints.get("pods", []) if "main" in p}
+    return out
+
+
+class DriveLightTests(unittest.TestCase):
+    def test_a_drive_that_glows_without_a_plume_can_be_dimmed_at_every_engine(self) -> None:
+        hulls = without_plumes()
+        if not hulls:
+            self.skipTest("no such hull is generated (scripts/gen_assets.sh)")
+        still = set()
+        for name, (glows, engines) in hulls.items():
+            with self.subTest(name):
+                found = hull_gates.drive_light(BUILT / name, engines)
+                near = next(iter(found.values()))
+                if near["stuck"] and not near["drive"]:
+                    still.add(name)
+                    self.assertIn(name, STILL_PAINTED, "give the material its light is painted with drive=True and build the hull again")
+                    continue
+                for file, at in found.items():
+                    self.assertEqual(at["stuck"], [], f"{file}: light the game cannot dim; its material needs drive=True")
+                if glows or near["drive"]:
+                    self.assertEqual(set(near["drive"]), set(engines), "every engine shows its light")
+                    self.assertLessEqual(len(engines), MAX_ENGINES)
+        self.assertEqual(still, STILL_PAINTED & set(hulls), "a hull built again leaves the list")
 
 
 class EngineLightTests(unittest.TestCase):

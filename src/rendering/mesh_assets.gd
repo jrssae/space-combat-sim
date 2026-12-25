@@ -90,7 +90,8 @@ static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mes
 	for i: int in mesh.get_surface_count():
 		var current: Material = mesh.surface_get_material(i)
 		var name: String = String(current.resource_name) if current != null else ""
-		mesh.surface_set_material(i, by_name.get(name, parent.surface_get_material(mini(i, parent.get_surface_count() - 1))))
+		# The drive's light went out with the ship.
+		mesh.surface_set_material(i, DriveLight.dark(by_name.get(name, parent.surface_get_material(mini(i, parent.get_surface_count() - 1)))))
 	_cache[path] = mesh
 	return mesh
 
@@ -249,8 +250,13 @@ static func _surface_named(surfaces: Array, name: String, index: int) -> Diction
 
 
 ## A surface's material: the standard one, or that of what it names: a `sheen` layer (M10-T06), a `band_tint` per ship (M10-T53), a
-## sharp `edge_band` on its creases (M10-T68), a colored `highlight` or a living `shadow_skin`.
+## sharp `edge_band` on its creases (M10-T68), a colored `highlight` or a living `shadow_skin`. A drive's light has its own, whatever
+## the hull round it wears.
 static func paint_material(dir: String, surface: Dictionary) -> Material:
+	if DriveLight.wants(surface):
+		return DriveLight.make(surface, func(material: ShaderMaterial) -> void:
+			_apply_surface_maps(material, dir, surface, MAP_KEYS)
+			_watch_detail(material, dir, surface, MAP_KEYS))
 	for kind: GDScript in [HULL_SHEEN, BandTintMaterial, HullEdgeBandMaterial, TintedHighlightMaterial, ShadowSkinMaterial]:
 		if kind.wants(surface):
 			return kind.make(dir, surface)

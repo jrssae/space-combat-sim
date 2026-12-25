@@ -10,6 +10,8 @@ extends ThrusterVisuals
 ##   dead engine's is 0. The seats are matched to the sides again whenever the drive is refitted, never per frame.
 ## - **Coasting**, a hull with an `engine_idle_glow` (a gravity drive) keeps that much light in its nozzles, and no tail.
 ## - **Coming out of a gate** it stays dark, as it coasts: `main_glow_floor` is the small craft's alone.
+## - **A drive with no plume** (`main_plumes` false) whose hull has a `drive` surface gets one too: nothing is drawn here, and the
+##   levels go to that surface and the lights beside it instead (`DriveLight`, `CapitalTipLights`).
 ## - The smoothing, the nozzles' lights and the frame's pass are `ThrusterVisuals`'.
 
 const NODE_NAME: StringName = &"ThrusterVisuals"
@@ -36,17 +38,33 @@ var _right: float = 0.0
 var _left: float = 0.0
 
 
-## Gives `p_ship` its plumes, when its spec has them and its hardpoints an engine.
+## Gives `p_ship` its plumes, or its drive's light, when it has either and its hardpoints an engine.
 static func add_to(p_ship: CapitalShip) -> void:
 	var engines: Variant = p_ship.hardpoints().get("engines")
-	if not p_ship.spec.main_plumes or not (engines is Array) or (engines as Array).is_empty():
+	if not (engines is Array) or (engines as Array).is_empty():
+		return
+	var light: DriveLight = _drive_light(p_ship, engines) if not p_ship.spec.main_plumes else null
+	if not p_ship.spec.main_plumes and light == null:
 		return
 	var made := CapitalPlumes.new()
 	made.name = NODE_NAME
 	made.ship = p_ship
 	made.instanced = true
 	made.glow_color = p_ship.spec.engine_glow_color
+	made.main_plumes = p_ship.spec.main_plumes
+	made.drive_light = light
 	p_ship.add_child(made)
+
+
+static func _drive_light(p_ship: CapitalShip, engines: Array) -> DriveLight:
+	var at := PackedVector3Array()
+	for engine: Dictionary in engines:
+		var p: Array = engine["position"]
+		at.append(Vector3(float(p[0]), float(p[1]), float(p[2])))
+	if p_ship.tip_lights != null and p_ship.tip_lights.has_drive():
+		p_ship.tip_lights.rest = p_ship.spec.engine_idle_glow
+		p_ship.tip_lights.set_engine_levels(PackedFloat64Array())
+	return DriveLight.on(p_ship.hull_piece.outside_nodes(), at, p_ship.spec.engine_idle_glow)
 
 
 ## The plumes of `p_ship`, or null.
@@ -79,6 +97,9 @@ func _ready() -> void:
 	for engine: Dictionary in ship.hardpoints()["engines"]:
 		_add_engine(engine, spec)
 	_targets.resize(_names.size())
+	if not main_plumes:
+		_levels.fill(spec.engine_idle_glow)  # it comes into play as it coasts: the surface rests at the same level until then
+		return
 	multimesh = _empty_multimesh(_names.size())
 	material_override = PlumeMeshes.capital_material(glow_color)
 	_upload()
@@ -95,7 +116,7 @@ func _add_engine(engine: Dictionary, spec: ShipSpec) -> void:
 	var throat: Dictionary = engine.get("throat", {})
 	var half: Array = throat.get("half_m", [radius, radius])
 	var depth: float = float(throat.get("depth_m", DEFAULT_DEPTH * radius))
-	_add_plume(POD_PREFIX + str(engine["name"]), Vector3(float(at[0]), float(at[1]), float(at[2])), y, length, radius * spec.main_plume_scale, true)
+	_add_plume(POD_PREFIX + str(engine["name"]), Vector3(float(at[0]), float(at[1]), float(at[2])), y, length, radius * spec.main_plume_scale, main_plumes, main_plumes)
 	_names.append(str(engine["name"]))
 	_sides.append(PackedInt32Array())
 	basis = basis * Basis.from_scale(Vector3(float(half[0]), length, float(half[1])))
@@ -150,7 +171,7 @@ func describe() -> String:
 	var lit: int = 0
 	var top: float = 0.0
 	for i: int in _levels.size():
-		lit += 1 if glow_shown(i) else 0
+		lit += 1 if _levels[i] >= hide_below else 0
 		top = maxf(top, _levels[i])
 	return "%d of %d lit, level %.2f" % [lit, _levels.size(), top]
 
@@ -187,6 +208,10 @@ func _apply(index: int) -> void:
 
 
 func _upload() -> void:
+	if drive_light != null:
+		drive_light.show_levels(_levels)
+		if ship.tip_lights != null and ship.tip_lights.has_drive():
+			ship.tip_lights.set_engine_levels(_levels)
 	if multimesh == null:
 		return
 	var burning: bool = false

@@ -18,6 +18,7 @@ ram_lethal_dv_mps = 6.0
 has_cockpit_interior = false
 engine_glow_color = Color(1.8, 1.1, 0.35, 1)
 main_plumes = false
+engine_idle_glow = 0.2
 damage_layout = &""
 can_open_jump_point = true
 jump_hold_range_m = 0.0

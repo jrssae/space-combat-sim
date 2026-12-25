@@ -8,7 +8,8 @@ Each takes plain triangles or ``Mesh`` parts, so any capital, station or liner c
     a cut plane (Babylon 5's sections, M7-T19), none of the walls that hide a joint standing in the open;
   * the skin: metres a texel per region of the atlas, and the detail tile's contrast falling as its features grow;
   * turrets only on the model's own guns: every mount on a seat the generator exported, none on a painted mark (M10-T68);
-  * no engine light painted in a nozzle: the game draws it, by the thrust;
+  * no engine light painted in a nozzle: the game draws it, by the thrust; or, on a drive with no plume, all of it on the ``drive``
+    surface, which the game dims with the thrust;
   * moving parts keep all their geometry: nothing of the fixed hull inside a rotor's swept volume, nothing of the rotor outside;
   * a bay's hall as drawn: nothing standing in its open space, no see-through gap in its walls, its depth (M10-T68).
 """
@@ -31,6 +32,7 @@ MARK_CLEAR_M = 2.0  # how far past a painted mark's edge a mount must stand
 MARK_DEPTH_M = 20.0  # a mount this near a mark's panel (a house's height and more) stands on it
 TEXT_WIDTH = 0.75  # a painted letter's width over its height; a ship's name is taken at NAME_CHARS letters
 NAME_CHARS = 16
+DRIVE_REACH = 3.0  # light this near an engine, in its radii, is the drive's
 HALL_CLEAR_M = 0.5  # how far inside a hall's walls, deck, roof and back a drawn face counts as standing in its open space
 HALL_RAYS = 96  # directions cast from each point inside a hall when looking for a see-through gap
 ROTOR_TOLERANCE_M = 1.0  # how far a face may reach across a rotor's swept volume's boundary (an axle seated in its bearing)
@@ -282,6 +284,36 @@ def painted_engine_light(folder: Path, hardpoints: Mapping, limit: int = 8) -> d
                 lit.append(engine["name"])
         if lit:
             out[file] = lit
+    return out
+
+
+def drive_light(folder: Path, engines: Mapping[str, tuple[Sequence[float], float]], limit: int = 16) -> dict[str, dict[str, list[str]]]:
+    """Where the glow round each of ``engines`` (name: place, radius) is painted, by mesh file, near and far: ``stuck`` lists the engines
+    with light on a surface the game does not dim, ``drive`` those with light on the ``drive`` surface. Round is within
+    :data:`DRIVE_REACH` radii; a face is lit when the middle of it holds more than ``limit`` of 255."""
+    from PIL import Image  # noqa: PLC0415
+
+    from tools.procgen.core.glb import read_glb  # noqa: PLC0415
+    from tools.procgen.core.textured_mesh import DRIVE_SURFACE  # noqa: PLC0415
+    from tools.refview import compare  # noqa: PLC0415
+
+    manifest = compare.read_asset_manifest(folder)
+    near = manifest.get("mesh") or manifest["pieces"]["hull"]["mesh"]
+    out = {}
+    for mesh in (near, *near.get("lods", [])):
+        glow = np.asarray(Image.open(folder / next(s["emissive"] for s in mesh["surfaces"] if not s.get("blend"))).convert("RGB")).max(axis=2)
+        found: dict[str, list[str]] = {"stuck": [], "drive": []}
+        for p in read_glb(folder / mesh["file"]).primitives:
+            if p.uv is None or not len(p.indices):
+                continue
+            corners = np.asarray(p.indices).reshape(-1, 3)
+            at, uv = (np.asarray(values, float)[corners].mean(axis=1) for values in (p.positions, p.uv))
+            texel = np.clip((uv * glow.shape[::-1]).astype(int), 0, np.array(glow.shape[::-1]) - 1)
+            lit = at[glow[texel[:, 1], texel[:, 0]] > limit]
+            for name, (place, radius) in engines.items():
+                if len(lit) and np.linalg.norm(lit - place, axis=1).min() < DRIVE_REACH * radius:
+                    found["drive" if p.material.startswith(DRIVE_SURFACE) else "stuck"].append(name)
+        out[mesh["file"]] = found
     return out
 
 

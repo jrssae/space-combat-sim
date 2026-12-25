@@ -361,6 +361,54 @@ class FarMeshTests(unittest.TestCase):
         self.assertFalse(fm.closed(solid, 1)[0, 0, 0])
 
 
+class DriveSurfaceTests(unittest.TestCase):
+    """The light of a drive with no plume stays apart on the far mesh, so the game dims it there too."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls._tmp.name)
+        entry = _write_piece(cls.dir)
+        cls.plain, _ = fm.build_far(cls.dir, entry, 400, fm.far_from_m(LENGTH), LENGTH, cells=96)
+        cls.maps = {p.name: p.read_bytes() for p in cls.dir.glob("toy_far_*.png")}
+        cls.plain_glb = read_glb(cls.dir / cls.plain["file"])
+        # The same hull with the glowing faces on a surface of their own.
+        whole = read_glb(cls.dir / "toy.glb").primitives[0]
+        faces = np.asarray(whole.indices).reshape(-1, 3)
+        lit = np.isclose(np.asarray(whole.uv)[faces].mean(axis=1), LAMP_UV).all(axis=1)
+        write_glb(cls.dir / "toy.glb", [GlbPrimitive(np.asarray(whole.positions), np.asarray(whole.normals), np.asarray(whole.uv), faces[mine].reshape(-1), name)
+                                        for name, mine in (("hull", ~lit), ("drive", lit))], "toy")
+        entry["surfaces"].append({**entry["surfaces"][0], "name": "drive"})
+        cls.lod, _ = fm.build_far(cls.dir, entry, 400, fm.far_from_m(LENGTH), LENGTH, cells=96)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def test_the_lit_faces_go_on_the_drives_surface_and_no_light_stays_on_the_hull(self) -> None:
+        self.assertEqual([s["name"] for s in self.lod["surfaces"]], ["hull", "drive"])
+        self.assertEqual(self.lod["surfaces"][0]["emissive"], self.lod["surfaces"][1]["emissive"], "one set of maps")
+        glow = read_png(self.dir / "toy_far_emissive.png").max(axis=2)
+        light = {}
+        for p in read_glb(self.dir / self.lod["file"]).primitives:
+            uv = np.asarray(p.uv, float)[np.asarray(p.indices).reshape(-1, 3)].mean(axis=1)
+            at = np.clip((uv * glow.shape[::-1]).astype(int), 0, np.array(glow.shape[::-1]) - 1)
+            light[p.material] = glow[at[:, 1], at[:, 0]]
+        self.assertEqual(int(light["hull"].max()), 0, "a coasting ship's far mesh is dim everywhere")
+        self.assertGreater(int(light["drive"].max()), 100)
+        self.assertLess(len(light["drive"]), len(light["hull"]), "and only the faces round it are on it")
+
+    def test_the_skin_and_its_paint_are_as_without_it(self) -> None:
+        self.assertEqual(self.lod["triangles"], self.plain["triangles"])
+        self.assertEqual(self.lod["outline_iou"], self.plain["outline_iou"])
+        self.assertEqual([p.material for p in self.plain_glb.primitives], ["hull"], "a hull without one keeps its one surface")
+        for name, was in self.maps.items():
+            self.assertEqual((self.dir / name).read_bytes(), was, name)
+        points, faces = ff.far_shape(self.dir, self.lod)
+        self.assertEqual(len(faces), self.lod["triangles"], "the checks see both surfaces")
+        self.assertEqual(len(points), 3 * len(faces))
+
+
 def _one_sided_band(steps: int = 96) -> np.ndarray:
     """The corners of a barrel's outside alone, open at both ends and facing out: a habitat band's skin, with nothing behind it."""
     a, z = np.linspace(0.0, 2.0 * np.pi, steps + 1), np.linspace(-60.0, 60.0, 13)

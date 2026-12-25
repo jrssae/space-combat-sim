@@ -440,7 +440,7 @@ def points_on(lights: Lights) -> Callable[[str], list[cp.Hardpoint]]:
             # A light point is flat and faces the eye. These sit close on the nozzle, so they do not float free of it seen from the side;
             # the glow and its heart are narrow enough to clear the throat's rim from astern, and the haze is too faint for its cut to show.
             balls, at = (("glow", lights.engine_glow), ("heart", lights.engine_heart), ("haze", lights.engine_haze)), (side * x, 0.0, mouth + GLOW_AFT * half_h)
-            return [engine, *(fittings.tip_light(f"{ball}_{key}", at, (0.0, 0.0, 1.0), color, radius * half_h, 0.0) for ball, (color, radius) in balls)]
+            return [engine, *(fittings.tip_light(f"{ball}_{key}", at, (0.0, 0.0, 1.0), color, radius * half_h, 0.0, drive=True) for ball, (color, radius) in balls)]
         if key == "bay":
             return [fittings.tip_light(f"bay_lamp_{'top' if y > 0 else 'low'}_{'r' if x > 0 else 'l'}", (x, y, 500.8), hull.AHEAD, lights.bay_lamp, 1.6) for x in (-58.4, 58.4) for y in (-18.6, 18.6)]
         return []

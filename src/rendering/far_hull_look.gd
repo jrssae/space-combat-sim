@@ -161,7 +161,7 @@ func _add_guns(pair: CapitalGunPair, index: int, hulls: FarHulls) -> void:
 func _add_lights(lights: CapitalTipLights, hulls: FarHulls) -> void:
 	var batch: int = hulls.batch_of(FarHullBatch.of_node(lights, lights.multimesh.mesh, false))
 	var places: PackedVector3Array = lights.point_places()
-	var tints: PackedColorArray = lights.point_tints()
+	var tints: PackedColorArray = lights.resting_tints()
 	for i: int in places.size():
 		_add(batch, AABB(-Vector3.ONE * CapitalTipLights.CULL_MARGIN_M, Vector3.ONE * 2.0 * CapitalTipLights.CULL_MARGIN_M),
 				Transform3D(Basis.IDENTITY, places[i]), -1, -1, 0, -1, -CapitalTipLights.seen_m(tints[i]), tints[i])

@@ -1,0 +1,100 @@
+class_name DriveLight
+extends RefCounted
+## The light of a drive that makes no plume (a gravity drive): the faces it is painted on are a surface of their own (`drive`, the
+## generator's `Material.drive`), near and on the far meshes, and `hull_drive.gdshader` draws their glow at the level each engine
+## runs at. The paint is the light at full thrust. One of these a ship; the ship's plume node (`ThrusterVisuals`, `CapitalPlumes`)
+## owns it and hands it the levels, only while they change. Nothing is made for a hull without the surface.
+##
+## The material is shared by every ship of the hull; the levels are the meshes' own (`LEVELS`). Where nobody sets them (the hangar's
+## pictures, the low-attention tier) the light rests at `REST`, and a piece broken off the hull has none (`dark`).
+
+const SURFACE: String = "drive"
+const SHADER: Shader = preload("res://assets/shaders/hull_drive.gdshader")
+const LEVELS: StringName = &"drive_levels"
+const OFFSET: StringName = &"drive_offset"
+const REST: StringName = &"rest"
+## The engines one hull can have: the shader's table.
+const MAX_ENGINES: int = 4
+
+# Each material's twin with no light, for the pieces of a broken-up hull.
+static var _dark: Dictionary[Material, Material] = {}
+
+## The levels last shown, engine by engine; negative before the first.
+var levels: Vector4 = -Vector4.ONE
+
+var _nodes: Array[GeometryInstance3D] = []
+
+
+## Whether a surface entry of a manifest is a drive's light.
+static func wants(surface: Dictionary) -> bool:
+	return String(surface.get("name", "")).begins_with(SURFACE) and not bool(surface.get("blend", false))
+
+
+## The material of a surface that asks for it; `MeshAssets` gives it its maps (`textures`, called with the material).
+static func make(surface: Dictionary, textures: Callable) -> ShaderMaterial:
+	var lit: ShaderMaterial = _material(surface, float(surface.get("emissive_strength", 1.0)), textures)
+	_dark[lit] = _material(surface, 0.0, textures)
+	return lit
+
+
+static func _material(surface: Dictionary, energy: float, textures: Callable) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = SHADER
+	out.resource_name = String(surface.get("name", ""))
+	out.set_shader_parameter(&"emission_energy", energy)
+	out.set_meta(&"coat", surface.get("coat", {}))
+	textures.call(out)
+	return out
+
+
+## The twin with no light of a drive's material; any other material as it is.
+static func dark(material: Material) -> Material:
+	return _dark.get(material, material)
+
+
+## The drive's surfaces of `mesh`.
+static func materials_of(mesh: Mesh) -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	for i: int in mesh.get_surface_count() if mesh != null else 0:
+		var material := mesh.surface_get_material(i) as ShaderMaterial
+		if material != null and material.shader == SHADER:
+			out.append(material)
+	return out
+
+
+## The drive's light of the hull drawn by `nodes` (its mesh or its sections, and its far meshes), whose engines stand `at` in the hull's
+## frame and which keeps `rest` of its light while it coasts; null for a hull that paints none.
+static func on(nodes: Array[MeshInstance3D], at: PackedVector3Array, rest: float) -> DriveLight:
+	var out := DriveLight.new()
+	for node: MeshInstance3D in nodes:
+		for material: ShaderMaterial in materials_of(node.mesh):
+			var places: PackedVector3Array = at.slice(0, MAX_ENGINES)
+			places.resize(MAX_ENGINES)
+			material.set_shader_parameter(&"engine_at", places)
+			material.set_shader_parameter(&"engine_count", mini(at.size(), MAX_ENGINES))
+			material.set_shader_parameter(REST, rest)
+			if out._nodes.has(node):
+				continue
+			out._nodes.append(node)
+			var origin: Variant = node.get_instance_shader_parameter(CapitalChunk.PIECE_OFFSET)
+			if origin != null:  # a section of the hull
+				node.set_instance_shader_parameter(OFFSET, origin)
+	if out._nodes.is_empty():
+		return null
+	if at.size() > MAX_ENGINES:
+		push_warning("DriveLight: %d engines, but the drive's surface follows %d" % [at.size(), MAX_ENGINES])
+	return out
+
+
+## Draws engine k's light at `now[k]` of its full strength; `now` may hold more than the engines.
+## Every level a ship shows goes through here, so a factor on all of its outside lights is multiplied in at this place.
+func show_levels(now: PackedFloat64Array) -> void:
+	var next := Vector4.ZERO
+	for i: int in mini(now.size(), MAX_ENGINES):
+		next[i] = clampf(now[i], 0.0, 1.0)
+	if next == levels:
+		return
+	levels = next
+	for node: GeometryInstance3D in _nodes:
+		if is_instance_valid(node):
+			node.set_instance_shader_parameter(LEVELS, levels)

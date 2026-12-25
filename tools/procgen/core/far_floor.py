@@ -49,8 +49,9 @@ def full_shape(out_dir: Path, entry: Mapping[str, Any]) -> tuple[np.ndarray, np.
 
 def far_shape(out_dir: Path, lod: Mapping[str, Any]) -> tuple[np.ndarray, np.ndarray]:
     """The triangles of the far mesh ``lod`` lists."""
-    primitive = read_glb(Path(out_dir) / str(lod["file"])).primitives[0]
-    return np.asarray(primitive.positions, dtype=np.float64), np.asarray(primitive.indices, dtype=np.int64).reshape(-1, 3)
+    primitives = read_glb(Path(out_dir) / str(lod["file"])).primitives
+    corners = np.concatenate([np.asarray(p.positions, dtype=np.float64)[np.asarray(p.indices, dtype=np.int64)] for p in primitives])
+    return corners, np.arange(len(corners)).reshape(-1, 3)
 
 
 def shape_cover(full: tuple[np.ndarray, np.ndarray], far: tuple[np.ndarray, np.ndarray], res: int = SHAPE_PX) -> dict[str, float]:

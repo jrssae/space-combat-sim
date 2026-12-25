@@ -1,0 +1,222 @@
+extends GutTest
+## The painted light of the drives that make no plume, in the real main scene (docs/assets-capital/engine-light.md): dim while the ship
+## coasts, the paint's full light at full thrust, engine by engine, near and on the far mesh; a dead engine's goes out. Where nobody
+## runs the engines (the hangar, the low-attention tier) it rests, and a piece broken off has none. Every hull that paints one brings the
+## data it needs. How it looks is (H).
+
+const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus"]
+const REST: float = 0.2
+const SPEED_UP: float = 4.0
+const FAR_OFF_MPS: float = 400.0
+
+var main: Main
+var _rate_backup: int = 60
+var _scale_backup: float = 1.0
+var _steps_backup: int = 8
+
+
+func before_all() -> void:
+	CapitalHangar.stocked_on_spawn = false
+
+
+func after_all() -> void:
+	CapitalHangar.stocked_on_spawn = true
+
+
+func before_each() -> void:
+	get_tree().paused = false
+	_rate_backup = Engine.physics_ticks_per_second
+	_scale_backup = Engine.time_scale
+	_steps_backup = Engine.max_physics_steps_per_frame
+	DebugConsole.flags.invulnerable = true
+
+
+func after_each() -> void:
+	_speed(1.0)
+	DebugConsole.flags.invulnerable = false
+
+
+func _speed(times: float) -> void:
+	Engine.physics_ticks_per_second = roundi(_rate_backup * times)
+	Engine.time_scale = _scale_backup * times
+	Engine.max_physics_steps_per_frame = maxi(_steps_backup, roundi(times))
+
+
+func _main(player: StringName = ShipCatalog.PLAYER_TYPE) -> void:
+	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
+	main.input_source = FakeInputSource.new()
+	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
+	main.scenario_seed = 3
+	main.waves_auto_start = false
+	main.player_ship = player
+	add_child_autofree(main)
+	await wait_physics_frames(2)
+
+
+# A capital 4 km ahead of the player, bow with the player's, holding its place.
+func _spawn(type: StringName) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(type, Factions.EARTH_ALLIANCE, "Test", main.world.rest_velocity())
+	assert_not_null(cap, "%s is generated (scripts/gen_assets.sh)" % type)
+	if cap != null:
+		main.world.spawn(cap, main.world.to_universe(main.ship.global_position - main.ship.global_basis.z * 4000.0), main.ship.global_basis)
+		_course(cap, 0.0)
+		await wait_physics_frames(2)
+	return cap
+
+
+func _course(cap: CapitalShip, ahead_mps: float) -> void:
+	cap.set_course(-cap.global_basis.z, (cap.linear_velocity if ahead_mps > 0.0 else main.world.rest_velocity()) - cap.global_basis.z * ahead_mps)
+
+
+func _fly(seconds: float) -> void:
+	_speed(SPEED_UP)
+	var t0: float = SimClock.now()
+	while SimClock.now() - t0 < seconds:
+		await get_tree().process_frame
+	_speed(1.0)
+
+
+# The nodes that draw the drive's surface, near and far.
+func _lit_nodes(cap: CapitalShip) -> Array[MeshInstance3D]:
+	return cap.hull_piece.outside_nodes().filter(func(n: MeshInstance3D) -> bool: return not DriveLight.materials_of(n.mesh).is_empty())
+
+
+func _engines(cap: CapitalShip) -> Array:
+	return cap.hardpoints()["engines"]
+
+
+func _assert_shown(cap: CapitalShip, level: float, what: String) -> void:
+	var nodes: Array[MeshInstance3D] = _lit_nodes(cap)
+	# The Primus's throats are too deep in for its far mesh to show their paint: there its bright hearts are the light.
+	assert_eq(nodes.size(), 1 if cap.tip_lights != null and cap.tip_lights.has_drive() else 2, "%s: the hull and its far mesh" % what)
+	for node: MeshInstance3D in nodes:
+		var shown: Vector4 = node.get_instance_shader_parameter(DriveLight.LEVELS)
+		for i: int in _engines(cap).size():
+			assert_almost_eq(shown[i], level, 0.02, "%s: %s, engine %d" % [what, node.name, i])
+
+
+func test_it_is_dim_coasting_and_full_under_thrust_near_and_far() -> void:
+	await _main()
+	for type: StringName in HULLS:
+		var cap: CapitalShip = await _spawn(type)
+		if cap == null:
+			continue
+		var plumes: CapitalPlumes = CapitalPlumes.of(cap)
+		assert_not_null(plumes, "%s follows its engines" % type)
+		if plumes == null:
+			continue
+		assert_null(plumes.multimesh, "%s: no plume" % type)
+		await _fly(1.0)
+		_assert_shown(cap, REST, "%s at rest" % type)
+		assert_true(plumes.is_settled(), "%s: no work while nothing changes" % type)
+		_course(cap, FAR_OFF_MPS)
+		await _fly(2.0)
+		_assert_shown(cap, 1.0, "%s under thrust" % type)
+		cap.set_course(-cap.global_basis.z, cap.linear_velocity)
+		await _fly(2.0)
+		_assert_shown(cap, REST, "%s as it coasts" % type)
+		cap.queue_free()
+		await wait_physics_frames(2)
+
+
+func test_a_dead_engine_goes_out_and_the_others_burn_on() -> void:
+	await _main()
+	for type: StringName in HULLS:
+		var cap: CapitalShip = await _spawn(type)
+		if cap == null:
+			continue
+		var dead: String = str(_engines(cap)[0]["name"])
+		cap.damage.hit_part("engine:" + dead, 1.0e6)
+		_course(cap, FAR_OFF_MPS)
+		await _fly(2.0)
+		for node: MeshInstance3D in _lit_nodes(cap):
+			var shown: Vector4 = node.get_instance_shader_parameter(DriveLight.LEVELS)
+			for i: int in _engines(cap).size():
+				assert_almost_eq(shown[i], 0.0 if i == 0 else 1.0, 0.02, "%s: engine %d, the first dead" % [type, i])
+		cap.queue_free()
+		await wait_physics_frames(2)
+
+
+func test_a_turn_with_one_sides_engine_brightens_that_side_of_the_players_own() -> void:
+	await _main(&"centauri_vorchan")
+	var cap: CapitalShip = (main.ship as FlownCapital).capital
+	(main.ship as FlownCapital).set_assist(false)
+	var engines: Array = _engines(cap)
+	for right: bool in [true, false]:
+		var source := main.input_source as FakeInputSource
+		source.release_all()
+		source.hold(InputAdapter.MAIN_RIGHT if right else InputAdapter.MAIN_LEFT)
+		await _fly(1.5)
+		var shown: Vector4 = _lit_nodes(cap)[0].get_instance_shader_parameter(DriveLight.LEVELS)
+		for i: int in engines.size():
+			var pushes: bool = (float(engines[i]["position"][0]) > 0.0) == right
+			assert_almost_eq(shown[i], 1.0 if pushes else REST, 0.03, "%s trigger: %s" % ["right" if right else "left", engines[i]["name"]])
+
+
+func test_the_primus_bright_hearts_follow_their_engines_and_its_other_lights_do_not() -> void:
+	await _main()
+	var cap: CapitalShip = await _spawn(&"centauri_primus")
+	if cap == null:
+		return
+	var tips: CapitalTipLights = cap.tip_lights
+	assert_true(tips.has_drive())
+	await _fly(1.0)
+	_assert_tips(tips, REST, "at rest")
+	_course(cap, FAR_OFF_MPS)
+	await _fly(2.0)
+	_assert_tips(tips, 1.0, "under thrust")
+	var shared: PackedColorArray = tips.resting_tints()
+	for i: int in tips.tints.size():
+		assert_almost_eq(shared[i].r, tips.tints[i].r * (REST if tips.engines[i] >= 0 else 1.0), 1e-4, "the tier's picture, shared by all, rests")
+
+
+func _assert_tips(tips: CapitalTipLights, level: float, what: String) -> void:
+	for i: int in tips.tints.size():
+		assert_almost_eq(tips.drawn(i).r, tips.tints[i].r * (level if tips.engines[i] >= 0 else 1.0), 0.03, "%s: light %d" % [what, i])
+
+
+func test_a_piece_of_a_broken_ship_has_no_drive_light() -> void:
+	for type: StringName in HULLS:
+		var spec: ShipSpec = ShipCatalog.hull_spec(type) if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
+		var dir: String = Ship.asset_dir(spec)
+		var hardpoints: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(spec.hardpoints_path()))
+		var found: int = 0
+		for chunk: Dictionary in hardpoints["chunks"]:
+			var mesh: Mesh = MeshAssets.chunk_mesh(dir, chunk["mesh"])
+			for material: ShaderMaterial in DriveLight.materials_of(mesh):
+				found += 1
+				assert_eq(float(material.get_shader_parameter(&"emission_energy")), 0.0, "%s: %s" % [type, chunk["mesh"]])
+		assert_gt(found, 0, "%s: some piece carries the drive" % type)
+		for material: ShaderMaterial in DriveLight.materials_of(MeshAssets.for_asset(spec.asset_id)):
+			assert_gt(float(material.get_shader_parameter(&"emission_energy")), 0.0, "%s: the whole ship's still shines" % type)
+
+
+# What a hull whose drive makes no plume must bring, whichever hull it is.
+func test_every_drive_with_no_plume_shows_none_or_follows_its_thrust() -> void:
+	for type: StringName in ShipCatalog.data().ids():
+		var spec: ShipSpec = ShipCatalog.hull_spec(type) if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
+		if spec == null:
+			continue
+		var surfaces: Array = MeshAssets.read_manifest(spec.asset_id).get("mesh", {}).get("surfaces", [])
+		assert_eq(missing_for_a_drive(type, spec, surfaces.any(DriveLight.wants)), PackedStringArray())
+
+
+# What `type` lacks, each line saying what to change.
+static func missing_for_a_drive(type: StringName, spec: ShipSpec, painted: bool) -> PackedStringArray:
+	var out := PackedStringArray()
+	if painted and spec.main_plumes:
+		out.append("%s: its hull has a `drive` surface and it draws plumes; set `main_plumes` to false, or build its nozzles dark" % type)
+	if painted and spec.engine_idle_glow <= 0.0:
+		out.append("%s: a drive that glows keeps a little light when it coasts; set `engine_idle_glow` above 0" % type)
+	if not painted and not spec.main_plumes and spec.engine_idle_glow > 0.0:
+		out.append("%s: nothing is on a `drive` surface; give the material its light is painted with `drive=True` and build the hull again" % type)
+	return out
+
+
+func test_a_hull_that_forgets_something_is_told_what() -> void:
+	var spec := ShipSpec.new()
+	assert_eq(missing_for_a_drive(&"new_hull", spec, true).size(), 2)
+	spec.main_plumes = false
+	spec.engine_idle_glow = REST
+	assert_eq(missing_for_a_drive(&"new_hull", spec, true), PackedStringArray())
+	assert_string_contains(missing_for_a_drive(&"new_hull", spec, false)[0], "drive=True")

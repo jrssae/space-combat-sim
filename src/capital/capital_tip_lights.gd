@@ -3,7 +3,8 @@ extends MultiMeshInstance3D
 ## The small lights at the tips of a capital's masts and aerials: the lights of the role `tip` in `hardpoints.json`, each a soft point
 ## of its own color and radius. A lamp that size is under a pixel from a few hundred meters and flickers; a point keeps a floor on the
 ## screen and dims with distance instead (`RunningLightDimming`), so it stays steady near and far. Each has a wider, faint one round it, its glow. One draw call a ship, no
-## light and no work per frame. They go out with a disabled ship's other lights.
+## light and no work per frame. They go out with a disabled ship's other lights. A light marked `drive` is part of the nearest engine's
+## (the Primus's bright hearts): it is drawn at that engine's level (`set_engine_levels`), and rests with the drive.
 
 const ROLE: String = "tip"
 const MARKER_SHADER: Shader = preload("res://assets/shaders/station_light_marker.gdshader")
@@ -25,6 +26,12 @@ var places: PackedVector3Array = PackedVector3Array()
 var tints: PackedColorArray = PackedColorArray()
 ## The share of their strength they burn at, 0 to 1.
 var level: float = 1.0
+## Per point, the engine whose light it is part of, by its place in the hardpoints; -1 for a mast's.
+var engines: PackedInt32Array = PackedInt32Array()
+## The share of its light a coasting drive keeps, and each engine's level (all at rest until they are set).
+var rest: float = 1.0
+
+var _engine_levels := PackedFloat64Array()
 
 
 ## The tip lights in `hardpoints` (body frame), or null when it lists none.
@@ -49,6 +56,7 @@ static func make(hardpoints: Dictionary) -> CapitalTipLights:
 		for k: int in [i, i + tips.size()]:
 			MultiMeshUpload.set_instance_transform(points, k, Transform3D(Basis.IDENTITY, made.places[i]))
 		made.tints.append(Color(float(c[0]), float(c[1]), float(c[2]), float(tips[i]["radius_m"])))
+		made.engines.append(_nearest_engine(hardpoints, made.places[i]) if bool(tips[i].get("drive", false)) else -1)
 	made.multimesh = points
 	made.set_level(1.0)
 	return made
@@ -63,9 +71,40 @@ static func tips_of(hardpoints: Dictionary) -> Array[Dictionary]:
 	return out
 
 
+static func _nearest_engine(hardpoints: Dictionary, place: Vector3) -> int:
+	var out: int = -1
+	var best: float = INF
+	var list: Array = hardpoints.get("engines", [])
+	for i: int in list.size():
+		var at: Array = list[i]["position"]
+		var off: float = place.distance_squared_to(Vector3(float(at[0]), float(at[1]), float(at[2])))
+		if off < best:
+			best = off
+			out = i
+	return out
+
+
+## Whether any of them is part of an engine's light.
+func has_drive() -> bool:
+	for engine: int in engines:
+		if engine >= 0:
+			return true
+	return false
+
+
+## Draws the drive's lights at their engines' levels (`levels` in the hardpoints' order).
+func set_engine_levels(levels: PackedFloat64Array) -> void:
+	_engine_levels = levels.duplicate()
+	_write()
+
+
 ## The lights at `p_level` of their strength (1 lit, 0 dark: the shader draws no dark point).
 func set_level(p_level: float) -> void:
 	level = clampf(p_level, 0.0, 1.0)
+	_write()
+
+
+func _write() -> void:
 	var points: PackedColorArray = point_tints()
 	for i: int in points.size():
 		multimesh.set_instance_custom_data(i, points[i])
@@ -77,19 +116,36 @@ func point_places() -> PackedVector3Array:
 
 
 func point_tints() -> PackedColorArray:
+	return _tints_at(_engine_levels)
+
+
+## The same with every engine at rest, for the pictures all ships of a kind share.
+func resting_tints() -> PackedColorArray:
+	return _tints_at(PackedFloat64Array())
+
+
+func _tints_at(engine_levels: PackedFloat64Array) -> PackedColorArray:
 	var out := PackedColorArray()
 	for i: int in tints.size():
-		out.append(drawn(i))
+		out.append(_drawn_at(i, engine_levels))
 	for i: int in tints.size():
-		var c: Color = drawn(i)
+		var c: Color = out[i]
 		out.append(Color(c.r * GLOW_SHARE, c.g * GLOW_SHARE, c.b * GLOW_SHARE, c.a * GLOW_SIZE))
 	return out
 
 
 ## What the shader reads for point `index`: its color at the level it burns at, and its radius in the alpha.
 func drawn(index: int) -> Color:
+	return _drawn_at(index, _engine_levels)
+
+
+func _drawn_at(index: int, engine_levels: PackedFloat64Array) -> Color:
 	var c: Color = tints[index]
-	return Color(c.r * level, c.g * level, c.b * level, c.a)
+	var engine: int = engines[index]
+	var share: float = level
+	if engine >= 0:
+		share *= engine_levels[engine] if engine < engine_levels.size() else rest
+	return Color(c.r * share, c.g * share, c.b * share, c.a)
 
 
 ## How far off point `tint` (its light as drawn, its radius in the alpha) still lights a pixel, m, in a view of no zoom (a projection of 1):

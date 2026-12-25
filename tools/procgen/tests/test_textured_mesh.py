@@ -211,6 +211,38 @@ class WriterTests(unittest.TestCase):
             files, _ = write_textured_mesh(out, "plain", parts[:1], EARTHFORCE, atlas_px=256, texel_m=0.02, seed=3, occlusion=False)
             self.assertFalse((out / "plain.glb.import").exists(), "every other hull is imported as before")
 
+    def test_a_drives_light_goes_to_a_surface_of_its_own_whole_and_in_its_section(self) -> None:
+        """The faces a gravity drive's light is painted on, so the game can dim them with the thrust: on the hull's own maps, so what is
+        painted stays as it was, in the whole mesh and in the one section that has them."""
+        drive = dataclasses.replace(GREY, name="drive_light", emissive=(0.3, 0.4, 1.0), emissive_strength=2.0, drive=True)
+        hull = g.box((2.0, 1.0, 8.0), GREY)
+        parts = [TexturedPart(hull, (0, 0, 0), name="hull"), TexturedPart(g.box((0.5, 0.5, 0.1), drive, center=(0.0, 0.0, 4.05)), (1, 1, 1), name="drive")]
+        same = [parts[0], TexturedPart(g.box((0.5, 0.5, 0.1), dataclasses.replace(drive, drive=False), center=(0.0, 0.0, 4.05)), (1, 1, 1), name="drive")]
+        cuts = cuts_from_planes(("bow", "stern"), (0.0,))
+        with tempfile.TemporaryDirectory() as tmp:
+            out, before = Path(tmp) / "now", Path(tmp) / "before"
+            sections = []
+            for folder, made in ((out, parts), (before, same)):
+                folder.mkdir()
+                files, section = write_textured_mesh(folder, "thing", made, EARTHFORCE, atlas_px=256, texel_m=0.02, seed=3, occlusion=False, sections=cuts)
+                sections.append((files, section))
+            files, section = sections[0]
+            whole = {p.material: len(p.indices) // 3 for p in read_glb(out / "thing.glb").primitives}
+            self.assertEqual((whole["hull"], whole["drive"]), (hull.face_count, 12))
+            entry = {s["name"]: s for s in section["surfaces"]}
+            self.assertEqual({k: entry["drive"][k] for k in ("albedo", "emissive", "emissive_strength", "blend")},
+                             {k: entry["hull"][k] for k in ("albedo", "emissive", "emissive_strength", "blend")}, "the hull's maps, at its strength")
+            by_section = {s["name"]: [p.material for p in read_glb(out / s["file"]).primitives if len(p.indices)] for s in section["sections"]}
+            self.assertNotIn("drive", by_section["bow"])
+            self.assertIn("drive", by_section["stern"])
+            stern = next(s["file"] for s in section["sections"] if s["name"] == "stern")
+            for name in ("thing.glb", stern):
+                self.assertIn(out / f"{name}.import", files, "its points stay on the hull's")
+            for path in sorted(before.glob("*.png")):
+                self.assertEqual(path.read_bytes(), (out / path.name).read_bytes(), f"{path.name}: the paint is as it was")
+            self.assertNotIn("drive", {s["name"] for s in sections[1][1]["surfaces"]}, "no flag, no surface")
+            self.assertFalse(list(before.glob("*.glb.import")))
+
     def test_fine_lines_are_flagged_in_the_vertex_color(self) -> None:
         """Faces in a paint the style names as fine lines have an alpha of 0 in COLOR_0, in the whole mesh and across a cut into sections;
         a hull that names none writes no color."""

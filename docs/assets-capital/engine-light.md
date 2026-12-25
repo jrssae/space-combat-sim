@@ -8,7 +8,7 @@ behind it under thrust, dark while it coasts. A hull's build gives it three thin
 - **The bell's shape** in each hardpoint `engines[]` entry: `radius_m` (the tail's size) and `throat` (`cp.throat(half width, half height,
   floor's share of the mouth, depth)`), with `position` in the plane of the mouth and `exhaust` out of it.
 - **Its data** in `assets/ships/<id>.tres`: `main_plumes` (true, the default, draws them; false for a hull that shows no engine light, as
-  the Sharlin, or still paints its own), `engine_glow_color` (blue-white on Earth's ships; red only where a still of the show has it),
+  the Sharlin, or whose drive glows without a plume, below), `engine_glow_color` (blue-white on Earth's ships; red only where a still of the show has it),
   `main_plume_scale` and `engine_idle_glow` (the level the nozzles keep while the ship coasts, in its `engine_glow_color`: 0, the default,
   for a reaction drive, above 0 for a gravity drive that burns. The light goes with the level's power 1.5, so 0.2, the White Star's, shows
   as a tenth).
@@ -16,6 +16,31 @@ behind it under thrust, dark while it coasts. A hull's build gives it three thin
 `tests/integration/test_capital_plumes.gd` lists the hulls that burn (add the new one) and says what a burning hull still lacks.
 
 The tail ends round and fades out over its length, the same on every big ship.
+
+## A drive that glows and makes no plume
+
+A gravity drive with no tail (both Vorchans, the Avioki, the Primus) keeps its light in the hull's own paint, on faces the
+game can dim: a dim glow while the ship coasts, the paint's full light at full thrust, engine by engine, so a turn brightens the side that
+pushes and a dead engine goes out. It is one way for every hull, big or small; a new one needs no code:
+
+- **In the generator** set `drive=True` on the `Material` of the faces that glow (`core/mesh.py`), in the style. **Paint them as at full
+  thrust**; the game does the dimming. The build puts those faces on a surface named `drive` with the hull's own maps, in the whole mesh, its
+  sections, its chunks, and its far mesh, so the paint itself does not change.
+- **In the `.tres`** set `main_plumes = false` and `engine_idle_glow = 0.2`: the share of the light a coasting ship keeps. It is taken straight
+  (no power 1.5 as on a plume), so full thrust is five times as bright.
+- **In the hardpoints** nothing new: a face follows the engine nearest to it (`engines[]`, or a small ship's main `pods[]`), four at most.
+  A light point that is part of the glow (the Primus's bright hearts) says `drive=True` in `tip_light(...)` and follows its engine too.
+- Only light of the drive belongs on such a face: a lamp or a window there would dim with it.
+
+`DriveLight` (`src/rendering/drive_light.gd`, `assets/shaders/hull_drive.gdshader`) draws it; `CapitalPlumes` or `ThrusterVisuals` gives it the
+levels, and only while they change. Where nobody runs the engines (the hangar, the low-attention tier past 10 km) the light rests at the
+coasting level, so a dead engine out there shows it too. A broken-off piece has none. As on the White Star, the light follows the thrust ahead,
+not braking or a push sideways.
+
+`tests/integration/test_drive_light.gd` says what such a hull still lacks; `test_engine_light.py` finds light left on the `hull` surface at an engine.
+
+**The Nial**, when it is built again: `drive=True` on its `nl_drive` material, painted as at full thrust, `engine_idle_glow = 0.2` beside its
+`main_plumes = false`, and main `pods[]` at the nozzles. That is all; coasting it then shows a fifth of its light.
 
 ## A faction's painted bells
 

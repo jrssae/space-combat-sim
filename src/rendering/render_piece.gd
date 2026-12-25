@@ -134,6 +134,11 @@ func set_hull_shadows(how: HullShadows) -> void:
 		_shadow_copy.visible = copy
 
 
+## The nodes that draw the piece's outside: the whole mesh's or the sections', and the far levels'.
+func outside_nodes() -> Array[MeshInstance3D]:
+	return _outside_nodes()
+
+
 ## The meshes the piece's outside is drawn with: the whole one or the sections', and the far levels.
 func hull_meshes() -> Array[Mesh]:
 	var out: Array[Mesh] = []

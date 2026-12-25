@@ -61,9 +61,11 @@ const ASSET_ROOT: String = "res://assets/generated"
 ## An extra scale on the main plumes, on top of the size their nozzles give them (M10-T108).
 @export var main_plume_scale: float = 1.0
 ## Whether the main nozzles draw plumes, whatever the drive kind. A fighter's or civilian's without them keep their light. A
-## capital's draw their nozzles' light too (`CapitalPlumes`), so a hull whose own texture still paints it says false.
+## capital's draw their nozzles' light too (`CapitalPlumes`), so a hull whose own texture paints it says false; that light follows the
+## thrust when the hull has a `drive` surface (`DriveLight`).
 @export var main_plumes: bool = true
-## The share of its full light a capital's nozzle keeps when the ship coasts: 0 for a drive that burns, a little for a gravity drive.
+## The share of its full light a capital's nozzle, or the light painted on any hull's `drive` surface, keeps when the ship coasts: 0 for a
+## drive that burns, a little for a gravity drive.
 @export_range(0.0, 1.0) var engine_idle_glow: float = 0.0
 ## Which main components the HUD's damage silhouette shows (`DamageZones.layout_from_name`): `x_fighter` or `delta`.
 @export var damage_layout: StringName = &"x_fighter"

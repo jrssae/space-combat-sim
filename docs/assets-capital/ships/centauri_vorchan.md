@@ -79,7 +79,7 @@ Read off the show's stills; nothing of them is copied. The key star is warm, so 
 | the fins' edges, the beak's lip, a band on each hump, the burst on each wing root | dull bronze-gold #8A6A3C |
 | the emblem (our own drawing: a dot over a comma) on the fins and the beak | #B48C46 |
 | the core | dark blue-gray #3C4450 with steel #5C6672 and pale hubs, ribs and pipes #8E959E |
-| the pods' strips, the engines' back walls | panels lit by a lamp that gives back their paint (`Marking.flood`): white 3.0, pink with a white middle 1.8 |
+| the pods' strips, the engines' back walls | panels lit by a lamp that gives back their paint (`Marking.flood`): white 3.0, pink with a white middle 1.8; the back walls' is at full thrust, a fifth of it coasting (`../engine-light.md`) |
 
 - **`coat`:** the surface wears half of the game's clear coat (`settings.hull_sheen`), with a softer highlight (roughness 0.7): the
   fleet's coat put a small hard white spot on the dark beak. `MeshAssets` reads it; a hull that names none is unchanged.

@@ -93,10 +93,10 @@ def avioki_style() -> CapitalStyle:
         "hazard_dark": Material("ba_recess", plain, roughness=0.8),
         "canopy_glass": Material("ba_canopy", (0.006, 0.007, 0.009)),
         "canopy_frame": Material("ba_canopy_frame", paint["hull_dark"], metallic=0.5),
-        # The throats and the heavy bores are black metal: paint, however dark, still throws back some of the sun.
-        "nozzle": Material("ba_nozzle", plain, metallic=1.0, roughness=0.95),
-        "nozzle_throat": Material("ba_throat", plain, metallic=1.0, roughness=0.95),
-        "nozzle_rim": Material("ba_rim", plain, metallic=1.0, roughness=0.95),
+        # The throats, their walls too, hold the drive's light. They and the heavy bores are black metal: paint, however dark, still throws back some of the sun.
+        "nozzle": Material("ba_nozzle", plain, metallic=1.0, roughness=0.95, drive=True),
+        "nozzle_throat": Material("ba_throat", plain, metallic=1.0, roughness=0.95, drive=True),
+        "nozzle_rim": Material("ba_rim", plain, metallic=1.0, roughness=0.95, drive=True),
         "bore": Material("ba_bore", paint["bore"], roughness=0.95),
         "gun_glow": Material("ba_gun_glow", paint["barrel"], metallic=1.0, roughness=0.95),
         "interior": Material("ba_interior", plain),
