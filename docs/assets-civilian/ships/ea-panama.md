@@ -88,13 +88,13 @@ boxes round the rest; 90 against 49. The six lamp posts (T51's aerials, 17 cm th
 Babylon 5's bay lying level (Q122). 19 pieces in T51's four chunks (`bow`, `hold_fore`, `hold_aft`, `stern`); the posts are
 `aerials_fore` and `aerials_aft`.
 
-**Paint (Q130, `styles/ea_work_ships.py`, `dress_panama`).** To the show's stills (`references/show/m10/ea_panama/`):
-- a pale quilted roof (#CFC6B0) in square plates, a larger, higher-contrast checker of cream, grey (#9C978E) and brown (#7E6A57)
-  squares over it, darker under the keel (#70675D, #4A423B);
-- the pattern's size (squares, plates, panel grid, lines) from the **middle tier** for 50-300 m hulls (`styles/pattern_tiers.py`,
-  `MID_HULL`, between a fighter's and a capital's): the first repaint's 3.4 x 2.6 m squares read too large, and the maintainer chose
-  a third of them (1.13 x 0.87 m squares, 0.87 m panels, 0.13 m lines) over a half and a quarter (2026-12-03, `pattern_sizes.png`);
-- a darker grey-brown belly and sides (#5E554D), dark charcoal-brown edge tubes and tanks (#2F2A27), orange-tan stern domes (#B9814A);
+**Paint (Q130, Q340, `styles/ea_work_ships.py`, `dress_panama`).** To the show's stills (`references/show/m10/ea_panama/`):
+- one pale cream (#B5AB9B) over the roof and the keel in small worn plates, each a tone of its own (`plate_tone` 0.17), with no
+  square painted another colour. The first versions' paint, chosen from a sheet of three after T97's checker of cream, grey, and
+  brown squares read "too checkerboardy" in play (Q340; `references/screenshots/M10-T51 T55 Panama and tender/look round 2/sheet.png`);
+- the plates' size shrinks with the hull, which was 180 m long when they were first sized (`PLATE_SCALE`): fields of 6.1 x 4.1 m
+  split down to 0.7 m, a 1.1 m panel grid, 0.27 m lines;
+- darker grey-brown sides (#8A7F72), dark charcoal-brown edge tubes and tanks (#2F2A27), orange-tan stern domes (#B9814A);
 - the **accent**: a 0.8 m stripe along the crest of the hold's rounded starboard edge, the hold's front and aft rims (the frame
   round each end) and a ring round the tube's end where it enters the hold (the Vancori and 11719 stills), and pairs of rings round
   the edge tubes (every 7.5 m), in the show's red (#B3241E) in the atlas. The game repaints it per ship as the Asimov's bands (Q86): the manifest's `band_tint` (red,
@@ -127,7 +127,7 @@ Eight planes read the reference CLOSED (each shell's gaps filled): the two bells
 **Proposed waivers** (for the maintainer):
 - Piece fill 90 of 96: the six bare vanes have no thickness in the reference, so a cut along one reads nothing to fill.
 - One engine rail measured at 0.938 against its own shell.
-- No world-detail tile: at 4.5 cm a texel the atlas holds the plates and checker sharply, under the fighter recipe's 5 cm; the tile
+- No world-detail tile: at 4.5 cm a texel the atlas holds the plates sharply, under the fighter recipe's 5 cm; the tile
   is for hulls whose texel runs to decimetres.
 
 **Kept:** the ShipSpec, the loadout (185 points, unarmed), the catalogue entry (121.6 x 30.3 x 19.9 m), the four chunks, the cargo

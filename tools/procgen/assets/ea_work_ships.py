@@ -26,8 +26,7 @@ from ..parts import Part
 from ..parts import ea_construction_tender as tp
 from ..parts import ea_panama as pp
 from ..styles.ea_civilian import WINDOW_STRENGTH
-from ..styles.ea_work_ships import (CHECKER_M, KEEL_CHECKER, PANAMA_LOOK, PANAMA_PATTERN, ROOF_CHECKER, TENDER_LOOK, WorkLook,
-                                    panama_band_tint)
+from ..styles.ea_work_ships import PANAMA_LOOK, PANAMA_PAINT, PLATE_SCALE, TENDER_LOOK, WorkLook, panama_band_tint
 from .ea_shuttles import CLOSED, NAV_CLEARANCE_M, Craft, Port, build_craft
 
 PANAMA_ID = "ea_panama"
@@ -68,29 +67,10 @@ def _unit(n: np.ndarray) -> np.ndarray:
     return n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
 
 
-def _cell_share(p: np.ndarray, seed: int) -> np.ndarray:
-    """A number in [0, 1) per point, the same over each checker square (along the hull, across it)."""
-    iu = np.floor(p[:, 2] / CHECKER_M[0]).astype(np.int64)
-    iv = np.floor(p[:, 0] / CHECKER_M[1]).astype(np.int64)
-    h = (iu * 73_856_093) ^ (iv * 19_349_663) ^ (seed * 83_492_791)
-    h = (h ^ (h >> 13)) * 1_274_126_177
-    return ((h ^ (h >> 16)) & 0xFFFF).astype(float) / 65536.0
-
-
 def _large_face(p: np.ndarray, n: np.ndarray, up: float) -> np.ndarray:
     """The roof (``up`` 1) or the keel (-1) between the port edge tubes and the starboard band, off the fore body's tube."""
     tube = (p[:, 0] > 2.6) & (p[:, 2] < pp.HOLD_Z[0])
     return (up * _unit(n)[:, 1] > pp.ROOF_UP) & (p[:, 0] > pp.TUBE_X) & (p[:, 0] < pp.EDGE_X) & ~tube
-
-
-def _checker(up: float, lo: float, hi: float, seed: int):
-    """The cover of one colour of the checker: the squares whose number falls in [lo, hi)."""
-
-    def cover(p: np.ndarray, n: np.ndarray) -> np.ndarray:
-        r = _cell_share(p, seed)
-        return (_large_face(p, n, up) & (r >= lo) & (r < hi)).astype(float)
-
-    return cover
 
 
 def _band(p: np.ndarray, n: np.ndarray) -> np.ndarray:
@@ -127,33 +107,26 @@ def _rings(edge: str):
 
 
 def dress_panama(pieces: list[cv.Piece], look: WorkLook) -> tuple[list[cv.Piece], Marks]:
-    """The Panama's seams and paint (Q130): frames round the hull, a quilt of square plates on the roof and the keel painted in a
-    checker of cream, grey and brown (darker under the keel), the accent band along the rounded starboard edge and rings on the
-    edge tubes (both in the band colour the game repaints per ship), the patchwork's tone, the lit rows along the port face and on
-    the bow spine."""
+    """The Panama's seams and paint: frames round the hull, small worn plates each with a tone of its own, the keel as pale as the
+    roof, the accent band along the rounded starboard edge and rings on the edge tubes (both in the band colour the game repaints
+    per ship), the lit rows along the port face and on the bow spine."""
     major: list[Feature] = [Cut(axis=2, at=z, level=1, width=1.4) for z in (pp.HOLD_Z[0] + 0.2, 47.7, pp.HOLD_CUT_Z, 85.0)]
     full: list[Feature] = [Cut(axis=2, at=z, level=2) for z in (8.3, 20.3, 56.9, 75.6, 94.6)]
-    quilt: list[Feature] = [Plates(level=2, wrap="sides", long_axis=2, cell=CHECKER_M, splits=0, keep=1.0, tone=0.06, sheen=0.05, depth=0.6,
-                                   dark=0.55, width=0.9, symmetric=False, facing=(0.0, up, 0.0), min_dot=pp.ROOF_UP, seed=733 + k)
-                            for k, up in enumerate((1.0, -1.0))]  # fmt: skip
-    layout = SeamLayout.of(major + full + quilt + plating(look, PANAMA_PATTERN.plate_field_m, 733, PANAMA_PATTERN.plate_scale))
+    k = PLATE_SCALE
+    plates = plating(look, (9.0 * k, 6.0 * k), 733, 5.0 * k)
+    layout = SeamLayout.of(major + full + plates)
     dressed = _dressed(pieces, layout)
 
     def paint(colour: int, cover) -> Marking:
         return Marking.paint("", capture_albedo(colour), cover, placed=True)
 
-    checker = []
-    for up, colours, seed in ((1.0, ROOF_CHECKER, 11), (-1.0, KEEL_CHECKER, 29)):
-        edge = 0.0
-        for colour, share in colours:
-            checker.append(paint(colour, _checker(up, edge, edge + share, seed)))
-            edge += share
+    patches = [paint(PANAMA_PAINT["hull"], lambda p, n: _large_face(p, n, -1.0).astype(float))]  # the keel as pale as the roof
     stripe = PANAMA_LOOK.style.material("stripe").albedo
     marks: dict[str, list[Marking]] = {}
     for part in HOLD_PIECES:
-        marks[part] = [*(dataclasses.replace(m, part=part) for m in checker), Marking.paint(part, stripe, _band, placed=True),
+        marks[part] = [*(dataclasses.replace(m, part=part) for m in patches), Marking.paint(part, stripe, _band, placed=True),
                        Marking.paint(part, stripe, _rings("hold"), placed=True)]  # fmt: skip
-    marks["fore_body"] = [*(dataclasses.replace(m, part="fore_body") for m in checker),
+    marks["fore_body"] = [*(dataclasses.replace(m, part="fore_body") for m in patches),
                           Marking.paint("fore_body", stripe, _rings("fore"), placed=True),
                           Marking.paint("fore_body", stripe, _collar, placed=True)]
     marks["lower_tube"] = [Marking.paint("lower_tube", stripe, _rings("lower"), placed=True)]

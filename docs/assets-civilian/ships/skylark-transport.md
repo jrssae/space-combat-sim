@@ -71,8 +71,7 @@ the rest; 139 against 44. The turret seat is 3 cm above the lowest hull under th
 **Kept:** T13's paint (the sand plating, olive patches on the ridge's flanks and the side faces, the capsule's and tanks' red-orange
 bands, dark bells and ribs, the warm throats), the seam layout's piece names (`layouts.skylark`), the ShipSpec, the catalogue
 entry (60.0 x 40.2 x 10.3 m), the four chunks, the hardpoints (the axis measured off the recesses: (±13.026, -0.259)), Babylon
-5's bay fit, free flight and the cockpit view. The pattern's size is the current one; the `MID_HULL` tier is on the comparison
-sheet for the maintainer to choose.
+5's bay fit, free flight and the cockpit view. The pattern's size is the current one.
 
 **Scores** (`tools/procgen/tests/test_skylark_recipe.py`; "before" is T13's build on the same planes):
 

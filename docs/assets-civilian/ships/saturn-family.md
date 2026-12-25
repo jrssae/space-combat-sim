@@ -128,8 +128,7 @@ S4 transport silhouettes 0.958 / 0.966 / 0.930 -> 0.969 / 0.989 / 0.935, unloade
 
 **For a later stage, all five Saturns.** The world-detail tile (Q129; recipe section 3: look sheet and the maintainer's OK first).
 The flared collar's texture smears: `round_charts` takes the mean radius and v from z alone; it should use the real radius and the
-arc length along the profile. The Panama builder is defining a middle patterning tier for mid-size hulls (the Panama's checker read
-too large); the Saturns may move onto it.
+arc length along the profile.
 
 Sheets: `references/screenshots/M10-T97 civilian rebuild/saturn lead ship/` (close-ups STL / before / after, the failing planes,
 the GPU shots loaded and unloaded; the review's in `review/`).

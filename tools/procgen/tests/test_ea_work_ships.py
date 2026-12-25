@@ -290,7 +290,7 @@ class EaPanamaTests(WorkShipChecks, unittest.TestCase):
     THRUST_Y = -0.119  # the engines' axes, as measured
     THRUST_TOL_M = 1e-4  # the body's offset is written to 0.1 mm
     HULL_POINTS = 185  # Q74: T51's 600 by the volume left
-    PAINT_SRGB = 0xCFC6B0  # Q130: the show's pale quilted roof
+    PAINT_SRGB = 0xB5AB9B  # the show's pale roof
     NO_HIT_VOLUME = ("aerials",)
 
     def lit_points(self, steps: int = 10) -> np.ndarray:
@@ -330,18 +330,10 @@ class EaPanamaTests(WorkShipChecks, unittest.TestCase):
         r, g, b = paint["hazard"]
         self.assertTrue(r > g > b, "the stern domes are orange-tan")
 
-    def test_the_pattern_is_a_mid_size_hull_s(self) -> None:
-        """The Panama's squares, plates, panels and lines come from the middle tier, a third of its first repaint's."""
-        from tools.procgen.styles import ea_work_ships as looks
-        from tools.procgen.styles import pattern_tiers as tiers
-
-        self.assertIs(looks.PANAMA_PATTERN, tiers.MID_HULL)
-        self.assertEqual(looks.CHECKER_M, tiers.MID_HULL.square_m)
-        style = PANAMA_LOOK.style
-        self.assertEqual((style.panel_size_m, style.panel_line_width_m), (tiers.MID_HULL.panel_m, tiers.MID_HULL.line_m))
-        mid, first_ = tiers.MID_HULL, tiers.FIRST_PANAMA
-        for got, first in ((mid.square_m[0], first_.square_m[0]), (mid.plate_scale, first_.plate_scale), (mid.line_m, first_.line_m)):
-            self.assertAlmostEqual(got, first / 3.0, places=3, msg="a third of the first repaint's (the maintainer's pick)")
+    def test_the_plates_shrink_with_the_hull_and_no_checker_is_painted(self) -> None:
+        self.assertAlmostEqual(PANAMA_LOOK.style.panel_size_m, 1.6 * 121.6 / 180.0)
+        _, marks = ws.dress_panama([], PANAMA_LOOK)
+        self.assertEqual(len([m for m in marks["hold_fore"] if m.kind == "paint"]), 3, "the keel's cream, the band and the rings")
 
     def test_the_accent_is_repainted_per_ship_red_first(self) -> None:
         tint = self.manifest["mesh"]["surfaces"][0]["band_tint"]
