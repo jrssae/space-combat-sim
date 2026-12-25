@@ -17,17 +17,18 @@ use crate::capital_gun_arcs as arcs;
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_TIER};
-use crate::capital_gun_kernels::{self as ck, GunSpec, GunWorld, Missile, Mount, Owner, Shot, Tally};
+use crate::capital_gun_kernels::{self as ck, GunWorld, Missile, Mount, Owner, Shot, Tally};
 use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
 use crate::grid_kernels::{KIND_INTERCEPT, KIND_MISSILE};
 use crate::intercept_kernels::Battery;
+use crate::missile_racks::{self, RackBay};
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::{Digest, KIND_BOLT, ScsSimCore};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
 /// burst spacing (s), cycle (s), speed (m/s), range (m), lifetime (s), hit radius (m), spread (deg), traverse (deg/s),
 /// elevation (deg/s), nav gain, turn (rad/s), warhead, look, toughness (the pulses one of its shots takes, Q81).
-const SPEC_LEN: usize = 22;
+pub(crate) const SPEC_LEN: usize = 22;
 
 /// Every capital's gun turrets and launchers as rows with no node, stepped once a tick over the core's rows. Never calls
 /// the engine or `Factions`: the caller passes the hostility table (by the core's faction indices).
@@ -74,6 +75,8 @@ pub struct ScsCapitalGuns {
     land_us: f64,
     log_on: bool,
     hit_log: Vec<dl::Landed>,
+    /// The fighters' missile racks (`missile_racks`).
+    pub(crate) bay: RackBay,
 }
 
 #[godot_api]
@@ -173,33 +176,7 @@ impl ScsCapitalGuns {
             godot_error!("ScsCapitalGuns.add_mount: {} numbers (want {SPEC_LEN}, all finite)", s.len());
             return -1;
         }
-        let made = GunSpec {
-            launcher: s[0] != 0.0,
-            role: (s[1] as i64).clamp(0, i64::from(ck::ROLE_PD)) as u8,
-            damage: s[2],
-            barrels: s[3].max(1.0) as u32,
-            burst_shots: s[4].max(1.0) as u32,
-            burst_spacing_s: s[5].max(0.0),
-            cycle_s: s[6].max(1e-3),
-            speed_mps: s[7].max(1.0),
-            range_m: s[8].max(0.0),
-            lifetime_s: s[9].max(1e-3),
-            hit_radius_m: s[10].max(0.0),
-            spread_rad: s[11].max(0.0).to_radians(),
-            traverse_rad_s: s[12].max(0.0).to_radians(),
-            elevation_rad_s: s[13].max(0.0).to_radians(),
-            nav_gain: s[14],
-            turn_rad_s: s[15].max(0.0),
-            warhead: match s[16] as i64 {
-                1 => ck::WARHEAD_MISSILE,
-                2 => ck::WARHEAD_TORPEDO,
-                _ => ck::WARHEAD_NONE,
-            },
-            color: [color.r, color.g, color.b, color.a],
-            look: (s[17] as i64).clamp(0, 255) as u8,
-            toughness: (s[18] as i64).clamp(1, 255) as u8,
-            speed_up: (s[20] > 0.0).then(|| ck::SpeedUp { from_mps: s[19].max(1.0), over_s: s[20], turn_rad_s: s[21].max(0.0) }),
-        };
+        let made = missile_racks::spec_of(s, color);
         self.next_id += 1;
         let mut mount = Mount::new(
             owner,
@@ -587,6 +564,7 @@ impl ScsCapitalGuns {
             word(u64::from(missile.mount));
             word(row(missile.target) as u64);
         }
+        self.bay.words(&mut word);
         h.0 as i64
     }
 
@@ -804,6 +782,9 @@ impl ScsCapitalGuns {
                 &mut self.scratch,
                 &mut self.tally,
             );
+            self.bay.step(&guard, &world, now_s, &mut self.scratch.lane);
+        } else {
+            self.bay.rest();
         }
         self.kernel_us = kernel_started.elapsed().as_secs_f64() * 1e6;
         // The far ships (M10-T85): live tier rows only; a hulk or a disabled ship fires nothing.
@@ -937,6 +918,7 @@ impl ScsCapitalGuns {
             missile.push(u8::from(spec.launcher));
             targets.push(s.target);
         }
+        self.missiles_total += self.bay.launch(&mut c, &mut self.missiles, now_s, rest);
         ck::publish_thrust(&self.missiles, &mut c.bolts, rest);
         drop(c);
         out.push(&PackedInt32Array::from(mounts.as_slice()).to_variant());
@@ -965,6 +947,7 @@ impl ScsCapitalGuns {
         out.push(&PackedInt32Array::from(far_mounts.as_slice()).to_variant());
         out.push(&PackedInt64Array::from(far_targets.as_slice()).to_variant());
         out.push(&(self.far_hits.len() as i64).to_variant());
+        self.bay.report(&mut out);
         self.last_us = started.elapsed().as_secs_f64() * 1e6;
         out
     }

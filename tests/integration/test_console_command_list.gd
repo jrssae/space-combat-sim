@@ -14,6 +14,7 @@ const UNBOOTABLE_WHERE_PREFIX: String = "benchmark"
 const MISSION_PATH: String = "res://tests/fixtures/missions/test_mission.json"
 const ROUTE_PATH: String = "res://data/scenarios/instructor_route.json"
 const CAPITAL: StringName = &"ea_omega"
+const ARMED_FIGHTER: StringName = &"ea_thunderbolt"
 const SETTLE_TICKS: int = 4
 
 var _collected: bool = false
@@ -40,6 +41,7 @@ func _collect() -> void:
 	_note("autoloads")
 	await _in_flight("free flight", ScenarioLoader.FREE_FLIGHT_PATH)
 	await _in_flight("free flight in a capital", ScenarioLoader.FREE_FLIGHT_PATH, CAPITAL)
+	await _in_flight("free flight in a fighter with missiles", ScenarioLoader.FREE_FLIGHT_PATH, ARMED_FIGHTER)
 	await _in_flight("sandbox", ScenarioLoader.SANDBOX_PATH)  # AI ships, so the AI and the flight batch register theirs
 	await _in_flight("mission", MISSION_PATH)
 	await _in_flight("instructor route", ROUTE_PATH)

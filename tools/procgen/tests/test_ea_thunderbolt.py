@@ -21,7 +21,7 @@ from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.image import read_png
 from tools.procgen.core.livery import ZONES
 from tools.procgen.core.obj import read_obj
-from tools.procgen.parts import thunderbolt_cockpit, thunderbolt_source
+from tools.procgen.parts import thunderbolt_cockpit, thunderbolt_missile, thunderbolt_source
 from tools.procgen.parts import thunderbolt_hull as hull
 
 REPO = Path(__file__).resolve().parents[3]
@@ -71,7 +71,7 @@ class ThunderboltTests(unittest.TestCase):
     # --- files, manifest, budget ---------------------------------------------------------------------------
     def test_it_is_registered_and_every_file_is_listed(self) -> None:
         self.assertIs(ASSETS[bolt.ASSET_ID], bolt.build)
-        expected = {bolt.OBJ_NAME, "ea_thunderbolt.mtl", bolt.COCKPIT_NAME, "cockpit_interior.mtl", bolt.HARDPOINTS_NAME, "manifest.json", "ea_thunderbolt.glb", "ea_thunderbolt_digits.png",
+        expected = {bolt.OBJ_NAME, "ea_thunderbolt.mtl", bolt.COCKPIT_NAME, "cockpit_interior.mtl", bolt.MISSILE_NAME, "missile.mtl", bolt.HARDPOINTS_NAME, "manifest.json", "ea_thunderbolt.glb", "ea_thunderbolt_digits.png",
                     "ea_thunderbolt_digits.png.import"}
         expected |= {f"ea_thunderbolt_{k}{s}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for s in ("", "_low") for ext in ("", ".import")}
         for entry in self.hp["chunks"]:
@@ -264,6 +264,21 @@ class ThunderboltTests(unittest.TestCase):
         self.assertEqual(stations.shape, (6, 3))
         self.assertEqual(sorted(np.sign(stations[:, 0])), [-1.0] * 3 + [1.0] * 3)
         np.testing.assert_allclose(stations[0::2] * [-1.0, 1.0, 1.0], stations[1::2], atol=1e-6)
+
+    def test_the_missiles_hang_clear_of_each_other_and_of_the_hull(self) -> None:
+        round_ = read_obj(self.dir_a / bolt.MISSILE_NAME).vertices
+        self.assertAlmostEqual(float(np.ptp(round_[:, 2])), thunderbolt_missile.LENGTH_M, places=4)
+        stations = np.array(self.hp["missile_stations"])[0::2]
+        for a in stations:
+            for b in stations:
+                apart = float(np.linalg.norm(a[:2] - b[:2]))
+                self.assertTrue(apart == 0.0 or apart > thunderbolt_missile.RADIUS_M + thunderbolt_missile.FIN_TIP_M - 0.01)
+        body = thunderbolt_missile.RADIUS_M
+        points = np.concatenate([self.obj.vertices, self.obj.vertices[self.obj.faces].mean(axis=1)])
+        for at in stations:
+            rel = points - at
+            beside = np.abs(rel[:, 2]) < 0.5 * thunderbolt_missile.LENGTH_M
+            self.assertGreater(float(np.hypot(rel[beside, 0], rel[beside, 1]).min()), body, "nothing of the hull inside a round")
 
     def test_the_cockpit_has_the_uniform_screens_and_clears_the_cabins_own_frame(self) -> None:
         self.assertEqual(set(self.hp["screens"]), {"octagon", "left", "right"})

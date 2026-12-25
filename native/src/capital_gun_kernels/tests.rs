@@ -5,7 +5,7 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
-use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
+use crate::rows::{Bolts, FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
 mod friends;
@@ -13,6 +13,7 @@ mod heavy_spread;
 mod hinged;
 mod orders;
 mod piloted;
+mod racked;
 mod speeding;
 mod stealth;
 

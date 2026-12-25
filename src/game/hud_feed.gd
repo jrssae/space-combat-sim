@@ -68,6 +68,8 @@ func snapshot() -> Dictionary:
 	if services.cannon != null:
 		s["weapon_mode"] = String(PulseCannonGate.mode_name(services.cannon.gate.mode)) if not ship is FlownCapital \
 				else (ship as FlownCapital).weapons.mode_name()
+		if services.combatant.missiles != null and services.combatant.missiles.selected:
+			s["weapon_mode"] = MissileRack.MODE_NAME
 	s["timescale"] = Engine.time_scale
 	s["renderer"] = String(RenderStatus.renderer())
 	s["fps"] = Engine.get_frames_per_second()
@@ -212,6 +214,15 @@ func build_hud_input() -> HudInput:
 	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
 	if cannon.switches_beams():
 		input.beams = "on" if cannon.beams_on() else "off"
+	var missiles: MissileRack = combatant.missiles
+	if missiles != null:
+		input.missiles_left = missiles.left
+		if missiles.selected:
+			input.missiles_chosen = true
+			input.fire_mode = MissileRack.MODE_NAME
+			input.charge_fraction = missiles.readiness()
+			input.guns_ready = input.charge_fraction >= 1.0
+			input.weapon_speed_mps = 0.0  # a guided round needs no lead
 	if ship is FlownCapital:
 		_feed_flown_weapons(input, (ship as FlownCapital).weapons)
 	input.target = ship.targeting.selected_readout()

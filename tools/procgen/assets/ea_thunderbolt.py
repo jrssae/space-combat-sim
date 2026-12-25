@@ -35,7 +35,7 @@ from ..core.sampling import sample_mesh
 from ..core.seams import MAJOR
 from ..core.textured_mesh import TexturedPart, phase_steps, write_textured_mesh
 from ..core.textures import NORMAL_SCALE
-from ..parts import Part, layouts, mass_centroid, thunderbolt_cockpit, total_mass
+from ..parts import Part, layouts, mass_centroid, thunderbolt_cockpit, thunderbolt_missile, total_mass
 from ..parts import thunderbolt_hull as hull
 from ..parts import thunderbolt_paint as paint
 from ..parts.propulsion import pilot_tags
@@ -51,6 +51,7 @@ GENERATOR_VERSION = 3
 SHIP_CLASS = "fighter"  # its class budget (docs/assets-capital.md, "Class budgets")
 OBJ_NAME = "ea_thunderbolt.obj"
 COCKPIT_NAME = "cockpit_interior.obj"
+MISSILE_NAME = "missile.obj"  # one round, which the game hangs at each station still full
 HARDPOINTS_NAME = "hardpoints.json"
 ATLAS_PX = 2048
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
@@ -286,6 +287,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     files: list[Path] = write_obj(out_dir / OBJ_NAME, cockpit_view_mesh(placed, offset, style), ASSET_ID, comments)
     interior = next(p.part.mesh for p in placed if p.part.name == "cockpit_interior")
     files += write_obj(out_dir / COCKPIT_NAME, interior, "cockpit_interior", comments)
+    files += write_obj(out_dir / MISSILE_NAME, thunderbolt_missile.missile(style), "missile", comments)
     chunk_files, chunk_entries = write_chunks(out_dir, ASSET_ID, chunk_sources, comments, with_meshes=True)
     files += chunk_files
 

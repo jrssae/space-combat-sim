@@ -12,7 +12,7 @@ use crate::crossing_kernels::{self as cross_k, Aimed, Crossing, Flown, PilotsCro
 use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait, enters_body};
 use crate::intercept_kernels::Battery;
 use crate::on_trigger::{FireOrder, OnTrigger};
-use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows};
+use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows};
 use crate::stealth;
 use crate::surface::{enters_from_outside, into_body};
 use crate::turret_kernels::{self as tk, Gun, LINE_LIFT_M};
@@ -948,6 +948,7 @@ mod friends;
 mod launchers;
 mod locked_ahead;
 mod piloted;
+pub mod racks;
 mod spec;
 pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};
 pub(crate) use spec::{GunSpec, SpeedUp};

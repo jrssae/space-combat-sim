@@ -84,6 +84,8 @@ const ASSET_ROOT: String = "res://assets/generated"
 ## The default is the Starfury's fitted term, as the other defaults are the Starfury's (§5.1); the raider sets its own.
 ## Refitted in M7-T16 with the raider's new hull (0.92 and 1.25 before; the fit in architecture §17.14).
 @export var tier_hit_scale: float = 2.3
+## The missiles under its wings (`MissileRack`), one at each of the hull's `missile_stations`; null for a hull that carries none.
+@export var missile_weapon: WeaponSpec = null
 ## How much of this hull's bounding radius a far fighter's rolled shot counts as its target (the tier's model takes a share
 ## of the sphere as the hull's disc): under 1 for a wide, flat hull that presents less than its sphere. Fitted on held-out
 ## duels (the duel of `test_tier_outcomes` on other seeds), shots at this hull only; 1 = the model as is.

@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="ShipSpec" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=4 format=3]
 
 [ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
 [ext_resource type="Resource" path="res://assets/weapons/thunderbolt_guns.tres" id="2_weapon"]
+[ext_resource type="Resource" path="res://assets/weapons/ea_missile.tres" id="3_missile"]
 
 [resource]
 script = ExtResource("1_ship_spec")
@@ -29,4 +30,5 @@ retro_glow_color = Color(2.4, 1.9, 1.05, 1)
 retro_plume_width_scale = 1.4
 retro_plume_length_scale = 0.7
 weapon = ExtResource("2_weapon")
+missile_weapon = ExtResource("3_missile")
 tier_hit_scale = 2.3

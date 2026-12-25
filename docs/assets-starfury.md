@@ -305,7 +305,9 @@ above, plus a far mesh.
 - **Engines and jets.** Four pods (`ur`, `lr`, `ul`, `ll`), each with a main bell in the engine unit behind it and a braking jet in its nose, whose plumes are warm
   yellow with a halo (`ShipSpec.retro_glow_color`, `JetHalos`); 20 side jets, so every turn and slide shows one. `engine_units` lists each engine, its
   prongs and its fin as one part with the shaft it can turn about; nothing turns them in the game yet.
-- **Missiles.** A rack under each lower wing; `missile_stations` lists where the six hang, in the order they are fired (M10-T190).
+- **Missiles.** A rack under each lower wing; `missile_stations` lists where the six hang, in the order they are fired. One round is a file of its own
+  (`missile.obj`, `parts/thunderbolt_missile.py`: 2.5 m, 320 triangles, four fins), which the game draws at every station still full and takes away as it is fired
+  (`MissileRack`, `docs/architecture/capital-ships/fighter-missiles.md`).
 - **Cockpit.** Brown V struts, a low console, the uniform screens and lamps (M10-T103), the nose in view. Where the wing's livery recolors the stripes, that nose
   is painted in its color too (`ShipLooks`).
 - **Paint and liveries.** Cool white, the red on the pods' noses, the nose's top, the engines' collars and long stripes on wings and fins. **A wing recolors

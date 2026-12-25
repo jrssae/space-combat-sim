@@ -411,7 +411,7 @@ func respawn() -> void:
 	if wings != null:
 		wings.regroup(wings.player_wing())  # the wing flies back to the respawned player (M8-T17)
 	_cast.restart_lessons()
-	combatant.cannon.reset_gate()
+	combatant.rearm()
 	combatant.cannon.reset_flashes()
 	thrusters.reset()  # the dead ship's last burn does not fade out at the start
 	ship.set_flight_command(FlightCommand.new())

@@ -353,6 +353,9 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.armed = input.armed
 	f.fire_mode = input.fire_mode
 	f.charge_text = ("CHARGE  %s %s" % [input.fire_mode, input.beams]).strip_edges().to_upper()
+	if input.missiles_left >= 0:  # how many are left shows in every mode; while they are chosen the bar is the next one's
+		f.charge_text = "MISSILES  %d" % input.missiles_left if input.missiles_chosen \
+				else "%s  MSL %d" % [f.charge_text, input.missiles_left]
 	var w: float = input.viewport_size.x
 	var h: float = input.viewport_size.y
 	var s: float = f.scale

@@ -49,6 +49,8 @@ var pulses: int = 0
 var downed: PackedInt64Array = PackedInt64Array([0, 0, 0, 0])
 ## The far ships' fire and its readouts (M10-T85).
 var far := FarCapitalFire.new()
+## The fighters' missile racks, on the same rows.
+var racks := MissileRacks.new(self)
 
 var _rows: Object = null
 var _ships: Array[CapitalShip] = []
@@ -111,7 +113,7 @@ func _exit_tree() -> void:
 
 ## Takes `ship`'s gun, launcher and interceptor mounts into the rows (again, after its rotors changed).
 func join(ship: CapitalShip) -> void:
-	if ship == null or _native() == null:
+	if ship == null or native() == null:
 		return
 	if _ships.has(ship):
 		leave(ship)
@@ -384,13 +386,14 @@ func reset_stats() -> void:
 	pulses = 0
 	downed = PackedInt64Array([0, 0, 0, 0])
 	far.reset_stats()
+	racks.launched = 0
 
 
 ## One tick (from `SimCore.step_now`, after the station turrets and before the bolts move): the rows' step, then each
 ## disguised shooter's shot checked against the body it aimed at, and the interceptors' pulses and meetings shown.
 func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 	shots_last = 0
-	if _rows == null or _owners.is_empty():
+	if _rows == null or (_owners.is_empty() and racks.is_empty()):
 		return
 	_hostility.refresh(_rows, sim)
 	_rows.set_friendly_fire(bool(Settings.get_value(&"friendly_fire")))
@@ -419,6 +422,8 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 		_show_meetings(sim, out[8], out[9], out[10], out[11], out[12], out[13])
 	if out.size() >= 17:
 		far.take(_rows, out, _owners)
+	if out.size() >= 21:
+		racks.take(out)
 
 
 # Each pulse a battery fired: a blue-white flash at its muzzle and the battery's sound.
@@ -465,7 +470,8 @@ func _show_meetings(sim: SimCore, mounts: PackedInt32Array, ids: PackedInt64Arra
 				_owners[mount].get_instance_id() if known else 0)
 
 
-func _native() -> Object:
+## The native rows, made on the first call; null without the core.
+func native() -> Object:
 	if _rows == null:
 		var sim: SimCore = SimCore.for_tree(get_tree()) if is_inside_tree() else null
 		if sim == null or sim.core == null:
