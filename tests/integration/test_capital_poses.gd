@@ -155,7 +155,7 @@ func test_far_away_it_moves_on_and_its_far_mesh_with_it() -> void:
 	var drawn: Mesh = picture.far_node.mesh if picture.far_node != null else picture.mesh()
 	assert_true(hulls.poses_of(drawn).any(func(at: Transform3D) -> bool:
 		return at.origin.distance_to(wanted.origin) < 0.1 and at.basis.is_equal_approx(wanted.basis)), "drawn closed")
-	assert_true(tw.sim.core.far_part_pose(_part(ship).get_instance_id()).basis.is_equal_approx(wanted.basis), "and shots meet it so")
+	assert_true(tw.sim.core.far_pose(_part(ship).get_instance_id()).basis.is_equal_approx(wanted.basis), "and shots meet it so")
 	TierWorld.set_tier(0.0)
 	await _ticks(5)
 	assert_false(ship.is_tier_parked())
