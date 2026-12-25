@@ -13,6 +13,9 @@
 //     keep only a thin rim of the ball's light. Nothing here times it;
 //   `phase` (1 here, 0 gone): the hull wavers and thins out to nothing as it leaves without a jump point: its outline
 //     draws in and smooth wisps of it go first. Nothing here times it.
+//   small craft (`tools/procgen/styles/shadow_craft.py`; off on every other hull): the light deep in the fighter's snout, dim
+//     at rest and bright for a moment before each shot (`shot`). With `cell_relief` below zero the cells are dished and the
+//     net stands proud. The drive gives no light on any hull.
 // A shader includes this file, calls `shadow_ripple` in its vertex function and `shadow_skin` in its fragment function, and
 // lights the skin with `shadow_shine` in its light function.
 
@@ -29,6 +32,8 @@ uniform float cell_round = 9.0;
 uniform float web_width = 0.5;
 uniform vec3 web_colour = vec3(0.0083, 0.0086, 0.0125);
 uniform float web_shine = 0.2;
+// The share of the net's paint that is left where the net is too small to draw.
+uniform float web_far = 0.1;
 uniform float swell_m = 15.0;
 uniform float swell_relief = 0.2;
 uniform vec3 hide_colour = vec3(0.001, 0.0011, 0.0012);
@@ -58,12 +63,20 @@ uniform float ripple_length_m = 120.0;
 uniform float ripple_speed_mps = 260.0;
 uniform float fade_wisp_m = 45.0;
 uniform float fade_drift_mps = 30.0;
+uniform vec3 bore_mouth = vec3(0.0);
+uniform float bore_radius_m = 1.2;
+uniform float bore_depth_m = 4.9;
+uniform vec3 bore_colour = vec3(0.32, 0.07, 0.62);
+uniform float bore_energy = 0.0;
+uniform vec3 shot_colour = vec3(0.55, 0.75, 1.0);
+uniform float shot_energy = 1.7;
 // The piece's origin in the hull's authored frame: the pattern and the places above are in that frame.
 uniform vec3 skin_origin = vec3(0.0);
 
-// The two states, per drawn node.
+// The states, per drawn node.
 instance uniform float vein_glow = 0.0;
 instance uniform float phase = 1.0;
+instance uniform float shot = 0.0;
 // A break-up chunk's origin in the hull's drawn frame.
 instance uniform vec3 piece_offset = vec3(0.0);
 
@@ -232,6 +245,23 @@ vec3 shadow_veins(vec3 p, vec3 n, float facing, float footprint_m) {
 	return mix(glow_colour, vec3(1.0), 0.5 * near * near * clamp(core, 0.0, 1.0)) * glow_energy * (lit + rim);
 }
 
+// The light in the snout's tube at `p`: on the wall that faces the tube's middle line, stronger the deeper it lies.
+vec3 shadow_bore(vec3 p, vec3 n) {
+	if (bore_energy <= 0.0) {
+		return vec3(0.0);
+	}
+	vec3 from = p - bore_mouth;
+	float deep = clamp(from.z / bore_depth_m, 0.0, 1.0);
+	float wall = step(dot(n.xy, from.xy), 0.3) * step(length(from.xy), bore_radius_m) * step(from.z, 1.25 * bore_depth_m);
+	float charge = clamp(shot, 0.0, 1.0);
+	return wall * (bore_colour * bore_energy * deep * deep * (1.0 - charge) + shot_colour * shot_energy * charge * (0.04 + 0.96 * deep * deep));
+}
+
+// How much of a place is net: `border` its nearness to one, `rim` where the net's edge lies, `soft` how soft that edge is.
+float shadow_net(float border, float rim, float soft) {
+	return smoothstep(rim - soft, rim + soft, border);
+}
+
 // A roughness with the spread of slopes too small to draw (their variance) added to it.
 float shadow_widened(float roughness, float variance) {
 	float alpha = roughness * roughness;
@@ -261,7 +291,7 @@ ShadowSurface shadow_skin(vec3 p, vec3 n, float facing, float footprint_m, float
 	// paint goes first, so that the distant hull is black and not gray.
 	float rim = 0.5 * (1.0 - web_width);
 	float soft = max(0.07, 6.0 * footprint_m / size * rim);
-	float web = mix(0.8, smoothstep(rim - soft, rim + soft, cells.border), seen);
+	float web = mix(0.8, shadow_net(cells.border, rim, soft), seen);
 	// The film lies in patches, a little less on some plates than on others.
 	float patches = 0.65 * shadow_noise(p / wet_patch_m + 3.0) + 0.35 * shadow_noise(p / (0.31 * wet_patch_m) + 29.0);
 	float film = 1.0 - wet_break * (1.0 - smoothstep(0.32, 0.68, mix(0.5, patches, seen_swell)));
@@ -269,13 +299,14 @@ ShadowSurface shadow_skin(vec3 p, vec3 n, float facing, float footprint_m, float
 
 	ShadowSurface s;
 	s.roughness = shadow_widened(hide_roughness, lost);
-	s.paint = mix(hide_colour, web_colour * (0.35 + 1.3 * patches), web * mix(0.1, 1.0, 1.0 - smoothstep(0.06, 0.2, footprint_m / size)));
+	s.paint = mix(hide_colour, web_colour * (0.35 + 1.3 * patches), web * mix(web_far, 1.0, 1.0 - smoothstep(0.06, 0.2, footprint_m / size)));
 	s.shine = mix(1.0, web_shine, web);
 	s.film = wet_share * film;
 	s.film_roughness = shadow_widened(wet_roughness * mix(1.25, 0.95, film), lost);
 	s.tilt = lean;
 	float fire = clamp(vein_glow, 0.0, 1.0);
 	s.emission = fire > 0.0 ? fire * shadow_veins(p, n, facing, footprint_m) : vec3(0.0);
+	s.emission += shadow_bore(p, n);
 	// Leaving: the outline draws in and smooth, drifting wisps of the hull go first.
 	float gone = 1.0 - clamp(phase, 0.0, 1.0);
 	vec3 drift = vec3(0.3, 0.2, 1.0) * (time * fade_drift_mps);

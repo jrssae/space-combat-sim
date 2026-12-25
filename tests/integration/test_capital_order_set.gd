@@ -29,6 +29,7 @@ const EXPECTED: Dictionary = {
 	&"shadow_battlecrab": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_battlecrab_1500": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_battlecrab_2000": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_scout": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"drakh_carrier": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],  # its raiders hang on cradles, no hangar
 }
 ## The ring's labels by order.

@@ -114,6 +114,7 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 	combatant.thrusters.setup(ship.get_layout(), ship.get_flight_output)
 	if not ship.spec.main_plumes and not ship.spec.dark_drive:
 		combatant.thrusters.light_drive(_drawn_hulls(ship), ship.spec.engine_idle_glow)
+	SnoutLight.join(ship, combatant.cannon, _drawn_hulls(ship))
 	combatant.damageable.setup(ship.get_hardpoints().collision, ship.spec.hull_max, combatant.faction,
 			combatant.is_player, console_owner, ship.spec.damage_layout)
 	if ship.world != null and not CapitalData.healing_rule(ship.spec.asset_id).is_empty():  # a fighter that heals

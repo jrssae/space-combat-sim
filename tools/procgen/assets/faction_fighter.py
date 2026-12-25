@@ -22,6 +22,7 @@ from ..core.budgets import LOW_SHRINK, over_budget, texture_mb
 from ..core.chunks import ChunkCut, ChunkSource, chunk_offsets, write_chunks
 from ..core.civilian import add_far_mesh
 from ..core.context import AssetOutputs, BuildContext
+from ..core.far_mesh import FarCare
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..core.obj import write_obj
@@ -101,6 +102,7 @@ class FighterFiles:
     sheen: dict[str, Any] | None = None  # the sheen layer its skin wears, near and far (``core/sheen.py``); the drive's light has none
     coat: dict[str, float] | None = None  # the share and the roughness of the hulls' clear coat it wears; the game's own when None
     far_mesh: bool = False  # a far mesh of its own (``civilian.add_far_mesh``), for a hull with many triangles
+    far_care: FarCare = FarCare()  # and what it asks of it
 
 
 def write_fighter(ctx: BuildContext, files: FighterFiles, placed: list[Placed], offset: np.ndarray, textured: list[TexturedPart],
@@ -148,7 +150,7 @@ def write_fighter(ctx: BuildContext, files: FighterFiles, placed: list[Placed], 
         },
     )
     if files.far_mesh:
-        written += add_far_mesh(ctx, manifest, SHIP_CLASS)
+        written += add_far_mesh(ctx, manifest, SHIP_CLASS, care=files.far_care)
     if files.sheen is not None:
         for entry in (mesh_entry, *mesh_entry.get("lods", ())):
             for surface in entry["surfaces"]:

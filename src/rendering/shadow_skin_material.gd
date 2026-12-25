@@ -5,21 +5,29 @@ extends RefCounted
 ## occlusion maps. The entry's keys are the shader's uniforms. The far mesh's entry carries the same numbers, so both draw one skin.
 ## `settings.texture_detail` swaps the maps.
 ##
-## Two things belong to the ship and not to the material, so they are set per drawn node: how brightly its veins glow
-## (`set_vein_glow`, 0 at rest) and how far it is here (`set_phase`, 1 here, 0 gone).
+## What belongs to the ship and not to the material is set per drawn node: how brightly its veins glow (`set_vein_glow`, 0 at
+## rest), how far it is here (`set_phase`, 1 here, 0 gone), and on the fighter the light in its snout before a shot
+## (`set_shot`). From the pilot's eye the fighter's skin is drawn from within, see-through (`set_inside`).
 
 const SHADER: Shader = preload("res://assets/shaders/hull_shadow_skin.gdshader")
 ## The same skin with transparency, worn only while a ship fades: an opaque hull keeps its depth and its shadows.
 const PHASE_SHADER: Shader = preload("res://assets/shaders/hull_shadow_skin_phase.gdshader")
+## The skin from within, for the pilot's view: the net a thin veil, the cells clear.
+const INSIDE_SHADER: Shader = preload("res://assets/shaders/hull_shadow_skin_inside.gdshader")
+## The veil is drawn over everything outside, whatever else is see-through.
+const INSIDE_PRIORITY: int = 100
 const KEY: String = "shadow_skin"
 const VEIN_GLOW: StringName = &"vein_glow"
 const PHASE: StringName = &"phase"
+const SHOT: StringName = &"shot"
 const MAP_KEYS: Array[String] = ["normal", "orm"]
 
 ## The materials made, with where their maps are, for `settings.texture_detail`.
 static var _made: Array[Dictionary] = []
 ## Each skin's fading twin, by the skin.
 static var _fading: Dictionary = {}
+## Each skin's twin seen from within, by the skin.
+static var _inside: Dictionary = {}
 
 
 ## Whether a surface entry asks for this material.
@@ -68,6 +76,34 @@ static func set_phase(node: MeshInstance3D, phase: float) -> void:
 		var skin := node.mesh.surface_get_material(i) as ShaderMaterial
 		if skin != null and skin.shader == SHADER:
 			node.set_surface_override_material(i, fading_twin(skin) if fading else null)
+
+
+## How near the ship `node` draws is to its next shot, 0 (at rest) to 1: the light deep in its snout.
+static func set_shot(node: GeometryInstance3D, level: float) -> void:
+	node.set_instance_shader_parameter(SHOT, clampf(level, 0.0, 1.0))
+
+
+## Draws a Shadow hull from within, for the pilot's view, or from outside again. Does nothing on a surface without the skin.
+static func set_inside(node: MeshInstance3D, inside: bool) -> void:
+	for i: int in node.mesh.get_surface_count() if node.mesh != null else 0:
+		var skin := node.mesh.surface_get_material(i) as ShaderMaterial
+		if skin != null and skin.shader == SHADER:
+			node.set_surface_override_material(i, inside_twin(skin) if inside else null)
+
+
+## The skin `material` as seen from within; made once.
+static func inside_twin(material: ShaderMaterial) -> ShaderMaterial:
+	if not _inside.has(material):
+		var twin := material.duplicate() as ShaderMaterial
+		twin.shader = INSIDE_SHADER
+		for uniform: Dictionary in INSIDE_SHADER.get_shader_uniform_list():
+			# A copy leaves out the numbers that the outer shader does not know.
+			var value: Variant = material.get_shader_parameter(StringName(String(uniform["name"])))
+			if value != null:
+				twin.set_shader_parameter(StringName(String(uniform["name"])), value)
+		twin.render_priority = INSIDE_PRIORITY
+		_inside[material] = twin
+	return _inside[material]
 
 
 ## The skin `material` in the fading shader; made once.

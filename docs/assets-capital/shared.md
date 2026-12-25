@@ -466,7 +466,7 @@ is the approved length unless noted.
 | `drazi_sky_serpent` | `Drazi_Sky_serpant_fighter_19m.stl` (19.12 m, Q106) | `-x +z +y` | bow at the pointed cone (Q112; T39 had `+x +z -y`, bulb first) |
 | `brakiri_falkosi` | `Brakiri_Falkosi_fighter.STL` | `-x +z +y` | |
 | `drakh_raider` | `Drakh_Fighter_215m.stl` | `-x +z +y` | |
-| `shadow_fighter` | `Shadow_advanced_fighter_15.3m.stl` | `+y +z +x` | |
+| `shadow_fighter` | `Shadow_Fighter.stl` | `+x +z -y` | |
 | `shadow_scout` | `Shadow_Scout_fighter_356m.stl` | `+y +z +x` | |
 | `vorlon_fighter` | `Vorlon_Light_Fighter (pedals open).stl` | `-x +z +y` | |
 | `ea_thunderbolt` | `EA_Thunderbolt_fighter.stl` | turn +42 degrees about file z, then `-x +z +y` | `--turn z=42` (M10-T50) |
@@ -561,7 +561,8 @@ The numbers are in `loadouts.json` under `weapons`.
 | Vree | `vree_antimatter` (bolt_heavy single 30 / 4 s, 3 km, belly hemisphere) |
 | ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; 250 dps, 5 s on, 24 s), `isa_turret_beam` (8 / 1.4 s, 3 km), `isa_main_gun` (100 000), `isa_interceptor` (twin) |
 | Drakh | `drakh_pulse` (8 / 1.8 s), `drakh_beam` (beam_sustained 150), `drakh_light` |
-| Ancients (T04 placeholders) | `ancient_slicer` (875 dps, 4 s on, 10 s), `ancient_slicer_small` (220), `ancient_lance` (2 500 / 8 s, 12 km), `ancient_lance_small` (1 250) |
+| Shadows | `shadow_scout_bolt` (light, 8.8 / 0.1 s, 4 km) |
+| Ancients (placeholders) | `ancient_slicer` (875 dps, 4 s on, 10 s), `ancient_lance` (2 500 / 8 s, 12 km), `ancient_lance_small` (1 250) |
 
 ### Hull loadouts
 
@@ -587,7 +588,7 @@ excluding interceptors.
 | White Star T33 | cruiser | 25 000 | 1 neutron_laser, 2 neutron_cannon, 2 fusion_cannon X | | 2 Nial | | 92 |
 | Victory T34 | dreadnought | 75 000 | 1 main_gun, 8 fusion_beam (4 astern) X; 15 turret_beam T | 15 twin | 12 Starfuries, 2 Kestrel | | 240 |
 | Battlecrab T35 | capital | 80 000; 95 000; 140 000 | 2 slicers, 175 deg | | 6 Shadow fighters | | 700 |
-| Shadow scout T41 | cruiser | 20 000 * | 1 slicer_small | | | | 88 * |
+| Shadow scout T41 | cruiser | 20 000 * | 1 scout_bolt | | | | 88 * |
 | Vorlon destroyer T36 | cruiser | 25 000 * | 1 lance_small | | | | 156 * |
 | Vorlon heavy cruiser T60 | capital | 120 000 * | 1 lance (claws) | | 6 Vorlon fighters | | 312 * |
 | Drakh raider T40 | cruiser | 7 000 | 1 beam X | | | | 40 |
@@ -610,7 +611,7 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 | Nial T39 | 380 | 14 / 0.3 |
 | Sky Serpent T39 | 300 | 11 / 0.3 |
 | Falkosi T40 | 220 | 10 / 0.2 |
-| Shadow fighter T41 | 400 | beam 60 dps, 2 s on in 4 (T04) |
+| Shadow fighter T41 | 400 | ball, 107 / 1.5 s |
 | Vorlon fighter T42 | 400 | lance 120 / 3 s (T04) |
 
 ### Re-balance (Q54)

@@ -35,6 +35,7 @@ This is a navigation index.
 - [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md)
 - [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md)
 - [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md)
+- [`shadow_scout` (M10-T41)](assets-capital/ships/shadow_scout.md)
 - [`drakh_carrier` (M10-T37)](assets-capital/ships/drakh_carrier.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
 - [Ship lengths from the comparison chart](assets-capital/chart-lengths.md)

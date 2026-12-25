@@ -93,6 +93,7 @@ func apply_hull_visuals(hull: MeshInstance3D, interior_visible: bool, far_dot: b
 		_paint_nose(hull)
 	if interior_visible and not inside:
 		HullSheenMaterial.set_inside(hull)  # a Vorlon pilot looks out through the skin itself
+		ShadowSkinMaterial.set_inside(hull, true)  # and a Shadow pilot likewise
 
 
 ## Paints the hull in `livery` (its wing's colours and pattern and its number); null gives back the plain livery, or none for

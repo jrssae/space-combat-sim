@@ -164,3 +164,17 @@ func test_the_brakiri_turret_fires_bolts_in_its_own_green() -> void:
 	assert_ne(material, Projectile.DEFAULT_MATERIAL, "not the Starfury's blue")
 	assert_true(material.emission.is_equal_approx(spec.bolt_color), "the impact flash's colour")
 	assert_gt(material.emission.g, maxf(material.emission.r, material.emission.b), "green")
+
+
+func test_a_look_no_longer_than_its_head_is_a_ball_as_bright_all_round() -> void:
+	var radius: float = 0.65
+	var ball: Array = BoltShape.mesh(1.8, radius).surface_get_arrays(0)
+	var head: float = BoltShape.head_radius(radius)
+	assert_true(BoltShape.is_ball(head, BoltShape.tail_length(1.8, radius)))
+	assert_false(BoltShape.is_ball(BoltShape.head_radius(RADIUS), BoltShape.tail_length(LENGTH, RADIUS)), "a bolt keeps its tail")
+	var points: PackedVector3Array = ball[Mesh.ARRAY_VERTEX]
+	var lit: PackedColorArray = ball[Mesh.ARRAY_COLOR]
+	for i: int in points.size():
+		var core: bool = i >= _envelope_count()
+		assert_almost_eq(points[i].length(), head * (BoltShape.CORE_RADIUS if core else 1.0), 1e-4, "vertex %d on its sphere" % i)
+		assert_almost_eq(lit[i].r, lit[_envelope_count() if core else 0].r, 1e-6, "vertex %d as bright as the rest" % i)

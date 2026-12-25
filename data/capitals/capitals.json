@@ -344,7 +344,8 @@
    "narn_frazi": "heavy_fighter_death",
    "minbari_nial": "heavy_fighter_death",
    "drazi_sky_serpent": "heavy_fighter_death",
-   "vorlon_fighter": "heavy_fighter_death"
+   "vorlon_fighter": "heavy_fighter_death",
+   "shadow_fighter": "heavy_fighter_death"
   },
   "by_role": {
    "fighter": "fighter_death",
@@ -373,7 +374,7 @@
   "fireball_per_box": 0.6,
   "fireball_share": 0.12,
   "chunks_max": 96,
-  "no_pieces": ["shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000"],
+  "no_pieces": ["shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000", "shadow_scout"],
   "vanish_s": 0.3
  },
  "capital_brain": {

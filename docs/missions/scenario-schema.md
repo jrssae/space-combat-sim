@@ -1,7 +1,7 @@
 # Scenario schema
 
-Every key a scenario file (`data/scenarios/*.json`) may hold, by block, and every word it may name. Ship ids are in
-[../catalogue/ships.md](../catalogue/ships.md). Positions are `[x, y, z]` metres in the scenario's own axes
+Every key a scenario file (`data/scenarios/*.json`) may hold, by block, and every word it may use. Ship ids are in
+[../catalogue/ships.md](../catalogue/ships.md). Positions are `[x, y, z]` m in the scenario's axes
 (`UniversePos`); a key a block does not list fails the load (`KeyCheck`: file, block path, allowed keys). `Type` below: num, int, bool, str, vec3 (`[x, y, z]`), list, obj.
 
 Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station, hud, mission, relations);
@@ -11,7 +11,7 @@ Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station,
 (`mission.objectives`); `CinematicShot` (`cinematics`); `DialogBook` (the dialog files); `CapitalOrderRule`
 (`capital_orders`); `FactionTable.overrides_from` (`relations`).
 
-The word lists below the tables are generated from the code (`scripts/gen_scenario_schema.sh` rewrites them;
+The word lists below the tables come from the code (`scripts/gen_scenario_schema.sh` rewrites them;
 `test_scenario_schema_doc.gd` fails while they or a key table are stale).
 
 ## Blocks
@@ -441,7 +441,7 @@ Exactly one of `actor` or `origin`.
 - Formations (`wings[].formation`): `finger_four`, `wedge`, `line_abreast`
 - Orders (`wings[].order`, `behaviour.orders`): `engage`, `attack`, `form`, `cover`, `form_hold`, `hold`
 - Behaviour types (`behaviour.type`): `idle`, `patrol`, `attack`, `aggro`, `ai`
-- AI profiles (`behaviour.profile`): `ally_starfury`, `raider`, `instructor`, `civilian`, `training_drone`, `civilian_armed`, `narn_fighter`, `centauri_fighter`, `minbari_fighter`, `drazi_fighter`, `brakiri_fighter`, `vorlon_fighter`
+- AI profiles (`behaviour.profile`): `ally_starfury`, `raider`, `instructor`, `civilian`, `training_drone`, `civilian_armed`, `narn_fighter`, `centauri_fighter`, `minbari_fighter`, `drazi_fighter`, `brakiri_fighter`, `vorlon_fighter`, `shadow_fighter`
 - Skill ranks (`behaviour.skill`, `waves[].skill`; or a number 0-1): `rookie`, `regular`, `veteran`, `ace`
 - Aggression levels (`behaviour.aggression`, `waves[].aggression`; or a number 0-1): `passive`, `cautious`, `balanced`, `aggressive`, `reckless`
 - Factions (`player.faction`, `wings[].faction`, `capitals[].faction`, `fleets[].faction`, `relations[].a` and `b`, `minefields[].faction`): `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`, `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh`, `neutral`

@@ -11,6 +11,8 @@ extends RefCounted
 ##
 ## A bolt is drawn shortened along its flight until it has flown its tail's length, so the tail never reaches back behind its
 ## muzzle (M7-T52 fix round): the core scales the multimesh instances (`bolt_transforms`), `Projectile` its own node.
+##
+## A look no longer than its own head is wide has no tail: it is a ball of light, round and evenly bright from every side.
 
 ## Sides round the drop; a bolt is small on screen, so few are needed.
 const SIDES: int = 10
@@ -37,7 +39,7 @@ static func mesh(length_m: float, radius_m: float) -> ArrayMesh:
 	var tail: float = tail_length(length_m, radius_m)
 	var arrays: Array = _empty()
 	_drop(arrays, head, tail, false)
-	_drop(arrays, head * CORE_RADIUS, tail * CORE_LENGTH, true)
+	_drop(arrays, head * CORE_RADIUS, head * CORE_RADIUS if is_ball(head, tail) else tail * CORE_LENGTH, true)
 	_point_down(arrays)
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -59,9 +61,14 @@ static func tail_length(length_m: float, radius_m: float) -> float:
 	return total_length(length_m, radius_m) - head_radius(radius_m)
 
 
+## Whether a drop with a head of radius `head` reaching `tail` behind it is a ball.
+static func is_ball(head: float, tail: float) -> bool:
+	return tail <= 1.001 * head
+
+
 ## The radius of a drop `y` along its axis (head centre at 0, tip at -`tail`): a sphere in front, a tapering tail behind.
 static func radius_at(y: float, head: float, tail: float) -> float:
-	if y >= 0.0:
+	if y >= 0.0 or is_ball(head, tail):
 		return sqrt(maxf(head * head - y * y, 0.0))
 	var u: float = clampf(-y / tail, 0.0, 1.0)
 	return head * pow(1.0 - u, TAPER)
@@ -111,6 +118,7 @@ static func _empty() -> Array:
 
 # Appends one drop: the envelope (`tail` its own) or the core (`tail` the envelope's, shortened here).
 static func _drop(arrays: Array, head: float, tail: float, core: bool) -> void:
+	var ball: bool = is_ball(head, tail)
 	var envelope_tail: float = tail / CORE_LENGTH if core else tail
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -121,23 +129,24 @@ static func _drop(arrays: Array, head: float, tail: float, core: bool) -> void:
 	for i: int in range(1, HEAD_RINGS + 1):
 		ys.append(head * cos(0.5 * PI * float(i) / float(HEAD_RINGS)))  # the front half of a sphere, nose excluded
 	for i: int in range(1, TAIL_RINGS):
-		ys.append(-tail * float(i) / float(TAIL_RINGS))
+		var share: float = float(i) / float(TAIL_RINGS)
+		ys.append(-tail * (sin(0.5 * PI * share) if ball else share))
 	# The nose and the tip are single points.
 	verts.append(Vector3(0, head, 0))
 	normals.append(Vector3.UP)
 	colors.append(color_at(head, envelope_tail, core))
 	for y: float in ys:
 		var r: float = radius_at(y, head, tail)
-		var color: Color = color_at(y, envelope_tail, core)
+		var color: Color = color_at(0.0 if ball else y, envelope_tail, core)
 		for s: int in SIDES:
 			var a: float = TAU * float(s) / float(SIDES)
 			var dir := Vector3(cos(a), 0.0, sin(a))
 			verts.append(Vector3(dir.x * r, y, dir.z * r))
-			normals.append(Vector3(dir.x * r, maxf(y, 0.0), dir.z * r).normalized())
+			normals.append(Vector3(dir.x * r, y if ball else maxf(y, 0.0), dir.z * r).normalized())
 			colors.append(color)
 	verts.append(Vector3(0, -tail, 0))
 	normals.append(Vector3.DOWN)
-	colors.append(color_at(-tail, envelope_tail, core))
+	colors.append(color_at(0.0 if ball else -tail, envelope_tail, core))
 	var rings: int = ys.size()
 	var nose: int = first
 	var tip: int = first + 1 + rings * SIDES

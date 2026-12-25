@@ -400,14 +400,15 @@ def turret_entry(stem: str, part: Part, barrel_m: float, section: dict[str, Any]
     }
 
 
-def add_far_mesh(ctx: BuildContext, manifest: dict[str, Any], ship_class: str, cells: int = 0) -> list[Path]:
+def add_far_mesh(ctx: BuildContext, manifest: dict[str, Any], ship_class: str, cells: int = 0,
+                 care: far_mesh.FarCare = far_mesh.FarCare()) -> list[Path]:
     """A civilian hull's far mesh (``far_mesh.add_far_mesh``) in the manifest's ``mesh.lods``; the files written. Its grid has
-    ``cells`` along the hull, by default the hull's length's (``far_mesh.grid_cells``). The option ``far_mesh`` (default on)
+    ``cells`` along the hull, by default the hull's length's (``far_mesh.grid_cells``); ``care`` is what the hull asks of it. The option ``far_mesh`` (default on)
     turns it off."""
     if not ctx.option("far_mesh", True):
         return []
     cells = cells or far_mesh.grid_cells(float(manifest["dimensions_m"]["length"]))
-    return far_mesh.add_far_mesh(ctx.out_dir, manifest, ship_class, cells=cells)
+    return far_mesh.add_far_mesh(ctx.out_dir, manifest, ship_class, cells=cells, care=care)
 
 
 __all__ = [

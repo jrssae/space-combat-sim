@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=3 format=3]
+
+[ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
+[ext_resource type="Resource" path="res://assets/weapons/shadow_fighter_ball.tres" id="2_weapon"]
+
+[resource]
+script = ExtResource("1_ship_spec")
+damage_layout = &"delta"
+asset_id = "shadow_fighter"
+mass = 81700.0
+inertia = Vector3(5466900, 6640200, 1969800)
+pod_main_thrust = 1470600.0
+pod_retro_thrust = 1470600.0
+rcs_force_max = Vector3(1470600, 1470600, 0)
+rcs_torque_max = Vector3(9840000, 11952000, 7091000)
+rate_max = Vector3(70, 70, 105)
+assist_gain_k = 6.0
+pod_yaw_gain = 0.5
+pod_yaw_deadzone = 0.1
+pod_yaw_smoothing_s = 0.15
+brake_gain_k = 2.0
+exhaust_velocity = 30000.0
+fuel_capacity_kg = 58800.0
+hull_max = 400.0
+ram_safe_dv_mps = 5.0
+ram_lethal_dv_mps = 18.0
+has_cockpit_interior = false
+main_plumes = false
+dark_drive = true
+weapon = ExtResource("2_weapon")
+propulsion = &"gravitic"
+gravitic_fraction = 1.0
+tier_hit_scale = 2.8
+formation_spacing_m = 60.0

@@ -29,8 +29,8 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Vorlon transport | `vorlon_destroyer` | **100** | not built (131 planned) | T36: it is the Vorlon transport (Q215) |
 | Drakh raider | `drakh_raider` | **200** | 200 | done (T40) |
 | Vorlon fighter | `vorlon_fighter` | **36** | 36.0 | T42 |
-| Shadow fighter | `shadow_fighter` | **40** | not built | T41 |
-| Shadow scout | `shadow_scout` | **200** | not built | T41 |
+| Shadow fighter | `shadow_fighter` | **40** | 40.0 | T41 |
+| Shadow scout | `shadow_scout` | **200** | 199.3 | T41 |
 | Shadow battlecrab | `shadow_battlecrab` | **1 000**, 1 500, 2 000 | 996, 1 494, 1 993 | T35: one model in three sizes, 1 000 the most common and the standard (Q215) |
 
 A new length moves mass, collision, hardpoints and how hard a fighter is to hit: its task reruns the hull's balance fights.

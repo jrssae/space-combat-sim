@@ -86,6 +86,8 @@ func test_the_free_flight_list_follows_the_ship_line_up() -> void:
 	for hull: Dictionary in parked:
 		if FreeFlightShips.has(hull["type"]) and not line_up.has(hull["type"]):
 			line_up.append(hull["type"])
+	for waiting: StringName in [&"shadow_fighter", &"shadow_scout"]:
+		line_up.insert(line_up.find(&"shadow_battlecrab"), waiting)  # flown before they are parked: their look waits for approval
 	assert_eq(model.ships(), line_up, "the line-up's order, a faction at a time")
 	var headers: Array[String] = []
 	for row: Dictionary in model.rows:

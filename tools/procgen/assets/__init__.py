@@ -18,7 +18,7 @@ from . import ea_asimov, ea_explorer, ea_hyperion, ea_mining_transport, ea_nova,
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
 from . import grid_interceptor_battery, isa_victory, isa_whitestar, jumpgate, planet, saturn_family, skylark_transport
 from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_frazi, narn_gquan, narn_transport, nav_buoy, organic_test_hull
-from . import raider_fighter, raider_strike_carrier, shadow_battlecrab
+from . import raider_fighter, raider_strike_carrier, shadow_battlecrab, shadow_fighter, shadow_scout
 from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
 from . import starfury_aurora, vorlon_fighter
 
@@ -87,6 +87,8 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "shadow_battlecrab": shadow_battlecrab.build,
     "shadow_battlecrab_1500": shadow_battlecrab.build_1500,
     "shadow_battlecrab_2000": shadow_battlecrab.build_2000,
+    "shadow_fighter": shadow_fighter.build,
+    "shadow_scout": shadow_scout.build,
     "sfx_combat": sfx_combat.build,
     "sfx_ui": sfx_ui.build,
     "sfx_world": sfx_world.build,
@@ -135,6 +137,8 @@ NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "shadow_battlecrab": shadow_battlecrab.missing,
     "shadow_battlecrab_1500": shadow_battlecrab.missing,
     "shadow_battlecrab_2000": shadow_battlecrab.missing,
+    "shadow_fighter": shadow_fighter.missing,
+    "shadow_scout": shadow_scout.missing,
     "vorlon_fighter": vorlon_fighter.missing,
 }
 

@@ -17,6 +17,7 @@
   "shadow_battlecrab": {"rate_dps": [48.0, 48.0, 72.0], "turn_dps2": [71.81, 71.81, 143.92], "side_mps2": 12.0, "ahead_mps2": 24.0, "nozzles": 2},
   "shadow_battlecrab_1500": {"rate_dps": [44.0, 44.0, 66.0], "turn_dps2": [65.82, 65.82, 131.93], "side_mps2": 11.0, "ahead_mps2": 22.0, "nozzles": 2},
   "shadow_battlecrab_2000": {"rate_dps": [40.0, 40.0, 60.0], "turn_dps2": [59.84, 59.84, 119.93], "side_mps2": 10.0, "ahead_mps2": 20.0, "nozzles": 2},
+  "shadow_scout": {"rate_dps": [60.0, 60.0, 90.0], "turn_dps2": [89.76, 89.76, 179.9], "side_mps2": 15.0, "ahead_mps2": 30.0, "nozzles": 2},
   "narn_gquan": {"share": 0.85, "ahead_mps2": 4.0, "nozzles": 4},
   "drakh_raider": {"rate_dps": [54.0, 54.0, 81.0], "turn_dps2": [80.78, 80.78, 161.9], "side_mps2": 13.5, "ahead_mps2": 27.0, "nozzles": 2},
   "isa_victory": {"share": 0.85, "ahead_mps2": 8.0, "nozzles": 4},

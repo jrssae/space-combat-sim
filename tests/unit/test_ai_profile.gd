@@ -11,7 +11,7 @@ func _weapon(ship_path: String) -> WeaponSpec:
 
 func test_every_shipped_profile_loads_and_validates() -> void:
 	assert_eq(AiProfile.PATHS.keys(), [&"ally_starfury", &"raider", &"instructor", &"civilian", &"training_drone", &"civilian_armed",
-			&"narn_fighter", &"centauri_fighter", &"minbari_fighter", &"drazi_fighter", &"brakiri_fighter", &"vorlon_fighter"])
+			&"narn_fighter", &"centauri_fighter", &"minbari_fighter", &"drazi_fighter", &"brakiri_fighter", &"vorlon_fighter", &"shadow_fighter"])
 	for profile_name: StringName in AiProfile.PATHS:
 		var profile: AiProfile = AiProfile.load_named(profile_name)
 		assert_not_null(profile, String(profile_name))
@@ -87,15 +87,16 @@ func test_the_drazi_fighter_pilot_flies_as_well_as_an_allied_starfury_and_brawls
 	assert_true(drazi.fires)
 
 
-func test_the_vorlon_fighter_pilot_presses_on_longer_than_an_allied_starfurys() -> void:
-	var vorlon: AiProfile = AiProfile.load_named(&"vorlon_fighter")
+func test_the_ancients_fighter_pilots_press_on_longer_than_an_allied_starfurys() -> void:
 	var ally: AiProfile = AiProfile.load_named(&"ally_starfury")
-	assert_eq(vorlon.skill, ally.skill)
-	assert_eq(vorlon.aim_error_deg, ally.aim_error_deg)
-	assert_eq(vorlon.tactics, ally.tactics, "the same gun runs")
-	assert_gt(vorlon.aggression, ally.aggression)
-	assert_lt(vorlon.retreat_below, ally.retreat_below)
-	assert_true(vorlon.fires)
+	for id: StringName in [&"vorlon_fighter", &"shadow_fighter"]:
+		var pilot: AiProfile = AiProfile.load_named(id)
+		assert_eq(pilot.skill, ally.skill, id)
+		assert_eq(pilot.aim_error_deg, ally.aim_error_deg, id)
+		assert_eq(pilot.tactics, ally.tactics, "%s: the same gun runs" % id)
+		assert_gt(pilot.aggression, ally.aggression, id)
+		assert_lt(pilot.retreat_below, ally.retreat_below, id)
+		assert_true(pilot.fires, id)
 
 
 func test_the_brakiri_fighter_pilot_flies_as_well_as_an_allied_starfury_and_guards_its_thin_hull() -> void:

@@ -4,6 +4,8 @@ extends GutTest
 ## it is not wholly here; the veins rest dark.
 
 const HULLS: Array[String] = ["shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000"]
+## The smaller Shadow craft, which wear the same skin.
+const CRAFT: Array[String] = ["shadow_fighter", "shadow_scout"]
 const NUMBERS: Dictionary = {"cell_m": 4.0, "cell_steps": 3.0, "web_colour": [0.1, 0.2, 0.3]}
 
 
@@ -101,9 +103,42 @@ func test_a_ship_wears_the_fading_skin_only_while_it_is_not_wholly_here() -> voi
 func test_no_other_hull_wears_it() -> void:
 	var seen: int = 0
 	for asset_id: String in DirAccess.get_directories_at(ShipSpec.ASSET_ROOT):
-		if HULLS.has(asset_id):
+		if HULLS.has(asset_id) or CRAFT.has(asset_id):
 			continue
 		var manifest: Dictionary = MeshAssets.read_manifest(asset_id)
 		seen += 0 if manifest.is_empty() else 1
 		assert_false(JSON.stringify(manifest).contains("\"%s\"" % ShadowSkinMaterial.KEY), asset_id)
 	assert_gt(seen, 20, "the other hulls' manifests were read")
+
+
+func test_no_skin_has_a_light_for_the_drive() -> void:
+	for shader: Shader in [ShadowSkinMaterial.SHADER, ShadowSkinMaterial.PHASE_SHADER, ShadowSkinMaterial.INSIDE_SHADER]:
+		for uniform: String in _uniforms(shader):
+			assert_false(uniform.begins_with("drive"), "%s: %s" % [shader.resource_path, uniform])
+
+
+# A number the shader itself starts from.
+func _default(shader: Shader, uniform: String) -> float:
+	var found: RegExMatch = RegEx.create_from_string("uniform float %s = ([0-9.]+);" % uniform).search(shader.code)
+	return float(found.get_string(1)) if found != null else -1.0
+
+
+func test_the_pilots_view_is_clear_in_the_middle_and_thin_at_the_edges() -> void:
+	var shader: Shader = ShadowSkinMaterial.INSIDE_SHADER
+	assert_eq([_default(shader, "inside_clear"), _default(shader, "inside_clear_deg")], [0.0, 25.0], "nothing of the net within 25 degrees")
+	assert_eq([_default(shader, "inside_opacity"), _default(shader, "inside_full_deg")], [0.1, 40.0], "a tenth opaque from 40 on")
+
+
+func test_the_view_from_inside_goes_on_and_off_and_keeps_the_skins_numbers() -> void:
+	var mesh := BoxMesh.new()
+	mesh.material = MeshAssets.paint_material("res://missing", _surface({"shadow_skin": NUMBERS.merged({"inside_opacity": 0.08})}))
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	add_child_autofree(node)
+	ShadowSkinMaterial.set_inside(node, true)
+	var worn := node.get_surface_override_material(0) as ShaderMaterial
+	assert_same(worn.shader, ShadowSkinMaterial.INSIDE_SHADER)
+	assert_almost_eq(float(worn.get_shader_parameter(&"inside_opacity")), 0.08, 1e-6)
+	assert_almost_eq(float(worn.get_shader_parameter(&"cell_m")), 4.0, 1e-6)
+	ShadowSkinMaterial.set_inside(node, false)
+	assert_null(node.get_surface_override_material(0), "its outside again")

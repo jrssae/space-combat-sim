@@ -11,7 +11,7 @@ const MIN_RADIUS_PER_NOZZLE: float = 0.9
 ## A plume at least this many nozzle radii long reaches well past the bell's lip.
 const MIN_LENGTH_PER_NOZZLE: float = 3.0
 ## Hulls that move without a jet of any kind.
-const JETLESS: Array[StringName] = [&"vorlon_fighter"]
+const JETLESS: Array[StringName] = [&"vorlon_fighter", &"shadow_fighter"]
 
 var output: FlightOutput = null
 

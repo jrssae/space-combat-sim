@@ -7,7 +7,7 @@ const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh and import first"
 const OMEGA: StringName = &"ea_omega"
 const HYPERION: StringName = &"ea_hyperion"
 const STAR: StringName = &"isa_whitestar"
-const SHADOW: StringName = &"shadow_battlecrab"
+const SHADOW: String = "shadow_"
 ## What may glow on a dark ship: a drive's own surface, but one that follows the ship's beam, and a canopy, by the start of the surface's name.
 const KEPT: Array[String] = ["drive", "glass", "canopy"]
 const RADIUS_M: float = 10000.0

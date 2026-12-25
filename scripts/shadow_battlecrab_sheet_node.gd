@@ -1,16 +1,18 @@
 extends Node
-## Photographs the Shadow battlecrab for its look sheet in the game's own renderer: the main scene with its sky, star and
-## post-processing, the scenario's ships hidden, and for each shot a stage of hulls, a camera and the star's direction read from
-## a JSON file. The hulls wear the game's own skin (`ShadowSkinMaterial`); a shot may set a hull's `vein_glow` and `phase`.
-## The sheets are laid out from the shots afterwards.
+## Photographs the Shadow ships (battlecrab, fighter, scout) for their look sheets in the game's own renderer: the main scene
+## with its sky, star and post-processing, the scenario's ships hidden, and for each shot a stage of hulls, a camera and the
+## star's direction read from a JSON file. The hulls wear the game's own skin (`ShadowSkinMaterial`); a shot may set a hull's
+## `vein_glow`, `phase` and `shot`. The sheets are laid out from the shots afterwards.
 ##
 ## Arguments after `--`: out=<dir> settle=<frames> shots=<json file> scenario=<name> (for a shot with a planet: one whose
 ## system has one, such as station_showcase)
-## The file: [{"name", "camera": {"eye", "target", "up", "fov"}, "sun": [x, y, z] (the way the light travels), "planet": true
+## The file: [{"name", "camera": {"eye", "target", "up", "fov", "near"}, "sun": [x, y, z] (the way the light travels), "planet": true
 ## (the camera's frame is turned so the scenario's planet stands behind the target), "toward": [x, y, z] (or so the camera
 ## looks this way in the scenario's sky), "ambient": level,
 ## "ships": [{"asset", "at", "turn_deg" (yaw, pitch, roll), "vein_glow", "phase", "skin": {numbers that replace the build's},
-## "plain": true (the hull without the skin), "far": true (its far mesh)}]}]
+## "plain": true (the hull without the skin), "far": true (its far mesh), "shot", "inside": true (as its pilot sees
+## it), "soup": <file of raw float32 triangle corners> in place of "asset" (the model a build is compared with)}], "balls": [{"at", "radius_m", "halo_m", "colour"}] (the fighter's shot), "lines": [{"points": [[x, y, z]],
+## "colour": [r, g, b]}] (drawn over everything, such as a gun's arc)}]
 
 var main: Main
 var options: Dictionary = {"out": "", "settle": "40", "shots": "", "scenario": ""}
@@ -117,7 +119,12 @@ func _set_up(shot: Dictionary) -> void:
 	_stage.global_transform = Transform3D(frame, origin)
 	for entry: Dictionary in shot.get("ships", []):
 		_add_ship(entry)
+	for entry: Dictionary in shot.get("balls", []):
+		_add_ball(entry)
+	for entry: Dictionary in shot.get("lines", []):
+		_add_line(entry)
 	_camera.fov = float(camera.get("fov", 35.0))
+	_camera.near = float(camera.get("near", 1.0))
 	_camera.global_transform = Transform3D(Basis.IDENTITY, origin + frame * eye).looking_at(origin + frame * target, frame * up)
 	_camera.make_current()
 	if _look != null and _look.key_star != null:
@@ -159,6 +166,8 @@ func _add_ship(entry: Dictionary) -> void:
 	var mesh: Mesh = MeshAssets.for_asset(asset)
 	if bool(entry.get("far", false)):
 		mesh = MeshAssets.load_textured(ShipSpec.ASSET_ROOT.path_join(asset), FarMeshRange.lod_of(MeshAssets.read_manifest(asset)["mesh"]))
+	if entry.has("soup"):
+		mesh = _soup(String(entry["soup"]))
 	if mesh == null:
 		print("[crab sheet] %s is not generated or not imported" % asset)
 		return
@@ -173,9 +182,7 @@ func _add_ship(entry: Dictionary) -> void:
 		var skin := mesh.surface_get_material(i) as ShaderMaterial
 		if skin == null or skin.shader != ShadowSkinMaterial.SHADER:
 			continue
-		if bool(entry.get("plain", false)):
-			ship.set_surface_override_material(i, StandardMaterial3D.new())
-		elif not numbers.is_empty():
+		if not numbers.is_empty():
 			skin = skin.duplicate() as ShaderMaterial
 			for key: String in numbers:
 				skin.set_shader_parameter(StringName(key), ShadowSkinMaterial.uniform_value(key, numbers[key]))
@@ -184,7 +191,97 @@ func _add_ship(entry: Dictionary) -> void:
 		ShadowSkinMaterial.set_phase(ship, float(entry.get("phase", 1.0)))
 	else:
 		ship.set_instance_shader_parameter(ShadowSkinMaterial.PHASE, float(entry.get("phase", 1.0)))
+	if bool(entry.get("plain", false)):
+		for i: int in mesh.get_surface_count():
+			ship.set_surface_override_material(i, _plain())
+	if bool(entry.get("inside", false)):
+		for i: int in mesh.get_surface_count():
+			var worn := ship.get_active_material(i) as ShaderMaterial
+			if worn != null and worn.shader == ShadowSkinMaterial.SHADER:
+				ship.set_surface_override_material(i, ShadowSkinMaterial.inside_twin(worn))
 	ShadowSkinMaterial.set_vein_glow(ship, float(entry.get("vein_glow", 0.0)))
+	ShadowSkinMaterial.set_shot(ship, float(entry.get("shot", 0.0)))
+
+
+# Matte gray, to compare shapes in.
+static func _plain() -> StandardMaterial3D:
+	var gray := StandardMaterial3D.new()
+	gray.albedo_color = Color(0.3, 0.3, 0.32)
+	gray.roughness = 0.9
+	gray.metallic_specular = 0.1
+	return gray
+
+
+# A model's triangles, each corner with its face's normal.
+func _soup(path: String) -> Mesh:
+	var corners: PackedVector3Array = FileAccess.get_file_as_bytes(path).to_vector3_array()
+	var normals := PackedVector3Array()
+	normals.resize(corners.size())
+	for i: int in range(0, corners.size(), 3):
+		var normal: Vector3 = (corners[i + 2] - corners[i]).cross(corners[i + 1] - corners[i]).normalized()
+		for k: int in 3:
+			normals[i + k] = normal
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = corners
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	made.surface_set_material(0, _plain())
+	return made
+
+
+# The fighter's shot: a white ball in a soft round glow.
+func _add_ball(entry: Dictionary) -> void:
+	var tint: Vector3 = _vec(entry.get("colour"), Vector3(0.38, 0.49, 0.69))
+	var colour := Color(tint.x, tint.y, tint.z)
+	var core := SphereMesh.new()
+	core.radius = float(entry.get("radius_m", 1.3))
+	core.height = 2.0 * core.radius
+	var fire := StandardMaterial3D.new()
+	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire.albedo_color = colour.lerp(Color.WHITE, 0.6)
+	core.material = fire
+	var glow := QuadMesh.new()
+	glow.size = Vector2.ONE * 2.0 * float(entry.get("halo_m", 3.5))
+	var fall := Gradient.new()
+	fall.set_color(0, colour)
+	fall.set_color(1, Color.BLACK)
+	fall.add_point(0.4, colour * 0.45)
+	fall.add_point(0.7, colour * 0.12)
+	var disc := GradientTexture2D.new()
+	disc.gradient = fall
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5, 0.5)
+	disc.fill_to = Vector2(1.0, 0.5)
+	var light := StandardMaterial3D.new()
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	light.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	light.albedo_texture = disc
+	glow.material = light
+	for mesh: Mesh in [core, glow]:
+		var drawn := MeshInstance3D.new()
+		drawn.mesh = mesh
+		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_stage.add_child(drawn)
+		drawn.position = _vec(entry.get("at"), Vector3.ZERO)
+
+
+func _add_line(entry: Dictionary) -> void:
+	var tint: Vector3 = _vec(entry.get("colour"), Vector3(1.0, 0.7, 0.2))
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.no_depth_test = true
+	ink.albedo_color = Color(tint.x, tint.y, tint.z)
+	var line := ImmediateMesh.new()
+	line.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, ink)
+	for point: Variant in entry.get("points", []):
+		line.surface_add_vertex(_vec(point, Vector3.ZERO))
+	line.surface_end()
+	var drawn := MeshInstance3D.new()
+	drawn.mesh = line
+	_stage.add_child(drawn)
 
 
 func _on_frame() -> void:

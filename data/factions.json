@@ -43,7 +43,7 @@
      "mine": "", "battle_mine": "", "marking": ""},
     {"id": "shadows", "name": "Shadows",
      "style": "shadow", "fighters": ["shadow_fighter"],
-     "weapons": ["ancient_slicer", "ancient_slicer_small", "shadow_fighter_beam"],
+     "weapons": ["ancient_slicer", "shadow_scout_bolt", "shadow_fighter_ball"],
      "mine": "", "battle_mine": "", "marking": ""},
     {"id": "vorlons", "name": "Vorlons",
      "style": "vorlon", "fighters": ["vorlon_fighter"],

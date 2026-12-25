@@ -45,6 +45,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
 | `brakiri_falkosi` | brakiri | fighter | 15.0 x 12.1 x 8.7 | 220 | fixed `falkosi_bolt` | no | no |
 | `vorlon_fighter` | vorlons | fighter | 36.0 x 26.1 x 26.0 | 400 | fixed `vorlon_fighter_lance` | no | no |
+| `shadow_fighter` | shadows | fighter | 40.0 x 23.1 x 10.2 | 400 | fixed `shadow_fighter_ball` | no | no |
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 7000 | none | no | no |
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 12600 | none | yes | no |
 | `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 30000 | none | yes | no |
@@ -60,6 +61,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `shadow_battlecrab` | shadows | capital (destroyer) | 425.9 x 996.0 x 205.0 | 80000 | none | no | no |
 | `shadow_battlecrab_1500` | shadows | capital (dreadnought) | 638.8 x 1494.0 x 307.5 | 95000 | none | no | no |
 | `shadow_battlecrab_2000` | shadows | capital (dreadnought) | 851.8 x 1992.0 x 410.0 | 140000 | none | no | no |
+| `shadow_scout` | shadows | capital (cruiser) | 199.3 x 167.3 x 119.1 | 20000 | none | no | no |
 | `drakh_carrier` | drakh | capital (dreadnought) | 6881.6 x 2155.0 x 1039.0 | 50000 | none | yes | yes (40 cradles) |
 
 ## What other code reads from each entry
@@ -107,6 +109,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `drazi_sky_serpent` | `res://assets/ships/drazi_sky_serpent.tres` | drazi_fighter | yes | - | - | pool | Sky Serpent | - | - |
 | `brakiri_falkosi` | `res://assets/ships/brakiri_falkosi.tres` | brakiri_fighter | yes | - | - | pool | Falkosi | - | - |
 | `vorlon_fighter` | `res://assets/ships/vorlon_fighter.tres` | vorlon_fighter | yes | - | - | pool | Vorlon fighter | - | - |
+| `shadow_fighter` | `res://assets/ships/shadow_fighter.tres` | shadow_fighter | yes | - | - | pool | Shadow fighter | - | - |
 | `centauri_vorchan` | `res://assets/ships/centauri_vorchan.tres` | - | no | - | - | - | Vorchan-class warship | - | - |
 | `centauri_vorchan_ii` | `res://assets/ships/centauri_vorchan_ii.tres` | - | no | - | - | - | Vorchan II-class warship | - | - |
 | `centauri_primus` | `res://assets/ships/centauri_primus.tres` | - | no | - | - | - | Primus-class battlecruiser | - | - |
@@ -122,4 +125,5 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `shadow_battlecrab` | `res://assets/ships/shadow_battlecrab.tres` | - | no | - | - | - | Shadow battlecrab | - | - |
 | `shadow_battlecrab_1500` | `res://assets/ships/shadow_battlecrab_1500.tres` | - | no | - | - | - | Shadow battlecrab (1 500 m) | - | - |
 | `shadow_battlecrab_2000` | `res://assets/ships/shadow_battlecrab_2000.tres` | - | no | - | - | - | Shadow battlecrab (2 000 m) | - | - |
+| `shadow_scout` | `res://assets/ships/shadow_scout.tres` | - | no | - | - | - | Shadow scout | - | - |
 | `drakh_carrier` | `res://assets/ships/drakh_carrier.tres` | - | no | - | - | - | Drakh carrier | - | - |

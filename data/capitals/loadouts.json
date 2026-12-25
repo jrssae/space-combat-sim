@@ -555,16 +555,14 @@
    "range_m": 8000,
    "placeholder": true
   },
-  "ancient_slicer_small": {
-   "kind": "beam_sustained",
+  "shadow_scout_bolt": {
+   "kind": "bolt_light",
    "faction": "shadows",
-   "role": "ac",
-   "damage": 0,
-   "cycle_s": 10.0,
-   "beam_dps": 220,
-   "beam_on_s": 4.0,
-   "range_m": 6000,
-   "placeholder": true
+   "role": "dual",
+   "damage": 8.8,
+   "cycle_s": 0.1,
+   "speed_mps": 1800,
+   "range_m": 4000
   },
   "ancient_lance": {
    "kind": "beam_pulsed",
@@ -674,15 +672,13 @@
    "beam_on_s": 3.0,
    "range_m": 5000
   },
-  "shadow_fighter_beam": {
-   "kind": "beam_sustained",
+  "shadow_fighter_ball": {
+   "kind": "fighter_gun",
    "faction": "shadows",
    "role": "fighter",
-   "damage": 0,
-   "cycle_s": 4.0,
-   "beam_dps": 60,
-   "beam_on_s": 2.0,
-   "placeholder": true
+   "damage": 107,
+   "cycle_s": 1.5,
+   "tres": "res://assets/weapons/shadow_fighter_ball.tres"
   },
   "vorlon_fighter_lance": {
    "kind": "fighter_gun",
@@ -1045,8 +1041,9 @@
    "hull": 20000,
    "damage_scale": 1.93,
    "jump": "shimmer",
+   "uses_gates": false,
    "weapons": {
-    "ancient_slicer_small": 1
+    "shadow_scout_bolt": 1
    },
    "interceptors": {},
    "launches": {},
@@ -1334,7 +1331,7 @@
    "hull": 400,
    "jump": "none",
    "weapons": {
-    "shadow_fighter_beam": 1
+    "shadow_fighter_ball": 1
    },
    "interceptors": {},
    "launches": {},
