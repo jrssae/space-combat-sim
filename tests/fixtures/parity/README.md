@@ -364,3 +364,6 @@ same poses, bar a last bit here and there (`libm` against the C runtime's `cosf`
 blast's push gave them at another rate (the commit before T210 matches the old recording, T210 does not). Recorded with the command T141 gives
 above. What moved: the tick-by-tick chunks and the hulls' end state; the event log is the same, and the counts stay 142 blasts, 139 hits, 131
 events with one and six threads, threaded and delayed.
+
+**M10-T223 re-recorded `capital_rotors` for the Asimov alone**: its recessed parts were set back 2 to 3 cm so that no wall lies flush with its neighbor, which moved the
+model's origin by 2.2 cm. Its drum's place moved by exactly that in every pose recorded; its turns, its bases and the other three ships are byte for byte as they were.
