@@ -109,6 +109,23 @@ def engine_points(part: str) -> list[cp.Hardpoint]:
     return out
 
 
+def jet_points() -> list[cp.Hardpoint]:
+    """The starboard outer pod's collar discs, each a maneuvering jet that blows straight out of the collar; they add no thrust."""
+    discs = [np.array(e["box"]).reshape(2, 3) for e in source.table()["shells"] if e["part"] == "collar_disc"]
+    middle = np.mean([0.5 * (low + high) for low, high in discs], axis=0)
+    out = []
+    for k, (low, high) in enumerate(discs):
+        across = int(np.argmin(high - low))  # the way the disc is thin is the way it faces
+        mouth, away = 0.5 * (low + high), np.zeros(3)
+        away[across] = 1.0 if mouth[across] > middle[across] else -1.0
+        mouth[across] = high[across] if away[across] > 0.0 else low[across]
+        r = round(0.25 * float(np.sort(high - low)[1:].sum()), 3)
+        params = {"radius_m": r, "throat": cp.throat(round(0.7 * r, 3), round(0.7 * r, 3), 0.8, round(0.2 * r, 3))}
+        up = (0.0, 0.0, -1.0) if across == 1 else UP
+        out.append(cp.Hardpoint(f"jet_{k + 1}_r", cp.JET, tuple(round(float(v), 3) for v in mouth), tuple(-away), up, params))
+    return out
+
+
 # --- the paint by part --------------------------------------------------------------------------------------------------------------
 def _in_bore(c: np.ndarray, n: np.ndarray, at: Sequence[float], half: Sequence[float], depth: float, aft: bool) -> np.ndarray:
     """Which faces line a barrel's bore or a nozzle: its walls, and its floor."""
@@ -212,9 +229,10 @@ def _is_pair(key: str) -> bool:
 
 
 def points_on(key: str, glow: Sequence[float]) -> list[cp.Hardpoint]:
-    """The hardpoints a module carries: its guns, its engines, the bay."""
+    """The hardpoints a module carries: its guns, its engines, its jets, the bay."""
     engines = {"gun_pod_r": "outlet", "outer_pod_r": "outer_pod"}
-    return [*guns.points_on(key), *(engine_points(engines[key]) if key in engines else ()), *(bay.points(glow) if key == "bow" else ())]
+    jets = jet_points() if key == "outer_pod_r" else ()
+    return [*guns.points_on(key), *(engine_points(engines[key]) if key in engines else ()), *jets, *(bay.points(glow) if key == "bow" else ())]
 
 
 def modules(s: Style, glow: Sequence[float], more: Callable[[str], Sequence[cp.Hardpoint]] = lambda _key: ()) -> list[cp.Module]:

@@ -98,6 +98,24 @@ func _beams() -> CapitalBeams:
 	return CapitalBeams.of(main.world)
 
 
+func test_its_collar_jets_burn_as_it_turns_and_are_dark_on_course() -> void:
+	var cap: CapitalShip = _spawn(FALCON, DRAZI, 5000.0)
+	if cap == null:
+		return
+	await _fly(2.0)
+	var jets: CapitalJets = CapitalJets.jets_of(cap)
+	assert_eq((cap.hardpoints()["jets"] as Array).size(), 12)
+	assert_eq(jets.multimesh.visible_instance_count, 0, "on its course")
+	cap.set_course(cap.global_basis.x, main.world.rest_velocity())
+	var most: float = 0.0
+	for k: int in 60:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		for i: int in jets.glow_count():
+			most = maxf(most, jets.glow_level(i))
+	assert_gt(most, 0.3, "while it comes about")
+
+
 func test_it_spawns_from_its_catalog_entry_dark_and_lights_its_eight_engines_under_thrust() -> void:
 	var cap: CapitalShip = _spawn(FALCON, DRAZI, 5000.0)
 	if cap == null:
