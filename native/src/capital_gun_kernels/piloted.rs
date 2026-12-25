@@ -1,7 +1,7 @@
 //! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead, a friend too.
 //! Every gun, one with a small swing or on a hinge too, sends its shots with no spread through the one point its ship's guns share
 //! (`aim`), or parallel to the bow with no target. One whose own hull stands before the point stays parallel. But a gun that turns lays
-//! itself on the target, or the part picked there, while the shot's way lies inside its cone, and fires straight ahead otherwise. A
+//! itself on the target, or the part picked there, while the shot's way lies inside its cone, and fires straight ahead otherwise, with its spread. A
 //! launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`). At a hostile stealthy ship without a
 //! lock the pilot shoots by eye: no barrel is laid on it.
 
@@ -86,6 +86,7 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     pivot: Vector3,
     now_s: f64,
     dt: f64,
+    tick: i64,
     shots: &mut Vec<Shot>,
 ) {
     let rows = world.rows;
@@ -120,7 +121,8 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     m.fired(now_s);
     for barrel in barrels {
         if let Some(axis) = own_aim {
-            let (start, velocity) = tk::shot(pivot, axis, axis, m.barrel_m, rows.velocities[r], m.spec.speed_mps);
+            let way = tk::spread(axis, m.spec.spread_rad, m.lane_of(barrel), tick);
+            let (start, velocity) = tk::shot(pivot, axis, way, m.barrel_m, rows.velocities[r], m.spec.speed_mps);
             shots.push(Shot { mount: i as u32, start, velocity, target: m.target });
             continue;
         }

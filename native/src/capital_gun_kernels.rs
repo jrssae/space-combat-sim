@@ -391,7 +391,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let origin = world.rows.positions[r];
         let pivot = add(origin, xform(&basis, m.local_at));
         if let Some(t) = m.trigger {
-            piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, shots);
+            piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
             continue;
         }
         if m.target != 0 && !bears(m, owner, world, r, &basis, pivot, m.target, PICK_REACH) {

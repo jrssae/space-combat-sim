@@ -50,7 +50,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **One point** (Q413). Every gun and beam on the trigger, one that could swing or tilt too, fires through one point on the bow's line, up and down
   as well as side to side: as far ahead as the selected target is away when the shots arrive (Q321, Q333, `Owner::pilots`, `crossing_kernels/pilots.rs`).
   Its own speed toward or away counts, smoothed over 0.3 s, its flight round the ship does not; the guns lead by their mean shot, and a beam is there at once.
-  With no target, or one astern, all run parallel to the bow. A pilot's shots have no spread, or neither would hold. The lines close and open in
+  With no target, or one astern, all run parallel to the bow. A pilot's shots have no spread, or neither would hold. Only the Shadow scout's gun, which lays itself on the target, keeps its own. The lines close and open in
   0.3 s and slide between targets, and the HUD's sight stands on the point (`FlownWeapons.sight_point`), at 1 km with none. A mount whose own hull stands in its line to the
   point, or whose arc does not reach it, stays parallel until it is clear: it still fires. An AI's guns keep their spread and cross side to side only
   ([§22.7](weapons.md)). `test_flown_aim` measures the shots in flight.
