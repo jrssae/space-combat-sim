@@ -8,6 +8,7 @@ import unittest
 
 import numpy as np
 
+from tools.procgen.assets import ASSETS
 from tools.procgen.assets import drazi_sunhawk as sunhawk
 from tools.procgen.core import shell_close
 from tools.procgen.parts import drazi_sunhawk_hull, drazi_sunhawk_source
@@ -34,6 +35,10 @@ class SunhawkBuildTests(HawkBuildChecks, unittest.TestCase):
 
 class SunhawkLayoutTests(HawkLayoutChecks, unittest.TestCase):
     asset, hull, source, lit = sunhawk, drazi_sunhawk_hull, drazi_sunhawk_source, "bulb"
+
+    def test_registered_and_its_source_is_fetched(self) -> None:
+        self.assertEqual(self.source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")
+        self.assertNotIn(self.asset.ASSET_ID, ASSETS, "it is not in the game yet, so no build makes it")
 
 
 if __name__ == "__main__":
