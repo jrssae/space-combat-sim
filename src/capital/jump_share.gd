@@ -6,7 +6,7 @@ extends RefCounted
 ## - **Lanes** lie in the point's frame, as near to where each ship is as the mouth has room (`FleetLanes.lane_for`). With none left beside the
 ##   others a ship goes in behind one that is ahead of it already, but never behind the opener, which is the last through.
 ## - **Time.** Every ship has to be across the mouth `CapitalWithdraw.PASSAGE_S` before the opener's drive gives out (`JumpRun`), and the
-##   opener opens only once all can be. It waits `GateJump.FOLLOW_WINDOW_S` for them at most.
+##   opener opens only once all can be. It waits `GateJump.FOLLOW_WINDOW_S` for them at most, less if it runs for its life (`set_waits`).
 ## - **The way in.** They start at once and gather speed while the opener waits, and go in from the moment the funnel lets them. A ship turns its bow to the side it
 ##   has to go to, the less the nearer it is to its lane, so that no stern swings into a neighbor.
 
@@ -43,6 +43,11 @@ var waits_since_s: float = -1.0
 var lanes: Dictionary[CapitalShip, Vector2] = {}
 var after_s: Dictionary[CapitalShip, float] = {}
 
+## Those that went in: their lane, and how much later than the first they were to cross, s (z).
+var through: Dictionary[CapitalShip, Vector3] = {}
+
+var _opens_from_s: float = 0.0
+var _patience_s: float = GateJump.FOLLOW_WINDOW_S
 var _placed := PackedVector2Array()  # every lane given so far
 var _halves := PackedVector2Array()
 var _craft: Dictionary[Combatant, Vector2] = {}  # small craft that go in too, and their lanes
@@ -85,11 +90,18 @@ func latest_s() -> float:
 	return ends_in_s() - CapitalWithdraw.PASSAGE_S - SPARE_S
 
 
+## Its opener opens it no sooner than `from_s`, sim time, and then waits `patience_s` for the others at most.
+func set_waits(from_s: float, patience_s: float) -> void:
+	_opens_from_s = from_s
+	_patience_s = patience_s
+
+
 ## How much longer the opener would wait for the others, s.
 func waits_s() -> float:
 	if point != null:
 		return 0.0
-	return GateJump.FOLLOW_WINDOW_S if waits_since_s < 0.0 else maxf(waits_since_s + GateJump.FOLLOW_WINDOW_S - SimClock.now(), 0.0)
+	var now_s: float = SimClock.now()
+	return maxf(_opens_from_s - now_s, 0.0) + (_patience_s if waits_since_s < 0.0 else maxf(waits_since_s + _patience_s - now_s, 0.0))
 
 
 ## Takes `ship` along; false when the mouth has no room for it, or it would not be there in time.
@@ -229,6 +241,7 @@ static func aside_mps(off_m: float, far: float, near: float, near_m: float) -> f
 
 ## `ship` crossed the mouth: the funnel carries it, its bow along the axis.
 func went_in(ship: CapitalShip, rest: Vector3) -> void:
+	through[ship] = Vector3(lanes[ship].x, lanes[ship].y, after_s[ship])
 	lanes.erase(ship)
 	ship.set_course(frame().basis.z, rest + frame().basis.z * fit.depth_m, true)
 

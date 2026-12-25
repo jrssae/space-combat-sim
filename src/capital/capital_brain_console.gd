@@ -31,6 +31,8 @@ func register() -> void:
 				"doc": "Points that were gone before their capital was through: it took another way out, or fought on"},
 		&"gone": {"get": func() -> int: return brains.gone, "type": TYPE_INT,
 				"doc": "Capitals that withdrew through their exit and left play"},
+		&"jump_calls": {"get": func() -> String: return brains.calls.describe(),
+				"doc": "Jumps called to allies so far, answers to them, and the calls that stand: who, by what, and how many follow"},
 		&"focus": {"get": func() -> String: return "; ".join(_describe(_focused())),
 				"doc": "The focused capital's brain: state, target, aim, attitude, helm"},
 	}), brains)

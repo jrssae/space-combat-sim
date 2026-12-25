@@ -1,7 +1,7 @@
 extends GutTest
 ## AI ships keep clear of jump vortices, and the player's wingmen at a jump (M8-T17; maintainer, 2026-11-20), on the real main
 ## scene: an AI ship whose way lies through the gate's funnel flies round it while a vortex is announced or open; under a
-## fighting order the wingmen break off, keep clear of the vortex and rejoin once the player is back. Under FORM ON ME they follow
+## fighting order the wingmen form up, follow the player through and have their order back. Under FORM ON ME they follow
 ## the player through and come back out with it, alive and in their slots: `test_gate_jumps_back_to_back`.
 
 const STARFURY_SPEC: String = "res://assets/ships/starfury_aurora.tres"
@@ -122,24 +122,17 @@ func test_an_ai_ship_flies_round_a_vortex_announced_across_its_way() -> void:
 	assert_eq(NativeBrains.host(get_tree()).keep_out_count(), 0, "folded: no volume left")
 
 
-func test_wingmen_under_a_fighting_order_keep_clear_of_the_vortex_and_rejoin() -> void:
+func test_wingmen_under_a_fighting_order_follow_through_the_vortex_and_have_their_order_back() -> void:
 	await _start()
 	var wingmen: Array[Combatant] = await _wing_at_the_gate("engage")
 	assert_eq(main.gates.start_jump(gate), "")
 	await _ticks(2)
-	assert_true(wing.leader_away, "they broke off for the jump")
-	var closest: float = INF
-	for i: int in 60 * 60:
-		await get_tree().physics_frame
-		if not main.gates.jump.is_active():
-			break
-		if gate.vortex.is_active() and gate.vortex.timing.phase(gate.vortex.age_s) != VortexTiming.Phase.ACTIVATE:
-			for c: Combatant in wingmen:
-				closest = minf(closest, _clearance(c.ship))
+	assert_eq([wing.jumping, wing.leader_away, wing.order, wing.effective_order(true)],
+			[true, false, AiContext.Order.ENGAGE_AT_WILL, AiContext.Order.FORM_HOLD_FIRE], "called up for the jump")
+	assert_true(await _until(func() -> bool: return not main.gates.jump.is_active(), 60 * 60))
 	assert_eq(main.gates.jump.completed, 1, "out and back (%s)" % main.gates.jump.ended_why)
-	assert_eq(main.gates.wing_jump.carried, 0, "nobody went with the player")
-	assert_gt(closest, -50.0, "they kept out of the funnel and its margin (closest %.0f m)" % closest)
-	assert_false(wing.leader_away, "the player is back: they rejoin")
+	assert_eq(main.gates.wing_jump.carried, wingmen.size(), "all went with the player")
+	assert_eq([wing.jumping, wing.leader_away, wing.effective_order(true)], [false, false, AiContext.Order.ENGAGE_AT_WILL], "their own order again")
 	assert_true(await _until(func() -> bool: return not gate.vortex.is_active(), 60 * 30))
 	for c: Combatant in wingmen:
 		assert_false(c.damageable.hull.destroyed, "%s lived" % c.display_name)

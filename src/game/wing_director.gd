@@ -540,6 +540,11 @@ func capital_abort_of(wing: Wing) -> bool:
 	return not press and peak > 1 and float(strength) <= float(peak) * (1.0 - _abort_share)
 
 
+## The wing says `line` by itself, as it answers an order.
+func report(line: String) -> void:
+	_post(line)
+
+
 func _post(line: String) -> void:
 	last_ack = line
 	_ack_age_s = 0.0

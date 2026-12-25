@@ -111,6 +111,18 @@ func test_the_jump_point_opens_in_one_press_and_then_has_a_page() -> void:
 	assert_eq(CapitalPage.crew_text(_jump(50.0, 0.0, Vector2i(2, 5), true)), "5 coming home")
 
 
+func test_a_called_jump_has_a_page_that_opens_the_point_or_calls_it_off() -> void:
+	ship = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
+	var called: Dictionary = _jump(-1.0, 0.0, Vector2i(3, 16)).merged({"called": true, "allies": 1})
+	var entry: Dictionary = CapitalPage.jump_entry(ship, called)
+	assert_eq([entry["sub"], entry.has("payload")], ["called", false])
+	var ring: Array[Dictionary] = (entry["page"] as Dictionary)["entries"]
+	assert_eq(_labels(ring), ["OPEN NOW", "CALL IT OFF"] as Array[String])
+	assert_eq(ring[0]["sub"], "3 of 16 formed up, 1 ally")
+	assert_eq([CapitalPage.read(ring[0]["payload"])["order"], CapitalPage.read(ring[1]["payload"])["order"]], [CapitalPage.JUMP_OPEN, CapitalPage.JUMP_CLOSE])
+	assert_eq(CapitalPage.crew_text(_jump(50.0, 0.0).merged({"allies": 2})), "all aboard, 2 allies")
+
+
 func test_an_entry_carries_the_ship_it_is_for() -> void:
 	ship = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
 	var payload: String = CapitalPage.turret_ring(ship, TurretOrders.Order.AT_WILL, "")[1]["payload"]
@@ -137,9 +149,10 @@ func test_every_line_fits_in_the_smallest_window() -> void:
 	for title: String in [CommsMenuDirector.STATION_TITLE, "EAS THEMISTOCLES"]:
 		first.append(CapitalPage.guest({"title": title, "entries": []}))
 	var open: Dictionary = _jump(120.0, 90.0, Vector2i(48, 48))
-	for jump: Dictionary in [_jump(-1.0, 120.0), open]:
+	var called: Dictionary = _jump(-1.0, 0.0, Vector2i(48, 48)).merged({"called": true, "allies": 3})
+	for jump: Dictionary in [_jump(-1.0, 120.0), called, open]:
 		first.append(CapitalPage.jump_entry(ship, jump))
-	var rings: Array = [[first, MOST_SYSTEMS], [CapitalPage.jump_ring(ship, open), 2]]
+	var rings: Array = [[first, MOST_SYSTEMS], [CapitalPage.jump_ring(ship, open), 2], [CapitalPage.called_ring(ship, called), 2]]
 	for order: TurretOrders.Order in TurretOrders.NAMES:
 		var ring: Array[Dictionary] = CapitalPage.turret_ring(ship, order, "EAS THEMISTOCLES BEAM EMITTERS")
 		rings.append([ring, ring.size()])

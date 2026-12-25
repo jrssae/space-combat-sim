@@ -231,6 +231,7 @@ Capital ships parked at load, held still.
 | `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends them in wings once a threat comes within reach (an Omega 32 Starfuries; the catalogue's "carries fighters" column counts cradles, not bays); `false` parks it empty. A shuttle logs a harmless "no muzzles" warning |
 | `fighters` | int or str | all | fighters aboard; `chance`: from its `chance_fighters` |
 | `helm` | str | `hold` | a helm |
+| `jump_call` | bool | not in missions | calls and answers jumps |
 
 ### `fleets`
 
@@ -245,8 +246,9 @@ Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
 | `arrive` | str | `placed` | how it comes in |
 | `at_s` | num | 0 | when, s after the start |
 | `helm` | str | `free` | its warships' helm |
-| `closing` | bool | false | under way toward the enemy at once, or straight out of its jump point; false: at rest, or it stops at its place ([fleets.md](fleets.md) "Under way"); a fleet that takes the gate ignores it |
-| `mines` | bool | true | a `placed` fleet has laid its file's minefields; false: none |
+| `closing` | bool | false | under way to the enemy at once, or straight out of its jump point ([fleets.md](fleets.md) "Under way"); a fleet that takes the gate ignores it |
+| `jump_call` | bool | not in missions | as a capital's |
+| `mines` | bool | true | a `placed` fleet has laid its file's minefields |
 | `anchor` | str | `origin` | `m.spawn_fleet` only: `origin` or `player`, what `at` is from |
 
 ### `asteroid_belts`

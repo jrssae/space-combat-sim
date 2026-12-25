@@ -14,6 +14,7 @@ const TURRET_WORDS: Dictionary[String, TurretOrders.Order] = {"target": TurretOr
 		"cease": TurretOrders.Order.CEASE_FIRE, "will": TurretOrders.Order.AT_WILL}
 const MINE_WORDS: Dictionary[String, bool] = {"safe": true, "live": false}
 const JUMP_WORDS: Dictionary[String, int] = {"open": CapitalPage.JUMP_OPEN, "go": CapitalPage.JUMP_GO, "close": CapitalPage.JUMP_CLOSE}
+const CALLED_LINE: String = "called, it opens when those that follow are close"
 const JUMP_LINES: Dictionary[int, String] = {CapitalPage.JUMP_OPEN: "opening, going in", CapitalPage.JUMP_GO: "going through",
 		CapitalPage.JUMP_CLOSE: "closing"}
 const LAUNCH_WORD: String = "launch"
@@ -181,7 +182,8 @@ func order_jump(order: int) -> bool:
 		CapitalPage.JUMP_CLOSE:
 			why = jump.close()
 	_status_at_s = -INF
-	_say("jump point: %s" % (JUMP_LINES[order] if why.is_empty() else why))
+	var done: String = CALLED_LINE if jump.stage == OwnJumpPoint.Stage.CALLED else JUMP_LINES.get(order, "")
+	_say("jump point: %s" % (done if why.is_empty() else why))
 	return why.is_empty()
 
 
@@ -259,7 +261,7 @@ func _register_console() -> void:
 			+ "wings attack (the hostile you select), form (up beside the ship), will, defend (the ship), recall or launch, for all that are "
 			+ "out or the one named (its callsign or number); "
 			+ "mines safe (all it laid and lays: no trigger, no homing, no fuse), mines live; "
-			+ "jump open (its own point ahead of the bow, for 20 to 30 s, and in; hold X or `autopilot abort` to stay), jump go (through it after all), jump close; status (the HUD's rows)",
+			+ "jump open (calls the wings and allies, then its own point ahead of the bow, for 20 to 30 s, and in; again: at once; hold X or `autopilot abort` to stay), jump go (through it after all), jump close; status (the HUD's rows)",
 			[ConsoleArg.enum_required(&"system", SYSTEMS), ConsoleArg.string_optional(&"order", "").with_suggestions(
 					func() -> PackedStringArray: return PackedStringArray(TURRET_WORDS.keys() + MINE_WORDS.keys() + JUMP_WORDS.keys()
 							+ CarrierWing.WORDS + [LAUNCH_WORD])),
@@ -318,6 +320,8 @@ func _jump_line() -> String:
 		return "none"
 	if jump.stage == OwnJumpPoint.Stage.SHUT:
 		return "shut, drive %s" % ("ready" if float(now["drive_s"]) <= 0.0 else "%.0f s" % float(now["drive_s"]))
+	if jump.stage == OwnJumpPoint.Stage.CALLED:
+		return "called, %s" % CapitalPage.crew_text(now)
 	return "%s, %.0f s left, %s" % [OwnJumpPoint.STAGE_NAMES[jump.stage], now["open_s"], CapitalPage.crew_text(now)]
 
 

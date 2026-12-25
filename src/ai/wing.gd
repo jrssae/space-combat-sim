@@ -358,7 +358,7 @@ func slot_offset(slot: int) -> Vector3:
 var leader_away: bool = false
 
 
-## The wing is following its leader through a gate (M8-T17, `GateWingJump`): it keeps its slots and shoots at nothing on the way.
+## The wing is following its leader through a gate (M8-T17, `GateWingJump`): whatever its order it keeps its slots and shoots at nothing on the way.
 var jumping: bool = false
 
 
@@ -374,9 +374,12 @@ func away_order() -> AiContext.Order:
 	return AiContext.Order.FORM_HOLD_FIRE if holds_fire() else AiContext.Order.ENGAGE_AT_WILL
 
 
-## The order the members fly: `order` while the leader lives, ENGAGE AT WILL while it is dead.
+## The order the members fly: `order` while the leader lives (FORM UP, HOLD FIRE while they go through a gate with it), ENGAGE AT WILL
+## while it is dead.
 func effective_order(leader_alive: bool) -> AiContext.Order:
-	return order if leader_alive else AiContext.Order.ENGAGE_AT_WILL
+	if not leader_alive:
+		return AiContext.Order.ENGAGE_AT_WILL
+	return AiContext.Order.FORM_HOLD_FIRE if jumping and order != AiContext.Order.FORM_ON_ME else order
 
 
 ## Who answers for the wing: the member in the lowest slot, or the wing's name when it has none.

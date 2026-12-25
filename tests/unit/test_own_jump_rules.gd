@@ -4,23 +4,23 @@ extends GutTest
 
 func test_only_a_ship_on_its_way_through_the_mouth_crosses_it() -> void:
 	var fit: VortexFit = VortexFit.for_ship(400.0, 1700.0)
-	assert_almost_eq(OwnJumpPoint.crossing_s(Vector3(0.0, 0.0, -1000.0), Vector3(0.0, 0.0, 100.0), fit), 10.0, 0.001)
-	assert_almost_eq(OwnJumpPoint.crossing_s(Vector3(900.0, 0.0, -1000.0), Vector3(-90.0, 0.0, 100.0), fit), 10.0, 0.001, "drifting onto it")
+	assert_almost_eq(OwnJumpCourse.crossing_s(Vector3(0.0, 0.0, -1000.0), Vector3(0.0, 0.0, 100.0), fit), 10.0, 0.001)
+	assert_almost_eq(OwnJumpCourse.crossing_s(Vector3(900.0, 0.0, -1000.0), Vector3(-90.0, 0.0, 100.0), fit), 10.0, 0.001, "drifting onto it")
 	for case: Array in [[Vector3(0.0, 0.0, -1000.0), Vector3(90.0, 0.0, 100.0), "past the rim"], [Vector3(0.0, 0.0, -1000.0), Vector3.ZERO, "at rest"],
 			[Vector3(0.0, 0.0, -1000.0), Vector3(0.0, 0.0, -50.0), "leaving"], [Vector3(0.0, 0.0, 10.0), Vector3(0.0, 0.0, 50.0), "behind it"]]:
-		assert_eq(OwnJumpPoint.crossing_s(case[0], case[1], fit), INF, case[2])
+		assert_eq(OwnJumpCourse.crossing_s(case[0], case[1], fit), INF, case[2])
 
 
 func test_the_hold_range_leaves_room_to_drift_and_the_warning_comes_in_time() -> void:
 	for half_m: float in [60.0, 160.0, 857.0]:
 		var mouth_m: float = half_m + 1000.0
-		var range_m: float = OwnJumpPoint.range_m(4.0 * half_m, half_m, mouth_m)
+		var range_m: float = OwnJumpCourse.hold_range_m(4.0 * half_m, half_m, mouth_m)
 		var room_m: float = range_m - mouth_m
 		assert_gte(room_m, OwnJumpPoint.ROOM_M - 0.001)
 		assert_false(OwnJumpPoint.near_edge(room_m, room_m, 0.0), "none as it opens")
 		assert_true(OwnJumpPoint.near_edge(0.3 * room_m, room_m, 0.0))
 		assert_true(OwnJumpPoint.near_edge(0.9 * room_m, room_m, 200.0), "fast on its way out")
-	assert_eq(OwnJumpPoint.range_m(9000.0, 100.0, 1100.0), 9000.0, "a hull's own longer range stands")
+	assert_eq(OwnJumpCourse.hold_range_m(9000.0, 100.0, 1100.0), 9000.0, "a hull's own longer range stands")
 
 
 func test_the_takes_keep_the_length_and_the_angle_rules_and_stay_off_the_hull() -> void:

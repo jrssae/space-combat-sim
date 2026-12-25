@@ -122,14 +122,7 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 	var brains: CapitalBrains = CapitalBrains.of(world)
 	if brains != null:
 		brains.stay(ship)  # while it is out of play: nothing it had booked binds it any more
-	ship.process_mode = Node.PROCESS_MODE_INHERIT
-	ship.visible = true
-	ship.global_transform = Transform3D(Basis.looking_at(ahead, up), place as Vector3)
-	ship.linear_velocity = velocity
-	ship.angular_velocity = Vector3.ZERO
-	ship.cruise_velocity = velocity
-	ship.enter_play()
-	ship.reset_physics_interpolation()
+	into_play(ship, Transform3D(Basis.looking_at(ahead, up), place as Vector3), velocity)
 	if fades:
 		PhaseTransit.attach(world).arrive(ship)
 		return true
@@ -140,6 +133,18 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 	CarrierReturn.come_in(ship, point)
 	_arriving.append(ship)
 	return true
+
+
+## `ship`, gone through its exit, is in play again at `at`, flying at `velocity` (World).
+static func into_play(ship: CapitalShip, at: Transform3D, velocity: Vector3) -> void:
+	ship.process_mode = Node.PROCESS_MODE_INHERIT
+	ship.visible = true
+	ship.global_transform = at
+	ship.linear_velocity = velocity
+	ship.angular_velocity = Vector3.ZERO
+	ship.cruise_velocity = velocity
+	ship.enter_play()
+	ship.reset_physics_interpolation()
 
 
 # The carriers that are out of their funnels may launch.

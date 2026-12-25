@@ -3,7 +3,7 @@ extends RefCounted
 ## Reads a scenario's `fleets`: which fleet files come into the scene, for whom, where, how and when. Pure; `FleetSpawner` brings
 ## them in.
 
-const KEYS: Array[StringName] = [&"fleet", &"faction", &"at", &"forward", &"arrive", &"at_s", &"helm", &"closing", &"mines"]
+const KEYS: Array[StringName] = [&"fleet", &"faction", &"at", &"forward", &"arrive", &"at_s", &"helm", &"closing", &"mines", &"jump_call"]
 
 
 ## `fleets[]`, each as `FleetSpawner.add` takes it, or an error string.
@@ -46,7 +46,9 @@ static func read(raw: Variant, system: StringName, source: String) -> Variant:
 		var mines: Variant = entry.get("mines", true)
 		if not mines is bool:
 			return "%s.mines must be true or false" % where
+		if not entry.get("jump_call", false) is bool:
+			return "%s.jump_call must be true or false" % where
 		out.append({"fleet": fleet, "faction": StringName(faction as String), "at": at as UniversePos, "forward": forward as Vector3,
 				"arrive": StringName(arrive as String), "at_s": float(at_s), "helm": StringName(helm as String),
-				"closing": closing as bool, "mines": mines as bool})
+				"closing": closing as bool, "mines": mines as bool, "jump_call": entry.get("jump_call")})
 	return out

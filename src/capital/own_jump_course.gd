@@ -36,3 +36,16 @@ static func leads_in(own: CapitalShip, local: Vector3, velocity: Vector3, basis:
 	if local.z >= 0.0 or off > deg_to_rad(OFF_AXIS_DEG) or in_s < opens_s or in_s == INF:
 		return false
 	return fit.contains(Vector2(local.x, local.y) + Vector2(velocity.x, velocity.y) * in_s, NEAR_CENTER)
+
+
+## Seconds until a ship at `at` flying at `velocity` (the point's frame) crosses the mouth of `fit`; INF when it does not.
+static func crossing_s(at: Vector3, velocity: Vector3, fit: VortexFit) -> float:
+	if at.z >= 0.0 or velocity.z <= 1.0:
+		return INF
+	var t: float = -at.z / velocity.z
+	return t if fit.contains(Vector2(at.x + velocity.x * t, at.y + velocity.y * t)) else INF
+
+
+## The hold range of the player's own point: the hull's, and always room to drift.
+static func hold_range_m(ship_range_m: float, half_length_m: float, mouth_m: float) -> float:
+	return maxf(ship_range_m, mouth_m + maxf(2.0 * half_length_m, OwnJumpPoint.ROOM_M))

@@ -46,6 +46,19 @@ func test_wrong_fleet_lines_are_refused() -> void:
 	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "at_s": -1}]}, "fleets[0].at_s")
 	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "closing": 1}]}, "fleets[0].closing")
 	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "colour": 1}]}, "colour")
+	_refused({"fleets": [{"fleet": "ea_line", "at": [0, 0, 0], "jump_call": 1}]}, "fleets[0].jump_call")
+
+
+func test_a_fleet_and_a_capital_may_say_whether_they_call_their_jumps(says: Variant = use_parameters([true, false, null])) -> void:
+	var fleet: Dictionary = {"fleet": "ea_line", "at": [0, 0, 0]}
+	var capital: Dictionary = {"type": "ea_hyperion", "offset": [0, 0, -5000]}
+	if says != null:
+		fleet["jump_call"] = says
+		capital["jump_call"] = says
+	var result: Dictionary = _load({"fleets": [fleet], "capitals": [capital]})
+	assert_true(result["ok"], result["error"])
+	assert_eq([result["fleets"][0]["jump_call"], result["capitals"][0]["jump_call"]], [says, says], "null: the scene's rule")
+	_refused({"capitals": [capital.merged({"jump_call": "yes"}, true)]}, "jump_call must be true or false")
 
 
 func test_a_capital_and_the_player_fly_another_flag() -> void:

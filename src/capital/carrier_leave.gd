@@ -127,13 +127,6 @@ func call_up(in_combat: bool) -> void:
 		_since_s = SimClock.now()
 
 
-## Those docking are ordered home once and nobody is given up for being late, for a pilot who leaves when it likes.
-func call_home() -> void:
-	if stage == Stage.DOCKING and _orders.is_empty() and _hangar() != null:
-		_keep_orders(_hangar())
-		_hangar().wings.give(-1, CarrierWing.Order.RECALL)
-
-
 ## The pilot gave wing `index` (-1: all) an order meanwhile: that is the one it has again if the ship stays.
 func reordered(index: int) -> void:
 	var now: Array[Dictionary] = _hangar().wings.orders() if _hangar() != null else ([] as Array[Dictionary])

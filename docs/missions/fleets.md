@@ -45,7 +45,7 @@ hostile mine, at 1 km (`MineMarks`).
 
 `FleetSpawner` (a child of `World`) builds and steps them, `FleetGroup` is one that was brought in, `FleetWings` its loose small
 craft: a wing's leader goes no more than 8 km from the lead warship, and freighters keep their place by it. A fleet told to leave is shared out
-over jump points the same way, its loose craft with it ([§22.29](../architecture/capital-ships/retreat.md)); a ship no point has time for takes the gate, or stays and leaves later.
+over jump points the same way, its loose craft with it ([§22.29](../architecture/capital-ships/retreat.md)); a ship no point has time for takes the gate, or stays and leaves later. It calls its jump once: allies with no enemy near may go along ("Calling the jump" there).
 
 ## Under way
 

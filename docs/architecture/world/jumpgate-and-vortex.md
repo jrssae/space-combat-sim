@@ -155,10 +155,11 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   in too fast it stops short, a wish through it is turned round it. Per think in the native brains (`keep_out.rs`, after the
   avoidance filter in `Brain::think`), the volumes in universe positions so a rebase never moves them; `VortexKeepOuts` sends them
   (`ScsBrains.set_keep_outs`) only when a vortex opens, folds, spares a ship or drifts. Provider `keep_out`.
-- **The player's wing at a jump (M8-T17, maintainer 2026-11-20; `GateWingJump`).** Under FORM ON ME or FORM UP, HOLD FIRE the
-  wingmen are spared by the departure vortex, sent in by the gate once the player is in the funnel, taken away in the black (a
-  straggler within 4 km too) and burst out of the arrival beside the player. Under any other order the wing breaks off
-  (`Wing.leader_away`, as while docking), keeps clear like every AI pilot and rejoins when the jump ends. Other flights only keep clear.
+- **The player's wing at a jump (M8-T17, maintainer 2026-11-20; `GateWingJump`).** Whatever their order (Q355) the
+  wingmen form up, say so in one line, have that order again after the jump, and are spared by the departure vortex, sent in by the gate once the player is in the funnel, taken away in the black (a
+  straggler within 4 km too) and burst out of the arrival beside the player. An order to fight given during the jump
+  calls the followers off. The fighters of a carrier the player flies follow it the same way (`GateCrewJump`): called up, in its group after it, out of the arrival round it;
+  one too far off to follow stays, unhurt. Allied warships do not follow the player through a gate. Other flights only keep clear.
   Maintainer, 2026-11-20: the departure vortex is held open for them. Followers whose run to the mouth, at their own run-in speed, ends within
   `follow_window_s` (20 s, data/jump/player_jump.json) of the player's as the run-in starts ask the gate's traffic control with
   the player as one group (M10-T115, Q11), paced to cross the mouth `follow_trail_s` (3 s) after the player and

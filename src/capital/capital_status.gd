@@ -48,7 +48,7 @@ static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_targe
 	out.append_array(wing_rows(wings))
 	if mines_laid(mines) > 0:
 		out.append(_mines_row(mines))
-	if float(jump.get("open_s", -1.0)) >= 0.0 or float(jump.get("drive_s", 0.0)) > 0.0:
+	if float(jump.get("open_s", -1.0)) >= 0.0 or float(jump.get("drive_s", 0.0)) > 0.0 or bool(jump.get("called", false)):
 		out.append(jump_row(jump))
 	return out
 
@@ -138,24 +138,25 @@ static func _mines_row(mines: PackedInt64Array) -> Dictionary:
 			"state": "SAFE" if made_safe == laid else ", ".join(parts), "state_color": color, "down": false}
 
 
-## The jump point: how long it stays open and who has formed up, or the drive's recharge. Amber: the ship is about to leave its hold
+## The jump point: called and who has formed up, how long it stays open and who has formed up, or the drive's recharge. Amber: the ship is about to leave its hold
 ## range, or its time is nearly up.
 static func jump_row(jump: Dictionary) -> Dictionary:
 	var open_s: float = jump["open_s"]
-	if open_s < 0.0:
+	var called: bool = jump.get("called", false)
+	if open_s < 0.0 and not called:
 		return {"label": "JUMP POINT", "share": jump["drive"], "bar": HudLayout.LINE_COLOR, "state": "DRIVE %.0f S" % ceilf(jump["drive_s"]),
 				"state_color": Color(HudLayout.LINE_COLOR, QUIET), "down": false}
 	var crew: Vector2i = jump["crew"]
-	var state: String = "OPEN %.0f S" % ceilf(open_s)
+	var state: String = "CALLED" if called else "OPEN %.0f S" % ceilf(open_s)
 	if bool(jump["going"]):
 		state = "GOING THROUGH"
 	elif bool(jump["near_edge"]):
 		state = "COLLAPSES IN %.0f M" % float(jump["edge_m"])
 	elif crew.y > 0:
 		state += GAP + ("%d COMING HOME" % crew.y if bool(jump["docking"]) else "%d OF %d FORMED" % [crew.x, crew.y])
-	var warns: bool = not bool(jump["going"]) and (bool(jump["near_edge"]) or open_s <= LAST_S)
+	var warns: bool = not bool(jump["going"]) and (bool(jump["near_edge"]) or open_s <= LAST_S and not called)
 	var color: Color = HudLayout.AMBER if warns else HudLayout.LINE_COLOR
-	return {"label": "JUMP POINT", "share": open_s / float(jump["hold_s"]), "bar": color, "state": state, "state_color": color, "down": false}
+	return {"label": "JUMP POINT", "share": 1.0 if called else open_s / float(jump["hold_s"]), "bar": color, "state": state, "state_color": color, "down": false}
 
 
 static func _row(label: String, working: int, all: int, state: String, warns: bool) -> Dictionary:

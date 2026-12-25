@@ -78,6 +78,7 @@ func add(entry: Dictionary) -> FleetGroup:
 		var line: Dictionary = group.fleet["capitals"][i]
 		var ship: CapitalShip = _build(line, group, i)
 		if ship != null:
+			JumpCalls.tell(ship, entry.get("jump_call"))
 			group.capitals.append(ship)
 			group.types.append(line["type"])
 			group.places.append(line["offset"])

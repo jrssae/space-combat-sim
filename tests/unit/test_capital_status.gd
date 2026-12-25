@@ -63,6 +63,8 @@ func test_the_jump_point_has_a_row_while_it_is_open_or_the_drive_charges() -> vo
 	var open: Dictionary = shut.merged({"open_s": 89.2, "drive_s": 60.0, "drive": 0.3, "edge_m": 1400.0}, true)
 	var line: Color = HudLayout.LINE_COLOR
 	for case: Array in [[shut.merged({"drive_s": 41.5, "drive": 0.5}, true), "DRIVE 42 S", Color(line, CapitalStatus.QUIET), 0.5],
+			[shut.merged({"called": true}, true), "CALLED", line, 1.0],
+			[shut.merged({"called": true, "crew": Vector2i(3, 16)}, true), "CALLED   3 OF 16 FORMED", line, 1.0],
 			[open, "OPEN 90 S", line, 89.2 / 120.0],
 			[open.merged({"crew": Vector2i(13, 16)}, true), "OPEN 90 S   13 OF 16 FORMED", line, 89.2 / 120.0],
 			[open.merged({"crew": Vector2i(0, 4), "docking": true}, true), "OPEN 90 S   4 COMING HOME", line, 89.2 / 120.0],

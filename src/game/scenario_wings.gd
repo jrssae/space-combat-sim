@@ -5,7 +5,7 @@ extends RefCounted
 
 const WING_KEYS: Array[StringName] = [&"name", &"faction", &"leader", &"formation", &"order", &"home", &"flight", &"press",
 		&"members"]
-const CAPITAL_KEYS: Array[StringName] = [&"type", &"name", &"faction", &"offset", &"forward", &"hangar", &"fighters", &"helm"]
+const CAPITAL_KEYS: Array[StringName] = [&"type", &"name", &"faction", &"offset", &"forward", &"hangar", &"fighters", &"helm", &"jump_call"]
 ## A capital's `fighters` when chance says how many it has aboard (its loadout's `chance_fighters`); without the key it carries them all.
 const BY_CHANCE: String = "chance"
 ## A scenario capital's helm (`capitals[].helm`): held where it stands (its guns still free), or its brain's.
@@ -169,8 +169,11 @@ static func capitals(raw: Variant, source: String) -> Variant:
 		if not (fighters is String and fighters == BY_CHANCE) and entry.has("fighters") and (not (fighters is float or fighters is int) \
 				or float(fighters) != floorf(float(fighters)) or float(fighters) < 0.0 or float(fighters) > float(most)):
 			return "%s: fighters must be a whole number from 0 to %d or \"%s\", got %s" % [where, most, BY_CHANCE, JSON.stringify(fighters)]
+		if not entry.get("jump_call", false) is bool:
+			return "%s: jump_call must be true or false" % where
 		out.append({"type": StringName(type as String), "name": str(entry.get("name", "")),
 				"faction": StringName(faction as String),
 				"offset": offset as Vector3, "forward": forward as Vector3,
-				"hangar": bool(entry.get("hangar", true)), "fighters": fighters, "helm": StringName(helm as String)})
+				"hangar": bool(entry.get("hangar", true)), "fighters": fighters, "helm": StringName(helm as String),
+				"jump_call": entry.get("jump_call")})
 	return out

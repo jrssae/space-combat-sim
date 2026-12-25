@@ -7,6 +7,8 @@ extends RefCounted
 ##   through in time, the next largest first. Each other ship goes with the nearest point that has room and time for it.
 ## - **Changes.** One too late for its point, or whose point is lost, goes to another; the ships are shared out again, but for those whose
 ##   point is open already. One with no point left leaves the party: it finds its way out alone, or stays until there is one.
+## - **Guests** (`seat`, `join`): allies that answer the call of one of them (`JumpCalls`) go in where the others leave room and time. None
+##   opens a point or makes the party open another; one that no point takes any more is let go.
 ## - **Nobody is waited for** who is wrecked, or needs longer than `GateJump.FOLLOW_WINDOW_S` more than there is.
 
 const STEP_S: float = 0.1
@@ -16,12 +18,18 @@ const AGAIN_S: float = 2.0
 const WAITS: StringName = &"waits_for_its_fleet"
 
 var shares: Array[JumpShare] = []
+## `func(ship)`: told of a guest that no point takes any more.
+var let_go: Callable = Callable()
 
 var _ships: Array[CapitalShip] = []  # with no open point yet
 var _ready: Dictionary = {}  # those whose brains have called them out
 var _late: Dictionary = {}  # ship -> the openers it was too late for
 var _send: Callable  # func(ship, point, until_s): `ship` is to go in there, by then
 var _lose: Callable  # func(ship, point): it cannot be in time any more
+var _guests: Array[CapitalShip] = []  # those with no open point yet
+var _invited: Dictionary = {}  # every guest
+var _opens_from_s: float = 0.0
+var _patience_s: float = GateJump.FOLLOW_WINDOW_S
 var _plans: bool = true
 var _due_s: float = 0.0
 var _again_s: float = 0.0
@@ -35,12 +43,42 @@ func _init(ships: Array[CapitalShip], send: Callable, lose: Callable) -> void:
 
 ## Whether `ship` still leaves with the others, as an opener or behind one.
 func has(ship: CapitalShip) -> bool:
-	return _ships.has(ship) or shares.any(func(s: JumpShare) -> bool: return s.lead == ship or s.lanes.has(ship))
+	return _ships.has(ship) or _guests.has(ship) or shares.any(func(s: JumpShare) -> bool: return s.lead == ship or s.lanes.has(ship))
 
 
 ## Whether it opens a point itself.
 func opens(ship: CapitalShip) -> bool:
 	return shares.any(func(s: JumpShare) -> bool: return s.lead == ship)
+
+
+## Whether only one ship leaves, with guests or none.
+func is_of_one() -> bool:
+	return shares.size() + _ships.filter(func(s: CapitalShip) -> bool: return not opens(s)).size() <= 1
+
+
+## Its openers open no point before `from_s`, sim time, and then wait `patience_s` for the others at most.
+func set_waits(from_s: float, patience_s: float) -> void:
+	_opens_from_s = from_s
+	_patience_s = patience_s
+	for share: JumpShare in shares:
+		share.set_waits(from_s, patience_s)
+
+
+## Gives `ship`, no member of it, a lane into the nearest point with room and time for it; false with none. `join` makes it come.
+func seat(ship: CapitalShip, rest: Vector3) -> bool:
+	return _near(ship).any(func(s: JumpShare) -> bool: return s.take(ship, rest))
+
+
+## `ship` has its seat and comes along.
+func join(ship: CapitalShip) -> void:
+	_invited[ship] = true
+	_ready[ship] = true
+	for share: JumpShare in shares:
+		if share.lanes.has(ship):
+			if share.is_open():
+				_go_in(ship, share)
+			else:
+				_guests.append(ship)
 
 
 ## `ship` wants out now: it may be flown.
@@ -53,7 +91,7 @@ func call_out(ship: CapitalShip, rest: Vector3) -> void:
 ## Whether `lead` may open its point now: everyone who goes with it can be through in time, or has been waited for long enough. `hurries`:
 ## it waits for nobody.
 func may_open(lead: CapitalShip, rest: Vector3, hurries: bool) -> bool:
-	var share: JumpShare = _share_of(lead)
+	var share: JumpShare = share_of(lead)
 	if share == null:
 		return true
 	if share.waits_since_s < 0.0:
@@ -70,15 +108,14 @@ func may_open(lead: CapitalShip, rest: Vector3, hurries: bool) -> bool:
 
 ## `lead` opened `point`: those who go with it are sent in.
 func opened(lead: CapitalShip, point: JumpVortex, leave: CarrierLeave) -> void:
-	var share: JumpShare = _share_of(lead)
+	var share: JumpShare = share_of(lead)
 	if share == null:
 		return
 	share.opened(point)
 	share.waits_for(leave)
 	_ships.erase(lead)
 	for ship: CapitalShip in share.lanes.keys():
-		_ships.erase(ship)
-		_send.call(ship, point, _until_s(share))
+		_go_in(ship, share)
 
 
 ## `ship` lost its point, or was too late for it: it goes to another if it can.
@@ -91,6 +128,8 @@ func missed(ship: CapitalShip) -> void:
 ## `ship` is no longer one of them.
 func drop(ship: CapitalShip) -> void:
 	_ships.erase(ship)
+	_guests.erase(ship)
+	_invited.erase(ship)
 	_ready.erase(ship)
 	_late.erase(ship)
 	for share: JumpShare in shares.duplicate():
@@ -133,6 +172,7 @@ func step(delta: float, rest: Vector3) -> bool:
 		return true
 	_due_s = STEP_S
 	_ships = _ships.filter(_is_fit)
+	_guests = _guests.filter(_is_fit)
 	for share: JumpShare in shares.duplicate():
 		for ship: Variant in share.lanes.keys():
 			if not _is_fit(ship):
@@ -166,7 +206,8 @@ static func _is_fit(ship: Variant) -> bool:
 	return is_instance_valid(ship) and FleetGroup.is_in_play(ship as CapitalShip)
 
 
-func _share_of(lead: CapitalShip) -> JumpShare:
+## The share of the point `lead` opens, or null.
+func share_of(lead: CapitalShip) -> JumpShare:
 	for share: JumpShare in shares:
 		if share.lead == lead:
 			return share
@@ -176,9 +217,19 @@ func _share_of(lead: CapitalShip) -> JumpShare:
 func _miss(ship: CapitalShip, share: JumpShare) -> void:
 	share.lanes.erase(ship)
 	_late.get_or_add(ship, []).append(share.lead)
-	if not _ships.has(ship):
-		_ships.append(ship)
+	var waiting: Array[CapitalShip] = _guests if _invited.has(ship) else _ships
+	if not waiting.has(ship):
+		waiting.append(ship)
 	_plans = true
+
+
+# `ship` is sent into `share`'s open point; its fighters are waited for when it is a guest, who may have some near it.
+func _go_in(ship: CapitalShip, share: JumpShare) -> void:
+	_ships.erase(ship)
+	_guests.erase(ship)
+	var leave: CarrierLeave = _send.call(ship, share.point, _until_s(share))
+	if _invited.has(ship):
+		share.waits_for(leave)
 
 
 # Shares out everybody whose point is not open yet; those no point takes are out of the party.
@@ -204,16 +255,22 @@ func _plan(rest: Vector3) -> void:
 		for lead: CapitalShip in openers.slice(0, n):
 			shares.append(JumpShare.new(lead))
 			shares[-1].waits_since_s = waited.get(lead, -1.0)
+			shares[-1].set_waits(_opens_from_s, _patience_s)
 		left = _share_out(free, rest)
 		if left.is_empty():
 			break
+	var stay: Array[CapitalShip] = _guests.filter(func(s: CapitalShip) -> bool:
+		return not shares.any(func(share: JumpShare) -> bool: return share.lanes.has(s)) and not seat(s, rest))
 	for share: JumpShare in open:
-		for ship: CapitalShip in share.lanes:
+		for ship: CapitalShip in share.lanes.keys():
 			if not (went[share][0] as Dictionary).has(ship):
-				_ships.erase(ship)
-				_send.call(ship, share.point, _until_s(share))
+				_go_in(ship, share)
+	for ship: CapitalShip in stay:
+		drop(ship)
+		if let_go.is_valid():
+			let_go.call(ship)
 	for share: JumpShare in shares:
-		if not share.is_open():
+		if not share.is_open() and share.lead.pilot == null:
 			share.lead.release_helm()  # its brain takes it out
 	for ship: CapitalShip in left:
 		ship.release_helm()
@@ -233,9 +290,14 @@ func _share_out(free: Array[CapitalShip], rest: Vector3) -> Array[CapitalShip]:
 	for ship: CapitalShip in free:
 		if opens(ship):
 			continue
-		var near: Array[JumpShare] = shares.filter(func(s: JumpShare) -> bool: return not (_late.get(ship, []) as Array).has(s.lead))
-		near.sort_custom(func(a: JumpShare, b: JumpShare) -> bool:
-			return a.frame().origin.distance_squared_to(ship.global_position) < b.frame().origin.distance_squared_to(ship.global_position))
-		if not near.any(func(s: JumpShare) -> bool: return s.take(ship, rest)):
+		if not seat(ship, rest):
 			left.append(ship)
 	return left
+
+
+# The points `ship` was not too late for yet, the nearest first.
+func _near(ship: CapitalShip) -> Array[JumpShare]:
+	var near: Array[JumpShare] = shares.filter(func(s: JumpShare) -> bool: return not (_late.get(ship, []) as Array).has(s.lead))
+	near.sort_custom(func(a: JumpShare, b: JumpShare) -> bool:
+		return a.frame().origin.distance_squared_to(ship.global_position) < b.frame().origin.distance_squared_to(ship.global_position))
+	return near

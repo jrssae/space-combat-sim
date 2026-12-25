@@ -65,11 +65,22 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
     at the drive's limit in any case.
   - **Too late, or its opener lost.** A ship not in the funnel yet is taken off the point before it closes, keeps clear, and is shared out again: another point, its own, or a gate. With no way out
     it stays and asks again once there is one. A fighter or freighter no point has time for takes the gate.
-- **Waits for M10-T206** (a ship calls its jump to its allies, who form up and follow): the call that gives friends without a drive time to be near and in
-  line, and the player's wings the same before the ship's own point. Until then the player's fighters are called up as the point opens; those in
-  their places in time go along, the others stay behind unhurt, clear of the mouth, and take up the orders they had.
+- **Calling the jump** (`JumpCalls`, `CapitalBrains.calls`; Q317, Q355). A ship about to jump calls it once, by its own point or a gate, as it first wants out; a fleet that leaves
+  together makes one call. Asked every 2 s while the call stands, friendly warships within 20 km go along: those on their way out already (or that wanted out and found no way), and those
+  with no enemy fighter or warship within 20 km of them.
+  - **Who stays.** An ally in a fight, one on hold or ordered to attack or escort another, one with a fighter more than 4 km out, a civilian, a ship that fades out, a raid's carrier.
+    Freighters and loose fighters are not asked.
+  - **Through a point** an ally is a guest of the caller's `JumpParty` (`seat`, `join`): a lane with room and time, or none; the point is no wider for it. An ordered caller waits
+    20 s for it at most, one that runs for its life not at all. From rest that means an ally some 2 km from the mouth; one farther off must be coming already.
+  - **Through a gate** it asks for its own turn, if it can be there within 20 s of the caller.
+  - A call taken back, a caller lost, or a point closed: the allies not in the funnel have their own minds and orders back; one that was running looks for its own way out.
+  - **Missions.** Their ships neither call nor answer unless their `capitals` or `fleets` entry says `"jump_call": true`. A raid's scripted exits are as they were.
+  - **The player's ship** calls too, by its own point ([§22.18](flown-capital.md)); through a gate only the player's fighters follow
+    ([jumpgate and vortex](../world/jumpgate-and-vortex.md)).
+  - **Heard** as one spoken comms line from the caller, whoever follows (`jump_call`, `jump_call_gate`, and `jump_call_wings` for a flown carrier at a gate, in
+    `data/capitals/orders.json`). `capital_brain.jump_calls` shows the calls that stand, who made them and how many follow.
 - **Tests.** Rust `capital_brain::tests::breaking_off`, `stations::tests` (`on_way`, a ship running in is not led off); GUT `test_capital_retreat`, `test_jump_run`,
   `test_jump_run_rules`, `test_carrier_leave`, `test_own_jump_point`, `test_far_exits` (a strike carrier, an Omega, and a White Star with their fighters,
-  15 and 40 km from the player, 1 and 6 threads), `test_fleet_jump_points` (fleets, 1 and 6 threads), `test_jump_share`.
+  15 and 40 km from the player, 1 and 6 threads), `test_fleet_jump_points` (fleets, 1 and 6 threads), `test_jump_share`, `test_jump_call` (allies, 1 and 6 threads), `test_own_jump_call` (the player's ship).
 - **Known gaps.** Small craft in the way are not looked at. A hull that turns and stops sliding slowly (the Omega) often opens late, at 80 to 150 m/s. When a
   captain gives up is tuned with the balance (M10-T90).

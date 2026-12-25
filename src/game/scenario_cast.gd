@@ -72,6 +72,7 @@ func spawn_capitals() -> void:
 			if fighters != FleetData.ALL_FIGHTERS:
 				cap.hangar.wings.keep_fighters(fighters)
 		cap.set_meta(&"line_up_type", type)
+		JumpCalls.tell(cap, entry.get("jump_call"))
 		scenario_capitals.append(cap)
 
 

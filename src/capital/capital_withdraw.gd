@@ -24,20 +24,20 @@ const VIA_FADE: StringName = &"fade"
 
 
 ## What `ship` would leave through now, nothing booked: `{via, at, exit_s, far}` (`at` its universe point, null for none; the
-## seconds it needs there; `far` when it is flown to and not opened ahead of the bow).
-static func way_out(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool) -> Dictionary:
+## seconds it needs there; `far` when it is flown to and not opened ahead of the bow). With `by` it leaves by that gate and nothing else.
+static func way_out(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool, by: Jumpgate = null) -> Dictionary:
 	var out: Dictionary = {"via": VIA_NONE, "at": null, "exit_s": INF, "far": false}
 	if ship == null or world == null:
 		return out
 	if CapitalData.fades(ship.type_id):
 		return {"via": VIA_FADE, "at": world.to_universe(PhaseTransit.way_off(ship)), "exit_s": PhaseTransit.exit_s(), "far": false}
 	var at: Vector3 = Vector3.ZERO
-	if ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now()) and not ship.jump_anchor.is_empty():
+	if by == null and ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now()) and not ship.jump_anchor.is_empty():
 		out["via"] = VIA_OWN_POINT
 		at = ship.global_transform * (ship.jump_anchor["position"] as Vector3)
 	else:
-		var friendly: JumpVortex = _friendly_point(ship, world, pool, CarrierJumps.attach(world))
-		var gate: Jumpgate = _nearest_gate(ship, world) if friendly == null else null
+		var friendly: JumpVortex = _friendly_point(ship, world, pool, CarrierJumps.attach(world)) if by == null else null
+		var gate: Jumpgate = by if by != null else gate_for(ship, world) if friendly == null else null
 		if friendly == null and gate == null:
 			return out
 		out["far"] = true
@@ -62,12 +62,12 @@ static func waits_for_drive(ship: CapitalShip) -> bool:
 
 ## About how long `ship` needs to fly to `at` (World) at `mps` from the speed it has, and through the mouth there, s.
 static func reach_s(ship: CapitalBody, at: Vector3, mps: float, rest: Vector3) -> float:
-	var way: Vector3 = at - ship.global_position
+	var way: Vector3 = at - TierDirector.flying_position(ship)
 	var out: float = way.length() / mps + PASSAGE_S
 	var real := ship as CapitalShip
 	var a_main: float = ShipCapability.from_spec(real.flight_spec, real.layout).a_main if real != null and real.flight_spec != null else 0.0
 	if a_main > 0.0:
-		var short_mps: float = mps - clampf((ship.linear_velocity - rest).dot(way.normalized()), 0.0, mps)
+		var short_mps: float = mps - clampf((TierDirector.flying_velocity(ship) - rest).dot(way.normalized()), 0.0, mps)
 		out += short_mps * short_mps / (2.0 * a_main * mps)
 	return out
 
@@ -79,9 +79,9 @@ static func approach_mps() -> float:
 
 ## Books `ship`'s way out and returns `{via, at}` (`at` the universe point its helm flies for, null for none). `pool` opens its
 ## own point; `on_through(ship)` runs once it is through, `on_lost` when a point is gone before that; `leave`'s fighters
-## follow it from the mouth. Its own point is given back too (`opened`), a friend's as `point`.
+## follow it from the mouth. Its own point is given back too (`opened`), a friend's as `point`. `by` as in `way_out`.
 static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool, on_through: Callable,
-		leave: CarrierLeave = null, on_lost: Callable = Callable()) -> Dictionary:
+		leave: CarrierLeave = null, on_lost: Callable = Callable(), by: Jumpgate = null) -> Dictionary:
 	var none: Dictionary = {"via": VIA_NONE, "at": null}
 	if ship == null or world == null:
 		return none
@@ -92,18 +92,18 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 				brains.stay if brains != null else Callable())
 		return {"via": VIA_FADE, "at": world.to_universe(PhaseTransit.way_off(ship))}
 	var carriers: CarrierJumps = CarrierJumps.attach(world)
-	if ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now()):
+	if by == null and ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now()):
 		var own: JumpVortex = ship.open_own_point(pool, JumpVortex.Direction.DEPARTURE)
 		if own != null:
 			send(ship, own, carriers, on_through, leave, on_lost)
 			# Well past the funnel: a helm slows down for a place it comes to, and one with weak retros turns end for end to do so, which
 			# swings its fighters' places astern to the far side of the mouth.
 			return {"via": VIA_OWN_POINT, "at": world.to_universe(_inside(own) + own.true_frame().basis.z * FAR_M), "opened": own}
-	var friendly: JumpVortex = _friendly_point(ship, world, pool, carriers)
+	var friendly: JumpVortex = _friendly_point(ship, world, pool, carriers) if by == null else null
 	if friendly != null:
 		send(ship, friendly, carriers, on_through, leave, on_lost)
 		return {"via": VIA_FRIENDLY_POINT, "at": world.to_universe(way_in(ship, friendly)), "point": friendly}
-	var gate: Jumpgate = _nearest_gate(ship, world)
+	var gate: Jumpgate = by if by != null else gate_for(ship, world)
 	if gate != null:
 		# The gate's traffic control flies it in on its helm (round to the axis, bow on it, through the mouth) under its grant.
 		var asked: Array[WeakRef] = []  # weak: the ticket holds this call, which must not hold the ticket
@@ -210,8 +210,24 @@ static func _friendly_point(ship: CapitalShip, world: WorldFrame, pool: JumpPoin
 	return best
 
 
-# The nearest gate `ship` goes through: its data allows gates and its hull fits the mouth.
-static func _nearest_gate(ship: CapitalShip, world: WorldFrame) -> Jumpgate:
+## Takes back what `ship` asked a gate for; false when it had asked for none.
+static func give_up_gate(ship: CapitalShip) -> bool:
+	var asked: bool = false
+	for node: Node in ship.get_tree().get_nodes_in_group(Jumpgate.GROUP):
+		var gate := node as Jumpgate
+		if gate != null and gate.traffic != null and gate.traffic.ticket_of(ship) != null:
+			gate.traffic.cancel(ship)
+			asked = true
+	return asked
+
+
+## Whether `ship` goes through `gate`: its data allows gates and its hull fits the mouth.
+static func takes(gate: Jumpgate, ship: CapitalShip) -> bool:
+	return CapitalData.uses_gates(ship.type_id) and GateFit.of_capital(ship).refusal(gate.vortex.fit).is_empty()
+
+
+## The nearest gate `ship` goes through, or null.
+static func gate_for(ship: CapitalShip, world: WorldFrame) -> Jumpgate:
 	var best: Jumpgate = null
 	if not CapitalData.uses_gates(ship.type_id):
 		return null

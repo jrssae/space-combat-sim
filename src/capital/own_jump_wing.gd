@@ -34,6 +34,21 @@ func take(craft: Ship, point: JumpVortex) -> void:
 	away.append(craft)
 
 
+## To black: of `crew`, `carrier`'s, one in the funnel of `point` goes along and one outside stays; `near_too` takes those that would have made it.
+func take_rest(crew: Array[Combatant], carrier: CapitalShip, point: JumpVortex, near_too: bool) -> void:
+	var transits: VortexTransits = VortexTransits.for_node(point)
+	for c: Combatant in crew:
+		var comes: bool = transits.is_passing(c.ship) or (near_too and GateWingJump.run_s(c.ship, point.true_frame().origin,
+				WorldFrame.of(point).rest_velocity()) <= GateJump.FOLLOW_WINDOW_S)
+		CarrierJumps.attach(WorldFrame.of(point)).cancel_departure(c.ship)
+		if comes:
+			transits.cancel(c.ship)
+			carrier.hangar.turn_back(c.ship.get_instance_id())
+			take(c.ship, point)
+		else:
+			point.let_off(c.ship)
+
+
 ## Brings them all out of `point` round their ship, at `velocity` (World).
 func bring_out(point: JumpVortex, velocity: Vector3) -> void:
 	var transits: VortexTransits = VortexTransits.for_node(point)

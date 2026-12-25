@@ -9,6 +9,7 @@ var _cast: ScenarioCast
 var _feed: HudFeed
 var _fx: FxPool
 var _rams: RamResolver
+var _is_mission: bool = false
 
 
 func _init(services: GameServices, cast: ScenarioCast, feed: HudFeed, fx: FxPool, rams: RamResolver) -> void:
@@ -55,6 +56,7 @@ func read_scenario(path: String, player_ship: StringName, fleet_choice: Dictiona
 		_cast.wing_entries = scenario["wings"]
 		services.livery_choice = ShipSwapHost.offered_in(StringName(scenario["scenario_id"]),
 				not (scenario["mission"] as Dictionary).is_empty())
+		_is_mission = not (scenario["mission"] as Dictionary).is_empty()
 	if not player_ship.is_empty() and (ShipCatalog.has_type(player_ship) or FlownCapital.is_built(player_ship)):
 		services.player_hull = player_ship
 	return scenario
@@ -308,7 +310,7 @@ func setup_perf() -> PerfProbe:
 	CapitalFlight.attach(world)  # capital ships fly here, and its `capital` console is in every flight scene
 	CapitalBeams.attach(world)  # their beams fire here, and its `beam` console is in every flight scene
 	CapitalGuns.attach(world)  # their guns and launchers fire here, and its `gun` console is in every flight scene
-	CapitalBrains.attach(world)  # their brains think here, and its `capbrain` console is in every flight scene
+	CapitalBrains.attach(world).calls.by_default = not _is_mission  # their brains think here, and its `capbrain` console is in every flight scene
 	_cast.spawn_capitals()
 	services.fleets = FleetSpawner.attach(services)  # its `fleet` console is in every flight scene
 	for entry: Dictionary in _cast.fleets:

@@ -88,9 +88,11 @@ func _formed() -> void:
 		return close.y > 0 and close.x == close.y), "formed up")
 
 
-# The point open and the helm back in the pilot's hands.
+# The point open and the helm back in the pilot's hands. With fighters out of their places the first order only calls them; the second opens it.
 func _open_and_stay() -> void:
 	assert_true(_exec("shipcmd jump open").ok)
+	if jump.stage == Stage.CALLED:
+		assert_true(_exec("shipcmd jump open").ok)
 	assert_eq(jump.stage, Stage.GOING, "the autopilot has it at once")
 	assert_true(_exec("autopilot abort").ok)
 	assert_eq([jump.stage, main.controls_locked()], [Stage.OPEN, false])

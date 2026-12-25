@@ -81,6 +81,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	var brains: CapitalBrains = CapitalBrains.of(services.world) if services != null else null
+	if brains != null and not brains.jump_called.is_connected(_on_jump_called):
+		brains.jump_called.connect(_on_jump_called)
 	_follow_target()
 	_follow_escorts()
 
@@ -391,6 +394,7 @@ func _wing_index(cap: CapitalShip, wing: String) -> int:
 
 # A new order ends the last: no attack, no escort, its brain steers.
 func _clear_orders(cap: CapitalShip) -> void:
+	CapitalBrains.of(services.world).calls.excuse(cap)
 	_attacking.erase(cap)
 	_escorting.erase(cap)
 	if cap.has_meta(&"capital_charge"):
@@ -404,6 +408,19 @@ func _set_orders(cap: CapitalShip, target: int, part: int, attack: bool, out: bo
 	var core: Object = _core()
 	if core != null:
 		core.capital_set_orders(cap.get_instance_id(), target, part, attack, out)
+
+
+# A friend, or the player's own ship, calls its jump: one line, whoever follows.
+func _on_jump_called(ship: CapitalShip, via: StringName) -> void:
+	var player: Combatant = services.combatant
+	if player == null or ship.pilot == null and Factions.relation(player.faction, ship.targetable.faction_seen_by(player.faction)) != Factions.Relation.FRIENDLY:
+		return
+	_say(&"jump_call", _captain(ship), _text("jump_call_gate" if via == CapitalWithdraw.VIA_GATE else "jump_call"))
+
+
+## The player's own `ship` tells its wings to follow it through a gate.
+func call_wings(ship: CapitalShip) -> void:
+	_say(&"jump_call", _captain(ship), _text("jump_call_wings"))
 
 
 # The captain as a comms speaker: the ship's name as the callsign, in its faction's colour.

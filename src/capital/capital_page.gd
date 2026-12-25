@@ -61,15 +61,25 @@ static func mines_entry(ship: CapitalShip, mines: PackedInt64Array) -> Dictionar
 
 ## The entry that opens `ship`'s jump point or, with it open, the page that goes through it or closes it.
 static func jump_entry(ship: CapitalShip, jump: Dictionary) -> Dictionary:
-	var out: Dictionary = {"label": "JUMP POINT", "sub": "open it", "detail": "Opens ahead of the bow for 20 to 30 s and flies in; your wings follow",
+	var out: Dictionary = {"label": "JUMP POINT", "sub": "open it", "detail": "Calls your wings and allies, opens ahead of the bow for 20 to 30 s and flies in",
 			"payload": payload(ship, JUMP, JUMP_OPEN)}
-	if float(jump.get("open_s", -1.0)) >= 0.0:
+	if bool(jump.get("called", false)):
+		out.erase("payload")
+		out.merge({"sub": "called", "detail": "It opens once those that follow are close",
+				"page": {"title": "JUMP POINT", "entries": called_ring(ship, jump)}}, true)
+	elif float(jump.get("open_s", -1.0)) >= 0.0:
 		out.erase("payload")
 		out.merge({"sub": "open %.0f s" % ceilf(jump["open_s"]), "detail": "Go through it, or close it",
 				"page": {"title": "JUMP POINT", "entries": jump_ring(ship, jump)}}, true)
 	elif float(jump.get("drive_s", 0.0)) > 0.0:
 		out.merge({"sub": "drive %.0f s" % ceilf(jump["drive_s"]), "detail": "The jump drive is charging"}, true)
 	return out
+
+
+## The page while the ship waits for those that follow it.
+static func called_ring(ship: CapitalShip, jump: Dictionary) -> Array[Dictionary]:
+	return [{"label": "OPEN NOW", "sub": crew_text(jump), "detail": "Opens it and flies in; those close enough follow", "payload": payload(ship, JUMP, JUMP_OPEN)},
+			{"label": "CALL IT OFF", "sub": "", "detail": "The wings get their orders back; the drive keeps its charge", "payload": payload(ship, JUMP, JUMP_CLOSE)}]
 
 
 ## The open point's page. You may also fly in by hand.
@@ -82,9 +92,11 @@ static func jump_ring(ship: CapitalShip, jump: Dictionary) -> Array[Dictionary]:
 ## How the fighters stand for the jump, in a few words: those out, close enough or on their way home.
 static func crew_text(jump: Dictionary) -> String:
 	var crew: Vector2i = jump["crew"]
+	var allies: int = jump.get("allies", 0)
+	var with_us: String = ", %d allies" % allies if allies > 1 else ", 1 ally" if allies == 1 else ""
 	if crew.y == 0:
-		return "all aboard"
-	return "%d coming home" % crew.y if bool(jump["docking"]) else "%d of %d formed up" % [crew.x, crew.y]
+		return "all aboard" + with_us
+	return ("%d coming home" % crew.y if bool(jump["docking"]) else "%d of %d formed up" % [crew.x, crew.y]) + with_us
 
 
 ## `ship`'s turret orders; the one in force says "now". On my target names what it goes for in its detail, where the longest name fits.
