@@ -53,8 +53,8 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   `flown_weapons`.
 - **Beams go on with a press and off with the next** (Q323, every ship a player flies). `CombatCommand.fire_pressed` is the press.
   Each beam on the trigger holds a `charge` in the rows (`burn` in `beam_kernels.rs`) and lights at once on any charge at all; empty,
-  it goes off until a new press. A full charge does one cycle's damage: a sustained beam's over its `beam_on_s`, a pulsed
-  one's, drawn as a steady beam, over a third of its cycle (`PULSE_ON_SHARE`). Off it fills in the rest of the cycle, so no way of switching does more
+  it goes off until a new press. A full charge does one cycle's damage, drawn as a steady beam, over **5 s, the longest any
+  beam burns** (Q344, `BEAM_MAX_ON_S`; a quick emitter's over 5/6 of its cycle). Off it fills in the rest of the cycle, so no way of switching does more
   than holding the trigger did. A change of mode, `set_away`, a respawn, a lost mount and controls out of the pilot's hands
   (`CombatCommand.let_go`: a jump, a dock, a cinematic, a mission's lock) switch them off; a button held all through that is no press. The
   pause menu only freezes them. The small craft's lances (Nial, Flyer) are switched in `PulseCannon`, for the player's cannon alone: they burn their

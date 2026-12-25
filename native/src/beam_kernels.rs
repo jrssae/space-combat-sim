@@ -40,8 +40,10 @@ pub const PICK_EVERY: u32 = 15;
 /// rounding error).
 const TIMER_EPS: f64 = 1e-9;
 
-/// On a pilot's trigger a pulsed beam burns steadily: a full charge lasts this share of its cycle.
-const PULSE_ON_SHARE: f64 = 1.0 / 3.0;
+/// The longest a beam burns in one go, s, the standard of every beam weapon. On a pilot's trigger a full charge lasts this long.
+pub const BEAM_MAX_ON_S: f64 = 5.0;
+/// A quick emitter's full charge lasts at most this share of its cycle, so it still has to fill up again.
+const ON_SHARE_MAX: f64 = 5.0 / 6.0;
 
 /// One weapon's numbers, from its `WeaponSpec` (the hull's `damage_scale` already in `damage` and `dps`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -63,7 +65,7 @@ pub struct BeamSpec {
 impl BeamSpec {
     /// How long a full charge keeps it on for a pilot, s.
     pub fn burn_s(&self) -> f64 {
-        if self.kind == SUSTAINED { self.on_s } else { self.cycle_s * PULSE_ON_SHARE }.max(0.001)
+        (self.cycle_s * ON_SHARE_MAX).clamp(0.001, BEAM_MAX_ON_S)
     }
 
     // How long an empty one takes to fill, s: with the burn, as long as from one shot to the next by itself.

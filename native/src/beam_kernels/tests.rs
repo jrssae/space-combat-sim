@@ -642,6 +642,15 @@ fn a_full_charge_does_one_cycles_damage_and_then_the_beam_stays_off() {
 }
 
 #[test]
+fn a_full_charge_burns_for_the_standard_five_seconds_and_a_quick_emitters_for_less() {
+    assert_eq!(pulsed().burn_s(), BEAM_MAX_ON_S);
+    assert_eq!(sustained().burn_s(), BEAM_MAX_ON_S);
+    assert_eq!(BeamSpec { cycle_s: 6.0, ..pulsed() }.burn_s(), BEAM_MAX_ON_S, "the White Star's");
+    let quick = BeamSpec { cycle_s: 1.4, ..pulsed() };
+    assert!(quick.burn_s() < quick.cycle_s, "it still has to fill up");
+}
+
+#[test]
 fn a_part_of_a_charge_fires_at_once_and_an_empty_one_does_not() {
     let mut run = piloted(pulsed());
     run.beams[0].switch(true);
