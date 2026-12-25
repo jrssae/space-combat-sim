@@ -103,6 +103,8 @@ class Craft:
     # A far mesh for the hull (``far_mesh.py``), where the importer's levels start late: the crew shuttle's first (11.8 k of 23.9 k
     # triangles) starts at 5.2 km, when it is under 6 px long; its far mesh takes over from 300 m with 1.3 k.
     far_mesh: bool = False
+    # The cabin the cockpit view shows, for the pilot's eye (body frame): its mesh, the light on it and its dash's screens.
+    cabin: Callable[[np.ndarray], tuple[Mesh, np.ndarray, dict[str, dict]]] | None = None
 
 
 # --- surfaces ------------------------------------------------------------------------------------------------------------------
@@ -538,6 +540,8 @@ def build_craft(craft: Craft, ctx: BuildContext) -> AssetOutputs:
         files.append(sidecar)
 
     hp = hardpoints(craft, pieces, hull.chunks, offset)
+    if craft.cabin is not None:
+        files += cv.write_cabin(out_dir, hp, *craft.cabin(np.array(hp["cockpit_camera"]["position"])), comments)
     hp_path = out_dir / HARDPOINTS_NAME
     hp_path.write_text(json.dumps(hp, indent=2) + "\n", encoding="utf-8", newline="\n")
     files.append(hp_path)

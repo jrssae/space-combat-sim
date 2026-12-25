@@ -332,13 +332,13 @@ def interior(eye: Sequence[float] | np.ndarray, style: Style) -> Mesh:
 
 
 def lit(mesh: Mesh, eye: Sequence[float] | np.ndarray, glowing: Sequence[str] = GLOWING, lamps: str = "strip",
-        lamp_color: Sequence[float] = (1.0, 0.55, 0.45)) -> tuple[Mesh, np.ndarray]:
-    """The interior cut fine enough to carry the light baked on it, and that light, an RGB share per vertex: grooves and the feet of raised
+        lamp_color: Sequence[float] = (1.0, 0.55, 0.45), edge_m: float = FINE_M) -> tuple[Mesh, np.ndarray]:
+    """The interior cut fine enough (``edge_m``) to carry the light baked on it, and that light, an RGB share per vertex: grooves and the feet of raised
     plates dark; the lamp over the pilot, the sky through the panes and, in ``lamp_color``, the surfaces named ``lamps`` on the rest; what glows
     of itself (``glowing``) a little dimmer toward its edges and its foot."""
     origin = np.asarray(eye, dtype=float)
     coarse = mesh.translated(-origin)
-    cut = cabin_light.fine(coarse, FINE_M)
+    cut = cabin_light.fine(coarse, edge_m)
     at, face, back = cabin_light.corners(cut)
     names = np.array([m.name.rpartition("_")[2] for m in mesh.materials])
     kind = np.empty(len(at), dtype=names.dtype)

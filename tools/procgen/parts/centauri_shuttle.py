@@ -55,7 +55,7 @@ LIGHT_CHORD = 0.93
 LIGHT_FACES = (1.0, -1.0)  # a lamp on the upper and on the lower face: the wing between them is a metre thick
 LIGHT_PROUD_M = 0.1  # a lamp is a low lens, so the row does not thicken the wing's outline
 LIGHT_RINGS, LIGHT_SIDES = 5, 8
-EYE = (0.0, -0.25, 7.5)  # the pilot's eye in the middle pane, 0.05 m behind its face, so the deck behind the window hides nothing
+EYE = (0.0, -0.25, 8.06)  # the pilot's eye in the cabin under the canopy, about 0.6 m behind the middle pane
 BELL_SIDES = 18
 PLATE_THICK_M = 0.04  # a throat ring's sheet
 PIPE_SIDES, PIPE_STEP_DEG, PIPE_INTO_DEG = 4, 24.0, 4.0
@@ -555,18 +555,21 @@ SPINE_HALF = (1.0, 0.75)  # the spine's half width at its foot and across its cr
 _BAR_FORE, _BAR_AFT = fitting_near(0.0, -0.5, 7.05), fitting_near(0.0, 0.06, 7.88)  # the canopy window's lower and upper frame
 
 
-def canopy_panes(glass: Material) -> list[Mesh]:
-    """The cockpit's window: three dark panes between the two bars of its frame, on the canopy's sloping front."""
+def window_plane() -> tuple[list[tuple[float, float]], np.ndarray, np.ndarray]:
+    """The cockpit's window on the canopy's sloping front: its three panes' sides (x), and the (y, z) of its lower and upper edge, from the
+    fore bar's aft edge to the aft bar's fore edge."""
     fore, aft = _BAR_FORE.box, _BAR_AFT.box
     lo, hi = fore[0] + PANE_EDGE_M, fore[3] - PANE_EDGE_M
     width = (hi - lo - 2.0 * PANE_GAP_M) / 3.0
-    (y0, z0), (y1, z1) = (0.5 * (fore[1] + fore[4]), fore[5]), (0.5 * (aft[1] + aft[4]), aft[2])  # from the fore bar's aft edge to the aft bar's fore edge
-    out = []
-    for k in range(3):
-        a = lo + k * (width + PANE_GAP_M)
-        ring = lambda x: np.array([[x, y0, z0], [x, y1, z1], [x, y1 - PANE_DEEP_M, z1], [x, y0 - PANE_DEEP_M, z0]])  # noqa: E731
-        out.append(closed_loft([ring(a), ring(a + width)], glass))
-    return out
+    sides = [(lo + k * (width + PANE_GAP_M), lo + k * (width + PANE_GAP_M) + width) for k in range(3)]
+    return sides, np.array([0.5 * (fore[1] + fore[4]), fore[5]]), np.array([0.5 * (aft[1] + aft[4]), aft[2]])
+
+
+def canopy_panes(glass: Material) -> list[Mesh]:
+    """The window's three dark panes."""
+    sides, (y0, z0), (y1, z1) = window_plane()
+    ring = lambda x: np.array([[x, y0, z0], [x, y1, z1], [x, y1 - PANE_DEEP_M, z1], [x, y0 - PANE_DEEP_M, z0]])  # noqa: E731
+    return [closed_loft([ring(a), ring(b)], glass) for a, b in sides]
 
 
 def spine_pieces(style: Style, full: bool = False) -> list[Piece]:

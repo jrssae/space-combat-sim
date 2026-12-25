@@ -46,7 +46,7 @@ No docking_ports entry; the shuttle lands in a bay (Q93).
 | `pods[]` retro | the nose, (±1.2, -2.25, 1.0), radius 0.3 |
 | `rcs[]` | the nose each side, up and down; the side thrust on the outer (lower) face of each wing's root, (±16.0, -0.62, 31.0), with a port up and a port down beside it at x ±17.0 (Q97), the root ports 0.2 m in radius; none at the wing tips (10, Q93) |
 | `muzzles[]` | none (Q93) |
-| `cockpit_camera`, `nav_lights.cabin` | in the canopy's middle pane, (0, -0.25, 7.5) (M10-T97: behind it at (0, 0.1, 8.6) the deck behind the window hid the lower half of the view) |
+| `cockpit_camera`, `nav_lights.cabin`, `screens` | in the cabin, (0, -0.25, 8.06), 0.6 m behind the canopy's middle pane ("The cabin", below) |
 | `nav_lights` port and starboard, top | the wing tips; the spine's crown aft |
 | Chunks | `body`, `stern`, `wing_l`, `wing_r` |
 | Collision | 28 boxes: the body's runs, the spine, blisters, louvres, keel pod and nozzles; each wing a box per pair of sections, leaning with its rise but square to the hull's length (the tip's upright) |
@@ -67,7 +67,7 @@ offset. Main pods and retro pods mirror across x; the centreline nose ports do n
 | Wing-root side RCS | `r/l_root`: x ±15.0, y -1.3482, z 30.6284 m; radius 0.2 m |
 | Wing-root lift RCS | `r/l_root_up`: x ±16.0, y +0.4877, z 30.9571 m; `r/l_root_down`: y -0.7591 m at the same x/z; radius 0.2 m |
 | `muzzles[]` | none (Q93) |
-| Cockpit camera | reference-window eye; authored anchor (0, -0.25, 7.5) m, exported after centroid offset at (0, 0.1, 8.6) m |
+| Cockpit camera | the pilot's eye in the cabin, authored anchor (0, -0.25, 8.06) m |
 | Navigation lights | wing tips; spine crown aft |
 | Docking | none; it lands in a bay (Q93) |
 | Chunks | `body`, `stern`, `wing_l`, `wing_r` |
@@ -189,3 +189,14 @@ Sheets: `references/screenshots/M10-T97 civilian rebuild/centauri_shuttle/` (`co
 | Ship | Part | Top IoU | Side IoU | Front IoU | Length | Width | Height | Date |
 |---|---|---|---|---|---|---|---|---|
 | `centauri_shuttle` | whole craft at 36 m (M10-T58 stage 1) | 0.957 | 0.959 | 0.925 | 1.000 | 1.000 | 0.997 | 2026-11-25 |
+
+## The cabin
+
+`cockpit_interior.obj`, drawn by `tools/procgen/parts/centauri_shuttle_cockpit.py` with the kit both Centauri civilians share
+(`parts/centauri_cabin.py`: windows, shafts, key desks, dash, seats, the fan) and the Sentri's `st_cockpit_*` materials.
+- **The view out** is the canopy's own window: its sloping plane, three panes and the bars between them. Each pane is framed from inside
+  as a six-sided window. The hull itself is unchanged, but for faces nobody could see: the panes' and bars' backs are not drawn.
+- **Inside:** the uniform three screens and lamp row on a wide dash, side consoles with rows of lit keys, violet lattices on the walls and
+  overhead, teal seats, a fan-shaped ornament on the bulkhead.
+- **Cockpit view:** the hull's pieces round the cabin carry `canopy` in their paints' names, so the game leaves them out while the pilot
+  looks through it (`centauri_cabin.cleared`). The textured hull keeps its two surfaces.

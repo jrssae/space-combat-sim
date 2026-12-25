@@ -47,7 +47,7 @@ SECONDS: dict[str, float] = {
     "ea_shuttle": 159, "saturn_8_transport": 158, "narn_frazi": 150, "raider_fighter": 143, "ea_panama": 120, "skylark_transport": 118,
     "brakiri_bokmai": 116, "drazi_sky_serpent": 112, "starfury_aurora": 110, "centauri_brezebel": 108, "organic_test_hull": 103,
     "minbari_nial": 190, "centauri_sentri": 200, "brakiri_falkosi": 100, "drakh_raider": 300, "capital_test_cruiser": 75, "ea_atmo_shuttle": 66, "minbari_flyer": 51,
-    "centauri_shuttle": 47, "ea_construction_tender": 44, "gamma_leporis_ii": 41, "epsilon_iii": 39, "narn_transport": 37, "jumpgate": 31,
+    "centauri_shuttle": 65, "ea_construction_tender": 44, "gamma_leporis_ii": 41, "epsilon_iii": 39, "narn_transport": 37, "jumpgate": 31,
     "ea_nova_interceptor_pair": 30, "ea_nova_swivel_pair": 30, "ea_nova_hangar_pair": 30, "capital_hulls": 18, "cargo_pod_craft": 18,
     "grid_rapid_gun": 15, "grid_small_turret": 14, "grid_interceptor_battery": 13, "sky_default": 12, "grid_heavy_cannon": 12,
     "grid_interceptor_turret": 12, "grid_heavy_turret": 11, "maintenance_bot": 11, "centauri_primus_big_turret": 9,

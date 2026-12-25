@@ -418,6 +418,14 @@ def shut_in(entry: dict, tris: np.ndarray, margin: float = BURIED_M, push: float
     return inside.reshape(len(tris), -1).all(axis=1)
 
 
+def hide(mesh: Mesh, faces: np.ndarray) -> Mesh:
+    """The mesh with the chosen ``faces`` marked hidden: they stay part of its shape and are not drawn (``drawn``)."""
+    if not faces.any():
+        return mesh
+    twins = tuple(replace(m, name=m.name + HIDDEN) for m in mesh.materials)
+    return replace(mesh, materials=mesh.materials + twins, face_material=mesh.face_material + len(mesh.materials) * faces)
+
+
 def drawn(mesh: Mesh) -> Mesh:
     """A piece's mesh as the game draws it: without its hidden faces. The pieces keep them, so every shell stays closed for its
     sections, its chunk and its samples."""
