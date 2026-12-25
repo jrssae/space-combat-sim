@@ -3,8 +3,6 @@
 `assets/generated/drazi_sunhawk`. Class `cruiser`. Generator `tools/procgen/assets/drazi_sunhawk.py`. Its hull is the [Warbird](drazi_warbird.md)'s but for the
 stern: `parts/drazi_hawk_{source,hull}.py` serve both ships, `parts/drazi_sunhawk_*.py` hold what is its own.
 
-**The look is not made yet:** one plain gray with a plain white drive.
-
 ## Reference
 
 - badhaircut55's model, CC BY-NC-SA (https://www.thingiverse.com/thing:4287565), in `assets/source/drazi_sunhawk/` (Git LFS): 134 812 triangles in 160
@@ -30,6 +28,20 @@ pods 0.04 each. No bay, cradle, port, jump point or bridge view (Q237, Q253).
 `core/shell_close.py` closes the open ends of the model's shells with the corners they have, `core/decimate.py` thins the dense ones to 48 100
 triangles (class 60 000), a starboard pod or wing is mirrored to port. One 4096 px atlas, 53.3 MB of textures (13.3 MB in the low set); walls inside where a
 section breaks off. Collision covers 99.1 % of the skin.
+
+## Paint
+
+- The Drazi gray (`styles/drazi_plating.py`, shared by the three Drazi ships) with this ship's reds, yellow, and shine: shares read off the show's
+  two stills. The patterns and all maps are ours (`parts/drazi_hawk_paint.py`, `parts/drazi_sunhawk_marks.py`, `styles/drazi_sunhawk.py`).
+- **Waist:** a yellow band under the twelve racks, which are its dark red-brown bars. The model laid over the still puts the show's band there, not
+  on the thin fins aft of the waist, where the Warbird has its ring; those are gray here.
+- **Prow:** red to z 44, its after edge torn into short teeth. **Pods:** pale noses, and a red panel along the outer face (the wing pods' top, the
+  low pod's underside).
+- **The bulb** glows in long uneven orange cells with round corners in a red web, about half of it cells: at a fifth of its light while the ship coasts and the
+  whole under thrust ([engine light](../engine-light.md)).
+- **Lamps:** one at the after end of each pod's red panel, and the canopy's two windows, dimly lit. All go out with the ship's lights.
+- **Shine:** satin (`ROUGHNESS`, the colors `ENAMEL`), a little more or less from plate to plate (`SKIN.sheen`): broad white highlights with
+  soft edges, as on the still's after body. No clear coat. `GLINT` roughens what is seen edge-on, so no plate flares against a low star.
 
 ## In the game
 

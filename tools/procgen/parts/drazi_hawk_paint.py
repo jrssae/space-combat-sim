@@ -117,9 +117,9 @@ def _grime(share: float, unit: float) -> Cover:
     return cover
 
 
-def ring(unit: float) -> Cover:
-    """The yellow ring aft of the waist, under the bars."""
-    low, high = (z * unit for z in YELLOW_Z)
+def ring(unit: float, z: tuple[float, float] = YELLOW_Z) -> Cover:
+    """The yellow ring under the bars; the Warbird's is aft of the waist."""
+    low, high = (at * unit for at in z)
     return lambda p, n: soft(np.minimum(p[:, 2] - low, high - p[:, 2]))
 
 
@@ -127,9 +127,11 @@ GRIMY = ("fuselage_nose", "fuselage_waist", "fuselage_after", "nose", "canopy", 
 FUSELAGE = GRIMY[:3]
 
 
-def markings(marks: Marks, unit: float, over: Sequence[tuple[str, Marking]] = ()) -> tuple[tuple[str, Marking], ...]:
-    """The hull's marks by module: the shared ones, with the ship's own (``over``) between the joints and the grime."""
-    out = [("fuselage_after", Marking.paint("fuselage_after", marks.yellow, ring(unit), placed=True)), *over]
+def markings(marks: Marks, unit: float, over: Sequence[tuple[str, Marking]] = (), band: tuple[str, tuple[float, float]] = ("fuselage_after", YELLOW_Z)) -> tuple[tuple[str, Marking], ...]:
+    """The hull's marks by module: the shared ones, with the ship's own (``over``) between the yellow ring and the joints. ``band`` is the
+    ring's module and where it starts and ends."""
+    key, z = band
+    out = [(key, Marking.paint(key, marks.yellow, ring(unit, z), placed=True)), *over]
     out += [(key, Marking.paint(key, marks.joint, _joints(unit), placed=True)) for key in FUSELAGE]
     return (*out, *((key, Marking.paint(key, marks.dirt, _grime(marks.grime, unit), placed=True)) for key in GRIMY))
 
