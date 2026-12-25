@@ -121,8 +121,8 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T72](m10/T72.md) | A | Interior light layer for the built hulls (Q68) | T22 | Opus | done |
 | [T73](m10/T73.md) | A | Seam and plating defaults (Q69): the Hyperion's finish as the default for new hulls | T22 | Opus | done |
 | [T74](m10/T74.md) | A | Apply the new seam and plating defaults to the existing hulls (Q69) | T73 | Opus | not needed (the capital recipe, Q346) |
-| [T75](m10/T75.md) | D | Beam hit landing in Rust (Q70): the per-tick beam hits (damage by section, mounts, subsystems, reveal of a disguised shooter) applied in a native batch instead of one GDScript call per hit; events (destroyed sections, kills) still raised to GDScript once each; measured before/after with 32 sustained beams | T12, T08 | Opus | done |
-| [T76](m10/T76.md) | C | Blast landing in Rust (Q70): a blast's reach, falloff damage, push and section hits applied natively in one batch (fighters, capitals by section, stations, mines), including chain reactions (a blast setting off mines and other death blasts) resolved in the core in order; GDScript gets the resulting events once each; measured before/after with a capital dying beside a minefield and a fighter group | T09, T15 | Opus | done |
+| [T75](m10/T75.md) | D | Beam hit landing in Rust (Q70) | T12, T08 | Opus | done |
+| [T76](m10/T76.md) | C | Blast landing in Rust (Q70) | T09, T15 | Opus | done |
 | [T77](m10/T77.md) | E | Orders for an allied capital | T16, T17 | Opus | in progress |
 | [T78](m10/T78.md) | E | The target box's wireframe for every ship (Q74, Q120) | T65, T18 | Opus | in progress |
 | [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces in the model flicker in the interior view; found with `core/coplanar.py` (T67) and set apart as T67 did the capitals', the cockpit and interior parts first; the outside keeps the 90 % rule; before and after shots from the cockpit camera | - | Opus | done |
@@ -135,7 +135,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T86](m10/T86.md) | G | Babylon 5 Classic model review: Chris Kuhn's model against the STL and today's generator, with a recommendation | - | Opus | done |
 | [T87](m10/T87.md) | G | Our own Starfury gun sound (Q82), pitched up for raiders and down for larger weapons | T13 | Opus | done |
 | [T88](m10/T88.md) | A | Agamemnon-pattern skin on the existing hulls (Q98) | T68 | Opus | not needed (the capital recipe, Q346) |
-| [T89](m10/T89.md) | A | Far-mesh swap for capitals (maintainer 2026-11-26) | T05, T07 | Opus | in progress |
+| [T89](m10/T89.md) | A | Far-mesh swap for capitals (maintainer 2026-11-26) | T05, T07 | Opus | done |
 | [T02](m10/T02.md) | G | Factions as data: the relation table, styles, the renegades' marking | - | Sonnet | done |
 | [T03](m10/T03.md) | B | Weapons and balance concept: loadouts, blasts, the `capital` brain, balance fights (discussion with the maintainer) | T01 | controller | done |
 | [T04](m10/T04.md) | B | Shadow, Vorlon and Minbari mechanics concept (Q6, Q13; discussion with the maintainer) | T01 | controller | done |
@@ -210,7 +210,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T122](m10/T122.md) | F | Raider strike carrier rebuilt to the capital-ship recipe | T99, T125 | Fable | done |
 | [T123](m10/T123.md) | G | Sound selection in the fighter and capital recipes | T91, T99 | Opus | done |
 | [T124](m10/T124.md) | E | One tick's sim time at any time scale | T121 | Opus | done |
-| [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (Babylon 5's part superseded by T144) | T89, T78 | Opus | in progress |
+| [T125](m10/T125.md) | A | Far meshes for Babylon 5, the raider strike carrier and every rotating section (Babylon 5's part superseded by T144) | T89, T78 | Opus | done |
 | [T126](m10/T126.md) | A | Babylon 5 from a reference model (experiment, branch `m10-b5-ref`): an A/B test against today's station scaled up | T82, T86 | Opus | done |
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | done |
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
@@ -271,7 +271,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T183](m10/T183.md) | A | A ship's own jump point is twice as wide as the ship is wide or high, and open 20 s or until it is through plus 8 s (Q211) | T174, T181 | Opus | in progress |
 | [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | in progress |
 | [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a jumpgate's vortex and destroys the ships too close to it (Q224) | T35, T183 | Opus | in progress |
-| [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | in progress |
+| [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | done |
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | in progress |
 | [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not started |
 | [T189](m10/T189.md) | A | A jump gate's forming vortex no longer kills a carrier's fighters that are docking near it | T183, T180 | Opus | in progress |
@@ -296,7 +296,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T213](m10/T213.md) | E | Control settings: sensitivity, inversion, mapping pages (Q322) | - | Opus | in progress |
 | [T214](m10/T214.md) | A | A flown ship's beams switch on and off, on any charge (Q323) | T168, T211 | Opus | in progress |
 | [T215](m10/T215.md) | A | The free look turns all the way round the ship (Q327) | T212 | Opus | in progress |
-| [T216](m10/T216.md) | A | Gravity drives brighten under thrust: Vorchans, Avioki, Primus, Flyer (Q330) | T26, T27, T31 | Opus | in progress |
+| [T216](m10/T216.md) | A | Gravity drives brighten under thrust: Vorchans, Avioki, Primus, Flyer (Q330) | T26, T27, T31 | Opus | done |
 | [T217](m10/T217.md) | A | One group at a time has the way into a gate | T116 | Opus | in progress |
 | [T218](m10/T218.md) | A | Recalled fighters always dock and can launch again | T116, T210 | Opus | in progress |
 | [T219](m10/T219.md) | A | A ship's own jump point is four times as wide as its larger side | T183, T209 | Opus | in progress |
@@ -310,6 +310,9 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | not started |
 | [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | not started |
 | [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | not started |
+| [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines, handling of four ships (Q413, Q414) | T210, T211 | Opus | not started |
+| [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | not started |
+| [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
