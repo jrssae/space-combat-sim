@@ -1,7 +1,8 @@
 """Every free-flight ship's cockpit view against its generated hull (M10-T97, after T100 made them all flyable): nothing of the
 hull is drawn within the camera's near plane, no part of the hull right by the eye hides the view ahead, and the hull close by
 leaves most of the view open. The game draws the hull single-sided, so only faces turned towards the eye are seen; a ray's view is the nearest of those.
-A ship with an interior is held to what the game shows there (``ShipLooks``): the surfaces named "canopy" cleared, the others from both sides.
+A ship with an interior is held to what the game shows there (``ShipLooks``): the surfaces named "canopy" cleared, the others from both sides, and
+none of it where the interior stands before it.
 Reads the shared ``assets/generated`` build, as the bay clearance test does."""
 
 from __future__ import annotations
@@ -60,6 +61,13 @@ FRUSTUM = view_rays(math.degrees(math.atan(math.tan(math.radians(FOV_DEG / 2.0))
 AHEAD = view_rays(AHEAD_HALF_DEG, AHEAD_HALF_DEG, 9, 9)
 
 
+@cache
+def interior(asset_id: str) -> np.ndarray:
+    """The triangles of the ship's cockpit interior, in the game's frame."""
+    obj = read_obj(ROOT / asset_id / "cockpit_interior.obj")
+    return np.asarray(obj.vertices, dtype=float)[np.asarray(obj.faces)]
+
+
 def hits(tri: np.ndarray, eye: np.ndarray, rays: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Per ray and triangle (Moller-Trumbore): the distance to the hit (inf for a miss) and whether the face is turned towards the eye."""
     a, e1, e2 = tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
@@ -83,7 +91,12 @@ def nearest_seen(asset_id: str, rays: np.ndarray, within_m: float) -> np.ndarray
     radius = np.linalg.norm(tri - centre[:, None, :], axis=2).max(axis=1)
     near = np.linalg.norm(centre - eye, axis=1) - radius < within_m
     t, facing = hits(tri[near], eye, rays)
-    return np.where((facing | has_interior(asset_id)) & (t < within_m), t, np.inf).min(axis=1, initial=np.inf)
+    seen = np.where((facing | has_interior(asset_id)) & (t < within_m), t, np.inf).min(axis=1, initial=np.inf)
+    if has_interior(asset_id):
+        met = np.flatnonzero(np.isfinite(seen))
+        walls = hits(interior(asset_id), eye, rays[met])[0].min(axis=1, initial=np.inf)
+        seen[met[walls < seen[met]]] = np.inf
+    return seen
 
 
 class CockpitViewTests(unittest.TestCase):
