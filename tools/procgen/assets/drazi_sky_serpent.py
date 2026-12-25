@@ -40,6 +40,7 @@ from ..parts import Anchor, Part, layouts
 from ..parts.frazi import retro_port
 from ..parts.nial import plate
 from ..parts.propulsion import pilot_tags
+from ..parts import sky_serpent_shells as shells
 from ..parts.sentri import SpanStation, span_boxes
 from ..parts.sky_serpent import (LEAN_TOL_M, EggStation, Hidden, bored_pod, egg_boxes, fittings, gun_mouth, lean, measured, measured_loft, measured_rings,
                                  measured_solid, ring_boxes, shifted)
@@ -107,7 +108,8 @@ VENTRAL_POD = (0.0, -1.775, 8.35)  # x, y, z of a pod's pointed front
 WING_POD = (4.514, 1.775, 2.78)
 BORE_DX = 0.326  # the twin drive bores either side of a pod's centre, sunk into its blunt tail
 BORE_R = 0.25
-BORE_FROM = 9.72  # from the pod's front
+BORE_FROM = 9.74  # from the pod's front
+SKIN_BORE_FROM = 9.72  # the same on the measured skin, which the mass comes from
 # Each pod's gun: a round bore in its pointed front's face (0.57 m by 0.30 m, already blunt), a dark barrel whose floor carries the
 # pale glow T93 painted over the whole tip; the muzzle sits at the bore's mouth.
 GUN_BORE_R = 0.11
@@ -181,7 +183,7 @@ def _pod(style: Style, name: str, at: tuple[float, float, float], shell: str, hi
     rings = lean(measured_rings(shell)[1], 2, hidden, tol)
     hull = style.material("hull")
     mesh = Mesh.concatenate([
-        bored_pod(rings, BORE_DX, BORE_R, z + BORE_FROM, hull, style.material("nozzle"), style.material("nozzle_throat"), open_front=True),
+        bored_pod(rings, BORE_DX, BORE_R, z + (SKIN_BORE_FROM if tol is None else BORE_FROM), hull, style.material("nozzle"), style.material("nozzle_throat"), open_front=True),
         gun_mouth(rings[0], (x, y), GUN_BORE_R, GUN_BORE_DEPTH_M, hull, style.material("bore"), style.material("gun_glow")),
     ])
     front, tail = float(rings[0][0, 2]), float(rings[-1][0, 2])
@@ -222,27 +224,41 @@ def _fitting_sets() -> tuple[list, list, list]:
 Tol = Callable[[str], float | None]  # a table's lean tolerance (None: the full table)
 
 
-def _centre_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol) -> list[Part]:
+def _fittings(style: Style, boxes: list, role: str, name: str, on: Callable[[Sequence[float]], bool], full: bool) -> Part:
+    """One body's fittings: its boxes for the measured skin (``full``), else the short ones' and the long ones' own faces."""
+    if full:
+        return fittings(style.material(role), boxes, name)
+    return shells.fittings(style, boxes, role, name, on)
+
+
+def _centre_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol, full: bool) -> list[Part]:
     hull = style.material("hull")
-    body, _ = measured_loft("body_fore", hull, "body", hidden("body"), tol("body_fore"))
-    body = Part("body", body.mesh, {"eye": Anchor(EYE, (0.0, 0.0, -1.0))}, egg_boxes(BODY, ((0, 9), (9, 20), (20, 29)), ""))
+    body = measured_loft("body_fore", hull, "body", hidden("body"), None)[0].mesh if full else shells.body(style)
+    body = Part("body", body, {"eye": Anchor(EYE, (0.0, 0.0, -1.0))}, egg_boxes(BODY, ((0, 9), (9, 20), (20, 29)), ""))
     parts = [body]
+    if not full:
+        parts.append(Part("dorsal", shells.housing(style)))
     for name, part, material in CENTRE_SHELLS:
+        if not full and part in ("dorsal", "deck"):  # the housing above; the deck is part of the drawn fuselage
+            continue
         parts.append(measured_loft(name, style.material(material), part, hidden(part), tol(name))[0])
     pod = _pod(style, "pod", VENTRAL_POD, "pod_ventral", hidden("pod"), tol("pod_ventral"))
     pylon, rings = measured_loft("pylon", style.material("hull_dark"), "pylon", hidden("pylon"), tol("pylon"))
     pylon = Part("pylon", pylon.mesh, collision=ring_boxes(rings, (), "pylon"))
     centre, ventral, _ = _fitting_sets()
-    return [*parts, pod, pylon, fittings(style.material("barrel"), centre, "fittings"), fittings(style.material("hull_dark"), ventral, "pod_fit")]
+    on_pod = lambda box: _near(box, VENTRAL_POD, 0.15)  # noqa: E731
+    off_pods = lambda box: not on_pod(box) and not _near(box, WING_POD, 0.15)  # noqa: E731
+    return [*parts, pod, pylon, _fittings(style, centre, "barrel", "fittings", off_pods, full),
+            _fittings(style, ventral, "hull_dark", "pod_fit", on_pod, full)]
 
 
-def _starboard_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol) -> list[Part]:
+def _starboard_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol, full: bool) -> list[Part]:
     hull = style.material("hull")
     wing, _ = measured_loft("wing", hull, "wing", hidden("wing_r"), tol("wing"))
     wing = Part("wing", wing.mesh, collision=span_boxes(WING, ((0, 1), (1, 5), (5, 9)), "span"))
     fin, _ = measured_loft("fin", style.material("hull_panel"), "fin", hidden("fin_r"), tol("fin"))
     fin = Part("fin", fin.mesh, collision=span_boxes(FIN, ((0, 6),), "span"))
-    strake, _ = measured_loft("strake", style.material("hull_panel"), "strake", hidden("strake_r"), tol("strake"))
+    strake = measured_loft("strake", style.material("hull_panel"), "strake", hidden("strake_r"), None)[0] if full else Part("strake", shells.strake(style))
     pod = _pod(style, "pod", WING_POD, "pod", hidden("pod_r"), tol("pod"))
     x, y, z = WING_POD
     retro = retro_port(RETRO_R, style).translated((x, y - 0.6, z + 1.2))
@@ -251,7 +267,7 @@ def _starboard_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol) ->
                {**pod.anchors, "retro": retro.anchor("exit"), "main": Anchor(main_at, (0.0, 0.0, 1.0)), "center": Anchor((x, y, z + 0.5 * POD_LENGTH))},
                pod.collision)
     _, _, starboard = _fitting_sets()
-    return [wing, fin, strake, pod, fittings(style.material("hull_dark"), starboard, "pod_fit")]
+    return [wing, fin, strake, pod, _fittings(style, starboard, "hull_dark", "pod_fit", lambda box: _near(box, WING_POD, 0.15), full)]
 
 
 def visible_area(placed: list[Placed], spacing: float) -> float:
@@ -312,12 +328,12 @@ def _buried(tests: dict[str, Callable[[np.ndarray, float], np.ndarray]], name: s
 def build_parts(style: Style, ctx: BuildContext, spacing: float, full: bool = False) -> list[Placed]:
     """Every part in the authored frame, sampled, the port side mirrored from the starboard one (so the set is exactly symmetric);
     samples inside another body are dropped, and the lean lofts may cut through what another body buries. ``full``: the lofts
-    through the whole table, the measured skin the mass and the frame come from."""
+    through the whole table and every fitting's box, the measured skin the mass and the frame come from."""
     tests = _burial_tests()
     hidden = lambda name: _buried(tests, name, LEAN_BURIED_M)  # noqa: E731
     tol = lambda table: None if full else LEAN_TOLS.get(table, LEAN_TOL_M)  # noqa: E731
-    centre_parts = _centre_parts(style, hidden, tol)
-    side_parts = _starboard_parts(style, hidden, tol)
+    centre_parts = _centre_parts(style, hidden, tol, full)
+    side_parts = _starboard_parts(style, hidden, tol, full)
     surface = layouts.sky_serpent([p.name for p in centre_parts] + [f"{p.name}_r" for p in side_parts])
 
     def placed(part: Part, symmetric: bool) -> Placed:
@@ -374,13 +390,15 @@ def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Ma
                 main = p.part.anchor("main")
                 marks.append(Marking.soot(name, main.position, main.direction, 0.45, 0.5, 0.6))
             out[name] = tuple(marks)
-        elif name in ("body", "deck"):
+        elif name == "body":
             out[name] = (dataclasses.replace(cone, part=name), Marking.paint(name, tuple(glass), lambda q, n: glass_cover(q, n, off)))
         elif name == "body_aft":
             (z, y), size, pitch, port = PORTS
             out[name] = tuple(Marking.windows(name, np.array((0.0, y, z)) - off, (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (side, 0.0, 0.0), size,
                                               pitch, port, lin(PORT_GLOW_SRGB), PORT_STRENGTH, lit=PORTS_LIT) for side in (1.0, -1.0))
-        elif name in ("strake_r", "strake_l", "keel", "dorsal"):
+        elif name == "dorsal":  # the housing's front is red round its windows, never over them
+            out[name] = (Marking.paint(name, tuple(rust), lambda q, n: _ahead_of(CONE_Z - float(off[2]))(q, n) * ~shells.on_glass(q + off)),)
+        elif name in ("strake_r", "strake_l", "keel"):
             out[name] = (dataclasses.replace(cone, part=name),)
     return out
 

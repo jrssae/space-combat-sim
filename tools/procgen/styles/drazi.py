@@ -69,6 +69,7 @@ def _sky_serpent() -> Style:
         "hull_dark": dark,
         "stripe": Material("ss_stripe", capture_albedo(RUST), paneled=True, metallic=0.3, roughness=0.5),
         "canopy_frame": dark,
+        "canopy_bar": dataclasses.replace(dark, name="ss_canopy_bar"),
         "gun_glow": Material("ss_gun_glow", capture_albedo(0x141413), emissive=lin(TIP_GLOW_SRGB), emissive_strength=TIP_GLOW_STRENGTH),
     }
     return dataclasses.replace(DRAZI, name="drazi_sky_serpent", materials=materials)
