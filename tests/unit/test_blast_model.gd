@@ -76,7 +76,7 @@ func test_the_table_holds_t03s_rows() -> void:
 func test_a_capitals_class_comes_from_its_side_its_loadout_or_its_catalogue_class() -> void:
 	assert_eq(BlastTable.capital_class(&"ea_omega", &"destroyer", Factions.EARTH_ALLIANCE), &"capital", "the loadouts' class")
 	assert_eq(BlastTable.capital_class(&"capital_test_cruiser", &"cruiser", Factions.EARTH_ALLIANCE), &"cruiser")
-	assert_eq(BlastTable.capital_class(&"", &"carrier", Factions.RAIDERS), &"capital", "a stand-in carrier")
+	assert_eq(BlastTable.capital_class(&"", &"carrier", Factions.RAIDERS), &"capital", "a carrier the loadouts do not list")
 	assert_eq(BlastTable.capital_class(&"", &"strike_carrier", Factions.RAIDERS), &"cruiser")
 	assert_eq(BlastTable.capital_class(&"", &"cruiser", Factions.RAIDERS), &"cruiser")
 	assert_eq(BlastTable.capital_class(&"", &"unheard_of", Factions.RAIDERS), &"capital", "the default")
@@ -92,12 +92,10 @@ func test_a_capitals_blast_scales_with_its_size_and_its_power() -> void:
 	assert_eq([omega.d0, omega.radius_m], [4500.0, 2500.0], "the class row is its reference hull's own blast")
 	var test_cruiser: BlastSpec = BlastTable.capital_death(&"capital_test_cruiser", &"cruiser", Factions.EARTH_ALLIANCE, "reactor")
 	assert_eq([test_cruiser.d0, test_cruiser.radius_m], [1800.0, 1000.0])
-	var carrier: BlastSpec = BlastTable.capital_death(&"", &"strike_carrier", Factions.RAIDERS, "reactor")
+	var carrier: BlastSpec = BlastTable.capital_death(&"raider_strike_carrier", &"strike_carrier", Factions.RAIDERS, "reactor")
 	assert_lt(carrier.d0, test_cruiser.d0 * 0.5, "a strike carrier is smaller than the test cruiser")
 	assert_lt(carrier.radius_m, 600.0, "and its blast is modest")
 	assert_eq(carrier.source, &"cruiser_reactor")
-	assert_eq(BlastTable.capital_death(&"raider_strike_carrier", &"strike_carrier", Factions.RAIDERS, "reactor").d0, carrier.d0,
-			"a stand-in scales as the hull it stands for")
 	var hyperion: BlastSpec = BlastTable.capital_death(&"ea_hyperion", &"destroyer", Factions.EARTH_ALLIANCE, "reactor")
 	var nova: BlastSpec = BlastTable.capital_death(&"ea_nova", &"dreadnought", Factions.EARTH_ALLIANCE, "reactor")
 	assert_lt(hyperion.d0, omega.d0, "smaller and weaker than an Omega")

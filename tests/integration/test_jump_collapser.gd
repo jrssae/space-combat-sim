@@ -155,7 +155,7 @@ func test_a_ship_sent_in_breaks_off_when_it_still_can_and_goes_on_when_it_cannot
 	var stayed: Array[Node3D] = []
 	var jumps: CarrierJumps = CarrierJumps.attach(world)
 	jumps.send_through_point(enemy, point, func(_b: Node3D) -> void: pass, {"on_stay": func(b: Node3D) -> void: stayed.append(b)})
-	var late: CapitalStandin = CapitalStandin.create(&"cruiser", Factions.EARTH_ALLIANCE, "LATE", Vector3.ZERO)
+	var late: BoxCapital = BoxCapital.create(&"cruiser", Factions.EARTH_ALLIANCE, "LATE", Vector3.ZERO)
 	world.spawn(late, world.to_universe(Vector3(0.0, 0.0, 5000.0)), Basis.IDENTITY)
 	jumps.send_through_point(late, point, func(_b: Node3D) -> void: pass, {"on_stay": func(b: Node3D) -> void: stayed.append(b)})
 	await _until("fired")

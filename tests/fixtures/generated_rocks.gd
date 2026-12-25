@@ -1,7 +1,7 @@
 class_name GeneratedRocks
 extends RefCounted
 ## The game's generated rocks for the tests (M7-T48): rock entries for `AsteroidBelt.build_rocks` and
-## `StandinDirector.add_asteroids`, so no test flies among sphere stand-ins. A round rock is a generated shape that collides as
+## `BenchField.add_asteroids`, so no test flies among plain spheres. A round rock is a generated shape that collides as
 ## one sphere, placed and sized so that sphere stands where asked with the radius asked: a test aiming at a rock's face keeps
 ## its numbers, and rock `i` is sphere `i`. A mixed rock takes any shape and turn, as the bench's do.
 

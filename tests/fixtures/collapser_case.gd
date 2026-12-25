@@ -1,7 +1,7 @@
 class_name CollapserCase
 extends TestSteps
 ## The shared steps of the tests of the battlecrab's jump point collapser: a bare World with a generated battlecrab that stays where it is, a
-## stand-in cruiser of the other side that opens its own point, and a watch on the ball, the hit and the collapse.
+## cruiser of the other side that opens its own point, and a watch on the ball, the hit and the collapse.
 
 const CRAB: StringName = &"shadow_battlecrab"
 const SPEED_UP: float = 4.0
@@ -9,7 +9,7 @@ const SPEED_UP: float = 4.0
 var world: WorldFrame
 var pool: JumpPointPool
 var crab: CapitalShip
-var enemy: CapitalStandin
+var enemy: BoxCapital
 var collapser: JumpCollapser
 ## When things happened, s of the sim's time: "fired", "hit", "collapsed".
 var at_s: Dictionary = {}
@@ -43,7 +43,7 @@ func _scene(at: Vector3, enemy_side: StringName = Factions.EARTH_ALLIANCE) -> vo
 	assert_not_null(crab, "the battlecrab is generated (scripts/gen_assets.sh)")
 	world.spawn(crab, world.to_universe(at), Basis.IDENTITY)
 	crab.set_course(Vector3.ZERO, Vector3.ZERO)
-	enemy = CapitalStandin.create(&"cruiser", enemy_side, "CRUISER", Vector3.ZERO)
+	enemy = BoxCapital.create(&"cruiser", enemy_side, "CRUISER", Vector3.ZERO)
 	world.spawn(enemy, world.to_universe(Vector3.ZERO), Basis.IDENTITY)
 
 

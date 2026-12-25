@@ -300,16 +300,6 @@ impl ScsSimCore {
             .ok()
             .filter(|&r| r < self.rows.body_ids.len())
     }
-
-    /// Whether `body_id` was hidden, shown or lost its hull since its row was last read (its row may be stale).
-    pub fn is_touched(&self, body_id: i64) -> bool {
-        self.touched.contains(&body_id)
-    }
-
-    /// Whether a resync found `body_id` parked since the tick's first sync (its row is still there until the next one).
-    pub fn parked_since_sync(&self, body_id: i64) -> bool {
-        self.parked_since_sync.contains(&body_id)
-    }
 }
 
 impl RowsSnapshot for Rows {

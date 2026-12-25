@@ -214,7 +214,17 @@ func test_a_missiles_warhead_blasts_where_it_strikes() -> void:
 	var target_hits: Array[HitInfo] = BlastHits.of(target.damageable, true)
 	var beside_hits: Array[HitInfo] = _blast_hits(beside.damageable)
 	var from: Vector3 = centre + main.ship.global_basis.z * 120.0
-	MissileStandin.launch(main.projectiles, from, target.ship, main.ship.get_instance_id(), Factions.RAIDERS, SimClock.now())
+	var weapon := WeaponSpec.new()
+	weapon.damage = 40.0
+	weapon.lifetime_s = 20.0
+	weapon.hit_radius_m = Projectile.hit_radius_for(Projectile.KIND_MISSILE)
+	var missile := (load(Projectile.SCENE_PATH) as PackedScene).instantiate() as Projectile
+	main.projectiles.add_child(missile)
+	missile.configure(weapon)
+	missile.set_kind(Projectile.KIND_MISSILE)
+	missile.shooter_id = main.ship.get_instance_id()
+	missile.faction = Factions.RAIDERS
+	missile.launch(from, (target.ship.global_position - from).normalized() * 350.0, SimClock.now())
 	for i: int in 60:
 		await _ticks(1)
 		if not target_hits.is_empty():
@@ -223,7 +233,7 @@ func test_a_missiles_warhead_blasts_where_it_strikes() -> void:
 	if target_hits.size() < 2:
 		return
 	assert_eq(target_hits[0].cause, HitInfo.CAUSE_BOLT)
-	assert_eq(target_hits[0].damage, MissileStandin.DAMAGE)
+	assert_eq(target_hits[0].damage, weapon.damage)
 	assert_eq(target_hits[1].cause, HitInfo.CAUSE_BLAST)
 	var warhead: BlastSpec = BlastTable.spec(&"missile")
 	var reach: float = Projectile.hit_radius_for(Projectile.KIND_MISSILE)

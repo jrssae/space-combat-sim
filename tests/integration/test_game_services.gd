@@ -30,7 +30,7 @@ const PRIORITIES: Array[String] = [
 	"World/Ships/PlayerShip/AiPilotDriver|AiPilotDriver|-10|0", "World/Ships/PlayerShip/Targeting|TargetingController|100|0",
 	"World/Ships/@/Targeting|TargetingController|100|0", "World/Ships/@/Targeting|TargetingController|100|0",
 	"World/SimCore/BrainBatch|BrainBatch|-9|0", "World/SimCore|SimCore|-11|0", "World/SimCore/SimCoreOut||2000000|0",
-	"World/SimCore/SimCoreStep||1|0", "World/SimCore/SimCoreTargeting||100|0", "World/Standins|StandinDirector|-5|0",
+	"World/SimCore/SimCoreStep||1|0", "World/SimCore/SimCoreTargeting||100|0",
 	"World/Station/FarProp|FarProp|0|1000", "World/Station|Station|-50|0", "World/Targets/Jumpgate/FarProp|FarProp|0|1000",
 	"World/TierDirector|TierDirector|-12|0", "World/VortexKeepOuts|VortexKeepOuts|-100|0",
 	"World/Targets/Jumpgate/TrafficControl|TrafficControl|-110|0", "World/TrafficCenter|TrafficCenter|-105|0",
@@ -43,7 +43,7 @@ const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,De
 		+ "LookScene,StationScene,EncounterDirector,CommsMenu,TargetMenu,NavGoto,ShaderWarmup"
 ## The World's named children in tree order.
 const WORLD_CHILDREN: String = "CameraRig,Targets,Projectiles,Ships,Effects,Fx,Debris,Audio,SimCore,PlayerShip,FlightBatch," \
-		+ "MuzzleFlashPool,CapitalWrecks,CapitalGuns,VortexTransits,Station,DrumBody,Standins,TierDirector,CapitalFlight," \
+		+ "MuzzleFlashPool,CapitalWrecks,CapitalGuns,VortexTransits,Station,DrumBody,TierDirector,CapitalFlight," \
 		+ "CapitalBeams,CapitalBrains,JumpCollapser,FleetSpawner,VortexKeepOuts,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
 
 var main: Main = null
@@ -262,7 +262,6 @@ func test_a_change_of_ship_leaves_one_owner_of_the_player() -> void:
 	assert_same(services.ships.player, services.ship, "the pool")
 	assert_same(services.director.player, services.combatant, "the destruction director")
 	assert_same(services.flight_reference.ship, services.ship, "the flight reference")
-	assert_same((services.world.get_node(^"Standins") as StandinDirector).player, services.ship, "the stand-ins")
 	assert_same(AiPilotDriver.player, services.combatant, "the AI's player static")
 	await _ticks(2)
 	var after: Dictionary = _statics()

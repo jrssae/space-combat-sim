@@ -1,5 +1,5 @@
-"""``capital_test_cruiser``: the capital framework's test hull (M10-T05), the stand-ins' cruiser class (``capital_hulls``:
-300 m long, about 60 by 40 m) rebuilt on the framework, so M10-T07 has a capital hull before the first real one.
+"""``capital_test_cruiser``: the capital framework's test hull (M10-T05), a cruiser 300 m long, about 60 by
+40 m, so M10-T07 has a capital hull before the first real one.
 
 Not a ship of the show: one of every part of the capital library (``parts/capital*.py``) on a plain grey hull
 (``styles/capital.FRAMEWORK_GREY``), with every section kind, every hardpoint kind and a rotating section, written by

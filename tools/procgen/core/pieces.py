@@ -1,8 +1,6 @@
-"""Big stand-in pieces (M4-T27, Q24; textured in M4-T30d): a set of meshes written as one textured mesh in the piece's own frame,
-for the station and the capital hulls.
-
-A piece's parts go on one atlas with their markings (window rows, say), the entry's ``mesh`` section (``core/textured_mesh.py``).
-Big pieces bake the normal map at the atlas's size and without occlusion.
+"""Big pieces, for a station: a set of meshes written as textured meshes in the piece's own frame, in runs of its sections with an
+atlas each (``write_tiered_piece``). A piece's parts go on an atlas with their markings (window rows, say), the entry's ``mesh``
+section (``core/textured_mesh.py``). Big pieces bake the normal map at the atlas's size and without occlusion.
 """
 
 from __future__ import annotations
@@ -19,38 +17,6 @@ from .geometry import Mesh
 from .glb import GlbPrimitive, write_glb
 from .sections import EPS_M, SectionCut
 from .textured_mesh import TexturedPart, write_textured_mesh
-
-
-@dataclass(frozen=True)
-class PieceTexture:
-    """How a piece's textured mesh is baked: the atlas's size, the texel to start packing at, the seed, the normal map's scale,
-    occlusion and the generic plating."""
-
-    atlas_px: int
-    texel_m: float
-    seed: int = 0
-    normal_scale: int = 1
-    occlusion: bool = False
-    grid: bool = True  # the generic staggered plating; off for a piece whose parts carry drawn layouts (M7-T04)
-
-
-def write_piece(
-    out_dir: Path, name: str, parts: Sequence[TexturedPart], style: Style, texture: PieceTexture, sections: Sequence[SectionCut] = (),
-    interior: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None
-) -> tuple[list[Path], dict[str, Any]]:
-    """Write the textured mesh ``<name>.glb`` and its maps; return the files and the piece's entry: its bounds and its ``mesh``.
-    With ``sections`` (M7-T19) the mesh is also written cut into them, listed in ``mesh.sections``; ``interior`` flags the faces
-    inside its halls and bays (``write_textured_mesh``)."""
-    bounds = mesh_of(parts).vertices
-    files, section = write_textured_mesh(out_dir, name, list(parts), style, atlas_px=texture.atlas_px, texel_m=texture.texel_m,
-                                         seed=texture.seed, occlusion=texture.occlusion, normal_scale=texture.normal_scale,
-                                         grid=texture.grid, sections=sections, interior=interior)
-    entry: dict[str, Any] = {
-        "aabb_min": [round(float(c), 5) for c in np.min(bounds, axis=0)],
-        "aabb_max": [round(float(c), 5) for c in np.max(bounds, axis=0)],
-        "mesh": section,
-    }
-    return files, entry
 
 
 def mesh_of(parts: Sequence[TexturedPart]) -> Mesh:
@@ -147,7 +113,7 @@ def write_tiered_piece(
     texel_m: float, seed: int, detail_levels: dict[str, int], interior: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None
 ) -> tuple[list[Path], dict[str, Any]]:
     """A big piece written in texel tiers (M7-T24): each tier is a run of its sections with an atlas of its own, so the places seen up
-    close get a finer texel than the long runs seen from afar. Each tier is written as ``write_piece`` writes a piece
+    close get a finer texel than the long runs seen from afar. Each tier is a textured mesh
     (``<name>_<tier>``, its surfaces named ``hull_<tier>`` and ``glass_<tier>``, its ``detail_levels`` sets, the low one
     ``low_shrink`` times smaller), its parts clipped at its end planes. The entry is the piece's: its bounds and a ``mesh`` whose
     ``surfaces`` and ``sections`` are every tier's, ``tiers`` each tier's atlas, and ``file`` the whole piece untextured (for the

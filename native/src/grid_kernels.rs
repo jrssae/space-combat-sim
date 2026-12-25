@@ -41,8 +41,7 @@ pub const MOUNT_HEAVY: u8 = 2;
 pub const MOUNT_INTERCEPTOR: u8 = 3;
 /// A rapid-fire gun: a fast, light gun that takes fighters first, as the light pulse turrets do.
 pub const MOUNT_RAPID: u8 = 4;
-/// Hulls up to this radius are fighters to the grid; anything larger (and every capital) is a capital, m. As the capitals'
-/// stand-in guns read it (`weapon_kernels::FIGHTER_RADIUS_MAX_M`).
+/// Hulls up to this radius are fighters to the grid; anything larger (and every capital) is a capital, m.
 pub const FIGHTER_RADIUS_MAX_M: f64 = 50.0;
 /// `BodyKind` values and projectile kinds as the core packs them (`sim_core::KIND_NAMES`); the shots and pulses are the shared
 /// battery model's (`intercept_kernels`).

@@ -349,7 +349,7 @@ func _start(body: RigidBody3D, vortex: JumpVortex, kind: VortexPassage.Kind) -> 
 	else:
 		p.lateral_radius_m = 10.0
 		p.bounding_radius_m = 10.0
-	if &"tier_exempt" in body:  # a pooled ship or a capital stand-in
+	if &"tier_exempt" in body:  # a pooled ship or a capital
 		p.tier_exempt_was = bool(body.get(&"tier_exempt"))
 		body.set(&"tier_exempt", true)
 	if body is CapitalShip:

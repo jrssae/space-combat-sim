@@ -89,9 +89,6 @@ var hit_router: Callable = Callable()
 var bow_shield: BowShield = null
 ## The hit volumes' scale about the body origin (M6-T22: a ship shrunk in a jump vortex's funnel); 1 normally.
 var hull_scale: float = 1.0
-## How many times the hull was made whole again (`restore`: a respawn, a pool re-use, a heal): a far missile launched at one
-## life does not land on the next (M4-T22 fix round 1).
-var life: int = 0
 
 ## How a beam batch lands here (M10-T75): `LANDING_PLAIN` (the hull whole), `LANDING_CAPITAL` or `LANDING_STATION` (by the
 ## ledger's sections), set by the capital, its rotors and the station (`set_landing`).
@@ -307,7 +304,6 @@ func apply_hit(info: HitInfo) -> void:
 
 ## A full, intact hull again (respawn, pool re-use, console `heal`): the hull points and the damage zones.
 func restore() -> void:
-	life += 1
 	if bow_shield != null:
 		bow_shield.drop()
 	hull.restore()

@@ -24,8 +24,8 @@ var buoy: NavBuoy
 var field: AsteroidBelt
 var near: Combatant
 var far: Combatant
-var cap: CapitalStandin
-var far_cap: CapitalStandin
+var cap: CapitalShip
+var far_cap: CapitalShip
 var bolt: Projectile
 var explosions: ExplosionPool
 var explosion: int = -1
@@ -92,7 +92,7 @@ func _populate() -> void:
 	far_cap = w.cruiser(Factions.EARTH_ALLIANCE, "FAR CRUISER", Vector3(-3000.0, 0.0, -16000.0), Vector3(12.0, 0.0, -30.0))
 	buoy = NavBuoy.create("NAV TEST", Vector3(2.0, 0.0, 0.0))
 	world.spawn(buoy, world.to_universe(Vector3(900.0, -100.0, 300.0)))
-	field = w.standins.add_asteroids([GeneratedRocks.mixed_rock(Vector3(0.0, 0.0, 0.0), 40.0, 1),
+	field = BenchField.attach(world).add_asteroids([GeneratedRocks.mixed_rock(Vector3(0.0, 0.0, 0.0), 40.0, 1),
 			GeneratedRocks.mixed_rock(Vector3(500.0, 200.0, -100.0), 25.0, 2)], world.to_universe(Vector3(3000.0, 500.0, -2500.0)))
 	await _ticks(6)  # the far ones become tier rows
 	var now_s: float = SimClock.now()

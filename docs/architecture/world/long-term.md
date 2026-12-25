@@ -256,8 +256,7 @@ gravity (§14.1-14.2), on-rails warp (§14.3), the LOD/scaled-space render layer
 The first real capital hull, built ahead of M10's framework (M10-T05, T07) and moved onto it when that lands. The asset is in
 `docs/assets-capital.md`; this is the game side.
 
-- **The body.** A `CapitalShip` on the capital framework since M10-T122 (Q155; until then the class `strike_carrier` of
-  `CapitalStandin`, which now builds the bench's boxes only): sections and subsystems, hulk and break-up, engine and light
+- **The body.** A `CapitalShip` on the capital framework since M10-T122 (Q155): sections and subsystems, hulk and break-up, engine and light
   nodes, the far swap and the native helm and brain as any capital (`docs/architecture/capital-ships.md`). `CarrierPool.HULLS`
   names the hull a raid's class is built from. Its numbers are a `ShipSpec` (`assets/ships/raider_strike_carrier.tres`: mass,
   thrust, turn rate and torque, hull points, `can_open_jump_point`): a reaction drive with weak retros, so it turns about to
@@ -273,7 +272,7 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   agree; it runs on the main thread, since it writes poses the same tick) behind `ScsDockRows`; GDScript applies the poses and
   turns a wanted velocity into a `FlightCommand` through `PilotSteering`, as the vortex passages do.
 - **The raid** (`CarrierJumps`, `CarrierTactics`). A raiders' raid `via: "carrier"` comes behind the strike carrier
-  (`CarrierJumps.class_for`); other factions keep the cruiser stand-in. The raid's `carrier` data picks how its fighters arrive
+  (`CarrierJumps.class_for`), as any raid does: it is the only class so far. The raid's `carrier` data picks how its fighters arrive
   (`arrival`: `docked` on its cradles, launched once it is clear of its point, or `beside` it out of its point as M6-T23 did)
   and tunes it (`standoff_m`, `recall_left`, `fighter_return_hull`, `retreat_hull`, `wait_s`, `raid_s`, `flee_mps`, `name`). Its run goes arriving, holding (it
   launches; a raid whose `then` is `stay` launches too, then stays), `standoff` (every 0.5 s it asks the pilots' shared
@@ -334,7 +333,7 @@ The first real capital hull, built ahead of M10's framework (M10-T05, T07) and m
   objective `carrier`. Its progress marks use NAV BETA's place, not the buoy (which a stray bolt can take), and it has
   arrived once the civilian has flown its route to the end, wherever a raid has chased it since.
 - **Per tick and per event.** Native: the docking paths. GDScript per tick: the carrier's engine and helm forces (as every
-  capital stand-in's), and applying the dock's poses. GDScript per event or at 2 Hz: the stand-off decision, recalls, the run's
+  capital's), and applying the dock's poses. GDScript per event or at 2 Hz: the stand-off decision, recalls, the run's
   state changes.
 - **Console.** Command `carrier [status|launch|recall|hurt|kill|charge]`; `transit docked`; provider `carriers` gains `docked`,
   `returning`, `launched`, `recovered`, `left_behind`, `hull`, and with M8-T08 `flee`, `move`, `drive_left_s`,

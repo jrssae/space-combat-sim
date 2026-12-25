@@ -2,8 +2,7 @@ class_name CapitalBody
 extends RigidBody3D
 ## What every capital body shares (M10-T07): a Newtonian rigid body with no damping, a `Targetable` of kind capital and a
 ## `Damageable`, a side, a jump drive, and the hand-over to the low-attention tier. The tier director, the destruction director
-## and the jump points take any capital through this class: the bench's `CapitalStandin` boxes and the real
-## `CapitalShip`.
+## and the jump points take any capital through this class; the game's are `CapitalShip`s.
 ##
 ## In the tier a capital is a row holding `cruise_velocity` (the tier's capital law, §17.14); a subclass keeps that velocity as
 ## the one it means to fly.
@@ -15,7 +14,7 @@ var cruise_velocity: Vector3 = Vector3.ZERO
 var world: WorldFrame = null
 var targetable: Targetable = null
 var damageable: Damageable = null
-## The hull's numbers; null for the bench's boxes.
+## The hull's numbers; null for a body with no spec.
 var spec: ShipSpec = null
 ## Where it opens its own jump point (`{position}` in its frame), empty for a hull that gives none.
 var jump_anchor: Dictionary = {}
@@ -74,7 +73,7 @@ func jump_hold_range_m() -> float:
 
 
 ## Orders for the helm: the bow toward `heading` (World; zero holds it where it is) and `velocity` to hold (World frame).
-## A bench box has no helm: it holds the velocity only.
+## A body with no helm holds the velocity only.
 func set_course(_heading: Vector3, velocity: Vector3, _close_in: bool = false) -> void:
 	cruise_velocity = velocity
 
@@ -84,12 +83,7 @@ func course_heading() -> Vector3:
 	return Vector3.ZERO
 
 
-## One tick of the engines of a hull whose owner steps them (a bench box); a capital ship's fly in the native flight step.
-func step_engines(_delta: float) -> void:
-	pass
-
-
-## The class a raid asks its carrier by (`CarrierPool`): a bench box's class, a real hull's capital class.
+## The class a raid asks its carrier by (`CarrierPool`): a real hull's capital class.
 func carrier_class() -> StringName:
 	return &""
 
@@ -103,7 +97,7 @@ func stow() -> void:
 	leave_play()
 
 
-## Whether it is a disabled hulk (M10-T10, D12.7): no power or no control, not destroyed. The bench's boxes never are.
+## Whether it is a disabled hulk (M10-T10, D12.7): no power or no control, not destroyed.
 func is_hulk() -> bool:
 	return false
 

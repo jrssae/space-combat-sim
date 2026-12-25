@@ -15,7 +15,7 @@ src/ai/tier_director.gd          TierDirector: a child of World at -12 (before t
                                  promotion and demotion, the row and body handover; the `tier` console provider
 src/game/ship_pool.gd            park_in_tier, return_from_tier; release takes a tiered ship's row with it
 src/ship/ship_body.gd            park_for_tier, unpark_from_tier, assist_state, set_assist_state, hulk
-src/perf/standins/capital_standin.gd   park_for_tier, unpark_from_tier; the director skips a parked capital's engines and weapons
+src/capital/capital_body.gd      park_for_tier, unpark_from_tier: any capital; its helm and weapons skip a parked one
 ```
 
 - **Why.** At `battle` 500 half the fighters and most capitals are more than 10 km from the player, out of sensor range of
@@ -40,7 +40,7 @@ src/perf/standins/capital_standin.gd   park_for_tier, unpark_from_tier; the dire
   through `kernels::flight::tick` with the beat's dt: the engines' force (nozzles, RCS, the assist's cap; the pull is
   added every tick, below) over the mass is the acceleration; the RCS torque plus each nozzle force's moment about the centre of mass, turned into
   the body frame and divided by the spec's inertia, the angular acceleration; the spec's speed limit clamps every tick. A
-  capital follows `CapitalStandin.cruise_force`'s law (toward its cruise at 2 m/s^2 at most, holding off the pull) and keeps
+  capital follows the capital law (toward its cruise at 2 m/s^2 at most, holding off the pull) and keeps
   its attitude. A hulk holds no force and no brain: it coasts on its last motion and is never removed for being idle (M10's
   disabled hulks, `docs/roadmap.md`). The pull (M6-T07) is the World frame's residual, worked out for every row at once from
   the tick's one sample (`Frame::residual_rows`, the bits a ship at the same place gets) and applied every tick on top of the
@@ -110,7 +110,7 @@ src/perf/standins/capital_standin.gd   park_for_tier, unpark_from_tier; the dire
   the sync), `director_us`. Provider `perf` and the bench's entity counts gain `tier_fighters` and `tier_capitals`;
   `fighters_far` counts a tiered fighter as far.
 - **Tests.** `test_tier` (the integrator on a hand-held tick: coasting keeps the velocity and spin bit for bit, the pull equals
-  the stand-in's, a held command pushes and the ceiling holds, the assist's held acceleration, the capital's cap, a hulk drifts
+  a near ship's, a held command pushes and the ceiling holds, the assist's held acceleration, the capital's cap, a hulk drifts
   and stays, the rows join the scan after the statics flagged tier, a rebase shifts rows and pull once, the candidate walks,
   take hands the state back exactly), `test_tier_handover` (above), `test_sim_core` (the tier's guard; `slot_of` bounded over
   spawn and release cycles, an old handle to a reused slot refused), `test_world_frame` (the rebase and the parked body).
@@ -118,11 +118,10 @@ src/perf/standins/capital_standin.gd   park_for_tier, unpark_from_tier; the dire
 **Tier brains and fire (T22).**
 
 ```
-native/src/tier_fire.rs          the fighter shot's chance, the seeded roll, the soft fire gate, the far capitals' chances and their
-                                 nearest hostile fighter; engine-free, under test_sim_core's guard
+native/src/tier_fire.rs          the fighter shot's chance, the seeded roll, the soft fire gate, the rams' touch; engine-free, under test_sim_core's guard
 native/src/brain_step.rs         a hosted driver handed to the tier thinks on the tier's beat in the AI step's job
 native/src/cannons.rs            a tier ship's parked cannon fires through its own gate in a pass of its own; each shot a roll
-native/src/weapon_rows.rs        a far capital's guns, beams and interceptors once a second, its launches resolved at launch
+native/src/capital_far_fire.rs   a far capital's guns, launchers and interceptors as rolls (T85, section 22.14)
 native/src/sim_core/hits.rs      the hit sweep's rows: the hull rows, then the tier rows (sweep_rows), then the far drums (sweep_columns)
 src/ai/tier_director.gd          hands a fighter's driver to the tier, lands the rolled hits, keeps a row's hull, the costs
 src/combat/destruction_director.gd   a tier death where its row flew; every death's blast on its killing hit
@@ -189,18 +188,9 @@ src/combat/destruction_director.gd   a tier death where its row flew; every deat
   pose and hurts its `Damageable` (no flash on a parked node). The ram phase, the strike target, the mines' blasts and the
   near turrets keep to the hull rows (a tier ship is not rammed, struck or turret-targeted by near ships). The director
   watches each tiered body's `damaged` and writes its hull to the row, which the brains read.
-- **A far capital's fire** (`ScsWeaponRows.step`): once a second each (staggered), its guns roll as one group against the
-  nearest hostile fighter within 4 km (near or tier; `tier_fire::turret_chance`: the gun's 1.5 degree gate and the fighter's
-  manoeuvres over the bolt's flight), its beams (each every 2 s, alternate seconds) against the nearest within the strike
-  reach when it is inside 3 km (0.95), and its interceptors remove up to two hostile missiles each within 1.5 km (the near
-  interceptors' pick, sharing their spent mask; a removal is certain, as a near interceptor's shot is, not a roll). Its
-  launches join the mix's top-up in turn: a far capital's missile is resolved at launch (the hit rolled from the range,
-  `missile_chance`), counts in flight until it would arrive (350 m/s), and then is shot down when an interceptor hostile to
-  it (on a near or a tier capital) came within its reach of the missile's path (from its capital to the target) with a shot
-  to spare that second (two a second each),
-  else lands if it rolled a hit and the target still flies, is not a hulk, and is on the hull life it was launched at
-  (`Damageable.life`, bumped by every restore: a released and re-used pool ship is not the same target). The standin
-  director lands the hits through `land_hits`.
+- **A far capital's fire** is `CapitalGuns`' far part (section 22.14, `capital_far_fire.rs`): once a second its mounts' shots at each
+  target are rolled, its rounds count in flight until they would arrive, and `FarCapitalFire` lands what strikes. A ship that goes
+  back to its pool takes the rounds on their way to it with it (`TierDirector.forget`), so none lands on who flies it next.
 - **Rams** (fix round 1). A committed rammer (its row command's `ram`, which the tier thinks note too) meeting its target
   where one of the two is a tier row, tier against tier or near against tier, lands ram damage once on first contact: the
   core finds the pairs whose straight paths come within 0.7 of their bounding radii summed over the tick
@@ -258,7 +248,7 @@ src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker i
 ```
 
 - **Drawn.** At demotion the director gives a row the class of what its body draws far away (`FarHulls.class_of_ship`: a ship's
-  hull and the far mesh that takes over from it; `class_of`: a stand-in's `drawn_mesh()`, the box look sharing one mesh per class; a capital's below) and its paint
+  hull and the far mesh that takes over from it; a capital's below) and its paint
   (`FarDots.asset_paint`).
   Since M7-T26 each frame `FarDots.view_rows` tells the core the camera (`tier_set_view`), and a row whose radius covers fewer than
   `settings.far_ship_dot_px` is a dot instead of its hull (back a tenth inside, a visual-only column `dotted`): a fighter beyond
@@ -316,11 +306,11 @@ src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker i
   reading to 17 km; a destroyer (307 m) 36, 142 and 570 km; a carrier (614 m) 71, 284 and 1 140 km; at 2 160 lines all twice
   as far. The first build switched at 250 and 800 bounding radii and sized the flash from the energy alone (3 m for a raider,
   48 m for a carrier), so the flash took over already under its own visibility bar. A tier death flashes where the row flew. A
-  capital stand-in's death (`DestructionDirector.watch_capital`) is drawn the same way, takes the capital out of play and out
-  of the tier, and emits `capital_destroyed`; the stand-ins' counts leave a dead capital and its weapons out. Every death's
+  capital's death (`DestructionDirector.watch_capital`) is drawn the same way, takes the capital out of play and out
+  of the tier, and emits `capital_destroyed`; the bench's counts leave a dead capital and its weapons out. Every death's
   killing hit carries its blast's energy, radius and point (M10).
 - **Mines on the rows.** A mine's trigger, touch (M7-T64) and blast read the sweep's rows (the near hulls, then the tier rows), so
-  a tier ship sets a mine off and is hurt by it, in the core's order; `StandinDirector`'s GDScript walk of the hulls is gone (Q68).
+  a tier ship sets a mine off and is hurt by it, in the core's order (Q68).
 - **The default.** `tier_radius_m` is 10 000 again. The far-ship tests read where a tier ship flies and whether it is in play
   (`TierDirector.flying_position`, `flying_velocity`, the pool's in-play list), not its parked node.
 - **Console.** Provider `tier` gains `proxy_dots`, `proxy_hulls`, `proxy_us`, `flashes`, `cleared`; `kill target` destroys any

@@ -3,7 +3,7 @@ extends RefCounted
 ## What a kind of ship in the low-attention tier is drawn with, for `FarHulls`: every mesh its body would show out there, as the
 ## batches of instances the native core fills each frame (`tier_set_look`, `native/src/tier_draw.rs`).
 ##
-## A fighter or a stand-in is one mesh, a freighter its hull and the far mesh that takes over from it. A capital is its body's own picture, taken apart once and shared by every ship
+## A fighter is one mesh, a freighter its hull and the far mesh that takes over from it. A capital is its body's own picture, taken apart once and shared by every ship
 ## of its type: each piece's full meshes and the far levels that take over from them (`FarMeshRange.in_tier`), its rotating sections on
 ## their pivots, its gun pairs in the poses each ship holds them in, and the lights at its masts; a hulk's hull is dark, and one with its outside
 ## lights off shows its drive's alone.

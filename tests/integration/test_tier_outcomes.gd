@@ -17,9 +17,8 @@ extends TestSteps
 ##   seeds); the tier's win share
 ##   (the side with the larger share of its hull left after 30 s) within one seed in three of full fidelity's, the spread the
 ##   sweep showed between neighbouring counts; each seed's hits within a factor of two.
-## - A cruiser with 8 guns and 2 beams against 12 invulnerable fighters, 30 s: their hull loss (damage over hull) within 15 %.
-## - Far missiles: a cruiser launching at fighters about a hostile guard cruiser with interceptors, 30 s: the share shot
-##   down within 15 %.
+## - A cruiser (a Hyperion) against 12 invulnerable fighters, 30 s: their hull loss (damage over hull) within 15 %.
+## - Far missiles: a cruiser launching at a hostile Omega with interceptors, 180 s (it launches slowly): the share shot down within 15 %.
 ## Real pooled ships, drivers, Jolt, the hit resolver and the core, on the threaded step (M4-T37 ended Q54's both-schedules rule).
 ## The duel runs in the gate (a slow file); the even fight, the cruiser and the far missiles are balance tests (GUT_BALANCE=1,
 ## `scripts/run_tests.sh --balance`).
@@ -27,6 +26,7 @@ extends TestSteps
 const SCHEDULES: Array[StringName] = [&"threaded"]  # M4-T37: the inline step and Q54's both-schedules rule are gone
 const SEEDS: Array[int] = [1, 2, 3]
 const FIGHT_TICKS: int = 1800
+const MISSILE_TICKS: int = 10800
 const DUEL_SHOTS: int = 1000
 ## The engagements a duel samples, whatever the shot count: Q76's two-cannon Starfury fires twice the bolts, so 1 000 shots
 ## came in half the rounds, and the to-hit rate of two rounds swings more than the model's 10 % (seeds from 50 000 hold).
@@ -287,7 +287,7 @@ func test_a_cruiser_against_twelve_fighters_in_the_tier_hurts_them_as_at_full_fi
 
 func _cruiser_fight(tier_on: bool, schedule: StringName) -> Dictionary:
 	await _world(12, 0, tier_on, schedule)
-	var cap: CapitalStandin = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", FIGHT_AT, Vector3(0.0, 0.0, -30.0))
+	var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", FIGHT_AT, Vector3(0.0, 0.0, -30.0))
 	cap.damageable.invulnerable = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -305,7 +305,7 @@ func _cruiser_fight(tier_on: bool, schedule: StringName) -> Dictionary:
 	var damage: float = 0.0
 	for h: Array in w.hits:
 		damage += float(h[2])
-	w.standins.clear()
+	w.free_capitals()
 	return {"loss": damage / hull, "hits": w.hits.size(), "capital_tiered": capital_tiered}
 
 
@@ -327,29 +327,24 @@ func test_far_missiles_are_shot_down_at_the_rate_near_ones_are() -> void:
 				"%s: the share shot down within 15 %% (%.3f against %.3f)" % [schedule, share_tier, share_full])
 
 
-# A cruiser keeping four missiles in the air at 12 invulnerable raiders spread round a hostile guard cruiser with its
-# interceptors, 30 s: what was launched (after the first second) and shot down.
+# A cruiser launching at an invulnerable hostile Omega with its interceptors, whose own guns are held, for `MISSILE_TICKS`:
+# what was launched and shot down.
 func _missile_fight(tier_on: bool, schedule: StringName) -> Dictionary:
-	await _world(12, 0, tier_on, schedule)
+	await _world(0, 0, tier_on, schedule)
 	w.tier.seed_value = 5
-	var cap: CapitalStandin = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", FIGHT_AT)
-	var guard: CapitalStandin = w.cruiser(Factions.RAIDERS, "GUARD", FIGHT_AT + Vector3(0.0, 300.0, -4000.0))
+	var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", FIGHT_AT)
+	var guard: CapitalShip = w.cruiser(Factions.RAIDERS, "GUARD", FIGHT_AT + Vector3(0.0, 300.0, -4000.0), Vector3.ZERO, &"ea_omega")
 	cap.damageable.invulnerable = true
 	guard.damageable.invulnerable = true
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 21
-	for i: int in 12:
-		var off := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.5, 0.5), rng.randf_range(-1.0, 1.0)).normalized()
-		var at: Vector3 = FIGHT_AT + Vector3(0.0, 0.0, -4000.0) + off * rng.randf_range(400.0, 3000.0)
-		var c: Combatant = w.pool.acquire("RAIDER %d" % (i + 1), w.world.to_universe(at), Basis.IDENTITY, Vector3.ZERO, IdleBrain.new())
-		c.damageable.invulnerable = true
+	var guns: CapitalGuns = CapitalGuns.of(w.world)
+	guns.hold(guard, true)
 	await _ticks(60)
 	var tiered: bool = cap.is_tier_parked() and guard.is_tier_parked()
-	w.standins.missile_target = 4
-	var launched0: int = w.standins.missile_launches
-	var down0: int = w.standins.missile_intercepts
-	await _ticks(FIGHT_TICKS)
-	var out: Dictionary = {"launched": w.standins.missile_launches - launched0, "shot_down": w.standins.missile_intercepts - down0,
-			"tiered": tiered}
-	w.standins.clear()
+	var far0: PackedInt64Array = guns.far_readouts()
+	guns.reset_stats()
+	await _ticks(MISSILE_TICKS)
+	var far: PackedInt64Array = guns.far_readouts()
+	var out: Dictionary = {"launched": guns.missiles_launched + far[2] - far0[2],
+			"shot_down": guns.downed[2] + guns.downed[3] + far[4] - far0[4], "tiered": tiered}
+	w.free_capitals()
 	return out

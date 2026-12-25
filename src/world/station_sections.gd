@@ -7,7 +7,7 @@ extends RefCounted
 ## writing `health` or `max_health` writes the store.
 
 ## A section's health when whole (about 830 raider bolts of 6). T07's fix round set it so a 12-raider raid leaves visible
-## damage and a cruiser stand-in's whole fight does not lose a section; T10 tunes it again with its raids.
+## damage and a cruiser's whole fight does not lose a section; T10 tunes it again with its raids.
 const SECTION_HEALTH: float = 5000.0
 ## A point this far outside every section's box of its body still lands in the nearest one (a hit on a hull plate's skin).
 const SNAP_M: float = 50.0

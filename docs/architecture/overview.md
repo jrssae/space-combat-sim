@@ -31,11 +31,11 @@ One folder per area; a class is one file with the same name in snake case.
 | `src/audio/` | Buses, engine voices, gun sounds, capitals' event sounds | `AudioDirector`, `EngineVoices`, `GunSounds`, `CapitalSounds` |
 | `src/frontend/` | Boot, the menus, the loading screen, the debrief | `Boot`, `FrontEnd`, `MenuFrame`, `LoadingScreen`, `SettingsScreen`, `ControlsScreen` |
 | `src/console/` | The debug console's pure parts and its two canvas layers | `ConsoleRegistry`, `ConsoleUI`, `FpsCounter`, `ConsoleLogger` |
-| `src/perf/` | The native core facade, the brain batch, the library loader, the stand-ins (`perf/standins/`), benchmarks | `SimCore`, `BrainBatch`, `NativeLib`, `NativeBrains`, `StandinDirector`, `BenchRunner`, `PerfProbe`, `LoadWatch`, `WorkerMarker` |
+| `src/perf/` | The native core facade, the brain batch, the library loader, benchmarks | `SimCore`, `BrainBatch`, `NativeLib`, `NativeBrains`, `BenchRunner`, `PerfProbe`, `LoadWatch`, `WorkerMarker` |
 | `src/ui/` | Fonts and fixed-width readouts | `GameFonts`, `ReadoutText` |
 | `src/debug/` | Session-only cheats | `DebugFlags` |
 
-No GDScript file passes 600 lines; the largest native files are `brain_maths.rs` (968) and `weapon_rows.rs` (906). `tests/size_ratchet.txt` lists every file over its limit.
+No GDScript file passes 600 lines; the largest native files are `turret_kernels.rs` (998) and `turret_rows.rs` (985). `tests/size_ratchet.txt` lists every file over its limit.
 
 ### `native/src/` (Rust, gdext)
 
@@ -113,7 +113,7 @@ Main (Node3D, main.gd)              process_mode ALWAYS (set in _ready), so Star
 ├── World (world_frame.gd)          PAUSABLE; auto_rebase_distance_m 5000, auto_boost_speed_mps 2000
 │   ├── CameraRig, Targets, Projectiles
 │   ├── Ships (ship_pool.gd), Effects, Fx (fx_pool.gd), Debris (debris_pool.gd), Audio (audio_director.gd)
-│   └── made at run time: SimCore, FlightBatch, TierDirector, Standins, CapitalFlight/Beams/Guns/Brains, ships, props
+│   └── made at run time: SimCore, FlightBatch, TierDirector, CapitalFlight/Beams/Guns/Brains, ships, props
 ├── Combat (process_mode 1)         HitResolver, RamResolver, DestructionDirector, WingDirector, WaveDirector
 ├── RenderStatus
 ├── Hud (CanvasLayer 40)
@@ -126,7 +126,7 @@ add `PipelineWatch`, then its hosts and directors as its own children in this or
 `CargoBayHost`, `FarPropHost`, `LaunchDirector`, `StationTraffic`, `AutopilotAbort`, `DockingDirector`, `ShipDocks`,
 `StationCommands`, `CapitalOrders`, `TourDirector`, the `MissionRunner` (when the scenario has a mission), `FlightReference`,
 `Letterbox`, `ShipSwapHost`, `PauseMenu`, then (from `MainWorldSetup.setup_perf`) `PerfProbe`, `BenchRunner`, `LookScene`, `StationScene`, the `EncounterDirector` (when the scenario has a pool file), `CommsMenuDirector`, `TargetMenuDirector`, `NavGoto`, `ShaderWarmup`.
-`MainWorldSetup.setup_perf` also adds the stand-ins and attaches the tier and capital nodes under `World`. A host declares
+`MainWorldSetup.setup_perf` also attaches the tier and capital nodes under `World`. A host declares
 `var services: GameServices`; Main sets it before `add_child`, and factories take `services` first (`MissionRunner.create(services, scenario)`). Never add a `Main` field
 or a `get_parent() as Main` cast: put what the host needs on `GameServices` (`src/game/game_services.gd`).
 
@@ -158,7 +158,7 @@ and `Main` before `World`'s children. Jolt steps after the last node.
 | -11 | `SimCore` | `sync_in`: the engine into the core's rows | `src/perf/sim_core.gd:48` |
 | -10 | `AiPilotDriver` (per AI ship) | hands its inputs to the batch | `src/ai/ai_pilot_driver.gd:158` |
 | -9 | `SimCore/BrainBatch` | joins last tick's AI job, applies its commands, launches this tick's | `src/perf/brain_batch.gd:28` |
-| -5 | `CapitalBrains`, `StandinDirector`, `FlightReference` | capital thinks; stand-ins; the player's reference frame | `src/capital/capital_brains.gd:20`, `src/perf/standins/standin_director.gd:26`, `src/world/flight_reference.gd:15` |
+| -5 | `CapitalBrains`, `FlightReference` | capital thinks; the player's reference frame | `src/capital/capital_brains.gd:20`, `src/world/flight_reference.gd:15` |
 | -1 | `FlightBatch`, `CapitalFlight` | every AI ship's flight step in one native call | `src/ship/flight_batch.gd:28`, `src/capital/capital_flight.gd:18` |
 | 0 | `SimClock`, `DebugConsole`, `Main`, `World`, ships | clock; console waits; player input to `combatant.apply_commands`; rebase and boost; each ship | `PlayerControls.step` (`src/game/player_controls.gd`), called from `Main._physics_process` |
 | 1 | `SimCore/SimCoreStep` | cannon gates and owned bolts | `src/perf/sim_core.gd:52` |
@@ -210,7 +210,7 @@ What to keep in mind, from the code:
 
 - The player is reassigned at run time: `GameServices.adopt_player` sets `combatant`, `ship`,
   `thrusters`, `cannon`; `ShipSwapHost` points the rest of the scene at the new ship. Some nodes keep their own copy, for example
-  `StandinDirector.player` (set in `MainWorldSetup.setup_perf`).
+  the waves' `player`.
 - Statics hold "the current one": `SimCore._current`, `BrainBatch._current`, `TierDirector._current`,
   `DestructionDirector._current`, `RamResolver._current`, `ShiftableRegistry._current`, `FramePasses._instance`.
 - `Game` sets `scenario_path`, `scenario_seed`, `encounters`, `player_ship`, `start_by_hull`, `mission_checkpoint` and

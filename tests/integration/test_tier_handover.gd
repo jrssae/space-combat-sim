@@ -76,11 +76,8 @@ func test_jolt_holds_only_the_near_bodies_and_the_counts_say_so() -> void:
 		for i: int in 6:
 			near.append(_raider("N%d" % i, Vector3(float(i) * 100.0, 0.0, -3000.0), IdleBrain.new()))
 			far.append(_raider("F%d" % i, Vector3(float(i) * 100.0, 0.0, -15000.0), IdleBrain.new()))
-		var near_cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.EARTH_ALLIANCE, "NEAR CAP",
-				world.to_universe(Vector3(2000.0, 0.0, -2000.0)), Basis.IDENTITY, Vector3.ZERO)
-		var far_cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.EARTH_ALLIANCE, "FAR CAP",
-				world.to_universe(Vector3(2000.0, 0.0, -20000.0)), Basis.IDENTITY, Vector3.ZERO)
-		standins.active = true
+		var near_cap: CapitalShip = _cruiser("NEAR CAP", Vector3(2000.0, 0.0, -2000.0))
+		var far_cap: CapitalShip = _cruiser("FAR CAP", Vector3(2000.0, 0.0, -20000.0))
 		await _ticks(4)
 		assert_eq(int(sim.core.tier_count()), 7, "%s: six far fighters and the far capital are tier rows" % schedule)
 		assert_eq(tier.tier_fighters(), 6)
@@ -96,14 +93,16 @@ func test_jolt_holds_only_the_near_bodies_and_the_counts_say_so() -> void:
 		for c: Combatant in pool.alive():
 			in_jolt += 1 if _in_jolt(c.ship) else 0
 		assert_eq(in_jolt, 6, "the bodies in Jolt are the near fighters")
-		assert_eq(standins.counts[StandinDirector.Count.FIGHTERS_NEAR], 6)
-		assert_eq(standins.counts[StandinDirector.Count.FIGHTERS_FAR], 6)
-		assert_eq(standins.counts[StandinDirector.Count.TIER_FIGHTERS], 6)
-		assert_eq(standins.counts[StandinDirector.Count.TIER_CAPITALS], 1)
+		var parts: int = 0  # the near capital's own moving parts (its turning guns, its docking collars), each a row
+		for id: int in sim.core.body_ids():
+			var node := instance_from_id(id) as Node
+			assert_false(node != null and far_cap.is_ancestor_of(node), "the far capital's parts are no rows")
+			parts += 1 if node != null and near_cap.is_ancestor_of(node) else 0
 		var rows: int = int(sim.core.row_count())
-		assert_eq(rows, 1 + 6 + 1 + 7, "the player, six near fighters, the near capital, and seven tier rows")
+		assert_eq(rows - parts, 1 + 6 + 1 + 7, "the player, six near fighters, the near capital, and seven tier rows")
 		gut.p("%s: %d active 3D objects by the engine's monitor" % [schedule, int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS))])
-		standins.clear()
+		near_cap.free()
+		far_cap.free()
 		for c: Combatant in pool.alive():
 			pool.release(c)
 		await _ticks(2)
@@ -204,16 +203,12 @@ func test_a_capital_leaves_with_its_turrets_and_fires_again_when_it_is_back() ->
 			await _rebuild()
 		_use_schedule(schedule)
 		Settings.set_value(&"tier_radius_m", 30000.0)  # everything near for now
-		var cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.EARTH_ALLIANCE, "CRUISER",
-				world.to_universe(Vector3(0.0, 0.0, -15000.0)), Basis.IDENTITY, Vector3(0.0, 0.0, -30.0))
+		var cap: CapitalShip = _cruiser("CRUISER", Vector3(0.0, 0.0, -15000.0), Vector3(0.0, 0.0, -30.0))
 		cap.damageable.invulnerable = true
 		var target: Combatant = _raider("TARGET", Vector3(0.0, 0.0, -17000.0), IdleBrain.new())
 		target.damageable.invulnerable = true
-		standins.active = true
-		var guns: int = cap.guns().size()
-		var gun_offsets: Array[Vector3] = []
-		for gun: TurretStandin in cap.guns():
-			gun_offsets.append(cap.to_local(gun.global_position))
+		var guns: int = CapitalGuns.of(world).mounts_of(cap).size()
+		assert_gt(guns, 0, "%s: a cruiser has guns" % schedule)
 		await _ticks(90)
 		var shots_near: int = _shots(cap)
 		assert_gt(shots_near, 0, "%s: the cruiser's guns fire at the hostile 2 km off" % schedule)
@@ -221,20 +216,19 @@ func test_a_capital_leaves_with_its_turrets_and_fires_again_when_it_is_back() ->
 		await _ticks(4)
 		assert_true(cap.is_tier_parked() and not _in_jolt(cap), "%s: 15 km out, the capital is a row" % schedule)
 		assert_true(_parked(target.ship), "%s: and so is its target" % schedule)
-		var at_demotion: int = _shots(cap)
+		var bolts: int = int(sim.core.bolt_count())
 		await _ticks(90)
-		assert_eq(_shots(cap), at_demotion, "%s: a tier capital's turrets fire no bolt (its fire is T22's group rolls)" % schedule)
-		assert_eq(cap.guns().size(), guns, "%s: the turrets are still its children" % schedule)
+		assert_lte(int(sim.core.bolt_count()), bolts, "%s: a tier capital's turrets fire no bolt: its fire is rolled" % schedule)
+		assert_eq(CapitalGuns.of(world).mounts_of(cap).size(), guns, "%s: the turrets are still its own" % schedule)
 		Settings.set_value(&"tier_radius_m", 30000.0)
 		await _ticks(4)
 		assert_true(_in_jolt(cap) and cap.visible, "%s: promoted, back in Jolt" % schedule)
-		for i: int in guns:
-			assert_lt(cap.to_local(cap.guns()[i].global_position).distance_to(gun_offsets[i]), 0.01, "%s: gun %d rides where it was" % [schedule, i])
 		var cruise: float = cap.linear_velocity.distance_to(Vector3(0.0, 0.0, -30.0))
 		assert_lt(cruise, 1.0, "%s: it kept its cruise (%s)" % [schedule, cap.linear_velocity])
-		await _ticks(90)
-		assert_gt(_shots(cap), at_demotion, "%s: and its guns fire again" % schedule)
-		standins.clear()
+		var at_promotion: int = _shots(cap)
+		await _ticks(180)  # its pulse cannon's cycle is 2.4 s
+		assert_gt(_shots(cap), at_promotion, "%s: and its guns fire again" % schedule)
+		cap.free()
 
 
 func test_a_hulk_row_comes_back_as_a_hulk_and_goes_back_as_one() -> void:
@@ -418,9 +412,9 @@ func test_one_thread_and_six_give_the_same_rows_with_tier_rows_among_the_contact
 
 
 # Shots the capital's guns fired so far (the native rows' state pulled into the turrets).
-func _shots(cap: CapitalStandin) -> int:
-	standins.pull_native_state()
+func _shots(cap: CapitalShip) -> int:
+	var guns: CapitalGuns = CapitalGuns.of(world)
 	var total: int = 0
-	for gun: TurretStandin in cap.guns():
-		total += gun.shots
+	for k: int in guns.mounts_of(cap):
+		total += int(guns.state(k)["shots"])
 	return total

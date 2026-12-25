@@ -14,7 +14,7 @@ extends Node3D
 ## of the sky's behind it (an additive bolt keeps about 3 % of its light under TAA, an opaque one most of it), and a bolt new
 ## to its slot is drawn collapsed for its first frame (`BoltSlotQuarantine`), so no slot's last frame belongs to another bolt.
 ##
-## Looks are registered once per weapon spec (`look_for`), shared by the cannon kernel and the stand-ins; a bolt a node
+## Looks are registered once per weapon spec (`look_for`), shared by the cannon kernel and the capitals' guns; a bolt a node
 ## draws (a beam, a missile) has `SimCore.LOOK_NONE`.
 
 ## The longest the chase view's enlargement draws a bolt (M7-T51): a heavy cannon's 40 m pulse stays true size instead of a

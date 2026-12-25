@@ -1,7 +1,7 @@
 class_name TierWorld
 extends RefCounted
 ## A small world for the low-attention tier's fire tests (M4-T22): its own physics space, the pool of raiders and allied
-## Starfuries, the player at the origin, the stand-ins, the core, the tier director, the hit resolver and the destruction
+## Starfuries, the player at the origin, the core, the tier director, the hit resolver and the destruction
 ## director, so a fight runs the same way near the player or far out in the tier. Build it under a test node with `build`.
 
 const SETTINGS: Array[StringName] = [&"sim_step",
@@ -12,12 +12,13 @@ var world: WorldFrame
 var projectiles: Node3D
 var pool: ShipPool
 var player: Combatant
-var standins: StandinDirector
 var sim: SimCore
 var tier: TierDirector
 var resolver: HitResolver
 var destruction: DestructionDirector
-## Hits that reached a hull (`hit_taken`) by target body id, and every hit seen, as `[target, shooter, damage]`.
+## The capitals `cruiser` made.
+var capitals: Array[CapitalShip] = []
+## Hits that reached a hull (`hit_taken`, and a far capital's `hits_landed`) by target body id, and every hit seen, as `[target, shooter, damage]`.
 var hits_by_target: Dictionary[int, int] = {}
 var hits: Array = []
 
@@ -70,16 +71,9 @@ func build(parent: Node, raiders: int, allies: int) -> void:
 		pool.prepare(ShipPool.DEFAULT_TYPE, raiders)
 	if allies > 0:
 		pool.prepare(ShipPool.ALLY_TYPE, allies)
-	standins = StandinDirector.new()
-	standins.name = "Standins"
-	standins.world = world
-	standins.projectiles = projectiles
-	standins.ships = pool
-	standins.player = player.ship
-	world.add_child(standins)
 	FlightBatch.attach(world)
 	sim = SimCore.attach(world)
-	tier = TierDirector.attach(world, pool, standins)
+	tier = TierDirector.attach(world, pool)
 	resolver = HitResolver.new()
 	resolver.name = "HitResolver"
 	space.add_child(resolver)
@@ -88,7 +82,8 @@ func build(parent: Node, raiders: int, allies: int) -> void:
 	space.add_child(destruction)
 	destruction.setup(world, pool, null, null, player)
 	for c: Combatant in pool.all_ships():
-		c.damageable.hit_taken.connect(_on_hit.bind(c))
+		c.damageable.hit_taken.connect(_on_hull_hit.bind(c.ship.get_instance_id()))
+		c.damageable.hits_landed.connect(_on_far_hits.bind(c.ship.get_instance_id()))
 
 
 ## Tears the world down (call before building another in the same test).
@@ -110,11 +105,35 @@ func fighter(type: StringName, display_name: String, at: Vector3, seed_value: in
 	return pool.acquire(display_name, world.to_universe(at), basis, velocity, brain, type)
 
 
-## A cruiser of `faction` at `at`, cruising at `velocity`.
-func cruiser(faction: StringName, display_name: String, at: Vector3, velocity: Vector3 = Vector3.ZERO) -> CapitalStandin:
-	var cap: CapitalStandin = standins.add_capital(&"cruiser", faction, display_name, world.to_universe(at), Basis.IDENTITY,
-			velocity)
-	standins.active = true
+## A real cruiser (a Hyperion with nothing aboard) of `faction` at `at` (World-local, m), called `display_name`, on course at
+## `velocity`; or the capital of catalogue type `type`.
+func cruiser(faction: StringName, display_name: String, at: Vector3, velocity: Vector3 = Vector3.ZERO,
+		type: StringName = &"ea_hyperion") -> CapitalShip:
+	var cap: CapitalShip = place_capital(world, type, faction, display_name, at, velocity)
+	capitals.append(cap)
+	cap.damageable.hit_taken.connect(_on_hull_hit.bind(cap.get_instance_id()))
+	cap.damageable.hits_landed.connect(_on_far_hits.bind(cap.get_instance_id()))
+	return cap
+
+
+## Takes the capitals out of play.
+func free_capitals() -> void:
+	for cap: CapitalShip in capitals:
+		cap.free()
+	capitals.clear()
+
+
+## A real capital of catalogue type `type` in `p_world` at `at` (World-local, m), nothing aboard, on course at `velocity`; null
+## when its hull is not generated.
+static func place_capital(p_world: WorldFrame, type: StringName, faction: StringName, display_name: String, at: Vector3,
+		velocity: Vector3 = Vector3.ZERO) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(type, faction, display_name, velocity)
+	if cap == null:
+		push_error("%s is not generated (scripts/gen_assets.sh)" % type)
+		return null
+	BenchShips.empty_hangar(cap)
+	p_world.spawn(cap, p_world.to_universe(at))
+	cap.set_course(Vector3.ZERO, velocity)
 	return cap
 
 
@@ -136,9 +155,14 @@ static func hull_left(ships: Array[Combatant]) -> float:
 	return left
 
 
-func _on_hit(info: HitInfo, c: Combatant) -> void:
-	if info.cause != HitInfo.CAUSE_BOLT:
-		return
-	var id: int = c.ship.get_instance_id()
-	hits_by_target[id] = int(hits_by_target.get(id, 0)) + 1
-	hits.append([id, info.shooter_id, info.damage])
+func _on_hull_hit(info: HitInfo, id: int) -> void:
+	if info.cause == HitInfo.CAUSE_BOLT:
+		hits_by_target[id] = int(hits_by_target.get(id, 0)) + 1
+		hits.append([id, info.shooter_id, info.damage])
+
+
+# A far capital's rolled hits land as one summary a tick instead (`FarCapitalFire`).
+func _on_far_hits(summary: HitSummary, id: int) -> void:
+	if summary.cause == HitInfo.CAUSE_BOLT:
+		hits_by_target[id] = int(hits_by_target.get(id, 0)) + summary.hits
+		hits.append([id, summary.last_shooter, summary.damage])

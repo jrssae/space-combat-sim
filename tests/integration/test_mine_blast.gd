@@ -7,7 +7,7 @@ const DT: float = 1.0 / 60.0
 
 var world: WorldFrame
 var effects: Node3D
-var standins: StandinDirector
+var field: BenchField
 var director: DestructionDirector
 var camera: Camera3D
 var sim: SimCore
@@ -34,13 +34,8 @@ func before_each() -> void:
 	camera = Camera3D.new()
 	world.add_child(camera)
 	camera.make_current()
-	standins = StandinDirector.new()
-	standins.name = "Standins"
-	standins.world = world
-	standins.projectiles = projectiles
-	world.add_child(standins)
-	standins.set_physics_process(false)  # stepped by hand
-	sim = SimCore.for_tree(get_tree())
+	field = BenchField.attach(world)
+	sim = SimCore.attach(world)
 	now_s = SimClock.now() + 100.0
 	sounds.clear()
 	director.mine_exploded.connect(func(at: Vector3) -> void: sounds.append(at))
@@ -56,7 +51,6 @@ func after_each() -> void:
 func _step() -> void:
 	sim.sync_now()
 	MineField.step_all(now_s, DT)
-	standins.step(DT, now_s)
 	now_s += DT
 
 
@@ -64,7 +58,7 @@ func _mines(offsets: Array[Vector3]) -> MineField:
 	var rows: Array[Dictionary] = []
 	for at: Vector3 in offsets:
 		rows.append({"offset": at, "faction": Factions.RAIDERS})
-	return standins.add_mines(rows, world.to_universe(Vector3.ZERO))
+	return field.add_mines(rows, world.to_universe(Vector3.ZERO))
 
 
 func _explosions() -> Array[ExplosionView]:

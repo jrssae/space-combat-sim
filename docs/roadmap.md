@@ -171,7 +171,7 @@ here (the maintainer, 2026-11-08). Details, evidence and suggested fixes: `docs/
 | L4 | the rebase cascade (statics shifted natively, the cached solid shifted in place, hidden ships skipped) | M6; done, M6-T06 and T21 (AC2 restated) |
 | L15 | the bench reads and writes `res://reports`, which an exported build does not have | M8; done, M8-T14 (`BenchPaths`: `user://reports` there) |
 | L10 | an explosion builds meshes and materials per death | M10 (the staged capital break-up rewrites it) |
-| L11 | the stand-in counters walk every ship each tick | M10 (M10 replaces the stand-ins) |
+| L11 | the stand-in counters walked every ship each tick | M10; done, M10-T45 |
 
 ## Carried from M7 (2026-11-15)
 

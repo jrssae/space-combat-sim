@@ -77,8 +77,8 @@ src/ship/flight_batch.gd         the four classes read the core (their own loads
   loads, the engine seam) and the files of the four classes.
 - **Every world attaches the core, one hull read (M4-T42).** Until M4-T42 only a world with batched ships had a core
   (`FlightBatch.attach` made it), so free flight (no ship pools), bare test worlds and their resolvers each read the tree
-  their own way. Now `WorldFrame` attaches its `SimCore` as it becomes ready, and the stand-ins attach it when they get
-  capitals or mines. One world per tree (the game only ever has one): a second world, while the first world's core is
+  their own way. Now `WorldFrame` attaches its `SimCore` as it becomes ready, and a field of mines attaches it when it is
+  laid. One world per tree (the game only ever has one): a second world, while the first world's core is
   live, is refused its core with one error, and nothing takes over when the core's world leaves. The paths for a world
   with no core are gone: the body registry with `from_registry` and `from_tree`, the hit
   resolver's walk of hulls and bolts, the ram resolver's walk and its contact read per hull, the flight batch's server

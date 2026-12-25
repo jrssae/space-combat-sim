@@ -44,7 +44,7 @@ scripts/class_budget_probe.sh            the GPU test behind the budgets (a flee
 
 ```
 src/capital/capital_body.gd        CapitalBody (RigidBody3D): what every capital shares (no damping, Targetable, Damageable, side,
-                                   jump drive, tier hand-over); CapitalStandin (bench, until T45) and CapitalShip extend it
+                                   jump drive, tier hand-over); CapitalShip extends it
 src/capital/capital_ship.gd        CapitalShip: a catalogue capital built from its spec and manifest (T05's framework); the build, surfaces
                                    and drive refit are `capital_assembly.gd`, `capital_surfaces.gd`, `capital_propulsion.gd`
 src/capital/capital_rotor.gd       CapitalRotor (AnimatableBody3D): one rotating section, put where the core has it
@@ -146,7 +146,7 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   wall, and a ram on a rotor takes the rotor's motion but not its skin's own turn (a few m/s at the test hull). The tier's
   capital law caps at 2 m/s^2 whatever the hull. Engines with unequal shares fly as equal until the step takes a thrust per
   nozzle. The raider strike carrier is a `CapitalShip` since M10-T122 (Q155): no retros, side thrusters, its cradle dock as
-  `ship.pads` (a lost section loses its cradles); `CapitalStandin` is the bench's boxes only.
+  `ship.pads` (a lost section loses its cradles).
 
 ### §22.3 Organic hulls and the sheen layer (D12.2; T06)
 
@@ -216,8 +216,7 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
 - **A capital's blast scales with its size and its power** (maintainer, after T09). The class rows are the blasts of a
   reference hull (cruiser: the test cruiser, 20000 hull points; capital: the Omega, 30000; dreadnought: 45000). A hull's death
   is its class row times `k = (hull / reference)^2 x damage_scale^0.5` (`hull` and `damage_scale`, the power ladder of Q54, from
-  `data/capitals/loadouts.json`), its radius and impulse times `sqrt(k)` (`blasts.scaling`; `BlastTable.hull_scale`). A stand-in
-  with no type id scales as the hull `blasts.stand_ins` names; a faction row (the ancients) is not scaled, and fighter, small
+  `data/capitals/loadouts.json`), its radius and impulse times `sqrt(k)` (`blasts.scaling`; `BlastTable.hull_scale`). A faction row (the ancients) is not scaled, and fighter, small
   craft and civilian rows, the Thunderbolt's heavy-fighter row and the tankers' fuel multipliers stay as they are. Reactor blasts
   that result (a launched raider dies within the "kills a raider" range; a Starfury, 300 hull points, within its own):
 
@@ -232,8 +231,8 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
 
   Civilians keep `civilian_death` (400 at the centre, 300 m; the tankers 600 at 375 m).
 - **Who blows.** Every death through `DestructionDirector`: a pooled hull's (and the player's) from where its explosion
-  starts; a capital's with the row of the section that blew (its first reactor's for a console kill or a stand-in), from that
-  section's centre. A missile's warhead (`HitResolver`, `MissileStandin`'s projectiles) blasts where it struck, on top of the
+  starts; a capital's with the row of the section that blew (its first reactor's for a console kill), from that
+  section's centre. A missile's warhead (`HitResolver`) blasts where it struck, on top of the
   impact, with the missile's shooter on its hits. The mines keep their flat damage until M10-T15 moves them onto this model
   (their flash already reads the table's `mine_prox` energy). The console's `blast` sets one off ahead of the player.
 - **Landing (native since M10-T76, Q70).** `BlastResolver.set_off(spec, centre, faction, shooter)` queues the blast on the
@@ -332,8 +331,7 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
 
 ### §22.13 Staged break-up (D12.8; T11)
 
-A `CapitalShip`'s death is a plan played over seconds, not one blast (a stand-in, `CapitalStandin`, keeps the single blast
-until T45 replaces it).
+A `CapitalShip`'s death is a plan played over seconds, not one blast.
 
 - **The plan.** `CapitalBreakup.from_ship` reads the dying ship once: its sections (kind, box, state), each section's break-up
   chunk (`hardpoints.json` `chunks[]`: offset, piece; a rotor's chunk turned as the rotor stopped) and collision piece, and its

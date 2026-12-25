@@ -24,7 +24,7 @@ mod sim_core;
 mod threads;
 mod v3;
 mod weapon_kernels;
-mod weapon_rows;
+mod weapon_maths;
 
 // M9-T04: the kernels' maths give the bits recorded on Linux, on every platform.
 #[cfg(test)]

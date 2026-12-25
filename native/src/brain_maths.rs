@@ -323,7 +323,7 @@ pub fn apply_seek(cmd: &mut FlightCmd, result: &Seek) {
 
 // --- InterceptMath -----------------------------------------------------------------------------------------------------
 
-const LINEAR_EPSILON: f64 = 1e-9;
+pub const LINEAR_EPSILON: f64 = 1e-9;
 
 /// `InterceptMath.solve`'s answer.
 #[derive(Clone, Copy, Debug)]

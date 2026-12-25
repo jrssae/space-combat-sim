@@ -208,7 +208,7 @@ func cannon_count() -> int:
 	return _cannons_by_slot.size()
 
 
-## Adds an owned bolt (a stand-in's gun shot) and returns its id (negative); -1 when the core does not own the bolts.
+## Adds an owned bolt (one no cannon fired) and returns its id (negative); -1 when the core does not own the bolts.
 func add_bolt(at: Vector3, velocity: Vector3, faction: StringName, shooter_id: int, weapon: WeaponSpec, now_s: float,
 		kind: int = KIND_BOLT) -> int:
 	if not bolt_rows_on():

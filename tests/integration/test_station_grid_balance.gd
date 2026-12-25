@@ -39,9 +39,18 @@ const RAIDER_AI: Dictionary = {"type": "ai", "profile": "raider", "orders": "att
 const HANG_MPS: float = 8.0
 const HANG_SHARE_MAX: float = 0.05
 const CAPITAL_CLASS: StringName = &"cruiser"
-## The capital's weapons as this file fires them (the stand-ins' own cadences, M4-T07 and T12).
-const GUN_INTERVAL_S: float = TurretStandin.SHOT_INTERVAL_S
+## The capital is a plain box armed by this file: eight guns along its spine, top and bottom in turn, two beams at its bow and
+## a missile launcher, each on its own cadence. Offsets are in its own frame, m.
+const GUNS: int = 8
+const GUN_INTERVAL_S: float = 1.0
+const GUN_MPS: float = 1000.0
+const BEAMS: Array[Vector3] = [Vector3(15.0, 22.0, -135.0), Vector3(-15.0, 22.0, -135.0)]
+const BEAM_INTERVAL_S: float = 2.0
+const BEAM_RANGE_M: float = 3000.0
+const BEAM_DAMAGE: float = 25.0
 const MISSILE_INTERVAL_S: float = 3.0
+const MISSILE_MPS: float = 350.0
+const MISSILE_LIFETIME_S: float = 20.0
 ## Ticks per real tick: the physics rate and the time scale raised together, so each step is still 1/60 s of sim time.
 const SPEED_UP: float = 8.0
 ## The parked raid's station damage over the three seeds, at least this many times the raid's with the batteries (M7-T41).
@@ -162,9 +171,9 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 	var enemies: Array[Node3D] = []
 	var hulls: Array[Damageable] = []
 	var rammed: Array[int] = [0]
-	var cap: CapitalStandin = null
+	var cap: BoxCapital = null
 	if capital:
-		cap = CapitalStandin.create(CAPITAL_CLASS, Factions.RAIDERS, "CRUISER", Vector3.ZERO)
+		cap = BoxCapital.create(CAPITAL_CLASS, Factions.RAIDERS, "CRUISER", Vector3.ZERO)
 		cap.world = scene.world
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_value
@@ -199,7 +208,7 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 	var heavy_damage: float = station.grid.of_kind(StationGrid.Kind.HEAVY)[0].weapon.damage
 	var station_id: int = station.get_instance_id()
 	scene.resolver.hit_resolved.connect(func(info: HitInfo) -> void:
-		if cap != null and info.shooter_id == cap.get_instance_id() and info.damage == BeamStandin.DAMAGE:
+		if cap != null and info.shooter_id == cap.get_instance_id() and info.damage == BEAM_DAMAGE:
 			beam_hits[0] += 1
 		elif info.faction == Factions.EARTH_ALLIANCE and info.target_id != station_id:
 			grid_hits[0] += 1 if info.damage == light_damage else 0
@@ -214,8 +223,8 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 	var limit: float = CAPITAL_LIMIT_S if capital else RAID_LIMIT_S
 	var next_gun: Array[float] = []
 	if cap != null:
-		for k: int in cap.guns().size():
-			next_gun.append(t0 + GUN_INTERVAL_S * float(k) / float(cap.guns().size()))
+		for k: int in GUNS:
+			next_gun.append(t0 + GUN_INTERVAL_S * float(k) / float(GUNS))
 	var next_beam: float = t0
 	var next_missile: float = t0 + 0.5
 	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
@@ -236,12 +245,12 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 			break
 		if cap != null and not cap.damageable.hull.destroyed:
 			var now: float = SimClock.now()
-			cap.step_engines(1.0 / 60.0)
+			_hold_still(cap)
 			_capital_fire(cap, station, now, next_gun)
 			if now >= next_beam:
-				next_beam += BeamStandin.INTERVAL_S
-				for k: int in cap.beams().size():
-					cap.beams()[k].fire(_aim(station, k), now, scene.bolts)
+				next_beam += BEAM_INTERVAL_S
+				for k: int in BEAMS.size():
+					_beam(cap, k, _aim(station, k), now, scene.bolts)
 			if now >= next_missile:
 				next_missile += MISSILE_INTERVAL_S
 				_missile(cap, station, scene, now)
@@ -271,27 +280,58 @@ func _fight(seed_value: int, capital: bool, parked: bool = false) -> Dictionary:
 
 
 # The capital's guns, each on its cadence, at the bow from where it sits.
-func _capital_fire(cap: CapitalStandin, station: Station, now: float, next_gun: Array[float]) -> void:
-	var guns: Array[TurretStandin] = cap.guns()
-	for k: int in guns.size():
+func _capital_fire(cap: BoxCapital, station: Station, now: float, next_gun: Array[float]) -> void:
+	for k: int in GUNS:
 		if now < next_gun[k]:
 			continue
 		next_gun[k] += GUN_INTERVAL_S
-		var from: Vector3 = guns[k].global_position
+		var from: Vector3 = cap.to_global(_gun_at(cap, k))
 		var direction: Vector3 = (_aim(station, k) - from).normalized()
-		TurretStandin.launch_bolt(cap, from, cap.linear_velocity + direction * TurretStandin.MUZZLE_SPEED_MPS, now)
+		SimCore.current().add_bolt(from, cap.linear_velocity + direction * GUN_MPS, cap.faction, cap.get_instance_id(),
+				_weapon(10.0, 4.2, Projectile.KIND_BOLT), now)
 
 
-# A missile from the capital's bow straight at the bow's hull (the stand-in's missile, unguided: its target does not move).
-func _missile(cap: CapitalStandin, station: Station, scene: TurretScene, now: float) -> void:
+# Where gun `k` sits: along the spine, on top and underneath in turn.
+static func _gun_at(cap: BoxCapital, k: int) -> Vector3:
+	var half: Vector3 = cap.half_extents()
+	var along: float = lerpf(-0.4, 0.4, float(k / 2) / float(GUNS / 2 - 1)) * cap.length_m()
+	return Vector3(0.0, (half.y + 3.0) * (1.0 if k % 2 == 0 else -1.0), along)
+
+
+# The capital's engines hold it where it is, with at most 2 m/s^2.
+static func _hold_still(cap: BoxCapital) -> void:
+	cap.apply_central_force(cap.mass * ((cap.cruise_velocity - cap.linear_velocity) / 5.0).limit_length(2.0))
+
+
+static func _weapon(damage: float, lifetime_s: float, kind: StringName) -> WeaponSpec:
+	var weapon := WeaponSpec.new()
+	weapon.damage = damage
+	weapon.lifetime_s = lifetime_s
+	weapon.hit_radius_m = Projectile.hit_radius_for(kind)
+	return weapon
+
+
+# Beam `k` toward `at`, its full length in one tick.
+func _beam(cap: BoxCapital, k: int, at: Vector3, now: float, bolts: Node3D) -> void:
+	var from: Vector3 = cap.to_global(BEAMS[k])
+	var beam := (load(Projectile.SCENE_PATH) as PackedScene).instantiate() as Projectile
+	bolts.add_child(beam)
+	beam.configure(_weapon(BEAM_DAMAGE, 0.1, Projectile.KIND_BEAM))
+	beam.shooter_id = cap.get_instance_id()
+	beam.faction = cap.faction
+	beam.fire_beam(from, from + (at - from).normalized() * BEAM_RANGE_M, now)
+
+
+# A missile from the capital's bow straight at the bow's hull, unguided: its target does not move.
+func _missile(cap: BoxCapital, station: Station, scene: TurretScene, now: float) -> void:
 	var from: Vector3 = cap.global_position - cap.global_basis.z * (cap.length_m() * 0.5 + 10.0)
-	var missile := MissileStandin.PROJECTILE_SCENE.instantiate() as Projectile
+	var missile := (load(Projectile.SCENE_PATH) as PackedScene).instantiate() as Projectile
 	scene.bolts.add_child(missile)
-	missile.configure(MissileStandin.weapon())
+	missile.configure(_weapon(40.0, MISSILE_LIFETIME_S, Projectile.KIND_MISSILE))
 	missile.set_kind(Projectile.KIND_MISSILE)
 	missile.shooter_id = cap.get_instance_id()
 	missile.faction = cap.faction
-	missile.launch(from, (_aim(station, 0) - from).normalized() * MissileStandin.SPEED_MPS, now)
+	missile.launch(from, (_aim(station, 0) - from).normalized() * MISSILE_MPS, now)
 
 
 # Where the capital aims: just under the bow deck's grid mounts, on the hull (its twins and its two interceptors).

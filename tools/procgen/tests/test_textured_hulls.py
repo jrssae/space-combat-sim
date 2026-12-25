@@ -1,5 +1,5 @@
 """Every other hull as a textured mesh (M4-T30d): window rows, scaled wear, chunk meshes on the parent's atlas, and the raider, the nav
-buoy, the capital hulls and the Starfury's chunks under the textured contract."""
+buoy and the Starfury's chunks under the textured contract."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.procgen.assets import capital_hulls, nav_buoy
+from tools.procgen.assets import nav_buoy
 from tools.procgen.assets import raider_fighter as raider
 from tools.procgen.assets import starfury_aurora as starfury
 from tools.procgen.core import geometry as g
@@ -223,32 +223,6 @@ class NavBuoyTexturedTests(unittest.TestCase):
         albedo = read_png(self.out / self.section["surfaces"][0]["albedo"]).astype(float)
         orange = (albedo[..., 0] > 90) & (albedo[..., 0] > 1.8 * albedo[..., 2])
         self.assertGreater(orange.mean(), 0.01)
-
-
-class CapitalTexturedTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls._tmp = tempfile.TemporaryDirectory()
-        cls.capital_dir = Path(cls._tmp.name) / "capitals"
-        capital_hulls.build(BuildContext(cls.capital_dir, seed=42))
-        cls.capitals = manifest_io.read_manifest(cls.capital_dir)
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls._tmp.cleanup()
-
-    def test_each_capital_class_is_a_textured_box_with_window_rows(self) -> None:
-        for cls, (w, h, length) in capital_hulls.CLASSES.items():
-            section = self.capitals["classes"][cls]["mesh"]
-            manifest_io.validate_mesh_section(section)
-            size = np.array(section["aabb_max"]) - np.array(section["aabb_min"])
-            np.testing.assert_allclose(size, [w, h, length], atol=1e-3)
-            glowing = _glowing_vertices(self.capital_dir, section)
-            hull = read_glb(self.capital_dir / section["file"]).primitives[0]
-            self.assertEqual(len(hull.indices) // 3, 12, "still a 12-triangle box")
-            emissive = read_png(self.capital_dir / section["surfaces"][0]["emissive"])
-            self.assertGreater(int(emissive.max()), 60, f"{cls}: the window rows glow")
-            del glowing
 
 
 class StarfuryChunkMeshTests(unittest.TestCase):

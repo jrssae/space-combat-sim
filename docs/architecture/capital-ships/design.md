@@ -81,8 +81,7 @@ Settled in T03 (Q53). Kinds, numbers, every hull's loadout, mines and the balanc
 - **Mines:** `mine_prox` in scenario minefields for every younger faction; in battle only the G'Quan's energy mines
   (launched at capitals) and the Vorchan's guided mines (dropped astern). Radar shows a hostile mine within 1 km.
 - Every kind's per-tick work is in the native core, threads identical, parity recordings green. M4's stand-ins
-  (`CapitalStandin`, `capital_hulls`, the turret, beam, missile, interceptor and mine stand-ins and their counters, L11)
-  are removed in T45.
+  and their counters (L11) are gone (T45).
 
 ### D12.10 Capital AI and carriers
 

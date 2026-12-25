@@ -1,6 +1,6 @@
 # Architecture: Performance, native flight and the body registry
 
-Part of [Performance](../performance.md): the hit broad phase, body registry, native flight step, far-ship stand-ins and Jolt layers (§17.7 to §17.13).
+Part of [Performance](../performance.md): the hit broad phase, body registry, native flight step, the battle's mines and Jolt layers (§17.7 to §17.13).
 
 ### §17.7 The hit broad phase and projectile kinds (T08)
 
@@ -185,34 +185,18 @@ assets/shaders/far_ship_dot.gdshader   the dot: the hull's angular size with a 1
   hidden instanced ship's lights go dark. The look of the plumes, markers and dots is the maintainer's (H).
 - **Console**: the `lod` provider's `far_dots` counts the ships drawn as dots; setting `far_ship_dot_px` (M7-T26; was `far_ship_dot_m`).
 
-### §17.11 Missile, beam, interceptor and mine stand-ins (T12)
+### §17.11 The battle's mines (T12)
 
 ```
-src/perf/standins/missile_standin.gd   MissileStandin (RefCounted): a missile's steering, proportional navigation, the launch
-src/perf/standins/beam_standin.gd      BeamStandin (Node3D under a capital): fires a 3 km hitscan beam as a one-tick projectile
-src/perf/standins/mine_standin.gd      (gone, M10-T15: `MineField`, section 22.9) every mine of the battle as rows
-src/weapons/projectile.gd              + `steering` (a guided projectile's hook), `fire_beam` (a beam's one tick)
-src/combat/hit_resolver.gd             + a beam is retired after the resolve that swept it
+src/perf/bench_field.gd                BenchField: a battle's rocks and mines, laid from its layout (`World`'s child)
+src/combat/mines/mine_field.gd         MineField (section 22.9): every mine of the battle as rows
+src/weapons/projectile.gd              `fire_beam` (a beam's one tick)
+src/combat/hit_resolver.gd             a beam is retired after the resolve that swept it
 ```
 
-- **What they are for.** The rest of Q19's and Q21's weapons, so the hit sweep, the interceptors and the per-entity counters are
-  measured with every kind: guided missiles, beam lasers, interceptors that also hunt missiles, and proximity mines. Bench-only
-  like T07's stand-ins, built by code with no assets, replaced by M10's weapons.
-- **Missiles** are `Projectile`s of kind missile (hit radius 2 m) whose `steering` hook gives the tick's velocity before the
-  projectile moves: proportional navigation (gain 4) at a constant 350 m/s, the turn limited to 0.6 rad/s (about 21 g), for 20 s.
-  The hook's object rides on the projectile (`guidance`), because a `Callable` does not keep a `RefCounted` alive. The director
-  keeps the mix's count in flight (`missile_target`, 0.4 per fighter): at most two launches a tick, from the capitals in turn, each
-  at its capital's strike target, the nearest hostile fighter within 6 km (looked up again every 30 ticks), aimed at the lead.
-  Without its target a missile flies straight on until its lifetime ends. The hit resolver sweeps it like any projectile.
-- **Beams** are two emitters per capital (`BeamStandin`), each firing every 2 s at its capital's strike target when that is within
-  3 km. A beam is a `Projectile` of kind beam laid by `fire_beam`: its whole 3 km segment is its one tick of flight (it does not
-  move in its own tick), so the resolver sweeps it through the hit broad phase in the tick it fires and the earliest hit along the
-  segment, the first hull, takes it. The resolver retires every beam after its resolve, hit or not; beams are fired after the
-  scan is built, so they never reach the scan's incoming fire. A 3 km look covers more cells than the grid holds hulls, so the
-  broad phase tests a beam against every hull (§17.7); at 0.5 Hz per emitter that is about one beam a tick at battle 300.
-- **Interceptors** now take candidates from the hit broad phase: once a tick the director gathers every projectile in flight but
-  beams and asks the grid which lie within 1.5 km of each interceptor due (the interceptors as hulls of 1.5 km reach, the
-  projectiles as points), then each interceptor shoots down the nearest hostile missile in reach, else the nearest hostile bolt.
+- **What they are for.** A battle's weapons besides the fighters' guns: the capitals' beams, guns, missiles and interceptors are
+  the ships' own (sections 22.6 to 22.8), and the layout adds rocks and mines, so the hit sweep and the per-entity counters are
+  measured with every kind. M4's stand-ins, which fired them until the ships existed, are gone (M10-T45).
 - **Mines** (M4-T12; since M10-T15 the `MineField` of section 22.9, with T03's 60 m trigger and falloff blasts, where this note's flat numbers no longer hold) are rows in one node (no node per mine, one `MultiMeshInstance3D` draws them): 50 m trigger, 100 m blast,
   200 hull points. The layout lays the mix's mines (`max(100, N)`, every one) as small groups (M7-T65): each side's share in seeded
   groups of 4 to 8 (sizes adding up to the share), laid only in the fights inside the rock slab, where the fighters were measured
@@ -224,49 +208,32 @@ src/combat/hit_resolver.gd             + a beam is retired after the resolve tha
   start too), within 10 m of a rock or within 100 m of the slab's edge. Each tick a third of the mines (by index) ask the grid for a hull hostile to
   their layer whose sphere comes inside the trigger; one that finds one goes off, applies a `HitInfo` with cause `mine` to every
   hull whose sphere lies within the blast (friend or foe) and is removed. During a bench run it is laid again in its place
-  after 10 s, so the groups hold the mix over the run (not after it, M7-T59). The hulls are the director's per-tick list of what
-  flies (the pool's fighters, the capitals, the player). Mines are not in today's contact scan: they have no `Targetable`, and
+  after 10 s, so the groups hold the mix over the run (not after it, M7-T59). Mines are not in today's contact scan: they have no `Targetable`, and
   T09's body registry takes them as rows of kind `Targetable.Kind.MINE` (`position_of`, `faction_of`, `kind`,
   `TRIGGER_RADIUS_M`, and the `laid` and `detonated` signals).
 - **Mines go off whoever's they are (M7-T64).** Besides the hostile trigger, a mine goes off when anything touches or hits its
   3 m body (`DRAWN_RADIUS_M`), whatever its side and the other's: a hull touching it (checked every tick for every mine, along
   the hull's last move, so a fast ship cannot pass through between checks; a fighter-sized hull by its sphere, a bigger one by
   its hit volumes, since a capital's sphere is far from its box), a bolt, beam or missile reaching it (the hit resolver keeps
-  every belt's mines beside the rocks and calls `MineStandin.strike`; it goes off at the mines' next step), or another mine's
+  every belt's mines beside the rocks; it goes off at the mines' next step), or another mine's
   blast reaching it (the same tick, so a dense belt can go off in a chain). Only the 50 m trigger still asks whether the hull
   is hostile to the layer. Mines stay out of the target list: the player aims at the drawn sphere. Making them targets would
   need the targeting system, the HUD, the radar and the target menu to take a row with no node, and would show a side the
   enemy mines Q27 hides. Provider `mines`: `laid`, `in_play`, `set_off`, `by_trigger`, `by_touch`, `by_shot`, `by_blast`,
   `relays` and the nearest mine in play to the player (`nearest_m`, `nearest_side`, `nearest_hostile`); `combat` gains
   `mines_struck`.
-- **A mine that goes off explodes (M7-T64 follow-up).** `StandinDirector.add_mines` hands the belt to
-  `DestructionDirector.watch_mines`, which draws each `detonated` (shot, touch, trigger or chain, one per mine) at the mine's
+- **A mine that goes off explodes (M7-T64 follow-up).** `DestructionDirector.watch_mines` draws each `detonated` (shot, touch, trigger or chain, one per mine) at the mine's
   place as a death is drawn (M4-T23's `ExplosionLod`): its fireball grows to the 100 m blast (radius `BLAST_RADIUS_M /
-  Explosion.FIREBALL_FINAL_SCALE`), the full `Explosion` near, the reduced one farther, a `FarFlashes` point past that (energy
-  `MineStandin.BLAST_ENERGY_J`). At most `MINE_BLASTS_MAX` (12) mine explosions are alive at once and the rest are far flashes,
+  Explosion.FIREBALL_FINAL_SCALE`), the full `Explosion` near, the reduced one farther, a `FarFlashes` point past that (its
+  blast's energy). At most `MINE_BLASTS_MAX` (12) mine explosions are alive at once and the rest are far flashes,
   so a battle's chains (about 960 per 30 s at 1000 ships) never pile up nodes. A full one plays the ships' `explosion` sound,
   once a tick (`mine_exploded`), so a chain sounds as one blast. `mine_blasts` counts them by level.
-- **Counters**: `beams` (emitters), `missiles` (in flight) and `mines` (in play) per tick, beside T07's; a run's summary has
-  `weapons` (launches, missiles shot down, beam shots, mines set off over the window) and the director's cost by part
-  (`parts_us`: gather, engines and guns, interceptors, beams, missiles, mines, launches) with the missiles' steering, which runs
-  in the projectiles' own tick.
-- **Tests**: `test_missile_guidance` (a crossing fighter hit within the lifetime at the turn rate and missed at a tenth of it, the
-  turn per tick limited, the speed held), `test_mine_trigger` (hostile only, the trigger from a hull's surface, the native and
-  GDScript grids agree with the plain definition, the blast's reach) and `test_standins` (a beam hits the first hull and none
-  behind it and is gone after its tick, beams at 0.5 Hz within 3 km, an interceptor takes a missile in reach first and never
-  anything outside 1.5 km, a missile hits a crossing fighter through the resolver, the count in flight holds, a mine goes off on
-  a hostile, never a friend, hurts every hull in its blast and is gone, checks every third tick and is laid again, a rebase moves
-  the mines), `test_bench_layout` (the mines hold the mix per side; M7-T65: groups of 4 to 8 of one side, each a chain, no blast
-  reaching another group, all in the rock slab on a fight's approach, clear of every ship and rock, seeded) and `test_bench`
-  (a battle run counts beams, missiles and mines; M7-T65, slow: in a battle of 300 AI fighters set mines off and their groups
-  follow). M7-T64: `test_standins` (a bolt or missile of any side sets off a mine of
-  any side and one clear of the body flies on, a touch of any side sets one off on any tick and a fast pass-through too, a
-  friend inside the trigger does not, a capital touches with its hull and not its sphere, a blast carries on through the mines
-  it reaches), `test_bench` (after a run the player's side shoots and flies into a mine of its own and an enemy's, each taking its
-  group with it (M7-T65), and an untouched own group 30 m off stays), the Rust tests in `native/src/mine_kernels/tests.rs` (trigger, touch, swept touch,
-  blast reach) and `test_mine_kernel` (a carrier's reach: the mines it reaches all go off, any other only by a blast).
+- **Tests**: `test_field_mines` (a mine goes off on a hostile, never a friend, hurts every hull in its blast and is gone, checks
+  every third tick and is laid again, a bolt or missile of any side sets it off, a touch too, a chain, a rebase moves the
+  mines), `test_field_rocks`, `test_bench_layout` (the mines hold the mix per side: groups of 4 to 8 of one side, each a chain, no
+  blast reaching another group, all in the rock slab on a fight's approach, clear of every ship and rock, seeded),
   `test_mine_blast` (a mine that goes off shows one explosion at its place, as big as the blast, and a sound; a chain one per
-  mine and one sound; the reduced effect between, a point flash and no node far away; past the cap a flash).
+  mine and one sound) and the Rust tests in `native/src/mine_kernels/tests.rs`.
 
 ### §17.12 Jolt collision layers and far-ship interpolation (T14)
 
@@ -274,7 +241,7 @@ src/combat/hit_resolver.gd             + a beam is retired after the resolve tha
 src/ship/collision_layers.gd        CollisionLayers: the layers, the masks by kind, and `collide` (the either-way rule)
 src/ship/ship.gd                    layers by kind at `_ready` (the lean AI ship is a fighter, any other ship the player's kind);
                                     a far dot's body is not interpolated
-src/perf/standins/capital_standin.gd, asteroid_field.gd   the capitals' and the rocks' layers
+src/capital/capital_body.gd, src/world/rock_bodies.gd   the capitals' and the rocks' layers
 src/combat/ram_resolver.gd          a rigid pair whose layers do not meet in Jolt (none today) goes through the swept test at any speed
 src/world/world_frame.gd            `last_settle_resets`: the nodes the end-of-tick interpolation reset reached
 ```

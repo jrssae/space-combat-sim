@@ -1,6 +1,6 @@
 class_name TierHandoverCase
 extends TestSteps
-## The shared world of the tier handover test: the pooled ships, the player, the stand-in and tier directors on a core, a
+## The shared world of the tier handover test: the pooled ships, the player, the tier director on a core, a
 ## scripted brain, and the helpers that build the world, read what Jolt holds and check the scan stays continuous.
 
 const POOL: int = 14
@@ -14,7 +14,6 @@ var world: WorldFrame
 var projectiles: Node3D
 var pool: ShipPool
 var player: Combatant
-var standins: StandinDirector
 var sim: SimCore
 var tier: TierDirector
 var _saved: Dictionary = {}
@@ -52,7 +51,7 @@ func after_each() -> void:
 	ContactScan.invalidate()
 
 
-# A world with the pool, the player at the origin, the stand-ins, the core and the director.
+# A world with the pool, the player at the origin, the core and the director.
 func _build() -> void:
 	world = WorldFrame.new()
 	world.name = "World"
@@ -73,16 +72,9 @@ func _build() -> void:
 	world.spawn(player.ship, world.to_universe(Vector3.ZERO))
 	pool.player = player.ship
 	pool.prepare(ShipPool.DEFAULT_TYPE, POOL)
-	standins = StandinDirector.new()
-	standins.name = "Standins"
-	standins.world = world
-	standins.projectiles = projectiles
-	standins.ships = pool
-	standins.player = player.ship
-	world.add_child(standins)
 	FlightBatch.attach(world)
 	sim = SimCore.attach(world)
-	tier = TierDirector.attach(world, pool, standins)
+	tier = TierDirector.attach(world, pool)
 
 
 # The world torn down and built again (a seeded run from the same start).
@@ -116,6 +108,11 @@ func _raider(display_name: String, at: Vector3, brain: PilotBrain, velocity: Vec
 	var c: Combatant = pool.acquire(display_name, world.to_universe(at), Basis.IDENTITY, velocity, brain)
 	assert_not_null(c, "a raider from the pool")
 	return c
+
+
+# A real cruiser (a Hyperion, nothing aboard) of the Earth Alliance.
+func _cruiser(display_name: String, at: Vector3, velocity: Vector3 = Vector3.ZERO) -> CapitalShip:
+	return TierWorld.place_capital(world, &"ea_hyperion", Factions.EARTH_ALLIANCE, display_name, at, velocity)
 
 
 func _ai_brain(at: Vector3, seed_value: int) -> PilotBrain:

@@ -17,7 +17,7 @@ const SETTINGS: Array[StringName] = [&"ai_nearest_k", &"ai_nearest_static_k", &"
 
 var world: WorldFrame
 var projectiles: Node3D
-var standins: StandinDirector
+var bench: BenchField
 var now_s: float = 0.0
 var _saved: Dictionary = {}
 
@@ -59,12 +59,7 @@ func before_each() -> void:
 	projectiles = Node3D.new()
 	projectiles.name = "Projectiles"
 	world.add_child(projectiles)
-	standins = StandinDirector.new()
-	standins.name = "Standins"
-	standins.world = world
-	standins.projectiles = projectiles
-	world.add_child(standins)
-	standins.set_physics_process(false)  # stepped by hand
+	bench = BenchField.attach(world)
 	now_s = SimClock.now() + 100.0
 
 
@@ -128,7 +123,7 @@ func test_a_thousand_rocks_are_registered_once_and_no_tick_walks_them() -> void:
 	rng.seed = 29
 	var registrations: int = StaticRows.registrations
 	var rocks: Array[Dictionary] = _slab(rng, 1000)
-	var field: AsteroidBelt = standins.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
+	var field: AsteroidBelt = bench.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
 	var spheres: int = field.sphere_count
 	assert_eq(field.rock_count, 1000)
 	assert_between(spheres, 1000, 3000, "one to three collision spheres a rock")
@@ -188,7 +183,7 @@ func test_a_bolt_hits_a_rock() -> void:
 		return
 	var rocks: Array[Dictionary] = [GeneratedRocks.round_rock(Vector3(0.0, 0.0, -1000.0), 50.0),
 			GeneratedRocks.round_rock(Vector3(400.0, 0.0, -2000.0), 120.0)]
-	var field: AsteroidBelt = standins.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
+	var field: AsteroidBelt = bench.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
 	for native: bool in _paths():
 		var hits: HitResolver = _resolvers()[0]
 		var infos: Array[HitInfo] = []
@@ -212,7 +207,7 @@ func test_a_ship_flying_into_a_rock_is_rammed() -> void:
 	if GeneratedRocks.missing(self):
 		return
 	var rocks: Array[Dictionary] = [GeneratedRocks.round_rock(Vector3(0.0, 0.0, -1000.0), 50.0)]
-	var field: AsteroidBelt = standins.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
+	var field: AsteroidBelt = bench.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
 	for native: bool in _paths():
 		var rams: RamResolver = _resolvers()[1]
 		var infos: Array[HitInfo] = []
@@ -235,7 +230,7 @@ func test_a_ship_grazing_a_rock_is_hurt_by_its_closing_speed_only() -> void:
 	if GeneratedRocks.missing(self):
 		return
 	var rocks: Array[Dictionary] = [GeneratedRocks.round_rock(Vector3(0.0, 0.0, -1000.0), 50.0)]
-	standins.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
+	bench.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
 	var rams: RamResolver = _resolvers()[1]
 	var infos: Array[HitInfo] = []
 	rams.ram_resolved.connect(func(info: HitInfo) -> void: infos.append(info))
@@ -266,8 +261,8 @@ func test_a_rebase_moves_rocks_and_mines_once() -> void:
 		return
 	var rocks: Array[Dictionary] = [GeneratedRocks.round_rock(Vector3(100.0, 0.0, -1000.0), 40.0),
 			GeneratedRocks.round_rock(Vector3(-300.0, 50.0, -2000.0), 80.0)]
-	var field: AsteroidBelt = standins.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
-	var mines: MineField = standins.add_mines([{"offset": Vector3(500.0, 0.0, -1500.0), "faction": Factions.RAIDERS}],
+	var field: AsteroidBelt = bench.add_asteroids(rocks, world.to_universe(Vector3.ZERO))
+	var mines: MineField = bench.add_mines([{"offset": Vector3(500.0, 0.0, -1500.0), "faction": Factions.RAIDERS}],
 			world.to_universe(Vector3.ZERO))
 	var rock_before: Vector3 = StaticRows.position_of(field.row_id(1))
 	var mine_before: Vector3 = StaticRows.position_of(mines.row_id(0))
@@ -298,7 +293,7 @@ func test_a_rebase_moves_rocks_and_mines_once() -> void:
 
 
 func test_a_mine_leaves_the_rows_when_it_fires_and_comes_back_when_laid_again() -> void:
-	var mines: MineField = standins.add_mines([{"offset": Vector3(0.0, 0.0, -1000.0), "faction": Factions.EARTH_ALLIANCE},
+	var mines: MineField = bench.add_mines([{"offset": Vector3(0.0, 0.0, -1000.0), "faction": Factions.EARTH_ALLIANCE},
 			{"offset": Vector3(0.0, 0.0, -3000.0), "faction": Factions.EARTH_ALLIANCE}], world.to_universe(Vector3.ZERO))
 	var first: int = mines.row_id(0)
 	assert_true(StaticRows.has(first), "a laid mine is a row")
@@ -311,9 +306,8 @@ func test_a_mine_leaves_the_rows_when_it_fires_and_comes_back_when_laid_again() 
 	var hostile: TargetDrone = _drone(Vector3(0.0, 0.0, -1010.0))
 	var sim: SimCore = SimCore.attach(world)  # the mines step on the core's rows (M4-T37: their GDScript step is gone)
 	for i: int in MineKinds.CHECK_TICKS:
-		sim.sync_now()  # the rows as the bodies stand now: this test steps the stand-ins by hand
+		sim.sync_now()  # the rows as the bodies stand now: this test steps the mines by hand
 		MineField.step_all(now_s, DT)
-		standins.step(DT, now_s)
 		now_s += DT
 	assert_false(mines.is_alive(0), "the hostile set it off")
 	assert_false(StaticRows.has(first), "a mine that went off is no longer a row")
@@ -322,25 +316,24 @@ func test_a_mine_leaves_the_rows_when_it_fires_and_comes_back_when_laid_again() 
 	for i: int in roundi(MineField.RELAY_S / DT) + MineKinds.CHECK_TICKS:
 		sim.sync_now()
 		MineField.step_all(now_s, DT)
-		standins.step(DT, now_s)
 		now_s += DT
 	assert_true(mines.is_alive(0), "laid again")
 	assert_true(StaticRows.has(first), "and a row again, with the same id")
 	assert_eq(StaticRows.position_of(first), mines.position_of(0), "in its place")
-	standins.remove_mines()
+	bench.remove_mines()
 	assert_false(StaticRows.has(first) or StaticRows.has(mines.row_id(1)), "removing the belts removes their rows")
 
 
 func test_a_side_knows_its_own_mines_and_not_an_enemys_and_rocks_are_for_everyone() -> void:
 	if GeneratedRocks.missing(self):
 		return
-	standins.add_mines([{"offset": Vector3(0.0, 0.0, -300.0), "faction": Factions.RAIDERS},
+	bench.add_mines([{"offset": Vector3(0.0, 0.0, -300.0), "faction": Factions.RAIDERS},
 			{"offset": Vector3(0.0, 0.0, 300.0), "faction": Factions.EARTH_ALLIANCE}], world.to_universe(Vector3.ZERO))
 	var rock: Dictionary = GeneratedRocks.round_rock(Vector3(300.0, 0.0, 0.0), 60.0)
-	var field: AsteroidBelt = standins.add_asteroids([rock] as Array[Dictionary], world.to_universe(Vector3.ZERO))
+	var field: AsteroidBelt = bench.add_asteroids([rock] as Array[Dictionary], world.to_universe(Vector3.ZERO))
 	var raider: TargetDrone = _drone(Vector3.ZERO, Factions.RAIDERS)
 	var ally: TargetDrone = _drone(Vector3(0.0, 50.0, 0.0), Factions.EARTH_ALLIANCE)
-	var mines: MineField = standins.mines()
+	var mines: MineField = bench.mines()
 	for native: bool in _paths():
 		ContactScan.invalidate()
 		var scan: ContactScan = ContactScan.shared(get_tree())

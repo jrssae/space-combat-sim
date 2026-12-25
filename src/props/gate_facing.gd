@@ -145,7 +145,7 @@ static func lined_up_to_open(entry: Dictionary, ship: Node3D, local: Vector3, ax
 	return mouth.contains(Vector2(local.x, local.y))
 
 
-## The course a ship on its own helm (a capital: `CapitalShip.set_course`, a stand-in's heading and cruise velocity) flies on
+## The course a ship on its own helm (a capital: `CapitalBody.set_course`) flies on
 ## its run-in through `gate`, moving at `moving` against the gate's rest (World): its jump axis on the gate's, pulled onto the
 ## axis, at `speed` but no faster than lets it finish turning and come clear of the rim before the plane. A drift that would
 ## take it to the rim it burns off first (`helm_heading`), when it has the time to turn there and back; a slow turner slides.

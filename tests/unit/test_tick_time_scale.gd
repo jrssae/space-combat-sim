@@ -45,15 +45,6 @@ func test_a_tick_is_a_sixtieth_of_a_sim_second_at_any_fast_sim() -> void:
 	assert_eq(SimClock.ticks_per_second(), 240)
 
 
-func test_the_native_weapons_beats_keep_to_sim_time() -> void:
-	_at(1.0)
-	var at_1x: PackedInt32Array = StandinDirector.tick_intervals()
-	assert_eq(at_1x[2], 60)
-	for speed: float in [8.0, 16.0]:
-		_at(speed)
-		assert_eq(StandinDirector.tick_intervals(), at_1x, "%dx: the interceptors', beams' and far fire's beats" % roundi(speed))
-
-
 func test_an_explosion_is_drawn_behind_by_a_ticks_sim_time() -> void:
 	_at(1.0)
 	var at_1x: float = ExplosionPool.drawn_behind_s(0.25)

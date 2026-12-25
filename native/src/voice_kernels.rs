@@ -10,8 +10,8 @@ use crate::v3::dist_sq;
 pub const KIND_SHIP: u8 = 0;
 
 /// The rows of ships with a node, rigid and not in the low-attention tier, within `radius_m` of `centre`, as (squared
-/// distance, row), nearest first (ties in row order). A tier row has no node to put a voice on, and the statics, bolts and
-/// capital stand-ins have no engines, so none of them is ever listed. `out` is cleared first.
+/// distance, row), nearest first (ties in row order). A tier row has no node to put a voice on, and the statics and bolts
+/// have no engines, so none of them is ever listed. `out` is cleared first.
 pub fn ships_near(rows: &Rows, centre: Vector3, radius_m: f64, out: &mut Vec<(f32, u32)>) {
     out.clear();
     let range_sq = radius_m * radius_m;

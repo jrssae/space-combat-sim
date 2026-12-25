@@ -5,23 +5,21 @@ extends GutTest
 const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh and import first"
 
 var world: WorldFrame
-var station: StationStandin
+var station: StationPieces
 
 
 func before_each() -> void:
 	world = WorldFrame.new()
 	world.name = "World"
 	add_child_autofree(world)
-	station = StationStandin.new()
-	if not station.build():
-		station.free()
-		station = null
+	station = StationPieces.create()
+	if station == null:
 		return
 	world.spawn(station, world.to_universe(Vector3(0.0, 0.0, -9000.0)))
 
 
 func _pieces() -> Dictionary:
-	return MeshAssets.read_manifest(StationStandin.ASSET_ID).get("pieces", {})
+	return MeshAssets.read_manifest(Station.ASSET_ID).get("pieces", {})
 
 
 func test_each_piece_draws_one_mesh_per_section_at_its_origin() -> void:

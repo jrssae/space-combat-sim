@@ -24,8 +24,8 @@ pub const STAGGER_TICKS: i64 = 7;
 /// hangars empty (495 of the 1004 shots headed for their hulls and drums taken: about half the bolts, a quarter of the heavy
 /// ones); missiles and torpedoes, which the batteries take first (Q81), by the same rule.
 pub const PD_SHARE: f64 = 0.52;
-/// What a target's unforeseen manoeuvres add to a bolt's miss while it flies, m/s^2: a fighter's (as the stand-ins' far
-/// guns), a capital's.
+/// What a target's unforeseen manoeuvres add to a bolt's miss while it flies, m/s^2: a fighter's, a
+/// capital's.
 pub const FIGHTER_DODGE_MPS2: f64 = 10.0;
 pub const CAPITAL_DODGE_MPS2: f64 = 0.5;
 /// A fighter is hit on this share of its bounding sphere (as the beams).
