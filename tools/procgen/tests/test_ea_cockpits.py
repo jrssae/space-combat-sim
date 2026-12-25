@@ -14,7 +14,7 @@ from types import ModuleType
 import numpy as np
 
 from tools.procgen.core.obj import read_obj
-from tools.procgen.parts import ea_atmo_cockpit, ea_shuttle_cabin, ea_shuttle_cockpit
+from tools.procgen.parts import ea_atmo_cockpit, ea_shuttle_cabin, ea_shuttle_cockpit, ea_tender_cockpit
 from tools.procgen.parts.cockpit import INDICATORS, cockpit_screens
 from tools.procgen.tests.test_cockpit_views import FRUSTUM, REPO, ROOT
 
@@ -26,9 +26,12 @@ class Cabin:
     panes: tuple[str, ...] = ("eac_canopy_glass",)  # the start of the names of the materials the pilot looks out through
 
 
+FRAME = "eac_canopy_frame"  # the bars between the panes
+# The tender's own arms and work lamps reach past its nose, in plain sight; the point of its nose is a small cap of the bars' paint.
 CABINS = {
     "ea_atmo_shuttle": Cabin(ea_atmo_cockpit, 2.0),
     "ea_shuttle": Cabin(ea_shuttle_cockpit, 2.0),
+    "ea_construction_tender": Cabin(ea_tender_cockpit, 0.3, ("eac_canopy_glass", FRAME)),
 }
 SPHERE_RAYS = 3000
 BEYOND_M = 5.0  # what is seen through a slot is outside, not the slot's own chine
@@ -127,6 +130,16 @@ class EaCockpitTests(unittest.TestCase):
         tris, names = hull("ea_shuttle")
         drawn = tris[np.char.find(names.astype(str), "canopy") < 0]
         self.assertTrue((nearest(drawn, rays) > far + BEYOND_M).all(), "and on: the hull there is the ship's own stern, further aft")
+
+    def test_the_tenders_beams_lie_on_the_hulls_bars(self) -> None:
+        tris, names = hull("ea_construction_tender")
+        bars = tris[np.char.startswith(names.astype(str), FRAME)]
+        bars = bars[bars[..., 2].min(axis=1) > -0.5]  # not the cap on the nose's point
+        middles = bars.mean(axis=1)
+        far = np.linalg.norm(middles, axis=1)
+        inside = nearest(cabin("ea_construction_tender")[0], middles / far[:, None])
+        self.assertGreater(len(bars), 100)
+        self.assertGreater(float((inside < far).mean()), 0.99, "each bar seen from outside has its beam before it inside")
 
     def test_the_screens_and_lamps_stand_in_the_uniform_places(self) -> None:
         for ship, entry in CABINS.items():

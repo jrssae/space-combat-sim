@@ -95,6 +95,17 @@ def tube_z(x: float, y: float, profile: Sequence[tuple[float, float]], materials
 
 
 # --- the body ----------------------------------------------------------------------------------------------------------------
+def nose_hexagons() -> list[np.ndarray]:
+    """The glazed nose's rings from just behind its tip to its base."""
+    return [hexagon(NOSE[0][1], NOSE_TIP[2] + 0.1, 0.04, NOSE_TIP[:2]), *(hexagon(shape, z) for z, shape in NOSE)]
+
+
+def canopy_front() -> np.ndarray:
+    """The canopy frame's front ring, round the one open pane before the pilot."""
+    tip, near = nose_hexagons()[:2]
+    return tip + (near - tip) * (CANOPY_FRONT_Z - tip[0, 2]) / (near[0, 2] - tip[0, 2])
+
+
 def body_pieces(style: Style) -> list[Piece]:
     """The work body: the glazed nose, the hexagon with its box and corner tubes, the housings at its bow corners with their
     canted drums, the shoulder blocks the claws hang from, and the stern block with its tanks and fan panel."""
@@ -102,12 +113,11 @@ def body_pieces(style: Style) -> list[Piece]:
     nozzle, tank = style.material("nozzle"), style.material("band_light")
     z0, cut, z1 = BODY_Z
     tip = np.array(NOSE_TIP)
-    nose_rings = [hexagon(NOSE[0][1], tip[2] + 0.1, 0.04, tip[:2]), *(hexagon(shape, z) for z, shape in NOSE)]
+    nose_rings = nose_hexagons()
     nose = faceted(nose_rings, glass, cap_start=frame, cap_end=inside)
     # The frame stops at a ring short of the tip, so the pilot looks out through one open front pane (the Starfury's open view,
     # not its bars).
-    front = nose_rings[0] + (nose_rings[1] - nose_rings[0]) * (CANOPY_FRONT_Z - nose_rings[0][0, 2]) / (nose_rings[1][0, 2] - nose_rings[0][0, 2])
-    framed = [front, *nose_rings[1:]]
+    framed = [canopy_front(), *nose_rings[1:]]
     ribs = [bar(a, b, CANOPY_BAR_R, frame, 6) for one, two in zip(framed[:-1], framed[1:], strict=True) for a, b in zip(one, two, strict=True)]
     ribs += [bar(a, b, CANOPY_BAR_R, frame, 6) for ring in framed for a, b in zip(ring, np.roll(ring, -1, axis=0), strict=True)]
     mid = [hexagon(NOSE[-1][1], z0), hexagon(HEX, 16.6), hexagon(HEX, cut)]
