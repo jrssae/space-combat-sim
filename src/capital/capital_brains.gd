@@ -171,7 +171,7 @@ func _physics_process(delta: float) -> void:
 		_leave_due_s = LEAVE_S
 		_step_leaves(core)
 		_ask_again(core)
-		retreat.step(_ships, core, brain_state, CapitalWithdraw.way_out.bind(get_parent() as WorldFrame, _jump_pool()))
+		retreat.step(_ships, core, brain_state, _way_out)
 	var changes: Array = core.capital_take_changes()
 	var bodies: PackedInt64Array = changes[0]
 	if bodies.is_empty():
@@ -211,7 +211,7 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 	_runs_since.get_or_add(ship, SimClock.now())
 	_bring_into_play(ship)
 	var world: WorldFrame = get_parent() as WorldFrame
-	var way: Dictionary = CapitalWithdraw.way_out(ship, world, _jump_pool())
+	var way: Dictionary = _way_out(ship)
 	var leave: CarrierLeave = null
 	if StringName(way["via"]) != CapitalWithdraw.VIA_NONE:
 		leave = call_up(ship)
@@ -433,6 +433,11 @@ func _tune(core: Object) -> void:
 		return
 	_tuned_core = core
 	core.capital_set_tuning(CapitalBrainSpec.tuning())
+
+
+# How `ship` would leave. The jump points are made for the first ship that asks: most fights never need them.
+func _way_out(ship: CapitalShip) -> Dictionary:
+	return CapitalWithdraw.way_out(ship, get_parent() as WorldFrame, _jump_pool())
 
 
 func _jump_pool() -> JumpPointPool:
