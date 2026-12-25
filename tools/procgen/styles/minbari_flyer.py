@@ -7,7 +7,7 @@ of its own, on a low-gloss paint so the pale hull keeps its colour in full light
 (the small ones go without), with
 thick curved bands branching from it towards the lobe's edges, tapering and fading out, each a purple core inside a blue
 outline that fades into the body; no straight edge or corner anywhere. The blades and spindles are a darker blue with the
-same bands, their outboard faces a clear bright blue. A soft, mottled blue glow lights the panel under the crossbar; the
+same bands, their outboard faces a clear bright blue, the crossbar a brighter one with bands of darker blue. Only the
 spindles' tails glow, the Flyer's drive.
 
 One look, ``p1``: the bluer of the three the maintainer was shown (2026-11-25).
@@ -33,7 +33,7 @@ GLASS_RIM_SRGB = 0x4856B4  # its lighter edge, so the dome reads as glass and no
 class Look:
     """One surface option: the style (the pale body), the hexagons' size and shade, the dark blue of the lines, the purple of
     the bands' cores, the blue of their outlines, the darker blue of the fins and the bright blue of their outboard faces, and
-    the under-panel's glow (sRGB) and strength."""
+    the crossbar's own (sRGB)."""
 
     name: str
     title: str
@@ -45,8 +45,7 @@ class Look:
     band_blue: int
     fins: int
     fin_outer: int
-    panel_glow: int = 0x52B4FF
-    glow_strength: float = 10.0
+    bar: int = 0x2296F8
 
 
 def _style(name: str, hull: int, panel: int, dark: int, metallic: float) -> Style:

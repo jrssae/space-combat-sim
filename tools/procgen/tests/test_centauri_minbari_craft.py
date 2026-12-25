@@ -381,7 +381,6 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
     LENGTH, SPAN, HEIGHT = 40.0, 18.48, 8.2  # Q67's length and the reference's box at it
     CHUNKS = ("body", "bow", "tail", "crossbar", "spindle_l", "spindle_r")
     THRUST_Y = 0.0  # the spindles' axes
-    GLOW_FROM = 0.7  # the panel under the crossbar glows too
     TEXEL_MAX = 0.05  # T97: the reference's lobed hulls have two thirds more skin than the first build's flat webs, on the same atlas
     PORTS = {"r_blade_up", "l_blade_up", "r_blade_down", "l_blade_down", "r_inner", "l_inner"}
 
@@ -680,13 +679,12 @@ class MinbariFlyerTests(CraftChecks, unittest.TestCase):
         for name in mf.LOBES:
             self.assertTrue(marks[name], f"{name}: painted")
 
-    def test_dark_fins_and_a_glowing_panel(self) -> None:
+    def test_dark_fins_and_no_painted_light(self) -> None:
         _, marks = mf.dress(self.pieces, self.CRAFT.look)
         for name in mf.FINS:
             self.assertEqual(len(marks[name]), 2 + len(mfp.LAYERS) + (name.startswith("blade")), f"{name}: the fins' blue, their outboard blue, the pattern, and on the blades the holes' dark")
-        floods = [m for m in marks["crossbar"] if m.kind == "flood"]
-        self.assertEqual(len(floods), mf.PANEL_LAMPS, "a soft mottled glow from scattered pools, not a grid")
-        self.assertTrue(all(m.params["centre"][1] < mp.CROSSBAR_Y[0] for m in floods), "lit from below")
+        self.assertFalse([name for name, painted in marks.items() if any(m.kind == "flood" for m in painted)], "no hidden lamp lights the hull")
+        self.assertEqual(marks["crossbar"][0].colour, tuple(capture_albedo(self.CRAFT.look.bar)), "the crossbar is bright blue paint")
 
     def test_the_fins_outboard_faces_are_the_bright_blue(self) -> None:
         pts = np.array([[8.0, 0.0, 4.0], [8.0, 0.0, 4.0], [-8.0, 0.0, 4.0], [-8.0, 0.0, 4.0], [8.0, 3.0, 4.0]])

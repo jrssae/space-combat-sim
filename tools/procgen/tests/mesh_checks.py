@@ -104,11 +104,11 @@ def _sample(image: np.ndarray, uv: np.ndarray) -> np.ndarray:
     return image[rows, cols]
 
 
-def painted_points(folder: Path, section: dict, key: str = "albedo") -> tuple[np.ndarray, np.ndarray]:
-    """The opaque surface's triangle centres and the colour (sRGB, 0..1) of ``key``'s map under each: the centres, not the
-    corners, which sit on the worn edges."""
-    hull = read_glb(Path(folder) / section["file"]).primitives[0]
-    image = read_png(Path(folder) / section["surfaces"][0][key]).astype(float) / 255.0
+def painted_points(folder: Path, section: dict, key: str = "albedo", surface: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    """One surface's triangle centres (the hull's unless told) and the colour (sRGB, 0..1) of ``key``'s map under each: the
+    centres, not the corners, which sit on the worn edges."""
+    hull = read_glb(Path(folder) / section["file"]).primitives[surface]
+    image = read_png(Path(folder) / section["surfaces"][surface][key]).astype(float) / 255.0
     corners = np.asarray(hull.indices, dtype=np.int64).reshape(-1, 3)
     centres = hull.positions.astype(float)[corners].mean(axis=1)
     return centres, _sample(image, hull.uv.astype(float)[corners].mean(axis=1))[:, :3]
@@ -126,9 +126,13 @@ def painted_faces(folder: Path, section: dict) -> tuple[np.ndarray, np.ndarray, 
 
 
 def glowing_points(folder: Path, section: dict) -> np.ndarray:
-    """The opaque surface's triangle centres whose texel in the emissive map glows."""
-    positions, glow = painted_points(folder, section, "emissive")
-    return positions[glow.max(axis=1) > 40.0 / 255.0]
+    """The triangle centres whose texel in the emissive map glows, on the hull and on the drive's own surface alike."""
+    lit = []
+    for k, surface in enumerate(section["surfaces"]):
+        if not surface["blend"]:
+            positions, glow = painted_points(folder, section, "emissive", k)
+            lit.append(positions[glow.max(axis=1) > 40.0 / 255.0])
+    return np.concatenate(lit)
 
 
 def assert_mirror_symmetric(tc: unittest.TestCase, vertices: np.ndarray, label: str, decimals: int = 3) -> None:

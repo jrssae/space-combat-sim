@@ -31,8 +31,8 @@ The blades and spindles are diamond-shaped in section, wide at the middle and th
   pods (the inner hulls since T97, the line following each as it sweeps in) and across the crossbar; thick, uneven curved bands
   branching from it (and, without a line, on the outer hulls, waist pods, webs and inner fins) towards the lobe's edges, tapering and fading, each a violet purple core (#7A3CB6) inside a blue outline about 2.2 m
   wide at the root that fades into the body (`tools/procgen/assets/minbari_flyer_pattern.py`); the blades and spindles darker blue under the
-  same bands, their outboard faces bright blue with purple bands; a soft mottled blue glow under the crossbar from 16 overlapping
-  pools of light. Sheet: `minbari_flyer_p1_round3_sheet.png`.
+  same bands, their outboard faces bright blue with purple bands; the crossbar a brighter blue above
+  and below, matched to the show stills, its bands darker blue; no light on the hull but the drive's (Q354). Sheet: `minbari_flyer_p1_round3_sheet.png`.
 
 ## Hardpoints
 

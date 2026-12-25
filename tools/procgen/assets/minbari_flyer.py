@@ -44,8 +44,7 @@ BLADE_NOSE = (mp.BLADE_NOSE[0], 0.0, mp.BLADE_NOSE[2], mp.THRUSTER_HOLE_R)
 VECTOR_UP_DEG, VECTOR_IN_DEG, VECTOR_OUT_DEG = 85.0, 80.0, 20.0
 INNER_PORT_R = 0.27
 FINS = ("blade_r", "blade_l", "spindle_r", "spindle_l")  # the darker blue on the stills
-PANEL_LAMPS = 16
-PANEL_INSET_M = 0.4  # the lamps keep inside the crossbar's chord, which is shortest at the fuselage
+CROSSBAR = "crossbar"  # bright blue above and below, its bands in darker blues without the purple
 GLASS_RIM_FROM = 0.3  # the share of the dome's radius where the glass starts to lighten
 GLASS_RIM_COVER = 0.8  # how much of the rim's lighter tint shows at the very edge
 BODY_SEAM = (1.6, 1.6, 2.5)  # the hexagon seams off the fins: width, depth, darkness
@@ -127,19 +126,10 @@ def glass_rim(points: np.ndarray, normals: np.ndarray) -> np.ndarray:
     return GLASS_RIM_COVER * k * k * (3.0 - 2.0 * k)
 
 
-def panel_lamps() -> list[tuple[float, float, float]]:
-    """Where the hidden lamps that light the panel under the crossbar sit, scattered so their pools overlap unevenly."""
-    c0, c1 = mp.CROSSBAR_Z[0] + PANEL_INSET_M, mp.CROSSBAR_Z[1] - PANEL_INSET_M
-    k = np.arange(PANEL_LAMPS)
-    x = (np.mod(k * 0.618034, 1.0) - 0.5) * 12.5
-    z = c0 + 0.4 + np.mod(k * 0.381966 + 0.13, 1.0) * (c1 - c0 - 0.8)
-    return [(float(a), mp.CROSSBAR_Y[0] - 0.35 - 0.25 * float(np.mod(i * 0.7548, 1.0)), float(b)) for i, (a, b) in enumerate(zip(x, z, strict=True))]
-
-
 def dress(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict[str, tuple[Marking, ...]]]:
     """The hexagonal grid (Q45), subtle: each cell's shade kept in the low set, faint seams in the full one; then the pattern
     (Q90) on every lobe, each band's blue outline, its purple core and the dark line over them; the fins darker blue under it,
-    their outboard faces bright blue with darker outlines so the bands still show; and the soft glow under the crossbar."""
+    their outboard faces bright blue with darker outlines so the bands still show; the crossbar the brightest blue."""
     layout = SeamLayout.of([Hexes(level=MAJOR, cell_m=look.hex_m, tone=look.hex_tone, sheen=0.04, depth=0.0, dark=0.0, seed=907),
                             Hexes(level=FULL, cell_m=look.hex_m, tone=0.0, sheen=0.0, dark=0.6, seed=907)])
     # The pale body washes a seam out in full light, so its seams are cut wider, deeper and darker to read as the fins' do.
@@ -153,18 +143,19 @@ def dress(pieces: list[cv.Piece], look: Look) -> tuple[list[cv.Piece], dict[str,
     for name in FINS:
         marks[name].append(Marking.paint(name, capture_albedo(look.fins), _everywhere))
         marks[name].append(Marking.paint(name, capture_albedo(look.fin_outer), mfp.outboard, placed=True))
+    marks[CROSSBAR].append(Marking.paint(CROSSBAR, capture_albedo(look.bar), _everywhere))
     colours = {"blue": capture_albedo(look.band_blue), "purple": capture_albedo(look.purple), "dark": capture_albedo(look.dark)}
     for k, (name, lobe) in enumerate(LOBES.items()):
         seed = 1.3 + 0.71 * k
         for layer in mfp.LAYERS:
             colour = colours["dark"] if layer == "blue" and name in FINS else colours[layer]
+            if name == CROSSBAR and layer == "purple":
+                colour = colours["dark"]
             marks[name].append(Marking.paint(name, colour, mfp.cover_fn(lobe, seed, layer), placed=True))
-    glow = capture_albedo(look.panel_glow)
     # Last, so nothing paints a hole's inside: the forward holes stay dark.
     bore = look.style.material("interior").albedo[:3]
     for name in HOLED:
         marks[name].append(Marking.paint(name, bore, mp.in_holes, placed=True))
-    marks["crossbar"] += [Marking.flood("crossbar", lamp, (0.0, 1.0, 0.0), 70.0, 10.0, 2.2, glow, look.glow_strength) for lamp in panel_lamps()]
     return dressed, {name: tuple(m) for name, m in marks.items() if m}
 
 
