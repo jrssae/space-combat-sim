@@ -13,6 +13,7 @@ from tools.procgen.assets import drazi_warbird as warbird
 from tools.procgen.core import capital as cap
 from tools.procgen.core.far_mesh import components
 from tools.procgen.parts import drazi_hawk_paint, drazi_warbird_hull, drazi_warbird_marks, drazi_warbird_source
+from tools.procgen.styles.drazi_warbird import ENAMEL, GLINT, ROUGHNESS, SKIN, drazi_warbird
 from tools.procgen.tests.drazi_hawk_checks import HawkBuildChecks, HawkLayoutChecks
 
 
@@ -41,6 +42,15 @@ class WarbirdLayoutTests(HawkLayoutChecks, unittest.TestCase):
         unit = warbird.LENGTH_M / sunhawk.LENGTH_M
         apart = np.array([points[1][name] - unit * points[0][name] for name in sorted(points[0]) if name != "drive"])
         self.assertLess(float(np.abs(apart - np.median(apart, axis=0)).max()), 0.1, "one step up or down for them all")
+
+    def test_its_plating_is_polished_plate_by_plate_and_does_not_flare_edge_on(self) -> None:
+        look = drazi_warbird()
+        rough = {role: look.style.materials[role].roughness_value for role in ("hull", "pod", "cowl", "band", "tip", "cap")}
+        self.assertEqual(rough, {"hull": ROUGHNESS, "pod": ROUGHNESS, "cowl": ROUGHNESS, "band": ENAMEL, "tip": ENAMEL, "cap": ENAMEL})
+        self.assertLess(ROUGHNESS, 0.45, "glossier than the Stormfalcon's satin")
+        self.assertGreater(SKIN.sheen, 0.08, "one plate shines a little more than the next")
+        self.assertEqual(look.surface["glint"], GLINT)
+        self.assertGreater(GLINT["grazing_rough"], 0.8)
 
     def test_the_nose_and_the_pods_are_red_and_the_pods_front_ends_pale(self) -> None:
         unit, axis = drazi_warbird_hull.UNIT, drazi_hawk_paint.AXIS_Y

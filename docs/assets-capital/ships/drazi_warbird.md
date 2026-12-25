@@ -41,6 +41,9 @@ triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they c
   on the three pods.
 - **Its own:** a red nose cone that runs out in ragged fingers, one under each fin; red strips on the tops and undersides of the pods; a darker
   cowl with four lighter strips.
+- **Shine:** polished plating (roughness 0.38, the reds and the pale ends 0.36), a little more or less from plate to plate (`SKIN.sheen`), with
+  long white streaks along the curves, as the painting of the hull has them; no clear coat. `GLINT` lifts the highlight and roughens what is
+  seen edge-on, so no plate flares against a low star.
 - **The windows** glow in uneven orange cells in a red web, at a fifth of their light while the ship coasts and the whole under thrust
   ([engine light](../engine-light.md)). No other lamp; the canopy's two panes are dark glass.
 
