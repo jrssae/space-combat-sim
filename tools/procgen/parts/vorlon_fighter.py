@@ -26,7 +26,8 @@ MEETING_POINT = (0.0, 0.0, 0.0)  # where the four beams meet, midway between the
 TIP_IN_M = 0.05  # a beam starts this far inside its tendril's tip
 DRIVE_Z = 35.3  # the ring of slots at the stern
 SLOTS, SLOT_RADII_M, SLOT_HALF_M = 16, (1.23, 1.80), 0.21  # how many round the ring, the radii each spans, and half its width
-DRIVE_FROM_Z = 34.93  # aft of this the stern is the drive's, whose light follows the thrust
+DRIVE_FROM_Z = 34.94  # aft of this the stern holds the drive's light, which follows the thrust
+DRIVE_FACES_FROM_Z = 34.90  # the faces wholly aft of this are the drive's: the ring of faces the light starts on is one of them
 SPILL_M, SPILL = 0.45, 0.22  # the slots' light on the skin round them: how far it reaches, and its share of theirs
 # A petal's hinge: how far out from the axis on its diagonal, its station, and how far the petal swings in to lie along the body.
 HINGE_OUT_M, HINGE_Z, CLOSED_DEG = 3.5, 34.5, 45.0
@@ -116,7 +117,7 @@ def parts(style: Style) -> list[Part]:
     """The middle parts and the starboard ones; the port side is their mirror image (the model's sides match within 5 mm)."""
     shells = source.shells()
     body = shells["body"]
-    out = [_part("body", body, np.where(body[..., 2].min(axis=1) > DRIVE_FROM_Z, "drive", "skin").astype(object), style, _box_runs(body, np.eye(3), 2, BODY_RUNS))]
+    out = [_part("body", body, np.where(body[..., 2].min(axis=1) > DRIVE_FACES_FROM_Z, "drive", "skin").astype(object), style, _box_runs(body, np.eye(3), 2, BODY_RUNS))]
     for where in ("top", "bottom", "r"):
         basis = radial_basis(source.QUARTERS[where])
         for kind, role, runs in (("lobe", "skin", LOBE_RUNS), ("tendril", "tendril", TENDRIL_RUNS)):
