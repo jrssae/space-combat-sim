@@ -120,7 +120,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T71](m10/T71.md) | F | Re-size the Panama to 20 m tall (Q66), with its data, docks, and routes | T69 | Opus | done |
 | [T72](m10/T72.md) | A | Interior light layer for the built hulls (Q68) | T22 | Opus | done |
 | [T73](m10/T73.md) | A | Seam and plating defaults (Q69): the Hyperion's finish as the default for new hulls | T22 | Opus | done |
-| [T74](m10/T74.md) | A | Apply the new seam and plating defaults to the existing hulls (Q69) | T73 | Opus | not started |
+| [T74](m10/T74.md) | A | Apply the new seam and plating defaults to the existing hulls (Q69) | T73 | Opus | not needed (the capital recipe, Q346) |
 | [T75](m10/T75.md) | D | Beam hit landing in Rust (Q70): the per-tick beam hits (damage by section, mounts, subsystems, reveal of a disguised shooter) applied in a native batch instead of one GDScript call per hit; events (destroyed sections, kills) still raised to GDScript once each; measured before/after with 32 sustained beams | T12, T08 | Opus | done |
 | [T76](m10/T76.md) | C | Blast landing in Rust (Q70): a blast's reach, falloff damage, push and section hits applied natively in one batch (fighters, capitals by section, stations, mines), including chain reactions (a blast setting off mines and other death blasts) resolved in the core in order; GDScript gets the resulting events once each; measured before/after with a capital dying beside a minefield and a fighter group | T09, T15 | Opus | done |
 | [T77](m10/T77.md) | E | Orders for an allied capital | T16, T17 | Opus | in progress |
@@ -130,15 +130,15 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T81](m10/T81.md) | A | Red lamps on the Omega's bay posts (Q75, Q253) | T67, T68 | Opus | not started |
 | [T82](m10/T82.md) | A | Babylon 5 at its full size: the wide cylinder 5 miles (Q75, replaced 2026-12-14) | - | Opus | not needed (superseded by T141) |
 | [T83](m10/T83.md) | G | Godot 4.8 evaluation (Q75) | - | Opus | not needed (Godot 4.8 adopted by M9.6) |
-| [T84](m10/T84.md) | A | Hyperion follow-up (Q75) | T22 | Opus | not started |
+| [T84](m10/T84.md) | A | Hyperion follow-up (Q75) | T22 | Opus | not needed (built in T22) |
 | [T85](m10/T85.md) | D | Far capitals fire (Q55, Q72, Q78, Q81) | T14 | Opus | done |
 | [T86](m10/T86.md) | G | Babylon 5 Classic model review: Chris Kuhn's model against the STL and today's generator, with a recommendation | - | Opus | done |
 | [T87](m10/T87.md) | G | Our own Starfury gun sound (Q82), pitched up for raiders and down for larger weapons | T13 | Opus | done |
-| [T88](m10/T88.md) | A | Agamemnon-pattern skin on the existing hulls (Q98) | T68 | Opus | not started |
+| [T88](m10/T88.md) | A | Agamemnon-pattern skin on the existing hulls (Q98) | T68 | Opus | not needed (the capital recipe, Q346) |
 | [T89](m10/T89.md) | A | Far-mesh swap for capitals (maintainer 2026-11-26) | T05, T07 | Opus | in progress |
 | [T02](m10/T02.md) | G | Factions as data: the relation table, styles, the renegades' marking | - | Sonnet | done |
 | [T03](m10/T03.md) | B | Weapons and balance concept: loadouts, blasts, the `capital` brain, balance fights (discussion with the maintainer) | T01 | controller | done |
-| [T04](m10/T04.md) | B | Shadow, Vorlon and Minbari mechanics concept (Q6, Q13; discussion with the maintainer) | T01 | controller | not started |
+| [T04](m10/T04.md) | B | Shadow, Vorlon and Minbari mechanics concept (Q6, Q13; discussion with the maintainer) | T01 | controller | in progress |
 | [T61](m10/T61.md) | A | Ship catalogue as data: `data/ships/catalogue.json` read by `ShipCatalog`, `docs/catalogue/ships.md` generated (Q33) | - | Opus | done |
 | [T05](m10/T05.md) | A | Capital asset framework: parts library, section model, hardpoints, collision per section, texel tiers, class budgets (Q38) | T01, M7-T03 | Fable | done |
 | [T06](m10/T06.md) | A | Organic part library (SDF, metaballs, swept bodies) and the view-dependent sheen | T05 | Fable | done |
@@ -222,7 +222,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T134](m10/T134.md) | A | A nearer far level for the Omega: far meshes become a list of levels | T131, T125 | Opus | in progress |
 | [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4 far meshes, the crew shuttle's missing LODs, the far grid scaled to the hull | T131 | Sonnet | done |
 | [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen (camera FOV and output height), not fixed distance | T132, T125 | Opus | in progress |
-| [T137](m10/T137.md) | A | A "Model detail" setting: far ranges and the mesh LOD threshold, measured on the M1 Mac | T136 | Sonnet | not started |
+| [T137](m10/T137.md) | A | A "Model detail" setting: far ranges and the mesh LOD threshold, measured on the M1 Mac | T136 | Sonnet | not needed (moved to M10.5) |
 | [T138](m10/T138.md) | G | Test scenarios split from the missions: a "Test scenarios" menu below "Free flight"; the mission selector keeps only the tutorial and the civilian escort | - | Sonnet | done |
 | [T139](m10/T139.md) | A | Babylon 5's source model in git: Chris Kuhn's CC0 FBX under Git LFS, built in CI; `m10-b5-ref` merged | T126 | Sonnet | done |
 | [T140](m10/T140.md) | A | Docking and bays on the reference Babylon 5: doors that open, the turned opening, the bay tests | T139 | Opus | done |
@@ -283,14 +283,14 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T200](m10/T200.md) | F | No blur for a moment after a camera cut (Q289) | - | Opus | in progress |
 | [T201](m10/T201.md) | A | AI capitals steer round stations | T154, T187 | Opus | in progress |
 | [T202](m10/T202.md) | A | Capitals' own shadows: a trial (Q295) | - | Opus | in progress |
-| [T203](m10/T203.md) | A | Allied capitals keep apart (Q304) | T201 | Opus | not started |
-| [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | not started |
+| [T203](m10/T203.md) | A | Allied capitals keep apart (Q304) | T201 | Opus | in progress |
+| [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | in progress |
 | [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | not started |
 | [T206](m10/T206.md) | A | A ship calls its jump to its allies (Q317) | T204, fleet logic | Opus | not started |
 | [T207](m10/T207.md) | A | The player's own jump point: autopilot target (Q319) | T201 | Opus | in progress |
-| [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | not started |
-| [T209](m10/T209.md) | F | Big ships stay inside the vortex (Q319) | - | Opus | not started |
-| [T210](m10/T210.md) | A | Capital handling, one baseline: the raider carrier's (Q320) | T201 | Opus | not started |
+| [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | in progress |
+| [T209](m10/T209.md) | F | Big ships stay inside the vortex (Q319) | - | Opus | in progress |
+| [T210](m10/T210.md) | A | Capital handling, one baseline: the raider carrier's (Q320) | T201 | Opus | in progress |
 | [T211](m10/T211.md) | A | Forward guns cross at the target's true range (Q321) | T169 | Opus | in progress |
 | [T212](m10/T212.md) | A | The chase camera behind every big hull, and a distance setting (Q322) | T168 | Opus | in progress |
 | [T213](m10/T213.md) | E | Control settings: sensitivity, inversion, mapping pages (Q322) | - | Opus | in progress |
@@ -300,6 +300,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T217](m10/T217.md) | A | One group at a time has the way into a gate | T116 | Opus | in progress |
 | [T218](m10/T218.md) | A | Recalled fighters always dock and can launch again | T116, T210 | Opus | in progress |
 | [T219](m10/T219.md) | A | A ship's own jump point is four times as wide as its larger side | T183, T209 | Opus | in progress |
+| [T220](m10/T220.md) | A | Escorts fly round their ship, by wings out, and clear of its turns (Q349) | T218 | Opus | not started |
 | [T221](m10/T221.md) | A | A fleet shares jump points that keep their size (Q334) | T46, T219 | Opus | in progress |
 | [T222](m10/T222.md) | A | A hurt Starfury always gets its turn at the station bay, on macOS too | T218 | Opus | not started |
 | [T223](m10/T223.md) | A | The flashing walls at the section cuts of the Sharlin, Nova, Primus and Omega | T22 | Opus | in progress |
