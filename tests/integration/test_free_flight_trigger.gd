@@ -1,7 +1,7 @@
 extends TestSteps
 ## What the trigger does in the hull the player flies (M10-T100 follow-up, Q119): on a turreted civilian a held trigger hands
-## the selected target to its turrets ("auto plus trigger", `TurretFocus`), let go it hands it back; an unarmed hull shows no
-## charge bar, and the bar comes back with an armed or turreted hull swapped in from the pause menu.
+## the selected target to its turrets ("auto plus trigger", `TurretFocus`), let go it hands it back; a hull without a gun of its own shows no
+## charge bar, and the bar comes back with an armed hull swapped in from the pause menu.
 
 const TURRETED: StringName = &"saturn_4_transport"
 const UNARMED: StringName = &"ea_shuttle"
@@ -62,11 +62,11 @@ func test_the_trigger_hands_the_selected_target_to_the_turrets() -> void:
 	assert_eq(int(_core().turret_focus(main.ship.get_instance_id())), 0, "a hull without turrets sets none")
 
 
-## The charge bar shows only when the trigger fires something: hidden on the shuttle, back on the Starfury and the Saturn.
+## The charge bar shows only on a hull with a gun of its own: hidden on the shuttle and on the Saturn's turrets, back on the Starfury.
 func test_the_charge_bar_follows_the_hulls_arms() -> void:
 	await _main()
 	assert_true(main._build_hud_input().armed, "the Starfury has guns")
-	for step: Array in [[UNARMED, false], [ARMED, true], [UNARMED, false], [TURRETED, true]]:
+	for step: Array in [[UNARMED, false], [ARMED, true], [UNARMED, false], [TURRETED, false]]:
 		assert_eq(main.ship_swap.swap_to(step[0]), "", "%s swaps in" % step[0])
 		await _ticks(2)
 		assert_eq(main._build_hud_input().armed, step[1], "%s: the charge bar %s" % [step[0], "shows" if step[1] else "hides"])

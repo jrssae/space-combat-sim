@@ -88,14 +88,14 @@ func reference_point() -> UniversePos:
 	return _services.spawn_position
 
 
-## Whether the trigger does anything in the hull the player flies: a gun of its own or turrets it directs. The HUD hides the
-## charge bar otherwise.
+## Whether the hull the player flies has a gun of its own. The HUD leaves out the charge bar, the guns lamp and the lead otherwise:
+## turrets have none of these, also while the trigger directs them.
 func player_armed() -> bool:
 	var combatant: Combatant = _services.combatant
 	var ship: Ship = _services.ship
 	if ship is FlownCapital:
 		return not (ship as FlownCapital).weapons.modes.is_empty()
-	return combatant != null and ship != null and (not ship.get_muzzles().is_empty() or not combatant.turrets.is_empty())
+	return combatant != null and ship != null and not ship.get_muzzles().is_empty()
 
 
 # A flown capital's weapon mode in place of a fighter's cannon: its name, how ready it is, and where its lead is worked out from
