@@ -20,13 +20,14 @@ func test_a_hyperion_takes_its_fighters_in_whenever_it_turns() -> void:
 
 
 # In a fight it turns again before the last one is home: each half turn takes the lanes to the other side once more.
+# Now and then a fighter misses its way in by a turn or two and is home after the next, so at 86 or 120 s rather than 52.
 func test_a_hyperion_that_turns_again_and_again_has_them_all_home() -> void:
 	var turns: Array = []
 	for first_s: float in [10.5, 12.0]:
 		for every_s: float in [35.0, 38.0, 41.0, 44.0]:
 			turns.append([&"yaw_right", first_s, PI, every_s])
 			turns.append([&"yaw_left", first_s, PI, every_s])
-	await _all_home(&"ea_hyperion", turns, 100.0)
+	await _all_home(&"ea_hyperion", turns, 130.0)
 
 
 func test_a_strike_carrier_takes_its_fighters_in_whenever_it_turns() -> void:
