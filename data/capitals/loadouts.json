@@ -1057,7 +1057,7 @@
   "vorlon_destroyer": {
    "task": "T36",
    "class": "cruiser",
-   "hull": 25000,
+   "hull": 30000,
    "damage_scale": 1.73,
    "jump": "own",
    "weapons": {

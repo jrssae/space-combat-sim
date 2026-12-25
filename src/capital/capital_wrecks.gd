@@ -193,6 +193,8 @@ func _build(b: CapitalBreakup) -> Array:
 			continue
 		var chunk: CapitalChunk = CapitalChunk.create(b.names[i], mesh, b.skin_variant, shapes, b.to_chunk[i], b.mass_kg[i],
 				layer, mask)
+		if chunk.mesh_instance != null:
+			chunk.mesh_instance.transform = b.drawn[i]
 		for rider: Dictionary in b.riders[i]:
 			for part: Dictionary in rider["meshes"]:
 				var picture := MeshInstance3D.new()

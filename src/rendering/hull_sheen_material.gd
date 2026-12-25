@@ -19,7 +19,7 @@ const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_vi
 		"brush_length_m", "brush_rough", "brush_dark", "brush_stretch", "coat", "variant_all"]
 const COLOURS: Array[String] = ["pattern_tint", "liquid_tint", "glow_colour", "variant_tint", "variant_glow"]
 ## What a surface entry says of its own gloss beside the style's sheen; each is a uniform of the same name.
-const GLOSS: Array[String] = ["glint_fade", "matte"]
+const GLOSS: Array[String] = ["glint_fade", "matte", "pattern_dims_glow"]
 ## The colours by direction: nine spherical-harmonic coefficients each.
 const HARMONICS: Array[String] = ["iri_sh", "variant_sh"]
 const SH_COUNT: int = 9

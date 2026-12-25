@@ -83,7 +83,8 @@ class Section:
 class PieceSpec:
     """A render piece: its atlas, and for a rotating one its pivot (authored frame, on its axis), axis and spin. A part with two poses
     has a swing in place of a spin, done in ``move_s`` seconds: modeled open, it closes round its axis by ``closed_deg``; modeled closed, it
-    opens by sliding ``open_m`` along its axis. A piece that ``runs_open`` spins only while its ship stands open."""
+    opens by sliding ``open_m`` along its axis. One that turns may draw in as it closes, to ``closed_width`` of what it measures along its
+    axis (a Vorlon petal, wide when open). A piece that ``runs_open`` spins only while its ship stands open."""
 
     name: str = HULL_PIECE
     atlas_px: int = 2048
@@ -92,6 +93,7 @@ class PieceSpec:
     spin_rad_s: float = 0.0
     closed_deg: float = 0.0
     move_s: float = 0.0
+    closed_width: float = 1.0
     open_m: float = 0.0
     runs_open: bool = False
     high_quality_color: bool = False  # its color and glow maps imported with the better compression: dark grays and dim light keep an even hue
@@ -107,7 +109,8 @@ class PieceSpec:
     def motion(self) -> dict[str, Any]:
         """How the piece moves, as the game reads it: its spin, and its swing when it has one."""
         way = {"closed_deg": float(self.closed_deg)} if self.closed_deg != 0.0 else {"open_m": float(self.open_m)}
-        swing = {"swing": {**way, "move_s": float(self.move_s)}} if self.swings else {}
+        narrow = {"closed_width": float(self.closed_width)} if self.closed_width != 1.0 else {}
+        swing = {"swing": {**way, **narrow, "move_s": float(self.move_s)}} if self.swings else {}
         return {"spin_rad_s": float(self.spin_rad_s), **swing, **({"runs_open": True} if self.runs_open else {})}
 
     @property
@@ -234,6 +237,8 @@ def problems(spec: CapitalSpec) -> list[str]:
             out.append("the hull piece does not spin or swing")
         if abs(p.closed_deg) > 180.0 or (p.swings and p.move_s <= 0.0):
             out.append(f"piece {p.name!r}: it closes by up to 180 degrees either way, in some time")
+        if not 0.1 <= p.closed_width <= 1.0 or (p.closed_width != 1.0 and p.closed_deg == 0.0):
+            out.append(f"piece {p.name!r}: only a piece that turns closed draws in, to a tenth of its width at most")
         if p.runs_open and (p.spin_rad_s == 0.0 or not any(q.open_m != 0.0 for q in spec.pieces)):
             out.append(f"piece {p.name!r}: only a spin runs while the ship stands open, and only in a ship that opens")
     turning = {s.name for s in sections if s.piece != HULL_PIECE}

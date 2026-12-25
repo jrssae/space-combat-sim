@@ -75,14 +75,14 @@ var tip_lights: CapitalTipLights = null
 var hangar: CapitalHangar = null
 ## Its parts with two poses and what holds them closed; null for a hull without.
 var poses: CapitalPoses = null
-## The emitters whose beams meet at one point before they go on as one; null for a hull without.
+## The emitters whose beams meet at one point before they go on as one, and those beams with their shield; null for a hull without.
 var beam_focus: BeamFocus = null
+var gather: CapitalGather = null
 ## Its docking collars (M10-T53): where small craft mate with it; null for a hull without `docking_ports`.
 var dock: ShipDock = null
 ## What holds its bays' doors open for the craft of its cradles (`pads`); null for a hull without both.
 var pad_doors: CarrierBayDoors = null
-## 1 when this ship wears its style's second colouring (M10-T06: about a fifth of the Vorlons are red-based), else 0: drawn from
-## the ship's own name, the same in every run. Its break-up chunks take the same value (`HullSheenMaterial.set_variant`).
+## 1 when this ship wears its style's second coloring (a fifth of the Vorlons are red), by its own name, else 0; its wreck takes it too.
 var skin_variant: float = 0.0
 ## The section the last hit or ram landed on, and how many landed per section (a readout for T08 and the console).
 var last_section: String = ""

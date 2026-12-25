@@ -29,7 +29,7 @@
   "drazi_stormfalcon": {"share": 1.1, "ahead_mps2": 6.0, "nozzles": 8},
   "drazi_warbird": {"share": 1.1, "ahead_mps2": 6.0, "nozzles": 2},
   "vree_xill": {"share": 1.15, "ahead_mps2": 6.0},
-  "vorlon_transport": {"share": 1.15, "ahead_mps2": 14.0},
+  "vorlon_destroyer": {"share": 1.15, "ahead_mps2": 14.0, "nozzles": 2},
   "vorlon_heavy_cruiser": {"share": 1.0, "ahead_mps2": 8.0}
  }
 }

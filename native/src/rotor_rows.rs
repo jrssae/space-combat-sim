@@ -65,17 +65,18 @@ impl ScsSimCore {
     }
 
     /// Piece `index` of capital `ship` opens and closes (`rotors::Swing`): it stands at `turn` now, `poses` are its turns open and
-    /// closed (rad, or meters along its axis when it `slides`), `speed` how fast it goes, bound for its closed pose while `shut`.
+    /// closed (rad, or meters along its axis when it `slides`) and how wide it is drawn closed, as a share of open; `speed` is how
+    /// fast it goes, bound for its closed pose while `shut`.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn capital_set_rotor_swing(&mut self, ship: i64, index: i64, poses: PackedFloat64Array, speed: f64, turn: f64, shut: bool, slides: bool) {
-        let &[open, closed] = poses.as_slice() else {
-            godot_error!("ScsSimCore.capital_set_rotor_swing: {} poses, 2 wanted", poses.len());
+        let &[open, closed, width] = poses.as_slice() else {
+            godot_error!("ScsSimCore.capital_set_rotor_swing: {} poses, 3 wanted", poses.len());
             return;
         };
         if let Some(r) = usize::try_from(index).ok().and_then(|i| self.rotors.of_mut(ship).get_mut(i)) {
             r.turn = turn;
-            r.swing = Some(Swing { open, closed, speed, shut, slides });
+            r.swing = Some(Swing { open, closed, speed, shut, slides, width });
         }
     }
 

@@ -19,9 +19,9 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   on its line (a twin array's barrels as one pulse); a **sustained** beam stays on for `beam_on_s` and lands `beam_dps x delta` each
   tick on the first hull under its line. Each emitter charges (`beam_charge_s`: 0.5 s pulsed, 1 s sustained), fires,
   and is ready again `shot_interval_s` (the cycle) after a pulse, or that less its time on after a sustained beam ends; a lower
-  rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches that. Held beams: [§22.18](flown-capital.md). The `WeaponSpec` has
+  rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches it. Held beams: [§22.18](flown-capital.md). The `WeaponSpec` has
   `weapon_id`, `role`, `weapon_trait` and `beam_kind`, `beam_dps`, `beam_on_s`, `beam_charge_s`, `beam_range_m`,
-  `beam_width_m`; the turn is `turret_traverse_deg_s` (4 deg/s pulsed, 3 sustained), the colour `bolt_color`.
+  `beam_width_m`; turn `turret_traverse_deg_s` (deg/s: 4 pulsed, 3 sustained, 45 gathered), color `bolt_color`.
 - **Small beams** (`role` af, `Beam::small_craft`) part among the ships in reach first.
 - [Beams in turn, on turrets, and the big gun](big-gun-and-folding-turrets.md): §22.33.
 - **Mounts.** `BeamMounts` reads the hull's `hardpoints.json` `weapons[]` of kind `beam`: the place and `forward` in the body frame

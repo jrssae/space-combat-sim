@@ -156,7 +156,7 @@ pub fn fill(t: &TierRows, rotors: &Rotors, looks: &[Look], view: &View, out: &mu
         let hull: Pose = (t.bases[i], t.positions[i]);
         turned.clear();
         let pieces = rotors.of(t.body_ids[i]);
-        turned.extend(look.sections.iter().map(|&k| pieces.get(k).map_or(hull, |r| r.pose(&hull))));
+        turned.extend(look.sections.iter().map(|&k| pieces.get(k).map_or(hull, |r| r.drawn(&hull))));
         let ship = Ship { hull, turned: &turned, own, view };
         for (k, swap) in look.swaps.iter().enumerate() {
             // From the farthest level in, until one hides all that is nearer.

@@ -5,6 +5,8 @@ extends RefCounted
 ## than the gun's cycle, so it stands for as long as the ship keeps firing; a pilot's own goes with the beams the trigger switches on and
 ## off. Rams, blasts and everything else get through, and so does a shot from the side or astern.
 ##
+## A capital's (`join_capital`) covers its turning parts too, and stands with the beams of its prongs (`CapitalGather`).
+##
 ## The ship's `Damageable` holds it and asks it at each hit (`take`). While it stands the native batches leave the hull's hits to GDScript
 ## (the landing's flag, `Damageable.push_landing`).
 
@@ -25,6 +27,7 @@ var stopped: float = 0.0
 
 var _hull: Damageable = null
 var _cannon: PulseCannon = null
+var _capital: CapitalShip = null
 var _until_s: float = -INF
 var _told: bool = false  # the batches know that it stands
 
@@ -56,10 +59,28 @@ static func join(asset: String, hull: Damageable, cannon: PulseCannon) -> BowShi
 	return out
 
 
+## Gives capital `ship` its hull's shield, on its body and its turning parts alike; null for a hull with none.
+static func join_capital(ship: CapitalShip) -> BowShield:
+	var rule: Dictionary = of_asset(String(ship.type_id))
+	if rule.is_empty():
+		return null
+	var out := BowShield.new()
+	out.share = clampf(float(rule["share"]), 0.0, 1.0)
+	out.half_angle_deg = float(rule["half_angle_deg"])
+	out.hold_s = float(rule["hold_s"])
+	out._hull = ship.damageable
+	out._capital = ship
+	ship.damageable.bow_shield = out
+	for rotor: CapitalRotor in ship.rotors:
+		if rotor.hull != null:
+			rotor.hull.bow_shield = out
+	return out
+
+
 ## A shot was fired: it stands from now on for `hold_s`.
 func raise() -> void:
 	_until_s = SimClock.now() + hold_s
-	if DamageStore.store != null and _hull.hull != null:
+	if DamageStore.store != null and _capital == null and _hull.hull != null:
 		DamageStore.store.hull_pause_healing(_hull.hull.id, hold_s)
 	_tell(true)
 
@@ -114,3 +135,10 @@ func _tell(up: bool) -> void:
 	if _told != up:
 		_told = up
 		_hull.push_landing()
+		if _capital == null:
+			return
+		for rotor: CapitalRotor in _capital.rotors:
+			if rotor.hull != null:
+				rotor.hull.push_landing()
+		if DamageStore.store != null and _capital.damage != null:
+			DamageStore.store.capital_pause_healing(_capital.damage.ledger, up)

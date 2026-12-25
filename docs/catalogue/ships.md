@@ -63,6 +63,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `shadow_battlecrab_2000` | shadows | capital (dreadnought) | 851.8 x 1992.0 x 410.0 | 140000 | none | no | no |
 | `shadow_scout` | shadows | capital (cruiser) | 199.3 x 167.3 x 119.1 | 20000 | none | no | no |
 | `drakh_carrier` | drakh | capital (dreadnought) | 6881.6 x 2155.0 x 1039.0 | 50000 | none | yes | yes (40 cradles) |
+| `vorlon_destroyer` | vorlons | capital (cruiser) | 100.0 x 64.6 x 64.6 | 30000 | none | yes | no |
 
 ## What other code reads from each entry
 
@@ -127,3 +128,4 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `shadow_battlecrab_2000` | `res://assets/ships/shadow_battlecrab_2000.tres` | - | no | - | - | - | Shadow battlecrab (2 000 m) | - | - |
 | `shadow_scout` | `res://assets/ships/shadow_scout.tres` | - | no | - | - | - | Shadow scout | - | - |
 | `drakh_carrier` | `res://assets/ships/drakh_carrier.tres` | - | no | - | - | - | Drakh carrier | - | - |
+| `vorlon_destroyer` | `res://assets/ships/vorlon_destroyer.tres` | - | no | - | - | - | Vorlon transport | - | - |

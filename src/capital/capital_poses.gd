@@ -155,7 +155,7 @@ func _tell() -> void:
 	var shut: bool = not _may_open()
 	if shut != is_shut() and _ship.damage.has_power():
 		for part: CapitalPosedPart in parts:
-			part.shut = shut
+			part.tell(shut)
 		var core: Object = _ship.surfaces.core
 		if core != null and is_instance_valid(core):
 			core.capital_close_parts(_ship.get_instance_id(), shut)

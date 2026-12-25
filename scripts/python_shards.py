@@ -100,6 +100,7 @@ WEIGHTS: dict[str, float] = {
     "test_brakiri_falkosi": 35,
     "test_capital_test_cruiser": 34,
     "test_station_ref_grid_bays": 30,  # estimated, until it has run on CI
+    "test_vorlon_destroyer": 60,  # estimated from the Vorlon fighter's, until it has run on CI
     "test_ea_shuttle_recipe": 28,
     "test_planet": 28,
     "test_jumpgate": 26,

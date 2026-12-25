@@ -10,7 +10,7 @@ extends Node
 ## `lit+bays` or `dark+bays` also lights every bay's red lamp, as an open door does in the game (M10-T22); `lit+noglow` turns the
 ## model's glow off (its engines dark, M10-T68); `lit+glow:<share>` scales it (a hull drive at rest or at full thrust);
 ## `lit+brake` and `lit+burn` light a small craft's braking jets or main engines; `lit+far` draws its far mesh, as the game does past the
-## swap distance; `+beam` fires its beam mounts straight ahead (`beam=<r>;<g>;<b>;<width m>` tries a colour and width other than its weapon's). A `livery` of
+## swap distance; `+shut` stands a hull's posed parts in their closed pose (named before the others); `+beam` fires its beam mounts straight ahead (`beam=<r>;<g>;<b>;<width m>` tries a colour and width other than its weapon's). A `livery` of
 ## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53). A
 ## hull with painted marks shot without a name says on the picture that they are left out. Its tip lights are always drawn.
 ## `guns` (`turn;tilt`, degrees) turns the turning guns a capital's mounts name (`rig`) outboard from their rest and tilts them up (below
@@ -128,7 +128,7 @@ func _park(shot: PackedStringArray) -> String:
 	var interior: MeshInstance3D = MeshAssets.interior_for_asset(asset_id, mesh, root)
 	if interior != null:
 		_model.add_child(interior)  # its bays' halls, as the game draws them (M10-T72)
-	_add_rotors(asset_id, root)
+	_add_rotors(asset_id, root, shot[5].contains("+shut"))
 	_add_guns(asset_id, root, shot[8].split(";", false))
 	var section: Dictionary = MeshAssets.livery_section(asset_id, root)
 	if not section.is_empty():
@@ -145,9 +145,11 @@ func _park(shot: PackedStringArray) -> String:
 	if shot[5].begins_with("sun:") and _key_star != null:
 		_aim_sun(camera, float(shot[5].get_slice(":", 1)), float(shot[5].get_slice(":", 2)))
 	if shot[5].ends_with("+noglow"):
-		_no_glow(_model)
+		for part: MeshInstance3D in _parts():
+			_no_glow(part)
 	if shot[5].contains("+glow:"):
-		_scale_glow(_model, float(shot[5].get_slice("+glow:", 1)))
+		for part: MeshInstance3D in _parts():
+			_scale_glow(part, float(shot[5].get_slice("+glow:", 1)))
 	if shot[5].ends_with("+brake") or shot[5].ends_with("+burn"):
 		_burn(asset_id, root, shot[5].ends_with("+brake"))
 	if shot[5].ends_with("+bays"):
@@ -164,6 +166,15 @@ func _park(shot: PackedStringArray) -> String:
 		_add_marks(asset_id, root, shot[7].trim_prefix("name:"))
 		_paint_for(asset_id, root, shot[7].trim_prefix("name:"))
 	return ""
+
+
+# The model's mesh and its pieces'.
+func _parts() -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = [_model]
+	for child: Node in _model.get_children():
+		if child is MeshInstance3D:
+			out.append(child as MeshInstance3D)
+	return out
 
 
 # A small craft's jets burning, as the game draws them: the braking ones, or the main engines.
@@ -277,7 +288,7 @@ func _only_our_lights() -> void:
 
 
 # A capital's rotating pieces (M10-T21: the Omega's drum) drawn at rest on their pivots, so the model is whole.
-func _add_rotors(asset_id: String, root: String) -> void:
+func _add_rotors(asset_id: String, root: String, shut: bool) -> void:
 	var pieces: Variant = MeshAssets.read_manifest(asset_id, root).get("pieces", {})
 	if not pieces is Dictionary:
 		return
@@ -289,6 +300,11 @@ func _add_rotors(asset_id: String, root: String) -> void:
 		rotor.mesh = MeshAssets.load_textured(root.path_join(asset_id), entry["mesh"])
 		var pivot: Array = entry["pivot"]
 		rotor.position = Vector3(float(pivot[0]), float(pivot[1]), float(pivot[2]))
+		var swing: Dictionary = entry.get("swing", {})
+		if shut and swing.has("closed_deg"):
+			var axis: Array = entry["axis"]
+			var about := Vector3(float(axis[0]), float(axis[1]), float(axis[2]))
+			rotor.basis = Basis(about, deg_to_rad(float(swing["closed_deg"]))) * CapitalPosedPart.squeeze(about, float(swing.get("closed_width", 1.0)))
 		_model.add_child(rotor)
 
 

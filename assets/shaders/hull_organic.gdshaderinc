@@ -14,6 +14,8 @@ uniform float sheen_roughness = 0.35;
 uniform float glint_fade = 0.0;
 // How dull the skin is at least, 0 to 1: a far mesh's large flat faces would flash white under a wet gloss.
 uniform float matte = 0.0;
+// How far the pattern's ink covers the maps' own glow: painted light under dark blotches.
+uniform float pattern_dims_glow = 0.0;
 
 // The shared detail tile (D72), repeated every `detail_tile_m` on all three axes of the piece; 0: the hull has none.
 uniform sampler2D detail_albedo_map : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -63,8 +65,9 @@ void fragment() {
 	// The clear coat on painted skin only, as the hulls' other shaders have it.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
 	float edge_on = hull_edge_on(NORMAL, VIEW);
-	SheenSurface skin = SheenSurface(paint, orm.b, hull_edge_roughness(orm.g, edge_on), 0.5, texture(emissive_map, UV).rgb * emission_energy, vec3(0.0),
-			sheen * coat * on_paint * (1.0 - edge_on), clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0));
+	vec3 lit = texture(emissive_map, UV).rgb * emission_energy;
+	SheenSurface skin = SheenSurface(paint, orm.b, hull_edge_roughness(orm.g, edge_on), 0.5, lit, vec3(0.0),
+			sheen * coat * on_paint * (1.0 - edge_on), clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0), 0.0);
 	// The view from the fragment, in the hull's own frame, so the layer rides with the hull whichever way it is turned.
 	vec3 view_obj = normalize((inverse(MODEL_MATRIX) * (INV_VIEW_MATRIX * vec4(VIEW, 0.0))).xyz);
 	float footprint_m = max(length(dFdx(v_pos)), length(dFdy(v_pos)));
@@ -78,7 +81,7 @@ void fragment() {
 	ROUGHNESS = max(skin.roughness, matte);
 	METALLIC = skin.metallic;
 	SPECULAR = skin.specular;
-	EMISSION = skin.emission;
+	EMISSION = skin.emission - lit * (pattern_dims_glow * skin.ink);
 	CLEARCOAT = skin.coat * (1.0 - matte);
 	CLEARCOAT_ROUGHNESS = skin.coat_roughness;
 	if (glint_fade > 0.0) {

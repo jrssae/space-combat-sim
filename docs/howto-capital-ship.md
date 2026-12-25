@@ -155,12 +155,11 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
 **Rules:**
 - **One region at a time, self-scored before the next.** Why: a build scored only at review waits a full build, render and
   review cycle for every check.
-- **Stay in the class budget** (`tools/procgen/core/budgets.py`, `CLASS_BUDGETS`): a capital may draw **100 000** triangles
-  (the maintainer, 2026-12-04; this replaces the Omega's old 90 000 bar). LOD0 counts the drawn mesh only; break-up
+- **Stay in the class budget** (`tools/procgen/core/budgets.py`, `CLASS_BUDGETS`): a capital may draw **100 000** triangles. LOD0 counts the drawn mesh only; break-up
   chunks are excluded. **Ask the maintainer for more** when the hull needs it and say why: organic hulls (the Vorlons', the
   Shadows') are likely, since their skins are curved everywhere. Why: the GPU test behind the budgets drew twice their
-  triangles in under 3 ms (`docs/assets-capital.md`, "Class budgets"); texture memory binds first. Over budget, paint the finest detail first and keep big structure as geometry. Why: the maintainer's
-  rule (the drum's cross-bracing went first on the Omega).
+  triangles in under 3 ms (`docs/assets-capital.md`, "Class budgets"); texture memory binds first. Over budget, paint the finest detail first and keep big structure as geometry
+  (the drum's cross-bracing went first on the Omega).
 - **Spend triangles where curvature shows.** Dishes, domes, drums, cylinders, rims and round silhouette edges get enough
   sides to read round at the closest view the hull is seen from (a 40-sided dish, smooth-shaded, not a 12-sided measured
   one); flat panels, boxes and plates stay lean. A reduction pass takes triangles from flat and hidden faces first, never
@@ -390,8 +389,8 @@ these requirements (Q123):
 - **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
 - **Weapons:** what is locked ahead fires on the trigger, a mode at a time (guns, beams, missiles, mines); what turns by itself fires
   on its own (Q195). Add the hull to the tables of `test_flown_weapons`.
-  Every Vorlon ship lists its beam weapons in its loadout's `swinging_beams`, as the battlecrabs do: on the trigger they swing to the selected target
-  inside their arc ([§22.18](architecture/capital-ships/flown-capital.md)).
+  A Vorlon ship lists its beams in its loadout's `swinging_beams`, as the battlecrabs do: on the trigger they swing to the target inside
+  their arc ([§22.18](architecture/capital-ships/flown-capital.md)).
 - **Fighter wings:** not offered yet (Q195).
 - **Respawn and swap:** it comes back as this hull; `Change ship` swaps it in place and back.
 - `changeship <type>` and `state ship_choice` do the same from the console for a capture.

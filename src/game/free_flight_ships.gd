@@ -60,6 +60,7 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"shadow_battlecrab_1500", "name": "Battlecrab (1 500 m)"},
 	{"type": &"shadow_battlecrab_2000", "name": "Battlecrab (2 000 m)"},
 	{"type": &"vorlon_fighter", "name": "Vorlon fighter"},
+	{"type": &"vorlon_destroyer", "name": "Vorlon transport"},
 ]
 
 

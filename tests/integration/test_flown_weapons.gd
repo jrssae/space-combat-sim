@@ -17,7 +17,7 @@ const MODES: Dictionary = {
 	&"drazi_stormfalcon": ["guns", "beams"],
 	&"shadow_battlecrab": ["beams", "collapser"], &"shadow_battlecrab_1500": ["beams", "collapser"],
 	&"shadow_battlecrab_2000": ["beams", "collapser"], &"shadow_scout": ["guns"],
-	&"drakh_carrier": ["beams"],
+	&"drakh_carrier": ["beams"], &"vorlon_destroyer": ["beams"],
 }
 ## How many mounts each mode has on each hull; the rest fire on their own.
 const ON_TRIGGER: Dictionary = {
@@ -39,7 +39,7 @@ const ON_TRIGGER: Dictionary = {
 	&"shadow_battlecrab_1500": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_2000": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_scout": {FlownWeapons.Mode.GUNS: 1},
-	&"drakh_carrier": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 6},
+	&"drakh_carrier": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 6}, &"vorlon_destroyer": {FlownWeapons.Mode.BEAMS: 1},
 }
 
 var main: Main = null

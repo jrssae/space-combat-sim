@@ -24,9 +24,8 @@ const PRIORITY: int = -5
 ## How often a carrier on its way out looks at its fighters again, s.
 const LEAVE_S: float = 0.5
 
-## Withdrawals asked for, exits found by kind, ships that went through (readouts).
+## Readouts: withdrawals asked for, exits found by kind, ships that went through; fighters gone after their carrier, and left behind.
 var withdraw_asks: int = 0
-## Fighters that went out of a fight after their carrier so far, and those it left behind.
 var craft_followed: int = 0
 var craft_left: int = 0
 var exits: Dictionary = {}
@@ -188,6 +187,7 @@ func _physics_process(delta: float) -> void:
 		_ask_again(core)
 		retreat.step(_ships, core, brain_state, _way_out)
 		CapitalPoses.step_all(_ships, brain_state)
+		CapitalGather.step_all(_ships, brain_state)
 	var changes: Array = core.capital_take_changes()
 	var bodies: PackedInt64Array = changes[0]
 	if bodies.is_empty():

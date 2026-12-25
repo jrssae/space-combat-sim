@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
+
+[resource]
+script = ExtResource("1_ship_spec")
+asset_id = "vorlon_destroyer"
+mass = 3.82e+06
+inertia = Vector3(1.873e+09, 1.873e+09, 8.77e+08)
+hull_max = 30000.0
+ram_safe_dv_mps = 1.0
+ram_lethal_dv_mps = 6.0
+has_cockpit_interior = false
+main_plumes = false
+engine_idle_glow = 0.2
+damage_layout = &""
+can_open_jump_point = true
+jump_hold_range_m = 0.0
+propulsion = &"gravitic"
+gravitic_fraction = 0.5
+pod_main_thrust = 2.674e+07
+rcs_force_max = Vector3(8.786e+06, 8.786e+06, 0)
+rcs_torque_max = Vector3(1.755e+09, 1.115e+09, 1.024e+09)
+rate_max = Vector3(41.4, 41.4, 41.4)
+pod_retro_thrust = 1.337e+07
+gravitic_side_fraction = 0.1643

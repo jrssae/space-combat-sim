@@ -6,7 +6,7 @@ extends RefCounted
 
 const PROVIDER: StringName = &"capital"
 const ACTIONS: Array[StringName] = [&"info", &"list", &"spawn", &"helm", &"jump", &"focus", &"sections", &"damage",
-		&"disable", &"scuttle", &"hulks", &"doors", &"lights", &"far", &"fade", &"parts"]
+		&"disable", &"scuttle", &"hulks", &"doors", &"lights", &"far", &"fade", &"parts", &"gather"]
 ## How far ahead of the player `capital spawn` places a ship, m, unless told.
 const SPAWN_AHEAD_M: float = 2000.0
 
@@ -56,6 +56,7 @@ func register() -> void:
 		&"hulk": {"get": _hulk_text, "doc": "A disabled hull's wind-down (M10-T10): its stage (live, power lost, control lost, cold), its lights and drive left"},
 		&"lights": {"get": func() -> bool: return _focused() != null and _focused().lights.on, "type": TYPE_BOOL,
 				"doc": "Its outside lights are switched on (capital lights on|off); off, a disabled ship's stay out all the same"},
+		&"gather": {"get": _gather_text, "doc": "The beams between its prongs, which carry its shield: how many stand, and what the shield has stopped (empty: it has none)"},
 		&"parts": {"get": _parts_text, "doc": "Its parts with two poses: open, closed or on the way, and what holds them closed (empty: it has none)"},
 		&"hulks": {"get": func() -> String: return "%d" % _live_hulks(),
 				"doc": "Disabled hulks in play (no cap, M10-T10)"},
@@ -113,6 +114,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			return _far(a)
 		&"parts":
 			return _parts(a)
+		&"gather":
+			return _gather(a)
 	var ship: CapitalShip = _focused()
 	if ship == null:
 		return ConsoleResult.line("no capital ships")
@@ -357,6 +360,28 @@ func _parts(how: String) -> ConsoleResult:
 		if not ship.poses.order_open(how == "open") and how == "open":
 			return ConsoleResult.failure("capital parts open: %s's stand open by themselves" % ship.targetable.display_name)
 	return ConsoleResult.line("%s: %s" % [ship.targetable.display_name, _parts_text()])
+
+
+# Holds the beams between the focused ship's prongs up or down, or lets them go by the ship's own rule again; no argument says how they stand.
+func _gather(how: String) -> ConsoleResult:
+	var ship: CapitalShip = _focused()
+	if ship == null or ship.gather == null:
+		return ConsoleResult.failure("capital gather: no ship with beams that meet between its prongs")
+	match how:
+		"on", "off":
+			ship.gather.keep(how == "on")
+		"free":
+			ship.gather.free_again()
+		"":
+			pass
+		_:
+			return ConsoleResult.failure("capital gather [on|off|free]")
+	return ConsoleResult.line("%s: %s" % [ship.targetable.display_name, _gather_text()])
+
+
+func _gather_text() -> String:
+	var ship: CapitalShip = _focused()
+	return ship.gather.describe() if ship != null and ship.gather != null else ""
 
 
 func _parts_text() -> String:

@@ -19,6 +19,8 @@ var chunk_entries: Array[Dictionary] = []
 var riders: Array[Array] = []
 var shapes: Array = []
 var to_chunk: Array[Transform3D] = []
+## Per section: how its mesh lies in its chunk (a part that had drawn in is narrower than it was built).
+var drawn: Array[Transform3D] = []
 var mass_kg := PackedFloat64Array()
 ## Per section: its chunk's mesh on its piece's maps (null: none), and the ship's skin variant they are drawn with.
 var meshes: Array[Mesh] = []
@@ -78,11 +80,14 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		var piece: String = str(entry.get("piece", CapitalSections.HULL))
 		var box: AABB = section.box if section != null else AABB()
 		var offset: Vector3 = _vec3(chunk.get("offset")) if not chunk.is_empty() else box.get_center()
+		var width := Basis.IDENTITY
 		var turn := Transform3D.IDENTITY  # the piece's frame in the body's: a rotor at its pivot, turned as it stopped
 		var rotor: CapitalRotor = rotors.get(piece)
 		if rotor != null:
 			turn = rotor.pose_for(Transform3D.IDENTITY, rotor.angle)
 			offset -= rotor.pivot  # the chunk's place in the piece's frame
+			if rotor is CapitalPosedPart:
+				width = CapitalPosedPart.squeeze(rotor.axis, (rotor as CapitalPosedPart).width_at(rotor.angle))
 		var pose: Transform3D = turn * Transform3D(Basis.IDENTITY, offset)
 		b.names.append(section_name)
 		b.kinds.append(section.kind if section != null else "")
@@ -93,7 +98,9 @@ static func from_ship(ship: CapitalShip, xform: Transform3D, velocity: Vector3, 
 		b.riders.append(ship.gun_pairs.filter(func(p: CapitalGunPair) -> bool: return p.section == section_name).map(
 				func(p: CapitalGunPair) -> Dictionary: return p.remains()))
 		b.meshes.append(ship.chunk_mesh(section_name) if not chunk.is_empty() else null)
-		b.shapes.append(entry.get("shapes", []))
+		b.drawn.append(Transform3D(width, width * offset - offset))
+		b.shapes.append((entry.get("shapes", []) as Array).map(func(shape: Dictionary) -> Dictionary:
+			return CapitalPosedPart.narrowed(shape, rotor.axis, width.determinant()) if rotor != null else shape))
 		b.to_chunk.append(Transform3D(Basis.IDENTITY, -offset))
 		var share: float = float((ship.sections.by_name.get(section_name, {}) as Dictionary).get("hull_share", 0.0))
 		b.mass_kg.append(ship.mass * share)

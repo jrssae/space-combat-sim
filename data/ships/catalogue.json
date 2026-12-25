@@ -236,6 +236,10 @@
     {"id": "drakh_carrier", "finalized": true, "spec": "res://assets/ships/drakh_carrier.tres", "asset": "drakh_carrier",
       "faction": "drakh", "role": "capital", "capital_class": "dreadnought", "pooled": false, "name": "Drakh carrier",
       "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {"drakh_beam": "none", "drakh_pulse": "gun_medium"},
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
+    {"id": "vorlon_destroyer", "finalized": true, "spec": "res://assets/ships/vorlon_destroyer.tres", "asset": "vorlon_destroyer",
+      "faction": "vorlons", "role": "capital", "capital_class": "cruiser", "pooled": false, "name": "Vorlon transport",
+      "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {"ancient_lance_small": "none"},
         "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}}
   ]
 }

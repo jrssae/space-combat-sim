@@ -373,7 +373,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `isa_whitestar` | T33 | White Star | **268** (Q188) | TE 1.0, 1.3; TBP; WPL | | x/y/z | 129 x 46 | yes | own (its signature) | capital | Opening its own points is canon and iconic; an exception to Q22's "small ships use gates" |
 | `isa_victory` | T34 | Victory destroyer | **2 990** (Q67) | Q49 | 2 990.31 (TE 1.0, as *Excalibur*; TBP; SotG): too big for a gate | x/y/z | 1 324 x 1 107 | yes | own (a destroyer) | capital | |
 | `shadow_battlecrab` | T35 | Shadow battlecrab | **1 000** (the span), 1 500, 2 000 (Q215) | SotG | 1 000 (merzo.net chart); 1 to 2 km (h2g2); TBP: "variable" | span x / run y / z | run 426, height 205 | yes | shimmer (Q44) | capital + organic (T06) | The span is the STL's largest extent (148 units); the body's run is 63. Fighters: 6 (B5W) to 36 (SotG, Traveller) |
-| `vorlon_destroyer` | T36 | Vorlon destroyer (Q49) | **131** | FN; TBP (the Vorlon transport, the same shape) | 925 (SotG "Vorlon Destroyer") | y/x/z (round) | 20 x 20 (body only) | yes | own | capital + organic | **Show images: the folder `references/show/m10/vorlon_heavy_cruiser/`** (named before Q49). Petals from its two petal STLs (stage 2). No source lists fighters |
+| `vorlon_destroyer` | T36 | Vorlon transport (Q215) | **100** | FN; TBP (the Vorlon transport, the same shape) | 925 (SotG "Vorlon Destroyer") | y/x/z (round) | 64.6 x 64.6 (petals open), 21 x 21 closed | yes | own | capital + organic | [Its page](ships/vorlon_destroyer.md) |
 | `drakh_carrier` | T37 | Drakh carrier | **7 000** (Q67; own jump points) | TE 1.0 (the Drakh cruiser, "essentially identical" in shape, TBP) | 14 000 (MD); "much larger than a cruiser" (TBP) | y/x/z | 1 021 x 504 | yes | **own**, never a gate (too big) | capital | MD complement: 10 heavy or 40 light raiders, 40 shuttles |
 | `drazi_warbird` | T59 | Warbird | **350** (Q188) | the Sunhawk's length: the same hull | none | x/y/z | 252 x 79 | yes | gate (Q22) | capital | Called Firehawk until Q259. **Launches none** (Q49), the Sunhawk's guns (Q262). [Its page](ships/drazi_warbird.md) |
 | `vorlon_heavy_cruiser` | T60 | Vorlon heavy cruiser (Q49) | **1 528** | FN; ITF gave the heavy cruiser 1 330 | "over 1 300" (a B5 game, per WPL and TBP, for a "Star Dreadnought") | y/x/z | 461 x 302 | yes (ellipse 0.08) | own | capital + organic | The file says "Dreadnought"; it is the heavy cruiser (Q49). **Show images: the folder `references/show/m10/vorlon_dreadnought/`**, plus `vorlon_heavy_cruiser/Pasted image.png`. B5W: 6 Vorlon fighters, 2 shuttles |
@@ -457,7 +457,7 @@ is the approved length unless noted.
 | `isa_whitestar` | `ISA Whitestar 266m.stl` | `+y +z +x` | bow at the single point |
 | `isa_victory` | `ISA Destroyer  2990m.stl` | `+y +z +x` | |
 | `shadow_battlecrab` | `Shadow_Battlecrab_3_sizes.stl` | `+x +z -y` | `--length 427.1` (the body's run) gives the 1 000 m span |
-| `vorlon_destroyer` | `Vorlon_Destroyer (missing pedals) - 131m.stl` | `+x +z -y` | petals below |
+| `vorlon_destroyer` | `Vorlon_Destroyer (missing pedals) - 131m.stl` | `+x +z -y` | 100 m since Q215; petals below |
 | `vorlon_heavy_cruiser` | `Vorlon Dreadnought - 1528m.stl` | `-x +z +y` | bow at the claws |
 | `drakh_carrier` | `Drakh carrier 7km.STL` | `-x +z +y` | bow at the horns |
 | `narn_frazi` | `Narn_Fighter.stl` | `-x +z +y` | bow at the gun barrels |
@@ -474,7 +474,7 @@ is the approved length unless noted.
 | `ea_asimov`, `ea_mining_transport` | `EA Asimov liner 600m.stl`, `EA_Mining_Transport_600m.stl`, `..._doors_open.stl` | `-x +z +y` | one scale (3.47 m a unit): the liner 600 m, the mining transport 632 m closed and 716 m open (`--length 632.4` and `716.3`) |
 | `centauri_shuttle`, `minbari_flyer` | (their files) | `+y +z +x` | |
 
-**Vorlon destroyer's petals (Q10).** Both petal STLs are single petals at the body's scale (0.18 m a unit), laid out as
+**Vorlon transport's petals (Q10; at 131 m).** Both petal STLs are single petals at the body's scale (0.18 m a unit), laid out as
 print pieces (not in place). Closed: 56 m long, a curled shell of 17.8 m chord and 6.9 m depth (radius about 9.2 m against
 the head's 9.8 m), so it wraps the head from the bow to about 43 %, its hinge stub aft. Open: 32 m wide and 46 m long,
 standing about 50 degrees out from the axis, tip forward; four make a flower about 90 m across. The petal changes shape
@@ -589,7 +589,7 @@ excluding interceptors.
 | Victory T34 | dreadnought | 75 000 | 1 main_gun, 8 fusion_beam (4 astern) X; 15 turret_beam T | 15 twin | 12 Starfuries, 2 Kestrel | | 240 |
 | Battlecrab T35 | capital | 80 000; 95 000; 140 000 | 2 slicers, 175 deg | | 6 Shadow fighters | | 700 |
 | Shadow scout T41 | cruiser | 20 000 * | 1 scout_bolt | | | | 88 * |
-| Vorlon destroyer T36 | cruiser | 25 000 * | 1 lance_small | | | | 156 * |
+| Vorlon transport T36 | cruiser | 30 000 | 1 lance_small | | | | 156 * |
 | Vorlon heavy cruiser T60 | capital | 120 000 * | 1 lance (claws) | | 6 Vorlon fighters | | 312 * |
 | Drakh raider T40 | cruiser | 7 000 | 1 beam X | | | | 40 |
 | Drakh carrier T37 | dreadnought | 50 000 | 1 beam F; 12 pulse T in 6 pods | | 40 Drakh raiders | | 128 |
@@ -628,7 +628,7 @@ square law (N ships even with M Omegas when N = M / sqrt(power)), the form T16 w
 | EA Warlock | 1.48 | 375 | 3.0 | 1 ~ 1.7 Omegas |
 | Minbari Sharlin | 1.55 | 290 | 3.0 | 1 ~ 1.7 Omegas (beats 1, sometimes 2, never 3) |
 | Drakh carrier | 1.52 | 225 | 2.0 | 1 ~ 1.4 Omegas |
-| Vorlon destroyer (T04 placeholder) | 1.73 | 270 | 1.2 | 1 ~ 1 Omega |
+| Vorlon transport (T04 placeholder) | 1.73 | 270 | 1.2 | 1 ~ 1 Omega |
 | Shadow scout (T04 placeholder) | 1.93 | 170 | 0.6 | 4 ~ 3 Omegas |
 | Narn G'Quan | 0.71 | 95 | 0.5 | 3 ~ 2 Omegas |
 | ISA White Star | 2.28 | 210 | 0.9 | 1 ~ 1 Omega |
@@ -702,7 +702,7 @@ From Q49's list:
 - **Never:** fighters.
 
 Recharge by `capitals.json` category:
-- cruiser 60 s: the White Star, the Vorchan II, the Vorlon destroyer;
+- cruiser 60 s: the White Star, the Vorchan II, the Vorlon transport;
 - destroyer 90 s: the Omega, Hyperion, G'Quan, Primus, Sharlin, Stormfalcon, Avioki, the Vorlon heavy cruiser;
 - carrier 120 s: the Warlock, Victory, Explorer.
 

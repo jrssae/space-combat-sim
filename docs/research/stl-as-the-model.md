@@ -78,6 +78,7 @@ license: no). The license audit of all 62 STLs (T148's first part) waits; from t
 | `vorlon_fighter` | CC BY-NC-SA 4.0 | 43 834 | fighter, 40 000 | built on it (T42), thinned to 38 838 |
 | `shadow_fighter` | CC BY-NC-SA | 3 628 | fighter, 40 000 | built on it (T41), rounded to 36 000 |
 | `shadow_scout` | CC BY-NC-SA | 9 032 | cruiser, 60 000 | built on it (T41), rounded to 56 000 |
+| `vorlon_destroyer` | CC BY-NC-SA 4.0 | 115 706 with four petals | cruiser, 60 000 | built on it (T36), 56 084 |
 | `drakh_raider` | CC BY-NC-SA 4.0 | 31 020 | cruiser, 60 000 | built on it (T40), 56 470 |
 | `drazi_sunhawk` | CC BY-NC-SA | 134 812 | cruiser, 60 000 | built on it (T29), thinned to 48 100 |
 | `drazi_warbird` | CC BY | 92 725 | cruiser, 60 000 | built on it (T59), thinned to 51 120 |

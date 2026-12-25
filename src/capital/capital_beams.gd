@@ -200,6 +200,8 @@ func leave(ship: CapitalShip) -> void:
 	if _main_guns.has(ship):
 		_main_guns[ship].queue_free()
 		_main_guns.erase(ship)
+	if ship.gather != null:
+		ship.gather.drop()
 
 
 ## Pushes whether each of `ship`'s emitters works, and its rate of fire, to the rows.

@@ -26,7 +26,7 @@ void fragment() {
 	vec3 way = normalize(v_way);
 	float footprint_m = max(length(dFdx(v_pos)), length(dFdy(v_pos)));
 	// The layer's own blotches: laid on a white surface, the paint that is left tells how much of the pattern lies there.
-	SheenSurface skin = SheenSurface(vec3(1.0), 0.0, 0.5, 0.5, vec3(0.0), vec3(0.0), 0.0, 0.5);
+	SheenSurface skin = SheenSurface(vec3(1.0), 0.0, 0.5, 0.5, vec3(0.0), vec3(0.0), 0.0, 0.5, 0.0);
 	sheen_layer(v_pos, normalize(v_nrm), normalize(v_nrm), footprint_m, TIME, 0.0, skin);
 	float blot = clamp((1.0 - skin.albedo.b) / max(pattern_dark, 0.01), 0.0, 1.0);
 	float off_deg = degrees(acos(clamp(-way.z, -1.0, 1.0)));

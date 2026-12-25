@@ -155,7 +155,7 @@ fn a_ship_that_left_has_no_pieces() {
 
 #[test]
 fn a_posed_part_goes_to_the_pose_it_was_told_near_and_far_alike_and_stops_there() {
-    let part = |closed: f64| Rotor { spin: 0.0, swing: Some(Swing { open: 0.0, closed, speed: 0.25, shut: false, slides: false }), ..drum(11) };
+    let part = |closed: f64| Rotor { spin: 0.0, swing: Some(Swing { open: 0.0, closed, speed: 0.25, shut: false, slides: false, width: 1.0 }), ..drum(11) };
     for closed in [0.5, -0.5] {
         let mut near = of(1, vec![part(closed), drum(12)]);
         let mut far = of(1, vec![part(closed), drum(12)]);
@@ -185,7 +185,7 @@ fn a_posed_part_goes_to_the_pose_it_was_told_near_and_far_alike_and_stops_there(
 
 #[test]
 fn a_far_shot_meets_a_posed_part_where_it_stands() {
-    let part = Rotor { spin: 0.0, turn: TAU / 4.0, swing: Some(Swing { open: 0.0, closed: TAU / 4.0, speed: 1.0, shut: true, slides: false }), ..drum(11) };
+    let part = Rotor { spin: 0.0, turn: TAU / 4.0, swing: Some(Swing { open: 0.0, closed: TAU / 4.0, speed: 1.0, shut: true, slides: false, width: 1.0 }), ..drum(11) };
     let mut parts = Vec::new();
     of(1, vec![part]).far_parts(1, &(Basis::IDENTITY, Vector3::ZERO), Vector3::ZERO, &mut parts);
     assert_eq!(parts.len(), 1);
@@ -193,8 +193,27 @@ fn a_far_shot_meets_a_posed_part_where_it_stands() {
 }
 
 #[test]
+fn a_part_that_draws_in_is_drawn_narrower_along_its_axis_the_more_it_is_closed_and_its_body_keeps_its_width() {
+    let part = |turn: f64| Rotor {
+        axis: v(0.0, 1.0, 0.0),
+        turn,
+        swing: Some(Swing { open: 0.0, closed: TAU / 4.0, speed: 1.0, shut: true, slides: false, width: 0.5 }),
+        ..drum(11)
+    };
+    let hull: Pose = (Basis::IDENTITY, v(1.0, 2.0, 3.0));
+    assert_eq!(part(0.0).drawn(&hull), part(0.0).pose(&hull), "open, as built");
+    for (turn, width) in [(TAU / 8.0, 0.75), (TAU / 4.0, 0.5)] {
+        let (body, drawn) = (part(turn).pose(&hull), part(turn).drawn(&hull));
+        assert_eq!(drawn.1, body.1);
+        assert!(close(drawn.0.col_b(), scale(body.0.col_b(), width), 1e-6), "along its axis: {:?}", drawn.0);
+        assert!(close(drawn.0.col_a(), body.0.col_a(), 1e-6) && close(drawn.0.col_c(), body.0.col_c(), 1e-6), "not across it");
+        assert!((length(body.0.col_b()) - 1.0).abs() < 1e-6);
+    }
+}
+
+#[test]
 fn a_part_built_closed_slides_open_along_its_axis_and_back() {
-    let part = Rotor { spin: 0.0, swing: Some(Swing { open: -84.0, closed: 0.0, speed: 42.0, shut: true, slides: true }), ..drum(11) };
+    let part = Rotor { spin: 0.0, swing: Some(Swing { open: -84.0, closed: 0.0, speed: 42.0, shut: true, slides: true, width: 1.0 }), ..drum(11) };
     let mut all = of(1, vec![part]);
     let hull = Motion { pose: (turned(v(0.0, 1.0, 0.0), TAU / 4.0), v(10.0, 0.0, 0.0)), ..STILL };
     let stands = |all: &mut Rotors| tick(all, 1, &hull, None)[0].pose;

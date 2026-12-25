@@ -35,7 +35,7 @@ pub struct Stand {
 
 /// The two poses of a part that opens and closes (`CapitalPosedPart`): the turns it has open and closed (rad, either way round; as
 /// built it stands at 0), moving at `speed` (rad/s) to the one it was last told. A part that `slides` goes along its axis in place
-/// of round it, its turns in meters.
+/// of round it, its turns in meters. Closed it is drawn `width` as wide along its axis as open, drawn in evenly on the way (1: as it is).
 #[derive(Clone, Copy, Debug)]
 pub struct Swing {
     pub open: f64,
@@ -43,6 +43,7 @@ pub struct Swing {
     pub speed: f64,
     pub shut: bool,
     pub slides: bool,
+    pub width: f64,
 }
 
 /// One turning piece of a ship.
@@ -89,6 +90,18 @@ impl Rotor {
                 compose(hull, &(Basis::IDENTITY, add(self.pivot, scale(self.axis, self.turn as f32))))
             }
             None => compose(hull, &(turned(self.axis, self.turn), self.pivot)),
+        }
+    }
+
+    /// Where its picture stands on a hull at `hull`: its place, with a part that draws in as wide as it is by now.
+    pub fn drawn(&self, hull: &Pose) -> Pose {
+        let pose = self.pose(hull);
+        match self.swing {
+            Some(swing) if swing.width != 1.0 => {
+                let share = (self.turn - swing.open) / (swing.closed - swing.open);
+                compose(&pose, &(squeezed(self.axis, 1.0 + (swing.width - 1.0) * share), Vector3::ZERO))
+            }
+            _ => pose,
         }
     }
 
@@ -260,6 +273,16 @@ pub fn turned(axis: Vector3, angle: f64) -> Basis {
             Vector3::new(xz - y * s, yz + x * s, on(z)),
         ],
     }
+}
+
+/// What makes a thing `width` as wide along the unit vector `axis` and leaves it as it was across.
+fn squeezed(axis: Vector3, width: f64) -> Basis {
+    let by = scale(axis, (width - 1.0) as f32);
+    columns(
+        add(Vector3::new(1.0, 0.0, 0.0), scale(by, axis.x)),
+        add(Vector3::new(0.0, 1.0, 0.0), scale(by, axis.y)),
+        add(Vector3::new(0.0, 0.0, 1.0), scale(by, axis.z)),
+    )
 }
 
 // `Basis.orthonormalized()`.

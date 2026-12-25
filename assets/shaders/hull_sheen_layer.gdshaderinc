@@ -61,7 +61,8 @@ uniform vec3 variant_glow = vec3(0.0);
 uniform float variant_all = 0.0;
 
 // What the layer works on: the surface as the maps give it, changed in place. `tilt` is how the layer leans the normal, in the
-// hull's own frame; `coat` and `coat_roughness` a clear coat of the layer's own (the liquid's).
+// hull's own frame; `coat` and `coat_roughness` a clear coat of the layer's own (the liquid's); `ink` how much of the pattern's dark lies
+// here, for the including shader.
 struct SheenSurface {
 	vec3 albedo;
 	float metallic;
@@ -71,6 +72,7 @@ struct SheenSurface {
 	vec3 tilt;
 	float coat;
 	float coat_roughness;
+	float ink;
 };
 
 vec3 sheen_hash3(vec3 c) {
@@ -185,6 +187,7 @@ void sheen_layer(vec3 pos, vec3 normal, vec3 view, float footprint_m, float time
 		pool = pattern_cells * (1.0 - ink);
 	}
 	s.albedo = mix(s.albedo, pattern_tint, pattern_dark * ink);
+	s.ink = ink;
 	s.roughness = clamp(s.roughness + pattern_rough * (ink + (tone - 0.5) * 0.6), 0.04, 1.0);
 	// A seam between cells is dull as well as dark: with its shine left on, a web of ridges glints over a black hull.
 	s.specular *= 1.0 - pattern_dark * ink * pattern_cells;

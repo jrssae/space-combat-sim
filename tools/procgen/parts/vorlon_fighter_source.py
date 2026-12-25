@@ -99,8 +99,9 @@ def unpinched(tris: np.ndarray) -> np.ndarray:
     return tris[(uses[inverse.reshape(-1)] <= 2).reshape(-1, 3).all(axis=1)]
 
 
-def closed(tris: np.ndarray) -> np.ndarray:
-    """The faces with every hole in them closed: a fan from the middle of its rim. The rims are the edges one face alone has."""
+def closed(tris: np.ndarray, most_edges: int | None = None) -> np.ndarray:
+    """The faces with every hole in them closed: a fan from the middle of its rim. The rims are the edges one face alone has. Holes with a
+    longer rim than ``most_edges`` stay open (one buried in another part, where a fan would stand in the way)."""
     tris = unpinched(tris)
     points, faces = stl_clean.welded(tris)
     alone = _alone(faces, len(points))
@@ -120,7 +121,7 @@ def closed(tris: np.ndarray) -> np.ndarray:
         ring = points[rim]
         if len(rim) == 3:
             new.append(ring[::-1][None])
-        elif len(rim) > 3:
+        elif len(rim) > 3 and (most_edges is None or len(rim) <= most_edges):
             new.append(np.stack([np.roll(ring, -1, axis=0), ring, np.broadcast_to(ring.mean(axis=0), ring.shape)], axis=1))
     return stl_clean.cleaned(np.concatenate([tris, *new])) if new else tris
 
