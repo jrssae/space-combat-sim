@@ -32,7 +32,7 @@ from tools.procgen.parts import centauri_sentri_hull as hull
 from tools.procgen.parts import centauri_sentri_marks as marks
 from tools.procgen.parts import centauri_sentri_source as source
 from tools.procgen.styles.centauri import CENTAURI
-from tools.procgen.styles.centauri_sentri import GOLD, RIB, sheen
+from tools.procgen.styles.centauri_sentri import COAT, DULL_ROUGHNESS, GOLD, GOLD_ROUGHNESS, PAINT_METAL, PAINT_ROUGHNESS, RIB, sheen
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
 from tools.procgen.tests.test_narn_frazi import PILOT_TERMS, inside_primitive, without_backs
 from tools.refview import compare, sections
@@ -213,6 +213,19 @@ class SentriTests(unittest.TestCase):
         gold = sheen(GOLD)
         parts = {name for name, own in painted.items() if any(np.allclose(m.colour, gold) for m in own)}
         self.assertEqual(parts, {"deck", "pod", "wing_l", "wing_r", "fairing_l", "fairing_r", "horn_l", "horn_r"})
+
+    def test_the_paint_is_satin_in_streaks_and_the_gold_and_the_ribs_are_duller(self) -> None:
+        orm, mesh = read_png(self.dir_a / "centauri_sentri_orm.png").astype(float) / 255.0, self.manifest["mesh"]
+        self.assertEqual(mesh["surfaces"][0]["coat"], COAT)
+        paint = np.abs(orm[..., 2] - PAINT_METAL) < 0.01
+        low, high = np.percentile(orm[..., 1][paint], (5, 95))
+        self.assertLess(low, PAINT_ROUGHNESS + 0.02, "polished")
+        self.assertGreater(high - low, 0.6 * DULL_ROUGHNESS, "and dull in streaks")
+        for role in ("lattice", "bay_wall", "bay"):
+            self.assertGreater(st.STYLE.material(role).roughness_value, PAINT_ROUGHNESS + 0.1, role)
+        painted = st.markings_for(self.placed, self.offset)
+        for name in ("deck", "wing_r", "horn_l", "pod"):
+            self.assertEqual({m.params["rough"] for m in painted[name] if m.kind == "finish"}, {GOLD_ROUGHNESS, DULL_ROUGHNESS}, name)
 
     # --- frames, symmetry, chunks --------------------------------------------------------------------------
     def test_the_samples_are_centred_and_the_aabb_is_the_hulls(self) -> None:

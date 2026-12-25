@@ -39,7 +39,7 @@ from ..parts import centauri_sentri_marks as marks
 from ..parts.centauri_sentri_source import HORN_ROOT_X, WING_ROOT_X, missing
 from ..parts.propulsion import pilot_tags
 from ..styles import Style
-from ..styles.centauri_sentri import COAT, GOLD, PAINT, SENTRI, SMUDGE, sheen
+from ..styles.centauri_sentri import COAT, DULL_ROUGHNESS, GOLD, GOLD_METAL, GOLD_ROUGHNESS, PAINT, SENTRI, SMUDGE, sheen
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
 
@@ -124,8 +124,13 @@ def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Ma
     out: dict[str, list[Marking]] = {p.part.name: [] for p in placed}
     by_name = {p.part.name: p.part for p in placed}
 
+    gilt: dict[str, Callable[[np.ndarray, np.ndarray], np.ndarray]] = {}
+
     def paint(name: str, color: Any, cover: Callable[[np.ndarray, np.ndarray], np.ndarray]) -> None:
         out[name].append(Marking.paint(name, color, lambda q, n: cover(q + off, n)))
+        if color is gold:
+            gilt[name] = cover
+            out[name].append(Marking.finish(name, GOLD_ROUGHNESS, lambda q, n: cover(q + off, n), GOLD_METAL))
 
     for name in out:
         kind = name.rpartition("_")[0] or name
@@ -146,6 +151,7 @@ def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Ma
                 out["deck"].append(Marking.soot("deck", retro.position, retro.direction, 0.16, 0.2, 0.6))
     for name in ("deck", "wing_r", "wing_l", "horn_r", "horn_l", "fairing_r", "fairing_l", "pod"):
         paint(name, smudge, marks.smudge_cover)
+        out[name].append(Marking.finish(name, DULL_ROUGHNESS, lambda q, n, bare=gilt[name]: marks.dull_cover(q + off, n) * (1.0 - bare(q + off, n))))
     for _, _, part, at, exhaust in rcs_ports(by_name, off):
         out[part].append(Marking.paint(part, dark, _disc(at, exhaust, PORT_PAINT_M)))
     return {name: tuple(m) for name, m in out.items() if m}

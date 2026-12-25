@@ -322,6 +322,19 @@ class CleanEdgeTests(unittest.TestCase):
 class LightMarkingTests(unittest.TestCase):
     """Light of any shape, and single lit windows."""
 
+    def test_a_finish_changes_the_roughness_and_the_metal_alone_and_only_where_it_lies(self) -> None:
+        box = _panel_box(1.0)
+        glossy = Marking.finish("box", -0.2, lambda p, n: (p[:, 0] > 0.0).astype(float), metal=0.1)
+        plain, worn = (bake_maps(atlas_of([TexturedPart(box, (0, 0, 0), own, name="box")], atlas_px=128, texel_m=0.02), EARTHFORCE, seed=1, occlusion=False)
+                       for own in ((), (glossy,)))
+        for key in ("albedo", "normal", "emissive"):
+            np.testing.assert_array_equal(plain[key], worn[key], key)
+        more = worn["orm"].astype(int) - plain["orm"].astype(int)
+        self.assertFalse(more[..., 0].any(), "the occlusion stays")
+        for channel, added in ((1, -0.2), (2, 0.1)):
+            self.assertAlmostEqual(float(np.median(more[..., channel][more[..., channel] != 0])), added * 255.0, delta=1.0)
+        self.assertGreater(float((more[..., 1] == 0).mean()), 0.4, "nothing where it does not lie")
+
     def test_a_glow_gives_light_alone_by_its_own_cover(self) -> None:
         glow = Marking.glow("hull", (1.0, 0.5, 0.0), 4.0, lambda p, n: p[:, 0])
         points = np.array([[0.25, 0.0, 0.0], [0.5, 9.0, 0.0], [3.0, 0.0, 0.0]])

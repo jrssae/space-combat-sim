@@ -124,6 +124,12 @@ class Marking:
         return Marking("windows", part, tuple(colour), {"mode": "field", "cover": cover, "strength": float(strength), "origin": (0.0, 0.0, 0.0)})
 
     @staticmethod
+    def finish(part: str, rough: float, cover: Callable[[np.ndarray, np.ndarray], np.ndarray], metal: float = 0.0, placed: bool = False) -> Marking:
+        """A change of finish alone: ``rough`` and ``metal`` added to the paint's roughness and metal by ``cover(points, normals)`` (0..1), ``placed``
+        as ``paint`` has it. The color and the glow under it stay as they are."""
+        return Marking("finish", part, params={"cover": cover, "rough": float(rough), "metal": float(metal), **({"origin": (0.0, 0.0, 0.0)} if placed else {})})
+
+    @staticmethod
     def window_cells(part: str, centre: Sequence[float], right: Sequence[float], up: Sequence[float], facing: Sequence[float], pitch_m: Sequence[float],
                      window_m: Sequence[float], colour: Vec3, strength: float, cells: Sequence[tuple[int, int]],
                      soft_m: float = 0.0) -> Marking:

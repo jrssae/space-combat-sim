@@ -172,5 +172,14 @@ def smudge_cover(a: np.ndarray, normals: np.ndarray) -> np.ndarray:
     return SMUDGE_COVER * np.clip((clouds - 0.52) / 0.3, 0.0, 1.0)
 
 
-__all__ = ["POD_SCROLL", "ROOT_SCROLL", "SmallScroll", "pod_cover", "root_cover", "scroll", "scroll_cover", "small_cover", "smudge_cover",
+def dull_cover(a: np.ndarray, normals: np.ndarray) -> np.ndarray:
+    """Where the paint has lost its polish: long streaks along the crescent's arc, which break a highlight up as the stills show it."""
+    x, z = np.abs(a[:, 0]), a[:, 2] - ARC_CENTER_Z
+    reach, along = hypot(x, z), 10.0 * np.arctan2(x, z)
+    streaks = sum(share * value_noise(np.column_stack([reach / wide, along / long, np.full(len(a), 0.71)]), 1.0, 311 + k)
+                  for k, (wide, long, share) in enumerate(((0.45, 2.4, 0.6), (0.16, 1.1, 0.4))))
+    return np.clip((streaks - 0.42) / 0.3, 0.0, 1.0)
+
+
+__all__ = ["POD_SCROLL", "ROOT_SCROLL", "SmallScroll", "dull_cover", "pod_cover", "root_cover", "scroll", "scroll_cover", "small_cover", "smudge_cover",
            "spike_cover"]

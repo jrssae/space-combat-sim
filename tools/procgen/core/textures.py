@@ -381,6 +381,12 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         colour = np.asarray(marking.colour, dtype=float)
         cover = np.zeros(int(sel.sum()))
         q = marking.params
+        if marking.kind == "finish":
+            at = p - np.asarray(q.get("origin", (0.0, 0.0, 0.0)))
+            laid = np.clip(np.asarray(q["cover"](at, nrm[sel]), dtype=float), 0.0, 1.0) * paneled[sel]
+            roughness[sel] += q["rough"] * laid
+            metallic[sel] += q["metal"] * laid
+            continue
         if marking.kind == "band":
             axis = np.asarray(q["axis"])
             along = (p - np.asarray(q["centre"])) @ axis

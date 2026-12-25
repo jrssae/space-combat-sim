@@ -29,9 +29,11 @@ Babylon 5's docking bay at any square roll (`test_docking_bay_fit.gd`; at 22.25 
 - **Look** (Q102, Q113, Q255; judging it is (H)). Dark purple-maroon plating (#4E2A35 lit) in long strips along the crescent's arc, plain but for
   the show's paint: a gold star on the wing roots that runs over the gun fairings, gold on the pod's back narrowing to a point, a gold
   scroll on each wing's top, small purple scrolls on the gold, soft dark smudges over it all. No gold stripes across the faces. The lattice is
-  gold-bronze (#A67C3A), its bays near black. A small warm lamp at each horn's tip. The paint is a metal's (0.7,
-  roughness 0.6) and the hull wears 0.2 of the game's clear coat: under a plain gloss a maroon this dark turned gray wherever the star faced
-  it. `sheen()` in the style gives the albedo that shows a still's color in the game's warm light.
+  gold-bronze (#A67C3A), its bays near black. A small warm lamp at each horn's tip. The paint is a satin metal's (0.6,
+  roughness 0.43, up to 0.16 more in dull streaks along the crescent, `marks.dull_cover`), so the star's glint is broad, pale and broken up as
+  the show has it; the gold is 0.17 duller, the ribs 0.8 and the bays' walls 0.95, so they do not glare. The hull wears 0.2 of the game's
+  clear coat at roughness 0.5, which whitens the glint: with more of it the maroon and the dark bays turn gray where the star faces them.
+  `sheen()` in the style gives the albedo that shows a still's color in the game's warm light.
 - **Drive.** No plume. The bells' insides glow pink-white on faces of their own (`drive=True`), hottest at the core, and follow the thrust
   engine by engine, a fifth of it at rest ([engine-light.md](../../assets-capital/engine-light.md)).
 - **Cockpit.** No still shows a Sentri's, so it is built in the Centauri manner: three tall six-sided windows in thick beveled slate frames

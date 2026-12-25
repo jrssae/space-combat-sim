@@ -21,8 +21,10 @@ from .earthforce import EARTHFORCE
 RIB = 0xA67C3A  # the gold-bronze lattice that frames the leading edge's bays
 GOLD = 0x7C542C  # the panels on the wing roots and the pod, and the scroll on each wing
 SMUDGE = 0x1C0F18  # soft dark clouds over the paint
-COAT = {"share": 0.2, "roughness": 0.7}  # its part of the hulls' clear coat: the usual one turns the black bays and the maroon gray
-PAINT_METAL, PAINT_ROUGHNESS = 0.7, 0.6  # a metal paint: on one this dark a plain gloss shows gray, a metal's sheen keeps the paint's color
+COAT = {"share": 0.2, "roughness": 0.5}  # its part of the hulls' clear coat: it whitens the glint; more turns the black bays and the maroon gray
+PAINT_METAL, PAINT_ROUGHNESS = 0.6, 0.43  # a satin metal paint: a broad pale glint where the star glances off, the paint's own color elsewhere
+DULL_ROUGHNESS = 0.16  # what the paint's dull streaks add to it: they break the glint up along the crescent
+GOLD_ROUGHNESS, GOLD_METAL = 0.17, 0.1  # what the gold adds: it stays duller than the purple round it
 THROAT_STRENGTH, CORE_STRENGTH = 0.16, 2.2  # the drive's light at full thrust: the bells' walls, and the hot core at their floor
 GUN_GLOW_STRENGTH = 0.8  # the faint light on each gun bore's floor, the drive's pink-white
 TIP_LAMP_STRENGTH = 2.0  # the small warm lamp at each horn's tip
@@ -54,9 +56,9 @@ def _sentri() -> Style:
     materials |= {
         "canopy_glass": Material("st_canopy", capture_albedo(0x1C1428), metallic=0.3, roughness=0.12),
         "canopy_frame": replace(materials["hull"], name="st_canopy_frame"),  # the nose, left out of the cockpit view
-        "lattice": Material("st_lattice", capture_albedo(RIB), metallic=0.45, roughness=0.45),
+        "lattice": Material("st_lattice", capture_albedo(RIB), metallic=0.45, roughness=0.8),
         "bay": Material("st_bay", _lin(0x120A11), metallic=1.0, roughness=1.0),  # the bays' floors: near black, no sheen
-        "bay_wall": Material("st_bay_wall", capture_albedo(0x5C4326), metallic=0.4, roughness=0.55),  # and their walls, the lattice's bronze in shade
+        "bay_wall": Material("st_bay_wall", capture_albedo(0x5C4326), metallic=0.4, roughness=0.95),  # and their walls, the lattice's bronze in shade
         "gun": Material("st_gun", capture_albedo(0x6E6242), metallic=0.4, roughness=0.5, smooth=True),
         "nozzle": Material("st_nozzle", capture_albedo(0x4A4350), metallic=0.6, roughness=0.5, smooth=True),
         "band": Material("st_band", capture_albedo(0x7A6038), metallic=0.5, roughness=0.5, smooth=True),
@@ -78,5 +80,5 @@ def _sentri() -> Style:
 
 SENTRI = _sentri()
 
-__all__ = ["COAT", "COCKPIT", "CORE_STRENGTH", "GOLD", "GUN_GLOW_STRENGTH", "PAINT", "PAINT_METAL", "PAINT_ROUGHNESS", "RIB", "SENTRI", "SMUDGE", "THROAT_STRENGTH", "TIP_LAMP_STRENGTH",
-           "sheen"]
+__all__ = ["COAT", "COCKPIT", "CORE_STRENGTH", "DULL_ROUGHNESS", "GOLD", "GOLD_METAL", "GOLD_ROUGHNESS", "GUN_GLOW_STRENGTH", "PAINT", "PAINT_METAL",
+           "PAINT_ROUGHNESS", "RIB", "SENTRI", "SMUDGE", "THROAT_STRENGTH", "TIP_LAMP_STRENGTH", "sheen"]
