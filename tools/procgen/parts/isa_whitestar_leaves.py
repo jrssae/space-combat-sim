@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from . import isa_whitestar_bay as bay
 
 # The cabin's foot on the deck, from the middle out to starboard (x, z): the skin's front edge follows it.
@@ -73,7 +74,7 @@ def _skin_way(aft_m: float) -> tuple[tuple, ...]:
 
 def _wall_way(foot: tuple[float, float], head: tuple[float, float]) -> tuple[tuple, ...]:
     """The wall's steps: its foot goes up along the wall's own line while its head runs in along the ceiling."""
-    long = float(np.hypot(foot[0] - head[0], foot[1] - head[1]))
+    long = float(hypot(foot[0] - head[0], foot[1] - head[1]))
     lean = np.degrees(np.arctan2(foot[0] - head[0], head[1] - foot[1]))
     out = []
     for t in np.linspace(0.0, 1.0, STEPS + 1):
