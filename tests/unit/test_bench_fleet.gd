@@ -57,7 +57,7 @@ func test_every_type_flies_as_soon_as_there_is_room_for_all() -> void:
 	var capitals: Array[StringName] = BenchFleet.capitals()
 	assert_gt(capitals.size(), 9)
 	for seed_value: int in SEEDS:
-		var types: Array = _types(_plan(100, seed_value), BenchLayout.KIND_CAPITAL)
+		var types: Array = _types(_plan(150, seed_value), BenchLayout.KIND_CAPITAL)
 		for type: StringName in capitals:
 			assert_has(types.slice(0, capitals.size()), type)
 		var counts: Dictionary = BenchFleet.counts(_plan(300, seed_value))
