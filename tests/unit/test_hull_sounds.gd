@@ -145,8 +145,8 @@ func test_every_hull_sounds_as_it_did_before_its_block() -> void:
 
 
 func test_a_hull_without_a_block_plays_the_library() -> void:
-	assert_true(ShipCatalog.data().sounds(&"ea_warlock").is_empty(), "an unbuilt capital has no block yet")
-	assert_eq(HullSounds.gun(&"ea_warlock", "ea_plasma_medium"), &"gun_medium")
+	assert_true(ShipCatalog.data().sounds(&"vree_xill").is_empty(), "an unbuilt capital has no block yet")
+	assert_eq(HullSounds.gun(&"vree_xill", "ea_plasma_medium"), &"gun_medium")
 	assert_eq(HullSounds.gun(&"", "ea_railgun"), &"gun_railgun")
 	assert_eq(HullSounds.interceptor(&"", "ea_interceptor", &"interceptor_fire"), &"interceptor_fire")
 	assert_eq(HullSounds.engine(&"", "main", &"main_burst"), &"main_burst")
