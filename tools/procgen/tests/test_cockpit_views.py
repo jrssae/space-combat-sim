@@ -39,8 +39,8 @@ RING_LAYOUT = {"minbari_nial", "minbari_flyer"}  # their screens are set into th
 OPEN_ABOVE = {"brakiri_falkosi"}  # one large pane from the dash to over the pilot's head
 # Faults of a look that is agreed, left until it changes, by words of their text; a line that is no longer true fails, so it goes with its fault.
 KNOWN = {
-    # The corner lamps, and a sliver of the wing's root through the side sill.
-    "starfury_aurora": ("ef_cockpit_lamp outshines", "the hull stands before the cabin's walls in 5 looks"),
+    # A sliver of the wing's root through the side sill.
+    "starfury_aurora": ("the hull stands before the cabin's walls in 5 looks",),
 }
 NEAR_M = 0.05  # the cockpit camera's near plane (src/camera/camera_rig.tscn)
 NEAR_MARGIN_M = 0.1  # nothing seen closer than this, so a free-look turn never clips a face
@@ -209,7 +209,7 @@ class CockpitListTests(unittest.TestCase):
         away = np.array([[[-1.0, -1.0, -5.0], [1.0, -1.0, -5.0], [0.0, 1.0, -5.0]]])
         lit = replace(good, hull=np.concatenate([good.hull, away]), hull_names=np.append(good.hull_names, "ef_nozzle_glow"))
         self.assert_fault(cabin_view.glow_faults(lit, {}), "ef_nozzle_glow of the hull")
-        self.assert_fault(cabin_view.glow_faults(cabin("starfury_aurora"), brightness("starfury_aurora")), "ef_cockpit_lamp")
+        self.assert_fault(cabin_view.glow_faults(cabin("starfury_aurora"), {**brightness("starfury_aurora"), "ef_cockpit_lamp": 1.0}), "ef_cockpit_lamp")
 
 
 class CockpitViewTests(unittest.TestCase):
