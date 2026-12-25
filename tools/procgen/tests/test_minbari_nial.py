@@ -83,6 +83,7 @@ class NialTests(unittest.TestCase):
         expected |= {"cockpit_interior.obj", "cockpit_interior.mtl", "minbari_nial_far.glb"}
         expected |= {f"minbari_nial_far_{k}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for ext in ("", ".import")}
         expected |= {f"minbari_nial_{k}{s}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for s in ("", "_low") for ext in ("", ".import")}
+        expected |= {"minbari_nial.glb.import", "minbari_nial_chunk_hull.glb.import"}  # the meshes with the drive's surface
         for entry in self.hp["chunks"]:
             expected |= {entry["obj"], entry["obj"].replace(".obj", ".mtl"), entry["mesh"]}
         self.assertEqual({p.name for p in self.dir_a.iterdir()}, expected)
