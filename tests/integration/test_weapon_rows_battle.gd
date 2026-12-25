@@ -14,6 +14,8 @@ extends GutTest
 
 const ROOT: String = "user://test_weapon_rows_battle"
 const SECONDS: float = 30.0
+# A seed whose battle sets off a few mines: with some seeds no Omega comes near one within the 30 s.
+const BATTLE_SEED: int = 4
 
 var main: Main
 var _tier_radius: Variant
@@ -64,7 +66,7 @@ func _battle() -> Array:
 	var resolver := main.get_node("Combat/HitResolver") as HitResolver
 	resolver.hit_resolved.connect(_on_hit)
 	var label: String = "native"
-	var result: ConsoleResult = DebugConsole.registry.execute("bench battle 100 %d warmup=0 seed=1 hull=ea_omega arrive=placed label=%s" % [SECONDS, label])[0]
+	var result: ConsoleResult = DebugConsole.registry.execute("bench battle 100 %d warmup=0 seed=%d hull=ea_omega arrive=placed label=%s" % [SECONDS, BATTLE_SEED, label])[0]
 	assert_true(result.ok, result.text())
 	await wait_for_signal(main.bench.finished, 240.0, "the battle finishes")
 	var summary: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT.path_join(label).path_join("summary.json")))
@@ -89,7 +91,7 @@ func _on_hit(info: HitInfo) -> void:
 
 func test_a_seeded_battle_lands_the_same_hits_within_ten_percent_of_the_recording() -> void:
 	var native: Array = await _battle()
-	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "battle_100_omegas_seed_1", native)
+	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, "battle_100_omegas_seed_4", native)
 	assert_not_null(recorded, "the battle was recorded")
 	if recorded == null:
 		return
@@ -97,7 +99,7 @@ func test_a_seeded_battle_lands_the_same_hits_within_ten_percent_of_the_recordin
 	for count: Variant in recorded:
 		reference.append(int(count))
 	var names: Array[String] = ["hits", "capitals' hits", "gun shots", "beam hits", "launches", "shots downed", "mines set off"]
-	gut.p("battle 100, %d s, seed 1: recorded %s, now %s" % [SECONDS, reference, native])
+	gut.p("battle 100, %d s, seed %d: recorded %s, now %s" % [SECONDS, BATTLE_SEED, reference, native])
 	for count: int in reference:
 		assert_gt(count, 0, "every kind of weapon did something: %s" % [reference])
 	assert_gt(int(reference[1]), 20, "the capitals' weapons landed hits: %s" % [reference])
