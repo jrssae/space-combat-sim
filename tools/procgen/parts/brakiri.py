@@ -51,7 +51,7 @@ MIN_RING_POINTS = 12
 BURIED_FACE_M = (0.02, 0.005)  # a face is left out where another piece buries its centre this deep and every corner this deep
 FLIP = np.array([-1.0, 1.0, 1.0])
 
-EYE = (0.0, 8.5, 6.5)  # inside the bow behind the flank insets
+EYE = (0.0, 9.95, 3.0)  # on the bridge, behind the upper leading edge of the bow
 AXIS = (13.16, 2.09)  # the right nacelle's axis (x, y): the cups, domes and the thrust line
 SPINDLE = (1.70, 0.965, 12.5, 58.0)  # axis y, radius, z from, z to (the reference's rod)
 DRUM = (1.215, 15.35, 17.22)  # radius, z from, z to
