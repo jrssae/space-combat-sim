@@ -1,6 +1,6 @@
 """The Earth civilians' cockpit interiors against the hulls they sit in (``parts/ea_cockpit_kit.py``): the pilot looks out through the ship's own
-panes and nothing else, no piece of the hull shows inside the cabin, the middle of the view is open, and the three screens and the lamp row
-stand where every cockpit has them. Reads the shared ``assets/generated`` build, as the cockpit view test does."""
+panes of glass and nothing else, and what is particular to each (the crew shuttle's slots, the tender's beams, the light). What holds for every
+ship's cabin is checked in ``test_cockpit_views.py``. Reads the shared ``assets/generated`` build, as that test does."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ import numpy as np
 
 from tools.procgen.core.obj import read_obj
 from tools.procgen.parts import ea_atmo_cockpit, ea_shuttle_cabin, ea_shuttle_cockpit, ea_tender_cockpit, saturn_bridge, skylark_bridge
-from tools.procgen.parts.cockpit import INDICATORS, cockpit_screens
-from tools.procgen.tests.test_cockpit_views import FRUSTUM, REPO, ROOT
+from tools.procgen.tests.cabin_view import first_hit, sphere
+from tools.procgen.tests.test_cockpit_views import REPO, ROOT
 
 
 @dataclass(frozen=True)
@@ -42,27 +42,9 @@ NEAR_M = 12.0  # farther pieces of a hull can neither glaze a cabin nor stand in
 BEYOND_M = 5.0  # what is seen through a slot is outside, not the slot's own chine
 
 
-def sphere(count: int) -> np.ndarray:
-    """Directions spread evenly all round the eye."""
-    k = np.arange(count) + 0.5
-    y, turn = 1.0 - 2.0 * k / count, k * np.pi * (3.0 - 5.0**0.5)
-    r = np.sqrt(1.0 - y * y)
-    return np.stack([r * np.cos(turn), y, r * np.sin(turn)], axis=1)
-
-
 def nearest(tris: np.ndarray, rays: np.ndarray) -> np.ndarray:
     """Per ray from the origin, the distance to the nearest triangle, seen from either side (inf for none)."""
-    a, e1, e2 = tris[:, 0], tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
-    q = np.cross(-a, e1)
-    out = np.full(len(rays), np.inf)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        for k, d in enumerate(rays):
-            p = np.cross(np.broadcast_to(d, e2.shape), e2)
-            det = np.einsum("ij,ij->i", e1, p)
-            u, v, t = -np.einsum("ij,ij->i", a, p) / det, q @ d / det, np.einsum("ij,ij->i", e2, q) / det
-            hit = (np.abs(det) > 1e-14) & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1.0 + 1e-9) & (t > 1e-6)
-            out[k] = t[hit].min(initial=np.inf)
-    return out
+    return first_hit(tris, rays)[0]
 
 
 @cache
@@ -95,13 +77,6 @@ def cabin(ship: str) -> tuple[np.ndarray, np.ndarray]:
 
 
 class EaCockpitTests(unittest.TestCase):
-    def test_the_game_draws_them(self) -> None:
-        for ship in CABINS:
-            with self.subTest(ship=ship):
-                spec = (REPO / "assets" / "ships" / f"{ship}.tres").read_text(encoding="utf-8")
-                self.assertRegex(spec, r"has_cockpit_interior = true")
-                self.assertTrue((ROOT / ship / "cockpit_interior.obj").exists())
-
     def test_the_pilot_looks_out_through_the_ships_own_panes_only(self) -> None:
         for ship, entry in CABINS.items():
             with self.subTest(ship=ship):
@@ -114,23 +89,6 @@ class EaCockpitTests(unittest.TestCase):
                 self.assertEqual(int(np.isinf(pane).sum()), 0, "every line of sight out of the cabin passes one of the hull's panes")
                 drawn = tris[np.char.find(names.astype(str), "canopy") < 0]
                 self.assertGreater(float(nearest(drawn, rays[open_]).min()), entry.clear_m, "and nothing of the hull stands close before it")
-
-    def test_no_piece_of_the_hull_shows_in_the_cabin(self) -> None:
-        """The game draws the hull round the interior but for its ``canopy`` surfaces."""
-        for ship in CABINS:
-            with self.subTest(ship=ship):
-                rays = sphere(SPHERE_RAYS)
-                tris, names = hull_near(ship)
-                drawn = tris[np.char.find(names.astype(str), "canopy") < 0]
-                inside, outside = nearest(cabin(ship)[0], rays), nearest(drawn, rays)
-                through = np.isfinite(inside) & (outside < inside)
-                self.assertEqual(int(through.sum()), 0, f"the hull stands before the interior toward {rays[through][:3].round(2).tolist()}")
-
-    def test_the_middle_of_the_view_is_open(self) -> None:
-        middle = FRUSTUM[(np.abs(FRUSTUM[:, 0] / FRUSTUM[:, 2]) < 0.35) & (np.abs(FRUSTUM[:, 1] / FRUSTUM[:, 2]) < 0.16)]
-        for ship in CABINS:
-            with self.subTest(ship=ship):
-                self.assertTrue(np.isinf(nearest(cabin(ship)[0], middle)).all())
 
     def test_the_shuttles_ten_slots_are_open_to_the_eye(self) -> None:
         eye, middle = np.array(ea_shuttle_cabin.EYE), []
@@ -154,21 +112,6 @@ class EaCockpitTests(unittest.TestCase):
         inside = nearest(cabin("ea_construction_tender")[0], middles / far[:, None])
         self.assertGreater(len(bars), 100)
         self.assertGreater(float((inside < far).mean()), 0.99, "each bar seen from outside has its beam before it inside")
-
-    def test_the_screens_and_lamps_stand_in_the_uniform_places(self) -> None:
-        for ship, entry in CABINS.items():
-            with self.subTest(ship=ship):
-                eye, found = np.array(hardpoints(ship)["cockpit_camera"]["position"]), hardpoints(ship)["screens"]
-                uniform = cockpit_screens(entry.part.SPEC, np.zeros(3))
-                self.assertEqual(set(found), {"octagon", "left", "right"})
-                for name, screen in found.items():
-                    at, wanted = np.array(screen["center"]) - eye, np.array(uniform[name]["center"])
-                    np.testing.assert_allclose(at / np.linalg.norm(at), wanted / np.linalg.norm(wanted), atol=2e-3)
-                    np.testing.assert_allclose(np.array(screen["size"]) / np.linalg.norm(at), np.array(uniform[name]["size"]) / np.linalg.norm(wanted), atol=5e-3)
-                    self.assertGreater(screen["texels_per_m"] * screen["size"][0], 440.0, "sharp however near the eye it stands")
-                    self.assertTrue(np.isfinite(nearest(cabin(ship)[0], (at / np.linalg.norm(at))[None]))[0], "a screen has the dash behind it")
-                lamps = {m.removeprefix("ef_cockpit_ind_") for m in cabin(ship)[1] if m.startswith("ef_cockpit_ind_")}
-                self.assertEqual(lamps, set(INDICATORS))
 
     def test_the_game_knows_what_glows(self) -> None:
         from tools.procgen.parts import ea_cockpit_kit as kit

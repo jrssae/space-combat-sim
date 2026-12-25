@@ -271,6 +271,8 @@ func test_the_lead_reticle_sits_on_the_projected_intercept_point() -> void:
 	assert_true(f.lead_visible)
 	assert_almost_eq(f.lead_pos, expected["pos"], Vector2.ONE * TOL)
 	assert_almost_eq(f.lead_tof_s, float(solution["t"]), 1e-9)
+	input.armed = false
+	assert_false(HudLayout.compute(input).lead_visible, "a hull without guns leads nothing")
 
 
 func test_the_lead_hides_without_a_solution_or_beyond_the_bolts_range() -> void:

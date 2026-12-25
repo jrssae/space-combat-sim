@@ -335,6 +335,15 @@ func test_the_lamps_follow_their_states() -> void:
 	assert_eq_deep(HudLayout.compute(input).lamps, {&"assist": false, &"guns": true, &"lights": false, &"track": true})
 
 
+func test_an_unarmed_hull_never_lights_its_guns_lamp() -> void:
+	var input: HudInput = _hud()
+	input.guns_ready = true  # a hull without guns has a cannon that never fires, so it always counts as ready
+	input.armed = false
+	assert_false(HudLayout.compute(input).lamps[&"guns"])
+	input.armed = true
+	assert_true(HudLayout.compute(input).lamps[&"guns"], "an armed hull's does")
+
+
 func test_every_lamp_has_a_colour() -> void:
 	for lamp: StringName in HudLayout.compute(_hud()).lamps:
 		assert_true(HudLayout.LAMP_COLORS.has(lamp), String(lamp))

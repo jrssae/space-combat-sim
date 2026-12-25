@@ -96,7 +96,7 @@ static func compute(input: HudInput) -> HudFrame:
 	f.items = HudSurface.ALL_ITEMS.duplicate()
 	if not f.grid_visible:
 		f.items.erase(HudSurface.GRID)
-	f.lamps = {&"assist": input.assist, &"guns": input.guns_ready, &"lights": input.running_lights, &"track": input.tracking}
+	f.lamps = {&"assist": input.assist, &"guns": input.armed and input.guns_ready, &"lights": input.running_lights, &"track": input.tracking}
 	if on_screens(input):
 		HudScreensLayout.split_onto_screens(input, f)
 	if not f.objective_lines.is_empty():
@@ -257,6 +257,8 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		return  # a place to fly to, not to shoot at (M7-T27), or shot at by eye: no lead
 	if not t.subsystem.is_empty() and not input.target_unknown:
 		_subsystem(input, f, t)
+	if not input.armed:
+		return  # no gun to lead with
 	# The lead: where the bolt meets the target (a picked subsystem's point), from the mean muzzle position, hidden when there is no solution in range.
 	var lead: Dictionary = InterceptMath.solve(input.muzzle_position, input.own_velocity, t.aim_position(), t.velocity,
 			input.weapon_speed_mps, input.weapon_lifetime_s)

@@ -26,7 +26,7 @@ BELL_MOUTH_Z, BELL_FLOOR_Z, BELL_RADIUS_M = 14.87, 14.32, 0.27
 ENGINE_FRONT_Z = 13.09
 RETRO_Z, RETRO_RADIUS_M = (8.33, 8.17), 0.13  # on the floors of the front edge's bays, inboard and outboard, ahead of each engine
 NOSE_AFT_Z = 8.5  # the pod's outside ahead of here is the canopy's frame, which the cockpit view leaves out for its own windows
-CABIN_X, CABIN_AFT_Z = 1.4, 8.4  # the deck's faces within these reach into the pilot's cabin
+CABIN_X, CABIN_AFT_Z = 1.4, 8.4  # the faces of the deck and of the strut under the nose within these reach into the pilot's cabin
 ARC_CENTER_Z = 2.0  # the middle of the trailing edge's arc, on the middle line
 HORN_TIP_Z = 0.16  # the lattice ahead of here is the small lamp at the horn's tip
 
@@ -72,7 +72,7 @@ def roles_of(name: str, soup: np.ndarray) -> np.ndarray:
 
 
 def _cut_for_cabin(soup: np.ndarray, role: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The deck cut at the cabin's sides and back, the faces inside named for the cockpit view to leave out."""
+    """A part cut at the cabin's sides and back, the faces inside named for the cockpit view to leave out."""
     soups, roles = [], []
     for name in dict.fromkeys(role):
         own = soup[role == name]
@@ -155,7 +155,7 @@ def parts(style: Style) -> tuple[list[Part], list[Part]]:
     for group, table, middle in ((out[0], MIDDLE, True), (out[1], SIDED, False)):
         for name, kinds in table.items():
             soup, role = _part_soup(kinds, middle)
-            drawn = _cut_for_cabin(soup, role) if name == "deck" else (soup, role)
+            drawn = _cut_for_cabin(soup, role) if name in ("deck", "spine") else (soup, role)
             group.append(Part(name, mesh_of(*drawn, style), _anchors(name), _collision(name, soup)))
     return out
 

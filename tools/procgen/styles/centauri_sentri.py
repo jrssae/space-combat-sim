@@ -68,8 +68,8 @@ def _sentri() -> Style:
         "gun_glow": Material("st_gun_glow", dark, emissive=glow, emissive_strength=GUN_GLOW_STRENGTH),
         "tip_lamp": Material("st_tip_lamp", capture_albedo(RIB), emissive=_lin(0xFFB080), emissive_strength=TIP_LAMP_STRENGTH),
     }
-    # The deck's faces that reach into the cabin, left out of the cockpit view as the nose is.
-    materials.update({f"cabin_{role}": replace(materials[role], name=materials[role].name.replace("st_", "st_canopy_")) for role in ("hull", "lattice", "bay", "bay_wall")})
+    # The deck's and the strut's faces that reach into the cabin, left out of the cockpit view as the nose is.
+    materials.update({f"cabin_{role}": replace(materials[role], name=materials[role].name.replace("st_", "st_canopy_")) for role in ("hull", "hull_dark", "lattice", "bay", "bay_wall")})
     materials.update({f"cockpit_{part}": Material(f"st_cockpit_{part}", color) for part, color in COCKPIT.items()})
     materials.update({role: m for role, m in EARTHFORCE.materials.items() if role.startswith("cockpit_ind_")})  # the state lamps the game lights by name
     return replace(CENTAURI, name="centauri_sentri", materials=materials, panel_size_m=0.6, panel_line_width_m=0.025, seam_depth=SEAM_DEPTH_SHARE,

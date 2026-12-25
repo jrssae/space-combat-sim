@@ -180,13 +180,14 @@ class SentriTests(unittest.TestCase):
         parts = [(p.part.name, p.part.mesh) for p in self.placed if p.hull]
         self.assertEqual(flicker_hits(parts, gap_m=0.0055, min_area_m2=0.02, pieces=True), [])
 
-    def test_no_deck_face_the_pilot_sees_reaches_into_the_cabin(self) -> None:
-        deck = next(p.part.mesh for p in self.placed if p.part.name == "deck")
-        shown = np.array(["canopy" not in m.name for m in deck.materials])[deck.face_material]
-        middle = (deck.vertices + self.offset)[deck.faces].mean(axis=1)
-        cabin = (np.abs(middle[:, 0]) < hull.CABIN_X) & (middle[:, 2] < hull.CABIN_AFT_Z)
-        self.assertGreater(int(cabin.sum()), 0)
-        self.assertFalse(bool((shown & cabin).any()))
+    def test_no_face_of_the_deck_or_strut_the_pilot_sees_reaches_into_the_cabin(self) -> None:
+        for name in ("deck", "spine"):
+            part = next(p.part.mesh for p in self.placed if p.part.name == name)
+            shown = np.array(["canopy" not in m.name for m in part.materials])[part.face_material]
+            middle = (part.vertices + self.offset)[part.faces].mean(axis=1)
+            cabin = (np.abs(middle[:, 0]) < hull.CABIN_X) & (middle[:, 2] < hull.CABIN_AFT_Z)
+            self.assertGreater(int(cabin.sum()), 0, name)
+            self.assertFalse(bool((shown & cabin).any()), name)
 
     # --- the paint -----------------------------------------------------------------------------------------------
     def test_the_gold_and_the_scrolls_stand_where_the_stills_show_them(self) -> None:

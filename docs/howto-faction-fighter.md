@@ -158,6 +158,8 @@ from the skin that shows, not every shell's area. Give such a hull a far mesh (`
 Where no still shows the ship's cockpit, build one in the faction's manner with windows of its own
 (`tools/procgen/parts/centauri_sentri_cockpit.py`): from inside, the game leaves out every hull surface whose material is named
 `...canopy...`, so those windows may reach lower than the panes outside.
+**Cockpit list:** `tools/procgen/tests/test_cockpit_views.py` holds every fighter and small civilian in `FreeFlightShips` to the cockpit
+list (eye, windows, dash, the uniform screens and lamps, nothing that glows); a new ship is checked as soon as it is in that list.
 **Cockpit light:** a cockpit OBJ may carry its light in its vertex colors (`tools/procgen/parts/cabin_light.py`; `COCKPIT_SHADED` in
 `src/rendering/mesh_materials.gd` lists the materials' prefix); without it flat, evenly lit panels lose their depth. The player's
 ships keep their cockpit and gun work either way.
