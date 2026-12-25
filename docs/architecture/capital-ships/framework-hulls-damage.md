@@ -116,7 +116,9 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   §22.5), and a Vorlon or Shadow hull explodes instead (`CapitalData.never_hulk`). The rules are `section_damage` in the same file; a station takes
   the same (`StationDamage`, §20.1 "Babylon 5's damage"). Effects: an engine lost or a power stage refits the drive
   (`CapitalPropulsion.live_layout`: the live engines' nozzles at their thrust as built, an engine left alone on one side listed
-  on both, scaled by the power); `mount_works`, `bay_works`, `damage.fire_rate()`, `damage.is_disabled` (the one source of
+  on both, scaled by the power). The side thrusters and the turning are fed by the engines too: with all of them lost a hull has no push ahead or
+  back and a fifth of the rest (`THRUSTERS_ALONE`), with some lost in between, whoever flies it; a far ship's row is told at once
+  (`capital_tier_helm`, `test_engines_lost`). A hull that is its own drive keeps it. `mount_works`, `bay_works`, `damage.fire_rate()`, `damage.is_disabled` (the one source of
   disabled status) and the signals `section_changed`, `mount_lost`, `part_lost`, `disabled`, `blew` are what T09 to T18 build
   on. All of it runs per event in GDScript (about 6 us a hit); the native change is the sweep's volume column.
 - **Healing, and coming back from a withdrawal** (D12.11, Q307, Q308, Q313): [healing](healing.md) (§22.26).

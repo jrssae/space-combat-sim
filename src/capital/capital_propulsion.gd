@@ -17,6 +17,8 @@ const REACTION: StringName = &"reaction"
 const GRAVITIC: StringName = &"gravitic"
 ## The least share of the main thrust a hull's retros need for its helm to brake on them with the bow held.
 const RETRO_BRAKE_SHARE: float = 0.2
+## What the thrusters alone, with every engine lost, give of the whole ship's side push and turning.
+const THRUSTERS_ALONE: float = 0.2
 ## The one drive of a gravitic hull that has no engines.
 const HULL_DRIVE: StringName = &"hull"
 
@@ -131,7 +133,8 @@ static func main_count(layout: ThrusterLayout) -> int:
 	return layout.nozzles_in_group(ThrusterLayout.Group.R_MAIN).size() + layout.nozzles_in_group(ThrusterLayout.Group.L_MAIN).size()
 
 
-## The layout and flight spec for the engines `damage` leaves live: `{layout, flight_spec}`.
+## The layout and flight spec for the engines `damage` leaves live: `{layout, flight_spec}`. With none left it has no thrust ahead or
+## back, and turns and nudges sideways at `THRUSTERS_ALONE` of what it did.
 func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStages, spec: ShipSpec) -> Dictionary:
 	var live: Dictionary = {"layout": full_layout, "nozzle_scale": 1.0} if is_own_drive(hardpoints, spec) \
 			else live_layout(hardpoints, damage.live_engines())
@@ -143,10 +146,11 @@ func refit(hardpoints: Dictionary, damage: CapitalDamage, hulk_stages: HulkStage
 	var scaled: ShipSpec = base.duplicate() as ShipSpec
 	scaled.pod_main_thrust = base.pod_main_thrust * per_nozzle
 	scaled.pod_retro_thrust = base.pod_retro_thrust * per_nozzle
-	# A gravitic drive's sideways push is its engines'; a reaction hull's thrusters only need power.
-	var side: float = power * (damage.engine_share() if is_gravitic(spec) else 1.0)
-	scaled.rcs_force_max = base.rcs_force_max * side
-	scaled.rcs_torque_max = base.rcs_torque_max * power
+	# The engines feed the side push and the turning too: what is lost of them is missed there, down to the thrusters alone.
+	var fed: float = lerpf(THRUSTERS_ALONE, 1.0, damage.engine_share()) if not is_engineless(hardpoints) else 1.0
+	scaled.rcs_force_max = base.rcs_force_max * power * fed
+	scaled.rcs_torque_max = base.rcs_torque_max * power * fed
+	scaled.rate_max = base.rate_max * fed
 	return {"layout": fitted, "flight_spec": scaled}
 
 

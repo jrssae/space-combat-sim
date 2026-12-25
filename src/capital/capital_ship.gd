@@ -17,15 +17,13 @@ extends CapitalBody
 ##   down a stage refits the drive (the live engines' nozzles at the power left); a magazine, fuel or reactor section at 0 blows
 ##   it up, a hulk or not; the bridge at 0, the reactor at a tenth (Q78) or the hull below a tenth makes it a hulk.
 ##   `mount_works`, `bay_works` and `damage.fire_rate()` are what its weapons and launches read (T12 to T17).
-## - **Beams** (M10-T12, D12.9): its beam mounts are emitters on the native beam rows (`CapitalBeams`), from its `_ready` until
-##   it leaves the tree; a lost mount or section, a disabled or destroyed ship stops them.
-## - **Guns and launchers** (M10-T14, D12.9): its turret, fixed gun and missile mounts are rows of `CapitalGuns`, the same way.
+## - **Weapons** (M10-T12, M10-T14, D12.9): its beam mounts are rows of `CapitalBeams`, its turrets, fixed guns and launchers of
+##   `CapitalGuns`, from its `_ready` until it leaves the tree; a lost mount or section, a disabled or destroyed ship stops them.
 ## - **Disguise** (M10-T02, Q55): a faction that broadcasts another's transponder (the renegades) does so from its capitals too,
 ##   until a hostile shot or hit gives the ship away.
 ## - **Disabled** (M10-T10, D12.7), it winds down in stages (`hulk_stages`): power first (weapons, bays, doors; its lights die,
 ##   `CapitalHulkLights`, its bay lamps with them), then control (the helm stops steering), then thrust (the mains' last setting winds down to cold), and
-##   then it drifts on its last motion with no force, still a target whose sections can be hit and blow. In the tier it is a
-##   hulk row. There is no cap on hulks; `scuttle()` is the crew's silent way to make one.
+##   then it drifts on its last motion with no force, still a target whose sections can be hit and blow (a hulk row in the tier). `scuttle()` makes one silently.
 ## - **In play.** `Targetable` of kind capital, heard as far as its class broadcasts (`CapitalData.broadcast_range_m`); in the
 ##   low-attention tier it is a capital row (`CapitalBody`); it opens and holds its own jump point at its anchor when its type
 ##   can (`open_own_point`). Destroyed, the `DestructionDirector` draws its blast and it leaves play (`leave_play`).
@@ -546,6 +544,8 @@ func _refit_drive() -> void:
 	var flight: CapitalFlight = CapitalFlight.of(_world_signals) if _world_signals != null else null
 	if flight != null and flight.ships().has(self):
 		flight.join(self)
+	if is_tier_parked() and not is_hulk() and surfaces.core != null and is_instance_valid(surfaces.core):
+		surfaces.core.capital_tier_helm(get_instance_id(), tier_type(surfaces.core))  # far off, its row flies on what is left as well
 
 
 # Disabled: the wind-down starts, its lights get their own materials to dim; a hull already in the tier is a hulk row at once.
