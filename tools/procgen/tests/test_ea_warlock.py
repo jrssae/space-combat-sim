@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.procgen.assets import ASSETS, BUILD_ALONE, NEEDS_SOURCE, PEAK_MB
+from tools.procgen.assets import ASSETS
 from tools.procgen.assets import ea_warlock as warlock
 from tools.procgen.core import capital as cap
 from tools.procgen.core import manifest as manifest_io
@@ -166,16 +166,12 @@ class WarlockBuildTests(unittest.TestCase):
 
 
 class WarlockRulesTests(unittest.TestCase):
-    def test_registered_and_its_source_is_fetched(self) -> None:
-        self.assertEqual(source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")
-        self.assertIs(ASSETS[warlock.ASSET_ID], warlock.build)
-        self.assertIn(warlock.ASSET_ID, BUILD_ALONE, "a 4 096 px atlas: built alone")
-        self.assertIn(warlock.ASSET_ID, PEAK_MB)
+    def test_it_waits_outside_the_build_and_its_source_is_fetched(self) -> None:
+        self.assertEqual(warlock.missing(), "", "the model is in git under LFS: CI's jobs fetch it")
         rigs = (guns.asset_id(guns.BIG), guns.asset_id(guns.SMALL, 1), guns.asset_id(guns.SMALL, -1))
         self.assertEqual(len(set(rigs)), 3, "a small turret's one barrel lies on its right or on its left")
         for asset in (warlock.ASSET_ID, *rigs):
-            self.assertIn(asset, ASSETS)
-            self.assertIs(NEEDS_SOURCE[asset], warlock.missing)
+            self.assertNotIn(asset, ASSETS, "its look is not approved yet, so `build all` leaves it out")
 
     def test_the_spec_has_no_problems(self) -> None:
         self.assertEqual(cap.problems(warlock.spec()), [])
