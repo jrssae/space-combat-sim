@@ -8,6 +8,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/shaders/hull_edge_on.gdshaderinc"
+
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D orm_map : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -129,14 +131,15 @@ void fragment() {
 	}
 	float rough = clamp(orm.g + band_rough * band, 0.02, 1.0);
 	rough = max(rough, mix(rough, grazing_rough, 1.0 - smoothstep(0.15, 0.6, dot(n, VIEW))));
+	float edge_on = hull_edge_on(NORMAL, VIEW);
 	NORMAL = n;
 	ALBEDO = paint;
 	AO = orm.r;
-	ROUGHNESS = rough;
+	ROUGHNESS = hull_edge_roughness(rough, edge_on);
 	METALLIC = orm.b;
 	SPECULAR = specular;
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 	// The clear coat over the whole skin, as the standard hull material has it, so the far mesh and this one shine alike.
-	CLEARCOAT = sheen;
+	CLEARCOAT = sheen * (1.0 - edge_on);
 	CLEARCOAT_ROUGHNESS = sheen_roughness;
 }

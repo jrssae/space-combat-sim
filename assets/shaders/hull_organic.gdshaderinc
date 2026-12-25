@@ -1,4 +1,5 @@
 // The body of the hull shaders with a sheen layer: `hull_organic.gdshader` and, with BRUSHED defined, `hull_brushed.gdshader`.
+#include "res://assets/shaders/hull_edge_on.gdshaderinc"
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -61,8 +62,9 @@ void fragment() {
 	}
 	// The clear coat on painted skin only, as the hulls' other shaders have it.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
-	SheenSurface skin = SheenSurface(paint, orm.b, orm.g, 0.5, texture(emissive_map, UV).rgb * emission_energy, vec3(0.0),
-			sheen * coat * on_paint, clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0));
+	float edge_on = hull_edge_on(NORMAL, VIEW);
+	SheenSurface skin = SheenSurface(paint, orm.b, hull_edge_roughness(orm.g, edge_on), 0.5, texture(emissive_map, UV).rgb * emission_energy, vec3(0.0),
+			sheen * coat * on_paint * (1.0 - edge_on), clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0));
 	// The view from the fragment, in the hull's own frame, so the layer rides with the hull whichever way it is turned.
 	vec3 view_obj = normalize((inverse(MODEL_MATRIX) * (INV_VIEW_MATRIX * vec4(VIEW, 0.0))).xyz);
 	float footprint_m = max(length(dFdx(v_pos)), length(dFdy(v_pos)));

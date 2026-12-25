@@ -138,12 +138,11 @@ func test_every_hull_takes_the_sheen_and_rocks_do_not() -> void:
 	Settings.set_value(&"hull_sheen", 0.4)
 	var livery := hull.surface_get_material(0) as ShaderMaterial
 	assert_almost_eq(float(livery.get_shader_parameter(&"sheen")), 0.4, 1e-6, "the Starfury's livery paint")
-	var paint := saturn.surface_get_material(0) as StandardMaterial3D
-	assert_true(paint.clearcoat_enabled, "a civilian's paint")
-	assert_almost_eq(paint.clearcoat, 0.4, 1e-6)
+	var paint := saturn.surface_get_material(0) as ShaderMaterial
+	assert_almost_eq(float(paint.get_shader_parameter(&"sheen")), 0.4, 1e-6, "a civilian's paint")
 	assert_false((rock.surface_get_material(0) as StandardMaterial3D).clearcoat_enabled, "rocks are not painted metal")
 	Settings.set_value(&"hull_sheen", 0.0)
-	assert_false(paint.clearcoat_enabled, "0 is the flat paint")
+	assert_eq(float(paint.get_shader_parameter(&"sheen")), 0.0, "0 is the flat paint")
 	Settings.set_value(&"hull_sheen", before)
 
 
@@ -151,14 +150,14 @@ func test_a_hull_may_wear_its_own_share_of_the_sheen() -> void:
 	var surface := {"name": "hull", "coat": {"share": 0.5, "roughness": 0.7}}
 	var before: float = float(Settings.get_value(&"hull_sheen"))
 	Settings.set_value(&"hull_sheen", 0.4)
-	var paint := MeshAssets._surface_material("res://", surface, {}, true) as StandardMaterial3D
-	assert_almost_eq(paint.clearcoat, 0.2, 1e-6, "half of the setting's")
-	assert_almost_eq(paint.clearcoat_roughness, 0.7, 1e-6, "a softer highlight")
+	var paint := MeshAssets._surface_material("res://", surface, {}, true) as ShaderMaterial
+	assert_almost_eq(float(paint.get_shader_parameter(&"sheen")), 0.2, 1e-6, "half of the setting's")
+	assert_almost_eq(float(paint.get_shader_parameter(&"sheen_roughness")), 0.7, 1e-6, "a softer highlight")
 	Settings.set_value(&"hull_sheen", 0.2)
-	assert_almost_eq(paint.clearcoat, 0.1, 1e-6, "live")
-	var plain := MeshAssets._surface_material("res://", {"name": "hull"}, {}, true) as StandardMaterial3D
-	assert_almost_eq(plain.clearcoat, 0.2, 1e-6, "a hull that names none wears all of it")
-	assert_almost_eq(plain.clearcoat_roughness, MeshAssets.SHEEN_ROUGHNESS, 1e-6)
+	assert_almost_eq(float(paint.get_shader_parameter(&"sheen")), 0.1, 1e-6, "live")
+	var plain := MeshAssets._surface_material("res://", {"name": "hull"}, {}, true) as ShaderMaterial
+	assert_almost_eq(float(plain.get_shader_parameter(&"sheen")), 0.2, 1e-6, "a hull that names none wears all of it")
+	assert_almost_eq(float(plain.get_shader_parameter(&"sheen_roughness")), MeshAssets.SHEEN_ROUGHNESS, 1e-6)
 	Settings.set_value(&"hull_sheen", before)
 
 

@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/shaders/hull_edge_on.gdshaderinc"
+
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D orm_map : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -142,7 +144,8 @@ void fragment() {
 	ALBEDO = base * mix(1.0, fine.r, fine_tone) * mix(1.0, panel.r, panel_tone) * albedo_tint;
 	AO = mix(1.0, fine.b, fine_tone);
 	float rough = orm.g + (fine.g - 0.5) * 2.0 * fine_rough + (panel.g - 0.5) * 2.0 * panel_rough;
-	ROUGHNESS = clamp(rough, 0.04, 1.0);
+	float edge_on = hull_edge_on(NORMAL, VIEW);
+	ROUGHNESS = hull_edge_roughness(clamp(rough, 0.04, 1.0), edge_on);
 	METALLIC = orm.b;
 
 	// The atlas's normal as Godot applies a normal map, then the tiles' tilt from the piece's space into the view's.
@@ -155,7 +158,7 @@ void fragment() {
 	// The clear coat on the paint only, as worn as the paint (as the ships' livery has it, M7-T17).
 	// The coat follows the atlas's paint only (M7-T24: the tiles' roughness broke the sun's glint up into grain).
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
-	CLEARCOAT = sheen * on_paint;
+	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 	if (flood_count > 0) {

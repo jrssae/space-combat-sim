@@ -9,6 +9,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/shaders/hull_edge_on.gdshaderinc"
+
 const int MAX_LIVERIES = 8;
 const int MAX_BAR_COUNTS = 4;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -122,13 +124,14 @@ void fragment() {
 	}
 	// The clear coat on painted skin only, as the hulls' other shaders have it.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
+	float edge_on = hull_edge_on(NORMAL, VIEW);
 	NORMAL = n;
 	ALBEDO = paint;
 	AO = orm.r;
-	ROUGHNESS = orm.g;
+	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
 	METALLIC = orm.b;
 	SPECULAR = 0.5;
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
-	CLEARCOAT = sheen * on_paint;
+	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
 }

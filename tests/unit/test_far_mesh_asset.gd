@@ -118,16 +118,16 @@ func test_a_hulk_dims_the_far_mesh_glow_too() -> void:
 	if piece.far_node == null:
 		fail_test(GEN_ASSETS_HINT)
 		return
-	var material: StandardMaterial3D = piece.far_node.get_active_material(0) as StandardMaterial3D
-	assert_not_null(material, "the far mesh is drawn with the hull's material pipeline")
-	if material == null or not material.emission_enabled:
+	var material: Material = piece.far_node.get_active_material(0)
+	assert_true(HullPaintMaterial.is_paint(material), "the far mesh is drawn with the hull's material pipeline")
+	if not HullPaintMaterial.is_paint(material) or MeshAssets.map_on(material, "emissive") == null:
 		pass_test("the test hull's far mesh does not glow")
 		return
 	var lights: CapitalHulkLights = CapitalHulkLights.collect([piece] as Array[Node])
 	lights.apply(0.0)
-	var dimmed := piece.far_node.get_active_material(0) as StandardMaterial3D
+	var dimmed := piece.far_node.get_active_material(0) as ShaderMaterial
 	assert_ne(dimmed, material, "its own copy, so its sisters stay lit")
-	assert_eq(dimmed.emission_energy_multiplier, 0.0)
+	assert_eq(float(dimmed.get_shader_parameter(&"emission_energy")), 0.0)
 	lights.release()
 	assert_eq(piece.far_node.get_active_material(0), material)
 

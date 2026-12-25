@@ -79,7 +79,7 @@ tools/procgen/assets/capital_test_cruiser.py   the test hull: one of every part,
   piece's maps, not the hull's.
 - **Texel tiers** (D72): the piece's atlas carries the paint, the frame lines and the plating (tens of centimetres a texel
   on a 300 m hull); every opaque surface's `world_detail` names one shared 16 m tile (`<id>_detail_albedo.png`,
-  `_normal.png`) that the game lays triplanar in the mesh's own space (`MeshAssets.apply_world_detail`), so a 1 to 3 km
+  `_normal.png`) that the game lays triplanar in the mesh's own space (`HullPaintMaterial`), so a 1 to 3 km
   hull reads from 50 m. A hull too big for one atlas takes a bigger one within its class's budget.
 - **Skins** (`styles/capital.py`): `PanelMosaic` by default; `HexGrid` for the Minbari and the Interstellar Alliance (Q45:
   `core/seams.Hexes` on the atlas and a hexagonal tile); `Seamless` for the Shadows and Vorlons (Q46: no seams, no tile).

@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
 
+#include "res://assets/shaders/hull_edge_on.gdshaderinc"
+
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D orm_map : hint_default_white, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -48,9 +50,10 @@ void fragment() {
 	ALBEDO = texture(albedo_map, UV).rgb;
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	AO = orm.r;
-	ROUGHNESS = orm.g;
+	float edge_on = hull_edge_on(NORMAL, VIEW);
+	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
 	METALLIC = orm.b;
-	CLEARCOAT = sheen;
+	CLEARCOAT = sheen * (1.0 - edge_on);
 	CLEARCOAT_ROUGHNESS = sheen_roughness;
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy * v_level;
 }

@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/shaders/hull_edge_on.gdshaderinc"
+
 const int MAX_STRIPES = 48;
 const int MAX_PATTERNS = 12;
 const int MAX_FIELDS = 8;
@@ -174,13 +176,14 @@ void fragment() {
 	NORMAL_MAP = texture(normal_map, UV).rgb;
 	vec3 orm = texture(orm_map, UV).rgb;
 	AO = orm.r;
-	ROUGHNESS = orm.g;
+	float edge_on = hull_edge_on(NORMAL, VIEW);
+	ROUGHNESS = hull_edge_roughness(orm.g, edge_on);
 	METALLIC = orm.b;
 	SPECULAR = 0.35;  // matte paint (Q34: less gloss)
 	// The clear coat is on the paint only, and as worn as the paint under it (M7-T17): none on bare metal, duller on grime and
 	// wear, its sharpness following each plate's roughness, so it never lies over the hull as one even plastic shell.
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
-	CLEARCOAT = sheen * on_paint;
+	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
 	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 }

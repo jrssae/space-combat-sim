@@ -36,8 +36,8 @@ func test_each_imports_as_a_textured_mesh_with_a_low_texture_set() -> void:
 		assert_not_null(mesh, "%s imported (%s)" % [asset_id, GEN_ASSETS_HINT])
 		if mesh == null:
 			continue
-		var material := mesh.surface_get_material(0) as StandardMaterial3D
-		assert_true(material != null and material.albedo_texture != null and material.normal_texture != null, "%s draws with its maps" % asset_id)
+		var material: Material = mesh.surface_get_material(0)
+		assert_true(MeshAssets.map_on(material, "albedo") != null and MeshAssets.map_on(material, "normal") != null, "%s draws with its maps" % asset_id)
 		var lo: Array = section["aabb_min"]
 		var hi: Array = section["aabb_max"]
 		var aabb: AABB = mesh.get_aabb()

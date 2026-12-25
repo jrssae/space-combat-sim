@@ -162,17 +162,20 @@ func _mark_hull(mesh_instance: MeshInstance3D) -> void:
 	if mesh_instance.mesh == null:
 		return
 	for i: int in mesh_instance.mesh.get_surface_count():
-		var source := mesh_instance.mesh.surface_get_material(i) as BaseMaterial3D
-		if source == null:
-			continue
-		if not _marked.has(source):
+		var source: Material = mesh_instance.mesh.surface_get_material(i)
+		if HullPaintMaterial.is_paint(source) and not _marked.has(source):
+			var paint := source.duplicate() as ShaderMaterial
+			paint.shader = HullPaintMaterial.OVER_VORTEX
+			_marked[source] = paint
+		elif source is BaseMaterial3D and not _marked.has(source):
 			var marked := source.duplicate() as BaseMaterial3D
 			marked.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
 			marked.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
 			marked.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
 			marked.stencil_reference = HULL_STENCIL
 			_marked[source] = marked
-		mesh_instance.set_surface_override_material(i, _marked[source])
+		if _marked.has(source):
+			mesh_instance.set_surface_override_material(i, _marked[source])
 
 
 func _process(_delta: float) -> void:
