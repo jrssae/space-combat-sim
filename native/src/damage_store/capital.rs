@@ -184,6 +184,30 @@ impl Capital {
         self.land(s, part, damage, log)
     }
 
+    /// A hit of `damage` that the whole hull takes at `point` on section `section`: every point of it on the hull, whatever it struck
+    /// there. The section wears too, but a hull that outlives the hit keeps a quarter of a section it could not live without.
+    pub fn hit_whole(&mut self, section: i64, point: Vector3, damage: f64, log: &mut Log) -> f64 {
+        if self.destroyed || !(damage > 0.0) {
+            return 0.0;
+        }
+        let s = usize::try_from(section).ok().filter(|&i| i < self.sections.len()).or_else(|| self.nearest(point));
+        if let Some(i) = s.filter(|&i| !self.sections[i].lost()) {
+            self.disturb(i);
+            let c = &self.sections[i];
+            let vital = c.explosive() || c.kind == KIND_BRIDGE || c.kind == KIND_REACTOR;
+            let worn = if vital && self.hull_hp > damage { damage.min((c.hp - 0.25 * c.max_hp).max(0.0)) } else { damage };
+            self.wear_section(i, worn, log);
+        }
+        if self.destroyed {
+            return damage;
+        }
+        self.hull_hp = maxf(self.hull_hp - damage, 0.0);
+        self.hull_low = self.hull_low.min(self.hull_hp);
+        log.push(HULL_HP, self.hull_hp, 0.0, 0.0);
+        self.check_disabled(log);
+        damage
+    }
+
     /// A hit of `damage` on part `index` of list `kind` itself, or on a section (`PART_SECTION`). 0 for one it does not hold.
     pub fn hit_part(&mut self, kind: u8, index: i64, damage: f64, log: &mut Log) -> f64 {
         if self.destroyed || !(damage > 0.0) {

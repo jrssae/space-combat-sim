@@ -24,6 +24,7 @@ use crate::intercept_kernels::Battery;
 use crate::missile_racks::{self, RackBay};
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::{Digest, KIND_BOLT, ScsSimCore};
+use crate::turret_fold;
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
 /// burst spacing (s), cycle (s), speed (m/s), range (m), lifetime (s), hit radius (m), spread (deg), traverse (deg/s),
@@ -37,7 +38,7 @@ pub(crate) const SPEC_LEN: usize = 22;
 pub struct ScsCapitalGuns {
     base: Base<RefCounted>,
     core: Option<Gd<ScsSimCore>>,
-    mounts: Vec<Mount>,
+    pub(crate) mounts: Vec<Mount>,
     owner_of: Vec<u32>,
     owners: Vec<Owner>,
     missiles: Vec<Missile>,
@@ -555,6 +556,9 @@ impl ScsCapitalGuns {
             word(m.ready_at.to_bits());
             word(m.shots as u64);
             word(m.battery.next as u64);
+            if let Some(f) = &m.fold {
+                word(f.up.to_bits());
+            }
         }
         let t = &self.guards.tally;
         for w in [t.pulses, t.met, t.down[0], t.down[1], t.down[2], t.down[3]] {
@@ -769,6 +773,7 @@ impl ScsCapitalGuns {
                     &mut self.pulse_shots,
                 );
             }
+            turret_fold::step(&mut self.mounts, &self.owners, &self.owner_of, &world, delta);
             ck::steer_missiles(&mut self.missiles, &guard.bolts, &self.owners, &world, delta, &mut self.steers);
             ck::step(
                 &mut self.mounts,
@@ -977,6 +982,7 @@ impl ScsCapitalGuns {
                 point: h.point,
                 volume: h.volume,
                 local: Some(h.local),
+                whole: false,
             });
         }
     }

@@ -76,6 +76,8 @@ mod tier_fire;
 
 // M5-T21: the defensive turrets, engine-free kernels and the core's shell around them.
 mod grid_kernels;
+mod turret_fold;
+mod turret_fold_rows;
 mod turret_kernels;
 mod turret_rows;
 // M10-T13: the interceptor batteries the grid and the capitals share, an engine-free kernel.

@@ -110,6 +110,15 @@ pub struct Beam {
     pub holds: bool,
     /// How long a beam that holds has been on past its target, s.
     pub missed_s: f64,
+    /// It takes turns with the other emitters of its ship in the same group; none: it fires whenever it is ready.
+    pub turn: Option<Turn>,
+    /// It is the barrel of a turret that turns by itself (`turret_fold`), which says where it points; none: it turns itself.
+    pub ride: Option<Ride>,
+    /// Whoever commands its ship keeps it from charging: a gun too dear for the target it holds.
+    pub kept: bool,
+    /// Its damage goes to the whole hull it strikes, whatever part that was (`Capital::hit_whole`). On the trigger it burns no charge down: it
+    /// charges while the trigger is held, fires its one shot and cools, as by itself.
+    pub whole: bool,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
     pub works: bool,
     /// Its ship's rate of fire, 0 to 1 (half on last orders with the bridge lost).
@@ -130,6 +139,28 @@ pub struct Beam {
     /// The shots it held for a friend in its line (`friend_lane`).
     pub wait: Wait,
 }
+
+/// An emitter's place among those of its ship that fire in turn: their group, the least time between two of them lighting up, s,
+/// and how long ago this one did.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turn {
+    pub group: i64,
+    pub gap_s: f64,
+    pub since_s: f64,
+}
+
+/// A beam on a turret: which of its ship's folding turrets, the cosine of the cone overhead the turret cannot reach, whether it is
+/// up, and the way its barrel points now (ship frame).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ride {
+    pub turret: usize,
+    pub over_cos: f64,
+    pub up: bool,
+    pub way: Vector3,
+}
+
+/// A turret's beam bends this far off its barrel's line to meet what it is laid on (half a degree), cosine.
+const RIDE_GATE_COS: f64 = 0.999_961_923_064_171_3;
 
 impl Beam {
     pub fn new(
@@ -154,6 +185,10 @@ impl Beam {
             past_own_hull: false,
             holds: false,
             missed_s: 0.0,
+            turn: None,
+            ride: None,
+            kept: false,
+            whole: false,
             works: true,
             rate: 1.0,
             phase: READY,
@@ -270,8 +305,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         };
         if b.trigger.is_some() && !b.works {
             b.switch(false);
-            b.phase = READY;
-            continue;
+            if !b.whole {
+                b.phase = READY;
+                continue;
+            }
         }
         if b.holds && b.trigger.is_none() && (!b.works || b.rate <= 0.0) {
             burning::goes_off(b);
@@ -284,6 +321,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 b.left_s = 0.0;
             }
             continue;
+        }
+        if let Some(t) = b.turn.as_mut() {
+            t.since_s += dt * b.rate;
         }
         let basis = world.rows.bases[r];
         let origin = world.rows.positions[r];
@@ -347,6 +387,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 at.map(|at| c.range_m(&basis, origin, at))
             };
             b.aim = cross_k::direction(b.local_at, crossing_m);
+        } else if let Some(ride) = b.ride {
+            let wanted = target_dir(world, &basis, from, b.target, aim).filter(|d| f64::from(dot(*d, ride.way)) >= RIDE_GATE_COS);
+            b.aim = wanted.unwrap_or(ride.way);
         } else {
             let reachable = |d: &Vector3| {
                 b.trigger.is_none() || (f64::from(dot(*d, b.local_fwd)) >= b.arc_cos && !own_hull_along(b, owner, world, from, xform(&basis, *d)))
@@ -354,12 +397,13 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             let wanted = target_dir(world, &basis, from, b.target, aim).filter(reachable).unwrap_or(rest);
             b.aim = turned(b.aim, wanted, b.spec.turn_rad_s * dt);
         }
-        if b.trigger.is_some() {
+        if b.trigger.is_some() && !b.whole {
             burning::by_trigger(b, i, owner, world, &basis, from, dt, hits, draws);
             continue;
         }
-        if b.holds {
-            let on_line = !ceased && b.target != 0 && on_target(world, &basis, from, b, aim);
+        let ready = !b.kept && b.ride.is_none_or(|ride| ride.up);
+        if b.holds && b.trigger.is_none() {
+            let on_line = ready && !ceased && b.target != 0 && on_target(world, &basis, from, b, aim);
             let blocked = (on_line && b.charge >= 1.0 || b.phase == FIRING) && friend_in_line(b, lane, owner, world, r, &basis, from);
             if blocked {
                 burning::goes_off(b);
@@ -378,17 +422,21 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             READY => {
-                if !own_hull && !ceased && b.target != 0 && on_target(world, &basis, from, b, aim) {
+                let may = !own_hull && ready && others.leave_a_turn(b);
+                if may && b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b, aim), |t| t.held) {
                     if friend_in_line(b, lane, owner, world, r, &basis, from) {
                         hold(b, lane, owner, world, r, &basis, from, &others);
                         continue;
                     }
                     b.phase = CHARGING;
                     b.timer = b.spec.charge_s;
+                    if let Some(t) = b.turn.as_mut() {
+                        t.since_s = 0.0;
+                    }
                 }
             }
             CHARGING => {
-                if b.target == 0 {
+                if b.kept || b.trigger.map_or(b.target == 0, |t| !t.held) {
                     if b.left_s > 0.0 {
                         b.cool();
                     } else {
@@ -403,8 +451,8 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                         to: from,
                         hit: false,
                     });
-                    // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
-                    let on_line = !own_hull && (b.crossing.is_none() || on_target(world, &basis, from, b, aim));
+                    // Charged, a locked beam waits for its ship's helm to bring its line onto the target, a turret's for its turret.
+                    let on_line = !own_hull && ((b.crossing.is_none() && b.ride.is_none()) || b.trigger.is_some() || on_target(world, &basis, from, b, aim));
                     if b.timer <= TIMER_EPS && on_line {
                         if friend_in_line(b, lane, owner, world, r, &basis, from) {
                             hold(b, lane, owner, world, r, &basis, from, &others);
@@ -751,7 +799,8 @@ fn takes<F: Fn(i64) -> Option<usize>>(
         let middle = add(xform_inv(basis, rel), sub(b.local_at, cross_k::middle(b.local_at)));
         return f64::from(dot(unit_or_zero(middle), b.local_fwd)) >= b.arc_cos;
     }
-    d < 1e-6 || (f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd)) >= b.arc_cos && !own_hull_along(b, owner, world, from, normalized(rel)))
+    let off = f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd));
+    d < 1e-6 || (off >= b.arc_cos && b.ride.is_none_or(|ride| off <= ride.over_cos) && !own_hull_along(b, owner, world, from, normalized(rel)))
 }
 
 fn hostile<F: Fn(i64) -> Option<usize>>(
@@ -833,6 +882,15 @@ struct Others<'a> {
 }
 
 impl Others<'_> {
+    // Whether none of the emitters `own` takes turns with has just lit up.
+    fn leave_a_turn(&self, own: &Beam) -> bool {
+        let Some(turn) = own.turn else {
+            return true;
+        };
+        let same = |b: &&Beam| b.owner == own.owner && b.turn.is_some_and(|t| t.group == turn.group && t.since_s < turn.gap_s - TIMER_EPS);
+        !self.before.iter().chain(self.after).any(|b| same(&b))
+    }
+
     // The targets the other small emitters of `own`'s ship hold, none for a big one. It walks every beam: only for a pick that is due.
     fn held_beside(&self, own: &Beam) -> Vec<i64> {
         if !own.small_craft {
@@ -878,15 +936,7 @@ fn target_dir<F: Fn(i64) -> Option<usize>>(
     target: i64,
     aim: Option<Vector3>,
 ) -> Option<Vector3> {
-    if target == 0 {
-        return None;
-    }
-    let j = (world.row_of)(target)?;
-    let at = match aim {
-        Some(local) => add(world.rows.positions[j], xform(&world.rows.bases[j], local)),
-        None => world.rows.positions[j],
-    };
-    let rel = sub(at, from);
+    let rel = sub(target_at(world, target, aim)?, from);
     if dot(rel, rel) < 1e-6 {
         return None;
     }

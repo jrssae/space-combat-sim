@@ -15,6 +15,7 @@ use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows};
 use crate::stealth;
 use crate::surface::{enters_from_outside, into_body};
+use crate::turret_fold::Fold;
 use crate::turret_kernels::{self as tk, Gun, LINE_LIFT_M};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
 use friends::{line_waits, waits};
@@ -119,6 +120,8 @@ pub struct Mount {
     pub battery: Battery,
     /// A gun that turns through an arc to one side (`capital_gun_arcs`), its `axis` and `zero` the arc's own; none for the rest.
     pub arc: Option<arcs::Arc>,
+    /// A turret that lies folded until its ship fights (`turret_fold`), with the beam it may carry; none for the rest.
+    pub fold: Option<Fold>,
     /// The bodies that move with that gun: what tilts, and a housing that only turns; 0 for none (a gun that is part of its hull).
     pub body: GunBodies,
     /// The shots it held for a friend in its line (`friend_lane`).
@@ -178,6 +181,7 @@ impl Mount {
             shots: 0,
             battery: Battery::row(spec.barrels as usize, barrel_m.max(0.0), spec.cycle_s),
             arc: None,
+            fold: None,
             body: NO_BODY,
             wait: Wait::default(),
         }

@@ -251,6 +251,7 @@ mod landing_tests {
             point: Vector3::new(0.0, 0.0, 0.0),
             volume: -1,
             local: Some(Vector3::new(3.0, 1.0, 0.0)),
+            whole: false,
         }
     }
 
@@ -371,5 +372,21 @@ mod landing_tests {
         targets.get_mut(&5).unwrap().hull = store.hulls.add(Hull::new(10.0)) as i64;
         dl::land(&mut store, &targets, &[stray], 0, &ctx(), &mut out);
         assert_eq!(out.deferred, Some(0), "a volume it cannot name");
+    }
+}
+
+#[test]
+fn a_hit_on_the_whole_hull_kills_wherever_it_lands_and_leaves_a_larger_hull_alive() {
+    let mut log = Log::default();
+    for z in [50.0f32, 150.0, 250.0, 350.0] {
+        let mut c = ship();
+        let deadly = c.hull_max;
+        assert_eq!(c.hit_whole(-1, Vector3::new(0.0, 0.0, z), deadly, &mut log), deadly);
+        assert!(c.hull_hp <= 0.0 || c.destroyed, "at z {z}");
+        let mut c = ship();
+        let heavy = 0.7 * c.hull_max;
+        c.hit_whole(-1, Vector3::new(0.0, 0.0, z), heavy, &mut log);
+        assert!(!c.destroyed && !c.disabled, "a hull with three tenths left fights on, hit at z {z}");
+        assert!((c.hull_hp - 0.3 * c.hull_max).abs() < 1e-6);
     }
 }

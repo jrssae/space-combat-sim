@@ -8,7 +8,7 @@ use godot::prelude::*;
 
 use std::collections::HashMap;
 
-use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWorld, Owner};
+use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWorld, Owner, Ride, Turn};
 use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
 use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
@@ -18,6 +18,8 @@ use crate::sim_core::ScsSimCore;
 
 /// Numbers a weapon packs into for `add_beam`: kind, damage, dps, on_s, cycle_s, charge_s, range_m, turn_deg_s.
 const SPEC_LEN: usize = 8;
+/// Numbers a turret's line packs into for `ride`: how far up it is, its beam's muzzle and the way it points.
+const RIDE_LEN: usize = 7;
 
 /// Every capital's beam emitters as rows with no node per shot, stepped once a tick over the core's rows. Never calls the
 /// engine or `Factions`: the caller passes the hostility table (by the core's faction indices) and lands what the step
@@ -195,6 +197,59 @@ impl ScsBeamRows {
     fn set_beam_past_own_hull(&mut self, index: i64) {
         if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
             b.past_own_hull = true;
+        }
+    }
+
+    /// Emitter `index` takes turns with the others of its ship in `group`: `gap_s` at least between two of them lighting up.
+    #[func]
+    fn set_beam_turn(&mut self, index: i64, group: i64, gap_s: f64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.turn = Some(Turn { group, gap_s: gap_s.max(0.0), since_s: f64::INFINITY });
+        }
+    }
+
+    /// Emitter `index` is the barrel of its ship's folding turret `turret` (in mount order), which cannot reach within `over_deg` of
+    /// straight up.
+    #[func]
+    fn set_beam_ride(&mut self, index: i64, turret: i64, over_deg: f64) {
+        if let (Some(b), Ok(turret)) = (usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)), usize::try_from(turret)) {
+            b.ride = Some(Ride { turret, over_cos: libm::cos(over_deg.to_radians()), up: false, way: b.local_fwd });
+        }
+    }
+
+    /// Where ship `body`'s turrets hold their beams now (`ScsCapitalGuns.fold_lines`); returns the body each turret's beam wants.
+    #[func]
+    fn ride(&mut self, body: i64, lines: PackedFloat64Array) -> PackedInt64Array {
+        let mut wants = vec![0_i64; lines.len() / RIDE_LEN];
+        for b in self.beams.iter_mut().filter(|b| b.owner == body) {
+            let Some(mut ride) = b.ride else {
+                continue;
+            };
+            let Some(l) = lines.as_slice().chunks_exact(RIDE_LEN).nth(ride.turret) else {
+                continue;
+            };
+            ride.up = l[0] >= 1.0;
+            b.local_at = Vector3::new(l[1] as f32, l[2] as f32, l[3] as f32);
+            ride.way = Vector3::new(l[4] as f32, l[5] as f32, l[6] as f32);
+            b.ride = Some(ride);
+            wants[ride.turret] = if b.works { b.target } else { 0 };
+        }
+        PackedInt64Array::from(wants.as_slice())
+    }
+
+    /// Emitter `index` does not charge while `kept`: its captain thinks it too dear for the target it holds.
+    #[func]
+    fn keep_beam(&mut self, index: i64, kept: bool) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.kept = kept;
+        }
+    }
+
+    /// Emitter `index`'s damage goes to the whole hull it strikes, whatever part that was.
+    #[func]
+    fn set_beam_whole(&mut self, index: i64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.whole = true;
         }
     }
 
@@ -671,6 +726,7 @@ impl ScsBeamRows {
                 point: h.point,
                 volume: h.volume,
                 local,
+                whole: self.beams[h.beam as usize].whole,
             });
         }
     }

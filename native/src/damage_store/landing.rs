@@ -70,6 +70,8 @@ pub struct LandHit {
     pub volume: i32,
     /// The point in the hit body's frame, by the engine's maths; None when the body is out of the tree.
     pub local: Option<Vector3>,
+    /// The whole hull takes it, whatever part it struck (`Capital::hit_whole`).
+    pub whole: bool,
 }
 
 /// The rules of the tick: the settings and the relations (1 hostile, 2 friendly, by faction index).
@@ -320,6 +322,7 @@ pub fn land_more(store: &mut DamageStore, targets: &HashMap<i64, Target>, hits: 
                     let l = local.unwrap_or(h.point);
                     let at = Vector3::new(l.x + t.rest_offset.x, l.y + t.rest_offset.y, l.z + t.rest_offset.z);
                     let (removed, gone) = match store.capitals.get_mut(t.ledger) {
+                        Some(c) if h.whole => (c.hit_whole(i64::from(section), at, h.damage, &mut log), c.destroyed),
                         Some(c) => (c.hit(i64::from(section), at, h.damage, &mut log), c.destroyed),
                         None => (0.0, false),
                     };

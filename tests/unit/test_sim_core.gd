@@ -125,7 +125,7 @@ const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis,
 const CAPITAL_GUN_KERNEL_FILE: String = "res://native/src/capital_gun_kernels.rs"
 const CAPITAL_GUN_KERNEL_USER: String = "res://native/src/capital_gun_rows.rs"
 const CAPITAL_GUN_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
-		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::stealth;", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use friends::", "use launchers::", "use locked_ahead::"]
+		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::stealth;", "use crate::surface::", "use crate::turret_fold::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use friends::", "use launchers::", "use locked_ahead::"]
 ## Their part for the guns locked ahead whose shots cross at the target's range.
 const LOCKED_AHEAD_FILE: String = "res://native/src/capital_gun_kernels/locked_ahead.rs"
 const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
@@ -139,10 +139,10 @@ const LAUNCHERS_FILE: String = "res://native/src/capital_gun_kernels/launchers.r
 const LAUNCHERS_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::stealth;", "use crate::round_pace::",
 		"use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::weapon_kernels::", "use super::"]
 const ON_TRIGGER_FILE: String = "res://native/src/on_trigger.rs"
-## The guns that turn through an arc: held to the kernels' rules; it imports the mount and the turret kernels' frame only.
-const CAPITAL_GUN_ARCS_FILE: String = "res://native/src/capital_gun_arcs.rs"
-const CAPITAL_GUN_ARCS_USE_ALLOWED: Array[String] = ["use std::f64::consts::", "use godot::builtin::Vector3;", "use crate::capital_gun_kernels::Mount;",
-		"use crate::turret_kernels::"]
+## The guns that turn through an arc and the turrets that fold: held to the kernels' rules; they import the mounts and the turrets' maths.
+const CAPITAL_GUN_ARC_FILES: Array[String] = ["res://native/src/capital_gun_arcs.rs", "res://native/src/turret_fold.rs"]
+const CAPITAL_GUN_ARCS_USE_ALLOWED: Array[String] = ["use std::f64::consts::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};", "use crate::v3::",
+		"use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::", "use crate::turret_kernels"]
 ## The far capitals' fire (M10-T85): a far ship's mounts as seeded rolls, held to the kernels' rules; it imports the capital gun
 ## kernel, the row tables, the surfaces' maths, the tier's seeded roll, the turret kernels' cycle and the vector maths only. The
 ## shell (`capital_gun_rows.rs`) is what GDScript reaches.
@@ -150,8 +150,7 @@ const CAPITAL_FAR_FIRE_FILE: String = "res://native/src/capital_far_fire.rs"
 const CAPITAL_FAR_FIRE_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::",
 		"use crate::rows::", "use crate::surface::", "use crate::tier_fire::roll;", "use crate::turret_kernels as tk;", "use crate::v3::"]
 ## The mines and their layers (M10-T15): a mine's triggers, touches, flights and the battle's laying, held to the kernels' rules;
-## they import the row tables, the surfaces' maths and the vector maths (and each other). The shell (`mine_rows.rs`) is what
-## GDScript reaches.
+## they import the row tables, the surfaces' and the vector maths (and each other). Their shell is `mine_rows.rs`.
 ## The damage store (M10-T75): every hull's, section's and part's points, the rules, the beams' batch and the blasts' maths
 ## (M10-T76), held to the kernels' rules; they import the maths and each other only. The shells (`damage_rows.rs`, `beam_rows.rs`,
 ## `blast_batch.rs`) are what GDScript reaches.
@@ -280,8 +279,9 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_gun_kernels"),
 			"the shell reads the capital gun kernel")
 	assert_false(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_FILE).contains("static mut"), "no shared state in the capital gun kernel")
-	violations.append_array(_engine_free_violations(CAPITAL_GUN_ARCS_FILE, KERNEL_FORBIDDEN, CAPITAL_GUN_ARCS_USE_ALLOWED))
-	assert_false(FileAccess.get_file_as_string(CAPITAL_GUN_ARCS_FILE).contains("static mut"), "no shared state in the arcs' kernel")
+	for arc_file: String in CAPITAL_GUN_ARC_FILES:
+		violations.append_array(_engine_free_violations(arc_file, KERNEL_FORBIDDEN, CAPITAL_GUN_ARCS_USE_ALLOWED))
+		assert_false(FileAccess.get_file_as_string(arc_file).contains("static mut"), "no shared state in %s" % arc_file)
 	violations.append_array(_engine_free_violations(CAPITAL_FAR_FIRE_FILE, KERNEL_FORBIDDEN, CAPITAL_FAR_FIRE_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_far_fire::"),
 			"the shell reads the far fire's kernel")

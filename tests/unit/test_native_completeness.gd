@@ -38,6 +38,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/ram_sweep_rows.rs": "the ScsRamSweep class",
 	"res://native/src/rock_stream.rs": "the ScsRockStream class",
 	"res://native/src/static_rows.rs": "the ScsStaticRows class",
+	"res://native/src/turret_fold_rows.rs": "the folding turrets' part of the ScsCapitalGuns class",
 	"res://native/src/weapon_rows.rs": "the ScsWeaponRows class",
 	"res://native/src/sim_core.rs": "the ScsSimCore class: the row store, filled from the engine at the sync points",
 	"res://native/src/sim_core/events.rs": "ScsSimCore methods",
@@ -84,7 +85,7 @@ static func _guarded() -> PackedStringArray:
 	var found := PackedStringArray([SimCoreTest.KERNEL_FILE, SimCoreTest.ROWS_FILE, SimCoreTest.BOLT_KERNEL_FILE,
 			SimCoreTest.THREADS_FILE, SimCoreTest.GRID_KERNEL_FILE, SimCoreTest.INTERCEPT_KERNEL_FILE,
 			SimCoreTest.CAPITAL_INTERCEPT_FILE, SimCoreTest.DOCK_KERNEL_FILE, SimCoreTest.BLAST_KERNEL_FILE,
-			SimCoreTest.CAPITAL_GUN_KERNEL_FILE, SimCoreTest.CAPITAL_GUN_ARCS_FILE,
+			SimCoreTest.CAPITAL_GUN_KERNEL_FILE,
 			SimCoreTest.CAPITAL_FAR_FIRE_FILE, SimCoreTest.CROSSING_KERNEL_FILE, SimCoreTest.LOCKED_AHEAD_FILE, SimCoreTest.PILOTED_FILE,
 			SimCoreTest.LAUNCHERS_FILE, SimCoreTest.ON_TRIGGER_FILE, SimCoreTest.FIGHTS_FILE, SimCoreTest.FRIEND_LANE_FILE, SimCoreTest.GUN_FRIENDS_FILE,
 			SimCoreTest.ROUND_PACE_FILE, SimCoreTest.GUN_SPEC_FILE,
@@ -93,7 +94,8 @@ static func _guarded() -> PackedStringArray:
 			SimCoreTest.EPHEMERIS_FILE, SimCoreTest.GRAVITY_FILE, SimCoreTest.FRAME_FILE, SimCoreTest.RADAR_KERNEL_FILE,
 			SimCoreTest.LANE_RUN_FILE])
 	for list: Array[String] in [SimCoreTest.KERNEL_CHILD_FILES, SimCoreTest.BRAIN_FILES, SimCoreTest.TURRET_KERNEL_FILES,
-			SimCoreTest.DAMAGE_KERNEL_FILES, SimCoreTest.MINE_KERNEL_FILES, SimCoreTest.CAPITAL_BRAIN_FILES, SimCoreTest.BEAM_KERNEL_FILES]:
+			SimCoreTest.DAMAGE_KERNEL_FILES, SimCoreTest.MINE_KERNEL_FILES, SimCoreTest.CAPITAL_BRAIN_FILES, SimCoreTest.BEAM_KERNEL_FILES,
+			SimCoreTest.CAPITAL_GUN_ARC_FILES]:
 		found.append_array(PackedStringArray(list))
 	found.append_array(PackedStringArray(GUARDED_ELSEWHERE.keys()))
 	return found
