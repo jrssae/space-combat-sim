@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,7 @@ import numpy as np
 
 from ..core.budgets import LOW_SHRINK, over_budget, texture_mb
 from ..core.chunks import ChunkCut, ChunkSource, chunk_offsets, write_chunks
+from ..core.civilian import add_far_mesh
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
@@ -93,6 +94,9 @@ class FighterFiles:
     chunk_of: Callable[[str], str]
     texel_m: float
     atlas_px: int = ATLAS_PX
+    extra_files: dict[str, str] = field(default_factory=dict)  # more entries of the manifest's ``files`` (a cockpit's mesh)
+    extra_paths: tuple[Path, ...] = ()  # and what the generator wrote for them
+    far_mesh: bool = False  # a far mesh of its own (``civilian.add_far_mesh``), for a hull with many triangles
 
 
 def write_fighter(ctx: BuildContext, files: FighterFiles, placed: list[Placed], offset: np.ndarray, textured: list[TexturedPart],
@@ -106,7 +110,8 @@ def write_fighter(ctx: BuildContext, files: FighterFiles, placed: list[Placed], 
     sources = chunk_sources(placed, files.chunk_order, files.chunk_of)
     hull_mesh = Mesh.concatenate(p.part.mesh for p in placed if p.hull)
     aabb_min, aabb_max = hull_mesh.bounds()
-    written: list[Path] = write_obj(out_dir / obj_name, hull_mesh, asset_id, comments)
+    written: list[Path] = [*files.extra_paths]
+    written += write_obj(out_dir / obj_name, hull_mesh, asset_id, comments)
     chunk_files, chunk_entries = write_chunks(out_dir, asset_id, sources, comments, with_meshes=True)
     written += chunk_files
     cuts = [ChunkCut(name, tuple(p.part.name for p in placed if p.hull and files.chunk_of(p.part.name) == name), tuple(float(v) for v in centroid))
@@ -126,7 +131,7 @@ def write_fighter(ctx: BuildContext, files: FighterFiles, placed: list[Placed], 
     low_mb = texture_mb([atlas_px // LOW_SHRINK], normal_px=atlas_px * NORMAL_SCALE // LOW_SHRINK)
     manifest = build_manifest(
         asset_id=asset_id, generator_version=files.generator_version, seed=ctx.seed, aabb_min=aabb_min, aabb_max=aabb_max, centroid_offset=offset,
-        files={"obj": obj_name, "mesh": mesh_entry["file"], "hardpoints": hp_path.name},
+        files={"obj": obj_name, "mesh": mesh_entry["file"], "hardpoints": hp_path.name, **files.extra_files},
         extra={
             "dimensions_m": {"length": hp["length_m"], "span": hp["span_m"], "height": hp["height_m"]},
             "chunks": [c["name"] for c in chunk_entries],
@@ -135,6 +140,8 @@ def write_fighter(ctx: BuildContext, files: FighterFiles, placed: list[Placed], 
                        "low_shrink": LOW_SHRINK, "over": over_budget(SHIP_CLASS, mesh_entry["triangles"], high_mb, low_mb)},
         },
     )
+    if files.far_mesh:
+        written += add_far_mesh(ctx, manifest, SHIP_CLASS)
     written.append(write_manifest(out_dir, manifest))
     return AssetOutputs(asset_id, out_dir, manifest, tuple(written), ())
 

@@ -71,7 +71,7 @@ license: no). The license audit of all 62 STLs (T148's first part) waits; from t
 | Hull | License | Model's triangles | Budget class | Recommendation |
 |---|---|---|---|---|
 | `raider_fighter` | CC BY-NC-SA 4.0 | 8 381 | fighter, 40 000 | move: fits whole |
-| `narn_frazi` | CC BY-NC-SA 4.0 | 18 433 | fighter, 40 000 | move: fits whole |
+| `narn_frazi` | CC BY-NC-SA 4.0 | 18 433 | fighter, 40 000 | moved (T38): drawn whole |
 | `minbari_nial` | CC BY | 30 914 | fighter, 40 000 | move: fits whole |
 | `cargo_pod_craft` | CC BY-NC-SA 4.0 | 5 881 | small craft | move |
 | `saturn_4_tanker`, `saturn_8_tanker` | CC BY-NC-SA 4.0 | 14 328 | small craft | move |

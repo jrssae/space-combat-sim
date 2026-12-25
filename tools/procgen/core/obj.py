@@ -46,14 +46,14 @@ def mtl_text(materials: Sequence[Material]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def obj_text(mesh: Mesh, object_name: str, mtl_file: str | None, comments: Sequence[str] = ()) -> str:
-    """OBJ with smooth vertex normals (``f v//n``), faces grouped by material."""
+def obj_text(mesh: Mesh, object_name: str, mtl_file: str | None, comments: Sequence[str] = (), colors: np.ndarray | None = None) -> str:
+    """OBJ with smooth vertex normals (``f v//n``), faces grouped by material; ``colors``, an RGB per vertex, follow the positions."""
     lines = ["# space-combat-sim procgen"] + [f"# {c}" for c in comments]
     if mtl_file:
         lines.append(f"mtllib {mtl_file}")
     lines.append(f"o {object_name}")
     normals = mesh.vertex_normals()
-    lines += [f"v {_vec(v)}" for v in mesh.vertices]
+    lines += [f"v {_vec(v)}" for v in (mesh.vertices if colors is None else np.hstack([mesh.vertices, colors]))]
     lines += [f"vn {_vec(n)}" for n in normals]
     faces1 = mesh.faces + 1
     for mat_index, material in enumerate(mesh.materials):
@@ -66,7 +66,7 @@ def obj_text(mesh: Mesh, object_name: str, mtl_file: str | None, comments: Seque
     return "\n".join(lines) + "\n"
 
 
-def write_obj(path: Path, mesh: Mesh, object_name: str, comments: Sequence[str] = (), with_mtl: bool = True) -> list[Path]:
+def write_obj(path: Path, mesh: Mesh, object_name: str, comments: Sequence[str] = (), with_mtl: bool = True, colors: np.ndarray | None = None) -> list[Path]:
     """Write ``<path>`` (OBJ) and, with ``with_mtl``, ``<path with .mtl>``; returns the files written."""
     path = Path(path)
     mtl_path = path.with_suffix(".mtl")
@@ -74,7 +74,7 @@ def write_obj(path: Path, mesh: Mesh, object_name: str, comments: Sequence[str] 
     if with_mtl:
         mtl_path.write_text(mtl_text(mesh.materials), encoding="ascii", newline="\n")
         files.append(mtl_path)
-    path.write_text(obj_text(mesh, object_name, mtl_path.name if with_mtl else None, comments), encoding="ascii", newline="\n")
+    path.write_text(obj_text(mesh, object_name, mtl_path.name if with_mtl else None, comments, colors), encoding="ascii", newline="\n")
     return [path, *files]
 
 

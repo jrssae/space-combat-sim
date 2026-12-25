@@ -383,7 +383,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 
 | Id | Task | Craft | Length (m) | Sources | Alternatives | Axes L/W/H | Box W x H (m) | Flags |
 |---|---|---|---|---|---|---|---|---|
-| `narn_frazi` | T38 | Frazi | **16.8** (Q67) | TE 1.1; TBP; SotG | | y/x/z | 8.8 x 3.6 | |
+| `narn_frazi` | T38 | Frazi | **22** (Q188) | | 16.8 (TE 1.1; TBP) | y/x/z | 11.0 x 4.6 | |
 | `centauri_sentri` | T38 | Sentri | **22.25** | TE 1.1; TBP | 22.26 (SotG) | x/y/z | 36.0 x 9.5 | Span wider than length; TE's drawing agrees (about 38 m) |
 | `minbari_nial` | T39 | Nial | **22.23** | TE 1.1 ("Minbari Fighter"); TBP | | y/x/z | 7.7 x 7.9 | **"Liara"**: no such craft on TBP or the web (the nearest name is the *Liandra*, a 160 m Ranger ship); the file's three-armed fighter is the Nial |
 | `drazi_sky_serpent` | T39 | Sky Serpent | **19.12** | TE 1.1 ("Drazi Fighter"); TBP; FN (19 m) | 15.3 (ITF); 30 (SotG, a two-seat variant) | y/x/z | 13.1 x 4.7 | |
@@ -461,7 +461,7 @@ is the approved length unless noted.
 | `vorlon_destroyer` | `Vorlon_Destroyer (missing pedals) - 131m.stl` | `+x +z -y` | petals below |
 | `vorlon_heavy_cruiser` | `Vorlon Dreadnought - 1528m.stl` | `-x +z +y` | bow at the claws |
 | `drakh_carrier` | `Drakh carrier 7km.STL` | `+x +z -y` | bow at the prongs |
-| `narn_frazi` | `Narn_Fighter 16.8m.stl` | `-x +z +y` | bow at the gun barrels |
+| `narn_frazi` | `Narn_Fighter.stl` | `-x +z +y` | bow at the gun barrels |
 | `centauri_sentri` | `Centari_Sentri_Fighter.stl` | `+y +z +x` | |
 | `minbari_nial` | `Minbari_Nial_22m.stl` | `-x +z +y` | bow at the petalled bulb (Q113; T39 had `+x +z -y`, fork first) |
 | `drazi_sky_serpent` | `Drazi_Sky_serpant_fighter_19m.stl` (19.12 m, Q106) | `-x +z +y` | bow at the pointed cone (Q112; T39 had `+x +z -y`, bulb first) |

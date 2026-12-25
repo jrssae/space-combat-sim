@@ -17,9 +17,23 @@ const COCKPIT_GLOW: Dictionary = {
 	"ef_cockpit_dark": Color(0.006, 0.0015, 0.0015),
 	"ef_cockpit_sill": Color(0.01, 0.002, 0.002),
 	"ef_cockpit_metal": Color(0.01, 0.0025, 0.0025),
+	# The Frazi's light strips, lamps, keys and lit panels, each its own color: lit whatever lights the cabin.
+	"fz_cockpit_strip": Color(0.881, 0.26, 0.206),
+	"fz_cockpit_rib": Color(1, 0.527, 0.396),
+	"fz_cockpit_plate": Color(0.634, 0.16, 0.123),
+	"fz_cockpit_sign": Color(0.809, 0.248, 0.172),
+	"fz_cockpit_green": Color(0.349, 0.708, 0.437),
+	"fz_cockpit_white": Color(0.896, 0.854, 0.722),
+	"fz_cockpit_cyan": Color(0.349, 0.68, 0.665),
+	"fz_cockpit_alcove": Color(0.381, 0.485, 0.366),
+	"fz_cockpit_rim": Color(1, 0.701, 0.68),
 }
 ## Cockpit surfaces drawn as a flat colour, whatever lights the cabin: the round lamps and the screens' rims.
 const COCKPIT_UNLIT: Array[String] = ["ef_cockpit_lamp", "ef_cockpit_rim"]
+## Cockpits whose meshes carry their light in their vertex colors, by the start of their materials' names: drawn with `COCKPIT_SHADE`.
+const COCKPIT_SHADED: Array[String] = ["fz_cockpit_"]
+const COCKPIT_SHADE: Shader = preload("res://src/rendering/cockpit_shade.gdshader")
+const COCKPIT_SHADE_GLOW: float = 0.3  # of its paint, what such a surface shows with every lamp out
 
 
 ## Lowers `metallic` and raises `roughness` on every surface material of `mesh` (idempotent; the materials are shared by
@@ -49,6 +63,20 @@ static func cockpit(mesh: Mesh) -> void:
 		material.metallic_specular = 0.1
 		if COCKPIT_UNLIT.has(surface_name):
 			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		elif COCKPIT_SHADED.any(func(prefix: String) -> bool: return surface_name.begins_with(prefix)):
+			mesh.surface_set_material(i, _shaded(material, surface_name))
 		elif COCKPIT_GLOW.has(surface_name):
 			material.emission_enabled = true
 			material.emission = COCKPIT_GLOW[surface_name]
+
+
+# The material of a surface with its light baked in its vertex colors: the paint and its glow, both under that light.
+static func _shaded(material: BaseMaterial3D, surface_name: String) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.resource_name = surface_name
+	out.shader = COCKPIT_SHADE
+	var paint: Color = material.albedo_color.srgb_to_linear()
+	var glow: Color = (COCKPIT_GLOW[surface_name] as Color).srgb_to_linear() if COCKPIT_GLOW.has(surface_name) else paint * COCKPIT_SHADE_GLOW
+	out.set_shader_parameter(&"paint", Vector3(paint.r, paint.g, paint.b))
+	out.set_shader_parameter(&"glow", Vector3(glow.r, glow.g, glow.b))
+	return out

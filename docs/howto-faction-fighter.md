@@ -4,7 +4,7 @@ A map and a checklist for adding one pooled AI fighter (T40, T41, T42 and later)
 it names; you should not need T38's or T39's commits. **Update this file in the same commit as any change to the fighter
 pipeline.** `tools/procgen/tests/test_howto_faction_fighter.py` checks that every repo path named here exists.
 
-Three worked examples, all complete: the Frazi `narn_frazi` (simplest), the Nial `minbari_nial` (radial build, superior
+Three worked examples, all complete: the Frazi `narn_frazi` (the model's own faces, "The STL path" below), the Nial `minbari_nial` (radial build, superior
 fighter), the Sky Serpent `drazi_sky_serpent` (newest, on par with the Starfury). Copy the one whose shape and role are
 nearest. Their as-built records in `docs/assets-fighters.md` are the best reference for what "done" looks like.
 
@@ -151,7 +151,12 @@ reversed Sky Serpent (Q112).
 
 **The STL path (M10-T148):** a fighter whose model has a redistributable license and fits the fighter budget whole or nearly
 (the raider fighter's 8 k triangles, the Frazi's 18 k) may draw the model's own faces instead of rebuilding them, as the strike
-carrier does (`docs/research/stl-as-the-model.md`, "How to build on the STL path"). The player's
+carrier does (`docs/research/stl-as-the-model.md`, "How to build on the STL path"). The Frazi is the example: the model in
+`assets/source/<id>/` (Git LFS, `NEEDS_SOURCE` in `tools/procgen/assets/__init__.py`), its shells named in a measured table,
+`tools/procgen/parts/narn_frazi_source.py` reads and mends it, `tools/procgen/parts/narn_frazi_hull.py` names parts, paints and collision. Take the mass
+from the skin that shows, not every shell's area. Give such a hull a far mesh (`FighterFiles.far_mesh`) and the style's `clean_edges`.
+**Cockpit light:** a cockpit OBJ may carry its light in its vertex colors (`tools/procgen/parts/cabin_light.py`; `COCKPIT_SHADED` in
+`src/rendering/mesh_materials.gd` lists the materials' prefix); without it flat, evenly lit panels lose their depth. The player's
 ships keep their cockpit and gun work either way.
 
 ## 3. Where the numbers come from, and when to stop
