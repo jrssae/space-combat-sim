@@ -438,6 +438,7 @@ class AsimovBuildTests(unittest.TestCase):
             for surface in piece["mesh"]["surfaces"]:
                 if not surface["blend"]:
                     self.assertEqual(surface["band_tint"], st.band_tint())
+                    self.assertEqual(surface["coat"], st.COAT, "nearly matt")
 
     def test_only_the_band_carries_the_bars(self) -> None:
         """The game's shader draws a ship's bars where ``band_bars`` says, in the band's own frame (Q95): no atlas a count."""

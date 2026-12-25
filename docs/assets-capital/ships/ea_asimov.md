@@ -64,9 +64,10 @@ is exempt).
 
 No panel mosaic and no seam lines (Q87): `PatchSkin` plates the whole hull in the Agamemnon model's manner, made in code (the
 Agamemnon files are a style reference only): big plates wandering a few per cent in tone, darker patches at three sizes (14, 5 and
-1.8 m fields) overlapping, a few low plates standing proud, and fine scratches; no near tile. One look (Q95: option B's warmer
-white and denser, darker patches; A and C are gone): white sphere (`hull`), grey spine, face and engines (`hull_panel`), dark sunken bands
-and machinery decks (`hull_dark`), the band colour (`stripe`) in the show's green, the windows a pale blue glow in the forward sunken band alone.
+1.8 m fields) overlapping, a few low plates standing proud, and fine scratches; no near tile. One look (Q95: option B's denser,
+darker patches; Q284: its white a little cooler), matt, with a quarter of the hulls' clear coat (`COAT`), as the usual one put hard spots on
+every plate facing the star: white sphere (`hull`), grey spine, face and engines (`hull_panel`), dark sunken bands and machinery decks (`hull_dark`), the band colour (`stripe`) in the show's green, the windows blue in the forward sunken band alone (`window`) and
+cyan at the saucer's front (`window_front`), both faint enough to keep their color as in the stills.
 
 **The show's layout** (Q95): a band-coloured **ring** round the forward face, about as wide as a bar (187 to 202 m along the
 axis, 24.5 m over the sphere; narrowed by the maintainer on 2026-11-25 from the whole forward cap), behind a thin white rim

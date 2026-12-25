@@ -66,6 +66,12 @@ func test_a_surface_with_band_bars_gets_them_drawn() -> void:
 	assert_null(hull.get_shader_parameter(&"bar_radius"), "no bars off the band: the shader's own zero stands")
 
 
+func test_it_keeps_its_share_of_the_hulls_clear_coat() -> void:
+	var coat: Dictionary = {"share": 0.25, "roughness": 0.8}
+	var hull: ShaderMaterial = BandTintMaterial.make("res://missing", {"name": "hull", "band_tint": TINT, "coat": coat})
+	assert_eq(hull.get_meta(&"coat"), coat, "MeshAssets reads it for `settings.hull_sheen`")
+
+
 func test_a_mesh_entry_gives_the_ships_livery_as_its_skin_variant() -> void:
 	var entry: Dictionary = {"surfaces": [{"name": "hull", "blend": false, "band_tint": TINT}]}
 	assert_eq(HullSheenMaterial.variant_of_mesh(entry, "EAS Clarke"), 3.0 + BandTintMaterial.MAX_LIVERIES,
