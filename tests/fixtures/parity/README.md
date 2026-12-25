@@ -359,3 +359,8 @@ it; the counts stay 142 blasts, 139 hits, 131 events with one and six threads, t
 Primus over 600 ticks at 60 Hz, recorded from the GDScript path (`CapitalRotor.step`) before the core took it over: each piece's
 turn and pose every 30th tick, and on every tick whether its body moved in Jolt. The core has the same turns, the same ticks and the
 same poses, bar a last bit here and there (`libm` against the C runtime's `cosf`). That path is gone, so a new recording would only hold the core to itself.
+
+**M10-T210 re-recorded `blast_landing` alone**: every capital flies by the raider carrier's baseline since then, so the two Omegas brake what a
+blast's push gave them at another rate (the commit before T210 matches the old recording, T210 does not). Recorded with the command T141 gives
+above. What moved: the tick-by-tick chunks and the hulls' end state; the event log is the same, and the counts stay 142 blasts, 139 hits, 131
+events with one and six threads, threaded and delayed.

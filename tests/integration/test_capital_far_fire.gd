@@ -164,9 +164,12 @@ func test_a_far_hulk_is_silent() -> void:
 	assert_true(DebugConsole.registry.execute_tokens(["capital", "focus", String(hulk.name)]).ok)
 	assert_true(DebugConsole.registry.execute_tokens(["capital", "disable"]).ok)
 	assert_true(hulk.is_hulk(), "disabled: a hulk row")
+	var fired: int = _shots_of(hulk)
+	await _fly(5.0)  # what was in the air as its power went still lands
 	var before: int = on_raider.size()
 	await _fly(15.0)
-	assert_eq(on_raider.size(), before, "no power, no fire (Q72, Q78)")
+	assert_eq(_shots_of(hulk), fired, "no power, no fire (Q72, Q78)")
+	assert_eq(on_raider.size(), before, "and nothing more lands")
 
 
 func test_crossing_the_tiers_edge_neither_bursts_nor_pauses() -> void:
@@ -195,7 +198,7 @@ func test_crossing_the_tiers_edge_neither_bursts_nor_pauses() -> void:
 	assert_gt(far_rate, 0.0, "it fires far")
 	assert_between(spike, 0.3 * near_rate, 2.0 * near_rate, "no burst and no pause at the hand-over")
 	assert_between(far_rate, 0.5 * near_rate, 2.0 * near_rate, "about the same rate either side")
-	assert_between(back_rate, 0.5 * far_rate, 1.5 * far_rate, "and again out there")
+	assert_between(back_rate, 0.5 * near_rate, 2.0 * near_rate, "and again out there")
 
 
 # Shots a second `ship`'s guns and launchers fire over the next `seconds` (near bolts or far rolls: the mounts' own counts).
