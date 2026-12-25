@@ -153,7 +153,7 @@ func way_for(c: Combatant, rest: Vector3) -> Array:
 
 ## Whether a point of theirs is still to open.
 func opens_more() -> bool:
-	return _plans or shares.any(func(s: JumpShare) -> bool: return s.point == null)
+	return (_plans and not _ships.is_empty()) or shares.any(func(s: JumpShare) -> bool: return s.point == null)
 
 
 ## A share's opener, its point once open, and how many go with it (the readout).

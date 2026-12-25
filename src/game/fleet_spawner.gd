@@ -137,22 +137,28 @@ func set_off() -> void:
 			_set_off(group)
 
 
-## Sends `group` away. "" or why not.
+## Sends `group` away, once: told again, it is on its way already. "" or why not.
 func leave(group: FleetGroup) -> String:
 	if group.state != FleetGroup.State.HERE:
 		return "%s is not here yet" % group.label
+	if group.leaving:
+		return ""
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	if CapitalBrains.of(_world()) == null or sim == null:
 		return "no capital brains to fly them out"
 	group.leaving = true
 	group.closing = null
 	group.sent.clear()
+	var brains: CapitalBrains = CapitalBrains.of(_world())
+	var together: Array[CapitalShip] = []
 	for ship: CapitalShip in group.live_capitals():
+		if not brains.withdrawing_via(ship) in [CapitalWithdraw.VIA_OWN_POINT, CapitalWithdraw.VIA_FRIENDLY_POINT, CapitalWithdraw.VIA_FADE]:
+			brains.stay(ship)  # one that makes for a gate, or was to go with a friend, goes with its fleet
+			ship.release_helm()
+			together.append(ship)
 		FleetWings.stay_real(ship)
-		ship.release_helm()
-		sim.core.capital_set_exit(ship.get_instance_id(), 0, 0.0, 0.0, 0.0)
 		sim.core.capital_set_orders(ship.get_instance_id(), 0, 0, false, true)  # its brain finds the way out, as for a jump-out order
-	group.party = CapitalBrains.of(_world()).leave_together(group.live_capitals())
+	group.party = brains.leave_together(together)
 	return ""
 
 

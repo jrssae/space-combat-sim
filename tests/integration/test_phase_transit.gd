@@ -232,6 +232,19 @@ func test_it_arrives_untouchable_and_fires_once_whole() -> void:
 	assert_true(fires[0], "whole, it fights")
 
 
+func test_told_to_leave_as_it_still_fades_in_it_fades_out_after() -> void:
+	var cap: CapitalShip = _spawn(CRAB, &"shadows", Vector3(0.0, 0.0, -5000.0), true)
+	if cap == null:
+		return
+	await _fly(1.0)
+	PhaseTransit.attach(main.world).arrive(cap)
+	_core().capital_set_orders(cap.get_instance_id(), 0, 0, false, true)
+	await _fly(1.5)
+	assert_eq([_transit().stage_of(cap), CapitalBrains.of(main.world).withdrawing_via(cap)], [PhaseTransit.Stage.IN, CapitalWithdraw.VIA_FADE])
+	await _fly(40.0, func() -> bool: return not cap.visible)
+	assert_false(cap.visible, "gone")
+
+
 func test_beaten_and_healed_it_fades_back_in_behind_the_ally_that_fights() -> void:
 	var cap: CapitalShip = _spawn(CRAB, &"shadows", Vector3(0.0, 0.0, -4000.0), true)
 	if cap == null:

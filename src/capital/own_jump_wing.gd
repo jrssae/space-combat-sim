@@ -12,9 +12,14 @@ var away: Array[Ship] = []
 var _kept: Dictionary = {}  # ship -> {layer, mask}
 
 
-## Takes `craft`, through `point`, out of sight.
+## Takes `craft`, through `point`, out of sight. With none the jump was cut off with it in the funnel: it stays, off its way out.
 func take(craft: Ship, point: JumpVortex) -> void:
 	if away.has(craft) or not is_instance_valid(craft) or JumpCapability.is_destroyed(craft):
+		return
+	if point == null:
+		var pilot: AiPilot = Jumpgate.pilot_of(craft).brain as AiPilot if Jumpgate.pilot_of(craft) != null else null
+		if pilot != null:
+			pilot.context.route = null
 		return
 	_kept[craft] = {"layer": craft.collision_layer, "mask": craft.collision_mask}
 	craft.collision_layer = 0

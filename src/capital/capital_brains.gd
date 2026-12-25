@@ -422,7 +422,7 @@ func call_off(ship: CapitalShip) -> void:
 	var leave: CarrierLeave = _leaves.get(ship)
 	_leaves.erase(ship)
 	if leave != null and is_instance_valid(ship):
-		leave.cancel()
+		leave.cancel(FleetGroup.is_in_play(ship))
 
 
 ## `ship` no longer withdraws: whatever it had booked is called off, and it asks again if it still wants out. False, and nothing changed,
@@ -537,8 +537,8 @@ func _on_through(_body: Node, ship: CapitalShip) -> void:
 	gone += 1
 	_leaves.erase(ship)
 	_friendly.erase(ship)
-	var via: StringName = _via.get(ship, &"")
-	withdrew.emit(ship, via)
+	withdrew.emit(ship, _via.get(ship, &""))
+	ship.release_helm()  # the course that took it through is not its own once it is back
 	CarrierReturn.close_bays(ship)
 	in_play.let_park(ship)
 	ship.leave_play()

@@ -40,8 +40,11 @@ static func attach(world: Node) -> PhaseTransit:
 
 
 ## `ship` leaves: `on_gone(ship)` runs as it is gone. It gives up before the fade when `still(ship)` says no, and `on_stay(ship)` runs.
+## One that still fades in leaves once it is here.
 func leave(ship: CapitalShip, on_gone: Callable, still: Callable = Callable(), on_stay: Callable = Callable()) -> void:
-	if not _moves.has(ship):
+	if stage_of(ship) == Stage.IN:
+		_moves[ship]["then"] = leave.bind(ship, on_gone, still, on_stay)
+	elif not _moves.has(ship):
 		_begin(ship, Stage.RETREAT, {"on_gone": on_gone, "still": still, "on_stay": on_stay})
 
 
@@ -51,6 +54,8 @@ func call_off(ship: CapitalShip) -> bool:
 		return false
 	if stage_of(ship) == Stage.RETREAT:
 		_finish(ship)
+	elif stage_of(ship) == Stage.IN:
+		_moves[ship].erase("then")
 	return true
 
 
@@ -99,7 +104,7 @@ static func nearest_hostile(ship: CapitalShip) -> CapitalShip:
 	var best_m: float = NEAR_M
 	var brains: CapitalBrains = CapitalBrains.of(ship.world)
 	for other: CapitalShip in brains.ships() if brains != null else ([] as Array[CapitalShip]):
-		if not is_instance_valid(other) or other == ship or other.is_hulk() or JumpCapability.is_destroyed(other) \
+		if other == ship or not FleetGroup.is_in_play(other) \
 				or Factions.relation(ship.faction, other.faction) != Factions.Relation.HOSTILE:
 			continue
 		var away_m: float = other.global_position.distance_to(ship.global_position)
@@ -153,6 +158,8 @@ func _step(ship: CapitalShip, move: Dictionary, delta: float) -> void:
 			if share >= 1.0:
 				arrived += 1
 				_finish(ship)
+				if move.has("then"):
+					(move["then"] as Callable).call()
 
 
 # Whether `ship` is on its way: nothing hostile near, or it moves away from the nearest one.

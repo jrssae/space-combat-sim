@@ -206,9 +206,9 @@ func _answers(ship: CapitalShip, caller: CapitalShip) -> bool:
 	return _brains.withdrawing_via(ship) in [&"", CapitalWithdraw.VIA_GATE] and (transits == null or not transits.is_passing(ship))
 
 
-# Whether it is on its way out already.
+# Whether it is on its way out already. The helm of one that makes for a gate is the gate's, not its brain's.
 func _runs(ship: CapitalShip) -> bool:
-	return not _follows.has(ship) and _brains.brain_state(ship).get("state", &"") == &"withdraw"
+	return not _follows.has(ship) and (_brains.brain_state(ship).get("state", &"") == &"withdraw" or _brains.withdrawing_via(ship) == CapitalWithdraw.VIA_GATE)
 
 
 # Whether nothing keeps it here: no enemy near, no orders, none of its fighters far off.

@@ -60,11 +60,12 @@ func is_pending() -> bool:
 ## The wait is over, unseen: an ally in the funnel is through, one outside stays; with `near_too` those that would have made it are too.
 func settle(near_too: bool) -> void:
 	var share: JumpShare = _share()
-	if share == null:
+	if share == null or share.point == null:
 		return
 	var slow: Array[CapitalShip] = share.slow(_brains.rest())
+	var transits: VortexTransits = VortexTransits.for_node(share.point)
 	for ship: CapitalShip in share.lanes.keys():
-		if near_too and not slow.has(ship):
+		if near_too and not slow.has(ship) or transits.is_passing(ship):
 			share.through[ship] = Vector3(share.lanes[ship].x, share.lanes[ship].y, share.after_s[ship])
 			_brains.put_through(ship)
 		else:

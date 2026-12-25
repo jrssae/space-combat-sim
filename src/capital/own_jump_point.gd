@@ -251,6 +251,7 @@ func cancel() -> void:
 		VortexTransits.attach(services.world).cancel(ship)
 		if stage >= Stage.HOLD and ship.is_tier_parked() and _flown() == ship:
 			services.ship.set_away(false)
+	call.settle(false)
 	_put_back()
 	if point != null and point.is_active():
 		point.stop()

@@ -212,9 +212,10 @@ func go_far(at: UniversePos, speed_mps: float, why: StringName = FORMED) -> void
 	step()
 
 
-## It stays after all: the wings have the orders they had, and the hangar works as before.
-func cancel() -> void:
-	if stage == Stage.HERE or (stage == Stage.FOLLOWING and not comes_back):
+## It stays after all: the wings have the orders they had, and the hangar works as before. Those told to follow go on after a ship
+## that is gone; `is_here`: it is not, it lost its way out just before the mouth.
+func cancel(is_here: bool = false) -> void:
+	if stage == Stage.HERE or (stage == Stage.FOLLOWING and not comes_back and not is_here):
 		return
 	var hangar: CapitalHangar = _hangar()
 	if hangar != null:
@@ -228,6 +229,7 @@ func cancel() -> void:
 	CarrierComplement.hold_launches(carrier, false)
 	_orders.clear()
 	_places.clear()
+	_told.clear()
 	stage = Stage.HERE
 
 
@@ -268,7 +270,7 @@ func pending() -> Array[Combatant]:
 
 # `c`'s turn; `_held` keeps this alive until then.
 func _follow_now(c: Combatant, lane: Vector2, point: JumpVortex, jumps: CarrierJumps, shut_s: float, _held: CarrierLeave) -> void:
-	if not is_instance_valid(point) or not point.is_active() or not is_instance_valid(c) or c not in crew():
+	if not is_instance_valid(point) or not point.is_active() or not is_instance_valid(c) or c not in _told or c not in crew():
 		return
 	var ship: Ship = c.ship
 	point.let_off(ship)  # its close kills none of them, in time or not

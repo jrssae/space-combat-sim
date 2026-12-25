@@ -185,6 +185,7 @@ func gather(c: Combatant) -> void:
 
 ## Whether everybody can still be through in time were it opened now.
 func is_ready(rest: Vector3) -> bool:
+	_drop_lost_craft()
 	return slow(rest).is_empty() and not _craft.keys().any(func(c: Combatant) -> bool: return craft_s(c, _craft[c], rest) > latest_s())
 
 
@@ -293,14 +294,19 @@ func is_late(ship: CapitalShip, rest: Vector3) -> bool:
 func hold() -> void:
 	if not is_open():
 		return
-	for c: Combatant in _craft.keys():
-		if c.damageable.hull.destroyed or not c.ship.is_visible_in_tree():
-			_craft.erase(c)
+	_drop_lost_craft()
 	_leaves = _leaves.filter(func(leave: CarrierLeave) -> bool: return not leave.pending().is_empty() or is_instance_valid(leave.carrier) and lanes.has(leave.carrier))
 	if not lanes.is_empty() or not _craft.is_empty() or not _leaves.is_empty() or point.passing > 0:
 		point.fleet_until_s = SimClock.now() + ends_in_s()
 	else:
 		point.fleet_until_s = minf(point.fleet_until_s, SimClock.now() + VortexTiming.POINT_AFTER_S)
+
+
+# Nobody waits for a small craft that is destroyed or back in its pool.
+func _drop_lost_craft() -> void:
+	for c: Combatant in _craft.keys():
+		if c.damageable.hull.destroyed or not c.ship.is_visible_in_tree():
+			_craft.erase(c)
 
 
 ## Whether this share's point, with its opener's bow along `bow` (World), and `other`'s would be in each other's way: a funnel in the other

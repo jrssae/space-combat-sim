@@ -44,7 +44,8 @@ static func free_ship(ship: CapitalShip, pool: ShipPool) -> void:
 	if not ship.is_inside_tree():
 		ship.queue_free()
 		return
-	if ship.visible:
+	if FleetGroup.is_in_play(ship):
+		FleetWings.stay_real(ship)  # a far one is hidden and flies on as a row
 		ship.stow()
 	ship.get_tree().create_timer(FREE_AFTER_S, false, true).timeout.connect(_free_now.bind(ship.get_instance_id()))
 

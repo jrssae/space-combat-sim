@@ -166,11 +166,16 @@ static func open_heading(ship: CapitalBody, all: Array[CapitalShip], shares: Arr
 	return Vector3.ZERO
 
 
+# Whether `other` is in normal space: one gone through its exit stays in the scene, hidden where it left.
+static func _is_here(other: CapitalShip) -> bool:
+	return is_instance_valid(other) and other.is_inside_tree() and (other.visible or other.is_tier_parked())
+
+
 # The way from the hostile capitals near `ship`, the nearest counting most; ZERO with none near.
 static func _away(ship: CapitalBody, all: Array[CapitalShip]) -> Vector3:
 	var away := Vector3.ZERO
 	for other: CapitalShip in all:
-		if other == ship or not is_instance_valid(other) or not other.is_inside_tree() or other.is_hulk():
+		if other == ship or not _is_here(other) or other.is_hulk():
 			continue
 		var off: Vector3 = ship.global_position - TierDirector.flying_position(other)
 		if off.length() <= NEAR_M and Factions.relation(ship.faction, other.faction) == Factions.Relation.HOSTILE:
@@ -192,7 +197,7 @@ static func _taken(ship: CapitalBody, all: Array[CapitalShip], bow: Vector3, sha
 		elif (share.is_open() or own == null) and JumpShare.meet(ship, bow, share):
 			return MOUTH_TAKEN
 	for other: CapitalShip in all:
-		if other == ship or not is_instance_valid(other) or not other.is_inside_tree():
+		if other == ship or not _is_here(other):
 			continue
 		if own != null and own.goes_beside(other):
 			continue

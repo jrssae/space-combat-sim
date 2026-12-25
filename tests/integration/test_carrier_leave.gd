@@ -348,6 +348,35 @@ func test_its_friend_lost_and_no_gate_it_fights_on() -> void:
 	assert_false(nova.hangar.jumping)
 
 
+# The friend is lost as the first fighter, off to the side, sets off on its turn into the point, the Nova still outside it.
+func test_its_friend_lost_at_the_last_moment_and_no_gate_its_hangar_works() -> void:
+	for node: Node in get_tree().get_nodes_in_group(Jumpgate.GROUP):
+		node.remove_from_group(Jumpgate.GROUP)
+	var friend: CapitalShip = await _nova_beside_a_friend()
+	var nova: CapitalShip = caps[&"ea_nova"]
+	var point: JumpVortex = friend.open_own_point(brains._jump_pool())
+	point.held = true
+	nova.release_helm()
+	SimCore.for_tree(get_tree()).core.capital_set_orders(nova.get_instance_id(), 0, 0, false, true)
+	await _fly(60.0, func() -> bool: return brains.withdrawing_via(nova) == CapitalWithdraw.VIA_FRIENDLY_POINT)
+	var leave: CarrierLeave = brains.leave_of(nova)
+	var transits: VortexTransits = VortexTransits.of(main.world)
+	var aside: Ship = leave.crew()[0].ship
+	await _fly(60.0, func() -> bool:
+		aside.reset_to(Transform3D(nova.global_basis, nova.global_transform * Vector3(900.0, 0.0, -300.0)))
+		return leave.stage == CarrierLeave.Stage.FOLLOWING or transits.is_passing(nova))
+	assert_eq([leave.stage, transits.is_passing(nova), nova.visible], [CarrierLeave.Stage.FOLLOWING, false, true])
+	_hull_to(friend, 0.05)
+	await _fly(8.0)
+	assert_true(nova.visible, "it stayed")
+	assert_null(brains.leave_of(nova))
+	assert_false(nova.hangar.jumping, "its hangar works again")
+	for entry: Dictionary in nova.hangar.craft_out():
+		var pilot: AiPilot = WingBriefing.pilot_of(entry["combatant"] as Combatant)
+		assert_null(pilot.context.route, "nobody flies into a point that is gone")
+	assert_false(nova.hangar.wings.lent)
+
+
 func test_a_pilot_calls_them_up_sees_them_come_and_may_think_again() -> void:
 	await _carriers([&"ea_hyperion"], true)
 	var cap: CapitalShip = caps[&"ea_hyperion"]

@@ -165,6 +165,7 @@ func test_a_respawn_brings_the_ally_back_too() -> void:
 	assert_eq(jump.stage, Stage.SHUT)
 	assert_true(FleetGroup.is_in_play(ally), "nobody stays hidden")
 	assert_eq(jump.call.escort.away.size(), 0)
+	assert_false(bool(CapitalBrains.of(main.world).brain_state(ally)["held"]), "and its brain has the helm again")
 
 
 func test_a_carriers_fighters_follow_it_through_the_gate_under_any_order() -> void:
@@ -185,3 +186,30 @@ func test_a_carriers_fighters_follow_it_through_the_gate_under_any_order() -> vo
 	for entry: Dictionary in cap.hangar.craft_out():
 		assert_true((entry["ship"] as Ship).visible)
 		assert_false(Jumpgate.pilot_of(entry["ship"]).in_passage)
+
+
+# The respawn cuts the jump off with an ally, or the first fighter, in the funnel: it is out here again, and flies.
+func test_a_respawn_forgets_nobody_in_the_funnel(who: String = use_parameters(["ally", "fighter"])) -> void:
+	await _start(&"ea_omega")
+	var in_funnel: Array[RigidBody3D] = []
+	if who == "ally":
+		var place: Transform3D = cap.global_transform * Transform3D(Basis.IDENTITY, Vector3(-1500.0, -150.0, 600.0))
+		in_funnel.append(CapitalShip.create(&"ea_nova", Factions.EARTH_ALLIANCE, "ALLY", main.world.rest_velocity()))
+		main.world.spawn(in_funnel[0], main.world.to_universe(place.origin), place.basis)
+		await _ticks(5)
+	else:
+		await _wing_out("will")
+		in_funnel.assign(cap.hangar.craft_out().map(func(entry: Dictionary) -> Ship: return entry["ship"]))
+	var said: ConsoleResult = _exec("shipcmd jump open")
+	assert_true(said.ok, said.error)
+	var transits: VortexTransits = VortexTransits.attach(main.world)
+	assert_true(await _fly(120.0, func() -> bool: return in_funnel.any(transits.is_passing)), "one is in the funnel")
+	main.respawn()
+	await _fly(20.0, func() -> bool: return false)
+	assert_eq(jump.stage, Stage.SHUT)
+	for body: RigidBody3D in in_funnel:
+		assert_true((body.visible or body.has_meta(TierDirector.TIER_META)) and body.collision_layer != 0, "%s is here" % body.name)
+		var driver: AiPilotDriver = Jumpgate.pilot_of(body)
+		assert_false(driver != null and driver.in_passage, "its pilot flies it")
+	assert_push_error_count(0)
+	assert_engine_error_count(0)
