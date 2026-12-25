@@ -247,7 +247,8 @@ static func paint_material(dir: String, surface: Dictionary) -> Material:
 
 ## A PBR material for one surface of a textured mesh: the albedo (sRGB), the normal map, occlusion, roughness and metal from the
 ## ORM map's channels, the emissive map at the surface's strength; glass as an alpha-blended, two-sided surface that lets the
-## manifest's transmittance through. `coat`: the share of the hulls' sheen a dark or matt paint wears, and that sheen's roughness.
+## manifest's transmittance through. `coat`: the share of the hulls' sheen a dark or matt paint wears, and that sheen's roughness;
+## `glint`: its `specular`, how strongly the paint mirrors a light.
 static func textured_material(dir: String, surface: Dictionary) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.resource_name = String(surface.get("name", ""))
@@ -261,6 +262,7 @@ static func textured_material(dir: String, surface: Dictionary) -> StandardMater
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	apply_world_detail(material, dir, surface)
 	material.set_meta(&"coat", surface.get("coat", {}))
+	material.metallic_specular = float((surface.get("glint", {}) as Dictionary).get("specular", 0.5))
 	return material
 
 

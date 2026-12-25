@@ -27,6 +27,17 @@ func test_the_band_numbers_reach_the_shader() -> void:
 	assert_null(material.get_shader_parameter(&"detail_tile_m"), "no detail tile named: the shader's own zero stands")
 
 
+func test_a_glint_reaches_the_shader_and_the_far_meshs_material_only_where_named() -> void:
+	var glint: Dictionary = {"glint": {"specular": 0.3, "grazing_rough": 0.9}}
+	var material: ShaderMaterial = HullEdgeBandMaterial.make("res://missing", _surface({"edge_band": BAND}.merged(glint)))
+	assert_almost_eq(float(material.get_shader_parameter(&"specular")), 0.3, 1e-6)
+	assert_almost_eq(float(material.get_shader_parameter(&"grazing_rough")), 0.9, 1e-6)
+	assert_almost_eq(MeshAssets.textured_material("res://missing", _surface(glint)).metallic_specular, 0.3, 1e-6)
+	var plain: ShaderMaterial = HullEdgeBandMaterial.make("res://missing", _surface({"edge_band": BAND}))
+	assert_null(plain.get_shader_parameter(&"specular"), "no glint named: the shader's own numbers leave the hull as it is")
+	assert_almost_eq(MeshAssets.textured_material("res://missing", _surface()).metallic_specular, 0.5, 1e-6)
+
+
 func test_fine_lines_fade_only_where_the_entry_names_them() -> void:
 	var lines: Dictionary = {"line_m": 0.5, "line_paint": [0.3, 0.2, 0.1], "line_rough": 0.9, "line_metal": 0.6, "line_proud_m": 1.5}
 	var material: ShaderMaterial = HullEdgeBandMaterial.make("res://missing", _surface({"edge_band": BAND.merged(lines)}))

@@ -32,6 +32,11 @@ uniform float band_threshold = 0.5;
 uniform float band_shade = 0.3;
 uniform float band_rough = 0.1;
 
+// How strongly the paint mirrors a light, and how rough the skin gets where it is seen edge-on (0: no rougher): without it a low sun
+// ahead turns whole plates into a white flare.
+uniform float specular = 0.5;
+uniform float grazing_rough = 0.0;
+
 // Fine lines (faces whose vertex color has alpha 0 and the way out of the line in its rgb): how wide they look, m, and the paint and roughness and metal round them. A line
 // thinner than a pixel breaks into dots, so it fades into that paint as a pixel grows to its width, and then its faces
 // sink `fine_line_proud_m` into the hull, out of sight. 0: the hull has none.
@@ -123,12 +128,13 @@ void fragment() {
 		n = normalize(n + tilt_view - n * dot(tilt_view, n));
 	}
 	float rough = clamp(orm.g + band_rough * band, 0.02, 1.0);
+	rough = max(rough, mix(rough, grazing_rough, 1.0 - smoothstep(0.15, 0.6, dot(n, VIEW))));
 	NORMAL = n;
 	ALBEDO = paint;
 	AO = orm.r;
 	ROUGHNESS = rough;
 	METALLIC = orm.b;
-	SPECULAR = 0.5;
+	SPECULAR = specular;
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 	// The clear coat over the whole skin, as the standard hull material has it, so the far mesh and this one shine alike.
 	CLEARCOAT = sheen;

@@ -83,7 +83,7 @@ tools/procgen/assets/capital_test_cruiser.py   the test hull: one of every part,
   hull reads from 50 m. A hull too big for one atlas takes a bigger one within its class's budget.
 - **Skins** (`styles/capital.py`): `PanelMosaic` by default; `HexGrid` for the Minbari and the Interstellar Alliance (Q45:
   `core/seams.Hexes` on the atlas and a hexagonal tile); `Seamless` for the Shadows and Vorlons (Q46: no seams, no tile).
-  `CapitalStyle.surface` adds keys to every opaque surface entry: `sheen` ("Sheen layer" below), `coat` (its `share` of the clear coat, its `roughness`). `manifest.skin`
+  `CapitalStyle.surface` gives opaque surfaces `sheen` ("Sheen layer"), `coat` (`share` of the coat, `roughness`), `glint` (`specular`, `grazing_rough`). `manifest.skin`
   names the skin.
 - **Seam finish** (Q69, T73): every new hull wears the Hyperion's. Its style's grooves are baked 0.22 as deep and 0.6 as wide
   as drawn, its seam lines 0.89 dark (`Style.seam_depth`, `seam_width`, `panel_line_darkness`, the defaults); its skin's
