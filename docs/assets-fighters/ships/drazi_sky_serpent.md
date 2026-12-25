@@ -67,12 +67,12 @@ launches are T17).
 - **Chunks.** `hull` (fuselage, antennae), `wing_l`, `wing_r` (a wing with its fin and pod), `pod` (the ventral pod and its
   pylon); `damage_layout` `delta`.
 - **Look** (T93, Q111, lightened by T96, from the fighter's own stills in `references/ship references/drazi_sky_serpent/`; judging it is (H)).
-  `styles/drazi.SKY_SERPENT`: the Drazi pack's satin finish (metal 0.5, roughness 0.42, long plates with a mild tint, little wear,
+  `styles/drazi.SKY_SERPENT`: the Drazi pack's finish (long plates with a mild tint, little wear,
   the subtle seams after Q69) in a **light lilac-grey** (#ACA6B6; panels #A09AAA, the pylon and frames #6E6A78; T93's dusky #8E7AAA read too dark in the
   showcase, T96), **rust-red**
   (#7E3426) over the cone ahead of z 4.2 and the pods' first 1.4 m, the pods' gun bores' floors lit pale pink-white (glow 2.0; T93 painted the whole point), the twin
-  nozzles' throats orange, two rows of lit orange ports on each flank of the tail bulb (glow 3.0, 85 % lit), the canopy dark smoked
-  glass on the cone's top (z 2.0 to 3.4). No rings: T39's red-orange rings came from the Drazi capitals' stills and no Sky Serpent
+  nozzles' throats orange, two rows of lit orange ports on each flank of the tail bulb (glow 3.0, 85 % lit). The housing's
+  own windows are the only ones, dark smoked glass; the nose ahead of them is plain red. No rings: T39's red-orange rings came from the Drazi capitals' stills and no Sky Serpent
   still shows them (the capitals' `DRAZI` pack keeps them). Read across the stills, allowing for each shot's light: under a warm
   sun the hull is mauve to lilac (`Pasted image`, `Pasted image (4)`), under grey light near black with a green cast (`Pasted image
   (3)`), far off a dark lilac-grey (`Pasted image (2)`); `01.jpg` is washed orange; `02.jpg` shows a Drazi capital, not the
@@ -81,8 +81,10 @@ launches are T17).
   went light silver-grey with a faint lilac tint (the maintainer chose the stronger of two strengths). Sheets:
   `references/screenshots/M10-T93 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build at a
   near angle, the STL's views); `references/screenshots/M10-T96 Sky Serpent lighter/sky_serpent_lighter_sheet.png` (before,
-  #9C92AC and #ACA6B6 in the showcase's light, beside the stills). Left for (H): the lilac's exact shade, the ports' size and count, the canopy; the reference's small
+  #9C92AC and #ACA6B6 in the showcase's light, beside the stills). Left for (H): the lilac's exact shade, the ports' size and count; the reference's small
   fittings (vents, grilles, the pods' rails) are left out.
+- **Shine.** The gray skin is barer metal than the pack's, metal 0.66 and roughness 0.33, so it goes dark away from the light and carries a bright
+  band along the lit edge; the red paint keeps metal 0.5 and roughness 0.42 (`RED_FINISH`); the clear coat is 0.4 of the hulls' at roughness 0.5.
 - **Budget (Q38, a fighter).** 21 984 triangles of 40 000 (14 850 before the shells, 14 658 before the gun bores, 34 748 at T93, 4 536 at T39); 29.3 MB high, 7.3 MB low (the maps are unchanged in size). **Video memory measured** (oscar, Radeon R9 200 /
   Tahiti, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB high, 8 MB low.
 - **Mass and inertia from the hull.** The showing skin (about 427 m2: the measured shells overlap, so `visible_area` counts the

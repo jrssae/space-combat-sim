@@ -26,7 +26,7 @@ from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
 from tools.procgen.parts import sky_serpent_shells as shells
 from tools.procgen.parts.sky_serpent import lean
-from tools.procgen.styles.drazi import DRAZI, LILAC, RUST, TIP_GLOW_SRGB
+from tools.procgen.styles.drazi import DRAZI, LILAC, RUST, SERPENT_COAT, TIP_GLOW_SRGB
 from tools.procgen.styles.ea_civilian import lin
 from tools.procgen.tests.cabin_checks import assert_built_cabin
 
@@ -126,11 +126,23 @@ class SkySerpentTests(unittest.TestCase):
         for name in ("pod", "pod_r", "pod_l"):
             self.assertFalse(any(m.kind == "windows" for m in marks[name]), f"{name}: one glow, the bore's floor")
             self.assertIn(glow.name, {m.name for m in next(p.part.mesh for p in self.placed if p.part.name == name).materials})
-        self.assertTrue(any(m.kind == "paint" and m.colour != rust for m in marks["body"]), "the canopy")
+        self.assertEqual({m.colour for m in marks["body"] if m.kind == "paint"}, {rust}, "red alone on the nose: the only windows are the housing's")
+
+    def test_the_gray_skin_is_barer_metal_than_the_red_caps(self) -> None:
+        for surface in self.manifest["mesh"]["surfaces"]:
+            self.assertEqual(surface["coat"], SERPENT_COAT, surface["name"])
+        surface = self.manifest["mesh"]["surfaces"][0]
+        paint, orm = (read_png(self.dir_a / surface[key])[..., :3].astype(float) / 255.0 for key in ("albedo", "orm"))
+        satin = (orm[..., 2] > 0.4) & (orm[..., 2] < 0.68)
+        red = satin & (paint[..., 0] > 1.6 * paint[..., 2])
+        gray = satin & (np.ptp(paint, axis=-1) < 0.15 * paint.max(axis=-1))
+        self.assertGreater(min(int(red.sum()), int(gray.sum())), 1000)
+        self.assertAlmostEqual(float(np.median(orm[..., 2][gray]) - np.median(orm[..., 2][red])), 0.16, delta=0.02)
+        self.assertGreater(float(np.median(orm[..., 1][red]) - np.median(orm[..., 1][gray])), 0.05, "the skin's highlight is the tighter one")
 
     def test_the_red_front_stops_at_the_windows(self) -> None:
         panes = ss.shells.shells("glass")[0][0]
-        (mark,), front = ss.markings_for(self.placed, self.offset)["dorsal"], panes[panes[:, :, 2].max(axis=1) < ss.CONE_Z].mean(axis=1)
+        (mark, _finish), front = ss.markings_for(self.placed, self.offset)["dorsal"], panes[panes[:, :, 2].max(axis=1) < ss.CONE_Z].mean(axis=1)
         self.assertGreater(len(front), 0)
         up = np.tile((0.0, 1.0, 0.0), (len(front), 1))
         self.assertEqual(float(mark.params["cover"](front - self.offset, up).max()), 0.0, "no paint on the glass")

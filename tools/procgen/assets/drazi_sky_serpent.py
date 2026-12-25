@@ -10,7 +10,7 @@ never committed), held to the 90 % rule. Its pointed cone is the bow and the rou
 had them the other way round). Authored frame, metres: the reference's ship frame, the cone's tip at z = 0 and +z aft (Godot's -Z
 forward), x and y on the reference's box centre:
 
-* a long fuselage from a pointed cone (the canopy on its top, spikes reaching forward) to a round tail bulb, a dorsal spine along
+* a long fuselage from a pointed cone (spikes reaching forward) to a round tail bulb, a dorsal spine along
   its top;
 * a dorsal housing with a U-shaped run of windows, the pilot's cabin behind them (``parts/drazi_sky_serpent_cockpit.py``);
 * two gull wings rising from its flanks to a gun pod each (x +-4.5, y +1.8), a short fin outboard of each pod;
@@ -49,7 +49,7 @@ from ..parts.sentri import SpanStation, span_boxes
 from ..parts.sky_serpent import (LEAN_TOL_M, EggStation, Hidden, bored_pod, egg_boxes, fittings, gun_mouth, lean, measured, measured_loft, measured_rings,
                                  measured_solid, ring_boxes, shifted)
 from ..styles import Style
-from ..styles.drazi import PORT_GLOW_SRGB, RUST, SKY_SERPENT
+from ..styles.drazi import PORT_GLOW_SRGB, RED_FINISH, RUST, SERPENT_COAT, SKY_SERPENT
 from ..styles.ea_civilian import lin
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
@@ -97,8 +97,6 @@ BODY = _eggs((
     (16.92, 1.506, -0.513, 1.727, 0.605, 1.2), (17.52, 1.292, -0.324, 1.488, 0.611, 1.3), (18.12, 0.994, -0.018, 1.273, 0.613, 1.3),
     (18.52, 0.698, 0.175, 1.079, 0.612, 1.5), (18.82, 0.409, 0.375, 0.88, 0.616, 1.0), (18.99, 0.12, 0.52, 0.72, 0.62, 1.0),
 ))  # fmt: skip
-GLASS_Z = (2.0, 3.4)  # the canopy along the cone's top
-GLASS_UP = 0.7  # how squarely up the glazed surface faces
 # A gun pod from its pointed front (z = 0), centred on y = 0: every pod is this one, moved.
 POD = _eggs((
     (0.0, 0.05, -0.03, 0.03, 0.0, 2.0), (0.07, 0.415, -0.222, 0.222, 0.0, 3.0), (0.27, 0.62, -0.358, 0.358, 0.0, 3.0),
@@ -372,14 +370,6 @@ def chunk_of(part_name: str) -> str:
 
 
 # --- paint ----------------------------------------------------------------------------------------------------------------
-def glass_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
-    """The canopy (centred frame): the cone's upward faces between ``GLASS_Z``, a dark frame line across it."""
-    a = points + offset
-    within = np.clip((a[:, 2] - GLASS_Z[0]) / 0.05, 0.0, 1.0) * np.clip((GLASS_Z[1] - a[:, 2]) / 0.05, 0.0, 1.0)
-    frame = np.abs(a[:, 2] - 2.6) > 0.06
-    return within * frame * (normals[:, 1] > GLASS_UP)
-
-
 def _ahead_of(z0: float):
     """Paint cover ahead of ``z0`` (centred frame), its edge softened over 5 cm."""
     return lambda q, n: np.clip((z0 - q[:, 2]) / 0.05, 0.0, 1.0)
@@ -387,30 +377,33 @@ def _ahead_of(z0: float):
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
     """What the maps paint on each part beyond its plating (centred frame), as the Sky Serpent's stills show it: the rust-red
-    cone with its canopy, the pods' rust-red fronts (their guns' bores glow), the tail bulb's lit ports, soot behind the drive."""
+    cone, the pods' rust-red fronts (their guns' bores glow), the tail bulb's lit ports, soot behind the drive."""
     off = np.asarray(offset, dtype=float)
-    rust, glass = capture_albedo(RUST), STYLE.material("canopy_glass").albedo
+    rust = capture_albedo(RUST)
     out: dict[str, tuple[Marking, ...]] = {}
-    cone = Marking.paint("", tuple(rust), _ahead_of(CONE_Z - float(off[2])))
+
+    def red(part: str, cover: Callable[[np.ndarray, np.ndarray], np.ndarray]) -> tuple[Marking, ...]:
+        """Red paint and its own finish: less bare than the gray skin's."""
+        return (Marking.paint(part, tuple(rust), cover), Marking.finish(part, RED_FINISH["rough"], cover, RED_FINISH["metal"]))
+
+    cone = _ahead_of(CONE_Z - float(off[2]))
     for p in placed:
         name = p.part.name
         if name in ("pod", "pod_r", "pod_l"):
             front = p.part.anchor("muzzle").position
-            marks = [Marking.paint(name, tuple(rust), _ahead_of(float(front[2]) + POD_TIP_M))]
+            marks = [*red(name, _ahead_of(float(front[2]) + POD_TIP_M))]
             if "main" in p.part.anchors:
                 main = p.part.anchor("main")
                 marks.append(Marking.soot(name, main.position, main.direction, 0.45, 0.5, 0.6))
             out[name] = tuple(marks)
-        elif name == "body":
-            out[name] = (dataclasses.replace(cone, part=name), Marking.paint(name, tuple(glass), lambda q, n: glass_cover(q, n, off)))
         elif name == "body_aft":
             (z, y), size, pitch, port = PORTS
             out[name] = tuple(Marking.windows(name, np.array((0.0, y, z)) - off, (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (side, 0.0, 0.0), size,
                                               pitch, port, lin(PORT_GLOW_SRGB), PORT_STRENGTH, lit=PORTS_LIT) for side in (1.0, -1.0))
         elif name == "dorsal":  # the housing's front is red round its windows, never over them
-            out[name] = (Marking.paint(name, tuple(rust), lambda q, n: _ahead_of(CONE_Z - float(off[2]))(q, n) * ~shells.on_glass(q + off)),)
-        elif name in ("strake_r", "strake_l", "keel"):
-            out[name] = (dataclasses.replace(cone, part=name),)
+            out[name] = red(name, lambda q, n: cone(q, n) * ~shells.on_glass(q + off))
+        elif name in ("body", "strake_r", "strake_l", "keel"):
+            out[name] = red(name, cone)
     return out
 
 
@@ -522,7 +515,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
     # The light's square root keeps its dark steps fine in the 8 bits a vertex color has.
     paths = write_obj(ctx.out_dir / "cockpit_interior.obj", cabin, "cockpit_interior", comments, colors=np.sqrt(light))
-    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M, extra_paths=tuple(paths))
+    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M, extra_paths=tuple(paths), coat=SERPENT_COAT)
     return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset),
                          lambda chunks: hardpoints(placed, offset, chunks, spacing, skin))
 
