@@ -395,3 +395,5 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q423 | Shadow fighter's cockpit web (2026-12-25, T41) | The maintainer: the web at **10 %**, as built |
 | Q424 | Shadow scout's skin (2026-12-25, T41) | The maintainer: the battlecrab's skin, only smaller, is right |
 | Q425 | Shadow scout's HUD words (2026-12-25, T41) | The maintainer: IN ARC and OUT OF ARC stay |
+| Q426 | The collapsed jump point's look (2026-12-25, T185, T234) | The maintainer: approved with its reach of 2 to 3 mouth widths; the net a touch more amber |
+| Q427 | The collapser for the player (2026-12-25, T234) | The maintainer: "a **standard weapon mode** that auto-targets the jump point of the ship being targetted, even if that ship is using another ship's jump point"; the opening itself need not be targeted |
