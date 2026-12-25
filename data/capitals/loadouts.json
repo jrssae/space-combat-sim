@@ -766,7 +766,8 @@
     "ea_interceptor": 12
    },
    "launches": {
-    "starfury_ally": 12
+    "starfury_ally": 12,
+    "ea_shuttle": 2
    },
    "lays_mines": null
   },

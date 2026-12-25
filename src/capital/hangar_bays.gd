@@ -210,7 +210,7 @@ func _pump(bay: String, delta: float) -> void:
 		return
 	var type: StringName = queue[0]["type"]
 	for i: int in state["cradles"]:
-		if cradles.states[i] == CarrierCradles.State.FREE and cradles.takes(i, type) and (door_ready or cradles.on_deck[i]) and not _lane_crossed(i) \
+		if cradles.states[i] == CarrierCradles.State.FREE and cradles.launches(i, type) and (door_ready or cradles.on_deck[i]) and not _lane_crossed(i) \
 				and (stands == null or not stands.has_places(i) or stands.has_craft(i)):
 			rules.launched(queue[0])
 			state["since_s"] = 0.0
@@ -226,7 +226,7 @@ func _advance_lift(lift: BayElevator, delta: float) -> void:
 		var state: Dictionary = _bays[_lift_bay[lift]]
 		var queue: Array[Dictionary] = rules.queue_of(_lift_bay[lift])
 		for i: int in state["cradles"]:
-			if not queue.is_empty() and cradles.takes(i, queue[0]["type"]):
+			if not queue.is_empty() and cradles.launches(i, queue[0]["type"]):
 				var next: Dictionary = queue.pop_front()
 				rules.launched(next)
 				_send(next, i)
@@ -377,7 +377,7 @@ func _add_row(craft: Ship, phase: int, index: int) -> void:
 		var axis: int = BayHolds.axis_of(cradles, index)
 		_sent_on[axis] = int(_sent_on.get(axis, -1)) + 1
 		_rows.set_run_out(key, BayHolds.way_out(cradles, index, int(_sent_on[axis])),
-				float(options["run_out_m"]) + BayHolds.further_out(int(_sent_on[axis])))
+				float(options["run_out_m"]) + BayHolds.further_out(int(_sent_on[axis])), float(options["straight_m"]))
 	elif phase == PHASE_RETURN:
 		var local: Vector3 = carrier().global_transform.affine_inverse() * craft.global_position
 		var taken: PackedVector3Array = rules.holds_taken(craft)

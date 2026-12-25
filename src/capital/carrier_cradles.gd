@@ -34,6 +34,9 @@ var lift_m: PackedFloat32Array = PackedFloat32Array()
 var bays: PackedStringArray = PackedStringArray()
 var lanes: PackedInt32Array = PackedInt32Array()
 var crafts: Array[PackedStringArray] = []
+## Per bay cradle, the types its bay sends out and those it takes home (`BayBerths.launched_by`, `recovered_by`).
+var launching: Array[PackedStringArray] = []
+var recovering: Array[PackedStringArray] = []
 ## Which way a craft breaks off its lane once it is out of the bay, against the cradle's up: 1 up, -1 down, 0 for a bay whose
 ## launches fly on ahead. A craft coming home to such a bay waits on that side of it.
 var breaks: PackedFloat32Array = PackedFloat32Array()
@@ -89,6 +92,16 @@ func takes(index: int, type: StringName) -> bool:
 	return not is_bays() or crafts[index].has(String(type))
 
 
+## Whether a craft of `type` leaves by cradle `index`.
+func launches(index: int, type: StringName) -> bool:
+	return takes(index, type) and (index >= launching.size() or launching[index].has(String(type)))
+
+
+## Whether a craft of `type` comes home to cradle `index`.
+func recovers(index: int, type: StringName) -> bool:
+	return takes(index, type) and (index >= recovering.size() or recovering[index].has(String(type)))
+
+
 func count_in(state: State) -> int:
 	var n: int = 0
 	for s: int in states:
@@ -102,12 +115,12 @@ func first_in(state: State) -> int:
 
 
 ## The free cradle whose approach point is nearest `local` (the carrier's frame), -1 when none is free. With `type`, only a
-## cradle that takes that craft; with `usable`, only one it says yes to (a bay that still works).
+## cradle that craft comes home to; with `usable`, only one it says yes to (a bay that still works).
 func nearest_free(local: Vector3, type: StringName = &"", usable: Callable = Callable()) -> int:
 	var best: int = -1
 	var best_d: float = INF
 	for i: int in count():
-		if states[i] != State.FREE or (type != &"" and not takes(i, type)) or (usable.is_valid() and not bool(usable.call(i))):
+		if states[i] != State.FREE or (type != &"" and not recovers(i, type)) or (usable.is_valid() and not bool(usable.call(i))):
 			continue
 		var d: float = approach_point(i).distance_squared_to(local)
 		if d < best_d:
@@ -116,13 +129,13 @@ func nearest_free(local: Vector3, type: StringName = &"", usable: Callable = Cal
 	return best
 
 
-## The cradle taking `type` (and that `usable` allows) whose approach point is nearest `local`, free or not: a bay's lanes,
+## The cradle `type` comes home to (and that `usable` allows) whose approach point is nearest `local`, free or not: a bay's lanes,
 ## where returning craft wait their turn. -1 when none takes it.
 func nearest_taking(local: Vector3, type: StringName = &"", usable: Callable = Callable()) -> int:
 	var best: int = -1
 	var best_d: float = INF
 	for i: int in count():
-		if (type != &"" and not takes(i, type)) or (usable.is_valid() and not bool(usable.call(i))):
+		if (type != &"" and not recovers(i, type)) or (usable.is_valid() and not bool(usable.call(i))):
 			continue
 		var d: float = approach_point(i).distance_squared_to(local)
 		if d < best_d:

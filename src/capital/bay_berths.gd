@@ -17,6 +17,9 @@ extends RefCounted
 ## straight lane out for the one craft of `berth_craft`: `berth_across_m` to starboard of the mouth's middle, `berth_run_m` back from
 ## it and `berth_height_m` over it is where the middle of that craft comes to rest, hanging there, not standing on a floor.
 ##
+## Which of its crafts a bay sends out and which it takes home is its hardpoint's `launches` and `recovers`: lists of types, each every craft
+## of the bay when left out. The Warlock's bow bay launches fighters and recovers none; the bays in its flanks take them home.
+##
 ## A bay whose lane lies between the ship's own beams (the G'Quan's two halls) says which way its launches break off: `break_up`, 1 up
 ## or -1 down (`BayHolds.way_out`). A bay whose lanes turn on their way out (the Victory's) says how: `lane` (`LaneBend`). A berth named in
 ## `berth_alone` takes a craft that needs the whole mouth: it and the others never use their lanes at one time. `berth_stands` gives the
@@ -53,6 +56,20 @@ static func crafts_of(bay: Dictionary) -> PackedStringArray:
 		if not str(key).is_empty() and not out.has(str(key)):
 			out.append(str(key))
 	return out
+
+
+## The craft types a bay sends out (`launches`).
+static func launched_by(bay: Dictionary) -> PackedStringArray:
+	return _listed(bay, "launches")
+
+
+## The craft types a bay takes home (`recovers`).
+static func recovered_by(bay: Dictionary) -> PackedStringArray:
+	return _listed(bay, "recovers")
+
+
+static func _listed(bay: Dictionary, key: String) -> PackedStringArray:
+	return PackedStringArray(bay[key] as Array) if bay.get(key) is Array else crafts_of(bay)
 
 
 ## Whether berth `index` of a bay is for visitors alone, whatever craft they fly.
@@ -127,7 +144,7 @@ static func _fan(bay: Dictionary, sill: Vector3, forward: Vector3, right: Vector
 	return out
 
 
-# Berths side by side, each `at` the place of its craft's middle, or of a visitor's stern on the deck.
+# Berths side by side, each `at` the place of its craft's middle; a visitor's is the point of the deck its stern hangs over.
 static func _beside(bay: Dictionary, mouth: Vector3, forward: Vector3, right: Vector3, up: Vector3) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var across: Array = bay["berth_across_m"]
@@ -176,6 +193,8 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 		out.crafts.append(PackedStringArray())
 	else:
 		out.crafts.append(PackedStringArray([lane["craft"]]) if not str(lane.get("craft", "")).is_empty() else crafts_of(bay))
+	out.launching.append(launched_by(bay))
+	out.recovering.append(recovered_by(bay))
 
 
 static func _vec(value: Variant, fallback: Vector3) -> Vector3:

@@ -7,6 +7,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 
 /// The engines' color, HDR.
 uniform vec3 glow : source_color = vec3(0.7, 0.9, 1.8);
+/// How white the light is at its heart: 1 white, less keeps some of the color.
+uniform float heart_white = 1.0;
 /// How bright the nozzle and the tail burn at full thrust.
 uniform float nozzle_energy = 0.7;
 uniform float tail_energy = 0.55;
@@ -89,11 +91,11 @@ void fragment() {
 		float light = pow(middle, 5.0) * exp(-3.2 * part.y) * left * smoothstep(0.0, 0.45, side);
 		float white = 0.75 * pow(middle, 6.0) * left * left * left;
 		float thrust = thrust_of(engine);
-		ALBEDO = mix(glow, vec3(peak), white) * light * tail_energy * mix(0.35, 1.0, thrust) * smoothstep(0.0, RAMP, thrust);
+		ALBEDO = mix(glow, vec3(peak), white * heart_white) * light * tail_energy * mix(0.35, 1.0, thrust) * smoothstep(0.0, RAMP, thrust);
 	} else if (way.y >= 0.0) {
 		discard;  // from ahead there is only the hull
 	} else {
 		vec2 lit = bell(at, way);
-		ALBEDO = mix(glow, vec3(peak), lit.y) * lit.x * nozzle_energy * pow(engine.a, 1.5);
+		ALBEDO = mix(glow, vec3(peak), lit.y * heart_white) * lit.x * nozzle_energy * pow(engine.a, 1.5);
 	}
 }

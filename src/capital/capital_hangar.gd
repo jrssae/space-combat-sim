@@ -164,12 +164,12 @@ func prepare_pool() -> int:
 	return built
 
 
-## How many craft of `type` the bays hold together.
+## How many craft of `type` the bays it leaves by hold together.
 func capacity_for(type: StringName) -> int:
 	var room: int = 0
 	for raw: Variant in ship.hardpoints().get("bays", []):
 		var bay: Dictionary = raw
-		if BayBerths.crafts_of(bay).has(String(type)):
+		if BayBerths.launched_by(bay).has(String(type)):
 			room += maxi(int(bay.get("capacity", 1)), 1)
 	return room
 
@@ -475,7 +475,7 @@ func _acquire(type: StringName, index: int, callsign_wing: int = 0) -> Combatant
 			callsign_wing)
 
 
-# Asks its traffic control for the launch of `types` as one ticket, each craft in the bay that takes it with the shortest
+# Asks its traffic control for the launch of `types` as one ticket, each craft in the bay it leaves by with the shortest
 # queue and still works, out of stock with it; it stops at the first it cannot queue. Fighters of a wing carry its number.
 # Returns how many it queued.
 func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int:
@@ -492,7 +492,7 @@ func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int
 		for bay: String in _bays:
 			var takes: bool = false
 			for i: int in _bays[bay]["cradles"]:
-				takes = takes or cradles.takes(i, type)
+				takes = takes or cradles.launches(i, type)
 			if takes and ship.bay_works(bay) and (best.is_empty() or int(waiting[bay]) < int(waiting[best])):
 				best = bay
 		if best.is_empty():
@@ -506,7 +506,7 @@ func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int
 	return entries.size()
 
 
-# Calls one craft out to the bay lane that takes it with the fewest others there or already coming, nearest first.
+# Calls one craft out to the bay lane it comes home to with the fewest others there or already coming, nearest first.
 func _recall_one(entry: Dictionary) -> bool:
 	var craft: Ship = entry["ship"]
 	if not is_instance_valid(craft) or is_handling(craft) or not has_power():
@@ -517,7 +517,7 @@ func _recall_one(entry: Dictionary) -> bool:
 	var best: int = -1
 	var best_key: float = INF
 	for i: int in cradles.count():
-		if not cradles.takes(i, type) or not ship.bay_works(cradles.bays[i]):
+		if not cradles.recovers(i, type) or not ship.bay_works(cradles.bays[i]):
 			continue
 		var key: float = float(there.get(i, 0)) * 1e7 + cradles.approach_point(i).distance_to(local)
 		if key < best_key:

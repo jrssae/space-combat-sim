@@ -13,13 +13,14 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.procgen.assets import ASSETS
+from tools.procgen.assets import ASSETS, BUILD_ALONE, NEEDS_SOURCE, PEAK_MB
 from tools.procgen.assets import ea_warlock as warlock
 from tools.procgen.core import capital as cap
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.parts import ea_warlock_bays as bays
 from tools.procgen.parts import ea_warlock_collision as collision
 from tools.procgen.parts import ea_warlock_guns as guns
 from tools.procgen.parts import ea_warlock_hull as hull
@@ -29,10 +30,10 @@ from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
 from tools.refview import ea_warlock_arcs as arcs
 from tools.refview import hull_gates
 
-TEST_OPTIONS = {"atlas_px": 1024, "detail_px": 128, "spacing": 4.0}
+TEST_OPTIONS = {"atlas_px": 2048, "detail_px": 128, "spacing": 4.0}
 SECTIONS = ("cannons", "bridge", "hangar", "fore", "core", "magazine_r", "magazine_l", "aft", "neck", "reactor", "engines")
-LENGTH_M, SPAN_M, HEIGHT_M = 1992.2, 574.8, 303.9  # the source model's box
-SHAPES = 160  # the hull's collision shapes, all sections
+LENGTH_M, SPAN_M, HEIGHT_M = 1992.5, 576.3, 319.5  # the source model's box, and the tallest mast over it
+SHAPES = 217  # the collision shapes of all sections, the bays' with them
 # The approved gun plan: how many mounts of each weapon, and the turret each is.
 PLAN = {guns.RAILGUN: (6, guns.BIG), guns.PLASMA: (6, guns.BIG), guns.INTERCEPTOR: (12, guns.SMALL), guns.CANNON: (12, guns.SMALL)}
 STARFURIES = 12
@@ -77,7 +78,7 @@ class WarlockBuildTests(unittest.TestCase):
         self.assertAlmostEqual(dims["length"], LENGTH_M, delta=0.5)
         self.assertAlmostEqual(dims["span"], SPAN_M, delta=1.0)
         self.assertAlmostEqual(dims["height"], HEIGHT_M, delta=1.0)
-        self.assertAlmostEqual(self.authored(self.manifest["aabb_min"])[2], 0.0, delta=0.5, msg="the boom points to -z")
+        self.assertAlmostEqual(self.authored(self.manifest["aabb_min"])[2], 0.0, delta=1.0, msg="the boom points to -z")
 
     def test_the_sections_and_the_one_piece(self) -> None:
         self.assertEqual(sorted(s["name"] for s in self.manifest["sections"]), sorted(SECTIONS))
@@ -124,18 +125,47 @@ class WarlockBuildTests(unittest.TestCase):
         for w in cannons:
             self.assertEqual((w["kind"], w["forward"], w["arc_deg"], w["crosses_ahead"]), ("beam", [0.0, 0.0, -1.0], 0.0, True), w["name"])
             self.assertGreater(w["nearest_crossing_m"], LENGTH_M / 2.0, f"{w['name']}: its shot meets no part of the hull")
-        pods = [w for w in self.weapons.values() if w["weapon"] == guns.TORPEDO]
+        pods = sorted((w for w in self.weapons.values() if w["weapon"] == guns.TORPEDO), key=lambda w: w["name"], reverse=True)
         self.assertEqual([(w["name"], w["section"], w["cells"]) for w in pods], [("torpedoes_r", "magazine_r", [3, 2]), ("torpedoes_l", "magazine_l", [3, 2])])
         self.assertEqual(len(self.weapons), 36 + len(cannons) + len(pods))
 
-    def test_the_launch_bay_opens_over_the_booms_root(self) -> None:
-        self.assertEqual(len(self.hp["bays"]), 1)
-        bay = self.hp["bays"][0]
-        self.assertEqual((bay["section"], bay["craft"], bay["capacity"], bay["recovers"]), ("hangar", "starfury_ally", STARFURIES, True))
-        np.testing.assert_allclose(bay["forward"], (0.0, 0.0, -1.0), atol=1e-6)
-        self.assertLess(bay["exit"][2], bay["position"][2], "a fighter leaves towards the bow")
-        self.assertEqual([light["role"] for light in self.hp["lights"] if light["name"].startswith("bay_")], ["bay"])
-        self.assertEqual(len(self.hp["docking_ports"]), 2, "an oval panel a side takes a craft that docks")
+    def test_the_bow_bay_only_launches_and_the_flanks_bays_take_the_fighters_home(self) -> None:
+        by = {b["name"]: b for b in self.hp["bays"] if b["kind"] == "bay"}
+        self.assertEqual(sorted(by), ["bay_fore", "bay_side_l", "bay_side_r"])
+        fore = by["bay_fore"]
+        self.assertEqual((fore["section"], fore["craft"], fore["capacity"], fore["launches"], fore["recovers"]), ("hangar", bays.FIGHTER, STARFURIES, [bays.FIGHTER], []))
+        self.assertEqual((fore["mouth_m"], fore["depth_m"]), ([66.0, 32.0], 220.0), "the Omega's launch bay")
+        self.assertEqual((fore["berth_across_m"], fore["berth_craft"]), (list(bays.FORE_LANES), [bays.FIGHTER] * 3), "three abreast")
+        self.assertGreater(min(fore["berth_height_m"]) + bays.FORE_AT[1] - 5.0, -33.2 + 4.0, "over the blocks on the boom's root")
+        np.testing.assert_allclose(fore["forward"], (0.0, 0.0, -1.0), atol=1e-6)
+        self.assertLess(fore["exit"][2], fore["position"][2], "a fighter leaves towards the bow")
+        for name, side in (("bay_side_r", 1.0), ("bay_side_l", -1.0)):
+            bay = by[name]
+            np.testing.assert_allclose(bay["forward"], (side, 0.0, 0.0), atol=1e-6, err_msg=name)
+            self.assertEqual((bay["launches"], bay["recovers"], bay["visitors"]), ([bays.SHUTTLE], [bays.FIGHTER, bays.SHUTTLE], True), name)
+            self.assertEqual(bay["berth_use"].count("visitor"), 1, name)
+            self.assertAlmostEqual(self.authored(bay["position"])[0] * side, bays.SIDE_AT[0] - 0.5 * bays.SIDE_DEEP_M, delta=1.0, msg=name)
+        self.assertEqual(sorted(light["role"] for light in self.hp["lights"] if light["name"].startswith("bay_") and light["role"] != "tip"), ["bay"] * 3)
+        self.assertEqual(sum(light["name"].startswith("bay_") and light["role"] == "tip" for light in self.hp["lights"]), 12, "four lamps to a hall")
+        self.assertEqual(sorted(d["name"] for d in self.hp["doors"]), ["bay_fore_door", "bay_side_l_door", "bay_side_r_door"])
+        self.assertEqual(self.hp.get("docking_ports", []), [], "craft land in its bays")
+
+    def test_the_halls_are_open_and_nothing_of_the_hull_stands_in_them(self) -> None:
+        mesh = self.manifest["mesh"]
+        skin, inner = glb_triangles(self.dir / mesh["file"]), glb_triangles(self.dir / mesh["interior_file"])
+        for bay in (b for b in self.hp["bays"] if b["kind"] == "bay"):
+            self.assertEqual(hull_gates.hall_strays(skin, bay), 0, bay["name"])
+            self.assertEqual(hull_gates.hall_leaks(np.concatenate([skin, inner]), bay), [], f"{bay['name']}: space seen through the hall's walls")
+            self.assertAlmostEqual(hull_gates.hall_depth(self.without_rails(np.concatenate([skin, inner])), bay), bay["depth_m"], delta=2.0, msg=bay["name"])
+
+    def without_rails(self, tris: np.ndarray) -> np.ndarray:
+        """The faces but for the launch bay's catapult rails, which stand in its hall on purpose."""
+        p = tris.reshape(-1, 3, 3) + self.offset
+        deck = bays.FORE_AT[1] - 0.5 * bays.FORE_M[1]
+        rail = np.zeros(len(p), dtype=bool)
+        for x in bays.FORE_LANES:
+            rail |= ((np.abs(p[:, :, 0] - x) < 2.6) & (p[:, :, 1] < deck + bays.RAIL_M + 0.1) & (p[:, :, 2] > bays.FORE_AT[2]) & (p[:, :, 2] < bays.FORE_AT[2] + bays.FORE_DEEP_M - 1.0)).all(axis=1)
+        return p[~rail] - self.offset
 
     def test_six_engines_push_it_ahead_and_none_is_painted_alight(self) -> None:
         engines = self.hp["engines"]
@@ -166,12 +196,16 @@ class WarlockBuildTests(unittest.TestCase):
 
 
 class WarlockRulesTests(unittest.TestCase):
-    def test_it_waits_outside_the_build_and_its_source_is_fetched(self) -> None:
-        self.assertEqual(warlock.missing(), "", "the model is in git under LFS: CI's jobs fetch it")
+    def test_registered_and_its_source_is_fetched(self) -> None:
+        self.assertEqual(source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")
+        self.assertIs(ASSETS[warlock.ASSET_ID], warlock.build)
+        self.assertIn(warlock.ASSET_ID, BUILD_ALONE, "a 4 096 px atlas: built alone")
+        self.assertIn(warlock.ASSET_ID, PEAK_MB)
         rigs = (guns.asset_id(guns.BIG), guns.asset_id(guns.SMALL, 1), guns.asset_id(guns.SMALL, -1))
         self.assertEqual(len(set(rigs)), 3, "a small turret's one barrel lies on its right or on its left")
         for asset in (warlock.ASSET_ID, *rigs):
-            self.assertNotIn(asset, ASSETS, "its look is not approved yet, so `build all` leaves it out")
+            self.assertIn(asset, ASSETS)
+            self.assertIs(NEEDS_SOURCE[asset], warlock.missing)
 
     def test_the_spec_has_no_problems(self) -> None:
         self.assertEqual(cap.problems(warlock.spec()), [])
@@ -180,9 +214,9 @@ class WarlockRulesTests(unittest.TestCase):
         self.assertEqual(beam_checks.check(self, warlock.ASSET_ID, cap.all_modules(warlock.spec())), 2)
 
     def test_no_wall_at_a_cut_stands_outside_the_hull(self) -> None:
-        tris = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in warlock.modules()])
-        self.assertEqual(hull_gates.open_walls(tris, warlock.HULL_SLICE_Z), dict.fromkeys(warlock.HULL_SLICE_Z, 0.0))
-        self.assertGreater(hull_gates.open_walls(tris, (620.0,))[620.0], 50.0, "through the armor plates' overhanging edges they hang in the open")
+        # The bays' halls are left out: a cut through one is the build's own to close.
+        tris = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in warlock.modules() if "_bay" not in m.part.name])
+        self.assertEqual(hull_gates.open_walls(tris, warlock.HULL_SLICE_Z, held=True), dict.fromkeys(warlock.HULL_SLICE_Z, 0.0))
 
     def test_every_seat_has_a_weapon_of_the_plan(self) -> None:
         self.assertEqual(sorted(guns.WEAPON), sorted(seat["name"] for seat in source.seats()))

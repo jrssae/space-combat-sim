@@ -58,6 +58,8 @@ const ASSET_ROOT: String = "res://assets/generated"
 @export var ram_lethal_dv_mps: float = 18.0
 ## HDR colour of the engine plumes (`ThrusterVisuals`). The default is the Starfury's blue-white.
 @export var engine_glow_color: Color = Color(0.7, 0.9, 1.8, 1.0)
+## How white a big ship's plumes and nozzles are at their heart: 1 white, less keeps some of `engine_glow_color` there.
+@export var engine_heart_white: float = 1.0
 ## An extra scale on the main plumes, on top of the size their nozzles give them (M10-T108).
 @export var main_plume_scale: float = 1.0
 ## HDR color of the braking jets; with no alpha they burn in `engine_glow_color`. With a color of their own a soft halo stands about them

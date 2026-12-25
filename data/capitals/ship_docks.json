@@ -121,6 +121,18 @@
     {"name": "sphere", "min": [-177, -181, -176], "max": [177, 172, 262]},
     {"name": "spine", "min": [-57, 3, -344], "max": [57, 82, -174]}
    ]
+  },
+  "ea_warlock": {
+   "_doc": "A visitor lands in the recovery bay of either flank, whose mouths look abeam under the braces; the bow bay only launches. The boom, the crossbar with the upper bow, the hull, the torpedo pods, the fins, and the neck with the engine block.",
+   "accepts": "not_hostile",
+   "keep_out": [
+    {"name": "boom", "min": [-25, -92, -1135], "max": [25, -26, -694]},
+    {"name": "bow", "min": [-140, -32, -845], "max": [140, 139, -514]},
+    {"name": "body", "min": [-92, -142, -695], "max": [92, 169, 311]},
+    {"name": "pods", "min": [-230, -87, -156], "max": [230, -26, -49]},
+    {"name": "fins", "min": [-170, 48, 99], "max": [170, 174, 296]},
+    {"name": "stern", "min": [-120, -107, 305], "max": [120, 134, 858]}
+   ]
   }
  }
 }

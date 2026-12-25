@@ -147,6 +147,8 @@ WEIGHTS: dict[str, float] = {
     "integration/test_docking.gd": 54,
     "integration/test_narn_gquan.gd": 54,
     "integration/test_ship_dock_dark.gd": 54,
+    "integration/test_ea_warlock_bays.gd": 240,  # this and the ship's own test estimated, until they have run on CI
+    "integration/test_ea_warlock.gd": 60,
     "integration/test_ea_hyperion.gd": 53,
     "integration/test_flight_parity_fight.gd": 53,
     "integration/test_jump_leftovers.gd": 53,

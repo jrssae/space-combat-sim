@@ -9,6 +9,7 @@ behind it under thrust, dark while it coasts. A hull's build gives it three thin
   floor's share of the mouth, depth)`), with `position` in the plane of the mouth and `exhaust` out of it.
 - **Its data** in `assets/ships/<id>.tres`: `main_plumes` (true, the default, draws them; false for a hull that shows no engine light, as
   the Sharlin, or whose drive glows without a plume, below), `engine_glow_color` (blue-white on Earth's ships; red only where a still of the show has it),
+  `engine_heart_white` (how white the light is at its heart: 1, the default, white; the Warlock's 0.5 leaves its red a pink heart, as in the show's still),
   `main_plume_scale` and `engine_idle_glow` (the level the nozzles keep while the ship coasts, in its `engine_glow_color`: 0, the default,
   for a reaction drive, above 0 for a gravity drive that burns. The light goes with the level's power 1.5, so 0.2, the White Star's, shows
   as a tenth).

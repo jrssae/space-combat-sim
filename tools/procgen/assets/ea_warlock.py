@@ -2,14 +2,16 @@
 docs/assets-capital/ships/ea_warlock.md), and the three turrets that turn on it, ``ea_warlock_big_turret`` and
 ``ea_warlock_small_turret_r`` and ``_l``.
 
-The hull is ``parts/ea_warlock_hull.py``: a fan model's own faces (under Git LFS in ``assets/source/ea_warlock``) without its turrets,
-thinned. The guns are ``parts/ea_warlock_guns.py``'s, on the model's own seats:
+The hull's big shapes are ``parts/ea_warlock_hull.py``: a fan model's own faces (under Git LFS in ``assets/source/ea_warlock``), thinned,
+without its turrets and without the fittings it draws thick enough to print. What stands there instead, at a ship's size, is
+``parts/ea_warlock_fittings.py``. The guns are ``parts/ea_warlock_guns.py``'s, on the model's own seats:
 
 * 2 heavy particle cannons fixed ahead: the long barrel over the bow and the boom under it;
 * 12 big twin turrets (6 railguns, 6 medium plasma) and 24 small ones (12 interceptors, 12 light particle cannons), each a model of
   its own: the mount's ``rig`` names it and its ``arc`` says how far it goes;
 * 12 torpedo tubes, six in each side pod's face;
-* 1 launch bay behind the eight-sided panel over the boom's root, for the 12 Starfuries, and a docking panel on each flank.
+* 3 bays (``parts/ea_warlock_bays.py``): the launch bay in the bow, which the 12 Starfuries leave by, and a recovery bay in each flank,
+  which they come home to and shuttles and visitors use.
 
 The drive is a mix: six ordinary engines astern push it, and it turns and slides by its gravity drive, which shows nothing.
 
@@ -29,6 +31,8 @@ from ..core.context import AssetOutputs, BuildContext
 from ..core.textured_mesh import import_sidecar
 from ..parts import capital as cp
 from ..parts import capital_gun_rigs as rigs
+from ..parts import ea_warlock_bays as bays
+from ..parts import ea_warlock_fittings as fittings
 from ..parts import ea_warlock_guns as guns
 from ..parts import ea_warlock_hull as hull
 from ..parts import ea_warlock_paint as paint
@@ -36,7 +40,7 @@ from ..parts import ea_warlock_source as source
 from ..styles.ea_warlock import COAT, LAMP_GREEN, LAMP_RED, WINDOW_AMBER, WINDOW_WHITE, ea_warlock, trim_paints, turret_style
 
 ASSET_ID = "ea_warlock"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SHIP_CLASS = "dreadnought"
 LENGTH_M = hull.LENGTH_M
 ATLAS_PX = 4096
@@ -60,25 +64,25 @@ SECTIONS = (
 JUMP_POINT = cap.JumpPoint(ahead_m=2400.0)
 BRIDGE = (0.0, 100.0, 420.0)  # behind the upper bow's armor; no view is drawn from it
 
-# The hull's render sections, so the far end of a 2 km hull draws coarse and what is out of view is culled: cut where no plate or
-# bar thinner than a cut's inner wall is crossed (the wall would stand in the open beside it).
+# The hull's render sections, so the far end of a 2 km hull draws coarse and what is out of view is culled: cut in the gaps
+# between the armor plates and just behind the engine block's face; the walls hung in a cut stay inside what it cuts.
 HULL_SLICES = ("bow", "midship", "aft", "stern")
-HULL_SLICE_Z = (535.0, 1172.0, hull.BLOCK_Z)
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z),)
+HULL_SLICE_Z = (535.0, 1172.0, 1625.0)
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, walls_inside=True),)
 COLLISION = col.Budget(max_shapes=64, max_excess_m=2.5)
 COVER_TOLERANCE_M, COVER_REACH_M = 1.5, 15.0  # within the reach: the gaps between the flank's braces and under the armor's overhang, which one hull spans
 
 
 def points() -> list[cp.Hardpoint]:
-    """Every hardpoint the hull carries but its engines: the turrets on their seats, the fixed guns, the bay and the docking panels, the
-    marks and the lamps."""
-    return [*guns.turret_points(), *guns.fixed_points(), *hull.bay_points(ea_warlock().style.material("bay_light").emissive), *paint.points(LAMP_RED, LAMP_GREEN)]
+    """Every hardpoint the hull carries but its engines and its bays: the turrets on their seats, the fixed guns, the marks and the lamps."""
+    return [*guns.turret_points(), *guns.fixed_points(), *paint.points(LAMP_RED, LAMP_GREEN, fittings.kit()[1])]
 
 
 @functools.lru_cache(maxsize=1)
 def _drawn() -> tuple[cp.Module, ...]:
     """The modules, drawn once in a process."""
-    return tuple(hull.modules(ea_warlock().style, points(), paint.armor()))
+    s = ea_warlock().style
+    return (*hull.modules(s, points(), paint.armor()), *fittings.modules(s), *bays.launch_bay(s), *bays.recovery_bays(s))
 
 
 def modules() -> list[cp.Module]:
@@ -100,8 +104,7 @@ def spec() -> cap.CapitalSpec:
         collision=COLLISION,
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
-        notes=("the turrets are the models their mounts' `rig` names; the hull holds only the seats they stand on",
-               "the launch bay has no hall: its door is the model's closed panel, and `depth_m` is the room taken to lie behind it"),
+        notes=("the turrets are the models their mounts' `rig` names; the hull holds only the seats they stand on",),
         markings=paint.markings(trim_paints(), WINDOW_WHITE, WINDOW_AMBER),
     )
 

@@ -32,15 +32,18 @@ from ..core.portable_math import hypot
 from ..core.seams import SeamLayout
 from ..styles import Style
 from . import capital as cp
+from . import ea_warlock_bays as bays
 from . import ea_warlock_collision as collision
+from . import ea_warlock_fore as fore
 from . import ea_warlock_source as source
+from . import ea_warlock_stern as stern
 from .centauri_primus_hull import module_of
 
 LENGTH_M = 1992.0
 CREASE_DEG = 30.0
 PLATE_DEG, PLATE_M2 = 2.0, 600.0
 ARMOR_M2, ARMOR_Z, ARMOR_HALF_W = 1200.0, (280.0, 1450.0), 95.0  # an armor plate's least area, where its middle lies and how far out it reaches
-ARMOR, PLATES, WORKS = "armor", "plates", "works"
+ARMOR, PLATES, WORKS, FITTINGS, FRAMES = "armor", "plates", "works", "fittings", "frames"
 SKIN_OF = {ARMOR: cp.SKIN_NONE, PLATES: cp.SKIN_HULL, WORKS: cp.SKIN_FITTING}
 AHEAD, UP = (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)
 
@@ -61,12 +64,8 @@ class Engine(NamedTuple):
     share: float
 
 
-_BIG, _SMALL = (1891.14, 17.86, 25.25, 24.1, 0.236), (1945.29, 13.33, 20.48, 13.3, 0.132)  # shares by the throats' areas
-ENGINES = {
-    "engine_top": Engine((0.0, 85.82), *_BIG), "engine_low": Engine((0.0, -75.49), *_BIG),
-    "engine_top_r": Engine((54.82, 47.03), *_SMALL), "engine_top_l": Engine((-54.82, 47.03), *_SMALL),
-    "engine_low_r": Engine((54.82, -36.69), *_SMALL), "engine_low_l": Engine((-54.82, -36.69), *_SMALL),
-}  # fmt: skip
+_SHARE = {stern.BIG: 0.236, stern.SMALL: 0.132}  # as the model's throats share the push by their areas
+ENGINES = {name: Engine(b.axis, b.mouth_z, b.inner_m, b.outer_m, b.deep_m, _SHARE[tuple(b[1:])]) for name, b in stern.BELLS.items()}
 BELL_M, BELL_WIDER_M = 75.0, 12.0  # a bell reaches this far ahead of its mouth and grows this much wider than at the mouth
 
 HULL_POINTS, HULL_GAP_M = 32, 1.0  # a collision hull's corners at most, and how far its dropped corners may leave the skin outside it
@@ -131,8 +130,7 @@ def _apart(soup: np.ndarray, group: np.ndarray) -> np.ndarray:
 
 @functools.lru_cache(maxsize=1)
 def surface() -> Surface:
-    vertices, faces = source.hull()
-    soup = np.concatenate(skinned(vertices[faces], CREASE_DEG).corners(), axis=2)
+    soup = np.concatenate(skinned(source.hull(), CREASE_DEG).corners(), axis=2)
     tris = soup[..., :3]
     cross = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     area = 0.5 * np.sqrt((cross * cross).sum(axis=1))
@@ -199,7 +197,7 @@ def roles(s: Surface, kind: np.ndarray) -> np.ndarray:
     return role
 
 
-def _key(section: str, kind: str) -> str:
+def key(section: str, kind: str) -> str:
     """A module's name: its section's with its kind, a side's mark last."""
     side = section[-2:] if section.endswith(("_r", "_l")) else ""
     return f"{section.removesuffix(side)}_{kind}{side}"
@@ -207,7 +205,7 @@ def _key(section: str, kind: str) -> str:
 
 def home(position: Sequence[float]) -> str:
     """The module that carries a hardpoint at a place: its section's works."""
-    return _key(str(section_at(np.asarray(position, dtype=float))[0]), WORKS)
+    return key(str(section_at(np.asarray(position, dtype=float))[0]), WORKS)
 
 
 # --- collision ---------------------------------------------------------------------------------------------------------------------
@@ -224,34 +222,29 @@ def _hull(name: str, points: np.ndarray) -> col.Shape:
     return shape
 
 
+def hollows() -> tuple[collision.Hollow, ...]:
+    """The boxes the collision leaves open: the bays, and where the print's parts gave way to the ship's own."""
+    return (*bays.HOLLOWS, *fore.HOLLOWS, *stern.HOLLOWS)
+
+
 @functools.lru_cache(maxsize=1)
 def shapes() -> dict[str, tuple[col.Shape, ...]]:
     """Each section's collision: a hull round each of its cells (``parts/ea_warlock_collision.py``)."""
+    return _named(collision.pieces(source.solid(), hollows()), "")
+
+
+@functools.lru_cache(maxsize=1)
+def frame_shapes() -> dict[str, tuple[col.Shape, ...]]:
+    """Each section's hulls round what was built on the ship: the bays' frames, the bow cannon and its drums, the neck's flanks and the bells."""
+    return _named((*bays.solids(), *fore.solids(), *stern.solids()), FRAMES + "_")
+
+
+def _named(pieces: Sequence[tuple[str, np.ndarray]], prefix: str) -> dict[str, tuple[col.Shape, ...]]:
     out: dict[str, list[col.Shape]] = {}
-    for section, points in collision.pieces(surface().soup[..., :3]):
+    for section, points in pieces:
         group = out.setdefault(section, [])
-        group.append(_hull(f"{section}_{len(group):02d}", points))
+        group.append(_hull(f"{section}_{prefix}{len(group):02d}", points))
     return {k: tuple(v) for k, v in out.items()}
-
-
-# --- the bay and the docking panels ------------------------------------------------------------------------------------------------
-# The launch bay behind the eight-sided panel over the boom's root: its door's middle, its size and how deep the room behind it is taken
-# to be. The oval docking panel on each of the lower block's flanks: its middle and half its length.
-BAY_DOOR, BAY_SIZE, BAY_DEEP_M = (0.0, -17.6, 513.5), (44.0, 13.9), 60.0
-BAY_CRAFT, BAY_CRAFT_COUNT = "starfury_ally", 12  # the catalogue's pooled Starfury (data/capitals/loadouts.json, launches)
-DOCK_AT, DOCK_R = (64.3, -72.7, 810.3), 11.0
-
-
-def bay_points(bay_glow: Sequence[float]) -> list[cp.Hardpoint]:
-    """The launch bay with its lamp, and the docking panels."""
-    ahead, up = (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)
-    (w, h), (x, y, z) = BAY_SIZE, BAY_DOOR
-    params = {"exit": (x, y, z - 11.0), "mouth_m": [w, h], "depth_m": BAY_DEEP_M, "craft": BAY_CRAFT, "capacity": BAY_CRAFT_COUNT, "recovers": True}
-    light = {"role": "bay", "colour": [round(float(c), 4) for c in bay_glow], "range_m": round(2.0 * (w + h), 2)}
-    out = [cp.Hardpoint("bay_fore", cp.BAY, (x, y, z + 0.5 * BAY_DEEP_M), ahead, up, params), cp.Hardpoint("bay_fore_light", cp.LIGHT, (x, y, z - 6.0), ahead, up, light)]
-    for side, sign in (("r", 1.0), ("l", -1.0)):
-        out.append(cp.Hardpoint(f"dock_{side}", cp.DOCK, (sign * DOCK_AT[0], *DOCK_AT[1:]), (sign, 0.0, 0.0), up, {"radius_m": DOCK_R}))
-    return out
 
 
 # --- the modules -------------------------------------------------------------------------------------------------------------------
@@ -276,16 +269,17 @@ def modules(s: Style, points: Sequence[cp.Hardpoint], armor: SeamLayout) -> list
     out = []
     for name in dict.fromkeys(section.tolist()):
         drawn = [k for k in (WORKS, PLATES, ARMOR) if ((section == name) & (kind == k)).any()]
-        lost = [p.name for k in (ARMOR, PLATES, WORKS) if k not in drawn for p in carried.get(_key(name, k), ())]
+        lost = [p.name for k in (ARMOR, PLATES, WORKS) if k not in drawn for p in carried.get(key(name, k), ())]
         if lost:
             raise ValueError(f"section {name!r} draws nothing that carries {lost}")
         # The section's hulls are dealt out among its modules, so each is solid: a hull stops a shot whichever module holds it.
         solid = shapes().get(name, ())
         for at, k in enumerate(drawn):
-            mine, key = (section == name) & (kind == k), _key(name, k)
+            mine, mark = (section == name) & (kind == k), key(name, k)
             hulls = [np.asarray(shape.points) for shape in solid[at::len(drawn)]]
-            module = module_of(key, name, soup[mine], role[mine], s, carried.get(key, ()), SKIN_OF[k], hulls)
+            module = module_of(mark, name, soup[mine], role[mine], s, carried.get(mark, ()), SKIN_OF[k], hulls)
             out.append(dataclasses.replace(module, part=module.part.with_seams(armor)) if k == ARMOR else module)
     return out
 
-__all__ = ["ARMOR", "ENGINES", "LENGTH_M", "PLATES", "WORKS", "Engine", "Surface", "bay_points", "engine_points", "home", "in_throat", "kinds", "modules", "roles", "section_at", "shapes", "surface"]
+
+__all__ = ["ARMOR", "ENGINES", "FITTINGS", "FRAMES", "LENGTH_M", "PLATES", "WORKS", "Engine", "Surface", "engine_points", "frame_shapes", "hollows", "home", "in_throat", "key", "kinds", "modules", "roles", "section_at", "shapes", "surface"]

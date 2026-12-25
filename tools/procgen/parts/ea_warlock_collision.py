@@ -12,9 +12,12 @@ from __future__ import annotations
 
 import functools
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
+
+from .ea_warlock_strip import without
 
 CELLS_FILE = Path(__file__).with_name("ea_warlock_data") / "collision.json"  # written by tools/refview/ea_warlock_collision.py
 LINE_M = 2.0  # the inside test's lines stand this far apart
@@ -24,11 +27,22 @@ MIN_POINTS = 12
 _COLUMNS, _HEIGHTS = 4096, 8192.0  # the line keys' packing: lines across, meters along
 
 
+Hollow = tuple[float, float, float, float, float, float]  # x0, y0, z0, x1, y1, z1
+
+
+def opened(tris: np.ndarray, hollows: Sequence[Hollow]) -> np.ndarray:
+    """The skin's faces outside the hollows."""
+    for x0, y0, z0, x1, y1, z1 in hollows:
+        tris = without(tris, ((x0, x1), (y0, y1), (z0, z1)))
+    return tris
+
+
 class Solid:
     """What the skin holds. A point is inside when a line from it leaves the skin more often than it enters it, along at least two of
     the three axes: the model's few doubled and open faces fool one axis at a place, seldom two."""
 
-    def __init__(self, tris: np.ndarray) -> None:
+    def __init__(self, tris: np.ndarray, hollows: Sequence[Hollow] = ()) -> None:
+        self.hollows = np.asarray(hollows, dtype=float).reshape(-1, 6)  # what is open although the skin goes round it
         self.lo = tris.reshape(-1, 3).min(axis=0) - LINE_M
         self.axes = [self._crossings(tris, axis) for axis in range(3)]
 
@@ -74,7 +88,10 @@ class Solid:
             here = np.searchsorted(key, base + (p[:, axis] - self.lo[axis]), "right")
             end = np.searchsorted(key, base + _HEIGHTS, "left")
             votes += (total[end] - total[here]) > 0.5
-        return votes >= 2
+        inside = votes >= 2
+        for box in self.hollows:
+            inside &= ~((p > box[:3]) & (p < box[3:])).all(axis=1)
+        return inside
 
 
 @functools.lru_cache(maxsize=1)
@@ -97,11 +114,12 @@ def _sides(lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
     return np.concatenate(out)
 
 
-def pieces(tris: np.ndarray) -> list[tuple[str, np.ndarray]]:
-    """Each cell's section and the points its hull goes round."""
+def pieces(tris: np.ndarray, hollows: Sequence[Hollow] = ()) -> list[tuple[str, np.ndarray]]:
+    """Each cell's section and the points its hull goes round: ``tris`` is the closed skin, ``hollows`` the boxes left open in it."""
     from tools.refview.compare import clip_slab  # noqa: PLC0415
 
-    solid = Solid(tris)
+    solid = Solid(tris, hollows)
+    tris = opened(tris, hollows)
     low, high = tris.min(axis=1), tris.max(axis=1)
     out = []
     for section, boxes in cells():

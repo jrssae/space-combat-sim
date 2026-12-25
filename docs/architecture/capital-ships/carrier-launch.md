@@ -47,6 +47,10 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   the places beside its lane where its craft stand in sight. A launch empties one and comes over into the lane in `LIFT_S` (`Row::stand`), a landing fills
   one; `match_stands` keeps them in step with the stock. A carrier with a big gun sends nobody out and lets nobody in while it takes the
   ship's power (`held_back`). A bay takes its `craft` and any its `poses` name (the Kestrel).
+  **Roles.** A bay's `launches` and `recovers` list the types that leave by it and that come home to it; a list left out means every
+  craft the bay takes (`BayBerths.launched_by`, `recovered_by`; `CarrierCradles.launches`, `recovers`). The Warlock's bow bay launches
+  its Starfuries three abreast and recovers none; the bay in each flank takes them home, both at once, and is where its shuttles leave
+  and land. The hangar holds as many craft of a type as the bays it leaves by have room for (`capacity_for`).
 - **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a
   `TrafficControl` (`traffic`, label `<ship> hangar` or `<ship> pads`, on the `atc` console) with `HangarTraffic` rules; no
   bay keeps a queue of its own. A launch order is one ticket of craft still to be made (`TrafficControl.ask_unmade`): a
@@ -67,7 +71,8 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   `tests/unit/test_bays_keep_no_queue.gd`.
 - **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
   mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²), then flies on by itself for `run_out_m` along its own way
-  (`BayHolds.way_out`, fanned) before its pilot takes it: one with nobody to fight stops there. A
+  (`BayHolds.way_out`, fanned) before its pilot takes it: one with nobody to fight stops there. Where the hull reaches out over
+  the mouth it first flies `straight_m` on along its lane, to turn only once it is past that (the Warlock's upper cannon). A
   lift row first rises `elevator_travel_m` over `LIFT_S` (4 s, eased). A recalled craft flies round the hull to its hold place
   from in front, stops there, joins its lane's axis once cleared and comes to its approach point (`lane_velocity`), is drawn in at a walk (`BAY_ENTRY_MPS`,
   30 m/s at most), and in a lift bay waits on the floor (`EVENT_IN_BAY`) until the lift takes the craft aboard down

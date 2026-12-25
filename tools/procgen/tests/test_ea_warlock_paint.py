@@ -8,6 +8,7 @@ import unittest
 import numpy as np
 
 from tools.procgen.core.seams import Relief
+from tools.procgen.parts import ea_warlock_fore as fore
 from tools.procgen.parts import ea_warlock_guns as guns
 from tools.procgen.parts import ea_warlock_paint as paint
 from tools.procgen.styles.ea_warlock import LAMP_GREEN, LAMP_RED, ea_warlock, trim_paints
@@ -65,7 +66,7 @@ class TrimAndLightTests(unittest.TestCase):
 
     def test_a_pods_recess_glows_round_its_dark_tubes(self) -> None:
         ahead = np.array([[0.0, 0.0, -1.0]])
-        tube = np.array([[guns.POD_TUBE_X[0], guns.POD_TUBE_Y[0], guns.POD_FACE_Z]])
+        tube = np.array([[guns.POD_TUBE_X[0], guns.POD_TUBE_Y[0], fore.LID_Z]])
         self.assertEqual(float(paint.tube_lids(tube, ahead)[0]), 1.0)
         self.assertEqual(float(paint.pod_light(tube, ahead)[0]), 0.0, "a tube is dark")
         wall = np.array([[0.5 * sum(paint.POD_X), paint.POD_Y[0] + 1.0, 0.5 * sum(paint.POD_Z)]])
@@ -82,8 +83,8 @@ class TrimAndLightTests(unittest.TestCase):
         self.assertEqual(float(paint.flank_bars(rows * (-1.0, 1.0, 1.0), np.repeat([[-1.0, 0.0, 0.0]], 200, axis=0)).mean()), float(out_r.mean()), "the same to port")
 
     def test_the_marks_and_the_lamps(self) -> None:
-        points = {p.name: p for p in paint.points(LAMP_RED, LAMP_GREEN)}
-        self.assertEqual(sorted(points), sorted(["mark_name_r", "mark_name_l", "mark_emblem_r", "mark_emblem_l", "tip_bow",
+        points = {p.name: p for p in paint.points(LAMP_RED, LAMP_GREEN, [(1.0, 160.0, 700.0)])}
+        self.assertEqual(sorted(points), sorted(["mark_name_r", "mark_name_l", "mark_emblem_r", "mark_emblem_l", "tip_bow", "tip_hood", "tip_mast_1",
                                                  *(f"tip_roof_{k}_{s}" for k in (1, 2) for s in "rl")]))
         self.assertGreater(points["mark_emblem_r"].position[2], points["mark_name_r"].position[2], "the emblem aft of the name")
         self.assertAlmostEqual(points["mark_name_r"].position[0], -points["mark_name_l"].position[0])

@@ -32,8 +32,8 @@ static var _plume_mesh: ArrayMesh = null
 static var _capital_mesh: ArrayMesh = null
 # Instanced ships share one plume material per engine colour.
 static var _instanced_materials: Dictionary[Color, Material] = {}
-# Big ships share one per engine color.
-static var _capital_materials: Dictionary[Color, Material] = {}
+# Big ships share one per engine color and heart.
+static var _capital_materials: Dictionary[Array, Material] = {}
 
 
 ## A basis whose +Y axis is `exhaust` (any length; zero falls back to +Z) and whose other axes are arbitrary but
@@ -158,14 +158,16 @@ static func capital_mesh() -> ArrayMesh:
 	return _capital_mesh
 
 
-## The material of `capital_mesh` in `color`, shared by every big ship of that color.
-static func capital_material(color: Color) -> Material:
-	if not _capital_materials.has(color):
+## The material of `capital_mesh` in `color`, its heart so white (1: all white), shared by every big ship of that light.
+static func capital_material(color: Color, heart_white: float = 1.0) -> Material:
+	var key: Array = [color, heart_white]
+	if not _capital_materials.has(key):
 		var made := ShaderMaterial.new()
 		made.shader = CAPITAL_SHADER
 		made.set_shader_parameter(&"glow", color)
-		_capital_materials[color] = made
-	return _capital_materials[color]
+		made.set_shader_parameter(&"heart_white", heart_white)
+		_capital_materials[key] = made
+	return _capital_materials[key]
 
 
 ## An own copy of `base` in `color`.

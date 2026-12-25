@@ -3,8 +3,8 @@
 
 Every turret turns all the way round, and beside most of them something stands higher than their seat: the aft house, a fin, the
 upper works, another seat's base. Each barrel is swept as a tube, ``SPARE_M`` wider than it is and that much longer, from where it
-leaves its house to past its muzzle, through every bearing and tilt, against the hull's solid (``parts/ea_warlock_collision.Solid``)
-and against every other turret within its reach as that one rests. A bearing's floor is the lowest tilt with nothing in the way from
+leaves its house to past its muzzle, through every bearing and tilt, against the hull's solid (``parts/ea_warlock_collision.Solid``),
+what was built on it and every other turret within its reach as that one rests. A bearing's floor is the lowest tilt with nothing in the way from
 there up to ``TOP_DEG``.
 
 Bearings are a mount's own (``src/capital/capital_gun_arcs.gd``): from the ship's dead ahead, positive toward the side away from the
@@ -26,6 +26,7 @@ if __package__ in (None, ""):
 
 from tools.procgen.parts import ea_warlock_collision as cells
 from tools.procgen.parts import ea_warlock_guns as guns
+from tools.procgen.parts import ea_warlock_turrets as turrets
 from tools.procgen.parts import ea_warlock_hull as hull
 from tools.procgen.parts import ea_warlock_source as source
 from tools.procgen.styles.ea_warlock import ea_warlock
@@ -43,16 +44,31 @@ LICENCE = ("CC BY-SA (https://creativecommons.org/licenses/by-sa/3.0/): measured
 
 def tube(kind: str, hand: int) -> np.ndarray:
     """Points on the barrels' tubes in the tilting frame (the pin at its origin, the barrels along -z): ``(n, 3)``."""
-    s = guns.split(kind)
+    s = turrets.GUNS[kind]
     length = float(s.pin_z - s.muzzle_z)
     along = np.arange(length - guns.FORE_M[kind], length + SPARE_M + 1e-9, ALONG_M)
     turn = 2.0 * np.pi * np.arange(RING) / RING
     ring = (s.radius + SPARE_M) * np.stack([np.cos(turn), np.sin(turn)], axis=1)
     out = []
-    for x, _ in s.axes:
+    for x in s.axes:
         a, r = np.meshgrid(along, np.arange(RING), indexing="ij")
         out.append(np.stack([hand * x + ring[r.ravel(), 0], ring[r.ravel(), 1], -a.ravel()], axis=1))
     return np.concatenate(out)
+
+
+class Framed:
+    """What was built on the hull, by its collision hulls."""
+
+    def __init__(self) -> None:
+        self.shapes = [shape for group in hull.frame_shapes().values() for shape in group]
+
+    def holds(self, points: np.ndarray) -> np.ndarray:
+        out = np.zeros(len(points), dtype=bool)
+        for shape in self.shapes:
+            low, high = shape.points.min(axis=0), shape.points.max(axis=0)
+            if np.all(points.min(axis=0) < high) and np.all(points.max(axis=0) > low):
+                out |= (points @ np.asarray(shape.faces.normals).T <= np.asarray(shape.faces.offsets)).all(axis=1)
+        return out
 
 
 def beside(seat: dict, resting: dict[str, np.ndarray]) -> list[cells.Solid]:
@@ -66,7 +82,7 @@ def beside(seat: dict, resting: dict[str, np.ndarray]) -> list[cells.Solid]:
     return out
 
 
-def floors(seat: dict, solids: list[cells.Solid]) -> list[tuple[float, float]]:
+def floors(seat: dict, solids: list[cells.Solid | Framed]) -> list[tuple[float, float]]:
     """A seat's floor as ``(bearing, lowest tilt)`` points (``line``), or nothing when its barrels dip all the way everywhere."""
     kind, hand = seat["kind"], int(seat.get("hand", 1))
     pivot, up = np.array(seat["pivot"], dtype=float), np.array([0.0, float(seat["side"]), 0.0])
@@ -127,12 +143,12 @@ def over(points: list[tuple[float, float]], bearings: np.ndarray) -> np.ndarray:
 
 
 def main() -> int:
-    solid = cells.Solid(hull.surface().soup[..., :3])
+    solid, framed = cells.Solid(source.solid(), hull.hollows()), Framed()
     resting = {name: mesh.vertices[mesh.faces][..., :3] for name, mesh in guns.at_rest(ea_warlock().style)}
     rows = {}
     for seat in source.seats():
         near = beside(seat, resting)
-        found = floors(seat, [solid, *near])
+        found = floors(seat, [solid, framed, *near])
         name = guns.mount_name(seat)
         if found:
             rows[name] = [[b, f] for b, f in found]

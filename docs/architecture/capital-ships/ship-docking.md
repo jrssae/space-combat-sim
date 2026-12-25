@@ -77,8 +77,9 @@ data/scenarios/liner_dock.json      the player in a Starfury 1.5 km off an Asimo
   cradle is kept; while `passing` the door is open and nothing of the hangar's goes out or in) and
   `mouth_in_use(bay)` (a visitor waits while one of the hangar's craft is in the mouth). One visitor passes at a time
   (`BerthTraffic.mouth_free`).
-  Berths side by side (`berth_across_m`: the Primus's) give the place of the craft's middle.
-  **A berth for visitors alone** (Q284: the Asimov's third, `visitor` in the hardpoint's `berth_use`) names no craft, so the hangar
+  Berths side by side (`berth_across_m`: the Primus's, the Warlock's flank bays) give the place of the craft's middle; a visitors' one
+  among them gives the point of the deck under the visitor's stern.
+  **A berth for visitors alone** (Q284: the Asimov's third, and one in each of the Warlock's flank bays; `visitor` in the hardpoint's `berth_use`) names no craft, so the hangar
   neither counts it as room for its own nor sends them there (`BayBerths.is_visitors`), and the ship's own craft do not reserve it.
   `BayMouthFit` (pure) says who may use it: a craft's collision outline seen from ahead, its wings folded where it has a fold, against
   the mouth's corners (`aperture_outline`), at the height where the frame is farthest from it: 2 m to spare all round, 1 m over the

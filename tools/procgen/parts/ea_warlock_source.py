@@ -4,11 +4,11 @@ The model is Mike1701's print model of the Warlock (Thingiverse thing:417538, CC
 ``assets/source/ea_warlock/`` under Git LFS (docs/third-party.md, "Reference-derived data"). Where the file there is still an LFS
 pointer (a clone without ``git lfs``), the asset cannot be built.
 
-It is one welded shell of 483 012 faces, a third of them its 36 turrets. :func:`hull` is the shell without the turrets, the hole under
-each closed in the plane it was cut in and the whole thinned to the game's budget (``core/decimate``: flat plates lose their spare
-faces first, so every corner stays). :func:`turret` is one turret of each kind in its own frame, closed underneath, as the rigs draw
-it. Where each turret stands is the measured table's (``parts/ea_warlock_data/seats.json``, written by
-``tools/refview/ea_warlock_measure.py``).
+It is one welded shell of 483 012 faces, a third of them its 36 turrets. :func:`bare` is the shell without the turrets, the hole under
+each closed in the plane it was cut in; :func:`solid` takes the print's thick fittings off it (``parts/ea_warlock_strip.py``) and thins
+it to the game's budget (``core/decimate``: flat plates lose their spare faces first, so every corner stays); :func:`hull` is what is
+drawn of it, cut open where parts of ours stand. Where each turret stands is the measured table's
+(``parts/ea_warlock_data/seats.json``, written by ``tools/refview/ea_warlock_measure.py``).
 """
 
 from __future__ import annotations
@@ -23,12 +23,12 @@ import numpy as np
 from ..core.context import REPO_ROOT
 from ..core.decimate import decimate
 from ..core.fbx import ear_clip
+from . import ea_warlock_strip as strip
 
 MODEL_FILE = REPO_ROOT / "assets" / "source" / "ea_warlock" / "EA-Warlock_destroyer_1992m.stl"
 DATA = Path(__file__).with_name("ea_warlock_data") / "seats.json"
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"  # how a file Git LFS has not fetched begins
-HULL_FACES = 84_000  # what the hull without its turrets is thinned to
-TURRET_FACES = {"big": 1500, "small": 820}  # one turret's housing
+HULL_FACES = 42_000  # what the hull without its turrets and the print's fittings is thinned to
 BIG, SMALL = "big", "small"
 
 
@@ -101,24 +101,17 @@ def bare() -> tuple[np.ndarray, np.ndarray]:
     return v[used], index.reshape(-1, 3)
 
 
-@functools.lru_cache(maxsize=2)
-def hull(faces: int = HULL_FACES) -> tuple[np.ndarray, np.ndarray]:
-    """The hull as drawn: :func:`bare` thinned to about ``faces``."""
-    return decimate(*bare(), faces)
+@functools.lru_cache(maxsize=1)
+def solid() -> np.ndarray:
+    """The hull without the print's fittings, thinned: triangles that close all round."""
+    vertices, faces = decimate(*strip.lifted(*bare(), _measure().rim_loops), HULL_FACES)
+    return vertices[faces]
 
 
-@functools.lru_cache(maxsize=2)
-def turret(kind: str) -> np.ndarray:
-    """One turret of a kind as triangles in its own frame (x to its right, y out of the hull, z aft along its barrels; the origin where
-    its turning axis meets its underside), closed underneath. A small one has its long barrel to its right."""
-    measure = _measure()
-    v, f = measure.ship()
-    s = seat(measure.FIRST[kind])
-    own = f[measure.turret_faces(s["name"], s["cut_y"])]
-    whole = np.concatenate([own, _caps(v, own, turned=False)])
-    axes = measure.frame(s["rest_deg"], s["side"])
-    tris = (v[whole] - np.asarray(s["pivot"])) @ axes.T
-    return tris if s.get("hand", 1) > 0 else (tris * np.array([-1.0, 1.0, 1.0]))[:, ::-1]
+@functools.lru_cache(maxsize=1)
+def hull() -> np.ndarray:
+    """The hull's triangles as drawn: :func:`solid` opened where the ship's own fittings and bays stand."""
+    return strip.carved(solid())
 
 
-__all__ = ["BIG", "DATA", "HULL_FACES", "LFS_POINTER", "MODEL_FILE", "SMALL", "TURRET_FACES", "bare", "hull", "missing", "reference", "seat", "seats", "table", "turret"]
+__all__ = ["BIG", "DATA", "HULL_FACES", "LFS_POINTER", "MODEL_FILE", "SMALL", "bare", "hull", "missing", "reference", "seat", "seats", "solid", "table"]

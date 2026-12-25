@@ -5,10 +5,10 @@ extends GutTest
 ## the same ones. A gravity drive gets them by its spec alone. Every hull that burns brings the data it needs. How it looks is (H).
 
 const HULLS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_asimov", &"ea_mining_transport", &"ea_explorer", &"ea_hyperion", &"capital_test_cruiser", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier", &"drazi_stormfalcon",
-		&"isa_victory"]
+		&"ea_warlock", &"isa_victory"]
 const CRUISER: StringName = &"capital_test_cruiser"
 ## The capitals that draw plumes; every other's hull still paints its engines' light, or its drive shows none.
-const BURNING: Array[StringName] = [&"capital_test_cruiser", &"drazi_stormfalcon", &"ea_asimov", &"ea_explorer", &"ea_hyperion", &"ea_mining_transport", &"ea_nova", &"ea_omega", &"isa_victory", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier"]
+const BURNING: Array[StringName] = [&"capital_test_cruiser", &"drazi_stormfalcon", &"ea_asimov", &"ea_explorer", &"ea_hyperion", &"ea_mining_transport", &"ea_nova", &"ea_omega", &"ea_warlock", &"isa_victory", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier"]
 const SPEED_UP: float = 4.0
 ## Faster than any helm gets to in a test, so its mains stay at full.
 const FAR_OFF_MPS: float = 400.0
@@ -160,6 +160,17 @@ func test_the_shader_leaves_the_fade_by_distance_alone() -> void:
 	assert_null(writes.search(code), "no write to ALPHA")
 	assert_eq(CapitalPlumes.SEEN_TO_M - CapitalPlumes.FADE_M, 9000.0, "the fade starts")
 	assert_eq(CapitalPlumes.SEEN_TO_M + CapitalPlumes.FADE_M, 10000.0, "and ends where the tier begins")
+
+
+func test_the_heart_of_the_light_is_white_unless_the_hull_says_otherwise() -> void:
+	assert_eq(ShipSpec.new().engine_heart_white, 1.0)
+	var red: Color = Color(1.9, 0.1, 0.16)
+	var white: ShaderMaterial = PlumeMeshes.capital_material(red) as ShaderMaterial
+	var pink: ShaderMaterial = PlumeMeshes.capital_material(red, 0.5) as ShaderMaterial
+	assert_eq(float(white.get_shader_parameter(&"heart_white")), 1.0)
+	assert_eq(float(pink.get_shader_parameter(&"heart_white")), 0.5)
+	assert_ne(white, pink, "two hearts, two materials")
+	assert_same(PlumeMeshes.capital_material(red, 0.5), pink, "one light, one material")
 
 
 func test_a_tilted_engines_mouth_stands_upright() -> void:

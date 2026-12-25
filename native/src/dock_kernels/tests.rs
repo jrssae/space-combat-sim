@@ -281,7 +281,7 @@ fn fly(row: &mut Row, mut at: Vector3, seconds: f64, done: impl Fn(&Out) -> bool
 fn a_launch_with_a_run_out_flies_on_out_of_its_lane_before_it_is_let_go() {
     let mut row = bay_row(PHASE_LAUNCH, 0.0);
     let way = normalized(v(0.1, 0.2, -1.0));
-    row.set_run_out(way, 200.0);
+    row.set_run_out(way, 200.0, 0.0);
     let mut last = step_row(&mut row, &still(), Vector3::ZERO, Vector3::ZERO, 15.0, 700.0, 1.0 / 60.0);
     while last.event == EVENT_NONE {
         last = step_row(&mut row, &still(), Vector3::ZERO, Vector3::ZERO, 15.0, 700.0, 1.0 / 60.0);
@@ -297,9 +297,25 @@ fn a_launch_with_a_run_out_flies_on_out_of_its_lane_before_it_is_let_go() {
     assert!(close(neg(col_c(&end.basis)), way, 1e-4), "nose along it");
     // One that cannot fly is let go all the same.
     let mut stuck = bay_row(PHASE_CLEAR, 0.0);
-    stuck.set_run_out(way, 200.0);
+    stuck.set_run_out(way, 200.0, 0.0);
     let ticks = (0..2000).take_while(|_| step_row(&mut stuck, &still(), start, Vector3::ZERO, 15.0, 700.0, 1.0 / 60.0).event == EVENT_NONE).count();
     assert!((ticks as f64 / 60.0 - RUN_OUT_MAX_S).abs() < 0.1, "{ticks} ticks");
+}
+
+#[test]
+fn a_launch_under_an_overhang_flies_straight_on_before_it_turns_out_of_its_lane() {
+    let mut row = bay_row(PHASE_CLEAR, 0.0);
+    let (ahead, way) = (row.out_axis, normalized(v(0.0, 0.5, -1.0)));
+    row.set_run_out(way, 200.0, 360.0);
+    let start = docked_origin(&row, row.launch_m as f32);
+    let (path, end) = fly(&mut row, start, 20.0, |o| o.event != EVENT_NONE);
+    assert_eq!(end.expect("it is let go").event, EVENT_RELEASED);
+    for at in &path {
+        let gone = sub(*at, start);
+        assert!(dot(gone, ahead) > 358.0 || length(sub(gone, scale(ahead, dot(gone, ahead)))) < 0.1, "on its lane's axis: {gone:?}");
+    }
+    let turned = sub(sub(path[path.len() - 1], start), scale(ahead, 360.0));
+    assert!((dot(turned, way) - 200.0).abs() < 4.0, "and 200 m along its own way: {turned:?}");
 }
 
 #[test]

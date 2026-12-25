@@ -20,6 +20,7 @@ const DEFAULTS: Dictionary = {
 	"approach_m": 60.0,  # a returning craft is taken in this far outside the mouth
 	"prow_m": 0.0,  # the hull reaches this far past the approach point beside a bay: a returning craft goes round that
 	"clear_m": 40.0,  # a launch lets go this far past the mouth
+	"straight_m": 0.0,  # from there straight on this far, out from under what the hull reaches over its mouth
 	"run_out_m": 300.0,  # and flies on this far, out of the lane, before its pilot takes it
 	"wing_reach_m": 4000.0,  # a wing keeps this near the hull (0: no limit),
 	"ordered_reach_m": 10000.0,  # one sent at a target this near (0: no limit)

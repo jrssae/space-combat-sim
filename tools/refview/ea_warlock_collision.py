@@ -27,6 +27,7 @@ if __package__ in (None, ""):
 from tools.procgen.core import collision as col
 from tools.procgen.parts import ea_warlock_collision as cells
 from tools.procgen.parts import ea_warlock_hull as hull
+from tools.procgen.parts import ea_warlock_source as source
 
 VOXEL_M = 4.0
 OPEN_STEPS = 3  # an empty box this many steps off the ship is open space
@@ -62,7 +63,8 @@ class Grid:
     """The ship in boxes: ``full``, ``shell`` (the full ones with an empty neighbor) and ``depth`` (an empty one's steps off the ship)."""
 
     def __init__(self, tris: np.ndarray) -> None:
-        solid = cells.Solid(tris)
+        solid = cells.Solid(tris, hull.hollows())
+        tris = cells.opened(tris, hull.hollows())
         points = tris.reshape(-1, 3)
         self.origin = points.min(axis=0) - VOXEL_M
         shape = np.ceil((points.max(axis=0) - self.origin) / VOXEL_M).astype(int) + 1
@@ -209,7 +211,7 @@ def search(tris: np.ndarray) -> tuple[Grid, list[Cell]]:
 
 
 def main() -> int:
-    grid, live = search(hull.surface().soup[..., :3])
+    grid, live = search(source.solid())
     live.sort(key=lambda c: (c.section, float(c.lo[2]), float(c.lo[0]), float(c.lo[1])))
     table = [{"section": c.section, "boxes": [[round(float(v), 1) for v in (*(grid.origin + lo * VOXEL_M), *(grid.origin + hi * VOXEL_M))] for lo, hi in c.boxes]}
              for c in live]

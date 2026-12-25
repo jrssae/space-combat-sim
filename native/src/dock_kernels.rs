@@ -155,6 +155,8 @@ pub struct Row {
     /// The way a launched fighter flies on past the mouth and for how far, m (0: let go at the end of the push).
     pub run_out: Vector3,
     pub run_out_m: f64,
+    /// How far it first flies straight on along `out_axis` before it turns that way, m: from under what stands out over the mouth.
+    pub straight_m: f64,
     /// What the fighter pushes sideways with, m/s2 (0: as hard as it brakes).
     pub side_mps2: f32,
     /// Where a returning fighter waits to be cleared in, the carrier's frame (none: it flies to its approach point).
@@ -197,6 +199,7 @@ impl Row {
             bay: false,
             run_out: Vector3::ZERO,
             run_out_m: 0.0,
+            straight_m: 0.0,
             side_mps2: 0.0,
             hold: None,
             further_m: 0.0,
@@ -245,8 +248,9 @@ impl Row {
         }
     }
 
-    /// A launch flies on along `way` for `distance_m` after its push, before it is let go.
-    pub fn set_run_out(&mut self, way: Vector3, distance_m: f64) {
+    /// After its push a launch flies straight on for `straight_m`, then along `way` for `distance_m`, before it is let go.
+    pub fn set_run_out(&mut self, way: Vector3, distance_m: f64, straight_m: f64) {
+        self.straight_m = straight_m.max(0.0);
         self.run_out = normalized(way);
         self.run_out_m = distance_m.max(0.0);
     }
@@ -566,12 +570,15 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
         PHASE_CLEAR => {
             row.age_s += delta;
             let offset = sub(position, carrier.position);
-            let run = dot(sub(xform_inv(&carrier.basis, offset), on_lane(row, row.launch_m as f32).0), row.run_out);
-            let way = xform(&carrier.basis, row.run_out);
+            let gone = sub(xform_inv(&carrier.basis, offset), on_lane(row, row.launch_m as f32).0);
+            let straight = row.straight_m > 0.0 && f64::from(dot(gone, row.out_axis)) < row.straight_m;
+            let run = dot(sub(gone, scale(row.out_axis, row.straight_m as f32)), row.run_out);
+            let way = xform(&carrier.basis, if straight { row.out_axis } else { row.run_out });
+            let longest_s = RUN_OUT_MAX_S + row.straight_m / RUN_OUT_MPS;
             let back = neg(way);
             let right = normalized(cross(col_b(&attitude), back));
             Out {
-                event: if f64::from(run) >= row.run_out_m || row.age_s >= RUN_OUT_MAX_S { EVENT_RELEASED } else { EVENT_NONE },
+                event: if (!straight && f64::from(run) >= row.run_out_m) || row.age_s >= longest_s { EVENT_RELEASED } else { EVENT_NONE },
                 position,
                 basis: Basis::from_cols(right, cross(back, right), back),
                 velocity: add(if carrier.swinging { carrier.velocity } else { ride(offset) }, scale(way, RUN_OUT_MPS as f32)),

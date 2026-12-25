@@ -118,11 +118,12 @@ impl ScsDockRows {
         Bend::new(out, corner_m, way, round_m).map_or_else(|| f64::from(rel.dot(out)), |b| b.along(out, rel))
     }
 
-    /// The launch of `key` flies on along `way` (the carrier's frame) for `distance_m` past its push before it is let go.
+    /// The launch of `key` flies straight on for `straight_m` past its push, then along `way` (the carrier's frame) for `distance_m`,
+    /// before it is let go.
     #[func]
-    fn set_run_out(&mut self, key: i64, way: Vector3, distance_m: f64) {
+    fn set_run_out(&mut self, key: i64, way: Vector3, distance_m: f64, straight_m: f64) {
         if let Some(i) = self.keys.iter().position(|&k| k == key) {
-            self.rows[i].set_run_out(way, distance_m);
+            self.rows[i].set_run_out(way, distance_m, straight_m);
         }
     }
 

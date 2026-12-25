@@ -109,6 +109,23 @@ func test_a_big_hall_launches_from_lanes_at_its_back_and_single_bays_from_mid_ha
 	assert_true(h.takes(0, &"starfury_ally") and not h.takes(0, &"ea_shuttle"))
 
 
+func test_a_bay_sends_out_and_takes_home_only_what_its_hardpoint_lists() -> void:
+	var bow := _bay("bay_fore", {"capacity": 12, "launches": ["starfury_ally"], "recovers": []})
+	var flank := _bay("bay_side", {"craft": "ea_shuttle", "capacity": 1, "berth_across_m": [-20.0, 20.0, 0.0], "berth_run_m": [30.0, 30.0, 50.0],
+			"berth_height_m": [-9.5, -8.0, -15.0], "berth_craft": ["starfury_ally", "ea_shuttle", ""], "berth_use": ["", "", "visitor"],
+			"launches": ["ea_shuttle"], "recovers": ["starfury_ally", "ea_shuttle"]})
+	var c: CarrierCradles = BayBerths.of({"bays": [bow, flank]}, HangarRules.DEFAULTS)
+	assert_eq(c.count(), 6, "three lanes in the bow, three berths in the flank")
+	assert_true(c.launches(0, &"starfury_ally") and not c.recovers(0, &"starfury_ally"), "the bow only sends them out")
+	assert_true(c.recovers(3, &"starfury_ally") and not c.launches(3, &"starfury_ally"), "the flank only takes them home")
+	assert_true(c.launches(4, &"ea_shuttle") and c.recovers(4, &"ea_shuttle"), "the shuttle does both there")
+	assert_true(c.crafts[5].is_empty(), "the visitors' berth names no craft")
+	assert_false(c.launches(5, &"ea_shuttle") or c.recovers(5, &"ea_shuttle") or c.recovers(4, &"starfury_ally"))
+	assert_eq(c.nearest_taking(Vector3(0.0, 0.0, -600.0), &"starfury_ally"), 3, "a craft coming home passes the bow over")
+	var plain: CarrierCradles = BayBerths.of({"bays": [_bay("bay_fore", {"capacity": 12, "recovers": true})]}, HangarRules.DEFAULTS)
+	assert_true(plain.launches(0, &"starfury_ally") and plain.recovers(0, &"starfury_ally"), "a bay without lists does both for its craft")
+
+
 func test_a_craft_stands_on_a_bays_floor_and_hangs_by_its_middle_in_a_hall_that_gives_the_middles_place() -> void:
 	var hall := _bay("bay_top", {"berths": 1, "berth_across_m": [0.0], "berth_run_m": [48.0], "berth_height_m": [1.5]})
 	var c: CarrierCradles = BayBerths.of({"bays": [_bay("bay_fore", {"capacity": 1}), hall]}, HangarRules.DEFAULTS)

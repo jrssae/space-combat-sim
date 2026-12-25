@@ -113,7 +113,7 @@ func _ready() -> void:
 		_levels.fill(spec.engine_idle_glow)  # it comes into play as it coasts: the surface rests at the same level until then
 		return
 	multimesh = _empty_multimesh(_names.size())
-	material_override = PlumeMeshes.capital_material(glow_color)
+	material_override = PlumeMeshes.capital_material(glow_color, ship.spec.engine_heart_white)
 	_upload()
 
 

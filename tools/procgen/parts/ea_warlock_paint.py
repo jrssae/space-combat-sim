@@ -14,6 +14,7 @@ Frame: the hull's (``parts/ea_warlock_hull.py``). The model is the same on both 
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -24,6 +25,7 @@ from ..core.portable_math import hypot
 from ..core.seams import Feature, Relief, SeamLayout, _keyed_hash, _smooth
 from . import capital as cp
 from . import capital_fittings as fittings
+from . import ea_warlock_fore as fore
 from . import ea_warlock_guns as guns
 from . import ea_warlock_hull as hull
 
@@ -96,7 +98,7 @@ TIP_Z, BAND_Z = 50.0, (150.0, 157.0)  # the yellow tip's end, at the boom's firs
 SLATS_X, SLATS_Y, SLATS_Z = (77.5, 79.0), (-24.0, -14.0), (616.0, 883.0)
 BAR_M, BAR_GAP_M = 3.0, 1.2  # the white bars on them: a bar's height and the dark between two
 # A torpedo pod's recess round its tubes: its box, and a lid's radius.
-POD_X, POD_Y, POD_Z, LID_M, RIM_M = (146.0, 227.5), (-93.5, -37.0), (980.0, 1029.5), 7.6, 8.4
+POD_X, POD_Y, POD_Z, LID_M, RIM_M = (146.0, 227.5), (-94.1, -36.5), (980.0, 1029.5), 7.0, 8.4
 WHITE_GLOW, AMBER_GLOW, WINDOW_GLOW = 0.6, 0.55, 1.0
 
 
@@ -123,7 +125,7 @@ def _from_tube(p: np.ndarray) -> np.ndarray:
 
 
 def tube_lids(p: np.ndarray, n: np.ndarray) -> np.ndarray:
-    return ((_from_tube(p) < LID_M) & (n[:, 2] < -0.5) & (p[:, 2] < guns.POD_FACE_Z + 1.0)).astype(float)
+    return ((_from_tube(p) < LID_M) & (n[:, 2] < -0.5) & (np.abs(p[:, 2] - fore.LID_Z) < 0.5)).astype(float)
 
 
 def pod_light(p: np.ndarray, n: np.ndarray) -> np.ndarray:
@@ -155,10 +157,10 @@ def _mirrored(v: Vec3) -> Vec3:
 def markings(trim: dict[str, Vec3], white: Vec3, amber: Vec3) -> tuple[tuple[str, Marking], ...]:
     """What the hull's maps bake over the base coat, by the module each lies on."""
     out: list[tuple[str, Marking]] = []
-    for name in ("cannons_works", "cannons_plates"):
+    for name in ("cannons_works", "cannons_plates", "cannons_fittings", "cannons_frames"):
         out += [(name, Marking.paint(name, trim["yellow"], boom_tip, placed=True)), (name, Marking.paint(name, trim["red"], boom_band, placed=True))]
     for side in "rl":
-        for kind in (hull.WORKS, hull.PLATES):
+        for kind in (hull.WORKS, hull.PLATES, hull.FITTINGS):
             name = f"magazine_{kind}_{side}"
             out += [(name, Marking.paint(name, trim["black"], tube_lids, placed=True)), (name, Marking.glow(name, amber, AMBER_GLOW, pod_light))]
     for name in ("hangar_works", "hangar_plates"):
@@ -172,18 +174,28 @@ def markings(trim: dict[str, Vec3], white: Vec3, amber: Vec3) -> tuple[tuple[str
     return tuple(out)
 
 
+def clear_boxes() -> list[tuple[Vec3, Vec3]]:
+    """Where no fitting may stand on a wall: the window rows and the marks, each a box's middle and half its size."""
+    out = []
+    for _section, (x, y, z), _right, _up, _facing, (long, _high), *_rest in (*SHOULDER_ROWS, DECK_ROW):
+        out += [((sign * x, y, z), (4.0, 4.0, 0.5 * long + 2.0)) for sign in (1.0, -1.0)]
+    for (y, z), long in ((NAME_AT, 60.0), (EMBLEM_AT, 40.0)):
+        out += [((sign * FLANK_X, y, z), (2.0, 20.0, 0.5 * long)) for sign in (1.0, -1.0)]
+    return out
+
+
 # --- the marks and the lamps -------------------------------------------------------------------------------------------------------
 FLANK_X, PROUD_M = 90.0, 0.05  # the upper flank plates' outer face
 NAME_AT, NAME_M, NAME_INK = (21.5, 853.1), 6.0, (0.8, 0.81, 0.82)  # the name's middle (y, z) on its plate, its letters' height and paint
 EMBLEM_AT, EMBLEM_M = (21.5, 1200.4), 30.0  # the emblem's middle on an aft plate, and its width
 LAMP_PAIRS = ((20.0, 123.4, 640.0), (20.0, 123.4, 1190.0))  # the red lamp pairs on the roof: a lamp each side of the middle
 BOW_LAMP = (136.0, 13.5, 384.0)  # on the bow crossbar's starboard end
-LAMP_M = 1.3
+LAMP_M, HOOD_LAMP_M = 1.3, 3.2
 
 
-def points(red: Vec3, green: Vec3) -> list[cp.Hardpoint]:
-    """The marks the game prints and the tip lights it draws."""
-    out = []
+def points(red: Vec3, green: Vec3, masts: Sequence[Vec3] = ()) -> list[cp.Hardpoint]:
+    """The marks the game prints and the tip lights it draws, one of them on each of ``masts``."""
+    out = [fittings.tip_light(f"tip_mast_{k + 1}", tip, UP, red, LAMP_M, clear_m=0.3) for k, tip in enumerate(masts)]
     for side, sign, way in (("r", 1.0, RIGHT), ("l", -1.0, LEFT)):
         x = sign * (FLANK_X + PROUD_M)
         out.append(fittings.hull_mark(f"mark_name_{side}", (x, *NAME_AT), way, UP, NAME_M, colour=NAME_INK, text="name"))
@@ -191,8 +203,9 @@ def points(red: Vec3, green: Vec3) -> list[cp.Hardpoint]:
         out.append(fittings.hull_image(f"mark_emblem_{side}", (x, *EMBLEM_AT), way, UP, hull_decals.EMBLEM, EMBLEM_M, height))
         for k, (lx, ly, lz) in enumerate(LAMP_PAIRS):
             out.append(fittings.tip_light(f"tip_roof_{k + 1}_{side}", (sign * lx, ly, lz), UP, red, LAMP_M, clear_m=0.5))
+    out.append(fittings.tip_light("tip_hood", fore.HOOD_LAMP, AHEAD, red, HOOD_LAMP_M, clear_m=2.2))
     out.append(fittings.tip_light("tip_bow", BOW_LAMP, RIGHT, green, LAMP_M, clear_m=0.5))
     return out
 
 
-__all__ = ["Diamonds", "Lattice", "armor", "diamond", "markings", "points"]
+__all__ = ["Diamonds", "Lattice", "armor", "clear_boxes", "diamond", "markings", "points"]
