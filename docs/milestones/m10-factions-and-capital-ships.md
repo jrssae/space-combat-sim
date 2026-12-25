@@ -160,7 +160,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T21](m10/T21.md) | F | EA Omega-class destroyer | T19, T62 | Fable | done |
 | [T22](m10/T22.md) | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | in progress |
 | [T23](m10/T23.md) | F | EA Nova-class dreadnought | T19, T62 | Fable | not needed (superseded by T167) |
-| [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | not started |
+| [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | in progress |
 | [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Opus | in progress |
 | [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | in progress |
 | [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | in progress |
@@ -170,10 +170,10 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Opus | in progress |
 | [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | in progress |
 | [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | in progress |
-| [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | not started |
+| [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | in progress |
 | [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | in progress |
 | [T36](m10/T36.md) | F | Vorlon transport, 100 m, with its petals (Q49, Q215) | T06, T19, T62 | Fable | in progress |
-| [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | not started |
+| [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | in progress |
 | [T38](m10/T38.md) | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
 | [T39](m10/T39.md) | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
 | [T91](m10/T91.md) | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, a short guide a context-free agent reads before building a fighter, and the balance harnesses moved into the repo (maintainer 2026-11-29) | T38, T39 | Sonnet | done |
@@ -196,7 +196,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T108](m10/T108.md) | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | done |
 | [T109](m10/T109.md) | G | Names for Earth's civilian ships | T97, T101 | Opus | done |
 | [T110](m10/T110.md) | G | A free camera under the autopilot | T100, T101 | Opus | done |
-| [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | not started |
+| [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | in progress |
 | [T112](m10/T112.md) | E | Fleeing civilians stop short of a station | T100 | Opus | in progress |
 | [T113](m10/T113.md) | - | Shorter test times (moved from M9-T32) | M9's merge into `m10` | Opus | done |
 | [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | in progress |
@@ -275,7 +275,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | in progress |
 | [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not started |
 | [T189](m10/T189.md) | A | A jump gate's forming vortex no longer kills a carrier's fighters that are docking near it | T183, T180 | Opus | in progress |
-| [T190](m10/T190.md) | A | The Thunderbolt's missiles: under the wings, a limited number, for the player and the AI (Q256) | T50 | Opus | not started |
+| [T190](m10/T190.md) | A | The Thunderbolt's missiles: under the wings, a limited number, for the player and the AI (Q256) | T50 | Opus | in progress |
 | [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes from nothing, a few minutes for one changed hull | - | Opus | in progress |
 | [T192](m10/T192.md) | A | One standard cargo box for the Saturns; only the box or the tank comes off, its arm stays (Q261) | T97 | Opus | in progress |
 | [T193](m10/T193.md) | A | The gate jump's camera check that fails, and a Nova that drifts past the gate's mouth | T189 | Opus | in progress |
@@ -306,7 +306,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T223](m10/T223.md) | A | The flashing walls at the section cuts of the Sharlin, Nova, Primus and Omega | T22 | Opus | in progress |
 | [T224](m10/T224.md) | A | Lights off darkens every exterior light, on every carrier and capital (Q345) | T216 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
-| [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
+| [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
 | [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62; the Starfury's generator and style | Fable | in progress |
 | [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | in progress |
