@@ -177,6 +177,7 @@ func test_a_press_switches_the_beams_on_and_the_next_off(p: StringName = use_par
 	assert_true(seat.weapons.beams_on(), "on, with the button let go")
 	assert_eq(main._build_hud_input().beams, "on")
 	assert_eq(beams.lines_last, beams.readiness(seat.capital, FlownWeapons.Mode.BEAMS).size(), "every beam on the trigger is lit")
+	await _ticks(60)  # long enough that the few ticks after the next press do not fill it again
 	await _tap_fire()
 	assert_false(seat.weapons.beams_on())
 	assert_eq(beams.lines_last, 0)
