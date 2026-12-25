@@ -99,6 +99,8 @@ var hold_wanted: bool = false
 ## A capital's jump (`set_hull`) runs in once the host says it has settled on the axis, set before each step, and ends if the
 ## host says it went past the plane with no vortex to take it: it cannot stop short of one that is not open.
 var for_hull: bool = false
+## Set by the host before each step: the gate has not cleared the ship yet. It waits its turn, however long, and lines up after.
+var waiting: bool = false
 var hull_settled: bool = false
 var went_past: bool = false
 
@@ -157,6 +159,9 @@ func step(dt: float, local: Vector3, departure: Vector3, alive: bool, went_throu
 		State.LINE_UP:
 			if went_through:
 				return _abort("went through before lining up")
+			if waiting:
+				state_s = 0.0
+				return out
 			if hull_settled if for_hull else _at_departure(local, departure, closing_mps):
 				_enter(State.RUN_IN)
 				out.append(EV_RUN_IN)

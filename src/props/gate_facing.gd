@@ -82,12 +82,8 @@ static func onto_lane_cap_mps(to_plane_m: float, lateral_m: float, capability: S
 ## the player's run-in waits for a shut vortex), so neither waits for the other. Asked every tick: it also keeps the vortex
 ## open (`Jumpgate`'s extend) only over the ship's last seconds.
 static func due_to_open(gate: Jumpgate, entry: Dictionary, ship: Node3D, local: Vector3) -> bool:
-	var axis: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
-	var moving: Variant = ship.get("linear_velocity")
-	var velocity: Vector3 = moving if moving is Vector3 else Vector3.ZERO
-	var transits: VortexTransits = VortexTransits.for_node(gate)
-	var closing: float = (velocity - (transits.rest_velocity() if transits != null else Vector3.ZERO)).dot(axis)
-	if -local.z <= HELD_SHORT_M and closing < HELD_MPS:
+	var closing: float = _closing_mps(gate, ship)
+	if held_short(gate, ship, local):
 		return true
 	if not entry.has("stop_capability"):  # read once per entry, shared with `GateDepartureOrder`
 		entry["stop_capability"] = GateDepartureOrder.capability_of(ship)
@@ -103,6 +99,26 @@ static func due_to_open(gate: Jumpgate, entry: Dictionary, ship: Node3D, local: 
 	if lead == INF:
 		lead = GateActivation.DURATION_S + VortexTiming.FLASH_S + VortexTiming.GROW_S
 	return eta_s(-local.z, closing, top, capability.a_main if capability != null else 0.0) <= lead + OPEN_SLACK_S
+
+
+## Whether `ship` at `local` (gate-local) waits just short of the plane, all but stopped.
+static func held_short(gate: Jumpgate, ship: Node3D, local: Vector3) -> bool:
+	return -local.z <= HELD_SHORT_M and _closing_mps(gate, ship) < HELD_MPS
+
+
+## Whether a ship held short (`held_short`) needs longer from rest to the plane than a vortex opened for it stays open by itself.
+static func slow_from_rest(gate: Jumpgate, entry: Dictionary, ship: Node3D, local: Vector3) -> bool:
+	var capability: ShipCapability = entry.get("stop_capability")
+	return held_short(gate, ship, local) and capability != null and eta_s(-local.z, 0.0, Jumpgate.AI_RUN_IN_MPS, capability.a_main) \
+			> GateActivation.DURATION_S + VortexTiming.FLASH_S + VortexTiming.GROW_S + OPEN_SLACK_S
+
+
+static func _closing_mps(gate: Jumpgate, ship: Node3D) -> float:
+	var axis: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
+	var moving: Variant = ship.get("linear_velocity")
+	var velocity: Vector3 = moving if moving is Vector3 else Vector3.ZERO
+	var transits: VortexTransits = VortexTransits.for_node(gate)
+	return (velocity - (transits.rest_velocity() if transits != null else Vector3.ZERO)).dot(axis)
 
 
 ## Seconds a ship closing on the plane at `closing_mps` takes to fly `to_plane_m`, speeding up at `accel` to `top_mps`.

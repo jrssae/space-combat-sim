@@ -320,10 +320,9 @@ func abort() -> String:
 	return ""
 
 
-## Whether A may skip the way in now (Q136): while the jump lines up and runs in; the skip and its prompt end with the abort,
-## 1 s before the mouth (Q154).
+## Whether A may skip the way in now (Q136): while the jump, cleared by the gate, lines up and runs in; it ends with the abort.
 func skip_offered() -> bool:
-	return abort_offered()
+	return abort_offered() and not jump.waiting  # not past the others in line
 
 
 ## A's skip of the way in (Q136), with no shot on screen or over a run-in shot (Q137): straight through the gate, the black, then
@@ -355,6 +354,7 @@ func step_player(delta: float) -> FlightCommand:
 	var local: Vector3 = jump_gate.local_of(center)
 	var closing_mps: float = (ship.linear_velocity - services.world.rest_velocity()).dot(jump_gate.global_basis * jump_gate.departure_forward)
 	jump.hold_wanted = _hold_wanted()
+	jump.waiting = GatePlayerLine.holds(jump_gate, body)
 	if jump.for_hull:
 		_read_hull(local)
 	var events: PackedStringArray = jump.step(delta, local, jump_gate.departure_point, services.player_alive, _went_through, _placed,
@@ -385,6 +385,8 @@ func step_player(delta: float) -> FlightCommand:
 		return FlightCommand.new()  # in the funnel the gate carries it
 	var capability: ShipCapability = ship_capability()
 	var velocity: Vector3 = ship.linear_velocity - services.world.anchored_velocity()  # against the gate's rest
+	if jump.waiting and jump.state == GateJump.State.LINE_UP:
+		return GatePlayerLine.fly(jump_gate, ship, center, velocity, capability, jump.for_hull)
 	if jump.for_hull:
 		return _fly_hull(local, velocity)
 	if jump.state == GateJump.State.LINE_UP:
@@ -404,7 +406,7 @@ func _read_hull(local: Vector3) -> void:
 	var to_gate: Basis = jump_gate.global_basis.inverse()
 	jump.hull_settled = GateHullRun.settled(local, to_gate * (ship.linear_velocity - services.world.anchored_velocity()),
 			to_gate * ship.global_basis, ship.angular_velocity.length(), ship_capability(), ship.bow_reach_m(),
-			GateFacing.reverse(ship.flown_body())) and not jump_gate.arrival_first()
+			GateFacing.reverse(ship.flown_body())) and not jump.waiting
 	var transits: VortexTransits = VortexTransits.of(services.world)
 	jump.went_past = local.z > PASSED_M and not _went_through and (transits == null or not transits.is_passing(ship.flown_body()))
 
@@ -448,7 +450,9 @@ func _handle(events: PackedStringArray) -> void:
 					for body: PhysicsBody3D in services.ship.own_bodies():
 						body.add_collision_exception_with(jump_gate.collision_body)  # committed: never against the gate's arms
 				wing_jump.begin(services, jump_gate)
+				GatePlayerLine.ask(jump_gate, services.ship.flown_body(), _on_player_through)
 			GateJump.EV_RUN_IN:
+				GatePlayerLine.run_in(jump_gate, services.ship.flown_body())
 				camera.run_in_eta_s = camera.predicted_arrival_s()
 				# The player and its followers ask the gate as one group, the followers paced to trail it through the mouth.
 				wing_jump.on_run_in(run_in_eta_s, services.ship.flown_body(), _on_player_through)
@@ -456,6 +460,7 @@ func _handle(events: PackedStringArray) -> void:
 				camera.run_shots_due = true  # the pilot's free look until the ship is on its final run (Q135)
 			GateJump.EV_THROUGH:
 				camera.run_shots_due = false
+				GatePlayerLine.gone_through(jump_gate)
 				if not _hold_cut:
 					shots.on_through(camera.play)  # a close shot cuts away to the gate before the ring's flash
 				_park_away()
@@ -526,6 +531,7 @@ func _place_player() -> void:
 
 
 func _finish() -> void:
+	GatePlayerLine.returned(jump_gate)
 	wing_jump.finish()
 	if jump_gate != null and is_instance_valid(jump_gate) and jump_gate.collision_body != null:
 		for body: PhysicsBody3D in services.ship.own_bodies():

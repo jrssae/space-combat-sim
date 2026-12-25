@@ -2,11 +2,11 @@ class_name GateTraffic
 extends TrafficRules
 ## A jumpgate's rules for its traffic control (docs/research/traffic-control-design.md). The
 ## order: a departure that can no longer stop short of the plane goes first (`GateDepartureOrder`, Q12), then arrivals, then
-## departures in the order asked among the ships lined up and due; the player's group is never put ahead. What each ship is
-## told: a departing AI ship within the line-up zone lines up on its lane and runs in (`LINE_UP`, flown by its own pilot from
-## the order `LaneOrder.run`), and is `CLEARED` once the vortex opens for it; while an arrival has the gate it waits in the
-## holding row beside the approach (`HOLD`). The vortex opens only for a ship in line within 5 degrees and due (Q14); only that
-## open time is bounded. The gate keeps the vortex, the mouth and the swallow (`Jumpgate.through_mouth`).
+## departures one group at a time in the order they came into line (`GateLine`); the player's group is never put ahead. What each
+## ship is told: one whose turn it is not, or while an arrival has the gate, waits clear of the way in (`HOLD`); an AI ship whose
+## turn it is lines up on its lane and runs in (`LINE_UP`, flown by its own pilot from the order `LaneOrder.run`), and is `CLEARED`
+## once the vortex opens for it; the player is `CLEARED` as soon as it has the way. The vortex opens only for a ship lined up
+## within 5 degrees and due (Q14). The gate keeps the vortex, the mouth and the swallow (`Jumpgate.through_mouth`).
 ##
 ## Every user asks the gate's control (`Jumpgate.traffic`), never the gate: `ask_departure` for a group leaving, `ask_arrivals`
 ## for one coming out of one opening. A group's opening is held at most `GateJump.FOLLOW_WINDOW_S` past its leader's crossing
@@ -14,15 +14,24 @@ extends TrafficRules
 ## player's jump), `at_mouth_s` (SimClock time: its run-in paced to cross the mouth then, lined up from anywhere), its `lane`
 ## (x, y in the gate's frame; one asked without gets its place in the group's, `group_lane`), `on_mouth(ship)` (runs as it
 ## crosses the mouth), `on_stay(ship)` (out of its group's window it is let go, told `STAY`, rather than going through a later
-## opening) and `cruise_mps` (a capital on its own helm, flown in by these rules through `CapitalShip.set_course`).
+## opening), `cruise_mps` (a capital on its own helm, flown in by these rules through `CapitalShip.set_course`; with `own_way` only
+## once it is in line), and the player's own: `player` (its autopilot flies it) and `lining_up` (it is not on its run-in yet).
 
 ## The holding row: this far in front of the plane, this far off the axis on the side the ship is on, ships this far apart
 ## along it.
 const HOLD_OUT_M: float = 1500.0
 const HOLD_SIDE_M: float = 1300.0
 const HOLD_SPACING_M: float = 300.0
+## A waiting capital this near its place rests there, m, and flies there at least this fast, m/s.
+const HELM_THERE_M: float = 60.0
+const HELM_MPS: float = 60.0
+## A vortex opened for a heavy ship at rest just short of it is kept open for that ship at most this long, s: it must not fold ahead
+## of it.
+const OPEN_FOR_S: float = 40.0
 
 var gate: Jumpgate = null
+## Who goes next among the departures, and where the others wait.
+var line: GateLine = null
 var _order := GateDepartureOrder.new()  # which goes first, an asked-for arrival or a departure that cannot stop
 var _arrival_tick: int = -1  # the physics tick `_arrived_this_tick` counts in
 var _arrived_this_tick: int = 0
@@ -30,6 +39,7 @@ var _arrived_this_tick: int = 0
 
 func _init(p_gate: Jumpgate) -> void:
 	gate = p_gate
+	line = GateLine.new(p_gate)
 
 
 func step(control: TrafficControl) -> void:
@@ -64,10 +74,18 @@ static func group_lane(k: int) -> Vector2:
 
 
 ## Whether an arrival has the gate now (asked for, or its vortex running): every departure holds back for it, but one asked for
-## waits for a departure that can no longer stop short of the plane (`GateDepartureOrder`).
+## waits for a departure that goes first (`_departure_first`).
 func arrival_first(control: TrafficControl) -> bool:
-	return control.pending_arrivals() > 0 and not _order.departure_first(gate, control.departures()) \
+	return control.pending_arrivals() > 0 and not _departure_first(control) \
 			or gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.ARRIVAL
+
+
+# Whether an arrival asked for waits for a departure: one that can no longer stop short of the plane (`GateDepartureOrder`), or a
+# capital or the player on its way in. Nobody holds the player's own return.
+func _departure_first(control: TrafficControl) -> bool:
+	if _order.arrival_wins:
+		return false
+	return _order.departure_first(gate, control.departures()) or line.helm_running()
 
 
 ## Arrivals: once the blue vortex is open every waiting call places its ship (`Jumpgate.arrivals_per_tick` at most a tick);
@@ -97,7 +115,8 @@ func step_arrivals(control: TrafficControl) -> void:
 				place.call()
 				gate.arrived += 1
 		return
-	if gate.vortex.open_in_s(JumpVortex.Direction.ARRIVAL) == INF and not _order.departure_first(gate, control.departures()):
+	if gate.vortex.open_in_s(JumpVortex.Direction.ARRIVAL) == INF and not _departure_first(control) \
+			and (_order.arrival_wins or not line.way_out_taken(control)):  # a waiting capital leaves its way out first
 		gate.open_vortex(JumpVortex.Direction.ARRIVAL)  # refused while a departure runs: tried again next tick
 
 
@@ -115,7 +134,10 @@ func describe() -> PackedStringArray:
 	var v: JumpVortex = gate.vortex
 	var state: String = "none" if v == null else ("%s %s" % [JumpVortex.Direction.keys()[v.direction].to_lower(),
 			"open" if v.is_active() else "shut"])
-	return PackedStringArray(["  vortex %s, %d held back, %d missed" % [state, gate.held_back, gate.missed]])
+	var way: String = "nobody" if line.turn == null else "%s%s" % [line.turn.label if not line.turn.label.is_empty() \
+			else "#%d" % line.turn.id, "" if line.given else " next"]
+	return PackedStringArray(["  vortex %s, %d held back, %d missed, the way in: %s, %d ran out of time" % [state, gate.held_back,
+			gate.missed, way, line.ran_out]])
 
 
 func _step_departures(control: TrafficControl) -> void:
@@ -123,7 +145,7 @@ func _step_departures(control: TrafficControl) -> void:
 	if entries.is_empty() or gate.vortex == null:
 		return
 	var first: bool = arrival_first(control)
-	var held: Dictionary = {}  # side -> ships held on it this tick
+	line.step(control, first)
 	var axis: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
 	for entry: Dictionary in entries:
 		var ship := entry["body"] as Node3D
@@ -132,12 +154,18 @@ func _step_departures(control: TrafficControl) -> void:
 			continue
 		if gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.DEPARTURE:
 			gate.vortex.spare(ship)  # on its way through: neither killed nor kept out by it
+		var ticket: TrafficTicket = TrafficControl.ticket_of_entry(entry)
 		# One paced to trail its group's leader keeps its line-up, held short: the leader waits out the arrival too.
-		if first and float(entry.get("at_mouth_s", -1.0)) < 0.0:
-			_hold_back(entry, ship, held)
-			_steer(entry, ship, gate.to_local(ship.global_position), true)
+		var paced: bool = float(entry.get("at_mouth_s", -1.0)) >= 0.0
+		if (first or ticket.line_no > 0 and not line.has_way(entry)) and not (paced and line.has_way(entry)):
+			_hold_back(control, entry, ship)
 			continue
+		entry.erase("place")
 		var local: Vector3 = gate.to_local(ship.global_position)
+		if entry.get("lining_up", false):  # the player's autopilot takes it to the axis; the gate opens for its run-in
+			entry["z"] = local.z
+			entry["instruction"] = TrafficControl.CLEARED
+			continue
 		var was_z: float = entry.get("z", local.z)
 		entry["z"] = local.z
 		# Taken only inside the mouth with its jump axis on the gate's (Q14); anything else crossing is a miss and goes round.
@@ -145,8 +173,7 @@ func _step_departures(control: TrafficControl) -> void:
 		if was_z < 0.0 and local.z >= 0.0 and inside and gate.vortex.is_passable_for(JumpVortex.Direction.DEPARTURE):
 			var swallow: float = float(entry.get("swallow_s", 0.0))
 			var on_through: Callable = entry["on_through"]
-			var ticket: TrafficTicket = TrafficControl.ticket_of_entry(entry)
-			if ticket != null and ticket.through_s < 0.0 and ship == ticket.leader:
+			if ticket.through_s < 0.0 and ship == ticket.leader:
 				ticket.through_s = SimClock.now()
 			entry["through"] = true
 			control.drop_entry(entry)
@@ -156,22 +183,28 @@ func _step_departures(control: TrafficControl) -> void:
 			gate.through_mouth(ship, on_through, swallow if swallow > 0.0 else Jumpgate.AI_SWALLOW_S)
 			continue
 		if was_z < 0.0 and local.z >= 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M:
-			_missed(entry)  # past the plane beside the mouth or before it opened (far off, a crossing is no departure)
+			_missed(control, entry)  # past the plane beside the mouth or before it opened (far off, a crossing is no departure)
+			continue
 		if local.z < 0.0:
 			entry.erase("behind")
 		# Lined up near the gate, or from anywhere once paced to trail its group's leader (the player's wing).
-		var paced: bool = float(entry.get("at_mouth_s", -1.0)) >= 0.0
 		if local.z < 0.0 and (local.length() <= Jumpgate.LINE_UP_ZONE_M or paced) or entry.has("behind") or entry.has("driver"):
 			_line_up(entry, ship, local)
 		else:
 			entry.erase("order")
 			entry["instruction"] = &""
-		_steer(entry, ship, local, false)
-		entry["ready"] = local.z < 0.0 and local.length() <= Jumpgate.DEPARTURE_OPEN_M \
+		# A ship that strayed into the way since is waited for, by one that can still stop.
+		var barred: bool = line.has_way(entry) and line.blocked(ticket) and not GateDepartureOrder.committed(gate, entry)
+		_steer(entry, ship, local, barred)
+		entry["ready"] = not barred and local.z < 0.0 and local.length() <= Jumpgate.DEPARTURE_OPEN_M \
 				and GateFacing.lined_up_to_open(entry, ship, local, axis, gate.fit)  # Q14
-		if entry["ready"] and GateFacing.due_to_open(gate, entry, ship, local):
+		if not entry["ready"]:
+			entry.erase("opened_s")
+		elif SimClock.now() - float(entry.get("opened_s", -INF)) < OPEN_FOR_S or GateFacing.due_to_open(gate, entry, ship, local):
 			if not gate.open_vortex(JumpVortex.Direction.DEPARTURE):
 				continue  # an arrival is running: it opens once that one has closed
+			if not entry.has("opened_s") and GateFacing.slow_from_rest(gate, entry, ship, local):
+				entry["opened_s"] = SimClock.now()
 			gate.vortex.extend(Jumpgate.DEPARTURE_KEEP_S)
 			entry["instruction"] = TrafficControl.CLEARED
 	_hold_for_groups(control)
@@ -225,18 +258,19 @@ func _line_up(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 	entry["lined_up"] = lined
 	# Held short while the vortex cannot take it (closing, or shut with the ship near and not yet in line to open it).
 	var hold_short: bool = gate.vortex.is_active() or local.length() <= Jumpgate.DEPARTURE_OPEN_M and not entry.get("ready", false)
-	entry["order"] = LaneOrder.run(_world(), gate, lane, speed, gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE),
+	entry["order"] = LaneOrder.run(world_of(gate), gate, lane, speed, gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE),
 			hold_short, at_mouth >= 0.0, GateFacing.reverse(body), lined, rest)
 	if entry.get("instruction", &"") != TrafficControl.CLEARED or not lined:
 		entry["instruction"] = TrafficControl.LINE_UP
 
 
 # A capital asked with `cruise_mps` (a native capital withdrawing) is flown in on its helm: out round the gate to the axis in
-# front of it, then in on `GateFacing.helm_course`, its bow on the axis through the mouth's centre (Q14). Told to hold, it stops
-# on the axis, or where it is off it.
+# front of it, then in on `GateFacing.helm_course`, its bow on the axis through the mouth's centre (Q14); one in front of the
+# gate goes straight across to the axis, clear of those waiting nearer in. Told to hold, it stops on the axis, or where it is off
+# it. One asked with `own_way` flies there itself until it is in line.
 func _steer(entry: Dictionary, ship: Node3D, local: Vector3, held: bool) -> void:
 	var helm := ship as CapitalShip
-	if helm == null or not entry.has("cruise_mps"):
+	if helm == null or not entry.has("cruise_mps") or entry.get("own_way", false) and not _in_line(entry):
 		return
 	var cruise: float = float(entry["cruise_mps"])
 	var rest: Vector3 = _rest()
@@ -244,7 +278,7 @@ func _steer(entry: Dictionary, ship: Node3D, local: Vector3, held: bool) -> void
 	var axis_m: float = CarrierTactics.GATE_AXIS_RADII * gate.radius_m
 	if entry.get("running_in", false):
 		axis_m = maxf(axis_m, GateFacing.clear_m(helm, gate.fit, 1.0))
-	var on_axis: bool = local.z < 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M and Vector2(local.x, local.y).length() <= axis_m
+	var on_axis: bool = local.z < 0.0 and (_in_line(entry) or local.length() <= Jumpgate.LINE_UP_ZONE_M) and Vector2(local.x, local.y).length() <= axis_m
 	entry["running_in"] = on_axis
 	var moving: Vector3 = helm.linear_velocity - rest
 	if on_axis:
@@ -254,13 +288,33 @@ func _steer(entry: Dictionary, ship: Node3D, local: Vector3, held: bool) -> void
 		helm.set_course(Vector3.ZERO, rest, true)
 	else:
 		var target: Vector3 = CarrierTactics.gate_run_target(local, gate.departure_point.z, gate.radius_m)
-		var way: Vector3 = (gate.global_transform * target - helm.global_position).normalized()
-		var able: ShipCapability = GateDepartureOrder.capability_of(helm)
-		if Vector2(target.x, target.y).is_zero_approx():  # the last leg: it turns onto the axis at its end
-			cruise = minf(cruise, GateFacing.turn_in_mps(local.distance_to(target), moving.length(), able))
-		helm.set_course(GateFacing.helm_heading(way, way * cruise, moving, able), rest + way * cruise, true)
+		if local.z <= gate.departure_point.z and _in_line(entry):
+			target = Vector3(0.0, 0.0, local.z)
+		# The last leg: it turns onto the axis at its end.
+		_fly_helm(helm, local, target, cruise, Vector2(target.x, target.y).is_zero_approx())
 	if held or entry.get("instruction", &"") != TrafficControl.CLEARED:
 		entry["instruction"] = TrafficControl.HOLD if held else TrafficControl.LINE_UP
+
+
+# Flies `helm` at `cruise` straight for `target` (gate-local), slowing to come to rest there when it is to `stop`.
+func _fly_helm(helm: CapitalShip, local: Vector3, target: Vector3, cruise: float, stop: bool) -> void:
+	var rest: Vector3 = _rest()
+	var moving: Vector3 = helm.linear_velocity - rest
+	var way: Vector3 = (gate.global_transform * target - helm.global_position).normalized()
+	var able: ShipCapability = GateDepartureOrder.capability_of(helm)
+	if stop:
+		cruise = minf(cruise, GateFacing.turn_in_mps(local.distance_to(target), moving.length(), able))
+	helm.set_course(GateFacing.helm_heading(way, way * cruise, moving, able), rest + way * cruise, true)
+
+
+static func _in_line(entry: Dictionary) -> bool:
+	var ticket: TrafficTicket = TrafficControl.ticket_of_entry(entry)
+	return ticket != null and ticket.line_no > 0
+
+
+## Whether the gate flies `ship` on its helm now, a capital asked with `own_way` that has come into line.
+func flies(ship: Node) -> bool:
+	return ship is CapitalShip and _in_line(gate.traffic.entry_of(ship))
 
 
 # A departing ship that was lining up is let go: its pilot flies it again.
@@ -273,38 +327,50 @@ func _release_flown(entry: Dictionary) -> void:
 
 # A departing ship crossed the plane near the gate unswallowed: counted; one with an AI pilot is lined up from behind, round
 # the arms to the front and in (`lane_run.rs`, the join point behind the plane). The player's or a capital's own helm brings
-# it round.
-func _missed(entry: Dictionary) -> void:
+# it round. It has had its turn: it goes to the back of the line.
+func _missed(control: TrafficControl, entry: Dictionary) -> void:
+	line.to_back(control, entry)
 	if Jumpgate.pilot_of(entry["body"] as Node) != null:
 		entry["behind"] = true
 	entry["lined_up"] = false
+	entry["instruction"] = TrafficControl.HOLD
 	gate.missed += 1
 	push_warning("Jumpgate: %s crossed the plane without being swallowed" % (entry["body"] as Node).name)
 
 
-# A departing ship waits while an arrival has the gate. An AI ship near the gate is told to hold in the holding row on its
-# side; its line-up starts afresh once the arrival is through. Ships farther
-# out fly on under their own pilots.
-func _hold_back(entry: Dictionary, ship: Node3D, held: Dictionary) -> void:
+# A departing ship waits: an arrival has the gate, or it is not its turn. Near the gate it is flown to its place clear of the way in
+# (`GateLine.place_of`), an AI ship by its pilot's order, a capital on its helm, the player by its own autopilot (`GatePlayerLine`);
+# its line-up starts afresh with its turn. Ships farther out fly on by themselves.
+func _hold_back(control: TrafficControl, entry: Dictionary, ship: Node3D) -> void:
 	var local: Vector3 = gate.to_local(ship.global_position)
-	if float(entry.get("z", local.z)) < 0.0 and local.z >= 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M:
-		_missed(entry)  # its pilot took it across the plane: it is brought round once the arrival is through
+	if float(entry.get("z", local.z)) < 0.0 and local.z >= 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M \
+			and not entry.get("lining_up", false):
+		_missed(control, entry)  # its pilot took it across the plane: it is brought round when its turn comes
 	entry["z"] = local.z
 	gate.held_back += 1
-	for key: String in ["lined_up", "ready"]:
+	for key: String in ["lined_up", "ready", "running_in"]:
 		entry.erase(key)
-	var near: bool = local.length() <= Jumpgate.LINE_UP_ZONE_M or entry.has("driver")
-	if Jumpgate.pilot_of(ship) == null or not near:
-		entry.erase("order")
-		entry["instruction"] = TrafficControl.HOLD
-		return
-	var side: float = 1.0 if local.x >= 0.0 else -1.0
-	var k: int = int(held.get(side, 0))
-	held[side] = k + 1
-	var at: Vector3 = gate.global_transform * hold_point(side, k)
-	var facing: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
-	entry["order"] = LaneOrder.hold(_world(), at, facing, _rest())
 	entry["instruction"] = TrafficControl.HOLD
+	var helm: CapitalShip = ship as CapitalShip if entry.has("cruise_mps") else null
+	var pilot: bool = Jumpgate.pilot_of(ship) != null
+	if not _in_line(entry) or not pilot and helm == null and not entry.get("player", false):
+		entry.erase("order")
+		_steer(entry, ship, local, true)
+		return
+	var place: Vector3 = line.place_of(control, entry)
+	if pilot:
+		var at: Vector3 = gate.global_transform * round_to(local, place)
+		entry["order"] = LaneOrder.hold(world_of(gate), at, (gate.global_basis * gate.departure_forward).normalized(), _rest())
+	elif helm != null and local.distance_to(place) <= HELM_THERE_M:
+		helm.set_course(Vector3.ZERO, _rest(), true)
+	elif helm != null:
+		var target: Vector3 = line.toward(local, place, GateLine.reach_m(helm))
+		_fly_helm(helm, local, target, maxf(float(entry["cruise_mps"]), HELM_MPS), target == place)
+
+
+## A small ship's next point on the way to its place: straight there, or round the outside of the arms from behind the plane.
+static func round_to(local: Vector3, place: Vector3) -> Vector3:
+	return place if local.z < 0.0 else GateLineUp.line_up_target_of(local, Vector2.ZERO)
 
 
 ## The `k`th place of the holding row on `side` (+1 or -1 along the gate's x), gate-local.
@@ -317,8 +383,9 @@ func _rest() -> Vector3:
 	return transits.rest_velocity() if transits != null else Vector3.ZERO
 
 
-func _world() -> WorldFrame:
-	var at: Node = gate
+## The World `node` is in, or null.
+static func world_of(node: Node) -> WorldFrame:
+	var at: Node = node
 	while at != null and not (at is WorldFrame):
 		at = at.get_parent()
 	return at as WorldFrame

@@ -108,6 +108,8 @@ func send_out(group: FleetGroup) -> void:
 	if point == null and gate == null:
 		return
 	var carriers: CarrierJumps = CarrierJumps.attach(services.world)
+	var together: Array[Node3D] = []
+	var calls: Array = []
 	for c: Combatant in group.live_craft():
 		var pilot: AiPilot = WingBriefing.pilot_of(c)
 		if group.sent.has(c) or pilot == null:
@@ -122,7 +124,10 @@ func send_out(group: FleetGroup) -> void:
 			carriers.send_through_point(c.ship, point, gone, {"on_stay": func(_body: Node3D) -> void: group.sent.erase(c)})
 		else:
 			BehaviourFollowPath.attach(pilot, gate.departure_route(services.world, LEAVE_MPS))
-			gate.traffic.ask_departure([c.ship] as Array[Node3D], gone, {}, "fleet %s" % group.label)
+			together.append(c.ship)
+			calls.append({"on_through": gone})
+	if not together.is_empty():
+		gate.traffic.ask_departure(together, Callable(), {"per_ship": calls}, "fleet %s" % group.label)
 
 
 ## Makes `body` a real body again, and keeps it one however far from the player: a ship simulated as a far one flies no way out.

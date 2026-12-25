@@ -141,11 +141,13 @@ func run_offered() -> String:
 	return result
 
 
-## The HUD's prompt line: an answer while it shows, else the button prompt within reach, else a plain status saying how close to
+## The HUD's prompt line: an answer while it shows, else what the gate tells the jumping player, else the button prompt within reach, else a plain status saying how close to
 ## come (no button: the maintainer's rule), else why this ship can never run it, else ""; the approach cue's closing speed and state after it while the ship moves.
 func prompt_line() -> String:
 	if _notice_left_s > 0.0:
 		return _notice
+	if services != null and services.gates != null and services.gates.jump.state == GateJump.State.LINE_UP:
+		return GatePlayerLine.text(services.gates.jump_gate, services.ship.flown_body())
 	var interaction: TargetInteraction = _offered_anywhere()
 	if interaction == null:
 		return _ruled_out_text()

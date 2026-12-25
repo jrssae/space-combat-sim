@@ -61,6 +61,21 @@ func test_requests_keep_their_group_and_order() -> void:
 	assert_gt(rules.steps, 0, "the rules step every physics tick")
 
 
+func test_a_ship_split_off_its_group_is_the_last_asked() -> void:
+	var control := TrafficControl.new(_Counting.new(), "test")
+	add_child_autofree(control)
+	var ships: Array[Node3D] = _ships(4)
+	var group: TrafficTicket = control.ask_departure([ships[0], ships[1]] as Array[Node3D], Callable(), {}, "wing")
+	var lone: TrafficTicket = control.ask_departure([ships[2]] as Array[Node3D], Callable())
+	var entry: Dictionary = control.entry_of(ships[1])
+	var own: TrafficTicket = control.split(entry)
+	assert_eq(control.tickets, [group, lone, own] as Array[TrafficTicket])
+	assert_eq(group.entries.size(), 1)
+	assert_eq(control.ticket_of(ships[1]), own)
+	assert_eq(own.leader, ships[1])
+	assert_true(is_same(control.entry_of(ships[1]), entry), "its request goes on with all it holds")
+
+
 func test_arrivals_hold_their_placers() -> void:
 	var control := TrafficControl.new(_Counting.new(), "test")
 	add_child_autofree(control)

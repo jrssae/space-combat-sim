@@ -92,7 +92,7 @@ func step() -> void:
 ## rest stay.
 func on_run_in(eta_s: float, player: RigidBody3D = null, on_player_through: Callable = Callable()) -> void:
 	if gate == null or not is_instance_valid(gate) or _sent_all:
-		if player != null and gate != null and is_instance_valid(gate):
+		if player != null and gate != null and is_instance_valid(gate) and gate.traffic.ticket_of(player) == null:
 			gate.traffic.ask_departure([player] as Array[Node3D], on_player_through, {"swallow_s": GateJump.SWALLOW_S},
 					String(player.name))
 		return
@@ -107,7 +107,8 @@ func on_run_in(eta_s: float, player: RigidBody3D = null, on_player_through: Call
 	var at: float = SimClock.now() + maxf(eta_s, 0.0) + GateJump.FOLLOW_TRAIL_S
 	var ships: Array[Node3D] = []
 	var per_ship: Array = []
-	if player != null:
+	var asked: TrafficTicket = gate.traffic.ticket_of(player) if player != null else null
+	if player != null and asked == null:
 		ships.append(player)
 		per_ship.append({"on_through": on_player_through, "z": gate.to_local(player.global_position).z})
 	for member: Combatant in going:
@@ -122,8 +123,11 @@ func on_run_in(eta_s: float, player: RigidBody3D = null, on_player_through: Call
 	if not ships.is_empty():
 		for ship: Node3D in ships:
 			gate.cancel_departure(ship)
-		gate.traffic.ask_departure(ships, Callable(), {"swallow_s": GateJump.SWALLOW_S, "per_ship": per_ship},
-				"%s's wing" % player.name if player != null else "wing")
+		var extra: Dictionary = {"swallow_s": GateJump.SWALLOW_S, "per_ship": per_ship}
+		if asked != null:
+			gate.traffic.join(asked, ships, Callable(), extra)  # the player has asked already: they go with it
+		else:
+			gate.traffic.ask_departure(ships, Callable(), extra, "%s's wing" % player.name if player != null else "wing")
 	_sent_all = true
 
 

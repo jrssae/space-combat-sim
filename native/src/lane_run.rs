@@ -393,10 +393,15 @@ pub fn gate_run_in(
     follow_axis(position, velocity, basis, centre, unit, Vector3::ZERO, speed, cap, l.reverse)
 }
 
-/// A held ship: to its waiting point `at`, arriving at rest, then turned to `facing` (zero: whatever way it lies).
+/// A held ship: to its waiting point `at`, no faster than it can stop there, its turn counted (others wait beside it), then turned
+/// to `facing` (zero: whatever way it lies).
 pub fn hold(position: Vector3, velocity: Vector3, basis: &Basis, at: Vector3, facing: Vector3, cap: &Capability) -> FlightCmd {
-    let mut cmd = line_up(position, velocity, basis, at, cap, 0.0);
-    let near = f64::from(length(sub(at, position))) <= HOLD_FACE_M;
+    let to = sub(at, position);
+    let dist = f64::from(length(to));
+    let speed = APPROACH_MPS.min(stop_speed_mps(dist, cap) * PLAN_MARGIN);
+    let v_des = if dist > 1e-3 { scale(div_s(to, dist as f32), speed as f32) } else { Vector3::ZERO };
+    let mut cmd = fly(velocity, v_des, basis, cap, v_des, true);
+    let near = dist <= HOLD_FACE_M;
     if near && length_squared(facing) > 1e-12 && f64::from(length(sub(Vector3::ZERO, velocity))) <= FACE_DV_MPS {
         cmd.rot = brain_maths::face(basis, facing, cap.rate_max, brain_maths::K_FACE);
     }

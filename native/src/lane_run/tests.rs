@@ -100,6 +100,15 @@ fn a_held_ship_flies_to_its_waiting_point_and_slows_there() {
 }
 
 #[test]
+fn a_held_ship_that_turns_slowly_does_not_overshoot_its_waiting_point() {
+    let c = cap(4.0, 0.2);
+    let ahead = |dist: f32| hold(Vector3::ZERO, Vector3::new(0.0, 0.0, -60.0), &Basis::IDENTITY, Vector3::new(0.0, 0.0, -dist), Vector3::ZERO, &c);
+    assert!(stop_speed_mps(200.0, &c) < 60.0, "too fast to stop there with its turn counted");
+    assert!(ahead(200.0).retro_left > 0.5, "it brakes already");
+    assert!(ahead(5000.0).main_left > 0.5, "and burns on where there is room");
+}
+
+#[test]
 fn the_join_point_lies_ahead_on_the_lane_and_behind_the_plane_out_past_the_arms() {
     let lane = V2::new(70.0, -20.0);
     assert_eq!(line_up_target_of(Vector3::new(0.0, 0.0, -2000.0), lane), Vector3::new(70.0, -20.0, -800.0));

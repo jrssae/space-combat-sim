@@ -183,9 +183,9 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   inside leaves at 150 m/s, out of the mouth when it is near it (`keep_out.rs`). Pilotless ships, ships in a passage and the
   player are not waited for.
 - **The gate's arbitration and a committed jump (M8-T17, maintainer 2026-11-20).** Arrival wins: while an arrival is asked for
-  or running (`Jumpgate.arrival_first`) no departing ship lines up: an AI ship within `LINE_UP_ZONE_M` is told to hold in the
-  holding row (1.5 km in front of the plane, 1.3 km off the axis on its side, 300 m apart; `GateTraffic.hold_point`, M10-T115)
-  and lines up again once the arrival is through. Departure goes first
+  or running (`Jumpgate.arrival_first`) no departing ship lines up: everybody waits in its place (the line at a gate, below),
+  and the first in line goes once the arrival is through. Only a player already cleared, or a capital that has the way and is within
+  `LINE_UP_ZONE_M`, goes before it, and an arrival waits up to 120 s for a waiting capital to leave the axis. Departure goes first
   (M9.6 Q12): an arrival asked for does not open while a departure within `LINE_UP_ZONE_M`, its course meeting the plane
   inside the mouth, can no longer stop short of the plane at its speed and braking (`GateDepartureOrder`,
   `GateLineUp.stop_speed_mps` at the planning margin); it waits for that ship to go through, at most the ship's time to the
@@ -222,9 +222,29 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   leaves the ship inside the mouth's `fit`. The run-in reaches the plane no sooner than the vortex can take it, and creeps in
   and holds short of it (`GateAutopilot.WAIT_SHORT_M`) while the vortex is closing, or shut with the ship near enough to open
   it. A departing ship that still crosses the plane near the gate (within `LINE_UP_ZONE_M`) without being swallowed, lined up
-  or held back for an arrival, counts in `Jumpgate.missed`; one with an AI pilot is lined up from then on: it goes out
+  or held back, counts in `Jumpgate.missed` and goes to the back of the line; one with an AI pilot is lined up from then on: it goes out
   past the arms behind the gate, round to the front out there and in again, never back through the mouth (its own route
-  ends past the plane). The player and capitals get no lane order; their own helm brings them round.
+  ends past the plane). The player and capitals get no lane order; their helm brings them round.
+- **The line at a gate: one group at a time (M10-T217).** Of all who leave through a gate, one group has the way in, from its place
+  to the mouth; everybody else waits clear of it (`GateLine`, asked by `GateTraffic`).
+  - *The order.* A group is in line from when it has asked and one of its ships is within 6 km (its stopping distance on top); the
+    player from when it asks. So a ship that asked from far off does not hold up those already here. Nobody is put ahead, but for a
+    ship that can no longer stop short of the plane while nobody has the way (`GateDepartureOrder.committed`, Q12).
+  - *The way.* The first in line is cleared (`has_way`) once the ship before is through and no hull is near its path, its turn onto the axis
+    included, by the sizes of both hulls. Capitals, the player, civilians, and all who asked count as in the way; a fighter on its own pilot
+    does not. A group on its own helm is also not cleared into a vortex that is still open for the one before: it could not stop if that folds.
+  - *Waiting.* Each ship has a place of its own, kept until it is cleared (`place_of`): beside the approach, at least 1.3 km off the axis and
+    1.5 km in front of the plane, far enough from every other place, hull, and way in for both hulls' reach, and where possible reached
+    without meeting anybody. AI pilots fly there on their lane order (`lane_run::hold`, no faster than they can stop, their turn counted),
+    capitals, liners, and fleeing carriers on their helm by the gate, the player's ship by `GatePlayerLine`.
+  - *Giving it up.* A ship that misses, or takes longer than 120 s and its distance at 30 m/s, goes to the back of the line, without the
+    rest of its group, and round the outside of the arms.
+  - *The player* joins the line when the jump starts. The prompt line reads `GATE: HOLD, 2 AHEAD`, `GATE: HOLD, YOU ARE NEXT`, then
+    `GATE: CLEARED TO JUMP`; from then on nobody overtakes it, and its way has no time limit (the jump has its own). It can give up while it
+    waits; the skip is offered once it is cleared, not past the others. Nobody is cleared until it has come back out.
+  - *The vortex stays open for a heavy ship that starts from rest.* One held short of the plane opens the vortex and then needs longer to
+    roll in than the lead allows; the gate keeps it open for that ship up to 40 s (`GateTraffic.OPEN_FOR_S`, `GateFacing.slow_from_rest`). It
+    folded before, and the ship crossed unswallowed.
 - **The jump facing (M9.6 Q14, maintainer 2026-12-12).** Every ship crosses the gate's plane with its jump-facing axis
   within 5 degrees of the gate's axis (`GateFacing.JUMP_FACING_DEG`): the nose, or the tail for a hull listed under
   `jump_facing.reverse` in `data/capitals/capitals.json` (the Vorlons go through tail first; `CapitalData.jump_reverse`,
@@ -249,8 +269,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   flies the same course on its final leg (`GateFacing.helm_course`: the liner on the axis, a fleeing carrier on its run-in,
   within `LINE_UP_ZONE_M` only). A native capital withdrawing through the gate is flown by the control on its helm
   (`cruise_mps` in its entry; `CapitalShip.set_course` holds its brain's helm): round the gate to the axis in front
-  (`CarrierTactics.gate_run_target`), then in on `GateFacing.helm_course`. Told `HOLD` (an arrival has the gate), the
-  withdrawing capital, the liner and a fleeing carrier hold short: stopped on the axis, or where they are off it. Such a hull's side
+  (`CarrierTactics.gate_run_target`), then in on `GateFacing.helm_course`. Told `HOLD`, the withdrawing capital, the liner, and a
+  fleeing carrier wait in their places off the axis. Such a hull's side
   thrusters are weak (the Nova's give 0.1 m/s^2, its mains 2), so it turns its bow onto a sideways drift and burns it off on its
   mains (`GateFacing.helm_heading`): on the way round for any drift its side thrusters need more than 30 s for; on the run-in only
   for one that would carry it out of the clear part of the mouth (`clear_m`: 70 % of the room between hull and rim), and only with

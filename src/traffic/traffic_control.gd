@@ -146,6 +146,18 @@ static func ticket_of_entry(entry: Dictionary) -> TrafficTicket:
 	return ref.get_ref() as TrafficTicket if ref != null else null
 
 
+## Takes `entry` out of its group into a ticket of its own, the last asked, its ship's orders kept (it missed its turn).
+func split(entry: Dictionary) -> TrafficTicket:
+	var from: TrafficTicket = ticket_of_entry(entry)
+	var ticket := TrafficTicket.new(from.kind, from.label)
+	from.entries.erase(entry)
+	ticket.leader = entry["body"]
+	ticket.entries.append(entry)
+	entry["ticket"] = weakref(ticket)
+	tickets.append(ticket)
+	return ticket
+
+
 ## A ticket is done: every ship of it through (or placed).
 func release(ticket: TrafficTicket) -> void:
 	for entry: Dictionary in ticket.entries.duplicate():
@@ -188,6 +200,12 @@ func instruction_of(ship: Node) -> StringName:
 		if not entry.is_empty():
 			return entry.get("instruction", &"")
 	return &""
+
+
+## What the place keeps about `ship`, or an empty Dictionary.
+func entry_of(ship: Node) -> Dictionary:
+	var ticket: TrafficTicket = ticket_of(ship)
+	return ticket.entry_of(ship) if ticket != null else {}
 
 
 ## The ticket `ship` is in, or null.

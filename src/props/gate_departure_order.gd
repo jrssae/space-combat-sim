@@ -46,6 +46,17 @@ static func _any_committed(gate: Jumpgate, departures: Array[Dictionary]) -> boo
 	return false
 
 
+## Whether `entry`'s ship is on its way into the mouth and can no longer stop short of the plane.
+static func committed(gate: Jumpgate, entry: Dictionary) -> bool:
+	var body := entry["body"] as RigidBody3D
+	if not is_instance_valid(body) or not body.is_inside_tree():
+		return false
+	var transits: VortexTransits = VortexTransits.for_node(gate)
+	var rest: Vector3 = transits.rest_velocity() if transits != null else Vector3.ZERO
+	return _commits(gate, entry, body, gate.local_of(body.global_position),
+			gate.global_basis.inverse() * (body.linear_velocity - rest))
+
+
 # Whether a departure at `local` moving at `velocity` (gate-local) commits: in front within the gate's line-up zone, its course
 # meeting the plane inside the mouth, and unable to stop short of it (`cannot_stop`). One off to the side holds no arrival.
 static func _commits(gate: Jumpgate, entry: Dictionary, body: RigidBody3D, local: Vector3, velocity: Vector3) -> bool:

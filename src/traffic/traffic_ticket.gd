@@ -26,6 +26,8 @@ var wins: bool = false
 ## the rest from then.
 var leader: Node = null
 var through_s: float = -1.0
+## Its number in a gate's line (`GateLine`: the lowest goes next), 0 while it is not in line.
+var line_no: int = 0
 
 
 func _init(p_kind: StringName, p_label: String = "") -> void:

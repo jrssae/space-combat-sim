@@ -157,14 +157,15 @@ func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 				_count_aboard(run, cap)
 				leave.call(run)
 		CarrierTactics.MOVE_GATE:
-			var aim: Vector3 = gate.global_transform * CarrierTactics.gate_run_target(gate.local_of(cap.global_position),
-					gate.departure_point.z, gate.radius_m)
-			var zones: Array = _keep_outs(run, cap)
-			var via: Vector3 = CarrierTactics.route_via(cap.global_position, aim, zones[0], zones[1],
-					float(run.options["flee_mps"]), float(run.options["danger_weight"]))
-			_run_along(run, cap, via - cap.global_position)
 			var local: Vector3 = gate.local_of(cap.global_position)
-			if local.z < 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M \
+			var in_line: bool = run.gate == gate and (gate.traffic.rules as GateTraffic).flies(cap)  # the gate flies it then
+			if not in_line:
+				var aim: Vector3 = gate.global_transform * CarrierTactics.gate_run_target(local, gate.departure_point.z, gate.radius_m)
+				var zones: Array = _keep_outs(run, cap)
+				var via: Vector3 = CarrierTactics.route_via(cap.global_position, aim, zones[0], zones[1],
+						float(run.options["flee_mps"]), float(run.options["danger_weight"]))
+				_run_along(run, cap, via - cap.global_position)
+			if not in_line and local.z < 0.0 and local.length() <= Jumpgate.LINE_UP_ZONE_M \
 					and Vector2(local.x, local.y).length() <= CarrierTactics.GATE_AXIS_RADII * gate.radius_m:
 				# On the run-in near the gate: its bow on the gate's axis through the plane (Q14), sliding onto the axis; held
 				# short there while the gate's traffic control holds it (an arrival has the gate).
@@ -392,7 +393,8 @@ func _ask_gate(run: CarrierRun, cap: CapitalBody, gate: Jumpgate) -> void:
 		if ticket != null:
 			craft_to_follow(run, func(leave: CarrierLeave) -> void: leave.follow_gate(gate, ticket))
 	var ticket: TrafficTicket = gate.traffic.ask_departure([cap] as Array[Node3D],
-			func(_body: Node3D) -> void: _through_gate(run, cap), {"on_mouth": on_mouth}, String(cap.name))
+			func(_body: Node3D) -> void: _through_gate(run, cap),
+			{"on_mouth": on_mouth, "cruise_mps": float(run.options["flee_mps"]), "own_way": true}, String(cap.name))
 	asked.append(weakref(ticket))
 
 
