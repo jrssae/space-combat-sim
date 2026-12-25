@@ -3,7 +3,7 @@ extends RefCounted
 ## The rows a capital's pilot reads at the HUD's top left (Q207), pure but for `counts`, which reads the native rows: its
 ## turrets with the order they are under and its interceptors, one row for each the hull has, one for each of its wings, its mines
 ## once some are laid, its jump point while it is open or the drive charges, the gun that takes all its power (`MainGun`),
-## and the vortex collapser while it recharges.
+## and the vortex collapser while it is chosen or recharges.
 ##
 ## A row is `{label, share, bar, state, state_color, down}`: a bar of what still works (0 to 1) in the colour `bar`, the label
 ## beside it, and what it is doing in a column of its own. `HudStatusLayout.ship_rows` places them, however many there are.
@@ -36,7 +36,7 @@ static func counts(ship: CapitalShip) -> PackedInt64Array:
 
 
 ## The rows for `counts`, the turrets under `order` with a hostile selected or not (`has_target`), for `mines`
-## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`), for `main_gun` (`MainGun.state`) and for `collapser` (`JumpCollapser.recharge_state`); `locked` false: the hostile is a
+## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`), for `main_gun` (`MainGun.state`) and for `collapser` (`CollapserAim.look`, or `JumpCollapser.recharge_state` in another weapon mode); `locked` false: the hostile is a
 ## stealthy ship this one has no lock on.
 static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool, mines: PackedInt64Array = MineLayers.NONE_LAID,
 		wings: Array[Dictionary] = [], jump: Dictionary = {}, locked: bool = true,
@@ -190,10 +190,36 @@ static func main_gun_row(gun: Dictionary) -> Dictionary:
 	return {"label": "BIG GUN", "share": share if works else 0.0, "bar": color, "state": state, "state_color": color, "down": not works}
 
 
-## The shot into a jump point: how long until it can be fired again.
+## The shot into a jump point: what it would be fired at and how far off that is, or why it cannot be fired now (amber), or how long until it
+## can be fired again.
 static func collapser_row(state: Dictionary) -> Dictionary:
-	return {"label": "COLLAPSER", "share": state["level"], "bar": HudLayout.LINE_COLOR, "state": "RECHARGES %.0f S" % ceilf(state["left_s"]),
-			"state_color": Color(HudLayout.LINE_COLOR, QUIET), "down": false}
+	var verdict: CollapserAim.Verdict = state.get("verdict", CollapserAim.Verdict.RECHARGES)
+	var opening: String = "GATE" if bool(state.get("at_gate", false)) else "JUMP POINT"
+	var away_km: float = float(state.get("away_m", 0.0)) / 1000.0
+	var text: String = "CANNOT FIRE NOW"
+	var color: Color = HudLayout.AMBER
+	match verdict:
+		CollapserAim.Verdict.READY:
+			text = "READY" + GAP + "%s %.1f KM" % [opening, away_km]
+			color = HudLayout.LINE_COLOR
+		CollapserAim.Verdict.CHARGES:
+			text = "CHARGES"
+		CollapserAim.Verdict.RECHARGES:
+			text = "RECHARGES %.0f S" % ceilf(state["left_s"])
+			color = Color(HudLayout.LINE_COLOR, QUIET)
+		CollapserAim.Verdict.NO_TARGET:
+			text = "NO TARGET"
+		CollapserAim.Verdict.NO_OPENING:
+			text = "TARGET USES NO JUMP POINT"
+		CollapserAim.Verdict.NOT_OPEN:
+			text = "%s NOT OPEN" % opening
+		CollapserAim.Verdict.COLLAPSES:
+			text = "%s ALREADY HIT" % opening
+		CollapserAim.Verdict.TOO_LATE:
+			text = "%s CLOSES TOO SOON" % opening
+		CollapserAim.Verdict.TOO_FAR:
+			text = "OUT OF REACH" + GAP + "%.1f OF %.0f KM" % [away_km, JumpCollapser.rule("range_m") / 1000.0]
+	return {"label": "COLLAPSER", "share": state["level"], "bar": HudLayout.LINE_COLOR, "state": text, "state_color": color, "down": false}
 
 
 static func _row(label: String, working: int, all: int, state: String, warns: bool) -> Dictionary:

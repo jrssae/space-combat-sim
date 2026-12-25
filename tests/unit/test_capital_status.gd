@@ -85,6 +85,22 @@ func test_the_collapser_has_a_row_while_it_recharges() -> void:
 			assert_eq([rows[2]["label"], rows[2]["state"], rows[2]["share"], rows[2]["down"]], ["COLLAPSER", "RECHARGES 42 S", 0.25, false])
 
 
+func test_the_collapsers_row_says_what_it_is_fired_at_or_why_it_is_not() -> void:
+	var words: Dictionary[CollapserAim.Verdict, String] = {
+		CollapserAim.Verdict.READY: "READY   JUMP POINT 6.2 KM", CollapserAim.Verdict.CHARGES: "CHARGES", CollapserAim.Verdict.RECHARGES: "RECHARGES 42 S",
+		CollapserAim.Verdict.UNFIT: "CANNOT FIRE NOW", CollapserAim.Verdict.NO_TARGET: "NO TARGET",
+		CollapserAim.Verdict.NO_OPENING: "TARGET USES NO JUMP POINT", CollapserAim.Verdict.NOT_OPEN: "JUMP POINT NOT OPEN",
+		CollapserAim.Verdict.COLLAPSES: "JUMP POINT ALREADY HIT", CollapserAim.Verdict.TOO_FAR: "OUT OF REACH   6.2 OF 9 KM",
+		CollapserAim.Verdict.TOO_LATE: "JUMP POINT CLOSES TOO SOON"}
+	assert_eq(words.size(), CollapserAim.Verdict.size(), "each has its words")
+	for verdict: CollapserAim.Verdict in words:
+		var row: Dictionary = CapitalStatus.collapser_row({"verdict": verdict, "level": 0.5, "left_s": 41.2, "at_gate": false, "away_m": 6210.0})
+		assert_eq(row["state"], words[verdict])
+		var calm: bool = verdict in [CollapserAim.Verdict.READY, CollapserAim.Verdict.RECHARGES]
+		assert_eq(row["state_color"] == HudLayout.AMBER, not calm, "amber: %s" % row["state"])
+	assert_eq(CapitalStatus.collapser_row({"verdict": CollapserAim.Verdict.NOT_OPEN, "level": 1.0, "at_gate": true})["state"], "GATE NOT OPEN")
+
+
 func test_the_rows_stand_in_the_rosters_place_and_a_wing_follows_under_them() -> void:
 	var input := HudInput.new()
 	input.viewport_size = Vector2(1920.0, 1080.0)

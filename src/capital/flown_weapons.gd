@@ -16,8 +16,9 @@ extends RefCounted
 ## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
 ##   they fly ahead along the bow, from a launcher in the ship's side too.
 ## - **Mines:** a drop each time the layer is ready.
+## - **The collapser** (`JumpCollapser`): a press fires it at the opening the selected ship goes out by (`CollapserAim`).
 
-enum Mode { OWN = 0, GUNS = 1, BEAMS = 2, MISSILES = 3, MINES = 4, MAIN_GUN = 5 }
+enum Mode { OWN = 0, GUNS = 1, BEAMS = 2, MISSILES = 3, MINES = 4, MAIN_GUN = 5, COLLAPSER = 6 }
 
 ## A gun that swings this far or less, degrees, is aimed by turning the ship: the Hyperion's bow guns (3), not the Vorchan's
 ## wing guns (30) or the Avioki's light ones (15).
@@ -25,7 +26,7 @@ const LOCKED_SWING_DEG: float = 5.0
 ## The least cosine between a beam emitter's facing and the bow for it to be on the trigger (45 degrees).
 const BEAM_AHEAD_COS: float = 0.7071
 const NAMES: Dictionary = {Mode.OWN: "none", Mode.GUNS: "guns", Mode.BEAMS: "beams", Mode.MISSILES: "missiles", Mode.MINES: "mines",
-		Mode.MAIN_GUN: "big gun"}
+		Mode.MAIN_GUN: "big gun", Mode.COLLAPSER: "collapser"}
 
 ## The modes the hull has, in the order the weapon button cycles them; empty for an unarmed one.
 var modes: Array[Mode] = []
@@ -50,7 +51,9 @@ func _init(capital: CapitalShip) -> void:
 		_note(by_mode, mode_of_beam(m), m)
 	for m: Dictionary in MineLayers.of_hardpoints(hardpoints, capital.type_id):
 		_note(by_mode, Mode.MINES, m)
-	for each: Mode in [Mode.GUNS, Mode.BEAMS, Mode.MISSILES, Mode.MINES, Mode.MAIN_GUN]:
+	if JumpCollapser.muzzle_of(capital) != Vector3.ZERO:
+		_note(by_mode, Mode.COLLAPSER, {"position": JumpCollapser.muzzle_of(capital)})
+	for each: Mode in [Mode.GUNS, Mode.BEAMS, Mode.MISSILES, Mode.MINES, Mode.COLLAPSER, Mode.MAIN_GUN]:
 		if not by_mode.has(each):
 			continue
 		var mounts: Array = by_mode[each]
@@ -118,7 +121,7 @@ func beams_on() -> bool:
 ## (null: none) and `part` where the part picked there lies in its frame (zero: its middle).
 func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZERO) -> void:
 	var world: Node = _capital.get_parent()
-	var pulled: int = mode if fire else Mode.OWN
+	var pulled: int = mode if fire and mode != Mode.COLLAPSER else Mode.OWN  # that one is no mount of the rows
 	var guns: CapitalGuns = CapitalGuns.of(world)
 	if guns != null:
 		guns.pull_trigger(_capital, pulled, target, part)
@@ -133,7 +136,9 @@ func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZER
 	var layers: MineLayers = MineLayers.of(world)
 	if layers != null:
 		layers.pull_trigger(_capital, pulled)
-	held = beams_on() if mode == Mode.BEAMS else pulled != Mode.OWN
+	if pressed and mode == Mode.COLLAPSER and JumpCollapser.of(world) != null:
+		CollapserAim.fire(JumpCollapser.of(world), _capital, target)
+	held = beams_on() if mode == Mode.BEAMS else fire and mode != Mode.OWN
 
 
 ## What the HUD calls the mode chosen, "" for an unarmed hull.
@@ -182,6 +187,9 @@ func sight_point() -> Vector3:
 ## How ready the mode chosen is, 0 to 1 (for the beams: their charge): the mean over its mounts that work, 0 with none left.
 func readiness() -> float:
 	var world: Node = _capital.get_parent()
+	if mode == Mode.COLLAPSER:
+		var collapser: JumpCollapser = JumpCollapser.of(world)
+		return float(collapser.recharge_state(_capital).get("level", 1.0)) if collapser != null else 0.0
 	var ready := PackedFloat64Array()
 	match mode:
 		Mode.GUNS, Mode.MISSILES:

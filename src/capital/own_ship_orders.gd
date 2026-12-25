@@ -110,6 +110,8 @@ func _main_gun_state(ship: CapitalShip) -> Dictionary:
 
 func _collapser_state(ship: CapitalShip) -> Dictionary:
 	var collapser: JumpCollapser = JumpCollapser.of(services.world)
+	if collapser != null and ship.pilot != null and ship.pilot.weapons.mode == FlownWeapons.Mode.COLLAPSER:
+		return CollapserAim.look(collapser, ship, ship.pilot.selected_body())
 	return collapser.recharge_state(ship) if collapser != null else {}
 
 

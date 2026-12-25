@@ -1,9 +1,10 @@
 // What becomes of the walls of a jump vortex that was shot down: they tear into a fine net of golden threads, wound tight round the
 // throat and wide toward the mouth, along which small flashes run. Included by the funnel's shader, which has the spiral's coordinates.
 
-// The threads' gold (they take half of the walls' own color), the pale gold one flashes to, and the light of the flash deep in the throat on what is near it.
-uniform vec3 net_gold = vec3(0.92, 0.42, 0.075);
-uniform vec3 net_flash = vec3(1.0, 0.68, 0.27);
+// The threads' amber gold (they take a little of the walls' own color), the paler one a thread flashes to, and the light of the flash deep
+// in the throat on what is near it.
+uniform vec3 net_gold = vec3(0.92, 0.31, 0.07);
+uniform vec3 net_flash = vec3(1.0, 0.52, 0.18);
 uniform vec3 throat_light = vec3(1.0, 0.36, 0.6);
 
 // The net's threads: borders between the rounded cells of a random pattern, `around` cells round the funnel (it closes on itself).

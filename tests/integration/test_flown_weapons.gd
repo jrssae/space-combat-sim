@@ -15,7 +15,8 @@ const MODES: Dictionary = {
 	&"drazi_sunhawk": ["guns", "beams", "missiles"],
 	&"drazi_warbird": ["guns", "beams", "missiles"],
 	&"drazi_stormfalcon": ["guns", "beams"],
-	&"shadow_battlecrab": ["beams"], &"shadow_battlecrab_1500": ["beams"], &"shadow_battlecrab_2000": ["beams"], &"shadow_scout": ["guns"],
+	&"shadow_battlecrab": ["beams", "collapser"], &"shadow_battlecrab_1500": ["beams", "collapser"],
+	&"shadow_battlecrab_2000": ["beams", "collapser"], &"shadow_scout": ["guns"],
 	&"drakh_carrier": ["beams"],
 }
 ## How many mounts each mode has on each hull; the rest fire on their own.

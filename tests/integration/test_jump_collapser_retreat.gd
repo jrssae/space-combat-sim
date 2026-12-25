@@ -70,3 +70,38 @@ func test_one_following_from_afar_breaks_off_with_its_own_helm_back() -> void:
 	assert_false(JumpCapability.is_destroyed(follower))
 	assert_false(JumpCapability.is_destroyed(lead), "2.3 km off and at rest")
 	assert_eq(follower.course_heading(), Vector3.ZERO, "its helm is its brain's again")
+
+
+func test_the_player_in_a_battlecrab_shoots_down_the_point_of_the_omega_that_flees() -> void:
+	assert_eq(main.ship_swap.swap_to(&"shadow_battlecrab"), "")
+	await _ticks(3)
+	main.combatant.damageable.invulnerable = true
+	var cap: CapitalShip = _capital(OMEGA, "RUNAWAY", 6000.0, 1500.0)
+	await _ticks(5)
+	main.ship.reset_to(Transform3D(cap.global_basis, cap.global_transform * Vector3(4000.0, 1500.0, -1500.0)))
+	var seat := main.ship as FlownCapital
+	CapitalBeams.of(main.world).hold(seat.capital, true)
+	assert_true(seat.targeting.select_by_name("RUNAWAY"))
+	var fake := main.input_source as FakeInputSource
+	fake.hold(InputAdapter.WEAPON_NEXT)
+	await _ticks(2)
+	fake.release(InputAdapter.WEAPON_NEXT)
+	var collapser: JumpCollapser = JumpCollapser.of(main.world)
+	var at: Array[JumpVortex] = []
+	collapser.collapsed.connect(func(vortex: JumpVortex, _killed: int) -> void: at.append(vortex))
+	cap.damage.hull_hp = 0.25 * cap.damage.hull_max
+	cap.damageable.hull.hp = cap.damage.hull_hp
+	SimCore.for_tree(get_tree()).core.note_hull(cap.get_instance_id(), cap.damageable.hull.hp, cap.damageable.hull.max_hp)
+	cap.release_helm()
+	var ready: Callable = func() -> bool:
+		return CollapserAim.look(collapser, seat.capital, seat.selected_body())["verdict"] == CollapserAim.Verdict.READY
+	await _fly(120.0, ready)
+	assert_true(ready.call(), "it opens its point and the shot is offered")
+	assert_eq(collapser.shots().size(), 0, "nobody fires for the pilot")
+	fake.hold(InputAdapter.FIRE)
+	await _ticks(2)
+	fake.release(InputAdapter.FIRE)
+	assert_eq(collapser.shots().size(), 1)
+	await _fly(20.0, func() -> bool: return not at.is_empty())
+	assert_eq(at.size(), 1, "and it is there in time")
+	assert_eq(brains.gone, 0, "it never got through")

@@ -2,7 +2,7 @@ class_name JumpCollapser
 extends Node
 ## The big Shadow hulls' weapon against ships that run: a slow ball of energy fired into an enemy's jump point, or into a jumpgate's vortex as
 ## an enemy goes in, which collapses `fuse_s` after the hit. A child of `World`, made on first use, with the numbers of `jump_collapser` in
-## `capitals.json`. Sounds and the player's own use of it are not made yet.
+## `capitals.json`. A pilot who flies one fires it as a weapon mode (`CollapserAim`). Sounds are not made yet.
 ##
 ## - **When.** A few times a second every hull of the table's list that is fit to fire and flown by the AI looks for an opening toward
 ##   hyperspace within `range_m` that an enemy is about to use: a point an enemy holds, or a gate's vortex with an enemy cleared to go in; none
@@ -103,6 +103,14 @@ func ball_of(ship: CapitalShip) -> CollapseBall:
 	return null
 
 
+## How far the ball `ship` is about to fire has grown, 0 to 1; -1 with none growing.
+func growth_of(ship: CapitalShip) -> float:
+	for shot: CollapseShot in _shots:
+		if shot.ship == ship and shot.stage == CollapseShot.Stage.CHARGE:
+			return shot.share()
+	return -1.0
+
+
 ## Seconds until `ship` can fire again, 0 for one that can.
 func recharge_left_s(ship: CapitalShip) -> float:
 	var drive: JumpDrive = _drives.get(ship)
@@ -124,13 +132,13 @@ func recharge_now(ship: CapitalShip) -> void:
 func fire_at(ship: CapitalShip, vortex: JumpVortex) -> String:
 	if not is_instance_valid(ship) or muzzle_of(ship) == Vector3.ZERO:
 		return "this hull has no such weapon"
-	if not _is_fit(ship):
+	if not is_fit(ship):
 		return "the ship cannot fire now"
 	if recharge_left_s(ship) > 0.0:
 		return "the vortex collapser recharges, %.0f s" % ceilf(recharge_left_s(ship))
 	if ball_of(ship) != null:
 		return "the ship cannot fire now"
-	if vortex == null or not _is_open_way_out(vortex) or not _is_in_range(ship, vortex):
+	if vortex == null or not is_open_way_out(vortex) or not _is_in_range(ship, vortex):
 		return "no open way out within %.0f km" % (rule("range_m") / 1000.0)
 	_shot_at[vortex.get_instance_id()] = vortex.openings
 	var shot := CollapseShot.new(ship, vortex, rule("charge_s"))
@@ -160,7 +168,7 @@ func _physics_process(delta: float) -> void:
 func _step(shot: CollapseShot) -> void:
 	match shot.stage:
 		CollapseShot.Stage.CHARGE:
-			if not is_instance_valid(shot.ship) or not _is_fit(shot.ship) or not shot.can_hit():
+			if not is_instance_valid(shot.ship) or not is_fit(shot.ship) or not shot.can_hit():
 				_fizzle(shot, true)
 			elif shot.left_s() <= 0.0:
 				_launch(shot)
@@ -322,7 +330,7 @@ func _look() -> void:
 		return
 	var hulls: Array = CapitalData.table("jump_collapser").get("hulls", [])
 	for ship: CapitalShip in brains.ships():
-		if not is_instance_valid(ship) or not hulls.has(String(ship.type_id)) or ship.pilot != null or not _is_fit(ship) or ball_of(ship) != null \
+		if not is_instance_valid(ship) or not hulls.has(String(ship.type_id)) or ship.pilot != null or not is_fit(ship) or ball_of(ship) != null \
 				or recharge_left_s(ship) > 0.0:
 			continue
 		var target: JumpVortex = _target_of(ship)
@@ -336,22 +344,28 @@ func _target_of(ship: CapitalShip) -> JumpVortex:
 	var best_m: float = INF
 	for node: Node in get_tree().get_nodes_in_group(JumpVortex.GROUP):
 		var vortex := node as JumpVortex
-		if not _is_open_way_out(vortex) or not _is_in_range(ship, vortex) or _shot_at.get(vortex.get_instance_id(), -1) == vortex.openings:
+		if not is_open_way_out(vortex) or not _is_in_range(ship, vortex) or _shot_at.get(vortex.get_instance_id(), -1) == vortex.openings:
 			continue
-		var away_m: float = _pose(ship).origin.distance_to(vortex.true_frame().origin)
-		if away_m < best_m and _is_enemy_leaving(ship, vortex) and _is_in_time(vortex, away_m):
+		var far_m: float = away_m(ship, vortex)
+		if far_m < best_m and _is_enemy_leaving(ship, vortex) and is_in_time(vortex, far_m):
 			best = vortex
-			best_m = away_m
+			best_m = far_m
 	return best
 
 
-func _is_open_way_out(vortex: JumpVortex) -> bool:
+## Whether `vortex` is a way out that a ball can still hit: open or forming, not closing nor hit already.
+func is_open_way_out(vortex: JumpVortex) -> bool:
 	return vortex.is_active() and vortex.direction == JumpVortex.Direction.DEPARTURE and not vortex.timing.is_doomed() \
 			and vortex.timing.phase(vortex.age_s) < VortexTiming.Phase.CLOSING
 
 
+## How far `ship` is from the mouth of `vortex`, m.
+static func away_m(ship: CapitalShip, vortex: JumpVortex) -> float:
+	return _pose(ship).origin.distance_to(vortex.true_frame().origin)
+
+
 func _is_in_range(ship: CapitalShip, vortex: JumpVortex) -> bool:
-	return _pose(ship).origin.distance_to(vortex.true_frame().origin) <= rule("range_m")
+	return away_m(ship, vortex) <= rule("range_m")
 
 
 # Whether a ship hostile to `ship` is about to go through `vortex`, and none of its friends.
@@ -380,12 +394,12 @@ func _is_enemy_leaving(ship: CapitalShip, vortex: JumpVortex) -> bool:
 	return enemies > 0 and not friends
 
 
-# Whether a ball fired from `away_m` off now is there before the point's opener lets it go.
-func _is_in_time(vortex: JumpVortex, away_m: float) -> bool:
+## Whether a ball fired from `far_m` off now is there before the point's opener lets it go; always at a gate.
+func is_in_time(vortex: JumpVortex, far_m: float) -> bool:
 	if vortex.frame_owner is Jumpgate:
 		return true
 	var left_s: float = JumpRun.left_s(vortex) if vortex.opener_through_at_s < 0.0 else vortex.behind_opener_s()
-	return rule("charge_s") + away_m / maxf(rule("speed_mps"), 1.0) < left_s
+	return rule("charge_s") + far_m / maxf(rule("speed_mps"), 1.0) < left_s
 
 
 # What `ship` takes `other` for, a disguised one for the side it shows.
@@ -399,7 +413,8 @@ static func _relation(ship: CapitalShip, other: Node) -> Factions.Relation:
 	return Factions.relation(ship.faction, hull.faction) if hull != null else Factions.Relation.NEUTRAL
 
 
-func _is_fit(ship: CapitalShip) -> bool:
+## Whether `ship` is whole and free enough to fire: no hulk, not in shock, not told to hold its fire, not fading out.
+func is_fit(ship: CapitalShip) -> bool:
 	if not ship.is_inside_tree() or ship.is_hulk() or JumpCapability.is_destroyed(ship) or ship.in_shock:
 		return false
 	var guns: CapitalGuns = CapitalGuns.of(get_parent())
@@ -453,7 +468,7 @@ func glow_of(ship: CapitalShip) -> float:
 
 
 func _is_charging(ship: CapitalShip) -> bool:
-	return _shots.any(func(shot: CollapseShot) -> bool: return shot.ship == ship and shot.stage == CollapseShot.Stage.CHARGE)
+	return growth_of(ship) >= 0.0
 
 
 # --- where things are --------------------------------------------------------------------------------------------------

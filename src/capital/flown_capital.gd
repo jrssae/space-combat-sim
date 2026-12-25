@@ -175,7 +175,7 @@ func _physics_process(_delta: float) -> void:
 			weapons.cycle()
 	if _combat.hands_off:
 		weapons.switch_off()
-	weapons.pull(_combat.fire, fresh and _combat.fire_pressed and not _combat.hands_off, _selected_body(), _selected_part())
+	weapons.pull(_combat.fire, fresh and _combat.fire_pressed and not _combat.hands_off, selected_body(), _selected_part())
 
 
 ## A velocity rebase: the seat's copy loses `dv` as the capital does, so it is not taken for a velocity someone wrote.
@@ -301,8 +301,8 @@ func flight_frame() -> Array:
 	return [_assist_on, _rest_set, _rest_velocity, _rest_accel]
 
 
-# The body the pilot has selected, null for none.
-func _selected_body() -> Node3D:
+## The body the pilot has selected, null for none.
+func selected_body() -> Node3D:
 	var id: int = targeting.selected_id()
 	var marker: Targetable = instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
 	return marker.get_parent() as Node3D if marker != null else null

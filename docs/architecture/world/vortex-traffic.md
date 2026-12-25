@@ -104,7 +104,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   - **Recharge** (Q406, `recharge_s`, 60 s of the sim's time, a `JumpDrive` for each ship): from the moment the ball leaves it, hit or miss, a ship fires no
     other; one broken off as it grew costs nothing. `_look` passes over a ship that recharges, so another in range takes the shot, and no captain ever turns
     toward an opening for it. `fire_at` refuses with the seconds left; the ship flown has the HUD row COLLAPSER meanwhile (`CapitalStatus.collapser_row`), and a
-    respawn makes it ready. Console: `collapser info`, `collapser.recharges`.
+    respawn makes it ready. The player fires it as a weapon mode ([§22.18](../capital-ships/flown-capital.md), `CollapserAim`). Console: `collapser info`, `collapser.recharges`.
   - The hit dooms the opening (`VortexTiming.doom`), and `JumpVortex.left_s` and `JumpRun.left_s` count down to it, so no fleet ship, friend or
     craft is sent in anymore. A computer ship on its way in whose drift, brakes and side thrust take it out of reach by then
     (`CollapseZone.can_get_clear`) is let go as one that comes too late is (`on_stay`), a capital held on its way out until it is over; any other goes on in.

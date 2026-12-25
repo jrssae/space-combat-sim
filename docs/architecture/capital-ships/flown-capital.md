@@ -10,6 +10,7 @@ Free flight offers every finished capital (`FreeFlightShips.SHIPS`); the capital
 src/capital/flown_capital.gd      FlownCapital, a Ship with no hull of its own that rides a real CapitalShip
 src/capital/capital_flight.gd     flies a piloted capital on its pilot's command in place of its helm's
 src/capital/flown_weapons.gd      FlownWeapons: which mount fires in which mode of the trigger
+src/capital/collapser_aim.gd      CollapserAim: which opening the battlecrab's collapser is fired at, or why it cannot be
 native/src/on_trigger.rs          a mount's place on the trigger, for the guns, the beams and the mine layers; the pilot's FireOrder
 src/capital/own_ship_orders.gd    OwnShipOrders (Main's child): "Your ship" in the comms menu, `shipcmd`, `own_ship`
 src/capital/capital_page.gd       CapitalPage, the rings of orders for the ship they are given
@@ -58,6 +59,11 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
   keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
   `flown_weapons`.
+- **The collapser** (Q427, every size of the battlecrab; [§19.16](../world/vortex-traffic.md) "Shot down from outside") is a mode of its own, no mount of the rows. The pilot selects a
+  ship, never an opening. A press fires at the opening that ship is in or goes to (`CollapserAim.opening_of`): the point it was sent into, whoever opened it, its own, or the
+  vortex of the gate whose line it stands in. Any ship will do, a friend's too, as for every weapon on the trigger; the rest is `JumpCollapser.fire_at`'s rules. While it is chosen the HUD row COLLAPSER reads READY with
+  what it hits and how far off, or why not: NO TARGET, TARGET USES NO JUMP POINT, GATE NOT OPEN, ALREADY HIT, OUT OF REACH, CLOSES TOO SOON (a captain holds
+  that shot too), CANNOT FIRE NOW, RECHARGES.
 - **Beams go on with a press and off with the next** (Q323, every ship a player flies). `CombatCommand.fire_pressed` is the press.
   Each beam on the trigger holds a `charge` in the rows (`beam_kernels/burning.rs`) and lights at once on any charge at all; empty,
   it goes off until a new press. A full charge does one cycle's damage, drawn as a steady beam, over **5 s, the longest any
@@ -128,7 +134,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED, LOST);
   MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe;
   JUMP POINT, while one is open (the seconds left, fighters formed or coming home) or the drive charges (DRIVE and the seconds);
-  COLLAPSER, while a battlecrab's shot into a jump point recharges.
+  COLLAPSER, while a battlecrab's shot into a jump point is the weapon chosen or recharges.
   Amber: a cease fire, an order on a target with no hostile selected or, for a wing, one out of its reach (WAITS FOR), safe mines, a jump point
   about to be lost (COLLAPSES IN, m) or in its last seconds. Red and DOWN: none works; red and LOST: a wing with none left. A hull has a row only for what it has, and
   a fighter none. The counts are the native rows' own (`standing` in `capital_gun_rows.rs` and `beam_rows.rs`), read every
@@ -156,5 +162,5 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **Its fighters** wait aboard for orders and fly as wings ([A carrier's wings](carrier-wings.md)): the hangar launches and recalls
   nothing by itself, but a badly hurt fighter comes home.
 - **Not offered:** the fighters of a hull that carries them on cradles (it has none aboard), docking.
-- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_own_ship_orders`, `test_own_ship_status`, `test_own_ship_mines`, `test_own_ship_wings`, `test_own_jump_point`, `test_own_jump_rules`, `test_wing_page`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
+- **Tests.** `test_flown_capital`, `test_flown_weapons`, `test_collapser_mode`, `test_collapser_aim`, `test_own_ship_orders`, `test_own_ship_status`, `test_own_ship_mines`, `test_own_ship_wings`, `test_own_jump_point`, `test_own_jump_rules`, `test_wing_page`, `test_capital_page`, `test_capital_status`, `test_turret_order_threads`, `test_flown_gate`, `test_gate_fit`, `test_gate_hull_run`, `test_free_flight_all_ships`, `test_docking_bay_launch` (every start clear of the traffic),
   `capital_helm::tests`.
