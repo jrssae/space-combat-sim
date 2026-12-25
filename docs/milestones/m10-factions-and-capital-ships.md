@@ -138,7 +138,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T89](m10/T89.md) | A | Far-mesh swap for capitals (maintainer 2026-11-26) | T05, T07 | Opus | in progress |
 | [T02](m10/T02.md) | G | Factions as data: the relation table, styles, the renegades' marking | - | Sonnet | done |
 | [T03](m10/T03.md) | B | Weapons and balance concept: loadouts, blasts, the `capital` brain, balance fights (discussion with the maintainer) | T01 | controller | done |
-| [T04](m10/T04.md) | B | Shadow, Vorlon and Minbari mechanics concept (Q6, Q13; discussion with the maintainer) | T01 | controller | in progress |
+| [T04](m10/T04.md) | B | Shadow, Vorlon and Minbari mechanics concept (Q6, Q13; discussion with the maintainer) | T01 | controller | done |
 | [T61](m10/T61.md) | A | Ship catalogue as data: `data/ships/catalogue.json` read by `ShipCatalog`, `docs/catalogue/ships.md` generated (Q33) | - | Opus | done |
 | [T05](m10/T05.md) | A | Capital asset framework: parts library, section model, hardpoints, collision per section, texel tiers, class budgets (Q38) | T01, M7-T03 | Fable | done |
 | [T06](m10/T06.md) | A | Organic part library (SDF, metaballs, swept bodies) and the view-dependent sheen | T05 | Fable | done |
@@ -164,7 +164,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Opus | in progress |
 | [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | in progress |
 | [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | in progress |
-| [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Opus | in progress |
+| [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Opus | done |
 | [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | in progress |
 | [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | in progress |
 | [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Opus | in progress |
