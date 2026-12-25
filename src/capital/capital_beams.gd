@@ -109,6 +109,8 @@ func join(ship: CapitalShip) -> void:
 			_rows.set_beam_past_own_hull(index)
 		if bool(m["holds"]):
 			_rows.set_beam_holds(index)
+		if bool(m["swings"]):
+			_rows.set_beam_swings(index)
 		if m.has("turns"):
 			if not groups.has(m["turns"]):
 				groups.append(m["turns"])
@@ -155,6 +157,12 @@ func trigger_on(ship: CapitalShip) -> bool:
 ## have closed from parallel, 0 to 1 (both 0: parallel, or none crosses).
 func crossing(ship: CapitalShip, mode: int) -> Vector2:
 	return _rows.trigger_crossing(ship.get_instance_id(), mode) if _rows != null else Vector2.ZERO
+
+
+## Where the beam that swings on `ship`'s trigger in weapon mode `mode` points now: its lens and its way, in the ship's frame; empty when
+## none does.
+func swing(ship: CapitalShip, mode: int) -> PackedVector3Array:
+	return _rows.trigger_swing(ship.get_instance_id(), mode) if _rows != null else PackedVector3Array()
 
 
 ## The charge of each working emitter of `ship` in weapon mode `mode`, 0 to 1; a `MainGun`'s is what it is at (`MainGun.shown_share`).

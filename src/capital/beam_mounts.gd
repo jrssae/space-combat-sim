@@ -15,7 +15,7 @@ const SPEC_LEN: int = 8
 ## rest), with `twin` for a pair that fires as one (the way from its position to the second tip its beam is drawn from too), and
 ## with `more_tips` for a mount of three barrels or more that fire as one (the ways to each of the others), and
 ## with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a fixed
-## gun's wider cone, `pick_half_deg`. `holds`: the hull's loadout lists its weapon in `held_beams`. Beams of one ship that fire in turn carry `turns`,
+## gun's wider cone, `pick_half_deg`. `holds`: the hull's loadout lists its weapon in `held_beams`; `swings`: in `swinging_beams`. Beams of one ship that fire in turn carry `turns`,
 ## their group, and `gap_s`, the least time between two of them; the barrel of a turret that folds away carries `turret`, its place among
 ## those (`CapitalGunMounts.folding`). A mount whose weapon has no beam spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
@@ -46,6 +46,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			"spec": spec,
 			"packed": packed(spec, damage_scale(type_id, spec)),
 			"holds": CapitalData.hull_lists(String(type_id), "held_beams", weapon),
+			"swings": CapitalData.hull_lists(String(type_id), "swinging_beams", weapon),
 		}
 		if entry.has("twin"):
 			m["twin"] = _vec3(entry["twin"], m["position"]) - (m["position"] as Vector3)

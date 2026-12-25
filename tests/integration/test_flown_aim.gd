@@ -1,7 +1,7 @@
 extends TestSteps
 ## Where the shots of a flown ship really go, bolts in flight and beams drawn: parallel to the bow with nothing selected, and with a
 ## target selected all through one point, the target's distance ahead on the bow's line. A gun whose own hull stands before that point
-## stays parallel. The lines are measured in the ship's frame.
+## stays parallel. A beam that swings (a battlecrab's) turns on the target itself. The lines are measured in the ship's frame.
 
 const SHIPS: Array[StringName] = [&"isa_whitestar", &"ea_nova", &"ea_omega"]
 const RANGES_M: Array[float] = [0.0, 1000.0, 2000.0, 4000.0]  # 0: nothing selected
@@ -139,3 +139,57 @@ func test_every_shot_runs_parallel_or_through_one_point(type: StringName = use_p
 			var sight: Vector3 = cap.global_transform.affine_inverse() * seat.weapons.sight_point()
 			gut.p("LINE %s, %.0f m, sight: %s" % [type, range_m, sight])
 			assert_almost_eq(sight, Vector3(0.0, 0.0, -range_m), Vector3.ONE * POINT_M, "%s: the HUD's sight stands there" % type)
+
+
+# Holds `raider` at `at_m` in `cap`'s frame for `ticks`.
+func _keep(raider: Combatant, cap: CapitalShip, at_m: Vector3, ticks: int) -> void:
+	for _k: int in ticks:
+		raider.ship.reset_to(cap.global_transform * Transform3D(Basis.IDENTITY, at_m))
+		await _ticks(1)
+
+
+# How far point `at` (the ship's frame) lies off the line of `cap`'s first beam on the trigger, and how far off the bow that line runs, degrees.
+func _beam_off(cap: CapitalShip, at: Vector3) -> Vector2:
+	var beams: CapitalBeams = CapitalBeams.of(main.world)
+	for k: int in beams.beams_of(cap):
+		var s: Dictionary = beams.state(k)
+		if FlownWeapons.mode_of_beam(s["mount"]) == FlownWeapons.Mode.BEAMS:
+			var way: Vector3 = s["aim"]
+			var rel: Vector3 = at - (s["mount"]["position"] as Vector3)
+			return Vector2((rel - way * rel.dot(way)).length(), rad_to_deg(way.angle_to(Vector3.FORWARD)))
+	return Vector2(INF, INF)
+
+
+func test_a_battlecrabs_beam_swings_to_the_selected_target_and_the_sight_with_it() -> void:
+	var seat: FlownCapital = await _main(&"shadow_battlecrab")
+	var cap: CapitalShip = seat.capital
+	assert_true(_exec("spawn raider").ok)
+	await _ticks(2)
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	raider.damageable.invulnerable = true
+	_exec("shipcmd turrets cease")
+	assert_eq(seat.weapons.mode, FlownWeapons.Mode.BEAMS)
+	var spot := Vector3(600.0, -300.0, -2500.0)  # 15 degrees off the bow
+	assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
+	await _keep(raider, cap, spot, 420)
+	assert_lt(_beam_off(cap, spot).x, 3.0, "its line runs through the target itself")
+	var into: Transform3D = cap.global_transform.affine_inverse()
+	assert_lt((into * seat.weapons.sight_point()).distance_to(spot), 15.0, "and the sight stands on it: %s" % (into * seat.weapons.sight_point()))
+	assert_true(seat.weapons.has_sight(), "the HUD draws it there")
+	var beams: CapitalBeams = CapitalBeams.of(main.world)
+	beams.set_hit_log(true)
+	main.debug_fire = true
+	await _keep(raider, cap, spot, 30)
+	main.debug_fire = false
+	var struck: Array = beams.hit_log().map(func(hit: Array) -> int: return hit[0])
+	assert_true(struck.has(raider.damageable.get_instance_id()), "it strikes the target: %d hits" % struck.size())
+	beams.set_hit_log(false)
+	for away: Array in [[null, "nothing selected"], [Vector3(500.0, 0.0, 3000.0), "astern"]]:
+		if away[0] == null:
+			seat.targeting.clear_selection()
+		else:
+			assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
+		await _keep(raider, cap, spot if away[0] == null else away[0], 420)
+		assert_lt(_beam_off(cap, Vector3.ZERO).y, PARALLEL_DEG, "%s: parallel to the bow" % away[1])
+		var sight: Vector3 = cap.global_transform.affine_inverse() * seat.weapons.sight_point()
+		assert_lt(_beam_off(cap, sight).x, 1.0, "%s: the sight on its line, at %s" % [away[1], sight])

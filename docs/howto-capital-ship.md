@@ -390,6 +390,8 @@ these requirements (Q123):
 - **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
 - **Weapons:** what is locked ahead fires on the trigger, a mode at a time (guns, beams, missiles, mines); what turns by itself fires
   on its own (Q195). Add the hull to the tables of `test_flown_weapons`.
+  Every Vorlon ship lists its beam weapons in its loadout's `swinging_beams`, as the battlecrabs do: on the trigger they swing to the selected target
+  inside their arc ([§22.18](architecture/capital-ships/flown-capital.md)).
 - **Fighter wings:** not offered yet (Q195).
 - **Respawn and swap:** it comes back as this hull; `Change ship` swaps it in place and back.
 - `changeship <type>` and `state ship_choice` do the same from the console for a capture.

@@ -75,7 +75,7 @@ class LoadoutTests(unittest.TestCase):
 
     def test_a_hulls_pick_lists_name_weapons_it_carries(self) -> None:
         for hid, hull in self.hulls.items():
-            for key in ("spread_targets", "capitals_only", "held_beams", "on_trigger"):
+            for key in ("spread_targets", "capitals_only", "held_beams", "on_trigger", "swinging_beams"):
                 for wid in hull.get(key, []):
                     self.assertIn(wid, hull["weapons"], f"{hid}: {key}")
         for hid in ("centauri_vorchan", "centauri_vorchan_ii"):
@@ -91,6 +91,13 @@ class LoadoutTests(unittest.TestCase):
         held = {hid: hull["held_beams"] for hid, hull in self.hulls.items() if "held_beams" in hull}
         self.assertEqual(held, {"isa_whitestar": ["isa_neutron_laser"]})
         self.assertTrue(self.weapons["isa_neutron_laser"]["kind"].startswith("beam_"))
+
+    def test_every_battlecrabs_beams_swing_to_the_target_its_pilot_selects(self) -> None:
+        for hid, hull in self.hulls.items():
+            if hid.startswith("shadow_battlecrab"):
+                self.assertEqual(hull.get("swinging_beams"), ["ancient_slicer"], hid)
+            for wid in hull.get("swinging_beams", []):
+                self.assertTrue(self.weapons[wid]["kind"].startswith("beam_"), f"{hid}: {wid}")
 
     def test_the_primus_has_its_eight_turrets_and_no_beam_each_with_a_target_of_its_own(self) -> None:
         primus = self.hulls["centauri_primus"]

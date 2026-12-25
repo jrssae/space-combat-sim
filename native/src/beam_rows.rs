@@ -15,7 +15,7 @@ use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
 use crate::friend_lane::FriendLane;
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::ScsSimCore;
-use crate::v3::{add, normalized, xform};
+use crate::v3::{add, dot, normalized, sub, xform};
 
 /// Numbers a weapon packs into for `add_beam`: kind, damage, dps, on_s, cycle_s, charge_s, range_m, turn_deg_s.
 const SPEC_LEN: usize = 8;
@@ -263,6 +263,14 @@ impl ScsBeamRows {
         }
     }
 
+    /// Emitter `index` on its pilot's trigger turns on the selected target itself (`beam_kernels::Beam::swings`).
+    #[func]
+    fn set_beam_swings(&mut self, index: i64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.swings = true;
+        }
+    }
+
     /// Emitter `index` fires only while its ship's pilot switches it on, in weapon mode `mode`; 0: by itself.
     #[func]
     fn set_beam_trigger(&mut self, index: i64, mode: i64) {
@@ -301,6 +309,34 @@ impl ScsBeamRows {
         let any = self.beams.iter().any(|b| on(&b));
         let far = self.owners.iter().find(|o| any && o.body == body).map_or((0.0, 0.0), |o| o.pilots.sight());
         Vector2::new(far.0 as f32, far.1 as f32)
+    }
+
+    /// Where the beam that swings on ship `body`'s trigger in weapon mode `mode` points now: its lens and its way (unit), in the ship's
+    /// frame; of several, the one nearest its line on the selected target. Empty: none swings.
+    #[func]
+    fn trigger_swing(&self, body: i64, mode: i64) -> PackedVector3Array {
+        let mut out = PackedVector3Array::new();
+        let Some(guard) = self.core.as_ref().map(|c| c.bind()) else {
+            return out;
+        };
+        let row_of = |id: i64| usize::try_from(guard.row_for_kernel(id)).ok();
+        let Some(r) = row_of(body) else {
+            return out;
+        };
+        let (basis, origin) = (&guard.rows.bases[r], guard.rows.positions[r]);
+        let mut best = f32::NEG_INFINITY;
+        for b in self.beams.iter().filter(|b| b.owner == body && b.works && b.swings && b.crossing.is_none()) {
+            let Some(t) = b.trigger.filter(|t| i64::from(t.mode) == mode) else {
+                continue;
+            };
+            let to = (t.target != 0).then(|| row_of(t.target)).flatten().map(|j| sub(guard.rows.positions[j], add(origin, xform(basis, b.local_at))));
+            let on = to.map_or(0.0, |to| dot(normalized(to), xform(basis, b.aim)));
+            if on > best {
+                best = on;
+                out = PackedVector3Array::from(&[b.local_at, b.aim]);
+            }
+        }
+        out
     }
 
     /// The lines ship `body`'s crossing beams take now for a target `target` (0: none, so parallel; on a pilot's trigger: the

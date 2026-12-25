@@ -177,11 +177,28 @@ func crossing() -> Vector2:
 	return guns.crossing(_capital, mode) if guns != null else beams.crossing(_capital, mode) if beams != null else Vector2.ZERO
 
 
-## Where the sight stands (World): the point they all go through, on the bow's line; it slides there from its place at 1 km as the lines
-## close, and back as they open.
+# The lens and the way of the chosen mode's beam that swings to its target, in the ship's frame; empty for a mode without.
+func _swing() -> PackedVector3Array:
+	var beams: CapitalBeams = CapitalBeams.of(_capital.get_parent()) if mode == Mode.BEAMS or mode == Mode.MAIN_GUN else null
+	return beams.swing(_capital, mode) if beams != null else PackedVector3Array()
+
+
+## Whether the chosen mode's shots go anywhere but parallel to the bow, or may, so that the sight stands on `sight_point`.
+func has_sight() -> bool:
+	return crossing().y > 0.0 or not _swing().is_empty()
+
+
+## Where the sight stands (World): the point the shots all go through, on the bow's line; it slides there from its place at 1 km as the
+## lines close, and back as they open. With a beam that swings: on that beam's own line, as far from the ship.
 func sight_point() -> Vector3:
 	var at: Vector2 = crossing()
-	return _capital.global_transform * Vector3(0.0, 0.0, -lerpf(HudLayout.BORESIGHT_RANGE_M, at.x, at.y))
+	var far_m: float = lerpf(HudLayout.BORESIGHT_RANGE_M, at.x, at.y)
+	var line: PackedVector3Array = _swing()
+	if line.is_empty():
+		return _capital.global_transform * Vector3(0.0, 0.0, -far_m)
+	var back_m: float = line[0].dot(line[1])
+	var along_m: float = sqrt(maxf(back_m * back_m - line[0].length_squared() + far_m * far_m, 0.0)) - back_m
+	return _capital.global_transform * (line[0] + line[1] * maxf(along_m, 0.0))
 
 
 ## How ready the mode chosen is, 0 to 1 (for the beams: their charge): the mean over its mounts that work, 0 with none left.

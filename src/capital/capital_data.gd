@@ -188,8 +188,8 @@ static func weapon_damage_ratio(hull_id: String, weapon: String) -> float:
 
 
 ## Whether hull `hull_id`'s loadout names weapon `weapon` in its list `key`: how its mounts of that weapon pick their
-## targets beyond their role (`spread_targets`, `capitals_only`), or fire by themselves (`held_beams`), or wait for a pilot's
-## trigger though they turn (`on_trigger`).
+## targets beyond their role (`spread_targets`, `capitals_only`), fire by themselves (`held_beams`), wait for a pilot's
+## trigger though they turn (`on_trigger`), or answer it by turning (`swinging_beams`).
 static func hull_lists(hull_id: String, key: String, weapon: String) -> bool:
 	var names: Variant = hull_entry(hull_id).get(key, [])
 	return names is Array and (names as Array).has(weapon)

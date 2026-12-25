@@ -651,6 +651,21 @@ fn beams_on_the_trigger_meet_in_one_point_ahead_at_the_selected_targets_distance
 }
 
 #[test]
+fn a_swinging_beam_on_the_trigger_turns_on_the_selected_target_inside_its_arc_only() {
+    // The arc is 45 degrees to a side.
+    for (at, target, turns) in [(v(1000.0, 200.0, -3000.0), 2, true), (v(1000.0, 200.0, -3000.0), 0, false), (v(3000.0, 0.0, -1000.0), 2, false), (v(0.0, 0.0, 3000.0), 2, false)] {
+        let mut run = Run::new(rows_of(&[SHOOTER, (2, at, 50.0, 0, 1, LIVE)], None), pulsed());
+        run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target });
+        run.beams[0].swings = true;
+        run.steps(420);
+        let wanted = if turns { normalized(sub(at, run.beams[0].local_at)) } else { v(0.0, 0.0, -1.0) };
+        assert!(length(sub(run.beams[0].aim, wanted)) < 1e-4, "{at:?}, {target}: {:?}", run.beams[0].aim);
+        run.beams[0].switch(true);
+        assert_eq!(!run.steps(5).0.is_empty(), turns, "{at:?}, {target}: it strikes the target itself");
+    }
+}
+
+#[test]
 fn a_beam_on_the_trigger_whose_own_hull_stands_before_the_point_stays_parallel() {
     for (range, clear) in [(240.0, false), (1500.0, true)] {
         let rows = rows_of(&[(7, Vector3::ZERO, 250.0, 1, 0, LIVE), (2, v(0.0, 0.0, -range), 30.0, 1, 1, LIVE)], Some(hull()));
@@ -663,6 +678,22 @@ fn a_beam_on_the_trigger_whose_own_hull_stands_before_the_point_stays_parallel()
         run.steps(60);
         let wanted = cross_k::toward(v(0.0, 30.0, 0.0), clear.then_some(f64::from(range)));
         assert!(length(sub(run.beams[0].aim, wanted)) < 1e-4, "{range} m: {:?}", run.beams[0].aim);
+    }
+}
+
+#[test]
+fn a_swinging_beam_on_the_trigger_stays_parallel_while_its_own_hull_stands_before_its_target() {
+    for (at, clear) in [(v(0.0, -400.0, -300.0), false), (v(0.0, 400.0, -300.0), true)] {
+        let rows = rows_of(&[(7, Vector3::ZERO, 250.0, 1, 0, LIVE), (2, at, 30.0, 1, 1, LIVE)], Some(hull()));
+        let mut run = Run::new(rows, pulsed());
+        (run.owners[0].body, run.owners[0].bodies) = (7, vec![7]);
+        let mut beam = Beam::new(7, v(0.0, 30.0, 0.0), v(0.0, 0.0, -1.0), 170f64.to_radians(), pulsed());
+        (beam.swings, beam.past_own_hull) = (true, true);
+        beam.trigger = Some(OnTrigger { mode: 2, held: false, target: 2 });
+        run.beams[0] = beam;
+        run.steps(1200);
+        let wanted = if clear { normalized(sub(at, v(0.0, 30.0, 0.0))) } else { v(0.0, 0.0, -1.0) };
+        assert!(length(sub(run.beams[0].aim, wanted)) < 1e-4, "{at:?}: {:?}", run.beams[0].aim);
     }
 }
 

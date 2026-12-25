@@ -106,6 +106,8 @@ pub struct Beam {
     /// By itself it burns its charge down as a pilot's does, for as long as its target stays in its line, in place of its shot and
     /// its cycle.
     pub holds: bool,
+    /// On the trigger it turns on the selected target itself inside its arc (`piloted::way`), in place of the point its ship's other beams meet in.
+    pub swings: bool,
     /// How long a beam that holds has been on past its target, s.
     pub missed_s: f64,
     /// It takes turns with the other emitters of its ship in the same group; none: it fires whenever it is ready.
@@ -182,6 +184,7 @@ impl Beam {
             small_craft: false,
             past_own_hull: false,
             holds: false,
+            swings: false,
             missed_s: 0.0,
             turn: None,
             ride: None,
@@ -369,7 +372,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         };
         let aim = owner.order_aim.filter(|_| b.target == owner.order);
         if b.trigger.is_some() {
-            let wanted = piloted::way(b, owner, world, &basis, from);
+            let wanted = piloted::way(b, owner, world, &basis, from, aim);
             b.aim = if b.crossing.is_some() { wanted } else { turned(b.aim, wanted, b.spec.turn_rad_s * dt) };
         } else if let Some(c) = b.crossing {
             b.aim = cross_k::direction(b.local_at, target_at(world, b.target, aim).map(|at| c.range_m(&basis, origin, at)));
