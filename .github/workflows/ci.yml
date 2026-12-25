@@ -210,8 +210,8 @@ jobs:
           path: assets/generated
           key: ${{ steps.join.outputs.key }}
 
-  # The generator's own tests, split over runners (scripts/python_shards.py), about 16 minutes a shard. The Omega's tests run
-  # alone in a shard and took 19 to over 25 minutes on different runners (2026-11-30), so the limit is 40, as the GUT jobs'.
+  # The generator's own tests, split over runners (scripts/python_shards.py), about 25 minutes a shard and up to a third more on
+  # a slow runner, so the limit is 40.
   # One Python test reads the built raider, so each shard restores the assets from the job above.
   python:
     name: python tests (shard ${{ matrix.shard }})

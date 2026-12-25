@@ -26,95 +26,106 @@ ROOT = Path(__file__).resolve().parent.parent
 TESTS_DIR = ROOT / "tools" / "procgen" / "tests"
 PACKAGE = "tools.procgen.tests"
 
-# Seconds per module on a CI runner, never a local time: this machine's differ by up to four times either way. Each is the
-# median of CI runs 50719833465, 50738035906 and 51173032527 (2026-12-21 and 22), read from the job logs: a module's last
-# result line less the previous module's (the first from the shard's start). Only the modules that take 10 s or more need an
-# entry; the balance is a heuristic, coverage never depends on it. A module with no entry counts as DEFAULT_WEIGHT. Modules
-# whose reference checks skip on CI run longer locally.
+# Seconds per module on a CI runner, never a local time: this machine's differ by up to four times either way. Each is from CI
+# run 51849706365 (2026-12-25), read from the job logs: a module's last result line less the previous module's (the first from
+# the shard's start). Only the modules that take 10 s or more need an entry, but those do: two without one, 10 minutes together,
+# pushed a shard over its limit. A module with no entry counts as DEFAULT_WEIGHT. Coverage never depends on the balance.
+# Modules whose reference checks skip on CI run longer locally.
 WEIGHTS: dict[str, float] = {
-    "test_ea_asimov": 1067,
-    "test_saturn_family": 724,
-    "test_ea_mining_transport": 600,  # from a busy desktop, until it has run on CI
-    "test_raider_strike_carrier": 439,
-    "test_ea_omega_build": 396,
-    "test_station_ref_flicker": 336,
-    "test_centauri_vorchan": 283,
-    "test_ea_omega_looks": 261,
-    "test_ea_hyperion": 249,
-    "test_skylark_transport": 246,
-    "test_babylon5_station_ref": 220,
-    "test_raider_fighter": 202,
-    "test_starfury_aurora": 202,
-    "test_ea_thunderbolt": 200,  # estimated, until it has run on CI
-    "test_textured_hulls": 198,
-    "test_ea_nova": 196,
-    "test_ea_omega_modules": 181,
-    "test_minbari_sharlin": 400,  # this and its layout from a busy desktop, until they have run on CI
-    "test_minbari_sharlin_layout": 110,
-    "test_isa_whitestar": 300,  # from a busy desktop too
-    "test_isa_victory": 400,  # this and its layout estimated from the Sharlin's, until they have run on CI
-    "test_isa_victory_layout": 90,
-    "test_shadow_battlecrab": 200,
-    "test_drakh_raider": 200,
-    "test_drazi_sunhawk": 200,
-    "test_drazi_warbird": 200,
-    "test_ea_warlock": 400,  # from a busy desktop as well
-    "test_isa_whitestar_door": 300,  # and this, which shares the build above when both run in one shard
-    "test_narn_gquan": 200,
-    "test_ea_explorer": 300,
-    "test_drazi_stormfalcon": 200,
-    "test_drakh_carrier": 600,  # a first guess, from a busy desktop
-    "test_centauri_primus": 170,  # this and the next estimated from the Nova's, until they have run on CI
-    "test_centauri_primus_layout": 60,
-    "test_centauri_brezebel": 220,  # with its bridge; this and the cabins from a busy desktop
-    "test_organic_test_hull": 155,
-    "test_brakiri_bokmai": 149,
-    "test_ea_shuttles": 145,
-    "test_textured_mesh": 114,
-    "test_brakiri_avioki": 109,
-    "test_ea_thunderbolt_far": 100,  # estimated
-    "test_ea_thunderbolt_paint": 100,  # estimated
-    "test_starfury_hardpoints": 80,
-    "test_station_ref_points": 80,
-    "test_seams": 69,
-    "test_centauri_brezebel_recipe": 65,
-    "test_centauri_cabins": 45,
-    "test_ea_work_ships": 64,
-    "test_ea_cockpits": 130,
-    "test_asteroids": 55,
-    "test_skylark_recipe": 55,
-    "test_capital_test_cruiser": 50,
-    "test_wait_scripts": 50,
-    "test_ea_atmo_shuttle_recipe": 42,
-    "test_far_mesh": 42,
-    "test_centauri_minbari_craft": 36,
-    "test_jumpgate": 34,
-    "test_grid_turrets": 31,
-    "test_station_ref_grid_bays": 30,
-    "test_ea_shuttle_recipe": 29,
-    "test_glyphs": 23,
-    "test_cargo_pod_craft": 21,
-    "test_narn_transport": 21,
-    "test_asset_parts": 21,  # estimated, until it has run on CI
-    "test_planet": 21,
-    "test_brakiri_falkosi": 45,
-    "test_vorlon_fighter": 150,  # estimated, until it has run on CI
-    "test_drazi_sky_serpent": 120,  # bakes its cabin's light twice; from a busy desktop, until it has run on CI
-    "test_brakiri_bokmai_recipe": 19,
-    "test_station_ref_cobra": 18,
-    "test_ea_panama_recipe": 17,
-    "test_sky_default": 16,
-    "test_tests_for": 13,
-    "test_centauri_sentri": 190,  # rebuilt from its model; from a busy desktop, until it has run on CI
-    "test_minbari_nial": 300,  # rebuilt from its model; from a busy desktop, until it has run on CI
-    "test_textures": 11,
-    "test_sfx_combat": 10,
+    "test_saturn_family": 832,
+    "test_ea_omega_build": 602,
+    "test_ea_mining_transport": 537,
+    "test_minbari_sharlin": 483,
+    "test_station_ref_flicker": 460,
+    "test_saturn_cargo": 331,
+    "test_raider_strike_carrier": 330,
+    "test_centauri_brezebel": 305,
+    "test_babylon5_station_ref": 282,
+    "test_raider_fighter": 277,
+    "test_ea_asimov": 274,
+    "test_beam_muzzles": 267,
+    "test_ea_shuttles": 261,
+    "test_brakiri_bokmai": 252,
+    "test_ea_omega_looks": 246,
+    "test_skylark_transport": 231,
+    "test_isa_victory": 230,
+    "test_ea_nova": 223,
+    "test_shadow_battlecrab": 223,
+    "test_centauri_vorchan": 221,
+    "test_ea_explorer": 218,
+    "test_textured_hulls": 207,
+    "test_isa_whitestar_door": 204,
+    "test_drakh_carrier": 197,
+    "test_ea_omega_modules": 187,
+    "test_textured_mesh": 187,
+    "test_ea_warlock": 185,
+    "test_starfury_aurora": 183,
+    "test_centauri_minbari_craft": 175,
+    "test_drazi_stormfalcon": 144,
+    "test_organic_test_hull": 141,
+    "test_isa_whitestar": 134,
+    "test_centauri_primus": 132,
+    "test_narn_gquan": 126,
+    "test_drazi_warbird": 125,
+    "test_centauri_brezebel_recipe": 118,
+    "test_narn_transport": 118,
+    "test_ea_hyperion": 97,
+    "test_brakiri_avioki": 96,
+    "test_ea_cockpits": 95,
+    "test_minbari_nial": 94,
+    "test_minbari_sharlin_layout": 94,
+    "test_drazi_sunhawk": 85,
+    "test_station_ref_points": 84,
+    "test_ea_hyperion_flicker": 83,
+    "test_ea_work_ships": 82,
+    "test_starfury_hardpoints": 80,  # alone; next to nothing in a shard with `test_starfury_aurora`, whose build it shares
+    "test_cockpit_views": 75,
+    "test_far_mesh": 68,
+    "test_skylark_recipe": 68,
+    "test_vorlon_fighter": 61,
+    "test_drakh_raider": 60,
+    "test_ea_thunderbolt_far": 56,
+    "test_centauri_sentri": 51,
+    "test_centauri_primus_layout": 48,
+    "test_wait_scripts": 47,
+    "test_ea_atmo_shuttle_recipe": 45,
+    "test_ea_thunderbolt": 44,
+    "test_asteroids": 43,
+    "test_seams": 43,
+    "test_narn_frazi": 38,
+    "test_narn_transport_recipe": 38,
+    "test_isa_victory_layout": 36,
+    "test_brakiri_falkosi": 35,
+    "test_capital_test_cruiser": 34,
+    "test_station_ref_grid_bays": 30,  # estimated, until it has run on CI
+    "test_ea_shuttle_recipe": 28,
+    "test_planet": 28,
+    "test_jumpgate": 26,
+    "test_glyphs": 24,
+    "test_grid_turrets": 24,
+    "test_minbari_flyer_cockpit": 24,
+    "test_brakiri_bokmai_recipe": 22,
+    "test_sky_default": 22,
+    "test_cargo_pod_craft": 20,
+    "test_engine_light": 19,
+    "test_station_ref_cobra": 19,
+    "test_ea_thunderbolt_paint": 18,
+    "test_textures": 18,
+    "test_drazi_sky_serpent": 16,
+    "test_ea_panama_recipe": 15,
+    "test_render_pieces": 15,
+    "test_asset_parts": 14,
+    "test_tests_for": 14,
+    "test_maintenance_bot": 13,
+    "test_hull_controls": 12,
+    "test_parallel_build": 11,
+    "test_app_icon": 10,
 }
 DEFAULT_WEIGHT = 3.0
 
-# Six shards: the suite grew to about 95 minutes of tests (the Omega's alone about 15), and shard 4 of five hit the 25-minute
-# job limit (2026-11-30). The limit is 40 now and each shard carries about 21 minutes, 26 on a slow runner.
-SHARDS = 6
+# Eight shards: the suite takes about 200 minutes of runner time, and with six one of them hit the 40-minute job limit
+# (2026-12-25). Each carries about 25 minutes now, a third more on a slow runner.
+SHARDS = 8
 
 
 def discover() -> list[str]:
