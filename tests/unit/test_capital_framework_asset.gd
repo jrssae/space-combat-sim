@@ -43,7 +43,7 @@ func test_every_piece_loads_as_a_textured_mesh_with_the_detail_tile() -> void:
 		assert_eq(drawn, int(pieces[piece_name]["mesh"]["triangles"]), piece_name)
 		var material := mesh.surface_get_material(0) as ShaderMaterial
 		assert_true(HullPaintMaterial.is_paint(material), "%s: a hull's plain paint" % piece_name)
-		assert_not_null(MeshAssets.map_on(material, "albedo"), "%s: its own atlas" % piece_name)
+		assert_not_null(HullPaintMaterial.map_on(material, "albedo"), "%s: its own atlas" % piece_name)
 		assert_not_null(material.get_shader_parameter(&"detail_albedo_map"), "%s: the shared tile" % piece_name)
 		assert_almost_eq(float(material.get_shader_parameter(&"detail_tile_m")), 16.0, 1e-6, "a 16 m tile")
 	assert_same(MeshAssets.for_asset(ASSET), MeshAssets.load_textured(dir, pieces["hull"]["mesh"]), "the asset's mesh is its hull piece")
@@ -56,14 +56,14 @@ func test_the_low_texture_set_is_a_mip_level_down_glow_map_included() -> void:
 	assert_not_null(material)
 	if material == null:
 		return
-	var high := Vector2i(MeshAssets.map_on(material, "albedo").get_width(), MeshAssets.map_on(material, "emissive").get_width())
+	var high := Vector2i(HullPaintMaterial.map_on(material, "albedo").get_width(), HullPaintMaterial.map_on(material, "emissive").get_width())
 	assert_eq(high, Vector2i(2048, 2048), "the hull's atlas at full size")
 	Settings.set_value(&"texture_detail", &"low")
 	for key: String in MeshAssets.MAP_KEYS:
-		assert_eq(MeshAssets.map_on(material, key).get_width(), 1024, "every map of the low set is half as wide (Q38)")
+		assert_eq(HullPaintMaterial.map_on(material, key).get_width(), 1024, "every map of the low set is half as wide (Q38)")
 	assert_gt(float((material as ShaderMaterial).get_shader_parameter(&"emission_energy")), 0.0, "the lit deck and the lamps still glow")
 	Settings.set_value(&"texture_detail", &"high")
-	assert_eq(MeshAssets.map_on(material, "emissive").get_width(), 2048, "and the high set comes back")
+	assert_eq(HullPaintMaterial.map_on(material, "emissive").get_width(), 2048, "and the high set comes back")
 	Settings.set_value(&"texture_detail", before)
 
 

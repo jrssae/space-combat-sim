@@ -25,7 +25,7 @@ scripts/class_budget_probe.sh            the GPU test behind the budgets (a flee
   collision in its own frame (the game turns it as an `AnimatableBody3D`, T07). `manifest.mesh` is the hull piece's, so
   `MeshAssets.for_asset` and `RenderPiece` draw a capital with no new code.
 - **Two texel tiers** (M7's D72): a piece's own atlas for paint, frames and plating, and one shared 16 m tile laid triplanar in
-  the mesh's space (`world_detail`, `HullPaintMaterial`), so a 1 to 3 km hull reads from 50 m.
+  the mesh's space (`world_detail`, `MeshAssets.apply_world_detail`), so a 1 to 3 km hull reads from 50 m.
 - **Two texture sets** (Q38): high at the atlas's size; low one mip level down (every map half as wide, the glow map too, and the
   major seams alone), about a quarter of the memory. A set names the maps it replaces and `MeshAssets.map_file` picks by
   `settings.texture_detail`; the standard hull material now takes the glow map from the set as well.

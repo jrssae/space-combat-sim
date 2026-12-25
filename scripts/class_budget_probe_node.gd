@@ -101,7 +101,7 @@ func _detail_tile() -> Dictionary:
 	return _detail
 
 
-# A material as `MeshAssets.textured_material` makes one, with the shared tile over it (`HullPaintMaterial.lay_detail_on_standard`).
+# A material as `MeshAssets.textured_material` makes one, with the shared tile over it (`apply_world_detail`).
 func _material(px: int, rng: RandomNumberGenerator) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

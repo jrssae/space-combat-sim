@@ -120,7 +120,7 @@ func test_a_hulk_dims_the_far_mesh_glow_too() -> void:
 		return
 	var material: Material = piece.far_node.get_active_material(0)
 	assert_true(HullPaintMaterial.is_paint(material), "the far mesh is drawn with the hull's material pipeline")
-	if not HullPaintMaterial.is_paint(material) or MeshAssets.map_on(material, "emissive") == null:
+	if not HullPaintMaterial.is_paint(material) or HullPaintMaterial.map_on(material, "emissive") == null:
 		pass_test("the test hull's far mesh does not glow")
 		return
 	var lights: CapitalHulkLights = CapitalHulkLights.collect([piece] as Array[Node])

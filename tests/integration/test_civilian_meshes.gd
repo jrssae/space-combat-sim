@@ -22,7 +22,7 @@ func _is_textured(mesh: Mesh) -> bool:
 		return false
 	for i: int in mesh.get_surface_count():
 		var material: Material = mesh.surface_get_material(i)
-		if MeshAssets.map_on(material, "albedo") == null or MeshAssets.map_on(material, "normal") == null:
+		if HullPaintMaterial.map_on(material, "albedo") == null or HullPaintMaterial.map_on(material, "normal") == null:
 			return false
 	return true
 
@@ -116,23 +116,23 @@ func test_the_texture_detail_setting_picks_each_hulls_texture_set() -> void:
 		if mesh == null:
 			continue
 		var material: Material = mesh.surface_get_material(0)
-		var glow: Texture2D = MeshAssets.map_on(material, "emissive")
+		var glow: Texture2D = HullPaintMaterial.map_on(material, "emissive")
 		for key: String in MeshAssets.DETAIL_KEYS:
 			assert_eq(MeshAssets.map_file(surface, key), String(surface[key]), "%s high %s" % [asset_id, key])
 			assert_ne(String(low[key]), String(surface[key]))
-		assert_eq(MeshAssets.map_on(material, "albedo").resource_path, _dir(asset_id).path_join(String(surface["albedo"])))
-		assert_eq(MeshAssets.map_on(material, "normal").resource_path, _dir(asset_id).path_join(String(surface["normal"])))
-		assert_eq(MeshAssets.map_on(material, "orm").resource_path, _dir(asset_id).path_join(String(surface["orm"])))
+		assert_eq(HullPaintMaterial.map_on(material, "albedo").resource_path, _dir(asset_id).path_join(String(surface["albedo"])))
+		assert_eq(HullPaintMaterial.map_on(material, "normal").resource_path, _dir(asset_id).path_join(String(surface["normal"])))
+		assert_eq(HullPaintMaterial.map_on(material, "orm").resource_path, _dir(asset_id).path_join(String(surface["orm"])))
 		# The hull already in the scene swaps its maps when the setting changes.
 		Settings.set_value(&"texture_detail", &"low")
 		assert_eq(MeshAssets.map_file(surface, "albedo"), String(low["albedo"]))
-		assert_eq(MeshAssets.map_on(material, "albedo").resource_path, _dir(asset_id).path_join(String(low["albedo"])), "%s low colour" % asset_id)
-		assert_eq(MeshAssets.map_on(material, "normal").resource_path, _dir(asset_id).path_join(String(low["normal"])), "%s low normal" % asset_id)
-		assert_eq(MeshAssets.map_on(material, "orm").resource_path, _dir(asset_id).path_join(String(low["orm"])), "%s low ORM" % asset_id)
+		assert_eq(HullPaintMaterial.map_on(material, "albedo").resource_path, _dir(asset_id).path_join(String(low["albedo"])), "%s low colour" % asset_id)
+		assert_eq(HullPaintMaterial.map_on(material, "normal").resource_path, _dir(asset_id).path_join(String(low["normal"])), "%s low normal" % asset_id)
+		assert_eq(HullPaintMaterial.map_on(material, "orm").resource_path, _dir(asset_id).path_join(String(low["orm"])), "%s low ORM" % asset_id)
 		if smaller:
-			assert_eq(MeshAssets.map_on(material, "emissive").resource_path, _dir(asset_id).path_join(String(low["emissive"])), "%s low glow" % asset_id)
+			assert_eq(HullPaintMaterial.map_on(material, "emissive").resource_path, _dir(asset_id).path_join(String(low["emissive"])), "%s low glow" % asset_id)
 		else:
-			assert_same(MeshAssets.map_on(material, "emissive"), glow, "the glow is one map for both sets")
+			assert_same(HullPaintMaterial.map_on(material, "emissive"), glow, "the glow is one map for both sets")
 		assert_same(MeshAssets.for_asset(asset_id), mesh, "the same mesh and material, so every copy still instances")
 	Settings.set_value(&"texture_detail", before)
 

@@ -214,7 +214,7 @@ func test_the_bokmai_has_its_own_time_both_ways() -> void:
 
 # The albedo map a mesh's first surface draws with ("" when it has none).
 func _albedo_path(mesh: Mesh) -> String:
-	var albedo: Texture2D = MeshAssets.map_on(mesh.surface_get_material(0), "albedo") if mesh != null and mesh.get_surface_count() > 0 else null
+	var albedo: Texture2D = HullPaintMaterial.map_on(mesh.surface_get_material(0), "albedo") if mesh != null and mesh.get_surface_count() > 0 else null
 	return albedo.resource_path if albedo != null else ""
 
 

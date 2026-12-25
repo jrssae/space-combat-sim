@@ -4,7 +4,7 @@ extends GutTest
 
 const MISSING: String = "res://missing"
 const HULL_SHADERS: Array[String] = ["hull_paint.gdshaderinc", "hull_edge_band.gdshader", "hull_livery.gdshader", "hull_band_tint.gdshader",
-		"hull_organic.gdshader", "hull_drive.gdshader", "station_hull.gdshader"]
+		"hull_organic.gdshaderinc", "hull_drive.gdshader", "station_hull.gdshader"]
 
 
 func _surface(extra: Dictionary = {}) -> Dictionary:

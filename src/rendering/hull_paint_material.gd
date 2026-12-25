@@ -27,6 +27,23 @@ static func is_paint(material: Material) -> bool:
 	return material is ShaderMaterial and (material as ShaderMaterial).shader in [SHADER, OVER_VORTEX]
 
 
+## The map (`key` of `MeshAssets.MAP_KEYS`) a hull's `material` draws with, whichever kind of material it is; null when it has none.
+static func map_on(material: Material, key: String) -> Texture2D:
+	if material is ShaderMaterial:
+		return (material as ShaderMaterial).get_shader_parameter(StringName(key + "_map")) as Texture2D
+	var standard := material as StandardMaterial3D
+	if standard == null:
+		return null
+	match key:
+		"albedo":
+			return standard.albedo_texture
+		"normal":
+			return standard.normal_texture
+		"orm":
+			return standard.roughness_texture
+	return standard.emission_texture
+
+
 # The hull's shared detail tile; a hull without one, or with its maps missing, is left as it is.
 static func _lay_detail(material: ShaderMaterial, dir: String, detail: Dictionary) -> void:
 	var tile_m: float = float(detail.get("tile_m", 0.0))
@@ -40,28 +57,3 @@ static func _lay_detail(material: ShaderMaterial, dir: String, detail: Dictionar
 	material.set_shader_parameter(&"detail_albedo_map", albedo)
 	material.set_shader_parameter(&"detail_normal_map", normal)
 	material.set_shader_parameter(&"detail_tile_m", tile_m)
-
-
-## Lays the same tile over a standard material (a hall's, a prop's): the surface's `world_detail` names the tile's two maps and its
-## size in meters. The tile repeats in the mesh's own space on all three axes (so it turns with a turning piece) and multiplies the
-## paint, so plating a few metres across shows from 50 m without a bigger atlas. A surface without one, or with its maps missing,
-## is left as it is.
-static func lay_detail_on_standard(material: StandardMaterial3D, dir: String, surface: Dictionary) -> void:
-	var detail: Dictionary = surface.get("world_detail", {})
-	var tile_m: float = float(detail.get("tile_m", 0.0))
-	if detail.is_empty() or tile_m <= 0.0:
-		return
-	var albedo: Texture2D = MeshAssets.map_at(dir.path_join(String(detail.get("albedo", ""))))
-	var normal: Texture2D = MeshAssets.map_at(dir.path_join(String(detail.get("normal", ""))))
-	if albedo == null or normal == null:
-		push_warning("HullPaintMaterial: the detail tile of %s is missing or not imported" % dir)
-		return
-	material.detail_enabled = true
-	material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
-	material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
-	material.detail_albedo = albedo
-	material.detail_normal = normal
-	material.uv2_triplanar = true
-	material.uv2_world_triplanar = false
-	material.uv2_triplanar_sharpness = 4.0
-	material.uv2_scale = Vector3.ONE / tile_m
