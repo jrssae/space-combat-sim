@@ -47,7 +47,8 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   stays if it heals before one opens; **screen** with a charge (the `capital_charge` meta, a body id): 0.8 to 1.2 km off it on the threat's side, matching its motion, bearing on the target; **approach** a target beyond
   1.15 x the hold (1.3 once engaged), bow on at `approach_mps`; **engage** at `engage_share` (0.7) of the main weapon's range, nearer to a stealthy ship it needs its own lock on ([§22.24](stealth.md)) (the
   range whose guns and beams give the most dps, launchers and anti-fighter guns left out: the Omega's pulse cannons, 4 km), the
-  range met over `arrive_s`, in the attitude below; **idle** with no target: the course it had before the fight, taken up again.
+  range met over `arrive_s`, in the attitude below, opening out at `leave_mps` at most (two that go by each other's speed, one
+  backing off and one after it, would speed up without end); **idle** with no target: the course it had before the fight, taken up again.
   **launch** (M10-T17, §22.11): a carrier whose hangar is launching holds its course and bow (over approach, engage and idle).
 - **Targets** (`targets.rs`). Hostile warships (capitals and stations' own hulls, as the ship perceives them) within `sensor_m`
   (30 km): `(threat + 1)^threat_w x value^value_w / time_to_kill`, the time to kill its hull points at its own dps plus the time

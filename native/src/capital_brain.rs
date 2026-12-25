@@ -170,7 +170,7 @@ pub struct Tuning {
     pub engage_share: f64,
     /// How fast it closes or opens, m/s, and over how long it meets a range error, s.
     pub approach_mps: f64,
-    /// The pace to a way out: one its fighters keep up with round the turns before it.
+    /// The pace to a way out, one its fighters keep up with round the turns before it; and the most it opens out from a target with.
     pub leave_mps: f64,
     pub arrive_s: f64,
     /// How far it looks for targets, m.
@@ -653,7 +653,13 @@ fn think_one<F: Fn(i64) -> i64>(
             };
             // A move for a clear shot goes round what stands in its line rather than closing on it.
             let (base, closing, across) = shot.map_or((rows.velocities[j], closing, Vector3::ZERO), |m| (m.base, m.closing, m.velocity));
-            let velocity = add(add(base, job.rest), add(scale(dir, closing as f32), across));
+            let mut wanted = add(base, add(scale(dir, closing as f32), across));
+            // Opening out from one that comes after it stays at a walk: each going by the other's speed, both would gain speed for ever.
+            let away = -f64::from(dot(wanted, dir));
+            if memory.state == STATE_ENGAGE && shot.is_none() && away > t.leave_mps {
+                wanted = add(wanted, scale(dir, (away - t.leave_mps) as f32));
+            }
+            let velocity = add(wanted, job.rest);
             match (memory.state, attitude) {
                 _ if shot.is_some_and(|m| m.bow.is_some()) => shot.and_then(|m| m.bow).map(|(heading, up)| Course { heading, velocity, up }),
                 (STATE_ENGAGE, Some((_, heading, up))) => Some(Course { heading, velocity, up }),

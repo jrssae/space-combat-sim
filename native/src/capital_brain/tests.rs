@@ -222,6 +222,18 @@ fn in_range_a_bow_gun_ship_points_its_bow() {
     assert!(dot(heading, v(1.0, 0.0, 0.0)) > 0.99);
 }
 
+#[test]
+fn opening_out_from_one_that_comes_after_it_is_no_race() {
+    let mut rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(2500.0, 0.0, 0.0), 1)]);
+    let mut j = job(vec![entry(bow_guns(1), 0)]);
+    rows.velocities[1] = v(-300.0, 0.0, 0.0);
+    let c = think(&mut j, &rows)[0].helm.expect("it steers");
+    assert!((f64::from(c.velocity.x) + j.tuning.leave_mps).abs() < 0.01, "away at its pace to a way out: {:?}", c.velocity);
+    rows.velocities[1] = v(300.0, 0.0, 0.0);
+    let c = think(&mut j, &rows)[0].helm.expect("it steers");
+    assert!(c.velocity.x > 200.0, "one that runs is followed: {:?}", c.velocity);
+}
+
 // The broadside ship with a pod gun locked ahead on each side of the bow, weaker than its flanks, asking to fight bow-on.
 fn pods(body: i64) -> CapitalSpec {
     let mut s = broadside(body);
