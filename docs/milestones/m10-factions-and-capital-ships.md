@@ -42,7 +42,7 @@ Each hull's faction, role, reference files and launches or pipeline are on its t
   the jumpgate (M6), Babylon 5 (M7).
 - Stations (Q32; each is built by the milestone named, on M10's framework): the EA asteroid base (M31), the Centauri
   station (M43), the Narn Jadul and Jastat stations (M45, M42) and the mining colony (M24).
-- Dropped: the raider control ship (Q7) and a second raider carrier (T20, dropped by M8-T27: not from the show).
+- Dropped: the raider control ship (Q7) and a second raider carrier (T20: not from the show).
 
 ## Scope
 
@@ -51,7 +51,7 @@ console commands and providers (§6.4), `SettingsSchema` entries and `info.md` k
 
 Out:
 - Stations and the raider control ship ("Not in M10" above).
-- The player at a capital's helm (T49) and the Thunderbolt's `ShipSpec`, cockpit and unlock: M11.
+- The Thunderbolt's unlock: M11 (T50 builds it whole, Q256; T168 lets the player fly capitals).
 - M9.5's follow-ups (Q37).
 - Commanding fleets (orders to ships other than the player's).
 - Docking, recovering fighters into a bay, boarding and salvage of hulks (no milestone yet).
@@ -282,7 +282,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | in progress |
 | [T200](m10/T200.md) | F | No blur for a moment after a camera cut (Q289) | - | Opus | in progress |
 | [T201](m10/T201.md) | A | AI capitals steer round stations | T154, T187 | Opus | in progress |
-| [T202](m10/T202.md) | A | Capitals' own shadows: a trial (Q295) | - | Opus | in progress |
+| [T202](m10/T202.md) | A | Capitals' own shadows (Q295, Q412) | - | Opus | in progress |
 | [T203](m10/T203.md) | A | Allied capitals keep apart (Q304) | T201 | Opus | in progress |
 | [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | in progress |
 | [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | in progress |
@@ -309,6 +309,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T226](m10/T226.md) | A | No jump point opens inside an asteroid field (Q390) | T154, T221 | Opus | not started |
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | not started |
 | [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | not started |
+| [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
