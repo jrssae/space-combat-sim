@@ -55,8 +55,8 @@ nose to the bow and 8 degrees nose down, its middle 55 m under the skin; it drop
 
 ## Game data
 
-- `assets/ships/drakh_carrier.tres`: 4.85e9 kg, hull 50 000, gravitic drive with no plume, 0.5 m/s² ahead; turns at most 0.6
-  degrees a second (roll 0.4), the slowest of any ship. It opens its own jump points and fits no gate (Q67).
+- `assets/ships/drakh_carrier.tres`: 4.85e9 kg, hull 50 000, gravitic drive with no plume. `data/capitals/handling.json` gives
+  it 3 m/s² ahead and at most 25.2 degrees a second; no ship turns more slowly (the Explorer has the same share). It opens its own jump points and fits no gate (Q67).
 - `data/capitals/loadouts.json`: 1 `drakh_beam`, 6 `drakh_pulse` (two barrels each), 40 `drakh_raider`.
 - Damage sections: bow (bridge, 0.26), belly (hangar, 0.30), stern (reactor, 0.20), arm_r and arm_l (engine, 0.12 each).
 

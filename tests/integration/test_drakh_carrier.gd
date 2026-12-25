@@ -113,14 +113,14 @@ func test_it_spawns_from_its_catalog_entry_with_one_beam_six_pods_and_forty_plac
 	assert_null(CapitalPlumes.of(cap), "a gravity drive: no nozzle, no plume")
 
 
-func test_no_capital_turns_as_slowly() -> void:
-	var own: ShipSpec = CapitalHandling.spec_of(CARRIER)
+func test_no_capital_turns_more_slowly() -> void:
+	var own: ShipSpec = load("res://assets/ships/%s.tres" % CARRIER) as ShipSpec
 	for id: StringName in ShipCatalog.data().ids():
 		if id == CARRIER or ShipCatalog.data().role(id) != &"capital":
 			continue
-		var other: ShipSpec = CapitalHandling.spec_of(id)
-		assert_lt(own.rate_max.x, other.rate_max.x, "pitch against %s" % id)
-		assert_lt(own.rate_max.y, other.rate_max.y, "yaw against %s" % id)
+		var other: ShipSpec = load("res://assets/ships/%s.tres" % id) as ShipSpec
+		assert_lte(own.rate_max.x, other.rate_max.x, "pitch against %s" % id)
+		assert_lte(own.rate_max.y, other.rate_max.y, "yaw against %s" % id)
 	var cap: CapitalShip = _spawn(CARRIER, DRAKH, 12000.0)
 	if cap == null:
 		return

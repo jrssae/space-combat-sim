@@ -98,8 +98,8 @@ capitals' sounds; its beams have none yet. How its weapons work:
 | Craft | 12 Starfuries in two wings of six and 2 Kestrels; any craft that fits whose side is not hostile may put down (`data/capitals/ship_docks.json`) |
 | Jump | its own point, 3 500 m ahead of the bow; it stands taller than a jumpgate's mouth |
 | Mass | 2.84e9 kg and its inertia: the build's estimate. It turns about its real middle, 209 m under the middle of its box (`CapitalSpec.mass_off_axis`), which its engines push through |
-| Drive | gravitic (`gravitic_fraction` 0.5): 1.2 m/s2 ahead, 0.6 back, sideways and up |
-| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 0.8, 0.8, 0.2 deg/s2; 6 deg/s (roll 2); about 40 s |
+| Drive | gravitic (`gravitic_fraction` 0.5): 8 m/s2 ahead, 4 back, 1.7 sideways and up (`data/capitals/handling.json`) |
+| Turn build-up: pitch, yaw, roll; top rate; a half turn | 39.7, 25.2, 49.4 deg/s2; 30.6 deg/s; about 7 s |
 
 - **Its AI** keeps the bow on its target (`fights_bow_on`), for the four beams there.
 - **Flown:** the trigger has two modes, the four beams ahead and the big gun; the rear beams and the turrets fire by themselves.

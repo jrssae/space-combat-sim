@@ -180,7 +180,7 @@ func _burn(asset_id: String, root: String, braking: bool) -> void:
 # unless the sheet tries another.
 func _fire_beams(hardpoints: Dictionary) -> void:
 	var to_world: Transform3D = main.world.global_transform.affine_inverse() * _model.global_transform
-	var lines: Array[Array] = []
+	var lines: Array[BeamDraw.Line] = []
 	for entry: Variant in hardpoints.get("weapons", []):
 		var point: Dictionary = entry
 		if String(point.get("kind", "")) != "beam":
@@ -196,7 +196,7 @@ func _fire_beams(hardpoints: Dictionary) -> void:
 		if tried.size() == 4:
 			color = Color(float(tried[0]), float(tried[1]), float(tried[2]))
 			width = float(tried[3])
-		lines.append([from, to, color, width])
+		lines.append(BeamDraw.Line.new(from, to, color, width))
 	BeamDraw.attach(main.world).set_lines(lines)
 
 
