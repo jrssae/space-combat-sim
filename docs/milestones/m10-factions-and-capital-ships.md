@@ -245,7 +245,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T157](m10/T157.md) | A | The 17-mount defense grid balanced: raid length and the cruiser fight back in their bands | T150, T90 | Opus | not needed (part of T90) |
 | [T158](m10/T158.md) | A | The shader warm-up's engine errors in the real renderer (`instance_set_base` from `warmup_hold.gd`) | | Opus | done |
 | [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, Q149's starburst opening every jump point, the shot rules' two exceptions | T153 | Opus | done |
-| [T160](m10/T160.md) | A | The grid's deck turrets set into the hull: casings back-mounted with their doors flush, real hull openings, E1 on the frame ring | T150 | Opus | in progress |
+| [T160](m10/T160.md) | A | The grid's deck turrets set into the hull | T150 | Opus | in progress |
 | [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | done |
 | [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | done |
 | [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a list grouped by target group and sorted by distance | | Opus | done |
@@ -310,11 +310,12 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | in progress |
 | [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | not started |
 | [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | not started |
-| [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines, handling of four ships (Q413, Q414) | T210, T211 | Opus | not started |
-| [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | not started |
-| [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | not started |
+| [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines, handling of four ships (Q413, Q414) | T210, T211 | Opus | in progress |
+| [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | in progress |
+| [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | in progress |
 | [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | in progress |
-| [T234](m10/T234.md) | A | The battlecrab's collapser as a weapon mode (Q427) | T185 | Opus | not started |
+| [T234](m10/T234.md) | A | The battlecrab's collapser as a weapon mode (Q427) | T185 | Opus | in progress |
+| [T235](m10/T235.md) | A | Hostile vessels attack Babylon 5, its defense grid once hit by it (Q437) | T233 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |
