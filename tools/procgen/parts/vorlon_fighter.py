@@ -26,7 +26,7 @@ MEETING_POINT = (0.0, 0.0, 0.0)  # where the four beams meet, midway between the
 TIP_IN_M = 0.05  # a beam starts this far inside its tendril's tip
 DRIVE_Z = 35.3  # the ring of slots at the stern
 SLOTS, SLOT_RADII_M, SLOT_HALF_M = 16, (1.23, 1.80), 0.21  # how many round the ring, the radii each spans, and half its width
-DRIVE_FROM_Z = 34.94  # aft of this the stern is the drive's, whose light follows the thrust
+DRIVE_FROM_Z = 34.93  # aft of this the stern is the drive's, whose light follows the thrust
 SPILL_M, SPILL = 0.45, 0.22  # the slots' light on the skin round them: how far it reaches, and its share of theirs
 # A petal's hinge: how far out from the axis on its diagonal, its station, and how far the petal swings in to lie along the body.
 HINGE_OUT_M, HINGE_Z, CLOSED_DEG = 3.5, 34.5, 45.0
