@@ -2,7 +2,8 @@ extends GutTest
 ## Where craft wait and run out beside a capital's bays (`BayHolds`): every place its own, off every lane and near the bay; two
 ## launches in a row on one axis turn different ways; rows on a lift share an axis, lanes side by side do not.
 
-const HULLS: Array[StringName] = [&"ea_nova", &"ea_omega", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier", &"narn_gquan"]
+const HULLS: Array[StringName] = [&"ea_nova", &"ea_omega", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier", &"narn_gquan",
+		&"drazi_stormfalcon"]
 
 
 func _berths(type: StringName) -> CarrierCradles:

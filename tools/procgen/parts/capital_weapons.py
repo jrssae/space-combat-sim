@@ -7,7 +7,8 @@ hull with ``Module.mounted(position, up, forward)``. The hardpoint's ``position`
 * turret: ``traverse_deg`` (half the arc it turns through, 180 all round), ``elevation_deg`` (lowest, highest),
   ``barrel_m``, ``barrels``;
 * beam: ``arc_deg`` (the cone it can steer its beam in, half angle), ``aperture_m``; optional: ``twin`` (the tip of
-  a second lens its one shot is drawn from too, as two thin beams);
+  a second lens its one shot is drawn from too, as two thin beams), or ``more_tips`` (the tips of every other barrel of
+  three or more that fire together: one shot, drawn as a thin beam from each);
 * interceptor: ``traverse_deg``, ``elevation_deg``, ``radius_m`` (the dome's);
 * missile: ``cells`` (across, along), ``cell_m``;
 * mine: ``mouth_m`` (width, height).

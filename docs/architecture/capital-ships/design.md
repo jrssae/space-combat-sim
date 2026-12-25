@@ -75,7 +75,7 @@ Settled in T03 (Q53). Kinds, numbers, every hull's loadout, mines and the balanc
   (an interceptor needs 2 pulses) or `push`. The Shadow and Vorlon beams are placeholders until T04.
 - **No armour.** Fighter numbers stay as M5 left them. Hull points from 4 000 (Sunhawk) through 30 000 (Omega) to
   75 000 (Victory); anti-capital damage set so equal capitals take 4 to 8 min; anti-fighter guns at fighter scale.
-- **Interceptors** (Q9) on the Omega 8, Warlock 8, Nova 6, Hyperion 2, Victory 10, Stormfalcon 4 at half
+- **Interceptors** (Q9) on the Omega 8, Warlock 8, Nova 6, Hyperion 2, Victory 10, Stormfalcon 1 at half
   rate: 4 pulses a second, 1.5 km reach, hostile shots that will meet their hull or a covered friend's; a pulse stops a
   bolt or missile, 2 a heavy or kinetic bolt, 3 a torpedo or energy mine; never beams, blasts or rams. They fire first.
 - **Mines:** `mine_prox` in scenario minefields for every younger faction; in battle only the G'Quan's energy mines

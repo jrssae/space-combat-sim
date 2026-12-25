@@ -175,6 +175,18 @@ class CapitalFrameworkTests(unittest.TestCase):
                                   "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0], "approach_from": [0.0, 68.0, -40.0],
                                   "approach": [0.0, -1.0, 0.0], "release": [0.0, 1.0, 0.0]})
 
+    def test_jets_and_a_beams_other_barrels_are_listed_in_the_body_frame_only_where_a_hull_has_them(self) -> None:
+        spec = small_spec()
+        offset = np.array([0.0, 1.0, 30.0])
+        self.assertNotIn("jets", cap.hardpoint_lists(cap.all_modules(spec), offset), "a hull without jets writes what it always did")
+        body = spec.modules[0]
+        jet = cp.Hardpoint("jet", cp.JET, (4.0, 2.0, -10.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"radius_m": 0.9})
+        beam = cp.Hardpoint("beam", cp.BEAM, (0.0, 2.0, -20.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"more_tips": [(3.0, 5.0, -20.0), (-3.0, 5.0, -20.0)]})
+        lists = cap.hardpoint_lists((dataclasses.replace(body, hardpoints=(*body.hardpoints, jet, beam)), *spec.modules[1:]), offset)
+        self.assertEqual(lists["jets"], [{"name": "jet", "section": body.section, "position": [4.0, 1.0, -40.0], "thrust": [0.0, 0.0, -1.0],
+                                          "exhaust": [0.0, 0.0, 1.0], "radius_m": 0.9}])
+        self.assertEqual(lists["weapons"][0]["more_tips"], [[3.0, 4.0, -50.0], [-3.0, 4.0, -50.0]])
+
     def test_the_sample_spacing_follows_the_length(self) -> None:
         self.assertEqual([cap.default_spacing(length) for length in (60.0, 300.0, 600.0, 3000.0)], [0.5, 1.0, 2.0, 4.0])
 

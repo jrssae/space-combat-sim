@@ -84,7 +84,8 @@ class LoadoutTests(unittest.TestCase):
 
     def test_the_hulls_that_ask_to_fight_bow_on(self) -> None:
         asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
-        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "narn_gquan": True, "drakh_raider": True})
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "narn_gquan": True, "drakh_raider": True, "drazi_sunhawk": True,
+                                 "drazi_stormfalcon": True})
 
     def test_the_white_star_alone_holds_its_beam(self) -> None:
         held = {hid: hull["held_beams"] for hid, hull in self.hulls.items() if "held_beams" in hull}
@@ -118,6 +119,12 @@ class LoadoutTests(unittest.TestCase):
         for hid, hull in self.hulls.items():
             for count in hull.get("chance_fighters", []):
                 self.assertLessEqual(count, sum(hull["launches"].values()), hid)
+
+    def test_the_stormfalcon_has_its_models_guns_at_its_planned_strength(self) -> None:
+        falcon = self.hulls["drazi_stormfalcon"]
+        self.assertEqual(falcon["weapons"], {"drazi_solar_cannon": 1, "drazi_heavy_particle": 4, "drazi_plasma_medium": 4}, "the model's own guns")
+        self.assertEqual((falcon["interceptors"], falcon["launches"], falcon["jump"]), ({"drazi_interceptor": 1}, {"drazi_sky_serpent": 13}, "own"))
+        self.assertEqual((falcon["damage_scale"], falcon["weapon_damage"]), (2.0, {"drazi_heavy_particle": 26.25}))
 
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]

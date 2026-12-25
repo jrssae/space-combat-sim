@@ -8,7 +8,7 @@ const OMEGA: StringName = &"ea_omega"
 const HYPERION: StringName = &"ea_hyperion"
 const STAR: StringName = &"isa_whitestar"
 const SHADOW: StringName = &"shadow_battlecrab"
-## What may glow on a dark ship: a drive's own surface and a canopy, by the start of the surface's name.
+## What may glow on a dark ship: a drive's own surface, but one that follows the ship's beam, and a canopy, by the start of the surface's name.
 const KEPT: Array[String] = ["drive", "glass", "canopy"]
 const RADIUS_M: float = 10000.0
 ## In the tier: just past its edge, where the full hull and its marks are drawn, and far out, where the far mesh is.
@@ -69,7 +69,7 @@ static func _glow(material: Material) -> float:
 
 
 static func _is_kept(material: Material) -> bool:
-	return material != null and KEPT.any(func(start: String) -> bool: return material.resource_name.begins_with(start))
+	return material != null and String(material.get_meta(DriveLight.LIT_BY, "")) != DriveLight.BEAM and KEPT.any(func(start: String) -> bool: return material.resource_name.begins_with(start))
 
 
 # Every surface `node` draws: its place and its material.

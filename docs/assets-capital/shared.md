@@ -367,8 +367,8 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `centauri_vorchan` | T26 | Vorchan warship | **304** (Q185) | ITF (360 long, 475 beam, 305 draught) | | x/y/z | 392 x 254 | yes | gate (Q22) | capital | ITF's proportions match the STL's within 3 %; the beam is wider than the length (two crossed crescents) |
 | `centauri_primus` | T27 | Primus battlecruiser | **1 670** (Q188) | ITF (1 586 x 1 023 x 455); FN | 455 (B5W) | y/x/z | 888 x 284 | yes | own | capital | ITF's beam and draught are 15 % and 60 % bigger than the STL's; the STL is flatter. **Launches none**: no fighter bays (OG; Q49). The mass-driver STL has the same box, so the driver sits inside the envelope |
 | `minbari_sharlin` | T28 | Sharlin warcruiser | **1 600** | TBP; WPL (Mongoose, after Brandon Bray: 1 600 long, about 1 900 tall) | | x/y/z | 557 x 1 952 | rolled | own | capital | Taller than long: the STL's height-to-length (1.22) matches the 1 900/1 600 quote. Passes the mouth only on its side; it opens its own points anyway |
-| `drazi_sunhawk` | T29 | Sunhawk | **350** (Q188) | ITF and SotG (197 x 135 x 49) | 350 (FN; WPL, mass 280 kt) | x/y/z | 142 x 45 | yes | gate (no Drazi jump engine; SotG lists no hyperdrive) | capital | ITF's proportions match the STL (1 : 0.69 : 0.25 against 1 : 0.72 : 0.23). Can carry one Sky Serpent on a dorsal cradle (TBP, WPL) |
-| `drazi_stormfalcon` | T30 | Stormfalcon | **820** | SotG (est.); FN | | x/y/z | 706 x 200 | yes | own (SotG hyperdrive) | capital | SotG complement: 12 Star Snake light fighters, 1 Sky Serpent, 2 shuttles |
+| `drazi_sunhawk` | T29 | Sunhawk | **350** (Q188) | ITF and SotG (197 x 135 x 49) | 350 (FN; WPL, mass 280 kt) | x/y/z | 142 x 45 | yes | gate (no Drazi jump engine; SotG lists no hyperdrive) | capital | ITF's proportions match the STL (1 : 0.69 : 0.25 against 1 : 0.72 : 0.23). |
+| `drazi_stormfalcon` | T30 | Stormfalcon | **820** | SotG (est.); FN | | x/y/z | 706 x 200 | yes | own (SotG hyperdrive) | capital | SotG complement: 12 Star Snakes, 1 Sky Serpent, 2 shuttles |
 | `brakiri_avioki` | T31 | Avioki cruiser | **1 000** (Q67) | SotG; TBP ("over a kilometre") | | x/y/z | 694 x 1 306 | yes | own (SotG, TBP) | capital | Taller (the fins) than long. **Launches none**: SotG lists 2 assault shuttles (Q49) |
 | `vree_xill` | T32 | Xill | **500** (Q67) | SotG (est.) | 500 (a hidden, unsourced TBP note) | x (diameter)/y/z | 350 x 97 | yes | gate (Q22) | capital | OG: jump engine, 15 antimatter cannons, 1 500 troops |
 | `isa_whitestar` | T33 | White Star | **268** (Q188) | TE 1.0, 1.3; TBP; WPL | | x/y/z | 129 x 46 | yes | own (its signature) | capital | Opening its own points is canon and iconic; an exception to Q22's "small ships use gates" |
@@ -580,9 +580,9 @@ excluding interceptors.
 | Vorchan, II T26 | cruiser | 7 000, 12 600 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; 1 guided_mine; the II's 1.8 x | | | guided | 313, 563 |
 | Primus T27 | capital | 30 000 | 4 ion_cannon T; 4 light_particle T | | | | 57 |
 | Sharlin T28 | capital | 58 000 | 6 neutron_cannon, 4 ahead and 2 astern; 13 fusion_cannon | | 15 Nial | | 187 |
-| Sunhawk T29 | cruiser | 4 000 | 1 particle_beam X; 4 plasma_medium F; 2 missile | | | | 43 |
+| Sunhawk T29 | cruiser | 4 000 | 1 particle_beam X; 4 plasma_medium X; 12 missile of 6.7 (Q237) | | | | 43 |
 | Firehawk T59 | cruiser | 4 500 | 1 solar_cannon X; 2 twin heavy_particle F | | | | 36 |
-| Stormfalcon T30 | capital | 16 000 | 2 solar_cannon X; 6 heavy_particle T; 4 plasma_medium T | 4 (half rate) | 13 Sky Serpents (1 + 12 for the Star Snakes) | | 114 |
+| Stormfalcon T30 | capital | 16 000 | 1 solar_cannon X; 4 heavy_particle X; 4 plasma_medium X (Q238) | 1 | 13 Sky Serpents | | 114 |
 | Avioki T31 | capital | 19 000 | 4 pulse_laser_heavy X; 4 pulse_laser F (Q187) | | | | 89 |
 | Xill T32 | cruiser | 6 000 | 15 antimatter V (strafing) | | | | 112 |
 | White Star T33 | cruiser | 25 000 | 1 neutron_laser, 2 neutron_cannon, 2 fusion_cannon X | | 2 Nial | | 92 |

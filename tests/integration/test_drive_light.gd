@@ -4,7 +4,7 @@ extends GutTest
 ## runs the engines (the hangar, the low-attention tier) it rests, and a piece broken off has none. Every hull that paints one brings the
 ## data it needs. How it looks is (H).
 
-const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drakh_raider"]
+const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drazi_sunhawk", &"drakh_raider"]
 const SMALL_CRAFT: Array[StringName] = [&"minbari_flyer", &"centauri_sentri"]
 const REST: float = 0.2
 const SPEED_UP: float = 4.0
@@ -237,7 +237,7 @@ func test_every_drive_with_no_plume_shows_none_or_follows_its_thrust() -> void:
 		if spec == null:
 			continue
 		var surfaces: Array = MeshAssets.read_manifest(spec.asset_id).get("mesh", {}).get("surfaces", [])
-		assert_eq(missing_for_a_drive(type, spec, surfaces.any(DriveLight.wants)), PackedStringArray())
+		assert_eq(missing_for_a_drive(type, spec, surfaces.any(func(s: Dictionary) -> bool: return DriveLight.wants(s) and not DriveLight.follows_beam(s))), PackedStringArray())
 
 
 # What `type` lacks, each line saying what to change.

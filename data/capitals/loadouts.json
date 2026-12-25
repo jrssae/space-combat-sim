@@ -856,10 +856,14 @@
    "class": "cruiser",
    "hull": 4000,
    "jump": "gate",
+   "weapon_damage": {
+    "drazi_missile": 6.7
+   },
+   "fights_bow_on": true,
    "weapons": {
     "drazi_particle_beam": 1,
     "drazi_plasma_medium": 4,
-    "drazi_missile": 2
+    "drazi_missile": 12
    },
    "interceptors": {},
    "launches": {},
@@ -883,13 +887,18 @@
    "class": "capital",
    "hull": 16000,
    "jump": "own",
+   "damage_scale": 2.0,
+   "weapon_damage": {
+    "drazi_heavy_particle": 26.25
+   },
+   "fights_bow_on": true,
    "weapons": {
-    "drazi_solar_cannon": 2,
-    "drazi_heavy_particle": 6,
+    "drazi_solar_cannon": 1,
+    "drazi_heavy_particle": 4,
     "drazi_plasma_medium": 4
    },
    "interceptors": {
-    "drazi_interceptor": 4
+    "drazi_interceptor": 1
    },
    "launches": {
     "drazi_sky_serpent": 13

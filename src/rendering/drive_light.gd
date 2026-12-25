@@ -7,12 +7,18 @@ extends RefCounted
 ##
 ## The material is shared by every ship of the hull; the levels are the meshes' own (`LEVELS`). Where nobody sets them (the hangar's
 ## pictures, the low-attention tier) the light rests at `REST`, and a piece broken off the hull has none (`dark`).
+##
+## A hull may light the surface by its beam instead (`lit_by` "beam" in the manifest's entry; `BeamChargeLight` hands it the level). That
+## light is no engine's, so it goes out with the ship's outside lights.
 
 const SURFACE: String = "drive"
 const SHADER: Shader = preload("res://assets/shaders/hull_drive.gdshader")
 const LEVELS: StringName = &"drive_levels"
 const OFFSET: StringName = &"drive_offset"
 const REST: StringName = &"rest"
+## What a light that follows the ship's beam says of itself, in the manifest and on its material.
+const LIT_BY: StringName = &"lit_by"
+const BEAM: String = "beam"
 ## The engines one hull can have: the shader's table.
 const MAX_ENGINES: int = 4
 
@@ -30,6 +36,11 @@ static func wants(surface: Dictionary) -> bool:
 	return String(surface.get("name", "")).begins_with(SURFACE) and not bool(surface.get("blend", false))
 
 
+## Whether a surface entry of a manifest is a light that follows the ship's beam, not its engines.
+static func follows_beam(surface: Dictionary) -> bool:
+	return wants(surface) and String(surface.get(LIT_BY, "")) == BEAM
+
+
 ## The material of a surface that asks for it; `MeshAssets` gives it its maps (`textures`, called with the material).
 static func make(surface: Dictionary, textures: Callable) -> ShaderMaterial:
 	var lit: ShaderMaterial = _material(surface, float(surface.get("emissive_strength", 1.0)), textures)
@@ -43,6 +54,7 @@ static func _material(surface: Dictionary, energy: float, textures: Callable) ->
 	out.resource_name = String(surface.get("name", ""))
 	out.set_shader_parameter(&"emission_energy", energy)
 	out.set_meta(&"coat", surface.get("coat", {}))
+	out.set_meta(LIT_BY, surface.get(LIT_BY, ""))
 	textures.call(out)
 	return out
 

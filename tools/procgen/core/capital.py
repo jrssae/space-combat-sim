@@ -265,17 +265,18 @@ def default_spacing(length_m: float) -> float:
 
 # --- hardpoints ----------------------------------------------------------------------------------------------------------
 def _json_params(params: dict[str, Any], offset: np.ndarray) -> dict[str, Any]:
-    return {k: cv.r(np.asarray(v, dtype=float) - offset) if k in cp.POINT_PARAMS else v for k, v in params.items()}
+    moved = lambda p: cv.r(np.asarray(p, dtype=float) - offset)  # noqa: E731
+    return {k: moved(v) if k in cp.POINT_PARAMS else [moved(p) for p in v] if k in cp.POINT_LIST_PARAMS else v for k, v in params.items()}
 
 
 def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[str, list[dict[str, Any]]]:
     """The capital hardpoints by list (body frame): ``weapons``, ``bays``, ``engines``, ``lights``, ``marks`` (painted
     lettering, ``core/glyphs.py``) and, when the hull has any, ``doors`` (a bay's roll-up door), ``docking_ports`` (collars, in
     the small craft's form: ``position``, ``out``, ``up``), ``seats`` (the guns the model shows, M10-T68), ``cradles`` (the
-    pads fighters dock on outside the hull, in the form ``CarrierCradles`` reads) and ``emitters`` (whose beams meet at the spec's
-    ``meeting_point``), in module order."""
+    pads fighters dock on outside the hull, in the form ``CarrierCradles`` reads), ``emitters`` (whose beams meet at the spec's
+    ``meeting_point``) and ``jets`` (its maneuvering jets), in module order."""
     out: dict[str, list[dict[str, Any]]] = {"weapons": [], "bays": [], "engines": [], "lights": [], "marks": [], "doors": [], "docking_ports": [],
-                                            "seats": [], "cradles": [], "emitters": []}
+                                            "seats": [], "cradles": [], "emitters": [], "jets": []}
     for m in modules:
         for h in m.hardpoints:
             base = {"name": h.name, "section": m.section, "position": cv.r(h.position - offset)}
@@ -286,6 +287,8 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
                 out["bays"].append({**base, "kind": h.kind, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             elif h.kind == cp.ENGINE:
                 out["engines"].append({**base, "thrust": cv.r(h.forward), "exhaust": cv.r(-h.forward), **params})
+            elif h.kind == cp.JET:
+                out["jets"].append({**base, "thrust": cv.r(h.forward), "exhaust": cv.r(-h.forward), **params})
             elif h.kind == cp.MARK:
                 out["marks"].append({**base, "normal": cv.r(h.forward), "up": cv.r(h.up), **params})
             elif h.kind == cp.DOOR:
@@ -302,7 +305,7 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
                 out["emitters"].append({**base, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             else:
                 out["lights"].append({**base, "direction": cv.r(h.forward), **params})
-    for optional in ("doors", "docking_ports", "seats", "cradles", "emitters"):
+    for optional in ("doors", "docking_ports", "seats", "cradles", "emitters", "jets"):
         if not out[optional]:
             del out[optional]  # a hull without them writes what it always did
     return out

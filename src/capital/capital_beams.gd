@@ -16,7 +16,8 @@ extends Node
 const NODE_NAME: StringName = &"CapitalBeams"
 const NATIVE_CLASS: StringName = &"ScsBeamRows"
 const PRIORITY: int = HitResolver.LATE_PRIORITY - 5
-## The rows' phases a line is drawn in: a sustained beam on, a pulse just fired.
+## The rows' phases: charging, and the two a line is drawn in (a sustained beam on, a pulse just fired).
+const PHASE_CHARGING: int = 1
 const PHASE_FIRING: int = 2
 const PHASE_COOLING: int = 3
 
@@ -439,13 +440,16 @@ func _draw(out: Array, delta: float) -> void:
 		draw.set_lines(lines)
 
 
-# Emitter `index`'s one beam as `BeamDraw` takes it: a line, or for a pair that fires as one two of half its width, from the tip of each
-# to the same end.
+# Emitter `index`'s one beam as `BeamDraw` takes it: a line, or for barrels that fire as one a line from the tip of each to the same end,
+# which share its width.
 func _tubes(index: int, from: Vector3, to: Vector3) -> Array[BeamDraw.Line]:
 	var spec: WeaponSpec = _mounts[index]["spec"]
 	var starts: Array[Vector3] = [from]
 	if _mounts[index].has("twin") and is_instance_valid(_owners[index]):
 		starts.append(from + _owners[index].global_basis * (_mounts[index]["twin"] as Vector3))
+	if _mounts[index].has("more_tips") and is_instance_valid(_owners[index]):
+		for way: Vector3 in _mounts[index]["more_tips"] as PackedVector3Array:
+			starts.append(from + _owners[index].global_basis * way)
 	var out: Array[BeamDraw.Line] = []
 	for start: Vector3 in starts:
 		var line := BeamDraw.Line.new(start, to, spec.bolt_color, spec.beam_width_m / starts.size(), spec.beam_core_color)

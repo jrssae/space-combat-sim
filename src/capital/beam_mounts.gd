@@ -13,6 +13,7 @@ const SPEC_LEN: int = 8
 ## Every beam mount of `hardpoints` (a capital's `hardpoints.json`) for hull `type_id`, in the file's order: dictionaries
 ## `{name, weapon, section, position, forward, arc_half_deg, pick_half_deg, spec, packed}` (body frame with the rotating pieces at
 ## rest), with `twin` for a pair that fires as one (the way from its position to the second tip its beam is drawn from too), and
+## with `more_tips` for a mount of three barrels or more that fire as one (the ways to each of the others), and
 ## with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a fixed
 ## gun's wider cone, `pick_half_deg`. `holds`: the hull's loadout lists its weapon in `held_beams`. A
 ## mount whose weapon has no beam spec is left out with a warning.
@@ -46,6 +47,11 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		}
 		if entry.has("twin"):
 			m["twin"] = _vec3(entry["twin"], m["position"]) - (m["position"] as Vector3)
+		if entry.get("more_tips") is Array:
+			var ways := PackedVector3Array()
+			for tip: Variant in entry["more_tips"]:
+				ways.append(_vec3(tip, m["position"]) - (m["position"] as Vector3))
+			m["more_tips"] = ways
 		if locked:
 			m["crossing_m"] = float(entry["nearest_crossing_m"])
 		out.append(m)

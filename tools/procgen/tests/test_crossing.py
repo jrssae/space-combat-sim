@@ -81,6 +81,10 @@ class Sweep(unittest.TestCase):
         wall = plate(0.0, 60.0, -200.0)
         self.assertGreater(crossing.nearest_crossing(pair, wall), crossing.nearest_crossing(gun(), wall), "the inner barrel is nearer the plate")
 
+    def test_every_barrel_of_a_beam_that_leaves_several_is_swept(self) -> None:
+        beam = {**gun("beam"), "kind": cp.BEAM, "more_tips": [[90.0, 5.0, 0.0], [70.0, 0.0, 0.0]]}
+        self.assertEqual(sorted(m[0] for m in crossing.muzzles(beam)), [70.0, 90.0, 100.0])
+
 
 class OptIn(unittest.TestCase):
     def test_a_locked_mount_loses_its_swing_and_opts_in(self) -> None:

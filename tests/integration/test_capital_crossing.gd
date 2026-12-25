@@ -7,6 +7,7 @@ extends GutTest
 const SPEED_UP: float = 4.0
 ## Per hull: its catalog id, its faction, its mounts that cross (by the start of their names) and how many there are, the ranges (m) its shots are flown
 ## at, how far below its middle those guns stand, and how many hits each of its beams lands at least in one flight (a sustained one's by default).
+## A flight is 16 s; `flight_s` is longer where a beam's cycle is.
 const HULLS: Dictionary = {
 	&"brakiri_avioki": {"faction": &"brakiri", "mounts": ["pulse_heavy"], "count": 4, "ranges": [1200.0, 2500.0, 5000.0], "drop_m": 123.0},
 	&"ea_nova": {"faction": &"earth_alliance", "mounts": ["pulse_bow", "pulse_wing", "pulse_fore"], "count": 8,
@@ -15,6 +16,7 @@ const HULLS: Dictionary = {
 	&"ea_hyperion": {"faction": &"earth_alliance", "mounts": ["particle"], "count": 2, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 45.0, "beam_hits": 1},
 	&"isa_whitestar": {"faction": &"isa", "mounts": ["neutron", "fusion"], "count": 5, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 0.0, "beam_hits": 1},
 	&"narn_gquan": {"faction": &"narn", "mounts": ["laser", "cannon"], "count": 4, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0},
+	&"drazi_stormfalcon": {"faction": &"drazi", "mounts": ["solar", "heavy", "plasma"], "count": 9, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0, "flight_s": 30.0},
 }
 
 var main: Main
@@ -204,7 +206,7 @@ func test_its_shots_land_from_both_sides_on_a_narrow_hull_at_every_range_and_nev
 		for k: int in rows:
 			shots[k] = int(guns.state(k)["shots"])
 		var lit: Dictionary = {}
-		await _fly(16.0, func() -> bool:
+		await _fly(float(hull.get("flight_s", 16.0)), func() -> bool:
 			for k: int in emitters:
 				if int(beams.state(k)["phase"]) in [1, 2]:  # charging or firing: a pulse is over in a tick
 					lit[k] = true

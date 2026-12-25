@@ -25,6 +25,8 @@ This is a navigation index.
 - [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md)
 - [`isa_whitestar` (M10-T33)](assets-capital/ships/isa_whitestar.md)
 - [`drakh_raider` (M10-T40)](assets-capital/ships/drakh_raider.md)
+- [`drazi_sunhawk` (M10-T29)](assets-capital/ships/drazi_sunhawk.md)
+- [`drazi_stormfalcon` (M10-T30)](assets-capital/ships/drazi_stormfalcon.md)
 - [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md)
 - [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md)
 - [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md)

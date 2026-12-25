@@ -35,7 +35,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   rows 14 m apart on the lift; a big hall
   (the Omega) `lanes` (3; the White Star 1, since its Nials leave in line) at its back; a bay with `berths` (the Asimov's) that many mid-hall; any other one
   mid-hall (the Hyperion's single-fury bays, Q58).
-  A bay with `break_up` (the G'Quan's halls, whose lanes lie between its lasers: 1 up from the upper, -1 down from the lower, Q243)
+  A bay with `break_up` (the G'Quan's halls, whose lanes lie between its lasers: 1 up from the upper, -1 down from the lower, Q243; the Stormfalcon's, down from under its bow)
   sends each launch off to that side at `BayHolds.BREAK_DEG` (40 to 70 degrees) as soon as it is let go, and its craft coming home wait
   on that side and come in from there, so none crosses the beams. A bay takes its `craft` and any its `poses` name (the Kestrel).
 - **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a

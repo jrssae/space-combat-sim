@@ -295,6 +295,11 @@ func engine_works(engine: String) -> bool:
 	return p != null and p.alive and not _section_lost(p.section)
 
 
+## Whether section `section` stands on a ship with power: what a jet needs, which is no part of its own ("" names none: the ship alone).
+func section_stands(section: String) -> bool:
+	return has_power() and not _section_lost(section)
+
+
 ## Whether bay `bay` can launch or take a ship in: alive, its section standing, the ship powered.
 func bay_works(bay: String) -> bool:
 	var p: CapitalPart = bays.get(bay)
