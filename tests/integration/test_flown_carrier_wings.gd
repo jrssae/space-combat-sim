@@ -147,3 +147,20 @@ func test_a_change_of_ship_takes_the_fighters_along() -> void:
 	var left: Array = main.ships.alive().filter(func(c: Combatant) -> bool: return c != main.combatant and c.faction == main.combatant.faction)
 	assert_eq(left.size(), 0, "none is left flying about")
 	assert_push_error_count(0)
+
+
+func test_the_pilots_light_switch_reaches_the_hull_and_its_craft() -> void:
+	await _start(&"ea_hyperion")
+	assert_true(cap.lights.on, "lit at the start")
+	main.ship.running_lights = false
+	assert_false(cap.lights.on, "the seat's switch is the hull's")
+	assert_gt(cap.hangar.launch_wing(), 0)
+	await _fly(60.0, func() -> bool: return not cap.hangar.craft_out().is_empty())
+	var out: Array[Dictionary] = cap.hangar.craft_out()
+	assert_false(out.is_empty(), "a fighter is out")
+	for entry: Dictionary in out:
+		assert_false((entry["ship"] as Ship).running_lights, "launched dark from a dark ship")
+	main.ship.running_lights = true
+	assert_true(cap.lights.on)
+	for entry: Dictionary in out:
+		assert_true((entry["ship"] as Ship).running_lights, "lit with it")

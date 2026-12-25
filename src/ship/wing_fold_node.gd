@@ -51,6 +51,7 @@ static func attach(ship: Ship) -> WingFoldNode:
 		node.add_child(part)
 		node._chunks.append({"entry": entry, "node": part})
 	ship.add_child(node)
+	RunningLights.dress_hull(ship)
 	node._draw()
 	node.set_process(false)
 	node.set_physics_process(false)

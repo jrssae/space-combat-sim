@@ -139,6 +139,11 @@ func out_count() -> int:
 	return n
 
 
+## Every fighter of its own in play, clamped or out.
+func craft() -> Array[Ship]:
+	return Array(_crew.map(func(c: Combatant) -> Ship: return c.ship), TYPE_OBJECT, &"RigidBody3D", Ship)
+
+
 ## Those out, flying or on their way back.
 func craft_out() -> Array[Combatant]:
 	return _crew.filter(func(c: Combatant) -> bool: return not _ship.pads.is_docked(c.ship))

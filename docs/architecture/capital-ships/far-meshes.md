@@ -48,7 +48,7 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   fading, so the full hull stays opaque under the far mesh fading in, and stops only once the far mesh is opaque: never a frame
   with neither, no pop, and no flapping on the boundary, since the fade is a function of distance alone (the hysteresis is the band).
   Only the fading far mesh goes through the transparent pass. A rotor's picture builds its own far mesh, turning with its pivot.
-  A hulk's lights (`CapitalHulkLights`) dim the far mesh's glow with the rest; the break-up's chunks are cut from the full pieces.
+  A hulk's lights (`CapitalHulkLights`) and the switch of the outside lights (`CapitalLights`) dim the far mesh's glow with the rest; the break-up's chunks are cut from the full pieces.
 - **By size on screen (M10-T136).** Godot's ranges are meters and know no zoom, so `FarSwaps` multiplies begin and margin by how much
   longer the lens is than 70 degrees. Only the lens counts, not the window's height; at 70 degrees and wider nothing is scaled. The scale
   goes in steps of 2^(1/16) (4.4 %), rounded up, and is let go only 1.5 steps under the one held, so a trembling lens moves nothing and a

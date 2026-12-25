@@ -80,12 +80,11 @@ func tier_mesh() -> Mesh:
 
 ## The hull for what the camera sees: the textured mesh, or from inside the cockpit the hull's OBJ with its canopy glass and
 ## window frames cleared; nothing while the ship is a far dot.
-func apply_hull_visuals(hull: MeshInstance3D, interior_visible: bool, far_dot: bool, running_lights: bool) -> void:
+func apply_hull_visuals(hull: MeshInstance3D, interior_visible: bool, far_dot: bool) -> void:
 	var inside: bool = interior_visible and cockpit_hull != null
 	hull.mesh = cockpit_hull if inside else hull_mesh
 	hull.visible = not far_dot
 	_apply_canopy_glass(hull, inside)
-	RunningLights.apply_hull_lamps(hull, running_lights)  # the overrides were just cleared
 
 
 ## Paints the hull in `livery` (its wing's colours and pattern and its number); null gives back the plain livery, or none for

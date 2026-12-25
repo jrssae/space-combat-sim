@@ -138,7 +138,7 @@ func test_its_lights_go_out_while_a_sisters_stay_lit_and_come_back_whole() -> vo
 	var shared: Array[float] = _glow(sister)
 	assert_false(shared.is_empty(), "the Omega's hull glows")
 	_disable(cap)
-	var lights: CapitalHulkLights = cap._lights
+	var lights: CapitalHulkLights = cap.lights.hulk
 	assert_not_null(lights)
 	assert_gt(lights.count(), 0, "its glowing surfaces have materials of their own")
 	await _fly(cap.hulk_stages.lights_fade_s + 0.6, func() -> bool: return not cap.hulk_stages.lights_fading())

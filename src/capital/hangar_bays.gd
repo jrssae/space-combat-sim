@@ -142,6 +142,7 @@ func _pump(bay: String, delta: float) -> void:
 	var lift: BayElevator = state["lift"]
 	if queue.is_empty() and int(held_in_bay.get(bay, 0)) == 0 and (door == null or door.amount <= 0.0) \
 			and (lift == null or lift.is_free()) and not _visitor_passing(bay):
+		ship.lights.set_bay_in_use(bay, false)
 		return  # at rest
 	if not queue.is_empty() and (not has_power() or not ship.bay_works(bay)):
 		refused += queue.size()
@@ -155,6 +156,8 @@ func _pump(bay: String, delta: float) -> void:
 			state["idle_s"] = float(state["idle_s"]) + delta
 			if door.is_open() and float(state["idle_s"]) >= DOOR_IDLE_S:
 				ship.set_bay_door(bay, false)
+	else:  # an open bay has its hall's light on for a craft in its mouth
+		ship.lights.set_bay_in_use(bay, not queue.is_empty() or _bay_busy(bay) or _visitor_passing(bay))
 	if _motion.swinging:
 		_spare(bay)
 	for craft: Ship in rules.break_off(bay, _motion.swinging, delta):

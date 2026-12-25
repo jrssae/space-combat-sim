@@ -69,6 +69,8 @@ var bay_doors: Dictionary = {}
 ## Its bays' halls as trigger volumes (a ship inside is lit as the hall is) and its open bays' lamps; null without (M10-T72).
 var bay_zones: InteriorZones = null
 var bay_lamps: CapitalBayLamps = null
+## Its outside lights: their switch, and their dying when it is disabled.
+var lights: CapitalLights = CapitalLights.make(self)
 ## The small lights at the tips of its masts and aerials; null for a hull without.
 var tip_lights: CapitalTipLights = null
 ## Its hangar (M10-T17): the craft its bays launch and recover; null for a hull whose bays take none. Empty until stocked.
@@ -108,7 +110,6 @@ var _hardpoints: Dictionary = {}
 var _half: Vector3 = Vector3.ZERO
 var _hull_shapes: int = 0
 var _world_signals: WorldFrame = null
-var _lights: CapitalHulkLights = null  # its own glow, dimming, while disabled
 var _orders: Array = []  # [heading, velocity, close_in] given before its helm joined the core
 var _door_holders: Dictionary = {}  # bay -> who holds its door open (a set of names)
 var _tier_type: int = -1  # its thrusters as the tier flies them, for `_tier_type_core` and `_tier_type_spec`
@@ -221,9 +222,8 @@ func _process(_delta: float) -> void:
 	var fraction: float = Engine.get_physics_interpolation_fraction()
 	for rotor: CapitalRotor in rotors:
 		rotor.draw_turn(fraction)
-	if _lights != null and hulk_stages.lights_fading():
-		_lights.apply(hulk_stages.lights_level())
-		_set_lamps(hulk_stages.lights_level())
+	if lights.hulk != null and hulk_stages.lights_fading():
+		lights.fade(hulk_stages.lights_level())
 
 
 func half_extents() -> Vector3:
@@ -348,9 +348,7 @@ func settle_as_hulk() -> void:
 		return
 	hulk_stages.finish()
 	_refit_drive()
-	if _lights != null:
-		_lights.apply(0.0)
-	_set_lamps(0.0)
+	lights.fade(0.0)
 	hulk_cold.emit()
 
 
@@ -545,11 +543,7 @@ func _on_disabled() -> void:
 		_blow_instead.call_deferred()  # not inside the hit that disabled it
 		return
 	hulk_stages.start()
-	var roots: Array[Node] = [hull_piece]
-	for rotor: CapitalRotor in rotors:
-		roots.append(rotor.visual_pivot)
-	if _lights == null:
-		_lights = CapitalHulkLights.collect(roots)
+	lights.start_dying()
 	_refit_drive()
 	if is_tier_parked():
 		var tier: TierDirector = TierDirector.current()
@@ -571,23 +565,10 @@ func _on_restored() -> void:
 	SimCore.set_disabled(get_instance_id(), false)
 	hulk_stages.reset()
 	drive.drive_power = 1.0
-	if _lights != null:
-		_lights.release()
-		_lights = null
-	_set_lamps(1.0)
+	lights.come_back()
 	_refit_drive()
 	if was_hulk and is_tier_parked() and TierDirector.current() != null:
 		TierDirector.current().mark_hulk(self, false)
-
-
-# Its tip lights and its bays' lamps (the open halls' and the doors') at `level` of their strength: out with a hulk's other lights.
-func _set_lamps(level: float) -> void:
-	if tip_lights != null:
-		tip_lights.set_level(level)
-	if bay_lamps != null:
-		bay_lamps.set_level(level)
-	for door: Variant in bay_doors.values():
-		(door as BayDoorNode).set_power(level)
 
 
 # After a rebase moved the hull, the rotors are put beside it at once (they are not in the shifted group).

@@ -34,6 +34,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   for the weapons that aim themselves.
 - **Moving it.** `reset_to` puts the capital at a pose at rest; a velocity written to the seat is handed to the capital on the next
   tick; a velocity rebase reaches both (`frame_boost`).
+- **Lights.** The seat's switch (key 5) is the capital's (`CapitalLights`): every outside light of the hull goes out, and its own fighters'.
 - **Weak retros.** A hull with no real retros has a tenth of its mains' push as maneuvering thrust (`pod_retro_thrust`). Below
   `CapitalPropulsion.RETRO_BRAKE_SHARE` it is *weak*: an AI's helm turns round to brake just when it did without,
   and the retros push only while it does (`weak_retros` in `native/src/capital_helm.rs`). The pilot has them at any time.

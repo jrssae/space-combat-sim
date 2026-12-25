@@ -55,6 +55,7 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 	cap.world = p_world
 	cap.tier_exempt = true
 	cap.targetable.display_name = display_name
+	seat.running_lights_changed.connect(cap.lights.set_on)
 	_order_fighters(cap, seat)
 	_take_god_mode(cap)
 	var c := Combatant.new()

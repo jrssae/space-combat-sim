@@ -16,6 +16,9 @@ static var _quad: QuadMesh = null
 static var _materials: Dictionary[Color, ShaderMaterial] = {}
 static var _instanced_material: ShaderMaterial = null
 
+## What draws a small craft's painted hull.
+const HULL_NODES: Array[NodePath] = [^"Hull", ^"HullFar", ^"CargoPods", ^"WingFold"]
+
 ## Draw the markers as instances of this node's multimesh instead of nodes (M4-T11, AI ships). Set before `setup`.
 var instanced: bool = false
 
@@ -92,18 +95,19 @@ func apply() -> void:
 		marker.visible = lit
 	if instanced and multimesh != null:
 		multimesh.visible_instance_count = -1 if lit else 0
-	apply_hull_lamps(_ship.hull, lit)
+	dress_hull(_ship)
 
 
-## Puts a hull's painted lamps (its lamp surfaces, M10-T97) out or back on; windows and engine glow are other surfaces and stay lit.
-## Every dark ship shares one twin material per lamp surface, so the hulls still batch.
-static func apply_hull_lamps(hull: MeshInstance3D, lit: bool) -> void:
-	if hull == null or hull.mesh == null:
-		return
-	for i: int in hull.mesh.get_surface_count():
-		var material: Material = hull.mesh.surface_get_material(i)
-		if MeshAssets.is_lamp_surface(material):
-			hull.set_surface_override_material(i, null if lit else MeshAssets.lamps_dark(material))
+## Puts every light painted on `ship` out or back on, as its switch is: its hull's, its far mesh's, its cargo pods' and its folded
+## wings'. Its engines and its canopy stay lit (`LightsOut`).
+static func dress_hull(ship: Ship) -> void:
+	for path: NodePath in HULL_NODES:
+		var node: Node = ship.get_node_or_null(path)
+		if node == null:
+			continue
+		var drawn := node as MeshInstance3D
+		var nozzles: ThrusterLayout = ship.get_layout() if drawn != null and not LightsOut.has_drive(drawn.mesh) else null
+		LightsOut.dress_all(node, ship.running_lights, [] as Array[Node], nozzles)
 
 
 func _enter_tree() -> void:

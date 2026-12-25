@@ -4,10 +4,11 @@ extends Node
 ## light alone, as Babylon 5's docking bay is, since the sun's light leaves its hall out. Each is a `LightEmitter` on the ship that
 ## lights only the interior layer, so it never shows through the hull's walls; it competes for the rig's slots like any emitter.
 ## A bay with a door lights its hall as the door opens (`BayDoorNode`), unless its lamp is `steady`: that one is lit here, door or
-## no door. The lamps dim with the ship's glow when it is disabled.
+## no door. The lamps dim with the ship's glow when it is disabled, and those of a hall with no door go out with its outside lights.
 
 var emitters: Array[LightEmitter] = []
 var _lit: Array[float] = []  # each lamp's energy fully lit
+var _behind_door: Array[bool] = []
 var _rig: LightRig = null
 
 
@@ -33,16 +34,17 @@ static func make(ship: Node3D, hardpoints: Dictionary) -> CapitalBayLamps:
 		emitter.specular = BayDoors.lamp_specular(light)
 		made.emitters.append(emitter)
 		made._lit.append(emitter.energy)
+		made._behind_door.append(doored.has(bay))
 	if made.emitters.is_empty():
 		made.free()
 		return null
 	return made
 
 
-## The lamps at `level` of their strength (1 lit, 0 dark).
-func set_level(level: float) -> void:
+## The lamps at `level` of their strength (1 lit, 0 dark); those of the halls with no door only while `open_lit`.
+func set_level(level: float, open_lit: bool = true) -> void:
 	for i: int in emitters.size():
-		emitters[i].energy = _lit[i] * clampf(level, 0.0, 1.0)
+		emitters[i].energy = _lit[i] * clampf(level, 0.0, 1.0) if open_lit or _behind_door[i] else 0.0
 
 
 func _enter_tree() -> void:

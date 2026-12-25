@@ -25,6 +25,8 @@ static func acquire(pool: ShipPool, world: WorldFrame, carrier_ship: CapitalShip
 		give_faction(combatant, carrier_ship.faction)
 	# A crew shuttle wears its ship's colours, its number kept by its cradle across trips.
 	HomeLivery.paint(combatant, String(carrier_ship.type_id), "%s %s" % [String(carrier_ship.name), type], index)
+	if combatant != null and not carrier_ship.lights.on:
+		combatant.ship.running_lights = false  # out of a dark ship, dark
 	return combatant
 
 

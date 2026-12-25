@@ -6,7 +6,7 @@ extends RefCounted
 
 const PROVIDER: StringName = &"capital"
 const ACTIONS: Array[StringName] = [&"info", &"list", &"spawn", &"helm", &"jump", &"focus", &"sections", &"damage",
-		&"disable", &"scuttle", &"hulks", &"doors", &"far", &"fade"]
+		&"disable", &"scuttle", &"hulks", &"doors", &"lights", &"far", &"fade"]
 ## How far ahead of the player `capital spawn` places a ship, m, unless told.
 const SPAWN_AHEAD_M: float = 2000.0
 
@@ -53,6 +53,8 @@ func register() -> void:
 		&"bays": {"get": func() -> String: return _live_text(_focused().damage.live_bays().size(), _focused().damage.bay_sections.size()) if _focused() != null else "",
 				"doc": "Launch bays that work, of all"},
 		&"hulk": {"get": _hulk_text, "doc": "A disabled hull's wind-down (M10-T10): its stage (live, power lost, control lost, cold), its lights and drive left"},
+		&"lights": {"get": func() -> bool: return _focused() != null and _focused().lights.on, "type": TYPE_BOOL,
+				"doc": "Its outside lights are switched on (capital lights on|off); off, a disabled ship's stay out all the same"},
 		&"hulks": {"get": func() -> String: return "%d" % _live_hulks(),
 				"doc": "Disabled hulks in play (no cap, M10-T10)"},
 		&"collision": {"get": _collision_text, "doc": "Hull shapes, rotors, sections, and whether the core holds the surfaces"},
@@ -67,7 +69,7 @@ func register() -> void:
 		&"far_mesh": {"get": _far_text, "doc": "Far meshes (M10-T89): the mode (auto, full, far), how much farther the lens moves the swaps out, the live ones, and the focused hull's (triangles, swap distance)"},
 	}), flight)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"Capital ships (M10-T07): info, list, spawn <type[:faction]> [ahead_m], helm <speed_mps> [yaw_deg], jump, focus <name>, sections, damage <section|mount|engine|bay> <amount>, disable, scuttle, hulks, doors <open|close>[:<bay>], far [auto|full|far], fade <out|in>",
+			"Capital ships (M10-T07): info, list, spawn <type[:faction]> [ahead_m], helm <speed_mps> [yaw_deg], jump, focus <name>, sections, damage <section|mount|engine|bay> <amount>, disable, scuttle, hulks, doors <open|close>[:<bay>], lights [on|off], far [auto|full|far], fade <out|in>",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"a"),
 					ConsoleArg.float_optional(&"b", null)]), _cmd, flight)
 
@@ -103,6 +105,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			return _fade(a)
 		&"doors":
 			return _doors(a)
+		&"lights":
+			return _lights(a)
 		&"far":
 			return _far(a)
 	var ship: CapitalShip = _focused()
@@ -232,6 +236,18 @@ func _doors(spec: String) -> ConsoleResult:
 		if ship.set_bay_door(str(bay), verb == "open"):
 			moved += 1
 	return ConsoleResult.line("%d doors %s" % [moved, "opening" if verb == "open" else "closing"]) if moved > 0 else ConsoleResult.failure("capital doors: no such bay")
+
+
+# `lights [on|off]`: the focused ship's outside lights, its own fighters' with them; flown, by its pilot's switch.
+func _lights(how: String) -> ConsoleResult:
+	var ship: CapitalShip = _focused()
+	if ship == null or not how in ["", "on", "off"]:
+		return ConsoleResult.failure("capital lights [on|off]: the focused ship's")
+	if how != "" and ship.pilot != null:
+		ship.pilot.running_lights = how == "on"
+	elif how != "":
+		ship.lights.on = how == "on"
+	return ConsoleResult.line("%s: lights %s" % [ship.targetable.display_name, "on" if ship.lights.on else "off"])
 
 
 # `fade out|in`: the focused ship fades out where it is, getting away first, or in.

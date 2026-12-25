@@ -429,13 +429,13 @@ func _spawn_effects(ship: Ship, xform: Transform3D, velocity: Vector3, spin: Vec
 	_add_explosion(radius, velocity, last_blast_position, false)
 	if debris != null and is_instance_valid(debris):
 		if staged:
-			debris.stage_wreck(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, first, ship.livery)
+			debris.stage_wreck(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, first, ship.livery, ship.running_lights)
 		else:
-			debris.burst(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, ship.livery)
+			debris.burst(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, ship.livery, true, ship.running_lights)
 		var pods: CargoPods = CargoPods.of(ship)
 		if pods != null and pods.count > 0:
 			# A Bokmai sheds its mounted pods with its chunks (M5-T16, D59).
-			debris.burst(StringName(ship.spec.asset_id), pods.debris_entries(), xform, velocity, spin, seed_value + 1, null, false)
+			debris.burst(StringName(ship.spec.asset_id), pods.debris_entries(), xform, velocity, spin, seed_value + 1, null, false, ship.running_lights)
 
 
 ## Writes a death's blast onto its killing hit (M4-T22, M10-T09): `blast`'s energy and radius, at `at`.

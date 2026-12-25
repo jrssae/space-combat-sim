@@ -293,6 +293,12 @@ func mark_hulk(cap: CapitalBody, on: bool) -> bool:
 	return bool(sim.core.tier_set_hulk(cap.get_instance_id(), on))
 
 
+## Has the row of `body`, if it is in the tier, drawn as its lights are now: they were switched off or on.
+static func relight(body: Node3D) -> void:
+	if _current != null and is_instance_valid(_current) and _current.core() != null:
+		_current._parking.relight(_current.core(), body, FarHulls.of(_current.world))
+
+
 ## Fighters and capitals in the tier now.
 func tier_fighters() -> int:
 	return _parking.fighters()

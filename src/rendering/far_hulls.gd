@@ -29,14 +29,14 @@ var shown: int = 0
 var last_refresh_us: int = 0
 
 var _looks: Array[FarHullLook] = []
-# Each look's class, by its mesh's id or its capital type and whether it is dark.
+# Each look's class, by its mesh's id or its capital type and how much of its light shows.
 var _by_look: Dictionary[Array, int] = {}
 # Capitals whose look is still to be built, one of a type, and the types that were ever here.
 var _expected: Array[CapitalShip] = []
 var _known: Dictionary[StringName, bool] = {}
 var _batches: Array[FarHullBatch] = []
 var _by_key: Dictionary[Array, int] = {}
-# Each mark material's batch and, for a letter, its cell of the atlas, by the material and whether it is dark.
+# Each mark material's batch and, for a letter, its cell of the atlas, by the material and how much of its light shows.
 var _marks: Dictionary[Array, Array] = {}
 var _mark_quad: QuadMesh = null
 # The batches that drew in the last refresh.
@@ -107,37 +107,40 @@ func _prepare(ship: Variant) -> void:
 	for batch: int in _looks[index].batches:
 		_node_of(batch)
 	for mark: HullMarkNode in cap.marks():
-		_node_of(_mark_batch(mark.material_override, false)[0])
+		_node_of(_mark_batch(mark.material_override, _looks[index].glow)[0])
 
 
-## The class drawing `mesh` alone, made on first ask; -1 for no mesh.
-func class_of(mesh: Mesh) -> int:
+## The class drawing `mesh` alone, made on first ask; -1 for no mesh. `dark_with`: the ship's thrusters when its lights are off.
+func class_of(mesh: Mesh, dark_with: ThrusterLayout = null) -> int:
 	if mesh == null:
 		return -1
-	var key: Array = [mesh.get_instance_id()]
-	return _by_look[key] if _by_look.has(key) else _add_look(key, FarHullLook.of_mesh(mesh, self))
+	var key: Array = [mesh.get_instance_id(), dark_with != null]
+	return _by_look[key] if _by_look.has(key) else _add_look(key, FarHullLook.of_mesh(mesh, self, dark_with))
 
 
-## The class drawing `ship` as its body looks far away: its hull, and the far mesh that takes over from it, if it has one; -1 before its
-## hull is generated.
+## The class drawing `ship` as its body looks far away: its hull, and the far mesh that takes over from it, if it has one, its
+## outside lights off when its switch is; -1 before its hull is generated.
 func class_of_ship(ship: Ship) -> int:
 	var hull: Mesh = ship.hull_mesh()
 	var lod: Dictionary = ship.far_lod()
+	var dark_with: ThrusterLayout = null if ship.running_lights else ship.get_layout()
 	if hull == null or lod.is_empty():
-		return class_of(hull)
-	var key: Array = [hull.get_instance_id(), ship.tier_mesh().get_instance_id()]
-	return _by_look[key] if _by_look.has(key) else _add_look(key, FarHullLook.of_ship(hull, ship.tier_mesh(), lod, self))
+		return class_of(hull, dark_with)
+	var key: Array = [hull.get_instance_id(), ship.tier_mesh().get_instance_id(), dark_with != null]
+	return _by_look[key] if _by_look.has(key) else _add_look(key, FarHullLook.of_ship(hull, ship.tier_mesh(), lod, self, dark_with))
 
 
-## The class drawing capital `cap` as its body looks far away, its lights out when `dark` (a hulk); -1 for one with no mesh.
+## The class drawing capital `cap` as its body looks far away: its every light out when `dark` (a hulk), its outside ones when its
+## switch is off; -1 for one with no mesh.
 func class_of_capital(cap: CapitalBody, dark: bool) -> int:
 	var ship := cap as CapitalShip
 	if ship == null:
 		return class_of(cap.drawn_mesh())
-	var key: Array = [ship.type_id, dark]
+	var glow: FarHullBatch.Glow = FarHullBatch.Glow.DEAD if dark else FarHullBatch.Glow.LIT if ship.lights.on else FarHullBatch.Glow.LIGHTS_OUT
+	var key: Array = [ship.type_id, glow]
 	if _by_look.has(key):
 		return _by_look[key]
-	var look: FarHullLook = FarHullLook.of_capital(ship, dark, self)
+	var look: FarHullLook = FarHullLook.of_capital(ship, glow, self)
 	return _add_look(key, look) if look != null else -1
 
 
@@ -163,7 +166,7 @@ func dress_row(core: Object, body_id: int, cap: CapitalBody, dark: bool) -> void
 	for mark: HullMarkNode in ship.marks():
 		if not mark.visible:
 			continue
-		var batch: Array = _mark_batch(mark.material_override, dark)
+		var batch: Array = _mark_batch(mark.material_override, _looks[index].glow)
 		var size: Vector2 = (mark.mesh as QuadMesh).size
 		var pose: Transform3D = mark.transform * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3.ZERO)
 		var on := mark.get_parent() as Node3D
@@ -192,9 +195,9 @@ func batch_of(like: FarHullBatch, fades: bool = false) -> int:
 
 # The batch of the unit quads painted with `material`, and what their instances hold: the letters of one atlas and color share a batch,
 # each naming its own cell.
-func _mark_batch(material: Material, dark: bool) -> Array:
-	if _marks.has([material, dark]):
-		return _marks[[material, dark]]
+func _mark_batch(material: Material, glow: FarHullBatch.Glow) -> Array:
+	if _marks.has([material, glow]):
+		return _marks[[material, glow]]
 	if _mark_quad == null:
 		_mark_quad = QuadMesh.new()
 	var paint: Material = material
@@ -210,8 +213,8 @@ func _mark_batch(material: Material, dark: bool) -> Array:
 			shared.set_shader_parameter(&"paint", letter.albedo_color)
 			_marks[alphabet] = [shared]
 		paint = _marks[alphabet][0]
-	_marks[[material, dark]] = [batch_of(FarHullBatch.of_material(_mark_quad, paint, dark)), cell]
-	return _marks[[material, dark]]
+	_marks[[material, glow]] = [batch_of(FarHullBatch.of_material(_mark_quad, paint, glow)), cell]
+	return _marks[[material, glow]]
 
 
 func _add_look(key: Array, look: FarHullLook) -> int:

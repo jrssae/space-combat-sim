@@ -104,13 +104,19 @@ material per colour (`assets/shaders/running_light_marker.gdshader`): additive, 
 the distance where the real disc is one pixel wide (about 70 m at 1080p) the footprint stays at the floor and the brightness falls by the inverse
 square of distance, `(real_px / floor_px)^2`, so the light delivered is what the real disc would deliver and there is no jump at the crossover
 (`RunningLightDimming` is the tested copy of that sum; there is no atmosphere to scatter a far light into a globe). It keeps its
-centre's depth, so hulls in front of it hide it, and it hides with a parked or destroyed ship. The markers are all there is: the top lamp's glow is
-the lens in the hull's emissive map, and it is on whether or not the markers are (M4-T31). Lamps painted on a hull to stand for running lights
-(M10-T97: the Centauri shuttle's wing rows) go out with the markers: their generator material is flagged `lamp`, the textured mesh puts them on a
-`lamps` surface of their own, and `RunningLights` swaps that surface for its unlit twin (`MeshAssets.lamps_dark`, one shared by every dark ship of
-that hull). `Ship.running_lights` holds the state; nothing per frame reads it, and radar and AI contact lists never do.
+centre's depth, so hulls in front of it hide it, and it hides with a parked or destroyed ship. `Ship.running_lights` holds the state; nothing per
+frame reads it, and radar and AI contact lists never do.
 
-The cabin glow stays on when a ship is dark. Outside it is the canopy glass's own dark red emission (`hull_glass.gdshader`, M4-T30b, Q36):
+**Lights off (Q345)** is how a ship hides: every outside light goes out, near and far, and comes back as it was.
+- **Painted lights** (windows, floods, lamps, a skin's veins) are in the glow maps. `LightsOut` draws a surface that glows in an unlit twin of its
+  material, made once and shared by every dark ship of the hull: dark hulls batch as lit ones do and nothing runs per frame. It goes by what a
+  material does, so a new hull needs nothing.
+- **What stays lit:** plumes, a hull's `drive` surface (`DriveLight`), canopy glass, and the nozzles of a small craft whose engine light shares a glow
+  map with its windows (`hull_nozzles_kept.gdshader` draws it again round them). A gravity drive with no `drive` surface goes dark with the hull.
+- **Who:** `RunningLights.dress_hull` for a small craft (hull, far mesh, pods, folding wings); `CapitalLights` (§22.2) for a capital and its own craft.
+  In the low-attention tier a dark ship has a look of its own (`FarHullBatch.Glow`).
+
+The cabin glow stays on with the lights off. Outside it is the canopy glass's own dark red emission (`hull_glass.gdshader`, M4-T30b, Q36):
 `settings.cabin_glow_level` 0.3 at the manifest's strength, seen within `settings.cabin_glow_view_m` 150 m and fading over the last 30 m. Inside, the
 `cabin` emitter is red too, and dim; it stays in the rig only while the cockpit interior is shown.
 

@@ -96,9 +96,9 @@ func prepare_chunks(asset_id: StringName, entries: Array[Dictionary]) -> int:
 
 ## Breaks a ship up at `xform` (World-local body pose) moving at `velocity` and spinning at `angular_velocity` (World
 ## frame, rad/s). `chunks` are the ship's `Hardpoints.chunks`; empty means generic shards. The textured chunks wear `livery` (null:
-## plain). Returns the chunks launched.
+## plain), dark when the ship's outside lights were not `lit`. Returns the chunks launched.
 func burst(asset_id: StringName, chunks: Array[Dictionary], xform: Transform3D, velocity: Vector3,
-		angular_velocity: Vector3, seed_value: int, livery: Livery = null, pooled: bool = true) -> Array[DebrisChunk]:
+		angular_velocity: Vector3, seed_value: int, livery: Livery = null, pooled: bool = true, lit: bool = true) -> Array[DebrisChunk]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var launched: Array[DebrisChunk] = []
@@ -120,6 +120,7 @@ func burst(asset_id: StringName, chunks: Array[Dictionary], xform: Transform3D, 
 			_track_one_shot(chunk)
 			add_child(chunk)
 		chunk.set_livery(livery)
+		LightsOut.dress(chunk.mesh_instance, lit)
 		_fly(chunk, chunks[i]["offset"], xform, velocity, angular_velocity, rng)
 		launched.append(chunk)
 	return launched
@@ -128,9 +129,9 @@ func burst(asset_id: StringName, chunks: Array[Dictionary], xform: Transform3D, 
 ## Breaks a Starfury up in stages (see the class doc): the chunks of `chunks` (with their `joint`s) are held as one wreck at
 ## `xform` (World-local body pose) moving at `velocity` and spinning at `angular_velocity` (world frame, rad/s). `first` is the
 ## chunk index that leaves at once (-1: the order comes from `seed_value` alone). The textured chunks wear `livery`, the ship's
-## (M4-T30d; null: plain). Returns the wreck, whose first chunk is already away.
+## (M4-T30d; null: plain), dark when its outside lights were not `lit`. Returns the wreck, whose first chunk is already away.
 func stage_wreck(asset_id: StringName, chunks: Array[Dictionary], xform: Transform3D, velocity: Vector3,
-		angular_velocity: Vector3, seed_value: int, first: int = -1, livery: Livery = null) -> StagedWreck:
+		angular_velocity: Vector3, seed_value: int, first: int = -1, livery: Livery = null, lit: bool = true) -> StagedWreck:
 	var offsets: Array[Vector3] = []
 	var joints: Array[Vector3] = []
 	for entry: Dictionary in chunks:
@@ -148,6 +149,7 @@ func stage_wreck(asset_id: StringName, chunks: Array[Dictionary], xform: Transfo
 			_track_one_shot(chunk)
 			add_child(chunk)
 		chunk.set_livery(livery)
+		LightsOut.dress(chunk.mesh_instance, lit)
 		chunk.hold(wreck.chunk_transform(i), wreck.point_velocity(offsets[i]), angular_velocity)
 		nodes.append(chunk)
 	last_wreck = wreck

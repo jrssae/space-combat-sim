@@ -3,13 +3,17 @@ extends RefCounted
 ## Every far instance of one mesh in one material, whichever ships they belong to: one draw call of `FarHulls`. It is made of what
 ## its node on a body shows, and its own node is made hidden, before it has anything to draw (`FarHulls.expect`), or at the latest then.
 
+## How much of the light painted on it shows: all, what a ship keeps with its outside lights off (`LightsOut`), or none (a hulk).
+enum Glow { LIT, LIGHTS_OUT, DEAD }
+
 ## How opaque it is drawn: a far mesh coming in over the full hull has a batch for each step of its fade.
 var opacity: float = 1.0
 var mesh: Mesh = null
 var node: MultiMeshInstance3D = null
 
 var _override: Material = null
-var _dark: bool = false
+var _glow: Glow = Glow.LIT
+var _nozzles: ThrusterLayout = null
 var _layers: int = 1
 var _parameters: Dictionary = {}
 
@@ -21,11 +25,19 @@ static func of_mesh(p_mesh: Mesh) -> FarHullBatch:
 	return out
 
 
-## `p_mesh` as `shown` draws it on a body, or with every glow on it out when `dark`.
-static func of_node(shown: GeometryInstance3D, p_mesh: Mesh, dark: bool) -> FarHullBatch:
+## The hull `p_mesh` of a small craft with its outside lights off; the light of its `nozzles` stays.
+static func of_dark_craft(p_mesh: Mesh, nozzles: ThrusterLayout) -> FarHullBatch:
+	var out: FarHullBatch = of_mesh(p_mesh)
+	out._glow = Glow.LIGHTS_OUT
+	out._nozzles = nozzles
+	return out
+
+
+## `p_mesh` as `shown` draws it on a body, with as much of its light as `glow` says.
+static func of_node(shown: GeometryInstance3D, p_mesh: Mesh, glow: Glow) -> FarHullBatch:
 	var out: FarHullBatch = of_mesh(p_mesh)
 	out._override = shown.material_override
-	out._dark = dark
+	out._glow = glow
 	out._layers = shown.layers
 	for parameter: Dictionary in RenderingServer.instance_geometry_get_shader_parameter_list(shown.get_instance()):
 		var value: Variant = shown.get_instance_shader_parameter(parameter["name"])
@@ -36,10 +48,10 @@ static func of_node(shown: GeometryInstance3D, p_mesh: Mesh, dark: bool) -> FarH
 
 
 ## `p_mesh` in `material`.
-static func of_material(p_mesh: Mesh, material: Material, dark: bool) -> FarHullBatch:
+static func of_material(p_mesh: Mesh, material: Material, glow: Glow) -> FarHullBatch:
 	var out: FarHullBatch = of_mesh(p_mesh)
 	out._override = material
-	out._dark = dark
+	out._glow = glow
 	return out
 
 
@@ -47,7 +59,8 @@ static func of_material(p_mesh: Mesh, material: Material, dark: bool) -> FarHull
 func faded(p_opacity: float) -> FarHullBatch:
 	var out: FarHullBatch = of_mesh(mesh)
 	out._override = _override
-	out._dark = _dark
+	out._glow = _glow
+	out._nozzles = _nozzles
 	out._layers = _layers
 	out._parameters = _parameters
 	out.opacity = p_opacity
@@ -56,7 +69,7 @@ func faded(p_opacity: float) -> FarHullBatch:
 
 ## What two of them must share to be one draw call.
 func key() -> Array:
-	return [mesh.get_instance_id(), _override.get_instance_id() if _override != null else 0, _dark, _layers, _parameters, opacity]
+	return [mesh.get_instance_id(), _override.get_instance_id() if _override != null else 0, _glow, _layers, _parameters, opacity]
 
 
 ## Makes the node that draws it, hidden. The core fills its multimesh (`tier_upload`), which the resource does not hear of.
@@ -74,7 +87,7 @@ func make_node() -> MultiMeshInstance3D:
 	node.multimesh.use_custom_data = true
 	node.multimesh.mesh = mesh
 	node.material_override = _override
-	if _dark:
+	if _glow != Glow.LIT:
 		_darken()
 	for parameter: StringName in _parameters:
 		node.set_instance_shader_parameter(parameter, _parameters[parameter])
@@ -83,19 +96,24 @@ func make_node() -> MultiMeshInstance3D:
 
 func _darken() -> void:
 	if _override != null:
-		var copy: Material = CapitalHulkLights.dark_copy(_override)
-		node.material_override = copy if copy != null else _override
+		node.material_override = _darkened(_override)
 	elif mesh.get_surface_count() == 1:
-		node.material_override = CapitalHulkLights.dark_copy(mesh.surface_get_material(0))
+		node.material_override = _darkened(mesh.surface_get_material(0))
 	else:
 		node.multimesh.mesh = _dark_mesh(mesh)
 
 
-# A mesh of several materials with every glow out.
-static func _dark_mesh(lit: Mesh) -> Mesh:
+# `material` with as much of its light as this batch shows.
+func _darkened(material: Material) -> Material:
+	if _glow == Glow.LIGHTS_OUT:
+		return LightsOut.twin(material, _nozzles)
+	var copy: Material = CapitalHulkLights.dark_copy(material)
+	return copy if copy != null else material
+
+
+# A mesh of several materials, darkened.
+func _dark_mesh(lit: Mesh) -> Mesh:
 	var copy := lit.duplicate() as Mesh
 	for i: int in copy.get_surface_count():
-		var material: Material = CapitalHulkLights.dark_copy(copy.surface_get_material(i))
-		if material != null:
-			copy.surface_set_material(i, material)
+		copy.surface_set_material(i, _darkened(copy.surface_get_material(i)))
 	return copy

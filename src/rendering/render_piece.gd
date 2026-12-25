@@ -42,6 +42,9 @@ var hull_shadows: HullShadows = HullShadows.NONE
 ## Draws nothing: worn by the shut door's surfaces while the door is not shut.
 static var _nothing: ShaderMaterial = null
 
+## Whether the ship's outside lights are off (`CapitalLights`): the shut door's skin comes back dark.
+var lights_out: bool = false
+
 var _mesh_node: MeshInstance3D = null
 var _far_ids: PackedInt64Array = []  # the far levels' nodes, for when they are gone before the piece
 var _dir: String = ""
@@ -103,7 +106,7 @@ func show_shut_door(shown: bool) -> void:
 			continue
 		var left_out: bool = _mesh_node.get_surface_override_material(i) == nothing_material()
 		if left_out == shown:  # a hulk's dimmed skin keeps its own material
-			_mesh_node.set_surface_override_material(i, null if shown else nothing_material())
+			_mesh_node.set_surface_override_material(i, nothing_material() if not shown else LightsOut.twin(material) if lights_out else null)
 
 
 ## The material that draws nothing: every corner lies at one point.
@@ -274,6 +277,11 @@ func mesh_node_at(z: float) -> MeshInstance3D:
 ## The mesh node of a section's interior faces (on `LightRig.INTERIOR_LAYER`), or null; `WHOLE` for a piece drawn whole.
 func interior_node(name: String) -> MeshInstance3D:
 	return _interior_nodes.get(name) as MeshInstance3D
+
+
+## The meshes of the piece's bay halls.
+func interior_nodes() -> Array[Node]:
+	return Array(_interior_nodes.values(), TYPE_OBJECT, &"Node", null)
 
 
 ## The near-only props' instanced meshes.

@@ -83,8 +83,8 @@ func demote_ship(sim: SimCore, c: Combatant, world: WorldFrame, ships: ShipPool)
 	if ship.hulk:
 		sim.core.tier_set_hulk(body_id, true)
 	var hulls: FarHulls = FarHulls.attach(world)
-	var hull_class: int = hulls.class_of_ship(ship) if hulls != null else -1
-	sim.core.tier_set_proxy(body_id, hull_class, FarDots.asset_paint(ship.spec.asset_id if ship.spec != null else ""))
+	if hulls != null:
+		_draw_ship(sim.core, ship, hulls)
 	FarDots.attach(world)
 	ships.park_in_tier(c)
 	if c.driver != null:
@@ -93,6 +93,21 @@ func demote_ship(sim: SimCore, c: Combatant, world: WorldFrame, ships: ShipPool)
 	_park_origins[body_id] = _origin(world)
 	_park_boosts[body_id] = _boost_mark(world)
 	return true
+
+
+# Has `ship`'s row drawn as its hull looks now.
+static func _draw_ship(core: Object, ship: Ship, hulls: FarHulls) -> void:
+	core.tier_set_proxy(ship.get_instance_id(), hulls.class_of_ship(ship), FarDots.asset_paint(ship.spec.asset_id if ship.spec != null else ""))
+
+
+## Has `body`'s row, if it has one, drawn again as its lights are now.
+func relight(core: Object, body: Node3D, hulls: FarHulls) -> void:
+	if hulls == null:
+		return
+	if _tiered_ships.has(body.get_instance_id()):
+		_draw_ship(core, body as Ship, hulls)
+	elif _tiered_capitals.has(body.get_instance_id()):
+		hulls.take_capital(core, body as CapitalBody, (body as CapitalBody).is_hulk())
 
 
 ## Parks capital `cap` as a tier row. False when it cannot go now (hidden, exempt, the core refused).

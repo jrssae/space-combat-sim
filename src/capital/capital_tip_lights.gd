@@ -3,8 +3,9 @@ extends MultiMeshInstance3D
 ## The small lights at the tips of a capital's masts and aerials: the lights of the role `tip` in `hardpoints.json`, each a soft point
 ## of its own color and radius. A lamp that size is under a pixel from a few hundred meters and flickers; a point keeps a floor on the
 ## screen and dims with distance instead (`RunningLightDimming`), so it stays steady near and far. Each has a wider, faint one round it, its glow. One draw call a ship, no
-## light and no work per frame. They go out with a disabled ship's other lights. A light marked `drive` is part of the nearest engine's
-## (the Primus's bright hearts): it is drawn at that engine's level (`set_engine_levels`), and rests with the drive.
+## light and no work per frame. They go out with a disabled ship's other lights, and with the ship's switch (`set_dark`). A light marked
+## `drive` is part of the nearest engine's (the Primus's bright hearts): it is drawn at that engine's level (`set_engine_levels`), rests
+## with the drive, and the switch leaves it on.
 
 const ROLE: String = "tip"
 const MARKER_SHADER: Shader = preload("res://assets/shaders/station_light_marker.gdshader")
@@ -26,6 +27,8 @@ var places: PackedVector3Array = PackedVector3Array()
 var tints: PackedColorArray = PackedColorArray()
 ## The share of their strength they burn at, 0 to 1.
 var level: float = 1.0
+## Whether the ship's outside lights are switched off.
+var dark: bool = false
 ## Per point, the engine whose light it is part of, by its place in the hardpoints; -1 for a mast's.
 var engines: PackedInt32Array = PackedInt32Array()
 ## The share of its light a coasting drive keeps, and each engine's level (all at rest until they are set).
@@ -104,6 +107,13 @@ func set_level(p_level: float) -> void:
 	_write()
 
 
+## Puts the lights of the masts out with the ship's outside lights, or on again.
+func set_dark(p_dark: bool) -> void:
+	if p_dark != dark:
+		dark = p_dark
+		_write()
+
+
 func _write() -> void:
 	var points: PackedColorArray = point_tints()
 	for i: int in points.size():
@@ -145,6 +155,8 @@ func _drawn_at(index: int, engine_levels: PackedFloat64Array) -> Color:
 	var share: float = level
 	if engine >= 0:
 		share *= engine_levels[engine] if engine < engine_levels.size() else rest
+	elif dark:
+		share = 0.0
 	return Color(c.r * share, c.g * share, c.b * share, c.a)
 
 

@@ -65,6 +65,7 @@ src/capital/hulk_stages.gd         HulkStages, pure: a disabled hull's wind-down
 src/capital/hulk_roster.gd         HulkRoster, pure: the hulks kept, oldest first, and the cap (T10)
 src/capital/capital_hulk_lights.gd CapitalHulkLights: one disabled ship's own glow materials, dimmed (T10)
 src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' and aerials' tips, dimmed with them
+src/capital/capital_lights.gd      CapitalLights: the switch of its outside lights, and their dying when it is disabled
 ```
 
 - **The body.** `CapitalShip.create(type, faction, name, velocity)` reads the catalogue entry (`role: capital`, its
@@ -293,7 +294,9 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
 - **The lights.** On the loss its hull's and rotors' glowing surfaces (a `StandardMaterial3D` with emission, a shader with
   `emission_energy` or the sheen's `glow_energy`) get copies of their materials as surface overrides, and `_process` sets their
   strength to the stage's lights level while it changes; whole again (`Damageable.restore`), the shared materials come back. The
-  copies do not follow a later `texture_detail` change. In the tier a hulk has a dark look of its own (`FarHulls.class_of_capital`, §17.14).
+  copies do not follow a later `texture_detail` change. `CapitalLights` owns them with the switch of the outside lights (Q345, `rendering.md`
+  "Lights off"): a disabled ship's stay out whatever the switch says, and whole again it shows what the switch says by then. A hall with no door
+  goes out with the switch but for a craft on its way through its mouth (`set_bay_in_use`); behind a door the hall stays lit, unseen. In the tier a hulk has a dark look of its own (`FarHulls.class_of_capital`, §17.14).
 - **Rows.** In the low-attention tier it is a `FLAG_HULK` row (§17.14): no force, no brain, never removed for being idle, its cruise
   ignored, the pull still on it. A hulk demoted goes cold at once (`settle_as_hulk`); one disabled while in the tier has its row
   marked (`TierDirector.mark_hulk`) and goes cold; promoted, its own damage keeps it a hulk. The drift is native already (Jolt near,

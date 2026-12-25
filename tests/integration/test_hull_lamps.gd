@@ -1,8 +1,7 @@
 extends TestSteps
-## Lamps painted on a hull go out with the running lights (M10-T97, maintainer 2026-12-04): the Centauri shuttle's rows of wing
-## lamps are a `lamps` surface of their own, and switching the lights off puts every one of them out on the player's ship and on a
-## lean AI ship alike, while the windows and the engine glow on the hull's other surfaces stay lit. Skips, saying why, without
-## the generated assets.
+## The lights painted on a small craft's hull go out with its running lights: the Centauri shuttle's rows of wing lamps, a `lamps`
+## surface of their own, and its windows, on the player's ship and on a lean AI ship alike, and stay out when the hull is drawn again.
+## Skips, saying why, without the generated assets.
 
 const SHUTTLE: StringName = &"centauri_shuttle"
 const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh and import first"
@@ -29,7 +28,7 @@ static func _glow(material: Material) -> float:
 func _lamp_surfaces(mesh: Mesh) -> Array[int]:
 	var out: Array[int] = []
 	for i: int in mesh.get_surface_count():
-		if MeshAssets.is_lamp_surface(mesh.surface_get_material(i)):
+		if mesh.surface_get_material(i).resource_name.begins_with("lamps"):
 			out.append(i)
 	return out
 
@@ -42,10 +41,10 @@ func test_the_shuttles_wing_lamps_are_a_surface_of_their_own_and_glow() -> void:
 	assert_eq(lamps.size(), 1, "one lamps surface")
 	for i: int in lamps:
 		assert_gt(_glow(mesh.surface_get_material(i)), 0.0, "the lamps glow as built")
-		assert_eq(_glow(MeshAssets.lamps_dark(mesh.surface_get_material(i))), 0.0, "their twin is dark")
+		assert_eq(_glow(LightsOut.twin(mesh.surface_get_material(i))), 0.0, "their twin is dark")
 
 
-func test_switching_the_running_lights_off_puts_every_lamp_out_and_leaves_the_windows_lit() -> void:
+func test_switching_the_running_lights_off_puts_every_lamp_and_window_out() -> void:
 	if _skipped():
 		return
 	var world := WorldFrame.new()
@@ -66,18 +65,10 @@ func test_switching_the_running_lights_off_puts_every_lamp_out_and_leaves_the_wi
 			assert_gt(_glow(hull.get_active_material(i)), 0.0, "lit at spawn")
 		ship.running_lights = false
 		for i: int in hull.mesh.get_surface_count():
-			if i in lamps:
-				assert_eq(_glow(hull.get_active_material(i)), 0.0, "lean %s: lamp surface %d out" % [ship.lean, i])
-			else:
-				assert_eq(hull.get_active_material(i), hull.mesh.surface_get_material(i), "lean %s: surface %d untouched" % [ship.lean, i])
-		var lit_left: float = 0.0
-		for i: int in hull.mesh.get_surface_count():
-			if not i in lamps:
-				lit_left = maxf(lit_left, _glow(hull.get_active_material(i)))
-		assert_gt(lit_left, 0.0, "the windows and engine glow stay lit")
+			assert_eq(_glow(hull.get_active_material(i)), 0.0, "lean %s: surface %d out" % [ship.lean, i])
 		ship.running_lights = true
-		for i: int in lamps:
-			assert_gt(_glow(hull.get_active_material(i)), 0.0, "back on with the lights")
+		for i: int in hull.mesh.get_surface_count():
+			assert_same(hull.get_active_material(i), hull.mesh.surface_get_material(i), "surface %d as built" % i)
 	ships[0].running_lights = false
 	ships[1].running_lights = false
 	var lamp: int = _lamp_surfaces(ships[0].hull.mesh)[0]
@@ -96,5 +87,5 @@ func test_the_dark_lamps_survive_a_hull_redraw() -> void:
 	ship.running_lights = false
 	ship.set_far_dot(true)
 	ship.set_far_dot(false)  # redraws the hull, which clears its overrides
-	for i: int in _lamp_surfaces(ship.hull.mesh):
+	for i: int in ship.hull.mesh.get_surface_count():
 		assert_eq(_glow(ship.hull.get_active_material(i)), 0.0, "still out")

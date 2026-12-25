@@ -245,6 +245,7 @@ func set_running_lights(on: bool) -> void:
 	var lights := get_node_or_null(^"RunningLights") as RunningLights
 	if lights != null:
 		lights.apply()
+	TierDirector.relight(self)
 	running_lights_changed.emit(on)
 
 
@@ -392,7 +393,9 @@ func is_cockpit_interior_visible() -> bool:
 func _apply_hull_visuals() -> void:
 	if not is_node_ready():
 		return
-	_looks.apply_hull_visuals(hull, _interior_visible, _far_dot, running_lights)
+	_looks.apply_hull_visuals(hull, _interior_visible, _far_dot)
+	if not running_lights:
+		RunningLights.dress_hull(self)  # the hull was just drawn as built
 
 
 # The cabin lamp competes for a slot only in the cockpit camera; a disabled ship (the player dead, a parked ship) gives none.

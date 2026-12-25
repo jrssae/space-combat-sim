@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## A fighter or a stand-in is one mesh, a freighter its hull and the far mesh that takes over from it. A capital is its body's own picture, taken apart once and shared by every ship
 ## of its type: each piece's full meshes and the far levels that take over from them (`FarMeshRange.in_tier`), its rotating sections on
-## their pivots, its gun pairs in the poses each ship holds them in, and the lights at its masts, or a hulk's dark hull and no lights.
+## their pivots, its gun pairs in the poses each ship holds them in, and the lights at its masts; a hulk's hull is dark, and one with its outside
+## lights off shows its drive's alone.
 
 ## What ends nearer than this, m, is never seen in the tier and is left out.
 const NEAREST_M: float = 5000.0
@@ -28,8 +29,8 @@ var batches: PackedInt32Array = []
 var guns: PackedInt32Array = []
 ## The swap of its hull, which hides the marks painted there; -1 for a hull with no far mesh.
 var hull_swap: int = -1
-## Whether its lights are out (a hulk's).
-var dark: bool = false
+## How much of its light shows.
+var glow: FarHullBatch.Glow = FarHullBatch.Glow.LIT
 
 var _sections := PackedInt32Array()  # the place among the ship's rotors of each section that turns
 var _swaps: Array[Swap] = []
@@ -37,29 +38,33 @@ var _pieces: int = 0  # how many of its pieces have a far level
 var _parts := PackedFloat64Array()
 
 
-## The look of a ship drawn as `mesh` alone.
-static func of_mesh(mesh: Mesh, hulls: FarHulls) -> FarHullLook:
+## The look of a ship drawn as `mesh` alone. `dark_with`: its thrusters when its outside lights are off, null when they are on.
+static func of_mesh(mesh: Mesh, hulls: FarHulls, dark_with: ThrusterLayout = null) -> FarHullLook:
 	var look := FarHullLook.new()
-	look.first_batch = hulls.batch_of(FarHullBatch.of_mesh(mesh))
+	look.first_batch = hulls.batch_of(_craft_batch(mesh, dark_with))
 	look._add(look.first_batch, mesh.get_aabb(), Transform3D.IDENTITY)
 	return look
 
 
-## The look of a ship drawn as `hull`, and past the swap `lod` says as `far`.
-static func of_ship(hull: Mesh, far: Mesh, lod: Dictionary, hulls: FarHulls) -> FarHullLook:
+## The look of a ship drawn as `hull`, and past the swap `lod` says as `far`; `dark_with` as for `of_mesh`.
+static func of_ship(hull: Mesh, far: Mesh, lod: Dictionary, hulls: FarHulls, dark_with: ThrusterLayout = null) -> FarHullLook:
 	var look := FarHullLook.new()
 	look.hull_swap = look._add_swap(0, 1, far.get_aabb(), Transform3D.IDENTITY, -1, 0.0, lod)
-	look.first_batch = hulls.batch_of(FarHullBatch.of_mesh(far), true)
+	look.first_batch = hulls.batch_of(_craft_batch(far, dark_with), true)
 	look._add(look.first_batch, far.get_aabb(), Transform3D.IDENTITY, -1, look.hull_swap, 1)
 	look.batches.append(look.first_batch + 1)
-	look._add(hulls.batch_of(FarHullBatch.of_mesh(hull)), hull.get_aabb(), Transform3D.IDENTITY, -1, look.hull_swap)
+	look._add(hulls.batch_of(_craft_batch(hull, dark_with)), hull.get_aabb(), Transform3D.IDENTITY, -1, look.hull_swap)
 	return look
 
 
-## Capital `ship`'s look, lit or `p_dark`; null before its hull is generated.
-static func of_capital(ship: CapitalShip, p_dark: bool, hulls: FarHulls) -> FarHullLook:
+static func _craft_batch(mesh: Mesh, dark_with: ThrusterLayout) -> FarHullBatch:
+	return FarHullBatch.of_mesh(mesh) if dark_with == null else FarHullBatch.of_dark_craft(mesh, dark_with)
+
+
+## Capital `ship`'s look with as much of its light as `p_glow` says; null before its hull is generated.
+static func of_capital(ship: CapitalShip, p_glow: FarHullBatch.Glow, hulls: FarHulls) -> FarHullLook:
 	var look := FarHullLook.new()
-	look.dark = p_dark
+	look.glow = p_glow
 	var apart: Array[Node] = [ship.tip_lights]
 	if ship.hull_piece != null:
 		apart.append(ship.hull_piece)
@@ -76,7 +81,7 @@ static func of_capital(ship: CapitalShip, p_dark: bool, hulls: FarHulls) -> FarH
 		return null
 	for k: int in ship.gun_pairs.size():
 		look._add_guns(ship.gun_pairs[k], k, hulls)
-	if ship.tip_lights != null and not p_dark:
+	if ship.tip_lights != null and p_glow != FarHullBatch.Glow.DEAD:
 		look._add_lights(ship.tip_lights, hulls)
 	return look
 
@@ -102,7 +107,7 @@ func _add_piece(piece: RenderPiece, section: int, off_m: float, hulls: FarHulls)
 		var node: MeshInstance3D = piece.far_nodes[k]
 		var box: AABB = node.mesh.get_aabb()
 		swap_index = _add_swap(k, piece.far_nodes.size(), box, piece.transform, section, off_m, piece.far_levels[k])
-		var batch: int = hulls.batch_of(FarHullBatch.of_node(node, node.mesh, dark), true)
+		var batch: int = hulls.batch_of(FarHullBatch.of_node(node, node.mesh, glow), true)
 		_add(batch, box, piece.transform, section, swap_index, k + 1)
 		batches.append(batch + 1)
 	var apart: Array[Node] = []
@@ -138,10 +143,10 @@ func _add_shown(from: Node, at: Transform3D, section: int, swap: int, hulls: Far
 		var ends: float = drawn.visibility_range_end if drawn != null else 0.0
 		if drawn is MeshInstance3D and (drawn as MeshInstance3D).mesh != null and _is_seen(ends):
 			var mesh: Mesh = (drawn as MeshInstance3D).mesh
-			_add(hulls.batch_of(FarHullBatch.of_node(drawn, mesh, dark)), mesh.get_aabb(), pose, section, swap, 0, -1, ends)
+			_add(hulls.batch_of(FarHullBatch.of_node(drawn, mesh, glow)), mesh.get_aabb(), pose, section, swap, 0, -1, ends)
 		elif drawn is MultiMeshInstance3D and (drawn as MultiMeshInstance3D).multimesh != null and _is_seen(ends):
 			var many: MultiMesh = (drawn as MultiMeshInstance3D).multimesh
-			var batch: int = hulls.batch_of(FarHullBatch.of_node(drawn, many.mesh, dark))
+			var batch: int = hulls.batch_of(FarHullBatch.of_node(drawn, many.mesh, glow))
 			for k: int in many.instance_count:
 				_add(batch, many.mesh.get_aabb(), pose * many.get_instance_transform(k), section, swap, 0, -1, ends)
 		_add_shown(node, pose, section, swap, hulls, apart)
@@ -154,15 +159,17 @@ func _add_guns(pair: CapitalGunPair, index: int, hulls: FarHulls) -> void:
 		if not guns.has(index):
 			guns.append(index)
 		var held: int = 2 * guns.find(index) + (1 if pair.tilts(part) else 0)
-		_add(hulls.batch_of(FarHullBatch.of_node(part, part.mesh, dark)), part.mesh.get_aabb(), part.transform, -1, -1, 0, held, part.visibility_range_end)
+		_add(hulls.batch_of(FarHullBatch.of_node(part, part.mesh, glow)), part.mesh.get_aabb(), part.transform, -1, -1, 0, held, part.visibility_range_end)
 
 
 # The lights at the masts, each to where it is too faint to light a pixel: nearer in a wide view than in a narrow one.
 func _add_lights(lights: CapitalTipLights, hulls: FarHulls) -> void:
-	var batch: int = hulls.batch_of(FarHullBatch.of_node(lights, lights.multimesh.mesh, false))
+	var batch: int = hulls.batch_of(FarHullBatch.of_node(lights, lights.multimesh.mesh, FarHullBatch.Glow.LIT))
 	var places: PackedVector3Array = lights.point_places()
 	var tints: PackedColorArray = lights.resting_tints()
 	for i: int in places.size():
+		if tints[i].get_luminance() <= 0.0:
+			continue  # switched off
 		_add(batch, AABB(-Vector3.ONE * CapitalTipLights.CULL_MARGIN_M, Vector3.ONE * 2.0 * CapitalTipLights.CULL_MARGIN_M),
 				Transform3D(Basis.IDENTITY, places[i]), -1, -1, 0, -1, -CapitalTipLights.seen_m(tints[i]), tints[i])
 
