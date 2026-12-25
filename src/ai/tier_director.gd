@@ -271,9 +271,12 @@ func promote_all() -> void:
 	promotions += _parking.restore_all(core(), world, ships)
 
 
-## A pooled ship leaves play while it is in the tier (`ShipPool.release`): its row goes with it.
+## A pooled ship leaves play (`ShipPool.release`): its row in the tier goes with it, and the far rounds on their way to it.
 func forget(c: Combatant) -> void:
 	_parking.forget(c, core())
+	var guns: CapitalGuns = CapitalGuns.of(world)
+	if guns != null:
+		guns.lose_far_rounds_at(c.ship)
 
 
 ## A capital leaves play while it is in the tier (destroyed): its row goes with it.

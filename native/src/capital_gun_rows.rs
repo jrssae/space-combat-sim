@@ -681,6 +681,12 @@ impl ScsCapitalGuns {
         )
     }
 
+    /// Loses the far rounds on their way to body `target`, which went back to its pool.
+    #[func]
+    fn lose_far_rounds_at(&mut self, target: i64) {
+        self.far.lose_rounds_at(target);
+    }
+
     /// Wall-clock microseconds of the last step's far rolls, and of its far landings so far (readouts, never gameplay).
     #[func]
     fn far_us(&self) -> f64 {
