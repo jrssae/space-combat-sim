@@ -33,7 +33,7 @@ adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a 
 - `docs/missions/api.md` (3.1k)
 - `docs/missions/scenario-schema.md` (5.3k)
 - `docs/missions/fleets.md` (1.7k): whole fleets as data
-- `docs/catalogue/ships.md` (2.1k)
+- `docs/catalogue/ships.md` (2.8k)
 - `docs/catalogue/ai-profiles.md` (0.7k)
 - `docs/catalogue/factions.md` (0.7k)
 - `tests/fixtures/missions/templates/escort/` (2.0k: script, scenario, dialog, test)
@@ -41,14 +41,14 @@ adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a 
 ## Add a fighter
 
 1. `docs/howto-faction-fighter.md` (5.1k)
-2. `docs/catalogue/ships.md` (2.1k), `docs/catalogue/factions.md` (0.7k)
+2. `docs/catalogue/ships.md` (2.8k), `docs/catalogue/factions.md` (0.7k)
 3. `tools/procgen/README.md` (5k, grep the asset you copy)
 4. `docs/assets-fighters.md` (0.3k, an index): the fighter notes are one page per ship under `docs/assets-fighters/`; open only the page of the ship you copy
 
 ## Add a capital
 
 1. `docs/howto-capital-ship.md` (9.6k); its pitfalls page `docs/howto-capital-ship-pitfalls.md` (1.3k)
-2. `docs/catalogue/ships.md` (2.1k)
+2. `docs/catalogue/ships.md` (2.8k)
 3. `docs/architecture/capital-ships.md` (0.2k hub; pages in `capital-ships/`: framework, hulls and damage 9.8k, weapons 10.0k, brain 2.9k, carrier launch 2.5k, docking 2.2k; grep, read the page it names)
 4. `tools/procgen/README.md` (grep)
 

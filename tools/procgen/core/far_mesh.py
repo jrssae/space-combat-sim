@@ -28,7 +28,7 @@ from typing import Any
 
 import numpy as np
 
-from . import far_hollow, far_marks, far_smooth
+from . import far_hollow, far_marks, far_shells, far_smooth
 from .budgets import CLASS_BUDGETS
 from .color import linear_to_srgb, srgb_to_linear
 from .decimate import decimate
@@ -96,8 +96,9 @@ class FarCare:
     """What a hull may ask of its far mesh beyond the standard one. ``hold_tips`` keeps the skin's outermost points and some round them where
     they are, for a hull whose blades and stalks the thinning would shorten or notch (``held_points``). ``by_area`` weighs the paint by surface, for a hull with many tiny bright faces
     (window panes), which otherwise count as much as the wall round them and run together into a white patch. ``prepare`` changes the samples
-    before the skin is cut, given the triangles' corners, the samples and the cell in metres (``far_backing.with_backs``). ``kept`` are boxes
-    whose faces are laid over the skin as they are, and ``marks`` the hull's marks and their atlas to paint in (``FarLevel``), both in the
+    before the skin is cut, given the triangles' corners, the samples and the cell in metres (``far_backing.with_backs``). ``own_shells``
+    thins the piece's own closed shells and cuts no skin, for a hull of plain closed parts in an open lattice, which a skin fattens and clogs.
+    ``kept`` are boxes whose faces are laid over the skin as they are, and ``marks`` the hull's marks and their atlas to paint in (``FarLevel``), both in the
     piece's frame. ``smooth`` shades and paints it from the hull's own surface (``far_smooth``) and draws it with the hull's own shader, for
     a level that is several hundred pixels long when it takes over. ``hollow`` takes the inside of a hull with open ends as solid
     (``far_hollow``)."""
@@ -105,6 +106,7 @@ class FarCare:
     hold_tips: bool = False
     by_area: bool = False
     prepare: Callable[[np.ndarray, Samples, float], Samples] | None = None
+    own_shells: bool = False
     kept: tuple[tuple[np.ndarray, np.ndarray], ...] = ()
     marks: tuple[Sequence[Mapping[str, Any]], Mapping[str, Any]] | None = None
     smooth: bool = False
@@ -268,10 +270,9 @@ def _nearest(grid: Grid, samples: Samples) -> tuple[np.ndarray, np.ndarray]:
     return best, which
 
 
-def skin(corners: np.ndarray, samples: Samples, cell_m: float,
-         hollow: bool = False) -> tuple[np.ndarray, np.ndarray, Grid, np.ndarray, np.ndarray]:
-    """The piece's outer skin as ``(vertices, faces)`` on a grid of ``cell_m``, its grid, the open nodes and which samples are
-    seen from outside. ``hollow`` takes what only its ends open into as solid (``far_hollow``)."""
+def flooded(corners: np.ndarray, samples: Samples, cell_m: float, hollow: bool = False) -> tuple[Grid, np.ndarray, np.ndarray, np.ndarray]:
+    """A grid of ``cell_m`` over the piece: its nodes with a sample, those the flood from outside reaches, and which samples it sees.
+    ``hollow`` takes what only its ends open into as solid (``far_hollow``)."""
     flat = corners.reshape(-1, 3)
     grid = grid_for(flat.min(axis=0), flat.max(axis=0), cell_m)
     blocked = np.zeros(grid.dims, dtype=bool)
@@ -282,6 +283,20 @@ def skin(corners: np.ndarray, samples: Samples, cell_m: float,
     seen = np.zeros(len(samples.position), dtype=bool)
     for reach in VISIBLE_REACH:
         seen |= open_.reshape(-1)[grid.flat(grid.index(samples.position + samples.normal * reach * grid.cell))]
+    return grid, blocked, open_, seen
+
+
+def own_shells(corners: np.ndarray, samples: Samples, cell_m: float) -> tuple[np.ndarray, np.ndarray, Grid, np.ndarray, np.ndarray]:
+    """The piece's own shells, welded, without those smaller than ``MIN_BIT_CELLS`` cells; the rest as :func:`skin` gives it."""
+    grid, _, open_, seen = flooded(corners, samples, cell_m)
+    return *without_bits(*far_shells.welded(corners), MIN_BIT_CELLS * grid.cell), grid, open_, seen
+
+
+def skin(corners: np.ndarray, samples: Samples, cell_m: float,
+         hollow: bool = False) -> tuple[np.ndarray, np.ndarray, Grid, np.ndarray, np.ndarray]:
+    """The piece's outer skin as ``(vertices, faces)`` on a grid of ``cell_m``, its grid, the open nodes and which samples are
+    seen from outside. ``hollow`` takes what only its ends open into as solid (``far_hollow``)."""
+    grid, blocked, open_, seen = flooded(corners, samples, cell_m, hollow)
     visible = samples.where(seen)
     best, which = _nearest(grid, visible)
     near = which >= 0
@@ -595,8 +610,8 @@ def far_shape(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     samples = sample(corners, uvs, owner, cell / SAMPLES_PER_CELL, care.by_area)
     if care.prepare is not None:
         samples = care.prepare(corners, samples, cell)
-    vertices, faces, grid, _open, seen = skin(corners, samples, cell, care.hollow)
-    if (holes := tunnels(vertices, faces)) > MAX_TUNNELS:
+    vertices, faces, grid, _open, seen = own_shells(corners, samples, cell) if care.own_shells else skin(corners, samples, cell, care.hollow)
+    if not care.own_shells and (holes := tunnels(vertices, faces)) > MAX_TUNNELS:
         raise ValueError(f"{entry['file']}: its far skin is a sieve of {holes} tunnels, which no thinning can close: skin drawn on one side "
                          "only, with nothing behind it. Give it a back: FarCare(prepare=far_backing.with_backs)")
     full = (corners.reshape(-1, 3), np.arange(len(corners) * 3).reshape(-1, 3))

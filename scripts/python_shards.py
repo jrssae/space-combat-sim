@@ -54,6 +54,7 @@ WEIGHTS: dict[str, float] = {
     "test_drakh_raider": 200,
     "test_isa_whitestar_door": 300,  # and this, which shares the build above when both run in one shard
     "test_narn_gquan": 200,
+    "test_ea_explorer": 300,
     "test_centauri_primus": 170,  # this and the next estimated from the Nova's, until they have run on CI
     "test_centauri_primus_layout": 60,
     "test_centauri_brezebel": 220,  # with its bridge; this and the cabins from a busy desktop

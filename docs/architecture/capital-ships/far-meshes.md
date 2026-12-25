@@ -13,6 +13,7 @@ tools/procgen/core/far_mesh.py      the far mesh of a built piece: shape, paint,
 tools/procgen/core/far_floor.py     how close a far mesh must stay (Q145): the outline floor of its swap, the large-shapes check
 tools/procgen/core/far_smooth.py    a level still large on screen (`FarCare.smooth`): shaped, shaded and painted from the hull's own surface
 tools/procgen/core/far_hollow.py    a thin hull with open ends (`FarCare.hollow`): its inside taken as solid
+tools/procgen/core/far_shells.py    a hull of closed parts in an open lattice (`FarCare.own_shells`): its own shells, welded
 tools/procgen/core/far_outline.py   the outline views and their overlap (IoU), used by the thinning and the floor
 src/rendering/far_mesh_range.gd     FarMeshRange, pure: the swap distances and fade, the console's modes
 src/rendering/far_swaps.gd          FarSwaps: every live far mesh, its swap moved out by the lens, the console's mode
@@ -38,6 +39,9 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   wireframes, outline solids, the shadow copy and the tier's early swap use it alone. Every hull has that one; the Omega has a
   nearer one too (files `_mid`, 24 k triangles asked on a grid of 768 cells, from 4.1 lengths: 7.0 km), as it costs the most to draw whole.
   `far_levels.problems` holds the order: farther, lighter, and no fade begun before the level before is whole.
+- **Own shells.** A hull of plain closed parts in an open lattice asks for `FarCare(own_shells=True)`: no skin is cut, the piece's own shells are welded, those
+  smaller than 2.5 grid cells dropped, and the rest thinned. The Explorer's truss needs it: a skin fattens its braces (outline 0.78 to 0.90 at up to
+  55 k triangles), its own shells keep 0.95 at 9 k. It has two levels, from 2.2 and 4.2 lengths.
 - **What is bright on the bow (Q336).** The Omega's near level keeps what lights the bow from afar, at no draw call and ten triangles. No
   window is lit there: it is the 3 m bevel down each shield's front edge, which flashes when the star stands right, and the pale name
   board. `FarLevel.kept` lays such faces over the skin as they are (a grid cell of 2.2 m rounds them off), and `FarLevel.marks` paints the

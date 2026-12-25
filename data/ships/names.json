@@ -17,6 +17,7 @@
       "Agamemnon", "Achilles", "Alexander", "Apollo", "Athena", "Charon", "Heracles", "Hector", "Jason", "Leonidas",
       "Nemesis", "Odysseus", "Orion", "Pericles", "Perseus", "Prometheus", "Poseidon", "Themistocles", "Theseus", "Ajax"
     ],
+    "ea_explorer": ["Cortez", "De Soto", "Magellan", "Amundsen", "Shackleton", "Cook", "Vespucci", "Balboa", "Champlain", "Hudson", "Bering", "Tasman", "Da Gama", "Drake", "Lewis", "Clark", "Nansen", "Ibn Battuta", "Zheng He", "Livingstone", "Humboldt", "Peary"],
     "ea_nova": ["Schwarzkopf", "Einstein", "Bohr", "Curie", "Newton", "Galileo", "Kepler", "Copernicus", "Darwin", "Faraday", "Maxwell", "Planck", "Feynman", "Hawking", "Fermi", "Rutherford", "Tesla", "Pasteur", "Heisenberg", "Sagan"],
     "ea_asimov": ["Asimov", "Callisto", "Heinlein", "Clarke", "Bradbury", "Le Guin", "Herbert", "Verne", "Wells", "Butler", "Sturgeon", "Pohl", "Niven", "Dick", "Shelley", "Bester", "Simak", "Zelazny", "Cherryh", "Vonnegut", "Lem"]
   },

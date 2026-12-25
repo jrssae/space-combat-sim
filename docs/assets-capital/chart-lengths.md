@@ -15,6 +15,7 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Drazi Sunhawk | `drazi_sunhawk` | **350** | not built | T29 |
 | Drazi Sky Serpent | `drazi_sky_serpent` | **15.3** | 19.1 | T93 |
 | Narn G'Quan | `narn_gquan` | **1 200** | 1 200 | done (T25) |
+| EA Explorer | `ea_explorer` | **6 103** | 6 103 | built (T52) |
 | Narn Frazi | `narn_frazi` | **22** | 22 | done (T38) |
 | Narn cargo freighter | `narn_transport` | 30 | **70** | stays 70: 30 is too small (Q215) |
 | Minbari Sharlin | `minbari_sharlin` | **1 600** | not built | T28 |

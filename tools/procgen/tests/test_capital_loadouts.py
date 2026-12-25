@@ -107,6 +107,10 @@ class LoadoutTests(unittest.TestCase):
         self.assertNotIn("minbari_em_pulse", self.weapons)
         self.assertEqual((sharlin["interceptors"], sharlin["launches"], sharlin["jump"]), ({}, {"minbari_nial": 15}, "own"))
 
+    def test_the_explorer_is_unarmed_and_has_two_dozen_starfuries(self) -> None:
+        ship = self.hulls["ea_explorer"]
+        self.assertEqual((ship["weapons"], ship["interceptors"], ship["launches"]), ({}, {}, {"starfury_ally": 24}))
+
     def test_the_gquan_has_its_ahead_weapons_and_racks_and_a_dozen_or_two_frazi(self) -> None:
         gquan = self.hulls["narn_gquan"]
         self.assertEqual(gquan["weapons"], {"narn_heavy_laser": 2, "narn_twin_particle": 2, "narn_energy_mine": 2}, "no turret of its own")

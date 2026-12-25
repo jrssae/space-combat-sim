@@ -1075,13 +1075,8 @@
    "hull": 60000,
    "damage_scale": 0.38,
    "jump": "own",
-   "weapons": {
-    "ea_pulse_explorer": 4,
-    "ea_particle_array": 4
-   },
-   "interceptors": {
-    "ea_interceptor": 4
-   },
+   "weapons": {},
+   "interceptors": {},
    "launches": {
     "starfury_ally": 24
    },

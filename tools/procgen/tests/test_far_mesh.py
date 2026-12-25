@@ -442,6 +442,22 @@ class BareSkinTests(unittest.TestCase):
         self.assertEqual(edge_faults(ring[1]), edge_faults(np.zeros((0, 3), dtype=np.int64)), "and it is closed")
         self.assertLess(abs(np.linalg.norm(ring[0][:, :2], axis=1).max() - 100.0), cell, "its outside stays where it was")
 
+    def test_an_open_lattice_thins_by_its_own_shells(self) -> None:
+        """Rails and crossed bars thinner than a cell: thinned as they are they keep their outline, which a skin round them fattens."""
+        m = Material("hull", (0.5, 0.5, 0.5))
+        bars = [box((1.0, 1.0, 200.0), m, (x, y, 0.0)) for x in (-10.0, 10.0) for y in (-10.0, 10.0)] + [box((20.0, 1.0, 1.0), m, (0.0, y, z)) for y in (-10.0, 10.0) for z in range(-95, 100, 10)]
+        mesh = Mesh.concatenate([*bars, box((0.5, 0.5, 0.5), m, (0.0, 0.0, 0.0))])
+        corners, cell = mesh.vertices[mesh.faces], 1.6
+        samples = fm.sample(corners, np.zeros((len(corners), 3, 2)), np.zeros(len(corners), dtype=np.int64), 0.5 * cell)
+        full, iou = (mesh.vertices, mesh.faces), {}
+        for how in (fm.own_shells, fm.skin):
+            vertices, faces, *_ = how(corners, samples, cell)
+            iou[how.__name__] = min(fm.outline_iou(full, (vertices, faces), 200).values())
+            if how is fm.own_shells:
+                self.assertEqual(len(faces), 12 * len(bars), "every bar, and not the crumb between them")
+        self.assertGreater(iou["own_shells"], 0.99)
+        self.assertLess(iou["skin"], fm.OUTLINE_MIN)
+
     def test_a_sieve_is_refused_and_told_what_it_needs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(fm, "tunnels", return_value=fm.MAX_TUNNELS + 1):
             folder = Path(tmp)

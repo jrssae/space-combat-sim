@@ -12,6 +12,7 @@ const EXPECTED: Dictionary = {
 	&"ea_nova": [&"attack", &"launch", &"recall", &"escort", &"hold", &"sitrep"],
 	&"ea_hyperion": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"ea_asimov": [&"hold", &"sitrep"],
+	&"ea_explorer": [&"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"centauri_vorchan": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"centauri_vorchan_ii": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"centauri_primus": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],

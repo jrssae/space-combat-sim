@@ -12,7 +12,7 @@ const SHIPS_DIR: String = "res://assets/ships/"
 ## The Nova, the Asimov and the Vorchan use gates (Q171, Q185).
 const JUMP_CAPABLE: PackedStringArray = ["raider_strike_carrier.tres", "capital_test_cruiser.tres", "ea_omega.tres",
 		"ea_hyperion.tres", "centauri_vorchan_ii.tres", "centauri_primus.tres", "brakiri_avioki.tres",
-		"minbari_sharlin.tres", "isa_whitestar.tres", "narn_gquan.tres"]
+		"minbari_sharlin.tres", "isa_whitestar.tres", "narn_gquan.tres", "ea_explorer.tres"]
 
 
 func test_no_designed_fighter_or_civilian_hull_can_open_a_jump_point() -> void:

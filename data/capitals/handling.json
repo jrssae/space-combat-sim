@@ -20,7 +20,7 @@
   "drakh_raider": {"rate_dps": [54.0, 54.0, 81.0], "turn_dps2": [80.78, 80.78, 161.9], "side_mps2": 13.5, "ahead_mps2": 27.0, "nozzles": 2},
   "ea_warlock": {"share": 0.95, "ahead_mps2": 6.0},
   "isa_victory": {"share": 0.85, "ahead_mps2": 8.0},
-  "ea_explorer": {"share": 0.7, "ahead_mps2": 3.0},
+  "ea_explorer": {"share": 0.7, "ahead_mps2": 3.0, "nozzles": 8},
   "drakh_carrier": {"share": 0.7, "ahead_mps2": 3.0},
   "drazi_sunhawk": {"share": 1.1, "ahead_mps2": 6.0},
   "drazi_stormfalcon": {"share": 1.1, "ahead_mps2": 6.0},

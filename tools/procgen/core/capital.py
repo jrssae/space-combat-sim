@@ -398,7 +398,9 @@ def _set_crossings(weapons: list[dict[str, Any]], pieces: Sequence[_Piece], offs
 
 def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     """Generate the capital hull into ``ctx.out_dir``. Options: ``spacing`` (m, the surface samples'), ``atlas_px`` (every
-    piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes)."""
+    piece's atlas, for small test builds), ``detail_px`` (the shared tile), ``far_mesh`` (false: no far meshes),
+    ``cover_spacing`` (m: the skin samples the collision's cover is measured on are thinned to this, for a hull whose skin
+    has millions of them; default the surface samples' own)."""
     outputs = _build_ship(spec, ctx)
     if not ctx.option("far_mesh", True):
         return outputs
@@ -474,7 +476,10 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
 
     greebles = {m.name for m in originals if not m.covered}  # shots pass through them: no shapes need cover their surface
     skin = np.concatenate([s.samples.positions for s in sampled if s.piece.part.name not in greebles and s.paint_name not in greebles])
-    cover = col.skin_coverage([s for group in shapes.values() for s in group], skin, spec.cover_tolerance_m, spec.cover_reach_m, spacing)
+    cover_spacing = float(ctx.option("cover_spacing", spacing))
+    if cover_spacing > spacing:  # one sample a cell of that size: the cover's tolerance is many times it
+        skin = skin[np.unique(np.floor(skin / cover_spacing).astype(np.int64), axis=0, return_index=True)[1]]
+    cover = col.skin_coverage([s for group in shapes.values() for s in group], skin, spec.cover_tolerance_m, spec.cover_reach_m, max(spacing, cover_spacing))
     collision = col.section({name: [s.translated(-piece_of[name].frame) for s in group] for name, group in shapes.items()}, spec.collision)
     for entry in collision["pieces"]:
         entry["piece"] = by_name[entry["name"]].piece
