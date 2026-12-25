@@ -1,4 +1,10 @@
-"""The Explorer's materials, plain gray until its paint is in."""
+"""The Explorer's paint: neutral gray structure, yellow panels striped in brick red, white and red checks on the tanks, a gray dome with two cream bands and
+orange grills before the engines.
+
+The colors are read off the show's stills in the untracked ``references/`` (nothing of them is copied), where the light parts of the
+structure stand near the middle gray and the yellow is about three times as bright as the red. The game's key star is warm, so the grays are a
+little bluer than they read.
+"""
 
 from __future__ import annotations
 
@@ -38,10 +44,10 @@ def _lamp(role: str, hex_rgb: int, strength: float) -> Material:
 
 
 # The structure's grays by part, and the painted parts (no dark band along their edges; nor on the round tubes, whose flats it would fill).
-GRAYS = {"hull": 0x74777D, "hull_panel": 0x74777D, "hull_dark": 0x74777D, "block": 0x74777D, "tube": 0x74777D, "truss": 0x74777D, "pod": 0x74777D, "stern": 0x74777D,
-         "fin": 0x74777D, "tooth": 0x74777D, "wheel": 0x74777D, "collar": 0x74777D, "vane": 0x74777D, "stripe": 0x74777D, "bay_door": 0x5A5E66, "rcs": 0x74777D}  # fmt: skip
-PLAIN = {"panel": 0x74777D, "panel_in": 0x74777D, "panel_edge": 0x74777D, "tank": 0x74777D, "tank_plain": 0x74777D, "dome": 0x74777D, "hall_wall": 0x74777D, "hall_frame": 0x74777D, "bay_wall": 0x74777D,
-         "bay_frame": 0x74777D, "mast": 0x74777D, "truss_tube": 0x74777D, "steel": 0x74777D, "slat": 0x74777D, "nozzle_skin": 0x54575D, "nozzle_throat": 0x26272A, "hazard": 0x74777D, "hazard_dark": 0x1C1C1E}  # fmt: skip
+GRAYS = {"hull": 0x7A7E86, "hull_panel": 0x6A6E76, "hull_dark": 0x34373D, "block": 0x6E727A, "tube": 0x5C6068, "truss": 0x747880, "pod": 0x6A6D74, "stern": 0x5E6269,
+         "fin": 0x74787F, "tooth": 0xA6A9AE, "wheel": 0x6E7178, "collar": 0x767A82, "vane": 0x3E4554, "stripe": 0x902A1A, "bay_door": 0x5A5E66, "rcs": 0x5E6066}  # fmt: skip
+PLAIN = {"panel": 0xC0A838, "panel_in": 0x9C882E, "panel_edge": 0x9A9DA2, "tank": 0x8C9097, "tank_plain": 0x868A91, "dome": 0x5E636E, "hall_wall": 0xB49C34, "hall_frame": 0xA8923A, "bay_wall": 0xC0A838,
+         "bay_frame": 0x6C7078, "mast": 0x8E9298, "truss_tube": 0x62666D, "steel": 0x8A8E95, "slat": 0xB4581C, "nozzle_skin": 0x54575D, "nozzle_throat": 0x26272A, "hazard": 0xC0A838, "hazard_dark": 0x1C1C1E}  # fmt: skip
 BLACK = ("nozzle", "bore", "interior")
 
 
