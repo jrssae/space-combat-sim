@@ -53,7 +53,7 @@ func test_its_combat_numbers_are_its_loadout_rows() -> void:
 	assert_almost_eq(spec.weapon.shot_interval_s, float(row["cycle_s"]) / float(row["barrels"]), 1e-6)
 	var sustained: float = spec.weapon.capacitor_recharge_per_s / spec.weapon.capacitor_cost_per_shot * spec.weapon.damage
 	assert_almost_eq(sustained, float(row["damage"]) / float(row["cycle_s"]), 0.01)
-	assert_false(spec.has_cockpit_interior)
+	assert_true(spec.has_cockpit_interior)
 
 
 func test_its_bolts_are_drazi() -> void:

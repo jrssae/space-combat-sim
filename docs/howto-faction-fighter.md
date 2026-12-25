@@ -163,7 +163,9 @@ Where no still shows the ship's cockpit, build one in the faction's manner with 
 **Cockpit list:** `tools/procgen/tests/test_cockpit_views.py` holds every fighter and small civilian in `FreeFlightShips` to the cockpit
 list (eye, windows, dash, the uniform screens and lamps, nothing that glows); a new ship is checked as soon as it is in that list.
 **Cockpit light:** a cockpit OBJ may carry its light in its vertex colors (`tools/procgen/parts/cabin_light.py`; `COCKPIT_SHADED` in
-`src/rendering/mesh_materials.gd` lists the materials' prefix); without it flat, evenly lit panels lose their depth. The player's
+`src/rendering/mesh_materials.gd` lists the materials' prefix); without it flat, evenly lit panels lose their depth.
+Where the model's windows stand nearer the eye than the shared screens, draw the cabin larger about the eye (`SCALE` in
+`tools/procgen/parts/drazi_sky_serpent_cockpit.py`): the view is the same. The player's
 ships keep their cockpit and gun work either way.
 
 ## 3. Where the numbers come from, and when to stop

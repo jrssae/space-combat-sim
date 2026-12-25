@@ -24,9 +24,11 @@ from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
+from tools.procgen.parts import sky_serpent_shells as shells
 from tools.procgen.parts.sky_serpent import lean
 from tools.procgen.styles.drazi import DRAZI, LILAC, RUST, TIP_GLOW_SRGB
 from tools.procgen.styles.ea_civilian import lin
+from tools.procgen.tests.cabin_checks import assert_built_cabin
 
 REPO = Path(__file__).resolve().parents[3]
 REFERENCE_STL = REPO / "references" / "Drazi_Sky_serpant_fighter_19m.stl"  # gitignored; 19.12 m (Q106)
@@ -83,7 +85,8 @@ class SkySerpentTests(unittest.TestCase):
     # --- files, manifest, budget ---------------------------------------------------------------------------
     def test_it_is_registered_and_every_file_is_listed(self) -> None:
         self.assertIs(ASSETS[ss.ASSET_ID], ss.build)
-        expected = {"drazi_sky_serpent.obj", "drazi_sky_serpent.mtl", "hardpoints.json", "manifest.json", "drazi_sky_serpent.glb"}
+        expected = {"drazi_sky_serpent.obj", "drazi_sky_serpent.mtl", "hardpoints.json", "manifest.json", "drazi_sky_serpent.glb",
+                    "cockpit_interior.obj", "cockpit_interior.mtl"}
         expected |= {f"drazi_sky_serpent_{k}{s}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for s in ("", "_low") for ext in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["obj"], entry["obj"].replace(".obj", ".mtl"), entry["mesh"]}
@@ -191,7 +194,7 @@ class SkySerpentTests(unittest.TestCase):
         model, _ = refview.to_ship_frame(raw, refview.file_rotation(*ss.REFERENCE_MAPPING), ss.REFERENCE_LENGTH_M)
         hull = Mesh.concatenate(p.part.mesh for p in self.placed if p.hull)
         build = hull.vertices[hull.faces] + self.offset
-        no_bar = build[np.array([m.name != ss.STYLE.material("canopy_bar").name for m in hull.materials])[hull.face_material]]
+        no_bar = build[np.array(["canopy_bar" not in m.name for m in hull.materials])[hull.face_material]]
         scores = piece_fill(model, build)
         self.assertEqual(len(scores), PIECES)
         low = {}
@@ -287,13 +290,18 @@ class SkySerpentTests(unittest.TestCase):
             tags |= set(r["tags"])
         self.assertEqual(tags, PILOT_TERMS)
 
-    def test_the_eye_is_under_the_canopy_and_the_lights_on_the_fins(self) -> None:
+    def test_the_eye_is_behind_the_windows_and_the_lights_on_the_fins(self) -> None:
         eye = self.authored(self.hp["cockpit_camera"]["position"])
-        self.assertTrue(ss.GLASS_Z[0] < eye[2] < ss.GLASS_Z[1])
+        glass = shells.shells("glass")[0][0].reshape(-1, 3)
+        self.assertTrue(glass[:, 2].min() < eye[2] < glass[:, 2].max(), "between the front pane and the side ones' aft ends")
+        self.assertTrue(glass[:, 1].min() < eye[1] < glass[:, 1].max(), "level with them")
         lights = self.hp["nav_lights"]
         self.assertLess(lights["port"][0], -6.5)
         self.assertGreater(lights["starboard"][0], 6.5)
         self.assertGreater(lights["top_lamp"][1], lights["top"][1])
+
+    def test_the_cabin_is_built_with_its_screens_and_its_light(self) -> None:
+        assert_built_cabin(self, self.dir_a, self.hp)
 
     def test_the_mesh_is_lean_and_draws_the_measured_shells(self) -> None:
         # The lofts thinned to what their neighbors cannot stand in for; the light shells (body, housing, strakes, fittings) by their own faces.
@@ -302,7 +310,13 @@ class SkySerpentTests(unittest.TestCase):
         full = {p.part.name: p.part.mesh.face_count for p in self.skin}
         self.assertLess(sum(lean.values()), 0.65 * sum(full.values()))
         names = {m.name for p in self.placed if p.part.name == "dorsal" for m in p.part.mesh.materials}
-        self.assertEqual(names, {ss.STYLE.material(r).name for r in ("hull_panel", "canopy_glass", "canopy_bar")}, "the housing has its windows")
+        self.assertEqual(names, {"ss_hull_panel_canopy", "dz_canopy", "ss_canopy_bar"}, "the housing has its windows, and leaves the cockpit view")
+
+    def test_no_hull_stands_in_the_cabin(self) -> None:
+        for p in self.placed:
+            if p.hull:
+                drawn = np.array(["canopy" not in m.name for m in p.part.mesh.materials])[p.part.mesh.face_material]
+                self.assertFalse((drawn & ss.cockpit.reaching_in(p.part.mesh, self.hp["cockpit_camera"]["position"])).any(), p.part.name)
 
     def test_mass_and_inertia_come_from_the_hull(self) -> None:
         # The measured skin's (T94): thinning the mesh leaves the physics as it was.

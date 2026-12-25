@@ -47,6 +47,14 @@ const COCKPIT_GLOW: Dictionary = {
 	"ec_cockpit_lilac": Color(0.587, 0.549, 0.771),
 	"ec_cockpit_peach": Color(0.82, 0.572, 0.367),
 	"ec_cockpit_grid": Color(0.367, 0.323, 0.323),
+	# The Sky Serpent's label strips, displays, traces and lamps.
+	"ss_cockpit_trace": Color(0.42, 0.58, 0.13),
+	"ss_cockpit_yellow": Color(0.62, 0.46, 0.1),
+	"ss_cockpit_amber": Color(0.6, 0.33, 0.08),
+	"ss_cockpit_scarlet": Color(0.58, 0.08, 0.06),
+	"ss_cockpit_white": Color(0.48, 0.56, 0.53),
+	"ss_cockpit_cell": Color(0.05, 0.17, 0.15),
+	"ss_cockpit_rim": Color(0.42, 0.48, 0.17),
 	"nl_cockpit_amber": Color(0.46, 0.21, 0.05),
 	"nl_cockpit_orange": Color(0.27, 0.08, 0.02),
 	# The Bokmai's ceiling lights, lit lines, charts, keys and the radar's rim.
@@ -77,7 +85,7 @@ const COCKPIT_GLOW: Dictionary = {
 ## Cockpit surfaces drawn as a flat colour, whatever lights the cabin: the round lamps and the screens' rims.
 const COCKPIT_UNLIT: Array[String] = ["ef_cockpit_lamp", "ef_cockpit_rim", "ef_bolt_cockpit_amber", "ef_bolt_cockpit_rim", "nl_cockpit_light"]
 ## Cockpits whose meshes carry their light in their vertex colors, by the start of their materials' names: drawn with `COCKPIT_SHADE`.
-const COCKPIT_SHADED: Array[String] = ["bk_cockpit_", "ec_cockpit_", "fz_cockpit_", "mf_cockpit_", "nl_cockpit_", "st_cockpit_"]
+const COCKPIT_SHADED: Array[String] = ["bk_cockpit_", "ec_cockpit_", "fz_cockpit_", "mf_cockpit_", "nl_cockpit_", "ss_cockpit_", "st_cockpit_"]
 const COCKPIT_SHADE: Shader = preload("res://src/rendering/cockpit_shade.gdshader")
 const COCKPIT_SHADE_GLOW: float = 0.3  # of its paint, what such a surface shows with every lamp out
 

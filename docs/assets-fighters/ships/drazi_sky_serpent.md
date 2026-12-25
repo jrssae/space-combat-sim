@@ -33,7 +33,7 @@ launches are T17).
   the wing, 0.6 cm on the tail bulb and strakes, whose last fuselage section is small), a miss not counting where both lie 3 cm
   inside another shell. 14 658 triangles (34 748 at T93): the lofts 33 328 to 13 238, the 62 fittings unchanged (1 420); the gun
   bores (2026-11-30) brought it to 14 850. The burial tests, collision boxes, mass and frame stay the full table's (`placed_parts`).
-- **Fidelity (the 90 % rule).** With the shells drawn (2026-12-25): silhouettes 0.996, 0.995, 0.979; the 29 sections all pass; **per-piece
+- **Fidelity (the 90 % rule).** With the shells drawn (2026-12-25): silhouettes 0.996, 0.994, 0.979; the 29 sections all pass; **per-piece
   fill 59 of 66** (22 before), the other seven waived in `docs/milestones/m10/T93.md` and held by the Python test on the rows of the cut
   that the model itself closes. Before: Silhouettes: top 0.994, side 0.987, front 0.966; length 0.999, width 0.997, height 1.000 of the
   model's (`.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_19m.stl drazi_sky_serpent --length
@@ -53,7 +53,16 @@ launches are T17).
   bore's mouth, where it was (it moved under 1 cm with the centroid);
   a `weapons` mount `guns` (kind `gun`, weapon `sky_serpent_gun`), checked against `loadouts.json`; two `pods` `l` and `r`, the main
   at each wing pod's twin nozzles and a retro port under its front; twelve cosmetic `rcs` ports; `nav_lights` past the fins' tips,
-  on the spine, a lamp over it, the cabin glow at the eye under the canopy on the cone; the centre of mass on the drive's line.
+  on the spine, a lamp over it, the cabin glow at the eye; the centre of mass on the drive's line.
+- **Cockpit** (2026-12-25; `parts/drazi_sky_serpent_cockpit.py`; judging it is (H)). The eye sits in the front of the dorsal housing
+  (authored 0, 1.72, 4.22), level with the middle of its windows, and looks out through the model's own panes: the front one and the
+  long side one to either hand, open to 130 degrees off the nose. The nose lies below their sills, so the cockpit view leaves out the
+  fore fuselage, the housing and the middle fittings (`ROUND_THE_PILOT`: their paints are named `..._canopy`), the wing
+  roots and strakes where they reach into the cabin, and the front window's
+  middle bar, which would stand across the aim. The housing is small (its glass 0.3 m from the eye), so the cabin is drawn three times
+  as large about the eye: the same view, with room for the uniform screens (`screens`). Near-black, green-gray columns, yellow glyph
+  strips, green circuit boards, red-framed displays, a seat with lit slots; paints in `styles/drazi.COCKPIT`, glows in
+  `MeshMaterials.COCKPIT_GLOW`, its light baked in the vertex colors. The glyphs are our own.
 - **Collision.** 18 boxes named by part: the fuselage in three, each pod in two, the pylon, each wing in three, each fin.
 - **Chunks.** `hull` (fuselage, antennae), `wing_l`, `wing_r` (a wing with its fin and pod), `pod` (the ventral pod and its
   pylon); `damage_layout` `delta`.

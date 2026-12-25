@@ -12,6 +12,7 @@ forward), x and y on the reference's box centre:
 
 * a long fuselage from a pointed cone (the canopy on its top, spikes reaching forward) to a round tail bulb, a dorsal spine along
   its top;
+* a dorsal housing with a U-shaped run of windows, the pilot's cabin behind them (``parts/drazi_sky_serpent_cockpit.py``);
 * two gull wings rising from its flanks to a gun pod each (x +-4.5, y +1.8), a short fin outboard of each pod;
 * a third gun pod under the tail on a pylon; each pod's gun in its pointed front, twin drive nozzles in its blunt tail.
 
@@ -33,14 +34,17 @@ import numpy as np
 from ..core.color import capture_albedo
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh, lathe
+from ..core.obj import write_obj
 from ..core.sampling import sample_mesh
 from ..core.textured_mesh import TexturedPart, phase_steps
 from ..core.textures import Marking
 from ..parts import Anchor, Part, layouts
+from ..parts import drazi_sky_serpent_cockpit as cockpit
+from ..parts import sky_serpent_shells as shells
+from ..parts.cabin_kit import cleared
 from ..parts.frazi import retro_port
 from ..parts.nial import plate
 from ..parts.propulsion import pilot_tags
-from ..parts import sky_serpent_shells as shells
 from ..parts.sentri import SpanStation, span_boxes
 from ..parts.sky_serpent import (LEAN_TOL_M, EggStation, Hidden, bored_pod, egg_boxes, fittings, gun_mouth, lean, measured, measured_loft, measured_rings,
                                  measured_solid, ring_boxes, shifted)
@@ -52,7 +56,7 @@ from .starfury_aurora import Placed, centre
 
 ASSET_ID = "drazi_sky_serpent"
 STYLE = SKY_SERPENT
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at T01's length (Q106); the 90 % rule scores against it.
@@ -155,7 +159,10 @@ CENTRE_SHELLS = (("body_aft", "body_aft", "hull"), ("dorsal", "dorsal", "hull_pa
 CENTRE_TABLE = {"body": "body_fore", **{part: name for name, part, _ in CENTRE_SHELLS}, "pod": "pod_ventral", "pylon": "pylon"}
 SIDE_TABLE = {"wing": "wing", "fin": "fin", "strake": "strake", "pod": "pod"}
 POD_HALF = (0.95, 0.57)  # a pod's half width and half height
-EYE = (0.0, 1.2, 2.03)  # under the canopy's front, ahead of the cone's inner wall that filled the view farther back (M10-T97)
+EYE = cockpit.EYE
+# The hull round the cabin: below the windows' sills from the pilot's eye, or the housing itself. The cockpit view leaves it out, and
+# what else reaches into the cabin (the wings' roots, the strakes).
+ROUND_THE_PILOT = ("body", "dorsal", "fittings")
 MAIN_R, RETRO_R = 0.35, 0.1
 
 
@@ -339,6 +346,8 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float, full: bool = Fa
     def placed(part: Part, symmetric: bool) -> Placed:
         samples = sample_mesh(part.mesh, spacing, ctx.rng("surface", part.name))
         samples = samples.subset(~_buried(tests, part.name, BURIED_MARGIN_M)(samples.positions))
+        if not full:
+            part = dataclasses.replace(part, mesh=cleared(part.mesh, None if part.name in ROUND_THE_PILOT else cockpit.reaching_in(part.mesh, EYE)))
         return Placed(part, samples.symmetrized("x") if symmetric else samples)
 
     out = [placed(p.renamed(p.name, group="hull").with_seams(surface[p.name].mirrored_too()), True) for p in centre_parts]
@@ -346,6 +355,8 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float, full: bool = Fa
         right = placed(part.renamed(f"{part.name}_r").with_seams(surface[f"{part.name}_r"]), False)
         left = Placed(right.part.mirrored("x").renamed(f"{part.name}_l"), right.samples.mirrored("x"))
         out += [right, left]
+    if not full:
+        out.append(Placed(Part("cockpit_interior", cockpit.interior(EYE, style), group="hull"), None, hull=False))
     return out
 
 
@@ -482,6 +493,8 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
             "cabin": rounded(eye.position),
             "cabin_range_m": NAV_CABIN_RANGE_M,
         },
+        "screens": {name: {key: rounded(screen[key]) for key in ("center", "size", "normal", "up")} | {"corner": round(float(screen["corner"]), 5)}
+                    for name, screen in cockpit.screens(eye.position).items()},
         "chunks": [{**c, "joint": rounded(joints[c["name"]])} for c in chunks],
     }
 
@@ -503,7 +516,13 @@ def build(ctx: BuildContext) -> AssetOutputs:
     if spacing <= 0.0:
         raise ValueError("spacing must be positive")
     placed, skin, offset = placed_parts(ctx, spacing)
-    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M)
+    interior = next(p.part.mesh for p in placed if p.part.name == "cockpit_interior")
+    ctx.out_dir.mkdir(parents=True, exist_ok=True)
+    cabin, light = cockpit.lit(interior, np.array(EYE) - offset)
+    comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
+    # The light's square root keeps its dark steps fine in the 8 bits a vertex color has.
+    paths = write_obj(ctx.out_dir / "cockpit_interior.obj", cabin, "cockpit_interior", comments, colors=np.sqrt(light))
+    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M, extra_paths=tuple(paths))
     return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset),
                          lambda chunks: hardpoints(placed, offset, chunks, spacing, skin))
 
