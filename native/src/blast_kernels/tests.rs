@@ -5,7 +5,7 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
-use crate::rows::{FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
+use crate::rows::{FLAG_RIGID, FarPart, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
@@ -76,11 +76,11 @@ fn a_fighter_is_reached_through_its_sphere_with_the_point_facing_the_blast() {
     );
     let got = reached(&rows, Vector3::ZERO, 100.0);
     assert_eq!(got.len(), 2, "115 m away with a 10 m sphere is out; 105 m is in: {got:?}");
-    assert_eq!(got[0].row, 0);
+    assert_eq!(got[0].hull, 0);
     assert!((got[0].distance - 50.0).abs() < 1e-9);
     assert!((got[0].point.x - 50.0).abs() < 1e-4 && got[0].point.y == 0.0);
     assert_eq!(got[0].volume, -1);
-    assert_eq!(got[1].row, 2);
+    assert_eq!(got[1].hull, 2);
     assert!((got[1].distance - 95.0).abs() < 1e-9);
 }
 
@@ -135,7 +135,7 @@ fn only_hulls_in_play_are_reached_and_in_the_rows_order() {
     );
     let mut out = Vec::new();
     reach(&rows, &[3, 2, 1, 0], Vector3::ZERO, 100.0, &mut out);
-    let order: Vec<u32> = out.iter().map(|r| r.row).collect();
+    let order: Vec<u32> = out.iter().map(|r| r.hull).collect();
     assert_eq!(order, vec![3, 2], "an inactive hull and a sheltered one are skipped; the tier row counts");
     reach(&rows, &[0], Vector3::ZERO, f64::NAN, &mut out);
     reach(&rows, &[0], Vector3::ZERO, 0.0, &mut out);
@@ -155,4 +155,24 @@ fn the_same_rows_give_the_same_answer_every_time() {
     for _ in 0..3 {
         assert_eq!(reached(&rows, v(5.0, -3.0, 20.0), 300.0), first);
     }
+}
+
+#[test]
+fn a_blast_beside_a_far_ships_drum_reaches_the_drum_too() {
+    let mut rows = rows_of(&[(7, v(0.0, 0.0, 0.0), 210.0, FLAG_TIER)], Some(hull()));
+    let mut drum = hull();
+    drum.named_by = 7;
+    rows.surfaces = Some(Arc::new(HashMap::from([(7, Arc::new(hull())), (8, Arc::new(drum))])));
+    // The drum stands 100 m beside the hull, turned a quarter about its long axis: 10 m wide either way, 20 high.
+    let quarter = Basis { rows: [v(0.0, -1.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 0.0, 1.0)] };
+    rows.far_parts.push(FarPart { body: 8, hull: 1008, basis: quarter, origin: v(100.0, 0.0, 0.0), velocity: Vector3::ZERO });
+    let got = reached(&rows, v(150.0, 0.0, 0.0), 60.0);
+    assert_eq!(got.len(), 1, "the hull's side is 130 m off: {got:?}");
+    let met = rows.hull_at(got[0].hull);
+    assert_eq!((met.body, met.hull, got[0].volume), (8, 1008, 0));
+    assert!((got[0].distance - 40.0).abs() < 1e-3 && (got[0].point.x - 110.0).abs() < 1e-3, "{got:?}");
+    // A wider blast reaches both, the hull's row first.
+    let bodies: Vec<i64> = reached(&rows, v(150.0, 0.0, 0.0), 200.0).iter().map(|r| rows.hull_at(r.hull).body).collect();
+    assert_eq!(bodies, [7, 8]);
+    assert!(reached(&rows, v(400.0, 0.0, 0.0), 60.0).is_empty());
 }

@@ -123,7 +123,7 @@ native/src/tier_fire.rs          the fighter shot's chance, the seeded roll, the
 native/src/brain_step.rs         a hosted driver handed to the tier thinks on the tier's beat in the AI step's job
 native/src/cannons.rs            a tier ship's parked cannon fires through its own gate in a pass of its own; each shot a roll
 native/src/weapon_rows.rs        a far capital's guns, beams and interceptors once a second, its launches resolved at launch
-native/src/sim_core/hits.rs      the hit sweep's rows: the hull rows, then the tier rows (sweep_rows, sweep_columns)
+native/src/sim_core/hits.rs      the hit sweep's rows: the hull rows, then the tier rows (sweep_rows), then the far drums (sweep_columns)
 src/ai/tier_director.gd          hands a fighter's driver to the tier, lands the rolled hits, keeps a row's hull, the costs
 src/combat/destruction_director.gd   a tier death where its row flew; every death's blast on its killing hit
 ```

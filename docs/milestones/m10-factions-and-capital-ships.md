@@ -285,7 +285,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T202](m10/T202.md) | A | Capitals' own shadows: a trial (Q295) | - | Opus | in progress |
 | [T203](m10/T203.md) | A | Allied capitals keep apart (Q304) | T201 | Opus | not started |
 | [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | not started |
-| [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | not started |
+| [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | in progress |
 | [T206](m10/T206.md) | A | A ship calls its jump to its allies (Q317) | T204, fleet logic | Opus | not started |
 | [T207](m10/T207.md) | A | The player's own jump point: autopilot target (Q319) | T201 | Opus | not started |
 | [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | not started |

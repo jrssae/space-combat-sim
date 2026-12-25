@@ -617,3 +617,18 @@ fn the_pairs_jolt_holds_in_contact_are_always_in_the_ram_phase() {
 fn no_hulls_no_ram_phase_pairs() {
     assert!(phase_pairs(&Rows::default(), &[], &[]).is_empty());
 }
+
+#[test]
+fn the_hit_sweep_takes_the_tiers_drums_after_its_rows() {
+    use crate::rows::FarPart;
+    let mut rows = pair([Vector3::ZERO, Vector3::new(900.0, 0.0, 0.0)], [Vector3::ZERO; 2], [10.0, 20.0], [true; 2]);
+    (rows.body_ids, rows.hull_ids, rows.bases) = (vec![1, 2], vec![-1, -2], vec![Basis::IDENTITY; 2]);
+    let packed = [0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 40.0, 0.0];
+    rows.surfaces = Some(std::sync::Arc::new([(9, std::sync::Arc::new(crate::surface::from_packed(&packed, 0.0)))].into_iter().collect()));
+    let velocity = Vector3::new(0.0, 100.0, 0.0);
+    rows.far_parts.push(FarPart { body: 9, hull: -9, basis: Basis::IDENTITY, origin: Vector3::new(5000.0, 0.0, 0.0), velocity });
+    let (mut mids, mut reach) = (Vec::new(), Vec::new());
+    super::sweep::hull_spheres(&rows, &[1, 0], 0.1, &mut mids, &mut reach);
+    assert_eq!(mids, [Vector3::new(900.0, 0.0, 0.0), Vector3::ZERO, Vector3::new(5000.0, 5.0, 0.0)]);
+    assert_eq!(reach, [20.0, 10.0, 45.0]);
+}

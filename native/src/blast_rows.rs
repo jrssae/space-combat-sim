@@ -8,7 +8,7 @@ use crate::sim_core::ScsSimCore;
 
 #[godot_api(secondary)]
 impl ScsSimCore {
-    /// The hulls a blast of `radius_m` at `centre` (World frame) reaches, near hulls then tier rows in the sweep's order:
+    /// The hulls a blast of `radius_m` at `centre` (World frame) reaches, near hulls, tier rows, then the tier's rotating sections:
     /// `[hull ids (the Damageables), body ids, distances to the nearest hit volume, those nearest points, the surface volume
     /// each lies on (-1 for a hull measured by its sphere), the bodies' places, their bases (three axes a hull)]`.
     #[func]
@@ -24,14 +24,14 @@ impl ScsSimCore {
         let mut places = Vec::with_capacity(found.len());
         let mut axes = Vec::with_capacity(found.len() * 3);
         for f in &found {
-            let j = f.row as usize;
-            hulls.push(r.hull_ids[j]);
-            bodies.push(r.body_ids[j]);
+            let at = r.hull_at(f.hull);
+            hulls.push(at.hull);
+            bodies.push(at.body);
             distances.push(f.distance);
             points.push(f.point);
             volumes.push(f.volume);
-            places.push(r.positions[j]);
-            let b = r.bases[j];
+            places.push(at.origin);
+            let b = at.basis;
             axes.extend([b.col_a(), b.col_b(), b.col_c()]);
         }
         let mut out = VarArray::new();

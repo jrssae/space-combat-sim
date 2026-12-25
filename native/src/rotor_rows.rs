@@ -115,13 +115,11 @@ impl ScsSimCore {
         out
     }
 
-    /// Where the rows hold the drum `body` of a capital in the tier, as of the last sync: what a far shot meets. The identity
-    /// without one (a readout for the tests).
+    /// Where body `body`, a body in the tier or the drum of one, flies as of the last sync, while its node stands where it was
+    /// parked: what a shot meets. Null for any other body.
     #[func]
-    fn far_part_pose(&self, body: i64) -> Transform3D {
-        self.rows
-            .piece(body, None)
-            .map_or(Transform3D::IDENTITY, |p| Transform3D::new(*p.basis, p.origin))
+    fn far_pose(&self, body: i64) -> Variant {
+        self.far_frame(body).map_or_else(Variant::nil, |(basis, origin)| Transform3D::new(basis, origin).to_variant())
     }
 }
 

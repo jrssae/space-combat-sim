@@ -24,14 +24,15 @@ impl ScsSimCore {
         self.columns_of(&self.hull_rows)
     }
 
-    /// `hull_columns` for the hit sweep's rows: the hull rows, then the low-attention tier rows, so the hit
-    /// resolver's indices match `ScsHitSweep.pairs_core`'s.
+    /// `hull_columns` for the hit sweep's hulls: the hull rows, then the low-attention tier rows, then the tier's rotating
+    /// sections, so the hit resolver's indices match `ScsHitSweep.pairs_core`'s.
     #[func]
     fn sweep_columns(&self) -> VarArray {
-        self.columns_of(&self.sweep_rows)
+        let swept: Vec<u32> = (0..self.swept_count()).filter_map(|k| self.swept(k)).collect();
+        self.columns_of(&swept)
     }
 
-    // The columns of `list`'s rows, in its order (see `hull_columns`).
+    // The columns of `list`'s hulls (`Rows::hull_at`'s indices), in its order (see `hull_columns`).
     fn columns_of(&self, list: &[u32]) -> VarArray {
         let r = &self.rows;
         let n = list.len();
@@ -44,17 +45,18 @@ impl ScsSimCore {
         let mut bases = Vec::with_capacity(n * 3);
         let mut rigid_rows: Vec<i32> = Vec::new();
         for (k, &j) in list.iter().enumerate() {
-            let j = j as usize;
-            body_ids.push(r.body_ids[j]);
-            hull_ids.push(r.hull_ids[j]);
-            rigid.push(u8::from(r.rigid[j]));
-            if r.rigid[j] {
+            let hull = r.hull_at(j);
+            body_ids.push(hull.body);
+            hull_ids.push(hull.hull);
+            let is_rigid = r.rigid.get(j as usize).copied().unwrap_or(false);
+            rigid.push(u8::from(is_rigid));
+            if is_rigid {
                 rigid_rows.push(k as i32);
             }
-            positions.push(r.positions[j]);
-            velocities.push(r.velocities[j]);
-            radii.push(r.radii[j]);
-            let b = &r.bases[j];
+            positions.push(hull.origin);
+            velocities.push(hull.velocity);
+            radii.push(hull.radius);
+            let b = hull.basis;
             bases.push(Vector3::new(b.rows[0].x, b.rows[1].x, b.rows[2].x));
             bases.push(col_b(b));
             bases.push(col_c(b));
@@ -120,7 +122,7 @@ impl ScsSimCore {
 
     /// The hit resolver's bolts for one tick (L2): only the bolts with a live pair, in launch order, and what the
     /// narrow phase reads of them and of the hulls they pair with. `hull_keys` (`bolt * hulls + hull`, ascending, the
-    /// hulls in `sweep_rows` order, as `pairs_core` gives them) lose the pairs of spent bolts and of a bolt with its own
+    /// hulls in `sweep_columns`' order, as `pairs_core` gives them) lose the pairs of spent bolts and of a bolt with its own
     /// shooter's hull or one of its rotating sections (a capital's missiles leave through its drum); `rock_keys` (`bolt * rock_count + rock`) lose those of spent bolts. Returns `[index, id, start, end,
     /// radius, shooter, faction, damage, color, hull_first, hull_next, rock_first, rock_next, hull_slots, rock_keys, beams,
     /// beam_ids, owned, bolt_count, hull_body_ids, hull_ids, hull_positions, hull_velocities, hull_bases, hull_total]`: one
@@ -142,7 +144,7 @@ impl ScsSimCore {
     ) -> VarArray {
         let b = &self.bolts;
         let n = b.ids.len();
-        let hull_total = self.sweep_rows.len();
+        let hull_total = self.swept_count();
         let hulls = (hull_total as i64).max(1);
         let rocks = rock_count.max(1);
         // Each bolt's run of kept keys in the filtered lists.
@@ -158,26 +160,26 @@ impl ScsSimCore {
             if i >= n || b.spent[i] || b.kinds[i] == KIND_INTERCEPT {
                 continue;
             }
-            let Some(&row) = self.sweep_rows.get(j) else {
+            let Some(index) = self.swept(j) else {
                 continue;
             };
-            let row = row as usize;
             // A ship's own bolts and missiles pass through its own hull and rotating sections.
-            if self.rows.is_part_of(row, b.shooters[i]) {
+            if self.rows.is_part_of(index as usize, b.shooters[i]) {
                 continue;
             }
-            let (surface_t, volume) = match self.rows.surface(row) {
-                Some(surface) => match self.surface_entry(surface, row, i, delta) {
+            let (surface_t, volume) = match self.rows.surface_at(index as usize) {
+                Some(surface) => match self.surface_entry(surface, index, i, delta) {
                     Some((t, k)) => (t, k as i32),
                     None => continue, // the bolt passes the big hull's volumes
                 },
+                None if j >= self.sweep_rows.len() => continue, // a rotating section is nothing but its surface
                 None => (-1.0, -1),
             };
             if hull_range[i].1 == hull_range[i].0 {
                 hull_range[i] = (kept_hulls.len() as i32, kept_hulls.len() as i32);
             }
             let slot = *slot_of_hull.entry(j).or_insert_with(|| {
-                hull_list.push(self.sweep_rows[j]);
+                hull_list.push(index);
                 (hull_list.len() - 1) as i32
             });
             kept_hulls.push(slot);
@@ -284,17 +286,29 @@ impl ScsSimCore {
 }
 
 impl ScsSimCore {
-    // Where bolt `i`'s path this tick enters `surface`, row `row`'s big hull, as a fraction of it, and the volume it
+    // How many hulls the hit sweep takes: the sweep rows, then the rotating sections of the tier's capitals.
+    fn swept_count(&self) -> usize {
+        self.sweep_rows.len() + self.rows.far_parts.len()
+    }
+
+    // The sweep's hull `k`, as `Rows::hull_at`'s index.
+    fn swept(&self, k: usize) -> Option<u32> {
+        match k.checked_sub(self.sweep_rows.len()) {
+            None => Some(self.sweep_rows[k]),
+            Some(part) => (part < self.rows.far_parts.len()).then(|| self.rows.part_index(part)),
+        }
+    }
+
+    // Where bolt `i`'s path this tick enters `surface`, big hull `index`'s, as a fraction of it, and the volume it
     // enters (a capital's section), or none: the path taken into the hull's frame at its pose this tick, the hull's
     // own move off its end, as `HitResolver` does.
-    fn surface_entry(&self, surface: &crate::rows::Surface, row: usize, i: usize, delta: f64) -> Option<(f64, usize)> {
+    fn surface_entry(&self, surface: &crate::rows::Surface, index: u32, i: usize, delta: f64) -> Option<(f64, usize)> {
         let b = &self.bolts;
         let start = sub(b.positions[i], b.last_steps[i]);
-        let at = self.rows.positions[row];
-        let moved = add(at, crate::v3::scale(self.rows.velocities[row], delta as f32));
-        let basis = &self.rows.bases[row];
-        let a = crate::surface::into_body(basis, at, start);
-        let end = crate::surface::into_body(basis, moved, b.positions[i]);
+        let hull = self.rows.hull_at(index);
+        let moved = add(hull.origin, crate::v3::scale(hull.velocity, delta as f32));
+        let a = crate::surface::into_body(hull.basis, hull.origin, start);
+        let end = crate::surface::into_body(hull.basis, moved, b.positions[i]);
         crate::surface::sweep(surface, a, end, b.radii[i])
     }
 }

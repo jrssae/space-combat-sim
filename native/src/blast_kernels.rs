@@ -3,16 +3,18 @@
 // a mine); the native blast batch (M10-T76, `blast_batch.rs`) lands the damage and the push. Engine-free
 // (test_sim_core reads this file): rows in, plain numbers out, no statics, no threads, the same answer however many threads
 // the core runs.
-use godot::builtin::Vector3;
+use godot::builtin::{Basis, Vector3};
 
-use crate::rows::{FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
+use crate::rows::{FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows, Surface};
 use crate::surface::{from_body, into_body, nearest};
+use crate::v3::{length, sub};
 
-/// One hull a blast reaches: its row, how far its nearest hit volume is from the blast's centre (a big hull's surface, else
-/// its bounding sphere; 0 inside), that nearest point in the World, and the surface volume it lies on (-1 for a sphere).
+/// One hull a blast reaches: its index (`Rows::hull_at`: a row, or a far capital's rotating section), how far its nearest hit
+/// volume is from the blast's centre (a big hull's surface, else its bounding sphere; 0 inside), that nearest point in the
+/// World, and the surface volume it lies on (-1 for a sphere).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reached {
-    pub row: u32,
+    pub hull: u32,
     pub distance: f64,
     pub point: Vector3,
     pub volume: i32,
@@ -25,7 +27,7 @@ pub fn can_hurt(flags: u32) -> bool {
 }
 
 /// The hulls of `hull_rows` (the sweep's order: near hulls, then tier rows) whose nearest hit volume lies closer than
-/// `radius` to `centre`, appended to `out` in that order.
+/// `radius` to `centre`, appended to `out` in that order, then the rotating sections of the tier's capitals, which have no row.
 pub fn reach(rows: &Rows, hull_rows: &[u32], centre: Vector3, radius: f64, out: &mut Vec<Reached>) {
     if !radius.is_finite() || radius <= 0.0 {
         return;
@@ -49,17 +51,7 @@ pub fn reach(rows: &Rows, hull_rows: &[u32], centre: Vector3, radius: f64, out: 
             continue;
         }
         if let Some(s) = rows.surface(j) {
-            let basis = &rows.bases[j];
-            if let Some((d, q, k)) = nearest(s, into_body(basis, p, centre))
-                && d < radius
-            {
-                out.push(Reached {
-                    row: r,
-                    distance: d,
-                    point: from_body(basis, p, q),
-                    volume: k as i32,
-                });
-            }
+            out.extend(on_surface(r, s, &rows.bases[j], p, centre, radius));
             continue;
         }
         let distance = sphere_gap.max(0.0);
@@ -75,12 +67,23 @@ pub fn reach(rows: &Rows, hull_rows: &[u32], centre: Vector3, radius: f64, out: 
             centre
         };
         out.push(Reached {
-            row: r,
+            hull: r,
             distance,
             point,
             volume: -1,
         });
     }
+    for (index, piece) in rows.far_pieces() {
+        if f64::from(length(sub(piece.origin, centre))) - piece.surface.reach < radius {
+            out.extend(on_surface(index, piece.surface, piece.basis, piece.origin, centre, radius));
+        }
+    }
+}
+
+// Hull `index` as a blast reaches its surface `s`, standing at `basis`, `origin`; none when its nearest volume is not within `radius`.
+fn on_surface(index: u32, s: &Surface, basis: &Basis, origin: Vector3, centre: Vector3, radius: f64) -> Option<Reached> {
+    let (distance, q, k) = nearest(s, into_body(basis, origin, centre))?;
+    (distance < radius).then(|| Reached { hull: index, distance, point: from_body(basis, origin, q), volume: k as i32 })
 }
 
 #[cfg(test)]

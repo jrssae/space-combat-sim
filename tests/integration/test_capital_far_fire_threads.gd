@@ -118,14 +118,14 @@ func _fleet(threads: int, step: StringName = &"threaded") -> Dictionary:
 		for cap: CapitalShip in caps:
 			var st: Dictionary = core.tier_state(cap.get_instance_id())
 			text += str(st.get("position")) + str(st.get("basis"))
-			text += str(core.capital_rotor_turns(cap.get_instance_id())) + str(core.far_part_pose(cap.rotors[0].get_instance_id()))
+			text += str(core.capital_rotor_turns(cap.get_instance_id())) + str(core.far_pose(cap.rotors[0].get_instance_id()))
 		digests.append(text.hash())
 		rows.set_far_log(true)
 		roll_us.append(float(rows.far_us()))
 		land_us.append(float(guns.far.land_us))
 	var end: PackedInt64Array = rows.far_readouts()
 	if threads == 1:
-		gut.p("a drum at the end: %s, its turn %s" % [core.far_part_pose(caps[0].rotors[0].get_instance_id()), core.capital_rotor_turns(caps[0].get_instance_id())])
+		gut.p("a drum at the end: %s, its turn %s" % [core.far_pose(caps[0].rotors[0].get_instance_id()), core.capital_rotor_turns(caps[0].get_instance_id())])
 		roll_us.sort()
 		land_us.sort()
 		var mean := func(a: Array[float]) -> float:

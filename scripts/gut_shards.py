@@ -163,6 +163,7 @@ WEIGHTS: dict[str, float] = {
     "integration/test_rocks_and_mines.gd": 24,
     "integration/test_frame_return.gd": 23,
     "integration/test_capital_far_fire_threads.gd": 22,
+    "integration/test_far_drum_hits.gd": 20,
     "integration/test_free_flight_all_ships.gd": 60,
     "integration/test_mine_field_threads.gd": 21,
     "integration/test_capital_gun_pairs.gd": 20,  # as measured on oscar

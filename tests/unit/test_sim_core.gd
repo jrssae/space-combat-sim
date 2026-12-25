@@ -94,11 +94,11 @@ const CAPITAL_INTERCEPT_USE_ALLOWED: Array[String] = ["use std::collections::", 
 const DOCK_KERNEL_FILE: String = "res://native/src/dock_kernels.rs"
 const DOCK_KERNEL_USER: String = "res://native/src/dock_rows.rs"
 const DOCK_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]
-## The blast model's reach (M10-T09): which hulls a blast touches, held to the kernels' rules; it imports the row tables, the
-## surfaces' maths and nothing else. The shell (`blast_rows.rs`) is what GDScript reaches.
+## Which hulls a blast touches, held to the kernels' rules. The shell (`blast_rows.rs`) is what GDScript reaches.
 const BLAST_KERNEL_FILE: String = "res://native/src/blast_kernels.rs"
 const BLAST_KERNEL_USER: String = "res://native/src/blast_rows.rs"
-const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use crate::rows::", "use crate::surface::"]
+const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
+		"use crate::v3::"]
 ## The capital beams (M10-T12): the emitters' cycle, pick and line, held to the kernels' rules; they import the row tables, the
 ## surfaces' maths and the vector maths only. The shell (`beam_rows.rs`) is what GDScript reaches.
 const BEAM_KERNEL_FILE: String = "res://native/src/beam_kernels.rs"

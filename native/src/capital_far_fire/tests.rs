@@ -214,7 +214,7 @@ fn a_line_meets_the_drum_of_a_far_hull_that_has_no_row() {
     let mut drum = hull();
     drum.named_by = 2;
     rows.surfaces = Some(Arc::new(HashMap::from_iter([(2, Arc::new(hull())), (3, Arc::new(drum))])));
-    rows.far_parts.push(crate::rows::FarPart { body: 3, hull: -30, basis: Basis::IDENTITY, origin: v(0.0, 0.0, -1700.0) });
+    rows.far_parts.push(crate::rows::FarPart { body: 3, hull: -30, basis: Basis::IDENTITY, origin: v(0.0, 0.0, -1700.0), velocity: Vector3::ZERO });
     let world = GunWorld {
         rows: &rows,
         hull_rows: &[],

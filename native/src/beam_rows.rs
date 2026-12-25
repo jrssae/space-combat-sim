@@ -511,12 +511,12 @@ impl ScsBeamRows {
         self.hit_bodies.clear();
         self.land_us = 0.0;
         for h in &self.hits {
-            let j = h.row as usize;
+            let met = rows.hull_at(h.hull);
             emitters.push(h.beam as i32);
-            hulls.push(rows.hull_ids[j]);
-            bodies.push(rows.body_ids[j]);
-            self.hit_hulls.push(rows.hull_ids[j]);
-            self.hit_bodies.push(rows.body_ids[j]);
+            hulls.push(met.hull);
+            bodies.push(met.body);
+            self.hit_hulls.push(met.hull);
+            self.hit_bodies.push(met.body);
             points.push(h.point);
             volumes.push(h.volume);
             damage.push(h.damage);
@@ -592,7 +592,8 @@ impl ScsBeamRows {
     }
 
     // The hits from `start` as the batch takes them: each one's target, shooter and their factions, the shooter's disguise,
-    // and the point in the hit body's frame (read from the engine once a body, on the main thread) when its target needs it.
+    // and the point in the hit body's frame (once a body: from the rows for one in the tier, else read from the engine, on the main
+    // thread) when its target needs it.
     fn gather(&mut self, core: &Gd<ScsSimCore>, store: &Gd<ScsDamageStore>, start: usize) {
         self.land_hits.clear();
         let core = core.bind();
@@ -608,6 +609,9 @@ impl ScsBeamRows {
             let needs_frame = store.targets.get(&target).is_some_and(|t| t.route != dl::ROUTE_PLAIN || t.layout != 0);
             let local = if needs_frame {
                 let frame = *frames.entry(body).or_insert_with(|| {
+                    if let Some(far) = core.far_frame(body) {
+                        return Some(far);
+                    }
                     let node = InstanceId::try_from_i64(body).and_then(|id| Gd::<Node3D>::try_from_instance_id(id).ok());
                     node.filter(|n| n.is_inside_tree()).map(|n| {
                         let x = n.get_global_transform();

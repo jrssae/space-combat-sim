@@ -70,6 +70,8 @@ pub struct Surface {
     pub spin_rad_s: f64,
     /// How far from its own +z axis the hull reaches (M7-T10): a ship flying round it keeps outside this.
     pub girth: f64,
+    /// How far its volumes reach from its body's origin, m: a path that passes further off cannot meet it.
+    pub reach: f64,
     /// A neutral port (M7-T55): it shelters a fleeing civilian of any people, not only its own (Babylon 5).
     pub port: bool,
     /// The body whose row names this hull (M7-T55: the drum is Babylon 5's), 0 for its own row's name.
@@ -97,14 +99,27 @@ pub struct Stealth {
     pub close_share: f64,
 }
 
-/// A rotating section of a capital in the low-attention tier, where it stands this tick: its body, that body's hull and its pose.
-/// It is no contact and has no row of its own: only a far shot's line meets it (`Rows::piece`).
+/// A rotating section of a capital in the low-attention tier, where it stands this tick: its body, that body's hull, its pose and
+/// its ship's velocity. It is no contact and has no row of its own, only shots meet it: a far one's line (`Rows::piece`), and a
+/// bolt, a beam or a blast in play, which know it by an index past the rows (`Rows::hull_at`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FarPart {
     pub body: i64,
     pub hull: i64,
     pub basis: Basis,
     pub origin: Vector3,
+    pub velocity: Vector3,
+}
+
+/// A hull a shot can meet, whether a row or a `FarPart` says where it stands and how it moves; `radius` bounds it.
+#[derive(Clone, Copy, Debug)]
+pub struct HullAt<'a> {
+    pub body: i64,
+    pub hull: i64,
+    pub basis: &'a Basis,
+    pub origin: Vector3,
+    pub velocity: Vector3,
+    pub radius: f64,
 }
 
 /// A body with a surface as a line meets it, whether a row or a `FarPart` says where it stands.
@@ -543,15 +558,54 @@ impl Rows {
             let surface = self.surface(r)?;
             return Some(Piece { body, hull: self.hull_ids[r], basis: &self.bases[r], origin: self.positions[r], surface });
         }
-        let part = &self.far_parts[self.far_parts.binary_search_by_key(&body, |p| p.body).ok()?];
-        let surface = HashMap::get(self.surfaces.as_ref()?, &body)?;
-        Some(Piece { body, hull: part.hull, basis: &part.basis, origin: part.origin, surface })
+        self.part_piece(&self.far_parts[self.far_parts.binary_search_by_key(&body, |p| p.body).ok()?])
     }
 
-    /// Whether row `r` is part of body `owner`: the body itself or a rotating section of its hull (a capital's drum, the
-    /// station's), so a ship's own shots pass through its own pieces.
-    pub fn is_part_of(&self, r: usize, owner: i64) -> bool {
-        self.body_ids.get(r) == Some(&owner) || self.surface(r).is_some_and(|s| s.named_by != 0 && s.named_by == owner)
+    fn part_piece<'a>(&'a self, part: &'a FarPart) -> Option<Piece<'a>> {
+        let surface = HashMap::get(self.surfaces.as_ref()?, &part.body)?;
+        Some(Piece { body: part.body, hull: part.hull, basis: &part.basis, origin: part.origin, surface })
+    }
+
+    /// The rotating sections of the tier's capitals as a line meets them, each with its index (`hull_at`).
+    pub fn far_pieces(&self) -> impl Iterator<Item = (u32, Piece<'_>)> {
+        self.far_parts.iter().enumerate().filter_map(|(k, part)| Some((self.part_index(k), self.part_piece(part)?)))
+    }
+
+    /// The index of `far_parts[k]` among the hulls: they follow the rows.
+    pub fn part_index(&self, k: usize) -> u32 {
+        (self.body_ids.len() + k) as u32
+    }
+
+    /// Hull `index`: that row, or past the rows a far capital's rotating section (`part_index`).
+    pub fn hull_at(&self, index: u32) -> HullAt<'_> {
+        let j = index as usize;
+        let Some(k) = j.checked_sub(self.body_ids.len()) else {
+            return HullAt {
+                body: self.body_ids[j],
+                hull: self.hull_ids[j],
+                basis: &self.bases[j],
+                origin: self.positions[j],
+                velocity: self.velocities[j],
+                radius: self.radii[j],
+            };
+        };
+        let part = &self.far_parts[k];
+        let radius = self.part_piece(part).map_or(0.0, |p| p.surface.reach);
+        HullAt { body: part.body, hull: part.hull, basis: &part.basis, origin: part.origin, velocity: part.velocity, radius }
+    }
+
+    /// Hull `index`'s surface (`hull_at`), when it has one.
+    pub fn surface_at(&self, index: usize) -> Option<&Surface> {
+        match index.checked_sub(self.body_ids.len()) {
+            None => self.surface(index),
+            Some(k) => self.part_piece(self.far_parts.get(k)?).map(|p| p.surface),
+        }
+    }
+
+    /// Whether hull `index` (`hull_at`) is part of body `owner`: the body itself or a rotating section of its hull (a capital's
+    /// drum, the station's), so a ship's own shots pass through its own pieces.
+    pub fn is_part_of(&self, index: usize, owner: i64) -> bool {
+        self.body_ids.get(index) == Some(&owner) || self.surface_at(index).is_some_and(|s| s.named_by != 0 && s.named_by == owner)
     }
 
     /// The row whose marker id is `id`, or -1.
@@ -771,6 +825,9 @@ impl Rows {
             if handle != 0 {
                 *v -= dv;
             }
+        }
+        for p in self.far_parts.iter_mut() {
+            p.velocity -= dv;
         }
     }
 }

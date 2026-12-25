@@ -3,6 +3,7 @@
 use godot::prelude::*;
 
 use crate::row_commands::{IdMap, IdSet};
+use crate::rows::FLAG_TIER;
 use crate::threads::Threads;
 use crate::v3::{col_b, col_c, neg, normalized};
 
@@ -96,6 +97,15 @@ impl ScsSimCore {
 
     pub(crate) fn touched_set(&self) -> &IdSet {
         &self.touched
+    }
+
+    /// Where body `body_id` flies when its node does not: a body in the tier or a rotating section of one, as the rows hold it.
+    /// None for a body in play.
+    pub fn far_frame(&self, body_id: i64) -> Option<(Basis, Vector3)> {
+        match usize::try_from(self.row_of_id(body_id)) {
+            Ok(r) => (self.rows.flags[r] & FLAG_TIER != 0).then(|| (self.rows.bases[r], self.rows.positions[r])),
+            Err(_) => self.rows.piece(body_id, None).map(|p| (*p.basis, p.origin)),
+        }
     }
 
     /// The row a kernel may read for body `body_id` between sync points, or -1: none when the body was touched since the
