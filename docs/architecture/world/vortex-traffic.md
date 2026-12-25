@@ -63,7 +63,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
 
 - **The rule** (`JumpCapability`, pure; the maintainer, 2026-11-13): only a jump-capable ship opens a point. `ShipSpec` has
   `can_open_jump_point` (false for every designed hull: the Starfuries, the raider, the nine civilian ships) and `jump_hold_range_m`
-  (0: twice the ship's length); `CapitalStandin.CLASSES` gives every class `can_open_jump_point: true`. Any other ship arrives or
+  (0: twice the ship's length); a capital's comes from its catalogue entry. Any other ship arrives or
   leaves through a gate or through an open point a capable ship holds, of any side. `JumpPointPool.open_for` / `open_with` take the
   `opener` and refuse one that cannot (`refused`); a point with no opener is a debug tool's (`vortex open`, a fighter's
   `transit arrive point`) or a test's, held by nothing.
@@ -88,7 +88,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   is the same as `via: "gate"`; a `jump` with no `via` is only for a capable ship, else an error), and optionally
   `carrier: {"class", "then"}`. An encounter pools file has `via: {"raid": "carrier" | "gate"}` and `carrier`; its `gate` share still
   sends raids through the gate while the player is within 25 km of it. `CarrierJumps` (one per World, the carriers pooled at load,
-  D22: 3 for a mission, 3 for the encounters) brings a capital stand-in (a cruiser by default) out of its own point where the raid
+  D22: 3 for a mission, 3 for the encounters) brings a carrier (the raiders' strike carrier) out of its own point where the raid
   comes in; fighters of one side arriving within 2 km in that second come out of the same point, each midway between its hull and
   the rim. Once they are out the carrier waits 2 s, leaves its arrival point to its time, opens a departure point 3 s of its 20 m/s ahead of
   its bow and leaves through it (or stays, `then: "stay"`), back to the pool at the ring. Its guns are silent; it can be shot. A
@@ -110,7 +110,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   (`refused_charging`). The recharge per class is data (`data/capitals/capitals.json`, `CapitalData.jump_recharge_s`: cruiser
   60 s, destroyer 90 s, carrier and dreadnought 120 s, the raiders' strike carrier 240 s, the longest). A jumpgate is no pool's point and needs
   no drive: a ship leaves through it whatever its drive's state. A pooled carrier comes into a raid charged (the jump in is
-  the one that empties it); one with no cradles (the cruiser stand-in) holds its course once its fighters are out, its
+  the one that empties it); one with no cradles holds its course once its fighters are out, its
   arrival point let go to close by its timing, and opens its point out when the drive is ready.
 - **Console.** `vortex collapse` (destroys the newest held point's opener), `transit carrier [-] [-] [none|follow]`; provider `vortex`
   gains `opener`, `hold_range_m`, `opener_distance_m`, `held`, `collapses`, `collapse_kills`, `last_collapse`; provider `carriers`.

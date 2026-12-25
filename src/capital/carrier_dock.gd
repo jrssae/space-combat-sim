@@ -144,7 +144,7 @@ func is_handling(ship: Ship) -> bool:
 	return ship != null and _held.has(ship.get_instance_id())
 
 
-## Whether the carrier can take fighters in: not a hulk (Q78). The bench's boxes always can.
+## Whether the carrier can take fighters in: not a hulk (Q78).
 func has_power() -> bool:
 	var body := get_parent() as CapitalBody
 	return body == null or not body.is_hulk()

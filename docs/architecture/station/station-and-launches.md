@@ -21,8 +21,8 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
 
 - **Placement.** `FarPropHost.place_station` builds a `Station` where the scenario's anchor puts the station (M6-T09) and dresses
   its visuals for the far field (`FarPropHost.dress_station`; the bodies never shrink). The node is shiftable and anchored, so
-  rebases and an off-anchor frame's drift move it with the anchor (D65). M4's `StationStandin` stays for the bench's
-  `station_scene` and the look tools only.
+  rebases and an off-anchor frame's drift move it with the anchor (D65). The bench's
+  `station_scene` and the look tools draw its model alone (`StationPieces`).
 - **Model.** The station is built from one asset, `Station.ASSET_ID` (`babylon5_station_ref`, about 20.5 km; the 8 km generated
   station and its scaled copy were removed in M10-T141). It is converted from Chris Kuhn's CC0 model in `assets/source/babylon5_classic/`: the one binary source in git (Git LFS,
   `.gdignore`d, so Godot neither imports nor exports it). CI's asset builds fetch it through `.github/actions/lfs-source`.

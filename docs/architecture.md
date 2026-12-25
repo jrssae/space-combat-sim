@@ -357,9 +357,9 @@ Read [17.9 The native flight step (T10, N4)](architecture/performance/native-fli
 
 Read [17.10 Far-ship dots and the node diet for AI ships (T11)](architecture/performance/native-flight.md) — section 17.10.
 
-### 17.11 Missile, beam, interceptor and mine stand-ins (T12)
+### 17.11 The battle's mines (T12)
 
-Read [17.11 Missile, beam, interceptor and mine stand-ins (T12)](architecture/performance/native-flight.md) — section 17.11.
+Read [17.11 The battle's mines (T12)](architecture/performance/native-flight.md) — section 17.11.
 
 ### 17.12 Jolt collision layers and far-ship interpolation (T14)
 

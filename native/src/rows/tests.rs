@@ -303,10 +303,9 @@ fn taking_positions_changes_only_the_positions_and_refuses_another_count() {
     assert_eq!(rows.positions, moved, "nothing changed by the refused call");
 }
 
-// M7-T62: a ship inside a station keeps its row (it flies on), but the brains' contact and broadcast lists and the tier's guns
-// pass it by.
+// M7-T62: a ship inside a station keeps its row (it flies on), but the brains' contact and broadcast lists pass it by.
 #[test]
-fn a_sheltered_row_is_out_of_the_brains_lists_and_the_tier_guns_pick() {
+fn a_sheltered_row_is_out_of_the_brains_lists() {
     let mut rows = rows_with(&[1, 2, 3, 4]);
     for at in 0..4 {
         rows.is_static[at] = false;
@@ -322,13 +321,9 @@ fn a_sheltered_row_is_out_of_the_brains_lists_and_the_tier_guns_pick() {
     field.build(&rows, &Bolts::default(), 500.0);
     assert_eq!(field.ship_rows, vec![0, 1, 3]);
     assert_eq!(field.broadcasters, vec![0, 1, 3]);
-    let hostile = vec![true; 3];
-    let pick = crate::tier_fire::nearest_hostile_fighter(&rows, &hostile, 0, rows.positions[2], 1.0e6, 0);
-    assert!(pick.is_some_and(|r| r != 2), "the nearest live fighter, not the sheltered one on the spot: {pick:?}");
     rows.flags[2] = FLAG_RIGID | FLAG_HULL | FLAG_HULL_ACTIVE;
     field.build(&rows, &Bolts::default(), 500.0);
     assert_eq!(field.ship_rows, vec![0, 1, 2, 3], "out of the station, a contact again");
-    assert_eq!(crate::tier_fire::nearest_hostile_fighter(&rows, &hostile, 0, rows.positions[2], 1.0e6, 0), Some(2));
 }
 
 // M10-T02: a renegade (faction 1) broadcasting the Earth Alliance (faction 0) transponder looks Earth Alliance to everyone
@@ -396,62 +391,6 @@ fn the_nearest_hostile_pick_is_fooled_by_a_transponder() {
     flags[1] = 0;
     let seen = pick(0, &flags);
     assert!(seen.contains(&1) && !seen.contains(&2), "revealed, the renegade is the nearest hostile: {seen:?}");
-}
-
-// M10-T02: a far capital's guns pick by the faction its own side perceives, so an Earth Alliance one passes a disguised
-// renegade by until it is revealed, while a renegade still engages the Earth Alliance.
-#[test]
-fn a_far_guns_pick_is_fooled_by_a_transponder_until_the_reveal() {
-    let mut rows = rows_with(&[1, 2, 3, 4]);
-    rows.faction_ix = vec![0, 1, 2, 0]; // a capital (EA), a renegade, a raider, an EA fighter
-    for at in 0..4 {
-        rows.is_static[at] = false;
-        rows.reach[at] = 100.0;
-        rows.radii[at] = 5.0;
-        rows.flags[at] = FLAG_TIER | FLAG_HULL;
-    }
-    rows.positions[1] = Vector3::new(10.0, 0.0, 0.0);
-    rows.positions[2] = Vector3::new(50.0, 0.0, 0.0);
-    rows.positions[3] = Vector3::new(5.0, 0.0, 0.0);
-    rows.flags[1] |= 1 << FLAG_DISGUISE_SHIFT; // broadcasts faction 0
-    let ea = [false, true, true];
-    let renegade = [true, false, true];
-    let at = rows.positions[0];
-    let pick = |rows: &Rows, hostile: &[bool], observer: u32| {
-        crate::tier_fire::nearest_hostile_fighter(rows, hostile, observer, at, 1.0e6, 1001)
-    };
-    assert_eq!(pick(&rows, &ea, 0), Some(2), "the disguised renegade is no target for the Earth Alliance");
-    assert_eq!(pick(&rows, &renegade, 1), Some(3), "a renegade still engages the Earth Alliance fighter");
-    rows.flags[1] = FLAG_TIER | FLAG_HULL; // revealed
-    assert_eq!(pick(&rows, &ea, 0), Some(1), "revealed, it is the nearest hostile");
-}
-
-// M10-T14: a near capital stand-in's missile strike and its guns pick by the faction its own side perceives, as the far
-// guns do, so a disguised renegade is passed by until it is revealed.
-#[test]
-fn a_near_strike_and_gun_pick_are_fooled_by_a_transponder_until_the_reveal() {
-    let mut rows = rows_with(&[1, 2, 3, 4]);
-    rows.faction_ix = vec![0, 1, 2, 0]; // a capital (EA), a renegade, a raider, an EA fighter
-    for at in 0..4 {
-        rows.is_static[at] = false;
-        rows.radii[at] = 5.0;
-        rows.flags[at] = FLAG_RIGID | FLAG_HULL | FLAG_HULL_ACTIVE;
-    }
-    rows.positions[0] = Vector3::ZERO;
-    rows.positions[1] = Vector3::new(100.0, 0.0, 0.0);
-    rows.positions[2] = Vector3::new(500.0, 0.0, 0.0);
-    rows.positions[3] = Vector3::new(50.0, 0.0, 0.0);
-    rows.flags[1] |= 1 << FLAG_DISGUISE_SHIFT; // broadcasts faction 0
-    let ea = [false, true, true];
-    let hull_rows = [0_u32, 1, 2, 3];
-    let fighters = [1_u32, 2, 3];
-    let strike = |rows: &Rows| crate::weapon_kernels::strike_target(rows, &hull_rows, &ea, 0, Vector3::ZERO);
-    let gun = |rows: &Rows| crate::weapon_kernels::retarget(rows, &fighters, &ea, 0, rows.body_ids[0], Vector3::ZERO);
-    assert_eq!(strike(&rows), rows.body_ids[2], "the disguised renegade is no strike target for the Earth Alliance");
-    assert_eq!(gun(&rows), rows.body_ids[2], "nor a gun's");
-    rows.flags[1] = FLAG_RIGID | FLAG_HULL | FLAG_HULL_ACTIVE; // revealed
-    assert_eq!(strike(&rows), rows.body_ids[1], "revealed, it is the nearest hostile");
-    assert_eq!(gun(&rows), rows.body_ids[1]);
 }
 
 #[test]

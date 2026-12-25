@@ -107,8 +107,7 @@ impl Tick<'_> {
             .map(|k| self.capitals[k].1.as_ref())
     }
 
-    // Whether row `j` is a warship a raider leaves alone (D12.10): a capital ship with a brain (the bench's stand-ins until
-    // T45 are not), no civilian.
+    // Whether row `j` is a warship a raider leaves alone (D12.10): a capital ship with a brain, no civilian.
     pub(super) fn raider_shuns(&self, j: usize) -> bool {
         self.raiders_ix == Some(self.rows.faction_ix[self.own_row])
             && self.rows.kinds.get(j).copied() == Some(KIND_CAPITAL)

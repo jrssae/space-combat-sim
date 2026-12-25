@@ -347,7 +347,6 @@ func test_a_mixed_fleet_is_real_ships_of_every_kind_and_leaves_nothing_behind() 
 			capitals.append(node as CapitalShip)
 	assert_eq(capitals.size(), kinds)
 	assert_eq(main.ships.alive().size(), 3 * kinds, "and nothing from a hangar")
-	assert_eq(main.bench.standins.capitals().size(), 0, "no boxes")
 	var drums: int = 0
 	var gun_pairs: int = 0
 	for cap: CapitalShip in capitals:

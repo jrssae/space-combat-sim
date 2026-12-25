@@ -75,7 +75,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   of sight away from the nearest working beam; opens to `open_m`; sets up again. A squadron (its flights, or the wing alone)
   that has lost `abort_share` (half) of the most ships it had (`WingDirector.capital_abort_of`) regroups `regroup_m` (5 km) off
   with its fire held, unless its scenario wing says `press` (B10). **Raiders never attack warships** (D12.10): a raider's attack
-  passes over a capital with a brain, and over one firing at it; the bench's stand-ins until T45 are not covered.
+  passes over a capital with a brain, and over one firing at it.
 - **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one and its drive is charged (booked with
   `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
   its hull fits (`GateFit`), asked of its traffic control; the brain flies for the far end of the point. Through the gate the control

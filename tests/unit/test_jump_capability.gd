@@ -1,6 +1,6 @@
 extends GutTest
 ## Who may open a jump point (M6-T23, `JumpCapability`): no designed fighter or civilian hull can (M10-T19's strike carrier can),
-## every capital stand-in can; a point holds within twice its opener's length by default (or its type's own range, or past its
+## a capital can; a point holds within twice its opener's length by default (or its type's own range, or past its
 ## hull's own anchor), and collapses when its opener is gone, destroyed, disabled or out of range, or a short hold after the
 ## opener went through its own ring. A collapse goes straight to the closing flash.
 
@@ -32,10 +32,10 @@ func test_no_designed_fighter_or_civilian_hull_can_open_a_jump_point() -> void:
 	assert_gte(specs, 12, "the Starfuries, the raider and the nine civilian hulls")
 
 
-func test_every_capital_stand_in_can_and_holds_within_twice_its_length_or_past_its_anchor() -> void:
-	for cls: StringName in CapitalStandin.CLASSES:
-		var cap: CapitalStandin = CapitalStandin.create(cls, Factions.RAIDERS, "TEST", Vector3.ZERO)
-		assert_true(JumpCapability.can_open(cap), "a %s stand-in opens points" % cls)
+func test_a_capital_holds_within_twice_its_length_or_past_its_anchor() -> void:
+	for cls: StringName in BoxCapital.CLASSES:
+		var cap: BoxCapital = BoxCapital.create(cls, Factions.RAIDERS, "TEST", Vector3.ZERO)
+		assert_true(JumpCapability.can_open(cap), "a %s opens points" % cls)
 		var anchor_m: float = (cap.jump_anchor["position"] as Vector3).length() if not cap.jump_anchor.is_empty() else 0.0
 		var wanted_m: float = maxf(2.0 * cap.length_m(), anchor_m + cap.length_m())
 		assert_almost_eq(JumpCapability.hold_range_of(cap), wanted_m, 1e-3, "%s: 2 x its length, or a length past its anchor" % cls)
@@ -91,9 +91,9 @@ func test_a_drive_needs_its_recharge_after_a_jump() -> void:
 	assert_true(JumpDrive.new().is_ready(0.0) and JumpDrive.new(-5.0).recharge_s == 0.0, "no recharge: always ready")
 
 
-func test_every_capital_stand_in_has_its_classes_drive() -> void:
-	for cls: StringName in CapitalStandin.CLASSES:
-		var cap: CapitalStandin = CapitalStandin.create(cls, Factions.RAIDERS, "TEST", Vector3.ZERO)
+func test_a_capital_has_its_classes_drive() -> void:
+	for cls: StringName in BoxCapital.CLASSES:
+		var cap: BoxCapital = BoxCapital.create(cls, Factions.RAIDERS, "TEST", Vector3.ZERO)
 		assert_eq(JumpCapability.drive_of(cap), cap.jump_drive)
 		assert_almost_eq(cap.jump_drive.recharge_s, CapitalData.jump_recharge_s(cls), 1e-6, "%s: its class's recharge" % cls)
 		assert_true(JumpCapability.drive_ready(cap, 0.0), "%s: charged as built" % cls)

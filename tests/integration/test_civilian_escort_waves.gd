@@ -176,7 +176,7 @@ func test_destroying_a_carrier_is_the_optional_objective() -> void:
 	assert_eq(api().objective_state(&"carrier"), ObjectiveBook.ACTIVE)
 	# Its death blast (a modest one, scaled to the strike carrier) takes the raiders near it; those out of its reach
 	# fight on, and the blast is small enough that some always are.
-	var blast: BlastSpec = BlastTable.capital_death(&"", carrier_run.carrier.carrier_class(), carrier_run.carrier.faction, "reactor")
+	var blast: BlastSpec = BlastTable.capital_death((carrier_run.carrier as CapitalShip).type_id, carrier_run.carrier.carrier_class(), carrier_run.carrier.faction, "reactor")
 	# A raider is only 60 points: a launched wave still hovering within 100 m of its carrier dies with it, so the carrier
 	# is killed once the raiders have headed for the civilian and most are clear of the blast.
 	var clear_m: float = blast.radius_m + 100.0

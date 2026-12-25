@@ -2,7 +2,7 @@ class_name Station
 extends Node3D
 ## Babylon 5 in the game (M7-T06, D74, AC5): the generated `babylon5_station_ref` (from a reference model) as a body ships fly around and
 ## into, placed where the system data puts the station (M6) and riding the free-falling frame with its anchor (D65), so it
-## stays where it is across rebases and drifts. It replaces M4's `StationStandin` in the game; `FarPropHost` places and
+## stays where it is across rebases and drifts. `FarPropHost` places and
 ## dresses it for the far field.
 ##
 ## - **The frame** is a kinematic body (`AnimatableBody3D`) that never moves in the station's frame; **the drum** is a second

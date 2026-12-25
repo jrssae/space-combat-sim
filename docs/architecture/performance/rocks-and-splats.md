@@ -27,7 +27,7 @@ native/src/contact_field.rs         + set_friendly_row; statics(..., faction, ..
   RID body, and `free_bodies` removes the rows with the bodies. The field keeps only its multimesh node; `on_rebased` still moves
   the RID bodies (a node rebase does not reach them), the rows move with the world.
 - **Live rocks (M6-T21).** Only the rocks a rigid hull could reach soon are live Jolt bodies (`RockBodies`, shared by the
-  stand-ins' field and `AsteroidBelt`): each tick, late (just before `sync_out`), the native `ScsRockStream` sweeps the core's
+  bench's field and `AsteroidBelt`): each tick, late (just before `sync_out`), the native `ScsRockStream` sweeps the core's
   rigid rows, seen in the owner's frame and moving against the rocks at the World's rest velocity, over a grid of the rocks
   that no rebase or drift changes. A rock within `0.25 s` of motion plus 20 m of a hull comes to life; one is demoted once no
   hull has been within that reach plus 10 % for 30 ticks (a hull destroyed against a rock leaves the rows before it leaves
@@ -35,9 +35,9 @@ native/src/contact_field.rs         + set_friendly_row; statics(..., faction, ..
   ones; a rock that comes back is placed under its owner exactly as one that lived along. The bodies stay in Jolt rather than
   leaving its space so no body is made again: Jolt orders contacts by body id, so the battle's bits hold. The hit sweep, the
   rams and the scan read the rows, never the bodies, so nothing about a hit or a ram on a rock changes.
-- **Mines.** `MineStandin` registers every mine in play (kind `MINE`, its layer's faction, the trigger's 50 m as its radius, the
-  director's world) when the belts are laid; a mine that goes off is unregistered at once, and laid again 10 s later it is
-  registered again with the same id at its place. Leaving the tree (`remove_mines`, the director's `clear`) unregisters the
+- **Mines.** `MineField` registers every mine in play (kind `MINE`, its layer's faction, the trigger's 50 m as its radius, the
+  field's world) when the belts are laid; a mine that goes off is unregistered at once, and laid again 10 s later it is
+  registered again with the same id at its place. Leaving the tree unregisters the
   rest. Mines are not solid rows: rams pass them, and the row (as big as the trigger) is not what a bolt hits. A touch, a shot
   at the 3 m body (the hit resolver keeps the belts' mines in its rock grid, after the rocks, M7-T64) or a blast sets one off.
 - **The scan.** Both paths append the static rows whole after the node rows (`append_array` of `StaticRows`' columns and of
@@ -76,12 +76,11 @@ tools/procgen/core/glb.py              a binary glTF writer (and a reader for te
 tools/procgen/core/paint_mesh.py (removed) the painted mesh: a hull's parts as one glb, the paint codes in the UVs, the manifest's paint_mesh (T31)
 tools/procgen/core/pieces.py           a big piece both ways: splat levels centred on their own centroids, and its painted mesh
 tools/procgen/assets/b5_station.py (replaced by babylon5_station.py, M7-T04) the Babylon 5 station stand-in (shape only): a turning drum and a stationary frame, 8 km
-tools/procgen/assets/capital_hulls.py  the capital stand-ins' boxes as splats and painted meshes
 assets/shaders/paint_mesh*.gdshader*   the paint shader: Style.shade_panels and GDGS's relight factor on the GPU
 src/rendering/paint_meshes.gd (removed) PaintMeshes: loads a painted mesh and puts one shared paint material on each surface (T31)
 src/rendering/paint_mesh_lights.gd (removed) PaintMeshLights (under Main): the light rig's 8 lights into every paint material, each frame (T31)
 src/rendering/render_piece.gd          RenderPiece: a piece's splat levels (by projected spacing) or its painted mesh
-src/perf/standins/station_standin.gd   StationStandin: the station's two pieces, the drum turning
+src/rendering/station_pieces.gd        StationPieces: the station's two pieces, the drum turning
 src/perf/station_scene.gd              StationScene (under Main): the station, 10 capitals, 80 fighters, the planet; `station_scene near|far|off`
 scripts/render_compare.sh              one scene one way, fullscreen, the 3D at 1 080 lines, measured like the fullscreen check
 scripts/probe_draw_calls.gd            what one hull costs in Godot's draw calls, by kind
@@ -107,8 +106,7 @@ scripts/probe_draw_calls.gd            what one hull costs in Godot's draw calls
   depth proxy hidden), or `hybrid` (splats near, the mesh past `settings.ship_mesh_beyond_m`, 400 m, back a tenth inside, decided
   by the `LodSwitcher` beside the far dot). Far dots stay on every path. The cockpit view keeps the OBJ it was built around. It
   applies live.
-- **The pieces.** A capital stand-in draws its box (the bench's), or with `set_look` the `capital_hulls` box as splats (1/300 of
-  the length apart, so about 60 000 a class, two coarser levels) or as its painted mesh (12 triangles). The station stand-in
+- **The pieces.** The station as first built
   (`b5_station`, from `docs/design-references.md`'s proportions: drum 1/9 of the 8 km length across and 42 % of it long, reactor,
   truss spine, funnel with three pairs of vanes, the top bar with its cargo modules clear of the drum, the command sphere with its
   ring, arms and masts, the forked bow) is two pieces, each four splat levels (4, 8, 16, 32 m; 1.38 million splats at LOD0) and a

@@ -53,8 +53,6 @@ const GATE_ARRIVALS_PER_TICK: int = BenchShips.GATE_ARRIVALS_PER_TICK
 
 var services: GameServices = null
 var probe: PerfProbe = null
-## The stand-in capitals the `transit` tool flies; no bench run uses them. Main makes them.
-var standins: StandinDirector = null
 ## The battle's rocks and mines, made at the first battle or typical run and kept.
 var field: BenchField = null
 ## Where reports go; a label is a path below it. The default moves to `user://reports/perf` in an exported build (`BenchPaths`).

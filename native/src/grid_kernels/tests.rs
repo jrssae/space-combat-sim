@@ -501,12 +501,6 @@ fn a_pulse_does_not_meet_another_pulse_or_its_own_side() {
     let mut hits = Vec::new();
     pulse_hits(&bolts, &table(), STRIDE, &mut scratch, &mut hits);
     assert_eq!(hits.iter().map(|h| (h.pulse, h.target)).collect::<Vec<_>>(), vec![(1, 2)], "{hits:?}");
-    // The capitals' stand-in interceptors (M4) leave the pulses alone too.
-    assert_eq!(crate::weapon_kernels::KIND_INTERCEPT, KIND_INTERCEPT);
-    let mut seen = Vec::new();
-    crate::weapon_kernels::intercept_candidates(&bolts, &[true, true, true, true], v(20.0, 0.0, 0.0), &mut seen);
-    assert_eq!(seen.iter().map(|c| c.bolt).collect::<Vec<_>>(), vec![2], "only the missile");
-    assert_eq!(crate::weapon_kernels::shots_in_flight(&bolts), 1);
 }
 
 #[test]

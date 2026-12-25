@@ -1,7 +1,7 @@
 class_name JumpCapability
 extends RefCounted
 ## Who may open a jump point and how long it holds (M6-T23, the maintainer's rule of 2026-11-13). Only a jump-capable ship opens
-## one: today the capital stand-ins; every designed hull (the Starfury, the raiders, the civilian ships) cannot, and arrives or
+## one: a capital whose class carries the drive; the small craft (the Starfury, the raiders, the civilian ships) cannot, and arrives or
 ## leaves through a jumpgate or through a point a capable ship holds open (any side's). Pure apart from reading the ship.
 ##
 ## After a jump the opener's drive needs its class's recharge before it opens another point (M8-T08, D83; `JumpDrive`); a

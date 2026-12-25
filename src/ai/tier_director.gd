@@ -26,7 +26,7 @@ extends Node
 ## Tier brains and fire (M4-T22): a tier fighter's hosted driver is handed to the tier (`AiPilotDriver.set_tiered`), so the
 ## AI step thinks for it at `tier_brain_hz` on the same contact grid as the near brains; its parked cannon's gate fires and
 ## the core rolls each shot against the pilot's target. The director lands those hits at the start of the next tick through
-## each target's `Damageable` (`land_hits`, which the stand-ins' far capitals use too); the core keeps each tier row's hull
+## each target's `Damageable` (`land_hits`); the core keeps each tier row's hull
 ## fraction in step with its `Damageable` (`note_hull`). A ship whose AI pilot the host does not step yet waits in Jolt until it does.
 ##
 ## The parked bodies and their handovers are `TierParking`; the console (provider `tier`) is `TierConsole`.
@@ -48,8 +48,6 @@ static var _damageables: Dictionary[int, Damageable] = {}
 
 var world: WorldFrame = null
 var ships: ShipPool = null
-## The battle's stand-ins (the capitals); null outside the main scene.
-var standins: StandinDirector = null
 ## Handovers so far, and the last tick's cost (wall clock, a readout).
 var promotions: int = 0
 var demotions: int = 0
@@ -65,8 +63,6 @@ var rams_landed: int = 0
 var _parking: TierParking = TierParking.new()
 var _ships_by_body: Dictionary[int, Combatant] = {}
 var _ships_known: int = -1
-var _capitals_by_body: Dictionary[int, CapitalStandin] = {}
-var _capitals_known: int = -1
 var _sim: SimCore = null
 var _period_given: int = -1
 ## Tier fighters' hits landed so far, and the last tick's landing cost (wall clock, a readout).
@@ -108,15 +104,14 @@ func _exit_tree() -> void:
 		_damageables.clear()
 
 
-## The director under `p_world`, made on first ask with the pool and the stand-ins it works for.
-static func attach(p_world: WorldFrame, p_ships: ShipPool, p_standins: StandinDirector = null) -> TierDirector:
+## The director under `p_world`, made on first ask with the pool it works for.
+static func attach(p_world: WorldFrame, p_ships: ShipPool) -> TierDirector:
 	var found := p_world.get_node_or_null(NodePath(NODE_NAME)) as TierDirector
 	if found != null:
 		return found
 	var made := TierDirector.new()
 	made.world = p_world
 	made.ships = p_ships
-	made.standins = p_standins
 	p_world.add_child(made)
 	return made
 
@@ -239,7 +234,7 @@ func demote_body(body_id: int) -> bool:
 	var c: Combatant = _ship_of(body_id)
 	if c != null:
 		return _counted(_parking.demote_ship(sim, c, world, ships))
-	var cap: CapitalBody = _capital_of(body_id)
+	var cap: CapitalBody = CapitalShip.of_body(body_id)
 	if cap != null:
 		return _counted(_parking.demote_capital(sim, cap, world))
 	return false
@@ -389,12 +384,11 @@ func cost_means() -> PackedFloat64Array:
 # The far capitals' rolls so far.
 func _capital_rolls() -> int:
 	var guns: CapitalGuns = CapitalGuns.of(world)
-	return (int(guns.far_readouts()[0]) if guns != null else 0) \
-			+ (standins.tier_group_rolls if standins != null and is_instance_valid(standins) else 0)
+	return int(guns.far_readouts()[0]) if guns != null else 0
 
 
 # The last tick's tier work into the sums: the integration and the fighters' rolls (the core and its cannons), this
-# tick's landing, and the far capitals' rolls (the stand-ins' weapon rows).
+# tick's landing, and the far capitals' rolls (`CapitalGuns`).
 func _sum_costs(sim: SimCore) -> void:
 	var fighters: int = int(sim.core.tier_fighters())
 	var capitals: int = int(sim.core.tier_capitals())
@@ -406,8 +400,7 @@ func _sum_costs(sim: SimCore) -> void:
 	var share: float = float(fighters) / float(fighters + capitals)
 	_cost_fighters_us += step_us * share + cannons_us + float(land_us)
 	var guns: CapitalGuns = CapitalGuns.of(world)
-	_cost_capitals_us += step_us * (1.0 - share) + (guns.far_us() if guns != null else 0.0) \
-			+ (standins.tier_fire_us() if standins != null and is_instance_valid(standins) else 0.0)
+	_cost_capitals_us += step_us * (1.0 - share) + (guns.far_us() if guns != null else 0.0)
 	_cost_fighter_rows += fighters
 	_cost_capital_rows += capitals
 	_cost_ticks += 1
@@ -483,22 +476,6 @@ func _ship_of(body_id: int) -> Combatant:
 		for c: Combatant in ships.all_ships():
 			_ships_by_body[c.ship.get_instance_id()] = c
 	return _ships_by_body.get(body_id)
-
-
-func _capital_of(body_id: int) -> CapitalBody:
-	var ship: CapitalShip = CapitalShip.of_body(body_id)
-	if ship != null:
-		return ship
-	if standins == null or not is_instance_valid(standins):
-		return null
-	var capitals: Array[CapitalStandin] = standins.capitals()
-	if capitals.size() != _capitals_known or not _capitals_by_body.has(body_id):
-		_capitals_known = capitals.size()
-		_capitals_by_body.clear()
-		for cap: CapitalStandin in capitals:
-			if is_instance_valid(cap):
-				_capitals_by_body[cap.get_instance_id()] = cap
-	return _capitals_by_body.get(body_id)
 
 
 ## The last frame's far proxy update on the CPU, us (M4-T23): the far dots' and the far hulls' refreshes.

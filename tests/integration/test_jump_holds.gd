@@ -1,5 +1,5 @@
 extends GutTest
-## Holding a jump point (M6-T23, the maintainer's rule), headless: a fighter cannot open a point, a capital stand-in can and holds
+## Holding a jump point (M6-T23, the maintainer's rule), headless: a fighter cannot open a point, a capital can and holds
 ## it; the point collapses with its closing flash and kills the ship in its funnel when its opener flies past its hold range
 ## (twice its length from the mouth) or is destroyed; an opener leaving through its own point holds it a few seconds for the
 ## ships behind it, then the point collapses on whatever is still inside.
@@ -9,7 +9,7 @@ const DT: float = 1.0 / 60.0
 
 var world: WorldFrame
 var raider: Combatant
-var cap: CapitalStandin
+var cap: BoxCapital
 var pool: JumpPointPool
 var transits: VortexTransits
 
@@ -27,7 +27,7 @@ func before_each() -> void:
 		ShipAssembly.OPT_AI: true,
 	})
 	world.spawn(raider.ship, world.to_universe(Vector3(0.0, 0.0, -1000.0)))
-	cap = CapitalStandin.create(&"cruiser", Factions.RAIDERS, "CRUISER 1", Vector3.ZERO)
+	cap = BoxCapital.create(&"cruiser", Factions.RAIDERS, "CRUISER 1", Vector3.ZERO)
 	world.spawn(cap, world.to_universe(Vector3.ZERO), Basis.IDENTITY)
 	pool = JumpPointPool.new()
 	pool.world = world
@@ -59,7 +59,7 @@ func test_a_fighter_cannot_open_a_point_and_a_capital_holds_its_own() -> void:
 	assert_eq(pool.open_count(), 0)
 	var point: JumpVortex = pool.open_for(world.to_universe(cap.global_position), Vector3.FORWARD, cap.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, cap)
-	assert_not_null(point, "a cruiser stand-in can")
+	assert_not_null(point, "a cruiser can")
 	assert_true(point.held)
 	assert_eq(point.opener, cap)
 	assert_almost_eq(point.hold_range_m, 600.0, 1e-3, "twice the cruiser's 300 m")

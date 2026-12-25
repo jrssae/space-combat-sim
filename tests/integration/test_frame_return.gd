@@ -142,12 +142,12 @@ func test_a_tour_stop_returns_the_frame() -> void:
 func test_mines_view_returns_the_frame() -> void:
 	await _start()
 	var near: Vector3 = _station().global_position + Vector3(3000.0, 0.0, 3000.0)
-	main.bench.standins.add_mines([{"offset": Vector3.ZERO, "faction": Factions.EARTH_ALLIANCE}], world.to_universe(near))
+	BenchField.attach(world).add_mines([{"offset": Vector3.ZERO, "faction": Factions.EARTH_ALLIANCE}], world.to_universe(near))
 	await _ticks(2)
 	await _leave("frame drop 500")
 	assert_true(_run("mines view 300").ok)
 	await _check_home("mines view")
-	var mines: MineField = main.bench.standins.mines()
+	var mines: MineField = BenchField.attach(world).mines()
 	assert_almost_eq(main.ship.global_position.distance_to(mines.position_of(0)), 300.0, 5.0, "300 m from the mine")
 
 

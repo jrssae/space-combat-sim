@@ -366,6 +366,10 @@ GUT_SLOW=1 SCS_RECORD_FIXTURES=1 .tools/godot/godot --headless --path . -s addon
     -gtest=res://tests/integration/test_weapon_rows_battle.gd
 ```
 
+**The capital stand-ins' own cases are history (M10-T45)**: the stand-ins and their weapon rows are gone. `turret_kernel.json` and
+`missile_kernel.json` are unchanged; the tests still read `turned_toward_seed_20` and `guidance_seed_31`, through `ScsWeaponMaths`.
+Nothing reads `seed_7`, `rebase_at_90`, `relation_changed_at_120` and `flights_seed_4` any more, which held the stand-ins' own fire.
+
 **M10-T105 added `capital_rotors`** (`test_capital_rotor_parity`): the turning pieces of an Omega, an Asimov, the test cruiser and a
 Primus over 600 ticks at 60 Hz, recorded from the GDScript path (`CapitalRotor.step`) before the core took it over: each piece's
 turn and pose every 30th tick, and on every tick whether its body moved in Jolt. The core has the same turns, the same ticks and the

@@ -178,3 +178,32 @@ func test_the_brake_holds_a_ship_on_a_point_under_the_pull() -> void:
 		var off: float = held[k].global_position.distance_to(points[k])
 		assert_lt(off, 0.05, "%s held its point within 5 cm (%.4f m)" % [held[k].flight_path(), off])
 		assert_lt(held[k].linear_velocity.length(), 1e-3, "and at rest")
+
+
+# A capital under way under the pull: its helm coasts within `COAST_BELOW_MPS` of its orders and burns back
+# past it, so the pull, which would carry a drifting hull several times as far off its cruise, never does.
+func test_a_capitals_helm_holds_its_cruise_against_the_pull() -> void:
+	const RUN_S: float = 120.0
+	assert_true(world.anchor_on_rail(system, &"post"))
+	CapitalFlight.attach(world)
+	var at := Vector3(0.0, 0.0, -30000.0)  # 30 km along the track: the residual pulls back toward the anchor
+	var cruise := Vector3(0.0, 0.0, -30.0)
+	var cap: CapitalShip = TierWorld.place_capital(world, &"ea_hyperion", Factions.RAIDERS, "TEST", at, cruise)
+	assert_not_null(cap, "run scripts/gen_assets.sh and import first")
+	if cap == null:
+		return
+	Engine.max_physics_steps_per_frame = roundi(SPEED_UP)
+	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
+	Engine.time_scale = SPEED_UP
+	var pace := JoltPace.new()  # many Jolt steps a frame: let the worker pool keep up
+	add_child_autofree(pace)
+	var drift := Vector3.ZERO  # what the pull alone would have added by now
+	var worst: float = 0.0
+	var t0: float = SimClock.now()
+	while SimClock.now() - t0 < RUN_S:
+		drift += world.environment_accel(cap.global_position) * DT
+		await get_tree().physics_frame
+		worst = maxf(worst, cap.linear_velocity.distance_to(cruise))
+	remove_child(pace)
+	assert_gt(drift.length(), 3.0 * PilotSteering.COAST_BELOW_MPS, "the pull alone would have moved its velocity by %.2f m/s" % drift.length())
+	assert_lt(worst, 1.1 * PilotSteering.COAST_BELOW_MPS, "its helm kept its cruise within its coasting band (%.3f m/s at worst)" % worst)

@@ -10,7 +10,7 @@ const ROCKS: int = 200
 
 var world: WorldFrame
 var projectiles: Node3D
-var standins: StandinDirector
+var bench: BenchField
 var sim: SimCore
 var drones: Array[TargetDrone] = []
 
@@ -24,12 +24,7 @@ func before_each() -> void:
 	projectiles = Node3D.new()
 	projectiles.name = "Projectiles"
 	world.add_child(projectiles)
-	standins = StandinDirector.new()
-	standins.name = "Standins"
-	standins.world = world
-	standins.projectiles = projectiles
-	world.add_child(standins)
-	standins.set_physics_process(false)
+	bench = BenchField.attach(world)
 	sim = SimCore.attach(world)
 	drones.clear()
 
@@ -48,11 +43,11 @@ func test_a_rebase_and_a_drift_leave_the_statics_answering_as_a_fresh_build() ->
 	for s: int in ROCKS:
 		rocks.append(GeneratedRocks.mixed_rock(Vector3(rng.randf_range(-6000.0, 6000.0), rng.randf_range(-1500.0, 1500.0),
 				rng.randf_range(-6000.0, 6000.0)), exp(rng.randf_range(log(20.0), log(200.0))), s))
-	var spheres: Array[Dictionary] = GeneratedRocks.spheres(standins.add_asteroids(rocks, world.to_universe(Vector3.ZERO)))
+	var spheres: Array[Dictionary] = GeneratedRocks.spheres(bench.add_asteroids(rocks, world.to_universe(Vector3.ZERO)))
 	var mine_rows: Array[Dictionary] = []
 	for i: int in 3:
 		mine_rows.append({"offset": (rocks[i]["offset"] as Vector3) + Vector3(0.0, -400.0, 0.0), "faction": Factions.RAIDERS})
-	standins.add_mines(mine_rows, world.to_universe(Vector3.ZERO))
+	bench.add_mines(mine_rows, world.to_universe(Vector3.ZERO))
 	# Drones skimming past rocks' spheres 7 m off their faces (the ram broad phase pairs them, nothing rams: they are
 	# invulnerable), and bolts closing on rocks.
 	var step: int = floori(spheres.size() / 20.0)

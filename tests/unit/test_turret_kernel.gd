@@ -1,27 +1,16 @@
 extends TestSteps
-## The turret kernels on the core's rows (M4-T20, architecture §17.13): a gun's target pick, aim step and fire gate, an
-## interceptor's pick, and a capital's strike target for its beams and missiles run natively over the rows, bit for bit with
-## the native recording (first taken from the GDScript stand-ins before M4-T37 removed them;
-## `tests/fixtures/parity/turret_kernel.json`). The aim maths (`InterceptMath.solve`, the limited turn, the angle) are
-## compared on seeded inputs (the turn with what the GDScript `TurretStandin.turned_toward`, since removed, gave:
-## `turret_kernel.json`'s `turned_toward_seed_20`, on Linux's libm); a seeded miniature battle
-## must log the recorded picks, axes, aim errors, fire ticks, bolts, kills, beams and launches every tick, also across a
-## rebase between the sync and the step and a relation changed mid-run.
+## The guns' aim maths (`InterceptMath.solve`, the limited turn, the angle) run natively, compared on seeded inputs with the
+## GDScript's (the turn with `tests/fixtures/parity/turret_kernel.json`'s `turned_toward_seed_20`, on Linux's libm); and the
+## defensive turrets' mounts fly on the core's rows (architecture §17.13).
 
-const NATIVE_CLASS: StringName = &"ScsWeaponRows"
-
-var _saved: Dictionary = {}
-
-
-func before_each() -> void:
-	for key: StringName in WeaponRowsScene.SETTINGS:
-		_saved[key] = Settings.get_value(key)
+const NATIVE_CLASS: StringName = &"ScsWeaponMaths"
+# The gun of the recording.
+const MUZZLE_SPEED_MPS: float = 1000.0
+const BOLT_LIFETIME_S: float = 4.2
+const TURN_RATE_RAD_S: float = PI / 6.0
 
 
 func after_each() -> void:
-	for key: StringName in _saved:
-		Settings.set_value(key, _saved[key])
-	MissileStandin.native_rows = null
 	StaticRows.clear()
 	ContactScan.invalidate()
 	Factions.reset()
@@ -43,7 +32,7 @@ static func _unit(rng: RandomNumberGenerator) -> Vector3:
 
 
 func test_the_aim_maths_match_the_recorded_aim_bit_for_bit() -> void:
-	var rows: Object = ClassDB.instantiate(NATIVE_CLASS)
+	var maths: Object = ClassDB.instantiate(NATIVE_CLASS)
 	var recorded: Variant = ParityFixture.stored(FIXTURE, "turned_toward_seed_20")
 	assert_not_null(recorded, "the turns were recorded")
 	if recorded == null:
@@ -63,10 +52,10 @@ func test_the_aim_maths_match_the_recorded_aim_bit_for_bit() -> void:
 			target = at  # on top of the shooter
 		var shooter_v := _unit(rng) * rng.randf_range(0.0, 60.0)
 		var target_v := _unit(rng) * rng.randf_range(0.0, 1200.0)  # some outrun the bolt
-		var lead: Dictionary = InterceptMath.solve(at, shooter_v, target, target_v, TurretStandin.MUZZLE_SPEED_MPS,
-				TurretStandin.BOLT_LIFETIME_S)
-		var native: Vector4 = rows.solve_aim(at, shooter_v, target, target_v, TurretStandin.MUZZLE_SPEED_MPS,
-				TurretStandin.BOLT_LIFETIME_S)
+		var lead: Dictionary = InterceptMath.solve(at, shooter_v, target, target_v, MUZZLE_SPEED_MPS,
+				BOLT_LIFETIME_S)
+		var native: Vector4 = maths.solve_aim(at, shooter_v, target, target_v, MUZZLE_SPEED_MPS,
+				BOLT_LIFETIME_S)
 		var aim: Vector3 = lead["aim_dir"]
 		if var_to_bytes(aim) != var_to_bytes(Vector3(native.x, native.y, native.z)) or float(lead["ok"]) != native.w:
 			mismatches.append("solve %d: %s %s against %s" % [i, aim, lead["ok"], native])
@@ -76,127 +65,20 @@ func test_the_aim_maths_match_the_recorded_aim_bit_for_bit() -> void:
 			wanted = from  # no turn at all
 		elif i % 40 == 1:
 			wanted = -from  # straight behind: the fallback axis
-		var max_angle: float = rng.randf_range(0.0, 0.2) if i % 9 != 0 else TurretStandin.TURN_RATE_RAD_S / 60.0
+		var max_angle: float = rng.randf_range(0.0, 0.2) if i % 9 != 0 else TURN_RATE_RAD_S / 60.0
 		var turned := Vector3((recorded as Array)[i][0], (recorded as Array)[i][1], (recorded as Array)[i][2])
-		var turned_native: Vector3 = rows.turned_toward(from, wanted, max_angle)
+		var turned_native: Vector3 = maths.turned_toward(from, wanted, max_angle)
 		var turn_ulps: int = UlpCompare.distance(turned, turned_native, 1.0)  # a unit vector: its components count in the ULP of 1
 		worst_turn = maxi(worst_turn, turn_ulps)
 		if turn_ulps > AIM_ULPS:
 			mismatches.append("turn %d: %s against %s (%d ULP)" % [i, turned, turned_native, turn_ulps])
-		var angle_ulps: int = UlpCompare.distance32(from.angle_to(wanted), rows.angle_to(from, wanted))
+		var angle_ulps: int = UlpCompare.distance32(from.angle_to(wanted), maths.angle_to(from, wanted))
 		worst_angle = maxi(worst_angle, angle_ulps)
 		if angle_ulps > AIM_ULPS:
 			mismatches.append("angle %d (%d ULP)" % [i, angle_ulps])
 	gut.p("the turn worst %d ULP, the angle %d ULP from the engine's" % [worst_turn, worst_angle])
 	assert_eq(mismatches.size(), 0, "the native aim maths equal the recorded ones (the turn and angle within AIM_ULPS): %s" % [
 			mismatches.slice(0, 5)])
-
-
-func test_a_seeded_battle_gives_the_recorded_picks_aims_fire_ticks_and_kills() -> void:
-	var native: WeaponRowsScene = WeaponRowsScene.build(self, 7)
-	native.run(600)
-	assert_eq(native.director.weapons_path(), &"native", "the run is on the native rows")
-	native.dispose()
-	_assert_recorded("seed_7", native.log, _seeded_run.bind(7, 600, 0))
-	# The scene exercised every part: picks, shots, kills, beams, launches and mines.
-	var reference: WeaponRowsScene = native
-	var last: Dictionary = reference.log[reference.log.size() - 1]
-	var counts: Array = last["counts"]
-	assert_gt(int(counts[0]), 10, "interceptors shot things down: %s" % [counts])
-	assert_gt(int(counts[1]), 0, "missiles among them")
-	assert_gt(int(counts[2]), 0, "beams fired")
-	assert_gt(int(counts[3]), 0, "missiles were launched")
-	var fired: int = 0
-	for entry: Dictionary in reference.log:
-		for made: Array in entry["made"]:
-			fired += 1 if made[0] == String(Projectile.KIND_BOLT) else 0
-	assert_gt(fired, 50, "the guns fired")
-
-
-func test_a_rebase_between_the_sync_and_the_step_changes_nothing() -> void:
-	var native: WeaponRowsScene = WeaponRowsScene.build(self, 11)
-	native.rebase_at = 90
-	native.run(240)
-	assert_eq(native.director.weapons_path(), &"native")
-	native.dispose()
-	_assert_recorded("rebase_at_90", native.log, _seeded_run.bind(11, 240, 90))
-
-
-func test_a_relation_changed_mid_run_is_followed_the_same_tick() -> void:
-	var native_log: Array = _relation_run()
-	_assert_recorded("relation_changed_at_120", native_log, _relation_run)
-	# Within a retarget (six ticks) every gun has let go: the rows read the new table.
-	var after: Dictionary = native_log[130]
-	var held: int = 0
-	for turret: Array in after["turrets"]:
-		if turret.size() == 5 and turret[1] != "":
-			held += 1
-	assert_eq(held, 0, "no gun holds a target once no side is hostile")
-
-
-func test_turrets_of_a_capital_that_is_not_bound_are_refused() -> void:
-	var rows: Object = ClassDB.instantiate(NATIVE_CLASS)
-	rows.set_capitals(PackedInt64Array([0, 0]))
-	var ok: bool = rows.set_turrets(PackedInt32Array([0, 2]), PackedVector3Array([Vector3.ZERO, Vector3.ZERO]),
-			PackedByteArray([0, 0]))
-	assert_engine_error("capital", "a turret of capital 2 of 2 is refused, saying why")
-	assert_false(ok, "refused")
-	ok = rows.set_turrets(PackedInt32Array([0, -1]), PackedVector3Array([Vector3.ZERO, Vector3.ZERO]), PackedByteArray([0, 0]))
-	assert_engine_error("capital", "a negative capital is refused, saying why")
-	assert_false(ok)
-	assert_true(rows.set_turrets(PackedInt32Array([0, 1]), PackedVector3Array([Vector3.ZERO, Vector3.ZERO]),
-			PackedByteArray([0, 1])), "bound capitals are taken")
-	var out: Array = rows.step(1, 100.0, 1.0 / 60.0, 30, 120, 0, 2, 60)  # M4-T22 fix round 1: the ticks per second
-	assert_eq((out[0] as PackedInt32Array).size(), 0, "no core: nothing fires, nothing breaks")
-
-
-# Seed 17's scene for 120 ticks, then no side hostile for 120 more (the console's `relation` command changes the live table
-# in place): its log.
-func _relation_run() -> Array:
-	var scene: WeaponRowsScene = WeaponRowsScene.build(self, 17)
-	scene.run(120)
-	assert_eq(Factions.table().set_relation(Factions.EARTH_ALLIANCE, Factions.RAIDERS, Factions.Relation.NEUTRAL), "")
-	scene.run(120)
-	assert_eq(scene.director.weapons_path(), &"native")
-	var out: Array = scene.log
-	scene.dispose()
-	Factions.reset()
-	return out
-
-
-# The scene of `seed_value` run `ticks` ticks (rebased at `rebase_at`, 0 for none) and taken out of the tree: its log.
-func _seeded_run(seed_value: int, ticks: int, rebase_at: int) -> Array:
-	var scene: WeaponRowsScene = WeaponRowsScene.build(self, seed_value)
-	scene.rebase_at = rebase_at
-	scene.run(ticks)
-	scene.dispose()
-	return scene.log
-
-
-# Fails at the first tick whose entry differs from the recorded log (first the GDScript stand-ins'; re-recorded from the native
-# rows at M7-T64, when mine blasts began to chain). In the Windows mode (M9-T05) the scene's moves use the engine's trig,
-# so the log is held to a second run of itself (`again` gives its log) instead.
-func _assert_recorded(case: String, log: Array, again: Callable) -> void:
-	var got: Array = WeaponRowsScene.digests(log)
-	if not ParityFixture.exact():
-		var second: Array = WeaponRowsScene.digests(again.call())
-		assert_eq(second.size(), got.size(), "%s, Windows mode: as many ticks in a second run" % case)
-		for t: int in mini(got.size(), second.size()):
-			if got[t] != second[t]:
-				fail_test("%s, Windows mode: tick %d differs in a second run: %s" % [case, t, var_to_str(log[t]).left(400)])
-				return
-		pass_test("%s, Windows mode: %d ticks equal a second run byte for byte" % [case, got.size()])
-		return
-	var recorded: Variant = ParityFixture.rerecorded(FIXTURE, case, got)
-	assert_not_null(recorded, "%s: the log was recorded" % case)
-	if recorded == null:
-		return
-	assert_eq(got.size(), (recorded as Array).size(), "%s: as many ticks as the recording" % case)
-	for t: int in mini(got.size(), (recorded as Array).size()):
-		if got[t] != recorded[t]:
-			fail_test("%s: tick %d differs from the recording: %s" % [case, t, var_to_str(log[t]).left(400)])
-			return
-	pass_test("%s: %d ticks equal the recording byte for byte" % [case, got.size()])
 
 
 # --- the defensive turrets' mounts (M5-T21, D61) -------------------------------------------------------------------------

@@ -76,7 +76,7 @@ func test_the_data_names_the_three_minbari_hulls() -> void:
 func test_a_pooled_ships_level_survives_the_far_tier_and_back() -> void:
 	pool.prepare(NIAL, 1)
 	pool.prepare(ShipPool.DEFAULT_TYPE, 1)
-	TierDirector.attach(world, pool, null)
+	TierDirector.attach(world, pool)
 	var nial: Combatant = _take(NIAL, Vector3(0.0, 0.0, -15000.0))
 	var raider: Combatant = _take(ShipPool.DEFAULT_TYPE, Vector3(500.0, 0.0, -15000.0))
 	await _ticks(4)

@@ -3,11 +3,15 @@ extends TestSteps
 ## AI step's job, fires through its cannon's own gate and resolves each shot as a seeded to-hit roll from the shot's
 ## geometry and the shooter's skill, the damage landing through the target's `Damageable` with no bolt row; a near ship's
 ## bolt hits a tier row; a tier kill goes through the destruction director (pool release, the event with its blast); a far
-## capital's guns and beams roll once a second, its interceptors remove hostile missiles in reach and its launches resolve
-## at launch. Every test runs on the threaded step (M4-T37 ended Q54's both-schedules rule).
+## capital's guns roll once a second, its rounds land on arrival and its target's interceptors take some of them. Every test runs on the threaded step (M4-T37 ended Q54's both-schedules rule).
 
 const SCHEDULES: Array[StringName] = [&"threaded"]  # M4-T37: the inline step and Q54's both-schedules rule are gone
 const RADIUS_M: float = 10000.0
+## `CapitalGuns.far_readouts` fields: the ships' rolls, the rounds launched, those shot down and those in flight.
+const FAR_ROLLS: int = 0
+const FAR_ROUNDS: int = 2
+const FAR_ROUNDS_DOWN: int = 4
+const FAR_FLYING: int = 7
 
 var w: TierWorld
 var _saved: Dictionary = {}
@@ -235,75 +239,48 @@ func test_a_near_death_carries_its_blast_too() -> void:
 # --- far capitals ---------------------------------------------------------------------------------------------------------
 
 
-func test_a_tier_capitals_guns_and_beams_roll_once_a_second_against_fighters_in_range() -> void:
+func test_a_tier_capitals_guns_roll_once_a_second_against_fighters_in_range() -> void:
 	for schedule: StringName in SCHEDULES:
 		await _world(2, 0)
 		_use_schedule(schedule)
-		var cap: CapitalStandin = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", Vector3(0.0, 0.0, -20000.0))
+		var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", Vector3(0.0, 0.0, -20000.0))
 		cap.damageable.invulnerable = true
 		var raider: Combatant = w.pool.acquire("PREY", w.world.to_universe(Vector3(0.0, 300.0, -21500.0)), Basis.IDENTITY,
 				Vector3.ZERO, IdleBrain.new())
 		raider.damageable.invulnerable = true
 		await _ticks(6)
 		assert_true(cap.is_tier_parked() and _tiered(raider), "%s: the cruiser and its prey are tier rows" % schedule)
-		var rolls_before: int = w.standins.tier_group_rolls
+		var guns: CapitalGuns = CapitalGuns.of(w.world)
+		var rolls_before: int = guns.far_readouts()[FAR_ROLLS]
+		var near_shots: int = guns.shots
 		await _ticks(240)
-		var rolls: int = w.standins.tier_group_rolls - rolls_before
+		var rolls: int = guns.far_readouts()[FAR_ROLLS] - rolls_before
 		assert_between(rolls, 3, 5, "%s: about one group roll a second (%d in 4 s)" % [schedule, rolls])
 		assert_gt(int(w.hits_by_target.get(raider.ship.get_instance_id(), 0)), 0,
-				"%s: the guns and beams landed hits on a still fighter 1.5 km off" % schedule)
-		assert_eq(_turret_shots(cap), 0, "%s: no turret fired a bolt" % schedule)
-		w.standins.clear()
+				"%s: the guns landed hits on a still fighter 1.5 km off" % schedule)
+		assert_eq(guns.shots, near_shots, "%s: no turret fired a bolt" % schedule)
+		w.free_capitals()
 
 
-func test_a_tier_capitals_launch_resolves_at_launch_and_counts_in_flight() -> void:
+func test_a_tier_capitals_launch_counts_in_flight_with_no_node_and_lands_on_arrival() -> void:
 	for schedule: StringName in SCHEDULES:
 		await _world(2, 0)
 		_use_schedule(schedule)
-		var cap: CapitalStandin = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", Vector3(0.0, 0.0, -20000.0))
+		var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "DESTROYER", Vector3(0.0, 0.0, -20000.0), Vector3.ZERO, &"ea_omega")
 		cap.damageable.invulnerable = true
-		w.standins.missile_target = 2
-		var raider: Combatant = w.pool.acquire("PREY", w.world.to_universe(Vector3(0.0, 0.0, -23000.0)), Basis.IDENTITY,
-				Vector3.ZERO, IdleBrain.new())
-		raider.damageable.invulnerable = true
+		var raider: Combatant = _missile_prey(Vector3(0.0, 300.0, -23000.0))
 		await _ticks(6)
-		assert_true(cap.is_tier_parked() and _tiered(raider), "%s: the cruiser and its prey are tier rows" % schedule)
+		assert_true(cap.is_tier_parked() and _tiered(raider), "%s: the destroyer and its prey are tier rows" % schedule)
+		var guns: CapitalGuns = CapitalGuns.of(w.world)
 		var nodes_before: int = w.projectiles.get_child_count()
-		await _ticks(30)
-		assert_eq(w.standins.missile_launches, 2, "%s: two missiles launched, resolved at launch" % schedule)
-		assert_eq(w.standins.counts[StandinDirector.Count.MISSILES], 2, "%s: and counted in flight" % schedule)
-		assert_eq(w.projectiles.get_child_count(), nodes_before, "%s: with no missile node" % schedule)
-		await _ticks(600)
-		var landed: int = int(w.hits_by_target.get(raider.ship.get_instance_id(), 0))
-		assert_gt(landed, 0, "%s: a missile's hit landed on arrival (about 8.6 s for 3 km at 350 m/s)" % schedule)
-		w.standins.clear()
-
-
-func test_a_tier_capitals_interceptors_remove_hostile_missiles_in_reach() -> void:
-	for schedule: StringName in SCHEDULES:
-		await _world(0, 1)
-		_use_schedule(schedule)
-		var cap: CapitalStandin = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", Vector3(0.0, 0.0, -20000.0))
-		cap.damageable.invulnerable = true
-		var bait: Combatant = w.pool.acquire("ALPHA 2", w.world.to_universe(Vector3(0.0, 0.0, -20400.0)), Basis.IDENTITY,
-				Vector3.ZERO, IdleBrain.new(), ShipPool.ALLY_TYPE)
-		bait.damageable.invulnerable = true
-		await _ticks(6)
-		assert_true(cap.is_tier_parked(), "%s: the cruiser is a tier row" % schedule)
-		var missile: Projectile = MissileStandin.launch(w.projectiles, Vector3(0.0, 0.0, -18700.0), bait.ship, 0,
-				Factions.RAIDERS, SimClock.now())
-		var intercepts: int = w.standins.missile_intercepts
-		await _ticks(90)
-		assert_eq(w.standins.missile_intercepts, intercepts + 1, "%s: the tier cruiser's interceptors shot it down" % schedule)
-		assert_true(not is_instance_valid(missile) or missile.is_spent(), "%s: the missile is spent" % schedule)
-		w.standins.clear()
-
-
-func _turret_shots(cap: CapitalStandin) -> int:
-	var n: int = 0
-	for gun: TurretStandin in cap.guns():
-		n += gun.shots
-	return n
+		await _ticks(120)
+		assert_gt(guns.far_readouts()[FAR_ROUNDS], 0, "%s: missiles launched" % schedule)
+		assert_gt(guns.far_readouts()[FAR_FLYING], 0, "%s: and counted in flight" % schedule)
+		assert_eq(guns.missiles_in_flight(), 0, "%s: with no missile on the near rows" % schedule)
+		assert_eq(w.projectiles.get_child_count(), nodes_before, "%s: nor a node" % schedule)
+		await _ticks(900)
+		assert_gt(_missile_hits(raider), 0, "%s: a missile's hit landed on arrival" % schedule)
+		w.free_capitals()
 
 
 # --- fix round 1 ------------------------------------------------------------------------------------------------------------
@@ -368,58 +345,66 @@ func test_a_disguised_tier_shooters_hit_on_its_own_sides_friend_reveals_it() -> 
 		assert_false(renegade.targetable.is_disguised(), "%s: a tier hit on an Earth Alliance ship gives it away" % schedule)
 
 
-func test_a_far_capitals_missile_is_shot_down_by_its_targets_interceptors() -> void:
+func test_a_far_capitals_rounds_are_shot_down_by_its_targets_interceptors() -> void:
 	for schedule: StringName in SCHEDULES:
-		await _world(2, 0)
+		await _world(0, 0)
 		_use_schedule(schedule)
-		var cap: CapitalStandin = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", Vector3(0.0, 0.0, -20000.0))
-		var guard: CapitalStandin = w.cruiser(Factions.RAIDERS, "GUARD", Vector3(0.0, 400.0, -23000.0))
+		var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", Vector3(0.0, 0.0, -20000.0))
+		var guard: CapitalShip = w.cruiser(Factions.RAIDERS, "GUARD", Vector3(0.0, 400.0, -23000.0), Vector3.ZERO, &"ea_omega")
 		cap.damageable.invulnerable = true
 		guard.damageable.invulnerable = true
-		var raider: Combatant = w.pool.acquire("PREY", w.world.to_universe(Vector3(0.0, 0.0, -22000.0)), Basis.IDENTITY,
-				Vector3.ZERO, IdleBrain.new())
-		raider.damageable.invulnerable = true
 		await _ticks(10)
-		assert_true(cap.is_tier_parked() and guard.is_tier_parked() and _tiered(raider), "%s: all three are tier rows" % schedule)
-		w.standins.missile_target = 2  # from now on every launch is the far cruiser's, resolved at launch
-		var intercepts: int = w.standins.missile_intercepts
-		var launches: int = w.standins.missile_launches
-		await _ticks(900)
-		assert_gt(w.standins.missile_launches - launches, 0, "%s: the far cruiser launched" % schedule)
-		assert_gt(w.standins.missile_intercepts - intercepts, 0, "%s: the guard's interceptors shot its missiles down" % schedule)
-		var missile_hits: int = 0
-		for h: Array in w.hits:
-			if int(h[0]) == raider.ship.get_instance_id() and is_equal_approx(float(h[2]), 40.0):
-				missile_hits += 1
-		assert_eq(missile_hits, 0, "%s: none landed on the guarded fighter" % schedule)
-		w.standins.clear()
+		assert_true(cap.is_tier_parked() and guard.is_tier_parked(), "%s: both are tier rows" % schedule)
+		var guns: CapitalGuns = CapitalGuns.of(w.world)
+		guns.hold(guard, true)  # from now on every round is the far cruiser's
+		var before: PackedInt64Array = guns.far_readouts()
+		await _ticks(3600)
+		var after: PackedInt64Array = guns.far_readouts()
+		assert_gt(after[FAR_ROUNDS] - before[FAR_ROUNDS], 0, "%s: the far cruiser launched" % schedule)
+		assert_gt(after[FAR_ROUNDS_DOWN] - before[FAR_ROUNDS_DOWN], 0, "%s: the guard's interceptors shot rounds down" % schedule)
+		w.free_capitals()
 
 
-func test_a_far_missile_does_not_land_on_a_respawned_target_or_a_hulk() -> void:
+func test_a_far_missile_does_not_land_on_a_respawned_target() -> void:
 	for schedule: StringName in SCHEDULES:
 		await _world(1, 0)
 		_use_schedule(schedule)
-		var cap: CapitalStandin = w.cruiser(Factions.EARTH_ALLIANCE, "CRUISER", Vector3(0.0, 0.0, -20000.0))
+		var cap: CapitalShip = w.cruiser(Factions.EARTH_ALLIANCE, "DESTROYER", Vector3(0.0, 0.0, -20000.0), Vector3.ZERO, &"ea_omega")
 		cap.damageable.invulnerable = true
-		var raider: Combatant = w.pool.acquire("PREY", w.world.to_universe(Vector3(0.0, 0.0, -25000.0)), Basis.IDENTITY,
-				Vector3.ZERO, IdleBrain.new())
-		raider.damageable.invulnerable = true
-		await _ticks(10)
-		w.standins.missile_target = 1
-		await _ticks(20)
-		assert_gt(w.standins.missile_launches, 0, "%s: a missile is out" % schedule)
-		w.standins.missile_target = 0
+		var raider: Combatant = _missile_prey(Vector3(0.0, 300.0, -23000.0))
+		var guns: CapitalGuns = CapitalGuns.of(w.world)
+		for i: int in 240:
+			await _ticks(1)
+			if guns.far_readouts()[FAR_FLYING] > 0:
+				break
+		assert_gt(guns.far_readouts()[FAR_FLYING], 0, "%s: a missile is out" % schedule)
+		guns.hold(cap, true)
 		# The target goes back to the pool and comes out again as somebody new, in the same place, before the missile lands.
 		w.pool.release(raider)
 		await _ticks(2)
-		var again: Combatant = w.pool.acquire("NEW", w.world.to_universe(Vector3(0.0, 0.0, -25000.0)), Basis.IDENTITY,
-				Vector3.ZERO, IdleBrain.new())
-		again.damageable.invulnerable = true
+		var again: Combatant = _missile_prey(Vector3(0.0, 300.0, -23000.0))
 		assert_eq(again, raider, "%s: the same pooled ship" % schedule)
 		var hits_before: int = w.hits.size()
 		await _ticks(1000)
+		assert_eq(guns.far_readouts()[FAR_FLYING], 0, "%s: every missile's flight is over" % schedule)
 		assert_eq(w.hits.size(), hits_before, "%s: the old missile did not land on the new pilot" % schedule)
-		w.standins.clear()
+		w.free_capitals()
+
+
+# A still, invulnerable raider at `at`.
+func _missile_prey(at: Vector3) -> Combatant:
+	var raider: Combatant = w.pool.acquire("PREY", w.world.to_universe(at), Basis.IDENTITY, Vector3.ZERO, IdleBrain.new())
+	raider.damageable.invulnerable = true
+	return raider
+
+
+# The hits on `c` as heavy as an Omega's missile or heavier.
+func _missile_hits(c: Combatant) -> int:
+	var missile: float = (load("res://assets/weapons/ea_missile.tres") as WeaponSpec).damage
+	var n: int = 0
+	for h: Array in w.hits:
+		n += 1 if int(h[0]) == c.ship.get_instance_id() and float(h[2]) >= missile else 0
+	return n
 
 
 func test_a_committed_rammer_in_the_tier_lands_ram_damage() -> void:

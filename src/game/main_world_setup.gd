@@ -286,20 +286,12 @@ func _spawn_minefields(fields: Array, minefields: Array[MineField]) -> void:
 		minefields.append(field)
 
 
-## The tick's stage timers and the benchmark; both pause with the world. The battle benchmark's stand-ins live in
-## `World/Standins`, empty outside a battle run. Returns the stage timers.
+## The tick's stage timers and the benchmark; both pause with the world. Returns the stage timers.
 func setup_perf() -> PerfProbe:
 	var services: GameServices = _services
 	var root: Node3D = services.scene_root
 	var world: WorldFrame = services.world
-	var standins := StandinDirector.new()
-	standins.name = "Standins"
-	standins.world = world
-	standins.projectiles = services.projectiles
-	standins.ships = services.ships
-	standins.player = services.ship
-	world.add_child(standins)
-	TierDirector.attach(world, services.ships, standins)  # the low-attention tier: far ships as core rows
+	TierDirector.attach(world, services.ships)  # the low-attention tier: far ships as core rows
 	CapitalFlight.attach(world)  # capital ships fly here, and its `capital` console is in every flight scene
 	CapitalBeams.attach(world)  # their beams fire here, and its `beam` console is in every flight scene
 	CapitalGuns.attach(world)  # their guns and launchers fire here, and its `gun` console is in every flight scene
@@ -323,7 +315,6 @@ func setup_perf() -> PerfProbe:
 	bench.process_mode = Node.PROCESS_MODE_PAUSABLE
 	bench.services = services
 	bench.probe = perf_probe
-	bench.standins = standins
 	perf_probe.counts = bench.counts
 	root.add_child(bench)
 	# The look sheets' scene.

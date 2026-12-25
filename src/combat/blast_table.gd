@@ -88,7 +88,7 @@ static func capital_death(type_id: StringName, p_capital_class: StringName, fact
 	if row == null:
 		use_kind = DEFAULT_KIND
 		row = section(cls, use_kind)
-	var hull: String = _scaling_hull(type_id, p_capital_class, faction)
+	var hull: String = _scaling_hull(type_id, faction)
 	var k: float = hull_scale(hull, cls)
 	if row == null or is_equal_approx(k, 1.0):
 		return row
@@ -108,7 +108,7 @@ static func capital_section(type_id: StringName, p_capital_class: StringName, fa
 		return capital_death(type_id, p_capital_class, faction, kind)
 	var cls: StringName = capital_class(type_id, p_capital_class, faction)
 	var row: BlastSpec = section(cls, STRUCTURE)
-	var hull: String = _scaling_hull(type_id, p_capital_class, faction)
+	var hull: String = _scaling_hull(type_id, faction)
 	var k: float = hull_scale(hull, cls)
 	if row == null or is_equal_approx(k, 1.0):
 		return row
@@ -137,14 +137,12 @@ static func hull_scale(hull: String, blast_class: StringName) -> float:
 	return clampf(k, float(scaling.get("min_scale", 0.05)), float(scaling.get("max_scale", 6.0)))
 
 
-# The loadouts' hull a capital's blast scales by: its own, or the stand-in's for a class (a stand-in has no `type_id`); ""
-# for a side with a row of its own.
-static func _scaling_hull(type_id: StringName, p_capital_class: StringName, faction: StringName) -> String:
+# The loadouts' hull a capital's blast scales by: its own type; "" for a side with a row
+# of its own.
+static func _scaling_hull(type_id: StringName, faction: StringName) -> String:
 	if (_blasts().get("factions", {}) as Dictionary).has(String(faction)):
 		return ""
-	if type_id != &"":
-		return String(type_id)
-	return str((_blasts().get("stand_ins", {}) as Dictionary).get(String(p_capital_class), ""))
+	return String(type_id)
 
 
 ## A pooled hull's death, by its asset id: the table's own row for the hull, else a small craft's, else its catalogue role's,

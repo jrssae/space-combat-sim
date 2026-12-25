@@ -20,7 +20,7 @@ assets/ships/saturn_4_transport.tres  a minimal Saturn 4 for the balance fight (
 ```
 
 D61 as built: the turret kernels went into their own engine-free files (`turret_kernels.rs`, `turret_rows.rs`) beside
-M4-T20's capital stand-ins rather than into `weapon_kernels.rs` and `weapon_rows.rs`, so M4-T37's reshaping of those files
+M4-T20's weapon kernels (since then cut to the aim maths, M10-T45) rather than into them, so M4-T37's reshaping of those files
 (Q28) meets no turret code at the next merge of `main`. Everything else is D61 as written.
 
 - **The split.** The pick is a decision, so it rides in the brains' job (`brain_step::run`): the launch copies the live mounts,

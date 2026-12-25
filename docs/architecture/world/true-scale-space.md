@@ -294,7 +294,7 @@ At 1 000 km (GPU): the gate 23 draw calls, 145 fps (the display's cap), 379 MB; 
 - One `WorldFrame` per space, each with its own anchor, sample and rest velocity; hyperspace (M22) adds a second one. Statics that
   still assume one frame (found by T01; M6 adds none and fixes none): `SimCore._current`, `StaticRows`, `ContactScan._shared`, the
   directors' `_current`, the `_live` lists, the console's `world` provider. M22 fixes them.
-- The station is a stand-in (M4's look-only `StationStandin`, no collision, no `Targetable`) on a rail; M7 replaces it.
+- The station was a look-only stand-in on a rail (no collision, no `Targetable`); M7 replaced it.
 
 ### §19.12 Console and settings
 
@@ -334,8 +334,7 @@ velocity rebase is `World.auto_boost_speed_mps`, an export of `main.tscn`, not a
 ### §19.17 Known gaps (carried to later milestones)
 
 - Arrival-tick spike: while the battle's waves come in, the engine tick p99 is 14.4 to 15.1 ms against 10.2 placed. What is left
-  is a capital joining play, about 7 ms in its tick whatever the number (the core's member rebuild when a hull enters the tree,
-  the stand-ins' native capital set); pooling the later waves' capitals, or adding members to the core one by one, would flatten it.
+  is a capital joining play, about 7 ms in its tick whatever the number (the core's member rebuild when a hull enters the tree); pooling the later waves' capitals, or adding members to the core one by one, would flatten it.
 - A stand-alone jump point beyond the 50 km far plane is not drawn; it has no far stand-in like the gate's.
 - The gate is placed on its rail at the start and then holds still in the frame, while its true place turns round the station once
   an orbit (the chord between them moves about 4.5 m/s, 16 km an hour); M7 or a moving prop row carries it.

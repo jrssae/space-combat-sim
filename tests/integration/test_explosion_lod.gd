@@ -126,10 +126,7 @@ func test_a_death_in_the_tier_flashes_where_its_row_flew() -> void:
 
 
 func test_a_far_capitals_death_flashes_leaves_play_and_keeps_its_blast_on_the_event() -> void:
-	var standins: StandinDirector = main.world.get_node("Standins") as StandinDirector
-	var cap: CapitalStandin = standins.add_capital(&"carrier", Factions.RAIDERS, "CARRIER", main.world.to_universe(Vector3(0.0, 0.0, -14000.0)),
-			Basis.IDENTITY, Vector3.ZERO)
-	standins.active = true
+	var cap: CapitalShip = TierWorld.place_capital(main.world, &"ea_omega", Factions.RAIDERS, "DESTROYER", Vector3(0.0, 0.0, -14000.0))
 	await _ticks(4)
 	assert_true(cap.is_tier_parked(), "(14 km: a tier row)")
 	var events: Array[HitInfo] = []
@@ -137,12 +134,12 @@ func test_a_far_capitals_death_flashes_leaves_play_and_keeps_its_blast_on_the_ev
 	assert_true(cap.damageable.kill())
 	assert_eq(events.size(), 1, "the death is an event")
 	var death: BlastSpec = BlastTable.spec(&"capital_reactor")
-	assert_almost_eq(events[0].blast_energy_j, death.energy_j(), 1.0, "its blast energy on it (M10-T09: a carrier's reactor)")
+	assert_almost_eq(events[0].blast_energy_j, death.energy_j(), 1.0, "its blast energy on it (an Omega's reactor)")
 	assert_eq(events[0].blast_radius_m, death.radius_m)
 	assert_false(cap.visible or cap.can_process(), "the capital left play")
 	var sim: SimCore = SimCore.for_tree(get_tree())
 	assert_false(sim.core.tier_has(cap.get_instance_id()), "and the tier")
-	assert_eq(_explosions().size(), 1, "at 14 km a carrier's fireball is tens of pixels: the full explosion")
+	assert_eq(_explosions().size(), 1, "at 14 km an Omega's fireball is tens of pixels: the full explosion")
 	assert_false(_explosions()[0].reduced)
 	assert_eq(_flash_count(), 0)
 	await _ticks(4)
@@ -150,11 +147,10 @@ func test_a_far_capitals_death_flashes_leaves_play_and_keeps_its_blast_on_the_ev
 
 
 func test_a_capital_past_its_switch_dies_as_a_far_flash() -> void:
-	var standins: StandinDirector = main.world.get_node("Standins") as StandinDirector
-	var far_m: float = 1.3 * _switch_m(CapitalStandin.hull_radius(&"cruiser"), ExplosionLod.REDUCED_PX)
-	var cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER", main.world.to_universe(Vector3(0.0, 0.0, -far_m)),
-			Basis.IDENTITY, Vector3.ZERO)
-	standins.active = true
+	var cap: CapitalShip = TierWorld.place_capital(main.world, &"ea_hyperion", Factions.RAIDERS, "CRUISER", Vector3(0.0, 0.0, -14000.0))
+	var far_m: float = 1.3 * _switch_m(cap.half_extents().length(), ExplosionLod.REDUCED_PX)
+	cap.global_position = Vector3(0.0, 0.0, -far_m)
+	cap.reset_physics_interpolation()
 	await _ticks(4)
 	assert_true(cap.is_tier_parked(), "(%.0f km: a tier row)" % (far_m / 1000.0))
 	assert_true(cap.damageable.kill())
@@ -163,10 +159,7 @@ func test_a_capital_past_its_switch_dies_as_a_far_flash() -> void:
 
 
 func test_kill_target_destroys_a_selected_capital() -> void:
-	var standins: StandinDirector = main.world.get_node("Standins") as StandinDirector
-	var cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER", main.world.to_universe(Vector3(0.0, 0.0, -3000.0)),
-			Basis.IDENTITY, Vector3.ZERO)
-	standins.active = true
+	var cap: CapitalShip = TierWorld.place_capital(main.world, &"ea_hyperion", Factions.RAIDERS, "CRUISER", Vector3(0.0, 0.0, -3000.0))
 	await _ticks(2)
 	assert_true(main.ship.targeting.select_by_name("CRUISER"))
 	var result: ConsoleResult = DebugConsole.registry.execute("kill")[0]

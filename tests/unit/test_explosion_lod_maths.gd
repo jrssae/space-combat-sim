@@ -12,7 +12,7 @@ const FIGHTER_R: float = 9.3
 
 
 func _classes() -> Dictionary:
-	return {"fighter": FIGHTER_R, "destroyer": CapitalStandin.hull_radius(&"destroyer"), "carrier": CapitalStandin.hull_radius(&"carrier")}
+	return {"fighter": FIGHTER_R, "destroyer": BoxCapital.hull_radius(&"destroyer"), "carrier": BoxCapital.hull_radius(&"carrier")}
 
 
 func test_the_level_follows_the_fireballs_size_in_pixels() -> void:

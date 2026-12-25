@@ -19,7 +19,7 @@ func _script_of(class_name_: String) -> Script:
 
 
 func test_the_table_is_not_empty() -> void:
-	assert_gt((_core.constants() as Dictionary).size(), 30)
+	assert_gt((_core.constants() as Dictionary).size(), 20)
 
 
 func test_every_mirrored_constant_equals_its_gdscript_twin() -> void:

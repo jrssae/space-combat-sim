@@ -85,7 +85,7 @@ Main
 
 ### §15.3 Tick order and data flow
 
-Superseded for M4 and later by §17.13's sync points (the brain batch at -9, the stand-ins at -5, the flight batch at -1,
+Superseded for M4 and later by §17.13's sync points (the brain batch at -9, the capitals' brains at -5, the flight batch at -1,
 `SimCoreStep`, `SimCoreOut`) and T24's threaded step; this section keeps M1's order as history.
 
 One physics tick, in order (`process_physics_priority`, then tree order):

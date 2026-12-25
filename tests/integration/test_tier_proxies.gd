@@ -14,7 +14,6 @@ var world: WorldFrame
 var projectiles: Node3D
 var pool: ShipPool
 var player: Combatant
-var standins: StandinDirector
 var sim: SimCore
 var tier: TierDirector
 var _saved: Dictionary = {}
@@ -70,16 +69,9 @@ func _build() -> void:
 	camera.make_current()
 	pool.prepare(ShipPool.DEFAULT_TYPE, POOL)
 	pool.prepare(ShipPool.ALLY_TYPE, 2)
-	standins = StandinDirector.new()
-	standins.name = "Standins"
-	standins.world = world
-	standins.projectiles = projectiles
-	standins.ships = pool
-	standins.player = player.ship
-	world.add_child(standins)
 	FlightBatch.attach(world)
 	sim = SimCore.attach(world)
-	tier = TierDirector.attach(world, pool, standins)
+	tier = TierDirector.attach(world, pool)
 
 
 func _raider(display_name: String, at: Vector3, velocity: Vector3 = Vector3.ZERO) -> Combatant:
@@ -88,10 +80,20 @@ func _raider(display_name: String, at: Vector3, velocity: Vector3 = Vector3.ZERO
 	return c
 
 
+# A real capital of the raiders with nothing aboard.
+func _capital(type: StringName, display_name: String, at: Vector3, velocity: Vector3 = Vector3.ZERO) -> CapitalShip:
+	return TierWorld.place_capital(world, type, Factions.RAIDERS, display_name, at, velocity)
+
+
 func _row_at(body: Node3D) -> Vector3:
 	var p: Vector4 = sim.core.tier_position(body.get_instance_id())
 	assert_eq(p.w, 1.0, "%s has a tier row" % body.name)
 	return Vector3(p.x, p.y, p.z)
+
+
+# The mesh a far capital's hull is drawn with.
+func _far_mesh(cap: CapitalShip) -> Mesh:
+	return cap.hull_piece.far_node.mesh
 
 
 # Whether far dot `k`'s position is `at` (World-local), within a metre.
@@ -106,10 +108,8 @@ func test_every_tier_row_has_a_dot_or_a_hull_instance_and_a_radar_blip() -> void
 	var raiders: Array[Combatant] = []
 	for i: int in 5:
 		raiders.append(_raider("RAIDER %d" % i, Vector3(float(i) * 300.0, 0.0, -15000.0 - float(i) * 1000.0)))
-	var cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER", world.to_universe(Vector3(2000.0, 0.0, -16000.0)),
-			Basis.IDENTITY, Vector3(0.0, 0.0, -30.0))
+	var cap: CapitalShip = _capital(&"ea_hyperion", "CRUISER", Vector3(2000.0, 0.0, -16000.0), Vector3(0.0, 0.0, -30.0))
 	cap.damageable.invulnerable = true
-	standins.active = true
 	await _ticks(4)
 	for c: Combatant in raiders:
 		assert_true(c.ship.is_tier_parked(), "%s is a tier row" % c.display_name)
@@ -123,12 +123,12 @@ func test_every_tier_row_has_a_dot_or_a_hull_instance_and_a_radar_blip() -> void
 	var hulls: FarHulls = FarHulls.of(world)
 	assert_not_null(hulls, "the far hulls were made when the capital went into the tier")
 	hulls.refresh()
-	var cruiser: int = hulls.class_of(cap.drawn_mesh())
+	var cruiser: Array[Transform3D] = hulls.poses_of(_far_mesh(cap))
 	assert_eq(hulls.class_count(), 2, "the raiders' hull and the cruiser's")
-	assert_eq(hulls.instance_count(cruiser), 1, "the cruiser's proxy is the mesh its body draws")
+	assert_eq(cruiser.size(), 1, "the cruiser's proxy is the mesh its body draws out there")
 	assert_eq(hulls.instance_count(hulls.class_of(raiders[0].ship.hull_mesh())), 0, "the dots' fighters draw no hull")
-	var drawn: Transform3D = hulls.instance_transform(cruiser, 0)
-	assert_lt(drawn.origin.distance_to(_row_at(cap)), 0.01, "at its row's pose")
+	if not cruiser.is_empty():
+		assert_lt(cruiser[0].origin.distance_to(_row_at(cap)), 0.01, "at its row's pose")
 	var contacts: RadarContacts = RadarContacts.gather(get_tree(), player.ship, RadarModel.MAX_RANGE_M)
 	for c: Combatant in raiders:
 		var k: int = contacts.ids.find(c.targetable.get_instance_id())
@@ -139,22 +139,22 @@ func test_every_tier_row_has_a_dot_or_a_hull_instance_and_a_radar_blip() -> void
 
 
 func test_capitals_of_a_class_share_one_multimesh_and_another_class_has_its_own() -> void:
-	for i: int in 2:
-		standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER %d" % i, world.to_universe(Vector3(float(i) * 2000.0, 0.0, -18000.0)),
-				Basis.IDENTITY, Vector3.ZERO)
-	standins.add_capital(&"destroyer", Factions.RAIDERS, "DESTROYER", world.to_universe(Vector3(-3000.0, 0.0, -19000.0)),
-			Basis.IDENTITY, Vector3.ZERO)
-	standins.active = true
+	var cruiser: CapitalShip = _capital(&"ea_hyperion", "CRUISER 0", Vector3(0.0, 0.0, -18000.0))
+	_capital(&"ea_hyperion", "CRUISER 1", Vector3(2000.0, 0.0, -18000.0))
+	var destroyer: CapitalShip = _capital(&"ea_omega", "DESTROYER", Vector3(-3000.0, 0.0, -19000.0))
 	await _ticks(4)
 	var hulls: FarHulls = FarHulls.of(world)
 	hulls.refresh()
-	assert_eq(hulls.class_count(), 2, "one class per mesh")
-	var counts: Array[int] = [hulls.instance_count(0), hulls.instance_count(1)]
-	var box: AABB = hulls.box_of(hulls.batches_drawn()[0])
-	assert_gt(box.size.length(), 0.0)
-	assert_lt(box.size.length(), 20000.0, "each class's bounds follow its instances, so its levels of detail work")
-	counts.sort()
-	assert_eq(counts, [1, 2] as Array[int], "two cruisers in one multimesh, the destroyer in the other")
+	assert_eq(hulls.class_count(), 2, "one class per type")
+	for each: Array in [[cruiser, 2], [destroyer, 1]]:
+		var batches: PackedInt32Array = hulls.batches_of(_far_mesh(each[0]))
+		assert_eq(batches.size(), 1, "one multimesh a hull")
+		assert_eq(hulls.poses_of(_far_mesh(each[0])).size(), each[1], "two cruisers in one multimesh, the destroyer in the other")
+		if batches.is_empty():
+			continue
+		var box: AABB = hulls.box_of(batches[0])
+		assert_gt(box.size.length(), 0.0)
+		assert_lt(box.size.length(), 20000.0, "each class's bounds follow its instances, so its levels of detail work")
 	assert_eq(hulls.shown, 3)
 
 
@@ -262,11 +262,10 @@ func test_a_mine_blast_is_on_the_cores_rows_and_hurts_a_tier_row_and_a_near_hull
 	assert_true(c.ship.is_tier_parked())
 	var near: Combatant = _raider("RAIDER 2", Vector3(0.0, 0.0, -900.0))
 	var row: Vector3 = _row_at(c.ship)
-	var mines: MineField = standins.add_mines([
+	var mines: MineField = BenchField.attach(world).add_mines([
 			{"offset": row + Vector3(0.0, 5.0, 0.0), "faction": Factions.EARTH_ALLIANCE},
 			{"offset": near.ship.global_position + Vector3(0.0, 5.0, 0.0), "faction": Factions.EARTH_ALLIANCE}],
 			world.to_universe(Vector3.ZERO))
-	standins.active = true
 	var hit_by_mine: Dictionary = {}
 	for who: Combatant in [c, near]:
 		who.damageable.hits_landed.connect(func(summary: HitSummary) -> void:
@@ -277,16 +276,12 @@ func test_a_mine_blast_is_on_the_cores_rows_and_hurts_a_tier_row_and_a_near_hull
 	assert_true(hit_by_mine.get("RAIDER 1", false), "and the blast hurt it, from its row")
 	assert_false(mines.is_alive(1), "the near hull set its own off")
 	assert_true(hit_by_mine.get("RAIDER 2", false), "and was hurt the same way")
-	var source: String = FileAccess.get_file_as_string("res://src/perf/standins/standin_director.gd")
-	assert_false(source.contains("func _gather_hulls"), "no GDScript walk of the hulls orders a blast: one path, the core's rows")
 
 
 func test_a_capital_is_cleared_of_a_rock_by_its_hull_with_no_big_jump() -> void:
 	Settings.set_value(&"tier_radius_m", RADIUS_M)
-	var cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER", world.to_universe(Vector3(0.0, 0.0, -16000.0)),
-			Basis.IDENTITY, Vector3.ZERO)
+	var cap: CapitalShip = _capital(&"ea_hyperion", "CRUISER", Vector3(0.0, 0.0, -16000.0))
 	cap.damageable.invulnerable = true
-	standins.active = true
 	await _ticks(4)
 	assert_true(cap.is_tier_parked())
 	var half: Vector3 = cap.half_extents()
@@ -295,7 +290,7 @@ func test_a_capital_is_cleared_of_a_rock_by_its_hull_with_no_big_jump() -> void:
 	# One rock 20 m into the hull's side; one off a corner, clear of the hull but inside its bounding sphere.
 	var side: Vector3 = row + Vector3(half.x + rock_r - 20.0, 0.0, 0.0)
 	var corner: Vector3 = row + Vector3(half.x + 80.0, 0.0, half.z + 80.0)
-	assert_lt(corner.distance_to(row), CapitalStandin.hull_radius(&"cruiser") + rock_r + 5.0, "(the corner rock is inside the bounding sphere's reach)")
+	assert_lt(corner.distance_to(row), half.length() + rock_r + 5.0, "(the corner rock is inside the bounding sphere's reach)")
 	ContactScan.register_static(9100001, side, rock_r, BodyKind.STATIC, Factions.NEUTRAL, world)
 	ContactScan.register_static(9100002, corner, rock_r, BodyKind.STATIC, Factions.NEUTRAL, world)
 	await _ticks(2)
@@ -308,7 +303,7 @@ func test_a_capital_is_cleared_of_a_rock_by_its_hull_with_no_big_jump() -> void:
 	assert_eq(int(sim.core.tier_cleared()) - cleared, 1, "moved clear once")
 	assert_eq(int(sim.core.tier_promotions()) - promotions, 1)
 	var jump: float = cap.global_position.distance_to(before)
-	assert_between(jump, 20.0, 40.0, "by the 20 m overlap and the clearance, not its 154 m bounding radius (%.1f m)" % jump)
+	assert_between(jump, 20.0, 40.0, "by the 20 m overlap and the clearance, not its bounding radius (%.1f m)" % jump)
 	var local: Vector3 = cap.global_transform.affine_inverse() * side
 	var nearest := Vector3(clampf(local.x, -half.x, half.x), clampf(local.y, -half.y, half.y), clampf(local.z, -half.z, half.z))
 	assert_gte(local.distance_to(nearest), rock_r, "the hull clear of the side rock")
@@ -316,9 +311,7 @@ func test_a_capital_is_cleared_of_a_rock_by_its_hull_with_no_big_jump() -> void:
 
 func test_a_release_or_a_death_in_the_tier_is_not_a_promotion() -> void:
 	var c: Combatant = _raider("RAIDER 1", Vector3(0.0, 0.0, -15000.0))
-	var cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER", world.to_universe(Vector3(3000.0, 0.0, -16000.0)),
-			Basis.IDENTITY, Vector3.ZERO)
-	standins.active = true
+	var cap: CapitalShip = _capital(&"ea_hyperion", "CRUISER", Vector3(3000.0, 0.0, -16000.0))
 	await _ticks(4)
 	assert_true(c.ship.is_tier_parked() and cap.is_tier_parked())
 	var promotions: int = int(sim.core.tier_promotions())
@@ -329,17 +322,29 @@ func test_a_release_or_a_death_in_the_tier_is_not_a_promotion() -> void:
 
 
 func test_the_bench_counts_leave_a_dead_capital_and_its_weapons_out() -> void:
-	var a: CapitalStandin = standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER 1", world.to_universe(Vector3(0.0, 0.0, -3000.0)),
-			Basis.IDENTITY, Vector3.ZERO)
-	standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER 2", world.to_universe(Vector3(2000.0, 0.0, -3000.0)), Basis.IDENTITY,
-			Vector3.ZERO)
-	standins.active = true
+	var destruction := DestructionDirector.new()
+	world.add_child(destruction)
+	destruction.setup(world, pool, null, null, player)
+	var a: CapitalShip = _capital(&"ea_hyperion", "CRUISER 1", Vector3(0.0, 0.0, -3000.0))
+	var b: CapitalShip = _capital(&"ea_hyperion", "CRUISER 2", Vector3(2000.0, 0.0, -3000.0))
+	var services := GameServices.new()
+	services.world = world
+	services.ships = pool
+	var ships := BenchShips.new(func() -> bool: return true)
+	ships.capitals().append_array([a, b])
+	var counts := BenchCounts.new()
+	counts.begin(services, ships, BenchField.attach(world), 2)
 	await _ticks(2)
-	var guns: int = standins.turret_count()
-	assert_eq(standins.capitals_in_play(), 2)
+	counts.tick()
+	var guns: int = counts.values[BenchCounts.Count.TURRETS]
+	assert_eq(counts.values[BenchCounts.Count.CAPITALS], 2)
+	var its_guns: int = CapitalGuns.of(world).mounts_of(a).size()
+	assert_gt(its_guns, 0, "a cruiser has guns")
 	a.damageable.kill()
-	assert_eq(standins.capitals_in_play(), 1, "the dead one is not counted")
-	assert_eq(standins.turret_count(), guns - a.guns().size(), "nor its guns")
+	for i: int in SimClock.ticks_per_second():  # the walk over the ships comes once a second
+		counts.tick()
+	assert_eq(counts.values[BenchCounts.Count.CAPITALS], 1, "the dead one is not counted")
+	assert_eq(counts.values[BenchCounts.Count.TURRETS], guns - its_guns, "nor its guns")
 
 
 func test_a_tier_freighter_keeps_its_hull_until_a_few_pixels_across_then_is_a_dot() -> void:
@@ -369,19 +374,17 @@ func test_a_tier_freighter_keeps_its_hull_until_a_few_pixels_across_then_is_a_do
 
 func test_a_rebase_moves_the_far_hulls_with_the_world_at_once() -> void:
 	# The nodes stay at the World's origin: their instances are drawn again from the moved rows, with no frame at the old place.
-	var cap: CapitalStandin = standins.add_capital(&"cruiser", Factions.RAIDERS, "CRUISER", world.to_universe(Vector3(2000.0, 0.0, -16000.0)),
-			Basis.IDENTITY, Vector3.ZERO)
+	var cap: CapitalShip = _capital(&"ea_hyperion", "CRUISER", Vector3(2000.0, 0.0, -16000.0))
 	cap.damageable.invulnerable = true
-	standins.active = true
 	await _ticks(4)
 	var hulls: FarHulls = FarHulls.of(world)
 	hulls.refresh()
-	var cruiser: int = hulls.class_of(cap.drawn_mesh())
-	var instance: MultiMeshInstance3D = hulls.class_node(cruiser)
-	var before: Vector3 = instance.global_transform * hulls.instance_transform(cruiser, 0).origin
-	var box: AABB = hulls.box_of(hulls.batches_drawn()[0])
+	var cruiser: int = hulls.batches_of(_far_mesh(cap))[0]
+	var instance: MultiMeshInstance3D = hulls.batch(cruiser).node
+	var before: Vector3 = instance.global_transform * hulls.poses_of(_far_mesh(cap))[0].origin
+	var box: AABB = hulls.box_of(cruiser)
 	world.rebase(Vector3(1000.0, 0.0, 0.0))
 	assert_almost_eq(instance.position, Vector3.ZERO, Vector3.ONE * 1e-3, "it stays at the origin: its instances move")
-	var after: Vector3 = instance.global_transform * hulls.instance_transform(cruiser, 0).origin
+	var after: Vector3 = instance.global_transform * hulls.poses_of(_far_mesh(cap))[0].origin
 	assert_almost_eq(after, before - Vector3(1000.0, 0.0, 0.0), Vector3.ONE * 1e-2, "drawn where the world moved it, no frame behind")
-	assert_almost_eq(hulls.box_of(hulls.batches_drawn()[0]).position, box.position - Vector3(1000.0, 0.0, 0.0), Vector3.ONE * 1e-2, "its bounds too")
+	assert_almost_eq(hulls.box_of(cruiser).position, box.position - Vector3(1000.0, 0.0, 0.0), Vector3.ONE * 1e-2, "its bounds too")

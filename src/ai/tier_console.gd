@@ -25,11 +25,11 @@ static func register(director: TierDirector) -> void:
 				"doc": "Tier fighters' rolled hits so far (M4-T22)"},
 		&"hits_landed": {"get": func() -> int: return director.hits_landed, "doc": "Tier fighters' hits landed through a Damageable so far (a target gone takes none)"},
 		&"land_us": {"get": func() -> int: return director.land_us, "unit": "us", "doc": "The last tick's landing of the tier fighters' hits; wall clock"},
-		&"capital_rolls": {"get": func() -> int: return director.standins.tier_group_rolls if director.standins != null and is_instance_valid(director.standins) else 0,
-				"doc": "Far capitals' group rolls run so far, one a second each (M4-T22)"},
-		&"capital_hits": {"get": func() -> int: return director.standins.tier_hits_landed if director.standins != null and is_instance_valid(director.standins) else 0,
-				"doc": "Far capitals' rolled hits landed since the bench's window began (M4-T22)"},
-		&"capital_fire_us": {"get": func() -> float: return director.standins.tier_fire_us() if director.standins != null and is_instance_valid(director.standins) else 0.0,
+		&"capital_rolls": {"get": func() -> int: return _far_readout(director, 0),
+				"doc": "Far capitals' gun rolls run so far, one a second each"},
+		&"capital_hits": {"get": func() -> int: return _far_readout(director, 3),
+				"doc": "Far capitals' rolled hits landed so far"},
+		&"capital_fire_us": {"get": func() -> float: return CapitalGuns.of(director.world).far_us() if CapitalGuns.of(director.world) != null else 0.0,
 				"unit": "us", "doc": "The last tick's far-capital rolls; wall clock (M4-T22)"},
 		&"seed": {"get": func() -> int: return director.seed_value, "doc": "The seed the tier's rolls draw from (the bench's seed; fix round 1)"},
 		&"rams": {"get": func() -> int: return director.rams_landed, "doc": "Rams the tier landed so far (a committed rammer meeting its target where one of the two is a tier row; fix round 1)"},
@@ -50,3 +50,9 @@ static func register(director: TierDirector) -> void:
 		&"cost_us": {"get": func() -> String: return "%.1f fighters, %.1f capitals; %.3f a fighter, %.2f a capital" % Array(director.cost_means()),
 				"doc": "The tier's main-thread cost per tick since the bench's window began (or the first tier row): the fighters' part (integration, rolls, landing), the far capitals' rolls, and each per row, us; wall clock (M4-T22)"},
 	}), director)
+
+
+# Entry `i` of the capital guns' far readouts (`CapitalGuns.far_readouts`).
+static func _far_readout(director: TierDirector, i: int) -> int:
+	var guns: CapitalGuns = CapitalGuns.of(director.world)
+	return int(guns.far_readouts()[i]) if guns != null else 0

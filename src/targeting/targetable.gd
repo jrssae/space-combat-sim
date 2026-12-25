@@ -14,7 +14,7 @@ const CAPITAL_GROUP: StringName = &"targetable_capital"
 const SPEAKS_FOR: StringName = &"speaks_for"
 
 ## What sort of thing it marks (M4-T07): later scans, broad phases and the tier read it so a rock or a mine never fills a
-## fighter's contacts. Ships are the default; the battle's stand-ins set their own.
+## fighter's contacts. Ships are the default; capitals, mines and the rest set their own.
 enum Kind { SHIP, CAPITAL, TURRET, MISSILE, MINE, STATIC, PROP }
 
 ## What it is to a pilot picking from the target menu (M5-T25): civilians and navigation targets get their own categories.

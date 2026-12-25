@@ -71,10 +71,10 @@ The `mesh` section is the contract M5 builds against (the M4 milestone, "The con
 one UV set into the atlas, primitive 0 the opaque hull and primitive 1 the glass, and the four maps beside it, each with a Godot
 `.import` sidecar the generator writes (VRAM compressed, mipmaps, the normal map flagged). `mesh.lods` is empty: the importer
 builds the levels of detail. AABBs are in the Godot frame and bound the hull mesh; `centroid_offset` is what was subtracted from the
-authored positions to centre the hull on its surface samples. A big stand-in (the station, the capital hulls) lists its pieces
-(`pieces`, `classes`), each with its own `mesh`, `aabb_min` and `aabb_max` (`core/pieces.py`). A sound set (`kind: audio`) lists
+authored positions to centre the hull on its surface samples. A big prop (the station) lists its pieces
+(`pieces`), each with its own `mesh`, `aabb_min` and `aabb_max` (`core/pieces.py`). A sound set (`kind: audio`) lists
 `sounds` instead. The Starfury's and the raider's `hardpoints.json` `chunks[]` name each break-up chunk's OBJ and textured mesh
-(`core/chunks.py`). An asset with compound collision (the station, the capital hulls, the Saturns, the cargo pod craft) writes a
+(`core/chunks.py`). An asset with compound collision (the station, the Saturns, the cargo pod craft) writes a
 `collision` section, its convex shapes per piece (`core/collision.py`, validated by `core.manifest.validate_collision_section`);
 a fighter keeps its boxes and capsules in `hardpoints.json` instead.
 

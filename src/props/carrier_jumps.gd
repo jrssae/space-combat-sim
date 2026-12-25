@@ -357,10 +357,10 @@ func run_of(carrier: Node) -> CarrierRun:
 	return null
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	for i: int in range(_runs.size() - 1, -1, -1):
 		if i < _runs.size():
-			_step_run(_runs[i], delta)
+			_step_run(_runs[i])
 	for due: Dictionary in _due.duplicate():
 		if SimClock.now() >= float(due["at_s"]):
 			_due.erase(due)
@@ -374,16 +374,14 @@ func _physics_process(delta: float) -> void:
 			or not _due.is_empty())
 
 
-# One tick of one run: the carrier's engines, then waiting for its fighters, holding, and leaving.
-func _step_run(run: CarrierRun, delta: float) -> void:
+# One tick of one run: waiting for its fighters, holding, and leaving.
+func _step_run(run: CarrierRun) -> void:
 	var cap: CapitalBody = run.carrier
 	if cap == null or not is_instance_valid(cap) or not cap.is_inside_tree() or JumpCapability.is_destroyed(cap):
 		_finish(run)  # its pool collapses its points
 		fleet.give_back(cap)
 		return
 	var transits: VortexTransits = VortexTransits.of(_world)
-	if transits == null or not transits.is_passing(cap) or run.state == CarrierRun.State.LEAVING:
-		cap.step_engines(delta)  # a box holds its course (its arrival's passage flies it out); a ship's helm flies it
 	if cap.is_hulk():
 		# Dead in space: a kill. Its raid is over, the fighters it had called home fight on, those on its cradles stay
 		# clamped, and the wreck stays in play until it is shot apart.

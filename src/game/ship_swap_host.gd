@@ -133,9 +133,6 @@ func _follow(old: Combatant, next: Combatant) -> void:
 	services.follow_ship_with_camera()
 	services.world.focus = ship
 	services.flight_reference.ship = ship
-	var standins := services.world.get_node_or_null(^"Standins") as StandinDirector
-	if standins != null:
-		standins.player = ship
 	ship.reset_physics_interpolation()
 
 

@@ -148,7 +148,6 @@ src/rendering/look_scene.gd           the `livery` command and provider; the `sh
 ```
 tools/procgen/assets/raider_fighter.py  the raider's textured mesh: its own darker paint, soot, the two engine glows, render_triangles
 tools/procgen/assets/nav_buoy.py      the buoy's textured mesh and the beacon's lens (an amber glass collar under the beacon)
-tools/procgen/assets/capital_hulls.py the capital boxes textured: plating sized to the hull, window rows on both flanks
 tools/procgen/assets/b5_station.py (replaced by babylon5_station.py, M7-T04) the station's drum and frame textured: bands, cargo modules, the command sphere's window rings
 tools/procgen/core/markings.py        window markings (rows on a face, rings round an axis) that glow (`_window_cover`); plating.py `wear_scale` for big hulls
 tools/procgen/core/textured_mesh.py   chunk cuts (a chunk's faces on the parent's atlas), the normal map's scale
@@ -163,7 +162,7 @@ src/rendering/look_scene.gd           the sheet parks the props too: the buoy, a
 
 - **The mesh path is the default.** `settings.ship_render` defaults to `mesh`; `splat` and `hybrid` stay for comparison until T31. Every
   hull the game draws has a textured mesh: the Starfury and its liveries (T30a, T30b), the raider, the nav buoy, both ships' break-up
-  chunks, the capital stand-ins' boxes and the station's two pieces.
+  chunks, the capitals and the station's two pieces.
 - **Chunks share their parent's maps.** A chunk's glb is the parent's faces of the chunk's parts, cut after the atlas is packed, so its
   UVs are a subset of the parent's and its surfaces carry the parent's surface names; `MeshAssets.chunk_mesh` gives them the parent's
   materials, so chunks and hulls instance together. Each chunk is moved by its offset (for the Starfury, the LOD1 frame's chunk centroid
@@ -178,8 +177,7 @@ src/rendering/look_scene.gd           the sheet parks the props too: the buoy, a
   white, so its maps take a darker worn grey-brown of their own (`styles/raider.py` `TEXTURED_ALBEDO`), and the station's and capitals'
   tones were darkened into the Starfury's range. The two engine glows are the main nozzles' throats; the nose intakes, which share the
   throat material on the splats, get a dark one of their own.
-- **The stand-ins.** `CapitalStandin.set_look` takes the box or the textured hull, and `StationStandin` draws its pieces textured; both
-  build their pieces without splat levels, so no splat node is made for them. The station scene's fighters still follow
+- **The station.** `StationPieces` draws its pieces textured, without splat levels, so no splat node is made for them. The station scene's fighters still follow
   `settings.ship_render`.
 - **Far dots.** A dot's colour is the asset's manifest `mesh.mean_albedo` (linear) lit as a hull's lit side, read once per asset; the
   splats' mean paint only for an asset without a textured mesh.

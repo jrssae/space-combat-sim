@@ -89,8 +89,8 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   until its beam gives it away; the console); `test_beam_threads`; `test_sim_core`'s guard holds the kernel to the kernels' rules.
 - **Known gaps.** The `capital` brain (T16) names a ship's target and the point to sweep (`set_order_at`), and when it bears the
   beams take it; else they pick their own; a renegade capital is not disguised
-  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; charging draws nothing and a hit draws no impact flash; the far tier's own beam
-  rolls (`tier_fire`, the stand-ins) stay until T45; interceptors never stop beams (D12.9), so T13 has nothing to do here.
+  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; charging draws nothing and a hit draws no impact flash;
+  interceptors never stop beams (D12.9), so T13 has nothing to do here.
 
 ### §22.7 Capital guns and missiles (D12.9; T14)
 
@@ -187,7 +187,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   engaged only with nothing live in reach; a ship's own bolt through its drum; the console), `test_capital_gun_threads`.
 - **Known gaps.** The `capital` brain (T16, §22.10) orders the anti-capital and dual mounts onto its target (the heavy ones at a
   subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash or
-  sound per shot; the far tier's own fire (`tier_fire`, the stand-ins) stays until T45; a real capital that is a tier row
+  sound per shot; a capital that is a tier row
   (beyond `tier_radius_m`) fires its guns and launchers as seeded rolls from these mounts (T85, §22.14); renegade capitals show the red X marks
   and red engine bells (`BellPaint`), disguised or not.
 
@@ -251,8 +251,6 @@ native/src/mine_kernels.rs      the mines: slots in a field's frame, triggers, t
 native/src/mine_layers.rs       the hulls that lay mines in battle: what a mount sees, when it lays, where an energy mine
                                 stops; engine-free (guard test); mine_layers/tests.rs
 native/src/mine_rows.rs         ScsMineRows: one a field, the core's shell (step, lay, detonate, in_blast, radar, layers, digest)
-native/src/weapon_kernels.rs    - the M4 stand-in's mine kernels (mine_hits, mine_touches, blast, ...); weapon_rows.rs - set_mines,
-                                mine_step, blast, mines_in_blast
 src/combat/mines/mine_field.gd  MineField (Node3D): a field's draw (a MultiMesh a kind), its static rows, what a step names landed
 src/combat/mines/mine_kinds.gd  MineKinds: data/capitals/mines.json as the rows take it, the blast of each kind
 src/combat/mines/mine_field_plan.gd  MineFieldPlan: where a field's mines lie, from one data entry (pure, seeded)
@@ -318,11 +316,11 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   170 to 220 us each.
 - **Console and state.** `mines [view|set_off|list|spawn|clear]`, provider `mines` (`info.md`); `MineConsole` is registered by
   `Main`. Tests: `mine_kernels` and `mine_layers` in cargo; `test_mine_kinds`, `test_mine_field_plan`, `test_mine_field` (the scene),
-  `test_mine_field_threads`, `test_mine_order_threads`, `test_mine_cost`, `test_standins`, `test_rocks_and_mines`,
+  `test_mine_field_threads`, `test_mine_order_threads`, `test_mine_cost`, `test_field_mines`, `test_rocks_and_mines`,
   `test_mine_blast`, `test_bench`.
 - **Known gaps.** A resting mine laid in battle is reached only by touches and blasts; a guided mine does not
   home on a hull with no hit volumes beyond its sphere's gap; an energy mine's stand-off is read from the surface at launch (a
-  target that turns after launch may be missed); the bench's counters and `StandinDirector.add_mines` stay until T45.
+  target that turns after launch may be missed).
 
 ### §22.14 Far capitals fire (T85, Q55, Q72, Q78)
 
@@ -360,5 +358,4 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
 - **Tests.** Rust `capital_far_fire::tests`;
   GUT `test_capital_far_fire` (broadside far against in play, the disguise, a hulk, the hand-over), `test_capital_far_fire_threads`
   (24 far Omegas, 1 against 6 threads byte for byte, the cost), `test_far_drum_hits`; `test_sim_core`'s guard holds the kernel.
-- **Known gaps.** No shot meets a far capital's turning guns (§22.17). Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight, and guard their own hull only. Far beams fire by their kernel, as in
-  play. The stand-ins' far rolls (`ScsWeaponRows`, `tier_fire`) stay until T45.
+- **Known gaps.** No shot meets a far capital's turning guns (§22.17). Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight, and guard their own hull only. Far beams fire by their kernel, as in play.

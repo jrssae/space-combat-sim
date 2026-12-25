@@ -77,7 +77,7 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   row order looks up only those near its own last move and takes the first of a side hostile to it that its swept sphere
   touches (`first_touch`, both moving over the tick; among equals the lower row), each projectile once. Both are spent; a pulse
   never meets a pulse, a beam or a mine. `hit_bolts` drops every pulse, so a pulse never lands on a hull or a ship (nor stops on
-  the station as a friendly bolt), and the capitals' stand-in interceptors (M4) never shoot at one. The sweep uses the moves of
+  the station as a friendly bolt), and the capitals' interceptors never shoot at one. The sweep uses the moves of
   the tick before, so a projectile that reached the hull on that move is already spent. `step_turrets` returns the pulses with
   the guns' shots (slots, muzzles, ids, and each shot's barrel, -1 for a gun) and four more arrays (the battery whose pulse met a
   projectile, the projectile's id, where they met, its colour); `TurretRows.step` spends each (`SimCore.spend_bolt` for an

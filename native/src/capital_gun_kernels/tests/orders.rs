@@ -122,3 +122,13 @@ fn every_gun_aims_at_the_part_its_pilot_picked_and_only_heavy_ones_at_the_brains
         assert_eq!(run.mounts[0].aim_local == part, aimed, "role {role} {fire:?}");
     }
 }
+
+#[test]
+fn a_ship_sheltered_in_a_station_is_no_target_until_it_is_out() {
+    let sheltered = LIVE | crate::rows::FLAG_SHELTERED;
+    let bodies = [(1, v(0.0, 0.0, 0.0), 60.0, 1, 0, LIVE), (2, v(0.0, 400.0, -2000.0), 8.0, 0, 1, sheltered)];
+    let mut run = Run::new(rows_of(&bodies, None), gun(ROLE_DUAL));
+    assert!(run.first_shots(120).is_none());
+    run.rows.flags[1] = LIVE;
+    assert!(run.first_shots(60).is_some());
+}

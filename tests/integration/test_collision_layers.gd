@@ -119,7 +119,7 @@ func test_each_kind_of_body_gets_its_layer_and_mask() -> void:
 	assert_eq(player.ship.collision_mask, CollisionLayers.mask_of(&"player"))
 	assert_eq(ai.ship.collision_layer, CollisionLayers.layer_of(&"fighter"))
 	assert_eq(ai.ship.collision_mask, CollisionLayers.mask_of(&"fighter"))
-	var cap: CapitalStandin = CapitalStandin.create(&"cruiser", Factions.RAIDERS, "CAP", Vector3.ZERO)
+	var cap: BoxCapital = BoxCapital.create(&"cruiser", Factions.RAIDERS, "CAP", Vector3.ZERO)
 	cap.world = world
 	world.spawn(cap, world.to_universe(Vector3(0.0, 0.0, -3000.0)))
 	assert_eq(cap.collision_layer, CollisionLayers.layer_of(&"capital"))
@@ -225,7 +225,7 @@ func test_the_player_still_bounces_off_a_fighter() -> void:
 
 
 func test_a_fighter_meets_a_capital_in_jolt() -> void:
-	var cap: CapitalStandin = CapitalStandin.create(&"cruiser", Factions.EARTH_ALLIANCE, "CAP", Vector3.ZERO)
+	var cap: BoxCapital = BoxCapital.create(&"cruiser", Factions.EARTH_ALLIANCE, "CAP", Vector3.ZERO)
 	cap.world = world
 	world.spawn(cap, world.to_universe(Vector3.ZERO))
 	var ai: Combatant = _fighter("B", Factions.RAIDERS, Vector3(0.0, 0.0, 400.0))
@@ -271,12 +271,7 @@ func test_a_bolt_never_has_a_body() -> void:
 
 
 func test_a_mine_has_no_body() -> void:
-	var standins := StandinDirector.new()
-	standins.world = world
-	standins.projectiles = projectiles
-	world.add_child(standins)
-	standins.set_physics_process(false)
-	var mines: MineField = standins.add_mines([{"offset": Vector3(0.0, 0.0, -300.0), "faction": Factions.RAIDERS},
+	var mines: MineField = BenchField.attach(world).add_mines([{"offset": Vector3(0.0, 0.0, -300.0), "faction": Factions.RAIDERS},
 			{"offset": Vector3(0.0, 0.0, -600.0), "faction": Factions.EARTH_ALLIANCE}] as Array[Dictionary], world.to_universe(Vector3.ZERO))
 	assert_false(mines.is_class("CollisionObject3D"))
 	assert_eq(mines.find_children("*", "CollisionObject3D", true, false).size(), 0)

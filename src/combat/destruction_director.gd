@@ -20,7 +20,7 @@ extends Node
 ## The level of detail (M4-T23, `ExplosionLod`): how a death is drawn depends on its fireball's size on the current picture:
 ## the full effects while it is 8 px or more in radius, a reduced explosion (no light, the gas shell only, no debris) down to
 ## 2 px, and below that a point flash in the world's `FarFlashes`, with no node and no particle. A death in the low-attention tier is drawn where its row
-## flew. A **capital** stand-in's death (`watch_capital`) is drawn the same way; the capital then leaves play (and the tier)
+## flew. A **capital**'s death (`watch_capital`) is drawn the same way; the capital then leaves play (and the tier)
 ## and `capital_destroyed` is emitted. A **mine** that goes off (`watch_mines`, M7-T64, M10-T15) is drawn the same way, its fireball as big
 ## as its blast; at most `MINE_BLASTS_MAX` of its explosions are alive at once and the rest are far flashes, so a battle's
 ## chains stay cheap. Every death's killing hit carries its blast's energy, radius and point (`set_blast`).
@@ -44,7 +44,7 @@ signal buoy_destroyed(buoy: NavBuoy, info: HitInfo)
 signal player_destroyed(info: HitInfo)
 ## `RESPAWN_DELAY_S` of sim time passed since the player died.
 signal respawn_due
-## A capital stand-in was destroyed (it has left play) (M4-T23).
+## A capital was destroyed (it has left play).
 signal capital_destroyed(capital: CapitalBody, info: HitInfo)
 ## A capital came into play for the first time (`watch_capital`).
 signal capital_watched(capital: CapitalBody)
@@ -451,13 +451,12 @@ static func set_blast(info: HitInfo, blast: BlastSpec, at: Vector3) -> void:
 
 
 ## A capital's death blast and its centre (World frame), `[BlastSpec, Vector3]`, with the hull at `xform`: the blast of the
-## section that blew, from that section's centre; without one (a console kill, a stand-in), its first reactor's, else from
+## section that blew, from that section's centre; without one (a console kill, a capital with no sections), its first reactor's, else from
 ## the hull's centre.
 static func capital_blast(cap: CapitalBody, xform: Transform3D) -> Array:
 	var ship := cap as CapitalShip
 	if ship == null:
-		var cls: StringName = (cap as CapitalStandin).ship_class if cap is CapitalStandin else &""
-		return [BlastTable.capital_death(&"", cls, cap.faction, BlastTable.DEFAULT_KIND), xform.origin]
+		return [BlastTable.capital_death(&"", cap.carrier_class(), cap.faction, BlastTable.DEFAULT_KIND), xform.origin]
 	var section: CapitalSection = null
 	if ship.damage != null:
 		section = ship.damage.sections.get(ship.damage.blown)

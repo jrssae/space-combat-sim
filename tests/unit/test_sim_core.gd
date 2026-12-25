@@ -121,7 +121,7 @@ const GUN_FRIENDS_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vec
 const CROSSING_KERNEL_FILE: String = "res://native/src/crossing_kernels.rs"
 const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]
 ## The capital guns and launchers (M10-T14): the mounts' pick, aim and fire and the missiles' guidance, held to the kernels'
-## rules; they import the row tables, the surfaces' and the brains' maths, the turret kernels' aim and the stand-ins' missile
+## rules; they import the row tables, the surfaces' and the brains' maths, the turret kernels' aim and the missile
 ## steering only. The shell (`capital_gun_rows.rs`) is what GDScript reaches.
 const CAPITAL_GUN_KERNEL_FILE: String = "res://native/src/capital_gun_kernels.rs"
 const CAPITAL_GUN_KERNEL_USER: String = "res://native/src/capital_gun_rows.rs"
@@ -437,24 +437,22 @@ func test_sync_in_and_sync_out_are_the_only_places_the_core_touches_the_engine()
 	assert_lt(sync_reads[1], sync_reads[0] * 20, "and only with them")
 
 
-# --- the weapon kernels (M4-T20) ----------------------------------------------------------------------------------------
+# --- the weapon kernels ------------------------------------------------------------------------------------------------
 
 
-## The weapon kernels (`native/src/weapon_kernels.rs`: turrets, interceptors, strike targets, missiles) hold no way to
-## the engine either, under the same tokens as the core's kernels; their shell reads them through the crate path.
+## The weapon kernels (`native/src/weapon_kernels.rs`: a gun's limited turn, a missile's guidance) hold no way to the
+## engine either, under the same tokens as the core's kernels; the capitals' guns and launchers read them through the crate path.
 const WEAPON_KERNEL_FILE: String = "res://native/src/weapon_kernels.rs"
-const WEAPON_KERNEL_USERS: Array[String] = ["res://native/src/weapon_rows.rs"]
-const WEAPON_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Basis, Vector3};",
-		"use crate::rows::{Bolts, FLAG_RIGID, Rows};",
-		"use crate::v3::"]
+const WEAPON_KERNEL_USERS: Array[String] = ["res://native/src/capital_gun_kernels/friends.rs",
+		"res://native/src/capital_gun_kernels/launchers.rs"]
+const WEAPON_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use crate::v3::"]
 
 
 func test_the_weapon_kernels_hold_no_engine_type() -> void:
 	var violations: PackedStringArray = _engine_free_violations(WEAPON_KERNEL_FILE, KERNEL_FORBIDDEN, WEAPON_KERNEL_USE_ALLOWED)
 	assert_eq(violations.size(), 0, "no engine type, call, crate path or stray import in the weapon kernels: %s" % violations)
 	var source: String = FileAccess.get_file_as_string(WEAPON_KERNEL_FILE)
-	for kernel: String in ["pub fn retarget", "pub fn aim_gun", "pub fn gate", "pub fn intercept_candidates", "pub fn strike_target",
-			"pub fn steer"]:
+	for kernel: String in ["pub fn turned_toward", "pub fn angle_to", "pub fn steer"]:
 		assert_true(source.contains(kernel), "the weapon kernels hold %s" % kernel)
 	assert_false(source.contains("static mut") or source.contains("thread_local") or source.contains("Cell<"),
 			"no shared mutable state in the weapon kernels (T18's threads)")
@@ -505,7 +503,7 @@ func test_the_tier_kernel_holds_no_engine_type() -> void:
 	assert_true(FileAccess.get_file_as_string(TIER_DRAW_SHELL_FILE).contains("use crate::tier_draw::"), "the shell reads that too")
 
 
-## The tier's fire (M4-T22): the to-hit chance, the seeded roll and the far capitals' group rolls, held to the kernels'
+## The tier's fire (M4-T22): the to-hit chance, the seeded roll and the far rams' touch, held to the kernels'
 ## rules: plain numbers and rows in, plain numbers out.
 const TIER_FIRE_FILE: String = "res://native/src/tier_fire.rs"
 const TIER_FIRE_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
@@ -516,7 +514,7 @@ func test_the_tier_fire_kernel_holds_no_engine_type() -> void:
 	var violations: PackedStringArray = _engine_free_violations(TIER_FIRE_FILE, KERNEL_FORBIDDEN, TIER_FIRE_USE_ALLOWED)
 	assert_eq(violations.size(), 0, "no engine type, call, crate path or stray import in the tier's fire: %s" % violations)
 	var source: String = FileAccess.get_file_as_string(TIER_FIRE_FILE)
-	for part: String in ["pub fn hit_chance(", "pub fn roll(", "pub fn turret_chance(", "pub fn nearest_hostile_fighter("]:
+	for part: String in ["pub fn hit_chance(", "pub fn roll(", "pub fn gate_excess_m(", "pub fn ram_touch("]:
 		assert_true(source.contains(part), "the tier's fire holds %s" % part)
 	assert_false(source.contains("static mut") or source.contains("thread_local") or source.contains("Cell<"),
 			"no shared mutable state in the tier's fire")

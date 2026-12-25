@@ -328,7 +328,11 @@ func test_interceptor_pulses_meet_bolts_and_missiles_at_the_hull_at_a_capped_rat
 	var taken: int = _shots()[2]
 	var beam := (load(Projectile.SCENE_PATH) as PackedScene).instantiate() as Projectile
 	scene.bolts.add_child(beam)
-	beam.configure(BeamStandin.weapon())
+	var weapon := WeaponSpec.new()
+	weapon.lifetime_s = 0.1
+	weapon.damage = 25.0
+	weapon.hit_radius_m = Projectile.hit_radius_for(Projectile.KIND_BEAM)
+	beam.configure(weapon)
 	beam.shooter_id = 1
 	beam.faction = Factions.RAIDERS
 	# Well clear of the interceptor below, so the beam meets the hull and not a mount.

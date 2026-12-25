@@ -17,7 +17,7 @@ use crate::v3::{
 /// A tier row's kind: a fighter flown by the flight kernel, or a capital holding its cruise.
 pub const KIND_FIGHTER: u8 = 0;
 pub const KIND_CAPITAL: u8 = 1;
-// `CapitalStandin`'s engine law: how fast it comes back to its cruise, and the most it can push.
+// A capital row's engine law without a helm: how fast it comes back to its cruise, and the most it can push.
 const CRUISE_RESPONSE_S: f64 = 5.0;
 const MAX_ACCEL_MPS2: f64 = 2.0;
 
@@ -364,7 +364,7 @@ fn beat(
         return;
     }
     if t.kinds[i] == KIND_CAPITAL && !t.helmed[i] {
-        // `CapitalStandin.cruise_force` divided by the mass: back toward the cruise, holding off the pull, 2 m/s^2 at most.
+        // Back toward the cruise, holding off the pull, 2 m/s^2 at most.
         let response = if dt_beat > CRUISE_RESPONSE_S {
             dt_beat
         } else {

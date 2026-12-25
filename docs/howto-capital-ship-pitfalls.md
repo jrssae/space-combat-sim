@@ -50,7 +50,7 @@ here when a build or a review finds one.
   mouth: a hulk test moves the carrier clear first.
 - **A marker reading `STRIKE_CARRIER CARRIER 4`.** The pool's class name reached the HUD; the pool sets
   `targetable.class_label`.
-- **A showcase hull that drifted.** The line-up entry still said `standin`; a real `CapitalShip` is held on its course.
+- **A showcase hull that drifted.** The line-up entry built a box in its place; a real `CapitalShip` is held on its course.
 - **A number drawn from the node name.** The complement's launch count changed with the node's name (`CORSAIR_3`); it is
   drawn from the display name, read once when the fighters come aboard.
 - **A far carrier that never launched.** 40 km from the player a capital is parked for the low-attention tier and its
