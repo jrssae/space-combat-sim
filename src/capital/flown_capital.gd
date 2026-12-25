@@ -310,7 +310,7 @@ func selected_body() -> Node3D:
 
 # Where the part the pilot picked lies in the selected body's frame; zero for the whole ship or none.
 func _selected_part() -> Vector3:
-	var body: Node3D = _selected_body()
+	var body: Node3D = selected_body()
 	var readout: TargetReadout = targeting.selected_readout() if body != null else null
 	return body.global_transform.affine_inverse() * readout.aim_position() if readout != null and not readout.subsystem.is_empty() else Vector3.ZERO
 
