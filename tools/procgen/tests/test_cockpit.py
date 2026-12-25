@@ -257,18 +257,19 @@ class CockpitInteriorTests(unittest.TestCase):
             half, outer = LOWER.opening_half_px(y), LOWER.strut_outer_px(y)
             _, which = first_hit(self.eye, directions(np.array([(0.0, y), (0.5 * half, y)])), faces)
             self.assertTrue(all(names[i].startswith("ef_canopy") for i in which), f"the window's own at {y:.0f}")
-            if y < -660.0:  # past the frame round the canopy's tip
+            if y < -880.0:  # past the canopy's nose cap
                 self.assertTrue(all(names[i] == "ef_canopy_glass" for i in which), f"the keel pane at {y:.0f}")
             _, side = first_hit(self.eye, directions(np.array([(x, y) for x in np.linspace(outer + 8.0, 600.0, 12)])), faces)
             self.assertTrue(all(names[i].startswith("ef_canopy") for i in side), f"the lower pane at {y:.0f}")
             xs = np.linspace(0.0, 500.0, 251)
             _, row = first_hit(self.eye, directions(np.array([(x, y) for x in xs])), faces)
-            bar = [float(x) for x, i in zip(xs, row) if names[i] == "ef_canopy_frame"]
-            keel_bar = [x for x in bar if x < outer + 40.0]
-            if y < -660.0 and len(bar) < 100:  # not where a cross frame fills the row
-                self.assertTrue(keel_bar, f"the hull's bar at {y:.0f}")
-                self.assertLess(half - 12.0, min(keel_bar), f"the bar starts behind the strut at {y:.0f}")
-                self.assertLess(max(keel_bar), outer + 12.0, f"and ends behind it at {y:.0f}")
+            if y < -880.0:
+                framed = np.array([names[i] == "ef_canopy_frame" for i in row])
+                start = int(np.argmax(framed))
+                end = start + int(np.argmin(framed[start:]))
+                self.assertTrue(0 < start < end, f"the hull's bar at {y:.0f}")
+                self.assertAlmostEqual(half, float(xs[start]), delta=14.0, msg=f"the bar starts behind the strut's edge at {y:.0f}")
+                self.assertAlmostEqual(outer, float(xs[end]), delta=14.0, msg=f"and ends behind its other edge at {y:.0f}")
 
     def test_a_cockpit_without_lower_windows_stays_closed_below(self) -> None:
         mesh = cockpit.cockpit_interior(cockpit.CockpitSpec(), EYE, S)

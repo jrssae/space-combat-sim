@@ -359,7 +359,7 @@ func test_the_cockpit_view_draws_the_hull_it_was_built_around_with_the_canopy_cl
 		var canopy: bool = String(ship.hull.mesh.surface_get_material(i).resource_name).contains("canopy")
 		assert_eq(ship.hull.get_surface_override_material(i) != null, canopy, "surface %d" % i)
 		cleared += 1 if canopy else 0
-	assert_eq(cleared, 2, "the glass and the window frames")
+	assert_eq(cleared, 4, "the glass, the frames, the cabin's plated sides and their lining")
 	ship.set_cockpit_interior_visible(false)
 	assert_same(ship.hull.mesh, ship.hull_mesh(), "outside: the textured mesh again")
 	for i: int in ship.hull.get_surface_override_material_count():

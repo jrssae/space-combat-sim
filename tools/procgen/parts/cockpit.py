@@ -37,10 +37,10 @@ class LowerWindowSpec:
     lip_y_px: float = -572.0  # the dash's lower edge, just under its screens
     bar_y_px: float = -1520.0  # the bar's top: below it the hull's own guns and keel fill the view
     # The V's inner edge, half its width at the lip and how much it widens per pixel down; then how wide each strut is.
-    opening_px_at_lip: float = 46.0
-    opening_px_per_y: float = 0.122
-    strut_px_at_lip: float = 88.0
-    strut_px_per_y: float = 0.06
+    opening_px_at_lip: float = 34.0
+    opening_px_per_y: float = 0.145
+    strut_px_at_lip: float = 99.0
+    strut_px_per_y: float = 0.087
     red_share: float = 0.55  # how much of the strut's width is its red face
     bar_height: float = 0.07  # metres over the floor
 

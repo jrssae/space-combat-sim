@@ -11,7 +11,8 @@ import numpy as np
 
 from ..core.geometry import Material, Mesh, inset_convex_polygon, unit
 from ..styles import Style
-from . import Anchor, Collision, Part
+from . import Anchor, Collision, Part, framed_canopy
+from .framed_canopy import FramedCanopySpec
 
 
 # --- wedge fuselage with a faceted cockpit window (Starfury-style) ---------------------------
@@ -127,7 +128,9 @@ class WedgeFuselageSpec:
     A front pane that is wider at the top than at the keel (shoulder just under the top), with
     ``lower`` side panes, gives the Starfury view: a broad trapezoid ahead, framed by struts that
     run from the upper corners inwards and down, side panes beyond them, a bar across the top
-    and the sill below."""
+    and the sill below.
+
+    With a ``canopy`` the cockpit is that part instead, standing ahead of station 0, and ``window_end`` stays 0."""
 
     stations: tuple[WedgeStation, ...]
     chamfer: float = 0.05
@@ -136,6 +139,7 @@ class WedgeFuselageSpec:
     lining_inset: float = 0.03
     eye: tuple[float, float, float] = (0.0, 0.0, 0.0)
     glass_facets: tuple[str, ...] = ("upper", "top")
+    canopy: FramedCanopySpec | None = None
     mass_kg: float = 16_000.0
 
     def __post_init__(self) -> None:
@@ -150,6 +154,11 @@ class WedgeFuselageSpec:
             )
         for s in self.stations:
             s.ring_2d(self.chamfer)  # validates the chamfer
+        if self.canopy is not None:
+            if self.window_end:
+                raise ValueError("a fuselage has a canopy or a window segment, not both")
+            if self.eye[0] != 0.0 or not self.contains(np.array([self.eye]), margin=0.05)[0]:
+                raise ValueError("the eye must be on the centre line inside the canopy")
         if self.window_end:
             ex, _, ez = self.eye
             if (
@@ -192,7 +201,12 @@ class WedgeFuselageSpec:
 
     @property
     def nose_z(self) -> float:
-        return self.stations[0].z
+        return self.stations[0].z if self.canopy is None else self.canopy.nose_z
+
+    @property
+    def cabin_ring(self) -> np.ndarray:
+        """Station 0's right half, keel centre to top centre, which a canopy's sides run back to."""
+        return self.stations[0].lift(self.stations[0].ring_2d(self.chamfer))[:8]
 
     @property
     def tail_z(self) -> float:
@@ -248,10 +262,12 @@ class WedgeFuselageSpec:
         inside = np.all(
             cross > margin, axis=1
         )  # left of every edge (counter-clockwise ring)
-        inside &= (p[:, 2] >= self.nose_z) & (p[:, 2] <= self.tail_z - margin)
+        inside &= (p[:, 2] >= first.z) & (p[:, 2] <= self.tail_z - margin)
         inside &= (
-            p[:, 2] >= first.z + (p[:, 1] - first.keel) * math.tan(first.rake) + margin
+            p[:, 2] >= first.z + (p[:, 1] - first.keel) * math.tan(first.rake) + (margin if self.canopy is None else 0.0)
         )
+        if self.canopy is not None:
+            inside |= framed_canopy.contains(self.canopy, self.cabin_ring, p, margin)
         return inside
 
 
@@ -360,7 +376,7 @@ def wedge_fuselage(spec: WedgeFuselageSpec, style: Style) -> Part:
     panes ``canopy_glass``, frames ``canopy_frame``, hull ``hull``, tail cap ``hull_dark``,
     cockpit lining and bulkhead ``interior``. Anchors: ``nose`` (front face centre, forward),
     ``tail``, ``center`` and, with a window, ``eye`` (looking along -Z). One box collision
-    primitive: the hull's bounds."""
+    primitive: the hull's bounds. A ``canopy``'s cabin sides are ``canopy_shell``, lined with ``canopy_lining``."""
     hull, dark = style.material("hull"), style.material("hull_dark")
     glass, frame, interior = (
         style.material("canopy_glass"),
@@ -371,6 +387,7 @@ def wedge_fuselage(spec: WedgeFuselageSpec, style: Style) -> Part:
     rings = [s.lift(s.ring_2d(spec.chamfer)) for s in stations]
     n = len(WEDGE_FACETS)
     b = _FlatMeshBuilder()
+    solids: list[Mesh] = []  # the canopy's own closed pieces
     for seg, role in enumerate(roles):
         front, back = rings[seg], rings[seg + 1]
         for j, kind in enumerate(WEDGE_FACETS):
@@ -391,10 +408,12 @@ def wedge_fuselage(spec: WedgeFuselageSpec, style: Style) -> Part:
                 forward,
             )
         b.poly(inner, glass, forward)
+    elif spec.canopy is not None:
+        solids = framed_canopy.build(spec.canopy, spec.cabin_ring, style, b.poly)
     else:
         b.poly(rings[0], hull, forward)
     b.poly(rings[-1], dark, -forward)
-    hull_mesh = b.mesh()
+    hull_mesh = Mesh.concatenate([b.mesh(), *solids])
     lo, hi = hull_mesh.bounds()
 
     if (
@@ -412,19 +431,24 @@ def wedge_fuselage(spec: WedgeFuselageSpec, style: Style) -> Part:
         wall = lined[-1].copy()
         wall[:, 2] -= 2.0 * spec.lining_inset
         b.poly(wall, interior, forward)
-    mesh = b.mesh()
+    elif spec.canopy is not None:
+        framed_canopy.lining(spec.cabin_ring, spec.canopy, spec.lining_inset, style.material("canopy_lining"), b.poly)
+        wall = _lined_rings(spec, spec.lining_inset)[0]
+        wall[:, 2] -= 2.0 * spec.lining_inset
+        b.poly(wall, interior, forward)
+    mesh = Mesh.concatenate([b.mesh(), *solids])
 
     first, last = spec.stations[0], spec.stations[-1]
     center = 0.5 * (lo + hi)
+    nose = first.lift(np.array([[0.0, 0.5 * (first.keel + first.top)]]))[0]
+    if spec.canopy is not None:
+        nose = np.array([0.0, 0.5 * (spec.canopy.crown[0][1] + spec.canopy.crown[-1][1]), spec.nose_z])
     anchors = {
-        "nose": Anchor(
-            first.lift(np.array([[0.0, 0.5 * (first.keel + first.top)]]))[0],
-            [0.0, 0.0, -1.0],
-        ),
+        "nose": Anchor(nose, [0.0, 0.0, -1.0]),
         "tail": Anchor([0.0, 0.5 * (last.keel + last.top), last.z], [0.0, 0.0, 1.0]),
         "center": Anchor(center),
     }
-    if spec.window_end:
+    if spec.window_end or spec.canopy is not None:
         anchors["eye"] = Anchor(spec.eye, [0.0, 0.0, -1.0])
     return Part(
         "fuselage",
@@ -440,7 +464,8 @@ def wedge_cockpit_faces(
 ) -> np.ndarray:
     """Per-face mask of what the pilot sees up close: every non-glass face of the window
     segment (frames, chin, lining), but not the bulkhead behind the eye. Assets sample these
-    finer, because that close to the eye their samples must be dense."""
+    finer, because that close to the eye their samples must be dense. A ``canopy`` has none:
+    the cockpit view clears it and draws the interior in its place."""
     if not spec.window_end:
         return np.zeros(mesh.face_count, dtype=bool)
     glass = mesh.face_material == mesh.material_index(

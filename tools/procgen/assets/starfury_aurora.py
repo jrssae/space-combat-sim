@@ -93,7 +93,7 @@ ATLAS_PX = 2048
 TEXEL_M = 0.011
 LAYOUTS = layouts.starfury()  # the drawn surface by part (M7-T15)
 DETAIL_LEVELS = {"low": MAJOR}  # the second texture set, major seams only, for `settings.texture_detail`
-PAINTABLE = ("ef_hull", "ef_hull_panel")  # what a wing's livery may paint over (M4-T30b)
+PAINTABLE = ("ef_hull", "ef_hull_panel", "ef_canopy_shell")  # what a wing's livery may paint over (M4-T30b)
 STENCIL = (0.035, 0.036, 0.04)  # near-black stencil paint, linear RGB
 COCKPIT_NAME = "cockpit_interior.obj"
 HARDPOINTS_NAME = "hardpoints.json"
@@ -114,7 +114,9 @@ POD_NAMES = {"": "ur", "y": "lr", "x": "ul", "xy": "ll"}  # mirror key -> pod na
 # Running lights (M3-T27): how far a marker stands off the hull, where the top one sits, and the lamp over the cabin top.
 NAV_LIGHT_CLEARANCE_M = 0.12
 NAV_NEAR_M = 0.3
-NAV_TOP_BEHIND_GLASS_M = 0.6
+CABIN_BEHIND_EYE_M = 0.35  # the fuselage's first station, where the canopy ends
+NAV_TOP_BEHIND_CABIN_M = 0.41
+NAV_LAMP_BEHIND_CABIN_M = 1.23
 # The side markers on the upper pods' outboard shoulder, behind the up nozzle: degrees up from outboard, and z in the pod's frame.
 NAV_SIDE_ROLL_DEG = 60.0
 NAV_SIDE_Z_M = 0.2
@@ -218,7 +220,7 @@ def build_parts(
 ) -> list[Placed]:
     """Place every part in the authored frame and sample it (symmetric by construction). The
     body group is already shifted so its sample centroid's y is zero (the cross is symmetric).
-    The faces the pilot sees up close (``wedge_cockpit_faces``) are a separate ``cockpit``
+    The faces the pilot sees up close (``wedge_cockpit_faces``), if any, are a separate ``cockpit``
     placement sampled at ``cockpit_spacing``; its mesh stays part of the fuselage's.
     ``stream_suffix`` is appended to every RNG stream (the coarse build's), so another build's
     samples never disturb the fine one's."""
@@ -230,8 +232,10 @@ def build_parts(
     fus = wedge_fuselage(spec.fuselage, style).renamed("fuselage", group="body").with_seams(LAYOUTS["fuselage"])
     near = wedge_cockpit_faces(spec.fuselage, fus.mesh, style)
     fus_samples = sample(fus.mesh.face_subset(~near), "fuselage").symmetrized("x")
-    cockpit = Part("cockpit", fus.mesh.face_subset(near), group="body")
-    cockpit_samples = sample(cockpit.mesh, "cockpit", cockpit_spacing).symmetrized("x")
+    window = []
+    if near.any():
+        cockpit = Part("cockpit", fus.mesh.face_subset(near), group="body")
+        window = [Placed(cockpit, sample(cockpit.mesh, "cockpit", cockpit_spacing).symmetrized("x"), hull=False)]
     gun = fury_guns(spec.gun_mount, style).renamed("gun_mount", group="body")
     gun_samples = sample(gun.mesh, "gun_mount")
     def in_hull(points: np.ndarray) -> np.ndarray:
@@ -252,7 +256,7 @@ def build_parts(
     )
     body = [
         Placed(fus, fus_samples),
-        Placed(cockpit, cockpit_samples, hull=False),
+        *window,
         Placed(gun, gun_samples),
         Placed(fittings, fit_samples),
         Placed(interior, None, hull=False),
@@ -484,13 +488,11 @@ def nav_lights(placed: list[Placed], by_name: dict[str, Any], pod: FuryPodSpec, 
     off_axis = float(pod.radius_at(NAV_SIDE_Z_M)) + NAV_LIGHT_CLEARANCE_M
     outer_x, pod_y, pod_z = by_name["pod_ur"].anchor("center").position + np.array(
         [off_axis * math.cos(roll), off_axis * math.sin(roll), NAV_SIDE_Z_M])
-    fuselage = by_name["fuselage"].mesh
-    glass = fuselage.face_material == fuselage.material_index(STYLE.material("canopy_glass").name)
-    glass_rear_z = float(fuselage.face_centroids()[glass][:, 2].max())
-    top_z = glass_rear_z + NAV_TOP_BEHIND_GLASS_M
+    cabin_z = float(eye[2]) + CABIN_BEHIND_EYE_M
+    top_z = cabin_z + NAV_TOP_BEHIND_CABIN_M
     on_top = (np.abs(hull[:, 0]) < NAV_NEAR_M) & (np.abs(hull[:, 2] - top_z) < NAV_NEAR_M)
     top_y = float(hull[on_top, 1].max())
-    lamp_z = glass_rear_z + 0.5 * (float(fuselage.bounds()[1][2]) - glass_rear_z)
+    lamp_z = cabin_z + NAV_LAMP_BEHIND_CABIN_M
     return {
         "port": _r((-outer_x, pod_y, pod_z)),
         "starboard": _r((outer_x, pod_y, pod_z)),

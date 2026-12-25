@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..parts.cockpit import CockpitSpec, LowerWindowSpec
+from ..parts.framed_canopy import CanopyLine, FramedCanopySpec
 from ..parts.hull import WedgeFuselageSpec, WedgeStation
 from ..parts.starfury import (
     BladeSpec,
@@ -48,31 +49,50 @@ PINNED_JOINTS = {
 # --- the parametric description --------------------------------------------------------------
 # Authored frame: the reference model's, metres (its bounding box centred on the origin, the nose at z = -4.93, the pods'
 # axes at x = +-5.53, y = +-2.295). Stations and outlines are measured off its silhouettes and sections.
+# The canopy: six flat panes in raised frames round a low eight-sided nose cap, a middle one above and below and one a side above
+# and below, widest at the cap's height. The lines are measured off the reference model's own frame bars; its lower panes run on
+# to y = -1.4, ours end where this hull's lower deck begins.
+STARFURY_CANOPY = FramedCanopySpec(
+    lines=(
+        # The upper bar: three lines round its bevel, then the upper side pane.
+        CanopyLine((0.185, 0.19, -4.88), (0.445, 0.857, -4.19), collar=6),
+        CanopyLine((0.26, 0.15, -4.87), (0.50, 0.82, -4.20), collar=6),
+        CanopyLine((0.30, 0.12, -4.86), (0.53, 0.76, -4.19), collar=5, pane=True),
+        # The shoulder bar, level with the cap, and the wide bevel under it, then the lower side pane.
+        CanopyLine((0.35, 0.06, -4.81), (0.81, 0.05, -4.03), collar=4),
+        CanopyLine((0.40, -0.03, -4.84), (0.83, -0.02, -4.03), collar=4),
+        CanopyLine((0.38, -0.12, -4.82), (0.81, -0.08, -4.04), collar=3),
+        CanopyLine((0.24, -0.27, -4.79), (0.81, -0.08, -4.04), collar=3, pane=True),
+        # The lower bar.
+        CanopyLine((0.24, -0.27, -4.79), (0.42, -1.03, -4.33), collar=2),
+        CanopyLine((0.185, -0.325, -4.787), (0.355, -1.065, -4.385), collar=2),
+        CanopyLine((0.13, -0.35, -4.78), (0.27, -1.08, -4.39), collar=1),
+    ),
+    crown=((0.12, 0.09, -4.93), (0.23, 0.02, -4.93), (0.22, -0.07, -4.915), (0.12, -0.19, -4.88)),
+    collar=(
+        (0.0, -1.12, -4.31), (0.29, -1.12, -4.31), (0.46, -1.07, -4.24), (0.845, -0.09, -3.97),
+        (0.845, 0.05, -3.97), (0.555, 0.775, -4.12), (0.445, 0.885, -4.13), (0.0, 0.885, -4.13),
+    ),
+    hinge=(0.945, -4.06, 0.40),
+)  # fmt: skip
 STARFURY_FUSELAGE = WedgeFuselageSpec(
     stations=(
-        # The canopy: a hexagonal beak whose tip is a small front pane, flaring back over 1 m to the full section. Every
-        # facet of this segment is glazed; the chamfers between them are the frame bars that converge on the tip, below
-        # and to the sides of the pilot's line of sight.
-        WedgeStation(-4.93, 0.15, 0.15, 0.33, 0.0, 0.12, -0.22),
-        WedgeStation(-4.62, 0.40, 0.26, 0.50, 0.0, 0.18, -0.62),
-        WedgeStation(-4.30, 0.66, 0.36, 0.63, 0.0, 0.25, -0.98),
-        WedgeStation(-3.95, 0.92, 0.45, 0.76, 0.0, 0.32, -1.18),
         # The body between the strut roots: flat top under the deck, shoulders at mid height, a narrow keel; it ends in
-        # the dark rear panel. The glazing runs back to -3.5 (behind the deck's lip, the port blocks and the
+        # the dark rear panel. The canopy stands ahead of -3.5 (behind the deck's lip, the port blocks and the
         # teardrops), so the cockpit's rear bulkhead is behind the pilot.
         WedgeStation(-3.50, 0.98, 0.55, 0.90, -0.04, 0.45, -1.25),
         WedgeStation(-2.00, 1.00, 0.56, 0.95, -0.08, 0.55, -1.30),
         WedgeStation(-0.85, 0.98, 0.50, 0.90, -0.10, 0.50, -1.25),
     ),
     chamfer=0.045,
-    window_end=4,
-    frame_width=0.06,
+    window_end=0,
     eye=(0.0, 0.70, -3.85),
-    glass_facets=("keel", "lower", "upper", "top"),
+    canopy=STARFURY_CANOPY,
+    lining_inset=0.02,  # keeps the cabin's roof 20 cm from the pilot's eye
     mass_kg=16_000.0,
 )
 # The first-person interior and its screens; the hull's own window stays as it was for the view from outside.
-# Its lower windows' struts run along the frame bars either side of the hull's keel pane, so inside and outside show the same panes.
+# Its lower windows' struts run along the canopy's bars either side of the middle pane below, so inside and outside show the same panes.
 STARFURY_COCKPIT = CockpitSpec(floor_y=-1.15, lower=LowerWindowSpec())
 STARFURY_GUNS = FuryGunSpec()
 STARFURY_FITTINGS = FittingsSpec()

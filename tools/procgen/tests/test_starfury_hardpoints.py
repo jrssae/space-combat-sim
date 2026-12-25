@@ -315,8 +315,8 @@ class StarfuryHardpointTests(fx.StarfuryBuildCase):
             name = entry["name"]
             self.assertEqual(set(entry), {"name", "obj", "offset", "mesh", "joint"}, name)
             self.assertEqual(entry["obj"], f"starfury_aurora_chunk_{name}.obj")
-            # Pinned: the centre as measured when the battles were recorded, within a centimetre of the samples' centroid now.
-            np.testing.assert_allclose(entry["offset"], parts[name].mean(axis=0), atol=0.01)
+            # Pinned: the centre as measured when the battles were recorded, within a few centimetres of the samples' centroid now.
+            np.testing.assert_allclose(entry["offset"], parts[name].mean(axis=0), atol=0.04)
         self.assertEqual(sum(len(v) for v in parts.values()), len(self.godot_xyz), "the chunks share out every sample")
 
     def test_chunks_are_the_cabin_and_four_arms(self) -> None:

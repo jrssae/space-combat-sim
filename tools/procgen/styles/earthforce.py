@@ -28,6 +28,10 @@ EARTHFORCE = Style(
             emissive=(0.40, 0.03, 0.02), emissive_strength=0.05
         ),
         "canopy_frame": Material("ef_canopy_frame", (0.19, 0.195, 0.21), metallic=0.5),
+        # The cabin's plated sides behind the panes, the hull's paint: named for the canopy, so the cockpit view clears them with it.
+        "canopy_shell": Material("ef_canopy_shell", (0.1022, 0.1195, 0.159), paneled=True),
+        # Their inside, which shows through the panes: the interior's, cleared the same way.
+        "canopy_lining": Material("ef_canopy_lining", (0.068, 0.068, 0.072), emissive=(0.55, 0.05, 0.035), emissive_strength=0.04),
         "nozzle": Material("ef_nozzle", (0.14, 0.13, 0.125), metallic=0.8),
         "nozzle_throat": Material(
             "ef_nozzle_throat", (0.03, 0.03, 0.03), metallic=0.8, roughness=0.45, emissive=(1.0, 0.42, 0.12), emissive_strength=4.0
@@ -74,6 +78,7 @@ FIGHTER_FINISH: dict[str, tuple[float, float]] = {  # role: (metallic, roughness
     "hull_panel": (0.4, 0.55),
     "hull_dark": (0.6, 0.45),
     "canopy_frame": (0.75, 0.3),
+    "canopy_shell": (0.45, 0.48),
     "nozzle": (0.9, 0.28),
     "barrel": (0.85, 0.26),
     "rcs": (0.8, 0.32),

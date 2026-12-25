@@ -29,13 +29,13 @@ class CockpitTests(unittest.TestCase):
 
     def test_the_interior_shares_no_plane_with_the_hull_round_it(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            placed, _ = ship.centre(ship.build_parts(ship.DEFAULT_SPEC, ship.STYLE, BuildContext(Path(tmp), seed=42),
-                                                     ship.DEFAULT_SPACING_M, ship.COCKPIT_SPACING_FACTOR * ship.DEFAULT_SPACING_M))
-        # The ``cockpit`` placement is the fuselage's own faces again, for sampling; it is not drawn twice.
-        drawn = [(p.part.name, p.part.mesh) for p in placed if p.part.name != "cockpit"]
+            placed, offset = ship.centre(ship.build_parts(ship.DEFAULT_SPEC, ship.STYLE, BuildContext(Path(tmp), seed=42),
+                                                          ship.DEFAULT_SPACING_M, ship.COCKPIT_SPACING_FACTOR * ship.DEFAULT_SPACING_M))
+        drawn = [(p.part.name, p.part.mesh) for p in placed]
         lo, hi = dict(drawn)["cockpit_interior"].bounds()
         self.assertEqual(coplanar.coplanar_overlaps(drawn, lo - AROUND_M, hi + AROUND_M), {})
-        cockpit = next(p.part.mesh for p in placed if p.part.name == "cockpit")
+        fuselage = dict(drawn)["fuselage"]  # its canopy and cabin sides, ahead of the first station
+        cockpit = fuselage.face_subset(fuselage.face_centroids()[:, 2] < ship.DEFAULT_SPEC.fuselage.stations[0].z - offset[2])
         both = np.concatenate([mesh_triangles(cockpit), mesh_triangles(dict(drawn)["cockpit_interior"])])
         found = coplanar_overlaps(both, gap_m=COCKPIT_GAP_M)
         self.assertEqual(found, [], describe(found))

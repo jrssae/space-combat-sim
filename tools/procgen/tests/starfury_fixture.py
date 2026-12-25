@@ -58,6 +58,7 @@ def default_build() -> SimpleNamespace:
         placed=placed,
         godot_xyz=np.concatenate([s.positions for s in sampled]),  # centred Godot frame (the hardpoints frame)
         glass=np.concatenate([s.transmittance() for s in sampled]) > 0.0,
+        canopy=np.concatenate([np.array(["canopy" in m.name for m in s.materials])[s.material] for s in sampled]),
         albedo=np.concatenate([s.albedo() for s in sampled]),
         hp=json.loads((dir_a / ship.HARDPOINTS_NAME).read_text(encoding="utf-8")),
         obj=read_obj(dir_a / ship.OBJ_NAME),
