@@ -39,6 +39,14 @@ func test_every_capital_beam_in_the_loadouts_has_a_spec_with_its_numbers() -> vo
 	assert_eq(count, 18, "every capital beam kind of every faction (the Nova has none, Q71; the Brakiri none, Q56)")
 
 
+func test_only_a_beam_its_hulls_loadout_lists_is_held() -> void:
+	var hardpoints: Dictionary = {"weapons": [{"name": "nose", "kind": "beam", "weapon": "isa_neutron_laser"},
+			{"name": "other", "kind": "beam", "weapon": "ea_sweep_beam"}]}
+	for type: StringName in [&"isa_whitestar", &"ea_omega"]:
+		var held: Array = BeamMounts.of_hardpoints(hardpoints, type).map(func(m: Dictionary) -> bool: return m["holds"])
+		assert_eq(held, [type == &"isa_whitestar", false], type)
+
+
 func test_beam_specs_warm_no_impact_flash() -> void:
 	var beam: WeaponSpec = WeaponSpec.of_weapon(&"ea_sweep_beam")
 	assert_false(WeaponSpec.known_bolt_colors().has(beam.bolt_color), "a beam's colour is not a bolt's")

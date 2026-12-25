@@ -53,13 +53,18 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
   `flown_weapons`.
 - **Beams go on with a press and off with the next** (Q323, every ship a player flies). `CombatCommand.fire_pressed` is the press.
-  Each beam on the trigger holds a `charge` in the rows (`burn` in `beam_kernels.rs`) and lights at once on any charge at all; empty,
+  Each beam on the trigger holds a `charge` in the rows (`beam_kernels/burning.rs`) and lights at once on any charge at all; empty,
   it goes off until a new press. A full charge does one cycle's damage, drawn as a steady beam, over **5 s, the longest any
   beam burns** (Q344, `BEAM_MAX_ON_S`; a quick emitter's over 5/6 of its cycle). Off it fills in the rest of the cycle, so no way of switching does more
   than holding the trigger did. A change of mode, `set_away`, a respawn, a lost mount and controls out of the pilot's hands
   (`CombatCommand.let_go`: a jump, a dock, a cinematic, a mission's lock) switch them off; a button held all through that is no press. The
   pause menu only freezes them. The small craft's lances (Nial, Flyer) are switched in `PulseCannon`, for the player's cannon alone: they burn their
-  capacitor as before. The HUD's charge bar reads BEAMS ON or OFF (`HudFrame.charge_text`). An AI's beams have no trigger and run as before.
+  capacitor as before. The HUD's charge bar reads BEAMS ON or OFF (`HudFrame.charge_text`). An AI's beams have no trigger: the White Star's is held, the others run as before.
+- **An AI's held beams** (Q356; `held_beams` in a hull's loadout, `Beam::holds`): the White Star's neutron laser alone. By itself it burns the
+  same charge, 5 s and one cycle's damage, so it lands what its pulses did. It lights when full and on its target. It goes off when the charge
+  is used up, the target is lost or has been out of its line for 0.25 s (`GAP_S`: a gap in an open hull does not cut it), a friend is in the
+  line, or its fire is ceased; it keeps what is left and lights again once full. Every other AI beam fires as its kind says ([§22.6](weapons.md)): a pulse a
+  cycle, or `beam_on_s` whatever the target does. Tests: Rust `beam_kernels/tests/holding.rs`, `test_isa_whitestar`, `test_beam_threads`.
 - **Its orders** (Q207). The comms menu opens on "Your ship" with one entry per system the hull has (`CapitalPage.systems`), and the
   selected station or ally as the last. An entry's payload names its ship, so an ally or a fleet can use the same rings. No button of its own: Y and G stay free for a fleet menu.
 - **Turret orders** (`TurretOrders`) go to every gun and beam that fires by itself, as one group, the Omega's aft beams

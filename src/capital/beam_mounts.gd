@@ -14,7 +14,8 @@ const SPEC_LEN: int = 8
 ## `{name, weapon, section, position, forward, arc_half_deg, pick_half_deg, spec, packed}` (body frame with the rotating pieces at
 ## rest), with `twin` for a pair that fires as one (the way from its position to the second tip its beam is drawn from too), and
 ## with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a fixed
-## gun's wider cone, `pick_half_deg`. A mount whose weapon has no beam spec is left out with a warning.
+## gun's wider cone, `pick_half_deg`. `holds`: the hull's loadout lists its weapon in `held_beams`. A
+## mount whose weapon has no beam spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weapons: Variant = hardpoints.get("weapons", [])
@@ -41,6 +42,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			"pick_half_deg": CapitalGunMounts.FIXED_PICK_MARGIN_DEG if locked else arc,
 			"spec": spec,
 			"packed": packed(spec, damage_scale(type_id, spec)),
+			"holds": CapitalData.hull_lists(String(type_id), "held_beams", weapon),
 		}
 		if entry.has("twin"):
 			m["twin"] = _vec3(entry["twin"], m["position"]) - (m["position"] as Vector3)

@@ -56,8 +56,11 @@ const LOCKED_COS: f32 = 0.999_96;
 const LEAD_MAX_RAD: f64 = 0.52;
 // The most the bow is pitched to lay a locked line on a target (the sine of 30 degrees): nearer than that it is alongside.
 const PITCH_MAX_SIN: f64 = 0.5;
-// Locked lines that average within this of the ship's middle, m, are left to the bow: a capital is about this thick either way.
-const BALANCED_M: f64 = 40.0;
+// A locked line within this of the ship's middle, m, is left to the bow: the part it is laid on is at least this thick either way
+// (half of `aim::BULKY_M`).
+const NEAR_MIDDLE_M: f64 = 10.0;
+// Weapons that do at least this share of the strongest one's damage count as its equals (the numbers come rounded).
+const EQUAL_SHARE: f64 = 0.999;
 
 /// Each mount's bearings, one bit per `DIRECTIONS` entry: inside its cone and, with the hull's own volumes, clear of them.
 pub fn bearings(spec: &CapitalSpec, own: Option<&Surface>) -> Vec<u32> {
@@ -170,12 +173,14 @@ fn locked_ahead(m: &BrainMount) -> bool {
     m.role != ROLE_PD && m.cos_half >= LOCKED_COS && m.axis.z < -LOCKED_COS
 }
 
-/// How high over the ship's middle the lines of its weapons locked ahead run, m (each weighed by its damage), when the bow must
-/// be aimed for them: none without any, or when they balance about the middle and the bow does as well. Guns on a hinge tilt by
+/// How high over the ship's middle the line of its strongest weapon locked ahead runs, m (equals: their middle), when the bow
+/// must be aimed for it: none without any, or when it lies so near the middle that the bow does as well. Guns on a hinge tilt by
 /// themselves and are left out.
 pub fn locked_height(spec: &CapitalSpec) -> Option<f64> {
-    let (sum, dps) = locked(spec).filter(|m| m.kind != MOUNT_HINGED).fold((0.0, 0.0), |(s, d), m| (s + m.dps * f64::from(m.at.y), d + m.dps));
-    (dps > 0.0).then(|| sum / dps).filter(|h| h.abs() > BALANCED_M)
+    let guns = || locked(spec).filter(|m| m.kind != MOUNT_HINGED);
+    let most = guns().map(|m| m.dps).fold(0.0, f64::max);
+    let (sum, n) = guns().filter(|m| m.dps >= most * EQUAL_SHARE).fold((0.0, 0.0), |(s, n), m| (s + f64::from(m.at.y), n + 1.0));
+    (n > 0.0).then(|| sum / n).filter(|h| h.abs() > NEAR_MIDDLE_M)
 }
 
 /// The bow's heading that lays a line running `height` m over the ship's middle, not the bow's own, on the target: pitched up

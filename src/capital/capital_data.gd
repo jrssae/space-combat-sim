@@ -187,8 +187,8 @@ static func weapon_damage_ratio(hull_id: String, weapon: String) -> float:
 	return float(own) / usual if own != null and usual > 0.0 else 1.0
 
 
-## Whether hull `hull_id`'s loadout names weapon `weapon` in its list `key` (`spread_targets`, `capitals_only`): how its
-## mounts of that weapon pick their targets beyond their role.
+## Whether hull `hull_id`'s loadout names weapon `weapon` in its list `key`: how its mounts of that weapon pick their
+## targets beyond their role (`spread_targets`, `capitals_only`), or fire by themselves (`held_beams`).
 static func hull_lists(hull_id: String, key: String, weapon: String) -> bool:
 	var names: Variant = hull_entry(hull_id).get(key, [])
 	return names is Array and (names as Array).has(weapon)

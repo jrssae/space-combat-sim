@@ -101,6 +101,8 @@ func join(ship: CapitalShip) -> void:
 			_rows.set_beam_small_craft(index)
 		if BeamMounts.swings_past_own_hull(m):
 			_rows.set_beam_past_own_hull(index)
+		if bool(m["holds"]):
+			_rows.set_beam_holds(index)
 		if ship.pilot != null:
 			_rows.set_beam_trigger(index, FlownWeapons.mode_of_beam(m))
 		_owners.append(ship)
@@ -249,7 +251,7 @@ func beams_of(ship: CapitalShip) -> PackedInt32Array:
 
 
 ## Emitter `index`'s mount (`BeamMounts` entry) and its state from the rows: `{mount, phase, timer, target, aim, works, rate, charge}`,
-## the charge that of a beam its pilot switches.
+## the charge that of a beam its pilot switches or one that holds.
 func state(index: int) -> Dictionary:
 	if _rows == null or index < 0 or index >= _mounts.size():
 		return {}

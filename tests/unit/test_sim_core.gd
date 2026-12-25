@@ -99,12 +99,11 @@ const BLAST_KERNEL_FILE: String = "res://native/src/blast_kernels.rs"
 const BLAST_KERNEL_USER: String = "res://native/src/blast_rows.rs"
 const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
 		"use crate::v3::"]
-## The capital beams (M10-T12): the emitters' cycle, pick and line, held to the kernels' rules; they import the row tables, the
-## surfaces' maths and the vector maths only. The shell (`beam_rows.rs`) is what GDScript reaches.
-const BEAM_KERNEL_FILE: String = "res://native/src/beam_kernels.rs"
+## The capital beams, held to the kernels' rules; the shell (`beam_rows.rs`) is what GDScript reaches.
+const BEAM_KERNEL_FILES: Array[String] = ["res://native/src/beam_kernels.rs", "res://native/src/beam_kernels/burning.rs"]
 const BEAM_KERNEL_USER: String = "res://native/src/beam_rows.rs"
 const BEAM_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
-		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::on_trigger::", "use crate::stealth;", "use crate::v3::"]
+		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::on_trigger::", "use crate::stealth;", "use crate::v3::", "use super::{"]
 ## The check for friends in a capital's line of fire, which the gun and beam kernels ask, and the guns' side of it.
 ## A guided round's speed and turn through its life, for the launchers, the far ships' rounds and whoever aims at one.
 const ROUND_PACE_FILE: String = "res://native/src/round_pace.rs"
@@ -254,10 +253,11 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(BLAST_KERNEL_FILE, KERNEL_FORBIDDEN, BLAST_KERNEL_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string(BLAST_KERNEL_USER).contains("use crate::blast_kernels"), "the shell reads the blast kernel")
 	assert_false(FileAccess.get_file_as_string(BLAST_KERNEL_FILE).contains("static mut"), "no shared state in the blast kernel")
-	violations.append_array(_engine_free_violations(BEAM_KERNEL_FILE, KERNEL_FORBIDDEN, BEAM_KERNEL_USE_ALLOWED))
+	for path: String in BEAM_KERNEL_FILES:
+		violations.append_array(_engine_free_violations(path, KERNEL_FORBIDDEN, BEAM_KERNEL_USE_ALLOWED))
+		assert_false(FileAccess.get_file_as_string(path).contains("static mut"), "no shared state in the beam kernel")
 	violations.append_array(_engine_free_violations(CROSSING_KERNEL_FILE, KERNEL_FORBIDDEN, CROSSING_KERNEL_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string(BEAM_KERNEL_USER).contains("use crate::beam_kernels"), "the shell reads the beam kernel")
-	assert_false(FileAccess.get_file_as_string(BEAM_KERNEL_FILE).contains("static mut"), "no shared state in the beam kernel")
 	for path: String in DAMAGE_KERNEL_FILES:
 		violations.append_array(_engine_free_violations(path, KERNEL_FORBIDDEN, DAMAGE_KERNEL_USE_ALLOWED))
 		assert_false(FileAccess.get_file_as_string(path).contains("static mut"), "no shared state in %s" % path.get_file())

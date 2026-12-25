@@ -1,7 +1,8 @@
 extends GutTest
 ## Capital beams with threads (M10-T12, D12.9, architecture §17.13): the beam rows step on the main thread over the rows of the
 ## tick's sync, so two hostile Omegas beaming each other across the seeded battle (`SeededBattle`), their lines crossing its
-## fighters, land the same beam hits, damage and points byte for byte with one thread and six. Reports the beams' cost there.
+## fighters, land the same beam hits, damage and points byte for byte with one thread and six; so do two White Stars, which hold
+## their beams. Reports the beams' cost there.
 
 const TICKS: int = 300
 const TYPE: StringName = &"ea_omega"
@@ -27,8 +28,16 @@ func after_each() -> void:
 
 
 func test_two_omegas_across_a_seeded_battle_land_the_same_beams_with_one_thread_and_six() -> void:
-	var one: Array = await _battle_beams(1)
-	var six: Array = await _battle_beams(6)
+	await _same_with_one_and_six(TYPE)
+
+
+func test_two_white_stars_hold_their_beams_the_same_with_one_thread_and_six() -> void:
+	await _same_with_one_and_six(&"isa_whitestar")
+
+
+func _same_with_one_and_six(type: StringName) -> void:
+	var one: Array = await _battle_beams(1, type)
+	var six: Array = await _battle_beams(6, type)
 	assert_gt(one.size(), 100, "the beams land (%d hits)" % one.size())
 	var on_fighters: int = one.filter(func(e: Array) -> bool: return int(e[0]) >= 0).size()
 	gut.p("beam hits: %d, on fighters crossing the lines %d" % [one.size(), on_fighters])
@@ -41,18 +50,18 @@ func test_two_omegas_across_a_seeded_battle_land_the_same_beams_with_one_thread_
 	assert_eq(first, -1, "the same hits, damage and points byte for byte (first difference at %d)" % first)
 
 
-# The seeded battle with `threads` threads and an Earth Alliance and a raider Omega either side of its first fight, facing
-# each other: every beam hit as [the hull's place in the battle (-1, -2 the Omegas), the tick, damage, point], from the beams'
+# The seeded battle with `threads` threads and an Earth Alliance and a raider `type` either side of its first fight, facing
+# each other: every beam hit as [the hull's place in the battle (-1, -2 the two), the tick, damage, point], from the beams'
 # native hit log.
-func _battle_beams(threads: int) -> Array:
+func _battle_beams(threads: int, type: StringName) -> Array:
 	Settings.set_value(&"perf_threads", threads)
 	var fight: Dictionary = await SeededBattle.start(self)
 	var ships: Array[Combatant] = fight["ships"]
 	var index_of: Dictionary = fight["index_of"]
 	var world: WorldFrame = fight["world"]
 	var centre: Vector3 = ships[0].ship.global_position
-	var a: CapitalShip = _omega(world, Factions.EARTH_ALLIANCE, "Omega A", centre + Vector3(0.0, 0.0, GAP_M), Basis.IDENTITY)
-	var b: CapitalShip = _omega(world, Factions.RAIDERS, "Omega B", centre - Vector3(0.0, 0.0, GAP_M), Basis(Vector3.UP, PI))
+	var a: CapitalShip = _capital(world, type, Factions.EARTH_ALLIANCE, "Capital A", centre + Vector3(0.0, 0.0, GAP_M), Basis.IDENTITY)
+	var b: CapitalShip = _capital(world, type, Factions.RAIDERS, "Capital B", centre - Vector3(0.0, 0.0, GAP_M), Basis(Vector3.UP, PI))
 	var log: Array = []
 	var who: Dictionary = {}
 	for pair: Array in [[a, -1], [b, -2]]:
@@ -85,9 +94,9 @@ func _battle_beams(threads: int) -> Array:
 	return log
 
 
-func _omega(world: WorldFrame, faction: StringName, label: String, at: Vector3, basis: Basis) -> CapitalShip:
-	var cap: CapitalShip = CapitalShip.create(TYPE, faction, label, Vector3.ZERO)
-	assert_not_null(cap, "the Omega is generated (scripts/gen_assets.sh)")
+func _capital(world: WorldFrame, type: StringName, faction: StringName, label: String, at: Vector3, basis: Basis) -> CapitalShip:
+	var cap: CapitalShip = CapitalShip.create(type, faction, label, Vector3.ZERO)
+	assert_not_null(cap, "it is generated (scripts/gen_assets.sh)")
 	world.spawn(cap, world.to_universe(at), basis)
 	cap.set_course(-basis.z, Vector3.ZERO)
 	return cap

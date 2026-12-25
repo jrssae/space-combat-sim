@@ -1,6 +1,7 @@
 extends GutTest
 ## The White Star (268 m) in the real main scene, on its generated asset: it spawns from its catalog entry with five guns locked ahead and its
-## nozzles' idle glow; its one beam is green and leaves the lens on its nose, on a flying and turning ship too, and its four pulse guns
+## nozzles' idle glow; its one beam is green and leaves the lens on its nose, on a flying and turning ship too, and in the computer's
+## hands it holds that beam on a broadside ship until its charge is used up; its four pulse guns
 ## fire fast; no capital pulls ahead as hard, and it brakes with its bow held; it turns its bow to a warship and fires every gun at it;
 ## its two Nials leave through the door in its stern, which nobody sees while it is shut, and come home; the crew shuttle docks at
 ## its belly; it leaves by its own jump point and dies by its plan.
@@ -155,8 +156,7 @@ func test_its_one_green_beam_stays_on_the_lens_of_a_ship_that_flies_on_and_turns
 	assert_eq(draw.lines_shown().size(), 1, "it fired")
 	if draw.lines_shown().is_empty():
 		return
-	var line: BeamDraw.Line = draw.lines_shown()[0]
-	assert_gt(line.flash_m, line.width_m, "a flash round the lens")
+	assert_gt(draw.lines_shown()[0].flash_m, draw.lines_shown()[0].width_m, "a flash round the lens")
 	var at: Vector3 = cap.global_position
 	cap.linear_velocity += cap.global_basis.x * 400.0
 	cap.angular_velocity = cap.global_basis.y * 0.5
@@ -164,14 +164,16 @@ func test_its_one_green_beam_stays_on_the_lens_of_a_ship_that_flies_on_and_turns
 	var flashes: Array[int] = []
 	var watch := AfterDrawing.new()
 	watch.look = func() -> void:
-		if line in draw.lines_shown():
+		for line: BeamDraw.Line in draw.lines_shown():
 			var drawn: Vector3 = cap.get_global_transform_interpolated().affine_inverse() * (draw.global_transform * line.from)
 			off.append(drawn.distance_to(lens))
 			flashes.append(draw.flashes_shown)
 	add_child_autofree(watch)
-	while line in draw.lines_shown():
+	var t0: float = SimClock.now()
+	while not draw.lines_shown().is_empty() and SimClock.now() - t0 < 6.0:
 		await get_tree().process_frame
-	assert_gt(off.size(), 5, "watched as it faded")
+	assert_lt(SimClock.now() - t0, 2.0, "its target gone from the line, it goes off")
+	assert_gt(off.size(), 5, "watched until then")
 	assert_eq([flashes.min(), flashes.max()], [1, 1], "the flash burns as long as the beam")
 	assert_lt(off.max() if not off.is_empty() else INF, 0.05, "its start is on the lens")
 	assert_gt(cap.global_position.distance_to(at), 50.0, "while the ship flew on")
@@ -261,6 +263,36 @@ func test_it_turns_its_bow_to_a_warship_and_lands_all_five_guns_on_it() -> void:
 	assert_true(landed.has(HitInfo.CAUSE_BEAM) and landed.has(HitInfo.CAUSE_BOLT), "beams and bolts land")
 	assert_eq(own_hits, [] as Array[String], "and none on itself")
 	assert_gt((-cap.global_basis.z).dot(cap.global_position.direction_to(enemy.global_position)), 0.99, "its bow is on it")
+
+
+func test_left_to_its_brain_it_holds_its_beam_on_a_broadside_ship_until_its_charge_is_used_up() -> void:
+	var cap: CapitalShip = _spawn(STAR, ISA, 2000.0, 0.0, 0.0, true)
+	var enemy: CapitalShip = _target(&"ea_hyperion", 5500.0, 0.0, 90.0)  # its middle an open truss
+	if cap == null or enemy == null:
+		return
+	await wait_physics_frames(3)
+	var beam: int = _beams().beams_of(cap)[0]
+	var lit: Array[float] = []  # how long each time it was on, s
+	var was: Array[bool] = [false]
+	_beams().set_hit_log(true)
+	await _fly(39.0, func() -> bool:
+		var on: bool = int(_beams().state(beam)["phase"]) == CapitalBeams.PHASE_FIRING
+		if on and not was[0]:
+			lit.append(0.0)
+		if on:
+			lit[-1] += get_physics_process_delta_time()
+		was[0] = on
+		return false)
+	var landed: float = 0.0
+	for hit: Array in _beams().hit_log():
+		landed += float(hit[3]) if int(hit[2]) == cap.get_instance_id() else 0.0
+	_beams().set_hit_log(false)
+	var charge: float = (_beams().state(beam)["mount"]["packed"] as PackedFloat64Array)[1]
+	gut.p("lit for %s s, landing %.2f full charges in 39 s" % [lit, landed / charge])
+	assert_eq(lit.size(), 6, "a charge every 6.5 s")
+	for s: float in lit:
+		assert_almost_eq(s, 5.0, 0.05, "until its charge was used up")
+	assert_almost_eq(landed, 6.0 * charge, 0.02 * charge, "what its pulses did: one cycle's damage a charge")
 
 
 func test_its_two_nials_leave_through_the_door_and_come_home() -> void:

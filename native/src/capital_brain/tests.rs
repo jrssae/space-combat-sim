@@ -332,6 +332,22 @@ fn guns_on_a_hinge_keep_the_bow_on_the_target_and_pitch_nothing() {
 }
 
 #[test]
+fn the_strongest_gun_locked_ahead_is_the_one_laid_on_the_target() {
+    let at = v(0.0, 0.0, -4000.0);
+    let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, at, 1)]);
+    let heading = |s: CapitalSpec| think(&mut job(vec![entry(s, 0)]), &rows)[0].helm.expect("it steers").heading;
+    // A beam on the back and, between them stronger, weaker guns under the belly.
+    let gun = |y: f32, dps: f64, kind: u8| mount(v(0.0, y, -100.0), v(0.0, 0.0, -1.0), 0.0, dps, 6000.0, kind, ROLE_AC);
+    let mut own = spec(1, vec![gun(60.0, 50.0, MOUNT_BEAM), gun(-60.0, 40.0, MOUNT_FIXED), gun(-60.0, 40.0, MOUNT_FIXED)]);
+    assert!(passes_over(heading(own.clone()), at, 60.0).abs() < 1.0, "the beam's line");
+    own.mounts[0].works = false;
+    assert!(passes_over(heading(own), at, -60.0).abs() < 1.0, "with it gone, the others'");
+    // A line further off the middle than a thick part's own half is laid on it, a nearer one meets it as it is.
+    assert!(passes_over(heading(spec(1, vec![gun(25.0, 50.0, MOUNT_BEAM)])), at, 25.0).abs() < 1.0);
+    assert_eq!(heading(spec(1, vec![gun(4.0, 50.0, MOUNT_BEAM), gun(-60.0, 40.0, MOUNT_FIXED), gun(-60.0, 40.0, MOUNT_FIXED)])), v(0.0, 0.0, -1.0));
+}
+
+#[test]
 fn guns_that_turn_or_balance_about_the_middle_pitch_nothing() {
     let at = v(0.0, 0.0, -4000.0);
     let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, at, 1)]);

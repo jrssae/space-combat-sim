@@ -96,7 +96,7 @@ pub struct Beam {
     /// On its pilot's trigger (`on_trigger`): while that is switched on it burns, at the selected target within its arc or ahead, until
     /// its charge is used up. None: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
-    /// What a beam on the trigger has left to burn, 0 to 1.
+    /// What a beam on the trigger, or one that holds, has left to burn, 0 to 1.
     pub charge: f64,
     pub spec: BeamSpec,
     /// A small emitter against small craft: it takes ships before capitals and leaves its brain's order to the big ones (never its
@@ -105,6 +105,11 @@ pub struct Beam {
     /// It swings so wide that its own ship can stand in its line: it holds no target behind its own hull, and never burns through
     /// it (one that is on goes off until its line is clear). The other emitters' arcs keep clear of the hull by themselves.
     pub past_own_hull: bool,
+    /// By itself it burns its charge down as a pilot's does, for as long as its target stays in its line, in place of its shot and
+    /// its cycle.
+    pub holds: bool,
+    /// How long a beam that holds has been on past its target, s.
+    pub missed_s: f64,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
     pub works: bool,
     /// Its ship's rate of fire, 0 to 1 (half on last orders with the bridge lost).
@@ -147,6 +152,8 @@ impl Beam {
             spec,
             small_craft: false,
             past_own_hull: false,
+            holds: false,
+            missed_s: 0.0,
             works: true,
             rate: 1.0,
             phase: READY,
@@ -236,7 +243,7 @@ impl<F: Fn(i64) -> Option<usize>> BeamWorld<'_, F> {
 
 /// One tick of every emitter, in order: phases on by `dt`, targets kept or picked, beams turned and fired. Appends the
 /// hits and the lines to draw. A beam that fires by itself does not light, and one that is on goes off, while a friend is in its
-/// line (`lane`): one charged waits, one that went off keeps the rest of its time on.
+/// line (`lane`): one charged waits, one that went off keeps the rest of its time on. Those that burn a charge down: `burning`.
 #[allow(clippy::too_many_arguments)]
 pub fn step<F: Fn(i64) -> Option<usize>>(
     beams: &mut [Beam],
@@ -266,6 +273,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             b.phase = READY;
             continue;
         }
+        if b.holds && b.trigger.is_none() && (!b.works || b.rate <= 0.0) {
+            burning::goes_off(b);
+            continue;
+        }
         if !b.works || b.rate <= 0.0 {
             if b.phase == FIRING || b.phase == CHARGING {
                 b.phase = COOLING;
@@ -291,7 +302,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             b.wait.tick();
         }
         let ceased = owner.fire.cease && b.trigger.is_none();
-        if ceased && (b.phase == FIRING || b.left_s > 0.0) {
+        if ceased && !b.holds && (b.phase == FIRING || b.left_s > 0.0) {
             b.cool(); // off at once, and it recharges as at the end of its time on
         } else if ceased && b.phase == CHARGING {
             b.phase = READY;
@@ -344,7 +355,17 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             b.aim = turned(b.aim, wanted, b.spec.turn_rad_s * dt);
         }
         if b.trigger.is_some() {
-            burn(b, i, owner, world, &basis, from, dt, hits, draws);
+            burning::by_trigger(b, i, owner, world, &basis, from, dt, hits, draws);
+            continue;
+        }
+        if b.holds {
+            let on_line = !ceased && b.target != 0 && on_target(world, &basis, from, b, aim);
+            let blocked = (on_line && b.charge >= 1.0 || b.phase == FIRING) && friend_in_line(b, lane, owner, world, r, &basis, from);
+            if blocked {
+                burning::goes_off(b);
+                hold(b, lane, owner, world, r, &basis, from, &others);
+            }
+            burning::by_itself(b, i, owner, world, &basis, from, dt, on_line && !blocked, hits, draws);
             continue;
         }
         let own_hull = b.phase != COOLING && own_hull_along(b, owner, world, from, normalized(xform(&basis, b.aim)));
@@ -430,38 +451,6 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             }
             _ => b.phase = READY,
         }
-    }
-}
-
-// One tick of an emitter on its pilot's trigger: switched on it burns its charge down, each tick on the first hull under its line, and at
-// the end of it goes off until it is switched on again; off, it fills up. It goes dark, its charge kept, while its own ship is in its line.
-#[allow(clippy::too_many_arguments)]
-fn burn<F: Fn(i64) -> Option<usize>>(
-    b: &mut Beam,
-    i: usize,
-    owner: &Owner,
-    world: &BeamWorld<'_, F>,
-    basis: &Basis,
-    from: Vector3,
-    dt: f64,
-    hits: &mut Vec<BeamHit>,
-    draws: &mut Vec<BeamDraw>,
-) {
-    if !b.trigger.is_some_and(|t| t.held) {
-        b.phase = READY;
-        b.charge = (b.charge + dt * b.rate / b.spec.refill_s()).min(1.0);
-        return;
-    }
-    b.phase = FIRING;
-    if own_hull_along(b, owner, world, from, normalized(xform(basis, b.aim))) {
-        return;
-    }
-    let used = (dt / b.spec.burn_s()).min(b.charge);
-    fire(b, i, owner, world, basis, from, b.spec.whole_damage() * used, hits, draws);
-    b.charge -= used;
-    if b.charge <= TIMER_EPS {
-        b.charge = 0.0;
-        b.switch(false);
     }
 }
 
@@ -592,7 +581,7 @@ fn fire<F: Fn(i64) -> Option<usize>>(
     };
     draws.push(BeamDraw {
         beam: i as u32,
-        phase: if b.spec.kind == SUSTAINED || b.trigger.is_some() {
+        phase: if b.spec.kind == SUSTAINED || b.trigger.is_some() || b.holds {
             FIRING
         } else {
             COOLING
@@ -948,6 +937,8 @@ pub fn turned(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
     // Rodrigues' turn of `from` about an axis across it.
     normalized(add(scale(from, k), scale(cross(axis, from), s)))
 }
+
+mod burning;
 
 #[cfg(test)]
 mod tests;

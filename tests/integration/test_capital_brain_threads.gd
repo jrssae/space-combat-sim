@@ -2,7 +2,7 @@ extends GutTest
 ## Capital brains with threads (M10-T16, D12.10, Q70, architecture §17.13): the capital brains think in the AI job one tick
 ## behind on its frozen rows and their helms fly on the main thread, so two Omegas a side released to their brains across the
 ## seeded battle (`SeededBattle`), its fighters running on them, keep the same brains, helms and orders, and the battle the
-## same ships' places, byte for byte with one thread and six; so do Aviokis, whose guns only the helm aims, against Hyperions. Reports the helm's and the brain's cost per capital per tick.
+## same ships' places, byte for byte with one thread and six; so do Aviokis and White Stars, whose guns only the helm aims, against Hyperions. Reports the helm's and the brain's cost per capital per tick.
 
 const TICKS: int = 900
 const TYPE: StringName = &"ea_omega"
@@ -33,6 +33,10 @@ func test_four_omegas_across_a_seeded_battle_think_and_steer_the_same_with_one_t
 
 func test_guns_the_helm_aims_at_a_part_of_an_open_hull_do_the_same_with_one_thread_and_six() -> void:
 	await _same_with_one_and_six(&"brakiri_avioki", &"ea_hyperion")
+
+
+func test_a_ship_that_lays_its_strongest_gun_does_the_same_with_one_thread_and_six() -> void:
+	await _same_with_one_and_six(&"isa_whitestar", &"ea_hyperion")
 
 
 func _same_with_one_and_six(ours: StringName, theirs: StringName) -> void:

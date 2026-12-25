@@ -198,6 +198,14 @@ impl ScsBeamRows {
         }
     }
 
+    /// Emitter `index` by itself burns its charge down as a pilot's does, while its target stays in its line (`beam_kernels::Beam::holds`).
+    #[func]
+    fn set_beam_holds(&mut self, index: i64) {
+        if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
+            b.holds = true;
+        }
+    }
+
     /// Emitter `index` fires only while its ship's pilot switches it on, in weapon mode `mode`; 0: by itself.
     #[func]
     fn set_beam_trigger(&mut self, index: i64, mode: i64) {

@@ -19,7 +19,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   on its line (a twin array's barrels as one pulse); a **sustained** beam stays on for `beam_on_s` and lands `beam_dps x delta` each
   tick on the first hull under its line. Each emitter charges (`beam_charge_s`: 0.5 s pulsed, 1 s sustained, placeholders), fires,
   and is ready again `shot_interval_s` (the cycle) after a pulse, or the cycle less its time on after a sustained beam ends; a lower
-  rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches the cooldown. The `WeaponSpec`'s new groups:
+  rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches the cooldown. Held beams: [§22.18](flown-capital.md). The `WeaponSpec`'s new groups:
   `weapon_id`, `role`, `weapon_trait` (Capital) and `beam_kind`, `beam_dps`, `beam_on_s`, `beam_charge_s`, `beam_range_m`,
   `beam_width_m` (Beam); the turn is `turret_traverse_deg_s` (4 deg/s pulsed, 3 deg/s sustained), the colour `bolt_color`.
 - **Small beams** (`role` af, `Beam::small_craft`) part among the ships in reach first, whatever the brain orders.

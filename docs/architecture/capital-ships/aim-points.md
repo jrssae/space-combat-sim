@@ -21,9 +21,10 @@ native/src/capital_brain/attitude.rs `bow_to`, `over`: the bow's heading for gun
 - **An order onto a part** turns the bow, and so those guns, onto that part.
 - **Not the nearest part,** which the brain names for the guns that turn: with the bow on it, a fleet's guns did about an eighth less damage, since shots
   near a hull's end pass it more often.
-- **Guns off the middle.** The heading lays the locked guns' line on the point, not the bow's (`attitude::locked_height`, `over`): their height over
-  the middle, weighed by damage, pitches the hull (the Avioki's, 123 m low, 1.7 degrees up at 4.2 km). Lines averaging within 40 m of the middle
-  (every other hull's) change nothing.
+- **The strongest gun first.** The heading lays the line of the strongest gun or beam locked ahead on the point, not the bow's
+  (`attitude::locked_height`, `over`; equals: the middle of their lines): its height over the ship's middle pitches the hull (the Avioki's,
+  123 m low, 1.7 degrees up at 4.2 km). A line within 10 m of the middle (the White Star's, 4 m) changes nothing: the part it is laid on is at
+  least that thick either way. Lost guns no longer count.
 - **On target.** A beam that turns fires once it lies within half a degree of its order's point; one locked ahead, and a fixed gun, when its line really
   meets the hull.
 
