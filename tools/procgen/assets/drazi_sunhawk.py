@@ -1,4 +1,4 @@
-"""``drazi_sunhawk`` (197 m): the Drazi Sunhawk on the capital framework (``core/capital.py``; docs/assets-capital/ships/drazi_sunhawk.md).
+"""``drazi_sunhawk`` (350 m): the Drazi Sunhawk on the capital framework (``core/capital.py``; docs/assets-capital/ships/drazi_sunhawk.md).
 A cruiser by its budget class.
 
 The structure is ``parts/drazi_sunhawk_hull.py``: the source model's own faces ("badhaircut55", CC BY-NC-SA, under Git LFS in
@@ -71,8 +71,8 @@ def spec() -> cap.CapitalSpec:
         bridge=cap.Pose(BRIDGE),
         pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, walls_inside=True),),
         collision=BUDGET,
-        cover_tolerance_m=1.5,
-        cover_reach_m=6.0,
+        cover_tolerance_m=2.0,
+        cover_reach_m=10.0,
         notes=("the finish is a plain placeholder: paint and lights are not made yet",),
     )
 

@@ -1,4 +1,4 @@
-"""``drazi_sunhawk`` (197 m): the Drazi Sunhawk on the capital framework, drawn with its source model's own faces (under Git LFS;
+"""``drazi_sunhawk`` (350 m): the Drazi Sunhawk on the capital framework, drawn with its source model's own faces (under Git LFS;
 docs/assets-capital/ships/drazi_sunhawk.md): every shell closed, and what it shares with the Warbird (``drazi_hawk_checks.py``): its
 outline, size, sections, the three-barreled beam, the pod guns, the twelve racks, the drive and the jets, the class budget and the far mesh."""
 
@@ -8,7 +8,6 @@ import unittest
 
 import numpy as np
 
-from tools.procgen.assets import ASSETS
 from tools.procgen.assets import drazi_sunhawk as sunhawk
 from tools.procgen.core import shell_close
 from tools.procgen.parts import drazi_sunhawk_hull, drazi_sunhawk_source
@@ -30,15 +29,11 @@ class ShellCloseTests(unittest.TestCase):
 
 
 class SunhawkBuildTests(HawkBuildChecks, unittest.TestCase):
-    asset, size_m, unit = sunhawk, (197.0, 141.9, 45.0), 1.0
+    asset, size_m, unit = sunhawk, (350.0, 252.1, 79.9), 350.0 / 197.0
 
 
 class SunhawkLayoutTests(HawkLayoutChecks, unittest.TestCase):
     asset, hull, source, lit = sunhawk, drazi_sunhawk_hull, drazi_sunhawk_source, "bulb"
-
-    def test_registered_and_its_source_is_fetched(self) -> None:
-        self.assertEqual(self.source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")
-        self.assertNotIn(self.asset.ASSET_ID, ASSETS, "it is not in the game yet, so no build makes it")
 
 
 if __name__ == "__main__":

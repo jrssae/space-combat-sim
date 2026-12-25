@@ -20,7 +20,7 @@ const EXPECTED: Dictionary = {
 	&"raider_strike_carrier": OUTSIDE, &"centauri_vorchan": OUTSIDE, &"centauri_vorchan_ii": OUTSIDE,
 	&"centauri_primus": OUTSIDE, &"minbari_sharlin": OUTSIDE, &"isa_whitestar": OUTSIDE, &"isa_victory": OUTSIDE,
 	&"brakiri_avioki": OUTSIDE, &"narn_gquan": OUTSIDE, &"ea_explorer": OUTSIDE,
-	&"drakh_raider": OUTSIDE, &"drazi_stormfalcon": OUTSIDE, &"drazi_warbird": OUTSIDE,
+	&"drakh_raider": OUTSIDE, &"drazi_sunhawk": OUTSIDE, &"drazi_stormfalcon": OUTSIDE, &"drazi_warbird": OUTSIDE,
 	&"shadow_battlecrab": OUTSIDE, &"shadow_battlecrab_1500": OUTSIDE, &"shadow_battlecrab_2000": OUTSIDE,
 	&"drakh_carrier": OUTSIDE,
 }

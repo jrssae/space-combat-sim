@@ -36,6 +36,7 @@
   {"type": "centauri_primus", "name": "PRIMUS", "hangar": false, "offset": [1000, -1200, -11111], "forward": [0, 0, -1]},
   {"type": "drakh_raider", "name": "DRAKH RAIDER", "hangar": false, "offset": [2000, -1200, -14305], "forward": [0, 0, -1]},
   {"type": "drakh_carrier", "name": "DRAKH CARRIER", "hangar": false, "offset": [2000, -1200, -6400], "forward": [0, 0, -1]},
+  {"type": "drazi_sunhawk", "name": "SUNHAWK", "hangar": false, "offset": [3000, -1200, -14026], "forward": [0, 0, -1]},
   {"type": "drazi_stormfalcon", "name": "STORMFALCON", "hangar": false, "offset": [3000, -1200, -13250], "forward": [0, 0, -1]},
   {"type": "drazi_warbird", "name": "WARBIRD", "hangar": false, "offset": [3000, -1200, -12500], "forward": [0, 0, -1]},
   {"type": "minbari_sharlin", "name": "SHARLIN", "hangar": false, "offset": [6000, -1200, -12500], "forward": [0, 0, -1]},

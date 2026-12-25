@@ -1,4 +1,4 @@
-"""The Drazi Sunhawk's hull (``parts/drazi_hawk_hull.py``): the smooth stern bulb, its gravity drive, held in five claws."""
+"""The Drazi Sunhawk's hull (``parts/drazi_hawk_hull.py``): the smooth stern bulb, its gravity drive, held in four claws."""
 
 from __future__ import annotations
 

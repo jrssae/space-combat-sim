@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
+
+[resource]
+script = ExtResource("1_ship_spec")
+asset_id = "drazi_sunhawk"
+mass = 6.78e+07
+inertia = Vector3(2.97e+11, 4.28e+11, 1.79e+11)
+hull_max = 4000.0
+ram_safe_dv_mps = 1.0
+ram_lethal_dv_mps = 6.0
+has_cockpit_interior = false
+engine_glow_color = Color(1.2, 1.2, 1.2, 1)
+main_plumes = false
+engine_idle_glow = 0.2
+damage_layout = &""
+can_open_jump_point = false
+jump_hold_range_m = 0.0
+propulsion = &"gravitic"
+gravitic_fraction = 0.5
+pod_main_thrust = 2.034e+08
+rcs_force_max = Vector3(1.492e+08, 1.492e+08, 0)
+rcs_torque_max = Vector3(2.662e+11, 2.436e+11, 1.999e+11)
+rate_max = Vector3(39.6, 39.6, 39.6)
+pod_retro_thrust = 1.017e+08
+gravitic_side_fraction = 0.3667

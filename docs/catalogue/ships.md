@@ -52,6 +52,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `narn_gquan` | narn | capital (destroyer) | 1200.0 x 754.3 x 164.7 | 30000 | none | yes | no |
 | `isa_whitestar` | isa | capital (cruiser) | 268.3 x 129.3 x 46.3 | 25000 | none | yes | no |
 | `drakh_raider` | drakh | capital (cruiser) | 199.9 x 102.0 x 97.2 | 7000 | none | no | no |
+| `drazi_sunhawk` | drazi | capital (cruiser) | 350.0 x 252.1 x 79.9 | 4000 | none | no | no |
 | `drazi_warbird` | drazi | capital (cruiser) | 350.0 x 252.1 x 79.3 | 4500 | none | no | no |
 | `drazi_stormfalcon` | drazi | capital (destroyer) | 820.0 x 705.9 x 200.2 | 16000 | none | yes | no |
 | `isa_victory` | isa | capital (dreadnought) | 2990.0 x 1577.1 x 1474.5 | 75000 | none | yes | no |
@@ -113,6 +114,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `narn_gquan` | `res://assets/ships/narn_gquan.tres` | - | no | - | - | - | G'Quan-class heavy cruiser | - | - |
 | `isa_whitestar` | `res://assets/ships/isa_whitestar.tres` | - | no | - | - | - | White Star-class cruiser | - | - |
 | `drakh_raider` | `res://assets/ships/drakh_raider.tres` | - | no | - | - | - | Drakh raider | - | - |
+| `drazi_sunhawk` | `res://assets/ships/drazi_sunhawk.tres` | - | no | - | - | - | Sunhawk-class cruiser | - | - |
 | `drazi_warbird` | `res://assets/ships/drazi_warbird.tres` | - | no | - | - | - | Warbird-class cruiser | - | - |
 | `drazi_stormfalcon` | `res://assets/ships/drazi_stormfalcon.tres` | - | no | - | - | - | Stormfalcon-class heavy cruiser | - | - |
 | `isa_victory` | `res://assets/ships/isa_victory.tres` | - | no | - | - | - | Victory-class destroyer | - | - |
