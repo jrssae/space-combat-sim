@@ -10,7 +10,7 @@
   {"type": "nav_buoy", "name": "CENTAURI CIVILIAN", "position": [1000, -1200, -14984]},
   {"type": "nav_buoy", "name": "CENTAURI MILITARY", "position": [550, -1200, -14084]},
   {"type": "nav_buoy", "name": "DRAKH MILITARY", "position": [2000, -1200, -14984]},
-  {"type": "nav_buoy", "name": "DRAZI MILITARY", "position": [3000, -1200, -14984]},
+  {"type": "nav_buoy", "name": "DRAZI MILITARY", "position": [2550, -1200, -14984]},
   {"type": "nav_buoy", "name": "EARTH ALLIANCE CIVILIAN", "position": [3550, -1200, -14984]},
   {"type": "display_model", "asset": "cargo_pod_craft", "name": "CARGO POD", "position": [3985, -1200, -14734]},
   {"type": "display_model", "asset": "maintenance_bot", "name": "MAINTENANCE BOT", "position": [4015, -1200, -14734]},
