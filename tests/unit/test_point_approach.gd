@@ -56,7 +56,7 @@ func test_a_fighter_beside_the_way_in_lines_up_near_the_mouth() -> void:
 	pool.world = world
 	world.add_child(pool)
 	pool.prepare(1)
-	var point: JumpVortex = pool.open_with(Transform3D.IDENTITY, VortexFit.for_ship(1000.0), JumpVortex.Direction.DEPARTURE)
+	var point: JumpVortex = pool.open_with(Transform3D.IDENTITY, VortexFit.for_ship(500.0), JumpVortex.Direction.DEPARTURE)
 	var first_z: Callable = func(from: Vector3) -> float:
 		var route: Route = PointRoute.into(point, world, 100.0, Vector2(200.0, 0.0), from)
 		return (point.true_frame().affine_inverse() * world.universe_to_local(route.waypoints[0].position)).z

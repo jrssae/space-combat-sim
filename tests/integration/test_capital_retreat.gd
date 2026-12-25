@@ -36,6 +36,48 @@ func test_it_opens_nothing_on_a_station() -> void:
 		assert_eq(_refusal(cap, false), case[2], case[3])
 
 
+class Ways:
+	extends RefCounted
+	var at := Vector3.ZERO
+
+	func capital_way_taken(from: Vector3, to: Vector3, wide: float) -> bool:
+		return Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) <= wide
+
+
+func test_the_whole_funnel_is_looked_at_and_nothing_beside_the_ship() -> void:
+	var fit: VortexFit = VortexFit.for_ship(1952.0, 1500.0)  # a Sharlin's
+	var bow := Vector3(0.6, 0.0, -0.8)
+	var side: Vector3 = bow.cross(Vector3.UP)
+	var ways := Ways.new()
+	for step: int in 21:
+		var depth: float = step / 20.0
+		for share: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+			for k: int in 12:
+				ways.at = bow * depth * fit.depth_m + side.rotated(bow, TAU * k / 12.0) * share * VortexTransit.radius_share_at(depth) * fit.mouth_radius_m
+				assert_true(CapitalRetreat._is_funnel_taken(ways, Vector3.ZERO, bow, fit), "%.2f deep, %.2f out" % [depth, share])
+	for off: float in [0.0, 1500.0, 4000.0]:
+		ways.at = bow * -2293.0 + side * off
+		assert_false(CapitalRetreat._is_funnel_taken(ways, Vector3.ZERO, bow, fit), "%.0f m beside a Sharlin" % off)
+
+
+# Beaten with nobody to run from, it would lie beside the station for good.
+func test_with_no_room_ahead_it_turns_to_where_its_point_has_some() -> void:
+	var station := get_tree().root.find_children("*", "Station", true, false)[0] as Station
+	var cap: CapitalShip = ship(&"ea_hyperion", Factions.EARTH_ALLIANCE, Vector3.ZERO)
+	var side: Vector3 = station.global_basis.x.normalized()
+	cap.global_transform = Transform3D(Basis.looking_at(-side, station.global_basis.z), station.global_position + side * 4000.0)
+	SimCore.touch_moved(cap)
+	await wait_physics_frames(3)
+	assert_eq(_refusal(cap), CapitalRetreat.MOUTH_TAKEN)
+	var way: Vector3 = CapitalRetreat.open_heading(cap, CapitalFlight.of(main.world).ships())
+	assert_between(rad_to_deg(way.angle_to(-side)), 29.0, 121.0, "off the station, no farther round than it must")
+	cap.damageable.hull.hp = 0.25 * cap.damageable.hull.max_hp
+	SimCore.for_tree(get_tree()).core.note_hull(cap.get_instance_id(), cap.damageable.hull.hp, cap.damageable.hull.max_hp)
+	var brains: CapitalBrains = CapitalBrains.of(main.world)
+	assert_true(await fly(150.0, func() -> bool: return brains.withdrawing_via(cap) == CapitalWithdraw.VIA_OWN_POINT), "it opened: %s" % brains.refused.get(cap))
+	assert_gt(rad_to_deg((-cap.global_basis.z).angle_to(-side)), 25.0)
+
+
 func test_it_opens_nothing_it_could_not_be_through_in_time() -> void:
 	var cap: CapitalShip = ship(&"ea_omega", Factions.EARTH_ALLIANCE, Vector3.ZERO)
 	var rest: Vector3 = main.world.rest_velocity()

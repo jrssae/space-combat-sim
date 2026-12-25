@@ -70,11 +70,11 @@ func test_a_ship_made_point_is_sized_for_its_ship() -> void:
 	var fighter: VortexFit = VortexFit.for_ship(12.0)
 	assert_eq(fighter.mouth_radius_m, VortexFit.MIN_POINT_RADIUS_M, "a fighter gets the smallest point")
 	var capital: VortexFit = VortexFit.for_ship(400.0)
-	assert_almost_eq(capital.mouth_radius_m, 400.0, 0.01, "twice as wide across as the ship's wider side")
-	assert_almost_eq(capital.depth_m, 400.0 * VortexFit.POINT_DEPTH_RATIO, 0.01, "the gate's proportions")
-	var long: VortexFit = VortexFit.for_ship(400.0, 1500.0)
-	assert_almost_eq(long.mouth_radius_m, 400.0, 0.01, "its length does not widen the mouth")
-	assert_almost_eq(long.depth_m, 1500.0, 0.01, "but the funnel holds the whole ship")
+	assert_almost_eq(capital.mouth_radius_m, 800.0, 0.01, "four times as wide across as the ship's wider side")
+	assert_almost_eq(capital.depth_m, 800.0 * VortexFit.POINT_DEPTH_RATIO, 0.01, "the gate's proportions")
+	var long: VortexFit = VortexFit.for_ship(400.0, 1500.0 + capital.depth_m)
+	assert_almost_eq(long.mouth_radius_m, 800.0, 0.01, "its length does not widen the mouth")
+	assert_almost_eq(long.depth_m, 1500.0 + capital.depth_m, 0.01, "but the funnel holds the whole ship")
 	assert_eq(capital.aspect(), 1.0, "no arms shape it: round")
 	assert_eq(capital.mouth_z_m, 0.0)
 
@@ -89,6 +89,11 @@ func test_a_group_widens_its_point() -> void:
 	fit.widen_for(50.0, 12.0)
 	assert_almost_eq(fit.mouth_radius_m, 360.0, 0.01, "never narrows")
 	assert_almost_eq(fit.mouth_half_width_m, 360.0, 0.01, "and stays round")
+	var led: VortexFit = VortexFit.for_ship(400.0)
+	led.widen_for(350.0, 400.0)
+	assert_almost_eq(led.mouth_radius_m, 800.0, 0.01, "a big opener has room for its like beside it already")
+	led.widen_for(900.0, 400.0)
+	assert_almost_eq(led.mouth_radius_m, 1300.0, 0.01, "farther out: its hull, and as much room beside it")
 
 
 

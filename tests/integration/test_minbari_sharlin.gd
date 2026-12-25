@@ -372,7 +372,7 @@ func test_it_opens_its_own_point_and_leaves_by_it() -> void:
 	for node: Node in main.find_children("*", "JumpVortex", true, false):
 		var point := node as JumpVortex
 		if point.opener == cap:
-			assert_almost_eq(point.fit.mouth_radius_m, cap.widest_m(), 0.1, "twice as wide as it is high")
+			assert_almost_eq(point.fit.mouth_radius_m, 2.0 * cap.widest_m(), 0.1, "four times as wide as it is high")
 	await _fly(600.0, func() -> bool: return gone[0], FAST)
 	assert_true(gone[0], "it went through and left play")
 

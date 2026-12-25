@@ -21,6 +21,8 @@ const NODE_NAME: StringName = &"CapitalBrains"
 const PRIORITY: int = -5
 ## How often a carrier on its way out looks at its fighters again, s.
 const LEAVE_S: float = 0.5
+## A ship turning to where its point has room flies for a place this far off that way, m.
+const LOOK_M: float = 20000.0
 
 ## Withdrawals asked for, exits found by kind, ships that went through (readouts).
 var withdraw_asks: int = 0
@@ -51,6 +53,7 @@ var _leaves: Dictionary = {}  # ship -> its CarrierLeave, from the call to its c
 var _asked: Dictionary = {}  # the ships of those whose withdraw waits for its fighters
 var _leave_due_s: float = 0.0
 var _brought: Dictionary = {}  # ship on its way out -> whether it was kept out of the low-attention tier before
+var _turns: Dictionary = {}  # the ships turning to where their point has room
 var _drive_due: Dictionary = {}  # the ships that found no way out while their own jump drive charged
 
 
@@ -221,12 +224,14 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 			return
 		if StringName(way["via"]) == CapitalWithdraw.VIA_OWN_POINT and not _may_open(ship, world):
 			_asked[ship] = true  # it runs on, and asks again
+			_look_for_room(ship, world, core)
 			return
 		if bool(way["far"]):
 			leave.go_far(way["at"], CapitalWithdraw.approach_mps(), why)
 		else:
 			leave.go(why)
 	_asked.erase(ship)
+	_turns.erase(ship)
 	withdraw_asks += 1
 	var found: Dictionary = CapitalWithdraw.find_exit(ship, world, _jump_pool(), _on_through.bind(ship), leave, _on_lost.bind(ship))
 	var via: StringName = found["via"]
@@ -242,6 +247,22 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 	if found.has("point"):
 		_friendly[ship] = found["point"]
 	core.capital_set_exit(ship.get_instance_id(), 3 if via == CapitalWithdraw.VIA_OWN_POINT else 1, at.x, at.y, at.z)
+
+
+# `ship`'s point has no room ahead of its bow. With nobody to run from it would lie there for good, so it turns to where there is room; with an
+# enemy near it runs.
+func _look_for_room(ship: CapitalShip, world: WorldFrame, core: Object) -> void:
+	if refused[ship] in [CapitalRetreat.MOUTH_TAKEN, CapitalRetreat.WAY_TAKEN]:
+		var way: Vector3 = CapitalRetreat.open_heading(ship, CapitalFlight.of(world).ships() if CapitalFlight.of(world) != null else _ships)
+		if way != Vector3.ZERO:
+			var to: UniversePos = world.to_universe(ship.global_position + way * LOOK_M)
+			core.capital_set_exit(ship.get_instance_id(), 1, to.x, to.y, to.z)
+			_turns[ship] = true
+			return
+	elif refused[ship] != CapitalRetreat.NOT_AWAY:
+		return
+	if _turns.erase(ship):
+		core.capital_set_exit(ship.get_instance_id(), 0, 0.0, 0.0, 0.0)
 
 
 # However far from the player, `ship` is a real body from now until it has left or stays: parked in the low-attention tier its body stands
@@ -289,6 +310,7 @@ func call_up(ship: CapitalShip) -> CarrierLeave:
 ## `ship` stays: its fighters are under the orders they had.
 func call_off(ship: CapitalShip) -> void:
 	_asked.erase(ship)
+	_turns.erase(ship)
 	refused.erase(ship)
 	_friendly.erase(ship)
 	_let_park(ship)

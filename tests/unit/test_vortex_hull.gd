@@ -12,7 +12,7 @@ func _hull() -> VortexHull:
 
 
 func _fit() -> VortexFit:
-	return VortexFit.for_ship(400.0, 2.0 * HALF_M)
+	return VortexFit.for_ship(200.0, 2.0 * HALF_M)
 
 
 func test_the_outline_is_as_wide_as_the_parts_at_each_place() -> void:

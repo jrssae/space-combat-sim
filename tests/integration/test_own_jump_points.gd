@@ -1,5 +1,5 @@
 extends GutTest
-## Every hull that opens its own jump point goes in and comes out of it clear of the rim and the funnel's wall: the mouth is twice
+## Every hull that opens its own jump point goes in and comes out of it clear of the rim and the funnel's wall: the mouth is four times
 ## as wide as the larger of its width and height, stands clear of its bow, and the passage takes the whole ship in before it ends.
 
 ## The hull is measured in slices this long, m.
@@ -88,7 +88,7 @@ func test_every_opener_goes_in_and_comes_out_clear_of_the_rim() -> void:
 		var outline: PackedVector2Array = _outline(cap)
 		var point: JumpVortex = cap.open_own_point(pool)
 		var half: Vector3 = cap.half_extents()
-		assert_almost_eq(point.fit.mouth_radius_m, maxf(2.0 * maxf(half.x, half.y), VortexFit.MIN_POINT_RADIUS_M), 0.01, "%s" % type)
+		assert_almost_eq(point.fit.mouth_radius_m, maxf(4.0 * maxf(half.x, half.y), VortexFit.MIN_POINT_RADIUS_M), 0.01, "%s" % type)
 		var mouth_z: float = (point.true_frame().affine_inverse() * cap.global_position).z
 		assert_lt(mouth_z + half.z, 0.0, "%s: its bow is clear of the mouth as it opens" % type)
 		while not point.is_open_for(JumpVortex.Direction.DEPARTURE):
@@ -126,4 +126,28 @@ func test_every_opener_goes_in_and_comes_out_clear_of_the_rim() -> void:
 				room, room_out, through_s])
 		pool.stop_all()
 		cap.get_parent().remove_child(cap)
+		cap.free()
+
+
+# The wide funnel lies wholly ahead of the ship that opens it: a fighter or a ship of its own kind anywhere beside it, stern to bow, is safe.
+func test_nobody_beside_the_opener_is_in_the_funnel() -> void:
+	for type: StringName in _openers():
+		var cap: CapitalShip = CapitalShip.create(type, Factions.EARTH_ALLIANCE, String(type), Vector3.ZERO)
+		if not cap.can_open_jump_point():
+			cap.free()
+			continue
+		world.spawn(cap, world.to_universe(Vector3.ZERO), Basis.IDENTITY)
+		await get_tree().physics_frame
+		var point: JumpVortex = cap.open_own_point(pool)
+		var into: Transform3D = point.true_frame().affine_inverse() * cap.global_transform
+		var half: Vector3 = cap.half_extents()
+		for along: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			for aside: float in [1.2, 2.0, 3.0, 4.0]:
+				for way: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.ONE]:
+					var at := Vector3(way.x * half.x * aside, way.y * half.y * aside, along * half.z)
+					assert_false(VortexHazard.inside(point.fit, into * at, 15.0), "%s: a fighter at %s" % [type, at])
+		for way: Vector3 in [Vector3.RIGHT, Vector3.UP]:
+			assert_false(VortexHazard.inside(point.fit, into * (way * cap.widest_m() * 1.2), cap.damageable.bounding_radius), "%s: its like abreast" % type)
+		pool.stop_all()
+		world.remove_child(cap)
 		cap.free()

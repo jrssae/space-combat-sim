@@ -9,7 +9,7 @@ extends RefCounted
 ##   its own (`PhaseTransit`).
 ## - **Opening** (`refusal`). Its bow points off its enemies and is steady, no other capital lies where the point forms (it would be
 ##   destroyed, friend or foe) or on the way to it, no station or wreck stands in either, and with the engines it has left its run takes it wholly through before its drive
-##   gives out (`JumpRun`). Else it runs on.
+##   gives out (`JumpRun`). Else it runs on, or, with nobody to run from, turns to where its point has room (`open_heading`).
 
 ## Why it does not open its point yet (`refusal`).
 const CLEAR: StringName = &""
@@ -36,6 +36,13 @@ const OPEN_MOST_DEG: float = 75.0
 const STEADY_RAD_S: float = 0.01
 ## Room round the funnel and the way to it no other capital may lie in, m.
 const ROOM_M: float = 200.0
+## How far off its bow it looks for room for its point, degrees.
+const LOOK_DEG: Array[float] = [30.0, 60.0, 90.0, 120.0, 150.0, 180.0]
+## The funnel for `_is_funnel_taken`, in mouth radii: how wide its narrow part is, and round its flare the rings (radius, depth as a share of
+## the funnel's, thickness).
+const NARROW: float = 0.5
+const FLARE: Array[Vector3] = [Vector3(0.8, 0.06, 0.3), Vector3(0.6, 0.3, 0.3), Vector3(0.3, 0.08, 0.3)]
+const CHORDS: int = 8
 const FIGHTING: Array[StringName] = [&"approach", &"engage", &"launch", &"screen"]
 
 var _clocks: Dictionary = {}  # ship -> its SinkingClock
@@ -121,31 +128,14 @@ static func escape_s(ship: CapitalShip, foe: CapitalShip) -> float:
 static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, runs_away: bool = true) -> StringName:
 	var bow: Vector3 = -ship.global_basis.z
 	if runs_away:
-		var away := Vector3.ZERO
-		for other: CapitalShip in all:
-			if other == ship or not is_instance_valid(other) or not other.is_inside_tree() or other.is_hulk():
-				continue
-			var off: Vector3 = ship.global_position - TierDirector.flying_position(other)
-			if off.length() <= NEAR_M and Factions.relation(ship.faction, other.faction) == Factions.Relation.HOSTILE:
-				away += off / maxf(off.length_squared() * off.length(), 1.0)
+		var away: Vector3 = _away(ship, all)
 		if away != Vector3.ZERO and rad_to_deg(bow.angle_to(away)) > OPEN_MOST_DEG:
 			return NOT_AWAY
 	var way_m: float = JumpRun.mouth_m(ship)
 	var fit: VortexFit = VortexFit.for_ship(ship.widest_m(), ship.length_m())
-	var into: Transform3D = Transform3D(Basis.looking_at(-bow, ship.global_basis.y), ship.global_position + bow * way_m).affine_inverse()
-	for other: CapitalShip in all:
-		if other == ship or not is_instance_valid(other) or not other.is_inside_tree():
-			continue
-		var at: Vector3 = into * TierDirector.flying_position(other)
-		var reach_m: float = other.damageable.bounding_radius + ROOM_M
-		if VortexHazard.inside(fit, at, reach_m):
-			return MOUTH_TAKEN
-		var beside_m: float = Vector2(at.x, at.y).length() - reach_m - ship.cross_radius_m()
-		if at.z > -way_m and at.z < 0.0 and beside_m < 0.0:
-			return WAY_TAKEN
-	var stands: StringName = _stands_in(ship, bow, way_m, fit)
-	if stands != CLEAR:
-		return stands
+	var taken: StringName = _taken(ship, all, bow)
+	if taken != CLEAR:
+		return taken
 	if ship.angular_velocity.length() > STEADY_RAD_S:
 		return TURNING
 	var v: Vector3 = ship.linear_velocity - rest
@@ -162,14 +152,77 @@ static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, r
 	return CLEAR
 
 
+## Where `ship`, whose point has no room ahead of it, turns its bow to open it: the nearest way off its bow with room for the funnel. ZERO with
+## none, or with an enemy to run from: then it runs.
+static func open_heading(ship: CapitalBody, all: Array[CapitalShip]) -> Vector3:
+	if _away(ship, all) != Vector3.ZERO:
+		return Vector3.ZERO
+	var axes: Basis = ship.global_basis.orthonormalized()
+	for deg: float in LOOK_DEG:
+		for side: Vector3 in [axes.y, -axes.y, axes.x, -axes.x]:
+			var way: Vector3 = (-axes.z).rotated(side, deg_to_rad(deg))
+			if _taken(ship, all, way) == CLEAR:
+				return way
+	return Vector3.ZERO
+
+
+# The way from the hostile capitals near `ship`, the nearest counting most; ZERO with none near.
+static func _away(ship: CapitalBody, all: Array[CapitalShip]) -> Vector3:
+	var away := Vector3.ZERO
+	for other: CapitalShip in all:
+		if other == ship or not is_instance_valid(other) or not other.is_inside_tree() or other.is_hulk():
+			continue
+		var off: Vector3 = ship.global_position - TierDirector.flying_position(other)
+		if off.length() <= NEAR_M and Factions.relation(ship.faction, other.faction) == Factions.Relation.HOSTILE:
+			away += off / maxf(off.length_squared() * off.length(), 1.0)
+	return away
+
+
+# What has the place of `ship`'s point, or the way to it, were its bow along `bow`: `MOUTH_TAKEN`, `WAY_TAKEN`, or `CLEAR`.
+static func _taken(ship: CapitalBody, all: Array[CapitalShip], bow: Vector3) -> StringName:
+	var way_m: float = JumpRun.mouth_m(ship)
+	var fit: VortexFit = VortexFit.for_ship(ship.widest_m(), ship.length_m())
+	var up: Vector3 = ship.global_basis.y if absf(bow.dot(ship.global_basis.y.normalized())) < 0.9 else ship.global_basis.z
+	var into: Transform3D = Transform3D(Basis.looking_at(-bow, up), ship.global_position + bow * way_m).affine_inverse()
+	for other: CapitalShip in all:
+		if other == ship or not is_instance_valid(other) or not other.is_inside_tree():
+			continue
+		var at: Vector3 = into * TierDirector.flying_position(other)
+		var reach_m: float = other.damageable.bounding_radius + ROOM_M
+		if VortexHazard.inside(fit, at, reach_m):
+			return MOUTH_TAKEN
+		var beside_m: float = Vector2(at.x, at.y).length() - reach_m - ship.cross_radius_m()
+		if at.z > -way_m and at.z < 0.0 and beside_m < 0.0:
+			return WAY_TAKEN
+	return _stands_in(ship, bow, way_m, fit)
+
+
 # Whether a station or a wreck stands where the point would form, or on the way to it (the core knows their hulls as they are).
 static func _stands_in(ship: CapitalBody, bow: Vector3, way_m: float, fit: VortexFit) -> StringName:
 	var core: Object = SimCore.for_tree(ship.get_tree()).core
 	var at: Vector3 = ship.global_position
 	var mouth: Vector3 = at + bow * way_m
-	if core.capital_way_taken(mouth, mouth + bow * fit.depth_m, fit.mouth_radius_m + ROOM_M):
+	if core.capital_way_taken(mouth, mouth + bow * fit.depth_m, fit.mouth_radius_m + ROOM_M) and _is_funnel_taken(core, mouth, bow, fit):
 		return MOUTH_TAKEN
 	return WAY_TAKEN if core.capital_way_taken(at, mouth, ship.cross_radius_m() + ROOM_M) else CLEAR
+
+
+# The same, closer: the core's ways are round at their ends, and one as wide as a wide mouth reaches back past the ship. So rings of thin
+# ones follow the funnel's flare, and one its narrow part.
+static func _is_funnel_taken(core: Object, mouth: Vector3, bow: Vector3, fit: VortexFit) -> bool:
+	var r: float = fit.mouth_radius_m
+	var core_m: float = NARROW * r
+	if core.capital_way_taken(mouth + bow * core_m, mouth + bow * maxf(fit.depth_m - core_m, core_m), core_m + ROOM_M):
+		return true
+	var side: Vector3 = bow.cross(Vector3.UP if absf(bow.y) < 0.9 else Vector3.RIGHT).normalized()
+	for ring: Vector3 in FLARE:
+		for k: int in CHORDS:
+			var from: Vector3 = side.rotated(bow, TAU * k / CHORDS) * ring.x * r
+			var to: Vector3 = side.rotated(bow, TAU * (k + 1) / CHORDS) * ring.x * r
+			var middle: Vector3 = mouth + bow * ring.y * fit.depth_m
+			if core.capital_way_taken(middle + from, middle + to, ring.z * r + ROOM_M):
+				return true
+	return false
 
 
 # What stops its slide, m/s2: its side thrusters.

@@ -14,7 +14,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
 - **The vortex** (`JumpVortex`, `jump_vortex.tscn`, `jump_vortex.gdshader`) is its own logic and scene, sized and placed by whoever
   opens it: `JumpVortex.create(colours, standalone)`, then `open_at(transform, VortexFit, direction, hold_s, lead_s)` (origin at the
   mouth's centre, -Z the way out). `VortexFit` holds the mouth's semi-axes and depth: `for_gate` from the marker, `for_ship` for an
-  open point (twice as wide as the ship is wide or high, §19.16; half that width behind the ship, facing its heading; widened to
+  open point (four times as wide as the ship is wide or high, §19.16; half that width behind the ship, facing its heading; widened to
   hold a group). The funnel's triangles run from the base out to the rim, the base drawn first with the walls
   (72 % opaque) blending over it, so the walls hide the dark circle on the base from oblique views; from the side or behind the base
   glows white. Meshes and shaders only (D22).

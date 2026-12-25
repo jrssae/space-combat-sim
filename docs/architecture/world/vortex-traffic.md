@@ -73,11 +73,11 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   leaves through a gate or through an open point a capable ship holds, of any side. `JumpPointPool.open_for` / `open_with` take the
   `opener` and refuse one that cannot (`refused`); a point with no opener is a debug tool's (`vortex open`, a fighter's
   `transit arrive point`) or a test's, held by nothing.
-- **Size** (`VortexFit.for_ship`, Q211). The mouth is twice as wide as the larger of the opener's width and height (never under 120 m),
+- **Size** (`VortexFit.for_ship`, Q332). The mouth is four times (`POINT_WIDTH`) as wide as the larger of the opener's width and height (never under 120 m, no upper limit),
   arriving and leaving; its length does not count. The funnel is 1.6 mouth radii deep, or as deep as the ship is long if that is
-  more. Coming out as a group, the mouth widens only as far as its outermost ship needs (`widen_for`). Across: Primus 1 870 m,
-  Avioki 2 616, Vorchan II 1 569, Omega 1 239, Hyperion 681, strike carrier 448; the hull reaches 0.50 to 0.60 of the way to the
-  rim (`test_own_jump_points`). In the funnel a capital's turning sections shrink with it (`CapitalRotor.shrink`) and their
+  more. Coming out as a group, the mouth widens only as far as its outermost ship needs, its hull and as much room beside it (`widen_for`); the four times is the opener's alone.
+  Across: Sharlin 7 808 m, Avioki 5 231, Primus 3 740, Vorchan II 3 139, Omega 2 478, Hyperion 1 362, strike carrier 897, White Star 517; the hull reaches a quarter to a third of the way to the
+  rim. The funnel lies wholly ahead of a ship that leaves, so nobody beside it is caught (`test_own_jump_points`). In the funnel a capital's turning sections shrink with it (`CapitalRotor.shrink`) and their
   bodies are out of play: the hull's stands for the whole ship.
 - **Time** (`VortexTiming`, `data/jump/vortex_look.json` `point`). Fully open, a ship's own point stays `hold_s` (20 s), or until
   the whole ship is through and `after_s` (8 s) more, whichever is longer; arriving, until its stern is out and 8 s more. The

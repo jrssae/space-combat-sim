@@ -9,9 +9,10 @@ extends RefCounted
 ## for the ship that comes through (`for_ship`), and widened when more ships of the same group
 ## come out of it (`widen_for`).
 
-## A ship-made point: the mouth is twice as wide as the larger of the ship's width and height, so its radius is that side, never
-## smaller than `MIN_POINT_RADIUS_M`. The funnel is `POINT_DEPTH_RATIO` mouth radii deep, about a gate's 1 200 m to 754 m, and at
+## A ship-made point: the mouth is `POINT_WIDTH` times as wide as the larger of the ship's width and height, never narrower than
+## `MIN_POINT_RADIUS_M` allows. A widest mouth, if it needs one, goes beside that minimum in `for_ship`. The funnel is `POINT_DEPTH_RATIO` mouth radii deep, about a gate's 1 200 m to 754 m, and at
 ## least as deep as the ship is long: in a shallower one the bow would be out of its base before the stern is in.
+const POINT_WIDTH: float = 4.0
 const MIN_POINT_RADIUS_M: float = 60.0
 const POINT_DEPTH_RATIO: float = 1.6
 ## Where a gate's markers are missing: the generator's 1 200 m arms 800 m from the axis (the sides 1 240 m).
@@ -58,7 +59,7 @@ static func for_gate(hardpoints: Dictionary) -> VortexFit:
 
 ## A ship-made point for a ship `widest_m` across (the larger of its width and height) and `length_m` long.
 static func for_ship(widest_m: float, length_m: float = 0.0) -> VortexFit:
-	var r: float = maxf(widest_m, MIN_POINT_RADIUS_M)
+	var r: float = maxf(0.5 * POINT_WIDTH * widest_m, MIN_POINT_RADIUS_M)
 	return VortexFit.new(r, maxf(r * POINT_DEPTH_RATIO, length_m))
 
 
@@ -85,9 +86,10 @@ func contains(lateral: Vector2, margin: float = 1.0) -> bool:
 	return (lateral / (semi_axes() * margin)).length_squared() <= 1.0
 
 
-## The mouth wide enough for another ship of the group, `lateral_m` off the axis: its whole point fits inside the rim.
+## The mouth wide enough for another ship of the group, `lateral_m` off the axis, with as much room to the rim as its hull is wide: the
+## opener's own width is what makes the mouth large.
 func widen_for(lateral_m: float, widest_m: float) -> void:
-	var need: float = lateral_m + for_ship(widest_m).mouth_radius_m
+	var need: float = lateral_m + maxf(widest_m, MIN_POINT_RADIUS_M)
 	if need > mouth_radius_m:
 		mouth_half_width_m *= need / mouth_radius_m
 		mouth_radius_m = need
