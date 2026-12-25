@@ -24,7 +24,7 @@ func after_each() -> void:
 	DebugConsole.flags.invulnerable = false
 
 
-# A Hyperion and a silent hostile Omega beside it, `abreast_m` off and `below_m` lower, both still and with no wings out.
+# A Hyperion and beside it a silent hostile Omega that keeps its heading, `abreast_m` off and `below_m` lower, both still and with no wings out.
 func _pair(abreast_m: float, below_m: float) -> Array[CapitalShip]:
 	var rest: Vector3 = main.world.rest_velocity()
 	var out: Array[CapitalShip] = []
@@ -44,6 +44,7 @@ func _pair(abreast_m: float, below_m: float) -> Array[CapitalShip]:
 	guns.hold_interceptors(out[1], true)
 	guns.reset_stats()
 	CapitalBeams.of(main.world).hold(out[0], true)
+	out[1].set_course(-out[1].global_basis.z, rest)  # both turning bow on, this near, they would ram each other
 	for cap: CapitalShip in out:
 		if cap.hangar != null:
 			cap.hangar.empty()
