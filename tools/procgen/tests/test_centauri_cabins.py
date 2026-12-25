@@ -1,5 +1,5 @@
-"""The cabin of the Centauri shuttle: it wears its baked light, keeps the uniform screens in place, looks out through the ship's own
-windows, and the hull leaves those windows open to the pilot."""
+"""The cabins of the Centauri shuttle and the Brezebel's bridge: they wear their baked light, keep the uniform screens in place, look out
+through the ship's own windows, and the hull leaves those windows open to the pilot."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ import numpy as np
 
 from tools.procgen.assets import centauri_shuttle as shuttle
 from tools.procgen.core.geometry import Mesh
+from tools.procgen.parts import brezebel, brezebel_front
+from tools.procgen.parts import centauri_brezebel_cockpit as bridge
 from tools.procgen.parts import centauri_shuttle as cp
 from tools.procgen.parts import centauri_shuttle_cockpit as cabin
 from tools.procgen.parts.centauri_sentri_cockpit import GLOWING
@@ -100,12 +102,32 @@ class ShuttleCabinTests(CabinChecks, unittest.TestCase):
             self.assertEqual(clear, {p.part.name.removesuffix("_r") in shuttle.IN_CABIN}, p.part.name)
 
 
+class BridgeTests(CabinChecks, unittest.TestCase):
+    OPEN = ((0.3, 0.0), (0.3, -10.0), (12.0, 5.0), (0.3, 40.0), (50.0, 0.0), (50.0, 15.0), (68.5, 5.0))
+    CLOSED = ((31.0, 5.0), (0.3, -30.0), (90.0, 0.0), (120.0, 0.0), (180.0, 0.0), (0.3, 85.0))
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.INSIDE = bridge.interior(ORIGIN, SENTRI)
+
+    def test_every_window_stands_in_its_own_recess(self) -> None:
+        for k in range(3):
+            for x, y in bridge.window_outline(k):
+                self.assertLessEqual(abs(x - k * brezebel_front.WINDOW_PITCH), brezebel_front.WINDOW_HALF + 1e-9)
+                self.assertGreaterEqual(y + bridge.EYE_Y, brezebel_front.WINDOW_Y[0] - 1e-9)
+                self.assertLessEqual(y + bridge.EYE_Y, brezebel_front.WINDOW_Y[1] + 1e-9)
+        face, out = brezebel.dorsal_face()
+        row = face - np.array(bridge.EYE)
+        self.assertAlmostEqual(row[2], brezebel_front.RAKE * row[1] - bridge.AHEAD_M, places=3, msg="the wall lies on the recesses' floors")
+        self.assertAlmostEqual(out[1] / -out[2], brezebel_front.RAKE, places=3)
+
+
 class ScreenTests(unittest.TestCase):
-    def test_the_dash_holds_the_uniform_screens(self) -> None:
-        screens = cabin.screens(ORIGIN)
-        self.assertEqual(set(screens), {"octagon", "left", "right"})
-        for name, screen in cockpit_screens(cabin.SPEC, ORIGIN).items():
-            np.testing.assert_allclose(screens[name]["center"], screen["center"])
+    def test_both_dashes_hold_the_uniform_screens(self) -> None:
+        for spec, screens in ((cabin.SPEC, cabin.screens(ORIGIN)), (bridge.SPEC, bridge.screens(ORIGIN))):
+            self.assertEqual(set(screens), {"octagon", "left", "right"})
+            for name, screen in cockpit_screens(spec, ORIGIN).items():
+                np.testing.assert_allclose(screens[name]["center"], screen["center"])
 
 
 if __name__ == "__main__":

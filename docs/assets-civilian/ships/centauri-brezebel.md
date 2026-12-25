@@ -63,3 +63,15 @@ left out only when all of it lies inside. Their entries stay in the table, which
 - **The fairings' grilles:** 27 slanted vanes behind each of the four front lips, evenly spaced as on the model.
 
 The drawn mesh went from 18 630 to 20 382 triangles.
+
+### The bridge
+
+`cockpit_interior.obj`, drawn by `tools/procgen/parts/centauri_brezebel_cockpit.py` with the kit it shares with the shuttle
+(`parts/centauri_cabin.py`) and the Sentri's `st_cockpit_*` materials.
+- **The view out** is through the ship's five windows: the bridge's front wall lies in the plane of the recesses' floors, and each tall
+  six-sided window stands inside its recess (0.54 m by 1.12 m, 0.93 m apart). The openings are the model's; the panes' backs are not drawn.
+- **The eye** is at (0, 2.68, 2.88) in the authored frame, 0.79 m behind the middle window.
+- **Inside:** the uniform three screens and lamp row on the dash, a long console under the windows and back along both sides (key rows, a
+  vent block, a padded rest), gold-ringed shafts between the windows, a course plot in each upper corner, violet lattices, crew seats, the
+  great fan between two doors on the bulkhead.
+- **Cockpit view:** the bow, its fittings and the panes carry `canopy` in their paints' names, as on the shuttle.

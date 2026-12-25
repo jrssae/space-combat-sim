@@ -24,6 +24,7 @@ from tools.procgen.core.context import BuildContext
 from tools.procgen.core.obj import read_obj
 from tools.procgen.core.textured_mesh import TexturedPart, phase_steps
 from tools.procgen.parts import brezebel
+from tools.procgen.tests.test_centauri_cabins import assert_built_cabin, reach
 from tools.procgen.tests.mesh_checks import (
     TEST_OPTIONS,
     assert_chunks_cut_the_hull,
@@ -39,7 +40,7 @@ PILOT_TERMS = {
     "yaw_left", "yaw_right", "roll_left", "roll_right",
 }  # fmt: skip
 SYM_TOL = 1e-6
-TRIANGLE_BUDGET = CLASS_BUDGETS["small_craft"].triangles  # 20 382 as built; the importer adds the levels of detail
+TRIANGLE_BUDGET = CLASS_BUDGETS["small_craft"].triangles  # 20 372 as built; the importer adds the levels of detail
 TURRET_TRIANGLE_BUDGET = 5_000
 TEXEL_MAX_M = 0.065  # the hull at the default 2 048 px atlas, rebuilt from its reference's shells (M10-T97): far more skin
 
@@ -118,7 +119,7 @@ class CentauriBrezebelTests(unittest.TestCase):
         self.assertEqual(brez.ASSET_ID, "centauri_brezebel")
 
     def test_all_files_are_written_and_listed(self) -> None:
-        expected = {brez.OBJ_NAME, "centauri_brezebel.mtl", brez.HARDPOINTS_NAME, "manifest.json"}
+        expected = {brez.OBJ_NAME, "centauri_brezebel.mtl", brez.HARDPOINTS_NAME, "manifest.json", "cockpit_interior.obj", "cockpit_interior.mtl"}
         for stem in ("centauri_brezebel", "centauri_brezebel_turret"):
             expected |= {f"{stem}.glb"} | {f"{stem}_{k}.png{x}" for k in ("albedo", "normal", "orm", "emissive") for x in ("", ".import")}
         # The hull's low texture set (M5-T40); the turret has no layouts, so one set.
@@ -139,7 +140,7 @@ class CentauriBrezebelTests(unittest.TestCase):
             self.assertNotIn(key, self.manifest)
 
     def test_the_default_atlas_lands_under_six_and_a_half_centimetres_a_texel(self) -> None:
-        parts = [TexturedPart(brezebel.drawn(p.part.mesh), phase_steps(p.part.name, False), (), p.part.name)  # the atlas holds what is drawn
+        parts = [TexturedPart(brez.drawn(p.part), phase_steps(p.part.name, False), (), p.part.name)  # the atlas holds what is drawn
                  for p in brez.with_twins(brez.assemble(brez.DEFAULT_SPEC, brez.CENTAURI))]  # fmt: skip
         self.assertLess(cv.texel_of(parts, cv.HULL_ATLAS_PX), TEXEL_MAX_M)
 
@@ -321,18 +322,21 @@ class CentauriBrezebelTests(unittest.TestCase):
                 np.testing.assert_allclose(twin["position"], mirrored(port["position"]), atol=SYM_TOL)
 
     def test_cockpit_camera_looks_out_through_the_middle_window(self) -> None:
-        # M10-T97: inside the middle pane, just behind the face; behind the row it saw the panes' glowing backs.
         cam = self.hp["cockpit_camera"]
-        self.assertEqual(cam["forward"], [0.0, 0.0, -1.0])
-        self.assertEqual(cam["up"], [0.0, 1.0, 0.0])
+        self.assertEqual((cam["forward"], cam["up"]), ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0]))
         eye = np.array(cam["position"])
         face, _ = brezebel.dorsal_face()
-        behind = float(np.linalg.norm(eye + self.offset - face))
-        self.assertAlmostEqual(behind, brez.EYE_BEHIND_FACE_M, delta=1e-3)
-        self.assertLess(behind, 0.5 * brezebel.WINDOW_SIZE[2], "inside the pane, not behind it")
-        self.assertGreater(eye[2] + self.offset[2], face[2], "behind the face, inside the fitting")
+        behind = eye[2] + self.offset[2] - face[2]
+        self.assertTrue(0.5 < behind < 1.0, f"{behind:.2f} m behind the windows, on the bridge")
         fitting = [c for c in self.hp["collision"] if c["name"].startswith("dorsal")]
         self.assertTrue(any(inside_primitive(eye[None, :], c, 0.0)[0] for c in fitting), "inside the dorsal fitting")
+        hull = read_obj(self.dir_a / brez.OBJ_NAME)
+        tris = np.asarray(hull.vertices, dtype=float)[np.asarray(hull.faces)] - eye
+        open_to = reach(tris, ((0.3, 0.0), (0.3, 20.0), (10.0, 5.0)), one_sided=True)
+        self.assertGreater(float(open_to.min()), 3.0, "the hull leaves the middle window open")
+
+    def test_the_bridge_wears_its_light_and_shows_the_screens(self) -> None:
+        assert_built_cabin(self, self.dir_a, self.hp)
 
     def test_chase_anchor_is_behind_and_above_by_the_length(self) -> None:
         anchor = self.hp["chase_anchor"]["position"]
@@ -435,7 +439,7 @@ class CentauriBrezebelTests(unittest.TestCase):
             {"bow", "bay", "bay_r", "bay_l", "engine", "dorsal", "windows", "rim", "rim_r", "rim_l", "arm_r", "arm_l", "rail_r",
              "rail_l", "fairing_r", "fairing_l", "fin_top_r", "fin_top_l", "fin_bot_r", "fin_bot_l"},
         )  # fmt: skip
-        drawn = {p.name: brezebel.drawn(p.mesh).face_count for p in parts}  # hidden faces stay out of the files (M10-T97)
+        drawn = {p.name: brez.drawn(p).face_count for p in parts}  # hidden faces and the panes' backs stay out of the files
         self.assertTrue(all(n > 0 for n in drawn.values()))
         self.assertEqual(len(self.obj.faces), sum(drawn.values()), "the hull OBJ is every piece")
         for entry in self.hp["chunks"]:
@@ -449,7 +453,7 @@ class CentauriBrezebelTests(unittest.TestCase):
         slack = 2.0 * brez.DEFAULT_SPACING_M
         np.testing.assert_allclose(v.min(axis=0), self.xyz.min(axis=0), atol=slack)
         np.testing.assert_allclose(v.max(axis=0), self.xyz.max(axis=0), atol=slack)
-        for name in ("cn_hull", "cn_stripe", "cn_trim_light", "cn_window"):
+        for name in ("cn_hull", "cn_stripe", "cn_trim_light_canopy", "cn_window_canopy"):
             self.assertIn(name, self.obj.materials, "the painted regions reach the mesh")
 
     # --- determinism, options --------------------------------------------------------------------------------------------

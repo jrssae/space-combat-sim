@@ -40,7 +40,8 @@ from ..core.geometry import Mesh
 from ..core.manifest import build_manifest, write_manifest
 from ..core.sampling import SurfaceSamples, sample_mesh
 from ..parts import Anchor, Part, mass_centroid, total_mass
-from ..parts import brezebel
+from ..parts import brezebel, centauri_cabin
+from ..parts import centauri_brezebel_cockpit as cockpit
 from ..parts.centauri import (
     CENTRE,
     CENTRE_Y,
@@ -74,9 +75,7 @@ TURRET_ARC_DEG = 200.0  # a dorsal mount: a hemisphere plus 10 degrees below its
 
 BURIED_MARGIN_M = 0.03
 JSON_DIGITS = 5
-# The pilot looks out through the middle window: the eye sits inside its pane, just behind the face. Behind the panes it would
-# look at their glowing backs (M10-T97).
-EYE_BEHIND_FACE_M = 0.05
+IN_CABIN = ("bow", "dorsal", "windows", "rim_r", "rim_l")  # the parts that reach into the bridge or stand before its windows
 CHASE_ANCHOR_SHARE = (0.3, 1.2)  # above and behind the centroid, in lengths
 NAV_LIGHT_CLEARANCE_M = 0.15
 NAV_LAMP_HEIGHT_M = 6.0
@@ -230,9 +229,18 @@ def centre(sampled: list[Sampled]) -> np.ndarray:
     return np.array([0.0, float(mean[1]), float(mean[2])])
 
 
+def drawn(part: Part) -> Mesh:
+    """A part as the game draws it: without its hidden faces and the panes' backs, which would close the windows off from the bridge; what
+    stands round the bridge is left out of the cockpit view."""
+    mesh = brezebel.drawn(part.mesh)
+    if part.name == "windows":
+        mesh = mesh.face_subset(mesh.face_normals() @ brezebel.dorsal_face()[1] > -0.9)
+    return centauri_cabin.cleared(mesh) if part.name in IN_CABIN else mesh
+
+
 def hull_parts(sampled: list[Sampled], offset: np.ndarray) -> list[cv.HullPart]:
-    """The sampled parts as the textured mesh takes them, in the body frame, without their hidden faces."""
-    return [cv.HullPart(s.part.name, s.part.group, brezebel.drawn(s.part.mesh).translated(-offset), s.samples.positions - offset, s.paint_name,
+    """The sampled parts as the textured mesh takes them, in the body frame."""
+    return [cv.HullPart(s.part.name, s.part.group, drawn(s.part).translated(-offset), s.samples.positions - offset, s.paint_name,
                         seams=s.part.seams.transformed(np.eye(3), -offset))
             for s in sampled]  # fmt: skip
 
@@ -262,10 +270,11 @@ def chunk_joints(spec: BrezebelSpec, offset: np.ndarray) -> dict[str, list[float
     return {name: _r(point - offset) for name, point in joints.items()}
 
 
-def eye(by_name: dict[str, Part]) -> np.ndarray:
-    """The pilot's eye, authored frame."""
-    windows = by_name["dorsal"].anchor("windows")
-    return np.asarray(windows.position, dtype=float) + EYE_BEHIND_FACE_M * np.asarray(windows.direction, dtype=float)
+def bridge(eye: np.ndarray) -> tuple[Mesh, np.ndarray, dict[str, dict]]:
+    """The bridge round the pilot's eye (body frame), looking out through the ship's five windows: its mesh, its light, its screens."""
+    style = replace(CENTAURI, materials={**CENTAURI.materials, **centauri_cabin.cabin_materials()})
+    mesh, light = centauri_cabin.lit(cockpit.interior(eye, style), eye, cockpit.LIGHT_EDGE_M)
+    return mesh, light, cockpit.screens(eye)
 
 
 def nav_lights(spec: BrezebelSpec, by_name: dict[str, Part], offset: np.ndarray, length: float) -> dict[str, Any]:
@@ -339,7 +348,7 @@ def hardpoints(spec: BrezebelSpec, style: Style, chunks: list[dict[str, Any]], o
         "mass_kg": round(total_mass(parts), 1),
         "inertia_estimate_kg_m2": _r(inertia),
         "center_of_mass": _r(com - offset),
-        "cockpit_camera": {"position": _r(eye(by_name) - offset), "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0]},
+        "cockpit_camera": {"position": _r(np.array(cockpit.EYE) - offset), "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0]},
         "chase_anchor": {"position": _r((0.0, CHASE_ANCHOR_SHARE[0] * length, CHASE_ANCHOR_SHARE[1] * length))},
         "muzzles": [],
         "pods": pods,
@@ -378,6 +387,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     turret_entry = cv.turret_entry(TURRET_STEM, turret_part, spec.turret.barrel_m, section)
 
     hp = hardpoints(spec, style, hull.chunks, offset)
+    files += cv.write_cabin(out_dir, hp, *bridge(np.array(hp["cockpit_camera"]["position"])), comments)
     hp_path = out_dir / HARDPOINTS_NAME
     hp_path.write_text(json.dumps(hp, indent=2) + "\n", encoding="utf-8", newline="\n")
     files.append(hp_path)
