@@ -34,7 +34,7 @@ from .solids import Solid, union
 LENGTH_M = 29.0
 DATA = Path(__file__).with_name("ea_atmo_shuttle_data.json")
 HULL_MASS_KG = 115_704.5  # T69's mass at 29 m, shared out by each shell's measured skin
-EYE = (0.0, 0.85, 3.2)  # the pilot's eye under the canopy, behind the windshield
+EYE = (0.0, 0.708, 2.862)  # the pilot's eye under the canopy, close behind the windshield's middle pane
 LEAN_TOL_M = 0.003  # the thinned mesh strays this far from the table at most
 LEAN_TOLS = {"canopy": 0.01}  # the canopy is the one shell the reference draws in many small faces: the recipe's centimetre
 SEAM_SNAP_M = 0.002  # a corner this near the centre plane lies on it: no sliver a millimetre wide along the mirrored seam
@@ -43,6 +43,8 @@ HIDDEN_PUSH_M = 0.04  # a face this far out along its normal still inside anothe
 UNSEEN_TEXELS = 0.1  # how much of its true size a face shut inside the craft takes in the atlas
 WINDSHIELD_Z = 2.95  # the canopy's front slope, forward of this, holds the windshield's three panes
 WINDSHIELD_FACING = -0.2  # a canopy face looking forward at least this much may be glass
+# The hull's faces that stand in or before the cockpit: painted as the rest, on a material of their own that the cockpit view leaves out.
+CABIN_ROLE, CABIN_X, CABIN_Z = "canopy_hull", 1.95, (1.7, 3.9)
 PANE_DEPTH_M = 0.02  # a windshield face this far inside its section's convex outline is a pane, sunk into the solid front
 WINDSHIELD_UP = (0.0, 0.5**0.5, 0.5**0.5)  # up the windshield's solid front, which leans 45 degrees
 WINDSHIELD_OUT = (0.0, 0.5**0.5, -(0.5**0.5))  # the way it faces
@@ -267,11 +269,13 @@ def roles(entry: dict, shell: slabs.Shell, tris: np.ndarray) -> list[str]:
     and vanes with their glowing nozzles."""
     name, n, mid = entry["name"], _normals(tris), tris.mean(axis=1)
     if name == "body":
-        return ["hull_dark" if a and z > BODY_END_Z - 0.01 else "hull" for a, z in zip(n[:, 2] > 0.9, mid[:, 2], strict=True)]
+        inside = (np.abs(tris[:, :, 0]).max(axis=1) < CABIN_X) & (tris[:, :, 2].min(axis=1) > CABIN_Z[0]) & (tris[:, :, 2].max(axis=1) < CABIN_Z[1]) & (n[:, 1] > 0.0)
+        return ["hull_dark" if a and z > BODY_END_Z - 0.01 else CABIN_ROLE if c else "hull"
+                for a, z, c in zip(n[:, 2] > 0.9, mid[:, 2], inside, strict=True)]
     if name == "canopy":
         glass = (mid[:, 2] < WINDSHIELD_Z) & (n[:, 2] < WINDSHIELD_FACING)
         glass[glass] = _sunk(shell, mid[glass])
-        return ["canopy_glass" if g else "hull" for g in glass]
+        return ["canopy_glass" if g else CABIN_ROLE if z < WINDSHIELD_Z else "hull" for g, z in zip(glass, mid[:, 2], strict=True)]
     if name == "intake":
         return ["interior" if f < -0.7 else "hull" for f in n[:, 2]]
     if name in ("wing", "tailplane"):

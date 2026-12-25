@@ -36,7 +36,10 @@ def _style(name: str, paint: dict[str, int], glow: int, smudge: float | None = N
     """The EA civilian pack at a small craft's scale, repainted."""
     base = ea_civilian(paint, glow)
     extra = dict(base.extra) if smudge is None else {**base.extra, "smudge": smudge}
-    return replace(base, name=name, panel_size_m=0.9, panel_line_width_m=0.03, extra=extra, **wear)
+    # The hull's paint once more, under a name the cockpit view leaves out: the faces that would cross the pilot's view.
+    hull = base.materials["hull"]
+    materials = {**base.materials, "canopy_hull": replace(hull, name=hull.name.replace("hull", "canopy_hull"))}
+    return replace(base, name=name, materials=materials, panel_size_m=0.9, panel_line_width_m=0.03, extra=extra, **wear)
 
 
 SHUTTLE_LOOK = Look(

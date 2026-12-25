@@ -38,6 +38,7 @@ from ..core.seams import Cut, Feature, Hatch, Plates, SeamLayout
 from ..core.textured_mesh import seamless_lods_sidecar
 from ..core.textures import Marking
 from ..parts import Part, mass_centroid, total_mass
+from ..parts import ea_atmo_cockpit
 from ..parts import ea_atmo_shuttle as ap
 from ..parts import ea_shuttle as sp
 from ..parts.propulsion import pilot_tags
@@ -100,6 +101,7 @@ class Craft:
     # The hull's levels of detail made by shape alone (``seamless_lods_sidecar``): the crew shuttle's many small charts stop
     # Godot 4.8's own chain at 9 822 triangles, over the 8 000 a ship a few pixels across may cost.
     seamless_lods: bool = False
+    cabin_lamp: tuple[float, float, float] | None = None  # the color of the cabin's lamp, where it is not the game's own
     # A far mesh for the hull (``far_mesh.py``), where the importer's levels start late: the crew shuttle's first (11.8 k of 23.9 k
     # triangles) starts at 5.2 km, when it is under 6 px long; its far mesh takes over from 300 m with 1.3 k.
     far_mesh: bool = False
@@ -333,7 +335,8 @@ SHUTTLE = Craft(SHUTTLE_ID, 0.41, sp.CHUNKS, SHUTTLE_LOOK, sp.assemble, dress_sh
 ATMO = Craft(ATMO_ID, 0.28, ("body", "wing_l", "wing_r", "tail", "engines"), ATMO_LOOK, ap.assemble, dress_atmo, ap.ENGINE_Y,
              (("l", "left", "engine_l", ap.ENGINE_EXIT_R), ("cl", "left", "engine_c", 0.5 * ap.ENGINE_EXIT_R),
               ("cr", "right", "engine_c", 0.5 * ap.ENGINE_EXIT_R), ("r", "right", "engine_r", ap.ENGINE_EXIT_R)), ap.ENGINE_SPLIT_M,
-             ap.RETRO, atmo_ports, atmo_lights, atmo_joints, no_docks, drawn=ap.drawn)  # fmt: skip
+             ap.RETRO, atmo_ports, atmo_lights, atmo_joints, no_docks, drawn=ap.drawn,
+             cabin=ea_atmo_cockpit.cabin, cabin_lamp=ea_atmo_cockpit.CABIN_LAMP)  # fmt: skip
 
 
 # --- the crew shuttle against its reference (M10-T97) ------------------------------------------------------------------------
@@ -494,6 +497,7 @@ def hardpoints(craft: Craft, pieces: list[cv.Piece], chunks: list[dict[str, Any]
             "top_lamp_range_m": round(NAV_LAMP_RANGE_SHARE * length, 2),
             "cabin": at(eye),
             "cabin_range_m": round(max(NAV_CABIN_RANGE_SHARE * length, 1.0), 2),
+            **({"cabin_color": list(craft.cabin_lamp)} if craft.cabin_lamp else {}),
             **({"corners": [at(p) for p in lights["corners"]]} if "corners" in lights else {}),
         },
         "turrets": [],
