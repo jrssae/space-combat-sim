@@ -145,7 +145,7 @@ func test_far_away_it_moves_on_and_its_far_mesh_with_it() -> void:
 	ship.poses.hold_closed(&"a", true)
 	await _ticks(MOVE_TICKS / 2)
 	var id: int = ship.get_instance_id()
-	assert_almost_eq(tw.sim.core.capital_rotor_turns(id)[0] / _part(ship).closed_rad, 0.5, 0.05, "the tier turns it on")
+	assert_almost_eq(tw.sim.core.capital_rotor_turns(id)[0] / _part(ship).closed_at, 0.5, 0.05, "the tier turns it on")
 	await _ticks(MOVE_TICKS)
 	var hulls: FarHulls = FarHulls.of(tw.world)
 	hulls.refresh()

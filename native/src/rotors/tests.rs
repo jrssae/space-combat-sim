@@ -155,7 +155,7 @@ fn a_ship_that_left_has_no_pieces() {
 
 #[test]
 fn a_posed_part_goes_to_the_pose_it_was_told_near_and_far_alike_and_stops_there() {
-    let part = |closed: f64| Rotor { spin: 0.0, swing: Some(Swing { closed, speed: 0.25, shut: false }), ..drum(11) };
+    let part = |closed: f64| Rotor { spin: 0.0, swing: Some(Swing { open: 0.0, closed, speed: 0.25, shut: false, slides: false }), ..drum(11) };
     for closed in [0.5, -0.5] {
         let mut near = of(1, vec![part(closed), drum(12)]);
         let mut far = of(1, vec![part(closed), drum(12)]);
@@ -185,9 +185,40 @@ fn a_posed_part_goes_to_the_pose_it_was_told_near_and_far_alike_and_stops_there(
 
 #[test]
 fn a_far_shot_meets_a_posed_part_where_it_stands() {
-    let part = Rotor { spin: 0.0, turn: TAU / 4.0, swing: Some(Swing { closed: TAU / 4.0, speed: 1.0, shut: true }), ..drum(11) };
+    let part = Rotor { spin: 0.0, turn: TAU / 4.0, swing: Some(Swing { open: 0.0, closed: TAU / 4.0, speed: 1.0, shut: true, slides: false }), ..drum(11) };
     let mut parts = Vec::new();
     of(1, vec![part]).far_parts(1, &(Basis::IDENTITY, Vector3::ZERO), Vector3::ZERO, &mut parts);
     assert_eq!(parts.len(), 1);
     assert!(close(parts[0].basis.col_a(), v(0.0, 1.0, 0.0), 1e-6), "turned a quarter: {:?}", parts[0].basis);
+}
+
+#[test]
+fn a_part_built_closed_slides_open_along_its_axis_and_back() {
+    let part = Rotor { spin: 0.0, swing: Some(Swing { open: -84.0, closed: 0.0, speed: 42.0, shut: true, slides: true }), ..drum(11) };
+    let mut all = of(1, vec![part]);
+    let hull = Motion { pose: (turned(v(0.0, 1.0, 0.0), TAU / 4.0), v(10.0, 0.0, 0.0)), ..STILL };
+    let stands = |all: &mut Rotors| tick(all, 1, &hull, None)[0].pose;
+    let (basis, origin) = stands(&mut all);
+    assert!(close(origin, v(110.0, 0.0, 0.0), 1e-3), "closed, where it was built: {origin:?}");
+    all.close(1, false);
+    (0..60).for_each(|_| all.turn_on(1, DT));
+    assert!((all.of(1)[0].turn + 42.0).abs() < 1e-6, "half way after half its time");
+    (0..61).for_each(|_| all.turn_on(1, DT));
+    let (still, out) = stands(&mut all);
+    assert!(close(out, v(26.0, 0.0, 0.0), 1e-3), "84 m along the hull's own axis: {out:?}");
+    assert_eq!(still, basis, "it slides, it does not turn");
+    all.close(1, true);
+    (0..121).for_each(|_| all.turn_on(1, DT));
+    assert_eq!(all.of(1)[0].turn, 0.0, "exactly closed");
+}
+
+#[test]
+fn a_drum_set_going_turns_on_from_where_it_stood() {
+    let mut all = of(1, vec![Rotor { spin: 0.0, turn: 1.0, ..drum(11) }]);
+    all.turn_on(1, 1.0);
+    assert_eq!(all.of(1)[0].turn, 1.0);
+    all.spin(1, 0, 0.5);
+    all.spin(1, 7, 0.5); // no such piece
+    all.turn_on(1, 1.0);
+    assert_eq!(all.of(1)[0].turn, 1.5);
 }

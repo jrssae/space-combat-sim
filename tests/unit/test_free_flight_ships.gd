@@ -18,7 +18,7 @@ const FIGHTERS: Array[StringName] = [&"ea_thunderbolt", &"raider_fighter", &"cen
 const CIVILIANS: Array[StringName] = [&"ea_shuttle", &"ea_atmo_shuttle", &"ea_panama", &"ea_construction_tender",
 		&"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker", &"saturn_8_transport", &"saturn_8_tanker",
 		&"skylark_transport", &"centauri_shuttle", &"centauri_brezebel", &"minbari_flyer", &"narn_transport", &"brakiri_bokmai"]
-const CAPITALS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_warlock", &"ea_asimov", &"ea_explorer", &"raider_strike_carrier",
+const CAPITALS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_warlock", &"ea_asimov", &"ea_mining_transport", &"ea_explorer", &"raider_strike_carrier",
 		&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki", &"drakh_raider",
 		&"drazi_stormfalcon", &"drazi_warbird",
 		&"minbari_sharlin", &"isa_whitestar", &"isa_victory", &"narn_gquan", &"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000",

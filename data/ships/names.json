@@ -22,7 +22,7 @@
     "ea_asimov": ["Asimov", "Callisto", "Heinlein", "Clarke", "Bradbury", "Le Guin", "Herbert", "Verne", "Wells", "Butler", "Sturgeon", "Pohl", "Niven", "Dick", "Shelley", "Bester", "Simak", "Zelazny", "Cherryh", "Vonnegut", "Lem"]
   },
   "pools": {
-    "earth_civilian": {"types": ["saturn_3_freighter", "saturn_4_transport", "saturn_4_tanker", "saturn_8_transport", "saturn_8_tanker", "skylark_transport", "ea_panama", "ea_atmo_shuttle"], "prefix": false,
+    "earth_civilian": {"types": ["saturn_3_freighter", "saturn_4_transport", "saturn_4_tanker", "saturn_8_transport", "saturn_8_tanker", "skylark_transport", "ea_panama", "ea_atmo_shuttle", "ea_mining_transport"], "prefix": false,
       "names": [
         "Starlight", "Moonshadow", "Sunburst", "Solar Wind", "Supernova", "Pulsar", "Quasar", "Nebula", "Singularity",
         "Event Horizon", "Lightyear", "Parsec", "Andromeda's Reach", "Sirius", "Vega", "Altair", "Deneb", "Rigel", "Betelgeuse",

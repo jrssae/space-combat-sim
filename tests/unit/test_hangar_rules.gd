@@ -160,7 +160,7 @@ func test_a_scenario_capital_may_carry_its_loadouts_craft() -> void:
 	var showcase: Dictionary = ScenarioLoader.load("res://data/scenarios/ship_showcase.json")
 	var carriers: int = 0
 	for entry: Dictionary in showcase.get("capitals", []):
-		if String(entry["type"]).begins_with("ea_") and String(entry["type"]) != "ea_asimov":
+		if String(entry["type"]).begins_with("ea_") and String(entry["type"]) not in ["ea_asimov", "ea_mining_transport"]:
 			carriers += 1
 			assert_false(bool(entry["hangar"]), "the showcase's parked %s launches nothing" % entry["type"])
 	assert_gt(carriers, 0, "the line-up has its carriers")

@@ -3,7 +3,7 @@ extends TestSteps
 ## button cycles the modes the hull has; what turns by itself fires on its own; the selected target sets where shots cross.
 
 const MODES: Dictionary = {
-	&"raider_strike_carrier": [], &"ea_asimov": [], &"ea_explorer": [],
+	&"raider_strike_carrier": [], &"ea_asimov": [], &"ea_mining_transport": [], &"ea_explorer": [],
 	&"ea_omega": ["guns", "beams", "missiles"],
 	&"ea_nova": ["guns"],
 	&"ea_hyperion": ["guns", "beams", "torpedoes"],

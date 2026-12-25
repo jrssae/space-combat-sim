@@ -5,8 +5,8 @@
 their paint and collision, and `parts/ea_asimov.py` makes what is the game's own at the model's measures: the sphere's skin with the
 turning band, the bowl, the shuttle bay, the collars, and the windows (`ea_asimov_fidelity.py` holds the planes the build is judged at).
 Its style is `styles/ea_asimov.py`, on the Omega's machinery (`styles/ea_capital.capital_style`; its nozzles are painted dark, and the game
-lights them under thrust). An unarmed Earth Alliance liner (Q84). Option `variant`: only `liner` (T56 adds the mining transport; the band is
-built in two halves split at the equator, where its sphere parts).
+lights them under thrust). An unarmed Earth Alliance liner (Q84). Option `variant`: only `liner`; the band is built
+in two halves split at the equator. Its sister, the [mining transport](ea_mining_transport.md), is a generator of its own that shares this one's code.
 
 ### Measurements
 

@@ -242,12 +242,12 @@ func accepts(faction: StringName) -> bool:
 	return ShipDockRules.accepts(options, faction, ship.faction)
 
 
-## Why nobody can dock here now, or "": the ship holds station with its power on (Q84, Q78).
+## Why nobody can dock here now, or "": the ship holds station with its power on (Q84, Q78), and closed.
 func closed_reason() -> String:
 	if ship == null or not is_instance_valid(ship) or JumpCapability.is_destroyed(ship):
 		return "the ship is lost"
-	if ship.is_hulk():
-		return "%s has no power" % ship.targetable.display_name
+	if ship.is_hulk() or ship.stands_open():
+		return "%s %s" % [ship.targetable.display_name, "has no power" if ship.is_hulk() else "stands open"]
 	var world: WorldFrame = WorldFrame.of(ship)
 	var rest: Vector3 = world.rest_velocity() if world != null else Vector3.ZERO
 	if ShipDockRules.under_way((ship.linear_velocity - rest).length(), options):

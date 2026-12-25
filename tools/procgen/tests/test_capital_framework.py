@@ -143,6 +143,20 @@ class CapitalFrameworkTests(unittest.TestCase):
         self.assertEqual(cap.PieceSpec("a", closed_deg=-40.0, move_s=4.0).motion(), {"spin_rad_s": 0.0, "swing": {"closed_deg": -40.0, "move_s": 4.0}})
         self.assertEqual(cap.PieceSpec("a", spin_rad_s=0.2).motion(), {"spin_rad_s": 0.2}, "a drum writes what it always did")
 
+    def test_a_piece_slides_open_and_another_runs_while_it_is(self) -> None:
+        def wrong(slide: dict, spin: dict) -> list[str]:
+            core, quarter = small_spec().sections
+            sections = (dataclasses.replace(core, piece="jaw"), dataclasses.replace(quarter, piece="gear"))
+            return cap.problems(small_spec(sections=sections, pieces=(cap.PieceSpec(), cap.PieceSpec("jaw", 512, **slide), cap.PieceSpec("gear", 512, **spin))))
+
+        opens, runs = dict(open_m=-20.0, move_s=4.0), dict(spin_rad_s=0.1, runs_open=True)
+        self.assertFalse([p for p in wrong(opens, runs) if "'jaw'" in p or "'gear'" in p])
+        self.assertTrue(any("in some time" in p for p in wrong(dict(open_m=-20.0), runs)))
+        self.assertTrue(any("'jaw'" in p for p in wrong(dict(opens, closed_deg=40.0), runs)), "a turn or a slide, not both")
+        self.assertTrue(any("only a spin runs" in p for p in wrong(dict(closed_deg=40.0, move_s=4.0), runs)), "nothing opens")
+        self.assertEqual(cap.PieceSpec("a", **opens).motion(), {"spin_rad_s": 0.0, "swing": {"open_m": -20.0, "move_s": 4.0}})
+        self.assertEqual(cap.PieceSpec("a", **runs).motion(), {"spin_rad_s": 0.1, "runs_open": True})
+
     def test_emitters_and_their_meeting_point_go_together_on_the_hull_that_stands_still(self) -> None:
         spec = small_spec()
         offset = np.array([0.0, 1.0, 30.0])

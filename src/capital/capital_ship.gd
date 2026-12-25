@@ -315,9 +315,10 @@ func helm_flipping() -> bool:
 
 
 ## The command a disabled hull flies this tick: its helm's `asked`, shaped by the stage it has reached (`HulkStages.shape`);
-## none for a destroyed or cold hull, which drifts. A fighting hull flies its helm's command as it is.
+## none for a destroyed or cold hull, which drifts, and none for one that stands open, which only keeps still. A fighting hull flies
+## its helm's command as it is.
 func hulk_command(asked: FlightCommand) -> FlightCommand:
-	if damage.is_destroyed or hulk_stages.is_cold():
+	if damage.is_destroyed or hulk_stages.is_cold() or not damage.is_disabled and stands_open():
 		return FlightCommand.new()
 	return hulk_stages.shape(asked if hulk_stages.has_control() else null)
 
@@ -328,9 +329,14 @@ func flight_command() -> FlightCommand:
 	return flight.last_command(self) if flight != null else FlightCommand.new()
 
 
-## Whether its helm's command needs `hulk_command` this tick (a disabled or destroyed hull).
+## Whether its helm's command needs `hulk_command` this tick (a disabled or destroyed hull, or one that stands open).
 func needs_hulk_command() -> bool:
-	return damage.is_disabled or damage.is_destroyed or hulk_stages.is_cold()
+	return damage.is_disabled or damage.is_destroyed or hulk_stages.is_cold() or stands_open()
+
+
+## Whether its hull stands open and has to close before it can fly or jump (`CapitalPoses`: a mining ship over its rock).
+func stands_open() -> bool:
+	return poses != null and poses.stands_open()
 
 
 ## Whether the flight step flies its assist this tick: the helm's, gone with control.

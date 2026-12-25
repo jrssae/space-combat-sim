@@ -34,6 +34,7 @@ PACKAGE = "tools.procgen.tests"
 WEIGHTS: dict[str, float] = {
     "test_ea_asimov": 1067,
     "test_saturn_family": 724,
+    "test_ea_mining_transport": 600,  # from a busy desktop, until it has run on CI
     "test_raider_strike_carrier": 439,
     "test_ea_omega_build": 396,
     "test_station_ref_flicker": 336,

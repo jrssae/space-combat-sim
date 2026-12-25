@@ -8,7 +8,7 @@ const KINDS: Dictionary = {
 	"saturn_3_freighter": StationCall.Kind.CARGO_BAY, "saturn_4_transport": StationCall.Kind.CARGO_BAY,
 	"saturn_4_tanker": StationCall.Kind.CARGO_BAY, "saturn_8_transport": StationCall.Kind.CARGO_BAY,
 	"saturn_8_tanker": StationCall.Kind.CARGO_BAY, "brakiri_bokmai": StationCall.Kind.CARGO_BAY,
-	"ea_asimov": StationCall.Kind.STANDOFF, "ea_omega": StationCall.Kind.STANDOFF,
+	"ea_asimov": StationCall.Kind.STANDOFF, "ea_mining_transport": StationCall.Kind.STANDOFF, "ea_omega": StationCall.Kind.STANDOFF,
 	"ea_shuttle": StationCall.Kind.DOCKING_BAY, "ea_panama": StationCall.Kind.DOCKING_BAY,
 	"skylark_transport": StationCall.Kind.DOCKING_BAY, "narn_transport": StationCall.Kind.DOCKING_BAY,
 	"centauri_shuttle": StationCall.Kind.DOCKING_BAY, "minbari_flyer": StationCall.Kind.DOCKING_BAY,

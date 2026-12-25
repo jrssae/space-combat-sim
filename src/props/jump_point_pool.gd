@@ -201,6 +201,8 @@ func open_with(xform: Transform3D, p_fit: VortexFit, direction: JumpVortex.Direc
 
 # Whether `opener`'s drive lets it open a point now (M8-T08); a point with no opener needs none.
 func _drive_ready(opener: Node3D) -> bool:
+	if opener is CapitalShip and (opener as CapitalShip).stands_open():
+		return false  # it closes its hold first
 	if opener == null or JumpCapability.drive_ready(opener, SimClock.now()):
 		return true
 	refused_charging += 1

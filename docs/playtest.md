@@ -365,3 +365,9 @@ runs it in the distroboxes and on the host (results in `docs/research-notes.md`)
 - [ ] **(H) Empty and full again:** after the sixth the trigger is the guns' again and the fire mode button passes the missiles by. Dock at Babylon 5: all
       six hang there again.
 - [ ] **(H) Theirs:** fight a flight of Thunderbolts. Good: a missile now and then, not a volley from each; you can outfly one or shoot on.
+
+## Play-testing the mining transport (M10-T56)
+
+- [ ] **(H) Opening it:** Free flight, Ship, Mining transport, come to a stop, then in the console `capital parts open`. Good: the bow slides
+      away in about 40 s, the gears start to turn, the hold lights up, and the ship does not answer the throttle. `capital parts close`: 40 s
+      later it goes dark and still, and flies again.

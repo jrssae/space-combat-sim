@@ -462,12 +462,12 @@ def shuttle_bay(s: Style, section: str = "face") -> cp.Module:
                                           aperture_outline=[[x, round(y - BAY_DECK_Y, 3)] for x, y in HEX], visitors=True))
 
 
-def docking_collars(s: Style, section: str = "face") -> list[cp.Module]:
+def docking_collars(s: Style, section: str = "face", teeth_deg: Sequence[float] = COLLAR_TEETH_DEG) -> list[cp.Module]:
     """The starboard docking collars (Q84; their port twins follow): a short lock with a lit rim on a tooth's tip, facing
     forward, and its ``dock`` hardpoint on the lock's face, where a crew shuttle's stern hatch meets it."""
     dark, glow = s.material("hull_dark"), s.material("window")
     out = []
-    for name, deg in zip(COLLAR_NAMES, COLLAR_TEETH_DEG, strict=True):
+    for name, deg in zip(COLLAR_NAMES, teeth_deg, strict=True):
         a = math.radians(deg)
         x, y = COLLAR_AT_R * math.cos(a), COLLAR_AT_R * math.sin(a)
         reach = COLLAR_BACK_Z - COLLAR_FACE_Z
@@ -479,9 +479,9 @@ def docking_collars(s: Style, section: str = "face") -> list[cp.Module]:
 
 
 # --- the habitat band and the aft cap ------------------------------------------------------------------------------------
-def _groove_r(z: float) -> float:
+def _groove_r(z: float, groove: Sequence[tuple[float, float]] = FORE_GROOVE) -> float:
     """The forward sunken band's floor radius at ``z``."""
-    return float(np.interp(z, *zip(*FORE_GROOVE, strict=True)))
+    return float(np.interp(z, *zip(*groove, strict=True)))
 
 
 def band(s: Style, pattern: Pattern, section: str = "habitat") -> list[cp.Module]:
@@ -506,15 +506,15 @@ def band(s: Style, pattern: Pattern, section: str = "habitat") -> list[cp.Module
     return [_put(section, lead), _put(section, dataclasses.replace(first, solid=_round_the_core(first.solid))), _put(section, second), _put(section, groove_windows("band_windows", s))]
 
 
-def groove_windows(name: str, s: Style) -> cp.Module:
+def groove_windows(name: str, s: Style, groove: Sequence[tuple[float, float]] = FORE_GROOVE) -> cp.Module:
     """The lit windows in the forward sunken band's floor, in groups (the show's) midway between its clamps."""
     glow = s.material("window")
     meshes: list[Mesh] = []
     for g in range(WINDOW_GROUPS):
         middle = (g + 0.5) * 360.0 / WINDOW_GROUPS
         for z in WINDOW_ROWS_Z:
-            r = _groove_r(z)
-            slope = (_groove_r(z + 0.1) - _groove_r(z - 0.1)) / 0.2
+            r = _groove_r(z, groove)
+            slope = (_groove_r(z + 0.1, groove) - _groove_r(z - 0.1, groove)) / 0.2
             for k in range(WINDOW_PANES):
                 a = math.radians(middle) + (k - 0.5 * (WINDOW_PANES - 1)) * WINDOW_PITCH_M / r
                 out, round_ = np.array([math.cos(a), math.sin(a), 0.0]), np.array([-math.sin(a), math.cos(a), 0.0])

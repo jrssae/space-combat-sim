@@ -197,6 +197,8 @@ static func _build_rotor(ship: CapitalShip, piece_name: String, entry: Dictionar
 	picture.name = piece_name.to_pascal_case()
 	picture.build(ship._dir, entry)
 	picture.set_skin_variant(ship.skin_variant)
+	if rotor.runs_open:
+		InteriorLight.set_inside(picture, true)  # it runs in the hold, lit by the lamps there and not by the sun
 	rotor.visual_pivot.add_child(picture)
 	ship.add_child(rotor)
 	ship.rotors.append(rotor)

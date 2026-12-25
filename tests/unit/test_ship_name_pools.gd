@@ -42,7 +42,7 @@ func test_each_type_draws_from_its_list_and_the_excluded_keep_theirs() -> void:
 	var expected: Dictionary[StringName, StringName] = {
 		&"saturn_3_freighter": &"earth_civilian", &"saturn_4_transport": &"earth_civilian", &"saturn_4_tanker": &"earth_civilian",
 		&"saturn_8_transport": &"earth_civilian", &"saturn_8_tanker": &"earth_civilian", &"skylark_transport": &"earth_civilian",
-		&"ea_panama": &"earth_civilian", &"ea_atmo_shuttle": &"earth_civilian",
+		&"ea_panama": &"earth_civilian", &"ea_atmo_shuttle": &"earth_civilian", &"ea_mining_transport": &"earth_civilian",
 		&"capital_test_cruiser": &"earth_military",
 		&"narn_transport": &"narn", &"centauri_brezebel": &"centauri", &"centauri_shuttle": &"centauri",
 		&"minbari_flyer": &"minbari", &"brakiri_bokmai": &"brakiri",

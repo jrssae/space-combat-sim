@@ -53,6 +53,6 @@
   "shadow_fighter": {"about": "Shadow fighters are small, nimble vessels that pack a serious punch. These ships handle smaller enemy ships that are distractions for the larger vessels."},
   "shadow_scout": {"about": "Small and nimble, the scout verifies a location as safe or spies on enemies. By the time it shows itself, it has learned enough."},
   "ea_explorer": {"about": "The Explorer class ships embody the spirit of exploration. Its multi-year mission explores the edge of known space, makes diplomatic contact with new races for the Earth Alliance, and builds new jumpgates. While not armed, it does keep 2 wings of Starfuries for defense.", "handling": "Vast and slow."},
-  "ea_mining_transport": {"about": "It opens its jaws over an asteroid, crushes the rock, and flies home with the ore. The crews are well paid, half deaf, and proud of both."}
+  "ea_mining_transport": {"about": "It opens its jaws over an asteroid, crushes the rock, and flies home with the ore. The crews are well paid, half deaf, and proud of both.", "handling": "Unarmed and ponderous; it needs a jumpgate to leave a system, and 40 seconds to close its jaws before it can move."}
  }
 }

@@ -60,7 +60,7 @@ func _stands(main: Main) -> Dictionary:
 
 func test_the_catalogue_flags_what_the_line_up_must_hold() -> void:
 	var finalized: Array[StringName] = ShipCatalog.data().finalized_ids()
-	for type: StringName in [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier", &"saturn_3_freighter", &"ea_panama"]:
+	for type: StringName in [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov", &"ea_mining_transport", &"raider_strike_carrier", &"saturn_3_freighter", &"ea_panama"]:
 		assert_has(finalized, type, "%s is finalized" % type)
 	assert_does_not_have(finalized, &"capital_test_cruiser", "the test cruiser is not a finished hull")
 

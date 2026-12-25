@@ -144,8 +144,9 @@
   "gone_phase": 0.15
  },
  "poses": {
-  "_doc": "A capital's parts with two poses (CapitalPoses): open, and closed while it fights or a craft docks with it. calm_s: how long after the last sign of a fight they open again, s.",
-  "calm_s": 10.0
+  "_doc": "A capital's parts with two poses (CapitalPoses): open, and closed while it fights or a craft docks with it. calm_s: how long after the last sign of a fight they open again, s. still_mps: a ship that flies closed (a mining ship) opens, when ordered to, once it is slower than this, m/s.",
+  "calm_s": 10.0,
+  "still_mps": 2.0
  },
  "jump_collapser": {
   "_doc": "The ball of energy the big Shadow hulls fire into an enemy's jump point or gate vortex (JumpCollapser): fired within range_m of the mouth, after charge_s of growing, at speed_mps; the vortex collapses fuse_s after the hit, and a gate is out of action for gate_out_s. What it destroys is thrown outward at throw_mps. The skin's veins fade over vein_fade_s once the ball is away. ball_radius_m: its bright core.",

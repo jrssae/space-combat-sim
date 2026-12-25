@@ -10,6 +10,7 @@
   "centauri_vorchan_ii": {"share": 0.9, "ahead_mps2": 4.0, "nozzles": 2},
   "ea_omega": {"share": 0.85, "ahead_mps2": 4.4, "nozzles": 4},
   "ea_asimov": {"share": 0.85, "ahead_mps2": 4.0, "nozzles": 4},
+  "ea_mining_transport": {"share": 0.8, "ahead_mps2": 3.0, "nozzles": 4},
   "minbari_sharlin": {"share": 0.75, "ahead_mps2": 4.0, "nozzles": 4},
   "centauri_primus": {"share": 0.75, "ahead_mps2": 4.0, "nozzles": 4},
   "isa_whitestar": {"rate_dps": [60.0, 60.0, 90.0], "turn_dps2": [89.76, 89.76, 179.9], "side_mps2": 15.0, "ahead_mps2": 30.0, "nozzles": 4},

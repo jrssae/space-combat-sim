@@ -21,6 +21,7 @@ const TOO_FAST: StringName = &"too_fast"
 const TURNING: StringName = &"turning"
 const RUNS_FIRST: StringName = &"runs_first"
 const OFF_LINE: StringName = &"off_line"
+const STANDS_OPEN: StringName = &"stands_open"
 
 ## `capitals.json`'s `retreat` when it names none: the share left of the first thing it cannot lose from which it may break off,
 ## how much longer than it its target must be good for,
@@ -126,6 +127,8 @@ static func escape_s(ship: CapitalShip, foe: CapitalShip) -> float:
 ## Why `ship`, among the capitals `all`, does not open its own point now; `CLEAR` when it may. `runs_away`: only with its bow off its
 ## enemies. `shares`: the points of fleets on their way out, its own among them.
 static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, runs_away: bool = true, shares: Array[JumpShare] = []) -> StringName:
+	if ship is CapitalShip and (ship as CapitalShip).stands_open():
+		return STANDS_OPEN
 	var bow: Vector3 = -ship.global_basis.z
 	if runs_away:
 		var away: Vector3 = _away(ship, all)

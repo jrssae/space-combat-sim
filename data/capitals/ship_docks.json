@@ -103,6 +103,13 @@
     {"name": "pod_l", "min": [-789, -529, -426], "max": [-592, -345, 377]}
    ]
   },
+  "ea_mining_transport": {
+   "_doc": "Closed, as it is whenever a craft docks: the sphere with its collar's teeth and the engines as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it).",
+   "keep_out": [
+    {"name": "sphere", "min": [-177, -179, -176], "max": [177, 175, 291]},
+    {"name": "spine", "min": [-62, 3, -346], "max": [62, 92, -174]}
+   ]
+  },
   "ea_asimov": {
    "_doc": "The sphere with its collar's teeth and the engine frame as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it). The lanes start and end farther out than most: the shuttle bay's berths lie up to 100 m behind its mouth.",
    "join_out_m": 265.0,

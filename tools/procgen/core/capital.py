@@ -82,7 +82,8 @@ class Section:
 @dataclass(frozen=True)
 class PieceSpec:
     """A render piece: its atlas, and for a rotating one its pivot (authored frame, on its axis), axis and spin. A part with two poses
-    has a swing in place of a spin: it is modeled open, and closes round its axis by ``closed_deg`` in ``move_s`` seconds."""
+    has a swing in place of a spin, done in ``move_s`` seconds: modeled open, it closes round its axis by ``closed_deg``; modeled closed, it
+    opens by sliding ``open_m`` along its axis. A piece that ``runs_open`` spins only while its ship stands open."""
 
     name: str = HULL_PIECE
     atlas_px: int = 2048
@@ -91,6 +92,8 @@ class PieceSpec:
     spin_rad_s: float = 0.0
     closed_deg: float = 0.0
     move_s: float = 0.0
+    open_m: float = 0.0
+    runs_open: bool = False
     high_quality_color: bool = False  # its color and glow maps imported with the better compression: dark grays and dim light keep an even hue
     band_shrink: int = 1  # its crease band map this many times smaller than its atlas (1 or 2; M10-T68, Q121)
     # An enormous piece is drawn in render sections, each its own LOD chain (docs/howto-capital-ship.md, "Slicing an enormous
@@ -103,8 +106,13 @@ class PieceSpec:
 
     def motion(self) -> dict[str, Any]:
         """How the piece moves, as the game reads it: its spin, and its swing when it has one."""
-        swing = {"swing": {"closed_deg": float(self.closed_deg), "move_s": float(self.move_s)}} if self.closed_deg != 0.0 else {}
-        return {"spin_rad_s": float(self.spin_rad_s), **swing}
+        way = {"closed_deg": float(self.closed_deg)} if self.closed_deg != 0.0 else {"open_m": float(self.open_m)}
+        swing = {"swing": {**way, "move_s": float(self.move_s)}} if self.swings else {}
+        return {"spin_rad_s": float(self.spin_rad_s), **swing, **({"runs_open": True} if self.runs_open else {})}
+
+    @property
+    def swings(self) -> bool:
+        return self.closed_deg != 0.0 or self.open_m != 0.0
 
 
 @dataclass(frozen=True)
@@ -151,6 +159,7 @@ class CapitalSpec:
     detail_px: int = 1024
     notes: tuple[str, ...] = ()
     markings: tuple[tuple[str, Marking], ...] = ()  # painted or lit decals baked into the hull's maps, by the module they belong to
+    indoors: Mapping[str, Callable[[np.ndarray], np.ndarray]] = dataclasses.field(default_factory=dict)  # by piece: which points (authored frame) lie in a hold the sun never lights, beside the bays' halls
     piece_surface: Mapping[str, Mapping[str, Any]] = dataclasses.field(default_factory=dict)  # more keys for one piece's opaque surface entries
     far_care: far_mesh.FarCare = far_mesh.FarCare()  # what its far meshes are cut with
     far_levels: tuple[far_levels.FarLevel, ...] = far_levels.STANDARD  # the lighter meshes that stand in for it, nearest first
@@ -219,12 +228,14 @@ def problems(spec: CapitalSpec) -> list[str]:
     if engines and abs(thrust - 1.0) > SHARE_TOLERANCE:
         out.append(f"the engines' thrust shares add up to {thrust:.6f}, not 1")
     for p in spec.pieces:
-        if p.name != HULL_PIECE and (p.spin_rad_s == 0.0) == (p.closed_deg == 0.0):
+        if p.name != HULL_PIECE and (p.spin_rad_s == 0.0) != p.swings or p.closed_deg != 0.0 and p.open_m != 0.0:
             out.append(f"piece {p.name!r}: a piece beside the hull moves, and needs a spin or a closed pose, not both")
-        if p.name == HULL_PIECE and (p.spin_rad_s != 0.0 or p.closed_deg != 0.0):
+        if p.name == HULL_PIECE and (p.spin_rad_s != 0.0 or p.swings):
             out.append("the hull piece does not spin or swing")
-        if abs(p.closed_deg) > 180.0 or (p.closed_deg != 0.0 and p.move_s <= 0.0):
+        if abs(p.closed_deg) > 180.0 or (p.swings and p.move_s <= 0.0):
             out.append(f"piece {p.name!r}: it closes by up to 180 degrees either way, in some time")
+        if p.runs_open and (p.spin_rad_s == 0.0 or not any(q.open_m != 0.0 for q in spec.pieces)):
+            out.append(f"piece {p.name!r}: only a spin runs while the ship stands open, and only in a ship that opens")
     turning = {s.name for s in sections if s.piece != HULL_PIECE}
     emitters = [(m.section, h.name) for m in modules for h in m.hardpoints if h.kind == cp.EMITTER]
     if (len(emitters) >= 2) != (spec.meeting_point is not None) or len(emitters) == 1:
@@ -372,11 +383,11 @@ def _joint(section: Section, shapes: Sequence[col.Shape], centre: np.ndarray) ->
     return np.clip(centre, lo, hi)
 
 
-def _hall_faces(halls: Sequence[bays.Hall], frame: np.ndarray) -> Callable[[np.ndarray, np.ndarray], np.ndarray] | None:
-    """Which of a piece's faces (its own frame) lie in its bays' halls, kept out of the sun's light (M10-T72); None with no bays."""
-    if not halls:
+def _hall_faces(halls: Sequence[bays.Hall], frame: np.ndarray, hold: Callable[[np.ndarray], np.ndarray] | None) -> Callable[[np.ndarray, np.ndarray], np.ndarray] | None:
+    """Which of a piece's faces (its own frame) lie in its bays' halls or its ``hold``, kept out of the sun's light (M10-T72); None with neither."""
+    if not halls and hold is None:
         return None
-    return lambda points, _normals: bays.inside_halls(halls, points + frame)
+    return lambda points, _normals: bays.inside_halls(halls, points + frame) | (hold(points + frame) if hold is not None else False)
 
 
 def _hall_space(halls: Sequence[bays.Hall], frame: np.ndarray) -> Callable[[np.ndarray], np.ndarray] | None:
@@ -468,7 +479,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         own = [h for section, h in halls if by_name[section].piece == p.name]
         solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
-                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, interior=_hall_faces(own, piece.frame), sections=cuts,
+                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
                                    open_volume=_hall_space(own, piece.frame), solid=solid)
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
