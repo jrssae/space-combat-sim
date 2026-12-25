@@ -79,6 +79,11 @@ func entry_point(queue: int) -> Vector3:
 			+ below() * _tuning.wait_off_m
 
 
+## The way round the station from `from` to a wingman's waiting point (`entry_point`), in the station's frame, the point last.
+func way_to_entry(from: Vector3, queue: int) -> PackedVector3Array:
+	return DockKeepOut.build(_tuning.boxes, entry_point(queue), _tuning.clear_m, _tuning.via_m).way(from)
+
+
 ## Near the lane's line outside the mouth and slow enough to be taken along it.
 func in_corridor(ship: Ship, s: Station, local: Vector3) -> bool:
 	var a: Vector3 = axis()

@@ -101,7 +101,8 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   (`CommsMenu.wing_orders(false)`, set at each opening; D90) and the key does nothing. One below `wingman.hull_below` (0.25: maintainer,
   2026-11-18; free flight included) goes by itself. The wingman's own `AiPilot` is set aside and a docking pilot flies it natively (§17.13): faster than
   `peel_above_mps` it first swings `peel_out_m` out of its formation, on along its course at the speed it has (braking where it
-  flew put it in the way of the ships behind it: M8-T13's seeded fight lost a wingman to that), then a plain route with avoidance on
+  flew put it in the way of the ships behind it: M8-T13's seeded fight lost a wingman to that), then a route with avoidance on,
+  round the station by `DockKeepOut.way` (straight at the point, a ship just out of a Cobra bay hung between the drum's arms),
   to its waiting point off the bow (`entry_out_m` beyond the lane's first point, one `queue_spacing_m` farther per fighter
   waiting), a lane route that stops there, then `DockingPlan`'s lane as the civilians fly it. Inside, `Wing.set_away` marks it:
   `WingDirector.refresh` neither drops nor briefs an away member, so its slot is kept and it is not lost; `Wing.close_gaps` (M8-T13)

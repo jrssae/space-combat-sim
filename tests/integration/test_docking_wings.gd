@@ -284,6 +284,34 @@ func test_an_ai_flight_docks_by_itself_and_keeps_the_docked_ships_place() -> voi
 	assert_eq(main.docking.visit_of(wingman.display_name).repair_s, 30.0, "an AI wingman's fixed 30 s")
 
 
+func test_a_hurt_wingman_between_the_drums_arms_finds_its_way_to_the_bay() -> void:
+	# Where a Cobra bay's launch leaves a ship. Flown straight at the bow from there it hung between the arms' sweeps.
+	if not await _start():
+		pending("the babylon5_station_ref asset is not generated")
+		return
+	var two: Combatant = _ship("ALPHA 2")
+	var rams_taken: Array[int] = [0]
+	_count_rams(two, rams_taken)
+	_fast()
+	assert_eq(main.docking.lane.ready_plan(), "")
+	var plan: DockingPlan = main.docking.plan
+	_damage(two, 0.15)
+	for start: Vector3 in [Vector3(80.0, 1505.0, 760.0), Vector3(200.0, 1570.0, 740.0), Vector3(320.0, 1650.0, 740.0)]:
+		var side: Vector2 = Vector2.from_angle(deg_to_rad(start.x)) * start.z
+		if main.docking.visit_of("ALPHA 2") != null:
+			main.docking.cancel("ALPHA 2")
+		two.ship.global_position = station.global_transform * (plan.mouth + main.docking.lane.axis() * start.y + Vector3(side.x, side.y, 0.0))
+		two.ship.linear_velocity = main.world.anchored_velocity()
+		two.ship.reset_physics_interpolation()
+		await _ticks(3)
+		assert_not_null(main.docking.visit_of("ALPHA 2"), "hurt, it goes to dock by itself")
+		var there: bool = await _until(func() -> bool:
+			var visit: DockVisit = main.docking.visit_of("ALPHA 2")
+			return visit != null and visit.state == DockVisit.State.LANE, 120.0)
+		assert_true(there, "on the lane from %s (%s, %s)" % [start, main.docking.describe(), _on_lane(two.ship)])
+	assert_eq(rams_taken[0], 0, "and it touched nothing")
+
+
 # Counts the rams `c` takes into `into[0]`.
 func _count_rams(c: Combatant, into: Array[int]) -> void:
 	c.damageable.hit_taken.connect(func(info: HitInfo) -> void:

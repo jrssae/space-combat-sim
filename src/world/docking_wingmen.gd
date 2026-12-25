@@ -164,13 +164,17 @@ func _waiting_wingmen() -> int:
 	return n
 
 
-# The way to the waiting point, flown with the brains' avoidance on (the station is in the way from most places).
+# The way to the waiting point round the station, as the player's autopilot goes, flown with the brains' avoidance on. Straight at
+# the point, a ship just out of a Cobra bay was pressed into the gap between the drum's arms and hung there.
 func _transit_route(entry: Dictionary) -> Route:
 	var route := Route.new()
 	route.name = "TO THE DOCKING BAY"
 	route.pace = Route.PACE_NONE
 	route.cruise_mps = _tuning.wingman_cruise_mps
-	route.add(_services.world.to_universe(_lane.station().global_transform * _lane.entry_point(int(entry["queue"]))))
+	var xform: Transform3D = _lane.station().global_transform
+	var from: Vector3 = xform.affine_inverse() * (entry["combatant"] as Combatant).ship.global_position
+	for point: Vector3 in _lane.way_to_entry(from, int(entry["queue"])):
+		route.add(_services.world.to_universe(xform * point))
 	return route
 
 

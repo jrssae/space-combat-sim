@@ -75,6 +75,19 @@ func next_target(from: Vector3) -> Vector3:
 	return nodes[best] if best >= 0 else goal
 
 
+## Every place `next_target` leads a ship through from `from`, in order, the goal last: the way as a route flown by itself.
+func way(from: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var at: Vector3 = from
+	for _leg: int in nodes.size() + 2:  # out of a box, each turning point once, the goal
+		at = next_target(at)
+		out.append(at)
+		if at.is_equal_approx(goal):
+			return out
+	out.append(goal)
+	return out
+
+
 ## Metres left to the goal along the way `next_target` flies from `from` (INF when no way is known).
 func distance_left(from: Vector3) -> float:
 	if not blocked(from, goal):

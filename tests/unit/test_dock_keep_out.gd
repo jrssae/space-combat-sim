@@ -88,6 +88,24 @@ func test_a_turning_point_reached_hands_on_to_the_next() -> void:
 		assert_false(onward.is_equal_approx(keep.nodes[i]), "a ship standing on turning point %d is sent on" % i)
 
 
+func test_the_way_from_between_the_drums_arms_leads_out_first_and_then_round() -> void:
+	var boxes: Array[AABB] = _game_boxes()
+	var goal: Vector3 = MOUTH + Vector3(0.0, -150.0, -2000.0)
+	var keep := DockKeepOut.build(boxes, goal, 35.0, 60.0)
+	for degrees: int in range(0, 360, 15):
+		# Where a fighter just out of a Cobra bay is: behind the mouth, inside the ring the drum's arms sweep.
+		var side: Vector2 = Vector2.from_angle(deg_to_rad(float(degrees))) * 745.0
+		var start: Vector3 = MOUTH + Vector3(side.x, side.y, 1550.0)
+		var way: PackedVector3Array = keep.way(start)
+		assert_gt(way.size(), 2, "not straight at the goal from %d degrees" % degrees)
+		assert_almost_eq(way[0].z, start.z, 1e-2, "straight out first")
+		assert_gt(Vector2(way[0].x, way[0].y).length(), 1185.0, "to clear of the arms")
+		assert_eq(way[way.size() - 1], goal)
+		for i: int in range(1, way.size()):
+			assert_false(keep.blocked(way[i - 1], way[i]), "leg %d from %d degrees is clear" % [i, degrees])
+	assert_eq(keep.way(MOUTH + Vector3(0.0, -400.0, -900.0)), PackedVector3Array([goal]), "with a clear line, straight there")
+
+
 func test_the_boxes_hold_the_station_s_hull_forward_of_its_vanes() -> void:
 	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
 	if manifest.is_empty():
