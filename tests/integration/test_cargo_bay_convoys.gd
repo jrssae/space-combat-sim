@@ -334,3 +334,34 @@ func _not_moved(job: CargoFerryJob) -> PackedStringArray:
 		if not moved.has(block):
 			out.append(block)
 	return out
+
+
+func test_a_hostile_warship_near_the_bay_holds_the_pods_while_its_guns_reach() -> void:
+	if not await _start(&"saturn_4_transport"):
+		return
+	assert_true(_run("cargo unload").ok)
+	_fast()
+	await _start_real_visit()
+	var fleet: CargoPodFleet = main.far_props.station.cargo_pods
+	await _seconds(3.0)
+	assert_false(fleet.raided())
+	var cap: CapitalShip = CapitalShip.create(&"ea_hyperion", Factions.RAIDERS, "Raider", main.world.rest_velocity())
+	if cap == null:
+		pending("the Hyperion is not generated")
+		return
+	var out: Vector3 = (main.ship.global_position - main.far_props.station.global_position).normalized()
+	main.world.spawn(cap, main.world.to_universe(main.ship.global_position + out * 40000.0), Basis.IDENTITY)
+	cap.set_course(Vector3.ZERO, main.world.rest_velocity())
+	CapitalGuns.of(main.world).hold(cap, true)
+	CapitalBeams.of(main.world).hold(cap, true)
+	cap.damageable.invulnerable = true
+	await _seconds(3.0)
+	assert_false(fleet.raided(), "far off it holds nothing up")
+	var reach: float = 0.0
+	for spec: Dictionary in CapitalGunMounts.of_hardpoints(cap.hardpoints(), cap.type_id):
+		reach = maxf(reach, (spec["packed"] as PackedFloat64Array)[8])
+	assert_gt(reach, 1000.0)
+	cap.global_position = main.ship.global_position + out * (reach - 300.0)
+	assert_true(await _until(func() -> bool: return fleet.raided(), roundi(5.0 / DT)), "its guns reach the freighter: the pods hold")
+	assert_true(cap.scuttle())
+	assert_true(await _until(func() -> bool: return not fleet.raided(), roundi(30.0 / DT)), "without power it threatens nobody")

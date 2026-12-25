@@ -190,3 +190,15 @@ static func driver_of(ship: Node) -> AiPilotDriver:
 		if child is AiPilotDriver:
 			return child as AiPilotDriver
 	return null
+
+
+## Whether the craft of a dock's hold `entry` is being drawn into a bay of `cradles` and has its nose past the mouth.
+static func is_in_hall(entry: Dictionary, cradles: CarrierCradles, body: RigidBody3D) -> bool:
+	var ship := entry["ship"] as Ship
+	if bool(entry["flying"]) or not cradles.is_bays() or not is_instance_valid(ship):
+		return false
+	var index: int = entry["cradle"]
+	var off: Vector3 = body.global_transform.affine_inverse() * ship.global_position - cradles.positions[index]
+	var mesh: Mesh = ship.hull_mesh()
+	var nose_m: float = 0.5 * mesh.get_aabb().size.z if mesh != null else 0.0
+	return off.dot(cradles.out_axes[index]) - nose_m < cradles.run_in_m[index]

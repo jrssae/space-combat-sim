@@ -671,6 +671,19 @@ fn an_escort_screens_its_charge() {
 }
 
 #[test]
+fn an_escort_is_free_of_a_charge_that_is_a_wreck() {
+    for flag in [crate::rows::FLAG_HULK, crate::rows::FLAG_DISABLED] {
+        let mut rows = rows_of(&[(1, v(3000.0, 0.0, 0.0), 0), (2, Vector3::ZERO, 0), (3, v(3000.0, 0.0, 4000.0), 1)]);
+        let mut j = job(vec![entry(broadside(1), 0)]);
+        j.entries[0].status.charge = 2;
+        assert_eq!(think(&mut j, &rows)[0].memory.state, STATE_SCREEN);
+        rows.flags[1] |= flag;
+        let a = &think(&mut j, &rows)[0];
+        assert!(matches!(a.memory.state, STATE_APPROACH | STATE_ENGAGE), "it fights for itself: {}", a.memory.state);
+    }
+}
+
+#[test]
 fn thinks_are_staggered_at_five_a_second() {
     let rows = rows_of(&[(1, Vector3::ZERO, 0), (2, v(4000.0, 0.0, 0.0), 1)]);
     let mut j = job(vec![entry(broadside(1), 0), entry(broadside(2), 3)]);

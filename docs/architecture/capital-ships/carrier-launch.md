@@ -92,7 +92,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   its display name and the sortie (`launch_count`; 1 and 6 threads agree); the rest stay clamped. `calm_s` calls them home
   (after `wait_s` the next fight launches without stragglers), a withdraw waits for them, a hulk launches nothing. Off for a raid's carrier and a scenario's `"hangar": false`.
 - **Power** (Q72, Q78). No power (a hulk), a lost bay or a dead carrier launches nothing; a recall is refused and a craft on its
-  way back is let go (T19's rule); doors without power stay where they are. Craft aboard die with the carrier (Q28).
+  way back is let go (T19's rule), but one with its nose in a bay's hall already finishes docking; doors without power stay where they are. Craft aboard die with the carrier (Q28).
 - **Cost.** Two carriers launching through the seeded battle (debug Godot): 18 to 19 us a carrier a tick (82 us when GDScript
   placed the bodies), the native rows about 1.7 us a craft under the dock; a hangar with nobody out and its bays at rest sleeps.
 - **Console.** `hangar [info|list|stock|launch [type|wing] [n]|recall|jump|auto on|off|door <bay> open|shut|fold <ship>]`;

@@ -175,7 +175,7 @@ func _refresh_alarms() -> void:
 	_raided = raid.held(now_s())
 
 
-# Hostile ships with the bay, a pod or a freighter being worked (where its blocks sit) within their weapons' reach.
+# Hostile fighters and warships with the bay, a pod or a freighter being worked (where its blocks sit) within their weapons' reach.
 func _watch_raiders() -> void:
 	if station == null or not is_instance_valid(station) or station.services == null or station.services.ships == null:
 		return
@@ -191,6 +191,13 @@ func _watch_raiders() -> void:
 		if not is_instance_valid(c.ship) or not c.ship.is_inside_tree() or not Factions.is_hostile(c.faction, side):
 			continue
 		if CargoRaidWatch.threatens(origin.to_local(c.ship.global_position), CargoRaidWatch.reach_of_ship(c), guarded):
+			raid.note(now_s())
+			return
+	for node: Node in get_tree().get_nodes_in_group(CapitalShip.GROUP):
+		var warship := node as CapitalShip
+		if warship == null or not Factions.is_hostile(warship.faction, side):
+			continue
+		if CargoRaidWatch.threatens(origin.to_local(warship.global_position), CargoRaidWatch.reach_of_capital(warship), guarded):
 			raid.note(now_s())
 			return
 

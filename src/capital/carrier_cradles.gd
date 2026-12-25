@@ -7,8 +7,8 @@ extends RefCounted
 ## (the section it stands on is gone: nobody docks there until the hull is whole again).
 ##
 ## M10-T17: a capital carrier's bays are cradles too (`BayBerths` makes them): each a place on a hall's floor with its own way
-## out (`out_axes`, the bay's mouth), how far its launch runs (`launch_m`), how far a lift starts below the floor (`lift_m`), the
-## bay it belongs to, the lane of the bay it uses and the craft it takes. A cradle carrier leaves these empty.
+## out (`out_axes`, the bay's mouth), how far inside the mouth it lies (`run_in_m`), how far its launch runs (`launch_m`), how far
+## a lift starts below the floor (`lift_m`), the bay it belongs to, the lane of the bay it uses and the craft it takes. A cradle carrier leaves these empty.
 
 enum State { FREE, DOCKED, BUSY, LOST }
 
@@ -24,9 +24,11 @@ var approach_m: PackedFloat32Array = PackedFloat32Array()
 var states: PackedInt32Array = PackedInt32Array()
 ## The damage section each cradle stands on ("" when the hull names none): lost with it.
 var sections: PackedStringArray = PackedStringArray()
-## Bay cradles only (empty for a cradle carrier): the way out and in, the launch's run and the lift's drop, m, and per cradle its
+## Bay cradles only (empty for a cradle carrier): the way out and in, the run in from the mouth, the launch's run and the lift's
+## drop, m, and per cradle its
 ## bay, its lane in that bay and the craft types it takes.
 var out_axes: PackedVector3Array = PackedVector3Array()
+var run_in_m: PackedFloat32Array = PackedFloat32Array()
 var launch_m: PackedFloat32Array = PackedFloat32Array()
 var lift_m: PackedFloat32Array = PackedFloat32Array()
 var bays: PackedStringArray = PackedStringArray()

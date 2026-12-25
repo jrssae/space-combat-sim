@@ -186,9 +186,15 @@ func adopt_docking(c: Combatant, brain: PilotBrain, extra: Dictionary = {}) -> D
 	return _flow.adopt_docking(c, brain, extra)
 
 
-## Sends a craft kept inside the station (`LinerTraffic.shuttle_inside`) out through the docking bay as an undocking ship.
+## Sends a craft kept inside the station (`LinerTraffic.shuttle_inside`) out through the docking bay as an undocking ship; with the
+## station dark it is let out off the bow instead and goes its way from there.
 func send_out(entry: Dictionary) -> void:
-	_flow.send_out(entry)
+	var s: Station = station()
+	if s == null or s.has_power():
+		_flow.send_out(entry)
+		return
+	_flow.let_out(entry)
+	_leave(entry)
 
 
 ## Sends one of the traffic's ships away as any leaving civilian (a shuttle whose liner is lost).
@@ -346,13 +352,18 @@ func _physics_process(delta: float) -> void:
 
 
 # The station lost power (Q78): every civilian still on its way in, the lane included, gives up and leaves; one already
-# through the doors is inside.
+# through the doors is inside. A freighter at the cargo bay, or backing in to it, goes out by its lane first.
 func _turn_away(s: Station) -> void:
 	for entry: Dictionary in _ships.own:
-		if entry["kind"] != &"dock" or bool(entry.get("through", false)) or not TrafficShips.still_ours(entry):
+		var freighter: bool = entry["kind"] == &"freighter"
+		if not (freighter or entry["kind"] == &"dock") or bool(entry.get("through", false)) or not TrafficShips.still_ours(entry):
 			continue
 		var state: StringName = entry["state"]
-		if state == &"transit" or state == &"lane" or state == &"yield":
+		if freighter and state == &"lane":
+			_cargo.break_off(entry)
+		elif state == &"transit" or state == &"lane" or state == &"yield" or state == &"give_way":
+			if freighter:
+				TrafficCargo.abort(entry)
 			_ships.let_doors_go(entry)
 			var c: Combatant = entry["combatant"]
 			_leave(entry, (c.ship.global_position - s.global_position).normalized())

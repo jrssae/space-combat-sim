@@ -228,6 +228,9 @@ func _is_free(ship: CapitalShip, caller: CapitalShip) -> bool:
 	if raw.size() < 16 or int(raw[5]) == 1 or int(raw[12]) > 0 or bool(raw[15]):
 		return false
 	var charge: int = int(ship.get_meta(&"capital_charge", 0))
+	var escorted := (instance_from_id(charge) if is_instance_id_valid(charge) else null) as CapitalShip
+	if escorted != null and escorted.is_hulk():
+		charge = 0
 	if charge != 0 and charge != caller.get_instance_id() and (caller.pilot == null or charge != caller.pilot.get_instance_id()):
 		return false
 	return not _has_craft_far(ship) and not enemy_near(ship)

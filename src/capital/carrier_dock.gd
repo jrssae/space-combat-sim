@@ -17,8 +17,8 @@ extends Node3D
 ##
 ## While a ship is launched or drawn in it does not collide with the carrier (it passes within centimetres of its pad); in a swing: `CarrierSpare`.
 ## A carrier with no power (a hulk, M10-T65, Q78) takes nobody in and launches nobody: a recall is refused, a fighter on its
-## way back is let go, and its docked fighters stay clamped on their cradles. A cradle is lost with the damage section it stands
-## on (`on_section_changed`): a fighter docked there dies with it.
+## way back is let go (one already in a bay's hall finishes docking), and its docked fighters stay clamped on their cradles. A
+## cradle is lost with the damage section it stands on (`on_section_changed`): a fighter docked there dies with it.
 ##
 ## M10-T17: a capital carrier's bays are flown the same way (`CapitalHangar` extends this node; its cradles are `BayBerths`):
 ## a launch runs out of the mouth (from a lift first, in the Nova), a recall is drawn in through it once `capture_gate` lets it
@@ -281,12 +281,13 @@ func rest_of(ship: Ship, index: int) -> Vector3:
 	return cradles.meets(index, mesh.get_aabb(), DOCK_GAP_M) if mesh != null else Vector3.ZERO
 
 
-## Lets go of every fighter still on its way back (the carrier will not wait): each flies on its own again. Returns them.
-func abandon() -> Array[Ship]:
+## Lets go of every fighter still on its way back (the carrier will not wait): each flies on its own again. Returns them. In a carrier gone
+## `dark` those already in a bay's hall finish: let go there, they would lie between its walls for good.
+func abandon(dark: bool = false) -> Array[Ship]:
 	var out: Array[Ship] = []
 	for key: int in _held.keys():
 		var entry: Dictionary = _held[key]
-		if bool(entry["returning"]):
+		if bool(entry["returning"]) and not (dark and CarrierPads.is_in_hall(entry, cradles, carrier())):
 			out.append(entry["ship"] as Ship)
 			_let_go(key, true)
 	return out
@@ -356,7 +357,7 @@ func _after_swing() -> void:
 # One tick of the ships under the dock's control: the kernel says where each goes, this applies it.
 func _step_rows(delta: float) -> void:
 	if not has_power():
-		abandon()  # the carrier went dark: a docking under way aborts at once (Q78)
+		abandon(true)  # the carrier went dark: a docking under way aborts at once (Q78)
 	drop_gone_rows()
 	var keys: PackedInt64Array = _rows.keys()
 	var body: RigidBody3D = carrier()
@@ -395,7 +396,7 @@ func _step_rows(delta: float) -> void:
 # handles the events.
 func _step_bodies(delta: float) -> void:
 	if not has_power():
-		abandon()  # the carrier went dark: a docking under way aborts at once (Q78)
+		abandon(true)  # the carrier went dark: a docking under way aborts at once (Q78)
 		if _held.is_empty():
 			return
 	var body: RigidBody3D = carrier()

@@ -114,3 +114,47 @@ func test_a_shuttle_let_go_by_a_liner_just_disabled_is_flown_to_the_station() ->
 	await _until(func() -> bool: return false, 2.0)
 	assert_eq(liners.in_play(), 0, "the visit is over")
 	assert_eq(main.traffic.kind_of(c), &"dock", "the station's traffic has it")
+
+
+func _go_dark() -> void:
+	var station: Station = main.far_props.station
+	station.damage_section(station.sections.index_of("command"), StationSections.SECTION_HEALTH)
+	assert_false(station.has_power())
+
+
+# On its way to the bay, and backing in to it: either gives up and leaves, nothing taken off it any more.
+func test_a_freighter_turns_away_when_the_station_loses_power(start: String = use_parameters(["near", "hold"])) -> void:
+	if not await _start():
+		pending("the station or the jumpgate is not generated")
+		return
+	assert_true(_run("traffic freighter saturn_3_freighter %s" % start).ok)
+	var c: Combatant = main.traffic.last_ship()
+	await _until(func() -> bool: return false, 10.0)
+	_go_dark()
+	assert_true(await _until(func() -> bool: return main.traffic.state_of(c) == &"leave", 240.0), "it leaves: %s" % main.traffic.state_of(c))
+	assert_eq(c.damageable.hull.fraction(), 1.0, "without a scratch")
+	var gate: Jumpgate = main.gates.gate()
+	assert_true(await _until(func() -> bool: return gate.departed == 1, 600.0), "and goes home by the gate")
+
+
+func test_a_shuttle_inside_a_station_that_goes_dark_is_let_out_off_the_bow() -> void:
+	if not await _start():
+		pending("the station or the jumpgate is not generated")
+		return
+	var liners: LinerTraffic = main.traffic.liners
+	assert_true(_run("traffic liner near 6000").ok)
+	var s: Dictionary = liners.visits[0].shuttles[0]
+	assert_true(await _until(func() -> bool: return s["leg"] == LinerVisit.INSIDE, 600.0), "a shuttle is inside: %s" % liners.text())
+	var c: Combatant = s["combatant"]
+	_go_dark()
+	await _until(func() -> bool: return false, 2.0)
+	assert_false(c.ship.inside_station)
+	assert_true(c.ship.visible)
+	assert_ne(c.ship.collision_layer, 0, "it meets the world again")
+	var plan: DockingPlan = main.docking.plan
+	var at: Vector3 = main.far_props.station.global_transform.affine_inverse() * c.ship.global_position
+	assert_gt(plan.mouth.distance_to(at), 100.0, "outside, off the bow")
+	await _until(func() -> bool: return false, 60.0)
+	at = main.far_props.station.global_transform.affine_inverse() * c.ship.global_position
+	assert_gt(plan.mouth.distance_to(at), 1000.0, "and flies off")
+	assert_eq(c.damageable.hull.fraction(), 1.0, "without a scratch")

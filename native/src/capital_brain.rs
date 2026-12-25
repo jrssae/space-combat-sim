@@ -591,7 +591,7 @@ fn think_one<F: Fn(i64) -> i64>(
         STATE_HOLD
     } else if wants_out && can_leave {
         STATE_WITHDRAW
-    } else if e.status.charge != 0 && usize::try_from(row_of(e.status.charge)).is_ok_and(|c| c < rows.positions.len()) {
+    } else if e.status.charge != 0 && usize::try_from(row_of(e.status.charge)).is_ok_and(|c| is_afloat(rows, c)) {
         STATE_SCREEN
     } else if let Some(p) = pick {
         let hold = t.stand_range_m(spec, rows, r, p.row);
@@ -865,6 +865,11 @@ pub fn withdraw_due(status: &Status, hull: f64, t: &Tuning) -> bool {
     (hull >= 0.0 && hull < t.withdraw_hull)
         || status.reactor < t.withdraw_reactor
         || (status.engines_total > 0 && status.engines_live == 0)
+}
+
+// Whether row `c` is there and no wreck: nobody screens one.
+fn is_afloat(rows: &Rows, c: usize) -> bool {
+    c < rows.positions.len() && rows.flags[c] & (FLAG_DISABLED | FLAG_HULK) == 0
 }
 
 // An escort's course: within the band off its charge, on the side of the threat (else ahead of it), matching its motion;

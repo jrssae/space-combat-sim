@@ -179,7 +179,7 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     free; at its lane's end `StationTraffic._leave` hands it back (`LinerShuttles.take_home`): a route to a point 500 m ahead of the liner's
     bow, where the hangar takes it in (its entry stays on the traffic's list as kind `shuttle` until then). Two trips each
     (unload, load), `aboard_s` between them; no trip starts once the stay is over, while Control shelters the civilians or
-    while the station has no power. Both shuttles' two trips take about 19 min, so a stay at the short end of its range
+    while the station has no power. With one inside as the power goes, it is let out off the bow at once and leaves (`TrafficFlow.let_out`). Both shuttles' two trips take about 19 min, so a stay at the short end of its range
     runs on until they are home.
   - **The schedule** (`LinerSchedule`, pure: hashes of the session seed and the visit's index) runs on the traffic's clock
     while the run is on: the first visit 2 to 15 min in, the next 10 to 30 min (20 on average) after the last liner of a

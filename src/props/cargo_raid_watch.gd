@@ -1,6 +1,6 @@
 class_name CargoRaidWatch
 extends RefCounted
-## When raiders hold up the station's cargo pods (M10-T101, Q134): only while a hostile ship has the cargo bay, a cargo pod or
+## When raiders hold up the station's cargo pods (M10-T101, Q134): only while a hostile fighter or warship has the cargo bay, a cargo pod or
 ## a freighter being worked within its own weapons' reach. Once none has, the pods wait `RESUME_S` and go on. The station's
 ## guns firing, or the grid going weapons free, hold nothing by themselves. Pure: the fleet asks it every poll.
 
@@ -55,3 +55,17 @@ static func reach_of_ship(c: Combatant) -> float:
 		if mount != null and is_instance_valid(mount):
 			turrets.append(mount.weapon)
 	return reach_of(guns, turrets)
+
+
+## The same for a warship: its guns, launchers and beams that still work; none without power.
+static func reach_of_capital(ship: CapitalShip) -> float:
+	var reach: float = 0.0
+	if not ship.damage.has_power():
+		return reach
+	for m: Dictionary in CapitalGunMounts.of_hardpoints(ship.hardpoints(), ship.type_id):
+		if ship.mount_works(m["name"]):
+			reach = maxf(reach, (m["packed"] as PackedFloat64Array)[8])
+	for m: Dictionary in BeamMounts.of_hardpoints(ship.hardpoints(), ship.type_id):
+		if ship.mount_works(m["name"]):
+			reach = maxf(reach, (m["packed"] as PackedFloat64Array)[6])
+	return reach

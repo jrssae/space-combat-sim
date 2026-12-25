@@ -18,6 +18,8 @@ const JOIN_STEP_M: float = 2000.0
 const CONVOY_SPACING_M: float = 800.0
 ## Share of the run's arrivals that are a Saturn for the cargo bay, when no freighter is there or on its way.
 const FREIGHTER_SHARE: float = 0.5
+## Craft let out of a dark station lie this far apart, m.
+const LET_OUT_GAP_M: float = 150.0
 
 ## Civilians the run keeps on their way at once, and the least time between two of its own starts.
 var lane_ships: int = 5
@@ -105,6 +107,29 @@ func send_out(entry: Dictionary) -> void:
 	entry.erase("through")
 	_bay.shelter(entry)
 	_ships.ask_doors(entry)
+
+
+## Puts a craft kept inside a dark station back in play off its bow, at rest and facing away, farther out while another ship is there.
+func let_out(entry: Dictionary) -> void:
+	var ship: Ship = (entry["combatant"] as Combatant).ship
+	var s: Station = _ships.station()
+	var out: Vector3 = (s.global_basis * -TrafficPlaces.lane_axis(_ships.plan)).normalized()
+	var at: Vector3 = s.global_transform * (_ships.plan.dock_in[0]["at"] as Vector3)
+	while _taken(at, ship):
+		at += out * LET_OUT_GAP_M
+	ship.reset_to(Transform3D(Basis.looking_at(out, s.global_basis.y), at))
+	ship.linear_velocity = _services.world.anchored_velocity()
+	ship.inside_station = false
+	entry["kind"] = &"undock"
+	TrafficShips.spread(entry)
+
+
+# Whether a ship other than `but` is near `at`.
+func _taken(at: Vector3, but: Ship) -> bool:
+	for c: Combatant in _services.ships.alive():
+		if c.ship != but and is_instance_valid(c.ship) and c.ship.global_position.distance_to(at) < LET_OUT_GAP_M:
+			return true
+	return false
 
 
 ## A Saturn of `type` (any of `DockingPlan.freighter_types()`; "" picks one) flies the cargo bay's cycle, unloading or `loading`.

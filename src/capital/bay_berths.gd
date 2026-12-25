@@ -153,6 +153,7 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 	out.prow_m = float(options.get("prow_m", HangarRules.DEFAULTS["prow_m"]))
 	out.states.append(CarrierCradles.State.FREE)
 	out.out_axes.append(forward)
+	out.run_in_m.append(run_in)
 	out.launch_m.append(run_in + float(options.get("clear_m", HangarRules.DEFAULTS["clear_m"])))
 	out.lift_m.append(float(lane["lift_m"]))
 	out.breaks.append(signf(float(bay.get("break_up", 0.0))))

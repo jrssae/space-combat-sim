@@ -61,7 +61,7 @@ native/src/surface_rows.rs       ScsSimCore.set_surface / set_surface_owner / cl
   default true) ends lost ("station destroyed"). The command section at 0, the reactor at or below 10 % (Q78) or the hull below
   10 % leaves a hulk. With no power (`Station.has_power`) its grid stays off (`StationGrid.set_powered`), its lights, bay and grid
   lamps and hull glow go out, and launches, docking and civilian traffic refuse; a docking under way aborts at once (Q78: a ship
-  on its way in is its pilot's again, one inside is let out off the bow, a civilian coming in turns away). No mission flag protects it. Section kinds and the blast row are in
+  on its way in is its pilot's again, one inside is let out off the bow, a civilian coming in, freighters too, turns away, and a liner's shuttle inside is let out off the bow). No mission flag protects it. Section kinds and the blast row are in
   `data/capitals/capitals.json` `station_damage`.
 - **Marker.** `BABYLON 5`, `earth_alliance`, kind `PROP`, broadcasting to 1 000 km (the AI hears it, M3-T17).
 - **Cost.** Jolt's physics stage with a fighter in the tunnel, along the spine and along the drum: +11 to +31 us a tick on a quiet

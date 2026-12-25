@@ -163,7 +163,8 @@ func step(visit: LinerVisit, s: Dictionary, dt: float, services: GameServices, s
 				visit.ship.hangar.empty()
 				s["leg"] = LinerVisit.ABOARD
 		LinerVisit.INSIDE:
-			if float(s["wait_s"]) <= 0.0 and not sheltering and not lane_taken.call():
+			var dark: bool = not services.far_props.station.has_power()  # let out off the bow: neither its wait nor the lane matters
+			if dark or (float(s["wait_s"]) <= 0.0 and not sheltering and not lane_taken.call()):
 				restore(s)
 				s["leg"] = LinerVisit.FROM_STATION
 				_send_out.call(s["entry"])

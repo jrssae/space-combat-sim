@@ -131,6 +131,13 @@ static func abort(entry: Dictionary) -> void:
 	entry["cargo_state"] = &"gone"
 
 
+## The station went dark: a freighter on its lane is not worked any more and goes out along it, once.
+func break_off(entry: Dictionary) -> void:
+	if entry["cargo_state"] != &"gone":
+		abort(entry)
+		_depart(entry)
+
+
 ## The player's visit is over and its ship off the lane: the freighter that gave way comes in from the turning point, as at first.
 func resume_lane(entry: Dictionary) -> void:
 	var plan: DockingPlan = _ships.plan
