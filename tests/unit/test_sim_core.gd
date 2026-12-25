@@ -13,7 +13,7 @@ extends SimCoreCase
 const KERNEL_FILE: String = "res://native/src/kernels.rs"
 const KERNEL_CHILD_FILES: Array[String] = ["res://native/src/kernels/contact.rs", "res://native/src/kernels/sweep.rs",
 		"res://native/src/kernels/ram.rs", "res://native/src/kernels/flight.rs", "res://native/src/kernels/pilot.rs",
-		"res://native/src/kernels/statics.rs", "res://native/src/kernels/rock_stream.rs"]
+		"res://native/src/kernels/statics.rs", "res://native/src/kernels/rock_stream.rs", "res://native/src/crossing_kernels/pilots.rs"]
 const ROWS_FILE: String = "res://native/src/rows.rs"
 const KERNEL_USERS: Array[String] = ["res://native/src/contact_field.rs", "res://native/src/hit_sweep.rs",
 		"res://native/src/ram_phase.rs", "res://native/src/flight_step.rs", "res://native/src/pilot_kernels.rs",

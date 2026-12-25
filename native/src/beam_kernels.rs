@@ -6,7 +6,7 @@
 // reads this file): rows in, plain numbers out, no statics.
 use godot::builtin::{Basis, Vector3};
 
-use crate::crossing_kernels::{self as cross_k, Crossing};
+use crate::crossing_kernels::{self as cross_k, Aimed, Crossing, PilotsCrossing};
 use crate::friend_lane::{Asker, FriendLane, Sides, Wait, enters_body};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
@@ -69,8 +69,8 @@ pub struct Beam {
     /// Locked ahead, its line crossing the ship's middle line at the target's range (`crossing_kernels`): it does not turn on
     /// its target by itself, and its arc, round the middle line, only says what it holds. None: it turns freely in its arc.
     pub crossing: Option<Crossing>,
-    /// How far ahead its pilot has it cross this tick, m; 0: parallel.
-    pub crosses_m: f64,
+    /// Where its pilot has it cross (`crossing_kernels::pilots`).
+    pub pilots: PilotsCrossing,
     /// On its pilot's trigger (`on_trigger`): it fires when that is held, at the selected target within its arc or ahead.
     /// None: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
@@ -117,7 +117,7 @@ impl Beam {
             local_fwd: fwd,
             arc_cos: libm::cos(arc_half_rad.clamp(0.0, std::f64::consts::PI)),
             crossing: None,
-            crosses_m: 0.0,
+            pilots: PilotsCrossing::default(),
             trigger: None,
             spec,
             small_craft: false,
@@ -291,9 +291,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let aim = owner.order_aim.filter(|_| b.target == owner.order);
         if let Some(c) = b.crossing {
             let at = target_at(world, b.target, aim);
-            // Its pilot's target counts by how far away it is, wherever it lies ahead.
-            let crossing_m = at.map(|at| if b.trigger.is_some() { c.away_m(origin, at) } else { c.range_m(&basis, origin, at) });
-            b.crosses_m = crossing_m.unwrap_or(0.0);
+            let crossing_m = if b.trigger.is_some() {
+                let aimed = at.map(|at| Aimed { body: b.target, to: sub(at, origin), velocity: Vector3::ZERO });
+                b.pilots.step(c.nearest_m, aimed, None, dt)
+            } else {
+                at.map(|at| c.range_m(&basis, origin, at))
+            };
             b.aim = cross_k::direction(b.local_at, crossing_m);
         } else {
             let reachable = |d: &Vector3| {

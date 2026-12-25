@@ -119,9 +119,10 @@ func pull_trigger(ship: CapitalShip, mode: int, target: Node3D) -> void:
 		_rows.pull_trigger(ship.get_instance_id(), mode, target.get_instance_id() if target != null else 0)
 
 
-## How far ahead of `ship` the shots of its beams on the trigger in weapon mode `mode` cross now, m (0: parallel, or none crosses).
-func crossing_m(ship: CapitalShip, mode: int) -> float:
-	return _rows.trigger_crossing_m(ship.get_instance_id(), mode) if _rows != null else 0.0
+## Where the shots of `ship`'s beams on the trigger in weapon mode `mode` cross: how far ahead their lines close on, m, and how far they
+## have closed from parallel, 0 to 1 (both 0: parallel, or none crosses).
+func crossing(ship: CapitalShip, mode: int) -> Vector2:
+	return _rows.trigger_crossing(ship.get_instance_id(), mode) if _rows != null else Vector2.ZERO
 
 
 ## How ready each working emitter of `ship` in weapon mode `mode` is, 0 to 1: a sustained beam on runs down, then recharges.
@@ -143,7 +144,7 @@ func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	return out
 
 
-## The lines `ship`'s locked beams take now for `target` (null: none, so parallel): each lens and its way, World.
+## The lines `ship`'s locked beams take now for `target` (null: none, so parallel; a pilot's trigger: its own): each lens and its way, World.
 func crossing_lines(ship: CapitalShip, target: Node3D) -> PackedVector3Array:
 	return _rows.crossing_lines(ship.get_instance_id(), target.get_instance_id() if target != null else 0) if _rows != null else PackedVector3Array()
 

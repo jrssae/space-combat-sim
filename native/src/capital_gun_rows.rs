@@ -363,15 +363,17 @@ impl ScsCapitalGuns {
         }
     }
 
-    /// How far ahead of ship `body` the shots on its trigger in weapon mode `mode` cross now, m; 0: parallel, or none of them crosses.
+    /// Where the shots on ship `body`'s trigger in weapon mode `mode` cross: how far ahead of it their lines close on, m, and how far they
+    /// have closed from parallel, 0 to 1. Both 0: parallel, or none of them crosses.
     #[func]
-    fn trigger_crossing_m(&self, body: i64, mode: i64) -> f64 {
+    fn trigger_crossing(&self, body: i64, mode: i64) -> Vector2 {
         let on = |b: &&Mount| b.owner == body && b.works && b.trigger.is_some_and(|t| i64::from(t.mode) == mode);
-        self.mounts.iter().filter(on).map(|b| b.crosses_m).fold(0.0, f64::max)
+        let far = self.mounts.iter().filter(on).map(|b| b.pilots.sight()).fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
+        Vector2::new(far.0 as f32, far.1 as f32)
     }
 
-    /// The lines ship `body`'s crossing guns fire down now for a target `target` (0: none, so parallel), in mount order:
-    /// each barrel's muzzle and its way (unit), World. Empty when the ship is not in the rows.
+    /// The lines ship `body`'s crossing guns fire down now for a target `target` (0: none, so parallel; on a pilot's
+    /// trigger: the pilot's own), in mount order: each barrel's muzzle and its way (unit), World. Empty when the ship is not in the rows.
     #[func]
     fn crossing_lines(&self, body: i64, target: i64) -> PackedVector3Array {
         let mut out = PackedVector3Array::new();
@@ -398,7 +400,7 @@ impl ScsCapitalGuns {
                 continue;
             };
             let range_m = if m.trigger.is_some() {
-                ck::pilots_crossing(c, &guard.rows, r, j)
+                m.pilots.crosses_m()
             } else {
                 j.map(|j| ck::crossing_range(m, c, &world, r, j))
             };

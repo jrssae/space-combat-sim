@@ -607,7 +607,7 @@ fn locked_beams_on_the_trigger_cross_at_the_selected_targets_distance() {
         for b in &mut run.beams {
             b.trigger = Some(OnTrigger { mode: 2, held: true, target: 2 });
         }
-        run.steps(1);
+        run.steps(30);
         for b in &run.beams {
             let wanted = cross_k::direction(b.local_at, crosses);
             assert!(length(sub(b.aim, wanted)) < 1e-4, "{at:?}: {:?}, not {wanted:?}", b.aim);

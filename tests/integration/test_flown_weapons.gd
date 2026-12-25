@@ -203,7 +203,7 @@ func test_the_crossing_is_at_the_targets_distance_wherever_it_flies(
 	for deg: float in [0.0, 30.0, 60.0, 85.0, 170.0]:
 		var at: Vector3 = Vector3(0.0, 0.0, -3000.0).rotated(Vector3.UP, deg_to_rad(deg))
 		raider.ship.reset_to(cap.global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(deg + 90.0)), at))
-		await _ticks(3)
+		await _ticks(60)
 		var away: float = raider.ship.global_position.distance_to(cap.global_position)
 		var crossings: Array[float] = _crossings(cap, seat.weapons.mode, raider.ship)
 		assert_gt(crossings.size(), 1)
@@ -213,11 +213,51 @@ func test_the_crossing_is_at_the_targets_distance_wherever_it_flies(
 			else:
 				assert_eq(m, INF, "one astern: parallel")
 		if deg < 90.0:
-			assert_almost_eq(seat.weapons.crossing_m(), away, 30.0, "the sight is told the same")
+			assert_almost_eq(seat.weapons.crossing(), Vector2(away, 1.0), Vector2(30.0, 0.001), "the sight is told the same")
 			var local: Vector3 = cap.global_transform.affine_inverse() * seat.weapons.sight_point()
 			assert_almost_eq(Vector2(local.x, local.z), Vector2(0.0, -away), Vector2.ONE * 30.0)
 		else:
-			assert_eq(seat.weapons.crossing_m(), 0.0)
+			assert_eq(seat.weapons.crossing(), Vector2.ZERO)
+
+
+## Shots at a raider that flees meet at it when they arrive, a beam where it is; taking it and losing it slides the sight, never throws it.
+func test_the_crossing_leads_a_raider_that_flees_and_the_sight_slides_onto_it(
+		p: Array = use_parameters([[&"ea_nova", "guns"], [&"ea_omega", "beams"]])) -> void:
+	var seat: FlownCapital = await _main(p[0])
+	var cap: CapitalShip = seat.capital
+	while seat.weapons.mode_name() != p[1]:
+		await _next_mode()
+	assert_true(_exec("spawn raider").ok)
+	await _ticks(2)
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	raider.ship.reset_to(cap.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -3000.0)))
+	raider.ship.set_assist(false)
+	raider.ship.linear_velocity = cap.linear_velocity - cap.global_basis.z * 300.0
+	await _ticks(2)
+	var last: Vector3 = _sight(seat)
+	for k: int in 120:
+		if k == 0:
+			assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
+		elif k == 80:
+			seat.targeting.clear_selection()
+		await _ticks(1)
+		var sight: Vector3 = _sight(seat)
+		assert_lt(sight.distance_to(last), 250.0, "tick %d: no jump" % k)
+		last = sight
+		if k == 70:
+			var away: float = raider.ship.global_position.distance_to(cap.global_position)
+			var spec: WeaponSpec = seat.weapons.lead_spec()
+			for m: float in _crossings(cap, seat.weapons.mode, raider.ship):
+				var flight_s: float = (m - 400.0) / spec.aim_speed_mps() if spec != null else 0.0
+				var there: float = away + (raider.ship.linear_velocity - cap.linear_velocity).length() * flight_s
+				assert_almost_eq(m, there, 60.0, "%s: at the raider when the shot arrives" % [p])
+				assert_true(spec == null or m > away + 400.0, "well past where it is now")
+	assert_almost_eq(last, Vector3(0.0, 0.0, -HudLayout.BORESIGHT_RANGE_M), Vector3.ONE * 0.5, "back on the nose axis")
+
+
+# Where the sight stands, in the ship's frame.
+func _sight(seat: FlownCapital) -> Vector3:
+	return seat.capital.global_transform.affine_inverse() * seat.weapons.sight_point()
 
 
 ## The trigger alone fires the launchers: with nothing selected both of the Omega's, one in each side, send their rounds ahead.

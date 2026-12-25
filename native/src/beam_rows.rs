@@ -15,7 +15,6 @@ use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
 use crate::friend_lane::FriendLane;
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::ScsSimCore;
-use crate::v3::{dot, sub, xform};
 
 /// Numbers a weapon packs into for `add_beam`: kind, damage, dps, on_s, cycle_s, charge_s, range_m, turn_deg_s.
 const SPEC_LEN: usize = 8;
@@ -215,15 +214,17 @@ impl ScsBeamRows {
         }
     }
 
-    /// How far ahead of ship `body` the shots on its trigger in weapon mode `mode` cross now, m; 0: parallel, or none of them crosses.
+    /// Where the shots on ship `body`'s trigger in weapon mode `mode` cross: how far ahead of it their lines close on, m, and how far they
+    /// have closed from parallel, 0 to 1. Both 0: parallel, or none of them crosses.
     #[func]
-    fn trigger_crossing_m(&self, body: i64, mode: i64) -> f64 {
+    fn trigger_crossing(&self, body: i64, mode: i64) -> Vector2 {
         let on = |b: &&Beam| b.owner == body && b.works && b.trigger.is_some_and(|t| i64::from(t.mode) == mode);
-        self.beams.iter().filter(on).map(|b| b.crosses_m).fold(0.0, f64::max)
+        let far = self.beams.iter().filter(on).map(|b| b.pilots.sight()).fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
+        Vector2::new(far.0 as f32, far.1 as f32)
     }
 
-    /// The lines ship `body`'s crossing beams take now for a target `target` (0: none, so parallel), in emitter order: the lens
-    /// and the way (unit), World. Empty when the ship is not in the rows.
+    /// The lines ship `body`'s crossing beams take now for a target `target` (0: none, so parallel; on a pilot's trigger: the
+    /// pilot's own), in emitter order: the lens and the way (unit), World. Empty when the ship is not in the rows.
     #[func]
     fn crossing_lines(&self, body: i64, target: i64) -> PackedVector3Array {
         let mut out = PackedVector3Array::new();
@@ -236,11 +237,10 @@ impl ScsBeamRows {
         };
         let (basis, origin) = (&guard.rows.bases[r], guard.rows.positions[r]);
         let at = (target != 0).then(|| row_of(target)).flatten().map(|j| guard.rows.positions[j]);
-        let bow = xform(basis, Vector3::new(0.0, 0.0, -1.0));
         for b in self.beams.iter().filter(|b| b.owner == body) {
             if let Some(c) = &b.crossing {
                 let crossing_m = if b.trigger.is_some() {
-                    at.filter(|&at| dot(sub(at, origin), bow) > 0.0).map(|at| c.away_m(origin, at))
+                    b.pilots.crosses_m()
                 } else {
                     at.map(|at| c.range_m(basis, origin, at))
                 };
