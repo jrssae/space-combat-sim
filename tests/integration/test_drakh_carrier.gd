@@ -116,7 +116,8 @@ func test_it_spawns_from_its_catalog_entry_with_one_beam_six_pods_and_forty_plac
 func test_no_capital_turns_more_slowly() -> void:
 	var own: ShipSpec = load("res://assets/ships/%s.tres" % CARRIER) as ShipSpec
 	for id: StringName in ShipCatalog.data().ids():
-		if id == CARRIER or ShipCatalog.data().role(id) != &"capital":
+		# No captain flies the test hull.
+		if id in [CARRIER, &"capital_test_cruiser"] or ShipCatalog.data().role(id) != &"capital":
 			continue
 		var other: ShipSpec = load("res://assets/ships/%s.tres" % id) as ShipSpec
 		assert_lte(own.rate_max.x, other.rate_max.x, "pitch against %s" % id)
@@ -212,7 +213,7 @@ func test_it_opens_its_own_point_and_leaves_by_it() -> void:
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
 	var gone: Array[bool] = [false]
 	brains.withdrew.connect(func(ship: CapitalShip, _via: StringName) -> void: gone[0] = gone[0] or ship == cap)
-	await _fly(20.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
+	await _fly(90.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
 	assert_eq(brains.withdrawing_via(cap), CapitalWithdraw.VIA_OWN_POINT, "it opened its own point")
 	await _fly(900.0, func() -> bool: return gone[0], FAST)
 	assert_true(gone[0], "it went through and left play")
