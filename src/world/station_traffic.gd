@@ -468,6 +468,8 @@ func _stand_off(entry: Dictionary) -> void:
 	if entry["kind"] == &"freighter":
 		TrafficCargo.abort(entry)  # as an aborted cargo visit
 	var gate: Jumpgate = _ships.gate()
+	if gate != null:
+		gate.traffic.cancel((entry["combatant"] as Combatant).ship)  # else its order flies the ship on through the gate
 	var away: Vector3 = s.global_basis.z
 	if gate != null and not gate.global_position.is_equal_approx(s.global_position):
 		away = (s.global_position - gate.global_position).normalized()

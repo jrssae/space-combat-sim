@@ -78,9 +78,12 @@ impl CapitalTable {
         self.next_stamp
     }
 
-    /// Every velocity the core holds loses `dv` (a velocity rebase, M6-T05): the helms' too.
+    /// Every velocity the core holds loses `dv` (a velocity rebase, M6-T05): the helms' too. An answer still out was thought in
+    /// the old frame: the new stamps drop it.
     pub fn boost(&mut self, dv: Vector3) {
+        let stamp = self.new_stamp();
         for r in &mut self.rows {
+            r.entry.stamp = stamp;
             r.entry.helm.velocity = crate::v3::sub(r.entry.helm.velocity, dv);
             if let Some((_, v)) = r.entry.helm.detour.as_mut() {
                 *v = crate::v3::sub(*v, dv);
@@ -545,6 +548,7 @@ impl ScsSimCore {
     /// of its bow (it runs through to `x, y, z`), 0 not asked yet.
     #[func]
     fn capital_set_exit(&mut self, body: i64, kind: i64, x: f64, y: f64, z: f64) {
+        let stamp = self.capitals.new_stamp();
         if let Some(i) = self.capitals.index_of(body) {
             let row = &mut self.capitals.rows[i];
             row.entry.status.exit = match kind {
@@ -556,6 +560,7 @@ impl ScsSimCore {
             row.entry.status.exit_at = [x, y, z];
             if kind == 0 {
                 row.entry.memory.withdraw_asked = false;
+                row.entry.stamp = stamp; // an answer still out remembers it as asked
             }
         }
     }

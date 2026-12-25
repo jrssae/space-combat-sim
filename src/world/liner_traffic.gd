@@ -454,7 +454,7 @@ func _abandon(visit: LinerVisit) -> void:
 static func liner_fit(visit: LinerVisit) -> bool:
 	var liner: CapitalShip = visit.ship
 	return liner != null and is_instance_valid(liner) and liner.is_inside_tree() and not liner.is_hulk() \
-			and not liner.damage.is_destroyed
+			and not liner.damage.is_destroyed and not JumpCapability.is_destroyed(liner)
 
 
 # --- places -----------------------------------------------------------------------------------------------------

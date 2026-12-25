@@ -174,9 +174,10 @@ func step(visit: LinerVisit, s: Dictionary, dt: float, services: GameServices, s
 				s["leg"] = LinerVisit.BERTHING
 
 
-# The hangar let a craft go ahead of the bay: it gets a civilian pilot and joins the docking bay's queue.
+# The hangar let a craft go ahead of the bay: it gets a civilian pilot and joins the docking bay's queue, as a civilian on its
+# own when its liner was lost meanwhile.
 func _on_launched(craft: Ship, visit: LinerVisit, services: GameServices) -> void:
-	if not visit.in_play() or not is_instance_valid(visit.ship):
+	if not is_instance_valid(visit.ship):
 		return
 	for out: Dictionary in visit.ship.hangar.craft_out():
 		if out["ship"] != craft:
@@ -184,6 +185,8 @@ func _on_launched(craft: Ship, visit: LinerVisit, services: GameServices) -> voi
 		for s: Dictionary in visit.shuttles:
 			if s["leg"] == LinerVisit.LAUNCHING and s["type"] == out["type"]:
 				_send_to_station(visit, s, out["combatant"] as Combatant, services)
+				if not visit.in_play():
+					(s["entry"] as Dictionary).erase("liner")
 				return
 
 

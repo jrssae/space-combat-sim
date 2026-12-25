@@ -338,12 +338,17 @@ func cancel(craft: Ship, reason: String = "cancelled") -> String:
 	var visit: DockVisit = entry["visit"]
 	if not visit.can_cancel():
 		return "it is mated: undock it"
-	if bool(entry["berth"]) and bool(entry["excepted"]):
-		entry["turned_back"] = true  # among the hull's walls it cannot be let go: it flies back out along its lane first
-		visit.enter(DockVisit.State.LAUNCHING)
-		return ""
-	_end(entry, reason)
+	_call_off(entry, reason)
 	return ""
+
+
+# Ends the visit of a craft on its way in; among the hull's walls it cannot be let go: it flies back out along its lane first.
+func _call_off(entry: Dictionary, reason: String) -> void:
+	if bool(entry["berth"]) and bool(entry["excepted"]):
+		entry["turned_back"] = true
+		(entry["visit"] as DockVisit).enter(DockVisit.State.LAUNCHING)
+	else:
+		_end(entry, reason)
 
 
 ## Lets go of every craft at once, mated or not (the ship is lost, a respawn, a scene's end).
@@ -388,10 +393,10 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 	match visit.state:
 		DockVisit.State.APPROACH, DockVisit.State.LANE:
 			if not closed.is_empty():
-				_end(entry, closed)  # the ship got under way or went dark: the docking is off (Q84, Q78)
+				_call_off(entry, closed)  # the ship got under way or went dark: the docking is off (Q84, Q78)
 				return
 			if visit.total_s > float(options["timeout_s"]):
-				_end(entry, "it took too long")
+				_call_off(entry, "it took too long")
 				return
 			if visit.state == DockVisit.State.APPROACH:
 				var start_at: Vector3 = ship.global_transform * (entry["way"] as DockKeepOut).goal
@@ -409,6 +414,9 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 			_hold(craft, mated)
 		DockVisit.State.LAUNCHING:
 			var release_m: float = float(options["bay_release_m"] if bool(entry["berth"]) else options["release_m"])
+			if bool(entry["berth"]) and not ship.damage.has_power() and not _cleared(entry):  # its door never opens: let out past it
+				craft.global_position = mated.origin + ship.global_basis * ports.outs[int(entry["port"])] * (release_m + 1.0)
+				craft.reset_physics_interpolation()
 			if _along(craft.global_position, mated, int(entry["port"])) >= release_m:
 				var port: int = int(entry["port"])
 				var turned_back: bool = bool(entry["turned_back"])
