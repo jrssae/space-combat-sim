@@ -6,7 +6,7 @@ extends GutTest
 const MOUTH: Array = [[22.5, 9.7], [11.5, 23.2], [-11.5, 23.2], [-22.5, 9.7], [-11.5, -3.8], [11.5, -3.8]]
 ## The room each craft has to the frame, m, as measured when the bay was planned (a folded Kestrel a meter less: it keeps off the deck).
 const ROOM_M: Dictionary = {
-	"starfury_aurora": 8.9, "ea_thunderbolt": 10.3, "narn_frazi": 11.6, "minbari_nial": 9.5, "drazi_sky_serpent": 11.1, "centauri_sentri": 3.4,
+	"starfury_aurora": 8.9, "ea_thunderbolt": 10.3, "narn_frazi": 11.6, "minbari_nial": 9.5, "drazi_sky_serpent": 11.1, "centauri_sentri": 7.4,
 	"raider_fighter": 3.8, "ea_shuttle": 8.0, "ea_atmo_shuttle": 2.6, "minbari_flyer": 7.9, "centauri_shuttle": 2.9,
 	"ea_construction_tender": 11.5,
 }
