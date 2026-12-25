@@ -57,8 +57,8 @@ var event: Dictionary = {}
 var last_id: StringName = &""
 ## The fleets of the event in play.
 var groups: Array[FleetGroup] = []
-## The ship pool as the smaller encounters left it, before the first fleets here added their craft; -1 before that.
-var pool_before: int = -1
+## The ship pool as the smaller encounters left it, before the first fleets here added their craft: ships built, by type.
+var pool_before: Dictionary[StringName, int] = {}
 ## Milliseconds the last fleets took to build.
 var build_ms: int = 0
 
@@ -104,8 +104,10 @@ func _ready() -> void:
 
 ## Builds the next events' fleets (behind the loading screen, as the pools).
 func prepare() -> void:
-	if pool_before < 0:
-		pool_before = services.ships.pool_size()
+	if pool_before.is_empty():
+		for ship: Combatant in services.ships.all_ships():
+			var type: StringName = services.ships.type_of(ship)
+			pool_before[type] = pool_before.get(type, 0) + 1
 	while _built.size() < BUILT_AHEAD and _built.size() < _open_events().size():
 		if not _build_next():
 			return

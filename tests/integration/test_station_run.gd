@@ -323,7 +323,8 @@ func test_an_encounter_raid_drawn_for_the_station_goes_for_it_and_scrambles_its_
 		return
 	var director: EncounterDirector = main.encounter_director
 	assert_true(director.station_run, "the shipped pools put traffic on the run")
-	assert_eq(main.ships.free_count(ShipPool.ALLY_TYPE), 24, "the encounters' 12 Starfuries on top of the wing the station keeps")
+	assert_eq(director.capital.pool_before[ShipPool.ALLY_TYPE], 24, "the encounters' 12 Starfuries on top of the wing the station keeps")
+	assert_gte(main.ships.free_count(ShipPool.ALLY_TYPE), 24, "all ready, with those of the capital encounters")
 	var e: EncounterEvent = null
 	for i: int in 400:
 		var drawn: EncounterEvent = director.plan.event(EncounterDirector.FORCED_INDEX + i, &"raid")
