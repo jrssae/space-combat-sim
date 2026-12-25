@@ -19,7 +19,8 @@ const STOPS_AT_S: float = 90.0
 const ENGAGE_SHARE: float = 0.7
 ## The nearest a hull may come, in shares of the range it fights from, by scene: of those that brake hard, and of those with weak thrusters.
 ## (Where the foe comes at it, or crosses from nearer than that, it is the foe that closes in.)
-const NEAREST: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.8, &"crosses": 0.5, &"comes": 0.5, &"stops": 0.4}
+## A foe that comes on at 50 m/s gains on every hull, which opens out at 40 at most: the shorter its range, the larger a share that is.
+const NEAREST: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.8, &"crosses": 0.5, &"comes": 0.4, &"stops": 0.4}
 const NEAREST_WEAK: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.95, &"crosses": 0.6, &"comes": 0.5, &"stops": 0.6}
 
 var _backup: Dictionary = {}
@@ -151,7 +152,9 @@ func _measure(scene: StringName) -> void:
 			assert_lt(duel.turning_s, 55.0, "%s, %s: it is soon round again" % [scene, duel.type])
 		else:
 			assert_eq(duel.turns, 0, "%s, %s: it does not turn about to brake" % [scene, duel.type])
-		assert_gt(duel.least_m, (NEAREST_WEAK if weak else NEAREST)[scene] * duel.stand_m, "%s, %s: it does not run on past where it fights from" % [scene, duel.type])
+		# One that fights from farther than the scene begins comes no nearer than it began.
+		var least: float = minf((NEAREST_WEAK if weak else NEAREST)[scene] * duel.stand_m, 0.99 * float(SCENES[scene][0]))
+		assert_gt(duel.least_m, least, "%s, %s: it does not run on past where it fights from" % [scene, duel.type])
 		if weak or scene != &"stops":
 			assert_eq(duel.rams, 0, "%s, %s: it rams nobody" % [scene, duel.type])
 
