@@ -31,6 +31,7 @@ from ..core.color import capture_albedo
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh
 from ..core.obj import write_obj
+from ..core.portable_math import hypot
 from ..core.sampling import sample_mesh
 from ..core.textured_mesh import TexturedPart, phase_steps
 from ..core.textures import Marking
@@ -284,7 +285,7 @@ def muzzle(gun: str) -> np.ndarray:
     """Where a cannon's shots start: just ahead of its bore's mouth, square on the arm's plane."""
     sector = SECTOR_OF_GUN[gun]
     _, _, mouth = source.bored(source.shells()["rail_r" if sector != "top" else "rail_top"])
-    return at(source.SECTORS[sector], float(np.hypot(mouth[0], mouth[1])), 0.0, mouth[2] - MUZZLE_OUT_M, 0.0)[0]
+    return at(source.SECTORS[sector], float(hypot(mouth[0], mouth[1])), 0.0, mouth[2] - MUZZLE_OUT_M, 0.0)[0]
 
 
 def _rcs_ports(offset: np.ndarray) -> list[tuple[str, str, np.ndarray, np.ndarray]]:

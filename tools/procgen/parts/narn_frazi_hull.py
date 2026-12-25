@@ -25,7 +25,7 @@ RETRO_AT, RETRO_RADIUS_M = (1.845, -0.211, 6.93), 0.23
 NOZZLE_AT, NOZZLE_HALF_M = (1.673, 0.54, 15.25), (0.565, 0.21)
 NOZZLE_FLOOR_Z = 14.80
 ENGINE_FRONT_Z = 12.95
-JET_UP_AT, JET_DOWN_AT, JET_RADIUS_M = (1.76, 1.26, 14.47), (1.68, -0.19, 14.47), 0.1
+JET_UP_AT, JET_DOWN_AT, JET_RADIUS_M = (1.76, 1.26, 14.47), (1.68, -0.19, 14.47), 0.11  # the mouth of their housings
 # The outline's outer edge, (z, x): the forward prong's tip, the wing's corner, the aft prong's end inside the fin.
 OUTLINE = ((0.0, 2.66), (11.4, 5.49), (11.7, 5.51), (20.3, 2.62))
 # A fin from the side, (y, z), going round it.

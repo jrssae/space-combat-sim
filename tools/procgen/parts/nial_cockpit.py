@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core.geometry import Material, Mesh, unit
+from ..core.portable_math import hypot
 from ..styles import Style
 from .cockpit import INDICATORS, _outline, _Shell
 
@@ -190,7 +191,7 @@ class _Glyphs:
 
     def line(self, u0: float, v0: float, u1: float, v1: float, wide: float, material: Material | None = None) -> None:
         way = np.array([u1 - u0, v1 - v0])
-        n = 0.5 * wide * np.array([-way[1], way[0]]) / max(float(np.hypot(*way)), 1e-9)
+        n = 0.5 * wide * np.array([-way[1], way[0]]) / max(float(hypot(*way)), 1e-9)
         self.s.poly([self._p(u0 + n[0], v0 + n[1], 1), self._p(u0 - n[0], v0 - n[1], 1), self._p(u1 - n[0], v1 - n[1], 1), self._p(u1 + n[0], v1 + n[1], 1)],
                     material or self.orange)
 
