@@ -10,7 +10,9 @@ extends GutTest
 ##
 ## The tier is off: this file counts the hits the resolver lands, and a tier row's fire is rolled, not resolved
 ## (`test_tier_outcomes.gd` holds that). Its ships are placed (`arrive=placed`), so the guards see the fight from the first tick,
-## not seconds later out of the jump points. Counts within 10 % of the Linux recording hold on any platform.
+## not seconds later out of the jump points. Counts within 10 % of the Linux recording hold on any platform, but for the mines:
+## they go off in bunches when a ship crosses a field, so a start a few ticks apart gives 6, 12 or 18 of them. Only the platform
+## that recorded the battle flies the same one; elsewhere (`ParityFixture.exact`) some mines must go off, not that many.
 
 const ROOT: String = "user://test_weapon_rows_battle"
 const SECONDS: float = 30.0
@@ -107,4 +109,7 @@ func test_a_seeded_battle_lands_the_same_hits_within_ten_percent_of_the_recordin
 	for i: int in names.size():
 		var a: int = reference[i]
 		var b: int = native[i]
+		if i == names.size() - 1 and not ParityFixture.exact():
+			assert_gt(b, 0, "mines go off on this platform too: %s" % [native])
+			continue
 		assert_lte(absi(a - b), maxi(1, ceili(0.1 * maxi(a, b))), "%s within 10 %%: %d against %d" % [names[i], a, b])
