@@ -49,7 +49,7 @@ fn gap(sky: &Space) -> f64 {
 // The detour of the ship at row 0 on `course`.
 fn asked(sky: &Space, course: &Course) -> Option<(Vector3, Vector3)> {
     let row = |body: i64| sky.rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
-    detour(&sky.job.entries[0].spec.helm, &sky.rows, &row, 0, course, 7)
+    detour(&sky.job.entries[0].spec.helm, &sky.rows, &row, 0, &[], course, 7)
 }
 
 fn along(wish: Vector3, to_go: f64) -> Course {

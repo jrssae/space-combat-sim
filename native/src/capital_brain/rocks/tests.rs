@@ -5,7 +5,7 @@ use godot::builtin::Basis;
 use super::*;
 use crate::brain_maths::Capability;
 use crate::kernels::contact::sorted_cells_into;
-use crate::v3::distance;
+use crate::v3::{add, distance};
 
 // A slow 300 m hull with no retros: 1.5 m/s^2 mains, 0.3 m/s^2 side thrusters, 6 deg/s turns.
 fn spec(gravitic: bool) -> HelmSpec {
@@ -92,7 +92,7 @@ fn grid_of(rows: &Rows) -> Grid {
 
 fn detour_of(spec: &HelmSpec, rows: &Rows, heading: Vector3, wish: Vector3) -> Option<(Vector3, Vector3)> {
     let grid = grid_of(rows);
-    detour(spec, rows, &grid, &mut Query::default(), 0, heading, wish, None, 7)
+    detour(spec, rows, &grid, &mut Query::default(), 0, heading, wish, None, 7, None)
 }
 
 const AHEAD: Vector3 = Vector3::new(0.0, 0.0, -1.0);
@@ -224,7 +224,7 @@ fn cross(s: &HelmSpec, speed: f32, rocks: &[(Vector3, f64)], start: Vector3, ste
             // The grid holds the rows' places as the job's broad phase would, refreshed with them.
             let grid = grid_of(&rows);
             let previous = (target.1 != wish).then_some(target.1);
-            target = detour(s, &rows, &grid, &mut Query::default(), 0, AHEAD, wish, previous, 7).unwrap_or((AHEAD, wish));
+            target = detour(s, &rows, &grid, &mut Query::default(), 0, AHEAD, wish, previous, 7, None).unwrap_or((AHEAD, wish));
         }
         let (heading, velocity) = target;
         let axis = cross_unit(bow, heading);

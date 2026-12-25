@@ -488,7 +488,7 @@ fn segment_point_distance(a: V, b: V, p: V) -> f64 {
 
 // Where along the segment from `a` to `b` (0..1) it first enters the box of half extents `half` about the origin, or
 // none; 0 when `a` is inside (the slab test, as `SweepMath.segment_box`).
-fn box_entry(a: V, b: V, half: V) -> Option<f64> {
+pub fn box_entry(a: V, b: V, half: V) -> Option<f64> {
     let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     for k in 0..3 {
         let d = b[k] - a[k];

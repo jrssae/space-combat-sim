@@ -49,6 +49,9 @@ static var moves: int = 0
 static var registrations: int = 0
 static var solid_builds: int = 0
 
+## The asteroid fields whole, for the big capitals that go round them: the row id of one of a field's rocks, which says
+## where the field is, to its numbers as `ScsSimCore.set_rock_fields` takes them. A field goes with that rock.
+static var _fields: Dictionary[int, PackedFloat64Array] = {}
 static var _solid: Solid = null
 static var _columns: Dictionary = {}
 static var _columns_version: int = -1
@@ -66,6 +69,33 @@ static func register(id: int, position: Vector3, radius: float, kind: int = Body
 	worlds.append(world.get_instance_id() if world != null else 0)
 	registrations += 1
 	_changed(kind == BodyKind.STATIC)
+
+
+## Registers a field round rocks already registered: `box` holds them all in the frame of `place` (global), `count` of them, and
+## `rock` is the row id of one.
+static func register_field(rock: int, box: AABB, place: Transform3D, count: int) -> void:
+	var at: int = ids.find(rock)
+	if at < 0 or count <= 0:
+		return
+	var b: Basis = place.basis.orthonormalized()
+	var middle: Vector3 = place * box.get_center() - positions[at]
+	var half: Vector3 = 0.5 * box.size
+	var spacing: float = pow(box.get_volume() / count, 1.0 / 3.0)
+	_fields[rock] = PackedFloat64Array([middle.x, middle.y, middle.z, b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z,
+			half.x, half.y, half.z, spacing])
+	_changed(false)
+
+
+static func field_rocks() -> PackedInt64Array:
+	return PackedInt64Array(_fields.keys())
+
+
+## Every field's numbers, in `field_rocks`' order.
+static func field_numbers() -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for rock: int in _fields:
+		out.append_array(_fields[rock])
+	return out
 
 
 ## Removes row `id`; false when there is none.
@@ -147,6 +177,7 @@ static func clear() -> void:
 	factions.clear()
 	kinds.clear()
 	worlds.clear()
+	_fields.clear()
 	_changed(solid_row)
 
 
@@ -226,6 +257,7 @@ static func _shifter() -> Object:
 
 
 static func _remove_at(at: int) -> void:
+	_fields.erase(ids[at])
 	ids.remove_at(at)
 	positions.remove_at(at)
 	radii.remove_at(at)

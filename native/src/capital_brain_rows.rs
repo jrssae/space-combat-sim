@@ -7,6 +7,7 @@ use std::sync::Arc;
 use godot::prelude::*;
 
 use crate::brain_maths::Capability;
+use crate::capital_brain::fields::Field;
 use crate::capital_brain::{
     Answer, BrainMount, BrainPoint, CapitalJob, CapitalSpec, Doctrine, EVENT_ORDER, EVENT_THREAT, EVENT_WITHDRAW, EXIT_AHEAD, EXIT_FOUND, EXIT_NONE,
     EXIT_UNKNOWN, Entry, MODE_AUTO, MODE_HELD, Memory, RunTuning, STATE_NAMES, Status, Tuning,
@@ -27,6 +28,8 @@ const RETROS_FULL: f64 = 1.0;
 const RETROS_WEAK: f64 = 2.0;
 /// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
 pub const TUNING_LEN: usize = 22;
+/// Numbers per field in `set_rock_fields`: its middle off its rock (3), its x, y and z axes (9), half sizes (3), the space between rocks (m).
+pub const FIELD_LEN: usize = 16;
 /// `FlightBatch`'s command layout per ship.
 const CMD_SCALARS: usize = 4;
 const CMD_VECTORS: usize = 6;
@@ -51,6 +54,7 @@ pub struct CapitalTable {
     tuning: Tuning,
     relations: Vec<u8>,
     stride: usize,
+    fields: Vec<Field>,
     next_stamp: u32,
     answers_applied: i64,
     answers_stale: i64,
@@ -93,6 +97,7 @@ impl ScsSimCore {
         job.entries.extend(t.rows.iter().map(|r| r.entry.clone()));
         job.relations.clone_from(&t.relations);
         job.stride = t.stride;
+        job.fields.clone_from(&t.fields);
         job.tuning = t.tuning;
         job.rest = self.frame_rest().velocity;
         job.answers.clear();
@@ -188,6 +193,32 @@ fn v3(p: &[f64], k: usize) -> Vector3 {
 
 #[godot_api(secondary)]
 impl ScsSimCore {
+    /// Takes the asteroid fields whole: for each the row id of one of its rocks, which says where the field is now, and
+    /// `FIELD_LEN` numbers. Called when the static rows change. Returns false, after logging why, when the arrays do not line up.
+    #[func]
+    fn set_rock_fields(&mut self, rocks: PackedInt64Array, numbers: PackedFloat64Array) -> bool {
+        let (ids, n) = (rocks.as_slice(), numbers.as_slice());
+        self.capitals.fields.clear();
+        if n.len() != ids.len() * FIELD_LEN {
+            godot_error!("ScsSimCore.set_rock_fields: {} numbers for {} fields", n.len(), ids.len());
+            return false;
+        }
+        self.capitals.fields.extend(ids.iter().zip(n.as_chunks::<FIELD_LEN>().0).map(|(&rock, f)| Field {
+            rock,
+            middle: v3(f, 0),
+            basis: Basis::from_cols(v3(f, 3), v3(f, 6), v3(f, 9)),
+            half: [f[12], f[13], f[14]],
+            spacing_m: f[15],
+        }));
+        true
+    }
+
+    /// How many asteroid fields the brains know (a readout).
+    #[func]
+    fn rock_field_count(&self) -> i64 {
+        self.capitals.fields.len() as i64
+    }
+
     /// The numbers every capital brain shares (`TUNING_LEN`, `capitals.json`'s `capital_brain`).
     #[func]
     fn capital_set_tuning(&mut self, n: PackedFloat64Array) -> bool {

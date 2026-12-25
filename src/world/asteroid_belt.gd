@@ -54,9 +54,12 @@ static func seeded_look(seed_value: int) -> Dictionary:
 	return {"shape": hash([seed_value, 4]), "basis": Basis(axis, (2.0 * u[3] - 1.0) * PI)}
 
 
-## Builds `layout`'s rocks into `space` and registers their spheres as rows of `world`. Call once, in the tree.
+## Builds `layout`'s rocks into `space` and registers their spheres as rows of `world`, and the belt as a field big capitals go
+## round (`StaticRows.register_field`). Call once, in the tree.
 func build(layout: BeltLayout, space: RID, world: Node, shape_list: Array = shapes()) -> void:
 	build_rocks(layout.rocks, space, world, shape_list)
+	if not _row_ids.is_empty():
+		StaticRows.register_field(_row_ids[0], layout.bounds(), global_transform, layout.rocks.size())
 
 
 ## Builds `rocks` (each `offset` m from this node, `radius` its bounding radius, `shape` any index, wrapped over the shapes, and

@@ -15,6 +15,7 @@
 //!   withdraw does.
 //! - **Rocks** (`rocks`, Q148): whatever course the helm is to fly, the brain's or the caller's, is bent round the rocks
 //!   ahead into a detour the helm flies until the next think.
+//! - **Asteroid fields** (`fields`): a hull too big to thread one goes round it whole, and to its edge when it is bound inside.
 //! - **A clear shot** (`clear_shot`, Q239): with a friendly capital or station in its line for a few seconds, it slides or climbs
 //!   to the nearest place with a clear one while it fights.
 //!
@@ -35,6 +36,8 @@ mod aim;
 pub mod apart;
 pub mod attitude;
 pub mod clear_shot;
+pub mod fields;
+mod gaps;
 mod launch;
 pub mod retreat;
 pub mod rocks;
@@ -453,6 +456,8 @@ pub struct CapitalJob {
     pub raiders_ix: Option<u32>,
     /// `settings.friendly_fire`: while on, guns hold for friends (`friend_lane`), so a captain keeps its line clear.
     pub friendly_fire: bool,
+    /// The asteroid fields, whole.
+    pub fields: Vec<fields::Field>,
     /// How long the job's capital thinks took, ns (a readout the shell writes; the kernel never reads a clock).
     pub think_ns: u64,
 }
@@ -718,18 +723,75 @@ fn steer_clear<F: Fn(i64) -> i64>(
     // A move for a clear shot looks at its own way, and while its guns are held it is that move's to say where it goes.
     // The way through its own point was clear as it opened, and the point is held for seconds only: nothing beyond turns it off.
     let runs_in = own && answer.memory.state == STATE_WITHDRAW && e.status.exit == EXIT_AHEAD;
-    let past = if runs_in || e.status.mode == MODE_HELD && e.status.close_in || answer.memory.clear.left_m > 0.0 {
+    let bound = !(runs_in || e.status.mode == MODE_HELD && e.status.close_in);
+    let mut near = if bound { fields::too_tight(&job.fields, rows, r) } else { Vec::new() };
+    let mut among = fields::stands_in(&near, rows.positions[r], 0.0);
+    let mut left_m = f64::INFINITY;
+    let past = if !bound || answer.memory.clear.left_m > 0.0 {
         None
     } else {
         let waits = answer.memory.clear.held > 0 || answer.memory.clear.looked > 0;
         let to_go = if own { goes_m(job, e, rows, row_of, r, origin, &answer.memory, wish) } else { f64::INFINITY };
-        stations::detour(&e.spec.helm, rows, row_of, r, &stations::Course { heading, wish, to_go, waits, previous }, tie)
+        let mut course = (heading, wish, to_go);
+        if !near.is_empty() && !waits {
+            let goal = if own { goal_of(job, e, rows, row_of, r, origin, &answer.memory) } else { None };
+            let pace = (job.tuning.approach_mps, job.tuning.arrive_s);
+            let (count, close) = (near.len(), fields::stands_in(&near, rows.positions[r], rocks::GAP_LOOK_RADII * rows.radii[r]));
+            course = fields::course(&e.spec.helm, rows, r, &mut near, goal, course, pace, previous);
+            // Close to a field it has to enter it looks for gaps already: its sphere has no line in.
+            among |= close && near.len() < count;
+        }
+        let (bow, v, to_go) = course;
+        let round = stations::detour(&e.spec.helm, rows, row_of, r, &near, &stations::Course { heading: bow, wish: v, to_go, waits, previous }, tie);
+        left_m = if round.is_none() { to_go } else { f64::INFINITY };
+        round.or_else(|| (v != wish).then_some((bow, v)))
     };
     let (heading, wish) = past.unwrap_or((heading, wish));
-    answer.detour = rocks::detour(&e.spec.helm, rows, grid, query, r, heading, wish, previous, tie)
+    answer.detour = rocks::detour(&e.spec.helm, rows, grid, query, r, heading, wish, previous, tie, among.then_some(left_m))
         .or(past)
         .map(|(heading, v)| Course::bow(heading, add(v, job.rest)));
     answer.detour_until = e.age + 2 * period;
+}
+
+// The place a brain that steers itself is bound for: where it fights its target from, its post off its charge, or its exit, which it
+// has to reach; none when it flies on.
+fn goal_of<F: Fn(i64) -> i64>(
+    job: &CapitalJob,
+    e: &Entry,
+    rows: &Rows,
+    row_of: &F,
+    r: usize,
+    origin: [f64; 3],
+    memory: &Memory,
+) -> Option<fields::Goal> {
+    let at = rows.positions[r];
+    let row = |body: i64| usize::try_from(row_of(body)).ok().filter(|&j| j < rows.positions.len());
+    match memory.state {
+        STATE_APPROACH | STATE_ENGAGE => {
+            let j = row(memory.target)?;
+            let back = attitude::unit_or(sub(at, rows.positions[j]), Vector3::ZERO);
+            let from = add(rows.positions[j], scale(back, job.tuning.stand_range_m(&e.spec, rows, r, j) as f32));
+            Some(fields::Goal { at: from, base: rows.velocities[j], must: false })
+        }
+        STATE_SCREEN => {
+            let c = row(e.status.charge)?;
+            let post = post_of(rows, r, c, row(memory.target), &job.tuning);
+            Some(fields::Goal { at: post, base: rows.velocities[c], must: false })
+        }
+        STATE_WITHDRAW if e.status.exit == EXIT_FOUND => {
+            Some(fields::Goal { at: place_of(e.status.exit_at, origin), base: Vector3::ZERO, must: true })
+        }
+        _ => None,
+    }
+}
+
+// Where the escort on row `r` screens its charge on row `c` from: in the middle of its band, on the side of its target on row
+// `target`, else ahead of the charge.
+fn post_of(rows: &Rows, r: usize, c: usize, target: Option<usize>, t: &Tuning) -> Vector3 {
+    let ahead = attitude::nose(&rows.bases[c]);
+    let side = target.map_or(ahead, |j| attitude::unit_or(sub(rows.positions[j], rows.positions[c]), ahead));
+    let reach = 0.5 * (t.screen_min_m + t.screen_max_m) + rows.radii[c] + rows.radii[r];
+    add(rows.positions[c], scale(side, reach as f32))
 }
 
 // How far a brain that steers itself goes along `wish` before it stops, m: to where it fights its target from, or to its exit;
@@ -805,13 +867,7 @@ fn screen_course<F: Fn(i64) -> i64>(
 ) -> Course {
     let c = row_of(e.status.charge) as usize;
     let charge_at = rows.positions[c];
-    let side = match target_row {
-        Some(j) => attitude::unit_or(sub(rows.positions[j], charge_at), attitude::nose(&rows.bases[c])),
-        None => attitude::nose(&rows.bases[c]),
-    };
-    let reach = 0.5 * (t.screen_min_m + t.screen_max_m) + rows.radii[c] + rows.radii[r];
-    let post = add(charge_at, scale(side, reach as f32));
-    let way = sub(post, rows.positions[r]);
+    let way = sub(post_of(rows, r, c, target_row, t), rows.positions[r]);
     let d = f64::from(length(way));
     let off = distance(rows.positions[r], charge_at) as f64 - rows.radii[c] - rows.radii[r];
     let inside_band = off >= t.screen_min_m && off <= t.screen_max_m && d < 0.5 * (t.screen_max_m - t.screen_min_m) + 200.0;

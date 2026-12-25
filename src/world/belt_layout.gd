@@ -58,6 +58,16 @@ static func place(belt: Dictionary, shape_count: int) -> BeltLayout:
 	return layout
 
 
+## The box round every rock, from the belt's centre.
+func bounds() -> AABB:
+	var out := AABB()
+	for i: int in rocks.size():
+		var r: float = rocks[i]["radius"]
+		var box := AABB((rocks[i]["offset"] as Vector3) - Vector3.ONE * r, Vector3.ONE * 2.0 * r)
+		out = box if i == 0 else out.merge(box)
+	return out
+
+
 # Whether a rock of radius `r` at `at` keeps the gap to every rock already placed near it.
 static func _clear(grid: Dictionary[Vector3i, Array], cell: float, at: Vector3, r: float, gap: float, rocks: Array[Dictionary]) -> bool:
 	var key := Vector3i((at / cell).floor())

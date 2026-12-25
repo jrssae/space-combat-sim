@@ -119,7 +119,7 @@ impl Sky {
     }
 
     // A rock of `radius` at `at`.
-    fn rock(&mut self, at: Vector3, radius: f64) {
+    pub(in crate::capital_brain) fn rock(&mut self, at: Vector3, radius: f64) {
         let rows = &mut self.rows;
         let id = 900 + rows.ids.len() as i64;
         rows.body_ids.push(id);
@@ -146,7 +146,9 @@ impl Sky {
 
     // Flies `seconds`: every brain on its beat, each ship onto its course at once within its thrust, its facing let be.
     pub(in crate::capital_brain) fn fly(&mut self, seconds: f64) {
-        let row = |rows: &Rows, body: i64| rows.body_ids.iter().position(|&b| b == body).map_or(-1, |r| r as i64);
+        self.rows.index_ids();
+        // As in the game, only ships and stations are found by their body: a rock has none.
+        let row = |rows: &Rows, body: i64| rows.body_ids.iter().position(|&b| b == body).filter(|&r| !rows.is_static[r]).map_or(-1, |r| r as i64);
         for _ in 0..(seconds * 60.0) as i64 {
             let rows = &self.rows;
             let mut grid = Grid { cell_m: 5000.0, max_static_radius: 200.0, ..Default::default() };

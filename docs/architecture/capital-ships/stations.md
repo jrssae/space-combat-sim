@@ -13,6 +13,7 @@ Worked out in the capital brain's think (AI job, 5 Hz, frozen rows), like the de
 
 - **What counts.** Every hull with a surface whose body does not fly (Babylon 5's frame and its drum), and the wreck of a capital, led by its drift. A
   turning drum counts as the round it sweeps. Jumpgates have no surface, and living ships steer themselves.
+  For a hull too big to thread an asteroid field, the box round that field counts too (§22.22).
 - **Room.** The ship's own sphere and 60 m, however it lies; a line it already flies may come 10 % nearer. A ship that starts nearer (a launch, a
   fight at the hull) keeps 70, 45 or 25 % of it, whichever it has. Nearer than half of it, it lies against the hull: it does not turn, which would
   swing its bow or stern into it, but slides off at 10 m/s with its bow as told.

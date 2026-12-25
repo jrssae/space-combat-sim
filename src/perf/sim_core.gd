@@ -427,6 +427,7 @@ func _sync_in() -> void:
 		_statics_version = StaticRows.version
 		_statics_moves = StaticRows.moves
 		core.set_statics(StaticRows.ids, StaticRows.positions, StaticRows.radii, StaticRows.factions, StaticRows.kinds)
+		core.set_rock_fields(StaticRows.field_rocks(), StaticRows.field_numbers())
 	elif _statics_moves != StaticRows.moves:
 		_statics_moves = StaticRows.moves  # the same rows, shifted (M6-T06): only their places go over
 		core.move_statics(StaticRows.positions)

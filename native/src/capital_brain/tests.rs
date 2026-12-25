@@ -143,6 +143,7 @@ fn entry(spec: CapitalSpec, ordinal: i64) -> Entry {
 // Factions 0 and 1 at war.
 fn job(entries: Vec<Entry>) -> CapitalJob {
     CapitalJob {
+        fields: Vec::new(),
         entries,
         relations: vec![2, 1, 1, 2],
         stride: 2,

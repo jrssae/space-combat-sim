@@ -20,12 +20,14 @@ use std::f64::consts::FRAC_PI_2;
 
 use godot::builtin::Vector3;
 
+use super::gaps;
+use super::stations::round;
 use crate::brain_maths::lean_toward;
 use crate::capital_helm::{HORIZON_S, HelmSpec};
 use crate::kernels::contact::{self, Grid, Query, View, Work};
 use crate::kernels::pilot::{self, MARGIN_M};
 use crate::rows::Rows;
-use crate::v3::{RIGHT, UP, add, clampf, cross, dot, length, length_squared, maxf, minf, normalized, rotated, scale, sub};
+use crate::v3::{clampf, cross, dot, length, length_squared, maxf, minf, normalized, rotated, scale, sub};
 
 /// Room kept from a rock past the fighters' margin, m: a big hull answers its helm late, and its sphere is rounder than it.
 pub const PAD_M: f64 = 60.0;
@@ -38,6 +40,8 @@ const SETTLE_S: f64 = 5.0;
 const ROCK_MAX_M: f64 = 150.0;
 /// The most rocks weighed at once, the nearest (a belt's rocks lie hundreds of meters apart).
 const ROCKS_NEAR: i64 = 96;
+/// How far a hull in a field too close for it looks for a gap, in its own radii.
+pub(super) const GAP_LOOK_RADII: f64 = 4.0;
 /// Below this speed, m/s, nothing is closed on fast enough to steer round (the filter's own floor).
 const MOVING_MPS: f64 = 3.0;
 /// The most a bow leans off its course so its mains help its side thrusters bend its way, rad (60 degrees).
@@ -58,7 +62,8 @@ pub fn look_ahead_s(spec: &HelmSpec, radius: f64) -> f64 {
 /// The detour of the capital on row `r` (a hull of `spec`, its seeded tie `tie_hash`) whose helm is to hold `heading` (World,
 /// unit; zero: the bow as it lies) and `wish` (the rows' frame, against the World's rest): the heading and velocity (rows'
 /// frame) that go round the rocks ahead, or none when the way is clear. `previous` is the detour's velocity it flies now
-/// (rows' frame), kept among close rocks while it stays clear. `query` is the caller's scratch.
+/// (rows' frame), kept among close rocks while it stays clear. `tight`: it stands in a field too close for it (`fields`), where
+/// one that can push backward goes from gap to gap (`gaps`). `query` is the caller's scratch.
 #[allow(clippy::too_many_arguments)]
 pub fn detour(
     spec: &HelmSpec,
@@ -70,7 +75,15 @@ pub fn detour(
     wish: Vector3,
     previous: Option<Vector3>,
     tie_hash: i64,
+    inside: Option<f64>,
 ) -> Option<(Vector3, Vector3)> {
+    let told = gaps::Told { heading, wish, previous, to_go: inside.unwrap_or(f64::INFINITY) };
+    if inside.is_some() && spec.retros {
+        let mut near = Vec::new();
+        let range_m = GAP_LOOK_RADII * rows.radii[r];
+        rocks_near(rows, grid, query, r, range_m, &mut near);
+        return gaps::through(spec, rows, &near, range_m, r, &told, tie_hash);
+    }
     if f64::from(length(wish)) < MOVING_MPS {
         return None;
     }
@@ -130,6 +143,12 @@ pub fn detour(
             }
             _ => clear_way(rows, &near, at, wish, look_s, radius, tie_hash, v_des),
         };
+        // No line clears its sphere at this speed: a hull that can push backward slows and goes through bow first.
+        if spec.retros
+            && clearance(rows, &near, at, v_des, look_s, radius) < 0.0
+        {
+            return gaps::through(spec, rows, &near, speed * look_s, r, &told, tie_hash);
+        }
     }
     let mut bow = bent_heading(spec, heading, wish_in, v_des);
     // Its side thrusters alone bend a big hull's way slowly: the bow leans into the bend so its mains help, as a fighter's
@@ -141,9 +160,8 @@ pub fn detour(
     Some((bow, v_des))
 }
 
-/// The cones round the wished way the search tries, degrees, nearest first, and the bearings tried on each.
-const CONES_DEG: [f64; 8] = [6.0, 12.0, 20.0, 30.0, 42.0, 56.0, 72.0, 90.0];
-const BEARINGS: usize = 8;
+/// The cones round the wished way the search tries, degrees, nearest first, on each the bearings of `round`.
+pub(super) const CONES_DEG: [f64; 8] = [6.0, 12.0, 20.0, 30.0, 42.0, 56.0, 72.0, 90.0];
 
 // The search's answer: of the lines at the wish's speed round its way, cone by cone, the clear one that keeps furthest
 // from the rocks in the first cone that has one; with none clear, the line (`fallback` among them) that keeps furthest.
@@ -159,19 +177,11 @@ fn clear_way(
     fallback: Vector3,
 ) -> Vector3 {
     let speed = length(wish);
-    let way = normalized(wish);
-    let side = normalized(cross(way, if f64::from(dot(way, UP)).abs() < 0.9 { UP } else { RIGHT }));
-    let up = cross(side, way);
-    let turn = pilot::tie_angle(tie_hash);
     let mut best = (clearance(rows, near, at, fallback, look_s, radius), fallback);
     for cone in CONES_DEG {
-        let (sin, cos) = libm::sincos(cone.to_radians());
         let mut ring_best: Option<(f64, Vector3)> = None;
-        for k in 0..BEARINGS {
-            let bearing = turn + std::f64::consts::TAU * k as f64 / BEARINGS as f64;
-            let (bs, bc) = libm::sincos(bearing);
-            let off = add(scale(side, (sin * bc) as f32), scale(up, (sin * bs) as f32));
-            let v = scale(normalized(add(scale(way, cos as f32), off)), speed);
+        for line in round(normalized(wish), cone, tie_hash) {
+            let v = scale(line, speed);
             let room = clearance(rows, near, at, v, look_s, radius);
             if room >= 0.0 && ring_best.is_none_or(|(b, _)| room > b) {
                 ring_best = Some((room, v));
