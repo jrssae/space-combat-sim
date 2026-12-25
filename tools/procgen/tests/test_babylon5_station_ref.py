@@ -238,6 +238,20 @@ class MapTests(unittest.TestCase):
         self.assertEqual(glass.tolist(), [[255, 51, 0]] * 4)
         np.testing.assert_array_equal(ref_maps.orm_from_spec(spec, np.full_like(spec, 255))[0], orm)
 
+    def test_lacquer_lies_on_the_blue_plates_the_map_draws_bright_and_leaves_the_grey(self) -> None:
+        gloss = station.HULL_PAINT.gloss
+        assert gloss is not None
+        self.assertIsNone(station.BAY_PAINT.gloss, "the bays' floods already light them white")
+        spec = np.array([[40, 60, 90, 40, 90]], dtype=np.uint8)
+        image = np.array([[[64, 64, 104]] * 3 + [[68, 68, 70]] * 2], dtype=np.uint8)
+        plain = ref_maps.orm_from_spec(spec)
+        out = ref_maps.lacquer(plain, spec, image, gloss)[0].astype(int)
+        np.testing.assert_array_equal(out[3:], plain[0, 3:], err_msg="the grey")
+        np.testing.assert_array_equal(out[:, 2], plain[0, :, 2], err_msg="the metal, and so the colour")
+        self.assertEqual(out[0, :2].tolist(), [255, round(gloss.rough[0] * 255.0)], "a dull plate")
+        self.assertEqual(out[2, :2].tolist(), [0, round(gloss.rough[1] * 255.0)], "a lacquered one")
+        self.assertTrue(0 < out[1, 0] < 255)
+
     def test_the_gutters_take_their_charts_colour_and_the_charts_keep_theirs(self) -> None:
         image = np.zeros((37, 64, 3), dtype=np.uint8)
         mask = np.zeros((37, 64), dtype=bool)
@@ -342,7 +356,7 @@ class StationRefBuildTests(unittest.TestCase):
             self.assertEqual({p.material for p in read_glb(self.dir / piece["mesh"]["file"]).primitives}, names)
             for surface in piece["mesh"]["surfaces"]:
                 # The station's hull shader, which sums its floods, over the atlas alone.
-                self.assertEqual(surface["world_detail"], {"shader": "station", "tiles": False})
+                self.assertEqual(surface["world_detail"], {"shader": "station", "tiles": False, "lacquer": True})
                 for key in ("albedo", "normal", "orm", "emissive"):
                     for file in (surface[key], surface["detail"]["low"][key]):
                         self.assertTrue((self.dir / file).is_file() and (self.dir / f"{file}.import").is_file(), file)
@@ -461,7 +475,7 @@ class FullBuildTests(unittest.TestCase):
             # The thinning may double the ask to keep the outline, and lands within a few percent of its target.
             self.assertLessEqual(far["triangles"], 2.05 * station.FAR_LEVEL_TRIANGLES * piece["mesh"]["triangles"] / full, name)
             self.assertGreater(min(far["outline_iou"].values()), 0.9, name)
-            self.assertEqual(far["surfaces"][0]["world_detail"], {"shader": "station", "tiles": False}, "drawn as its sections are")
+            self.assertEqual(far["surfaces"][0]["world_detail"], {"shader": "station", "tiles": False, "lacquer": True}, "drawn as its sections are")
             self.assertLessEqual(far["atlas_px"], station.FAR_LEVEL_ATLAS_PX)
             self.assertEqual(piece["mesh"]["outline"]["source"], wire["file"], "the unknown contact's outline is the wireframe's")
             self.assertEqual(set(piece["mesh"]["shadow_lod_m"]), {s["name"] for s in piece["mesh"]["sections"]})

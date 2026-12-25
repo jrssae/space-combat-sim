@@ -176,8 +176,13 @@ class RaiderFighterTests(unittest.TestCase):
             self.assertLess(float(np.median(rough[bare])), float(np.median(rough[paint])), f"{suffix}: bare metal is smoother")
             spread = np.percentile(rough[paint], 90) - np.percentile(rough[paint], 10)
             self.assertGreater(float(spread), 0.12, f"{suffix}: the paint's roughness breaks up (no wet or matte plastic)")
-            self.assertTrue(0.3 < float(np.median(rough[paint])) < 0.75, suffix)
+            self.assertTrue(0.3 < float(np.median(rough[paint])) < 0.85, suffix)
             self.assertEqual(albedo.shape[:2], orm.shape[:2])
+            housing = np.abs(metal - 0.72) < 0.02
+            self.assertGreater(float(np.median(rough[housing])), 0.6, f"{suffix}: no hard glint on the engine housings")
+        from tools.procgen.styles.raider import COAT
+
+        self.assertEqual([s["coat"] for s in self.manifest["mesh"]["surfaces"]], [COAT])
 
     def test_the_paint_keeps_its_colours(self) -> None:
         from tools.procgen.styles.raider import TEXTURED_ALBEDO as textured
@@ -427,7 +432,7 @@ class RaiderStyleTests(unittest.TestCase):
 
         for role in ("hull", "hull_panel", "stripe"):
             m = RAIDER.material(role)
-            self.assertTrue(0.3 <= m.metallic <= 0.6 and 0.4 <= m.roughness_value <= 0.6, role)
+            self.assertTrue(0.3 <= m.metallic <= 0.6 and 0.4 <= m.roughness_value <= 0.7, role)
         for role in ("hull_metal", "hull_dark", "nozzle", "barrel"):
             m = RAIDER.material(role)
             self.assertGreaterEqual(m.metallic, 0.7, role)

@@ -1,5 +1,5 @@
 """The Starfury's cockpit interior (M3-T29, Q29), seen only from the pilot's eye: slim V struts rising from the sides of the octagonal
-display, a thin bar across the top, side panes down to low sills, and a closed shell behind them. The camera never leaves the eye, so the layout is authored as what
+display, a thin bar across the top, side panes down to low sills, windows below the dash if the ship has them, and a closed shell behind them. The camera never leaves the eye, so the layout is authored as what
 the eye sees: 1080p pixels from the screen's centre (Y up) with a depth for each point. Original geometry, after the written description in
 ``docs/design-references.md``, with the maintainer's slimmer proportions.
 
@@ -27,6 +27,31 @@ PANE_AFT_DEG = 73.0
 MIN_SCREEN_PX = (300.0, 220.0)
 # How tall the side sills stand above the frame's bottom edge at 1080p, outside the screens (the maintainer's number).
 SILL_HEIGHT_PX = 75.0
+
+
+@dataclass(frozen=True)
+class LowerWindowSpec:
+    """The windows below the dash, the upper ones mirrored: a V of two struts opening downwards, a side pane beyond each, and a bar where
+    the floor begins. Screen positions as in ``CockpitSpec`` (they run far below the frame: the pilot looks down to see them)."""
+
+    lip_y_px: float = -572.0  # the dash's lower edge, just under its screens
+    bar_y_px: float = -1520.0  # the bar's top: below it the hull's own guns and keel fill the view
+    # The V's inner edge, half its width at the lip and how much it widens per pixel down; then how wide each strut is.
+    opening_px_at_lip: float = 46.0
+    opening_px_per_y: float = 0.122
+    strut_px_at_lip: float = 88.0
+    strut_px_per_y: float = 0.06
+    red_share: float = 0.55  # how much of the strut's width is its red face
+    bar_height: float = 0.07  # metres over the floor
+
+    def opening_half_px(self, y: float) -> float:
+        return self.opening_px_at_lip + self.opening_px_per_y * (self.lip_y_px - y)
+
+    def strut_outer_px(self, y: float) -> float:
+        return self.opening_half_px(y) + self.strut_px_at_lip + self.strut_px_per_y * (self.lip_y_px - y)
+
+    def red_px(self, y: float) -> float:
+        return self.opening_half_px(y) + self.red_share * (self.strut_outer_px(y) - self.opening_half_px(y))
 
 
 @dataclass(frozen=True)
@@ -60,6 +85,7 @@ class CockpitSpec:
     aft: float = 0.20
     pillar_d: float = 0.22
     tub_x: float = 0.50
+    lower: LowerWindowSpec | None = None  # None: a closed floor below the dash
 
     def opening_half_px(self, y: float) -> float:
         return self.opening_px_at_horizon + self.opening_px_per_y * y
@@ -132,6 +158,14 @@ def _at_floor(plane: Plane, x: float, floor_y: float) -> np.ndarray:
     """The point on ``plane`` at a given x on the floor."""
     point, normal = plane
     return np.array([x, floor_y, float(normal @ point - normal[0] * x - normal[1] * floor_y) / normal[2]])
+
+
+def _down_to(spec: CockpitSpec, plane: Plane, x: float, y_px: float) -> np.ndarray:
+    """The point on ``plane`` at a given x (metres) that the eye sees at screen height ``y_px``."""
+    point, normal = plane
+    drop = y_px / spec.focal_px
+    z = float(normal @ point - normal[0] * x) / float(normal[2] - normal[1] * drop)
+    return np.array([x, -z * drop, z])
 
 
 def _console_plane(spec: CockpitSpec) -> Plane:
@@ -228,8 +262,6 @@ def _landing(spec: CockpitSpec, at_horizon: float, per_y: float, rim: list[np.nd
 def _strut(s: _Shell, spec: CockpitSpec, style: Style) -> None:
     """One strut's rails run from the octagon's rim up past the ceiling, leaning back over the pilot. The red face is what the eye sees of the
     opening's jamb, with its cable runs; the dark trim beyond it is the part that faces the pilot. The feet tuck just under the bezel."""
-    red, dim = style.material("cockpit_red"), style.material("cockpit_red_dim")
-    dark, metal = style.material("cockpit_dark"), style.material("cockpit_metal")
     console = _console_plane(spec)
     screen = cockpit_screens(spec, np.zeros(3))["octagon"]
     bezel = _outline(screen, _BEZEL_GROW)
@@ -248,6 +280,14 @@ def _strut(s: _Shell, spec: CockpitSpec, style: Style) -> None:
     }
     back_foot = rails["outer"][0] * 1.08  # further along the same ray, so the eye never sees it
     rails["back"] = (back_foot, _at(spec, spec.strut_outer_px(high) - 6.0, high, 0.46))
+
+    _dress_strut(s, rails, style)
+
+
+def _dress_strut(s: _Shell, rails: dict[str, tuple[np.ndarray, np.ndarray]], style: Style) -> None:
+    """A strut's faces between its four rails (each from foot to far end), with its lip, panels, cable runs and plates."""
+    red, dim = style.material("cockpit_red"), style.material("cockpit_red_dim")
+    dark, metal = style.material("cockpit_dark"), style.material("cockpit_metal")
 
     def along(rail: str, t: float) -> np.ndarray:
         lo, hi = rails[rail]
@@ -324,7 +364,10 @@ def _console(s: _Shell, spec: CockpitSpec, style: Style) -> None:
     octagon = screens["octagon"]
     # Hidden behind the octagon at its top, where it starts.
     start = _on(spec, 190.0, -285.0, console)
-    foot = _at_floor(console, float(start[0]), spec.floor_y)
+    if spec.lower is None:
+        foot = _at_floor(console, float(start[0]), spec.floor_y)
+    else:
+        foot = _down_to(spec, console, float(start[0]), spec.lower.lip_y_px)
     s.poly([start * flip, start, foot, foot * flip], dark)
     _surround(s, octagon, 1.0, dark, metal, rim)
     for sign in (1.0, -1.0):
@@ -370,17 +413,25 @@ def _sills(s: _Shell, spec: CockpitSpec, style: Style) -> None:
 
     # The panel behind the side screen, from behind the strut to the sill and on down to the floor. Its inner edge lies behind the octagon's panel.
     inner_top = _on(spec, 185.0, -172.0, wing)
-    inner_foot = _at_floor(wing, float(inner_top[0]), spec.floor_y)
-    knee_foot = _at_floor(wing, float(knee[0]), spec.floor_y)
-    s.both([inner_top, shoulder, knee, knee_foot, inner_foot], dark)
-
-    # The tub's walls under the sill's inner edge, and its floor.
     aft_foot = np.array([spec.tub_x, spec.floor_y, spec.aft])
     elbow_foot = np.array([spec.tub_x, spec.floor_y, elbow[2]])
-    s.both([elbow, aft_inner, aft_foot, elbow_foot], dark)
-    s.both([knee, elbow, elbow_foot], dark)
-    s.both([knee, elbow_foot, knee_foot], dark)
-    s.poly([aft_foot * flip, aft_foot, elbow_foot, knee_foot, knee_foot * flip, elbow_foot * flip], dark)
+    if spec.lower is None:
+        inner_foot = _at_floor(wing, float(inner_top[0]), spec.floor_y)
+        knee_foot = _at_floor(wing, float(knee[0]), spec.floor_y)
+        s.both([inner_top, shoulder, knee, knee_foot, inner_foot], dark)
+        # The tub's walls under the sill's inner edge, and its floor.
+        s.both([elbow, aft_inner, aft_foot, elbow_foot], dark)
+        s.both([knee, elbow, elbow_foot], dark)
+        s.both([knee, elbow_foot, knee_foot], dark)
+        s.poly([aft_foot * flip, aft_foot, elbow_foot, knee_foot, knee_foot * flip, elbow_foot * flip], dark)
+    else:
+        # The panel ends at the dash's lower edge; its outer corner runs on behind the sill, so no slit opens between them.
+        lip = spec.lower.lip_y_px
+        edge_px = [spec.focal_px * p[:2] / -p[2] for p in (knee, elbow)]
+        behind = float(np.interp(-lip, [-edge_px[0][1], -edge_px[1][1]], [edge_px[0][0], edge_px[1][0]])) + 12.0
+        s.both([inner_top, shoulder, knee, _on(spec, behind, lip, wing), _down_to(spec, wing, float(inner_top[0]), lip)], dark)
+        s.both([elbow, aft_inner, aft_foot, elbow_foot], dark)
+        _lower_window(s, spec, style, knee, elbow)
 
     # Shallow ribs from the sill's front edge toward the pilot.
     up = sill[1]
@@ -397,6 +448,46 @@ def _sills(s: _Shell, spec: CockpitSpec, style: Style) -> None:
     for radius_px, material, lift in ((collar_px, dark, 0.0), (lamp_px, lamp, 0.002)):
         radius = radius_px * depth / spec.focal_px
         s.both([centre + facing * lift + radius * (math.cos(a) * u + math.sin(a) * v) for a in np.linspace(0.0, 2.0 * math.pi, 18, endpoint=False)], material)
+
+
+def _lower_window(s: _Shell, spec: CockpitSpec, style: Style, knee: np.ndarray, elbow: np.ndarray) -> None:
+    """What frames the view down: the two struts from under the dash to the bar at the floor's front edge, the sills' inner edges, a post
+    closing each side pane, and the floor behind the bar. Nothing else, so space shows between them."""
+    low = spec.lower
+    dark, metal = style.material("cockpit_dark"), style.material("cockpit_metal")
+    # The bar stands on the floor's front edge, its top where the view ends.
+    top = spec.floor_y + low.bar_height
+    front = top * spec.focal_px / -low.bar_y_px
+    back = front + 0.06
+    w, f = spec.tub_x, spec.floor_y
+    s.poly([np.array([-w, top, front]), np.array([w, top, front]), np.array([w, top, back]), np.array([-w, top, back])], metal)
+    s.poly([np.array([-w, top, back]), np.array([w, top, back]), np.array([w, f, back]), np.array([-w, f, back])], dark)
+    s.poly([np.array([-w, f, back]), np.array([w, f, back]), np.array([w, f, spec.aft]), np.array([-w, f, spec.aft])], dark)
+    plate = f + 0.004
+    s.both([np.array([0.08, plate, back + 0.05]), np.array([0.42, plate, back + 0.05]), np.array([0.42, plate, 0.12]), np.array([0.08, plate, 0.12])], metal)
+
+    # The struts' feet tuck up behind the dash, their far ends rest over the bar.
+    console = _console_plane(spec)
+    foot_y, end_y = low.lip_y_px + 10.0, low.bar_y_px - 80.0
+    end = (top + 0.005) * spec.focal_px / end_y
+    inner_px, red_px, outer_px = low.opening_half_px, low.red_px, low.strut_outer_px
+    inner_end = _at(spec, inner_px(end_y), end_y, end)
+    red = (_on(spec, red_px(foot_y), foot_y, console) * 1.04, _at(spec, red_px(end_y), end_y, end - 0.07))
+    outer_end = _at(spec, outer_px(end_y), end_y, end - 0.08)
+    # Both faces are flat, so what is mounted on them lies on them.
+    inner = (_on(spec, inner_px(foot_y), foot_y, _plane(red[0], red[1], inner_end)), inner_end)
+    outer = (_on(spec, outer_px(foot_y), foot_y, _plane(red[0], red[1], outer_end)), outer_end)
+    back = (outer[0] * 1.08, _at(spec, outer_px(end_y) - 6.0, end_y, end))
+    rails = {"inner": inner, "red": red, "outer": outer, "back": back}
+    _dress_strut(s, rails, style)
+
+    # The sill's inner edge has a thickness, and a post stands where the pane ends beside the pilot.
+    drop = np.array([0.0, -0.035, 0.0])
+    start = knee + 0.15 * (elbow - knee)
+    s.both([start, elbow, elbow + drop, start + drop], metal)
+    post = 0.04
+    x, y, z = elbow
+    s.both([np.array([x - post, y, z + post]), np.array([x, y, z]), np.array([x, f, z]), np.array([x - post, f, z + post])], metal)
 
 
 def _shell_walls(s: _Shell, spec: CockpitSpec, style: Style) -> None:

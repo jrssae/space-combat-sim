@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1].parent))
 from tools.refview import drazi_hawk_measure as hawk  # noqa: E402
 
 CRUISER = hawk.Cruiser("drazi_sunhawk", "Drazi_Sunhawk_cruiser.stl", "https://www.thingiverse.com/thing:4287565",
-                       ("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"), 197.0)  # fmt: skip
+                       ("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"), 350.0)  # fmt: skip
 
 
 if __name__ == "__main__":

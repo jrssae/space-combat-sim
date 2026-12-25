@@ -12,7 +12,7 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Nova | `ea_nova` | **1 455** | 1 455 | done |
 | Starfury | `starfury_aurora` | **9.56** | 9.83 | T129 |
 | Thunderbolt | `ea_thunderbolt` | **15.54** | 16.24 | T50 |
-| Drazi Sunhawk | `drazi_sunhawk` | **350** | not built | T29 |
+| Drazi Sunhawk | `drazi_sunhawk` | **350** | 350 | built (T29) |
 | Drazi Sky Serpent | `drazi_sky_serpent` | **15.3** | 19.1 | T93 |
 | Narn G'Quan | `narn_gquan` | **1 200** | 1 200 | done (T25) |
 | EA Explorer | `ea_explorer` | **6 103** | 6 103 | built (T52) |

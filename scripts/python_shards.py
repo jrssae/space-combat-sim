@@ -99,7 +99,7 @@ WEIGHTS: dict[str, float] = {
     "test_planet": 21,
     "test_brakiri_falkosi": 45,
     "test_vorlon_fighter": 150,  # estimated, until it has run on CI
-    "test_drazi_sky_serpent": 20,
+    "test_drazi_sky_serpent": 120,  # bakes its cabin's light twice; from a busy desktop, until it has run on CI
     "test_brakiri_bokmai_recipe": 19,
     "test_station_ref_cobra": 18,
     "test_ea_panama_recipe": 17,

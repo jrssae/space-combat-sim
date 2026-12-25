@@ -23,12 +23,19 @@ launches are T17).
   from z 8.37): the gun bored into each pointed front (below), twin drive bores (0.25 m, 0.326 m either side) sunk 1.05 m into each blunt tail,
   their floors glowing. Fittings: the gun boxes on the pods' fronts, rails and hatches at their tails, the twin-hole boxes round
   the bulb, the cone's spikes, vents and grilles. The T39 egg-section tables stay only for the fuselage's and pods' collision
-  boxes. **Thinned (T94):** the mesh lofts a lean subset of the table (`sky_serpent.lean`): a station or ring point goes where the
+  boxes. **The light shells by their own faces** (2026-12-25): a loft through sections bends the canopy and a box hides a rod, so the
+  drawn mesh takes the fuselage's fore piece (its open mouth included), the deck, the dorsal housing with its U-shaped run of
+  windows, the strakes and the 30 fittings 0.1 m and longer from the table's "shells" (`parts/sky_serpent_shells.py`): the model's
+  corner points and faces, a fitting's thinned until a corner moves more than 1 cm (a rod: 3 % of its width), a pair standing halfway
+  between its two sides (they differ by millimeters). Round buttons are 14-sided. The measured skin that gives the mass, the frame
+  and the burial tests still takes the lofts and boxes. 21 984 triangles. **Thinned (T94):** the mesh lofts a lean subset of the table (`sky_serpent.lean`): a station or ring point goes where the
   rest stands in for it within 1 cm (`LEAN_TOL_M`; `LEAN_TOLS`: 2 cm on the fin, collars, keel, ridge, deck and pylon, 1.5 cm on
   the wing, 0.6 cm on the tail bulb and strakes, whose last fuselage section is small), a miss not counting where both lie 3 cm
   inside another shell. 14 658 triangles (34 748 at T93): the lofts 33 328 to 13 238, the 62 fittings unchanged (1 420); the gun
   bores (2026-11-30) brought it to 14 850. The burial tests, collision boxes, mass and frame stay the full table's (`placed_parts`).
-- **Fidelity (the 90 % rule).** Silhouettes: top 0.994, side 0.987, front 0.966; length 0.999, width 0.997, height 1.000 of the
+- **Fidelity (the 90 % rule).** With the shells drawn (2026-12-25): silhouettes 0.996, 0.994, 0.979; the 29 sections all pass; **per-piece
+  fill 59 of 66** (22 before), the other seven waived in `docs/milestones/m10/T93.md` and held by the Python test on the rows of the cut
+  that the model itself closes. Before: Silhouettes: top 0.994, side 0.987, front 0.966; length 0.999, width 0.997, height 1.000 of the
   model's (`.venv/bin/python3 -I tools/refview/compare.py references/Drazi_Sky_serpant_fighter_19m.stl drazi_sky_serpent --length
   19.12 --right=-x --up=+z --aft=+y`). **Sections per part** (`SECTION_PLANES`, 4 cm pixels, each IoU >= 0.90, checked by the
   Python test): the fuselage at 17 stations (0.92 to 0.995), the spine (0.984), each pod kind at four stations (0.95 to 0.99), the
@@ -46,17 +53,26 @@ launches are T17).
   bore's mouth, where it was (it moved under 1 cm with the centroid);
   a `weapons` mount `guns` (kind `gun`, weapon `sky_serpent_gun`), checked against `loadouts.json`; two `pods` `l` and `r`, the main
   at each wing pod's twin nozzles and a retro port under its front; twelve cosmetic `rcs` ports; `nav_lights` past the fins' tips,
-  on the spine, a lamp over it, the cabin glow at the eye under the canopy on the cone; the centre of mass on the drive's line.
+  on the spine, a lamp over it, the cabin glow at the eye; the centre of mass on the drive's line.
+- **Cockpit** (2026-12-25; `parts/drazi_sky_serpent_cockpit.py`; judging it is (H)). The eye sits in the front of the dorsal housing
+  (authored 0, 1.72, 4.22), level with the middle of its windows, and looks out through the model's own panes: the front one and the
+  long side one to either hand, open to 130 degrees off the nose. The nose lies below their sills, so the cockpit view leaves out the
+  fore fuselage, the housing and the middle fittings (`ROUND_THE_PILOT`: their paints are named `..._canopy`), the wing
+  roots and strakes where they reach into the cabin, and the front window's
+  middle bar, which would stand across the aim. The housing is small (its glass 0.3 m from the eye), so the cabin is drawn three times
+  as large about the eye: the same view, with room for the uniform screens (`screens`). Near-black, green-gray columns, yellow glyph
+  strips, green circuit boards, red-framed displays, a seat with lit slots; paints in `styles/drazi.COCKPIT`, glows in
+  `MeshMaterials.COCKPIT_GLOW`, its light baked in the vertex colors. The glyphs are our own.
 - **Collision.** 18 boxes named by part: the fuselage in three, each pod in two, the pylon, each wing in three, each fin.
 - **Chunks.** `hull` (fuselage, antennae), `wing_l`, `wing_r` (a wing with its fin and pod), `pod` (the ventral pod and its
   pylon); `damage_layout` `delta`.
 - **Look** (T93, Q111, lightened by T96, from the fighter's own stills in `references/ship references/drazi_sky_serpent/`; judging it is (H)).
-  `styles/drazi.SKY_SERPENT`: the Drazi pack's satin finish (metal 0.5, roughness 0.42, long plates with a mild tint, little wear,
+  `styles/drazi.SKY_SERPENT`: the Drazi pack's finish (long plates with a mild tint, little wear,
   the subtle seams after Q69) in a **light lilac-grey** (#ACA6B6; panels #A09AAA, the pylon and frames #6E6A78; T93's dusky #8E7AAA read too dark in the
   showcase, T96), **rust-red**
   (#7E3426) over the cone ahead of z 4.2 and the pods' first 1.4 m, the pods' gun bores' floors lit pale pink-white (glow 2.0; T93 painted the whole point), the twin
-  nozzles' throats orange, two rows of lit orange ports on each flank of the tail bulb (glow 3.0, 85 % lit), the canopy dark smoked
-  glass on the cone's top (z 2.0 to 3.4). No rings: T39's red-orange rings came from the Drazi capitals' stills and no Sky Serpent
+  nozzles' throats orange, two rows of lit orange ports on each flank of the tail bulb (glow 3.0, 85 % lit). The housing's
+  own windows are the only ones, dark smoked glass; the nose ahead of them is plain red. No rings: T39's red-orange rings came from the Drazi capitals' stills and no Sky Serpent
   still shows them (the capitals' `DRAZI` pack keeps them). Read across the stills, allowing for each shot's light: under a warm
   sun the hull is mauve to lilac (`Pasted image`, `Pasted image (4)`), under grey light near black with a green cast (`Pasted image
   (3)`), far off a dark lilac-grey (`Pasted image (2)`); `01.jpg` is washed orange; `02.jpg` shows a Drazi capital, not the
@@ -65,9 +81,11 @@ launches are T17).
   went light silver-grey with a faint lilac tint (the maintainer chose the stronger of two strengths). Sheets:
   `references/screenshots/M10-T93 Sky Serpent/compare_visual/sky_serpent_compare_visual.png` (each still beside the build at a
   near angle, the STL's views); `references/screenshots/M10-T96 Sky Serpent lighter/sky_serpent_lighter_sheet.png` (before,
-  #9C92AC and #ACA6B6 in the showcase's light, beside the stills). Left for (H): the lilac's exact shade, the ports' size and count, the canopy; the reference's small
+  #9C92AC and #ACA6B6 in the showcase's light, beside the stills). Left for (H): the lilac's exact shade, the ports' size and count; the reference's small
   fittings (vents, grilles, the pods' rails) are left out.
-- **Budget (Q38, a fighter).** 14 850 triangles of 40 000 (14 658 before the gun bores, 34 748 at T93, 4 536 at T39); 29.3 MB high, 7.3 MB low (the maps are unchanged in size). **Video memory measured** (oscar, Radeon R9 200 /
+- **Shine.** The gray skin is barer metal than the pack's, metal 0.66 and roughness 0.33, so it goes dark away from the light and carries a bright
+  band along the lit edge; the red paint keeps metal 0.5 and roughness 0.42 (`RED_FINISH`); the clear coat is 0.4 of the hulls' at roughness 0.5.
+- **Budget (Q38, a fighter).** 21 984 triangles of 40 000 (14 850 before the shells, 14 658 before the gun bores, 34 748 at T93, 4 536 at T39); 29.3 MB high, 7.3 MB low (the maps are unchanged in size). **Video memory measured** (oscar, Radeon R9 200 /
   Tahiti, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB high, 8 MB low.
 - **Mass and inertia from the hull.** The showing skin (about 427 m2: the measured shells overlap, so `visible_area` counts the
   kept surface samples, not every shell's area; `faction_fighter.mass_properties` takes it) at the Starfury's areal density gives

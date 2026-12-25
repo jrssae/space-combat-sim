@@ -374,7 +374,10 @@ class CentauriShuttleTests(CraftChecks, unittest.TestCase):
         self.assertGreater(starboard[0], 25.0)
         self.assertGreater(starboard[1], 5.0, "the tips stand high over the body")
 
-    def test_the_look_is_violet(self) -> None:
+    def test_the_look_is_violet_and_dull(self) -> None:
+        self.assertTrue(all((s["coat"], s["glint"]) == (cs_style.COAT, cs_style.GLINT) for s in self.manifest["mesh"]["surfaces"]))
+        orm = read_png(self.dir_a / self.manifest["mesh"]["surfaces"][0]["orm"])[..., :3].astype(float) / 255.0
+        self.assertGreater(np.percentile(orm[..., 1][(orm[..., 2] < 0.1) & (orm[..., 1] > 0.0)], 5), 0.55, "no glint on the paint, as in the stills")
         r, g, b = self.CRAFT.look.style.material("hull").albedo[:3]
         self.assertTrue(b > r > g)
 

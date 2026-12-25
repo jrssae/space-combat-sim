@@ -8,10 +8,13 @@ import unittest
 
 import numpy as np
 
+from ..assets.starfury_aurora_spec import STARFURY_COCKPIT, STARFURY_FUSELAGE
 from ..parts import cockpit
+from ..parts.wedge_fuselage import wedge_fuselage
 from ..styles.earthforce import EARTHFORCE as S
 
-SPEC = cockpit.CockpitSpec()
+SPEC = STARFURY_COCKPIT
+LOWER = SPEC.lower
 EYE = (0.0, 0.7, -3.85)
 FOCAL_PX = SPEC.focal_px
 
@@ -212,7 +215,67 @@ class CockpitInteriorTests(unittest.TestCase):
         elevation = np.degrees(np.arctan2(misses[:, 1], np.hypot(misses[:, 0], misses[:, 2])))
         self.assertLess(float(azimuth.max()), cockpit.PANE_AFT_DEG, "nothing open aft of the side panes")
         self.assertLess(float(elevation.max()), 37.5, "nothing open above the top bar")
-        self.assertGreater(float(elevation.min()), -45.0, "nothing open below the sills")
+        # Below the dash only the lower windows are open: ahead of the posts beside the pilot, and above the bar.
+        self.assertGreater(float(elevation.min()), -67.0, "nothing open below the bar")
+        below = elevation < -40.0
+        self.assertGreater(int(below.sum()), 100, "the lower windows are open")
+        self.assertLess(float(azimuth[below].max()), 62.0, "nothing open aft of their posts")
+
+    # --- the view down ------------------------------------------------------------------------
+    def test_the_lower_v_and_its_side_panes_are_open(self) -> None:
+        for y in np.linspace(LOWER.lip_y_px - 6.0, LOWER.bar_y_px + 6.0, 12):
+            half, outer = LOWER.opening_half_px(y), LOWER.strut_outer_px(y)
+            across = np.array([(x, y) for x in np.linspace(-half + 3.0, half - 3.0, 9)])
+            self.assertFalse(np.isfinite(self.hits(across)).any(), f"between the struts at {y:.0f}")
+            for sign in (-1.0, 1.0):
+                on_strut = np.array([(sign * (half + 6.0), y), (sign * 0.5 * (half + outer), y), (sign * (outer - 6.0), y)])
+                self.assertTrue(np.isfinite(self.hits(on_strut)).all(), f"a strut at {y:.0f}")
+                pane = np.array([(sign * (outer + 8.0), y), (sign * 600.0, y)])
+                self.assertFalse(np.isfinite(self.hits(pane)).any(), f"the side pane at {y:.0f}")
+
+    def test_the_dash_ends_below_its_screens_and_a_bar_ends_the_view_down(self) -> None:
+        for x in (-700.0, -400.0, 0.0, 400.0, 700.0):
+            self.assertTrue(np.isfinite(self.hits(np.array([(x, LOWER.lip_y_px + 3.0)]))).all(), f"the dash at {x}")
+        for x in (-600.0, 0.0, 600.0):
+            self.assertTrue(np.isfinite(self.hits(np.array([(x, LOWER.bar_y_px - 4.0)]))).all(), f"the bar at {x}")
+
+    def test_nothing_below_the_dash_is_a_screen_or_a_lamp(self) -> None:
+        points = self.triangles.mean(axis=1) - self.eye
+        ahead = points[:, 2] < -0.05
+        low = ahead & (points[:, 1] * FOCAL_PX < LOWER.lip_y_px * -points[:, 2])
+        self.assertGreater(int(low.sum()), 100)
+        shown = {name for name, is_low in zip(self.names, low) if is_low}
+        self.assertFalse([name for name in shown if "lamp" in name or "rim" in name or "_ind_" in name], shown)
+
+    def test_the_lower_windows_are_the_hulls_own_panes(self) -> None:
+        # Seen from the eye, every open direction below the dash leaves through the hull's glass or its frame bars: the middle through the
+        # keel pane, the sides through the lower ones, and the bars between those two lie behind the struts.
+        hull = wedge_fuselage(STARFURY_FUSELAGE, S).mesh
+        faces = hull.vertices[hull.faces]
+        names = [hull.materials[i].name for i in hull.face_material]
+        for y in np.linspace(LOWER.lip_y_px - 10.0, LOWER.bar_y_px + 10.0, 10):
+            half, outer = LOWER.opening_half_px(y), LOWER.strut_outer_px(y)
+            _, which = first_hit(self.eye, directions(np.array([(0.0, y), (0.5 * half, y)])), faces)
+            self.assertTrue(all(names[i].startswith("ef_canopy") for i in which), f"the window's own at {y:.0f}")
+            if y < -660.0:  # past the frame round the canopy's tip
+                self.assertTrue(all(names[i] == "ef_canopy_glass" for i in which), f"the keel pane at {y:.0f}")
+            _, side = first_hit(self.eye, directions(np.array([(x, y) for x in np.linspace(outer + 8.0, 600.0, 12)])), faces)
+            self.assertTrue(all(names[i].startswith("ef_canopy") for i in side), f"the lower pane at {y:.0f}")
+            xs = np.linspace(0.0, 500.0, 251)
+            _, row = first_hit(self.eye, directions(np.array([(x, y) for x in xs])), faces)
+            bar = [float(x) for x, i in zip(xs, row) if names[i] == "ef_canopy_frame"]
+            keel_bar = [x for x in bar if x < outer + 40.0]
+            if y < -660.0 and len(bar) < 100:  # not where a cross frame fills the row
+                self.assertTrue(keel_bar, f"the hull's bar at {y:.0f}")
+                self.assertLess(half - 12.0, min(keel_bar), f"the bar starts behind the strut at {y:.0f}")
+                self.assertLess(max(keel_bar), outer + 12.0, f"and ends behind it at {y:.0f}")
+
+    def test_a_cockpit_without_lower_windows_stays_closed_below(self) -> None:
+        mesh = cockpit.cockpit_interior(cockpit.CockpitSpec(), EYE, S)
+        rays = sphere(4000)
+        rays = rays[rays[:, 1] < -0.75]
+        distance, _ = first_hit(self.eye, rays, mesh.vertices[mesh.faces])
+        self.assertTrue(np.isfinite(distance).all())
 
     def test_the_shell_is_close_to_the_pilot(self) -> None:
         rays = sphere(2000)
@@ -220,6 +283,11 @@ class CockpitInteriorTests(unittest.TestCase):
         hit = np.isfinite(distance)
         self.assertGreater(float(distance[hit].min()), 0.12, "clear of the head and the near plane")
         self.assertLess(float(distance[rays[:, 2] > 0.5].max()), 1.5, "the bulkhead is just behind the pilot")
+
+    def test_the_sills_lamps_are_dark(self) -> None:
+        lamp = next(m for m in self.mesh.materials if m.name == "ef_cockpit_lamp")
+        self.assertLess(max(lamp.albedo), 0.03)
+        self.assertEqual(lamp.emissive_strength, 0.0)
 
     # --- what it is built from -----------------------------------------------------------------
     def test_the_parts_are_all_there(self) -> None:

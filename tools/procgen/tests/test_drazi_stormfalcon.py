@@ -96,6 +96,16 @@ class StormfalconBuildTests(unittest.TestCase):
             self.assertEqual(in_lane(faces, at, across), 0, f"nothing of the ship in the lane at {across}")
         self.assertGreater(in_lane(faces, at, 0.0, 20.0), 0, "a craft too big for the bay is seen to touch it")
 
+    def test_its_twelve_collar_discs_are_jets_that_blow_out_of_the_collars(self) -> None:
+        jets = self.hp["jets"]
+        self.assertEqual({s: sum(j["section"] == s for j in jets) for s in ("outer_pod_r", "outer_pod_l")}, {"outer_pod_r": 6, "outer_pod_l": 6})
+        for side in ("outer_pod_r", "outer_pod_l"):
+            own = [j for j in jets if j["section"] == side]
+            middle = np.mean([j["position"] for j in own], axis=0)
+            for jet in own:
+                self.assertGreater(float(np.dot(np.array(jet["position"]) - middle, jet["exhaust"])), 10.0, "outward")
+        np.testing.assert_allclose(np.sum([j["thrust"] for j in jets], axis=0), 0.0, atol=1e-6)
+
     def test_eight_nozzles_push_evenly_and_hold_no_light_of_their_own(self) -> None:
         engines = self.hp["engines"]
         self.assertEqual((len(engines), {e["share"] for e in engines}), (8, {0.125}))

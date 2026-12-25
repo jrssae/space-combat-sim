@@ -29,7 +29,7 @@ from ..parts import centauri_shuttle as cp
 from ..parts import centauri_shuttle_cockpit as cockpit
 from ..parts.ea_shuttle import drawn, hide
 from ..styles import Style
-from ..styles.centauri_shuttle import BRASS_SRGB, SHUTTLE_LOOK, Look
+from ..styles.centauri_shuttle import BRASS_SRGB, COAT, GLINT, SHUTTLE_LOOK, Look
 from .ea_shuttles import NAV_CLEARANCE_M, ROOT_PORT, Craft, Port, build_craft, no_docks
 
 ASSET_ID = "centauri_shuttle"
@@ -314,7 +314,8 @@ def cabin(eye: np.ndarray) -> tuple[Mesh, np.ndarray, dict[str, dict]]:
 CABIN = replace(SHUTTLE_LOOK.style, materials={**SHUTTLE_LOOK.style.materials, **centauri_cabin.cabin_materials()})
 CRAFT = Craft(ASSET_ID, 0.25, ("body", "stern", "wing_l", "wing_r"), SHUTTLE_LOOK, assemble, dress, cp.NOZZLE_Y,
               (("l", "left", "engine_l", cp.NOZZLE_EXIT_R), ("r", "right", "engine_r", cp.NOZZLE_EXIT_R)), 0.0,
-              (*cp.RETRO_AT, RETRO_R), ports, lights, joints, no_docks, drawn=drawn, cabin=cabin)  # fmt: skip
+              (*cp.RETRO_AT, RETRO_R), ports, lights, joints, no_docks, drawn=drawn, cabin=cabin,
+              surface=lambda: {"coat": dict(COAT), "glint": dict(GLINT)})  # fmt: skip
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

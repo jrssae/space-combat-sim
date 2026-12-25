@@ -1,10 +1,10 @@
-"""``drazi_sunhawk`` (197 m): the Drazi Sunhawk on the capital framework (``core/capital.py``; docs/assets-capital/ships/drazi_sunhawk.md).
+"""``drazi_sunhawk`` (350 m): the Drazi Sunhawk on the capital framework (``core/capital.py``; docs/assets-capital/ships/drazi_sunhawk.md).
 A cruiser by its budget class.
 
 The structure is ``parts/drazi_sunhawk_hull.py``: the source model's own faces ("badhaircut55", CC BY-NC-SA, under Git LFS in
-``assets/source/drazi_sunhawk``), closed and thinned, with its sections, collision, weapons and drive. The finish is a plain gray
-placeholder (``styles/drazi_sunhawk.py``): the paint and the lights are still to come. The built asset keeps the model's license
-(docs/third-party.md, "Reference-derived data").
+``assets/source/drazi_sunhawk``), closed and thinned, with its sections, collision, weapons and drive. The paint is
+``styles/drazi_sunhawk.py`` and ``parts/drazi_sunhawk_marks.py``. The built asset keeps the model's license (docs/third-party.md,
+"Reference-derived data").
 
 What the ship is, as decided (Q237, Q251 to Q253):
 
@@ -24,8 +24,9 @@ from ..core import collision as col
 from ..core.context import AssetOutputs, BuildContext
 from ..parts import capital as cp
 from ..parts import drazi_sunhawk_hull as hull
+from ..parts import drazi_sunhawk_marks as paint
 from ..parts import drazi_sunhawk_source as source
-from ..styles.drazi_sunhawk import drazi_sunhawk
+from ..styles.drazi_sunhawk import LIGHTS, drazi_sunhawk, marks, red
 
 ASSET_ID = "drazi_sunhawk"
 GENERATOR_VERSION = 1
@@ -71,9 +72,9 @@ def spec() -> cap.CapitalSpec:
         bridge=cap.Pose(BRIDGE),
         pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, walls_inside=True),),
         collision=BUDGET,
-        cover_tolerance_m=1.5,
-        cover_reach_m=6.0,
-        notes=("the finish is a plain placeholder: paint and lights are not made yet",),
+        markings=paint.markings(marks(), red(), LIGHTS, hull.UNIT),
+        cover_tolerance_m=2.0,
+        cover_reach_m=10.0,
     )
 
 

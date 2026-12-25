@@ -19,6 +19,7 @@ from ..core.color import capture_albedo
 from ..core.geometry import Material
 from . import SEAM_DEPTH_SHARE, SEAM_LINE_DARKNESS, SEAM_WIDTH_SHARE, Style
 from .ea_civilian import lin
+from .earthforce import EARTHFORCE
 
 GUNMETAL = 0x8C9299
 RING = 0xC8492A  # the red-orange rings
@@ -31,6 +32,20 @@ RUST = 0x7E3426  # its tail cone and pod tails
 PORT_GLOW_SRGB = 0xFFA060  # the lit ports in its nose
 TIP_GLOW_SRGB = 0xFFC8B4  # the pale pink-white glow in its pods' gun bores
 TIP_GLOW_STRENGTH = 2.0
+# The Sky Serpent's gray skin is barer metal than its red caps, as the stills show it: nearly black with a bright band along the lit edge. The skin's
+# metal and roughness, how much rougher and less metallic the red paint is (``RED_FINISH``), and the share and roughness of the clear coat.
+SKIN_METAL = 0.66
+SKIN_ROUGHNESS = 0.33
+RED_FINISH = {"rough": 0.09, "metal": -0.16}
+SERPENT_COAT = {"share": 0.4, "roughness": 0.5}
+
+# The Sky Serpent's cockpit (linear), after the stills of the show's Drazi cabins: near-black, green-gray columns, green boards, yellow strips
+# and red frames. ``MeshMaterials.cockpit`` in the game gives the lit ones their glow by name.
+COCKPIT = {
+    "dark": (0.007, 0.010, 0.009), "wall": (0.014, 0.021, 0.018), "metal": (0.030, 0.043, 0.037), "column": (0.040, 0.060, 0.050), "seat": (0.030, 0.034, 0.040),
+    "circuit": (0.018, 0.085, 0.055), "red": (0.30, 0.02, 0.015), "rim": (0.42, 0.50, 0.08), "trace": (0.22, 0.50, 0.05), "cell": (0.010, 0.055, 0.045),
+    "yellow": (0.72, 0.40, 0.03), "amber": (0.70, 0.25, 0.02), "scarlet": (0.60, 0.02, 0.015), "white": (0.70, 0.80, 0.74),
+}  # fmt: skip
 
 
 def _drazi() -> Style:
@@ -61,15 +76,18 @@ def _drazi() -> Style:
 
 def _sky_serpent() -> Style:
     """The capitals' pack with the fighter's own hull colours."""
-    dark = Material("ss_hull_dark", capture_albedo(LILAC_DARK), paneled=True, metallic=0.5, roughness=0.45)
+    dark = Material("ss_hull_dark", capture_albedo(LILAC_DARK), paneled=True, metallic=SKIN_METAL, roughness=SKIN_ROUGHNESS + 0.03)
     materials = {
         **DRAZI.materials,
-        "hull": Material("ss_hull", capture_albedo(LILAC), paneled=True, metallic=0.5, roughness=0.42),
-        "hull_panel": Material("ss_hull_panel", capture_albedo(LILAC_PANEL), paneled=True, metallic=0.5, roughness=0.42),
+        "hull": Material("ss_hull", capture_albedo(LILAC), paneled=True, metallic=SKIN_METAL, roughness=SKIN_ROUGHNESS),
+        "hull_panel": Material("ss_hull_panel", capture_albedo(LILAC_PANEL), paneled=True, metallic=SKIN_METAL, roughness=SKIN_ROUGHNESS),
         "hull_dark": dark,
         "stripe": Material("ss_stripe", capture_albedo(RUST), paneled=True, metallic=0.3, roughness=0.5),
         "canopy_frame": dark,
+        "canopy_bar": dataclasses.replace(dark, name="ss_canopy_bar"),
         "gun_glow": Material("ss_gun_glow", capture_albedo(0x141413), emissive=lin(TIP_GLOW_SRGB), emissive_strength=TIP_GLOW_STRENGTH),
+        **{f"cockpit_{part}": Material(f"ss_cockpit_{part}", color) for part, color in COCKPIT.items()},
+        **{role: m for role, m in EARTHFORCE.materials.items() if role.startswith("cockpit_ind_")},  # the state lamps the game lights by name
     }
     return dataclasses.replace(DRAZI, name="drazi_sky_serpent", materials=materials)
 
@@ -77,4 +95,4 @@ def _sky_serpent() -> Style:
 DRAZI = _drazi()
 SKY_SERPENT = _sky_serpent()
 
-__all__ = ["DRAZI", "GLOW_SRGB", "GUNMETAL", "LILAC", "PORT_GLOW_SRGB", "RING", "RING_DARK", "RUST", "SKY_SERPENT", "TIP_GLOW_SRGB", "TIP_GLOW_STRENGTH"]
+__all__ = ["DRAZI", "GLOW_SRGB", "GUNMETAL", "LILAC", "PORT_GLOW_SRGB", "RED_FINISH", "RING", "RING_DARK", "RUST", "SERPENT_COAT", "SKY_SERPENT", "TIP_GLOW_SRGB", "TIP_GLOW_STRENGTH"]

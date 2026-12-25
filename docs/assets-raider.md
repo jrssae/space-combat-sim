@@ -122,15 +122,16 @@ The game lights the textured hull from the scene (`docs/architecture.md` section
 The maintainer (2026-11-13): "the raider must look metallic, not plastic". Until generator 6 the paint was one flat roughness
 (`paint_roughness` 0.82, metallic 0): matte plastic. The colours stay as they were (the albedo maps are byte-identical); only the
 ORM map's roughness (green) and metal (blue) change, and the normal map keeps T15's option-A panel relief. `MeshAssets` reads
-both channels as before, with the `hull_sheen` clear coat on top.
+both channels as before, with 0.2 of the `hull_sheen` clear coat on top (`COAT` in the style, roughness 0.8). The show's raiders are
+matte: under the whole coat, over smoother housings, a hard white spot stood on the engine dome.
 
 | Material (role) | Where | Metallic | Roughness |
 |---|---|---|---|
-| `rd_hull` (hull) | the painted plating: wing skins, ridge | 0.45 | 0.50 |
-| `rd_hull_panel` (hull_panel) | darker panels, the wing's edge walls, vent backings, raised plates | 0.50 | 0.46 |
-| `rd_hull_metal` (hull_metal, new) | the engine housings: bare metal, the hull's colour | 0.72 | 0.34 |
-| `rd_hull_dark` (hull_dark) | louvre slats, intake vanes, dark end faces, tail pods | 0.75 | 0.36 |
-| `rd_stripe`, `rd_hazard` | the ochre band | 0.35 | 0.55 |
+| `rd_hull` (hull) | the painted plating: wing skins, ridge | 0.45 | 0.67 |
+| `rd_hull_panel` (hull_panel) | darker panels, the wing's edge walls, vent backings, raised plates | 0.50 | 0.65 |
+| `rd_hull_metal` (hull_metal, new) | the engine housings: bare metal, the hull's colour | 0.72 | 0.65 |
+| `rd_hull_dark` (hull_dark) | louvre slats, intake vanes, dark end faces, tail pods | 0.75 | 0.62 |
+| `rd_stripe`, `rd_hazard` | the ochre band | 0.35 | 0.68 |
 | `rd_hazard_dark` | (unused on the raider) | 0.30 | 0.60 |
 | `rd_nozzle` | nozzle bells | 0.90 | 0.28 |
 | `rd_nozzle_throat` | the glowing throats | 0.80 | 0.45 |
@@ -141,7 +142,7 @@ both channels as before, with the `hull_sheen` clear coat on top.
 
 On top of the materials, in both texture sets (`style.extra["metal_finish"]`, `textures.metal_finish`, opt-in per style):
 
-- **Per panel:** the painted materials' roughness steps by up to +-0.12 from one 0.9 m cell to the next and drifts +-0.06 within
+- **Per panel:** the painted materials' roughness steps by up to +-0.08 from one 0.9 m cell to the next and drifts +-0.06 within
   it (0.35 m noise), so a highlight breaks up instead of running across the wing. In the high set the drawn plates add their
   own +-0.12 per plate (the layouts' `sheen`, 0.07 to 0.08 before).
 - **Edges:** chipped edges are bare metal (roughness -0.25, metallic up to 0.85), as before.

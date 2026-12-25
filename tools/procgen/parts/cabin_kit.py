@@ -35,10 +35,15 @@ def beam(shell: _Shell, a: Sequence[float], b: Sequence[float], wide: float, dee
     return _Panel(shell, [p + deep * out + k for k in (0.0 * along, along, along + unit(side), unit(side))], mirrored)
 
 
-def cleared(mesh: Mesh) -> Mesh:
+def cleared(mesh: Mesh, faces: np.ndarray | None = None) -> Mesh:
     """A piece of the hull that reaches into the cabin or stands before its windows, its paints under names of the canopy's: the cockpit view
-    leaves these out, and the pilot sees the cabin and the sky, not the hull from inside."""
-    return replace(mesh, materials=tuple(m if "canopy" in m.name else replace(m, name=f"{m.name}_canopy") for m in mesh.materials))
+    leaves these out, and the pilot sees the cabin and the sky, not the hull from inside. ``faces``: only these (one flag each)."""
+    paints = tuple(m if "canopy" in m.name else replace(m, name=f"{m.name}_canopy") for m in mesh.materials)
+    if faces is None:
+        return replace(mesh, materials=paints)
+    if not faces.any():
+        return mesh
+    return replace(mesh, materials=mesh.materials + paints, face_material=mesh.face_material + len(paints) * faces)
 
 
 __all__ = ["beam", "cleared", "wall"]

@@ -77,7 +77,7 @@ license: no). The license audit of all 62 STLs (T148's first part) waits; from t
 | `brakiri_falkosi` | CC BY-NC-SA 4.0 | 6 128 | fighter, 40 000 | built on it (T40), rounded to 34 112 |
 | `vorlon_fighter` | CC BY-NC-SA 4.0 | 43 834 | fighter, 40 000 | built on it (T42), thinned to 38 838 |
 | `drakh_raider` | CC BY-NC-SA 4.0 | 31 020 | cruiser, 60 000 | built on it (T40), 56 470 |
-| `drazi_sunhawk` | CC BY-NC-SA | 134 812 | cruiser, 60 000 | built on it (T29), thinned to 48 081 |
+| `drazi_sunhawk` | CC BY-NC-SA | 134 812 | cruiser, 60 000 | built on it (T29), thinned to 48 100 |
 | `drazi_warbird` | CC BY | 92 725 | cruiser, 60 000 | built on it (T59), thinned to 51 120 |
 | `drazi_stormfalcon` | CC BY-NC-SA | 358 283 | capital, 100 000 | built on it (T30), thinned to 99 404 |
 | `cargo_pod_craft` | CC BY-NC-SA 4.0 | 5 881 | small craft | move |

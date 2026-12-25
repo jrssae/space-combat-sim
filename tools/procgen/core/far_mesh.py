@@ -555,6 +555,8 @@ def _far_surface(surface: Mapping[str, Any], stem: str, hull_shader: bool = Fals
     out = {k: v for k, v in surface.items() if k not in ("detail", "world_detail", "edge_band", "band")}  # the band is baked in its maps
     if hull_shader and "shader" in surface.get("world_detail", {}):
         out["world_detail"] = {"shader": surface["world_detail"]["shader"], "tiles": False}
+        if surface["world_detail"].get("lacquer", False):  # its maps carry the hull's
+            out["world_detail"]["lacquer"] = True
     out.update({key: f"{stem}_{key}.png" for key in MAP_KEYS})
     out["blend"] = False
     out["transmittance"] = 0.0

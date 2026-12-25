@@ -23,6 +23,7 @@ const EXPECTED: Dictionary = {
 	&"narn_gquan": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"drazi_stormfalcon": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"drakh_raider": [&"attack", &"escort", &"hold", &"sitrep"],
+	&"drazi_sunhawk": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"drazi_warbird": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"brakiri_avioki": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_battlecrab": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],

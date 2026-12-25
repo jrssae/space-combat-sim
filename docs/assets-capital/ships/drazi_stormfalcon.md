@@ -24,7 +24,7 @@
 | Waist, well, conduit, keel | z 458 to 664 | the model's; the well over the waist is the solar cannon's machinery |
 | Bulb and its cage | z 612 to 820 | the model's; the bulb is a closed shell inside an open cage |
 | Engines, eight | two at the end of each inner pod (z 598) and each outer pod (z 600) | the model's outlets; all are mains |
-| Collar discs | round the outer pods' noses, z 372 | the model's; maneuvering thrusters, drawn but with no jets of their own |
+| Collar discs | round the outer pods' noses, z 372 | the model's; twelve maneuvering jets (`jets[]`), each straight out of its collar, with short plumes as the ship turns |
 
 - **Changed in the model:** every shell is closed (`core/shell_close.py`) and thinned. First the hairline cracks in from its rims are shut;
   a rim that bends out of a plane is closed 3 m inside the part it stands in, since a filling flush with the skin draws dark teeth there.

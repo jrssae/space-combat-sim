@@ -10,8 +10,9 @@ never committed), held to the 90 % rule. Its pointed cone is the bow and the rou
 had them the other way round). Authored frame, metres: the reference's ship frame, the cone's tip at z = 0 and +z aft (Godot's -Z
 forward), x and y on the reference's box centre:
 
-* a long fuselage from a pointed cone (the canopy on its top, spikes reaching forward) to a round tail bulb, a dorsal spine along
+* a long fuselage from a pointed cone (spikes reaching forward) to a round tail bulb, a dorsal spine along
   its top;
+* a dorsal housing with a U-shaped run of windows, the pilot's cabin behind them (``parts/drazi_sky_serpent_cockpit.py``);
 * two gull wings rising from its flanks to a gun pod each (x +-4.5, y +1.8), a short fin outboard of each pod;
 * a third gun pod under the tail on a pylon; each pod's gun in its pointed front, twin drive nozzles in its blunt tail.
 
@@ -33,10 +34,14 @@ import numpy as np
 from ..core.color import capture_albedo
 from ..core.context import AssetOutputs, BuildContext
 from ..core.geometry import Mesh, lathe
+from ..core.obj import write_obj
 from ..core.sampling import sample_mesh
 from ..core.textured_mesh import TexturedPart, phase_steps
 from ..core.textures import Marking
 from ..parts import Anchor, Part, layouts
+from ..parts import drazi_sky_serpent_cockpit as cockpit
+from ..parts import sky_serpent_shells as shells
+from ..parts.cabin_kit import cleared
 from ..parts.frazi import retro_port
 from ..parts.nial import plate
 from ..parts.propulsion import pilot_tags
@@ -44,14 +49,14 @@ from ..parts.sentri import SpanStation, span_boxes
 from ..parts.sky_serpent import (LEAN_TOL_M, EggStation, Hidden, bored_pod, egg_boxes, fittings, gun_mouth, lean, measured, measured_loft, measured_rings,
                                  measured_solid, ring_boxes, shifted)
 from ..styles import Style
-from ..styles.drazi import PORT_GLOW_SRGB, RUST, SKY_SERPENT
+from ..styles.drazi import PORT_GLOW_SRGB, RED_FINISH, RUST, SERPENT_COAT, SKY_SERPENT
 from ..styles.ea_civilian import lin
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
 
 ASSET_ID = "drazi_sky_serpent"
 STYLE = SKY_SERPENT
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 
 # The reference model: its file's axes onto (right, up, aft) at T01's length (Q106); the 90 % rule scores against it.
@@ -92,8 +97,6 @@ BODY = _eggs((
     (16.92, 1.506, -0.513, 1.727, 0.605, 1.2), (17.52, 1.292, -0.324, 1.488, 0.611, 1.3), (18.12, 0.994, -0.018, 1.273, 0.613, 1.3),
     (18.52, 0.698, 0.175, 1.079, 0.612, 1.5), (18.82, 0.409, 0.375, 0.88, 0.616, 1.0), (18.99, 0.12, 0.52, 0.72, 0.62, 1.0),
 ))  # fmt: skip
-GLASS_Z = (2.0, 3.4)  # the canopy along the cone's top
-GLASS_UP = 0.7  # how squarely up the glazed surface faces
 # A gun pod from its pointed front (z = 0), centred on y = 0: every pod is this one, moved.
 POD = _eggs((
     (0.0, 0.05, -0.03, 0.03, 0.0, 2.0), (0.07, 0.415, -0.222, 0.222, 0.0, 3.0), (0.27, 0.62, -0.358, 0.358, 0.0, 3.0),
@@ -107,7 +110,8 @@ VENTRAL_POD = (0.0, -1.775, 8.35)  # x, y, z of a pod's pointed front
 WING_POD = (4.514, 1.775, 2.78)
 BORE_DX = 0.326  # the twin drive bores either side of a pod's centre, sunk into its blunt tail
 BORE_R = 0.25
-BORE_FROM = 9.72  # from the pod's front
+BORE_FROM = 9.74  # from the pod's front
+SKIN_BORE_FROM = 9.72  # the same on the measured skin, which the mass comes from
 # Each pod's gun: a round bore in its pointed front's face (0.57 m by 0.30 m, already blunt), a dark barrel whose floor carries the
 # pale glow T93 painted over the whole tip; the muzzle sits at the bore's mouth.
 GUN_BORE_R = 0.11
@@ -153,7 +157,10 @@ CENTRE_SHELLS = (("body_aft", "body_aft", "hull"), ("dorsal", "dorsal", "hull_pa
 CENTRE_TABLE = {"body": "body_fore", **{part: name for name, part, _ in CENTRE_SHELLS}, "pod": "pod_ventral", "pylon": "pylon"}
 SIDE_TABLE = {"wing": "wing", "fin": "fin", "strake": "strake", "pod": "pod"}
 POD_HALF = (0.95, 0.57)  # a pod's half width and half height
-EYE = (0.0, 1.2, 2.03)  # under the canopy's front, ahead of the cone's inner wall that filled the view farther back (M10-T97)
+EYE = cockpit.EYE
+# The hull round the cabin: below the windows' sills from the pilot's eye, or the housing itself. The cockpit view leaves it out, and
+# what else reaches into the cabin (the wings' roots, the strakes).
+ROUND_THE_PILOT = ("body", "dorsal", "fittings")
 MAIN_R, RETRO_R = 0.35, 0.1
 
 
@@ -181,7 +188,7 @@ def _pod(style: Style, name: str, at: tuple[float, float, float], shell: str, hi
     rings = lean(measured_rings(shell)[1], 2, hidden, tol)
     hull = style.material("hull")
     mesh = Mesh.concatenate([
-        bored_pod(rings, BORE_DX, BORE_R, z + BORE_FROM, hull, style.material("nozzle"), style.material("nozzle_throat"), open_front=True),
+        bored_pod(rings, BORE_DX, BORE_R, z + (SKIN_BORE_FROM if tol is None else BORE_FROM), hull, style.material("nozzle"), style.material("nozzle_throat"), open_front=True),
         gun_mouth(rings[0], (x, y), GUN_BORE_R, GUN_BORE_DEPTH_M, hull, style.material("bore"), style.material("gun_glow")),
     ])
     front, tail = float(rings[0][0, 2]), float(rings[-1][0, 2])
@@ -222,27 +229,41 @@ def _fitting_sets() -> tuple[list, list, list]:
 Tol = Callable[[str], float | None]  # a table's lean tolerance (None: the full table)
 
 
-def _centre_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol) -> list[Part]:
+def _fittings(style: Style, boxes: list, role: str, name: str, on: Callable[[Sequence[float]], bool], full: bool) -> Part:
+    """One body's fittings: its boxes for the measured skin (``full``), else the short ones' and the long ones' own faces."""
+    if full:
+        return fittings(style.material(role), boxes, name)
+    return shells.fittings(style, boxes, role, name, on)
+
+
+def _centre_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol, full: bool) -> list[Part]:
     hull = style.material("hull")
-    body, _ = measured_loft("body_fore", hull, "body", hidden("body"), tol("body_fore"))
-    body = Part("body", body.mesh, {"eye": Anchor(EYE, (0.0, 0.0, -1.0))}, egg_boxes(BODY, ((0, 9), (9, 20), (20, 29)), ""))
+    body = measured_loft("body_fore", hull, "body", hidden("body"), None)[0].mesh if full else shells.body(style)
+    body = Part("body", body, {"eye": Anchor(EYE, (0.0, 0.0, -1.0))}, egg_boxes(BODY, ((0, 9), (9, 20), (20, 29)), ""))
     parts = [body]
+    if not full:
+        parts.append(Part("dorsal", shells.housing(style)))
     for name, part, material in CENTRE_SHELLS:
+        if not full and part in ("dorsal", "deck"):  # the housing above; the deck is part of the drawn fuselage
+            continue
         parts.append(measured_loft(name, style.material(material), part, hidden(part), tol(name))[0])
     pod = _pod(style, "pod", VENTRAL_POD, "pod_ventral", hidden("pod"), tol("pod_ventral"))
     pylon, rings = measured_loft("pylon", style.material("hull_dark"), "pylon", hidden("pylon"), tol("pylon"))
     pylon = Part("pylon", pylon.mesh, collision=ring_boxes(rings, (), "pylon"))
     centre, ventral, _ = _fitting_sets()
-    return [*parts, pod, pylon, fittings(style.material("barrel"), centre, "fittings"), fittings(style.material("hull_dark"), ventral, "pod_fit")]
+    on_pod = lambda box: _near(box, VENTRAL_POD, 0.15)  # noqa: E731
+    off_pods = lambda box: not on_pod(box) and not _near(box, WING_POD, 0.15)  # noqa: E731
+    return [*parts, pod, pylon, _fittings(style, centre, "barrel", "fittings", off_pods, full),
+            _fittings(style, ventral, "hull_dark", "pod_fit", on_pod, full)]
 
 
-def _starboard_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol) -> list[Part]:
+def _starboard_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol, full: bool) -> list[Part]:
     hull = style.material("hull")
     wing, _ = measured_loft("wing", hull, "wing", hidden("wing_r"), tol("wing"))
     wing = Part("wing", wing.mesh, collision=span_boxes(WING, ((0, 1), (1, 5), (5, 9)), "span"))
     fin, _ = measured_loft("fin", style.material("hull_panel"), "fin", hidden("fin_r"), tol("fin"))
     fin = Part("fin", fin.mesh, collision=span_boxes(FIN, ((0, 6),), "span"))
-    strake, _ = measured_loft("strake", style.material("hull_panel"), "strake", hidden("strake_r"), tol("strake"))
+    strake = measured_loft("strake", style.material("hull_panel"), "strake", hidden("strake_r"), None)[0] if full else Part("strake", shells.strake(style))
     pod = _pod(style, "pod", WING_POD, "pod", hidden("pod_r"), tol("pod"))
     x, y, z = WING_POD
     retro = retro_port(RETRO_R, style).translated((x, y - 0.6, z + 1.2))
@@ -251,7 +272,7 @@ def _starboard_parts(style: Style, hidden: Callable[[str], Hidden], tol: Tol) ->
                {**pod.anchors, "retro": retro.anchor("exit"), "main": Anchor(main_at, (0.0, 0.0, 1.0)), "center": Anchor((x, y, z + 0.5 * POD_LENGTH))},
                pod.collision)
     _, _, starboard = _fitting_sets()
-    return [wing, fin, strake, pod, fittings(style.material("hull_dark"), starboard, "pod_fit")]
+    return [wing, fin, strake, pod, _fittings(style, starboard, "hull_dark", "pod_fit", lambda box: _near(box, WING_POD, 0.15), full)]
 
 
 def visible_area(placed: list[Placed], spacing: float) -> float:
@@ -312,17 +333,19 @@ def _buried(tests: dict[str, Callable[[np.ndarray, float], np.ndarray]], name: s
 def build_parts(style: Style, ctx: BuildContext, spacing: float, full: bool = False) -> list[Placed]:
     """Every part in the authored frame, sampled, the port side mirrored from the starboard one (so the set is exactly symmetric);
     samples inside another body are dropped, and the lean lofts may cut through what another body buries. ``full``: the lofts
-    through the whole table, the measured skin the mass and the frame come from."""
+    through the whole table and every fitting's box, the measured skin the mass and the frame come from."""
     tests = _burial_tests()
     hidden = lambda name: _buried(tests, name, LEAN_BURIED_M)  # noqa: E731
     tol = lambda table: None if full else LEAN_TOLS.get(table, LEAN_TOL_M)  # noqa: E731
-    centre_parts = _centre_parts(style, hidden, tol)
-    side_parts = _starboard_parts(style, hidden, tol)
+    centre_parts = _centre_parts(style, hidden, tol, full)
+    side_parts = _starboard_parts(style, hidden, tol, full)
     surface = layouts.sky_serpent([p.name for p in centre_parts] + [f"{p.name}_r" for p in side_parts])
 
     def placed(part: Part, symmetric: bool) -> Placed:
         samples = sample_mesh(part.mesh, spacing, ctx.rng("surface", part.name))
         samples = samples.subset(~_buried(tests, part.name, BURIED_MARGIN_M)(samples.positions))
+        if not full:
+            part = dataclasses.replace(part, mesh=cleared(part.mesh, None if part.name in ROUND_THE_PILOT else cockpit.reaching_in(part.mesh, EYE)))
         return Placed(part, samples.symmetrized("x") if symmetric else samples)
 
     out = [placed(p.renamed(p.name, group="hull").with_seams(surface[p.name].mirrored_too()), True) for p in centre_parts]
@@ -330,6 +353,8 @@ def build_parts(style: Style, ctx: BuildContext, spacing: float, full: bool = Fa
         right = placed(part.renamed(f"{part.name}_r").with_seams(surface[f"{part.name}_r"]), False)
         left = Placed(right.part.mirrored("x").renamed(f"{part.name}_l"), right.samples.mirrored("x"))
         out += [right, left]
+    if not full:
+        out.append(Placed(Part("cockpit_interior", cockpit.interior(EYE, style), group="hull"), None, hull=False))
     return out
 
 
@@ -345,14 +370,6 @@ def chunk_of(part_name: str) -> str:
 
 
 # --- paint ----------------------------------------------------------------------------------------------------------------
-def glass_cover(points: np.ndarray, normals: np.ndarray, offset: np.ndarray) -> np.ndarray:
-    """The canopy (centred frame): the cone's upward faces between ``GLASS_Z``, a dark frame line across it."""
-    a = points + offset
-    within = np.clip((a[:, 2] - GLASS_Z[0]) / 0.05, 0.0, 1.0) * np.clip((GLASS_Z[1] - a[:, 2]) / 0.05, 0.0, 1.0)
-    frame = np.abs(a[:, 2] - 2.6) > 0.06
-    return within * frame * (normals[:, 1] > GLASS_UP)
-
-
 def _ahead_of(z0: float):
     """Paint cover ahead of ``z0`` (centred frame), its edge softened over 5 cm."""
     return lambda q, n: np.clip((z0 - q[:, 2]) / 0.05, 0.0, 1.0)
@@ -360,28 +377,33 @@ def _ahead_of(z0: float):
 
 def markings_for(placed: list[Placed], offset: np.ndarray) -> dict[str, tuple[Marking, ...]]:
     """What the maps paint on each part beyond its plating (centred frame), as the Sky Serpent's stills show it: the rust-red
-    cone with its canopy, the pods' rust-red fronts (their guns' bores glow), the tail bulb's lit ports, soot behind the drive."""
+    cone, the pods' rust-red fronts (their guns' bores glow), the tail bulb's lit ports, soot behind the drive."""
     off = np.asarray(offset, dtype=float)
-    rust, glass = capture_albedo(RUST), STYLE.material("canopy_glass").albedo
+    rust = capture_albedo(RUST)
     out: dict[str, tuple[Marking, ...]] = {}
-    cone = Marking.paint("", tuple(rust), _ahead_of(CONE_Z - float(off[2])))
+
+    def red(part: str, cover: Callable[[np.ndarray, np.ndarray], np.ndarray]) -> tuple[Marking, ...]:
+        """Red paint and its own finish: less bare than the gray skin's."""
+        return (Marking.paint(part, tuple(rust), cover), Marking.finish(part, RED_FINISH["rough"], cover, RED_FINISH["metal"]))
+
+    cone = _ahead_of(CONE_Z - float(off[2]))
     for p in placed:
         name = p.part.name
         if name in ("pod", "pod_r", "pod_l"):
             front = p.part.anchor("muzzle").position
-            marks = [Marking.paint(name, tuple(rust), _ahead_of(float(front[2]) + POD_TIP_M))]
+            marks = [*red(name, _ahead_of(float(front[2]) + POD_TIP_M))]
             if "main" in p.part.anchors:
                 main = p.part.anchor("main")
                 marks.append(Marking.soot(name, main.position, main.direction, 0.45, 0.5, 0.6))
             out[name] = tuple(marks)
-        elif name in ("body", "deck"):
-            out[name] = (dataclasses.replace(cone, part=name), Marking.paint(name, tuple(glass), lambda q, n: glass_cover(q, n, off)))
         elif name == "body_aft":
             (z, y), size, pitch, port = PORTS
             out[name] = tuple(Marking.windows(name, np.array((0.0, y, z)) - off, (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (side, 0.0, 0.0), size,
                                               pitch, port, lin(PORT_GLOW_SRGB), PORT_STRENGTH, lit=PORTS_LIT) for side in (1.0, -1.0))
-        elif name in ("strake_r", "strake_l", "keel", "dorsal"):
-            out[name] = (dataclasses.replace(cone, part=name),)
+        elif name == "dorsal":  # the housing's front is red round its windows, never over them
+            out[name] = red(name, lambda q, n: cone(q, n) * ~shells.on_glass(q + off))
+        elif name in ("body", "strake_r", "strake_l", "keel"):
+            out[name] = red(name, cone)
     return out
 
 
@@ -464,6 +486,8 @@ def hardpoints(placed: list[Placed], offset: np.ndarray, chunks: list[dict[str, 
             "cabin": rounded(eye.position),
             "cabin_range_m": NAV_CABIN_RANGE_M,
         },
+        "screens": {name: {key: rounded(screen[key]) for key in ("center", "size", "normal", "up")} | {"corner": round(float(screen["corner"]), 5)}
+                    for name, screen in cockpit.screens(eye.position).items()},
         "chunks": [{**c, "joint": rounded(joints[c["name"]])} for c in chunks],
     }
 
@@ -485,7 +509,13 @@ def build(ctx: BuildContext) -> AssetOutputs:
     if spacing <= 0.0:
         raise ValueError("spacing must be positive")
     placed, skin, offset = placed_parts(ctx, spacing)
-    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M)
+    interior = next(p.part.mesh for p in placed if p.part.name == "cockpit_interior")
+    ctx.out_dir.mkdir(parents=True, exist_ok=True)
+    cabin, light = cockpit.lit(interior, np.array(EYE) - offset)
+    comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
+    # The light's square root keeps its dark steps fine in the 8 bits a vertex color has.
+    paths = write_obj(ctx.out_dir / "cockpit_interior.obj", cabin, "cockpit_interior", comments, colors=np.sqrt(light))
+    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M, extra_paths=tuple(paths), coat=SERPENT_COAT)
     return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset),
                          lambda chunks: hardpoints(placed, offset, chunks, spacing, skin))
 

@@ -15,6 +15,11 @@ uniform float emission_energy = 1.0;
 // `settings.hull_sheen`: a clear coat over the paint (MeshAssets sets both).
 uniform float sheen = 0.0;
 uniform float sheen_roughness = 0.35;
+// The atlas's lacquer: how far a plate of paint is lacquered, 1 less the ORM map's red. It shines twice as bright as paint, its coat's
+// glint spread wide, so the sun runs over a band of plates as a broad white glint.
+uniform bool lacquered = false;
+const float LACQUER_SPECULAR = 1.0;
+const float LACQUER_SPREAD = 0.12;
 
 // The tiles: colour (red the albedo factor, green the roughness shift about 0.5, blue the cavity) and normal (RG), 2 x 2 variants.
 uniform sampler2D fine_colour_map : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -122,7 +127,7 @@ void fragment() {
 	// The bake marks the texels to lay flat in their facet in the occlusion channel, which the station's hull does not use.
 	vec3 face = normalize(cross(dpx, dpy));
 	face = dot(face, v_nrm) < 0.0 ? -face : face;
-	float flat_facet = 1.0 - step(0.5, orm.r);
+	float flat_facet = 1.0 - step(0.5, orm.r);  // read with the tiles alone; a lacquered hull has none
 	// Without tiles, neutral detail: no tone, no tilt, no roughness shift.
 	vec3 fine = vec3(1.0, 0.5, 1.0);
 	vec3 panel = vec3(1.0, 0.5, 1.0);
@@ -147,6 +152,8 @@ void fragment() {
 	float edge_on = hull_edge_on(NORMAL, VIEW);
 	ROUGHNESS = hull_edge_roughness(clamp(rough, 0.04, 1.0), edge_on);
 	METALLIC = orm.b;
+	float lacquer = lacquered ? 1.0 - orm.r : 0.0;
+	SPECULAR = mix(0.5, LACQUER_SPECULAR, lacquer);
 
 	// The atlas's normal as Godot applies a normal map, then the tiles' tilt from the piece's space into the view's.
 	vec2 nm = texture(normal_map, UV).rg * 2.0 - 1.0;
@@ -159,7 +166,7 @@ void fragment() {
 	// The coat follows the atlas's paint only (M7-T24: the tiles' roughness broke the sun's glint up into grain).
 	float on_paint = (1.0 - smoothstep(0.62, 0.78, orm.b)) * clamp((0.85 - orm.g) / 0.35, 0.0, 1.0);
 	CLEARCOAT = sheen * on_paint * (1.0 - edge_on);
-	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5), 0.1, 1.0);
+	CLEARCOAT_ROUGHNESS = clamp(sheen_roughness + (orm.g - 0.5) + LACQUER_SPREAD * lacquer, 0.1, 1.0);
 	EMISSION = texture(emissive_map, UV).rgb * emission_energy;
 	if (flood_count > 0) {
 		// A flood lights the paint as a lamp would: its cone with a soft edge, even over most of its throw, the surface turned to it.

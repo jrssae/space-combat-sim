@@ -3,8 +3,12 @@
 The reference (``references/Drazi_Sky_serpant_fighter_19m.stl``, gitignored, on the maintainer's machine) is built of separate
 shells: the fuselage in two pieces, its strakes, dorsal housing, ridge, keel and collars, the wings, fins, pylon, three pods and
 their small fittings. Each big shell is re-measured as a loft through half-breadth sections (at each station its floor and top, and its
-left and right edges at fixed heights between them); each small fitting as its box, or a bar where it is round. Nothing of the mesh is copied, only
-the measured numbers (as the Omega's tables, Q104).
+left and right edges at fixed heights between them); each small fitting as its box, or a bar where it is round. The ship's mass, frame
+and collision come from these.
+
+What a loft or a box cannot hold is also copied as it is, corner points and faces of the starboard half (``shells``), for the drawn mesh:
+the fuselage's fore piece with its open mouth and the deck set into it, the dorsal housing with its run of windows, and the fittings of
+``FITTING_M`` and longer (the nose's rods, grilles, rails, hatches, boxes, thruster collars), the dense ones thinned.
 
     .venv/bin/python3 -I tools/refview/sky_serpent_measure.py
 """
@@ -20,6 +24,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1].parent
 sys.path.insert(0, str(ROOT))
 
+from tools.procgen.core.decimate import decimate  # noqa: E402
+from tools.procgen.core.stl_clean import welded  # noqa: E402
+from tools.procgen.parts.ea_nova_source import clipped  # noqa: E402
 from tools.refview import refview  # noqa: E402
 from tools.refview.hull_measure import crossings_h, crossings_r, slice_segments  # noqa: E402
 
@@ -59,6 +66,24 @@ LOFTS = (
 )
 BOX_TOL_M = 0.2
 MIN_PIECE_TRIS = 10
+MIN_PIECE_M2, FLAT_M = 1e-4, 1e-3
+# The shells copied by their faces: the name, then each one's box center and width.
+COPIED = (
+    ("body", ((0.0, 0.6, 7.03, 3.54), (0.0, 1.25, 6.96, 3.4))),
+    ("dorsal", ((0.0, 1.74, 7.61, 2.58),)),
+    ("strake", ((1.17, 0.75, 9.75, 1.84),)),
+    ("mullion", ((0.0, 1.74, 3.89, 0.03),)),
+)
+COPIED_TOL_M = 0.02
+# The dorsal housing's window panes: its big steep faces up there, ahead of the housing's shoulder (the glass sits in their frames' recesses).
+PANE_AFT_Z, PANE_FOOT_Y, PANE_M2, PANE_UP = 6.0, 1.65, 0.03, 0.6
+FITTING_M = 0.1  # a fitting at least this long is copied, a shorter one is drawn as its box or bar
+THIN_TRIS = (40, 60, 80, 110, 140, 180, 230, 290, 360, 450)  # a copied fitting is thinned to the first of these that keeps its corners within ``THIN_TOL_M``
+THIN_TOL_M = 0.009
+THIN_TOL_SHARE = 0.03  # and within this share of a small one's length
+THIN_TOL_THICK = 0.03  # or of a thin one's middle size, so a rod stays round
+DISC_M = 0.3
+MIDDLE_M = 0.003  # corners this near the middle line sit on it
 
 
 def _centre(lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
@@ -126,6 +151,68 @@ def is_round(lo: np.ndarray, hi: np.ndarray) -> int:
     return int(size[1] > 0 and abs(size[1] - size[0]) / size[1] < 0.2 and size[2] > 2.0 * size[1])
 
 
+def off_surface(points: np.ndarray, tris: np.ndarray) -> float:
+    """How far the farthest of some points stands from a surface."""
+    a, ab, ac = tris[:, 0], tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
+    normal = np.cross(ab, ac)
+    double = np.maximum((normal * normal).sum(axis=1), 1e-18)
+    ap = points[:, None] - a[None]
+    v = (np.cross(ap, ac[None]) * normal).sum(axis=2) / double
+    w = (np.cross(ab[None], ap) * normal).sum(axis=2) / double
+    inside = (v >= 0.0) & (w >= 0.0) & (v + w <= 1.0)
+    far = np.where(inside, np.abs((ap * normal).sum(axis=2)) / np.sqrt(double), np.inf)
+    for k in range(3):
+        p, q = tris[:, k], tris[:, (k + 1) % 3]
+        along = q - p
+        t = np.clip(((points[:, None] - p) * along).sum(axis=2) / np.maximum((along * along).sum(axis=1), 1e-18), 0.0, 1.0)
+        far = np.minimum(far, np.linalg.norm(points[:, None] - p - t[..., None] * along, axis=2))
+    return float(far.min(axis=1).max())
+
+
+def thinned(points: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """A fitting with as few faces as keep its shape."""
+    size = np.sort(np.ptp(points, axis=0))
+    tol = min(THIN_TOL_M, THIN_TOL_SHARE * float(size[2]), THIN_TOL_THICK * float(size[1]))
+    for count in THIN_TRIS:
+        if count >= len(faces):
+            break
+        fewer = decimate(points, faces, count)
+        if max(off_surface(points, fewer[0][fewer[1]]), off_surface(fewer[0], points[faces])) < tol:
+            return fewer
+    return points, faces
+
+
+def mirror_slip(lo: np.ndarray, hi: np.ndarray, boxes: dict) -> float:
+    """How far a starboard fitting moves along x to sit halfway to its port twin's mirror place: the model's pairs differ by a few millimeters."""
+    if lo[0] < 0.0:
+        return 0.0
+    mirrored = [_centre(a, b) * [-1.0, 1.0, 1.0] - _centre(lo, hi) for a, b in boxes.values() if np.allclose(b - a, hi - lo, atol=MIDDLE_M)]
+    near = [float(d[0]) for d in mirrored if np.abs(d).max() < MIDDLE_M]
+    return 0.5 * near[0] if near else 0.0
+
+
+def copied(tris: np.ndarray, thin: bool = False) -> dict:
+    """A shell by its corner points and faces (millimeters rounded), its starboard half alone where it straddles the middle line."""
+    points, faces = welded(tris)
+    if thin:
+        points, faces = thinned(points, faces)
+    points = np.where(np.abs(points) * [1.0, 0.0, 0.0] + [0.0, 1.0, 1.0] < MIDDLE_M, 0.0, points)
+    half = points[faces]
+    middle = bool(points[:, 0].min() < -MIDDLE_M)
+    if middle:
+        half = clipped(half, 0, 0.0, above=True)
+    points, faces = welded(np.round(half, 3), 1e-3)
+    faces = faces[(faces != np.roll(faces, 1, axis=1)).all(axis=1)]
+    return {"middle": middle, "points": [[round(float(x), 3) + 0.0 for x in p] for p in points], "faces": faces.tolist()}
+
+
+def panes(tris: np.ndarray) -> np.ndarray:
+    """Which of the dorsal housing's faces are its windows' glass."""
+    normal, middle = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), tris.mean(axis=1)
+    double = np.linalg.norm(normal, axis=1)
+    return (0.5 * double > PANE_M2) & (normal[:, 1] < PANE_UP * double) & (middle[:, 1] > PANE_FOOT_Y) & (middle[:, 2] < PANE_AFT_Z)
+
+
 def main() -> int:
     raw, _ = refview.read_stl(STL)
     ref, _ = refview.to_ship_frame(raw, refview.file_rotation(*MAPPING), LENGTH_M)
@@ -141,14 +228,35 @@ def main() -> int:
         kind = "polar" if name in POLAR else "hb"
         lofts[name] = {"axis": axis, "kind": kind, "stations": measure_loft(ref[labels == near[0]], axis, step, kind == "polar",
                                                                                 SHEETS.get(name))}
-    pieces = []
+    pieces, shells = [], {name: [] for name in ("body", "dorsal", "glass", "mullion", "strake", "fitting")}
+    for name, places in COPIED:
+        own = [[i for i, (lo, hi) in boxes.items() if np.all(np.abs(np.append(_centre(lo, hi), hi[0] - lo[0]) - np.asarray(c)) < COPIED_TOL_M)]
+               for c in places]
+        if any(len(o) != 1 for o in own):
+            raise SystemExit(f"{name}: {[len(o) for o in own]} shells near {places}")
+        shell = ref[np.isin(labels, np.concatenate(own))]
+        if name == "dorsal":
+            glass = panes(shell)
+            shells["glass"].append(copied(shell[glass]))
+            shell = shell[~glass]
+        shells[name].append(copied(shell))
+    drawn = [np.array(c[:3]) for _, places in COPIED for c in places]
     for i, (lo, hi) in sorted(boxes.items(), key=lambda kv: tuple(kv[1][0])):
         if i in used or (labels == i).sum() < MIN_PIECE_TRIS or hi[0] < -0.02:  # the port side mirrors starboard
             continue
         pieces.append([*(round(float(a), 3) for a in lo), *(round(float(a), 3) for a in hi), is_round(lo, hi)])
+        own = ref[labels == i]
+        area = 0.5 * float(np.linalg.norm(np.cross(own[:, 1] - own[:, 0], own[:, 2] - own[:, 0]), axis=1).sum())
+        thin, wide, long = np.sort(hi - lo)
+        if long < DISC_M and wide > 0.95 * long and long > 2.0 * thin:
+            continue  # a disc: drawn from its box
+        # Not the shells copied above, an empty outline (the model draws one round each window pane) or a drive bore's flat floor (the pods').
+        if hi[0] > 0.0 and float((hi - lo).max()) >= FITTING_M and float((hi - lo).min()) > FLAT_M and area > MIN_PIECE_M2 and not any(np.all(np.abs(_centre(lo, hi) - d) < COPIED_TOL_M) for d in drawn):
+            shells["fitting"].append(copied(own + [mirror_slip(lo, hi, boxes), 0.0, 0.0], thin=True))
     OUT.write_text(json.dumps({"_licence": LICENCE, "source": STL.name, "mapping": MAPPING, "length_m": LENGTH_M, "levels": LEVELS, "lofts": lofts,
-                               "pieces": pieces}, separators=(",", ":")) + "\n", encoding="utf-8")
-    print(f"{len(lofts)} lofts ({sum(len(v['stations']) for v in lofts.values())} stations), {len(pieces)} pieces -> {OUT}")
+                               "shells": shells, "pieces": pieces}, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(f"{len(lofts)} lofts ({sum(len(v['stations']) for v in lofts.values())} stations), "
+          f"{sum(len(v) for v in shells.values())} shells ({sum(len(s['faces']) for v in shells.values() for s in v)} faces), {len(pieces)} pieces -> {OUT}")
     return 0
 
 

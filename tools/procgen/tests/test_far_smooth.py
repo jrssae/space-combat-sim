@@ -88,13 +88,13 @@ class FarLevelTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp)
                 entry = toy._write_piece(folder) | {"triangles": 5000}
-                entry["surfaces"][0]["world_detail"] = {"shader": "station", "tiles": True}
+                entry["surfaces"][0]["world_detail"] = {"shader": "station", "tiles": True, "lacquer": True}
                 manifest = {"dimensions_m": {"length": toy.LENGTH}, "pieces": {"drum": {"mesh": entry}}}
                 care = {"drum" if asked else "frame": fm.FarCare(smooth=True, by_area=True)}
                 fm.add_far_meshes(folder, manifest, "fighter", cells=96, triangles=400, care=care)
                 lods[asked] = entry["lods"][0]
         self.assertNotIn("world_detail", lods[False]["surfaces"][0])
-        self.assertEqual(lods[True]["surfaces"][0]["world_detail"], {"shader": "station", "tiles": False})
+        self.assertEqual(lods[True]["surfaces"][0]["world_detail"], {"shader": "station", "tiles": False, "lacquer": True})
         self.assertGreater(min(lods[True]["outline_iou"].values()), 0.9)
 
 
