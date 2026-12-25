@@ -146,6 +146,7 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 	out.launch_m.append(run_in + float(options.get("clear_m", HangarRules.DEFAULTS["clear_m"])))
 	out.lift_m.append(float(lane["lift_m"]))
 	out.breaks.append(signf(float(bay.get("break_up", 0.0))))
+	out.middles.append(are_middles(bay))
 	out.bays.append(bay_name)
 	out.lanes.append(lane_index)
 	out.crafts.append(PackedStringArray([lane["craft"]]) if not str(lane.get("craft", "")).is_empty() else crafts_of(bay))

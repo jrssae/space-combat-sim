@@ -109,6 +109,14 @@ func test_a_big_hall_launches_from_lanes_at_its_back_and_single_bays_from_mid_ha
 	assert_true(h.takes(0, &"starfury_ally") and not h.takes(0, &"ea_shuttle"))
 
 
+func test_a_craft_stands_on_a_bays_floor_and_hangs_by_its_middle_in_a_hall_that_gives_the_middles_place() -> void:
+	var hall := _bay("bay_top", {"berths": 1, "berth_across_m": [0.0], "berth_run_m": [48.0], "berth_height_m": [1.5]})
+	var c: CarrierCradles = BayBerths.of({"bays": [_bay("bay_fore", {"capacity": 1}), hall]}, HangarRules.DEFAULTS)
+	var box := AABB(Vector3(-5.5, -2.0, -10.0), Vector3(11.0, 4.6, 22.0))
+	assert_almost_eq(c.meets(0, box, 0.05), Vector3(0.0, -2.05, 1.0), Vector3.ONE * 1e-5, "its belly on the floor")
+	assert_almost_eq(c.meets(1, box, 0.05), Vector3(0.0, 0.3, 1.0), Vector3.ONE * 1e-5, "its middle in the lane")
+
+
 func test_returning_craft_share_a_bays_lane_and_wait_their_turn() -> void:
 	var c: CarrierCradles = BayBerths.of({"bays": [_bay("bay_fore", {"capacity": 32})]}, HangarRules.options(&"ea_omega"))
 	c.set_state(0, CarrierCradles.State.BUSY)

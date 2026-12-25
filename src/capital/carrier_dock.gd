@@ -229,7 +229,7 @@ func launch_ship(ship: Ship, index: int) -> bool:
 		return false
 	_since_launch_s = 0.0
 	var body: RigidBody3D = carrier()
-	var start: Transform3D = cradles.docked_transform(index, rest_of(ship))
+	var start: Transform3D = cradles.docked_transform(index, rest_of(ship, index))
 	if cradles.is_bays() and cradles.lift_m[index] > 0.0:
 		start.origin -= cradles.bases[index].y * cradles.lift_m[index]
 	ship.reset_to(body.global_transform * start)
@@ -273,12 +273,12 @@ func held_ships() -> Array[Ship]:
 	return out
 
 
-## The point of `ship` that meets the floor or pad: a pad's fighter is the carrier's one kind; a bay's craft its own hull's.
-func rest_of(ship: Ship) -> Vector3:
+## The point of `ship` that comes to cradle `index`'s place: a pad's fighter is the carrier's one kind; a bay's craft its own hull's.
+func rest_of(ship: Ship, index: int) -> Vector3:
 	if not cradles.is_bays() or ship == null:
 		return _pads.rest
 	var mesh: Mesh = ship.hull_mesh()
-	return CarrierCradles.rest_point(mesh.get_aabb(), DOCK_GAP_M) if mesh != null else Vector3.ZERO
+	return cradles.meets(index, mesh.get_aabb(), DOCK_GAP_M) if mesh != null else Vector3.ZERO
 
 
 ## Lets go of every fighter still on its way back (the carrier will not wait): each flies on its own again. Returns them.
@@ -521,7 +521,7 @@ func _add_row(ship: Ship, phase: int, index: int) -> void:
 		_rows.add(key, phase, cradles.positions[index], cradles.bases[index], cradles.approach_m[index], _pads.rest)
 	else:
 		_rows.add_bay(key, phase, cradles.positions[index], cradles.bases[index], cradles.out_axes[index], cradles.approach_m[index],
-				cradles.launch_m[index], cradles.lift_m[index], rest_of(ship))
+				cradles.launch_m[index], cradles.lift_m[index], rest_of(ship, index))
 		_rows.set_prow(key, cradles.prow_m)
 	if native_bodies:
 		var able := _held[key]["capability"] as ShipCapability

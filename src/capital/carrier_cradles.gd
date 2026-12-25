@@ -35,6 +35,8 @@ var crafts: Array[PackedStringArray] = []
 ## Which way a craft breaks off its lane once it is out of the bay, against the cradle's up: 1 up, -1 down, 0 for a bay whose
 ## launches fly on ahead. A craft coming home to such a bay waits on that side of it.
 var breaks: PackedFloat32Array = PackedFloat32Array()
+## Whether a cradle's place is where its craft's middle hangs (`BayBerths.are_middles`), not a deck it stands on.
+var middles: Array[bool] = []
 ## How far the hull reaches past the approach points beside the bays, m (`HangarRules`).
 var prow_m: float = 0.0
 
@@ -165,6 +167,11 @@ func out_axis(index: int) -> Vector3:
 ## Where a fighter whose resting point is `rest` (its own frame) sits on cradle `index`, the carrier's frame.
 func docked_transform(index: int, rest: Vector3) -> Transform3D:
 	return Transform3D(bases[index], positions[index] - bases[index] * rest)
+
+
+## The point of a craft with the box `bounds` that comes to cradle `index`'s place: its middle where it hangs, else what meets the deck.
+func meets(index: int, bounds: AABB, gap_m: float) -> Vector3:
+	return bounds.get_center() if index < middles.size() and middles[index] else rest_point(bounds, gap_m)
 
 
 ## The point of a fighter with the box `bounds` that meets the pad: under its box's centre, `gap_m` below its belly.
