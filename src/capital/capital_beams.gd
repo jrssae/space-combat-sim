@@ -470,6 +470,7 @@ func _draw(out: Array, delta: float) -> void:
 			continue
 		var hit: int = (out[0] as PackedInt32Array).find(emitters[k])
 		var struck: Node3D = BeamDraw.Line.body_of((out[2] as PackedInt64Array)[hit]) if hit >= 0 else null
+		var spec: WeaponSpec = _mounts[emitters[k]]["spec"]
 		if spec.takes_all_power():
 			_main_guns[_owners[emitters[k]]].fired(starts[k], ends[k])
 			continue
