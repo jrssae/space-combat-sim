@@ -1,9 +1,10 @@
 extends TestSteps
 ## Where the shots of a flown ship really go, bolts in flight and beams drawn: parallel to the bow with nothing selected, and with a
 ## target selected all through one point, the target's distance ahead on the bow's line. A gun whose own hull stands before that point
-## stays parallel. A beam that swings (a battlecrab's) turns on the target itself. The lines are measured in the ship's frame.
+## stays parallel. A beam that swings (a battlecrab's, the Vorlon transport's) turns on the target itself. The lines are measured in the ship's frame.
 
 const SHIPS: Array[StringName] = [&"isa_whitestar", &"ea_nova", &"ea_omega"]
+const SWINGERS: Array[StringName] = [&"shadow_battlecrab", &"vorlon_destroyer"]
 const RANGES_M: Array[float] = [0.0, 1000.0, 2000.0, 4000.0]  # 0: nothing selected
 ## Off parallel by no more than this, and past the point by no more than this.
 const PARALLEL_DEG: float = 0.02
@@ -160,8 +161,8 @@ func _beam_off(cap: CapitalShip, at: Vector3) -> Vector2:
 	return Vector2(INF, INF)
 
 
-func test_a_battlecrabs_beam_swings_to_the_selected_target_and_the_sight_with_it() -> void:
-	var seat: FlownCapital = await _main(&"shadow_battlecrab")
+func test_a_beam_that_swings_goes_to_the_selected_target_and_the_sight_with_it(type: StringName = use_parameters(SWINGERS)) -> void:
+	var seat: FlownCapital = await _main(type)
 	var cap: CapitalShip = seat.capital
 	assert_true(_exec("spawn raider").ok)
 	await _ticks(2)

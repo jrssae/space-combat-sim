@@ -406,9 +406,8 @@ As the fighter recipe, section 2 step 12; it lists a capital's slots too.
 
 - **Test against HEAD plus your staged changes only:** `scripts/scratch_project.sh <name> --staged`, build the hull there,
   `--import`, run the touched Python and GUT files, `--clean` after (`docs/agent-workflow.md`, "Scratch copies").
-- **A shared-core edit runs every hull's tests.** If you touch `tools/procgen/core/capital.py`, `tools/procgen/core/raster.py`,
-  `tools/procgen/core/textures.py` or the modules its code moved to (`tools/procgen/core/normal_map.py`, which holds the shared bake memo,
-  `tools/procgen/core/plating.py`, `tools/procgen/core/markings.py`), `patch_skin.py`, the collision code or another shared file, rebuild and test every
+- **A shared-core edit runs every hull's tests.** If you touch `capital.py`, `raster.py`, `textures.py`, `normal_map.py` (the shared bake memo), `plating.py` or
+  `markings.py` in `tools/procgen/core/`, `patch_skin.py`, the collision code or another shared file, rebuild and test every
   capital and its digest and parity tests in the staged copy. Why: Omega edits to shared code turned other hulls' tests red on CI.
 - **A geometry change moves gameplay tests.** Rerun `test_capital_beams.gd`, `test_capital_far_fire.gd`, the balance fights
   and the parity recordings `tests/fixtures/parity/beam_landing.json` and `blast_landing.json`; re-record those only with

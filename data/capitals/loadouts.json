@@ -1063,6 +1063,7 @@
    "weapons": {
     "ancient_lance_small": 1
    },
+   "swinging_beams": ["ancient_lance_small"],
    "interceptors": {},
    "launches": {},
    "lays_mines": null
