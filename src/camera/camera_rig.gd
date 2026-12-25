@@ -221,7 +221,7 @@ func fit_hull(cockpit: bool, look_ahead_m: float, outline: AABB = AABB()) -> voi
 
 ## Free look, called once per physics tick: while `active` (L3 or the middle mouse button held) the camera turns by the look
 ## stick (absolute, x right, y up) or the mouse travel (pixels, x right, y up) and the ship does not; released, it eases back
-## to centre. In the cockpit the pilot turns their head; in the chase view the camera pans around the ship.
+## to centre. In the cockpit the pilot turns their head; in the chase view the camera goes round the ship, as often as they like.
 func set_look(dt: float, active: bool, stick: Vector2, mouse_px: Vector2) -> void:
 	autopilot_look.end()
 	if _look_held or _shot != null or _backdrop != null:
@@ -249,8 +249,7 @@ func _mouse_look_gain() -> float:
 ## Holds the view at `yaw` and `pitch`, degrees off the nose, whatever the pilot does, until `free_look`; for captures.
 func hold_look(yaw: float, pitch: float) -> void:
 	_look_held = true
-	_look.yaw_deg = clampf(yaw, -_look.max_yaw_deg, _look.max_yaw_deg)
-	_look.pitch_deg = clampf(pitch, -_look.max_pitch_deg, _look.max_pitch_deg)
+	_look.turn_to(yaw, pitch)
 
 
 func free_look() -> void:
@@ -525,7 +524,7 @@ func _has_target() -> bool:
 # The angles actually drawn follow the physics-tick goal quickly, so the view is smooth at any frame rate.
 func _ease_shown_look(delta: float) -> void:
 	var k: float = 1.0 - exp(-SHOWN_LOOK_RATE_PER_S * maxf(delta, 0.0))
-	_shown_yaw = lerpf(_shown_yaw, _look.yaw_deg, k)
+	_shown_yaw = _look.yaw_toward(_shown_yaw, _look.yaw_deg, k)
 	_shown_pitch = lerpf(_shown_pitch, _look.pitch_deg, k)
 
 

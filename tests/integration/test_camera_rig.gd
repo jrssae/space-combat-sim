@@ -528,6 +528,32 @@ func test_console_entries_leave_with_the_rig() -> void:
 # --- `look`: free look from the console, for captures -------------------------------------------------------------------
 
 
+func test_the_drawn_view_goes_on_smoothly_where_the_angle_wraps() -> void:
+	rig = _make_wired_rig()
+	rig.set_process(false)
+	for side: float in [1.0, -1.0] as Array[float]:
+		var last: Vector3 = _drawn_from()
+		var turned: float = 0.0
+		for i: int in 180:  # one turn and a half, the last 20 ticks let go
+			rig.set_look(1.0 / 60.0, i < 160, Vector2(side, 0.0), Vector2.ZERO)
+			rig._process(1.0 / 60.0)
+			var at: Vector3 = _drawn_from()
+			assert_lt(rad_to_deg(last.angle_to(at)), 25.0 if i >= 160 else 3.1, "tick %d: no jump" % i)
+			if i < 160:
+				turned += rad_to_deg(last.signed_angle_to(at, Vector3.UP))
+			last = at
+		assert_gt(absf(turned), 450.0, "it went on past straight behind")
+		for i: int in 120:
+			rig.set_look(1.0 / 60.0, false, Vector2.ZERO, Vector2.ZERO)
+			rig._process(1.0 / 60.0)
+
+
+# Where the chase camera stands round the ship, seen from above, in the ship's frame.
+func _drawn_from() -> Vector3:
+	var at: Vector3 = ship.global_transform.affine_inverse() * rig.chase_camera.global_position
+	return Vector3(at.x, 0.0, at.z).normalized()
+
+
 func test_look_holds_the_view_until_look_off() -> void:
 	rig = _make_wired_rig()
 	assert_true(_console("look 170 -10").ok)

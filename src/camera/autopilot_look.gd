@@ -51,8 +51,7 @@ func step(look: CameraLook, dt: float, aim: Variant, stick: Vector2, mouse_px: V
 	# The short way round, so a destination behind the ship never swings the view across the nose.
 	var yaw: float = look.yaw_deg + wrapf(goal.x - look.yaw_deg, -180.0, 180.0)
 	var k: float = 1.0 - exp(-TRACK_RATE_PER_S * maxf(dt, 0.0))
-	look.yaw_deg = clampf(lerpf(look.yaw_deg, yaw, k), -look.max_yaw_deg, look.max_yaw_deg)
-	look.pitch_deg = clampf(lerpf(look.pitch_deg, goal.y, k), -look.max_pitch_deg, look.max_pitch_deg)
+	look.turn_to(lerpf(look.yaw_deg, yaw, k), lerpf(look.pitch_deg, goal.y, k))
 
 
 ## The autopilot has handed the controls back: the next one starts on its destination again.

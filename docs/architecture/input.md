@@ -26,7 +26,8 @@ Revised after the M2 play test: X toggles the auto-track (`FlightCommand.autotra
 that swings the nose onto `track_dir_b`, the lead point of the selected target, plus `track_rate_b`, the rate at which that
 direction is turning, fed forward so a crossing target is followed without the standing lag of a position-only controller; thrust
 and drift are untouched; with no target it takes the nearest hostile, and `Main` switches it off when none is left), R3 is the
-brake, L3 is free look (`CameraLook`: cockpit head turn up to 135° / 80°, chase orbit around the ship; the right stick turns the
+brake, L3 is free look (`CameraLook`: cockpit head turn up to 135° / 80°, chase orbit round and round the ship with no stop, up to
+straight above and below it; let go, it goes back the shorter way; the right stick turns the
 view at up to 180°/s and a centred stick holds it (M3-T15; it was an absolute direction), the mouse turns it by its travel; only
 releasing the button eases the view back to centre). While an autopilot flies the ship (M10-T110, Q133: the docking bay's approach
 and departure, the cargo visit, the gate jump, docking at a ship, a Cobra-bay launch) the right stick and the mouse look with no

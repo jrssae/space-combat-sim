@@ -39,7 +39,7 @@ static func register(rig: CameraRig) -> void:
 			func(args: Dictionary) -> ConsoleResult: return _cmd_chase_distance(rig, args), rig)
 	registry.register_command(ConsoleCommand.new(&"look",
 			"Hold the view at yaw and pitch degrees off the nose, for captures; L3 and the mouse do nothing until `look off`",
-			[ConsoleArg.string_required(&"yaw"), ConsoleArg.float_optional(&"pitch", 0.0, -80.0, 80.0)]),
+			[ConsoleArg.string_required(&"yaw"), ConsoleArg.float_optional(&"pitch", 0.0, -90.0, 90.0)]),
 			func(args: Dictionary) -> ConsoleResult: return _cmd_look(rig, args), rig)
 
 

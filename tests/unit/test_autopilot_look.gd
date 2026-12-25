@@ -61,7 +61,9 @@ func test_a_destination_across_the_tail_is_followed_the_short_way() -> void:
 	_run(3.0, Vector3(-10.0, 0.0, 100.0))
 	assert_lt(look.yaw_deg, -170.0)
 	_run(DT, Vector3(10.0, 0.0, 100.0))
-	assert_lt(look.yaw_deg, -170.0, "it does not swing back across the nose")
+	assert_gt(absf(look.yaw_deg), 170.0, "it does not swing back across the nose")
+	_run(3.0, Vector3(10.0, 0.0, 100.0))
+	assert_gt(look.yaw_deg, 170.0, "it follows past straight behind")
 
 
 func test_the_stick_leaves_the_view_where_the_pilot_puts_it() -> void:
@@ -73,6 +75,12 @@ func test_the_stick_leaves_the_view_where_the_pilot_puts_it() -> void:
 	assert_almost_eq(put, 45.0, 1.0, "the stick turns it at the look rate")
 	_run(2.0, Vector3(0.0, 0.0, -100.0))
 	assert_eq(look.yaw_deg, put, "let go, it stays: no ease back to the destination or the nose")
+
+
+func test_the_pilot_turns_the_chase_view_all_the_way_round_under_an_autopilot_too() -> void:
+	look.set_mode(false)
+	_run(1.5, Vector3(0.0, 0.0, -100.0), Vector2(1.0, 0.0))
+	assert_almost_eq(look.yaw_deg, -90.0, 3.5, "270 degrees round")
 
 
 func test_the_mouse_takes_the_view_too() -> void:

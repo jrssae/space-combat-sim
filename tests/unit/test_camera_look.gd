@@ -72,6 +72,52 @@ func test_chase_orbits_further_than_the_cockpit_turns() -> void:
 	assert_gt(look.max_yaw_deg, cockpit_limit)
 
 
+func test_the_chase_view_goes_round_the_ship_without_a_stop_by_stick_and_by_mouse() -> void:
+	look.set_mode(false)
+	for side: float in [1.0, -1.0] as Array[float]:
+		for mouse: bool in [false, true] as Array[bool]:
+			look.reset()
+			var turned: float = 0.0
+			for i: int in 300:  # five seconds: two turns and a half
+				var before: float = look.yaw_deg
+				var stick := Vector2.ZERO if mouse else Vector2(side, 0.0)
+				look.step(DT, true, stick, Vector2(30.0 * side, 0.0) if mouse else Vector2.ZERO, 0.1)
+				turned += look.yaw_toward(0.0, look.yaw_deg - before, 1.0)
+				assert_between(look.yaw_deg, -180.0, 180.0)
+			assert_almost_eq(turned, side * 900.0, 0.5, "mouse %s, side %.0f: never stopped" % [mouse, side])
+
+
+func test_the_chase_view_reaches_straight_above_and_below_and_does_not_flip() -> void:
+	look.set_mode(false)
+	for side: float in [1.0, -1.0] as Array[float]:
+		_run(3.0, true, Vector2(0.0, side))
+		assert_almost_eq(look.pitch_deg, side * 90.0, 1e-6)
+		assert_almost_eq((look.look_basis() * Vector3.FORWARD).y, side, 1e-6, "straight along the ship's up")
+		assert_gt((look.look_basis() * Vector3.UP).dot(Vector3.BACK * side), 0.99, "still the right way up")
+
+
+func test_released_from_behind_it_goes_back_the_shorter_way() -> void:
+	look.set_mode(false)
+	for side: float in [1.0, -1.0] as Array[float]:
+		look.reset()
+		_run(200.0 / CameraLook.STICK_LOOK_RATE_DEG_S + 0.5 * DT, true, Vector2(side, 0.0))
+		assert_almost_eq(look.yaw_deg, -side * 160.0, 4.0, "200 degrees round is 160 the other way")
+		var last: float = absf(look.yaw_deg)
+		for i: int in 120:
+			look.step(DT, false, Vector2.ZERO, Vector2.ZERO, 0.1)
+			assert_true(absf(look.yaw_deg) <= last, "always nearer to the nose")
+			last = absf(look.yaw_deg)
+		assert_true(look.is_centred())
+
+
+func test_the_cockpit_keeps_its_limits() -> void:
+	look.set_mode(true)
+	_run(5.0, true, Vector2(1.0, 0.0))
+	_run(5.0, true, Vector2(0.0, 1.0))
+	assert_eq(Vector2(look.yaw_deg, look.pitch_deg), Vector2(135.0, 80.0))
+	assert_almost_eq(look.yaw_toward(135.0, -135.0, 0.5), 0.0, 1e-6, "the head turns back across the nose")
+
+
 func test_look_right_points_the_camera_right() -> void:
 	look.yaw_deg = 90.0
 	var forward: Vector3 = look.look_basis() * Vector3.FORWARD

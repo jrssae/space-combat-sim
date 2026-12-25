@@ -17,17 +17,32 @@ const STICK_EPS: float = 0.001
 
 var yaw_deg: float = 0.0
 var pitch_deg: float = 0.0
-## Largest look angles: the cockpit turns the head, the chase view orbits the whole ship.
+## Whether the view goes round and round (the chase view): the yaw then wraps at 180 degrees, straight behind, instead of stopping.
+var goes_round: bool = false
+## Largest look angles: the cockpit turns the head, the chase view orbits the whole ship, from straight above to straight below.
 var max_yaw_deg: float = 135.0
 var max_pitch_deg: float = 80.0
 
 
 ## Sets the limits for a camera mode (`cockpit` true = the pilot's head, false = orbit around the ship).
 func set_mode(cockpit: bool) -> void:
+	goes_round = not cockpit
 	max_yaw_deg = 135.0 if cockpit else 180.0
-	max_pitch_deg = 80.0
-	yaw_deg = clampf(yaw_deg, -max_yaw_deg, max_yaw_deg)
-	pitch_deg = clampf(pitch_deg, -max_pitch_deg, max_pitch_deg)
+	max_pitch_deg = 80.0 if cockpit else 90.0
+	turn_to(yaw_deg, pitch_deg)
+
+
+## Looks at `yaw` and `pitch`, degrees, within the limits of the view.
+func turn_to(yaw: float, pitch: float) -> void:
+	yaw_deg = wrapf(yaw, -180.0, 180.0) if goes_round else clampf(yaw, -max_yaw_deg, max_yaw_deg)
+	pitch_deg = clampf(pitch, -max_pitch_deg, max_pitch_deg)
+
+
+## The yaw `share` of the way from `from` to `to`, degrees: the shorter way when the view goes round, across the nose when it cannot.
+func yaw_toward(from: float, to: float, share: float) -> float:
+	if not goes_round:
+		return lerpf(from, to, share)
+	return wrapf(from + share * wrapf(to - from, -180.0, 180.0), -180.0, 180.0)
 
 
 ## One tick. `stick` is the look stick (x right, y up, -1..1), `mouse_px` the mouse travel this tick (x right, y up) and
@@ -40,8 +55,7 @@ func step(dt: float, active: bool, stick: Vector2, mouse_px: Vector2, deg_per_px
 	if stick.length() > STICK_EPS:
 		turn += stick.limit_length(1.0) * STICK_LOOK_RATE_DEG_S * maxf(dt, 0.0)
 	turn += mouse_px * deg_per_px
-	yaw_deg = clampf(yaw_deg + turn.x, -max_yaw_deg, max_yaw_deg)
-	pitch_deg = clampf(pitch_deg + turn.y, -max_pitch_deg, max_pitch_deg)
+	turn_to(yaw_deg + turn.x, pitch_deg + turn.y)
 
 
 ## The view rotation relative to the ship: yaw about the ship's up (right = clockwise from above), then pitch about the
@@ -61,7 +75,7 @@ func reset() -> void:
 
 func _ease_to_centre(dt: float) -> void:
 	var k: float = 1.0 - exp(-RETURN_RATE_PER_S * maxf(dt, 0.0))
-	yaw_deg = lerpf(yaw_deg, 0.0, k)
+	yaw_deg = yaw_toward(yaw_deg, 0.0, k)
 	pitch_deg = lerpf(pitch_deg, 0.0, k)
 	if is_centred():
 		yaw_deg = 0.0
