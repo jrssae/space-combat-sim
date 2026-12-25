@@ -225,3 +225,56 @@ fn an_evasion_past_the_reach_heads_home() {
     }
     assert!(toward_home[0] < 0.0 && toward_home[1] > 100.0, "{toward_home:?}");
 }
+
+// Flies a fighter at rest at `at` beside the carrier for `seconds` as the hull turns about `axis`, up to `rate` rad/s as a big hull
+// gathers way, its thrusters alone, its nose where it is. Returns the least room it had to the hull's skin and where it ends.
+fn beside_a_swinging_hull(at: Vector3, axis: Vector3, rate: f32, seconds: f64) -> (f64, Vector3) {
+    let cap = Capability { a_main: 15.0, a_retro: 15.0, a_rcs_x: 15.0, a_rcs_y: 15.0, ..capability() };
+    let mut bench = bench_at(at, &[]);
+    let mut brain = carrier_wingman(ORDER_FORM_ON_ME, at);
+    brain.ship.capability = cap;
+    let dt = 1.0_f32 / 60.0;
+    let (mut spin, mut least) = (0.0_f32, f64::INFINITY);
+    for t in 0..(seconds * 60.0) as i64 {
+        spin = (spin + 0.44 * dt).min(rate);
+        bench.rows.bases[0] = Basis::from_axis_angle(axis, spin * dt) * bench.rows.bases[0];
+        bench.rows.angular[0] = axis * spin;
+        let cmd = bench.think(&mut brain, t as f64 / 60.0, 0, NEVER, 16).flight;
+        let along = (cmd.retro_left - cmd.main_left) as f32;
+        let push = Vector3::new(cmd.strafe_x, cmd.strafe_y, along) * 15.0;
+        bench.rows.velocities[1] += push * dt;
+        let to = bench.rows.positions[1] + bench.rows.velocities[1] * dt;
+        move_row(&mut bench, 1, to);
+        least = least.min(surface::nearest_of_row(&bench.rows, 0, to).unwrap().1);
+    }
+    (least, bench.rows.positions[1])
+}
+
+#[test]
+fn a_fighter_flies_clear_of_a_hull_that_swings_toward_it() {
+    let beside = Vector3::new(450.0, 150.0, 0.0);
+    for axis in [Vector3::UP, -Vector3::UP] {
+        let (least, _) = beside_a_swinging_hull(beside, axis, 0.53, 12.0);
+        assert!(least > 40.0, "yawing about {axis:?} the hull came within {least:.0} m");
+    }
+    // Above, a place lies just outside the circle the bow makes.
+    let above = Vector3::new(0.0, 720.0, -400.0);
+    for axis in [Vector3::RIGHT, -Vector3::RIGHT] {
+        let (least, _) = beside_a_swinging_hull(above, axis, 0.53, 12.0);
+        assert!(least > 40.0, "pitching about {axis:?} the hull came within {least:.0} m");
+    }
+}
+
+#[test]
+fn a_fighter_follows_its_place_round_in_a_slow_turn() {
+    let (least, end) = beside_a_swinging_hull(Vector3::new(450.0, 0.0, 0.0), Vector3::UP, 0.02, 30.0);
+    assert!(least > 380.0, "{least:.0} m off the skin");
+    assert!(end.z < -150.0, "it went round with the hull: {end:?}");
+}
+
+#[test]
+fn a_fighter_out_of_the_hulls_reach_stays_where_it_is_until_the_turn_slows() {
+    let at = Vector3::new(1000.0, 0.0, 0.0);
+    let (_, end) = beside_a_swinging_hull(at, Vector3::UP, 0.53, 10.0);
+    assert!((end - at).length() < 30.0, "it neither flees nor chases its place: {end:?}");
+}

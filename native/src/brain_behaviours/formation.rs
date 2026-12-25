@@ -11,7 +11,8 @@ use crate::v3::{
     rad_to_deg, rotated, scale, snappedf, sub,
 };
 
-use super::steer::{Wish, aim_offset, detour, has_attackable, lane_clear, seek_velocity};
+use super::steer::{Wish, aim_offset, detour_round, has_attackable, lane_clear, seek_velocity};
+use super::sweep::Sweep;
 use super::tick::Tick;
 use super::{Context, Describe, ORDER_HOLD_POSITION, Profile, Ship, TARGET_NONE, Tactics};
 
@@ -44,6 +45,8 @@ pub(super) struct FormationState {
     // Weapons free in formation: since when the slot has slipped while shooting, and whether it flies back first.
     off_since_s: f64,
     returning: bool,
+    // Its carrier swings round: it keeps clear of the hull until the turn slows.
+    pub(super) sweep: Sweep,
 }
 
 /// A long rejoin's closing cap: a ship in formation `distance_m` from its slot, closing at `towards_mps`, on the rejoin
@@ -121,6 +124,8 @@ impl FormationState {
     const HOLD_MATCHED_MPS: f64 = 3.0;
     // A ship in its slot turns its guns on a hostile this far off its leader's nose at most, deg.
     const FIRE_ARC_DEG: f64 = 40.0;
+    // How much farther out than round another hull a fighter goes round the carrier it flies with, m.
+    const CARRIER_BERTH_M: f64 = 200.0;
     // A long rejoin brakes on this share of the ship's stronger of its mains and retros, so it never overshoots.
     const CATCH_UP_BRAKE_SHARE: f64 = 0.75;
 
@@ -147,6 +152,7 @@ impl FormationState {
             catching_up: false,
             off_since_s: f64::NEG_INFINITY,
             returning: false,
+            sweep: Sweep::default(),
         }
     }
 
@@ -166,10 +172,12 @@ impl FormationState {
         self.catching_up = false;
         self.off_since_s = f64::NEG_INFINITY;
         self.returning = false;
+        self.sweep.reset();
     }
 
     pub(super) fn enter(&mut self) {
         self.last_s = f64::NEG_INFINITY;
+        self.sweep.reset();
     }
 
     pub(super) fn score(&mut self, tick: &Tick, ctx: &Context) -> f64 {
@@ -270,6 +278,16 @@ impl FormationState {
         self.slot_error_m = f64::from(length(to_slot));
         // Near a big hull a slot inside or beside the skin, or across the hull, is left for the leader's own way.
         self.trailing = false;
+        if leader >= 0
+            && tick.rows.surface(leader as usize).is_some()
+            && let Some(v_des) = self.sweep.keep_clear(tick, ship, leader as usize, slot)
+        {
+            // Its nose stays where it is, so every thruster pushes at once.
+            self.catching_up = false;
+            cmd.rot = Vector3::ZERO;
+            seek_velocity(cmd, p, &ship.capability, v_des, true, wish);
+            return false;
+        }
         if leader >= 0 {
             let l = leader as usize;
             if tick.rows.surface(l).is_none() {
@@ -595,10 +613,16 @@ impl FormationState {
     fn trail(&self, tick: &Tick, ship: &Ship, slot: Vector3, l: usize) -> Option<Vector3> {
         let p = &tick.p;
         let keep = ship.radius + pilot::MARGIN_M;
+        // Round its own carrier it leaves room to get away, should the hull swing meanwhile: half as much as its place has.
+        let berth = match surface::nearest_of_row(tick.rows, l, slot) {
+            Some(_) if surface::past_the_ends(tick.rows, l, slot) => 0.0, // astern of a ship that leaves: the shortest way
+            Some((_, d)) => (0.5 * d - keep).clamp(0.0, Self::CARRIER_BERTH_M),
+            None => 0.0,
+        };
         let clear_of = |a: Vector3, b: Vector3| {
             tick.contacts.iter().all(|&r| {
                 let j = r as usize;
-                tick.rows.surface(j).is_none() || !surface::segment_enters(tick.rows, j, a, b, keep)
+                tick.rows.surface(j).is_none() || !surface::segment_enters(tick.rows, j, a, b, keep + berth)
             })
         };
         let near_skin = tick.contacts.iter().any(|&r| {
@@ -634,7 +658,7 @@ impl FormationState {
                 }
             }
         }
-        detour(tick, ship, slot, self.far_closure_mps)
+        detour_round(tick, ship, slot, self.far_closure_mps, 0.0, berth)
     }
 
     // `v_des` kept off every friendly ship (everywhere): one the ship is closing on within the room it
@@ -797,6 +821,9 @@ impl FormationState {
         }
         if self.trailing {
             state = "trailing";
+        }
+        if self.sweep.on {
+            state = "clear of the turn";
         }
         if self.holding {
             d.state = "holding".to_string();

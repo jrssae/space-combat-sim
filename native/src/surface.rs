@@ -661,6 +661,33 @@ pub fn nearest_of_row(rows: &Rows, j: usize, p: Vector3) -> Option<(Vector3, f64
     Some((from_body(basis, origin, q), d))
 }
 
+/// Whether World point `p` lies past the bow or the stern of row `j`'s surface.
+pub fn past_the_ends(rows: &Rows, j: usize, p: Vector3) -> bool {
+    let z = into_body(&rows.bases[j], rows.positions[j], p)[2];
+    rows.surface(j).is_some_and(|s| {
+        s.volumes.iter().all(|v| z < v.swept[2]) || s.volumes.iter().all(|v| z > v.swept[3])
+    })
+}
+
+/// How far World point `p` is from row `j`'s surface, or `within` when it is no nearer than that; of a piece that turns on its hull
+/// (`turning`) from the rings its volumes sweep.
+pub fn gap_to(rows: &Rows, j: usize, p: Vector3, turning: bool, within: f64) -> f64 {
+    let Some(s) = rows.surface(j) else {
+        return within;
+    };
+    let q = into_body(&rows.bases[j], rows.positions[j], p);
+    let r = libm::hypot(q[0], q[1]);
+    let mut least = within;
+    for v in &s.volumes {
+        if turning {
+            least = least.min(ring_distance(v.swept, r, q[2]));
+        } else if len3(sub3(q, v.centre)) - v.reach < least {
+            least = least.min(nearest_on(v, q).0);
+        }
+    }
+    least
+}
+
 /// For each volume of row `j` within `within` m of World point `p`: its nearest point to `p` (World) and the distance,
 /// in volume order. Nothing for a row without a surface.
 pub fn near_volumes(

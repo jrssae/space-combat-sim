@@ -51,20 +51,29 @@ pub(super) fn seek_velocity(
 // hull's long axis the shorter way toward the goal's side, drifting along the axis to the goal's station. The straight way
 // is tested to a keep-off distance short of the goal, so a goal on the hull itself (a mount) is reached from its own side.
 pub(super) fn detour(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64) -> Option<Vector3> {
-    detour_round(tick, ship, goal, speed, 0.0)
+    detour_round(tick, ship, goal, speed, 0.0, 0.0)
 }
 
-// `detour`, round only the hulls larger than `wider_than` m (a civilian goes round what is bigger than itself).
-pub(super) fn detour_round(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64, wider_than: f64) -> Option<Vector3> {
+// `detour`, round only the hulls larger than `wider_than` m (a civilian goes round what is bigger than itself). With a `berth`, m,
+// it keeps that much farther off, and everybody bound for the far side goes round the same way, so that two wings changing sides
+// pass one over the hull and one under it.
+pub(super) fn detour_round(
+    tick: &Tick,
+    ship: &Ship,
+    goal: Vector3,
+    speed: f64,
+    wider_than: f64,
+    berth: f64,
+) -> Option<Vector3> {
     let from = tick.p.position;
     let to = sub(goal, from);
     let dist = f64::from(length(to));
     let keep = ship.radius + pilot::MARGIN_M;
     let short = keep + pilot::SLIDE_BAND_M;
-    if dist <= short {
+    if dist <= short + berth {
         return None;
     }
-    let end = add(from, scale(to, (1.0 - short / dist) as f32));
+    let end = add(from, scale(to, (1.0 - (short + berth) / dist) as f32));
     let (mut blocked, mut girth) = (None, 0.0_f64);
     for &r in tick.contacts {
         let j = r as usize;
@@ -75,7 +84,7 @@ pub(super) fn detour_round(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64, 
             continue;
         }
         girth = girth.max(s.girth);
-        if blocked.is_none() && surface::segment_enters(tick.rows, j, from, end, keep) {
+        if blocked.is_none() && surface::segment_enters(tick.rows, j, from, end, keep + berth) {
             blocked = Some(j);
         }
     }
@@ -87,17 +96,39 @@ pub(super) fn detour_round(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64, 
     let out = if r > 1e-3 { [q[0] / r, q[1] / r] } else { [1.0, 0.0] };
     let mut round = [-out[1], out[0]];
     let side = round[0] * g[0] + round[1] * g[1];
-    if side < 0.0 || (side == 0.0 && ship.tie_hash & 1 == 1) {
+    let across = -(out[0] * g[0] + out[1] * g[1]) > FAR_SIDE_COS * libm::hypot(g[0], g[1]);
+    if berth > 0.0 && across {
+        // The one way round.
+    } else if side < 0.0 || (side == 0.0 && ship.tie_hash & 1 == 1) {
         round = [-round[0], -round[1]];
     }
-    let v = if r < girth + short {
+    let edge = girth + short + berth;
+    let speed = if berth > 0.0 { speed.min(ROUND_MPS + ROUND_GAIN_PER_S * (r - edge).max(0.0)) } else { speed };
+    let along = clampf((g[2] - q[2]) * 0.2, -0.5 * speed, 0.5 * speed);
+    let v = if berth > 0.0 {
+        // Out by degrees, the less the farther out it is: a wing peels off side by side. From beyond, straight at the edge of the way
+        // round.
+        let k = if r < edge {
+            clampf((edge - r) / berth, 0.0, 1.0) * std::f64::consts::FRAC_1_SQRT_2
+        } else {
+            -(1.0 - (edge / r) * (edge / r)).sqrt()
+        };
+        let (o, a) = (k * speed, (1.0 - k * k).sqrt() * speed);
+        [out[0] * o + round[0] * a, out[1] * o + round[1] * a, along * (1.0 - k.max(0.0))]
+    } else if r < girth + short {
         let k = std::f64::consts::FRAC_1_SQRT_2 * speed;
         [(out[0] + round[0]) * k, (out[1] + round[1]) * k, 0.0]
     } else {
-        [round[0] * speed, round[1] * speed, clampf((g[2] - q[2]) * 0.2, -0.5 * speed, 0.5 * speed)]
+        [round[0] * speed, round[1] * speed, along]
     };
     Some(add(surface::from_body(basis, Vector3::ZERO, v), tick.rows.velocities[j]))
 }
+
+/// A goal more than 135 degrees round a hull from the ship is on its far side (the cosine short of the opposite point).
+const FAR_SIDE_COS: f64 = std::f64::consts::FRAC_1_SQRT_2;
+/// How fast a ship that keeps a berth goes round a hull at most, m/s, and how much faster for each meter still to go to the way round.
+const ROUND_MPS: f64 = 130.0;
+const ROUND_GAIN_PER_S: f64 = 0.1;
 
 /// The share of its strongest engine a civilian counts on to stop short of a big hull.
 pub(super) const STOP_SHARE: f64 = 0.7;

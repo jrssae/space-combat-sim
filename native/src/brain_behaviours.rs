@@ -32,6 +32,7 @@ mod ram;
 mod reach;
 mod retreat;
 mod steer;
+mod sweep;
 mod think;
 mod tick;
 

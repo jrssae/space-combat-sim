@@ -36,7 +36,7 @@ static func states(ship: CapitalShip) -> Array[Dictionary]:
 		state["index"] = w.index
 		state["full"] = int(ship.hangar.options["wings"][w.index])
 		if w.order == Order.FORM_UP:
-			state["formed"] = _formed(wings, w)
+			state["formed"] = wings.formed_of(w)
 		out.append(state)
 	return out
 
@@ -136,13 +136,3 @@ static func _folded(entries: Array[Dictionary]) -> Array[Dictionary]:
 	var rest: Array[Dictionary] = entries.slice(CommsMenu.MAX_SLOTS - 1)
 	out.append({"label": "MORE", "sub": "%d wings" % rest.size(), "detail": "The other wings", "page": {"title": "WINGS", "entries": _folded(rest)}})
 	return out
-
-
-# How many of `w`'s fighters are in their places beside the ship.
-static func _formed(wings: CarrierWings, w: CarrierWing) -> int:
-	var hull: Transform3D = wings.hangar.carrier().global_transform
-	var n: int = 0
-	for c: Combatant in w.flying():
-		var at: Vector3 = hull * w.place_of(c, wings.place(w.index))
-		n += 1 if c.ship.global_position.distance_to(at) <= CarrierWings.FORMED_M and not wings.hangar.is_handling(c.ship) else 0
-	return n

@@ -444,7 +444,9 @@ impl Brain {
             // the hulls, and only ships and rocks are dodged on it. Not the way back to it after a flee.
             let on_lane = self.current_kind() == i32::from(KIND_FOLLOW_PATH)
                 && self.ctx.route.as_ref().is_some_and(|r| r.precise && !self.path.rejoins(&tick, r));
-            if on_lane {
+            // One clear of its carrier's turn has reckoned with the hull as it swings; avoidance sees it as if it stood still.
+            let past_hulls = on_lane || (self.current_kind() == i32::from(KIND_FORMATION) && self.formation.sweep.on);
+            if past_hulls {
                 scratch.lane_contacts.clear();
                 scratch.lane_contacts.extend(
                     scratch.contacts.iter().copied().filter(|&r| rows.surface(r as usize).is_none()),
@@ -475,7 +477,7 @@ impl Brain {
                     a_rcs_y: cap.a_rcs_y,
                     tie_hash: self.ship.tie_hash,
                 },
-                if on_lane { &scratch.lane_contacts } else { &scratch.contacts },
+                if past_hulls { &scratch.lane_contacts } else { &scratch.contacts },
                 &scratch.statics,
                 self.avoid_exempt_id,
                 &scratch.friend_rows,

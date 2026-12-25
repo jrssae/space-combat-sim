@@ -4,7 +4,7 @@ extends RefCounted
 ## them; this keeps each wing's formation (`CarrierWing`), its order and what its pilots are told.
 ##
 ## - **Orders** (`give`), a new one replacing the last at once: ATTACK a target, live for a carrier with a source of them
-##   (`target_source`: the player's selection), and defend the ship while there is none; FORM UP in the wing's places beside
+##   (`target_source`: the player's selection), and defend the ship while there is none; FORM UP in the wing's places round
 ##   the hull (`CarrierPlaces`); AT WILL, whatever each pilot sees; DEFEND the ship, distances counted from its hull; RECALL.
 ##   An order that needs fighters out also launches the wing's ready ones aboard, but for forming up. A wing on its way home
 ##   turns back to a new order, but for the craft already cleared in, which dock.
@@ -13,6 +13,8 @@ extends RefCounted
 ##   aboard until its wing is back.
 ## - **Reach** (`HangarRules`): a wing keeps within 4 km of the hull, one sent at a target within 10 km; past it a fighter comes
 ##   back to its place. A target beyond that is waited for beside the ship, the order standing.
+## - **Places** are dealt by how many wings are out beside the ship and how strong each is, and dealt again when that changes: a wing
+##   launches, docks, is sent away or comes back, or loses fighters. A fighter whose place is gone takes the nearest one free.
 ## - **Losses** close the wing up, and its lowest slot takes a lost lead.
 ## - A carrier that is gone or dark leads nobody: its wings fight at will.
 ##
@@ -23,6 +25,9 @@ extends RefCounted
 const Order = CarrierWing.Order
 ## A fighter this near its place counts as formed up, m.
 const FORMED_M: float = 100.0
+## Turning faster than the first the ship swings its places away from its fighters, under the second it is steady again, rad/s.
+const SWING_RAD_S: float = 0.15
+const STEADY_RAD_S: float = 0.03
 
 var hangar: CapitalHangar = null
 ## The carrier's fighters fly on orders only (the player's ship); else the hangar decides about launches and recalls.
@@ -33,8 +38,10 @@ var list: Array[CarrierWing] = []
 ## The ship is on its way out: `CarrierLeave` tells the pilots where to fly, not the wings' orders.
 var lent: bool = false
 
-var _places: PackedVector3Array = PackedVector3Array()
-var _places_spacing: float = 0.0
+var _stands: Array[PackedVector3Array] = []  # by wing: its places round the ship
+var _dealt: PackedFloat32Array = PackedFloat32Array()  # what they were dealt for
+var _seats: Dictionary[int, Vector3] = {}  # fighter's ship instance id -> its own place
+var _swung: bool = false  # the ship swung round and is not steady yet
 var _led: bool = true  # whether the carrier led its wings when they were last told
 
 
@@ -167,25 +174,28 @@ func put_back(kept: Array[Dictionary]) -> void:
 ## How many of the wings' fighters are within `within_m` of their places beside the ship (x), of how many out (y).
 func formed_up(within_m: float = FORMED_M) -> Vector2i:
 	var count := Vector2i.ZERO
-	var hull: Transform3D = hangar.carrier().global_transform
 	for w: CarrierWing in list:
-		count.y += w.crew.size()
-		for combatant: Combatant in w.flying():
-			var at: Vector3 = hull * w.place_of(combatant, place(w.index))
-			count.x += 1 if combatant.ship.global_position.distance_to(at) <= within_m and not hangar.is_handling(combatant.ship) else 0
+		count += Vector2i(formed_of(w, within_m), w.crew.size())
 	return count
 
 
-## Wing `index`'s leader's place in the carrier's frame.
-func place(index: int) -> Vector3:
-	var spacing: float = list[index].wing.formation.spacing_m
-	if _places.is_empty() or spacing > _places_spacing:
-		_places_spacing = spacing
-		var sizes := PackedInt32Array()
-		for size: Variant in hangar.options["wings"]:
-			sizes.append(int(size))
-		_places = CarrierPlaces.leaders(hangar.ship.half_extents(), hangar.cradles, sizes, spacing)
-	return _places[index]
+## How many of wing `w`'s fighters are within `within_m` of their places beside the ship.
+func formed_of(w: CarrierWing, within_m: float = FORMED_M) -> int:
+	var hull: Transform3D = hangar.carrier().global_transform
+	var n: int = 0
+	for combatant: Combatant in w.flying():
+		var at: Vector3 = hull * place_of(w, combatant)
+		n += 1 if combatant.ship.global_position.distance_to(at) <= within_m and not hangar.is_handling(combatant.ship) else 0
+	return n
+
+
+## The place round the ship of wing `w`'s `combatant`, in the carrier's frame.
+func place_of(w: CarrierWing, combatant: Combatant) -> Vector3:
+	_deal()
+	var key: int = combatant.ship.get_instance_id()
+	if not _seats.has(key):
+		_seat(w)
+	return _seats.get(key, Vector3.ZERO)
 
 
 # --- the hangar tells ------------------------------------------------------------------------------------------------
@@ -209,6 +219,7 @@ func gone(key: int, lost: bool, docked: bool = false) -> void:
 			continue
 		var entry: Dictionary = w.crew[key]
 		w.leave(key)
+		_seats.erase(key)
 		if docked:
 			w.resting += 1 if bool(entry["home"]) else 0
 			w.relaunch = w.relaunch or (by_order and not bool(entry["home"]) and w.order != Order.RECALL and w.order != Order.FORM_UP and not hangar.jumping)
@@ -237,6 +248,7 @@ func sent_home(key: int) -> void:
 	for w: CarrierWing in list:
 		if w.crew.has(key) and not bool(w.crew[key]["home"]):
 			w.leave(key, true)
+			_seats.erase(key)
 
 
 ## The carrier died: nothing is left aboard.
@@ -259,16 +271,100 @@ func step() -> void:
 			continue
 		var target: int = _live_target(w)
 		var waits: bool = _out_of_reach(target, w.waiting and target == w.target_id)
-		if w.dirty or target != w.target_id or waits != w.waiting or led != _led:
+		if target != w.target_id or waits != w.waiting or led != _led:
 			w.target_id = target
 			w.waiting = waits
-			w.dirty = false
-			_brief(w, led)
+			w.dirty = true
 	_led = led
+	if not lent:
+		_deal()
+		_settle()
+		for w: CarrierWing in list:
+			if w.dirty and not w.crew.is_empty():
+				w.dirty = false
+				_brief(w, led)
 	_hold_in_play()
 
 
 # --- inside ----------------------------------------------------------------------------------------------------------
+
+
+# Deals the places again if the wings out are not what they were dealt for: those beside the ship as so many wings, and each sent
+# away the place it comes back to, as if it were beside the ship too. Craft still on their way out of a bay count already.
+func _deal() -> void:
+	var spacing: float = 0.0
+	var sizes := PackedInt32Array()
+	var away := PackedInt32Array()
+	for w: CarrierWing in list:
+		spacing = maxf(spacing, w.wing.formation.spacing_m)
+		sizes.append(w.flying().size() + hangar.rules.waiting_of(w.index))
+		away.append(0 if w.on_the_ship() or w.order == Order.AT_WILL else 1)
+	var now := PackedFloat32Array([spacing])
+	for k: int in sizes.size():
+		now.append(sizes[k] if away[k] == 0 else -sizes[k])
+	if now == _dealt:
+		return
+	_dealt = now
+	_stands.resize(list.size())
+	var beside: Array[int] = []
+	for k: int in sizes.size():
+		if sizes[k] > 0 and away[k] == 0:
+			beside.append(k)
+	var dealt: Array[PackedVector3Array] = _dealt_to(beside, sizes, spacing)
+	for i: int in beside.size():
+		_stands[beside[i]] = dealt[i]
+	for k: int in sizes.size():
+		if sizes[k] > 0 and away[k] != 0:
+			_stands[k] = _dealt_to(beside + ([k] as Array[int]), sizes, spacing)[-1]
+	for w: CarrierWing in list:
+		w.dirty = w.dirty or not w.crew.is_empty()
+
+
+# Once the ship has swung round and is steady, every fighter of a wing takes the nearest of its places: those on both sides of it need
+# not change over.
+func _settle() -> void:
+	var rate: float = hangar.carrier().angular_velocity.length()
+	if rate > SWING_RAD_S:
+		_swung = true
+	elif _swung and rate < STEADY_RAD_S:
+		_swung = false
+		_seats.clear()
+		for w: CarrierWing in list:
+			w.dirty = w.dirty or not w.crew.is_empty()
+
+
+func _dealt_to(wings: Array[int], sizes: PackedInt32Array, spacing: float) -> Array[PackedVector3Array]:
+	var strong := PackedInt32Array()
+	for k: int in wings:
+		strong.append(sizes[k])
+	return CarrierPlaces.deal(hangar.ship.half_extents(), hangar.cradles, strong, spacing)
+
+
+# Gives each fighter of `w` in formation a place of its own: the one it has while that is still dealt, else the nearest free one, the
+# closest pair first.
+func _seat(w: CarrierWing) -> void:
+	var free: Array = Array(_stands[w.index])
+	var without: Array[Combatant] = []
+	for combatant: Combatant in w.flying():
+		var held: int = free.find(_seats.get(combatant.ship.get_instance_id(), Vector3.INF))
+		if held >= 0:
+			free.remove_at(held)
+		else:
+			without.append(combatant)
+	var to_hull: Transform3D = hangar.carrier().global_transform.affine_inverse()
+	while not without.is_empty() and not free.is_empty():
+		var best := Vector2i.ZERO
+		var best_m: float = INF
+		for i: int in without.size():
+			var at: Vector3 = to_hull * without[i].ship.global_position
+			for k: int in free.size():
+				var m: float = at.distance_squared_to(free[k])
+				if m < best_m:
+					best = Vector2i(i, k)
+					best_m = m
+		_seats[without[best.x].ship.get_instance_id()] = free[best.y]
+		without.remove_at(best.x)
+		free.remove_at(best.y)
 
 
 # A carrier with fighters beside it, or on orders only, stays in full play until they are aboard; one whose wings fight at will
@@ -374,7 +470,7 @@ func farthest_m() -> float:
 	return far_m
 
 
-# Tells every fighter of `w` in formation its order. Beside the ship the carrier leads and each has its place in its frame;
+# Tells every fighter of `w` in formation its order. Beside the ship the carrier leads and each has its own place in its frame;
 # away from it they form on their own leader. A carrier that cannot lead (`led` false) leaves them to fight at will.
 func _brief(w: CarrierWing, led: bool) -> void:
 	var rules: FlightRules = FlightRules.shared()
@@ -383,8 +479,7 @@ func _brief(w: CarrierWing, led: bool) -> void:
 	var ids := PackedInt64Array()
 	for combatant: Combatant in flying:
 		ids.append(combatant.targetable.get_instance_id())
-	var home: Vector3 = place(w.index)
-	var anchor: Vector3 = home if beside else Vector3.ZERO
+	_seat(w)
 	var reach: Vector2 = HangarRules.reach(hangar.options, w.order == Order.ATTACK and not beside) if led else Vector2.ZERO
 	var kept_by: int = hangar.ship.targetable.get_instance_id() if reach.x > 0.0 else 0
 	for combatant: Combatant in flying:
@@ -401,8 +496,9 @@ func _brief(w: CarrierWing, led: bool) -> void:
 		ctx.order = _pilot_order(w, beside)
 		ctx.leader_id = hangar.ship.targetable.get_instance_id() if beside else ids[0]
 		ctx.has_slot = beside or own != ids[0]
-		ctx.slot_offset = w.place_of(combatant, anchor)
-		ctx.keep_near(kept_by, reach.x, reach.y, w.place_of(combatant, home))
+		var home: Vector3 = _seats.get(combatant.ship.get_instance_id(), Vector3.ZERO)
+		ctx.slot_offset = home if beside else w.place_by_lead(combatant)
+		ctx.keep_near(kept_by, reach.x, reach.y, home)
 		ctx.catch_up_m = rules.catch_up_beyond_m
 		ctx.catch_up_mps = minf(rules.catch_up_mps, combatant.ship.spec.assist_speed_max_mps) if combatant.ship.spec != null \
 				else rules.catch_up_mps

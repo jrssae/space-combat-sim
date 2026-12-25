@@ -216,18 +216,15 @@ func keep_near() -> void:
 	var spacing: float = maxf(Formation.DEFAULT_SPACING_M, spec.formation_spacing_m if spec != null else 0.0)
 	var sizes := PackedInt32Array()
 	while sizes.size() * WING_SIZE < _crew.size():
-		sizes.append(WING_SIZE)
-	var leads: PackedVector3Array = CarrierPlaces.leaders(_ship.half_extents(), _ship.pads.cradles, sizes, spacing)
-	var shape := Formation.new(Formation.Shape.FINGER_FOUR, spacing)
+		sizes.append(mini(WING_SIZE, _crew.size() - sizes.size() * WING_SIZE))
+	var places: Array[PackedVector3Array] = CarrierPlaces.deal(_ship.half_extents(), _ship.pads.cradles, sizes, spacing)
 	for k: int in _crew.size():
 		var pilot: AiPilot = WingBriefing.pilot_of(_crew[k])
 		if pilot == null:
 			continue
-		var slot: int = k % WING_SIZE
-		var place: Vector3 = leads[k / WING_SIZE] + (shape.offset(slot, WING_SIZE - 1) if slot > 0 else Vector3.ZERO)
 		pilot.context.catch_up_m = rules.catch_up_beyond_m
 		pilot.context.catch_up_mps = minf(rules.catch_up_mps, spec.assist_speed_max_mps) if spec != null else rules.catch_up_mps
-		pilot.context.keep_near(_ship.targetable.get_instance_id(), reach.x, reach.y, place)
+		pilot.context.keep_near(_ship.targetable.get_instance_id(), reach.x, reach.y, places[k / WING_SIZE][k % WING_SIZE])
 
 
 # One fighter on every free cradle, each with its pilot and the ship's side. Waits for the pool and the world.

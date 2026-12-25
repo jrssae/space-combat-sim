@@ -77,9 +77,11 @@ func _steer() -> void:
 		input.release_all()
 
 
+# Everybody launched and in place round the ship, so that a recall always finds them alike.
 func _all_out() -> void:
 	await _fly(240.0, func() -> bool: return not cap.hangar.is_launching())
 	await _fly(6.0)
+	await _fly(40.0, func() -> bool: return wings.formed_up().x == wings.formed_up().y)
 
 
 # Everyone out and recalled together, `rounds` times over, with the ship at rest or on its mains and `turning` meanwhile.

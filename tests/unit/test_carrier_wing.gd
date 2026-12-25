@@ -27,10 +27,10 @@ func test_the_first_out_leads_and_the_rest_take_slots() -> void:
 	assert_eq(w.flying().size(), 8)
 	var seen := PackedVector3Array()
 	for c: Combatant in w.flying():
-		var at: Vector3 = w.place_of(c, Vector3(400.0, 0.0, 0.0))
+		var at: Vector3 = w.place_by_lead(c)
 		assert_false(seen.has(at), "a place of its own")
 		seen.append(at)
-	assert_eq(seen[0], Vector3(400.0, 0.0, 0.0), "the leader on the wing's own place")
+	assert_eq(seen[0], Vector3.ZERO, "the leader where the wing is")
 
 
 func test_a_lost_lead_is_replaced_and_the_wing_closes_up() -> void:

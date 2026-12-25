@@ -9,10 +9,11 @@ Part of [Factions and capital ships](../capital-ships.md). The hangar that launc
 ```
 src/capital/carrier_wings.gd   CarrierWings (`CapitalHangar.wings`): every wing, the orders, what the pilots are told
 src/capital/carrier_wing.gd    CarrierWing: one wing's callsign, order, strength and the fighters it has out, over a `Wing`
-src/capital/carrier_places.gd  CarrierPlaces, pure: each wing's place beside the hull
+src/capital/carrier_places.gd  CarrierPlaces, pure: the wings' places round the hull
 src/capital/carrier_leave.gd   CarrierLeave: leaving a fight with them (§22.20)
 src/capital/sinking_clock.gd   SinkingClock: how long a ship has at its present rate of loss
-native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think.rs, steer.rs, tick.rs, formation.rs; the limit in reach.rs
+native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think.rs, steer.rs, tick.rs, formation.rs; the limit in reach.rs,
+                               keeping clear of a hull that swings round in sweep.rs
 ```
 
 - **What a wing is.** The fighters a carrier launches as one group (12 of a Nova, 8 of an Omega, 6 of a Hyperion) under the
@@ -40,13 +41,37 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
   nothing by itself; its wings defend it until told otherwise, and ATTACK follows `source`, the player's selected hostile. A hurt
   fighter that came home rests aboard until its whole wing is back. A lost wing takes no more orders. A respawn fills the hangar
   again; a change of ship takes the fighters out of play with it.
-- **Places** (`CarrierPlaces`). Level with the hull, 150 m clear of its widest point, starboard and port in turn, behind the
-  guns locked ahead at its bow; a second pair of wings stands further along. A place is taken only clear of a box round every
-  bay's way out (600 m ahead of the mouth, 200 m to each side, 250 m up), so the Hyperion's wing stands ahead of its side bays.
-  Guns that turn can still fire past a wing: nowhere beside a hull is out of their arcs.
+- **Places** (`CarrierPlaces.deal`). Four sides round the hull, by the number of wings out beside it:
+
+  | Wings out | Starboard | Port | Above | Below |
+  |---|---|---|---|---|
+  | 1 | up to four | up to four | half of what is left | the other half |
+  | 2 | first | second | | |
+  | 3 | first | second | half the third | the other half |
+  | 4 | first | second | third | fourth |
+
+  A fifth wing and more double up on starboard and port in turn.
+  - **How far off.** Beside the hull 350 m clear of its widest point and 150 m above its level (below it where a bay's way out is
+    above); above and below 450 m clear and half a half-length ahead of its middle. Nobody stands farther off than just outside the
+    circle the hull makes. That is the room a Starfury's 15 m/s2 needs: level and 150 m off, a hull at full rate is there in 2 s.
+    A hull so small that its turn reaches no place (a White Star, the raiders' strike carrier) may have them farther aft instead.
+  - **Kept clear.** A box round every bay's way out (600 m ahead of the mouth, 200 m to each side, 250 m up) and the line of the
+    guns locked ahead at the bow. Guns that turn can still fire past a wing: nowhere beside a hull is out of their arcs.
+  - **Dealt again** when a wing launches, docks, is sent at a target or loses a fighter (`CarrierWings`). Launches that wait count as
+    out. A fighter keeps the place it has if that is still dealt, else it takes the nearest free one of its wing.
+- **Round the hull, never through it.** A pilot goes round the hull to its place (`detour_round`), 200 m farther out than round any
+  other hull and at 130 m/s at most, faster only while it is still on its way there from farther off. All those bound for the far side
+  go round the same way, so two wings that change sides never meet head-on. To a place astern, as their ship leaves (§22.20), they take
+  the shortest way.
+- **Clear of the turn** (`sweep.rs`). The places turn with the hull (its own spin, not the bend of its way). Once that takes more than
+  half of a fighter's side thrust, the fighter lets its place go: it follows the hull's turn 6 s ahead against the hull's real
+  surface, five times a second, and flies the way out of 27 (still, or full thrust along its own axes) that keeps it clear, its nose
+  held. If none does, it takes the one that buys the most time. It goes back at a quarter of its side thrust. After a swing each wing's
+  places are given out again by who is nearest. The hull's turn is never slowed for its fighters. After half a turn in yaw the
+  starboard and port wings are each on the other's side and change over: all are in place again some 40 s after the turn began
+  (65 s round a Sharlin, 2 km tall).
 - **Distances count from the hull.** The brain measures the 2 km and the 3 km of a defended ship to the carrier's surface
-  (`Tick.within_hull`), not to its center. A place beside it turns with the hull (the carrier's own spin, not the bend of its
-  way), and a pilot goes round the hull to it (`detour`), never along the ship's own track.
+  (`Tick.within_hull`), not to its center.
 - **Under a prow.** A fighter that traffic control clears in from below or beside a hull that reaches out past the bay's approach point
   (the Nova's split bow) flies out past that first, then closes on its lane (`prow_m` of its `carrier_launch` entry, `dock_kernels.rs`).
 - **Reach.** A wing keeps within 4 km of its carrier's hull, one sent at a target within 10 km (Q209; `wing_reach_m`,
@@ -79,7 +104,8 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
   `formed_up` and `farthest_m`.
 - **Tests.** Rust `brain_behaviours/tests/carrier_wing.rs`; GUT `test_carrier_wing`, `test_carrier_places` (unit),
   `test_carrier_wings` (three hulls, orders over and over, no ram), `test_carrier_wings_reach` (the limits, the edge, waiting, a lost carrier, a strike carrier), `test_flown_carrier_wings` (the player's own),
-  `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed).
+  `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed), `test_carrier_turns` (an Omega, a Nova and a Sharlin half round
+  at full rate every way, nobody lost), `test_carrier_turns_threads`, `test_flown_carrier_turns` (the player at the stick).
 
 ## 22.20 A carrier leaves a fight with its fighters
 

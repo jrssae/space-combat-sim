@@ -92,6 +92,6 @@ func flying() -> Array[Combatant]:
 	return out
 
 
-## The place of `combatant` in the carrier's frame, its leader's being `anchor`.
-func place_of(combatant: Combatant, anchor: Vector3) -> Vector3:
-	return anchor + wing.slot_offset(maxi(wing.slot_of(combatant), 0))
+## The place of `combatant` behind its leader, in the leader's frame, when the wing flies on its own.
+func place_by_lead(combatant: Combatant) -> Vector3:
+	return wing.slot_offset(maxi(wing.slot_of(combatant), 0))

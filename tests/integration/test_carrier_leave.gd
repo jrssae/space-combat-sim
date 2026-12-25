@@ -259,6 +259,7 @@ func test_through_a_gate_those_late_to_dock_come_along_and_nobody_is_in_its_mout
 	var cap: CapitalShip = caps[&"ea_nova"]
 	var vortex: JumpVortex = main.gates.gate().vortex
 	var kills: int = vortex.form_kills
+	var usual_s: float = cap.hangar.options["wait_s"]
 	cap.hangar.options["wait_s"] = 25.0  # too short for all of them
 	cap.release_helm()
 	SimCore.for_tree(get_tree()).core.capital_set_orders(cap.get_instance_id(), 0, 0, false, true)
@@ -266,6 +267,8 @@ func test_through_a_gate_those_late_to_dock_come_along_and_nobody_is_in_its_mout
 	await _fly(330.0, func() -> bool:
 		_watch(cap)
 		var leave: CarrierLeave = brains.leave_of(cap)
+		if leave != null and leave.stage == CarrierLeave.Stage.FORMING:
+			leave.wait_s = usual_s  # those cleared in already have the time they always have
 		if landing_as_it_went[0] < 0 and leave != null and leave.reason != CarrierLeave.WAITS:
 			landing_as_it_went[0] = leave.crew().filter(leave._in_bay).size()
 		return not cap.is_visible_in_tree())

@@ -414,7 +414,7 @@ impl PathState {
         let to = sub(goal, p.position);
         let d = f64::from(length(to));
         let dir = if d > 1e-6 { div_s(to, d as f32) } else { p.forward };
-        let v = detour_round(tick, ship, goal, speed, ship.radius).unwrap_or(scale(dir, speed as f32));
+        let v = detour_round(tick, ship, goal, speed, ship.radius, 0.0).unwrap_or(scale(dir, speed as f32));
         RetreatState::burn(cmd, p, ship, stop_short(tick, ship, v), dir, wish);
     }
 
