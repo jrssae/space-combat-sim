@@ -18,6 +18,8 @@ func register() -> void:
 		&"balls": {"get": func() -> int: return collapser.shots().size(), "type": TYPE_INT, "doc": "Balls growing, flying or in a funnel now"},
 		&"stage": {"get": func() -> String: return collapser.shots()[0].describe() if not collapser.shots().is_empty() else "none",
 				"doc": "The oldest of them: whose, what it does, seconds left of that"},
+		&"recharges": {"get": func() -> String: return ", ".join(_recharges()) if not _recharges().is_empty() else "none",
+				"doc": "Each ship with this weapon: ready, or the seconds until it can fire again"},
 		&"fired": {"get": func() -> int: return collapser.fired_count, "type": TYPE_INT, "doc": "Balls fired so far"},
 		&"hits": {"get": func() -> int: return collapser.hits, "type": TYPE_INT, "doc": "Jump points and gate vortices hit"},
 		&"collapses": {"get": func() -> int: return collapser.collapses, "type": TYPE_INT, "doc": "Of those, collapsed by it"},
@@ -37,9 +39,21 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 	var lines := PackedStringArray()
 	for shot: CollapseShot in collapser.shots():
 		lines.append(shot.describe())
+	lines.append_array(_recharges())
 	lines.append("%d fired, %d hits, %d collapses, %d ships destroyed, %d broke off, %d went out" % [collapser.fired_count, collapser.hits,
 			collapser.collapses, collapser.kills, collapser.broke_off, collapser.fizzled])
 	return ConsoleResult.success(lines)
+
+
+# Every ship with the weapon and its seconds left.
+func _recharges() -> PackedStringArray:
+	var out := PackedStringArray()
+	var brains: CapitalBrains = CapitalBrains.of(collapser.get_parent())
+	for ship: CapitalShip in brains.ships() if brains != null else ([] as Array[CapitalShip]):
+		if is_instance_valid(ship) and JumpCollapser.muzzle_of(ship) != Vector3.ZERO:
+			var left_s: float = collapser.recharge_left_s(ship)
+			out.append("%s: %s" % [ship.targetable.display_name, "recharges, %.0f s" % ceilf(left_s) if left_s > 0.0 else "ready"])
+	return out
 
 
 func _fire() -> ConsoleResult:

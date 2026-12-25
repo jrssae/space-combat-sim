@@ -36,6 +36,25 @@ func test_it_fires_once_at_an_enemys_point_which_collapses_two_seconds_after_the
 	assert_null(collapser.ball_of(crab))
 
 
+func test_the_funnel_is_seen_to_tear_from_the_hit_on_and_to_burst_at_the_collapse() -> void:
+	_scene(Vector3(4000.0, 0.0, 3000.0))
+	var point: JumpVortex = _open_point(400.0)
+	var children: int = point.get_child_count()
+	await _until("hit")
+	await _ticks(2)
+	assert_not_null(point.ruin.blast, "at once")
+	await _fly(1.8)
+	assert_not_null(point.ruin.blast, "and to the end")
+	await _until("collapsed")
+	await _ticks(3)
+	assert_true(point.funnel.visible and point.ruin.blast != null, "it bursts")
+	await _fly(3.0)
+	assert_null(point.ruin.blast)
+	assert_false(point.is_active())
+	assert_eq(point.get_child_count(), children)
+	assert_eq(point.funnel.get_instance_shader_parameter(VortexRuin.WOUND), Vector4.ZERO)
+
+
 func test_the_ball_is_not_there_before_the_funnel_is_open() -> void:
 	_scene(Vector3(600.0, 0.0, 300.0))
 	var point: JumpVortex = _open_point(400.0)

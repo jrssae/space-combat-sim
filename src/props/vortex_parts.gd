@@ -7,6 +7,10 @@ const DIRECTION_NAMES: Array[StringName] = [&"arrival", &"departure"]
 const FUNNEL_SHADER: Shader = preload("res://src/props/jump_vortex.gdshader")
 ## Its second pass, over a gate's hull alone: solid walls there, so the arms never show through the vortex.
 const OVER_GATE_SHADER: Shader = preload("res://src/props/jump_vortex_over_gate.gdshader")
+## The passes of a funnel that was shot down: its far side, then its near one, each beside and over a gate's hull.
+const TORN_SHADERS: Array[Shader] = [preload("res://src/props/jump_vortex_torn_far.gdshader"),
+		preload("res://src/props/jump_vortex_torn_far_over_gate.gdshader"), preload("res://src/props/jump_vortex_torn_near.gdshader"),
+		preload("res://src/props/jump_vortex_torn_near_over_gate.gdshader")]
 const GLOW_SHADER: Shader = preload("res://src/props/jump_glow.gdshader")
 const BURST_SHADER: Shader = preload("res://src/props/jump_burst.gdshader")
 const SEGMENTS: int = 96
@@ -26,6 +30,7 @@ static var _funnel_mesh: ArrayMesh = null
 static var _coarse_mesh: ArrayMesh = null
 static var _quad: QuadMesh = null
 static var _material_cache: Dictionary = {}  # colours and direction -> the funnel's material
+static var _torn_cache: Dictionary = {}  # the funnel's material -> the same one torn
 static var _flash_cache: Dictionary = {}  # flash colour -> the flash's material
 static var _burst: ShaderMaterial = null  # the opening starburst's, shared by every jump point
 static var _stream: AudioStreamWAV = null
@@ -45,6 +50,23 @@ static func funnel_material(colours: Dictionary, p_direction: int) -> ShaderMate
 	material.next_pass = _funnel_pass(OVER_GATE_SHADER, pair, way, p_direction)
 	_material_cache[key] = material
 	return material
+
+
+## The material of a funnel torn by a hit, in the colours of `whole`, one of `funnel_material`'s.
+static func torn_material(whole: ShaderMaterial) -> ShaderMaterial:
+	if not _torn_cache.has(whole):
+		var next: ShaderMaterial = null
+		for n: int in range(TORN_SHADERS.size() - 1, -1, -1):
+			var material := ShaderMaterial.new()
+			material.shader = TORN_SHADERS[n]
+			for uniform: Dictionary in whole.shader.get_shader_uniform_list():
+				var value: Variant = whole.get_shader_parameter(uniform["name"])
+				if value != null:
+					material.set_shader_parameter(uniform["name"], value)
+			material.next_pass = next
+			next = material
+		_torn_cache[whole] = next
+	return _torn_cache[whole]
 
 
 # One pass of the funnel's material, its look set from the colours and the look data.

@@ -26,12 +26,19 @@ func test_the_gate_is_out_of_action_for_thirty_seconds_and_then_works() -> void:
 	_with_crab(Vector3(5000.0, 2500.0, -1500.0))
 	_freighter("first", Vector3(0.0, 0.0, -2500.0))
 	_freighter("second", Vector3(-1500.0, 0.0, -4500.0))
-	await _fly(240.0, func() -> bool: return at_s.has("collapsed"))
+	var ruined: Array[bool] = [false]
+	await _fly(240.0, func() -> bool:
+		ruined[0] = ruined[0] or gate.vortex.ruin.blast != null
+		return at_s.has("collapsed"))
 	assert_true(at_s.has("collapsed"), "it fired into the gate's vortex")
 	if not at_s.has("collapsed"):
 		return
 	assert_almost_eq(float(at_s["collapsed"]) - float(at_s["hit"]), 2.0, 0.2)
 	assert_true(is_instance_valid(gate) and gate.is_inside_tree(), "the gate itself stays")
+	assert_true(ruined[0], "its oval vortex tore")
+	await _ticks(3)
+	assert_not_null(gate.vortex.ruin.blast, "and bursts")
+	assert_false(gate.vortex.flash_quad.visible, "in place of its closing flash")
 	assert_true(gate.is_shut())
 	assert_almost_eq(gate.out_left_s(), 30.0, 0.5)
 	assert_false(gate.open_vortex(JumpVortex.Direction.DEPARTURE), "it opens for nobody")

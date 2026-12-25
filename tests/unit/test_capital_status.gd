@@ -76,6 +76,15 @@ func test_the_jump_point_has_a_row_while_it_is_open_or_the_drive_charges() -> vo
 		assert_almost_eq(float(rows[2]["share"]), float(case[3]), 0.001)
 
 
+func test_the_collapser_has_a_row_while_it_recharges() -> void:
+	var none: Array[Dictionary] = []
+	for case: Array in [[{}, 2], [{"left_s": 41.2, "level": 0.25}, 3]]:
+		var rows: Array[Dictionary] = CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, MineLayers.NONE_LAID, none, {}, true, {}, case[0])
+		assert_eq(rows.size(), case[1])
+		if case[1] == 3:
+			assert_eq([rows[2]["label"], rows[2]["state"], rows[2]["share"], rows[2]["down"]], ["COLLAPSER", "RECHARGES 42 S", 0.25, false])
+
+
 func test_the_rows_stand_in_the_rosters_place_and_a_wing_follows_under_them() -> void:
 	var input := HudInput.new()
 	input.viewport_size = Vector2(1920.0, 1080.0)

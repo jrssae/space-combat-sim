@@ -96,14 +96,28 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   (`JumpVortex.craft_until_s`, `CarrierJumps`). An opener on its way down its own funnel is in range however deep the funnel. A craft whose time is up
   before the mouth is let off (`JumpVortex.let_off`): it keeps clear, and the close spares it. Gates are exempt: their vortex closes by its timing and waits for its ships (T22).
 - **Shot down from outside** (Q224, Q347; `JumpCollapser`, `src/capital/jump_collapser.gd`, a child of `World` in every flight scene): the big Shadow
-  hulls (`jump_collapser` in `capitals.json`: who, 9 km, 2 s, 30 s, and the ball's speed, growth and size) fire a slow ball of energy into an
+  hulls (`jump_collapser` in `capitals.json`: who, 9 km, 2 s, 30 s, 60 s, and the ball's speed, growth and size) fire a slow ball of energy into an
   enemy's way out. Four times a second each AI-flown hull that is fit and not told to hold its fire looks for a departure point an enemy holds,
   or a gate's vortex with an enemy `CLEARED`, none that a friend uses; one ball is spent on an opening, whoever fires it, and only if it can be
   there in time. `CollapseShot` runs its stages: it grows at the `collapse_ball` mark while the veins light up, waits until the funnel will be
   open as it arrives, flies in round the opener (`BallPath`), sinks down the throat, and the opening collapses.
+  - **Recharge** (Q406, `recharge_s`, 60 s of the sim's time, a `JumpDrive` for each ship): from the moment the ball leaves it, hit or miss, a ship fires no
+    other; one broken off as it grew costs nothing. `_look` passes over a ship that recharges, so another in range takes the shot, and no captain ever turns
+    toward an opening for it. `fire_at` refuses with the seconds left; the ship flown has the HUD row COLLAPSER meanwhile (`CapitalStatus.collapser_row`), and a
+    respawn makes it ready. Console: `collapser info`, `collapser.recharges`.
   - The hit dooms the opening (`VortexTiming.doom`), and `JumpVortex.left_s` and `JumpRun.left_s` count down to it, so no fleet ship, friend or
     craft is sent in anymore. A computer ship on its way in whose drift, brakes and side thrust take it out of reach by then
     (`CollapseZone.can_get_clear`) is let go as one that comes too late is (`on_stay`), a capital held on its way out until it is over; any other goes on in.
+  - From the hit to the collapse the funnel is seen to go, a picture only that no rule asks (`VortexRuin`, one per `JumpVortex`, `src/props/vortex_ruin.gd`;
+    `VortexTiming.ruin`: 0 to 1 over the fuse, then on to 2 through the burst, `ruin.burst_s` in `vortex_look.json`). The walls buckle, char and tear, from the hit
+    outward, into a fine net of golden threads (`vortex_wound_walls.gdshaderinc`: tight at the throat, wide at the mouth) along which small flashes run; the
+    funnel keeps its size, and strains outward toward the end. At the collapse it bursts, in place of the closing flash: a flash deep in the throat
+    blows the net out and forward to two or three times the mouth's radius, with a shock ring from the rim and burning shreds (`vortex_blast.gdshader`, one mesh placed in
+    its vertex shader), and nothing comes back. A gate's burst goes out between its struts. Both shaders work in shares of the mouth's half axes
+    (`vortex_wound.gdshaderinc`), so a gate's oval works as any round point does, from two values a frame; an opening nothing hit skips all of it, and one
+    that closes or loses its opener keeps its own look. The torn funnel draws its far side, then its near one, and writes no depth
+    (`VortexParts.torn_material`). The ball gets smaller on its way down a small point. The blast's node is there from the hit to the end of the burst only, hidden under a mouth 4 px in radius; the
+    point's light flickers gold, then peaks pink. A sound for the burst belongs where `VortexRuin` sets `_flew`.
   - The collapse destroys whoever's ship is in the funnel, has a part of its hull in it, or has its middle within a mouth radius (`CollapseZone.catches`),
     by `Damageable.kill`, and sets its speed outward from the mouth just before, which its pieces take over. One already through lives.
   - A gate's vortex goes the same way; the gate stays, shut from the hit until 30 s after the collapse (`Jumpgate.is_shut`, `out_until_s`): it opens

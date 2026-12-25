@@ -7,10 +7,13 @@ extends Node
 ## - **When.** A few times a second every hull of the table's list that is fit to fire and flown by the AI looks for an opening toward
 ##   hyperspace within `range_m` that an enemy is about to use: a point an enemy holds, or a gate's vortex with an enemy cleared to go in; none
 ##   that a friend uses. One ball is fired at an opening, whoever fires it, and only if it can still get there in time.
+## - **Recharge.** A ship whose ball has left it fires no other for `recharge_s`, whatever became of the ball; meanwhile another in range takes
+##   the shot. A ball that never left costs nothing.
 ## - **The ball** grows at the hull's `collapse_ball` mark while its veins light up, waits for the funnel to be open, then flies round into the
 ##   mouth (`BallPath`). Nothing can shoot it down; an opening that is gone meanwhile leaves it to go out.
 ## - **The hit.** The opening is doomed (`VortexTiming.doom`): nobody new is sent in, the HUD warns (`VortexHazard`), and a computer ship on
 ##   its way in breaks off if it can still get clear (`CollapseZone.can_get_clear`), at a gate as `GateTraffic.goes_on` says.
+##   Until the collapse the walls are seen to buckle and tear into a net; at the collapse it bursts outward (`VortexRuin`).
 ## - **The collapse** destroys every ship in the funnel or within a mouth radius (`CollapseZone.catches`), whoever's it is, and throws its
 ##   pieces outward. A gate itself stays, out of action for `gate_out_s` (`Jumpgate.is_shut`).
 
@@ -20,6 +23,8 @@ signal collapsed(vortex: JumpVortex, killed: int)
 
 const NODE_NAME: StringName = &"JumpCollapser"
 const MARK: String = "collapse_ball"
+## The ball's radius at the throat, at most this share of the mouth's.
+const THROAT_SHARE: float = 0.06
 ## Before the jumps' own tick, so that a point ends by its collapse and not by its opener's drive.
 const PRIORITY: int = -20
 const LOOK_S: float = 0.25
@@ -41,6 +46,7 @@ var _shots: Array[CollapseShot] = []
 var _shot_at: Dictionary[int, int] = {}  # vortex -> the opening of it a ball was fired at
 # By ship, untyped: a typed dictionary cannot erase a key that was freed.
 var _glow: Dictionary = {}  # how brightly its veins glow
+var _drives: Dictionary = {}  # its recharge (`JumpDrive`), from its first ball on
 var _turning: Dictionary = {}  # ships steered away until the collapse is over -> the shot
 var _look_in_s: float = 0.0
 
@@ -75,6 +81,8 @@ static func muzzle_of(ship: CapitalShip) -> Vector3:
 func _ready() -> void:
 	process_physics_priority = PRIORITY
 	CollapserConsole.new(self).register()
+	for node: MeshInstance3D in VortexRuin.warm_nodes():
+		add_child(node)
 
 
 func _exit_tree() -> void:
@@ -94,11 +102,32 @@ func ball_of(ship: CapitalShip) -> CollapseBall:
 	return null
 
 
+## Seconds until `ship` can fire again, 0 for one that can.
+func recharge_left_s(ship: CapitalShip) -> float:
+	var drive: JumpDrive = _drives.get(ship)
+	return drive.left_s(SimClock.now()) if drive != null else 0.0
+
+
+## What the HUD tells the pilot of `ship`: `{left_s, level}`, its recharge; empty while it can fire.
+func recharge_state(ship: CapitalShip) -> Dictionary:
+	var left_s: float = recharge_left_s(ship)
+	return {"left_s": left_s, "level": (_drives[ship] as JumpDrive).level(SimClock.now())} if left_s > 0.0 else {}
+
+
+## `ship` is as new: it can fire at once (a respawn).
+func recharge_now(ship: CapitalShip) -> void:
+	_drives.erase(ship)
+
+
 ## `ship` fires at `vortex` now, whoever uses it (the console, a mission). Returns "" or why it does not.
 func fire_at(ship: CapitalShip, vortex: JumpVortex) -> String:
 	if not is_instance_valid(ship) or muzzle_of(ship) == Vector3.ZERO:
 		return "this hull has no such weapon"
-	if not _is_fit(ship) or ball_of(ship) != null:
+	if not _is_fit(ship):
+		return "the ship cannot fire now"
+	if recharge_left_s(ship) > 0.0:
+		return "the vortex collapser recharges, %.0f s" % ceilf(recharge_left_s(ship))
+	if ball_of(ship) != null:
 		return "the ship cannot fire now"
 	if vortex == null or not _is_open_way_out(vortex) or not _is_in_range(ship, vortex):
 		return "no open way out within %.0f km" % (rule("range_m") / 1000.0)
@@ -159,6 +188,9 @@ func _launch(shot: CollapseShot) -> void:
 		return
 	shot.path = path
 	shot.enter(CollapseShot.Stage.FLIGHT, takes_s)
+	var drive := JumpDrive.new(rule("recharge_s"))
+	drive.fire(SimClock.now())
+	_drives[shot.ship] = drive
 	fired_count += 1
 	last_aim = path.at(1.0)
 	fired.emit(shot.ship, shot.vortex)
@@ -169,6 +201,8 @@ func _strike(shot: CollapseShot) -> void:
 	var fuse_s: float = rule("fuse_s")
 	shot.enter(CollapseShot.Stage.SINK, fuse_s)
 	shot.vortex.timing.doom(shot.vortex.age_s, fuse_s)
+	shot.vortex.ruin.strike(shot.path)
+	shot.ball.sorting_offset = 4.0 * (shot.vortex.fit.mouth_half_width_m + shot.vortex.fit.depth_m)  # shines through the walls
 	shot.vortex.extend(fuse_s + SPARE_S)
 	hits += 1
 	if shot.gate == null:
@@ -279,12 +313,16 @@ func _fizzle(shot: CollapseShot, free_again: bool) -> void:
 
 
 func _look() -> void:
+	for ship: Variant in _drives.keys():
+		if not is_instance_valid(ship) or (_drives[ship] as JumpDrive).is_ready(SimClock.now()):
+			_drives.erase(ship)
 	var brains: CapitalBrains = CapitalBrains.of(get_parent())
 	if brains == null:
 		return
 	var hulls: Array = CapitalData.table("jump_collapser").get("hulls", [])
 	for ship: CapitalShip in brains.ships():
-		if not is_instance_valid(ship) or not hulls.has(String(ship.type_id)) or ship.pilot != null or not _is_fit(ship) or ball_of(ship) != null:
+		if not is_instance_valid(ship) or not hulls.has(String(ship.type_id)) or ship.pilot != null or not _is_fit(ship) or ball_of(ship) != null \
+				or recharge_left_s(ship) > 0.0:
 			continue
 		var target: JumpVortex = _target_of(ship)
 		if target != null:
@@ -381,7 +419,9 @@ func _draw(shot: CollapseShot, delta: float) -> void:
 			shot.ball.show_at(shot.vortex.true_frame() * shot.path.at(share), 1.0, 1.0, delta)
 		CollapseShot.Stage.SINK:
 			if shot.is_opening_there():
-				shot.ball.show_at(shot.vortex.true_frame() * shot.path.sunk(share), 1.0, 1.0, delta)
+				# It gets smaller on its way down, as far as a small point's throat asks for.
+				var fits: float = minf(THROAT_SHARE * shot.vortex.fit.mouth_radius_m / rule("ball_radius_m"), 1.0)
+				shot.ball.show_at(shot.vortex.true_frame() * shot.path.sunk(share), lerpf(1.0, fits, smoothstep(0.0, 0.5, share)), 1.0, delta)
 				_steer_away(shot, false)
 		CollapseShot.Stage.FIZZLE:
 			shot.ball.show_at(shot.ball.position, 1.0 - share, 1.0 - share, delta)

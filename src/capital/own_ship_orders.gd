@@ -94,7 +94,7 @@ func hud_rows() -> Array[Dictionary]:
 		var marker: Targetable = hostile.get("marker")
 		var locked: bool = marker == null or TargetMenuFacts.is_locked(ship.get_instance_id(), marker.get_instance_id())
 		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not hostile.is_empty(), MineLayers.standing(ship),
-				WingPage.states(ship), jump.state(), locked, _main_gun_state(ship))
+				WingPage.states(ship), jump.state(), locked, _main_gun_state(ship), _collapser_state(ship))
 		_status_of = ship.get_instance_id()
 		_status_at_s = now_s
 		status_reads += 1
@@ -104,6 +104,11 @@ func hud_rows() -> Array[Dictionary]:
 func _main_gun_state(ship: CapitalShip) -> Dictionary:
 	var gun: MainGun = MainGun.of(ship)
 	return gun.state() if gun != null else {}
+
+
+func _collapser_state(ship: CapitalShip) -> Dictionary:
+	var collapser: JumpCollapser = JumpCollapser.of(services.world)
+	return collapser.recharge_state(ship) if collapser != null else {}
 
 
 ## The line that stands over all others in a capital with a gun that takes all its power: how long until the power is back, and while
@@ -214,6 +219,8 @@ func forget() -> void:
 	if flown() != null:
 		turrets.forget(flown())
 		MineLayers.forget_safe(flown())
+		if JumpCollapser.of(services.world) != null:
+			JumpCollapser.of(services.world).recharge_now(flown())
 
 
 func _order_turrets(ship: CapitalShip, order: TurretOrders.Order) -> void:

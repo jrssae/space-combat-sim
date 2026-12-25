@@ -173,7 +173,7 @@ func test_the_cockpits_window_keeps_its_lines_apart() -> void:
 
 
 # A capital's rows at their fullest: its turrets and interceptors at their longest, four wings in the longest states a wing has, the
-# mines, the jump point, and the longest line that confirms an order.
+# mines, the jump point, the vortex collapser, and the longest line that confirms an order.
 func _in_a_capital(view: Vector2) -> HudInput:
 	var input: HudInput = _hud_input(view, false)
 	input.roster = []
@@ -187,6 +187,7 @@ func _in_a_capital(view: Vector2) -> HudInput:
 	input.ship_rows.append({"label": "MINES 12", "share": 1.0, "bar": Factions.FRIENDLY_COLOR, "state": "12 LIVE, 12 ARMING",
 			"state_color": HudLayout.LINE_COLOR, "down": false})
 	input.ship_rows.append(CapitalStatus.jump_row({"open_s": 30.0, "hold_s": 30.0, "going": false, "crew": Vector2i(48, 48), "docking": false, "near_edge": false}))
+	input.ship_rows.append(CapitalStatus.collapser_row({"left_s": 60.0, "level": 0.0}))
 	input.ack_line = "ALL LAUNCHED WINGS: ATTACKING SOVEREIGN OF THE SEAS"
 	return input
 

@@ -34,6 +34,9 @@ instance uniform float vortex_mouth = 0.0;
 // far the funnel has filled in round them (0 the rays alone, 1 the open funnel), z their turn and w their seed, the starburst's.
 instance uniform vec4 vortex_rays = vec4(0.0, 1.0, 0.0, 0.0);
 #include "res://src/props/jump_burst_rays.gdshaderinc"
+// Shot down: how the walls bend, tear into a net and burst. Nothing of it runs in any other opening.
+#include "res://src/props/vortex_wound.gdshaderinc"
+#include "res://src/props/vortex_wound_walls.gdshaderinc"
 // The rays' strength on the walls against the starburst's: they brighten as they shoot forward.
 uniform float wall_gain = 2.0;
 // The opener's overall brightness (an arrival is darker than a departure, as the references are).
@@ -49,9 +52,6 @@ uniform float spin = 0.02;
 uniform float travel = 0.1;
 // How much of what is behind shows through the walls.
 uniform float body_alpha = 0.72;
-// How wide the well is: its walls fall away over about this share of the radius, round a broad, rounded base
-// (`VortexParts.WELL`).
-uniform float well = 0.55;
 // The rim's fade, shares of the mouth's radius: from `rim_from` it thins out toward `rim_to` (past the rim, so a faint edge
 // still reaches the arms), its edge broken up along the streaks by `rim_feather`. Matched to the still's edge (round 6).
 uniform float rim_from = 0.69;
@@ -71,29 +71,6 @@ const float FEATHER_MEAN = 0.12;
 
 varying float v_s;
 varying vec2 v_flat;
-
-// Depth behind the mouth (0 at the rim, 1 at the centre) at radius `r`: a rounded base and gently curving walls.
-float profile_z(float r) {
-	float e = exp(-1.0 / (well * well));
-	return (exp(-r * r / (well * well)) - e) / (1.0 - e);
-}
-
-float hash2(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-// Value noise that repeats every `period` cells in x, so a pattern laid round the funnel closes on itself with no seam.
-float pnoise(vec2 p, float period) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float x0 = mod(i.x, period);
-	float x1 = mod(i.x + 1.0, period);
-	return mix(mix(hash2(vec2(x0, i.y)), hash2(vec2(x1, i.y)), f.x),
-			mix(hash2(vec2(x0, i.y + 1.0)), hash2(vec2(x1, i.y + 1.0)), f.x), f.y);
-}
 
 // Hair-like streaks along the spiral: `around` strands round the funnel, each `per_fold` cells long per e-fold of radius.
 // `px_cells` is how many strands one pixel covers: strands finer than a pixel melt into their mean instead of shimmering.
@@ -155,6 +132,7 @@ void vertex() {
 	float z = profile_z(se);
 	float rim_z = profile_z(vortex_state.x);
 	VERTEX = vec3(cos(a) * se, sin(a) * se, mix(z, (z - rim_z) / max(1.0 - rim_z, 1e-4), vortex_mouth));
+	VERTEX = wound_bend(VERTEX, length(MODEL_MATRIX[1].xyz) / max(length(MODEL_MATRIX[2].xyz), 1.0));
 	v_s = s;
 	v_flat = vec2(cos(a), sin(a)) * s;
 }
@@ -243,6 +221,9 @@ void fragment() {
 	// Translucent walls; the base is opaque, black from in front and its glow from behind.
 	float solid = max(glow * v_glow, deep * (1.0 - v_glow));
 	float a = rim * edge * smoothstep(0.0, 0.05, growth) * mix(body_alpha, 1.0, solid);
+	if (vortex_wound.x > 0.0) {
+		wound_walls(v_flat, w, px_turns, turn * flow, mix(base, highlight, 0.6), c, a);
+	}
 	// Opening, the starburst's rays run along the walls from the base out to the rim, and the body fills in round them.
 	float body = a * vortex_rays.y;
 	float ray_a = 0.0;
@@ -258,8 +239,10 @@ void fragment() {
 #ifdef OVER_GATE
 	// Over the gate's own hull (stencil): drawn as it looks against empty space, over black, so no arm shows through the walls
 	// and none stands out of them (M8-T17).
-	ALBEDO = shown * total;
-	ALPHA = 1.0;
+	// Torn open, they show through the gaps.
+	float cover = vortex_wound.x > 0.0 ? mix(1.0, total, smoothstep(0.0, 0.3, wound_age(v_flat))) : 1.0;
+	ALBEDO = shown * total / cover;
+	ALPHA = cover;
 #else
 	ALBEDO = shown;
 	ALPHA = total;

@@ -33,6 +33,8 @@ static var CLEAR_WAIT_S: float = VortexLook.number("timing", "clear_wait_s", 6.0
 static var POINT_LEAD_S: float = VortexLook.number("point", "lead_s", 1.4)
 static var SPARK_RISE_S: float = VortexLook.number("point", "spark_rise_s", 0.2)
 static var SPARK_LEVEL: float = VortexLook.number("point", "spark_level", 0.1)
+## How long the burst of a point that was shot down shows, in place of its closing flash and no longer than it.
+static var BURST_S: float = minf(VortexLook.number("ruin", "burst_s", 1.0), END_FLASH_S)
 ## Where in the flash its peak falls, as a share: a gate's bursts at once, a point's star swells to it.
 static var GATE_FLASH_PEAK: float = VortexLook.number("gate", "flash_peak", 0.15)
 static var POINT_FLASH_PEAK: float = VortexLook.number("point", "flash_peak", 0.7)
@@ -58,6 +60,8 @@ var close_from_s: float = open_at_s + DEFAULT_HOLD_S
 var collapsed: bool = false
 ## The age at which a hit from outside collapses it (INF: nothing hit it).
 var doomed_at_s: float = INF
+## The age at which that hit came.
+var hit_at_s: float = INF
 ## A ship's own point: its lead-in shows the small star, and the flash swells to a late peak.
 var spark: bool = false
 
@@ -85,6 +89,7 @@ func reset(p_hold_s: float = DEFAULT_HOLD_S, p_lead_s: float = 0.0, p_spark: boo
 	close_from_s = open_at_s + hold_s
 	collapsed = false
 	doomed_at_s = INF
+	hit_at_s = INF
 
 
 ## Which part of the opening `age_s` falls in.
@@ -155,11 +160,24 @@ func close_now(age_s: float) -> void:
 func doom(age_s: float, in_s: float) -> void:
 	if doomed_at_s == INF:
 		doomed_at_s = age_s + in_s
+		hit_at_s = age_s
 
 
 ## Whether it was hit and is about to collapse.
 func is_doomed() -> bool:
 	return doomed_at_s < INF and not collapsed
+
+
+## How far a hit from outside has ruined the funnel at `age_s`, for its picture alone: 0 with no hit, up to 1 at the collapse, then on
+## to 2 while it bursts (`BURST_S`), and 0 again.
+func ruin(age_s: float) -> float:
+	var over_at: float = close_from_s + CLOSE_S
+	if age_s <= hit_at_s:
+		return 0.0
+	if age_s < over_at:
+		return minf((age_s - hit_at_s) / maxf(doomed_at_s - hit_at_s, 1e-3), 0.999)
+	var flown: float = (age_s - over_at) / maxf(BURST_S, 1e-3)
+	return 1.0 + flown if collapsed and flown < 1.0 else 0.0
 
 
 ## Collapses it at `age_s` (its opener lost it, M6-T23): no fold, the closing flash at its peak at once.

@@ -2,7 +2,8 @@ class_name CapitalStatus
 extends RefCounted
 ## The rows a capital's pilot reads at the HUD's top left (Q207), pure but for `counts`, which reads the native rows: its
 ## turrets with the order they are under and its interceptors, one row for each the hull has, one for each of its wings, its mines
-## once some are laid, its jump point while it is open or the drive charges, and the gun that takes all its power (`MainGun`).
+## once some are laid, its jump point while it is open or the drive charges, the gun that takes all its power (`MainGun`),
+## and the vortex collapser while it recharges.
 ##
 ## A row is `{label, share, bar, state, state_color, down}`: a bar of what still works (0 to 1) in the colour `bar`, the label
 ## beside it, and what it is doing in a column of its own. `HudStatusLayout.ship_rows` places them, however many there are.
@@ -35,11 +36,11 @@ static func counts(ship: CapitalShip) -> PackedInt64Array:
 
 
 ## The rows for `counts`, the turrets under `order` with a hostile selected or not (`has_target`), for `mines`
-## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`) and for `main_gun` (`MainGun.state`); `locked` false: the hostile is a
+## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`), for `main_gun` (`MainGun.state`) and for `collapser` (`JumpCollapser.recharge_state`); `locked` false: the hostile is a
 ## stealthy ship this one has no lock on.
 static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool, mines: PackedInt64Array = MineLayers.NONE_LAID,
 		wings: Array[Dictionary] = [], jump: Dictionary = {}, locked: bool = true,
-		main_gun: Dictionary = {}) -> Array[Dictionary]:
+		main_gun: Dictionary = {}, collapser: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if counted[Count.TURRETS] > 0:
 		var warns: bool = order == TurretOrders.Order.CEASE_FIRE or (order == TurretOrders.Order.MY_TARGET and not (has_target and locked))
@@ -53,6 +54,8 @@ static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_targe
 		out.append(jump_row(jump))
 	if not main_gun.is_empty():
 		out.append(main_gun_row(main_gun))
+	if not collapser.is_empty():
+		out.append(collapser_row(collapser))
 	return out
 
 
@@ -181,6 +184,12 @@ static func main_gun_row(gun: Dictionary) -> Dictionary:
 		share = gun["charge"]
 		color = HudLayout.AMBER
 	return {"label": "BIG GUN", "share": share if works else 0.0, "bar": color, "state": state, "state_color": color, "down": not works}
+
+
+## The shot into a jump point: how long until it can be fired again.
+static func collapser_row(state: Dictionary) -> Dictionary:
+	return {"label": "COLLAPSER", "share": state["level"], "bar": HudLayout.LINE_COLOR, "state": "RECHARGES %.0f S" % ceilf(state["left_s"]),
+			"state_color": Color(HudLayout.LINE_COLOR, QUIET), "down": false}
 
 
 static func _row(label: String, working: int, all: int, state: String, warns: bool) -> Dictionary:

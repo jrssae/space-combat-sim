@@ -121,7 +121,8 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   those working hold a target (at will, ENGAGED) or the selected one (on my target, BEARING); INTERCEPTORS with its bar and ON;
   one row a wing: its fighters left, a bar of its full strength and what it does (ABOARD, LAUNCHING 5 OF 12, its order, FORMING UP 5 OF 8, RECALLED, LOST);
   MINES, once some are laid, with their number, a bar of the most it may have out, and how many are live, arming (not live yet) and safe;
-  JUMP POINT, while one is open (the seconds left, fighters formed or coming home) or the drive charges (DRIVE and the seconds).
+  JUMP POINT, while one is open (the seconds left, fighters formed or coming home) or the drive charges (DRIVE and the seconds);
+  COLLAPSER, while a battlecrab's shot into a jump point recharges.
   Amber: a cease fire, an order on a target with no hostile selected or, for a wing, one out of its reach (WAITS FOR), safe mines, a jump point
   about to be lost (COLLAPSES IN, m) or in its last seconds. Red and DOWN: none works; red and LOST: a wing with none left. A hull has a row only for what it has, and
   a fighter none. The counts are the native rows' own (`standing` in `capital_gun_rows.rs` and `beam_rows.rs`), read every

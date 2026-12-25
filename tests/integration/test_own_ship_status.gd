@@ -128,6 +128,27 @@ func test_an_order_shows_at_once_and_a_line_confirms_it() -> void:
 	assert_string_starts_with(str(_states()[0]), "AT WILL", "a respawn ends the order, and the row says so")
 
 
+func test_the_collapsers_recharge_counts_down_and_a_second_shot_is_refused() -> void:
+	var own: CapitalShip = await _start(&"shadow_battlecrab")
+	var last: Callable = func() -> Dictionary: return main._build_hud_input().ship_rows[-1]
+	assert_ne(str(last.call()["label"]), "COLLAPSER", "ready: nothing to say")
+	assert_true(_exec("vortex open departure").ok)
+	assert_true(_exec("collapser fire").ok)
+	var collapser: JumpCollapser = JumpCollapser.of(main.world)
+	for _i: int in 60 * 20:
+		if collapser.fired_count > 0:
+			break
+		await _ticks(1)
+	assert_eq(collapser.fired_count, 1)
+	await _ticks(90)
+	assert_eq([last.call()["label"], last.call()["state"]], ["COLLAPSER", "RECHARGES 59 S"])
+	assert_almost_eq(float(last.call()["share"]), 1.5 / 60.0, 0.01)
+	assert_string_contains(_exec("collapser fire").text(), "the vortex collapser recharges, 59 s")
+	main.respawn()
+	assert_eq(collapser.recharge_left_s(own), 0.0, "as new")
+	assert_ne(str(last.call()["label"]), "COLLAPSER")
+
+
 func test_the_rows_are_read_a_few_times_a_second_not_each_frame() -> void:
 	await _start(OMEGA)
 	var before: int = main.own_ship.status_reads

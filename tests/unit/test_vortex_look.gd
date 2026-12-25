@@ -12,7 +12,7 @@ const POINT_KEYS: Array[String] = ["spark_rise_s", "spark_level", "flash_peak", 
 
 func test_the_file_is_there_with_every_section() -> void:
 	assert_true(FileAccess.file_exists(VortexLook.PATH))
-	for name: String in ["timing", "gate", "point", "colours", "look"]:
+	for name: String in ["timing", "gate", "point", "colours", "ruin", "look"]:
 		assert_false(VortexLook.section(name).is_empty(), "section %s" % name)
 	for key: String in TIMING_KEYS:
 		assert_gt(VortexLook.number("timing", key, -1.0), 0.0, "timing.%s" % key)

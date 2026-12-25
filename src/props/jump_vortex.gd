@@ -36,6 +36,8 @@ static var FLARE_FULL_PX: float = VortexLook.number("flare", "full_px", 160.0)
 static var LIGHT_PEAK_ENERGY: float = float(VortexLook.data().get("light_peak_energy", 12.0))
 ## The opening starburst (Q149), drawn on the flash quad and the funnel.
 var burst: VortexBurst = VortexBurst.new()
+## What a shot from outside does to its walls until it collapses.
+var ruin: VortexRuin = VortexRuin.new()
 ## The mouth's semi-axes and the depth.
 var fit: VortexFit = VortexFit.new()
 ## The opening flash's colour, also the screen's flash in the player's jump.
@@ -527,11 +529,12 @@ func update_visuals_for(camera_position: Vector3, px_per_unit: float) -> void:
 		flash_quad.set_instance_shader_parameter(&"level", flash_level)
 	emitter.energy = LIGHT_PEAK_ENERGY * maxf(flash_level * (0.5 if opening else 1.0), grown * 0.5)
 	# The closing flash's lens flare, when it is large enough on screen to earn one; the brightest flash in view gets it. The
-	# opening starburst has none: its own haze is its glow.
-	if not opening and flash_level > 0.0 and is_inside_tree():
+	# opening starburst has none: its own haze is its glow. Nor has a burst.
+	if not opening and flash_level > 0.0 and is_inside_tree() and timing.ruin(age_s) == 0.0:
 		var near: float = FlashFlare.by_size(radius_px, FLARE_FROM_PX, FLARE_FULL_PX)
 		if near > 0.0:
 			FlashFlare.offer(xform * flash_quad.position, centre_colour, flare_level * flash_level * near)
+	ruin.draw(self)
 
 
 ## The layers' weights the funnel draws now (`VortexLod.LAYER_NAMES` order): from its size on screen, or the forced level.
@@ -570,6 +573,7 @@ static func funnel_material(colours: Dictionary, p_direction: Direction) -> Shad
 
 
 func _hide_all() -> void:
+	ruin.clear(funnel)
 	if funnel != null:
 		funnel.visible = false
 	if flash_quad != null:
