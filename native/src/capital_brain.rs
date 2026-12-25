@@ -17,6 +17,7 @@
 //!   ahead into a detour the helm flies until the next think.
 //! - **Asteroid fields** (`fields`): it goes in and through; one too dense for its hull it goes round whole, and to its edge when it is
 //!   bound inside.
+//! - **In gun range** (`steady`) it keeps its bow where its fight wants it and brakes on its thrusters.
 //! - **A clear shot** (`clear_shot`, Q239): with a friendly capital or station in its line for a few seconds, it slides or climbs
 //!   to the nearest place with a clear one while it fights.
 //!
@@ -44,6 +45,7 @@ mod launch;
 pub mod retreat;
 pub mod rocks;
 pub mod stations;
+pub mod steady;
 mod targets;
 
 /// The brain's states (`STATE_NAMES`). Launch (M10-T17): a carrier whose hangar is launching holds its course.
@@ -392,12 +394,13 @@ pub struct Memory {
 }
 
 /// The helm's course a think gives: the bow's heading, the velocity held (World frame) and the way the top should face (zero:
-/// the roll left alone).
+/// the roll left alone), and whether the hull brakes on its thrusters alone rather than turn about (`steady`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Course {
     pub heading: Vector3,
     pub velocity: Vector3,
     pub up: Vector3,
+    pub steady: bool,
 }
 
 impl Course {
@@ -406,6 +409,7 @@ impl Course {
             heading,
             velocity,
             up: Vector3::ZERO,
+            steady: false,
         }
     }
 }
@@ -655,7 +659,7 @@ fn think_one<F: Fn(i64) -> i64>(
         }
         // No point open for it yet: it runs from its enemies.
         STATE_WITHDRAW => Some(retreat::course(retreat::away(job, spec, rows, row_of, r), &basis, own_v, job.rest, e.status.run_mps)),
-        STATE_SCREEN => Some(screen_course(job, e, rows, row_of, r, target_row, bow_at, &basis, t)),
+        STATE_SCREEN => Some(screen_course(job, k, rows, row_of, r, target_row, bow_at, &basis, t)),
         STATE_APPROACH | STATE_ENGAGE => {
             let j = target_row.unwrap_or(r);
             let way = sub(rows.positions[j], position);
@@ -667,6 +671,11 @@ fn think_one<F: Fn(i64) -> i64>(
             } else {
                 clampf((d - hold) / t.arrive_s, -t.approach_mps, t.approach_mps)
             };
+            // No faster than its thrusters stop it in, its bow held as it lies now and as its fight wants it.
+            let fights = attitude.map_or(dir, |(_, heading, _)| heading);
+            let brake = minf(steady::brakes(&spec.helm, dir, dir), steady::brakes(&spec.helm, fights, dir));
+            let closing = minf(closing, steady::pace(&spec.helm, t.approach_mps, d, hold, steady::guns_m(spec, hold), brake));
+            let steady = shot.is_none_or(|m| m.bow.is_none()) && steady::holds(job, k, rows, row_of, r, j);
             // A move for a clear shot goes round what stands in its line rather than closing on it.
             let (base, closing, across) = shot.map_or((rows.velocities[j], closing, Vector3::ZERO), |m| (m.base, m.closing, m.velocity));
             let mut wanted = add(base, add(scale(dir, closing as f32), across));
@@ -677,10 +686,10 @@ fn think_one<F: Fn(i64) -> i64>(
             }
             let velocity = add(wanted, job.rest);
             match (memory.state, attitude) {
-                _ if shot.is_some_and(|m| m.bow.is_some()) => shot.and_then(|m| m.bow).map(|(heading, up)| Course { heading, velocity, up }),
-                (STATE_ENGAGE, Some((_, heading, up))) => Some(Course { heading, velocity, up }),
-                (_, Some((0, heading, _))) if bow_on || attitude::locks_ahead(spec) => Some(Course::bow(heading, velocity)),
-                _ => Some(Course::bow(dir, velocity)),
+                _ if shot.is_some_and(|m| m.bow.is_some()) => shot.and_then(|m| m.bow).map(|(heading, up)| Course { heading, velocity, up, steady }),
+                (STATE_ENGAGE, Some((_, heading, up))) => Some(Course { heading, velocity, up, steady }),
+                (_, Some((0, heading, _))) if bow_on || attitude::locks_ahead(spec) => Some(Course { steady, ..Course::bow(heading, velocity) }),
+                _ => Some(Course { steady, ..Course::bow(dir, velocity) }),
             }
         }
         // Idle: back on the course it had before the fight, else the helm keeps what it had.
@@ -859,11 +868,12 @@ pub fn withdraw_due(status: &Status, hull: f64, t: &Tuning) -> bool {
 }
 
 // An escort's course: within the band off its charge, on the side of the threat (else ahead of it), matching its motion;
-// the bow brought to bear on a target in reach, else along the charge's.
+// the bow brought to bear on a target in reach, else along the charge's. Near its post it keeps that bow as in any fight (`steady`); left
+// behind by its charge it turns about for its mains if it must.
 #[allow(clippy::too_many_arguments)]
 fn screen_course<F: Fn(i64) -> i64>(
     job: &CapitalJob,
-    e: &Entry,
+    k: usize,
     rows: &Rows,
     row_of: &F,
     r: usize,
@@ -872,6 +882,7 @@ fn screen_course<F: Fn(i64) -> i64>(
     basis: &Basis,
     t: &Tuning,
 ) -> Course {
+    let e = &job.entries[k];
     let c = row_of(e.status.charge) as usize;
     let charge_at = rows.positions[c];
     let way = sub(post_of(rows, r, c, target_row, t), rows.positions[r]);
@@ -880,16 +891,18 @@ fn screen_course<F: Fn(i64) -> i64>(
     let inside_band = off >= t.screen_min_m && off <= t.screen_max_m && d < 0.5 * (t.screen_max_m - t.screen_min_m) + 200.0;
     let closing = if inside_band { 0.0 } else { clampf(d / t.arrive_s, 0.0, t.approach_mps) };
     let dir = attitude::unit_or(way, attitude::nose(basis));
-    let velocity = add(add(rows.velocities[c], job.rest), scale(dir, closing as f32));
+    let velocity = |closing: f64| add(add(rows.velocities[c], job.rest), scale(dir, closing as f32));
     match target_row {
         Some(j) => {
             let memory = &e.memory;
             let to_target = sub(rows.positions[j], rows.positions[r]);
             let bow_to = attitude::bow_to(&e.spec, rows, r, j, bow_at);
             let (_, heading, up) = attitude::choose(&e.spec, memory, basis, to_target, bow_to, memory.attitude, t);
-            Course { heading, velocity, up }
+            let steady = d <= t.screen_max_m && steady::holds(job, k, rows, row_of, r, j) && steady::stops_short_of(&e.spec.helm, rows, r, c);
+            let closing = if steady { steady::pace(&e.spec.helm, closing, d, 0.0, d, steady::brakes(&e.spec.helm, heading, dir)) } else { closing };
+            Course { heading, velocity: velocity(closing), up, steady }
         }
-        None => Course::bow(attitude::nose(&rows.bases[c]), velocity),
+        None => Course::bow(attitude::nose(&rows.bases[c]), velocity(closing)),
     }
 }
 

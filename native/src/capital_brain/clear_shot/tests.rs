@@ -161,7 +161,7 @@ impl Sky {
                 let Some(e) = self.job.entries.iter_mut().find(|e| e.spec.body == a.body) else { continue };
                 e.memory = a.memory;
                 if let Some(c) = a.helm {
-                    (e.helm.heading, e.helm.velocity) = (c.heading, c.velocity);
+                    (e.helm.heading, e.helm.velocity, e.helm.steady) = (c.heading, c.velocity, c.steady);
                 }
                 e.helm.detour = a.detour.map(|c| (c.heading, c.velocity));
             }

@@ -134,7 +134,7 @@ fn turns_clear(own: &Bar, kept: &[Near], bow: Vector3, then: Vector3) -> bool {
 
 // How far apart the keels of two bars are, the first lying along `bow` at `off` from the second along `its`, and the way from the
 // second to the first there.
-fn between_bars(off: Vector3, a: &Bar, bow: Vector3, b: &Bar, its: Vector3) -> (f64, Vector3) {
+pub(super) fn between_bars(off: Vector3, a: &Bar, bow: Vector3, b: &Bar, its: Vector3) -> (f64, Vector3) {
     let (p1, q1) = (add(off, scale(bow, -a.astern as f32)), add(off, scale(bow, a.ahead as f32)));
     let (p2, q2) = (scale(its, -b.astern as f32), scale(its, b.ahead as f32));
     let (d1, d2, r) = (sub(q1, p1), sub(q2, p2), sub(p1, p2));

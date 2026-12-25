@@ -10,6 +10,7 @@ native/src/capital_brain.rs                the brain, engine-free: states, the c
 native/src/capital_brain/targets.rs        the target (threat x value / time to kill, doctrine weights)
 native/src/capital_brain/aim.rs            the part to aim at: a vital spot in arc with a clear line, else the nearest standing part
 native/src/capital_brain/attitude.rs       the attitude that bears the most mount dps, and the heading and top that take it
+native/src/capital_brain/steady.rs         in gun range: how fast it may close, and when it holds its bow and brakes on its thrusters
 native/src/capital_brain_rows.rs           ScsSimCore's shell: the table, the helm every tick, the launch's copy, the join's answers
 native/src/brain_behaviours/capital_run.rs a fighter's attack runs on a capital (set up, inbound, break, open, regroup)
 src/capital/capital_brains.gd              CapitalBrains (World child, priority -5): ships join, works and status pushed, orders handed on
@@ -50,6 +51,12 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   range met over `arrive_s`, in the attitude below, opening out at `leave_mps` at most (two that go by each other's speed, one
   backing off and one after it, would speed up without end); **idle** with no target: the course it had before the fight, taken up again.
   **launch** (M10-T17, §22.11): a carrier whose hangar is launching holds its course and bow (over approach, engage and idle).
+- **In gun range it keeps its bow on its fight** (`steady.rs`, Q386). A hull whose thrusters push back weakly (`weak_retros`: a tenth of its mains) used to turn
+  right round to brake. Now it closes no faster than those thrusters stop it at the range it fights from (`pace`): it comes on at full speed, turns about once
+  before its guns reach, and is round again when they do. With its target in reach its course is `steady` and the helm never flips; a detour round rocks,
+  fields and stations, orders and a withdrawal turn as before. Two cases still turn it about: a hull in its way that the thrusters cannot stop it
+  short of, and a foe that stops dead in a chase, which it would run far past; it then finishes braking before it comes round. A foe that comes at it is
+  no such case.
 - **Targets** (`targets.rs`). Hostile warships (capitals and stations' own hulls, as the ship perceives them) within `sensor_m`
   (30 km): `(threat + 1)^threat_w x value^value_w / time_to_kill`, the time to kill its hull points at its own dps plus the time
   to close to its main range; a disabled hull at 5 %, the held target 1.25 x. No capital in reach: no order, and the guns pick

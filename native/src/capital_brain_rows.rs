@@ -172,6 +172,7 @@ fn apply(row: &mut Row, a: &Answer) {
     if row.entry.memory.bearings.is_empty() {
         row.entry.memory.bearings = bearings;
     }
+    row.entry.helm.steady = row.entry.status.mode == MODE_AUTO && a.helm.is_some_and(|c| c.steady);
     if row.entry.status.mode == MODE_AUTO
         && let Some(course) = a.helm
     {
@@ -403,6 +404,7 @@ impl ScsSimCore {
             let row = &mut self.capitals.rows[i];
             row.entry.status.mode = MODE_HELD;
             row.entry.status.close_in = close_in;
+            row.entry.helm.steady = false;
             row.entry.helm.up = Vector3::ZERO;
             row.entry.helm.heading = if crate::v3::length_squared(heading) > 1e-12 {
                 crate::v3::normalized(heading)

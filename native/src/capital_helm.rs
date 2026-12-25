@@ -4,7 +4,8 @@
 //!
 //! - A gravitic hull, or a reaction hull with retros, keeps its bow on the heading and pushes along every axis it has.
 //! - A hull whose retros are weak (`weak_retros`: maneuvering thrust, about a tenth of the mains) flips just as one with
-//!   none does, and they push back while it turns onto its burn.
+//!   none does, and they push back while it turns onto its burn. Told to hold steady (in gun range, `capital_brain::steady`) it keeps its
+//!   bow and slows on them alone.
 //! - A reaction hull with no retros cannot push backward: when it must slow along its heading by more than `FLIP_ENTER_MPS`
 //!   it turns toward the velocity change, burns its mains, and turns back to its heading once the change is met.
 //! - Turns are paced so the hull can stop on the heading with the torque it has (a 300 m hull turns slowly and must not
@@ -55,6 +56,8 @@ pub struct Helm {
     /// bow as it lies, a lower exit speed). A change to what `level` means changes how a hull brakes with it.
     pub level: bool,
     pub flipping: bool,
+    /// It keeps its bow on its heading and slows on its thrusters, weak as they are (not on a detour).
+    pub steady: bool,
     /// The way round the rocks ahead: a heading and a velocity (World frame) flown in place of the told ones, the hull kept
     /// level, until the helm's tick count passes `detour_until`.
     pub detour: Option<(Vector3, Vector3)>,
@@ -87,7 +90,8 @@ pub fn command(spec: &HelmSpec, helm: &mut Helm, basis: &Basis, current: Vector3
     // recorded helm (`level` off) measured it along the bow as it lay and ended its flip lower.
     let (along, exit_mps) = if helm.level { (held, FLIP_EXIT_MPS) } else { (nose, FLIP_EXIT_T07_MPS) };
     let aft_need = -f64::from(dot(dv, along));
-    if spec.retros {
+    let steady = helm.steady && spec.weak_retros && helm.detour.is_none();
+    if spec.retros || steady {
         helm.flipping = false;
     } else if helm.flipping {
         helm.flipping = f64::from(length(dv)) > exit_mps && (aft_need > 0.0 || !helm.level);
@@ -102,7 +106,7 @@ pub fn command(spec: &HelmSpec, helm: &mut Helm, basis: &Basis, current: Vector3
         cmd.rot.z = roll(spec, basis, up) as f32;
     }
     let mut seek = brain_maths::seek(current, velocity, basis, &spec.cap, HORIZON_S, !helm.flipping);
-    if !(spec.retros || spec.weak_retros && helm.flipping) {
+    if !(spec.retros || spec.weak_retros && (helm.flipping || steady)) {
         seek.retro = 0.0;
     }
     brain_maths::apply_seek(&mut cmd, &seek);
