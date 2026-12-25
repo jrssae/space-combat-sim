@@ -82,6 +82,7 @@ func _ready() -> void:
 	process_physics_priority = PRIORITY
 	CollapserConsole.new(self).register()
 	for node: MeshInstance3D in VortexRuin.warm_nodes():
+		node.add_to_group(WorldFrame.SHIFTABLE_GROUP)
 		add_child(node)
 
 
