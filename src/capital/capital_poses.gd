@@ -143,7 +143,7 @@ func _may_open() -> bool:
 
 
 func _lies_still() -> bool:
-	return (_ship.linear_velocity - _rest()).length() < _still_mps
+	return (TierDirector.flying_velocity(_ship) - _rest()).length() < _still_mps
 
 
 func _rest() -> Vector3:

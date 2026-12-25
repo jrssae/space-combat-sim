@@ -882,12 +882,12 @@ struct Others<'a> {
 }
 
 impl Others<'_> {
-    // Whether none of the emitters `own` takes turns with has just lit up.
+    // Whether none of the emitters `own` takes turns with has just lit up. One that was shot off since holds up nobody.
     fn leave_a_turn(&self, own: &Beam) -> bool {
         let Some(turn) = own.turn else {
             return true;
         };
-        let same = |b: &&Beam| b.owner == own.owner && b.turn.is_some_and(|t| t.group == turn.group && t.since_s < turn.gap_s - TIMER_EPS);
+        let same = |b: &&Beam| b.works && b.owner == own.owner && b.turn.is_some_and(|t| t.group == turn.group && t.since_s < turn.gap_s - TIMER_EPS);
         !self.before.iter().chain(self.after).any(|b| same(&b))
     }
 

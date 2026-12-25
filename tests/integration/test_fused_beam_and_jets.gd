@@ -216,6 +216,26 @@ func test_the_jets_follow_the_turn_and_go_out() -> void:
 	assert_eq(jets.glow_level(0) + jets.glow_level(1) + jets.glow_level(2), 0.0, "a hulk's are out")
 
 
+func test_a_jet_goes_out_with_its_section_in_the_middle_of_a_steady_turn() -> void:
+	await _main(ShipCatalog.PLAYER_TYPE)
+	var cap: CapitalShip = CapitalShip.create(CRUISER, Factions.EARTH_ALLIANCE, "Jets", main.world.rest_velocity())
+	main.world.spawn(cap, main.world.to_universe(main.ship.global_transform * Vector3(0.0, 0.0, -2000.0)), main.ship.global_basis)
+	var jets: CapitalJets = CapitalJets.jets_of(cap)
+	jets._sections[0] = "bow"  # the others stay on the reactor
+	var bow: Basis = cap.global_basis
+	cap.set_course(-bow.z.rotated(bow.y, deg_to_rad(120.0)), main.world.rest_velocity())
+	for _k: int in 120:
+		await _ticks(1)
+		if jets._settled and jets.glow_level(0) > 0.3:
+			break
+	assert_gt(jets.glow_level(0), 0.3)
+	var asked: Vector3 = jets._asked
+	cap.damage.hit("bow", Vector3.ZERO, 1.0e6)
+	await _ticks(20)
+	assert_eq(jets._asked, asked, "the same turn still")
+	assert_lt(jets.glow_level(0), 0.1)
+
+
 func test_a_hull_with_no_jets_gets_none() -> void:
 	await _main(ShipCatalog.PLAYER_TYPE)
 	var cap: CapitalShip = CapitalShip.create(&"ea_hyperion", Factions.EARTH_ALLIANCE, "None", Vector3.ZERO)

@@ -116,3 +116,17 @@ fn a_ship_without_power_keeps_the_guns_cooling() {
     assert_eq!((run.beams[0].phase, run.beams[0].timer), (COOLING, left));
     assert!(!run.beams[0].trigger.is_some_and(|t| t.held));
 }
+
+#[test]
+fn an_emitter_shot_off_as_it_lights_up_does_not_hold_up_the_rest() {
+    let mut run = four_in_turn();
+    run.steps(70);
+    let first = on_now(&run.steps(1).1);
+    assert_eq!(first, vec![0]);
+    run.beams[0].works = false;
+    let mut others = Vec::new();
+    for _ in 0..600 {
+        others.extend(on_now(&run.steps(1).1));
+    }
+    assert!(others.contains(&1) && others.contains(&2), "the next ones take their turns: {others:?}");
+}

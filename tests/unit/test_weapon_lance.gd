@@ -149,3 +149,22 @@ func test_a_capitals_pulse_still_lasts_its_own_time() -> void:
 	assert_eq(draw.shown(WeaponSpec.BEAM_PULSED), 2, "still fading at 0.3 s")
 	draw._process(0.2)
 	assert_eq(draw.shown(WeaponSpec.BEAM_PULSED), 0, "gone past `PULSE_S`")
+
+
+# A fighter that goes back to its pool, into the low-attention tier or out of the game while its beams gather takes them along.
+func test_gathering_beams_go_with_their_ship() -> void:
+	for freed: bool in [false, true]:
+		var world: Node3D = add_child_autofree(Node3D.new())
+		var draw: BeamDraw = BeamDraw.attach(world)
+		var ship := RigidBody3D.new()
+		world.add_child(ship)
+		draw.add_gather(ship, PackedVector3Array([Vector3(3.0, 0.0, -5.0), Vector3(-3.0, 0.0, -5.0)]), Vector3(0.0, 0.0, -9.0), _spec(VORLON), 3.0)
+		draw._process(0.1)
+		assert_eq(draw.pulsed_shown, 4, "two beams, a glow and a core each")
+		if freed:
+			ship.free()
+		else:
+			ship.visible = false
+		draw._process(0.1)
+		assert_eq(draw.pulsed_shown, 0, "freed" if freed else "put away")
+		assert_eq(draw.flashes_shown, 0)

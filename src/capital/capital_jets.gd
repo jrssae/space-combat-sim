@@ -74,6 +74,7 @@ func _ready() -> void:
 		_buffer[at + 13] /= LENGTH_SHARE
 		_buffer[at + 14] = 0.0
 	_turns = turns_of(jets, ship.layout.center_of_mass)
+	ship.section_changed.connect(func(_section: String, _state: int) -> void: _settled = false)  # one of them may be out now
 	multimesh = _empty_multimesh(_names.size())
 	material_override = PlumeMeshes.capital_material(glow_color)
 	_upload()

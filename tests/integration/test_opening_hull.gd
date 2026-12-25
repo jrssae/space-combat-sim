@@ -135,6 +135,28 @@ func test_far_away_it_opens_too() -> void:
 	assert_lt(tw.sim.core.far_pose(_part(ship).get_instance_id()).origin.distance_to(wanted), 0.1, "and shots meet it there")
 
 
+func test_far_away_too_it_stops_before_it_opens() -> void:
+	var ship: CapitalShip = _spawn(16000.0)
+	await _ticks(10)
+	assert_true(ship.is_tier_parked())
+	ship.set_course(Vector3(0.0, 0.0, -1.0), Vector3(0.0, 0.0, -60.0))
+	for k: int in 40:
+		await _ticks(30)
+		if TierDirector.flying_velocity(ship).length() > 10.0:
+			break
+	assert_true(ship.is_tier_parked())
+	assert_gt(TierDirector.flying_velocity(ship).length(), 10.0, "under way out there")
+	ship.poses.order_open(true)
+	await _ticks(2)
+	assert_true(ship.poses.is_shut(), "it stops first")
+	for k: int in 80:
+		await _ticks(30)
+		if not ship.poses.is_shut():
+			break
+	assert_false(ship.poses.is_shut(), "then it opens")
+	assert_lt(TierDirector.flying_velocity(ship).length(), 2.5)
+
+
 func test_back_in_its_pool_it_is_closed() -> void:
 	var ship: CapitalShip = _spawn()
 	await _ticks(5)

@@ -88,3 +88,15 @@ func test_the_player_who_got_through_comes_back_out_of_a_gate_that_is_out_of_act
 	await _fly(25.0, func() -> bool: return not main.gates.jump.is_active())
 	assert_eq(main.gates.jump.ended_why, "", "and comes back out, the gate out of action or not")
 	assert_eq(main.gates.jump.completed, 1)
+
+
+func test_a_ship_freed_in_the_gates_line_is_no_reason_to_fire() -> void:
+	await _start(&"starfury_aurora", Vector3(6000.0, 0.0, -9000.0))
+	_with_crab(Vector3(5000.0, 2500.0, -1500.0))
+	collapser.process_mode = Node.PROCESS_MODE_DISABLED
+	var ship: CapitalShip = _capital("gone", &"ea_hyperion", Vector3(0.0, 0.0, -3000.0))
+	var entry: Dictionary = gate.traffic.entry_of(ship)
+	entry["instruction"] = TrafficControl.CLEARED
+	assert_true(collapser._is_enemy_leaving(crab, gate.vortex))
+	ship.free()
+	assert_false(collapser._is_enemy_leaving(crab, gate.vortex), "nobody is left in it")

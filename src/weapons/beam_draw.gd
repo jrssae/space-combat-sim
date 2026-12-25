@@ -259,6 +259,17 @@ func end_gather(body: Node3D) -> void:
 	_gathers.erase(body.get_instance_id())
 
 
+# A ship that is gone, or put away (its pool, the low-attention tier), takes its gathering beams along.
+func _drop_lost_gathers() -> void:
+	for id: int in _gathers.keys():
+		var body: Node3D = Line.body_of(id)
+		if body != null and body.is_visible_in_tree():
+			continue
+		for line: Line in _gathers[id]:
+			_pulses.erase(line)
+		_gathers.erase(id)
+
+
 ## `body`'s gathering beams now (a readout for the tests).
 func gather_lines(body: Node3D) -> Array[Line]:
 	var out: Array[Line] = []
@@ -292,6 +303,7 @@ func shown(kind: int) -> int:
 func _process(delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var kept: Array[Line] = []
+	_drop_lost_gathers()
 	for p: Line in _pulses:
 		p.age_s += delta
 		if p.age_s < p.life_s:

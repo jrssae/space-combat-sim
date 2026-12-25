@@ -321,7 +321,7 @@ func _is_enemy_leaving(ship: CapitalShip, vortex: JumpVortex) -> bool:
 	var users: Array[Node] = []
 	if gate != null:
 		for entry: Dictionary in gate.traffic.departures():
-			if StringName(entry.get("instruction", &"")) == TrafficControl.CLEARED:
+			if StringName(entry.get("instruction", &"")) == TrafficControl.CLEARED and is_instance_valid(entry["body"]):
 				users.append(entry["body"] as Node)
 	else:
 		for entry: Dictionary in _bound_for(vortex):
