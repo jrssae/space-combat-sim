@@ -1,9 +1,9 @@
 class_name CapitalShadows
 extends RefCounted
 ## Whether capital ships cast the key star's shadow: on themselves, on each other and on what flies near them (`settings.capital_shadows`,
-## a trial, off by default). A caster casts and stands on `LightRig.SHADOW_CASTER_LAYER`; nothing changes on the light.
+## on the Video page). A caster casts and stands on `LightRig.SHADOW_CASTER_LAYER`; nothing changes on the light.
 ##
-## - `near`: capitals in the scene, as they are drawn: the hull or its sections, the rotating pieces, the gun pairs, and the far mesh
+## - `near` (the default): capitals in the scene, as they are drawn: the hull or its sections, the rotating pieces, the gun pairs, and the far mesh
 ##   once it is what is drawn.
 ## - `all`: those, and the capitals in the low-attention tier (the batches of `FarHulls` that draw a hull).
 ## - `far_mesh`: the cheap form: far meshes alone, near and far. Near, a hidden copy casts, and its simple shape does not match the hull

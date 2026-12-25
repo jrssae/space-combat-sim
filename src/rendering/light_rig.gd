@@ -2,8 +2,8 @@ class_name LightRig
 extends Node3D
 ## The scene's only lights (architecture §7.3): the key star (slot 0) and 7 omni slots, created once and never freed. The star
 ## casts shadows, but only of the big sectioned pieces (the station), on everything: without them the sun glinted off every arm,
-## tooth and deck on a station's night side and shone into its bays (M7). Ships cast none (500 of them would cost four more
-## passes each), but for the capitals while `settings.capital_shadows` is on (`CapitalShadows`, a trial). Every frame
+## tooth and deck on a station's night side and shone into its bays (M7). The capitals near the player cast too, as
+## `settings.capital_shadows` says (`CapitalShadows`); small craft cast none (500 of them would cost four more passes each). Every frame
 ## `LightPicker` chooses which emitters fill the omni slots and this node copies their position, colour, energy and range across.
 ## An unused slot sits at energy 0, so the renderer skips it. A budget of 8 lights keeps the clustered renderer cheap at 500 ships
 ## (M4-T31: the light budget outlived the renderer it was made for).

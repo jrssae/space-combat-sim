@@ -1,5 +1,5 @@
 extends GutTest
-## The trial setting for the capital ships' own shadows, and the console's switches of the key star's shadow map.
+## The setting for the capital ships' own shadows, and the console's switches of the key star's shadow map.
 
 const KEY: StringName = CapitalShadows.SETTING
 
@@ -8,10 +8,10 @@ func after_each() -> void:
 	Settings.reset(KEY)
 
 
-func test_the_setting_is_a_trial_off_by_default() -> void:
+func test_near_ones_cast_by_default_and_the_video_page_can_switch_it() -> void:
 	var schema := SettingsSchema.new()
-	assert_eq(StringName(schema.get_default(KEY)), CapitalShadows.OFF)
-	assert_false(schema.is_menu(KEY), "no page lists it")
+	assert_eq(StringName(schema.get_default(KEY)), CapitalShadows.NEAR)
+	assert_true(schema.is_menu(KEY), "the settings page lists it")
 	assert_eq(schema.category_of(KEY), &"graphics")
 	assert_eq(schema.get_entry(KEY)["choices"], [CapitalShadows.OFF, CapitalShadows.NEAR, CapitalShadows.ALL, CapitalShadows.FAR_MESH, CapitalShadows.CRAFT])
 
