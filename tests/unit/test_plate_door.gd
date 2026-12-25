@@ -5,8 +5,8 @@ extends GutTest
 const STAR: StringName = &"isa_whitestar"
 const DOOR: Dictionary = {
 	"plates": [
-		{"file": "a.glb", "plate": "a", "joint": [1.0, 0.0, 0.0], "way": [[0.0, [0, 0, 0], 0.0, 0.0], [0.5, [0, 0, 2], 0.0, 0.0], [1.0, [-4, 0, 2], 90.0, 0.0]]},
-		{"file": "b.glb", "plate": "b", "joint": [0.0, 1.0, 0.0], "way": [[0.0, [0, 0, 0], 0.0, 0.0], [0.25, [0, 0, 0], 0.0, 0.0], [1.0, [0, 3, 0], 0.0, 90.0]]},
+		{"file": "a.glb", "plate": "a", "joint": [1.0, 0.0, 0.0], "way": [[0.0, [0, 0, 0], 0.0], [0.5, [0, 0, 2], 0.0], [1.0, [0, 4, 2], 90.0]]},
+		{"file": "b.glb", "plate": "b", "joint": [0.0, 1.0, 0.0], "way": [[0.0, [0, 0, 0], 0.0], [0.25, [0, 0, 0], 0.0], [1.0, [0, 3, 0], -90.0]]},
 	],
 }
 
@@ -41,10 +41,10 @@ func test_a_plate_goes_its_way_from_shut_to_open() -> void:
 	for plate: BayPlate in plates:
 		assert_true(plate.pose(0.0).is_equal_approx(Transform3D.IDENTITY), "shut, it lies where its mesh does")
 	assert_true(plates[0].pose(0.25).origin.is_equal_approx(Vector3(0, 0, 1)), "half of its first step")
-	assert_true((plates[0].pose(1.0) * Vector3(1, 0, 0)).is_equal_approx(Vector3(-3, 0, 2)), "its joint only moves")
-	assert_true((plates[0].pose(1.0) * Vector3(1, 0, 1)).is_equal_approx(Vector3(-2, 0, 2)), "and the rest turns about it")
-	assert_true(plates[1].pose(0.25).is_equal_approx(Transform3D.IDENTITY), "it waits for the one before it")
-	assert_true((plates[1].pose(1.0) * Vector3(1, 1, 0)).is_equal_approx(Vector3(0, 5, 0)), "a roll about the ship's length")
+	assert_true((plates[0].pose(1.0) * Vector3(1, 0, 0)).is_equal_approx(Vector3(1, 4, 2)), "its joint only moves")
+	assert_true((plates[0].pose(1.0) * Vector3(1, 0, 1)).is_equal_approx(Vector3(1, 3, 2)), "and what is aft of it tips down")
+	assert_true(plates[1].pose(0.25).is_equal_approx(Transform3D.IDENTITY), "a step with no move")
+	assert_true((plates[1].pose(1.0) * Vector3(0, 1, 1)).is_equal_approx(Vector3(0, 5, 0)), "a tip the other way lifts it")
 	assert_true(plates[1].pose(1.5).is_equal_approx(plates[1].pose(1.0)), "and no further than open")
 
 
@@ -58,7 +58,7 @@ func test_shut_the_door_is_the_hulls_skin_and_nothing_else_is_drawn() -> void:
 	var cap: CapitalShip = _star()
 	var door := cap.bay_doors["bay"] as PlateDoorNode
 	assert_not_null(door, "the White Star's door is one of plates")
-	assert_eq(door.plates.size(), 31)
+	assert_eq(door.plates.map(func(p: BayPlate) -> String: return p.file.get_basename().get_slice("_chunk_", 1)), ["skin", "lip", "wall"])
 	assert_eq(_skin_of(cap.hull_piece).size(), 2, "its skin and the bare metal in it")
 	assert_true(_skin_drawn(cap), "shut on arrival")
 	assert_false(door.opened.visible, "no plate, no light round the mouth")

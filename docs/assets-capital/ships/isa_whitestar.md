@@ -24,14 +24,14 @@
 | Drive | pod nozzles' mouths (±59, -10.36, 151.05), belly nozzle's (0, -14.72, 138.6) | dark bells; the game draws the light (`engine-light.md`) |
 | Docking port | (0, -19.95, 116), facing down | a collar of ours, 1.3 m radius |
 | Bay | mouth z 174, x ±4.85, y -2.6 to 7.35, 34 m deep | our hall: ribs, deck, machines, lamps, back wall |
-| Bay door | the tail's own skin over the mouth | uncut while shut; 31 plates that slide away as it opens (below) |
+| Bay door | the tail's own skin over the mouth | uncut while shut; three pieces that part at the tail's tip as it opens (below) |
 
 Left out: the clear covers over the lamps (they hid the light) and the "5" badges of the show's hull.
 
 ## Budgets
 
 59.2 k triangles (class 60 k), one 4096 atlas at 0.127 m a texel, 56 MB (low set 16); far mesh 4.3 k from 2.1 km.
-The bay door's plates are on top of that: 9.6 k triangles, drawn only while the door is not shut, on a 1024 atlas (3.5 MB, always on the card).
+The bay door's plates are on top of that: 9.3 k triangles, drawn only while the door is not shut, on a 1024 atlas (3.5 MB, always on the card).
 Collision: 360 shapes, 0.999 of the skin covered.
 
 ## Paint
@@ -61,16 +61,18 @@ Shut, nobody can tell where it is (Q226). So nothing is laid over a seam to hide
   And nothing else of the hull may touch the door from inside: the walls of the cut and the lip under the plates' edges came through
   the skin as dots too, so they are drawn with the open door alone.
 - **Not shut**, the hull leaves those surfaces out (`RenderPiece.show_shut_door`: a material that draws nothing) and the door's node draws
-  31 plates where they were, and round the mouth the strip of light (Q249), the walls of the cut, and the lip that the skin reaches under
-  the plates with. The plates are the same skin cut up, in the hull's frame, with its paint and texel, on a 1024 atlas of their own;
-  `parts/isa_whitestar_door.py` writes them beside the hull (`isa_whitestar_door*`). Their maps are not streamed (`streamed=False`): they
-  take the skin's place in one frame, and a blurred one would show every plate.
-- **Opening**, 4 s: the plates drop 0.18 m, follow one another edge to edge round the port flank and part into a stack once inside. The
-  cabin's rear wall folds in six plates against the cabin's port side, drops below the deck above and slides into the port flank. The
-  tail's bar draws into its port stub.
+  three pieces where they were (`skin`, `lip`, `wall`), and round the mouth the strip of light (Q249), the walls of the cut and the parts of
+  the skin that stay: the underside ahead of the lip and the deck's two narrow strips beside the cabin. The pieces are the same skin cut
+  up, in the hull's frame, with its paint and texel, on a 1024 atlas of their own; `parts/isa_whitestar_door.py` writes them beside the
+  hull (`isa_whitestar_door*`). Their maps are not streamed (`streamed=False`): they take the skin's place in one frame, and a blurred one
+  would show every piece. Inside and at the edges they are plain purple (approved, Q335).
+- **Opening** (Q329, Q335), 4 s, one motion of all three that eases in and out (`parts/isa_whitestar_leaves.py`): the tail's tip parts along
+  one level seam. The skin over the mouth, one stiff piece 0.4 m thick, rises and slides forward its full length between the cabin's
+  roof and the upper wing (`WAY`). The lower lip dips 15 degrees about a hinge at z 184, or a fighter would not clear the tip. The
+  cabin's rear wall, window and all, tips up against the ceiling behind it. A 16 m Nial leaves with 0.29 m over the lip and more
+  everywhere else.
 - **Data:** the door's entry in `hardpoints.json` holds `roll_s`, `mesh` (the plates' maps), `rim` and `plates`, each with its `file`, the
-  `joint` it turns about and its `way`: steps of (share of the opening, move in m, turn about the upright axis, roll about the ship's
-  length, in degrees).
+  `joint` it turns about and its `way`: steps of (share of the opening, move in m, how far its aft end has tipped down in degrees).
 - **Game:** `BayDoorNode` is every door's clock, lamp and glow; a door with `plates` is a `PlateDoorNode` (each plate's pose from `BayPlate`),
   any other a `ShutterDoorNode`. The hangar, the launch and the landing ask the first alone and do not know which it is.
 - **From afar:** past 2.1 km the hull's far mesh is drawn, and that one has the shut door in it, so a door that opens looks shut from there.

@@ -2,7 +2,7 @@ class_name PlateDoorNode
 extends BayDoorNode
 ## A bay door that cannot be seen while it is shut (the White Star's): shut, it is the hull's own skin, a part of the hull's mesh
 ## (`RenderPiece.show_shut_door`), and nothing here is drawn. While it moves or stands open the hull leaves that skin out and the
-## door's plates stand in its place, each on its own way under the hull (`BayPlate`), with the strip of light round the mouth.
+## door's plates stand in its place, each on its own way (`BayPlate`), with the strip of light round the mouth.
 ## The hull's far mesh has the shut door in it, so beyond its distance the door looks shut.
 
 ## The door's plates, and the node each is drawn by.

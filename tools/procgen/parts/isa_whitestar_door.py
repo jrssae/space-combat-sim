@@ -5,10 +5,8 @@ leaves that skin out and draws these plates where it was: the same skin cut up, 
 texel and near tile, so that nothing changes as one takes the other's place. Each plate is a mesh of its own on this model's maps.
 
 What the game needs goes into the ``doors`` entry of ``hardpoints.json``: ``mesh`` (this model's section, for its maps), ``rim`` (the file of
-what stays round the mouth while the door is not shut: the strip of light, the walls of the cut, and the lip the skin reaches under the
-plates with) and ``plates``, each with its ``file``, the ``joint`` it turns about and its ``way``: (share of the opening, how far it has moved
-in m, how far it has turned about the upright axis in degrees and how far it has then rolled about the ship's length), the steps between two
-entries even.
+what stays round the mouth while the door is not shut: the strip of light, the walls of the cut, and the skin that stays) and ``plates``, each with its ``file``, the ``joint`` it turns about and its ``way``: (share of the opening, how far it has moved
+in m and how far its aft end has tipped down in degrees), the steps between two entries even.
 """
 
 from __future__ import annotations
@@ -29,6 +27,7 @@ from ..core.textures import Marking
 from ..styles import isa_whitestar as look
 from . import isa_whitestar_bay as bay
 from . import isa_whitestar_hull as hull
+from . import isa_whitestar_leaves as leaves
 from . import isa_whitestar_paint as paint
 from .centauri_primus_hull import mesh_of
 
@@ -55,16 +54,16 @@ def pieces(offset: np.ndarray) -> tuple[list[TexturedPart], list[ChunkCut], list
         parts.append(TexturedPart(mesh, phase_steps(piece, False), tuple(coats), f"{piece}_{role}"))
         return parts[-1].name
 
-    cut = hull.tail()
-    for plate in cut.plates:
+    door = leaves.door(hull.tail())
+    for plate in door.plates:
         solid = len(plate.soup) - plate.metal
-        held = [add(plate.name, plate.soup[: plate.skin], "hull", _coats(f"{plate.name}_hull", False, masks, offset)), add(plate.name, plate.soup[plate.skin : solid], "door_edge")]
+        held = [add(plate.name, plate.soup[: plate.skin], "hull", _coats(f"{plate.name}_hull", False, masks, offset)), add(plate.name, plate.soup[plate.skin : solid], "lining")]
         if plate.metal:
             held.append(add(plate.name, plate.soup[solid:], "hull_dark", _coats(f"{plate.name}_hull_dark", True, masks, offset)))
         cuts.append(ChunkCut(plate.name, tuple(held), (0.0, 0.0, 0.0)))
-        way = [[round(float(t), 4), cv.r(np.asarray(m, dtype=float)), *(round(float(a), 2) for a in (*turns, 0.0)[:2])] for t, m, *turns in plate.way]
+        way = [[round(float(t), 4), cv.r(np.asarray(m, dtype=float)), round(float(tip), 3)] for t, m, tip in plate.way]
         ways.append({"plate": plate.name, "joint": cv.r(np.asarray(plate.joint, dtype=float) - offset), "way": way})
-    rim = (add(RIM, bay.rim_lamp(), "rim_light"), add(RIM, cut.lining, "lining"), add(RIM, cut.lip, "hull", _coats(f"{RIM}_hull", False, masks, offset)))
+    rim = (add(RIM, bay.rim_lamp(), "rim_light"), add(RIM, door.lining, "lining"), add(RIM, door.stays, "hull", _coats(f"{RIM}_hull", False, masks, offset)))
     cuts.append(ChunkCut(RIM, rim, (0.0, 0.0, 0.0)))
     return parts, cuts, ways
 

@@ -22,6 +22,7 @@ from tools.procgen.core.textured_mesh import TexturedPart, phase_steps, write_te
 from tools.procgen.parts import isa_whitestar_door as door
 from tools.procgen.parts import isa_whitestar_bay as bay
 from tools.procgen.parts import isa_whitestar_hull as hull
+from tools.procgen.parts import isa_whitestar_leaves as leaves
 from tools.procgen.parts import isa_whitestar_source as source
 from tools.procgen.styles import isa_whitestar as look
 from tools.procgen.tests.build_cache import shared_build
@@ -29,10 +30,11 @@ from tools.procgen.tests.test_isa_whitestar import TEST_OPTIONS
 from tools.refview import raster
 from tools.refview.compare import clip_slab
 
-PLATES = 31
+PLATES = ("skin", "lip", "wall")
 # Every plane the door is cut out of the tail along: (axis, where, what else bounds the cut).
 CUTS = ((0, -bay.HALF_X), (0, bay.HALF_X), (2, bay.MOUTH_Z), (0, -bay.WALL_X), (0, bay.WALL_X), (1, bay.WALL_TOP))
 NEAR_M = 1e-4
+FOOT_Y = 4.7  # just under the deck's face at the cabin's foot
 PAINT_TEXEL_M = 0.16  # near the ship's own 0.127
 # Ways to look at the stern: from astern, above, below and both sides.
 WAYS = ((0, 0, -1), (0.3, -0.4, -1), (-0.5, -0.3, -1), (0.4, 0.5, -1), (-0.2, 0.8, -1), (0.1, -1, -0.2), (-1, -0.3, -0.5), (1, 0.2, -0.6), (0, -1, 0.3), (0.1, 1, -0.3))
@@ -128,8 +130,12 @@ class SeamTests(unittest.TestCase):
 
     def test_the_door_is_one_piece_with_no_cut_between_plates(self) -> None:
         edges = np.concatenate([self.shut[:, [k, (k + 1) % 3], :3] for k in range(3)])
-        for x in (x for x in bay.SEAMS_X if x != 0.0):  # the model has an edge of its own down the middle
-            self.assertFalse((np.abs(edges[..., 0] - x) < 1e-3).all(axis=1).any(), f"an edge along the plates' cut at x {x}")
+        self.assertFalse((np.abs(edges[..., 2] - leaves.HINGE_Z) < 1e-3).all(axis=1).any(), "an edge where the lower lip turns")
+        for (x, z), (x1, z1) in zip(leaves.FOOT[:-1], leaves.FOOT[1:], strict=True):
+            way = np.array([z1 - z, x - x1]) / np.hypot(z1 - z, x - x1)
+            on = np.abs((np.abs(edges[..., 0]) - x) * way[0] + (edges[..., 2] - z) * way[1]) < 1e-3
+            deck = (edges[..., 1] > 4.0) & (np.abs(edges[..., 0]) > x - 0.01) & (np.abs(edges[..., 0]) < x1 + 0.01)
+            self.assertFalse((on & deck).all(axis=1).any(), "an edge along the skin's front edge")
 
     def test_no_two_faces_of_the_door_and_the_hull_lie_in_one_plane(self) -> None:
         near = self.hull[self.hull[..., 2].max(axis=1) > bay.MOUTH_Z - 4.0]
@@ -148,7 +154,7 @@ class SeamTests(unittest.TestCase):
             self.assertLess(float((np.abs(np.where(tail, got, 0.0) - np.where(tail, want, 0.0)) > 0.03).sum()) / float(tail.sum()), 0.0004, f"seen along {way}: the share of the tail that differs")
 
     def test_the_plates_shine_and_are_netted_like_the_hull(self) -> None:
-        self.assertEqual(len(self.entry["plates"]), PLATES)
+        self.assertEqual(tuple(p["plate"] for p in self.entry["plates"]), PLATES)
         self.assertAlmostEqual(self.entry["mesh"]["texel_m"], self.manifest["mesh"]["texel_m"], places=3, msg="as fine as the hull's")
         for key in ("world_detail", "sheen"):
             skins = [next(s for s in m["surfaces"] if s["name"] == "hull") for m in (self.entry["mesh"], self.manifest["mesh"])]
@@ -209,33 +215,92 @@ class PaintTests(unittest.TestCase):
 
 
 class PlateTests(unittest.TestCase):
+    """The door's three pieces on their way."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.cut = hull.tail()
+        cls.plates = {p.name: p for p in leaves.door(cls.cut).plates}
+
     def test_open_every_plate_is_clear_of_the_way_out(self) -> None:
-        for plate in hull.tail().plates:
+        for plate in self.plates.values():
             tris = bay.posed(plate, 1.0)[..., :3]
-            way = tris
-            for axis, lo, hi in ((0, -4.5, 4.5), (1, -2.4, 6.4), (2, bay.MOUTH_Z - 6.0, 230.0)):
-                way = _cut(way, axis, lo, hi)
-            self.assertEqual(len(way), 0, f"{plate.name} stands in the way")
+            # The hall's section, and a fighter's own beyond the mouth: a body 0.7 m to each side of the middle, wings up to 3.7 m.
+            for half, low, high in ((3.7, 0.9, 5.6), (0.7, -1.6, 5.6)):
+                way = tris
+                for axis, lo, hi in ((0, -half, half), (1, low, high), (2, bay.MOUTH_Z, 230.0)):
+                    way = _cut(way, axis, lo, hi)
+                self.assertEqual(len(way), 0, f"{plate.name} stands in the way")
 
     def test_every_way_begins_shut_and_ends_open(self) -> None:
-        plates = hull.tail().plates
-        self.assertEqual(len(plates), PLATES)
-        for plate in plates:
+        self.assertEqual(tuple(self.plates), PLATES)
+        for plate in self.plates.values():
             shares = [step[0] for step in plate.way]
             self.assertEqual((shares[0], shares[-1]), (0.0, 1.0), plate.name)
             self.assertEqual(sorted(set(shares)), shares, plate.name)
             move, turn = bay.pose(plate, 0.0)
             self.assertEqual((float(np.abs(move).max()), float(np.abs(turn - np.eye(3)).max())), (0.0, 0.0), plate.name)
 
+    def test_the_pieces_move_as_one_and_ease_in_and_out(self) -> None:
+        """No piece waits for another, none jumps, and none starts or stops at speed."""
+        for plate in self.plates.values():
+            at = np.array([bay.posed(plate, t)[..., :3].reshape(-1, 3) for t in np.linspace(0.0, 1.0, leaves.STEPS + 1)])
+            gone = np.linalg.norm(np.diff(at, axis=0), axis=2).max(axis=1)
+            self.assertGreater(float(gone.min()), 0.0, f"{plate.name} stands still on its way")
+            self.assertLess(float(max(gone[0], gone[-1])), 0.25 * float(gone.max()), f"{plate.name} starts or stops at once")
+            self.assertLess(float(np.abs(np.diff(gone)).max()), 0.35 * float(gone.max()), f"{plate.name} jerks")
+
+    def test_the_skin_slides_clear_between_the_upper_wing_and_the_cabin(self) -> None:
+        still = np.concatenate([s[..., :3] for s in self.cut.shells.values()])
+        still = still[still[..., 2].max(axis=1) > 150.0]
+        for t in (0.1, 0.2, 0.35, 0.5, 0.7, 0.85, 1.0):
+            moved = bay.posed(self.plates["skin"], t)[..., :3] * [0.998, 1.0, 1.0]
+            met = _crossings(moved, still)
+            # The cabin's foot stands in the deck, shut as well: what the skin's thickness meets there, below its face, is not seen.
+            met = met[(met[:, 1] > FOOT_Y) | (met[:, 2] > leaves.FOOT[0][1] + 0.1)]
+            self.assertEqual(len(met), 0, f"it cuts the hull at {t}: {met[:3]}")
+
+    def test_every_piece_is_a_solid_plate(self) -> None:
+        """Beside its outer face each has an inner one, turned the other way, a hand's breadth or more behind it in the middle."""
+        for name, turn in (("skin", 1.0), ("lip", -1.0)):
+            plate = self.plates[name]
+            outer, inner = plate.soup[: plate.skin], plate.soup[plate.skin : len(plate.soup) - plate.metal]
+            z = 190.0
+            y = [float(leaves._heights(part, np.zeros(1), np.array([z]), turn)[0]) for part in (outer, inner[inner[:, 0, 4] * turn < -0.3])]
+            self.assertGreater(turn * (y[0] - y[1]), 0.1, name)
+
     def test_the_shut_door_is_the_models_tail_and_nothing_is_lost(self) -> None:
         """Cut out, the door and what is left of each shell have the model's whole area, but for the sunken way the hall takes the place of."""
-        soups, cut = source.soups(), hull.tail()
+        soups, cut = source.soups(), self.cut
         aft = lambda t: t[t[..., 2].min(axis=1) > bay.MOUTH_Z + 0.5]  # noqa: E731
         want = sum(float(_area(bay.split(soups[k], 2, bay.MOUTH_Z)[1]).sum()) for k in bay.BAR)
         left = sum(float(_area(bay.split(cut.shells[k], 2, bay.MOUTH_Z)[1]).sum()) for k in bay.BAR)
         bar = aft(cut.shut)
         bar = bar[(bar[..., 1].min(axis=1) > 0.3) & (bar[..., 1].max(axis=1) < 3.2) & (bar[..., 2].min(axis=1) > 188.0)]
         self.assertGreater(left + float(_area(bar).sum()), 0.98 * want)
+
+
+def _crossings(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Where an edge of one soup runs through a face of the other."""
+    out = [np.zeros((0, 3))]
+    for lines, tris in ((a, b), (b, a)):
+        ends = np.concatenate([lines[:, [k, (k + 1) % 3]] for k in range(3)])
+        lo, hi = tris.min(axis=(0, 1)), tris.max(axis=(0, 1))
+        ends = ends[(ends.max(axis=1) > lo).all(axis=1) & (ends.min(axis=1) < hi).all(axis=1)]
+        if not len(ends):
+            continue
+        faces = tris[(tris.max(axis=1) > ends.min(axis=(0, 1))).all(axis=1) & (tris.min(axis=1) < ends.max(axis=(0, 1))).all(axis=1)]
+        for part in np.array_split(ends, len(ends) // 400 + 1):
+            p, way = part[:, None, 0], (part[:, 1] - part[:, 0])[:, None]
+            e, f, s = faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0], p - faces[:, 0]
+            h = np.cross(way, f[None])
+            det = (h * e).sum(axis=-1)
+            det = np.where(np.abs(det) < 1e-12, np.inf, det)
+            q = np.cross(s, e)
+            u, v, t = (s * h).sum(axis=-1) / det, (way * q).sum(axis=-1) / det, (f * q).sum(axis=-1) / det
+            i, j = np.nonzero((u > 0.0) & (v > 0.0) & (u + v < 1.0) & (t > 0.0) & (t < 1.0))
+            out.append(part[i, 0] + t[i, j][:, None] * (part[i, 1] - part[i, 0]))
+    return np.concatenate(out)
 
 
 def _mesh(tris: np.ndarray) -> Mesh:
