@@ -14,7 +14,7 @@ Q ids are per milestone (Q8 of M9.5 is not Q8 of M5); each milestone's answers a
 - [M9.5](decisions/q-m9-5.md): 14 questions, from `docs/milestones/m9.5-opus-maintainability.md`
 - [M9.6](decisions/q-m9-6.md): 14 questions, from `docs/milestones/m9.6-godot-4-8.md`
 - [M10](decisions/q-m10.md): 200 questions, from `docs/milestones/m10/decisions.md`
-- [M10, page 2](decisions/q-m10-2.md): 111 questions, from `docs/milestones/m10/decisions.md`
+- [M10, page 2](decisions/q-m10-2.md): 113 questions, from `docs/milestones/m10/decisions.md`
 - [M13.5](decisions/q-m13-5.md): 7 questions, from `docs/milestones/m13.5-fit-and-finish.md`
 
 ## Decisions
