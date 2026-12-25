@@ -24,6 +24,18 @@ def run(*argv: str) -> tuple[int, str, str]:
     return code, out.getvalue(), err.getvalue()
 
 
+# Every package a generator may use while it builds, and only there (numpy is everywhere).
+OPTIONAL = ("PIL", "scipy", "trimesh", "matplotlib")
+
+
+class LoadTests(unittest.TestCase):
+    def test_the_catalog_loads_on_a_machine_with_numpy_alone(self) -> None:
+        # As on the Windows and macOS runners, which build nothing: a package only a build needs is imported inside the function using it.
+        blocked = f"import sys; sys.modules.update(dict.fromkeys({OPTIONAL!r})); import tools.procgen.__main__"
+        done = subprocess.run([sys.executable, "-c", blocked], cwd=REPO_ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr[-1500:])
+
+
 def make_fake(
     calls: list[tuple[str, int, Path]],
     asset_id: str,

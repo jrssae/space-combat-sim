@@ -13,7 +13,6 @@ import functools
 from collections.abc import Callable
 
 import numpy as np
-from PIL import Image
 
 from ..core.textures import Marking
 from . import isa_whitestar_source as source
@@ -31,6 +30,8 @@ Vec3 = tuple[float, float, float]
 
 @functools.lru_cache(maxsize=1)
 def _sheet() -> np.ndarray:
+    from PIL import Image  # noqa: PLC0415 - only the bake reads the sheet; a machine without Pillow still loads the catalog
+
     Image.MAX_IMAGE_PIXELS = None
     return np.asarray(Image.open(SHEET).convert("RGB"))
 
