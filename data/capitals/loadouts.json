@@ -511,16 +511,20 @@
    "role": "dual",
    "damage": 8,
    "cycle_s": 1.8,
+   "barrels": 2,
    "speed_mps": 1800,
    "range_m": 4000
   },
   "drakh_beam": {
-   "kind": "beam_pulsed",
+   "kind": "beam_sustained",
    "faction": "drakh",
    "role": "ac",
-   "damage": 100,
+   "damage": 0,
    "cycle_s": 8.0,
-   "range_m": 8000
+   "beam_dps": 150,
+   "beam_on_s": 4.0,
+   "range_m": 8000,
+   "arc_deg": 60
   },
   "drakh_light": {
    "kind": "bolt_light",
@@ -1075,13 +1079,12 @@
    "jump": "own",
    "uses_gates": false,
    "weapons": {
-    "drakh_beam": 6,
-    "drakh_pulse": 12,
-    "drakh_light": 8
+    "drakh_beam": 1,
+    "drakh_pulse": 6
    },
    "interceptors": {},
    "launches": {
-    "drakh_raider": 24
+    "drakh_raider": 40
    },
    "lays_mines": null
   },

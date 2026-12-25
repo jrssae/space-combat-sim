@@ -61,6 +61,7 @@ WEIGHTS: dict[str, float] = {
     "test_narn_gquan": 200,
     "test_ea_explorer": 300,
     "test_drazi_stormfalcon": 200,
+    "test_drakh_carrier": 600,  # a first guess, from a busy desktop
     "test_centauri_primus": 170,  # this and the next estimated from the Nova's, until they have run on CI
     "test_centauri_primus_layout": 60,
     "test_centauri_brezebel": 220,  # with its bridge; this and the cabins from a busy desktop

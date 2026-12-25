@@ -460,7 +460,7 @@ is the approved length unless noted.
 | `shadow_battlecrab` | `Shadow_Battlecrab_3_sizes.stl` | `+x +z -y` | `--length 427.1` (the body's run) gives the 1 000 m span |
 | `vorlon_destroyer` | `Vorlon_Destroyer (missing pedals) - 131m.stl` | `+x +z -y` | petals below |
 | `vorlon_heavy_cruiser` | `Vorlon Dreadnought - 1528m.stl` | `-x +z +y` | bow at the claws |
-| `drakh_carrier` | `Drakh carrier 7km.STL` | `+x +z -y` | bow at the prongs |
+| `drakh_carrier` | `Drakh carrier 7km.STL` | `-x +z +y` | bow at the horns |
 | `narn_frazi` | `Narn_Fighter.stl` | `-x +z +y` | bow at the gun barrels |
 | `centauri_sentri` | `Centari_Sentri_Fighter.stl` | `+y +z +x` | |
 | `minbari_nial` | `Minbari_Nial_support2.stl` | stands on its tail, 22 degrees off upright (`parts/minbari_nial_source.py`, `FRAME`) | bow at the petalled bulb (Q113) |
@@ -561,7 +561,7 @@ The numbers are in `loadouts.json` under `weapons`.
 | Brakiri | Pulse lasers and interceptor lasers only (Q56, no push beams): `brakiri_pulse_laser_heavy` (bolt_heavy 3 x 41 / 10 s, fore 90 deg; takes the graviton beams' 49 dps), `brakiri_pulse_laser` (bolt_medium 6 / 0.6 s; was the graviton pulsar), `brakiri_interceptor`, `brakiri_mine` |
 | Vree | `vree_antimatter` (bolt_heavy single 30 / 4 s, 3 km, belly hemisphere) |
 | ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; 250 dps, 5 s on, 24 s), `isa_turret_beam` (8 / 1.4 s, 3 km), `isa_main_gun` (100 000), `isa_interceptor` (twin) |
-| Drakh | `drakh_pulse` (8 / 1.8 s), `drakh_beam` (beam_pulsed 100), `drakh_light` |
+| Drakh | `drakh_pulse` (8 / 1.8 s), `drakh_beam` (beam_sustained 150), `drakh_light` |
 | Ancients (T04 placeholders) | `ancient_slicer` (875 dps, 4 s on, 10 s), `ancient_slicer_small` (220), `ancient_lance` (2 500 / 8 s, 12 km), `ancient_lance_small` (1 250) |
 
 ### Hull loadouts
@@ -592,7 +592,7 @@ excluding interceptors.
 | Vorlon destroyer T36 | cruiser | 25 000 * | 1 lance_small | | | | 156 * |
 | Vorlon heavy cruiser T60 | capital | 120 000 * | 1 lance (claws) | | 6 Vorlon fighters | | 312 * |
 | Drakh raider T40 | cruiser | 7 000 | 1 beam X | | | | 40 |
-| Drakh carrier T37 | dreadnought | 50 000 | 6 beam F/B; 12 pulse T; 8 light T | | 24 Drakh raiders | | 148 |
+| Drakh carrier T37 | dreadnought | 50 000 | 1 beam F; 12 pulse T in 6 pods | | 40 Drakh raiders | | 128 |
 | Explorer T52 | dreadnought | 60 000 | none (Q236) | | 24 Starfuries | | 0 |
 | Asimov T53, mining transport T56 | capital | 9 000 | unarmed | | | | 0 |
 | Strike carrier T19, test cruiser T07 | cruiser | 10 000, 20 000 | unarmed (as built) | | 6 Delta-Vs / none | | 0 |

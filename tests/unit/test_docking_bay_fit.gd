@@ -21,6 +21,7 @@ const EXPECTED: Dictionary = {
 	&"brakiri_avioki": OUTSIDE, &"narn_gquan": OUTSIDE, &"ea_explorer": OUTSIDE,
 	&"drakh_raider": OUTSIDE, &"drazi_stormfalcon": OUTSIDE, &"drazi_warbird": OUTSIDE,
 	&"shadow_battlecrab": OUTSIDE, &"shadow_battlecrab_1500": OUTSIDE, &"shadow_battlecrab_2000": OUTSIDE,
+	&"drakh_carrier": OUTSIDE,
 }
 
 

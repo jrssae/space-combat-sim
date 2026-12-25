@@ -33,6 +33,7 @@ This is a navigation index.
 - [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md)
 - [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md)
 - [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md)
+- [`drakh_carrier` (M10-T37)](assets-capital/ships/drakh_carrier.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
 - [Ship lengths from the comparison chart](assets-capital/chart-lengths.md)
 - [Weapons and loadouts (T03)](assets-capital/shared.md)
@@ -114,6 +115,10 @@ Read [`isa_victory` (M10-T34)](assets-capital/ships/isa_victory.md).
 ### `shadow_battlecrab` in three sizes (M10-T35)
 
 Read [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md).
+
+### `drakh_carrier` (M10-T37)
+
+Read [`drakh_carrier` (M10-T37)](assets-capital/ships/drakh_carrier.md).
 
 ### M10 lengths (T01)
 

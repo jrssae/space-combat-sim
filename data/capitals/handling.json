@@ -21,7 +21,7 @@
   "ea_warlock": {"share": 0.95, "ahead_mps2": 6.0},
   "isa_victory": {"share": 0.85, "ahead_mps2": 8.0, "nozzles": 4},
   "ea_explorer": {"share": 0.7, "ahead_mps2": 3.0, "nozzles": 8},
-  "drakh_carrier": {"share": 0.7, "ahead_mps2": 3.0},
+  "drakh_carrier": {"share": 0.7, "ahead_mps2": 3.0, "nozzles": 2},
   "drazi_stormfalcon": {"share": 1.1, "ahead_mps2": 6.0, "nozzles": 8},
   "drazi_warbird": {"share": 1.1, "ahead_mps2": 6.0, "nozzles": 2},
   "vree_xill": {"share": 1.15, "ahead_mps2": 6.0},

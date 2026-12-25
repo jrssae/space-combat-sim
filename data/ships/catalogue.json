@@ -211,6 +211,10 @@
     {"id": "shadow_battlecrab_2000", "finalized": true, "spec": "res://assets/ships/shadow_battlecrab_2000.tres", "asset": "shadow_battlecrab_2000",
       "faction": "shadows", "role": "capital", "capital_class": "dreadnought", "pooled": false, "name": "Shadow battlecrab (2 000 m)",
       "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {"ancient_slicer": "none"},
+        "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}},
+    {"id": "drakh_carrier", "finalized": true, "spec": "res://assets/ships/drakh_carrier.tres", "asset": "drakh_carrier",
+      "faction": "drakh", "role": "capital", "capital_class": "dreadnought", "pooled": false, "name": "Drakh carrier",
+      "sounds": {"engine": {"main": "none", "rcs": "none"}, "guns": {"drakh_beam": "none", "drakh_pulse": "gun_medium"},
         "interceptors": {}, "launch": "none", "bay_doors": "none", "death": "explosion_capital", "breakup": "none"}}
   ]
 }
