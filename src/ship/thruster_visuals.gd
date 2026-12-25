@@ -95,8 +95,7 @@ const REFERENCE_MAIN_RADIUS_M: float = 0.4
 @export var smoothing_s: float = 0.08
 ## Plumes with a smoothed level under this are hidden.
 @export var hide_below: float = 0.01
-## Whether the main nozzles draw a plume (`ShipSpec.main_plumes`). Without one they keep their light, which still follows the
-## thrust, and the hull's own glow. Set before `setup`.
+## Whether the main nozzles draw a plume (`ShipSpec.main_plumes`). Without one their light and the hull's own glow stay. Set before `setup`.
 @export var main_plumes: bool = true
 ## Nothing of the drive is seen (`ShipSpec.dark_drive`): no plume at any nozzle or port, and no nozzle light. The levels still follow the
 ## thrust, for whoever reads them. Set before `setup`.
@@ -149,8 +148,7 @@ var _last_torque: Vector3 = Vector3.ZERO
 var _last_had_output: bool = false
 
 
-## The main nozzles glow at least this much whatever the thrust (M8-T29: the player's ship lit as it comes back out of a gate,
-## coasting); 0 = off.
+## The main nozzles glow at least this much whatever the thrust, so the player's ship is lit as it coasts out of a gate; 0 = off.
 var main_glow_floor: float = 0.0:
 	set(value):
 		main_glow_floor = value
@@ -222,6 +220,8 @@ func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 		push_warning("ThrusterVisuals.setup: no usable thruster layout (%s)" % ("none" if layout == null else layout.error))
 		_layout = null
 		return
+	# A hull with neither main plumes nor a single port moves without jets: it shows none when it brakes either.
+	var jets: bool = main_plumes or not layout.rcs_nozzles.is_empty()
 	var rcs_size: float = 1.0
 	for i: int in layout.nozzle_count():
 		var is_main: bool = ThrusterLayout.is_main_group(layout.nozzle_groups[i])
@@ -230,7 +230,7 @@ func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 		var size: float = plume_scale(layout.nozzle_radii[i], REFERENCE_MAIN_NOZZLE_M if is_main else REFERENCE_RETRO_NOZZLE_M)
 		_add_plume(POD_PREFIX + layout.nozzle_names[i], layout.nozzle_positions[i], layout.nozzle_exhausts[i],
 				(main_length_m if is_main else retro_length_m) * size, (main_radius_m if is_main else retro_radius_m) * size,
-				is_main, main_plumes if is_main else not layout.retro_drawn_by_ports(layout.nozzle_pods[i]), not is_main)
+				is_main, main_plumes if is_main else jets and not layout.retro_drawn_by_ports(layout.nozzle_pods[i]), not is_main)
 	for entry: Dictionary in layout.rcs_nozzles:
 		var radius: float = entry["radius"] if float(entry["radius"]) > 0.0 else rcs_radius_m * rcs_size
 		if not (entry["swing"] as PackedFloat64Array).is_empty():

@@ -1,5 +1,8 @@
 {
- "_doc": "M10-T17 (Q73, Q93): atmospheric shuttles that fold their wings to fit a bay (WingFold, WingFoldNode). Each wing chunk (wing_l, wing_r in its hardpoints.json chunks) turns up about its root joint round the hull's length by fold_deg, over fold_s. The Kestrel's 90 degrees make it 23.3 m across and 19.5 m tall; the Centauri shuttle's upswept wings fold 110 degrees (M10-T58, Q99), their tips nearly meeting over the spine, so it fits Babylon 5's main docking bay: station_bay makes the station's traffic fold it on the way in and spread it once out (StationTraffic).",
+ "_doc": "M10-T17 (Q73, Q93): atmospheric shuttles that fold their wings to fit a bay (WingFold, WingFoldNode). Each wing chunk (wing_l, wing_r in its hardpoints.json chunks) turns up about its root joint round the hull's length by fold_deg, over fold_s. The Kestrel's 90 degrees make it 23.3 m across and 19.5 m tall; the Centauri shuttle's upswept wings fold 110 degrees (M10-T58, Q99), their tips nearly meeting over the spine, so it fits Babylon 5's main docking bay: station_bay makes the station's traffic fold it on the way in and spread it once out (StationTraffic). A craft whose moving pieces are not wings names them in parts, each with the axis it turns round at its joint and by how much; fight_s folds it in a fight, too, from its first shot or the first hit it takes until that long after the last (the Vorlon fighter's petals, which make it 12 m across).",
  "ea_atmo_shuttle": {"fold_deg": 90.0, "fold_s": 4.0},
- "centauri_shuttle": {"fold_deg": 110.0, "fold_s": 4.0, "station_bay": true}
+ "centauri_shuttle": {"fold_deg": 110.0, "fold_s": 4.0, "station_bay": true},
+ "vorlon_fighter": {"fold_s": 2.5, "station_bay": true, "fight_s": 10.0, "parts": {
+  "petal_tr": {"axis": [-1, 1, 0], "deg": 45.0}, "petal_br": {"axis": [1, 1, 0], "deg": 45.0},
+  "petal_bl": {"axis": [1, -1, 0], "deg": 45.0}, "petal_tl": {"axis": [-1, -1, 0], "deg": 45.0}}}
 }

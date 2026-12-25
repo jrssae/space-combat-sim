@@ -308,7 +308,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T225](m10/T225.md) | A | Fighters coming home are not swept into each other when their carrier turns hard | T218, T220 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
-| [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
+| [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |
 | [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62; the Starfury's generator and style | Fable | in progress |
 | [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | in progress |
 | [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | in progress |

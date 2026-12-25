@@ -7,8 +7,8 @@ const SHOWCASE: String = "res://data/scenarios/ship_showcase.json"
 ## Most a hull may sit off its row's x, m.
 const ROW_SLACK_M: float = 100.0
 ## Catalogue hulls the line-up leaves out on purpose: the Aurora and the renegade fly `starfury_ally`'s hull, which is parked,
-## and the test cruiser is no real ship. Every other hull must be parked and finalized.
-const NOT_PARKED: Array[StringName] = [&"starfury_aurora", &"starfury_renegade", &"capital_test_cruiser"]
+## the test cruiser is no real ship, and the Vorlon fighter has no paint yet. Every other hull must be parked and finalized.
+const NOT_PARKED: Array[StringName] = [&"starfury_aurora", &"starfury_renegade", &"capital_test_cruiser", &"vorlon_fighter"]
 const SYNTHETIC: String = """{"ships": [
 	{"id": "a_civ", "spec": "res://a.tres", "asset": "a", "faction": "alpha", "role": "civilian"},
 	{"id": "a_fighter", "spec": "res://b.tres", "asset": "b", "faction": "alpha", "role": "fighter"},

@@ -4,6 +4,7 @@ extends GutTest
 
 const NIAL: String = "res://assets/weapons/nial_fusion.tres"
 const FLYER: String = "res://assets/weapons/minbari_flyer_plasma.tres"
+const VORLON: String = "res://assets/weapons/vorlon_fighter_lance.tres"
 const RANGE_M: float = 1500.0
 
 
@@ -41,7 +42,7 @@ func test_no_other_weapon_is_a_lance() -> void:
 		if weapon != null and weapon.is_lance():
 			lances.append(path)
 	lances.sort()
-	assert_eq(lances, [FLYER, NIAL], "the other fighters keep their bolts, the capitals their own beams")
+	assert_eq(lances, [FLYER, NIAL, VORLON], "the other fighters keep their bolts, the capitals their own beams")
 	var bolt := _spec("res://assets/weapons/pulse_cannon_ef.tres")
 	assert_eq([bolt.aim_speed_mps(), bolt.aim_lifetime_s(), bolt.fire_reach_m()], [bolt.muzzle_speed_mps, bolt.lifetime_s, INF])
 

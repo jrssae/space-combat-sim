@@ -7,4 +7,4 @@ docs/milestones/m10/decisions.md 42260 tokens # T127 moved M10's Q table here ve
 docs/research-notes.md 18525 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12231 tokens # shrink-only (AC6); the mission descriptions moved to docs/campaign/, a row per mission stays (2026-12-23)
-docs/third-party.md 12785 tokens # the one list of every fan model's author, link and license; each new ship adds its row until M10's ships are in (2026-12-25)
+docs/third-party.md 12941 tokens # the one list of every fan model's author, link and license; each new ship adds its row until M10's ships are in (2026-12-25)

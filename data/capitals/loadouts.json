@@ -685,12 +685,12 @@
    "placeholder": true
   },
   "vorlon_fighter_lance": {
-   "kind": "beam_pulsed",
+   "kind": "fighter_gun",
    "faction": "vorlons",
    "role": "fighter",
    "damage": 120,
    "cycle_s": 3.0,
-   "placeholder": true
+   "tres": "res://assets/weapons/vorlon_fighter_lance.tres"
   }
  },
  "hulls": {

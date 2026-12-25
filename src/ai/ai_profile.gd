@@ -3,7 +3,7 @@ extends Resource
 ## A pilot's character for `AiPilot` (architecture §16 D34): how much each behaviour's score counts, how readily it
 ## changes its mind, when it runs, how fast it cruises, how well it aims, and the attack's tactics. One resource per kind
 ## of pilot in `assets/ai/` (`ally_starfury`, `raider`, `instructor`, the tutorial's unarmed `training_drone`, the `civilian`,
-## the `civilian_armed` that turns on a pursuer and the faction fighters' pilots, `narn_fighter`, `centauri_fighter`, `minbari_fighter`, `drazi_fighter` and `brakiri_fighter`; `PATHS`); the defaults below are the plan's selection
+## the `civilian_armed` that turns on a pursuer and the faction fighters' pilots, `narn_fighter`, `centauri_fighter`, `minbari_fighter`, `drazi_fighter`, `brakiri_fighter` and `vorlon_fighter`; `PATHS`); the defaults below are the plan's selection
 ## numbers. Tune in (H).
 ##
 ## How the numbers are used is in `AiPilot`.
@@ -20,6 +20,7 @@ const PATHS: Dictionary[StringName, String] = {
 	&"minbari_fighter": "res://assets/ai/minbari_fighter.tres",
 	&"drazi_fighter": "res://assets/ai/drazi_fighter.tres",
 	&"brakiri_fighter": "res://assets/ai/brakiri_fighter.tres",
+	&"vorlon_fighter": "res://assets/ai/vorlon_fighter.tres",
 }
 const STARFURY_TACTICS_PATH: String = "res://assets/ai/starfury_tactics.tres"
 

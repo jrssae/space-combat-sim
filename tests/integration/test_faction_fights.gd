@@ -45,6 +45,8 @@ const FIGHTS: Array[Dictionary] = [
 	{"name": "Thunderbolt", "type": &"ea_thunderbolt", "pilot": &"ally_starfury", "faction": &"earth_alliance", "foe": &"starfury_renegade",
 		"scenario": "res://tests/fixtures/scenarios/thunderbolt_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0,
 		"f1": []},
+	{"name": "Vorlon fighter", "type": &"vorlon_fighter", "pilot": &"vorlon_fighter", "faction": &"vorlons",
+		"scenario": "res://tests/fixtures/scenarios/vorlon_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0, "f1": []},
 ]
 
 var _scale_backup: float = 1.0

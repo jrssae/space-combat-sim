@@ -15,8 +15,8 @@ src/capital/carrier_complement.gd   CarrierComplement: a cradle carrier's own fi
 src/traffic/hangar_traffic.gd       HangarTraffic: the rules of a carrier's traffic control (its bays' or pads' launches and recoveries)
 src/traffic/bay_holds.gd            BayHolds, pure: where craft wait beside a bay's lanes, each launch's way out of its lane
 src/capital/hangar_motion.gd         HangarMotion: what the carrier's own thrust and turning mean for its craft
-src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint
-src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks
+src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint; or a hull's own named parts (the Vorlon fighter's petals)
+src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks; with a `fight_s` they fold in a fight too
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
 native/src/capital_brain/launch.rs  the brain's count of hostiles within `launch_m` for a carrier's hangar
 data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lanes, the wait; `capital_brain.launch_m` (15 km)

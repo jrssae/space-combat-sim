@@ -33,6 +33,8 @@ var shooter_id: int = 0
 var faction: StringName = &""
 ## Hull points the hit carries (`WeaponSpec.damage`, or the ram's share of the hull).
 var damage: float = 0.0
+## Hull points of it that the target's shield stopped, already taken off `damage` (`BowShield`).
+var shielded: float = 0.0
 ## Where the bolt entered the hit volume, or where the ram touched, `World`-local.
 var point: Vector3 = Vector3.ZERO
 ## Surface normal at `point`, best effort: the reversed relative direction of the bolt is acceptable.

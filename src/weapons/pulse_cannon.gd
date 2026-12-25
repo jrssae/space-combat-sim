@@ -24,6 +24,8 @@ extends Node3D
 ##
 ## The player's lances are switched (Q323): a press of the trigger turns them on, on any charge that pays a shot, and the next turns
 ## them off, as do a change of the fire mode, `CombatCommand.hands_off` and an empty capacitor. An AI's fire while it holds the trigger.
+## A gathering lance (`WeaponSpec.gathers`) also shows the beams from the hull's emitters to the muzzle (`gather_from`), which stand from
+## one shot to the next; its own line is a pulse in any hands.
 ##
 ## `weapon_next` is a one-tick edge: it is remembered when `set_combat_command` receives it and used once, so a tick
 ## that runs without a fresh command never cycles the mode twice.
@@ -85,6 +87,8 @@ var _console_owner: bool = false
 # The pilot's lances are switched on, and each muzzle's shot shown now (muzzle -> the shot's id).
 var _beams_on: bool = false
 var _shown_lances: Dictionary[int, int] = {}
+# Where a gathering lance's beams start, in the ship's frame.
+var _emitters := PackedVector3Array()
 # The kernel this cannon fires through and its slot there (-1: this node's own gate).
 var _kernel: Object = null
 var _sim: SimCore = null
@@ -226,6 +230,11 @@ static func muzzle_locals_of(body: Node3D, muzzles: Array[Node3D]) -> PackedVect
 	return out
 
 
+## Where a gathering lance's beams start (`WeaponSpec.gathers`), in the ship's frame.
+func gather_from(emitters: PackedVector3Array) -> void:
+	_emitters = emitters
+
+
 ## Ends every muzzle flash at once (a ship back in play).
 func reset_flashes() -> void:
 	for flash: MuzzleFlash in _flashes:
@@ -313,10 +322,11 @@ func beams_on() -> bool:
 
 func _switch_beams(on: bool) -> void:
 	_beams_on = on
-	if on or _shown_lances.is_empty():
+	if on or (_shown_lances.is_empty() and _emitters.is_empty()):
 		return
 	var draw: BeamDraw = BeamDraw.of(_projectiles_parent.get_parent()) if _is_wired() else null
 	if draw != null:
+		draw.end_gather(_body)
 		for key: int in _shown_lances.values():
 			draw.end_lance(key)
 	_shown_lances.clear()
@@ -496,8 +506,11 @@ func _draw_lance(muzzle_index: int, key: int) -> void:
 	if weapon.convergence_range_m > 0.0:
 		aim = (Vector3.FORWARD * weapon.convergence_range_m - from).normalized()
 	var life_s: float = weapon.beam_on_s
-	if switches_beams():
+	if weapon.gathers():
+		draw.add_gather(_body, _emitters, from, weapon, weapon.shot_interval_s)
+	elif switches_beams():
 		life_s = weapon.shot_interval_s * float(gate.muzzle_count) * STEADY_SPARE
 		draw.end_lance(_shown_lances.get(muzzle_index, 0))
 		_shown_lances[muzzle_index] = key
-	draw.add_lance(key, _body, from, from + aim * weapon.beam_range_m, weapon.bolt_color, weapon.beam_width_m, life_s, switches_beams())
+	draw.add_lance(key, _body, from, from + aim * weapon.beam_range_m, weapon.bolt_color, weapon.beam_width_m, life_s,
+			switches_beams() and not weapon.gathers())

@@ -65,7 +65,8 @@ extends Resource
 ## `beam_charge_s` of charge, as far as `beam_range_m`, its emitter turning at `turret_traverse_deg_s`; it is drawn in
 ## `bolt_color`, `beam_width_m` across. A pulsed emitter with `burst_shots` barrels lands them as one pulse.
 ## A fighter's weapon (`role` fighter) with a pulsed kind is a lance (M10-T58, `is_lance`): it reads only `beam_range_m`,
-## `beam_on_s` (how long each pulse is drawn) and `beam_width_m`; the rest is its bolt numbers.
+## `beam_on_s` (how long each pulse is drawn), `beam_width_m` and, for a gathering one, `beam_gather_width_m`, `beam_flash_m` and
+## `beam_flash_color`; the rest is its bolt numbers.
 @export_enum("none", "pulsed", "sustained") var beam_kind: int = 0
 @export var beam_dps: float = 0.0
 @export var beam_on_s: float = 0.0
@@ -78,6 +79,9 @@ extends Resource
 @export var beam_flash_m: float = 0.0
 ## That flash's halo, HDR; clear (alpha 0) for the usual white with a touch of blue.
 @export var beam_flash_color: Color = Color(0.0, 0.0, 0.0, 0.0)
+## A gathering lance (a Vorlon fighter's): how wide the beams are, m, that run from the hull's `emitters` to the muzzle, where they meet
+## in a ball of light `beam_flash_m` across, for as long as the ship keeps firing (0: the lance leaves the muzzle alone).
+@export var beam_gather_width_m: float = 0.0
 ## Bright pulses that travel along a sustained beam (`BeamPulses`), looks alone: how long one is, from one to the next, m, and how fast
 ## they go, m/s (0: a steady line).
 @export var beam_pulse_m: float = 0.0
@@ -111,6 +115,11 @@ extends Resource
 ## drawn for `beam_on_s`, at the bolt's rate, damage per shot and capacitor cost.
 func is_lance() -> bool:
 	return beam_kind == BEAM_PULSED and role == &"fighter"
+
+
+## Whether its hull's emitters feed the muzzle with beams that meet there (`beam_gather_width_m`).
+func gathers() -> bool:
+	return is_lance() and beam_gather_width_m > 0.0
 
 
 ## s from one shot of a capital's gun to its next: barrels that fire in turn share the cycle.

@@ -418,3 +418,19 @@ fn a_fighter_hit_between_two_steps_waits_its_full_time_and_a_freed_one_is_forgot
     let next = store.hulls.add(Hull::new(400.0)) as i64;
     assert_eq!((next, hull(&mut store, next).heal.is_none()), (id, true), "its slot's next hull does not heal");
 }
+
+#[test]
+fn a_fighter_with_its_shield_up_does_not_heal() {
+    let mut store = DamageStore::default();
+    let id = fighter(&mut store, 0.0);
+    hull(&mut store, id).apply(240.0);
+    for _ in 0..20 {
+        store.heal_step(STEP);
+    }
+    hull(&mut store, id).pause_healing(3.0);
+    hull(&mut store, id).pause_healing(1.0);
+    for _ in 0..6 {
+        assert_eq!(store.heal_step(STEP), HealOut::default(), "three seconds, whatever shorter time is told after");
+    }
+    assert_eq!(store.heal_step(STEP).hulls, vec![id], "its quiet time ran on meanwhile");
+}

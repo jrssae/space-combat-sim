@@ -12,7 +12,7 @@ extends Node
 ## is only a signal.
 ##
 ## Console (§15.13, D27): the player's Damageable registers provider `hull` (`hp`, `max_hp`, `fraction`, `invulnerable`,
-## `destroyed`); the others stay out of the console.
+## `destroyed`, `shield`, `shield_stopped`); the others stay out of the console.
 
 ## A bolt reached the hull, whether or not it did damage (god mode).
 signal hit_taken(info: HitInfo)
@@ -85,6 +85,8 @@ var invulnerable: bool = false:
 ## A hull that takes damage by section (a capital, M10-T08) routes each hit here instead of straight to `hull`: it is called
 ## with the `HitInfo`, removes the points itself (from `hull` too) and returns how many it removed. Empty for every other ship.
 var hit_router: Callable = Callable()
+## The shield ahead of a Vorlon ship (`BowShield.join`), or null.
+var bow_shield: BowShield = null
 ## The hit volumes' scale about the body origin (M6-T22: a ship shrunk in a jump vortex's funnel); 1 normally.
 var hull_scale: float = 1.0
 ## How many times the hull was made whole again (`restore`: a respawn, a pool re-use, a heal): a far missile launched at one
@@ -139,7 +141,7 @@ func push_landing() -> void:
 		return
 	var ship := get_parent() as Ship
 	var flags: int = (1 if invulnerable else 0) | (2 if respects_god_mode else 0) | (4 if hit_by_anyone else 0) \
-			| (8 if ship != null and ship.console_owner else 0)
+			| (8 if ship != null and ship.console_owner else 0) | (16 if bow_shield != null and bow_shield.is_told() else 0)
 	var summary: Damageable = _landing[5]
 	DamageStore.store.target_set(get_instance_id(), hull.id, summary.get_instance_id() if is_instance_valid(summary) \
 			else get_instance_id(), faction, _landing[0], _landing[1], _landing[2], _landing[3], _landing[4], zones.layout, flags)
@@ -285,6 +287,8 @@ func is_active() -> bool:
 
 
 func apply_hit(info: HitInfo) -> void:
+	if bow_shield != null:
+		bow_shield.take(info)
 	hit_taken.emit(info)
 	var applied: float = 0.0
 	var killed: bool = false  # this hit's own kill, never one left over from an earlier hit (code review 2026-11-12)
@@ -304,6 +308,8 @@ func apply_hit(info: HitInfo) -> void:
 ## A full, intact hull again (respawn, pool re-use, console `heal`): the hull points and the damage zones.
 func restore() -> void:
 	life += 1
+	if bow_shield != null:
+		bow_shield.drop()
 	hull.restore()
 	zones.reset()
 	restored.emit()
@@ -341,4 +347,8 @@ func register_console_provider() -> void:
 				"set": func(value: Variant) -> void: DebugConsole.flags.invulnerable = bool(value), "type": TYPE_BOOL,
 				"doc": "Mirror of debug.invulnerable (god mode): this hull takes no damage"},
 		&"destroyed": {"get": func() -> bool: return hull.destroyed, "type": TYPE_BOOL, "doc": "The hull is gone"},
+		&"shield": {"get": func() -> bool: return bow_shield != null and bow_shield.is_up(), "type": TYPE_BOOL,
+				"doc": "A Vorlon ship's shield stands ahead of it"},
+		&"shield_stopped": {"get": func() -> float: return bow_shield.stopped if bow_shield != null else 0.0, "type": TYPE_FLOAT,
+				"doc": "Points that shield has stopped so far"},
 	}), self)

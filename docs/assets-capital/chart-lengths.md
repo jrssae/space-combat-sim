@@ -28,7 +28,7 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Brakiri Avioki | `brakiri_avioki` | **1 000** | 1 000 | done |
 | Vorlon transport | `vorlon_destroyer` | **100** | not built (131 planned) | T36: it is the Vorlon transport (Q215) |
 | Drakh raider | `drakh_raider` | **200** | 200 | done (T40) |
-| Vorlon fighter | `vorlon_fighter` | **36** | not built | T42 |
+| Vorlon fighter | `vorlon_fighter` | **36** | 36.0 | T42 |
 | Shadow fighter | `shadow_fighter` | **40** | not built | T41 |
 | Shadow scout | `shadow_scout` | **200** | not built | T41 |
 | Shadow battlecrab | `shadow_battlecrab` | **1 000**, 1 500, 2 000 | 996, 1 494, 1 993 | T35: one model in three sizes, 1 000 the most common and the standard (Q215) |

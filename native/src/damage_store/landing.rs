@@ -52,6 +52,8 @@ pub struct Target {
     pub respects_god_mode: bool,
     pub hit_by_anyone: bool,
     pub is_player: bool,
+    /// Its bow shield is up (`BowShield`): GDScript lands each hit on it, for the shield to take its share.
+    pub shielded: bool,
 }
 
 /// One hit as the beams' step found it, with what the shell read for it.
@@ -281,6 +283,11 @@ pub fn land_more(store: &mut DamageStore, targets: &HashMap<i64, Target>, hits: 
             || (t.hit_by_anyone && tf != Some(h.shooter_faction));
         if !hurts {
             continue; // the line stops on a hull its side may not hurt
+        }
+        if t.shielded && !ctx.blast {
+            out.deferred = Some(k);
+            out.stopped = true;
+            return k + 1;
         }
         let section = match t.route {
             ROUTE_CAPITAL => match usize::try_from(h.volume).ok().and_then(|v| t.volume_sections.get(v)) {

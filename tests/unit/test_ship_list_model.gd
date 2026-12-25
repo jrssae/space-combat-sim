@@ -86,13 +86,14 @@ func test_the_free_flight_list_follows_the_ship_line_up() -> void:
 	for hull: Dictionary in parked:
 		if FreeFlightShips.has(hull["type"]) and not line_up.has(hull["type"]):
 			line_up.append(hull["type"])
+	line_up.append(&"vorlon_fighter")  # flown before it is parked: its look waits for approval
 	assert_eq(model.ships(), line_up, "the line-up's order, a faction at a time")
 	var headers: Array[String] = []
 	for row: Dictionary in model.rows:
 		if row["kind"] == ShipListModel.HEADER:
 			headers.append(String(row["text"]))
 	assert_eq(headers, ["Brakiri Syndicracy", "Centauri Republic", "Drakh", "Drazi Freehold", "Earth Alliance", "Interstellar Alliance",
-			"Minbari Federation", "Narn Regime", "Raiders", "Shadows"] as Array[String])
+			"Minbari Federation", "Narn Regime", "Raiders", "Shadows", "Vorlons"] as Array[String])
 
 
 func test_every_pad_jump_and_livery_step_has_a_key() -> void:

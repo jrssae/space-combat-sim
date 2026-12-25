@@ -346,7 +346,8 @@
    "ea_thunderbolt": "heavy_fighter_death",
    "narn_frazi": "heavy_fighter_death",
    "minbari_nial": "heavy_fighter_death",
-   "drazi_sky_serpent": "heavy_fighter_death"
+   "drazi_sky_serpent": "heavy_fighter_death",
+   "vorlon_fighter": "heavy_fighter_death"
   },
   "by_role": {
    "fighter": "fighter_death",

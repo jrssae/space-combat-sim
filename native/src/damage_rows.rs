@@ -41,6 +41,7 @@ const TARGET_INVULNERABLE: i64 = 1;
 const TARGET_GOD_MODE: i64 = 2;
 const TARGET_ANYONE: i64 = 4;
 const TARGET_PLAYER: i64 = 8;
+const TARGET_SHIELDED: i64 = 16;
 
 fn vec3(s: &[f64], at: usize) -> Vector3 {
     Vector3::new(s[at] as f32, s[at + 1] as f32, s[at + 2] as f32)
@@ -256,6 +257,14 @@ impl ScsDamageStore {
     #[func]
     fn hull_set_healing(&mut self, id: i64, rate: f64, quiet_s: f64, limit_share: f64, first_s: f64) {
         self.store.set_hull_healing(id, rate, quiet_s, limit_share, first_s);
+    }
+
+    /// Hull `id`'s healing stands still for `seconds` from now (a shield that is up for so long); nothing for one that does not heal.
+    #[func]
+    fn hull_pause_healing(&mut self, id: i64, seconds: f64) {
+        if let Some(hull) = self.store.hulls.get_mut(id) {
+            hull.pause_healing(seconds);
+        }
     }
 
     /// The points ledger `id`, and hull `id`, heal if nothing hits them again; 0 for one that does not heal.
@@ -555,7 +564,7 @@ impl ScsDamageStore {
 
     /// `Damageable` `id`'s landing: its hull, the `Damageable` its summary goes to, its faction, its route (plain 0, capital 1,
     /// station 2) and ledger, its station body, a capital piece's sections by surface volume, the piece's offset at rest, its
-    /// silhouette layout and flags (invulnerable 1, god mode applies 2, hit by anyone 4, the player 8).
+    /// silhouette layout and flags (invulnerable 1, god mode applies 2, hit by anyone 4, the player 8, a bow shield is up 16).
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn target_set(
@@ -587,6 +596,7 @@ impl ScsDamageStore {
                 respects_god_mode: flags & TARGET_GOD_MODE != 0,
                 hit_by_anyone: flags & TARGET_ANYONE != 0,
                 is_player: flags & TARGET_PLAYER != 0,
+                shielded: flags & TARGET_SHIELDED != 0,
             },
         );
         self.target_factions.insert(id, faction);
@@ -626,7 +636,7 @@ impl ScsDamageStore {
     fn target_state(&self, id: i64) -> PackedInt64Array {
         self.targets.get(&id).map_or_else(PackedInt64Array::new, |t| {
             let flags = i64::from(t.invulnerable) | i64::from(t.respects_god_mode) << 1 | i64::from(t.hit_by_anyone) << 2
-                | i64::from(t.is_player) << 3;
+                | i64::from(t.is_player) << 3 | i64::from(t.shielded) << 4;
             PackedInt64Array::from(
                 [t.hull, t.summary, i64::from(t.route), t.ledger, i64::from(t.station_body), t.volume_sections.len() as i64,
                         i64::from(t.layout), flags]

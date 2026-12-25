@@ -16,7 +16,8 @@ extends Node3D
 ##
 ## A fighter's lance (M10-T58, Q122) is a pulse too, in the same batch, and rides with its ship alone (`add_lance`); the hit
 ## resolver cuts it where it struck (`stop_lance`). A pilot's, which burns until it is switched off, is shown as one steady line: each
-## shot is drawn in full until the same muzzle's next one takes its place (`end_lance`).
+## shot is drawn in full until the same muzzle's next one takes its place (`end_lance`). A gathering one's beams from the hull's emitters
+## to the muzzle, and the ball of light where they meet, stand from one shot to the next (`add_gather`).
 
 const NODE_NAME: StringName = &"BeamDraw"
 const SHADER: Shader = preload("res://assets/shaders/beam.gdshader")
@@ -27,6 +28,8 @@ const STRIKE_SHADER: Shader = preload("res://assets/shaders/beam_strike.gdshader
 const FLASH_COLOR := Color(1.0, 1.1, 1.25)
 ## How long a pulse stays on screen, s (fading out).
 const PULSE_S: float = 0.4
+## The key of a gathering lance's beams, which no shot has.
+const GATHER_KEY: int = -1
 ## The least width a beam is drawn on screen, px.
 const MIN_PX: float = 2.0
 ## The core's width and brightness against the glow's.
@@ -59,8 +62,9 @@ class Line:
 	var strike_m: float = 0.0
 	var age_s: float = 0.0
 	var life_s: float = PULSE_S
-	## Shown in full to the end of its life, not fading.
+	## Shown in full to the end of its life, not fading; or for its first `full_s`.
 	var steady: bool = false
+	var full_s: float = 0.0
 	## The shot's id of a lance, 0 for the rest.
 	var key: int = 0
 	# The bodies its start and its end keep their place on, and those places in the bodies' frames; 0: none.
@@ -80,7 +84,7 @@ class Line:
 
 
 	func brightness() -> float:
-		return 1.0 if steady else 1.0 - age_s / life_s
+		return 1.0 if steady or age_s < full_s else 1.0 - (age_s - full_s) / (life_s - full_s)
 
 
 	## Rides from now on: its start on `shooter`, its end on `struck` (null: it struck nothing, and swings with the shooter), both
@@ -139,6 +143,7 @@ var _strikes: MultiMeshInstance3D = null
 var _lines: Array[Line] = []
 var _pulses: Array[Line] = []
 var _lances: Dictionary[int, Line] = {}
+var _gathers: Dictionary[int, Array] = {}  # the gathering beams of each ship, by its id
 var _buffer := PackedFloat32Array()
 
 
@@ -226,6 +231,41 @@ func end_lance(key: int) -> void:
 	_lances.erase(key)
 
 
+## The beams of `body`'s gathering lance, `width_m` across: from each of `tips` to `at` (all in its frame), where they meet in a ball of light
+## the weapon's `beam_flash_m` wide. They stand for `hold_s`, then fade over `PULSE_S`, or until the ship's next shot sends for them again.
+func add_gather(body: Node3D, tips: PackedVector3Array, at: Vector3, weapon: WeaponSpec, hold_s: float) -> void:
+	end_gather(body)
+	var place: Transform3D = global_transform.affine_inverse() * body.global_transform
+	var made: Array[Line] = []
+	for tip: Vector3 in tips:
+		var line := Line.new(place * at, place * tip, weapon.bolt_color, weapon.beam_gather_width_m, weapon.beam_core_color)
+		line.full_s = hold_s
+		line.life_s = hold_s + PULSE_S
+		line.key = GATHER_KEY
+		if made.is_empty() and weapon.beam_flash_m > 0.0:
+			line.flash_m = weapon.beam_flash_m
+			line.flash_color = weapon.beam_flash_color if weapon.beam_flash_color.a > 0.0 else FLASH_COLOR
+		line.ride(body, null, self)
+		line.follow(self)
+		made.append(line)
+	_gathers[body.get_instance_id()] = made
+	_pulses.append_array(made)
+
+
+## `body`'s gathering beams are shown no longer.
+func end_gather(body: Node3D) -> void:
+	for line: Line in _gathers.get(body.get_instance_id(), [] as Array[Line]):
+		_pulses.erase(line)
+	_gathers.erase(body.get_instance_id())
+
+
+## `body`'s gathering beams now (a readout for the tests).
+func gather_lines(body: Node3D) -> Array[Line]:
+	var out: Array[Line] = []
+	out.assign(_gathers.get(body.get_instance_id(), []).filter(func(l: Line) -> bool: return l.age_s < l.life_s))
+	return out
+
+
 ## Lances still shown (a readout for the tests).
 func lance_count() -> int:
 	return _lances.size()
@@ -256,6 +296,8 @@ func _process(delta: float) -> void:
 		p.age_s += delta
 		if p.age_s < p.life_s:
 			kept.append(p)
+		elif p.key == GATHER_KEY:
+			_gathers.erase(p._from_body)
 		elif p.key != 0:
 			_lances.erase(p.key)
 	_pulses = kept

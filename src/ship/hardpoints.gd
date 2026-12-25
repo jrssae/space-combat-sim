@@ -207,11 +207,13 @@ func _parse_nav_lights(value: Variant) -> String:
 	if entry.is_empty():
 		return ""
 	var out: Dictionary = {}
-	for key: String in ["port", "starboard", "top", "top_lamp", "cabin"]:
+	# A hull with no running lights (a Vorlon's) names its cabin alone.
+	var lit: bool = ["port", "starboard", "top", "top_lamp", "top_lamp_range_m"].any(func(key: String) -> bool: return entry.has(key))
+	for key: String in (["port", "starboard", "top", "top_lamp", "cabin"] if lit else ["cabin"]):
 		if not _is_vec3(entry.get(key)):
 			return "hardpoints nav_lights.%s must be [x, y, z]" % key
 		out[key] = _to_vec3(entry[key])
-	for key: String in ["top_lamp_range_m", "cabin_range_m"]:
+	for key: String in (["top_lamp_range_m", "cabin_range_m"] if lit else ["cabin_range_m"]):
 		var range_m: float = _number_or(entry.get(key), 0.0)
 		if range_m <= 0.0:
 			return "hardpoints nav_lights.%s must be a number above 0" % key

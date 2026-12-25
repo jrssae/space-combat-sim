@@ -286,6 +286,22 @@ mod landing_tests {
     }
 
     #[test]
+    fn a_hull_with_its_shield_up_has_each_hit_landed_by_gdscript_but_a_blast() {
+        let mut store = DamageStore::default();
+        let mut targets = HashMap::new();
+        let mut t = fighter(&mut store, 100.0);
+        t.shielded = true;
+        targets.insert(7, t);
+        let hits = [hit(7, 10.0, 1), hit(7, 10.0, 1)];
+        let mut out = LandOut::default();
+        assert_eq!(dl::land(&mut store, &targets, &hits, 0, &ctx(), &mut out), 1);
+        assert_eq!((out.deferred, out.hits, out.stopped), (Some(0), 0, true), "the shield takes its share there");
+        let blast = Ctx { blast: true, ..ctx() };
+        assert_eq!(dl::land(&mut store, &targets, &hits, 0, &blast, &mut out), 2);
+        assert_eq!((out.deferred, out.damage), (None, 20.0), "a blast is no shot from ahead");
+    }
+
+    #[test]
     fn a_kill_ends_the_batch_and_a_dead_hull_takes_no_more() {
         let mut store = DamageStore::default();
         let mut targets = HashMap::new();
