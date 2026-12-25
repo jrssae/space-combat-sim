@@ -647,8 +647,10 @@
    "kind": "fighter_gun",
    "faction": "brakiri",
    "role": "fighter",
-   "damage": 7,
-   "cycle_s": 0.2
+   "damage": 10,
+   "cycle_s": 0.2,
+   "barrels": 2,
+   "tres": "res://assets/weapons/falkosi_bolt.tres"
   },
   "drakh_raider_gun": {
    "kind": "fighter_gun",
@@ -1277,7 +1279,7 @@
   "brakiri_falkosi": {
    "task": "T40",
    "class": "fighter",
-   "hull": 180,
+   "hull": 220,
    "jump": "none",
    "weapons": {
     "falkosi_bolt": 1

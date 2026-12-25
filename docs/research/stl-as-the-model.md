@@ -73,6 +73,7 @@ license: no). The license audit of all 62 STLs (T148's first part) waits; from t
 | `raider_fighter` | CC BY-NC-SA 4.0 | 8 381 | fighter, 40 000 | move: fits whole |
 | `narn_frazi` | CC BY-NC-SA 4.0 | 18 433 | fighter, 40 000 | moved (T38): drawn whole |
 | `minbari_nial` | CC BY | 30 914 | fighter, 40 000 | move: fits whole |
+| `brakiri_falkosi` | CC BY-NC-SA 4.0 | 6 128 | fighter, 40 000 | built on it (T40), rounded to 34 112 |
 | `cargo_pod_craft` | CC BY-NC-SA 4.0 | 5 881 | small craft | move |
 | `saturn_4_tanker`, `saturn_8_tanker` | CC BY-NC-SA 4.0 | 14 328 | small craft | move |
 | `saturn_3_freighter` | CC BY-NC-SA 4.0 | 42 402 | small craft, 30 000 | move, thinned |

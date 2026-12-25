@@ -111,6 +111,8 @@ const ASSET_ROOT: String = "res://assets/generated"
 ## Whether the chase camera backs off until the stern fills no more of the view than a capital's (`CameraRig.STERN_FILLS_DEG`): for a
 ## small ship so wide that it hides what is ahead. The others keep the place their hardpoints give.
 @export var chase_by_outline: bool = false
+## The color of the lamp that lights the cabin in the first-person view (`settings.cockpit_light_energy` scales it).
+@export var cabin_lamp_color: Color = NavLights.CABIN_LAMP_COLOR
 
 
 ## Where this ship's generated hardpoints live.

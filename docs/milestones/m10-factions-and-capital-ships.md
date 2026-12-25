@@ -305,7 +305,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T222](m10/T222.md) | A | A hurt Starfury always gets its turn at the station bay, on macOS too | T218 | Opus | in progress |
 | [T223](m10/T223.md) | A | The flashing walls at the section cuts of the Sharlin, Nova, Primus and Omega | T22 | Opus | in progress |
 | [T224](m10/T224.md) | A | Lights off darkens every exterior light, on every carrier and capital (Q345) | T216 | Opus | in progress |
-| [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | not started |
+| [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
 | [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62; the Starfury's generator and style | Fable | in progress |

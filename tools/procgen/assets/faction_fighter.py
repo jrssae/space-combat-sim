@@ -96,6 +96,7 @@ class FighterFiles:
     atlas_px: int = ATLAS_PX
     extra_files: dict[str, str] = field(default_factory=dict)  # more entries of the manifest's ``files`` (a cockpit's mesh)
     extra_paths: tuple[Path, ...] = ()  # and what the generator wrote for them
+    coat: dict[str, float] | None = None  # the share and the roughness of the hulls' clear coat it wears; the game's own when None
     far_mesh: bool = False  # a far mesh of its own (``civilian.add_far_mesh``), for a hull with many triangles
 
 
@@ -122,6 +123,9 @@ def write_fighter(ctx: BuildContext, files: FighterFiles, placed: list[Placed], 
         occlusion=bool(ctx.option("occlusion", True)), chunks=cuts, grid=False, detail_levels=DETAIL_LEVELS,
         detail_shrink={name: LOW_SHRINK for name in DETAIL_LEVELS},
     )
+    if files.coat is not None:
+        for surface in mesh_entry["surfaces"]:
+            surface["coat"] = dict(files.coat)
     written += textured_paths
     hp = hardpoints(chunk_entries)
     hp_path = out_dir / "hardpoints.json"

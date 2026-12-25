@@ -20,3 +20,4 @@ How the numbers are used is in `AiPilot`; a new profile is a `.tres` in `assets/
 | `centauri_fighter` | `centauri_sentri` | attack 1.0, evade 1.0, idle 1.0, retreat 1.0 | hull < 0.25 | 100.0 | 0.1 | 0.7 | 0.5 | idle holds | 1800.0 | 500.0 |
 | `minbari_fighter` | `minbari_nial` | attack 1.0, evade 0.9, idle 1.0, retreat 1.0 | hull < 0.2 | 100.0 | 0.1 | 0.7 | 0.5 | idle holds | 1800.0 | 500.0 |
 | `drazi_fighter` | `drazi_sky_serpent` | attack 1.0, evade 0.85, idle 1.0, retreat 1.0 | hull < 0.2 | 100.0 | 0.1 | 0.7 | 0.65 | idle holds | 1800.0 | 500.0 |
+| `brakiri_fighter` | `brakiri_falkosi` | attack 1.0, evade 1.0, idle 1.0, retreat 1.0 | hull < 0.35 | 100.0 | 0.1 | 0.7 | 0.4 | idle holds | 1800.0 | 500.0 |

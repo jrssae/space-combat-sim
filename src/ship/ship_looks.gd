@@ -110,19 +110,18 @@ func apply_band_livery(hull: MeshInstance3D, spec: ShipSpec, display_name: Strin
 			HullSheenMaterial.set_variant(far, variant)
 
 
-# A soft lamp, red unless the hull's lights name its color, just behind and above the pilot's eyes. Its range stops short of the wings, so it lights only the cockpit frame.
-func build_cabin_emitter(anchor: Node3D, cockpit_anchor: Marker3D, nav: Dictionary = {}) -> void:
-	cabin_emitter = LightEmitter.new("cabin", LightEmitter.PRIORITY_CABIN, NavLights.CABIN_LAMP_COLOR,
+# A soft lamp, red unless the ship's spec or its hull's lights name another color, just behind and above the pilot's eyes. Its range stops short of the wings, so it lights only the cockpit frame.
+func build_cabin_emitter(anchor: Node3D, cockpit_anchor: Marker3D, color: Color) -> void:
+	cabin_emitter = LightEmitter.new("cabin", LightEmitter.PRIORITY_CABIN, color,
 			float(Settings.get_value(&"cockpit_light_energy")), 4.5, 0.8)
 	cabin_emitter.anchor = anchor
-	place_cabin_emitter(cockpit_anchor, nav)
+	place_cabin_emitter(cockpit_anchor, color)
 
 
-func place_cabin_emitter(cockpit_anchor: Marker3D, nav: Dictionary = {}) -> void:
-	if cabin_emitter != null:
-		cabin_emitter.color = nav.get("cabin_color", NavLights.CABIN_LAMP_COLOR)
+func place_cabin_emitter(cockpit_anchor: Marker3D, color: Color) -> void:
 	if cabin_emitter != null and cockpit_anchor != null:
 		cabin_emitter.offset = cockpit_anchor.position + Vector3(0.0, 0.45, 0.5)
+		cabin_emitter.color = color
 
 
 ## The cabin lamp competes for a slot only in the cockpit camera (`shown`: the interior is shown and the ship processes); no

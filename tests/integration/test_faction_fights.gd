@@ -37,6 +37,9 @@ const FIGHTS: Array[Dictionary] = [
 	{"name": "Nial", "type": &"minbari_nial", "pilot": &"minbari_fighter", "faction": &"minbari",
 		"scenario": "res://tests/fixtures/scenarios/nial_fight.json", "gate_seed": 5, "seeds": [2, 5, 7], "min_lost": 0,
 		"f1": [0.9, 1.0]},
+	{"name": "Falkosi", "type": &"brakiri_falkosi", "pilot": &"brakiri_fighter", "faction": &"brakiri",
+		"scenario": "res://tests/fixtures/scenarios/falkosi_fight.json", "gate_seed": 1, "seeds": [1, 2, 3], "min_lost": 0,
+		"f1": [0.1, 0.5]},
 ]
 
 var _scale_backup: float = 1.0

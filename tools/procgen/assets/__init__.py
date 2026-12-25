@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..core.context import AssetOutputs, BuildContext
-from . import app_icon, asteroids, babylon5_station_ref, brakiri_avioki, brakiri_bokmai, capital_hulls, capital_test_cruiser
+from . import app_icon, asteroids, babylon5_station_ref, brakiri_avioki, brakiri_bokmai, brakiri_falkosi, capital_hulls, capital_test_cruiser
 from . import cargo_pod_craft, centauri_brezebel, centauri_primus, centauri_sentri, centauri_shuttle, centauri_vorchan, drazi_sky_serpent
 from . import ea_asimov, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
@@ -25,6 +25,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "babylon5_station_ref": babylon5_station_ref.build,
     "brakiri_avioki": brakiri_avioki.build,
     "brakiri_bokmai": brakiri_bokmai.build,
+    "brakiri_falkosi": brakiri_falkosi.build,
     "capital_hulls": capital_hulls.build,
     "capital_test_cruiser": capital_test_cruiser.build,
     "cargo_pod_craft": cargo_pod_craft.build,
@@ -88,6 +89,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
 NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "babylon5_station_ref": babylon5_station_ref.missing,
     "brakiri_avioki": brakiri_avioki.missing,
+    "brakiri_falkosi": brakiri_falkosi.missing,
     "centauri_primus": centauri_primus.missing,
     "centauri_primus_big_turret": centauri_primus.missing,
     "centauri_primus_small_turret": centauri_primus.missing,
@@ -121,7 +123,7 @@ BUILD_ALONE: frozenset[str] = frozenset({"centauri_primus", "ea_asimov", "ea_hyp
 # starts builds that fit the memory left: CI's 16 GB runner was killed running two 6 GB bakes beside each other.
 PEAK_MB: dict[str, int] = {
     "babylon5_station_ref": 3000, "brakiri_avioki": 4900, "centauri_primus": 5500, "centauri_vorchan": 5400, "centauri_vorchan_ii": 5400,
-    "minbari_sharlin": 5500, "isa_whitestar": 6100, "shadow_battlecrab": 5300, "shadow_battlecrab_1500": 5300, "shadow_battlecrab_2000": 5300, "narn_gquan": 6700, "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 5900, "ea_nova_hangar_pair": 1700, "ea_nova_interceptor_pair": 1700,
+    "brakiri_falkosi": 2000, "minbari_sharlin": 5500, "isa_whitestar": 6100, "shadow_battlecrab": 5300, "shadow_battlecrab_1500": 5300, "shadow_battlecrab_2000": 5300, "narn_gquan": 6700, "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 5900, "ea_nova_hangar_pair": 1700, "ea_nova_interceptor_pair": 1700,
     "ea_nova_swivel_pair": 1700, "ea_omega": 6200, "ea_panama": 6500,
     "raider_strike_carrier": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
     "ea_thunderbolt": 2200, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,

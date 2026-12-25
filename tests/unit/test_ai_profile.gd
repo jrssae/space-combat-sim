@@ -11,7 +11,7 @@ func _weapon(ship_path: String) -> WeaponSpec:
 
 func test_every_shipped_profile_loads_and_validates() -> void:
 	assert_eq(AiProfile.PATHS.keys(), [&"ally_starfury", &"raider", &"instructor", &"civilian", &"training_drone", &"civilian_armed",
-			&"narn_fighter", &"centauri_fighter", &"minbari_fighter", &"drazi_fighter"])
+			&"narn_fighter", &"centauri_fighter", &"minbari_fighter", &"drazi_fighter", &"brakiri_fighter"])
 	for profile_name: StringName in AiProfile.PATHS:
 		var profile: AiProfile = AiProfile.load_named(profile_name)
 		assert_not_null(profile, String(profile_name))
@@ -85,6 +85,18 @@ func test_the_drazi_fighter_pilot_flies_as_well_as_an_allied_starfury_and_brawls
 	assert_gt(drazi.aggression, ally.aggression)
 	assert_lt(drazi.weight(&"evade"), ally.weight(&"evade"))
 	assert_true(drazi.fires)
+
+
+func test_the_brakiri_fighter_pilot_flies_as_well_as_an_allied_starfury_and_guards_its_thin_hull() -> void:
+	var brakiri: AiProfile = AiProfile.load_named(&"brakiri_fighter")
+	var ally: AiProfile = AiProfile.load_named(&"ally_starfury")
+	assert_eq(brakiri.skill, ally.skill)
+	assert_eq(brakiri.aim_error_deg, ally.aim_error_deg)
+	assert_eq(brakiri.tactics, ally.tactics, "the same gun runs")
+	assert_lt(brakiri.aggression, ally.aggression)
+	assert_gt(brakiri.retreat_below, ally.retreat_below, "it breaks off sooner")
+	assert_gt(brakiri.weight(&"evade"), ally.weight(&"evade"))
+	assert_true(brakiri.fires)
 
 
 func test_the_instructor_never_attacks_retreats_or_fires() -> void:

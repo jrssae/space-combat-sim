@@ -13,6 +13,7 @@ const DEFAULT: StringName = &"starfury_aurora"
 const SHIPS: Array[Dictionary] = [
 	{"type": &"brakiri_bokmai", "name": "Bokmai hauler"},
 	{"type": &"brakiri_avioki", "name": "Avioki"},
+	{"type": &"brakiri_falkosi", "name": "Falkosi"},
 	{"type": &"centauri_brezebel", "name": "Brezebel transport"},
 	{"type": &"centauri_shuttle", "name": "Centauri shuttle"},
 	{"type": &"centauri_sentri", "name": "Sentri"},

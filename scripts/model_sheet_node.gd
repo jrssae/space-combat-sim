@@ -8,7 +8,7 @@ extends Node
 ## from nose-on, to match a show still's angle); `aim` the model point
 ## (`x;y;z`, its own frame) held `distance_m` ahead of the camera (empty: its centre); `livery` a `wing:number` (empty: plain).
 ## `lit+bays` or `dark+bays` also lights every bay's red lamp, as an open door does in the game (M10-T22); `lit+noglow` turns the
-## model's glow off (its engines dark, M10-T68). A `livery` of
+## model's glow off (its engines dark, M10-T68); `lit+glow:<share>` scales it (a hull drive at rest or at full thrust). A `livery` of
 ## `name:<ship name>` paints the hull's name marks for that name (M10-T67) and its per-ship paint (a liner's livery, M10-T53). A
 ## hull with painted marks shot without a name says on the picture that they are left out. Its tip lights are always drawn.
 ## `guns` (`turn;tilt`, degrees) turns the turning guns a capital's mounts name (`rig`) outboard from their rest and tilts them up (below
@@ -132,6 +132,8 @@ func _park(shot: PackedStringArray) -> String:
 	_light(camera, shot[5].begins_with("dark"))
 	if shot[5].ends_with("+noglow"):
 		_no_glow(_model)
+	if shot[5].contains("+glow:"):
+		_scale_glow(_model, float(shot[5].get_slice("+glow:", 1)))
 	if shot[5].ends_with("+bays"):
 		_add_bay_lamps(asset_id, root)
 	var hardpoints: Dictionary = _hardpoints(asset_id, root)
@@ -285,6 +287,22 @@ func _no_glow(model: MeshInstance3D) -> void:
 			var dark := material.duplicate() as BaseMaterial3D
 			dark.emission_enabled = false
 			model.set_surface_override_material(i, dark)
+
+
+# Scales the model's painted glow by `share`: how a hull that is its own drive looks at rest and at full thrust.
+func _scale_glow(model: MeshInstance3D, share: float) -> void:
+	for i: int in model.mesh.get_surface_count():
+		var material: Material = model.mesh.surface_get_material(i)
+		if material is ShaderMaterial:
+			var energy: Variant = (material as ShaderMaterial).get_shader_parameter(&"emission_energy")
+			if energy != null:
+				var scaled := material.duplicate() as ShaderMaterial
+				scaled.set_shader_parameter(&"emission_energy", float(energy) * share)
+				model.set_surface_override_material(i, scaled)
+		elif material is BaseMaterial3D:
+			var lit := material.duplicate() as BaseMaterial3D
+			lit.emission_energy_multiplier *= share
+			model.set_surface_override_material(i, lit)
 
 
 # Turns the key star as the look sheets do: over the camera's shoulder onto the model, or from behind it so only a rim shows.

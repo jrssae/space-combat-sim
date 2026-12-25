@@ -357,6 +357,15 @@ def sky_serpent(parts: Iterable[str], tone: float = 0.045) -> dict[str, SeamLayo
     return {name: (long if name == "body" or name.startswith("pod") else small) for name in parts}
 
 
+def falkosi(parts: Iterable[str], tone: float = 0.035) -> dict[str, SeamLayout]:
+    """The Falkosi fighter's parts (docs/assets-fighters.md, "Falkosi"): the Avioki's staggered courses at a fighter's size, faint, fore
+    and aft on the body and the booms and along the chord on the wings."""
+    course = dict(wrap="sides", long_axis=2, splits=2, min_m=0.22, keep=0.25, sheen=0.02, grime=0.03, grime_m=0.08, dark=0.5, depth=0.35)
+    body = SeamLayout.of([*_plating(2, tone, cell=(1.7, 0.44), seed=401, **course)])
+    wing = SeamLayout.of([*_plating(2, tone, cell=(1.5, 0.52), seed=403, **course)])
+    return {name: (wing if name.startswith(("wing", "fin")) else body) for name in parts}
+
+
 # --- Centauri -----------------------------------------------------------------------------------------------------------
 def centauri() -> dict[str, SeamLayout]:
     """The Brezebel's parts in the ship's authored frame: long strakes of plates following the hull fore and aft."""

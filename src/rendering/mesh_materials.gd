@@ -10,7 +10,8 @@ extends RefCounted
 const MAX_METALLIC: float = 0.15
 const MIN_ROUGHNESS: float = 0.65
 ## A cockpit surface's own glow, by material name. What is not listed here is lit only by the cabin lamp and the sun. The surfaces
-## are grey; the glow is the cabin's dark red light on them, subtle so the grey shows (Q36, Q37).
+## are grey; the glow is the cabin's dark red light on them, subtle so the grey shows (Q36, Q37). The Falkosi's are green, under a
+## plain soft light.
 const COCKPIT_GLOW: Dictionary = {
 	"ef_cockpit_red": Color(0.16, 0.006, 0.004),
 	"ef_cockpit_red_dim": Color(0.05, 0.002, 0.0015),
@@ -29,6 +30,11 @@ const COCKPIT_GLOW: Dictionary = {
 	"fz_cockpit_rim": Color(1, 0.701, 0.68),
 	"nl_cockpit_amber": Color(0.46, 0.21, 0.05),
 	"nl_cockpit_orange": Color(0.27, 0.08, 0.02),
+	"bf_cockpit_green": Color(0.046, 0.078, 0.055),
+	"bf_cockpit_green_dim": Color(0.010, 0.018, 0.012),
+	"bf_cockpit_dark": Color(0.002, 0.004, 0.003),
+	"bf_cockpit_sill": Color(0.034, 0.056, 0.040),
+	"bf_cockpit_metal": Color(0.006, 0.010, 0.007),
 }
 ## Cockpit surfaces drawn as a flat colour, whatever lights the cabin: the round lamps and the screens' rims.
 const COCKPIT_UNLIT: Array[String] = ["ef_cockpit_lamp", "ef_cockpit_rim", "nl_cockpit_light"]
