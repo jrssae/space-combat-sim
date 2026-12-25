@@ -19,10 +19,11 @@ from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
+from tools.procgen.parts import ea_explorer_finish as finish
 from tools.procgen.parts import ea_explorer_hull as hull
 from tools.procgen.parts import ea_explorer_middle as middle
 from tools.procgen.parts import ea_explorer_source as source
-from tools.procgen.styles.ea_nova import COAT
+from tools.procgen.styles.ea_explorer import COAT, GLINT
 from tools.procgen.tests import bay_interiors
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, assert_walls_inside, glb_triangles
 from tools.refview import compare, hull_gates
@@ -107,8 +108,10 @@ class ExplorerBuildTests(unittest.TestCase):
         self.assertEqual(len(self.mesh["lods"]), 2, "one for the middle distance, one for afar")
         assert_far_mesh_holds(self, self.dir, self.mesh, self.hp["length_m"])
 
-    def test_its_flat_faces_are_as_matte_as_the_novas(self) -> None:
-        self.assertTrue(all(s["coat"] == COAT for p in self.manifest["pieces"].values() for s in p["mesh"]["surfaces"]))
+    def test_it_has_no_clear_coat_and_no_mesh_flares_edge_on(self) -> None:
+        self.assertEqual(COAT["share"], 0.0)
+        meshes = [p["mesh"] for p in self.manifest["pieces"].values()]
+        self.assertTrue(all(s["coat"] == COAT and s["glint"] == GLINT for m in meshes for s in (*m["surfaces"], *(s for lod in m["lods"] for s in lod["surfaces"]))))
 
     def test_the_walls_at_the_cuts_stand_inside_the_hull(self) -> None:
         assert_walls_inside(self, self.dir, cap.all_modules(explorer.spec()))
@@ -162,6 +165,21 @@ class ExplorerLayoutTests(unittest.TestCase):
             want |= box & (np.all([k >= 0 for k in e], axis=0) | np.all([k <= 0 for k in e], axis=0))
         self.assertTrue(np.array_equal(got[10:], want[10:]))
         self.assertGreater(int(want.sum()), 1000)
+
+    def test_the_structure_is_blotchy_metal_and_the_panels_are_paint(self) -> None:
+        """Every finished module exists, its finish varies within its numbers, and only the structure is half metal."""
+        fields = {key: m.params["field"] for key, m in finish.finishes()}
+        self.assertLessEqual(set(fields), {m.name for m in explorer.modules()})
+        p = np.random.default_rng(5).uniform((-340.0, -260.0, 430.0), (-220.0, 260.0, 1440.0), (20_000, 3))
+        n, given = np.tile((-1.0, 0.0, 0.0), (len(p), 1)), np.full(len(p), 0.7)
+        rough, metal = fields["blocks"](p, n, given, 0.1 * given)
+        look = finish.LOOK
+        self.assertGreater(float(np.ptp(rough)), 0.8 * (look.skin.rough[0] - look.skin.rough[1]))
+        self.assertTrue(np.all((rough <= look.skin.rough[0] + 1e-9) & (rough >= look.skin.rough[1] - 1e-9)))
+        self.assertGreater(float(metal.mean()), 0.3)
+        rough, metal = fields["panels_l"](p, n, given, 0.1 * given)
+        self.assertLess(float(metal.mean()), 0.2)
+        self.assertGreater(float(rough.std()), 0.05)
 
     def test_registered_and_its_source_is_fetched(self) -> None:
         self.assertEqual(source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")

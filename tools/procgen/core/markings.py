@@ -124,6 +124,12 @@ class Marking:
         return Marking("windows", part, tuple(colour), {"mode": "field", "cover": cover, "strength": float(strength), "origin": (0.0, 0.0, 0.0)})
 
     @staticmethod
+    def refinish(part: str, field: Callable[[np.ndarray, np.ndarray, np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]) -> Marking:
+        """How the part shines: ``field(points, normals, roughness, metal)`` gives both back, laid over the paint and the wear and never
+        touching a color. It stays in the frame it was authored in."""
+        return Marking("refinish", part, params={"field": field})
+
+    @staticmethod
     def finish(part: str, rough: float, cover: Callable[[np.ndarray, np.ndarray], np.ndarray], metal: float = 0.0, placed: bool = False) -> Marking:
         """A change of finish alone: ``rough`` and ``metal`` added to the paint's roughness and metal by ``cover(points, normals)`` (0..1), ``placed``
         as ``paint`` has it. The color and the glow under it stay as they are."""

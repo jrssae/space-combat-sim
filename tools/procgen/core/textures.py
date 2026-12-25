@@ -368,7 +368,7 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
     window_glow = np.zeros((n, 3))
     window_strength = np.zeros(n)
     for marking in atlas.markings:
-        if marking.kind == "paint":
+        if marking.kind in ("paint", "refinish"):
             continue
         sel = np.ones(n, dtype=bool) if not marking.part else part == names.index(marking.part)
         sel &= ~glass
@@ -463,6 +463,13 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         # M7-T17: chipped edges and seams count as dirt too, and a style may keep the dirt off its bare metal (the paint only).
         dirty = ((paneled & ~glass) if finish.get("dirt_on_paint_only") else ~glass) & ~plain
         roughness, metallic = metal_finish(finish, pos, paneled & ~glass, roughness, metallic, dirt * dirty, seed, memo)
+
+    # A part finished anew, over everything that set its roughness and metal so far.
+    for marking in atlas.markings:
+        if marking.kind == "refinish":
+            sel = (np.ones(n, dtype=bool) if not marking.part else part == names.index(marking.part)) & ~glass
+            if sel.any():
+                roughness[sel], metallic[sel] = marking.params["field"](pos[sel], nrm[sel], roughness[sel], metallic[sel])
 
     # The normal map: the plating's relief at twice the atlas's resolution, Godot's +Y up (Q34).
     normal8 = _normal_map(atlas, style, platings, normal_scale, seam_height)

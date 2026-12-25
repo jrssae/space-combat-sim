@@ -13,7 +13,6 @@ from ..parts.ea_explorer_marks import Lights, Trims
 from . import Style
 from .capital import CapitalStyle
 from .centauri import _lin
-from .ea_nova import COAT
 from .ea_omega import EDGE_BAND
 from .patch_skin import Patches, PatchSkin, PatchTile
 
@@ -25,6 +24,10 @@ SKIN = PatchSkin(tone=0.08, patches=(Patches((46.0, 24.0), 0.22, ((0.6, 0.12), (
 LIFT = 1.0 / SKIN.tile.mean()  # the near tile darkens what it covers by its mean: every paint is brightened as much
 ROUGHNESS, METALLIC = 0.74, 0.2
 BAND_M, BAND_SHADE = 3.2, 0.5  # the dark band along the plating's edges
+# How strongly the skin mirrors a light, and its roughness seen edge-on, where a low sun ahead would turn whole panels into a white flare. What makes
+# its highlight, the roughness and metal of every part, is ``parts/ea_explorer_finish.py``'s.
+GLINT = {"specular": 0.5, "grazing_rough": 1.0}
+COAT = {"share": 0.0, "roughness": 0.8}  # no clear coat: against a low sun it is what turned whole panels white
 MOTTLE = {"mottle": 0.10, "mottle_m": 40.0}
 
 LIGHTS = Lights(dome=(_lin(0xFFEBB4), 1.7), bay=(_lin(0xFFDDB0), 0.09), flood=(_lin(0xFFD08A), 0.55), tip=(tuple(0.8 * c for c in _lin(0xF4F6FF)), 6.0))  # type: ignore[arg-type]
@@ -72,7 +75,7 @@ def ea_explorer() -> CapitalStyle:
         extra={"bare_metal": 0.04, "smudge": 0.06, "smudge_scale_m": 3.0, "speckle": 0.0, "streak_length_m": 6.0, "clean_edges": 1.0, **MOTTLE, "crease_band_m": BAND_M, "crease_band_shade": BAND_SHADE,
                "crease_band_rough": 0.08, "crease_band_in_shader": True},
     )  # fmt: skip
-    return CapitalStyle(style.name, style, SKIN, {"edge_band": {**EDGE_BAND, "shade": BAND_SHADE, "rough": 0.08}, "coat": dict(COAT)})
+    return CapitalStyle(style.name, style, SKIN, {"edge_band": {**EDGE_BAND, "shade": BAND_SHADE, "rough": 0.08}, "coat": dict(COAT), "glint": dict(GLINT)})
 
 
 def trims() -> Trims:
@@ -81,4 +84,4 @@ def trims() -> Trims:
                  rust=_color(0x5E3A1C), pale=_color(0xB0B3B8), deck=_color(0x5A5E64), line=_color(0xC8AE3C))  # fmt: skip
 
 
-__all__ = ["LIGHTS", "SKIN", "ea_explorer", "trims"]
+__all__ = ["COAT", "GLINT", "LIGHTS", "SKIN", "ea_explorer", "trims"]

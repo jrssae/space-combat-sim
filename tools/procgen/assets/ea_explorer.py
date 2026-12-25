@@ -3,7 +3,8 @@ docs/assets-capital/ships/ea_explorer.md).
 
 The hull is ``parts/ea_explorer_hull.py``: a fan model's own faces (under Git LFS in ``assets/source/ea_explorer``) with the show's middle, a
 toothed wheel that turns round the truss and two pairs of vanes behind it. The paint's patterns and the lights are
-``parts/ea_explorer_marks.py``'s. It is unarmed: 24 Starfuries, 12 in each of the two octagonal bays under its bow to port, are its defense.
+``parts/ea_explorer_marks.py``'s, how it shines ``parts/ea_explorer_finish.py``'s. It is unarmed: 24 Starfuries, 12 in each of the two octagonal
+bays under its bow to port, are its defense.
 
 The drive is reaction: two main nozzles and six outer ones astern. They are dark; the game lights them by the thrust.
 
@@ -24,6 +25,7 @@ from ..core import collision as col
 from ..core import far_levels, far_mesh
 from ..core.context import AssetOutputs, BuildContext
 from ..parts import capital as cp
+from ..parts import ea_explorer_finish as finish
 from ..parts import ea_explorer_hull as hull
 from ..parts import ea_explorer_marks as marks
 from ..parts import ea_explorer_middle as middle
@@ -100,7 +102,7 @@ def spec() -> cap.CapitalSpec:
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
         notes=("the bow is the end with the dome and the open hall; its two octagonal bays are to port, its two round tubes to starboard",),
-        markings=marks.markings(trims(), LIGHTS),
+        markings=(*marks.markings(trims(), LIGHTS), *finish.finishes()),
     )
 
 

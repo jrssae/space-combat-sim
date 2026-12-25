@@ -1,7 +1,7 @@
 # The EA Explorer
 
 `assets/generated/ea_explorer`. Class `dreadnought`. Generator `tools/procgen/assets/ea_explorer.py`, its parts
-`parts/ea_explorer_{source,hull,middle,marks}.py`, colors `styles/ea_explorer.py`, measured table `parts/ea_explorer_data/shells.json`
+`parts/ea_explorer_{source,hull,middle,marks,finish}.py`, colors `styles/ea_explorer.py`, measured table `parts/ea_explorer_data/shells.json`
 (`tools/refview/ea_explorer_measure.py`).
 
 ## Reference
@@ -44,6 +44,12 @@ kept only 0.78 to 0.90 of its outline.
 
 - Neutral gray plates; yellow panels striped in brick red (76 m a pair, straight on one half of each panel and bent on the other) under a black band
   that carries the name; red and white checks on the tanks, red and yellow ones in the bays, stripes in the hall; a gray dome.
+- **Shine** (`ea_explorer_finish.py`, roughness and metal only, never a color). The bare structure is sooty worn metal in 13 to 16 m patches, dull beside
+  polished; panels, hall and bays are mottled paint with small chips; the checked rings are a glossier enamel. It is a marking of kind `refinish`,
+  which sets its part's roughness and metal in the ORM map.
+- **Glint** (`GLINT` in the style, a surface key other ships leave out): `specular` is the material's specular, 0.5 where not named;
+  `grazing_rough` is the roughness a face takes on edge-on, so no plate flares white against a low sun; for the same reason the hull
+  has no clear coat (`COAT`). The far meshes take `specular` only.
 - **Lights.** The dome's bands and windows, the bays' lamps and windows, a warm lamp under each panel's band, white points on eight antenna tips.
 - **Engines.** The nozzles are dark and unlit: the game draws eight orange plumes by the thrust. Coasting shows neither plume nor glow;
   `engine_idle_glow` stays 0 and can be set (Q252, [engine light](../engine-light.md)).
