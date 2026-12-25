@@ -20,6 +20,10 @@ const COME_IN_S: float = 45.0
 const LAUNCH_WAIT_S: float = 60.0
 ## A craft coming home to a pad holds while a launch from a pad this near its own is still leaving, m.
 const PAD_NEAR_M: float = 100.0
+## It holds, too, for another that passes this near its lane, m, less than from there to the next pad's approach point (25), so that no two
+## wait for each other; one farther than `PAD_LAST_M` from its own approach point is not there before the pad has taken this one.
+const PAD_PASS_M: float = 24.0
+const PAD_LAST_M: float = 150.0
 
 var dock: CarrierDock = null
 ## Craft that broke off their way in so far, for tests and the console.
@@ -177,12 +181,13 @@ func sending(bay: String) -> bool:
 	return false
 
 
-## The craft waiting outside `bay` that come in now, marked `cleared`: one at a time on each axis, once near (it waits at its
-## approach point for its cradle). Those that broke off go last, those with a free cradle first, then the furthest in, so no
-## craft bars the way of the next, then the nearest. Call it only while nothing leaves the bay.
+## The craft waiting outside `bay` that come in now, marked `cleared`: one at a time on each axis, once at its place, or before its lane and as
+## near as the way round it was given (it waits at its approach point for its cradle). After a turn the hull lies between, and those of the
+## other side come round it head-on: each flies to its place first, at its own distance from the hull. Those that broke off go last, those with
+## a free cradle first, then the furthest in, so no craft bars the way of the next, then the nearest. Call it only while nothing leaves the bay.
 func clear_in(bay: String) -> Array[Ship]:
 	var best: Dictionary = {}  # axis -> {entry, rank}
-	var hull: Transform3D = dock.carrier().global_transform
+	var to_hull: Transform3D = dock.carrier().global_transform.affine_inverse()
 	var berths: CarrierCradles = dock.cradles
 	var taken: Array[int] = []
 	for entry: Dictionary in dock.held_entries():
@@ -194,8 +199,9 @@ func clear_in(bay: String) -> Array[Ship]:
 		if berths.bays[i] != bay or not entry.has("hold") or bool(entry["cleared"]) or not is_instance_valid(entry["ship"]) \
 				or taken.has(axis):
 			continue
-		var off: float = (entry["ship"] as Ship).global_position.distance_to(hull * berths.approach_point(i))
-		if off > RETURN_CLEAR_M and (entry["ship"] as Ship).global_position.distance_to(hull * (entry["hold"] as Vector3)) > IN_LINE_M:
+		var local: Vector3 = to_hull * (entry["ship"] as Ship).global_position
+		var off: float = local.distance_to(berths.approach_point(i))
+		if (off > RETURN_CLEAR_M + float(entry["further_m"]) or not BayHolds.before(berths, i, local)) and local.distance_to(entry["hold"]) > IN_LINE_M:
 			continue
 		var rank: float = off - 1000.0 * berths.launch_m[i] - (1.0e7 if berths.states[i] == CarrierCradles.State.FREE else 0.0) \
 				+ 1.0e8 * float(entry.get("tries", 0))
@@ -237,10 +243,37 @@ func pad_may_launch() -> bool:
 	return true
 
 
+## The pads of the craft that fly home, given out among them again, the nearest pair first: craft (instance id) -> pad.
+func nearest_pads() -> Dictionary:
+	var to_hull: Transform3D = dock.carrier().global_transform.affine_inverse()
+	var home: Array = dock.held_entries().filter(func(entry: Dictionary) -> bool:
+		return bool(entry["returning"]) and bool(entry["flying"]) and is_instance_valid(entry["ship"]))
+	var pairs: Array[Array] = []  # [distance, craft, pad]
+	for entry: Dictionary in home:
+		for other: Dictionary in home:
+			var pad: int = int(other["cradle"])
+			pairs.append([dock.cradles.approach_point(pad).distance_to(to_hull * (entry["ship"] as Ship).global_position),
+					(entry["ship"] as Ship).get_instance_id(), pad])
+	pairs.sort()
+	var out: Dictionary = {}
+	for pair: Array in pairs:
+		if not out.has(pair[1]) and not out.values().has(pair[2]):
+			out[pair[1]] = pair[2]
+	return out
+
+
 ## Whether a craft coming home to pad `index` may be drawn in now: no launch from a pad within `PAD_NEAR_M` of it is still
-## leaving.
+## leaving, and no other craft on its last way to its own pad passes through the lane, where the one drawn in cannot step aside.
 func pad_clear(index: int) -> bool:
+	var to_hull: Transform3D = dock.carrier().global_transform.affine_inverse()
 	for entry: Dictionary in dock.held_entries():
+		if bool(entry["returning"]) and bool(entry["flying"]) and int(entry["cradle"]) != index and is_instance_valid(entry["ship"]):
+			var to: Vector3 = dock.cradles.approach_point(int(entry["cradle"]))
+			var from: Vector3 = to_hull * (entry["ship"] as Ship).global_position
+			var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(from, to, dock.cradles.approach_point(index),
+					dock.cradles.positions[index])
+			if from.distance_to(to) < PAD_LAST_M and near[0].distance_to(near[1]) < PAD_PASS_M:
+				return false
 		if not bool(entry["returning"]) and dock.cradles.positions[int(entry["cradle"])].distance_to(
 				dock.cradles.positions[index]) < PAD_NEAR_M:
 			return false

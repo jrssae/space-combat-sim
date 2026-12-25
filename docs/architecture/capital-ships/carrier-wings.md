@@ -70,6 +70,23 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
   places are given out again by who is nearest. The hull's turn is never slowed for its fighters. After half a turn in yaw the
   starboard and port wings are each on the other's side and change over: all are in place again some 40 s after the turn began
   (65 s round a Sharlin, 2 km tall).
+- **Coming home through a turn** (T225). A recall goes on whenever the ship turns, and the turn is not slowed for it either. The rules hold
+  for bays and pads alike (`CarrierDock`).
+  - **What the hull carries counts as hull** (`carrier_spare.gd`). A hull that swings passes through the fighters standing off beside it, its turrets
+    and other turning parts too (bodies of their own); so do the craft in its dock's hands (drawn in, launched, on a lift), which ride round with it at up to 100 m/s. No fighter could get out of
+    their way: 0.2 s into its turn an Omega moves its lanes sideways at 60 m/s, 20 m from one another. It begins with a turn that is about to be too
+    fast (`HangarMotion.sweeping`, the growing spin half a second on: an Omega's bow reaches a
+    fighter at its mouth before the turn counts as a swing) and ends for each craft once it is docked or let go.
+  - **In only from before the lane** (`BayHolds.before`). After half a turn everybody is on the other side of the hull from their bay. A fighter is
+    cleared in at its place to wait, or near its approach point on that side of the hull; until then it flies round to its place at a distance
+    from the hull that is its own, so the two sides pass one outside the other. When a swing ends those still out get these distances anew, from the
+    nearest on (`HangarBays._after_swing`): a last one never takes the wide way it was given among many.
+  - **A limit:** half a turn takes a bay to the other side, and a fighter needs some 35 s round the hull. A carrier that makes one every 32 s or
+    faster without end keeps some outside until it stops.
+  - **Pads are dealt again** (`HangarTraffic.nearest_pads`) once the hull has steadied: each flies to the nearest, nobody across the hull. On
+    their way they keep 60 m from one another (a raider fighter is 35 m across), 22 m on their own lane, and fly round at distances of their own.
+- **Told not to touch, never a ram.** The ram resolver's swept test, which decides above some 60 m/s between two fighters, heeds collision
+  exceptions as Jolt does (`RamResolver._pass_each_other`).
 - **Distances count from the hull.** The brain measures the 2 km and the 3 km of a defended ship to the carrier's surface
   (`Tick.within_hull`), not to its center.
 - **Under a prow.** A fighter that traffic control clears in from below or beside a hull that reaches out past the bay's approach point
@@ -105,7 +122,9 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
 - **Tests.** Rust `brain_behaviours/tests/carrier_wing.rs`; GUT `test_carrier_wing`, `test_carrier_places` (unit),
   `test_carrier_wings` (three hulls, orders over and over, no ram), `test_carrier_wings_reach` (the limits, the edge, waiting, a lost carrier, a strike carrier), `test_flown_carrier_wings` (the player's own),
   `test_carrier_wings_threads` (1 and 6 threads, threaded and delayed), `test_carrier_turns` (an Omega, a Nova and a Sharlin half round
-  at full rate every way, nobody lost), `test_carrier_turns_threads`, `test_flown_carrier_turns` (the player at the stick).
+  at full rate every way, nobody lost), `test_carrier_turns_threads`, `test_flown_carrier_turns` (the player at the stick), `test_dock_turns`
+  (a Hyperion and a strike carrier turn at one moment after another of a recall, the Hyperion also again and again), `test_dock_turns_big` (full run: Omega, Nova, Sharlin, G'Quan),
+  `test_dock_turns_threads`, `test_carrier_spare` (unit).
 
 ## 22.20 A carrier leaves a fight with its fighters
 

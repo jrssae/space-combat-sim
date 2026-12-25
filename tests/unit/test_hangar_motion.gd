@@ -55,3 +55,24 @@ func test_a_carrier_swings_until_it_has_been_steady_for_a_moment() -> void:
 	assert_true(motion.swinging, "not at once")
 	await _fly(15)
 	assert_false(motion.swinging)
+
+
+func test_a_swing_is_foreseen_and_its_end_told_once() -> void:
+	const REACH_M: float = 100.0
+	await _fly(5)
+	assert_false(motion.sweeping or motion.spare_now or motion.steadied, "a carrier at rest")
+	body.angular_velocity = Vector3.UP * 0.01  # a hundredth of a turn's rate a tick: 0.6 rad/s2
+	await _fly(1)
+	assert_eq([motion.swinging, motion.sweeping, motion.spare_now], [false, true, true], "about to swing")
+	var told: int = 0
+	for t: int in 60:
+		body.angular_velocity = Vector3.UP * sqrt(HangarMotion.SWING_MPS2 / REACH_M) * 1.1
+		await _fly(1)
+		told += 1 if motion.spare_now else 0
+	assert_between(told, 7, 11, "again and again, not every tick")
+	body.angular_velocity = Vector3.ZERO
+	told = 0
+	for t: int in 60:
+		await _fly(1)
+		told += 1 if motion.steadied else 0
+	assert_eq([told, motion.sweeping], [1, false], "steady again")

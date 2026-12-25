@@ -15,7 +15,7 @@ extends Node3D
 ## Who goes out and who comes in is its traffic control's (`traffic`, its rules `HangarTraffic`, Q142): every launch order and
 ## every craft coming home holds a ticket there.
 ##
-## While a ship is launched or drawn in it does not collide with the carrier (it passes within centimetres of its pad).
+## While a ship is launched or drawn in it does not collide with the carrier (it passes within centimetres of its pad); in a swing: `CarrierSpare`.
 ## A carrier with no power (a hulk, M10-T65, Q78) takes nobody in and launches nobody: a recall is refused, a fighter on its
 ## way back is let go, and its docked fighters stay clamped on their cradles. A cradle is lost with the damage section it stands
 ## on (`on_section_changed`): a fighter docked there dies with it.
@@ -332,6 +332,10 @@ func _physics_process(delta: float) -> void:
 		rules.launched(queue[0])
 		_launch(int(queue[0]["cradle"]))
 	_motion.step(carrier(), delta, _rows)
+	if _motion.steadied:
+		_after_swing()
+	if _motion.spare_now:
+		CarrierSpare.apart(_held, carrier())
 	if not _held.is_empty():  # every row is a held ship's
 		if native_bodies:
 			_step_bodies(delta)
@@ -340,20 +344,21 @@ func _physics_process(delta: float) -> void:
 	set_physics_process((not cradles.is_bays() and rules.queued_count() > 0) or not _held.is_empty())
 
 
+# The carrier has steadied after a swing, its craft coming home where they were: each flies to the pad now nearest, not across the hull to its old one.
+func _after_swing() -> void:
+	var dealt: Dictionary = rules.nearest_pads()
+	for key: int in dealt:
+		if int(_held[key]["cradle"]) != int(dealt[key]):
+			_held[key]["cradle"] = dealt[key]
+			_add_row(_held[key]["ship"], PHASE_RETURN, dealt[key])
+
+
 # One tick of the ships under the dock's control: the kernel says where each goes, this applies it.
 func _step_rows(delta: float) -> void:
 	if not has_power():
 		abandon()  # the carrier went dark: a docking under way aborts at once (Q78)
+	drop_gone_rows()
 	var keys: PackedInt64Array = _rows.keys()
-	for key: int in keys:  # a ship that died or left play on the way is dropped first
-		var entry: Dictionary = _held.get(key, {})
-		var gone: Ship = entry.get("ship") as Ship
-		if entry.is_empty() or not is_instance_valid(gone) or not gone.is_inside_tree() or not gone.is_visible_in_tree() \
-				or JumpCapability.is_destroyed(gone):
-			_let_go(key, true)
-	keys = _rows.keys()
-	if keys.is_empty():
-		return
 	var body: RigidBody3D = carrier()
 	var positions := PackedVector3Array()
 	var velocities := PackedVector3Array()
@@ -434,7 +439,8 @@ func _approach_event(key: int, entry: Dictionary, body: RigidBody3D) -> void:
 	if not bool(entry["flying"]) or not _may_capture(ship, entry):
 		return
 	entry["flying"] = false
-	ship.add_collision_exception_with(body)
+	if not entry.has("spared"):
+		ship.add_collision_exception_with(body)  # once: each call adds one more to take off
 	var inverse: Transform3D = body.global_transform.affine_inverse()
 	_rows.begin_capture(key, inverse * ship.global_position, (inverse.basis * ship.global_basis).orthonormalized())
 
@@ -501,12 +507,7 @@ func _launch(index: int) -> void:
 		return
 	var body: RigidBody3D = carrier()
 	var tier_exempt: bool = bool(ship.get_meta(DOCKED_META))  # as it was before it docked (a mission's ship stays exempt)
-	ship.remove_meta(DOCKED_META)
-	ShiftableRegistry.set_out(ship, WorldFrame.PARKED_META, false)
-	ship.process_mode = Node.PROCESS_MODE_INHERIT
-	ship.visible = true
-	ship.reset_to(body.global_transform * cradles.docked_transform(index, _pads.rest))
-	ship.linear_velocity = body.linear_velocity
+	_pads.bring_out(ship, index, body)
 	ship.add_collision_exception_with(body)
 	cradles.set_state(index, CarrierCradles.State.BUSY)
 	_held[ship.get_instance_id()] = {"ship": ship, "cradle": index, "returning": false, "flying": false,
@@ -519,6 +520,8 @@ func _add_row(ship: Ship, phase: int, index: int) -> void:
 	var key: int = ship.get_instance_id()
 	if not cradles.is_bays():
 		_rows.add(key, phase, cradles.positions[index], cradles.bases[index], cradles.approach_m[index], _pads.rest)
+		if phase == PHASE_RETURN:
+			_rows.set_further(key, BayHolds.further_round(returning_count() - 1))
 	else:
 		_rows.add_bay(key, phase, cradles.positions[index], cradles.bases[index], cradles.out_axes[index], cradles.approach_m[index],
 				cradles.launch_m[index], cradles.lift_m[index], rest_of(ship, index))
@@ -546,20 +549,15 @@ func _hold(ship: Ship, index: int, returning: bool) -> void:
 
 # `ship` sits on cradle `index` from now on: out of play, drawn by the dock.
 func _settle(ship: Ship, index: int) -> void:
-	var tier_exempt: bool = bool((_held.get(ship.get_instance_id(), {}) as Dictionary).get("tier_exempt", false))
-	if _held.has(ship.get_instance_id()):
-		_count_in_bay(int(_held[ship.get_instance_id()]["cradle"]), -1)
+	var entry: Dictionary = _held.get(ship.get_instance_id(), {})
 	_held.erase(ship.get_instance_id())
+	if not entry.is_empty():
+		_count_in_bay(int(entry["cradle"]), -1)
+		CarrierSpare.together(ship, entry, _held)
 	_rows.remove(ship.get_instance_id())
 	_pads.on_cradle[index] = ship
 	cradles.set_state(index, CarrierCradles.State.DOCKED)
-	ship.set_meta(DOCKED_META, tier_exempt)  # what its tier exemption was, for its next launch
-	ship.visible = false
-	ship.process_mode = Node.PROCESS_MODE_DISABLED
-	ShiftableRegistry.set_out(ship, WorldFrame.PARKED_META, true)
-	ship.global_position = carrier().global_position  # where it is, for whoever asks how far away it is
-	ship.linear_velocity = Vector3.ZERO
-	ship.angular_velocity = Vector3.ZERO
+	CarrierPads.put_away(ship, bool(entry.get("tier_exempt", false)), carrier().global_position)
 	_pads.show_pad(index, true)
 
 
@@ -579,6 +577,7 @@ func _let_go(key: int, failed: bool) -> void:
 	var body: RigidBody3D = carrier()
 	if body != null:
 		ship.remove_collision_exception_with(body)
+	CarrierSpare.together(ship, entry, _held)
 	ship.tier_exempt = bool(entry["tier_exempt"])
 	CarrierPads.release_pilot(ship)
 	if failed:

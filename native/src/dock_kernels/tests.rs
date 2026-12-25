@@ -392,3 +392,31 @@ fn beside_a_swinging_carrier_a_returning_fighter_stands_off_and_does_not_turn_wi
     let away = step_row(&mut row, &carrier, v(300.0, 0.0, 0.0), carrier.velocity, 20.0, 300.0, 1.0 / 60.0);
     assert!(close(away.velocity, carrier.velocity, 1e-3) && away.event == EVENT_NONE, "and there it waits: {:?}", away.velocity);
 }
+
+#[test]
+fn a_pads_fighter_keeps_more_room_until_it_is_on_its_own_lane() {
+    let carrier = still();
+    let row = top_row(PHASE_RETURN); // its lane: up from (0, 40, 10)
+    let wanted = v(0.0, -10.0, 0.0);
+    let aside = |row: &Row, p: Vector3, other: Vector3| length(sub(keep_off(row, &carrier, p, Vector3::ZERO, wanted, &[(other, Vector3::ZERO)]), wanted));
+    // On its lane it passes the next one's, 25 m away; beside it, it stays clear of a fighter 50 m off.
+    assert_eq!(aside(&row, v(0.0, 120.0, 10.0), v(0.0, 120.0, 35.0)), 0.0);
+    assert!(aside(&row, v(0.0, 120.0, 10.0), v(0.0, 120.0, 30.0)) > 0.0);
+    assert!(aside(&row, v(0.0, 120.0, 30.0), v(0.0, 120.0, 80.0)) > 0.0);
+    // A bay's fighter, smaller, keeps the room it had.
+    let mut bay = bay_row(PHASE_RETURN, 0.0);
+    bay.hold = Some(v(110.0, 0.0, -600.0));
+    assert_eq!(aside(&bay, v(300.0, 0.0, -600.0), v(350.0, 0.0, -600.0)), 0.0);
+    assert!(aside(&bay, v(300.0, 0.0, -600.0), v(335.0, 0.0, -600.0)) > 0.0);
+}
+
+#[test]
+fn each_fighter_flies_round_to_its_pad_at_a_distance_of_its_own() {
+    let mut row = top_row(PHASE_RETURN);
+    let from = v(0.0, -300.0, 20.0);
+    let near = length(return_aim(&row, from, 150.0));
+    row.further_m = 100.0;
+    assert!((length(return_aim(&row, from, 150.0)) - near - 100.0).abs() < 0.01);
+    // Once its pad is on its side it flies straight in.
+    assert!(close(return_aim(&row, v(0.0, 300.0, 20.0), 150.0), approach_point(&row), 1e-4));
+}

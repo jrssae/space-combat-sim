@@ -79,3 +79,14 @@ func test_launches_run_out_apart() -> void:
 	assert_lt(first.x, 0.0, "the port lane outward")
 	assert_almost_eq(BayHolds.way_out(berths, 1, 0).x, 0.0, 1e-6, "the middle one straight on")
 	assert_gt(BayHolds.way_out(berths, 2, 0).x, 0.0, "the starboard lane outward")
+
+
+func test_a_craft_is_before_its_lane_only_on_that_side_of_the_hull() -> void:
+	var berths: CarrierCradles = _berths(&"ea_hyperion")
+	for index: int in berths.count():
+		var out: Vector3 = berths.out_axis(index)
+		var at: Vector3 = berths.approach_point(index)
+		assert_true(BayHolds.before(berths, index, at), "at its approach point")
+		assert_true(BayHolds.before(berths, index, at + out * 150.0 + Vector3.UP * 60.0), "farther out")
+		assert_false(BayHolds.before(berths, index, at - out * 2.0 * absf(at.x)), "the other side")
+		assert_false(BayHolds.before(berths, index, at - out * 30.0), "between it and the mouth")

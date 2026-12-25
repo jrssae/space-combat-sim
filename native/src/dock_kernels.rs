@@ -100,6 +100,11 @@ pub const JOIN_SETTLE_PER_S: f64 = 0.8;
 pub const ROOM_M: f32 = 40.0;
 pub const AHEAD_S: f32 = 7.0;
 pub const LANE_ROOM_M: f32 = 16.0;
+/// Round a carrier with pads they are these, m, and only this near its own lane's axis is a fighter in it: a raider fighter is 35 m across
+/// and 16 m long, and the next pad's lane, its fighters in line with this one's, 25 m away.
+pub const PAD_ROOM_M: f32 = 60.0;
+pub const PAD_LANE_ROOM_M: f32 = 22.0;
+pub const PAD_LANE_M: f32 = 12.0;
 pub const LANE_AHEAD_S: f32 = 3.0;
 pub const SIDESTEP_MPS: f32 = 40.0;
 
@@ -143,7 +148,7 @@ pub struct Row {
     pub side_mps2: f32,
     /// Where a returning fighter waits to be cleared in, the carrier's frame (none: it flies to its approach point).
     pub hold: Option<Vector3>,
-    /// How much further out than the others' way round it flies there, m, so that two on their way from two sides do not meet.
+    /// How much further out than the others' way round the hull its own lies, m, so that two on their way from two sides do not meet.
     pub further_m: f32,
     /// How far the hull reaches out past the approach point along the way out, m (0: not at all): a prow beside the lane.
     pub prow_m: f32,
@@ -298,7 +303,7 @@ pub fn return_aim(row: &Row, p: Vector3, shell_m: f32) -> Vector3 {
         // Straight across the carrier from the cradle: any way round will do; take the one along the carrier's axis.
         round = add(here, if row.bay { col_b(&row.cradle_basis) } else { col_c(&row.cradle_basis) });
     }
-    scale(normalized(round), shell_m.max(length(goal)))
+    scale(normalized(round), shell_m.max(length(goal)) + if row.hold.is_none() { row.further_m } else { 0.0 })
 }
 
 /// What a fighter that brakes with `brake_mps2` sheds of its speed along `way` (unit) against a carrier that gains `thrust`: overtaken
@@ -352,7 +357,7 @@ fn blend(a: &Basis, b: &Basis, t: f32) -> Basis {
 pub fn in_lane(row: &Row, p: Vector3) -> bool {
     let rel = sub(p, row.cradle_position);
     let beside = length(sub(rel, scale(row.out_axis, dot(rel, row.out_axis))));
-    row.phase == PHASE_CLEAR || (row.phase == PHASE_RETURN && row.hold.is_none() && beside < ROOM_M)
+    row.phase == PHASE_CLEAR || (row.phase == PHASE_RETURN && row.hold.is_none() && beside < if row.bay { ROOM_M } else { PAD_LANE_M })
 }
 
 /// The velocity, m/s, to add to that of a fighter at `p` moving with `v` so that it passes the `others` (place, velocity) at
@@ -382,6 +387,18 @@ pub fn sidestep(p: Vector3, v: Vector3, others: &[(Vector3, Vector3)], room_m: f
     }
     let most = length(out);
     if most > SIDESTEP_MPS { scale(out, SIDESTEP_MPS / most) } else { out }
+}
+
+/// `wanted`, the velocity `row` asks its fighter at `p` (World, moving with `v`) to hold, with its step aside from the carrier's `others`.
+pub fn keep_off(row: &Row, carrier: &Carrier, p: Vector3, v: Vector3, wanted: Vector3, others: &[(Vector3, Vector3)]) -> Vector3 {
+    let lane = in_lane(row, xform_inv(&carrier.basis, sub(p, carrier.position)));
+    let (room_m, ahead_s) = match (lane, row.bay) {
+        (true, true) => (LANE_ROOM_M, LANE_AHEAD_S),
+        (true, false) => (PAD_LANE_ROOM_M, LANE_AHEAD_S),
+        (false, true) => (ROOM_M, AHEAD_S),
+        (false, false) => (PAD_ROOM_M, AHEAD_S),
+    };
+    add(wanted, sidestep(p, v, others, room_m, ahead_s))
 }
 
 /// One tick of one row. `position` and `velocity` are the fighter's (World); `brake_mps2` is what it can brake with;

@@ -158,8 +158,6 @@ func _pump(bay: String, delta: float) -> void:
 				ship.set_bay_door(bay, false)
 	else:  # an open bay has its hall's light on for a craft in its mouth
 		ship.lights.set_bay_in_use(bay, not queue.is_empty() or _bay_busy(bay) or _visitor_passing(bay))
-	if _motion.swinging:
-		_spare(bay)
 	for craft: Ship in rules.break_off(bay, _motion.swinging, delta):
 		_wait_outside(craft)
 	rules.wait_for_returns(bay, queue[0] if not queue.is_empty() else {}, delta)
@@ -182,14 +180,6 @@ func _pump(bay: String, delta: float) -> void:
 			state["since_s"] = 0.0
 			_send(queue[0], i)
 			return
-
-
-# The hull swings round through the craft coming home to `bay`: it does not touch them from now until they dock or are let go.
-func _spare(bay: String) -> void:
-	for entry: Dictionary in _held.values():
-		if bool(entry["returning"]) and cradles.bays[int(entry["cradle"])] == bay and not entry.has("spared") and is_instance_valid(entry["ship"]):
-			entry["spared"] = true
-			(entry["ship"] as Ship).add_collision_exception_with(carrier())
 
 
 # One tick of a moving lift: down on the deck it takes its trip aboard and rises with it the same tick, so the lift and the
@@ -333,6 +323,16 @@ func _add_row(craft: Ship, phase: int, index: int) -> void:
 		_held[key]["cleared"] = false
 		_held[key]["further_m"] = BayHolds.further_round(taken.size())
 		_wait_outside(craft)
+
+
+# The carrier has steadied after a swing: the craft still out fly round it as near as so few can, in the order they had, none by the wide way
+# it was given among many. That way takes so long that a carrier turning again and again would never have its last one home.
+func _after_swing() -> void:
+	var home: Array = held_entries().filter(func(entry: Dictionary) -> bool: return entry.has("hold") and bool(entry["flying"]))
+	home.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["further_m"]) < float(b["further_m"]))
+	for k: int in home.size():
+		home[k]["further_m"] = BayHolds.further_round(k)
+		_rows.set_further((home[k]["ship"] as Ship).get_instance_id(), home[k]["further_m"])
 
 
 # Sends `craft`, coming home, to its place beside the lanes.

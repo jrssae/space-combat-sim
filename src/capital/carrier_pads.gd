@@ -116,14 +116,30 @@ func lose(index: int, body: RigidBody3D, on_lost: Callable) -> void:
 	show_pad(index, false)
 	if ship == null or not is_instance_valid(ship) or not ship.has_meta(CarrierDock.DOCKED_META):
 		return
+	bring_out(ship, index, body)
+	release_pilot(ship)
+	on_lost.call(ship)
+
+
+## `ship`, docked on cradle `index` of the carrier `body`, is back in play where it sat.
+func bring_out(ship: Ship, index: int, body: RigidBody3D) -> void:
 	ship.remove_meta(CarrierDock.DOCKED_META)
 	ShiftableRegistry.set_out(ship, WorldFrame.PARKED_META, false)
 	ship.process_mode = Node.PROCESS_MODE_INHERIT
 	ship.visible = true
 	ship.reset_to(body.global_transform * cradles.docked_transform(index, rest))
 	ship.linear_velocity = body.linear_velocity
-	release_pilot(ship)
-	on_lost.call(ship)
+
+
+## `ship` has docked: out of play, `at` its carrier for whoever asks how far away it is, its tier exemption kept for its next launch.
+static func put_away(ship: Ship, tier_exempt: bool, at: Vector3) -> void:
+	ship.set_meta(CarrierDock.DOCKED_META, tier_exempt)
+	ship.visible = false
+	ship.process_mode = Node.PROCESS_MODE_DISABLED
+	ShiftableRegistry.set_out(ship, WorldFrame.PARKED_META, true)
+	ship.global_position = at
+	ship.linear_velocity = Vector3.ZERO
+	ship.angular_velocity = Vector3.ZERO
 
 
 ## The radius a craft flying home keeps from `body`, m.

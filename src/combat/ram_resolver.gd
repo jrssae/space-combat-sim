@@ -411,8 +411,16 @@ func _resolve_swept(sim: SimCore, delta: float) -> void:
 		var first: Dictionary = _hull(i)
 		var second: Dictionary = _hull(j)
 		var hit: Dictionary = _sweep_pair(first, second, both_rigid)
-		if not hit.is_empty() and tracker.swept_meeting(first["id"], second["id"]):
+		if not hit.is_empty() and not _pass_each_other(_ids[i], _ids[j]) and tracker.swept_meeting(first["id"], second["id"]):
 			_ram_swept(first, second, hit["point"], KIND_TUNNEL if both_rigid else KIND_PROP)
+
+
+# Whether one of two bodies is told not to touch the other (a collision exception): as Jolt lets them through each other, so does
+# the swept test.
+static func _pass_each_other(first_id: int, second_id: int) -> bool:
+	var a := instance_from_id(first_id) as PhysicsBody3D
+	var b := instance_from_id(second_id) as PhysicsBody3D
+	return a != null and b != null and (a.get_collision_exceptions().has(b) or b.get_collision_exceptions().has(a))
 
 
 # A rigid pair left to Jolt this tick: the tracker keeps it met while Jolt holds it in contact.

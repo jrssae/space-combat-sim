@@ -360,6 +360,19 @@ func test_a_pair_that_survives_a_swept_ram_takes_it_once() -> void:
 		assert_almost_eq(combatant.damageable.hull.hp, 60.0 - expected, 0.01, "%s took one ram" % combatant.ship.name)
 
 
+func test_a_pair_told_not_to_touch_passes_at_the_swept_tests_speed_too() -> void:
+	var lower: Combatant = _raider(Vector3(300.0, 0.0, 0.0))
+	var upper: Combatant = _raider(Vector3(300.0, 7.0, 0.0))
+	upper.ship.add_collision_exception_with(lower.ship)
+	await _ticks(2)
+	lower.ship.linear_velocity = Vector3(0.0, 25.0, 0.0)
+	upper.ship.linear_velocity = Vector3(0.0, -25.0, 0.0)
+	assert_true(RamMath.is_tunnelling(50.0, 1.0 / 60.0, lower.damageable.core_radius, upper.damageable.core_radius))
+	await _ticks(20)
+	assert_lt(upper.ship.global_position.y, lower.ship.global_position.y, "through each other")
+	assert_eq(infos.size(), 0, "no ram")
+
+
 # --- props without a body: the momentum split ---------------------------------------------------------------------
 
 

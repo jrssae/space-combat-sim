@@ -52,8 +52,8 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
     turn: those cleared come in, no more are cleared until the order is out (`launch_has_turn`). The next order waits anew.
   - The pads keep the same rule scaled to them:
   a launch waits while a craft coming home is within 400 m of its own pad's approach point (`pad_may_launch`), a craft
-  coming home holds at its approach point while a launch from a pad within `PAD_NEAR_M` (100 m) of its own is still leaving
-  (`pad_clear`), and a `scramble` is one group sent at once. Tests: `test_carrier_launch`
+  coming home holds at its approach point while a launch from a pad within `PAD_NEAR_M` (100 m) of its own is still leaving,
+  or another on its last 150 m passes within `PAD_PASS_M` (24 m) of its lane (`pad_clear`), and a `scramble` is one group sent at once. Tests: `test_carrier_launch`
   (two craft called to one lane), `test_strike_carrier` (a launch beside a fighter coming home),
   `tests/unit/test_bays_keep_no_queue.gd`.
 - **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
@@ -70,7 +70,8 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   behind a carrier under thrust and never reach the bay. It plans its approach with the braking that thrust leaves it (`brake_against`): beside a White
   Star on full mains a Nial has 6 of its 36 m/s². Above 8 m/s² at the approach point (`SWING_MPS2`: 6 degrees a second for an Omega, 10 for a
   White Star) the carrier **swings** too fast to follow: nobody is cleared in or sent out, cleared craft go back to waiting without losing their turn,
-  and all stand off without turning with the hull, which does not touch them. Craft in the mouth finish. Half a second after it steadies the bays work again. A
+  and all stand off without turning with the hull, which does not touch them. Craft in the mouth finish; the hull carries them round with it, so
+  they do not touch those outside either ([§22.19](carrier-wings.md) "Coming home through a turn"). Half a second after it steadies the bays work again. A
   carrier that turns hard several times a minute takes few in, but none is stuck.
 - **Bays at work** (`CapitalHangar`, at 10 Hz; a moving lift every tick). A door (Hyperion, Q73) opens for its own bay's launch, for a craft of its
   bay being drawn in or within `door_lead_m` (1.5 km) of its mouth, and shuts `DOOR_IDLE_S` (3 s) after the bay was last used. A

@@ -25,6 +25,7 @@ static func man(cap: CapitalShip, wings: int) -> void:
 			var lost: Callable = h._on_craft_destroyed.bind(key)
 			h._out[key] = {"ship": c.ship, "combatant": c, "type": type, "lost": lost}
 			c.damageable.destroyed.connect(lost)
+			h._rows.keep_clear_of(key, c.ship.get_rid())
 			h.wings.joined(k, key, c)
 			c.ship.global_position = h.carrier().to_global(Vector3(3000.0 + 60.0 * h.sent, 500.0, 0.0))
 		h.wings.give(k, CarrierWing.Order.FORM_UP)
@@ -83,7 +84,7 @@ static func fly(host: Node, type: StringName, turns: Array, seconds: float) -> D
 		for k: int in caps.size():
 			var axis: Vector3 = TURNS[turns[k][0]]
 			var i: int = axis.abs().max_axis_index()
-			rates[k] = _next_rate(caps[k].spec, i, rates[k], turned[k])
+			rates[k] = next_rate(caps[k].spec, i, rates[k], turned[k])
 			turned[k] += rates[k] * DT
 			caps[k].angular_velocity = caps[k].global_basis * axis * rates[k]
 		await tree.physics_frame
@@ -98,9 +99,9 @@ static func fly(host: Node, type: StringName, turns: Array, seconds: float) -> D
 	return out
 
 
-# The rate a hull with `spec` turns at next about its axis `i`: up to its full rate as fast as it can, and to rest at half round.
-static func _next_rate(spec: ShipSpec, i: int, rate: float, turned: float) -> float:
+## The rate a hull with `spec` turns at next about its axis `i`: up to its full rate as fast as it can, and to rest `angle` rad round.
+static func next_rate(spec: ShipSpec, i: int, rate: float, turned: float, angle: float = PI) -> float:
 	var gain: float = spec.rcs_torque_max[i] / spec.inertia[i]
-	if turned < PI - rate * rate / (2.0 * gain):
+	if turned < angle - rate * rate / (2.0 * gain):
 		return minf(rate + gain * DT, deg_to_rad(spec.rate_max[i]))
 	return maxf(rate - gain * DT, 0.0)

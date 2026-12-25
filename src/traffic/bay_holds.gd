@@ -27,6 +27,10 @@ const FURTHER_ROUNDS: int = 3
 const ROUND_LEVELS: int = 8
 ## Lanes of a bay closer than this side by side share one axis, m (rows of craft on a lift).
 const SAME_AXIS_M: float = 5.0
+## A craft this little behind its approach point is still before its lane, m.
+const BEFORE_SLACK_M: float = 10.0
+## Seen from the carrier's middle within this angle of its approach point a craft flies straight there (`DIRECT_COS` of `dock_kernels.rs`).
+const DIRECT_COS: float = 0.5
 
 
 ## A free hold place for a craft at `local` (the carrier's frame) coming home to cradle `index`, on its own lane's side of the bay
@@ -97,6 +101,13 @@ static func axis_of(cradles: CarrierCradles, index: int) -> int:
 static func _off_axis(cradles: CarrierCradles, index: int, at: Vector3) -> float:
 	var rel: Vector3 = at - cradles.positions[index]
 	return (rel - cradles.out_axis(index) * rel.dot(cradles.out_axis(index))).length()
+
+
+## Whether a craft at `local` (the carrier's frame) is before cradle `index`'s lane: out past its approach point and on that side of the
+## hull, whence the native rows fly it straight in (`return_aim`); from anywhere else they take it round the hull.
+static func before(cradles: CarrierCradles, index: int, local: Vector3) -> bool:
+	var from: Vector3 = cradles.approach_point(index)
+	return (local - from).dot(cradles.out_axis(index)) > -BEFORE_SLACK_M and local.normalized().dot(from.normalized()) > DIRECT_COS
 
 
 ## How far cradle `index`'s lane lies to starboard of the middle of its bay's lanes, m.

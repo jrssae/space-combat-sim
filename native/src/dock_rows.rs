@@ -10,7 +10,7 @@ use godot::classes::physics_server_3d::BodyState;
 use godot::prelude::*;
 
 use crate::dock_kernels::{self as dk, Carrier, Row};
-use crate::v3::{add, col_c, neg, sub, xform_inv};
+use crate::v3::{col_c, neg};
 
 /// The docking rows of one carrier.
 #[derive(GodotClass)]
@@ -103,6 +103,14 @@ impl ScsDockRows {
         }
     }
 
+    /// The way of the returning fighter `key` round the carrier lies `further_m` further out than the nearest one.
+    #[func]
+    fn set_further(&mut self, key: i64, further_m: f32) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            self.rows[i].further_m = further_m;
+        }
+    }
+
     /// How the carrier flies: whether it turns too fast for its craft to follow (those coming home stand off outside its hull
     /// meanwhile), and what it gains by its engines, World frame, m/s2.
     #[func]
@@ -189,7 +197,7 @@ impl ScsDockRows {
     /// braking (`brakes`, m/s2) are World-frame, in row order. Returns `[events, positions, velocities, x, y, z]`: per
     /// row its event (0 none, 1 released, 2 at its approach point, 3 docked, 4 lifted to the bay's floor, 5 in a bay waiting for its lift, 6 past the mouth on its run out), the pose to set (launch, capture) or the
     /// point flown to (return), the velocity to set or to hold, and the attitude's three axes. Released and docked rows
-    /// are gone after the step.
+    /// are gone after the step. A fighter flying home keeps clear of the other rows' as a hangar's does.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn step(
@@ -218,10 +226,16 @@ impl ScsDockRows {
         let mut vel = Vec::with_capacity(n);
         let (mut xs, mut ys, mut zs) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
         for i in 0..n {
+            let flying = self.rows[i].phase == dk::PHASE_RETURN;
             let o = dk::step_row(&mut self.rows[i], &carrier, p[i], v[i], b[i], shell_m, delta);
             events.push(o.event);
             at.push(o.position);
-            vel.push(o.velocity);
+            vel.push(if flying {
+                let others: Vec<(Vector3, Vector3)> = (0..n).filter(|&k| k != i).map(|k| (p[k], v[k])).collect();
+                dk::keep_off(&self.rows[i], &carrier, p[i], v[i], o.velocity, &others)
+            } else {
+                o.velocity
+            });
             xs.push(o.basis.col_a());
             ys.push(o.basis.col_b());
             zs.push(o.basis.col_c());
@@ -291,10 +305,8 @@ impl ScsDockRows {
             if flying {
                 let key = self.keys[i];
                 let others: Vec<(Vector3, Vector3)> = near.iter().filter(|c| c.0 != key).map(|c| (c.1, c.2)).collect();
-                let in_lane = dk::in_lane(&self.rows[i], xform_inv(&carrier.basis, sub(at, carrier.position)));
-                let (room_m, ahead_s) = if in_lane { (dk::LANE_ROOM_M, dk::LANE_AHEAD_S) } else { (dk::ROOM_M, dk::AHEAD_S) };
                 fly_keys.push(key);
-                fly_v.push(add(o.velocity, dk::sidestep(at, v, &others, room_m, ahead_s)));
+                fly_v.push(dk::keep_off(&self.rows[i], &carrier, at, v, o.velocity, &others));
                 fly_nose.push(neg(col_c(&o.basis)));
             } else {
                 server.body_set_state(rid, BodyState::TRANSFORM, &Transform3D::new(o.basis, o.position).to_variant());
