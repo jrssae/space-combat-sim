@@ -17,7 +17,8 @@ extends Node3D
 ## for a free one, keeps it while the visitor is there, and has the door open while one passes the mouth, one at a time.
 ## The dock's traffic control (`traffic`, its rules `BerthTraffic`) decides who goes: a visit asked for a place that is taken
 ## holds at a waiting spot off the place's lane until it frees, in the order asked, the player first over an AI visitor still
-## approaching (Q142).
+## approaching (Q142). A berth for visitors alone (the Asimov's third) takes any craft that fits the bay's mouth (`BayMouthFit`),
+## whether the ship's own are aboard or not; a craft with a berth of its own type goes there first while that is free.
 ## Console: `shipdock`, provider `ship_docks` (`ShipDocks`).
 
 ## `craft` is mated on collar `port`.
@@ -83,11 +84,12 @@ static func lock_of(craft: Ship) -> Dictionary:
 	return ShipDockPorts.craft_port(loaded.raw) if loaded != null and loaded.valid else {}
 
 
-## What of `craft` meets a place: its lock's keys (none without one), `rest`, the point that stands on a berth's deck, and
-## `middle`, the middle of its box.
+## What of `craft` meets a place: its lock's keys (none without one), `rest`, the point that stands on a berth's deck, `middle`,
+## the middle of its box, and `type`, its hull.
 static func points_of(craft: Ship) -> Dictionary:
 	var points: Dictionary = lock_of(craft).duplicate()
 	var mesh: Mesh = craft.hull_mesh() if craft != null else null
+	points["type"] = craft.spec.asset_id if craft != null and craft.spec != null else ""
 	points["middle"] = mesh.get_aabb().get_center() if mesh != null else Vector3.ZERO
 	points["rest"] = CarrierCradles.rest_point(mesh.get_aabb(), CarrierDock.DOCK_GAP_M) if mesh != null else Vector3.ZERO
 	return points
@@ -134,18 +136,29 @@ func free_berths() -> int:
 
 
 ## The free place a craft of `type` goes to when none is named: the nearest free collar to `local` (the hull's frame) when
-## it has a lock, else its berth. -1 when there is none.
+## it has a lock, else its berth, the visitors' last. -1 when there is none.
 func place_for(type: String, has_lock: bool, local: Vector3) -> int:
-	var shut: Array[bool] = []
+	return ports.place_for(type, has_lock, local, _taken())
+
+
+func _taken() -> Array[bool]:
+	var taken: Array[bool] = []
 	for i: int in ports.count():
-		shut.append(ports.is_berth(i) == has_lock or not ports.takes(i, type, has_lock) or is_taken(i))
-	return ports.nearest_free(local, shut)
+		taken.append(is_taken(i))
+	return taken
 
 
-## The place called `place_name` for a craft of `type`: a collar's or a berth's own name, or "bay" for the berth that takes it.
-## -1 when there is none.
+## The place called `place_name` for a craft of `type`: a collar's or a berth's own name, or "bay" for the berth that takes it,
+## one that is free first. -1 when there is none.
 func place_named(place_name: String, type: String) -> int:
-	return ports.berth_for(type) if place_name.to_lower() == ShipDockPorts.BAY else ports.index_of(place_name)
+	return ports.berth_for(type, _taken()) if place_name.to_lower() == ShipDockPorts.BAY else ports.index_of(place_name)
+
+
+## Why `place_named` found no place for a craft of `type`.
+func no_place_text(place_name: String, type: String) -> String:
+	if place_name.to_lower() == ShipDockPorts.BAY and ports.has_visitors_berth():
+		return BayMouthFit.refusal(type)
+	return "%s has no place '%s' for a %s (%s)" % [ship.targetable.display_name, place_name, type, ", ".join(ports.names)]
 
 
 ## Craft mated now.
@@ -260,13 +273,15 @@ func refusal(craft: Ship, port: int = -1) -> String:
 func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = Vector3.ZERO) -> String:
 	var no_lock: String = "a %s has no docking lock (it lands in bays)" % type
 	if not has_lock and ports.berth_for(type) < 0:
-		return no_lock
+		return BayMouthFit.refusal(type) if ports.has_visitors_berth() else no_lock
 	var closed: String = closed_reason()
 	if not closed.is_empty():
 		return closed
 	if port >= ports.count():
 		return "no such collar"
 	if port >= 0 and not ports.takes(port, type, has_lock):
+		if ports.is_visitors(port):
+			return BayMouthFit.refusal(type)
 		return "%s takes %s" % [ports.names[port], ", ".join(ports.crafts[port])] if ports.is_berth(port) else no_lock
 	if port < 0 and rules.place_wanted(type, has_lock, local) < 0:
 		return "%s has no place for a %s" % [ship.targetable.display_name, type]

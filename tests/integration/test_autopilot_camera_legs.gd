@@ -272,7 +272,7 @@ func test_the_gate_shots_wait_for_the_final_run() -> void:
 
 
 func test_docking_at_a_ship_looks_at_its_collar() -> void:
-	await _start("res://data/scenarios/liner_dock.json")
+	await _start("res://tests/fixtures/docking/liner_empty_bay.json")
 	var liner: CapitalShip = main.scenario_capitals[0] as CapitalShip if not main.scenario_capitals.is_empty() else null
 	if liner == null:
 		pending("the liner is not generated")

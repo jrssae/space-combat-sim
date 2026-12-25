@@ -117,3 +117,45 @@ func test_a_visitors_bay_adds_its_berths_after_the_collars() -> void:
 	assert_almost_eq(-berthed.basis.z, ports.outs[4], Vector3.ONE * 1e-5, "nose out along its lane")
 	assert_almost_eq(berthed * rest, ports.positions[4], Vector3.ONE * 1e-4, "its rest point on the deck")
 	assert_almost_eq(ports.lane_point(4, {"rest": rest}, 0.3, 100.0), berthed.origin + ports.outs[4] * 100.0, Vector3.ONE * 1e-4)
+
+
+# The same bay with a third berth, for visitors alone, behind a mouth 45 m wide and 27 m high.
+func _visitors_hull() -> Dictionary:
+	var hull: Dictionary = _bay_hull()
+	var bay: Dictionary = hull["bays"][0]
+	bay.merge({"berths": 3, "berth_use": ["own", "own", "visitor"], "berth_craft": ["ea_shuttle", "ea_atmo_shuttle", ""],
+			"berth_fan_deg": [-20.0, 20.0, 0.0], "berth_run_m": [50.0, 54.0, 67.0],
+			"aperture_outline": [[22.5, 9.7], [11.5, 23.2], [-11.5, 23.2], [-22.5, 9.7], [-11.5, -3.8], [11.5, -3.8]]}, true)
+	return hull
+
+
+func test_a_visitors_berth_is_no_craft_of_the_hangars_own() -> void:
+	var hull: Dictionary = _visitors_hull()
+	var berths: CarrierCradles = BayBerths.of(hull, HangarRules.DEFAULTS)
+	assert_eq(Array(berths.names), ["bay_shuttle_0", "bay_shuttle_1", "bay_shuttle_2", "bay_fury_0"])
+	assert_true(berths.crafts[2].is_empty(), "it names no craft")
+	for type: StringName in [&"ea_shuttle", &"ea_atmo_shuttle", &"", &"starfury_aurora"]:
+		assert_false(berths.takes(2, type), "the hangar sends no '%s' there" % type)
+	assert_eq(Array(BayBerths.crafts_of(hull["bays"][0])), ["ea_shuttle", "ea_atmo_shuttle"])
+
+
+func test_a_visitors_berth_takes_what_fits_the_mouth_and_hangs_it_at_its_own_height() -> void:
+	var hull: Dictionary = _visitors_hull()
+	var ports: ShipDockPorts = ShipDockPorts.of(hull)
+	ports.add_berths(hull, BayBerths.of(hull, HangarRules.DEFAULTS))
+	assert_eq([ports.is_visitors(0), ports.is_visitors(3), ports.is_visitors(4), ports.is_visitors(5)], [false, false, false, true])
+	assert_true(ports.has_visitors_berth())
+	if not FileAccess.file_exists("res://assets/generated/starfury_aurora/hardpoints.json"):
+		pending("the Starfury is not generated")
+		return
+	assert_true(ports.takes(5, "starfury_aurora", false), "a Starfury fits the mouth")
+	assert_false(ports.takes(5, "no_such_craft", true), "a craft of no known size does not")
+	assert_eq(ports.berth_for("starfury_aurora"), 5)
+	assert_eq(ports.berth_for("ea_shuttle"), 3, "a crew shuttle goes to a berth of its own first")
+	assert_eq(ports.berth_for("ea_shuttle", [false, false, false, true, false, false]), 5, "and to the visitors' when that is taken")
+	var fit: Dictionary = ports.mouths[5].of_craft("starfury_aurora")
+	var berthed: Transform3D = ports.mate(5, {"type": "starfury_aurora"})
+	assert_almost_eq(-berthed.basis.z, Vector3.FORWARD, Vector3.ONE * 1e-5, "nose out")
+	assert_almost_eq(berthed.origin.x, 0.0, 1e-4, "on the middle line")
+	assert_almost_eq(berthed.origin.y, -32.0 + float(fit["height_m"]), 1e-4, "at its own height over the deck")
+	assert_almost_eq(berthed.origin.z + float(fit["aft_m"]), -116.0 + 67.0, 1e-4, "its stern over the place")

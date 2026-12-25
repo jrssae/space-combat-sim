@@ -65,6 +65,8 @@ static func _set_bars(material: ShaderMaterial, tint: Dictionary, bars: Dictiona
 	var span: Array = bars.get("span_m", [0.0, 0.0])
 	material.set_shader_parameter(&"bar_radius", float(bars.get("radius_m", 0.0)))
 	material.set_shader_parameter(&"bar_span", Vector2(float(span[0]), float(span[1])))
+	var gap: Array = bars.get("gap_m", [0.0, 0.0])
+	material.set_shader_parameter(&"bar_gap", Vector2(float(gap[0]), float(gap[1])))
 	material.set_shader_parameter(&"bar_half_m", float(bars.get("half_width_m", 0.0)))
 	material.set_shader_parameter(&"band_white", _vec(tint.get("white", [0.65, 0.65, 0.65])))
 	material.set_shader_parameter(&"bar_count_choices", counts.size())

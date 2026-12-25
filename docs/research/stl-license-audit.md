@@ -102,9 +102,9 @@ Redistributable and serving a game hull, by size class. Triangle counts and budg
 - **Fighter:** `raider_fighter`, `narn_frazi`, `centauri_sentri`, `minbari_nial` (two files), `drazi_sky_serpent`, `ea_thunderbolt`, `starfury_aurora`.
 - **Civilian:** `cargo_pod_craft`, `saturn_3_freighter`, `saturn_4_transport`, `saturn_8_transport`, `saturn_4_tanker` and
   `saturn_8_tanker`, `skylark_transport`, `narn_transport`, `minbari_flyer`, `centauri_shuttle`, `ea_shuttle`, `ea_atmo_shuttle`,
-  `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`, `ea_asimov`.
-- **Capital:** `ea_hyperion`, `ea_nova` (both files), `ea_omega` (four kit parts); `raider_strike_carrier`, `centauri_vorchan` and
-  `brakiri_avioki` are already on it.
+  `centauri_brezebel`, `brakiri_bokmai`, `ea_panama`.
+- **Capital:** `ea_hyperion`, `ea_nova` (both files), `ea_omega` (four kit parts); `raider_strike_carrier`, `centauri_vorchan`,
+  `brakiri_avioki` and `ea_asimov` are already on it.
 - **Station and prop:** `jumpgate`.
 
 ## Hulls that must stay procedural

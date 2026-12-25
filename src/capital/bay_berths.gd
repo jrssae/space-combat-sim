@@ -12,7 +12,8 @@ extends RefCounted
 ##
 ## A bay wider than its mouth (the Asimov's, M10-T53) fans its berths: each has its own straight lane through the mouth's
 ## middle, `berth_fan_deg` its way out (turned to starboard of the bay's), `berth_run_m` how far back along it the craft
-## rests, and `berth_craft` the one craft it takes. A bay with `berth_across_m` (the Primus's) has its berths side by side, each a
+## rests, and `berth_craft` the one craft it takes. A berth its `berth_use` calls `visitor` is for visitors alone (`visitors`): it
+## names no craft, so the hangar never sends its own there, and `berth_run_m` is where a visitor's stern hangs. A bay with `berth_across_m` (the Primus's) has its berths side by side, each a
 ## straight lane out for the one craft of `berth_craft`: `berth_across_m` to starboard of the mouth's middle, `berth_run_m` back from
 ## it and `berth_height_m` over it is where the middle of that craft comes to rest, hanging there, not standing on a floor.
 ##
@@ -23,6 +24,8 @@ extends RefCounted
 const LANE_SPACING_M: float = 20.0
 ## A big hall's lanes start this far in front of its back wall, m.
 const BACK_GAP_M: float = 15.0
+## What `berth_use` calls a berth for visitors.
+const VISITOR: String = "visitor"
 
 
 ## The cradles of every bay in `hardpoints` that takes craft, by `options` (`HangarRules.options`).
@@ -44,9 +47,15 @@ static func crafts_of(bay: Dictionary) -> PackedStringArray:
 	var more: Array = (bay["poses"] as Dictionary).keys() if bay.get("poses") is Dictionary else []
 	more.append_array(bay["berth_craft"] if bay.get("berth_craft") is Array else [])
 	for key: Variant in more:
-		if not out.has(str(key)):
+		if not str(key).is_empty() and not out.has(str(key)):
 			out.append(str(key))
 	return out
+
+
+## Whether berth `index` of a bay is for visitors alone, whatever craft they fly.
+static func is_visitors(bay: Dictionary, index: int) -> bool:
+	var use: Array = bay["berth_use"] if bay.get("berth_use") is Array else []
+	return index < use.size() and str(use[index]) == VISITOR
 
 
 ## Whether a bay's berths give the place of a craft's middle rather than a point on the floor.
@@ -61,7 +70,7 @@ static func middle_of_mouth(bay: Dictionary) -> Vector3:
 
 
 ## A bay's lanes in the hull's frame: `{at, lift_m, run_in_m}` each (the floor point, the lift's drop, the way from it to
-## the mouth along `forward`); a fanned berth also has `out` (its own way out) and `craft` (the one type it takes).
+## the mouth along `forward`); a fanned berth also has `out` (its own way out), `craft` (the one type it takes) and `visitor`.
 static func lanes_of(bay: Dictionary, options: Dictionary) -> Array[Dictionary]:
 	var forward: Vector3 = _vec(bay.get("forward"), Vector3.FORWARD).normalized()
 	var up: Vector3 = _vec(bay.get("up"), Vector3.UP).normalized()
@@ -110,7 +119,8 @@ static func _fan(bay: Dictionary, sill: Vector3, forward: Vector3, right: Vector
 		var turn: float = deg_to_rad(float(fan[k]))
 		var way: Vector3 = (forward * cos(turn) + right * sin(turn)).normalized()
 		var run: float = float(runs[k]) if k < runs.size() else 0.5 * float(bay.get("depth_m", 20.0))
-		out.append({"at": sill - way * run, "lift_m": 0.0, "run_in_m": run, "out": way, "craft": str(crafts[k]) if k < crafts.size() else ""})
+		out.append({"at": sill - way * run, "lift_m": 0.0, "run_in_m": run, "out": way, "craft": str(crafts[k]) if k < crafts.size() else "",
+				"visitor": is_visitors(bay, k)})
 	return out
 
 
@@ -149,7 +159,10 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 	out.middles.append(are_middles(bay))
 	out.bays.append(bay_name)
 	out.lanes.append(lane_index)
-	out.crafts.append(PackedStringArray([lane["craft"]]) if not str(lane.get("craft", "")).is_empty() else crafts_of(bay))
+	if bool(lane.get("visitor", false)):
+		out.crafts.append(PackedStringArray())
+	else:
+		out.crafts.append(PackedStringArray([lane["craft"]]) if not str(lane.get("craft", "")).is_empty() else crafts_of(bay))
 
 
 static func _vec(value: Variant, fallback: Vector3) -> Vector3:

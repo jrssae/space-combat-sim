@@ -55,10 +55,11 @@ func test_six_or_eight_bars_by_the_name_apart_from_the_colour() -> void:
 
 
 func test_a_surface_with_band_bars_gets_them_drawn() -> void:
-	var bars: Dictionary = {"radius_m": 173.7, "span_m": [-93.0, 94.0], "half_width_m": 12.5}
+	var bars: Dictionary = {"radius_m": 173.7, "span_m": [-93.0, 94.0], "gap_m": [-60.0, -40.0], "half_width_m": 12.5}
 	var band: ShaderMaterial = BandTintMaterial.make("res://missing", {"name": "band", "band_tint": TINT, "band_bars": bars})
 	assert_almost_eq(float(band.get_shader_parameter(&"bar_radius")), 173.7, 0.001)
 	assert_eq(band.get_shader_parameter(&"bar_span"), Vector2(-93.0, 94.0))
+	assert_eq(band.get_shader_parameter(&"bar_gap"), Vector2(-60.0, -40.0), "none across the sunken window band")
 	assert_eq(int(band.get_shader_parameter(&"bar_count_choices")), 2)
 	assert_eq(Array(band.get_shader_parameter(&"bar_counts") as PackedInt32Array).slice(0, 2), [6, 8])
 	var hull: ShaderMaterial = BandTintMaterial.make("res://missing", {"name": "hull", "band_tint": TINT})

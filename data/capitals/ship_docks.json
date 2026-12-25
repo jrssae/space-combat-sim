@@ -89,10 +89,12 @@
    ]
   },
   "ea_asimov": {
-   "_doc": "The sphere with its collar's teeth and the engine frame as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it).",
+   "_doc": "The sphere with its collar's teeth and the engine frame as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it). The lanes start and end farther out than most: the shuttle bay's berths lie up to 100 m behind its mouth.",
+   "join_out_m": 265.0,
+   "bay_release_m": 235.0,
    "keep_out": [
-    {"name": "sphere", "min": [-176, -180, -170], "max": [176, 172, 268]},
-    {"name": "spine", "min": [-54, 6, -338], "max": [54, 82, -168]}
+    {"name": "sphere", "min": [-177, -181, -176], "max": [177, 172, 262]},
+    {"name": "spine", "min": [-57, 3, -344], "max": [57, 82, -174]}
    ]
   }
  }

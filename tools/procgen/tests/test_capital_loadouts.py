@@ -191,6 +191,11 @@ class ManifestCheckTests(unittest.TestCase):
         shared = {"name": "bay", "craft": "starfury_ally", "capacity": 4, "berths": 1, "berth_craft": ["shuttle"], "visitors": True}
         self.assertEqual(loadout.problems(self.built(bays=[shared]), self.LOADOUTS, "ship"), [])
 
+    def test_a_berth_that_names_no_craft_holds_none_of_the_hulls_own(self) -> None:
+        """The Asimov's third berth: any visitor's."""
+        bay = {"name": "bay", "craft": "starfury_ally", "capacity": 2, "berths": 3, "berth_craft": ["starfury_ally", "starfury_ally", ""], "visitors": True}
+        self.assertEqual(loadout.problems(self.built(bays=[bay, {**bay, "name": "other"}]), self.LOADOUTS, "ship"), [])
+
     def test_a_lane_all_the_fighters_of_a_bay_leave_by_counts_them_all(self) -> None:
         """The G'Quan's halls: one lane out, for every fighter the hall holds."""
         hall = {"name": "bay", "craft": "starfury_ally", "capacity": 4, "berths": 1, "berth_craft": ["starfury_ally"]}

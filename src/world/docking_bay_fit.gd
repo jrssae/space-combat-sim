@@ -180,11 +180,20 @@ static func docking_shapes(type: StringName) -> Array[Dictionary]:
 	var spec: ShipSpec = ShipCatalog.spec_for(type) if ShipCatalog.has_type(type) else null
 	if spec == null:
 		return [] as Array[Dictionary]
+	if WingFold.folds_for_station(spec.asset_id):
+		return folded_shapes(spec.asset_id)
 	var hp: Hardpoints = Hardpoints.load_file(spec.hardpoints_path())
-	if not hp.valid:
+	return hp.collision if hp.valid else [] as Array[Dictionary]
+
+
+## The collision shapes of craft `asset` with its wings folded, as they are when it has no fold; empty for an unknown asset.
+static func folded_shapes(asset: String) -> Array[Dictionary]:
+	var path: String = "%s/%s/hardpoints.json" % [ShipSpec.ASSET_ROOT, asset]
+	var hp: Hardpoints = Hardpoints.load_file(path) if FileAccess.file_exists(path) else null
+	if hp == null or not hp.valid:
 		return [] as Array[Dictionary]
-	var fold: Dictionary = WingFold.of_asset(spec.asset_id)
-	if not WingFold.folds_for_station(spec.asset_id):
+	var fold: Dictionary = WingFold.of_asset(asset)
+	if fold.is_empty():
 		return hp.collision
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in hp.collision:
