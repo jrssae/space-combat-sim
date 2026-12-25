@@ -223,8 +223,8 @@ func on_threat(fighters: int, warships: int) -> void:
 func launch(type: StringName, count: int) -> int:
 	set_physics_process(true)
 	var types: Array[StringName] = []
-	for k: int in count:
-		types.append(type)
+	types.resize(maxi(count, 0))
+	types.fill(type)
 	return _ask_launch(types, "%d %s" % [count, type])
 
 
@@ -284,10 +284,12 @@ func recall_all() -> int:
 	set_physics_process(true)
 	if wings.by_order:
 		wings.give(-1, CarrierWing.Order.RECALL)
+		call_off(-1)  # and the shuttles not out yet
 	else:
 		recalling = true
 	var n: int = 0
 	for entry: Dictionary in _out.values():
+		entry["called"] = not HangarCraft.is_fighter(entry["type"])  # a shuttle is no wing's: it is called until it is home
 		n += 1 if _recall_one(entry) else 0
 	return returning_count() if wings.by_order else n
 
@@ -360,9 +362,7 @@ func stand_down() -> void:
 
 ## The craft out, each `{ship, combatant, type}`.
 func craft_out() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	out.assign(_out.values())
-	return out
+	return Array(_out.values(), TYPE_DICTIONARY, &"", null)
 
 
 func _physics_process(delta: float) -> void:
@@ -432,7 +432,7 @@ func _decide(dt: float) -> void:
 		var hurt: bool = not forming and (auto or wings.by_order) and hull != null and HangarRules.goes_home(hull.hull.fraction(), options)
 		if hurt:
 			wings.sent_home(key)
-		if recalling or hurt or wings.called_home(key):
+		if recalling or hurt or wings.called_home(key) or bool(entry.get("called", false)):
 			_recall_one(entry)
 	if _out.is_empty() and queued_count() == 0 and not is_launching():
 		_all_home()

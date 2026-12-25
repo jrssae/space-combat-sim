@@ -155,7 +155,13 @@ func _pump(bay: String, delta: float) -> void:
 			state["idle_s"] = float(state["idle_s"]) + delta
 			if door.is_open() and float(state["idle_s"]) >= DOOR_IDLE_S:
 				ship.set_bay_door(bay, false)
-	if not rules.sending(bay) and not _visitor_passing(bay) and (lift == null or not lift.is_fetching()):
+	if _motion.swinging:
+		_spare(bay)
+	for craft: Ship in rules.break_off(bay, _motion.swinging, delta):
+		_wait_outside(craft)
+	rules.wait_for_returns(bay, queue[0] if not queue.is_empty() else {}, delta)
+	if not rules.sending(bay) and not _visitor_passing(bay) and (lift == null or not lift.is_fetching()) and not _motion.swinging \
+			and not rules.launch_has_turn(bay):
 		for craft: Ship in rules.clear_in(bay):
 			_rows.clear_in(craft.get_instance_id())
 	var door_ready: bool = door == null or door.amount >= 1.0
@@ -164,7 +170,7 @@ func _pump(bay: String, delta: float) -> void:
 		return
 	state["since_s"] = float(state["since_s"]) + delta
 	if queue.is_empty() or not door_ready or float(state["since_s"]) < launch_gap_s or rules.returning_near(bay) \
-			or _visitor_passing(bay):
+			or _visitor_passing(bay) or _motion.swinging:
 		return
 	var type: StringName = queue[0]["type"]
 	for i: int in state["cradles"]:
@@ -173,6 +179,14 @@ func _pump(bay: String, delta: float) -> void:
 			state["since_s"] = 0.0
 			_send(queue[0], i)
 			return
+
+
+# The hull swings round through the craft coming home to `bay`: it does not touch them from now until they dock or are let go.
+func _spare(bay: String) -> void:
+	for entry: Dictionary in _held.values():
+		if bool(entry["returning"]) and cradles.bays[int(entry["cradle"])] == bay and not entry.has("spared") and is_instance_valid(entry["ship"]):
+			entry["spared"] = true
+			(entry["ship"] as Ship).add_collision_exception_with(carrier())
 
 
 # One tick of a moving lift: down on the deck it takes its trip aboard and rises with it the same tick, so the lift and the
@@ -214,7 +228,7 @@ func _pump_lift(bay: String, state: Dictionary, lift: BayElevator, delta: float,
 			_start_lift(lift, lift.lower)
 		return
 	if not queue.is_empty() and door_ready and _clock_s - float(state["lifted_at"]) >= LIFT_CLEAR_S and _lanes_free(state) \
-			and not rules.returning_near(bay):
+			and not rules.returning_near(bay) and not _motion.swinging:
 		_start_lift(lift, lift.fetch)
 
 
@@ -314,7 +328,14 @@ func _add_row(craft: Ship, phase: int, index: int) -> void:
 		var taken: PackedVector3Array = rules.holds_taken(craft)
 		_held[key]["hold"] = BayHolds.place(cradles, index, local, taken)
 		_held[key]["cleared"] = false
-		_rows.hold_at(key, _held[key]["hold"], BayHolds.further_round(taken.size()))
+		_held[key]["further_m"] = BayHolds.further_round(taken.size())
+		_wait_outside(craft)
+
+
+# Sends `craft`, coming home, to its place beside the lanes.
+func _wait_outside(craft: Ship) -> void:
+	var entry: Dictionary = _held[craft.get_instance_id()]
+	_rows.hold_at(craft.get_instance_id(), entry["hold"], entry["further_m"])
 
 
 # A launch past the mouth is out: its lane is free and it collides with the carrier again; its pilot takes it once it has run clear.
@@ -325,7 +346,8 @@ func _placed_event(key: int, event: int) -> void:
 		launches += 1
 		free_lane(craft)
 		entry["flying"] = true
-		craft.remove_collision_exception_with(carrier())
+		if not _motion.swinging:
+			craft.remove_collision_exception_with(carrier())  # else once let go: the hull sweeps round past it
 		launched.emit(craft)
 	elif event == EVENT_RELEASED and bool(entry["flying"]):
 		_let_go(key, false)

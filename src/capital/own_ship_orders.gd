@@ -148,7 +148,7 @@ func order_wings(ship: CapitalShip, order: int, index: int) -> bool:
 	var states: Array[Dictionary] = WingPage.states(ship)
 	var chosen: Array[Dictionary] = states.filter(func(w: Dictionary) -> bool: return not WingPage.is_lost(w) and index in [WingPage.ALL, w["index"]])
 	if index == WingPage.ALL and chosen.any(WingPage.is_out):
-		chosen = chosen.filter(func(w: Dictionary) -> bool: return WingPage.is_out(w) != (order == WingPage.LAUNCH))
+		chosen = chosen.filter(func(w: Dictionary) -> bool: return int(w["ready"]) > 0 if order == WingPage.LAUNCH else WingPage.is_out(w))
 	_status_at_s = -INF
 	# Once those aboard launch, every wing is out.
 	var all: String = "all wings" if order == WingPage.LAUNCH else WingPage.all_name(states.filter(func(w: Dictionary) -> bool: return not WingPage.is_lost(w)))

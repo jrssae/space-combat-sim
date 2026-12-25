@@ -13,6 +13,8 @@ const SHELL_MARGIN_M: float = 40.0
 const NO_RETRO_MPS2: float = 0.5
 ## A returning fighter turns its nose onto its velocity error while that is larger than this, else onto its docked heading.
 const FACE_DV_MPS: float = 30.0
+## It keeps up with a carrier that gains more than this share of its side thrust on its mains, its nose along the way.
+const LEAD_SHARE: float = 0.5
 ## A returning fighter follows the carrier's turning only within this of it, m; by twice this it flies the straight way.
 const TURN_FRAME_M: float = 400.0
 
@@ -139,20 +141,25 @@ static func brake_mps2(capability: ShipCapability) -> float:
 
 ## The velocity the kernel asks for (`wanted`), corrected for the carrier's turning: the kernel flies in the carrier's turning
 ## frame, which is right beside the hull only. Kilometres out a slow turn asked for hundreds of m/s sideways.
-static func frame_velocity(ship: Ship, body: RigidBody3D, wanted: Vector3) -> Vector3:
+static func frame_velocity(ship: Ship, body: RigidBody3D, wanted: Vector3, motion: HangarMotion) -> Vector3:
+	if motion.swinging:
+		return wanted  # asked for without the turning
 	var offset: Vector3 = ship.global_position - body.global_position
 	var far: float = clampf((offset.length() - TURN_FRAME_M) / TURN_FRAME_M, 0.0, 1.0)
 	return wanted - body.angular_velocity.cross(offset) * far
 
 
-## The command that brings a returning ship's velocity to `wanted` (World), its nose on the change or, near it, on `course`.
-static func steer(ship: Ship, capability: ShipCapability, wanted: Vector3, course: Vector3) -> void:
+## The command that brings a returning ship's velocity to `wanted` (World), its nose on the change or, near it, on `course`. `lead`
+## goes on top: what the carrier's own thrust adds to that velocity meanwhile. More than its side thrust gives it flies nose first.
+static func steer(ship: Ship, capability: ShipCapability, wanted: Vector3, course: Vector3, lead: Vector3 = Vector3.ZERO) -> void:
 	var cmd := FlightCommand.new()
 	var change: Vector3 = wanted - ship.linear_velocity
-	var nose: Vector3 = change if change.length() > FACE_DV_MPS else course
+	var nose: Vector3 = lead if lead.length() > LEAD_SHARE * capability.a_rcs.x * PilotSteering.HORIZON_S else course
+	if change.length() > FACE_DV_MPS:
+		nose = change + lead
 	if nose.length() > 1e-6:
 		cmd.rot = PilotSteering.face(ship.global_basis, nose, capability.rate_max_rad)
-	PilotSteering.apply_seek(cmd, PilotSteering.seek(ship.linear_velocity, wanted, ship.global_basis, capability))
+	PilotSteering.apply_seek(cmd, PilotSteering.seek(ship.linear_velocity, wanted + lead, ship.global_basis, capability))
 	ship.set_flight_command(cmd)
 
 

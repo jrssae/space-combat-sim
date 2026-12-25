@@ -23,6 +23,10 @@ pub struct ScsDockRows {
     bodies: Vec<(Rid, f32)>,
     // The carrier's craft out, by key: the ones its rows fly keep clear of all of them.
     out: Vec<(i64, Rid)>,
+    // Whether the carrier turns too fast to be followed now.
+    swinging: bool,
+    // What the carrier gains by its engines, World frame, m/s2.
+    thrust: Vector3,
 }
 
 impl ScsDockRows {
@@ -97,6 +101,14 @@ impl ScsDockRows {
             self.rows[i].hold = Some(point);
             self.rows[i].further_m = further_m;
         }
+    }
+
+    /// How the carrier flies: whether it turns too fast for its craft to follow (those coming home stand off outside its hull
+    /// meanwhile), and what it gains by its engines, World frame, m/s2.
+    #[func]
+    fn set_motion(&mut self, swinging: bool, thrust: Vector3) {
+        self.swinging = swinging;
+        self.thrust = thrust;
     }
 
     /// The fighter `key` comes in from its hold place.
@@ -199,7 +211,7 @@ impl ScsDockRows {
                 velocities.len(), brakes.len());
             return out;
         }
-        let carrier = Carrier { position: carrier_position, basis: carrier_basis, velocity: carrier_velocity, spin: carrier_spin };
+        let carrier = Carrier { position: carrier_position, basis: carrier_basis, velocity: carrier_velocity, spin: carrier_spin, swinging: self.swinging, thrust: self.thrust };
         let (p, v, b) = (positions.as_slice(), velocities.as_slice(), brakes.as_slice());
         let mut events = Vec::with_capacity(n);
         let mut at = Vec::with_capacity(n);
@@ -243,6 +255,8 @@ impl ScsDockRows {
             basis: t.basis.orthonormalized(),
             velocity: c.get_linear_velocity(),
             spin: c.get_angular_velocity(),
+            swinging: self.swinging,
+            thrust: self.thrust,
         };
         let n = self.rows.len();
         // Where the craft out are, read once: the fighters flown below keep clear of them.

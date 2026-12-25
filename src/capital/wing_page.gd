@@ -87,7 +87,7 @@ static func label_of(state: Dictionary) -> String:
 
 
 ## The page of orders for wing `index` (ALL: all of them), standing as `of`: `{title, entries}`. With any out the orders go to those, with
-## LAUNCH for the ones aboard; with none out each order launches.
+## LAUNCH while fighters aboard are ready, a wing's own that docked before the others too; with none out each order launches.
 static func orders(ship: CapitalShip, index: int, of: Array[Dictionary], target: String) -> Dictionary:
 	var title: String = all_name(of) if index == ALL else "%s WING" % str(of[0]["callsign"]).to_upper()
 	var out: Array[Dictionary] = of.filter(is_out)
@@ -99,8 +99,11 @@ static func orders(ship: CapitalShip, index: int, of: Array[Dictionary], target:
 	for order: Order in OUT_RING:
 		var now: bool = out.all(func(w: Dictionary) -> bool: return order_of(w) == order)
 		entries.append(_order_entry(ship, index, order, "now" if now else "", target))
-	if index == ALL and out.size() < of.size():
-		entries.append({"label": "LAUNCH", "sub": "%d aboard" % (of.size() - out.size()), "detail": "They launch to defend the ship",
+	var ready: int = 0
+	for w: Dictionary in of:
+		ready += int(w["ready"])
+	if ready > 0:
+		entries.append({"label": "LAUNCH", "sub": "%d aboard" % ready, "detail": "They launch to join their wing" if index != ALL else "They launch to defend the ship",
 				"payload": CapitalPage.payload(ship, CapitalPage.WINGS, LAUNCH, index)})
 	return {"title": title, "entries": entries}
 

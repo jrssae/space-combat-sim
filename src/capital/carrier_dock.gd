@@ -80,6 +80,7 @@ var _shell_m: float = -1.0  # the radius a craft flying home keeps from the carr
 var _rows: ScsDockRows = ScsDockRows.new()
 var _pads: CarrierPads = CarrierPads.new()  # the docked ships and their drawing
 var _held: Dictionary = {}  # the ship's instance id -> {ship, cradle, driver, capability, tier_exempt}
+var _motion: HangarMotion = HangarMotion.new()  # how the carrier's own flying reaches its craft
 var _since_launch_s: float = INF
 
 
@@ -93,6 +94,7 @@ func _init() -> void:
 func setup(p_cradles: CarrierCradles) -> void:
 	cradles = p_cradles
 	_pads.setup(cradles)
+	_motion.setup(cradles)
 
 
 func _ready() -> void:
@@ -329,6 +331,7 @@ func _physics_process(delta: float) -> void:
 	elif not queue.is_empty() and _since_launch_s >= launch_gap_s and rules.pad_may_launch():
 		rules.launched(queue[0])
 		_launch(int(queue[0]["cradle"]))
+	_motion.step(carrier(), delta, _rows)
 	if not _held.is_empty():  # every row is a held ship's
 		if native_bodies:
 			_step_bodies(delta)
@@ -373,7 +376,7 @@ func _step_rows(delta: float) -> void:
 		var ship: Ship = entry["ship"]
 		var basis := Basis(out[3][i], out[4][i], out[5][i])
 		if bool(entry["flying"]):
-			CarrierPads.steer(ship, entry["capability"], CarrierPads.frame_velocity(ship, body, vel[i]), -basis.z)
+			CarrierPads.steer(ship, entry["capability"], CarrierPads.frame_velocity(ship, body, vel[i], _motion), -basis.z, _motion.lead())
 			if events[i] == EVENT_AT_APPROACH:
 				_approach_event(key, entry, body)
 			continue
@@ -403,7 +406,7 @@ func _step_bodies(delta: float) -> void:
 		var entry: Dictionary = _held.get(keys[i], {})
 		var ship: Ship = entry.get("ship") as Ship
 		if is_instance_valid(ship):
-			CarrierPads.steer(ship, entry["capability"], CarrierPads.frame_velocity(ship, body, vel[i]), noses[i])
+			CarrierPads.steer(ship, entry["capability"], CarrierPads.frame_velocity(ship, body, vel[i], _motion), noses[i], _motion.lead())
 	var pairs: PackedInt64Array = out[0]
 	for k: int in range(0, pairs.size(), 2):
 		var key: int = pairs[k]

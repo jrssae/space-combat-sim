@@ -29,7 +29,7 @@ func after_each() -> void:
 # A wing of 8 as `WingPage.states` gives one: `out` of the `left` fighters out under `order`, `launching` on their way.
 func _wing(index: int, order: StringName = &"", out: int = 0, more: Dictionary = {}) -> Dictionary:
 	var state: Dictionary = {"index": index, "callsign": HangarRules.callsign(Factions.EARTH_ALLIANCE, index), "order": order, "target": "",
-			"left": 8, "aboard": 8 - out, "launching": 0, "out": out, "lost": 0, "resting": 0, "full": 8}
+			"left": 8, "aboard": 8 - out, "launching": 0, "out": out, "lost": 0, "resting": 0, "ready": 8 - out, "full": 8}
 	state.merge(more, true)
 	return state
 
@@ -43,7 +43,7 @@ func _subs(page: Dictionary) -> Array:
 
 
 func test_the_ring_has_every_wing_at_once_then_each_by_name() -> void:
-	var wings: Array[Dictionary] = [_wing(0, &"will", 8), _wing(1, &"defend", 6, {"left": 6, "lost": 2}), _wing(2), _wing(3, &"", 0, {"left": 0, "lost": 8})]
+	var wings: Array[Dictionary] = [_wing(0, &"will", 8), _wing(1, &"defend", 6, {"left": 6, "lost": 2, "ready": 0}), _wing(2), _wing(3, &"", 0, {"left": 0, "lost": 8})]
 	var entry: Dictionary = WingPage.entry(ship, wings, "")
 	assert_eq([entry["label"], entry["sub"]], ["WINGS", "2 of 3 out"], "a lost wing is not counted")
 	assert_eq(_labels(entry["page"]), ["ALL LAUNCHED WINGS", "DELTA 8", "ECHO 6", "FOXTROT 8"], "nor on the ring")
@@ -73,12 +73,23 @@ func test_a_wing_out_takes_five_orders_and_one_aboard_the_three_that_launch_it()
 
 func test_all_wings_orders_those_out_and_launches_those_aboard() -> void:
 	var page: Dictionary = WingPage.orders(ship, WingPage.ALL, [_wing(0, &"will", 8), _wing(1, &"will", 8), _wing(2), _wing(3)] as Array[Dictionary], "")
-	assert_eq([page["title"], _labels(page).back(), _subs(page)], ["ALL LAUNCHED WINGS", "LAUNCH", ["none selected", "", "now", "", "", "2 aboard"]])
+	assert_eq([page["title"], _labels(page).back(), _subs(page)], ["ALL LAUNCHED WINGS", "LAUNCH", ["none selected", "", "now", "", "", "16 aboard"]])
 	assert_eq(CapitalPage.read(page["entries"][5]["payload"]), {"ship": ship, "system": CapitalPage.WINGS, "order": WingPage.LAUNCH, "wing": WingPage.ALL})
 	page = WingPage.orders(ship, WingPage.ALL, [_wing(0, &"will", 8), _wing(1, &"form", 8)] as Array[Dictionary], "")
 	assert_eq([page["title"], _labels(page).size(), _subs(page).has("now")], ["ALL WINGS", 5, false], "all out under different orders")
 	page = WingPage.orders(ship, WingPage.ALL, [_wing(0), _wing(1)] as Array[Dictionary], "")
 	assert_eq([page["title"], _labels(page)], ["LAUNCH ALL WINGS", ["DEFEND SHIP", "ATTACK", "AT WILL"]])
+
+
+func test_a_wing_partly_aboard_can_launch_the_rest_of_it() -> void:
+	var recalled: Array[Dictionary] = [_wing(0, &"recall", 3)]
+	var page: Dictionary = WingPage.orders(ship, 0, recalled, "")
+	assert_eq([_labels(page).size(), _labels(page).back(), _subs(page).back()], [6, "LAUNCH", "5 aboard"], "its orders, and the five that docked")
+	assert_eq(CapitalPage.read(page["entries"][5]["payload"])["wing"], 0)
+	page = WingPage.orders(ship, WingPage.ALL, recalled + ([_wing(1, &"recall", 8)] as Array[Dictionary]), "")
+	assert_eq([page["title"], _labels(page).back(), _subs(page).back()], ["ALL WINGS", "LAUNCH", "5 aboard"], "with every wing out in part")
+	page = WingPage.orders(ship, 0, [_wing(0, &"will", 6, {"resting": 2, "ready": 0})] as Array[Dictionary], "")
+	assert_does_not_have(_labels(page), "LAUNCH", "hurt fighters rest")
 
 
 func test_more_wings_than_places_stand_behind_more() -> void:

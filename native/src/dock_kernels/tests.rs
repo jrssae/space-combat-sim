@@ -6,7 +6,7 @@ fn v(x: f32, y: f32, z: f32) -> Vector3 {
 }
 
 fn still() -> Carrier {
-    Carrier { position: v(0.0, 0.0, 0.0), basis: Basis::IDENTITY, velocity: Vector3::ZERO, spin: Vector3::ZERO }
+    Carrier { position: v(0.0, 0.0, 0.0), basis: Basis::IDENTITY, velocity: Vector3::ZERO, spin: Vector3::ZERO, swinging: false, thrust: Vector3::ZERO }
 }
 
 // A cradle on the carrier's top, 40 m up, the fighter's rest point 0.8 m under its origin, the approach point 60 m out.
@@ -48,7 +48,7 @@ fn a_launch_pushes_straight_out_and_releases_at_speed() {
 fn a_launch_follows_a_turned_and_spinning_carrier() {
     // The carrier yawed a quarter turn (its +X along World -Z) and spinning about World +Y.
     let basis = Basis::from_cols(v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), v(1.0, 0.0, 0.0));
-    let carrier = Carrier { position: v(100.0, 0.0, 0.0), basis, velocity: Vector3::ZERO, spin: v(0.0, 0.1, 0.0) };
+    let carrier = Carrier { position: v(100.0, 0.0, 0.0), basis, velocity: Vector3::ZERO, spin: v(0.0, 0.1, 0.0), swinging: false, thrust: Vector3::ZERO };
     let mut row = Row::new(PHASE_LAUNCH, v(40.0, 0.0, 0.0), Basis::from_cols(v(0.0, 0.0, 1.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)), 60.0, Vector3::ZERO);
     let out = step_row(&mut row, &carrier, Vector3::ZERO, Vector3::ZERO, 20.0, 150.0, 1e-6);
     assert!(close(out.position, v(100.0, 0.0, -40.0), 1e-3), "the pad in the World: {:?}", out.position);
@@ -372,4 +372,23 @@ fn a_fighter_cleared_in_from_under_the_prow_flies_out_past_it_first() {
     let (round, end) = fly(&mut row, start, 90.0, taken);
     assert!(!through(&round), "it comes round the prow");
     assert!(end.is_some(), "and is taken in");
+}
+
+#[test]
+fn a_fighter_plans_with_the_braking_the_carriers_thrust_leaves_it() {
+    let ahead = v(0.0, 0.0, -30.0);
+    assert_eq!(brake_against(36.0, Vector3::ZERO, v(1.0, 0.0, 0.0)), 36.0, "a carrier that coasts takes nothing");
+    assert!((brake_against(36.0, ahead, v(0.0, 0.0, 1.0)) - 6.0).abs() < 1e-3, "met head on");
+    assert_eq!(brake_against(36.0, ahead, v(0.0, 0.0, -1.0)), 36.0, "from astern the thrust helps, and is not counted on");
+    assert_eq!(brake_against(20.0, ahead, v(0.0, 0.0, 1.0)), LEAST_BRAKE_MPS2, "a carrier it cannot keep up with");
+}
+
+#[test]
+fn beside_a_swinging_carrier_a_returning_fighter_stands_off_and_does_not_turn_with_it() {
+    let carrier = Carrier { velocity: v(0.0, 0.0, -30.0), spin: v(0.0, 0.6, 0.0), swinging: true, ..still() };
+    let mut row = Row::new(PHASE_RETURN, v(0.0, 0.0, 0.0), Basis::IDENTITY, 60.0, Vector3::ZERO);
+    let near = step_row(&mut row, &carrier, v(100.0, 0.0, 0.0), carrier.velocity, 20.0, 300.0, 1.0 / 60.0);
+    assert!(near.velocity.x > 5.0 && near.velocity.y == 0.0 && (near.velocity.z + 30.0).abs() < 1e-3, "straight out: {:?}", near.velocity);
+    let away = step_row(&mut row, &carrier, v(300.0, 0.0, 0.0), carrier.velocity, 20.0, 300.0, 1.0 / 60.0);
+    assert!(close(away.velocity, carrier.velocity, 1e-3) && away.event == EVENT_NONE, "and there it waits: {:?}", away.velocity);
 }

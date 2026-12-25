@@ -80,6 +80,10 @@ pub const RUN_OUT_MAX_S: f64 = 10.0;
 pub const HOLD_SHARE: f64 = 0.35;
 /// A fighter stopping at its hold place closes the last of the way at this share of the distance a second.
 pub const HOLD_SETTLE_PER_S: f64 = 0.3;
+/// The least braking a fighter plans with beside a carrier under hard thrust, m/s2.
+pub const LEAST_BRAKE_MPS2: f64 = 2.0;
+/// The fastest a fighter near a carrier that starts to swing round backs away from it, m/s: others stand off beside it.
+pub const STAND_OFF_MPS: f64 = 30.0;
 /// A cleared fighter joins its lane's axis ahead of its approach point: this many times its distance beside the axis, at most
 /// `JOIN_MAX_M` out.
 pub const JOIN_SLOPE: f32 = 2.0;
@@ -106,6 +110,10 @@ pub struct Carrier {
     pub basis: Basis,
     pub velocity: Vector3,
     pub spin: Vector3,
+    /// It turns too fast for a fighter to stay beside a bay: those coming home stand off instead.
+    pub swinging: bool,
+    /// What it gains by its own engines, World frame, m/s2: a fighter beside it has that much less to brake with against it.
+    pub thrust: Vector3,
 }
 
 /// One fighter under the dock's control. `rest` is the point of the fighter (its own frame) that meets the pad; `start`
@@ -293,10 +301,20 @@ pub fn return_aim(row: &Row, p: Vector3, shell_m: f32) -> Vector3 {
     scale(normalized(round), shell_m.max(length(goal)))
 }
 
+/// What a fighter that brakes with `brake_mps2` sheds of its speed along `way` (unit) against a carrier that gains `thrust`: overtaken
+/// by it, the fighter has to match that first. Never more than `brake_mps2`, and always a little.
+pub fn brake_against(brake_mps2: f64, thrust: Vector3, way: Vector3) -> f64 {
+    let along = f64::from(dot(thrust, way));
+    let across = f64::from(dot(thrust, thrust)) - along * along;
+    let left = along + (brake_mps2 * brake_mps2 - across).max(0.0).sqrt();
+    left.min(brake_mps2).max(LEAST_BRAKE_MPS2.min(brake_mps2))
+}
+
 /// The velocity against the carrier that brings a cleared fighter at `p` (the carrier's frame) in along its lane: onto the axis
 /// first, ahead of the approach point while it is beside it, each way slow enough to stop on the line and not swing across it
 /// into the next lane. Below or beside a prow it flies out past that first: its way in would lie through the hull.
-pub fn lane_velocity(row: &Row, p: Vector3, brake_mps2: f64) -> Vector3 {
+/// `thrust` is what the carrier gains, in its own frame.
+pub fn lane_velocity(row: &Row, p: Vector3, brake_mps2: f64, thrust: Vector3) -> Vector3 {
     let rel = sub(p, approach_point(row));
     let along = dot(rel, row.out_axis);
     let off = sub(rel, scale(row.out_axis, along));
@@ -311,7 +329,7 @@ pub fn lane_velocity(row: &Row, p: Vector3, brake_mps2: f64) -> Vector3 {
     let speed = |m: f32, push: f64| (2.0 * JOIN_SHARE * push.max(0.1) * f64::from(m)).sqrt().min(JOIN_SETTLE_PER_S * f64::from(m)) as f32;
     let out = along - ahead;
     let inward = if round_prow && along < row.prow_m { 0.0 } else { speed(beside, side) };
-    add(scale(normalized(off), -inward), scale(row.out_axis, -out.signum() * speed(out.abs(), brake_mps2)))
+    add(scale(normalized(off), -inward), scale(row.out_axis, -out.signum() * speed(out.abs(), brake_against(brake_mps2, thrust, scale(row.out_axis, -out.signum())))))
 }
 
 /// The speed a returning fighter holds `distance_m` from where it is going, able to shed it with `brake_mps2`.
@@ -468,7 +486,24 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
                 event: if f64::from(run) >= row.run_out_m || row.age_s >= RUN_OUT_MAX_S { EVENT_RELEASED } else { EVENT_NONE },
                 position,
                 basis: Basis::from_cols(right, cross(back, right), back),
-                velocity: add(ride(offset), scale(way, RUN_OUT_MPS as f32)),
+                velocity: add(if carrier.swinging { carrier.velocity } else { ride(offset) }, scale(way, RUN_OUT_MPS as f32)),
+            }
+        }
+        _ if carrier.swinging => {
+            // Out of the hull's sweep, on its own side, with the carrier but not round with it.
+            row.age_s += delta;
+            let offset = sub(position, carrier.position);
+            let aim = scale(normalized(offset), shell_m + row.further_m);
+            let gap = sub(aim, offset);
+            let far = f64::from(length(gap));
+            let brake = brake_against(f64::from(brake_mps2), carrier.thrust, normalized(gap));
+            let most = if length(offset) < length(aim) { STAND_OFF_MPS } else { RETURN_MPS };
+            let speed = return_speed(far, HOLD_SHARE / BRAKE_SHARE * brake).min(HOLD_SETTLE_PER_S * far).min(most);
+            Out {
+                event: EVENT_NONE,
+                position: add(carrier.position, aim),
+                basis: attitude,
+                velocity: add(carrier.velocity, scale(normalized(gap), speed as f32)),
             }
         }
         _ => {
@@ -479,7 +514,9 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             // On the way round it keeps its speed; it slows for the turn in to its place, and the last leg is flown to a stop.
             let to_goal = f64::from(length(sub(goal, local)));
             let last_leg = length(sub(aim, goal)) < 1e-3;
-            let brake = f64::from(brake_mps2);
+            let aim_world = add(carrier.position, xform(&carrier.basis, aim));
+            let to_aim = sub(aim_world, position);
+            let brake = brake_against(f64::from(brake_mps2), carrier.thrust, normalized(to_aim));
             let gentle = HOLD_SHARE / BRAKE_SHARE * brake;
             let speed = match (last_leg, row.hold) {
                 (false, Some(place)) => return_speed(f64::from(length(sub(turn_in_point(row, place, shell_m), local))) + TURN_IN_M, gentle),
@@ -487,13 +524,11 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
                 (true, None) => return_speed(to_goal, brake),
                 (true, Some(_)) => return_speed(to_goal, gentle).min(HOLD_SETTLE_PER_S * to_goal),
             };
-            let aim_world = add(carrier.position, xform(&carrier.basis, aim));
-            let to_aim = sub(aim_world, position);
             let offset = sub(position, carrier.position);
             let frame_velocity = add(carrier.velocity, cross(carrier.spin, offset));
             let relative = f64::from(length(sub(velocity, frame_velocity)));
             let closing = if last_leg && row.bay && row.hold.is_none() {
-                xform(&carrier.basis, lane_velocity(row, local, brake))
+                xform(&carrier.basis, lane_velocity(row, local, f64::from(brake_mps2), xform_inv(&carrier.basis, carrier.thrust)))
             } else {
                 scale(normalized(to_aim), speed as f32)
             };

@@ -91,18 +91,19 @@ func give(index: int, order: Order, target: int = 0) -> Dictionary:
 	return {"ok": ok, "line": ", ".join(said) if not said.is_empty() else "NO WING CAN"}
 
 
-## Launches what wing `index` (-1: every wing) has ready aboard, to defend the ship unless it has an order. Returns how many.
+## Launches what wing `index` (-1: every wing) has ready aboard, to defend the ship unless it has an order. That calls off a recall:
+## those of the wing not cleared in yet turn back. Returns how many.
 func launch(index: int = -1) -> int:
 	var n: int = 0
 	for w: CarrierWing in list:
 		if index < 0 or w.index == index:
-			if w.crew.is_empty() and w.order == Order.RECALL:
-				_set_order(w, default_order(), 0)
+			if w.order == Order.RECALL and (w.crew.is_empty() or ready_of(w) > 0):
+				_give_one(w, default_order(), 0, false)  # it goes out again: its recall is off
 			n += _launch_ready(w)
 	return n
 
 
-## How wing `index` stands: `{callsign, order, target, waiting, left, aboard, launching, out, lost, resting}`; `order` is empty
+## How wing `index` stands: `{callsign, order, target, waiting, left, aboard, launching, out, lost, resting, ready}` (`ready`: a launch sends them); `order` is empty
 ## while it is all aboard, `target` the live one's name, `waiting` whether that is still out of the wing's reach.
 func state(index: int) -> Dictionary:
 	var w: CarrierWing = list[index]
@@ -111,7 +112,7 @@ func state(index: int) -> Dictionary:
 	var left: int = left_of(w)
 	return {"callsign": w.wing.name, "order": CarrierWing.WORDS[w.order] if out + waiting > 0 else &"",
 			"target": _name_of(w.target_id), "waiting": w.waiting, "left": left, "aboard": maxi(left - out - waiting, 0), "launching": waiting, "out": out, "lost": w.lost,
-			"resting": w.resting}
+			"resting": w.resting, "ready": ready_of(w)}
 
 
 ## The fighters wing `w` has left, aboard and out.
@@ -195,13 +196,14 @@ func gone(key: int, lost: bool, docked: bool = false) -> void:
 		w.leave(key)
 		if docked:
 			w.resting += 1 if bool(entry["home"]) else 0
+			w.relaunch = w.relaunch or (by_order and not bool(entry["home"]) and w.order != Order.RECALL and w.order != Order.FORM_UP and not hangar.jumping)
 		else:
 			w.lost += 1 if lost else 0
 			w.strength = maxi(w.strength - 1, 0)
 			var pilot: AiPilot = WingBriefing.pilot_of(entry["combatant"])
 			if pilot != null:
 				pilot.context.clear_wing()
-		if w.crew.is_empty() and hangar.rules.waiting_of(w.index) == 0:
+		if w.crew.is_empty() and hangar.rules.waiting_of(w.index) == 0 and not w.relaunch:
 			w.resting = 0
 			_set_order(w, default_order(), 0)
 	_hold_in_play()
@@ -234,6 +236,10 @@ func hull_lost() -> void:
 func step() -> void:
 	var led: bool = _leads()
 	for w: CarrierWing in list:
+		if w.relaunch:
+			w.relaunch = false
+			if w.order != Order.RECALL and not hangar.jumping and not lent:
+				_launch_ready(w)
 		if w.crew.is_empty() or lent:
 			continue
 		var target: int = _live_target(w)
@@ -257,7 +263,7 @@ func _hold_in_play() -> void:
 
 
 # Gives `w` `order`. Returns why it cannot, or "".
-func _give_one(w: CarrierWing, order: Order, target: int) -> String:
+func _give_one(w: CarrierWing, order: Order, target: int, launches: bool = true) -> String:
 	if left_of(w) == 0:
 		return "LOST"
 	var waiting: int = hangar.rules.waiting_of(w.index)
@@ -278,7 +284,7 @@ func _give_one(w: CarrierWing, order: Order, target: int) -> String:
 	for key: int in w.crew:
 		if not bool(w.crew[key]["home"]):
 			hangar.turn_back(key)
-	if order != Order.FORM_UP:
+	if launches and order != Order.FORM_UP:
 		_launch_ready(w)
 	return ""
 
@@ -297,8 +303,14 @@ func _launch_ready(w: CarrierWing) -> int:
 		return 0 if hangar.wing_is_out(w.index) else hangar.launch_wing(w.index)
 	if w.crew.is_empty():
 		w.resting = 0
-	var ready: int = w.strength - w.crew.size() - hangar.rules.waiting_of(w.index) - w.resting
-	return hangar.launch_fighters(w.index, ready)
+	return hangar.launch_fighters(w.index, ready_of(w))
+
+
+## The fighters wing `w` has aboard that a launch now would send out: not those already in the queue, nor the hurt ones resting.
+func ready_of(w: CarrierWing) -> int:
+	if not by_order:
+		return 0 if hangar.wing_is_out(w.index) else left_of(w)
+	return maxi(w.strength - w.crew.size() - hangar.rules.waiting_of(w.index) - (0 if w.crew.is_empty() else w.resting), 0)
 
 
 # Whether the carrier can lead its wings: in play and under power.

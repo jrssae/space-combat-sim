@@ -32,6 +32,9 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
   ATTACK, AT_WILL and DEFEND also launch the wing's fighters that are aboard; FORM_UP and RECALL are refused with none out. A
   recall calls off its wing's launches still waiting. A new order turns a wing on its way home back, but for a craft that
   traffic control has cleared in: that one docks, and goes out again if the order launches.
+- **LAUNCH** (the comms menu, `launch`) is offered while any wing has fighters aboard that are ready (`state(index).ready`: not queued, not resting), also while
+  others of the same wing are out or in line to dock. It calls off that wing's recall, so the whole wing defends the ship. A console recall also reaches craft of no wing, the
+  Asimov's shuttles.
 - **Who decides.** An AI carrier's hangar launches and recalls as §22.11 says and an ally's orders work through it; its wings
   fight at will until told otherwise. A carrier that flies `by_order` (`fly_by_order(source)`, the player's) launches and recalls
   nothing by itself; its wings defend it until told otherwise, and ATTACK follows `source`, the player's selected hostile. A hurt

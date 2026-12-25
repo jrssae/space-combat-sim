@@ -12,10 +12,21 @@ extends TrafficRules
 
 ## A bay launches nothing while a craft coming home is this near its approach point, m.
 const RETURN_CLEAR_M: float = 400.0
+## One this near its place to wait is in the line as well, however far out that lies, m.
+const IN_LINE_M: float = 100.0
+## A craft cleared in that is not taken by its cradle within this breaks off: it goes back to its place and to the end of the line, s.
+const COME_IN_S: float = 45.0
+## A launch order waits at most this long for craft coming home, s: then nobody else is cleared in until it is out.
+const LAUNCH_WAIT_S: float = 60.0
 ## A craft coming home to a pad holds while a launch from a pad this near its own is still leaving, m.
 const PAD_NEAR_M: float = 100.0
 
 var dock: CarrierDock = null
+## Craft that broke off their way in so far, for tests and the console.
+var broke_off: int = 0
+
+var _next_out: Dictionary = {}  # bay -> the ticket of its next launch
+var _waits_s: Dictionary = {}  # bay -> how long its next launch order has waited for craft coming home, s
 
 
 func _init(p_dock: CarrierDock) -> void:
@@ -101,15 +112,52 @@ func call_off(wing: int) -> Array[StringName]:
 func returning_near(bay: String) -> bool:
 	if int(dock.held_in_bay.get(bay, 0)) == 0:
 		return false
+	var turn: bool = launch_has_turn(bay)
 	for entry: Dictionary in dock.held_entries():
 		var i: int = int(entry["cradle"])
 		if dock.cradles.bays[i] != bay or not bool(entry["returning"]):
 			continue
 		var craft: Ship = entry["ship"]
-		if not bool(entry["flying"]) or bool(entry.get("cleared", false)) or (is_instance_valid(craft) and craft.global_position.distance_to(
+		if not bool(entry["flying"]) or bool(entry.get("cleared", false)) or (not turn and is_instance_valid(craft) and craft.global_position.distance_to(
 				dock.carrier().global_transform * dock.cradles.approach_point(i)) < RETURN_CLEAR_M):
 			return true
 	return false
+
+
+## Whether `bay`'s next launch order has waited long enough for the craft coming home: it goes before those not cleared in yet.
+func launch_has_turn(bay: String) -> bool:
+	return float(_waits_s.get(bay, 0.0)) >= LAUNCH_WAIT_S
+
+
+## `bay`'s next launch order waits `delta` more; `next` is the first launch of its queue, {} for none. The count starts again with each
+## order, so craft coming home get their turn between two.
+func wait_for_returns(bay: String, next: Dictionary, delta: float) -> void:
+	var ticket: TrafficTicket = TrafficControl.ticket_of_entry(next) if not next.is_empty() else null
+	if ticket == null or _next_out.get(bay) != ticket:
+		_waits_s.erase(bay)
+	_next_out[bay] = ticket
+	if ticket != null and (launch_has_turn(bay) or returning_near(bay)):
+		_waits_s[bay] = float(_waits_s.get(bay, 0.0)) + delta
+
+
+## The craft cleared in to `bay` that must break off, their clearance gone: all of them while the carrier is `swinging`, else each whose
+## cradle has not taken it within `COME_IN_S`, which goes to the end of the line.
+func break_off(bay: String, swinging: bool, delta: float) -> Array[Ship]:
+	var out: Array[Ship] = []
+	for entry: Dictionary in dock.held_entries():
+		if dock.cradles.bays[int(entry["cradle"])] != bay or not bool(entry.get("cleared", false)) or not bool(entry["flying"]) \
+				or not is_instance_valid(entry["ship"]):
+			continue
+		entry["coming_s"] = float(entry.get("coming_s", 0.0)) + delta
+		if not swinging and float(entry["coming_s"]) < COME_IN_S:
+			continue
+		entry["cleared"] = false
+		entry["coming_s"] = 0.0
+		if not swinging:
+			entry["tries"] = int(entry.get("tries", 0)) + 1
+			broke_off += 1
+		out.append(entry["ship"] as Ship)
+	return out
 
 
 ## The hold places given out to the craft coming home (the carrier's frame), but `ship`'s.
@@ -130,8 +178,8 @@ func sending(bay: String) -> bool:
 
 
 ## The craft waiting outside `bay` that come in now, marked `cleared`: one at a time on each axis, once near (it waits at its
-## approach point for its cradle). Those with a free cradle go first, then the furthest in, so no craft bars the way of the
-## next, then the nearest. Call it only while nothing leaves the bay.
+## approach point for its cradle). Those that broke off go last, those with a free cradle first, then the furthest in, so no
+## craft bars the way of the next, then the nearest. Call it only while nothing leaves the bay.
 func clear_in(bay: String) -> Array[Ship]:
 	var best: Dictionary = {}  # axis -> {entry, rank}
 	var hull: Transform3D = dock.carrier().global_transform
@@ -147,9 +195,10 @@ func clear_in(bay: String) -> Array[Ship]:
 				or taken.has(axis):
 			continue
 		var off: float = (entry["ship"] as Ship).global_position.distance_to(hull * berths.approach_point(i))
-		if off > RETURN_CLEAR_M:
+		if off > RETURN_CLEAR_M and (entry["ship"] as Ship).global_position.distance_to(hull * (entry["hold"] as Vector3)) > IN_LINE_M:
 			continue
-		var rank: float = off - 1000.0 * berths.launch_m[i] - (1.0e7 if berths.states[i] == CarrierCradles.State.FREE else 0.0)
+		var rank: float = off - 1000.0 * berths.launch_m[i] - (1.0e7 if berths.states[i] == CarrierCradles.State.FREE else 0.0) \
+				+ 1.0e8 * float(entry.get("tries", 0))
 		if not best.has(axis) or rank < float(best[axis]["rank"]):
 			best[axis] = {"entry": entry, "rank": rank}
 	var out: Array[Ship] = []
@@ -220,7 +269,7 @@ func step(control: TrafficControl) -> void:
 
 
 func describe() -> PackedStringArray:
-	return PackedStringArray(["  %d launches waiting, %d coming home" % [queued_count(), dock.returning_count()]])
+	return PackedStringArray(["  %d launches waiting, %d coming home, %d broke off so far" % [queued_count(), dock.returning_count(), broke_off]])
 
 
 func _returning(craft: Ship) -> bool:

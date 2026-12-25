@@ -65,7 +65,7 @@ func test_it_launches_and_recalls_nothing_by_itself() -> void:
 	assert_gt(cap.hangar.threat_fighters, 0, "its brain counts the hostile")
 	assert_eq(cap.hangar.sent + cap.hangar.queued_count(), 0, "and it launches nothing by itself")
 	assert_eq(wings.state(0), {"callsign": "Delta", "order": &"", "target": "", "waiting": false, "left": 12, "aboard": 12,
-			"launching": 0, "out": 0, "lost": 0, "resting": 0})
+			"launching": 0, "out": 0, "lost": 0, "resting": 0, "ready": 12})
 	assert_eq(_console("hangar order 1 launch").lines[0], "PLAYER launches 12 fighters")
 	await _fly(60.0, func() -> bool: return not cap.hangar.is_launching())
 	assert_eq(wings.state(0)["order"], &"defend", "launched with no order, it defends the ship")
@@ -117,7 +117,7 @@ func test_a_hurt_fighter_comes_home_and_rests_and_the_order_answers_say_so() -> 
 	await _fly(150.0, func() -> bool: return cap.hangar.out_count() == 0)
 	assert_eq(cap.hangar.recoveries, 6)
 	assert_eq(wings.state(0), {"callsign": "Delta", "order": &"", "target": "", "waiting": false, "left": 6, "aboard": 6,
-			"launching": 0, "out": 0, "lost": 0, "resting": 0})
+			"launching": 0, "out": 0, "lost": 0, "resting": 0, "ready": 6})
 	assert_eq(wings.launch(0), 6, "whole again, all six go")
 
 

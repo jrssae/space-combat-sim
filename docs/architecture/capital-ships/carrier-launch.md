@@ -14,6 +14,7 @@ src/capital/hangar_console.gd       the `hangar` command and the `hangars` provi
 src/capital/carrier_complement.gd   CarrierComplement: a cradle carrier's own fighters outside a raid
 src/traffic/hangar_traffic.gd       HangarTraffic: the rules of a carrier's traffic control (its bays' or pads' launches and recoveries)
 src/traffic/bay_holds.gd            BayHolds, pure: where craft wait beside a bay's lanes, each launch's way out of its lane
+src/capital/hangar_motion.gd         HangarMotion: what the carrier's own thrust and turning mean for its craft
 src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint
 src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
@@ -39,7 +40,12 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   and each bay sends the first of its own queue (`queue_of`). A craft coming home holds a ticket of its own, `hold` while it
   waits at a place of its own beside its lane (`BayHolds.place`) and `cleared` once it may come in: one at a time on each
   lane's axis, the back row of a lift first, none while a launch of the bay is under way (`clear_in`, `sending`). A bay
-  launches nothing while a craft coming home is cleared or within `RETURN_CLEAR_M` (400 m) (`returning_near`). The pads keep the same rule scaled to them:
+  launches nothing while a craft coming home is cleared or within `RETURN_CLEAR_M` (400 m) (`returning_near`).
+  - **Nobody holds up the line.** A cleared craft that its cradle has not taken within `COME_IN_S` (45 s) breaks off: back to its place,
+    behind everybody else (`break_off`). It tries again for as long as it is called.
+  - **A launch and a recall on one bay.** Craft coming home go first. A launch order that has waited `LAUNCH_WAIT_S` (60 s) for them has the next
+    turn: those cleared come in, no more are cleared until the order is out (`launch_has_turn`). The next order waits anew.
+  - The pads keep the same rule scaled to them:
   a launch waits while a craft coming home is within 400 m of its own pad's approach point (`pad_may_launch`), a craft
   coming home holds at its approach point while a launch from a pad within `PAD_NEAR_M` (100 m) of its own is still leaving
   (`pad_clear`), and a `scramble` is one group sent at once. Tests: `test_carrier_launch`
@@ -55,6 +61,12 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   carrier's other craft. A hangar's rows run `step_bodies` on the main thread: they read the carrier
   and each craft flying home from the physics server and place every other craft's body themselves (transform, velocity, the
   carrier's spin); GDScript hears the events and steers the craft flying home. 1 and 6 threads are identical.
+- **A carrier under way** (`HangarMotion`). A craft coming home is told what the carrier's mains add in a second (`lead`), else it would trail
+  behind a carrier under thrust and never reach the bay. It plans its approach with the braking that thrust leaves it (`brake_against`): beside a White
+  Star on full mains a Nial has 6 of its 36 m/s². Above 8 m/s² at the approach point (`SWING_MPS2`: 6 degrees a second for an Omega, 10 for a
+  White Star) the carrier **swings** too fast to follow: nobody is cleared in or sent out, cleared craft go back to waiting without losing their turn,
+  and all stand off without turning with the hull, which does not touch them. Craft in the mouth finish. Half a second after it steadies the bays work again. A
+  carrier that turns hard several times a minute takes few in, but none is stuck.
 - **Bays at work** (`CapitalHangar`, at 10 Hz; a moving lift every tick). A door (Hyperion, Q73) opens for its own bay's launch, for a craft of its
   bay being drawn in or within `door_lead_m` (1.5 km) of its mouth, and shuts `DOOR_IDLE_S` (3 s) after the bay was last used. A
   lift sinks empty, takes a trip up (its rows start their lift the same tick, `BayElevator` in step with them), frees its lanes once
@@ -84,7 +96,8 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   course); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
   hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
   lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home
-  through a launch, no ram), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
+  through a launch, no ram), `test_hangar_motion`, `test_hangar_recall` with `_omega` (slow), `_orders` and `_threads` (all recalled at once and sent out again, three rounds, at rest,
+  on the mains and through hard turns), `test_strike_carrier_recall`, `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
   byte for byte).
 - **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor, not cut into it; craft aboard are not drawn;
   the bench's stand-in launches stay until T45; fighters not built yet (Frazi, Nial, ...) are skipped.

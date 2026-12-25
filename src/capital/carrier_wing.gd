@@ -22,6 +22,8 @@ var strength: int = 0
 var lost: int = 0
 ## Hurt fighters that came home and stay aboard until the whole wing is.
 var resting: int = 0
+## One of its fighters docked though its recall was called off: it goes out again.
+var relaunch: bool = false
 ## Its fighters out, by ship instance id: {combatant, home} (`home`: hurt, on its own way home).
 var crew: Dictionary = {}
 ## Its fighters are due their orders again: something changed.
