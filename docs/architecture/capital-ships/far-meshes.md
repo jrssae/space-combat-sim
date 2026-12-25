@@ -35,6 +35,11 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   wireframes, outline solids, the shadow copy and the tier's early swap use it alone. Every hull has that one; the Omega has a
   nearer one too (files `_mid`, 24 k triangles asked on a grid of 768 cells, from 4.1 lengths: 7.0 km), as it costs the most to draw whole.
   `far_levels.problems` holds the order: farther, lighter, and no fade begun before the level before is whole.
+- **What is bright on the bow (Q336).** The Omega's near level keeps what lights the bow from afar, at no draw call and ten triangles. No
+  window is lit there: it is the 3 m bevel down each shield's front edge, which flashes when the star stands right, and the pale name
+  board. `FarLevel.kept` lays such faces over the skin as they are (a grid cell of 2.2 m rounds them off), and `FarLevel.marks` paints the
+  marks into the level's maps (`core/far_marks.py`: a picture as it is, a name as its bare board; no single letters, none of
+  one faction's marks). A glow map would shine on the dark side too. The far mesh has neither, so they fade out with the near level (12.2 to 14.9 km).
 - **Manifest.** The piece's `mesh.lods`, nearest first, each entry (the textured mesh's contract): `file`, `triangles`, `from_m` (7.9 hull lengths: an
   Omega at 13.5 km), `margin_m` (a tenth of it), the atlas and surfaces, `outline_iou`.
 - **The swap.** `RenderPiece` adds a node a level (`far_nodes`; the last is `far_node`, `FarMesh`) with `visibility_range_begin` at `from_m` and `VISIBILITY_RANGE_FADE_SELF` over the

@@ -18,6 +18,8 @@ and where the game swaps it in (``from_m`` and ``margin_m``).
 
 from __future__ import annotations
 
+import dataclasses
+import json
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -26,6 +28,7 @@ from typing import Any
 
 import numpy as np
 
+from . import far_marks
 from .budgets import CLASS_BUDGETS
 from .color import linear_to_srgb, srgb_to_linear
 from .decimate import decimate
@@ -69,6 +72,7 @@ NEAREST_CHUNK = 2_000_000  # samples per pass of the nearest search, to bound it
 NEIGHBOUR_REACH = 3  # bake buckets searched around a texel whose own has no paint
 SRGB_KEYS = ("albedo", "emissive")
 NO_SURFACE = -1  # a sample that shapes the skin and has no paint to give (``FarCare.prepare``)
+HULL_PIECE = "hull"  # the piece the marks are on
 TIP_DIRECTIONS = 300  # ways out a hull's outermost points are looked for: about 12 degrees apart
 TIP_REACH, TIP_SPACING = 1.0 / 13.0, 1.0 / 50.0  # round each tip a point in every cell of this size is held too, in shares of the hull's longest side
 
@@ -92,11 +96,15 @@ class FarCare:
     """What a hull may ask of its far mesh beyond the standard one. ``hold_tips`` keeps the skin's outermost points and some round them where
     they are, for a hull whose blades and stalks the thinning would shorten or notch (``held_points``). ``by_area`` weighs the paint by surface, for a hull with many tiny bright faces
     (window panes), which otherwise count as much as the wall round them and run together into a white patch. ``prepare`` changes the samples
-    before the skin is cut, given the triangles' corners, the samples and the cell in metres (``far_backing.with_backs``)."""
+    before the skin is cut, given the triangles' corners, the samples and the cell in metres (``far_backing.with_backs``). ``kept`` are boxes
+    whose faces are laid over the skin as they are, and ``marks`` the hull's marks and their atlas to paint in (``FarLevel``), both in the
+    piece's frame."""
 
     hold_tips: bool = False
     by_area: bool = False
     prepare: Callable[[np.ndarray, Samples, float], Samples] | None = None
+    kept: tuple[tuple[np.ndarray, np.ndarray], ...] = ()
+    marks: tuple[Sequence[Mapping[str, Any]], Mapping[str, Any]] | None = None
 
 
 def far_triangles(ship_class: str) -> int:
@@ -545,6 +553,21 @@ def thinned(vertices: np.ndarray, faces: np.ndarray, triangles: int, full: tuple
     return tried[0]
 
 
+def with_kept(vertices: np.ndarray, faces: np.ndarray, corners: np.ndarray, boxes: Sequence[tuple[np.ndarray, np.ndarray]],
+              proud_m: float) -> tuple[np.ndarray, np.ndarray]:
+    """The skin with the full piece's triangles (``corners``) that lie wholly in one of ``boxes`` laid over it, ``proud_m`` off their own
+    plane so the skin does not cover them."""
+    for lo, hi in boxes:
+        kept = corners[((corners >= lo) & (corners <= hi)).all(axis=(1, 2))]
+        if not len(kept):
+            raise ValueError(f"no face of the piece lies in the box {tuple(lo)} to {tuple(hi)} that a far level keeps")
+        normal = np.cross(kept[:, 1] - kept[:, 0], kept[:, 2] - kept[:, 0])
+        kept = kept + proud_m * (normal / np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-30))[:, None, :]
+        faces = np.concatenate([faces, np.arange(3 * len(kept)).reshape(-1, 3) + len(vertices)])
+        vertices = np.concatenate([vertices, kept.reshape(-1, 3)])
+    return vertices, faces
+
+
 # --- the whole step ------------------------------------------------------------------------------------------------------
 def _surface_files(surface: Mapping[str, Any]) -> dict[str, str]:
     low = surface.get("detail", {}).get("low", {}) if isinstance(surface.get("detail"), Mapping) else {}
@@ -586,6 +609,7 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     full = (corners.reshape(-1, 3), np.arange(len(corners) * 3).reshape(-1, 3))
     vertices, faces, iou = thinned(vertices, faces, triangles, full, outline_px(length_m, from_m), MIN_BIT_CELLS * grid.cell,
                                     care.hold_tips)
+    vertices, faces = with_kept(vertices, faces, corners, care.kept, 0.5 * grid.cell)
 
     # Faceted: every face its own corners, so the flat normal map shades it as the plates it stands for.
     corner_pos = vertices[faces]
@@ -608,6 +632,9 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     texels = np.flatnonzero(buffers.filled.reshape(-1))
     baked = bake(buffers.position.reshape(-1, 3)[texels], buffers.normal.reshape(-1, 3)[texels], visible, values,
                  max(1.5 * packed.texel_m, 0.5 * grid.cell), grid.lo)
+    if care.marks is not None:
+        baked = far_marks.paint(baked, buffers.position.reshape(-1, 3)[texels], buffers.normal.reshape(-1, 3)[texels], packed.texel_m,
+                                2.0 * grid.cell, *care.marks, out_dir)
     mean_albedo = baked["albedo"].mean(axis=0)
 
     stem = far_name(Path(str(entry["file"])).stem, suffix)
@@ -686,11 +713,22 @@ def add_far_meshes(out_dir: Path, manifest: dict[str, Any], ship_class: str, atl
         for level, share in zip(levels, shares, strict=True):
             named = suffix if level.suffix == FAR_SUFFIX else level.suffix
             lod, written = build_far(out_dir, piece["mesh"], share[name], far_from_m(length, level.lengths), length, atlas_px,
-                                     level.cells or cells, named, care)
+                                     level.cells or cells, named, _care_of(level, care, manifest, out_dir) if name == HULL_PIECE else care)
             lods.append(lod)
             files += written
         piece["mesh"]["lods"] = lods
     return files
+
+
+# ``care`` with what ``level`` asks for the hull piece, moved from the authored frame into the piece's.
+def _care_of(level: FarLevel, care: FarCare, manifest: Mapping[str, Any], out_dir: Path) -> FarCare:
+    if level.kept:
+        offset = np.asarray(manifest.get("centroid_offset", (0.0, 0.0, 0.0)), dtype=np.float64)
+        care = dataclasses.replace(care, kept=tuple((np.asarray(lo) - offset, np.asarray(hi) - offset) for lo, hi in level.kept))
+    if level.marks:
+        hardpoints = json.loads((Path(out_dir) / "hardpoints.json").read_text(encoding="utf-8"))
+        care = dataclasses.replace(care, marks=(hardpoints["marks"], hardpoints["mark_atlas"]))
+    return care
 
 
 def add_far_mesh(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas_px: int = ATLAS_PX,
@@ -719,4 +757,4 @@ def without_heavier(out_dir: Path, manifest: dict[str, Any], files: Sequence[Pat
 
 
 __all__ = ["FAR_FROM_LENGTHS", "atlas_size", "FAR_MARGIN_SHARE", "FAR_SHARE", "FAR_SUFFIX", "FarCare", "add_far_mesh", "add_far_meshes", "build_far", "far_from_m", "far_name",
-           "far_triangles", "grid_cells", "held_points", "outline_iou", "outermost", "outline_px", "piece_shares", "sample", "skin", "with_edge_band"]
+           "far_triangles", "grid_cells", "held_points", "outline_iou", "outermost", "outline_px", "piece_shares", "sample", "skin", "with_edge_band", "with_kept"]

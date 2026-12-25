@@ -279,6 +279,27 @@ class FarMeshTests(unittest.TestCase):
             self.assertEqual((folder / far["file"]).read_bytes(), (self.dir / self.lod["file"]).read_bytes(), "the far mesh is cut from the whole piece")
             self.assertEqual(far, self.lod)
 
+    def test_a_level_keeps_faces_whole_and_takes_the_marks(self) -> None:
+        """The box round the fin's side puts its two triangles over the skin, in the authored frame; the far mesh stays as it was."""
+        mark = {"normal": [1.0, 0.0, 0.0], "up": [0.0, 1.0, 0.0], "position": [20.0, 0.0, 0.0], "height_m": 8.0, "colour": [1.0, 1.0, 1.0],
+                "placard": {"colour": [1.0, 1.0, 1.0]}}
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            for folder in (a, b):
+                (Path(folder) / "hardpoints.json").write_text(json.dumps({"marks": [mark], "mark_atlas": {"widths": [0.6]}}), encoding="utf-8")
+            plain = self._levels(Path(a), levels=(FarLevel(4.0, 1200, 128, "mid"), FarLevel()))[0]["lods"]
+            fin_side = ((0.7, 14.0, -21.0), (0.8, 46.0, 41.0))
+            asked = self._levels(Path(b), levels=(FarLevel(4.0, 1200, 128, "mid", kept=(fin_side,), marks=True), FarLevel()))[0]["lods"]
+            self.assertEqual(asked[0]["triangles"], plain[0]["triangles"] + 2)
+            self.assertEqual(asked[1], plain[1])
+            corners = np.asarray(read_glb(Path(b) / "toy_mid.glb").primitives[0].positions, dtype=float).reshape(-1, 3)
+            proud = 0.5 * LENGTH / 128
+            self.assertEqual(int(np.isclose(corners[:, 0], 0.75 + proud, atol=1e-3).sum()), 6, "off the skin by half a cell")
+            bright = [int((read_png(Path(folder) / "toy_mid_albedo.png")[..., :3].min(axis=2) > 200).sum()) for folder in (a, b)]
+            self.assertEqual(bright[0], 0)
+            self.assertGreater(bright[1], 20, "the board's paint")
+            with self.assertRaisesRegex(ValueError, "no face"):
+                self._levels(Path(a), levels=(FarLevel(kept=(((90.0, 0.0, 0.0), (91.0, 1.0, 1.0)),)),))
+
     def test_the_standard_level_is_byte_identical(self) -> None:
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             plain, files = self._levels(Path(a))

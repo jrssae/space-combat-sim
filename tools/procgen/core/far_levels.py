@@ -15,16 +15,22 @@ FAR_SUFFIX = "far"  # the far mesh's files are the piece's own name with this af
 FAR_FROM_LENGTHS = 7.9  # the swap, in hull lengths: an Omega (1 714 m) fades over 12.2 to 14.9 km, about 100 px long on 1 080 lines
 FAR_MARGIN_SHARE = 0.1  # the cross-fade either side of the swap, a share of its distance
 
+Vec = tuple[float, float, float]
+
 
 @dataclass(frozen=True)
 class FarLevel:
     """One level: it takes over ``lengths`` hull lengths off, with ``triangles`` over all pieces (None: the class's far triangles), its
-    skin cut on a grid of ``cells`` along the hull (None: the build's), its files named after the piece's with ``suffix``."""
+    skin cut on a grid of ``cells`` along the hull (None: the build's), its files named after the piece's with ``suffix``. ``kept`` are boxes round the hull piece's
+    faces that go into the level as they are, over the skin (corner and corner, in the hull's own authored frame): a narrow bevel that
+    flashes in the star's light, which the grid would round off. ``marks`` paints the hull's marks into its maps (``far_marks``)."""
 
     lengths: float = FAR_FROM_LENGTHS
     triangles: int | None = None
     cells: int | None = None
     suffix: str = FAR_SUFFIX
+    kept: tuple[tuple[Vec, Vec], ...] = ()
+    marks: bool = False
 
 
 STANDARD: tuple[FarLevel, ...] = (FarLevel(),)

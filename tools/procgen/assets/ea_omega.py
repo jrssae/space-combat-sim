@@ -61,15 +61,17 @@ from ..styles.ea_capital import DEFAULT_LOOK
 from ..styles.ea_omega import ea_omega as ea_omega_style
 
 ASSET_ID = "ea_omega"
-GENERATOR_VERSION = 3
+GENERATOR_VERSION = 4
 SHIP_CLASS = "capital"
 LENGTH_M = om.LENGTH_M
 DRUM_SPIN_RAD_S = 0.1  # about a third of a g at the arms' bodies, a turn a minute as the show's
 REST_DRUM_DEG = 90.0  # the rotating section at rest: its arms up and down, the kit's pose (M10-T68)
 ATLAS_PX = 4096
 # It draws 85 k triangles in two dozen parts, so a nearer level stands in for it from 7 km on, about 190 pixels long: cut on a grid twice as
-# fine as the far mesh's, or its outline would show.
-FAR_LEVELS = (far_levels.FarLevel(lengths=4.1, triangles=24_000, cells=768, suffix="mid"), far_levels.FarLevel())
+# fine as the far mesh's, or its outline would show. It keeps what is bright on the bow: the bevel down each shield's front edge, 3 m wide,
+# which flashes in the star's light, and the name board and the emblem.
+SHIELD_BEVELS = tuple(((min(side * 63.5, side * 66.4), -63.0, 185.0), (max(side * 63.5, side * 66.4), 57.0, 192.0)) for side in (1, -1))
+FAR_LEVELS = (far_levels.FarLevel(lengths=4.1, triangles=24_000, cells=768, suffix="mid", kept=SHIELD_BEVELS, marks=True), far_levels.FarLevel())
 
 # Blast energies (docs/assets-capital.md, "Sections, mounts and blasts": 5e6 J a point of D0; a capital's rows).
 BLAST_J = {"magazine": 5.0e6 * 1800.0, "fuel": 5.0e6 * 1200.0, "reactor": 5.0e6 * 4500.0}
