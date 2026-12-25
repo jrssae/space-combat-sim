@@ -28,7 +28,7 @@ from . import capital as cp
 from . import capital_fittings as fittings
 from . import capital_solids as cs
 from .ea_hyperion import Flood
-from .ea_nova_marks import BEACON_RED, FLOOD_LAMP, FLOOD_RGB, NAME_INK, PROBE_TIP_M, TIP_RED, _linear
+from .ea_nova_marks import BEACON_RED, FLOOD_LAMP, FLOOD_RGB, NAME_INK, PROBE_TIP_M, TIP_PALE, _linear
 from .ea_omega import PANEL
 
 RIGHT = (1.0, 0.0, 0.0)
@@ -49,9 +49,9 @@ POST_TIP = (27.82, 19.17, 113.17)  # the starboard upper post's tip round the la
 
 
 def post_lamps() -> tuple[cp.Hardpoint, ...]:
-    """The lamps at the tips of the four posts round the launch bay, points the game draws as it does the Nova's (``CapitalTipLights``)."""
+    """The warm yellow lamps at the tips of the four posts round the launch bay, points the game draws as it does the Nova's (``CapitalTipLights``)."""
     x, y, z = POST_TIP
-    return tuple(fittings.tip_light(f"tip_post_{row}_{side}", (sx * x, sy * y, z), (0.0, 0.0, -1.0), TIP_RED, PROBE_TIP_M)
+    return tuple(fittings.tip_light(f"tip_post_{row}_{side}", (sx * x, sy * y, z), (0.0, 0.0, -1.0), TIP_PALE, PROBE_TIP_M)
                  for row, sy in (("top", 1.0), ("low", -1.0)) for side, sx in (("r", 1.0), ("l", -1.0)))
 
 

@@ -210,7 +210,7 @@ func _post_lamps_lit(cap: CapitalShip) -> int:
 	return lit
 
 
-func test_the_posts_round_its_bay_carry_red_lamps_that_go_out_with_a_disabled_ship() -> void:
+func test_the_posts_round_its_bay_carry_yellow_lamps_that_go_out_with_a_disabled_ship() -> void:
 	var cap: CapitalShip = _spawn_broadside(RENEGADES)
 	if cap == null:
 		return
@@ -221,7 +221,8 @@ func test_the_posts_round_its_bay_carry_red_lamps_that_go_out_with_a_disabled_sh
 	assert_eq(_post_lamps_lit(cap), 4, "all lit")
 	for i: int in cap.tip_lights.places.size():
 		var tint: Color = cap.tip_lights.drawn(i)
-		assert_gt(tint.r, 10.0 * maxf(tint.g, tint.b), "red")
+		assert_between(tint.g / tint.r, 0.6, 0.85, "warm yellow, neither red nor white")
+		assert_lt(tint.b, 0.5 * tint.g, "with little blue")
 	assert_true(cap.scuttle())
 	await _fly(cap.hulk_stages.lights_fade_s + 0.6, func() -> bool: return not cap.hulk_stages.lights_fading())
 	assert_eq(_post_lamps_lit(cap), 0, "out with its other lights")

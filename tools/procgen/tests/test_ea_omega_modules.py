@@ -15,6 +15,7 @@ from tools.procgen.core import floating
 from tools.procgen.core.geometry import Mesh
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_omega_fidelity as fid
+from tools.procgen.parts import ea_omega_marks as marks
 from tools.procgen.styles.ea_capital import DEFAULT_LOOK, ea_capital
 from tools.procgen.tests import beam_checks
 from tools.procgen.tests import omega_fixture as fx
@@ -49,7 +50,7 @@ class OmegaModuleTests(unittest.TestCase):
             ahead = np.all((corners.max(axis=1) > lo) & (corners.min(axis=1) < hi), axis=1)
             self.assertFalse(bool(ahead.any()), f"{m.name} stands ahead of the bay")
 
-    def test_a_small_red_lamp_stands_at_the_tip_of_each_post_round_the_bay(self) -> None:
+    def test_a_small_yellow_lamp_stands_at_the_tip_of_each_post_round_the_bay(self) -> None:
         """Four posts reach out ahead of the bay's corners; each carries one lamp on its foremost end, in the bay's own section, so that the
         two go together, and out of the way of what flies through the mouth."""
         lamps = [(m, h) for m in cp.with_twins(eo.modules()) for h in m.hardpoints if h.params.get("role") == "tip"]
@@ -61,6 +62,7 @@ class OmegaModuleTests(unittest.TestCase):
             x, y, z = (float(v) for v in h.position)
             corners.add((x > 0.0, y > eo.om.BAY_Y))
             self.assertEqual(m.section, bay.section, h.name)
+            self.assertEqual(h.params["colour"], list(marks.TIP_PALE), "the Nova's warm yellow")
             points = m.part.mesh.vertices[m.part.mesh.faces].reshape(-1, 3)
             post = points[np.hypot(points[:, 0] - x, points[:, 1] - y) < 1.5]
             tip = float(post[:, 2].min())
@@ -70,9 +72,6 @@ class OmegaModuleTests(unittest.TestCase):
             np.testing.assert_allclose(0.5 * (end.min(0) + end.max(0))[:2], (x, y), atol=0.05, err_msg=f"{h.name}: on the post's middle")
             self.assertGreater(abs(y - eo.om.BAY_Y), hh + h.params["radius_m"], f"{h.name}: beside the way out")
             self.assertLess(abs(x), hw + 1.0, h.name)
-            red, green, blue = h.params["colour"]
-            self.assertGreater(red, 0.9, h.name)
-            self.assertLess(max(green, blue), 0.1, f"{h.name}: red, not amber")
             self.assertTrue(0.8 <= h.params["radius_m"] <= 1.6, f"{h.name}: about as wide as its post")
         self.assertEqual(len(corners), 4, "one at each corner")
 
