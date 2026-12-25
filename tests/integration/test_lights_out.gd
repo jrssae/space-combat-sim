@@ -261,10 +261,13 @@ func test_an_open_bays_hall_is_lit_while_a_craft_goes_through_it() -> void:
 	assert_false(hall.is_empty(), "the Omega's hall is seen from outside")
 	var lamp: LightEmitter = ship.bay_lamps.emitters[0]
 	var energy: float = lamp.energy
+	assert_true(_tips_lit(ship), "the lamps on the posts round its mouth")
 	ship.lights.on = false
 	assert_eq(lamp.energy, 0.0, "dark at rest")
+	assert_false(_tips_lit(ship), "its posts too")
 	ship.lights.set_bay_in_use(bay, true)
 	assert_eq(lamp.energy, energy, "lit for the craft")
+	assert_false(_tips_lit(ship), "but not its posts, which are seen from outside")
 	var lit_halls: int = 0
 	for node: Node in hall:
 		lit_halls += _glowing(_surfaces(node as GeometryInstance3D)).size()
@@ -277,6 +280,8 @@ func test_an_open_bays_hall_is_lit_while_a_craft_goes_through_it() -> void:
 	ship.lights.set_bay_in_use(bay, false)
 	assert_eq(lamp.energy, 0.0, "and dark after it")
 	assert_eq(_glowing(_drawn(ship)), [] as Array[String])
+	ship.lights.on = true
+	assert_true(_tips_lit(ship), "lit again with the switch")
 
 
 func test_a_disabled_ships_lights_stay_out_whatever_the_switch_says() -> void:

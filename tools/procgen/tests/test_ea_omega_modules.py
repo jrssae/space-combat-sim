@@ -49,6 +49,33 @@ class OmegaModuleTests(unittest.TestCase):
             ahead = np.all((corners.max(axis=1) > lo) & (corners.min(axis=1) < hi), axis=1)
             self.assertFalse(bool(ahead.any()), f"{m.name} stands ahead of the bay")
 
+    def test_a_small_red_lamp_stands_at_the_tip_of_each_post_round_the_bay(self) -> None:
+        """Four posts reach out ahead of the bay's corners; each carries one lamp on its foremost end, in the bay's own section, so that the
+        two go together, and out of the way of what flies through the mouth."""
+        lamps = [(m, h) for m in cp.with_twins(eo.modules()) for h in m.hardpoints if h.params.get("role") == "tip"]
+        self.assertEqual(sorted(h.name for _, h in lamps), ["tip_post_low_l", "tip_post_low_r", "tip_post_top_l", "tip_post_top_r"])
+        bay = next(m for m in eo.modules() if m.name == "bay_fore")
+        hw, hh = 0.5 * eo.om.BAY_MOUTH[0], 0.5 * eo.om.BAY_MOUTH[1]
+        corners = set()
+        for m, h in lamps:
+            x, y, z = (float(v) for v in h.position)
+            corners.add((x > 0.0, y > eo.om.BAY_Y))
+            self.assertEqual(m.section, bay.section, h.name)
+            points = m.part.mesh.vertices[m.part.mesh.faces].reshape(-1, 3)
+            post = points[np.hypot(points[:, 0] - x, points[:, 1] - y) < 1.5]
+            tip = float(post[:, 2].min())
+            self.assertLess(tip, eo.om.BAY_MOUTH_Z - 50.0, f"{h.name}: on a post, well ahead of the mouth")
+            self.assertAlmostEqual(tip - z, 1.0, delta=0.1, msg=f"{h.name}: just past the post's tip, so that the post never hides it")
+            end = post[post[:, 2] < tip + 0.1]
+            np.testing.assert_allclose(0.5 * (end.min(0) + end.max(0))[:2], (x, y), atol=0.05, err_msg=f"{h.name}: on the post's middle")
+            self.assertGreater(abs(y - eo.om.BAY_Y), hh + h.params["radius_m"], f"{h.name}: beside the way out")
+            self.assertLess(abs(x), hw + 1.0, h.name)
+            red, green, blue = h.params["colour"]
+            self.assertGreater(red, 0.9, h.name)
+            self.assertLess(max(green, blue), 0.1, f"{h.name}: red, not amber")
+            self.assertTrue(0.8 <= h.params["radius_m"] <= 1.6, f"{h.name}: about as wide as its post")
+        self.assertEqual(len(corners), 4, "one at each corner")
+
     def test_shots_fly_down_the_hall_to_its_back_wall(self) -> None:
         """The hall is open to its back wall (413 m, the Agamemnon's): no collision but the hall's own stands in it."""
         hw, hh = 0.5 * eo.om.BAY_MOUTH[0] - 1.0, 0.5 * eo.om.BAY_MOUTH[1] - 1.0
