@@ -296,6 +296,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T213](m10/T213.md) | E | Control settings: sensitivity, inversion, mapping pages (Q322) | - | Opus | in progress |
 | [T214](m10/T214.md) | A | A flown ship's beams switch on and off, on any charge (Q323) | T168, T211 | Opus | in progress |
 | [T215](m10/T215.md) | A | The free look turns all the way round the ship (Q327) | T212 | Opus | in progress |
+| [T216](m10/T216.md) | A | Gravity drives brighten under thrust: Vorchans, Avioki, Primus, Flyer (Q330) | T26, T27, T31 | Opus | in progress |
 | [T217](m10/T217.md) | A | One group at a time has the way into a gate | T116 | Opus | in progress |
 | [T218](m10/T218.md) | A | Recalled fighters always dock and can launch again | T116, T210 | Opus | in progress |
 | [T219](m10/T219.md) | A | A ship's own jump point is four times as wide as its larger side | T183, T209 | Opus | in progress |
