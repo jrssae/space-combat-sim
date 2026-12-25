@@ -12,6 +12,8 @@ const HELD_M: float = 0.5
 ## Clear space kept round the Asimov's box for a neighbour or a buoy, m: covers its box sitting up to 32 m off its origin and
 ## a small craft's own half length.
 const ASIMOV_CLEAR_M: float = 100.0
+## How far from every hull a `goto` to a buoy leaves the player, m.
+const GOTO_CLEAR_M: float = 30.0
 
 var _rate_backup: int = 60
 var _scale_backup: float = 1.0
@@ -87,10 +89,10 @@ func test_the_big_hulls_never_overlap_and_each_ship_has_a_name() -> void:
 	for i: int in caps.size():
 		assert_false(caps[i].targetable.display_name.is_empty(), "%s has a contact name" % caps[i].get_meta(&"line_up_type"))
 		for j: int in range(i + 1, caps.size()):
-			# Their boxes must not meet: the gap along the row is more than the two halves' lengths.
-			var gap: float = caps[i].global_position.distance_to(caps[j].global_position)
-			var reach: float = caps[i].half_extents().z + caps[j].half_extents().z
-			assert_gt(gap, reach, "%s and %s do not overlap" % [caps[i].get_meta(&"line_up_type"), caps[j].get_meta(&"line_up_type")])
+			# Their boxes must not meet, in one row or across two.
+			var box: AABB = caps[i].global_transform * (caps[i] as CapitalShip).outline()
+			assert_false(box.intersects(caps[j].global_transform * (caps[j] as CapitalShip).outline()), "%s and %s do not overlap" % [
+					caps[i].get_meta(&"line_up_type"), caps[j].get_meta(&"line_up_type")])
 	for c: Combatant in main.scenario_ships:
 		assert_false(c.display_name.is_empty(), "%s has a contact name" % main.ships.type_of(c))
 		assert_false(c.targetable == null, "%s can be targeted by name" % c.display_name)
@@ -122,6 +124,29 @@ func test_the_asimov_parks_clear_of_its_row_as_a_civilian() -> void:
 		var at: Vector3 = liner.to_local(node.global_position)
 		var inside: bool = absf(at.x) < reach.x and absf(at.y) < reach.y and absf(at.z) < reach.z
 		assert_false(inside, "%s stands clear of the Asimov (%.0f m along it)" % [node.name, at.z])
+
+
+## The console's `goto` stands the player off a buoy, along the row: no buoy may bring them into a hull.
+func test_goto_at_every_buoy_ends_clear_of_every_hull() -> void:
+	if _skipped():
+		return
+	var main: Main = await _line_up()
+	var goto_point := main.find_child("NavGoto", true, false) as NavGoto
+	assert_gt(main.buoys.size(), 10, "a buoy for each faction")
+	for buoy: NavBuoy in main.buoys:
+		assert_eq(goto_point.go(buoy.display_name), "", buoy.display_name)
+		var player: Vector3 = main.ship.global_position
+		for cap: CapitalBody in main.scenario_capitals:
+			var box: AABB = (cap as CapitalShip).outline()
+			_assert_clear(cap, box, player, "%s from the %s" % [buoy.display_name, cap.get_meta(&"line_up_type")])
+		for c: Combatant in main.scenario_ships:
+			var size: Vector3 = FleetData.size_of(main.ships.type_of(c))
+			_assert_clear(c.ship, AABB(-0.5 * size, size), player, "%s from %s" % [buoy.display_name, c.display_name])
+
+
+func _assert_clear(hull: Node3D, box: AABB, player: Vector3, what: String) -> void:
+	var at: Vector3 = hull.to_local(player)
+	assert_gt(at.distance_to(at.clamp(box.position, box.end)), GOTO_CLEAR_M, what)
 
 
 # The line-up's peace is the scenario's: once its scene is gone, the next world (a test's or a game's) has the file's
