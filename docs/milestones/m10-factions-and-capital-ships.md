@@ -287,18 +287,18 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | not started |
 | [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | not started |
 | [T206](m10/T206.md) | A | A ship calls its jump to its allies (Q317) | T204, fleet logic | Opus | not started |
-| [T207](m10/T207.md) | A | The player's own jump point: autopilot target (Q319) | T201 | Opus | not started |
+| [T207](m10/T207.md) | A | The player's own jump point: autopilot target (Q319) | T201 | Opus | in progress |
 | [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | not started |
 | [T209](m10/T209.md) | F | Big ships stay inside the vortex (Q319) | - | Opus | not started |
 | [T210](m10/T210.md) | A | Capital handling, one baseline: the raider carrier's (Q320) | T201 | Opus | not started |
-| [T211](m10/T211.md) | A | Forward guns cross at the target's true range (Q321) | T169 | Opus | not started |
-| [T212](m10/T212.md) | A | The chase camera behind every big hull, and a distance setting (Q322) | T168 | Opus | not started |
-| [T213](m10/T213.md) | E | Control settings: sensitivity, inversion, mapping pages (Q322) | - | Opus | not started |
+| [T211](m10/T211.md) | A | Forward guns cross at the target's true range (Q321) | T169 | Opus | in progress |
+| [T212](m10/T212.md) | A | The chase camera behind every big hull, and a distance setting (Q322) | T168 | Opus | in progress |
+| [T213](m10/T213.md) | E | Control settings: sensitivity, inversion, mapping pages (Q322) | - | Opus | in progress |
 | [T214](m10/T214.md) | A | A flown ship's beams switch on and off, on any charge (Q323) | T168, T211 | Opus | not started |
-| [T215](m10/T215.md) | A | The free look turns all the way round the ship (Q327) | T212 | Opus | not started |
+| [T215](m10/T215.md) | A | The free look turns all the way round the ship (Q327) | T212 | Opus | in progress |
 | [T217](m10/T217.md) | A | One group at a time has the way into a gate | T116 | Opus | in progress |
 | [T218](m10/T218.md) | A | Recalled fighters always dock and can launch again | T116, T210 | Opus | in progress |
-| [T219](m10/T219.md) | A | A ship's own jump point is four times as wide as its larger side | T183, T209 | Opus | not started |
+| [T219](m10/T219.md) | A | A ship's own jump point is four times as wide as its larger side | T183, T209 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | not started |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | not started |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
