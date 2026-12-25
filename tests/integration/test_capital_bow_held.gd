@@ -19,7 +19,8 @@ const STOPS_AT_S: float = 90.0
 const ENGAGE_SHARE: float = 0.7
 ## The nearest a hull may come, in shares of the range it fights from, by scene: of those that brake hard, and of those with weak thrusters.
 ## (Where the foe comes at it, or crosses from nearer than that, it is the foe that closes in.)
-## A foe that comes on at 50 m/s gains on every hull, which opens out at 40 at most: the shorter its range, the larger a share that is.
+## A foe that comes on at 50 m/s gains on every hull at its range, for that opens out at 40 at most. Large hulls match it from 1 to 2 km on;
+## a Sunhawk or a Shadow scout still loses ground when the scene ends.
 const NEAREST: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.8, &"crosses": 0.5, &"comes": 0.4, &"stops": 0.4}
 const NEAREST_WEAK: Dictionary[StringName, float] = {&"still": 0.95, &"fights": 0.95, &"crosses": 0.6, &"comes": 0.5, &"stops": 0.6}
 
