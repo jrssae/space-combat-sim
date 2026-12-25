@@ -35,6 +35,10 @@ The STL has no tail fin; the tall swept side shape is the upswept wing tip. It h
   wing's trailing edge, readable at 60 m; the nozzles glow pink-white. Option sheet of the last round:
   `centauri_shuttle_option_sheet.png`; D2's views: `shots/centauri_shuttle_d2_top.png`, `_d2_60m.png`.
 
+- **Shine: dull, as in the stills.** The paint is rough (0.65, drifting by 0.07 over 1.5 m), the gold 0.57 at 0.7 metal, the nozzles 0.55; a fifth of
+  the hulls' clear coat at roughness 0.8 (`coat`), and a weak mirror (`glint.specular` 0.2), so the violet keeps its color where the star
+  lies ahead. The numbers are at the top of `styles/centauri_shuttle.py`.
+
 ## T58 first-build hardpoints (historical)
 
 No docking_ports entry; the shuttle lands in a bay (Q93).

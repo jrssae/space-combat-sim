@@ -26,6 +26,14 @@ WINDOW_SRGB = 0x1A1530
 RUNNING_LIGHT_SRGB = 0xFF3418  # the lamps along the trailing edges in the stills: red with an orange tinge
 BRASS_SRGB = 0xB8913E  # the strip down the spine
 
+# The shine: dull paint, as in the stills, where no part of the hull glints. The paint's roughness drifts a little, so what sheen is left lies in
+# soft patches; COAT is the share and the roughness of the hulls' clear coat, GLINT how strongly the paint mirrors a light (0.5: as any paint does).
+PAINT_ROUGHNESS = 0.65
+GOLD_ROUGHNESS = 0.57
+NOZZLE_ROUGHNESS = 0.55
+COAT = {"share": 0.2, "roughness": 0.8}
+GLINT = {"specular": 0.2}
+
 
 @dataclass(frozen=True)
 class Look:
@@ -46,12 +54,12 @@ def _style(name: str, hull: int, dark: int, gold: int) -> Style:
         "hull": Material(f"{name}_hull", capture_albedo(hull), paneled=True),
         "hull_panel": Material(f"{name}_hull_panel", capture_albedo(hull), paneled=True),
         "hull_dark": Material(f"{name}_hull_dark", capture_albedo(dark), paneled=True),
-        "stripe": Material(f"{name}_gold", capture_albedo(gold), metallic=0.7),
+        "stripe": Material(f"{name}_gold", capture_albedo(gold), metallic=0.7, roughness=GOLD_ROUGHNESS),
         "hazard": Material(f"{name}_hazard", capture_albedo(gold)),
         "hazard_dark": Material(f"{name}_hazard_dark", capture_albedo(dark)),
         "canopy_glass": Material(f"{name}_canopy", capture_albedo(WINDOW_SRGB), metallic=0.3),
         "canopy_frame": Material(f"{name}_canopy_frame", capture_albedo(dark), metallic=0.5),
-        "nozzle": Material(f"{name}_nozzle", capture_albedo(0x3A3448), metallic=0.8),
+        "nozzle": Material(f"{name}_nozzle", capture_albedo(0x3A3448), metallic=0.8, roughness=NOZZLE_ROUGHNESS),
         "nozzle_throat": Material(f"{name}_throat", capture_albedo(0x141218), metallic=0.8, emissive=lin(GLOW_SRGB), emissive_strength=3.0),
         "barrel": Material(f"{name}_barrel", capture_albedo(0x3A3448), metallic=0.7),
         "bore": Material(f"{name}_bore", capture_albedo(0x141218)),
@@ -60,7 +68,8 @@ def _style(name: str, hull: int, dark: int, gold: int) -> Style:
     }
     # Smooth paint: no generated hatches, little wear; the patches and a fine speckle carry the surface.
     return Style(name=name, materials=mats, panel_size_m=1.2, hatch_fraction=0.0, panel_tint_jitter=0.0, edge_wear=0.12,
-                 streaks=0.03, grime=0.04, extra={"bare_metal": 0.0, "smudge": 0.05, "speckle": 0.05, "paint_roughness": 0.5, "rivets": 0.0})
+                 streaks=0.03, grime=0.04, extra={"bare_metal": 0.0, "smudge": 0.05, "speckle": 0.05, "paint_roughness": PAINT_ROUGHNESS,
+                                            "metal_finish": {"noise_m": 1.5, "noise_rough": 0.07}, "rivets": 0.0})
 
 
 def _lit(style: Style, colour: int) -> Style:
