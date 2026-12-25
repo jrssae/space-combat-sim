@@ -244,6 +244,13 @@ native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radiu
   batteries. `GunSounds` maps a weapon to its shot (particle cannons, beams, missiles: none); `CapitalGuns.shot_fired` and the
   grid's `StationGrid.SOUND_NAME` feed it. In play a ship's (a turret's, a grid mount's) next shot fades its last tail out in
   40 ms (`ShotTails`; `AudioDirector.play_shot(..., owner)`), so each holds at most two voices; every shot is ±4 % off pitch.
+- **Capitals' event sounds (M10-T156).** `CapitalSounds` (`src/audio/capital_sounds.gd`, the director's) plays a hull's
+  `launch`, `bay_doors` and `breakup` slots (`HullSounds`): a craft flying free of its bay or cradle (`CarrierDock.launched`),
+  at the craft; a roll-up door starting to open or shut (`BayDoorNode.moving`, once a move), at the door; a wreck's section
+  blowing (`CapitalWrecks.blast_set_off`), at the blast. The first section's blast is the death's: a hull with a `death`
+  sound plays that there and `breakup` from the second on. It hears a capital from `DestructionDirector.capital_watched`.
+  Launches and doors are culled as shots are (3 km) and a hangar's or door's next sound fades its last; a blast is heard to
+  6 km and rings out. Every hull's three slots are still `none`, which is silent.
 - **Culling (T37)** is §18.26.
 - **One loudness reference and the mix (M8-T12).** Every generated sound is written at -20 LUFS (BS.1770 K-weighting, 50 ms
   blocks every 12.5 ms, gated at -70 LUFS and 10 LU under; a loop read circularly), never above -1 dBFS:

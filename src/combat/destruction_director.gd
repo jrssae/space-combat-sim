@@ -46,6 +46,8 @@ signal player_destroyed(info: HitInfo)
 signal respawn_due
 ## A capital stand-in was destroyed (it has left play) (M4-T23).
 signal capital_destroyed(capital: CapitalBody, info: HitInfo)
+## A capital came into play for the first time (`watch_capital`).
+signal capital_watched(capital: CapitalBody)
 ## A station was destroyed (M10-T65, Q72): its blast is drawn and set off; the wreck stays. A mission that needs it fails.
 signal station_destroyed(station: Station)
 ## A mine's explosion was drawn as an explosion at `at` (M7-T64): once a tick, so a chain sounds as one blast.
@@ -167,6 +169,7 @@ func watch_capital(cap: CapitalBody) -> void:
 		return
 	_watched_capitals.append(cap)
 	cap.damageable.destroyed.connect(_on_capital_destroyed.bind(cap))
+	capital_watched.emit(cap)
 
 
 ## Reacts to this station's death from now on (M10-T65): its blast drawn at its level of detail and set off. Twice is harmless.

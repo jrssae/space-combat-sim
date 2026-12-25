@@ -1,0 +1,69 @@
+class_name CapitalSounds
+extends RefCounted
+## The capital ships' event sounds, each the hull's own choice (`HullSounds`; a slot at `none` is silent) and heard where it
+## happens:
+## - `launch`: a fighter or shuttle flies free of its bay or cradle (`CarrierDock.launched`), at the craft, in the bay's mouth.
+## - `bay_doors`: a roll-up door starts to open or to shut (`BayDoorNode.moving`), at the door.
+## - `breakup`: a section of a wreck blows (`CapitalWrecks.blast_set_off`), at the blast. The first section's blast is the
+##   death's, so a hull that names a `death` sound plays that one there and this from the second section on.
+##
+## They play on the `AudioDirector`'s pooled voices as guns do: none is taken beyond earshot, and a hangar's next launch or a
+## door's next move fades its last out (`ShotTails`). A section's blast rings to its end. Nothing here runs per tick: it only
+## answers signals, bound to the ship's id, so a ship that is gone is no error.
+
+var _audio: AudioDirector = null
+
+
+func _init(audio: AudioDirector) -> void:
+	_audio = audio
+
+
+## Hears every capital `destruction` watches, those in play already too, and its World's wrecks.
+func connect_to(destruction: DestructionDirector) -> void:
+	if not destruction.capital_watched.is_connected(watch):
+		destruction.capital_watched.connect(watch)
+	if _audio.is_inside_tree():
+		for node: Node in _audio.get_tree().get_nodes_in_group(CapitalShip.GROUP):
+			watch(node as CapitalBody)
+	var wrecks: CapitalWrecks = CapitalWrecks.of(destruction.world)
+	if wrecks != null and not wrecks.blast_set_off.is_connected(_on_section_blast):
+		wrecks.blast_set_off.connect(_on_section_blast)
+
+
+## Hears `capital`'s launches and bay doors from now on. Twice is harmless.
+func watch(capital: CapitalBody) -> void:
+	var ship := capital as CapitalShip
+	if ship == null:
+		return
+	var id: int = ship.get_instance_id()
+	for dock: CarrierDock in [ship.hangar, ship.pads]:
+		if dock != null and not dock.launched.is_connected(_on_launched):
+			dock.launched.connect(_on_launched.bind(id, dock.get_instance_id()))
+	for door: BayDoorNode in ship.bay_doors.values():
+		if not door.moving.is_connected(_on_door_moving):
+			door.moving.connect(_on_door_moving.bind(id, door.get_instance_id()))
+
+
+func _on_launched(craft: Ship, ship_id: int, dock_id: int) -> void:
+	var sound: StringName = _sound_of(ship_id, "launch")
+	if sound != &"":
+		_audio.play_shot(sound, craft.global_position, 0.0, GunSounds.jitter(), dock_id)
+
+
+func _on_door_moving(_opening: bool, at: Vector3, ship_id: int, door_id: int) -> void:
+	var sound: StringName = _sound_of(ship_id, "bay_doors")
+	if sound != &"":
+		_audio.play_shot(sound, at, 0.0, 1.0, door_id)
+
+
+func _on_section_blast(at: Vector3, _spec: BlastSpec, breakup: CapitalBreakup) -> void:
+	var sound: StringName = HullSounds.sound(breakup.type_id, "breakup", &"")
+	if sound == &"" or (breakup.blasts == 1 and HullSounds.sound(breakup.type_id, "death", &"") != &""):
+		return
+	_audio.play_shot(sound, at, 0.0, GunSounds.jitter(), 0, AudioDirector.VOICE_RANGE_M)
+
+
+# What the capital `ship_id` plays for `slot`, &"" for nothing or when it is gone.
+static func _sound_of(ship_id: int, slot: String) -> StringName:
+	var ship := instance_from_id(ship_id) as CapitalShip if is_instance_id_valid(ship_id) else null
+	return HullSounds.sound(ship.type_id, slot, &"") if ship != null else &""

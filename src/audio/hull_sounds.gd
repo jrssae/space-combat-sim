@@ -9,7 +9,7 @@ extends RefCounted
 ## - `engine`: `{"main": ..., "rcs": ...}`, the pods' voice and the jets' (the jets are heard on the player's ship only).
 ## - `guns`: weapon id -> sound, one row per loadout weapon and the ship's fixed gun (`ShipSpec.weapon`, when it has muzzles).
 ## - `turrets`: a hull whose hardpoints list turrets; `interceptors`: weapon id -> sound, a capital's batteries.
-## - `launch`, `bay_doors`, `breakup` (capitals) and `death` (every hull).
+## - `launch`, `bay_doors`, `breakup` (capitals; `CapitalSounds` plays them) and `death` (every hull).
 ## Some parts have no event that plays them yet (`CAPITAL_UNWIRED`, the beams' and launchers' kinds): those stay `none` until
 ## their hook is written, and `problems` says so. A hull with no block (a loadout hull not built yet) plays the library's sound
 ## for each part, as every hull did before the blocks. Pure but for `hull_of`, `parts_of` and `named_sounds`.
@@ -19,7 +19,7 @@ const SHIP_SLOTS: Array[String] = ["engine", "guns", "turrets", "death"]
 const CAPITAL_SLOTS: Array[String] = ["engine", "guns", "interceptors", "launch", "bay_doors", "death", "breakup"]
 const ENGINE_PARTS: Array[String] = ["main", "rcs"]
 ## Capital slots no event plays yet: `none` until `AudioDirector` gets their hook.
-const CAPITAL_UNWIRED: Array[String] = ["engine", "launch", "bay_doors", "breakup"]
+const CAPITAL_UNWIRED: Array[String] = ["engine"]
 ## The weapon kinds whose shots `AudioDirector` hears on a capital (`CapitalGuns.shot_fired`); beams, missiles, torpedoes and
 ## mines have no hook yet.
 const WIRED_GUN_KINDS: Array[String] = ["bolt_light", "bolt_medium", "bolt_fixed", "bolt_heavy"]

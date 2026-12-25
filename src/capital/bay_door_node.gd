@@ -4,6 +4,10 @@ extends MultiMeshInstance3D
 ## housing when told to open. A thin adapter; the rules are in `BayDoors`. The door rolls on the physics tick, as the ships
 ## that wait for it fly, so it is where the sim thinks it is at any sim speed and frame rate; a frame only draws it.
 
+## It starts to roll open (`opening`) or shut, `at` its middle (World-local): once a move, never for a door set in place
+## (`snap`, `hold`), one told what it does already or one with no power.
+signal moving(opening: bool, at: Vector3)
+
 ## Past this the shutter is not drawn: the bay's mouth is under a pixel from that far, so its red cannot show either.
 const DRAW_RANGE_M: float = 20000.0
 
@@ -87,9 +91,13 @@ func is_open() -> bool:
 func set_open(open: bool) -> void:
 	if power <= 0.0:
 		return
-	_target = 1.0 if open else 0.0
+	var target: float = 1.0 if open else 0.0
+	var starts: bool = target != _target
+	_target = target
 	_was = amount
 	_settle()
+	if starts and is_rolling() and is_inside_tree():
+		moving.emit(open, global_position)
 
 
 ## Jumps to open or shut at once (a test, or a freshly spawned hull).

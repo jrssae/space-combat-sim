@@ -28,7 +28,7 @@ One folder per area; a class is one file with the same name in snake case.
 | `src/input/` | Pad and keyboard to commands; control profiles | `InputAdapter`, `InputSource`, `GodotInputSource`, `FlightCommand`, `CombatCommand`, `UiCommand`, `PilotCommand`, `ControlProfile` |
 | `src/rendering/` | Meshes from manifests, lights, LODs and far drawing, post effects, the per-frame passes | `MeshAssets`, `LightRig`, `LightPicker`, `LodSwitcher`, `FarProp`, `FramePasses`, `PostEffects`, `RenderStatus`, `ShaderWarmup` |
 | `src/environment/` | Sky, stars, planets and sun in scaled space | `SpaceEnvironment`, `StarField`, `SkyFollower`, `ScaledSpace`, `PlanetLook` |
-| `src/audio/` | Buses, engine voices, gun sounds | `AudioDirector`, `EngineVoices`, `GunSounds` |
+| `src/audio/` | Buses, engine voices, gun sounds, capitals' event sounds | `AudioDirector`, `EngineVoices`, `GunSounds`, `CapitalSounds` |
 | `src/frontend/` | Boot, the menus, the loading screen, the debrief | `Boot`, `FrontEnd`, `MenuFrame`, `LoadingScreen`, `SettingsScreen`, `ControlsScreen` |
 | `src/console/` | The debug console's pure parts and its two canvas layers | `ConsoleRegistry`, `ConsoleUI`, `FpsCounter`, `ConsoleLogger` |
 | `src/perf/` | The native core facade, the brain batch, the library loader, the stand-ins (`perf/standins/`), benchmarks | `SimCore`, `BrainBatch`, `NativeLib`, `NativeBrains`, `StandinDirector`, `BenchRunner`, `PerfProbe`, `LoadWatch`, `WorkerMarker` |

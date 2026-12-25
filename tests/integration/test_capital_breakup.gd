@@ -124,7 +124,7 @@ func test_a_magazine_blowing_plays_the_plan_outward_with_the_reactor_last() -> v
 	if b == null:
 		return
 	var sources: Array[String] = []
-	_wrecks().blast_set_off.connect(func(_at: Vector3, spec: BlastSpec) -> void: sources.append(String(spec.source)))
+	_wrecks().blast_set_off.connect(func(_at: Vector3, spec: BlastSpec, _b: CapitalBreakup) -> void: sources.append(String(spec.source)))
 	assert_eq(b.names[b.plan.order[0]], "magazine", "the magazine went first")
 	assert_eq(b.blasts, 1, "its blast at once")
 	assert_eq(BlastResolver.blasts - started, 1, "landed in the death's tick")
