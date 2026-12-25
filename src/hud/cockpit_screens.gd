@@ -8,8 +8,10 @@ extends Node3D
 ## their state changes.
 
 ## A screen's texels per metre: about one texel per pixel at 1080p from the eye, a little over so that text stays sharp.
+## A cabin whose screens stand nearer the eye names its own (`texels_per_m` in the hardpoints).
 const PIXELS_PER_M: float = 1200.0
 const BACKGROUND: Color = Color(0.008, 0.012, 0.012)
+const TINT_SHADER: Shader = preload("res://src/hud/cockpit_screen_tint.gdshader")
 ## A dark lamp keeps this share of its lit colour, so the row reads as lamps.
 const LAMP_DARK_SHARE: float = 0.10
 const LAMP_SURFACE_PREFIX: String = "ef_cockpit_ind_"
@@ -149,7 +151,7 @@ func _make_view(id: StringName, entry: Dictionary) -> ScreenView:
 	view.viewport.handle_input_locally = false
 	view.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var world_size: Vector2 = entry["size"]
-	view.viewport.size = Vector2i((world_size * PIXELS_PER_M).round())
+	view.viewport.size = Vector2i((world_size * float(entry.get("texels_per_m", PIXELS_PER_M))).round())
 	view.canvas = ScreenCanvas.new()
 	view.canvas.name = "Canvas"
 	view.canvas.size = Vector2(view.viewport.size)
@@ -161,7 +163,7 @@ func _make_view(id: StringName, entry: Dictionary) -> ScreenView:
 	view.mesh.mesh = screen_outline_mesh(world_size, float(entry["corner"]))
 	view.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	view.mesh.material_override = _screen_material(view.viewport)
+	view.mesh.material_override = _tinted_material(view.viewport, entry["tint"]) if entry.has("tint") else _screen_material(view.viewport)
 	add_child(view.mesh)
 	return view
 
@@ -204,6 +206,15 @@ func _screen_material(viewport_node: SubViewport) -> StandardMaterial3D:
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	material.cull_mode = BaseMaterial3D.CULL_BACK
 	material.albedo_texture = viewport_node.get_texture()
+	return material
+
+
+# A cockpit whose people draw their instruments in one color: the picture's brightness in `tint`; its reds, the warnings, stay red.
+func _tinted_material(viewport_node: SubViewport, tint: Color) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = TINT_SHADER
+	material.set_shader_parameter("picture", viewport_node.get_texture())
+	material.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	return material
 
 

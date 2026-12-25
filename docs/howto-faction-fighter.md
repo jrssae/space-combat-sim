@@ -4,8 +4,8 @@ A map and a checklist for adding one pooled AI fighter (T40, T41, T42 and later)
 it names; you should not need T38's or T39's commits. **Update this file in the same commit as any change to the fighter
 pipeline.** `tools/procgen/tests/test_howto_faction_fighter.py` checks that every repo path named here exists.
 
-Three worked examples, all complete: the Frazi `narn_frazi` (the model's own faces, "The STL path" below), the Nial `minbari_nial` (radial build, superior
-fighter), the Sky Serpent `drazi_sky_serpent` (newest, on par with the Starfury). Copy the one whose shape and role are
+Three worked examples, all complete: the Frazi `narn_frazi` (the model's own faces, "The STL path" below), the Nial `minbari_nial` (its fan model's own faces, a
+cockpit, superior fighter), the Sky Serpent `drazi_sky_serpent` (newest, on par with the Starfury). Copy the one whose shape and role are
 nearest. Their as-built records in `docs/assets-fighters.md` are the best reference for what "done" looks like.
 
 ## 0. Confirm with the maintainer before building
@@ -78,7 +78,7 @@ reversed Sky Serpent (Q112).
    (`tools/procgen/tests/mesh_checks.py`), never a fixed outline number: its floor follows its swap distance (0.95 for a near swap,
    down to 0.80) and its large shapes must hold (Q145, `docs/assets-capital/shared.md`, "Far meshes").
 3. **Game side:** ShipSpec, gun, pilot, catalogue, loadout, showcase, death effect, unit and Python tests. Gun muzzles get a
-   modelled bore; the hardpoint sits at its mouth (the Nial's `_gun_rail` and `_bore`). The catalogue entry sets `"wing": true`
+   modelled bore; the hardpoint sits at its mouth (the Nial's `minbari_nial_source.bored`). The catalogue entry sets `"wing": true`
    only for a Starfury or a Thunderbolt (Q120): any other fighter flies in no Starfury wing, and the player in it has no wingmen.
 4. **Checkpoint commit** once the model, spec and unit tests pass (T39 did one per fighter). **Every commit that changes the
    catalogue entry, the `.tres` or the hull's generator (a rebuild, a resize, a new part) regenerates `docs/catalogue/ships.md`**
@@ -150,8 +150,8 @@ reversed Sky Serpent (Q112).
     date, in the Done notes.
 
 **The STL path (M10-T148):** a fighter whose model has a redistributable license and fits the fighter budget whole or nearly
-(the raider fighter's 8 k triangles, the Frazi's 18 k) may draw the model's own faces instead of rebuilding them, as the strike
-carrier does (`docs/research/stl-as-the-model.md`, "How to build on the STL path"). The Frazi is the example: the model in
+(the raider fighter's 8 k triangles, the Frazi's 18 k) may draw the model's own faces instead of rebuilding them, as the Nial and
+the strike carrier do (`docs/research/stl-as-the-model.md`, "How to build on the STL path"). The Frazi is the example: the model in
 `assets/source/<id>/` (Git LFS, `NEEDS_SOURCE` in `tools/procgen/assets/__init__.py`), its shells named in a measured table,
 `tools/procgen/parts/narn_frazi_source.py` reads and mends it, `tools/procgen/parts/narn_frazi_hull.py` names parts, paints and collision. Take the mass
 from the skin that shows, not every shell's area. Give such a hull a far mesh (`FighterFiles.far_mesh`) and the style's `clean_edges`.
@@ -187,8 +187,7 @@ ships keep their cockpit and gun work either way.
 - **The 90 % rule cannot see a reversed hull.** Turned end for end, a fore-and-aft hull scores the same top, side and front IoU,
   so the mapping's `--aft` sign is the maintainer's call (section 0), not a measurement; a cockpit-looking end on the STL is no
   proof. T39 built the Sky Serpent bulb first; T93 turned it cone first (Q112), which moved its guns, drive, canopy and eye. T39
-  also built the Nial fork first; its fix round turned it bulb first (Q113) by building in the measured frame and turning the
-  placed parts end for end (`minbari_nial.turned`), so the measured tables stayed as they were.
+  also built the Nial fork first; its fix round had to turn it bulb first (Q113).
 - **Balance at `Engine.time_scale` 1.** Fights at 6 lean differently, and the tier never fires at 6 (its rates count physics ticks).
 - **Tuning runs need `--fixed-fps 60`** (headless), as every T38 and T39 measurement used.
 - **Hold a reference to the `ShipSpec`** while overriding it in a script, or the cached resource is freed and the overrides are

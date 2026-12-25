@@ -39,7 +39,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `minbari_flyer` | minbari | civilian | 40.0 x 18.4 x 8.2 | 300 | fixed `minbari_flyer_plasma` | no | no |
 | `narn_frazi` | narn | fighter | 22.0 x 11.0 x 4.6 | 320 | fixed `frazi_gun` | no | no |
 | `centauri_sentri` | centauri | fighter | 22.3 x 36.0 x 9.5 | 430 | fixed `sentri_gun` | no | no |
-| `minbari_nial` | minbari | fighter | 22.2 x 7.7 x 7.9 | 380 | fixed `nial_fusion` | no | no |
+| `minbari_nial` | minbari | fighter | 16.0 x 7.4 x 6.9 | 380 | fixed `nial_fusion` | no | no |
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
 | `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 7000 | none | no | no |
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 12600 | none | yes | no |

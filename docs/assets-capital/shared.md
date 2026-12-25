@@ -385,7 +385,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 |---|---|---|---|---|---|---|---|---|
 | `narn_frazi` | T38 | Frazi | **22** (Q188) | | 16.8 (TE 1.1; TBP) | y/x/z | 11.0 x 4.6 | |
 | `centauri_sentri` | T38 | Sentri | **22.25** | TE 1.1; TBP | 22.26 (SotG) | x/y/z | 36.0 x 9.5 | Span wider than length; TE's drawing agrees (about 38 m) |
-| `minbari_nial` | T39 | Nial | **22.23** | TE 1.1 ("Minbari Fighter"); TBP | | y/x/z | 7.7 x 7.9 | **"Liara"**: no such craft on TBP or the web (the nearest name is the *Liandra*, a 160 m Ranger ship); the file's three-armed fighter is the Nial |
+| `minbari_nial` | T39, T114 | Nial | **16** (Q214) | [the chart](chart-lengths.md) | 22.23 (TE 1.1, "Minbari Fighter"; TBP) | turned 22 degrees on its print plate | 7.4 x 6.9 | |
 | `drazi_sky_serpent` | T39 | Sky Serpent | **19.12** | TE 1.1 ("Drazi Fighter"); TBP; FN (19 m) | 15.3 (ITF); 30 (SotG, a two-seat variant) | y/x/z | 13.1 x 4.7 | |
 | `brakiri_falkosi` | T40 | Falkosi | **15** | SotG (est.) | | y/x/z | 12.1 x 8.7 | The only figure |
 | `drakh_raider` | T40 | Drakh raider | **200** (Q188; crew unknown, capital framework) | MD ("light raider", est.) | 76.2 (MD "heavy raider") | y/x/z | 9.1 x 8.6 | |
@@ -463,7 +463,7 @@ is the approved length unless noted.
 | `drakh_carrier` | `Drakh carrier 7km.STL` | `+x +z -y` | bow at the prongs |
 | `narn_frazi` | `Narn_Fighter.stl` | `-x +z +y` | bow at the gun barrels |
 | `centauri_sentri` | `Centari_Sentri_Fighter.stl` | `+y +z +x` | |
-| `minbari_nial` | `Minbari_Nial_22m.stl` | `-x +z +y` | bow at the petalled bulb (Q113; T39 had `+x +z -y`, fork first) |
+| `minbari_nial` | `Minbari_Nial_support2.stl` | stands on its tail, 22 degrees off upright (`parts/minbari_nial_source.py`, `FRAME`) | bow at the petalled bulb (Q113) |
 | `drazi_sky_serpent` | `Drazi_Sky_serpant_fighter_19m.stl` (19.12 m, Q106) | `-x +z +y` | bow at the pointed cone (Q112; T39 had `+x +z -y`, bulb first) |
 | `brakiri_falkosi` | `Brakiri_Falkosi_fighter.STL` | `-x +z +y` | |
 | `drakh_raider` | `Drakh_Fighter_215m.stl` | `-x +z +y` | |

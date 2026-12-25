@@ -75,7 +75,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `ISA Whitestar 266m.stl` | isa_whitestar | capital | thing:4297684 "ISA Destroyer class White Star" | Badhaircut55 | unknown | unknown | README points here; the 2023 archive shows no license. The earlier Cults3D model forbids AI use |
 | `Minbari_Flyer_diplomat_transport_40m.stl` | minbari_flyer | civilian | thing:4238760 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Minbari_Nial_22m.stl` | minbari_nial | fighter | thing:4354480 | unconfirmed | CC BY [R] | yes | Replaced as the Nial's reference by the file below |
-| `Minbari_Nial_support2.stl` | minbari_nial | fighter | thing:4220670 | Badhaircut55 (the maintainer, 2026-12-23) | CC BY-NC-SA 4.0 (maintainer, Q139) | yes |  |
+| `Minbari_Nial_support2.stl` | minbari_nial | fighter | thing:4220670 | Badhaircut55 (the maintainer, 2026-12-23) | CC BY-NC-SA 4.0 (maintainer, Q139) | yes | The hull is this model since M10-T114; in Git LFS |
 | `Minbari_Sharlin_cruiser_1600m.stl` | minbari_sharlin | capital | none found |  | unknown | unknown |  |
 | `Narn_Fighter 16.8m.stl` | narn_frazi | fighter | thing:4238801 "Narn Frazi V2" | Badhaircut55 | CC BY-NC-SA 4.0 [R] (maintainer, Q146) | yes | The page credits upstream models (B5 X3 mod, a Celestia model, Hard Light); see Caveats |
 | `Narn Gquon battlecruiser 1400m.stl` | narn_gquan | capital | none found |  | unknown | unknown |  |

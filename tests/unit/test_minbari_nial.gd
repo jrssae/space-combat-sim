@@ -1,7 +1,7 @@
 extends GutTest
 ## The Minbari Nial as a pooled AI fighter (M10-T39, Q106): its catalogue entry, its `ShipSpec` against the Starfury's (superior:
-## faster and nimbler on its gravitic drive, its retros as strong as its mains), its gun against T03's loadout row, and its mass
-## and inertia against the hull the generator derived them from. The hardpoint checks skip, saying why, without the generated asset.
+## faster and nimbler on its gravitic drive, its retros as strong as its mains), its gun against T03's loadout row, and the pushes
+## its handling rests on. The hardpoint checks skip, saying why, without the generated asset.
 
 const TYPE: StringName = &"minbari_nial"
 const LOADOUTS: String = "res://data/capitals/loadouts.json"
@@ -57,7 +57,7 @@ func test_its_combat_numbers_are_its_loadout_rows() -> void:
 	assert_almost_eq(spec.weapon.shot_interval_s, float(row["cycle_s"]) / float(row["barrels"]), 1e-6)
 	var sustained: float = spec.weapon.capacitor_recharge_per_s / spec.weapon.capacitor_cost_per_shot * spec.weapon.damage
 	assert_almost_eq(sustained, float(row["damage"]) / float(row["cycle_s"]), 0.01)
-	assert_false(spec.has_cockpit_interior)
+	assert_true(spec.has_cockpit_interior, "a cabin of its own")
 
 
 # Mostly green with a hint of yellow, greener than the Sky Serpent's (maintainer, 2026-11-30).
@@ -92,16 +92,31 @@ func test_it_flies_faster_and_nimbler_than_the_starfury_on_a_gravitic_drive() ->
 	assert_almost_eq(nial.fuel_capacity_kg, 2.0 * nial.pod_main_thrust / nial.exhaust_velocity * 600.0, 100.0, "ten minutes of mains")
 
 
-func test_its_mass_and_inertia_are_the_hulls() -> void:
+# The mass it flies and rams with is a design value, kept when its hull was rebuilt smaller; the built data tells the hull's own.
+func test_its_handling_stayed_when_its_hull_grew_smaller() -> void:
+	var spec: ShipSpec = _spec()
+	assert_eq([spec.mass, spec.inertia], [39400.0, Vector3(934800, 912200, 172600)])
+	assert_eq(spec.engine_idle_glow, 0.2, "coasting, its tail keeps a fifth of its light")
 	var hp: Dictionary = _hardpoints()
 	if hp.is_empty():
 		pending("minbari_nial is not generated (%s)" % GEN_ASSETS_HINT)
 		return
-	var spec: ShipSpec = _spec()
-	assert_eq(spec.mass, float(hp["mass_kg"]))
-	var estimate: Array = hp["inertia_estimate_kg_m2"]
-	for axis: int in 3:
-		assert_almost_eq(spec.inertia[axis], float(estimate[axis]), 0.002 * float(estimate[axis]), "inertia axis %d" % axis)
+	assert_between(float(hp["mass_kg"]), 20000.0, 27000.0, "the 16 m hull's own mass at the Starfury's areal density")
+	for pod: Dictionary in hp["pods"]:
+		for nozzle: String in ["main", "retro"]:
+			var from_centre: Array = pod[nozzle]["position"]
+			assert_almost_eq(absf(float(from_centre[0])), 0.1 if nozzle == "main" else 0.25, 1e-4, "%s: how hard one side alone turns it" % nozzle)
+			assert_almost_eq(float(from_centre[1]), float(hp["center_of_mass"][1]), 1e-4, "%s: and it does not pitch it" % nozzle)
+
+
+func test_its_braking_is_drawn_by_its_paddles_and_not_before_its_window() -> void:
+	var hp: Dictionary = _hardpoints()
+	if hp.is_empty():
+		pending("minbari_nial is not generated (%s)" % GEN_ASSETS_HINT)
+		return
+	var layout: ThrusterLayout = ThrusterLayout.from_dict(hp, Vector3.ZERO)
+	for pod: int in layout.pod_count():
+		assert_true(layout.retro_drawn_by_ports(pod), "pod %d" % pod)
 
 
 func test_its_hardpoints_carry_two_drive_pods_three_cannons_and_its_loadout() -> void:

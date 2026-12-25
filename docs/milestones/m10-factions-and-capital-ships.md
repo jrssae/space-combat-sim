@@ -199,7 +199,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | not started |
 | [T112](m10/T112.md) | E | Fleeing civilians stop short of a station | T100 | Opus | in progress |
 | [T113](m10/T113.md) | - | Shorter test times (moved from M9-T32) | M9's merge into `m10` | Opus | done |
-| [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | not started |
+| [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | in progress |
 | [T115](m10/T115.md) | E | Traffic control | M9.6-T14, T101 | Opus | in progress |
 | [T116](m10/T116.md) | E | Traffic control at the gates | T115 | Opus | done |
 | [T117](m10/T117.md) | E | Traffic control at the bays | T115 | Opus | in progress |

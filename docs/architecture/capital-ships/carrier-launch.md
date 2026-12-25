@@ -33,7 +33,7 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
 - **Bays** (`BayBerths`, from `hardpoints.json` `bays`). Each bay gives cradles nose out of its mouth on its floor (a third of the
   mouth under the exit point): a bay with a lift (the Nova, Q71) `elevator_abreast` (3) lanes side by side in `elevator_rows` (2)
   rows 14 m apart on the lift; a big hall
-  (the Omega) `lanes` (3) at its back; a bay with `berths` (the Asimov's) that many mid-hall; any other one
+  (the Omega) `lanes` (3; the White Star 1, since its Nials leave in line) at its back; a bay with `berths` (the Asimov's) that many mid-hall; any other one
   mid-hall (the Hyperion's single-fury bays, Q58).
   A bay with `break_up` (the G'Quan's halls, whose lanes lie between its lasers: 1 up from the upper, -1 down from the lower, Q243)
   sends each launch off to that side at `BayHolds.BREAK_DEG` (40 to 70 degrees) as soon as it is let go, and its craft coming home wait

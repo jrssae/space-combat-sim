@@ -113,8 +113,8 @@ Sounds are the other capitals' placeholders.
 - **Docking:** the collar looks straight down from the belly; the crew shuttle mates with it, nose down (`ship_docks.json`: any side but a
   hostile one). Not built yet: the collar that shows only when a craft comes, and the Flyer's lock, which its own model lacks.
 - **Balance** is M10-T90's. Its damage scale was set for a hull of 8 000 points; with 25 000 it is worth about one Omega.
-- **The Nial of today** is 22 m long: two do not fit nose to tail in the hall, and its fin's tip dips 0.6 m into the deck. M10-T114's 16 m
-  Nial fits.
+- **Its two Nials** (16 m) stand nose to tail in the hall with 0.7 m between them, 1.1 m at the walls and over the deck and 1.7 m under the roof. The
+  parking stands end about 0.5 m under their bellies. They leave one after the other down the middle (`lanes` 1 in `capitals.json`): side by side they touched.
 - **Tests:** `tests/integration/test_isa_whitestar.gd`, `tools/procgen/tests/test_isa_whitestar.py`; its turn in `test_warship_turns.gd`.
 
 ## Checks

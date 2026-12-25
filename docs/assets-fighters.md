@@ -10,7 +10,7 @@ This is a navigation index.
 
 - [Frazi (`narn_frazi`, M10-T38)](assets-fighters/ships/narn_frazi.md)
 - [Sentri (`centauri_sentri`, M10-T38)](assets-fighters/ships/centauri_sentri.md)
-- [Nial (`minbari_nial`, M10-T39)](assets-fighters/ships/minbari_nial.md)
+- [Nial (`minbari_nial`, M10-T39, rebuilt in M10-T114)](assets-fighters/ships/minbari_nial.md)
 - [Sky Serpent (`drazi_sky_serpent`, M10-T39, T93, T94, T96)](assets-fighters/ships/drazi_sky_serpent.md)
 
 ## Original heading map
@@ -23,9 +23,9 @@ Read [Frazi (`narn_frazi`, M10-T38)](assets-fighters/ships/narn_frazi.md).
 
 Read [Sentri (`centauri_sentri`, M10-T38)](assets-fighters/ships/centauri_sentri.md).
 
-### Nial (`minbari_nial`, M10-T39)
+### Nial (`minbari_nial`, M10-T39, rebuilt in M10-T114)
 
-Read [Nial (`minbari_nial`, M10-T39)](assets-fighters/ships/minbari_nial.md).
+Read [Nial (`minbari_nial`, M10-T39, rebuilt in M10-T114)](assets-fighters/ships/minbari_nial.md).
 
 ### Sky Serpent (`drazi_sky_serpent`, M10-T39, T93, T94, T96)
 

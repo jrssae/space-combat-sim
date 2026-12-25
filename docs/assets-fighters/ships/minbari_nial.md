@@ -1,76 +1,46 @@
-# Nial (`minbari_nial`, M10-T39)
+# Nial (`minbari_nial`, M10-T39, rebuilt in M10-T114)
 
-The Minbari Nial heavy fighter (Q106: superior to the Starfury). `tools/procgen/assets/minbari_nial.py` places parts from
-`parts/nial.py` in the Nial's paint on the Minbari texture pack (`styles/minbari_nial.py`), the hexagonal grid drawn by
-`layouts.nial()` on the reusable `layouts.hex_skin()` (Q45; the Sharlin, White Star, Victory and Flyer can wear it too). Outputs:
-`minbari_nial.glb`, its four maps and their `_low` set, the OBJ, four chunks, `hardpoints.json`, `manifest.json`. Game side:
-`assets/ships/minbari_nial.tres`, `assets/weapons/nial_fusion.tres`, `assets/ai/minbari_fighter.tres`, the catalogue entry
-`minbari_nial` (faction `minbari`, role fighter, finalized, pooled, look sheet `pool`), parked in `ship_showcase`'s row 5 behind
-the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's and the White Star's launches are T17). Its stealth
-(Q13) waits for T04 and T43.
+The Minbari Nial heavy fighter (Q106: superior to the Starfury), 16.0 m long, 7.39 m wide, 6.88 m high (Q214). It **draws the fan model's
+own faces** (Q255): "Minbari Nial" by Badhaircut55, thing:4220670, CC BY-NC-SA 4.0 (`docs/third-party.md`), in Git LFS as
+`assets/source/minbari_nial/Minbari_Nial_support2.stl`; without that file the asset is left out of a build and its tests skip.
+`tools/procgen/assets/minbari_nial.py` builds it, `parts/minbari_nial_source.py` reads the model, `parts/nial_cockpit.py` makes the cabin,
+`styles/minbari_nial.py` holds its paint and `layouts.nial()` its hexagons. Outputs: `minbari_nial.glb`, its four maps and their `_low` set, a
+far mesh, the OBJ, four chunks, `cockpit_interior.obj`, `hardpoints.json`, `manifest.json`. Game side: `assets/ships/minbari_nial.tres`,
+`assets/weapons/nial_fusion.tres`, `assets/ai/minbari_fighter.tres`, the catalogue entry `minbari_nial` (faction `minbari`, role fighter,
+finalized, pooled, look sheet `pool`), parked in `ship_showcase`. The Sharlin carries 15, the White Star 2. Its stealth is Q13's (T04, T43).
 
-- **Reference.** `references/Minbari Liara fighter.stl` at 22.23 m (the file's "Liara" is the Nial, Q49), mapping
-  `--right=-x --up=+z --aft=+y`: **the rounded, petalled bulb is the bow and the forked blades the stern** (the maintainer, Q113,
-  from `references/screenshots/M10 fighter review/nial_orientation.png`; T39 had it fork first, mapping `+x +z -y`, reading the one
-  dark still's beams as the Nial's own fire). The tables are written in the measured frame (the reference's ship frame from the
-  fork's tips at z = 0 towards the bulb, x and y on its box centre; the hull is built round an axis 0.043 m below it) and `turned`
-  end for end into the build frame (the needles' points at z = 0, +z aft). `manifest.centroid_offset` is (0, -0.055, 9.19).
-- **Shape.** Three-fold round the axis, as the reference: every part but the body is laid out in a radial plane (`parts/nial.py`:
-  `RadialStation` lofts at constant z through a unit ring, flat `plate`s, the `body` of revolution). The body, a 16-sided spindle
-  2.5 m across near the bow, twelve petals round the bulb and a mid-blue cap on its nose, its pointed tail sheathed in the glowing
-  drive; four rails along it (up, down, and down and out at -30 and 210 degrees), octagons growing towards the bow, aft the upper
-  and lower curving up into the fork whose two thin blades fill the curve, the side ones running aft as prongs; three fins at 120
-  degrees (90, -30, 210), each a 0.15 m plate with a glowing rim along its outer edge and a leaf across its tip (the fin pods; the
-  leaves' section a gull, a ridged lens with thin wings drooping to the axis, measured off the reference); twin spindles under the
-  lower leaves and on the top leaf's nose; a small leaf on each rail behind the fins (the side ones with twin spindles); two
-  spikes down and aft under the body; a needle forward from each lower leaf past the bulb (the bow-most points); the three gun rails' bow ends bored (below). 13 096 triangles.
-- **Fidelity (the 90 % rule).** Top 0.983, side 0.982, front 0.952 (with the bores; bulb first before them 0.984, 0.983, 0.951); length 1.000, width 0.999, height 0.999 of the model's
-  (`.venv/bin/python3 -I tools/refview/compare.py "references/Minbari Liara fighter.stl" minbari_nial --length 22.23 --right=-x
-  --up=+z --aft=+y`; overlays in `reports/refs/minbari_nial/compare/`; before Q113, fork first: 0.984, 0.984, 0.952). The front view needed the leaves' gull section
-  (a plain lens scored 0.888). Fighters need no per-part sections.
-- **Hardpoints** (Q113: everything with a direction follows the bulb). Three `muzzles` `top`, `left`, `right` just ahead of the
-  bow ends of the three rails 120 degrees apart round the bulb (90, -30, 210; the maintainer during the fix round, Q113: the
-  guns are in those three tubes round the cockpit window, the lower rail at 270 carries none), 1.51 m out from the axis, firing
-  along -Z (a fusion cannon in each, taking turns; T39 had them in the fins' pods). **Each gun rail is bored** (2026-11-30): its
-  rounded bow tip is cut back 0.08 m to a face with a 0.8 chamfer, and a round bore 0.30 m across (about 40 % of the rail's
-  0.71 m depth there) runs 0.30 m into it, a dark barrel (`bore`) whose floor glows faintly (`gun_glow`, the rims' violet at
-  0.8; the parts `bore_top`, `bore_r`, `bore_l`); deeper, the fins' bow edges would show through the floor. The muzzle sits 0.02 m
-  ahead of the bore's mouth (0.08 m aft of the solid tip's). The rails' collision and burial tests stay the whole rail's, so
-  the bores change neither; a `weapons` mount `guns` (kind
-  `gun`, weapon `nial_fusion`), checked against `loadouts.json` by `core/loadout.problems`; two `pods` `l` and `r`, the main at
-  the glowing drive's point inside the fork (gravitic: no plume, the drive's light) and the retro on the bulb's cap, facing
-  forward; twelve cosmetic `rcs` ports whose pilot tags cover every turn (up, down and outboard on the side prongs, up and down on
-  the lower leaves, outboard on the bulb); `nav_lights` past the lower leaves' outer edges, on the top leaf, a lamp over it, the
-  cabin glow at the eye, just over the bulb's nose where a pilot would look out; the centre of mass on the drive's line.
-- **What glows at the stern** (Q113). The body's pointed tail inside the fork, sheathed in the drive's emissive (`drive`, 1.6 m,
-  the mains' light at its point): it sits on the axis and the thrust line, where the cap sat at the other end, and the fork's
-  rails frame it from behind. The side prongs (0.05 m thick) and the fork's blades (flat plates, edge-on from astern) are too thin
-  to carry a glow. The bulb's cap no longer glows: it is the petals' mid blue.
-- **Collision.** 43 boxes named by part, square to each part's radial plane: the body in three, each rail along its fork curve,
-  the body and the bow, the fork's blades, the fin plates, each rim and leaf in two or three, the spindle pairs, the needles,
-  the spikes. They hold at least 97 % of the surface samples within 0.15 m and leave the gaps between the fins free.
-- **Chunks.** `hull`, `fin_top`, `fin_l`, `fin_r` (a fin with its rim, its leaf and what hangs on the leaf), each with its
-  textured mesh cut from the hull's and its `joint` 1 m out from the axis in its fin's plane; the hull on the centre of mass. The
-  `ShipSpec`'s `damage_layout` is `delta` (the lower fins lie past x = 1.8).
-- **Look** (Q106, Q107, Q108; judging it is (H)). The Minbari Flyer's family (`styles/minbari_flyer.py`, T58), as Q108 asks: a pale
-  grey-blue body (#B6C6E6) under the hexagonal grid (0.7 m cells, each a shade of its own, their thin dark seams the only dark lines
-  on it), purple (#9A7EDC) in soft waves over it, more on the faces turned up (the show's iridescence, painted, not a sheen); the
-  fork and the fins a clear blue (#5080E6) with a touch of the purple; the spindles, petals and spikes a mid blue (#4C66C0); the
-  Flyer's low-gloss paint (metallic 0.12, roughness 0.6), so the faces in shadow stay light. The fins' rims are pale lavender
-  (#C2B6F2) lit from within by lamps every 0.7 m along their crests (`Marking.flood`, 0.75 m pools, strength 2): a soft glow that
-  comes and goes along the rim and breaks on the hexagons' seams. The drive in the fork glows blue-white. Compared with the show's stills
-  and the Flyer (`references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png`, its last row the Flyer's build beside
-  the Nial; the stills themselves in the gitignored `reports/refs/minbari_nial/web/`): the first build was dark teal with white-hot
-  rims; Q107 brightened it to lavender; Q108 found it still too dark and took it to the Flyer's pale grey, purple and blue. Left
-  for (H): the show still is more saturated than the Flyer's family look; the still's fin pods read as rounded mouths where the
-  reference has pointed leaves; the fork's thin blades read dark edge-on in shadow.
-- **Budget (Q38, a fighter).** 13 096 triangles of 40 000 (the gun rails' sections doubled to 16 points so a round bore fits). One 2 048 px atlas with a 4 096 px normal map: 29.3 MB of 32. The low
-  set is a mip level down, its glow map included (Q52): 7.3 MB of 10. **Video memory measured** (oscar: Radeon R9 200 / Tahiti,
-  RADV, `forward_plus`, `scripts/model_sheet.sh` against the empty scene): 30 MB with the high set, 8 MB with the low.
-- **Mass and inertia from the hull** (as the Frazi's). The hull's area (474.5 m2) at the Starfury's areal density gives 39.4 t;
-  the inertia is that mass spread evenly over the visible skin: (934 800, 912 200, 172 600) kg m2, pitch and yaw alike (three-fold).
-  The drive's sheath (Q113) and the gun bores' walls added 0.2 t; the thrusts, torques and fuel below were rescaled with it so every
-  flight figure stays the same share of the Starfury's.
+- **The model.** The file is a print plate: two whole Nials standing on their tails, 22 degrees off upright, among their supports and a
+  base. One is taken by its shells (38 closed ones and the hidden ball in the nose, left out), turned upright and scaled. **The rounded, petalled
+  bulb is the bow** (Q113). The port side is the starboard one mirrored (the model's own sides differ by up to 3 mm), so the ship is exactly symmetric.
+  Frame: x to starboard, y up, z aft from the foremost point, x = y = 0 on the axis; `manifest.centroid_offset` is (0, -0.003, 5.51).
+- **Shape.** Three arms round the axis at 90, -30 and -150 degrees. The body, a spindle 2.55 m across with twelve petals round the bow, the
+  one round window inside them and a pointed tail; a rail along it on each arm, aft a prong beside the tail; a wing web out from each rail to a tube along
+  its outer edge; a paddle across the tube's bow with two open pods, a smaller one aft, and under that a pair of spindles.
+- **Fidelity.** `.venv/bin/python3 -I tools/refview/minbari_nial_score.py`: silhouettes top 0.999, side 1.000, front 0.998; thirteen sections, the
+  lowest 0.990; sizes exact; all 38 shells there; no two faces in one plane.
+- **Paint** (Q106 to Q108, Q337: as approved before). A pale grey-blue (#B6C6E6) with purple (#9A7EDC) in soft waves, more on the faces turned up; the
+  webs and the tail's prongs a clear blue (#5080E6); petals, pods and spindles a mid blue (#4C66C0); the tubes' outer faces pale lavender with a
+  soft line of violet light. **Hexagons 0.5 m across, faint, on the body, the webs and the big paddles alone**: round and thin parts are plain (Q337), since the
+  cells broke up on them. Metallic 0.12, roughness 0.68.
+- **The tail's light** (Q252, Q337). The body's point (z 14.3 to 15.9) glows blue-white, rising aft, and so, softer, does a small nozzle in each end of
+  the six spindles. No plume. It is painted as at **full thrust** (`DRIVE_STRENGTH` 5) in materials of its own, `nl_drive` and `nl_drive_nozzle`; coasting it
+  keeps a fifth ([the drive's light](../../assets-capital/engine-light.md)).
+- **Hardpoints.** Three `muzzles` `top`, `left`, `right`, 2 cm ahead of the round bores (0.30 m wide, 0.55 m deep, a faint light on the floor) in the
+  rails' bow ends, firing along -Z in turns; a `weapons` mount `guns` (`nial_fusion`). Two `pods`: the mains at the tail's point, the retros behind the window,
+  both as far off the axis as on the hull before (0.1 and 0.25 m), so thrust on one side turns the ship as it did. **The braking is drawn by the two open
+  pods on each lower paddle** (four `rcs` ports tagged `retro`): before the window it blinded the pilot. Twelve more cosmetic `rcs` ports on the paddles, the
+  small aft paddles and the body cover every pilot term. `nav_lights` on the paddles' tips; the cabin lamp's own color (`cabin_color`).
+- **Cockpit** (Q337; after `references/show/cockpits/minbari_nial/nial_cockpit_maintainer.png`). The eye is at (0, -0.045, 1.4), behind the dome. One round
+  window (28 degrees half angle) in a thick ring of raised plates inlaid with amber glyphs, white light segments round it, and walls clad in plates; **reddish
+  brown**, as in the show. The three screens sit in amber cartouches: your ship at 8 o'clock, the radar at 6, the target at 4. All of it stands inside
+  the hull's nose capsule. **Its light is baked**: `cockpit_shade` gives each corner how open it is, how it faces the window and the lamp over the pilot, and
+  the pools by the white segments; the OBJ carries it as vertex colors and `cockpit_shade.gdshader` draws it (`MeshMaterials.COCKPIT_SHADED`).
+- **Collision.** 42 boxes, square to each arm. **Chunks.** `hull`, `fin_top`, `fin_l`, `fin_r`; `damage_layout` `delta`.
+- **Budget (Q38, a fighter).** 32 386 triangles of 40 000; one 2 048 px atlas with a 4 096 px normal map, 29.3 MB of 32, the low set 7.3 MB of 10.
+  **Far mesh:** 1 238 triangles from 126 m, held by `assert_far_mesh_holds`.
+- **Room in the bays.** White Star, two in line: 1.1 m at the walls, 1.7 m over, 1.1 m under, 0.7 m between the two. Sharlin: about 4 m round one that leaves.
+- **Mass and inertia.** The game's are the 22 m ship's, **39.4 t** and (934 800, 912 200, 172 600) kg m2, kept with the thrusts so it flies and rams as it did
+  before the rebuild. The built data tells the new hull's own at the Starfury's areal density: 23.4 t and (408 500, 408 600, 108 800).
 - **Flight next to the Starfury's** (Q106: faster and nimbler, a gravitic drive):
 
   | | Nial | Starfury |
@@ -96,7 +66,7 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
   setting `beam_kind` back to none gives the bolts again. Architecture §22, "Fighter lances".
 - **Pilot.** `minbari_fighter`: the allied Starfury pilot's skill (0.7), aim, aggression and tactics, slower to break off (retreats
   below 20 % hull against 25 %). The Nial's edge is its ship, not its pilot.
-- **Balance (F1, Q107: the Nial stays dominant).** F1's Nial band is "the Nial wins at least 9 of 10" (docs/assets-capital.md;
+- **Balance (F1, Q107: the Nial stays dominant; the tables here and below were measured with the 22 m hull).** F1's Nial band is "the Nial wins at least 9 of 10" (docs/assets-capital.md;
   T03's 60 to 85 % was not reachable without numbers below the Starfury's). Measured with `tests/fixtures/scenarios/nial_fight.json`
   at `Engine.time_scale` 1 (`--fixed-fps 60`, headless), seeds 11 to 20, 300 s, a fight won by more ships left, then more hull:
 
@@ -129,17 +99,8 @@ the Sentris, `heavy_fighter_death`. No carrier launches it yet (the Sharlin's an
 
   Every term keeps full fidelity's win share; 2.8 is the smallest at which the Nials' share of the hits (54 %) and the
   Starfuries' losses stop rising. It stands with Q107's numbers (the measurement was at them).
-- **Tests.** `tools/procgen/tests/test_minbari_nial.py` (19: files, the low set's sizes, budget, the look (hexagons on every hull
-  part, lavender into blue-green, rims lit by lamps along them), dimensions, the 90 % compare where the model is present, three fins at 120 degrees,
-  the gull section, frames, exact x symmetry, chunks and joints, the drive, the cannons and the loadout, RCS terms, eye and lights,
-  mass and inertia, collision coverage and what it leaves free, determinism by SHA-256); `tests/unit/test_minbari_nial.gd`
-  (catalogue, combat numbers against the loadout rows, the bolts, the tier term, flight against the Starfury, mass and inertia
-  against the hardpoints, the thruster layout and chunks); the pilot in `tests/unit/test_ai_profile.gd`; the fight.
-- **Sheets.** `references/screenshots/M10-T39 Nial bulb first/nial_bulb_first.png` (Q113: the build's side and top beside the
-  STL's with the bow, muzzles, drive and retros marked, and GPU renders); `references/screenshots/M10-T39 Nial gun bores/nial_gun_bores.png`
-  (the three bores close up, from ahead, lit and dark); `references/screenshots/M10-T39 Nial/compare_visual/nial_compare_visual.png` (the show still, a fan blueprint and
-  the Sharlin and Flyer stills beside the build's three quarters, rear quarter, top, side and front, and the STL's renders) and its
-  `shots/`; `references/screenshots/M10-T39 Nial/sheet/` (the first look, before the recolour). Judging the look is (H).
-- **Known limits.** The reference's small fittings are simplified: the spikes' edge rods, the lower leaves' curled tips, the
-  upper rim's platform under the top leaf (built as part of the rim). Faces buried in other parts (the rails in the body, the
-  plates' roots) still take atlas space, which is why the texel is 2.5 cm.
+- **Tests.** `tools/procgen/tests/test_minbari_nial.py` (files, budget, look, sizes, each shell against the model, symmetry, frames, chunks, the drive's own
+  material, cannons and loadout, ports, cabin inside the nose and its baked light, collision, far mesh, determinism); `tests/unit/test_minbari_nial.gd`
+  (catalogue, combat numbers, bolts, tier term, flight against the Starfury, the kept handling, chunks); `tests/unit/test_ai_profile.gd`; the fight.
+- **Sheets.** `references/screenshots/M10-T114 minbari_nial/` (the show's stills, the old hull, the model and the build; the changed parts of the commit stage).
+- **Thrown out.** The hull of M10-T39 was placed from parts (`parts/nial.py`'s lofts) after `Minbari Liara fighter.stl`, 22.23 m; its record is this page's history in git.

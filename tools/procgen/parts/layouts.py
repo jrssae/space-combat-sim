@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
+from dataclasses import replace
 from typing import Any
+
+import numpy as np
 
 from ..core.seams import EMPTY, Cut, Feature, Hatch, Hexes, Hoop, Path, Plates, SeamLayout, every, rings, spokes
 from . import Part
@@ -331,11 +334,17 @@ def hex_skin(cell_m: float, tone: float, seed: int, sheen: float = 0.04, dark: f
                           Hexes(level=2, cell_m=cell_m, tone=0.0, sheen=0.0, dark=dark, seed=seed)])
 
 
-def nial(parts: Iterable[str], cell_m: float, tone: float) -> dict[str, SeamLayout]:
-    """The Nial fighter's parts (docs/assets-fighters.md, "Nial"): the hexagonal grid on every hull part, one seed for the
-    whole hull so the cells run on across the joins."""
+def nial(cell_m: float, tone: float, body_to_z: float, arms_deg: dict[str, float]) -> dict[str, SeamLayout]:
+    """The Nial fighter's parts (docs/assets-fighters.md, "Nial"): the hexagonal grid on its broad skins, the body as far aft as
+    ``body_to_z`` and each arm's web and paddle, drawn in the arm's own plane (``arms_deg``, its angle round the axis) so that all
+    three match. The round tubes and the thin tail parts stay plain: a cell is as wide as they are."""
     skin = hex_skin(cell_m, tone, 911)
-    return {name: skin for name in parts}
+    out = {"body": SeamLayout.of([replace(f, hi=(math.inf, math.inf, body_to_z)) for f in skin.groups[0][2]])}
+    for arm, deg in arms_deg.items():
+        a = math.radians(deg - 90.0)
+        turn = np.array([[math.cos(a), -math.sin(a), 0.0], [math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]])
+        out |= {f"{kind}_{arm}": skin.transformed(turn) for kind in ("web", "leaf")}
+    return out
 
 
 # --- Drazi --------------------------------------------------------------------------------------------------------------

@@ -111,10 +111,10 @@ less 2 degrees (`arcs.json`). The bulbs' numbers are those of the measurements f
 
 The two aftmost openings between the upper ribs, each side. Clear mouths face on and a run of 61 m from the lip to the back wall, 57 m of it clear before the inner door's frame:
 
-| Hall | Clear mouth, width by height | Room to spare round a Nial (22.2 m span) | Round a Flyer |
+| Hall | Clear mouth, width by height | Room to spare round a Nial (16 m long, 7.4 m span) | Round a Flyer |
 |---|---|---|---|
-| `bay_aft` | 29 by 17 m | 3.8 m | 3.8 m |
-| `bay_fore` | 25 by 16.5 m | 3.8 m | 2.5 m |
+| `bay_aft` | 29 by 17 m | 4.0 m | 3.8 m |
+| `bay_fore` | 25 by 16.5 m | 4.0 m | 2.5 m |
 
 The clear mouth is a box; the oval rim cuts its corners, so 92 % of it is open. The rooms to spare are measured to the rim itself.
 
@@ -191,6 +191,7 @@ its highlight. The far mesh carries the same entry. No other hull has one; the p
 - **Flown:** the trigger fires the four main beams ahead; the two astern and the small ones fire by themselves.
 - **Bays:** a Nial leaves and lands through each of the four side openings. Minbari Flyers put down there too, and any craft that fits whose
   side is not hostile (`data/capitals/ship_docks.json`), kept clear of the fins, vanes and pods by five boxes.
+  Craft coming home are taken in, and wait, 110 m out and more (`approach_m` in `capitals.json`), outside the widest blades.
 - **Thin parts:** the blades and stalks have collision of their own, so a bolt hits them where they show and passes where they do not
   (`ON_THIN` and `PAST_TIPS` in the test).
 - **Balance, measured 2026-12-24, one start each** (asserted fights are M10-T90's): against one Omega it won 3 of 3 (in 33, 62 and 128 s, where

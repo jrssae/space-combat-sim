@@ -39,11 +39,12 @@ var collision: Array[Dictionary] = []
 ## it has none).
 var chunks: Array[Dictionary] = []
 ## Running lights (optional; M3-T27), ship frame: `port`, `starboard` and `top` (markers), `top_lamp` (where the light on the top of the
-## hull comes from), `cabin` (the cockpit glow) as Vector3, `top_lamp_range_m` and `cabin_range_m` as floats. Empty when the file has none.
+## hull comes from), `cabin` (the cockpit glow) as Vector3, `top_lamp_range_m` and `cabin_range_m` as floats, and
+## maybe `cabin_color` (the lamp over the pilot, red when not named). Empty when the file has none.
 var nav_lights: Dictionary = {}
 ## The console's screens (optional; M3-T29), ship frame, by name: `center`, `normal` (to the pilot) and `up` as Vector3, `size` (metres) as Vector2,
 ## `corner` (metres cut off each corner; 0 for a rectangle), and `transform` (a screen's plane: +X the pilot's right, +Y up, +Z to the pilot).
-## Empty when the file has none.
+## A screen may name its own `texels_per_m`, and a `tint` it is drawn in. Empty when the file has none.
 var screens: Dictionary = {}
 ## Defensive turrets (optional; M5-T21, D61), ship frame, in file order: `name` (String), `position` (Vector3: the mount's
 ## pivot), `up` (unit Vector3: its base's up), `arc_deg` (float: the cone round `up` the barrel may point into; 200 is a
@@ -215,6 +216,11 @@ func _parse_nav_lights(value: Variant) -> String:
 		if range_m <= 0.0:
 			return "hardpoints nav_lights.%s must be a number above 0" % key
 		out[key] = range_m
+	if entry.has("cabin_color"):
+		if not _is_vec3(entry["cabin_color"]):
+			return "hardpoints nav_lights.cabin_color must be [r, g, b]"
+		var lamp: Vector3 = _to_vec3(entry["cabin_color"])
+		out["cabin_color"] = Color(lamp.x, lamp.y, lamp.z)
 	var corners: Variant = entry.get("corners", [])
 	if not (corners is Array):
 		return "hardpoints nav_lights.corners must be a list of [x, y, z]"
@@ -258,6 +264,15 @@ func _parse_screens(value: Variant) -> String:
 			"corner": _number_or(screen.get("corner"), 0.0),
 			"transform": Transform3D(Basis(up.cross(normal), up, normal), center),
 		}
+		if screen.has("texels_per_m"):
+			if _number_or(screen["texels_per_m"], 0.0) <= 0.0:
+				return "screen %s needs texels_per_m above 0" % str(key)
+			out[str(key)]["texels_per_m"] = float(screen["texels_per_m"])
+		if screen.has("tint"):
+			if not _is_vec3(screen["tint"]):
+				return "screen %s needs tint [r, g, b]" % str(key)
+			var tint: Vector3 = _to_vec3(screen["tint"])
+			out[str(key)]["tint"] = Color(tint.x, tint.y, tint.z)
 	screens = out
 	return ""
 

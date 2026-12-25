@@ -107,7 +107,7 @@ func _ready() -> void:
 	targeting.setup(self, console_owner)
 	_build()
 	if not lean:
-		_looks.build_cabin_emitter(self, cockpit_anchor)
+		_looks.build_cabin_emitter(self, cockpit_anchor, _hardpoints.nav_lights)
 		_apply_cabin_emitter()
 	if get_node_or_null(^"LodSwitcher") == null:
 		var switcher := LodSwitcher.new()
@@ -487,7 +487,7 @@ func _build() -> void:
 		center_of_mass = _hardpoints.center_of_mass
 		if cockpit_anchor != null:
 			cockpit_anchor.transform = _hardpoints.cockpit_camera
-		_looks.place_cabin_emitter(cockpit_anchor)
+		_looks.place_cabin_emitter(cockpit_anchor, _hardpoints.nav_lights)
 		_hit_volumes.build(self, _hardpoints, lean)
 		_build_muzzles()
 	livery = _looks.load_visuals(spec, hull, cockpit_interior, livery, console_owner, display_name())

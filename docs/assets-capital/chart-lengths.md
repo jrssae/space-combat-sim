@@ -18,7 +18,7 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Narn Frazi | `narn_frazi` | **22** | 22 | done (T38) |
 | Narn cargo freighter | `narn_transport` | 30 | **70** | stays 70: 30 is too small (Q215) |
 | Minbari Sharlin | `minbari_sharlin` | **1 600** | not built | T28 |
-| Minbari Nial | `minbari_nial` | **16** | 22.23 | T114 |
+| Minbari Nial | `minbari_nial` | **16** | 16 | done |
 | Centauri Vorchan | `centauri_vorchan`, `centauri_vorchan_ii` | **304** and **608** | 303.9 and 607.9 | done |
 | Centauri Primus | `centauri_primus` | **1 670** | 1 670 | done |
 | Centauri atmospheric shuttle | `centauri_shuttle` | **36** | 36 | done |
