@@ -88,6 +88,7 @@ static func compute(input: HudInput) -> HudFrame:
 	_radar(input, f)
 	_waypoint(input, f)
 	CapitalMarksLayout.compute(input, f)
+	MineMarks.compute(input, f)
 	HudStatusLayout.wing(input, f)
 	HudStatusLayout.objectives(input, f)
 	HudStatusLayout.escorts(input, f)

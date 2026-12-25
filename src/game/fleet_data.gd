@@ -5,12 +5,12 @@ extends RefCounted
 ##
 ## A file: `id` (the file's name), `name`, `text` (one line for the menu, written from inside the setting), `faction`,
 ## `capitals` (`type`, `offset`, `fighters`: how many of its loadout's fighters it carries, all by default) and `wings` (`type`,
-## `count`, `offset`: small ships already flying). Offsets are metres in the fleet's own frame: x right, y up, -z ahead.
+## `count`, `offset`: small ships already flying) and `minefields` (`FleetMines`). Offsets are metres in the fleet's own frame: x right, y up, -z ahead.
 ##
 ## Only finished hulls of the ship catalog may serve, so a new hull joins by data alone.
 
 const DIR: String = "res://data/fleets/"
-const KEYS: Array[StringName] = [&"id", &"name", &"text", &"faction", &"capitals", &"wings"]
+const KEYS: Array[StringName] = [&"id", &"name", &"text", &"faction", &"capitals", &"wings", &"minefields"]
 const CAPITAL_KEYS: Array[StringName] = [&"type", &"offset", &"fighters"]
 const WING_KEYS: Array[StringName] = [&"type", &"count", &"offset"]
 ## The ways a fleet comes in (`FleetSpawner`): standing in its places, out of one jump point, or through the scene's gate.
@@ -47,7 +47,7 @@ static func exists(id: StringName) -> bool:
 	return ids().has(id)
 
 
-## The checked fleet `id`: `{id, name, text, faction, capitals, wings}`, or an error string.
+## The checked fleet `id`: `{id, name, text, faction, capitals, wings, minefields}`, or an error string.
 static func load_fleet(id: StringName) -> Variant:
 	var path: String = "%s%s.json" % [DIR, id]
 	if not exists(id):
@@ -81,8 +81,12 @@ static func from_data(data: Variant, source: String = "fleet") -> Variant:
 	var wings: Variant = _wings(root.get("wings", []), source)
 	if wings is String:
 		return wings
+	var minefields: Variant = FleetMines.read(root.get("minefields", []), faction, capitals, source)
+	if minefields is String:
+		return minefields
 	var out: Dictionary = {"id": StringName(root["id"] as String), "name": (root["name"] as String).strip_edges(),
-			"text": (root["text"] as String).strip_edges(), "faction": faction, "capitals": capitals, "wings": wings}
+			"text": (root["text"] as String).strip_edges(), "faction": faction, "capitals": capitals, "wings": wings,
+			"minefields": minefields}
 	if (capitals as Array).is_empty() and (wings as Array).is_empty():
 		return "%s: a fleet needs a ship" % source
 	if craft_count(out) > MAX_CRAFT:

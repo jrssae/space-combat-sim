@@ -27,6 +27,8 @@ extends Node
 ## `via` table says which for raids (`carrier`, the default, or `gate`: every raid through the gate while it is in reach), and
 ## `carrier` its class and what it does after (`{"class": "cruiser", "then": "depart"}`).
 ##
+## The capital encounters (`CapitalEncounters`) are a child with a clock of its own; their ships count against no cap here.
+##
 ## Console (`EncounterConsole`): command `encounters`, provider `encounters`.
 
 ## A director sits in any scenario with a pools file here, named after the scenario.
@@ -107,6 +109,8 @@ var station_run: bool = false
 ## The pools file's `via.raid` and its carrier options (M6-T23).
 var raid_via: StringName = VIA_CARRIER
 var carrier_options: Dictionary = {}
+## The capital encounters, or null when the pools file names none.
+var capital: CapitalEncounters = null
 
 var _placer: EncounterPlacer = null
 var _check_in_s: float = 0.0
@@ -139,6 +143,7 @@ static func create(p_services: GameServices, path: String) -> EncounterDirector:
 	director.carrier_options = parsed["carrier"]
 	director.process_mode = Node.PROCESS_MODE_PAUSABLE
 	p_services.scene_root.add_child(director)
+	director.capital = CapitalEncounters.create(director, parsed["capital"])
 	return director
 
 
@@ -175,6 +180,8 @@ func enable() -> String:
 			services.director.watch(pooled)
 		CarrierJumps.attach(services.world).prepare(CARRIERS)  # raids behind a carrier (M6-T23; a gate raid with the gate out of reach too)
 		CarrierJumps.attach(services.world).prepare(CARRIERS, CarrierPool.STRIKE_CARRIER)  # the raiders' own (M10-T19)
+		if capital != null:
+			capital.prepare()
 		build_ms = Time.get_ticks_msec() - t0
 		pools_built = true
 	if plan == null:

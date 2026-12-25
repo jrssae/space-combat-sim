@@ -1,17 +1,19 @@
 class_name EncounterConsole
 extends RefCounted
-## The encounters' console (architecture §18 D58, §6.4): command `encounters [on|off|status|next|force|clear] [kind]` and
+## The encounters' console (architecture §18 D58, §6.4): command `encounters [on|off|status|next|force|clear] [kind] [id]` and
 ## provider `encounters`, registered by the `EncounterDirector` that owns them.
 
 const ACTIONS: Array[StringName] = [&"status", &"on", &"off", &"next", &"force", &"clear"]
+const CAPITAL: StringName = &"capital"
 
 
 static func register(director: EncounterDirector) -> void:
 	var registry: ConsoleRegistry = DebugConsole.registry
 	registry.register_command(ConsoleCommand.new(&"encounters",
-			"Free-flight encounters: status, on (builds the pools), off (with a kind: that kind's switch, raid = enemy encounters, patrol = allied patrols, traffic = civilian traffic), next (start the next one now; the one after comes its gap later), force <raid|patrol|traffic>, clear (every encounter ship back to its pool)",
+			"Free-flight encounters: status, on (builds the pools), off (with a kind: that kind's switch, raid = enemy encounters, patrol = allied patrols, traffic = civilian traffic), next (start the next one now; the one after comes its gap later), force <raid|patrol|traffic>, force capital <id> (a capital encounter now; no id lists them), clear (every encounter ship back to its pool, the capital encounter in play ended)",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"status"),
-			ConsoleArg.enum_optional(&"kind", EncounterPlan.KINDS, null)] as Array[ConsoleArg]),
+			ConsoleArg.enum_optional(&"kind", EncounterPlan.KINDS + [CAPITAL], null),
+			ConsoleArg.string_optional(&"id", "")] as Array[ConsoleArg]),
 			func(args: Dictionary) -> ConsoleResult: return _run(director, args), director)
 	registry.register_provider(&"encounters", ConsoleVars.new({
 		&"on": {"get": func() -> bool: return director.on, "doc": "Whether encounters are on"},
@@ -45,6 +47,8 @@ static func register(director: EncounterDirector) -> void:
 
 static func _run(director: EncounterDirector, args: Dictionary) -> ConsoleResult:
 	var action: StringName = StringName(args[&"action"])
+	if args.get(&"kind") != null and StringName(args[&"kind"]) == CAPITAL:
+		return _run_capital(director, action, str(args.get(&"id", "")))
 	match action:
 		&"on", &"off":
 			var which: Variant = args.get(&"kind")
@@ -59,7 +63,9 @@ static func _run(director: EncounterDirector, args: Dictionary) -> ConsoleResult
 			director.disable()
 			return ConsoleResult.line("encounters off; %d ship(s) in play fly on until released" % director.alive_count())
 		&"clear":
-			return ConsoleResult.line("returned %d encounter ship(s) to their pools" % director.release_all())
+			var ended: bool = director.capital != null and director.capital.clear()
+			return ConsoleResult.line("returned %d encounter ship(s) to their pools%s" % [director.release_all(),
+					", and the capital encounter is over" if ended else ""])
 		&"next", &"force":
 			if not director.on:
 				return ConsoleResult.failure("encounters are off (encounters on first)")
@@ -91,6 +97,22 @@ static func _run(director: EncounterDirector, args: Dictionary) -> ConsoleResult
 	return ConsoleResult.line(_status(director))
 
 
+static func _run_capital(director: EncounterDirector, action: StringName, id: String) -> ConsoleResult:
+	var capital: CapitalEncounters = director.capital
+	if capital == null:
+		return ConsoleResult.failure("this scenario has no capital encounters")
+	if action == &"status" or action == &"force" and id.is_empty():
+		return ConsoleResult.line("capital encounters: %s; %s; built: %s; there are: %s" % [
+				"in play: %s" % capital.event["id"] if not capital.event.is_empty() else "next in %.0f s" % capital.due_in_s,
+				"on" if director.on else "off", ", ".join(capital.built_ids()), ", ".join(capital.ids())])
+	if action != &"force":
+		return ConsoleResult.failure("encounters force capital <id>, or encounters status capital")
+	if not director.on:
+		return ConsoleResult.failure("encounters are off (encounters on first)")
+	var why: String = capital.force(StringName(id))
+	return ConsoleResult.line("started %s" % id) if why.is_empty() else ConsoleResult.failure(why)
+
+
 static func _status(director: EncounterDirector) -> String:
 	var parts := PackedStringArray(["encounters %s" % ("on" if director.on else "off")])
 	parts.append("%d of %d ships in play (%d raiders, %d patrol, %d traffic)" % [director.alive_count(), director.cap(),
@@ -99,6 +121,9 @@ static func _status(director: EncounterDirector) -> String:
 			"on" if director.kind_on(&"patrol") else "off", "on" if director.kind_on(&"raid") else "off"])
 	if director.plan != null:
 		parts.append("next #%d in %.0f s" % [director.next_index, director.next_in_s()])
+	if director.capital != null:
+		parts.append("capital: %s" % (str(director.capital.event["id"]) if not director.capital.event.is_empty()
+				else "next in %.0f s" % director.capital.due_in_s))
 	if director.waiting != null:
 		parts.append("waiting: %s" % director.waiting.summary())
 	return "; ".join(parts)

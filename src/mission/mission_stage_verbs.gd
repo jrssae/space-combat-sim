@@ -247,6 +247,30 @@ func lay_minefield(entry: Dictionary) -> bool:
 	return why.is_empty()
 
 
+## Brings a whole fleet in: a line of the scenario's `fleets` plus `anchor` ("origin" or "player"). Whether it could.
+func spawn_fleet(entry: Dictionary) -> bool:
+	if _ended.call():
+		return false
+	_journal.append("spawn_fleet %s" % entry.get("fleet", ""))
+	return _fleet_verb("spawn_fleet", func() -> String: return MissionFleets.spawn(_world.stage, entry))
+
+
+## Sends a fleet away, by its file's id or name. Whether it goes.
+func send_fleet_away(fleet_name: String) -> bool:
+	if _ended.call():
+		return false
+	_journal.append("send_fleet_away %s" % fleet_name)
+	return _fleet_verb("send_fleet_away", func() -> String: return MissionFleets.send_away(_world.stage, fleet_name))
+
+
+func _fleet_verb(what: String, act: Callable) -> bool:
+	if _world.stage == null:
+		return true  # a pure script run: it is only noted
+	var why: String = act.call()
+	_report(what, why)
+	return why.is_empty()
+
+
 func _anchor(entry: Dictionary) -> UniversePos:
 	var origin := UniversePos.new(0.0, 0.0, 0.0, _world.system_id)
 	if StringName(entry["anchor"]) != &"player":

@@ -161,6 +161,10 @@ This scenario needs `"pools": {"raider_fighter": 3, "starfury_ally": 1}` (the ca
   in scenario-schema.md's words). Give the carrier a `name` and it is an actor.
 - **A minefield at load:** a `minefields[]` entry (`faction`, `kind`, `pattern` and its size keys, `centre`, `count`,
   `seed`). **During the mission:** `m.lay_minefield(entry)`, the same entry plus `anchor` (`origin` or `player`) and `at`.
+- **A whole fleet:** a `fleets[]` entry in the scenario, with `at_s` for one that comes later: its ships are built behind the loading
+  screen. **During the mission:** `m.spawn_fleet(entry)`, the same entry plus `anchor`; it builds the ships then and there, which holds
+  the game up for a moment, so keep it for a cinematic's start. `m.send_fleet_away(id)` sends one off. See
+  [fleets.md](fleets.md).
 - Whose orders a faction's capitals take: `capital_orders` in the scenario, or `m.set_capital_orders(faction, takes)`.
 
 ## Pitfalls

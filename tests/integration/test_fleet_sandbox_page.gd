@@ -90,19 +90,27 @@ func test_the_page_is_walked_and_started(keyboard: bool = use_parameters([false,
 	await _press(&"ui_right", keyboard)
 	assert_eq(_row(), "Arrival: by jump point")
 	await _press(&"ui_down", keyboard)
+	assert_eq(_row(), "Mines: neither fleet has any", "one that has only just come in has laid none")
+	await _press(&"ui_up", keyboard)
+	await _press(&"ui_right", keyboard)
+	await _press(&"ui_down", keyboard)
+	assert_eq(_row(), "Mines: laid")
+	await _press(&"ui_right", keyboard)
+	assert_eq(_row(), "Mines: none laid")
+	await _press(&"ui_down", keyboard)
 	await _press(&"ui_down", keyboard)
 	assert_eq(_row(), "Start")
 	await _press(&"ui_accept", keyboard)
 	assert_eq(game.played.size(), 1)
 	var asked: Dictionary = game.played[0]
-	assert_eq(asked["fleets"], {"own": &"ea_picket", "enemy": &"ea_renegades", "range_m": 25000.0, "arrive": FleetData.JUMP})
+	assert_eq(asked["fleets"], {"own": &"ea_picket", "enemy": &"ea_renegades", "range_m": 25000.0, "arrive": FleetData.PLACED, "mines": false})
 	assert_eq([asked["kind"], asked["scenario_id"], asked["ship"]], [&"sandbox", FleetSandbox.SCENARIO, ShipCatalog.PLAYER_TYPE])
 	assert_gt(int(asked["seed"]), 0)
 
 
 func test_the_ship_row_opens_the_ship_list(keyboard: bool = use_parameters([false, true])) -> void:
 	await _open(keyboard)
-	for i: int in 4:
+	for i: int in 5:
 		await _press(&"ui_down", keyboard)
 	assert_eq(_row(), "Ship: Starfury")
 	await _press(&"ui_accept", keyboard)
@@ -135,10 +143,10 @@ func test_the_page_remembers_its_last_choice() -> void:
 
 func test_the_console_sets_and_starts_the_page() -> void:
 	assert_false(DebugConsole.registry.execute_tokens(["fleetsandbox", "start"] as PackedStringArray).ok, "not open")
-	for line: String in ["open", "own centauri_squadron", "enemy brakiri_convoy", "range 8", "arrive jump", "ship ea_omega"]:
+	for line: String in ["open", "own centauri_squadron", "enemy brakiri_convoy", "range 8", "arrive jump", "mines off", "ship ea_omega"]:
 		var said: ConsoleResult = DebugConsole.registry.execute_tokens(("fleetsandbox " + line).split(" "))
 		assert_true(said.ok, line)
 	assert_false(DebugConsole.registry.execute_tokens(["fleetsandbox", "range", "9"] as PackedStringArray).ok, "no such range")
 	DebugConsole.registry.execute_tokens(["fleetsandbox", "start"] as PackedStringArray)
-	assert_eq(game.played[0]["fleets"], {"own": &"centauri_squadron", "enemy": &"brakiri_convoy", "range_m": 8000.0, "arrive": FleetData.JUMP})
+	assert_eq(game.played[0]["fleets"], {"own": &"centauri_squadron", "enemy": &"brakiri_convoy", "range_m": 8000.0, "arrive": FleetData.JUMP, "mines": false})
 	assert_eq(game.played[0]["ship"], &"ea_omega")

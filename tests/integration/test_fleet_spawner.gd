@@ -5,6 +5,13 @@ const AT: Vector3 = Vector3(30000.0, 9000.0, 0.0)
 const LINE: Dictionary = {"capitals": [{"type": "ea_hyperion", "offset": [0, 0, 0], "fighters": 4},
 		{"type": "ea_nova", "offset": [1500, 0, 300], "fighters": 0}],
 		"wings": [{"type": "starfury_ally", "count": 6, "offset": [0, 0, -1100]}]}
+## How far from its place a warship may come to rest, m.
+const STOPS_M: float = 110.0
+
+
+# How far warship `i` of `group` is from its place, m; a far one is parked, so not by its body.
+func _off_place(group: FleetGroup, i: int) -> float:
+	return TierDirector.flying_position(group.capitals[i]).distance_to(group.local_of(main.world, group.places[i]))
 
 
 func test_a_placed_fleet_stands_where_its_file_says() -> void:
@@ -62,10 +69,22 @@ func test_a_fleet_comes_out_of_one_point_and_goes_to_its_places() -> void:
 	assert_eq(group.live_capitals().size(), 2, "both whole")
 	assert_eq(group.live_craft().size(), 6)
 	for i: int in 2:
-		# As it gets its helm, still at speed: it stops well past its place.
-		assert_lt(TierDirector.flying_position(group.capitals[i]).distance_to(group.local_of(main.world, group.places[i])), 500.0, "at its place")
+		assert_lt(_off_place(group, i), STOPS_M, "at its place")
+		assert_lt(_way_of(group, group.capitals[i]).length(), 5.0, "and stopped there")
 		assert_almost_eq(group.capitals[i].damageable.hull.fraction(), 1.0, 1e-3)
 	assert_true(group.capitals[0].hangar.auto, "it launches again")
+
+
+# Left to their brains out of the funnel its ships used to slide apart for kilometers.
+func test_a_fleet_out_of_a_point_stops_in_line() -> void:
+	await _start(ScenarioLoader.FREE_FLIGHT_PATH)
+	var group: FleetGroup = _add({"capitals": [{"type": "ea_hyperion", "offset": [0, 0, 0], "fighters": 0},
+			{"type": "ea_hyperion", "offset": [1500, 200, 300], "fighters": 0}], "wings": []}, FleetData.JUMP, AT)
+	await _fly(400.0, func() -> bool: return _is_here(group))
+	assert_true(_is_here(group), group.describe())
+	assert_lt(_off_places(group), STOPS_M, "in line")
+	for ship: CapitalShip in group.live_capitals():
+		assert_lt(_way_of(group, ship).length(), 6.0, "%s stands" % ship.name)
 
 
 func test_ships_that_turn_round_to_brake_come_out_bow_first() -> void:
@@ -79,6 +98,8 @@ func test_ships_that_turn_round_to_brake_come_out_bow_first() -> void:
 	assert_eq(group.live_capitals().size(), 2, "neither hit the other: %s" % group.describe())
 	for ship: CapitalShip in group.live_capitals():
 		assert_eq(ship.damage.hull_fraction() if ship.damage != null else ship.damageable.hull.fraction(), 1.0)
+	for i: int in 2:
+		assert_lt(_off_place(group, i), STOPS_M, "it stops at its place")
 
 
 func test_a_fleet_that_opens_no_point_takes_the_gate() -> void:
@@ -98,6 +119,10 @@ func test_a_fleet_that_opens_no_point_takes_the_gate() -> void:
 	assert_eq(group.live_capitals().size(), 2, group.describe())
 	assert_eq(together[0], 1, "one at a time")
 	assert_eq(group.points_opened, 0)
+	await _fly(300.0, func() -> bool: return _is_here(group))
+	assert_true(_is_here(group), group.describe())
+	for i: int in 2:
+		assert_lt(_off_place(group, i), STOPS_M, "it stops at its place")
 
 
 func test_a_fleet_leaves_by_its_ships_own_points() -> void:

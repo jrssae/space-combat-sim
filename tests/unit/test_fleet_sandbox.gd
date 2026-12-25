@@ -77,6 +77,16 @@ func test_wrong_choices_are_refused() -> void:
 	assert_false(FleetSandbox.problem({}).is_empty())
 
 
+func test_the_minefields_can_be_left_out() -> void:
+	var picket: Dictionary = _choice({"own": &"ea_picket"})
+	assert_true(FleetSandbox.has_mines(picket))
+	assert_true(_filled(picket)["fleets"][0]["mines"])
+	assert_false(_filled(picket.merged({"mines": false}, true))["fleets"][0]["mines"])
+	assert_false(FleetSandbox.has_mines(picket.merged({"arrive": FleetData.JUMP}, true)), "a fleet that has just come in has laid none")
+	assert_false(FleetSandbox.has_mines(_choice({"own": &"raider_band", "enemy": &"minbari_guard"})))
+	assert_string_contains(FleetSandbox.problem(_choice({"mines": 3})), "mines")
+
+
 func test_a_request_carries_the_choice() -> void:
 	var request: Dictionary = GameFlow.make_request(&"sandbox", FleetSandbox.SCENARIO, false, 3, &"ea_omega", _choice())
 	assert_eq(GameFlow.validate_request(request), "")

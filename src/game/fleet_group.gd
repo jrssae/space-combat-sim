@@ -17,6 +17,8 @@ var basis: Basis = Basis.IDENTITY
 ## How it comes in (`FleetSpawner.ARRIVALS`), and when, s of sim time.
 var arrive: StringName = &"placed"
 var due_s: float = 0.0
+## Whether it lays its file's minefields once it stands in its places.
+var lays_mines: bool = true
 ## The capitals' helms stay where they are put, or their brains steer.
 var held: bool = false
 var state: State = State.WAITING
@@ -40,6 +42,10 @@ var courses: Dictionary[CapitalShip, PackedVector3Array] = {}
 var leaving: bool = false
 ## Its way toward the enemy, while it is under way there; null for a fleet at rest or one whose brains have the helm.
 var closing: FleetClosing = null
+## The minefields it laid; they stay when it leaves.
+var minefields: Array[MineField] = []
+## Its warships' way to their places, while they come in and are not closing.
+var gather: FleetGather = FleetGather.new()
 ## Its craft already sent into a way out.
 var sent: Dictionary[Combatant, bool] = {}
 
@@ -47,6 +53,11 @@ var sent: Dictionary[Combatant, bool] = {}
 ## Where a place of the fleet's frame is now, World-local.
 func local_of(world: WorldFrame, place: Vector3) -> Vector3:
 	return world.universe_to_local(at.plus_local(basis * place))
+
+
+## Whether it is only built, for whoever calls it in (`FleetSpawner.call_in`): nobody knows of it yet.
+func is_parked() -> bool:
+	return state == State.WAITING and is_inf(due_s)
 
 
 ## Its warships that still exist, waiting, flying or wrecked.

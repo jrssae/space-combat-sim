@@ -220,6 +220,7 @@ func build_hud_input() -> HudInput:
 	if capital_rules != null and capital_rules.enabled:
 		input.capitals = CapitalContacts.gather(tree, ship.flown_body(), capital_rules.max_range_m,
 				ship.targeting.system.sensor_range_m)
+	input.minefields = MineMarks.gather(ship.global_position, combatant.faction)
 	input.status_line = status_line
 	var cargo_bay: CargoBayHost = services.cargo_bay
 	if not cargo_bay.visit_line().is_empty():
@@ -235,6 +236,9 @@ func build_hud_input() -> HudInput:
 	if not services.own_ship.notice_text().is_empty():
 		input.ack_line = services.own_ship.notice_text()  # an order to the capital's own turrets, or nothing to order
 	input.prompt_line = services.interactions.prompt_line()
+	var mines: String = MineMarks.warning(input.radar_contacts, combatant.faction, ship.global_position)
+	if not mines.is_empty():
+		input.ack_line = mines
 	var hazard: String = VortexHazard.warning(ship.flown_body(), tree)
 	if not hazard.is_empty():
 		input.ack_line = hazard  # sitting where a jump point is about to form: the loudest line

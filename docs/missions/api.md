@@ -41,6 +41,8 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `m.dock_at(craft_name: String, ship_name: String = "", port_name: String = "") -> bool`: Sends the AI craft `craft_name` to dock at the ship `ship_name`, at collar `port_name` ("" its nearest free one).
 - `m.undock(craft_name: String) -> bool`: Sends the craft `craft_name`, mated on a ship's collar, on its way again.
 - `m.lay_minefield(entry: Dictionary) -> bool`: Lays a minefield: `entry` is a `MineFieldPlan` entry (`faction`, `kind`, `pattern` and its numbers, `seed`) plus `anchor` ("origin", the scenario's, or "player", where the player is now) and `at` ([x, y, z] metres from the anchor, default 0).
+- `m.spawn_fleet(entry: Dictionary) -> bool`: Brings a whole fleet in: `entry` is a line of the scenario's `fleets` (docs/missions/scenario-schema.md) plus `anchor` ("origin", or "player": `at` is from where the player is now).
+- `m.send_fleet_away(fleet_name: String) -> bool`: Sends a fleet away, by its file's id or name: each warship by its own way out, its wings after it.
 
 ### Objectives and HUD
 

@@ -1,0 +1,5 @@
+{"id": "shadow_hunter", "name": "Shadow vessel", "faction": "shadows",
+ "text": "One ship, black as the space around it. Nobody hears it come.",
+ "capitals": [
+   {"type": "shadow_battlecrab", "offset": [0, 0, 0]}],
+ "wings": []}

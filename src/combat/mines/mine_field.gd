@@ -93,6 +93,7 @@ var kind: Targetable.Kind = Targetable.Kind.MINE
 
 var _instances: Array[MultiMeshInstance3D] = [null, null, null]
 var _offsets := PackedVector3Array()  # placed mines' offsets from the node
+var _middle := Vector3.ZERO  # their mean
 var _kinds := PackedByteArray()  # per slot: the kind it was laid as (draw and rows)
 var _factions: Array[StringName] = []  # per slot: its side, for what is registered
 var _row_ids := PackedInt64Array()  # per slot: its row in `StaticRows` (placed fields)
@@ -204,6 +205,8 @@ func build(p_rows: Array[Dictionary]) -> int:
 		_show(slot, k, at)
 		_register(slot)
 		made += 1
+	if made > 0:
+		_middle = Array(_offsets).reduce(func(sum: Vector3, at: Vector3) -> Vector3: return sum + at, Vector3.ZERO) / float(_offsets.size())
 	return made
 
 
@@ -282,6 +285,11 @@ func position_of(i: int) -> Vector3:
 ## Every placed mine's offset from this node, in play or not.
 func offsets() -> PackedVector3Array:
 	return _offsets
+
+
+## The middle of the placed mines, World frame.
+func middle() -> Vector3:
+	return global_position + _middle
 
 
 func kind_of(i: int) -> int:

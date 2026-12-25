@@ -1,6 +1,7 @@
 class_name FleetSandbox
 extends RefCounted
-## The fleet sandbox's choice: the player's fleet, the enemy's, how far apart they start and how they come in. `fill` writes a
+## The fleet sandbox's choice: the player's fleet, the enemy's, how far apart they start, how they come in and
+## whether a fleet standing in formation has laid its minefields. `fill` writes a
 ## choice into the sandbox's scenario as read, so the menu and the file make the same fight. Pure.
 ##
 ## The player flies for its own fleet, beside it and clear of it (`player_start`). The two sides are always enemies: a pair of
@@ -10,7 +11,7 @@ extends RefCounted
 const SCENARIO: StringName = &"fleet_sandbox"
 const RANGES_M: Array[float] = [8000.0, 15000.0, 25000.0]
 const ARRIVALS: Array[StringName] = [FleetData.PLACED, FleetData.JUMP]
-const KEYS: Array[StringName] = [&"own", &"enemy", &"range_m", &"arrive"]
+const KEYS: Array[StringName] = [&"own", &"enemy", &"range_m", &"arrive", &"mines"]
 ## The other flag of a fleet that meets itself: EarthForce and its renegades change places, everyone else meets raiders.
 const RIVALS: Dictionary[StringName, StringName] = {&"earth_alliance": &"renegades", &"renegades": &"earth_alliance", &"raiders": &"narn"}
 ## When each side's jump point opens, s into the fight.
@@ -22,7 +23,7 @@ const CLEAR_M: float = 300.0
 
 ## The scenario file's own fight.
 static func defaults() -> Dictionary:
-	return {"own": &"ea_line", "enemy": &"ea_renegades", "range_m": RANGES_M[0], "arrive": FleetData.PLACED}
+	return {"own": &"ea_line", "enemy": &"ea_renegades", "range_m": RANGES_M[0], "arrive": FleetData.PLACED, "mines": true}
 
 
 ## Why `choice` is no choice, or "".
@@ -39,7 +40,18 @@ static func problem(choice: Variant) -> String:
 		return "fleets.range_m must be one of %s" % [RANGES_M]
 	if not ARRIVALS.has(StringName(str((choice as Dictionary).get("arrive", "")))):
 		return "fleets.arrive must be one of %s" % ", ".join(PackedStringArray(ARRIVALS))
+	if not (choice as Dictionary).get("mines", true) is bool:
+		return "fleets.mines must be true or false"
 	return ""
+
+
+## Whether either fleet of `choice` would lay mines.
+static func has_mines(choice: Dictionary) -> bool:
+	var own: Dictionary = FleetData.load_fleet(StringName(choice["own"]))
+	var enemy: Dictionary = FleetData.load_fleet(StringName(choice["enemy"]))
+	var arrive := StringName(choice["arrive"])
+	return FleetMines.has_any(own, own["faction"], arrive) \
+			or FleetMines.has_any(enemy, enemy_faction(own["faction"], enemy["faction"]), arrive)
 
 
 ## The flag the enemy's fleet flies when the player's flies `own`.
@@ -53,13 +65,17 @@ static func lines(choice: Dictionary) -> Array[Dictionary]:
 	var own: Dictionary = FleetData.load_fleet(StringName(choice["own"]))
 	var enemy: Dictionary = FleetData.load_fleet(StringName(choice["enemy"]))
 	var jump: bool = StringName(choice["arrive"]) == FleetData.JUMP
-	return [
+	var out: Array[Dictionary] = [
 		{"fleet": String(choice["own"]), "faction": String(own["faction"]), "at": [0.0, 0.0, 0.0], "forward": [0.0, 0.0, -1.0],
 				"arrive": String(choice["arrive"]), "at_s": OWN_JUMP_S if jump else 0.0, "closing": true},
 		{"fleet": String(choice["enemy"]), "faction": String(enemy_faction(own["faction"], enemy["faction"])),
 				"at": [0.0, 0.0, -float(choice["range_m"])], "forward": [0.0, 0.0, 1.0],
 				"arrive": String(choice["arrive"]), "at_s": ENEMY_JUMP_S if jump else 0.0, "closing": true},
 	]
+	if not bool(choice.get("mines", true)):
+		for line: Dictionary in out:
+			line["mines"] = false
+	return out
 
 
 ## Writes `choice` into `scenario` (`ScenarioLoader.load`'s result) for a player in `hull`. "" or why not.

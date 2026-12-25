@@ -21,12 +21,12 @@ func test_every_fleet_fits_one_point_with_room_between_the_hulls() -> void:
 		var fleet: Dictionary = FleetData.load_fleet(id)
 		var plan: Dictionary = _plan(id)
 		if plan.is_empty():
-			assert_true(FleetData.size_of(fleet["capitals"][0]["type"]) == Vector3.ZERO, "%s has a ship that opens a point" % id)
+			var lead: StringName = fleet["capitals"][0]["type"]
+			assert_true(FleetData.size_of(lead) == Vector3.ZERO or CapitalData.fades(lead), "%s has a ship that opens a point, or fades in" % id)
 			continue
 		var fit: VortexFit = plan["fit"]
 		for lane: Vector2 in plan["lanes"]:
 			assert_true(fit.contains(lane, 0.95), "%s: %s inside the mouth of %.0f m" % [id, lane, fit.mouth_radius_m])
-		assert_lt(float(plan["spread_s"]), 60.0, "%s is in its places soon" % id)
 
 
 func test_the_ships_stay_clear_of_each_other_on_the_way_to_their_places() -> void:

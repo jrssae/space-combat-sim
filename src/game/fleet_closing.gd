@@ -62,12 +62,11 @@ func _read_stand(brains: CapitalBrains) -> void:
 
 ## The speed two brains let their ships close at, each one's half: what the fleet slows down to, m/s.
 static func end_mps() -> float:
-	return 0.5 * CapitalWithdraw.approach_mps()
+	return 0.5 * float(CapitalData.table("capital_brain").get("approach_mps", 40.0))
 
 
-## How far a hull with these helm `numbers` flies while it slows from `from_mps` to `end_mps()`, its turn about included, m.
-static func brake_m(numbers: PackedFloat64Array, from_mps: float) -> float:
-	var to_mps: float = end_mps()
+## How far a hull with these helm `numbers` flies while it slows from `from_mps` to `to_mps`, its turn about included, m.
+static func brake_m(numbers: PackedFloat64Array, from_mps: float, to_mps: float = end_mps()) -> float:
 	if from_mps <= to_mps:
 		return 0.0
 	var turns: bool = turns_about(numbers)
@@ -96,8 +95,8 @@ static func start_mps(hulls: Array[PackedFloat64Array], room_m: float, wait_s: f
 	return maxf(mps, end_mps())
 
 
-static func longest_brake_m(hulls: Array[PackedFloat64Array], mps: float) -> float:
-	return hulls.reduce(func(most: float, n: PackedFloat64Array) -> float: return maxf(most, brake_m(n, mps)), 0.0)
+static func longest_brake_m(hulls: Array[PackedFloat64Array], mps: float, to_mps: float = end_mps()) -> float:
+	return hulls.reduce(func(most: float, n: PackedFloat64Array) -> float: return maxf(most, brake_m(n, mps, to_mps)), 0.0)
 
 
 ## Picks the speed from where the enemy is now, or will come in. `groups` are all the scene's fleets.
@@ -164,15 +163,7 @@ func step(group: FleetGroup, groups: Array[FleetGroup], world: WorldFrame) -> bo
 		return true
 	_read_stand(CapitalBrains.of(world))
 	var room_m: float = float(enemy["range_m"]) - _stand_m
-	var hulls: Array[PackedFloat64Array] = []
-	for ship: Variant in _hulls.keys():
-		if not is_instance_valid(ship) or not FleetGroup.is_in_play(ship as CapitalShip):
-			_hulls.erase(ship)
-		elif is_hurt(ship as CapitalShip):
-			_hulls.erase(ship)
-			(ship as CapitalShip).release_helm()
-		else:
-			hulls.append(_hulls[ship])
+	var hulls: Array[PackedFloat64Array] = fit_hulls()
 	var brake: float = longest_brake_m(hulls, speed_mps)
 	if room_m <= 0.0:
 		return true
@@ -192,17 +183,31 @@ func step(group: FleetGroup, groups: Array[FleetGroup], world: WorldFrame) -> bo
 	return false
 
 
-## How long the fleet slows down for over `brake` m, s.
-func brake_s(brake: float) -> float:
-	return 2.0 * brake / (speed_mps + end_mps())
+## The helm numbers of the ships still in the line: a wreck is out of it, and one hurt too badly gives its brain the helm.
+func fit_hulls() -> Array[PackedFloat64Array]:
+	var out: Array[PackedFloat64Array] = []
+	for ship: Variant in _hulls.keys():
+		if not is_instance_valid(ship) or not FleetGroup.is_in_play(ship as CapitalShip):
+			_hulls.erase(ship)
+		elif is_hurt(ship as CapitalShip):
+			_hulls.erase(ship)
+			(ship as CapitalShip).release_helm()
+		else:
+			out.append(_hulls[ship])
+	return out
+
+
+## How long the fleet slows down for over `brake` m to `to_mps`, s.
+func brake_s(brake: float, to_mps: float = end_mps()) -> float:
+	return 2.0 * brake / maxf(speed_mps + to_mps, 1e-3)
 
 
 ## What a hull is told to fly `gone_s` after the fleet began to slow down over `brake` m: steadily less, or for one that turns about
 ## the end speed at once, as late as it can.
-func wanted_mps(numbers: PackedFloat64Array, brake: float, gone_s: float) -> float:
+func wanted_mps(numbers: PackedFloat64Array, brake: float, gone_s: float, to_mps: float = end_mps()) -> float:
 	if turns_about(numbers):
-		return speed_mps if gone_s * speed_mps < brake - brake_m(numbers, speed_mps) else end_mps()
-	return maxf(speed_mps - (speed_mps - end_mps()) * gone_s / maxf(brake_s(brake), 1e-3), end_mps())
+		return speed_mps if gone_s * speed_mps < brake - brake_m(numbers, speed_mps, to_mps) else to_mps
+	return maxf(speed_mps - (speed_mps - to_mps) * gone_s / maxf(brake_s(brake, to_mps), 1e-3), to_mps)
 
 
 ## The hostile warship nearest to `group`, or the place a hostile fleet still on its way will gather at: `{range_m, closing_mps,
@@ -218,7 +223,7 @@ static func nearest(group: FleetGroup, groups: Array[FleetGroup], world: WorldFr
 			var its: int = groups.find_custom(func(g: FleetGroup) -> bool: return g.capitals.has(ship))
 			runs.append(groups[its].closing if its >= 0 else null)
 	for other: FleetGroup in groups:
-		if other.state in [FleetGroup.State.WAITING, FleetGroup.State.ARRIVING] and Factions.is_hostile(group.faction, other.faction):
+		if not other.is_parked() and other.state in [FleetGroup.State.WAITING, FleetGroup.State.ARRIVING] and Factions.is_hostile(group.faction, other.faction):
 			for place: Vector3 in other.places:
 				at.append(other.local_of(world, place))
 				flies.append(other.basis * Vector3.FORWARD * other.closing.speed_mps if other.closing != null else Vector3.ZERO)

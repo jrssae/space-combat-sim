@@ -336,6 +336,16 @@ runs it in the distroboxes and on the host (results in `docs/research-notes.md`)
       radar follow it, your wing keeps forming on you, traffic and encounters carry on, and raiders that were after you turn on the
       new ship. Later respawns and Restart fly the new ship. `state ship_choice` shows it.
 
+## Play-testing capital encounters and fleets' minefields (M10-T46)
+
+- [ ] **(H) Warships in free flight:** fly from the Free flight page with all three switches on. After 4 to 6 minutes Control calls out a
+      warship 12 to 26 km off, and another about ten minutes after that one is gone. To see one at once: `encounters status capital`
+      lists them, `encounters force capital picket_attacked` (or any other) starts it. Good: they come out of a jump point, fight or pass,
+      and leave by themselves; the ordinary raids and traffic keep coming as before.
+- [ ] **(H) A minefield you can see and one you cannot:** Test scenarios, Fleet sandbox, EarthForce picket as your fleet: a blue
+      `MINES` mark lies ahead of the cruisers. Take it as the enemy's: no mark, but `MINEFIELD 640 m` at the top once a mine is on
+      the radar. The Mines row leaves them out.
+
 ## Play-testing the livery choice (M10-T107)
 
 - [ ] **(H) The list:** Free flight, Ship, Starfury: the right panel shows the painted fighter from above beside the turning

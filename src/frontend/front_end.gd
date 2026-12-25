@@ -11,7 +11,7 @@ extends Control
 const GameScript := preload("res://src/autoload/game.gd")
 const JoypadsScript := preload("res://src/autoload/joypads.gd")
 const FREE_FLIGHT_STEPS: Array[StringName] = [&"open", &"list", &"next", &"start"]
-const FLEET_SANDBOX_STEPS: Array[StringName] = [&"open", &"own", &"enemy", &"range", &"arrive", &"ship", &"start"]
+const FLEET_SANDBOX_STEPS: Array[StringName] = [&"open", &"own", &"enemy", &"range", &"arrive", &"mines", &"ship", &"start"]
 
 ## The sky's drift (without the hangar): the camera sways about the view that has the nebula in it, never turning to the empty side.
 const DRIFT_YAW_DEG: float = 30.0
@@ -70,7 +70,7 @@ func _ready() -> void:
 			"The Free flight page: open it, open its ship list (`list`), choose the next ship (`next`) or press Start",
 			[ConsoleArg.enum_optional(&"step", FREE_FLIGHT_STEPS, &"open")]), _cmd_free_flight, self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(&"fleetsandbox",
-			"The Fleet sandbox page: open it, set a row (own, enemy, range in km, arrive, ship) or press Start",
+			"The Fleet sandbox page: open it, set a row (own, enemy, range in km, arrive, mines on or off, ship) or press Start",
 			[ConsoleArg.enum_optional(&"step", FLEET_SANDBOX_STEPS, &"open"), ConsoleArg.string_optional(&"value", "")]),
 			_cmd_fleet_sandbox, self)
 	_backdrop.environment = $Sky/SpaceEnvironment as SpaceEnvironment
@@ -268,6 +268,8 @@ func _cmd_fleet_sandbox(args: Dictionary) -> ConsoleResult:
 			why = page.choose(step, StringName(value))
 		&"range":
 			why = page.choose(&"range_m", value.to_float() * 1000.0)
+		&"mines":
+			why = page.choose(step, value == "on") if value in ["on", "off"] else "mines on or off"
 		&"ship":
 			if FreeFlightShips.has(StringName(value)):
 				page.choose_ship(StringName(value))

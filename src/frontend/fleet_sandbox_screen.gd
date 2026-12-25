@@ -1,13 +1,13 @@
 class_name FleetSandboxScreen
 extends MenuScreen
-## The Fleet sandbox page: your fleet, the enemy's, how far apart they start, how they come in and the ship you fly, then Start.
+## The Fleet sandbox page: your fleet, the enemy's, how far apart they start, how they come in, their minefields and the ship you fly, then Start.
 ## A steps a row to its next choice, left and right step it either way; the Ship row opens the ship list. The right panel
 ## shows the ship and what is in both fleets. The last choice is kept while the game runs.
 
 signal start_requested(choice: Dictionary)
 
 const ROWS: Dictionary[StringName, String] = {
-	&"own": "Your fleet", &"enemy": "Enemy fleet", &"range_m": "Range", &"arrive": "Arrival",
+	&"own": "Your fleet", &"enemy": "Enemy fleet", &"range_m": "Range", &"arrive": "Arrival", &"mines": "Mines",
 }
 const ARRIVAL_TEXT: Dictionary[StringName, String] = {
 	FleetData.PLACED: "in formation", FleetData.JUMP: "by jump point",
@@ -54,6 +54,8 @@ static func choices(key: StringName) -> Array:
 			return FleetSandbox.RANGES_M
 		&"arrive":
 			return FleetSandbox.ARRIVALS
+		&"mines":
+			return [true, false]
 	return FleetData.ids()
 
 
@@ -73,6 +75,7 @@ func choose(key: StringName, value: Variant) -> String:
 	choice = wanted
 	_last = choice.duplicate()
 	_refresh(key)
+	_refresh(&"mines")  # whether there are any hangs on the other rows
 	info_changed.emit()
 	return ""
 
@@ -146,6 +149,8 @@ func _choice_text(key: StringName) -> String:
 			return "%d km" % roundi(float(choice["range_m"]) / 1000.0)
 		&"arrive":
 			return ARRIVAL_TEXT[choice["arrive"]]
+		&"mines":
+			return ("laid" if choice["mines"] else "none laid") if FleetSandbox.has_mines(choice) else "neither fleet has any"
 	return String(FleetData.load_fleet(choice[String(key)])["name"])
 
 

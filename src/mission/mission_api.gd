@@ -264,6 +264,18 @@ func lay_minefield(entry: Dictionary) -> bool:
 	return _verbs.lay_minefield(entry)
 
 
+## Brings a whole fleet in: `entry` is a line of the scenario's `fleets` (docs/missions/scenario-schema.md) plus `anchor` ("origin",
+## or "player": `at` is from where the player is now). Its ships are built now, which holds the game up for a moment: a fleet known
+## beforehand belongs in the scenario with its `at_s`.
+func spawn_fleet(entry: Dictionary) -> bool:
+	return _verbs.spawn_fleet(entry)
+
+
+## Sends a fleet away, by its file's id or name: each warship by its own way out, its wings after it.
+func send_fleet_away(fleet_name: String) -> bool:
+	return _verbs.send_fleet_away(fleet_name)
+
+
 ## Puts `ship_name`'s name and hull on the HUD as a bar while the mission runs (the ship being escorted).
 func show_hull(ship_name: String) -> void:
 	if has_ended() or ship_name.strip_edges().is_empty() or hull_bars.has(ship_name):

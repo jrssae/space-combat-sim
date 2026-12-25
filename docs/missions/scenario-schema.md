@@ -246,6 +246,8 @@ Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
 | `at_s` | num | 0 | when, s after the start |
 | `helm` | str | `free` | its warships' helm |
 | `closing` | bool | false | under way toward the enemy at once, or straight out of its jump point; false: at rest, or it stops at its place ([fleets.md](fleets.md) "Under way"); a fleet that takes the gate ignores it |
+| `mines` | bool | true | a `placed` fleet has laid its file's minefields; false: none |
+| `anchor` | str | `origin` | `m.spawn_fleet` only: `origin` or `player`, what `at` is from |
 
 ### `asteroid_belts`
 
@@ -446,7 +448,7 @@ Exactly one of `actor` or `origin`.
 - Prop types (`props[].type`): `nav_buoy`, `display_model`
 - Display model assets (`props[].asset`): `cargo_pod_craft`, `maintenance_bot`
 - Capital helms (`capitals[].helm`, `fleets[].helm`): `hold`, `free`
-- Fleets (`fleets[].fleet`, `data/fleets/`): `brakiri_convoy`, `centauri_squadron`, `ea_line`, `ea_picket`, `ea_renegades`, `minbari_guard`, `raider_band`
+- Fleets (`fleets[].fleet`, `data/fleets/`): `brakiri_convoy`, `centauri_squadron`, `ea_line`, `ea_picket`, `ea_renegades`, `minbari_guard`, `raider_band`, `shadow_hunter`
 - Fleet arrivals (`fleets[].arrive`): `placed`, `jump`, `gate`
 - Route paces (`routes[].pace`): `player`, `none`
 - Waypoint demos (`routes[].waypoints[].demo`): `roll`, `flip_and_burn`, `strafe_box`, `pod_turn`, `all_stop`

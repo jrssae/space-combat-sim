@@ -18,7 +18,8 @@ const NOT_BUILDERS: Array[String] = ["from_dict", "validate"]
 const GROUPS: Array[Dictionary] = [
 	{"title": "Waits", "verbs": ["say", "wait", "until", "until_objective", "player_did", "cinematic", "check", "run_checks"]},
 	{"title": "World", "verbs": ["spawn", "depart", "send", "transient", "fly_route", "hold_route_end", "put", "dismiss", "fly",
-			"demo", "pilot", "join_flight", "leave_flight", "gather", "gate_point", "dock_at", "undock", "lay_minefield"]},
+			"demo", "pilot", "join_flight", "leave_flight", "gather", "gate_point", "dock_at", "undock", "lay_minefield",
+			"spawn_fleet", "send_fleet_away"]},
 	{"title": "Objectives and HUD", "verbs": ["objective_add", "objective_complete", "objective_fail", "waypoint", "show_hull",
 			"lock_controls", "end"]},
 	{"title": "Station", "verbs": ["launch_from", "launch_squadron", "tour", "traffic", "scramble", "raid_station",

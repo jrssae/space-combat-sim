@@ -1,8 +1,8 @@
 # Fleets
 
 A fleet is a file in `data/fleets/<id>.json`: its warships, their places and the small craft with them. A new hull joins by
-naming its catalog id; no code changes. The Fleet sandbox page, the `fleet` console command and a scenario's `fleets` block all
-bring in the same files.
+naming its catalog id; no code changes. The Fleet sandbox page, the `fleet` console command, a scenario's `fleets` block
+and a mission's `m.spawn_fleet` all bring in the same files; free flight's capital encounters may name one too.
 
 ```json
 {"id": "ea_picket", "name": "EarthForce picket", "faction": "earth_alliance",
@@ -20,16 +20,26 @@ bring in the same files.
 | `capitals[].offset` | its place in the fleet, m; the fleet faces -z |
 | `capitals[].fighters` | how many fighters it carries; left out (or -1), all its hull takes |
 | `wings[].type`, `count`, `offset` | fighters already flying, and the place of their leader |
+| `minefields[]` | minefields it has laid: a scenario's `minefields` entry without `faction`, in the fleet's frame |
 
 Limits (`FleetData`): 8 warships, 48 small craft with those aboard, and no two hulls standing in each other. A strike carrier's
-own cradles always count in full. `tests/unit/test_fleet_data.gd` checks every file.
+own cradles always count in full. A fleet lays at most 200 mines, none within 100 m of the way of one of its own warships, straight
+ahead or astern (`FleetMines`). `tests/unit/test_fleet_data.gd` checks every file.
 
 ## How they come
 
 - `placed`: there at once, in formation.
 - `jump`: one jump point for the fleet. The biggest hull that opens a point leads; the others follow in lanes through the same
-  mouth (`FleetLanes`), spread out, and form up. A fleet none of whose hulls opens a point takes the gate.
-- `gate`: one ship at a time, as the gate's traffic control lets them.
+  mouth (`FleetLanes`), and each brakes in time and stops at its place, within about 100 m; a hull with weak retros turns about for
+  it. Once all are there their brains take the helm (`FleetGather`), or stand still with `"helm": "hold"`. An enemy in range ends that
+  early, and nobody waits for a ship that is 90 s late. A fleet none of whose hulls opens a point takes the gate.
+- `gate`: one ship at a time, as the gate's traffic control lets them; each then flies to its place and stops there the same way.
+- A ship that knows no jump points (the Shadow vessel) fades in at its place, whatever way was asked for.
+
+Only a fleet that is `placed` has its minefields: one that has only just come in has laid none. They are its side's own mines, so a
+fleet under a flag without mines (raiders) lays none, and `"mines": false` in its `fleets` entry leaves them out. Its side sees a
+`MINES` mark at the middle of each field within 20 km; everyone else gets the `MINEFIELD` warning with the range once the radar shows a
+hostile mine, at 1 km (`MineMarks`).
 
 `FleetSpawner` (a child of `World`) builds and steps them, `FleetGroup` is one that was brought in, `FleetWings` its loose small
 craft: a wing's leader goes no more than 8 km from the lead warship, and freighters keep their place by it. A fleet told to leave goes by its hulls' own way out, as a hurt warship does, its loose craft after it.
@@ -42,7 +52,7 @@ them at the same speed. That speed is what both sides can take off again before 
 there: 20 to 45 m/s from 8 km, about 70 from 15 km and 85 to 100 from 25 km. They slow down together, a hull with no strong
 retros in one burn turned about, and near the fighting range the brains take the helm (with `"helm": "hold"` the ships stop there).
 Out of a jump point a fleet runs in at that speed at once and opens out from its lanes to its places on the way. With no enemy in
-the scene it flies on at 60 m/s. A fleet that comes through the gate gathers at rest.
+the scene it flies on at 60 m/s. A fleet that comes through the gate gathers at its places first.
 
 Measured on the sandbox page, in seconds from the start (missiles reach furthest, so at 8 km they fly at once):
 
@@ -60,6 +70,26 @@ Measured on the sandbox page, in seconds from the start (missiles reach furthest
 ## The sandbox
 
 `data/scenarios/fleet_sandbox.json` is the page's default fight; `FleetSandbox.fill` writes the page's choice into it. Both
-fleets are closing. The two sides are always enemies there, and the same fleet on both sides flies two flags. Both broadcast who they are
+fleets are closing. Its Mines row leaves both sides' minefields out. The two sides are always enemies there, and the same fleet on both sides flies two flags. Both broadcast who they are
 (`relations[].open`); elsewhere renegades pass for EarthForce until they fire. Hostile warships stay at least 20 km from
 Babylon 5.
+
+## Capital encounters
+
+In free flight warships come by about every ten minutes (`CapitalEncounters`, on while encounters are on): one passes, a picket stands
+by, a carrier hunts the player, or two sides fight each other. They are data: `data/encounters/free_flight.json` names the file
+(`capital`), and a new encounter is a new entry of its `events`. `src/encounters/capital_event_data.gd` says what each key means and
+checks them.
+
+- **When.** The first after 4 to 6 minutes, then 7 to 13 minutes from the end of the last, drawn from the session's seed. One at a time.
+  Each follows one of the page's three switches. The smaller encounters keep their own schedule.
+- **Where** (`CapitalEventSpot`). 12 to 18 km from the player, up to 26 km when nothing nearer is clear. Enemies of EarthForce start at
+  least 20 km from Babylon 5, others clear of its hull by 5 km; all keep 5 km from the gate, unless they come through it, and none
+  comes near a planet. A fleet that is `placed` stands off the player's view. An event with no clear place gives way to another.
+- **How much.** At most 3 warships and 24 small craft an event, on top of `encounter_max_ships`.
+- **The end.** A minute after one side is beaten, or after `stay_s`, whoever is left leaves by its own way out. What is gone, or 40 km
+  from the player, is freed; the last two wrecks stay until the player is 20 km off.
+- **Building.** The next three events' ships are built behind the loading screen and wait out of play; one more is built as an event
+  ends.
+
+`encounters force capital <id>` starts one now; `encounters status capital` lists them.

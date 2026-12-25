@@ -140,10 +140,10 @@ var waypoint_edge_angle: float = 0.0
 ## The waypoint's contact in `radar_plot` (M5-T25), or -1: the radar marks it with square brackets.
 var waypoint_radar_index: int = -1
 
-## Far capitals' markers (M8-T08, `CapitalMarksLayout`): each `{on_screen, pos, angle, label, range_m, color}`; off screen, `pos`
+## Far capitals' markers (M8-T08, `CapitalMarksLayout`) and own minefields' (`MineMarks`): each `{on_screen, pos, angle, label, range_m, color}`; off screen, `pos`
 ## and `angle` are its edge arrow's.
 var capital_marks: Array[Dictionary] = []
-## Whether the markers are switched on (off: `capital_marks` stays empty).
+## Whether the markers are switched on (off: `capital_marks` holds no capital).
 var capital_marks_enabled: bool = false
 
 ## The mission's objectives list (M5-T05), top right, right-aligned: the caption's baseline, then one line per active objective

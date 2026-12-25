@@ -12,8 +12,6 @@ const STEP_M: float = 10.0
 const MAX_STEPS: int = 2000
 ## From the mouth to the fleet's own middle, m: the way on which the ships spread out to their places.
 const RUN_OUT_M: float = 1200.0
-## The fastest any ship flies from the mouth to its place, m/s.
-const SPREAD_MPS: float = 60.0
 
 
 ## The ships at `places` with the opener `lead` first, then the nearer to it across the fleet the sooner: the one with the longer way
@@ -28,8 +26,7 @@ static func order(places: PackedVector3Array, lead: int) -> PackedInt32Array:
 	return PackedInt32Array([lead] + rest)
 
 
-## How the capitals `ranks` (the opener first) of a fleet's `types` at `places`, and its `wings`, share one point: `{lanes, fit, mouth,
-## spread_s}`, the mouth's middle in the fleet's frame. Pure.
+## How the capitals `ranks` (the opener first) of a fleet's `types` at `places`, and its `wings`, share one point: `{lanes, fit, mouth}`, the mouth's middle in the fleet's frame. Pure.
 static func plan(types: Array[StringName], places: PackedVector3Array, ranks: PackedInt32Array, wings: Array) -> Dictionary:
 	var hulls := PackedVector3Array()
 	var sides := PackedVector2Array()
@@ -52,10 +49,7 @@ static func plan(types: Array[StringName], places: PackedVector3Array, ranks: Pa
 		halves.append(0.5 * Vector2(hull.x, hull.y))
 	var lanes: PackedVector2Array = pack(halves, sides)
 	var mouth := Vector3(lead.x, lead.y, back_m + RUN_OUT_M)
-	var legs := PackedVector3Array()
-	for k: int in ranks.size():
-		legs.append(places[ranks[k]] - mouth - Vector3(lanes[k].x, lanes[k].y, 0.0))
-	return {"lanes": lanes, "fit": fit_for(lanes, hulls), "mouth": mouth, "spread_s": spread_s(legs)}
+	return {"lanes": lanes, "fit": fit_for(lanes, hulls), "mouth": mouth}
 
 
 ## Each ship's lane across the mouth (x right, y up, m): `halves` are the half width and half height of what flies on it, `sides`
@@ -82,14 +76,6 @@ static func fit_for(lanes: PackedVector2Array, hulls: PackedVector3Array) -> Vor
 		fit.widen_for(lanes[i].length(), maxf(hulls[i].x, hulls[i].y))
 		fit.depth_m = maxf(fit.depth_m, hulls[i].z)
 	return fit
-
-
-## How long the slowest of the group takes from the mouth to its place, s: `legs` are the ways from there to there.
-static func spread_s(legs: PackedVector3Array) -> float:
-	var longest: float = 0.0
-	for leg: Vector3 in legs:
-		longest = maxf(longest, leg.length())
-	return maxf(longest / SPREAD_MPS, 1.0)
 
 
 static func _is_clear(at: Vector2, half: Vector2, placed: PackedVector2Array, halves: PackedVector2Array) -> bool:

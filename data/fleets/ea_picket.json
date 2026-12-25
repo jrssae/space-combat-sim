@@ -1,8 +1,10 @@
 {"id": "ea_picket", "name": "EarthForce picket", "faction": "earth_alliance",
- "text": "Two Hyperions on station with their Starfuries, far from help.",
+ "text": "Two Hyperions on station with their Starfuries behind a minefield, far from help.",
  "capitals": [
    {"type": "ea_hyperion", "offset": [-900, 0, 0], "fighters": 6},
    {"type": "ea_hyperion", "offset": [900, 150, 300], "fighters": 6}],
  "wings": [
    {"type": "starfury_ally", "count": 4, "offset": [0, 300, -900]},
-   {"type": "starfury_ally", "count": 4, "offset": [0, -300, -900]}]}
+   {"type": "starfury_ally", "count": 4, "offset": [0, -300, -900]}],
+ "minefields": [
+   {"id": "picket", "pattern": "box", "centre": [0, 0, -3300], "size": [1000, 1200, 700], "count": 45, "min_gap_m": 130}]}
