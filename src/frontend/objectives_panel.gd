@@ -2,7 +2,7 @@ class_name ObjectivesPanel
 extends VBoxContainer
 ## The menu frame's right panel (architecture §18, D57, Q15): a heading and the lines of an `ObjectivesModel` content. It only
 ## draws what it is given; the frame decides whether that is a mission's objectives, the run, or a briefing. A line with a
-## `view` (a page's control, M10-T98) shows that control in its place.
+## `view` (a page's control, M10-T98) shows that control in its place; one with `italic: true` is set slanted.
 
 const DONE_COLOR: Color = Color(0.4, 0.75, 0.5)
 const FAILED_COLOR: Color = Color(1.0, 0.42, 0.36)
@@ -102,6 +102,8 @@ func show_content(new_content: Dictionary) -> void:
 			label.theme_type_variation = &"Headline"
 		elif compact:
 			label.add_theme_font_size_override(&"font_size", COMPACT_FONT_SIZE)
+		if bool(line.get("italic", false)):
+			label.add_theme_font_override(&"font", GameFonts.slanted_body())
 		match StringName(line.get("state", &"")):
 			&"done":
 				label.add_theme_color_override(&"font_color", DONE_COLOR)

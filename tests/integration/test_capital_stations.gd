@@ -1,5 +1,5 @@
 extends GutTest
-## Capital ships steer round stations (`capital_brain/stations.rs`, §22.24): a Nova in a fight with Starfuries beside Babylon 5
+## Capital ships steer round stations (`capital_brain/stations.rs`, §22.25): a Nova in a fight with Starfuries beside Babylon 5
 ## never rams it, capitals of three sizes on a course through the station pass it with room, and their ways are tick for tick
 ## the same with 1 and 6 threads and between the threaded step and the delayed one.
 

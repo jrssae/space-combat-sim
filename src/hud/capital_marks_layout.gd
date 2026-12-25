@@ -28,7 +28,10 @@ static func compute(input: HudInput, f: HudFrame) -> void:
 			continue
 		if radius_px(input, float(c["radius_m"]), input.camera_transform.origin.distance_to(at)) >= rules.hide_above_px:
 			continue  # big enough to read: its hull speaks for itself, on screen or once the pilot turns to it
-		var mark := {"label": String(c["label"]), "range_m": range_m, "color": TargetCategories.color_for(relation, int(c.get("role", Targetable.Role.SHIP))),
+		var color: Color = TargetCategories.color_for(relation, int(c.get("role", Targetable.Role.SHIP)))
+		if bool(c.get("unknown", false)):
+			color = TargetCategories.COLORS[TargetCategories.Category.UNKNOWN]
+		var mark := {"label": String(c["label"]), "range_m": range_m, "color": color,
 				"on_screen": false, "pos": Vector2.ZERO, "angle": 0.0}
 		var shown: Dictionary = HudLayout.project(input, at)
 		if bool(shown["in_front"]) and HudLayout.on_screen(input, shown["pos"]):

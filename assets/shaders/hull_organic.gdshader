@@ -24,6 +24,8 @@ uniform float detail_sharpness = 4.0;
 
 // 1 on a ship of its style's second colouring (the red-based Vorlons): `HullSheenMaterial.variant_for` picks it per ship.
 instance uniform float skin_variant = 0.0;
+// The same as this instance has it: its own where many ships are drawn at once (custom data, zero for a mesh of its own).
+varying flat float v_variant;
 
 varying vec3 v_pos;
 varying vec3 v_nrm;
@@ -31,6 +33,7 @@ varying vec3 v_nrm;
 void vertex() {
 	v_pos = VERTEX;
 	v_nrm = NORMAL;
+	v_variant = skin_variant + INSTANCE_CUSTOM.x;
 }
 
 void fragment() {
@@ -61,7 +64,7 @@ void fragment() {
 	// The view from the fragment, in the hull's own frame, so the layer rides with the hull whichever way it is turned.
 	vec3 view_obj = normalize((inverse(MODEL_MATRIX) * (INV_VIEW_MATRIX * vec4(VIEW, 0.0))).xyz);
 	float footprint_m = max(length(dFdx(v_pos)), length(dFdy(v_pos)));
-	sheen_layer(v_pos, n_obj, view_obj, footprint_m, TIME, skin_variant, skin);
+	sheen_layer(v_pos, n_obj, view_obj, footprint_m, TIME, v_variant, skin);
 
 	// The layer's lean on the normal (a scale's rim, the liquid's ripples), from the hull's frame into the view's.
 	vec3 lean = mat3(VIEW_MATRIX) * (MODEL_NORMAL_MATRIX * skin.tilt);

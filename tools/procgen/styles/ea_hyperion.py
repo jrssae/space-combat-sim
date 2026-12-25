@@ -1,5 +1,5 @@
 """The Earth Alliance Hyperion-class heavy cruiser's style: a different class from the Omega, so its own paint and plating on the fleet's
-machinery (``ea_capital.capital_style``: the same roles, lit red bays, blue-white engines).
+machinery (``ea_capital.capital_style``: the same roles, lit red bays, dark nozzles the game lights).
 
 The show paints it light gray with broad royal-blue bands round the forward hull and the command tower; the ``stripe`` role is the band.
 
@@ -54,8 +54,6 @@ def ea_hyperion(look: str = DEFAULT_LOOK, livery: Mapping[str, int] | None = Non
     for role, (rgb, rough) in PAINT.items():
         paint = {} if role in (livery or {}) else {"albedo": lin(rgb)}
         materials[role] = dataclasses.replace(materials[role], roughness=rough, **paint)
-    throat = materials["nozzle_throat"]
-    materials["nozzle_throat"] = dataclasses.replace(throat, name=f"{PREFIX}_{look}_nozzle_throat", emissive_strength=THROAT_GLOW * throat.emissive_strength)
     lift = 1.0 / TILE.mean()  # the tile darkens what it covers by its mean
     materials = {k: m if m.emissive_strength > 0.0 else dataclasses.replace(m, albedo=tuple(min(1.0, c * lift) for c in m.albedo)) for k, m in materials.items()}
     extra = {**style.style.extra, "speckle": 0.0, "smudge": 0.12, "smudge_scale_m": 1.2, "bare_metal": 0.12, "streak_length_m": 0.8, "clean_edges": 1.0, **CREASE_BAND}
@@ -81,7 +79,6 @@ TRIM: dict[str, tuple[int, float, float, bool]] = {
 STEEL: dict[str, tuple[int, float, float]] = {"spine_beam": (0x454A52, METALLIC, 0.46), "end_face": (0x1A1B1F, 0.8, 0.6), "dark_steel": (0x202327, METALLIC, 0.5), "tank_steel": (0x30343A, METALLIC, 0.42),
                                         "turret_dome": (0x343940, METALLIC, 0.4), "turret_hood": (0x454A52, METALLIC, 0.44), "cover_lid": (0x4E545C, METALLIC, 0.44)}
 SAUCER_BAND, SAUCER_GLOW = 0xF2D21A, ((1.0, 0.62, 0.12), 0.42)  # the yellow band round the crown's saucer gives light, a shaded gold and no flare ((6), 04.jpg)
-THROAT_GLOW = 1.0  # the painted light in the engines' throats as a share of the fleet's; at 0 the nozzles are dark and only a plume lights them
 SAUCER_EDGE = 0.45  # the share of that glow along the band's lower edge
 # The lit ones: (linear glow, strength).
 LAMPS: dict[str, tuple[tuple[float, float, float], float]] = {"white_lamp": ((1.0, 0.97, 0.9), 0.45), "well_lamp": ((1.0, 0.97, 0.9), 0.35), "beam_lens": ((1.0, 0.16, 0.08), 1.2)}

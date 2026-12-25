@@ -1,11 +1,11 @@
 # Architecture: Factions and capital ships, where capitals aim
 
-### §22.25 Aim points and the guns the helm aims (Q198, Q288)
+### §22.28 Aim points and the guns the helm aims (Q198, Q288)
 
 ```
 native/src/solid_point.rs            where a hull is solid (`ScsSimCore.solid_points`), engine-free
 src/capital/capital_aim_points.gd    CapitalAimPoints: a point to aim at for each section, nozzle, bay and mount, once per hull type
-native/src/capital_brain/aim.rs      which part to aim at (the rule is in [§22.10](brain-carriers-orders.md))
+native/src/capital_brain/aim.rs      which part to aim at (the rule is in [§22.10](brain.md))
 native/src/capital_brain/attitude.rs `bow_to`, `over`: the bow's heading for guns locked ahead
 ```
 

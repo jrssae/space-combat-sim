@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
+
+[resource]
+script = ExtResource("1_ship_spec")
+asset_id = "minbari_sharlin"
+mass = 1.493e+09
+inertia = Vector3(2.193e+14, 7.439e+13, 1.68e+14)
+pod_main_thrust = 5.6e+08
+pod_retro_thrust = 2.8e+08
+rcs_force_max = Vector3(1.12e+09, 1.12e+09, 0)
+rcs_torque_max = Vector3(4.976e+12, 1.688e+12, 6.72e+11)
+rate_max = Vector3(8, 8, 2)
+hull_max = 58000.0
+ram_safe_dv_mps = 1.0
+ram_lethal_dv_mps = 6.0
+has_cockpit_interior = false
+main_plumes = false
+damage_layout = &""
+can_open_jump_point = true
+jump_hold_range_m = 0.0
+propulsion = &"gravitic"
+gravitic_fraction = 0.5

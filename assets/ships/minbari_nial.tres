@@ -26,6 +26,7 @@ ram_safe_dv_mps = 5.0
 ram_lethal_dv_mps = 18.0
 has_cockpit_interior = false
 engine_glow_color = Color(1.0, 1.25, 2.0, 1)
+main_plumes = false
 weapon = ExtResource("2_weapon")
 propulsion = &"gravitic"
 gravitic_fraction = 1.0

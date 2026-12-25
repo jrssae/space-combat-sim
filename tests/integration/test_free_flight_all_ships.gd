@@ -57,7 +57,7 @@ func test_every_ship_has_thrust_and_torque_on_every_axis() -> void:
 func _layout_of(type: StringName, spec: ShipSpec) -> ThrusterLayout:
 	if not ShipCatalog.is_capital(type):
 		return Hardpoints.load_file(spec.hardpoints_path()).thruster_layout()
-	return CapitalPropulsion.layout(JSON.parse_string(FileAccess.get_file_as_string(spec.hardpoints_path())))
+	return CapitalPropulsion.layout(JSON.parse_string(FileAccess.get_file_as_string(spec.hardpoints_path())), false, CapitalPropulsion.is_gravitic(spec))
 
 
 func _force(model: FlightModel, main_level: float, retro_level: float, strafe: Vector2) -> Vector3:

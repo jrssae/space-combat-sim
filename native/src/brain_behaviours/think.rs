@@ -5,6 +5,7 @@ use crate::brain_maths::{self, FlightCmd};
 use crate::keep_out;
 use crate::kernels::{contact, pilot};
 use crate::rows::{Bolts, Rows};
+use crate::stealth;
 use crate::surface;
 use crate::v3::{add, col_c, cross, distance, length, neg, scale, sub, xform};
 
@@ -201,6 +202,15 @@ impl Brain {
             SENSOR_RANGE_M,
             &mut scratch.broadcasts,
         );
+        // A hostile stealthy ship is silent to this one.
+        if !rows.stealth.levels.is_empty() {
+            let hostile_row = &scratch.hostile_row;
+            scratch.broadcasts.retain(|&i| {
+                let j = i as usize;
+                let shown = rows.seen_ix(j, view.observer) as usize;
+                stealth::level(rows, j) == stealth::NONE || hostile_row.get(shown) != Some(&true)
+            });
+        }
         self.contacts_seen = scratch.contacts.len() as i64;
         // A civilian is frightened by any ship's fire that comes close to its hull, and when that ship had it
         // selected the fire was meant: its turrets may answer (the job hands the pair to the turrets' memory).
@@ -408,7 +418,7 @@ impl Brain {
             } else {
                 0
             };
-            if !self.profile.fires {
+            if !self.profile.fires || (fire && self.is_out_of_lock(rows, own_row, inputs.relations)) {
                 fire = false;
             }
             out.flight = cmd;
@@ -532,5 +542,15 @@ impl Brain {
             }
         }
         out
+    }
+
+    // Whether what it aims at is a hostile stealthy ship it has no lock on: it flies at it and holds its fire.
+    fn is_out_of_lock(&self, rows: &Rows, own_row: usize, relations: &[u8]) -> bool {
+        if rows.stealth.levels.is_empty() || self.wanted_target_id <= 0 {
+            return false;
+        }
+        let shown = |j: usize| relations.get(rows.seen_ix(j, rows.faction_ix[own_row]) as usize);
+        let target = usize::try_from(rows.row_of_id(self.wanted_target_id)).ok();
+        target.is_some_and(|j| shown(j) == Some(&pilot::HOSTILE) && !stealth::locks(rows, own_row, j))
     }
 }

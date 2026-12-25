@@ -1,6 +1,6 @@
 # Architecture: Factions and capital ships, stations and wrecks
 
-### §22.24 Capital ships round stations and wrecks
+### §22.25 Capital ships round stations and wrecks
 
 ```
 native/src/capital_brain/stations.rs       the detour round the stations and wrecks ahead, and the stop in front of one

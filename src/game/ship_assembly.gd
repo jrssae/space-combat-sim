@@ -65,7 +65,7 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 	var thrusters := ThrusterVisuals.new()
 	thrusters.name = "ThrusterVisuals"
 	thrusters.glow_color = spec.engine_glow_color
-	thrusters.main_plumes = not CapitalPropulsion.is_gravitic(spec)
+	thrusters.main_plumes = spec.main_plumes
 	thrusters.main_length_m *= spec.main_plume_scale
 	thrusters.main_radius_m *= spec.main_plume_scale
 	thrusters.own_ship = combatant.is_player
@@ -103,6 +103,7 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 	combatant.targetable = targetable
 	# A faction that broadcasts another's transponder (the renegades) is found out by its first hostile shot (M10-T02).
 	targetable.disguise_as(Factions.table().transponder(combatant.faction))
+	targetable.set_stealth(Stealth.level_for(spec.asset_id))
 	if not Factions.table().transponder(combatant.faction).is_empty():
 		cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: Transponder.note_shot(targetable))
 
@@ -116,6 +117,8 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 	combatant.thrusters.setup(ship.get_layout(), ship.get_flight_output)
 	combatant.damageable.setup(ship.get_hardpoints().collision, ship.spec.hull_max, combatant.faction,
 			combatant.is_player, console_owner, ship.spec.damage_layout)
+	if ship.world != null and not CapitalData.healing_rule(ship.spec.asset_id).is_empty():  # a fighter that heals
+		CapitalRecovery.attach(ship.world).join_craft(combatant.damageable, ship.spec.asset_id)
 	combatant.damageable.ram_safe_dv_mps = ship.spec.ram_safe_dv_mps
 	combatant.damageable.ram_lethal_dv_mps = ship.spec.ram_lethal_dv_mps
 	combatant.cargo_pods = CargoPods.build_for(ship)  # M5-T16: before the turrets, so the hull is whole when they bind

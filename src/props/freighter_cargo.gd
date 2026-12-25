@@ -194,7 +194,7 @@ func start(station: Station, early: bool = false, only: PackedStringArray = Pack
 			null if early else station.to_local(ship.global_position))
 	if not plan.valid:
 		return plan.error
-	job = CargoFerryJob.create(plan, loading, only, fleet.free_capacity())
+	job = CargoFerryJob.create(plan, loading, only, fleet.free_capacity(), fleet.next_crew_seed())
 	job.gate = station.cargo_doors.gate if station.cargo_doors != null else null
 	_told_finished = false
 	if early:

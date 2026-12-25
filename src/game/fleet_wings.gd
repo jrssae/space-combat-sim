@@ -1,0 +1,147 @@
+class_name FleetWings
+extends RefCounted
+## A fleet's small craft that no carrier holds: its ships of the pool, their side, marks, pilots and wings, and their way out when
+## the fleet leaves. Used by `FleetSpawner`.
+
+const LEAVE_MPS: float = 200.0
+## How far from its place by the lead warship a wing goes after a hostile, m.
+const ESCORT_M: float = 8000.0
+## Which wing a craft of a fleet flies in.
+const WING_META: StringName = &"fleet_wing"
+
+var services: GameServices = null
+
+var _reserved: Dictionary[StringName, int] = {}  # craft type -> ships promised to fleets not here yet
+
+
+func _init(p_services: GameServices) -> void:
+	services = p_services
+
+
+## Builds the pool's ships for the group's wings and cradles now, on top of what other waiting fleets were promised.
+func reserve(group: FleetGroup) -> void:
+	for wing: Dictionary in group.fleet["wings"]:
+		_reserved[wing["type"]] = _reserved.get(wing["type"], 0) + int(wing["count"])
+	for ship: CapitalShip in group.capitals:
+		var complement: CarrierComplement = CarrierComplement.of(ship)
+		if complement != null and complement.enabled:
+			var type: StringName = FleetData.fighter_of(ship.type_id)
+			_reserved[type] = _reserved.get(type, 0) + FleetData.cradles(ship.type_id)
+	for type: StringName in _reserved:
+		services.ensure_free(type, _reserved[type])
+
+
+## The `w`th wing's ships out of the pool, each where `where` puts the `k`th, for the group's side.
+func take(group: FleetGroup, w: int, where: Callable, velocity: Vector3) -> Array[Combatant]:
+	var out: Array[Combatant] = []
+	var wing: Dictionary = group.fleet["wings"][w]
+	var type: StringName = wing["type"]
+	var ships: ShipPool = services.ships
+	for k: int in int(wing["count"]):
+		var xform: Transform3D = where.call(k)
+		var fighter: bool = HangarCraft.is_fighter(type)
+		var label: String = ships.next_name(HangarRules.callsign(group.faction, w)) if fighter \
+				else ships.name_for(type, hash([services.scenario_seed, group.label, "wing", w, k]))
+		var at: UniversePos = services.world.to_universe(xform.origin)
+		var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": ShipCatalog.entry_text(type, "ai_profile")}, at,
+				hash([label, services.scenario_seed]))
+		var c: Combatant = ships.acquire(label, at, xform.basis, velocity, made["brain"] as PilotBrain, type) if bool(made["ok"]) else null
+		if c == null:
+			push_warning("FleetSpawner: no %s for %s (%s)" % [type, group.label, made["error"] if not bool(made["ok"]) else "pool empty"])
+			continue
+		_give_side(c, group.faction)
+		if not fighter or _leads(k):
+			_stay_with(group, made["brain"] as AiPilot, FleetData.wing_places(wing)[k])
+		out.append(c)
+		group.craft[c] = c.driver.brain
+	_reserved[type] = maxi(_reserved.get(type, 0) - int(wing["count"]), 0)
+	return out
+
+
+# Whether the `k`th fighter of a line leads one of its wings.
+static func _leads(k: int) -> bool:
+	return k % (Wing.DEFAULT_SIZE + 1) == 0
+
+
+# A freighter keeps its `place` by the fleet's lead warship, and a wing's leader goes no further than `ESCORT_M` from it: neither
+# drifts on alone into the enemy.
+static func _stay_with(group: FleetGroup, pilot: AiPilot, place: Vector3) -> void:
+	if pilot != null and not group.capitals.is_empty() and is_instance_valid(group.capitals[0]):
+		BehaviourGuard.attach(pilot, null, group.capitals[0].targetable.display_name, place - group.places[0], ESCORT_M)
+
+
+# A pooled ship flies for `faction`, and shows it as a ship built for that side does: its marks and what its transponder says.
+static func _give_side(c: Combatant, faction: StringName) -> void:
+	if c.faction == faction:
+		return
+	HangarCraft.give_faction(c, faction)
+	c.targetable.disguise_as(Factions.table().transponder(faction))
+	var section: Dictionary = MeshAssets.livery_section(c.ship.spec.asset_id)
+	if not section.is_empty():
+		c.ship.set_livery(Livery.for_wing("", 0, section).with_faction(Factions.table(), faction, section))
+
+
+## The fighters fly as wings of four; the player's own wing keeps its name.
+func form(group: FleetGroup, ships: Array[Combatant]) -> void:
+	for k: int in ships.size():
+		if WingBriefing.pilot_of(ships[k]) == null or ShipCatalog.is_civilian(services.ships.type_of(ships[k])):
+			continue
+		if _leads(k):
+			var n: int = 0
+			while services.wings.wing_named(_wing_name(group, n)) != null or _wing_name(group, n) == Wing.DEFAULT_NAME:
+				n += 1
+			ships[k].set_meta(WING_META, _wing_name(group, n))
+		else:
+			ships[k].set_meta(WING_META, ships[k - 1].get_meta(WING_META))
+		services.wings.join(str(ships[k].get_meta(WING_META)), ships[k])
+
+
+func _wing_name(group: FleetGroup, n: int) -> String:
+	return HangarRules.callsign(group.faction, n).to_upper()
+
+
+## Each loose ship of a leaving fleet goes into a point one of its warships holds, else through the gate.
+func send_out(group: FleetGroup) -> void:
+	var point: JumpVortex = _held_by(group)
+	var gate: Jumpgate = _gate()
+	if point == null and gate == null:
+		return
+	var carriers: CarrierJumps = CarrierJumps.attach(services.world)
+	for c: Combatant in group.live_craft():
+		var pilot: AiPilot = WingBriefing.pilot_of(c)
+		if group.sent.has(c) or pilot == null:
+			continue
+		group.sent[c] = true
+		stay_real(c.ship)
+		pilot.context.objective_name = ""
+		pilot.context.guard_name = ""
+		var gone: Callable = func(_body: Node3D) -> void: services.ships.release(c)
+		if point != null:
+			BehaviourFollowPath.attach(pilot, CarrierJumps.departure_route(point, services.world, LEAVE_MPS))
+			carriers.send_through_point(c.ship, point, gone, {"on_stay": func(_body: Node3D) -> void: group.sent.erase(c)})
+		else:
+			BehaviourFollowPath.attach(pilot, gate.departure_route(services.world, LEAVE_MPS))
+			gate.traffic.ask_departure([c.ship] as Array[Node3D], gone, {}, "fleet %s" % group.label)
+
+
+## Makes `body` a real body again, and keeps it one however far from the player: a ship simulated as a far one flies no way out.
+static func stay_real(body: RigidBody3D) -> void:
+	body.set(&"tier_exempt", true)
+	if TierDirector.current() != null:
+		TierDirector.current().promote_body(body.get_instance_id())
+
+
+# An open way out one of the group's own ships holds, or null.
+func _held_by(group: FleetGroup) -> JumpVortex:
+	for child: Node in services.world.get_children():
+		if not child is JumpPointPool:
+			continue
+		for point: JumpVortex in (child as JumpPointPool).points():
+			if point.is_active() and point.held and point.direction == JumpVortex.Direction.DEPARTURE \
+					and is_instance_valid(point.opener) and group.capitals.has(point.opener as CapitalShip):
+				return point
+	return null
+
+
+func _gate() -> Jumpgate:
+	return services.gates.gate() if services.gates != null else null

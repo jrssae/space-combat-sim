@@ -8,6 +8,7 @@ This is a navigation index.
 
 ## Pages
 
+- [Engine light on the big ships](assets-capital/engine-light.md)
 - [Output contract](assets-capital/shared.md)
 - [Compound collision (M7's D73; M7-T03's builder, the carrier's helpers merged in by M8-T07)](assets-capital/shared.md)
 - [Capital framework (M10-T05)](assets-capital/shared.md)
@@ -21,7 +22,10 @@ This is a navigation index.
 - [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md)
 - [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/ships/centauri_vorchan.md)
 - [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md)
+- [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md)
+- [`isa_whitestar` (M10-T33)](assets-capital/ships/isa_whitestar.md)
 - [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md)
+- [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
 - [Ship lengths from the comparison chart](assets-capital/chart-lengths.md)
 - [Weapons and loadouts (T03)](assets-capital/shared.md)
@@ -80,9 +84,17 @@ Read [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/shi
 
 Read [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md).
 
+### `minbari_sharlin` (M10-T28)
+
+Read [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md).
+
 ### `brakiri_avioki` (M10-T31)
 
 Read [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md).
+
+### `shadow_battlecrab` in three sizes (M10-T35)
+
+Read [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md).
 
 ### M10 lengths (T01)
 

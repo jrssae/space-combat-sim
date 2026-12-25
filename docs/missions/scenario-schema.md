@@ -6,7 +6,7 @@ here: see [../catalogue/ships.md](../catalogue/ships.md). Positions are `[x, y, 
 
 Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station, hud, mission, relations);
 `ScenarioPlaces` (props, jumpgates, routes, belts, minefields); `ScenarioShips` (pools, loop, spawns, waves);
-`ScenarioWings` (wings, capitals); `BrainFactory` (`behaviour`); `ScenarioFrame` (`anchor`, `epoch`); `MineFieldPlan`
+`ScenarioWings` (wings, capitals); `ScenarioFleets` (fleets); `BrainFactory` (`behaviour`); `ScenarioFrame` (`anchor`, `epoch`); `MineFieldPlan`
 (a minefield's entry); `ObjectiveBook` and `TriggerSpec`
 (`mission.objectives`); `CinematicShot` (`cinematics`); `DialogBook` (the dialog files); `CapitalOrderRule`
 (`capital_orders`); `FactionTable.overrides_from` (`relations`).
@@ -32,6 +32,7 @@ The word lists below the tables are generated from the code (`scripts/gen_scenar
 | `wings` | list | `[]` | blocks below |
 | `waves` | list | `[]` | blocks below |
 | `capitals` | list | `[]` | blocks below |
+| `fleets` | list | `[]` | blocks below |
 | `minefields` | list | `[]` | blocks below |
 | `relations` | list | `[]` | blocks below |
 | `pools` | obj | `{}` | ship type (or `random_civilian`) -> how many to build; spawns and waves draw from it, never over |
@@ -55,6 +56,7 @@ The word lists below the tables are generated from the code (`scripts/gen_scenar
 | `velocity` | vec3 | zero | start velocity |
 | `home` | str | none | the dock the player belongs to (`babylon5`, `none`) |
 | `type` | str | the Starfury | the hull the player flies |
+| `faction` | str | `earth_alliance` | the player's side |
 | `launch_bay` | str | none | start on that Cobra bay's rack (`cobra_bay_<wing>_<door>`) |
 | `launch` | obj | none | the same as `{wing, door}` |
 
@@ -223,10 +225,26 @@ Capital ships parked at load, held still.
 |---|---|---|---|
 | `type` | str | required | a capital ship id |
 | `name` | str | its class's names | target name |
+| `faction` | str | its hull's | its side |
 | `offset` | vec3 | zero | from the origin |
 | `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
 | `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends them in wings once a threat comes within reach (an Omega 32 Starfuries; the catalogue's "carries fighters" column counts cradles, not bays); `false` parks it empty, for scenery. A shuttle in the row logs a harmless "no muzzles" warning |
 | `helm` | str | `hold` | a helm |
+
+### `fleets`
+
+Whole fleets from `data/fleets/` ([fleets.md](fleets.md)).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `fleet` | str | required | a fleet's id |
+| `faction` | str | the fleet's | the side it flies for |
+| `at` | vec3 | required | where it gathers |
+| `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
+| `arrive` | str | `placed` | how it comes in |
+| `at_s` | num | 0 | when, s after the start |
+| `helm` | str | `free` | its warships' helm |
+| `closing` | bool | false | under way toward the enemy at once, or straight out of its jump point; false: at rest, or it stops at its place ([fleets.md](fleets.md) "Under way"); a fleet that takes the gate ignores it |
 
 ### `asteroid_belts`
 
@@ -290,6 +308,7 @@ faction to whether its capitals take the player's orders (`CapitalOrderRule`).
 | `a` | str | required | a faction |
 | `b` | str | required | another faction |
 | `relation` | str | required | a relation |
+| `open` | bool | false | both sides broadcast who they are (renegades pass for EarthForce without it) |
 
 ### `anchor`
 
@@ -420,12 +439,14 @@ Exactly one of `actor` or `origin`.
 - AI profiles (`behaviour.profile`): `ally_starfury`, `raider`, `instructor`, `civilian`, `training_drone`, `civilian_armed`, `narn_fighter`, `centauri_fighter`, `minbari_fighter`, `drazi_fighter`
 - Skill ranks (`behaviour.skill`, `waves[].skill`; or a number 0-1): `rookie`, `regular`, `veteran`, `ace`
 - Aggression levels (`behaviour.aggression`, `waves[].aggression`; or a number 0-1): `passive`, `cautious`, `balanced`, `aggressive`, `reckless`
-- Factions (`wings[].faction`, `relations[].a` and `b`, `minefields[].faction`): `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`, `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh`, `neutral`
+- Factions (`player.faction`, `wings[].faction`, `capitals[].faction`, `fleets[].faction`, `relations[].a` and `b`, `minefields[].faction`): `earth_alliance`, `renegades`, `raiders`, `narn`, `centauri`, `minbari`, `drazi`, `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh`, `neutral`
 - Relations (`relations[].relation`): `friendly`, `neutral`, `hostile`
 - Spawn anchors (`spawns[].anchor`): `player`, `origin`
 - Prop types (`props[].type`): `nav_buoy`, `display_model`
 - Display model assets (`props[].asset`): `cargo_pod_craft`, `maintenance_bot`
-- Capital helms (`capitals[].helm`): `hold`, `free`
+- Capital helms (`capitals[].helm`, `fleets[].helm`): `hold`, `free`
+- Fleets (`fleets[].fleet`, `data/fleets/`): `brakiri_convoy`, `centauri_squadron`, `ea_line`, `ea_picket`, `ea_renegades`, `minbari_guard`, `raider_band`
+- Fleet arrivals (`fleets[].arrive`): `placed`, `jump`, `gate`
 - Route paces (`routes[].pace`): `player`, `none`
 - Waypoint demos (`routes[].waypoints[].demo`): `roll`, `flip_and_burn`, `strafe_box`, `pod_turn`, `all_stop`
 - Mine patterns (`minefields[].pattern`): `box`, `sphere`, `shell`, `ring`, `line`, `points`

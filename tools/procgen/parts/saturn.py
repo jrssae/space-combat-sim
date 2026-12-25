@@ -13,6 +13,7 @@ says which assembly it belongs to; the asset turns that into a break-up chunk.
 from __future__ import annotations
 
 import math
+import dataclasses
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -25,10 +26,11 @@ from ..core.geometry import (
     box,
     inset_convex_polygon,
     lathe,
+    mirror_matrix,
+    prism,
     sweep_rect,
 )
 from ..styles import Style
-from ..core.color import capture_albedo
 from . import Collision, Part
 from .solids import Solid, box_solid, difference, lathe_solid, prism_solid, union
 from .wing import vent_grille
@@ -71,15 +73,39 @@ ARM_Z = ((22.06, 28.02), (72.06, 78.02))
 LOWER_TANK = (16.51, -13.53)
 
 
+@dataclass(frozen=True)
+class BoxPlace:
+    """Where a part of the standard cargo box hangs: the part in the box's own frame, and the turn and the point that frame takes."""
+
+    part: Part
+    rotation: np.ndarray
+    origin: np.ndarray
+
+    def placed(self) -> Part:
+        return self.part.transformed(self.rotation, self.origin)
+
+    def moved(self, rotation: np.ndarray, translation: Sequence[float]) -> BoxPlace:
+        r = np.asarray(rotation, dtype=float)
+        return BoxPlace(self.part, r @ self.rotation, r @ self.origin + np.asarray(translation, dtype=float))
+
+    def across(self) -> BoxPlace:
+        """The same box on the ship's other side, turned end for end rather than mirrored: its shape is the same from either end."""
+        flip = mirror_matrix("x")
+        ends = np.diag([1.0, 1.0, -1.0])
+        return BoxPlace(self.part, flip @ self.rotation @ ends, flip @ (self.origin + self.rotation @ np.array([0.0, 0.0, POD.length])))
+
+
 @dataclass
 class Piece:
     """One sampled component. ``side`` is :data:`CENTRE` or :data:`RIGHT`; ``fine`` scales the sampling spacing (small
-    parts at the extremes, like the antenna, are sampled finer so they still show)."""
+    parts at the extremes, like the antenna, are sampled finer so they still show). ``box`` is set on a part of the standard
+    cargo box, which is one object wherever it hangs: its twin is the box turned, not a mirror image."""
 
     part: Part
     solid: Solid | None = None
     side: str = CENTRE
     fine: float = 1.0
+    box: BoxPlace | None = None
 
     @property
     def name(self) -> str:
@@ -91,7 +117,8 @@ class Piece:
 
     def transformed(self, rotation: np.ndarray, translation: Sequence[float] = (0.0, 0.0, 0.0)) -> Piece:
         solid = None if self.solid is None else self.solid.transformed(rotation, translation)
-        return Piece(self.part.transformed(rotation, translation), solid, self.side, self.fine)
+        box = None if self.box is None else self.box.moved(rotation, translation)
+        return Piece(self.part.transformed(rotation, translation), solid, self.side, self.fine, box)
 
     def translated(self, offset: Sequence[float]) -> Piece:
         return self.transformed(np.eye(3), offset)
@@ -99,7 +126,11 @@ class Piece:
     def mirrored(self, name: str, group: str) -> Piece:
         """The left twin of a right piece."""
         solid = None if self.solid is None else self.solid.mirrored("x")
-        return Piece(self.part.mirrored("x").renamed(name, group=group), solid, self.side, self.fine)
+        part, box = self.part.mirrored("x"), None
+        if self.box is not None:
+            box = self.box.across()
+            part = dataclasses.replace(box.placed(), collision=part.collision)
+        return Piece(part.renamed(name, group=group), solid, self.side, self.fine, box)
 
 
 
@@ -331,17 +362,6 @@ def dome_brackets(style: Style, name: str = "dome_brackets") -> Piece:
 
 # --- pods ----------------------------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
-class PodTrim:
-    """Per-hull pod paint: a stripe of ``stripe_role`` along the top ridge, a hazard band along the outboard flank, or
-    the whole top in ``top_paint`` (an sRGB value)."""
-
-    stripe_role: str | None = None
-    stripe_m: float = 1.6
-    hazard_flank: bool = False
-    top_paint: int | None = None
-
-
-@dataclass(frozen=True)
 class PodSpec:
     """The shared transport pod in its own frame: ``u`` outboard from the inboard face, ``v`` up from its middle, ``w``
     along its length from the front. A flat hexagonal prism with a kite section."""
@@ -365,7 +385,14 @@ class PodSpec:
     rail_block: tuple[float, float, float] = (4.47, 5.75, 2.38)
     rail_block_uv: tuple[float, float] = (-1.93, 0.04)
     rail_block_w: tuple[float, float] = (0.29, 42.74)  # centred too
+    stripe_m: float = 1.6  # the red stripe either side of the top ridge
+    hazard: tuple[float, float] = (0.2, 0.8)  # the hazard band's share of the outboard face's height
     mass_kg: float = 2_500_000.0
+
+    @property
+    def middle(self) -> np.ndarray:
+        """The box's middle, in its own frame."""
+        return np.array([0.5 * self.width, 0.0, 0.5 * self.length])
 
     def outline(self) -> np.ndarray:
         h_in, h_mid, h_out = 0.5 * self.inboard_face, 0.5 * self.height, 0.5 * self.outboard_face
@@ -375,44 +402,42 @@ class PodSpec:
 POD = PodSpec()
 
 
-def _pod_paint(spec: PodSpec, trim: PodTrim, style: Style, body: np.ndarray) -> tuple[Callable, Callable]:
-    """Cuts and paint for the pod body's walls: the top stripe or top paint, the hazard band, darker patches."""
+def _pod_paint(spec: PodSpec, style: Style, body: np.ndarray) -> tuple[Callable, Callable]:
+    """Cuts and paint for the pod body's walls: the red stripe along the top ridge, the hazard band on the outboard face, darker
+    patches."""
     panel, patch = style.material("hull_panel"), style.material("hull_patch")
     lengths = [float(np.linalg.norm(body[(e + 1) % 6] - body[e])) for e in range(6)]
-    top_paint = None
-    if trim.top_paint is not None:
-        top_paint = Material(f"eac_pod_top_{trim.top_paint:06x}", capture_albedo(trim.top_paint), paneled=True)
+    low, high = spec.hazard
 
     def breaks(e: int, length: float) -> list[float]:
         ts = set(_cells(length, 3.6))
-        if trim.stripe_role and e == 3:
-            ts.add(1.0 - trim.stripe_m / length)
-        if trim.stripe_role and e == 4:
-            ts.add(trim.stripe_m / length)
-        if trim.hazard_flank and e == 2:
-            ts |= {0.2, 0.8}
+        if e == 3:
+            ts.add(1.0 - spec.stripe_m / length)
+        if e == 4:
+            ts.add(spec.stripe_m / length)
+        if e == 2:
+            ts |= {low, high}
         return sorted(ts)
 
     def paint(e: int, i: int, j: int, t: float, w: float) -> Material:
-        if trim.stripe_role and ((e == 3 and t > 1.0 - trim.stripe_m / lengths[3]) or (e == 4 and t < trim.stripe_m / lengths[4])):
-            return style.material(trim.stripe_role)
-        if top_paint is not None and e in (3, 4):
-            return top_paint
-        if trim.hazard_flank and e == 2 and 0.2 < t < 0.8:
+        if (e == 3 and t > 1.0 - spec.stripe_m / lengths[3]) or (e == 4 and t < spec.stripe_m / lengths[4]):
+            return style.material("stripe")
+        if e == 2 and low < t < high:
             return style.material("hazard" if j % 2 == 0 else "hazard_dark")
         return patch if _hash01(e, i, j // 2) < 0.2 else panel
 
     return breaks, paint
 
 
-def transport_pod(trim: PodTrim, style: Style, spec: PodSpec = POD) -> list[Piece]:
-    """The pod with its recessed, ribbed ends and its rail, in the pod frame (see :class:`PodSpec`)."""
+def transport_pod(style: Style, spec: PodSpec = POD) -> list[Piece]:
+    """The standard cargo box with its recessed, ribbed ends, in the pod frame (see :class:`PodSpec`): one shape and one paint on every
+    ship. The rail it hangs on is the ship's (:func:`pod_rail`)."""
     outer = spec.outline()
     body = inset_convex_polygon(outer, spec.band_step)
     recess = inset_convex_polygon(outer, spec.frame)
     L, band, depth = spec.length, spec.band, spec.recess
     panel, dark, back = style.material("hull_panel"), style.material("hull_dark"), style.material("interior")
-    breaks, paint = _pod_paint(spec, trim, style, body)
+    breaks, paint = _pod_paint(spec, style, body)
     n_cells = max(2, round((L - 2.0 * band) / 1.8))
     shell = [
         walls(outer, [0.0, band], lambda *_: panel),
@@ -445,7 +470,16 @@ def transport_pod(trim: PodTrim, style: Style, spec: PodSpec = POD) -> list[Piec
         size, centre = (u_hi - u_lo + 0.3, 1.19, depth - 0.19), (0.5 * (u_lo + u_hi), 0.0, w_mid)
         ribs.append(box(size, dark, center=centre))
         rib_solids.append(box_solid(size, centre))
-    # The rail along the inboard edge, a block at each end.
+    hit = Collision("box", spec.middle, size=(spec.width, spec.height, L))
+    pieces = [
+        _piece("pod", Mesh.concatenate(shell), solid, mass_kg=spec.mass_kg, collision=[hit]),
+        _piece("pod_ribs", Mesh.concatenate(ribs), union(*rib_solids), mass_kg=10_000.0),
+    ]
+    return [dataclasses.replace(p, box=BoxPlace(p.part, np.eye(3), np.zeros(3))) for p in pieces]
+
+
+def pod_rail(style: Style, spec: PodSpec = POD) -> Piece:
+    """The rail a cargo box hangs on along its inboard edge, a block at each end (pod frame): the ship's, left when the box goes."""
     hull = style.material("hull")
     (ru, rv), (w0, w1) = spec.rail_uv, spec.rail_w
     rod_profile = [(w0, 0.0), (w0, spec.rail_radius), (w1, spec.rail_radius), (w1, 0.0)]
@@ -455,15 +489,9 @@ def transport_pod(trim: PodTrim, style: Style, spec: PodSpec = POD) -> list[Piec
         lathe_solid(rod_profile[1:-1]).translated((ru, rv, 0.0)),
         *(box_solid(spec.rail_block, (*spec.rail_block_uv, w)) for w in spec.rail_block_w),
     )
-    lo = (min(spec.rail_block_uv[0] - 0.5 * spec.rail_block[0], ru - spec.rail_radius), -0.5 * spec.height,
-          spec.rail_block_w[0] - 0.5 * spec.rail_block[2])
-    hi = (spec.width, 0.5 * spec.height, spec.rail_block_w[1] + 0.5 * spec.rail_block[2])
-    hit = Collision("box", 0.5 * (np.array(lo) + np.array(hi)), size=np.array(hi) - np.array(lo))
-    return [
-        _piece("pod", Mesh.concatenate(shell), solid, mass_kg=spec.mass_kg, collision=[hit]),
-        _piece("pod_ribs", Mesh.concatenate(ribs), union(*rib_solids), mass_kg=10_000.0),
-        _piece("pod_rail", Mesh.concatenate([rod, *blocks]), rail_solid, mass_kg=40_000.0),
-    ]
+    size = np.array([spec.rail_block[0], spec.rail_block[1], spec.rail_block_w[1] - spec.rail_block_w[0] + spec.rail_block[2]])
+    hit = Collision("box", (*spec.rail_block_uv, 0.5 * sum(spec.rail_block_w)), size=size)
+    return _piece("pod_rail", Mesh.concatenate([rod, *blocks]), rail_solid, mass_kg=40_000.0, collision=[hit])
 
 
 def _vertical_extent(poly: np.ndarray, u: float) -> tuple[float, float]:
@@ -512,19 +540,40 @@ def cargo_arm(style: Style, z0: float, z1: float) -> list[Piece]:
 # two slanted plates 3.5 m apart between them and a joint block at their top.
 TANK_BRACE_Z = (25.7, 74.2)  # section-local stations
 TANK_BRACE_LENGTH = 5.0
-TANK_PEDESTAL = ((11.0, 16.5), (-6.9, -4.3))  # x, y
+TANK_PEDESTAL = ((11.0, 16.5), (-6.9, -4.3))  # x, y; its underside a saddle on the tank, which shows once the tank is off
+TANK_SADDLE_SINK = 0.1  # how far the saddle reaches into the tank
 TANK_BRACE_BLOCKS = (((14.1, 15.9), (-4.3, -2.6)), ((7.7, 9.8), (-1.8, 3.3)))  # on the pedestal; on the spine tank's flank
 TANK_BRACE_PLATE = ((15.4, -3.6), (10.3, 3.0), 0.6, 0.3)  # from, to (x, y), in-plane width, thickness along z
 TANK_BRACE_PLATE_DZ = 1.75  # the two plates either side of the station
 TANK_BRACE_JOINT = ((9.5, 10.7), (2.2, 3.4))
 
 
+def tank_seat() -> tuple[float, float]:
+    """The point (x, y) a lower tank breaks away at: its skin in the middle of its saddles."""
+    x = 0.5 * sum(TANK_PEDESTAL[0])
+    return x, LOWER_TANK[1] + math.sqrt(CYLINDER_RADIUS**2 - (x - LOWER_TANK[0]) ** 2)
+
+
+def tank_saddle(style: Style) -> Mesh:
+    """The pedestal a lower tank hangs on, centred on its station: a block whose underside follows the tank's round."""
+    hull = style.material("hull")
+    (x0, x1), (_, top) = TANK_PEDESTAL
+    xs = np.linspace(x0, x1, 7)
+    under = LOWER_TANK[1] + np.sqrt((CYLINDER_RADIUS - TANK_SADDLE_SINK) ** 2 - (xs - LOWER_TANK[0]) ** 2)
+    low = np.column_stack([xs, under])
+    slices = [(np.array([a, b, (b[0], top), (a[0], top)]), hull) for a, b in zip(low[:-1], low[1:], strict=True)]
+    outline = np.array([*low, (x1, top), (x0, top)])
+    return prism(slices, [(outline, hull)], TANK_BRACE_LENGTH)
+
+
 def tank_braces(style: Style) -> Mesh:
-    """The A-frames at their two stations (section frame, right side), as the tanker model's sections show."""
+    """The A-frames at their two stations (section frame, right side), as the tanker model's sections show: the ship's arms, left when
+    a tank goes."""
     hull = style.material("hull")
     meshes = []
     for z in TANK_BRACE_Z:
-        for (x0, x1), (y0, y1) in (TANK_PEDESTAL, *TANK_BRACE_BLOCKS):
+        meshes.append(tank_saddle(style).translated((0.0, 0.0, z)))
+        for (x0, x1), (y0, y1) in TANK_BRACE_BLOCKS:
             meshes.append(box((x1 - x0, y1 - y0, TANK_BRACE_LENGTH), hull, center=(0.5 * (x0 + x1), 0.5 * (y0 + y1), z)))
         (ax, ay), (bx, by), w, t = TANK_BRACE_PLATE
         (jx0, jx1), (jy0, jy1) = TANK_BRACE_JOINT

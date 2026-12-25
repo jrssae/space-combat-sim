@@ -193,6 +193,8 @@ struct Scene<'a> {
     /// What its way is told against.
     base: Vector3,
     guns: Vec<(Vector3, f64)>,
+    /// How far off its target it fights.
+    hold_m: f64,
     bigs: Vec<Big>,
     bar: Bar,
     /// The surfaces asked so far.
@@ -238,12 +240,13 @@ pub fn step<F: Fn(i64) -> i64>(
         target_at: rows.positions[j],
         base: rows.velocities[j],
         guns,
+        hold_m: t.stand_range_m(&e.spec, rows, r, j),
         bigs: Vec::new(),
         bar: bar_of(rows, r),
         asked: Cell::new(0),
     };
     // Closing in it goes round only what stands in its own way; beside others it comes nearer first.
-    let hold_m = t.stand_range_m(&e.spec);
+    let hold_m = scene.hold_m;
     let (mut stop, mut moves) = (None, !closing);
     find_bigs(job, k, rows, row_of, r, j, moving, t.clear_shot_most_m, &mut scene.bigs);
     // What it came round: a ship moves on, so it wants room to close in past it; past a station it fights from where its guns reach.
@@ -408,7 +411,7 @@ fn search<F: Fn(i64) -> i64>(
     let bow = nose(&scene.rows.bases[r]);
     let lanes = lanes(job, k, scene.rows, row_of, r);
     // Further off than it fights from, it closes in on the way if it can.
-    let hold_m = t.stand_range_m(&e.spec);
+    let hold_m = scene.hold_m;
     let reach_m = if most_s.is_finite() { hold_m } else { e.spec.main_range_m() };
     let mut ends: Vec<f64> = ENDS.iter().map(|share| share * range_m).collect();
     if range_m > hold_m {

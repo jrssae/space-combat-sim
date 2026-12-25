@@ -17,6 +17,10 @@ enum Shown { FULL, BOTH, FAR }
 
 ## Below this a range is off in Godot; the far mesh drawn from here on counts as always.
 const ALWAYS_M: float = 0.001
+## How long the fade is, m, for a ship whose far mesh takes over as it goes into the low-attention tier (`in_tier`).
+const TIER_FADE_M: float = 1000.0
+## No far mesh takes over sooner than this in the tier, m, however near the ships go into it (a tier radius set by hand).
+const TIER_SWAP_FROM_M: float = 10000.0
 
 
 ## The piece's far level of detail (its manifest `mesh.lods` entry), or empty when it has none.
@@ -26,6 +30,20 @@ static func lod_of(mesh_entry: Dictionary) -> Dictionary:
 		return {}
 	var lod: Dictionary = (lods as Array)[0]
 	return lod if not String(lod.get("file", "")).is_empty() and float(lod.get("from_m", 0.0)) > 0.0 else {}
+
+
+## The far level as a ship in the low-attention tier uses it: a body goes in at `edge_m`, and one whose far mesh would only take
+## over later has it fade in from there on, over `TIER_FADE_M`, so the full hull is drawn no farther than it must be. A body that has
+## begun its fade by then goes on with it. Either way a ship looks the same on both sides of the edge.
+static func in_tier(lod: Dictionary, edge_m: float) -> Dictionary:
+	var from: float = begin_m(lod, Mode.AUTO)
+	var starts: float = maxf(edge_m, TIER_SWAP_FROM_M)
+	if lod.is_empty() or from - margin_m(lod, Mode.AUTO) <= starts or from <= starts + 0.5 * TIER_FADE_M:
+		return lod
+	var out: Dictionary = lod.duplicate()
+	out["from_m"] = starts + 0.5 * TIER_FADE_M
+	out["margin_m"] = 0.5 * TIER_FADE_M
+	return out
 
 
 ## Where the far mesh's fade is centred, m.
@@ -39,6 +57,14 @@ static func margin_m(lod: Dictionary, p_mode: Mode) -> float:
 		return 0.0
 	var from: float = float(lod.get("from_m", 0.0))
 	return clampf(float(lod.get("margin_m", 0.0)), 0.0, 0.5 * from)
+
+
+## The distances between which the far mesh fades in, m, as the tier's core takes them (`FarHullLook`): one beyond any ship for
+## a mode that never shows it, both 0 for one that always does.
+static func fade_m(lod: Dictionary, p_mode: Mode) -> Vector2:
+	if p_mode == Mode.FULL:
+		return Vector2.ONE * 1.0e9
+	return Vector2.ZERO if p_mode == Mode.FAR else Vector2(begin_m(lod, p_mode) - margin_m(lod, p_mode), begin_m(lod, p_mode) + margin_m(lod, p_mode))
 
 
 ## Sets the far mesh node's range for `p_mode`; in FULL it is hidden, which takes it out of the dependency tree (the full hull

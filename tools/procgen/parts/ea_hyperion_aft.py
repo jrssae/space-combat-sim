@@ -246,7 +246,9 @@ def engines(s: Style) -> list[cp.Module]:
     right.append(lofts.greeble(cs.convex("engine_front_lean_r", lean, s, PANEL, skin=cp.SKIN_FITTING)))
     out += [put("engines", m, cp.RIGHT) for m in right]
     for name, part, x, side in (("engine_centre", "engine_bell", 0.0, cp.CENTRE), ("engine_r", "engine_bell_r", NOZZLE_X, cp.RIGHT)):
-        point = cp.Hardpoint(name, cp.ENGINE, (x, ENGINE_Y, LENGTH_M), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"share": 1.0 / 3.0, "radius_m": round(NOZZLE_R - 1.5, 3)})
+        point = cp.Hardpoint(name, cp.ENGINE, (x, ENGINE_Y, LENGTH_M), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0),
+                             {"share": 1.0 / 3.0, "radius_m": BELL_MOUTH_R, "throat": cp.throat(BELL_MOUTH_R, BELL_MOUTH_R, round(BELL_FLOOR_R / BELL_MOUTH_R, 3), BELL_DEPTH),
+                              "housing": cp.housing(NOZZLE_R + 1.0, LENGTH_M - BLOCK_Z[1])})
         out.append(put("engines", dataclasses.replace(_main_bell(part, x, z1, s), hardpoints=(point,)), side))
         suffix = "_r" if side == cp.RIGHT else ""
         out.append(put("engines", _bell_ribs(f"engine_ribs{suffix}", x, z1, s), side))
@@ -256,17 +258,21 @@ def engines(s: Style) -> list[cp.Module]:
 BELL = [(0.0, 29.4), (9.0, 31.0), (20.0, 32.4), (32.0, 33.5), (43.9, NOZZLE_R)]  # the bell's outside, the model's last 44 m: behind the block's face, radius
 
 
+BELL_MOUTH_R, BELL_FLOOR_R, BELL_DEPTH = round(NOZZLE_R - 1.5, 3), 21.5, 28.0  # its inside
+
+
 def _main_bell(name: str, x: float, face: float, s: Style) -> cp.Module:
     dark, metal, inner, glow = s.material("hull_dark"), s.material("bell"), s.material("bell_inside"), s.material("nozzle_throat")
     length = LENGTH_M - face
+    floor = length + 1.0 - BELL_DEPTH
     outer = [(d + 1.0, r) for d, r in BELL]
-    profile = [(0.0, 0.0), (0.0, BELL[0][1]), *outer, (length + 1.0, NOZZLE_R - 1.5), (length - 10.0, 31.0), (length - 22.0, 28.0), (length - 27.0, 21.5), (length - 27.0, 0.0)]
+    profile = [(0.0, 0.0), (0.0, BELL[0][1]), *outer, (length + 1.0, BELL_MOUTH_R), (length - 10.0, 31.0), (length - 22.0, 28.0), (floor, BELL_FLOOR_R), (floor, 0.0)]
     mats = [dark, metal, *([metal] * 4), metal, inner, inner, inner, glow]
     root, mouth = (x, ENGINE_Y, face - 1.0), (x, ENGINE_Y, LENGTH_M)
     bell = cs.round_body(name, root, mouth, profile, s, mats, sides=48, creases={1, 6, 7, 10}, skin=cp.SKIN_FITTING, hollow_from=8)
     middle = length - 9.0
     hits = lofts.bell_hits(name, root, mouth, (length - 21.7, 32.4), [(length - 21.7, middle, 28.2, 33.6), (middle, length + 1.0, 30.8, NOZZLE_R)], sectors=8)
-    return lofts.bored(dataclasses.replace(bell, shapes=hits), root, mouth, [(length - 27.0, 21.5), (length - 22.0, 28.0), (length - 10.0, 31.0), (length + 1.0, NOZZLE_R - 1.5), (length + 2.0, NOZZLE_R - 1.5)])
+    return lofts.bored(dataclasses.replace(bell, shapes=hits), root, mouth, [(floor, BELL_FLOOR_R), (length - 22.0, 28.0), (length - 10.0, 31.0), (length + 1.0, BELL_MOUTH_R), (length + 2.0, BELL_MOUTH_R)])
 
 
 def _bell_ribs(name: str, x: float, face: float, s: Style) -> cp.Module:

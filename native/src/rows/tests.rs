@@ -166,12 +166,14 @@ fn a_copy_into_held_columns_is_the_source_and_keeps_its_memory() {
     let mut source = rows_with(&[4, 9, 2, 7]);
     source.index_ids();
     source.tier_rows = 1;
+    source.far_parts.push(FarPart { body: 3, hull: 4, basis: Basis::IDENTITY, origin: Vector3::ONE });
     source.names = Some(Arc::new(NameTable::default()));
     let mut held = rows_with(&[1, 2, 3, 4, 5, 6, 7, 8]);
     held.index_ids();
     let (at, capacity) = (held.positions.as_ptr(), held.positions.capacity());
     held.clone_from(&source);
     assert_eq!(dump(&held), dump(&source));
+    assert_eq!(held.far_parts, source.far_parts);
     assert!(Arc::ptr_eq(held.names.as_ref().unwrap(), source.names.as_ref().unwrap()), "the names are shared, not copied");
     assert_eq!((held.positions.as_ptr(), held.positions.capacity()), (at, capacity), "no new column was allocated");
     assert_eq!(dump(&source.clone()), dump(&source));

@@ -80,6 +80,22 @@ func test_a_capital_colours_by_section_and_marks_its_weapons_by_kind() -> void:
 	assert_ne(colors[1], colors[0])
 
 
+func test_a_section_that_heals_swings_to_an_unhurt_color_and_back() -> void:
+	var damage: CapitalDamage = _capital()
+	damage.hit_part("bow", damage.sections["bow"].max_hp * 0.9)
+	damage.sections["bow"].healing_until = 5.5
+	assert_eq(WireDamage.capital_healing(damage, 5.0), PackedInt32Array([0]))
+	assert_eq(WireDamage.capital_healing(damage, 5.6), PackedInt32Array(), "it has stopped")
+	var still: PackedColorArray = WireDamage.colors(WireDamage.capital_severities(damage))
+	var seen: Dictionary[Color, bool] = {}
+	for i: int in 30:
+		var now: PackedColorArray = WireDamage.pulsed(still, PackedInt32Array([0]), WireDamage.PULSE_S * float(i) / 30.0)
+		seen[now[0]] = true
+		assert_eq(now.slice(1), still.slice(1), "only that section")
+	assert_true(seen.has(still[0]) and seen.has(Factions.HUD_LINE_COLOR), "from its damage color to an unhurt one's")
+	assert_between(seen.size(), 3, WireDamage.PULSE_STEPS, "in few steps: each one draws the hull again")
+
+
 func test_babylon_5_colours_by_the_nearest_section_box() -> void:
 	var boxes: Array[Dictionary] = [{"zone": 0, "aabb": AABB(Vector3(-100, -100, -4000), Vector3(200, 500, 1300))},
 			{"zone": 1, "aabb": AABB(Vector3(-350, -350, -1650), Vector3(700, 700, 2430))}]

@@ -12,7 +12,7 @@ src/capital/capital_beams.gd CapitalBeams: joins each CapitalShip's emitters, st
 src/capital/beam_console.gd  the `beam` command and the `beams` provider
 src/weapons/beam_draw.gd     BeamDraw: one multimesh per kind (pulsed, sustained), visual only
 assets/shaders/beam.gdshader the tube: additive, bright where it faces the eye
-assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capitals/loadouts.json (20; fighter beams wait for T04)
+assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capitals/loadouts.json (18)
 ```
 
 - **Kinds** (T03, Q53; `docs/assets-capital.md`, "Kinds and base numbers"). A **pulsed** beam lands `damage` once on the first hull
@@ -22,24 +22,25 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches the cooldown. The `WeaponSpec`'s new groups:
   `weapon_id`, `role`, `weapon_trait` (Capital) and `beam_kind`, `beam_dps`, `beam_on_s`, `beam_charge_s`, `beam_range_m`,
   `beam_width_m` (Beam); the turn is `turret_traverse_deg_s` (4 deg/s pulsed, 3 deg/s sustained), the colour `bolt_color`.
+- **Small beams** (`role` af, `Beam::small_craft`) part among the ships in reach first, whatever the brain orders.
 - **Mounts.** `BeamMounts` reads the hull's `hardpoints.json` `weapons[]` of kind `beam`: the place and `forward` in the body frame
   (rotating pieces at rest), the arc's half angle from the mount's `arc_deg`, else half the weapon's `arc_deg` in the loadouts, else a
   hemisphere. An anti-capital weapon's damage is multiplied by the hull's `damage_scale` (Q54). The Omega's six `ea_sweep_beam`s: two
   fore, locked ahead in its bow pods ("Locked ahead" in §22.7), and four aft hemispheres.
 - **Aim and pick.** An emitter's aim is a unit vector in its ship's frame, turned toward its target at its turn rate (resting forward
   with none; a sustained beam that loses its target holds its line for the rest of its time on), so a beam sweeps after a crossing
-  target. It fires once its aim is within half a degree of its order's point, else of the target's centre (or the
-  angle half its size subtends). It
-  holds its ship's order (`CapitalBeams.set_order`, the `capital` brain's target from T16) when that bears, else picks the nearest
+  target. It fires once its aim is within half a degree of its order's point, else the target's centre (or half its
+  size's angle). It holds its order (`CapitalBeams.set_order`, the `capital` brain's target from T16) when that bears, else picks the nearest
   hostile capital, else the nearest hostile ship, in range and inside the mount's arc, every 15 ticks while it has none (staggered by
   emitter). Hostility is by what its ship perceives (`rows::seen_ix`, so a disguised renegade is left alone until it is revealed),
   from a table by the core's faction indices kept in step with `Factions`. Only a row with a target marker is a target: a hull-only
   piece (a capital's rotor) still stops a line.
+- **Its own ship in the way.** An emitter that swings past a hemisphere (the battlecrab's; `Beam::past_own_hull`) takes no target
+  behind its hull and goes off, keeping its time, when over it.
 - **The line.** From the emitter along its aim to its range, over the core's hulls in the sweep's order (near hulls, then tier rows):
   a big hull is met on its surface volumes (`surface::sweep` on the part of the line inside its bounding sphere; the volume names the
   section, as a bolt's does), any other on 0.7 of its bounding sphere; its own ship's bodies (hull and rotors) never stop it; mines
-  and sheltered ships do not. `surface::sweep` now skips a volume the segment cannot reach before the best entry so far (same answers,
-  about a third less work on a long line along a hull).
+  and sheltered ships do not.
 - **Landing** (`CapitalBeams`, main thread, priority 195: after the flight, before the hit resolver). The step's hits land in one
   native batch on the damage store (M10-T75, §15.4 "The beams' batch"): in the step's order, cause `beam`, a capital's on its
   surface volume's section; friend or foe stops the line, but only a hull a bolt of the shooter's side could hurt takes damage
@@ -49,9 +50,10 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   `ship_disabled`, `restored` and `destroyed` push each emitter's `works` and the rate to the rows. `CapitalBeams.hold(ship, held)`
   holds a ship's fire (an order for the AI and the missions). A ship out of the rows (parked in a pool) holds its state; a far ship in
   the tier keeps firing from its tier row, against the rows around it.
-- **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` per kind, so every beam of a kind is one draw
-  call: each beam two tubes (the colour's glow, and a core a third as wide, whiter), never thinner than 2 px on screen. A sustained
-  beam is drawn as the last tick left it; a pulse, one tick in the game, is drawn for 0.4 s, fading. A rebase moves the lines held.
+- **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` (one draw call) per kind: each beam two tubes (the colour's glow, and a
+  whiter core a third as wide), never thinner than 2 px on screen. A sustained
+  beam is drawn as the last tick left it; a pulse, one tick in the game, is drawn for 0.4 s, fading. A mount with
+  a `twin` tip draws its beam as two of half the width, one from each.
 - **Fighter lances (M10-T58, Q122).** The Minbari Nial and Flyer fire green beam pulses, not bolts: a `WeaponSpec` with `role`
   fighter and `beam_kind` pulsed is a lance (`is_lance`), and `PulseCannon` fires it with the bolt's gate, capacitor, damage and
   muzzle lines (convergence too), so the rate and the damage a shot are the bolt's. They do not use the emitters above (those turn,
@@ -68,7 +70,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   `test_lance_fire.gd`, Rust `bolt_kernels` (two).
 - **Threads.** All of it on the main thread from the rows of the tick's sync, in emitter order, with no randomness: 1 and 6 threads
   land the same hits byte for byte (`test_beam_threads`, two Omegas beaming each other across the seeded battle, a third of the
-  hits on fighters crossing the lines). The parity recordings are untouched.
+  hits on fighters crossing the lines).
 - **Cost** (release library, debug Godot, beside the seeded battle's 106 rows, Omega pairs 3.2 km apart beaming each other): the
   native step about 4 us per firing beam (12 emitters, 4 firing: 18 us; 96 emitters, 32 firing: 127 us), mostly the line through
   the target's surface volumes; an idle emitter well under 1 us. Landing in GDScript about 6 to 9 us per hit (a sustained beam lands
@@ -87,8 +89,7 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   until its beam gives it away; the console); `test_beam_threads`; `test_sim_core`'s guard holds the kernel to the kernels' rules.
 - **Known gaps.** The `capital` brain (T16) names a ship's target and the point to sweep (`set_order_at`), and when it bears the
   beams take it; else they pick their own; a renegade capital is not disguised
-  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; the
-  `push` trait is gone (Q56: no push beams; the Brakiri carry pulse lasers); charging draws nothing and a hit draws no impact flash; the far tier's own beam
+  at spawn (T02 disguises fighters; T14 does capitals); mounts on a rotating piece would aim from the piece at rest; charging draws nothing and a hit draws no impact flash; the far tier's own beam
   rolls (`tier_fire`, the stand-ins) stay until T45; interceptors never stop beams (D12.9), so T13 has nothing to do here.
 
 ### §22.7 Capital guns and missiles (D12.9; T14)
@@ -188,7 +189,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash or
   sound per shot; the far tier's own fire (`tier_fire`, the stand-ins) stays until T45; a real capital that is a tier row
   (beyond `tier_radius_m`) fires its guns and launchers as seeded rolls from these mounts (T85, §22.14); renegade capitals show the red X marks
-  but not yet red engines (capitals are not on the livery shader).
+  and red engine bells (`BellPaint`), disguised or not.
 
 ### §22.8 Interceptors (D12.9; T13, Q81)
 
@@ -335,29 +336,29 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   anti-capital and dual mounts, rank by role, what the ship perceives, so a disguised renegade is passed by, Q55; its arc; its own
   hull hiding the target). A fixed gun fires only with the target in its own cone (the helm's job). The shots are those its own
   cycle gives since the last roll (`turret_kernels::next_ready`: bursts, spacing, its ship's rate of fire), never shots it was
-  already owed, so a ship crossing the tier's edge either way neither bursts nor pauses: the near step and the rolls share the
+  already owed: the near step and the rolls share the
   mounts' timers. Each bolt's line is thrown off its aim by a uniform cone (the weapon's spread), a Gaussian of half the gate's
   allowance and the target's unforeseen manoeuvres over the flight (`FIGHTER_DODGE_MPS2`, `CAPITAL_DODGE_MPS2`), then met on the
   target's surface (§22.6's volumes; the point names its section), or a rotating piece's (an Omega's drum, a body of its own whose
   surface goes by the hull's name) when the line reaches that first, or on 0.7 of a fighter's sphere. The aim is the brain's
-  subsystem, else where the line to the centre meets the hull, else its largest volume.
+  subsystem, else where the line to the centre meets the hull or such a piece, else its largest volume.
+  A far ship's drum has no row: each sync keeps where it stands (`Rows::far_parts`), so a far line meets it and names its section, and
+  it hides a target from its own ship's guns, as near.
   A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
   (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's batteries take a share of what comes at its
-  hull: `PD_SHARE` (0.95, fitted to two Omegas broadside in play with their hangars empty) to the power of the shot's toughness, scaled by the batteries
+  hull: `PD_SHARE` (0.52, fitted to two Omegas broadside in play, hangars empty) to the power of the shot's toughness, scaled by the batteries
   still working; friendly fire and a disguised shooter's shots are not taken (Q81).
 - **Tier rows keep their surface.** A capital's tier row has `ROLE_SURFACE` (`tier_add`), so beams and the far rolls meet its
-  volumes and name a section; before, far beam hits met a sphere and fell to the per-hit GDScript path.
+  volumes and name a section.
 - **Landing.** Far hits land on the damage store in one batch (`ScsCapitalGuns.land_far`, T75's `landing::land`, the point in the
   body's frame from its row), with one `HitSummary` (cause `bolt`) a damaged ship a tick, the turrets' attacker memory and the
   disguise given away by a hit; `FarCapitalFire` (GDScript) takes the batches as `CapitalBeams` does, and a far shooter's shot at
   the player or its broadcast faction's side reveals it (`Transponder.note_shot_at`). Near guns take far rows as targets too
-  (`GunWorld.tier_targets`), so a fight across the tier's edge is fought from both ends.
+  (`GunWorld.tier_targets`).
 - **Readouts.** `ScsCapitalGuns.far_readouts`, `far_us`, `far_land_us`, `set_far_log`/`far_log`; provider `capital_guns` (`far_*`).
-- **Tests.** Rust `capital_far_fire::tests` (the line on a surface, on a drum before the hull and on a sphere, the cycle and its
-  hits, the hand-over's timers, seeded,
+- **Tests.** Rust `capital_far_fire::tests` (the line on a surface, on a drum before the hull and on a sphere, the cycle and its hits, the hand-over's timers,
   the disguise, a ship out of the far rows, the brain's order, the batteries' share, a round's flight and warhead, a lost round);
   GUT `test_capital_far_fire` (broadside far against in play, the disguise, a hulk, the hand-over), `test_capital_far_fire_threads`
   (24 far Omegas, 1 against 6 threads byte for byte, the cost); `test_sim_core`'s guard holds the kernel.
-- **Known gaps.** Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight (a
-  near ship's shots crossing the edge are rare), and they guard their own hull, not friends. Far beams fire by their kernel, as in
+- **Known gaps.** Only the far rolls meet a far drum: a bolt in play, a beam or a blast passes it and meets the hull. Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight, and guard their own hull only. Far beams fire by their kernel, as in
   play. The stand-ins' far rolls (`ScsWeaponRows`, `tier_fire`) stay until T45.

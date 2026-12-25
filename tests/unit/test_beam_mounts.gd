@@ -33,7 +33,8 @@ func test_every_capital_beam_in_the_loadouts_has_a_spec_with_its_numbers() -> vo
 		assert_eq(spec.beam_on_s, float(row.get("beam_on_s", 0.0)), id)
 		assert_eq(spec.burst_shots, int(row.get("barrels", 1)), id)
 		assert_eq(spec.weapon_trait, StringName(str(row.get("trait", ""))), id)
-		assert_eq(spec.turret_traverse_deg_s, 3.0 if sustained else 4.0, "%s turns at its kind's rate" % id)
+		var rate: float = 40.0 if spec.is_against_fighters() else (3.0 if sustained else 4.0)
+		assert_eq(spec.turret_traverse_deg_s, rate, "%s turns at its kind's rate" % id)
 		assert_gt(spec.beam_charge_s, 0.0, id)
 	assert_eq(count, 18, "every capital beam kind of every faction (the Nova has none, Q71; the Brakiri none, Q56)")
 
@@ -81,6 +82,19 @@ func test_a_mount_without_its_own_arc_takes_half_its_weapons_or_a_hemisphere() -
 	assert_eq(BeamMounts.arc_half_deg({"arc_deg": 30.0}, "ea_sweep_beam"), 30.0, "the mount's own half angle")
 	assert_eq(BeamMounts.arc_half_deg({}, "ea_particle_cannon_heavy"), 10.0, "bow +/-10 deg from the weapon's 20")
 	assert_eq(BeamMounts.arc_half_deg({}, "ea_sweep_beam"), BeamMounts.DEFAULT_ARC_HALF_DEG)
+
+
+func test_a_pair_that_fires_as_one_is_one_mount_with_the_way_to_its_second_tip() -> void:
+	var entry: Dictionary = {"name": "main_stern_r", "kind": "beam", "weapon": "minbari_neutron_cannon", "section": "reactor", "arc_deg": 27.0,
+			"position": [122.0, 243.0, 384.0], "twin": [122.0, 275.0, 349.0], "forward": [0.0, 0.0, 1.0]}
+	var mounts: Array[Dictionary] = BeamMounts.of_hardpoints({"weapons": [entry]}, &"minbari_sharlin")
+	assert_eq(mounts.size(), 1)
+	assert_eq(mounts[0]["twin"], Vector3(0.0, 32.0, -35.0))
+	var packed: PackedFloat64Array = mounts[0]["packed"]
+	entry.erase("twin")
+	var alone: Dictionary = BeamMounts.of_hardpoints({"weapons": [entry]}, &"minbari_sharlin")[0]
+	assert_false(alone.has("twin"))
+	assert_eq(alone["packed"], packed, "the same shot either way: damage, rate and range")
 
 
 func test_a_mount_naming_no_beam_spec_is_left_out() -> void:

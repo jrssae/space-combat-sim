@@ -1,5 +1,5 @@
 extends GutTest
-## `CapitalDamage` (M10-T08, D12.5, Q53; M10-T65, Q72): points by hull share, only the part a shot hits takes it (a subsystem in
+## `CapitalDamage` (M10-T08, D12.5, Q53; M10-T65, Q72): points by hull share (a tough kind's several times), only the part a shot hits takes it (a subsystem in
 ## full and the hull half, else hull damage off the section and the total), a lost section takes what it holds and its hits go to
 ## the total, a magazine, fuel or reactor section at 0 blows (a hulk or not), the bridge at 0, the reactor at a tenth (Q78) or the
 ## hull below a tenth makes a hulk with no power.
@@ -74,10 +74,10 @@ static func _at(index: int) -> Vector3:
 
 func test_sections_share_the_hull_and_parts_take_their_own_points() -> void:
 	var m: CapitalDamage = _model()
-	var total: float = 0.0
-	for name: String in m.sections:
-		total += m.sections[name].max_hp
-	assert_almost_eq(total, HULL, 1e-6, "no armour: the sections hold the hull's points between them")
+	var tough: Dictionary = CapitalData.section_toughness()
+	assert_gt(float(tough["bridge"]), 1.0, "a bridge holds more than its share of the hull")
+	for row: Array in LAYOUT:
+		assert_almost_eq(m.sections[row[0]].max_hp, HULL * float(row[2]) * float(tough.get(row[1], 1.0)), 1e-6, "no armour: %s's share" % row[0])
 	assert_eq(m.hull_max, HULL)
 	assert_almost_eq(m.sections["bow"].max_hp, 2000.0, 1e-6)
 	assert_eq(m.mounts["plasma"].max_hp, 2000.0, "a heavy mount (Q53)")
@@ -215,7 +215,8 @@ func test_the_reactor_at_a_tenth_shuts_the_ship_down_and_at_zero_still_blows_it(
 
 func test_the_bridge_at_zero_makes_a_hulk_with_no_power() -> void:
 	var m: CapitalDamage = _model()
-	assert_almost_eq(m.hit("bridge", _at(1), 400.0), 200.0, 1e-6, "the bridge in full, the hull half")
+	var points: float = m.sections["bridge"].max_hp
+	assert_almost_eq(m.hit("bridge", _at(1), points - 100.0), 0.5 * points - 50.0, 1e-6, "the bridge in full, the hull half")
 	assert_false(m.is_disabled)
 	m.hit("bridge", _at(1), 100.0)
 	assert_false(m.has_bridge())
@@ -229,7 +230,7 @@ func test_the_bridge_at_zero_makes_a_hulk_with_no_power() -> void:
 	assert_eq(m.power(), 0.0)
 	assert_false(m.is_destroyed)
 	m.hit("bow", BOW_CLEAR, 100.0)
-	assert_almost_eq(m.hull_hp, HULL - 250.0 - 100.0, 1e-6, "a hulk still takes hits")
+	assert_almost_eq(m.hull_hp, HULL - 0.5 * points - 100.0, 1e-6, "a hulk still takes hits")
 
 
 func test_the_hull_below_a_tenth_makes_a_hulk() -> void:

@@ -2,29 +2,33 @@
 
 Built on its own frame: the housing's bow face at z = 0, the bells at its stern (+z), centred on x and y. An engine
 hardpoint's ``position`` is the bell's mouth, ``forward`` the push it gives the ship (-z here; its exhaust leaves the other
-way), ``params`` its ``share`` of the ship's thrust and its ``radius_m``. The shares of every engine of a hull add up to one
+way), ``params`` its ``share`` of the ship's thrust, its ``radius_m`` and its ``throat``. The shares of every engine of a hull add up to one
 (``core/capital.py`` checks it), so an engine section lost takes its share with it (D12.5).
 """
 
 from __future__ import annotations
+
+import dataclasses
 
 import numpy as np
 
 from ..core import collision as col
 from ..core.geometry import Mesh, lathe, tapered_box
 from ..styles import Style
-from .capital import ENGINE, SKIN_FITTING, Hardpoint, Module, module
+from .capital import ENGINE, SKIN_FITTING, Hardpoint, Module, module, throat
 from .solids import box_solid
 
 BELL_SIDES = 12
 
 
 def _bell(radius: float, length: float, style: Style) -> Mesh:
-    """A nozzle bell from its throat at z = 0 to its mouth at ``length``, the inside glowing."""
-    metal, glow = style.material("nozzle"), style.material("nozzle_throat")
+    """A nozzle bell from its throat at z = 0 to its mouth at ``length``, the inside dark: the game lights it."""
+    metal = style.material("nozzle")
+    lit = style.material("nozzle_throat")
+    dark = dataclasses.replace(lit, name=f"{lit.name}_dark", emissive=(0.0, 0.0, 0.0), emissive_strength=0.0)
     profile = [(0.0, 0.45 * radius), (0.5 * length, 0.8 * radius), (length, radius), (length, 0.9 * radius), (0.15 * length, 0.4 * radius),
                (0.15 * length, 0.0)]
-    return lathe(profile, BELL_SIDES, [metal, metal, metal, glow, glow], creases={2, 3, 4})
+    return lathe(profile, BELL_SIDES, [metal, metal, metal, dark, dark], creases={2, 3, 4})
 
 
 def engine_block(name: str, size_m: tuple[float, float, float], nozzles: tuple[int, int], style: Style, share: float = 1.0,
@@ -50,7 +54,8 @@ def engine_block(name: str, size_m: tuple[float, float, float], nozzles: tuple[i
             mouth = np.array([x, y, length + 0.9 * bell_m])
             shapes.append(col.hull(f"{tag}_bell", col.prism_points((x, y, length), (0.0, 0.0, 1.0), [(0.0, 0.5 * radius), (0.9 * bell_m, radius)],
                                                                   BELL_SIDES)))
-            points.append(Hardpoint(tag, ENGINE, mouth, (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"share": share / count, "radius_m": round(radius, 3)}))
+            points.append(Hardpoint(tag, ENGINE, mouth, (0.0, 0.0, -1.0), (0.0, 1.0, 0.0), {"share": share / count, "radius_m": round(radius, 3),
+                                     "throat": throat(round(0.9 * radius, 3), round(0.9 * radius, 3), round(0.4 / 0.9, 3), round(0.85 * bell_m, 3))}))
     return module(name, Mesh.concatenate(meshes), shapes, points, solid=box_solid((taper * w, taper * h, length), (0.0, 0.0, 0.5 * length)),
                   skin=SKIN_FITTING)
 

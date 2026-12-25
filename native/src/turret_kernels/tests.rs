@@ -136,6 +136,22 @@ fn a_friendly_attacker_out_of_reach_or_dead_is_not_picked() {
 }
 
 #[test]
+fn an_attacker_without_a_lock_is_not_picked() {
+    let mut rows = rows_of(&[(1, 0, Vector3::ZERO), (2, 1, Vector3::new(0.0, 1400.0, 0.0))]);
+    rows.kinds = vec![0, 0];
+    rows.stealth.levels = vec![0, crate::stealth::SMALL];
+    rows.stealth.ranges_m = [[6000.0, 3000.0], [3000.0, 1200.0]];
+    let mut memory = Memory::default();
+    memory.note(1, 2, 0.0, true);
+    let t = table();
+    let mut m = mount(1);
+    m.reach_m = 2000.0;
+    assert_eq!(pick(&rows, &row_finder(&rows), &m, &memory, &t, 3, 0.0, &[]), 0, "1.4 km off");
+    rows.positions[1] = Vector3::new(0.0, 1100.0, 0.0);
+    assert_eq!(pick(&rows, &row_finder(&rows), &m, &memory, &t, 3, 0.0, &[]), 2);
+}
+
+#[test]
 fn a_target_inside_the_arc_comes_before_a_nearer_one_below_it() {
     let rows = rows_of(&[
         (1, 0, Vector3::ZERO),

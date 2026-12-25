@@ -34,52 +34,56 @@ func test_an_abort_keeps_the_blocks_moved_and_the_next_visit_moves_the_rest_both
 		return
 	var host: CargoBayHost = main.cargo_bay
 	var fleet: CargoPodFleet = main.far_props.station.cargo_pods
+	# Three cargo pods free: three boxes go together, the fourth after them.
+	_keep_busy(fleet, CargoPodFleet.CAPACITY - 3)
 	var pods_before: int = fleet.pods.size()
 	var total: int = StationCall.blocks_total(main.ship)
-	assert_eq(total, 2, "a Saturn 4 carries two long pods")
+	assert_eq(total, 4, "a Saturn 4 carries four boxes")
 	var full_unload: float = host.hold_s()
 	await _start_real_visit()
-	# Unloading: the first block goes in, the second is in its pods' grip, and the pilot aborts.
+	# Unloading: three boxes go in, the last is in its pod's grip on its way, and the pilot aborts.
 	var job: CargoFerryJob = host._cargo.job
-	var second: FerryPod = job.pods[1]
-	assert_true(await _until(func() -> bool: return job.pods_done() == 1 and second.holding.has(1) and second.s > 50.0,
-			roundi(400.0 / DT)), "one block in, the other in a grip")
+	var second: FerryPod = job.pods[total - 1]
+	assert_true(await _until(func() -> bool: return job.pods_done() == 3 and second.holding.has(1) and second.s > 50.0,
+			roundi(700.0 / DT)), "three boxes in, the other in a grip")
 	var cargo: FreighterCargo = host._cargo
 	assert_eq(host.abort(), "")
-	assert_eq(StationCall.blocks_on(main.ship), PackedStringArray([second.trip.pod_name]), "the block carried stays carried")
+	assert_eq(StationCall.blocks_on(main.ship), _not_moved(job), "the boxes carried stay carried")
+	assert_eq(StationCall.blocks_on(main.ship), PackedStringArray([second.trip.pod_name]))
 	assert_true(host.is_loaded(), "loaded until every block is off")
-	assert_true(await _until(func() -> bool: return second.done(), roundi(200.0 / DT)), "the block in the grip goes back")
+	assert_true(await _until(func() -> bool: return job.cargo_done(), roundi(400.0 / DT)), "the box in the grip goes back")
 	assert_true(second.aboard(), "on its own slot again")
-	assert_true(is_instance_valid(cargo) and not cargo.restored, "the look shows one block on")
+	assert_true(is_instance_valid(cargo) and not cargo.restored, "the look shows one box on")
 	assert_false(main.ship.hull.visible)
 	assert_true(await _pods_home(pods_before))
-	assert_true(_run("cargo status").text().contains("blocks 1/2 on"), "the console says how many")
+	assert_true(_run("cargo status").text().contains("blocks 1/4 on"), "the console says how many")
 	var rest: PackedStringArray = StationCall.blocks_to_move(main.ship)
 	assert_eq(rest, PackedStringArray([second.trip.pod_name]))
-	assert_almost_eq(host.hold_s(), CargoLoadTime.of(&"saturn_4_transport", false, rest), 1e-3, "the time of the block left")
+	assert_almost_eq(host.hold_s(), CargoLoadTime.of(&"saturn_4_transport", false, rest), 1e-3, "the time of the box left")
 	assert_lt(host.hold_s(), full_unload, "less than the whole set")
-	# The next visit unloads the block left and nothing else.
+	# The next visit unloads the box left and nothing else.
 	await _start_real_visit()
 	assert_false(host.visit.loading, "it carries on unloading")
-	assert_eq(host._cargo.job.pods.size(), 1, "only the block left")
+	assert_eq(host._cargo.job.pods.size(), 1, "only the box left")
 	assert_true(await _until(func() -> bool: return host.visit == null, roundi((host.visit.work_s + 30.0) / DT)), "done")
 	assert_false(host.is_loaded(), "empty now")
 	assert_eq(StationCall.blocks_on(main.ship).size(), 0)
 	assert_true(await _pods_home(pods_before))
-	# Loading: the first block goes on, then the pilot aborts; the ship stays empty until both are on.
+	# Loading: the first three go on, then the pilot aborts; the ship stays empty until all are on.
 	await _start_real_visit()
 	assert_true(host.visit.loading)
 	job = host._cargo.job
-	assert_true(await _until(func() -> bool: return job.pods_done() == 1, roundi(400.0 / DT)), "one block on")
-	var first_on: String = job.delivered_names()[0]
+	assert_true(await _until(func() -> bool: return job.pods_done() == 3, roundi(400.0 / DT)), "three boxes on")
+	var first_on: PackedStringArray = job.delivered_names()
 	host.abort()
 	assert_false(host.is_loaded(), "empty until every block is on")
-	assert_eq(StationCall.blocks_on(main.ship), PackedStringArray([first_on]))
+	var on: PackedStringArray = StationCall.blocks_on(main.ship)
+	assert_true(on.size() == 3 and Array(first_on).all(func(block: String) -> bool: return on.has(block)), "the three carried stay on")
 	assert_true(await _pods_home(pods_before))
-	assert_true(_look_is(false), "the hull shows one block, not the whole set")
+	assert_true(_look_is(false), "the hull shows three boxes, not the whole set")
 	await _start_real_visit()
 	assert_true(host.visit.loading, "it carries on loading")
-	assert_eq(host._cargo.job.pods.size(), 1, "only the block left")
+	assert_eq(host._cargo.job.pods.size(), 1, "only the box left")
 	assert_true(await _until(func() -> bool: return host.visit == null, roundi((host.visit.work_s + 30.0) / DT)), "done")
 	assert_true(host.is_loaded(), "loaded now")
 	assert_eq(StationCall.blocks_on(main.ship).size(), total)
@@ -308,3 +312,25 @@ func test_an_abort_while_next_in_line_hands_back_the_controls_and_the_freighter_
 	assert_eq(main.traffic.state_of(c), &"lane", "the freighter is still worked")
 	assert_eq(main.cargo_bay.bay_phase(), CargoTraffic.Phase.WORKING)
 	assert_string_contains(main._build_hud_input().ack_line, "CARGO VISIT ABORTED")
+
+
+# Takes `n` of the bay's cargo pods for other work: they stay inside the wall.
+func _keep_busy(fleet: CargoPodFleet, n: int) -> void:
+	var plan: CargoFerryPlan = CargoFerryPlan.build(main.far_props.station.hardpoints.cargo_bay,
+			Hardpoints.load_collision_only(CargoPodScene.HARDPOINTS))
+	for i: int in n:
+		var m := CargoPodMotion.new()
+		var routes: Array[BotRoute] = plan.routes_for(i)
+		m.setup(routes[0], routes[1], Vector3.UP, 0.0)
+		m.carry(null, 0)
+		fleet.add_pod(m)
+
+
+# The names of the ship's blocks `job` has not carried, of all the hull has.
+func _not_moved(job: CargoFerryJob) -> PackedStringArray:
+	var moved: PackedStringArray = job.delivered_names()
+	var out := PackedStringArray()
+	for block: String in FreighterCargo.cargo_names(main.ship):
+		if not moved.has(block):
+			out.append(block)
+	return out

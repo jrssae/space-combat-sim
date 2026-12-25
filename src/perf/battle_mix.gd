@@ -74,35 +74,38 @@ static func counts(p: Dictionary, n: int) -> Dictionary:
 	var any: bool = ships > 0
 	var classes: Array[StringName] = class_order({"carriers": carriers, "destroyers": destroyers, "cruisers": cruisers})
 	var hulls: Array[StringName] = []
-	var by_hull: Dictionary = {}
-	var mounts: Dictionary = {"turrets": 0, "beams": 0, "interceptors": 0}
 	var fleets: Array = p["fleets"]
 	for j: int in classes.size():
-		var hull: StringName = (fleets[j % int(p["sides"])] as Dictionary)[String(classes[j])]
-		hulls.append(hull)
-		by_hull[String(hull)] = int(by_hull.get(String(hull), 0)) + 1
-	for hull: String in by_hull:
-		var carried: Dictionary = mounts_of(StringName(hull))
-		for key: String in mounts:
-			mounts[key] = int(mounts[key]) + int(carried[key]) * int(by_hull[hull])
-	return {
+		hulls.append((fleets[j % int(p["sides"])] as Dictionary)[String(classes[j])])
+	var out: Dictionary = {
 		"ships": ships,
 		"fighters": fighters,
 		"capitals": capitals,
 		"carriers": carriers,
 		"destroyers": destroyers,
 		"cruisers": cruisers,
-		"hulls": hulls,
-		"by_hull": by_hull,
-		"turrets": mounts["turrets"],
-		"beams": mounts["beams"],
-		"interceptors": mounts["interceptors"],
 		"mines": maxi(int(p["mines_min"]), roundi(float(p["mines_per_ship"]) * ships)) if any else 0,
 		"asteroids": int(p["asteroids"]) if any else 0,
 		"gravity_sources": int(p["gravity_sources"]) if any else 0,
 		"sides": int(p["sides"]),
 		"area_m": Vector3(area.x * grow, area.y, area.z * grow),
 	}
+	carry(out, hulls)
+	return out
+
+
+## Makes `hulls` the capitals of `mix` (a `counts` result), in placement order, and counts what they carry.
+static func carry(mix: Dictionary, hulls: Array[StringName]) -> void:
+	var by_hull: Dictionary = {}
+	for hull: StringName in hulls:
+		by_hull[String(hull)] = int(by_hull.get(String(hull), 0)) + 1
+	var mounts: Dictionary = {"turrets": 0, "beams": 0, "interceptors": 0}
+	for hull: String in by_hull:
+		var carried: Dictionary = mounts_of(StringName(hull))
+		for key: String in mounts:
+			mounts[key] = int(mounts[key]) + int(carried[key]) * int(by_hull[hull])
+	mix.merge({"hulls": hulls, "by_hull": by_hull}, true)
+	mix.merge(mounts, true)
 
 
 ## What a capital of `hull` carries (its loadout): `{turrets (guns and launchers), beams, interceptors}`.

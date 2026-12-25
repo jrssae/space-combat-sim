@@ -143,6 +143,63 @@ func test_a_full_unload_then_load_goes_first_in_last_out() -> void:
 	assert_false(seen["early"], "no pod goes onto the spindle before the one inboard of it is on")
 
 
+func test_a_block_in_anothers_way_waits_for_it_and_its_pod_waits_on_its_way_and_loading_the_reverse() -> void:
+	if not _ready_or_pending():
+		return
+	var plan: CargoFerryPlan = _plan()
+	var unload := CargoFerryJob.create(plan, false)
+	unload.berth()
+	var outer: FerryPod = unload.pods[0]
+	var inner: FerryPod = unload.pods[1]
+	var clear: float = plan.clear_z(0, 1) + CargoFerryPlan.CREW_REACH_M
+	var spot: Vector3 = inner.trip.out_routes[0].point_at(plan.stage_s(0, 1, 0))
+	var seen: Dictionary = {"early": false, "out_together": false, "waited_s": 0.0, "off_m": 0.0}
+	_run(unload, func() -> void:
+		if inner.moved() and not outer.done() and outer.rear_z() <= clear:
+			seen["early"] = true
+		for m: CargoPodMotion in unload.crew:
+			if m.pod != inner:
+				continue
+			seen["out_together"] = seen["out_together"] or (m.is_visible() and outer.aboard())
+			if m.at_stage():
+				seen["waited_s"] += DT
+				seen["off_m"] = maxf(seen["off_m"], m.position.distance_to(spot)))
+	assert_true(unload.cargo_done())
+	assert_true(seen["out_together"], "unloading, the inner block's pod is out while the outer one is still on")
+	assert_gt(seen["waited_s"], 1.0, "it waits on its way")
+	assert_lt(seen["off_m"], 0.1, "at its own spot")
+	assert_false(seen["early"], "and the inner block stays until the outer one is past `clear_z`")
+	# Loading, the inner block goes on first and its pod backs off; the outer one comes no nearer until it has.
+	var load := CargoFerryJob.create(plan, true)
+	load.berth()
+	var first: FerryPod = load.pods[0]
+	var later: FerryPod = load.pods[1]
+	var near: float = plan.clear_z(1, 2) + CargoFerryPlan.CREW_REACH_M
+	var load_seen: Dictionary = {"early": false, "out_together": false, "backed_off": false}
+	_run(load, func() -> void:
+		if later.rear_z() < near - 0.5 and not first.done():
+			load_seen["early"] = true
+		load_seen["out_together"] = load_seen["out_together"] or (later.moved() and not first.done())
+		for m: CargoPodMotion in load.crew:
+			load_seen["backed_off"] = load_seen["backed_off"] or (m.pod == first and m.phase == CargoPodMotion.Phase.BACK and m.at_stage()))
+	assert_true(load.cargo_done())
+	assert_false(load_seen["early"], "loading, the outer block comes near only once the inner one is on")
+	assert_true(load_seen["out_together"], "but it is out of the bay before then")
+	assert_true(load_seen["backed_off"], "and the inner one's pod backed off to its spot")
+
+
+func test_one_or_two_pods_load_and_unload_it_too() -> void:
+	if not _ready_or_pending():
+		return
+	for loading: bool in [false, true]:
+		for crafts: int in [1, 2]:
+			var job := CargoFerryJob.create(_plan(), loading, PackedStringArray(), crafts)
+			job.berth()
+			var order: Array[String] = _run(job)
+			assert_true(job.cargo_done(), "%s with %d" % ["loading" if loading else "unloading", crafts])
+			assert_eq(order.size(), UNLOAD_ORDER.size())
+
+
 func test_the_bokmai_has_its_own_time_both_ways() -> void:
 	if not _ready_or_pending():
 		return

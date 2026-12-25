@@ -79,7 +79,7 @@ func clear_z(a: int, b: int) -> float:
 func _stage(first: CargoTrip, later: CargoTrip, k: int) -> float:
 	var route: BotRoute = later.out_routes[k]
 	var box: Array[AABB] = [first.pose_at(0.0) * AABB(-first.size * 0.5, first.size)]
-	var holds: PackedVector3Array = _holds(first)
+	var taken_at: PackedVector3Array = holds(first)
 	var swept: Array[AABB] = sweep(first)
 	var crew := PackedVector3Array()
 	var s: float = 0.0
@@ -91,17 +91,17 @@ func _stage(first: CargoTrip, later: CargoTrip, k: int) -> float:
 	# Off a spindle: its own spot beside the way in, if the first block's work keeps clear of it.
 	if k < later.wait_s.size():
 		var spot: Vector3 = route.point_at(later.wait_s[k])
-		var clear: bool = CargoFerryPlan._clearance(spot, swept) >= CargoFerryPlan.STAGE_CLEAR_M and _nearest(spot, crew) >= CargoFerryPlan.STAGE_CLEAR_M
-		return later.wait_s[k] if clear and _nearest(spot, holds) >= CargoFerryPlan.CRAFT_CLEAR_M else -1.0
+		var clear: bool = CargoFerryPlan._clearance(spot, swept) >= CargoFerryPlan.STAGE_CLEAR_M and nearest(spot, crew) >= CargoFerryPlan.STAGE_CLEAR_M
+		return later.wait_s[k] if clear and nearest(spot, taken_at) >= CargoFerryPlan.CRAFT_CLEAR_M else -1.0
 	var short_z: float = stern_z + CargoFerryPlan.STERN_MARGIN_M - CargoFerryJob.LANE_SHORT_M
 	var best: float = -1.0
 	var at: float = 0.0
 	while true:
 		var here: float = minf(at, route.length_m)
 		var p: Vector3 = route.point_at(here)
-		if CargoFerryPlan._clearance(p, box) < CargoFerryPlan.GRAB_CLEAR_M or _nearest(p, holds) < CargoFerryPlan.CRAFT_CLEAR_M:
+		if CargoFerryPlan._clearance(p, box) < CargoFerryPlan.GRAB_CLEAR_M or nearest(p, taken_at) < CargoFerryPlan.CRAFT_CLEAR_M:
 			break
-		if p.z < short_z and CargoFerryPlan._clearance(p, swept) >= CargoFerryPlan.STAGE_CLEAR_M and _nearest(p, crew) >= CargoFerryPlan.STAGE_CLEAR_M:
+		if p.z < short_z and CargoFerryPlan._clearance(p, swept) >= CargoFerryPlan.STAGE_CLEAR_M and nearest(p, crew) >= CargoFerryPlan.STAGE_CLEAR_M:
 			best = here
 		if here >= route.length_m:
 			break
@@ -122,7 +122,8 @@ func sweep(trip: CargoTrip) -> Array[AABB]:
 	return out
 
 
-static func _nearest(p: Vector3, points: PackedVector3Array) -> float:
+## The least distance from `p` to any of `points`.
+static func nearest(p: Vector3, points: PackedVector3Array) -> float:
 	var least: float = INF
 	for q: Vector3 in points:
 		least = minf(least, p.distance_to(q))
@@ -131,8 +132,8 @@ static func _nearest(p: Vector3, points: PackedVector3Array) -> float:
 
 func _conflict(first: CargoTrip, later: CargoTrip) -> bool:
 	var box: Array[AABB] = [first.pose_at(0.0) * AABB(-first.size * 0.5, first.size)]
-	var holds_first: PackedVector3Array = _holds(first)
-	var holds_later: PackedVector3Array = _holds(later)
+	var holds_first: PackedVector3Array = holds(first)
+	var holds_later: PackedVector3Array = holds(later)
 	# The later block's pods flying out to it, or waiting there, too near the first block still on the hull.
 	for route: BotRoute in later.out_routes:
 		for p: Vector3 in _near_points(route):
@@ -173,8 +174,8 @@ func _conflict(first: CargoTrip, later: CargoTrip) -> bool:
 	return false
 
 
-# Where a trip's cargo pods take hold of its block (and, loading, let go of it).
-static func _holds(trip: CargoTrip) -> PackedVector3Array:
+## Where a trip's cargo pods take hold of its block (and, loading, let go of it).
+static func holds(trip: CargoTrip) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for k: int in trip.bot_count():
 		out.append(trip.bot_position(k, trip.grab_s[k]))

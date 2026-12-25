@@ -51,6 +51,18 @@ func test_a_hull_with_no_engines_gives_no_layout() -> void:
 	assert_string_contains(layout.error, "engines")
 
 
+func test_a_gravitic_hull_with_no_engines_is_its_own_drive() -> void:
+	var hardpoints: Dictionary = {"center_of_mass": [4.0, 1.0, -7.0], "engines": []}
+	var layout: ThrusterLayout = CapitalPropulsion.layout(hardpoints, false, true)
+	assert_true(layout.valid, layout.error)
+	assert_eq(CapitalPropulsion.main_count(layout), 2, "one drive, listed right and left")
+	for at: Vector3 in layout.nozzle_positions:
+		assert_eq(at, layout.center_of_mass, "at its middle, so its thrust never turns it")
+	assert_false(CapitalPropulsion.layout(hardpoints).valid, "a reaction hull needs its engines")
+	var with_engines: ThrusterLayout = CapitalPropulsion.layout(_hardpoints([25.0, -25.0]), false, true)
+	assert_eq(with_engines.nozzle_positions, CapitalPropulsion.layout(_hardpoints([25.0, -25.0])).nozzle_positions, "one that has them flies on them")
+
+
 func test_a_reaction_hull_flies_its_spec_as_it_is() -> void:
 	var with_retros: ShipSpec = _spec(CapitalPropulsion.REACTION, 3.0e6)
 	assert_same(CapitalPropulsion.flight_spec(with_retros, 4), with_retros)
@@ -80,6 +92,24 @@ func test_broadcast_range_by_class_from_the_data() -> void:
 	assert_almost_eq(CapitalData.broadcast_range_m(&"capital"), 5.0e5, 1e-3, "capitals 500 km")
 	assert_almost_eq(CapitalData.broadcast_range_m(&"dreadnought"), 1.0e6, 1e-3, "dreadnoughts 1 000 km")
 	assert_almost_eq(CapitalData.broadcast_range_m(&"destroyer"), 5.0e5, 1e-3, "a class the file does not name is a capital")
+
+
+func test_a_refit_keeps_the_power_it_was_made_with() -> void:
+	var hardpoints: Dictionary = _hardpoints([25.0, -25.0])
+	var spec: ShipSpec = _spec(CapitalPropulsion.REACTION)
+	var damage: CapitalDamage = CapitalDamage.build(CapitalSections.new(), hardpoints, 1.0e6)
+	var stages: HulkStages = HulkStages.from_rules(1)
+	var drive := CapitalPropulsion.new()
+	drive.full_layout = CapitalPropulsion.layout(hardpoints)
+	drive.refit(hardpoints, damage, stages, spec)
+	assert_eq(drive.fitted_power, damage.power(), "whole: the reactors'")
+	assert_gt(drive.fitted_power, 0.0)
+	damage.is_disabled = true
+	drive.refit(hardpoints, damage, stages, spec)
+	assert_eq(drive.fitted_power, 1.0, "winding down: what it had before the loss")
+	stages.finish()
+	drive.refit(hardpoints, damage, stages, spec)
+	assert_eq(drive.fitted_power, 0.0, "cold")
 
 
 func test_the_live_engines_keep_their_thrust_as_built_when_one_side_is_lost() -> void:

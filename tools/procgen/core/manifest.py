@@ -268,6 +268,8 @@ def validate_mesh_section(entry: Any) -> None:
             raise ValueError(f"manifest mesh.lods[{index}] must name a file, triangles and from_m")
         if not isinstance(lod.get("triangles"), int) or lod["triangles"] <= 0:
             raise ValueError(f"manifest mesh.lods[{index}].triangles must be a positive integer")
+        if lod["triangles"] >= entry["triangles"]:
+            raise ValueError(f"manifest mesh.lods[{index}] is no lighter than the mesh it stands in for: {lod['triangles']} of {entry['triangles']} triangles")
 
 
 def _validate_livery(livery: Any) -> None:

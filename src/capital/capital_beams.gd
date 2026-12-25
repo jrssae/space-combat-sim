@@ -40,6 +40,7 @@ var _owners: Array[CapitalShip] = []
 var _mounts: Array[Dictionary] = []
 var _console: BeamConsole = null
 var _held: Dictionary = {}  # ship -> true: told to hold its beams' fire
+var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]: what tells it a ship's emitters changed
 var _hostility := NativeHostility.new()
 
@@ -95,6 +96,10 @@ func join(ship: CapitalShip) -> void:
 			continue
 		if m.has("crossing_m"):
 			_rows.set_beam_crossing(index, m["crossing_m"])
+		if (m["spec"] as WeaponSpec).is_against_fighters():
+			_rows.set_beam_small_craft(index)
+		if BeamMounts.swings_past_own_hull(m):
+			_rows.set_beam_past_own_hull(index)
 		if ship.pilot != null:
 			_rows.set_beam_trigger(index, FlownWeapons.mode_of_beam(m))
 		_owners.append(ship)
@@ -152,6 +157,7 @@ func leave(ship: CapitalShip) -> void:
 			(link[0] as Signal).disconnect(link[1])
 	_links.erase(ship)
 	_held.erase(ship)
+	_stunned.erase(ship)
 
 
 ## Pushes whether each of `ship`'s emitters works, and its rate of fire, to the rows.
@@ -159,7 +165,7 @@ func refresh(ship: CapitalShip) -> void:
 	if not is_instance_valid(ship) or not _ships.has(ship):
 		return
 	var rate: float = ship.damage.fire_rate()
-	var alive: bool = not ship.damageable.hull.destroyed and not _held.has(ship)
+	var alive: bool = not ship.damageable.hull.destroyed and not _held.has(ship) and not _stunned.has(ship)
 	for k: int in _owners.size():
 		if _owners[k] == ship:
 			_rows.set_works(k, alive and ship.mount_works(str(_mounts[k]["name"])), rate)
@@ -171,6 +177,16 @@ func hold(ship: CapitalShip, held: bool) -> void:
 		_held[ship] = true
 	else:
 		_held.erase(ship)
+	refresh(ship)
+
+
+## `ship` is stunned (`on`) and fires nothing, a beam that is on stopped, or comes round again (`CapitalRecovery`'s shock): apart from `hold`,
+## so the end of a shock frees no ship that was told to hold.
+func stun(ship: CapitalShip, on: bool) -> void:
+	if on:
+		_stunned[ship] = true
+	else:
+		_stunned.erase(ship)
 	refresh(ship)
 
 
@@ -386,16 +402,26 @@ func _draw(out: Array) -> void:
 	var lines: Array[Array] = []
 	lines_last = 0
 	for k: int in emitters.size():
+		if phases[k] != PHASE_FIRING and phases[k] != PHASE_COOLING:
+			continue
+		lines_last += 1
 		var spec: WeaponSpec = _mounts[emitters[k]]["spec"]
-		if phases[k] == PHASE_FIRING:
-			lines.append([starts[k], ends[k], spec.bolt_color, spec.beam_width_m])
-			lines_last += 1
-		elif phases[k] == PHASE_COOLING:
-			lines_last += 1
-			if draw != null:
-				draw.add_pulse(starts[k], ends[k], spec.bolt_color, spec.beam_width_m)
+		for line: Array in _tubes(emitters[k], starts[k], ends[k], spec):
+			if phases[k] == PHASE_FIRING:
+				lines.append(line)
+			elif draw != null:
+				draw.add_pulse(line[0], line[1], line[2], line[3])
 	if draw != null:
 		draw.set_lines(lines)
+
+
+# Emitter `index`'s one beam as `BeamDraw` takes it: a line, or for a pair that fires as one two of half its width, from the tip of each
+# to the same end.
+func _tubes(index: int, from: Vector3, to: Vector3, spec: WeaponSpec) -> Array[Array]:
+	if not _mounts[index].has("twin") or not is_instance_valid(_owners[index]):
+		return [[from, to, spec.bolt_color, spec.beam_width_m]]
+	var second: Vector3 = from + _owners[index].global_basis * (_mounts[index]["twin"] as Vector3)
+	return [[from, to, spec.bolt_color, 0.5 * spec.beam_width_m], [second, to, spec.bolt_color, 0.5 * spec.beam_width_m]]
 
 
 func _native() -> Object:

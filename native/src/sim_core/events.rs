@@ -76,11 +76,8 @@ impl ScsSimCore {
         let mut reach: Vec<f64> = Vec::new();
         let mut civilian: Vec<u8> = Vec::new();
         // The player sees a disguised ship as the faction it broadcasts, unless it is the ship's own side.
-        let observer = r
-            .body_ids
-            .iter()
-            .position(|&b| b == own_body)
-            .map_or(u32::MAX, |i| r.faction_ix[i]);
+        let own_row = r.body_ids.iter().position(|&b| b == own_body);
+        let observer = own_row.map_or(u32::MAX, |i| r.faction_ix[i]);
         for i in 0..r.body_ids.len() {
             let marked =
                 r.flags[i] & FLAG_TIER != 0 || (r.ids[i] != r.body_ids[i] && !r.is_static[i]);
@@ -95,13 +92,14 @@ impl ScsSimCore {
             let dx = f64::from(p.x) - f64::from(own_position.x);
             let dy = f64::from(p.y) - f64::from(own_position.y);
             let dz = f64::from(p.z) - f64::from(own_position.z);
-            if (dx * dx + dy * dy + dz * dz).sqrt() > sensor_range.max(r.reach[i]) {
+            let heard = self.reach_to(own_row, i);
+            if (dx * dx + dy * dy + dz * dz).sqrt() > sensor_range.max(heard) {
                 continue;
             }
             ids.push(r.ids[i]);
             positions.push(p);
             faction_ix.push(r.seen_ix(i, observer) as i32);
-            reach.push(r.reach[i]);
+            reach.push(heard);
             civilian.push(u8::from(r.is_civilian(i)));
         }
         let mut out = VarArray::new();
@@ -145,11 +143,8 @@ impl ScsSimCore {
             let dy = f64::from(to.y) - f64::from(from.y);
             let dz = f64::from(to.z) - f64::from(from.z);
             let range = (dx * dx + dy * dy + dz * dz).sqrt();
-            let reach = if sensor_range > self.rows.reach[t] {
-                sensor_range
-            } else {
-                self.rows.reach[t]
-            };
+            let heard = self.reach_to(Some(r as usize), t);
+            let reach = if sensor_range > heard { sensor_range } else { heard };
             if range > reach {
                 out.push(body_id);
             }

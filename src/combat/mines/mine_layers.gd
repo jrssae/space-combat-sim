@@ -79,11 +79,11 @@ func leave(ship: CapitalShip) -> void:
 	_links.erase(ship)
 
 
-## Pushes whether each of `ship`'s mine mounts still works: its hull, its section and its mount alive.
+## Pushes whether each of `ship`'s mine mounts works: its hull, its section and its mount alive, the ship not in shock.
 func refresh(ship: CapitalShip) -> void:
 	if not is_instance_valid(ship) or not _layers.has(ship) or _field == null or _field.rows == null:
 		return
-	var alive: bool = not ship.damageable.hull.destroyed
+	var alive: bool = not ship.damageable.hull.destroyed and not ship.in_shock
 	for layer: Dictionary in _layers[ship]:
 		_field.rows.set_layer_works(int(layer["index"]), alive and ship.mount_works(str(layer["name"])))
 

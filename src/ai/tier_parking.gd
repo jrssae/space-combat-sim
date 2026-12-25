@@ -116,7 +116,8 @@ func demote_capital(sim: SimCore, cap: CapitalBody, world: WorldFrame) -> bool:
 		sim.core.tier_set_hulk(body_id, true)
 		cap.settle_as_hulk()
 	var hulls: FarHulls = FarHulls.attach(world)
-	sim.core.tier_set_proxy(body_id, hulls.class_of(cap.drawn_mesh()) if hulls != null else -1, FarDots.DEFAULT_PAINT)
+	if hulls != null:
+		hulls.take_capital(sim.core, cap, cap.is_hulk())
 	FarDots.attach(world)
 	cap.park_for_tier()
 	_tiered_capitals[body_id] = cap
@@ -147,6 +148,7 @@ func restore(body_id: int, state: Dictionary, world: WorldFrame, ships: ShipPool
 	if cap != null:
 		_tiered_capitals.erase(body_id)
 		if is_instance_valid(cap):
+			_turn_on(cap)
 			cap.cruise_velocity -= missed  # the row's cruise was boosted with the rows; the body's copy was parked
 			if state.is_empty():
 				_reframe(cap, parked_origin, world)
@@ -201,7 +203,15 @@ func forget_capital(cap: CapitalBody, core: Object) -> void:
 	_park_origins.erase(body_id)
 	_park_boosts.erase(body_id)
 	if core != null:
+		_turn_on(cap)  # it breaks up as it was drawn
 		core.tier_remove(body_id)  # dies, not a promotion
+
+
+# Turns `cap`'s rotating sections to where they were drawn: the core turned them on while its row flew.
+static func _turn_on(cap: CapitalBody) -> void:
+	if cap is CapitalShip:
+		var ship: CapitalShip = cap
+		CapitalRotorRows.take_turns(ship.surfaces.core, ship.get_instance_id(), ship.rotors)
 
 
 ## Rows whose body is gone (a capital freed by the bench's clear) leave the tier.

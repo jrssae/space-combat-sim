@@ -6,15 +6,15 @@ extends RefCounted
 ## File shape:
 ##
 ##     {"factions":  [{"id": "earth_alliance", "name": "Earth Alliance", "style": "earthforce", "fighters": [...],
-##                     "weapons": [...], "mine": "ea_mine", "battle_mine": "", "marking": "", "engine_glow": [], "transponder": ""}, ...],
+##                     "weapons": [...], "mine": "ea_mine", "battle_mine": "", "marking": "", "bell_paint": [], "transponder": ""}, ...],
 ##      "relations": [{"a": "earth_alliance", "b": "raiders", "relation": "hostile"}, ...],
 ##      "default":   "neutral"}
 ##
 ## The profile keys after `name` are optional and are what hulls read instead of code (M10-T02, D12.3): `style` (the
 ## procgen paint family), `fighters` (hull ids), `weapons` (weapon ids of `data/capitals/loadouts.json`), `mine` (the
 ## minefield mine's weapon id) and `battle_mine` (a hull's in-battle mine), `marking` (the livery row its ships wear, "" for
-## the hull's own paint), `transponder` (the faction id its ships broadcast until they fire, "" for their own, M10-T02). An absent
-## key is "" or [].
+## the hull's own paint), `bell_paint` (the sRGB paint on its big ships' engine bells, `BellPaint`), `transponder` (the faction
+## id its ships broadcast until they fire, "" for their own, M10-T02). An absent key is "" or [].
 ##
 ## Rule, checked in this order (M2's rule with the data behind it):
 ## 1. Same faction id -> FRIENDLY, always (this includes two identical unknown ids).
@@ -35,7 +35,7 @@ var _names: Dictionary = {}
 # id -> {other id -> relation (int)}, symmetric: both directions are stored so a lookup allocates nothing.
 var _matrix: Dictionary = {}
 # id -> {"style": String, "fighters": Array[StringName], "weapons": Array[StringName], "mine", "battle_mine", "marking": String,
-# "engine_glow": Color (alpha 0: none), "transponder": String}.
+# "bell_paint": Color (alpha 0: none), "transponder": String}.
 var _profiles: Dictionary = {}
 # The listed pairs in the order they were set: {"a": StringName, "b": StringName, "relation": int}.
 var _pairs: Array[Dictionary] = []
@@ -195,8 +195,9 @@ func display_name(id: StringName) -> String:
 	return _names.get(id, String(id))
 
 
-## Checks a scenario's `relations[]` (`{a, b, relation}`, the same shape as the file's) against this table's factions.
-## Returns the list as {"a", "b", "relation"} with StringName ids and the `Factions.Relation` value, or the path-qualified error.
+## Checks a scenario's `relations[]` (`{a, b, relation}`, the same shape as the file's, and `open`: both sides broadcast who they
+## are) against this table's factions. Returns the list as {"a", "b", "relation", "open"} with StringName ids and the
+## `Factions.Relation` value, or the path-qualified error.
 func overrides_from(raw: Variant, where: String = "relations") -> Variant:
 	if not (raw is Array):
 		return "%s must be an array" % where
@@ -218,7 +219,10 @@ func overrides_from(raw: Variant, where: String = "relations") -> Variant:
 		var rel: int = relation_from_name(entry.get("relation"))
 		if rel < 0:
 			return "%s.relation must be one of %s, got %s" % [path, _choices(), JSON.stringify(entry.get("relation"))]
-		out.append({"a": StringName(entry["a"] as String), "b": StringName(entry["b"] as String), "relation": rel})
+		if not entry.get("open", false) is bool:
+			return "%s.open must be true or false, got %s" % [path, JSON.stringify(entry["open"])]
+		out.append({"a": StringName(entry["a"] as String), "b": StringName(entry["b"] as String), "relation": rel,
+				"open": bool(entry.get("open", false))})
 	return out
 
 
@@ -252,15 +256,21 @@ func marking(id: StringName) -> String:
 	return String(_profile_of(id)["marking"])
 
 
-## The HDR colour a faction's engines glow, its ships' own hull colour overridden (the renegades' red, M10-T02); alpha 0 for none.
-func engine_glow(id: StringName) -> Color:
-	return _profile_of(id)["engine_glow"] as Color
+## The paint on the engine bells of a faction's big ships (the renegades' red); alpha 0 for the hull's own.
+func bell_paint(id: StringName) -> Color:
+	return _profile_of(id)["bell_paint"] as Color
 
 
 ## The faction id this faction's ships broadcast on their transponders until they commit a hostile act (the renegades pass for
 ## Earth Alliance, M10-T02); `&""` when they broadcast their own.
 func transponder(id: StringName) -> StringName:
 	return StringName(_profile_of(id)["transponder"])
+
+
+## Ships of faction `id` made from now on broadcast who they are: no transponder of another's.
+func fly_own_colors(id: StringName) -> void:
+	if has(id):
+		_profiles[id]["transponder"] = ""
 
 
 ## The relation of a known pair that `relations` does not list.
@@ -292,7 +302,7 @@ func _profile_of(id: StringName) -> Dictionary:
 	if _profiles.has(id):
 		return _profiles[id]
 	var none: Array[StringName] = []
-	return {"style": "", "fighters": none, "weapons": none, "mine": "", "battle_mine": "", "marking": "", "engine_glow": Color(0.0, 0.0, 0.0, 0.0), "transponder": ""}
+	return {"style": "", "fighters": none, "weapons": none, "mine": "", "battle_mine": "", "marking": "", "bell_paint": Color(0.0, 0.0, 0.0, 0.0), "transponder": ""}
 
 
 # The optional profile keys of one `factions[]` entry, or the path-qualified error.
@@ -303,15 +313,15 @@ static func _profile(entry: Dictionary, path: String) -> Variant:
 		if not (text is String) or ((text as String) != "" and id_regex().search(text as String) == null):
 			return "%s.%s must be \"\" or match %s, got %s" % [path, key, ID_PATTERN, JSON.stringify(text)]
 		out[key] = text
-	var glow: Variant = entry.get("engine_glow", [])
-	if not (glow is Array) or ((glow as Array).size() != 0 and (glow as Array).size() != 3):
-		return "%s.engine_glow must be [] or [r, g, b], got %s" % [path, JSON.stringify(glow)]
-	out["engine_glow"] = Color(0.0, 0.0, 0.0, 0.0)
-	if (glow as Array).size() == 3:
-		for channel: Variant in glow as Array:
-			if not (channel is float or channel is int) or float(channel) < 0.0:
-				return "%s.engine_glow must hold three numbers of 0 or more, got %s" % [path, JSON.stringify(glow)]
-		out["engine_glow"] = Color(float(glow[0]), float(glow[1]), float(glow[2]), 1.0)
+	var paint: Variant = entry.get("bell_paint", [])
+	if not (paint is Array) or ((paint as Array).size() != 0 and (paint as Array).size() != 3):
+		return "%s.bell_paint must be [] or [r, g, b], got %s" % [path, JSON.stringify(paint)]
+	out["bell_paint"] = Color(0.0, 0.0, 0.0, 0.0)
+	if (paint as Array).size() == 3:
+		for channel: Variant in paint as Array:
+			if not (channel is float or channel is int) or float(channel) < 0.0 or float(channel) > 1.0:
+				return "%s.bell_paint must hold three numbers from 0 to 1, got %s" % [path, JSON.stringify(paint)]
+		out["bell_paint"] = Color(float(paint[0]), float(paint[1]), float(paint[2]), 1.0)
 	for key: String in ["fighters", "weapons"]:
 		var list: Variant = entry.get(key, [])
 		var ids: Array[StringName] = []

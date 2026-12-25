@@ -129,11 +129,11 @@ fn pow_real(seed: u64) -> u64 {
     h.0
 }
 
-// M9-T20: the far fire's point-defence share is 0.79 raised to a toughness, and its Gaussian takes the log of a unit roll.
+// M9-T20: the far fire's point-defence share is 0.52 raised to a toughness, and its Gaussian takes the log of a unit roll.
 fn far_fire_values() -> u64 {
     let mut h = Fnv::new();
     for k in 1..=16 {
-        h.value(libm::pow(0.79, f64::from(k)));
+        h.value(libm::pow(0.52, f64::from(k)));
     }
     let mut rng = SplitMix(17);
     for _ in 0..SAMPLES {
@@ -171,7 +171,7 @@ fn table() -> Vec<(&'static str, u64, u64)> {
         ("cosf", unary_f32(14, -10.0, 10.0, libm::cosf), 0xbe6a_60a8_07c6_ceaf),
         ("atan2f", binary_f32(15, -100.0, 100.0, libm::atan2f), 0xe27f_5f9e_39c4_4063),
         ("pow_real", pow_real(16), 0xbc62_b0f7_e8ad_97dd),
-        ("far_fire", far_fire_values(), 0x35ba_b872_8e49_f592),
+        ("far_fire", far_fire_values(), 0x5df7_7fd6_9cc0_1967),
         ("degree_cosines", degree_cosines(), 0x7098_5335_4f7a_67b3),
     ]
 }

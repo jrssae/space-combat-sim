@@ -74,7 +74,7 @@ func test_a_load_lasts_as_long_as_the_traffics_cargo_visit() -> void:
 			assert_eq(seconds, CargoLoadTime.job_seconds(type, loading), "%s: the pods' own job (%s)" % [type, loading])
 			assert_between(seconds, 60.0, CargoLoadTime.LIMIT_S - 1.0, "%s: minutes of cargo work, ended by the pods' convoy" % type)
 	assert_gt(CargoLoadTime.of(&"saturn_8_transport", false), CargoLoadTime.of(&"saturn_4_transport", false),
-			"four blocks take longer than two")
+			"eight boxes take longer than four")
 	for loading: bool in [false, true]:
 		assert_eq(CargoLoadTime.of(&"brakiri_bokmai", loading), CargoLoadTime.job_seconds(&"brakiri_bokmai", loading),
 				"the Bokmai's three pods are its own blocks (M10-T97): its own job's time")

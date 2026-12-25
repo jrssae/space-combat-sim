@@ -230,6 +230,9 @@ const ENTRIES: Dictionary = {
 	&"contact_shadows": {"type": TYPE_BOOL, "default": false,
 		"category": &"graphics", "label": "Contact shadows",
 		"doc": "Screen-space contact shadows from the star (Godot 4.8): small shadows where craft and hull details meet the surface they stand on, past what the shadow map catches; only what is on screen casts one; live"},
+	&"capital_shadows": {"type": TYPE_ENUM, "default": &"off", "choices": [&"off", &"near", &"all", &"far_mesh", &"craft"],
+		"category": &"graphics", "label": "Capital ship shadows", "menu": false,
+		"doc": "What casts the star's shadow beside Babylon 5 (a trial): off, near = the capital ships in the scene, on themselves and on each other, all = the far capitals of the low-attention tier too, far_mesh = every capital, by its far mesh alone (the cheap form), craft = all and the small craft; live"},
 	# M4-T21
 	&"tier_radius_m": {"type": TYPE_FLOAT, "default": 10000.0, "min": 0.0, "max": 200000.0,
 		"category": &"game", "label": "Tier radius", "menu": false, "step": 2000,

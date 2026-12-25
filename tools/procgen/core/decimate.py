@@ -62,10 +62,15 @@ def _merged(vertices: np.ndarray, quadric: np.ndarray, area: np.ndarray, a: np.n
     pull = 1e-3 * np.trace(q[:, :3, :3], axis1=1, axis2=2) / 3.0 + 1e-30
     lhs = q[:, :3, :3] + pull[:, None, None] * np.eye(3)
     at = np.linalg.solve(lhs, (-q[:, :3, 3] + pull[:, None] * middle)[..., None])[..., 0]
+    return at, _cost_at(vertices, quadric, area, a, b, at)
+
+
+def _cost_at(vertices: np.ndarray, quadric: np.ndarray, area: np.ndarray, a: np.ndarray, b: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """What merging each edge's two ends at ``at`` costs."""
     homogeneous = np.concatenate([at, np.ones((len(at), 1))], axis=1)
-    cost = np.maximum(np.einsum("ei,eij,ej->e", homogeneous, q, homogeneous), 0.0)
+    cost = np.maximum(np.einsum("ei,eij,ej->e", homogeneous, quadric[a] + quadric[b], homogeneous), 0.0)
     length = np.linalg.norm(vertices[a] - vertices[b], axis=1)
-    return at, cost + (area[a] + area[b]) * (LENGTH_WEIGHT * length) ** 2
+    return cost + (area[a] + area[b]) * (LENGTH_WEIGHT * length) ** 2
 
 
 def _apart(count: int, a: np.ndarray, b: np.ndarray, rank: np.ndarray, candidates: np.ndarray) -> np.ndarray:
@@ -133,10 +138,15 @@ def _folds(vertices: np.ndarray, faces: np.ndarray, edge_of: np.ndarray, moved_t
     return out
 
 
-def decimate(vertices: np.ndarray, faces: np.ndarray, triangles: int) -> tuple[np.ndarray, np.ndarray]:
-    """The mesh thinned to at most ``triangles`` faces (or as near as its shape allows), as ``(vertices, faces)``."""
+def decimate(vertices: np.ndarray, faces: np.ndarray, triangles: int, held: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """The mesh thinned to at most ``triangles`` faces (or as near as its shape allows), as ``(vertices, faces)``. The vertices
+    listed in ``held`` stay where they are, whatever goes round them: a skin with many holes, which cannot be thinned to its
+    target, otherwise wears down its tips instead."""
     v = np.asarray(vertices, dtype=float).reshape(-1, 3).copy()
     f = np.asarray(faces, dtype=np.int64).reshape(-1, 3).copy()
+    fixed = np.zeros(len(v), dtype=bool)
+    if held is not None:
+        fixed[held] = True
     refused = np.zeros(0, dtype=np.int64)  # edges (by their ends) a fold check turned down: not tried again for a while
     for _ in range(MAX_ROUNDS):
         need = -(-(len(f) - triangles) // 2)
@@ -145,6 +155,10 @@ def decimate(vertices: np.ndarray, faces: np.ndarray, triangles: int) -> tuple[n
         a, b, uses = _edges(f, len(v))
         quadric, area = _quadrics(v, f)
         at, cost = _merged(v, quadric, area, a, b)
+        if held is not None:  # a held end takes the other one in; two of them never merge
+            at = np.where(fixed[a][:, None], v[a], np.where(fixed[b][:, None], v[b], at))
+            cost = np.where(fixed[a] | fixed[b], _cost_at(v, quadric, area, a, b, at), cost)
+            cost[fixed[a] & fixed[b]] = np.inf
         # An open edge's ends stay where they are: the rim of a cut mesh keeps its shape.
         rim = np.zeros(len(v), dtype=bool)
         rim[a[uses != 2]] = True
@@ -173,6 +187,7 @@ def decimate(vertices: np.ndarray, faces: np.ndarray, triangles: int) -> tuple[n
         remap = np.arange(len(v))
         remap[b[chosen]] = a[chosen]
         v[a[chosen]] = at[chosen]
+        fixed[a[chosen]] |= fixed[b[chosen]]
         f = remap[f]
         f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
     used, f = np.unique(f, return_inverse=True)

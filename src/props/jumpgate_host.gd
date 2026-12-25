@@ -519,7 +519,7 @@ func _place_player() -> void:
 	# Lit as it comes out, so it reads against the vortex (M8-T29): running lights on, the mains glowing while it coasts.
 	_lights_before = ship.running_lights
 	ship.running_lights = true
-	var plumes: ThrusterVisuals = ship.get_node_or_null(^"ThrusterVisuals") as ThrusterVisuals
+	var plumes: ThrusterVisuals = ThrusterVisuals.of(ship)
 	if plumes != null:
 		plumes.main_glow_floor = GateJump.ENGINE_GLOW_FLOOR
 	_placed = true
@@ -532,7 +532,7 @@ func _finish() -> void:
 			body.remove_collision_exception_with(jump_gate.collision_body)
 	camera.light_wingmen([])
 	var ship: Ship = services.ship
-	var plumes: ThrusterVisuals = ship.get_node_or_null(^"ThrusterVisuals") as ThrusterVisuals
+	var plumes: ThrusterVisuals = ThrusterVisuals.of(ship)
 	if plumes != null:
 		plumes.main_glow_floor = 0.0
 	if _lights_before != null:

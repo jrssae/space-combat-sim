@@ -23,7 +23,6 @@ import numpy as np
 from tools.procgen.assets import ASSETS
 from tools.procgen.core.color import capture_albedo
 from tools.procgen.assets import saturn_family as saturn
-from tools.procgen.parts import saturn as sp
 from tools.procgen.core import civilian as cv
 from tools.procgen.core import collision as col
 from tools.procgen.core import far_mesh
@@ -70,7 +69,7 @@ DESIGN: dict[str, dict[str, Any]] = {
         "turrets": {**LEAD_TURRETS, "dorsal_aft": ((0.0, 9.3, 124.4), UP)},
         "starboard": (53.4, -7.29, 74.3),
         "lamp": ((0.0, 16.6, 99.4), 48.0),
-        "chunks": ("bow", "hull", "engine", "pods_l", "pods_r"),
+        "chunks": ("bow", "hull", "engine", "pod_1l", "pod_1r", "pod_2l", "pod_2r"),
     },
     "saturn_4_tanker": {
         "length": 158.48,
@@ -86,7 +85,7 @@ DESIGN: dict[str, dict[str, Any]] = {
         "turrets": {**LEAD_TURRETS, "dorsal_mid": ((0.0, 7.2, 149.4), UP)},
         "starboard": (53.4, -7.29, 74.3),
         "lamp": ((0.0, 21.5, 149.4), 78.0),
-        "chunks": ("bow", "hull_1", "junction", "hull_2", "engine", "pods_1l", "pods_1r", "pods_2l", "pods_2r"),
+        "chunks": ("bow", "hull_1", "junction", "hull_2", "engine", "pod_1l", "pod_1r", "pod_2l", "pod_2r", "pod_3l", "pod_3r", "pod_4l", "pod_4r"),
     },
     "saturn_8_tanker": {
         "length": 258.48,

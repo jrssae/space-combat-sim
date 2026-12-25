@@ -4,6 +4,8 @@ use super::capital::{self as cap, Capital, Part, Rules, Section};
 use super::station::{self as st, GridMounts, Station, StationSections};
 use super::{DamageStore, Hull, Log, LOG_WIDTH};
 
+mod healing;
+
 const RULES: Rules = Rules {
     subsystem_hull_share: 0.5,
     power_stage_at: 0.5,

@@ -29,6 +29,14 @@ var role: int = 0
 ## where it is (World frame, `position` plus `aim_offset`) for the HUD's marker and the guns' lead.
 var subsystem: Dictionary = {}
 var aim_offset: Vector3 = Vector3.ZERO
+## The lock the weapons need on a hostile stealthy ship (`Stealth.Lock`: needed, locked, the giver's body, whether this ship gives it);
+## every other target takes none.
+var lock: PackedInt64Array = PackedInt64Array(Stealth.FREE)
+
+
+## Whether the pilot may aim by it: a lead, the auto-track, a part of it. Without, the guns are fired by eye.
+func is_locked() -> bool:
+	return lock[Stealth.Lock.LOCKED] != 0
 
 
 ## Where the guns lead: the subsystem's point, else the target's centre.

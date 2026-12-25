@@ -1,0 +1,90 @@
+# Architecture: Factions and capital ships, carriers launch and recover
+
+Part of [Factions and capital ships](../capital-ships.md): a carrier's hangar: launch, recovery, the threat it answers (§22.11); its wings are on [A carrier's wings](carrier-wings.md).
+
+### §22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)
+
+```
+src/capital/capital_hangar.gd       CapitalHangar (extends HangarBays in `hangar_bays.gd`, which extends CarrierDock; a child of the CapitalShip): stock, wings, bays, recovery
+src/capital/hangar_rules.gd         HangarRules, pure: the hull's options, wing sizes, the next wing, calm, hurt, the jump's wait
+src/capital/bay_berths.gd           BayBerths, pure: a hull's bays as CarrierCradles (lanes on a lift, at a hall's back, mid-hall)
+src/capital/bay_elevator.gd         BayElevator, pure: a bay's hidden lift (up, sinking, down, rising, lowering, returning)
+src/capital/bay_elevator_node.gd    BayElevatorNode: the lift's deck plate and the dark well in the floor
+src/capital/hangar_console.gd       the `hangar` command and the `hangars` provider
+src/capital/carrier_complement.gd   CarrierComplement: a cradle carrier's own fighters outside a raid
+src/traffic/hangar_traffic.gd       HangarTraffic: the rules of a carrier's traffic control (its bays' or pads' launches and recoveries)
+src/traffic/bay_holds.gd            BayHolds, pure: where craft wait beside a bay's lanes, each launch's way out of its lane
+src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint
+src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks
+native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
+native/src/capital_brain/launch.rs  the brain's count of hostiles within `launch_m` for a carrier's hangar
+data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lanes, the wait; `capital_brain.launch_m` (15 km)
+```
+
+- **Craft.** A carrier's craft are counts by type (`stock`), filled from its loadout's `launches` up to its bays' capacity when it
+  is made (full by default, the maintainer 2026-11-26); once in play the pool gets their worth of ships. A lone capital opts out:
+  `CapitalHangar.stocked_on_spawn` off (tests, the balance fights) or `empty` (a scenario capital with `"hangar": false`, the
+  showcase's parked line-up, `hangar empty`). A craft exists only while out: it is
+  taken from the ship pool to launch (as the carrier's faction, its catalogue pilot, a wing callsign from `carrier_launch.callsigns`
+  so a Starfury wears its wing's livery) and given back when it docks; `prepare_pool` builds the stock's worth into the pool.
+- **Bays** (`BayBerths`, from `hardpoints.json` `bays`). Each bay gives cradles nose out of its mouth on its floor (a third of the
+  mouth under the exit point): a bay with a lift (the Nova, Q71) `elevator_abreast` (3) lanes side by side in `elevator_rows` (2)
+  rows 14 m apart on the lift; a big hall
+  (the Omega) `lanes` (3) at its back; a bay with `berths` (the Asimov's) that many mid-hall; any other one
+  mid-hall (the Hyperion's single-fury bays, Q58). A bay takes its `craft` and any its `poses` name (the Kestrel).
+- **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a
+  `TrafficControl` (`traffic`, label `<ship> hangar` or `<ship> pads`, on the `atc` console) with `HangarTraffic` rules; no
+  bay keeps a queue of its own. A launch order is one ticket of craft still to be made (`TrafficControl.ask_unmade`): a
+  wing's fighters, a `launch(type, count)`, a pads' `launch_all` go as one group in the order asked, nothing cutting in,
+  and each bay sends the first of its own queue (`queue_of`). A craft coming home holds a ticket of its own, `hold` while it
+  waits at a place of its own beside its lane (`BayHolds.place`) and `cleared` once it may come in: one at a time on each
+  lane's axis, the back row of a lift first, none while a launch of the bay is under way (`clear_in`, `sending`). A bay
+  launches nothing while a craft coming home is cleared or within `RETURN_CLEAR_M` (400 m) (`returning_near`). The pads keep the same rule scaled to them:
+  a launch waits while a craft coming home is within 400 m of its own pad's approach point (`pad_may_launch`), a craft
+  coming home holds at its approach point while a launch from a pad within `PAD_NEAR_M` (100 m) of its own is still leaving
+  (`pad_clear`), and a `scramble` is one group sent at once. Tests: `test_carrier_launch`
+  (two craft called to one lane), `test_strike_carrier` (a launch beside a fighter coming home),
+  `tests/unit/test_bays_keep_no_queue.gd`.
+- **Launch and recovery rows** (`dock_kernels.rs`, native, per tick for every craft under a dock). A bay row runs out along the
+  mouth for `run in + clear_m` at the cradle's acceleration (15 m/s²), then flies on by itself for `run_out_m` along its own way
+  (`BayHolds.way_out`, fanned) before its pilot takes it: one with nobody to fight stops there. A
+  lift row first rises `elevator_travel_m` over `LIFT_S` (4 s, eased). A recalled craft flies round the hull to its hold place
+  from in front, stops there, joins its lane's axis once cleared and comes to its approach point (`lane_velocity`), is drawn in at a walk (`BAY_ENTRY_MPS`,
+  30 m/s at most), and in a lift bay waits on the floor (`EVENT_IN_BAY`) until the lift takes the craft aboard down
+  (`begin_lower`). Rows depend on themselves alone, but for the `sidestep` round the
+  carrier's other craft. A hangar's rows run `step_bodies` on the main thread: they read the carrier
+  and each craft flying home from the physics server and place every other craft's body themselves (transform, velocity, the
+  carrier's spin); GDScript hears the events and steers the craft flying home. 1 and 6 threads are identical.
+- **Bays at work** (`CapitalHangar`, at 10 Hz; a moving lift every tick). A door (Hyperion, Q73) opens for its own bay's launch, for a craft of its
+  bay being drawn in or within `door_lead_m` (1.5 km) of its mouth, and shuts `DOOR_IDLE_S` (3 s) after the bay was last used. A
+  lift sinks empty, takes a trip up (its rows start their lift the same tick, `BayElevator` in step with them), frees its lanes once
+  the trip is at the floor and sinks for the next 1.5 s later (a wing of 12 in about 22 s); craft drawn in gather for `LIFT_GATHER_S` and go down together. Lane bays send a craft
+  every `launch_gap_s` (0.8 s) onto a free lane. A shuttle that folds its wings (`WingFoldNode`) folds them before it is drawn in and spreads them once let go.
+- **Decisions** (`HangarRules`, at 2 Hz). The brain counts the hostile fighters and warships within `launch_m` (15 km) of a
+  carrier at each think (`launch.rs`; `EVENT_THREAT` hands changes on, `CapitalBrains` passes them to `on_threat`). The first wing
+  goes on any threat; the next (Q73: the Nova's two wings of 12; the Omega's four of 8) once the threat, a warship weighing `warship_weight` fighters,
+  grows to `next_wing_threat` (1.5) times what the last met or the wings out lose `next_wing_losses` (a quarter). Recovery as the
+  raider carrier's (Q25 to Q30): after a fight, nothing hostile within reach for `calm_s` (30 s) calls everyone home; a craft
+  under `fighter_return_hull` (20 %) comes home alone; a withdraw waits for them, docking or, in a fight, formed up
+  ([§22.20](carrier-wings.md)), `wait_s` (90 s) at most. While its hangar launches the brain is in
+  **launch** (`capital_set_launching`): it holds its course and bow (not over hold, withdraw or screen). `auto = false` (the
+  console, tests) stops the hangar's own launches and recalls; a jump still recalls.
+- **A cradle carrier's own fighters** (`CarrierComplement`, M10-T122, Q155). Outside a raid the strike carrier carries a pooled
+  fighter on every cradle (18). On `on_threat` it launches one wing a fight: from its loadout's `launches` (6) to all, a hash of
+  its display name and the sortie (`launch_count`; 1 and 6 threads agree); the rest stay clamped. `calm_s` calls them home
+  (after `wait_s` the next fight launches without stragglers), a withdraw waits for them, a hulk launches nothing. Off for a raid's carrier and a scenario's `"hangar": false`.
+- **Power** (Q72, Q78). No power (a hulk), a lost bay or a dead carrier launches nothing; a recall is refused and a craft on its
+  way back is let go (T19's rule); doors without power stay where they are. Craft aboard die with the carrier (Q28).
+- **Cost.** Two carriers launching through the seeded battle (debug Godot): 18 to 19 us a carrier a tick (82 us when GDScript
+  placed the bodies), the native rows about 1.7 us a craft under the dock; a hangar with nobody out and its bays at rest sleeps.
+- **Console.** `hangar [info|list|stock|launch [type|wing] [n]|recall|jump|auto on|off|door <bay> open|shut|fold <ship>]`;
+  provider `hangars` (`info.md`).
+- **Tests.** Rust `dock_kernels::tests` (a bay launch's run and speed, a lift up then the run, a capture at a walk, the wait and the
+  lift down, a pad row unchanged), `capital_brain::tests` (threat counts, no event for an unchanged count, launching holds the
+  course); GUT `test_hangar_rules` (options, wing sizes, the next wing, calm, hurt, the jump's wait, callsigns, lanes on a lift, at a
+  hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
+  lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home
+  through a launch, no ram), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
+  byte for byte).
+- **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor, not cut into it; craft aboard are not drawn;
+  the bench's stand-in launches stay until T45; fighters not built yet (Frazi, Nial, ...) are skipped.

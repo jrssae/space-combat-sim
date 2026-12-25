@@ -62,8 +62,14 @@ mod bolt_sync;
 mod sweep_cells;
 
 // M4-T21: the low-attention tier's rows and integrator, and the core's shell around them.
+mod rotor_rows;
+mod rotors;
 mod tier;
 mod tier_rows;
+
+// How the tier's rows are drawn: the instances of every mesh, an engine-free kernel, and the core's shell around it.
+mod tier_draw;
+mod tier_draw_rows;
 
 // M4-T22: the low-attention tier's fire, an engine-free kernel.
 mod tier_fire;
@@ -111,6 +117,11 @@ mod surface_rows;
 // M10-T19: a carrier's docking, an engine-free kernel and its rows for GDScript.
 mod dock_kernels;
 mod dock_rows;
+
+// The lock on stealthy ships, an engine-free kernel; the core's methods around it are in `sim_core/stealth.rs`.
+mod stealth;
+// Where a side still fights, an engine-free kernel.
+mod fights;
 
 // M10-T115: the lane run into a jump gate's mouth, an engine-free kernel the brains' job flies and its calls for GDScript.
 mod lane_run;

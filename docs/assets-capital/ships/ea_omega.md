@@ -129,7 +129,7 @@ never changed silently). The rebuild moved no mount:
 **The bow pods** (Q196) are the ship's guns locked ahead: each fires its beam and a medium pulse cannon from one muzzle, and
 carries no interceptor. Their shots cross on the middle line at the target's range (`docs/architecture/capital-ships/weapons.md`
 §22.7, "Locked ahead"), no nearer than the bow itself (786 m ahead of the ship's middle, 23 degrees in). Every gun house still turns.
-Its AI fights bow-on so that they fire (`fights_bow_on`, Q197; `docs/architecture/capital-ships/brain-carriers-orders.md` §22.10):
+Its AI fights bow-on so that they fire (`fights_bow_on`, Q197; `docs/architecture/capital-ships/brain.md` §22.10):
 while one pod still works it holds its bow on its target; with both gone it turns its other mounts to bear.
 
 Mismatches (for the maintainer): the Agamemnon shows no centreline heavy turret, no missile launcher and no interceptor domes,

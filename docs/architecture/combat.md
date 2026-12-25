@@ -138,8 +138,8 @@ player ship + selected target + active camera -> HudLayout (InterceptMath) -> Hu
   to 6 hits, the player to 50.
 
 - **The damage store (M10-T75, Q70, Q94).** Every hull's, section's and part's points live in one native store
-  (`native/src/damage_store.rs`, engine-free: `capital.rs` the capitals' Q72/Q78 rules, `station.rs` Babylon 5's sections, grid
-  mounts and rules, `landing.rs` the beams' batch; the shell `damage_rows.rs`, `ScsDamageStore`, one a process as
+  (`native/src/damage_store.rs`, engine-free: `capital.rs` the capitals' Q72/Q78 rules, `healing.rs` their healing (§22.2),
+  `station.rs` Babylon 5's sections, grid mounts and rules, `landing.rs` the beams' batch; the shell `damage_rows.rs`, `ScsDamageStore`, one a process as
   `DamageStore.store`). `HullHealth`, `CapitalDamage` (with its `CapitalSection`, `CapitalMount`, `CapitalPart`),
   `StationSections`, `GridMountHealth` and `StationDamage` register a ledger there and keep read-only copies: each call that
   changes points (`apply`, `hit`, `hit_part`, `scuttle`, `damage`, `wear`, `heal`, `repair`, `restore`) runs the rules natively

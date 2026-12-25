@@ -16,6 +16,7 @@ var names := PackedStringArray()
 var radii := PackedFloat64Array()
 ## Hull 0..1.
 var hulls := PackedFloat64Array()
+var bodies := PackedInt64Array()
 
 
 func size() -> int:
@@ -28,7 +29,21 @@ static func gather(tree: SceneTree, own_position: Vector3, own_body_id: int, sen
 	var sim: SimCore = SimCore.for_tree(tree) if tree != null else null
 	if sim == null or sim.core == null or int(sim.core.tier_count()) == 0:
 		return TierTargets.new()
-	return _from_columns(sim.core.tier_targets(own_position, own_body_id, sensor_range_m))
+	var out: TierTargets = _from_columns(sim.core.tier_targets(own_position, own_body_id, sensor_range_m))
+	if Stealth.any():
+		out._hush(own_position, own_body_id, sensor_range_m)
+	return out
+
+
+# Takes each row's broadcast as ship `own_body_id` hears it, and drops the hostile stealthy ones beyond its sensors.
+func _hush(own_position: Vector3, own_body_id: int, sensor_range_m: float) -> void:
+	for k: int in range(size() - 1, -1, -1):
+		reach[k] = Stealth.reach_to(own_body_id, bodies[k], reach[k])
+		if TargetingSystem.range_between(own_position, positions[k]) <= maxf(sensor_range_m, reach[k]):
+			continue
+		factions.remove_at(k)
+		for column: Variant in [ids, positions, velocities, reach, names, radii, hulls, bodies]:
+			column.remove_at(k)
 
 
 ## The tier row whose marker is `target_id` as a target, or null when that marker's ship is not in the tier.
@@ -57,4 +72,5 @@ static func _from_columns(columns: Array) -> TierTargets:
 	out.names = columns[5]
 	out.radii = columns[6]
 	out.hulls = columns[7]
+	out.bodies = columns[8]
 	return out

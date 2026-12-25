@@ -45,7 +45,7 @@ from ..styles.ea_shuttle import ATMO_LOOK, SHUTTLE_HOMES, SHUTTLE_LOOK, SHUTTLE_
 
 SHUTTLE_ID = "ea_shuttle"
 ATMO_ID = "ea_atmo_shuttle"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SHUTTLE_LENGTH_M = 38.0  # the maintainer's lengths (M10 Q65)
 ATMO_LENGTH_M = 29.0
 SHIP_CLASS = "small_craft"  # the class budget both are held to (docs/assets-capital.md, "Class budgets")

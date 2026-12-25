@@ -16,6 +16,7 @@ from tools.procgen.core.geometry import Mesh
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_omega_fidelity as fid
 from tools.procgen.styles.ea_capital import DEFAULT_LOOK, ea_capital
+from tools.procgen.tests import beam_checks
 from tools.procgen.tests import omega_fixture as fx
 from tools.procgen.tests.omega_fixture import DRUM_SECTIONS, FLOAT_GAP_M, LENGTH, REFERENCE
 from tools.refview.sections import PASS_IOU, section_score
@@ -59,6 +60,9 @@ class OmegaModuleTests(unittest.TestCase):
                 continue
             for shape in m.shapes:
                 self.assertFalse(bool((shape.distance(points) < 1e-6).any()), f"{shape.name} stands in the hall")
+
+    def test_every_beam_starts_on_the_hull(self) -> None:
+        self.assertEqual(beam_checks.check(self, "ea_omega", cp.with_twins(eo.modules())), 6)
 
     def test_nothing_floats(self) -> None:
         """The drawn hull is one piece (reviews 11 and 12): every part joins the rest through parts that touch (cut in or within

@@ -759,15 +759,15 @@ Read [22.9 Mines and minefields (D12.9; T15, Q20)](architecture/capital-ships/we
 
 ### 22.10 The capital brain and helm (D12.10; T16, Q70)
 
-Read [22.10 The capital brain and helm (D12.10; T16, Q70)](architecture/capital-ships/brain-carriers-orders.md) — section 22.10.
+Read [22.10 The capital brain and helm (D12.10; T16, Q70)](architecture/capital-ships/brain.md) — section 22.10.
 
 ### 22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)
 
-Read [22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)](architecture/capital-ships/brain-carriers-orders.md) — section 22.11.
+Read [22.11 Carriers launch and recover (D12.10; T17, Q71, Q73)](architecture/capital-ships/carrier-launch.md) — section 22.11.
 
 ### 22.12 Docking at a ship (T53, Q84)
 
-Read [22.12 Docking at a ship (T53, Q84)](architecture/capital-ships/brain-carriers-orders.md) — section 22.12.
+Read [22.12 Docking at a ship (T53, Q84)](architecture/capital-ships/ship-docking.md) — section 22.12.
 
 ### 22.13 Staged break-up (D12.8; T11)
 
@@ -779,11 +779,11 @@ Read [22.14 Far capitals fire (T85, Q55, Q72, Q78)](architecture/capital-ships/w
 
 ### 22.15 Far meshes for capitals (T89)
 
-Read [22.15 Far meshes for capitals (T89)](architecture/capital-ships/brain-carriers-orders.md) — section 22.15.
+Read [22.15 Far meshes for capitals (T89)](architecture/capital-ships/far-meshes.md) — section 22.15.
 
 ### 22.16 Orders for an allied capital (T77, Q74, Q100, Q101)
 
-Read [22.16 Orders for an allied capital (T77, Q74, Q100, Q101)](architecture/capital-ships/brain-carriers-orders.md) — section 22.16.
+Read [22.16 Orders for an allied capital (T77, Q74, Q100, Q101)](architecture/capital-ships/capital-orders.md) — section 22.16.
 
 ### 22.17 Guns that turn through an arc
 
@@ -801,13 +801,25 @@ Read [22.22 Capital ships round rocks (Q148)](architecture/capital-ships/rocks.m
 
 Read [22.23 A capital moves for a clear shot (Q239)](architecture/capital-ships/clear-shot.md) — section 22.23.
 
-### 22.24 Capital ships round stations and wrecks
+### 22.24 The lock on stealthy ships (Q298)
 
-Read [22.24 Capital ships round stations and wrecks](architecture/capital-ships/stations.md) — section 22.24.
+Read [22.24 The lock on stealthy ships (Q298)](architecture/capital-ships/stealth.md) — section 22.24.
 
-### 22.25 Aim points and the guns the helm aims (Q198, Q288)
+### 22.25 Capital ships round stations and wrecks
 
-Read [22.25 Aim points and the guns the helm aims (Q198, Q288)](architecture/capital-ships/aim-points.md) — section 22.25.
+Read [22.25 Capital ships round stations and wrecks](architecture/capital-ships/stations.md) — section 22.25.
+
+### 22.26 Healing and coming back
+
+Read [22.26 Healing and coming back](architecture/capital-ships/healing.md) — section 22.26.
+
+### 22.27 Fading in and out (Q223, Q305)
+
+Read [22.27 Fading in and out (Q223, Q305)](architecture/capital-ships/phase-transit.md) — section 22.27.
+
+### 22.28 Aim points and the guns the helm aims (Q198, Q288)
+
+Read [22.28 Aim points and the guns the helm aims (Q198, Q288)](architecture/capital-ships/aim-points.md) — section 22.28.
 
 ### 23. Platforms: Windows and other Linux distributions (M9)
 

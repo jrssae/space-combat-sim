@@ -11,7 +11,7 @@ use godot::builtin::{Basis, Vector3};
 
 use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{self as ck, GunWorld, Mount, Owner, ROLE_PD, Scratch, Tally, is_capital};
-use crate::rows::{Rows, seen_ix};
+use crate::rows::{Piece, Rows, seen_ix};
 use crate::surface::{from_body, into_body, sweep};
 use crate::tier_fire::roll;
 use crate::turret_kernels as tk;
@@ -21,10 +21,9 @@ use crate::v3::{add, cross, dot, length, normalized, scale, sub, xform, xform_in
 pub const STAGGER_TICKS: i64 = 7;
 /// The share of the hostile shots headed for its hull a capital's batteries take when all of them work, a shot of toughness
 /// `t` (a heavy bolt 2, a torpedo 3) the share to the power `t`: fitted to two Omegas broadside 2.4 km apart in play, their
-/// hangars empty (747 of the 974 shots headed for their hulls taken, and every missile; T68 put the batteries on the model's
-/// own seats, where fewer bear: 850 of 905 before, which gave 0.95); missiles and torpedoes, which the batteries take first
-/// (Q81), by the same rule.
-pub const PD_SHARE: f64 = 0.79;
+/// hangars empty (495 of the 1004 shots headed for their hulls and drums taken: about half the bolts, a quarter of the heavy
+/// ones); missiles and torpedoes, which the batteries take first (Q81), by the same rule.
+pub const PD_SHARE: f64 = 0.52;
 /// What a target's unforeseen manoeuvres add to a bolt's miss while it flies, m/s^2: a fighter's (as the stand-ins' far
 /// guns), a capital's.
 pub const FIGHTER_DODGE_MPS2: f64 = 10.0;
@@ -184,6 +183,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     if !any {
         return;
     }
+    let mut pieces = Vec::new();
     for i in 0..mounts.len() {
         if mounts[i].spec.role == ROLE_PD {
             continue;
@@ -198,25 +198,26 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let Some(r) = usize::try_from(world.owner_rows[o]).ok() else {
             continue;
         };
-        roll_mount(far, m, i, owner, world, r, from_s, clock, warheads, scratch, tally, hits, shots);
+        roll_mount(far, m, i, owner, world, r, from_s, clock, warheads, scratch, tally, &mut pieces, hits, shots);
     }
 }
 
 // One mount's roll on ship row `r`: its target kept or picked, the shots its cycle gave from `from_s` to now, each bolt's line
-// rolled (or each round launched).
+// rolled (or each round launched). `pieces` keeps the rotating pieces of the targets (rows) this tick's rolls have met.
 #[allow(clippy::too_many_arguments)]
-fn roll_mount<F: Fn(i64) -> Option<usize>>(
+fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     far: &mut Far,
     m: &mut Mount,
     i: usize,
     owner: &Owner,
-    world: &GunWorld<'_, F>,
+    world: &GunWorld<'a, F>,
     r: usize,
     from_s: f64,
     clock: &Clock,
     warheads: &[f64; 3],
     scratch: &mut Scratch,
     tally: &mut Tally,
+    pieces: &mut Vec<(usize, Vec<Piece<'a>>)>,
     hits: &mut Vec<FarHit>,
     shots: &mut Vec<FarShot>,
 ) {
@@ -242,7 +243,12 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
         ck::end_stalled_burst(m, now_s);
         return;
     };
-    let aim = far_aim(rows, j, m.aim_local, pivot);
+    let known = pieces.iter().position(|p| p.0 == j).unwrap_or_else(|| {
+        pieces.push((j, pieces_of(world, j)));
+        pieces.len() - 1
+    });
+    let pieces = &pieces[known].1;
+    let aim = far_aim(rows, j, pieces, m.aim_local, pivot);
     let d = f64::from(length(sub(aim, pivot)));
     let capital = is_capital(rows, j);
     let reach = if m.spec.launcher { m.spec.reach_m() } else { m.spec.range_m };
@@ -366,7 +372,6 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
     } else {
         0.0
     };
-    let pieces = piece_rows(world, j);
     for k in 0..n {
         for b in 0..barrels {
             far.tally.bolts += 1;
@@ -381,7 +386,7 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
                 }
                 None => (from, aim),
             };
-            let Some((point, local, volume, hit)) = line_hit(rows, j, &pieces, from, aim, cone, sigma, clock, lane, i64::from(k)) else {
+            let Some(struck) = line_hit(rows, j, pieces, from, aim, cone, sigma, clock, lane, i64::from(k)) else {
                 continue;
             };
             if taken > 0.0 && roll(clock.seed, clock.tick, lane, i64::from(k) * 4 + 1000) < taken {
@@ -392,11 +397,11 @@ fn roll_mount<F: Fn(i64) -> Option<usize>>(
             hits.push(FarHit {
                 mount: i as u32,
                 shooter: m.owner,
-                hull: rows.hull_ids[hit],
-                body: rows.body_ids[hit],
-                point,
-                local,
-                volume,
+                hull: struck.hull,
+                body: struck.body,
+                point: struck.point,
+                local: struck.local,
+                volume: struck.volume,
                 damage: m.spec.damage,
             });
         }
@@ -435,8 +440,9 @@ fn land_rounds<F: Fn(i64) -> Option<usize>>(
             far.tally.rounds_lost += 1;
             continue;
         }
-        let aim = far_aim(rows, j, Vector3::ZERO, x.from);
-        let Some((point, local, volume, hit)) = line_hit(rows, j, &piece_rows(world, j), x.from, aim, 0.0, 0.0, clock, x.lane, 0) else {
+        let pieces = pieces_of(world, j);
+        let aim = far_aim(rows, j, &pieces, Vector3::ZERO, x.from);
+        let Some(struck) = line_hit(rows, j, &pieces, x.from, aim, 0.0, 0.0, clock, x.lane, 0) else {
             far.tally.rounds_lost += 1;
             continue;
         };
@@ -444,11 +450,11 @@ fn land_rounds<F: Fn(i64) -> Option<usize>>(
         hits.push(FarHit {
             mount: x.mount,
             shooter: x.shooter,
-            hull: rows.hull_ids[hit],
-            body: rows.body_ids[hit],
-            point,
-            local,
-            volume,
+            hull: struck.hull,
+            body: struck.body,
+            point: struck.point,
+            local: struck.local,
+            volume: struck.volume,
             damage: x.damage,
         });
     }
@@ -458,27 +464,42 @@ fn land_rounds<F: Fn(i64) -> Option<usize>>(
 }
 
 /// Where a far shot from `from` aims on row `j`: the point its brain names (`aim_local`, its frame); else for a big hull where
-/// the line to its centre meets its surface, or, when that line finds open space (an Omega's drum is a body of its own), the
-/// centre of its largest volume; else its centre.
-pub fn far_aim(rows: &Rows, j: usize, aim_local: Vector3, from: Vector3) -> Vector3 {
+/// the line to its centre meets its surface or a rotating piece's (an Omega's centre lies in its drum), or, when that line finds
+/// open space, the centre of its largest volume; else its centre.
+pub fn far_aim(rows: &Rows, j: usize, pieces: &[Piece<'_>], aim_local: Vector3, from: Vector3) -> Vector3 {
     if aim_local != Vector3::ZERO {
         return ck::aim_point(rows, j, aim_local);
     }
     let origin = rows.positions[j];
-    let Some(s) = rows.surface(j) else {
+    let Some(own) = rows.piece(rows.body_ids[j], Some(j)) else {
         return origin;
     };
-    let basis = &rows.bases[j];
-    let a = into_body(basis, origin, from);
     let beyond = add(origin, scale(normalized(sub(origin, from)), (2.0 * rows.radii[j]) as f32));
-    let b = into_body(basis, origin, beyond);
-    if let Some((t, _)) = sweep(s, a, b, 0.0) {
-        return from_body(basis, origin, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+    if let Some((_, piece, _, at)) = first_met(&own, pieces, from, beyond) {
+        return from_body(piece.basis, piece.origin, at);
     }
-    s.volumes
+    own.surface
+        .volumes
         .iter()
         .max_by(|x, y| x.reach.total_cmp(&y.reach))
-        .map_or(origin, |v| from_body(basis, origin, v.centre))
+        .map_or(origin, |v| from_body(own.basis, origin, v.centre))
+}
+
+// What the World segment meets first, a hull (`own`, which wins a tie) or one of its rotating `pieces`: how far along it, the
+// piece, its volume and where in the piece's frame.
+fn first_met<'p, 'a>(own: &'p Piece<'a>, pieces: &'p [Piece<'a>], from: Vector3, to: Vector3) -> Option<(f64, &'p Piece<'a>, usize, [f64; 3])> {
+    // The same segment in each body's frame, so the fractions along it compare.
+    let mut best: Option<(f64, &Piece<'a>, usize, [f64; 3])> = None;
+    for piece in std::iter::once(own).chain(pieces) {
+        let a = into_body(piece.basis, piece.origin, from);
+        let b = into_body(piece.basis, piece.origin, to);
+        if let Some((t, volume)) = sweep(piece.surface, a, b, 0.0)
+            && best.is_none_or(|(bt, ..)| t < bt)
+        {
+            best = Some((t, piece, volume, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]));
+        }
+    }
+    best
 }
 
 /// The share of shots of `toughness` a capital's batteries take at full strength.
@@ -505,29 +526,40 @@ fn in_aim_cone(m: &Mount, basis: &Basis, rel: Vector3, d: f64) -> bool {
     libm::asin(along.clamp(-1.0, 1.0)) >= m.min_elevation
 }
 
-/// The rows of row `j`'s rotating pieces (an Omega's drum: bodies of their own whose surfaces go by its name), in row order.
-pub fn piece_rows<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, j: usize) -> Vec<usize> {
+/// Row `j`'s rotating pieces (an Omega's drum: bodies of their own whose surfaces go by its name), by body: rows of their own near
+/// the player, the parts the tier keeps for a far capital.
+pub fn pieces_of<'a, F: Fn(i64) -> Option<usize>>(world: &GunWorld<'a, F>, j: usize) -> Vec<Piece<'a>> {
     let rows = world.rows;
     let hull = rows.body_ids[j];
-    let mut out: Vec<usize> = rows.surfaces.as_ref().map_or_else(Vec::new, |all| {
+    let mut out: Vec<Piece<'a>> = rows.surfaces.as_ref().map_or_else(Vec::new, |all| {
         all.iter()
-            .filter(|&(&body, piece)| piece.named_by == hull && body != hull)
-            .filter_map(|(&body, _)| (world.row_of)(body).filter(|&k| rows.surface(k).is_some()))
+            .filter(|&(&body, surface)| surface.named_by == hull && body != hull)
+            .filter_map(|(&body, _)| rows.piece(body, (world.row_of)(body)))
             .collect()
     });
-    out.sort_unstable();
+    out.sort_unstable_by_key(|p| p.body);
     out
+}
+
+/// Where a line struck: the point (World), the same in the struck body's frame, the surface volume (-1 for a sphere), the body and
+/// its hull.
+#[derive(Clone, Copy, Debug)]
+pub struct Struck {
+    pub point: Vector3,
+    pub local: Vector3,
+    pub volume: i32,
+    pub body: i64,
+    pub hull: i64,
 }
 
 /// Where one far bolt's line from `from` toward `aim` on row `j` meets its hull: the line thrown off by a uniform cone of
 /// `cone_m` and a round Gaussian of `sigma_m` at the aim (seeded by `lane` and `k`), then met on the hull's surface or the
-/// surface of one of its rotating `pieces` (rows), whichever it reaches first, when it has one, else on a share of its sphere.
-/// The point (World), in the struck body's frame, the surface volume (-1 for a sphere) and the struck row.
+/// surface of one of its rotating `pieces`, whichever it reaches first, when it has one, else on a share of its sphere.
 #[allow(clippy::too_many_arguments)]
 pub fn line_hit(
     rows: &Rows,
     j: usize,
-    pieces: &[usize],
+    pieces: &[Piece<'_>],
     from: Vector3,
     aim: Vector3,
     cone_m: f64,
@@ -535,7 +567,7 @@ pub fn line_hit(
     clock: &Clock,
     lane: i64,
     k: i64,
-) -> Option<(Vector3, Vector3, i32, usize)> {
+) -> Option<Struck> {
     let line = sub(aim, from);
     let d = f64::from(length(line));
     if d < 1e-3 {
@@ -556,25 +588,11 @@ pub fn line_hit(
     let radius = rows.radii[j];
     let beyond = add(from, scale(normalized(sub(at, from)), (d + 2.0 * radius + 10.0) as f32));
     let (basis, origin) = (&rows.bases[j], rows.positions[j]);
-    if rows.surface(j).is_some() {
-        // The same World segment in each body's frame, so the fractions along it compare; the hull wins a tie.
-        let mut best: Option<(f64, usize, usize, [f64; 3])> = None;
-        for k in std::iter::once(j).chain(pieces.iter().copied()) {
-            let Some(s) = rows.surface(k) else {
-                continue;
-            };
-            let (kb, ko) = (&rows.bases[k], rows.positions[k]);
-            let a = into_body(kb, ko, from);
-            let b = into_body(kb, ko, beyond);
-            if let Some((t, volume)) = sweep(s, a, b, 0.0)
-                && best.is_none_or(|(bt, ..)| t < bt)
-            {
-                best = Some((t, k, volume, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]));
-            }
-        }
-        let (_, k, volume, local) = best?;
-        let point = from_body(&rows.bases[k], rows.positions[k], local);
-        return Some((point, Vector3::new(local[0] as f32, local[1] as f32, local[2] as f32), volume as i32, k));
+    let single = |v: [f64; 3]| Vector3::new(v[0] as f32, v[1] as f32, v[2] as f32);
+    if let Some(own) = rows.piece(rows.body_ids[j], Some(j)) {
+        let (_, piece, volume, local) = first_met(&own, pieces, from, beyond)?;
+        let point = from_body(piece.basis, piece.origin, local);
+        return Some(Struck { point, local: single(local), volume: volume as i32, body: piece.body, hull: piece.hull });
     }
     // A fighter's sphere: where the line first enters it.
     let r = radius * SPHERE_FACTOR;
@@ -587,7 +605,7 @@ pub fn line_hit(
     }
     let point = add(from, scale(ray, (along - (r * r - off_sq).sqrt()) as f32));
     let local = into_body(basis, origin, point);
-    Some((point, Vector3::new(local[0] as f32, local[1] as f32, local[2] as f32), -1, j))
+    Some(Struck { point, local: single(local), volume: -1, body: rows.body_ids[j], hull: rows.hull_ids[j] })
 }
 
 #[cfg(test)]

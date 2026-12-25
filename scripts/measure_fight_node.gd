@@ -11,6 +11,9 @@ extends Node
 ## exec="<console statements>" shot=<png path> scale3d=<1080p|factor> (M4-T07: the 3D scale, held every frame;
 ## 1080p renders the 3D at 1 080 lines whatever the window's size, for the fullscreen check on a larger screen, bilinear;
 ## `setting` leaves it to settings.upscaler and upscale_preset, M4-T40)
+## blocks="<console statements>|..." block_s=<s> (from the window's start each block's statements in turn, held for block_s seconds, its
+## first BLOCK_SETTLE_S left out, one line a block: with pause_at at the warm-up's end every block draws the very same picture, so two
+## looks compare free of the tick; the window ends with the last block)
 ## pause_at=<s> (M4-T27: the game paused at that many seconds after the start, so a window can measure the drawing alone)
 
 const WARMUP_S: float = 6.0
@@ -32,11 +35,13 @@ const VRAM_CARDS: Array[String] = ["card0", "card1", "card2"]
 const MAX_SPIKES_PRINTED: int = 40
 ## The slowest share of frames the "1 % low" averages, and how many frames open the window for the warm-up check (M4-P2, Q48).
 const LOW_SHARE: float = 0.01
+const BLOCK_SETTLE_S: float = 0.6
 const START_FRAMES: int = 60
 
 var main: Main
 var options: Dictionary = {"scene": "held", "camera": "chase", "warmup": str(WARMUP_S), "window": str(WINDOW_S), "near": "120", "far": "500",
-		"steps": "0", "label": "", "exec": "", "shot": "", "scale3d": "", "pause_at": ""}
+		"steps": "0", "label": "", "exec": "", "shot": "", "scale3d": "", "pause_at": "",
+		"blocks": "", "block_s": "2"}
 var measuring: bool = false
 var frame_ms := PackedFloat64Array()
 var gpu_ms := PackedFloat64Array()
@@ -52,7 +57,15 @@ var lights_on := PackedFloat64Array()
 var draw_calls := PackedFloat64Array()
 var primitives := PackedFloat64Array()
 var objects := PackedFloat64Array()
+var shadow_primitives := PackedFloat64Array()
+var shadow_calls := PackedFloat64Array()
 var _paused: bool = false
+var _blocks := PackedStringArray()
+var _block: int = -1
+var _block_from: int = 0  # its first sample's place in the series
+var _block_usec: int = 0
+var _block_mhz := PackedFloat64Array()
+var _clock_file: String = ""
 var ai_us := PackedFloat64Array()
 var hit_us := PackedFloat64Array()
 var ram_us := PackedFloat64Array()
@@ -76,6 +89,7 @@ var _kill_round: int = 0
 var _last_kill_usec: int = 0
 var _ticks_in_frame: int = 0
 var _window_ticks: int = 0
+var _rams_before: int = 0
 var _window_start_usec: int = 0
 var _places: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
@@ -88,6 +102,8 @@ func _ready() -> void:
 			options[pair[0]] = pair[1]
 	_rng.seed = 19
 	_vram_dir = _find_vram_dir()
+	_blocks = String(options["blocks"]).split("|", false)
+	_clock_file = _find_clock_file()
 	vram_before_mb = _read_mb("mem_info_vram_used")
 	own_vram_before_mb = _own_vram_mb()
 	gtt_before_mb = _read_mb("mem_info_gtt_used")
@@ -264,13 +280,42 @@ func _on_frame() -> void:
 	if elapsed_s >= warmup:
 		if not measuring:
 			measuring = true
+			_rams_before = int(_read("ram.events"))
 			_window_start_usec = now
 			_last_second_usec = now
 		_sample(now)
-		if elapsed_s >= warmup + float(options["window"]):
+		if not _blocks.is_empty():
+			if _step_blocks(now):
+				_finish()
+				return
+		elif elapsed_s >= warmup + float(options["window"]):
 			_finish()
 			return
 	_last_frame_usec = now
+
+
+# One frame of the blocks; true once the last is over.
+func _step_blocks(now: int) -> bool:
+	var held_s: float = float(now - _block_usec) * 1e-6
+	if _block >= 0 and held_s < float(options["block_s"]):
+		if held_s < BLOCK_SETTLE_S:
+			_block_from = frame_ms.size()
+		elif frame_ms.size() % 16 == 0 and not _clock_file.is_empty():
+			_block_mhz.append(FileAccess.get_file_as_string(_clock_file).strip_edges().to_float() * 1e-6)
+		return false
+	if _block >= 0:
+		print("[measure] block %d '%s': frames %d, frame ms %.3f, gpu ms %.4f, render cpu ms %.4f, shadow triangles %.0f, shadow draws %.0f, gpu MHz %.0f, paused %s" % [
+				_block, _blocks[_block], frame_ms.size() - _block_from, _mean(frame_ms.slice(_block_from)), _mean(gpu_ms.slice(_block_from)),
+				_mean(render_cpu_ms.slice(_block_from)), _mean(shadow_primitives.slice(_block_from)), _mean(shadow_calls.slice(_block_from)),
+				_mean(_block_mhz), _paused])
+	_block += 1
+	if _block >= _blocks.size():
+		return true
+	_run(_blocks[_block])
+	_block_usec = now
+	_block_from = frame_ms.size()
+	_block_mhz.clear()
+	return false
 
 
 # The 3D scale the run asked for, set again whenever something (Main on a resize) changed it. A held scale is a bilinear
@@ -348,6 +393,11 @@ func _sample(now: int) -> void:
 	draw_calls.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	primitives.append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	objects.append(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	var viewport: RID = get_viewport().get_viewport_rid()
+	shadow_primitives.append(RenderingServer.viewport_get_render_info(viewport, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW,
+			RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+	shadow_calls.append(RenderingServer.viewport_get_render_info(viewport, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW,
+			RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 	ai_us.append(float(_read("ai.think_us")))
 	hit_us.append(float(_read("combat.resolve_us")))
 	ram_us.append(float(_read("ram.resolve_us")))
@@ -400,6 +450,9 @@ func _finish() -> void:
 			explosions])
 	print("[measure] %s: last tick's ai.think_us mean %.0f p99 %.0f, combat.resolve_us mean %.0f p99 %.0f, ram.resolve_us mean %.0f p99 %.0f" % [
 			label, _mean(ai_us), _percentile(ai_us, 0.99), _mean(hit_us), _percentile(hit_us, 0.99), _mean(ram_us), _percentile(ram_us, 0.99)])
+	print("[measure] %s: shadow triangles mean %.0f max %d, shadow draw calls mean %.0f max %d, capital shadows %s" % [label, _mean(shadow_primitives),
+			_max(shadow_primitives), _mean(shadow_calls), _max(shadow_calls), _read("lights.capital_shadows")])
+	print("[measure] %s: rams %d before the window, %d in it" % [label, _rams_before, int(_read("ram.events")) - _rams_before])
 	print("[measure] %s: renderer %s, gpu %s, %dx%d, vsync %d, ambient %.2f, particle_density %.2f, lens_flare %s, motion_blur %s, running_lights %s" % [
 			label, _read("render.renderer"), _read("render.gpu"), get_window().size.x, get_window().size.y, DisplayServer.window_get_vsync_mode(),
 			float(Settings.get_value(&"ambient_level")), Settings.get_value(&"particle_density"), Settings.get_value(&"lens_flare"), Settings.get_value(&"motion_blur"),
@@ -448,6 +501,15 @@ func _find_vram_dir() -> String:
 		var directory: String = "/sys/class/drm/%s/device/" % card
 		if FileAccess.file_exists(directory + "mem_info_vram_used"):
 			return directory
+	return ""
+
+
+# The file with the GPU's clock now, in Hz ("" where the driver has none): a GPU with little to do slows down and takes longer over it.
+func _find_clock_file() -> String:
+	for monitor: String in DirAccess.get_directories_at(_vram_dir + "hwmon") if not _vram_dir.is_empty() else PackedStringArray():
+		var path: String = "%shwmon/%s/freq1_input" % [_vram_dir, monitor]
+		if FileAccess.file_exists(path):
+			return path
 	return ""
 
 

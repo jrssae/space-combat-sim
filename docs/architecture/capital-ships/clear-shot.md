@@ -33,7 +33,7 @@ seeded hash.
   never out of its main range.
 - **Others.** A friend on a move counts as where it is and as where it is going; of two that set off at once the one that joined first has its way; one
   closing in lets a friend on its move past.
-- **What wins.** The detour round rocks (§22.22) and the withdrawal. The one round stations ([§22.24](stations.md)) waits: the move looks at its own way. Under way it looks at the next 1 km at each think and brakes when that is no longer
+- **What wins.** The detour round rocks (§22.22) and the withdrawal. The one round stations ([§22.25](stations.md)) waits: the move looks at its own way. Under way it looks at the next 1 km at each think and brakes when that is no longer
   free.
 - **Time.** Past a ship 20 to 60 s. Past Babylon 5, from near its hull: 190 to 280 s, so 6 minutes is what `test_clear_shot` allows an Omega (1 degree a
   second, 0.1 m/s2 aside).

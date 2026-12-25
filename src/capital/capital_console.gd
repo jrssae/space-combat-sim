@@ -6,7 +6,7 @@ extends RefCounted
 
 const PROVIDER: StringName = &"capital"
 const ACTIONS: Array[StringName] = [&"info", &"list", &"spawn", &"helm", &"jump", &"focus", &"sections", &"damage",
-		&"disable", &"scuttle", &"hulks", &"doors", &"far"]
+		&"disable", &"scuttle", &"hulks", &"doors", &"far", &"fade"]
 ## How far ahead of the player `capital spawn` places a ship, m, unless told.
 const SPAWN_AHEAD_M: float = 2000.0
 
@@ -30,6 +30,7 @@ func register() -> void:
 		&"type": {"get": func() -> String: return String(_focused().type_id) if _focused() != null else "",
 				"doc": "Its catalogue type and class"},
 		&"propulsion": {"get": _propulsion_text, "doc": "Reaction or gravitic (Q51), with retros or flipping to brake"},
+		&"plumes": {"get": _plumes_text, "doc": "Its engines' light: how many burn, and how brightly (off: the hull draws none)"},
 		&"complement": {"get": _complement_text, "doc": "Its cradles' own fighters: clamped, out, launched so far (empty: it has none)"},
 		&"speed_mps": {"get": func() -> float: return _focused().linear_velocity.length() if _focused() != null else 0.0,
 				"type": TYPE_FLOAT, "doc": "Its speed in the World frame, m/s"},
@@ -62,10 +63,11 @@ func register() -> void:
 				"doc": "It is a low-attention tier row now"},
 		&"flight_us": {"get": func() -> int: return flight.last_us, "type": TYPE_INT,
 				"doc": "Wall-clock cost of the last tick's capital flight, us (a readout)"},
+		&"fade": {"get": _fade_text, "doc": "A Shadow ship on its way out or in: the stage, how far it is here (1 to 0), and whether nothing can hit it"},
 		&"far_mesh": {"get": _far_text, "doc": "Far meshes (M10-T89): the mode (auto, full, far), live pieces with one, and the focused hull's (triangles, swap distance)"},
 	}), flight)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"Capital ships (M10-T07): info, list, spawn <type[:faction]> [ahead_m], helm <speed_mps> [yaw_deg], jump, focus <name>, sections, damage <section|mount|engine|bay> <amount>, disable, scuttle, hulks, doors <open|close>[:<bay>], far [auto|full|far]",
+			"Capital ships (M10-T07): info, list, spawn <type[:faction]> [ahead_m], helm <speed_mps> [yaw_deg], jump, focus <name>, sections, damage <section|mount|engine|bay> <amount>, disable, scuttle, hulks, doors <open|close>[:<bay>], far [auto|full|far], fade <out|in>",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"a"),
 					ConsoleArg.float_optional(&"b", null)]), _cmd, flight)
 
@@ -97,6 +99,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			return _scuttle()
 		&"hulks":
 			return _hulks()
+		&"fade":
+			return _fade(a)
 		&"doors":
 			return _doors(a)
 		&"far":
@@ -220,6 +224,25 @@ func _doors(spec: String) -> ConsoleResult:
 		if ship.set_bay_door(str(bay), verb == "open"):
 			moved += 1
 	return ConsoleResult.line("%d doors %s" % [moved, "opening" if verb == "open" else "closing"]) if moved > 0 else ConsoleResult.failure("capital doors: no such bay")
+
+
+# `fade out|in`: the focused ship fades out where it is, getting away first, or in.
+func _fade(way: String) -> ConsoleResult:
+	var ship: CapitalShip = _focused()
+	if ship == null or not CapitalData.fades(ship.type_id) or not (way == "out" or way == "in"):
+		return ConsoleResult.failure("capital fade <out|in>: for a ship that fades (the Shadows')")
+	var transit: PhaseTransit = PhaseTransit.attach(flight.get_parent())
+	if way == "out":
+		transit.leave(ship, func(gone: CapitalShip) -> void: gone.leave_play())
+	else:
+		transit.arrive(ship)
+	return ConsoleResult.line("%s: %s" % [ship.targetable.display_name, _fade_text()])
+
+
+func _fade_text() -> String:
+	var ship: CapitalShip = _focused()
+	var transit: PhaseTransit = PhaseTransit.of(flight.get_parent())
+	return transit.describe(ship) if transit != null and ship != null else "here"
 
 
 # Lists the hulks, oldest first.
@@ -349,6 +372,11 @@ func _propulsion_text() -> String:
 		return "gravitic %.0f %%" % (100.0 * ship.spec.gravitic_fraction)
 	return "reaction, %s" % ("retros" if CapitalPropulsion.has_retros(ship.spec) else "flips to brake, weak retros" \
 			if CapitalPropulsion.has_weak_retros(ship.spec) else "flips to brake")
+
+
+func _plumes_text() -> String:
+	var plumes: CapitalPlumes = CapitalPlumes.of(_focused()) if _focused() != null else null
+	return plumes.describe() if plumes != null else ("" if _focused() == null else "off")
 
 
 func _helm_text() -> String:

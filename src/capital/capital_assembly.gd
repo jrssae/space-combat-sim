@@ -11,7 +11,8 @@ extends RefCounted
 ##
 ## Child order, which the rest relies on: the hull's collision shapes, `Hull` (its marks and doors inside it), the bay
 ## interiors, the hangar, `Targetable`, `Damageable`, the docking collars, the cradles (`cradles`: `CarrierDock`) and what
-## holds the doors open for them; then each rotor's pivot and body, and each turning gun pair's.
+## holds the doors open for them; then each rotor's pivot and body, each turning gun pair's, and the engines'
+## plumes (`CapitalPlumes`).
 
 
 ## Fills `ship` from `loaded` (its catalogue spec); false, with a warning, when its asset is missing or broken.
@@ -21,7 +22,7 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 	var text: String = FileAccess.get_file_as_string(loaded.hardpoints_path())
 	var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
 	ship._hardpoints = parsed if parsed is Dictionary else {}
-	ship.layout = CapitalPropulsion.layout(ship._hardpoints)
+	ship.layout = CapitalPropulsion.layout(ship._hardpoints, false, CapitalPropulsion.is_gravitic(loaded))
 	ship.drive.full_layout = ship.layout
 	var pieces: Dictionary = ship._manifest.get("pieces", {}) if ship._manifest.get("pieces") is Dictionary else {}
 	if not ship.sections.valid or not ship.layout.valid or not pieces.has(CapitalSections.HULL):
@@ -47,6 +48,8 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 		if piece_name != CapitalSections.HULL and pieces.has(piece_name):
 			_build_rotor(ship, piece_name, pieces[piece_name])
 	CapitalGunPair.add_to(ship)
+	CapitalPlumes.add_to(ship)
+	BellPaint.wear(ship)
 	return true
 
 
@@ -91,6 +94,7 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 	ship.targetable.broadcast_range_m = CapitalData.broadcast_range_m(ship.capital_class)
 	ship.add_child(ship.targetable)
 	ship.targetable.disguise_as(Factions.table().transponder(ship.faction))  # capitals broadcast it too
+	ship.targetable.set_stealth(Stealth.level_for(ship.type_id))
 	ship.damageable = Damageable.new()
 	ship.damageable.name = "Damageable"
 	ship.damageable.ram_safe_dv_mps = ship.spec.ram_safe_dv_mps

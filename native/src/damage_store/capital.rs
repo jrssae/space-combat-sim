@@ -6,6 +6,7 @@
 use godot::builtin::Vector3;
 
 use super::Log;
+use super::healing::Healing;
 use crate::v3::{clamp_cw, clampf, length, maxf, sub};
 
 /// Section kinds the rules tell apart (any other kind, 0, is plain hull).
@@ -43,6 +44,8 @@ pub const PART_ALIVE: u8 = 10;
 pub const FLAG_DISABLED: u8 = 11;
 pub const FLAG_DESTROYED: u8 = 12;
 pub const BLOWN: u8 = 13;
+/// The points a healing ship has healed so far (a write, `healing`).
+pub const HEALED: u8 = 14;
 
 /// The rules' numbers (`section_damage`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -77,7 +80,7 @@ impl Section {
         matches!(self.kind, KIND_REACTOR | KIND_MAGAZINE | KIND_FUEL)
     }
 
-    fn is_subsystem(&self) -> bool {
+    pub(super) fn is_subsystem(&self) -> bool {
         matches!(self.kind, KIND_BRIDGE | KIND_REACTOR)
     }
 
@@ -115,9 +118,13 @@ pub struct Capital {
     pub bays: Vec<Part>,
     pub hull_max: f64,
     pub hull_hp: f64,
+    /// The lowest its hull has ever been; only a repair forgets it (`healing`).
+    pub hull_low: f64,
     pub disabled: bool,
     pub destroyed: bool,
     pub blown: i32,
+    /// How it heals; none for every hull that does not.
+    pub heal: Option<Healing>,
 }
 
 impl Capital {
@@ -153,9 +160,11 @@ impl Capital {
             bays,
             hull_max,
             hull_hp: hull_max,
+            hull_low: hull_max,
             disabled: false,
             destroyed: false,
             blown: -1,
+            heal: None,
         }
     }
 
@@ -213,9 +222,14 @@ impl Capital {
             p.alive = true;
         }
         self.hull_hp = self.hull_max;
+        self.hull_low = self.hull_max;
         self.disabled = false;
         self.destroyed = false;
         self.blown = -1;
+        if let Some(h) = &mut self.heal {
+            h.healed = 0.0;
+            h.quiet.fill(-h.beat.since_s);
+        }
     }
 
     /// A direct write (a setter in GDScript): `code` names the field as the log does.
@@ -242,7 +256,10 @@ impl Capital {
                     p.alive = value != 0.0;
                 }
             }
-            HULL_HP => self.hull_hp = value,
+            HULL_HP => {
+                self.hull_hp = value;
+                self.hull_low = self.hull_low.min(value);
+            }
             FLAG_DISABLED => self.disabled = value != 0.0,
             FLAG_DESTROYED => self.destroyed = value != 0.0,
             BLOWN => self.blown = value as i32,
@@ -336,6 +353,9 @@ impl Capital {
     fn land(&mut self, s: Option<usize>, part: Option<(u8, usize)>, damage: f64, log: &mut Log) -> f64 {
         let mut to_hull = damage;
         let share = self.rules.subsystem_hull_share;
+        if let Some(si) = s {
+            self.disturb(si);
+        }
         if let Some(si) = s.filter(|&i| !self.sections[i].lost()) {
             if let Some((kind, i)) = part {
                 self.wear_part(kind, i, damage, log);
@@ -351,6 +371,7 @@ impl Capital {
             return to_hull;
         }
         self.hull_hp = maxf(self.hull_hp - to_hull, 0.0);
+        self.hull_low = self.hull_low.min(self.hull_hp);
         log.push(HULL_HP, self.hull_hp, 0.0, 0.0);
         self.check_disabled(log);
         to_hull

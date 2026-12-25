@@ -5,8 +5,9 @@
 //! - **States.** Approach a hostile capital until 0.7 x its main weapon's range; Engage: hold that range with the attitude
 //!   that brings the most mount dps to bear (`attitude`); Screen: an escort holds 0.8 to 1.2 km off its charge; Withdraw at
 //!   hull under 30 %, reactor under 50 % or every main engine lost (GDScript finds the exit: its own point, a friendly point,
-//!   a gate; none and it fights on); Hold on orders (the helm is the caller's); Launch (M10-T17): a carrier holds its course
-//!   while its hangar launches, and counts the hostiles within reach for it (`launch`).
+//!   a gate; none and it fights on), and goes on withdrawing even when its hull heals; Hold on orders (the helm is the
+//!   caller's); Launch (M10-T17): a carrier holds its course while its hangar launches, and counts the hostiles within reach
+//!   for it (`launch`).
 //! - **Targets** (`targets`): `threat x value / time_to_kill` with the faction's doctrine weights; anti-capital mounts take
 //!   it, with a subsystem to aim at when outgunned or when a withdrawing target is to be crippled.
 //! - **The player's orders** (M10-T77, Q101): a target its orders name (and the kind of part to aim at there) comes before its
@@ -27,7 +28,8 @@ use crate::brain_maths::hash_int;
 use crate::capital_helm::{Helm, HelmSpec};
 use crate::kernels::contact::{Grid, Query};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Rows, seen_ix};
-use crate::v3::{add, clampf, dist_sq, distance, div_s, dot, length, maxf, normalized, scale, sub};
+use crate::stealth;
+use crate::v3::{add, clampf, dist_sq, distance, div_s, dot, length, maxf, minf, normalized, scale, sub};
 
 mod aim;
 pub mod attitude;
@@ -192,9 +194,15 @@ pub struct Tuning {
 }
 
 impl Tuning {
-    /// How far off its target a capital wants to fight. Its approach, its fight and its move for a clear shot all ask here, so a
-    /// rule that brings a ship nearer belongs here and nowhere else.
-    pub fn stand_range_m(&self, spec: &CapitalSpec) -> f64 {
+    /// How far off its target (row `j`) the capital of row `r` wants to fight: nearer than its guns reach where it needs its own
+    /// lock. Its approach, its fight and its move for a clear shot all ask here, so a rule that brings a ship nearer belongs here
+    /// and nowhere else.
+    pub fn stand_range_m(&self, spec: &CapitalSpec, rows: &Rows, r: usize, j: usize) -> f64 {
+        minf(self.gun_stand_m(spec), stealth::stand_off_m(rows, r, j))
+    }
+
+    /// How far off a target that needs no lock of its own it wants to fight, m.
+    pub fn gun_stand_m(&self, spec: &CapitalSpec) -> f64 {
         self.engage_share * spec.main_range_m()
     }
 }
@@ -349,6 +357,8 @@ pub struct Memory {
     pub bearings: Vec<u32>,
     /// It asked for a withdraw's exit already.
     pub withdraw_asked: bool,
+    /// It began to withdraw because of its damage, and goes on whatever heals, until it is repaired (`capital_repaired`).
+    pub leaving: bool,
     pub thinks: i64,
     /// The age of its last think, so a second job in the same tick (a single think) does not think it again.
     pub thought_at: i64,
@@ -535,14 +545,18 @@ fn think_one<F: Fn(i64) -> i64>(
     answer.ordered = ordered.is_some();
     let pick = ordered.or_else(|| targets::choose(job, spec, &memory, rows, row_of, r, own_ix));
     memory.target = pick.map_or(0, |p| p.body);
-    memory.aim = pick.and_then(|p| p.aim);
-    let bow_at = pick.and_then(|p| p.bow);
+    // No part to choose and no hull to lay the guns on without a lock.
+    let locked = pick.filter(|p| stealth::locks(rows, r, p.row));
+    memory.aim = locked.and_then(|p| p.aim);
+    let bow_at = locked.and_then(|p| p.bow);
     let position = rows.positions[r];
     let basis = rows.bases[r];
     let own_v = add(rows.velocities[r], job.rest);
     // The state: orders first, then a withdraw, an escort's screen, a fight, else it holds its course.
-    let wants_out = e.status.ordered_out || withdraw_due(&e.status, rows.hull_fraction[r], t);
+    let due = withdraw_due(&e.status, rows.hull_fraction[r], t);
     let can_leave = e.status.exit != EXIT_NONE;
+    memory.leaving &= can_leave; // no way out: it fights on, and only new damage sends it out later
+    let wants_out = e.status.ordered_out || due || memory.leaving;
     memory.state = if e.status.mode == MODE_HELD {
         STATE_HOLD
     } else if wants_out && can_leave {
@@ -550,7 +564,7 @@ fn think_one<F: Fn(i64) -> i64>(
     } else if e.status.charge != 0 && usize::try_from(row_of(e.status.charge)).is_ok_and(|c| c < rows.positions.len()) {
         STATE_SCREEN
     } else if let Some(p) = pick {
-        let hold = t.stand_range_m(spec);
+        let hold = t.stand_range_m(spec, rows, r, p.row);
         let near = if e.memory.state == STATE_ENGAGE { 1.3 } else { 1.15 };
         if p.range_m > hold * near {
             STATE_APPROACH
@@ -564,6 +578,7 @@ fn think_one<F: Fn(i64) -> i64>(
     if spec.carrier && e.status.launching && matches!(memory.state, STATE_IDLE | STATE_APPROACH | STATE_ENGAGE) {
         memory.state = STATE_LAUNCH;
     }
+    memory.leaving |= memory.state == STATE_WITHDRAW && due; // not on an order alone, which can be taken back
     if memory.state == STATE_WITHDRAW && !memory.withdraw_asked {
         memory.withdraw_asked = true;
         answer.events |= EVENT_WITHDRAW;
@@ -614,7 +629,7 @@ fn think_one<F: Fn(i64) -> i64>(
             let way = sub(rows.positions[j], position);
             let d = f64::from(length(way)).max(1e-3);
             let dir = div_s(way, d as f32);
-            let hold = t.stand_range_m(spec);
+            let hold = t.stand_range_m(spec, rows, r, j);
             let closing = if memory.state == STATE_APPROACH {
                 t.approach_mps
             } else {
@@ -700,7 +715,7 @@ fn goes_m<F: Fn(i64) -> i64>(
     let at = rows.positions[r];
     let (goal, stand_m) = match memory.state {
         STATE_APPROACH | STATE_ENGAGE => match usize::try_from(row_of(memory.target)).ok().filter(|&j| j < rows.positions.len()) {
-            Some(j) => (rows.positions[j], job.tuning.stand_range_m(&e.spec)),
+            Some(j) => (rows.positions[j], job.tuning.stand_range_m(&e.spec, rows, r, j)),
             None => return f64::INFINITY,
         },
         STATE_WITHDRAW if e.status.exit == EXIT_FOUND => (place_of(e.status.exit_at, origin), 0.0),

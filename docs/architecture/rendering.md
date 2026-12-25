@@ -12,6 +12,7 @@
 | Nebula | A generated equirectangular panorama on the environment's sky; its alpha dims the stars behind it (§17.19) | The gas is smooth: one texture, no per-frame work. |
 | Cockpit interior (V struts, bar, sills, lamps, the console around its screens, a closed shell; M3-T29) | Mesh (`cockpit_interior.obj`), with 2D-only `SubViewport`s on screen meshes the hardpoints place (`CockpitScreens`, §15.9) | Hard edges at the near plane; visible only in first person. From inside, the `Hull` node draws the hull's OBJ with its canopy glass and window frames cleared, the view the cockpit was built around. |
 | Thruster plumes, buoy beacons | Meshes, unshaded emissive, additive, animated per frame. A plume is a cone from the nozzle position along its `exhaust` axis (length, radius, alpha follow the level) plus a small core disc at the exit; no billboards | Per-frame intensity animation. Tied to the nozzle axis, so the plume reads as coming out of the nozzle from every camera. |
+| Big ships' engines (`CapitalPlumes`) | One additive multimesh a ship, an instance an engine (`capital_plume.gdshader`): a disc across the nozzle's mouth on which the shader draws the lit bell behind it, and a soft tail of thrust. Its level is the flight step's own; nothing is drawn while the ship coasts, and no engine light is painted on the hull. Fades out from 9 to 10 km | The whole nozzle is bright under thrust and dark without it, near, on the far mesh and flown, for one draw call a ship. |
 | Projectiles (bolts) | A teardrop (`BoltShape`, M7-T52): a dim envelope round a short bright core, the head at the bolt's place and the tail tapering and fading behind it along the flight, drawn no longer than the bolt has flown so it grows out of the muzzle (T52 fix round); unshaded, additive, one multimesh draw per look. Each weapon has its own bolt material in its `bolt_color`, the impact flash's: the Starfury's blue, the raider's red, the interceptors' pale blue, the heavy cannons' green, the station's light batteries and turrets orange (`light_battery_bolt.tres`, `turret_light_bolt.tres`), the Brakiri turret green (`turret_light_brakiri_bolt.tres`) | A capsule 15 to 19 times longer than wide, its over-bright colour clipping to near-white, read as a line. |
 | Muzzle flash | Meshes, unshaded emissive | Tiny, short-lived. |
 | Far AI ships | Their mesh (the importer's levels of detail) until a few pixels across, then one point each in the world's `FarDots` multimesh under `settings.far_ship_dot_px` (§14.4, §17.10, M7-T26) | Every far ship together is one draw call. |
@@ -43,7 +44,7 @@ roughness and metal packed as ORM, and emission (sRGB, at the surface's `emissiv
 **Ambient.** `settings.ambient_level` (0.1) is the environment's ambient light, white, on every side, so the dark side of a hull stays
 legible against the black sky; it applies live. Sky reflections are off, so the hulls keep the look they were approved with.
 
-**Nothing on a hull lights anything else.** Windows, the buoy's lens, the nozzle throats and the Starfury's cabin glow are emissive
+**Nothing on a hull lights anything else.** Windows, the buoy's lens, the small craft's nozzle throats and the Starfury's cabin glow are emissive
 texels: they glow at no cost per ship and light nothing. Anything that must light its surroundings is an emitter (below).
 
 **The 8 lights.** The scene holds exactly 8 lights, created once and never freed: `LightRig` owns the `KeyStar` (slot 0) and 7
@@ -66,9 +67,18 @@ inside a station's halls and bays is on `LightRig.INTERIOR_LAYER`, which the sta
 8 km cannot keep the sun out of a 40 m hall: lamps, glow and ambient light it. The omni slots cast no shadow and light every
 layer. Before, nothing cast a shadow, and the sun glinted off a station's night side and shone into its bays. So the rule
 "no light casts shadows" holds for every light but the key star, and for every caster but the station (the maintainer,
-2026-11-14). Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
+2026-11-14) and, while their trial is on, the capitals. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
 measures it under load. A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
+
+**Capital ships' own shadows, a trial (M10-T202).** `settings.capital_shadows` (off by default, in no menu, live) lets capitals into the
+key star's shadow map, and nothing changes on the light: `CapitalShadows` has their hulls cast and puts them on the casters' layer.
+`near`: the capitals in the scene, as drawn (sections, rotating pieces, gun pairs, the far mesh; while the far mesh fades in, it and the full hull both cast, one shape over the other). `all`: those
+and the far capitals' batches in `FarHulls`, known by the hull mesh they draw (a far hulk of several materials draws a dark copy, which casts none). `far_mesh`: the cheap form, every capital by its far mesh alone; near, a
+copy that is never drawn casts it, so expect shade that does not match the hull. `craft`: `all` and the small craft in the scene, for the
+price. Bays, doors, marks, windows, glow and lights never cast. `get lights.capital_shadows` counts what casts now;
+`lights.shadow_reach_m` and `lights.shadow_atlas_px` make the whole map smaller for a trial, Babylon 5's shadow included. At 20 km of
+reach a texel of the nearest cascade is about 1.5 m.
 
 **Contact shadows (M9.6-T18).** `settings.contact_shadows` (Video page, default off, live) turns on Godot 4.8's screen-space contact
 shadows for the key star: the `RendererSwitches` autoload sets the project switch

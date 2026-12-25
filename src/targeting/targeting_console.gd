@@ -14,7 +14,10 @@ static func register(controller: TargetingController) -> void:
 		&"revealed": {"get": func() -> Variant: return _revealed(controller), "type": TYPE_BOOL,
 				"doc": "The selected target's faction broadcasts another's transponder and this ship has already given itself away (M10-T02)"},
 		&"closing_mps": {"get": func() -> Variant: return _closing(controller), "unit": "m/s",
-				"doc": "Closing speed of the selected target (positive = closing)"},
+				"doc": "Closing speed of the selected target (positive = closing), null without a lock on it"},
+		&"lock": {"get": func() -> String: return _lock(controller), "doc": "The lock on the selected target: not needed, locked, no lock, or none selected"},
+		&"lock_giver": {"get": func() -> String: return _lock_giver(controller),
+				"doc": "What the HUD says of who gives that lock, none when it is only this ship's"},
 		&"candidates": {"get": func() -> PackedStringArray: return _candidates(controller), "doc": "Targets in sensor range, nearest first"},
 		&"subsystem": {"get": func() -> String: return _subsystem(controller),
 				"set": func(value: Variant) -> String: return _set_subsystem(controller, value), "type": TYPE_STRING,
@@ -72,7 +75,22 @@ static func _revealed(controller: TargetingController) -> Variant:
 
 static func _closing(controller: TargetingController) -> Variant:
 	var readout: TargetReadout = controller.selected_readout()
-	return readout.closing_mps if readout != null else null
+	return readout.closing_mps if readout != null and readout.is_locked() else null
+
+
+static func _lock(controller: TargetingController) -> String:
+	var readout: TargetReadout = controller.selected_readout()
+	if readout == null:
+		return "none selected"
+	if readout.lock[Stealth.Lock.NEEDED] == 0:
+		return "not needed"
+	return "locked" if readout.is_locked() else "no lock"
+
+
+static func _lock_giver(controller: TargetingController) -> String:
+	var readout: TargetReadout = controller.selected_readout()
+	var text: String = HudLockNote.giver_text(readout.lock, controller.body_id()) if readout != null else ""
+	return text if not text.is_empty() else "none"
 
 
 static func _subsystem(controller: TargetingController) -> String:

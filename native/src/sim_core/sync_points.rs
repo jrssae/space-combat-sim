@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use godot::prelude::*;
 
+use crate::rows::ROLE_SURFACE;
 use crate::v3::add;
 
 use super::{FLAG_HULL_ACTIVE, FLAG_LATE, FLAG_TIER, Names, ScsSimCore};
@@ -119,6 +120,12 @@ impl ScsSimCore {
         for (k, body_id) in self.tier.body_ids.iter().enumerate() {
             rows.flags[tier_base + k] |= self.disguise_bits(*body_id);
         }
+        // The tier's capitals keep their rotating sections: a far shot meets them where they stand.
+        for i in (0..self.tier.len()).filter(|&i| self.tier.roles[i] == ROLE_SURFACE) {
+            let hull = (self.tier.bases[i], self.tier.positions[i]);
+            self.rotors.far_parts(self.tier.body_ids[i], &hull, &mut rows.far_parts);
+        }
+        rows.far_parts.sort_unstable_by_key(|p| p.body);
         // A tier ship's selection is its own: its brain sees what it holds, as a near brain does.
         for (k, body_id) in self.tier.body_ids.iter().enumerate() {
             if let Some(&target) = self.latest_target.get(body_id) {
@@ -191,6 +198,9 @@ impl ScsSimCore {
         }
         for p in self.bolts.positions.iter_mut() {
             *p = add(*p, offset);
+        }
+        for p in self.rows.far_parts.iter_mut() {
+            p.origin = add(p.origin, offset);
         }
         self.tier.shift(offset);
     }
@@ -309,6 +319,7 @@ impl ScsSimCore {
                 .filter(|&i| self.rows.flags[i] & FLAG_TIER != 0)
                 .map(|i| i as u32),
         );
+        self.mark_stealth();
         // The rows name their names through the table as it stands now.
         if self.names_stale || self.rows.names.is_none() {
             self.names_shared = Arc::new(self.name_table.clone());

@@ -268,8 +268,9 @@ func _sync_preview() -> void:
 	var own: Vector3 = services.ship.global_position
 	if source is TargetInfo:
 		var info: TargetInfo = source
-		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, services.ship.linear_velocity, services.combatant.faction,
-				TargetMenuFacts.facts(info.id, services.combatant.targetable))
+		var facts: Dictionary = TargetMenuFacts.facts(info.id, services.combatant.targetable)
+		facts["locked"] = TargetMenuFacts.is_locked(services.ship.flown_body().get_instance_id(), info.id)
+		var model: TargetPreviewModel = TargetPreviewModel.contact(info, own, services.ship.linear_velocity, services.combatant.faction, facts)
 		# An unknown contact shows its outline alone (Q181).
 		preview.show_model(model, TargetMenuFacts.hull_key(info.id, model.hull_id),
 				TargetMenuFacts.outline_parts(info.id) if model.fading else TargetMenuFacts.parts(info.id))
@@ -293,7 +294,7 @@ func _subsystems_of(id: int) -> Array[Dictionary]:
 	if cap == null or cap.damage == null:
 		return []
 	var range_m: float = TargetingSystem.range_between(services.ship.global_position, cap.global_position)
-	if not TargetCategories.is_identified(range_m, cap.targetable.broadcast_range_m):
+	if not TargetCategories.is_identified(range_m, cap.targetable.broadcast_to(services.ship.flown_body().get_instance_id())):
 		return []
 	return CapitalSubsystems.list(cap.damage, cap.global_transform.affine_inverse() * services.ship.global_position)
 

@@ -1,4 +1,4 @@
-# Drakh fighter (`drakh_fighter`, T40)
+# Drakh raider (`drakh_raider`, T40)
 
 - **Reference.** `Drakh_Fighter.stl`, mapping `--right=-x --up=+z --aft=+y`, 17.8 m (MD's light raider). Box 9.1 m x 8.6 m.
   Show: `drakh_fighter/` (two stills). Semi-organic with seams (Q47).

@@ -78,19 +78,22 @@ func test_the_renegades_fly_the_alliance_hulls_with_their_own_marking() -> void:
 	assert_eq(_table.marking(EA), "")
 
 
-func test_only_the_renegades_have_red_engines() -> void:
-	var glow: Color = _table.engine_glow(RENEGADES)
-	assert_eq(glow.a, 1.0)
-	assert_gt(glow.r, glow.b * 3.0, "red, not the alliance's blue-white")
-	assert_eq(_table.engine_glow(EA).a, 0.0)
-	assert_eq(_table.engine_glow(&"pirates").a, 0.0)
+func test_only_the_renegades_paint_their_big_ships_bells() -> void:
+	var paint: Color = _table.bell_paint(RENEGADES)
+	assert_eq(paint.a, 1.0)
+	assert_gt(paint.r, 3.0 * maxf(paint.g, paint.b), "red")
+	for id: StringName in _table.ids():
+		assert_eq(_table.bell_paint(id).a, 1.0 if id == RENEGADES else 0.0, str(id))
+	assert_eq(_table.bell_paint(&"pirates").a, 0.0)
 
 
-func test_a_bad_engine_glow_is_refused_with_its_path() -> void:
-	var doc: Dictionary = {"factions": [{"id": "a", "name": "A", "engine_glow": [1.0, 2.0]}], "relations": [], "default": "neutral"}
+func test_a_bad_bell_paint_is_refused_with_its_path() -> void:
+	var doc: Dictionary = {"factions": [{"id": "a", "name": "A", "bell_paint": [1.0, 0.2]}], "relations": [], "default": "neutral"}
 	var result: Dictionary = FactionTable.from_dict(doc)
 	assert_false(result["ok"])
-	assert_string_contains(String(result["error"]), "factions[0].engine_glow")
+	assert_string_contains(String(result["error"]), "factions[0].bell_paint")
+	doc["factions"] = [{"id": "a", "name": "A", "bell_paint": [1.0, 1.9, 0.0]}]
+	assert_string_contains(String(FactionTable.from_dict(doc)["error"]), "from 0 to 1")
 
 
 func test_an_unlisted_faction_has_an_empty_profile() -> void:

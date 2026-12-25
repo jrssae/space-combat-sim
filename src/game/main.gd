@@ -143,6 +143,8 @@ var encounter_pools_path: String = ""
 ## The hull the request puts the player in (M10-T98: the Free flight page's ship), over the scenario's `player.type`. Empty, or
 ## a type the catalogue does not know: the scenario's.
 var player_ship: StringName = &""
+## The fleet sandbox page's choice (`FleetSandbox`); empty: the scenario's own fleets.
+var fleet_choice: Dictionary = {}
 ## Free flight from the front end starts, and respawns, with the hull's own launch (M10-T100, Q122; `start_by_hull`). Off for a
 ## Main a test builds, which keeps the scenario's start.
 var start_by_hull: bool = false
@@ -243,7 +245,7 @@ func _ready() -> void:
 	_begin_build()
 	var setup := MainWorldSetup.new(services, _cast, _feed, fx, rams)
 	var hosts := MainHostSetup.new(services, _feed, rams)
-	var scenario: Dictionary = setup.read_scenario(resolved_scenario_path(), player_ship)
+	var scenario: Dictionary = setup.read_scenario(resolved_scenario_path(), player_ship, fleet_choice)
 	setup.build_player_and_wing()
 	var pool_count: int = setup.fill_pools(scenario)
 	setup.wire_combat(scenario, pool_count, waves_auto_start, _on_player_destroyed, respawn, player_respawned)

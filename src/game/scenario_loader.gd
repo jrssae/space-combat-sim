@@ -6,17 +6,17 @@ extends RefCounted
 ## Errors are returned (`{"ok": false, "error": "<source>: <what is wrong>"}`), not pushed: the caller decides how loud.
 
 ## The keys each block read here accepts (`ScenarioSchemaDoc` renders them; any other key is an error, `KeyCheck`). The other
-## blocks are read, with their keys, by `ScenarioPlaces`, `ScenarioShips` and `ScenarioWings`; `ScenarioValues` holds the
+## blocks are read, with their keys, by `ScenarioPlaces`, `ScenarioShips`, `ScenarioWings` and `ScenarioFleets`; `ScenarioValues` holds the
 ## value readers they share.
 const ROOT_KEYS: Array[StringName] = [&"scenario_id", &"title", &"description", &"system_id", &"player", &"props", &"jumpgates", &"pools",
 		&"loop", &"routes", &"spawns", &"wings", &"mission", &"cinematics", &"waves", &"asteroid_belts", &"minefields",
-		&"civilian_names", &"anchor", &"epoch", &"station", &"hud", &"capitals", &"relations", &"capital_orders"]
-const PLAYER_KEYS: Array[StringName] = [&"position", &"forward", &"velocity", &"home", &"type", &"launch_bay", &"launch"]
+		&"civilian_names", &"anchor", &"epoch", &"station", &"hud", &"capitals", &"fleets", &"relations", &"capital_orders"]
+const PLAYER_KEYS: Array[StringName] = [&"position", &"forward", &"velocity", &"home", &"type", &"faction", &"launch_bay", &"launch"]
 const LAUNCH_KEYS: Array[StringName] = [&"wing", &"door"]
 const STATION_KEYS: Array[StringName] = [&"cargo_ferry", &"reserve_traffic"]
 const HUD_KEYS: Array[StringName] = [&"capital_markers"]
 const MISSION_KEYS: Array[StringName] = [&"title", &"briefing", &"script", &"dialog", &"objectives", &"closing_lines", &"order"]
-const RELATION_KEYS: Array[StringName] = [&"a", &"b", &"relation"]
+const RELATION_KEYS: Array[StringName] = [&"a", &"b", &"relation", &"open"]
 
 const FREE_FLIGHT_PATH: String = "res://data/scenarios/free_flight.json"
 ## A launch bay's name begins so (M7-T08): `cobra_bay_<wing>_<door>`.
@@ -85,6 +85,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	var player_type: Variant = player_dict.get("type", String(ShipCatalog.PLAYER_TYPE))
 	if not (player_type is String) or not ScenarioValues.is_ship_type(StringName(player_type as String)):
 		return _failure("%s: player.type must be a ship type of the catalogue" % source)
+	var player_faction: Variant = player_dict.get("faction", String(Factions.EARTH_ALLIANCE))
+	if not (player_faction is String) or not Factions.is_known(StringName(player_faction as String)):
+		return _failure("%s: player.faction must be a known faction, got %s" % [source, JSON.stringify(player_faction)])
 	var launch_bay: Variant = _launch_bay(player_dict, source)
 	if launch_bay is Dictionary:
 		return launch_bay
@@ -173,6 +176,9 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	var capitals: Variant = ScenarioWings.capitals(root.get("capitals", []), source)
 	if capitals is String:
 		return _failure(capitals as String)
+	var fleets: Variant = ScenarioFleets.read(root.get("fleets", []), system, source)
+	if fleets is String:
+		return _failure(fleets as String)
 
 	var relations_raw: Variant = root.get("relations", [])
 	if relations_raw is Array:
@@ -195,13 +201,15 @@ static func from_data(data: Variant, source: String = "scenario") -> Dictionary:
 	result["relations"] = relations
 	result["capital_orders"] = capital_orders
 	result["capitals"] = capitals
+	result["fleets"] = fleets
 	result["scenario_id"] = StringName(scenario_id as String)
 	result["title"] = root.get("title", "")
 	result["description"] = root.get("description", "")
 	result["system_id"] = system
 	result["player"] = {"position": player_pos as UniversePos, "forward": forward_unit,
 			"basis": basis_facing(forward_unit), "velocity": start_velocity as Vector3, "launch_bay": launch_bay as String,
-			"home": ScenarioValues.home_id(player_dict.get("home", "") as String), "type": StringName(player_type as String)}
+			"home": ScenarioValues.home_id(player_dict.get("home", "") as String), "type": StringName(player_type as String),
+			"faction": StringName(player_faction as String)}
 	result["props"] = props
 	result["jumpgates"] = jumpgates
 	result["pools"] = pools
@@ -415,12 +423,12 @@ static func _is_door(value: Variant) -> bool:
 static func _empty() -> Dictionary:
 	return {"ok": false, "error": "", "scenario_id": &"", "title": "", "description": "", "system_id": &"local",
 			"player": {"position": UniversePos.new(), "forward": Vector3.FORWARD, "basis": Basis.IDENTITY,
-					"velocity": Vector3.ZERO, "launch_bay": "", "home": &""},
+					"velocity": Vector3.ZERO, "launch_bay": "", "home": &"", "faction": Factions.EARTH_ALLIANCE},
 			"props": [] as Array[Dictionary], "jumpgates": [] as Array[Dictionary], "pools": {}, "waves": [] as Array[Dictionary],
 			"loop": {"from_wave": 0, "add_per_loop": 1}, "routes": [] as Array[Route], "spawns": [] as Array[Dictionary],
 			"wings": [] as Array[Dictionary], "mission": {}, "cinematics": {}, "belts": [] as Array[Dictionary],
 			"minefields": [] as Array[Dictionary], "civilian_names": {}, "placeholders": {}, "station": {}, "hud": {}, "relations": [] as Array[Dictionary],
-			"capitals": [] as Array[Dictionary], "capital_orders": {}}
+			"capitals": [] as Array[Dictionary], "fleets": [] as Array[Dictionary], "capital_orders": {}}
 
 
 static func _failure(message: String) -> Dictionary:

@@ -34,11 +34,13 @@ func _run(job: CargoFerryJob, seconds: float, alarm: bool = false, until: Callab
 		if until.is_valid() and until.call():
 			break
 		var before := PackedFloat64Array()
-		# Who held each as the tick began: a pod taking hold where the block has just stopped did not carry it.
+		# Who held each, and who had to, as the tick began: a pod taking hold where the block has just stopped did not carry it.
 		var held_before: Array[PackedByteArray] = []
+		var needed: Array[Array] = []
 		for pod: FerryPod in job.pods:
 			before.append(pod.s)
 			held_before.append(pod.holding.duplicate())
+			needed.append(range(pod.trip.bot_count()).map(func(k: int) -> bool: return pod.needs(k)))
 		for m: CargoPodMotion in job.crew:
 			m.step(dt, alarm)
 		for i: int in job.pods.size():
@@ -46,12 +48,12 @@ func _run(job: CargoFerryJob, seconds: float, alarm: bool = false, until: Callab
 			for k: int in pod.trip.bot_count():
 				var holder: CargoPodMotion = _holder(job, pod, k)
 				if absf(pod.s - before[i]) > 1e-6:
-					if pod.needs(k) and pod.holding[k] == 0:
+					if bool(needed[i][k]) and pod.needs(k) and pod.holding[k] == 0:
 						held_violations += 1
 					if held_before[i][k] != 0 and pod.holding[k] != 0 and holder != null and (holder.jaw_open > 0.0 or holder.extend < 1.0):
 						arm_violations += 1
 				if pod.holding[k] != 0 and holder != null:
-					offset_error = maxf(offset_error, holder.position.distance_to(pod.trip.bot_position(k, pod.s)))
+					offset_error = maxf(offset_error, holder.position.distance_to(pod.trip.bot_position(k, pod.s) + pod.sway()))
 		job.update()
 		t += dt
 	return t
@@ -98,24 +100,25 @@ func test_a_saturn_3s_blocks_go_out_together_a_cargo_pod_each() -> void:
 		assert_eq(m.trips, 1, "each pod one trip")
 
 
-func test_a_long_pod_or_a_tank_has_two_bots_front_and_back() -> void:
+func test_a_box_has_one_bot_and_a_tank_two_front_and_back() -> void:
 	for hull: String in ["saturn_4_transport", "saturn_4_tanker", "saturn_8_transport", "saturn_8_tanker"]:
+		var hands: int = 2 if hull.contains("tanker") else 1
 		held_violations = 0
 		offset_error = 0.0
 		var job: CargoFerryJob = _job(hull, false)
 		var pod: FerryPod = job.current()
-		assert_eq(pod.trip.bot_count(), 2)
+		assert_eq(pod.trip.bot_count(), hands, hull)
 		var both_held: Array[bool] = [false]
 		var turned: Array[float] = [0.0]
 		_run(job, LIMIT_S, false, func() -> bool:
 			var p: FerryPod = job.current()
-			if p != null and p.holding[0] == 1 and p.holding[1] == 1:
+			if p != null and p.holding.count(1) == hands:
 				both_held[0] = true
 			if p != null:
 				turned[0] = maxf(turned[0], p.trip.roll_angle(p.pose().origin.z))
 			return job.done())
 		assert_true(job.done(), "%s unloaded" % hull)
-		assert_true(both_held[0], "%s: both bots held a pod at once" % hull)
+		assert_true(both_held[0], "%s: every bot it needs held a pod at once" % hull)
 		assert_eq(held_violations, 0, "%s: no pod moved by itself" % hull)
 		assert_lt(offset_error, 1e-3, "%s: the bots keep their places" % hull)
 		if hull.contains("tanker"):
@@ -125,7 +128,7 @@ func test_a_long_pod_or_a_tank_has_two_bots_front_and_back() -> void:
 func test_loading_is_the_trip_reversed() -> void:
 	var job: CargoFerryJob = _job("saturn_4_transport", true)
 	var first: FerryPod = job.current()
-	assert_eq(first.trip.pod_name, "pods_r", "loading starts with the last pod unloaded")
+	assert_eq(first.trip.pod_name, "pod_1r", "loading starts with the last pod unloaded")
 	assert_true(first.inside_wall(), "the pod starts in the bay")
 	_run(job, LIMIT_S, false, func() -> bool: return job.done())
 	assert_true(job.done())
@@ -247,7 +250,7 @@ func test_bots_sent_early_wait_for_the_freighter_and_take_the_plan_from_where_it
 
 func test_at_small_time_steps_a_pod_still_stops_for_its_second_bot() -> void:
 	# The main scene's tests step at 1/480 s: a pod creeping into a stop must not slip past it.
-	var job: CargoFerryJob = _job("saturn_8_transport", false)
+	var job: CargoFerryJob = _job("saturn_8_tanker", false)
 	var pod: FerryPod = job.current()
 	assert_gt(pod.trip.grab_s[1], 0.0, "its far bot takes hold after the lift")
 	_run(job, 400.0, false, func() -> bool: return pod.s > pod.trip.unberth_s + 50.0, 1.0 / 480.0)

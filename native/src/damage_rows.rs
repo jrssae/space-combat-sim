@@ -10,6 +10,7 @@ use std::collections::HashMap;
 
 use crate::damage_store::blasts::{BlastTarget, SHAPE_LEN, Shape};
 use crate::damage_store::capital::{self as cap, Capital, Part, Rules, Section};
+use crate::damage_store::healing::HealOut;
 use crate::damage_store::landing::Target;
 use crate::damage_store::station::{self as st, GridMounts, Station, StationSections};
 use crate::damage_store::{DamageStore, Hull, Log};
@@ -131,6 +132,9 @@ impl ScsDamageStore {
         if let Some(h) = self.store.hulls.get_mut(id) {
             h.max_hp = max_hp;
             h.hp = hp;
+            if let Some(heal) = &mut h.heal {
+                heal.lowest = heal.lowest.min(hp);
+            }
         }
     }
 
@@ -236,6 +240,67 @@ impl ScsDamageStore {
         if let Some(c) = self.store.capitals.get_mut(id) {
             c.restore();
         }
+    }
+
+    /// Ledger `id` heals from now on, hull `hull` with it: `rate` of its full hull a second in the sections not hit for
+    /// `quiet_s`, until it stands `limit_share` of it above its lowest (`damage_store::healing`), its first step in `first_s`.
+    /// Told again it keeps its count and its beat; a rate of 0 stops it.
+    #[func]
+    fn capital_set_healing(&mut self, id: i64, hull: i64, rate: f64, quiet_s: f64, limit_share: f64, first_s: f64) {
+        if let Some(c) = self.store.capitals.get_mut(id) {
+            c.set_healing(hull, rate, quiet_s, limit_share, first_s);
+        }
+    }
+
+    /// The same for hull `id` of a ship with no sections, a fighter's.
+    #[func]
+    fn hull_set_healing(&mut self, id: i64, rate: f64, quiet_s: f64, limit_share: f64, first_s: f64) {
+        self.store.set_hull_healing(id, rate, quiet_s, limit_share, first_s);
+    }
+
+    /// The points ledger `id`, and hull `id`, heal if nothing hits them again; 0 for one that does not heal.
+    #[func]
+    fn capital_healable(&self, id: i64) -> f64 {
+        self.store.capitals.get(id).map_or(0.0, |c| c.healable())
+    }
+
+    #[func]
+    fn hull_healable(&self, id: i64) -> f64 {
+        self.store.hulls.get(id).map_or(0.0, |h| h.healable())
+    }
+
+    /// Ledger `id`'s healing stands still while `on` (a Vorlon ship's shield is up), also when told before it heals.
+    #[func]
+    fn capital_pause_healing(&mut self, id: i64, on: bool) {
+        if let Some(c) = self.store.capitals.get_mut(id) {
+            c.pause_healing(on);
+        }
+    }
+
+    /// A tick of `dt` seconds: the ledgers whose step is due, one every `step_s` each on its own beat, heal. The answer as
+    /// `capital_heal_step`'s.
+    #[func]
+    fn capital_heal_tick(&mut self, dt: f64, step_s: f64) -> VarArray {
+        heal_answer(self.store.heal_tick(dt, step_s))
+    }
+
+    /// `dt` seconds of healing at once for every ledger that heals: `[writes, events, ledgers that healed, hulls that did]`, the
+    /// entries as a beam batch's (`DamageStore.take_writes`, `DamageStore.apply`); empty when none did.
+    #[func]
+    fn capital_heal_step(&mut self, dt: f64) -> VarArray {
+        heal_answer(self.store.heal_step(dt))
+    }
+
+    /// Ledger `id`'s healing: `[rate, quiet_s, limit_share, healed, paused, the lowest its hull has been, each section's quiet
+    /// time...]`; empty when it has none.
+    #[func]
+    fn capital_healing_state(&self, id: i64) -> PackedFloat64Array {
+        let Some((c, h)) = self.store.capitals.get(id).and_then(|c| Some((c, c.heal.as_ref()?))) else {
+            return PackedFloat64Array::new();
+        };
+        let mut out = vec![h.rate, h.quiet_s, h.limit_share, h.healed, f64::from(u8::from(h.paused)), c.hull_low];
+        out.extend_from_slice(&h.quiet);
+        PackedFloat64Array::from(out.as_slice())
     }
 
     /// A direct write of field `code` (the log's codes; `kind` the part list for a part's field).
@@ -594,6 +659,7 @@ impl ScsDamageStore {
             ("FLAG_DISABLED", cap::FLAG_DISABLED),
             ("FLAG_DESTROYED", cap::FLAG_DESTROYED),
             ("BLOWN", cap::BLOWN),
+            ("HEALED", cap::HEALED),
             ("ST_SEC_HEALTH", st::SEC_HEALTH),
             ("ST_SEC_LOST", st::SEC_LOST),
             ("ST_MOUNT_HEALTH", st::MOUNT_HEALTH),
@@ -606,4 +672,16 @@ impl ScsDamageStore {
         }
         d
     }
+}
+
+// What a step or a tick of healing hands to GDScript, empty when no ship healed.
+fn heal_answer(out: HealOut) -> VarArray {
+    let mut all = VarArray::new();
+    if !(out.healed.is_empty() && out.hulls.is_empty()) {
+        all.push(&PackedFloat64Array::from(out.writes.as_slice()).to_variant());
+        all.push(&PackedFloat64Array::from(out.events.as_slice()).to_variant());
+        all.push(&PackedInt64Array::from(out.healed.as_slice()).to_variant());
+        all.push(&PackedInt64Array::from(out.hulls.as_slice()).to_variant());
+    }
+    all
 }

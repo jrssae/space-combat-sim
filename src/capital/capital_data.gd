@@ -71,6 +71,27 @@ static func never_hulk(faction: StringName, type_id: StringName) -> bool:
 	return (factions is Array and (factions as Array).has(String(faction))) or (hulls is Array and (hulls as Array).has(String(type_id)))
 
 
+## Whether hull `type_id` leaves wreckage when it blows up; one of `breakup.no_pieces` is blown to nothing.
+static func leaves_pieces(type_id: StringName) -> bool:
+	return not (table("breakup").get("no_pieces", []) as Array).has(String(type_id))
+
+
+## How hull `type_id` heals (`healing`): `{rate, quiet_s, limit_share}`, the rate a share of its full hull a second;
+## `limit_share` how far above its lowest it heals, a share too. Empty for a hull that does not.
+static func healing_rule(type_id: StringName) -> Dictionary:
+	var rule: Dictionary = table("healing")
+	var rate: Variant = (rule.get("hulls", {}) as Dictionary).get(String(type_id))
+	if not (rate is float or rate is int) or float(rate) <= 0.0:
+		return {}
+	return {"rate": float(rate), "quiet_s": float(rule.get("quiet_s", 10.0)), "limit_share": float(rule.get("limit_share", 0.3))}
+
+
+## How long a ship of `faction` is in shock after it loses a section (`shock`), s; 0 for a side that shrugs it off.
+static func shock_s(faction: StringName) -> float:
+	var rule: Dictionary = table("shock")
+	return maxf(float(rule.get("hold_s", 0.0)), 0.0) if (rule.get("factions", []) as Array).has(String(faction)) else 0.0
+
+
 ## Whether hull `type_id` goes through a jumpgate tail first (`jump_facing.reverse`); every other hull goes nose first.
 static func jump_reverse(type_id: StringName) -> bool:
 	var table: Variant = _read().get("jump_facing")
@@ -91,6 +112,13 @@ static func section_rule(key: String) -> float:
 	var table: Variant = _read().get("section_damage")
 	var value: Variant = (table as Dictionary).get(key) if table is Dictionary else null
 	return float(value) if value is float or value is int else float(SECTION_DEFAULTS.get(key, 0.0))
+
+
+## How many times its hull share a section of each kind holds (`section_damage.section_toughness`); a kind it does not list holds one.
+static func section_toughness() -> Dictionary:
+	var table: Variant = _read().get("section_damage")
+	var by_kind: Variant = (table as Dictionary).get("section_toughness") if table is Dictionary else null
+	return by_kind if by_kind is Dictionary else {}
 
 
 ## A mount's own hit points: by its weapon when the table names it, else by its weapon's kind when `weapon` names one in the
@@ -161,6 +189,11 @@ static func hull_lists(hull_id: String, key: String, weapon: String) -> bool:
 ## Whether hull `hull_id` may go through a jumpgate, its size aside (its loadout's `uses_gates`, true when it says nothing).
 static func uses_gates(hull_id: StringName) -> bool:
 	return bool(hull_entry(String(hull_id)).get("uses_gates", true))
+
+
+## Whether hull `hull_id` comes and goes by fading (its loadout's `jump` is `shimmer`): no jump point, no gate (`PhaseTransit`).
+static func fades(hull_id: StringName) -> bool:
+	return str(hull_entry(String(hull_id)).get("jump", "")) == "shimmer"
 
 
 ## The file's table under `key` (M10-T09: `blasts`), empty when it has none. Shared and read-only to the caller.

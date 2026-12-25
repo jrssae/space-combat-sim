@@ -10,8 +10,8 @@ of each. Neither has a docking-port entry. Babylon 5's tunnel docking draws them
 its wings 110 degrees while passing the bay mouth. The shuttle flies the `civilian` profile and the Flyer the `civilian_armed`
 profile. Exact thrust, weapons and ShipSpec values stay on the ship pages.
 
-`ShipSpec.main_plume_scale` (default 1) sizes main plumes against the Starfury. A fighter or civilian with `propulsion: gravitic`
-draws no main plume; its thrust still uses its ShipSpec values. The Flyer's two spindles glow on the hull, while plume effects
+`ShipSpec.main_plume_scale` (default 1) sizes main plumes against the Starfury. A hull with `main_plumes` false (the gravitic
+craft) draws no main plume; its thrust still uses its ShipSpec values. The Flyer's two spindles glow on the hull, while plume effects
 come from its four forward blade pods when braking or turning and from its vectored inner pods during sideways or vertical
 thrust. Its armed profile pursues first and turns on one pursuer it cannot shake after 8 seconds, when the pursuer is at most
 three times its size and its own hull is above half. The forward blade pods sit in dark-lined modelled holes.

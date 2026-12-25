@@ -37,7 +37,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Centauri_Station.stl` | (centauri_station, planned M43) | station | none found |  | unknown | unknown |  |
 | `Centauri Vorchan Cruiser 304m.stl` | centauri_vorchan | capital | thing:4285571 "Centauri Vorchan" | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-19) | yes | Built from the model itself since M10-T26 |
 | `Drakh carrier 7km.STL` | drakh_carrier | capital | thing:4322810 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
-| `Drakh_Fighter_215m.stl` | drakh_fighter | fighter | thing:4322578 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
+| `Drakh_Fighter_215m.stl` | drakh_raider | fighter | thing:4322578 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
 | `Drazi_Firehawk_350m.stl` | drazi_firehawk | capital | thing:4287588 "Drazi Warbird" | Badhaircut55 | CC BY (the maintainer, 2026-12-23) | yes | Credit only. The file and its task called it Firehawk; the ship is the Drazi Warbird (Q259) |
 | `Drazi_Sky_serpant_fighter_19m.stl` | drazi_sky_serpent | fighter | thing:4238788 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Drazi_Stormfalcon_cruiser_820m.stl` | drazi_stormfalcon | capital | thing:4287601 | badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
@@ -114,7 +114,7 @@ the rows above win over this list of the first audit.
 
 No license could be read, so the rebuild path stays (32 files):
 
-- **Fighter:** `brakiri_falkosi`, `drakh_fighter` (page possible), `shadow_fighter`, `shadow_scout`, `vorlon_fighter`.
+- **Fighter:** `brakiri_falkosi`, `drakh_raider` (page possible), `shadow_fighter`, `shadow_scout`, `vorlon_fighter`.
 - **Civilian:** `ea_construction_tender`, `ea_mining_transport` (two files).
 - **Capital:** `centauri_primus` (two files), `drakh_carrier`, `drazi_firehawk`,
   `drazi_stormfalcon`, `drazi_sunhawk`, `ea_explorer`, `ea_warlock`, `isa_victory` and `isa_whitestar` (page possible), `minbari_sharlin`,
@@ -124,7 +124,7 @@ No license could be read, so the rebuild path stays (32 files):
   `EA Babylon 5 Station.stl` (comparison only; the game's station is the CC0 model).
 
 The maintainer can settle the seven files with a candidate page by reading its license on the live Thingiverse page: the
-White Star and the Victory destroyer (thing:4297684), the Drakh fighter (thing:4322578), the Battlecrab (thing:40536) and the
+White Star and the Victory destroyer (thing:4297684), the Drakh raider (thing:4322578), the Battlecrab (thing:40536) and the
 Vorlon destroyer (thing:4394171).
 
 ## Caveats

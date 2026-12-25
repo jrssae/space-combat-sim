@@ -1,11 +1,13 @@
 //! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead, a friend too. A gun locked
 //! ahead crosses its shots at the selected target's range, or fires parallel with none; one with a small swing, or on a hinge, leads
-//! that target within it; a launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`).
+//! that target within it; a launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`). At a hostile
+//! stealthy ship without a lock the pilot shoots by eye: no barrel is laid on it.
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{GunWorld, Mount, Owner, Shot, aim_point, crossing_range, launchers::launch_piloted, target_velocity};
+use super::{GunWorld, Mount, Owner, Shot, aim_point, crossing_range, hostile, launchers::launch_piloted, target_velocity};
 use crate::on_trigger::OnTrigger;
+use crate::stealth;
 use crate::turret_kernels as tk;
 use crate::v3::{cross, dot, normalized, sub, xform};
 
@@ -35,6 +37,7 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
         }
         return;
     }
+    let selected = selected.filter(|&j| stealth::locks(rows, r, j) || !hostile(world, r, j));
     let axis = laid(m, world, r, basis, pivot, selected, dt);
     // A burst once begun fires out, the trigger held or not.
     if !(t.held || m.burst_fired > 0) || now_s + 1e-6 < m.ready_at {

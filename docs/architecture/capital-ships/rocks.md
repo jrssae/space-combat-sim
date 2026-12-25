@@ -4,7 +4,7 @@
 
 ```
 native/src/capital_brain/rocks.rs          the detour round the rocks ahead of whatever course the helm holds
-native/src/capital_brain.rs                `steer_clear`: the detour, on top of the one round stations (§22.24), in every think's answer, orders or not
+native/src/capital_brain.rs                `steer_clear`: the detour, on top of the one round stations (§22.25), in every think's answer, orders or not
 native/src/capital_helm.rs                 `Helm.detour`: flown in place of the heading and velocity until it runs out
 ```
 

@@ -65,6 +65,8 @@ var charge_rect: Rect2 = Rect2()
 ## The bars' captions, and whether the hull bar also shows its number: larger where the bar is the only one in view.
 var bar_caption_size: float = 14.0
 var bar_percent: bool = false
+## The left end of a stealthy ship's own state (zero: it follows the hull bar's caption).
+var own_stealth_pos: Vector2 = Vector2.ZERO
 ## The charge bar stands up and fills from the bottom, with `CHARGE` and the fire mode right-aligned above it, the label's baseline here.
 var charge_vertical: bool = false
 var charge_caption_pos: Vector2 = Vector2.ZERO

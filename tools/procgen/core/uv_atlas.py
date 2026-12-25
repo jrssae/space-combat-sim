@@ -153,7 +153,7 @@ class Packed:
         return out
 
 
-def _try_pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int) -> Packed | None:
+def _try_pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int, top_px: int = 0) -> Packed | None:
     sizes = []
     for chart in charts:
         w, h = (int(math.ceil(s / texel_m)) + 1 for s in chart.size_m)
@@ -163,7 +163,7 @@ def _try_pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int
         sizes.append((w, h, rotated))
     order = sorted(range(len(charts)), key=lambda i: (-sizes[i][1], -sizes[i][0], i))
     placements: list[Placement | None] = [None] * len(charts)
-    x = y = row_h = 0
+    x, y, row_h = 0, top_px, 0
     inner_area = 0
     for i in order:
         w, h, rotated = sizes[i]
@@ -181,13 +181,14 @@ def _try_pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int
     return Packed(atlas_px, texel_m, gutter_px, [p for p in placements if p is not None], inner_area / float(atlas_px * atlas_px))
 
 
-def pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int = 2) -> Packed:
-    """Shelf-pack ``charts`` into one square atlas at ``texel_m`` a texel, or the smallest coarser texel that fits."""
+def pack(charts: list[Chart], texel_m: float, atlas_px: int, gutter_px: int = 2, top_px: int = 0) -> Packed:
+    """Shelf-pack ``charts`` into one square atlas at ``texel_m`` a texel, or the smallest coarser texel that fits; the first
+    ``top_px`` rows are left free."""
     if texel_m <= 0.0 or atlas_px <= 0:
         raise ValueError("texel_m and atlas_px must be positive")
     size = texel_m
     for _ in range(MAX_ATTEMPTS):
-        packed = _try_pack(charts, size, atlas_px, gutter_px)
+        packed = _try_pack(charts, size, atlas_px, gutter_px, top_px)
         if packed is not None:
             return packed
         size *= GROW

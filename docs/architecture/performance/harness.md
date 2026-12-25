@@ -35,6 +35,7 @@ src/perf/perf_stats.gd      RefCounted, pure: median, p99, the budget verdict, m
 src/perf/bench_layout.gd    RefCounted, pure: where furball, spread and transit ships start, seeded
 src/perf/perf_probe.gd      Node (Main/PerfProbe): times every tick's stages; provider `perf`, command `perf [on|off]`
 src/perf/bench_runner.gd    Node (Main/BenchRunner): command `bench`, runs a layout on the live scene, writes the report
+src/perf/bench_fleet.gd     RefCounted, pure: the mixed fleet of `hull=mix`: every finished ship of the catalog, and room for its hulls
 src/perf/bench_ships.gd, bench_records.gd, bench_mines.gd   its parts: the ships placed, what a run records, the battle's mines
 src/perf/bench_report.gd    RefCounted: a run's and a sweep's summary.json and summary.md, and the machine they ran on
 src/perf/bench_paths.gd     RefCounted: the reports folder, the project's `reports/` or `user://reports` in an exported build (M8-T14)
@@ -78,6 +79,13 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
   `BenchShips.keep_after_run` and `_put_back` clear `invulnerable`); the next run takes them away. A run that
   dies without a report leaves a failing placeholder, so the sweep counts it as a failed run (one surviving pass cannot pass
   a count) and still sees the count.
+- **The mixed fleet** (`hull=mix`, `battle` and `typical`, M10-T202): `BenchFleet` turns the plan into real ships. Types come from
+  shuffled bags of every `finalized` hull, so each appears once there is room for all, and a larger run's fleet begins with the smaller
+  one's; one small craft in four is a civilian. Capitals and civilians move up or down in steps of 2 km until nothing comes within
+  300 m of their bounding sphere for 90 s of everyone's course (neighboring fights' capitals fly at each other at 60 m/s), the
+  player's and Babylon 5 (its box and 500 m) included, and the rocks keep clear of the capitals' courses. Hangars stay empty, no carrier launches,
+  and hulls, drums and gun pairs are invulnerable, as in every run, so N and every section hold. The summary's `fleet` counts the ships by type; a missing ship or a hull with no model ends the run as aborted.
+  Compare a mixed run with mixed runs only: its hulls are not the sides' own.
 - **Tests** never assert milliseconds: `test_perf_stats`, `test_bench_layout` and `test_bench_report` are pure; `test_bench`
   checks per tick that the stages split the tick and that each inner stage fits in its own (scan and think in ai, hit and ram in
   resolvers, sync in physics, the rebase in flight and late), and that runs write their reports; `run_tests.sh` runs
@@ -227,7 +235,7 @@ src/perf/bench_ships.gd             BenchShips: the plan's ships into play, the 
 src/perf/bench_field.gd             BenchField (World/BenchField): the run's rocks and mines
 src/perf/bench_counts.gd            BenchCounts: what the battle holds per entity type, what its weapons did and cost
 src/world/asteroid_belt.gd          AsteroidBelt.build_rocks: the bench's rocks as a belt's generated rocks (since M7-T48)
-scripts/fullscreen_check.sh         a layout fullscreen, the 3D at 1080p, under the GPU lock, with the Q20 verdict
+scripts/fullscreen_check.sh         a layout fullscreen (or in a window, FULLSCREEN_WINDOW_FLAGS), the 3D at 1080p, under the GPU lock, with the Q20 verdict
 ```
 
 - **What they are for.** Q19 and Q21 put capital ships, turrets, interceptors, missiles, mines, asteroid fields and a body's

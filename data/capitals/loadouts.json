@@ -323,21 +323,12 @@
    "range_m": 9000
   },
   "minbari_fusion_cannon": {
-   "kind": "bolt_medium",
-   "faction": "minbari",
-   "role": "dual",
-   "damage": 8,
-   "cycle_s": 1.4,
-   "speed_mps": 2500,
-   "range_m": 5000
-  },
-  "minbari_em_pulse": {
    "kind": "beam_pulsed",
    "faction": "minbari",
-   "role": "ac",
-   "damage": 50,
-   "cycle_s": 8.0,
-   "range_m": 6000
+   "role": "af",
+   "damage": 8,
+   "cycle_s": 1.4,
+   "range_m": 3000
   },
   "drazi_particle_beam": {
    "kind": "beam_pulsed",
@@ -658,7 +649,7 @@
    "damage": 7,
    "cycle_s": 0.2
   },
-  "drakh_fighter_gun": {
+  "drakh_raider_gun": {
    "kind": "fighter_gun",
    "faction": "drakh",
    "role": "fighter",
@@ -729,7 +720,7 @@
   "ea_nova": {
    "task": "T23",
    "class": "dreadnought",
-   "hull": 36000,
+   "hull": 45000,
    "jump": "gate",
    "weapons": {
     "ea_pulse_cannon_fixed": 8,
@@ -842,8 +833,7 @@
    "jump": "own",
    "weapons": {
     "minbari_neutron_cannon": 6,
-    "minbari_fusion_cannon": 12,
-    "minbari_em_pulse": 1
+    "minbari_fusion_cannon": 13
    },
    "interceptors": {},
    "launches": {
@@ -926,9 +916,10 @@
   "isa_whitestar": {
    "task": "T33",
    "class": "cruiser",
-   "hull": 8000,
+   "hull": 25000,
    "damage_scale": 2.28,
    "jump": "own",
+   "fights_bow_on": true,
    "weapons": {
     "isa_neutron_laser": 1,
     "isa_neutron_cannon": 2,
@@ -936,7 +927,7 @@
    },
    "interceptors": {},
    "launches": {
-    "minbari_nial": 4
+    "minbari_nial": 2
    },
    "lays_mines": null
   },
@@ -963,11 +954,44 @@
   "shadow_battlecrab": {
    "task": "T35",
    "class": "capital",
-   "hull": 120000,
+   "hull": 80000,
+   "damage_scale": 1.2,
+   "jump": "shimmer",
+   "uses_gates": false,
+   "weapons": {
+    "ancient_slicer": 2
+   },
+   "interceptors": {},
+   "launches": {
+    "shadow_fighter": 6
+   },
+   "lays_mines": null
+  },
+  "shadow_battlecrab_1500": {
+   "task": "T35",
+   "class": "capital",
+   "hull": 95000,
+   "damage_scale": 1.4,
+   "jump": "shimmer",
+   "uses_gates": false,
+   "weapons": {
+    "ancient_slicer": 2
+   },
+   "interceptors": {},
+   "launches": {
+    "shadow_fighter": 6
+   },
+   "lays_mines": null
+  },
+  "shadow_battlecrab_2000": {
+   "task": "T35",
+   "class": "capital",
+   "hull": 140000,
    "damage_scale": 1.6,
    "jump": "shimmer",
+   "uses_gates": false,
    "weapons": {
-    "ancient_slicer": 1
+    "ancient_slicer": 2
    },
    "interceptors": {},
    "launches": {
@@ -1030,7 +1054,7 @@
    },
    "interceptors": {},
    "launches": {
-    "drakh_fighter": 24
+    "drakh_raider": 24
    },
    "lays_mines": null
   },
@@ -1257,13 +1281,13 @@
    "launches": {},
    "lays_mines": null
   },
-  "drakh_fighter": {
+  "drakh_raider": {
    "task": "T40",
    "class": "fighter",
    "hull": 280,
    "jump": "none",
    "weapons": {
-    "drakh_fighter_gun": 1
+    "drakh_raider_gun": 1
    },
    "interceptors": {},
    "launches": {},

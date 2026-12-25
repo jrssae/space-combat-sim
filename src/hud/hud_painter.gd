@@ -22,6 +22,12 @@ const READOUT_LINE_PX: float = 19.0
 const SCREEN_LINE_PX: float = 13.0
 ## The font's capitals' height over its size.
 const CAP_HEIGHT: float = 0.72
+## How opaque the part of a hull bar is that will heal by itself.
+const PALE_ALPHA: float = 0.35
+## A dash of an unlocked target's box: a share of its side, between the least and the most, layout px.
+const DASH_SHARE: float = 1.0 / 12.0
+const DASH_LEAST_PX: float = 4.0
+const DASH_MOST_PX: float = 12.0
 
 ## What the last radar paint cost, us (a readout): the dot buffers and the draws.
 static var radar_paint_us: int = 0
@@ -80,7 +86,9 @@ func paint(f: HudFrame, surface: HudSurface) -> void:
 	if items.has(HudSurface.SPEED):
 		_draw_speed(f, surface, s)
 	if items.has(HudSurface.HULL_BAR):
-		_captioned_bar(surface, surface.hull_rect, f.hull_fraction, f.hull_color, "HULL" + ("  GOD" if f.god else ""), s, w)
+		var caption: String = "HULL" + ("  GOD" if f.god else "")
+		_captioned_bar(surface, surface.hull_rect, f.hull_fraction, f.hull_color, caption, s, w, f.hull_healable)
+		_draw_own_stealth(f, surface, caption, s)
 	if items.has(HudSurface.FUEL_BAR) and not f.fuel_unlimited:
 		_bar(surface.fuel_rect, f.fuel_fraction, LINE_COLOR, w)
 		_text("FUEL", surface.fuel_rect.position + Vector2(0.0, -6.0 * s), 14.0 * s, LINE_COLOR)
@@ -186,6 +194,18 @@ func _line(surface: HudSurface, text: String, at: Vector2, size: float) -> void:
 		y += _font.get_height(text_px(fitted))
 
 
+# A stealthy ship's own state: where the surface has a place for it, else after the hull bar's `caption`.
+func _draw_own_stealth(f: HudFrame, surface: HudSurface, caption: String, s: float) -> void:
+	if f.own_stealth.is_empty():
+		return
+	if surface.own_stealth_pos != Vector2.ZERO:
+		_text(f.own_stealth, surface.own_stealth_pos, 14.0 * s, f.own_stealth_color)
+		return
+	var size: float = surface.bar_caption_size * s
+	var after: float = GameFonts.line_width(_font, caption + "  ", text_px(size))
+	_text(f.own_stealth, surface.hull_rect.position + Vector2(after, -6.0 * s), size, f.own_stealth_color)
+
+
 # The bar that stands up at a screen's edge: its label and fire mode right-aligned above it, filling from the bottom.
 func _draw_vertical_charge(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	var rect: Rect2 = surface.charge_rect
@@ -197,17 +217,23 @@ func _draw_vertical_charge(f: HudFrame, surface: HudSurface, s: float, w: float)
 
 
 # A gauge with its caption above it and, where the surface asks, its number at the far end.
-func _captioned_bar(surface: HudSurface, rect: Rect2, fraction: float, color: Color, caption: String, s: float, w: float) -> void:
-	_bar(rect, fraction, color, w)
+func _captioned_bar(surface: HudSurface, rect: Rect2, fraction: float, color: Color, caption: String, s: float, w: float,
+		pale: float = 0.0) -> void:
+	_bar(rect, fraction, color, w, pale)
 	var size: float = surface.bar_caption_size * s
 	_text(caption, rect.position + Vector2(0.0, -6.0 * s), size, color)
 	if surface.bar_percent:
 		_text("%d%%" % roundi(fraction * 100.0), Vector2(rect.end.x, rect.position.y - 6.0 * s), size, color, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-func _bar(rect: Rect2, fraction: float, color: Color, w: float) -> void:
+# A gauge filled to `fraction`; `pale` is the share past that which will fill by itself (a hull that heals).
+func _bar(rect: Rect2, fraction: float, color: Color, w: float, pale: float = 0.0) -> void:
 	_canvas.draw_rect(rect, Color(color.r, color.g, color.b, 0.15), true)
-	_canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(fraction, 0.0, 1.0), rect.size.y)), Color(color.r, color.g, color.b, 0.8), true)
+	var filled: float = rect.size.x * clampf(fraction, 0.0, 1.0)
+	_canvas.draw_rect(Rect2(rect.position, Vector2(filled, rect.size.y)), Color(color.r, color.g, color.b, 0.8), true)
+	if pale > 0.0:
+		var more: float = minf(rect.size.x * pale, rect.size.x - filled)
+		_canvas.draw_rect(Rect2(rect.position + Vector2(filled, 0.0), Vector2(more, rect.size.y)), Color(color.r, color.g, color.b, PALE_ALPHA), true)
 	_canvas.draw_rect(rect, color, false, w * 0.75)
 
 
@@ -220,6 +246,20 @@ func _brackets(rect: Rect2, color: Color, w: float, arm: float) -> void:
 			[bl, Vector2(arm, 0.0), Vector2(0.0, -arm)], [br, Vector2(-arm, 0.0), Vector2(0.0, -arm)]]:
 		_canvas.draw_line(corner[0], corner[0] + corner[1], color, w)
 		_canvas.draw_line(corner[0], corner[0] + corner[2], color, w)
+
+
+# A stealthy enemy without a lock: the box in dashes, each side starting and ending on one so its corners are whole.
+func _dashed_box(rect: Rect2, color: Color, s: float, w: float) -> void:
+	var side: float = rect.size.x
+	var count: int = maxi(roundi((side / clampf(side * DASH_SHARE, DASH_LEAST_PX * s, DASH_MOST_PX * s) + 1.0) * 0.5), 2)
+	var dash: float = side / float(2 * count - 1)
+	var lines := PackedVector2Array()
+	for i: int in count:
+		var from: float = dash * float(2 * i)
+		for across: float in [0.0, side]:
+			lines.append_array([rect.position + Vector2(from, across), rect.position + Vector2(from + dash, across),
+					rect.position + Vector2(across, from), rect.position + Vector2(across, from + dash)])
+	_canvas.draw_multiline(lines, color, w)
 
 
 # A navigation target's mark (M7-T27): a diamond round its box, so a gate or a bay never reads as a ship. Returns its lowest point.
@@ -275,14 +315,18 @@ func _draw_target_marks(f: HudFrame, s: float, w: float, labelled: bool) -> void
 		var bottom: float = box.end.y
 		if f.target_nav:
 			bottom = _nav_diamond(box, color, w)
+		elif not f.target_locked:
+			_dashed_box(box, color, s, w)
 		else:
 			_brackets(box, color, w, maxf(8.0 * s, box.size.x * 0.28))
 		if labelled:
-			if not f.target_iff.is_empty():
-				_text(f.target_iff, Vector2(box.position.x, box.position.y - 8.0 * s), 13.0 * s, color)  # the transponder's answer
+			var above: String = "  ".join(Array([f.target_iff, f.target_lock_note]).filter(func(part: String) -> bool: return not part.is_empty()))
+			if not above.is_empty():
+				_text(above, Vector2(box.position.x, box.position.y - 8.0 * s), 13.0 * s, color)  # the transponder's answer, and who gives the lock
 			_text(label, Vector2(box.position.x, bottom + 20.0 * s), 15.0 * s, color)
 			if f.target_hull >= 0.0:
-				_bar(Rect2(Vector2(box.position.x, bottom + 27.0 * s), Vector2(maxf(box.size.x, 60.0 * s), 6.0 * s)), f.target_hull, color, w)
+				_bar(Rect2(Vector2(box.position.x, bottom + 27.0 * s), Vector2(maxf(box.size.x, 60.0 * s), 6.0 * s)), f.target_hull, color, w,
+						f.target_healable)
 			if not f.subsystem_line.is_empty():
 				_text(f.subsystem_line, Vector2(box.position.x, bottom + 46.0 * s), 13.0 * s, f.subsystem_color)
 			if f.cue_present:
@@ -332,10 +376,11 @@ func _draw_target_panel(f: HudFrame, surface: HudSurface, s: float, w: float) ->
 				surface.target_text_width)
 		_cue_bar(surface.target_bar_rect, f, w)
 		return
-	_fitted("%s  %+.0f m/s" % [HudReadouts.range_text(f.target_range_m), f.target_closing_mps], at + Vector2(0.0, 26.0 * s), 16.0 * s, LINE_COLOR,
-			surface.target_text_width)
+	var range_line: String = _range_line(f)
+	_fitted(range_line if f.target_lock_note.is_empty() else "%s  %s" % [range_line, f.target_lock_note], at + Vector2(0.0, 26.0 * s), 16.0 * s,
+			LINE_COLOR, surface.target_text_width)
 	if f.target_hull >= 0.0:
-		_bar(surface.target_bar_rect, f.target_hull, f.target_color, w)
+		_bar(surface.target_bar_rect, f.target_hull, f.target_color, w, f.target_healable)
 	if not f.subsystem_line.is_empty():
 		_fitted(f.subsystem_line, Vector2(surface.target_bar_rect.position.x, surface.target_bar_rect.end.y + 18.0 * s), 14.0 * s,
 				f.subsystem_color, surface.target_text_width)
@@ -351,7 +396,13 @@ func _cue_bar(rect: Rect2, f: HudFrame, w: float) -> void:
 
 
 static func _target_line(f: HudFrame) -> String:
-	return "%s  %s  %+.0f m/s" % [f.target_name, HudReadouts.range_text(f.target_range_m), f.target_closing_mps]
+	return "%s  %s" % [f.target_name, _range_line(f)]
+
+
+# The target's range, and how fast it closes, or that there is no lock to tell it by.
+static func _range_line(f: HudFrame) -> String:
+	var range_text: String = HudReadouts.range_text(f.target_range_m)
+	return "%s  %+.0f m/s" % [range_text, f.target_closing_mps] if f.target_locked else "%s  %s" % [range_text, HudLockNote.NO_LOCK]
 
 
 # The route's next waypoint (M3-T09): a plain diamond with `NAV n` and the range, or an edge arrow. T11 draws the final look.

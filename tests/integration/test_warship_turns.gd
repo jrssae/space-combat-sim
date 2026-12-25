@@ -1,10 +1,14 @@
 extends TestSteps
-## The Hyperion, the Avioki and the Primus come about as the Nova does (test_nova_handling.gd): half a turn from rest to rest in about
-## 18.4 s without swinging past, pitch as quick as yaw, by their own helm and under a pilot's hand. Each turn is flown and timed.
+## The Hyperion, the Avioki and the Primus come about as the Nova does (test_nova_handling.gd), the Sharlin more slowly, the
+## battlecrabs and the White Star much faster: half a turn from rest to rest in about 18.4 s, up to 30, or 4 to 7, without swinging past,
+## pitch as quick as yaw, by their own helm and under a pilot's hand. Each turn is flown and timed.
 
-const HULLS: Array[StringName] = [&"ea_hyperion", &"brakiri_avioki", &"centauri_primus"]
-## The Nova's half turn, s, and how near it these come.
+## Each hull's half turn, s: the Nova's, or a mightier or a nimbler hull's own.
 const NOVA_S: float = 18.4
+const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": NOVA_S, &"brakiri_avioki": NOVA_S, &"centauri_primus": NOVA_S,
+		&"minbari_sharlin": 30.0, &"isa_whitestar": 4.0,
+		&"shadow_battlecrab": 5.9, &"shadow_battlecrab_1500": 6.3, &"shadow_battlecrab_2000": 6.7}
+## How near it each comes.
 const NEAR_S: float = 1.0
 const SPEED_UP: float = 8.0
 ## At rest on the heading: the bow within this of it, deg, turning slower than `STILL_DPS`, deg/s.
@@ -113,14 +117,14 @@ func _turn(cap: CapitalShip, axis: Vector3, deg: float, by_hand: bool = false) -
 	return [at_rest_s, past, fastest]
 
 
-func test_each_comes_about_as_the_nova_does() -> void:
+func test_each_comes_about_in_its_own_time() -> void:
 	for type: StringName in HULLS:
 		var cap: CapitalShip = await _spawn(type)
 		if cap == null:
 			return
 		# Dead astern, a degree to the right: the way a levelling helm turns a half turn (about its own up, toward its right).
 		var turned: Array[float] = await _turn(cap, Vector3.DOWN, 179.0)
-		assert_almost_eq(turned[0], NOVA_S, NEAR_S, "%s: half a turn in the Nova's time" % type)
+		assert_almost_eq(turned[0], HULLS[type], NEAR_S, "%s: half a turn" % type)
 		assert_lt(turned[1], ON_DEG, "%s: it stops on its heading, not past it" % type)
 		assert_lt(turned[2], cap.spec.rate_max.y * 1.02, "%s: never faster than its helm's rate" % type)
 		cap.queue_free()
@@ -151,7 +155,7 @@ func test_a_pilot_turns_each_as_quickly_and_it_stops_where_it_is_let_go() -> voi
 			var cap: CapitalShip = (main.ship as FlownCapital).capital
 			cap.linear_velocity = main.world.rest_velocity()
 			var turned: Array[float] = await _turn(cap, cap.global_basis[about], 179.0, true)
-			assert_between(turned[0], 15.0, NOVA_S + NEAR_S, "%s: half a turn by hand, axis %d" % [type, about])
+			assert_between(turned[0], 0.8 * HULLS[type], HULLS[type] + NEAR_S, "%s: half a turn by hand, axis %d" % [type, about])
 			assert_lt(turned[1], ON_DEG, "%s: it stops when the stick is let go, axis %d" % [type, about])
 			assert_eq(main.ship_swap.swap_to(ShipCatalog.PLAYER_TYPE), "")
 			await _ticks(2)

@@ -1,0 +1,10 @@
+{"id": "centauri_squadron", "name": "Centauri squadron", "faction": "centauri",
+ "text": "A Primus battlecruiser of the Republic, two Vorchan IIs, a Vorchan hunting ahead, and Sentri fighters.",
+ "capitals": [
+   {"type": "centauri_primus", "offset": [0, 0, 0]},
+   {"type": "centauri_vorchan_ii", "offset": [1700, 100, 200]},
+   {"type": "centauri_vorchan_ii", "offset": [-1700, 100, 200]},
+   {"type": "centauri_vorchan", "offset": [0, 500, -1500]}],
+ "wings": [
+   {"type": "centauri_sentri", "count": 6, "offset": [900, 300, -1300]},
+   {"type": "centauri_sentri", "count": 6, "offset": [-900, 300, -1300]}]}

@@ -60,7 +60,7 @@ from ..styles.ea_capital import DEFAULT_LOOK
 from ..styles.ea_omega import ea_omega as ea_omega_style
 
 ASSET_ID = "ea_omega"
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 SHIP_CLASS = "capital"
 LENGTH_M = om.LENGTH_M
 DRUM_SPIN_RAD_S = 0.1  # about a third of a g at the arms' bodies, a turn a minute as the show's

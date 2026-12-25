@@ -110,7 +110,9 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
   page, Home/End go to the ends, A chooses, B keeps the old ship. A choice is kept in `free_flight_ship` (a saved id not in the
   list flies the Starfury). The right panel (`ShipWireView.panel_content`) is the ship's name, its turning `ShipWireView` (the
   target menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`) and the page's text: the chosen ship on
-  the Free flight page, the highlighted one in the list. The request carries
+  the Free flight page, the highlighted one in the list. The list also says what the ship is and, slanted, how it flies: `ShipDescriptions`
+  reads the reviewed texts from `data/ships/descriptions.json`, one entry a type. A text is in-universe only, has no line break in it,
+  and sets a list of items with a comma before the last. The request carries
   the hull (`make_request(..., ship)`, `Main.player_ship` over the scenario's `player.type`); respawns reset that hull. In free
   flight only (`ShipSwapHost.offered_in`), the pause menu adds Change ship after Restart: the same `ShipListScreen`, opened on the
   ship flying. Choosing a ship there (`ShipSwapHost.swap_to`, console `changeship`) keeps the setting and the request's ship (so Restart

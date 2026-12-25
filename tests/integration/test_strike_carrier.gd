@@ -48,7 +48,7 @@ func test_the_hull_is_a_capital_ship_built_from_its_asset() -> void:
 	var points: float = 0.0
 	for section: CapitalSection in cap.damage.sections.values():
 		kinds[section.kind] = int(kinds.get(section.kind, 0)) + 1
-		points += section.max_hp
+		points += section.max_hp / float(CapitalData.section_toughness().get(section.kind, 1.0))  # a bridge holds more than its share
 	assert_eq(cap.damage.sections.size(), 10, "ten damage sections")
 	assert_eq(kinds, {"hangar": 1, "bridge": 1, "structure": 3, "reactor": 1, "habitat": 2, "fuel": 1, "engine": 1})
 	assert_almost_eq(points, cap.spec.hull_max, 1.0, "the hull's points shared over them")

@@ -93,8 +93,8 @@ const REFERENCE_MAIN_RADIUS_M: float = 0.4
 @export var smoothing_s: float = 0.08
 ## Plumes with a smoothed level under this are hidden.
 @export var hide_below: float = 0.01
-## Whether the main nozzles draw a plume. A gravitic drive's do not (M10 Q92): they keep their light, which still follows
-## the thrust, and the hull's own glow. Set before `setup`.
+## Whether the main nozzles draw a plume (`ShipSpec.main_plumes`). Without one they keep their light, which still follows the
+## thrust, and the hull's own glow. Set before `setup`.
 @export var main_plumes: bool = true
 ## A plume's direction this close to its target counts as there, rad.
 const SETTLE_SWING_RAD: float = 1e-3
@@ -114,7 +114,7 @@ var _cores: Array[MeshInstance3D] = []
 var _lengths: PackedFloat64Array = PackedFloat64Array()
 var _radii: PackedFloat64Array = PackedFloat64Array()
 var _levels: PackedFloat64Array = PackedFloat64Array()
-# One entry per plume: 0 for a nozzle that only lights (a gravitic drive's mains).
+# One entry per plume: 0 for a nozzle that only lights (`main_plumes` off).
 var _drawn: PackedByteArray = PackedByteArray()
 # Vectored plumes: their index, the limits and neutral exhaust of each, and where each points now.
 var _swing_plumes: PackedInt32Array = PackedInt32Array()
@@ -141,6 +141,12 @@ var main_glow_floor: float = 0.0:
 	set(value):
 		main_glow_floor = value
 		_settled = false
+
+
+## The plumes of `ship`, or null: under the player's ship's holder, on the body of any other.
+static func of(ship: Node3D) -> ThrusterVisuals:
+	var found: Node = ship.get_node_or_null(^"ThrusterVisuals")
+	return (found if found != null else ship.get_node_or_null(^"Thrusters/ThrusterVisuals")) as ThrusterVisuals
 
 
 func _init() -> void:
@@ -209,21 +215,6 @@ func setup(layout: ThrusterLayout, output_source: Callable) -> void:
 		_add_plume(RCS_PREFIX + str(entry["name"]), entry["position"], entry["exhaust"], rcs_length_m * radius / rcs_radius_m, radius)
 	if instanced:
 		_build_multimesh()
-
-
-## Re-tints the plumes, cores and nozzle lights to `color` (a pooled ship taking another faction's engine colour, M10-T02).
-## Cheap when it is already that colour.
-func set_glow_color(color: Color) -> void:
-	if color.is_equal_approx(glow_color):
-		return
-	glow_color = color
-	_build_tint_materials()
-	for i: int in _cones.size():
-		_cones[i].material_override = _tinted_plume_material
-		_cores[i].material_override = _tinted_core_material
-	if instanced and multimesh != null:
-		material_override = PlumeMeshes.instanced_material(glow_color)
-	_nozzle_lights.recolor(glow_color)
 
 
 ## Number of plumes: every pod nozzle plus every RCS nozzle.

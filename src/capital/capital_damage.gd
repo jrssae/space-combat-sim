@@ -1,7 +1,8 @@
 class_name CapitalDamage
 extends RefCounted
 ## A capital ship's damage by what a shot hits (M10-T08, D12.5, Q53; M10-T65, Q72). Pure: the manifest's sections and the
-## hardpoints in, states and what still works out. No armour: each section holds its share of the hull's points.
+## hardpoints in, states and what still works out. No armour: each section holds its share of the hull's points, a
+## bridge and a fuel section several times that (`section_toughness`): shares and points left are each section's own.
 ##
 ## - Only the part a shot hits takes its damage. A subsystem (a weapon mount, an engine, a bay within reach of the hit, or the
 ##   bridge or reactor section itself) takes the full damage and the ship's total `subsystem_hull_share` of it (no section
@@ -36,6 +37,8 @@ var mounts: Dictionary[String, CapitalMount] = {}
 var engines: Dictionary[String, CapitalPart] = {}
 var bays: Dictionary[String, CapitalPart] = {}
 var engine_shares: Dictionary[String, float] = {}
+## The hull itself is the drive, with no engine to lose (`CapitalPropulsion.is_own_drive`).
+var own_drive: bool = false
 var engine_sections: Dictionary[String, String] = {}
 var bay_sections: Dictionary[String, String] = {}
 ## The ship's total hull points, which every hit lowers by its hull share (the `HullHealth` takes the same).
@@ -59,6 +62,8 @@ var blown: String = "":
 		_push(DamageStore.BLOWN, float(_order.find(value)))
 ## Its ledger's handle in the damage store.
 var ledger: int = -1
+## A hull that heals (`CapitalRecovery`): the points its sections have healed since its last repair; 0 for any other.
+var healed: float = 0.0
 
 var _rules: Dictionary = {}
 var _order := PackedStringArray()  # the sections in manifest order (ties go to the earlier)
@@ -72,11 +77,11 @@ var _slots: Dictionary = {}  # "mount:<name>", "engine:<name>", "bay:<name>" or 
 
 ## The damage model of a hull of `p_hull_max` points from its `sections` (`CapitalSections`) and `hardpoints`.
 static func build(p_sections: CapitalSections, hardpoints: Dictionary, p_hull_max: float) -> CapitalDamage:
-	return from_entries(p_sections.by_name, hardpoints, p_hull_max)
+	return from_entries(p_sections.by_name, hardpoints, p_hull_max, CapitalData.section_toughness())
 
 
 ## The same from section entries by name (`kind`, `piece`, `hull_share`, `aabb_min`, `aabb_max`): a station's too.
-static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max: float) -> CapitalDamage:
+static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max: float, toughness: Dictionary = {}) -> CapitalDamage:
 	var out := CapitalDamage.new()
 	for key: String in CapitalData.SECTION_DEFAULTS:
 		out._rules[key] = CapitalData.section_rule(key)
@@ -88,7 +93,7 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
 		s.name = name
 		s.kind = str(raw.get("kind", "structure"))
 		s.piece = str(raw.get("piece", CapitalSections.HULL))
-		s.max_hp = maxf(out.hull_max * float(raw.get("hull_share", 0.0)), HullHealth.MIN_MAX_HP)
+		s.max_hp = maxf(out.hull_max * float(raw.get("hull_share", 0.0)) * float(toughness.get(s.kind, 1.0)), HullHealth.MIN_MAX_HP)
 		s.hp = s.max_hp
 		var lo: Vector3 = _vec3(raw.get("aabb_min"))
 		s.box = AABB(lo, _vec3(raw.get("aabb_max")) - lo).abs()
@@ -239,7 +244,13 @@ func hull_fraction() -> float:
 	return clampf(hull_hp / hull_max, 0.0, 1.0)
 
 
-## The share of the engines' thrust still standing (0 with no engines).
+## The hull points it heals if nothing hits it again: what its standing sections miss, up to its limit above the lowest its hull has
+## been. 0 for a hull that does not heal.
+func healable() -> float:
+	return float(DamageStore.store.capital_healable(ledger))
+
+
+## The share of the engines' thrust still standing: 1 for a hull that is its own drive, 0 for any other with no engines.
 func engine_share() -> float:
 	var total: float = 0.0
 	var live: float = 0.0
@@ -247,7 +258,7 @@ func engine_share() -> float:
 		total += engine_shares[engine]
 		if engine_works(engine):
 			live += engine_shares[engine]
-	return live / total if total > 0.0 else 0.0
+	return live / total if total > 0.0 else (1.0 if own_drive else 0.0)
 
 
 ## The share of full thrust it can give now: the live engines' share at the power it has; 0 disabled or destroyed.
@@ -332,6 +343,7 @@ func restore() -> void:
 	is_disabled = false
 	is_destroyed = false
 	blown = ""
+	healed = 0.0
 	DamageStore.quiet = was
 
 
@@ -440,6 +452,7 @@ func replay(out: PackedFloat64Array) -> float:
 		match code:
 			DamageStore.SEC_HP:
 				_section_list[int(a)].hp = b
+				_section_list[int(a)].healing_until = 0.0
 			DamageStore.SEC_STATE:
 				_section_list[int(a)].state = int(b) as CapitalSection.State
 			DamageStore.SECTION_CHANGED:
@@ -462,6 +475,8 @@ func replay(out: PackedFloat64Array) -> float:
 				drive_changed.emit()
 			DamageStore.HULL_HP:
 				hull_hp = a
+			DamageStore.HEALED:
+				healed = a
 			DamageStore.BECAME_DISABLED:
 				is_disabled = true
 				DamageStore.quiet = was
@@ -475,16 +490,21 @@ func replay(out: PackedFloat64Array) -> float:
 	return out[0] if not out.is_empty() else 0.0
 
 
-## The writes of a beam batch (`DamageStore.take_writes`): entries `from` to `to` of `entries`, six numbers each, no events.
+## The writes of a beam batch or a step of healing (`DamageStore.take_writes`): entries `from` to `to` of `entries`, six numbers
+## each, no events.
 func take_writes(entries: PackedFloat64Array, from: int, to: int) -> void:
 	var was: bool = DamageStore.quiet
 	DamageStore.quiet = true
 	for i: int in range(from, to, DamageStore.OUT_WIDTH):
 		var code: int = int(entries[i + 2])
 		if code == DamageStore.SEC_HP:
-			_section_list[int(entries[i + 3])].hp = entries[i + 4]
+			var s: CapitalSection = _section_list[int(entries[i + 3])]
+			s.healing_until = SimClock.now() + CapitalSection.HEALING_SHOWN_S if entries[i + 4] > s.hp else 0.0
+			s.hp = entries[i + 4]
 		elif code == DamageStore.HULL_HP:
 			hull_hp = entries[i + 3]
+		elif code == DamageStore.HEALED:
+			healed = entries[i + 3]
 		elif code == DamageStore.PART_HP:
 			var list: int = int(entries[i + 3])
 			if list == DamageStore.PART_MOUNT:

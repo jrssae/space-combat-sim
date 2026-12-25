@@ -61,6 +61,24 @@ func _index(list: ShipListScreen) -> int:
 	return list.model.ships().find(list.highlighted())
 
 
+func test_the_panel_says_what_the_highlighted_ship_is_and_how_it_flies() -> void:
+	var list: ShipListScreen = await _open_list()
+	await _send(_key(KEY_DOWN))
+	await wait_process_frames(2)
+	var type: StringName = list.highlighted()
+	var lines: PackedStringArray = _frame.objectives_panel().shown_lines()
+	assert_true(lines.has(ShipDescriptions.about(type)), "what it is")
+	assert_true(lines.has(ShipDescriptions.handling(type)), "how it flies")
+	var label: Label = null
+	for child: Node in _frame.objectives_panel().find_children("*", "Label", true, false):
+		if (child as Label).text == ShipDescriptions.handling(type):
+			label = child
+	var slanted: FontVariation = label.get_theme_font(&"font") as FontVariation if label != null else null
+	assert_not_null(slanted, "how it flies is set slanted")
+	if slanted != null:
+		assert_eq(slanted.base_font, _frame.objectives_panel().get_theme_font(&"font", &"Label"), "in the plain lines' font")
+
+
 func test_the_arrow_keys_and_the_d_pad_walk_the_list() -> void:
 	var list: ShipListScreen = await _open_list()
 	var start: int = _index(list)

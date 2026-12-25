@@ -174,10 +174,11 @@ func _physics_process(_delta: float) -> void:
 		_auto_boost()
 
 
-## The shader warm-up (M9-T22) finds the world's batches built, the far dots and the beams, which are otherwise made when first
-## needed.
+## The shader warm-up (M9-T22) finds the world's batches built, the far dots, the far hulls and the beams, which are otherwise made
+## when first needed.
 func prepare_warmup() -> void:
 	FarDots.attach(self)
+	FarHulls.attach(self).prepare_all()
 	BeamDraw.attach(self)
 
 
@@ -217,6 +218,8 @@ func spawn(node: Node3D, at: UniversePos, basis: Basis = Basis.IDENTITY, parent:
 	node.add_to_group(SHIFTABLE_GROUP)
 	parent.add_child(node)
 	node.reset_physics_interpolation()
+	if node is CapitalShip:
+		FarHulls.attach(self).expect(node as CapitalShip)
 
 
 ## Re-centres the local space: every shiftable node in play moves by `-offset` (parked ones wait for their pool or the tier

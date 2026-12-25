@@ -30,7 +30,12 @@ func test_every_piece_draws_its_far_mesh_past_the_swap() -> void:
 	assert_false(manifest.is_empty(), GEN_ASSETS_HINT)
 	for name: String in (manifest.get("pieces", {}) as Dictionary):
 		var piece: RenderPiece = _piece(name)
-		var lod: Dictionary = manifest["pieces"][name]["mesh"]["lods"][0]
+		var lods: Array = manifest["pieces"][name]["mesh"]["lods"]
+		if lods.is_empty():
+			assert_eq(name, "rotor", "only the test hull's few-sided rotor is lighter than its far mesh would be")
+			assert_null(piece.far_node, "drawn in full at every range")
+			continue
+		var lod: Dictionary = lods[0]
 		assert_not_null(piece.far_node, "%s: %s" % [name, GEN_ASSETS_HINT])
 		if piece.far_node == null:
 			continue
@@ -40,6 +45,19 @@ func test_every_piece_draws_its_far_mesh_past_the_swap() -> void:
 		var full: MeshInstance3D = piece.get_node("HullMesh") as MeshInstance3D
 		assert_eq(full.get_node(full.visibility_parent), piece.far_node, "%s: the full mesh draws only while the far one does not" % name)
 		assert_eq(full.visibility_range_end, 0.0, "%s: the full mesh has no range of its own" % name)
+
+
+func test_no_far_mesh_is_as_heavy_as_the_mesh_it_stands_for() -> void:
+	var checked: int = 0
+	for asset: String in DirAccess.get_directories_at(ShipSpec.ASSET_ROOT):
+		var entries: Array = [MeshAssets.read_manifest(asset)]
+		entries.append_array((entries[0].get("pieces", {}) as Dictionary).values() if entries[0].get("pieces") is Dictionary else [])
+		for entry: Dictionary in entries:
+			var mesh: Dictionary = entry.get("mesh", {}) if entry.get("mesh") is Dictionary else {}
+			for lod: Dictionary in mesh.get("lods", []):
+				assert_lt(int(lod["triangles"]), int(mesh["triangles"]), "%s: %s" % [asset, lod["file"]])
+				checked += 1
+	assert_gt(checked, 10, GEN_ASSETS_HINT)
 
 
 func test_what_is_added_later_goes_with_the_full_mesh() -> void:
@@ -56,7 +74,7 @@ func test_what_is_added_later_goes_with_the_full_mesh() -> void:
 
 func test_the_console_mode_reaches_every_live_piece() -> void:
 	var a: RenderPiece = _piece("hull")
-	var b: RenderPiece = _piece("rotor")
+	var b: RenderPiece = _piece("hull")
 	if a.far_node == null or b.far_node == null:
 		fail_test(GEN_ASSETS_HINT)
 		return

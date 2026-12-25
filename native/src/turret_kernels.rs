@@ -15,6 +15,7 @@ use crate::brain_maths::solve;
 use crate::grid_kernels::{self, Latch, MOUNT_INTERCEPTOR, MOUNT_TURRET};
 use crate::kernels::contact::{Grid, Query};
 use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, FLAG_TIER, Rows};
+use crate::stealth;
 use crate::v3::{add, cross, dist_sq, dot, normalized, scale, sub, xform};
 
 pub mod own_hull;
@@ -600,7 +601,7 @@ pub fn pick_all<F: Fn(i64) -> i64>(rows: &Rows, row_of: F, now_s: f64, job: &mut
 }
 
 /// One mount's pick: the nearest remembered attacker of its own ship, or of a civilian or ally within `PROTECT_M` of it,
-/// that is alive, not friendly and within the mount's reach; one inside the arc before one outside it. An attacker its own
+/// that is alive, not friendly, locked (`stealth`) and within the mount's reach; one inside the arc before one outside it. An attacker its own
 /// hull hides (`own`, the ship's volumes, Q33) is not picked, so a turret never holds a target it cannot shoot. 0 for none.
 pub fn pick<F: Fn(i64) -> i64>(
     rows: &Rows,
@@ -657,7 +658,7 @@ pub fn pick<F: Fn(i64) -> i64>(
                 continue;
             }
         }
-        let Some(a) = usable_row(rows, row_of(attacker)) else {
+        let Some(a) = usable_row(rows, row_of(attacker)).filter(|&a| stealth::locks(rows, own, a)) else {
             continue;
         };
         // A friend is never a target, but for the one that fired on this very ship with it selected (M7-T29).

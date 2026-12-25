@@ -194,6 +194,20 @@ fn neither_gun_picks_a_friend_a_neutral_or_the_station() {
 }
 
 #[test]
+fn a_gun_takes_a_stealthy_ship_only_with_a_lock_or_when_told() {
+    let mut rows = rows_with(&[(1, 1, Vector3::new(0.0, 3500.0, 0.0), false)], 0.0);
+    rows.stealth.levels = vec![0, crate::stealth::SMALL];
+    rows.stealth.ranges_m = [[6000.0, 3000.0], [3000.0, 1200.0]];
+    let mut m = gun(MOUNT_HEAVY, 6000.0);
+    assert_eq!(pick_with(&rows, &m, &free_against(&[1])), 0, "the station sees it from 3 km");
+    m.only = 1;
+    assert_eq!(pick_with(&rows, &m, &free_against(&[1])), 1, "told its one target");
+    m.only = 0;
+    rows.positions[1] = Vector3::new(0.0, 2900.0, 0.0);
+    assert_eq!(pick_with(&rows, &m, &free_against(&[1])), 1);
+}
+
+#[test]
 fn the_stations_hull_hides_a_target_from_a_gun_on_its_far_side() {
     // A raider under the station is nearer, but the hull lies between it and the gun on top.
     let rows = rows_with(

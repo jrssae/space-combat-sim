@@ -13,10 +13,8 @@ extends AnimatableBody3D
 ## Only near the player does its body move in Jolt (M10-T68): a moving kinematic body costs Jolt every tick, and only a ship near
 ## the player needs its skin's turn. Farther out the body leaves Jolt and copies of its shapes rest on the hull at the rest
 ## turn; the picture and the core's hit surface (which follows the node) turn everywhere.
-
-## Beyond the player's near radius (`ai_think_near_m`) by this much before the drum parks, so a ship on the edge does not flip
-## it every tick.
-const PARK_MARGIN_M: float = 200.0
+##
+## The core works out its turn, its place and whether it moves, every tick (`CapitalRotorRows`); this node takes them (`take`).
 
 ## The hull this rotor belongs to.
 var capital: CapitalShip = null
@@ -25,7 +23,7 @@ var piece_name: String = ""
 var pivot: Vector3 = Vector3.ZERO
 var axis: Vector3 = Vector3.BACK
 var spin_rad_s: float = 0.0
-## Its turn now, radians.
+## Its turn now, radians: the core's, as of the last tick in play.
 var angle: float = 0.0
 var hull: Damageable = null
 ## Its sections' collision shapes, and its hit volumes as the core's surface takes them.
@@ -44,11 +42,6 @@ var size: float = 1.0
 
 # Its shapes' parked copies: shape owners on the capital, at the rest turn, enabled only while parked.
 var _parked_owners := PackedInt32Array()
-# The player's place and the near radius, read once a tick for every rotor.
-static var _player_frame: int = -1
-static var _player_live: bool = false
-static var _player_at: Vector3 = Vector3.ZERO
-static var _near_m: float = 2000.0
 
 
 ## A rotor for `cap` from manifest piece `entry` (named `p_name`) and its sections' `shapes` and `volumes`.
@@ -114,27 +107,31 @@ func pose_for(hull_xform: Transform3D, turn: float) -> Transform3D:
 	return hull_xform * Transform3D(Basis(axis, turn), pivot)
 
 
-## One tick: turned on by `delta` and aimed where the hull will be after this tick's step.
-func step(delta: float) -> void:
-	angle = fposmod(angle + spin_rad_s * delta, TAU)
-	if not is_inside_tree() or size != 1.0:
+## One tick as the core worked it out: turned to `turn`, moving in Jolt while `near`, and its body (and so the core's hit surface)
+## at World pose `pose`, where Jolt's step takes the hull; Jolt sweeps it there only while it moves.
+func take(turn: float, near: bool, pose: Transform3D) -> void:
+	angle = turn
+	if size != 1.0 or not is_inside_tree():
 		return
-	var near: bool = _near_player()
 	if near != moving:
 		_set_moving(near)
-	apply_pose(pose_for(_hull_ahead(delta), angle))
+	global_transform = pose
 
 
-## Places the drum's body (and so the core's hit surface) at World pose `xform`; Jolt sweeps it there only while it moves.
-## The one place a pose reaches the body, so the core can later feed it (M10-T105).
-func apply_pose(xform: Transform3D) -> void:
-	global_transform = xform
+## Whether its ship is shrunk in a jump vortex, its body out of play.
+func is_folded() -> bool:
+	return size != 1.0
+
+
+## Tells `core` how it stands on its ship when it is more than a drum on its axle (piece `index` of the ship's body `body_id`).
+func hand_stand(_core: Object, _body_id: int, _index: int) -> void:
+	pass
 
 
 ## Puts the rotor where it belongs now with no motion (spawn, a rebase, back from the tier): moved as a kinematic body it would
 ## sweep the whole jump and ram whatever it crossed.
 func snap() -> void:
-	if not is_inside_tree() or size != 1.0:
+	if not is_inside_tree() or is_folded():
 		return
 	var target: Transform3D = pose_for(capital.global_transform, angle)
 	var rid: RID = get_rid()
@@ -157,10 +154,14 @@ func draw_turn(fraction: float) -> void:
 func shrink(factor: float) -> void:
 	if factor == size:
 		return
-	var folded: bool = size != 1.0
+	var folded: bool = is_folded()
 	size = factor
 	draw_turn(1.0)
-	if (factor != 1.0) == folded or not is_inside_tree():
+	if is_folded() == folded:
+		return
+	if capital.surfaces.core != null:
+		capital.surfaces.core.capital_fold_rotor(capital.get_instance_id(), capital.rotors.find(self), not folded)
+	if not is_inside_tree():
 		return
 	visible = folded
 	if not folded:
@@ -171,27 +172,14 @@ func shrink(factor: float) -> void:
 		_set_moving(moving)
 
 
+## The turn it has `seconds` after now, radians.
+func angle_after(seconds: float) -> float:
+	return fposmod(angle + spin_rad_s * seconds, TAU)
+
+
 ## The turn as drawn `fraction` of the way through the frame's tick.
 func visual_angle(fraction: float) -> float:
-	return fposmod(angle + spin_rad_s * (fraction - 1.0) * SimClock.tick_s(), TAU)
-
-
-# Whether the player flies within the near radius of its skin (the think rate's rule, M4-T04), with a margin to leave it; no
-# live player keeps it moving, as before the rule.
-func _near_player() -> bool:
-	var frame: int = Engine.get_physics_frames()
-	if frame != _player_frame:
-		_player_frame = frame
-		var player: Combatant = AiPilotDriver.player
-		_player_live = player != null and is_instance_valid(player.ship) and player.damageable != null \
-				and player.damageable.is_active()
-		if _player_live:
-			_player_at = player.ship.global_position
-		_near_m = float(Settings.get_value(&"ai_think_near_m"))
-	if not _player_live:
-		return true
-	var gap: float = _player_at.distance_to(capital.global_transform * pivot) - reach_m
-	return gap <= _near_m + (PARK_MARGIN_M if moving else 0.0)
+	return angle_after((fraction - 1.0) * SimClock.tick_s())
 
 
 # Moves the body in Jolt again (near) or takes it out and rests its collision on the hull (far).
@@ -216,16 +204,6 @@ func _park_shapes() -> void:
 			capital.shape_owner_set_transform(owner_id, rest * (node as CollisionShape3D).transform)
 			capital.shape_owner_set_disabled(owner_id, true)
 			_parked_owners.append(owner_id)
-
-
-# The hull's pose one tick on, from its velocity and spin: where Jolt's step will take it.
-func _hull_ahead(delta: float) -> Transform3D:
-	var xform: Transform3D = capital.global_transform
-	var w: Vector3 = capital.angular_velocity
-	var turned: Basis = xform.basis
-	if w.length_squared() > 1e-12:
-		turned = Basis(w.normalized(), w.length() * delta) * turned
-	return Transform3D(turned.orthonormalized(), xform.origin + capital.linear_velocity * delta)
 
 
 static func _vec3(value: Variant) -> Vector3:

@@ -24,6 +24,9 @@ const EXPLOSIVE_KINDS: Array[String] = [REACTOR, MAGAZINE, FUEL]
 ## The kinds that are a subsystem themselves, not hull (Q72).
 const SUBSYSTEM_KINDS: Array[String] = [BRIDGE, REACTOR]
 
+## A section that healed counts as healing for this long, s: over the next step of it (`CapitalRecovery.STEP_S`).
+const HEALING_SHOWN_S: float = 0.75
+
 var name: String = ""
 var kind: String = ""
 ## The body it sits on (`hull`, or a rotating piece).
@@ -39,6 +42,8 @@ var state: State = State.INTACT:
 		state = value
 		if ledger >= 0 and not DamageStore.quiet:
 			DamageStore.store.capital_set(ledger, DamageStore.SEC_STATE, 0, slot, float(value))
+## The sim time until which it counts as healing (0: it is not).
+var healing_until: float = 0.0
 ## The hardpoints it holds, by list (names).
 var mounts := PackedStringArray()
 var bays := PackedStringArray()
@@ -79,6 +84,7 @@ func distance_to(p: Vector3) -> float:
 func restore() -> void:
 	hp = max_hp
 	state = State.INTACT
+	healing_until = 0.0
 
 
 static func state_name(s: State) -> String:

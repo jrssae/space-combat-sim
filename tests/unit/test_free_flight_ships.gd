@@ -19,7 +19,8 @@ const CIVILIANS: Array[StringName] = [&"ea_shuttle", &"ea_atmo_shuttle", &"ea_pa
 		&"saturn_3_freighter", &"saturn_4_transport", &"saturn_4_tanker", &"saturn_8_transport", &"saturn_8_tanker",
 		&"skylark_transport", &"centauri_shuttle", &"centauri_brezebel", &"minbari_flyer", &"narn_transport", &"brakiri_bokmai"]
 const CAPITALS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier",
-		&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki"]
+		&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki",
+		&"minbari_sharlin", &"isa_whitestar", &"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
 ## Capitals the catalogue has for tests only.
 const NOT_FINISHED: Array[StringName] = [&"capital_test_cruiser"]
 
@@ -63,6 +64,21 @@ func test_every_civilian_in_the_catalogue_is_offered() -> void:
 			civilians += 1
 			assert_true(FreeFlightShips.has(StringName(entry["id"])), "%s is offered" % entry["id"])
 	assert_eq(civilians, CIVILIANS.size(), "no civilian left out")
+
+
+## Every ship offered says what it is and how it flies, and no text has a line break or a loose end.
+func test_every_ship_has_its_description() -> void:
+	for type: StringName in FreeFlightShips.types():
+		assert_ne(ShipDescriptions.about(type), "", "%s says what it is" % type)
+		assert_ne(ShipDescriptions.handling(type), "", "%s says how it flies" % type)
+	assert_gt(ShipDescriptions.types().size(), 0)
+	for type: StringName in ShipDescriptions.types():
+		for line: String in [ShipDescriptions.about(type), ShipDescriptions.handling(type)]:
+			assert_false(line.contains("\n"), "%s: one line" % type)
+			assert_false(line.contains("*") or line.contains("  "), "%s: plain text" % type)
+			assert_eq(line, line.strip_edges(), "%s: no space at an end" % type)
+			assert_true(line.is_empty() or line.ends_with(".") or line.ends_with("!") or line.ends_with("?"), "%s: whole sentences" % type)
+	assert_eq(ShipDescriptions.about(&"no_such_ship"), "", "an unknown ship says nothing")
 
 
 func test_next_steps_through_the_list_and_wraps_round() -> void:

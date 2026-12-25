@@ -1,6 +1,6 @@
 extends GutTest
 ## `CargoFerryPlan.for_freighter` and `FreighterCargo`'s cargo chunks (M7-T30, M7-T34) for each of the five Saturns: which chunks are
-## cargo, the order they come off, one cargo pod ("bot" below, as in T30) for a Saturn 3 block and two for a long block or a tank,
+## cargo, the order they come off, one cargo pod ("bot" below, as in T30) for a cargo box and two for a tank,
 ## the tanks turned onto their side before the bay's mouth, every block fitting the bay's opening, each pod's route ending at its
 ## hold, coming the last metres straight in, and its grip points on the end face's middle all the way.
 
@@ -11,9 +11,10 @@ const BAY: Dictionary = {
 ## Each hull's cargo chunks (in the order they come off), and bots a pod.
 const HULLS: Dictionary = {
 	"saturn_3_freighter": {"cargo": ["pod_top", "pod_l", "pod_r"], "bots": 1, "roll": false},
-	"saturn_4_transport": {"cargo": ["pods_l", "pods_r"], "bots": 2, "roll": false},
+	"saturn_4_transport": {"cargo": ["pod_2l", "pod_2r", "pod_1l", "pod_1r"], "bots": 1, "roll": false},
 	"saturn_4_tanker": {"cargo": ["tank_l", "tank_r"], "bots": 2, "roll": true},
-	"saturn_8_transport": {"cargo": ["pods_2l", "pods_2r", "pods_1l", "pods_1r"], "bots": 2, "roll": false},
+	"saturn_8_transport": {"cargo": ["pod_4l", "pod_4r", "pod_3l", "pod_3r", "pod_2l", "pod_2r", "pod_1l", "pod_1r"], "bots": 1,
+			"roll": false},
 	"saturn_8_tanker": {"cargo": ["tanks_2l", "tanks_2r", "tanks_1l", "tanks_1r"], "bots": 2, "roll": true},
 }
 
@@ -73,13 +74,17 @@ func test_a_trip_runs_from_the_hull_into_the_back_wall() -> void:
 				assert_almost_eq(route.point_at(route.length_m), trip.bot_position(k, trip.grab_s[k]), Vector3.ONE * 0.01,
 						"%s bot %d ends at its hold" % [label, k])
 				assert_gt(route.point_at(0.0).z, plan.wall_z, "%s bot %d comes out of the back wall" % [label, k])
-				var standoff: float = absf(trip.offsets[k].z) - trip.size.z * 0.5
-				assert_almost_eq(standoff, CargoFerryPlan.HOLD_REACH_M, 0.01, "%s pod %d holds an end at its reach" % [label, k])
+				# Boxes hung end to end are held by their outboard sides, every other block by its ends.
+				assert_eq(trip.side_held, trip.bot_count() == 1 and plan.trips.size() > 3, "%s: held by its side" % label)
+				var half: float = (trip.size.x if trip.side_held else trip.size.z) * 0.5
+				assert_almost_eq(trip.offsets[k].length() - half, CargoFerryPlan.HOLD_REACH_M, 0.01, "%s pod %d holds a face at its reach" % [label, k])
+				var out: Vector3 = Vector3(signf(on_hull.x - plan.hold.x), 0.0, 0.0) if trip.side_held else Vector3(0.0, 0.0, 1.0 if k == 0 else -1.0)
+				assert_almost_eq(trip.offsets[k].normalized(), out, Vector3.ONE * 1e-4, "%s pod %d holds the outboard side, or its end" % [label, k])
 				# Its grip points (arms out, ahead of its nose and below its centre) lie on the end face's middle, all the way.
 				for s: float in [trip.grab_s[k], (trip.grab_s[k] + trip.carry.length_m) * 0.5, trip.carry.length_m]:
 					var grip: Vector3 = trip.bot_position(k, s) + trip.bot_heading(k) * CargoFerryPlan.GRIP_AHEAD_M \
 							- trip.bot_up(s) * CargoFerryPlan.GRIP_BELOW_M
-					var face: Vector3 = trip.pose_at(s).origin + trip.offsets[k].normalized() * (trip.size.z * 0.5 + CargoFerryPlan.GRIP_GAP_M)
+					var face: Vector3 = trip.pose_at(s).origin + trip.offsets[k].normalized() * (half + CargoFerryPlan.GRIP_GAP_M)
 					assert_almost_eq(grip, face, Vector3.ONE * 0.01, "%s pod %d grips the face's middle at %.0f m" % [label, k, s])
 				var last: Vector3 = route.direction_at(route.length_m - 1.0)
 				assert_almost_eq(last, trip.bot_heading(k), Vector3.ONE * 0.01, "%s pod %d comes the last metres straight in" % [label, k])

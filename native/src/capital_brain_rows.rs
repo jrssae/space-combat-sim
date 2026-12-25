@@ -39,6 +39,8 @@ struct Row {
     order_aim: Option<Vector3>,
     /// `order` is from an order the ship was given (`Answer::ordered`).
     ordered: bool,
+    /// It drifts: its helm gives no command and no assist, whoever flies it, its course and orders kept.
+    drift: bool,
     changes: u8,
 }
 
@@ -111,6 +113,14 @@ impl ScsSimCore {
             let row = &mut capitals.rows[k];
             row.entry.age += 1;
             row.entry.helm.expire(row.entry.age);
+            if row.drift {
+                tier.commands[i].cmd = Default::default();
+                tier.assist_on[i] = false;
+                // What its engines pushed until the row's next beat goes too.
+                tier.accel[i] = Vector3::ZERO;
+                tier.alpha[i] = Vector3::ZERO;
+                continue;
+            }
             let c = ch::command(&row.entry.spec.helm, &mut row.entry.helm, &tier.bases[i], tier.velocities[i]);
             tier.commands[i].cmd = [
                 c.main_left,
@@ -325,6 +335,7 @@ impl ScsSimCore {
                     order: 0,
                     order_aim: None,
                     ordered: false,
+                    drift: false,
                     changes: 0,
                 });
             }
@@ -393,6 +404,29 @@ impl ScsSimCore {
     fn capital_release(&mut self, body: i64) {
         if let Some(i) = self.capitals.index_of(body) {
             self.capitals.rows[i].entry.status.mode = MODE_AUTO;
+        }
+    }
+
+    /// Capital `body` drifts from now on (near and far): no command from its helm or its pilot and no assist, until told
+    /// otherwise. Its course, orders and brain go on, and it takes them up again.
+    #[func]
+    fn capital_set_drift(&mut self, body: i64, on: bool) {
+        if let Some(i) = self.capitals.index_of(body) {
+            self.capitals.rows[i].drift = on;
+        }
+        if !on && let Some(i) = self.tier.index_of(body).filter(|&i| self.tier.helmed[i]) {
+            self.tier.assist_on[i] = true;
+        }
+    }
+
+    /// Capital `body` is whole again: a withdrawal its damage began is over. An answer thought before is dropped.
+    #[func]
+    fn capital_repaired(&mut self, body: i64) {
+        let stamp = self.capitals.new_stamp();
+        if let Some(i) = self.capitals.index_of(body) {
+            let entry = &mut self.capitals.rows[i].entry;
+            entry.memory.leaving = false;
+            entry.stamp = stamp;
         }
     }
 
@@ -508,6 +542,11 @@ impl ScsSimCore {
                 let row = &mut self.capitals.rows[i];
                 row.entry.age += 1;
                 row.entry.helm.expire(row.entry.age);
+                vel[k] = row.entry.helm.velocity;
+                if row.drift {
+                    fl[k * CMD_FLAGS + 2] = 0; // the assist would hold it still
+                    continue;
+                }
                 let basis = Basis::from_cols(s[4 * k], s[4 * k + 1], s[4 * k + 2]);
                 let cmd = ch::command(&row.entry.spec.helm, &mut row.entry.helm, &basis, s[4 * k + 3]);
                 sc[k * CMD_SCALARS] = cmd.main_right;
@@ -517,7 +556,6 @@ impl ScsSimCore {
                 ve[k * CMD_VECTORS] = Vector3::new(cmd.strafe_x, cmd.strafe_y, 0.0);
                 ve[k * CMD_VECTORS + 1] = cmd.rot;
                 fl[k * CMD_FLAGS] = u8::from(cmd.brake);
-                vel[k] = row.entry.helm.velocity;
             }
         }
         let mut out = VarArray::new();
@@ -604,7 +642,9 @@ impl ScsSimCore {
 
     /// `body`'s brain as the console and tests read it: `[state, target body, aim (or null), attitude, thinks, mode, exit,
     /// withdraw asked, order body, hostile fighters and warships within its launch reach, launching, the player's ordered
-    /// target, its part, jump out and attack (M10-T77), its move for a clear shot (m left, 0 none; whether its bow turns onto it)]`; empty without one.
+    /// target, its part, jump out and attack (M10-T77), its move for a clear shot (m left, 0 none; whether its bow turns onto it),
+    /// whether its damage sent it out for good (`Memory::leaving`), whether it drifts, how far off a target in plain sight it fights from, m]`;
+    /// empty without one.
     #[func]
     fn capital_brain_state(&self, body: i64) -> VarArray {
         let mut out = VarArray::new();
@@ -629,6 +669,9 @@ impl ScsSimCore {
             out.push(&row.entry.status.ordered_attack.to_variant());
             out.push(&m.clear.left_m.max(0.0).to_variant());
             out.push(&(m.clear.left_m > 0.0 && m.clear.turned).to_variant());
+            out.push(&m.leaving.to_variant());
+            out.push(&row.drift.to_variant());
+            out.push(&self.capitals.tuning.gun_stand_m(&row.entry.spec).to_variant());
         }
         out
     }

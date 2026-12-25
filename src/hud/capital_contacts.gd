@@ -1,12 +1,14 @@
 class_name CapitalContacts
 extends RefCounted
 ## The capital ships the HUD may mark this frame (M8-T08): every capital targetable in play, a tier-parked one where its row flies,
-## as `{id, position, radius_m, label, faction, role}` (World-local; `id` is the targetable's, as the selection's). Capitals are few, so
-## a walk of their own group is cheap; `CapitalMarksLayout` decides which get a marker.
+## as `{id, position, radius_m, label, faction, role, unknown}` (World-local; `id` is the targetable's, as the selection's). Capitals are few, so
+## a walk of their own group is cheap; `CapitalMarksLayout` decides which get a marker. A hostile stealthy one is not there past
+## the sensors, and `unknown` (with no class to read) until it is near enough to tell or locked.
 
 
 ## The capitals of `tree` within `max_range_m` of `own_body`, not its own.
-static func gather(tree: SceneTree, own_body: Node3D, max_range_m: float) -> Array[Dictionary]:
+static func gather(tree: SceneTree, own_body: Node3D, max_range_m: float,
+		sensor_range_m: float = TargetingSystem.SENSOR_RANGE_M) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if tree == null or own_body == null or not own_body.is_inside_tree():
 		return out
@@ -20,10 +22,16 @@ static func gather(tree: SceneTree, own_body: Node3D, max_range_m: float) -> Arr
 		if not tiered and not t.is_active():
 			continue  # parked in its pool, docked or destroyed
 		var at: Vector3 = TierDirector.flying_position(body) if tiered else body.global_position
-		if at.distance_to(own) > max_range_m:
+		var range_m: float = at.distance_to(own)
+		if range_m > max_range_m:
 			continue
+		var heard_m: float = t.broadcast_to(own_body.get_instance_id())
+		var silent: bool = heard_m < t.broadcast_range_m
+		if silent and range_m > sensor_range_m:
+			continue
+		var unknown: bool = silent and not TargetCategories.is_identified(range_m, heard_m)
 		var hull: Damageable = Damageable.of(body)
 		out.append({"id": t.get_instance_id(), "position": at, "radius_m": hull.bounding_radius if hull != null else 0.0,
-				"label": t.class_label if not t.class_label.is_empty() else t.display_name, "faction": t.faction,
-				"role": t.role})
+				"label": TargetMenu.UNKNOWN_LABEL if unknown else t.class_label if not t.class_label.is_empty() else t.display_name,
+				"faction": t.faction, "role": t.role, "unknown": unknown})
 	return out

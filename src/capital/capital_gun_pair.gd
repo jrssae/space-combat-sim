@@ -2,7 +2,7 @@ class_name CapitalGunPair
 extends CapitalRotor
 ## A pair of guns that turns on a capital's hull (`CapitalGunArcs`): the model its mount names (`rig`), drawn and solid where the
 ## native rows aim it. Built like a rotating section, with a body and a hit surface of its own whose hits are the capital's, but
-## posed by `aim` each tick instead of spinning. Its body's frame stands on the tilting pin with the ship's own axes while the pair
+## posed by `aimed` each tick instead of spinning. Its body's frame stands on the tilting pin with the ship's own axes while the pair
 ## is at rest, so a hit on it is placed on the ship as it was built; its shapes are the model's `collision` (the tilting frame).
 ## A turret's housing, which turns but never tilts, is a second such body beside it (`housing`), with no picture of its own.
 
@@ -82,10 +82,14 @@ func pose_for(hull_xform: Transform3D, _turn: float) -> Transform3D:
 	return hull_xform * held(_now)
 
 
-func step(delta: float) -> void:
+func take(turn: float, near: bool, pose: Transform3D) -> void:
 	_was = _now
 	_now = aimed
-	super.step(delta)
+	super.take(turn, near, pose)
+
+
+func hand_stand(core: Object, body_id: int, index: int) -> void:
+	core.capital_set_rotor_stand(body_id, index, _at, _up, _zero, _trunnion, _unrest, turns_only, aimed)
 
 
 func draw_turn(fraction: float) -> void:
@@ -96,6 +100,16 @@ func draw_turn(fraction: float) -> void:
 	_drawn_size = size
 	visual_pivot.transform = Transform3D(CapitalGunArcs.turned(_up, _zero, turn.x) * size, _at * size)
 	_pitch.rotation = Vector3(turn.y, 0.0, 0.0)
+
+
+## Its picture's two frames on the ship as it is drawn now: what only turns, then what tilts too (`tilts`).
+func picture_poses() -> Array[Transform3D]:
+	return [visual_pivot.transform, visual_pivot.transform * _pitch.transform]
+
+
+## Whether `part` of its picture tilts with the guns.
+func tilts(part: MeshInstance3D) -> bool:
+	return part.get_parent() == _pitch
 
 
 ## What rides on its section's chunk when the ship breaks up: `{shapes, meshes}` as it stands now, the shapes as

@@ -365,3 +365,8 @@ them: record again on purpose, alone, and say so in the commit:
 GUT_SLOW=1 SCS_RECORD_FIXTURES=1 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit \
     -gtest=res://tests/integration/test_weapon_rows_battle.gd
 ```
+
+**M10-T105 added `capital_rotors`** (`test_capital_rotor_parity`): the turning pieces of an Omega, an Asimov, the test cruiser and a
+Primus over 600 ticks at 60 Hz, recorded from the GDScript path (`CapitalRotor.step`) before the core took it over: each piece's
+turn and pose every 30th tick, and on every tick whether its body moved in Jolt. The core has the same turns, the same ticks and the
+same poses, bar a last bit here and there (`libm` against the C runtime's `cosf`). That path is gone, so a new recording would only hold the core to itself.

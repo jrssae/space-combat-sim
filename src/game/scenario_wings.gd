@@ -5,7 +5,7 @@ extends RefCounted
 
 const WING_KEYS: Array[StringName] = [&"name", &"faction", &"leader", &"formation", &"order", &"home", &"flight", &"press",
 		&"members"]
-const CAPITAL_KEYS: Array[StringName] = [&"type", &"name", &"offset", &"forward", &"hangar", &"helm"]
+const CAPITAL_KEYS: Array[StringName] = [&"type", &"name", &"faction", &"offset", &"forward", &"hangar", &"helm"]
 ## A scenario capital's helm (`capitals[].helm`): held where it stands (its guns still free), or its brain's.
 const HELM_HOLD: StringName = &"hold"
 const HELM_FREE: StringName = &"free"
@@ -152,6 +152,9 @@ static func capitals(raw: Variant, source: String) -> Variant:
 		var type: Variant = entry.get("type")
 		if not (type is String) or ShipCatalog.entry_text(StringName(type as String), "role") != "capital":
 			return "%s: type must be a capital in the catalogue, got %s" % [where, JSON.stringify(type)]
+		var faction: Variant = entry.get("faction", String(ShipCatalog.data().faction(StringName(type as String))))
+		if not (faction is String) or not Factions.is_known(StringName(faction as String)):
+			return "%s: faction must be a known faction, got %s" % [where, JSON.stringify(faction)]
 		var offset: Variant = ScenarioValues.vector3(entry.get("offset", [0.0, 0.0, 0.0]))
 		var forward: Variant = ScenarioValues.vector3(entry.get("forward", [0.0, 0.0, -1.0]))
 		if offset == null or forward == null or (forward as Vector3).is_zero_approx():
@@ -160,6 +163,7 @@ static func capitals(raw: Variant, source: String) -> Variant:
 		if not (helm is String) or not CAPITAL_HELMS.has(StringName(helm as String)):
 			return "%s: helm must be one of %s, got %s" % [where, ", ".join(PackedStringArray(CAPITAL_HELMS)), JSON.stringify(helm)]
 		out.append({"type": StringName(type as String), "name": str(entry.get("name", "")),
+				"faction": StringName(faction as String),
 				"offset": offset as Vector3, "forward": forward as Vector3,
 				"hangar": bool(entry.get("hangar", true)), "helm": StringName(helm as String)})
 	return out

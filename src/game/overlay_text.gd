@@ -55,11 +55,12 @@ static func format(s: Dictionary) -> String:
 	return "\n".join(lines)
 
 
-## `TGT NAV BRAVO  1243 m  +12.4 m/s` (positive closing = getting nearer).
+## `TGT NAV BRAVO  1243 m  +12.4 m/s` (positive closing = getting nearer; NAN: no lock to tell it by).
 static func target_line(name: String, range_m: float, closing_mps: float, behind: bool) -> String:
 	if name.is_empty():
 		return "TGT   none"
-	var text := "TGT   %s  %d m  %+.1f m/s" % [name, roundi(range_m), closing_mps]
+	var closing: String = HudLockNote.NO_LOCK if is_nan(closing_mps) else "%+.1f m/s" % closing_mps
+	var text := "TGT   %s  %d m  %s" % [name, roundi(range_m), closing]
 	if behind:
 		text += "  BEHIND"
 	return text

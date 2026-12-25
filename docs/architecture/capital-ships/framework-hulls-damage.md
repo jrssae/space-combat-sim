@@ -47,7 +47,9 @@ src/capital/capital_body.gd        CapitalBody (RigidBody3D): what every capital
                                    jump drive, tier hand-over); CapitalStandin (bench, until T45) and CapitalShip extend it
 src/capital/capital_ship.gd        CapitalShip: a catalogue capital built from its spec and manifest (T05's framework); the build, surfaces
                                    and drive refit are `capital_assembly.gd`, `capital_surfaces.gd`, `capital_propulsion.gd`
-src/capital/capital_rotor.gd       CapitalRotor (AnimatableBody3D): one rotating section, turned about its pivot each tick
+src/capital/capital_rotor.gd       CapitalRotor (AnimatableBody3D): one rotating section, put where the core has it
+src/capital/capital_rotor_rows.gd  CapitalRotorRows: the turning pieces to and from the core
+native/src/rotors.rs               every turning piece's turn, place and nearness; shell: rotor_rows.rs
 src/capital/capital_flight.gd      CapitalFlight (World child, priority -1): every capital through ScsFlightStep in one call
 native/src/capital_helm.rs         the helm (M10-T16, Q70; T07's GDScript CapitalHelm before): heading, velocity and top to a command (§22.10)
 src/capital/capital_propulsion.gd  CapitalPropulsion, pure: the engines as the step's nozzles; the gravitic flight spec (Q51)
@@ -55,6 +57,9 @@ src/capital/capital_sections.gd    CapitalSections, pure: the collision pieces a
 src/capital/capital_damage.gd      CapitalDamage, pure: damage by section (T08, D12.5): states, mounts, engines, bays, power
 src/capital/capital_section.gd     CapitalSection, pure: one section's points, state and what it holds
 src/capital/capital_mount.gd       CapitalMount, pure: one weapon mount's own points and reach
+src/capital/capital_recovery.gd    CapitalRecovery (World child, priority 212): which ships heal, the steps, the shock (D12.11, §22.26)
+src/capital/recovery_console.gd    the `recovery` provider and command
+native/src/damage_store/healing.rs the healing itself: every quiet wound of every ship in one call
 src/capital/capital_console.gd     the `capital` provider and command
 src/capital/hulk_stages.gd         HulkStages, pure: a disabled hull's wind-down (T10, §22.5)
 src/capital/hulk_roster.gd         HulkRoster, pure: the hulks kept, oldest first, and the cap (T10)
@@ -69,18 +74,23 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
   Q51: cruiser 200 km, capital 500 km, dreadnought 1 000 km); its hull points are its sections' (T08, below).
 - **Flight.** The hardpoints' `engines[]` become the step's mains with a stand-in retro at each main's place, pointing the other
   way (`CapitalPropulsion.layout`; an engine on the centre line counts on both sides). A `reaction` spec flies as written: its
-  `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back once it
-  is met; under 3 m/s it coasts rather than turning). A `gravitic` spec flies a copy whose retros and RCS give
-  `gravitic_fraction` of the forward thrust, so the helm pushes along every axis with the bow held. `CapitalFlight` packs each
-  ship's helm command and calls `step_core` once a tick on its own `ScsFlightStep` (the fighters' slots and parity recordings
-  untouched); forces are re-applied every tick, the core adds the frame's pull. The helm's turns are paced to what the torque can
-  stop. Its `capital` brain steers the helm (M10-T16, §22.10) until `set_course` gives it orders; every helm is worked out
-  natively in one call a tick (`ScsSimCore.capital_helm_commands`) and `CapitalFlight` shapes only a disabled hull's command.
+  `pod_retro_thrust` is its retros (0: none, and the helm flips it: it turns toward the change, burns, turns back; under 3 m/s it
+  coasts). A `gravitic` spec flies a copy whose retros and RCS give `gravitic_fraction` of the forward thrust, so the helm pushes along
+  every axis with the bow held. A gravitic hull with no `engines[]` (the Shadows') is its own drive (`HULL_DRIVE`), weakened only with its
+  reactors. A `handling` row in `capitals.json` sets its turning and thrust (`CapitalHandling`). `CapitalFlight` packs each ship's helm
+  command and calls `step_core` once a tick on its own `ScsFlightStep`; forces are re-applied every tick, the core adds the frame's pull.
+  The helm's turns are paced to what the torque can stop. Its `capital` brain steers the helm (M10-T16, §22.10) until `set_course` gives
+  it orders; every helm is worked out natively in one call a tick (`ScsSimCore.capital_helm_commands`) and `CapitalFlight` shapes only a
+  disabled hull's command.
 - **Rotating sections.** Each rotating piece is a `CapitalRotor`: a kinematic body under the capital but placed by script
   (`top_level`), aimed one tick ahead of the hull (its velocity and spin) so the two move together through Jolt's step, its
   collision the piece's sections in its own frame, no collision with its own hull. Its picture turns on a pivot under the hull,
   interpolated each frame. A rebase or the tier's return puts it beside the hull as a teleport (static, placed, kinematic again),
-  as the station's drum. Its `Damageable` shares the capital's hull points and passes its signals on. Its break-up chunk draws
+  as the station's drum. The core works it out (`rotors.rs`), one row a piece: `CapitalFlight` has every piece in play turned in
+  one call before Jolt's step (`CapitalRotorRows.turn_on`: the turn, the place one tick on, and whether its body moves in Jolt, by
+  the player's distance) and the bodies take the answer on the main thread. The tier turns the same rows, so a drum has one turn
+  near and far, kept when its body comes back or breaks up (`take_turns`). A turning gun (`CapitalGunPair`) is such a row, posed
+  by its aim. Its `Damageable` shares the capital's hull points and passes its signals on. Its break-up chunk draws
   with its own piece's maps (`MeshAssets.chunk_mesh`'s `piece`).
 - **Hit volumes in the core.** The hull's and each rotor's section volumes, with the convex hulls they are fitted to, are the
   bodies' surfaces (`ScsSimCore.set_surface`, §20.1; the rotor named by its hull): the hit sweep lands bolts on the shape Jolt
@@ -88,7 +98,8 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
   volume the core's sweep entered first (`hit_bolts` returns it per pair, T08; `HitInfo.volume`), a ram's by its point
   (`CapitalSections.section_at`); `section_hit` says which.
 - **Damage by what is hit (T08, D12.5, Q53; T65, Q72).** No armour: each section holds its `hull_share` of the hull's points,
-  and the `Damageable`'s `hit_router` (the hull's and each rotor's) sends every hit to `CapitalDamage`. Only the part hit takes
+  times its kind's `section_toughness` (T90: a bridge and a fuel section five times), so the sections' points add up to more than the hull's
+  and only a section's own share left says how it stands; and the `Damageable`'s `hit_router` (the hull's and each rotor's) sends every hit to `CapitalDamage`. Only the part hit takes
   it: a live weapon mount within reach (10 m, or its barrel's length), an engine's nozzle or a bay's mouth (`CapitalPart`, their
   own points: `mount_hit_points`, `engine_hit_points`, `bay_hit_points`), or the bridge or reactor section itself, takes the full
   damage and the hull's total `subsystem_hull_share` (half) of it; any other hit lowers the section it lands in and the total; a
@@ -103,18 +114,27 @@ src/capital/capital_tip_lights.gd  CapitalTipLights: the points at its masts' an
   on both, scaled by the power); `mount_works`, `bay_works`, `damage.fire_rate()`, `damage.is_disabled` (the one source of
   disabled status) and the signals `section_changed`, `mount_lost`, `part_lost`, `disabled`, `blew` are what T09 to T18 build
   on. All of it runs per event in GDScript (about 6 us a hit); the native change is the sweep's volume column.
+- **Healing, and coming back from a withdrawal** (D12.11, Q307, Q308, Q313): [healing](healing.md) (§22.26).
+- **Shock** (D12.11). A ship of a faction in `shock.factions` that loses a section is in shock for `hold_s` (8 s), and another
+  section lost starts the time again. It drifts: no thrust, no turning command, flight assist off, near (the helm) and in the tier
+  (its row), flown by its brain or by the player (`capital_set_drift`). Its guns, launchers, batteries and beams hold their fire
+  (`stun`, apart from a mission's `hold`, which outlives it). Its brain thinks on, so course and target are there when it ends;
+  its fighters still launch, and it lays no mines. A repair or the loss of its power ends the shock.
 - **The tier.** A capital beyond the radius is a capital row (§17.14) holding `cruise_velocity`, the velocity its helm holds;
   parked, hull and rotors leave Jolt and the flight step; promoted, it comes back where its row is with the rotors placed.
 - **Jump points.** `can_open_jump_point` per hull type (Q22; the test cruiser can, as a test hull); `open_own_point(pool)` opens
   a point at its `jump_point` anchor, sized for its anchor's mouth, held by it (hold range a length past the anchor) and
   collapsing as M6-T23 says; its drive recharges by class (`CapitalData`).
-- **Per tick and per event.** Native: the helm (M10-T16), the flight step, the surfaces, the rams. GDScript per tick and per
-  capital: the rotors' placing, the wind-down and the flight's packing.
+- **Per tick and per event.** Native: the helm (M10-T16), the flight step, the surfaces, the rams, the
+  turning pieces. GDScript per tick and per capital: moving the rotors' bodies, the wind-down and the flight's packing.
 - **Console.** Command `capital [info|list|spawn|helm|jump|focus|sections|damage]`, provider `capital` (`info.md`).
 - **Tests.** `test_capital_propulsion`, `test_capital_helm`, `test_capital_sections` (unit); `test_capital_ship` (the main
   scene: the body and damping, both drives flown natively, a flip, a rebase, the tier hand-over, a ram on the bow, a held point,
-  the console); `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
+  the console); Rust `rotors::tests` and `test_capital_rotor_parity`, `test_rotor_core`; `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
   reactor lost, a drifting hulk, the magazine blowing, the console).
+  Healing and shock: Rust `damage_store::tests::healing`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on
+  the store and its copies, the data), `test_capital_recovery` (in the world: near and far, the limit, a retreat that holds, the
+  shock, the console), `test_healing_threads` (1 and 6 threads and `delayed` alike).
 - **Known gaps.** A rotor is kinematic, so as heavy as the world to Jolt: a capital ramming another's rotor is stopped as by a
   wall, and a ram on a rotor takes the rotor's motion but not its skin's own turn (a few m/s at the test hull). The tier's
   capital law caps at 2 m/s^2 whatever the hull. Engines with unequal shares fly as equal until the step takes a thrust per
@@ -200,7 +220,7 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
   | capital_test_cruiser | 20000 | 1.0 | 1.0 | 1800 | 1000 m | 900 m | 770 m |
   | ea_hyperion | 17000 | 0.71 | 0.27 | 1220 | 1300 m | 1150 m | 920 m |
   | ea_omega | 30000 | 1.0 | 1.0 | 4500 | 2500 m | 2350 m | 2150 m |
-  | ea_nova | 36000 | 1.0 | 0.64 | 4800 | 2800 m | 2640 m | 2430 m |
+  | ea_nova | 45000 | 1.0 | 1.0 | 7500 | 3500 m | 3340 m | 3130 m |
   | ea_warlock (for scale) | 45000 | 1.48 | 1.22 | 9120 | 3860 m | 3700 m | 3490 m |
 
   Civilians keep `civilian_death` (400 at the centre, 300 m; the tankers 600 at 375 m).
@@ -273,7 +293,7 @@ src/ai/tier_director.gd             a disabled capital demoted as a hulk row; ma
 - **The lights.** On the loss its hull's and rotors' glowing surfaces (a `StandardMaterial3D` with emission, a shader with
   `emission_energy` or the sheen's `glow_energy`) get copies of their materials as surface overrides, and `_process` sets their
   strength to the stage's lights level while it changes; whole again (`Damageable.restore`), the shared materials come back. The
-  copies do not follow a later `texture_detail` change, and a hulk drawn as a far hull in the tier (`FarHulls`) shares the lit mesh.
+  copies do not follow a later `texture_detail` change. In the tier a hulk has a dark look of its own (`FarHulls.class_of_capital`, §17.14).
 - **Rows.** In the low-attention tier it is a `FLAG_HULK` row (§17.14): no force, no brain, never removed for being idle, its cruise
   ignored, the pull still on it. A hulk demoted goes cold at once (`settle_as_hulk`); one disabled while in the tier has its row
   marked (`TierDirector.mark_hulk`) and goes cold; promoted, its own damage keeps it a hulk. The drift is native already (Jolt near,
@@ -309,13 +329,13 @@ until T45 replaces it).
 - **The plan.** `CapitalBreakup.from_ship` reads the dying ship once: its sections (kind, box, state), each section's break-up
   chunk (`hardpoints.json` `chunks[]`: offset, piece; a rotor's chunk turned as the rotor stopped) and collision piece, and its
   class's row of `breakup` in `data/capitals/capitals.json`. `BreakupPlan.for_sections` (pure, seeded from the ship's name and
-  type, so a death plays the same with any thread count) orders the sections: the one that blew first (else the one the
-  killing hit named or landed nearest, else, for a death with no point, the reactor, as T09's death blast was), the rest
+  type) orders the sections: the one that blew first (else the one the
+  killing hit named or landed nearest, else, for a death with no point, the reactor), the rest
   outward from it nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each section blows as
   it goes: an explosive kind with its `blasts.sections` row, any other with the class's `structure` row
   (`BlastTable.capital_section`, scaled to the hull as the death is), a section that already blew with none. `one_blast` (the
-  ancients) makes the death one blast, the reactor's row, and the rest come apart silently. `StagedWreck` (M3's, now with
-  per-chunk poses) holds what has not gone yet on the ship's last motion.
+  ancients) makes the death one blast, the reactor's row, and the rest come apart silently. `breakup.no_pieces`
+  hulls leave no chunks. `StagedWreck` holds what has not gone yet on the ship's last motion.
 - **Playing it.** `CapitalWrecks` (a `World` child, physics priority 205: after the hit resolver, before the rams) advances
   every plan each tick. A section that lets go releases its `CapitalChunk`, sets off its blast through `BlastResolver` (a D12.6
   blast in the native batch: it hurts, pushes, sets off mines and chains like any other) and draws it at its level of

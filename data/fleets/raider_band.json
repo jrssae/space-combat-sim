@@ -1,0 +1,8 @@
+{"id": "raider_band", "name": "Raider band", "faction": "raiders",
+ "text": "Two strike carriers with every cradle full of Delta-Vs, and two packs more already flying.",
+ "capitals": [
+   {"type": "raider_strike_carrier", "offset": [-450, 0, 0]},
+   {"type": "raider_strike_carrier", "offset": [450, 100, 200]}],
+ "wings": [
+   {"type": "raider_fighter", "count": 6, "offset": [500, 100, -900]},
+   {"type": "raider_fighter", "count": 6, "offset": [-500, 100, -900]}]}

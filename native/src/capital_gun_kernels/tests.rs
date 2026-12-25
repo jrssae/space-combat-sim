@@ -14,6 +14,7 @@ mod hinged;
 mod orders;
 mod piloted;
 mod speeding;
+mod stealth;
 
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 const DT: f64 = 1.0 / 60.0;

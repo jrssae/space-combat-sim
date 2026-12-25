@@ -14,7 +14,7 @@ const MIN_LENGTH_PER_NOZZLE: float = 3.0
 var output: FlightOutput = null
 
 
-# The free-flight ships with a ship's own plumes: a capital draws its drive's (`CapitalDrive`).
+# The free-flight ships with a ship's own plumes: a capital draws its engines' (`CapitalPlumes`).
 func _pooled_types() -> Array[StringName]:
 	return FreeFlightShips.types().filter(func(type: StringName) -> bool: return not ShipCatalog.is_capital(type))
 
@@ -27,7 +27,7 @@ func _source() -> FlightOutput:
 func _visuals(spec: ShipSpec, layout: ThrusterLayout, as_instanced: bool) -> ThrusterVisuals:
 	var made := ThrusterVisuals.new()
 	made.instanced = as_instanced
-	made.main_plumes = not CapitalPropulsion.is_gravitic(spec)
+	made.main_plumes = spec.main_plumes
 	made.main_length_m *= spec.main_plume_scale
 	made.main_radius_m *= spec.main_plume_scale
 	add_child_autofree(made)

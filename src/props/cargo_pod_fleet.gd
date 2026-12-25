@@ -45,6 +45,7 @@ var _poll_s: float = 0.0
 var _raided: bool = false
 var _frame_parent: Node3D = null
 var _made: int = 0
+var _visits: int = 0
 
 
 ## The station's pods, on its frame, heeding its crew's alarms (if it has a crew).
@@ -83,10 +84,10 @@ func _physics_process(delta: float) -> void:
 	if gate == null and station != null and station.cargo_doors != null:
 		gate = station.cargo_doors.gate
 	if gate != null:
-		var flags: int = 0
+		var crafts: Array[CargoPodMotion] = []
 		for craft: CargoPodCraft in pods:
-			flags |= gate.rule_craft(craft.motion)
-		gate.report(self, flags)
+			crafts.append(craft.motion)
+		gate.report(self, gate.rule_crafts(crafts))
 	var home: Array[CargoPodCraft] = []
 	for i: int in pods.size():
 		pods[i].advance(delta, held_in or _raided)
@@ -106,6 +107,14 @@ func free_capacity() -> int:
 func note_raider() -> void:
 	raid.note(now_s())
 	_raided = true
+
+
+## The seed of the next freighter's crew (`CargoCrewHand`): the session's and how many came before it, so every visit differs and a
+## session played again is the same.
+func next_crew_seed() -> int:
+	_visits += 1
+	var services: GameServices = station.services if station != null else null
+	return hash([services.scenario_seed if services != null else 0, "cargo crew", _visits])
 
 
 ## Whether raiders hold the pods up now.
@@ -188,7 +197,8 @@ func _watch_raiders() -> void:
 
 func _register_console() -> void:
 	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
-		&"count": {"get": func() -> int: return pods.size(), "type": TYPE_INT, "doc": "Cargo pods out of or in the cargo bay now (each freighter's crew and the cargo scene's)"},
+		&"count": {"get": func() -> int: return pods.size(), "type": TYPE_INT,
+				"doc": "Cargo pods out of or in the cargo bay now (each freighter's crew and the cargo scene's)"},
 		&"hidden": {"get": hidden_count, "type": TYPE_INT, "doc": "Cargo pods inside the cargo bay's wall"},
 		&"held": {"get": func() -> bool: return held_in, "type": TYPE_BOOL, "doc": "pods hide holds them inside until pods show"},
 		&"scene": {"get": func() -> String: return "%d pods in the cargo scene%s" % [cargo.own_pods.size() if cargo != null else 0,
@@ -197,7 +207,10 @@ func _register_console() -> void:
 		&"jobs": {"get": _jobs_text, "doc": "Each pod: what it is doing, and its arms (reach 0..1, jaws 1 open to 0 shut)"},
 	}), self)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"The station's cargo pods (M7-T34), which carry every freighter's cargo between it and the cargo bay (traffic freighter): info (each pod's phase and arms), hide (every pod goes home and stays), show (they go out again), cargo [n|off|view|bayview] (a Saturn 3 backed in at the cargo bay's hold point and n cargo pods, default 5, shuttling between it and the bay; off removes them; view and bayview put the player where they can be seen)",
+			"The station's cargo pods (M7-T34), which carry every freighter's cargo between it and the cargo bay (traffic freighter): "
+			+ "info (each pod's phase and arms), hide (every pod goes home and stays), show (they go out again), "
+			+ "cargo [n|off|view|bayview] (a Saturn 3 backed in at the cargo bay's hold point and n cargo pods, default 5, shuttling "
+			+ "between it and the bay; off removes them; view and bayview put the player where they can be seen)",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"a")]), _cmd_pods, self)
 
 

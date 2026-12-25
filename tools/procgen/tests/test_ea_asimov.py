@@ -32,10 +32,11 @@ from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_asimov as asi
 from tools.procgen.parts import ea_asimov_fidelity as fid
 from tools.procgen.styles import ea_asimov as st
-from tools.procgen.tests import bay_interiors
+from tools.procgen.tests import bay_interiors, mesh_checks
 from tools.procgen.tests import convex_gap as cg
 from tools.procgen.tests import test_ea_craft_bay_clearance as bay
 from tools.procgen.tests.budget_table import read_budgets
+from tools.refview import hull_gates
 from tools.refview.sections import PASS_IOU, section_score
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -124,12 +125,21 @@ class AsimovBuildTests(unittest.TestCase):
         self.assertEqual(pieces["band"]["axis"], [0.0, 0.0, 1.0])
         self.assertAlmostEqual(pieces["band"]["spin_rad_s"], ea.BAND_SPIN_RAD_S)
 
+    def test_its_far_meshes_are_light_and_hold_its_outline(self) -> None:
+        """The band and the core's bowl are bare one-sided skins, which once made far meshes heavier than the hull."""
+        for name, piece in self.manifest["pieces"].items():
+            mesh = piece["mesh"]
+            self.assertEqual(len(mesh["lods"]), 1, name)
+            self.assertLess(mesh["lods"][0]["triangles"], min(3000, mesh["triangles"]), name)
+            mesh_checks.assert_far_mesh_holds(self, self.dir, mesh, self.manifest["dimensions_m"]["length"], name)
+
     def test_unarmed_with_four_engines_and_its_lights(self) -> None:
         self.assertEqual(loadout.problems(self.hp, loadout.read(), "ea_asimov"), [])
         self.assertEqual(self.hp["weapons"], [])
         self.assertEqual(loadout.read()["hulls"]["ea_asimov"]["launches"], {"ea_shuttle": 1, "ea_atmo_shuttle": 1}, "its two shuttles (Q84)")
         self.assertEqual(len(self.hp["engines"]), 4)
         self.assertAlmostEqual(sum(e["share"] for e in self.hp["engines"]), 1.0)
+        self.assertEqual(hull_gates.painted_engine_light(self.dir, self.hp), {}, "its nozzles are dark until the game lights them")
         roles = sorted(light["role"] for light in self.hp["lights"])
         self.assertEqual(roles, ["bay", "beacon", "beacon", "port", "starboard", "top"])
 

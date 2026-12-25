@@ -7,9 +7,10 @@
 use godot::builtin::{Basis, Vector3};
 
 use crate::crossing_kernels::{self as cross_k, Crossing};
-use crate::friend_lane::{Asker, FriendLane, Sides, Wait};
+use crate::friend_lane::{Asker, FriendLane, Sides, Wait, enters_body};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
+use crate::stealth;
 use crate::surface::{into_body, sweep};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
 
@@ -72,6 +73,12 @@ pub struct Beam {
     /// None: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
     pub spec: BeamSpec,
+    /// A small emitter against small craft: it takes ships before capitals and leaves its brain's order to the big ones (never its
+    /// pilot's word), and of the ships it holds one the fewest of its ship's other small emitters are on.
+    pub small_craft: bool,
+    /// It swings so wide that its own ship can stand in its line: it holds no target behind its own hull, and never burns through
+    /// it (one that is on goes off until its line is clear). The other emitters' arcs keep clear of the hull by themselves.
+    pub past_own_hull: bool,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
     pub works: bool,
     /// Its ship's rate of fire, 0 to 1 (half on last orders with the bridge lost).
@@ -110,6 +117,8 @@ impl Beam {
             crossing: None,
             trigger: None,
             spec,
+            small_craft: false,
+            past_own_hull: false,
             works: true,
             rate: 1.0,
             phase: READY,
@@ -121,6 +130,13 @@ impl Beam {
             passed: 0,
             wait: Wait::default(),
         }
+    }
+
+    // It goes off with its time on not used up: charged still, it keeps what is left.
+    fn stay_charged(&mut self) {
+        self.phase = CHARGING;
+        self.left_s = self.timer;
+        self.timer = 0.0;
     }
 
     // Its time on is over, all of it used or given up: it recharges.
@@ -196,7 +212,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     hits: &mut Vec<BeamHit>,
     draws: &mut Vec<BeamDraw>,
 ) {
-    for (i, b) in beams.iter_mut().enumerate() {
+    for i in 0..beams.len() {
+        let (before, rest) = beams.split_at_mut(i);
+        let Some((b, after)) = rest.split_first_mut() else {
+            break;
+        };
+        let others = Others { before, after };
         let o = owner_of[i] as usize;
         let Some(owner) = owners.get(o) else {
             continue;
@@ -218,7 +239,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         if let Some(t) = b.trigger {
             let bow = xform(&basis, Vector3::new(0.0, 0.0, -1.0));
             let selected = (t.target != 0 && !owner.bodies.contains(&t.target)).then(|| (world.row_of)(t.target)).flatten();
-            let ahead = selected.is_some_and(|j| dot(sub(world.rows.positions[j], origin), bow) > 0.0);
+            // At a hostile stealthy ship without a lock the pilot aims by eye.
+            let by_eye = |j: usize| hostile(world, world.rows.faction_ix[r], world.rows.seen_ix(j, world.rows.faction_ix[r])) && !stealth::locks(world.rows, r, j);
+            let ahead = selected.is_some_and(|j| dot(sub(world.rows.positions[j], origin), bow) > 0.0 && !by_eye(j));
             b.target = if ahead { t.target } else { 0 };
         } else if b.target != 0 && !bears(b, owner, world, r, &basis, from, b.target) {
             b.target = 0;
@@ -246,12 +269,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         {
             b.target = owner.order; // the one its pilot selected, before each shot
         } else if b.phase == READY && b.target == 0 {
-            b.target = choose(b, owner, world, r, &basis, from);
-        } else if b.phase == READY && holds_disabled(world, b.target) {
-            // A disabled hull it holds gives way to anything live before each shot (M10-T14 review): a ready emitter charges
-            // at once, so this looks every time, not on the pick beat.
+            b.target = choose(b, owner, world, r, &basis, from, &others);
+        } else if b.phase == READY && gives_way(b, owner, world) {
+            // What it holds gives way to a better target before each shot (M10-T14 review): a ready emitter charges at once, so
+            // this looks every time, not on the pick beat.
             b.pick_wait = 0;
-            let better = choose(b, owner, world, r, &basis, from);
+            let better = choose(b, owner, world, r, &basis, from, &others);
             if better != 0 {
                 b.target = better;
             }
@@ -267,10 +290,13 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             let at = target_at(world, b.target, aim);
             b.aim = cross_k::direction(b.local_at, at.map(|at| c.range_m(&basis, origin, at)));
         } else {
-            let reachable = |d: &Vector3| b.trigger.is_none() || f64::from(dot(*d, b.local_fwd)) >= b.arc_cos;
+            let reachable = |d: &Vector3| {
+                b.trigger.is_none() || (f64::from(dot(*d, b.local_fwd)) >= b.arc_cos && !own_hull_along(b, owner, world, from, xform(&basis, *d)))
+            };
             let wanted = target_dir(world, &basis, from, b.target, aim).filter(reachable).unwrap_or(rest);
             b.aim = turned(b.aim, wanted, b.spec.turn_rad_s * dt);
         }
+        let own_hull = b.phase != COOLING && own_hull_along(b, owner, world, from, normalized(xform(&basis, b.aim)));
         match b.phase {
             COOLING => {
                 b.timer -= dt * b.rate;
@@ -280,9 +306,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             READY => {
-                if b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b, aim), |t| t.held) {
+                if !own_hull && b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b, aim), |t| t.held) {
                     if friend_in_line(b, lane, owner, world, r, &basis, from) {
-                        hold(b, lane, owner, world, r, &basis, from);
+                        hold(b, lane, owner, world, r, &basis, from, &others);
                         continue;
                     }
                     b.phase = CHARGING;
@@ -306,10 +332,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                         hit: false,
                     });
                     // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
-                    let on_line = b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b, aim);
+                    let on_line = !own_hull && (b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b, aim));
                     if b.timer <= TIMER_EPS && on_line {
                         if friend_in_line(b, lane, owner, world, r, &basis, from) {
-                            hold(b, lane, owner, world, r, &basis, from);
+                            hold(b, lane, owner, world, r, &basis, from, &others);
                             continue;
                         }
                         b.wait.fired();
@@ -326,10 +352,12 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             FIRING => {
+                if own_hull {
+                    b.stay_charged(); // it swept onto its own ship: on again once it is past
+                    continue;
+                }
                 if friend_in_line(b, lane, owner, world, r, &basis, from) {
-                    b.phase = CHARGING; // charged still: it is on again as soon as the line is clear
-                    b.left_s = b.timer;
-                    b.timer = 0.0;
+                    b.stay_charged(); // it is on again as soon as the line is clear
                     b.wait.hold();
                     continue;
                 }
@@ -352,6 +380,11 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             _ => b.phase = READY,
         }
     }
+}
+
+// Whether its own ship stands in the line of an emitter that can swing onto it, from `from` along unit `dir` (World).
+fn own_hull_along<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &BeamWorld<'_, F>, from: Vector3, dir: Vector3) -> bool {
+    b.past_own_hull && owner.bodies.iter().any(|&body| enters_body(world.rows, body, (world.row_of)(body), from, add(from, scale(dir, b.spec.range_m as f32))))
 }
 
 // Whether a friend is in emitter `b`'s line, short of where it stops; one on its pilot's trigger never asks.
@@ -392,7 +425,17 @@ fn meets_friend<F: Fn(i64) -> Option<usize>>(
 
 // Emitter `b` holds for a friend in its line: one that turns takes the best target it holds with a clear line, on its pick beat,
 // and otherwise keeps its own and waits.
-fn hold<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner: &Owner, world: &BeamWorld<'_, F>, r: usize, basis: &Basis, from: Vector3) {
+#[allow(clippy::too_many_arguments)]
+fn hold<F: Fn(i64) -> Option<usize>>(
+    b: &mut Beam,
+    lane: &mut FriendLane,
+    owner: &Owner,
+    world: &BeamWorld<'_, F>,
+    r: usize,
+    basis: &Basis,
+    from: Vector3,
+    others: &Others<'_>,
+) {
     if b.wait.hold() {
         b.pick_wait = 0;
     }
@@ -409,7 +452,7 @@ fn hold<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner:
         let dir = unit_or_zero(sub(rows.positions[j], from));
         rows.flags[j] & FLAG_DISABLED == 0 && !meets_friend(b, lane, owner, world, r, from, dir, Some(j))
     };
-    let found = nearest(b, owner, world, r, basis, from, clear);
+    let found = nearest(b, owner, world, r, basis, from, others, clear);
     if found != 0 {
         if b.passed == 0 {
             b.passed = b.target;
@@ -602,6 +645,9 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     ) {
         return false;
     }
+    if !stealth::locks(rows, r, j) {
+        return false;
+    }
     let rel = sub(rows.positions[j], from);
     let d = f64::from(length(rel));
     if d - rows.radii[j] > b.spec.range_m {
@@ -611,7 +657,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
         let middle = add(xform_inv(basis, rel), sub(b.local_at, cross_k::middle(b.local_at)));
         return f64::from(dot(unit_or_zero(middle), b.local_fwd)) >= b.arc_cos;
     }
-    d < 1e-6 || f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd)) >= b.arc_cos
+    d < 1e-6 || (f64::from(dot(normalized(xform_inv(basis, rel)), b.local_fwd)) >= b.arc_cos && !own_hull_along(b, owner, world, from, normalized(rel)))
 }
 
 fn hostile<F: Fn(i64) -> Option<usize>>(
@@ -624,7 +670,8 @@ fn hostile<F: Fn(i64) -> Option<usize>>(
 }
 
 // The target emitter `b` takes when it has none: its brain's order when that bears, else (on its staggered pick tick) the
-// nearest live capital it can hold, else the nearest live ship, else a disabled hull. 0: none; it looks again `PICK_EVERY` ticks later.
+// best of `nearest`. 0: none; it looks again `PICK_EVERY` ticks later. A small emitter leaves the order to the big ones.
+#[allow(clippy::too_many_arguments)]
 fn choose<F: Fn(i64) -> Option<usize>>(
     b: &mut Beam,
     owner: &Owner,
@@ -632,8 +679,9 @@ fn choose<F: Fn(i64) -> Option<usize>>(
     r: usize,
     basis: &Basis,
     from: Vector3,
+    others: &Others<'_>,
 ) -> i64 {
-    if owner.order != 0 && bears(b, owner, world, r, basis, from, owner.order) {
+    if owner.order != 0 && !b.small_craft && bears(b, owner, world, r, basis, from, owner.order) {
         return owner.order;
     }
     if b.pick_wait > 0 {
@@ -641,10 +689,12 @@ fn choose<F: Fn(i64) -> Option<usize>>(
         return 0;
     }
     b.pick_wait = PICK_EVERY - 1;
-    nearest(b, owner, world, r, basis, from, |_| true)
+    nearest(b, owner, world, r, basis, from, others, |_| true)
 }
 
-// The body emitter `b` holds best of those `clear` accepts: a disabled hull last, then capitals before ships, nearest first. 0: none.
+// The body emitter `b` holds best of those `clear` accepts: a disabled hull last, then capitals before ships, nearest first. For
+// a small emitter ships come before capitals, and of the ships those the fewest of its ship's `others` hold. 0: none.
+#[allow(clippy::too_many_arguments)]
 fn nearest<F: Fn(i64) -> Option<usize>>(
     b: &Beam,
     owner: &Owner,
@@ -652,27 +702,51 @@ fn nearest<F: Fn(i64) -> Option<usize>>(
     r: usize,
     basis: &Basis,
     from: Vector3,
+    others: &Others<'_>,
     mut clear: impl FnMut(usize) -> bool,
 ) -> i64 {
     let rows = world.rows;
-    let mut best: Option<((bool, bool), f32, usize)> = None;
+    let taken: Vec<i64> = others.held_beside(b);
+    let mut best: Option<((bool, bool, usize), f32, usize)> = None;
     for &h in world.hull_rows {
         let j = h as usize;
         if !takes(b, owner, world, r, basis, from, j) {
             continue;
         }
-        let small = (rows.flags[j] & FLAG_DISABLED != 0, rows.kinds[j] != KIND_CAPITAL);
+        let second = (rows.kinds[j] == KIND_CAPITAL) == b.small_craft;
+        let shared = taken.iter().filter(|&&t| t == rows.body_ids[j]).count();
+        let rank = (rows.flags[j] & FLAG_DISABLED != 0, second, shared);
         let d = dist_sq(rows.positions[j], from);
-        if best.is_none_or(|(bs, bd, _)| (small, d) < (bs, bd)) && clear(j) {
-            best = Some((small, d, j));
+        if best.is_none_or(|(bs, bd, _)| (rank, d) < (bs, bd)) && clear(j) {
+            best = Some((rank, d, j));
         }
     }
     best.map_or(0, |(_, _, j)| rows.body_ids[j])
 }
 
-// Whether body `target` is a disabled hull (`FLAG_DISABLED`).
-fn holds_disabled<F: Fn(i64) -> Option<usize>>(world: &BeamWorld<'_, F>, target: i64) -> bool {
-    target != 0 && (world.row_of)(target).is_some_and(|j| world.rows.flags[j] & FLAG_DISABLED != 0)
+// Whether what emitter `b` holds gives way to a better target: a disabled hull, or a capital a small emitter has for want of ships
+// (not the one its pilot selected).
+fn gives_way<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &BeamWorld<'_, F>) -> bool {
+    let spare = b.small_craft && !(owner.fire.on_target && b.target == owner.order);
+    b.target != 0
+        && (world.row_of)(b.target).is_some_and(|j| world.rows.flags[j] & FLAG_DISABLED != 0 || (spare && world.rows.kinds[j] == KIND_CAPITAL))
+}
+
+// Every emitter but the one at work.
+struct Others<'a> {
+    before: &'a [Beam],
+    after: &'a [Beam],
+}
+
+impl Others<'_> {
+    // The targets the other small emitters of `own`'s ship hold, none for a big one. It walks every beam: only for a pick that is due.
+    fn held_beside(&self, own: &Beam) -> Vec<i64> {
+        if !own.small_craft {
+            return Vec::new();
+        }
+        let beside = self.before.iter().chain(self.after).filter(|b| b.owner == own.owner && b.small_craft && b.works && b.target != 0);
+        beside.map(|b| b.target).collect()
+    }
 }
 
 // `v` as a unit vector, zero when it has no length.

@@ -168,6 +168,7 @@ and `Main` before `World`'s children. Jolt steps after the last node.
 | 200 | `HitResolver` | the hit sweep | `src/combat/hit_resolver.gd:32` |
 | 205 | `CapitalWrecks`, `PlanetImpact` | capital break-ups; a ship that hits a planet | `src/capital/capital_wrecks.gd:21`, `src/world/planet_impact.gd:10` |
 | 210 | `RamResolver` | collisions | `src/combat/ram_resolver.gd:55` |
+| 212 | `CapitalRecovery` | capitals heal; a Shadow ship's shock | `src/capital/capital_recovery.gd:16` |
 | 290 | `WingDirector` | wing orders, after the losses | `src/game/wing_director.gd:47` |
 | 300 | `WaveDirector` | waves | `src/game/wave_director.gd:46` |
 | 400 | `MissionRunner` | the mission's triggers and steps | `src/mission/mission_runner.gd:30` |

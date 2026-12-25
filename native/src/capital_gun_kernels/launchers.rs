@@ -1,7 +1,8 @@
 //! Missile and torpedo launchers: an AI's launch at its target, a pilot's launch on the trigger, and the guidance of every round
 //! in flight. A pilot's launcher fires whatever lies ahead and wherever its target is: the round leaves clear of its own hull, turns
 //! onto its target (none: along the bow) and only then flies as every other round does. So does any round that speeds up: it uses
-//! its sharp turn while it is slow.
+//! its sharp turn while it is slow. A round at a stealthy ship flies straight on while its side has no lock, and homes again with
+//! one, or once it is near (`stealth::guides`).
 
 use godot::builtin::{Basis, Vector3};
 
@@ -10,6 +11,7 @@ use super::Missile;
 use crate::friend_lane::FriendLane;
 use crate::round_pace::Pace;
 use crate::rows::{Bolts, FLAG_SHELTERED, Rows, Thrust};
+use crate::stealth;
 use crate::turret_kernels as tk;
 use crate::v3::{add, cross, dot, length, normalized, scale, sub, xform};
 use crate::weapon_kernels::{angle_to, steer, turned_toward};
@@ -159,7 +161,7 @@ pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     let rows = world.rows;
     let mark = selected.filter(|&j| enemy(owner, world, r, j));
     let ship_velocity = rows.velocities[r];
-    let way = mark.map_or(bow_of(basis), |j| lead(world, j, pivot, ship_velocity, &m.spec.pace(), 0.0, m.spec.lifetime_s));
+    let way = mark.filter(|&j| stealth::locks(rows, r, j)).map_or(bow_of(basis), |j| lead(world, j, pivot, ship_velocity, &m.spec.pace(), 0.0, m.spec.lifetime_s));
     let cell = normalized(xform(basis, m.axis));
     let mut out = turned_toward(cell, way, LEAVE_MAX_RAD.min(0.5 * f64::from(angle_to(cell, way))));
     let clear = add(pivot, scale(cell, CELL_CLEAR_M as f32));
@@ -189,6 +191,12 @@ fn in_play(rows: &Rows, j: usize) -> bool {
     j < rows.flags.len() && rows.flags[j] & FLAG_SHELTERED == 0 && live_hull(rows, j)
 }
 
+// Whether round `i` homes on row `j` now, which is in play.
+fn guided<F: Fn(i64) -> Option<usize>>(i: usize, bolts: &Bolts, world: &GunWorld<'_, F>, j: usize) -> bool {
+    world.rows.stealth.levels.is_empty()
+        || stealth::guides(world.rows, (world.row_of)(bolts.shooters[i]), bolts.faction_ix[i], bolts.positions[i], j)
+}
+
 // A round turning onto its way at its turn rate, round its own hull where that lies in between: the lead on its target, or a pilot's
 // bow. Once on it the round is any other: guided, or straight on. Its new velocity; `None` while its target cannot be read.
 fn come_about<F: Fn(i64) -> Option<usize>>(
@@ -208,6 +216,7 @@ fn come_about<F: Fn(i64) -> Option<usize>>(
     if mark.is_none() {
         missile.target = 0;
     }
+    let mark = mark.filter(|&j| guided(i, bolts, world, j));
     let base = add(l.base, world.rest);
     let own = sub(bolts.velocities[i], base);
     let speed = f64::from(length(own));
@@ -219,7 +228,7 @@ fn come_about<F: Fn(i64) -> Option<usize>>(
     let steady = Pace { launch_mps: speed, top_mps: speed, ..Pace::default() };
     let (pace, age_s) = missile.speeding.map_or((steady, 0.0), |s| (s.pace, s.age_s));
     let Some(wish) = mark.map(|j| lead(world, j, at, base, &pace, age_s, COME_ABOUT_LEAD_S)).or(l.bow) else {
-        missile.leaving = None; // its target is gone: straight on
+        missile.leaving = None; // no target, or no lock on it: straight on
         return None;
     };
     let ship = owners.iter().find(|o| o.body == bolts.shooters[i]);
@@ -281,6 +290,9 @@ fn turn<F: Fn(i64) -> Option<usize>>(
     if !in_play(rows, j) {
         missile.target = 0;
         return None;
+    }
+    if !guided(i, bolts, world, j) {
+        return None; // straight on, its target kept for when a lock is back
     }
     // One still speeding up holds its speed against the ship it left.
     let rest = missile.speeding.map_or(world.rest, |s| add(s.base, world.rest));

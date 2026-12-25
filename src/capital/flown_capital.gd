@@ -15,6 +15,7 @@ extends Ship
 ## - **Damage** is the capital's: the `Combatant` holds the capital's own hull and marker. Disabled, it blows up at once rather
 ##   than leave its pilot in a drifting hulk; `reset_to` brings it back whole.
 ## - **Weapons:** `FlownWeapons`: what is locked ahead fires on the trigger, a mode at a time; the rest fires on its own.
+## - **Plumes** are the capital's own (`CapitalPlumes`).
 ## - Third person only: there is no cockpit (`has_cockpit`).
 
 const SCENE: String = "res://src/capital/flown_capital.tscn"
@@ -63,9 +64,13 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 	c.ship = seat
 	c.damageable = cap.damageable
 	c.targetable = cap.targetable
-	c.thrusters = ThrusterVisuals.new()
-	c.thrusters.name = "ThrusterVisuals"
-	seat.get_node(^"Thrusters").add_child(c.thrusters)
+	c.thrusters = CapitalPlumes.of(cap)
+	if c.thrusters != null:
+		c.thrusters.own_ship = true
+	else:
+		c.thrusters = ThrusterVisuals.new()  # a hull with no plumes: nothing is drawn, whoever holds the player's plumes finds a node
+		c.thrusters.name = "ThrusterVisuals"
+		seat.get_node(^"Thrusters").add_child(c.thrusters)
 	c.cannon = PulseCannon.new()
 	c.cannon.name = "PulseCannon"
 	seat.get_node(^"Guns").add_child(c.cannon)
@@ -301,10 +306,11 @@ func hostile_target_id() -> int:
 	return id if marker != null and Factions.is_hostile(capital.faction, marker.faction_seen_by(capital.faction)) else 0
 
 
-# Where the auto-track turns the bow: the lead of the mode chosen, or the target itself for a weapon that needs none.
+# Where the auto-track turns the bow: the lead of the mode chosen, or the target itself for a weapon that needs none; nowhere without a
+# lock on a stealthy enemy.
 func _lead_offset() -> Vector3:
 	var readout: TargetReadout = targeting.selected_readout()
-	if readout == null:
+	if readout == null or not readout.is_locked():
 		return Vector3.ZERO
 	var weapon: WeaponSpec = weapons.lead_spec()
 	if weapon == null:

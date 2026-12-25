@@ -105,7 +105,7 @@ func test_the_box_names_the_part_aimed_at_for_a_kind_of_several() -> void:
 func test_states_and_health_follow_the_damage_model() -> void:
 	var d: CapitalDamage = _damage()
 	assert_eq(CapitalSubsystems.find(CapitalSubsystems.list(d), "bridge")["state"], "intact")
-	d.hit("bridge", Vector3(0.0, 0.0, 150.0), 250.0)  # half of the bridge's 500 points
+	d.hit("bridge", Vector3(0.0, 0.0, 150.0), 0.5 * d.sections["bridge"].max_hp)
 	var bridge: Dictionary = CapitalSubsystems.find(CapitalSubsystems.list(d), "bridge")
 	assert_eq(bridge["state"], "damaged")
 	assert_almost_eq(float(bridge["fraction"]), 0.5, 1e-6)

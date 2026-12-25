@@ -40,7 +40,7 @@ which share one Claude account (Pro). **Lane B** is Thesisus (Max), which takes 
 | 5 | T38 the Frazi and Sentri, T114 the Nial, T93 the Sky Serpent's cockpit | T114 after T111 |
 | 6 | T36 Vorlon transport, T60 Vorlon heavy cruiser, T34 Victory, T41 Shadow fighter and scout, T42 Vorlon fighter | T60 after T36; T34 after T33; T41 after T35; T41 and T42 after T111 |
 | 7 | T56 mining transport (M24), T52 Explorer (M38), T53 the Asimov's review and a bay to dock in, T97 the small civilians' cockpits, T51 the Panama's last checks | T56 after T53 |
-| 8 | T29 Sunhawk, T30 Stormfalcon, T32 Xill, T37 Drakh carrier, T40 Falkosi and Drakh fighters, T59 Warbird | - |
+| 8 | T29 Sunhawk, T30 Stormfalcon, T32 Xill, T37 Drakh carrier, T40 Falkosi and Drakh raiders, T59 Warbird | - |
 | 9 | T68 the Omega's round parts, T81 red bay lamps, T88 with T74 the skin on the older hulls | - |
 | 10 | T107 livery choice, T105 drums in the native core, T164 closed break-up chunks, T151 the old station's leftovers | T164: held for a talk |
 

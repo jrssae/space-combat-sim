@@ -25,8 +25,6 @@ var field_bits: int = 0
 var marker: String = ""
 var marker_index: int = 0
 var marker_colour: Color = Color(0.7, 0.05, 0.04)
-## The hue the hull's engine glow map is recoloured to (alpha 0: the map's own), a faction's `engine_glow` normalised to a peak of 1.
-var engine_tint: Color = Color(0.0, 0.0, 0.0, 0.0)
 
 
 ## FNV-1a, 32 bits, over the UTF-8 bytes of `text` (procgen's `fnv1a32`).
@@ -89,20 +87,9 @@ func with_marking(marking: String, section: Dictionary) -> Livery:
 	return self
 
 
-## A faction's look over this livery (`FactionTable`): its marking and its engine colour. Returns `self`.
+## A faction's look over this livery (`FactionTable`): its marking. Returns `self`.
 func with_faction(table: FactionTable, faction: StringName, section: Dictionary) -> Livery:
-	with_marking(table.marking(faction), section)
-	return with_engine_glow(table.engine_glow(faction))
-
-
-## Recolours the hull's engine glow map to `glow` (a faction's HDR engine colour; alpha 0 for none). Returns `self`.
-func with_engine_glow(glow: Color) -> Livery:
-	engine_tint = Color(0.0, 0.0, 0.0, 0.0)
-	if glow.a > 0.0:
-		var peak: float = maxf(glow.r, maxf(glow.g, glow.b))
-		if peak > 0.0:
-			engine_tint = Color(glow.r / peak, glow.g / peak, glow.b / peak, 1.0)
-	return self
+	return with_marking(table.marking(faction), section)
 
 
 ## The player's own livery until the paint-scheme choice exists: Alpha 01, or the one the hull's table names for its pilot (the crew
@@ -126,8 +113,7 @@ func number_text() -> String:
 
 
 ## Gives `instance` this livery's per-instance shader values (the hull material's `instance uniform`s). The table's colours are
-## linear already, so they go as vectors: the engine turns a Color in an instance uniform linear again (M10-T106). The engine tint
-## is a faction's sRGB Color, as the plumes take it, so it goes as one and is turned linear once.
+## linear already, so they go as vectors: the engine turns a Color in an instance uniform linear again (M10-T106).
 func apply(instance: GeometryInstance3D) -> void:
 	if instance == null:
 		return
@@ -139,7 +125,6 @@ func apply(instance: GeometryInstance3D) -> void:
 	instance.set_instance_shader_parameter(&"livery_number", number)
 	instance.set_instance_shader_parameter(&"livery_marker", marker_index)
 	instance.set_instance_shader_parameter(&"livery_marker_colour", shader_value(marker_colour))
-	instance.set_instance_shader_parameter(&"livery_engine_tint", engine_tint)
 
 
 ## A linear table colour as the shader must receive it: unchanged, as a vector the engine does not convert.

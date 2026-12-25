@@ -8,6 +8,8 @@ use super::*;
 use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
+mod stealth;
+
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 const DT: f64 = 1.0 / 60.0;
 
@@ -340,6 +342,55 @@ fn capitals_come_before_fighters_and_an_order_before_both() {
     assert_eq!(run.beams[0].target, 4, "the brain's order");
 }
 
+// A shooter with three small emitters side by side, a capital ahead and `fighters` nearer.
+fn small_beams(fighters: &[Vector3]) -> Run {
+    let mut bodies = vec![SHOOTER, (2, v(0.0, 0.0, -2500.0), 300.0, 1, 1, LIVE)];
+    bodies.extend(fighters.iter().enumerate().map(|(k, &at)| (3 + k as i64, at, 8.0, 0, 1, LIVE)));
+    let mut run = Run::new(rows_of(&bodies, None), BeamSpec { turn_rad_s: 40f64.to_radians(), cycle_s: 1.5, charge_s: 0.2, ..pulsed() });
+    run.beams[0].small_craft = true;
+    run.beams = vec![run.beams[0].clone(); 3];
+    run.owner_of = vec![0; 3];
+    run.owners[0].order = 2;
+    run
+}
+
+#[test]
+fn small_beams_take_fighters_first_and_part_among_them() {
+    let mut run = small_beams(&[v(100.0, 0.0, -1000.0), v(-100.0, 0.0, -1500.0)]);
+    run.steps(1);
+    let held: Vec<i64> = run.beams.iter().map(|b| b.target).collect();
+    assert_eq!(held, [3, 4, 3], "one each, then the nearer again, never the capital their brain ordered");
+    run.beams[0].works = false;
+    run.beams[2].target = 0;
+    run.beams[2].phase = READY;
+    run.beams[2].pick_wait = 0;
+    run.steps(1);
+    assert_eq!(run.beams[2].target, 3, "a dead mount's target is free");
+}
+
+#[test]
+fn a_small_beam_takes_a_capital_for_want_of_fighters_and_leaves_it_for_one() {
+    let mut run = small_beams(&[]);
+    let (hits, _) = run.steps(60);
+    assert_eq!(hits.len(), 3, "a pulse each");
+    assert!(run.beams.iter().all(|b| b.target == 2));
+    let held = run.beams.clone();
+    run = small_beams(&[v(0.0, 0.0, -1000.0)]);
+    run.beams = held;
+    run.steps(120);
+    assert!(run.beams.iter().all(|b| b.target == 3), "before its next shot");
+}
+
+#[test]
+fn a_small_beam_keeps_to_the_target_its_pilot_selected() {
+    let mut run = small_beams(&[v(0.0, 0.0, -1000.0)]);
+    run.owners[0].fire.on_target = true;
+    run.steps(1);
+    assert!(run.beams.iter().all(|b| b.target == 2));
+    run.steps(300);
+    assert!(run.beams.iter().all(|b| b.target == 2), "a fighter in reach does not draw it off");
+}
+
 #[test]
 fn a_hull_only_piece_stops_a_line_but_is_never_taken_as_a_target() {
     let mut rows = rows_of(
@@ -374,6 +425,50 @@ fn its_own_hull_never_stops_its_beam() {
     let (hits, _) = run.steps(60);
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].row, 1, "it passes through its own volumes");
+}
+
+// A shooter with a hull of its own (`hull`, body 7) whose emitter hangs 20 m under it, looks down and swings almost all round.
+fn wide_swing(target: Vector3, spec: BeamSpec) -> Run {
+    let rows = rows_of(&[(7, Vector3::ZERO, 250.0, 1, 0, LIVE), (2, target, 30.0, 1, 1, LIVE)], Some(hull()));
+    let mut run = Run::new(rows, spec);
+    run.owners[0].body = 7;
+    run.owners[0].bodies = vec![7];
+    let mut beam = Beam::new(7, v(0.0, -20.0, 0.0), v(0.0, -1.0, 0.0), 175f64.to_radians(), spec);
+    beam.past_own_hull = true;
+    run.beams[0] = beam;
+    run
+}
+
+#[test]
+fn an_emitter_that_swings_past_its_own_hull_takes_nothing_behind_it() {
+    let wide = BeamSpec { turn_rad_s: 3.0, ..pulsed() };
+    assert!(!wide_swing(v(0.0, -3000.0, 0.0), wide).steps(120).0.is_empty(), "below: nothing in the way");
+    assert!(!wide_swing(v(3000.0, 100.0, 0.0), wide).steps(120).0.is_empty(), "abeam and a little above: past the hull's side");
+    let mut above = wide_swing(v(600.0, 3000.0, 0.0), wide);
+    assert!(above.steps(120).0.is_empty(), "above: the ship itself is in the way");
+    assert_eq!(above.beams[0].target, 0, "so it does not hold it");
+    above.beams[0].past_own_hull = false;
+    assert!(!above.steps(120).0.is_empty(), "an emitter whose arc is taken as clear asks nothing");
+}
+
+#[test]
+fn a_beam_that_sweeps_onto_its_own_hull_goes_off_and_burns_no_hole_in_it() {
+    let mut run = wide_swing(v(3000.0, -200.0, 0.0), BeamSpec { turn_rad_s: 3.0, on_s: 6.0, ..sustained() });
+    let mut lit = 0;
+    for tick in 0..300 {
+        // The target goes over the ship's back and down its far side.
+        let t = f64::from(tick - 90).clamp(0.0, 180.0).to_radians();
+        run.rows.positions[1] = v((3000.0 * t.cos()) as f32, (3000.0 * t.sin()) as f32 - 200.0, 0.0);
+        let (hits, draws) = run.steps(1);
+        for d in draws.iter().filter(|d| d.phase == FIRING) {
+            lit += 1;
+            assert!(!enters_body(&run.rows, 7, Some(0), d.from, d.to), "tick {tick}: the beam goes through its own ship");
+        }
+        assert!(hits.iter().all(|h| h.row == 1));
+        let overhead = (80.0..=100.0).contains(&t.to_degrees());
+        assert!(!overhead || hits.is_empty(), "tick {tick}: its own hull is between them");
+    }
+    assert!(lit > 10, "it was on ({lit} ticks)");
 }
 
 #[test]

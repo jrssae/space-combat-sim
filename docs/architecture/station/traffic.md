@@ -132,7 +132,7 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   inner doors 145 m short of its back wall (`main_docking_bay_airlock`), the drum's turn asked from the near point on, 45 m/s to
   the far point and 20 m/s from there (M7-T25: a hull's brakes are weaker than the lane's braking plan assumes). Out: the
   reverse, from the void. Freighter: the approach's far point, a stop 700 m
-  short of the hold point, the hold point with the nose away (at most 1800 s: the traffic sends it on when the bots are done),
+  short of the hold point, the hold point with the nose away (at most 2400 s, longer than one pod alone takes over a Saturn 8: the traffic sends it on when the pods are done),
   the far point again; 20 m/s.
 - **`StationTraffic`** starts ships from the pools with the `civilian` profile and a route, marks them `tier_exempt`, and
   steps its own few entries a tick: a transit that ended takes the lane; a docking ship asks the main docking bay's inner
@@ -196,23 +196,44 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
 - **Cargo carried to the cargo bay (T30, maintainer 2026-11-14; the carriers are cargo pods since T34, below).** Any of the five Saturns (`DockingPlan.freighter_types()`;
   the traffic draws hull and unloading or loading from the session seed) holds at the cargo bay while the station's bots carry its
   cargo between it and the bay's back wall; nothing flies by itself.
-  - **Cargo** is the break-up chunks named `pod*` and `tank*` (`FreighterCargo.is_cargo`): a Saturn 3's three pods, a Saturn 4's
-    two pod blocks or tanks, a Saturn 8's four. The transports' blocks of two pods are carried whole (no generator change). The
+  - **Cargo** is the break-up chunks named `pod*` and `tank*` (`FreighterCargo.is_cargo`): a Saturn 3's three boxes, a
+    Saturn 4's four boxes or two tanks, a Saturn 8's eight or four; the arms holding them are the ship's and stay on it. The
     hull is hidden while its cargo is off; the other chunks ride the ship; a pod on the hull is the ship's child, a carried one is
     in the station's frame (with the bots, physics interpolated, stepped after the fleet, `PRIORITY` 50).
   - **`CargoFerryPlan.for_freighter`** (station frame, from the chunks' boxes and the collision shapes not inside a cargo box):
     pods come off nearest the bay first (unloading; loading is the reverse). A pod longer than `LONG_POD_M` (60 m) has two bots,
     at the end toward the bay and the far end, else one; each holds `STANDOFF_M` (8 m) off its end. The pod slides aft clear of
-    mounts in its front (a Saturn 3's pylons), lifts outboard (the first of `LIFTS_M` whose aft sweep keeps `SWEEP_CLEAR_M` from
-    the boxes and the pods still on), slides aft past the stern, eases onto the bay's middle and goes in until wholly behind the
+    mounts in its front (a Saturn 3's pylons), a tank backs out of a socket round its end (a Saturn 8 tanker's junction,
+    `SOCKET_M`: the fore tanks forward, the aft ones aft), easing `SLIDE_EASE_M` outboard on the way; it lifts outboard (the
+    first of `LIFTS_M` whose aft sweep keeps `SWEEP_CLEAR_M` from the boxes and the pods still on), slides aft past the stern, eases onto the bay's middle and goes in until wholly behind the
     back wall; it stops at the corners off the hull. A bot whose end is boxed in on the hull (`GRAB_CLEAR_M`) takes hold after the
     lift. A tank turns 90 degrees onto its side over `ROLL_LENGTH_M`, done `ROLL_DONE_M` before its leading face reaches the
     mouth, so it fits the 26.7 m opening. Empty bots come out of the wall on their lanes, behind the stern, and in from the side
     (stepping outboard until the way clears the boxes by `BOT_CLEAR_M`, the last leg as clear as the hold).
-  - **`CargoFerryJob`**: one pod at a time with a crew of two `CargoPodMotion`s in the station's `CargoPodFleet` (T34; one idle for a short
-    pod); the next trip starts when the pod is done and the crew is back inside. `FerryPod` moves only while every bot it needs
+  - **`CargoFerryJob`**: a convoy of up to `CONVOY_MAX` (8) `CargoPodMotion`s in the station's `CargoPodFleet`, a crew a block. `FerryPod` moves only while every bot it needs
     there holds it (they hold `GRAB_S` first); bots holding it sit at their fixed offsets. Loading lets go of a bot at its grab
     point and the last on the hull, then the bots fly home empty; the hull mesh comes back when the last pod is on.
+  - **Blocks that hang together leave together** (`CargoFormation`). The rule names no hull: two blocks may go as one formation when
+    every cargo pod can fly to its hold and wait there with both still on the ship, and they lift without closing on each other. So
+    all the boxes or tanks of each Saturn go together, and the Bokmai's, off one spindle, never do. Boxes hung end to end (a Saturn
+    4's or 8's) are held by their outboard sides, since no pod fits between their ends. Nothing leaves the hull until every
+    block of the formation is held. They fly as they hung: level where their ways keep apart (`abreast`), nose to tail in line, at
+    least `FILE_GAP_M` (5 m, plus the pods at the ends) apart. A block brakes with the one ahead (`FerryPod.follow_m`); braking as if
+    that one stood still would leave 100 m between them at cruise. Behind the doors neighbors in line share a lane as far as
+    its length holds them. Loading is the reverse, the fore blocks first. Blocks that may not go together keep the single file, `GAP_M`
+    apart. Every block stays its own: an abort, a raid or a partial load is settled block by block.
+    Cargo pods on one lane follow each other `CargoDoorGate.QUEUE_M` apart and wait in line at the doors; one that let go in a raid
+    joins its lane home only behind a block still being carried in on it.
+  - **Crews are not in step to the tick** (`CargoCrewHand`, every number there). The blocks of a formation come free of the ship one
+    after another, 1.2 to 2.3 s from the first to the last, in another order each visit, hang 0.2 to 1 s and draw away; onto the
+    ship the same. A pod steadies 0.1 to 1.4 s before it grips, and one in 14 needs a second try (2.6 s more). Under way a block
+    wanders up to 1.1 m in height, 0.5 m to the side and about 1.6 m along (`FerryPod.sway`, `pace`), none of it near the ship or
+    the bay's mouth; the first ones off hold back for the last, and those behind fly up to 16 % faster until they are back in place.
+    Each value is a hash of the job's seed, the block and the step, and the seed a hash of `scenario_seed` and the number of the
+    visit (`CargoPodFleet.next_crew_seed`); `CargoLoadTime` runs seed 0. The Bokmai's blocks, one after another off a spindle, keep
+    their exact timing.
+  - The plan is made anew where the freighter lies once it is at rest (`TrafficCargo`): it glides 8 m on after it reaches its hold
+    point, and a block taken from anywhere else would jump by that much as it comes free.
   - **Fighting** (the fleet's alarm, `bots hide`): with the pod's leading face more than `DROP_SHORT_M` short of the mouth its bots
     let go and hurry home (the far bot over the pod), it waits where it is, and after the quiet they come back along the same way
     and carry on; nearer the bay they carry it on inside (unloading) or back inside (loading). An empty bot turns back as before.
@@ -228,7 +249,7 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   maintenance bots; the bots are the repair crew only (T35). `CargoPodFleet` (the station's child beside `Bots`) holds the
   `CargoPodCraft`s (`CargoPodRig` on a node following its `CargoPodMotion`, T30's `BotFerryMotion` renamed; `CargoPodScene` is T11's
   cargo scene, `pods cargo` or `bots cargo`), on the frame, launching from the cargo bay's back wall and landing there; it reads the
-  crew's `BotAlert` log and clock, so fighting stops both alike (`pods hide` holds the pods in). A pod holds an end face at its centre,
+  crew's `BotAlert` log and clock, so fighting stops both alike (`pods hide` holds the pods in). A pod holds an end face (or a side, above) at its centre,
   hands on it (`CargoFerryPlan.HOLD_REACH_M` 3.85 m off, `GRIP_BELOW_M` 0.40 m above the middle, turning with a rolling tank; tied to
   the rig's `grip_point()` by `test_cargo_pod_grip`), and comes the last `APPROACH_IN_M` (10 m) straight in, nose first. The arms
   (pure, in the motion): reach and open over the last 20 m, shut over 1.25 s once holding (within `FerryPod.GRAB_S`), held while

@@ -8,6 +8,9 @@ use crate::rows::{FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 use crate::v3::{dot, length, normalized};
 
+mod stealth;
+mod withdraw;
+
 const LIVE: u32 = FLAG_RIGID | FLAG_HULL_ACTIVE;
 
 fn v(x: f32, y: f32, z: f32) -> Vector3 {

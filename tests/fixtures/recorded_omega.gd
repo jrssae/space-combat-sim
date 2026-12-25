@@ -2,11 +2,27 @@ class_name RecordedOmega
 extends ShipSpec
 ## The Omega the beam and blast landing recordings were made with (`omega_recorded_hardpoints.json`): its fore beams swinging over
 ## the forward half, two interceptors on the bow pods and no gun there, and the center of mass of that build. The recordings hold
-## how hits land, so they keep their ship when the Omega's own mounts change. Everything else is the built Omega's.
+## how hits land, so they keep their ship when the Omega's own mounts change, and its sections' points when theirs do
+## (`plain_sections`). Everything else is the built Omega's.
 
 const SPEC: String = "res://assets/ships/ea_omega.tres"
 const RECORDED: String = "res://tests/fixtures/omega_recorded_hardpoints.json"
 const WRITTEN: String = "user://recorded_omega_hardpoints.json"
+
+static var _toughness: Variant = null
+
+
+## Every section holds its plain hull share, as in the recordings, until `restore_sections` gives the game's toughness back.
+static func plain_sections() -> void:
+	var rules: Dictionary = CapitalData.table("section_damage")
+	_toughness = rules.get("section_toughness")
+	rules.erase("section_toughness")
+
+
+static func restore_sections() -> void:
+	if _toughness != null:
+		CapitalData.table("section_damage")["section_toughness"] = _toughness
+		_toughness = null
 
 
 ## The spec to pass to `CapitalShip.create`.

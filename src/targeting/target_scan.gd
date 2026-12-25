@@ -10,7 +10,9 @@ static func infos(tree: SceneTree, body: RigidBody3D, ship_pos: Vector3, sensor_
 		var targetable := node as Targetable
 		if targetable == null or body.is_ancestor_of(targetable) or not targetable.is_active():
 			continue
-		infos.append(targetable.to_target_info())
+		var info: TargetInfo = targetable.to_target_info()
+		info.broadcast_range_m = targetable.broadcast_to(body.get_instance_id())
+		infos.append(info)
 	var rows: TierTargets = tier_rows(tree, body, ship_pos, sensor_range_m)
 	for k: int in rows.size():
 		infos.append(rows.info(k))
@@ -25,7 +27,7 @@ static func selectable(tree: SceneTree, body: RigidBody3D, target_id: int, ship_
 	if target == null or body.is_ancestor_of(target):
 		return null
 	var at: Vector3 = target.global_position
-	var broadcast: float = target.broadcast_range_m
+	var broadcast: float = target.broadcast_to(body.get_instance_id())
 	var row: TargetInfo = null
 	if not target.is_active():
 		row = TierTargets.info_of(tree, target_id)
@@ -34,7 +36,9 @@ static func selectable(tree: SceneTree, body: RigidBody3D, target_id: int, ship_
 		at = row.position
 	if TargetingSystem.range_between(ship_pos, at) > maxf(sensor_range_m, broadcast):
 		return null
-	return row if row != null else target.to_target_info()
+	var info: TargetInfo = row if row != null else target.to_target_info()
+	info.broadcast_range_m = broadcast
+	return info
 
 
 # Target `target_id`'s display name (a tier ship's parked targetable keeps its name), or "" once it is gone.
@@ -76,7 +80,7 @@ static func nearest_hostile(tree: SceneTree, body: RigidBody3D, ship_pos: Vector
 		if not hostile[faction]:
 			continue
 		var r: float = TargetingSystem.range_between(ship_pos, targetable.global_position)
-		if r > maxf(sensor_range_m, targetable.broadcast_range_m):
+		if r > maxf(sensor_range_m, targetable.broadcast_to(body.get_instance_id())):
 			continue
 		if best_id == 0 or r < best_range or (r == best_range and targetable.get_instance_id() < best_id):
 			best = targetable

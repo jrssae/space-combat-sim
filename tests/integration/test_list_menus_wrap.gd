@@ -7,7 +7,7 @@ const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
 const FRAME_SIZE: Vector2 = Vector2(960.0, 540.0)
 const DT: float = 1.0 / 60.0
 const MENUS: Array[String] = [
-	"main menu", "new game", "test scenarios", "free flight", "ship list", "settings groups", "settings page",
+	"main menu", "new game", "test scenarios", "free flight", "ship list", "fleet sandbox", "settings groups", "settings page",
 	"controls", "controls profiles", "controls action", "pause menu", "change ship", "confirm", "debrief",
 ]
 const SOURCES: Array[String] = ["key", "d-pad", "stick", "wheel"]
@@ -151,6 +151,10 @@ func _open(menu: String, group: StringName = &"audio") -> MenuScreen:
 			var free_flight := FreeFlightSelect.new()
 			free_flight.setup_free_flight()
 			page = free_flight
+		"fleet sandbox":
+			var fleets := FleetSandboxScreen.new()
+			fleets.setup_fleet_sandbox()
+			page = fleets
 		"settings groups":
 			page = MenuScreens.settings()
 		"settings page":

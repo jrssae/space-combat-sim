@@ -94,6 +94,9 @@ var hulk_stages: HulkStages = null
 var surfaces: CapitalSurfaces = CapitalSurfaces.new()
 var drive: CapitalPropulsion = CapitalPropulsion.new()
 
+## In shock (`CapitalRecovery`): it drifts and fires nothing, whoever flies it.
+var in_shock: bool = false
+
 ## The player's seat when the player flies it: `CapitalFlight` flies the pilot's command in place of the helm's. Null under an AI.
 var pilot: FlownCapital = null
 
@@ -119,7 +122,7 @@ var _tier_type_spec: ShipSpec = null
 static func create(type: StringName, p_faction: StringName, display_name: String, velocity: Vector3,
 		spec_override: ShipSpec = null) -> CapitalShip:
 	var catalog: ShipCatalogData = ShipCatalog.data()
-	var loaded: ShipSpec = load(catalog.spec_path(type)) as ShipSpec if catalog.has(type) and catalog.role(type) == &"capital" else null
+	var loaded: ShipSpec = CapitalHandling.spec_of(type) if catalog.has(type) and catalog.role(type) == &"capital" else null
 	if loaded != null and spec_override != null:
 		loaded = spec_override
 	if loaded == null:
@@ -150,6 +153,7 @@ func _enter_tree() -> void:
 	_by_body[get_instance_id()] = self
 	if damage != null and damage.is_disabled:
 		SimCore.set_disabled(get_instance_id(), true)  # back in play still disabled
+	CapitalShadows.dress(self)
 
 
 func _ready() -> void:
@@ -184,6 +188,7 @@ func enter_play() -> void:
 		CapitalBeams.attach(_world_signals).join(self)  # its beam emitters on the native rows (M10-T12)
 		CapitalGuns.attach(_world_signals).join(self)  # its guns and launchers on the native rows (M10-T14)
 		MineLayers.join_ship(self, _world_signals)  # its mine mounts, laid by the core (M10-T15)
+		CapitalRecovery.attach(_world_signals).join(self)  # it heals, or goes into shock, if its kind does
 	var destruction: DestructionDirector = DestructionDirector.current()
 	if destruction != null:
 		destruction.watch_capital(self)  # its death is drawn and takes it out of play (M10-T21)
@@ -204,21 +209,11 @@ func stow() -> void:
 # Off the core's helm, brain, flight and weapon rows, its surface with them.
 func _leave_tables() -> void:
 	if _world_signals != null and is_instance_valid(_world_signals):
-		var flight: CapitalFlight = CapitalFlight.of(_world_signals)
-		if flight != null:
-			flight.leave(self)
-		var brains: CapitalBrains = CapitalBrains.of(_world_signals)
-		if brains != null:
-			brains.leave(self)
-		var beams: CapitalBeams = CapitalBeams.of(_world_signals)
-		if beams != null:
-			beams.leave(self)
-		var guns: CapitalGuns = CapitalGuns.of(_world_signals)
-		if guns != null:
-			guns.leave(self)
-		var layers: MineLayers = MineLayers.of(_world_signals)
-		if layers != null:
-			layers.leave(self)
+		var tables: Array[Node] = [CapitalRecovery.of(_world_signals), CapitalFlight.of(_world_signals), CapitalBrains.of(_world_signals),
+				CapitalBeams.of(_world_signals), CapitalGuns.of(_world_signals), MineLayers.of(_world_signals)]
+		for table: Node in tables:
+			if table != null:
+				table.call(&"leave", self)
 	surfaces.clear(get_instance_id(), rotors)
 
 
@@ -251,6 +246,7 @@ func set_faction(p_faction: StringName) -> void:
 	CapitalAssembly.show_marks_for_faction(_marks, faction)
 	if targetable != null:
 		targetable.disguise_as(Factions.table().transponder(p_faction))
+	BellPaint.wear(self)
 
 
 ## Orders for the helm: the bow toward `heading` (World; zero holds the bow where it is) and `velocity` to hold (World
@@ -367,12 +363,6 @@ func applied_force() -> Vector3:
 	return flight.out_vectors[row * FlightBatch.OUT_VECTORS + FlightBatch.Out.FORCE] if row >= 0 else Vector3.ZERO
 
 
-## One tick of its rotating sections (`CapitalFlight` calls it before Jolt's step).
-func step_rotors(delta: float) -> void:
-	for rotor: CapitalRotor in rotors:
-		rotor.step(delta)
-
-
 func unpark_from_tier(xform: Transform3D, velocity: Vector3, spin: Vector3) -> void:
 	super.unpark_from_tier(xform, velocity, spin)
 	# Its helm steered it in the tier too (M10-T16): the mirror takes the helm's course back, never the other way.
@@ -455,6 +445,7 @@ func _build(loaded: ShipSpec, display_name: String) -> bool:
 	damageable.hit_taken.connect(_on_hit)
 	damageable.hits_landed.connect(_on_hits_landed)
 	damage = CapitalDamage.build(sections, _hardpoints, spec.hull_max)
+	damage.own_drive = CapitalPropulsion.is_own_drive(_hardpoints, spec)
 	damage.section_changed.connect(section_changed.emit)
 	damage.mount_lost.connect(mount_lost.emit)
 	hulk_stages = HulkStages.from_rules(hash(display_name))

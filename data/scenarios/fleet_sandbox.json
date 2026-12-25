@@ -1,0 +1,7 @@
+{"scenario_id": "fleet_sandbox", "title": "Fleet sandbox", "description": "Two fleets in open space: pick yours, the enemy's, how far apart they start, and the ship you fly.", "system_id": "local",
+ "anchor": {"place": "babylon5", "at": [24000, -12000, 58000]}, "epoch": 540148,
+ "player": {"position": [0, 0, 0], "forward": [0, 0, -1], "faction": "earth_alliance", "home": "none"},
+ "relations": [{"a": "earth_alliance", "b": "renegades", "relation": "hostile", "open": true}],
+ "fleets": [
+   {"fleet": "ea_line", "faction": "earth_alliance", "at": [0, 0, 0], "forward": [0, 0, -1], "arrive": "placed", "at_s": 0, "closing": true},
+   {"fleet": "ea_renegades", "faction": "renegades", "at": [0, 0, -8000], "forward": [0, 0, 1], "arrive": "placed", "at_s": 0, "closing": true}]}

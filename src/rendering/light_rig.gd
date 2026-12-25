@@ -3,19 +3,21 @@ extends Node3D
 ## The scene's only lights (architecture §7.3): the key star (slot 0) and 7 omni slots, created once and never freed. The star
 ## casts shadows, but only of the big sectioned pieces (the station), on everything: without them the sun glinted off every arm,
 ## tooth and deck on a station's night side and shone into its bays (M7). Ships cast none (500 of them would cost four more
-## passes each). Every frame
+## passes each), but for the capitals while `settings.capital_shadows` is on (`CapitalShadows`, a trial). Every frame
 ## `LightPicker` chooses which emitters fill the omni slots and this node copies their position, colour, energy and range across.
 ## An unused slot sits at energy 0, so the renderer skips it. A budget of 8 lights keeps the clustered renderer cheap at 500 ships
 ## (M4-T31: the light budget outlived the renderer it was made for).
 ##
-## Console (§6.4): provider `lights` (`picked`, `candidates`, `active`, `cost_us`, `contact_shadows`).
+## Console (§6.4): provider `lights` (`picked`, `candidates`, `active`, `cost_us`, `contact_shadows`, `capital_shadows`, `shadow_reach_m`,
+## `shadow_atlas_px`).
 
 const GROUP: StringName = &"light_rig"
 ## The render layer of what stands inside a closed space (a station's launch halls, door wells and bays). No light casts shadows,
 ## so the key star would light a hall's walls like the hull outside and glint off a door at the bottom of its well; the star's
 ## light leaves this layer out, and the omni slots, emissive paint and ambient light it. Cameras see every layer.
 const INTERIOR_LAYER: int = 1 << 1
-## The render layer of what casts the key star's shadow, beside its own layer: a station's sections and props.
+## The render layer of what casts the key star's shadow, beside its own layer: a station's sections and props, and a capital's hull
+## while `CapitalShadows` has it cast.
 const SHADOW_CASTER_LAYER: int = 1 << 2
 ## What an omni slot lights: every layer but the casters' (a caster is lit through its own layer, as the star lights it).
 const SLOT_CULL_MASK: int = 0xFFFFF & ~SHADOW_CASTER_LAYER
@@ -29,6 +31,10 @@ var _emitters: Array[LightEmitter] = []
 var _picked: Array[LightEmitter] = []
 var _slots: Array[Light3D] = []
 var _cost_us: int = 0
+var _atlas_px: int = 0  # as last given to the renderer; 0 before the first time
+
+## Gives the renderer the shadow map's side; a test puts its own here, because the renderer does not tell the size back.
+var atlas_sizer: Callable = RenderingServer.directional_shadow_atlas_set_size
 
 @onready var key_star: DirectionalLight3D = $KeyStar
 
@@ -38,6 +44,12 @@ static func of(node: Node) -> LightRig:
 	if node == null or not node.is_inside_tree():
 		return null
 	return node.get_tree().get_first_node_in_group(GROUP) as LightRig
+
+
+## Has `node` cast the key star's shadow, or not.
+static func set_caster(node: GeometryInstance3D, on: bool) -> void:
+	node.cast_shadow = PieceSections.CAST_SHADOW if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.layers = (node.layers | SHADOW_CASTER_LAYER) if on else (node.layers & ~SHADOW_CASTER_LAYER)
 
 
 func _init() -> void:
@@ -50,6 +62,7 @@ func _enter_tree() -> void:
 		Settings.changed.connect(_on_setting_changed)
 	if is_node_ready():
 		_apply_contact_shadows()  # the setting may have changed while it was out
+		CapitalShadows.apply(get_tree())
 
 
 func _ready() -> void:
@@ -60,7 +73,7 @@ func _ready() -> void:
 	key_star.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	key_star.directional_shadow_max_distance = STAR_SHADOW_M
 	key_star.directional_shadow_blend_splits = true
-	RenderingServer.directional_shadow_atlas_set_size(STAR_SHADOW_ATLAS_PX, true)
+	_set_atlas_px(STAR_SHADOW_ATLAS_PX)
 	_apply_contact_shadows()
 	for i: int in LightPicker.SLOT_COUNT:
 		var slot := OmniLight3D.new()
@@ -79,6 +92,15 @@ func _ready() -> void:
 		&"cost_us": {"get": func() -> int: return _cost_us, "unit": "us", "doc": "CPU cost of the last pick and copy"},
 		&"contact_shadows": {"get": _contact_shadows_text,
 				"doc": "Screen-space contact shadows as applied: the renderer's switch and the key star's flag"},
+		&"capital_shadows": {"get": func() -> String: return CapitalShadows.describe(get_tree()),
+				"doc": "The capitals that cast the key star's shadow now (settings.capital_shadows): those in the scene and the batches of far ones"},
+		&"shadow_reach_m": {"get": func() -> float: return key_star.directional_shadow_max_distance,
+				"set": func(value: Variant) -> void: key_star.directional_shadow_max_distance = clampf(float(value), 100.0, 100000.0),
+				"type": TYPE_FLOAT, "unit": "m",
+				"doc": "How far from the camera the key star's shadows are drawn, Babylon 5's too (default 20000); for a trial, kept nowhere"},
+		&"shadow_atlas_px": {"get": func() -> int: return _atlas_px, "set": func(value: Variant) -> void: _set_atlas_px(int(value)),
+				"type": TYPE_INT, "unit": "px",
+				"doc": "The side of the key star's shadow map, a power of two (default 8192); for a trial, kept nowhere"},
 	}), self)
 
 
@@ -145,11 +167,21 @@ func active_count() -> int:
 func _on_setting_changed(key: StringName, _value: Variant) -> void:
 	if key == &"contact_shadows":
 		_apply_contact_shadows()
+	elif key == CapitalShadows.SETTING:
+		CapitalShadows.apply(get_tree())
 
 
 # The star's own flag; the renderer's project-wide switch is `RendererSwitches`'s.
 func _apply_contact_shadows() -> void:
 	key_star.shadow_contact_shadows_allow = bool(Settings.get_value(&"contact_shadows"))
+
+
+func _set_atlas_px(px: int) -> void:
+	var wanted: int = nearest_po2(clampi(px, 256, 16384))
+	if wanted == _atlas_px:
+		return
+	_atlas_px = wanted
+	atlas_sizer.call(_atlas_px, true)
 
 
 func _contact_shadows_text() -> String:

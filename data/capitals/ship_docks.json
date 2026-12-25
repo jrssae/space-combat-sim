@@ -40,6 +40,19 @@
     {"name": "stern", "min": [-210, -150, 34], "max": [210, 150, 830]}
    ]
   },
+  "minbari_sharlin": {
+   "_doc": "A Flyer's berth in each of its four hangars, whose mouths look abeam between the upper ribs: a craft joins its lane and is let go clear of the lobes and the ventral blades. The lobes with the ribs, the bow, the blades above and below, and the stern.",
+   "accepts": "not_hostile",
+   "join_out_m": 300.0,
+   "bay_release_m": 300.0,
+   "keep_out": [
+    {"name": "lobes", "min": [-256, -275, -500], "max": [256, 320, 545]},
+    {"name": "bow", "min": [-81, -202, -792], "max": [81, 410, -254]},
+    {"name": "dorsal", "min": [-63, 300, -422], "max": [63, 1088, 475]},
+    {"name": "ventral", "min": [-280, -866, -393], "max": [280, -143, 419]},
+    {"name": "stern", "min": [-142, -293, 190], "max": [142, 207, 810]}
+   ]
+  },
   "ea_hyperion": {
    "_doc": "Its one port looks aft from the tower, over the truss: a craft joins its lane between the tower and the launch module, whose dome stands under the lane's height only just, so the lane is short. The forward hull with its wings, the tower, the tower's fin, the truss, the module with the spine and the tanks, and the engine block.",
    "join_out_m": 150.0,
@@ -50,6 +63,17 @@
     {"name": "truss", "min": [-69, -78, -40], "max": [69, 56, 167]},
     {"name": "stern", "min": [-98, -74, 165], "max": [98, 94, 430]},
     {"name": "engines", "min": [-154, -74, 429], "max": [154, 94, 547]}
+   ]
+  },
+  "isa_whitestar": {
+   "_doc": "Its one port looks straight down from the belly, ahead of the middle nozzle; its bay is its Nials' alone. The bow, the body with the bridge and the tail, the wings with their pods, and the long fins.",
+   "join_out_m": 150.0,
+   "accepts": "not_hostile",
+   "keep_out": [
+    {"name": "bow", "min": [-18, -9, -118], "max": [18, 16, -33]},
+    {"name": "body", "min": [-35, -21, -62], "max": [35, 23, 110]},
+    {"name": "wings", "min": [-65, -19, -31], "max": [65, 7, 74]},
+    {"name": "fins", "min": [-23, -24, 51], "max": [23, 13, 151]}
    ]
   },
   "ea_asimov": {

@@ -20,6 +20,9 @@ extends RefCounted
 ## - `typical` (M4-T07, Q21): most missions, `BattleMix.TYPICAL`: two fights of about 25 on two sides, the capitals behind.
 ##   N counts fighters and capitals; the mix fixes how many of each.
 ##
+## With `fleet_mix` on, a battle or typical run flies finished ships of every type instead of the sides' own fleets
+## (`BenchFleet`); a capital's entry then has a `course` too (m, how far it flies on meanwhile).
+##
 ## Each entry: `kind` (`fighter` or `capital`), `type` (its catalog type), `class` (a capital's slot in the mix), `faction`,
 ## `side` (index into `sides`), `radius` (m, a capital's hull sphere, 0 for a fighter), `offset` (m, from the player),
 ## `basis`, `velocity` (m/s), `behaviour` (a `BrainFactory` spec; a transit leader's carries its `patrol` route, relative to
@@ -110,6 +113,8 @@ static func has_mix(layout: StringName) -> bool:
 static var capital_share: float = -1.0
 ## The hull every capital of a run is (`hull=`), in place of the fleets' own; empty for the fleets.
 static var capital_hull: StringName = &""
+## Whether a layout with a mix flies the mixed fleet (`BenchFleet`), while a `hull=mix` run sets up.
+static var fleet_mix: bool = false
 
 static var _hull_sizes: Dictionary[StringName, Vector3] = {}
 
@@ -194,6 +199,10 @@ static func plan(layout: StringName, n: int, seed_value: int) -> Array[Dictionar
 			_battle(out, layout, n, rng)
 	for i: int in out.size():
 		out[i]["seed"] = hash([String(layout), seed_value, i])
+	if fleet_mix and has_mix(layout):
+		var crowded: int = BenchFleet.apply(out, seed_value)
+		if crowded > 0:
+			push_warning("bench: %d ships of the mixed fleet found no clear course" % crowded)
 	return out
 
 
@@ -445,7 +454,9 @@ static func _rock_clear(at: Vector3, radius: float, ships: Array[Dictionary]) ->
 		return false
 	for e: Dictionary in ships:
 		var reach: float = radius + float(e["radius"]) + ROCK_CLEARANCE_M
-		if at.distance_squared_to(e["offset"] as Vector3) < reach * reach:
+		var start: Vector3 = e["offset"]
+		var near: Vector3 = Geometry3D.get_closest_point_to_segment(at, start, start + (e["course"] as Vector3)) if e.has("course") else start
+		if at.distance_squared_to(near) < reach * reach:
 			return false
 	return true
 

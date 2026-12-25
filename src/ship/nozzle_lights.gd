@@ -42,13 +42,6 @@ func put_out() -> void:
 			light.energy = 0.0
 
 
-## Re-tints every light to the plumes' `glow_color`.
-func recolor(glow_color: Color) -> void:
-	for light: LightEmitter in lights:
-		if light != null:
-			light.color = EmitterCurves.light_color(glow_color)
-
-
 ## The light of the plume at `index`, or null when that nozzle gives none (only main pod nozzles do).
 func light(index: int) -> LightEmitter:
 	return lights[index]

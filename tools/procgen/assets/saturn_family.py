@@ -4,7 +4,11 @@ Every Saturn is one lead ship (antenna, command disc, forward truss with its dru
 every variant) plus cargo. A cargo section is 100 m: a transport section (a banded hull cylinder with four pods on their
 arms) or a tank section (three banded tanks). The Saturn 4s carry one section, the Saturn 8s two with a junction
 between them, and the Saturn 3 three of the same pods in a stack behind its drum frame. Each variant record holds only
-the layout (which cargo, how many sections, trim, turrets, lights); the length follows from the parts.
+the layout (which cargo, how many sections, turrets, lights); the length follows from the parts.
+
+The pod is the standard cargo box: one object, the same shape and the same painted texels on every Saturn and wherever it hangs
+(``core/standard_paint.py``). Each box and each lower tank is a chunk of its own, so it comes off (at the cargo bay or in a
+break-up) alone; what holds it, the rails, arms and braces, belongs to the ship's chunks.
 
 Outputs per id, as ``raider_fighter`` and ``starfury_aurora``: the textured mesh (``<id>.glb`` with its maps, levels of
 detail built by Godot's importer), the fallback mesh (also the depth proxy), break-up chunks (an OBJ and a cut of the
@@ -30,23 +34,26 @@ import numpy as np
 from ..core import civilian as cv
 from ..core import collision as col
 from ..core.budgets import LOW_SHRINK, low_set_mb, texture_mb
-from ..core.context import AssetOutputs, BuildContext
+from ..core.context import DEFAULT_SEED, AssetOutputs, BuildContext
 from ..core.geometry import Mesh, mirror_matrix
 from ..core.manifest import build_manifest, write_manifest
 from ..core.sampling import SurfaceSamples, sample_mesh
+from ..core.standard_paint import StandardPaint, standard_paint
+from ..core.textured_mesh import TexturedPart, phase_steps
 from ..parts import Part, mass_centroid, total_mass
 from ..parts import layouts
 from ..parts import saturn as sp
 from ..parts import saturn_lead as sl
 from ..parts.propulsion import pilot_tags
-from ..parts.saturn import CENTRE, RIGHT, Piece, PodTrim
+from ..parts.saturn import CENTRE, RIGHT, Piece
 from ..parts.turret import TurretSpec, write_turret
 from ..styles import Style
 from ..styles.ea_civilian import EA_CIVILIAN
 
-GENERATOR_VERSION = 3  # 2: textured meshes (M5-T27); 3: the manifest's collision pieces (M7-T03)
+GENERATOR_VERSION = 4  # 2: textured meshes (M5-T27); 3: the manifest's collision pieces (M7-T03); 4: the standard cargo box, its rail the ship's
 ATLAS_PX = 4096  # Q129: the Saturns build to the cruiser class's atlas
 SHIP_CLASS = "cruiser"  # Q129: the capital-ship recipe's cruiser row (Q38): its low texture set a mip level down
+BOX_TEXEL_M = 0.05  # the cargo box's texel on a 4 096 px atlas, the same on every Saturn (finer than any of their hulls')
 COLLISION_PIECE = "hull"  # a Saturn is one rigid body
 HARDPOINTS_NAME = "hardpoints.json"
 JSON_DIGITS = 5
@@ -103,7 +110,6 @@ class Variant:
     top_light_z: float
     top_lamp: tuple[float, float, float]
     top_lamp_range_m: float
-    pod_trim: PodTrim = PodTrim()
     bands: tuple[str, ...] = BANDS
     engine_scale: float = 1.0  # the Saturn 3's slim engine (Q20)
     far_cells: int = 0  # the far mesh's grid along the hull, 0 for the length's (``far_mesh.grid_cells``)
@@ -127,15 +133,14 @@ class Variant:
         return self.engine_front_z + self.engine_length
 
 
-TRANSPORT_TRIM = PodTrim(stripe_role="stripe", hazard_flank=True)
 STACK_RIDGE_Z = sp.STACK_FRONT_Z + sp.POD.ridge_u  # the Saturn 3's highest point: the top pod's ridge, short side forward
 VARIANTS: dict[str, Variant] = {
     v.asset_id: v
     for v in (
         Variant(
-            "saturn_4_transport", "transport", 1, 0.48, ("bow", "hull", "engine", "pods_l", "pods_r"),
+            "saturn_4_transport", "transport", 1, 0.48, ("bow", "hull", "engine", "pod_1l", "pod_1r", "pod_2l", "pod_2r"),
             (*LEAD_MOUNTS, Mount("dorsal_aft", (0.0, 9.3, 124.4), UP, "hull")),
-            (53.4, -7.29, 74.3), 75.0, (0.0, 16.6, 99.4), 48.0, TRANSPORT_TRIM,
+            (53.4, -7.29, 74.3), 75.0, (0.0, 16.6, 99.4), 48.0,
         ),
         Variant(
             "saturn_4_tanker", "tank", 1, 0.50, ("bow", "spine", "engine", "tank_l", "tank_r"),
@@ -144,9 +149,9 @@ VARIANTS: dict[str, Variant] = {
         ),
         Variant(
             "saturn_8_transport", "transport", 2, 0.52,
-            ("bow", "hull_1", "junction", "hull_2", "engine", "pods_1l", "pods_1r", "pods_2l", "pods_2r"),
+            ("bow", "hull_1", "junction", "hull_2", "engine", *(f"pod_{k}{side}" for k in range(1, 5) for side in "lr")),
             (*LEAD_MOUNTS, Mount("dorsal_mid", (0.0, 7.2, 149.4), UP, "junction")),
-            (53.4, -7.29, 74.3), 75.0, (0.0, 21.5, 149.4), 78.0, TRANSPORT_TRIM,
+            (53.4, -7.29, 74.3), 75.0, (0.0, 21.5, 149.4), 78.0,
         ),
         Variant(
             "saturn_8_tanker", "tank", 2, 0.545,
@@ -157,7 +162,7 @@ VARIANTS: dict[str, Variant] = {
         Variant(
             "saturn_3_freighter", "stack", 0, 0.54, ("bow", "pod_top", "pod_l", "pod_r", "engine"),
             LEAD_MOUNTS,
-            (46.8, -5.46, 79.7), STACK_RIDGE_Z, (0.0, 27.8, 79.7), 36.0, PodTrim(top_paint=0x8E4A3F),
+            (46.8, -5.46, 79.7), STACK_RIDGE_Z, (0.0, 27.8, 79.7), 36.0,
             engine_scale=sp.SLIM_ENGINE_SCALE, far_cells=288,  # its stacked pods hold the side view under 0.95 on the 192 and 384 grids
         ),
     )
@@ -170,7 +175,7 @@ def _left(name: str) -> str:
 
 
 def mirror_group(group: str) -> str:
-    """The chunk of a right piece's left twin: ``pods_r`` -> ``pods_l``, ``tanks_2r`` -> ``tanks_2l``; centre chunks stay."""
+    """The chunk of a right piece's left twin: ``pod_1r`` -> ``pod_1l``, ``tanks_2r`` -> ``tanks_2l``; centre chunks stay."""
     return group[:-1] + "l" if re.fullmatch(r".*_\d?r", group) else group
 
 
@@ -181,13 +186,13 @@ def _place(pieces: Sequence[Piece], group: str, offset: Sequence[float] = (0.0, 
     out = []
     for p in pieces:
         if p.name in (drawn or LAYOUTS):
-            p = Piece(p.part.with_seams((drawn or LAYOUTS)[p.name]), p.solid, p.side, p.fine)
+            p = dataclasses.replace(p, part=p.part.with_seams((drawn or LAYOUTS)[p.name]))
         moved = p.transformed(np.eye(3) if rotation is None else rotation, offset)
         s = side or p.side
         name = f"{prefix}{p.name}"
         if s == RIGHT and not name.endswith("_r"):
             name += "_r"
-        out.append(Piece(moved.part.renamed(name, group=group), moved.solid, s, moved.fine))
+        out.append(dataclasses.replace(moved, part=moved.part.renamed(name, group=group), side=s))
     return out
 
 
@@ -205,11 +210,16 @@ def lead_ship(v: Variant, style: Style) -> list[Piece]:
 
 
 def _chunk_name(base: str, k: int, sections: int, right: bool = False) -> str:
-    """``hull`` / ``hull_1``, ``pods_r`` / ``pods_1r``, ``tank_r`` / ``tanks_1r``."""
+    """``hull`` / ``hull_1``, ``tank_r`` / ``tanks_1r``."""
     if sections == 1:
         return f"{base}_r" if right else base
     plural = "tanks" if base == "tank" else base
     return f"{plural}_{k + 1}r" if right else f"{base}_{k + 1}"
+
+
+def _box_chunk(k: int, i: int) -> str:
+    """The right-hand cargo box ``i`` of section ``k``: ``pod_1r`` the foremost, two a section."""
+    return f"pod_{len(sp.POD_Z) * k + i + 1}r"
 
 
 def cargo(v: Variant, style: Style) -> list[Piece]:
@@ -218,9 +228,11 @@ def cargo(v: Variant, style: Style) -> list[Piece]:
     if v.cargo == "stack":
         pieces += _place(sp.stack_mounts(style), "bow")
         rot = sp.stack_pod_rotation()
-        pods = sp.transport_pod(v.pod_trim, style)
-        pieces += _place(pods, "pod_top", sp.stack_pod_origin(*sp.TOP_POD_CENTRE), "top_", rot, CENTRE)
-        pieces += _place(pods, "pod_r", sp.stack_pod_origin(*sp.LOWER_POD_CENTRE), "low_", rot, RIGHT)
+        pods, rail = sp.transport_pod(style), [sp.pod_rail(style)]
+        for chunk, centre_xy, prefix, side in (("pod_top", sp.TOP_POD_CENTRE, "top_", CENTRE), ("pod_r", sp.LOWER_POD_CENTRE, "low_", RIGHT)):
+            at = sp.stack_pod_origin(*centre_xy)
+            pieces += _place(pods, chunk, at, prefix, rot, side)
+            pieces += _place(rail, "bow", at, prefix, rot, side)
         return pieces
     n = v.sections
     for k in range(n):
@@ -232,17 +244,17 @@ def cargo(v: Variant, style: Style) -> list[Piece]:
             pieces += _place([sp.hull_cylinder(v.bands, style)], hull, (0.0, 0.0, cyl_z), tag)
             for i, (z0, z1) in enumerate(sp.ARM_Z):
                 pieces += _place(sp.cargo_arm(style, z0, z1), hull, (0.0, 0.0, s0), f"{tag}{i + 1}")
-            pod_chunk = _chunk_name("pods", k, n, right=True)
             for i, (z0, _z1) in enumerate(sp.POD_Z):
                 at = (sp.POD_INBOARD_X, sp.POD_CENTRE_Y, s0 + z0)
-                pieces += _place(sp.transport_pod(v.pod_trim, style), pod_chunk, at, f"{tag}{i + 1}", side=RIGHT)
+                pieces += _place(sp.transport_pod(style), _box_chunk(k, i), at, f"{tag}{i + 1}", side=RIGHT)
+                pieces += _place([sp.pod_rail(style)], hull, at, f"{tag}{i + 1}", side=RIGHT)
         else:
             hull = _chunk_name("spine", k, n)
             pieces += _place([sp.hull_cylinder(v.bands, style, "tank", TANK_MASS_KG)], hull, (0.0, 0.0, cyl_z), tag)
             tanks = _chunk_name("tank", k, n, right=True)
             pieces += _place([sp.hull_cylinder(v.bands, style, "tank", TANK_MASS_KG)], tanks, (*sp.LOWER_TANK, cyl_z), tag, side=RIGHT)
             braces = Piece(Part("braces", sp.tank_braces(style), collision=sp.tank_brace_collision(), mass_kg=20_000.0), None, RIGHT)
-            pieces += _place([braces], tanks, (0.0, 0.0, s0), tag)
+            pieces += _place([braces], hull, (0.0, 0.0, s0), tag)
         if k == 0 or v.cargo == "transport":
             pieces += _place([sp.dome_brackets(style)], hull, (0.0, 0.0, cyl_z), f"{tag}front_")
         if k < n - 1 and v.cargo == "transport":
@@ -322,7 +334,7 @@ def with_twins(pieces: Sequence[Piece]) -> list[Piece]:
 
 def chunk_joints(v: Variant) -> dict[str, np.ndarray]:
     """Where each chunk breaks away from the rest (authored frame): the drum frame's back or the first dome, a cylinder's
-    middle, the first pod's inboard face, the braces' middle, a Saturn 3 pod's front face, the
+    middle, a pod's inboard face, a lower tank's top under its saddles, a Saturn 3 pod's front face, the
     engine collar."""
     joints: dict[str, np.ndarray] = {"engine": np.array([0.0, 0.0, v.engine_front_z])}
     if v.cargo == "stack":
@@ -336,11 +348,11 @@ def chunk_joints(v: Variant) -> dict[str, np.ndarray]:
             mid = v.section_start(k) + 0.5 * sp.SECTION_LENGTH
             if v.cargo == "transport":
                 joints[_chunk_name("hull", k, n)] = np.array([0.0, 0.0, mid])
-                first_pod = v.section_start(k) + 0.5 * sum(sp.POD_Z[0])  # on the first pod's inboard face, by its arm
-                joints[_chunk_name("pods", k, n, True)] = np.array([sp.POD_INBOARD_X, sp.POD_CENTRE_Y, first_pod])
+                for i, pod_z in enumerate(sp.POD_Z):  # on the pod's inboard face, by its arm
+                    joints[_box_chunk(k, i)] = np.array([sp.POD_INBOARD_X, sp.POD_CENTRE_Y, v.section_start(k) + 0.5 * sum(pod_z)])
             else:
                 joints[_chunk_name("spine", k, n)] = np.array([0.0, 0.0, mid])
-                joints[_chunk_name("tank", k, n, True)] = np.array([0.5 * sp.LOWER_TANK[0], 0.5 * sp.LOWER_TANK[1], mid])
+                joints[_chunk_name("tank", k, n, True)] = np.array([*sp.tank_seat(), mid])
         if n == 2:
             joints["junction"] = np.array([0.0, 0.0, 0.5 * (v.section_start(0) + sp.CYLINDER_Z[1] + v.section_start(1) + sp.CYLINDER_Z[0])])
     for name in list(joints):
@@ -391,6 +403,21 @@ def sample_hull(pieces: Sequence[Piece], ctx: BuildContext, spacing: float, suff
             out.append(Sampled(p, s, step, p.name))
             out.append(Sampled(p.mirrored(_left(p.name), mirror_group(p.group)), s.mirrored("x"), step, p.name))
     return out
+
+
+def box_centres(sampled: Sequence[Sampled], offset: np.ndarray) -> dict[str, np.ndarray]:
+    """Each cargo box's middle in the body frame, by chunk: the boxes' chunk meshes are then one mesh, turned."""
+    places = {s.piece.group: s.piece.box for s in sampled if s.piece.box is not None}
+    return {group: place.rotation @ sp.POD.middle + place.origin - offset for group, place in places.items()}
+
+
+@functools.lru_cache(maxsize=1)
+def box_paint(atlas_px: int) -> StandardPaint:
+    """The standard cargo box's paint for a hull atlas of ``atlas_px``: the same for every Saturn, whatever its seed."""
+    texel = BOX_TEXEL_M * ATLAS_PX / atlas_px
+    pieces = _place(sp.transport_pod(EA_CIVILIAN), "box")
+    parts = [TexturedPart(p.part.mesh, phase_steps(p.name, False), (), p.name, seams=p.part.seams) for p in pieces]
+    return standard_paint(parts, cv.at_texel(EA_CIVILIAN, texel), atlas_px, texel, DEFAULT_SEED, cv.DETAIL_LEVELS)
 
 
 def centre(sampled: list[Sampled]) -> np.ndarray:
@@ -539,7 +566,11 @@ def build_variant(asset_id: str, ctx: BuildContext) -> AssetOutputs:
     everything = with_twins(pieces)
     sampled = sample_hull(pieces, ctx, spacing)
     offset = centre(sampled)
-    hull = cv.write_hull(out_dir, asset_id, cv.hull_parts(sampled, offset), v.chunks, style, ctx, comments, low_shrink=LOW_SHRINK)
+    parts = [dataclasses.replace(h, standard="" if s.piece.box is None else s.piece.box.part.name)
+             for h, s in zip(cv.hull_parts(sampled, offset), sampled, strict=True)]
+    boxes = box_centres(sampled, offset)
+    hull = cv.write_hull(out_dir, asset_id, parts, v.chunks, style, ctx, comments, low_shrink=LOW_SHRINK,
+                         standard=box_paint(int(ctx.option("atlas_px", ATLAS_PX))) if boxes else None, chunk_centres=boxes)
     atlas = [int(hull.mesh_section["atlas_px"])]
     files: list[Path] = list(hull.files)
     joints = chunk_joints(v)

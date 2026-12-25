@@ -14,12 +14,12 @@ whose `faction` is the row's (`docs/catalogue/ships.md` has their roles and size
 | `raiders` | Raiders | raider | `raider_fighter` | `raider_strike_carrier` | 1 | - | earth_alliance, renegades, narn, centauri, minbari, drazi, brakiri, vree, isa, shadows, vorlons, drakh | - |
 | `narn` | Narn Regime | narn | `narn_frazi` | `narn_transport` | 4 | `narn_mine`, `narn_energy_mine` | raiders, shadows, drakh | - |
 | `centauri` | Centauri Republic | centauri | `centauri_sentri` | `centauri_brezebel`, `centauri_shuttle`, `centauri_vorchan`, `centauri_vorchan_ii`, `centauri_primus` | 6 | `centauri_mine`, `centauri_guided_mine` | raiders, shadows, drakh | - |
-| `minbari` | Minbari Federation | minbari | `minbari_nial` | `minbari_flyer` | 5 | - | raiders, shadows, drakh | - |
+| `minbari` | Minbari Federation | minbari | `minbari_nial` | `minbari_flyer`, `minbari_sharlin` | 4 | - | raiders, shadows, drakh | - |
 | `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | - | 7 | `drazi_mine` | raiders, shadows, drakh | - |
 | `brakiri` | Brakiri Syndicracy | brakiri | `brakiri_falkosi` | `brakiri_bokmai`, `brakiri_avioki` | 4 | `brakiri_mine` | raiders, shadows, drakh | - |
 | `vree` | Vree | vree | - | - | 1 | - | raiders, shadows, drakh | - |
-| `isa` | Interstellar Alliance | isa | - | - | 7 | - | raiders, shadows, drakh | - |
-| `shadows` | Shadows | shadow | `shadow_fighter` | - | 3 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | drakh |
+| `isa` | Interstellar Alliance | isa | - | `isa_whitestar` | 7 | - | raiders, shadows, drakh | - |
+| `shadows` | Shadows | shadow | `shadow_fighter` | `shadow_battlecrab`, `shadow_battlecrab_1500`, `shadow_battlecrab_2000` | 3 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | drakh |
 | `vorlons` | Vorlons | vorlon | `vorlon_fighter` | - | 3 | - | raiders, shadows, drakh | - |
-| `drakh` | Drakh | drakh | `drakh_fighter` | - | 4 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | shadows |
+| `drakh` | Drakh | drakh | `drakh_raider` | - | 4 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | shadows |
 | `neutral` | Neutral | - | - | - | 0 | - | - | - |

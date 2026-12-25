@@ -4,8 +4,7 @@ extends GutTest
 ## Omega leaves a disguised renegade alone until it fires; a hulk out there is silent; and a ship crossing the tier's edge
 ## keeps its rate of fire, with neither a burst nor a pause. Beams are held in the comparisons: they fire from tier rows by
 ## their own kernel (M10-T12), where the far helm turns the ships differently from the near one.
-## Known gap (M10-T68): far rolls never meet a far capital's drum (its rotor parks with the hull, so its row goes inactive) while
-## near bolts land most of their damage there; the broadside compares hull hits only until M10-T105 gives the tier row its drum.
+## A far roll meets an Omega's drum where it turns, as a bolt in play does: the broadside counts hull and drum together.
 
 const SPEED_UP: float = 16.0
 const RENEGADES: StringName = &"renegades"
@@ -27,6 +26,7 @@ func before_each() -> void:
 	_scale_backup = Engine.time_scale
 	_steps_backup = Engine.max_physics_steps_per_frame
 	_radius_backup = Settings.get_value(&"tier_radius_m")
+	add_child_autofree(JoltPace.new())  # many Jolt steps a frame: let the worker pool keep up
 	await _launch()
 
 
@@ -88,7 +88,7 @@ func _far(cap: CapitalShip) -> bool:
 	return bool(_core().tier_has(cap.get_instance_id()))
 
 
-# A pair broadside `ahead_m` off, beams held; the hull points both lost in `seconds` off their hulls, the drums' hits left out.
+# A pair broadside `ahead_m` off, beams held: the hull points both lost in `seconds`, and how many of them on their drums.
 func _duel(ahead_m: float, seconds: float) -> Dictionary:
 	var a: CapitalShip = _omega("EAS Agamemnon", Factions.EARTH_ALLIANCE, ahead_m)
 	var b: CapitalShip = _omega("Raider Omega", Factions.RAIDERS, ahead_m + GAP_M)
@@ -107,9 +107,10 @@ func _duel(ahead_m: float, seconds: float) -> Dictionary:
 		cap.damageable.damaged.connect(func(info: HitInfo, applied: float) -> void:
 			if info.has_meta(CapitalShip.PIECE_META):
 				on_drums[0] += applied)
+		cap.rotors[0].hull.hits_landed.connect(func(summary: HitSummary) -> void: on_drums[0] += summary.applied)  # the far batches
 	await _fly(seconds)
 	var lost: float = before - a.damageable.hull.hp - b.damageable.hull.hp
-	return {"far": far, "lost": lost - on_drums[0], "on_drums": on_drums[0], "still_far": _far(a) and _far(b)}
+	return {"far": far, "lost": lost, "on_drums": on_drums[0], "still_far": _far(a) and _far(b)}
 
 
 func test_far_omegas_broadside_take_about_what_they_take_in_play() -> void:
@@ -121,10 +122,10 @@ func test_far_omegas_broadside_take_about_what_they_take_in_play() -> void:
 	assert_false(bool(near["far"]), "in play")
 	assert_true(bool(far["far"]) and bool(far["still_far"]), "out there, tier rows throughout")
 	var ratio: float = float(far["lost"]) / maxf(float(near["lost"]), 1.0)
-	gut.p("guns and launchers broadside, 60 s, hulls only: %.0f hull points in play (%.0f more on the drums), %.0f far (x%.2f)"
-			% [near["lost"], near["on_drums"], far["lost"], ratio])
+	gut.p("guns and launchers broadside, 60 s: %.0f hull points in play (%.0f on the drums), %.0f far (%.0f on the drums), x%.2f"
+			% [near["lost"], near["on_drums"], far["lost"], far["on_drums"], ratio])
 	assert_gt(float(far["lost"]), 0.0, "far capitals fire")
-	# Far reads high here (x2.2, 2026-12-03): a far line that a near bolt would end on the drum reaches the hull behind it.
+	assert_gt(float(far["on_drums"]), 0.0, "and their rolls land on a far drum")
 	assert_between(ratio, 0.5, 2.5, "about the near fight's damage")
 
 

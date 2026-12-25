@@ -13,7 +13,7 @@ import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -29,6 +29,9 @@ from .raster import continued_in_plane, dilate, flat_outlines, rasterize, sharp_
 from .seams import EMPTY, SeamLayout
 from .textures import NORMAL_SCALE, Atlas, Marking, bake_maps, plating_for, surface_emissive_strength
 from .uv_atlas import Packed, charts_of, pack
+
+if TYPE_CHECKING:
+    from .standard_paint import StandardPaint
 
 DEFAULT_ATLAS_PX = 2048
 DEFAULT_TEXEL_M = 0.01
@@ -67,6 +70,7 @@ class TexturedPart:
     zone: int = 0  # the livery zone its vertices carry (``core/livery.py``; 0: never painted)
     seams: SeamLayout = EMPTY  # its drawn surface layout, in the mesh's frame (M5-T40)
     joint: int = 0  # the skin joint the whole part follows, when the mesh is skinned (M7-T33)
+    standard: str = ""  # the part of a standard piece this one is a copy of: drawn on that piece's paint (``core/standard_paint.py``)
 
 
 @dataclass
@@ -79,18 +83,32 @@ class PackedParts:
     face_chart: np.ndarray
     packed: Packed
     vertex_zone: np.ndarray  # per merged-mesh vertex
+    face_own: np.ndarray  # whether the atlas's paint is baked from the face (False: a copy of a standard piece)
 
 
-def pack_parts(parts: Sequence[TexturedPart], atlas_px: int, texel_m: float, gutter_px: int = GUTTER_PX) -> PackedParts:
+def pack_parts(parts: Sequence[TexturedPart], atlas_px: int, texel_m: float, gutter_px: int = GUTTER_PX,
+               standard: StandardPaint | None = None) -> PackedParts:
+    """The parts merged and their charts packed. With ``standard`` the copies of that piece take its UVs and the other charts pack
+    below its rows; without it every part has charts of its own."""
     used = [p for p in parts if p.mesh.face_count > 0]
     if not used:
         raise ValueError("a textured mesh needs at least one face")
     merged = Mesh.concatenate([p.mesh for p in used])
     face_part = np.concatenate([np.full(p.mesh.face_count, k, dtype=np.int64) for k, p in enumerate(parts) if p.mesh.face_count > 0])
     charts = charts_of(merged)
-    packed = pack(charts, texel_m, atlas_px, gutter_px)
+    copies = [k for k, p in enumerate(parts) if p.standard and p.mesh.face_count > 0] if standard is not None else []
+    face_own = ~np.isin(face_part, copies)
+    if copies:
+        charts = [c for c in charts if face_own[c.faces[0]]]
+    packed = pack(charts, texel_m, atlas_px, gutter_px, standard.rows if standard is not None else 0)
     vertex_zone = np.concatenate([np.full(len(p.mesh.vertices), p.zone, dtype=np.int64) for p in used])
-    return PackedParts(merged, face_part, packed.face_uv01(merged.face_count), packed.face_chart(merged.face_count), packed, vertex_zone)
+    face_uv01 = packed.face_uv01(merged.face_count)
+    for k in copies:
+        uv = standard.face_uv01(parts[k].standard)
+        if len(uv) != parts[k].mesh.face_count:
+            raise ValueError(f"{parts[k].name!r} is not a copy of the standard piece's {parts[k].standard!r}")
+        face_uv01[face_part == k] = uv
+    return PackedParts(merged, face_part, face_uv01, packed.face_chart(merged.face_count), packed, vertex_zone, face_own)
 
 
 def band_edges(mesh: Mesh, face_part: np.ndarray, style: Style) -> np.ndarray | None:
@@ -226,8 +244,9 @@ def seamless_lods_sidecar() -> str:
 
 
 def manifest_section(asset_id: str, parts: Sequence[TexturedPart], packed: PackedParts, primitives: Sequence[GlbPrimitive],
-                     maps: dict[str, np.ndarray], atlas: Atlas) -> dict[str, Any]:
+                     maps: dict[str, np.ndarray], atlas: Atlas, standard: StandardPaint | None = None) -> dict[str, Any]:
     mesh = packed.mesh
+    fill = packed.packed.fill + (standard.packed.packed.fill if standard is not None else 0.0)  # the standard piece's rows count
     lo, hi = mesh.bounds()
     files = {key: f"{asset_id}_{key}.png" for key in MAP_KEYS}
     surfaces = []
@@ -251,12 +270,19 @@ def manifest_section(asset_id: str, parts: Sequence[TexturedPart], packed: Packe
         "aabb_max": [round(float(x), 5) for x in hi],
         "texel_m": round(float(atlas.texel_m), 6),
         "atlas_px": int(atlas.buffers.size),
-        "atlas_fill": round(float(packed.packed.fill), 4),
+        "atlas_fill": round(float(fill), 4),
         "map_px": {key: int(maps[key].shape[0]) for key in MAP_KEYS},
         "mean_albedo": [round(float(c), 6) for c in maps["mean_albedo"]],
         "surfaces": surfaces,
         "lods": [],
     }
+
+
+def _drawn_mean(packed: PackedParts, own: np.ndarray, copies: np.ndarray) -> np.ndarray:
+    """The drawn surface's mean color: the hull's own and its standard pieces' by their areas."""
+    areas = packed.mesh.face_areas()
+    share = float(areas[~packed.face_own].sum() / areas.sum())
+    return np.asarray(own, dtype=float) * (1.0 - share) + copies * share
 
 
 def interior_mesh_name(asset_id: str) -> str:
@@ -273,7 +299,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         interior: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
                         surface_suffix: str = "", detail_shrink: Mapping[str, int] | None = None,
                         high_quality_keys: Sequence[str] = (), joints: Sequence[GlbJoint] = (),
-                        livery_scheme: Scheme = STARFURY, whole_interior: bool = False,
+                        livery_scheme: Scheme = STARFURY, whole_interior: bool = False, standard: StandardPaint | None = None,
                         open_volume: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
     ``paintable`` material names the hull takes wing liveries (M4-T30b): the vertices carry their parts' zones, the albedo's alpha
@@ -292,12 +318,16 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     big piece (M7-T24, each its own atlas) draw with their own materials; ``detail_shrink`` writes a detail set's maps that many
     times smaller (a lighter set; above 1 the set names a glow map of its own, shrunk too); ``high_quality_keys`` are the maps imported with the better compression. With ``joints`` (M7-T33)
     the hull's glb is skinned, each part following its ``joint``, so the game can move parts without another draw call; chunks and
-    sections stay unskinned."""
+    sections stay unskinned. ``standard`` is the paint of a standard piece some of the parts are copies of."""
     out_dir = Path(out_dir)
-    packed = pack_parts(parts, atlas_px, texel_m)
+    if standard is not None and (standard.atlas_px != atlas_px or occlusion or normal_scale != 1 or paintable or style.extra.get("crease_band_m")):
+        raise ValueError(f"{asset_id}: a standard piece's paint fits a plain hull's maps on an atlas of its own size only")
+    packed = pack_parts(parts, atlas_px, texel_m, standard=standard)
     mesh = packed.mesh
-    buffers = rasterize(atlas_px, packed.face_uv01, mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces], packed.face_part,
-                        mesh.face_material, packed.face_chart, sharp_edges(mesh), band_edges(mesh, packed.face_part, style),
+    bands = band_edges(mesh, packed.face_part, style)
+    own = slice(None) if packed.face_own.all() else packed.face_own
+    buffers = rasterize(atlas_px, packed.face_uv01[own], mesh.vertices[mesh.faces[own]], mesh.vertex_normals()[mesh.faces[own]],
+                        packed.face_part[own], mesh.face_material[own], packed.face_chart[own], sharp_edges(mesh)[own], bands,
                         nearest=bool(style.extra.get("clean_edges")))
     dilate(buffers, GUTTER_PX)
     phases = tuple(phase_of(p.phase, style) for p in parts)
@@ -305,6 +335,9 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                   packed.packed.texel_m, mesh, tuple(plating_for(p.name, p.mesh, style) for p in parts) if grid else (), fine_mesh,
                   tuple(p.seams for p in parts), grid)
     maps = bake_maps(atlas, style, seed, occlusion, paintable, normal_scale)
+    if standard is not None:
+        maps = standard.stamp(maps)
+        maps["mean_albedo"] = _drawn_mean(packed, maps["mean_albedo"], standard.mean_albedo)
     if any(not 0 <= p.joint < max(len(joints), 1) for p in parts):
         raise ValueError(f"{asset_id}: a part names a joint the skin does not have")
     inside = None if interior is None else np.asarray(interior(mesh.face_centroids(), mesh.face_normals()), dtype=bool)
@@ -342,7 +375,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         sidecar = Path(str(png) + ".import")
         sidecar.write_text(import_sidecar(key, key in high_quality_keys), encoding="utf-8", newline="\n")
         paths.append(sidecar)
-    section = manifest_section(asset_id, parts, packed, primitives, maps, atlas)
+    section = manifest_section(asset_id, parts, packed, primitives, maps, atlas, standard)
     if "band" in maps:  # the crease band's field (M10-T68's v5.1): the hull shader cuts the band from it, so its opaque surface names it
         band = out_dir / f"{asset_id}_band.png"
         paths.append(write_png(band, np.repeat(maps["band"][..., None], 3, axis=-1) * np.array([1, 0, 0], dtype=np.uint8)))
@@ -370,6 +403,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
             continue
         lesser = maps if not drawn else bake_maps(dataclasses.replace(atlas, part_seams=tuple(p.seams.up_to(level) for p in parts)), style,
                                                   seed, occlusion, paintable, normal_scale)
+        if standard is not None and lesser is not maps:
+            lesser = standard.stamp(lesser, name)
         files = {key: f"{asset_id}_{key}_{name}.png" for key in DETAIL_KEYS}
         shrink = int((detail_shrink or {}).get(name, 1))
         if shrink > 1:  # a lighter set shrinks the glow map with the others (M10-T05: a low set a mip level down)

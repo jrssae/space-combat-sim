@@ -12,7 +12,8 @@ var volume_sections: Dictionary[String, PackedStringArray] = {}
 var core: Object = null
 
 
-## Gives the sections' hit volumes to `sim_core` as the body's surface and each rotor's, and sets how the beams' batch lands.
+## Gives the sections' hit volumes to `sim_core` as the body's surface and each rotor's, with how the rotors turn, and sets how
+## the beams' batch lands.
 func register(sim_core: Object, body_id: int, ship_name: String, rotors: Array[CapitalRotor], damageable: Damageable,
 		damage: CapitalDamage) -> void:
 	core = sim_core
@@ -24,13 +25,16 @@ func register(sim_core: Object, body_id: int, ship_name: String, rotors: Array[C
 		core.set_surface(rotor.get_instance_id(), rotor.packed_volumes, rotor.packed_hulls, 0.0)
 		core.set_surface_owner(rotor.get_instance_id(), body_id, false)
 		_check_volume_count(rotor.piece_name, rotor.get_instance_id(), ship_name)
+	CapitalRotorRows.register(core, body_id, rotors)
 	_set_landing(damageable, damage, rotors)
 
 
-## Takes the body's surfaces (and each rotor's) out of the core and forgets it.
+## Takes the body's surfaces (and each rotor's) out of the core and forgets it; the rotors keep the turn they had there.
 func clear(body_id: int, rotors: Array[CapitalRotor]) -> void:
 	if core != null and is_instance_valid(core):
 		core.clear_surface(body_id)
+		CapitalRotorRows.take_turns(core, body_id, rotors)
+		core.capital_clear_rotors(body_id)
 		for rotor: CapitalRotor in rotors:
 			core.clear_surface(rotor.get_instance_id())
 	core = null

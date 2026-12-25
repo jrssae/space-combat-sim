@@ -9,10 +9,11 @@ use godot::builtin::{Basis, Vector3};
 
 use crate::capital_gun_arcs as arcs;
 use crate::crossing_kernels::{self as cross_k, Crossing};
-use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait};
+use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait, enters_body};
 use crate::intercept_kernels::Battery;
 use crate::on_trigger::{FireOrder, OnTrigger};
-use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows, Surface};
+use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows};
+use crate::stealth;
 use crate::surface::{enters_from_outside, into_body};
 use crate::turret_kernels::{self as tk, Gun, LINE_LIFT_M};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
@@ -524,10 +525,11 @@ fn fixed_gate<F: Fn(i64) -> Option<usize>>(
     if a.range_m > gun.range_m || now_s + 1e-6 < m.ready_at {
         return false;
     }
-    line_meets(world, j, gun, add(pivot, scale(a.axis, m.barrel_m as f32)), a.axis, ship_velocity)
+    line_meets(world, j, gun, add(pivot, scale(a.axis, m.barrel_m as f32)), a.axis, ship_velocity, false)
 }
 
-// Whether a bolt of `gun` leaving `from` along `axis` (World) meets row `j`, against the target's own motion over the flight.
+// Whether a bolt of `gun` leaving `from` along `axis` (World) meets row `j`, against the target's own motion over the flight. The
+// rotating sections of a far target count for a `far` shooter only: its rolls land on them, a bolt in play flies past.
 fn line_meets<F: Fn(i64) -> Option<usize>>(
     world: &GunWorld<'_, F>,
     j: usize,
@@ -535,25 +537,23 @@ fn line_meets<F: Fn(i64) -> Option<usize>>(
     from: Vector3,
     axis: Vector3,
     ship_velocity: Vector3,
+    far: bool,
 ) -> bool {
     let rows = world.rows;
     let relative = sub(add(ship_velocity, scale(axis, gun.muzzle_speed as f32)), target_velocity(world, j));
     let flight = gun.lifetime_s.min(gun.range_m / gun.muzzle_speed.max(1.0));
     let to = add(from, scale(relative, flight as f32));
-    let crosses = |k: usize, s: &Surface| {
-        let (basis, origin) = (&rows.bases[k], rows.positions[k]);
-        enters_from_outside(s, into_body(basis, origin, from), into_body(basis, origin, to))
-    };
-    match rows.surface(j) {
+    let crosses = |p: Piece<'_>| enters_from_outside(p.surface, into_body(p.basis, p.origin, from), into_body(p.basis, p.origin, to));
+    match rows.piece(rows.body_ids[j], Some(j)) {
         // Its rotating sections count too: the sweep lands a bolt on them as on the hull.
-        Some(s) => {
-            crosses(j, s)
+        Some(own) => {
+            crosses(own)
                 || rows.surfaces.as_ref().is_some_and(|all| {
                     let hull = rows.body_ids[j];
                     all.iter().any(|(&body, piece)| {
                         piece.named_by == hull
                             && body != hull
-                            && (world.row_of)(body).is_some_and(|k| rows.surface(k).is_some() && crosses(k, piece))
+                            && Some((world.row_of)(body)).filter(|k| far || k.is_some()).and_then(|k| rows.piece(body, k)).is_some_and(crosses)
                     })
                 })
         }
@@ -634,15 +634,7 @@ pub(crate) fn line_from(m: &Mount, pivot: Vector3, up: Vector3) -> Vector3 {
 /// Whether the line from `from` to `to` enters one of the ship's own hulls (its hull, rotating sections and other turning guns)
 /// from outside. `gun` is the firing mount's own bodies (`Mount::body`): they turn with the line, so they are never in the way.
 pub fn own_hull_blocks<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, owner: &Owner, gun: GunBodies, from: Vector3, to: Vector3) -> bool {
-    owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| {
-        let Some(k) = (world.row_of)(b) else {
-            return false;
-        };
-        world.rows.surface(k).is_some_and(|s| {
-            let (basis, origin) = (&world.rows.bases[k], world.rows.positions[k]);
-            enters_from_outside(s, into_body(basis, origin, from), into_body(basis, origin, to))
-        })
-    })
+    owner.bodies.iter().filter(|&&b| !gun.contains(&b)).any(|&b| enters_body(world.rows, b, (world.row_of)(b), from, to))
 }
 
 // Whether mount `m` of the ship at row `r` can hold body `target`: a live hostile ship or capital its ship perceives as
@@ -675,8 +667,13 @@ fn enemy<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &GunWorld<'_, F>, r:
     if rows.ids[j] == rows.body_ids[j] {
         return false;
     }
-    let observer = rows.faction_ix[r];
-    let (a, s, n) = (observer as usize, rows.seen_ix(j, observer) as usize, world.factions);
+    hostile(world, r, j)
+}
+
+// Whether the ship at row `r` takes row `j` for a hostile one.
+fn hostile<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, r: usize, j: usize) -> bool {
+    let observer = world.rows.faction_ix[r];
+    let (a, s, n) = (observer as usize, world.rows.seen_ix(j, observer) as usize, world.factions);
     a < n && s < n && world.hostile[a * n + s]
 }
 
@@ -693,7 +690,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     reach: f64,
 ) -> bool {
     let rows = world.rows;
-    if !enemy(owner, world, r, j) || (m.capitals_only || m.spec.launcher && m.spec.role == ROLE_AC) && !is_capital(rows, j) {
+    if !enemy(owner, world, r, j) || !stealth::locks(rows, r, j) || (m.capitals_only || m.spec.launcher && m.spec.role == ROLE_AC) && !is_capital(rows, j) {
         return false;
     }
     let rel = sub(rows.positions[j], pivot);

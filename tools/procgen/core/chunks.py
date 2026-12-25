@@ -81,6 +81,8 @@ def write_chunks(
     return files, entries
 
 
-def chunk_offsets(sources: Sequence[ChunkSource]) -> dict[str, np.ndarray]:
-    """Each chunk's offset as ``write_chunks`` records it: its samples' centroid, in the chunks' frame."""
-    return {source.name: np.asarray(source.points, dtype=float).mean(axis=0) for source in sources}
+def chunk_offsets(sources: Sequence[ChunkSource], centroids: Mapping[str, Sequence[float]] | None = None) -> dict[str, np.ndarray]:
+    """Each chunk's offset as ``write_chunks`` records it: its samples' centroid, in the chunks' frame, or the one given for it."""
+    given = centroids or {}
+    return {source.name: np.asarray(given[source.name] if source.name in given else np.asarray(source.points, dtype=float).mean(axis=0), dtype=float)
+            for source in sources}

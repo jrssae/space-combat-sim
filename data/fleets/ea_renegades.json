@@ -1,0 +1,9 @@
+{"id": "ea_renegades", "name": "EarthForce renegades", "faction": "renegades",
+ "text": "Crews who turned their guns on their own service: an Omega, two Hyperions, and a wing of Thunderbolts.",
+ "capitals": [
+   {"type": "ea_omega", "offset": [0, 0, 0], "fighters": 12},
+   {"type": "ea_hyperion", "offset": [1700, -200, 500], "fighters": 6},
+   {"type": "ea_hyperion", "offset": [-1700, 250, 500], "fighters": 6}],
+ "wings": [
+   {"type": "ea_thunderbolt", "count": 4, "offset": [0, 400, -1300]},
+   {"type": "starfury_ally", "count": 4, "offset": [900, 0, -1300]}]}

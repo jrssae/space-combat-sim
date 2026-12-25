@@ -10,6 +10,8 @@ extends RefCounted
 const TITLE_PATH: String = "res://assets/fonts/babylon5.ttf"
 const BODY_PATH: String = "res://assets/fonts/babylon5_credits.ttf"
 const THEME_PATH: String = "res://src/ui/game_theme.tres"
+## How far the slanted body font leans, as a share of a letter's height.
+const ITALIC_SLANT: float = 0.2
 ## The label variations of the theme that use the title font.
 const TITLE_VARIATIONS: Array[StringName] = [&"Title", &"Headline", &"Heading"]
 const _ZERO: int = 48
@@ -50,6 +52,14 @@ static func body() -> Font:
 	if _body == null:
 		_body = load(BODY_PATH) as Font
 	return _body
+
+
+## The body font leaning to the right: neither of the two has an italic of its own.
+static func slanted_body() -> Font:
+	var out := FontVariation.new()
+	out.base_font = body()
+	out.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(ITALIC_SLANT, 1.0), Vector2.ZERO)
+	return out
 
 
 ## The width of one digit's slot at `px`.

@@ -116,6 +116,7 @@ func finish_loading(packed: PackedScene) -> void:
 	main.set(&"scenario_seed", int(flow.request["seed"]))
 	main.set(&"encounters", bool(flow.request.get("encounters", false)))
 	main.set(&"player_ship", StringName(flow.request.get("ship", &"")))
+	main.set(&"fleet_choice", flow.request.get("fleets", {}))
 	main.set(&"start_by_hull", StringName(str(flow.request.get("kind", ""))) == &"free_flight")
 	main.set(&"mission_checkpoint", flow.request.get("checkpoint", {}))
 	# Its shaders compile behind this screen (M9-T22).

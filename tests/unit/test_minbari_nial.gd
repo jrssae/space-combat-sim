@@ -79,7 +79,8 @@ func test_its_tier_term_is_the_fitted_one() -> void:
 func test_it_flies_faster_and_nimbler_than_the_starfury_on_a_gravitic_drive() -> void:
 	var nial: ShipSpec = _spec()
 	var fury: ShipSpec = ShipCatalog.spec_for(&"starfury_ally")
-	assert_eq(nial.propulsion, &"gravitic", "no main plume, thrust along any axis")
+	assert_eq(nial.propulsion, &"gravitic", "thrust along any axis")
+	assert_false(nial.main_plumes, "no main plume")
 	assert_gt(_main_accel(nial, 2) / _main_accel(fury, 4), 1.0, "its mains push it harder than the Starfury's")
 	assert_almost_eq(nial.pod_retro_thrust, nial.pod_main_thrust, 1.0, "gravitic: it brakes as hard as it pushes")
 	assert_gt(nial.rcs_force_max.x / nial.mass, fury.rcs_force_max.x / fury.mass, "and slides quicker")

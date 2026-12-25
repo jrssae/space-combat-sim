@@ -1,4 +1,4 @@
-//! A capital ship's way round the stations and wrecks ahead (§22.24): a station is kilometers of hull that stays where it is, so at
+//! A capital ship's way round the stations and wrecks ahead (§22.25): a station is kilometers of hull that stays where it is, so at
 //! every think the course the helm is to fly is looked along for as far as the ship needs to turn off it, and one that comes too near
 //! a station's frame, its turning drum or its long parts is bent to the nearest straight line that passes with room.
 //!

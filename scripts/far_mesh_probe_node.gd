@@ -2,12 +2,13 @@ extends Node
 ## What capital hulls cost the GPU near and far, with and without their far meshes (M10-T89): the game's main scene with the player
 ## alone and its world hidden, then one phase per entry of `phases`, each a set of generated capitals drawn as the game draws them
 ## (`RenderPiece`, every piece at its pivot) at a distance from the camera, the far meshes used as the phase says
-## (`FarMeshRange`: auto, full, far). Each phase prints its draw calls, triangles, frame and GPU time and video memory, and saves
+## (`FarMeshRange`: auto, full, far) and casting the star's shadow as it says. Each phase prints its draw calls, shadow triangles, triangles, frame and GPU time and video memory, and saves
 ## a picture. Run it on the real renderer: scripts/far_mesh_probe.sh.
 ##
 ## Arguments after `--`: out=<dir> settle=<frames> frames=<frames> phases=<phase,...>, a phase `<asset>[+<asset>...]@<km>@<mode>`
 ## (one of each asset, side by side across the view) or `fleet<n>@<km>@<mode>` (n capitals of the assets in `fleet_assets`,
-## spread over the view from km to twice as far); `empty` draws nothing: the baseline.
+## spread over the view from km to twice as far); `empty` draws nothing: the baseline. A fourth field, `@near` or `@far_mesh`, has the
+## hulls cast as `settings.capital_shadows` would, and any name after it (`@off@2`) only tells two runs of a phase apart.
 
 var main: Main
 var options: Dictionary = {"out": "", "settle": "60", "frames": "120", "phases": "", "fleet_assets": "ea_omega,ea_nova,ea_hyperion"}
@@ -18,8 +19,10 @@ var _frame: int = 0
 var _draws := PackedFloat64Array()
 var _tris := PackedFloat64Array()
 var _gpu := PackedFloat64Array()
+var _shadow_tris := PackedFloat64Array()
 var _frame_ms := PackedFloat64Array()
 var _last_usec: int = 0
+var _shadows: RenderPiece.HullShadows = RenderPiece.HullShadows.NONE
 
 
 func _ready() -> void:
@@ -61,9 +64,11 @@ func _capital(asset_id: String, at: Vector3, yaw: float) -> Node3D:
 	var pieces: Dictionary = manifest.get("pieces", {"hull": {"mesh": manifest.get("mesh", {})}})
 	for piece_name: String in pieces:
 		var piece := RenderPiece.new()
+		piece.section_shadows = false  # as a capital ship has it: only the station's sections cast by themselves
 		piece.build(dir, pieces[piece_name])
 		var pivot: Array = pieces[piece_name].get("pivot", [0.0, 0.0, 0.0])
 		piece.position = Vector3(pivot[0], pivot[1], pivot[2])
+		piece.set_hull_shadows(_shadows)
 		root.add_child(piece)
 	root.global_transform = Transform3D(Basis.from_euler(Vector3(0.25, yaw, 0.0)), at)
 	_nodes.append(root)
@@ -82,7 +87,7 @@ func _next() -> void:
 	for node: Node3D in _nodes:
 		node.queue_free()
 	_nodes.clear()
-	for series: PackedFloat64Array in [_draws, _tris, _gpu, _frame_ms]:
+	for series: PackedFloat64Array in [_draws, _tris, _gpu, _shadow_tris, _frame_ms]:
 		series.clear()
 	if _index >= _phases.size():
 		print("[far] renderer %s, gpu %s, %s" % [DebugConsole.registry.read("render.renderer")["value"],
@@ -95,6 +100,11 @@ func _next() -> void:
 	var km: float = float(fields[1])
 	var mode: int = FarMeshRange.mode_named(fields[2] if fields.size() > 2 else "auto")
 	FarMeshRange.mode = mode as FarMeshRange.Mode
+	_shadows = RenderPiece.HullShadows.NONE
+	if fields.size() > 3 and fields[3] == "near":
+		_shadows = RenderPiece.HullShadows.DRAWN
+	elif fields.size() > 3 and fields[3] == "far_mesh":
+		_shadows = RenderPiece.HullShadows.FAR_MESH
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var half_w: float = tan(deg_to_rad(camera.fov) * 0.5) * float(get_viewport().get_visible_rect().size.aspect())
 	if fields[0].begins_with("fleet"):
@@ -122,6 +132,8 @@ func _on_frame() -> void:
 	if _frame > int(options["settle"]):
 		_frame_ms.append(float(now - _last_usec) / 1000.0)
 		_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
+		_shadow_tris.append(RenderingServer.viewport_get_render_info(get_viewport().get_viewport_rid(),
+				RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 		_draws.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		_tris.append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	_last_usec = now
@@ -129,8 +141,8 @@ func _on_frame() -> void:
 		return
 	var path: String = "%s/%s.png" % [options["out"], _phases[_index].replace("@", "_").replace("+", "_")]
 	get_viewport().get_texture().get_image().save_png(path)
-	print("[far] %s: draw calls %.0f, triangles %.0f, frame %.2f ms, gpu %.3f ms, renderer video %.0f MB, card %.0f MB" % [
-			_phases[_index], _median(_draws), _median(_tris), _median(_frame_ms), _median(_gpu),
+	print("[far] %s: draw calls %.0f, triangles %.0f, frame %.2f ms, gpu %.3f ms, shadow triangles %.0f, renderer video %.0f MB, card %.0f MB" % [
+			_phases[_index], _median(_draws), _median(_tris), _median(_frame_ms), _median(_gpu), _median(_shadow_tris),
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, _card_mb()])
 	_next()
 

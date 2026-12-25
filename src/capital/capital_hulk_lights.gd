@@ -35,13 +35,7 @@ func apply(p_level: float) -> void:
 		return
 	level = p_level
 	for entry: Dictionary in _entries:
-		var material: Material = entry["copy"]
-		var base: Dictionary = entry["base"]
-		for key: StringName in base:
-			if material is StandardMaterial3D:
-				(material as StandardMaterial3D).emission_energy_multiplier = float(base[key]) * level
-			else:
-				(material as ShaderMaterial).set_shader_parameter(key, float(base[key]) * level)
+		_set_glow(entry["copy"], entry["base"], level)
 
 
 ## Gives every surface its own material back (the ship is whole again).
@@ -56,6 +50,25 @@ func release() -> void:
 			node.set_surface_override_material(int(entry["surface"]), entry["before"])
 	_entries.clear()
 	level = 1.0
+
+
+## A copy of `material` with its glow out, or null for one that does not glow.
+static func dark_copy(material: Material) -> Material:
+	var base: Dictionary = _energies(material)
+	if base.is_empty():
+		return null
+	var copy: Material = material.duplicate() as Material
+	_set_glow(copy, base, 0.0)
+	return copy
+
+
+# Sets every glow strength in `base` to `level` of itself.
+static func _set_glow(material: Material, base: Dictionary, p_level: float) -> void:
+	for key: StringName in base:
+		if material is StandardMaterial3D:
+			(material as StandardMaterial3D).emission_energy_multiplier = float(base[key]) * p_level
+		else:
+			(material as ShaderMaterial).set_shader_parameter(key, float(base[key]) * p_level)
 
 
 func _walk(node: Node) -> void:

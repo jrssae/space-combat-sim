@@ -1,0 +1,46 @@
+"""Every beam a capital hull fires starts on the hull as drawn: on a lens, a bulb or a dish, never in the space beside it. A hull is checked
+by its modules, unbuilt."""
+
+from __future__ import annotations
+
+import unittest
+from collections.abc import Iterator, Sequence
+
+import numpy as np
+
+from tools.procgen.core.floating import point_distance
+from tools.procgen.parts import capital as cp
+
+OFF_M = 1.0  # how far a muzzle may stand off the nearest face
+# Hulls whose lenses are a known way off, and no farther than this; a hull that is put right leaves the table. The battlecrab's front beam
+# starts off its skin on purpose: its mouth lies in a notch, and from the skin the body would block most of its swing.
+KNOWN_M = {"ea_hyperion": {"particle_r": 2.1, "particle_l": 2.1}, "ea_omega": {"beam_fore_r": 3.8, "beam_fore_l": 2.8},
+           "shadow_battlecrab": {"beam_a": 15.5}}
+
+
+def muzzles(points: Sequence[cp.Hardpoint]) -> Iterator[tuple[str, np.ndarray]]:
+    """Each tip a beam is drawn from: a mount's own, and its twin's."""
+    for h in points:
+        if h.kind == cp.BEAM:
+            yield h.name, h.position
+            if "twin" in h.params:
+                yield f"{h.name} twin", np.asarray(h.params["twin"], dtype=float)
+
+
+def off_the_hull(modules: Sequence[cp.Module]) -> dict[str, float]:
+    """How far each beam muzzle of a hull (every module, port twins too) stands from the nearest face it draws (m)."""
+    at = dict(muzzles([h for m in modules for h in m.hardpoints]))
+    if not at:
+        return {}
+    faces = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in modules if len(m.part.mesh.faces)])
+    return {name: point_distance(p, faces) for name, p in at.items()}
+
+
+def check(test: unittest.TestCase, asset_id: str, modules: Sequence[cp.Module]) -> int:
+    """Holds a hull to it; how many muzzles it has."""
+    known, off = KNOWN_M.get(asset_id, {}), off_the_hull(modules)
+    for name, distance in off.items():
+        with test.subTest(hull=asset_id, muzzle=name):
+            test.assertLessEqual(distance, known.get(name, OFF_M), "a beam starts beside the ship")
+            test.assertFalse(name in known and distance <= OFF_M, "on the hull now: take it off the table")
+    return len(off)

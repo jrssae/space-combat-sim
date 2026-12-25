@@ -11,15 +11,18 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
 from tools.procgen.assets import capital_test_cruiser as ctc
 from tools.procgen.core import civilian as cv
+from tools.procgen.core import far_backing
 from tools.procgen.core import far_floor as ff
 from tools.procgen.core import far_mesh as fm
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.decimate import decimate
 from tools.procgen.core.geometry import Material, Mesh, box
 from tools.procgen.core.glb import GlbPrimitive, read_glb, write_glb
 from tools.procgen.core.image import read_png, write_png
@@ -167,6 +170,9 @@ class FarMeshTests(unittest.TestCase):
 
     def test_manifest_entry_and_files(self) -> None:
         manifest_io.validate_mesh_section({**{k: v for k, v in self.lod.items() if k not in ("from_m", "margin_m")}, "lods": []})
+        section = {**{k: v for k, v in self.lod.items() if k not in ("from_m", "margin_m")}, "lods": [self.lod]}
+        with self.assertRaisesRegex(ValueError, "no lighter than the mesh"):
+            manifest_io.validate_mesh_section(section)
         self.assertEqual(self.lod["from_m"], fm.far_from_m(LENGTH))
         self.assertAlmostEqual(self.lod["margin_m"], fm.FAR_MARGIN_SHARE * self.lod["from_m"], places=1)
         surface = self.lod["surfaces"][0]
@@ -185,6 +191,45 @@ class FarMeshTests(unittest.TestCase):
             lod, _ = fm.build_far(folder, entry, 400, fm.far_from_m(LENGTH), LENGTH, cells=96)
             self.assertEqual(lod, self.lod)
             self.assertEqual((folder / lod["file"]).read_bytes(), (self.dir / self.lod["file"]).read_bytes())
+
+    def test_held_tips_stay_and_the_standard_far_mesh_may_wear_them(self) -> None:
+        # A thin blade standing up from a body, thinned to far fewer triangles than it wants.
+        m = Material("hull", (0.5, 0.5, 0.5))
+        parts = [box((40.0, 30.0, LENGTH), m), box((3.0, 90.0, 20.0), m, (0.0, 60.0, 0.0))]
+        corners = Mesh.concatenate(parts)
+        corners = corners.vertices[corners.faces]
+        uv, owner = np.zeros((len(corners), 3, 2)), np.zeros(len(corners), dtype=np.int64)
+        cell = 2.0
+        samples = fm.sample(corners, uv, owner, cell / fm.SAMPLES_PER_CELL)
+        v, f, _grid, _open, _seen = fm.skin(corners, samples, cell)
+        tips = fm.outermost(v)
+        self.assertGreater(len(tips), 8)
+        self.assertIn(v[:, 1].max(), v[tips, 1])
+        held = fm.held_points(v)
+        self.assertTrue(set(tips) < set(held), "points round the tips are held too")
+        self.assertLess(len(held), len(v) / 10)
+        held_v, held_f = decimate(v, f, 60, held)
+        self.assertLess(len(held_f), len(f) / 10)
+        for tip in v[tips]:
+            self.assertLess(float(np.linalg.norm(held_v - tip, axis=1).min()), 1e-9)
+        self.assertEqual(edge_faults(held_f), edge_faults(f))
+        plain_v, _plain_f = decimate(v, f, 60)
+        self.assertGreater(max(float(np.linalg.norm(plain_v - t, axis=1).min()) for t in v[tips]), 0.0)
+
+    def test_paint_by_area_lets_a_large_face_outweigh_many_small_ones(self) -> None:
+        # Nine tiny bright faces and one large dark one in the same bucket.
+        corners = [[[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [0.0, 4.0, 0.0]]]
+        corners += [[[1.0, 1.0, 0.0], [1.1, 1.0, 0.0], [1.0, 1.1, 0.0]]] * 9
+        owner = np.array([0] + [1] * 9)
+        means = {}
+        for by_area in (False, True):
+            samples = fm.sample(np.array(corners), np.zeros((10, 3, 2)), owner, 8.0, by_area)
+            bright = (samples.surface == 1).astype(float)[:, None] * np.ones(3)
+            baked = fm.bake(np.array([[1.0, 1.0, 0.0]]), np.array([[0.0, 0.0, 1.0]]), samples,
+                            {"albedo": bright, "orm": bright, "emissive": bright}, 10.0, np.zeros(3))
+            means[by_area] = float(baked["albedo"][0, 0])
+        self.assertGreater(means[False], 0.5)
+        self.assertLess(means[True], 0.02)
 
     def test_the_grid_scales_with_the_hull_down_to_half(self) -> None:
         """A hull of 240 m and more keeps the full grid; a smaller one's has fewer cells along its length, never under half (a fine grid
@@ -250,6 +295,61 @@ class FarMeshTests(unittest.TestCase):
         self.assertFalse(fm.closed(solid, 1)[0, 0, 0])
 
 
+def _one_sided_band(steps: int = 96) -> np.ndarray:
+    """The corners of a barrel's outside alone, open at both ends and facing out: a habitat band's skin, with nothing behind it."""
+    a, z = np.linspace(0.0, 2.0 * np.pi, steps + 1), np.linspace(-60.0, 60.0, 13)
+    r = 100.0 - 0.004 * z ** 2
+    at = np.stack([r * np.cos(a)[:, None], r * np.sin(a)[:, None], np.broadcast_to(z, (steps + 1, len(z)))], axis=-1)
+    p, q, s, t = at[:-1, :-1], at[1:, :-1], at[1:, 1:], at[:-1, 1:]
+    return np.concatenate([np.stack([p, q, s], axis=2).reshape(-1, 3, 3), np.stack([p, s, t], axis=2).reshape(-1, 3, 3)])
+
+
+class BareSkinTests(unittest.TestCase):
+    """A skin drawn on one side only gets a back before its far mesh is cut, or the build stops."""
+
+    def test_tunnels_counts_the_handles_of_a_closed_skin(self) -> None:
+        corner = np.vstack([np.zeros(3), np.eye(3)])
+        solid = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+        self.assertEqual(fm.tunnels(corner, solid), 0)
+        self.assertEqual(fm.tunnels(np.vstack([corner, corner + 5.0]), np.vstack([solid, solid + 4])), 0, "two solids")
+        k = np.arange(9)
+        right, up = k // 3 * 3 + (k + 1) % 3, (k + 3) % 9  # a 3 by 3 sheet joined to itself both ways
+        ring = np.concatenate([np.column_stack([k, right, up]), np.column_stack([right, (right + 3) % 9, up])])
+        self.assertEqual(fm.tunnels(np.zeros((9, 3)), ring), 1)
+
+    def test_a_bare_band_needs_a_back(self) -> None:
+        corners = _one_sided_band()
+        cell = 2.0
+        bare = fm.sample(corners, np.zeros((len(corners), 3, 2)), np.zeros(len(corners), dtype=np.int64), cell / fm.SAMPLES_PER_CELL)
+        sieve = fm.skin(corners, bare, cell)
+        self.assertGreater(fm.tunnels(*sieve[:2]), 20, "cut as it is, it is full of holes")
+        ring = fm.skin(corners, far_backing.with_backs(corners, bare, cell), cell)
+        self.assertEqual(fm.tunnels(*ring[:2]), 1, "with a back to it, a ring has its one hole")
+        self.assertEqual(edge_faults(ring[1]), edge_faults(np.zeros((0, 3), dtype=np.int64)), "and it is closed")
+        self.assertLess(abs(np.linalg.norm(ring[0][:, :2], axis=1).max() - 100.0), cell, "its outside stays where it was")
+
+    def test_a_sieve_is_refused_and_told_what_it_needs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(fm, "tunnels", return_value=fm.MAX_TUNNELS + 1):
+            folder = Path(tmp)
+            with self.assertRaisesRegex(ValueError, "far_backing.with_backs"):
+                fm.build_far(folder, _write_piece(folder), 400, fm.far_from_m(LENGTH), LENGTH, cells=96)
+
+    def test_a_far_mesh_heavier_than_its_piece_is_dropped_with_its_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            light, heavy = ({"file": f"{n}_far.glb", "triangles": count, "surfaces": [{key: f"{n}_far_{key}.png" for key in fm.MAP_KEYS}]}
+                            for n, count in (("a", 90), ("b", 100)))
+            files = [folder / name for lod in (light, heavy) for name in (lod["file"], *lod["surfaces"][0].values())]
+            for path in files:
+                path.write_bytes(b"x")
+            manifest = {"pieces": {"a": {"mesh": {"triangles": 100, "lods": [light]}}, "b": {"mesh": {"triangles": 100, "lods": [heavy]}}}}
+            left = fm.without_heavier(folder, manifest, files)
+            self.assertEqual(left, files[:len(files) // 2])
+            self.assertEqual(sorted(folder.iterdir()), sorted(left), "the heavy one's files are gone")
+            self.assertEqual(manifest["pieces"]["b"]["mesh"]["lods"], [])
+            self.assertEqual(manifest["pieces"]["a"]["mesh"]["lods"], [light])
+
+
 class CapitalBuildTests(unittest.TestCase):
     """Every capital build writes a far mesh for each piece (``core/capital.build``)."""
 
@@ -269,6 +369,11 @@ class CapitalBuildTests(unittest.TestCase):
         shares = fm.piece_shares(manifest["pieces"], fm.far_triangles(ctc.SHIP_CLASS))
         for name, piece in manifest["pieces"].items():
             lods = piece["mesh"]["lods"]
+            if name == "rotor":  # a plain ring of 176 triangles: its far mesh came out heavier, so it has none
+                self.assertEqual(lods, [], name)
+                self.assertEqual(list(self.dir.glob("*rotor_far*")), [], "nor files of one")
+                self.assertEqual([p for p in self.out.files if "rotor_far" in Path(p).name], [])
+                continue
             self.assertEqual(len(lods), 1, name)
             self.assertLessEqual(lods[0]["triangles"], 2 * shares[name], name)
             self.assertTrue((self.dir / lods[0]["file"]).is_file(), name)

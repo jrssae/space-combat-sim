@@ -11,6 +11,7 @@ const MOUNT_LAUNCHER: int = 2
 const MOUNT_BEAM: int = 3
 const MOUNT_PD: int = 4
 const MOUNT_HINGED: int = 5
+const ROLE_AF: int = 0
 const ROLE_AC: int = 2
 const ROLE_PD: int = 3
 const POINT_ENGINE: int = 0
@@ -104,7 +105,7 @@ static func mounts(ship: CapitalShip) -> Dictionary:
 		var b: PackedFloat64Array = m["packed"]
 		var cycle: float = maxf(b[4], 0.01)
 		var dps: float = b[1] / cycle if int(b[0]) == WeaponSpec.BEAM_PULSED else b[2] * b[3] / cycle
-		_add(names, packed, m["name"], m["position"], m["forward"], m["arc_half_deg"], dps, b[6], MOUNT_BEAM, ROLE_AC, ship)
+		_add(names, packed, m["name"], m["position"], m["forward"], m["arc_half_deg"], dps, b[6], MOUNT_BEAM, ROLE_AF if (m["spec"] as WeaponSpec).is_against_fighters() else ROLE_AC, ship)
 	return {"names": names, "packed": packed, "aims": CapitalAimPoints.nearest(ship, _places(packed, MOUNT_LEN))}
 
 

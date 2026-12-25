@@ -149,23 +149,15 @@ func acquire(display_name: String, at: UniversePos, basis: Basis = Basis.IDENTIT
 	var section: Dictionary = MeshAssets.livery_section(ship.spec.asset_id)
 	if not section.is_empty():
 		var wing_and_number: Array = Livery.parse_name(display_name) if type == ALLY_TYPE else ["", 0]
-		# A faction with a marking and engine colour (the renegades) wears them over that paint (M10-T02).
+		# A faction with a marking (the renegades) wears it over that paint.
 		ship.set_livery(Livery.for_wing(wing_and_number[0], wing_and_number[1], section).with_faction(
 				Factions.table(), combatant.faction, section))
-	_tint_engines(combatant)
 	combatant.targetable.disguise_as(Factions.table().transponder(combatant.faction))  # a used ship's reveal does not carry over
+	combatant.targetable.set_stealth(Stealth.level_for(ship.spec.asset_id))  # nor what the console gave it
 	_set_brain(combatant, brain)
 	_in_use.append(combatant)
 	acquired.emit(combatant)
 	return combatant
-
-
-# The plumes and nozzle lights in the faction's engine colour, or the hull's own when the faction has none (a pooled ship is reused).
-func _tint_engines(combatant: Combatant) -> void:
-	if combatant.thrusters == null:
-		return
-	var glow: Color = Factions.table().engine_glow(combatant.faction)
-	combatant.thrusters.set_glow_color(glow if glow.a > 0.0 else combatant.ship.spec.engine_glow_color)
 
 
 ## Parks a ship again (no effects; destruction effects are `DestructionDirector`'s). Ignores ships not in use. A ship in

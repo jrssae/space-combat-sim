@@ -121,15 +121,16 @@ func view(down_the_lane: bool) -> ConsoleResult:
 	services.ship.reset_to(Transform3D(Basis.looking_at(forward, Vector3.UP), at))
 	services.ship.linear_velocity = services.world.rest_velocity()
 	services.ship.angular_velocity = Vector3.ZERO
-	return ConsoleResult.line("%s: %.0f m from the %s" % ["looking down the lane at the bay" if down_the_lane else "looking at its pods", at.distance_to(station.to_global(plan.hold)),
-			freighter.display_name if freighter != null else "Saturn"])
+	return ConsoleResult.line("%s: %.0f m from the %s" % ["looking down the lane at the bay" if down_the_lane else "looking at its pods",
+			at.distance_to(station.to_global(plan.hold)), freighter.display_name if freighter != null else "Saturn"])
 
 
 ## How long one pod's whole trip takes (out, the wait, back, hidden), seconds, at cruise on lane 0.
 static func trip_seconds(for_plan: CargoFerryPlan) -> float:
 	var routes: Array[BotRoute] = for_plan.routes_for(0)
 	var cruise: float = CargoPodMotion.CRUISE_MPS
-	return (routes[0].length_m + routes[1].length_m) / cruise + CargoPodMotion.WAIT_AT_PODS_S + CargoPodMotion.HIDDEN_S + 2.0 * cruise / CargoPodMotion.ACCEL_MPS2
+	return (routes[0].length_m + routes[1].length_m) / cruise + CargoPodMotion.WAIT_AT_PODS_S + CargoPodMotion.HIDDEN_S \
+			+ 2.0 * cruise / CargoPodMotion.ACCEL_MPS2
 
 
 ## Runs `motion` on `seconds` with nothing to fear, so a pod starts part way round its trip (the stagger).

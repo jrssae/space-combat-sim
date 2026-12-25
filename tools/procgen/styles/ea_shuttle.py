@@ -14,9 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from . import Style
-from .ea_civilian import ea_civilian
+from .ea_civilian import ENGINE_GLOW, ea_civilian
 
-ENGINE_GLOW_SPACE = 0xFFB89A  # the warm red-white of the shuttle's stern panels
 ENGINE_GLOW_ATMO = 0xFFB060  # the orange of the atmospheric shuttle's exhaust
 
 
@@ -41,7 +40,7 @@ def _style(name: str, paint: dict[str, int], glow: int, smudge: float | None = N
 
 
 SHUTTLE_LOOK = Look(
-    _style("ea_shuttle", {"hull": 0x8D8F8A, "hull_panel": 0x73756F, "hull_dark": 0x3F4144, "stripe": 0x2E8B4E}, ENGINE_GLOW_SPACE,
+    _style("ea_shuttle", {"hull": 0x8D8F8A, "hull_panel": 0x73756F, "hull_dark": 0x3F4144, "stripe": 0x2E8B4E}, ENGINE_GLOW,
            smudge=0.22, edge_wear=0.55, grime=0.13, streaks=0.26),
     bands=((1.35, 0.9, 0x2E8B4E),), number="03", number_colour=0x62D0BE, plate_tone=0.12, plate_grime=0.16,
 )  # fmt: skip

@@ -60,6 +60,7 @@ var _intercept_console: InterceptConsole = null
 var _turning: Dictionary[CapitalShip, PackedStringArray] = {}  # the mounts of a ship that turn through an arc, in order
 var _held: Dictionary = {}  # ship -> true: told to hold its guns' fire
 var _intercepts_held: Dictionary = {}  # ship -> true: its interceptors told to hold
+var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
 var _pool: MuzzleFlashPool = null
 var _fx: FxPool = null
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]: what tells it a ship's mounts changed
@@ -166,15 +167,16 @@ func leave(ship: CapitalShip) -> void:
 	_held.erase(ship)
 	_turning.erase(ship)
 	_intercepts_held.erase(ship)
+	_stunned.erase(ship)
 
 
 ## Pushes whether each of `ship`'s mounts works, and its rate of fire, to the rows: a gun held by `hold`, an interceptor by
-## `hold_interceptors`; none of them on a hulk, a wreck or a lost mount or section (no power, no pulses).
+## `hold_interceptors`, all of them by `stun`; none of them on a hulk, a wreck or a lost mount or section (no power, no pulses).
 func refresh(ship: CapitalShip) -> void:
 	if not is_instance_valid(ship) or not _ships.has(ship):
 		return
 	var rate: float = ship.damage.fire_rate()
-	var alive: bool = not ship.damageable.hull.destroyed
+	var alive: bool = not ship.damageable.hull.destroyed and not _stunned.has(ship)
 	for k: int in _owners.size():
 		if _owners[k] == ship:
 			var held: bool = _intercepts_held.has(ship) if is_interceptor(k) else _held.has(ship)
@@ -221,6 +223,16 @@ func hold(ship: CapitalShip, held: bool) -> void:
 
 func is_held(ship: CapitalShip) -> bool:
 	return _held.has(ship)
+
+
+## `ship` is stunned (`on`) and fires nothing, its interceptors neither, or comes round again (`CapitalRecovery`'s shock): apart from `hold`,
+## so the end of a shock frees no ship that was told to hold.
+func stun(ship: CapitalShip, on: bool) -> void:
+	if on:
+		_stunned[ship] = true
+	else:
+		_stunned.erase(ship)
+	refresh(ship)
 
 
 ## The target `ship`'s brain gives its anti-capital and dual mounts (null: they pick their own).

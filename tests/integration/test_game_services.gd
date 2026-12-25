@@ -44,7 +44,7 @@ const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,De
 ## The World's named children in tree order.
 const WORLD_CHILDREN: String = "CameraRig,Targets,Projectiles,Ships,Effects,Fx,Debris,Audio,SimCore,PlayerShip,FlightBatch," \
 		+ "MuzzleFlashPool,CapitalWrecks,CapitalGuns,VortexTransits,Station,DrumBody,Standins,TierDirector,CapitalFlight," \
-		+ "CapitalBeams,CapitalBrains,VortexKeepOuts,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
+		+ "CapitalBeams,CapitalBrains,FleetSpawner,VortexKeepOuts,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
 
 var main: Main = null
 var holder: Node = null

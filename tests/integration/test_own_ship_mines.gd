@@ -97,6 +97,18 @@ func _put(raider: Combatant, slot: int, metres: float) -> void:
 	SimCore.for_tree(get_tree()).sync_now()
 
 
+func test_a_ship_in_shock_lays_no_mines() -> void:
+	await _start(VORCHAN)
+	(main.ship as FlownCapital).weapons.mode = FlownWeapons.Mode.MINES
+	CapitalRecovery.of(main.world).shock(own, 1.0)
+	main.debug_fire = true
+	await _ticks(50)
+	assert_eq(field.mines_laid, 0, "nothing in shock")
+	await _ticks(60)
+	main.debug_fire = false
+	assert_eq(field.mines_laid, 4, "its first drop once it is over")
+
+
 func test_one_press_makes_every_mine_safe_and_the_next_makes_them_live() -> void:
 	await _start(VORCHAN)
 	await _press(InputAdapter.COMMS_MENU)

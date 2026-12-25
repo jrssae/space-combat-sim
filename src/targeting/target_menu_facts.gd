@@ -15,6 +15,11 @@ static func owner_of(id: int) -> Node:
 	return marker.get_parent() if marker != null else null
 
 
+## Whether ship `own_id` has the lock on contact `id`, or needs none.
+static func is_locked(own_id: int, id: int) -> bool:
+	return Stealth.lock_state(own_id, id)[Stealth.Lock.LOCKED] != 0
+
+
 ## `{asset_id}` or `{class}` (a station's bay: a place on the station, no hull of its own), with a ship's `cargo_pods`,
 ## `cargo_mounts` and `attacking_you` (whether it has `own_marker` selected and is attacking).
 static func facts(id: int, own_marker: Targetable) -> Dictionary:

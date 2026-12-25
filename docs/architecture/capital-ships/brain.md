@@ -1,0 +1,104 @@
+# Architecture: Factions and capital ships, the capital brain and helm
+
+Part of [Factions and capital ships](../capital-ships.md): the native brain, its targets and attitudes, and the helm (§22.10).
+
+### §22.10 The capital brain and helm (D12.10; T16, Q70)
+
+```
+native/src/capital_helm.rs                 the helm, engine-free: heading, velocity and top to a command; flips a hull with no retros
+native/src/capital_brain.rs                the brain, engine-free: states, the course, the stagger (5 Hz), `CapitalJob` in the AI job
+native/src/capital_brain/targets.rs        the target (threat x value / time to kill, doctrine weights)
+native/src/capital_brain/aim.rs            the part to aim at: a vital spot in arc with a clear line, else the nearest standing part
+native/src/capital_brain/attitude.rs       the attitude that bears the most mount dps, and the heading and top that take it
+native/src/capital_brain_rows.rs           ScsSimCore's shell: the table, the helm every tick, the launch's copy, the join's answers
+native/src/brain_behaviours/capital_run.rs a fighter's attack runs on a capital (set up, inbound, break, open, regroup)
+src/capital/capital_brains.gd              CapitalBrains (World child, priority -5): ships join, works and status pushed, orders handed on
+src/capital/capital_brain_spec.gd          CapitalBrainSpec, pure: a ship's helm, worth, doctrine, mounts and subsystems as numbers
+src/capital/capital_withdraw.gd            CapitalWithdraw: a withdraw's exit (its own point, a friendly one, a gate, none) booked
+src/capital/capital_brain_console.gd       the `capbrain` command and the `capital_brain` provider
+data/capitals/capitals.json                `capital_brain`: the brain's numbers, class worth, doctrine per faction, the fighters' runs
+```
+
+- **The helm** (Q70). One per capital in the core's table (`ScsSimCore.capital_add`, from `CapitalBrainSpec`): a heading, a
+  velocity and, for an attitude off the bow, the top to roll onto; a reaction hull with retros or a gravitic one pushes along every
+  axis with its bow held, one with none flips to burn against its motion (T07's rules, op for op). It keeps the hull level (its
+  top rolled back onto the World's up square to the bow) unless told a top, and flies a half turn about the hull's own up, not as
+  a loop. `CapitalFlight` hands every
+  ship's basis and velocity to `capital_helm_commands` once a tick and flies the commands it gives (`cruise_velocity` mirrors the
+  helm's velocity for the tier); a disabled hull's is shaped by its wind-down in GDScript. `set_course` is orders: the helm holds
+  them and the brain stops steering (Hold) until `release_helm`. A velocity rebase boosts the helms with the rows.
+  **Far capitals:** a capital that is a low-attention tier row (§17.14) is steered live too. At its
+  demotion `TierDirector` registers its drive as a tier type (`CapitalShip.tier_type`, its flight spec and nozzles) and marks
+  the row helmed (`capital_tier_helm`); each tick, before the tier's step, its helm's command is worked out from the row's
+  pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course
+  (`test_capital_far_fleet`: about 0.9 us a tick a capital, 1 and 6 threads byte for byte).
+- **The brain.** It thinks in the AI job (`brain_step::think_capitals`, after the fighters' pass) on the job's frozen rows, at 5 Hz:
+  each capital on its own beat (its age in flown ticks plus its place at joining, never the core's clock), once a tick at most. Its
+  answer (state, target, aim, attitude, course, events) is applied at the join to the entry whose stamp it was thought for (a ship
+  that left or joined again meanwhile drops it, `stale`); the helm flies the course from the next tick. No randomness.
+  States: **hold** on orders; **withdraw** at hull under 30 %, reactor under 50 % or every main engine lost, once its exit is
+  found (`EVENT_WITHDRAW`), and from then on until it is repaired or fit to come back ([§22.26](healing.md)); with no way out it fights on, and
+  stays if it heals before one opens; **screen** with a charge (the `capital_charge` meta, a body id): 0.8 to 1.2 km off it on the threat's side, matching its motion, bearing on the target; **approach** a target beyond
+  1.15 x the hold (1.3 once engaged), bow on at `approach_mps`; **engage** at `engage_share` (0.7) of the main weapon's range, nearer to a stealthy ship it needs its own lock on ([§22.24](stealth.md)) (the
+  range whose guns and beams give the most dps, launchers and anti-fighter guns left out: the Omega's pulse cannons, 4 km), the
+  range met over `arrive_s`, in the attitude below; **idle** with no target: the course it had before the fight, taken up again.
+  **launch** (M10-T17, §22.11): a carrier whose hangar is launching holds its course and bow (over approach, engage and idle).
+- **Targets** (`targets.rs`). Hostile warships (capitals and stations' own hulls, as the ship perceives them) within `sensor_m`
+  (30 km): `(threat + 1)^threat_w x value^value_w / time_to_kill`, the time to kill its hull points at its own dps plus the time
+  to close to its main range; a disabled hull at 5 %, the held target 1.25 x. No capital in reach: no order, and the guns pick
+  their own (fighters too, Q77). The **aim** (Q17, `aim.rs`; the maintainer, 2026-11-25): the first available vital spot, else
+  the nearest standing section of the hull. Vital, in order: under a cripple doctrine (`centauri`, `drazi`) a withdrawing
+  target's engines; outgunned (its dps over 1.5 x its own) its mounts whose arcs cover the ship, strongest first; then its
+  reactor, magazine and bridge, nearest first. Available: standing, inside the cone of one of the ship's heavy weapons, on a line
+  its own hull does not cross that first meets the target within 5 m of the part's box (at most 8 weapons tried a part). The
+  parts are `CapitalBrainSpec.points` (every section by the box round its largest collision volume, since a section's own box
+  can be open space, the Omega's two fuel tanks; the engines, the bays), re-picked at each think.
+  What is handed on is solid hull in that part ([§22.28](aim-points.md)). The
+  anti-capital and dual mounts take the order (`CapitalGuns.set_order_id`), the heavy ones at the aim when their own hull does not
+  hide it; the beams sweep at it (`CapitalBeams.set_order_id`). Orders are handed on per change (`capital_take_changes`).
+- **Attitude** (`attitude.rs`). Each mount bears along those of 26 directions (faces, edges, corners of its frame) inside its cone
+  whose line its own hull does not cross (worked out once against the hull's own surface volumes); the attitude is the
+  direction to hold the target on that bears the most dps (mounts out of reach at a quarter), the held one kept within 10 %; of
+  near-equal ones (a flank and its mirror) the one the hull reaches soonest. The hull's chosen axis turns onto the
+  target by the shortest way; bow-on and stern-on leave the roll alone.
+  With guns locked ahead the bow goes to solid hull near the target's middle, or the ordered part, pitched for guns that hang low ([§22.28](aim-points.md)).
+  **Fighting bow-on** (Q197). A hull whose loadout says `fights_bow_on` (the Omega's; `data/capitals/loadouts.json`) keeps its bow
+  straight at its target through approach and engage while a gun or beam locked dead ahead (a 0 degree arc, §22.7) still works,
+  whatever bears more elsewhere. The helm trails a heading that swings round (it paces its turns to what it can stop), so the
+  course leads a crossing target by just that angle (`capital_helm::trails_by`, at most 30 degrees). With the last of those gone it takes the attitude above (the Omega: its target on the aft
+  quarter). A hull built with none (the Primus) keeps its bow on to its last weapon. Orders, screening, launching and withdrawing do not read it.
+- **Fighters' runs** (`capital_run.rs`, D12.10). A fighter whose attack target is a capital with a brain sets up `open_m` (3 km)
+  off its skin along the direction its arcs cover least (beams weigh 3, anti-fighter guns 1.5, dual 1, the rest 0.5; plus a share
+  for the way round and a seeded share per run, so a squadron spreads), re-planned every `replan_s`; runs in on a subsystem (a
+  working mount covering the way in, else an interceptor on that side, an engine, a bay; torpedo craft would take the reactor:
+  none fly yet) with the attack's own gun run, firing from `fire_from_m` (1.5 km) to `fire_to_m` (400 m); breaks across the line
+  of sight away from the nearest working beam; opens to `open_m`; sets up again. A squadron (its flights, or the wing alone)
+  that has lost `abort_share` (half) of the most ships it had (`WingDirector.capital_abort_of`) regroups `regroup_m` (5 km) off
+  with its fire held, unless its scenario wing says `press` (B10). **Raiders never attack warships** (D12.10): a raider's attack
+  passes over a capital with a brain, and over one firing at it; the bench's stand-ins until T45 are not covered.
+- **Withdraw** (`CapitalWithdraw`, per event). Its own departure point when it can open one and its drive is charged (booked with
+  `CarrierJumps.send_through_point`), else a friendly ship's open departure point within 20 km, else the nearest jumpgate
+  its hull fits (`GateFit`), asked of its traffic control; the brain flies for the far end of the point. Through the gate the control
+  flies its helm (`CapitalShip.set_course` at the brain's `approach_mps`): round to the gate's axis in front, then in on
+  `GateFacing.helm_course` with its bow on the axis (Q14), held short while an arrival has the gate;
+  through, the ship leaves play (`CapitalBrains.withdrew`). None: it
+  fights on, and looks again once its own drive has charged (`waits_for_drive`).
+- **Threads.** The brain on the job's frozen rows, its answers applied at the join; the helm on the main thread from the bodies'
+  state: 1 and 6 threads keep every brain, helm and order and every ship's place byte for byte (`test_capital_brain_threads`, four
+  Omegas across the seeded battle). The helm matches the recorded GDScript helm (`test_capital_helm_parity`, Q70's recording,
+  `tests/fixtures/parity/capital_helm.json`).
+- **Cost** (release library, four Omegas in the seeded battle): the brain 21 us a think, 1.8 us a tick
+  a capital at 5 Hz; the helm 0.8 us a capital a tick (packing included). The whole capital flight
+  for 8 Omegas: median 97 us, 12 us a capital.
+- **Console.** `capbrain [info|list|hold|free|withdraw|charge <name|none>]` on the `capital` command's focus; provider
+  `capital_brain` (`info.md`).
+- **Tests.** Rust `capital_helm::tests`,
+  `capital_brain::tests`; GUT `test_capital_brain` (the main scene: two Omegas approach and engage at range bow to bow, one losing
+  its pods, orders held, withdraw through its own point, for the gate, or fighting on, a fighter's runs and a raider leaving a
+  warship alone, the console),
+  `test_capital_brain_threads`, `test_capital_helm_parity`; `test_sim_core`'s guard holds the kernels to the kernels' rules.
+- **Scenario capitals** (for mission authors). A scenario's `capitals[]` entry starts on orders, held where it stands with its
+  guns free (the line-up); `"helm": "free"` starts it under its brain instead, which fights it (`ScenarioWings.CAPITAL_HELMS`,
+  `hold` or `free`). From a script, `set_course` gives a capital orders and `release_helm` hands it back.
+- **Known gaps.** No Xill belly-on passes yet (no Xill hull); torpedo craft have
+  no reactor runs (none fly); the fighters' abort counts a squadron's losses from its peak, not only those to a capital.

@@ -40,6 +40,7 @@ pub fn numbers() -> Vec<(&'static str, f64)> {
         ("MineKinds.CHECK_TICKS", crate::mine_kernels::CHECK_TICKS as f64),
         ("MineKinds.OWN_GRACE_S", crate::mine_kernels::OWN_GRACE_S),
         ("MineKinds.FIGHTER_RADIUS_MAX_M", crate::mine_kernels::FIGHTER_RADIUS_MAX_M),
+        ("Stealth.NAMED_M", crate::stealth::NAMED_M),
         ("BodyKind.SHIP@voice_kernels", f64::from(voice_kernels::KIND_SHIP)),
         ("BodyKind.MINE@brain", f64::from(brain::KIND_MINE)),
         ("BodyKind.STATIC@brain", f64::from(brain::KIND_STATIC)),

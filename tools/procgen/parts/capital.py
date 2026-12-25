@@ -47,8 +47,8 @@ WEAPON_KINDS = (TURRET, BEAM, INTERCEPTOR, MISSILE, MINE)
 LAUNCH_KINDS = (BAY, TUBE)
 HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE)
 
-# Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift).
-POINT_PARAMS = ("exit", "elevator")
+# Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift, a beam's second tip).
+POINT_PARAMS = ("exit", "elevator", "twin")
 
 SKIN_HULL, SKIN_FITTING, SKIN_NONE = "hull", "fitting", "none"
 SKINS = (SKIN_HULL, SKIN_FITTING, SKIN_NONE)
@@ -89,6 +89,18 @@ class Hardpoint:
 
     def renamed(self, name: str) -> Hardpoint:
         return dataclasses.replace(self, name=name)
+
+
+def throat(half_w: float, half_h: float, floor: float, depth: float) -> dict[str, Any]:
+    """An engine's bell as the game lights it while it burns (``src/capital/capital_plumes.gd``): the half width and half height of its mouth, its
+    floor's size as a share of the mouth's, and how deep it is, m. The hull's own faces there stay dark, so a coasting ship's engines are."""
+    return {"half_m": [half_w, half_h], "floor": floor, "depth_m": depth}
+
+
+def housing(radius: float, length: float) -> dict[str, float]:
+    """An engine's bell from outside, for the paint a faction puts on it (``src/capital/bell_paint.gd``): its widest radius with what is
+    fixed to it, and how far it reaches ahead of the mouth, m."""
+    return {"radius_m": radius, "length_m": length}
 
 
 def left_name(name: str) -> str:
@@ -212,4 +224,4 @@ def mount_basis(up: Sequence[float], forward: Sequence[float]) -> np.ndarray:
 
 __all__ = ["AREAL_DENSITY_KG_M2", "BAY", "BEAM", "CENTRE", "ENGINE", "HARDPOINT_KINDS", "INTERCEPTOR", "LAUNCH_KINDS", "LIGHT", "LONE", "MARK", "MINE",
            "MISSILE", "POINT_PARAMS", "RIGHT", "SKINS", "SKIN_FITTING", "SKIN_HULL", "SKIN_NONE", "TUBE", "TURRET", "WEAPON_KINDS", "Hardpoint", "Module",
-           "left_name", "module", "mount_basis", "port_name", "with_twins"]
+           "housing", "left_name", "module", "mount_basis", "port_name", "throat", "with_twins"]

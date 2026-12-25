@@ -31,7 +31,8 @@ adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a 
 - `CLAUDE.md` (1.9k)
 - `docs/missions/authoring.md` (5.3k)
 - `docs/missions/api.md` (3.1k)
-- `docs/missions/scenario-schema.md` (5.1k)
+- `docs/missions/scenario-schema.md` (5.3k)
+- `docs/missions/fleets.md` (0.7k): whole fleets as data
 - `docs/catalogue/ships.md` (2.1k)
 - `docs/catalogue/ai-profiles.md` (0.7k)
 - `docs/catalogue/factions.md` (0.7k)
@@ -48,7 +49,7 @@ adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a 
 
 1. `docs/howto-capital-ship.md` (9.6k); its pitfalls page `docs/howto-capital-ship-pitfalls.md` (1.3k)
 2. `docs/catalogue/ships.md` (2.1k)
-3. `docs/architecture/capital-ships.md` (0.2k hub; pages in `capital-ships/`: framework, hulls and damage 8.9k, weapons 8.9k, brain, carriers and orders 8.7k; grep, read the page it names)
+3. `docs/architecture/capital-ships.md` (0.2k hub; pages in `capital-ships/`: framework, hulls and damage 9.8k, weapons 10.0k, brain 2.9k, carrier launch 2.5k, docking 2.2k; grep, read the page it names)
 4. `tools/procgen/README.md` (grep)
 
 ## Fix flight

@@ -10,7 +10,7 @@ use godot::builtin::Vector3;
 
 use crate::kernels::pilot::CLEARANCE_M;
 use crate::rows::{FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
-use crate::surface::{into_body, sweep};
+use crate::surface::{enters_from_outside, into_body, sweep};
 use crate::v3::{add, dot, scale, sub};
 
 /// The core's entity kinds held for by their size alone; anything else only with a surface (a station, a hull's turning parts).
@@ -25,6 +25,12 @@ const AT_ONCE_S: f64 = 1e-6;
 /// How long a mount that held a shot passes over targets with a friend in the line, ticks: about one gun's cycle, so it does
 /// not turn back to a target it has just left.
 pub const WARY_TICKS: u32 = 180;
+
+/// Whether the line from `from` to `to` (World frame) enters body `body`, at its row `row`, from outside its volumes; false for a body
+/// with no surface. How a mount that swings past its own ship tells its line crosses it.
+pub fn enters_body(rows: &Rows, body: i64, row: Option<usize>, from: Vector3, to: Vector3) -> bool {
+    rows.piece(body, row).is_some_and(|p| enters_from_outside(p.surface, into_body(p.basis, p.origin, from), into_body(p.basis, p.origin, to)))
+}
 
 /// The rows as the asking ship sees them (`GunWorld`, `BeamWorld`): the hull rows, and who is hostile to whom (`factions` square).
 #[derive(Clone, Copy)]

@@ -25,6 +25,8 @@ mod names;
 mod views;
 mod hits;
 mod events;
+mod fights;
+mod stealth;
 
 // `BodyKind` (src/ai/body_kind.gd) in value order, then the projectile kinds the core adds (`SimCore.KIND_*`).
 const KIND_NAMES: [&str; 10] = [
@@ -248,6 +250,12 @@ pub struct ScsSimCore {
     pub(crate) tier_types: Vec<crate::tier::Type>,
     pub(crate) tier_pull: Vec<Vector3>,
     pub(crate) tier_period: i64,
+    // How the rows are drawn (`tier_draw_rows.rs`): the camera (World-local), the looks by class, the last frame's instances
+    // and the multimeshes they go to.
+    pub(crate) tier_eye: Vector3,
+    pub(crate) tier_looks: Vec<crate::tier_draw::Look>,
+    pub(crate) tier_batches: crate::tier_draw::Batches,
+    pub(crate) tier_meshes: Vec<Option<crate::tier_draw_rows::BatchMesh>>,
     pub(crate) tier_name_ids: Vec<u32>,
     pub(crate) next_tier_handle: i64,
     pub(crate) next_tier_ordinal: i64,
@@ -288,6 +296,8 @@ pub struct ScsSimCore {
     pub(crate) bolt_pull_us: i64,
     // The big hulls' surfaces by body id (M7-T06, `surface_rows.rs`), shared with the rows and the AI job's copy.
     pub(crate) surfaces: Arc<crate::rows::Surfaces>,
+    // The capitals' turning pieces (`rotor_rows.rs`): their turns, near and in the tier.
+    pub(crate) rotors: crate::rotors::Rotors,
     // The navigation markers' bodies by id (M7-T27, `set_navigation`): their rows take `ROLE_NAV`.
     pub(crate) nav_bodies: std::collections::HashSet<i64>,
     // The ships sheltered inside a station by id (M7-T62, `set_sheltered`): their rows take `FLAG_SHELTERED`.
@@ -296,6 +306,12 @@ pub struct ScsSimCore {
     pub(crate) disabled: std::collections::HashSet<i64>,
     // The ships broadcasting another faction's transponder, by body id (M10-T02, `set_disguise`): the faction index to show.
     pub(crate) disguised: std::collections::HashMap<i64, u32>,
+    // The stealthy ships by body id with their levels (`set_stealth`), how near a warship and a fighter lock each level, and the
+    // locks the sides share (`sim_core/stealth.rs`).
+    stealthy: IdMap<u8>,
+    lock_ranges_m: [[f64; 2]; 2],
+    lock_uses: [f64; 2],
+    shared_locks: crate::stealth::Locks,
 }
 
 #[godot_api]

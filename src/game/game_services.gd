@@ -32,6 +32,8 @@ var thrusters: ThrusterVisuals = null
 var cannon: PulseCannon = null
 ## The hull the player flies now: the scenario's `player.type`, the request's ship, or the last change of ship.
 var player_hull: StringName = ShipCatalog.PLAYER_TYPE
+## The side the player flies for (`player.faction`), whatever its hull.
+var player_faction: StringName = Factions.EARTH_ALLIANCE
 ## The dock the scenario says the player belongs to (`player.home`).
 var player_home: StringName = &""
 ## False from the player's death until the respawn; input is ignored meanwhile.
@@ -109,6 +111,8 @@ var letterbox: Letterbox = null
 var ship_swap: ShipSwapHost = null
 var pause_menu: PauseMenu = null
 var bench: BenchRunner = null
+## The fleets of the scene: the scenario's `fleets` and the console's.
+var fleets: FleetSpawner = null
 ## Free-flight encounters: null in a scenario without an encounter pools file.
 var encounter_director: EncounterDirector = null
 var comms: CommsMenuDirector = null
@@ -154,7 +158,7 @@ func build_player(type: StringName) -> Combatant:
 	if ShipCatalog.is_capital(type):
 		return _build_flown_capital(type)
 	var built: Combatant = ShipAssembly.build(ShipCatalog.spec_for(type), world, projectiles, {
-		ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE,
+		ShipAssembly.OPT_FACTION: player_faction,
 		ShipAssembly.OPT_DISPLAY_NAME: "PLAYER",
 		ShipAssembly.OPT_CONSOLE_OWNER: true,
 	})
@@ -168,7 +172,7 @@ func build_player(type: StringName) -> Combatant:
 
 # A capital for the player: heard as far as its class broadcasts. Null when its asset is not generated.
 func _build_flown_capital(type: StringName) -> Combatant:
-	var built: Combatant = FlownCapital.build(type, world, Factions.EARTH_ALLIANCE, "PLAYER")
+	var built: Combatant = FlownCapital.build(type, world, player_faction, "PLAYER")
 	if built == null:
 		return null
 	built.home = player_home
