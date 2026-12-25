@@ -37,7 +37,7 @@ python3 -m unittest discover -s tools/procgen/tests -t . -v
 __main__.py, build.py   the CLI (`list`, `build`) and the build driver (worker processes, exit codes)
 assets/__init__.py      registry: ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]]
 assets/<id>.py          one module per asset id, exposing build(ctx): ships (starfury_aurora, raider_fighter, faction
-                        fighters through faction_fighter.py, the civilian hulls, capital_hulls.py, ea_*.py, narn_frazi.py,
+                        fighters through faction_fighter.py, the civilian hulls, ea_*.py, narn_frazi.py,
                         minbari_*.py), the station and jumpgate, props (nav_buoy, space_mines, asteroids, planet,
                         sky_default), app_icon and the sfx_*.py audio
 core/                   shared machinery, no ship knowledge:
@@ -198,11 +198,6 @@ map. Options: `spacing`, `atlas_px`, `model_atlas_px`, `occlusion`.
 
 Fidelity (Q18, AC20) is scored on the textured mesh by `tools/refview/compare.py` against the STLs in `references/`; the
 commands and scores are in docs/assets-civilian.md.
-
-## `capital_hulls`
-
-The bench's capital stand-ins: one textured box per class, window rows on the flanks, each a textured mesh with its bounds
-(`core/pieces.py`; manifest `classes`).
 
 ## `capital_test_cruiser` and the capital framework
 

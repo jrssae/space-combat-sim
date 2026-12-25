@@ -8,7 +8,7 @@ import unittest
 
 import numpy as np
 
-from tools.procgen.assets import asteroids, capital_hulls, jumpgate, skylark_transport
+from tools.procgen.assets import asteroids, jumpgate, skylark_transport
 from tools.procgen.core import detail_layer
 from tools.procgen.core import geometry as g
 from tools.procgen.core.civilian import LINE_TEXELS, at_texel
@@ -49,7 +49,7 @@ PINNED_STYLES: dict[str, Style] = {
     "ea_shuttle": SHUTTLE_LOOK.style, "ea_atmo_shuttle": ATMO_LOOK.style, "ea_panama": PANAMA_LOOK.style, "ea_construction_tender": TENDER_LOOK.style,
     "ea_thunderbolt": THUNDERBOLT, "the grid guns": EARTH_ALLIANCE_STATION, "starfury_aurora": EARTHFORCE_FIGHTER,
     "nav_buoy": EARTHFORCE, "maintenance_bot": MAINTENANCE_BOT, "narn_transport": NARN, "raider_fighter": RAIDER,
-    "raider_strike_carrier": SURFACE.style, "jumpgate": jumpgate.JUMPGATE, "capital_hulls": capital_hulls._style(1.0),
+    "raider_strike_carrier": SURFACE.style, "jumpgate": jumpgate.JUMPGATE,
     "asteroids": asteroids.rock_style((GREY, GREY, GREY)),
 }
 # The capital styles pinned with their skins (the fleet finish, the framework's test hull, the organic test hull).
