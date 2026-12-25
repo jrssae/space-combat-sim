@@ -26,7 +26,6 @@ from ..styles import Style
 from . import Anchor, Collision, Part
 from . import thunderbolt_source as source
 from .minbari_sharlin_charts import charted
-from .station_spine import ear_clip
 
 AFT = np.array([0.0, 0.0, 1.0])
 FORE = -AFT
@@ -136,6 +135,43 @@ class Faces:
         rows = np.concatenate([self.tris, self.normals], axis=2).reshape(-1, 6)
         _, first, back = np.unique(np.round(rows, 5), axis=0, return_index=True, return_inverse=True)
         return Mesh(rows[first, :3], back.reshape(-1, 3), which, tuple(materials), vertex_normal=rows[first, 3:])
+
+
+def ear_clip(poly: np.ndarray) -> list[tuple[int, int, int]]:
+    """A simple counter-clockwise polygon's triangles (indices), by ear clipping; collinear and repeated corners are skipped."""
+    idx = [i for i in range(len(poly)) if np.linalg.norm(poly[i] - poly[i - 1]) > 1e-9]
+    out = []
+
+    def cross(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float:
+        return float((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+
+    guard = 0
+    while len(idx) > 3 and guard < 10_000:
+        guard += 1
+        n = len(idx)
+        clipped = False
+        for k in range(n):
+            i0, i1, i2 = idx[k - 1], idx[k], idx[(k + 1) % n]
+            a, b, c = poly[i0], poly[i1], poly[i2]
+            turn = cross(a, b, c)
+            if abs(turn) < 1e-9:  # a straight corner: drop it
+                idx.pop(k)
+                clipped = True
+                break
+            if turn < 0.0:
+                continue
+            others = [poly[j] for j in idx if j not in (i0, i1, i2)]
+            if any(cross(a, b, p) > 1e-9 and cross(b, c, p) > 1e-9 and cross(c, a, p) > 1e-9 for p in others):
+                continue
+            out.append((i0, i1, i2))
+            idx.pop(k)
+            clipped = True
+            break
+        if not clipped:
+            break
+    if len(idx) == 3 and abs(cross(poly[idx[0]], poly[idx[1]], poly[idx[2]])) > 1e-9:
+        out.append((idx[0], idx[1], idx[2]))
+    return out
 
 
 def _join(pieces: list[Faces]) -> Faces:

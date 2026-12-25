@@ -328,7 +328,6 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         high_quality_keys: Sequence[str] = (), joints: Sequence[GlbJoint] = (),
                         livery_scheme: Scheme = STARFURY, whole_interior: bool = False, standard: StandardPaint | None = None,
                         open_volume: Callable[[np.ndarray], np.ndarray] | None = None, solid: Callable[[np.ndarray], np.ndarray] | None = None,
-                        open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
                         livery_stripe: Sequence[float] | None = None,
                         streamed: bool = True) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
