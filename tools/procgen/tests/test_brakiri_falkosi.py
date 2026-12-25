@@ -82,6 +82,7 @@ class FalkosiTests(unittest.TestCase):
         name = bf.ASSET_ID
         expected = {f"{name}.obj", f"{name}.mtl", "hardpoints.json", "manifest.json", f"{name}.glb", "cockpit_interior.obj", "cockpit_interior.mtl", f"{name}_far.glb"}
         expected |= {f"{name}_{k}{s}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for s in ("", "_low") for ext in ("", ".import")}
+        expected |= {f"{name}.glb.import", f"{name}_chunk_hull.glb.import"}  # the meshes with the drive's surface
         expected |= {f"{name}_far_{k}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for ext in ("", ".import")}
         for entry in self.hp["chunks"]:
             expected |= {entry["obj"], entry["obj"].replace(".obj", ".mtl"), entry["mesh"]}
