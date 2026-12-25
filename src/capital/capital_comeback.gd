@@ -9,7 +9,8 @@ extends RefCounted
 ##   or one that fades (`PhaseTransit`), which appears there. After a repair with no fight left
 ##   it comes out where it went.
 ##
-## A ship that left on orders stays away, and so does one that opens no point of its own. A carrier has the fighters that got away with
+## An ally that answered the player's jump call through a point of its own (`JumpCalls`) comes out behind the player's ship the same way,
+## once its drive is charged again. Any other ship that left on orders stays away, and so does one that opens no point of its own. A carrier has the fighters that got away with
 ## it (`CarrierReturn`).
 
 ## A hull above this share is fit to fight again (its reactor and engines must do as well: `fit`).
@@ -30,6 +31,7 @@ var came_back: int = 0
 
 var _recovery: CapitalRecovery = null
 var _away: Dictionary[Variant, bool] = {}  # the ships gone, and whether each was repaired since (`Variant`: it lets go of a freed one)
+var _after: Dictionary[Variant, Variant] = {}  # the ships gone after the one the player flies, and that ship
 var _arriving: Array[CapitalShip] = []  # on their way out of their points
 var _pool: JumpPointPool = null
 
@@ -44,6 +46,11 @@ func went(ship: CapitalShip, leaving: bool) -> void:
 		_away[ship] = false
 
 
+## `ship` went through its own point because `leader`, which the player flies, called: it comes out behind it again.
+func went_after(ship: CapitalShip, leader: CapitalShip) -> void:
+	_after[ship] = leader
+
+
 ## `ship` was made whole again.
 func repaired(ship: CapitalShip) -> void:
 	if _away.has(ship):
@@ -52,6 +59,7 @@ func repaired(ship: CapitalShip) -> void:
 
 func forget(ship: CapitalShip) -> void:
 	_away.erase(ship)
+	_after.erase(ship)
 
 
 ## The ships out of play that may come back.
@@ -69,6 +77,7 @@ func step(healers: Array[CapitalShip]) -> void:
 		if not _away.has(ship) and ship.is_visible_in_tree() and brains != null and fit(ship) \
 				and bool(brains.brain_state(ship).get("leaving", false)) and not fight_of(ship).is_empty() and brains.stay(ship):
 			turned_back += 1
+	_follow()
 	for ship: Variant in _away.keys():
 		if not is_instance_valid(ship) or JumpCapability.is_destroyed(ship as Node):
 			_away.erase(ship)
@@ -79,6 +88,23 @@ func step(healers: Array[CapitalShip]) -> void:
 		var fight: PackedVector3Array = fight_of(gone)
 		if (_away[gone] or not fight.is_empty()) and _return(gone, fight):
 			_away.erase(gone)
+			came_back += 1
+
+
+# Brings those that went after the player's ship out behind it, once it is out of its own funnel.
+func _follow() -> void:
+	var transits: VortexTransits = VortexTransits.of(_recovery.get_parent())
+	for ship: Variant in _after.keys():
+		var leader: Variant = _after[ship]
+		if not is_instance_valid(ship) or not is_instance_valid(leader) or JumpCapability.is_destroyed(leader as Node):
+			_after.erase(ship)
+			continue
+		var ahead := leader as CapitalShip
+		if not ahead.is_visible_in_tree() or transits != null and transits.is_passing(ahead):
+			continue
+		var at: Vector3 = ahead.global_position
+		if _return(ship as CapitalShip, PackedVector3Array([at, at - ahead.global_basis.z * FIGHT_M])):
+			_after.erase(ship)
 			came_back += 1
 
 

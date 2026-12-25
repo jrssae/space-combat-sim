@@ -213,3 +213,22 @@ func test_a_respawn_forgets_nobody_in_the_funnel(who: String = use_parameters(["
 		assert_false(driver != null and driver.in_passage, "its pilot flies it")
 	assert_push_error_count(0)
 	assert_engine_error_count(0)
+
+
+func test_an_ally_with_no_lane_goes_by_its_own_point_and_comes_out_behind_the_ship() -> void:
+	await _start(&"ea_omega")
+	var ally: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "ALLY", main.world.rest_velocity())
+	var place: Transform3D = cap.global_transform * Transform3D(Basis.IDENTITY, Vector3(-9000.0, 0.0, 0.0))
+	main.world.spawn(ally, main.world.to_universe(place.origin), place.basis)
+	var brains: CapitalBrains = CapitalBrains.of(main.world)
+	await _ticks(5)
+	assert_true(_exec("shipcmd jump open").ok)
+	assert_true(await _fly(90.0, func() -> bool: return brains.withdrawing_via(ally) == CapitalWithdraw.VIA_OWN_POINT), "it opens its own")
+	assert_true(await _fly(90.0, func() -> bool: return not FleetGroup.is_in_play(ally)), "and is through")
+	assert_true(await _fly(120.0, _reached(Stage.SHUT)), "the ship is out again: %s" % jump.stage)
+	assert_true(await _fly(200.0, func() -> bool: return FleetGroup.is_in_play(ally)), "the ally follows once its drive is charged")
+	await _fly(60.0, func() -> bool: return false)
+	assert_false(JumpCapability.is_destroyed(ally) or JumpCapability.is_destroyed(cap))
+	assert_lt(ally.global_position.distance_to(cap.global_position), 12000.0, "behind the ship")
+	assert_false(bool(brains.brain_state(ally)["held"]) or brains.calls.follows(ally), "under its own brain again")
+	assert_push_error_count(0)

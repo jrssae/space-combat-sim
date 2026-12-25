@@ -238,5 +238,9 @@ func _watch_exits() -> void:
 		brains.withdrew.connect(_on_withdrew)
 
 
-func _on_withdrew(ship: CapitalShip, _via: StringName) -> void:
-	comeback.went(ship, bool(CapitalBrains.of(get_parent()).brain_state(ship).get("leaving", false)))
+func _on_withdrew(ship: CapitalShip, via: StringName) -> void:
+	var brains: CapitalBrains = CapitalBrains.of(get_parent())
+	comeback.went(ship, bool(brains.brain_state(ship).get("leaving", false)))
+	var leader: CapitalShip = brains.calls.leader_of(ship)
+	if leader != null and leader.pilot != null and via == CapitalWithdraw.VIA_OWN_POINT:
+		comeback.went_after(ship, leader)

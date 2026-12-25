@@ -34,7 +34,7 @@ func bring_out(point: JumpVortex, ahead_m: float, velocity: Vector3) -> void:
 	_drop_lost()
 	if _brains == null:
 		return
-	_brains.calls.over(_ship)  # it is through: nobody answers its call any more
+	_brains.calls.gone(_ship)  # it is through: nobody answers its call any more
 	if away.is_empty():
 		return
 	point.limit_s = JumpRun.hold_most_s(_ship)

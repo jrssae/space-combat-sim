@@ -72,10 +72,12 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
     Freighters and loose fighters are not asked.
   - **Through a point** an ally is a guest of the caller's `JumpParty` (`seat`, `join`): a lane with room and time, or none; the point is no wider for it. An ordered caller waits
     20 s for it at most, one that runs for its life not at all. From rest that means an ally some 2 km from the mouth; one farther off must be coming already.
-  - **Through a gate** it asks for its own turn, if it can be there within 20 s of the caller.
+  - **By its own point** (Q388): with no lane for it, or the caller bound for a gate, an ally that can opens a point of its own if its drive is charged.
+  - **Through a gate**, when it can open none, it asks for its own turn, if it can be there within 2 minutes (`GATE_MOST_S`). Else it stays.
   - A call taken back, a caller lost, or a point closed: the allies not in the funnel have their own minds and orders back; one that was running looks for its own way out.
   - **Missions.** Their ships neither call nor answer unless their `capitals` or `fleets` entry says `"jump_call": true`. A raid's scripted exits are as they were.
-  - **The player's ship** calls too, by its own point ([§22.18](flown-capital.md)); through a gate only the player's fighters follow
+  - **The player's ship** calls too, by its own point ([§22.18](flown-capital.md)); an ally that went by a point of its own comes out behind it once its drive is charged again
+    (`CapitalComeback.went_after`); through a gate only the player's fighters follow
     ([jumpgate and vortex](../world/jumpgate-and-vortex.md)).
   - **Heard** as one spoken comms line from the caller, whoever follows (`jump_call`, `jump_call_gate`, and `jump_call_wings` for a flown carrier at a gate, in
     `data/capitals/orders.json`). `capital_brain.jump_calls` shows the calls that stand, who made them and how many follow.

@@ -1,7 +1,8 @@
 extends FleetCase
 ## A ship about to jump calls it, in the real scene: its allies with no enemy near, and those already retreating, go through the same
 ## point, which is no wider and no longer open for them; the others stay, and nobody is lost. The call is heard once, from friends
-## only. A gate's caller is followed through the gate, each ship in its own turn. Ships of a mission neither call nor follow by themselves.
+## only. A gate's caller is followed through a near gate, each ship in its own turn; an ally that can open a point of its own does so when
+## there is no lane for it or the caller takes a gate. Ships of a mission neither call nor follow by themselves.
 
 const AT: Vector3 = Vector3(30000.0, 9000.0, 0.0)
 const OMEGA: StringName = &"ea_omega"
@@ -199,12 +200,54 @@ func test_an_enemys_call_is_not_heard() -> void:
 func test_a_callers_ally_follows_through_the_gate() -> void:
 	await _begin(6, true)
 	var gate: Jumpgate = main.gates.gate()
-	var before: Vector3 = gate.global_transform * Vector3(300.0, 0.0, -5000.0)
+	var before: Vector3 = gate.global_transform * Vector3(300.0, 0.0, -3800.0)
 	var caller: CapitalShip = _ship(NOVA, Vector3.ZERO, Factions.EARTH_ALLIANCE, before)
-	var ally: CapitalShip = _ship(NOVA, Vector3.ZERO, Factions.EARTH_ALLIANCE, gate.global_transform * Vector3(-900.0, 0.0, -5600.0))
+	var ally: CapitalShip = _ship(NOVA, Vector3.ZERO, Factions.EARTH_ALLIANCE, gate.global_transform * Vector3(-900.0, 0.0, -4200.0))
 	await _fly(1.0)
 	_order_out(caller)
 	await _fly(400.0, func() -> bool: return brains.gone >= 2)
 	assert_eq(brains.gone, 2, brains.calls.describe())
 	assert_eq(_calls, [[String(caller.name), CapitalWithdraw.VIA_GATE]] as Array[Array], "called once, for both")
 	assert_false(JumpCapability.is_destroyed(ally))
+
+
+# As far from the gate as its caller, but minutes away: it does not follow.
+func test_nobody_follows_to_a_gate_minutes_away() -> void:
+	await _begin(6, true)
+	var gate: Jumpgate = main.gates.gate()
+	var caller: CapitalShip = _ship(NOVA, Vector3.ZERO, Factions.EARTH_ALLIANCE, gate.global_transform * Vector3(300.0, 0.0, -7000.0))
+	var ally: CapitalShip = _ship(NOVA, Vector3.ZERO, Factions.EARTH_ALLIANCE, gate.global_transform * Vector3(-900.0, 0.0, -7400.0))
+	await _fly(1.0)
+	_order_out(caller)
+	await _fly(20.0)
+	assert_eq(_calls.size(), 1, "it called")
+	assert_false(brains.calls.follows(ally), brains.calls.describe())
+	assert_eq(brains.withdrawing_via(ally), &"")
+
+
+# The caller takes the gate, or its point has no lane for an ally this far off: the ally opens a point of its own at once.
+func test_an_ally_with_a_charged_drive_opens_its_own_point(by_gate: bool = use_parameters([true, false])) -> void:
+	var seen: Array[Array] = []
+	for threads: int in [1, 1, 6]:  # a process's first scene starts a tick off from the later ones
+		await _begin(threads, by_gate)
+		var at: Vector3 = main.gates.gate().global_transform * Vector3(300.0, 0.0, -3800.0) if by_gate else AT
+		var caller: CapitalShip = _ship(NOVA if by_gate else OMEGA, Vector3.ZERO, Factions.EARTH_ALLIANCE, at)
+		var ally: CapitalShip = _ship(OMEGA, Vector3(-3000.0 if by_gate else 9000.0, 0.0, 0.0), Factions.EARTH_ALLIANCE, at)
+		var rams: Array[String] = _count_rams()
+		await _fly(1.0)
+		var from_s: float = SimClock.now()
+		var opened: Array[float] = [INF]
+		_order_out(caller)
+		await _fly(300.0, func() -> bool:
+			if opened[0] == INF and brains.withdrawing_via(ally) == CapitalWithdraw.VIA_OWN_POINT:
+				opened[0] = SimClock.now() - from_s
+			return brains.gone >= 2)
+		assert_eq(brains.gone, 2, brains.calls.describe())
+		assert_eq(int(brains.exits.get(CapitalWithdraw.VIA_OWN_POINT, 0)), 1 if by_gate else 2, "the ally's own point")
+		assert_lt(opened[0], 40.0, "at once")
+		assert_eq(rams, [] as Array[String])
+		assert_false(JumpCapability.is_destroyed(caller) or JumpCapability.is_destroyed(ally))
+		_check_points(1 if by_gate else 2)
+		seen.append([opened[0], roundi((SimClock.now() - from_s) * 60.0)])
+		main.free()
+	assert_eq(seen[2], seen[1], "the same with 1 and 6 threads")

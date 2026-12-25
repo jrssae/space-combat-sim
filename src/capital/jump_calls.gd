@@ -7,9 +7,10 @@ extends RefCounted
 ## - **Who answers.** Friendly warships within `NEAR_M` under their own brains: those on their way out already, and those free to go,
 ##   with no enemy within `NEAR_M` of them, no orders to attack, hold or escort another, and no fighters far from them. Allies in a fight
 ##   stay, and so do civilians, ships that fade out, raid carriers and the ship the player flies.
-## - **By a point** they are guests of the caller's `JumpParty`: a lane beside the caller with room and time for them, or they stay. The point
+## - **By a point** they are guests of the caller's `JumpParty`: a lane beside the caller with room and time for them. The point
 ##   is no wider for them and closes when its opener's drive gives out. A ship that runs for its life waits for nobody.
-## - **By a gate** each asks for itself and has its own turn, if it can be there little later than the caller.
+## - **By its own point** an ally goes whose drive is charged, when the caller's has no lane for it or the caller takes a gate.
+## - **By a gate** one that opens none now asks for itself and has its own turn, if the gate is within `GATE_MOST_S` of it. Any other stays.
 ## - **A mission's ships** neither call nor answer (`by_default`) but those its data tells to (`jump_call`, kept as `META` on the ship).
 ##
 ## An ally that was free to go is told to jump out like by an order; when nothing takes it, it has its own mind back.
@@ -19,6 +20,8 @@ const META: StringName = &"jump_call"
 const NEAR_M: float = CapitalRetreat.NEAR_M
 ## Allies are asked again this often while a call stands, s: one comes nearer, or its fight ends.
 const ASK_S: float = 2.0
+## An ally follows to a gate that is no further than this from it at a capital's pace to a way out, s.
+const GATE_MOST_S: float = 120.0
 ## A ship with a fighter out further than this from it stays, m.
 const CRAFT_M: float = 4000.0
 
@@ -113,6 +116,14 @@ func over(ship: CapitalShip) -> void:
 					let_go(other)
 
 
+## The caller is through and in play again: nobody else answers, but those on their way out by points of their own go on.
+func gone(ship: CapitalShip) -> void:
+	_calls = _calls.filter(func(call: Call) -> bool: return call.caller != ship)
+	for other: CapitalShip in _follows.keys():
+		if leader_of(other) == ship and not _brains.withdrawing_via(other) in [CapitalWithdraw.VIA_FRIENDLY_POINT, CapitalWithdraw.VIA_OWN_POINT]:
+			let_go(other)
+
+
 ## `ship` stays after all: it follows nobody, and nobody follows it.
 func stays(ship: CapitalShip) -> void:
 	_gates.erase(ship)
@@ -184,10 +195,10 @@ func _ask(call: Call) -> void:
 	asked.sort()  # by the first that differs; no two have the same third
 	for entry: Array in asked:
 		var ship: CapitalShip = entry[3]
-		if call.via == CapitalWithdraw.VIA_GATE:
-			_by_gate(call, ship)
-		else:
-			_by_point(call, ship)
+		var by_gate: bool = call.via == CapitalWithdraw.VIA_GATE
+		if by_gate or not _by_point(call, ship):
+			if not _by_own(call, ship) and by_gate:
+				_by_gate(call, ship)
 
 
 # Whether `ship` is one that goes with `caller` if it can.
@@ -294,14 +305,26 @@ func _set_waits(party: JumpParty, caller: CapitalShip) -> void:
 	party.set_waits(from_s, 0.0 if from_s > 0.0 else GateJump.FOLLOW_WINDOW_S)
 
 
-# `ship` asks for the caller's gate, if it can be there soon enough after it.
+# `ship`, its drive charged, opens a point of its own; false when it cannot now. The caller's, open or not, keeps its place (`JumpShare.meet`).
+func _by_own(call: Call, ship: CapitalShip) -> bool:
+	if _runs(ship) or CapitalWithdraw.way_out(ship, _brains.get_parent() as WorldFrame, null)["via"] != CapitalWithdraw.VIA_OWN_POINT:
+		return false
+	if call.via == CapitalWithdraw.VIA_OWN_POINT and _brains.party_of(call.caller) == null:
+		call.party = _brains.party_for([call.caller] as Array[CapitalShip])
+		call.party.call_out(call.caller, _brains.rest())
+		_brains.add_party(call.party)
+	answered += 1
+	_follow(ship, call)
+	_brains.add_party(_brains.party_for([ship] as Array[CapitalShip]))
+	return true
+
+
+# `ship` asks for the caller's gate, if that is not too far for it.
 func _by_gate(call: Call, ship: CapitalShip) -> void:
 	var gate: Jumpgate = CapitalWithdraw.gate_for(call.caller, _brains.get_parent() as WorldFrame)
 	if gate == null or _runs(ship) or not CapitalWithdraw.takes(gate, ship):
 		return
-	var mps: float = CapitalWithdraw.approach_mps()
-	if CapitalWithdraw.reach_s(ship, gate.global_position, mps, _brains.rest()) \
-			> CapitalWithdraw.reach_s(call.caller, gate.global_position, mps, _brains.rest()) + GateJump.FOLLOW_WINDOW_S:
+	if CapitalWithdraw.reach_s(ship, gate.global_position, CapitalWithdraw.approach_mps(), _brains.rest()) > GATE_MOST_S:
 		return
 	answered += 1
 	_gates[ship] = gate
