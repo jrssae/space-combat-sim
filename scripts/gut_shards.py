@@ -284,7 +284,8 @@ EXTRA_SECONDS: dict[int, float] = {1: 310}
 # timeout; eight bring each back to about 24.
 # Nine (M9.6-T14): the gate line-up files grew to 461 and 533 s, which left eight at about 25.7 minutes, past 60 %; nine put
 # each near 23.
-SHARDS = 9
+# Ten: nine new capital hulls' tests left nine at 60 % of the timeout to the second; ten put each near 22.
+SHARDS = 10
 
 
 # Files whose asserts read the machine's wall clock (WallClockBudget's budgets, the bench harness's real-time runs): beside other

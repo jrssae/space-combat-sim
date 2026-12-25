@@ -39,9 +39,9 @@ KEY_PREFIX = "assets-Linux-py3.12-"  # the workflows restore by it
 
 # Seconds per asset on a CI runner, from the slower of two (run 51490225601, 2026-12-24, four builds at once; a faster runner took
 # three quarters of them). Only the balance depends on these: an asset with no entry counts as DEFAULT_SECONDS, about a new hull's.
-# The parts' logs give new ones ("built ..."). The Victory's, the Sharlin's, the White Star's, the battlecrabs', the G'Quan's, the Sentri's, the Explorer's, the Stormfalcon's and the Drakh carrier's are estimates from desktop builds until then.
+# The parts' logs give new ones ("built ..."). The Victory's, the Sharlin's, the White Star's, the battlecrabs', the G'Quan's, the Sentri's, the Explorer's, the Stormfalcon's, the Warlock's and the Drakh carrier's are estimates from desktop builds until then.
 SECONDS: dict[str, float] = {
-    "babylon5_station_ref": 1247, "isa_victory": 1000, "drakh_carrier": 900, "minbari_sharlin": 900, "isa_whitestar": 800, "shadow_battlecrab": 600, "shadow_battlecrab_1500": 600, "shadow_battlecrab_2000": 600, "ea_omega": 532, "narn_gquan": 520, "ea_explorer": 700, "drazi_stormfalcon": 500, "centauri_vorchan": 517, "centauri_vorchan_ii": 515, "ea_asimov": 441,
+    "babylon5_station_ref": 1247, "isa_victory": 1000, "drakh_carrier": 900, "ea_warlock": 800, "minbari_sharlin": 900, "isa_whitestar": 800, "shadow_battlecrab": 600, "shadow_battlecrab_1500": 600, "shadow_battlecrab_2000": 600, "ea_omega": 532, "narn_gquan": 520, "ea_explorer": 700, "drazi_stormfalcon": 500, "centauri_vorchan": 517, "centauri_vorchan_ii": 515, "ea_asimov": 441,
     "brakiri_avioki": 347, "asteroids": 317, "raider_strike_carrier": 289, "centauri_primus": 277, "ea_nova": 274, "ea_hyperion": 249,
     "saturn_3_freighter": 214, "saturn_8_tanker": 195, "ea_thunderbolt": 181, "saturn_4_tanker": 177, "saturn_4_transport": 162,
     "ea_shuttle": 159, "saturn_8_transport": 158, "narn_frazi": 150, "raider_fighter": 143, "ea_panama": 120, "skylark_transport": 118,
@@ -51,13 +51,14 @@ SECONDS: dict[str, float] = {
     "ea_nova_interceptor_pair": 30, "ea_nova_swivel_pair": 30, "ea_nova_hangar_pair": 30, "capital_hulls": 18, "cargo_pod_craft": 18,
     "grid_rapid_gun": 15, "grid_small_turret": 14, "grid_interceptor_battery": 13, "sky_default": 12, "grid_heavy_cannon": 12,
     "grid_interceptor_turret": 12, "grid_heavy_turret": 11, "maintenance_bot": 11, "centauri_primus_big_turret": 9,
-    "centauri_primus_small_turret": 9, "drakh_carrier_pod_bow": 20, "drakh_carrier_pod_stern_lower": 20, "drakh_carrier_pod_stern_upper": 20, "nav_buoy": 4, "app_icon": 3, "sfx_combat": 2, "space_mines": 1, "sfx_ui": 1, "sfx_world": 1,
+    "centauri_primus_small_turret": 9, "drakh_carrier_pod_bow": 20, "drakh_carrier_pod_stern_lower": 20, "drakh_carrier_pod_stern_upper": 20,
+    "ea_warlock_big_turret": 20, "ea_warlock_small_turret_l": 15, "ea_warlock_small_turret_r": 15, "nav_buoy": 4, "app_icon": 3, "sfx_combat": 2, "space_mines": 1, "sfx_ui": 1, "sfx_world": 1,
 }  # fmt: skip
 DEFAULT_SECONDS = 300.0
 
-# The station takes one runner about 20 minutes whatever the count; the other seven take about 10 each, which leaves
-# room for a dozen new hulls.
-PARTS = 8
+# The station takes one runner about 20 minutes whatever the count. Eight parts held until nine new capital hulls came at once, which left
+# every part at 26 minutes; eleven bring them back under the aim of 22.
+PARTS = 11
 JOBS = 4  # builds at once on a runner, as scripts/gen_assets.sh
 SPEEDUP = 3.5  # what four builds at once gain on a runner's four threads
 BUDGET_MB = 12000  # PROCGEN_MEM_MB in the workflows
