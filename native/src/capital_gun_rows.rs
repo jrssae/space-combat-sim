@@ -22,7 +22,7 @@ use crate::capital_intercepts::{GuardView, Guards, Met, PulseShot};
 use crate::grid_kernels::{KIND_INTERCEPT, KIND_MISSILE};
 use crate::intercept_kernels::Battery;
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
-use crate::sim_core::{KIND_BOLT, ScsSimCore};
+use crate::sim_core::{Digest, KIND_BOLT, ScsSimCore};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
 /// burst spacing (s), cycle (s), speed (m/s), range (m), lifetime (s), hit radius (m), spread (deg), traverse (deg/s),
@@ -565,13 +565,8 @@ impl ScsCapitalGuns {
     /// (targets by their rows, which a seeded run lays out alike, not by instance ids).
     #[func]
     fn digest(&self) -> i64 {
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        let mut word = |w: u64| {
-            for b in w.to_le_bytes() {
-                h ^= u64::from(b);
-                h = h.wrapping_mul(0x0000_0100_0000_01b3);
-            }
-        };
+        let mut h = Digest::default();
+        let mut word = |w: u64| h.word(w);
         let row = |id: i64| self.core.as_ref().map_or(-1, |c| c.bind().row_of_id(id));
         for m in &self.mounts {
             word(m.azimuth.to_bits());
@@ -592,7 +587,7 @@ impl ScsCapitalGuns {
             word(u64::from(missile.mount));
             word(row(missile.target) as u64);
         }
-        h as i64
+        h.0 as i64
     }
 
     /// Lands the last step's far hits from `start` on the damage store in one batch (M10-T85), with the friendly fire setting

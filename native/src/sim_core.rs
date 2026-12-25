@@ -483,8 +483,8 @@ pub fn is_static_kind(kind: u8) -> bool {
     kind == KIND_MINE || kind == KIND_STATIC
 }
 
-// FNV-1a over 64-bit words: `rows_digest`'s hash.
-struct Digest(u64);
+// FNV-1a over 64-bit words: the hash of `rows_digest` and of the capitals' guns' `digest`.
+pub(crate) struct Digest(pub(crate) u64);
 
 impl Default for Digest {
     fn default() -> Self {
@@ -493,7 +493,7 @@ impl Default for Digest {
 }
 
 impl Digest {
-    fn word(&mut self, w: u64) {
+    pub(crate) fn word(&mut self, w: u64) {
         for b in w.to_le_bytes() {
             self.0 ^= u64::from(b);
             self.0 = self.0.wrapping_mul(0x0100_0000_01b3);
