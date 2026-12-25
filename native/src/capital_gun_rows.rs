@@ -25,6 +25,7 @@ use crate::missile_racks::{self, RackBay};
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::{Digest, KIND_BOLT, ScsSimCore};
 use crate::turret_fold;
+use crate::v3::{add, normalized, xform};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
 /// burst spacing (s), cycle (s), speed (m/s), range (m), lifetime (s), hit radius (m), spread (deg), traverse (deg/s),
@@ -357,7 +358,8 @@ impl ScsCapitalGuns {
     #[func]
     fn trigger_crossing(&self, body: i64, mode: i64) -> Vector2 {
         let on = |b: &&Mount| b.owner == body && b.works && b.trigger.is_some_and(|t| i64::from(t.mode) == mode);
-        let far = self.mounts.iter().filter(on).map(|b| b.pilots.sight()).fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
+        let guns = self.mounts.iter().any(|m| on(&m) && !m.spec.launcher);
+        let far = self.owners.iter().find(|o| guns && o.body == body).map_or((0.0, 0.0), |o| o.pilots.sight());
         Vector2::new(far.0 as f32, far.1 as f32)
     }
 
@@ -388,13 +390,16 @@ impl ScsCapitalGuns {
             let Some(c) = &m.crossing else {
                 continue;
             };
-            let range_m = if m.trigger.is_some() {
-                m.pilots.crosses_m()
-            } else {
-                j.map(|j| ck::crossing_range(m, c, &world, r, j))
-            };
+            let (basis, origin) = (&guard.rows.bases[r], guard.rows.positions[r]);
+            let range_m = j.filter(|_| m.trigger.is_none()).map(|j| ck::crossing_range(m, c, &world, r, j));
             for k in 0..m.spec.barrels.max(1) {
-                let (start, way) = m.crossing_line(c, &guard.rows.bases[r], guard.rows.positions[r], range_m, k);
+                let (start, way) = match self.owners.iter().find(|o| m.trigger.is_some() && o.body == body) {
+                    Some(owner) => {
+                        let muzzle = c.muzzle(m.tip(), k, m.spec.barrels);
+                        (add(origin, xform(basis, muzzle)), normalized(xform(basis, ck::piloted::way(m, owner, &world, r, muzzle))))
+                    }
+                    None => m.crossing_line(c, basis, origin, range_m, k),
+                };
                 out.push(start);
                 out.push(way);
             }
@@ -786,7 +791,7 @@ impl ScsCapitalGuns {
             ck::steer_missiles(&mut self.missiles, &guard.bolts, &self.owners, &world, delta, &mut self.steers);
             ck::step(
                 &mut self.mounts,
-                &self.owners,
+                &mut self.owners,
                 &self.owner_of,
                 &world,
                 now_s,

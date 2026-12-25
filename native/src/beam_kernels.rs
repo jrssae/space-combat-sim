@@ -6,7 +6,7 @@
 // reads this file): rows in, plain numbers out, no statics.
 use godot::builtin::{Basis, Vector3};
 
-use crate::crossing_kernels::{self as cross_k, Aimed, Crossing, PilotsCrossing};
+use crate::crossing_kernels::{self as cross_k, Crossing, PilotsCrossing};
 use crate::friend_lane::{Asker, FriendLane, Sides, Wait, enters_body};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows, Surface};
@@ -91,8 +91,6 @@ pub struct Beam {
     /// Locked ahead, its line crossing the ship's middle line at the target's range (`crossing_kernels`): it does not turn on
     /// its target by itself, and its arc, round the middle line, only says what it holds. None: it turns freely in its arc.
     pub crossing: Option<Crossing>,
-    /// Where its pilot has it cross (`crossing_kernels::pilots`).
-    pub pilots: PilotsCrossing,
     /// On its pilot's trigger (`on_trigger`): while that is switched on it burns, at the selected target within its arc or ahead, until
     /// its charge is used up. None: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
@@ -178,7 +176,6 @@ impl Beam {
             local_fwd: fwd,
             arc_cos: libm::cos(arc_half_rad.clamp(0.0, std::f64::consts::PI)),
             crossing: None,
-            pilots: PilotsCrossing::default(),
             trigger: None,
             charge: 1.0,
             spec,
@@ -229,6 +226,8 @@ pub struct Owner {
     pub order: i64,
     pub order_aim: Option<Vector3>,
     pub fire: FireOrder,
+    /// Where the beams on its pilot's trigger meet (`crossing_kernels::pilots`).
+    pub pilots: PilotsCrossing,
 }
 
 /// A beam landed this tick: the emitter, the hull (`Rows::hull_at`'s index: a row, or a far capital's rotating section), where,
@@ -276,7 +275,7 @@ impl<F: Fn(i64) -> Option<usize>> BeamWorld<'_, F> {
 #[allow(clippy::too_many_arguments)]
 pub fn step<F: Fn(i64) -> Option<usize>>(
     beams: &mut [Beam],
-    owners: &[Owner],
+    owners: &mut [Owner],
     owner_of: &[u32],
     world: &BeamWorld<'_, F>,
     dt: f64,
@@ -284,6 +283,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     hits: &mut Vec<BeamHit>,
     draws: &mut Vec<BeamDraw>,
 ) {
+    piloted::aim(beams, owners, owner_of, world, dt);
     for i in 0..beams.len() {
         let (before, rest) = beams.split_at_mut(i);
         let Some((b, after)) = rest.split_first_mut() else {
@@ -324,12 +324,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let origin = world.rows.positions[r];
         let from = add(origin, xform(&basis, b.local_at));
         if let Some(t) = b.trigger {
-            let bow = xform(&basis, Vector3::new(0.0, 0.0, -1.0));
-            let selected = (t.target != 0 && !owner.bodies.contains(&t.target)).then(|| (world.row_of)(t.target)).flatten();
-            // At a hostile stealthy ship without a lock the pilot aims by eye.
-            let by_eye = |j: usize| hostile(world, world.rows.faction_ix[r], world.rows.seen_ix(j, world.rows.faction_ix[r])) && !stealth::locks(world.rows, r, j);
-            let ahead = selected.is_some_and(|j| dot(sub(world.rows.positions[j], origin), bow) > 0.0 && !by_eye(j));
-            b.target = if ahead { t.target } else { 0 };
+            b.target = if piloted::selected(t.target, owner, world, r).is_some() { t.target } else { 0 };
         } else if b.target != 0 && !bears(b, owner, world, r, &basis, from, b.target) {
             b.target = 0;
         }
@@ -373,23 +368,16 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             b.local_fwd
         };
         let aim = owner.order_aim.filter(|_| b.target == owner.order);
-        if let Some(c) = b.crossing {
-            let at = target_at(world, b.target, aim);
-            let crossing_m = if b.trigger.is_some() {
-                let aimed = at.map(|at| Aimed { body: b.target, to: sub(at, origin), velocity: Vector3::ZERO });
-                b.pilots.step(c.nearest_m, aimed, None, dt)
-            } else {
-                at.map(|at| c.range_m(&basis, origin, at))
-            };
-            b.aim = cross_k::direction(b.local_at, crossing_m);
+        if b.trigger.is_some() {
+            let wanted = piloted::way(b, owner, world, &basis, from);
+            b.aim = if b.crossing.is_some() { wanted } else { turned(b.aim, wanted, b.spec.turn_rad_s * dt) };
+        } else if let Some(c) = b.crossing {
+            b.aim = cross_k::direction(b.local_at, target_at(world, b.target, aim).map(|at| c.range_m(&basis, origin, at)));
         } else if let Some(ride) = b.ride {
             let wanted = target_dir(world, &basis, from, b.target, aim).filter(|d| f64::from(dot(*d, ride.way)) >= RIDE_GATE_COS);
             b.aim = wanted.unwrap_or(ride.way);
         } else {
-            let reachable = |d: &Vector3| {
-                b.trigger.is_none() || (f64::from(dot(*d, b.local_fwd)) >= b.arc_cos && !own_hull_along(b, owner, world, from, xform(&basis, *d)))
-            };
-            let wanted = target_dir(world, &basis, from, b.target, aim).filter(reachable).unwrap_or(rest);
+            let wanted = target_dir(world, &basis, from, b.target, aim).unwrap_or(rest);
             b.aim = turned(b.aim, wanted, b.spec.turn_rad_s * dt);
         }
         if b.trigger.is_some() && !b.whole {
@@ -991,6 +979,7 @@ pub fn turned(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
 
 mod burning;
 pub mod hold;
+mod piloted;
 use hold::Hold;
 
 #[cfg(test)]

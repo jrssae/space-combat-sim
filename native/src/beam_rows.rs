@@ -15,6 +15,7 @@ use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
 use crate::friend_lane::FriendLane;
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::ScsSimCore;
+use crate::v3::{add, normalized, xform};
 
 /// Numbers a weapon packs into for `add_beam`: kind, damage, dps, on_s, cycle_s, charge_s, range_m, turn_deg_s.
 const SPEC_LEN: usize = 8;
@@ -297,7 +298,8 @@ impl ScsBeamRows {
     #[func]
     fn trigger_crossing(&self, body: i64, mode: i64) -> Vector2 {
         let on = |b: &&Beam| b.owner == body && b.works && b.trigger.is_some_and(|t| i64::from(t.mode) == mode);
-        let far = self.beams.iter().filter(on).map(|b| b.pilots.sight()).fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
+        let any = self.beams.iter().any(|b| on(&b));
+        let far = self.owners.iter().find(|o| any && o.body == body).map_or((0.0, 0.0), |o| o.pilots.sight());
         Vector2::new(far.0 as f32, far.1 as f32)
     }
 
@@ -317,14 +319,10 @@ impl ScsBeamRows {
         let at = (target != 0).then(|| row_of(target)).flatten().map(|j| guard.rows.positions[j]);
         for b in self.beams.iter().filter(|b| b.owner == body) {
             if let Some(c) = &b.crossing {
-                let crossing_m = if b.trigger.is_some() {
-                    b.pilots.crosses_m()
-                } else {
-                    at.map(|at| c.range_m(basis, origin, at))
-                };
-                let (start, way) = crossing_kernels::line(basis, origin, b.local_at, crossing_m);
-                out.push(start);
-                out.push(way);
+                let crossing_m = at.map(|at| c.range_m(basis, origin, at));
+                let way = if b.trigger.is_some() { b.aim } else { crossing_kernels::direction(b.local_at, crossing_m) };
+                out.push(add(origin, xform(basis, b.local_at)));
+                out.push(normalized(xform(basis, way)));
             }
         }
         out
@@ -584,7 +582,7 @@ impl ScsBeamRows {
         if delta.is_finite() && delta > 0.0 {
             bk::step(
                 &mut self.beams,
-                &self.owners,
+                &mut self.owners,
                 &self.owner_of,
                 &world,
                 delta,

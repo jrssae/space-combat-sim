@@ -71,7 +71,7 @@ fn a_hinged_gun_goes_back_to_its_rest_when_nothing_is_left() {
 }
 
 #[test]
-fn a_hinged_gun_on_the_trigger_fires_level_or_at_the_selected_target() {
+fn a_hinged_gun_on_the_trigger_fires_level_or_through_the_point_ahead() {
     let mut run = cannon(0.0, 25.0);
     let pull = |run: &mut Run, held: bool, target: i64| run.mounts[0].trigger = Some(OnTrigger { mode: 1, held, target, ..OnTrigger::default() });
     pull(&mut run, false, 0);
@@ -81,6 +81,10 @@ fn a_hinged_gun_on_the_trigger_fires_level_or_at_the_selected_target() {
     pull(&mut run, false, 2);
     (0..400).for_each(|_| assert!(run.tick().0.is_empty()));
     pull(&mut run, true, 2);
+    let away = length(run.rows.positions[1]);
     let (shots, _) = run.first_shots(3).expect("fires");
-    assert!((climb(&shots[0]) - 25.0).abs() < 0.3, "{}", climb(&shots[0]));
+    assert!(miss(&shots[0], v(0.0, 0.0, -away)) < 0.2, "{:?}", shots[0]);
+    assert!(climb(&shots[0]) < 0.0, "down from its place over the bow's line");
+    let barrel = run.mounts[0].elevation.to_degrees();
+    assert!((barrel - climb(&shots[0])).abs() < 0.1, "its barrel points there: {barrel}");
 }

@@ -266,6 +266,7 @@ func test_the_selected_target_sets_the_crossing() -> void:
 	await _ticks(2)
 	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
 	raider.ship.reset_to(cap.transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -3500.0)))
+	raider.damageable.invulnerable = true  # the pilot's shots meet on it
 	await _ticks(2)
 	for selected: bool in [false, true]:
 		if selected:
@@ -327,7 +328,7 @@ func test_the_crossing_is_at_the_targets_distance_wherever_it_flies(
 		if deg < 90.0:
 			assert_almost_eq(seat.weapons.crossing(), Vector2(away, 1.0), Vector2(30.0, 0.001), "the sight is told the same")
 			var local: Vector3 = cap.global_transform.affine_inverse() * seat.weapons.sight_point()
-			assert_almost_eq(Vector2(local.x, local.z), Vector2(0.0, -away), Vector2.ONE * 30.0)
+			assert_almost_eq(local, Vector3(0.0, 0.0, -away), Vector3(0.1, 0.1, 30.0), "on the bow's line")
 		else:
 			assert_eq(seat.weapons.crossing(), Vector2.ZERO)
 

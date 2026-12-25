@@ -45,11 +45,15 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   **missiles** and torpedoes, **mines**, the **big gun** that takes all of the ship's power ([§22.33](big-gun-and-folding-turrets.md)). Every other mount picks its targets and fires by itself. When the ship joins, each trigger
   mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
   them the trigger and the selected target every tick (`pull_trigger`; the beams: `aim_trigger`, `switch_trigger`). `native/src/on_trigger.rs` is the shared state, with the
-  guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before. Shots locked ahead, bolts and beams, cross
-  as far ahead as the selected target is away when they arrive (Q321, Q333, `crossing_kernels/pilots.rs`): its own speed toward or away
-  counts, smoothed over 0.3 s, its flight round the ship does not, and a beam is there at once (an AI's: the distance along its bow,
-  where its line is). With none, or one astern, they fly parallel. The lines close and open in 0.3 s and slide between targets, and the
-  HUD's sight goes with them (`FlownWeapons.sight_point`), to and from the nose axis at 1 km. A launcher on
+  guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before.
+- **One point** (Q413). Every gun and beam on the trigger, one that could swing or tilt too, fires through one point on the bow's line, up and down
+  as well as side to side: as far ahead as the selected target is away when the shots arrive (Q321, Q333, `Owner::pilots`, `crossing_kernels/pilots.rs`).
+  Its own speed toward or away counts, smoothed over 0.3 s, its flight round the ship does not; the guns lead by their mean shot, and a beam is there at once.
+  With no target, or one astern, all run parallel to the bow. A pilot's shots have no spread, or neither would hold. The lines close and open in
+  0.3 s and slide between targets, and the HUD's sight stands on the point (`FlownWeapons.sight_point`), at 1 km with none. A mount whose own hull stands in its line to the
+  point, or whose arc does not reach it, stays parallel until it is clear: it still fires. An AI's guns keep their spread and cross side to side only
+  ([§22.7](weapons.md)). `test_flown_aim` measures the shots in flight.
+- **Launchers and mines.** A launcher on
   the trigger has no arc and no range (`capital_gun_kernels/launchers.rs`, `launch_piloted`): its round leaves clear of its own hull,
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
   keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider

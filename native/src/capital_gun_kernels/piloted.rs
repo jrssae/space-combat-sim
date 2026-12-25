@@ -1,16 +1,70 @@
-//! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead, a friend too. A gun locked
-//! ahead crosses its shots as far ahead as the selected target will be away when they arrive, or fires parallel with none; one with a small swing, or on a hinge, leads
-//! that target within it; a gun that turns lays itself on the target, or the part picked there, while the shot's way lies inside its cone, and
-//! fires straight ahead otherwise; a launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`). At a hostile
-//! stealthy ship without a lock the pilot shoots by eye: no barrel is laid on it.
+//! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead, a friend too.
+//! Every gun, one with a small swing or on a hinge too, sends its shots with no spread through the one point its ship's guns share
+//! (`aim`), or parallel to the bow with no target. One whose own hull stands before the point stays parallel. But a gun that turns lays
+//! itself on the target, or the part picked there, while the shot's way lies inside its cone, and fires straight ahead otherwise. A
+//! launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`). At a hostile stealthy ship without a
+//! lock the pilot shoots by eye: no barrel is laid on it.
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{Aimed, Flown, GunWorld, Mount, Owner, Rows, Shot, aim_point, hostile, launchers::launch_piloted, target_velocity};
+use super::{Aimed, Flown, GunWorld, Mount, Owner, Rows, Shot, aim_point, cross_k, hostile, launchers::launch_piloted, own_hull_blocks, target_velocity};
 use crate::on_trigger::OnTrigger;
 use crate::stealth;
 use crate::turret_kernels as tk;
-use crate::v3::{cross, dot, normalized, sub, xform};
+use crate::v3::{add, cross, dot, normalized, scale, sub, xform, xform_inv};
+
+/// Where the guns on each ship's trigger have their shots meet this tick (`Owner::pilots`): one point for all of them, led by their mean
+/// shot. A ship's mounts stand together in the list.
+pub(super) fn aim<F: Fn(i64) -> Option<usize>>(mounts: &[Mount], owners: &mut [Owner], owner_of: &[u32], world: &GunWorld<'_, F>, dt: f64) {
+    for (mounts, of) in mounts.chunk_by(|a, b| a.owner == b.owner).scan(0, |at, ship| {
+        let o = owner_of[*at] as usize;
+        *at += ship.len();
+        Some((ship, o))
+    }) {
+        let (mut guns, mut target) = (0.0, 0);
+        let mut shot = Flown { speed_mps: 0.0, lifetime_s: 0.0, from_m: 0.0 };
+        for (m, t) in mounts.iter().filter(|m| m.works && !m.spec.launcher && !m.aims_on_trigger()).filter_map(|m| m.trigger.map(|t| (m, t))) {
+            guns += 1.0;
+            target = t.target;
+            shot.speed_mps += m.spec.speed_mps;
+            shot.lifetime_s += m.spec.lifetime_s;
+            shot.from_m -= f64::from(m.tip().z);
+        }
+        let Some(owner) = owners.get_mut(of).filter(|_| guns > 0.0) else {
+            continue;
+        };
+        let Some(r) = usize::try_from(world.owner_rows[of]).ok() else {
+            continue; // out of the rows this tick: it holds its state
+        };
+        let rows = world.rows;
+        let aimed = selected(target, owner, world, r).filter(|&j| ahead(rows, r, j)).map(|j| Aimed {
+            body: target,
+            to: sub(rows.positions[j], rows.positions[r]),
+            velocity: sub(target_velocity(world, j), rows.velocities[r]),
+        });
+        let shot = Flown { speed_mps: shot.speed_mps / guns, lifetime_s: shot.lifetime_s / guns, from_m: shot.from_m / guns };
+        owner.pilots.step(aimed, Some(shot), dt);
+    }
+}
+
+// The row of the body `target` its pilot has selected, if a barrel may be laid on it: never its own, nor a hostile one that hides.
+fn selected<F: Fn(i64) -> Option<usize>>(target: i64, owner: &Owner, world: &GunWorld<'_, F>, r: usize) -> Option<usize> {
+    let j = (target != 0 && !owner.bodies.contains(&target)).then(|| (world.row_of)(target)).flatten()?;
+    (stealth::locks(world.rows, r, j) || !hostile(world, r, j)).then_some(j)
+}
+
+/// The way (ship's frame, unit) a shot of mount `m` on ship row `r` leaves its muzzle `local` (ship's frame): through the point its
+/// ship's guns share, or parallel to the bow while there is none or the ship's own hull stands in that line.
+pub(crate) fn way<F: Fn(i64) -> Option<usize>>(m: &Mount, owner: &Owner, world: &GunWorld<'_, F>, r: usize, local: Vector3) -> Vector3 {
+    let ahead = cross_k::toward(local, None);
+    let Some(point_m) = owner.pilots.crosses_m() else {
+        return ahead;
+    };
+    let way = cross_k::toward(local, Some(point_m));
+    let (basis, from) = (&world.rows.bases[r], add(world.rows.positions[r], xform(&world.rows.bases[r], local)));
+    let to = add(from, scale(xform(basis, way), m.spec.reach_m() as f32));
+    if own_hull_blocks(world, owner, m.body, from, to) { ahead } else { way }
+}
 
 impl Mount {
     /// Whether it is a gun that turns onto what its pilot has selected, by itself: not one locked ahead, on a hinge, or a launcher.
@@ -32,30 +86,32 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     pivot: Vector3,
     now_s: f64,
     dt: f64,
-    tick: i64,
     shots: &mut Vec<Shot>,
 ) {
     let rows = world.rows;
-    let selected = (t.target != 0 && !owner.bodies.contains(&t.target)).then(|| (world.row_of)(t.target)).flatten();
-    m.target = if selected.is_some() { t.target } else { 0 };
+    let chosen = (t.target != 0 && !owner.bodies.contains(&t.target)).then(|| (world.row_of)(t.target)).flatten();
+    m.target = if chosen.is_some() { t.target } else { 0 };
     m.aim_local = if m.aims_on_trigger() { Vector3::new(t.part[0], t.part[1], t.part[2]) } else { Vector3::ZERO };
     if m.spec.launcher {
         if t.held {
-            launch_piloted(m, i, owner, world, r, basis, pivot, selected, now_s, shots);
+            launch_piloted(m, i, owner, world, r, basis, pivot, chosen, now_s, shots);
         }
         return;
     }
-    let selected = selected.filter(|&j| stealth::locks(rows, r, j) || !hostile(world, r, j));
-    let axis = laid(m, world, r, basis, pivot, selected, dt);
-    let range_m = m.crossing.and_then(|c| {
-        let aimed = selected.filter(|&j| ahead(rows, r, j)).map(|j| Aimed {
-            body: t.target,
-            to: sub(rows.positions[j], rows.positions[r]),
-            velocity: sub(target_velocity(world, j), rows.velocities[r]),
-        });
-        let flown = Flown { speed_mps: m.spec.speed_mps, lifetime_s: m.spec.lifetime_s, from_m: -f64::from(m.tip().z) };
-        m.pilots.step(c.nearest_m, aimed, Some(flown), dt)
+    let frame = frame_of(m, basis, pivot);
+    let own_aim = m.aims_on_trigger().then(|| {
+        let target = selected(t.target, owner, world, r).filter(|&j| ahead(rows, r, j));
+        laid(m, world, r, &frame, target, dt)
     });
+    if own_aim.is_some() {
+        // It is laid already.
+    } else if m.hinged() {
+        // It tilts to the point, which flies along with the ship.
+        let point = owner.pilots.crosses_m().map(|p| add(rows.positions[r], xform(basis, Vector3::new(0.0, 0.0, -p as f32))));
+        m.lay_hinge(&frame, rows.velocities[r], point.map(|p| (p, rows.velocities[r])), dt);
+    } else {
+        m.elevation = std::f64::consts::FRAC_PI_2;
+    }
     // A burst once begun fires out, the trigger held or not.
     if !(t.held || m.burst_fired > 0) || now_s + 1e-6 < m.ready_at {
         return;
@@ -63,16 +119,19 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     let barrels = m.volley();
     m.fired(now_s);
     for barrel in barrels {
-        let (start, velocity) = match &m.crossing {
-            Some(c) => m.crossing_bolt(c, rows, r, range_m, barrel, Some(tick)),
-            None if m.hinged() => {
-                let way = tk::spread(axis, m.spec.spread_rad, m.lane_of(barrel), tick);
-                let start = m.battery.muzzle_at(&frame_of(m, basis, pivot), m.azimuth, m.elevation, barrel);
-                (start, tk::shot(pivot, axis, way, m.barrel_m, rows.velocities[r], m.spec.speed_mps).1)
-            }
-            None => tk::shot(pivot, axis, tk::spread(axis, m.spec.spread_rad, m.lane_of(barrel), tick), m.barrel_m, rows.velocities[r], m.spec.speed_mps),
+        if let Some(axis) = own_aim {
+            let (start, velocity) = tk::shot(pivot, axis, axis, m.barrel_m, rows.velocities[r], m.spec.speed_mps);
+            shots.push(Shot { mount: i as u32, start, velocity, target: m.target });
+            continue;
+        }
+        let local = if m.hinged() {
+            xform_inv(basis, sub(m.battery.muzzle_at(&frame, m.azimuth, m.elevation, barrel), rows.positions[r]))
+        } else {
+            m.crossing.unwrap_or_default().muzzle(m.tip(), barrel, m.spec.barrels)
         };
-        shots.push(Shot { mount: i as u32, start, velocity, target: m.target });
+        let way = normalized(xform(basis, way(m, owner, world, r, local)));
+        let velocity = add(rows.velocities[r], scale(way, m.spec.speed_mps as f32));
+        shots.push(Shot { mount: i as u32, start: add(rows.positions[r], xform(basis, local)), velocity, target: m.target });
     }
 }
 
@@ -82,50 +141,29 @@ fn ahead(rows: &Rows, r: usize, j: usize) -> bool {
     dot(sub(rows.positions[j], rows.positions[r]), bow) > 0.0
 }
 
-// The way the barrel points this tick (World, unit): laid on the selected target's lead within its swing, else at rest ahead. A gun
-// that turns rests ahead too while that lead is outside its cone; one with a small swing stays at the edge of it.
-fn laid<F: Fn(i64) -> Option<usize>>(
-    m: &mut Mount,
-    world: &GunWorld<'_, F>,
-    r: usize,
-    basis: &Basis,
-    pivot: Vector3,
-    selected: Option<usize>,
-    dt: f64,
-) -> Vector3 {
-    let frame = frame_of(m, basis, pivot);
-    let target = selected.filter(|&j| m.crossing.is_none() && ahead(world.rows, r, j));
-    if m.hinged() {
-        let at = target.map(|j| (aim_point(world.rows, j, m.aim_local), target_velocity(world, j)));
-        return m.lay_hinge(&frame, world.rows.velocities[r], at, dt);
-    }
+// The way a gun that turns by itself points this tick (World, unit): laid on the selected target's lead inside its cone, else at rest ahead.
+fn laid<F: Fn(i64) -> Option<usize>>(m: &mut Mount, world: &GunWorld<'_, F>, r: usize, frame: &tk::Frame, target: Option<usize>, dt: f64) -> Vector3 {
+    let aimed = target.map(|j| {
+        tk::aim(
+            frame,
+            world.rows.velocities[r],
+            m.azimuth,
+            m.elevation,
+            m.min_elevation,
+            &m.spec.gun(),
+            aim_point(world.rows, j, m.aim_local),
+            target_velocity(world, j),
+            dt,
+        )
+    });
+    let on = aimed.filter(|a| a.in_arc);
     if let Some(t) = m.trigger.as_mut() {
-        t.bears = false;
+        t.bears = on.is_some();
     }
-    let Some(j) = target else {
+    let Some(a) = on else {
         m.elevation = std::f64::consts::FRAC_PI_2;
         return frame.up;
     };
-    let a = tk::aim(
-        &frame,
-        world.rows.velocities[r],
-        m.azimuth,
-        m.elevation,
-        m.min_elevation,
-        &m.spec.gun(),
-        aim_point(world.rows, j, m.aim_local),
-        target_velocity(world, j),
-        dt,
-    );
-    if m.aims_on_trigger() {
-        if !a.in_arc {
-            m.elevation = std::f64::consts::FRAC_PI_2;
-            return frame.up;
-        }
-        if let Some(t) = m.trigger.as_mut() {
-            t.bears = true;
-        }
-    }
     m.azimuth = a.azimuth;
     m.elevation = a.elevation;
     a.axis

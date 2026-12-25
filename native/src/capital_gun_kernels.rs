@@ -91,8 +91,6 @@ pub struct Mount {
     /// Locked ahead, its shots crossing on the ship's middle line at the target's range (`crossing_kernels`); none: they
     /// follow the barrel.
     pub crossing: Option<Crossing>,
-    /// Where its pilot has its shots cross (`crossing_kernels::pilots`).
-    pub pilots: PilotsCrossing,
     /// Its barrels fire one after the other, each once a cycle; off: all of them together.
     pub in_turn: bool,
     /// On its pilot's trigger (`on_trigger`); none: it picks and fires by itself.
@@ -159,7 +157,6 @@ impl Mount {
             spread: false,
             capitals_only: false,
             crossing: None,
-            pilots: PilotsCrossing::default(),
             in_turn: false,
             trigger: None,
             barrel_m: barrel_m.max(0.0),
@@ -244,6 +241,8 @@ pub struct Owner {
     /// The ship was ordered onto that target, its brain did not pick it: spreading heavy guns take it too.
     pub ordered: bool,
     pub fire: FireOrder,
+    /// Where the guns on its pilot's trigger have their shots meet (`crossing_kernels::pilots`).
+    pub pilots: PilotsCrossing,
 }
 
 impl Owner {
@@ -355,7 +354,7 @@ pub struct Tally {
 #[allow(clippy::too_many_arguments)]
 pub fn step<F: Fn(i64) -> Option<usize>>(
     mounts: &mut [Mount],
-    owners: &[Owner],
+    owners: &mut [Owner],
     owner_of: &[u32],
     world: &GunWorld<'_, F>,
     now_s: f64,
@@ -365,6 +364,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     scratch: &mut Scratch,
     tally: &mut Tally,
 ) {
+    piloted::aim(mounts, owners, owner_of, world, dt);
     for i in 0..mounts.len() {
         note_taken(mounts, owner_of, i, scratch);
         arcs::refresh(mounts, i);
@@ -391,7 +391,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let origin = world.rows.positions[r];
         let pivot = add(origin, xform(&basis, m.local_at));
         if let Some(t) = m.trigger {
-            piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, tick, shots);
+            piloted::step(m, t, i, owner, world, r, &basis, pivot, now_s, dt, shots);
             continue;
         }
         if m.target != 0 && !bears(m, owner, world, r, &basis, pivot, m.target, PICK_REACH) {
@@ -951,7 +951,7 @@ fn unit_or(v: Vector3, fallback: Vector3) -> Vector3 {
 mod friends;
 mod launchers;
 mod locked_ahead;
-mod piloted;
+pub(crate) mod piloted;
 pub mod racks;
 mod spec;
 pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};

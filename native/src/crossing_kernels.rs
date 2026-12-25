@@ -1,7 +1,8 @@
 // Guns and beams locked ahead whose shots cross on the ship's middle line at the target's range: the ship's helm aims them,
 // and all a shot does of itself is turn side to side, about the ship's up axis, so its line meets the ship's middle plane
-// (x = 0) as far ahead as the target (one its pilot aims: `pilots`). Its height never changes and the barrel does not move. The crossing comes no nearer than
+// (x = 0) as far ahead as the target. Its height never changes and the barrel does not move. The crossing comes no nearer than
 // the ship's own hull allows (worked out when the hull is built), and with no target the line is exactly parallel to the bow.
+// What a ship's pilot fires goes through one point on the bow's line instead, up and down too (`toward`, `pilots`).
 // Shared by the capital guns, near and far, and the beams. Engine-free (test_sim_core reads this file).
 use godot::builtin::{Basis, Vector3};
 
@@ -38,6 +39,16 @@ pub fn direction(muzzle: Vector3, crossing_m: Option<f64>) -> Vector3 {
         return Vector3::new(0.0, 0.0, -1.0);
     }
     normalized(Vector3::new(-muzzle.x, 0.0, -ahead as f32))
+}
+
+/// The way (ship's frame, unit) from a `muzzle` through the point `ahead_m` ahead of the ship's origin on the bow's line; none, or a
+/// point behind the muzzle: straight ahead.
+pub fn toward(muzzle: Vector3, ahead_m: Option<f64>) -> Vector3 {
+    let ahead = ahead_m.map_or(0.0, |m| m + f64::from(muzzle.z));
+    if ahead <= 0.0 {
+        return Vector3::new(0.0, 0.0, -1.0);
+    }
+    normalized(Vector3::new(-muzzle.x, -muzzle.y, -ahead as f32))
 }
 
 /// The shot's line in the World from a `muzzle` of a ship at `origin` turned `basis`: where it starts and its way (unit).

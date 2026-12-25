@@ -1,0 +1,49 @@
+//! Beams on their pilot's trigger (`on_trigger`): all of a ship's go through the one point its beams share, as far ahead on the bow's
+//! line as the selected target is away, or run parallel to the bow with none. One that cannot reach the point, or only through its own
+//! ship's hull, stays parallel.
+
+use godot::builtin::{Basis, Vector3};
+
+use super::{Beam, BeamWorld, Owner, hostile};
+use crate::crossing_kernels::{self as cross_k, Aimed};
+use crate::friend_lane::enters_body;
+use crate::stealth;
+use crate::v3::{add, dot, scale, sub, xform};
+
+/// Where the beams on each ship's trigger meet this tick (`Owner::pilots`). A ship's emitters stand together in the list.
+pub(super) fn aim<F: Fn(i64) -> Option<usize>>(beams: &[Beam], owners: &mut [Owner], owner_of: &[u32], world: &BeamWorld<'_, F>, dt: f64) {
+    let mut last = 0;
+    for (b, &of) in beams.iter().zip(owner_of) {
+        let Some(t) = b.trigger.filter(|_| b.owner != last) else {
+            continue;
+        };
+        last = b.owner;
+        let (Some(owner), Ok(r)) = (owners.get_mut(of as usize), usize::try_from(world.owner_rows[of as usize])) else {
+            continue; // out of the rows this tick: it holds its state
+        };
+        let to = selected(t.target, owner, world, r).map(|j| sub(world.rows.positions[j], world.rows.positions[r]));
+        owner.pilots.step(to.map(|to| Aimed { body: t.target, to, velocity: Vector3::ZERO }), None, dt);
+    }
+}
+
+/// The row of the body `target` its pilot has selected, if it lies ahead and may be aimed at: never its own, nor a hostile stealthy ship
+/// without a lock, which the pilot shoots at by eye.
+pub(super) fn selected<F: Fn(i64) -> Option<usize>>(target: i64, owner: &Owner, world: &BeamWorld<'_, F>, r: usize) -> Option<usize> {
+    let rows = world.rows;
+    let j = (target != 0 && !owner.bodies.contains(&target)).then(|| (world.row_of)(target)).flatten()?;
+    let bow = xform(&rows.bases[r], Vector3::new(0.0, 0.0, -1.0));
+    let by_eye = hostile(world, rows.faction_ix[r], rows.seen_ix(j, rows.faction_ix[r])) && !stealth::locks(rows, r, j);
+    (!by_eye && dot(sub(rows.positions[j], rows.positions[r]), bow) > 0.0).then_some(j)
+}
+
+/// The way (ship's frame, unit) emitter `b`, at `from` (World) on a ship turned `basis`, is to point.
+pub(super) fn way<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &BeamWorld<'_, F>, basis: &Basis, from: Vector3) -> Vector3 {
+    let in_arc = |d: Vector3| b.crossing.is_some() || f64::from(dot(d, b.local_fwd)) >= b.arc_cos;
+    let clear = |d: Vector3| {
+        let to = add(from, scale(xform(basis, d), b.spec.range_m as f32));
+        !owner.bodies.iter().any(|&body| enters_body(world.rows, body, (world.row_of)(body), from, to))
+    };
+    let ahead = cross_k::toward(b.local_at, None);
+    let through = owner.pilots.crosses_m().map(|m| cross_k::toward(b.local_at, Some(m)));
+    through.filter(|&d| in_arc(d) && clear(d)).unwrap_or(if in_arc(ahead) { ahead } else { b.local_fwd })
+}

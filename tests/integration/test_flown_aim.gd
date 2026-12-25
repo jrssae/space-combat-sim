@@ -1,0 +1,141 @@
+extends TestSteps
+## Where the shots of a flown ship really go, bolts in flight and beams drawn: parallel to the bow with nothing selected, and with a
+## target selected all through one point, the target's distance ahead on the bow's line. A gun whose own hull stands before that point
+## stays parallel. The lines are measured in the ship's frame.
+
+const SHIPS: Array[StringName] = [&"isa_whitestar", &"ea_nova", &"ea_omega"]
+const RANGES_M: Array[float] = [0.0, 1000.0, 2000.0, 4000.0]  # 0: nothing selected
+## Off parallel by no more than this, and past the point by no more than this.
+const PARALLEL_DEG: float = 0.02
+const POINT_M: float = 1.5
+## The guns whose own hull stands before a near point, by the start of their names, and the range from which it no longer does.
+const PARALLEL_NEAR: Dictionary[StringName, Array] = {&"ea_nova": ["pulse_fore", 1500.0]}
+
+var main: Main = null
+
+
+func before_each() -> void:
+	get_tree().paused = false
+
+
+func after_each() -> void:
+	if main != null:
+		main.debug_fire = false
+
+
+func _main(ship: StringName) -> FlownCapital:
+	main = (load("res://src/game/main.tscn") as PackedScene).instantiate() as Main
+	main.input_source = FakeInputSource.new()
+	main.scenario_path = ScenarioLoader.FREE_FLIGHT_PATH
+	main.waves_auto_start = false
+	main.raider_pool_size = 2
+	main.player_ship = ship
+	add_child_autofree(main)
+	await _ticks(3)
+	return main.ship as FlownCapital
+
+
+func _tap(action: StringName) -> void:
+	(main.input_source as FakeInputSource).hold(action)
+	await _ticks(2)
+	(main.input_source as FakeInputSource).release(action)
+	await _ticks(2)
+
+
+# Every bolt in flight in the ship's frame, by row (a free row: INF).
+func _bolts(cap: CapitalShip, looks: Array[int]) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var into: Transform3D = cap.global_transform.affine_inverse() * main.world.global_transform
+	for look: int in looks:
+		var rows: PackedFloat32Array = SimCore.for_tree(get_tree()).core.bolt_transforms(look, 1.0, 1.0, Basis.IDENTITY, 0, 0.0)
+		for k: int in rows.size() / 12:
+			var at := Vector3(rows[12 * k + 3], rows[12 * k + 7], rows[12 * k + 11])
+			out.append(Vector3.INF if at == Vector3.ZERO else into * at)
+	return out
+
+
+# The lines `seat`'s guns really fire down within `ticks`: [a point of it, its way] in the ship's frame, bolt by bolt.
+func _shot_lines(seat: FlownCapital, ticks: int) -> Array[PackedVector3Array]:
+	var looks: Array[int] = []
+	for m: Dictionary in CapitalGunMounts.of_hardpoints(seat.capital.hardpoints(), seat.capital.type_id):
+		if FlownWeapons.mode_of_gun(m) == FlownWeapons.Mode.GUNS and not looks.has(BoltMesh.look_for(m["spec"])):
+			looks.append(BoltMesh.look_for(m["spec"]))
+	await _ticks(170)  # the last ones are gone and every gun is ready
+	main.debug_fire = true
+	await _ticks(ticks)
+	main.debug_fire = false
+	await _ticks(2)
+	var first: PackedVector3Array = _bolts(seat.capital, looks)
+	await _ticks(6)
+	var then: PackedVector3Array = _bolts(seat.capital, looks)
+	assert_eq(then.size(), first.size())
+	var out: Array[PackedVector3Array] = []
+	for k: int in first.size():
+		if first[k].is_finite() and then[k].is_finite():
+			out.append(PackedVector3Array([first[k], (then[k] - first[k]).normalized()]))
+	return out
+
+
+func _beam_lines(seat: FlownCapital, target: Node3D) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	var into: Transform3D = seat.capital.global_transform.affine_inverse()
+	var lines: PackedVector3Array = CapitalBeams.of(main.world).crossing_lines(seat.capital, target)
+	for k: int in range(0, lines.size(), 2):
+		out.append(PackedVector3Array([into * lines[k], into.basis * lines[k + 1]]))
+	return out
+
+
+static func _at(line: PackedVector3Array, ahead_m: float) -> Vector3:
+	return line[0] + line[1] * ((-ahead_m - line[0].z) / line[1].z)
+
+
+# The mount a line came from: the nearest where it left.
+func _mount(cap: CapitalShip, line: PackedVector3Array, kind: String) -> String:
+	var best: String = ""
+	var best_m: float = INF
+	for raw: Dictionary in cap.hardpoints()["weapons"]:
+		if not raw.get("crosses_ahead", false) or raw["kind"] != kind:
+			continue
+		var at := Vector3(raw["position"][0], raw["position"][1], raw["position"][2])
+		var off: float = _at(line, -at.z + float(raw.get("barrel_m", 0.0))).distance_to(at + Vector3.FORWARD * float(raw.get("barrel_m", 0.0)))
+		if off < best_m:
+			best_m = off
+			best = raw["name"]
+	return best
+
+
+func test_every_shot_runs_parallel_or_through_one_point(type: StringName = use_parameters(SHIPS)) -> void:
+	var seat: FlownCapital = await _main(type)
+	var cap: CapitalShip = seat.capital
+	assert_true(_exec("spawn raider").ok)
+	await _ticks(2)
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	raider.damageable.invulnerable = true
+	_exec("shipcmd turrets cease")  # only what is on the trigger flies
+	for range_m: float in RANGES_M:
+		# Off the bow: the shots meet as far ahead as it is away, and fly past it.
+		var at_m := Vector3(0.0, 0.0, -range_m if range_m > 0.0 else 9000.0).rotated(Vector3.UP, 0.35)
+		raider.ship.reset_to(cap.global_transform * Transform3D(Basis.IDENTITY, at_m))
+		if range_m > 0.0:
+			assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
+		else:
+			seat.targeting.clear_selection()
+		var kinds: Dictionary = {"turret": await _shot_lines(seat, 40), "beam": _beam_lines(seat, raider.ship if range_m > 0.0 else null)}
+		assert_gt(kinds["turret"].size(), 0, "%s at %.0f m: its guns fired" % [type, range_m])
+		for kind: String in kinds:
+			for line: PackedVector3Array in kinds[kind]:
+				var off_deg: float = rad_to_deg(line[1].angle_to(Vector3.FORWARD))
+				var at: Vector3 = _at(line, range_m if range_m > 0.0 else 2000.0)
+				var said: String = "%s, %s, %s: %.2f degrees off the bow, (%.1f, %.1f) there" % [type,
+						"%.0f m" % range_m if range_m > 0.0 else "none", _mount(cap, line, kind), off_deg, at.x, at.y]
+				gut.p("LINE " + said)
+				if range_m <= 0.0:
+					assert_lt(off_deg, PARALLEL_DEG, said)
+				elif PARALLEL_NEAR.has(type) and _mount(cap, line, kind).begins_with(PARALLEL_NEAR[type][0]) and range_m < PARALLEL_NEAR[type][1]:
+					assert_true(off_deg < PARALLEL_DEG or Vector2(at.x, at.y).length() < POINT_M, said)
+				else:
+					assert_lt(Vector2(at.x, at.y).length(), POINT_M, said)
+		if range_m > 0.0 and seat.weapons.mode == FlownWeapons.Mode.GUNS:
+			var sight: Vector3 = cap.global_transform.affine_inverse() * seat.weapons.sight_point()
+			gut.p("LINE %s, %.0f m, sight: %s" % [type, range_m, sight])
+			assert_almost_eq(sight, Vector3(0.0, 0.0, -range_m), Vector3.ONE * POINT_M, "%s: the HUD's sight stands there" % type)

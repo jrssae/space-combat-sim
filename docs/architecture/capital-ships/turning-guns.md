@@ -27,7 +27,7 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   its ship's helm turns it onto the target, so everything else is a fixed gun's (§22.7). It holds targets up to 25 degrees outside its
   swing for the helm, and fires once its barrels' line meets the hull. `rest_tilt_deg` is how high it rests. The brain counts it as
   locked ahead, so the bow is kept on the target, but never pitches the bow for it (`MOUNT_HINGED`); on its pilot's trigger it lies on the
-  selected target, or level. The Hyperion's roof cannons (`ea_hyperion_guns.py`): 4 degrees below level to 41 above.
+  point its ship's guns share ([§22.18](flown-capital.md)), or level. The Hyperion's roof cannons (`ea_hyperion_guns.py`): 4 degrees below level to 41 above.
 - **The neighbor rule.** `neighbor` names the pair beside it (`name`) and the rule the two share: only one of them at a time turns
   past abeam toward the other, which keeps `keep_off_deg` off its own way back; within `near_deg` of that way a pair is raised
   `near_tilt_deg` or more. The lay holds each pose to it every tick (`refresh`, `lay`), not only the picks; a pair waits beside the

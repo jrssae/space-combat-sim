@@ -160,7 +160,7 @@ impl Run {
         for _ in 0..ticks {
             step(
                 &mut self.beams,
-                &self.owners,
+                &mut self.owners,
                 &self.owner_of,
                 &world,
                 DT,
@@ -619,6 +619,7 @@ fn beams_on_the_trigger_burn_while_switched_on_and_parallel_with_no_target() {
     };
     pull(&mut run, false, 2);
     assert!(run.steps(120).1.is_empty(), "an enemy on the line is the pilot's business");
+    run.rows.positions[1] = v(0.0, 0.0, -2000.0);
     pull(&mut run, true, 2);
     let crossed = run.steps(120).0;
     assert!(crossed.len() > 200 && crossed.iter().all(|h| h.hull == 1), "both cross on the selected target: {}", crossed.len());
@@ -631,17 +632,37 @@ fn beams_on_the_trigger_burn_while_switched_on_and_parallel_with_no_target() {
 }
 
 #[test]
-fn locked_beams_on_the_trigger_cross_at_the_selected_targets_distance() {
-    for (at, crosses) in [(v(0.0, 5.0, -2000.0), Some(2000.0)), (v(1990.0, 0.0, -200.0), Some(2000.0)), (v(100.0, 0.0, -20.0), Some(500.0)), (v(0.0, 0.0, 2000.0), None)] {
+fn beams_on_the_trigger_meet_in_one_point_ahead_at_the_selected_targets_distance() {
+    let straight = v(0.0, 0.0, -1.0);
+    for (at, crosses) in [(v(0.0, 5.0, -2000.0), Some(2000.0)), (v(1990.0, 0.0, -200.0), Some(2000.0)), (v(100.0, 0.0, -20.0), Some(102.0)), (v(0.0, 0.0, 2000.0), None)] {
         let mut run = crossing_pair(at, pulsed());
+        run.beams[1].crossing = None; // one that turns by itself
+        run.beams[1].arc_cos = 0.866;
         for b in &mut run.beams {
             b.trigger = Some(OnTrigger { mode: 2, held: true, target: 2, ..OnTrigger::default() });
         }
-        run.steps(30);
-        for b in &run.beams {
-            let wanted = cross_k::direction(b.local_at, crosses);
-            assert!(length(sub(b.aim, wanted)) < 1e-4, "{at:?}: {:?}, not {wanted:?}", b.aim);
+        run.steps(600);
+        for (k, b) in run.beams.iter().enumerate() {
+            let near = k == 1 && crosses == Some(102.0);
+            let wanted = if near { straight } else { cross_k::toward(b.local_at, crosses) };
+            assert!(length(sub(b.aim, wanted)) < 1e-3, "{at:?}, {k}: {:?}, not {wanted:?} (out of its arc: parallel)", b.aim);
         }
+    }
+}
+
+#[test]
+fn a_beam_on_the_trigger_whose_own_hull_stands_before_the_point_stays_parallel() {
+    for (range, clear) in [(240.0, false), (1500.0, true)] {
+        let rows = rows_of(&[(7, Vector3::ZERO, 250.0, 1, 0, LIVE), (2, v(0.0, 0.0, -range), 30.0, 1, 1, LIVE)], Some(hull()));
+        let mut run = Run::new(rows, pulsed());
+        (run.owners[0].body, run.owners[0].bodies) = (7, vec![7]);
+        let mut beam = Beam::new(7, v(0.0, 30.0, 0.0), v(0.0, 0.0, -1.0), 25f64.to_radians(), pulsed());
+        beam.crossing = Some(Crossing { nearest_m: 500.0, apart: Vector3::ZERO });
+        beam.trigger = Some(OnTrigger { mode: 2, held: true, target: 2, ..OnTrigger::default() });
+        run.beams[0] = beam;
+        run.steps(60);
+        let wanted = cross_k::toward(v(0.0, 30.0, 0.0), clear.then_some(f64::from(range)));
+        assert!(length(sub(run.beams[0].aim, wanted)) < 1e-4, "{range} m: {:?}", run.beams[0].aim);
     }
 }
 
@@ -730,16 +751,6 @@ fn a_lost_mount_switches_its_beam_off_and_keeps_its_charge() {
     run.beams[0].works = true;
     assert!(run.steps(1).0.is_empty(), "it works again, but its pilot has to switch it on");
     assert!(left < 1.0 && (run.beams[0].charge - left).abs() < 0.01);
-}
-
-#[test]
-fn a_beam_on_the_trigger_with_an_arc_turns_on_the_selected_target_inside_it_only() {
-    for (at, turns) in [(v(1000.0, 0.0, -3000.0), true), (v(3000.0, 0.0, -1000.0), false)] {
-        let mut run = Run::new(rows_of(&[SHOOTER, (2, at, 50.0, 0, 1, LIVE)], None), pulsed());
-        run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2, ..OnTrigger::default() });
-        run.steps(300);
-        assert_eq!(run.beams[0].aim != v(0.0, 0.0, -1.0), turns, "{at:?}");
-    }
 }
 
 #[test]

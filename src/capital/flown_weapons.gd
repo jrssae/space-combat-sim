@@ -5,9 +5,9 @@ extends RefCounted
 ## (`on_trigger.rs`): this says which mount is in which mode, cycles the modes the hull has, and hands the rows the trigger and
 ## the pilot's selected target once a tick.
 ##
-## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`, or one its hull's loadout puts there though it turns (`on_trigger`: the
-##   Shadow scout's): that one aims itself at the selected target, or the part picked, inside its cone and fires straight ahead otherwise.
-##    Its shots cross as far ahead as the selected target is away, or fly parallel.
+## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. All their shots, and the beams, go through one point on the bow's line, as far
+##   ahead as the selected target is away, or fly parallel to the bow. One that its hull's loadout puts there though it turns (`on_trigger`:
+##   the Shadow scout's) aims itself at the selected target, or the part picked, inside its cone and fires straight ahead otherwise.
 ## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). A press of the trigger switches them on, each with any charge at all, and
 ##   the next switches them off; one whose charge is used up goes off by itself. One that faces elsewhere, or a small one against
 ##   fighters, turns and fires on its own.
@@ -168,16 +168,15 @@ func muzzle_center() -> Vector3:
 func crossing() -> Vector2:
 	var world: Node = _capital.get_parent()
 	var guns: CapitalGuns = CapitalGuns.of(world) if mode == Mode.GUNS else null
-	var beams: CapitalBeams = CapitalBeams.of(world) if mode == Mode.BEAMS else null
+	var beams: CapitalBeams = CapitalBeams.of(world) if mode == Mode.BEAMS or mode == Mode.MAIN_GUN else null
 	return guns.crossing(_capital, mode) if guns != null else beams.crossing(_capital, mode) if beams != null else Vector2.ZERO
 
 
-## Where the sight stands (World): the point they cross at, on the ship's middle line at the height those mounts stand; it slides there
-## from its place on the nose axis as the lines close, and back as they open.
+## Where the sight stands (World): the point they all go through, on the bow's line; it slides there from its place at 1 km as the lines
+## close, and back as they open.
 func sight_point() -> Vector3:
-	var middle: Vector3 = _shown[mode][1] if _shown.has(mode) else Vector3.ZERO
 	var at: Vector2 = crossing()
-	return _capital.global_transform * Vector3(0.0, 0.0, -HudLayout.BORESIGHT_RANGE_M).lerp(Vector3(0.0, middle.y, -at.x), at.y)
+	return _capital.global_transform * Vector3(0.0, 0.0, -lerpf(HudLayout.BORESIGHT_RANGE_M, at.x, at.y))
 
 
 ## How ready the mode chosen is, 0 to 1 (for the beams: their charge): the mean over its mounts that work, 0 with none left.

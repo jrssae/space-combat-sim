@@ -157,7 +157,7 @@ impl Run {
         };
         let (mut shots, mut tally, mut scratch) = (Vec::new(), Tally::default(), Scratch::default());
         scratch.lane.begin(self.friendly_fire);
-        step(&mut self.mounts, &self.owners, &self.owner_of, &world, self.now_s, DT, self.tick, &mut shots, &mut scratch, &mut tally);
+        step(&mut self.mounts, &mut self.owners, &self.owner_of, &world, self.now_s, DT, self.tick, &mut shots, &mut scratch, &mut tally);
         self.now_s += DT;
         self.tick += 1;
         (shots, tally)

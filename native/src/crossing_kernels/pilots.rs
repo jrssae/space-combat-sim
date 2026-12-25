@@ -1,5 +1,5 @@
-//! Where the shots of a ship's pilot cross: as far ahead of the ship as its target will be away when they arrive, wherever ahead it
-//! flies. The target's own speed toward or away counts and its flight round the ship does not, so a raider that circles leaves the
+//! The one point on the bow's line that every shot of a ship's pilot goes through: as far ahead of the ship as its target will be away
+//! when they arrive, wherever ahead it flies. The target's own speed toward or away counts and its flight round the ship does not, so a raider that circles leaves the
 //! crossing where it is and one that flees is met. Nothing jumps: the lines close in from parallel when a target is taken, open again
 //! when it is lost, and slide from one target to the next.
 
@@ -31,7 +31,7 @@ pub struct Flown {
     pub from_m: f64,
 }
 
-/// The crossing of one mount on its pilot's trigger, from tick to tick.
+/// The point of one ship's guns, or of its beams, on their pilot's trigger, from tick to tick.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PilotsCrossing {
     target: i64,
@@ -44,9 +44,9 @@ pub struct PilotsCrossing {
 }
 
 impl PilotsCrossing {
-    /// One tick on a ship whose nearest safe crossing is `nearest_m`, for the target `aimed` at (none, or none ahead: the lines open to parallel) and what is `flown` at it (none: a beam,
+    /// One tick for the target `aimed` at (none, or none ahead: the lines open to parallel) and what is `flown` at it (none: a beam,
     /// there at once): how far ahead the lines cross now, none while parallel.
-    pub fn step(&mut self, nearest_m: f64, aimed: Option<Aimed>, flown: Option<Flown>, dt: f64) -> Option<f64> {
+    pub fn step(&mut self, aimed: Option<Aimed>, flown: Option<Flown>, dt: f64) -> Option<f64> {
         let Some(at) = aimed else {
             self.target = 0;
             self.closed = (self.closed - dt / TAKE_S).max(0.0);
@@ -57,7 +57,7 @@ impl PilotsCrossing {
         let known = self.target == at.body;
         self.away_mps = if known { self.away_mps + (away_mps - self.away_mps) * (dt / (SPEED_EASE_S + dt)) } else { away_mps };
         self.target = at.body;
-        let per_m = 1.0 / flown.map_or(now_m, |f| now_m + self.away_mps * arrives_s(&f, now_m, self.away_mps)).max(nearest_m).max(1.0);
+        let per_m = 1.0 / flown.map_or(now_m, |f| now_m + self.away_mps * arrives_s(&f, now_m, self.away_mps)).max(1.0);
         self.per_m = if self.closed > 0.0 { self.per_m + (per_m - self.per_m).clamp(-SLIDE_PER_M_S * dt, SLIDE_PER_M_S * dt) } else { per_m };
         self.closed = (self.closed + dt / TAKE_S).min(1.0);
         self.crosses_m()

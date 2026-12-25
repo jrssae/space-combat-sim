@@ -21,7 +21,7 @@ impl Mount {
     }
 
     // Its barrels' muzzles' middle, in the ship's frame.
-    pub(super) fn tip(&self) -> Vector3 {
+    pub(crate) fn tip(&self) -> Vector3 {
         add(self.local_at, scale(self.axis, self.barrel_m as f32))
     }
 

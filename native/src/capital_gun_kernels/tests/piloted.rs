@@ -30,23 +30,57 @@ fn guns_on_the_trigger_fire_only_while_it_is_held_and_parallel_with_no_target() 
 }
 
 #[test]
-fn guns_on_the_trigger_cross_at_the_selected_targets_distance_friend_or_far_off_the_line() {
-    for (at, faction) in [(v(0.0, -30.0, -1500.0), 2), (v(900.0, 400.0, -1500.0), 1), (v(2900.0, 0.0, -400.0), 1)] {
+fn guns_on_the_trigger_meet_in_one_point_ahead_at_the_selected_targets_distance() {
+    for (at, faction) in [(v(0.0, -30.0, -1500.0), 2), (v(900.0, 400.0, -1500.0), 1), (v(2900.0, 0.0, -400.0), 1), (v(-300.0, 0.0, -50.0), 1)] {
         let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, at, 8.0, 0, faction, LIVE)], gun(ROLE_DUAL));
+        // Two unlike guns: one higher and nearer the bow, one slower.
+        run.mounts[0].local_at = v(100.0, 70.0, -120.0);
+        run.mounts[1].spec.speed_mps = 900.0;
         aim_and_pull(&mut run, 2);
         let (shots, _) = run.first_shots(3).expect("fires");
+        assert_eq!(shots.len(), 2);
         for s in &shots {
-            assert!(miss(s, v(0.0, -30.0, -length(at))) < 0.2, "{at:?}: crosses as far ahead of the ship as the target is away");
+            assert!(miss(s, v(0.0, 0.0, -length(at))) < 0.2, "{at:?}: on the bow's line, as far ahead of the ship as the target is away");
         }
     }
-    for (at, crosses) in [(v(0.0, 0.0, 1500.0), None), (v(-300.0, 0.0, -50.0), Some(500.0))] {
-        let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, at, 8.0, 0, 1, LIVE)], gun(ROLE_DUAL));
+    let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, 0.0, 1500.0), 8.0, 0, 1, LIVE)], gun(ROLE_DUAL));
+    aim_and_pull(&mut run, 2);
+    let (shots, _) = run.first_shots(3).expect("fires");
+    assert!(shots.iter().all(|s| s.velocity.x == 0.0 && s.velocity.y == 0.0), "one astern sets no point");
+}
+
+#[test]
+fn a_pilots_shots_have_no_spread_and_an_ai_ships_keep_theirs() {
+    let bodies = [(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, -30.0, -1500.0), 40.0, 0, 1, LIVE)];
+    let spec = GunSpec { spread_rad: 1.5f64.to_radians(), cycle_s: 0.1, ..gun(ROLE_DUAL) };
+    for on_trigger in [true, false] {
+        let mut run = crossing_pair(&bodies, spec);
+        if on_trigger {
+            pull(&mut run, true, 0);
+        }
+        let shots: Vec<Shot> = (0..60).flat_map(|_| run.tick().0).collect();
+        assert!(shots.len() > 10);
+        assert_eq!(shots.iter().all(|s| s.velocity.y == 0.0), on_trigger);
+    }
+}
+
+#[test]
+fn a_gun_whose_own_hull_stands_before_the_point_stays_parallel() {
+    // Both high over the bow of a long hull (10 m up, 200 m ahead of its middle): to a near point the line runs through the bow.
+    for (range, clear) in [(240.0, false), (1500.0, true)] {
+        let bodies = [(1, Vector3::ZERO, 250.0, 1, 0, LIVE), (2, v(0.0, 0.0, -range), 8.0, 0, 1, LIVE)];
+        let mut run = crossing_pair(&bodies, gun(ROLE_DUAL));
+        run.rows = rows_of(&bodies, Some(hull()));
+        for (m, x) in run.mounts.iter_mut().zip([8.0, -8.0]) {
+            m.local_at = v(x, 30.0, 40.0);
+        }
         aim_and_pull(&mut run, 2);
-        let (shots, _) = run.first_shots(3).expect("fires");
+        let (shots, _) = run.first_shots(3).expect("it fires all the same");
         for s in &shots {
-            match crosses {
-                None => assert_eq!(s.velocity.x, 0.0, "one astern sets no range"),
-                Some(nearest) => assert!(miss(s, v(0.0, -30.0, -nearest)) < 0.2, "the hull's nearest safe crossing holds"),
+            if clear {
+                assert!(miss(s, v(0.0, 0.0, -range)) < 0.2);
+            } else {
+                assert!(s.velocity.x == 0.0 && s.velocity.y == 0.0, "parallel to the bow: {:?}", s.velocity);
             }
         }
     }
@@ -65,7 +99,7 @@ fn the_pilots_crossing_stays_put_while_a_raider_circles() {
         run.rows.velocities[1] = scale(v(cos, 0.0, sin), if k / 30 % 2 == 0 { 300.0 } else { -300.0 });
         for s in run.tick().0 {
             shots += 1;
-            assert!(miss(&s, v(0.0, -30.0, -2000.0)) < 0.2, "tick {k}: 2000 m all the way");
+            assert!(miss(&s, v(0.0, 0.0, -2000.0)) < 0.2, "tick {k}: 2000 m all the way");
         }
     }
     assert!(shots > 60, "{shots}");
@@ -75,7 +109,7 @@ fn the_pilots_crossing_stays_put_while_a_raider_circles() {
 fn both_sides_meet_a_fleeing_raider_when_their_shots_arrive() {
     for own in [0.0f32, -120.0] {
         let spec = GunSpec { cycle_s: 0.1, lifetime_s: 5.0, ..gun(ROLE_DUAL) };
-        let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, -30.0, -3500.0), 8.0, 0, 1, LIVE)], spec);
+        let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, 0.0, -3500.0), 8.0, 0, 1, LIVE)], spec);
         run.rows.velocities[0] = v(0.0, 0.0, own);
         run.rows.velocities[1] = v(0.0, 0.0, -300.0 + own);
         aim_and_pull(&mut run, 2);
@@ -103,18 +137,18 @@ fn a_burst_on_the_trigger_fires_out_once_begun() {
 }
 
 #[test]
-fn a_gun_with_a_small_swing_leads_the_selected_target_within_it() {
+fn a_gun_with_a_small_swing_meets_the_point_with_the_others() {
     let axis = v(0.0, 0.0, -1.0);
-    let mount = Mount::new(1, 1, v(0.0, 0.0, -200.0), axis, v(0.0, 1.0, 0.0), 3f64.to_radians(), true, 0.0, gun(ROLE_AC));
-    for (x, degrees) in [(60.0, 1.72), (800.0, 3.0)] {
-        let rows = rows_of(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(x, 0.0, -2200.0), 8.0, 0, 1, LIVE)], None);
+    let mount = Mount::new(1, 1, v(0.0, -17.0, -200.0), axis, v(0.0, 1.0, 0.0), 3f64.to_radians(), true, 0.0, gun(ROLE_AC));
+    for (target, point) in [(0, None), (2, Some(length(v(60.0, 0.0, -2200.0))))] {
+        let rows = rows_of(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(60.0, 0.0, -2200.0), 8.0, 0, 1, LIVE)], None);
         let mut run = Run::with(rows, mount.clone());
-        pull(&mut run, false, 2);
-        (0..60).for_each(|_| assert!(run.tick().0.is_empty()));
-        aim_and_pull(&mut run, 2);
-        let (shots, _) = run.first_shots(2).expect("fires on the pilot's word, on the target or not");
-        let off = libm::acos(f64::from(dot(normalized(shots[0].velocity), axis))).to_degrees();
-        assert!((off - degrees).abs() < 0.05, "{x} m aside: {off} deg off the bow");
+        aim_and_pull(&mut run, target);
+        let (shots, _) = run.first_shots(2).expect("fires on the pilot's word");
+        match point {
+            Some(m) => assert!(miss(&shots[0], v(0.0, 0.0, -m)) < 0.2),
+            None => assert!(shots[0].velocity.x == 0.0 && shots[0].velocity.y == 0.0),
+        }
     }
 }
 
