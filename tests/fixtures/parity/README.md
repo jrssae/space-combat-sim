@@ -366,4 +366,5 @@ above. What moved: the tick-by-tick chunks and the hulls' end state; the event l
 events with one and six threads, threaded and delayed.
 
 **M10-T223 re-recorded `capital_rotors` for the Asimov alone**: its recessed parts were set back 2 to 3 cm so that no wall lies flush with its neighbor, which moved the
-model's origin by 2.2 cm. Its drum's place moved by exactly that in every pose recorded; its turns, its bases and the other three ships are byte for byte as they were.
+model's origin by 2.2 cm. Its drum's place moved by exactly that in every pose recorded; its turns, its bases and the other ships are as they were,
+but for one Omega pose in its last bit (the C runtime's cosine, which the test allows).
