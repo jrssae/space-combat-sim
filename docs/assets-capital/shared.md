@@ -237,8 +237,7 @@ tail. About 90 s to build and 7 GB at its peak, so it is built alone (`BUILD_ALO
   limbs, petals, a sectioned body and its collision), `test_sheen.py` (the harmonics, the numbers against the shader and
   the material, the looks), `test_organic_test_hull.py` (Python); `tests/unit/test_organic_test_hull_asset.gd` (the hull
   draws with its sheen, both texture sets, the per-ship variant).
-- **Open:** the red colouring reaches a `CapitalShip`'s pieces only: break-up chunks (T08 to T11) and pooled fighters (T42)
-  must take `skin_variant` when those tasks land. What moves (the Vorlons' skin, the Shadows' liquid) is judged in a
+- **Open:** the red colouring reaches a `CapitalShip`'s pieces and fighters (`HullSheenMaterial.variant_of_asset`). What moves (the Vorlons' skin, the Shadows' liquid) is judged in a
   windowed run `(H)`; the sheets are stills. The hexagons are laid on three projections, so they distort where a body
   curves sharply (limbs, pods).
 

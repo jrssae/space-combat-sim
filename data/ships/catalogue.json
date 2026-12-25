@@ -154,7 +154,7 @@
       "faction": "brakiri", "role": "fighter", "ai_profile": "brakiri_fighter", "name": "Falkosi", "look_sheet": "pool",
       "sounds": {"engine": {"main": "main_burst", "rcs": "rcs_burst"}, "guns": {"falkosi_bolt": "raider_fire"},
         "death": "explosion"}},
-    {"id": "vorlon_fighter", "spec": "res://assets/ships/vorlon_fighter.tres", "asset": "vorlon_fighter",
+    {"id": "vorlon_fighter", "finalized": true, "spec": "res://assets/ships/vorlon_fighter.tres", "asset": "vorlon_fighter",
       "faction": "vorlons", "role": "fighter", "ai_profile": "vorlon_fighter", "name": "Vorlon fighter", "look_sheet": "pool",
       "sounds": {"engine": {"main": "main_burst", "rcs": "rcs_burst"}, "guns": {"vorlon_fighter_lance": "raider_fire"},
         "death": "explosion"}},

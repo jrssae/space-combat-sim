@@ -27,6 +27,7 @@ from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.obj import read_obj
 from tools.procgen.parts import vorlon_fighter as parts
 from tools.procgen.parts import vorlon_fighter_source as source
+from tools.procgen.styles.vorlon_fighter import SHEEN
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
 from tools.refview import compare, sections
 
@@ -91,6 +92,17 @@ class VorlonFighterTests(unittest.TestCase):
         glow = parts.drive_glow(slot, slot)
         self.assertEqual((float(glow[0]), float(glow[2])), (1.0, 0.0), "lit in the slots, dark ahead of the stern")
         self.assertLess(float(glow[1]), 0.05, "and in the ring's middle")
+
+    def test_the_skin_wears_the_vorlon_sheen_near_and_far_but_not_the_drive(self) -> None:
+        mesh = self.manifest["mesh"]
+        for entry in (mesh, *mesh["lods"]):
+            worn = {s["name"]: s.get("sheen") for s in entry["surfaces"]}
+            self.assertEqual(worn, {"hull": SHEEN.to_json(), "drive": None})
+            self.assertGreater(entry["surfaces"][0]["glint_fade"], 0.0, "no white dots along the rims and tendrils")
+            self.assertEqual(entry["surfaces"][0]["matte"] > 0.0, entry is not mesh, "the far mesh's flat faces do not flash")
+        self.assertEqual(SHEEN.variant_share, 0.2)
+        inside = [p.part.mesh.materials[k].name for p in self.placed if p.part.name in PETALS for k in np.unique(p.part.mesh.face_material)]
+        self.assertEqual(inside.count("vf_petal_inside"), 4, "each petal is blue on its inner side")
 
     def test_invalid_options_are_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "spacing"):

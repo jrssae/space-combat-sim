@@ -434,7 +434,9 @@ func _spawn_effects(ship: Ship, xform: Transform3D, velocity: Vector3, spin: Vec
 		if staged:
 			debris.stage_wreck(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, first, ship.livery, ship.running_lights)
 		else:
-			debris.burst(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, ship.livery, true, ship.running_lights)
+			var variant: float = HullSheenMaterial.variant_of_asset(ship.spec.asset_id, ship.display_name())
+			for chunk: DebrisChunk in debris.burst(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, ship.livery, true, ship.running_lights):
+				chunk.set_variant(variant)
 		var pods: CargoPods = CargoPods.of(ship)
 		if pods != null and pods.count > 0:
 			# A Bokmai sheds its mounted pods with its chunks (M5-T16, D59).

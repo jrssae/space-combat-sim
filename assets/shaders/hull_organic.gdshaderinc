@@ -8,6 +8,11 @@ uniform float emission_energy = 1.0;
 // `settings.hull_sheen`: a clear coat over the paint (MeshAssets sets both).
 uniform float sheen = 0.0;
 uniform float sheen_roughness = 0.35;
+// How far the highlights spread where the hull turns too sharply for a pixel to hold them (a small ship's rims and tendrils), which
+// would break up into white dots; 0: not at all, the hull is large.
+uniform float glint_fade = 0.0;
+// How dull the skin is at least, 0 to 1: a far mesh's large flat faces would flash white under a wet gloss.
+uniform float matte = 0.0;
 
 // The shared detail tile (D72), repeated every `detail_tile_m` on all three axes of the piece; 0: the hull has none.
 uniform sampler2D detail_albedo_map : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -19,6 +24,8 @@ uniform float detail_sharpness = 4.0;
 
 // 1 on a ship of its style's second colouring (the red-based Vorlons): `HullSheenMaterial.variant_for` picks it per ship.
 instance uniform float skin_variant = 0.0;
+// Where a piece drawn by itself stands in the whole hull (`HullSheenMaterial.set_piece`), so that the pattern runs on over it.
+instance uniform vec3 piece_offset = vec3(0.0);
 // The same as this instance has it: its own where many ships are drawn at once (custom data, zero for a mesh of its own).
 varying flat float v_variant;
 
@@ -26,7 +33,7 @@ varying vec3 v_pos;
 varying vec3 v_nrm;
 
 void vertex() {
-	v_pos = VERTEX;
+	v_pos = VERTEX + piece_offset;
 	v_nrm = NORMAL;
 	v_variant = skin_variant + INSTANCE_CUSTOM.x;
 }
@@ -66,12 +73,26 @@ void fragment() {
 	NORMAL = normalize(n + lean - n * dot(lean, n));
 	ALBEDO = skin.albedo;
 	AO = orm.r;
-	ROUGHNESS = skin.roughness;
+	ROUGHNESS = max(skin.roughness, matte);
 	METALLIC = skin.metallic;
 	SPECULAR = skin.specular;
 	EMISSION = skin.emission;
-	CLEARCOAT = skin.coat;
+	CLEARCOAT = skin.coat * (1.0 - matte);
 	CLEARCOAT_ROUGHNESS = skin.coat_roughness;
+	if (glint_fade > 0.0) {
+		// Both highlights as wide as the hull turns within one pixel, the coat dimmer by as much once it is at the widest the engine has
+		// (0.1), and no gloss edge-on, where a light behind the ship would flare white along every rim.
+		vec3 turn_x = dFdx(n_obj);
+		vec3 turn_y = dFdy(n_obj);
+		float turn = min(0.5 * glint_fade * (dot(turn_x, turn_x) + dot(turn_y, turn_y)), 0.5);
+		float facing = smoothstep(0.0, 0.35, dot(n_obj, view_obj));
+		float wide = pow(mix(0.001, 0.1, skin.coat_roughness), 2.0) + turn;
+		CLEARCOAT *= min(1.0, 0.01 / wide) * facing;
+		CLEARCOAT_ROUGHNESS = clamp((sqrt(wide) - 0.001) / 0.099, 0.0, 1.0);
+		ROUGHNESS = min(pow(pow(ROUGHNESS, 4.0) + turn, 0.25), 1.0);
+		SPECULAR *= facing;
+		METALLIC *= facing;
+	}
 #ifdef BRUSHED
 	// Brushed metal: across its lines, which run round the hull's length, a highlight is drawn out wide.
 	vec3 lines = cross(n_obj, vec3(0.0, 0.0, 1.0));

@@ -8,6 +8,8 @@ extends RefCounted
 const SHADER: Shader = preload("res://assets/shaders/hull_organic.gdshader")
 ## The same for a skin of brushed metal: its highlights are drawn out across the brushing.
 const BRUSHED: Shader = preload("res://assets/shaders/hull_brushed.gdshader")
+## The same skin seen from within, for a pilot who looks out through it (`set_inside`).
+const INSIDE_SHADER: Shader = preload("res://assets/shaders/hull_organic_inside.gdshader")
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
 ## The layer's numbers by kind; each is a uniform of the same name (`hull_sheen_layer.gdshaderinc`).
 const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_view", "iri_metal", "iri_wave", "iri_wave_s",
@@ -16,6 +18,8 @@ const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_vi
 		"glow_energy", "glow_veins", "glow_rim", "glow_pulse_s", "glow_pulse", "brush", "brush_width_m",
 		"brush_length_m", "brush_rough", "brush_dark", "brush_stretch", "coat", "variant_all"]
 const COLOURS: Array[String] = ["pattern_tint", "liquid_tint", "glow_colour", "variant_tint", "variant_glow"]
+## What a surface entry says of its own gloss beside the style's sheen; each is a uniform of the same name.
+const GLOSS: Array[String] = ["glint_fade", "matte"]
 ## The colours by direction: nine spherical-harmonic coefficients each.
 const HARMONICS: Array[String] = ["iri_sh", "variant_sh"]
 const SH_COUNT: int = 9
@@ -23,9 +27,15 @@ const SH_COUNT: int = 9
 const VARIANT_SHARE: String = "variant_share"
 ## The instance uniform that puts one ship in the second colouring.
 const VARIANT_PARAMETER: StringName = &"skin_variant"
+## The instance uniform that says where a piece drawn by itself stands in its hull.
+const PIECE_PARAMETER: StringName = &"piece_offset"
 
 ## The materials made, with where their maps are, for `settings.texture_detail`.
 static var _made: Array[Dictionary] = []
+# The `mesh` entry of each asset whose ships differ in color, empty for any other; read once per asset.
+static var _varied: Dictionary[String, Dictionary] = {}
+## Each skin's twin seen from within, by the skin.
+static var _inside: Dictionary[ShaderMaterial, ShaderMaterial] = {}
 
 
 ## Whether a surface entry asks for this material.
@@ -39,6 +49,8 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	material.shader = BRUSHED if float((surface["sheen"] as Dictionary).get("brush", 0.0)) > 0.0 else SHADER
 	material.resource_name = String(surface.get("name", ""))
 	material.set_shader_parameter(&"emission_energy", float(surface.get("emissive_strength", 1.0)))
+	for key: String in GLOSS:
+		material.set_shader_parameter(StringName(key), float(surface.get(key, 0.0)))
 	var detail: Dictionary = surface.get("world_detail", {})
 	var tile_m: float = float(detail.get("tile_m", 0.0))
 	if tile_m > 0.0:
@@ -94,9 +106,54 @@ static func variant_of_mesh(mesh_entry: Dictionary, ship_key: String) -> float:
 	return float(BandTintMaterial.variant_of_mesh(mesh_entry, ship_key))
 
 
+## Whether the ships of an asset differ in color: a sheen with a second coloring, or bands in liveries.
+static func varies(asset_id: String) -> bool:
+	if not _varied.has(asset_id):
+		var entry: Dictionary = MeshAssets.read_manifest(asset_id).get("mesh", {})
+		_varied[asset_id] = entry if (entry.get("surfaces", []) as Array).any(func(surface: Dictionary) -> bool:
+			return BandTintMaterial.wants(surface) or (wants(surface) and float(surface["sheen"].get(VARIANT_SHARE, 0.0)) > 0.0)) else {}
+	return not _varied[asset_id].is_empty()
+
+
+## The coloring of the ship called `ship_key` of an asset whose ships differ (`varies`), else 0.
+static func variant_of_asset(asset_id: String, ship_key: String) -> float:
+	return variant_of_mesh(_varied[asset_id], ship_key) if varies(asset_id) else 0.0
+
+
 ## Puts one drawn copy of a hull (its mesh node, a chunk's) in the colouring `variant` (0 or 1).
 static func set_variant(node: GeometryInstance3D, variant: float) -> void:
 	node.set_instance_shader_parameter(VARIANT_PARAMETER, variant)
+
+
+## Has a piece of a hull drawn by itself (a chunk `offset` from the hull's own origin) wear the pattern where the whole hull has it.
+static func set_piece(node: GeometryInstance3D, offset: Vector3) -> void:
+	node.set_instance_shader_parameter(PIECE_PARAMETER, offset)
+
+
+## Draws a living skin from within, see-through, for the pilot's view. A surface without this material is left as it is; the caller
+## clears the overrides for the view from outside. Returns whether the hull has such a skin.
+static func set_inside(node: MeshInstance3D) -> bool:
+	var worn: bool = false
+	for i: int in node.mesh.get_surface_count() if node.mesh != null else 0:
+		var skin := node.mesh.surface_get_material(i) as ShaderMaterial
+		if skin != null and skin.shader == SHADER:
+			node.set_surface_override_material(i, inside_twin(skin))
+			worn = true
+	return worn
+
+
+## The skin `material` as seen from within; made once.
+static func inside_twin(material: ShaderMaterial) -> ShaderMaterial:
+	if not _inside.has(material):
+		var twin := ShaderMaterial.new()
+		twin.shader = INSIDE_SHADER
+		for uniform: Dictionary in INSIDE_SHADER.get_shader_uniform_list():
+			var key := StringName(String(uniform["name"]))
+			var value: Variant = material.get_shader_parameter(key)
+			if value != null:
+				twin.set_shader_parameter(key, value)
+		_inside[material] = twin
+	return _inside[material]
 
 
 ## Gives a material the maps of the texture set in use.

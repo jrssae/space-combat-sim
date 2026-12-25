@@ -31,13 +31,13 @@ from ..core.textured_mesh import TexturedPart, phase_steps
 from ..core.textures import Marking
 from ..parts import vorlon_fighter as fighter
 from ..parts import vorlon_fighter_source as source
-from ..styles.vorlon_fighter import DRIVE_GLOW, DRIVE_STRENGTH, VORLON_FIGHTER
+from ..styles.vorlon_fighter import DRIVE_GLOW, DRIVE_STRENGTH, SHEEN, VORLON_FIGHTER
 from .faction_fighter import FighterFiles, collision_entries, mass_properties, rounded, write_fighter
 from .starfury_aurora import Placed, centre
 
 ASSET_ID = "vorlon_fighter"
 STYLE = VORLON_FIGHTER
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 TEXEL_M = 0.012  # the packer grows it until the hull fits the atlas
 DEFAULT_SPACING_M = 0.2  # the surface samples' spacing: the centroid, the buried faces, the chunks, the inertia
 CHASE_ANCHOR = (0.0, 7.5, 34.0)  # behind and above the centroid, clear of the open petals
@@ -142,7 +142,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     if reason := missing():
         raise FileNotFoundError(f"{ASSET_ID}: {reason}")
     placed, offset = centre(build_parts(ctx, spacing))
-    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M, far_mesh=True)
+    files = FighterFiles(ASSET_ID, GENERATOR_VERSION, STYLE, CHUNK_ORDER, chunk_of, TEXEL_M, far_mesh=True, sheen=SHEEN.to_json())
     return write_fighter(ctx, files, placed, offset, textured_parts(placed, offset), lambda chunks: hardpoints(placed, offset, spacing, chunks))
 
 

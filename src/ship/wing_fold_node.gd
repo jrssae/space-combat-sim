@@ -65,10 +65,12 @@ static func attach(ship: Ship) -> WingFoldNode:
 		part.mesh = mesh
 		part.visible = false
 		node.add_child(part)
+		HullSheenMaterial.set_piece(part, WingFold.piece_transform(entry, 0.0, fold).origin)
 		node._chunks.append({"entry": entry, "node": part})
 		if plumes != null and plumes.drive_light != null:
 			plumes.drive_light.join(part, WingFold.piece_transform(entry, 0.0, fold).origin)
 	ship.add_child(node)
+	node.set_variant(HullSheenMaterial.variant_of_asset(ship.spec.asset_id, ship.display_name()))
 	RunningLights.dress_hull(ship)
 	node._draw()
 	node.set_process(false)
@@ -92,6 +94,12 @@ static func join_fight(ship: Ship, cannon: PulseCannon, hull: Damageable) -> voi
 	cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: node.fight())
 	hull.hit_taken.connect(func(_info: HitInfo) -> void: node.fight())
 	hull.hits_landed.connect(func(_summary: HitSummary) -> void: node.fight())
+
+
+## The chunks wear their ship's own coloring (`HullSheenMaterial.set_variant`).
+func set_variant(variant: float) -> void:
+	for c: Dictionary in _chunks:
+		HullSheenMaterial.set_variant(c["node"] as MeshInstance3D, variant)
 
 
 ## The craft is in a fight, for the next `fight_s`.

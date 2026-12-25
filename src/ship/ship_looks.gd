@@ -91,6 +91,8 @@ func apply_hull_visuals(hull: MeshInstance3D, interior_visible: bool, far_dot: b
 	_apply_canopy_glass(hull, inside)
 	if inside:
 		_paint_nose(hull)
+	if interior_visible and not inside:
+		HullSheenMaterial.set_inside(hull)  # a Vorlon pilot looks out through the skin itself
 
 
 ## Paints the hull in `livery` (its wing's colours and pattern and its number); null gives back the plain livery, or none for
@@ -102,18 +104,20 @@ func set_livery(spec: ShipSpec, livery: Livery, hull: MeshInstance3D) -> Livery:
 	return worn
 
 
-## Paints the hull's accent in this ship's own colour (the Panama's band, picked from its name as the Asimov liners' are). A
-## hull whose bands are not repainted per ship is left alone.
+## Paints the hull in this ship's own colour, picked from its name: the Panama's band, as the Asimov liners' are, or a Vorlon's second
+## coloring. A hull whose ships all look the same is left alone.
 func apply_band_livery(hull: MeshInstance3D, spec: ShipSpec, display_name: String) -> void:
 	if hull == null or spec == null:
 		return
-	var tint: Dictionary = MeshAssets.band_tint_of(spec.asset_id)
-	if not tint.is_empty():
-		var variant: float = float(BandTintMaterial.variant(tint, display_name))
+	if HullSheenMaterial.varies(spec.asset_id):
+		var variant: float = HullSheenMaterial.variant_of_asset(spec.asset_id, display_name)
 		HullSheenMaterial.set_variant(hull, variant)
 		var far := hull.get_parent().get_node_or_null(NodePath(HullFarMesh.NODE_NAME)) as MeshInstance3D
-		if far != null:  # the far mesh's band is tinted by the same ship colour
+		if far != null:  # the far mesh is tinted by the same ship colour
 			HullSheenMaterial.set_variant(far, variant)
+		var folding: WingFoldNode = WingFoldNode.of(hull.get_parent())
+		if folding != null:
+			folding.set_variant(variant)
 
 
 # A soft lamp, red unless the ship's spec or its hull's lights name another color, just behind and above the pilot's eyes. Its range stops short of the wings, so it lights only the cockpit frame.
