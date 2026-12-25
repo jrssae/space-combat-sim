@@ -25,6 +25,7 @@ hull_max = 60.0
 ram_safe_dv_mps = 5.0
 ram_lethal_dv_mps = 15.0
 has_cockpit_interior = false
+chase_by_outline = true
 engine_glow_color = Color(1, 0.85, 0.55, 1)
 weapon = ExtResource("2_weapon")
 tier_hit_scale = 2.8

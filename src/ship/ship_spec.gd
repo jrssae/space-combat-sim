@@ -106,6 +106,9 @@ const ASSET_ROOT: String = "res://assets/generated"
 ## Whether the asset has a first-person `cockpit_interior.obj` (the Starfury does; AI ships such as the raider do not,
 ## so the ship does not look for it or warn about it).
 @export var has_cockpit_interior: bool = true
+## Whether the chase camera backs off until the stern fills no more of the view than a capital's (`CameraRig.STERN_FILLS_DEG`): for a
+## small ship so wide that it hides what is ahead. The others keep the place their hardpoints give.
+@export var chase_by_outline: bool = false
 
 
 ## Where this ship's generated hardpoints live.

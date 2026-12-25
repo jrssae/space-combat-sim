@@ -60,6 +60,16 @@ static func step(current: Transform3D, ship: Transform3D, dt: float, cfg: ChaseC
 	return frame * local
 
 
+## The drawn hull's box about its origin, m, from its manifest; empty when the asset does not say.
+static func outline(manifest: Dictionary) -> AABB:
+	var low: Variant = manifest.get("aabb_min")
+	var high: Variant = manifest.get("aabb_max")
+	if not (low is Array and high is Array and (low as Array).size() == 3 and (high as Array).size() == 3):
+		return AABB()
+	var from := Vector3(float(low[0]), float(low[1]), float(low[2]))
+	return AABB(from, Vector3(float(high[0]), float(high[1]), float(high[2])) - from)
+
+
 ## How many times farther out than `offset` the camera sits, on the same line from the ship, for the rear end of its hull (`outline`,
 ## ship-local: the drawn hull's box) to fill no more than `most_rad` of the view, across or up and down. Never under 1; 1 with no outline.
 static func stern_share(offset: Vector3, outline: AABB, most_rad: float) -> float:
