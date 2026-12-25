@@ -10,8 +10,8 @@ const REACH_M: float = 1200.0
 const LEAVE_AT: int = 780
 const LEAVE_TICKS: int = 2700
 const LEAVE_SHIPS: int = 40
-## How far ahead they open their points: a point waits up to 6 s for its mouth to clear, and they come on at 80 m/s meanwhile.
-const LEAVE_AHEAD_M: float = 850.0
+## How far ahead they open their points: past the longer one's bow (844 m) by more than it flies at 80 m/s while the point forms.
+const LEAVE_AHEAD_M: float = 1500.0
 const Order = CarrierWing.Order
 
 var _backup: Dictionary = {}
@@ -73,7 +73,7 @@ func _order(t: int, caps: Array[CapitalShip]) -> void:
 				wings.give(0, Order.AT_WILL)
 
 
-# Both carriers jump out, a short way behind their bows, with whoever is close after a few seconds.
+# Both carriers turn their sterns to each other and jump out, with whoever is close after a few seconds.
 func _leave(t: int, caps: Array[CapitalShip], leaves: Array[CarrierLeave]) -> void:
 	var brains: CapitalBrains = CapitalBrains.of(caps[0].get_parent())
 	for cap: CapitalShip in caps:
@@ -86,6 +86,8 @@ func _leave(t: int, caps: Array[CapitalShip], leaves: Array[CarrierLeave]) -> vo
 			leaves.append(leave)
 			SimCore.for_tree(get_tree()).core.capital_set_orders(cap.get_instance_id(), 0, 0, false, true)
 		elif t == LEAVE_AT + 30:
+			cap.global_basis = cap.global_basis.rotated(Vector3.UP, PI)  # a captain opens no point toward its enemy
+			cap.angular_velocity = Vector3.ZERO
 			cap.linear_velocity = -cap.global_basis.z * 80.0  # up to speed: a heavy hull takes half a minute
 			_astern(cap)
 
