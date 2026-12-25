@@ -183,7 +183,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T95](m10/T95.md) | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
 | [T96](m10/T96.md) | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
 | [T97](m10/T97.md) | F | Civilian hulls rebuilt to the fighter recipe | T57, T58, T53 | Fable | in progress |
-| [T98](m10/T98.md) | G | Ship choice in free flight (Q116): a cycling ship row (Starfury, EA crew shuttle), the chosen ship's turning wireframe in the right panel, the start flies it; a free-flight-only `Change ship` page in the pause menu swaps the ship in place; then the fighter recipe's last step adds and tests a new ship there | T57, T91 | Opus | done |
+| [T98](m10/T98.md) | G | Ship choice in free flight (Q116): a ship row with a turning wireframe, and `Change ship` in the pause menu | T57, T91 | Opus | done |
 | [T99](m10/T99.md) | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, a short guide, and a generic fidelity harness; its last step adds the ship to free flight and tests it there | T68, T91, T98 | Opus | done |
 | [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119): the list grows to every such hull, each checked in a test | T98 | Opus | done |
 | [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | done |
@@ -309,13 +309,14 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T226](m10/T226.md) | A | No jump point opens inside an asteroid field (Q390) | T154, T221 | Opus | not started |
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | in progress |
 | [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | not started |
-| [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | not started |
+| [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | in progress |
 | [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines, handling of four ships (Q413, Q414) | T210, T211 | Opus | in progress |
 | [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | in progress |
 | [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | in progress |
 | [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | in progress |
 | [T234](m10/T234.md) | A | The battlecrab's collapser as a weapon mode (Q427) | T185 | Opus | in progress |
 | [T235](m10/T235.md) | A | Hostile vessels attack Babylon 5, its defense grid once hit by it (Q437) | T233 | Opus | not started |
+| [T236](m10/T236.md) | A | Vorlon ships: hold fire to shield, let go to fire; bow first in a fight (Q442) | T36, T42, T60 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |
@@ -329,7 +330,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T57](m10/T57.md) | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
 | [T58](m10/T58.md) | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
 | [T59](m10/T59.md) | F | Drazi Warbird (was Firehawk, Q259) | T19, T62 | Fable | in progress |
-| [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | not started |
+| [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | in progress |
 | [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | in progress |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |
 | [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | in progress |

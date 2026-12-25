@@ -408,3 +408,7 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q436 | The Victory's bay (2026-12-25, T34) | The maintainer: the look is approved, beside the three stills |
 | Q437 | Babylon 5 as a target (2026-12-25, T235) | The maintainer: "yes, **hostile vessels of any kind will target the station**, particularly targetting **the defense grid once they've been hit by it**" |
 | Q438 | Beams that swing on the trigger (2026-12-25, T230) | The maintainer: "yes beams you fire yourself still swing towards a target **for the shadow battle crab. the vorlon ships must also work the same way**". Every other flown ship's beams and guns fire through the one point on the bow's line (Q413) |
+| Q439 | The Warlock's look (2026-12-25, T24) | The maintainer: "**warlock looks great, fantastic work**"; the small choices of its look sheet as built |
+| Q440 | The Warlock's engine glow (2026-12-25, T24) | Asked whether it should shrink to the still's spot: "**no, keep ours filling the whole bell**" |
+| Q441 | The Vorlon transport's look (2026-12-25, T36) | The maintainer: "yes, **looks great**"; the small choices of its look sheet as built |
+| Q442 | How a flown Vorlon ship fires and shields (2026-12-25, T236) | The maintainer: no weapon mode of its own. **Hold fire: the green beams stand; let go: the beam fires**; a quick tap as on other ships; **the weapon button while holding: no shot on release**. The shield stops **head-on shots only**, "nothing from the sides or behind" |
