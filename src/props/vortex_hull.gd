@@ -63,14 +63,22 @@ static func of_capital(ship: CapitalShip, fit: VortexFit) -> VortexHull:
 ## The largest scale up to `most` at which all of it stands inside `shape`, its middle at `at` in the vortex's frame, its stern
 ## pointing down the funnel (`astern` 1) or out of it (-1); 0 when its middle is outside already.
 func largest(shape: VortexShape, at: Vector3, aspect: float, astern: float, most: float) -> float:
-	var off_m: float = Vector2(at.x / aspect, at.y).length()
-	if is_inside(shape, at.z, off_m, astern, most):
+	return _largest(shape, at.z, Vector2(at.x / aspect, at.y).length(), 0.0, astern, most)
+
+
+## The same for one that closes on the axis as it shrinks, its middle `lane_m` off it at its whole size: ships side by side stay so.
+func largest_closing(shape: VortexShape, depth_m: float, lane_m: float, astern: float, most: float) -> float:
+	return _largest(shape, depth_m, 0.0, lane_m, astern, most)
+
+
+func _largest(shape: VortexShape, depth_m: float, off_m: float, lane_m: float, astern: float, most: float) -> float:
+	if is_inside(shape, depth_m, off_m + lane_m * most, astern, most):
 		return most
 	var low: float = 0.0
 	var high: float = most
 	for _i: int in HALVINGS:
 		var between: float = 0.5 * (low + high)
-		if is_inside(shape, at.z, off_m, astern, between):
+		if is_inside(shape, depth_m, off_m + lane_m * between, astern, between):
 			low = between
 		else:
 			high = between
@@ -86,13 +94,13 @@ func is_inside(shape: VortexShape, depth_m: float, off_m: float, astern: float, 
 	return true
 
 
-## How deep its middle gets at `factor` of its size, on the axis, before it would stand outside `shape`, m.
-func deepest_m(shape: VortexShape, factor: float, astern: float) -> float:
+## How deep its middle gets at `factor` of its size, `off_m` off the axis, before it would stand outside `shape`, m.
+func deepest_m(shape: VortexShape, factor: float, astern: float, off_m: float = 0.0) -> float:
 	var low: float = 0.0
 	var high: float = shape.depth_m
 	for _i: int in HALVINGS:
 		var between: float = 0.5 * (low + high)
-		if is_inside(shape, between, 0.0, astern, factor):
+		if is_inside(shape, between, off_m, astern, factor):
 			low = between
 		else:
 			high = between

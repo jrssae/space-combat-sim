@@ -6,8 +6,7 @@ extends RefCounted
 ## At a jumpgate (from its markers): the four arms run parallel to the vortex's axis at its top, bottom and sides, the side arms
 ## further out; the mouth lies at their front ends, an ellipse wider than tall whose rim comes within a metre of the arms, and
 ## the funnel runs back to their back ends (as deep as an arm is long). At a ship-made point: round (no arms shape it), sized
-## for the ship that comes through (`for_ship`), and widened when more ships of the same group
-## come out of it (`widen_for`).
+## for the ship that opens it (`for_ship`), whoever else goes through.
 
 ## A ship-made point: the mouth is `POINT_WIDTH` times as wide as the larger of the ship's width and height, never narrower than
 ## `MIN_POINT_RADIUS_M` allows. A widest mouth, if it needs one, goes beside that minimum in `for_ship`. The funnel is `POINT_DEPTH_RATIO` mouth radii deep, about a gate's 1 200 m to 754 m, and at
@@ -84,13 +83,3 @@ func aspect() -> float:
 ## Whether a point `lateral` off the axis (the mouth's local x and y, metres) lies inside the rim grown by `margin` (a share).
 func contains(lateral: Vector2, margin: float = 1.0) -> bool:
 	return (lateral / (semi_axes() * margin)).length_squared() <= 1.0
-
-
-## The mouth wide enough for another ship of the group, `lateral_m` off the axis, with as much room to the rim as its hull is wide: the
-## opener's own width is what makes the mouth large.
-func widen_for(lateral_m: float, widest_m: float) -> void:
-	var need: float = lateral_m + maxf(widest_m, MIN_POINT_RADIUS_M)
-	if need > mouth_radius_m:
-		mouth_half_width_m *= need / mouth_radius_m
-		mouth_radius_m = need
-		depth_m = maxf(depth_m, need * POINT_DEPTH_RATIO)

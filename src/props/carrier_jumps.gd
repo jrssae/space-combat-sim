@@ -258,7 +258,7 @@ func send_through_point(body: RigidBody3D, point: JumpVortex, on_through: Callab
 		return
 	var entry: Dictionary = {"body": body, "point": point, "on_through": on_through,
 			"z": PointRoute.start_z(point, body.global_position)}
-	entry.merge(extra)
+	entry.merge(extra)  # `line_z`: how far before the mouth its middle is as the funnel takes it, m
 	point.spare(body)  # going in on purpose: its pilot does not keep clear of the funnel, and the funnel does not kill it
 	_departures.append(entry)
 	departures_watched += 1
@@ -558,7 +558,7 @@ func _step_departures() -> void:
 				on_near.call(body, left_s)
 		point.extend(DEPARTURE_KEEP_S)
 		var inside: bool = point.fit.contains(Vector2(local.x, local.y), 1.1)
-		if was_z < 0.0 and local.z >= 0.0 and inside and point.is_passable_for(JumpVortex.Direction.DEPARTURE):
+		if was_z < float(entry.get("line_z", 0.0)) and local.z >= float(entry.get("line_z", 0.0)) and inside and point.is_passable_for(JumpVortex.Direction.DEPARTURE):
 			_departures.remove_at(i)
 			if body == point.opener:
 				_crossed[point] = true

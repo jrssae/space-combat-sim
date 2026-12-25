@@ -28,8 +28,9 @@ var types: Array[StringName] = []
 var places: PackedVector3Array = PackedVector3Array()
 ## Its small craft that no carrier holds, each with the pilot it was given: a ship the pool has used again flies another.
 var craft: Dictionary[Combatant, PilotBrain] = {}
-## The point it came out of, and the points it opened so far.
+## The first point it came out of, all it came out of, and how many it opened so far.
 var point: JumpVortex = null
+var points: Array[JumpVortex] = []
 var points_opened: int = 0
 ## Ships still to come through a gate, in order: each a capital's index or, past those, a wing's.
 var gate_queue: PackedInt32Array = PackedInt32Array()
@@ -40,6 +41,8 @@ var there_s: Dictionary[CapitalShip, float] = {}
 ## What each ship still in a funnel flies once it is out: ship -> [heading, velocity against the World's rest].
 var courses: Dictionary[CapitalShip, PackedVector3Array] = {}
 var leaving: bool = false
+## How its warships share the points they open as they leave.
+var party: JumpParty = null
 ## Its way toward the enemy, while it is under way there; null for a fleet at rest or one whose brains have the helm.
 var closing: FleetClosing = null
 ## The minefields it laid; they stay when it leaves.

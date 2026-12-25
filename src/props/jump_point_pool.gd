@@ -4,7 +4,7 @@ extends Node3D
 ## `JumpVortex`es, built once at load and reused, so no node enters the tree during play (D22). Missions and encounters open one
 ## where a ship comes out of hyperspace; it is sized for that ship (`VortexFit.for_ship`), stays open for it (below) and faces the way it flies, and the ship
 ## appears in its centre flash, then the funnel unfolds behind it. A ship of the same group arriving close by in the same second
-## comes out of the same point, which widens to hold it. With every point open, the oldest is taken back (a new arrival matters
+## comes out of the same point, which keeps the size it opened with: what lies past its rim comes out inside it. With every point open, the oldest is taken back (a new arrival matters
 ## more than one closing). Sits under `World/Effects` at the identity; its points are shiftable.
 ##
 ## Mass arrivals (M6-T20): up to `MAX_POINTS` points, every one sharing the mesh and its colours' materials, reused with nothing
@@ -89,8 +89,7 @@ func _process(_delta: float) -> void:
 
 ## Opens a point (or joins one just opened close by) for a ship `widest_m` across (`JumpCapability.widest_of`) coming out at universe `at`, flying along
 ## `forward` (World frame), and returns it; null without points. The mouth sits just behind the ship, so it comes out of it.
-## `share` false always opens a new point (a caller that has grouped its ships already, as the battle's arrivals, then `join`s
-## the rest of the group to it). `opener` is the jump-capable ship that opens and holds it (M6-T23); a ship that cannot open a
+## `share` false always opens a new point (a caller that has grouped its ships already, as the battle's arrivals). `opener` is the jump-capable ship that opens and holds it (M6-T23); a ship that cannot open a
 ## point is refused (null). With no opener the point is a debug tool's, held by nothing. `hold_s` other than `BY_RULE` holds it that
 ## long and no longer.
 func open_for(at: UniversePos, forward: Vector3, widest_m: float,
@@ -108,7 +107,6 @@ func open_for(at: UniversePos, forward: Vector3, widest_m: float,
 		for point: JumpVortex in _points:
 			if point.is_active() and point.direction == direction and point.age_s < SHARE_S \
 					and point.position.distance_to(local) < SHARE_M and (opener == null or point.held):
-				_widen(point, local, widest_m)
 				return point
 	if not _drive_ready(opener):
 		return null
@@ -120,10 +118,11 @@ func open_for(at: UniversePos, forward: Vector3, widest_m: float,
 	return point
 
 
-# Keeps each point open for its opener still coming out of it, and collapses each held one whose opener has lost it.
+# Keeps each point open for its opener still coming out of it, and a fleet's for all of its ships, and collapses each held one whose opener has lost it.
 func _physics_process(_delta: float) -> void:
 	for point: JumpVortex in _points:
-		if point.waits_for_opener and point.is_active() and point.direction == JumpVortex.Direction.ARRIVAL and is_opener_inside(point):
+		if point.waits_for_opener and point.is_active() and point.direction == JumpVortex.Direction.ARRIVAL \
+				and (is_opener_inside(point) or point.limit_s < INF and point.passing > 0):
 			point.extend(VortexTiming.POINT_AFTER_S)
 		if point.held and point.is_active():
 			var why: StringName = hold_verdict(point)
@@ -180,19 +179,6 @@ static func opener_distance_m(point: JumpVortex) -> float:
 	if point == null or point.opener == null or not is_instance_valid(point.opener) or not point.opener.is_inside_tree():
 		return -1.0
 	return TierDirector.flying_position(point.opener).distance_to(point.true_frame().origin)
-
-
-## Brings another ship of `point`'s group out of it: a ship `widest_m` across coming out at universe `at`; the mouth widens to
-## hold its whole point.
-func join(point: JumpVortex, at: UniversePos, widest_m: float) -> void:
-	if world != null and point != null:
-		_widen(point, world.universe_to_local(at), widest_m)
-
-
-func _widen(point: JumpVortex, local: Vector3, widest_m: float) -> void:
-	var axis: Vector3 = -point.basis.z.normalized()
-	var off: Vector3 = local - point.position
-	point.fit.widen_for((off - axis * off.dot(axis)).length(), widest_m)
 
 
 ## Opens a point at World-local `xform` (the origin the mouth's centre, -Z the way out) with the size `p_fit`; the oldest point

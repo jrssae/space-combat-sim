@@ -80,6 +80,10 @@ var held: bool = false
 var hold_range_m: float = 0.0
 ## Kept open until its opener is wholly out of it and `VortexTiming.POINT_AFTER_S` more, whatever its hold (a ship's own point).
 var waits_for_opener: bool = false
+## How long it may stay open at most, s (INF: as long as it is kept open); the next opening clears it.
+var limit_s: float = INF
+## Sim time until which it is held for the ships that leave with its opener (`JumpShare`), its opener through or not (-1: none).
+var fleet_until_s: float = -1.0
 ## Sim time at which the opener touched this point's own black ring on its way out (-1: it has not).
 var opener_through_at_s: float = -1.0
 ## Sim time until which the point holds after its opener went through, for its craft in the funnel (-1: none).
@@ -253,6 +257,8 @@ func open(p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, l
 	held = false
 	hold_range_m = 0.0
 	waits_for_opener = false
+	limit_s = INF
+	fleet_until_s = -1.0
 	opener_through_at_s = -1.0
 	craft_until_s = -1.0
 	collapse_reason = &""
@@ -312,7 +318,12 @@ func hold_by(ship: Node3D, range_m: float) -> void:
 func behind_opener_s() -> float:
 	if opener_through_at_s < 0.0:
 		return INF
-	return maxf(opener_through_at_s + VortexTiming.POINT_AFTER_S - SimClock.now(), timing.open_at_s + timing.hold_s - age_s)
+	return maxf(maxf(opener_through_at_s + VortexTiming.POINT_AFTER_S, fleet_until_s) - SimClock.now(), timing.open_at_s + timing.hold_s - age_s)
+
+
+## How long it may still be open, s (INF without a limit).
+func left_s() -> float:
+	return timing.open_at_s + limit_s - age_s
 
 
 ## Ends the opening at once, with no close (a pool taking its oldest point back).
@@ -323,10 +334,10 @@ func stop() -> void:
 	_sync_processing()
 
 
-## Keeps the current opening open at least `hold_s` more.
+## Keeps the current opening open at least `hold_s` more, never past its limit.
 func extend(hold_s: float) -> void:
 	if _active:
-		timing.extend(age_s, hold_s)
+		timing.extend(age_s, minf(hold_s, timing.open_at_s + limit_s - maxf(age_s, timing.open_at_s)))
 
 
 ## Spares `body` from this opening's sweeps: it is coming out of it or going in on purpose (cleared by the next opening).
@@ -556,16 +567,6 @@ func is_coarse() -> bool:
 ## The funnel's shared material for `colours` (as `DEFAULT_COLOURS`) going `p_direction`.
 static func funnel_material(colours: Dictionary, p_direction: Direction) -> ShaderMaterial:
 	return VortexParts.funnel_material(colours, p_direction)
-
-
-## A unit funnel grid shared by every vortex.
-static func funnel_mesh() -> ArrayMesh:
-	return VortexParts.funnel_mesh()
-
-
-## The same funnel with fewer vertices, for a point a few pixels across.
-static func coarse_funnel_mesh() -> ArrayMesh:
-	return VortexParts.coarse_funnel_mesh()
 
 
 func _hide_all() -> void:

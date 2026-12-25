@@ -124,8 +124,8 @@ static func escape_s(ship: CapitalShip, foe: CapitalShip) -> float:
 
 
 ## Why `ship`, among the capitals `all`, does not open its own point now; `CLEAR` when it may. `runs_away`: only with its bow off its
-## enemies.
-static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, runs_away: bool = true) -> StringName:
+## enemies. `shares`: the points of fleets on their way out, its own among them.
+static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, runs_away: bool = true, shares: Array[JumpShare] = []) -> StringName:
 	var bow: Vector3 = -ship.global_basis.z
 	if runs_away:
 		var away: Vector3 = _away(ship, all)
@@ -133,7 +133,7 @@ static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, r
 			return NOT_AWAY
 	var way_m: float = JumpRun.mouth_m(ship)
 	var fit: VortexFit = VortexFit.for_ship(ship.widest_m(), ship.length_m())
-	var taken: StringName = _taken(ship, all, bow)
+	var taken: StringName = _taken(ship, all, bow, shares)
 	if taken != CLEAR:
 		return taken
 	if ship.angular_velocity.length() > STEADY_RAD_S:
@@ -154,14 +154,14 @@ static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, r
 
 ## Where `ship`, whose point has no room ahead of it, turns its bow to open it: the nearest way off its bow with room for the funnel. ZERO with
 ## none, or with an enemy to run from: then it runs.
-static func open_heading(ship: CapitalBody, all: Array[CapitalShip]) -> Vector3:
+static func open_heading(ship: CapitalBody, all: Array[CapitalShip], shares: Array[JumpShare] = []) -> Vector3:
 	if _away(ship, all) != Vector3.ZERO:
 		return Vector3.ZERO
 	var axes: Basis = ship.global_basis.orthonormalized()
 	for deg: float in LOOK_DEG:
 		for side: Vector3 in [axes.y, -axes.y, axes.x, -axes.x]:
 			var way: Vector3 = (-axes.z).rotated(side, deg_to_rad(deg))
-			if _taken(ship, all, way) == CLEAR:
+			if _taken(ship, all, way, shares) == CLEAR:
 				return way
 	return Vector3.ZERO
 
@@ -178,14 +178,23 @@ static func _away(ship: CapitalBody, all: Array[CapitalShip]) -> Vector3:
 	return away
 
 
-# What has the place of `ship`'s point, or the way to it, were its bow along `bow`: `MOUTH_TAKEN`, `WAY_TAKEN`, or `CLEAR`.
-static func _taken(ship: CapitalBody, all: Array[CapitalShip], bow: Vector3) -> StringName:
+# What has the place of `ship`'s point, or the way to it, were its bow along `bow`: `MOUTH_TAKEN`, `WAY_TAKEN`, or `CLEAR`. Those that go in
+# with it fly beside it; of the points in `shares` the ones open, or before its own, have their place.
+static func _taken(ship: CapitalBody, all: Array[CapitalShip], bow: Vector3, shares: Array[JumpShare] = []) -> StringName:
 	var way_m: float = JumpRun.mouth_m(ship)
 	var fit: VortexFit = VortexFit.for_ship(ship.widest_m(), ship.length_m())
 	var up: Vector3 = ship.global_basis.y if absf(bow.dot(ship.global_basis.y.normalized())) < 0.9 else ship.global_basis.z
 	var into: Transform3D = Transform3D(Basis.looking_at(-bow, up), ship.global_position + bow * way_m).affine_inverse()
+	var own: JumpShare = null
+	for share: JumpShare in shares:
+		if share.lead == ship and not share.is_open():
+			own = share
+		elif (share.is_open() or own == null) and JumpShare.meet(ship, bow, share):
+			return MOUTH_TAKEN
 	for other: CapitalShip in all:
 		if other == ship or not is_instance_valid(other) or not other.is_inside_tree():
+			continue
+		if own != null and own.goes_beside(other):
 			continue
 		var at: Vector3 = into * TierDirector.flying_position(other)
 		var reach_m: float = other.damageable.bounding_radius + ROOM_M

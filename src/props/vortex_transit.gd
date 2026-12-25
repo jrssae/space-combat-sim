@@ -95,9 +95,9 @@ static func arrival_exit(fit: VortexFit, lateral: Vector2) -> Vector3:
 	return Vector3(at.x, at.y, 0.0)
 
 
-## An offset across the mouth kept inside the rim (a ship placed outside it comes out at its edge).
-static func clamp_lateral(fit: VortexFit, lateral: Vector2) -> Vector2:
-	var axes: Vector2 = fit.semi_axes() * 0.95
+## An offset across the mouth kept inside the rim (a ship placed outside it comes out at its edge), a hull of `radius_m` wholly.
+static func clamp_lateral(fit: VortexFit, lateral: Vector2, radius_m: float = 0.0) -> Vector2:
+	var axes: Vector2 = (fit.semi_axes() * 0.95 - Vector2(radius_m, radius_m)).max(Vector2.ONE)
 	var reach: float = (lateral / axes).length()
 	return lateral / reach if reach > 1.0 else lateral
 

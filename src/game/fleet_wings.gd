@@ -101,12 +101,11 @@ func _wing_name(group: FleetGroup, n: int) -> String:
 	return HangarRules.callsign(group.faction, n).to_upper()
 
 
-## Each loose ship of a leaving fleet goes into a point one of its warships holds, else through the gate.
+## Each loose ship of a leaving fleet goes into the nearest point its warships opened that has room and time for it, on a lane of its own; with
+## none left to open, else through the gate.
 func send_out(group: FleetGroup) -> void:
-	var point: JumpVortex = _held_by(group)
 	var gate: Jumpgate = _gate()
-	if point == null and gate == null:
-		return
+	var rest: Vector3 = services.world.rest_velocity()
 	var carriers: CarrierJumps = CarrierJumps.attach(services.world)
 	var together: Array[Node3D] = []
 	var calls: Array = []
@@ -114,14 +113,27 @@ func send_out(group: FleetGroup) -> void:
 		var pilot: AiPilot = WingBriefing.pilot_of(c)
 		if group.sent.has(c) or pilot == null:
 			continue
-		group.sent[c] = true
+		var way: Array = group.party.way_for(c, rest) if group.party != null else []
+		if way.is_empty() and (gate == null or group.party != null and group.party.opens_more()):
+			continue
 		stay_real(c.ship)
 		pilot.context.objective_name = ""
 		pilot.context.guard_name = ""
+		if not way.is_empty() and not (way[0] as JumpShare).is_open():
+			(way[0] as JumpShare).gather(c)
+			continue
+		group.sent[c] = true
+		pilot.context.clear_wing()
 		var gone: Callable = func(_body: Node3D) -> void: services.ships.release(c)
-		if point != null:
-			BehaviourFollowPath.attach(pilot, PointRoute.into(point, services.world, LEAVE_MPS))
-			carriers.send_through_point(c.ship, point, gone, {"on_stay": func(_body: Node3D) -> void: group.sent.erase(c)})
+		if not way.is_empty():
+			var share: JumpShare = way[0]
+			var from: Vector3 = share.frame().affine_inverse() * c.ship.global_position
+			BehaviourFollowPath.attach(pilot, PointRoute.into(share.point, services.world, Jumpgate.AI_RUN_IN_MPS, way[1], from))
+			carriers.send_through_point(c.ship, share.point, func(body: Node3D) -> void:
+				share.is_done(c)
+				gone.call(body), {"until_s": SimClock.now() + share.latest_s(), "on_stay": func(_body: Node3D) -> void:
+					share.is_done(c)
+					group.sent.erase(c)})
 		else:
 			BehaviourFollowPath.attach(pilot, gate.departure_route(services.world, LEAVE_MPS))
 			together.append(c.ship)
@@ -135,18 +147,6 @@ static func stay_real(body: RigidBody3D) -> void:
 	body.set(&"tier_exempt", true)
 	if TierDirector.current() != null:
 		TierDirector.current().promote_body(body.get_instance_id())
-
-
-# An open way out one of the group's own ships holds, or null.
-func _held_by(group: FleetGroup) -> JumpVortex:
-	for child: Node in services.world.get_children():
-		if not child is JumpPointPool:
-			continue
-		for point: JumpVortex in (child as JumpPointPool).points():
-			if point.is_active() and point.held and point.direction == JumpVortex.Direction.DEPARTURE \
-					and is_instance_valid(point.opener) and group.capitals.has(point.opener as CapitalShip):
-				return point
-	return null
 
 
 func _gate() -> Jumpgate:

@@ -255,6 +255,7 @@ func follow_point(point: JumpVortex, jumps: CarrierJumps, crosses_in_s: float = 
 	# stays holds its own for them as a gate does.
 	var after_s: float = gone_s + VortexTiming.POINT_AFTER_S if point.opener == carrier else crosses_in_s + GateJump.FOLLOW_WINDOW_S
 	var shut_s: float = SimClock.now() + maxf(after_s, point.timing.open_at_s + point.timing.hold_s - point.age_s) - CarrierJumps.LATE_S
+	shut_s = minf(shut_s, SimClock.now() + point.left_s() - point.fit.depth_m / Jumpgate.AI_RUN_IN_MPS)
 	var frame: Transform3D = point.true_frame()
 	var out: Array[Combatant] = crew()
 	_told = out.duplicate()

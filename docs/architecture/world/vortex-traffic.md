@@ -15,8 +15,8 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   does not process. A pool lights its 3 nearest open points (`VortexLod.lit`) and starts at most 4 arrival sounds a second.
 - **`JumpPointPool`.** Up to 100 points (`MAX_POINTS`), driven by one `_process`; opening fills the point's fit and timing in place
   (`VortexTiming.reset`); a free point comes from a cursor, else the oldest is taken back. Opening and drawing 100 points makes no
-  node or object but a few sound playbacks. `open_for(..., share = false)` and `join` let a caller that grouped its ships open one
-  point per group.
+  node or object but a few sound playbacks. `open_for(..., share = false)` lets a caller that grouped its ships open one point per
+  group. An open point never changes its size.
 - **Battle arrivals** (`BattleArrivals`, pure, and `BenchRunner`). In `bench battle` and `bench typical` every ship comes out of a
   jump point. Ships of one side and one fight within 600 m share the group's first point; a capital opens its own, sized by cross-section.
   Waves bring whole fights (the player's first), 100 points a wave, each later wave a point's life plus 1.5 s (10 s) after the last,
@@ -75,7 +75,9 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   `transit arrive point`) or a test's, held by nothing.
 - **Size** (`VortexFit.for_ship`, Q332). The mouth is four times (`POINT_WIDTH`) as wide as the larger of the opener's width and height (never under 120 m, no upper limit),
   arriving and leaving; its length does not count. The funnel is 1.6 mouth radii deep, or as deep as the ship is long if that is
-  more. Coming out as a group, the mouth widens only as far as its outermost ship needs, its hull and as much room beside it (`widen_for`); the four times is the opener's alone.
+  more. It keeps that size from opening to close, whoever else goes through: a ship of a group whose place lies past the rim comes out just inside it, and a fleet gives each
+  ship a lane that fits, or a point of another opener ([docs/missions/fleets.md](../../missions/fleets.md)). A hull beside the axis closes on it as it shrinks
+  (`VortexHull.largest_closing`), so ships abreast stay abreast down the narrowing funnel.
   Across: Sharlin 7 808 m, Avioki 5 231, Primus 3 740, Vorchan II 3 139, Omega 2 478, Hyperion 1 362, strike carrier 897, White Star 517; the hull reaches a quarter to a third of the way to the
   rim. The funnel lies wholly ahead of a ship that leaves, so nobody beside it is caught (`test_own_jump_points`). In the funnel a capital's turning sections shrink with it (`CapitalRotor.shrink`) and their
   bodies are out of play: the hull's stands for the whole ship.
@@ -83,7 +85,8 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   the whole ship is through and `after_s` (8 s) more, whichever is longer; arriving, until its stern is out and 8 s more. The
   battle's arrival points keep their own 4 s (`BenchShips`), which its waves are paced by; so does a point with no opener.
 - **The drive's limit** (`JumpRun`, `jump_hold_s`): the point a ship opens to leave by closes 20 to 30 s after it is open at the latest, by hull, or
-  `after_s` behind its opener; the opener is thrown through in that time ([§22.29](../capital-ships/retreat.md)).
+  `after_s` behind its opener; the opener is thrown through in that time ([§22.29](../capital-ships/retreat.md)). A point a fleet shares has the same limit coming and going
+  (`JumpVortex.limit_s`): `extend` never holds it longer. It waits for the fleet's ships (`passing` coming in, `fleet_until_s` leaving) and closes early behind the last.
 - **Holding** (`JumpPointPool._physics_process`, its held points only, a hundred at most): a point holds while its opener is within
   `hold_range_m` of the mouth (the opener's position, or its tier row's). Out of range, destroyed, disabled (a hulk) or gone, it
   collapses at once (`JumpVortex.collapse`, `VortexTiming.collapse_now`: no fold, the closing flash at its peak) and every ship in

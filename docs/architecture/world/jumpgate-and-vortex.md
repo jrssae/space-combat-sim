@@ -14,8 +14,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
 - **The vortex** (`JumpVortex`, `jump_vortex.tscn`, `jump_vortex.gdshader`) is its own logic and scene, sized and placed by whoever
   opens it: `JumpVortex.create(colours, standalone)`, then `open_at(transform, VortexFit, direction, hold_s, lead_s)` (origin at the
   mouth's centre, -Z the way out). `VortexFit` holds the mouth's semi-axes and depth: `for_gate` from the marker, `for_ship` for an
-  open point (four times as wide as the ship is wide or high, §19.16; half that width behind the ship, facing its heading; widened to
-  hold a group). The funnel's triangles run from the base out to the rim, the base drawn first with the walls
+  open point (four times as wide as the ship is wide or high, §19.16; half that width behind the ship, facing its heading; never
+  widened). The funnel's triangles run from the base out to the rim, the base drawn first with the walls
   (72 % opaque) blending over it, so the walls hide the dark circle on the base from oblique views; from the side or behind the base
   glows white. Meshes and shaders only (D22).
 - **Timing** (`VortexTiming`, pure, a function of the age in sim seconds): an optional lead-in belonging to the opener, then the
@@ -78,7 +78,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   orange/yellow. The rim fades over a soft wisped edge measured against `references/jumpgate/jumpgate.png`.
 - **Open points** (`JumpPointPool`, replacing `JumpArrival` and `JumpArrivalPool`, which are gone): `open_for(at, forward,
   ship_radius, ..., opener)` sizes a point for the ship (only a jump-capable opener, §19.16); a group arriving within 600 m (`SHARE_M`) in the first second (`SHARE_S`) shares
-  one point; the pool (`DEFAULT_COUNT` 4 until M6-T20) takes back its oldest point when none is free. The ship is placed as before
+  one point, which keeps its size; the pool (`DEFAULT_COUNT` 4 until M6-T20) takes back its oldest point when none is free. The ship is placed as before
   (the pool opens after the ship is acquired), so missions and encounters keep their outcomes. Missions use `arrival: "jump"` (an
   open point) or `arrival: "gate"` (through the gate) and `m.depart(name)`; an encounter pool's `gate` table sends a share of arrivals
   or departures through the gate while the player is within 25 km (free flight has one).

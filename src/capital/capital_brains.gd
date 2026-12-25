@@ -8,7 +8,8 @@ extends Node
 ##
 ## A carrier's count of hostiles within reach goes to its hangar (`CapitalHangar.on_threat`), and its withdraw waits for its
 ## fighters: `CarrierLeave` says when it goes and takes them along. A flown carrier's pilot calls them up the same way
-## (`call_up`) and decides alone.
+## (`call_up`) and decides alone. Ships told to leave together (`leave_together`) share the points they open: a `JumpParty` says who
+## opens one and who goes in beside it.
 ##
 ## Priority -5: after `BrainBatch` (-9) joins the job, before the flight (-1) and the guns (`SimCore.step_now`).
 ## Console: command `capbrain`, provider `capital_brain` (`CapitalBrainConsole`); command `hangar`, provider `hangars`
@@ -55,6 +56,8 @@ var _leave_due_s: float = 0.0
 var _brought: Dictionary = {}  # ship on its way out -> whether it was kept out of the low-attention tier before
 var _turns: Dictionary = {}  # the ships turning to where their point has room
 var _drive_due: Dictionary = {}  # the ships that found no way out while their own jump drive charged
+var _parties: Array[JumpParty] = []
+var _left_behind: Dictionary = {}  # those no point of their party took: they ask again once there is a way out
 
 
 func _init() -> void:
@@ -121,6 +124,8 @@ func leave(ship: CapitalShip) -> void:
 	_point_keys.erase(ship)
 	_via.erase(ship)
 	_drive_due.erase(ship)
+	_left_behind.erase(ship)
+	_leave_party(ship)
 	retreat.forget(ship)
 	_runs_since.erase(ship)
 	call_off(ship)
@@ -169,6 +174,9 @@ func _physics_process(delta: float) -> void:
 	if core == null or _ships.is_empty():
 		return
 	_tune(core)
+	for party: JumpParty in _parties.duplicate():
+		if not party.step(delta, _rest()):
+			_parties.erase(party)
 	_leave_due_s -= delta
 	if _leave_due_s <= 0.0:
 		_leave_due_s = LEAVE_S
@@ -214,6 +222,15 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 	_runs_since.get_or_add(ship, SimClock.now())
 	_bring_into_play(ship)
 	var world: WorldFrame = get_parent() as WorldFrame
+	var party: JumpParty = _party_of(ship)
+	if party != null:
+		party.call_out(ship, _rest())
+		if not party.has(ship):
+			_left_behind[ship] = true
+		elif not party.opens(ship):
+			call_up(ship)
+			_asked[ship] = true  # it is sent in once its point is open
+			return
 	var way: Dictionary = _way_out(ship)
 	var leave: CarrierLeave = null
 	if StringName(way["via"]) != CapitalWithdraw.VIA_NONE:
@@ -225,6 +242,10 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 		if StringName(way["via"]) == CapitalWithdraw.VIA_OWN_POINT and not _may_open(ship, world):
 			_asked[ship] = true  # it runs on, and asks again
 			_look_for_room(ship, world, core)
+			return
+		if party != null and party.opens(ship) and not party.may_open(ship, _rest(), why == CarrierLeave.SINKING):
+			refused[ship] = JumpParty.WAITS
+			_asked[ship] = true
 			return
 		if bool(way["far"]):
 			leave.go_far(way["at"], CapitalWithdraw.approach_mps(), why)
@@ -244,16 +265,74 @@ func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
 			_drive_due[ship] = true
 		return
 	_via[ship] = via
+	_left_behind.erase(ship)
+	if found.has("opened") and party != null:
+		party.opened(ship, found["opened"], leave)
 	if found.has("point"):
 		_friendly[ship] = found["point"]
 	core.capital_set_exit(ship.get_instance_id(), 3 if via == CapitalWithdraw.VIA_OWN_POINT else 1, at.x, at.y, at.z)
+
+
+## `ships` leave together, now or once their brains call them out: they share the points that the largest of them open. Those that fade out,
+## and one the player flies, go by themselves.
+func leave_together(ships: Array[CapitalShip]) -> JumpParty:
+	var made := JumpParty.new(ships.filter(func(s: CapitalShip) -> bool: return s.pilot == null and not CapitalData.fades(s.type_id)), _send_in, _shut_out)
+	_parties.append(made)
+	return made
+
+
+func _party_of(ship: CapitalShip) -> JumpParty:
+	for party: JumpParty in _parties:
+		if party.has(ship):
+			return party
+	return null
+
+
+# `ship` flies by its own brain again, no longer with the others.
+func _leave_party(ship: CapitalShip) -> void:
+	var party: JumpParty = _party_of(ship)
+	if party != null:
+		party.drop(ship)
+		ship.release_helm()
+
+
+# `ship` goes in at `point`, open now, beside its opener.
+func _send_in(ship: CapitalShip, point: JumpVortex, until_s: float) -> void:
+	var leave: CarrierLeave = call_up(ship)
+	leave.go(CarrierLeave.FORMED)
+	_asked.erase(ship)
+	_turns.erase(ship)
+	withdraw_asks += 1
+	exits[CapitalWithdraw.VIA_FRIENDLY_POINT] = int(exits.get(CapitalWithdraw.VIA_FRIENDLY_POINT, 0)) + 1
+	_via[ship] = CapitalWithdraw.VIA_FRIENDLY_POINT
+	CapitalWithdraw.send(ship, point, CarrierJumps.attach(get_parent()), _on_through.bind(ship), leave, _on_lost.bind(ship), until_s)
+	var at: UniversePos = (get_parent() as WorldFrame).to_universe(point.true_frame().origin)
+	_core().capital_set_exit(ship.get_instance_id(), 1, at.x, at.y, at.z)
+
+
+# `ship` would come too late to its `point`, whose close does not kill it: another one takes it, or it stays.
+func _shut_out(ship: CapitalShip, point: JumpVortex) -> void:
+	point.let_off(ship)
+	CarrierJumps.attach(get_parent()).cancel_departure(ship)
+	_on_lost(ship)
+
+
+func _shares() -> Array[JumpShare]:
+	var out: Array[JumpShare] = []
+	for party: JumpParty in _parties:
+		out.append_array(party.shares)
+	return out
+
+
+func _rest() -> Vector3:
+	return (get_parent() as WorldFrame).rest_velocity()
 
 
 # `ship`'s point has no room ahead of its bow. With nobody to run from it would lie there for good, so it turns to where there is room; with an
 # enemy near it runs.
 func _look_for_room(ship: CapitalShip, world: WorldFrame, core: Object) -> void:
 	if refused[ship] in [CapitalRetreat.MOUTH_TAKEN, CapitalRetreat.WAY_TAKEN]:
-		var way: Vector3 = CapitalRetreat.open_heading(ship, CapitalFlight.of(world).ships() if CapitalFlight.of(world) != null else _ships)
+		var way: Vector3 = CapitalRetreat.open_heading(ship, CapitalFlight.of(world).ships() if CapitalFlight.of(world) != null else _ships, _shares())
 		if way != Vector3.ZERO:
 			var to: UniversePos = world.to_universe(ship.global_position + way * LOOK_M)
 			core.capital_set_exit(ship.get_instance_id(), 1, to.x, to.y, to.z)
@@ -283,7 +362,7 @@ func _let_park(ship: CapitalShip) -> void:
 func _may_open(ship: CapitalShip, world: WorldFrame) -> bool:
 	var flight: CapitalFlight = CapitalFlight.of(world)
 	var all: Array[CapitalShip] = flight.ships() if flight != null else _ships
-	refused[ship] = CapitalRetreat.refusal(ship, all, world.rest_velocity())
+	refused[ship] = CapitalRetreat.refusal(ship, all, world.rest_velocity(), true, _shares())
 	if refused[ship] == CapitalRetreat.CLEAR and not _is_ordered_out(ship) \
 			and SimClock.now() - float(_runs_since.get_or_add(ship, SimClock.now())) < CapitalRetreat.rule("run_first_s"):
 		refused[ship] = CapitalRetreat.RUNS_FIRST
@@ -339,6 +418,8 @@ func stay(ship: CapitalShip) -> bool:
 				gate.traffic.cancel(ship)
 	_via.erase(ship)
 	_drive_due.erase(ship)
+	_left_behind.erase(ship)
+	_leave_party(ship)
 	call_off(ship)
 	_give_up_retreat(ship, core)
 	core.capital_set_exit(ship.get_instance_id(), 0, 0.0, 0.0, 0.0)
@@ -375,6 +456,11 @@ func _ask_again(core: Object) -> void:
 		elif (ship as CapitalShip).jump_drive.is_ready(SimClock.now()):
 			_drive_due.erase(ship)
 			core.capital_set_exit((ship as CapitalShip).get_instance_id(), 0, 0.0, 0.0, 0.0)
+	for ship: Variant in _left_behind.keys():
+		if not is_instance_valid(ship):
+			_left_behind.erase(ship)
+		elif not _via.has(ship) and not _asked.has(ship) and StringName(_way_out(ship as CapitalShip)["via"]) != CapitalWithdraw.VIA_NONE:
+			core.capital_set_exit((ship as CapitalShip).get_instance_id(), 0, 0.0, 0.0, 0.0)
 
 
 # `ship` on its way to a friendly ship's point gets into line with it as it flies.
@@ -397,6 +483,8 @@ func _on_lost(ship: CapitalShip) -> void:
 	_via.erase(ship)
 	_friendly.erase(ship)
 	exits_lost += 1
+	if _party_of(ship) != null:
+		_party_of(ship).missed(ship)
 	withdraw(ship, _core(), true)
 
 

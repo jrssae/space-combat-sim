@@ -62,3 +62,18 @@ func test_while_the_funnel_unfolds_nothing_stands_behind_its_base() -> void:
 func test_across_a_wide_mouth_a_meter_counts_for_less() -> void:
 	var wings := PackedVector3Array([Vector3(300, 0, -10), Vector3(-300, 0, -10), Vector3(300, 0, 10), Vector3(-300, 0, 10)])
 	assert_almost_eq(VortexHull.of_parts([wings] as Array[PackedVector3Array], 1.5).reach[12], 200.0, 0.01)
+
+
+func test_beside_the_axis_it_shrinks_as_it_goes_in_and_closes_on_the_axis() -> void:
+	var hull: VortexHull = _hull()
+	var open := VortexShape.whole(_fit())
+	var lane_m: float = 0.5 * open.radius_m
+	var last: float = 1.0
+	for depth_m: float in range(-500, 1000, 50):
+		var fits: float = hull.largest_closing(open, depth_m, lane_m, -1.0, 1.0)
+		assert_lte(fits, last, "%.0f m deep: it only shrinks" % depth_m)
+		assert_lt(last - fits, 0.25, "%.0f m deep: never at one stroke" % depth_m)
+		if depth_m < 0.8 * open.depth_m:
+			assert_gt(fits, 0.0, "%.0f m deep: there is room for it" % depth_m)
+			assert_true(hull.is_inside(open, depth_m, lane_m * fits, -1.0, fits))
+		last = fits

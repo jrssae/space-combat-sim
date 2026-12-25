@@ -20,6 +20,11 @@ var end_m: float = INF
 var lateral: Vector2 = Vector2.ZERO
 var exit_velocity_rel: Vector3 = Vector3.ZERO
 var emerged: bool = false
+## One of a fleet's hulls beside the opener, `lateral` across the mouth: flown straight down the funnel it would meet the flaring wall, so
+## it closes on the axis as it shrinks.
+var closes_in: bool = false
+## Arriving behind others: how much longer than they it waits, s.
+var after_s: float = 0.0
 ## A departure's ring flash has started (it starts just before the ship reaches the ring).
 var flashed: bool = false
 ## Its speed through the funnel, m/s, and the longest its passage may take before it is ended anyway, s.

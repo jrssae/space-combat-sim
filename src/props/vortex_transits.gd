@@ -108,25 +108,27 @@ func _exit_tree() -> void:
 
 ## Brings `body` out of `vortex`: it starts at the ring now, shrunk, and flies out to where it was placed (`exit_position`, World),
 ## leaving the funnel with `exit_velocity` (World-local, the frame's rest included). A ship too small on screen to see stays at its
-## place unless `always` (the player's own). False when it cannot (no such vortex).
+## place unless `always` (the player's own). `after_s`: it waits in hyperspace that much longer, for those before it. False when it cannot
+## (no such vortex).
 func begin_arrival(body: RigidBody3D, vortex: JumpVortex, exit_position: Vector3, exit_velocity: Vector3,
-		always: bool = false, burst_s: float = 0.0) -> bool:
+		always: bool = false, burst_s: float = 0.0, after_s: float = 0.0) -> bool:
 	if body == null or vortex == null or not body.is_inside_tree():
 		return false
 	cancel(body)
 	vortex.spare(body)  # its own vortex never kills it, however it comes out (M8-T17)
 	var frame: Transform3D = vortex.true_frame()
 	var local: Vector3 = frame.affine_inverse() * exit_position
-	if not always and not _seen(body, exit_position):
+	if not always and after_s <= 0.0 and not _seen(body, exit_position):
 		# Too small on screen to see it shrink: it stays at its place, and only the ring's flash shows.
 		flash(vortex, frame * VortexTransit.arrival_start(vortex.fit, Vector2(local.x, local.y)))
 		arrivals_unseen += 1
 		return true
 	var p: VortexPassage = _start(body, vortex, VortexPassage.Kind.ARRIVAL)
-	p.lateral = VortexTransit.clamp_lateral(vortex.fit, Vector2(local.x, local.y))
+	p.lateral = VortexTransit.clamp_lateral(vortex.fit, Vector2(local.x, local.y), p.lateral_radius_m if vortex.own_point else 0.0)
 	var rest: Vector3 = _rest()
 	p.exit_velocity_rel = exit_velocity - rest
 	p.burst_s = burst_s
+	p.after_s = after_s
 	if _due(p):
 		_emerge(p, frame)
 	else:
@@ -154,7 +156,10 @@ func begin_departure(body: RigidBody3D, vortex: JumpVortex, on_through: Callable
 	if p.driver != null and ship != null and ship.spec != null:
 		p.capability = ShipCapability.from_spec(ship.spec, ship.get_layout())
 	if p.hull != null:
-		p.end_m = p.hull.deepest_m(VortexShape.whole(vortex.fit), VortexTransit.ring_scale(vortex.fit, p.lateral_radius_m), _astern(p))
+		var at: Vector3 = body.global_position * vortex.true_frame()
+		p.lateral = Vector2(at.x, at.y)
+		var ring: float = VortexTransit.ring_scale(vortex.fit, p.lateral_radius_m)
+		p.end_m = p.hull.deepest_m(VortexShape.whole(vortex.fit), ring, _astern(p), p.lateral.length() * ring if p.closes_in else 0.0)
 	departures_begun += 1
 	return true
 
@@ -206,7 +211,7 @@ func emerges_in_s(body: Node) -> float:
 	if p.emerged:
 		return 0.0
 	var vortex: JumpVortex = p.vortex
-	return maxf(VortexTransit.emerge_age_s(vortex.timing.lead_s) - vortex.age_s, 0.0) if is_instance_valid(vortex) else INF
+	return maxf(VortexTransit.emerge_age_s(vortex.timing.lead_s) + p.after_s - vortex.age_s, 0.0) if is_instance_valid(vortex) else INF
 
 
 ## Whether `body` has come out of an arrival's ring (false while it waits "in hyperspace" for its vortex, or is in no funnel).
@@ -279,7 +284,8 @@ func _step(p: VortexPassage, delta: float) -> void:
 	var frame: Transform3D = p.vortex.true_frame()
 	if p.kind == VortexPassage.Kind.ARRIVAL and not p.emerged:
 		if not _due(p):
-			_hold(p, frame)  # the point may widen for the rest of its group meanwhile
+			_hold(p, frame)
+			p.vortex.extend(KEEP_OPEN_S)
 			return
 		_emerge(p, frame)
 	var local: Vector3 = frame.affine_inverse() * body.global_position
@@ -289,6 +295,10 @@ func _step(p: VortexPassage, delta: float) -> void:
 		_steps_left -= 1
 	var left_m: float = maxf(local.z, 0.0) if p.kind == VortexPassage.Kind.ARRIVAL else maxf(fit.depth_m - local.z, 0.0)
 	p.vortex.extend(left_m / maxf(p.speed_mps, 1.0) + KEEP_OPEN_S)
+	if p.closes_in:
+		var on: float = p.speed_mps if p.kind == VortexPassage.Kind.DEPARTURE else -p.speed_mps
+		var aside: Vector2 = (p.lateral * _scale_at(p, local + Vector3(0.0, 0.0, on * delta)) - Vector2(local.x, local.y)) / delta
+		body.linear_velocity = _rest() + frame.basis * Vector3(aside.x, aside.y, on)
 	if p.kind == VortexPassage.Kind.ARRIVAL:
 		if (local.z <= 0.0 and factor >= 1.0) or p.age_s > p.limit_s:
 			body.linear_velocity = _rest() + p.exit_velocity_rel
@@ -298,7 +308,7 @@ func _step(p: VortexPassage, delta: float) -> void:
 				p.age_s = 0.0
 				_leaving.append(p)
 		return
-	if p.burst_s > 0.0:
+	if p.burst_s > 0.0 and not p.closes_in:
 		body.linear_velocity = _rest() + frame.basis.z.normalized() * p.speed_mps
 	elif p.capability != null and body is Ship:
 		var axis: Vector3 = frame.basis.z.normalized()
@@ -344,6 +354,7 @@ func _start(body: RigidBody3D, vortex: JumpVortex, kind: VortexPassage.Kind) -> 
 		body.set(&"tier_exempt", true)
 	if body is CapitalShip:
 		p.hull = VortexHull.of_capital(body as CapitalShip, vortex.fit)
+		p.closes_in = vortex.limit_s < INF and body != vortex.opener
 	for child: Node in body.get_children():
 		if child is AiPilotDriver and (child as AiPilotDriver).brain != null:
 			p.driver = child as AiPilotDriver
@@ -369,7 +380,7 @@ func _start(body: RigidBody3D, vortex: JumpVortex, kind: VortexPassage.Kind) -> 
 func _due(p: VortexPassage) -> bool:
 	var vortex: JumpVortex = p.vortex
 	return not vortex.is_active() or vortex.direction != JumpVortex.Direction.ARRIVAL \
-			or vortex.age_s >= VortexTransit.emerge_age_s(vortex.timing.lead_s)
+			or vortex.age_s >= VortexTransit.emerge_age_s(vortex.timing.lead_s) + p.after_s
 
 
 # Waits "in hyperspace" until it is due: on the base, as good as gone (`VortexTransit.HELD_SCALE`), at rest in the vortex's frame,
@@ -394,7 +405,9 @@ func _hold(p: VortexPassage, frame: Transform3D) -> void:
 func _emerge(p: VortexPassage, frame: Transform3D) -> void:
 	var fit: VortexFit = p.vortex.fit
 	var start: Vector3 = VortexTransit.arrival_start(fit, p.lateral)
-	var out: Vector3 = VortexTransit.arrival_exit(fit, p.lateral) - start
+	if p.closes_in:
+		start = Vector3(p.lateral.x, p.lateral.y, 0.0) * _scale_at(p, start) + Vector3(0.0, 0.0, start.z)
+	var out: Vector3 = VortexTransit.arrival_exit(fit, Vector2(start.x, start.y) if p.closes_in else p.lateral) - start
 	p.speed_mps = out.length() / p.burst_s if p.burst_s > 0.0 \
 			else VortexTransit.transit_speed(out.length(), p.exit_velocity_rel.length())
 	p.limit_s = p.age_s + STALL_FACTOR * out.length() / maxf(p.speed_mps, 1.0)
@@ -421,6 +434,8 @@ func _scale_at(p: VortexPassage, local: Vector3) -> float:
 	var factor: float = VortexTransit.scale_at(fit, local.z, p.lateral_radius_m)
 	if p.hull == null or not p.vortex.is_active():
 		return factor
+	if p.closes_in:
+		return maxf(p.hull.largest_closing(p.vortex.shape(), local.z, p.lateral.length(), _astern(p), factor), VortexTransit.HELD_SCALE)
 	return maxf(p.hull.largest(p.vortex.shape(), local, fit.aspect(), _astern(p), factor), VortexTransit.HELD_SCALE)
 
 

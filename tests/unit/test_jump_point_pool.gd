@@ -130,16 +130,15 @@ func test_only_the_nearest_points_carry_a_light_and_a_few_sound() -> void:
 	assert_eq(sounding, JumpPointPool.SOUND_VOICES, "twenty opening in one second: only a few sound")
 
 
-func test_a_group_widens_its_point_instead_of_opening_another() -> void:
+func test_a_group_shares_a_point_that_keeps_its_size() -> void:
 	var world := WorldFrame.new()
 	add_child_autofree(world)
 	pool.world = world
-	var lead: JumpVortex = pool.open_for(world.to_universe(Vector3(0.0, 0.0, -1000.0)), Vector3.FORWARD, 10.0,
-			JumpVortex.Direction.ARRIVAL, false)
-	var before: float = lead.fit.mouth_radius_m
-	pool.join(lead, world.to_universe(Vector3(200.0, 0.0, -1000.0)), 10.0)
-	assert_eq(pool.open_count(), 1, "one point for the group")
-	assert_almost_eq(lead.fit.mouth_radius_m, 200.0 + before, 0.01, "wide enough for the wingman's own point")
+	var lead: JumpVortex = pool.open_for(world.to_universe(Vector3(0.0, 0.0, -1000.0)), Vector3.FORWARD, 100.0)
+	assert_eq(pool.open_for(world.to_universe(Vector3(500.0, 0.0, -1000.0)), Vector3.FORWARD, 100.0), lead, "one point for the group")
+	assert_eq(pool.open_count(), 1)
+	assert_almost_eq(lead.fit.mouth_radius_m, 200.0, 0.01, "as wide as its opener made it")
+	assert_almost_eq(VortexTransit.clamp_lateral(lead.fit, Vector2(500.0, 0.0), 50.0).x, 140.0, 0.01, "one placed past the rim comes out inside it")
 	var own: JumpVortex = pool.open_for(world.to_universe(Vector3(100.0, 0.0, -1000.0)), Vector3.FORWARD, 10.0,
 			JumpVortex.Direction.ARRIVAL, false)
 	assert_ne(own, lead, "not sharing: a point of its own even close by")
@@ -162,7 +161,7 @@ func test_a_far_point_draws_less_but_flashes_on_the_same_timing() -> void:
 	assert_eq(near.lod_level, 0, "200 m off: every layer (%.0f px)" % near.radius_px)
 	assert_eq(far.lod_level, VortexLod.LAYER_COUNT, "50 km off: the soft disc (%.2f px)" % far.radius_px)
 	assert_true(far.is_coarse(), "and the coarse mesh")
-	assert_same(far.funnel.mesh, JumpVortex.coarse_funnel_mesh())
+	assert_same(far.funnel.mesh, VortexParts.coarse_funnel_mesh())
 	assert_eq(far.funnel.get_instance_shader_parameter(&"vortex_lod_a"), Vector4.ZERO, "no hairs, no patches")
 	JumpVortex.forced_level = 2
 	near.update_visuals_for(Vector3.ZERO, px)

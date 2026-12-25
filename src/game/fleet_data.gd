@@ -139,12 +139,20 @@ static func size_of(type: StringName) -> Vector3:
 
 ## Which of `types` opens the fleet's jump point: the longest hull that can, by its index, or -1.
 static func opener(types: Array[StringName]) -> int:
-	var best: int = -1
+	var all: PackedInt32Array = openers(types)
+	return all[0] if not all.is_empty() else -1
+
+
+## Those of `types` that open jump points, by index, the longest first.
+static func openers(types: Array[StringName]) -> PackedInt32Array:
+	var out: Array[int] = []
 	for i: int in types.size():
 		var spec: ShipSpec = _spec(types[i])
-		if spec != null and spec.can_open_jump_point and (best < 0 or size_of(types[i]).z > size_of(types[best]).z):
-			best = i
-	return best
+		if spec != null and spec.can_open_jump_point and size_of(types[i]) != Vector3.ZERO:
+			out.append(i)
+	out.sort_custom(func(a: int, b: int) -> bool:
+		return size_of(types[a]).z > size_of(types[b]).z if size_of(types[a]).z != size_of(types[b]).z else a < b)
+	return PackedInt32Array(out)
 
 
 ## The places of a wing's ships round its offset, in the fleet's frame: rows of `WING_ROW` abreast, room round each hull.

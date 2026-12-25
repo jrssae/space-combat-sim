@@ -108,21 +108,20 @@ static func player_start(fleet: Dictionary, arrive: StringName, hull: StringName
 		box = box.merge(each)
 	if arrive != FleetData.JUMP:
 		return Vector3(0.25 * box.size.x, half.y + CLEAR_M, box.end.z + half.z + CLEAR_M)
-	var plan: Dictionary = fleet_point(fleet)
-	if plan.is_empty():
+	var shares: Array[FleetShare] = fleet_shares(fleet)
+	if shares.is_empty():
 		return Vector3(0.25 * box.size.x, half.y + CLEAR_M, box.end.z + half.z + CLEAR_M)
-	var mouth: Vector3 = plan["mouth"]
-	return mouth + Vector3((plan["fit"] as VortexFit).mouth_half_width_m + half.length() + CLEAR_M, 0.0, half.z)
+	var beside: Vector3 = shares[0].mouth
+	for share: FleetShare in shares:
+		beside.x = maxf(beside.x, share.mouth.x + share.fit.mouth_half_width_m + half.length() + CLEAR_M)
+	return beside + Vector3(0.0, 0.0, half.z)
 
 
-## The jump point `fleet` comes out of (`FleetLanes.plan`), or {} when none of its ships opens one.
-static func fleet_point(fleet: Dictionary) -> Dictionary:
+## The jump points `fleet` comes out of (`FleetLanes.shares`), none when no ship of it opens one.
+static func fleet_shares(fleet: Dictionary) -> Array[FleetShare]:
 	var types: Array[StringName] = []
 	var places := PackedVector3Array()
 	for entry: Dictionary in fleet["capitals"]:
 		types.append(entry["type"])
 		places.append(entry["offset"])
-	var lead: int = FleetData.opener(types)
-	if lead < 0 or FleetData.size_of(types[lead]) == Vector3.ZERO:
-		return {}
-	return FleetLanes.plan(types, places, FleetLanes.order(places, lead), fleet["wings"])
+	return FleetLanes.shares(types, places, fleet["wings"])["shares"]

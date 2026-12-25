@@ -29,8 +29,10 @@ ahead or astern (`FleetMines`). `tests/unit/test_fleet_data.gd` checks every fil
 ## How they come
 
 - `placed`: there at once, in formation.
-- `jump`: one jump point for the fleet. The biggest hull that opens a point leads; the others follow in lanes through the same
-  mouth (`FleetLanes`), and each brakes in time and stops at its place, within about 100 m; a hull with weak retros turns about for
+- `jump`: through jump points shared out before anybody comes (`FleetLanes.shares`, `FleetShare`). The biggest hull that opens a
+  point opens the first, four times as wide as itself, and holds it for the others, who come out in lanes across that mouth or in a
+  row behind; it never grows, and it closes behind the last, 20 to 30 s after it opened at the latest. Whoever has no room or time
+  there comes through a point of the next biggest, well clear of the first. Every sandbox fleet needs one. Each ship brakes in time and stops at its place, within about 100 m; a hull with weak retros turns about for
   it. Once all are there their brains take the helm (`FleetGather`), or stand still with `"helm": "hold"`. An enemy in range ends that
   early, and nobody waits for a ship that is 90 s late. A fleet none of whose hulls opens a point takes the gate.
 - `gate`: one ship at a time, as the gate's traffic control lets them; each then flies to its place and stops there the same way.
@@ -42,7 +44,8 @@ fleet under a flag without mines (raiders) lays none, and `"mines": false` in it
 hostile mine, at 1 km (`MineMarks`).
 
 `FleetSpawner` (a child of `World`) builds and steps them, `FleetGroup` is one that was brought in, `FleetWings` its loose small
-craft: a wing's leader goes no more than 8 km from the lead warship, and freighters keep their place by it. A fleet told to leave goes by its hulls' own way out, as a hurt warship does, its loose craft after it.
+craft: a wing's leader goes no more than 8 km from the lead warship, and freighters keep their place by it. A fleet told to leave is shared out
+over jump points the same way, its loose craft with it ([§22.29](../architecture/capital-ships/retreat.md)); a ship no point has time for takes the gate, or stays and leaves later.
 
 ## Under way
 

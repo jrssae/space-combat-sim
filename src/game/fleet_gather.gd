@@ -43,16 +43,16 @@ static func pace(numbers: PackedFloat64Array, way_m: float, most: float) -> floa
 	return maxf(mps, minf(LEAST_MPS, most))
 
 
-## Sends the ships of `group`, in `order`, from their `lanes` beside `mouth` (the fleet's frame) to their places: no faster than each can
+## Sends the ships of `group`, in `order`, from where each comes out (`from`, the fleet's frame) to their places: no faster than each can
 ## take off again on the way there, and all opening out over the same time. Returns what each comes out of the funnel with (World).
-func open_out(group: FleetGroup, order: PackedInt32Array, lanes: PackedVector2Array, mouth: Vector3, rest: Vector3) -> PackedVector3Array:
+func open_out(group: FleetGroup, order: PackedInt32Array, from: PackedVector3Array, rest: Vector3) -> PackedVector3Array:
 	var ahead: Vector3 = group.basis * Vector3.FORWARD
 	var ways := PackedVector3Array()
 	var numbers: Array[PackedFloat64Array] = []
 	var open_s: float = 1.0
 	for k: int in order.size():
 		var ship: CapitalShip = group.capitals[order[k]]
-		ways.append(group.places[order[k]] - mouth - Vector3(lanes[k].x, lanes[k].y, 0.0))
+		ways.append(group.places[order[k]] - from[k])
 		numbers.append(CapitalBrainSpec.helm_numbers(ship.flight_spec, ship.layout))
 		open_s = maxf(open_s, FleetClosing.open_s(numbers[k], Vector3(ways[k].x, ways[k].y, 0.0)))
 	var out := PackedVector3Array()

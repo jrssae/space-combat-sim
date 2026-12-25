@@ -62,10 +62,9 @@ func test_the_player_starts_clear_of_its_fleet_and_its_point(hull: StringName = 
 			var mine := AABB(start - half, 2.0 * half).grow(0.5 * FleetSandbox.CLEAR_M)
 			for box: AABB in FleetData.boxes(fleet):
 				assert_false(mine.intersects(box) and arrive == FleetData.PLACED, "%s in %s: clear of every ship" % [hull, own])
-			var plan: Dictionary = FleetSandbox.fleet_point(fleet) if arrive == FleetData.JUMP else {}
-			if not plan.is_empty():
-				var off: Vector3 = start - (plan["mouth"] as Vector3)
-				assert_gt(Vector2(off.x, off.y).length() - half.length(), (plan["fit"] as VortexFit).mouth_half_width_m, "%s: beside the point" % own)
+			for share: FleetShare in FleetSandbox.fleet_shares(fleet) if arrive == FleetData.JUMP else [] as Array[FleetShare]:
+				var off: Vector3 = start - share.mouth
+				assert_gt(Vector2(off.x, off.y).length() - half.length(), share.fit.mouth_half_width_m, "%s: beside the point" % own)
 
 
 func test_wrong_choices_are_refused() -> void:

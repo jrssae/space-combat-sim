@@ -8,6 +8,8 @@ native/src/capital_brain/retreat.rs         the running: which way, the turn, th
 native/src/capital_brain/stations.rs        `on_way`: a station or a wreck on a straight way (`capital_way_taken`)
 src/props/jump_run.gd                       JumpRun: how long a drive holds its point, and the push that takes the ship through in that time
 src/props/carrier_jumps.gd                  applies the push, and shuts the point when the drive gives out
+src/capital/jump_party.gd                   JumpParty: a fleet sent away, shared out over as many points as it takes
+src/capital/jump_share.gd                   JumpShare: one of those points: its opener, the others' lanes, and their way in
 data/capitals/capitals.json                 `retreat`: when it breaks off and opens; `jump_hold_s`: each hull's limit
 ```
 
@@ -53,11 +55,21 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
   when it is losing anew. It is not fit while anything that could make it break off is at 35 % or below: its hull may be sound and its bridge nearly gone.
 - **A friend's point** is still a way out, for a ship that can be through before the friend's drive gives out: at its approach speed
   (`approach_mps`) about 25 s from the mouth, 1 km at 40 m/s, and in line with it. From farther off it takes a gate, or fights on.
+- **A fleet sent away** (`CapitalBrains.leave_together`, `JumpParty`) is shared out before anybody opens. The longest hull that can opens the first point; as many more
+  are opened, the next longest first, as it takes for everybody to be across the mouth 6 s before that opener's drive gives out. Each other ship, and each loose fighter or
+  freighter, goes with the nearest point that has room and time for it.
+  - **Room.** Lanes across the mouth keep 100 m between hulls, 50 m where the mouth is narrow, and as much from the rim; with none left, a ship goes in behind one ahead of it.
+    Two openers whose funnels, or ways to them, would come within 300 m of each other do not both open (`JumpShare.meet`): the later one goes through the first's point, or waits.
+  - **Holding.** The opener opens once every one of its ships can be in time, and waits 20 s for that at most (`waits_for_its_fleet`); a wreck, or a ship too far off for it, is
+    not waited for. The others gather speed meanwhile, go in as soon as the funnel lets them, and the opener flies in last. The point closes behind the last of them,
+    at the drive's limit in any case.
+  - **Too late, or its opener lost.** A ship not in the funnel yet is taken off the point before it closes, keeps clear, and is shared out again: another point, its own, or a gate. With no way out
+    it stays and asks again once there is one. A fighter or freighter no point has time for takes the gate.
 - **Waits for M10-T206** (a ship calls its jump to its allies, who form up and follow): the call that gives friends without a drive time to be near and in
   line, and the player's wings the same before the ship's own point. Until then the player's fighters are called up as the point opens; those in
   their places in time go along, the others stay behind unhurt, clear of the mouth, and take up the orders they had.
 - **Tests.** Rust `capital_brain::tests::breaking_off`, `stations::tests` (`on_way`, a ship running in is not led off); GUT `test_capital_retreat`, `test_jump_run`,
   `test_jump_run_rules`, `test_carrier_leave`, `test_own_jump_point`, `test_far_exits` (a strike carrier, an Omega, and a White Star with their fighters,
-  15 and 40 km from the player, 1 and 6 threads).
+  15 and 40 km from the player, 1 and 6 threads), `test_fleet_jump_points` (fleets, 1 and 6 threads), `test_jump_share`.
 - **Known gaps.** Small craft in the way are not looked at. A hull that turns and stops sliding slowly (the Omega) often opens late, at 80 to 150 m/s. When a
   captain gives up is tuned with the balance (M10-T90).

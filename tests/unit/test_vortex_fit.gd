@@ -79,27 +79,9 @@ func test_a_ship_made_point_is_sized_for_its_ship() -> void:
 	assert_eq(capital.mouth_z_m, 0.0)
 
 
-func test_a_group_widens_its_point() -> void:
-	var fit: VortexFit = VortexFit.for_ship(12.0)
-	fit.widen_for(0.0, 12.0)
-	assert_eq(fit.mouth_radius_m, VortexFit.MIN_POINT_RADIUS_M, "a wingman on the axis fits already")
-	fit.widen_for(300.0, 12.0)
-	assert_almost_eq(fit.mouth_radius_m, 300.0 + VortexFit.MIN_POINT_RADIUS_M, 0.01, "one 300 m out: its whole point inside")
-	assert_almost_eq(fit.depth_m, fit.mouth_radius_m * VortexFit.POINT_DEPTH_RATIO, 0.01)
-	fit.widen_for(50.0, 12.0)
-	assert_almost_eq(fit.mouth_radius_m, 360.0, 0.01, "never narrows")
-	assert_almost_eq(fit.mouth_half_width_m, 360.0, 0.01, "and stays round")
-	var led: VortexFit = VortexFit.for_ship(400.0)
-	led.widen_for(350.0, 400.0)
-	assert_almost_eq(led.mouth_radius_m, 800.0, 0.01, "a big opener has room for its like beside it already")
-	led.widen_for(900.0, 400.0)
-	assert_almost_eq(led.mouth_radius_m, 1300.0, 0.01, "farther out: its hull, and as much room beside it")
-
-
-
 func test_the_funnel_draws_its_base_before_its_walls() -> void:
 	# Round 5: the dark circle lies on the base; the translucent walls must be drawn over it so they hide it from an oblique view.
-	var arrays: Array = JumpVortex.funnel_mesh().surface_get_arrays(0)
+	var arrays: Array = VortexParts.funnel_mesh().surface_get_arrays(0)
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var last_depth: float = INF
