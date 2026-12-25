@@ -25,7 +25,7 @@ import numpy as np
 from ..core import coplanar
 from ..core.geometry import Mesh, box, lathe, rotation_x
 from ..styles import Style
-from . import Anchor, Collision, Part, flat_fill, slabs
+from . import Anchor, Collision, Part, brezebel_front, flat_fill, slabs
 from .centauri import CENTRE, CENTRE_Y, RIGHT, LensSpec, Piece
 from .ea_shuttle import HIDDEN, UNSEEN_TEXELS, charted, drawn, merged, soup
 from .solids import Solid, box_solid, lathe_solid
@@ -46,6 +46,7 @@ RCS_BLOCK_M = (1.29, 1.32, 1.91)  # an RCS block's sorted size
 RCS_TOL_M = 0.08
 RCS_PLATE_M = 1.0  # a block's nozzle plate: a small fitting on its outer face
 RCS_PLATE_GAP_M = 0.2
+GRILLE_FROM_X, GRILLE_TO_Z = 11.4, 23.1  # the grilles' vanes stand outboard of the one and ahead of the other
 ARM_FROM_X = 10.0  # fittings outboard of this belong to the arm (its rails, the slats on the fairings' fronts)
 BAY_END_Z = 32.0  # and aft of the bay, on the arm's fins
 # Masses (kg), as T15 shared them out, now by part: the fittings share theirs by skin.
@@ -54,11 +55,11 @@ FIN_KG = 6_000.0
 DORSAL_KG = 12_000.0
 ENGINE_KG = 30_000.0
 FITTINGS_KG = 68_000.0  # the bay's machinery, the rails and the rim's ports
-# The dorsal fitting's windows and turret ring (T15, kept): five panes across the raked front, the ring on the flat top.
+# The dorsal fitting's windows and turret ring: five panes, each on the floor of its recess in the raked front, the ring on the flat top.
 WINDOWS = 5
-WINDOW_SIZE = (0.44, 1.2, 0.16)  # across (clear of the reference's mullions), up the face, deep (half stands proud)
-WINDOW_PITCH = 0.95
-WINDOW_Y = 2.95
+WINDOW_SIZE = (0.50, 1.13, 0.16)  # across and up the recess's floor, deep (half stands proud of the floor)
+WINDOW_PITCH = brezebel_front.WINDOW_PITCH
+WINDOW_Y = 0.5 * sum(brezebel_front.WINDOW_Y)
 TURRET_AT = (0.0, 7.0)  # (x, z)
 TURRET_RING = (1.2, 4.12, 4.3)  # radius, foot, top (the mount)
 RAKE_PROBE_M = 0.4  # the face's rake is read this far above and below the row
@@ -157,9 +158,37 @@ def roles(entry: dict, tris: np.ndarray) -> list[str]:
     return ["hull_dark"] * len(tris)
 
 
+@cache
+def redrawn() -> dict[tuple[float, ...], tuple[str, int]]:
+    """The shells drawn from their own corners (``parts/brezebel_front.py``) instead of their slabs, by their boxes: the dorsal
+    fitting, the bow's round ports, and each grille's vanes counted from inboard."""
+    out, vanes = {}, {True: [], False: []}
+    for entry, _ in shells():
+        lo, hi = box_of(entry)
+        if entry["name"] == "dorsal":
+            out[tuple(entry["box"])] = ("dorsal", 0)
+        elif region(entry) == "rim" and hi[1] < CENTRE_Y:
+            out[tuple(entry["box"])] = ("port", 0)
+        elif not entry["name"] and lo[0] > GRILLE_FROM_X and hi[2] < GRILLE_TO_Z:
+            vanes[bool(lo[1] > CENTRE_Y)].append(tuple(entry["box"]))
+    for upper, boxes in vanes.items():
+        for k, box_ in enumerate(sorted(boxes, key=lambda b: b[0] + b[3])):
+            out[box_] = ("vane_top" if upper else "vane_bot", k)
+    return out
+
+
 def skin(entry: dict, shell: slabs.Shell) -> np.ndarray:
     """A shell's triangles, each flat side in the fewest triangles and its needle edges closed up; one astride the centre plane
     as its two mirrored halves, without the wall between them."""
+    kind, index = redrawn().get(tuple(entry["box"]), ("", 0))
+    if kind == "dorsal":
+        half = brezebel_front.dorsal()
+        return np.concatenate([half, (half * MIRROR)[:, ::-1]])
+    if kind == "port":
+        lo, hi = box_of(entry)
+        return brezebel_front.port(0.5 * (lo + hi) * (0.0 if entry["side"] == "c" else 1.0, 1.0, 1.0))
+    if kind:
+        return brezebel_front.vane(index, kind == "vane_top")
     tris = slabs.flat_sides(slabs.triangles(shell))
     tris = welded(flat_fill.redraw(tris, slabs.facet_charts(tris)[0]))
     if entry["side"] != "c":
@@ -194,6 +223,8 @@ def welded(tris: np.ndarray) -> np.ndarray:
 
 def solid_of(entry: dict, shell: slabs.Shell) -> Solid:
     """A shell's burial volume; one measured on its starboard half stands for both."""
+    if entry["name"] == "dorsal":
+        return brezebel_front.dorsal_solid()
     lo, hi = box_of(entry)
     if entry["side"] == "c":
         lo = np.array([-hi[0], lo[1], lo[2]])
@@ -218,15 +249,17 @@ def _normals(tris: np.ndarray) -> np.ndarray:
 
 def buried(entry: dict, tris: np.ndarray) -> np.ndarray:
     """The faces of a shell lying inside the hull or a big part: never seen, so not drawn. A face reaching out of it (a
-    fitting sunk part way into the arm) stays drawn."""
+    fitting sunk part way into the arm) stays drawn. The redrawn fittings' faces are large and stand half in the hull: one of
+    theirs is left out only when all of it lies inside."""
     mid = tris.mean(axis=1)
     near = mid[:, None, :] + CORNER_SHARE * (tris - mid[:, None, :])
     probe = np.concatenate([mid[:, None, :], near], axis=1) + HIDDEN_PUSH_M * _normals(tris)[:, None, :]
     inside = np.zeros(probe.shape[:2], dtype=bool)
+    whole = tuple(entry["box"]) in redrawn()
     for name, solid in hiders():
-        if name != entry["name"]:
+        if name != entry["name"] or whole:
             inside |= solid.contains(probe.reshape(-1, 3), 0.0).reshape(inside.shape)
-    return inside[:, 0] & (inside[:, 1:].sum(axis=1) >= 2)
+    return inside[:, 0] & (inside[:, 1:].sum(axis=1) >= (3 if whole else 2))
 
 
 def hit(tris: np.ndarray, origin: Sequence[float], way: Sequence[float]) -> np.ndarray | None:
@@ -255,7 +288,7 @@ def on_skin(name: str, origin: Sequence[float], way: Sequence[float]) -> np.ndar
 
 
 def dorsal_face() -> tuple[np.ndarray, np.ndarray]:
-    """The middle of the window row on the dorsal fitting's raked front, and the way the face looks (forward and up)."""
+    """The middle of the window row on the floor of the dorsal fitting's recesses, and the way it looks (forward and up)."""
     below, at, above = (on_skin("dorsal", (0.0, y, -1.0), (0.0, 0.0, 1.0)) for y in (WINDOW_Y - RAKE_PROBE_M, WINDOW_Y, WINDOW_Y + RAKE_PROBE_M))
     up = (above - below) / np.linalg.norm(above - below)
     return at, np.array([0.0, up[2], -up[1]])
