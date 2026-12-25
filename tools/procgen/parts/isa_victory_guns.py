@@ -24,6 +24,7 @@ from ..core import crossing, stl_clean
 from ..core.curved_refine import skinned
 from ..core.decimate import decimate
 from ..core.geometry import Mesh, rotation_x
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import capital as cp
 from . import capital_gun_rigs as rigs
@@ -147,7 +148,7 @@ def _roles(name: str, soup: np.ndarray) -> np.ndarray:
         for x, y, radius in BORES:
             off = np.column_stack([c[:, 0] - x, c[:, 1] - y])
             front = MUZZLES[0 if x == 0.0 else 1][2]
-            inside = (np.hypot(off[:, 0], off[:, 1]) < radius) & (c[:, 2] < front + 30.0) & (((off * n[:, :2]).sum(axis=1) < 0.0) | (n[:, 2] < -0.9))
+            inside = (hypot(off[:, 0], off[:, 1]) < radius) & (c[:, 2] < front + 30.0) & (((off * n[:, :2]).sum(axis=1) < 0.0) | (n[:, 2] < -0.9))
             out[inside & (c[:, 2] > front + 0.6)] = "bore"
     return out
 

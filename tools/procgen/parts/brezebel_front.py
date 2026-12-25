@@ -15,6 +15,7 @@ from functools import cache
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from ..styles.centauri import CENTAURI
 from .centauri import CENTRE_Y, LensSpec, bow
 from .solids import Solid
@@ -146,7 +147,7 @@ def _shell() -> list[np.ndarray]:
 
 def _fittings() -> list[np.ndarray]:
     """What stands on the fitting: the foot bar and the posts on its front, the shelf's rail, the roof's strip and its louvers."""
-    out_way = np.array([0.0, RAKE, -1.0]) / np.hypot(RAKE, 1.0)
+    out_way = np.array([0.0, RAKE, -1.0]) / hypot(RAKE, 1.0)
     out = []
     for places in (FOOT_BAR, *POSTS):
         face = np.array([(x, y, front_z(y)) for x, y in places])
@@ -215,7 +216,7 @@ def port(middle: Sequence[float]) -> np.ndarray:
     axes = np.array([lens.plan_a, lens.height, lens.plan_b])
     core = np.array([0.0, CENTRE_Y, lens.plan_b])
     rel = np.array([middle[0], PORT_Y - CENTRE_Y, middle[2] - lens.plan_b])
-    plan = np.hypot(rel[0] / axes[0], rel[2] / axes[2])
+    plan = hypot(rel[0] / axes[0], rel[2] / axes[2])
     rel[[0, 2]] *= np.sqrt(1.0 - (rel[1] / axes[1]) ** 2) / plan  # out onto the ellipsoid
     out = rel / axes**2
     out /= np.linalg.norm(out)
@@ -243,7 +244,7 @@ def vane(index: int, upper: bool) -> np.ndarray:
     """One vane of a fairing's grille, a slanted plate on edge from the arm up to under the fairing's lip."""
     foot, head = np.array(VANES[index][:3]), np.array(VANES[index][3:])
     along = head - foot
-    side = np.array([along[1], -along[0], 0.0]) * 0.5 * VANE_WIDE_M / np.hypot(along[0], along[1])
+    side = np.array([along[1], -along[0], 0.0]) * 0.5 * VANE_WIDE_M / hypot(along[0], along[1])
     deep = np.array([0.0, 0.0, VANE_DEEP_M])
     front = np.array([foot - side, foot + side, head + side, head - side])
     if not upper:

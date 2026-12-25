@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from ..core.textures import Marking
 from ..styles import _hash01
 from . import isa_victory_source as source
@@ -40,7 +41,7 @@ def roles_of(name: str, soup: np.ndarray) -> np.ndarray:
         lo, hi = p.min(axis=(0, 1)), p.max(axis=(0, 1))
         off = c - 0.5 * (lo + hi)
         inward = off[:, 0] * n[:, 0] + off[:, 1] * n[:, 1] < 0.0
-        out[(inward & (c[:, 2] < lo[2] + 0.35 * (hi[2] - lo[2])) & (np.abs(n[:, 2]) < 0.5)) | ((n[:, 2] < -0.9) & (c[:, 2] > lo[2] + 4.0) & (np.hypot(off[:, 0], off[:, 1]) < 5.0))] = "bore"
+        out[(inward & (c[:, 2] < lo[2] + 0.35 * (hi[2] - lo[2])) & (np.abs(n[:, 2]) < 0.5)) | ((n[:, 2] < -0.9) & (c[:, 2] > lo[2] + 4.0) & (hypot(off[:, 0], off[:, 1]) < 5.0))] = "bore"
     elif name == "bridge" and len(soup) < BRIDGE_LAMP_FACES and np.ptp(p.reshape(-1, 3), axis=0).max() < BRIDGE_LAMP_M and c[:, 1].max() < 0.0:
         out[:] = "window_dim"
     return out
@@ -121,7 +122,7 @@ def window_glow(key: str) -> Cover:
             side, up = c[1] - c[0], c[2] - c[1]
             long, high = float(np.linalg.norm(side)), float(np.linalg.norm(up))
             off = p[some] - c[:6].mean(axis=0)
-            aside = np.hypot(np.maximum(np.abs(off @ side) / long - 0.5 * long, 0.0), np.maximum(np.abs(off @ up) / high - 0.5 * high, 0.0))
+            aside = hypot(np.maximum(np.abs(off @ side) / long - 0.5 * long, 0.0), np.maximum(np.abs(off @ up) / high - 0.5 * high, 0.0))
             light = _step(aside, GLOW_M, 0.0) * _step(np.abs(off @ way), GLOW_OFF_M, 0.5 * GLOW_OFF_M) * ((n[some] @ way) > 0.85)
             out[some] = np.maximum(out[some], light)
         return out

@@ -28,6 +28,7 @@ from ..core import collision as col
 from ..core import coplanar
 from ..core.curved_refine import skinned
 from ..core.floating import parts as connected
+from ..core.portable_math import hypot
 from ..core.seams import SeamLayout
 from ..styles import Style
 from . import capital as cp
@@ -173,7 +174,7 @@ def kinds(s: Surface) -> np.ndarray:
 
 def in_throat(p: np.ndarray, engine: Engine, slack_m: float = 0.1) -> np.ndarray:
     """Whether points lie inside an engine's throat: within its round, between its floor and its mouth."""
-    return (np.hypot(p[..., 0] - engine.axis[0], p[..., 1] - engine.axis[1]) < engine.throat_m + slack_m) & (p[..., 2] > engine.mouth_z - engine.deep_m - 0.5)
+    return (hypot(p[..., 0] - engine.axis[0], p[..., 1] - engine.axis[1]) < engine.throat_m + slack_m) & (p[..., 2] > engine.mouth_z - engine.deep_m - 0.5)
 
 
 def roles(s: Surface, kind: np.ndarray) -> np.ndarray:
@@ -186,12 +187,12 @@ def roles(s: Surface, kind: np.ndarray) -> np.ndarray:
     for engine in ENGINES.values():
         throat = in_throat(tris, engine).all(axis=1)
         out = middle[:, :2] - np.asarray(engine.axis)
-        reach = np.hypot(out[:, 0], out[:, 1])
+        reach = hypot(out[:, 0], out[:, 1])
         # A bell's inside is dark to its lip: the walls that face its axis, and what faces aft within its throat.
         within = (reach < engine.bell_m) & (middle[:, 2] > engine.mouth_z - BELL_M) & (middle[:, 2] < engine.mouth_z + 0.5)
         inward = (flat[:, :2] * out).sum(axis=1) < -0.3 * np.maximum(reach, 1e-9)
         floor = (reach < engine.throat_m) & (flat[:, 2] > 0.3) & (middle[:, 2] < engine.mouth_z - 1.0)
-        off = np.hypot(tris[..., 0] - engine.axis[0], tris[..., 1] - engine.axis[1]).max(axis=1)
+        off = hypot(tris[..., 0] - engine.axis[0], tris[..., 1] - engine.axis[1]).max(axis=1)
         bell = (kind == WORKS) & (off < engine.bell_m + BELL_WIDER_M) & (middle[:, 2] > engine.mouth_z - BELL_M)
         role[bell] = "bell"
         role[throat | (within & (inward | floor))] = "nozzle_throat"

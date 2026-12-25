@@ -14,6 +14,7 @@ import numpy as np
 
 from ..core.geometry import Mesh, unit
 from . import ea_cockpit_kit as kit
+from ..core.portable_math import hypot
 from .cockpit import CockpitSpec, _Shell
 from .ea_cockpit_kit import Place, face, paint, rect, wall
 from .narn_frazi_cockpit import _inset, _Panel
@@ -160,7 +161,7 @@ def _sides(s: _Shell) -> None:
     """The leaning side walls with their panels, and under them a console along each side."""
     grey, slate, dark, plum, mauve, charcoal, trim, metal = (paint(c) for c in ("grey", "slate", "dark", "plum", "mauve", "charcoal", "trim", "metal"))
     lean = unit(np.array([-LEAN, HEAD_Y - SILL_Y, 0.0]))
-    long = float(np.hypot(LEAN, HEAD_Y - SILL_Y))
+    long = float(hypot(LEAN, HEAD_Y - SILL_Y))
     side = wall(s, (WIDE, SILL_Y, 0.0), (0.0, 0.0, 1.0), lean)
     side.normal = unit(np.array([-(HEAD_Y - SILL_Y), -LEAN, 0.0]))
     face(side, rect(-FRONT, 0.0, BACK_Z, long), plum)

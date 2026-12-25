@@ -12,6 +12,7 @@ import numpy as np
 
 from . import capital as cp
 from . import capital_bays as bays
+from ..core.portable_math import hypot
 from .isa_whitestar_bay import split
 
 NAME = "bay_aft"
@@ -97,7 +98,7 @@ def _front(rim: np.ndarray) -> np.ndarray:
     way = np.column_stack([np.cos(angles), np.sin(angles)])
     with np.errstate(divide="ignore"):
         reach = np.minimum(np.where(way[:, 0] > 0, HI[0], LO[0]) / way[:, 0], (np.where(way[:, 1] > 0, HI[1], LO[1]) - middle[1]) / way[:, 1])
-    far = np.hypot(*(rim - middle).T)
+    far = hypot(*(rim - middle).T)
     inner = np.minimum(np.interp(angles, turns, far, period=2.0 * np.pi), reach)
     a, b, z = middle + inner[:, None] * way, middle + reach[:, None] * way, HI[2] - 0.1
     k = np.arange(len(angles))

@@ -20,6 +20,7 @@ import numpy as np
 
 from ..core import hull_decals
 from ..core.markings import Marking
+from ..core.portable_math import hypot
 from ..core.seams import Feature, Relief, SeamLayout, _keyed_hash, _smooth
 from . import capital as cp
 from . import capital_fittings as fittings
@@ -48,7 +49,7 @@ class Lattice:
 def diamond(p: np.ndarray, n: np.ndarray, across_m: float) -> tuple[np.ndarray, np.ndarray]:
     """The diamond each point lies on (a key) and its distance to the diamond's nearest edge. A plate's diamonds are laid in its own
     plane: along the ship and across it."""
-    level = np.hypot(n[:, 0], n[:, 1])
+    level = hypot(n[:, 0], n[:, 1])
     upright = level > 1e-3
     wx = np.where(upright, n[:, 1] / np.maximum(level, 1e-9), 1.0)
     wy = np.where(upright, -n[:, 0] / np.maximum(level, 1e-9), 0.0)
@@ -118,7 +119,7 @@ def boom_band(p: np.ndarray, n: np.ndarray) -> np.ndarray:
 def _from_tube(p: np.ndarray) -> np.ndarray:
     """Each point's distance from the nearest torpedo tube's axis."""
     x = np.abs(p[:, 0])
-    return np.min([np.hypot(x - tx, p[:, 1] - ty) for tx in guns.POD_TUBE_X for ty in guns.POD_TUBE_Y], axis=0)
+    return np.min([hypot(x - tx, p[:, 1] - ty) for tx in guns.POD_TUBE_X for ty in guns.POD_TUBE_Y], axis=0)
 
 
 def tube_lids(p: np.ndarray, n: np.ndarray) -> np.ndarray:

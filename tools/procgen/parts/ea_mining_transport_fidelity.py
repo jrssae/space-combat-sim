@@ -16,6 +16,7 @@ from tools.refview.sections import SectionPlane, cut_segments
 
 from . import ea_mining_transport as ship
 from . import ea_mining_transport_source as source
+from ..core.portable_math import hypot
 
 ALL = (-185.0, 185.0, -185.0, 185.0)
 
@@ -61,7 +62,7 @@ def hold_radius(z: float) -> float:
     """How far from the axis the model's hold wall stands at ``z``."""
     (fore,) = (s.tris for s in source.shells() if s.name == "fore")
     points = cut_segments(fore, 2, z).reshape(-1, 2)
-    r = np.hypot(points[:, 0], points[:, 1])
+    r = hypot(points[:, 0], points[:, 1])
     return float(np.median(r[(r > 100.0) & (r < ship.sphere_r(z) - 2.0)]))
 
 

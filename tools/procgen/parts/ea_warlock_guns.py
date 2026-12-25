@@ -29,6 +29,7 @@ from ..core.curved_refine import skinned
 from ..core.decimate import decimate
 from ..core.fbx import ear_clip
 from ..core.geometry import Mesh
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import capital as cp
 from . import capital_gun_rigs as rigs
@@ -115,16 +116,16 @@ def split(kind: str) -> Split:
         off, height = 0.5 * (axes[0][0] - axes[1][0]), 0.5 * (axes[0][1] + axes[1][1])
         v = v - np.array([0.5 * (axes[0][0] + axes[1][0]), 0.0, 0.0])
         axes = [(off, height), (-off, height)]
-    at_mouth = np.concatenate([np.hypot(r[:, 0] - x, r[:, 1] - y) for r, (x, y) in zip(rings(), axes, strict=True)])
+    at_mouth = np.concatenate([hypot(r[:, 0] - x, r[:, 1] - y) for r, (x, y) in zip(rings(), axes, strict=True)])
     bore = float(at_mouth[at_mouth > 0.3 * at_mouth.max()].min())  # the mouth's inner rim; a corner in its middle is the bore's far end
     # A barrel's widest ring, read off its fore end, where nothing else of the turret is beside it.
     fore = v[v[:, 2] < muzzle_z + FORE_M[kind]]
-    radius = float(np.min([np.hypot(fore[:, 0] - x, fore[:, 1] - y) for x, y in axes], axis=0).max())
+    radius = float(np.min([hypot(fore[:, 0] - x, fore[:, 1] - y) for x, y in axes], axis=0).max())
     near = _across(f, len(v))
     taken = np.zeros(len(f), dtype=bool)
     barrels = []
     for x, y in axes:
-        on = (np.hypot(v[:, 0] - x, v[:, 1] - y) < radius + ON_BARREL_M)[f].all(axis=1)
+        on = (hypot(v[:, 0] - x, v[:, 1] - y) < radius + ON_BARREL_M)[f].all(axis=1)
         seeds = np.flatnonzero(on & (v[f][:, :, 2].min(axis=1) < muzzle_z + 0.05))
         seen = np.zeros(len(f), dtype=bool)
         seen[seeds] = True
@@ -185,7 +186,7 @@ def _barrel_roles(kind: str, k: int, soup: np.ndarray) -> np.ndarray:
     s = split(kind)
     x, y = s.axes[k]
     middle = soup[:, :, :3].mean(axis=1)
-    inside = (np.hypot(soup[:, :, 0] - x, soup[:, :, 1] - y) < 0.5 * (s.bore + s.radius)).all(axis=1) & (middle[:, 2] < s.muzzle_z + 0.8 * s.radius)
+    inside = (hypot(soup[:, :, 0] - x, soup[:, :, 1] - y) < 0.5 * (s.bore + s.radius)).all(axis=1) & (middle[:, 2] < s.muzzle_z + 0.8 * s.radius)
     return np.where(inside, "bore", "barrel").astype(object)
 
 

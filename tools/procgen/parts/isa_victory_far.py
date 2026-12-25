@@ -12,6 +12,7 @@ import numpy as np
 
 from ..core.far_backing import with_backs
 from ..core.far_mesh import NO_SURFACE, Samples
+from ..core.portable_math import hypot
 
 POD_AXIS_Y, POD_Z = -259.0, (6.0, 690.0)  # the pod's middle line in the ship's frame, and what is closed of its length
 NEAR_M = 125.0  # what is this near the middle line is the pod's
@@ -45,7 +46,7 @@ def with_closed_pod(corners: np.ndarray, samples: Samples, cell_m: float) -> Sam
     lo, hi = corners.reshape(-1, 3).min(axis=0), corners.reshape(-1, 3).max(axis=0)
     nose = np.array([0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]) + POD_AXIS_Y, lo[2]])
     p = samples.position - nose
-    out, angle = np.hypot(p[:, 0], p[:, 1]), np.arctan2(p[:, 1], p[:, 0]) % (2.0 * np.pi)
+    out, angle = hypot(p[:, 0], p[:, 1]), np.arctan2(p[:, 1], p[:, 0]) % (2.0 * np.pi)
     slices = int(np.ceil((POD_Z[1] - POD_Z[0]) / cell_m))
     mids = POD_Z[0] + (np.arange(slices) + 0.5) * (POD_Z[1] - POD_Z[0]) / slices
     pod = (out < NEAR_M) & (p[:, 2] < POD_Z[1])
@@ -80,7 +81,7 @@ def with_closed_pod(corners: np.ndarray, samples: Samples, cell_m: float) -> Sam
         laid.append(on_body(np.full(len(turn), z), turn))
     for z, facing in ((POD_Z[0], -1.0), (POD_Z[1], 1.0)):  # its two ends
         x, y = (v.reshape(-1) for v in np.meshgrid(*[np.arange(-NEAR_M, NEAR_M, step)] * 2))
-        disc = np.hypot(x, y) < reach(np.full(len(x), z), np.arctan2(y, x) % (2.0 * np.pi))
+        disc = hypot(x, y) < reach(np.full(len(x), z), np.arctan2(y, x) % (2.0 * np.pi))
         laid.append((np.column_stack([x[disc], y[disc], np.full(disc.sum(), z)]) + nose, np.tile([0.0, 0.0, facing], (disc.sum(), 1))))
     at, way = np.concatenate([a for a, _ in laid]), np.concatenate([w for _, w in laid])
     n, dtype = len(at), kept.position.dtype

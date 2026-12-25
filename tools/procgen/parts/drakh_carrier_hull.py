@@ -25,6 +25,7 @@ from ..core.mesh import Material, Mesh
 from . import capital as cp
 from . import drakh_carrier_body as body
 from . import drakh_carrier_guns as guns
+from ..core.portable_math import hypot
 
 LENGTH_M = body.LENGTH_M
 MESH_CELL_M = 8.0  # the grid the body's skin is cut on
@@ -91,7 +92,7 @@ def recess_distance(p: np.ndarray) -> np.ndarray:
     row_at = np.clip(np.round((p[:, 2] - RECESS_Z0) / RECESS_PITCH_Z), 0, RECESS_ROWS - 1)
     dx = np.abs(p[:, 0] - (RECESS_X[0] + col_at * (RECESS_X[1] - RECESS_X[0]))) - (RECESS_HALF[0] - RECESS_CORNER_M)
     dz = np.abs(p[:, 2] - (RECESS_Z0 + row_at * RECESS_PITCH_Z)) - (RECESS_HALF[1] - RECESS_CORNER_M)
-    return np.hypot(np.maximum(dx, 0.0), np.maximum(dz, 0.0)) + np.minimum(np.maximum(dx, dz), 0.0) - RECESS_CORNER_M
+    return hypot(np.maximum(dx, 0.0), np.maximum(dz, 0.0)) + np.minimum(np.maximum(dx, dz), 0.0) - RECESS_CORNER_M
 
 
 def recess_depth(p: np.ndarray) -> np.ndarray:
@@ -215,7 +216,7 @@ def blade(a0: np.ndarray, a1: np.ndarray, b0: np.ndarray, b1: np.ndarray, radius
             t = np.clip(((uv - a) @ d) / (d @ d), 0.0, 1.0)
             near = np.minimum(near, np.linalg.norm(uv - a - t[:, None] * d, axis=1))
             inside &= turn * (d[0] * (uv[:, 1] - a[1]) - d[1] * (uv[:, 0] - a[0])) >= 0.0
-        return np.hypot(np.where(inside, 0.0, near), q @ n) - radius
+        return hypot(np.where(inside, 0.0, near), q @ n) - radius
 
     return sdf.Field(fn, corners.min(axis=0) - radius, corners.max(axis=0) + radius)
 

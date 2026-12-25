@@ -19,6 +19,7 @@ import numpy as np
 
 from ..core import coplanar, stl_clean
 from ..core.context import REPO_ROOT
+from ..core.portable_math import hypot
 from .ea_nova_source import missing as _missing
 
 MODEL_FILE = REPO_ROOT / "assets" / "source" / "ea_asimov" / "EA_Asimov_liner_600m.stl"
@@ -74,7 +75,7 @@ def name_of(faces: int, lo: np.ndarray, hi: np.ndarray) -> str:
         return SKIN
     if faces <= SCRAP_FACES:
         return SCRAP
-    if float(np.hypot(mid[0], mid[1])) > 100.0:
+    if float(hypot(mid[0], mid[1])) > 100.0:
         return "clamp_fore" if mid[2] < 331.0 else "clamp_aft"
     if faces == 58:
         return "tooth" if mid[2] < 331.0 else "tooth_aft"

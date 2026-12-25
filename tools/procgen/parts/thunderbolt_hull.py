@@ -22,6 +22,7 @@ import numpy as np
 
 from ..core.curved_refine import skinned
 from ..core.geometry import Material, Mesh, unit
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import Anchor, Collision, Part
 from . import thunderbolt_source as source
@@ -235,7 +236,7 @@ def _cap(inner: Faces, at: float) -> np.ndarray:
 
 def _within(faces: Faces, axis: tuple[float, float], radius: float, z0: float, z1: float) -> np.ndarray:
     """Which faces lie wholly inside a cylinder along z."""
-    off = np.hypot(faces.tris[..., 0] - axis[0], faces.tris[..., 1] - axis[1])
+    off = hypot(faces.tris[..., 0] - axis[0], faces.tris[..., 1] - axis[1])
     return (off < radius).all(axis=1) & (faces.tris[..., 2] > z0 - 1e-6).all(axis=1) & (faces.tris[..., 2] < z1 + 1e-6).all(axis=1)
 
 
@@ -304,7 +305,7 @@ def _body(f: Faces) -> dict[str, Faces]:
     """The body's faces inboard of the wings' cut, by part."""
     x, y, z = f.middle.T
     (ex, ey), er, _ = EMBLEM
-    emblem = (f.tris[..., 2] > 9.5).all(axis=1) & (z < 10.5) & (np.hypot(f.tris[..., 0] - ex, f.tris[..., 1] - ey) < er).all(axis=1)
+    emblem = (f.tris[..., 2] > 9.5).all(axis=1) & (z < 10.5) & (hypot(f.tris[..., 0] - ex, f.tris[..., 1] - ey) < er).all(axis=1)
     left = ~emblem
     out = {}
 
@@ -317,7 +318,7 @@ def _body(f: Faces) -> dict[str, Faces]:
     # The nacelle's own faces look away from its axis; the flank and the housing round it look at it, and theirs are large.
     out_x, out_y = x - ROOT_NACELLE[0], y - ROOT_NACELLE[1]
     size = np.linalg.norm(np.cross(f.tris[:, 1] - f.tris[:, 0], f.tris[:, 2] - f.tris[:, 0]), axis=1)
-    around = (f.facing[:, 0] * out_x + f.facing[:, 1] * out_y < -0.2 * np.hypot(out_x, out_y)) & ((size > 0.006) | (z > ROOT_METAL_Z))
+    around = (f.facing[:, 0] * out_x + f.facing[:, 1] * out_y < -0.2 * hypot(out_x, out_y)) & ((size > 0.006) | (z > ROOT_METAL_Z))
     take("fittings", _within(f, ROOT_NACELLE, NACELLE_R, 6.0, ROOT_NACELLE_AFT) & (x > 0.42) & ~around)
     take("canopy", (y > CANOPY_Y) & (z > CANOPY_Z[0]) & (z < CANOPY_Z[1]) & (x < 0.40) & ((z < 5.2) | (y > 0.26)))
     take("trunk", ((z > 9.0) & (x < 0.62) & (y > 1.02)) | ((z > 9.45) & (x < 0.42) & (y > -0.75) & (y < 0.42)))
@@ -551,7 +552,7 @@ def arm_parts(level: str, style: Style) -> list[Part]:
     bell = _within(t, MAIN[level][:2], 0.62, 12.0, 15.0)
     deep = inside & (t.middle[:, 2] < MAIN[level][2] - 0.25)
     out_from = t.middle[:, :2] - np.array(MAIN[level][:2])
-    round_it = (t.facing[:, :2] * out_from).sum(axis=1) > 0.5 * np.hypot(*out_from.T)
+    round_it = (t.facing[:, :2] * out_from).sum(axis=1) > 0.5 * hypot(*out_from.T)
     collar = _within(t, MAIN[level][:2], COLLAR_R, *COLLAR_Z) & round_it
     tail = _painted(t, style, [("bare", ~fin), ("nozzle", bell & ~fin), ("nozzle", inside), ("bore", deep), ("hull", collar)])
     root = np.array([WING_CUT_X, *s[f"wing_{level}"].tris[np.abs(s[f"wing_{level}"].tris[..., 0] - WING_CUT_X) < 1e-6].mean(axis=0)[1:]])

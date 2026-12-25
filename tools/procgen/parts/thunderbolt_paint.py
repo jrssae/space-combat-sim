@@ -11,6 +11,7 @@ import numpy as np
 from ..core import livery as lv
 from ..core.color import capture_albedo, linear_to_srgb
 from ..core.plating import value_noise
+from ..core.portable_math import hypot
 from ..core.textures import Marking
 from ..styles.ea_thunderbolt import STENCIL
 from ..styles.ea_thunderbolt import THUNDERBOLT as STYLE
@@ -97,7 +98,7 @@ def markings_for(placed: Sequence[Any], offset: np.ndarray) -> dict[str, tuple[M
         return np.maximum(inner(x, z) * inside(x), outer(x, z) * outside(x))
 
     def collar(out_from: np.ndarray, z: np.ndarray, n: np.ndarray) -> np.ndarray:
-        r = np.hypot(*out_from.T)  # the drum's own outside, not the plates and prongs round it
+        r = hypot(*out_from.T)  # the drum's own outside, not the plates and prongs round it
         return _band(*hull.COLLAR_Z, 0.01)(z) * (r < hull.COLLAR_R) * ((n[:, :2] * out_from).sum(axis=1) > 0.5 * r)
 
     def on_plate(q: np.ndarray, n: np.ndarray) -> np.ndarray:
@@ -112,7 +113,7 @@ def markings_for(placed: Sequence[Any], offset: np.ndarray) -> dict[str, tuple[M
         if kind == "pod":
             a = p.part.anchor("retro")
             at = a.position[:2]
-            paint(name, lambda q, n, at=at: _band(-99.0, POD_NOSE_Z)(q[:, 2] + off[2]) * (np.hypot(*(q[:, :2] - at).T) > hull.RETRO_R + 0.01))
+            paint(name, lambda q, n, at=at: _band(-99.0, POD_NOSE_Z)(q[:, 2] + off[2]) * (hypot(*(q[:, :2] - at).T) > hull.RETRO_R + 0.01))
             out[name].append(Marking.soot(name, a.position, a.direction, 0.30, 0.25, 0.45))
         elif kind == "tail":
             a = p.part.anchor("main")

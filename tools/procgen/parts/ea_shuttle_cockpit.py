@@ -14,6 +14,7 @@ import numpy as np
 
 from ..core.geometry import Mesh, unit
 from . import ea_cockpit_kit as kit
+from ..core.portable_math import hypot
 from .cockpit import CockpitSpec, _Shell
 from .ea_cockpit_kit import face, paint, rect, wall
 from .ea_shuttle_cabin import EYE, HOOD_MOUTH_Z, HOOD_PANE, SLOT_FLOOR, SLOT_Z
@@ -151,7 +152,7 @@ def _slope(s: _Shell, side: float) -> _Panel:
 def _walls(s: _Shell) -> None:
     """The leaning side walls: gray-blue screens and levers beside the pilot, red slanted strips on black across the cabin."""
     slate, charcoal, grey, dark, metal, red = (paint(c) for c in ("slate", "charcoal", "grey", "dark", "metal", "red"))
-    long = float(np.hypot(CROWN[0] - SILL[0], CROWN[1] - SILL[1]))
+    long = float(hypot(CROWN[0] - SILL[0], CROWN[1] - SILL[1]))
     for side in (-1.0, 1.0):
         panel = _slope(s, side)
         face(panel, rect(FRONT_Z, 0.0, BACK_Z, long), charcoal)

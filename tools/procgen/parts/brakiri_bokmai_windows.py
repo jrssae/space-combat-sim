@@ -17,6 +17,7 @@ import numpy as np
 from ..core.bleed import smoothed_corners
 from ..core.civilian import CENTRE, Piece
 from ..core.geometry import Mesh
+from ..core.portable_math import hypot
 from ..styles import Style
 from . import Part
 from .brakiri import EYE
@@ -108,7 +109,7 @@ def band(pieces: list[Piece], style: Style) -> Piece:
 
     def at(i: int, j: int, off: float) -> Point:
         p = skin[i, j]
-        way = (p - [0.0, p[1], EYE[2]]) / np.hypot(p[0], p[2] - EYE[2])
+        way = (p - [0.0, p[1], EYE[2]]) / hypot(p[0], p[2] - EYE[2])
         return p + off * way
 
     flat = lambda i, j: (math.radians(cells.turns[i]) * 2.6, cells.rows[j] * (HEAD_Y - FOOT_Y))  # noqa: E731
