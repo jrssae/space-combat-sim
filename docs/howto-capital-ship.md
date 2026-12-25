@@ -371,10 +371,10 @@ ran only at the end, and each found work that a geometry round had to redo.
 
 ## 10. Final flicker pass
 
-The last step before the maintainer's final look: run `hull_gates.flicker_scan` on LOD0, LOD1 and the far mesh, fix every
-hit (`coplanar.separate_pieces`, `set_back`) and report the counts at 0. Keep a guard test (the Omega's
-`test_no_two_pieces_can_flicker`). Run it even if an earlier round passed. Why: later fixes bring overlaps back, and the
-maintainer asked for this pass by name (2026-11-30).
+The last step before the maintainer's final look: run `hull_gates.flicker_scan` on LOD0, LOD1 and the far mesh, and
+`open_walls` on a sliced hull's cuts (the look sheets do not draw them); fix every hit (`coplanar.separate_pieces`, `set_back`)
+and report the counts at 0. Keep a guard test (`test_ea_hyperion_flicker.py`). Run it even if an earlier round passed:
+later fixes bring overlaps back.
 
 ## 11. Free flight add-and-test
 

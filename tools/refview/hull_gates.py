@@ -5,7 +5,7 @@ Each takes plain triangles or ``Mesh`` parts, so any capital, station or liner c
   * bleed-through: pieces mostly buried in another part, and smooth shading across hard corners (``core/bleed``);
   * flicker: same-facing faces of different pieces within 2 cm, per level of detail (``core/coplanar``);
   * a sliced hull's sections: neighbours' cut planes agree, no section too long to switch detail on its own, no flicker across
-    a cut plane (Babylon 5's sections, M7-T19);
+    a cut plane (Babylon 5's sections, M7-T19), none of the walls that hide a joint standing in the open;
   * the skin: metres a texel per region of the atlas, and the detail tile's contrast falling as its features grow;
   * turrets only on the model's own guns: every mount on a seat the generator exported, none on a painted mark (M10-T68);
   * no engine light painted in a nozzle: the game draws it, by the thrust;
@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.procgen.core import bleed, coplanar, floating
+from tools.procgen.core import sections as cut_sections
 from tools.procgen.core.geometry import Mesh
 
 JOIN_TOLERANCE_M = 0.01  # how far two neighbours' cut planes may disagree: PieceSections.JOIN_TOLERANCE_M (src/rendering/piece_sections.gd)
@@ -89,6 +90,49 @@ def cut_plane_flicker(sections: Sequence[tuple[str, Mesh]], planes: Sequence[flo
         if len(near) > 1:
             hits += coplanar.flicker_hits(near)
     return hits
+
+
+def _outline(tris: np.ndarray, z: float) -> np.ndarray:
+    """Where the plane at ``z`` cuts ``tris``: directed segments ``(n, 2, 2)`` in x and y, the solid always on the same side."""
+    out = []
+    for tri in tris[(tris[:, :, 2].min(axis=1) < z) & (tris[:, :, 2].max(axis=1) > z)]:
+        ends: dict[bool, np.ndarray] = {}
+        for i in range(3):
+            p, q = tri[i], tri[(i + 1) % 3]
+            if (p[2] < z) != (q[2] < z):
+                ends[bool(p[2] < z)] = (p + (z - p[2]) / (q[2] - p[2]) * (q - p))[:2]
+        if len(ends) == 2:
+            out.append((ends[False], ends[True]))
+    return np.asarray(out, dtype=float).reshape(-1, 2, 2)
+
+
+def open_walls(tris: np.ndarray, planes: Sequence[float]) -> dict[float, float]:
+    """How much (m2) of the walls hung at each cut plane of a sliced hull (``core/sections.skirts``) stands outside its solids. A wall
+    reaches 6 m in from the border, so a cut through a bar thinner than that leaves it standing in the open beside the bar, in one plane
+    with every other bar's. ``tris`` is the whole hull before it is cut, its parts closed; a plane through a bay's hall needs the build's
+    own ``open_volume`` and is not judged here."""
+    tris = np.asarray(tris, dtype=float)
+    normals = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    normals = np.repeat((normals / np.maximum(np.linalg.norm(normals, axis=1), 1e-12)[:, None])[:, None], 3, axis=1)
+    out = {}
+    weights = np.array([[1 / 3, 1 / 3, 1 / 3], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8], [0.45, 0.45, 0.1], [0.1, 0.45, 0.45], [0.45, 0.1, 0.45]])
+    for z in planes:
+        near = (tris[:, :, 2].min(axis=1) < z) & (tris[:, :, 2].max(axis=1) > z)
+        cuts = cut_sections.cuts_from_planes(("fore", "aft"), (z,))
+        halves = cut_sections.cut_corners(tris[near], normals[near], np.zeros((int(near.sum()), 3, 2)), np.zeros(int(near.sum()), dtype=np.int8), cuts)
+        worst = 0.0
+        for corners, side in zip(halves, (1.0, -1.0), strict=True):
+            walls = cut_sections.skirts(corners, [(z, side)]).positions
+            if not len(walls):
+                continue
+            size = 0.5 * np.linalg.norm(np.cross(walls[:, 1] - walls[:, 0], walls[:, 2] - walls[:, 0]), axis=1)
+            points = np.einsum("bk,tkc->tbc", weights, walls)
+            outline = _outline(tris, float(points[0, 0, 2]))
+            a, b = (outline[None, :, k] - points.reshape(-1, 3)[:, None, :2] for k in (0, 1))
+            turns = np.arctan2(a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0], (a * b).sum(axis=-1)).sum(axis=1) / (2.0 * np.pi)
+            worst = max(worst, float((size * (np.abs(turns) < 0.5).reshape(points.shape[:2]).mean(axis=1)).sum()))
+        out[float(z)] = worst
+    return out
 
 
 def metres_per_texel(tris: np.ndarray, uvs: np.ndarray, atlas_px: int, regions: Mapping[str, tuple[Sequence[float], Sequence[float]]]) -> dict[str, float]:

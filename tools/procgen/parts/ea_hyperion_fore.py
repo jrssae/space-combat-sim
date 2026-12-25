@@ -78,7 +78,7 @@ def nose_panel(s: Style) -> list[cp.Module]:
 RED, BLUE = (1.0, 0.1, 0.06), (0.25, 0.4, 1.0)
 # The nose array (4): each rod's place on the panel, where its tip stands and the light it carries, if any.
 NOSE_RODS = (
-    (30.7, 22.3, 28.0, RED), (-24.6, 21.5, 58.0, RED), (28.3, 10.7, 0.0, None), (-16.8, 11.8, 41.5, None), (2.2, 6.3, 77.0, RED), (-8.5, 0.3, 16.0, BLUE),
+    (30.7, 22.3, 28.0, RED), (-24.6, 21.5, 58.0, RED), (28.3, 10.6, 0.0, None), (-16.8, 11.8, 41.5, None), (2.2, 6.3, 77.0, RED), (-8.5, 0.3, 16.0, BLUE),
     (14.9, -2.9, 30.5, None), (-24.6, 0.2, 52.5, BLUE),
 )
 # The chin array in the keel pod's opening, straight ahead, its lights where (4) and (7) show them.

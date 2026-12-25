@@ -78,6 +78,10 @@ The capital contract (`docs/assets-capital/shared.md`), the counts `data/capital
 Eleven, each one break-up chunk: `bow`, `magazine` (the forward hull's aft part and the side wings), `bridge` (the tower), `hangar_r` and
 `hangar_l`, `truss`, `reactor` (the module), `spine_aft`, `fuel_r` and `fuel_l`, `engines`.
 
+**Render sections:** the hull is cut at 411 m, ahead of the crown's dish and aft of the painted lines, and at 812 m, inside the reactor
+module, so each cut crosses closed shells only (`../../howto-capital-ship.md` section 10). `tools/procgen/tests/test_ea_hyperion_flicker.py`
+holds the hull, the cannons at every tilt, the cuts and the written files free of faces that can flicker.
+
 ### Surface (Q221): painted sheet metal
 
 - **Panels** (`styles/panel_skin.py`): panels of mixed sizes with joints that line up, whole panels a little apart in tone and gloss, fine

@@ -25,6 +25,7 @@ import dataclasses
 import functools
 
 from ..core import capital as cap
+from ..core import coplanar
 from ..core.bleed import split_hard_corners
 from ..core.context import AssetOutputs, BuildContext
 from ..parts import capital as cp
@@ -56,9 +57,11 @@ SECTIONS = (
     cap.Section("fuel_r", "fuel", 0.04, BLAST_J["fuel"]),  # and its port twin, fuel_l
     cap.Section("engines", "engine", 0.19),
 )
-# The hull's render sections, so the far end of a long hull draws coarse: cut clear of the bays, the marks and the turrets.
+# The hull's render sections, so the far end of a long hull draws coarse: cut clear of the bays, the marks and the turrets. Each cut
+# crosses closed shells only: the walls that hide a joint hang 6 m into the hull (core/sections.skirts), and cut from a thin bar they
+# would stand in the open beside it, many in one plane, and flash.
 HULL_SLICES = ("fore", "midship", "stern")
-HULL_SLICE_Z = (420.0, 806.0)
+HULL_SLICE_Z = (411.0, 812.0)
 PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, high_quality_color=True),)
 
 COVER_TOLERANCE_M, COVER_REACH_M = 1.5, 4.0  # the reach: half the width of the painted lines and plates that lie on the skin
@@ -93,10 +96,16 @@ def weapon_modules(s: Style) -> list[cp.Module]:
     return [m.with_params(weapon=w).in_section(sec).on_side(side) for rows, side in ((centre, cp.CENTRE), (right, cp.RIGHT)) for sec, m, w in rows]
 
 
+def _no_flicker(modules: list[cp.Module]) -> list[cp.Module]:
+    """``modules`` with no two pieces left to z-fight, within a part or across parts; the margin is for the files' single precision."""
+    meshes = coplanar.separate_meshes([m.part.mesh for m in modules], gap_m=coplanar.FLICKER_GAP_M + 0.005)
+    return [m if mesh is m.part.mesh else dataclasses.replace(m, part=dataclasses.replace(m.part, mesh=mesh)) for m, mesh in zip(modules, meshes, strict=True)]
+
+
 @functools.lru_cache(maxsize=2)
 def _drawn(look: str) -> tuple[cp.Module, ...]:
     s = ea_hyperion(look).style
-    parts = set_back_flush_parts([*hy.structure(s), *weapon_modules(s)])
+    parts = _no_flicker(set_back_flush_parts([*hy.structure(s), *weapon_modules(s)]))
     return tuple(dataclasses.replace(m, part=dataclasses.replace(m.part, mesh=split_hard_corners(m.part.mesh))) for m in parts)
 
 

@@ -1,6 +1,7 @@
 """The generic hull gates (M10-T99; docs/howto-capital-ship.md, sections 5, 6, 8 and 10) on made-up meshes: one hull, balloon
 shading, flicker per level, a sliced hull's joins and cut planes, metres a texel, the detail tile's contrast by feature size, and
-the bench rule, turrets only on the model's own seats, rotors that keep all their geometry, and a bay's hall as drawn."""
+the bench rule, turrets only on the model's own seats, rotors that keep all their geometry, a bay's hall as drawn, and the walls
+at a sliced hull's cuts."""
 
 from __future__ import annotations
 
@@ -235,6 +236,21 @@ class HallGateTests(unittest.TestCase):
     def test_a_back_face_does_not_close_the_hall(self) -> None:
         """The game culls back faces: a wall turned away from the hall is a hole seen from inside it."""
         self.assertGreater(len(hg.hall_leaks(self.walls[:, ::-1], self.BAY, step_m=3.0, rays=48)), 0)
+
+
+class OpenWallTests(unittest.TestCase):
+    """The walls that hide a sliced hull's joint, on a square bar cut across its middle."""
+
+    @staticmethod
+    def _open(half: float) -> float:
+        bar = box_triangles(np.array((-half, -half, -20.0)), np.array((half, half, 20.0)))
+        return hg.open_walls(bar, (0.0,))[0.0]
+
+    def test_a_cut_through_a_thick_block_keeps_them_inside(self) -> None:
+        self.assertEqual(self._open(10.0), 0.0)
+
+    def test_a_cut_through_a_thin_bar_leaves_them_in_the_open(self) -> None:
+        self.assertGreater(self._open(1.0), 20.0)
 
 
 if __name__ == "__main__":
