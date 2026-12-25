@@ -10,7 +10,7 @@ plates stand for its panels, and the small scales are the near tile's hexagons.
 from __future__ import annotations
 
 import dataclasses
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..core.color import capture_albedo
 from ..core.geometry import Material
@@ -37,10 +37,11 @@ PAINTS = {
     "recess": 0x35291D,  # the shade in a recess
     "hollow": 0x0C0A08,  # inside the beam's mouth
 }
-# The lights: color, and strength at rest and at full thrust. The game raises the drive's with the thrust.
+# The lights: color and strength. The drive's is painted as at full thrust, in a material of its own (``drive``): coasting, the game shows
+# ``engine_idle_glow`` of it, which is ``DRIVE_REST``.
 TEAL, WHITE = 0x44EAD2, 0xD8FFF2
 DRIVE_REST, DRIVE_FULL = 0.22, 2.6
-LIGHTS = {"drive": (TEAL, DRIVE_REST), "window": (WHITE, 1.3), "mouth": (TEAL, 0.12)}
+LIGHTS = {"drive": (TEAL, DRIVE_FULL), "window": (WHITE, 1.3), "mouth": (TEAL, 0.12)}
 ROUGHNESS, METALLIC = 0.9, 0.05
 SKIN_COAT = Sheen(coat=0.08)
 POD_COAT = {"share": 0.08, "roughness": ROUGHNESS}  # the pods' part of the hulls' clear coat, as the skin's
@@ -69,7 +70,7 @@ def paints() -> dict[str, Vec3]:
     return {role: tuple(min(1.0, PAINT_GAIN * v) for v in capture_albedo(seen)) for role, seen in PAINTS.items()}  # type: ignore[misc]
 
 
-def lights(drive: float = DRIVE_REST) -> dict[str, tuple[Vec3, float]]:
+def lights(drive: float = DRIVE_FULL) -> dict[str, tuple[Vec3, float]]:
     """Each light's color (linear) and strength, the drive's at ``drive``."""
     return {role: (_lin(color), drive if role == "drive" else strength) for role, (color, strength) in LIGHTS.items()}
 
@@ -80,7 +81,7 @@ def drakh_carrier() -> CapitalStyle:
     skin = lambda role, color, rough=ROUGHNESS, metal=METALLIC: Material(f"{PREFIX}_{role}", paint[color], paneled=True, metallic=metal, roughness=rough)  # noqa: E731
     dark = Material(f"{PREFIX}_bore", paint["hollow"], metallic=0.0, roughness=1.0)
     materials = {
-        "hull": skin("skin", "hull"), "hull_panel": skin("belly", "belly"), "hull_dark": skin("fitting", "fitting"), "stripe": skin("band", "band"),
+        "hull": skin("skin", "hull"), "drive": replace(skin("drive_skin", "hull"), drive=True), "hull_panel": skin("belly", "belly"), "hull_dark": skin("fitting", "fitting"), "stripe": skin("band", "band"),
         "hazard": skin("scale", "scale"), "hazard_dark": skin("band_core", "band_core"), "barrel": skin("barrel", "barrel", 0.5, 0.4),
         "canopy_glass": skin("lamp", "lamp", 0.35), "canopy_frame": skin("frame", "fitting"), "nozzle": skin("nozzle", "barrel"), "nozzle_throat": dark,
         "bore": dark, "interior": dark, "rcs": skin("rcs", "barrel"),

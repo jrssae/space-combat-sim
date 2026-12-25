@@ -4,7 +4,7 @@ extends GutTest
 ## runs the engines (the hangar, the low-attention tier) it rests, and a piece broken off has none. Every hull that paints one brings the
 ## data it needs. How it looks is (H).
 
-const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drazi_warbird", &"drakh_raider"]
+const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drazi_warbird", &"drakh_raider", &"drakh_carrier"]
 const SMALL_CRAFT: Array[StringName] = [&"minbari_flyer", &"centauri_sentri"]
 const REST: float = 0.2
 const SPEED_UP: float = 4.0
@@ -108,14 +108,14 @@ func test_it_is_dim_coasting_and_full_under_thrust_near_and_far() -> void:
 			continue
 		assert_null(plumes.multimesh, "%s: no plume" % type)
 		await _fly(1.0)
-		_assert_shown(cap, REST, "%s at rest" % type)
+		_assert_shown(cap, cap.spec.engine_idle_glow, "%s at rest" % type)
 		assert_true(plumes.is_settled(), "%s: no work while nothing changes" % type)
 		_course(cap, FAR_OFF_MPS)
 		await _fly(2.0)
 		_assert_shown(cap, 1.0, "%s under thrust" % type)
 		cap.set_course(-cap.global_basis.z, cap.linear_velocity)
 		await _fly(2.0)
-		_assert_shown(cap, REST, "%s as it coasts" % type)
+		_assert_shown(cap, cap.spec.engine_idle_glow, "%s as it coasts" % type)
 		cap.queue_free()
 		await wait_physics_frames(2)
 

@@ -14,8 +14,8 @@ The paint is ``parts/drakh_carrier_paint.py``'s over ``styles/drakh_carrier.py``
 Sections: bow (the head with horns, snout, fang and mast), belly (the raiders'), stern (the middle hull astern of the
 shoulders, the reactor) and an arm each side (the drive).
 
-Options: ``drive`` (``rest``, the default, or ``full``: how bright the drive's light is baked, for the look sheets; in the game
-the light follows the thrust) and ``core/capital.build``'s (``spacing``, ``atlas_px``, ``detail_px``, ``far_mesh``).
+Options: ``drive`` (``full``, the default, or ``rest``: how bright the drive's light is baked, for the look sheets; the game dims
+the full light to the thrust) and ``core/capital.build``'s (``spacing``, ``atlas_px``, ``detail_px``, ``far_mesh``).
 """
 
 from __future__ import annotations
@@ -25,9 +25,12 @@ import functools
 import json
 from pathlib import Path
 
+import numpy as np
+
 from ..core import capital as cap
 from ..core import collision as col
 from ..core.context import AssetOutputs, BuildContext
+from ..core.geometry import Material
 from ..core.textures import Marking
 from ..parts import capital as cp
 from ..parts import capital_gun_rigs as rigs
@@ -69,7 +72,22 @@ NOTES = ("the gun pods are the models their mounts' `rig` names; the hull holds 
 def _drawn() -> tuple[cp.Module, ...]:
     """The modules, drawn once in a process."""
     s = look.drakh_carrier().style
-    return tuple(hull.modules(s.material("hull"), s.material("hull_dark")))
+    return tuple(_driven(m, s.material("drive")) if m.name.startswith("arm_") else m for m in hull.modules(s.material("hull"), s.material("hull_dark")))
+
+
+def _driven(arm: cp.Module, drive: Material) -> cp.Module:
+    """An arm with every face that holds the drive's light in the ``drive`` material, which the game dims with the thrust."""
+    mesh = arm.part.mesh
+    corners = mesh.vertices[mesh.faces]
+    normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+    smooth = mesh.vertex_normal[mesh.faces] if mesh.vertex_normal is not None else np.repeat(normals[:, None], 3, axis=1)
+    # A face is lit when its middle or any corner is, by its own or the skin's smooth direction.
+    places = np.concatenate([corners, corners.mean(axis=1, keepdims=True), corners], axis=1)
+    ways = np.concatenate([smooth, normals[:, None], np.repeat(normals[:, None], 3, axis=1)], axis=1)
+    lit = (paint.drive_faces(places.reshape(-1, 3), ways.reshape(-1, 3)).reshape(len(corners), -1) > 0.0).any(axis=1)
+    painted = dataclasses.replace(mesh, face_material=np.where(lit, len(mesh.materials), mesh.face_material), materials=(*mesh.materials, drive))
+    return dataclasses.replace(arm, part=dataclasses.replace(arm.part, mesh=painted))
 
 
 def modules() -> list[cp.Module]:
@@ -77,7 +95,7 @@ def modules() -> list[cp.Module]:
     return list(_drawn())
 
 
-def markings(drive: float = look.DRIVE_REST) -> tuple[tuple[str, Marking], ...]:
+def markings(drive: float = look.DRIVE_FULL) -> tuple[tuple[str, Marking], ...]:
     """Every coat of paint over the base and every light, on every module."""
     colors, lights = look.paints(), look.lights(drive)
 
@@ -97,7 +115,7 @@ def markings(drive: float = look.DRIVE_REST) -> tuple[tuple[str, Marking], ...]:
     return tuple(out)
 
 
-def spec(drive: float = look.DRIVE_REST) -> cap.CapitalSpec:
+def spec(drive: float = look.DRIVE_FULL) -> cap.CapitalSpec:
     return cap.CapitalSpec(
         asset_id=ASSET_ID,
         generator_version=GENERATOR_VERSION,
@@ -123,7 +141,7 @@ def missing() -> str:
 
 def build(ctx: BuildContext) -> AssetOutputs:
     """Generate the carrier into ``ctx.out_dir``."""
-    drive = look.DRIVE_FULL if ctx.option("drive", "rest") == "full" else look.DRIVE_REST
+    drive = look.DRIVE_REST if ctx.option("drive", "full") == "rest" else look.DRIVE_FULL
     # The skin has millions of samples: the collision's cover is measured on one every COVER_SPACING_M.
     outputs = cap.build(spec(drive), dataclasses.replace(ctx, options={"cover_spacing": COVER_SPACING_M, **ctx.options}))
     path = Path(ctx.out_dir) / cap.HARDPOINTS_NAME

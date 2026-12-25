@@ -110,7 +110,7 @@ func test_it_spawns_from_its_catalog_entry_with_one_beam_six_pods_and_forty_plac
 	assert_eq(int((CapitalData.hull_entry(String(CARRIER))["launches"] as Dictionary)["drakh_raider"]), 40)
 	assert_true(cap.can_open_jump_point())
 	assert_false(CapitalData.uses_gates(CARRIER), "too big for a gate")
-	assert_null(CapitalPlumes.of(cap), "a gravity drive: no nozzle, no plume")
+	assert_null(CapitalPlumes.of(cap).multimesh, "a gravity drive: no nozzle, no plume; its light follows the thrust")
 
 
 func test_no_capital_turns_more_slowly() -> void:

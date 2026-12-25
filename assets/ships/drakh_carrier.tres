@@ -17,6 +17,7 @@ ram_safe_dv_mps = 1.0
 ram_lethal_dv_mps = 6.0
 has_cockpit_interior = false
 main_plumes = false
+engine_idle_glow = 0.085
 damage_layout = &""
 can_open_jump_point = true
 jump_hold_range_m = 0.0
