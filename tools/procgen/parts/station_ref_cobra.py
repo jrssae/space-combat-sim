@@ -4,14 +4,14 @@ launch bay behind them, as the maintainer asked after the show (2026-12-15).
 The model's hatches stand shut on the arm's face: a panel 1.4 m proud of the red plate, a rounded frame round it, combs at its ends.
 Here the six launch hatches (the seventh, under the arm's neck, stays shut) lose their panels and the plate under them, and a door
 sits 1 m down in each opening, inside the frame: two toothed leaves meeting on a sawtooth seam that slide apart across the arm into
-a slot in the structure, as on the 8 km station (``station_props.door_leaf``), their faces the model's own hatch texture. Under the
+a slot in the structure, their faces the model's own hatch texture. Under the
 doors one cramped bay an arm runs the whole row (``station_ref_cobra_hall``): a track down the ceiling whose truss towers hold each
 Starfury by its cockpit over its door, the second wave waiting between the doors on the same track.
 
 Everything new is a prop (``core/near_props``) of the drum's waist section: the leaves (one kind a door and side, an instance an arm,
 so the game slides them), the bays, their carriages, arms and jaws (an instance an arm, one of each a track slot). Frames: the
 station frame (x starboard, y up, z aft from the bow tip), and an arm's frame as it stands on top (x across, y out from the axis, z
-aft), turned to its angle by ``station_hardpoints._arm_turn``.
+aft), turned to its angle by ``station_frames.arm_turn``.
 """
 
 from __future__ import annotations
@@ -27,10 +27,9 @@ from ..core.hidden_faces import trim_mesh
 from ..core.geometry import Material, Mesh
 from ..core.near_props import PropGroup, PropKind
 from ..core.portable_math import tanh
-from ..styles.earth_alliance_station import BAY_GLOW, lin
-from . import station_props as sp
 from . import station_ref as ref
-from .station_hardpoints import _arm_turn
+from . import station_ref_props as props
+from .station_frames import arm_turn
 
 ARMS = (90.0, 0.0, 270.0, 180.0)  # the arms' angles about the axis: top, starboard, bottom, port (``station_ref_collision.ARMS``)
 
@@ -68,33 +67,32 @@ NEAR_M, MARGIN_M = 4000.0, 800.0  # the hall's draw range: about the 8 km statio
 LEAF_RANGE_M = 60_000.0  # the leaves are the doors: drawn as far as the hull
 
 # The props' atlas: the door's face (the model's hatch panel, ``door_cell``), then the swatches.
-ATLAS_W, CELL_H = 1024, 512
+ATLAS_W, CELL_H = props.ATLAS_W, 512
 ATLAS_H = 2 * CELL_H
 SWATCH_CELL = 1
-GLOW = lin(BAY_GLOW)
 # The show's bay (references/cobra bay interior references): grey metal throughout, the rust red of the stills is the red light's;
 # point lamps red with some white with the doors shut, red while they are open; yellow and black hazard stripes, orange canisters
 # and blue and green panel lights as small details.
 WHITE_GLOW, RED_GLOW, DIM_RED = (0.9, 0.88, 1.0), (1.0, 0.07, 0.03), (0.45, 0.03, 0.015)
 PAINTS = (  # the swatch cell's columns
-    sp.Swatch((0.19, 0.195, 0.20), 0.5, 0.6),  # grey metal: the girders, the track
-    sp.Swatch((0.16, 0.163, 0.167), 0.6, 0.5),  # darker grey: the walls, the ceiling, the slot
-    sp.Swatch((0.15, 0.15, 0.15), 0.65, 0.3),  # the deck
-    sp.Swatch((0.55, 0.40, 0.04), 0.5, 0.2),  # hazard yellow
-    sp.Swatch((0.2, 0.2, 0.22), 0.4, 0.0, WHITE_GLOW),  # a white lamp (the stills' white is faintly violet)
-    sp.Swatch((0.6, 0.05, 0.03), 0.4, 0.0, RED_GLOW),  # a red lamp
-    sp.Swatch((0.4, 0.04, 0.02), 0.4, 0.0, DIM_RED),  # a red marker, always lit
-    sp.Swatch((0.03, 0.03, 0.03), 0.6, 0.2),  # hazard black
-    sp.Swatch((0.75, 0.22, 0.02), 0.5, 0.1),  # a canister's orange
-    sp.Swatch((0.05, 0.12, 0.40), 0.4, 0.0, (0.04, 0.14, 0.5)),  # a blue panel light
-    sp.Swatch((0.10, 0.45, 0.08), 0.4, 0.0, (0.08, 0.4, 0.05)),  # a green panel light
-    sp.Swatch((0.24, 0.245, 0.25), 0.35, 0.8),  # worn steel: the bearings, knuckles and axles
-    sp.Swatch((0.12, 0.124, 0.128), 0.55, 0.6),  # dark grey metal: the launch carriages, arms and jaws, as in the stills
-    sp.Swatch((0.14, 0.144, 0.15), 0.45, 0.7),  # their steel
+    props.Swatch((0.19, 0.195, 0.20), 0.5, 0.6),  # grey metal: the girders, the track
+    props.Swatch((0.16, 0.163, 0.167), 0.6, 0.5),  # darker grey: the walls, the ceiling, the slot
+    props.Swatch((0.15, 0.15, 0.15), 0.65, 0.3),  # the deck
+    props.Swatch((0.55, 0.40, 0.04), 0.5, 0.2),  # hazard yellow
+    props.Swatch((0.2, 0.2, 0.22), 0.4, 0.0, WHITE_GLOW),  # a white lamp (the stills' white is faintly violet)
+    props.Swatch((0.6, 0.05, 0.03), 0.4, 0.0, RED_GLOW),  # a red lamp
+    props.Swatch((0.4, 0.04, 0.02), 0.4, 0.0, DIM_RED),  # a red marker, always lit
+    props.Swatch((0.03, 0.03, 0.03), 0.6, 0.2),  # hazard black
+    props.Swatch((0.75, 0.22, 0.02), 0.5, 0.1),  # a canister's orange
+    props.Swatch((0.05, 0.12, 0.40), 0.4, 0.0, (0.04, 0.14, 0.5)),  # a blue panel light
+    props.Swatch((0.10, 0.45, 0.08), 0.4, 0.0, (0.08, 0.4, 0.05)),  # a green panel light
+    props.Swatch((0.24, 0.245, 0.25), 0.35, 0.8),  # worn steel: the bearings, knuckles and axles
+    props.Swatch((0.12, 0.124, 0.128), 0.55, 0.6),  # dark grey metal: the launch carriages, arms and jaws, as in the stills
+    props.Swatch((0.14, 0.144, 0.15), 0.45, 0.7),  # their steel
 )
 (MACHINERY, STEEL, DECK, HAZARD, WHITE, RED, MARKER, BLACK, ORANGE, BLUE, GREEN, BRIGHT, LAUNCHER,
  LAUNCHER_STEEL) = range(len(PAINTS))
-EMISSIVE_STRENGTH = sp.EMISSIVE_STRENGTH
+EMISSIVE_STRENGTH = props.EMISSIVE_STRENGTH
 
 
 def door_centres() -> list[float]:
@@ -157,7 +155,7 @@ def _minus_rects(tri2d: np.ndarray, rects: Sequence[tuple[float, float, float, f
 def openings() -> list[tuple[np.ndarray, tuple[float, float, float, float]]]:
     """Each arm's turn and each launch door's opening in that arm's frame (x0, x1, z0, z1)."""
     hx, hz = OPEN_HALF
-    return [(_arm_turn(angle), (-hx, hx, z - hz, z + hz)) for angle in ARMS for z in door_centres()]
+    return [(arm_turn(angle), (-hx, hx, z - hz, z + hz)) for angle in ARMS for z in door_centres()]
 
 
 def open_hatches(faces: ref.Faces, shift: np.ndarray) -> ref.Faces:
@@ -168,7 +166,7 @@ def open_hatches(faces: ref.Faces, shift: np.ndarray) -> ref.Faces:
     added: list[tuple[np.ndarray, np.ndarray, np.ndarray, int]] = []
     z0, z1 = hall_z()
     for angle in ARMS:
-        turn = _arm_turn(angle)
+        turn = arm_turn(angle)
         local = station @ turn  # each corner in the arm's frame (x across, y out, z aft)
         middle = local.mean(axis=1)
         normal = (faces.normals @ turn).mean(axis=1)
@@ -245,7 +243,7 @@ def _cell(albedo: np.ndarray) -> dict[str, np.ndarray]:
 
 def prop_maps(door_albedo: np.ndarray) -> dict[str, np.ndarray]:
     """The props' atlas: the door's face, then the swatches."""
-    return sp._maps([_cell(door_albedo), sp._swatch_cell(list(PAINTS), CELL_H)], np.asarray(GLOW))
+    return props.atlas_maps([_cell(door_albedo), props.swatch_cell(list(PAINTS), CELL_H)])
 
 
 def panel_texture(model_mesh, texture_path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -274,7 +272,7 @@ def _mesh(verts: list, faces: list, uvs: list) -> Mesh:
 
 
 def _swatch_uv(column: int) -> tuple[float, float, float, float]:
-    w = 1.0 / sp.SWATCH_COLUMNS
+    w = 1.0 / props.SWATCH_COLUMNS
     return (column * w + 0.15 * w, (SWATCH_CELL * CELL_H + 16.0) / ATLAS_H, (column + 1) * w - 0.15 * w,
             ((SWATCH_CELL + 1) * CELL_H - 16.0) / ATLAS_H)
 
@@ -326,14 +324,14 @@ class _Builder:
         self.quad([p1 + q for q in ring], d, column)
 
     def box(self, lo: Sequence[float], hi: Sequence[float], column: int) -> None:
-        sp._box(np.asarray(lo, dtype=float), np.asarray(hi, dtype=float), _flat(column), self.verts, self.faces, self.uvs)
+        props.add_box(np.asarray(lo, dtype=float), np.asarray(hi, dtype=float), _flat(column), self.verts, self.faces, self.uvs)
 
     def mesh(self) -> Mesh:
         return _mesh(self.verts, self.faces, self.uvs)
 
 
 def seam_line() -> list[tuple[float, float]]:
-    """The seam's corners (z along the arm, x across it) from the leaf's fore end to its aft end (``station_props.seam_line``'s rule)."""
+    """The seam's corners (z along the arm, x across it) from the leaf's fore end to its aft end."""
     amp, flank = 0.5 * TOOTH_DEPTH, 0.5 * (TOOTH_PERIOD - 2.0 * TOOTH_FLAT)
     if flank <= 0.0:
         raise ValueError("the teeth's flats leave no room for their flanks")
@@ -378,7 +376,7 @@ def _apart(mesh: Mesh) -> Mesh:
 
 
 def leaf_kind(number: int, side: float) -> str:
-    return sp.leaf_kind(number, side)
+    return props.door_leaf_kind(number, side)
 
 
 def kinds() -> list[PropKind]:
@@ -407,7 +405,7 @@ def groups(section: str, shift: np.ndarray) -> list[PropGroup]:
     arm's track, arm by arm) and the bays (one an arm), in the frame of ``section``: the station frame moved by ``shift``."""
     from . import station_ref_cobra_hall as hall  # noqa: PLC0415
 
-    turns = [_arm_turn(a) for a in ARMS]
+    turns = [arm_turn(a) for a in ARMS]
     centres = door_centres()
     z0, z1 = hall_z()
     out = [PropGroup(leaf_kind(n, side), section, tuple(_place(t, (0.0, DOOR_R, centres[n - 1]), shift) for t in turns))

@@ -95,7 +95,7 @@ class CannonSpec:
 
 
 DEFAULT_SPEC = CannonSpec()
-# How deep the recess in the hull is (``station.py`` cuts it): with the barrel level, the body's ribs just clear the deck and the
+# How deep the recess in the hull is: with the barrel level, the body's ribs just clear the deck and the
 # turntable and yoke sit below it.
 RECESS_DEPTH_M = 6.8
 
@@ -105,7 +105,7 @@ def fine_style(spec: CannonSpec) -> Style:
     s = EARTH_ALLIANCE_STATION
     finish = dict(s.extra.get("metal_finish", {}))
     finish.update({"panel_m": spec.panel_size_m, "noise_m": 2.0})
-    extra = {k: v for k, v in s.extra.items() if k not in ("planar_detail", "wear_scale")}
+    extra = {k: v for k, v in s.extra.items() if k != "wear_scale"}
     extra.update({"metal_finish": finish, "rivets": 0.3})
     return dataclasses.replace(s, panel_size_m=spec.panel_size_m, panel_line_width_m=spec.panel_line_m, groove_depth_m=0.015,
                                hatch_depth_m=0.005, edge_wear_width_m=0.05, grime_scale_m=1.2, extra=extra)

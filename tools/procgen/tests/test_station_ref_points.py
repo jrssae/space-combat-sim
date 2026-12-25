@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import math
 import unittest
+from collections import Counter
 
 import numpy as np
 
@@ -15,16 +16,37 @@ from tools.procgen.core import collision as col
 from tools.procgen.core import fbx
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import DEFAULT_OUT_ROOT
-from tools.procgen.parts import station_hardpoints as sh
+from tools.procgen.parts import station_carried as carried
 from tools.procgen.parts import station_ref as ref
 from tools.procgen.parts import station_ref_cobra as cobra
 from tools.procgen.parts import station_ref_collision as rc
-from tools.procgen.parts import station_ref_lights as rl
 from tools.procgen.parts import station_ref_points as rp
 from tools.procgen.parts import station_ref_shapes as rs
-from tools.procgen.parts import station_tiers as names_8k
+from tools.procgen.parts import station_tiers as tiers
+from tools.procgen.parts.station_frames import Frames
 
-HERE = sh.Frames(np.zeros(3), np.zeros(3))
+HERE = Frames(np.zeros(3), np.zeros(3))
+# The keys every bay and the arm's layout have for the game's systems, whatever this model adds.
+COBRA_BAY_KEYS = {
+    "across", "arm", "body", "door", "door_half_m", "door_number", "forward", "leaves", "name", "normal", "rail_end",
+    "rail_start", "release", "release_direction", "staging", "staging_path", "surface_velocity", "up", "wing",
+}
+DOCKING_BAY_KEYS = {
+    "axis", "body", "main_docking_bay_airlock", "main_docking_bay_approach", "main_docking_bay_clear_half_m",
+    "main_docking_bay_doors", "main_docking_bay_doors_open_m", "main_docking_bay_mouth", "main_docking_bay_opening",
+    "main_docking_bay_path", "main_docking_bay_void_half_m", "name", "pivot", "spin_axis", "spin_rad_s", "spin_source", "up",
+}
+CARGO_BAY_KEYS = {
+    "axis", "body", "cargo_bay_approach", "cargo_bay_clear_max", "cargo_bay_clear_min", "cargo_bay_entry", "cargo_bay_hold",
+    "cargo_bay_hold_forward", "cargo_bay_path", "cargo_bay_release", "name", "up",
+}
+ARM_KEYS = {
+    "arms", "centres", "creases_x", "door_depth_m", "door_floor_r", "door_half_m", "doors", "frame", "hall", "hang_r",
+    "pitch_m", "release_r", "row_z", "section", "staging_r", "staging_x", "strip_x",
+}
+LIGHT_KEYS = {"name", "kind", "body", "position"}
+POINT_KEYS = LIGHT_KEYS | {"colour"}
+FLOOD_KEYS = LIGHT_KEYS | {"direction", "outer_deg", "inner_deg", "range_m", "rgb", "energy"}
 SHIP_REACH_M = 46.0  # the longest docking hull ahead of or behind its middle, with its end gap
 
 
@@ -34,11 +56,6 @@ def box_triangles(lo: tuple[float, float, float], hi: tuple[float, float, float]
     c = shape.corners()
     quads = [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
     return np.array([[c[q[0]], c[q[i]], c[q[i + 1]]] for q in quads for i in (1, 2)])
-
-
-def key_shape(value: object) -> object:
-    """A hardpoint's keys, down through its nested entries."""
-    return {k: key_shape(v) for k, v in value.items()} if isinstance(value, dict) else type(value).__name__.replace("int", "float")
 
 
 class ShapesTests(unittest.TestCase):
@@ -114,15 +131,24 @@ class PointsTests(unittest.TestCase):
         self.assertAlmostEqual(to.z("frame", 8000.0), ref.LENGTH_M, places=6)
         np.testing.assert_allclose(to.point("frame", (10.0, -20.0, -100.0)), np.array([10.0, -20.0, -100.0]) * rp.SCALE)
 
-    def test_the_bays_have_every_key_and_name_of_the_8_km_stations(self) -> None:
-        for mine, theirs in ((rp.cobra_bays(HERE), sh.cobra_bays(HERE)), ([rp.main_docking_bay(HERE)], [sh.main_docking_bay(HERE)]),
-                             ([rp.cargo_bay(HERE)], [sh.cargo_bay(HERE)])):
-            self.assertEqual([b["name"] for b in mine], [b["name"] for b in theirs])
-            for a, b in zip(mine, theirs, strict=True):
-                self.assertLessEqual(set(b), set(a))
-        # Every key of the 8 km station's but its lower hall: the reference's second wave waits on the track, in no store.
-        self.assertLessEqual(set(sh.cobra_arm_layout()) - {"lower_hall"}, set(rp.cobra_arm_layout()))
-        self.assertEqual([a["bays"] for a in rp.cobra_arm_layout()["arms"]], [a["bays"] for a in sh.cobra_arm_layout()["arms"]])
+    def test_the_bays_have_every_key_and_name_the_game_reads(self) -> None:
+        names = [f"cobra_bay_{wing}_{door}" for wing in ("alpha", "beta", "delta", "zeta") for door in range(1, 7)]
+        for bays, wanted, keys in ((rp.cobra_bays(HERE), names, COBRA_BAY_KEYS), ([rp.main_docking_bay(HERE)], ["main_docking_bay"], DOCKING_BAY_KEYS),
+                                   ([rp.cargo_bay(HERE)], ["cargo_bay"], CARGO_BAY_KEYS)):
+            self.assertEqual([b["name"] for b in bays], wanted)
+            for bay in bays:
+                self.assertLessEqual(keys, set(bay))
+        arm = rp.cobra_arm_layout()
+        self.assertLessEqual(ARM_KEYS, set(arm))
+        self.assertEqual([bay for a in arm["arms"] for bay in a["bays"]], names)
+
+    def test_the_carried_over_lights_have_what_they_need(self) -> None:
+        lights = carried.lights()
+        self.assertEqual(len({light["name"] for light in lights}), len(lights))
+        self.assertEqual(Counter(light["kind"] for light in lights),
+                         {"beacon": 15, "nav": 60, "bay": 24, "main_docking_bay": 8, "cargo_bay": 6, "flood": 66})
+        for light in lights:
+            self.assertLessEqual(FLOOD_KEYS if light["kind"] == "flood" else POINT_KEYS, set(light), light["name"])
 
     def test_a_launch_leaves_with_the_drums_surface_speed(self) -> None:
         for bay in rp.cobra_bays(HERE):
@@ -140,7 +166,7 @@ class PointsTests(unittest.TestCase):
         over = col.box("spine", (0.0, 900.0, 2950.0), (300.0, 100.0, 600.0))
         (a0, a1), = rp.launch_clearance([over])["blocked_sectors_deg"]
         self.assertAlmostEqual(0.5 * (a0 + a1), 90.0, delta=1.0)
-        self.assertGreater(a1 - a0, 2.0 * (sh.CLEAR_MARGIN_DEG + math.degrees(math.atan2(150.0, 950.0))))
+        self.assertGreater(a1 - a0, 2.0 * (carried.CLEAR_MARGIN_DEG + math.degrees(math.atan2(150.0, 950.0))))
         self.assertEqual(rp.launch_clearance([over.translated((0.0, 0.0, 5000.0))])["blocked_sectors_deg"], [])
 
     def test_the_docking_lane_ends_past_the_inner_doors_with_room_for_the_longest_ship(self) -> None:
@@ -270,7 +296,7 @@ class BuiltTests(unittest.TestCase):
 
     def test_the_lighting_references_lights_are_there(self) -> None:
         names = [light["name"] for light in self.points["lights"]]
-        self.assertFalse([n for n in names if n.startswith(rl.DROPPED)], "no flood lands on the docking sphere's face")
+        self.assertFalse([n for n in names if n.startswith("flood_ring_")], "no flood lands on the docking sphere's face")
         for prefix, count in (("hatch_flood_", 12), ("tunnel_flood_", 8), ("tunnel_door_lamp_", 4), ("aperture_glow_", 4), ("mouth_strobe_", 4),
                               ("cargo_flood_", 4), ("cargo_bay_flood_", 8), ("side_light_", 36),
                               ("face_niche_light_", 4)):
@@ -297,24 +323,22 @@ class BuiltTests(unittest.TestCase):
             for piece, shapes in self.shapes.items():
                 self.assertGreater(float(col.gaps(shapes, self.at(stop)[None])[0]), 40.0, f"{stop['name']} {piece}")
 
-    def test_everything_the_8_km_station_names_is_here(self) -> None:
-        boxes = {name: {s: ([0.0] * 3, [1.0] * 3) for s in sections} for name, sections in (("drum", names_8k.DRUM_SECTIONS),
-                                                                                            ("frame", names_8k.FRAME_SECTIONS))}
-        theirs = {"lights": sh.lights(HERE), "tour_points": sh.tour_points(HERE),
-                  "damage_sections": sh.damage_sections(boxes), "cobra_bays": sh.cobra_bays(HERE)}
-        self.assertEqual(set(self.points), {*theirs, "frames", "spin_rad_s", "cobra_arm", "launch_clearance", "main_docking_bay", "cargo_bay"})
-        theirs["lights"] = [e for e in theirs["lights"] if not e["name"].startswith(rl.DROPPED)]
+    def test_everything_carried_over_is_here(self) -> None:
+        boxes = {name: {s: ([0.0] * 3, [1.0] * 3) for s in sections} for name, sections in (("drum", tiers.DRUM_SECTIONS),
+                                                                                            ("frame", tiers.FRAME_SECTIONS))}
+        theirs = {"lights": carried.lights(), "tour_points": carried.tour_points(), "damage_sections": carried.damage_sections(boxes)}
+        self.assertEqual(set(self.points), {*theirs, "cobra_bays", "frames", "spin_rad_s", "cobra_arm", "launch_clearance", "main_docking_bay",
+                                            "cargo_bay"})
         for key, entries in theirs.items():
-            # The lights the 8 km station names come first, some restyled with a marker; the reference's own follow them.
+            # The lights carried over come first, some restyled with a marker; the reference's own follow them.
             mine_all = self.points[key][: len(entries)] if key == "lights" else self.points[key]
             self.assertEqual([e["name"] for e in mine_all], [e["name"] for e in entries], key)
             for mine, other in zip(mine_all, entries, strict=True):
-                shape = {k: key_shape(v) for k, v in mine.items() if k != "leaves"}
-                if key == "lights" and "marker" not in other:
-                    shape.pop("marker", None)
-                if key == "cobra_bays":  # the reference's bays move their second wave on the track, the 8 km station's do not
-                    self.assertEqual(shape.pop("conveyor", None), "bool", mine["name"])
-                self.assertEqual(shape, {k: key_shape(v) for k, v in other.items() if k != "leaves"}, mine["name"])
+                keys = set(mine) - ({"marker"} if key == "lights" and "marker" not in other else set())
+                self.assertEqual(keys, set(other), mine["name"])
+                for name in ("position", "direction", "look_at", "aabb_min", "aabb_max"):
+                    if name in mine:
+                        self.assertEqual([type(c) for c in mine[name]], [float] * 3, f"{mine['name']} {name}")
 
 
 if __name__ == "__main__":

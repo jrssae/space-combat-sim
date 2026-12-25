@@ -7,7 +7,7 @@ show that the 8 km station lacks:
 * the docking tunnel lit inside from its walls (the red floodlights, the inner doors closing): red throughout, the first third at
   half the strength of the rest so its walls still read, and four warm lamps at the shut inner doors;
 * a white glow in the open space under each of the four arms that cross the docking sphere's face to the tunnel's mouth, and no
-  flood on the face itself (the 8 km station's docking ring floods are left out here);
+  flood on the face itself;
 * a dim white light in each of the four depressions on the docking block's outer edge, where its chamfered ends run between the
   arms, lighting a small patch of the face beside it;
 * four white strobes round the tunnel's mouth (the strobe and flood lights);
@@ -30,7 +30,8 @@ import numpy as np
 from . import station_ref_cargo_doors as cargo_doors
 from . import station_ref_cobra as cobra
 from . import station_ref_collision as sc
-from .station_hardpoints import DRUM, FRAME, NAV_RED, Frames, _marker, _r, _rgb
+from .station_carried import NAV_RED
+from .station_frames import DRUM, FRAME, Frames, marker, rgb, rounded
 
 # Colours: the tunnel's red, the warm floods' white and the strobes'.
 TUNNEL_RED = "#FF0805"
@@ -54,8 +55,6 @@ ARM_GLOW_R, ARM_GLOW_FROM_Z, ARM_GLOW_LIFT_M, ARM_GLOW_RANGE_M, ARM_GLOW_ENERGY 
 BLOCK_CHAMFER = ((80.0, 77.0), (180.0, 34.0))
 BLOCK_TOP_Z, NICHE_DEPTH_M, NICHE_OFF_M = 1291.0, 9.0, 2.0
 NICHE_OUTER_DEG, NICHE_INNER_DEG, NICHE_RANGE_M, NICHE_ENERGY = 35.0, 18.0, 90.0, 2.4
-# The 8 km station's lights this model leaves out: the docking ring's floods, which would land on the sphere's face.
-DROPPED = ("flood_ring_",)
 CORE_ENERGY = 5.0
 CARGO_ENERGY = 3.5
 # The forward band's front lip, where the side lights run round: its radius and z, and how many.
@@ -65,14 +64,14 @@ SIDE_LIP_R, SIDE_LIP_Z, SIDE_LIGHTS = 1160.0, 4330.0, 36
 def _flood(name: str, body: str, at: np.ndarray, aim: np.ndarray, outer: float, inner: float, range_m: float, colour: str,
            energy: float, f: Frames, **extra: object) -> dict:
     d = (np.asarray(aim, dtype=float) - at) / np.linalg.norm(np.asarray(aim, dtype=float) - at)
-    return {"name": name, "kind": "flood", "body": body, "position": f.to(body, at), "direction": _r(d), "outer_deg": outer,
-            "inner_deg": inner, "range_m": range_m, "rgb": _rgb(colour), "energy": energy, **extra}
+    return {"name": name, "kind": "flood", "body": body, "position": f.to(body, at), "direction": rounded(d), "outer_deg": outer,
+            "inner_deg": inner, "range_m": range_m, "rgb": rgb(colour), "energy": energy, **extra}
 
 
 def _point(name: str, kind: str, body: str, at: np.ndarray, colour: str | tuple, radius_m: float, f: Frames, **extra: object) -> dict:
     hexed = colour if isinstance(colour, str) else "#%02X%02X%02X" % tuple(round(255 * c) for c in colour)
     return {"name": name, "kind": kind, "body": body, "position": f.to(body, at), "colour": hexed,
-            "marker": _marker(radius_m, colour), **extra}
+            "marker": marker(radius_m, colour), **extra}
 
 
 def restyle(light: dict) -> dict:
@@ -81,11 +80,11 @@ def restyle(light: dict) -> dict:
     the door openings."""
     name = light["name"]
     if name.startswith("nav_ring_"):
-        return {**light, "marker": {**light["marker"], "rgb": _rgb(NAV_RED)}}
+        return {**light, "marker": {**light["marker"], "rgb": rgb(NAV_RED)}}
     if name.startswith("flood_arm_") and "_aft_core_" in name:
-        return {**light, "rgb": _rgb(WARM_WHITE), "energy": CORE_ENERGY, "marker": _marker(6.0, (1.0, 0.85, 0.6))}
+        return {**light, "rgb": rgb(WARM_WHITE), "energy": CORE_ENERGY, "marker": marker(6.0, (1.0, 0.85, 0.6))}
     if name.startswith("flood_arm_") and "_fore_core_" in name:
-        return {**light, "rgb": _rgb(WARM_WHITE), "energy": CORE_ENERGY}
+        return {**light, "rgb": rgb(WARM_WHITE), "energy": CORE_ENERGY}
     return light
 
 
@@ -185,7 +184,7 @@ def cargo_floods(skin: object, f: Frames) -> list[dict]:
         at, _ = skin.drop((x, 700.0, z), (0.0, 1.0, 0.0), 1.0)
         at = at - np.array([0.0, 1.5, 0.0])
         out.append(_flood(f"cargo_flood_{k + 1}", FRAME, at, (x * 1.6, 450.0, z + 60.0), 32.0, 16.0, 700.0, WARM_WHITE, CARGO_ENERGY, f,
-                          marker=_marker(5.0, (1.0, 0.8, 0.5))))
+                          marker=marker(5.0, (1.0, 0.8, 0.5))))
     return out
 
 
@@ -234,4 +233,4 @@ def extra(skins: Mapping[str, object], bays: list[dict], f: Frames) -> list[dict
             + cargo_floods(skins[FRAME], f) + cargo_bay_lights(skins[FRAME], f) + side_lights(drum, f))
 
 
-__all__ = ["DROPPED", "STROBE_ON_S", "STROBE_PERIOD_S", "extra", "restyle"]
+__all__ = ["STROBE_ON_S", "STROBE_PERIOD_S", "extra", "restyle"]

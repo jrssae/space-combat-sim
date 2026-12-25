@@ -24,7 +24,7 @@ from tools.procgen.parts import station_ref_cargo_doors as cargo
 from tools.procgen.parts import station_ref_cobra as cobra
 from tools.procgen.parts import station_ref_docking as dock
 from tools.procgen.parts import station_ref_grid_bays as grid_bays
-from tools.procgen.parts.station_hardpoints import _arm_turn
+from tools.procgen.parts.station_frames import arm_turn
 from tools.procgen.tests.test_babylon5_station_ref import BUILT, WHY_NOT, _built, quick_build
 from tools.refview import hull_gates
 
@@ -252,7 +252,7 @@ class StationFlickerTests(unittest.TestCase):
         xs, zs = np.meshgrid(np.arange(-hx + 1.0, hx - 1.0, 0.25), np.arange(-hz + 1.0, hz - 1.0, 0.25))
         cells = np.stack([xs.ravel(), zs.ravel()], axis=1)
         for angle in cobra.ARMS:
-            turn = _arm_turn(angle)
+            turn = arm_turn(angle)
             local = corners @ turn  # across the arm, out from the axis, along it
             local[:, :, 2] -= cobra.FIRST_CENTRE_Z
             top = ((normals @ turn[:, 1] > 0.99) & (local[:, :, 1].min(axis=1) > cobra.PANEL_R[0])

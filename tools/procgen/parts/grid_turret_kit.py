@@ -68,7 +68,7 @@ def fine_style(panel_m: float, noise_m: float = 1.5) -> Style:
     s = EARTH_ALLIANCE_STATION
     finish = dict(s.extra.get("metal_finish", {}))
     finish.update({"panel_m": panel_m, "noise_m": noise_m})
-    extra = {k: v for k, v in s.extra.items() if k not in ("planar_detail", "wear_scale")}
+    extra = {k: v for k, v in s.extra.items() if k != "wear_scale"}
     extra.update({"metal_finish": finish, "rivets": 0.3})
     return dataclasses.replace(s, panel_size_m=panel_m, panel_line_width_m=0.06, groove_depth_m=0.012, hatch_depth_m=0.004,
                                edge_wear_width_m=0.04, grime_scale_m=1.0, extra=extra)

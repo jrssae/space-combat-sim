@@ -1,6 +1,6 @@
 class_name StationHardpoints
 extends RefCounted
-## The station's hardpoints as its generator writes them (M7-T05, D72; `tools/procgen/parts/station_hardpoints.py`): the Cobra bays'
+## The station's hardpoints as its generator writes them (M7-T05, D72; `tools/procgen/parts/station_ref_points.py`): the Cobra bays'
 ## launch positions, the main docking bay (in the drum) and the cargo bay (zero-gravity, on the spine between the bow's forks), the lights,
 ## the tour points and the damage sections. The defense grid's mounts are data of their own (`use_grid_layout`,
 ## `data/station/grid_mounts.json`), so a mount moves without a rebuild of the station.

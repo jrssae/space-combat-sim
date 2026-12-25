@@ -127,7 +127,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T78](m10/T78.md) | E | The target box's wireframe for every ship (Q74, Q120) | T65, T18 | Opus | in progress |
 | [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces in the model flicker in the interior view; found with `core/coplanar.py` (T67) and set apart as T67 did the capitals', the cockpit and interior parts first; the outside keeps the 90 % rule; before and after shots from the cockpit camera | - | Opus | done |
 | [T80](m10/T80.md) | G | ITF review (Q75) | - | Sonnet | done |
-| [T81](m10/T81.md) | A | Red lamps on the Omega's bay posts (Q75, Q253) | T67, T68 | Opus | not started |
+| [T81](m10/T81.md) | A | Red lamps on the Omega's bay posts (Q75, Q253) | T67, T68 | Opus | in progress |
 | [T82](m10/T82.md) | A | Babylon 5 at its full size: the wide cylinder 5 miles (Q75, replaced 2026-12-14) | - | Opus | not needed (superseded by T141) |
 | [T83](m10/T83.md) | G | Godot 4.8 evaluation (Q75) | - | Opus | not needed (Godot 4.8 adopted by M9.6) |
 | [T84](m10/T84.md) | A | Hyperion follow-up (Q75) | T22 | Opus | not needed (built in T22) |
@@ -165,14 +165,14 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | in progress |
 | [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | in progress |
 | [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Opus | in progress |
-| [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | not started |
-| [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | not started |
+| [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | in progress |
+| [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | in progress |
 | [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Opus | in progress |
-| [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | not started |
+| [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | in progress |
 | [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | in progress |
 | [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | not started |
 | [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | in progress |
-| [T36](m10/T36.md) | F | Vorlon transport, 100 m, with its petals (Q49, Q215) | T06, T19, T62 | Fable | not started |
+| [T36](m10/T36.md) | F | Vorlon transport, 100 m, with its petals (Q49, Q215) | T06, T19, T62 | Fable | in progress |
 | [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | not started |
 | [T38](m10/T38.md) | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
 | [T39](m10/T39.md) | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
@@ -236,7 +236,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T148](m10/T148.md) | A | The reference STL as the model: a license audit of every STL, then an A/B on the strike carrier (STL mesh edited for the game vs T122's rebuild) | T122 | Opus | done |
 | [T149](m10/T149.md) | A | Every camera shot (the tour, launch, docking and gate shots) reframed for the reference Babylon 5, scored by the shot reviewer against the show | T140, T141, T146 | Opus | in progress |
 | [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed and cannons restyled for the model, reviewed against the show first | T140 | Fable | done |
-| [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled: what the reference Babylon 5 still uses moved to its own modules, the rest removed with its tests | T141 | Opus | paused |
+| [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled: what the reference Babylon 5 still uses moved to its own modules, the rest removed with its tests | T141 | Opus | in progress |
 | [T152](m10/T152.md) | A | The raider fighter at its model's scale: 16 m long (16.0 x 34.7 x 3.3 m), engines scaled to keep today's performance | | Fable | done |
 | [T153](m10/T153.md) | A | The jump gate shots that break the shot rules (an all-black frame, all-vortex takes, a take under 1 s), lifted toward the show | | Opus | in progress |
 | [T154](m10/T154.md) | A | Capital ships steer around rocks; the civilian escort's carrier keeps out of the asteroid fields | T122 | Opus | in progress |
@@ -249,7 +249,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T161](m10/T161.md) | A | Tests that fail only under load: the core snapshot's flip, the liner visit's config read, a rebase timing test | | Opus | done |
 | [T162](m10/T162.md) | A | The main menu's backdrop in the new Cobra bay (T140's hall on the reference Babylon 5) in place of M7's hangar | T140 | Opus | done |
 | [T163](m10/T163.md) | A | The target menu's "see more": at most 8 entries a ring, More opens a list grouped by target group and sorted by distance | | Opus | done |
-| [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges: an inner wall and torn-metal faces on the cuts (Q174) | T11 | Opus | not started |
+| [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges: an inner wall and torn-metal faces on the cuts (Q174) | T11 | Opus | in progress |
 | [T165](m10/T165.md) | A | Every list menu wraps: down from the bottom row returns to the top and up from the top to the bottom (Q177) | T163 | Opus | in progress |
 | [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | done |
 | [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | in progress |
@@ -270,7 +270,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
 | [T183](m10/T183.md) | A | A ship's own jump point is twice as wide as the ship is wide or high, and open 20 s or until it is through plus 8 s (Q211) | T174, T181 | Opus | in progress |
 | [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | in progress |
-| [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a jumpgate's vortex and destroys the ships too close to it (Q224) | T35, T183 | Opus | not started |
+| [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a jumpgate's vortex and destroys the ships too close to it (Q224) | T35, T183 | Opus | in progress |
 | [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | in progress |
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | in progress |
 | [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not started |
@@ -286,7 +286,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T203](m10/T203.md) | A | Allied capitals keep apart (Q304) | T201 | Opus | in progress |
 | [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | in progress |
 | [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | in progress |
-| [T206](m10/T206.md) | A | A ship calls its jump to its allies (Q317) | T204, fleet logic | Opus | not started |
+| [T206](m10/T206.md) | A | A ship calls its jump to its allies (Q317) | T204, fleet logic | Opus | in progress |
 | [T207](m10/T207.md) | A | The player's own jump point: autopilot target (Q319) | T201 | Opus | in progress |
 | [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | in progress |
 | [T209](m10/T209.md) | F | Big ships stay inside the vortex (Q319) | - | Opus | in progress |
@@ -300,7 +300,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T217](m10/T217.md) | A | One group at a time has the way into a gate | T116 | Opus | in progress |
 | [T218](m10/T218.md) | A | Recalled fighters always dock and can launch again | T116, T210 | Opus | in progress |
 | [T219](m10/T219.md) | A | A ship's own jump point is four times as wide as its larger side | T183, T209 | Opus | in progress |
-| [T220](m10/T220.md) | A | Escorts fly round their ship, by wings out, and clear of its turns (Q349) | T218 | Opus | not started |
+| [T220](m10/T220.md) | A | Escorts fly round their ship, by wings out, and clear of its turns (Q349) | T218 | Opus | in progress |
 | [T221](m10/T221.md) | A | A fleet shares jump points that keep their size (Q334) | T46, T219 | Opus | in progress |
 | [T222](m10/T222.md) | A | A hurt Starfury always gets its turn at the station bay, on macOS too | T218 | Opus | in progress |
 | [T223](m10/T223.md) | A | The flashing walls at the section cuts of the Sharlin, Nova, Primus and Omega | T22 | Opus | in progress |
@@ -310,7 +310,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |
 | [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62; the Starfury's generator and style | Fable | in progress |
 | [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | in progress |
-| [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | not started |
+| [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | in progress |
 | [T53](m10/T53.md) | F | EA Asimov liner (Q84): the hull, its rotating band, a shuttle bay for two and four docking collars, AI shuttles docking and a player test scenario; liners in free-flight traffic (Q85) | T19, T62 | Fable | in progress |
 | T54 | F | not needed: reference removed by the maintainer, 2026-11-20 | - | - | not needed |
 | [T55](m10/T55.md) | F | EA construction tender | T19, T62 | Fable | done |

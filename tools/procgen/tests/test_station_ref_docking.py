@@ -11,7 +11,7 @@ import numpy as np
 from tools.procgen.parts import station_ref_collision as rc
 from tools.procgen.parts import station_ref_docking as dock
 from tools.procgen.parts import station_ref_points as rp
-from tools.procgen.parts.station_hardpoints import Frames
+from tools.procgen.parts.station_frames import Frames
 
 HERE = Frames(np.zeros(3), np.zeros(3))
 # A wall panel the size of the model's, mapped onto a corner of the atlas.

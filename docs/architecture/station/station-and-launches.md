@@ -245,7 +245,6 @@ data/scenarios/station_launch.json  the player on Alpha 3 with three wingmen
 
 ```
 tools/procgen/core/pieces.py          Tier, write_tiered_piece, clip_mesh: a piece written as runs of its sections, an atlas each
-tools/procgen/core/station_tiles.py   fine_tiles (16 m mosaic, high with relief, low without), panel_tiles (128 m): 2 x 2 variants each
 assets/shaders/station_hull.gdshader  atlas + both tiles in the piece's space; a hashed variant and orientation per tile cell
 src/rendering/station_hull_material.gd StationHullMaterial: a surface whose world_detail says shader: station; swaps both sets
 manifest pieces.<p>.mesh.tiers[]      name, sections, texel_m, atlas_px, area_m2; surfaces hull_<tier>; sections in the tier's files
@@ -263,8 +262,7 @@ manifest pieces.<p>.mesh.tiers[]      name, sections, texel_m, atlas_px, area_m2
   and grime per 6 to 32 m panel). Their colour maps are data (red the albedo factor, green the roughness shift, blue the
   cavity). Each tile cell takes one of four variants and one of eight orientations from a hash of the cell, and every variant's
   border is a seam, so nothing repeats visibly and neighbours meet on a seam; `textureGrad` keeps the mip level continuous.
-  Texels the bake marks in the ORM map's unused occlusion channel (the Cobra arms' slanted facets, `planar_detail` in the
-  style) take the tiles flat in their own facet instead, so the plating is not sheared. The clear coat follows the atlas's
+  Texels a bake marks in the ORM map's unused occlusion channel (a style's `planar_detail`; no asset sets it now) take the tiles flat in their own facet instead, so the plating is not sheared. The clear coat follows the atlas's
   roughness only, so the sun's glint stays one sheen.
 - **Two sets at full resolution.** `settings.texture_detail` swaps the atlas (`detail.low`, the layouts' major seams only) and the
   fine tile (`world_detail.low`, the mosaic without relief); the panel tile is shared. Both sets keep full resolution (the
@@ -285,24 +283,26 @@ manifest pieces.<p>.mesh.tiers[]      name, sections, texel_m, atlas_px, area_m2
   `cargo_bay_red_*` hardpoint (the docking bay's on the drum's axis, so the turn does not move them) in the `LightRig`'s
   competition; `InteriorZones` (trigger volumes in the docking bay's tunnel and void and the cargo bay) moves a ship onto the
   interior layer the key star leaves out (`InteriorLight`, §7.3) and back as it leaves (`test_bay_lights`).
-- **Tests.** `test_babylon5_station_ref` (tiers, the budget), `test_station_tiles`, `test_station_sections` (the cut and its
+- **Tests.** `test_babylon5_station_ref` (tiers, the budget), `test_station_sections` (the cut and its
   skirts), GUT `test_station_hull_material`.
 
-### §20.7 The generator and its collision (D72, D73; T03 to T05, T19, T21, T22, T25, T32, T43)
+### §20.7 The generator and its collision (D72, D73; T03 to T05, T19, M10-T141, M10-T151)
 
-The 8 km generator, `tools/procgen/assets/babylon5_station.py` (removed in M10-T141), and its scaled copy are gone: the game's station is
-`babylon5_station_ref`, converted from a reference model, its sections and tiers named as below (`parts/station_tiers.py`). The 8 km
-station's parts listed here remain until M10-T151 untangles them; what follows describes them as they were built.
+The game's station is `babylon5_station_ref`, converted from a reference model. The 8 km generator it replaced went in M10-T141 and its
+parts in M10-T151; how they were built is in `docs/history/assets-station-8km.md`. What the reference carries over from it (the
+approved lights and tour stops, the wings' and the damage sections' names) is data in `parts/station_carried.py`.
 
 ```
-tools/procgen/parts/station.py             the shapes: drum, Cobra arms, vanes, reactor, cargo modules
-tools/procgen/parts/station_spine.py       the dorsal spine, command section and bow lofted through the STL's sections (T22)
-tools/procgen/parts/station_tower.py       the bow's rook tower for I5; station_recess.py the heavy cannons' recesses (T43)
-tools/procgen/parts/station_detail.py      the main docking bay (T25), the cargo bay (T05, T21, T32), the grid plinths
-tools/procgen/parts/station_layouts.py     seams, paint patterns and windows; styles/earth_alliance_station.py the paint and metal
-tools/procgen/parts/station_hardpoints.py  data only: Cobra bays, docking and cargo bays, 23 grid mounts, lights, tour points, sections
-tools/procgen/parts/station_props.py       door leaves and near-only props (core/near_props.py); station_collision.py shapes per section
-tools/procgen/parts/station_fidelity.py    the per-part section planes against the STL (tools/refview/sections.py)
+tools/procgen/assets/babylon5_station_ref.py  the pieces, their cut planes, atlases and budgets
+tools/procgen/parts/station_ref.py            the model turned into the station frame; station_ref_maps.py its maps packed into the atlases
+tools/procgen/parts/station_tiers.py          the sections' names and texel tiers
+tools/procgen/parts/station_frames.py         Frames: the station frame and the pieces'; the arms' turns, a light's marker
+tools/procgen/parts/station_carried.py        what is carried over: lights, floods, tour stops, wings, damage sections
+tools/procgen/parts/station_ref_points.py     the hardpoints on this model's skin; station_ref_lights.py the lights it adds and restyles
+tools/procgen/parts/station_ref_collision.py  its shapes; station_ref_shapes.py fits them
+tools/procgen/parts/station_ref_cobra.py      the Cobra doors and bays (station_ref_cobra_hall.py); station_ref_docking.py and
+                                              station_ref_cargo_doors.py the bays' doors; station_ref_grid_bays.py the guns' bays
+tools/procgen/parts/station_ref_props.py      what those props share: swatches, atlas maps, the leaves' names
 tools/procgen/core/collision.py            compound collision from parts (T03): Shape, Budget, merge_to_budget, coverage, skin_coverage
 tools/procgen/core/sections.py             a piece clipped into sections that tile it (T19); core/detail_layer.py the shared fine tile
 src/world/collision_pieces.gd              CollisionPieces (pure): the manifest's collision section; CollisionBodies.build: a piece's body
@@ -310,33 +310,24 @@ src/world/station_hardpoints.gd            StationHardpoints: the hardpoints for
 src/rendering/piece_sections.gd            PieceSections (pure): sections and props, the props' ranges; RenderPiece draws them
 ```
 
-- **Shape.** 8 km along z, the bow at -z, in two pieces: `frame` (still) and `drum` (turning, its frame on the axis, at least 8 m
-  from the frame). Built from the measurements in `docs/assets-station.md`, never from the references. The 90% rule holds: top,
-  side and front silhouettes 0.954 to 0.970 against the STL, L/W/H within 0.1%, and every part seen up close (the Cobra arms,
-  both bays, the spine, the command section, the bow recesses) passes its section planes at IoU >= 0.90
-  (`test_station_fidelity`; scores in `docs/assets-station.md`).
-- **Sections (T19).** The drum in 12 and the frame in 16 (`DRUM_PLANES`, `FRAME_PLANES`), cut on the hull's own joints; each is its
+- **Shape.** About 20.5 km along z, the bow at -z, in two pieces: `frame` (still) and `drum` (turning, its frame on the axis).
+- **Sections (T19).** The drum in 12 and the frame in 16 (`DRUM_PLANES_8K`, `FRAME_PLANES_8K`), cut on the hull's own joints; each is its
   own glb with its origin on the axis, a 6 m skirt in its cut planes hiding cracks between neighbours at different levels of
-  detail, and its own atlas tier (§20.6). Props (door leaves, gantries, window frames, the airlock leaves) are instanced per section
+  detail, and its own atlas tier (§20.6). Props (door leaves, the launch halls and their carriages, the airlock leaves) are instanced per section
   with small atlases of their own and drawn within their kind's range (`PropKind.near_m`).
 - **Collision (T03, D73).** Each part names a box, a capsule or the hull of its points; a piece's shapes are merged down to the
   budget (192 a piece for the station, 32 points a hull), written into `collision.pieces` with a hit volume per shape, and checked
-  against the render mesh (`coverage`: the largest gap and excess). The station's shapes are cut at the section planes, the bays'
-  never merged, so the docking tunnel, the halls under the launch doors and the cargo bay stay open (tested with a Starfury's and a
-  pod's boxes). The game builds one body per piece (`CollisionBodies`) and the core's surfaces from the same hulls (§20.1).
+  against the render mesh (`coverage`: the largest gap and excess). The station's shapes are cut at the section planes, and
+  those round the docking tunnel and the cargo bay never reach into them, so both stay open (`test_station_ref_points`). The game builds one body per piece (`CollisionBodies`) and the core's surfaces from the same hulls (§20.1).
   M8-T07 folded M10-T19's second builder into this one: the carrier's makers (`box_around`, `capsule_between`), moves and
   mirrors, `ring_sectors`, `prism_points` and `skin_coverage` (coverage against sampled skin) are here, and the carrier writes
   the same section (§19.18).
-- **Hardpoints.** 24 `cobra_bay_<wing>_<door>` (door, its leaves' slide, rail, release, pose, the second row's staging path), `cobra_arm`,
-  `launch_clearance`, `main_docking_bay_*` (drum frame), `cargo_bay_*`, D75's 23 mounts, the lights, 8 tour points and 11 damage
-  sections; `StationHardpoints` reads them and every M7 system places from it.
-- **The bays.** The main docking bay is the STL's, its mouth scaled to 80 m: a stepped cross-shaped mouth, a red-lit tunnel of
-  receding frames and the inner airlock's sliding leaves (T25); the cargo bay a roofed box between the bow's forks in gray metal lit
-  red (T21, T32).
-- **Tests.** Python `test_collision`, `test_babylon5_station_ref`, `test_station_hardpoints` (the bays as parts),
-  `test_station_fidelity`, `test_station_sealed`, `test_coplanar_overlaps`, `test_station_tower`, `test_grid_heavy_cannon`,
-  `test_grid_interceptor_battery`; GUT `test_collision_pieces`, `test_station_hardpoints`, `test_piece_sections`,
-  `test_station_sections`.
+- **Hardpoints.** 24 `cobra_bay_<wing>_<door>` (door, its leaves' slide, rail, release, pose, the second wave's staging path), `cobra_arm`,
+  `launch_clearance`, `main_docking_bay_*` (drum frame), `cargo_bay_*`, the lights, 8 tour points and 11 damage
+  sections; `StationHardpoints` reads them and every M7 system places from it. D75's 23 mounts are `data/station/grid_mounts.json`.
+- **Tests.** Python `test_collision`, `test_babylon5_station_ref`, `test_station_ref_*`, `test_section_fidelity` (the section
+  check), `test_coplanar_overlaps`, `test_grid_heavy_cannon`, `test_grid_interceptor_battery`; GUT `test_collision_pieces`,
+  `test_station_hardpoints`, `test_piece_sections`, `test_station_sections`.
 
 ### §20.8 The Cobra hall behind the menu (D77, Q182, Q183)
 

@@ -13,7 +13,7 @@ from tools.procgen.parts import station_ref as ref
 from tools.procgen.parts import station_ref_cobra as cobra
 from tools.procgen.parts import station_ref_cobra_hall as hall
 from tools.procgen.parts import station_ref_points as rp
-from tools.procgen.parts.station_hardpoints import Frames, _arm_turn
+from tools.procgen.parts.station_frames import Frames, arm_turn
 
 HERE = Frames(np.zeros(3), np.zeros(3))
 # A Starfury's bounds in its own frame (-z its nose, +y its top), as the game's mesh gives them.
@@ -257,7 +257,7 @@ class OpeningTests(unittest.TestCase):
     def _skin(self) -> ref.Faces:
         """A flat plate over the starboard arm's row at the plate's radius, a panel over each hatch and a stray triangle in the
         hall's space, in the station frame."""
-        turn = _arm_turn(0.0)
+        turn = arm_turn(0.0)
         tris = []
         xs, zs = np.linspace(-37.0, 37.0, 9), np.linspace(2760.0, 3080.0, 33)
         for x0, x1 in zip(xs[:-1], xs[1:], strict=True):
@@ -278,12 +278,12 @@ class OpeningTests(unittest.TestCase):
 
     def test_the_plate_is_cut_round_each_opening_and_the_rest_kept(self) -> None:
         skin = self._skin()
-        plate = np.isclose((skin.positions.mean(axis=1) @ _arm_turn(0.0))[:, 1], cobra.PLATE_R, atol=0.05)
+        plate = np.isclose((skin.positions.mean(axis=1) @ arm_turn(0.0))[:, 1], cobra.PLATE_R, atol=0.05)
         whole = self._area(ref.Faces(skin.positions[plate], skin.normals[plate], skin.uvs[plate], skin.home[plate]))
         out = cobra.open_hatches(skin, np.zeros(3))
         hx, hz = cobra.OPEN_HALF
         self.assertAlmostEqual(self._area(out), whole - 6 * 4.0 * hx * hz, delta=0.5)
-        local = out.positions.mean(axis=1) @ _arm_turn(0.0)
+        local = out.positions.mean(axis=1) @ arm_turn(0.0)
         for z in cobra.door_centres():
             inside = (np.abs(local[:, 0]) < hx - 0.01) & (np.abs(local[:, 2] - z) < hz - 0.01)
             self.assertFalse(inside.any(), "nothing left in the opening")

@@ -1,4 +1,4 @@
-"""Per-part section check (M7-T21, docs/agent-workflow.md, "STL fidelity"): the section compare in ``tools/refview/sections.py`` on
+"""Per-part section check (docs/agent-workflow.md, "STL fidelity"): the section compare in ``tools/refview/sections.py`` on
 small solids."""
 
 from __future__ import annotations

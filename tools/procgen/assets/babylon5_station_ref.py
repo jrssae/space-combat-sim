@@ -51,7 +51,7 @@ from ..parts import station_ref_docking as docking
 from ..parts import station_ref_grid_bays as grid_bays
 from ..parts import station_ref_maps as maps_
 from ..parts import station_ref_points as rp
-from ..parts.station_hardpoints import Frames
+from ..parts.station_frames import Frames
 from ..parts.station_tiers import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"

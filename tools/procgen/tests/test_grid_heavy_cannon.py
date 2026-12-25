@@ -15,7 +15,7 @@ from tools.procgen.assets import grid_heavy_cannon as gun
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Mesh
-from tools.procgen.parts.station import signed_volume
+from tools.procgen.parts.starfury import signed_volume
 
 SPEC = gun.DEFAULT_SPEC
 

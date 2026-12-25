@@ -15,7 +15,7 @@ from tools.procgen.parts import station_ref_cargo_doors as cargo
 from tools.procgen.parts import station_ref_collision as rc
 from tools.procgen.parts import station_ref_docking as dock
 from tools.procgen.parts import station_ref_points as rp
-from tools.procgen.parts.station_hardpoints import Frames
+from tools.procgen.parts.station_frames import Frames
 
 HERE = Frames(np.zeros(3), np.zeros(3))
 TILE = dock.WallTile((0.25, 0.5), (0.01 / 145.4, 0.0), (0.0, 0.01 / 120.7), 120.7, 145.4)

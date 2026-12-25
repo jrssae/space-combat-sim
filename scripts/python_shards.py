@@ -84,7 +84,6 @@ WEIGHTS: dict[str, float] = {
     "test_asset_parts": 21,  # estimated, until it has run on CI
     "test_planet": 21,
     "test_brakiri_falkosi": 45,
-    "test_station_sealed": 21,
     "test_drazi_sky_serpent": 20,
     "test_brakiri_bokmai_recipe": 19,
     "test_station_ref_cobra": 18,

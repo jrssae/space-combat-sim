@@ -30,8 +30,8 @@ import numpy as np
 
 from ..core.geometry import Material, Mesh
 from ..core.near_props import PropGroup, PropKind
-from . import station_props as sp
 from . import station_ref_collision as sc
+from .station_ref_props import airlock_leaf_kind
 from ..core.portable_math import hypot
 
 FRAME_PITCH_M = 20.0  # the model's tunnel frames, middle to middle
@@ -90,8 +90,8 @@ DOCKING = LeafSpec(LEAF_HALF_X, LEAF_FAR, LEAF_HALF_Z, TOOTH_PERIOD, TOOTH_DEPTH
 
 
 def kind(upper: bool) -> str:
-    """The 8 km station's names, so the game's ``AirlockLeaves`` finds them."""
-    return sp.airlock_kind(upper)
+    """The names the game's ``AirlockLeaves`` finds the leaves by."""
+    return airlock_leaf_kind(upper)
 
 
 def seam_line(spec: LeafSpec = DOCKING) -> list[tuple[float, float]]:

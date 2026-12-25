@@ -1,20 +1,21 @@
 """The resized EA craft through Babylon 5's main docking bay (M10-T70, the Panama T71), and the Centauri shuttle and the Minbari
 Flyer that dock there (M10-T58, Q99): each hull's real collision boxes, swept along the mouth's axis (the same x, y silhouette all
-the way), must stay clear of the mouth's outline with a margin to spare. The Centauri shuttle flies in with its wings folded."""
+the way), must stay clear of the mouth's outline with a margin to spare. The Centauri shuttle flies in with its wings folded. The
+outline is the one the game keeps its list of docking ships by (`DockingBayFit.LIST_OPENING`), tighter than the station's mouth."""
 from __future__ import annotations
 
 import itertools
 import json
+import re
 import unittest
 from pathlib import Path
 
 import numpy as np
 
-from tools.procgen.parts import station_detail as sd
-
 REPO = Path(__file__).resolve().parents[3]
 ROOT = REPO / "assets" / "generated"
 FOLDS = REPO / "data" / "ships" / "wing_folds.json"
+BAY_FIT = REPO / "src" / "world" / "docking_bay_fit.gd"
 # Craft id -> least clearance (m) wanted when flown level and centred, and when off by the offsets below.
 CRAFT = {"ea_shuttle": (9.0, 7.0), "ea_atmo_shuttle": (5.0, 2.0), "ea_construction_tender": (12.0, 10.0),
          "ea_panama": (6.0, 3.5),  # the Panama at 20 m tall (M10-T71)
@@ -25,6 +26,23 @@ CRAFT = {"ea_shuttle": (9.0, 7.0), "ea_atmo_shuttle": (5.0, 2.0), "ea_constructi
 FOLDED = ("centauri_shuttle",)
 OFFSETS = [(dx, dy) for dx in (-2.0, 0.0, 2.0) for dy in (-2.0, 0.0, 2.0)]
 ROLLS_DEG = (-2.0, 0.0, 2.0)
+
+
+def list_opening() -> np.ndarray:
+    """The outline of the bay that keeps the list of ships that dock, from the game's source: x across, y up."""
+    listed = re.search(r"const LIST_OPENING: Array\[Vector2\] = \[(.*?)\]\n", BAY_FIT.read_text(encoding="utf-8"), re.S)
+    if listed is None:
+        raise AssertionError(f"no LIST_OPENING in {BAY_FIT.name}")
+    return np.array([[float(x), float(y)] for x, y in re.findall(r"Vector2\(([-\d.]+), ([-\d.]+)\)", listed[1])])
+
+
+def contains(outline: np.ndarray, x: float, y: float) -> bool:
+    """Whether a point lies inside an outline (even-odd)."""
+    inside = False
+    for (x0, y0), (x1, y1) in zip(outline, np.roll(outline, -1, axis=0), strict=True):
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+            inside = not inside
+    return inside
 
 
 def fold_deg(craft: str) -> float:
@@ -97,7 +115,7 @@ def clearance(shadows: list[np.ndarray], outline: np.ndarray, dx: float = 0.0, d
     best, where = np.inf, np.zeros(2)
     for pts in shadows:
         poly = hull2d(pts @ rot.T + [dx, dy])
-        inside = [sd.contains(outline, float(x), float(y)) for x, y in poly]
+        inside = [contains(outline, float(x), float(y)) for x, y in poly]
         gaps = seg_dist(poly, a, b)
         gap = min(float(gaps.min()), float(seg_dist(outline, poly, np.roll(poly, -1, 0)).min()))
         if not all(inside) or crossing(poly, outline):
@@ -109,7 +127,8 @@ def clearance(shadows: list[np.ndarray], outline: np.ndarray, dx: float = 0.0, d
 
 class TestEaCraftThroughTheMainBay(unittest.TestCase):
     def test_each_resized_craft_clears_the_mouth_with_a_margin(self) -> None:
-        outline = np.array(sd.opening())
+        outline = list_opening()
+        self.assertEqual(outline.shape, (16, 2))
         for craft, (centred, shifted) in CRAFT.items():
             path = ROOT / craft / "hardpoints.json"
             if not path.exists():

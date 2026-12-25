@@ -227,9 +227,8 @@ The Babylon 5 station, the game's only one, built from a reference model (Chris 
 `assets/source/babylon5_classic`, Git LFS; `assets/babylon5_station_ref.py` has the details): about 20.5 km, two pieces, `frame`
 (stationary) and `drum` (turns about the long axis; its frame sits on the axis at the manifest's `pivot`, with `axis` and
 `spin_rad_s`), cut into the 8 km station's named sections and tiers (`parts/station_tiers.py`), with the collision shapes and
-hardpoints measured from the model at build time (`parts/station_ref_*.py`). The 8 km generated station is gone; some of its parts
-(`parts/station.py`, `station_layouts.py`, `station_collision.py`, `station_fidelity.py`, `core/station_tiles.py`) remain until
-they are untangled.
+hardpoints measured from the model at build time (`parts/station_ref_*.py`). What it carries
+over from the 8 km station it replaced (the lights, the tour's stops, the wings' names) is data in `parts/station_carried.py`.
 
 ## `sfx_combat`
 
