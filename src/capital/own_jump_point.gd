@@ -63,6 +63,7 @@ var _pool: JumpPointPool = null
 var _shots: OwnJumpShots = null
 var _leave: CarrierLeave = null
 var _call_s: float = 0.0
+var _field_said: String = ""  # the last word on an asteroid field that keeps a called point shut
 var _running: bool = false  # the autopilot is past its line-up
 var _crosses_s: float = 0.0  # when the ship should cross the mouth, s into PASSING
 var _assist_before: bool = true
@@ -145,6 +146,9 @@ func open() -> String:
 	if not own.jump_drive.is_ready(now_s):
 		return "the drive needs %.0f s" % ceilf(own.jump_drive.left_s(now_s))
 	if stage == Stage.SHUT:
+		_field_said = JumpFields.refusal(own, OwnJumpCourse.mouth_of(own, services.world.rest_velocity()))
+		if not _field_said.is_empty():
+			return _field_said
 		ship = own
 		_call_crew()
 		call.begin(ship, _leave, CapitalBrains.of(services.world))
@@ -156,12 +160,10 @@ func open() -> String:
 
 # The point opens ahead of the bow, and the ship goes in with those that were called.
 func _open_now() -> String:
-	var own: CapitalShip = ship
-	var ahead: Vector3 = -own.global_basis.z
-	var mouth: Vector3 = own.global_transform * (own.jump_anchor["position"] as Vector3) \
-			+ OwnJumpCourse.lead(own, own.linear_velocity - services.world.rest_velocity(), JumpRun.mouth_m(own))
-	point = _pool.open_with(Transform3D(Basis.looking_at(-ahead, own.global_basis.y), mouth), _fit_of(own), JumpVortex.Direction.DEPARTURE,
-			JumpPointPool.BY_RULE, own)
+	var why: String = JumpFields.refusal(ship, OwnJumpCourse.mouth_of(ship, services.world.rest_velocity()))
+	if not why.is_empty():
+		return why  # called still: it opens as soon as there is room
+	point = _pool.open_with(OwnJumpCourse.mouth_of(ship, services.world.rest_velocity()), OwnJumpCourse.fit_of(ship), JumpVortex.Direction.DEPARTURE, JumpPointPool.BY_RULE, ship)
 	if point == null:
 		_end()
 		return "not now"
@@ -320,8 +322,10 @@ func _step_call(delta: float) -> void:
 	elif _call_s >= CALL_EVERY_S:
 		_call_s = 0.0
 		_call_crew()
-		if not call.is_waiting() and _open_now().is_empty():
-			said.emit("jump point: opening, going in")
+		var why: String = _field_said if call.is_waiting() else _open_now()
+		if stage >= Stage.OPEN or why != _field_said:
+			said.emit("jump point: %s" % ("opening, going in" if why.is_empty() else why))
+			_field_said = why
 
 
 # The point waits for the pilot: open, or flown into by hand, or out of time.
@@ -453,7 +457,7 @@ func _come_back() -> void:
 	seat.reset_to(xform)
 	ship.linear_velocity = velocity
 	ship.jump_drive.charge()
-	point = _pool.open_with(at, _fit_of(ship), JumpVortex.Direction.ARRIVAL, JumpPointPool.BY_RULE, ship)
+	point = _pool.open_with(at, OwnJumpCourse.fit_of(ship), JumpVortex.Direction.ARRIVAL, JumpPointPool.BY_RULE, ship)
 	point.hold_by(ship, OwnJumpCourse.hold_range_m(ship.jump_hold_range_m(), ship.half_extents().z, JumpRun.mouth_m(ship)))
 	came_along = wing.away.size()
 	stayed = _leave.crew().size() if _leave != null else 0
@@ -534,10 +538,6 @@ func _enter(next: Stage) -> void:
 
 func _flown() -> CapitalShip:
 	return services.own_ship.flown() if services != null and services.own_ship != null else null
-
-
-static func _fit_of(own: CapitalShip) -> VortexFit:
-	return VortexFit.for_ship(own.widest_m(), own.length_m())
 
 
 # The point is kept open and takes the ship down as it crosses the mouth, whoever flies it.

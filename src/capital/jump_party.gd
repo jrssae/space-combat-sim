@@ -14,6 +14,8 @@ extends RefCounted
 const STEP_S: float = 0.1
 ## Those no point has room or time for yet are shared out again this much later, s, while one is still to open.
 const AGAIN_S: float = 2.0
+## An opener that had to turn waits this much longer, s.
+const TURNED_S: float = 25.0
 ## Why an opener does not open yet (`CapitalBrains.refused`).
 const WAITS: StringName = &"waits_for_its_fleet"
 
@@ -116,6 +118,15 @@ func opened(lead: CapitalShip, point: JumpVortex, leave: CarrierLeave) -> void:
 	_ships.erase(lead)
 	for ship: CapitalShip in share.lanes.keys():
 		_go_in(ship, share)
+
+
+## `lead` turns off an asteroid field to open its point: the others have further to go, so it waits longer for them.
+func turns(lead: CapitalShip) -> void:
+	var share: JumpShare = share_of(lead)
+	if share != null and share.more_s < TURNED_S:
+		share.more_s = TURNED_S
+		for ship: Variant in _late:
+			(_late[ship] as Array).erase(lead)
 
 
 ## `ship` lost its point, or was too late for it: it goes to another if it can.
@@ -243,7 +254,7 @@ func _plan(rest: Vector3) -> void:
 		return a.length_m() > b.length_m() if a.length_m() != b.length_m() else free.find(a) < free.find(b))
 	var waited: Dictionary = {}
 	for share: JumpShare in shares:
-		waited[share.lead] = share.waits_since_s
+		waited[share.lead] = Vector2(share.waits_since_s, share.more_s)
 	var went: Dictionary = {}  # open share -> what it has given out already
 	for share: JumpShare in open:
 		went[share] = share.given()
@@ -254,7 +265,9 @@ func _plan(rest: Vector3) -> void:
 		shares = open.duplicate()
 		for lead: CapitalShip in openers.slice(0, n):
 			shares.append(JumpShare.new(lead))
-			shares[-1].waits_since_s = waited.get(lead, -1.0)
+			var before: Vector2 = waited.get(lead, Vector2(-1.0, 0.0))
+			shares[-1].waits_since_s = before.x
+			shares[-1].more_s = before.y
 			shares[-1].set_waits(_opens_from_s, _patience_s)
 		left = _share_out(free, rest)
 		if left.is_empty():

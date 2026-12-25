@@ -97,6 +97,11 @@ func _jump_in(placed: Combatant, entry: Dictionary, at: UniversePos, basis: Basi
 		push_error("Mission: spawn %s: a %s cannot open a jump point; say via \"gate\" or via \"carrier\"" % [
 				placed.display_name, entry["type"]])
 		return
+	var by: Vector3 = JumpFields.room_for(placed.ship, placed.ship.global_position, -basis.z)
+	if by != Vector3.ZERO:  # placed in an asteroid field: it comes out beside it
+		placed.ship.global_position += by
+		placed.ship.reset_physics_interpolation()
+		at = world.to_universe(placed.ship.global_position)
 	var point: JumpVortex = jumps.open_for(at, -basis.z, JumpCapability.widest_of(placed.ship), JumpVortex.Direction.ARRIVAL, true,
 			placed.ship)
 	if point != null and transits != null:

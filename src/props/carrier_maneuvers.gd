@@ -151,7 +151,10 @@ func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 			if run.out_mps < 0.0:  # as fast as it runs now: a heavy hull takes long to slow down
 				run.out_mps = clampf((cap.linear_velocity - _rest()).dot(bow), 0.0, float(run.options["flee_mps"]))
 			cap.set_course(Vector3.ZERO, _rest() + bow * run.out_mps)
-			if not _may_open(cap):
+			if not JumpFields.is_open_way(cap, bow):
+				run.out_mps = -1.0  # it leaves as fast as it then runs
+				_run_along(run, cap, JumpFields.way_to_open(cap))  # off the asteroid field, until its point has room
+			elif not _may_open(cap):
 				_run_along(run, cap, bow)  # straight on, until it may
 			elif _lined_up(cap):
 				_count_aboard(run, cap)
@@ -192,6 +195,16 @@ func flee_step(run: CarrierRun, cap: CapitalBody, now: float) -> void:
 # Whether it flies its course steadily enough to open its point ahead of its bow.
 func _lined_up(cap: CapitalBody) -> bool:
 	return (cap.linear_velocity - cap.cruise_velocity).length() < LINED_UP_MPS and cap.angular_velocity.length() < LINED_UP_RAD_S
+
+
+## Whether no asteroid field is in the way of its own point; with one there it turns off it.
+func has_way_to_open(cap: CapitalBody) -> bool:
+	var bow: Vector3 = -cap.global_basis.z
+	if JumpFields.is_open_way(cap, bow):
+		return true
+	var way: Vector3 = JumpFields.way_to_open(cap)
+	cap.set_course(way, _rest() + way * CARRIER_SPEED_MPS)
+	return false
 
 
 # Whether it can be through its own point in time from here, and no other capital lies where the point forms or on the way to it.

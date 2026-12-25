@@ -29,7 +29,10 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
   included; it would not be through in time with the engines it has left; or it slides past the mouth. `capbrain info` and `capital_brain.focus` name the
   reason (`CapitalBrains.refused`). A ship ordered out asks all of it too, so it may wait after its captain said
   "opening a jump point". With the mouth or the way taken and no hostile warship near, it turns to the nearest heading with room
-  (`CapitalRetreat.open_heading`) and opens there; it would lie beside a station for good otherwise. A station or a wreck counts only inside the funnel's own shape (`_is_funnel_taken`),
+  (`CapitalRetreat.open_heading`) and opens there; it would lie beside a station for good otherwise.
+  **Asteroid fields** (`JumpFields`, Q390): no point opens with its mouth, funnel or the way through it within 200 m of a field's box (`StaticRows.field_boxes`). Leaving, a ship
+  turns on the spot to the nearest heading with room, and waits 25 s longer for those that go with it; in a field it flies out by the shortest way first. With an enemy near it runs, and turns only to a heading off its enemies; a raid's carrier that flees turns off a field too. Arriving (a fleet, a raid's carrier, a
+  mission's ship, a ship that comes back), the point and its ships are moved together the shortest way that is clear, two lengths of the ship ahead of the mouth included. A station or a wreck counts only inside the funnel's own shape (`_is_funnel_taken`),
   not beside the ship. A raid's carrier asks only for a clear mouth and way and enough time, wherever the enemy is.
 - **The limit.** A drive holds its own point 20 to 30 s once it is open (`jump_hold_s`, by hull, else by class). Then it closes, unless the
   bow is in the mouth and the middle will be within 3 s. A ship shut out flies on with the speed it has, whole, and looks for another way out.

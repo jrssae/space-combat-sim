@@ -23,8 +23,6 @@ const NODE_NAME: StringName = &"CapitalBrains"
 const PRIORITY: int = -5
 ## How often a carrier on its way out looks at its fighters again, s.
 const LEAVE_S: float = 0.5
-## A ship turning to where its point has room flies for a place this far off that way, m.
-const LOOK_M: float = 20000.0
 
 ## Withdrawals asked for, exits found by kind, ships that went through (readouts).
 var withdraw_asks: int = 0
@@ -362,15 +360,17 @@ func rest() -> Vector3:
 	return (get_parent() as WorldFrame).rest_velocity()
 
 
-# `ship`'s point has no room ahead of its bow. With nobody to run from it would lie there for good, so it turns to where there is room; with an
-# enemy near it runs.
+# `ship`'s point has no room ahead of its bow. With nobody to run from it would lie there for good, so it turns to where there is room or
+# out of the asteroid field it is in; with an enemy near it runs, and turns only off a field.
 func _look_for_room(ship: CapitalShip, world: WorldFrame, core: Object) -> void:
-	if refused[ship] in [CapitalRetreat.MOUTH_TAKEN, CapitalRetreat.WAY_TAKEN]:
-		var way: Vector3 = CapitalRetreat.open_heading(ship, CapitalFlight.of(world).ships() if CapitalFlight.of(world) != null else _ships, _shares())
+	if refused[ship] in [CapitalRetreat.MOUTH_TAKEN, CapitalRetreat.WAY_TAKEN, CapitalRetreat.IN_FIELD]:
+		var way: Vector3 = CapitalRetreat.open_place(ship, CapitalFlight.of(world).ships() if CapitalFlight.of(world) != null else _ships, _shares(), refused[ship])
 		if way != Vector3.ZERO:
-			var to: UniversePos = world.to_universe(ship.global_position + way * LOOK_M)
+			var to: UniversePos = world.to_universe(ship.global_position + way)
 			core.capital_set_exit(ship.get_instance_id(), 1, to.x, to.y, to.z)
 			_turns[ship] = true
+			if refused[ship] == CapitalRetreat.IN_FIELD and party_of(ship) != null:
+				party_of(ship).turns(ship)
 			return
 	elif refused[ship] != CapitalRetreat.NOT_AWAY:
 		return

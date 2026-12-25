@@ -4,7 +4,8 @@ extends RefCounted
 ## ships come out side by side, those with no room abreast behind them, and go on to their places. Used by `FleetSpawner`.
 ##
 ## A point stays open until the last of its ships is out and `VortexTiming.POINT_AFTER_S` more, but no longer than its opener's drive
-## holds it. What no point has room or time for comes by the gate; with none it stands at its place from the start.
+## holds it. With an asteroid field in the way all its points move aside together (`JumpFields`). What no point has room or time for
+## comes by the gate; with none it stands at its place from the start.
 
 const FIGHTER_MPS: float = 150.0
 
@@ -36,6 +37,7 @@ func bring_one(group: FleetGroup, index: int) -> void:
 
 func _bring_out(group: FleetGroup, shares: Array[FleetShare]) -> void:
 	var basis: Basis = group.basis
+	_clear_of_fields(group, shares)
 	var ships := PackedInt32Array()
 	var from := PackedVector3Array()  # where each flies by itself, in the fleet's frame
 	for share: FleetShare in shares:
@@ -51,6 +53,19 @@ func _bring_out(group: FleetGroup, shares: Array[FleetShare]) -> void:
 	for share: FleetShare in shares:
 		_open(group, share, velocities.slice(n, n + share.capitals.size()))
 		n += share.capitals.size()
+
+
+# Moves the points of `shares` off the asteroid fields in their way, all alike, so the fleet still comes out in its order.
+func _clear_of_fields(group: FleetGroup, shares: Array[FleetShare]) -> void:
+	var ways: Array[JumpFields.Way] = []
+	for share: FleetShare in shares:
+		var out_m: float = JumpFields.OUT_LENGTHS * group.capitals[share.lead].length_m()
+		for index: int in share.capitals:
+			out_m = maxf(out_m, share.out_m(index))
+		ways.append(JumpFields.of_point(Transform3D(group.basis, group.local_of(_world(), share.mouth)), share.fit, out_m))
+	var by: Vector3 = group.basis.inverse() * JumpFields.room(ways)
+	for share: FleetShare in shares:
+		share.mouth += by
 
 
 # One point, and the ships of `share` out of it, `velocities` those of its warships.

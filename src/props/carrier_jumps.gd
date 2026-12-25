@@ -150,7 +150,7 @@ func free_count() -> int:
 ## The carrier run a fighter of `faction` coming out at universe `at`, flying along `forward`, comes in with: one started close by
 ## in the last second, else a new one: a free carrier (of `options.class` when one is free, its faction's by default) opening a point
 ## from `pool` at `at` and coming out of it. `options.then` is `depart` (the default) or `stay`; `options.name` is what it is
-## called while the raid lasts. Null when it cannot (every carrier out, no point).
+## called while the raid lasts. In an asteroid field it comes out beside it (`JumpFields`). Null when it cannot (every carrier out, no point).
 func run_for(pool: JumpPointPool, at: UniversePos, forward: Vector3, faction: StringName, options: Dictionary = {}) -> CarrierRun:
 	if _world == null or pool == null:
 		return null
@@ -166,12 +166,13 @@ func run_for(pool: JumpPointPool, at: UniversePos, forward: Vector3, faction: St
 		push_warning("CarrierJumps: no free carrier (%d built); prepare more at load" % fleet.size())
 		return null
 	var ahead: Vector3 = forward.normalized() if forward.length() > 1e-3 else Vector3.FORWARD
+	var place: Vector3 = local + JumpFields.room_for(cap, local, ahead)
 	var up: Vector3 = Vector3.UP if absf(ahead.dot(Vector3.UP)) < 0.99 else Vector3.BACK
 	var velocity: Vector3 = _rest() + ahead * CARRIER_SPEED_MPS
-	fleet.unpark(cap, faction, Transform3D(Basis.looking_at(ahead, up), local), velocity)
+	fleet.unpark(cap, faction, Transform3D(Basis.looking_at(ahead, up), place), velocity)
 	if not str(options.get("name", "")).strip_edges().is_empty():
 		cap.targetable.display_name = str(options["name"]).strip_edges()
-	var point: JumpVortex = pool.open_for(at, ahead, cap.widest_m(), JumpVortex.Direction.ARRIVAL, false, cap)
+	var point: JumpVortex = pool.open_for(_world.to_universe(place), ahead, cap.widest_m(), JumpVortex.Direction.ARRIVAL, false, cap)
 	if point == null:
 		fleet.give_back(cap)
 		return null
@@ -393,7 +394,7 @@ func _step_run(run: CarrierRun) -> void:
 			if now - run.state_at_s < DEPART_AFTER_S:
 				return
 			maneuvers.close_arrival(run)
-			if JumpCapability.drive_ready(cap, now):  # it holds its course until its drive has recharged (M8-T08)
+			if JumpCapability.drive_ready(cap, now) and maneuvers.has_way_to_open(cap):  # until then it holds its course (M8-T08)
 				_leave(run)
 		CarrierRun.State.STANDOFF:
 			maneuvers.stand_off(run, cap, now)

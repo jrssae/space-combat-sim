@@ -99,6 +99,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   - *Called* (`OwnJumpCall`, [§22.29](retreat.md) "Calling the jump"). With fighters out that are not in their places yet, or an ally coming, the press calls the jump first: the
     fighters form up whatever their orders, the helm stays free, and the point opens by itself once all are close, after 90 s at most for fighters (`CarrierLeave.wait_s`) and 20 s
     for allies. The HUD row and the menu show CALLED and who is close. Pressed again it opens at once; CLOSE IT calls it off, the drive's charge kept.
+  - *Asteroid fields* (`JumpFields.refusal`). In a field, or with one where the point would form, the press opens none and says why. Called already, the point waits until there is room.
   - *Allies* (`OwnJumpEscort`) go in on their own lanes, are out of play while the ship is away, and come out beside it, under their own orders again. One that was retreating does not come back.
   - *Staying.* Holding X (pad X, Tab, Mouse 4) calls the way in off, as on the way to a jumpgate. The helm is free, the wings form up beside the ship, and
     the point stays open and selected for as long as the drive holds it: a hold of X on it goes in after all, as does GO THROUGH in the menu, which also has CLOSE IT. It is no

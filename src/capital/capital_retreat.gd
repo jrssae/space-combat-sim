@@ -8,7 +8,8 @@ extends RefCounted
 ##   to `hurt_share` it fights on whatever the rate says. A ship that fades never breaks off: its way out is short and has a retreat of
 ##   its own (`PhaseTransit`).
 ## - **Opening** (`refusal`). Its bow points off its enemies and is steady, no other capital lies where the point forms (it would be
-##   destroyed, friend or foe) or on the way to it, no station or wreck stands in either, and with the engines it has left its run takes it wholly through before its drive
+##   destroyed, friend or foe) or on the way to it, no station or wreck stands in either, no asteroid field reaches into them
+##   (`JumpFields`), and with the engines it has left its run takes it wholly through before its drive
 ##   gives out (`JumpRun`). Else it runs on, or, with nobody to run from, turns to where its point has room (`open_heading`).
 
 ## Why it does not open its point yet (`refusal`).
@@ -22,6 +23,7 @@ const TURNING: StringName = &"turning"
 const RUNS_FIRST: StringName = &"runs_first"
 const OFF_LINE: StringName = &"off_line"
 const STANDS_OPEN: StringName = &"stands_open"
+const IN_FIELD: StringName = &"in_field"
 
 ## `capitals.json`'s `retreat` when it names none: the share left of the first thing it cannot lose from which it may break off,
 ## how much longer than it its target must be good for,
@@ -37,6 +39,9 @@ const OPEN_MOST_DEG: float = 75.0
 const STEADY_RAD_S: float = 0.01
 ## Room round the funnel and the way to it no other capital may lie in, m.
 const ROOM_M: float = 200.0
+## Turning to where its point has room it flies for a place this far off that way, m; the second turns it on the spot.
+const LOOK_M: float = 20000.0
+const TURN_M: float = 60.0
 ## How far off its bow it looks for room for its point, degrees.
 const LOOK_DEG: Array[float] = [30.0, 60.0, 90.0, 120.0, 150.0, 180.0]
 ## The funnel for `_is_funnel_taken`, in mouth radii: how wide its narrow part is, and round its flare the rings (radius, depth as a share of
@@ -155,18 +160,27 @@ static func refusal(ship: CapitalBody, all: Array[CapitalShip], rest: Vector3, r
 	return CLEAR
 
 
-## Where `ship`, whose point has no room ahead of it, turns its bow to open it: the nearest way off its bow with room for the funnel. ZERO with
-## none, or with an enemy to run from: then it runs.
+## Where `ship`, whose point has no room ahead of it, turns its bow to open it: the nearest way off its bow with room for the funnel, or out
+## of an asteroid field. With an enemy to run from it turns for a field alone, and only to ways off its enemies. ZERO with none: then it runs.
 static func open_heading(ship: CapitalBody, all: Array[CapitalShip], shares: Array[JumpShare] = []) -> Vector3:
-	if _away(ship, all) != Vector3.ZERO:
-		return Vector3.ZERO
+	var away: Vector3 = _away(ship, all)
 	var axes: Basis = ship.global_basis.orthonormalized()
+	var in_field: bool = not JumpFields.is_open_way(ship, -axes.z)
+	if away != Vector3.ZERO and not in_field:
+		return Vector3.ZERO
 	for deg: float in LOOK_DEG:
 		for side: Vector3 in [axes.y, -axes.y, axes.x, -axes.x]:
 			var way: Vector3 = (-axes.z).rotated(side, deg_to_rad(deg))
-			if _taken(ship, all, way, shares) == CLEAR:
+			if (away == Vector3.ZERO or rad_to_deg(way.angle_to(away)) <= OPEN_MOST_DEG) and _taken(ship, all, way, shares) == CLEAR:
 				return way
-	return Vector3.ZERO
+	return JumpFields.way_to_open(ship) if in_field and away == Vector3.ZERO else Vector3.ZERO
+
+
+## The place `ship` flies for as it turns that way, `why` its point has no room, from where it is; ZERO when it does not turn. Off a field
+## it turns on the spot, for those that leave with it have to keep up; with an enemy near it runs there.
+static func open_place(ship: CapitalBody, all: Array[CapitalShip], shares: Array[JumpShare], why: StringName) -> Vector3:
+	var way: Vector3 = open_heading(ship, all, shares)
+	return way * (TURN_M if why == IN_FIELD and _away(ship, all) == Vector3.ZERO and JumpFields.is_open_way(ship, way) else LOOK_M)
 
 
 # Whether `other` is in normal space: one gone through its exit stays in the scene, hidden where it left.
@@ -186,7 +200,7 @@ static func _away(ship: CapitalBody, all: Array[CapitalShip]) -> Vector3:
 	return away
 
 
-# What has the place of `ship`'s point, or the way to it, were its bow along `bow`: `MOUTH_TAKEN`, `WAY_TAKEN`, or `CLEAR`. Those that go in
+# What has the place of `ship`'s point, or the way to it, were its bow along `bow`: `MOUTH_TAKEN`, `WAY_TAKEN`, `IN_FIELD`, or `CLEAR`. Those that go in
 # with it fly beside it; of the points in `shares` the ones open, or before its own, have their place.
 static func _taken(ship: CapitalBody, all: Array[CapitalShip], bow: Vector3, shares: Array[JumpShare] = []) -> StringName:
 	var way_m: float = JumpRun.mouth_m(ship)
@@ -211,7 +225,8 @@ static func _taken(ship: CapitalBody, all: Array[CapitalShip], bow: Vector3, sha
 		var beside_m: float = Vector2(at.x, at.y).length() - reach_m - ship.cross_radius_m()
 		if at.z > -way_m and at.z < 0.0 and beside_m < 0.0:
 			return WAY_TAKEN
-	return _stands_in(ship, bow, way_m, fit)
+	var stands: StringName = _stands_in(ship, bow, way_m, fit)
+	return IN_FIELD if stands == CLEAR and not JumpFields.is_open_way(ship, bow) else stands
 
 
 # Whether a station or a wreck stands where the point would form, or on the way to it (the core knows their hulls as they are).

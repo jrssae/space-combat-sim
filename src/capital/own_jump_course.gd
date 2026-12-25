@@ -49,3 +49,13 @@ static func crossing_s(at: Vector3, velocity: Vector3, fit: VortexFit) -> float:
 ## The hold range of the player's own point: the hull's, and always room to drift.
 static func hold_range_m(ship_range_m: float, half_length_m: float, mouth_m: float) -> float:
 	return maxf(ship_range_m, mouth_m + maxf(2.0 * half_length_m, OwnJumpPoint.ROOM_M))
+
+
+## Where the point of `own` forms, its bow ahead of its anchor by what it drifts meanwhile, -Z the way out: toward the ship.
+static func mouth_of(own: CapitalShip, rest: Vector3) -> Transform3D:
+	var at: Vector3 = own.global_transform * (own.jump_anchor["position"] as Vector3) + lead(own, own.linear_velocity - rest, JumpRun.mouth_m(own))
+	return Transform3D(Basis.looking_at(own.global_basis.z, own.global_basis.y), at)
+
+
+static func fit_of(own: CapitalShip) -> VortexFit:
+	return VortexFit.for_ship(own.widest_m(), own.length_m())

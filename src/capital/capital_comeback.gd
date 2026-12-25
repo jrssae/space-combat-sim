@@ -139,8 +139,10 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 	if not fight.is_empty():
 		ahead = (fight[1] - fight[0]).normalized() if fight[0].distance_to(fight[1]) > 1.0 else ahead
 		place = place_near(ship, fight[0], ahead)
-	elif not _is_clear(ship, ship.global_position):
-		return false
+	else:
+		place = ship.global_position + JumpFields.room_for(ship, ship.global_position, ahead)
+		if not _is_clear(ship, place as Vector3):
+			return false
 	if place == null:
 		return false
 	var up: Vector3 = Vector3.UP if absf(ahead.dot(Vector3.UP)) < 0.99 else Vector3.BACK
@@ -185,13 +187,14 @@ func _let_launch() -> void:
 				CarrierReturn.let_launch(ship as CapitalShip)
 
 
-## A place for `ship` behind the ally at `ally`, which faces `ahead`, clear of every big hull; null when none is.
+## A place for `ship` behind the ally at `ally`, which faces `ahead`, clear of every big hull and asteroid field; null when none is.
 func place_near(ship: CapitalShip, ally: Vector3, ahead: Vector3) -> Variant:
 	var side: Vector3 = ahead.cross(Vector3.UP if absf(ahead.dot(Vector3.UP)) < 0.99 else Vector3.BACK).normalized()
 	for k: int in PLACES:
 		# Straight behind first, then ever wider to both sides.
 		var turn: float = (1.0 if k % 2 == 1 else -1.0) * ceilf(0.5 * k) * PI / PLACES
 		var at: Vector3 = ally - ahead.rotated(side.cross(ahead).normalized(), turn) * (BEHIND_M + ship.length_m())
+		at += JumpFields.room_for(ship, at, ahead)
 		if _is_clear(ship, at):
 			return at
 	return null

@@ -98,6 +98,19 @@ static func field_numbers() -> PackedFloat64Array:
 	return out
 
 
+## Every field where it is now: `{place, half}`, the place of its box's middle (global) and its half sizes.
+static func field_boxes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for rock: int in _fields:
+		var at: int = ids.find(rock)
+		if at < 0:
+			continue
+		var n: PackedFloat64Array = _fields[rock]
+		out.append({"place": Transform3D(Basis(Vector3(n[3], n[4], n[5]), Vector3(n[6], n[7], n[8]), Vector3(n[9], n[10], n[11])),
+				positions[at] + Vector3(n[0], n[1], n[2])), "half": Vector3(n[12], n[13], n[14])})
+	return out
+
+
 ## Removes row `id`; false when there is none.
 static func unregister(id: int) -> bool:
 	var at: int = ids.find(id)

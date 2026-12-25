@@ -39,6 +39,8 @@ var hold_s: float = 0.0
 var way_m: float = 0.0
 ## Since when its opener could open it, but waits for the others; -1: not yet.
 var waits_since_s: float = -1.0
+## How much longer than else it waits for them, s.
+var more_s: float = 0.0
 ## The others and their lanes, and how much later than the first those behind another cross, s; one in the funnel is out of the list.
 var lanes: Dictionary[CapitalShip, Vector2] = {}
 var after_s: Dictionary[CapitalShip, float] = {}
@@ -101,7 +103,7 @@ func waits_s() -> float:
 	if point != null:
 		return 0.0
 	var now_s: float = SimClock.now()
-	return maxf(_opens_from_s - now_s, 0.0) + (_patience_s if waits_since_s < 0.0 else maxf(waits_since_s + _patience_s - now_s, 0.0))
+	return maxf(_opens_from_s - now_s, 0.0) + (_patience_s + more_s if waits_since_s < 0.0 else maxf(waits_since_s + _patience_s + more_s - now_s, 0.0))
 
 
 ## Takes `ship` along; false when the mouth has no room for it, or it would not be there in time.
