@@ -16,7 +16,7 @@ func before_all() -> void:
 
 
 func after_each() -> void:
-	RenderPiece.set_far_mode(FarMeshRange.Mode.AUTO)
+	FarSwaps.set_mode(FarMeshRange.Mode.AUTO)
 
 
 func _piece(name: String) -> RenderPiece:
@@ -78,15 +78,15 @@ func test_the_console_mode_reaches_every_live_piece() -> void:
 	if a.far_node == null or b.far_node == null:
 		fail_test(GEN_ASSETS_HINT)
 		return
-	assert_true(RenderPiece.far_count() >= 2)
-	RenderPiece.set_far_mode(FarMeshRange.Mode.FULL)
+	assert_true(FarSwaps.count() >= 2)
+	FarSwaps.set_mode(FarMeshRange.Mode.FULL)
 	assert_false(a.far_node.visible or b.far_node.visible, "full: no far mesh anywhere")
-	RenderPiece.set_far_mode(FarMeshRange.Mode.FAR)
+	FarSwaps.set_mode(FarMeshRange.Mode.FAR)
 	assert_true(a.far_node.visible and b.far_node.visible)
 	assert_almost_eq(a.far_node.visibility_range_begin, FarMeshRange.ALWAYS_M, 1e-6)
 	var c: RenderPiece = _piece("hull")
 	assert_almost_eq(c.far_node.visibility_range_begin, FarMeshRange.ALWAYS_M, 1e-6, "a piece built now takes the mode")
-	RenderPiece.set_far_mode(FarMeshRange.Mode.AUTO)
+	FarSwaps.set_mode(FarMeshRange.Mode.AUTO)
 	assert_eq(a.far_node.visibility_range_begin, float(a.far_lod["from_m"]))
 
 

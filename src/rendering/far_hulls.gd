@@ -66,6 +66,7 @@ static func attach(world: Node) -> FarHulls:
 
 func _init() -> void:
 	name = NODE_NAME
+	process_priority = ScaledSpace.LATE_PRIORITY  # after whatever moves the camera, and `FarSwaps`
 
 
 func _ready() -> void:
@@ -114,6 +115,17 @@ func class_of(mesh: Mesh) -> int:
 		return -1
 	var key: Array = [mesh.get_instance_id()]
 	return _by_look[key] if _by_look.has(key) else _add_look(key, FarHullLook.of_mesh(mesh, self))
+
+
+## The class drawing `ship` as its body looks far away: its hull, and the far mesh that takes over from it, if it has one; -1 before its
+## hull is generated.
+func class_of_ship(ship: Ship) -> int:
+	var hull: Mesh = ship.hull_mesh()
+	var lod: Dictionary = ship.far_lod()
+	if hull == null or lod.is_empty():
+		return class_of(hull)
+	var key: Array = [hull.get_instance_id(), ship.tier_mesh().get_instance_id()]
+	return _by_look[key] if _by_look.has(key) else _add_look(key, FarHullLook.of_ship(hull, ship.tier_mesh(), lod, self))
 
 
 ## The class drawing capital `cap` as its body looks far away, its lights out when `dark` (a hulk); -1 for one with no mesh.
@@ -296,7 +308,7 @@ func refresh() -> void:
 		_hand_over(core)
 		if int(core.tier_count()) > 0:
 			FarDots.view_rows(self, core)
-			filled = core.tier_draw(-position, _zoom())
+			filled = core.tier_draw(-position, _zoom(), FarSwaps.scale)
 			shown = filled[0]
 			filled.remove_at(0)
 	if filled != _drawn:

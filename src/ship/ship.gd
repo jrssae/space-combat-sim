@@ -409,6 +409,11 @@ func tier_mesh() -> Mesh:
 	return _looks.tier_mesh()
 
 
+## Its far mesh's manifest entry, which says where it takes over from the hull; empty for a hull with none.
+func far_lod() -> Dictionary:
+	return _looks.far_lod
+
+
 ## Paints the hull in `p_livery` (its wing's colours and pattern and its number); null gives back the plain livery, or none for a
 ## hull without a livery table.
 func set_livery(p_livery: Livery) -> void:

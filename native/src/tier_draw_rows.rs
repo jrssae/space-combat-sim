@@ -6,7 +6,7 @@ use godot::prelude::*;
 
 use crate::rotors::Pose;
 use crate::sim_core::ScsSimCore;
-use crate::tier_draw::{self, Look, Part, Swap};
+use crate::tier_draw::{self, Look, Part, Swap, View};
 
 /// Floats a swap and a part of a look take in `tier_set_look`'s arrays (`FarHullLook` packs them).
 const SWAP_LEN: usize = 6;
@@ -128,11 +128,12 @@ impl ScsSimCore {
         self.tier_meshes[batch] = Some(BatchMesh { multimesh, room: 0, shown: 0 });
     }
 
-    /// Fills every batch for the last view (`tier_set_view`) at `zoom`, at the rows' poses plus `offset`: how many rows are drawn as
-    /// hulls, then the batches with any instance.
+    /// Fills every batch for the last view (`tier_set_view`) at `zoom`, its swaps `swap_scale` times as far out, at the rows' poses
+    /// plus `offset`: how many rows are drawn as hulls, then the batches with any instance.
     #[func]
-    fn tier_draw(&mut self, offset: Vector3, zoom: f64) -> PackedInt32Array {
-        let shown = tier_draw::fill(&self.tier, &self.rotors, &self.tier_looks, self.tier_eye, zoom, offset, &mut self.tier_batches);
+    fn tier_draw(&mut self, offset: Vector3, zoom: f64, swap_scale: f64) -> PackedInt32Array {
+        let view = View { eye: self.tier_eye, zoom, swap_scale, offset };
+        let shown = tier_draw::fill(&self.tier, &self.rotors, &self.tier_looks, &view, &mut self.tier_batches);
         let filled = self.tier_batches.data.iter().enumerate().filter(|(_, d)| !d.is_empty()).map(|(k, _)| k as i32);
         std::iter::once(shown as i32).chain(filled).collect()
     }

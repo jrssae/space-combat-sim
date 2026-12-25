@@ -28,8 +28,12 @@ fn drawn(t: &TierRows, looks: &[Look]) -> (usize, Batches) {
 
 fn turning(t: &TierRows, rotors: &Rotors, looks: &[Look]) -> (usize, Batches) {
     let mut out = Batches::default();
-    let shown = fill(t, rotors, looks, Vector3::ZERO, 1.0, Vector3::ZERO, &mut out);
+    let shown = fill(t, rotors, looks, &view(1.0, 1.0), &mut out);
     (shown, out)
+}
+
+fn view(zoom: f64, swap_scale: f64) -> View {
+    View { eye: Vector3::ZERO, zoom, swap_scale, offset: Vector3::ZERO }
 }
 
 fn counts(out: &Batches) -> Vec<usize> {
@@ -68,6 +72,23 @@ fn the_fade_follows_the_engine_and_an_instant_swap_has_none() {
     assert_eq!((fade_batch(0.01), fade_batch(0.5), fade_batch(0.99)), (1, 1 + FADE_STEPS / 2, FADE_STEPS));
     assert_eq!(far_alpha(3.0, 0.0, 0.0), 1.0, "always the far mesh");
     assert_eq!(far_alpha(3.0e7, 1.0e9, 1.0e9), 0.0, "never");
+}
+
+#[test]
+fn the_swap_goes_out_with_the_scale_and_its_fade_with_it() {
+    let mut t = TierRows::default();
+    ship(&mut t, 1, 23_000.0);
+    let mut out = Batches::default();
+    let mut drawn_at = |metres: f32, scale: f64| {
+        t.positions[0] = Vector3::new(0.0, 0.0, -metres);
+        assert_eq!(fill(&t, &Rotors::default(), &[swapping()], &view(1.0, scale), &mut out), 1);
+        (0..out.data.len()).filter(|&k| !out.data[k].is_empty()).collect::<Vec<_>>()
+    };
+    assert_eq!(drawn_at(23_000.0, 1.0), [1], "past the swap: the far mesh alone");
+    assert_eq!(drawn_at(21_900.0, 2.0), [0], "twice as far out: not begun");
+    assert_eq!(drawn_at(23_000.0, 2.0), [0, 1 + fade_batch(0.5)], "half way at twice its middle");
+    assert_eq!(drawn_at(24_100.0, 2.0), [1]);
+    assert_eq!(drawn_at(49_000.0, 13.45), [0], "a 6 degree lens: the full hull as far as anything is drawn");
 }
 
 #[test]
@@ -124,7 +145,7 @@ fn a_light_too_faint_for_the_view_is_left_out_and_a_longer_lens_shows_it_again()
     let looks = [Look { loose: vec![light], ..Look::default() }];
     let mut out = Batches::default();
     for (zoom, seen) in [(1.0, 0), (1.4, 0), (1.6, 1), (7.0, 1)] {
-        assert_eq!(fill(&t, &Rotors::default(), &looks, Vector3::ZERO, zoom, Vector3::ZERO, &mut out), 1);
+        assert_eq!(fill(&t, &Rotors::default(), &looks, &view(zoom, 1.0), &mut out), 1);
         assert_eq!(counts(&out).iter().sum::<usize>(), seen, "zoom {zoom}");
     }
 }
@@ -157,12 +178,12 @@ fn a_batch_has_a_box_round_all_its_instances_and_nothing_of_the_frame_before() {
     ship(&mut t, 1, 13_000.0);
     ship(&mut t, 2, 15_000.0);
     let mut out = Batches::default();
-    let offset = Vector3::new(100.0, 0.0, 0.0);
-    assert_eq!(fill(&t, &Rotors::default(), &[swapping()], Vector3::ZERO, 1.0, offset, &mut out), 2);
+    let moved = View { offset: Vector3::new(100.0, 0.0, 0.0), ..view(1.0, 1.0) };
+    assert_eq!(fill(&t, &Rotors::default(), &[swapping()], &moved, &mut out), 2);
     assert_eq!(counts(&out)[1], 2, "one batch for both");
     assert_eq!(out.boxes[1], (Vector3::new(90.0, -10.0, -15_010.0), Vector3::new(110.0, 10.0, -12_990.0)));
     t.dotted[0] = true;
-    assert_eq!(fill(&t, &Rotors::default(), &[swapping()], Vector3::ZERO, 1.0, Vector3::ZERO, &mut out), 1);
+    assert_eq!(fill(&t, &Rotors::default(), &[swapping()], &view(1.0, 1.0), &mut out), 1);
     assert_eq!(counts(&out)[1], 1, "a dot has no hull");
     assert_eq!(out.boxes[1].0.z, -15_010.0);
     t.own[1].tint = 4.0;

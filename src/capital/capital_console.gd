@@ -64,7 +64,7 @@ func register() -> void:
 		&"flight_us": {"get": func() -> int: return flight.last_us, "type": TYPE_INT,
 				"doc": "Wall-clock cost of the last tick's capital flight, us (a readout)"},
 		&"fade": {"get": _fade_text, "doc": "A Shadow ship on its way out or in: the stage, how far it is here (1 to 0), and whether nothing can hit it"},
-		&"far_mesh": {"get": _far_text, "doc": "Far meshes (M10-T89): the mode (auto, full, far), live pieces with one, and the focused hull's (triangles, swap distance)"},
+		&"far_mesh": {"get": _far_text, "doc": "Far meshes (M10-T89): the mode (auto, full, far), how much farther the lens moves the swaps out, the live ones, and the focused hull's (triangles, swap distance)"},
 	}), flight)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
 			"Capital ships (M10-T07): info, list, spawn <type[:faction]> [ahead_m], helm <speed_mps> [yaw_deg], jump, focus <name>, sections, damage <section|mount|engine|bay> <amount>, disable, scuttle, hulks, doors <open|close>[:<bay>], far [auto|full|far], fade <out|in>",
@@ -112,23 +112,23 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			_state_text(), _propulsion_text(), _helm_text(), ship.damageable.hull.fraction(), _collision_text(), _jump_text()])
 
 
-# How every capital's far mesh is used (M10-T89): by distance, never or always; no argument says how it is now.
+# How every far mesh is used, the capitals' and the freighters': by distance, never or always; no argument says how it is now.
 func _far(mode_text: String) -> ConsoleResult:
 	if mode_text.is_empty():
 		return ConsoleResult.line(_far_text())
 	var mode: int = FarMeshRange.mode_named(mode_text)
 	if mode < 0:
 		return ConsoleResult.failure("capital far [auto|full|far]")
-	RenderPiece.set_far_mode(mode as FarMeshRange.Mode)
+	FarSwaps.set_mode(mode as FarMeshRange.Mode)
 	return ConsoleResult.line(_far_text())
 
 
 func _far_text() -> String:
-	var text: String = "%s, %d pieces" % [FarMeshRange.mode_name(FarMeshRange.mode), RenderPiece.far_count()]
+	var text: String = "%s x%.2f, %d far meshes" % [FarMeshRange.mode_name(FarMeshRange.mode), FarSwaps.scale, FarSwaps.count()]
 	var ship: CapitalShip = _focused()
 	if ship != null and ship.hull_piece != null and not ship.hull_piece.far_lod.is_empty():
 		text += "; %s hull %d triangles from %.1f km" % [ship.targetable.display_name, int(ship.hull_piece.far_lod.get("triangles", 0)),
-				float(ship.hull_piece.far_lod.get("from_m", 0.0)) / 1000.0]
+				FarMeshRange.begin_m(ship.hull_piece.far_lod, FarMeshRange.Mode.AUTO, FarSwaps.scale) / 1000.0]
 	return text
 
 

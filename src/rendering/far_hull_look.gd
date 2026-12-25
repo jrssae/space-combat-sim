@@ -3,7 +3,7 @@ extends RefCounted
 ## What a kind of ship in the low-attention tier is drawn with, for `FarHulls`: every mesh its body would show out there, as the
 ## batches of instances the native core fills each frame (`tier_set_look`, `native/src/tier_draw.rs`).
 ##
-## A fighter, a freighter or a stand-in is one mesh. A capital is its body's own picture, taken apart once and shared by every ship
+## A fighter or a stand-in is one mesh, a freighter its hull and the far mesh that takes over from it. A capital is its body's own picture, taken apart once and shared by every ship
 ## of its type: each piece's full meshes and the far mesh that takes over from them (`FarMeshRange.in_tier`), its rotating sections on
 ## their pivots, its gun pairs in the poses each ship holds them in, and the lights at its masts, or a hulk's dark hull and no lights.
 
@@ -18,7 +18,7 @@ class Swap:
 	var off_middle_m: float = 0.0
 	var lod: Dictionary = {}
 
-## The batch of its first mesh: the only one of a look that is one mesh.
+## The batch of its first mesh: the only one of a look that is one mesh, and a freighter's far mesh.
 var first_batch: int = -1
 ## Its batches; of those a far mesh fades in through, the first.
 var batches: PackedInt32Array = []
@@ -39,6 +39,17 @@ static func of_mesh(mesh: Mesh, hulls: FarHulls) -> FarHullLook:
 	var look := FarHullLook.new()
 	look.first_batch = hulls.batch_of(FarHullBatch.of_mesh(mesh))
 	look._add(look.first_batch, mesh.get_aabb(), Transform3D.IDENTITY)
+	return look
+
+
+## The look of a ship drawn as `hull`, and past the swap `lod` says as `far`.
+static func of_ship(hull: Mesh, far: Mesh, lod: Dictionary, hulls: FarHulls) -> FarHullLook:
+	var look := FarHullLook.new()
+	look.hull_swap = look._add_swap(far.get_aabb(), Transform3D.IDENTITY, -1, 0.0, lod)
+	look.first_batch = hulls.batch_of(FarHullBatch.of_mesh(far), true)
+	look._add(look.first_batch, far.get_aabb(), Transform3D.IDENTITY, -1, look.hull_swap, true)
+	look.batches.append(look.first_batch + 1)
+	look._add(hulls.batch_of(FarHullBatch.of_mesh(hull)), hull.get_aabb(), Transform3D.IDENTITY, -1, look.hull_swap)
 	return look
 
 
@@ -67,7 +78,9 @@ static func of_capital(ship: CapitalShip, p_dark: bool, hulls: FarHulls) -> FarH
 	return look
 
 
-## Gives `core` the look as class `index`, its swaps as `mode` has them for ships that go into the tier at `edge_m`.
+## Gives `core` the look as class `index`, its swaps as `mode` has them for ships that go into the tier at `edge_m`. They are those of a
+## view of no zoom: the core scales what `in_tier` made of them with each view (`FarSwaps.scale`), so a swap brought in to the edge goes
+## out again with a long lens.
 func hand_to(core: Object, index: int, mode: FarMeshRange.Mode, edge_m: float) -> void:
 	var swaps := PackedFloat64Array()
 	for swap: Swap in _swaps:
@@ -82,19 +95,24 @@ func _add_piece(piece: RenderPiece, section: int, off_m: float, hulls: FarHulls)
 		return -1
 	var swap_index: int = -1
 	if piece.far_node != null:
-		var swap := Swap.new()
 		var box: AABB = piece.far_node.mesh.get_aabb()
-		swap.section = section
-		swap.middle = piece.transform * box.get_center()
-		swap.off_middle_m = off_m + box.get_center().length()
-		swap.lod = piece.far_lod
-		_swaps.append(swap)
-		swap_index = _swaps.size() - 1
+		swap_index = _add_swap(box, piece.transform, section, off_m, piece.far_lod)
 		var batch: int = hulls.batch_of(FarHullBatch.of_node(piece.far_node, piece.far_node.mesh, dark), true)
 		_add(batch, box, piece.transform, section, swap_index, true)
 		batches.append(batch + 1)
 	_add_shown(piece, piece.transform, section, swap_index, hulls, [piece.far_node])
 	return swap_index
+
+
+# The swap `lod` says to a far mesh of `box` at `at`; its place among the look's.
+func _add_swap(box: AABB, at: Transform3D, section: int, off_m: float, lod: Dictionary) -> int:
+	var swap := Swap.new()
+	swap.section = section
+	swap.middle = at * box.get_center()
+	swap.off_middle_m = off_m + box.get_center().length()
+	swap.lod = lod
+	_swaps.append(swap)
+	return _swaps.size() - 1
 
 
 # Every mesh under `from` that is shown far away; `at` is `from`'s place in its section's frame. Other bodies and what `apart` names

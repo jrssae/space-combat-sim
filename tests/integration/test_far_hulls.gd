@@ -32,7 +32,8 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	RenderPiece.set_far_mode(FarMeshRange.Mode.AUTO)
+	FarSwaps.set_step(0)
+	FarSwaps.set_mode(FarMeshRange.Mode.AUTO)
 	tw.free_world()
 	TierWorld.restore_settings(_saved)
 	Factions.reset()
@@ -164,6 +165,35 @@ func test_the_far_mesh_fades_in_from_the_edge_on_over_the_full_hull() -> void:
 	assert_true(is_instance_valid(other))
 	for index: int in hulls.batches_of(_far(ship)):
 		assert_almost_eq(hulls.batch(index).node.transparency, 1.0 - hulls.batch(index).opacity, 1e-6)
+
+
+func test_a_long_lens_keeps_the_full_hull_in_the_tier() -> void:
+	var ship: CapitalShip = _capital(OMEGA, 15000.0)
+	var hulls: FarHulls = await _drawn()
+	assert_eq(_opacities(hulls, _far(ship)), [1.0], "at 70 degrees its far mesh")
+	_camera.fov = 6.0
+	FarSwaps.update(_camera)
+	hulls.refresh()
+	assert_eq(_opacities(hulls, _far(ship)), [], "at 6 it is as large on screen as at 1.1 km")
+	assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 1)
+	_camera.fov = 70.0
+	FarSwaps.update(_camera)
+	hulls.refresh()
+	assert_eq(_opacities(hulls, _far(ship)), [1.0], "a cut back is whole at once")
+
+
+func test_at_the_edge_body_and_row_agree_at_every_scale() -> void:
+	var ship: CapitalShip = _capital(OMEGA, 11050.0)
+	var hulls: FarHulls = await _drawn()
+	assert_true(ship.is_tier_parked())
+	var far: MeshInstance3D = ship.hull_piece.far_node
+	for step: int in [0, 1, 8, 38, 60]:
+		FarSwaps.set_step(step)
+		hulls.refresh()
+		assert_lt(11050.0, far.visibility_range_begin - far.visibility_range_begin_margin, "step %d: a body here shows its full hull" % step)
+		assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 1, "step %d: and so does its row" % step)
+		for opacity: float in _opacities(hulls, _far(ship)):
+			assert_lt(opacity, 0.1, "step %d" % step)
 
 
 func test_coming_back_the_instances_go_the_tick_the_body_shows_and_the_drum_stands_where_it_was() -> void:
@@ -302,11 +332,11 @@ func test_a_piece_with_no_far_mesh_keeps_its_full_one() -> void:
 func test_the_console_mode_holds_in_the_tier() -> void:
 	var ship: CapitalShip = _capital(OMEGA, 16000.0)
 	var hulls: FarHulls = await _drawn()
-	RenderPiece.set_far_mode(FarMeshRange.Mode.FULL)
+	FarSwaps.set_mode(FarMeshRange.Mode.FULL)
 	hulls.refresh()
 	assert_eq(hulls.poses_of(_far(ship)).size(), 0, "full hulls at every range")
 	assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 1)
-	RenderPiece.set_far_mode(FarMeshRange.Mode.FAR)
+	FarSwaps.set_mode(FarMeshRange.Mode.FAR)
 	hulls.refresh()
 	assert_eq(_opacities(hulls, _far(ship)), [1.0])
 	assert_eq(hulls.poses_of(_section("bow", ship).mesh).size(), 0)

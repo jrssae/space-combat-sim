@@ -12,6 +12,7 @@ Omega-size hull, drawn past a swap distance instead.
 tools/procgen/core/far_mesh.py      the far mesh of a built piece: shape, paint, outline check, manifest entry (run by core/capital.build)
 tools/procgen/core/far_floor.py     how close a far mesh must stay (Q145): the outline floor of its swap, the large-shapes check
 src/rendering/far_mesh_range.gd     FarMeshRange, pure: the swap distances and fade, the console's modes
+src/rendering/far_swaps.gd          FarSwaps: every live far mesh, its swap moved out by the lens, the console's mode
 src/rendering/render_piece.gd       RenderPiece draws the far mesh and makes everything else on the piece its visibility dependent
 scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and without their far meshes, a far fleet
 ```
@@ -38,7 +39,14 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   with neither, no pop, and no flapping on the boundary, since the fade is a function of distance alone (the hysteresis is the band).
   Only the fading far mesh goes through the transparent pass. A rotor's picture builds its own far mesh, turning with its pivot.
   A hulk's lights (`CapitalHulkLights`) dim the far mesh's glow with the rest; the break-up's chunks are cut from the full pieces.
-- **Console.** `capital far [auto|full|far]` (every live piece and every one built after: by distance, never, always), provider
+- **By size on screen (M10-T136).** Godot's ranges are meters and know no zoom, so `FarSwaps` multiplies begin and margin by how much
+  longer the lens is than 70 degrees. Only the lens counts, not the window's height; at 70 degrees and wider nothing is scaled. The scale
+  goes in steps of 2^(1/16) (4.4 %), rounded up, and is let go only 1.5 steps under the one held, so a trembling lens moves nothing and a
+  zoom crosses the fade in several steps. At 6 degrees it is 13.5: an Omega's far mesh would come in past the 50 km far plane. A child of
+  `FramePasses`, it runs after the cameras and before `FarHulls`, so a cut has its own ranges from its first frame, and it writes to the
+  nodes only on a new step. The freighters' far meshes (`HullFarMesh`) are in the same list. Plumes, lifts and gun barrels still end at
+  fixed distances.
+- **Console.** `capital far [auto|full|far]` (every live far mesh and every one built after: by distance, never, always), provider
   key `capital.far_mesh`.
 - **Measured** (RX 6950 XT, 1920x1080, the HEAD hulls of 2026-11-27; `scripts/far_mesh_probe.sh`): see `docs/assets-capital.md`,
   "Far meshes". At 15 km an Omega draws 3.1 k triangles instead of 17.9 k, a Nova 6.2 k instead of 24.1 k;
@@ -46,7 +54,7 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
 - **Tests.** Python `test_far_mesh` (a toy hull: budget, outline, thin parts kept and buried ones gone, a closed skin, paint by
   facing, glow, the manifest entry, determinism; the test cruiser's build); GUT `test_far_mesh_range` (swap distances by mode, the
   fade with no gap, the node's range), `test_far_mesh_asset` (every piece's far mesh and its dependents, children added later,
-  the console's modes, a hulk's glow, the chunks).
+  the console's modes, a hulk's glow, the chunks), `test_far_swaps` (the lens's step on every live node).
 - **Known gaps.** The Nova keeps its side outline at 0.949 even at twice the budget (6.2 k): the thinning eats its thin side struts
   first. The full hull's window lights show as sharp dots at range (tiny triangles caught at pixel centres); the far atlas spreads
   them into a faint glow of the same light. No intermediate level yet (the maintainer's call, after T68's Omega).

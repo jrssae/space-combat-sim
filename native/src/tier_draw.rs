@@ -58,6 +58,15 @@ pub struct Own {
     pub marks: Vec<(Option<usize>, Part)>,
 }
 
+/// What the rows are drawn for: a camera at `eye` (the rows' frame) with `zoom` (its projection's height scale), which moves every
+/// swap out `swap_scale` times, and what is added to each row's place.
+pub struct View {
+    pub eye: Vector3,
+    pub zoom: f64,
+    pub swap_scale: f64,
+    pub offset: Vector3,
+}
+
 /// The instances of every batch, and the box round each batch's.
 #[derive(Default)]
 pub struct Batches {
@@ -123,10 +132,9 @@ pub fn fade_batch(alpha: f64) -> usize {
     1 + ((alpha * FADE_STEPS as f64) as usize).min(FADE_STEPS - 1)
 }
 
-/// Writes every row that is drawn as a hull into `out`, its sections turned as `rotors` has them, for a camera at `eye` (the rows'
-/// frame) with `zoom` (its projection's height scale), at its pose plus `offset`.
-/// Returns how many rows it drew.
-pub fn fill(t: &TierRows, rotors: &Rotors, looks: &[Look], eye: Vector3, zoom: f64, offset: Vector3, out: &mut Batches) -> usize {
+/// Writes every row that is drawn as a hull into `out`, its sections turned as `rotors` has them, as `view` sees it. Returns how
+/// many rows it drew.
+pub fn fill(t: &TierRows, rotors: &Rotors, looks: &[Look], view: &View, out: &mut Batches) -> usize {
     out.clear();
     let mut shown = 0;
     let mut turned: Vec<Pose> = Vec::new();
@@ -143,10 +151,10 @@ pub fn fill(t: &TierRows, rotors: &Rotors, looks: &[Look], eye: Vector3, zoom: f
         turned.clear();
         let pieces = rotors.of(t.body_ids[i]);
         turned.extend(look.sections.iter().map(|&k| pieces.get(k).map_or(hull, |r| r.pose(&hull))));
-        let ship = Ship { hull, turned: &turned, own, eye, zoom, offset };
+        let ship = Ship { hull, turned: &turned, own, view };
         for (k, swap) in look.swaps.iter().enumerate() {
             let middle = place(ship.frame(swap.section), swap.middle);
-            let alpha = far_alpha(distance(middle, eye), swap.from_m, swap.to_m);
+            let alpha = far_alpha(distance(middle, view.eye), swap.from_m * view.swap_scale, swap.to_m * view.swap_scale);
             if alpha < 1.0 {
                 swap.near.iter().for_each(|p| ship.draw(p, 0, out));
                 own.marks.iter().filter(|(of, _)| *of == Some(k)).for_each(|(_, p)| ship.draw(p, 0, out));
@@ -167,9 +175,7 @@ struct Ship<'a> {
     hull: Pose,
     turned: &'a [Pose],
     own: &'a Own,
-    eye: Vector3,
-    zoom: f64,
-    offset: Vector3,
+    view: &'a View,
 }
 
 impl Ship<'_> {
@@ -189,12 +195,12 @@ impl Ship<'_> {
         if part.at != (Basis::IDENTITY, Vector3::ZERO) {
             pose = compose(&pose, &part.at);
         }
-        let end_m = if part.end_m < 0.0 { -part.end_m * self.zoom } else { part.end_m };
-        if end_m > 0.0 && distance(place(&pose, part.middle), self.eye) >= end_m {
+        let end_m = if part.end_m < 0.0 { -part.end_m * self.view.zoom } else { part.end_m };
+        if end_m > 0.0 && distance(place(&pose, part.middle), self.view.eye) >= end_m {
             return;
         }
         let custom = if part.tinted { [self.own.tint, 0.0, 0.0, 0.0] } else { part.custom };
-        out.push(part.batch + step, &pose.0, add(pose.1, self.offset), part.reach, &custom);
+        out.push(part.batch + step, &pose.0, add(pose.1, self.view.offset), part.reach, &custom);
     }
 }
 

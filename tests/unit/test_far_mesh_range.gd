@@ -66,6 +66,46 @@ func test_the_core_takes_the_fade_as_its_two_ends() -> void:
 	assert_gt(FarMeshRange.fade_m(LOD, FarMeshRange.Mode.FULL).x, 1.0e6, "and at none")
 
 
+func test_70_degrees_change_nothing_and_a_wider_lens_swaps_no_sooner() -> void:
+	for fov: float in [70.0, 75.0, 110.0]:
+		assert_eq(FarMeshRange.step_for(FarMeshRange.zoom_of(fov)), 0, "%d degrees" % fov)
+	assert_eq(FarMeshRange.scale_of(0), 1.0)
+	assert_eq(FarMeshRange.begin_m(LOD, FarMeshRange.Mode.AUTO, 1.0), 13500.0)
+
+
+func test_the_scale_follows_the_lens_in_steps() -> void:
+	var wanted: Dictionary = {16.0: 38, 6.0: 60}
+	for fov: float in wanted:
+		var zoom: float = FarMeshRange.zoom_of(fov)
+		var step: int = FarMeshRange.step_for(zoom)
+		assert_eq(step, wanted[fov], "%d degrees" % fov)
+		assert_between(FarMeshRange.scale_of(step) / zoom, 1.0, pow(2.0, 1.0 / 16.0), "never sooner than at 70 degrees, a step later at most")
+	assert_eq(FarMeshRange.step_for(2.0), 16, "twice the zoom is a step of its own")
+	var scale: float = FarMeshRange.scale_of(60)
+	assert_gt(FarMeshRange.begin_m(LOD, FarMeshRange.Mode.AUTO, scale) - FarMeshRange.margin_m(LOD, FarMeshRange.Mode.AUTO, scale), 50000.0,
+			"6 degrees: past the camera's far plane")
+	assert_eq(FarMeshRange.shown(15000.0, LOD, FarMeshRange.Mode.AUTO, scale), FarMeshRange.Shown.FULL)
+	assert_eq(FarMeshRange.shown(15000.0, LOD, FarMeshRange.Mode.FAR, scale), FarMeshRange.Shown.FAR, "the console's modes go by no distance")
+	assert_almost_eq(FarMeshRange.far_alpha(27000.0, LOD, FarMeshRange.Mode.AUTO, 2.0), 0.5, 1e-6, "half way at the scaled swap")
+
+
+func test_a_lens_trembling_at_a_steps_edge_moves_nothing() -> void:
+	var held: int = FarMeshRange.step_for(2.001)
+	assert_eq(held, 17, "just past a step")
+	for zoom: float in [1.99, 2.03, 1.97, 2.08, 1.96]:
+		assert_eq(FarMeshRange.step_for(zoom, held), held, "%.2f times" % zoom)
+	assert_eq(FarMeshRange.step_for(2.1, held), 18, "a longer lens moves it at once")
+	assert_eq(FarMeshRange.step_for(1.95, held), 16, "a clearly shorter one lets it go")
+	assert_eq(FarMeshRange.step_for(1.0, 60), 0, "a cut back to 70 degrees goes all the way")
+	assert_eq(FarMeshRange.step_for(1.0, 1), 0, "and from the first step too")
+
+
+func test_a_swap_brought_in_to_the_tier_scales_from_there() -> void:
+	var early: Dictionary = FarMeshRange.in_tier(LOD, 11000.0)
+	var scale: float = FarMeshRange.scale_of(FarMeshRange.step_for(FarMeshRange.zoom_of(6.0)))
+	assert_eq(FarMeshRange.shown(50000.0, early, FarMeshRange.Mode.AUTO, scale), FarMeshRange.Shown.FULL)
+
+
 func test_apply_sets_the_node_range() -> void:
 	var node: MeshInstance3D = autofree(MeshInstance3D.new())
 	FarMeshRange.apply(node, LOD, FarMeshRange.Mode.AUTO)
@@ -74,6 +114,9 @@ func test_apply_sets_the_node_range() -> void:
 	assert_eq(node.visibility_range_end, 0.0, "drawn however far: beyond the camera the far plane takes it")
 	assert_eq(node.visibility_range_fade_mode, GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF)
 	assert_true(node.visible)
+	FarMeshRange.apply(node, LOD, FarMeshRange.Mode.AUTO, 2.0)
+	assert_eq(node.visibility_range_begin, 27000.0)
+	assert_eq(node.visibility_range_begin_margin, 2700.0, "the fade grows with the distance")
 	FarMeshRange.apply(node, LOD, FarMeshRange.Mode.FULL)
 	assert_false(node.visible, "hidden: out of the dependency tree, so the full hull draws at every range")
 	FarMeshRange.apply(node, LOD, FarMeshRange.Mode.FAR)

@@ -78,6 +78,7 @@ static func asset_paint(asset_id: String) -> Color:
 
 func _init() -> void:
 	name = NODE_NAME
+	process_priority = ScaledSpace.LATE_PRIORITY  # after whatever moves the camera, and `FarSwaps`
 	add_to_group(WorldFrame.SHIFTABLE_GROUP)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

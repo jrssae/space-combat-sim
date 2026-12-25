@@ -39,10 +39,9 @@ var hull_shadows: HullShadows = HullShadows.NONE
 
 ## Draws nothing: worn by the shut door's surfaces while the door is not shut.
 static var _nothing: ShaderMaterial = null
-## The pieces with a far mesh, so the console can change how every one is used.
-static var _with_far: Array[RenderPiece] = []
 
 var _mesh_node: MeshInstance3D = null
+var _far_id: int = 0  # the far mesh's node, for when it is gone before the piece
 var _dir: String = ""
 var _mesh_entry: Dictionary = {}
 ## Each section's mesh node, by name.
@@ -176,28 +175,12 @@ func wire_mesh() -> Mesh:
 	return MeshAssets.load_textured(_dir, _mesh_entry) if _mesh_entry.has("file") else null
 
 
-## Uses every live piece's far mesh as `mode` says (the console's `capital far`), and every piece built from now on.
-static func set_far_mode(mode: FarMeshRange.Mode) -> void:
-	FarMeshRange.mode = mode
-	for piece: RenderPiece in _with_far.duplicate():
-		if not is_instance_valid(piece):
-			_with_far.erase(piece)
-		elif piece.far_node != null:
-			FarMeshRange.apply(piece.far_node, piece.far_lod, mode)
-
-
-## Live pieces with a far mesh.
-static func far_count() -> int:
-	_with_far = _with_far.filter(func(p: RenderPiece) -> bool: return is_instance_valid(p))
-	return _with_far.size()
-
-
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		_with_far.erase(self)
+	if what == NOTIFICATION_PREDELETE and _far_id != 0:
+		FarSwaps.drop(_far_id)
 
 
-# The far mesh (M10-T89) on the hull's own material pipeline, swapped in by Godot's visibility ranges.
+# The far mesh (M10-T89) on the hull's own material pipeline, swapped in by Godot's visibility ranges (`FarSwaps`).
 func _add_far(dir: String, mesh_entry: Dictionary) -> void:
 	var lod: Dictionary = FarMeshRange.lod_of(mesh_entry)
 	if lod.is_empty():
@@ -212,9 +195,9 @@ func _add_far(dir: String, mesh_entry: Dictionary) -> void:
 	far_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	far_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(far_node)
-	FarMeshRange.apply(far_node, lod, FarMeshRange.mode)
+	_far_id = far_node.get_instance_id()
+	FarSwaps.add(far_node, lod)
 	hide_when_far()
-	_with_far.append(self)
 
 
 ## The textured mesh (null before it is generated, or for a piece drawn in sections).

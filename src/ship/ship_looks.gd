@@ -72,7 +72,8 @@ func apply_far_node(hull: MeshInstance3D) -> void:
 	node.attach(hull, far_mesh, far_lod)
 
 
-## The mesh a ship in the low-attention tier is drawn as: its far mesh when it has one (a tier ship is past the swap), else the hull.
+## The mesh a ship in the low-attention tier is drawn as in a view of no zoom: its far mesh when it has one (it is past the swap out
+## there), else the hull.
 func tier_mesh() -> Mesh:
 	return far_mesh if far_mesh != null else hull_mesh
 

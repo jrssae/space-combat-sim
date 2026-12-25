@@ -15,6 +15,8 @@ extends Node
 ## the per-node callbacks it replaces ran before the nodes that read what they set. A node takes part
 ## only while it could process (`can_process()`), as its own `_process` did, so a parked ship or a paused game freezes.
 ##
+## `FarSwaps`, which keeps the far meshes' swaps at one size on screen, is a child, as it must run after the camera has moved.
+##
 ## Console (§6.4): provider `frame` (each pass's cost in the last frame and what it walks; `flash_pool_us`, `pool_flashes`,
 ## `bolts_us` and `bolt_draws` for M4-T35's passes).
 
@@ -69,6 +71,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	add_child(CapitalPlumes.stand_in())
+	add_child(FarSwaps.new())
 	DebugConsole.registry.register_provider(&"frame", ConsoleVars.new({
 		&"plumes_us": {"get": func() -> int: return _cost_us[&"plumes"], "unit": "us", "doc": "Thruster plumes pass, last frame"},
 		&"plumes": {"get": func() -> int: return _plumes.size(), "doc": "Ships' plume sets in the pass (in play and shown)"},

@@ -74,6 +74,34 @@ func test_the_tier_draws_a_ship_as_its_far_mesh() -> void:
 	assert_true(fighter.hull.visibility_parent.is_empty())
 
 
+func test_a_freighter_in_the_tier_swaps_by_size_on_screen() -> void:
+	var saved: Dictionary = TierWorld.save_settings()
+	TierWorld.set_tier(10000.0)
+	var tw := TierWorld.new()
+	tw.build(self, 0, 0)
+	tw.space.size = Vector2i(1920, 1080)
+	var camera := Camera3D.new()
+	camera.far = 50000.0
+	tw.player.ship.add_child(camera)
+	camera.make_current()
+	tw.pool.prepare(SATURN, 1)
+	var c: Combatant = tw.pool.acquire("SATURN", tw.world.to_universe(Vector3(0.0, 0.0, -12000.0)), Basis.IDENTITY, Vector3.ZERO, IdleBrain.new(), SATURN)
+	await _ticks(4)
+	assert_true(c.ship.is_tier_parked())
+	var hulls: FarHulls = FarHulls.of(tw.world)
+	hulls.refresh()
+	assert_eq(hulls.poses_of(c.ship.tier_mesh()).size(), 1, "its far mesh at 70 degrees")
+	assert_eq(hulls.poses_of(c.ship.hull_mesh()).size(), 0)
+	camera.fov = 6.0
+	FarSwaps.update(camera)
+	hulls.refresh()
+	assert_eq(hulls.poses_of(c.ship.tier_mesh()).size(), 0, "at 6 its body would swap past 20 km")
+	assert_eq(hulls.poses_of(c.ship.hull_mesh()).size(), 1, "so its hull")
+	FarSwaps.set_step(0)
+	tw.free_world()
+	TierWorld.restore_settings(saved)
+
+
 func test_a_ship_built_again_as_another_hull_loses_the_far_mesh() -> void:
 	var world: WorldFrame = _world()
 	var ship: Ship = _ship(SATURN, world)

@@ -257,8 +257,8 @@ src/combat/explosion_lod.gd      ExplosionLod: the level from the distance and t
 src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker id, from their rows
 ```
 
-- **Drawn.** At demotion the director gives a row the class of what its body draws far away (`FarHulls.class_of`: a ship's
-  `tier_mesh()`, a stand-in's `drawn_mesh()`, the box look sharing one mesh per class; a capital's below) and its paint
+- **Drawn.** At demotion the director gives a row the class of what its body draws far away (`FarHulls.class_of_ship`: a ship's
+  hull and the far mesh that takes over from it; `class_of`: a stand-in's `drawn_mesh()`, the box look sharing one mesh per class; a capital's below) and its paint
   (`FarDots.asset_paint`).
   Since M7-T26 each frame `FarDots.view_rows` tells the core the camera (`tier_set_view`), and a row whose radius covers fewer than
   `settings.far_ship_dot_px` is a dot instead of its hull (back a tenth inside, a visual-only column `dotted`): a fighter beyond
@@ -279,7 +279,8 @@ src/targeting/tier_targets.gd    TierTargets: tier ships as targets, by marker i
   - **The swap.** A `MultiMesh` has one opacity, so a far mesh fades in through `FADE_STEPS` batches over the opaque full hull, which
     goes, with what rides on it, once the far mesh is whole, as `FarMeshRange` has it on a body. A far mesh whose fade would begin
     past the edge begins it there and takes over within 1 km (`FarMeshRange.in_tier`; never nearer than 10 km), so a full hull is
-    drawn to about 12 km and not to 15. At the edge a ship looks the same on both sides.
+    drawn to about 12 km and not to 15. At the edge a ship looks the same on both sides. The core multiplies the swaps, brought in or
+    not, by the lens's scale (`tier_draw`'s `swap_scale`, `FarSwaps`, M10-T136), so a long lens shows a hull whole.
   - **Hulks.** A hulk's look is another one, its glow out; `TierDirector.mark_hulk` changes it when a ship is disabled, or whole
     again, out there. Coming back, and at a death in the tier, the sections stand where they were drawn (`TierParking._turn_on`).
   - **Ahead of time.** A type's look and its hidden nodes are built in a frame after its first ship was spawned (`FarHulls.expect`),
