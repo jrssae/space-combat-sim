@@ -187,7 +187,7 @@ fn a_posed_part_goes_to_the_pose_it_was_told_near_and_far_alike_and_stops_there(
 fn a_far_shot_meets_a_posed_part_where_it_stands() {
     let part = Rotor { spin: 0.0, turn: TAU / 4.0, swing: Some(Swing { closed: TAU / 4.0, speed: 1.0, shut: true }), ..drum(11) };
     let mut parts = Vec::new();
-    of(1, vec![part]).far_parts(1, &(Basis::IDENTITY, Vector3::ZERO), &mut parts);
+    of(1, vec![part]).far_parts(1, &(Basis::IDENTITY, Vector3::ZERO), Vector3::ZERO, &mut parts);
     assert_eq!(parts.len(), 1);
     assert!(close(parts[0].basis.col_a(), v(0.0, 1.0, 0.0), 1e-6), "turned a quarter: {:?}", parts[0].basis);
 }
