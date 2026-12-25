@@ -15,7 +15,7 @@ from . import drazi_warbird
 from . import drazi_stormfalcon
 from . import ea_asimov, ea_explorer, ea_hyperion, ea_nova, ea_omega, ea_shuttles, ea_thunderbolt, ea_work_ships
 from . import grid_heavy_cannon, grid_heavy_turret, grid_interceptor_turret, grid_rapid_gun, grid_small_turret
-from . import grid_interceptor_battery, isa_whitestar, jumpgate, planet, saturn_family, skylark_transport
+from . import grid_interceptor_battery, isa_victory, isa_whitestar, jumpgate, planet, saturn_family, skylark_transport
 from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_frazi, narn_gquan, narn_transport, nav_buoy, organic_test_hull
 from . import raider_fighter, raider_strike_carrier, shadow_battlecrab
 from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
@@ -63,6 +63,8 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "grid_interceptor_turret": grid_interceptor_turret.build,
     "grid_rapid_gun": grid_rapid_gun.build,
     "grid_small_turret": grid_small_turret.build,
+    "isa_victory": isa_victory.build,
+    "isa_victory_turret": isa_victory.build_turret,
     "isa_whitestar": isa_whitestar.build,
     "jumpgate": jumpgate.build,
     "maintenance_bot": maintenance_bot.build,
@@ -108,6 +110,8 @@ NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "ea_explorer": ea_explorer.missing,
     "ea_asimov": ea_asimov.missing,
     "ea_nova": ea_nova.missing,
+    "isa_victory": isa_victory.missing,
+    "isa_victory_turret": isa_victory.missing,
     "ea_thunderbolt": ea_thunderbolt.missing,
     "isa_whitestar": isa_whitestar.missing,
     "minbari_nial": minbari_nial.missing,
@@ -129,14 +133,14 @@ def buildable() -> tuple[list[str], dict[str, str]]:
 
 # Assets whose bake needs the machine's memory to itself (the big capitals' atlases peak near 7 GB): with --jobs
 # they are built after the pool, one at a time, so a 16 GB machine never holds them beside other bakes.
-BUILD_ALONE: frozenset[str] = frozenset({"centauri_primus", "drazi_stormfalcon", "ea_asimov", "ea_explorer", "ea_hyperion", "ea_nova", "ea_omega", "isa_whitestar", "minbari_sharlin", "narn_gquan", "organic_test_hull",
+BUILD_ALONE: frozenset[str] = frozenset({"centauri_primus", "drazi_stormfalcon", "ea_asimov", "ea_explorer", "ea_hyperion", "ea_nova", "ea_omega", "isa_victory", "isa_whitestar", "minbari_sharlin", "narn_gquan", "organic_test_hull",
                                     "shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000"})
 
 # Each heavy asset's measured peak memory in MB (M10-T21: one build alone, /usr/bin/time, 4 096 px atlases), so ``--jobs`` only
 # starts builds that fit the memory left: CI's 16 GB runner was killed running two 6 GB bakes beside each other.
 PEAK_MB: dict[str, int] = {
     "babylon5_station_ref": 3000, "brakiri_avioki": 4900, "centauri_primus": 5500, "centauri_vorchan": 5400, "centauri_vorchan_ii": 5400,
-    "brakiri_falkosi": 2000, "drakh_raider": 4500, "drazi_warbird": 4500, "drazi_stormfalcon": 6500, "minbari_sharlin": 5500, "isa_whitestar": 6100, "shadow_battlecrab": 5300, "shadow_battlecrab_1500": 5300, "shadow_battlecrab_2000": 5300, "narn_gquan": 6700, "ea_explorer": 7500, "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 5900, "ea_nova_hangar_pair": 1700, "ea_nova_interceptor_pair": 1700,
+    "brakiri_falkosi": 2000, "drakh_raider": 4500, "drazi_warbird": 4500, "drazi_stormfalcon": 6500, "minbari_sharlin": 5500, "isa_victory": 7000, "isa_whitestar": 6100, "shadow_battlecrab": 5300, "shadow_battlecrab_1500": 5300, "shadow_battlecrab_2000": 5300, "narn_gquan": 6700, "ea_explorer": 7500, "ea_asimov": 5300, "ea_hyperion": 7200, "ea_nova": 5900, "ea_nova_hangar_pair": 1700, "ea_nova_interceptor_pair": 1700,
     "ea_nova_swivel_pair": 1700, "ea_omega": 6200, "ea_panama": 6500,
     "raider_strike_carrier": 7400, "organic_test_hull": 4100, "epsilon_iii": 2300, "gamma_leporis_ii": 2300,
     "ea_thunderbolt": 2200, "starfury_aurora": 1900, "ea_shuttle": 1900, "capital_test_cruiser": 1800,

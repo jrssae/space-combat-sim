@@ -6,12 +6,15 @@ extends RefCounted
 ## `settings.texture_detail` swaps the atlas maps between the sets as the ships' maps swap.
 
 const SHADER: Shader = preload("res://assets/shaders/hull_organic.gdshader")
+## The same for a skin of brushed metal: its highlights are drawn out across the brushing.
+const BRUSHED: Shader = preload("res://assets/shaders/hull_brushed.gdshader")
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
 ## The layer's numbers by kind; each is a uniform of the same name (`hull_sheen_layer.gdshaderinc`).
 const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_view", "iri_metal", "iri_wave", "iri_wave_s",
 		"pattern_scale_m", "pattern_cells", "pattern_edge", "pattern_cover", "pattern_dark", "pattern_iri", "pattern_rough",
 		"pattern_speed_mps", "pattern_spots", "pattern_pulse", "pattern_pulse_s", "pattern_relief", "liquid", "liquid_flow_mps", "liquid_dish",
-		"glow_energy", "glow_veins", "glow_rim", "glow_pulse_s", "glow_pulse", "coat", "variant_all"]
+		"glow_energy", "glow_veins", "glow_rim", "glow_pulse_s", "glow_pulse", "brush", "brush_width_m",
+		"brush_length_m", "brush_rough", "brush_dark", "brush_stretch", "coat", "variant_all"]
 const COLOURS: Array[String] = ["pattern_tint", "liquid_tint", "glow_colour", "variant_tint", "variant_glow"]
 ## The colours by direction: nine spherical-harmonic coefficients each.
 const HARMONICS: Array[String] = ["iri_sh", "variant_sh"]
@@ -33,7 +36,7 @@ static func wants(surface: Dictionary) -> bool:
 ## A material for one surface (`dir` holds its maps), in the texture set in use, wearing the surface's sheen.
 static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	material.shader = SHADER
+	material.shader = BRUSHED if float((surface["sheen"] as Dictionary).get("brush", 0.0)) > 0.0 else SHADER
 	material.resource_name = String(surface.get("name", ""))
 	material.set_shader_parameter(&"emission_energy", float(surface.get("emissive_strength", 1.0)))
 	var detail: Dictionary = surface.get("world_detail", {})

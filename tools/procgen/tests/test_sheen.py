@@ -19,7 +19,7 @@ from tools.procgen.styles.capital import HexGrid, Seamless
 
 ROOT = Path(__file__).resolve().parents[3]
 LAYER = ROOT / "assets" / "shaders" / "hull_sheen_layer.gdshaderinc"
-SHADER = ROOT / "assets" / "shaders" / "hull_organic.gdshader"
+SHADER = ROOT / "assets" / "shaders" / "hull_organic.gdshaderinc"
 MATERIAL = ROOT / "src" / "rendering" / "hull_sheen_material.gd"
 
 

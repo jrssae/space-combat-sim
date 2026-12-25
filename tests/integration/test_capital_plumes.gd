@@ -312,3 +312,9 @@ func test_a_hull_that_says_so_draws_none() -> void:
 	if cap != null:
 		assert_null(CapitalPlumes.of(cap))
 	assert_push_error_count(0)
+
+
+func test_a_rectangular_mouth_is_told_to_the_shader_in_its_floor() -> void:
+	assert_almost_eq(CapitalPlumes.bell_floor({"floor": 0.94, "square": true}), 2.94, 1e-5)
+	assert_almost_eq(CapitalPlumes.bell_floor({"floor": 0.94}), 0.94, 1e-5, "an oval one is as it was")
+	assert_eq(CapitalPlumes.bell_floor({}), CapitalPlumes.DEFAULT_FLOOR)

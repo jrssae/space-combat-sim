@@ -28,6 +28,7 @@ This is a navigation index.
 - [`drazi_sunhawk` (M10-T29)](assets-capital/ships/drazi_sunhawk.md)
 - [`drazi_warbird` (M10-T59)](assets-capital/ships/drazi_warbird.md)
 - [`drazi_stormfalcon` (M10-T30)](assets-capital/ships/drazi_stormfalcon.md)
+- [`isa_victory` (M10-T34)](assets-capital/ships/isa_victory.md)
 - [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md)
 - [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md)
 - [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md)
@@ -105,6 +106,10 @@ Read [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md).
 ### `ea_explorer` (M10-T52)
 
 Read [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md).
+
+### `isa_victory` (M10-T34)
+
+Read [`isa_victory` (M10-T34)](assets-capital/ships/isa_victory.md).
 
 ### `shadow_battlecrab` in three sizes (M10-T35)
 

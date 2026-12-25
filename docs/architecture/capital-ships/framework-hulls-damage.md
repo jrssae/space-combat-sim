@@ -155,7 +155,7 @@ tools/procgen/core/sweep.py                             paths with frames; limbs
 tools/procgen/core/organic.py                           one body cut into a module per section; convex collision for organic shapes
 tools/procgen/parts/organic.py, organic_petal.py        lobes, pods, limb roots, claws, legs, tendrils, ribs; petals that morph
 tools/procgen/core/sheen.py, styles/organic.py          the sheen layer's numbers; the Vorlon, Shadow and hexagonal looks
-assets/shaders/hull_sheen_layer.gdshaderinc             the layer; hull_organic.gdshader includes it
+assets/shaders/hull_sheen_layer.gdshaderinc             the layer; hull_organic.gdshaderinc includes it
 src/rendering/hull_sheen_material.gd                    HullSheenMaterial
 ```
 

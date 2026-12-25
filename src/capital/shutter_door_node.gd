@@ -17,17 +17,22 @@ func _build(door: Dictionary, hall_lit: bool) -> void:
 	var slat := BoxMesh.new()
 	slat.size = Vector3(float(size[0]), 1.0, float(size[2]))
 	slat.material = _shared_material(BayDoors.colour_of(door))
+	_add_slats(slat, maxi(int(door.get("slats", 1)), 1))
+	_add_backing(size, slat.material as StandardMaterial3D if hall_lit else null)
+
+
+# The slats' instanced mesh, `count` of `slat`.
+func _add_slats(slat: Mesh, count: int) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = slat
-	mm.instance_count = maxi(int(door.get("slats", 1)), 1)
+	mm.instance_count = count
 	slats = MultiMeshInstance3D.new()
 	slats.name = "Slats"
 	slats.multimesh = mm
 	slats.visibility_range_end = DRAW_RANGE_M
 	slats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(slats)
-	_add_backing(size, slat.material as StandardMaterial3D if hall_lit else null)
 
 
 # A shut door shows no light: a dark plate behind the slats blocks the lit hall seen through their grooves. With `inner` it is

@@ -97,10 +97,10 @@ class Hardpoint:
         return dataclasses.replace(self, name=name)
 
 
-def throat(half_w: float, half_h: float, floor: float, depth: float) -> dict[str, Any]:
+def throat(half_w: float, half_h: float, floor: float, depth: float, square: bool = False) -> dict[str, Any]:
     """An engine's bell as the game lights it while it burns (``src/capital/capital_plumes.gd``): the half width and half height of its mouth, its
-    floor's size as a share of the mouth's, and how deep it is, m. The hull's own faces there stay dark, so a coasting ship's engines are."""
-    return {"half_m": [half_w, half_h], "floor": floor, "depth_m": depth}
+    floor's size as a share of the mouth's, and how deep it is, m; ``square`` when the mouth is a rectangle, not an oval. The hull's own faces there stay dark, so a coasting ship's engines are."""
+    return {"half_m": [half_w, half_h], "floor": floor, "depth_m": depth, **({"square": True} if square else {})}
 
 
 def housing(radius: float, length: float) -> dict[str, float]:
