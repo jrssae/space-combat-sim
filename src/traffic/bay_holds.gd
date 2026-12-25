@@ -18,6 +18,8 @@ const STEPS: int = 24
 ## degrees: a pilot with nobody to fight stops where it is let go.
 const FAN_OUT_DEG: float = 3.0
 const FAN_UP_DEG: PackedFloat32Array = [4.0, 12.0, 20.0, 28.0]
+## Out of a bay whose launches break off (`CarrierCradles.breaks`) they turn up, or down, by these instead, degrees.
+const BREAK_DEG: PackedFloat32Array = [40.0, 50.0, 60.0, 70.0]
 ## Each round of those ways runs this much further than the one before, m, so many rounds.
 const FURTHER_M: float = 60.0
 const FURTHER_ROUNDS: int = 3
@@ -28,7 +30,8 @@ const SAME_AXIS_M: float = 5.0
 
 
 ## A free hold place for a craft at `local` (the carrier's frame) coming home to cradle `index`, on its own lane's side of the bay
-## so that no two cross on their way in: beside an outer lane, above the middle one of three, on the craft's side of a lone one. Of
+## so that no two cross on their way in: beside an outer lane, above the middle one of three, on the craft's side of a lone one, and
+## above or below where its launches break off that way (`CarrierCradles.breaks`). Of
 ## the nearest places clear of `taken` and of every lane, the one nearest the craft.
 static func place(cradles: CarrierCradles, index: int, local: Vector3, taken: PackedVector3Array) -> Vector3:
 	var out: Vector3 = cradles.out_axis(index)
@@ -37,7 +40,9 @@ static func place(cradles: CarrierCradles, index: int, local: Vector3, taken: Pa
 	var from: Vector3 = cradles.approach_point(index)
 	var side: float = beside(cradles, index)
 	var ways: Array[Vector3] = [right * signf(side)]
-	if absf(side) < SAME_AXIS_M:
+	if cradles.break_of(index) != 0.0:
+		ways.assign([up * cradles.break_of(index)])  # never across what the launches break away from
+	elif absf(side) < SAME_AXIS_M:
 		ways.assign([up] if _lanes_abreast(cradles, index) else [right, -right])
 	for step: int in STEPS:
 		var best: Vector3 = Vector3.INF
@@ -54,11 +59,12 @@ static func place(cradles: CarrierCradles, index: int, local: Vector3, taken: Pa
 	return from + out * (AHEAD_M + SPACING_M * float(STEPS + taken.size()))
 
 
-## The way launch `nth` (0 first) on the axis of cradle `index` runs out past the mouth.
+## The way launch `nth` (0 first) on the axis of cradle `index` runs out past the mouth: a little up, or steeply to the side it breaks off to.
 static func way_out(cradles: CarrierCradles, index: int, nth: int) -> Vector3:
 	var side: float = beside(cradles, index)
 	var across: float = signf(side) * tan(deg_to_rad(FAN_OUT_DEG)) if absf(side) > SAME_AXIS_M else 0.0
-	var climb: float = tan(deg_to_rad(FAN_UP_DEG[nth % FAN_UP_DEG.size()]))
+	var off: float = cradles.break_of(index)
+	var climb: float = tan(deg_to_rad(FAN_UP_DEG[nth % FAN_UP_DEG.size()])) if off == 0.0 else off * tan(deg_to_rad(BREAK_DEG[nth % BREAK_DEG.size()]))
 	return (cradles.out_axis(index) + cradles.bases[index].x * across + cradles.bases[index].y * climb).normalized()
 
 

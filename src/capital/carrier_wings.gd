@@ -71,6 +71,21 @@ func restock() -> void:
 		_set_order(w, default_order(), 0)
 
 
+## Leaves at most `count` fighters aboard; the ship's shuttles stay. For a spawn whose data say how many it carries.
+func keep_fighters(count: int) -> void:
+	var left: int = count
+	for type: Variant in hangar.stock.keys():
+		if not HangarCraft.is_fighter(type):
+			continue
+		var kept: int = mini(int(hangar.stock[type]), left)
+		left -= kept
+		if kept > 0:
+			hangar.stock[type] = kept
+		else:
+			hangar.stock.erase(type)
+	restock()
+
+
 ## Gives wing `index` (-1: every wing) `order`, ATTACK with the target's `Targetable` id where the carrier has no source of
 ## targets. Returns `{ok, line}`: whether any wing took it, and what to say.
 func give(index: int, order: Order, target: int = 0) -> Dictionary:

@@ -12,7 +12,7 @@ whose `faction` is the row's (`docs/catalogue/ships.md` has their roles and size
 | `earth_alliance` | Earth Alliance | earthforce | `starfury_aurora`, `ea_thunderbolt`, `starfury_ally` | `saturn_3_freighter`, `saturn_4_transport`, `saturn_4_tanker`, `saturn_8_transport`, `saturn_8_tanker`, `skylark_transport`, `capital_test_cruiser`, `ea_omega`, `ea_nova`, `ea_hyperion`, `ea_asimov`, `ea_shuttle`, `ea_atmo_shuttle`, `ea_panama`, `ea_construction_tender` | 19 | `ea_mine` | renegades, raiders, shadows, drakh | - |
 | `renegades` | Earthforce Renegades | earthforce | `starfury_aurora`, `ea_thunderbolt`, `starfury_renegade` | - | 19 | `ea_mine` | earth_alliance, raiders, shadows, drakh | - |
 | `raiders` | Raiders | raider | `raider_fighter` | `raider_strike_carrier` | 1 | - | earth_alliance, renegades, narn, centauri, minbari, drazi, brakiri, vree, isa, shadows, vorlons, drakh | - |
-| `narn` | Narn Regime | narn | `narn_frazi` | `narn_transport` | 4 | `narn_mine`, `narn_energy_mine` | raiders, shadows, drakh | - |
+| `narn` | Narn Regime | narn | `narn_frazi` | `narn_transport`, `narn_gquan` | 4 | `narn_mine`, `narn_energy_mine` | raiders, shadows, drakh | - |
 | `centauri` | Centauri Republic | centauri | `centauri_sentri` | `centauri_brezebel`, `centauri_shuttle`, `centauri_vorchan`, `centauri_vorchan_ii`, `centauri_primus` | 6 | `centauri_mine`, `centauri_guided_mine` | raiders, shadows, drakh | - |
 | `minbari` | Minbari Federation | minbari | `minbari_nial` | `minbari_flyer`, `minbari_sharlin` | 4 | - | raiders, shadows, drakh | - |
 | `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | - | 7 | `drazi_mine` | raiders, shadows, drakh | - |

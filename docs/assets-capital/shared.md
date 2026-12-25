@@ -363,7 +363,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `ea_hyperion` | T22 | Hyperion heavy cruiser | **1 188** (Q213) | [chart](chart-lengths.md) | 1 025.39 (TE 1.2; TBP, beam 286.5; WPL); 245 (B5W) | y/x/z | 308 x 341 (as built) | yes | own (TBP: jump engine) | capital | 6 Starfuries, no shuttles (Q213) |
 | `ea_nova` | T23 | Nova dreadnought | **1 502.1** | TE 1.2 (labelled "EA Gunboat"); TBP; SotG | | y/x/z | 210 x 446 | yes | own | capital | TE names it a gunboat; TBP and SotG give the figure to the Nova |
 | `ea_warlock` | T24 | Warlock destroyer | **1 992.4** | TE 1.0, 1.2 | | y/x/z | 575 x 349 | yes | own | capital | |
-| `narn_gquan` | T25 | G'Quan heavy cruiser | **1 200** (Q188) | none canon | 450 (B5W); 1 000 (the STL is modelled exactly 1 000 units long); "over 1 km" (unsourced) | y/x/z | 943 x 206 | yes | own (TBP: jump yes) | capital | **No published length.** Launches 6 to 12 Frazi (B5W, Traveller) |
+| `narn_gquan` | T25 | G'Quan heavy cruiser | **1 200** (Q188) | none canon | 450 (B5W); 1 000 (the STL is modelled exactly 1 000 units long); "over 1 km" (unsourced) | x/y/z | 754 x 165 | yes | own (TBP: jump yes) | capital | **No published length.** 6 to 12 Frazi (B5W, Traveller) |
 | `centauri_vorchan` | T26 | Vorchan warship | **304** (Q185) | ITF (360 long, 475 beam, 305 draught) | | x/y/z | 392 x 254 | yes | gate (Q22) | capital | ITF's proportions match the STL's within 3 %; the beam is wider than the length (two crossed crescents) |
 | `centauri_primus` | T27 | Primus battlecruiser | **1 670** (Q188) | ITF (1 586 x 1 023 x 455); FN | 455 (B5W) | y/x/z | 888 x 284 | yes | own | capital | ITF's beam and draught are 15 % and 60 % bigger than the STL's; the STL is flatter. **Launches none**: no fighter bays (OG; Q49). The mass-driver STL has the same box, so the driver sits inside the envelope |
 | `minbari_sharlin` | T28 | Sharlin warcruiser | **1 600** | TBP; WPL (Mongoose, after Brandon Bray: 1 600 long, about 1 900 tall) | | x/y/z | 557 x 1 952 | rolled | own | capital | Taller than long: the STL's height-to-length (1.22) matches the 1 900/1 600 quote. Passes the mouth only on its side; it opens its own points anyway |
@@ -446,7 +446,7 @@ is the approved length unless noted.
 | `ea_hyperion` | `EA Hyperion Class Heavy Cruiser.stl` | `+x +z -y` | |
 | `ea_nova` | `EA Nova class destroyer.STL` | `-x +z +y` | no guns: the pairs are our own models |
 | `ea_warlock` | `EA-Warlock_destroyer_1992m.stl` | `+x +z -y` | |
-| `narn_gquan` | `Narn Gquon battlecruiser 1400m.stl` | `-x +z +y` | |
+| `narn_gquan` | `Narn_Gquan_battlecruiser.stl` | `-x +z +y` | |
 | `centauri_vorchan` | `Centauri Vorchan Cruiser 304m.stl` | `+y +z +x` | |
 | `centauri_primus` | `Centauri_Primus_1586m.stl` | `-x +z +y` | bow at the twin barrels |
 | `centauri_primus` (mass driver) | `Centauri_Primus_w_mass_driver.stl` | `+y +z +x` | the driver: ventral, 16 to 46 %, 253 m across its mounts, to y -115 |
@@ -576,7 +576,7 @@ excluding interceptors.
 | Hyperion T22 | capital | 17 000 | 2 plasma_heavy X (hinged up and down); 2 plasma_medium T; 2 particle_cannon X; 4 pulse_light T; 4 torpedo, vertical tubes (Q216) | 2 | 6 Starfuries | | 107 |
 | Nova T23 | dreadnought | 45 000 | 12 pulse_cannon_fixed (8 F, 4 A; Q71, no beams), 2 pulse_cannon_swivel (the hangar pods, M10-T14) | 4 pods | 24 Starfuries | | 210 |
 | Warlock T24 | dreadnought | 45 000 | 2 particle_cannon_heavy X; 12 torpedo silos (salvos of 4); 8 plasma_medium T; 6 railgun T; 6 pulse_light T | 8 | 12 Starfuries (Thunderbolts after M11) | | 254 |
-| G'Quan T25 | capital | 30 000 | 2 heavy_laser F; 2 twin_particle T; 6 light_pulse T; 2 energy_mine F | | 12 Frazi | energy | 134 |
+| G'Quan T25 | capital | 30 000 | 2 heavy_laser F; 2 twin_particle F; 2 energy_mine F | | 24 Frazi (Q225) | energy | 134 |
 | Vorchan, II T26 | cruiser | 7 000, 12 600 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; 1 guided_mine; the II's 1.8 x | | | guided | 313, 563 |
 | Primus T27 | capital | 30 000 | 4 ion_cannon T; 4 light_particle T | | | | 57 |
 | Sharlin T28 | capital | 58 000 | 6 neutron_cannon, 4 ahead and 2 astern; 13 fusion_cannon | | 15 Nial | | 187 |

@@ -81,9 +81,9 @@ class LoadoutTests(unittest.TestCase):
             self.assertEqual(self.hulls[hid]["spread_targets"], ["centauri_light_particle"], hid)
             self.assertEqual(self.hulls[hid]["capitals_only"], ["centauri_plasma_accelerator"], hid)
 
-    def test_three_hulls_ask_to_fight_bow_on(self) -> None:
+    def test_four_hulls_ask_to_fight_bow_on(self) -> None:
         asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
-        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True})
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "narn_gquan": True})
 
     def test_the_primus_has_its_eight_turrets_and_no_beam_each_with_a_target_of_its_own(self) -> None:
         primus = self.hulls["centauri_primus"]
@@ -100,6 +100,14 @@ class LoadoutTests(unittest.TestCase):
         self.assertGreater(big["cycle_s"], small["cycle_s"], "the big ones recharge more slowly")
         self.assertNotIn("minbari_em_pulse", self.weapons)
         self.assertEqual((sharlin["interceptors"], sharlin["launches"], sharlin["jump"]), ({}, {"minbari_nial": 15}, "own"))
+
+    def test_the_gquan_has_its_ahead_weapons_and_racks_and_a_dozen_or_two_frazi(self) -> None:
+        gquan = self.hulls["narn_gquan"]
+        self.assertEqual(gquan["weapons"], {"narn_heavy_laser": 2, "narn_twin_particle": 2, "narn_energy_mine": 2}, "no turret of its own")
+        self.assertEqual((gquan["launches"], gquan["chance_fighters"]), ({"narn_frazi": 24}, [12, 24]))
+        for hid, hull in self.hulls.items():
+            for count in hull.get("chance_fighters", []):
+                self.assertLessEqual(count, sum(hull["launches"].values()), hid)
 
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]
@@ -172,6 +180,12 @@ class ManifestCheckTests(unittest.TestCase):
         """The Sharlin's bays: they launch the ship's own fighters, and a shuttle berths there too."""
         shared = {"name": "bay", "craft": "starfury_ally", "capacity": 4, "berths": 1, "berth_craft": ["shuttle"], "visitors": True}
         self.assertEqual(loadout.problems(self.built(bays=[shared]), self.LOADOUTS, "ship"), [])
+
+    def test_a_lane_all_the_fighters_of_a_bay_leave_by_counts_them_all(self) -> None:
+        """The G'Quan's halls: one lane out, for every fighter the hall holds."""
+        hall = {"name": "bay", "craft": "starfury_ally", "capacity": 4, "berths": 1, "berth_craft": ["starfury_ally"]}
+        self.assertEqual(loadout.problems(self.built(bays=[hall]), self.LOADOUTS, "ship"), [])
+        self.assertIn("bays launch", loadout.problems(self.built(bays=[{**hall, "capacity": 3}]), self.LOADOUTS, "ship")[0])
 
     def test_a_fixed_gun_turns_no_further_than_its_arc(self) -> None:
         data = {"weapons": {"bow": {"kind": "bolt_fixed"}, "gimbal": {"kind": "bolt_fixed", "arc_deg": 16}},

@@ -69,6 +69,11 @@ func spawn_capitals() -> void:
 					var complement: CarrierComplement = CarrierComplement.of(made)
 					if complement != null:
 						complement.empty()
+				elif made.hangar != null:
+					var fighters: int = HangarRules.chance_fighters(type, hash([_services.scenario_seed, label, entry["offset"]])) \
+							if entry["fighters"] is String else int(entry["fighters"])
+					if fighters != FleetData.ALL_FIGHTERS:
+						made.hangar.wings.keep_fighters(fighters)
 				cap = made
 		if cap == null:
 			push_warning("Main: capital %s could not be built" % type)

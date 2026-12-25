@@ -76,6 +76,18 @@
     {"name": "fins", "min": [-23, -24, 51], "max": [23, 13, 151]}
    ]
   },
+  "narn_gquan": {
+   "_doc": "No port of its own; a berth in each of its two halls, whose mouths stand between the laser tubes, 170 m behind the bow's two tips: a craft joins its lane and is let go ahead of them. The fork with the tubes and the fighter block, the middle with the magazine, the wings with their pods, and the stern with the engines and the tails.",
+   "join_out_m": 300.0,
+   "bay_release_m": 300.0,
+   "accepts": "not_hostile",
+   "keep_out": [
+    {"name": "bow", "min": [-196, -48, -634], "max": [196, 48, -280]},
+    {"name": "middle", "min": [-214, -82, -300], "max": [214, 88, 20]},
+    {"name": "wings", "min": [-379, -80, -170], "max": [379, 84, 200]},
+    {"name": "stern", "min": [-302, -64, 200], "max": [302, 64, 569]}
+   ]
+  },
   "ea_asimov": {
    "_doc": "The sphere with its collar's teeth and the engine frame as one box, the command spine ahead of it as another (it stands above the axis; the collars are below it).",
    "keep_out": [

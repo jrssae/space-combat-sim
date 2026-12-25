@@ -15,6 +15,9 @@ extends RefCounted
 ## rests, and `berth_craft` the one craft it takes. A bay with `berth_across_m` (the Primus's) has its berths side by side, each a
 ## straight lane out for the one craft of `berth_craft`: `berth_across_m` to starboard of the mouth's middle, `berth_run_m` back from
 ## it and `berth_height_m` over it is where the middle of that craft comes to rest, hanging there, not standing on a floor.
+##
+## A bay whose lane lies between the ship's own beams (the G'Quan's two halls) says which way its launches break off: `break_up`, 1 up
+## or -1 down (`BayHolds.way_out`).
 
 ## Lanes side by side are at most this far apart, m (a Starfury is 15.4 m across).
 const LANE_SPACING_M: float = 20.0
@@ -142,6 +145,7 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 	out.out_axes.append(forward)
 	out.launch_m.append(run_in + float(options.get("clear_m", HangarRules.DEFAULTS["clear_m"])))
 	out.lift_m.append(float(lane["lift_m"]))
+	out.breaks.append(signf(float(bay.get("break_up", 0.0))))
 	out.bays.append(bay_name)
 	out.lanes.append(lane_index)
 	out.crafts.append(PackedStringArray([lane["craft"]]) if not str(lane.get("craft", "")).is_empty() else crafts_of(bay))

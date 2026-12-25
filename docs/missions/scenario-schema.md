@@ -229,7 +229,8 @@ Capital ships parked at load, held still.
 | `offset` | vec3 | zero | from the origin |
 | `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
 | `standin` | bool | false | builds the class's stand-in |
-| `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends them in wings once a threat comes within reach (an Omega 32 Starfuries; the catalogue's "carries fighters" column counts cradles, not bays); `false` parks it empty, for scenery. A shuttle in the row logs a harmless "no muzzles" warning |
+| `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends them in wings once a threat is near (an Omega 32 Starfuries; the catalogue's "carries fighters" column counts cradles, not bays); `false` parks it empty. A shuttle logs a harmless "no muzzles" warning |
+| `fighters` | int or str | all | fighters aboard; `chance`: from its `chance_fighters` |
 | `helm` | str | `hold` | a helm |
 
 ### `fleets`

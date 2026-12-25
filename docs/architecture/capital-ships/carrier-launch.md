@@ -25,14 +25,19 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
 - **Craft.** A carrier's craft are counts by type (`stock`), filled from its loadout's `launches` up to its bays' capacity when it
   is made (full by default, the maintainer 2026-11-26); once in play the pool gets their worth of ships. A lone capital opts out:
   `CapitalHangar.stocked_on_spawn` off (tests, the balance fights) or `empty` (a scenario capital with `"hangar": false`, the
-  showcase's parked line-up, `hangar empty`). A craft exists only while out: it is
+  showcase's parked line-up, `hangar empty`). A spawn's data may say how many fighters it has (`keep_fighters`: a fleet file's or a
+  scenario capital's `fighters`), or `"chance"`: `HangarRules.chance_fighters` picks one of the loadout's `chance_fighters` by a hash of
+  the seed and the ship (a G'Quan's 12 or 24, Q225). A craft exists only while out: it is
   taken from the ship pool to launch (as the carrier's faction, its catalogue pilot, a wing callsign from `carrier_launch.callsigns`
   so a Starfury wears its wing's livery) and given back when it docks; `prepare_pool` builds the stock's worth into the pool.
 - **Bays** (`BayBerths`, from `hardpoints.json` `bays`). Each bay gives cradles nose out of its mouth on its floor (a third of the
   mouth under the exit point): a bay with a lift (the Nova, Q71) `elevator_abreast` (3) lanes side by side in `elevator_rows` (2)
   rows 14 m apart on the lift; a big hall
   (the Omega) `lanes` (3) at its back; a bay with `berths` (the Asimov's) that many mid-hall; any other one
-  mid-hall (the Hyperion's single-fury bays, Q58). A bay takes its `craft` and any its `poses` name (the Kestrel).
+  mid-hall (the Hyperion's single-fury bays, Q58).
+  A bay with `break_up` (the G'Quan's halls, whose lanes lie between its lasers: 1 up from the upper, -1 down from the lower, Q243)
+  sends each launch off to that side at `BayHolds.BREAK_DEG` (40 to 70 degrees) as soon as it is let go, and its craft coming home wait
+  on that side and come in from there, so none crosses the beams. A bay takes its `craft` and any its `poses` name (the Kestrel).
 - **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a
   `TrafficControl` (`traffic`, label `<ship> hangar` or `<ship> pads`, on the `atc` console) with `HangarTraffic` rules; no
   bay keeps a queue of its own. A launch order is one ticket of craft still to be made (`TrafficControl.ask_unmade`): a

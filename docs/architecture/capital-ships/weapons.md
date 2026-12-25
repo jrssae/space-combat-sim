@@ -299,7 +299,7 @@ data/capitals/mines.json        each kind's numbers (T03's) and how a mount lays
   drops 4 guided mines side by side every 30 s while a hostile hull is within 3 km astern, at most 12 in play from the ship. A
   layer's blast scale (`set_layer_blast_scale`, the hull's `weapon_damage` over the mine's) stays with each mine it lays. A
   lost section, a hulk or a wreck stops a mount (`MineLayers.refresh`). The energy
-  launchers wait for the G'Quan (T25): their tests drive the test cruiser's.
+  launchers' tests drive the test cruiser's and the G'Quan's.
 - **Placing fields (data).** A scenario's `minefields[]` and a mission's `MissionApi.lay_minefield` take one entry
   (`MineFieldPlan`: `faction`, `kind`, `pattern` box, sphere, shell, ring, line or points, its numbers, `seed`, `min_gap_m`;
   `centre` the field's anchor in a scenario, `at` and `anchor` in a mission). The mines of a placed field are `StaticRows` of

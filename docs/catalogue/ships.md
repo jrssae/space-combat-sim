@@ -45,6 +45,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 12600 | none | yes | no |
 | `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 30000 | none | yes | no |
 | `minbari_sharlin` | minbari | capital (destroyer) | 1600.0 x 557.4 x 1952.1 | 58000 | none | yes | no |
+| `narn_gquan` | narn | capital (destroyer) | 1200.0 x 754.3 x 164.7 | 30000 | none | yes | no |
 | `isa_whitestar` | isa | capital (cruiser) | 268.3 x 129.3 x 46.3 | 25000 | none | yes | no |
 | `brakiri_avioki` | brakiri | capital (destroyer) | 999.9 x 696.1 x 1307.9 | 19000 | none | yes | no |
 | `shadow_battlecrab` | shadows | capital (destroyer) | 425.9 x 996.0 x 205.0 | 80000 | none | no | no |
@@ -96,6 +97,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `centauri_vorchan_ii` | `res://assets/ships/centauri_vorchan_ii.tres` | - | no | - | - | - | Vorchan II-class warship | - | - |
 | `centauri_primus` | `res://assets/ships/centauri_primus.tres` | - | no | - | - | - | Primus-class battlecruiser | - | - |
 | `minbari_sharlin` | `res://assets/ships/minbari_sharlin.tres` | - | no | - | - | - | Sharlin-class warcruiser | - | - |
+| `narn_gquan` | `res://assets/ships/narn_gquan.tres` | - | no | - | - | - | G'Quan-class heavy cruiser | - | - |
 | `isa_whitestar` | `res://assets/ships/isa_whitestar.tres` | - | no | - | - | - | White Star-class cruiser | - | - |
 | `brakiri_avioki` | `res://assets/ships/brakiri_avioki.tres` | - | no | - | - | - | Avioki-class cruiser | - | - |
 | `shadow_battlecrab` | `res://assets/ships/shadow_battlecrab.tres` | - | no | - | - | - | Shadow battlecrab | - | - |

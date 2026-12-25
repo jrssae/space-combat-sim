@@ -103,6 +103,15 @@ static func may_leave(returning: int, waited_s: float, options: Dictionary) -> b
 	return returning <= 0 or waited_s >= float(options["wait_s"])
 
 
+## How many fighters a carrier of `hull_type` met by chance has aboard: one of its loadout's `chance_fighters`, picked by `key` (a hash of
+## the game's seed and of the ship, so the same ship always has the same); -1, all it carries, for a hull without the list.
+static func chance_fighters(hull_type: StringName, key: int) -> int:
+	var counts: Variant = CapitalData.hull_entry(String(hull_type)).get("chance_fighters")
+	if not (counts is Array) or (counts as Array).is_empty():
+		return -1
+	return int((counts as Array)[posmod(hash([key, "fighters aboard"]), (counts as Array).size())])
+
+
 ## The callsign of a carrier's `k`-th wing (0 first) for `faction`, from the file's `callsigns` (the faction's own, else
 ## `default`), round again with a number after a full turn.
 static func callsign(faction: StringName, k: int) -> String:

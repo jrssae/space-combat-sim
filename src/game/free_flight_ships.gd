@@ -42,6 +42,7 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"minbari_sharlin", "name": "Sharlin"},
 	{"type": &"narn_transport", "name": "Narn transport"},
 	{"type": &"narn_frazi", "name": "Frazi"},
+	{"type": &"narn_gquan", "name": "G'Quan"},
 	{"type": &"raider_fighter", "name": "Delta-V raider"},
 	{"type": &"raider_strike_carrier", "name": "Strike carrier"},
 	{"type": &"shadow_battlecrab", "name": "Battlecrab"},

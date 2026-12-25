@@ -32,6 +32,9 @@ var lift_m: PackedFloat32Array = PackedFloat32Array()
 var bays: PackedStringArray = PackedStringArray()
 var lanes: PackedInt32Array = PackedInt32Array()
 var crafts: Array[PackedStringArray] = []
+## Which way a craft breaks off its lane once it is out of the bay, against the cradle's up: 1 up, -1 down, 0 for a bay whose
+## launches fly on ahead. A craft coming home to such a bay waits on that side of it.
+var breaks: PackedFloat32Array = PackedFloat32Array()
 ## How far the hull reaches past the approach points beside the bays, m (`HangarRules`).
 var prow_m: float = 0.0
 
@@ -147,6 +150,11 @@ func mend() -> void:
 ## Where a returning fighter is handed to cradle `index`, the carrier's frame.
 func approach_point(index: int) -> Vector3:
 	return positions[index] + out_axis(index) * approach_m[index]
+
+
+## Which way launches of cradle `index` break off (`breaks`).
+func break_of(index: int) -> float:
+	return breaks[index] if index < breaks.size() else 0.0
 
 
 ## The way out of cradle `index`: off a pad its up, out of a bay its mouth.

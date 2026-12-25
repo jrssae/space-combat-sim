@@ -17,6 +17,7 @@ const EXPECTED: Dictionary = {
 	&"centauri_primus": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"minbari_sharlin": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"isa_whitestar": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"narn_gquan": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"brakiri_avioki": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_battlecrab": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_battlecrab_1500": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],

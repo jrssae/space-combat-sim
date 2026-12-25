@@ -10,6 +10,7 @@ const SATURN: StringName = &"saturn_3_freighter"
 const CAPITAL_DEATHS: Dictionary[StringName, StringName] = {&"raider_strike_carrier": &"explosion_capital",
 		&"centauri_vorchan": &"explosion_capital", &"centauri_vorchan_ii": &"explosion_capital",
 		&"centauri_primus": &"explosion_capital", &"minbari_sharlin": &"explosion_capital", &"isa_whitestar": &"explosion_capital", &"brakiri_avioki": &"explosion_capital",
+		&"narn_gquan": &"explosion_capital",
 		&"shadow_battlecrab": &"explosion_capital", &"shadow_battlecrab_1500": &"explosion_capital",
 		&"shadow_battlecrab_2000": &"explosion_capital"}
 
@@ -139,8 +140,8 @@ func test_every_hull_sounds_as_it_did_before_its_block() -> void:
 
 
 func test_a_hull_without_a_block_plays_the_library() -> void:
-	assert_true(ShipCatalog.data().sounds(&"narn_gquan").is_empty(), "an unbuilt capital has no block yet")
-	assert_eq(HullSounds.gun(&"narn_gquan", "narn_light_pulse"), &"gun_light")
+	assert_true(ShipCatalog.data().sounds(&"ea_warlock").is_empty(), "an unbuilt capital has no block yet")
+	assert_eq(HullSounds.gun(&"ea_warlock", "ea_plasma_medium"), &"gun_medium")
 	assert_eq(HullSounds.gun(&"", "ea_railgun"), &"gun_railgun")
 	assert_eq(HullSounds.interceptor(&"", "ea_interceptor", &"interceptor_fire"), &"interceptor_fire")
 	assert_eq(HullSounds.engine(&"", "main", &"main_burst"), &"main_burst")

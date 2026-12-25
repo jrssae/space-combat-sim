@@ -11,6 +11,7 @@ const MODES: Dictionary = {
 	&"centauri_vorchan_ii": ["guns", "mines"],
 	&"brakiri_avioki": ["guns"], &"centauri_primus": [], &"minbari_sharlin": ["beams"],
 	&"isa_whitestar": ["guns", "beams"],
+	&"narn_gquan": ["guns", "beams", "mines"],
 	&"shadow_battlecrab": ["beams"], &"shadow_battlecrab_1500": ["beams"], &"shadow_battlecrab_2000": ["beams"],
 }
 ## How many mounts each mode has on each hull; the rest fire on their own.
@@ -23,6 +24,7 @@ const ON_TRIGGER: Dictionary = {
 	&"brakiri_avioki": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.OWN: 4}, &"centauri_primus": {FlownWeapons.Mode.OWN: 8},
 	&"minbari_sharlin": {FlownWeapons.Mode.BEAMS: 4, FlownWeapons.Mode.OWN: 15},
 	&"isa_whitestar": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.BEAMS: 1},
+	&"narn_gquan": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2},
 	&"shadow_battlecrab": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_1500": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_2000": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},

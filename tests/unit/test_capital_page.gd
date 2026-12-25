@@ -5,11 +5,11 @@ extends GutTest
 ## How many weapons take the turrets' orders on each hull the player may fly; 0 shows no TURRETS.
 const TURRETS: Dictionary[StringName, int] = {
 	&"ea_omega": 20, &"ea_nova": 6, &"ea_hyperion": 6, &"brakiri_avioki": 4, &"centauri_vorchan": 6, &"centauri_vorchan_ii": 6,
-	&"centauri_primus": 8, &"minbari_sharlin": 15, &"isa_whitestar": 0,
+	&"centauri_primus": 8, &"minbari_sharlin": 15, &"isa_whitestar": 0, &"narn_gquan": 0,
 	&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 1, &"shadow_battlecrab_2000": 1,
 	&"raider_strike_carrier": 0, &"ea_asimov": 0,
 }
-const LAYS_MINES: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii"]
+const LAYS_MINES: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"narn_gquan"]
 ## The hulls that go by jumpgate only, or fade: they never show JUMP POINT.
 const NO_JUMP_POINT: Array[StringName] = [&"ea_nova", &"centauri_vorchan", &"ea_asimov",
 	&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]

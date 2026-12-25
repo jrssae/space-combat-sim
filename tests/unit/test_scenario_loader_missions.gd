@@ -407,6 +407,16 @@ func test_capitals_are_read_for_the_line_up() -> void:
 	_assert_fails(data, "capitals must be an array")
 
 
+func test_a_scenario_says_how_many_fighters_a_capital_carries() -> void:
+	var data: Dictionary = {"scenario_id": "t", "player": {"position": [0, 0, 0]}, "capitals": [{"type": "narn_gquan"},
+			{"type": "narn_gquan", "fighters": 12}, {"type": "narn_gquan", "fighters": "chance"}]}
+	var made: Array = ScenarioLoader.from_data(data)["capitals"]
+	assert_eq(made.map(func(entry: Dictionary) -> Variant: return entry["fighters"]), [FleetData.ALL_FIGHTERS, 12, "chance"], "all it carries unless told")
+	for wrong: Variant in [25, -1, 1.5, "many", true]:
+		data["capitals"] = [{"type": "narn_gquan", "fighters": wrong}]
+		_assert_fails(data, "fighters must be a whole number from 0 to 24")
+
+
 func test_a_scenario_capital_is_held_unless_its_helm_is_free() -> void:
 	var data: Dictionary = {"scenario_id": "t", "player": {"position": [0, 0, 0]}, "capitals": [{"type": "ea_omega"},
 			{"type": "ea_omega", "helm": "free"}]}

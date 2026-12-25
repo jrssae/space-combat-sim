@@ -5,8 +5,8 @@ The Narn Frazi heavy fighter (Q102: on par with the Starfury), drawn from its so
 reads it, in the Frazi's paint on the Narn texture pack (`styles/narn_frazi.py`), the plating drawn by `layouts.frazi()`; the cockpit is
 `parts/narn_frazi_cockpit.py`. Outputs: `narn_frazi.glb`, its four maps and their `_low` set, the far mesh, the OBJ, the cockpit's OBJ, five
 chunks, `hardpoints.json`, `manifest.json`. Game side: `assets/ships/narn_frazi.tres`, `assets/weapons/frazi_gun.tres`,
-`assets/ai/narn_fighter.tres`, the catalogue entry `narn_frazi`, parked in `ship_showcase` in the Narn row. No carrier launches it yet: the
-G'Quan's twelve come with T25. It fits Babylon 5's docking bay (`test_docking_bay_fit.gd`).
+`assets/ai/narn_fighter.tres`, the catalogue entry `narn_frazi`, parked in `ship_showcase` in the Narn row. The G'Quan
+carries 24 ([narn_gquan.md](../../assets-capital/ships/narn_gquan.md)). It fits Babylon 5's docking bay (`test_docking_bay_fit.gd`).
 
 - **Reference.** `assets/source/narn_frazi/Narn_Fighter.stl` (Git LFS; without it the asset is skipped) at 22 m (Q188), mapping
   `--right=-x --up=+z --aft=+y`. The authored frame: x to starboard, y up from the model's middle, z aft from the wing prongs' tips.

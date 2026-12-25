@@ -14,6 +14,7 @@ const HULLS: Dictionary = {
 	&"ea_omega": {"faction": &"earth_alliance", "mounts": ["beam_fore", "pulse_bow"], "count": 4, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0},
 	&"ea_hyperion": {"faction": &"earth_alliance", "mounts": ["particle"], "count": 2, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 45.0, "beam_hits": 1},
 	&"isa_whitestar": {"faction": &"isa", "mounts": ["neutron", "fusion"], "count": 5, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 0.0, "beam_hits": 1},
+	&"narn_gquan": {"faction": &"narn", "mounts": ["laser", "cannon"], "count": 4, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0},
 }
 
 var main: Main

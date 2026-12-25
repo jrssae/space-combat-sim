@@ -232,18 +232,8 @@ static func _trim(ship: CapitalShip, fighters: int) -> void:
 	var complement: CarrierComplement = CarrierComplement.of(ship)
 	if complement != null and fighters == 0:
 		complement.empty()
-	if ship.hangar == null:
-		return
-	var left: int = fighters
-	for type: Variant in ship.hangar.stock.keys():
-		if HangarCraft.is_fighter(type):
-			var kept: int = mini(int(ship.hangar.stock[type]), left)
-			left -= kept
-			if kept > 0:
-				ship.hangar.stock[type] = kept
-			else:
-				ship.hangar.stock.erase(type)
-	ship.hangar.wings.restock()
+	if ship.hangar != null:
+		ship.hangar.wings.keep_fighters(fighters)
 
 
 # How the group really comes in: what was asked, or the next way its ships and the scene allow.

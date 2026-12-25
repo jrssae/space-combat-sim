@@ -2,7 +2,7 @@ extends GutTest
 ## Where craft wait and run out beside a capital's bays (`BayHolds`): every place its own, off every lane and near the bay; two
 ## launches in a row on one axis turn different ways; rows on a lift share an axis, lanes side by side do not.
 
-const HULLS: Array[StringName] = [&"ea_nova", &"ea_omega", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier"]
+const HULLS: Array[StringName] = [&"ea_nova", &"ea_omega", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier", &"narn_gquan"]
 
 
 func _berths(type: StringName) -> CarrierCradles:
@@ -41,6 +41,29 @@ func test_each_lane_waits_on_its_own_side() -> void:
 	var lone: CarrierCradles = _berths(&"raider_strike_carrier")
 	assert_gt(BayHolds.place(lone, 0, Vector3(900, 0, -500), none).x, 60.0, "a lone lane: the craft's side")
 	assert_lt(BayHolds.place(lone, 0, Vector3(-900, 0, -500), none).x, -60.0)
+
+
+func test_a_bay_that_breaks_off_sends_and_holds_its_craft_on_that_side_alone() -> void:
+	var berths: CarrierCradles = _berths(&"narn_gquan")
+	assert_eq(berths.bays, PackedStringArray(["bay_low", "bay_top"]))
+	for index: int in 2:
+		var side: float = -1.0 if index == 0 else 1.0
+		assert_eq(berths.break_of(index), side, berths.bays[index])
+		var last := Vector3.ZERO
+		for nth: int in 8:
+			var way: Vector3 = BayHolds.way_out(berths, index, nth)
+			assert_gt(side * way.y, 0.6, "%s, launch %d: steeply to its side" % [berths.bays[index], nth])
+			assert_lt(way.z, -0.3, "and still ahead")
+			assert_almost_eq(way.x, 0.0, 1e-6, "between the lasers")
+			if nth > 0:
+				assert_gt(rad_to_deg(way.angle_to(last)), 6.0, "two in a row part")
+			last = way
+		var taken := PackedVector3Array()
+		for k: int in 12:
+			var at: Vector3 = BayHolds.place(berths, index, Vector3(900.0 * sin(float(k)), side * 300.0, -900.0), taken)
+			assert_gt(side * (at.y - berths.positions[index].y), 60.0, "place %d waits on that side of the lasers: %s" % [k, at])
+			taken.append(at)
+	assert_eq(_berths(&"ea_nova").break_of(0), 0.0, "other bays fly on ahead")
 
 
 func test_launches_run_out_apart() -> void:

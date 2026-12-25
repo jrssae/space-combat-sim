@@ -25,6 +25,7 @@ This is a navigation index.
 - [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md)
 - [`isa_whitestar` (M10-T33)](assets-capital/ships/isa_whitestar.md)
 - [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md)
+- [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md)
 - [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
 - [Ship lengths from the comparison chart](assets-capital/chart-lengths.md)
@@ -91,6 +92,10 @@ Read [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md).
 ### `brakiri_avioki` (M10-T31)
 
 Read [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md).
+
+### `narn_gquan` (M10-T25)
+
+Read [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md).
 
 ### `shadow_battlecrab` in three sizes (M10-T35)
 
