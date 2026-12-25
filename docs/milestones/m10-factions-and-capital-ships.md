@@ -313,6 +313,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines, handling of four ships (Q413, Q414) | T210, T211 | Opus | not started |
 | [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | not started |
 | [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | not started |
+| [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | not started |

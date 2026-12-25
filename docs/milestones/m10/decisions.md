@@ -390,3 +390,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q418 | The Starfury (2026-12-25, T129) | The maintainer: the new cockpit (dark corner lamps, the view down) is **approved**; **the hull stays as it is**; "fix the **maneuvering thruster locations**": the jets leave the two side nozzles of each engine pod, one up or down and one outboard, not the claws' clamps |
 | Q419 | Lights off (2026-12-25, T224) | The maintainer: T224 is **closed** |
 | Q420 | The raider carrier without engines, and the Panama ahead (2026-12-25, T230) | The maintainer saw it on a computer-flown raider carrier: its engines destroyed, it still turned and took a new course at full thrust. The Panama pulls 4 m/s2 ahead; the Asimov's turning rate comes down |
+| Q421 | Babylon 5's guns and big ships (2026-12-25, T233, T157) | The maintainer: yes, they fire at hostile capital ships, "**especially the capital gun** which is intended for big ships"; tuned in T90 |
