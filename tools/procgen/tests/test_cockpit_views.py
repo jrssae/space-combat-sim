@@ -28,7 +28,8 @@ ROOT = REPO / "assets" / "generated"
 SHIPS_GD = REPO / "src" / "game" / "free_flight_ships.gd"
 CATALOGUE = REPO / "data" / "ships" / "catalogue.json"
 MATERIALS_GD = REPO / "src" / "rendering" / "mesh_materials.gd"
-NO_CABIN = {"ea_panama"}  # a civilian as big as a liner: capital ships get no cockpit (Q253)
+# A civilian as big as a liner (capital ships get no cockpit, Q253), and a living ship whose pilot sees out through its own skin.
+NO_CABIN = {"ea_panama", "vorlon_fighter"}
 # Ships whose cabin is still being built; one that has its cabin is checked whether or not it stands here, so its line can just go.
 AWAITED = {
     "drazi_sky_serpent",
