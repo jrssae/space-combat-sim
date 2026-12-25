@@ -146,9 +146,9 @@ loadout keeps its counts).
   (`test_the_launch_path_ahead_of_the_bay_is_clear`), so T17's launches leave straight ahead;
 - the two pill tanks standing on end under the reactant tanks (the Agamemnon's ringed capsules, front at 167 m), struts out to the
   shields;
-- a small red lamp at the tip of each of the four posts that reach 78 m ahead of the mouth's corners (Q75; `marks.post_lamps`: `lights[]` of
+- a small warm yellow lamp at the tip of each of the four posts that reach 78 m ahead of the mouth's corners (Q75, Q430; `marks.post_lamps`: `lights[]` of
   role `tip`, 1 m in radius, steady, in the `bow` section). The game draws them as points on the ship (`CapitalTipLights`, as the Nova's
-  pale ones), so no mesh, map or far mesh changes; they fade out with distance, and go out with the ship's lights, on a hulk and in a break-up;
+  ones, in the same color), so no mesh, map or far mesh changes; they fade out with distance, and go out with the ship's lights, on a hulk and in a break-up;
 - running lights (red to port, green to starboard, white on the roof, red-orange beacons at the keel and the stern), the
   four engines in a square, and a jump anchor 1 500 m ahead with a 450 m mouth.
 

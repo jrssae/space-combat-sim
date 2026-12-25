@@ -399,3 +399,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q427 | The collapser for the player (2026-12-25, T234) | The maintainer: "a **standard weapon mode** that auto-targets the jump point of the ship being targetted, even if that ship is using another ship's jump point"; the opening itself need not be targeted |
 | Q428 | The Omega's bow gun housings (2026-12-25, T231) | The maintainer, with a still: two barrels in each housing beside the forward hull, "**a larger one on top and a smaller one below. the larger one fires the pulses, the smaller fires the beam**" |
 | Q429 | The Omega's launch cells (2026-12-25, T231) | The maintainer: "**only the round part red**", the block around it grey, like the Nova's |
+| Q430 | The Omega's launch post lamps (2026-12-25, T81) | The maintainer, from a still: they "appear to be **yellow rather than red**"; replaces the red of Q75 on the Omega |
