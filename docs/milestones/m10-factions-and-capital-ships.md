@@ -42,7 +42,7 @@ Each hull's faction, role, reference files and launches or pipeline are on its t
   the jumpgate (M6), Babylon 5 (M7).
 - Stations (Q32; each is built by the milestone named, on M10's framework): the EA asteroid base (M31), the Centauri
   station (M43), the Narn Jadul and Jastat stations (M45, M42) and the mining colony (M24).
-- Dropped: the raider control ship (Q7) and a second raider carrier (T20, dropped by M8-T27: not from the show).
+- Dropped: the raider control ship (Q7) and a second raider carrier (T20: not from the show).
 
 ## Scope
 
@@ -51,7 +51,7 @@ console commands and providers (§6.4), `SettingsSchema` entries and `info.md` k
 
 Out:
 - Stations and the raider control ship ("Not in M10" above).
-- The player at a capital's helm (T49) and the Thunderbolt's `ShipSpec`, cockpit and unlock: M11.
+- The Thunderbolt's unlock: M11 (T50 builds it whole, Q256; T168 lets the player fly capitals).
 - M9.5's follow-ups (Q37).
 - Commanding fleets (orders to ships other than the player's).
 - Docking, recovering fighters into a bay, boarding and salvage of hulks (no milestone yet).
@@ -270,7 +270,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T182](m10/T182.md) | A | A capital's guns hold a shot while a friendly craft is in its line (Q210) | T178, T174 | Opus | in progress |
 | [T183](m10/T183.md) | A | A ship's own jump point is twice as wide as the ship is wide or high, and open 20 s or until it is through plus 8 s (Q211) | T174, T181 | Opus | in progress |
 | [T184](m10/T184.md) | A | EA torpedoes leave the tube slowly, turn fast while slow and speed up to their top speed (Q216) | T182 | Opus | in progress |
-| [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a jumpgate's vortex and destroys the ships too close to it (Q224) | T35, T183 | Opus | in progress |
+| [T185](m10/T185.md) | A | The battlecrab's shot collapses a jump point or a gate's vortex and destroys ships too close (Q224) | T35, T183 | Opus | in progress |
 | [T186](m10/T186.md) | A | Engine plumes on the big ships: EarthForce's, the G'Quan, the White Star (Q239) | T108 | Opus | in progress |
 | [T187](m10/T187.md) | A | An AI capital moves for a clear shot when a friendly ship is in its line (Q239) | T182 | Opus | in progress |
 | [T188](m10/T188.md) | A | A destroyed engine's painted glow goes out (Q252) | T186 | Opus | not started |
@@ -282,7 +282,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | in progress |
 | [T200](m10/T200.md) | F | No blur for a moment after a camera cut (Q289) | - | Opus | in progress |
 | [T201](m10/T201.md) | A | AI capitals steer round stations | T154, T187 | Opus | in progress |
-| [T202](m10/T202.md) | A | Capitals' own shadows: a trial (Q295) | - | Opus | in progress |
+| [T202](m10/T202.md) | A | Capitals' own shadows (Q295, Q412) | - | Opus | in progress |
 | [T203](m10/T203.md) | A | Allied capitals keep apart (Q304) | T201 | Opus | in progress |
 | [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | in progress |
 | [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | in progress |
@@ -305,17 +305,18 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T222](m10/T222.md) | A | A hurt Starfury always gets its turn at the station bay, on macOS too | T218 | Opus | in progress |
 | [T223](m10/T223.md) | A | The flashing walls at the section cuts of the Sharlin, Nova, Primus and Omega | T22 | Opus | in progress |
 | [T224](m10/T224.md) | A | Lights off darkens every exterior light, on every carrier and capital (Q345) | T216 | Opus | in progress |
-| [T225](m10/T225.md) | A | Fighters coming home are not swept into each other when their carrier turns hard | T218, T220 | Opus | in progress |
+| [T225](m10/T225.md) | A | Fighters coming home are not swept together when their carrier turns hard | T218, T220 | Opus | in progress |
 | [T226](m10/T226.md) | A | No jump point opens inside an asteroid field (Q390) | T154, T221 | Opus | not started |
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | not started |
 | [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | not started |
+| [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |
 | [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62; the Starfury's generator and style | Fable | in progress |
 | [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | in progress |
 | [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | in progress |
-| [T53](m10/T53.md) | F | EA Asimov liner (Q84): its rotating band, shuttle bay, and docking; liners in free-flight traffic (Q85) | T19, T62 | Fable | in progress |
+| [T53](m10/T53.md) | F | EA Asimov liner (Q84); liners in free-flight traffic (Q85) | T19, T62 | Fable | in progress |
 | T54 | F | not needed: reference removed by the maintainer, 2026-11-20 | - | - | not needed |
 | [T55](m10/T55.md) | F | EA construction tender | T19, T62 | Fable | done |
 | [T56](m10/T56.md) | F | EA mining transport (Q43): the mining variant of T53's generator | T53 | Fable | not started |
