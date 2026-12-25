@@ -91,7 +91,7 @@ func test_the_free_flight_list_follows_the_ship_line_up() -> void:
 	for row: Dictionary in model.rows:
 		if row["kind"] == ShipListModel.HEADER:
 			headers.append(String(row["text"]))
-	assert_eq(headers, ["Brakiri Syndicracy", "Centauri Republic", "Drazi Freehold", "Earth Alliance", "Interstellar Alliance",
+	assert_eq(headers, ["Brakiri Syndicracy", "Centauri Republic", "Drakh", "Drazi Freehold", "Earth Alliance", "Interstellar Alliance",
 			"Minbari Federation", "Narn Regime", "Raiders", "Shadows"] as Array[String])
 
 

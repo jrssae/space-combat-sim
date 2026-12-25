@@ -48,7 +48,7 @@
   "vorlon_heavy_cruiser": {"about": "Only seen once before the Shadow war, this enormous cruiser is terrifying in scale. Better hope it's on your side."},
   "vorlon_fighter": {"about": "Vorlon fighters move in packs. Small and nimble, but very deadly."},
   "drakh_carrier": {"about": "Surviving servants of the Shadows, the Drakh are a mysterious but dangerous race. Huge and never far from a dark world, the carrier is home, fortress, and hive to the Drakh who serve aboard it. While not heavily armed, its swarm of raiders makes it terrifying to behold."},
-  "drakh_raider": {"about": "Long only a rumor, these raiders were found by the Interstellar Alliance to be the cause of a number of disappearing vessels on the borders of known space. Even the White Stars find these ships to be a dangerous threat."},
+  "drakh_raider": {"about": "Long only a rumor, these raiders were found by the Interstellar Alliance to be the cause of a number of disappearing vessels on the borders of known space. Even the White Stars find these ships to be a dangerous threat.", "handling": "Turns almost as quickly as a White Star; its one beam burns straight ahead."},
   "brakiri_falkosi": {"about": "The Falkosi is a light interceptor bought by the squadron, and the corporation that owns it keeps count.", "handling": "Fast but frail."},
   "shadow_fighter": {"about": "Shadow fighters are small, nimble vessels that pack a serious punch. These ships handle smaller enemy ships that are distractions for the larger vessels."},
   "shadow_scout": {"about": "Small and nimble, the scout verifies a location as safe or spies on enemies. By the time it shows itself, it has learned enough."},

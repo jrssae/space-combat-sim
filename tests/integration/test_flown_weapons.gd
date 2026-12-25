@@ -11,7 +11,7 @@ const MODES: Dictionary = {
 	&"centauri_vorchan_ii": ["guns", "mines"],
 	&"brakiri_avioki": ["guns"], &"centauri_primus": [], &"minbari_sharlin": ["beams"],
 	&"isa_whitestar": ["guns", "beams"],
-	&"narn_gquan": ["guns", "beams", "mines"],
+	&"narn_gquan": ["guns", "beams", "mines"], &"drakh_raider": ["beams"],
 	&"shadow_battlecrab": ["beams"], &"shadow_battlecrab_1500": ["beams"], &"shadow_battlecrab_2000": ["beams"],
 }
 ## How many mounts each mode has on each hull; the rest fire on their own.
@@ -25,6 +25,7 @@ const ON_TRIGGER: Dictionary = {
 	&"minbari_sharlin": {FlownWeapons.Mode.BEAMS: 4, FlownWeapons.Mode.OWN: 15},
 	&"isa_whitestar": {FlownWeapons.Mode.GUNS: 4, FlownWeapons.Mode.BEAMS: 1},
 	&"narn_gquan": {FlownWeapons.Mode.GUNS: 2, FlownWeapons.Mode.BEAMS: 2},
+	&"drakh_raider": {FlownWeapons.Mode.BEAMS: 1},
 	&"shadow_battlecrab": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_1500": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_2000": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
@@ -169,7 +170,7 @@ func _tap_fire() -> void:
 
 ## A press of the fire button switches the beams on, on any charge, and the next off; an empty beam goes off until a new press.
 func test_a_press_switches_the_beams_on_and_the_next_off(p: StringName = use_parameters(
-		[&"ea_omega", &"ea_hyperion", &"minbari_sharlin", &"isa_whitestar", &"shadow_battlecrab"])) -> void:
+		[&"ea_omega", &"ea_hyperion", &"minbari_sharlin", &"isa_whitestar", &"drakh_raider", &"shadow_battlecrab"])) -> void:
 	var seat: FlownCapital = await _main(p)
 	var beams: CapitalBeams = CapitalBeams.of(main.world)
 	while seat.weapons.mode != FlownWeapons.Mode.BEAMS:

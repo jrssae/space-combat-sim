@@ -11,6 +11,9 @@ extends Node3D
 ##
 ## A line with a `flash_m` has a white flash at its start for as long as it is shown: one more batch (`beam_flash.gdshader`).
 ##
+## A sustained line with a `pulse_m` has bright pulses travelling along it (`BeamPulses`, `beam_pulses.gdshader`), and with a `strike_m`
+## a flash with sparks where it strikes, which flares as each one arrives (`beam_strike.gdshader`): two more batches, empty without one.
+##
 ## A fighter's lance (M10-T58, Q122) is a pulse too, in the same batch, and rides with its ship alone (`add_lance`); the hit
 ## resolver cuts it where it struck (`stop_lance`). A pilot's, which burns until it is switched off, is shown as one steady line: each
 ## shot is drawn in full until the same muzzle's next one takes its place (`end_lance`).
@@ -18,6 +21,8 @@ extends Node3D
 const NODE_NAME: StringName = &"BeamDraw"
 const SHADER: Shader = preload("res://assets/shaders/beam.gdshader")
 const FLASH_SHADER: Shader = preload("res://assets/shaders/beam_flash.gdshader")
+const PULSES_SHADER: Shader = preload("res://assets/shaders/beam_pulses.gdshader")
+const STRIKE_SHADER: Shader = preload("res://assets/shaders/beam_strike.gdshader")
 ## The flash's halo: white with a touch of blue (its core is plain white).
 const FLASH_COLOR := Color(1.0, 1.1, 1.25)
 ## How long a pulse stays on screen, s (fading out).
@@ -29,6 +34,10 @@ const CORE_WIDTH: float = 0.3
 const CORE_WHITE: float = 2.5
 ## Floats per instance: a 3x4 transform, then the colour.
 const STRIDE: int = 16
+## And with four of its own, for the pulses and the strikes.
+const CUSTOM_STRIDE: int = 20
+## A pulsing beam's tube is this many of its widths across, the pulses' full width; its core as much of that as `CORE_WIDTH`.
+const PULSE_WIDTHS: float = 3.0
 
 
 ## One beam as it is drawn: where it runs (World-local), how it looks, how long it has been and will be shown, and what it rides on.
@@ -40,6 +49,14 @@ class Line:
 	var width_m: float
 	## How wide the flash at its start is, m (0: none).
 	var flash_m: float = 0.0
+	var flash_color: Color = FLASH_COLOR
+	## The pulses that travel along it: a pulse's length and from one to the next, m, their speed, m/s, and how long the beam has been on, s.
+	var pulse_m: float = 0.0
+	var pulse_spacing_m: float = 0.0
+	var pulse_mps: float = 0.0
+	var on_s: float = 0.0
+	## How wide the flash where it strikes is, m (0: it strikes nothing, or has none).
+	var strike_m: float = 0.0
 	var age_s: float = 0.0
 	var life_s: float = PULSE_S
 	## Shown in full to the end of its life, not fading.
@@ -108,12 +125,16 @@ class Line:
 ## Instances drawn by the last frame, per kind (readouts for tests and the console).
 var pulsed_shown: int = 0
 var sustained_shown: int = 0
-## Flashes drawn by the last frame.
+## Flashes drawn by the last frame, instances of beams with pulses (two tubes a beam) and flashes where those strike.
 var flashes_shown: int = 0
+var pulsing_shown: int = 0
+var strikes_shown: int = 0
 
 var _pulsed: MultiMeshInstance3D = null
 var _sustained: MultiMeshInstance3D = null
 var _flashes: MultiMeshInstance3D = null
+var _pulsing: MultiMeshInstance3D = null
+var _strikes: MultiMeshInstance3D = null
 # The sustained lines of the last tick and the pulses still shown, and of those the lances by the shot's id.
 var _lines: Array[Line] = []
 var _pulses: Array[Line] = []
@@ -146,6 +167,12 @@ func _init() -> void:
 	_pulsed = _batch(material, _tube(), "Pulsed")
 	_sustained = _batch(material, _tube(), "Sustained")
 	_flashes = _batch(flash, QuadMesh.new(), "Flashes")
+	var pulses := ShaderMaterial.new()
+	pulses.shader = PULSES_SHADER
+	var strike := ShaderMaterial.new()
+	strike.shader = STRIKE_SHADER
+	_pulsing = _batch(pulses, _tube(), "Pulsing", true)
+	_strikes = _batch(strike, QuadMesh.new(), "Strikes", true)
 
 
 func _ready() -> void:
@@ -237,8 +264,10 @@ func _process(delta: float) -> void:
 	for line: Line in _lines:
 		line.follow(self)
 	pulsed_shown = _write(_pulsed, _pulses, camera)
-	sustained_shown = _write(_sustained, _lines, camera)
+	var plain: Array[Line] = _lines.filter(func(l: Line) -> bool: return l.pulse_m <= 0.0)
+	sustained_shown = _write(_sustained, plain, camera)
 	flashes_shown = _write_flashes()
+	_write_pulsing(_lines.filter(func(l: Line) -> bool: return l.pulse_m > 0.0), camera)
 
 
 # The lines `lines` into `batch`'s buffer, a glow and a core each; how many instances it drew.
@@ -274,10 +303,50 @@ func _write_flashes() -> int:
 	for k: int in lit.size():
 		var line: Line = lit[k]
 		_put_axes(k, Vector3.RIGHT * line.flash_m, Vector3.UP * line.flash_m, Vector3.BACK * line.flash_m, line.from,
-				Color(FLASH_COLOR, line.brightness()))
+				Color(line.flash_color, line.brightness()))
 	mm.buffer = _buffer
 	mm.visible_instance_count = lit.size()
 	return lit.size()
+
+
+# The beams with pulses among them, a glow and a core each, and the flash where each strikes. Their time runs on between two ticks.
+func _write_pulsing(lines: Array[Line], camera: Camera3D) -> void:
+	pulsing_shown = lines.size() * 2
+	strikes_shown = 0
+	var mm: MultiMesh = _room(_pulsing, pulsing_shown)
+	if mm == null:
+		_room(_strikes, 0)
+		return
+	var px_rad: float = _pixel_angle(camera)
+	var eye: Vector3 = global_transform.affine_inverse() * camera.global_position if camera != null else Vector3.ZERO
+	var later: float = Engine.get_physics_interpolation_fraction() * SimClock.tick_s()
+	for k: int in lines.size():
+		var line: Line = lines[k]
+		var length: float = line.from.distance_to(line.to)
+		var near: float = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, line.from, line.to)) if camera != null else 0.0
+		var width: float = maxf(line.width_m, near * px_rad * MIN_PX) * PULSE_WIDTHS
+		var custom := Color(length, BeamPulses.spacing(length, line.pulse_spacing_m), line.pulse_m * BeamPulses.spacing(length, line.pulse_spacing_m)
+				/ line.pulse_spacing_m, BeamPulses.sent(line.on_s + later, line.pulse_spacing_m, line.pulse_mps))
+		_put(k * 2, line.from, line.to, width, line.color, CUSTOM_STRIDE)
+		_put_custom(k * 2, custom)
+		_put(k * 2 + 1, line.from, line.to, width * CORE_WIDTH, line.core, CUSTOM_STRIDE)
+		_put_custom(k * 2 + 1, custom)
+		strikes_shown += 1 if line.strike_m > 0.0 else 0
+	mm.buffer = _buffer
+	mm.visible_instance_count = pulsing_shown
+	mm = _room(_strikes, strikes_shown)
+	if mm == null:
+		return
+	var k: int = 0
+	for line: Line in lines:
+		if line.strike_m <= 0.0:
+			continue
+		var arrived: float = BeamPulses.arrived(line.from.distance_to(line.to), line.on_s + later, line.pulse_spacing_m, line.pulse_mps)
+		_put_axes(k, Vector3.RIGHT * line.strike_m, Vector3.UP * line.strike_m, Vector3.BACK * line.strike_m, line.to, line.color, CUSTOM_STRIDE)
+		_put_custom(k, Color(arrived, 0.0, 0.0, 0.0))
+		k += 1
+	mm.buffer = _buffer
+	mm.visible_instance_count = strikes_shown
 
 
 # `batch`'s multimesh with room for `count` instances, and the buffer at its size; null, and nothing shown, for none.
@@ -288,23 +357,23 @@ func _room(batch: MultiMeshInstance3D, count: int) -> MultiMesh:
 	if count == 0:
 		mm.visible_instance_count = 0
 		return null
-	_buffer.resize(mm.instance_count * STRIDE)
+	_buffer.resize(mm.instance_count * (CUSTOM_STRIDE if mm.use_custom_data else STRIDE))
 	return mm
 
 
 # Instance `k`: a unit tube along `from` to `to`, `width` across, in `color`.
-func _put(k: int, from: Vector3, to: Vector3, width: float, color: Color) -> void:
+func _put(k: int, from: Vector3, to: Vector3, width: float, color: Color, stride: int = STRIDE) -> void:
 	var along: Vector3 = to - from
 	var length: float = along.length()
 	var axis: Vector3 = along / length if length > 1e-4 else Vector3.UP
 	var side: Vector3 = axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.RIGHT).normalized()
 	var up: Vector3 = side.cross(axis)
-	_put_axes(k, side * width, axis * maxf(length, 1e-3), up * width, (from + to) * 0.5, color)
+	_put_axes(k, side * width, axis * maxf(length, 1e-3), up * width, (from + to) * 0.5, color, stride)
 
 
 # Instance `k`: its axes, its origin and its color.
-func _put_axes(k: int, bx: Vector3, by: Vector3, bz: Vector3, o: Vector3, color: Color) -> void:
-	var b: int = k * STRIDE
+func _put_axes(k: int, bx: Vector3, by: Vector3, bz: Vector3, o: Vector3, color: Color, stride: int = STRIDE) -> void:
+	var b: int = k * stride
 	_buffer[b] = bx.x
 	_buffer[b + 1] = by.x
 	_buffer[b + 2] = bz.x
@@ -321,6 +390,15 @@ func _put_axes(k: int, bx: Vector3, by: Vector3, bz: Vector3, o: Vector3, color:
 	_buffer[b + 13] = color.g
 	_buffer[b + 14] = color.b
 	_buffer[b + 15] = color.a
+
+
+# Instance `k`'s four numbers for its shader.
+func _put_custom(k: int, custom: Color) -> void:
+	var b: int = k * CUSTOM_STRIDE + STRIDE
+	_buffer[b] = custom.r
+	_buffer[b + 1] = custom.g
+	_buffer[b + 2] = custom.b
+	_buffer[b + 3] = custom.a
 
 
 # The angle one pixel subtends at the screen's centre, rad (0 with no camera).
@@ -343,7 +421,7 @@ func _tube() -> CylinderMesh:
 	return tube
 
 
-func _batch(material: ShaderMaterial, mesh: Mesh, label: String) -> MultiMeshInstance3D:
+func _batch(material: ShaderMaterial, mesh: Mesh, label: String, custom: bool = false) -> MultiMeshInstance3D:
 	var batch := MultiMeshInstance3D.new()
 	batch.name = label
 	batch.material_override = material
@@ -354,6 +432,7 @@ func _batch(material: ShaderMaterial, mesh: Mesh, label: String) -> MultiMeshIns
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = custom
 	mm.mesh = mesh
 	mm.visible_instance_count = 0
 	batch.multimesh = mm

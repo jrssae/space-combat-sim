@@ -38,6 +38,7 @@ var _ships: Array[CapitalShip] = []
 # Per emitter, in the rows' order: its ship and its mount (`BeamMounts` entry).
 var _owners: Array[CapitalShip] = []
 var _mounts: Array[Dictionary] = []
+var _on_s := PackedFloat64Array()  # how long it has been on, s, for the pulses along it (looks alone)
 var _console: BeamConsole = null
 var _held: Dictionary = {}  # ship -> true: told to hold its beams' fire
 var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
@@ -104,6 +105,7 @@ func join(ship: CapitalShip) -> void:
 			_rows.set_beam_trigger(index, FlownWeapons.mode_of_beam(m))
 		_owners.append(ship)
 		_mounts.append(m)
+		_on_s.append(0.0)
 	var changed: Callable = refresh.bind(ship)
 	var links: Array = [[ship.mount_lost, changed.unbind(1)], [ship.section_changed, changed.unbind(2)],
 			[ship.ship_disabled, changed], [ship.damageable.restored, changed], [ship.damageable.destroyed, changed.unbind(1)]]
@@ -159,6 +161,7 @@ func leave(ship: CapitalShip) -> void:
 		if _owners[k] == ship:
 			_owners.remove_at(k)
 			_mounts.remove_at(k)
+			_on_s.remove_at(k)
 	for link: Array in _links.get(ship, []):
 		if (link[0] as Signal).is_connected(link[1]):
 			(link[0] as Signal).disconnect(link[1])
@@ -305,7 +308,7 @@ func _physics_process(delta: float) -> void:
 	kernel_us = float(_rows.kernel_us())
 	var started: int = Time.get_ticks_usec()  # readout only
 	_land(out)
-	_draw(out)
+	_draw(out, delta)
 	land_us = Time.get_ticks_usec() - started
 
 
@@ -401,15 +404,19 @@ func _info(emitter: int, body_id: int, damage: float, point: Vector3) -> HitInfo
 
 
 # The step's lines to `BeamDraw`: the sustained beams on now, and each pulse just fired, riding on the ship and on what it struck.
-func _draw(out: Array) -> void:
+func _draw(out: Array, delta: float) -> void:
 	var draw: BeamDraw = BeamDraw.of(get_parent())
 	var emitters: PackedInt32Array = out[6]
 	var phases: PackedByteArray = out[7]
 	var starts: PackedVector3Array = out[8]
 	var ends: PackedVector3Array = out[9]
 	var lines: Array[BeamDraw.Line] = []
+	var was_on_s: PackedFloat64Array = _on_s.duplicate()
+	_on_s.fill(0.0)
 	lines_last = 0
 	for k: int in emitters.size():
+		if phases[k] == PHASE_FIRING:
+			_on_s[emitters[k]] = was_on_s[emitters[k]] + delta
 		if phases[k] != PHASE_FIRING and phases[k] != PHASE_COOLING:
 			continue
 		lines_last += 1
@@ -421,6 +428,8 @@ func _draw(out: Array) -> void:
 			if is_instance_valid(_owners[emitters[k]]):
 				line.ride(_owners[emitters[k]], struck, draw)
 			if phases[k] == PHASE_FIRING:
+				line.on_s = was_on_s[emitters[k]]
+				line.strike_m = line.strike_m if struck != null else 0.0
 				lines.append(line)
 			else:
 				draw.add_line(line)
@@ -439,6 +448,12 @@ func _tubes(index: int, from: Vector3, to: Vector3) -> Array[BeamDraw.Line]:
 	for start: Vector3 in starts:
 		var line := BeamDraw.Line.new(start, to, spec.bolt_color, spec.beam_width_m / starts.size(), spec.beam_core_color)
 		line.flash_m = spec.beam_flash_m
+		line.flash_color = spec.beam_flash_color if spec.beam_flash_color.a > 0.0 else BeamDraw.FLASH_COLOR
+		if spec.has_beam_pulses():
+			line.pulse_m = spec.beam_pulse_m
+			line.pulse_spacing_m = spec.beam_pulse_spacing_m
+			line.pulse_mps = spec.beam_pulse_mps
+			line.strike_m = spec.beam_strike_m
 		out.append(line)
 	return out
 

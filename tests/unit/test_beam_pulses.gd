@@ -1,0 +1,73 @@
+extends GutTest
+## The bright pulses that travel along a beam, looks alone: where they are on a long and a short line, that the Drakh raider's weapon
+## alone has them, and what `BeamDraw` draws for such a line and for a plain one beside it.
+
+const RAIDER: String = "res://assets/weapons/drakh_raider_beam.tres"
+
+var _draw: BeamDraw
+
+
+func before_each() -> void:
+	var world := Node3D.new()
+	add_child_autofree(world)
+	var camera := Camera3D.new()
+	world.add_child(camera)
+	camera.make_current()
+	_draw = BeamDraw.attach(world)
+
+
+func _line(length_m: float, on_s: float, pulses: bool, strikes: bool) -> BeamDraw.Line:
+	var spec := load(RAIDER) as WeaponSpec
+	var line := BeamDraw.Line.new(Vector3(0.0, -50.0, 0.0), Vector3(0.0, -50.0, -length_m), spec.bolt_color, spec.beam_width_m, spec.beam_core_color)
+	line.on_s = on_s
+	if pulses:
+		line.pulse_m = spec.beam_pulse_m
+		line.pulse_spacing_m = spec.beam_pulse_spacing_m
+		line.pulse_mps = spec.beam_pulse_mps
+		line.strike_m = spec.beam_strike_m if strikes else 0.0
+	return line
+
+
+func test_the_drakh_raiders_weapon_alone_has_pulses() -> void:
+	var with_pulses: Array[String] = []
+	for file: String in DirAccess.get_files_at(WeaponSpec.WEAPON_DIR):
+		var path: String = "%s/%s" % [WeaponSpec.WEAPON_DIR, file.trim_suffix(".remap")]
+		var spec := load(path) as WeaponSpec if path.ends_with(".tres") else null
+		if spec == null:
+			continue
+		if spec.has_beam_pulses():
+			with_pulses.append(path)
+		else:
+			assert_eq([spec.beam_pulse_m, spec.beam_pulse_spacing_m, spec.beam_pulse_mps, spec.beam_strike_m], [0.0, 0.0, 0.0, 0.0], path)
+			assert_eq(spec.beam_flash_color.a, 0.0, "%s: the usual flash" % path)
+	assert_eq(with_pulses, [RAIDER] as Array[String])
+
+
+func test_two_to_four_pulses_are_under_way_at_any_range_it_fires_at() -> void:
+	var spec := load(RAIDER) as WeaponSpec
+	for length: float in [400.0, 1500.0, 3000.0, spec.beam_range_m]:
+		var under_way: float = length / BeamPulses.spacing(length, spec.beam_pulse_spacing_m)
+		assert_between(under_way, 2.0, 4.0, "%.0f m" % length)
+
+
+func test_the_first_pulse_leaves_as_the_beam_goes_on_and_arrives_after_its_way() -> void:
+	assert_eq(BeamPulses.sent(0.0, 1300.0, 2600.0), 0.0)
+	assert_lt(BeamPulses.arrived(3900.0, 1.4, 1300.0, 2600.0), 0.0, "on its way")
+	assert_almost_eq(BeamPulses.arrived(3900.0, 1.5, 1300.0, 2600.0), 0.0, 1e-9, "3 900 m at 2 600 m/s")
+	assert_almost_eq(BeamPulses.arrived(3900.0, 2.0, 1300.0, 2600.0), 1.0, 1e-9, "the next half a second later")
+
+
+func test_a_line_with_pulses_is_drawn_apart_from_the_steady_ones() -> void:
+	_draw.set_lines([_line(3000.0, 1.0, false, false)])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq([_draw.sustained_shown, _draw.pulsing_shown, _draw.strikes_shown], [2, 0, 0], "a steady line as ever")
+	_draw.set_lines([_line(3000.0, 1.0, false, false), _line(3000.0, 1.0, true, true), _line(5000.0, 1.0, true, false)])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq([_draw.sustained_shown, _draw.pulsing_shown, _draw.strikes_shown], [2, 4, 1], "one of the two strikes something")
+	assert_eq(_draw.lines_shown().size(), 3)
+	_draw.set_lines([])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq([_draw.sustained_shown, _draw.pulsing_shown, _draw.strikes_shown], [0, 0, 0])

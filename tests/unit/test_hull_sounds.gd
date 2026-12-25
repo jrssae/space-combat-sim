@@ -11,6 +11,7 @@ const CAPITAL_DEATHS: Dictionary[StringName, StringName] = {&"raider_strike_carr
 		&"centauri_vorchan": &"explosion_capital", &"centauri_vorchan_ii": &"explosion_capital",
 		&"centauri_primus": &"explosion_capital", &"minbari_sharlin": &"explosion_capital", &"isa_whitestar": &"explosion_capital", &"brakiri_avioki": &"explosion_capital",
 		&"narn_gquan": &"explosion_capital",
+		&"drakh_raider": &"explosion_capital",
 		&"shadow_battlecrab": &"explosion_capital", &"shadow_battlecrab_1500": &"explosion_capital",
 		&"shadow_battlecrab_2000": &"explosion_capital"}
 

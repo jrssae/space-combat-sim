@@ -76,6 +76,15 @@ extends Resource
 @export var beam_core_color: Color = Color(0.0, 0.0, 0.0, 0.0)
 ## How wide the white flash where the beam leaves the ship is, m, shown as long as the beam (0: none).
 @export var beam_flash_m: float = 0.0
+## That flash's halo, HDR; clear (alpha 0) for the usual white with a touch of blue.
+@export var beam_flash_color: Color = Color(0.0, 0.0, 0.0, 0.0)
+## Bright pulses that travel along a sustained beam (`BeamPulses`), looks alone: how long one is, from one to the next, m, and how fast
+## they go, m/s (0: a steady line).
+@export var beam_pulse_m: float = 0.0
+@export var beam_pulse_spacing_m: float = 0.0
+@export var beam_pulse_mps: float = 0.0
+## How wide the flash with sparks where such a beam strikes is, m (0: none).
+@export var beam_strike_m: float = 0.0
 
 @export_group("Missile")
 ## M10-T14 (D12.9): 0 a gun's bolt, 1 a guided missile, 2 a torpedo; a missile's or torpedo's warhead blasts where it strikes
@@ -122,6 +131,11 @@ func aim_lifetime_s() -> float:
 ## m, the farthest a pilot should fire from: a lance's reach, no limit for a bolt (its tactics' range holds).
 func fire_reach_m() -> float:
 	return beam_range_m if is_lance() else INF
+
+
+## Whether bright pulses travel along this beam.
+func has_beam_pulses() -> bool:
+	return beam_pulse_m > 0.0 and beam_pulse_spacing_m > 0.0 and beam_pulse_mps > 0.0
 
 
 ## A capacitor sized for this weapon, full.

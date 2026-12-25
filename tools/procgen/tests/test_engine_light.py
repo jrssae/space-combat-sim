@@ -16,7 +16,7 @@ BUILT = ROOT / "assets" / "generated"
 SMALL_NOZZLE_M = 1.0  # a small craft's nozzle, where its hardpoints give no radius
 MAX_ENGINES = 4  # DriveLight.MAX_ENGINES (src/rendering/drive_light.gd)
 # Hulls whose engines glow in plain paint; each leaves the list with its next build.
-STILL_PAINTED = {"minbari_nial"}
+STILL_PAINTED: set[str] = set()
 
 
 def lit_by_the_game() -> dict[Path, dict]:

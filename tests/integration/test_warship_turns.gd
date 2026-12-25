@@ -4,7 +4,7 @@ extends TestSteps
 
 ## Each hull's half turn by its helm, s.
 const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": 7.0, &"brakiri_avioki": 6.7, &"ea_nova": 7.3, &"ea_omega": 7.6,
-		&"centauri_primus": 8.4, &"minbari_sharlin": 8.4, &"isa_whitestar": 4.1, &"narn_gquan": 7.6,
+		&"centauri_primus": 8.4, &"minbari_sharlin": 8.4, &"isa_whitestar": 4.1, &"narn_gquan": 7.6, &"drakh_raider": 4.5,
 		&"shadow_battlecrab": 4.8, &"shadow_battlecrab_1500": 5.1, &"shadow_battlecrab_2000": 5.6}
 ## How near it each comes.
 const NEAR_S: float = 1.0

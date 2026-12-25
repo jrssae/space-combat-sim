@@ -51,7 +51,8 @@ class LoadoutTests(unittest.TestCase):
                 if craft == "starfury_ally":  # the catalogue's pooled Starfury, no loadout row of its own
                     continue
                 self.assertIn(craft, self.hulls, f"{hid} launches {craft}")
-                self.assertIn(self.hulls[craft]["class"], ("fighter", "small_craft"), f"{hid} launches {craft}")
+                allowed = ("fighter", "small_craft", *(["cruiser"] if (hid, craft) == ("drakh_carrier", "drakh_raider") else []))
+                self.assertIn(self.hulls[craft]["class"], allowed, f"{hid} launches {craft}")
 
     def test_a_hulls_own_weapon_damage_names_a_weapon_it_carries(self) -> None:
         for hid, hull in self.hulls.items():
@@ -81,9 +82,9 @@ class LoadoutTests(unittest.TestCase):
             self.assertEqual(self.hulls[hid]["spread_targets"], ["centauri_light_particle"], hid)
             self.assertEqual(self.hulls[hid]["capitals_only"], ["centauri_plasma_accelerator"], hid)
 
-    def test_four_hulls_ask_to_fight_bow_on(self) -> None:
+    def test_the_hulls_that_ask_to_fight_bow_on(self) -> None:
         asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
-        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "narn_gquan": True})
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "narn_gquan": True, "drakh_raider": True})
 
     def test_the_primus_has_its_eight_turrets_and_no_beam_each_with_a_target_of_its_own(self) -> None:
         primus = self.hulls["centauri_primus"]

@@ -24,7 +24,7 @@ from tools.procgen.tests import beam_checks
 
 # Hulls whose modules take a minute or more to make: checked in the test that makes them anyway.
 ELSEWHERE = {"ea_omega": "test_ea_omega_modules.py", "minbari_sharlin": "test_minbari_sharlin_layout.py",
-             "shadow_battlecrab": "test_shadow_battlecrab.py"}
+             "shadow_battlecrab": "test_shadow_battlecrab.py", "drakh_raider": "test_drakh_raider.py"}
 
 
 def capitals() -> Iterator[tuple[str, ModuleType]]:

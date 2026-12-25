@@ -6,3 +6,4 @@
   round the axis, swept back and out like a star seen from ahead, their tips past the stern.
 - **Weapons and carrier.** Forward guns; launched by the Drakh carrier.
 - **Colours (show).** **Tiger-striped yellow-gold and black**, teal-green glowing panels and edges.
+- **As built:** [the raider's page](../../assets-capital/ships/drakh_raider.md): 200 m, a cruiser-class hull with one pulsed teal beam in the nose (Q341, Q342).

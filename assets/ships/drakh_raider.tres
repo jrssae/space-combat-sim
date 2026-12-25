@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ShipSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://csixdcdy0fu46" path="res://src/ship/ship_spec.gd" id="1_ship_spec"]
+
+[resource]
+script = ExtResource("1_ship_spec")
+asset_id = "drakh_raider"
+mass = 1.18e+07
+inertia = Vector3(2.78e+10, 2.75e+10, 7.3e+09)
+hull_max = 7000.0
+ram_safe_dv_mps = 1.0
+ram_lethal_dv_mps = 6.0
+has_cockpit_interior = false
+engine_glow_color = Color(0.45, 1.8, 1.6, 1)
+main_plumes = false
+engine_idle_glow = 0.2
+damage_layout = &""
+can_open_jump_point = false
+jump_hold_range_m = 0.0
+propulsion = &"gravitic"
+gravitic_fraction = 0.5
+gravitic_side_fraction = 0.5
+pod_main_thrust = 1.593e+08
+pod_retro_thrust = 7.965e+07
+rcs_force_max = Vector3(1.593e+08, 1.593e+08, 0)
+rcs_torque_max = Vector3(3.9195e+10, 3.8772e+10, 2.0628e+10)
+rate_max = Vector3(54, 54, 81)

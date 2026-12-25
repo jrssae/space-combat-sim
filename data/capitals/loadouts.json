@@ -652,12 +652,15 @@
    "barrels": 2,
    "tres": "res://assets/weapons/falkosi_bolt.tres"
   },
-  "drakh_raider_gun": {
-   "kind": "fighter_gun",
+  "drakh_raider_beam": {
+   "kind": "beam_sustained",
    "faction": "drakh",
-   "role": "fighter",
-   "damage": 10,
-   "cycle_s": 0.25
+   "role": "ac",
+   "damage": 0,
+   "cycle_s": 6.0,
+   "beam_dps": 80,
+   "beam_on_s": 3.0,
+   "range_m": 5000
   },
   "shadow_fighter_beam": {
    "kind": "beam_sustained",
@@ -1290,11 +1293,13 @@
   },
   "drakh_raider": {
    "task": "T40",
-   "class": "fighter",
-   "hull": 280,
+   "class": "cruiser",
+   "hull": 7000,
+   "damage_scale": 1.0,
    "jump": "none",
+   "fights_bow_on": true,
    "weapons": {
-    "drakh_raider_gun": 1
+    "drakh_raider_beam": 1
    },
    "interceptors": {},
    "launches": {},

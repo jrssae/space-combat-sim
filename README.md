@@ -81,7 +81,6 @@ As every ship, station or liner built from a specific reference model is credite
    
  https://www.thingiverse.com/thing:4322810  
    
- https://www.thingiverse.com/thing:4322578  
    
  https://www.thingiverse.com/thing:4305185  
    

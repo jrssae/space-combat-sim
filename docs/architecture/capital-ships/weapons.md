@@ -52,7 +52,8 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
 - **Drawing** (`BeamDraw`, a child of `World`, `_process`). One `MultiMeshInstance3D` per kind: each beam a glow and
   a core a third as wide, whiter or `beam_core_color`, at least 2 px wide. A pulse is drawn for 0.4 s, fading.
   Every line rides (`Line.ride`): each frame its start is on its lens, its end on the body it struck (a miss swings with the
-  ship). A `twin` mount draws two of half the width, one from each tip. `beam_flash_m`: a white flash on the lens.
+  ship). A `twin` mount draws two of half the width, one from each tip. `beam_flash_m`: a flash on the lens;
+  `beam_pulse_m`: drawn pulses.
 - **Fighter lances (M10-T58, Q122).** The Minbari Nial and Flyer fire green beam pulses, not bolts: a `WeaponSpec` with `role`
   fighter and `beam_kind` pulsed is a lance (`is_lance`), and `PulseCannon` fires it with the bolt's gate, capacitor, damage and
   muzzle lines (convergence too), so the rate and the damage a shot are the bolt's. They do not use the emitters above; a lance is the hit resolver's hitscan projectile (`KIND_BEAM`, M4-T12, §15.5): the whole line
