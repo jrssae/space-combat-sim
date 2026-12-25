@@ -109,8 +109,7 @@ frame reads it, and radar and AI contact lists never do.
 
 **Lights off (Q345)** is how a ship hides: every outside light goes out, near and far, and comes back as it was.
 - **Painted lights** (windows, floods, lamps, a skin's veins) are in the glow maps. `LightsOut` draws a surface that glows in an unlit twin of its
-  material, made once and shared by every dark ship of the hull: dark hulls batch as lit ones do and nothing runs per frame. A new hull needs
-  nothing.
+  material, made once and shared by every dark ship of the hull: dark hulls batch as lit ones do and nothing runs per frame.
 - **What stays lit:** plumes, a hull's `drive` surface (`DriveLight`) unless it follows the ship's beam (`BeamChargeLight`), canopy glass, and
   the nozzles of a small craft whose engine light shares a glow map with its windows (`hull_nozzles_kept.gdshader` draws it again round them).
   A gravity drive with no `drive` surface goes dark with the hull.
