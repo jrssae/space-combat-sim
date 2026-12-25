@@ -331,10 +331,11 @@ def interior(eye: Sequence[float] | np.ndarray, style: Style) -> Mesh:
     return s.mesh().translated(origin)
 
 
-def lit(mesh: Mesh, eye: Sequence[float] | np.ndarray) -> tuple[Mesh, np.ndarray]:
+def lit(mesh: Mesh, eye: Sequence[float] | np.ndarray, glowing: Sequence[str] = GLOWING, lamps: str = "strip",
+        lamp_color: Sequence[float] = (1.0, 0.55, 0.45)) -> tuple[Mesh, np.ndarray]:
     """The interior cut fine enough to carry the light baked on it, and that light, an RGB share per vertex: grooves and the feet of raised
-    plates dark; the lamp over the pilot, the sky through the panes and, red, the light strips on the rest; what glows of itself a little
-    dimmer toward its edges and its foot."""
+    plates dark; the lamp over the pilot, the sky through the panes and, in ``lamp_color``, the surfaces named ``lamps`` on the rest; what glows
+    of itself (``glowing``) a little dimmer toward its edges and its foot."""
     origin = np.asarray(eye, dtype=float)
     coarse = mesh.translated(-origin)
     cut = cabin_light.fine(coarse, FINE_M)
@@ -358,14 +359,14 @@ def lit(mesh: Mesh, eye: Sequence[float] | np.ndarray) -> tuple[Mesh, np.ndarray
     share = open_to**1.6
     white = 0.05 + 0.85 * lamp / (1.0 + (lamp_far / 0.9) ** 2) + 0.35 * window / (1.0 + (window_far / 1.2) ** 2)
     out = (share * white)[:, None] * np.ones(3)
-    strip = tris[names[coarse.face_material] == "strip"]
+    strip = tris[names[coarse.face_material] == lamps]
     for middle, size in zip(strip.mean(axis=1), 0.5 * np.linalg.norm(np.cross(strip[:, 1] - strip[:, 0], strip[:, 2] - strip[:, 0]), axis=1), strict=True):
         if size > 1e-4:  # the strips' beds, not the slopes of their ribs
             spill, far = facing(middle)
-            out += (share * (0.25 + 0.75 * spill) * 1.1 * size / (far**2 + 0.004))[:, None] * np.array([1.0, 0.55, 0.45])
-    glowing = np.isin(kind, GLOWING)
+            out += (share * (0.25 + 0.75 * spill) * 1.1 * size / (far**2 + 0.004))[:, None] * np.array(lamp_color)
+    lit_itself = np.isin(kind, glowing)
     own = (0.30 + 0.70 * open_to**1.3) * (0.62 + 0.38 * facing(np.zeros(3))[0])  # a cap's far side, turned from the pilot, is dimmer
-    out[glowing] = own[glowing, None]
+    out[lit_itself] = own[lit_itself, None]
     return cut.translated(origin), np.clip(np.round(out, 3), 0.0, 1.0)[back]
 
 

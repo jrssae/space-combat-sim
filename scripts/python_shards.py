@@ -91,7 +91,7 @@ WEIGHTS: dict[str, float] = {
     "test_sky_default": 16,
     "test_ea_thunderbolt": 15,
     "test_tests_for": 13,
-    "test_centauri_sentri": 11,
+    "test_centauri_sentri": 190,  # rebuilt from its model; from a busy desktop, until it has run on CI
     "test_minbari_nial": 300,  # rebuilt from its model; from a busy desktop, until it has run on CI
     "test_textures": 11,
     "test_sfx_combat": 10,

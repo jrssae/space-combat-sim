@@ -94,6 +94,7 @@ NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "centauri_primus": centauri_primus.missing,
     "centauri_primus_big_turret": centauri_primus.missing,
     "centauri_primus_small_turret": centauri_primus.missing,
+    "centauri_sentri": centauri_sentri.missing,
     "centauri_vorchan": centauri_vorchan.missing,
     "centauri_vorchan_ii": centauri_vorchan.missing,
     "drakh_raider": drakh_raider.missing,

@@ -384,7 +384,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | Id | Task | Craft | Length (m) | Sources | Alternatives | Axes L/W/H | Box W x H (m) | Flags |
 |---|---|---|---|---|---|---|---|---|
 | `narn_frazi` | T38 | Frazi | **22** (Q188) | | 16.8 (TE 1.1; TBP) | y/x/z | 11.0 x 4.6 | |
-| `centauri_sentri` | T38 | Sentri | **22.25** | TE 1.1; TBP | 22.26 (SotG) | x/y/z | 36.0 x 9.5 | Span wider than length; TE's drawing agrees (about 38 m) |
+| `centauri_sentri` | T38 | Sentri | **15.45** (Q214) | [the chart](chart-lengths.md) | 22.25 (TE 1.1; TBP) | x/y/z | 25.0 x 6.6 | Span wider than length |
 | `minbari_nial` | T39, T114 | Nial | **16** (Q214) | [the chart](chart-lengths.md) | 22.23 (TE 1.1, "Minbari Fighter"; TBP) | turned 22 degrees on its print plate | 7.4 x 6.9 | |
 | `drazi_sky_serpent` | T39 | Sky Serpent | **19.12** | TE 1.1 ("Drazi Fighter"); TBP; FN (19 m) | 15.3 (ITF); 30 (SotG, a two-seat variant) | y/x/z | 13.1 x 4.7 | |
 | `brakiri_falkosi` | T40 | Falkosi | **15** | SotG (est.) | | y/x/z | 12.1 x 8.7 | |

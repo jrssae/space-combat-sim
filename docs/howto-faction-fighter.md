@@ -150,11 +150,14 @@ reversed Sky Serpent (Q112).
     date, in the Done notes.
 
 **The STL path (M10-T148):** a fighter whose model has a redistributable license and fits the fighter budget whole or nearly
-(the raider fighter's 8 k triangles, the Frazi's 18 k) may draw the model's own faces instead of rebuilding them, as the Nial and
-the strike carrier do (`docs/research/stl-as-the-model.md`, "How to build on the STL path"). The Frazi is the example: the model in
+(the raider fighter's 8 k triangles, the Frazi's 18 k) may draw the model's own faces instead of rebuilding them, as the Nial,
+the Sentri and the strike carrier do (`docs/research/stl-as-the-model.md`, "How to build on the STL path"). The Frazi is the example: the model in
 `assets/source/<id>/` (Git LFS, `NEEDS_SOURCE` in `tools/procgen/assets/__init__.py`), its shells named in a measured table,
 `tools/procgen/parts/narn_frazi_source.py` reads and mends it, `tools/procgen/parts/narn_frazi_hull.py` names parts, paints and collision. Take the mass
 from the skin that shows, not every shell's area. Give such a hull a far mesh (`FighterFiles.far_mesh`) and the style's `clean_edges`.
+Where no still shows the ship's cockpit, build one in the faction's manner with windows of its own
+(`tools/procgen/parts/centauri_sentri_cockpit.py`): from inside, the game leaves out every hull surface whose material is named
+`...canopy...`, so those windows may reach lower than the panes outside.
 **Cockpit light:** a cockpit OBJ may carry its light in its vertex colors (`tools/procgen/parts/cabin_light.py`; `COCKPIT_SHADED` in
 `src/rendering/mesh_materials.gd` lists the materials' prefix); without it flat, evenly lit panels lose their depth. The player's
 ships keep their cockpit and gun work either way.

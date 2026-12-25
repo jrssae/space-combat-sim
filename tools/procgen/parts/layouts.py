@@ -309,21 +309,17 @@ def frazi(outline: tuple[tuple[float, float], ...], tone: float = 0.07) -> dict[
             "engine_r": SeamLayout.of(small), "spine": SeamLayout.of(small), "fin_r": SeamLayout.of(small), "tank_r": SeamLayout.of(small)}
 
 
-def sentri(centre_z: float, rib_angles_deg: Iterable[float], tone: float = 0.06) -> dict[str, SeamLayout]:
+def sentri(arc_z: float, tone: float = 0.035) -> dict[str, SeamLayout]:
     """The Sentri fighter's parts in its authored frame (the starboard side where a part has two; docs/assets-capital.md,
-    "Sentri"): the Centauri fighters' plating in strips across the crescent, broken by ribs standing proud that fan out from the
-    crescent's centre (``(0, centre_z)`` in x and z) at ``rib_angles_deg`` (from aft towards starboard), unpainted on the faces and
-    the gold posts of the leading edge's lattice (Q113); the pod in long plates fore and aft."""
-    ribs = [*spokes(1, (0.0, 0.0, centre_z), rib_angles_deg, level=1, depth=-0.6, width=1.6, flat_m=0.05)]
-    strips = [*_plating(2, tone, wrap="sides", long_axis=0, cell=(2.4, 1.6), splits=2, min_m=0.5, keep=0.35, sheen=0.12, grime=0.03,
-                        grime_m=0.1, seed=181)]
-    crescent = SeamLayout.of([*ribs, *strips])
-    deck = SeamLayout.of([*ribs, *strips, Cut(axis=2, at=17.0, level=1, facing=DOWN)])
-    pod = [Cut(axis=2, at=12.6, level=1, width=1.3), *rings(2, [15.5, 18.5], level=2),
-           *_plating(2, tone, wrap="sides", long_axis=2, cell=(2.0, 1.0), splits=2, min_m=0.4, keep=0.3, sheen=0.12, seed=183)]
-    small = [*_plating(2, tone, wrap="sides", long_axis=2, cell=(1.0, 0.6), splits=1, min_m=0.3, keep=0.4, sheen=0.1, seed=187)]
-    return {"deck": deck, "wing_r": crescent, "horn_r": crescent, "pod": SeamLayout.of(pod), "fairing_r": SeamLayout.of(small),
-            "tray": SeamLayout.of(small), "wall_r": SeamLayout.of(small)}
+    "Sentri"): long strips that follow the crescent's arc, whose middle is ``arc_z`` on the middle line, with few joints across them; the
+    pod and the gun fairings in long plates fore and aft. No ribs and no gold across the faces."""
+    strips = _plating(2, tone, wrap="polar", axis=1, centre=(0.0, 0.0, arc_z), radius=10.0, around=14, cell=(1.15, 1.0), splits=2, min_m=0.3,
+                      keep=0.35, sheen=0.04, grime=0.05, grime_m=0.06, seed=181)
+    crescent = SeamLayout.of([*[Hoop(axis=1, centre=(0.0, 0.0, arc_z), radius=r, level=1, width=1.3) for r in (6.9, 9.2, 11.5)], *strips])
+    pod = [*rings(2, [10.76, 12.84], level=2),
+           *_plating(2, tone, wrap="sides", long_axis=2, cell=(1.9, 0.8), splits=2, min_m=0.3, keep=0.35, sheen=0.04, seed=183)]
+    small = [*_plating(2, tone, wrap="sides", long_axis=2, cell=(1.2, 0.5), splits=1, min_m=0.24, keep=0.4, sheen=0.04, seed=187)]
+    return {"deck": crescent, "wing_r": crescent, "horn_r": crescent, "pod": SeamLayout.of(pod), "fairing_r": SeamLayout.of(small)}
 
 
 # --- Minbari: the hexagonal grid (Q45) ------------------------------------------------------------------------------------

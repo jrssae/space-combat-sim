@@ -29,7 +29,7 @@ unknown have a candidate page whose license the archive does not show (marked "p
 | `Brakiri_Avioki_cruiser.stl` | brakiri_avioki | capital | thing:4266853 "Brakiri Avioki v3" (title match) | Badhaircut55 | CC BY-NC-SA 4.0 [W 2025-11-06] | yes | Matched by title. Built from the model itself since M10-T31 |
 | `Brakiri_Bokmai_transport_80m.STL` | brakiri_bokmai | civilian | thing:4289918 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes | Measured table already credited |
 | `Brakiri_Falkosi_fighter.STL` | brakiri_falkosi | fighter | thing:4289955 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
-| `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | thing:4163809 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | NC and SA |
+| `Centari_Sentri_Fighter.stl` | centauri_sentri | fighter | thing:4163809 | Badhaircut55 | CC BY-NC-SA (the maintainer, 2026-12-23) | yes | Built from the model itself since M10-T38 |
 | `Centauri_Brezebel_Transport.stl` | centauri_brezebel | civilian | thing:4264727 | unconfirmed | CC BY-NC-SA 4.0 [R] | yes |  |
 | `Centauri_Primus_1586m.stl` | centauri_primus | capital | none found (a mirror lists a Thingiverse "Centauri Primus Battleship"; uploader and license not shown) |  | unknown | unknown |  |
 | `Centauri_Primus_w_mass_driver.stl` | centauri_primus | capital | as above |  | unknown | unknown |  |

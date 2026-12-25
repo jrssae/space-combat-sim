@@ -5,7 +5,7 @@ extends GutTest
 ## data it needs. How it looks is (H).
 
 const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drakh_raider"]
-const FLYER: StringName = &"minbari_flyer"
+const SMALL_CRAFT: Array[StringName] = [&"minbari_flyer", &"centauri_sentri"]
 const REST: float = 0.2
 const SPEED_UP: float = 4.0
 const FAR_OFF_MPS: float = 400.0
@@ -181,15 +181,23 @@ func _assert_tips(tips: CapitalTipLights, level: float, what: String) -> void:
 
 
 func test_the_flyers_drive_follows_its_thrust() -> void:
+	await _assert_small_drive(&"minbari_flyer")
+
+
+func test_the_sentris_drive_follows_its_thrust() -> void:
+	await _assert_small_drive(&"centauri_sentri")
+
+
+func _assert_small_drive(type: StringName) -> void:
 	var world := WorldFrame.new()
 	add_child_autofree(world)
 	var projectiles := Node3D.new()
 	world.add_child(projectiles)
-	var flyer: Combatant = ShipAssembly.build(ShipCatalog.spec_for(FLYER), world, projectiles, {ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE, ShipAssembly.OPT_DISPLAY_NAME: "Flyer"})
+	var flyer: Combatant = ShipAssembly.build(ShipCatalog.spec_for(type), world, projectiles, {ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE, ShipAssembly.OPT_DISPLAY_NAME: str(type)})
 	world.spawn(flyer.ship, world.to_universe(Vector3.ZERO))
 	await wait_physics_frames(2)
 	var hull := flyer.ship.get_node(^"Hull") as MeshInstance3D
-	assert_false(DriveLight.materials_of(hull.mesh).is_empty(), "its tail is on a surface of its own")
+	assert_false(DriveLight.materials_of(hull.mesh).is_empty(), "%s: its light is on a surface of its own" % type)
 	flyer.ship.set_assist(false)
 	for thrust: float in [0.0, 1.0, 0.0]:
 		var command := FlightCommand.new()
@@ -200,13 +208,14 @@ func test_the_flyers_drive_follows_its_thrust() -> void:
 		flyer.thrusters.advance(1.0)
 		flyer.thrusters.advance(1.0)
 		var shown: Vector4 = hull.get_instance_shader_parameter(DriveLight.LEVELS)
-		assert_almost_eq(shown[0], REST if thrust == 0.0 else 1.0, 0.02, "thrust %.0f" % thrust)
+		for i: int in flyer.ship.get_layout().pod_count():
+			assert_almost_eq(shown[i], REST if thrust == 0.0 else 1.0, 0.02, "%s: thrust %.0f, engine %d" % [type, thrust, i])
 	flyer.thrusters.reset()
-	assert_almost_eq((hull.get_instance_shader_parameter(DriveLight.LEVELS) as Vector4)[0], REST, 1e-4, "back in play it starts as it coasts")
+	assert_almost_eq((hull.get_instance_shader_parameter(DriveLight.LEVELS) as Vector4)[0], REST, 1e-4, "%s: back in play it starts as it coasts" % type)
 
 
 func test_a_piece_of_a_broken_ship_has_no_drive_light() -> void:
-	for type: StringName in HULLS + [FLYER]:
+	for type: StringName in HULLS + SMALL_CRAFT:
 		var spec: ShipSpec = ShipCatalog.hull_spec(type) if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
 		var dir: String = Ship.asset_dir(spec)
 		var hardpoints: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(spec.hardpoints_path()))

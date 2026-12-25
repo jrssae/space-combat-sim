@@ -1,13 +1,15 @@
-"""``centauri_sentri`` (M10-T38): files, the class budget with the half-size low set, the look, the shape against its reference
-model (the 90 % rule), frames and symmetry, chunks and joints, the hardpoints contract (four engines, two guns, the loadout),
-collision coverage, mass and inertia from the hull, determinism."""
+"""``centauri_sentri``: files, the class budget with the half-size low set and the far mesh, the look, the shape against its source model
+(outlines and sections), frames and symmetry, chunks and joints, the hardpoints contract (four engines, two guns, the loadout), the drive's
+light, the cockpit and the light baked on it, collision coverage, mass and inertia from the hull, determinism."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import multiprocessing
 import tempfile
 import unittest
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -19,47 +21,52 @@ from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import CLASS_BUDGETS
 from tools.procgen.core.color import capture_albedo
-from tools.procgen.core.context import BuildContext
+from tools.procgen.core.context import AssetOutputs, BuildContext
+from tools.procgen.core.coplanar import flicker_hits
 from tools.procgen.core.geometry import Mesh
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
+from tools.procgen.parts import centauri_sentri_cockpit as cockpit
+from tools.procgen.parts import centauri_sentri_hull as hull
+from tools.procgen.parts import centauri_sentri_source as source
 from tools.procgen.styles.centauri import CENTAURI
 from tools.procgen.styles.centauri_sentri import RIB
+from tools.procgen.tests.mesh_checks import assert_far_mesh_holds
+from tools.procgen.tests.test_narn_frazi import PILOT_TERMS, inside_primitive, without_backs
+from tools.refview import compare, sections
 
-REPO = Path(__file__).resolve().parents[3]
-REFERENCE_STL = REPO / "references" / "Centari_Sentri_Fighter.stl"  # gitignored: the score test runs where the maintainer keeps it
-SMALL = {"atlas_px": 512, "spacing": 0.12}  # a quick build: the design is the same, the maps are small
-PILOT_TERMS = {
-    "sway_left", "sway_right", "heave_up", "heave_down", "pitch_up", "pitch_down",
-    "yaw_left", "yaw_right", "roll_left", "roll_right",
-}  # fmt: skip
+SMALL = {"atlas_px": 1024, "spacing": 0.14}  # a quick build: the design is the same, the maps are small
+
+# Sections through every part, (name, axis, place, window), meters in the authored frame.
+SECTIONS = (
+    ("horns", 2, 3.0, (-12.6, 12.6, -3.4, 3.4)), ("guns and horns", 2, 6.0, (-12.6, 12.6, -3.4, 3.4)),
+    ("pod nose", 2, 7.4, (-1.5, 1.5, 1.8, 3.4)), ("pod and leading edge", 2, 8.6, (-9.0, 9.0, -2.0, 3.4)),
+    ("fairings", 2, 9.3, (-9.5, 9.5, -2.0, 3.4)), ("deck and pod", 2, 11.0, (-9.0, 9.0, -1.0, 3.4)),
+    ("tray and bay", 2, 13.4, (-5.0, 5.0, -0.2, 3.0)), ("engines", 2, 14.2, (-3.0, 3.0, 0.8, 2.6)),
+    ("middle line", 0, 0.02, (5.8, 15.5, -0.3, 3.4)), ("engine line", 0, 0.73, (7.0, 15.0, -0.3, 3.4)),
+    ("gun line", 0, 4.93, (4.0, 14.0, -0.3, 2.2)), ("wing", 0, 6.5, (5.0, 14.5, -1.0, 2.0)), ("horn", 0, 10.0, (2.0, 12.5, -2.6, 0.2)),
+)  # fmt: skip
+
+
+def built(out_dir: Path) -> AssetOutputs:
+    return st.build(BuildContext(out_dir, seed=42, options=SMALL))
 
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def inside_primitive(points: np.ndarray, c: dict, inflate: float) -> np.ndarray:
-    """Points inside a hardpoints collision primitive grown by ``inflate`` metres."""
-    basis = np.array([c["basis"][k] for k in ("x", "y", "z")]).T
-    local = (points - np.array(c["position"])) @ basis
-    if c["type"] == "box":
-        return np.all(np.abs(local) <= 0.5 * np.array(c["size"]) + inflate, axis=1)
-    half = 0.5 * c["height"] - c["radius"]
-    along = np.clip(local[:, 2], -half, half)
-    return np.linalg.norm(local - np.column_stack([np.zeros_like(along), np.zeros_like(along), along]), axis=1) <= c["radius"] + inflate
-
-
+@unittest.skipIf(source.missing(), source.missing())
 class SentriTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls._tmp = tempfile.TemporaryDirectory()
         root = Path(cls._tmp.name)
         cls.dir_a, cls.dir_b = root / "a", root / "b"
-        cls.out_a = st.build(BuildContext(cls.dir_a, seed=42, options=SMALL))
-        cls.out_b = st.build(BuildContext(cls.dir_b, seed=42, options=SMALL))
+        with ProcessPoolExecutor(2, mp_context=multiprocessing.get_context("spawn")) as pool:  # two runs that share nothing
+            cls.out_a, _ = pool.map(built, (cls.dir_a, cls.dir_b))
         cls.manifest = manifest_io.read_manifest(cls.dir_a)
-        cls.placed, cls.offset = st.centre(st.build_parts(st.DEFAULT_SPEC, st.STYLE, BuildContext(cls.dir_a, seed=42), SMALL["spacing"]))
+        cls.placed, cls.offset = st.centre(st.build_parts(st.STYLE, BuildContext(cls.dir_a, seed=42), SMALL["spacing"]))
         cls.samples = np.concatenate([p.samples.positions for p in cls.placed if p.samples is not None])
         cls.hp = json.loads((cls.dir_a / "hardpoints.json").read_text(encoding="utf-8"))
         cls.obj = read_obj(cls.dir_a / "centauri_sentri.obj")
@@ -72,7 +79,10 @@ class SentriTests(unittest.TestCase):
     def test_it_is_registered_and_every_file_is_listed(self) -> None:
         self.assertIs(ASSETS[st.ASSET_ID], st.build)
         expected = {"centauri_sentri.obj", "centauri_sentri.mtl", "hardpoints.json", "manifest.json", "centauri_sentri.glb"}
+        expected |= {"cockpit_interior.obj", "cockpit_interior.mtl", "centauri_sentri_far.glb"}
+        expected |= {f"centauri_sentri_far_{k}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for ext in ("", ".import")}
         expected |= {f"centauri_sentri_{k}{s}.png{ext}" for k in ("albedo", "emissive", "normal", "orm") for s in ("", "_low") for ext in ("", ".import")}
+        expected |= {"centauri_sentri.glb.import", "centauri_sentri_chunk_hull.glb.import"}  # the meshes with the drive's surface
         for entry in self.hp["chunks"]:
             expected |= {entry["obj"], entry["obj"].replace(".obj", ".mtl"), entry["mesh"]}
         self.assertEqual({p.name for p in self.dir_a.iterdir()}, expected)
@@ -80,7 +90,7 @@ class SentriTests(unittest.TestCase):
 
     def test_the_low_texture_set_is_a_mip_level_down_glow_map_included(self) -> None:
         mesh = self.manifest["mesh"]
-        self.assertEqual(mesh["map_px"], {"albedo": 512, "normal": 1024, "orm": 512, "emissive": 512})
+        self.assertEqual(mesh["map_px"], {"albedo": 1024, "normal": 2048, "orm": 1024, "emissive": 1024})
         for surface in mesh["surfaces"]:
             low = surface["detail"]["low"]
             self.assertEqual(set(low), {"albedo", "normal", "orm", "emissive"})
@@ -95,34 +105,51 @@ class SentriTests(unittest.TestCase):
         self.assertLess(self.manifest["mesh"]["triangles"], budget.triangles)
         self.assertEqual(kit.ATLAS_PX, budget.atlas_px)
 
+    def test_the_far_mesh_keeps_the_outline(self) -> None:
+        self.assertEqual(len(self.manifest["mesh"]["lods"]), 1)
+        assert_far_mesh_holds(self, self.dir_a, self.manifest["mesh"], self.manifest["dimensions_m"]["length"])
+
     def test_the_look_is_dark_purple_maroon_with_a_gold_lattice_on_the_centauri_pack(self) -> None:
         style = st.STYLE
-        hull = np.array(style.material("hull").albedo)
-        self.assertGreater(hull[0], hull[1] * 1.5, "purple-maroon: red over green")
-        self.assertGreater(hull[2], hull[1], "with blue in it")
-        self.assertLess(float(hull.max()), 0.2, "dark")
-        for key in ("edge_wear", "streaks", "grime", "hatch_fraction", "panel_tint_jitter"):
+        plating = np.array(style.material("hull").albedo)
+        self.assertGreater(plating[0], 1.5 * plating[1], "maroon, not grey")
+        self.assertGreater(plating[2], 1.5 * plating[1], "purple, not red")
+        for key in ("edge_wear", "hatch_fraction", "streaks", "grime"):
             self.assertEqual(getattr(style, key), getattr(CENTAURI, key), f"the Centauri pack's {key}")
         self.assertLess(style.seam_depth, 1.0, "a hull after Q69 wears the subtle seams")
-        gold = np.array(capture_albedo(RIB))
-        self.assertGreater(gold[0], gold[1], "gold-bronze: red over green")
-        self.assertGreater(gold[1], 1.5 * gold[2], "and little blue")
-        self.assertGreater(float(gold.mean()), 3.0 * float(hull.mean()), "bright against the paint")
-        marks = st.markings_for(self.placed, self.offset)
-        offset = np.asarray(self.offset)
-        wing = [m for m in marks["wing_r"] if m.kind == "paint" and m.colour == tuple(gold)]
-        self.assertTrue(wing, "the leading edge's lattice keeps its gold frames")
-        # Q113: no gold ribs across the faces, top or belly, on a rib's line or between two.
-        radius = 25.0
-        for deg in (st.RIB_ANGLES_DEG[3], 0.5 * (st.RIB_ANGLES_DEG[3] + st.RIB_ANGLES_DEG[4])):
-            angle = np.radians(deg)
-            point = np.array([[radius * np.sin(angle), 1.5, st.CRESCENT_CENTRE_Z + radius * np.cos(angle)]]) - offset
-            for normal in ([0.0, 1.0, 0.0], [0.0, -1.0, 0.0]):
-                cover = max(float(m.params["cover"](point, np.array([normal]))[0]) for m in wing)
-                self.assertEqual(cover, 0.0, f"no gold at {deg} deg facing {normal}")
-        for side in ("l", "r"):
-            self.assertTrue(any(m.kind == "soot" for m in marks[f"engines_{side}"]), side)
-            self.assertTrue(any(m.kind == "paint" for m in marks[f"horn_{side}"]), side)
+        gold = np.array(style.material("lattice").albedo)
+        np.testing.assert_allclose(gold, capture_albedo(RIB))
+        self.assertGreater(gold[0], 2.5 * gold[2], "gold")
+        for part in ("deck", "wing_r", "horn_r"):
+            mesh = next(p.part.mesh for p in self.placed if p.part.name == part)
+            names = [m.name for m in mesh.materials]
+            self.assertTrue({"st_lattice", "st_bay", "st_bay_wall"} <= set(names), part)
+            tris = mesh.vertices[mesh.faces]
+            normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+            area = 0.5 * np.linalg.norm(normal, axis=1)
+            broad = np.abs(normal[:, 1]) > 1.8 * area  # the top and the belly
+            plain = mesh.face_material == names.index("st_hull")
+            self.assertGreater(float(area[broad & plain].sum()), 0.75 * float(area[broad].sum()), f"{part}: no gold stripes across the faces")
+
+    def test_the_drives_light_is_on_faces_the_game_can_dim_in_every_bell(self) -> None:
+        for role in ("nozzle_throat", "drive_core"):
+            self.assertTrue(st.STYLE.material(role).drive, role)
+        throat, core = (st.STYLE.material(role).emissive_strength for role in ("nozzle_throat", "drive_core"))
+        self.assertGreater(throat, 0.1, "the bells' insides are lit")
+        self.assertGreater(core, 4.0 * throat, "hottest at the core")
+        self.assertIn("drive", [s.get("name") for s in self.manifest["mesh"]["surfaces"]])
+        for p in self.placed:
+            drive = [k for k, m in enumerate(p.part.mesh.materials) if m.drive]
+            faces = p.part.mesh.faces[np.isin(p.part.mesh.face_material, drive)]
+            if not p.part.name.startswith("engines_"):
+                self.assertEqual(len(faces), 0, p.part.name)
+                continue
+            middle = p.part.mesh.vertices[faces].mean(axis=1)
+            for k in range(2):
+                mouth = p.part.anchor(f"main_{k}").position
+                own = np.hypot(middle[:, 0] - mouth[0], middle[:, 1] - mouth[1]) < hull.BELL_RADIUS_M + 0.01
+                self.assertGreater(int(own.sum()), 20, "each bell glows")
+                self.assertLess(float(middle[own, 2].max()), mouth[2], "inside its mouth")
 
     def test_invalid_options_are_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "spacing"):
@@ -132,29 +159,32 @@ class SentriTests(unittest.TestCase):
     def test_dimensions_are_the_references(self) -> None:
         d = self.manifest["dimensions_m"]
         self.assertAlmostEqual(d["length"], st.REFERENCE_LENGTH_M, delta=0.02)
-        self.assertAlmostEqual(d["span"], 36.04, delta=0.05)
-        self.assertAlmostEqual(d["height"], 9.46, delta=0.05)
-        self.assertGreater(d["span"], d["length"], "the crescent is wider than the ship is long")
+        self.assertAlmostEqual(d["span"], 25.027, delta=0.05)
+        self.assertAlmostEqual(d["height"], 6.571, delta=0.05)
 
-    @unittest.skipUnless(REFERENCE_STL.is_file(), "the reference model is not in this checkout")
-    def test_the_silhouettes_score_ninety_percent_against_the_model(self) -> None:
-        import sys
-
-        sys.path.insert(0, str(REPO))
-        from tools.refview import compare, refview
-
-        raw, _ = refview.read_stl(REFERENCE_STL)
-        model, _ = refview.to_ship_frame(raw, refview.file_rotation(*st.REFERENCE_MAPPING), st.REFERENCE_LENGTH_M)
-        hull = Mesh.concatenate(p.part.mesh for p in self.placed if p.hull)
-        result = compare.compare_shapes(model, hull.vertices[hull.faces] + self.offset, float(np.ptp(model[..., 2])))
+    def test_it_draws_the_models_own_shape(self) -> None:
+        model, _ = source.reference()
+        built = Mesh.concatenate(p.part.mesh for p in self.placed if p.hull)
+        built = built.vertices[built.faces] + self.offset
+        result = compare.compare_shapes(model, built, float(np.ptp(model[..., 2])))
         self.assertEqual(compare.judge({n: v.iou for n, v in result.views.items()}, result.ratios), [])
+        self.assertGreater(min(v.iou for v in result.views.values()), 0.99)
+        built = without_backs(built)
+        for name, axis, at, window in SECTIONS:
+            score = sections.section_score(model, built, sections.SectionPlane(name, axis, at, window), pixel_m=0.02)
+            self.assertGreater(score.iou, 0.9, name)
 
-    def test_the_crescent_droops_into_an_arc(self) -> None:
-        tip, root = st.HORN[-1], st.DECK[0]
-        self.assertLess(tip.y_high, root.y_low - 5.0, "the horns hang far below the root")
-        self.assertLess(tip.z_te, root.z_le - 9.0, "and sweep forward to the bow line")
-        heights = [s.y_high for s in st.SPAN]
-        self.assertTrue(all(b <= a for a, b in zip(heights[:-1], heights[1:], strict=True)), "falling all the way out")
+    def test_no_two_faces_lie_in_one_plane_and_flicker(self) -> None:
+        parts = [(p.part.name, p.part.mesh) for p in self.placed if p.hull]
+        self.assertEqual(flicker_hits(parts, gap_m=0.0055, min_area_m2=0.02, pieces=True), [])
+
+    def test_no_deck_face_the_pilot_sees_reaches_into_the_cabin(self) -> None:
+        deck = next(p.part.mesh for p in self.placed if p.part.name == "deck")
+        shown = np.array(["canopy" not in m.name for m in deck.materials])[deck.face_material]
+        middle = (deck.vertices + self.offset)[deck.faces].mean(axis=1)
+        cabin = (np.abs(middle[:, 0]) < hull.CABIN_X) & (middle[:, 2] < hull.CABIN_AFT_Z)
+        self.assertGreater(int(cabin.sum()), 0)
+        self.assertFalse(bool((shown & cabin).any()))
 
     # --- frames, symmetry, chunks --------------------------------------------------------------------------
     def test_the_samples_are_centred_and_the_aabb_is_the_hulls(self) -> None:
@@ -174,25 +204,26 @@ class SentriTests(unittest.TestCase):
             np.testing.assert_allclose(entry["offset"], points.mean(axis=0), atol=2e-5)
             self.assertTrue((self.dir_a / entry["mesh"]).is_file())
         joints = {c["name"]: c["joint"] for c in self.hp["chunks"]}
-        self.assertAlmostEqual(joints["wing_r"][0], st.WING_ROOT_X, places=4)
-        self.assertAlmostEqual(joints["wing_l"][0], -st.WING_ROOT_X, places=4)
-        self.assertAlmostEqual(joints["horn_r"][0], st.HORN_ROOT_X, places=4)
+        for side, sign in (("l", -1.0), ("r", 1.0)):
+            self.assertAlmostEqual(joints[f"wing_{side}"][0], sign * source.WING_ROOT_X, places=3)
+            self.assertAlmostEqual(joints[f"horn_{side}"][0], sign * source.HORN_ROOT_X, places=3)
         self.assertEqual(joints["hull"][0], 0.0)
-        self.assertEqual({st.chunk_of(n) for n in ("wing_r", "gun_r", "fairing_r", "horn_l", "pod", "engines_r", "deck")},
-                         {"wing_r", "horn_l", "hull"})
+        self.assertEqual({st.chunk_of(n) for n in ("wing_r", "gun_r", "fairing_r", "horn_l", "pod", "engines_r", "deck")}, {"wing_r", "horn_l", "hull"})
 
     # --- hardpoints ------------------------------------------------------------------------------------------
     def test_four_engines_each_with_a_main_aft_and_a_retro_forward_on_the_thrust_line(self) -> None:
         pods = self.hp["pods"]
         self.assertEqual([(p["name"], p["side"]) for p in pods], [("lo", "left"), ("li", "left"), ("ri", "right"), ("ro", "right")])
+        xs = [p["main"]["position"][0] for p in pods]
+        self.assertEqual(xs, sorted(xs))
         for pod in pods:
             np.testing.assert_allclose(pod["main"]["exhaust"], [0.0, 0.0, 1.0], atol=1e-6)
             np.testing.assert_allclose(pod["retro"]["exhaust"], [0.0, 0.0, -1.0], atol=1e-6)
-            self.assertGreater(pod["main"]["position"][2], pod["retro"]["position"][2] + 8.0)
-        mains = np.array([p["main"]["position"] for p in pods])
-        self.assertAlmostEqual(float(mains[:, 1].mean()), self.hp["center_of_mass"][1], places=4, msg="no pitch from the mains")
-        self.assertAlmostEqual(float(mains[:, 0].sum()), 0.0, places=4)
-        self.assertAlmostEqual(float(mains[:, 2].max()), self.manifest["aabb_max"][2] - 0.83, delta=0.05, msg="out of the rear bay")
+            self.assertGreater(pod["main"]["position"][2], pod["retro"]["position"][2] + 5.0)
+            self.assertAlmostEqual(pod["main"]["position"][1], self.hp["center_of_mass"][1], places=4, msg="no pitch from the mains")
+            near = np.linalg.norm(self.samples - np.array(pod["retro"]["position"]), axis=1).min()
+            self.assertLess(float(near), 0.2, "the retro port is on the hull")
+        self.assertAlmostEqual(sum(xs), 0.0, places=4)
 
     def test_two_forward_guns_taking_turns_and_the_loadout_holds(self) -> None:
         muzzles = self.hp["muzzles"]
@@ -200,54 +231,85 @@ class SentriTests(unittest.TestCase):
         for m in muzzles:
             np.testing.assert_allclose(m["direction"], [0.0, 0.0, -1.0], atol=1e-6)
         np.testing.assert_allclose(muzzles[0]["position"], np.array(muzzles[1]["position"]) * [-1.0, 1.0, 1.0], atol=1e-6)
-        authored = np.array(muzzles[1]["position"]) + self.offset
-        np.testing.assert_allclose(authored, st.DEFAULT_SPEC.barrel_at, atol=1e-5, err_msg="near the crescent's root, ahead of it")
-        self.assertLess(authored[2], st.at_span(authored[0]).z_le - 3.0)
+        self.assertAlmostEqual(muzzles[1]["position"][2], self.manifest["aabb_min"][2] + hull.MUZZLE[2], delta=0.01, msg="at the barrels' tips")
         self.assertEqual(loadout.problems(self.hp, loadout.read(), st.ASSET_ID), [])
         row = loadout.read()["weapons"]["sentri_gun"]
         self.assertEqual((row["damage"], row["cycle_s"], row["barrels"]), (8, 0.25, 2), "T03's numbers, twin barrels")
 
-    def test_each_gun_has_a_bore_with_a_faintly_glowing_floor_at_its_muzzle(self) -> None:
-        # The maintainer, 2026-11-30: gun muzzles get a modelled bore, the hardpoint at its mouth.
-        depth, radius = st.DEFAULT_SPEC.barrel[0][0], st.DEFAULT_SPEC.barrel[1][1]
-        inner = {st.STYLE.material("bore").name, st.STYLE.material("gun_glow").name}
-        self.assertGreater(st.STYLE.material("gun_glow").emissive_strength, 0.0)
+    def test_each_gun_has_a_bore_with_a_faintly_glowing_floor_behind_its_muzzle(self) -> None:
+        glow = st.STYLE.material("gun_glow")
+        self.assertGreater(glow.emissive_strength, 0.0)
         for m, side in zip(self.hp["muzzles"], ("l", "r"), strict=True):
             mesh = next(p.part.mesh for p in self.placed if p.part.name == f"gun_{side}")
-            kinds = [k for k, mat in enumerate(mesh.materials) if mat.name in inner]
-            self.assertEqual(len(kinds), 2, "a dark barrel and its glowing floor")
-            local = mesh.vertices[mesh.faces[np.isin(mesh.face_material, kinds)].reshape(-1)] - np.array(m["position"])
-            self.assertAlmostEqual(float(local[:, 2].min()), 0.0, delta=0.01, msg="the muzzle at the bore's mouth")
-            self.assertAlmostEqual(float(local[:, 2].max()), depth, delta=0.01, msg="its depth behind the muzzle")
-            self.assertAlmostEqual(float(np.hypot(local[:, 0], local[:, 1]).max()), radius, delta=0.005, msg="the muzzle on its axis")
+            (kind,) = [k for k, mat in enumerate(mesh.materials) if mat.name == glow.name]
+            floor = mesh.vertices[mesh.faces[mesh.face_material == kind].reshape(-1)] - np.array(m["position"])
+            np.testing.assert_allclose(floor[:, 2], hull.BORE_DEPTH_M, atol=0.02, err_msg="its depth behind the muzzle")
+            self.assertLess(float(np.hypot(floor[:, 0], floor[:, 1]).max()), hull.BORE_RADIUS_M, "the muzzle on its axis")
+            self.assertAlmostEqual(float(mesh.vertices[:, 2].min()), m["position"][2], delta=0.01, msg="the muzzle at the barrel's tip")
 
-    def test_cosmetic_rcs_ports_carry_pilot_terms_and_cover_every_turn(self) -> None:
+    def test_the_maneuvering_ports_are_on_the_hull_and_cover_every_turn(self) -> None:
         rcs = self.hp["rcs"]
-        self.assertEqual(len(rcs), 12)
         self.assertEqual(len({r["name"] for r in rcs}), 12)
-        pods = {p["name"] for p in self.hp["pods"]}
         tags = set()
         for r in rcs:
-            self.assertIn(r["pod"], pods)
+            self.assertIn(r["pod"], ("lo", "ro"))
             self.assertTrue(r["tags"] and set(r["tags"]) <= PILOT_TERMS, r)
             tags |= set(r["tags"])
+            near = np.linalg.norm(self.samples - np.array(r["position"]), axis=1).min()
+            self.assertLess(float(near), 0.2, f"{r['name']} is on the hull")
         self.assertEqual(tags, PILOT_TERMS)
 
-    def test_the_eye_is_in_the_canopy_and_the_lights_on_the_horns(self) -> None:
-        eye = np.array(self.hp["cockpit_camera"]["position"]) + self.offset
-        self.assertTrue(st.CANOPY_Z[0] < eye[2] < st.CANOPY_Z[1])
-        lights = self.hp["nav_lights"]
-        self.assertLess(lights["port"][0], -18.02)
-        self.assertGreater(lights["starboard"][0], 18.02)
+    def test_the_eye_is_in_the_pod_and_the_lights_on_the_horns(self) -> None:
+        eye = np.array(self.hp["cockpit_camera"]["position"])
+        np.testing.assert_allclose(eye + self.offset, hull.EYE, atol=1e-4)
+        lo, hi = next(p.part.mesh for p in self.placed if p.part.name == "pod").bounds()
+        self.assertTrue((lo < eye).all() and (eye < hi).all(), "inside the pod")
+        lights, half = self.hp["nav_lights"], 0.5 * self.manifest["dimensions_m"]["span"]
+        self.assertLess(lights["port"][0], -half)
+        self.assertGreater(lights["starboard"][0], half)
         self.assertGreater(lights["top_lamp"][1], lights["top"][1])
-        self.assertGreater(lights["top"][1], self.manifest["aabb_max"][1] - 1.0, "on the pod's back")
+
+    # --- the cockpit -----------------------------------------------------------------------------------------
+    def test_the_cockpit_wears_its_light_and_shows_the_screens(self) -> None:
+        self.assertEqual(set(self.hp["screens"]), {"octagon", "left", "right"})
+        rows = [line.split() for line in (self.dir_a / "cockpit_interior.obj").read_text(encoding="utf-8").splitlines() if line.startswith("v ")]
+        self.assertEqual({len(r) for r in rows}, {7}, "every vertex has its share of light")
+        light = np.array([[float(v) for v in r[4:]] for r in rows])
+        self.assertGreaterEqual(float(light.min()), 0.0)
+        self.assertLessEqual(float(light.max()), 1.0)
+        self.assertLess(float(np.percentile(light, 5)), 0.4, "dark recesses")
+        self.assertGreater(float(np.percentile(light, 95)), 0.8, "lit panes")
+        eye = np.array(self.hp["cockpit_camera"]["position"])
+        points = np.array([[float(v) for v in r[1:4]] for r in rows]) - eye
+        self.assertGreater(float(np.linalg.norm(points, axis=1).min()), 0.12, "nothing in the pilot's face")
+        materials = {m.name for p in self.placed if p.part.name == "cockpit_interior" for m in p.part.mesh.materials}
+        shaded = {name for name in materials if not name.startswith("ef_cockpit_ind_")}  # all but the state lamps the game lights
+        self.assertTrue(all(name.startswith("st_cockpit_") for name in shaded), "the prefix the game draws with its baked light")
+        self.assertTrue(set(cockpit.GLOWING) <= {name.rpartition("_")[2] for name in materials})
+
+    def test_the_windows_reach_lower_than_the_pane_outside_and_stay_open(self) -> None:
+        inside = next(p.part.mesh for p in self.placed if p.part.name == "cockpit_interior")
+        tris = inside.vertices[inside.faces] - np.array(self.hp["cockpit_camera"]["position"])
+
+        def blocked(yaw_deg: float, pitch_deg: float) -> bool:
+            yaw, pitch = np.radians(yaw_deg), np.radians(pitch_deg)
+            ray = np.array([np.sin(yaw) * np.cos(pitch), np.sin(pitch), -np.cos(yaw) * np.cos(pitch)])
+            volume = np.stack([(np.cross(tris[:, k], tris[:, (k + 1) % 3]) @ ray) for k in range(3)], axis=1)
+            facing = (np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]) @ ray) * np.einsum("ij,ij->i", tris[:, 0], np.cross(tris[:, 1], tris[:, 2])) != 0.0
+            hit = facing & ((volume > 1e-9).all(axis=1) | (volume < -1e-9).all(axis=1)) & (tris.mean(axis=1) @ ray > 0.0)
+            return bool(hit.any())
+
+        for yaw, pitch in ((0.3, 0.0), (0.3, -9.0), (0.3, 20.0), (18.0, 0.0), (57.0, -18.0), (-57.0, -18.0), (75.0, 5.0), (0.3, 80.0)):
+            self.assertFalse(blocked(yaw, pitch), f"a clear view at {yaw}, {pitch}")
+        for yaw, pitch in ((28.5, 0.0), (0.3, -30.0), (120.0, 0.0), (57.0, -40.0), (30.0, 45.0)):
+            self.assertTrue(blocked(yaw, pitch), f"the cabin at {yaw}, {pitch}")
 
     def test_mass_and_inertia_come_from_the_hull(self) -> None:
-        area = sum(p.part.mesh.area() for p in self.placed if p.hull)
-        self.assertAlmostEqual(self.hp["mass_kg"], area * kit.AREAL_DENSITY_KG_M2, delta=kit.MASS_ROUND_KG)
+        self.assertEqual(self.hp["mass_kg"], 39900.0)
+        self.assertAlmostEqual(self.hp["mass_kg"], st.SHOWING_SKIN_M2 * kit.AREAL_DENSITY_KG_M2, delta=kit.MASS_ROUND_KG)
         ix, iy, iz = self.hp["inertia_estimate_kg_m2"]
-        self.assertGreater(iy, iz, "yaw swings the whole crescent")
-        self.assertGreater(iz, 2.0 * ix, "wider than tall: roll is heavier than pitch")
+        self.assertGreater(iy, iz, "yaw is the heaviest turn")
+        self.assertGreater(iz, ix, "wider than long: roll is heavier than pitch")
 
     def test_collision_primitives_cover_the_surface_and_leave_the_crescents_hollow_free(self) -> None:
         shapes = self.hp["collision"]
@@ -258,20 +320,19 @@ class SentriTests(unittest.TestCase):
         for c in shapes:
             inside |= inside_primitive(self.samples, c, inflate=0.15)
         self.assertGreaterEqual(float(inside.mean()), 0.97, "at least 97 % of the surface samples")
-        offset = np.asarray(self.offset)
 
         def hit(authored: tuple[float, float, float]) -> bool:
-            point = np.array([authored]) - offset
+            point = np.array([authored]) - self.offset
             return any(inside_primitive(point, c, 0.0).any() for c in shapes)
 
-        tip = st.at_span(17.0)
-        self.assertTrue(hit((17.0, 0.5 * (tip.y_low + tip.y_high), 0.5 * (tip.z_le + tip.z_te))), "a horn near its tip")
-        self.assertTrue(hit((7.0, 1.2, 15.0)), "the inner wing")
-        self.assertTrue(hit((0.0, 4.0, 13.0)), "the pod")
-        self.assertTrue(hit((7.09, 1.21, 7.5)), "a gun's barrel")
-        self.assertFalse(hit((0.0, 2.0, 6.0)), "the crescent's hollow ahead of the root")
-        self.assertFalse(hit((12.0, -0.6, 3.0)), "ahead of a horn's leading edge")
-        self.assertFalse(hit((14.0, -1.8, 17.0)), "behind the trailing edge")
+        self.assertTrue(hit((0.0, 2.6, 8.0)), "the pod")
+        self.assertTrue(hit((-6.0, 0.9, 10.0)), "a wing")
+        self.assertTrue(hit((4.925, 0.839, 5.3)), "a gun")
+        self.assertTrue(hit((11.8, -2.3, 3.0)), "a horn near its tip")
+        self.assertFalse(hit((0.0, 1.5, 4.0)), "the crescent's hollow ahead of the root")
+        self.assertFalse(hit((8.5, -0.4, 2.5)), "ahead of a horn's leading edge")
+        self.assertFalse(hit((0.0, 0.56, 11.0)), "the gap over the tray")
+        self.assertFalse(hit((8.5, 0.0, 14.0)), "behind the trailing edge")
 
     # --- determinism -----------------------------------------------------------------------------------------
     def test_same_seed_gives_byte_identical_output(self) -> None:

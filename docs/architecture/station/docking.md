@@ -70,7 +70,7 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   a hull's collision shapes seen from ahead, lying square to the opening (its top along the manifest's `up`, which the reference
   model turns 45 degrees from the drum's), stay 2 m inside the manifest's `main_docking_bay_opening` (folded
   for a craft that folds for the station) and it lies wholly in the void with 10 m to spare at each end; a hull that fits only
-  level (the Sentri, the Panama) is rolled to the opening's top or bottom, never its sides; a bigger hull (the Saturns, the Bokmai)
+  level (the Panama) is rolled to the opening's top or bottom, never its sides; a bigger hull (the Saturns, the Bokmai)
   may not dock: the bay's dock interaction and Control's repair offer are not offered to it, so nothing shows on the HUD (Q124:
   an expected case, not an error); `dock player` still answers why (`player_refusal`). A long hull stops deep enough for the
   doors to shut behind it (`stop_depth`). On another station model a hull must also fit today's station's bay

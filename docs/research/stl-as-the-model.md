@@ -72,6 +72,7 @@ license: no). The license audit of all 62 STLs (T148's first part) waits; from t
 |---|---|---|---|---|
 | `raider_fighter` | CC BY-NC-SA 4.0 | 8 381 | fighter, 40 000 | move: fits whole |
 | `narn_frazi` | CC BY-NC-SA 4.0 | 18 433 | fighter, 40 000 | moved (T38): drawn whole |
+| `centauri_sentri` | CC BY-NC-SA 4.0 | 11 226 | fighter, 40 000 | moved (T38): drawn whole |
 | `minbari_nial` | CC BY | 30 914 | fighter, 40 000 | move: fits whole |
 | `brakiri_falkosi` | CC BY-NC-SA 4.0 | 6 128 | fighter, 40 000 | built on it (T40), rounded to 34 112 |
 | `drakh_raider` | CC BY-NC-SA 4.0 | 31 020 | cruiser, 60 000 | built on it (T40), 56 470 |

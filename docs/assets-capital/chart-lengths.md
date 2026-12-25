@@ -23,7 +23,7 @@ this table wins. A built hull takes its length when it is next rebuilt; a hull n
 | Centauri Primus | `centauri_primus` | **1 670** | 1 670 | done |
 | Centauri atmospheric shuttle | `centauri_shuttle` | **36** | 36 | done |
 | Centauri Brezebel | `centauri_brezebel` | **60** | 60 | done |
-| Centauri Sentri | `centauri_sentri` | **15.45** | 22.25 | T38 |
+| Centauri Sentri | `centauri_sentri` | **15.45** | 15.45 | done (T38) |
 | Brakiri Avioki | `brakiri_avioki` | **1 000** | 1 000 | done |
 | Vorlon transport | `vorlon_destroyer` | **100** | not built (131 planned) | T36: it is the Vorlon transport (Q215) |
 | Drakh raider | `drakh_raider` | **200** | 200 | done (T40) |
