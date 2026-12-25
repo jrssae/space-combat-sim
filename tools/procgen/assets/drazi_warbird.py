@@ -4,7 +4,7 @@ A cruiser by its budget class.
 The structure is ``parts/drazi_warbird_hull.py``: the source model's own faces ("badhaircut55", CC BY, under Git LFS in
 ``assets/source/drazi_warbird``), closed and thinned. It is the Sunhawk's model but for the cowl over the stern, so the hull, the seats, the
 sections and the collision are the code both ships share (``parts/drazi_hawk_hull.py``). The built asset keeps the model's credit
-(docs/third-party.md, "Reference-derived data").
+(docs/third-party.md, "Reference-derived data"). The paint is ``styles/drazi_warbird.py`` and ``parts/drazi_warbird_marks.py``.
 
 * The three fuselage barrels fire together as the main beam, the four gun-pod barrels fire plasma, the twelve waist racks missiles.
 * The windows of the stern cowl are the light of its gravity drive (``drive`` material); the six pod nozzles are maneuvering jets.
@@ -21,8 +21,9 @@ from ..core import capital as cap
 from ..core.context import AssetOutputs, BuildContext
 from ..parts import capital as cp
 from ..parts import drazi_warbird_hull as hull
+from ..parts import drazi_warbird_marks as paint
 from ..parts import drazi_warbird_source as source
-from ..styles.drazi_sunhawk import placeholder
+from ..styles.drazi_warbird import LIGHTS, drazi_warbird, marks, red
 from .drazi_sunhawk import BUDGET, SECTIONS, SHIP_CLASS
 
 ASSET_ID = "drazi_warbird"
@@ -35,7 +36,7 @@ BRIDGE = (0.0, 27.8 * hull.UNIT, 36.0 * hull.UNIT)  # over the canopy: the game'
 @functools.lru_cache(maxsize=1)
 def _drawn() -> tuple[cp.Module, ...]:
     """The modules, drawn once in a process: the build and whoever asks for them share one set."""
-    return tuple(hull.modules(placeholder(ASSET_ID).style))
+    return tuple(hull.modules(drazi_warbird().style))
 
 
 def modules() -> list[cp.Module]:
@@ -50,10 +51,11 @@ def spec() -> cap.CapitalSpec:
         ship_class=SHIP_CLASS,
         modules=_drawn(),
         sections=SECTIONS,
-        style=placeholder(ASSET_ID),
+        style=drazi_warbird(),
         bridge=cap.Pose(BRIDGE),
         pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, walls_inside=True),),
         collision=BUDGET,
+        markings=paint.markings(marks(), red(), LIGHTS, hull.UNIT),
         cover_tolerance_m=2.0,
         cover_reach_m=10.0,
     )

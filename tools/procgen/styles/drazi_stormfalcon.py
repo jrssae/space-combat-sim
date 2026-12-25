@@ -10,10 +10,9 @@ from __future__ import annotations
 
 from ..core.geometry import Material
 from ..parts.drazi_stormfalcon_marks import Lights, Trims
-from . import Style
 from .capital import CapitalStyle
 from .centauri import _lin
-from .ea_omega import EDGE_BAND, MOTTLE
+from .drazi_plating import COAT, GRAY, METAL, RED, Paints, plated, shade
 from .patch_skin import Patches, PatchSkin, PatchTile
 
 PREFIX = "sf"
@@ -21,32 +20,14 @@ Vec3 = tuple[float, float, float]
 
 SKIN = PatchSkin(tone=0.08, patches=(Patches((26.0, 15.0), 0.18, ((0.5, 0.06), (0.25, 0.11))), Patches((10.0, 6.0), 0.14, ((0.5, 0.05), (0.2, 0.10)))), proud=0.08, scratches=0.08, sheen=0.05,
                  tile_m=16.0, tile=PatchTile(plates=((0.28, 0.94), (0.13, 0.87)), plate_m=(0.35, 2.2), chip_dark=0.65, target_mean=0.92))  # fmt: skip
-METAL = 0.165  # the linear albedo a share of 1 stands for
-STAR: Vec3 = (0.93, 1.0, 1.16)  # what the warm key star asks of a paint to read neutral
-GRAY: Vec3 = (0.76, 0.69, 0.92)
-RED: Vec3 = (1.0, 0.108, 0.112)
 WHITE: Vec3 = (1.75, 1.75, 1.92)
-ROUGHNESS, METALLIC = 0.88, 0.40
-WEAR = (0.14, 0.10, 0.08)  # edge wear, streaks, grime
 BAND_M, BAND_SHADE = 1.1, 0.62  # the dark band along the edges: its width and what it leaves of the paint
-COAT = {"share": 0.0, "roughness": 0.8}  # its part of the hulls' clear coat: the usual one makes the plates read as plastic
 
 BAY_GLOW = (1.0, 0.72, 0.5)  # the bay lamps' color, for the light in the hall
 LIGHTS = Lights(cell=(_lin(0xEF7055), 1.7), web=(_lin(0xCB2E1A), 1.3), bay=(_lin(0xFFD9B4), 0.10), window=(_lin(0xFFD2A6), 0.30))
 
-
-def _paint_of(share: Vec3 | float) -> Vec3:
-    """A paint by its share of ``METAL``, brightened by what the near tile darkens it."""
-    s = (share, share, share) if isinstance(share, float) else share
-    return tuple(min(1.0, METAL * a * b / SKIN.tile.mean()) for a, b in zip(s, STAR, strict=True))  # type: ignore[return-value]
-
-
-def _paint(role: str, share: Vec3 | float, rough: float = ROUGHNESS, metal: float = METALLIC) -> Material:
-    return Material(f"{PREFIX}_{role}", _paint_of(share), paneled=True, metallic=metal, roughness=rough)
-
-
-def _shade(share: float) -> Vec3:
-    return tuple(share * c for c in GRAY)  # type: ignore[return-value]
+PAINTS = Paints(PREFIX, SKIN)
+_paint_of, _paint, _shade = PAINTS.of, PAINTS.paint, shade
 
 
 def _lamp(role: str, color: Vec3, strength: float) -> Material:
@@ -55,8 +36,7 @@ def _lamp(role: str, color: Vec3, strength: float) -> Material:
 
 def drazi_stormfalcon() -> CapitalStyle:
     """The Stormfalcon's style."""
-    black = lambda role: Material(f"{PREFIX}_{role}", _lin(0x030303), metallic=0.6, roughness=0.9)  # noqa: E731
-    red = lambda role: _paint(role, RED, 0.82, 0.10)  # noqa: E731
+    black, red = PAINTS.black, PAINTS.red
     materials = {
         "hull": _paint("hull", GRAY), "hull_panel": _paint("hull_panel", _shade(0.8)), "hull_dark": _paint("hull_dark", _shade(0.3)), "pod": _paint("pod", _shade(0.88)), "cage": _paint("cage", _shade(1.05)),
         "band": red("band"), "panels": red("panels"), "blister": red("blister"), "tip": red("tip"), "stripe": red("stripe"), "groove": _paint("groove", _shade(0.12), 0.9, 0.3),
@@ -69,22 +49,7 @@ def drazi_stormfalcon() -> CapitalStyle:
         **{role: black(role) for role in ("nozzle", "bore", "interior")},
         "canopy_glass": Material(f"{PREFIX}_canopy", (0.006, 0.007, 0.009)), "canopy_frame": _paint("canopy_frame", 0.2),
     }  # fmt: skip
-    wear, streaks, grime = WEAR
-    banded = tuple(materials[role].name for role in ("hull", "hull_panel", "pod", "cage"))
-    style = Style(
-        name="drazi_stormfalcon",
-        materials=materials,
-        panel_size_m=0.5,
-        panel_line_width_m=0.035,
-        panel_tint_jitter=0.03,
-        edge_wear=wear,
-        streaks=streaks,
-        grime=grime,
-        extra={"bare_metal": 0.05, "smudge": 0.08, "smudge_scale_m": 0.6, "speckle": 0.0, "streak_length_m": 0.35, "clean_edges": 1.0, **MOTTLE,
-               "crease_band_m": BAND_M, "crease_band_shade": BAND_SHADE, "crease_band_rough": 0.08, "crease_band_in_shader": True, "crease_band_fill_m": 0.6, "crease_band_face_m": 1.0e6,
-               "crease_band_fill_materials": banded},
-    )  # fmt: skip
-    return CapitalStyle(style.name, style, SKIN, {"edge_band": {**EDGE_BAND, "shade": BAND_SHADE, "rough": 0.08}, "coat": dict(COAT), "lit_by": "beam"})
+    return plated("drazi_stormfalcon", materials, SKIN, ("hull", "hull_panel", "pod", "cage"), (BAND_M, BAND_SHADE), 0.6, lit_by="beam")
 
 
 def trims() -> Trims:

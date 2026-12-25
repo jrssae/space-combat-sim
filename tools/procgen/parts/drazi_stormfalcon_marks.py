@@ -20,7 +20,8 @@ from ..core.markings import Marking, Vec3
 from ..core.portable_math import hypot
 from . import drazi_stormfalcon_bay as bay
 from . import drazi_stormfalcon_hull as hull
-from .centauri_primus_marks import _hash, _noise
+from .centauri_primus_marks import _noise
+from .drazi_cells import Cells
 
 Cover = Callable[[np.ndarray, np.ndarray], np.ndarray]
 SOFT_M = 0.35
@@ -58,36 +59,15 @@ def grime(p: np.ndarray, n: np.ndarray) -> np.ndarray:
 
 
 # --- the bulb ----------------------------------------------------------------------------------------------------------------------
-CELL_M, WEB_HALF_M, CELL_SOFT_M = 9.5, 1.0, 0.5
-CLOSED = 0.12  # the share of the cells the web has grown over
+CELLS = Cells(size_m=9.5, web_half_m=1.0, soft_m=0.5, ragged_m=0.8, ragged_size_m=3.0)
 
 
 def cells(p: np.ndarray, n: np.ndarray) -> np.ndarray:
-    """How deep each point lies in one of the bulb's glowing cells, 0 in the web to 1: the cells round points strewn in space, cut by
-    the bulb's skin, so they come out uneven."""
+    """How deep each point lies in one of the bulb's glowing cells, 0 in the web to 1."""
     out = np.zeros(len(p))
     at = np.flatnonzero(p[:, 2] > hull.PANELS_Z[1])
-    if not len(at):
-        return out
-    q = p[at] * np.array([1.0, 1.0, 0.8]) / CELL_M
-    low = np.floor(q).astype(np.int64)
-    first, second = np.full(len(at), 1e9), np.full(len(at), 1e9)
-    seed_1, seed_2 = np.zeros((len(at), 3)), np.zeros((len(at), 3))
-    closed = np.zeros(len(at))
-    for step in np.ndindex(3, 3, 3):
-        cell = low + np.array(step) - 1
-        seed = cell + np.stack([0.1 + 0.8 * _hash(*cell.T, np.full(len(at), 81 + k)) for k in range(3)], axis=1)
-        far = ((q - seed) ** 2).sum(axis=1)
-        nearest, next_one = far < first, (far >= first) & (far < second)
-        second = np.where(nearest, first, np.where(next_one, far, second))
-        seed_2 = np.where(nearest[:, None], seed_1, np.where(next_one[:, None], seed, seed_2))
-        first = np.where(nearest, far, first)
-        seed_1 = np.where(nearest[:, None], seed, seed_1)
-        closed = np.where(nearest, _hash(*cell.T, np.full(len(at), 91)), closed)
-    apart = np.sqrt(((seed_2 - seed_1) ** 2).sum(axis=1))
-    edge_m = CELL_M * (second - first) / (2.0 * apart)
-    ragged = 0.8 * (_noise(p[at], 3.0, 7) - 0.5)
-    out[at] = np.clip((edge_m + ragged - WEB_HALF_M) / CELL_SOFT_M, 0.0, 1.0) * (closed > CLOSED)
+    if len(at):
+        out[at] = CELLS.cover(p[at])
     return out
 
 

@@ -34,7 +34,15 @@ triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they c
 
 ## Paint
 
-**The look is not made yet.** The finish is the Sunhawk's placeholder, one plain gray with a plain white drive.
+- The Drazi gray and reds (`styles/drazi_plating.py`, shared with the Stormfalcon): shares read off the show's Sunhawk between spots in the
+  same light. The patterns and all maps are ours (`parts/drazi_hawk_paint.py` for both cruisers, `parts/drazi_warbird_marks.py`,
+  `styles/drazi_warbird.py`).
+- **As the Sunhawk:** calm gray plating that leans to violet, red racks round the waist, red-brown bars on a yellow ring, pale unlit front ends
+  on the three pods.
+- **Its own:** a red nose cone that runs out in ragged fingers, one under each fin; red strips on the tops and undersides of the pods; a darker
+  cowl with four lighter strips.
+- **The windows** glow in uneven orange cells in a red web, at a fifth of their light while the ship coasts and the whole under thrust
+  ([engine light](../engine-light.md)). No other lamp; the canopy's two panes are dark glass.
 
 ## In the game
 

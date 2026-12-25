@@ -45,7 +45,8 @@ most in one; they cover 99.7 % of the skin.
 ## Paint
 
 - The gray, the reds and the bulb are measured off the show's Sunhawk, as ratios between spots in the same light; the picture of the ship
-  says where the red goes. The pattern and all maps are ours (`parts/drazi_stormfalcon_marks.py`, `styles/drazi_stormfalcon.py`).
+  says where the red goes. The pattern and all maps are ours (`parts/drazi_stormfalcon_marks.py`,
+  `styles/drazi_stormfalcon.py`, on the Drazi ships' shared `styles/drazi_plating.py` and `parts/drazi_cells.py`).
 - Calm gray plating that leans to violet, with a few dark joints round the bow. Red: the gun blisters, the ribbed band, the panels round the
   bulb's front, the spine's tip. White: the spine and its fins. Dark: the grooves between the ribs, the guns, the outlets.
 - The picture's green, yellow, pink and blue are left out.

@@ -8,6 +8,7 @@ import numpy as np
 from ..styles import Style
 from . import capital as cp
 from . import drazi_hawk_hull as hawk
+from . import drazi_warbird_marks as marks
 from . import panes
 from .drazi_hawk_hull import BEAM, MISSILE, PLASMA
 from .drazi_warbird_source import COWL_FACES, SOURCE
@@ -26,7 +27,7 @@ def windows(part: str, soup: np.ndarray) -> np.ndarray:
 
 
 CUTS = {**hawk.CUTS, ("bulb", COWL_FACES): ((2, (165.0,)),), ("wing_r", 818): ((0, (12.0, 20.0)), (2, (90.0, 116.0, 136.0)))}
-SHIP = hawk.Hawk(SOURCE, CUTS, lambda name, soup: np.full(len(soup), "hull", dtype=object), windows)
+SHIP = hawk.Hawk(SOURCE, CUTS, lambda name, soup: marks.role(name, soup, SHIP.unit), windows, cp.SKIN_HULL)
 LENGTH_M, UNIT = SHIP.length_m, SHIP.unit
 
 
