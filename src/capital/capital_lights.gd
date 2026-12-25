@@ -13,7 +13,7 @@ extends RefCounted
 ## Whether the outside lights are switched on.
 var on: bool = true:
 	set = set_on
-## The dimming glow of a disabled ship, on materials of its own; null for a whole one.
+## The dimming glow of a disabled ship, or one short of power (`MainGun`), on materials of its own; null for a whole one.
 var hulk: CapitalHulkLights = null
 
 var _ship: CapitalShip = null
@@ -42,7 +42,7 @@ func level() -> float:
 	return _ship.hulk_stages.lights_level() if on else 0.0
 
 
-## The ship is disabled: its glow gets materials of its own, to die on (`fade`).
+## The ship is disabled or short of power: its glow gets materials of its own, to die on (`fade`).
 func start_dying() -> void:
 	if hulk == null:
 		hulk = CapitalHulkLights.collect(_roots())

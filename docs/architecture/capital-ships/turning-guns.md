@@ -22,6 +22,7 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   interceptor may have one. A mount without an `arc` runs none of this and behaves as before. No code names a hull.
 - **All the way round.** A turret's `arc` runs from -180 to 180 degrees (`side` `round`): it has no end to stop at, so it turns the
   shorter way, past dead astern too, and the picture with it. The brain weighs it by everything over its lowest tilt.
+- **Folded away.** A turret with `folds` lies on the hull until its ship fights: [§22.33](big-gun-and-folding-turrets.md).
 - **A hinge.** An `arc` with no width (`from_deg` and `to_deg` both 0) only tilts (`Mount::hinged`): the gun lays its own height and
   its ship's helm turns it onto the target, so everything else is a fixed gun's (§22.7). It holds targets up to 25 degrees outside its
   swing for the helm, and fires once its barrels' line meets the hull. `rest_tilt_deg` is how high it rests. The brain counts it as

@@ -80,3 +80,39 @@ fn a_turrets_beam_takes_nothing_straight_overhead() {
     run.steps(20);
     assert_eq!(run.beams[0].target, 0);
 }
+
+// A gun that hits the whole hull, on its pilot's trigger.
+fn on_the_trigger() -> Run {
+    let mut run = Run::new(rows_of(&[SHOOTER, ENEMY], None), pulsed());
+    run.beams[0].whole = true;
+    run.beams[0].trigger = OnTrigger::in_mode(5).map(|t| OnTrigger { target: 2, ..t });
+    run
+}
+
+#[test]
+fn a_gun_that_hits_the_whole_hull_charges_while_its_trigger_is_held() {
+    let mut run = on_the_trigger();
+    assert!(run.steps(120).1.is_empty(), "nobody holds it");
+    run.beams[0].switch(true);
+    assert!(run.steps(5).0.is_empty(), "it charges first");
+    assert_eq!(run.beams[0].phase, CHARGING);
+    run.beams[0].switch(false);
+    assert!(run.steps(60).0.is_empty(), "let go: no shot");
+    assert_eq!(run.beams[0].phase, READY);
+    run.beams[0].switch(true);
+    let hits = run.steps(60).0;
+    assert_eq!((hits.len(), hits[0].damage), (1, pulsed().damage), "one shot, all of its damage");
+    assert_eq!(run.beams[0].phase, COOLING);
+}
+
+#[test]
+fn a_ship_without_power_keeps_the_guns_cooling() {
+    let mut run = on_the_trigger();
+    run.beams[0].switch(true);
+    run.steps(60);
+    run.beams[0].works = false;
+    let left = run.beams[0].timer;
+    run.steps(60);
+    assert_eq!((run.beams[0].phase, run.beams[0].timer), (COOLING, left));
+    assert!(!run.beams[0].trigger.is_some_and(|t| t.held));
+}

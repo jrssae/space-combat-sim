@@ -558,6 +558,17 @@ func _on_disabled() -> void:
 		settle_as_hulk()
 
 
+## Its lights at `level` of their strength while it is short of power (`MainGun`); a hulk's go out by themselves.
+func dim_lights(level: float) -> void:
+	if is_hulk():
+		return
+	if level >= 1.0:
+		lights.come_back()
+		return
+	lights.start_dying()
+	lights.fade(level)
+
+
 # A ship that never becomes a hulk blows up the moment it is disabled, as any ship of its kind is destroyed.
 func _blow_instead() -> void:
 	if is_instance_valid(self) and damage != null and damage.is_disabled and not damage.is_destroyed:

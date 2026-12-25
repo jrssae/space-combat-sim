@@ -20,6 +20,8 @@ const PRIORITY: int = HitResolver.LATE_PRIORITY - 5
 const PHASE_CHARGING: int = 1
 const PHASE_FIRING: int = 2
 const PHASE_COOLING: int = 3
+## The barrel of a folding turret cannot point nearer to straight off the hull than this, deg.
+const OVERHEAD_DEG: float = 20.0
 
 ## Readouts (wall clock, never gameplay): the native step's cost (and its kernel's alone), the landing's (the batches' own
 ## `land_native_us` within it), the batches a tick, the hits GDScript had to land itself, and the hits since `reset_stats`.
@@ -45,6 +47,8 @@ var _held: Dictionary = {}  # ship -> true: told to hold its beams' fire
 var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
 var _links: Dictionary = {}  # ship -> [[signal, callable], ...]: what tells it a ship's emitters changed
 var _hostility := NativeHostility.new()
+var _riding: Array[CapitalShip] = []  # with beams on turrets that fold
+var _main_guns: Dictionary[CapitalShip, MainGun] = {}
 
 
 func _init() -> void:
@@ -92,6 +96,7 @@ func join(ship: CapitalShip) -> void:
 		bodies.append(rotor.get_instance_id())
 	_rows.add_owner(ship.get_instance_id(), bodies)
 	_rows.set_owner_faction(ship.get_instance_id(), ship.faction)
+	var groups: Array[String] = []
 	for m: Dictionary in mounts:
 		var index: int = int(_rows.add_beam(ship.get_instance_id(), m["position"], m["forward"], m["pick_half_deg"], m["packed"]))
 		if index < 0:
@@ -104,6 +109,17 @@ func join(ship: CapitalShip) -> void:
 			_rows.set_beam_past_own_hull(index)
 		if bool(m["holds"]):
 			_rows.set_beam_holds(index)
+		if m.has("turns"):
+			if not groups.has(m["turns"]):
+				groups.append(m["turns"])
+			_rows.set_beam_turn(index, groups.find(m["turns"]), m["gap_s"])
+		if m.has("turret"):
+			_rows.set_beam_ride(index, m["turret"], OVERHEAD_DEG)
+			if not _riding.has(ship):
+				_riding.append(ship)
+		if (m["spec"] as WeaponSpec).takes_all_power():
+			_rows.set_beam_whole(index)
+			_main_guns[ship] = MainGun.add_to(ship, m)
 		if ship.pilot != null:
 			_rows.set_beam_trigger(index, FlownWeapons.mode_of_beam(m))
 		_owners.append(ship)
@@ -146,7 +162,8 @@ func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	for k: int in beams_of(ship):
 		if FlownWeapons.mode_of_beam(_mounts[k]) == mode and ship.mount_works(str(_mounts[k]["name"])):
-			out.append(state(k)["charge"])
+			var one_shot: bool = (_mounts[k]["spec"] as WeaponSpec).takes_all_power()
+			out.append(_main_guns[ship].state()["ready"] if one_shot else state(k)["charge"])
 	return out
 
 
@@ -171,6 +188,10 @@ func leave(ship: CapitalShip) -> void:
 	_links.erase(ship)
 	_held.erase(ship)
 	_stunned.erase(ship)
+	_riding.erase(ship)
+	if _main_guns.has(ship):
+		_main_guns[ship].queue_free()
+		_main_guns.erase(ship)
 
 
 ## Pushes whether each of `ship`'s emitters works, and its rate of fire, to the rows.
@@ -230,6 +251,11 @@ func standing(ship: CapitalShip) -> PackedInt64Array:
 ## How long `ship`'s beams held for a friend in the line, as `CapitalGuns.friend_waits`.
 func friend_waits(ship: CapitalShip) -> PackedInt64Array:
 	return _rows.friend_waits(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0, 0])
+
+
+## The gun of `ship` that takes all of its power, null for a ship without.
+func main_gun(ship: CapitalShip) -> MainGun:
+	return _main_guns.get(ship)
 
 
 ## The capital ships with beams, in join order.
@@ -306,6 +332,12 @@ func _physics_process(delta: float) -> void:
 		return
 	_hostility.refresh(_rows, sim)
 	_rows.set_friendly_fire(bool(Settings.get_value(&"friendly_fire")))
+	var guns: CapitalGuns = CapitalGuns.of(get_parent()) if not _riding.is_empty() else null
+	if guns != null:
+		for ship: CapitalShip in _riding:
+			guns.lead_folds(ship, _rows.ride(ship.get_instance_id(), guns.fold_lines(ship)))
+	for ship: CapitalShip in _main_guns:
+		_aim_main_gun(ship, delta)
 	var out: Array = _rows.step(delta)
 	step_us = float(_rows.last_us())
 	kernel_us = float(_rows.kernel_us())
@@ -313,6 +345,17 @@ func _physics_process(delta: float) -> void:
 	_land(out)
 	_draw(out, delta)
 	land_us = Time.get_ticks_usec() - started
+
+
+# The gun that takes all power: what it does now, and whether an AI captain spends it on the target it holds.
+func _aim_main_gun(ship: CapitalShip, delta: float) -> void:
+	for k: int in beams_of(ship):
+		if not (_mounts[k]["spec"] as WeaponSpec).takes_all_power():
+			continue
+		var now: Dictionary = state(k)
+		_main_guns[ship].follow(int(now["phase"]), now["timer"], delta)
+		if ship.pilot == null:
+			_rows.keep_beam(k, not MainGun.worth_it(int(now["target"])))
 
 
 # The step's hits, in its order, in native batches on the damage store: each batch's writes onto the copies, its events with
@@ -427,6 +470,11 @@ func _draw(out: Array, delta: float) -> void:
 			continue
 		var hit: int = (out[0] as PackedInt32Array).find(emitters[k])
 		var struck: Node3D = BeamDraw.Line.body_of((out[2] as PackedInt64Array)[hit]) if hit >= 0 else null
+		if spec.takes_all_power():
+			_main_guns[_owners[emitters[k]]].fired(starts[k], ends[k])
+			continue
+		if spec.beam_flare > 0.0 and phases[k] == PHASE_COOLING:
+			_flare(_owners[emitters[k]], starts[k], spec)
 		for line: BeamDraw.Line in _tubes(emitters[k], starts[k], ends[k]):
 			if is_instance_valid(_owners[emitters[k]]):
 				line.ride(_owners[emitters[k]], struck, draw)
@@ -438,6 +486,13 @@ func _draw(out: Array, delta: float) -> void:
 				draw.add_line(line)
 	if draw != null:
 		draw.set_lines(lines)
+
+
+# A flash at `ship`'s muzzle at `at` as a pulse leaves it, which lights the gun and the hull round it.
+func _flare(ship: CapitalShip, at: Vector3, spec: WeaponSpec) -> void:
+	var pool: MuzzleFlashPool = MuzzleFlashPool.attach(get_parent()) if is_instance_valid(ship) else null
+	if pool != null:
+		pool.trigger(ship, Transform3D(Basis.IDENTITY, ship.to_local(at)), spec.bolt_color, spec.beam_flare)
 
 
 # Emitter `index`'s one beam as `BeamDraw` takes it: a line, or for barrels that fire as one a line from the tip of each to the same end,

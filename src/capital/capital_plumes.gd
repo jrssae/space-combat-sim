@@ -35,6 +35,7 @@ var _power: float = 1.0
 # What the seats were last matched to, and the levels of the two sides last read.
 var _fitted: ShipSpec = null
 var _flight: CapitalFlight = null
+var _lit: float = 1.0  # the share of its glow a ship short of power has (`dim`)
 var _right: float = 0.0
 var _left: float = 0.0
 
@@ -183,6 +184,12 @@ func advance(delta: float) -> void:
 	_upload()
 
 
+## The engines' glow at `level` of what they would show: a ship without power is dark, coasting or not.
+func dim(level: float) -> void:
+	_lit = level
+	_settled = false
+
+
 ## How many engines burn now, of how many, and at what level the brightest does: the console's readout.
 func describe() -> String:
 	var lit: int = 0
@@ -200,7 +207,7 @@ func _target(index: int, right: float, left: float) -> float:
 		return 0.0
 	var asked: float = 0.5 * (right + left) if sides.size() > 1 else (right if sides[0] == 0 else left)
 	var idle: float = ship.spec.engine_idle_glow
-	return _power * (idle + (1.0 - idle) * asked)
+	return _lit * _power * (idle + (1.0 - idle) * asked)
 
 
 # Which sides push for each engine, as the drive was last fitted: an engine left alone on its side pushes for both.

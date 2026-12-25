@@ -84,7 +84,7 @@ class LoadoutTests(unittest.TestCase):
 
     def test_the_hulls_that_ask_to_fight_bow_on(self) -> None:
         asked = {hid: hull["fights_bow_on"] for hid, hull in self.hulls.items() if "fights_bow_on" in hull}
-        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "narn_gquan": True, "drakh_raider": True, "drazi_sunhawk": True,
+        self.assertEqual(asked, {"ea_omega": True, "centauri_primus": True, "isa_whitestar": True, "isa_victory": True, "narn_gquan": True, "drakh_raider": True, "drazi_sunhawk": True,
                                  "drazi_stormfalcon": True, "drazi_warbird": True})
 
     def test_the_white_star_alone_holds_its_beam(self) -> None:
@@ -133,6 +133,33 @@ class LoadoutTests(unittest.TestCase):
             hers = hawk.get("weapon_damage", {}).get(weapon, self.data["weapons"][weapon]["damage"])
             self.assertAlmostEqual(bird["weapon_damage"][weapon] / hers, 0.8, places=6, msg=weapon)
         self.assertEqual(bird["hull"], 4500)
+
+    def _of_one_beam(self, hid: str, wid: str) -> tuple[float, float]:
+        """What one of a hull's beams does to a capital: hull points a shot, and a second with its recharge counted."""
+        hull, weapon = self.hulls[hid], self.weapons[wid]
+        own = hull.get("weapon_damage", {}).get(wid, weapon["damage"]) * weapon.get("barrels", 1)
+        shot = hull["damage_scale"] * (own + weapon.get("beam_dps", 0.0) * weapon.get("beam_on_s", 0.0))
+        return shot, shot / weapon["cycle_s"]
+
+    def test_each_of_the_victorys_eight_beams_is_stronger_than_a_white_stars_or_a_sharlins(self) -> None:
+        self.assertEqual(self.hulls["isa_victory"]["weapons"]["isa_fusion_beam"], 8, "four ahead and four astern")
+        shot, a_second = self._of_one_beam("isa_victory", "isa_fusion_beam")
+        for hid, wid in (("isa_whitestar", "isa_neutron_laser"), ("minbari_sharlin", "minbari_neutron_cannon")):
+            other = self._of_one_beam(hid, wid)
+            self.assertGreater(shot, other[0], f"{hid}: a shot")
+            self.assertGreater(a_second, other[1], f"{hid}: a second")
+
+    def test_the_victorys_big_gun_destroys_every_hull_but_the_two_mightiest(self) -> None:
+        gun = self.weapons["isa_main_gun"]
+        self.assertEqual((self.hulls["isa_victory"]["weapons"]["isa_main_gun"], gun["blackout_s"], gun["range_m"]), (1, 60.0, 12000))
+        self.assertEqual({hid for hid, hull in self.hulls.items() if hull["hull"] > gun["damage"]}, {"shadow_battlecrab_2000", "vorlon_heavy_cruiser"})
+        self.assertEqual([wid for wid, weapon in self.weapons.items() if "blackout_s" in weapon], ["isa_main_gun"])
+
+    def test_a_victory_turret_has_a_beam_and_two_interceptor_barrels(self) -> None:
+        victory, beam = self.hulls["isa_victory"], self.weapons["isa_turret_beam"]
+        self.assertEqual((victory["weapons"]["isa_turret_beam"], victory["interceptors"]), (15, {"isa_interceptor": 15}))
+        self.assertEqual((beam["kind"], beam["role"], beam["range_m"]), ("beam_pulsed", "af", 3000))
+        self.assertEqual(self.weapons["isa_interceptor"]["barrels"], 2)
 
     def test_every_catalogued_capital_has_an_entry(self) -> None:
         ships = json.loads(CATALOGUE.read_text())["ships"]

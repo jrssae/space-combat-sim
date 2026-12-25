@@ -21,7 +21,7 @@ const CIVILIANS: Array[StringName] = [&"ea_shuttle", &"ea_atmo_shuttle", &"ea_pa
 const CAPITALS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_hyperion", &"ea_asimov", &"ea_explorer", &"raider_strike_carrier",
 		&"centauri_vorchan", &"centauri_vorchan_ii", &"centauri_primus", &"brakiri_avioki", &"drakh_raider",
 		&"drazi_stormfalcon", &"drazi_warbird",
-		&"minbari_sharlin", &"isa_whitestar", &"narn_gquan", &"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
+		&"minbari_sharlin", &"isa_whitestar", &"isa_victory", &"narn_gquan", &"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
 ## Capitals the catalogue has for tests only.
 const NOT_FINISHED: Array[StringName] = [&"capital_test_cruiser"]
 

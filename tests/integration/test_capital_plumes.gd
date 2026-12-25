@@ -4,10 +4,11 @@ extends GutTest
 ## them all, a hulk's go out with its drive, the low-attention tier hides them and gives them back, and the player's own ship draws
 ## the same ones. A gravity drive gets them by its spec alone. Every hull that burns brings the data it needs. How it looks is (H).
 
-const HULLS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_asimov", &"ea_explorer", &"ea_hyperion", &"capital_test_cruiser", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier", &"drazi_stormfalcon"]
+const HULLS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_asimov", &"ea_explorer", &"ea_hyperion", &"capital_test_cruiser", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier", &"drazi_stormfalcon",
+		&"isa_victory"]
 const CRUISER: StringName = &"capital_test_cruiser"
 ## The capitals that draw plumes; every other's hull still paints its engines' light, or its drive shows none.
-const BURNING: Array[StringName] = [&"capital_test_cruiser", &"drazi_stormfalcon", &"ea_asimov", &"ea_explorer", &"ea_hyperion", &"ea_nova", &"ea_omega", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier"]
+const BURNING: Array[StringName] = [&"capital_test_cruiser", &"drazi_stormfalcon", &"ea_asimov", &"ea_explorer", &"ea_hyperion", &"ea_nova", &"ea_omega", &"isa_victory", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier"]
 const SPEED_UP: float = 4.0
 ## Faster than any helm gets to in a test, so its mains stay at full.
 const FAR_OFF_MPS: float = 400.0
@@ -195,7 +196,7 @@ func test_every_engine_burns_at_its_seat_and_coasting_draws_nothing_or_its_idle_
 			assert_almost_eq(seat.origin, Vector3(at[0], at[1], at[2]), Vector3.ONE * 0.01, "%s: at its seat" % label)
 			assert_almost_eq(seat.basis.y, Vector3.BACK * CapitalPlumes.LENGTH_PER_RADIUS * float(engine["radius_m"]), Vector3.ONE * 0.1, "%s: its tail aft, for its nozzle" % label)
 			var half: Array = engine["throat"]["half_m"]
-			assert_almost_eq(Vector2(absf(seat.basis.x.x), absf(seat.basis.z.y)), Vector2(half[0], half[1]), Vector2.ONE * 0.01, "%s: as wide and high as its mouth" % label)
+			assert_almost_eq(Vector2(seat.basis.x.length(), seat.basis.z.length()), Vector2(half[0], half[1]), Vector2.ONE * 0.01, "%s: as wide and high as its mouth" % label)
 		assert_eq(plumes.multimesh.visible_instance_count, -1)
 		assert_string_contains(str(plumes.describe()), "%d of %d lit" % [engines.size(), engines.size()])
 		cap.set_course(-cap.global_basis.z, cap.linear_velocity)  # fast enough: it coasts

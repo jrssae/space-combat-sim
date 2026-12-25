@@ -85,6 +85,11 @@ extends Resource
 @export var beam_pulse_mps: float = 0.0
 ## How wide the flash with sparks where such a beam strikes is, m (0: none).
 @export var beam_strike_m: float = 0.0
+## A pulse's flash at the muzzle, against a bolt's: 0 for none.
+@export var beam_flare: float = 0.0
+## A gun that takes all of its ship's power (`MainGun`): after its shot the ship has none for this long, s. Its damage is the same from
+## every hull, and the whole hull it strikes takes it. 0 for every other weapon.
+@export var blackout_s: float = 0.0
 
 @export_group("Missile")
 ## M10-T14 (D12.9): 0 a gun's bolt, 1 a guided missile, 2 a torpedo; a missile's or torpedo's warhead blasts where it strikes
@@ -116,6 +121,11 @@ func shot_spacing_s() -> float:
 ## Whether a capital's weapon is there for fighters (`role` af), which it takes before capitals.
 func is_against_fighters() -> bool:
 	return role == &"af"
+
+
+## Whether its shot leaves its ship without power.
+func takes_all_power() -> bool:
+	return blackout_s > 0.0
 
 
 ## What a pilot and the HUD lead a target with: a bolt's speed and life, or a lance's, which crosses its whole reach in the

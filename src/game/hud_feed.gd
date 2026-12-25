@@ -251,6 +251,8 @@ func build_hud_input() -> HudInput:
 		input.ack_line = cargo_bay.notice_text()  # how a cargo visit ended
 	if not services.own_ship.notice_text().is_empty():
 		input.ack_line = services.own_ship.notice_text()  # an order to the capital's own turrets, or nothing to order
+	if not services.own_ship.power_text().is_empty():
+		input.ack_line = services.own_ship.power_text()  # the ship's one big gun: what it costs, and how long that lasts
 	input.prompt_line = services.interactions.prompt_line()
 	var mines: String = MineMarks.warning(input.radar_contacts, combatant.faction, ship.global_position)
 	if not mines.is_empty():

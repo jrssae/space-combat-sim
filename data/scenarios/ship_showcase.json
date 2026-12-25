@@ -38,6 +38,7 @@
   {"type": "minbari_sharlin", "name": "SHARLIN", "hangar": false, "offset": [6000, -1200, -12500], "forward": [0, 0, -1]},
   {"type": "narn_gquan", "name": "G'QUAN", "hangar": false, "offset": [7000, -1200, -11450], "forward": [0, 0, -1]},
   {"type": "isa_whitestar", "name": "WHITE STAR", "hangar": false, "offset": [5000, -1200, -14271], "forward": [0, 0, -1]},
+  {"type": "isa_victory", "name": "VICTORY", "hangar": false, "offset": [5000, -1200, -10800], "forward": [0, 0, -1]},
   {"type": "shadow_battlecrab", "name": "BATTLECRAB", "hangar": false, "offset": [9000, -1200, -14284], "forward": [0, 0, -1]},
   {"type": "shadow_battlecrab_1500", "name": "BATTLECRAB 1500", "hangar": false, "offset": [9000, -1200, -13400], "forward": [0, 0, -1]},
   {"type": "shadow_battlecrab_2000", "name": "BATTLECRAB 2000", "hangar": false, "offset": [9000, -1200, -12200], "forward": [0, 0, -1]},

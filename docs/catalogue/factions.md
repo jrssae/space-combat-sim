@@ -18,7 +18,7 @@ whose `faction` is the row's (`docs/catalogue/ships.md` has their roles and size
 | `drazi` | Drazi Freehold | drazi | `drazi_sky_serpent` | `drazi_warbird`, `drazi_stormfalcon` | 7 | `drazi_mine` | raiders, shadows, drakh | - |
 | `brakiri` | Brakiri Syndicracy | brakiri | `brakiri_falkosi` | `brakiri_bokmai`, `brakiri_avioki` | 4 | `brakiri_mine` | raiders, shadows, drakh | - |
 | `vree` | Vree | vree | - | - | 1 | - | raiders, shadows, drakh | - |
-| `isa` | Interstellar Alliance | isa | - | `isa_whitestar` | 7 | - | raiders, shadows, drakh | - |
+| `isa` | Interstellar Alliance | isa | - | `isa_whitestar`, `isa_victory` | 7 | - | raiders, shadows, drakh | - |
 | `shadows` | Shadows | shadow | `shadow_fighter` | `shadow_battlecrab`, `shadow_battlecrab_1500`, `shadow_battlecrab_2000` | 3 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | drakh |
 | `vorlons` | Vorlons | vorlon | `vorlon_fighter` | - | 3 | - | raiders, shadows, drakh | - |
 | `drakh` | Drakh | drakh | - | `drakh_raider` | 4 | - | earth_alliance, renegades, raiders, narn, centauri, minbari, drazi, brakiri, vree, isa, vorlons | shadows |

@@ -34,7 +34,7 @@ import numpy as np
 
 from ..parts import capital as cp
 from ..parts import capital_bays as bays
-from ..parts import mass_centroid, total_mass
+from ..parts import Part, mass_centroid, total_mass
 from ..styles.capital import CapitalStyle
 from . import civilian as cv
 from . import collision as col
@@ -154,6 +154,7 @@ class CapitalSpec:
     piece_surface: Mapping[str, Mapping[str, Any]] = dataclasses.field(default_factory=dict)  # more keys for one piece's opaque surface entries
     far_care: far_mesh.FarCare = far_mesh.FarCare()  # what its far meshes are cut with
     far_levels: tuple[far_levels.FarLevel, ...] = far_levels.STANDARD  # the lighter meshes that stand in for it, nearest first
+    mass_off_axis: bool = False  # its mass lies well above or below y = 0: the ship turns about where that is, not about the axis
 
 
 # --- the section model (pure) ------------------------------------------------------------------------------------------
@@ -418,6 +419,12 @@ def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     return dataclasses.replace(outputs, files=(*outputs.files, *files))
 
 
+def mass_center(spec: CapitalSpec, parts: Sequence[Part]) -> np.ndarray:
+    """Where the ship turns about: its parts' middle along the hull, on the axis unless ``mass_off_axis`` (built frame)."""
+    _x, y, z = mass_centroid(parts)
+    return np.array([0.0, float(y) if spec.mass_off_axis else 0.0, float(z)])
+
+
 def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     wrong = problems(spec)
     if wrong:
@@ -491,7 +498,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     lists = hardpoint_lists(modules, offset)
     _set_crossings(lists["weapons"], pieces, offset)
     parts = [m.part for m in modules]
-    com = np.array([0.0, 0.0, float(mass_centroid(parts)[2])])
+    com = mass_center(spec, parts)
     bridge = cv.r(np.asarray(spec.bridge.position, dtype=float) - offset)
     rotors = [{"name": p.spec.name, "piece": p.spec.name, "pivot": cv.r(p.frame - offset), "axis": cv.r(p.spec.axis),
                **p.spec.motion(), "sections": list(p.sections)} for p in pieces if p.spec.name != HULL_PIECE]

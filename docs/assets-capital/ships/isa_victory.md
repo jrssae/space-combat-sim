@@ -2,7 +2,6 @@
 
 The Interstellar Alliance's Victory-class destroyer at **2 990 m**, drawn from its source model's own shape
 (`docs/research/stl-as-the-model.md`). The forward pod is its bow, the one wing its top. A dreadnought by its budget class.
-Built up to its look sheet; the game data comes after the maintainer's look.
 
 | What | Where |
 |---|---|
@@ -35,7 +34,7 @@ Frame: x starboard, y up from the box's middle, z aft from the forward pod's nos
 | Dim light in the wings' leading edges | the channel's floor, 5 m wide | close-up |
 | Beams ahead: `beam_slit`, `beam_low` | (±51.4, -257.8, 231), (±17.5, -280.7, 255) | `crossing` against the drawn hull |
 | Beams astern: `beam_stern_high`, `beam_stern_low` | (±34.5, -191.5), (±38.7, -206) at z 2 598 | each swings 10 degrees round its rest, the high pair's 4 down and the low pair's 2 up; clear 6 up and 14 down, 14 up and 10 down, 30 aside |
-| Big gun's places: `big_gun_*` | (0, 672, 1 693), (±724, -613, 1 563), barrel (0, -251, 72) | sheet with the arcs to (0, -251, -150) |
+| Big gun: `big_gun`, and its arcs' seats `big_gun_pod_*` | barrel (0, -251, 72); noses (0, 672, 1 693), (±724, -613, 1 563) | sheet with the arcs to (0, -251, -150) |
 | 15 folding turrets, 51 m, `isa_victory_turret` | ten blisters, five wing domes | stood on the drawn skin by ray; sheet, folded and raised |
 | Hangar `bay_aft`, its opening | 68 x 106, an egg, at z 2 608 to 2 634, facing aft | close-up |
 | Its door, nine slats (the source's bars, on plates) | z 2 617, 71 x 106 | sheet: shut, half open, open |
@@ -59,8 +58,8 @@ Never fire: the housing's three barrels (they face the ship's own bow pod) and t
 ### The turret
 
 Foot, short links, long links, pin and gun (`grid_turret_kit`'s rig). The foot turns; `short_link`, `long_link` and `pin` are hinges over
-the whole deployment, so the gun rises 33 m and stays level; it tilts 10 degrees down to 70 up. `CapitalGunPair` does not play a rig's
-`motion` yet: that comes with the game data. The first muzzle is the beam's, the other two the interceptors'.
+the whole deployment, so the gun rises 33 m and stays level; it tilts 10 degrees down to 70 up.
+The first muzzle is the beam's, the other two the interceptors'.
 A dome's turning axis leans 2.6 degrees from dead ahead, so that "ahead" has a meaning in the plane its gun turns in.
 
 ### Metal
@@ -81,3 +80,31 @@ The source has a wall 45 m behind the slats, the ribs' inner faces and the lower
 `square` on an engine's `throat` makes its light a rectangle, as in the stills.
 
 `mouth_up` on an engine's hardpoint leans its light with the pod (`CapitalPlumes.seat_basis`); without it a mouth stands upright.
+
+### In the game
+
+`assets/ships/isa_victory.tres`, catalog id the same, capital class `dreadnought`. It stands behind the White Star in the ISA row of
+`ship_showcase`, and free flight offers it. It dies and its interceptors fire with the other
+capitals' sounds; its beams have none yet. How its weapons work:
+[§22.33](../../architecture/capital-ships/big-gun-and-folding-turrets.md).
+
+| | Victory |
+|---|---|
+| Hull points | 75 000; its beams do 1.56 times their listed damage (`damage_scale`), all but the big gun |
+| Main beams (`isa_fusion_beam`, role `ac`) | 8: 4 ahead, crossing at the target's range, and 4 astern that swing 10 degrees. Each 250 a second for 5 s (1 950 a shot with the scale) every 24 s to 12 km, green; each four fire in turn, one every 6 s. A White Star's main beam does 456 a shot and 76 a second, a Sharlin's 232 and 29, one of these 81 |
+| Turrets | 15, folded until a fight: a beam (`isa_turret_beam`, role `af`: 8 every 1.4 s to 3 km, yellow) and two interceptor barrels (`isa_interceptor`), which have the aim first |
+| Big gun (`isa_main_gun`) | 100 000 to the whole hull it strikes, to 12 km, after a charge of 4 s; then 60 s without power. Only the 2 000 m battlecrab (140 000) and the Vorlon heavy cruiser (120 000) outlive it |
+| Missiles, mines | none |
+| Craft | 12 Starfuries in two wings of six and 2 Kestrels; any craft that fits whose side is not hostile may put down (`data/capitals/ship_docks.json`) |
+| Jump | its own point, 3 500 m ahead of the bow; it stands taller than a jumpgate's mouth |
+| Mass | 2.84e9 kg and its inertia: the build's estimate. It turns about its real middle, 209 m under the middle of its box (`CapitalSpec.mass_off_axis`), which its engines push through |
+| Drive | gravitic (`gravitic_fraction` 0.5): 1.2 m/s2 ahead, 0.6 back, sideways and up |
+| Turn build-up: pitch, yaw, roll; top rate; a 180 deg turn | 0.8, 0.8, 0.2 deg/s2; 6 deg/s (roll 2); about 40 s |
+
+- **Its AI** keeps the bow on its target (`fights_bow_on`), for the four beams there.
+- **Flown:** the trigger has two modes, the four beams ahead and the big gun; the rear beams and the turrets fire by themselves.
+- **Fight B6 (against a Sharlin, 8 km apart):** the Victory wins 5 of 5 with 94 % of its hull or more, after 66 to 70 s. The Sharlin's
+  stealth holds off the lock until 6 km; then the first shot of the big gun destroys it. The bar's 240 to 480 s cannot hold beside
+  a gun that destroys a Sharlin with one shot, so the test asserts the wins and reports the time.
+- **Tests:** `tests/integration/test_isa_victory.gd`; as built `tools/procgen/tests/test_isa_victory.py`, before that
+  `test_isa_victory_layout.py`; its turn in `test_warship_turns.gd`; the fight in `test_victory_sharlin_duel.gd` (`GUT_BALANCE`).

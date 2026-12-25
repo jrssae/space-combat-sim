@@ -155,7 +155,7 @@ tools/procgen/parts/organic.py      body parts as fields: lobe, pod, limb_root, 
 tools/procgen/parts/organic_petal.py  PetalPose, petal (a shell that morphs between a closed and an open pose), ring_of
 tools/procgen/styles/organic.py     the looks: VORLON, SHADOW, HexColours and hex_style (MINBARI, WHITE_STAR, VICTORY)
 tools/procgen/assets/organic_test_hull.py   the test hull: every organic part on one cruiser-class body
-assets/shaders/hull_sheen_layer.gdshaderinc the layer; hull_organic.gdshaderinc the hull shader; hull_organic, hull_brushed its builds
+assets/shaders/hull_sheen_layer.gdshaderinc the layer; hull_organic.gdshaderinc the hull shader over it
 src/rendering/hull_sheen_material.gd        HullSheenMaterial: a surface with a `sheen` draws with it
 scripts/organic_sheet.sh            the looks photographed, a column a look
 ```
@@ -199,7 +199,7 @@ same name (tested). Motion reads the shader's `TIME`: a visual only.
 | Living skin | `pattern_spots`, `pattern_pulse`, `pattern_pulse_s` | spots between the blotches; blotches and spots swell and fade, each patch on its own beat |
 | Ridges and pools | `pattern_relief`, `liquid`, `liquid_dish`, `liquid_tint`, `liquid_flow_mps` | the seams between cells stand up as dull ridges; each cell is a pool of glossy liquid, higher at its edges, slowly rippling |
 | Glow | `glow_colour`, `glow_energy`, `glow_veins`, `glow_rim`, `glow_pulse_s`, `glow_pulse` | a faint light of the hull's own, even or in the pattern's veins, breathing |
-| Brushed metal | `brush`, `brush_width_m`, `brush_length_m`, `brush_rough`, `brush_dark`, `brush_stretch` | lines round the hull's length: polish, shade; `brush_stretch` draws highlights out |
+| Brushed metal | `brush`, `brush_*` | fine lines round the hull, which draw highlights out |
 | Clear coat | `coat` | the share of `settings.hull_sheen` the skin takes |
 | Variant | `variant_share`, `variant_tint`, `variant_sh`, `variant_glow`, `variant_all` | a second colouring worn by a share of the ships |
 
@@ -372,7 +372,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `brakiri_avioki` | T31 | Avioki cruiser | **1 000** (Q67) | SotG; TBP ("over a kilometre") | | x/y/z | 694 x 1 306 | yes | own (SotG, TBP) | capital | Taller (the fins) than long. **Launches none**: SotG lists 2 assault shuttles (Q49) |
 | `vree_xill` | T32 | Xill | **500** (Q67) | SotG (est.) | 500 (a hidden, unsourced TBP note) | x (diameter)/y/z | 350 x 97 | yes | gate (Q22) | capital | OG: jump engine, 15 antimatter cannons, 1 500 troops |
 | `isa_whitestar` | T33 | White Star | **268** (Q188) | TE 1.0, 1.3; TBP; WPL | | x/y/z | 129 x 46 | yes | own (its signature) | capital | Opening its own points is canon and iconic; an exception to Q22's "small ships use gates" |
-| `isa_victory` | T34 | Victory destroyer | **2 990** (Q67) | episode dialogue ("a mile and a quarter", per WPL); Q49 | 2 990.31 (TE 1.0, as *Excalibur*; TBP; SotG): too big for a gate | x/y/z | 1 324 x 1 107 | yes | own (a destroyer) | capital | |
+| `isa_victory` | T34 | Victory destroyer | **2 990** (Q67) | Q49 | 2 990.31 (TE 1.0, as *Excalibur*; TBP; SotG): too big for a gate | x/y/z | 1 324 x 1 107 | yes | own (a destroyer) | capital | |
 | `shadow_battlecrab` | T35 | Shadow battlecrab | **1 000** (the span), 1 500, 2 000 (Q215) | SotG | 1 000 (merzo.net chart); 1 to 2 km (h2g2); TBP: "variable" | span x / run y / z | run 426, height 205 | yes | shimmer (Q44) | capital + organic (T06) | The span is the STL's largest extent (148 units); the body's run is 63. Fighters: 6 (B5W) to 36 (SotG, Traveller) |
 | `vorlon_destroyer` | T36 | Vorlon destroyer (Q49) | **131** | FN; TBP (the Vorlon transport, the same shape) | 925 (SotG "Vorlon Destroyer") | y/x/z (round) | 20 x 20 (body only) | yes | own | capital + organic | **Show images: the folder `references/show/m10/vorlon_heavy_cruiser/`** (named before Q49). Petals from its two petal STLs (stage 2). No source lists fighters |
 | `drakh_carrier` | T37 | Drakh carrier | **7 000** (Q67; own jump points) | TE 1.0 (the Drakh cruiser, "essentially identical" in shape, TBP) | 14 000 (MD); "much larger than a cruiser" (TBP) | y/x/z | 1 021 x 504 | yes | **own**, never a gate (too big) | capital | MD complement: 10 heavy or 40 light raiders, 40 shuttles |
@@ -560,7 +560,7 @@ The numbers are in `loadouts.json` under `weapons`.
 | Drazi | `drazi_particle_beam` (beam_pulsed 80, nose +/-15 deg), `drazi_plasma_medium` (13), `drazi_heavy_particle` (2 x 35 / 8 s), `drazi_solar_cannon` (beam_sustained 150 dps, 3 s on, 25 s, bow +/-5 deg), `drazi_missile`, `drazi_interceptor` (half rate), `drazi_mine` |
 | Brakiri | Pulse lasers and interceptor lasers only (Q56, no push beams): `brakiri_pulse_laser_heavy` (bolt_heavy 3 x 41 / 10 s, fore 90 deg; takes the graviton beams' 49 dps), `brakiri_pulse_laser` (bolt_medium 6 / 0.6 s; was the graviton pulsar), `brakiri_interceptor`, `brakiri_mine` |
 | Vree | `vree_antimatter` (bolt_heavy single 30 / 4 s, 3 km, belly hemisphere) |
-| ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; beam_sustained 250 dps, 5 s on, 45 s, fore +/-15 deg), `isa_array`, `isa_pulse_light`, `isa_interceptor` |
+| ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; 250 dps, 5 s on, 24 s), `isa_turret_beam` (8 / 1.4 s, 3 km), `isa_main_gun` (100 000), `isa_interceptor` (twin) |
 | Drakh | `drakh_pulse` (8 / 1.8 s), `drakh_beam` (beam_pulsed 100), `drakh_light` |
 | Ancients (T04 placeholders) | `ancient_slicer` (875 dps, 4 s on, 10 s), `ancient_slicer_small` (220), `ancient_lance` (2 500 / 8 s, 12 km), `ancient_lance_small` (1 250) |
 
@@ -586,7 +586,7 @@ excluding interceptors.
 | Avioki T31 | capital | 19 000 | 4 pulse_laser_heavy X; 4 pulse_laser F (Q187) | | | | 89 |
 | Xill T32 | cruiser | 6 000 | 15 antimatter V (strafing) | | | | 112 |
 | White Star T33 | cruiser | 25 000 | 1 neutron_laser, 2 neutron_cannon, 2 fusion_cannon X | | 2 Nial | | 92 |
-| Victory T34 | dreadnought | 75 000 | 2 fusion_beam F; 12 array T; 16 pulse_light T | 10 | 12 Starfuries (Thunderbolts after M11), 2 Kestrel | | 240 |
+| Victory T34 | dreadnought | 75 000 | 1 main_gun, 8 fusion_beam (4 astern) X; 15 turret_beam T | 15 twin | 12 Starfuries, 2 Kestrel | | 240 |
 | Battlecrab T35 | capital | 80 000; 95 000; 140 000 | 2 slicers, 175 deg | | 6 Shadow fighters | | 700 |
 | Shadow scout T41 | cruiser | 20 000 * | 1 slicer_small | | | | 88 * |
 | Vorlon destroyer T36 | cruiser | 25 000 * | 1 lance_small | | | | 156 * |

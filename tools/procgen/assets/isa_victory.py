@@ -115,9 +115,10 @@ def spec() -> cap.CapitalSpec:
         cover_tolerance_m=COVER_TOLERANCE_M,
         cover_reach_m=COVER_REACH_M,
         notes=("the turrets are the model their mounts' `rig` names: they lie folded until a fight, and the arcs and collision are for the raised gun",
-               "the seats named `big_gun_*` are the big gun's: three noses its arcs leave, and the barrel on whose line it fires",
-               "a turret's first barrel is a beam's, the other two are interceptors"),
+               "the seats `big_gun_pod_*` are where the big gun's arcs leave, `meet` the way from each to where they meet ahead of its barrel",
+               "a turret's first barrel is a beam's (`beam_turret_*`), the other two are interceptors"),
         markings=markings(),
+        mass_off_axis=True,
     )  # fmt: skip
 
 

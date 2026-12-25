@@ -51,6 +51,8 @@ WEIGHTS: dict[str, float] = {
     "test_minbari_sharlin": 400,  # this and its layout from a busy desktop, until they have run on CI
     "test_minbari_sharlin_layout": 110,
     "test_isa_whitestar": 300,  # from a busy desktop too
+    "test_isa_victory": 400,  # this and its layout estimated from the Sharlin's, until they have run on CI
+    "test_isa_victory_layout": 90,
     "test_shadow_battlecrab": 200,
     "test_drakh_raider": 200,
     "test_drazi_sunhawk": 200,

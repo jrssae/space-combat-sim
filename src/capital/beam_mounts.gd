@@ -15,13 +15,15 @@ const SPEC_LEN: int = 8
 ## rest), with `twin` for a pair that fires as one (the way from its position to the second tip its beam is drawn from too), and
 ## with `more_tips` for a mount of three barrels or more that fire as one (the ways to each of the others), and
 ## with `crossing_m` for one locked ahead (`CapitalGunMounts.crosses_ahead`): its arc is nothing and it holds targets in a fixed
-## gun's wider cone, `pick_half_deg`. `holds`: the hull's loadout lists its weapon in `held_beams`. A
-## mount whose weapon has no beam spec is left out with a warning.
+## gun's wider cone, `pick_half_deg`. `holds`: the hull's loadout lists its weapon in `held_beams`. Beams of one ship that fire in turn carry `turns`,
+## their group, and `gap_s`, the least time between two of them; the barrel of a turret that folds away carries `turret`, its place among
+## those (`CapitalGunMounts.folding`). A mount whose weapon has no beam spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var weapons: Variant = hardpoints.get("weapons", [])
 	if not (weapons is Array):
 		return out
+	var folding: PackedStringArray = CapitalGunMounts.folding(hardpoints)
 	for raw: Variant in weapons:
 		var entry: Dictionary = raw if raw is Dictionary else {}
 		if str(entry.get("kind", "")) != "beam":
@@ -54,8 +56,24 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 			m["more_tips"] = ways
 		if locked:
 			m["crossing_m"] = float(entry["nearest_crossing_m"])
+		if entry.has("turns"):
+			m["turns"] = str(entry["turns"])
+		if folding.has(str(entry.get("turret", ""))):
+			m["turret"] = folding.find(str(entry["turret"]))
 		out.append(m)
+	_share_cycles(out)
 	return out
+
+
+# Beams that fire in turn light up evenly spread over their weapon's cycle.
+static func _share_cycles(mounts: Array[Dictionary]) -> void:
+	var groups: Dictionary[String, int] = {}
+	for m: Dictionary in mounts:
+		if m.has("turns"):
+			groups[m["turns"]] = groups.get(m["turns"], 0) + 1
+	for m: Dictionary in mounts:
+		if m.has("turns"):
+			m["gap_s"] = (m["spec"] as WeaponSpec).shot_interval_s / groups[m["turns"]]
 
 
 ## A mount's arc, half angle in degrees: the mount's own `arc_deg` (a half angle), else half its weapon's (a full arc), else a
@@ -74,10 +92,10 @@ static func swings_past_own_hull(m: Dictionary) -> bool:
 
 
 ## What hull `type_id` multiplies weapon `spec`'s damage by: its own damage for that weapon (`weapon_damage`) over the weapon's,
-## times its `damage_scale` for an anti-capital weapon.
+## times its `damage_scale` for an anti-capital weapon. A gun that takes all of its ship's power is the same on every hull.
 static func damage_scale(type_id: StringName, spec: WeaponSpec) -> float:
 	var own: float = CapitalData.weapon_damage_ratio(String(type_id), String(spec.weapon_id))
-	if spec.role != &"ac":
+	if spec.role != &"ac" or spec.takes_all_power():
 		return own
 	return own * float(CapitalData.hull_entry(String(type_id)).get("damage_scale", 1.0))
 

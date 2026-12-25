@@ -9,7 +9,8 @@ const SATURN: StringName = &"saturn_3_freighter"
 ## The capitals whose death is heard, each with its sound.
 const CAPITAL_DEATHS: Dictionary[StringName, StringName] = {&"raider_strike_carrier": &"explosion_capital",
 		&"centauri_vorchan": &"explosion_capital", &"centauri_vorchan_ii": &"explosion_capital",
-		&"centauri_primus": &"explosion_capital", &"minbari_sharlin": &"explosion_capital", &"isa_whitestar": &"explosion_capital", &"brakiri_avioki": &"explosion_capital",
+		&"centauri_primus": &"explosion_capital", &"minbari_sharlin": &"explosion_capital", &"isa_whitestar": &"explosion_capital",
+		&"isa_victory": &"explosion_capital", &"brakiri_avioki": &"explosion_capital",
 		&"narn_gquan": &"explosion_capital", &"ea_explorer": &"explosion_capital",
 		&"drakh_raider": &"explosion_capital",
 		&"drazi_stormfalcon": &"explosion_capital", &"drazi_warbird": &"explosion_capital",

@@ -2,7 +2,7 @@ class_name CapitalHulkLights
 extends RefCounted
 ## A disabled capital's lights going out (M10-T10, D12.7): its glowing surfaces (windows, running lights, engine glow, an
 ## organic hull's veins) get copies of their materials of its own, so this one ship's glow fades while its sisters, which
-## share the materials, stay lit. Made when the ship is disabled, given back when it is whole again. Per event, never per tick.
+## share the materials, stay lit. Made when the ship is disabled or short of power (`MainGun`), given back when it is whole again. Per event, never per tick.
 
 ## The glow's strength on the hull shaders (`emission_energy`) and on the sheen layer's veins (`glow_energy`).
 const SHADER_ENERGIES: Array[StringName] = [&"emission_energy", &"glow_energy"]

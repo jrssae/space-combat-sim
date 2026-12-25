@@ -124,7 +124,8 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   section lost starts the time again. It drifts: no thrust, no turning command, flight assist off, near (the helm) and in the tier
   (its row), flown by its brain or by the player (`capital_set_drift`). Its guns, launchers, batteries and beams hold their fire
   (`stun`, apart from a mission's `hold`, which outlives it). Its brain thinks on, so course and target are there when it ends;
-  its fighters still launch, and it lays no mines. A repair or the loss of its power ends the shock.
+  its fighters still launch, and it lays no mines. A repair or the loss of its power ends the shock. A big gun's shot does the same to its
+  own ship for a minute ([§22.33](big-gun-and-folding-turrets.md)); a longer shock is never cut short by a shorter one.
 - **The tier.** A capital beyond the radius is a capital row (§17.14) holding `cruise_velocity`, the velocity its helm holds;
   parked, hull and rotors leave Jolt and the flight step; promoted, it comes back where its row is with the rotors placed.
 - **Jump points.** `can_open_jump_point` per hull type (Q22; the test cruiser can, as a test hull); `open_own_point(pool)` opens

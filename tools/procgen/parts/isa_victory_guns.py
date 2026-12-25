@@ -2,8 +2,8 @@
 
 * four green beams locked ahead, in the forward pod's side slits (G2, G3) and under its middle barrel (G4, G5);
 * four beams of the same weapon looking straight back, from the ringed ports in the stern plate (R1 to R4);
-* the big gun: three arcs from the wing-tip pods' noses that meet ahead of the bow, on the line of the forward pod's middle barrel (G1). Its
-  places are seats here; the weapon is not drawn by the hull;
+* the big gun: a beam locked ahead from the forward pod's middle barrel (G1), and three arcs from the wing-tip pods' noses that meet ahead
+  of the bow on its line. The arcs' places are seats; the game draws them (`src/capital/main_gun.gd`);
 * 15 turrets on the ten blisters and five wing domes that look outward. Each is the model maker's own gun on its folding arm: a thick middle
   barrel, a beam, between two thin ones, which are interceptors. It lies folded on the hull and rises to fight.
 
@@ -33,7 +33,7 @@ from .centauri_primus_marks import _hit
 
 Vec3 = tuple[float, float, float]
 AHEAD, ASTERN, UP = (0.0, 0.0, -1.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)
-BEAM_WEAPON, TURRET_WEAPON = "isa_fusion_beam", "isa_interceptor"
+BEAM_WEAPON, TURRET_WEAPON, TURRET_BEAM, BIG_GUN = "isa_fusion_beam", "isa_interceptor", "isa_turret_beam", "isa_main_gun"
 
 
 # --- the fixed beams --------------------------------------------------------------------------------------------------------------------
@@ -65,7 +65,8 @@ def _beam_points(b: Beam) -> list[cp.Hardpoint]:
     pitch = np.radians(REAR_PITCH_DEG.get(b.name[:-2], 0.0))
     rise, run = round(float(np.sin(pitch)), 6), round(float(np.cos(pitch)), 6)
     way, up = (AHEAD, UP) if b.ahead else ((0.0, rise, run), (0.0, run, -rise))
-    point = cp.Hardpoint(b.name, cp.BEAM, b.at, way, up, {"weapon": BEAM_WEAPON, "aperture_m": b.bore_m, "arc_deg": 0.0 if b.ahead else REAR_ARC_DEG})
+    point = cp.Hardpoint(b.name, cp.BEAM, b.at, way, up, {"weapon": BEAM_WEAPON, "aperture_m": b.bore_m, "arc_deg": 0.0 if b.ahead else REAR_ARC_DEG,
+                                                             "turns": "ahead" if b.ahead else "astern"})  # fmt: skip
     return [crossing.locked_ahead(point) if b.ahead else point, cp.Hardpoint(f"seat_{b.name}", cp.SEAT, b.at, way, up)]
 
 
@@ -243,10 +244,13 @@ def _mount_points(m: Mount) -> list[cp.Hardpoint]:
     ahead /= np.linalg.norm(ahead)
     arc = {"side": "round", "from_deg": -180.0, "to_deg": 180.0, "rest_deg": m.rest_deg, "tilt_deg": list(TILT_DEG)}
     pin = _joints()[2]
-    params = {"weapon": TURRET_WEAPON, "barrels": 2, "traverse_deg": 180.0, "elevation_deg": list(TILT_DEG), "rig": RIG, "rig_up": [round(v, 6) for v in m.out], "arc": arc,
+    params = {"weapon": TURRET_WEAPON, "barrels": 2, "traverse_deg": 180.0, "elevation_deg": list(TILT_DEG), "rig": RIG, "rig_up": [round(v, 6) for v in m.out], "arc": arc, "folds": True,
               "barrel_m": round(float(-pin[2] - SCALE * MUZZLES[1][2]), 3)}  # fmt: skip
     way = (float(ahead[0]), float(ahead[1]), float(ahead[2]))
-    return [cp.Hardpoint(m.name, cp.TURRET, m.near, way, m.out, params), cp.Hardpoint(f"seat_{m.name}", cp.SEAT, m.near, way, m.out)]
+    # Its beam's place is the turret's: the game holds it at the barrel, wherever the turret points.
+    beam = {"weapon": TURRET_BEAM, "turret": m.name, "arc_deg": 90.0 - TILT_DEG[0]}
+    return [cp.Hardpoint(m.name, cp.INTERCEPTOR, m.near, way, m.out, params), cp.Hardpoint(f"beam_{m.name}", cp.BEAM, m.near, m.out, way, beam),
+            cp.Hardpoint(f"seat_{m.name}", cp.SEAT, m.near, way, m.out)]
 
 
 def points_on(module: str) -> list[cp.Hardpoint]:
@@ -254,9 +258,11 @@ def points_on(module: str) -> list[cp.Hardpoint]:
     out = [p for b in BEAMS if b.module == module for p in _beam_points(b)]
     out += [p for m in mounts() if m.module == module for p in _mount_points(m)]
     if module in BIG_GUN_NOSES:
-        out.append(cp.Hardpoint(f"big_gun_{module}", cp.SEAT, BIG_GUN_NOSES[module], AHEAD, UP, {"role": "big_gun_arc", "meet": list(BIG_GUN_MEET)}))
+        way = [round(to - at, 3) for to, at in zip(BIG_GUN_MEET, BIG_GUN_NOSES[module], strict=True)]
+        out.append(cp.Hardpoint(f"big_gun_{module}", cp.SEAT, BIG_GUN_NOSES[module], AHEAD, UP, {"role": "big_gun_arc", "meet": way}))
     if module == "bow":
-        out.append(cp.Hardpoint("big_gun_barrel", cp.SEAT, BIG_GUN_BARREL, AHEAD, UP, {"role": "big_gun", "meet": list(BIG_GUN_MEET)}))
+        out.append(crossing.locked_ahead(cp.Hardpoint("big_gun", cp.BEAM, BIG_GUN_BARREL, AHEAD, UP, {"weapon": BIG_GUN, "aperture_m": 12.0, "arc_deg": 0.0})))
+        out.append(cp.Hardpoint("seat_big_gun", cp.SEAT, BIG_GUN_BARREL, AHEAD, UP))
     return out
 
 

@@ -36,7 +36,7 @@ func test_every_capital_beam_in_the_loadouts_has_a_spec_with_its_numbers() -> vo
 		var rate: float = 40.0 if spec.is_against_fighters() else (3.0 if sustained else 4.0)
 		assert_eq(spec.turret_traverse_deg_s, rate, "%s turns at its kind's rate" % id)
 		assert_gt(spec.beam_charge_s, 0.0, id)
-	assert_eq(count, 18, "every capital beam kind of every faction (the Nova has none, Q71; the Brakiri none, Q56)")
+	assert_eq(count, 20, "every capital beam kind of every faction (the Nova has none, Q71; the Brakiri none, Q56)")
 
 
 func test_only_a_beam_its_hulls_loadout_lists_is_held() -> void:

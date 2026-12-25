@@ -9,18 +9,20 @@ extends RefCounted
 ## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). A press of the trigger switches them on, each with any charge at all, and
 ##   the next switches them off; one whose charge is used up goes off by itself. One that faces elsewhere, or a small one against
 ##   fighters, turns and fires on its own.
+## - **The big gun** (`MainGun`), last of them: the one that leaves the ship without power is never next to the first mode by accident.
 ## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
 ##   they fly ahead along the bow, from a launcher in the ship's side too.
 ## - **Mines:** a drop each time the layer is ready.
 
-enum Mode { OWN = 0, GUNS = 1, BEAMS = 2, MISSILES = 3, MINES = 4 }
+enum Mode { OWN = 0, GUNS = 1, BEAMS = 2, MISSILES = 3, MINES = 4, MAIN_GUN = 5 }
 
 ## A gun that swings this far or less, degrees, is aimed by turning the ship: the Hyperion's bow guns (3), not the Vorchan's
 ## wing guns (30) or the Avioki's light ones (15).
 const LOCKED_SWING_DEG: float = 5.0
 ## The least cosine between a beam emitter's facing and the bow for it to be on the trigger (45 degrees).
 const BEAM_AHEAD_COS: float = 0.7071
-const NAMES: Dictionary = {Mode.OWN: "none", Mode.GUNS: "guns", Mode.BEAMS: "beams", Mode.MISSILES: "missiles", Mode.MINES: "mines"}
+const NAMES: Dictionary = {Mode.OWN: "none", Mode.GUNS: "guns", Mode.BEAMS: "beams", Mode.MISSILES: "missiles", Mode.MINES: "mines",
+		Mode.MAIN_GUN: "big gun"}
 
 ## The modes the hull has, in the order the weapon button cycles them; empty for an unarmed one.
 var modes: Array[Mode] = []
@@ -43,7 +45,7 @@ func _init(capital: CapitalShip) -> void:
 		_note(by_mode, mode_of_beam(m), m)
 	for m: Dictionary in MineLayers.of_hardpoints(hardpoints, capital.type_id):
 		_note(by_mode, Mode.MINES, m)
-	for each: Mode in [Mode.GUNS, Mode.BEAMS, Mode.MISSILES, Mode.MINES]:
+	for each: Mode in [Mode.GUNS, Mode.BEAMS, Mode.MISSILES, Mode.MINES, Mode.MAIN_GUN]:
 		if not by_mode.has(each):
 			continue
 		var mounts: Array = by_mode[each]
@@ -79,6 +81,8 @@ static func mode_of_gun(m: Dictionary) -> Mode:
 static func mode_of_beam(m: Dictionary) -> Mode:
 	if (m["spec"] as WeaponSpec).is_against_fighters():
 		return Mode.OWN
+	if (m["spec"] as WeaponSpec).takes_all_power():
+		return Mode.MAIN_GUN
 	return Mode.BEAMS if (m["forward"] as Vector3).normalized().dot(Vector3.FORWARD) >= BEAM_AHEAD_COS else Mode.OWN
 
 
@@ -115,6 +119,8 @@ func pull(fire: bool, pressed: bool, target: Node3D) -> void:
 		beams.aim_trigger(_capital, target)
 		if pressed and mode == Mode.BEAMS:
 			beams.switch_trigger(_capital, Mode.OWN if beams.trigger_on(_capital) else Mode.BEAMS)
+		elif mode == Mode.MAIN_GUN:
+			beams.switch_trigger(_capital, pulled)  # it charges only while the trigger is held
 	var layers: MineLayers = MineLayers.of(world)
 	if layers != null:
 		layers.pull_trigger(_capital, pulled)
@@ -167,7 +173,7 @@ func readiness() -> float:
 			var guns: CapitalGuns = CapitalGuns.of(world)
 			if guns != null:
 				ready = guns.readiness(_capital, mode)
-		Mode.BEAMS:
+		Mode.BEAMS, Mode.MAIN_GUN:
 			var beams: CapitalBeams = CapitalBeams.of(world)
 			if beams != null:
 				ready = beams.readiness(_capital, mode)

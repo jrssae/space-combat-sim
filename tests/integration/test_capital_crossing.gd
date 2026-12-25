@@ -6,14 +6,16 @@ extends GutTest
 
 const SPEED_UP: float = 4.0
 ## Per hull: its catalog id, its faction, its mounts that cross (by the start of their names) and how many there are, the ranges (m) its shots are flown
-## at, how far below its middle those guns stand, and how many hits each of its beams lands at least in one flight (a sustained one's by default).
-## A flight is 16 s; `flight_s` is longer where a beam's cycle is.
+## at, how far below its middle those guns stand, how many hits each of its beams lands at least in one flight (a sustained one's
+## by default), and `flight_s`, how long a flight is watched when 16 s are too short for its beams' cycle or for beams that fire in turn.
 const HULLS: Dictionary = {
 	&"brakiri_avioki": {"faction": &"brakiri", "mounts": ["pulse_heavy"], "count": 4, "ranges": [1200.0, 2500.0, 5000.0], "drop_m": 123.0},
 	&"ea_nova": {"faction": &"earth_alliance", "mounts": ["pulse_bow", "pulse_wing", "pulse_fore"], "count": 8,
 			"ranges": [1800.0, 2600.0, 3600.0], "drop_m": 0.0},
 	&"ea_omega": {"faction": &"earth_alliance", "mounts": ["beam_fore", "pulse_bow"], "count": 4, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0},
 	&"ea_hyperion": {"faction": &"earth_alliance", "mounts": ["particle"], "count": 2, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 45.0, "beam_hits": 1},
+	&"isa_victory": {"faction": &"isa", "mounts": ["beam_slit", "beam_low"], "count": 4, "ranges": [2400.0, 5000.0, 10000.0], "drop_m": 60.0, "beam_hits": 1,
+			"flight_s": 32.0},
 	&"isa_whitestar": {"faction": &"isa", "mounts": ["neutron", "fusion"], "count": 5, "ranges": [1400.0, 2400.0, 5000.0], "drop_m": 0.0, "beam_hits": 1},
 	&"narn_gquan": {"faction": &"narn", "mounts": ["laser", "cannon"], "count": 4, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0},
 	&"drazi_stormfalcon": {"faction": &"drazi", "mounts": ["solar", "heavy", "plasma"], "count": 9, "ranges": [1400.0, 2400.0, 3600.0], "drop_m": 0.0, "flight_s": 30.0},

@@ -159,7 +159,7 @@ func _add_guns(pair: CapitalGunPair, index: int, hulls: FarHulls) -> void:
 		if not guns.has(index):
 			guns.append(index)
 		var held: int = 2 * guns.find(index) + (1 if pair.tilts(part) else 0)
-		_add(hulls.batch_of(FarHullBatch.of_node(part, part.mesh, glow)), part.mesh.get_aabb(), part.transform, -1, -1, 0, held, part.visibility_range_end)
+		_add(hulls.batch_of(FarHullBatch.of_node(part, part.mesh, glow)), part.mesh.get_aabb(), pair.place_of(part), -1, -1, 0, held, part.visibility_range_end)
 
 
 # The lights at the masts, each to where it is too faint to light a pixel: nearer in a wide view than in a narrow one.

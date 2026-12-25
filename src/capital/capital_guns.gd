@@ -60,6 +60,7 @@ var _mounts: Array[Dictionary] = []
 var _console: GunConsole = null
 var _intercept_console: InterceptConsole = null
 var _turning: Dictionary[CapitalShip, PackedStringArray] = {}  # the mounts of a ship that turn through an arc, in order
+var _folding: Dictionary[CapitalShip, PackedStringArray] = {}  # a ship's turrets that fold away, in order
 var _held: Dictionary = {}  # ship -> true: told to hold its guns' fire
 var _intercepts_held: Dictionary = {}  # ship -> true: its interceptors told to hold
 var _stunned: Dictionary = {}  # ship -> true: in shock (`stun`)
@@ -144,6 +145,9 @@ func join(ship: CapitalShip) -> void:
 	var turning: PackedStringArray = CapitalGunArcs.join(_rows, mounts, indices, ship.gun_pairs)
 	if not turning.is_empty():
 		_turning[ship] = turning
+	var folding: PackedStringArray = CapitalGunMounts.folding(ship.hardpoints())
+	if not folding.is_empty():
+		_folding[ship] = folding
 	var changed: Callable = refresh.bind(ship)
 	var links: Array = [[ship.mount_lost, changed.unbind(1)], [ship.section_changed, changed.unbind(2)],
 			[ship.ship_disabled, changed], [ship.damageable.restored, changed], [ship.damageable.destroyed, changed.unbind(1)]]
@@ -168,6 +172,7 @@ func leave(ship: CapitalShip) -> void:
 	_links.erase(ship)
 	_held.erase(ship)
 	_turning.erase(ship)
+	_folding.erase(ship)
 	_intercepts_held.erase(ship)
 	_stunned.erase(ship)
 
@@ -289,6 +294,17 @@ func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	return out
 
 
+## Where `ship`'s turrets that fold hold their beams now, for `ScsBeamRows.ride`; empty for a ship without.
+func fold_lines(ship: CapitalShip) -> PackedFloat64Array:
+	return _rows.fold_lines(ship.get_instance_id()) if _rows != null and _folding.has(ship) else PackedFloat64Array()
+
+
+## The bodies the beams on `ship`'s folding turrets want, one a turret (0: none): the turrets lay them there between shots to stop.
+func lead_folds(ship: CapitalShip, targets: PackedInt64Array) -> void:
+	if _rows != null:
+		_rows.lead_folds(ship.get_instance_id(), targets)
+
+
 ## The lines `ship`'s locked guns fire down now for `target` (null: none, so parallel; a pilot's trigger: its own): each barrel's muzzle and its way, World.
 func crossing_lines(ship: CapitalShip, target: Node3D) -> PackedVector3Array:
 	return _rows.crossing_lines(ship.get_instance_id(), target.get_instance_id() if target != null else 0) if _rows != null else PackedVector3Array()
@@ -402,6 +418,8 @@ func step_now(sim: SimCore, now_s: float, delta: float) -> void:
 	kernel_us = float(_rows.kernel_us())
 	for ship: CapitalShip in _turning:
 		CapitalGunPair.aim_all(ship, _turning[ship], _rows.arc_poses(ship.get_instance_id()))
+		if _folding.has(ship):
+			CapitalGunPair.raise_all(ship, _folding[ship], fold_lines(ship))
 	if out.size() < 5:
 		return
 	var fired: PackedInt32Array = out[0]

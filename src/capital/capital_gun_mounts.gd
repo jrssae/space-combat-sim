@@ -14,7 +14,7 @@ extends RefCounted
 ## - A **launcher** covers a cone round its cells' `forward`: the mount's own `arc_deg`, else half its weapon's, else a
 ##   120 deg for a missile and a fore 45 deg for a torpedo.
 ## - A **pair that turns through an arc** (`rig`, `rig_up` and `arc`, a gun's or an interceptor's; `CapitalGunArcs`) aims in the arc's
-##   own frame: round its turning axis, azimuth 0 the arc's middle.
+##   own frame: round its turning axis, azimuth 0 the arc's middle. One that `folds` lies on the hull until its ship fights.
 ## - An **interceptor** battery (M10-T13, `interceptors_of`) covers the hemisphere over its base's `up` (its elevation range),
 ##   fires its barrels in turn at what comes at its ship or a friend, and never at a ship (role `pd`).
 
@@ -93,6 +93,19 @@ static func crosses_ahead(entry: Dictionary) -> bool:
 	return bool(entry.get("crosses_ahead", false)) and entry.has("nearest_crossing_m")
 
 
+## The names of `hardpoints`' turrets that lie folded until their ship fights (`folds`), in the order the native rows hold them: the
+## guns, then the interceptors.
+static func folding(hardpoints: Dictionary) -> PackedStringArray:
+	var guns := PackedStringArray()
+	var batteries := PackedStringArray()
+	for raw: Variant in hardpoints.get("weapons", []):
+		var entry: Dictionary = raw if raw is Dictionary else {}
+		if bool(entry.get("folds", false)) and CapitalGunArcs.has_arc(entry):
+			(batteries if str(entry.get("kind", "")) == "interceptor" else guns).append(str(entry.get("name", "")))
+	guns.append_array(batteries)
+	return guns
+
+
 ## Every interceptor mount of `hardpoints` for hull `type_id`, in the file's order, as `of_hardpoints` gives the guns: its base's
 ## `up` is the axis, `forward` azimuth 0, the cone its elevation range above the base (the usual 0 to 90: a hemisphere).
 static func interceptors_of(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
@@ -150,6 +163,7 @@ static func _turning(entry: Dictionary) -> Dictionary:
 	var out: Dictionary = CapitalGunArcs.of_entry(entry)
 	if not out.is_empty():
 		out["rig"] = str(entry.get("rig", ""))
+		out["folds"] = bool(entry.get("folds", false))
 	return out
 
 

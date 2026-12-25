@@ -87,7 +87,7 @@ func pose(p_deploy: float, p_charge: float, p_next: int = 0) -> void:
 	if not is_equal_approx(p_deploy, deploy):
 		deploy = p_deploy
 		for item: Dictionary in _moving:
-			_move(item["node"], item["at"], item["motion"], deploy)
+			move(item["node"], item["at"], item["motion"], deploy)
 	if not is_equal_approx(p_charge, charge) or p_next != next_barrel:
 		charge = p_charge
 		next_barrel = p_next
@@ -129,7 +129,8 @@ static func share_of(motion: Dictionary, p_deploy: float) -> float:
 	return x * x * (3.0 - 2.0 * x)
 
 
-static func _move(target: Node3D, at: Vector3, motion: Dictionary, p_deploy: float) -> void:
+## Puts `target`, at rest `at`, where its `motion` has it at a share `p_deploy` of the deployment.
+static func move(target: Node3D, at: Vector3, motion: Dictionary, p_deploy: float) -> void:
 	var share: float = share_of(motion, p_deploy)
 	match String(motion.get("kind", "")):
 		"slide":

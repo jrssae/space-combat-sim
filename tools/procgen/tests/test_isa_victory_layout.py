@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
+from tools.procgen.assets import isa_victory as asset
 from tools.procgen.core import collision as col
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import capital_bays as bays
@@ -16,6 +18,7 @@ from tools.procgen.parts import isa_victory_guns as guns
 from tools.procgen.parts import isa_victory_hull as hull
 from tools.procgen.parts import isa_victory_source as source
 from tools.procgen.styles.isa_victory import METAL, SATIN, SHEEN, isa_victory
+from tools.procgen.tests import beam_checks
 
 ROOT = Path(__file__).resolve().parents[3]
 MARGIN_M = 3.0  # what a craft must have to spare to each side of it
@@ -48,6 +51,33 @@ class VictoryStyleTests(unittest.TestCase):
         for e in hull.ENGINES:
             (point,) = hull.engine_points(e.module)
             self.assertTrue(point.params["throat"]["square"], e.name)
+
+
+class VictoryGunTests(unittest.TestCase):
+    def test_every_beam_starts_on_the_hull(self) -> None:
+        drawn = []  # the faces alone will do, without their texture's layout and collision
+        for key, region in hull.regions().items():
+            at = np.concatenate([soup[..., :3] for _, soup in region.shells]).reshape(-1, 3)
+            mesh = SimpleNamespace(vertices=at, faces=np.arange(len(at)).reshape(-1, 3))
+            drawn.append(SimpleNamespace(part=SimpleNamespace(mesh=mesh), hardpoints=guns.points_on(key)))
+        self.assertEqual(beam_checks.check(self, asset.ASSET_ID, drawn), 9)
+
+    def test_every_turret_has_a_beam_and_folds(self) -> None:
+        points = {p.name: p for key in hull.regions() for p in guns.points_on(key)}
+        turrets = [p for p in points.values() if p.kind == cp.INTERCEPTOR]
+        self.assertEqual(len(turrets), 15)
+        for turret in turrets:
+            beam = points[f"beam_{turret.name}"]
+            self.assertTrue(turret.params["folds"], turret.name)
+            self.assertEqual((beam.kind, beam.params["turret"]), (cp.BEAM, turret.name))
+
+    def test_the_big_guns_arcs_meet_in_one_place_ahead_of_the_bow(self) -> None:
+        points = {p.name: p for key in hull.regions() for p in guns.points_on(key)}
+        seats = [p for p in points.values() if p.params.get("role") == "big_gun_arc"]
+        self.assertEqual(len(seats), 3)
+        for seat in seats:
+            np.testing.assert_allclose(np.asarray(seat.position) + seat.params["meet"], guns.BIG_GUN_MEET, atol=0.01)
+        self.assertAlmostEqual(guns.BIG_GUN_MEET[1], points["big_gun"].position[1], places=2)
 
 
 class VictoryHangarTests(unittest.TestCase):

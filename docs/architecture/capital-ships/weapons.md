@@ -12,17 +12,18 @@ src/capital/capital_beams.gd CapitalBeams: joins each CapitalShip's emitters, st
 src/capital/beam_console.gd  the `beam` command and the `beams` provider
 src/weapons/beam_draw.gd     BeamDraw: one multimesh per kind (pulsed, sustained), visual only
 assets/shaders/beam.gdshader the tube: additive, bright where it faces the eye
-assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capitals/loadouts.json (18)
+assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capitals/loadouts.json (20)
 ```
 
 - **Kinds** (T03, Q53; `docs/assets-capital.md`, "Kinds and base numbers"). A **pulsed** beam lands `damage` once on the first hull
   on its line (a twin array's barrels as one pulse); a **sustained** beam stays on for `beam_on_s` and lands `beam_dps x delta` each
-  tick on the first hull under its line. Each emitter charges (`beam_charge_s`: 0.5 s pulsed, 1 s sustained, placeholders), fires,
-  and is ready again `shot_interval_s` (the cycle) after a pulse, or the cycle less its time on after a sustained beam ends; a lower
-  rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches the cooldown. Held beams: [§22.18](flown-capital.md). The `WeaponSpec`'s new groups:
-  `weapon_id`, `role`, `weapon_trait` (Capital) and `beam_kind`, `beam_dps`, `beam_on_s`, `beam_charge_s`, `beam_range_m`,
-  `beam_width_m` (Beam); the turn is `turret_traverse_deg_s` (4 deg/s pulsed, 3 deg/s sustained), the colour `bolt_color`.
-- **Small beams** (`role` af, `Beam::small_craft`) part among the ships in reach first, whatever the brain orders.
+  tick on the first hull under its line. Each emitter charges (`beam_charge_s`: 0.5 s pulsed, 1 s sustained), fires,
+  and is ready again `shot_interval_s` (the cycle) after a pulse, or that less its time on after a sustained beam ends; a lower
+  rate of fire (`CapitalDamage.fire_rate()`, half with the bridge lost) stretches that. Held beams: [§22.18](flown-capital.md). The `WeaponSpec` has
+  `weapon_id`, `role`, `weapon_trait` and `beam_kind`, `beam_dps`, `beam_on_s`, `beam_charge_s`, `beam_range_m`,
+  `beam_width_m`; the turn is `turret_traverse_deg_s` (4 deg/s pulsed, 3 sustained), the colour `bolt_color`.
+- **Small beams** (`role` af, `Beam::small_craft`) part among the ships in reach first.
+- [Beams in turn, on turrets, and the big gun](big-gun-and-folding-turrets.md): §22.33.
 - **Mounts.** `BeamMounts` reads the hull's `hardpoints.json` `weapons[]` of kind `beam`: the place and `forward` in the body frame
   (rotating pieces at rest), the arc's half angle from the mount's `arc_deg`, else half the weapon's `arc_deg` in the loadouts, else a
   hemisphere. An anti-capital weapon's damage is multiplied by the hull's `damage_scale` (Q54). The Omega's six `ea_sweep_beam`s: two
