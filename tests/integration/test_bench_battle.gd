@@ -144,7 +144,10 @@ func _assert_mines_go_off_after_the_run(mines: MineField) -> void:
 	assert_gte(int(_read("mines.by_shot")) - int(before["mines.by_shot"]), 2, "two by a shot")
 	assert_gte(int(_read("combat.mines_struck")) - int(before["combat.mines_struck"]), 2, "the bolts stopped on them")
 	assert_gte(int(_read("mines.by_touch")) - int(before["mines.by_touch"]), 2, "two by a touch")
-	assert_gte(int(_read("mines.by_blast")) - int(before["mines.by_blast"]), gone - 4, "the rest of each group by the chain")
+	# The chain takes the rest, less any mine the battle's own shots or a second touch set off first.
+	var early: int = maxi(int(_read("mines.by_shot")) - int(before["mines.by_shot"]) - 2, 0) \
+			+ maxi(int(_read("mines.by_touch")) - int(before["mines.by_touch"]) - 2, 0)
+	assert_gte(int(_read("mines.by_blast")) - int(before["mines.by_blast"]) + early, gone - 4, "the rest of each group by the chain")
 	await _hold_player_beside(mines, home, 30)  # back where the fighters and capitals fly near
 	DebugConsole.flags.invulnerable = false
 	main.combatant.damageable.restore()
