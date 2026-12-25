@@ -1,6 +1,7 @@
 """Every free-flight ship's cockpit view against its generated hull (M10-T97, after T100 made them all flyable): nothing of the
 hull is drawn within the camera's near plane, no part of the hull right by the eye hides the view ahead, and the hull close by
 leaves most of the view open. The game draws the hull single-sided, so only faces turned towards the eye are seen; a ray's view is the nearest of those.
+A ship with an interior is held to what the game shows there (``ShipLooks``): the surfaces named "canopy" cleared, the others from both sides.
 Reads the shared ``assets/generated`` build, as the bay clearance test does."""
 
 from __future__ import annotations
@@ -32,11 +33,17 @@ def free_flight_ships() -> list[str]:
     return re.findall(r'\{"type": &"(\w+)"', SHIPS_GD.read_text(encoding="utf-8"))
 
 
+def has_interior(asset_id: str) -> bool:
+    return (ROOT / asset_id / "cockpit_interior.obj").exists()
+
+
 @cache
 def hull(asset_id: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The generated hull's triangles (corners a, b, c) and the eye, in the game's frame."""
     obj = read_obj(ROOT / asset_id / f"{asset_id}.obj")
     tri = np.asarray(obj.vertices, dtype=float)[np.asarray(obj.faces)]
+    if has_interior(asset_id):
+        tri = tri[np.array(["canopy" not in name for name in obj.face_materials])]
     eye = np.array(json.loads((ROOT / asset_id / "hardpoints.json").read_text())["cockpit_camera"]["position"], dtype=float)
     return tri, eye, tri.mean(axis=1)
 
@@ -76,7 +83,7 @@ def nearest_seen(asset_id: str, rays: np.ndarray, within_m: float) -> np.ndarray
     radius = np.linalg.norm(tri - centre[:, None, :], axis=2).max(axis=1)
     near = np.linalg.norm(centre - eye, axis=1) - radius < within_m
     t, facing = hits(tri[near], eye, rays)
-    return np.where(facing & (t < within_m), t, np.inf).min(axis=1, initial=np.inf)
+    return np.where((facing | has_interior(asset_id)) & (t < within_m), t, np.inf).min(axis=1, initial=np.inf)
 
 
 class CockpitViewTests(unittest.TestCase):

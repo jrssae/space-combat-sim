@@ -340,9 +340,9 @@ def _cabin(s: _Shell, spec: NialCockpitSpec, ring: _Ring, style: Style) -> None:
                 s.poly([_at(a, b, 0.389) * flip for a, b in ((x, y), (x + 25.0, y - 2.5), (x + 25.0, y - 22.5), (x, y - 20.0))], tile)
 
 
-def cockpit_interior(spec: NialCockpitSpec, eye: Sequence[float] | np.ndarray, style: Style) -> Mesh:
-    """The interior mesh at ``eye``: hard edges, every face towards the eye."""
-    s, ring = _Shell(), _Ring(spec)
+def window_ring(s: _Shell, spec: NialCockpitSpec, style: Style) -> _Ring:
+    """The window's ring with its plates, glyphs, lights, lamps and screens, and the plain wall round it; the eye is the origin."""
+    ring = _Ring(spec)
     lip, face, dark, wall, light = (style.material(f"cockpit_{n}") for n in ("lip", "ring", "dark", "wall", "light"))
     for a, b, material in ((spec.window, spec.lip, lip), (spec.lip, spec.face, face), (spec.face, spec.step, lip), (spec.step, spec.band, dark),
                            (spec.band, spec.wall, wall)):
@@ -357,7 +357,13 @@ def cockpit_interior(spec: NialCockpitSpec, eye: Sequence[float] | np.ndarray, s
         _arc(s, ring, 397.0, 409.0, LAMPS_DEG[name] - 3.0, LAMPS_DEG[name] + 3.0, style.material(f"cockpit_ind_{name}"), _LIFT)
     for screen in cockpit_screens(spec, np.zeros(3), (1.0, 1.0, 1.0)).values():
         _surround(s, screen, style)
-    _cabin(s, spec, ring, style)
+    return ring
+
+
+def cockpit_interior(spec: NialCockpitSpec, eye: Sequence[float] | np.ndarray, style: Style) -> Mesh:
+    """The interior mesh at ``eye``: hard edges, every face towards the eye."""
+    s = _Shell()
+    _cabin(s, spec, window_ring(s, spec, style), style)
     return s.mesh().translated(np.asarray(eye, dtype=float))
 
 
@@ -441,4 +447,4 @@ def cockpit_shade(spec: NialCockpitSpec, mesh: Mesh, eye: Sequence[float] | np.n
     return np.clip(np.round(light, 3), 0.0, 1.0)[back.ravel()]
 
 
-__all__ = ["FOCAL_PX", "LAMPS_DEG", "LIGHTS_DEG", "NIAL_COCKPIT", "NialCockpitSpec", "cockpit_interior", "cockpit_screens", "cockpit_shade"]
+__all__ = ["FOCAL_PX", "LAMPS_DEG", "LIGHTS_DEG", "NIAL_COCKPIT", "NialCockpitSpec", "cockpit_interior", "cockpit_screens", "cockpit_shade", "window_ring"]

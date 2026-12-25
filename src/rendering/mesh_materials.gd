@@ -50,6 +50,13 @@ const COCKPIT_GLOW: Dictionary = {
 	"bk_cockpit_chart": Color(0.485, 0.735, 0.60),
 	"bk_cockpit_amber": Color(0.93, 0.83, 0.565),
 	"bk_cockpit_rim": Color(0.585, 0.81, 0.665),
+	# The Flyer's cool lights, yellow bars, orange screens and the amber inlay of its window's ring.
+	"mf_cockpit_light": Color(0.81, 0.895, 1.0),
+	"mf_cockpit_yellow": Color(0.70, 0.55, 0.19),
+	"mf_cockpit_flame": Color(0.90, 0.36, 0.07),
+	"mf_cockpit_core": Color(0.96, 0.62, 0.22),
+	"mf_cockpit_amber": Color(0.55, 0.34, 0.12),
+	"mf_cockpit_orange": Color(0.40, 0.19, 0.07),
 	"bf_cockpit_green": Color(0.046, 0.078, 0.055),
 	"bf_cockpit_green_dim": Color(0.010, 0.018, 0.012),
 	"bf_cockpit_dark": Color(0.002, 0.004, 0.003),
@@ -65,7 +72,7 @@ const COCKPIT_GLOW: Dictionary = {
 ## Cockpit surfaces drawn as a flat colour, whatever lights the cabin: the round lamps and the screens' rims.
 const COCKPIT_UNLIT: Array[String] = ["ef_cockpit_lamp", "ef_cockpit_rim", "ef_bolt_cockpit_amber", "ef_bolt_cockpit_rim", "nl_cockpit_light"]
 ## Cockpits whose meshes carry their light in their vertex colors, by the start of their materials' names: drawn with `COCKPIT_SHADE`.
-const COCKPIT_SHADED: Array[String] = ["bk_cockpit_", "ec_cockpit_", "fz_cockpit_", "nl_cockpit_", "st_cockpit_"]
+const COCKPIT_SHADED: Array[String] = ["bk_cockpit_", "ec_cockpit_", "fz_cockpit_", "mf_cockpit_", "nl_cockpit_", "st_cockpit_"]
 const COCKPIT_SHADE: Shader = preload("res://src/rendering/cockpit_shade.gdshader")
 const COCKPIT_SHADE_GLOW: float = 0.3  # of its paint, what such a surface shows with every lamp out
 

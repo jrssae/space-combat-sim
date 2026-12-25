@@ -24,12 +24,16 @@ import numpy as np
 from ..core import civilian as cv
 from ..core.color import capture_albedo
 from ..core.context import AssetOutputs, BuildContext
+from ..core.geometry import Mesh
 from ..core.portable_math import hypot
 from ..core.seams import FULL, MAJOR, Hexes, SeamLayout
 from ..core.textures import Marking
 from ..parts import Part
 from ..parts import minbari_flyer as mp
+from ..parts import minbari_flyer_cockpit as cockpit
+from ..parts.cabin_kit import cleared
 from . import minbari_flyer_pattern as mfp
+from ..styles import Style
 from ..styles.minbari_flyer import DEFAULT_OPTION, GLASS_RIM_SRGB, Look, looks
 from .ea_shuttles import NAV_CLEARANCE_M, Craft, Muzzle, Port, build_craft, no_docks
 
@@ -44,6 +48,7 @@ BLADE_NOSE = (mp.BLADE_NOSE[0], 0.0, mp.BLADE_NOSE[2], mp.THRUSTER_HOLE_R)
 VECTOR_UP_DEG, VECTOR_IN_DEG, VECTOR_OUT_DEG = 85.0, 80.0, 20.0
 INNER_PORT_R = 0.27
 FINS = ("blade_r", "blade_l", "spindle_r", "spindle_l")  # the darker blue on the stills
+IN_CABIN = ("body", mp.CANOPY)  # the pieces round the cabin
 CROSSBAR = "crossbar"  # bright blue above and below, its bands in darker blues without the purple
 GLASS_RIM_FROM = 0.3  # the share of the dome's radius where the glass starts to lighten
 GLASS_RIM_COVER = 0.8  # how much of the rim's lighter tint shows at the very edge
@@ -190,9 +195,20 @@ def joints(by_name: dict[str, Part]) -> dict[str, np.ndarray]:
             "crossbar": np.array([0.0, 0.0, 32.4]), "spindle_r": spindle, "spindle_l": spindle * np.array([-1.0, 1.0, 1.0])}
 
 
-CRAFT = Craft(ASSET_ID, 0.25, ("body", "bow", "tail", "crossbar", "spindle_l", "spindle_r"), looks()[DEFAULT_OPTION], mp.assemble, dress,
+def assemble(style: Style) -> list[cv.Piece]:
+    """The ship's pieces; the fuselage with its petals, which the cabin stands in, is left out of the cockpit view as its glass is."""
+    return [replace(p, part=replace(p.part, mesh=cleared(p.part.mesh))) if p.name in IN_CABIN else p for p in mp.assemble(style)]
+
+
+def cabin(eye: np.ndarray) -> tuple[Mesh, np.ndarray, dict[str, dict]]:
+    """The cabin round the pilot's eye (body frame), looking out through the nose's glass: its mesh, its light, its screens."""
+    mesh, light = cockpit.lit(cockpit.interior(eye, cockpit.style()), eye)
+    return mesh, light, cockpit.screens(eye)
+
+
+CRAFT = Craft(ASSET_ID, 0.25, ("body", "bow", "tail", "crossbar", "spindle_l", "spindle_r"), looks()[DEFAULT_OPTION], assemble, dress,
               0.0, (("l", "left", "spindle_l", 0.3), ("r", "right", "spindle_r", 0.3)), 0.0, BLADE_NOSE, ports, lights, joints,
-              no_docks, muzzles=muzzles)  # fmt: skip
+              no_docks, muzzles=muzzles, cabin=cabin)  # fmt: skip
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

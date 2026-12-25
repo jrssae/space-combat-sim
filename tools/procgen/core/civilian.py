@@ -271,7 +271,9 @@ def write_cabin(out_dir: Path, hardpoints: dict[str, Any], cabin: Mesh, light: n
                 comments: Sequence[str] = ()) -> list[Path]:
     """The cabin the cockpit view shows as ``cockpit_interior.obj``, its light (``parts/cabin_light.py``) in the vertex colors as its square
     root, which keeps the dark steps fine in 8 bits; its dash's screens go into ``hardpoints``."""
-    hardpoints["screens"] = {name: {**{key: r(screen[key]) for key in ("center", "size", "normal", "up")}, "corner": round(float(screen["corner"]), 5)}
+    hardpoints["screens"] = {name: {**{key: r(screen[key]) for key in ("center", "size", "normal", "up")}, "corner": round(float(screen["corner"]), 5),
+                                    **({"tint": r(screen["tint"])} if "tint" in screen else {}),
+                                    **({"texels_per_m": round(float(screen["texels_per_m"]), 1)} if "texels_per_m" in screen else {})}
                              for name, screen in screens.items()}  # fmt: skip
     return write_obj(Path(out_dir) / "cockpit_interior.obj", cabin, "cockpit_interior", tuple(comments), colors=np.sqrt(light))
 
