@@ -390,3 +390,8 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q418 | The Starfury (2026-12-25, T129) | The maintainer: the new cockpit (dark corner lamps, the view down) is **approved**; **the hull stays as it is**; "fix the **maneuvering thruster locations**": the jets leave the two side nozzles of each engine pod, one up or down and one outboard, not the claws' clamps |
 | Q419 | Lights off (2026-12-25, T224) | The maintainer: T224 is **closed** |
 | Q420 | The raider carrier without engines, and the Panama ahead (2026-12-25, T230) | The maintainer saw it on a computer-flown raider carrier: its engines destroyed, it still turned and took a new course at full thrust. The Panama pulls 4 m/s2 ahead; the Asimov's turning rate comes down |
+| Q421 | Babylon 5's guns and big ships (2026-12-25, T233, T157) | The maintainer: yes, they fire at hostile capital ships, "**especially the capital gun** which is intended for big ships"; tuned in T90 |
+| Q422 | The Warlock in the show (2026-12-25, T24) | The maintainer brought three stills: its six engines burn with **red plumes, not white**; the forward bay glows amber with three lamps and a red lamp on its hood; the outline shows fine masts, turrets, and lattice |
+| Q423 | Shadow fighter's cockpit web (2026-12-25, T41) | The maintainer: the web at **10 %**, as built |
+| Q424 | Shadow scout's skin (2026-12-25, T41) | The maintainer: the battlecrab's skin, only smaller, is right |
+| Q425 | Shadow scout's HUD words (2026-12-25, T41) | The maintainer: IN ARC and OUT OF ARC stay |
