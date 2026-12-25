@@ -41,6 +41,7 @@ func test_every_tier_draws_with_the_station_hull_material() -> void:
 			assert_not_null(material.get_shader_parameter(StringName(key + "_map")), "%s %s" % [surface["name"], key])
 		# The reference model's atlas holds all its plating: no detail tiles over it.
 		assert_false(material.get_shader_parameter(&"tiles"), "%s draws its atlas alone" % surface["name"])
+		assert_true(material.get_shader_parameter(&"lacquered"), "%s: its blue plates shine one by one" % surface["name"])
 		for key: String in StationHullMaterial.TILE_KEYS:
 			assert_null(material.get_shader_parameter(StringName(key + "_map")), "%s has no %s" % [surface["name"], key])
 

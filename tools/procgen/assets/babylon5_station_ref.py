@@ -89,7 +89,10 @@ FRAME_PLANES_8K = {
 # The hull's paint, from the T24 references: the model's grey three times as bright and its blue a violet blue, which reads blue
 # in the shade and violet in the warm sun, as the references do. The Cobra bays' map, lit white by its floods, brightens less;
 # their doors' panelling takes the same paint. The solar panels keep their own colours.
-HULL_PAINT = maps_.Paint(gain=3.0, hue=246.0, sat=0.38, blue_share=0.8)
+# In the show a broad white glint slides over the blue bands and breaks up plate by plate, over the plates the map draws: about half
+# of them are lacquered, their neighbours dull. The grey is matte.
+BAND_GLOSS = maps_.Gloss(spec=(0.19, 0.34), rough=(0.85, 0.42))
+HULL_PAINT = maps_.Paint(gain=3.0, hue=246.0, sat=0.38, blue_share=0.8, gloss=BAND_GLOSS)
 BAY_PAINT = maps_.Paint(gain=1.5, hue=246.0, sat=0.38, blue_share=0.8)
 
 # The atlases: the model's maps at their own size. The widest cell is padded to a multiple of 2 048 so every mip level stays whole.
@@ -111,7 +114,7 @@ LOW_SHRINK = 2  # the low texture set is a mip level down, as the capitals' is
 ORM_SHRINK = 2  # the ORM map (occlusion, roughness, metal) is a mip level below the color map in both sets: it changes slowly
 LAMP_STRENGTH = 3.0
 # The hull draws with the station's hull shader, which sums the station's floods, its detail tiles off: the atlas holds the plating.
-STATION_SHADER = {"shader": "station", "tiles": False}
+STATION_SHADER = {"shader": "station", "tiles": False, "lacquer": True}
 MAP_BUDGET_MB = 320.0  # one texture set as imported, as the 8 km station's
 # Far away: one level a piece, from ``FAR_FROM_M`` out to the far dot. The station is still several hundred pixels long there, so
 # the level is smooth and wears the hull's own shader: about 40 000 triangles a piece, up to twice that while its outline misses.

@@ -264,6 +264,9 @@ manifest pieces.<p>.mesh.tiers[]      name, sections, texel_m, atlas_px, area_m2
   border is a seam, so nothing repeats visibly and neighbours meet on a seam; `textureGrad` keeps the mip level continuous.
   Texels a bake marks in the ORM map's unused occlusion channel (a style's `planar_detail`; no asset sets it now) take the tiles flat in their own facet instead, so the plating is not sheared. The clear coat follows the atlas's
   roughness only, so the sun's glint stays one sheen.
+- **The blue bands' lacquer.** About half of the blue plates the reference model's map draws are lacquered, their neighbours dull
+  (`BAND_GLOSS`, `station_ref_maps.lacquer`), so the sun's glint runs broad and white over a band and breaks up plate by plate, as in
+  the show; the grey stays matte. The lacquer is the ORM map's red, read where `world_detail` says `lacquer`.
 - **Two sets at full resolution.** `settings.texture_detail` swaps the atlas (`detail.low`, the layouts' major seams only) and the
   fine tile (`world_detail.low`, the mosaic without relief); the panel tile is shared. Both sets keep full resolution (the
   maintainer: no blur at low). Only the set in use is loaded: its maps take 308.7 MB as imported, against a budget of 320 MB

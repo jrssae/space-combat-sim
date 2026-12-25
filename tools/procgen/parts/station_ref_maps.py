@@ -6,8 +6,8 @@ one atlas per piece.
 * **Paint** (``Paint``, ``repaint``): a colour map can be repainted, its grey brighter and its blue paint moved to another hue, from
   the T24 references. Under the game's warm key star and white ambient, the model's own blue (pure blue, R = G) read lavender in
   the sun and blue in the shade; a violet blue reads as the references do in both.
-* **ORM** comes from the specular maps (``orm_from_spec``): shinier paint is smoother and more metallic. No occlusion: the model
-  has none of its own.
+* **ORM** comes from the specular maps (``orm_from_spec``): shinier paint is smoother and more metallic. The blue paint can be lacquered plate by
+  plate (``Gloss``, kept in the red channel, as the model has no occlusion of its own).
 * **Glow.** The model's lamps and windows are plain emitting materials without a texture. Each gets a swatch of its colour in a
   free corner of the atlas, on the colour map (dimmed) and on a small glow map that is black everywhere else.
 * **Normal** is a flat tile: the model comes without normal maps.
@@ -47,14 +47,26 @@ LUMA = np.array([0.2126, 0.7152, 0.0722])  # linear luminance (Rec. 709)
 
 
 @dataclass(frozen=True)
+class Gloss:
+    """How blue paint shines, plate by plate: up to the specular value ``spec[0]`` (0 to 1) a plate is dull, from ``spec[1]`` lacquered,
+    with the roughness ``rough`` names for each. Its lacquer is kept in the ORM map's red (255 none, 0 full), which the station's
+    shader reads (``world_detail``'s ``lacquer``). Its metal, and so its colour away from a glint, stays."""
+
+    spec: tuple[float, float]
+    rough: tuple[float, float]
+
+
+@dataclass(frozen=True)
 class Paint:
     """A colour map's repaint: its grey ``gain`` times as bright (linear); its blue paint the colour of ``hue`` (degrees) at HSV
-    saturation ``sat``, ``blue_share`` as bright as the new grey. Both keep the map's own light and dark."""
+    saturation ``sat``, ``blue_share`` as bright as the new grey. Both keep the map's own light and dark. ``gloss`` is the blue
+    paint's, if it shines otherwise than the grey."""
 
     gain: float
     hue: float
     sat: float
     blue_share: float
+    gloss: Gloss | None = None
 
 
 @dataclass(frozen=True)
@@ -104,6 +116,17 @@ def atlas_uvs(plan: AtlasPlan, mesh: FbxMesh) -> np.ndarray:
     return out
 
 
+def _ease(x: np.ndarray, ends: tuple[float, float]) -> np.ndarray:
+    """0 below the first end, 1 above the second, eased between them."""
+    t = np.clip((x - ends[0]) / (ends[1] - ends[0]), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def blueness(srgb: np.ndarray) -> np.ndarray:
+    """How far each pixel (sRGB, 0 to 1) is blue paint, 0 to 1: by how much bluer than red or green it is."""
+    return _ease(srgb[..., 2] - np.maximum(srgb[..., 0], srgb[..., 1]), BLUE_EDGES)
+
+
 def orm_from_spec(spec: np.ndarray, frame: np.ndarray | None = None) -> np.ndarray:
     """The ORM map of an 8-bit specular map; ``frame`` (8 bits, black on glass) lays the cells' glass over it."""
     g = np.minimum(spec / 255.0 / SPEC_FULL, 1.0).astype(np.float32)
@@ -115,6 +138,19 @@ def orm_from_spec(spec: np.ndarray, frame: np.ndarray | None = None) -> np.ndarr
     out = np.full((*spec.shape, 3), 255, dtype=np.uint8)
     out[..., 1] = np.rint(rough * 255.0)
     out[..., 2] = np.rint(metal * 255.0)
+    return out
+
+
+def lacquer(orm: np.ndarray, spec: np.ndarray, image: np.ndarray, gloss: Gloss) -> np.ndarray:
+    """``orm`` with the blue paint of the colour map ``image`` shining as ``gloss`` says; the grey as it was."""
+    out = orm.copy()
+    for y in range(0, image.shape[0], 512):
+        rows = slice(y, y + 512)
+        blue = blueness(image[rows].astype(np.float32) / 255.0)
+        shine = _ease(spec[rows].astype(np.float32) / 255.0, gloss.spec)
+        rough = gloss.rough[0] + (gloss.rough[1] - gloss.rough[0]) * shine
+        out[rows, :, 0] = np.rint((1.0 - blue * shine) * 255.0)
+        out[rows, :, 1] = np.rint((1.0 - blue) * orm[rows, :, 1] + blue * rough * 255.0)
     return out
 
 
@@ -131,8 +167,7 @@ def repaint(image: np.ndarray, paint: Paint) -> np.ndarray:
     blue = blue_paint(paint)
     for y in range(0, image.shape[0], 512):
         s = image[y : y + 512].astype(np.float32) / 255.0
-        t = np.clip((s[..., 2] - np.maximum(s[..., 0], s[..., 1]) - BLUE_EDGES[0]) / (BLUE_EDGES[1] - BLUE_EDGES[0]), 0.0, 1.0)
-        w = (t * t * (3.0 - 2.0 * t))[..., None]
+        w = blueness(s)[..., None]
         x = srgb_to_linear(s)
         mixed = (1.0 - w) * x * paint.gain + w * blue * ((x @ LUMA)[..., None] / BLUE_Y)
         out[y : y + 512] = np.rint(linear_to_srgb(mixed) * 255.0).astype(np.uint8)
@@ -201,7 +236,11 @@ def build_maps(plan: AtlasPlan, textures: Path, meshes: Sequence[FbxMesh], shrin
             into = (slice(y, y + size[1]), slice(x, x + size[0]))
             colour = _picture(textures / cell.colour, size, "RGB")
             albedo[into] = fill_gutters(repaint(colour, cell.paint) if cell.paint else colour, mask)
-            orm[into] = fill_gutters(orm_from_spec(_picture(textures / cell.spec, size, "L"), frame), mask)
+            spec = _picture(textures / cell.spec, size, "L")
+            finish = orm_from_spec(spec, frame)
+            if cell.paint and cell.paint.gloss:
+                finish = lacquer(finish, spec, colour, cell.paint.gloss)
+            orm[into] = fill_gutters(finish, mask)
             empty[into] = False
     for image in (albedo, orm):  # the cells' surroundings, so no edge darkens toward black
         image[empty] = np.rint(image[~empty].mean(axis=0))
@@ -216,5 +255,5 @@ def build_maps(plan: AtlasPlan, textures: Path, meshes: Sequence[FbxMesh], shrin
     return {"albedo": albedo, "normal": normal, "orm": orm, "emissive": glow}
 
 
-__all__ = ["AtlasPlan", "GLOW_SHRINK", "Lamp", "Paint", "Source", "atlas_uvs", "blue_paint", "build_maps", "covered", "fill_gutters",
-           "orm_from_spec", "repaint"]
+__all__ = ["AtlasPlan", "GLOW_SHRINK", "Gloss", "Lamp", "Paint", "Source", "atlas_uvs", "blue_paint", "blueness", "build_maps", "covered",
+           "fill_gutters", "lacquer", "orm_from_spec", "repaint"]

@@ -3,7 +3,7 @@ extends RefCounted
 ## The station hull's material (M7-T24, D72): one tier's atlas with the station's two detail tiles over it (`station_hull.gdshader`).
 ## A surface whose `world_detail` says `shader: station` draws with it; `settings.texture_detail` swaps both the atlas and the fine
 ## tile between the sets, as the ships' maps swap. `tiles: false` there draws the atlas alone (the reference model, whose atlas holds
-## all its plating), so its hull still takes the station's floods.
+## all its plating), so its hull still takes the station's floods. `lacquer: true`: the ORM map's red holds the paint's lacquer.
 
 const SHADER: Shader = preload("res://assets/shaders/station_hull.gdshader")
 ## The atlas maps a set replaces, and the tiles' maps (the shader's `<key>_map`); the panel tile is the same in both sets.
@@ -28,6 +28,7 @@ static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	material.set_shader_parameter(&"fine_tile_m", float(detail.get("fine_tile_m", 16.0)))
 	material.set_shader_parameter(&"panel_tile_m", float(detail.get("panel_tile_m", 128.0)))
 	material.set_shader_parameter(&"tiles", bool(detail.get("tiles", true)))
+	material.set_shader_parameter(&"lacquered", bool(detail.get("lacquer", false)))
 	var emissive_file: String = String(surface.get("emissive", ""))
 	if not emissive_file.is_empty():
 		material.set_shader_parameter(&"emissive_map", _texture(dir.path_join(emissive_file)))
