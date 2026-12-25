@@ -8,6 +8,9 @@ Part of [Factions and capital ships](../capital-ships.md): a carrier's hangar: l
 src/capital/capital_hangar.gd       CapitalHangar (extends HangarBays in `hangar_bays.gd`, which extends CarrierDock; a child of the CapitalShip): stock, wings, bays, recovery
 src/capital/hangar_rules.gd         HangarRules, pure: the hull's options, wing sizes, the next wing, calm, hurt, the jump's wait
 src/capital/bay_berths.gd           BayBerths, pure: a hull's bays as CarrierCradles (lanes on a lift, at a hall's back, mid-hall)
+src/capital/hangar_stands.gd        HangarStands: craft that wait in sight beside their lanes (the Victory's Starfuries)
+src/capital/lane_bend.gd            LaneBend, pure: a lane that turns on its way out; its curve is dock_kernels/lane.rs
+src/capital/hangar_fittings.gd      HangarFittings: a bay's lining as a model of its own, and which of its parts the sun reaches
 src/capital/bay_elevator.gd         BayElevator, pure: a bay's hidden lift (up, sinking, down, rising, lowering, returning)
 src/capital/bay_elevator_node.gd    BayElevatorNode: the lift's deck plate and the dark well in the floor
 src/capital/hangar_console.gd       the `hangar` command and the `hangars` provider
@@ -37,7 +40,13 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   mid-hall (the Hyperion's single-fury bays, Q58).
   A bay with `break_up` (the G'Quan's halls, whose lanes lie between its lasers: 1 up from the upper, -1 down from the lower, Q243; the Stormfalcon's, down from under its bow)
   sends each launch off to that side at `BayHolds.BREAK_DEG` (40 to 70 degrees) as soon as it is let go, and its craft coming home wait
-  on that side and come in from there, so none crosses the beams. A bay takes its `craft` and any its `poses` name (the Kestrel).
+  on that side and come in from there, so none crosses the beams.
+  A bay with a `lane` (the Victory's: `bend_m` ahead of its mouth, `out`, `round_m`) has lanes that turn there: rows, approach points, visitors and
+  waiting places all follow the curve (`CarrierCradles.lane_point`, `Row::bend`). A berth in `berth_alone` needs the whole mouth, so no other lane of
+  the bay is used with it. A berth with a `berth_run_m` below 0 lies on the open deck ahead of the door and does not wait for it; `berth_stands` are
+  the places beside its lane where its craft stand in sight. A launch empties one and comes over into the lane in `LIFT_S` (`Row::stand`), a landing fills
+  one; `match_stands` keeps them in step with the stock. A carrier with a big gun sends nobody out and lets nobody in while it takes the
+  ship's power (`held_back`). A bay takes its `craft` and any its `poses` name (the Kestrel).
 - **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a
   `TrafficControl` (`traffic`, label `<ship> hangar` or `<ship> pads`, on the `atc` console) with `HangarTraffic` rules; no
   bay keeps a queue of its own. A launch order is one ticket of craft still to be made (`TrafficControl.ask_unmade`): a

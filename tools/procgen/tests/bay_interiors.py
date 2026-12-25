@@ -4,6 +4,7 @@ hull's own glb, so the game keeps the sun out of them."""
 from __future__ import annotations
 
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -34,15 +35,18 @@ def _centroids(path: Path, opaque_only: bool = False) -> np.ndarray:
     return np.concatenate(tris) if tris else np.zeros((0, 3))
 
 
-def check(test: unittest.TestCase, out_dir: Path, manifest: dict[str, Any], hp: dict[str, Any], bay_count: int) -> None:
-    """Every bay's hall is in the hull's ``interior_file`` and nowhere in its own glb, and nothing else is."""
+def check(test: unittest.TestCase, out_dir: Path, manifest: dict[str, Any], hp: dict[str, Any], bay_count: int,
+          roofed: Callable[[np.ndarray], np.ndarray] | None = None) -> None:
+    """Every bay's hall is in the hull's ``interior_file`` and nowhere in its own glb, and nothing else is but what is ``roofed`` (points in
+    the body frame)."""
     entry = manifest["pieces"]["hull"]["mesh"]
     listed = halls(hp)
     test.assertEqual(len(listed), bay_count)
     test.assertEqual(entry.get("interior_file"), f"{manifest['asset_id']}_interior.glb")
     inner = _centroids(out_dir / entry["interior_file"])
     test.assertEqual(len(inner), entry["interior_triangles"])
-    test.assertTrue(np.all(bays.inside_halls(listed, inner)), "only the halls' faces are on the interior layer")
+    held = bays.inside_halls(listed, inner) | (roofed(inner) if roofed is not None else False)
+    test.assertTrue(np.all(held), "only the halls' faces are on the interior layer")
     for hall in listed:
         test.assertGreaterEqual(int(bays.inside_halls([hall], inner).sum()), MIN_FACES, f"{hall.name}'s walls, deck and back")
     outer = _centroids(out_dir / entry["file"], opaque_only=True)

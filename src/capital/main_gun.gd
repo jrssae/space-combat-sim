@@ -35,6 +35,7 @@ const LIGHT_ENERGY: float = 90.0
 const LIGHT_RANGE_M: float = 4200.0
 const LIGHT_FALLOFF: float = 0.5
 const PHASE_CHARGING: int = 1
+const PHASE_FIRING: int = 2
 const PHASE_COOLING: int = 3
 
 var ship: CapitalShip = null
@@ -46,6 +47,7 @@ var hold: float = 0.0
 ## Its shot has left the ship without power, and it is not back yet.
 var out: bool = false
 
+var _phase: int = 0
 var _meet: Vector3 = Vector3.ZERO
 var _since_shot_s: float = INF
 var _ready_share: float = 1.0
@@ -103,6 +105,7 @@ func _exit_tree() -> void:
 ## What the gun does this tick, from its row: the phase it is in with `timer` left of it, and how much of the pilot's hold is done.
 func follow(phase: int, timer: float, p_hold: float, delta: float) -> void:
 	hold = p_hold
+	_phase = phase
 	charge = clampf(1.0 - timer / maxf(spec.beam_charge_s, 0.001), 0.0, 1.0) if phase == PHASE_CHARGING else 0.0
 	_ready_share = clampf(1.0 - timer / maxf(spec.shot_interval_s, 0.001), 0.0, 1.0) if phase == PHASE_COOLING else 1.0
 	_since_shot_s += delta
@@ -120,6 +123,11 @@ func fired(from: Vector3, to: Vector3) -> void:
 	var recovery: CapitalRecovery = CapitalRecovery.of(ship.get_parent())
 	if recovery != null:
 		recovery.shock(ship, spec.blackout_s)
+
+
+## Whether it charges or fires, or its ship is still without power after it.
+func is_firing() -> bool:
+	return out or _phase == PHASE_CHARGING or _phase == PHASE_FIRING
 
 
 ## The seconds until the ship has its power back, 0 while it has it.

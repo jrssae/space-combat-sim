@@ -180,7 +180,7 @@ func look_point_for(craft: Ship) -> Variant:
 		DockVisit.State.APPROACH, DockVisit.State.LANE:
 			return mated.origin
 		DockVisit.State.LAUNCHING:
-			return mated.origin + (ship.global_basis * ports.outs[int(entry["port"])]).normalized() * AutopilotLook.AHEAD_M
+			return mated.origin + ship.global_basis * ports.lane_at(int(entry["port"]), AutopilotLook.AHEAD_M).origin
 	return ship.global_position
 
 
@@ -412,16 +412,16 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 			if bool(entry["berth"]):
 				if visit.state == DockVisit.State.LANE and _cleared(entry):
 					set_excepted(entry, true)  # the lane runs through the mouth with metres to spare: flown true, not felt out
-			elif _along(craft.global_position, mated, int(entry["port"])) <= float(options["final_m"]):
+			elif ports.along_of(int(entry["port"]), craft.global_position - mated.origin, ship.global_basis) <= float(options["final_m"]):
 				set_excepted(entry, true)  # the locks meet within centimetres
 		DockVisit.State.INSIDE:
 			_hold(craft, mated)
 		DockVisit.State.LAUNCHING:
 			var release_m: float = float(options["bay_release_m"] if bool(entry["berth"]) else options["release_m"])
 			if bool(entry["berth"]) and not ship.damage.has_power() and not _cleared(entry):  # its door never opens: let out past it
-				craft.global_position = mated.origin + ship.global_basis * ports.outs[int(entry["port"])] * (release_m + 1.0)
+				craft.global_position = mated.origin + ship.global_basis * ports.lane_at(int(entry["port"]), release_m + 1.0).origin
 				craft.reset_physics_interpolation()
-			if _along(craft.global_position, mated, int(entry["port"])) >= release_m:
+			if ports.along_of(int(entry["port"]), craft.global_position - mated.origin, ship.global_basis) >= release_m:
 				var port: int = int(entry["port"])
 				var turned_back: bool = bool(entry["turned_back"])
 				visit.enter(DockVisit.State.DONE)
@@ -446,8 +446,12 @@ func _command(entry: Dictionary) -> FlightCommand:
 	var hull: Transform3D = ship.global_transform
 	var mated: Transform3D = hull * (entry["mate"] as Transform3D)
 	var velocity: Vector3 = craft.linear_velocity - ship.linear_velocity
-	var out: Vector3 = hull.basis * ports.outs[port]
-	var nose: Vector3 = -mated.basis.z
+	var out_m: float = ports.along_of(port, craft.global_position - mated.origin, hull.basis)
+	var lane: Transform3D = ports.lane_at(port, out_m) if ports.bends[port] != null else Transform3D.IDENTITY  # where it turns, its line here
+	var lies: Basis = hull.basis * lane.basis * (entry["mate"] as Transform3D).basis
+	var on_lane: Vector3 = mated.origin + hull.basis * lane.origin
+	var out: Vector3 = hull.basis * (lane.basis * ports.outs[port])
+	var nose: Vector3 = -lies.z
 	match visit.state:
 		DockVisit.State.APPROACH:
 			var way: DockKeepOut = entry["way"]
@@ -456,23 +460,18 @@ func _command(entry: Dictionary) -> FlightCommand:
 			return DockAutopilot.approach(craft.global_position, velocity, craft.global_basis, hull * target,
 					float(options["approach_mps"]), arrive, entry["cautious"])
 		DockVisit.State.LANE:
-			var lined_up: bool = ShipDockRules.aligned(craft.global_basis, nose, mated.basis.y, options) \
+			var lined_up: bool = ShipDockRules.aligned(craft.global_basis, nose, lies.y, options) \
 					and (not bool(entry["berth"]) or _cleared(entry))
-			var speed: float = ShipDockRules.lane_speed(_along(craft.global_position, mated, port), lined_up,
+			var speed: float = ShipDockRules.lane_speed(out_m, lined_up,
 					ShipDockRules.brake_mps2(nose.dot(-out), capability), options)
-			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, mated.origin, -out, speed, capability,
-					PilotSteering.align_roll(craft.global_basis, mated.basis.y, capability.rate_max_rad), nose, true)
+			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, on_lane, -out, speed, capability,
+					PilotSteering.align_roll(craft.global_basis, lies.y, capability.rate_max_rad), nose, true)
 		DockVisit.State.LAUNCHING:
 			var leaves: bool = not bool(entry["berth"]) or _cleared(entry)
-			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, mated.origin, out,
+			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, on_lane, out,
 					float(options["lane_mps"]) if leaves else 0.0, capability,
-					PilotSteering.align_roll(craft.global_basis, mated.basis.y, capability.rate_max_rad), nose)
+					PilotSteering.align_roll(craft.global_basis, lies.y, capability.rate_max_rad), nose)
 	return FlightCommand.new()
-
-
-# How far out of its mated place the craft stands along the collar's axis, m.
-func _along(at: Vector3, mated: Transform3D, port: int) -> float:
-	return (at - mated.origin).dot(ship.global_basis * ports.outs[port])
 
 
 # Whether a berth's visitor may fly through the mouth now: the mouth is its own (one craft at a time, the hangar's or a
@@ -480,7 +479,8 @@ func _along(at: Vector3, mated: Transform3D, port: int) -> float:
 func _cleared(entry: Dictionary) -> bool:
 	var bay: String = ports.bays[int(entry["port"])]
 	if not bool(entry["passing"]):
-		if not rules.mouth_free(entry):
+		var hangar: CapitalHangar = CapitalHangar.of(ship)
+		if not rules.mouth_free(entry) or (hangar != null and hangar.held_back()):
 			return false
 		entry["passing"] = true
 		tell_hangar(entry, true)

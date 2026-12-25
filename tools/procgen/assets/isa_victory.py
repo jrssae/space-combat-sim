@@ -7,12 +7,14 @@ and windows are ``parts/isa_victory_paint.py``'s, its guns ``parts/isa_victory_g
 * 4 green beams locked ahead in the forward pod and 4 looking back from the stern plate;
 * the big gun's places: the three wing-tip pods' noses and the forward pod's middle barrel;
 * 15 turrets, folded until a fight, each with a beam between two interceptor barrels;
-* 1 hangar in the ventral pod's aft end, ``parts/isa_victory_bay.py``'s; the slats over it are its door.
+* 1 hangar in the blade under the neck, ``parts/isa_victory_bay.py``'s, with a deck before it and a door of two leaves
+  (``parts/isa_victory_door.py``), lined with frames, lamps and places for its fighters (``parts/isa_victory_fittings.py``).
 
 The drive is gravitic: a blue-white light on each wing-tip pod's aft face, which the game draws; the maps are dark there.
 
-Sections: bow (the forward pod), neck, spine (the ventral blade and the dorsal housing), core (the lower hull, the reactor), stern, bridge
-(the disc), upper body, bay (the ventral pod), and the upper wing and the two lower ones, each with its pod.
+Sections: bow (the forward pod), neck, bay (the ventral blade's fore part: the deck and the hangar), spine (the rest of the blade and the
+dorsal housing), core (the lower hull, the reactor), stern, bridge (the disc), upper body, belly (the ventral pod), and the upper wing and the
+two lower ones, each with its pod.
 
 Options: ``spacing``, ``atlas_px``, ``detail_px``, ``far_mesh`` (``core/capital.build``) and the turret's ``model_atlas_px``.
 """
@@ -33,7 +35,9 @@ from ..core.textures import Marking
 from ..parts import capital as cp
 from ..parts import capital_gun_rigs as rigs
 from ..parts import isa_victory_bay as bay
+from ..parts import isa_victory_door as door
 from ..parts import isa_victory_far as far
+from ..parts import isa_victory_fittings as fittings
 from ..parts import isa_victory_guns as guns
 from ..parts import isa_victory_hull as hull
 from ..parts import isa_victory_paint as paint
@@ -51,12 +55,13 @@ BLAST_J = 5.0e6 * 9000.0  # the reactor's: 5e6 J a point of D0
 SECTIONS = (
     cap.Section("bow", "structure", 0.12),
     cap.Section("neck", "structure", 0.08),
-    cap.Section("spine", "structure", 0.08),
+    cap.Section("bay", "hangar", 0.05),
+    cap.Section("spine", "structure", 0.04),
     cap.Section("core", "reactor", 0.18, BLAST_J),
     cap.Section("stern", "structure", 0.08),
     cap.Section("bridge", "bridge", 0.05),
     cap.Section("upper_body", "structure", 0.10),
-    cap.Section("bay", "hangar", 0.06),
+    cap.Section("belly", "structure", 0.05),
     cap.Section("wing_top", "structure", 0.05),
     cap.Section("pod_top", "engine", 0.05),
     cap.Section("wing_r", "structure", 0.04),
@@ -118,6 +123,7 @@ def spec() -> cap.CapitalSpec:
                "the seats `big_gun_pod_*` are where the big gun's arcs leave, `meet` the way from each to where they meet ahead of its barrel",
                "a turret's first barrel is a beam's (`beam_turret_*`), the other two are interceptors"),
         markings=markings(),
+        indoors={cap.HULL_PIECE: bay.indoors},
         mass_off_axis=True,
     )  # fmt: skip
 
@@ -134,7 +140,9 @@ def build(ctx: BuildContext) -> AssetOutputs:
     data = json.loads(hardpoints.read_text(encoding="utf-8"))
     data["chase_anchor"]["position"] = list(CHASE_ANCHOR)
     hardpoints.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
-    files = far_mesh.add_far_meshes(ctx.out_dir, outputs.manifest, SHIP_CLASS, care=FAR_CARE) if ctx.option("far_mesh", True) else ()
+    files = door.add_door(Path(ctx.out_dir), outputs.manifest, ctx.seed, min(door.ATLAS_PX, int(ctx.option("atlas_px", door.ATLAS_PX))))
+    files += fittings.add_fittings(Path(ctx.out_dir), outputs.manifest, ctx.seed, min(fittings.ATLAS_PX, int(ctx.option("atlas_px", fittings.ATLAS_PX))))
+    files += far_mesh.add_far_meshes(ctx.out_dir, outputs.manifest, SHIP_CLASS, care=FAR_CARE) if ctx.option("far_mesh", True) else ()
     validate_manifest(outputs.manifest)
     write_manifest(ctx.out_dir, outputs.manifest)
     return dataclasses.replace(outputs, files=(*outputs.files, *files))

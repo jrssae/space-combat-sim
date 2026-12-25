@@ -8,7 +8,8 @@ The Interstellar Alliance's Victory-class destroyer at **2 990 m**, drawn from i
 | Generator: sections, slices, jump point | `tools/procgen/assets/isa_victory.py` |
 | The model in the ship frame, thinned, its windows' panes | `tools/procgen/parts/isa_victory_source.py` |
 | Damage sections, engines, collision | `tools/procgen/parts/isa_victory_hull.py` |
-| The hangar: its hall, lamp and door | `tools/procgen/parts/isa_victory_bay.py` |
+| The hangar: its places, lanes, door and lamps | `tools/procgen/parts/isa_victory_bay.py` |
+| What it is lined with; the lining as a model, its light painted on; the door's leaves | `tools/procgen/parts/isa_victory_hall.py`, `isa_victory_fittings.py`, `isa_victory_door.py` |
 | Beams, the big gun's places, the folding turret and its 15 places | `tools/procgen/parts/isa_victory_guns.py` |
 | Paint by part, windows, leading-edge light | `tools/procgen/parts/isa_victory_paint.py` |
 | Colors, metals, the brushed sheen | `tools/procgen/styles/isa_victory.py` |
@@ -36,9 +37,9 @@ Frame: x starboard, y up from the box's middle, z aft from the forward pod's nos
 | Beams astern: `beam_stern_high`, `beam_stern_low` | (±34.5, -191.5), (±38.7, -206) at z 2 598 | each swings 10 degrees round its rest, the high pair's 4 down and the low pair's 2 up; clear 6 up and 14 down, 14 up and 10 down, 30 aside |
 | Big gun: `big_gun`, and its arcs' seats `big_gun_pod_*` | barrel (0, -251, 72); noses (0, 672, 1 693), (±724, -613, 1 563) | sheet with the arcs to (0, -251, -150) |
 | 15 folding turrets, 51 m, `isa_victory_turret` | ten blisters, five wing domes | stood on the drawn skin by ray; sheet, folded and raised |
-| Hangar `bay_aft`, its opening | 68 x 106, an egg, at z 2 608 to 2 634, facing aft | close-up |
-| Its door, nine slats (the source's bars, on plates) | z 2 617, 71 x 106 | sheet: shut, half open, open |
-| Its hall | 74 x 109, 120 deep | no collision hull reaches into it; craft clear the open door |
+| Hangar `bay_fore`: its deck | 27 m between its rows of lamps, at y -310, z 1 117 to 1 395, under the neck, open ahead | every lane free of the drawn hull, the lining, the parked craft and the collision |
+| Its door, two leaves in the source's hole | 57 x 34 at z 1 394; 27 m wide at the floor | sheet: shut, half open, open; open, the leaves cover none of the way through |
+| Its hall | 61 x 36, 186 deep | sheet; beside the stills |
 | Engines: the panel in each pod's aft face | 126 x 37 at z 2 492 and 2 365 | dark in the maps; the game's light on and off |
 
 Never fire: the housing's three barrels (they face the ship's own bow pod) and the three big tubes.
@@ -69,11 +70,32 @@ faint plate joints and a few rust smudges, and no hexagons and no shimmer of col
 its sheen layer is `brush_*` alone (`docs/assets-capital/shared.md` "Sheen layer"). The paint is bluer than the hull looks, for the
 game's sun is warm. The wings and their pods are rougher and less metal than the forward pod.
 
-### The hangar's door
+### The hangar
 
-A `blind` (`BayDoors.blind_halves`): each slat parts in the middle and turns edge-on, then its halves swing in on their outer ends and lie
-flat along the hall's walls, in 5 s. Open, 58 m of the 71 stay free, for the Kestrel's 52 with its wings out. The hall's lamp comes up as the door opens; shut, the hall is dark.
-The source has a wall 45 m behind the slats, the ribs' inner faces and the lower hull's keel in the hall's room: cut out, exactly at its walls.
+The source model has a bay under the neck, and it is used at its own size: a flat deck under the boom's ten tubes, a wall with a shaped
+hole between the blade and the neck, two leaves in it that meet in a seam, and a hall behind. `isa_victory_bay.py` holds how it works,
+`isa_victory_hall.py` what it is lined with, `isa_victory_fittings.py` writes the lining. The nine slats astern are a vent, shut, as in the source.
+
+- **Outer section** (`porch`, z 1 318 to 1 392, open ahead): a lane of ribbed plates between two rows of lamps, slanted frames with a rail and red
+  lamps, olive walls. The source has only the tubes over it; the roof under them, with its ribs and its line of lamps, is ours.
+- **Inner section** (`hall`, z 1 395 to 1 581): eight-sided frames with strips of light, wall bays with ladders of lamps and dark openings, a pale
+  floor, a back wall in three panels. The source's bare walls and floor there are left out.
+- **The lane** runs on over the deck to z 1 120, in the sun.
+- **Paint and light** are one table (`HANGAR`, `HANGAR_LIGHTS`, `GLOW`, `FILL` in the style). The look follows three stills of the show; nothing
+  of them is copied. The lining is a second model (`isa_victory_hangar`, one 2 048 atlas, 0.22 m a texel, about 3 000 triangles), drawn within
+  6 km (`HangarFittings`). Its lamps, some 300 of them, glow; the light they throw is painted on (`light_at`), but for two real lamps that light craft: the
+  hall's and the porch's.
+- **The door:** the upper leaf goes up into the neck and the lower one down into the blade, in 3.5 s. The model's hole is what the show's open door
+  looks like: narrow at the top and the floor, wide at the height of the rails. The leaves are the hull's own faces while it is shut and
+  a model of their own (`isa_victory_door`) once they move.
+- **Twelve Starfuries** wait in sight in the outer section: three rows, each with one on the deck and one hanging from the roof on both sides of the lane
+  (`berth_stands`). One that launches comes over into the lane; one that comes home goes back beside it. They need no door.
+- **The Kestrels and a visitor** use the hall, one at a time, through the whole door. A folded Kestrel is 23.3 m wide and 19.5 m high; the way between
+  the parked fighters and under the roof is 27.4 by 24.7 m, 29.4 m wide halfway up. The widest fighter that gets in is the Sentri
+  (25.3 m); the Centauri shuttle (35.7 m) and the raiders' fighter (34.7 m) are turned away.
+- **The way out:** level along the deck to z 1 080, then 12.5 degrees down over the chin (a round of 600 m), under the forward pod. It
+  passes more than 100 m under the forward beams and the big gun, and nobody goes in or out while the big gun charges, fires, or leaves
+  the ship without power (`HangarBays.held_back`).
 
 ### Engine light
 
@@ -106,5 +128,5 @@ capitals' sounds; its beams have none yet. How its weapons work:
 - **Fight B6 (against a Sharlin, 8 km apart):** the Victory wins 5 of 5 with 94 % of its hull or more, after 66 to 70 s. The Sharlin's
   stealth holds off the lock until 6 km; then the first shot of the big gun destroys it. The bar's 240 to 480 s cannot hold beside
   a gun that destroys a Sharlin with one shot, so the test asserts the wins and reports the time.
-- **Tests:** `tests/integration/test_isa_victory.gd`; as built `tools/procgen/tests/test_isa_victory.py`, before that
+- **Tests:** `tests/integration/test_isa_victory.gd`, the hangar `test_victory_hangar.gd`; as built `tools/procgen/tests/test_isa_victory.py`, before that
   `test_isa_victory_layout.py`; its turn in `test_warship_turns.gd`; the fight in `test_victory_sharlin_duel.gd` (`GUT_BALANCE`).

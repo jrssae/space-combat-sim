@@ -197,6 +197,11 @@ def _primitives(parts: Sequence[TexturedPart], packed: PackedParts, zones: bool 
     return out
 
 
+def _door_faces(mesh: Mesh) -> np.ndarray:
+    """Which faces are a shut door's (``Material.door``), its lamps aside."""
+    return np.array([m.door and not (m.lamp or m.transmittance > 0.0) for m in mesh.materials], dtype=bool)[mesh.face_material]
+
+
 def _drive_faces(mesh: Mesh) -> np.ndarray:
     """Which faces hold a drive's light (``Material.drive``); a lamp, a door or glass is that first."""
     return np.array([m.drive and not (m.lamp or m.door or m.transmittance > 0.0) for m in mesh.materials], dtype=bool)[mesh.face_material]
@@ -390,9 +395,11 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     primitives = _primitives(parts, packed, zones=bool(paintable), suffix=surface_suffix, skinned=bool(joints), fine=fine,
                              face_mask=None if whole_inside is None else ~whole_inside)
     paths = _write_hull(out_dir / f"{asset_id}.glb", primitives, asset_id, joints)
+    inner_doors: list[GlbPrimitive] = []
     if whole_inside is not None:
-        inner = _primitives(parts, packed, zones=bool(paintable), face_mask=whole_inside, suffix=surface_suffix, skinned=bool(joints), fine=fine)[0]
-        paths.append(write_glb(out_dir / interior_mesh_name(asset_id), [inner], f"{asset_id}_interior", joints))
+        inner = _primitives(parts, packed, zones=bool(paintable), face_mask=whole_inside, suffix=surface_suffix, skinned=bool(joints), fine=fine)
+        inner_doors = [p for p in inner if p.material == DOOR_SURFACE + surface_suffix]  # a shut door under a roof
+        paths.append(write_glb(out_dir / interior_mesh_name(asset_id), [inner[0], *inner_doors], f"{asset_id}_interior", joints))
     names = [p.name for p in parts if p.mesh.face_count > 0]
     for cut in chunks:
         unknown = [name for name in cut.parts if name not in names]
@@ -410,7 +417,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         sidecar = Path(str(png) + ".import")
         sidecar.write_text(import_sidecar(key, key in high_quality_keys, streamed), encoding="utf-8", newline="\n")
         paths.append(sidecar)
-    section = manifest_section(asset_id, parts, packed, primitives, maps, atlas, standard)
+    section = manifest_section(asset_id, parts, packed, [*primitives, *inner_doors], maps, atlas, standard)
     if "band" in maps:  # the crease band's field (M10-T68's v5.1): the hull shader cuts the band from it, so its opaque surface names it
         band = out_dir / f"{asset_id}_band.png"
         paths.append(write_png(band, np.repeat(maps["band"][..., None], 3, axis=-1) * np.array([1, 0, 0], dtype=np.uint8)))
@@ -431,7 +438,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
             out_dir, asset_id, mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces],
             packed.face_uv01 if fine is None else np.concatenate([packed.face_uv01, fine[mesh.faces]], axis=2), glass_face, sections,
             (OPAQUE_SURFACE + surface_suffix, GLASS_SURFACE + surface_suffix), ((1.0, 1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 0.3)),
-            inside, open_volume, drive, solid)
+            inside, open_volume, drive, solid, (inner_doors[0].material, _door_faces(mesh)) if inner_doors else None)
         paths += cut_files
     drawn = any(p.seams for p in parts)
     for name, level in (detail_levels or {}).items():

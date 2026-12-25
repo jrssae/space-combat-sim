@@ -16,6 +16,7 @@ import numpy as np
 from ..core.portable_math import hypot
 from ..core.textures import Marking
 from ..styles import _hash01
+from . import isa_victory_bay as bay
 from . import isa_victory_source as source
 from .centauri_primus_marks import _hit
 from .minbari_sharlin_paint import _step, blotches, noise
@@ -30,8 +31,12 @@ BRIDGE_LAMP_M, BRIDGE_LAMP_FACES = 6.0, 40  # the bridge ring's lights are its s
 
 
 def roles_of(name: str, soup: np.ndarray) -> np.ndarray:
-    """The paint role of each face of a shell: its part's, the drives' flat faces, the barrels' bores and the bridge's ring of lights apart."""
+    """The paint role of each face of a shell: its part's, the hangar, the drives' flat faces, the barrels' bores
+    and the bridge's ring of lights apart."""
     out = np.full(len(soup), BASE.get(name, "hull"), dtype=object)
+    if name in ("blade", "neck", "door", "door_frame"):
+        hangar = bay.roles_of(name, soup)
+        out[hangar != None] = hangar[hangar != None]  # noqa: E711
     p = soup[..., :3]
     c, n = p.mean(axis=1), soup[..., 3:].mean(axis=1)
     if name in ("pod_outer", "tip_part"):
@@ -206,7 +211,7 @@ class Layer:
 def layers(key: str) -> list[Layer]:
     """The coats of a module, the first laid first."""
     name = key.replace("_fittings", "").removesuffix("_r").removesuffix("_l").removesuffix("_top")
-    if "_fittings" in key:
+    if "_fittings" in key or "_hall" in key:
         return []
     out = [Layer("shade", 0.45, blotches(120.0, 0.42, 5)), Layer("light", 0.25, blotches(75.0, 0.30, 9))]
     if name == "bow":

@@ -374,6 +374,7 @@ func _physics_process(delta: float) -> void:
 		_advance_lift(lift, delta)  # every tick: a lift moves in step with the rows it carries
 	_pump_s += delta
 	if _pump_s >= PUMP_S:
+		match_stands()
 		for bay: String in _bays:
 			_pump(bay, _pump_s)
 		wings.step()
@@ -505,22 +506,20 @@ func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int
 	return entries.size()
 
 
-# Calls one craft out to the bay lane that takes it with the fewest others already coming, nearest first.
+# Calls one craft out to the bay lane that takes it with the fewest others there or already coming, nearest first.
 func _recall_one(entry: Dictionary) -> bool:
 	var craft: Ship = entry["ship"]
 	if not is_instance_valid(craft) or is_handling(craft) or not has_power():
 		return false
 	var type: StringName = entry["type"]
 	var local: Vector3 = carrier().global_transform.affine_inverse() * craft.global_position
-	var coming: Dictionary = {}
-	for held: Dictionary in _held.values():
-		coming[int(held["cradle"])] = int(coming.get(int(held["cradle"]), 0)) + 1
+	var there: Dictionary = lane_loads()
 	var best: int = -1
 	var best_key: float = INF
 	for i: int in cradles.count():
 		if not cradles.takes(i, type) or not ship.bay_works(cradles.bays[i]):
 			continue
-		var key: float = float(coming.get(i, 0)) * 1e7 + cradles.approach_point(i).distance_to(local)
+		var key: float = float(there.get(i, 0)) * 1e7 + cradles.approach_point(i).distance_to(local)
 		if key < best_key:
 			best = i
 			best_key = key

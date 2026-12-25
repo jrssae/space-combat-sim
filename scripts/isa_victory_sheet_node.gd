@@ -8,7 +8,9 @@ extends Node
 ## scenario's planet stands behind the target), "toward": [x, y, z] (or the camera looks this way in its sky), "ambient": level,
 ## "ships": [{"sheen": {} (sheen numbers to try in place of the build's), "maps": {"albedo": file} (maps to try), "asset", "at", "turn_deg" (yaw, pitch, roll), "far": true (its far mesh), "turrets": 0 to 1 (its turrets, that far
 ## raised), "aim": [azimuth, elevation], "arc_lines": true (a line from each), "engines": level, "beam_lines": true (the fixed beams' and
-## the big gun's, and how far a beam swings), "doors": 0 to 1 (its bays' doors, that far open), "centre": [x, y, z] (where the hull's own origin lies in the frame it was drawn in)}]}]
+## the big gun's, and how far a beam swings), "centre": [x, y, z] (where the hull's own origin lies in the frame it was drawn in),
+## "game": true (a capital as the game builds it, held still, with "doors": 0 to 1 (its bays' doors, that far open) and "aboard": how many of its
+## fighters stand in their places), "inside": true (a craft in a hall, out of the sun's light), "folded": true (its wings folded)}]}]
 
 ## The level the engines keep while the ship coasts, and how long their tail is against another ship's.
 const IDLE: float = 0.2
@@ -24,6 +26,7 @@ var _stage: Node3D
 var _look: LookScene
 var _origin: Vector3 = Vector3.ZERO
 var _tried_maps: Dictionary[String, ImageTexture] = {}
+var _in_game: Dictionary[String, CapitalShip] = {}  # by type, kept from shot to shot
 
 
 func _ready() -> void:
@@ -102,6 +105,8 @@ func _next() -> void:
 func _set_up(shot: Dictionary) -> void:
 	for child: Node in _stage.get_children():
 		child.queue_free()
+	for cap: CapitalShip in _in_game.values():
+		cap.visible = false
 	# The shot's own frame: turned so the planet stands behind the target when the shot asks for it.
 	var frame := Basis.IDENTITY
 	var camera: Dictionary = shot.get("camera", {})
@@ -159,6 +164,9 @@ func _planet_direction() -> Vector3:
 
 func _add_ship(entry: Dictionary) -> void:
 	var asset: String = String(entry.get("asset", ""))
+	if bool(entry.get("game", false)):
+		_show_in_game(asset, entry)
+		return
 	var mesh: Mesh = MeshAssets.for_asset(asset)
 	var far: bool = bool(entry.get("far", false))
 	if far:
@@ -166,6 +174,9 @@ func _add_ship(entry: Dictionary) -> void:
 	if mesh == null:
 		print("[victory sheet] %s is not generated or not imported" % asset)
 		return
+	if bool(entry.get("folded", false)):
+		var own: Hardpoints = Hardpoints.load_file(ShipSpec.ASSET_ROOT.path_join(asset).path_join("hardpoints.json"))
+		mesh = WingFold.folded_mesh(mesh, own.collision, own.raw.get("chunks", []) as Array, WingFold.of_asset(asset))
 	if entry.has("sheen") or entry.has("maps"):
 		mesh = _tried(mesh, entry.get("sheen", {}), entry.get("maps", {}))
 	var ship := MeshInstance3D.new()
@@ -183,8 +194,8 @@ func _add_ship(entry: Dictionary) -> void:
 		for mount: Dictionary in points.get("weapons", []):
 			if mount.has("rig"):
 				_add_turret(ship, mount, float(entry["turrets"]), entry.get("aim", [0.0, 0.0]), entry.get("arc_lines", false))
-	if not far:
-		_add_doors(ship, points, float(entry.get("doors", 0.0)))
+	if bool(entry.get("inside", false)):
+		InteriorLight.set_inside(ship, true)
 	if entry.has("engines"):
 		_add_engines(ship, points.get("engines", []), float(entry["engines"]))
 	if bool(entry.get("beam_lines", false)):
@@ -258,16 +269,31 @@ func _add_turret(ship: Node3D, mount: Dictionary, up: float, aim: Array, lines: 
 		placed[String(node["name"])] = holder
 
 
+# The capital `type` as the game builds it, held where the shot wants it.
+func _show_in_game(type: String, entry: Dictionary) -> void:
+	if not _in_game.has(type):
+		var made: CapitalShip = CapitalShip.create(StringName(type), &"isa", type, Vector3.ZERO)
+		if made == null:
+			print("[victory sheet] %s is not generated or not imported" % type)
+			return
+		main.world.spawn(made, main.world.to_universe(_origin), Basis.IDENTITY)
+		made.freeze = true
+		made.process_mode = Node.PROCESS_MODE_DISABLED
+		made.hangar.auto = false
+		_in_game[type] = made
+	var cap: CapitalShip = _in_game[type]
+	var turn: Vector3 = _vec(entry.get("turn_deg"), Vector3.ZERO)
+	var basis := Basis.from_euler(Vector3(deg_to_rad(turn.y), deg_to_rad(turn.x), deg_to_rad(turn.z)), EULER_ORDER_YXZ)
+	cap.visible = true
+	cap.global_transform = _stage.global_transform * Transform3D(basis, _vec(entry.get("at"), Vector3.ZERO))
+	cap.reset_physics_interpolation()
+	for door: BayDoorNode in cap.bay_doors.values():
+		door.hold(float(entry.get("doors", 0.0)))
+	if cap.hangar.stands != null:
+		cap.hangar.stands.match_stock({&"starfury_ally": int(entry.get("aboard", 12))}, {})
+
+
 # The engines' light as `CapitalPlumes` draws it, all at one `level`: the idle glow with no tail, or full thrust.
-# Every bay's door, `amount` open, with its hall's lamp as bright as that lets it be.
-func _add_doors(ship: Node3D, points: Dictionary, amount: float) -> void:
-	for door: Dictionary in BayDoors.doors_of(points):
-		var bay: String = BayDoors.bay_of(str(door["name"]))
-		var node: BayDoorNode = BayDoorNode.create(door, BayDoors.door_light_of(points, bay))
-		node.hold(amount)
-		ship.add_child(node)
-
-
 func _add_engines(ship: Node3D, engines: Array, level: float) -> void:
 	var lights: MultiMeshInstance3D = CapitalPlumes.stand_in()
 	lights.visible = true

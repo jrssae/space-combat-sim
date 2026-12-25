@@ -125,7 +125,11 @@ func _behind_doors(ship: CapitalShip) -> Array[String]:
 	var out: Array[String] = []
 	if not ship.bay_doors.is_empty():
 		for piece: RenderPiece in ship.lights._pieces():
-			for hall: Node in piece.interior_nodes():
+			var halls: Array[Node] = piece.interior_nodes()
+			var fittings := piece.get_node_or_null(^"Fittings") as HangarFittings
+			if fittings != null:
+				halls.append_array(fittings.inner_nodes())
+			for hall: Node in halls:
 				for key: String in _surfaces(hall as GeometryInstance3D):
 					out.append("%s:%s" % [ship.get_path_to(hall), key])
 	return out

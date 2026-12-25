@@ -2,7 +2,8 @@
 painted by part (``parts/isa_victory_paint.py``), with collision hulls round pieces of the big ones.
 
 Each section has a module of its big shells, which stop shots, and one of the small fittings on them, which do not. The lower hull, one
-shell, is cut between faces into the core and the stern.
+shell, is cut between faces into the core and the stern, and the blade under the neck into the hangar and the spine. The hangar's hall, deck
+and door (``parts/isa_victory_bay.py``) are modules of their own, for they wear their own paint and no coats.
 
 Authored frame: x to starboard, y up from the box's middle, z aft from the forward pod's nose; meters. The hull's own line lies at about
 y -250, for the one upper wing is longer than the two lower ones are deep.
@@ -29,6 +30,7 @@ from .minbari_sharlin_hull import _cells, _outermost, _step
 FAR = 1.0e4
 STERN_Z = 2560.0  # the lower hull is the core's ahead of here and the stern's behind it
 FITTINGS = "_fittings"
+HALL = "_hall"  # a module of what shows in the hangar
 SMALL = ("pod_core", "neck_rail", "band", "barrel", "rod", "tip_part", "bridge", "small")  # parts shots pass through
 DISC_FACES = 1000  # the bridge's disc is its one shell with more faces than this
 AHEAD, ASTERN, UP = (0.0, 0.0, -1.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)
@@ -65,7 +67,7 @@ def section_of(name: str, at: np.ndarray) -> str:
         return "bow"
     if z > 1880.0:
         if y < -345.0 and z < 2700.0:
-            return "bay"
+            return "belly"
         if name in ("stern_plate", "trough") or (y < -190.0 and name != "plate"):
             return "stern" if z > STERN_Z else "core"
         return "upper_body" if z > 1700.0 else "neck"
@@ -76,6 +78,7 @@ def section_of(name: str, at: np.ndarray) -> str:
 def regions() -> dict[str, Region]:
     """Every module's shells."""
     out: dict[str, Region] = {}
+    doors: list[tuple[str, np.ndarray]] = []
 
     def add(section: str, name: str, soup: np.ndarray) -> None:
         small = name in SMALL and not (name == "bridge" and len(soup) > DISC_FACES)
@@ -83,18 +86,30 @@ def regions() -> dict[str, Region]:
         kept = out.get(key, Region(section, ()))
         out[key] = Region(section, (*kept.shells, (name, soup)))
 
+    def in_two(name: str, soup: np.ndarray, at: float, fore: str, aft: str) -> None:
+        behind = soup[..., 2].mean(axis=1) > at
+        add(fore, name, soup[~behind])
+        add(aft, name, soup[behind])
+
     for name, shells in source.drawn()[0].items():
         for soup in shells:
-            if bay.is_door(soup):
-                continue
-            soup = bay.cleared(soup)
             p = soup[..., :3].reshape(-1, 3)
-            if name == "hull":
-                aft = soup[..., 2].mean(axis=1) > STERN_Z
-                add("core", name, soup[~aft])
-                add("stern", name, soup[aft])
+            if name in ("blade", "neck"):
+                soup = bay.cut(soup)
+                roles = bay.roles_of(name, soup)
+                shown = np.array([role is not None for role in roles])
+                section = "bay" if name == "blade" else "neck"
+                out[section + HALL] = Region(section, ((name, soup[shown & ~bay.lined(name, soup, roles)]),))
+                soup = soup[~shown]
+            if name in ("door", "door_frame"):
+                doors.append((name, soup))
+            elif name == "hull":
+                in_two(name, soup, STERN_Z, "core", "stern")
+            elif name == "blade":
+                in_two(name, soup, bay.END_Z, "bay", "spine")
             else:
                 add(section_of(name, 0.5 * (p.min(axis=0) + p.max(axis=0))), name, soup)
+    out["bay" + HALL] = Region("bay", (*out["bay" + HALL].shells, *doors))
     return dict(sorted(out.items()))
 
 
@@ -138,19 +153,22 @@ def _along(points: np.ndarray, way: np.ndarray, cuts: Sequence[float]) -> list[n
     return [c @ turn for c in _cells(points @ turn.T, (cuts, (), ()))]
 
 
-def _round_hall(faces: np.ndarray) -> list[np.ndarray]:
-    """The corners of a soup's faces beside, over and under the hangar's hall, so that craft fly in and out."""
+def _beside_lane(blade: np.ndarray) -> list[np.ndarray]:
+    """The corners of the blade's fore part in pieces that leave the deck, the hall and the way over the chin open: what lies under the deck, the
+    walls on both sides of it, and the hall's back wall."""
     from tools.refview.compare import clip_slab  # noqa: PLC0415
 
-    lo, hi = bay.LO, bay.HI
-    left, middle, right = (clip_slab(faces, 0, a, b) for a, b in ((-FAR, lo[0]), (lo[0], hi[0]), (hi[0], FAR)))
-    return [p.reshape(-1, 3) for p in (left, right, clip_slab(middle, 1, -FAR, lo[1]), clip_slab(middle, 1, hi[1], FAR)) if len(p) and np.ptp(p.reshape(-1, 3), axis=0).min() > 0.5]
+    chin, rest = clip_slab(blade, 2, -FAR, bay.CHIN_Z), clip_slab(blade, 2, bay.CHIN_Z, FAR)
+    half, floor, back = 0.5 * bay.CHIN_WIDE_M, float(bay.LO[1]), float(bay.HI[2]) - 1.0
+    stops = (1265.0, float(bay.LO[2]))
+    walls = [clip_slab(clip_slab(rest, 1, floor, FAR), 0, *side) for side in ((-FAR, 0.0), (0.0, FAR))]
+    pieces = [*_cells(chin, ((-half, half), (), (980.0,))), *_cells(clip_slab(rest, 1, -FAR, floor), ((), (), stops))]
+    pieces += [c for w in walls for c in _cells(clip_slab(w, 2, -FAR, back), ((), (), stops))]
+    return [*pieces, *_cells(clip_slab(clip_slab(rest, 1, floor, FAR), 2, back, FAR), ((), (), ()), least=0.5)]
 
 
 def hulls_of(key: str, region: Region) -> list[np.ndarray]:
     """The points each collision hull of a module goes round. The forward pod's four shells keep apart, so its slits stay open."""
-    from tools.refview.compare import clip_slab  # noqa: PLC0415
-
     out: list[np.ndarray] = []
     plates = [s for n, s in region.shells if n == "plate"]
     for name, soup in region.shells:
@@ -162,19 +180,15 @@ def hulls_of(key: str, region: Region) -> list[np.ndarray]:
         elif name == "neck":
             out += _cells(f, ((), (), z(330.0)))
         elif name == "blade":
-            out += _cells(f, ((), (-262.0,), z(170.0)))
+            out += _beside_lane(f) if key == "bay" else _cells(f, ((), (-262.0,), z(170.0)))
         elif name == "housing":
             out += _cells(f, ((), (), z(190.0))) if len(soup) > 1000 else []
         elif name == "hull":
-            beside = clip_slab(clip_slab(f, 2, bay.LO[2], FAR), 1, bay.HI[1], FAR)  # its keel reaches down into the hangar's roof
-            for part in (clip_slab(f, 2, -FAR, bay.LO[2]), beside):
-                out += _cells(part, ((0.0,) if key == "stern" else (), (), z(110.0))) if len(part) else []
+            out += _cells(f, ((0.0,) if key == "stern" else (), (), z(110.0)))
         elif name == "body":
             out += _cells(f, ((), (), z(155.0))) if len(soup) > 1000 else []
         elif name == "belly":
-            if hi[1] < -300.0:
-                ahead = clip_slab(f, 2, -FAR, bay.LO[2])
-                out += [*_cells(ahead, ((), (), _step(float(lo[2]), float(bay.LO[2]), 170.0))), *_round_hall(clip_slab(f, 2, bay.LO[2], FAR))]
+            out += _cells(f, ((), (), z(170.0))) if hi[1] < -300.0 else []
         elif name == "wing":
             way = np.array([0.0, 1.0, 0.0]) if hi[1] > 0.0 else SPAN[key[-1]]
             s = f @ way
@@ -190,9 +204,7 @@ def hulls_of(key: str, region: Region) -> list[np.ndarray]:
         for a, b in zip(stops[:-1], stops[1:], strict=True):
             some = [s[..., :3] for s, m in zip(plates, middle, strict=True) if a <= m < b]
             if some:
-                stack = np.concatenate(some)
-                aside = stack[..., 2].max() > bay.LO[2] and stack[..., 1].min() < bay.HI[1]
-                out += _round_hall(stack) if aside else [stack.reshape(-1, 3)]
+                out.append(np.concatenate(some).reshape(-1, 3))
     return out
 
 
@@ -200,11 +212,15 @@ def hulls_of(key: str, region: Region) -> list[np.ndarray]:
 def modules(s: Style, points: Callable[[str], Sequence[cp.Hardpoint]]) -> list[cp.Module]:
     """Every module in its place and section; ``points`` gives the hardpoints a module carries."""
     lit = paint.panes()
+    ours, wear = bay.added()
     out = []
     for key, region in regions().items():
         faces = np.concatenate([soup for _, soup in region.shells])
         roles = np.concatenate([paint.roles_of(name, soup) for name, soup in region.shells])
-        small = FITTINGS in key
+        hall = key == "bay" + HALL
+        if hall:
+            faces, roles = np.concatenate([faces, ours]), np.concatenate([roles, wear])
+        small = FITTINGS in key or HALL in key
         shapes = () if small else tuple(h for k, p in enumerate(hulls_of(key, region)) if (h := _hull(f"{key}_{k}", _outermost(p))) is not None)
         if key in lit:
             panes, shine = lit[key]
@@ -212,9 +228,6 @@ def modules(s: Style, points: Callable[[str], Sequence[cp.Hardpoint]]) -> list[c
         mesh = charted(mesh_of(faces, roles, s))
         out.append(cp.Module(Part(key, mesh, {}, [], round(mesh.area() * cp.AREAL_DENSITY_KG_M2, 1), ""), shapes, tuple(points(key)), None, cp.LONE, 1.0, region.section,
                              cp.SKIN_FITTING if small else cp.SKIN_HULL, bool(shapes)))  # fmt: skip
-    rim = bay.rim_of([soup for name, soup in regions()["bay"].shells if name == "belly"])
-    mesh = charted(mesh_of(*bay.hall(rim), s))
-    out.append(cp.Module(Part("bay_hall", mesh, {}, [], round(mesh.area() * cp.AREAL_DENSITY_KG_M2, 1), ""), (), tuple(points("bay_hall")), None, cp.LONE, 1.0, "bay", cp.SKIN_FITTING, False))
     return out
 
 

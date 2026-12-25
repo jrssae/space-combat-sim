@@ -57,7 +57,8 @@ static func for_manifest(manifest: Dictionary) -> InteriorZones:
 
 
 ## A capital's bay halls in its `hardpoints` (body frame), each a `box` with its `basis` (x across, y up, z into the mouth): from
-## `MOUTH_INSET_M` inside the mouth (half the hall's depth for a short hall) to its back wall. Empty when it has no bays.
+## `MOUTH_INSET_M` inside the mouth (half the hall's depth for a short hall) to its back wall, or from as far ahead of the mouth as the
+## bay's own roof reaches (`porch_m`: the Victory's). Empty when it has no bays.
 static func bay_volumes(hardpoints: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for raw: Variant in hardpoints.get("bays", []) if hardpoints.get("bays") is Array else []:
@@ -70,7 +71,7 @@ static func bay_volumes(hardpoints: Dictionary) -> Array[Dictionary]:
 		var h: float = float(mouth[1])
 		var out_dir: Vector3 = _vec(bay.get("forward")).normalized()
 		var up: Vector3 = _vec(bay.get("up")).normalized()
-		var inset: float = minf(MOUTH_INSET_M, 0.5 * depth)
+		var inset: float = -float(bay["porch_m"]) if bay.has("porch_m") else minf(MOUTH_INSET_M, 0.5 * depth)
 		var basis := Basis(out_dir.cross(up), up, -out_dir)  # right-handed: z into the hall
 		var centre: Vector3 = _vec(bay["exit"]) + up * (h / 6.0) - out_dir * (0.5 * (depth + inset))
 		out.append({"name": str(bay.get("name", "")), "kind": "box", "centre": centre, "basis": basis,

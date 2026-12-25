@@ -38,7 +38,7 @@ const DIRECT_COS: float = 0.5
 ## above or below where its launches break off that way (`CarrierCradles.breaks`). Of
 ## the nearest places clear of `taken` and of every lane, the one nearest the craft.
 static func place(cradles: CarrierCradles, index: int, local: Vector3, taken: PackedVector3Array) -> Vector3:
-	var out: Vector3 = cradles.out_axis(index)
+	var out: Vector3 = cradles.far_axis(index)
 	var up: Vector3 = cradles.bases[index].y
 	var right: Vector3 = cradles.bases[index].x
 	var from: Vector3 = cradles.approach_point(index)
@@ -69,7 +69,7 @@ static func way_out(cradles: CarrierCradles, index: int, nth: int) -> Vector3:
 	var across: float = signf(side) * tan(deg_to_rad(FAN_OUT_DEG)) if absf(side) > SAME_AXIS_M else 0.0
 	var off: float = cradles.break_of(index)
 	var climb: float = tan(deg_to_rad(FAN_UP_DEG[nth % FAN_UP_DEG.size()])) if off == 0.0 else off * tan(deg_to_rad(BREAK_DEG[nth % BREAK_DEG.size()]))
-	return (cradles.out_axis(index) + cradles.bases[index].x * across + cradles.bases[index].y * climb).normalized()
+	return (cradles.far_axis(index) + cradles.bases[index].x * across + cradles.bases[index].y * climb).normalized()
 
 
 ## Whether cradles `a` and `b` lie on one axis of one bay, one behind the other.
@@ -104,10 +104,13 @@ static func _off_axis(cradles: CarrierCradles, index: int, at: Vector3) -> float
 
 
 ## Whether a craft at `local` (the carrier's frame) is before cradle `index`'s lane: out past its approach point and on that side of the
-## hull, whence the native rows fly it straight in (`return_aim`); from anywhere else they take it round the hull.
+## hull, whence the native rows fly it straight in (`return_aim`); from anywhere else they take it round the hull. A lane that turns away
+## under the hull (`LaneBend`) has it on the other side: only a craft on the side its launches break off to is before that one.
 static func before(cradles: CarrierCradles, index: int, local: Vector3) -> bool:
 	var from: Vector3 = cradles.approach_point(index)
-	return (local - from).dot(cradles.out_axis(index)) > -BEFORE_SLACK_M and local.normalized().dot(from.normalized()) > DIRECT_COS
+	if cradles.bend_of(index) != null and (local - from).dot(cradles.bases[index].y) * cradles.break_of(index) < 0.0:
+		return false
+	return (local - from).dot(cradles.far_axis(index)) > -BEFORE_SLACK_M and local.normalized().dot(from.normalized()) > DIRECT_COS
 
 
 ## How far cradle `index`'s lane lies to starboard of the middle of its bay's lanes, m.
@@ -134,6 +137,8 @@ static func _is_free(cradles: CarrierCradles, at: Vector3, taken: PackedVector3A
 		if other.distance_to(at) < SPACING_M - 0.01:
 			return false
 	for i: int in cradles.count():
-		if (at - cradles.positions[i]).dot(cradles.out_axis(i)) > 0.0 and _off_axis(cradles, i, at) < LANE_KEEP_M:
+		var from: Vector3 = cradles.positions[i] if cradles.bend_of(i) == null else cradles.approach_point(i)
+		var rel: Vector3 = at - from
+		if rel.dot(cradles.far_axis(i)) > 0.0 and rel.slide(cradles.far_axis(i)).length() < LANE_KEEP_M:
 			return false
 	return true

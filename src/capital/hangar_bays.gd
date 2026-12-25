@@ -20,6 +20,9 @@ var stock: Dictionary = {}
 ## Launches refused (no power, no pool ship).
 var refused: int = 0
 
+## The craft that wait in sight beside its lanes; null for a hangar whose craft are all below.
+var stands: HangarStands = null
+
 var _bays: Dictionary = {}  # bay name -> {since_s, idle_s, lift, aboard, gather_s, cradles}
 var _clock_s: float = 0.0  # the hangar's own time while awake, for its lifts' cycle
 var _moving: Array[BayElevator] = []  # the lifts on the move, stepped every tick
@@ -39,6 +42,9 @@ func build_bays(berths: CarrierCradles) -> void:
 		if berths.lift_m[i] > 0.0 and _bays[bay]["lift"] == null:
 			_bays[bay]["lift"] = BayElevator.new()
 			_lift_bay[_bays[bay]["lift"]] = bay
+	stands = HangarStands.make(berths)
+	if stands != null:
+		add_child(stands)
 
 
 # Sends a craft of `type` out of cradle `index`: the hangar takes it from the pool. A subclass must override it.
@@ -115,6 +121,35 @@ func take_in_held() -> void:
 			_on_docked(craft)
 
 
+## How many craft each lane has coming to it or standing beside it already: cradle -> count.
+func lane_loads() -> Dictionary:
+	var out: Dictionary = {}
+	for entry: Dictionary in _held.values():
+		out[int(entry["cradle"])] = int(out.get(int(entry["cradle"]), 0)) + 1
+	if stands != null:
+		for i: int in cradles.count():
+			out[i] = int(out.get(i, 0)) + stands.full_at(i)
+	return out
+
+
+## The craft in sight beside the lanes are those aboard: the stock and the launches still waiting.
+func match_stands() -> void:
+	if stands == null:
+		return
+	var aboard: Dictionary = stock.duplicate()
+	for bay: String in _bays:
+		for entry: Dictionary in rules.queue_of(bay):
+			aboard[entry["type"]] = int(aboard.get(entry["type"], 0)) + 1
+	stands.match_stock(aboard, _held)
+
+
+## A lost bay takes the craft standing in it along.
+func on_section_changed(section: String, state: int) -> void:
+	super.on_section_changed(section, state)
+	if stands != null:
+		stands.visible = not cradles.states.has(CarrierCradles.State.LOST)
+
+
 # Whether every bay is at rest: nothing queued, its door shut, its lift up.
 func _all_idle() -> bool:
 	for bay: String in _bays:
@@ -161,7 +196,7 @@ func _pump(bay: String, delta: float) -> void:
 	for craft: Ship in rules.break_off(bay, _motion.swinging, delta):
 		_wait_outside(craft)
 	rules.wait_for_returns(bay, queue[0] if not queue.is_empty() else {}, delta)
-	if not rules.sending(bay) and not _visitor_passing(bay) and (lift == null or not lift.is_fetching()) and not _motion.swinging \
+	if not rules.sending(bay) and not _visitor_passing(bay) and not held_back() and (lift == null or not lift.is_fetching()) and not _motion.swinging \
 			and not rules.launch_has_turn(bay):
 		for craft: Ship in rules.clear_in(bay):
 			_rows.clear_in(craft.get_instance_id())
@@ -170,12 +205,13 @@ func _pump(bay: String, delta: float) -> void:
 		_pump_lift(bay, state, lift, delta, door_ready)
 		return
 	state["since_s"] = float(state["since_s"]) + delta
-	if queue.is_empty() or not door_ready or float(state["since_s"]) < launch_gap_s or rules.returning_near(bay) \
-			or _visitor_passing(bay) or _motion.swinging:
+	if queue.is_empty() or float(state["since_s"]) < launch_gap_s or rules.returning_near(bay) \
+			or _visitor_passing(bay) or _motion.swinging or held_back():
 		return
 	var type: StringName = queue[0]["type"]
 	for i: int in state["cradles"]:
-		if cradles.states[i] == CarrierCradles.State.FREE and cradles.takes(i, type):
+		if cradles.states[i] == CarrierCradles.State.FREE and cradles.takes(i, type) and (door_ready or cradles.on_deck[i]) and not _lane_crossed(i) \
+				and (stands == null or not stands.has_places(i) or stands.has_craft(i)):
 			rules.launched(queue[0])
 			state["since_s"] = 0.0
 			_send(queue[0], i)
@@ -238,7 +274,7 @@ func _lanes_free(state: Dictionary) -> bool:
 func _may_enter(craft: Ship, index: int) -> bool:
 	var bay: String = cradles.bays[index]
 	if not has_power() or not ship.bay_works(bay) or cradles.states[index] != CarrierCradles.State.FREE or _visitor_passing(bay) \
-			or not rules.way_open(index):
+			or not rules.way_open(index) or _lane_crossed(index) or held_back():
 		return false
 	var door: BayDoorNode = door_of(bay)
 	if door != null:
@@ -249,7 +285,11 @@ func _may_enter(craft: Ship, index: int) -> bool:
 		fold.set_folded(true)
 	var lift: BayElevator = _bays[bay]["lift"]
 	var lift_ok: bool = lift == null or lift.is_free()
-	return (door == null or door.amount >= 1.0) and (fold == null or fold.is_folded()) and lift_ok
+	if not ((door == null or door.amount >= 1.0 or cradles.on_deck[index]) and (fold == null or fold.is_folded()) and lift_ok):
+		return false
+	if stands != null:
+		_rows.set_stand(craft.get_instance_id(), stands.keep(index, craft.get_instance_id()))
+	return true
 
 
 # Whether a craft of the bay is launching, coming in, or close enough on its way back that the door should be open.
@@ -266,6 +306,23 @@ func _bay_busy(bay: String) -> bool:
 		var craft: Ship = entry["ship"]
 		var mouth: Vector3 = carrier().global_transform * cradles.approach_point(i)
 		if is_instance_valid(craft) and craft.global_position.distance_to(mouth) < lead_m:
+			return true
+	return false
+
+
+## Whether nobody leaves or enters now, visitors neither: the ship is about to fire the gun that takes all of its power, or has none
+## yet after it. Who is in the mouth already flies on.
+func held_back() -> bool:
+	var gun: MainGun = MainGun.of(ship)
+	return ship.in_shock or (gun != null and gun.is_firing())
+
+
+# Whether another of the hangar's craft launches or is drawn in where cradle `index`'s needs the whole mouth or needs it itself, or is
+# about to pass over a place on the open deck from one farther in on the same axis.
+func _lane_crossed(index: int) -> bool:
+	for i: int in _bays[cradles.bays[index]]["cradles"]:
+		if i != index and cradles.states[i] == CarrierCradles.State.BUSY and not _visitors.has(i) and (cradles.alone[i] or cradles.alone[index]
+				or (cradles.on_deck[index] and cradles.launch_m[i] > cradles.launch_m[index] and BayHolds.same_axis(cradles, i, index))):
 			return true
 	return false
 
@@ -312,6 +369,11 @@ func _add_row(craft: Ship, phase: int, index: int) -> void:
 	super._add_row(craft, phase, index)
 	var key: int = craft.get_instance_id()
 	if phase == PHASE_LAUNCH:
+		var stand: Vector3 = stands.take(index) if stands != null else Vector3.ZERO
+		if stand != Vector3.ZERO:
+			_rows.set_stand(key, stand)
+			craft.global_position += carrier().global_basis * stand
+			craft.reset_physics_interpolation()
 		var axis: int = BayHolds.axis_of(cradles, index)
 		_sent_on[axis] = int(_sent_on.get(axis, -1)) + 1
 		_rows.set_run_out(key, BayHolds.way_out(cradles, index, int(_sent_on[axis])),
@@ -356,6 +418,8 @@ func _placed_event(key: int, event: int) -> void:
 		_let_go(key, false)
 	else:
 		super._placed_event(key, event)
+		if event == EVENT_DOCKED and stands != null:
+			stands.put(key)
 
 
 func _on_launched(craft: Ship) -> void:

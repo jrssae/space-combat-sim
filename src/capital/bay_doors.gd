@@ -4,22 +4,11 @@ extends RefCounted
 ## shut shutter's centre, the way it faces out (`forward`) and rolls (`up`), its size and how many slats it has; its roll housing
 ## over the mouth is part of the hull. A door is shut whenever its bay is idle; the launch and docking code (T17) opens it first
 ## and shuts it after. Opening winds the shutter up, slat by slat, into the housing.
-##
-## A `blind` door (`kind`) has no housing: each slat parts in the middle, turns edge-on about its long axis, and its two halves swing
-## in on their outer ends until they lie flat along the hall's walls.
 
 ## Seconds a door takes to roll from shut to open or back, unless it names its own (`roll_s`).
 const ROLL_SECONDS: float = 2.4
 ## The dark groove between two slats, as a share of a slat's pitch.
 const GAP_SHARE: float = 0.1
-
-
-## A blind's slats are turned edge-on by the first of these shares of its way, and start to turn back at the second.
-const BLIND_TURNED: float = 0.35
-const BLIND_BACK: float = 0.6
-const BLIND_TURN: float = deg_to_rad(82.0)
-## How much darker than its bars a blind's plates are, so that the bars show in any light.
-const BLIND_PLATE_DARK: float = 0.6
 
 ## A shutter's slats, unless the door names its own colour.
 const SLAT_COLOR: Color = Color(0.52, 0.53, 0.55)
@@ -64,40 +53,6 @@ static func slats(door: Dictionary, amount: float) -> Array[Vector2]:
 			break
 		out.append(Vector2(0.5 * (lo + hi), hi - lo))
 	return out
-
-
-## Whether a door is a blind, not a shutter that rolls up.
-static func is_blind(door: Dictionary) -> bool:
-	return str(door.get("kind", "")) == "blind"
-
-
-## A blind's half slats with the door `amount` open, two to a slat from the lowest up, port first: each the frame of a mesh whose X runs
-## from its hinge to the door's middle over one unit, whose Y is one unit tall and whose Z looks out of the bay, in the door's frame.
-static func blind_halves(door: Dictionary, amount: float) -> Array[Transform3D]:
-	var out: Array[Transform3D] = []
-	var count: int = maxi(int(door.get("slats", 1)), 1)
-	var size: Vector3 = _vec(door.get("size_m"))
-	var widths: Array = door.get("widths_m", []) as Array
-	var pitch: float = size.y / float(count)
-	var turn: float = BLIND_TURN * (smoothstep(0.0, BLIND_TURNED, amount) - smoothstep(BLIND_BACK, 1.0, amount))
-	var swing: float = 0.5 * PI * smoothstep(BLIND_TURNED, 1.0, amount)
-	for i: int in count:
-		var half: float = 0.5 * (float(widths[i]) if i < widths.size() else size.x)
-		var height: float = -0.5 * size.y + (float(i) + 0.5) * pitch
-		for side: float in [-1.0, 1.0]:
-			var inward: Basis = Basis.IDENTITY if side < 0.0 else Basis(Vector3.BACK, PI)
-			var turned: Basis = Basis(Vector3.UP, -side * swing) * Basis(Vector3.RIGHT, turn) * inward
-			out.append(Transform3D(turned * Basis.from_scale(Vector3(half, pitch, 1.0)), Vector3(side * half, height, 0.0)))
-	return out
-
-
-## A blind's bar along each slat: its height as a share of the slat's, and how far it stands out, m.
-static func blind_bar(door: Dictionary) -> Vector2:
-	var bar: Variant = door.get("bar_m")
-	if not (bar is Array) or (bar as Array).size() != 2:
-		return Vector2.ZERO
-	var pitch: float = _vec(door.get("size_m")).y / float(maxi(int(door.get("slats", 1)), 1))
-	return Vector2(float(bar[0]) / pitch, float(bar[1]))
 
 
 ## The dark plate behind the slats still out of the housing, so no bay light shows through their grooves: its centre's height

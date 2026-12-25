@@ -148,13 +148,12 @@ static func _stand(side: Side, room: AABB, half: Vector3, lanes: Array[AABB], ta
 static func _lanes(cradles: CarrierCradles) -> Array[AABB]:
 	var out: Array[AABB] = []
 	for i: int in cradles.count():
-		var way: Vector3 = cradles.out_axis(i)
 		var up: Vector3 = cradles.bases[i].y
-		var aside: Vector3 = way.cross(up).normalized()
+		var aside: Vector3 = cradles.out_axis(i).cross(up).normalized()
 		var box := AABB(cradles.positions[i], Vector3.ZERO)
-		for along: float in [0.0, cradles.approach_m[i] + LANE_OUT_M]:
+		for along: float in [0.0, cradles.approach_m[i] + LANE_OUT_M]:  # what bends lies between its ends
 			for across: float in [-LANE_SIDE_M, LANE_SIDE_M]:
 				for level: float in [-LANE_DOWN_M, LANE_UP_M]:
-					box = box.expand(cradles.positions[i] + way * along + aside * across + up * level)
+					box = box.expand(cradles.lane_point(i, along) + aside * across + up * level)
 		out.append(box)
 	return out

@@ -1,10 +1,11 @@
 """Measure the Victory class's source model into the generator's table (``parts/isa_victory_data/faces.json``): for each of its triangles
-whether a view from outside meets its front or its back (:func:`seen`), and whether it is the floor or the wall of a window
-(:func:`windows`): the model's windows are flat-floored pockets of 1 to 40 m2 in its skin.
+whether a view from outside meets its front or its back (:func:`seen`; the hangar behind its door and the deck under the boom are looked at
+from within, :func:`lane`), and whether it is the floor or the wall of a window (:func:`windows`): the model's windows are flat-floored
+pockets of 1 to 40 m2 in its skin.
 
 The frame is the ship's: x to starboard, y up from the middle of its box, z aft from the nose.
 
-    .venv/bin/python3 -m tools.refview.isa_victory_measure           # the windows again, the views as they were
+    .venv/bin/python3 -m tools.refview.isa_victory_measure           # the windows and the hangar again, the views from outside as they were
     .venv/bin/python3 -m tools.refview.isa_victory_measure --faces   # look at the model from outside again (about three minutes)
 """
 
@@ -28,6 +29,7 @@ LICENCE = (
 VIEWS = ((120, 12, 1.4), (30, 10, 0.8))  # how many views from all round, in how many jobs, and the meters a pixel
 WORKERS = 6
 BACK_PIXELS, BACK_SHARE = 3, 0.05  # a back is seen when it shows in more pixels than this, and in this share of the face's
+LANE_LO, LANE_HI, LANE_VIEWS, LANE_PX_M = (-52.0, -372.0, 868.0), (52.0, -254.0, 1600.0), 60, 0.25  # the room round the deck and the hall
 FLAT_DEG, FLOOR_M2, WALL_M2, STEEP_COS = 12.0, (1.0, 40.0), 12.0, 0.6
 CLOSED_SHARE = 0.93  # of a floor's rim, how much walls stand on
 
@@ -55,6 +57,22 @@ def seen() -> tuple[np.ndarray, np.ndarray]:
         met = list(pool.map(_met, jobs))
     front, back = (sum(m[k] for m in met) for k in (0, 1))
     return front > 0, (back > BACK_PIXELS) & (back > BACK_SHARE * (front + back))
+
+
+def lane() -> np.ndarray:
+    """Which triangles the deck, the open door and the hall behind it show: the faces of the room round them that look toward a view, met
+    by many parallel views of that room alone, with the door's leaves away. The leaves count as seen."""
+    tris, shell = source.reference()
+    lo, hi = source.boxes(tris, shell)
+    leaves = np.array([source.name_of(a, b) == "door" for a, b in zip(lo, hi, strict=True)])[shell]
+    near = np.flatnonzero(((tris.min(axis=1) < LANE_HI) & (tris.max(axis=1) > LANE_LO)).all(axis=1) & ~leaves)
+    room = tris[near]
+    normal, out = np.cross(room[:, 1] - room[:, 0], room[:, 2] - room[:, 0]), leaves.copy()
+    for way in _ways(LANE_VIEWS):
+        facing = np.flatnonzero(normal @ way < 0.0)
+        met = np.unique(rasterize(*_screen(room[facing], way, LANE_PX_M))[1])
+        out[near[facing[met[met >= 0]]]] = True
+    return out
 
 
 def _joined(count: int, a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -113,6 +131,7 @@ def main() -> int:
     else:
         source.flags.cache_clear()
         front, back = (source.flags()[k] for k in ("front", "back"))
+    front = front | lane()
     print(f"{len(tris)} triangles, {int(front.sum())} seen from the front, {int(back.sum())} from the back; windows: {int(floor.sum())} floor and {int(wall.sum())} wall triangles")
     data = {"_licence": LICENCE, "triangles": len(tris), "front": source.pack(front), "back": source.pack(back), "floor": source.pack(floor), "wall": source.pack(wall)}
     path.write_text(json.dumps(data) + "\n", encoding="utf-8", newline="\n")

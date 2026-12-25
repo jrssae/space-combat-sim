@@ -91,14 +91,13 @@ const CAPITAL_INTERCEPT_USE_ALLOWED: Array[String] = ["use std::collections::", 
 		"use crate::round_pace::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::",
 		"use crate::rows::", "use crate::sweep_cells::", "use crate::turret_kernels", "use crate::v3::"]
 ## The docking kernel (M10-T19): held to the kernels' rules; its shell (`dock_rows.rs`) is what GDScript reaches.
-const DOCK_KERNEL_FILE: String = "res://native/src/dock_kernels.rs"
+const DOCK_KERNEL_FILES: Array[String] = ["res://native/src/dock_kernels.rs", "res://native/src/dock_kernels/lane.rs"]
 const DOCK_KERNEL_USER: String = "res://native/src/dock_rows.rs"
-const DOCK_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]
+const DOCK_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::", "use lane::"]
 ## Which hulls a blast touches, held to the kernels' rules. The shell (`blast_rows.rs`) is what GDScript reaches.
 const BLAST_KERNEL_FILE: String = "res://native/src/blast_kernels.rs"
 const BLAST_KERNEL_USER: String = "res://native/src/blast_rows.rs"
-const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
-		"use crate::v3::"]
+const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::", "use crate::v3::"]
 ## The capital beams, held to the kernels' rules; the shell (`beam_rows.rs`) is what GDScript reaches.
 const BEAM_KERNEL_FILES: Array[String] = ["res://native/src/beam_kernels.rs", "res://native/src/beam_kernels/burning.rs", "res://native/src/beam_kernels/hold.rs"]
 const BEAM_KERNEL_USER: String = "res://native/src/beam_rows.rs"
@@ -246,7 +245,9 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(SOLID_POINT_FILE, KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string("res://native/src/surface_rows.rs").contains("use crate::surface;"),
 			"the core's shell reads the surfaces")
-	violations.append_array(_engine_free_violations(DOCK_KERNEL_FILE, KERNEL_FORBIDDEN, DOCK_KERNEL_USE_ALLOWED))
+	for path: String in DOCK_KERNEL_FILES:
+		violations.append_array(_engine_free_violations(path, KERNEL_FORBIDDEN, DOCK_KERNEL_USE_ALLOWED))
+		assert_false(FileAccess.get_file_as_string(path).contains("static mut"), "no shared state in the docking kernel")
 	assert_true(FileAccess.get_file_as_string(DOCK_KERNEL_USER).contains("use crate::dock_kernels::"), "the shell reads the docking kernel")
 	violations.append_array(_engine_free_violations(BLAST_KERNEL_FILE, KERNEL_FORBIDDEN, BLAST_KERNEL_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string(BLAST_KERNEL_USER).contains("use crate::blast_kernels"), "the shell reads the blast kernel")
@@ -309,7 +310,6 @@ func test_the_kernels_hold_no_engine_type() -> void:
 		assert_true(FileAccess.get_file_as_string(CAPITAL_INTERCEPT_FILE).contains(call), "the capitals' batteries fire through the shared kernel")
 	assert_true(FileAccess.get_file_as_string(CAPITAL_GUN_KERNEL_USER).contains("use crate::capital_intercepts"),
 			"the capital guns' shell steps the interceptors")
-	assert_false(FileAccess.get_file_as_string(DOCK_KERNEL_FILE).contains("static mut"), "no shared state in the docking kernel")
 	assert_true(FileAccess.get_file_as_string(RAM_TRACKER_USER).contains("use crate::ram_tracker::"), "the shell reads the ram tracker")
 	assert_true(FileAccess.get_file_as_string(VOICE_KERNEL_FILE).contains("pub fn ships_near("), "the voice kernel holds ships_near")
 	assert_true(FileAccess.get_file_as_string(VOICE_KERNEL_USER).contains("use crate::voice_kernels"), "the shell reads the voice kernel")

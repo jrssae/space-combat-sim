@@ -118,7 +118,7 @@ func place_now(entry: Dictionary) -> int:
 ## Where a visit waits for place `port`, the hull's frame: out past the start of its lane and aside; `rank` visits already
 ## waiting there put it further aside.
 func spot(port: int, lock: Dictionary, rank: int) -> Vector3:
-	var out: Vector3 = dock.ports.outs[port]
+	var out: Vector3 = dock.ports.far_out(port)
 	var side: Vector3 = dock.ports.ups[port].cross(out).normalized()
 	if side.is_zero_approx():
 		side = Vector3.RIGHT

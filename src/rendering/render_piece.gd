@@ -98,15 +98,19 @@ func set_skin_variant(variant: float) -> void:
 ## Draws the hull's own skin over its bay (the surfaces of a mesh that has its shut door in it), or leaves it out while the door's plates
 ## stand in its place (`PlateDoorNode`). The far mesh keeps its door.
 func show_shut_door(shown: bool) -> void:
-	if _mesh_node == null or _mesh_node.mesh == null:
-		return
-	for i: int in _mesh_node.mesh.get_surface_count():
-		var material: Material = _mesh_node.mesh.surface_get_material(i)
-		if material == null or not material.resource_name.begins_with(DOOR_SURFACE):
+	var near: Array[Node] = [_mesh_node]
+	near.append_array(_section_nodes.values())
+	near.append_array(interior_nodes())  # a door under a roof is out of the sun, as the hall behind it is
+	for node: MeshInstance3D in near:
+		if node == null or node.mesh == null:
 			continue
-		var left_out: bool = _mesh_node.get_surface_override_material(i) == nothing_material()
-		if left_out == shown:  # a hulk's dimmed skin keeps its own material
-			_mesh_node.set_surface_override_material(i, nothing_material() if not shown else LightsOut.twin(material) if lights_out else null)
+		for i: int in node.mesh.get_surface_count():
+			var material: Material = node.mesh.surface_get_material(i)
+			if material == null or not material.resource_name.begins_with(DOOR_SURFACE):
+				continue
+			var left_out: bool = node.get_surface_override_material(i) == nothing_material()
+			if left_out == shown:  # a hulk's dimmed skin keeps its own material
+				node.set_surface_override_material(i, nothing_material() if not shown else LightsOut.twin(material) if lights_out else null)
 
 
 ## The material that draws nothing: every corner lies at one point.

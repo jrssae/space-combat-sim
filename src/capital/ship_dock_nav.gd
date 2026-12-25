@@ -15,7 +15,7 @@ static func add_points(dock: ShipDock, action: Callable) -> void:
 	if ports.collar_count() > 0:
 		dock.nav = _point(dock, "DOCKING COLLARS", "Docking collars", middle, action.bind(-1))
 	if ports.bay_count() > 0:
-		dock.bay_nav = _point(dock, "SHUTTLE BAY", "Shuttle bay", ports.bay_mouth + ports.bay_out * 30.0,
+		dock.bay_nav = _point(dock, "SHUTTLE BAY", "Shuttle bay", ports.bay_at,
 				action.bind(ShipDockPorts.BAY))
 
 

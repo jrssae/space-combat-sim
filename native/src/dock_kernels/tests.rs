@@ -216,6 +216,45 @@ fn a_bay_capture_walks_into_the_hall_and_a_lift_takes_it_down() {
 }
 
 #[test]
+fn a_fighter_that_stands_beside_its_lane_comes_over_before_it_launches_and_goes_back_once_home() {
+    let stand = v(22.0, -1.5, 0.0);
+    let mut row = bay_row(PHASE_LAUNCH, 0.0);
+    row.set_stand(stand);
+    let mut last = step_row(&mut row, &still(), Vector3::ZERO, Vector3::ZERO, 20.0, 900.0, 1.0 / 60.0);
+    assert!(close(last.position, v(22.0, -10.5, -400.0), 0.05), "it starts where it stands: {:?}", last.position);
+    let mut ticks = 1;
+    while row.phase == PHASE_LIFT {
+        let before = last.position;
+        last = step_row(&mut row, &still(), Vector3::ZERO, Vector3::ZERO, 20.0, 900.0, 1.0 / 60.0);
+        let moved = scale(sub(last.position, before), 60.0);
+        assert!(close(moved, last.velocity, 0.15), "its velocity is its way: {moved:?}, {:?}", last.velocity);
+        assert_eq!(last.event, EVENT_NONE, "no lift has come up");
+        ticks += 1;
+        assert!(ticks < 1000);
+    }
+    assert!(close(last.position, v(0.0, -9.0, -400.0), 1e-3), "in its lane: {:?}", last.position);
+    while last.event == EVENT_NONE {
+        last = step_row(&mut row, &still(), Vector3::ZERO, Vector3::ZERO, 20.0, 900.0, 1.0 / 60.0);
+    }
+    assert!(close(last.position, v(0.0, -9.0, -540.0), 1e-2), "and out: {:?}", last.position);
+
+    let mut home = bay_row(PHASE_RETURN, 0.0);
+    home.set_stand(stand);
+    assert_eq!(home.phase, PHASE_RETURN);
+    home.begin_capture(v(0.0, -9.0, -560.0), Basis::IDENTITY);
+    let mut in_lane = false;
+    loop {
+        let out = step_row(&mut home, &still(), Vector3::ZERO, Vector3::ZERO, 20.0, 900.0, 1.0 / 60.0);
+        in_lane |= close(out.position, v(0.0, -9.0, -400.0), 1e-2);
+        if out.event == EVENT_DOCKED {
+            assert!(in_lane && close(out.position, v(22.0, -10.5, -400.0), 1e-3), "by its lane to its stand: {:?}", out.position);
+            break;
+        }
+        assert_eq!(out.event, EVENT_NONE);
+    }
+}
+
+#[test]
 fn a_cradle_row_keeps_its_old_launch_and_capture() {
     let row = top_row(PHASE_LAUNCH);
     assert!(!row.bay && row.lift_m == 0.0 && (row.launch_s() - LAUNCH_S).abs() < 1e-12);
@@ -419,4 +458,95 @@ fn each_fighter_flies_round_to_its_pad_at_a_distance_of_its_own() {
     assert!((length(return_aim(&row, from, 150.0)) - near - 100.0).abs() < 0.01);
     // Once its pad is on its side it flies straight in.
     assert!(close(return_aim(&row, v(0.0, 300.0, 20.0), 150.0), approach_point(&row), 1e-4));
+}
+
+// A bay facing ahead whose lane turns down by a fifth of its way 100 m out.
+fn bent_row(phase: i32) -> Row {
+    let mut row = Row::bay(phase, v(10.0, 0.0, 0.0), Basis::IDENTITY, v(0.0, 0.0, -1.0), 300.0, 300.0, 0.0, Vector3::ZERO);
+    row.bend = Bend::new(row.out_axis, 100.0, v(0.0, -0.2, -1.0), 200.0);
+    row
+}
+
+#[test]
+fn a_bent_lane_is_one_smooth_curve_and_knows_its_own_length() {
+    let bend = bent_row(PHASE_LAUNCH).bend.unwrap();
+    let out = v(0.0, 0.0, -1.0);
+    let mut last = Vector3::ZERO;
+    for k in 0..600 {
+        let along = 0.5 * k as f32;
+        let (at, turn) = bend.at(out, along);
+        let step = length(sub(at, last));
+        assert!(k == 0 || (step - 0.5).abs() < 1e-3, "{step} at {along}");
+        assert!(k == 0 || dot(normalized(sub(at, last)), xform(&turn, out)) > 0.999_99, "it runs the way it says");
+        assert!((bend.along(out, at) - f64::from(along)).abs() < 1e-2, "{} at {along}", bend.along(out, at));
+        assert!((bend.along(out, add(at, v(3.0, 0.0, 0.0))) - f64::from(along)).abs() < 1e-2, "beside it as well");
+        last = at;
+    }
+    assert!(close(bend.at(out, 50.0).0, v(0.0, 0.0, -50.0), 1e-4), "straight out of the bay");
+    let (far, turn) = bend.at(out, 300.0);
+    assert!(close(xform(&turn, out), bend.way, 1e-5));
+    assert!((far.y - -0.2 * (-far.z - 100.0)).abs() < 1e-2, "past the corner it lies on the line down from it: {far:?}");
+    assert!(Bend::new(out, 100.0, out, 200.0).is_none(), "a lane that goes straight on has no bend");
+}
+
+#[test]
+fn a_launch_follows_a_bent_lane_with_its_nose_and_runs_out_from_its_end() {
+    let mut row = bent_row(PHASE_LAUNCH);
+    row.set_run_out(v(0.0, -1.0, -1.0), 50.0);
+    let (bend, carrier) = (row.bend.unwrap(), still());
+    let mut was = v(10.0, 0.0, 0.0);
+    for _ in 0..2000 {
+        let o = step_row(&mut row, &carrier, was, Vector3::ZERO, 20.0, 500.0, 1.0 / 60.0);
+        let speed = length(o.velocity);
+        assert!(speed < 1.0 || dot(neg(col_c(&o.basis)), scale(o.velocity, 1.0 / speed)) > 0.999_99, "nose along the lane");
+        assert!((o.position.x - 10.0).abs() < 1e-3);
+        was = o.position;
+        if o.event == EVENT_OUT {
+            assert!(close(o.position, add(v(10.0, 0.0, 0.0), bend.at(row.out_axis, 300.0).0), 1e-2));
+            assert!(close(normalized(o.velocity), bend.way, 1e-3));
+            let next = step_row(&mut row, &carrier, was, o.velocity, 20.0, 500.0, 1.0 / 60.0);
+            assert_eq!((row.phase, next.event), (PHASE_CLEAR, EVENT_NONE), "its run out is counted from the lane's end");
+            return;
+        }
+    }
+    panic!("it never came out");
+}
+
+#[test]
+fn a_capture_comes_in_along_a_bent_lane_from_rest_to_rest() {
+    let mut row = bent_row(PHASE_RETURN);
+    let (bend, start) = (row.bend.unwrap(), v(10.0, 0.0, 0.0));
+    let from = add(approach_point(&row), v(4.0, 3.0, 0.0));
+    assert!(close(approach_point(&row), add(start, bend.at(row.out_axis, 300.0).0), 1e-4));
+    row.begin_capture(from, Basis::IDENTITY);
+    let (mut was, mut fastest) = (from, 0.0_f32);
+    for k in 0..4000 {
+        let o = step_row(&mut row, &still(), was, Vector3::ZERO, 20.0, 500.0, 1.0 / 60.0);
+        let moved = scale(sub(o.position, was), 60.0);
+        fastest = fastest.max(length(moved));
+        assert!(length(sub(moved, o.velocity)) < 3.0, "its speed is what it flies at: {:?} {:?}", moved, o.velocity);
+        let rel = sub(o.position, start);
+        let off = length(sub(rel, bend.at(row.out_axis, bend.along(row.out_axis, rel) as f32).0));
+        assert!(off < 5.1 && (off < 0.01 || row.age_s < SETTLE_SHARE * row.capture_s + 0.02), "{off} m beside the lane at tick {k}");
+        was = o.position;
+        if o.event == EVENT_DOCKED {
+            assert!(close(o.position, start, 1e-3) && length(o.velocity) < 0.5);
+            assert!(f64::from(fastest) < 1.6 * 300.0 / row.capture_s && row.capture_s > 10.0);
+            return;
+        }
+    }
+    panic!("it never docked");
+}
+
+#[test]
+fn a_cleared_fighter_joins_a_bent_lane_along_its_far_end() {
+    let mut row = bent_row(PHASE_RETURN);
+    let far = row.bend.unwrap().way;
+    let at = add(approach_point(&row), add(scale(far, 80.0), v(0.0, -60.0, 0.0)));
+    let (track, end) = fly(&mut row, at, 90.0, |o| o.event == EVENT_AT_APPROACH);
+    assert!(end.is_some(), "it got there");
+    for p in &track {
+        assert!(dot(sub(*p, approach_point(&row)), far) > -5.0, "never past the approach point: {p:?}");
+    }
+    assert!(close(neg(col_c(&end.unwrap().basis)), far, 1e-4), "and turns to lie along the lane there");
 }

@@ -11,7 +11,6 @@ extends Node3D
 ##
 ## The pads (which ship sits where, and the multimesh) and how a craft is steered home to one are `CarrierPads`. This
 ## node keeps the holds, the kernel's rows and the events.
-##
 ## Who goes out and who comes in is its traffic control's (`traffic`, its rules `HangarTraffic`, Q142): every launch order and
 ## every craft coming home holds a ticket there.
 ##
@@ -527,6 +526,7 @@ func _add_row(ship: Ship, phase: int, index: int) -> void:
 		_rows.add_bay(key, phase, cradles.positions[index], cradles.bases[index], cradles.out_axes[index], cradles.approach_m[index],
 				cradles.launch_m[index], cradles.lift_m[index], rest_of(ship, index))
 		_rows.set_prow(key, cradles.prow_m)
+		LaneBend.give(_rows, key, cradles.bend_of(index))
 	if native_bodies:
 		var able := _held[key]["capability"] as ShipCapability
 		_rows.set_body(key, ship.get_rid(), CarrierPads.brake_mps2(able), minf(able.a_rcs.x, able.a_rcs.y))

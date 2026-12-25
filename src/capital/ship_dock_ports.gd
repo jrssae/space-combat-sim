@@ -9,8 +9,10 @@ extends RefCounted
 ## a craft rests on it nose out, on its own rest point, and needs no lock, only to be a craft the berth takes. Where a bay's
 ## berths give the place of a craft's middle (`BayBerths.are_middles`), its middle comes to rest there. A berth for visitors alone
 ## (`BayBerths.is_visitors`) takes any craft that fits the bay's mouth (`BayMouthFit`): it hangs there at the height it flew in at,
-## its stern over the place.
+## its stern over the place. A berth's lane may turn on its way out (`bends`, `LaneBend`).
 
+## How far ahead of its mouth a bay is targeted, m.
+const NAV_OUT_M: float = 30.0
 ## The name that asks for a ship's bay rather than one berth of it.
 const BAY: String = "bay"
 
@@ -23,11 +25,12 @@ var cradles: PackedInt32Array = PackedInt32Array()
 var crafts: Array[PackedStringArray] = []
 var bays: PackedStringArray = PackedStringArray()
 var middles: Array[bool] = []
+## Where a berth's lane turns, null for a straight one and for a collar's.
+var bends: Array[LaneBend] = []
 ## The mouth a visitors' berth lies behind, null for every other place.
 var mouths: Array[BayMouthFit] = []
-## The middle of the visitors' bay's mouth and the way out of it, the hull's frame (where the player targets it).
-var bay_mouth: Vector3 = Vector3.ZERO
-var bay_out: Vector3 = Vector3.FORWARD
+## Where the player targets the visitors' bay, the hull's frame: ahead of its mouth, where its lane turns if it does.
+var bay_at: Vector3 = Vector3.ZERO
 
 
 ## The collars of a hull's `hardpoints`; none when it has no `docking_ports`.
@@ -46,6 +49,7 @@ static func of(hardpoints: Dictionary) -> ShipDockPorts:
 		found.crafts.append(PackedStringArray())
 		found.bays.append("")
 		found.middles.append(false)
+		found.bends.append(null)
 		found.mouths.append(null)
 	return found
 
@@ -61,8 +65,8 @@ func add_berths(hardpoints: Dictionary, berths: CarrierCradles) -> void:
 			continue
 		if bay_count() == 0:
 			var bay: Dictionary = open[berths.bays[i]]
-			bay_mouth = BayBerths.middle_of_mouth(bay)
-			bay_out = (_vec(bay.get("forward")) as Vector3).normalized()
+			var turn: LaneBend = LaneBend.of_bay(bay, 0.0)
+			bay_at = BayBerths.middle_of_mouth(bay) + (_vec(bay.get("forward")) as Vector3).normalized() * (NAV_OUT_M if turn == null else turn.corner_m)
 		names.append(berths.names[i])
 		positions.append(berths.positions[i])
 		outs.append(berths.out_axes[i])
@@ -70,6 +74,7 @@ func add_berths(hardpoints: Dictionary, berths: CarrierCradles) -> void:
 		cradles.append(i)
 		crafts.append(berths.crafts[i])
 		bays.append(berths.bays[i])
+		bends.append(berths.bend_of(i))
 		middles.append(BayBerths.are_middles(open[berths.bays[i]]))
 		mouths.append(BayMouthFit.of_bay(open[berths.bays[i]]) if BayBerths.is_visitors(open[berths.bays[i]], berths.lanes[i]) else null)
 
@@ -188,7 +193,23 @@ func mate(index: int, craft: Dictionary, gap_m: float = 0.0) -> Transform3D:
 
 ## Where the craft's origin is when it stands `out_m` out of its mated place on the collar's axis (the lane it backs down).
 func lane_point(index: int, craft: Dictionary, gap_m: float, out_m: float) -> Vector3:
-	return mate(index, craft, gap_m).origin + outs[index] * out_m
+	return mate(index, craft, gap_m).origin + lane_at(index, out_m).origin
+
+
+## The place `out_m` out on the lane of place `index` against the mated place, and the turn of the lane there.
+func lane_at(index: int, out_m: float) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, outs[index] * out_m) if bends[index] == null else bends[index].at(outs[index], out_m)
+
+
+## How far out along the lane of place `index` a craft stands, m, whose origin is `rel` from its mated place in the World, where the
+## hull lies in `hull`.
+func along_of(index: int, rel: Vector3, hull: Basis) -> float:
+	return rel.dot(hull * outs[index]) if bends[index] == null else bends[index].along(outs[index], hull.inverse() * rel)
+
+
+## The way the lane of place `index` runs where craft join it.
+func far_out(index: int) -> Vector3:
+	return outs[index] if bends[index] == null else bends[index].way
 
 
 ## The free collar nearest to `local` (the hull's frame); `taken[i]` marks the ones in use. -1 when none is free.

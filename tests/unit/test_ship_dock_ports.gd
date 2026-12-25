@@ -111,7 +111,7 @@ func test_a_visitors_bay_adds_its_berths_after_the_collars() -> void:
 	assert_false(ports.takes(0, "ea_atmo_shuttle", false), "and none without")
 	assert_true(ports.takes(4, "ea_atmo_shuttle", false), "a berth takes its craft, lock or not")
 	assert_false(ports.takes(4, "ea_shuttle", true))
-	assert_almost_eq(ports.bay_mouth, Vector3(0.0, -20.0, -116.0), Vector3.ONE * 1e-4, "the middle of the hall's mouth")
+	assert_almost_eq(ports.bay_at, Vector3(0.0, -20.0, -116.0 - ShipDockPorts.NAV_OUT_M), Vector3.ONE * 1e-4, "ahead of the middle of the hall's mouth")
 	var rest := Vector3(0.0, -5.5, -5.6)
 	var berthed: Transform3D = ports.mate(4, {"rest": rest})
 	assert_almost_eq(-berthed.basis.z, ports.outs[4], Vector3.ONE * 1e-5, "nose out along its lane")

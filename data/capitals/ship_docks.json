@@ -89,8 +89,11 @@
    ]
   },
   "isa_victory": {
-   "_doc": "Two Kestrels' berths in the hall that opens astern under the engine block; a craft joins its lane behind the stern. The prow on its neck, the body, the stern with the hall, the upright wing, and the two low wings as steps out to their pods.",
+   "_doc": "A visitors' berth at the back of the hall in the blade, under the neck. Its lane runs out along the deck, dips with the chin and passes under the forward pod (lane of the hull's bay): a craft joins it below the neck, where the boxes leave it room, and backs in. The prow on its neck, the body, the upright wing, and the two low wings as steps out to their pods.",
    "accepts": "not_hostile",
+   "join_out_m": 1030.0,
+   "lane_mps": 30.0,
+   "bay_release_m": 900.0,
    "keep_out": [
     {"name": "prow", "min": [-84, -147, -1990], "max": [84, 47, -1230]},
     {"name": "neck", "min": [-72, -162, -1500], "max": [72, -5, -180]},

@@ -7,7 +7,7 @@ the asset cannot be built.
 It is about a thousand shells pushed into one another, more than half of their faces shut inside the hull, and it is drawn as it is but for this:
 
 * each shell is thinned on its own (:data:`KEEP`), whole, so that no join between two shells opens; then the faces no view from outside
-  meets are left out (``parts/isa_victory_data/faces.json``);
+  meets, nor one from the deck and the hall of its hangar, are left out (``parts/isa_victory_data/faces.json``);
 * the windows, pockets 0.2 m deep in the model's skin, are closed, and a pane to be lit is given for each in its place and size;
 * the large tube over the dorsal guns, 1.8 m to starboard in the model, stands on the middle line.
 """
@@ -45,7 +45,7 @@ MOVED = (((-30.0, -193.0, 1390.0), (30.0, -160.0, 1640.0), (-1.8, 0.0, 0.0)), ((
 KEEP = {
     "pod_shell": 0.32, "pod_core": 0.3, "neck": 0.16, "neck_rail": 0.06, "band": 0.16, "blade": 0.16, "housing": 0.22, "hull": 0.2, "body": 0.2, "trough": 0.3, "rod": 0.12, "plate": 0.075,
     "bridge": 0.2, "wing": 0.6, "dome": 0.35, "pod_outer": 0.5, "pod_inner": 0.6, "pod_fin": 0.22, "belly": 0.35, "tube": 0.35, "barrel": 0.3, "stern_plate": 0.45, "small": 0.24,
-    "tip_part": 0.28,
+    "tip_part": 0.28, "door": 0.3, "door_frame": 0.6,
 }  # fmt: skip
 CREASE_DEG = {"wing": 24.0, "pod_outer": 26.0, "pod_inner": 26.0, "plate": 30.0}  # faces that meet at more than this shade apart
 ROUND_CREASE_DEG = 35.0
@@ -94,6 +94,8 @@ def name_of(lo: np.ndarray, hi: np.ndarray) -> str:
     middle = 0.5 * (y0 + y1)
     tip = (y0 > 540.0 and z0 > 1600.0) or (far > 600.0 and y1 < -560.0)
     rules = (
+        ("door", 1393.0 < z0 and z1 < 1394.6 and y1 < -272.0 and wide > 50.0),
+        ("door_frame", 1392.0 < z0 and z1 < 1396.0 and wide > 60.0),
         ("wing", tall > 300.0 and long > 600.0),
         ("pod_fin", tip and tall > 80.0 and wide < 80.0 and long > 400.0 and near > 60.0 and y0 > 0.0),
         ("pod_inner", tip and long > 600.0 and wide < 130.0),

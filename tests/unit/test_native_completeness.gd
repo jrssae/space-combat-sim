@@ -85,7 +85,7 @@ static func _walked() -> PackedStringArray:
 static func _guarded() -> PackedStringArray:
 	var found := PackedStringArray([SimCoreTest.KERNEL_FILE, SimCoreTest.ROWS_FILE, SimCoreTest.BOLT_KERNEL_FILE,
 			SimCoreTest.THREADS_FILE, SimCoreTest.GRID_KERNEL_FILE, SimCoreTest.INTERCEPT_KERNEL_FILE,
-			SimCoreTest.CAPITAL_INTERCEPT_FILE, SimCoreTest.DOCK_KERNEL_FILE, SimCoreTest.BLAST_KERNEL_FILE,
+			SimCoreTest.CAPITAL_INTERCEPT_FILE, SimCoreTest.BLAST_KERNEL_FILE,
 			SimCoreTest.CAPITAL_GUN_KERNEL_FILE,
 			SimCoreTest.CAPITAL_FAR_FIRE_FILE, SimCoreTest.CROSSING_KERNEL_FILE, SimCoreTest.LOCKED_AHEAD_FILE, SimCoreTest.PILOTED_FILE,
 			SimCoreTest.ON_TRIGGER_FILE, SimCoreTest.FIGHTS_FILE, SimCoreTest.FRIEND_LANE_FILE, SimCoreTest.GUN_FRIENDS_FILE,
@@ -96,7 +96,7 @@ static func _guarded() -> PackedStringArray:
 			SimCoreTest.LANE_RUN_FILE])
 	for list: Array[String] in [SimCoreTest.KERNEL_CHILD_FILES, SimCoreTest.BRAIN_FILES, SimCoreTest.TURRET_KERNEL_FILES,
 			SimCoreTest.DAMAGE_KERNEL_FILES, SimCoreTest.MINE_KERNEL_FILES, SimCoreTest.CAPITAL_BRAIN_FILES, SimCoreTest.BEAM_KERNEL_FILES,
-			SimCoreTest.CAPITAL_GUN_ARC_FILES, SimCoreTest.LAUNCHER_FILES]:
+			SimCoreTest.CAPITAL_GUN_ARC_FILES, SimCoreTest.LAUNCHER_FILES, SimCoreTest.DOCK_KERNEL_FILES]:
 		found.append_array(PackedStringArray(list))
 	found.append_array(PackedStringArray(GUARDED_ELSEWHERE.keys()))
 	return found

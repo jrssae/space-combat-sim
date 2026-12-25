@@ -39,6 +39,14 @@ var crafts: Array[PackedStringArray] = []
 var breaks: PackedFloat32Array = PackedFloat32Array()
 ## Whether a cradle's place is where its craft's middle hangs (`BayBerths.are_middles`), not a deck it stands on.
 var middles: Array[bool] = []
+## Where a cradle's lane turns on its way out, null for a straight one.
+var bends: Array[LaneBend] = []
+## Whether a cradle's craft needs the whole mouth of its bay, so that no other uses a lane there meanwhile.
+var alone: Array[bool] = []
+## Where a cradle's craft wait beside its lane, from the cradle's place (`HangarStands`; none: out of sight).
+var stands: Array[PackedVector3Array] = []
+## Whether a cradle lies on the open deck ahead of its bay's door, which its craft need not wait for.
+var on_deck: Array[bool] = []
 ## How far the hull reaches past the approach points beside the bays, m (`HangarRules`).
 var prow_m: float = 0.0
 
@@ -153,7 +161,22 @@ func mend() -> void:
 
 ## Where a returning fighter is handed to cradle `index`, the carrier's frame.
 func approach_point(index: int) -> Vector3:
-	return positions[index] + out_axis(index) * approach_m[index]
+	return lane_point(index, approach_m[index])
+
+
+## The place `along_m` out on the lane of cradle `index`, the carrier's frame.
+func lane_point(index: int, along_m: float) -> Vector3:
+	var bend: LaneBend = bend_of(index)
+	return positions[index] + (out_axis(index) * along_m if bend == null else bend.at(out_axis(index), along_m).origin)
+
+
+func bend_of(index: int) -> LaneBend:
+	return bends[index] if index < bends.size() else null
+
+
+## The way the lane of cradle `index` runs at its far end, where craft are let go and taken in.
+func far_axis(index: int) -> Vector3:
+	return bends[index].way if bend_of(index) != null else out_axis(index)
 
 
 ## Which way launches of cradle `index` break off (`breaks`).

@@ -14,15 +14,15 @@ from tools.procgen.core import collision as col
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import capital_bays as bays
 from tools.procgen.parts import isa_victory_bay as bay
+from tools.procgen.parts import isa_victory_fittings as fittings
 from tools.procgen.parts import isa_victory_guns as guns
+from tools.procgen.parts import isa_victory_hall as hall
 from tools.procgen.parts import isa_victory_hull as hull
 from tools.procgen.parts import isa_victory_source as source
-from tools.procgen.styles.isa_victory import METAL, SATIN, SHEEN, isa_victory
+from tools.procgen.styles.isa_victory import HANGAR, HANGAR_LIGHTS, METAL, SATIN, SHEEN, isa_victory
 from tools.procgen.tests import beam_checks
 
 ROOT = Path(__file__).resolve().parents[3]
-MARGIN_M = 3.0  # what a craft must have to spare to each side of it
-FOLDED_M = 0.5 * bay.PLATE_M + bay.BAR_M[1]  # how far an open half slat reaches off the hall's wall
 SWING_CLEAR_DEG = {"beam_stern_high": (6.0, 14.0), "beam_stern_low": (14.0, 10.0)}  # what the stern leaves clear above and below level
 
 
@@ -80,56 +80,177 @@ class VictoryGunTests(unittest.TestCase):
         self.assertAlmostEqual(guns.BIG_GUN_MEET[1], points["big_gun"].position[1], places=2)
 
 
+def _craft(name: str) -> dict:
+    """What a craft measures as built; empty when it is not here."""
+    folder = ROOT / "assets/generated" / name
+    if not (folder / "manifest.json").exists():
+        return {}
+    return json.loads((folder / "manifest.json").read_text(encoding="utf-8"))["dimensions_m"] | {"folder": folder}
+
+
+def _inside(outline: tuple, x: float, y: float) -> bool:
+    """Whether a point lies within an outline."""
+    sides = zip(outline, (*outline[1:], outline[0]), strict=True)
+    return sum((ay > y) != (by > y) and x < ax + (bx - ax) * (y - ay) / (by - ay) for (ax, ay), (bx, by) in sides) % 2 == 1
+
+
+def _points_on(faces: np.ndarray, step: float = 1.5) -> np.ndarray:
+    """Points spread over faces, (n, 3, 3), no farther apart than ``step`` along a face's sides."""
+    out = []
+    long = np.sqrt(((faces - np.roll(faces, 1, axis=1)) ** 2).sum(axis=2)).max(axis=1)
+    for n in np.unique(cuts := np.ceil(long / step).astype(int)):
+        i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1), indexing="ij")
+        u, v = (i[i + j <= n] / n, j[i + j <= n] / n)
+        some = faces[cuts == n]
+        out.append((some[:, None, 0] * (1.0 - u - v)[None, :, None] + some[:, None, 1] * u[None, :, None] + some[:, None, 2] * v[None, :, None]).reshape(-1, 3))
+    return np.concatenate(out)
+
+
+def _lane_room(points: np.ndarray, berth: bay.Berth, half: tuple[float, float], z: tuple[float, float]) -> np.ndarray:
+    """The points inside the box a craft sweeps on its lane between two places along the ship: ``half`` its half width and height."""
+    p = points[(points[:, 2] > z[0]) & (points[:, 2] < min(z[1], berth.z))]
+    return p[(np.abs(p[:, 0] - berth.x) < half[0]) & (np.abs(p[:, 1] - bay.lane(p[:, 2], berth.y)) < half[1])]
+
+
 class VictoryHangarTests(unittest.TestCase):
-    def test_the_hall_the_door_and_the_lamp_belong_together(self) -> None:
-        by_kind = {p.kind: p for p in bay.points()}
-        hall = bays.hall_of(by_kind[cp.BAY])
+    def test_the_hall_the_door_and_the_lamps_belong_together(self) -> None:
+        points = {p.name: p for p in bay.points()}
+        hall = bays.hall_of(points[bay.NAME])
         np.testing.assert_allclose(np.sort([hall.centre - hall.half, hall.centre + hall.half], axis=0), [bay.LO, bay.HI], atol=1e-6)
-        self.assertEqual(by_kind[cp.DOOR].name, f"{bay.NAME}_door")
-        self.assertEqual(by_kind[cp.LIGHT].name, f"{bay.NAME}_light")
-        self.assertTrue(((np.array(by_kind[cp.LIGHT].position) > bay.LO) & (np.array(by_kind[cp.LIGHT].position) < bay.HI)).all())
-        self.assertEqual(len(by_kind[cp.DOOR].params["widths_m"]), by_kind[cp.DOOR].params["slats"])
+        np.testing.assert_allclose(points[bay.NAME].forward, (0.0, 0.0, -1.0), err_msg="craft go out ahead")
+        door, lamp, porch = (points[f"{bay.NAME}{part}"] for part in ("_door", "_light", "_porch_light"))
+        self.assertAlmostEqual(door.position[2], bay.LO[2], delta=2.0)
+        self.assertTrue(((np.array(lamp.position) > bay.LO) & (np.array(lamp.position) < bay.HI)).all())
+        self.assertTrue(bay.PORCH_Z < porch.position[2] < bay.LO[2])
+        self.assertEqual(porch.params["bay"], bay.NAME)
 
-    def test_a_starfury_and_a_shuttle_clear_the_open_door(self) -> None:
-        free = min(bay.BAR_LENGTHS_M[3:6]) - 2.0 * FOLDED_M  # across the three middle slats
-        for craft in ("starfury_aurora", bay.SHUTTLE):
-            file = ROOT / "assets/generated" / craft / "manifest.json"
-            if not file.exists():
-                self.skipTest(f"{craft} is not generated")
-            size = json.loads(file.read_text(encoding="utf-8"))["dimensions_m"]
-            self.assertGreater(free, size["span"] + 2.0 * MARGIN_M, craft)
-            self.assertGreater(3.0 * bay.MOUTH_M[1] / bay.SLATS, size["height"] + 2.0 * MARGIN_M, craft)
+    def test_twelve_starfuries_have_a_place_each_beside_a_lane(self) -> None:
+        own = [b for b in bay.BERTHS if b.craft == bay.FIGHTER]
+        self.assertEqual(sum(len(b.stands) for b in own), bay.FIGHTERS)
+        self.assertEqual(len(own), 6, "a wing has a lane each")
+        size = _craft("starfury_aurora")
+        if not size:
+            self.skipTest("the Starfury is not generated")
+        boxes = [np.array([b.x + x, b.y + y, b.z + z]) for b in own for x, y, z in b.stands]
+        reach = np.array([size["span"], size["height"], size["length"]])
+        for k, at in enumerate(boxes):
+            for other in boxes[:k]:
+                self.assertTrue((np.abs(at - other) > reach + 1.0).any(), "no two touch")
+            self.assertGreater(abs(at[0]) - 0.5 * size["span"], 0.5 * size["span"] + 3.0, "and one in the lane passes")
 
-    def test_clearing_the_hall_cuts_exactly_at_its_walls(self) -> None:
-        way = np.tile([0.0, 0.0, 1.0], (1, 3, 1))
-        across = np.concatenate([[[[-90.0, -500.0, 2550.0], [90.0, -500.0, 2550.0], [0.0, -300.0, 2550.0]]], way], axis=2)
-        left = bay.cleared(across)
-        area = lambda s: 0.5 * np.linalg.norm(np.cross(s[:, 1, :3] - s[:, 0, :3], s[:, 2, :3] - s[:, 0, :3]), axis=1).sum()  # noqa: E731
-        g = np.stack(np.meshgrid(np.linspace(-36.9, 36.9, 200), np.linspace(-474.9, -366.1, 300)), -1).reshape(-1, 2)
-        inside = np.mean((np.abs(g[:, 0]) <= 90.0 * (-300.0 - g[:, 1]) / 200.0)) * 74.0 * 109.0
-        self.assertAlmostEqual(area(across) - area(left), inside, delta=60.0)
-        middles = left[..., :3].mean(axis=1)
-        self.assertFalse(((middles > bay.LO) & (middles < bay.HI)).all(axis=1).any())
+    def test_a_folded_kestrel_and_a_starfury_fit_through_the_opening(self) -> None:
+        (wide, low), (_, high) = bay.OPENING[0], bay.OPENING[2]
+        for name, spare in (("starfury_aurora", 5.0), (bay.SHUTTLE, 2.0)):
+            size = _craft(name)
+            if not size:
+                self.skipTest(f"{name} is not generated")
+            across = 23.3 if name == bay.SHUTTLE else size["span"]  # its wings folded
+            self.assertGreater(2.0 * wide - across, 2.0 * spare, name)
+            self.assertGreater(high - low - (19.5 if name == bay.SHUTTLE else size["height"]), 2.0 * spare, name)
+        self.assertTrue(all(_inside(hall.HOLE_OUTLINE, x, y) for x in np.linspace(-wide, wide, 9) for y in np.linspace(low, high, 9)), "within the door's own gap")
+
+    def test_the_lanes_pass_far_under_the_forward_guns(self) -> None:
+        guns_at = [p for key in hull.regions() for p in guns.points_on(key) if p.kind == cp.BEAM and p.forward[2] < -0.9 and "turret" not in p.params]
+        self.assertEqual(len(guns_at), 5)
+        for berth in bay.BERTHS:
+            for gun in guns_at:
+                self.assertGreater(gun.position[1] - float(bay.lane(np.array([gun.position[2]]), berth.y)[0]), 100.0, gun.name)
+
+
+class VictoryLiningTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.lining = hall.lining()
+        cls.soup = np.concatenate(cls.lining.soups)
+        cls.points = _points_on(cls.soup[..., :3])
+
+    def test_it_is_painted_with_the_hangars_paints_alone(self) -> None:
+        self.assertLessEqual(set(np.concatenate(self.lining.roles)), set(HANGAR) | set(HANGAR_LIGHTS))
+        self.assertLess(len(self.soup), 5000, "what the hull leaves of its class's triangles")
+
+    def test_no_face_is_a_sliver_and_each_looks_the_way_its_normal_says(self) -> None:
+        p = self.soup[..., :3]
+        across = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+        self.assertGreater(float(np.sqrt((across**2).sum(axis=1)).min()), 0.05)
+        self.assertTrue(((across * self.soup[:, 0, 3:]).sum(axis=1) > 0.0).all())
+
+    def test_the_lanes_are_clear_of_it(self) -> None:
+        for berth in bay.BERTHS:
+            half = (7.8, 3.95) if berth.craft == bay.FIGHTER else (11.7, 9.8)
+            if berth.use == "own":
+                self.assertEqual(len(_lane_room(self.points, berth, half, (900.0, 1600.0))), 0, berth)
+
+    def test_the_parked_fighters_touch_nothing_but_what_holds_them(self) -> None:
+        paint = np.concatenate([np.full(len(_points_on(s[..., :3])), r[0], dtype=object) for s, r in zip(self.lining.soups, self.lining.roles, strict=True)])
+        points = np.concatenate([_points_on(s[..., :3]) for s in self.lining.soups])[paint != "bay_steel"]
+        for berth in bay.BERTHS:
+            for x, y, z in berth.stands:
+                off = np.abs(points - (berth.x + x, berth.y + y, berth.z + z))
+                self.assertFalse((off < (7.6, 3.6, 4.9)).all(axis=1).any(), berth)
+
+    def test_the_lamps_light_their_own_part_only(self) -> None:
+        at = np.array([[0.0, -310.5, 1399.5], [0.0, -310.2, 1391.0]])
+        up = np.tile([0.0, 1.0, 0.0], (2, 1))
+        cool = [lamp for lamp in self.lining.lamps if lamp.light == "cool"]
+        lit = fittings.light_at(at, up, cool, "hall")
+        self.assertGreater(float(lit[0].min()), 0.1)
+        self.assertEqual(float(fittings.light_at(at, up, cool, "lane").max()), 0.0)
 
 
 @unittest.skipIf(source.missing(), "the source model is not here")
 class VictoryHangarRoomTests(unittest.TestCase):
-    def test_no_collision_hull_reaches_into_the_hall_or_the_way_out(self) -> None:
-        room = np.stack(np.meshgrid(np.linspace(-26.0, 26.0, 5), np.linspace(-466.0, -374.0, 7), np.linspace(2495.0, 2660.0, 12), indexing="ij"), -1).reshape(-1, 3)
+    def test_no_collision_hull_reaches_into_a_lane(self) -> None:
         found = 0
         for key, region in hull.regions().items():
-            if hull.FITTINGS in key:
+            if hull.FITTINGS in key or hull.HALL in key:
                 continue
             for points in hull.hulls_of(key, region):
-                if (points.min(axis=0) < bay.HI + [1.0, 1.0, 60.0]).all() and (points.max(axis=0) > bay.LO - 1.0).all() and (shape := hull._hull(key, hull._outermost(points))) is not None:
-                    found += 1
-                    faces = col.hull_faces(np.asarray(shape.points))
-                    self.assertFalse(((room @ faces.normals.T) <= faces.offsets - 0.5).all(axis=1).any(), key)
-        self.assertGreater(found, 3, "the pod's walls round the hall")
+                if points[:, 2].min() > 1590.0 or np.abs(points[:, 0]).min() > 60.0 or (shape := hull._hull(key, hull._outermost(points))) is None:
+                    continue
+                found += 1
+                faces = col.hull_faces(np.asarray(shape.points))
+                for berth in bay.BERTHS:
+                    half = (7.8, 3.95) if berth.craft == bay.FIGHTER else (11.7, 9.8)
+                    z = np.arange(850.0, berth.z, 6.0)
+                    y = bay.lane(z, berth.y if berth.craft else bay.LANE_Y)
+                    room = np.concatenate([np.column_stack([np.full(len(z), berth.x + a * half[0]), y + b * half[1], z]) for a in (-1.0, 0.0, 1.0) for b in (-1.0, 0.0, 1.0)])
+                    self.assertFalse(((room @ faces.normals.T) <= faces.offsets - 0.1).all(axis=1).any(), f"{key} {berth}")
+        self.assertGreater(found, 10, "the blade, the neck, the tubes and the forward pod")
 
-    def test_the_slats_are_the_doors_and_not_the_hulls(self) -> None:
-        self.assertEqual(sum(bay.is_door(s) for shells in source.drawn()[0].values() for s in shells), bay.SLATS + 1)
-        self.assertFalse(any(bay.is_door(s) for region in hull.regions().values() for _, s in region.shells))
+    def test_the_hull_as_drawn_leaves_the_lanes_open(self) -> None:
+        drawn = np.concatenate([s[..., :3] for key, region in hull.regions().items() for name, s in region.shells if name != "door"])
+        near = drawn[(drawn[..., 2].max(axis=1) > 850.0) & (drawn[..., 2].min(axis=1) < 1590.0) & (np.abs(drawn[..., 0]).min(axis=1) < 14.0) & (drawn[..., 1].min(axis=1) < -270.0)]
+        points = _points_on(near)
+        for berth in bay.BERTHS:
+            if berth.use == "own":
+                half = (7.7, 3.85) if berth.craft == bay.FIGHTER else (11.65, 9.75)
+                self.assertEqual(len(_lane_room(points, berth, half, (850.0, 1600.0))), 0, berth)
+
+    def test_the_door_opens_out_of_the_opening_along_the_models_seam(self) -> None:
+        (shut,) = source.drawn()[0]["door"]
+        upper, lower = bay.leaves(shut)
+        top, foot = max(y for _, y in bay.OPENING), min(y for _, y in bay.OPENING)
+        self.assertAlmostEqual(float(upper[..., 1].min()), float(lower[..., 1].max()), places=5)
+        self.assertGreater(float(upper[..., 1].min()) + bay.UP_M, top - 14.0)
+        inside = [(x, y) for x in np.linspace(-12.5, 12.5, 11) for y in np.linspace(foot + 0.5, top - 0.5, 11)]
+        for leaf, way in ((upper, bay.UP_M), (lower, -bay.DOWN_M)):
+            moved = leaf[..., :3] + [0.0, way, 0.0]
+            for x, y in inside:
+                self.assertFalse(_covers(moved, x, y), f"open, a leaf still covers {x:.1f}, {y:.1f}")
+
+    def test_the_rear_slats_are_the_hulls_own_again(self) -> None:
+        at = np.concatenate([s[..., :3].mean(axis=1) for region in hull.regions().values() for _, s in region.shells])
+        rear = (np.abs(at[:, 0]) < 36.0) & (np.abs(at[:, 1] + 420.0) < 54.0) & (np.abs(at[:, 2] - 2617.0) < 14.0)
+        self.assertGreater(int(rear.sum()), 60, "nine slats fill the vent")
+        self.assertFalse([p for key in hull.regions() for p in asset._points(key) if p.kind in (cp.BAY, cp.DOOR) and p.position[2] > 1600.0], "no hangar astern")
+
+
+def _covers(faces: np.ndarray, x: float, y: float) -> bool:
+    """Whether any face lies over a point as seen from ahead."""
+    a, b, c = (faces[:, k, :2] for k in range(3))
+    sides = [(q[:, 0] - p[:, 0]) * (y - p[:, 1]) - (q[:, 1] - p[:, 1]) * (x - p[:, 0]) for p, q in ((a, b), (b, c), (c, a))]
+    low, high = np.min(sides, axis=0), np.max(sides, axis=0)
+    return bool(((low > 1e-6) | (high < -1e-6)).any())
 
 
 if __name__ == "__main__":

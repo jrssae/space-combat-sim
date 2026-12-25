@@ -2,8 +2,8 @@ extends GutTest
 ## The ISA Victory (2 990 m) in the real main scene, on its generated asset: it spawns from its catalog entry with its beams, its big gun and
 ## fifteen folded turrets; it pushes on a gravitic drive with its bow held; its forward and rear beams fire in turn at capitals; its turrets
 ## rise for a fight, their beams on fighters and their interceptors on missiles, and fold again after it; its big gun destroys a mighty ship
-## with one shot and leaves it a minute without power, which an AI captain spends on no small one; its Starfuries and Kestrels use the
-## hall behind the slatted door; it leaves by its own jump point, and dies by its plan.
+## with one shot and leaves it a minute without power, which an AI captain spends on no small one; it leaves by its own jump point, and dies
+## by its plan. Its hangar is test_victory_hangar.gd's.
 
 const VICTORY: StringName = &"isa_victory"
 const ISA: StringName = &"isa"
@@ -155,7 +155,7 @@ func test_it_spawns_from_its_catalog_entry_with_its_beams_and_folded_turrets() -
 	assert_eq(cap.capital_class, &"dreadnought")
 	assert_eq(cap.spec.hull_max, float(CapitalData.hull_entry(String(VICTORY))["hull"]), "the loadout's hull points")
 	assert_eq(CapitalPropulsion.main_count(cap.layout), 4, "a nozzle each low pod, two for the one on the middle line")
-	assert_eq(cap.damage.sections.size(), 14, "its fourteen sections take damage")
+	assert_eq(cap.damage.sections.size(), 15, "its fifteen sections take damage")
 	assert_eq([cap.linear_damp_mode, cap.linear_damp, cap.angular_damp], [RigidBody3D.DAMP_MODE_REPLACE, 0.0, 0.0], "no damping")
 	var count: Dictionary = {}
 	for m: Dictionary in BeamMounts.of_hardpoints(cap.hardpoints(), VICTORY):
@@ -279,41 +279,6 @@ func test_its_big_gun_destroys_a_nova_and_leaves_it_without_power_for_a_minute()
 	assert_gt(shots[0], 0, "and it fires again")
 	assert_false(gun.out, "but spends no such shot on a Hyperion")
 	assert_false(enemy.damageable.hull.destroyed)
-
-
-func test_its_starfuries_and_a_kestrel_leave_by_the_slatted_door_and_come_home() -> void:
-	var cap: CapitalShip = _spawn(VICTORY, ISA, 3000.0)
-	if cap == null:
-		return
-	var h: CapitalHangar = cap.hangar
-	h.auto = false
-	assert_eq(h.stock_from_loadout(), 14)
-	h.prepare_pool()
-	var lowest: Array[float] = [1.0]
-	var health: Callable = func() -> void:
-		for entry: Dictionary in h.craft_out():
-			lowest[0] = minf(lowest[0], (entry["combatant"] as Combatant).damageable.hull.fraction())
-	assert_false(cap.bay_door_open("bay_aft"), "shut in peace")
-	for wing: int in 2:
-		assert_eq(h.launch_wing(), 6, "wing %d of six" % wing)
-		await _fly(90.0, func() -> bool:
-			health.call()
-			return h.queued_count() == 0 and h.out_count() == 6 * (wing + 1) and not h.is_launching())
-	assert_eq(h.launch(&"ea_atmo_shuttle", 1), 1)
-	await _fly(60.0, func() -> bool:
-		health.call()
-		return h.out_count() == 13 and not h.is_launching())
-	assert_eq(h.out_count(), 13, "all out")
-	await _fly(10.0)
-	assert_eq(h.recall_all(), 13)
-	await _fly(500.0, func() -> bool:
-		health.call()
-		return h.out_count() == 0, FAST)
-	assert_eq([h.out_count(), h.recoveries], [0, 13], "all aboard again")
-	# Two craft may brush each other in the line at the door; touching the ship itself would cost far more.
-	assert_gt(lowest[0], 0.95, "none hit the ship or its door")
-	await _fly(30.0, func() -> bool: return not cap.bay_door_open("bay_aft"))
-	assert_false(cap.bay_door_open("bay_aft"), "and the door shuts behind them")
 
 
 func test_it_opens_its_own_point_and_leaves_by_it() -> void:

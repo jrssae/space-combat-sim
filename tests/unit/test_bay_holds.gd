@@ -3,7 +3,7 @@ extends GutTest
 ## launches in a row on one axis turn different ways; rows on a lift share an axis, lanes side by side do not.
 
 const HULLS: Array[StringName] = [&"ea_nova", &"ea_omega", &"ea_hyperion", &"ea_asimov", &"raider_strike_carrier", &"narn_gquan",
-		&"drazi_stormfalcon"]
+		&"drazi_stormfalcon", &"isa_victory"]
 
 
 func _berths(type: StringName) -> CarrierCradles:

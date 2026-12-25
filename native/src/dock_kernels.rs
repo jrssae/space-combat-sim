@@ -20,9 +20,16 @@
 // A bay's launch may end in a run out (CLEAR): past the mouth the fighter flies on along its own way out of the lane before its
 // pilot takes it, so one that turns straight away is not in the way of the next. A returning fighter told to hold (`Row::hold`)
 // flies to that place and stops there; once cleared it joins its lane's axis ahead of the mouth and comes in along it.
+//
+// A bay's lane may bend once (`lane.rs`, `Row::bend`: the Victory's, which dips over its chin and under its bow): a launch and a
+// capture follow it, turning with it, and everything out past the approach point goes by the way it has there. A fighter may also stand
+// beside its lane (`Row::stand`): LIFT then brings it over into the lane before its launch, and LOWER back once it is drawn in.
 use godot::builtin::{Basis, Vector3};
 
 use crate::v3::{add, col_b, col_c, cross, dot, length, neg, normalized, scale, sub, xform, xform_inv};
+
+pub mod lane;
+use lane::Bend;
 
 pub const PHASE_LAUNCH: i32 = 0;
 pub const PHASE_RETURN: i32 = 1;
@@ -73,6 +80,10 @@ pub const TURN_IN_M: f64 = 60.0;
 pub const LIFT_S: f64 = 4.0;
 /// A fighter drawn into a bay enters no faster than this, so a long hall takes longer than a cradle's capture, m/s.
 pub const BAY_ENTRY_MPS: f64 = 30.0;
+/// A bent lane is flown in along with no harder pull than this, m/s2 (a launch's own), and what a fighter stood beside it at the start is made
+/// good over this share of the time.
+pub const LANE_MPS2: f64 = 15.0;
+pub const SETTLE_SHARE: f64 = 0.4;
 /// The speed held on a run out, m/s, and the longest one takes, s (a damaged fighter is let go wherever it is).
 pub const RUN_OUT_MPS: f64 = 70.0;
 pub const RUN_OUT_MAX_S: f64 = 10.0;
@@ -152,6 +163,10 @@ pub struct Row {
     pub further_m: f32,
     /// How far the hull reaches out past the approach point along the way out, m (0: not at all): a prow beside the lane.
     pub prow_m: f32,
+    /// Where the bay's lane turns (none: it is straight).
+    pub bend: Option<Bend>,
+    /// Where the fighter stands while it is not flying, from its place in the lane, the carrier's frame, m (zero: in the lane).
+    pub stand: Vector3,
 }
 
 /// What the row asks for this tick. LAUNCH and CAPTURE: the fighter's pose and velocity (World). RETURN: the velocity to
@@ -186,6 +201,8 @@ impl Row {
             hold: None,
             further_m: 0.0,
             prow_m: 0.0,
+            bend: None,
+            stand: Vector3::ZERO,
         }
     }
 
@@ -211,7 +228,9 @@ impl Row {
         self.age_s = 0.0;
         self.start_position = position;
         self.start_basis = basis;
-        self.capture_s = if self.bay {
+        self.capture_s = if self.bend.is_some() {
+            CAPTURE_S.max((6.0 * f64::from(self.approach_m) / LANE_MPS2).sqrt())
+        } else if self.bay {
             CAPTURE_S.max(2.0 * f64::from(length(sub(position, docked_origin(self, 0.0)))) / BAY_ENTRY_MPS)
         } else {
             CAPTURE_S
@@ -232,6 +251,18 @@ impl Row {
         self.run_out_m = distance_m.max(0.0);
     }
 
+    /// The fighter stands `offset` from its place in the lane: one about to launch comes over from there first.
+    pub fn set_stand(&mut self, offset: Vector3) {
+        self.stand = offset;
+        if self.phase == PHASE_LAUNCH && self.age_s == 0.0 && self.has_stand() {
+            self.phase = PHASE_LIFT;
+        }
+    }
+
+    fn has_stand(&self) -> bool {
+        self.stand != Vector3::ZERO
+    }
+
     /// How long this row's launch pushes, s: a longer push at the cradle's acceleration.
     pub fn launch_s(&self) -> f64 {
         LAUNCH_S * (self.launch_m / RELEASE_M).sqrt()
@@ -243,9 +274,9 @@ pub fn docked_origin(row: &Row, height_m: f32) -> Vector3 {
     sub(add(row.cradle_position, scale(row.out_axis, height_m)), xform(&row.cradle_basis, row.rest))
 }
 
-/// The fighter's origin while a lift has it `below_m` under the bay's floor.
-fn lift_origin(row: &Row, below_m: f32) -> Vector3 {
-    sub(docked_origin(row, 0.0), scale(col_b(&row.cradle_basis), below_m))
+/// The fighter's origin while a lift has it `below` its travel under the bay's floor, or it is that share of the way over to its stand.
+fn lift_origin(row: &Row, below: f32) -> Vector3 {
+    add(sub(docked_origin(row, 0.0), scale(col_b(&row.cradle_basis), row.lift_m * below)), scale(row.stand, below))
 }
 
 /// How far up its travel a lift is `age_s` after it set off (0 the deck, 1 the floor), easing in and out.
@@ -254,9 +285,25 @@ pub fn lift_share(age_s: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// The fighter's origin in the carrier's frame `along_m` out on its lane, the way the lane runs there and how the fighter sits in it.
+fn on_lane(row: &Row, along_m: f32) -> (Vector3, Vector3, Basis) {
+    match &row.bend {
+        None => (docked_origin(row, along_m), row.out_axis, row.cradle_basis),
+        Some(bend) => {
+            let (offset, turn) = bend.at(row.out_axis, along_m);
+            (add(docked_origin(row, 0.0), offset), xform(&turn, row.out_axis), turn * row.cradle_basis)
+        }
+    }
+}
+
+/// The way out of a row's lane at its far end: where it launches to and where it is approached from.
+fn far_axis(row: &Row) -> Vector3 {
+    row.bend.map_or(row.out_axis, |b| b.way)
+}
+
 /// The approach point in the carrier's frame: where a returning fighter is handed to the cradle.
 pub fn approach_point(row: &Row) -> Vector3 {
-    docked_origin(row, row.approach_m)
+    on_lane(row, row.approach_m).0
 }
 
 /// How far out a fighter launching `distance_m` over `time_s` is `age_s` into its launch, and how fast it moves out, m and m/s.
@@ -271,12 +318,26 @@ pub fn capture_share_over(age_s: f64, time_s: f64) -> f64 {
     1.0 - (1.0 - t) * (1.0 - t)
 }
 
+/// Where a fighter on its way in along a bent lane is `age_s` into its capture (the carrier's frame), how it sits and its velocity: from rest
+/// to rest, what it stood beside the lane and beside its attitude at the start made good over the first of the way.
+fn capture_along(row: &Row) -> (Vector3, Basis, Vector3) {
+    let t = (row.age_s / row.capture_s).clamp(0.0, 1.0);
+    let done = t * t * (3.0 - 2.0 * t);
+    let (at, way, basis) = on_lane(row, (f64::from(row.approach_m) * (1.0 - done)) as f32);
+    let left = (1.0 - t / SETTLE_SHARE).max(0.0);
+    let off = (left * left * (3.0 - 2.0 * left)) as f32;
+    let beside = scale(sub(row.start_position, approach_point(row)), off);
+    let speed = 6.0 * t * (1.0 - t) * f64::from(row.approach_m) / row.capture_s;
+    (add(at, beside), if off > 0.0 { blend(&row.start_basis, &basis, 1.0 - off) } else { basis }, scale(way, -speed as f32))
+}
+
 /// The point in front of hold place `place`, straight out from it at the shell's radius, where its fighter turns in to it.
 fn turn_in_point(row: &Row, place: Vector3, shell_m: f32) -> Vector3 {
-    let along = dot(place, row.out_axis);
+    let out = far_axis(row);
+    let along = dot(place, out);
     let reach = shell_m.max(length(place) + HOLD_NEAR_M) + row.further_m;
     let up = (along * along + reach * reach - dot(place, place)).max(0.0).sqrt() - along;
-    add(place, scale(row.out_axis, up))
+    add(place, scale(out, up))
 }
 
 /// Where a returning fighter at `p` (the carrier's frame) flies to now: its hold place or approach point when that is on its side of
@@ -287,7 +348,7 @@ pub fn return_aim(row: &Row, p: Vector3, shell_m: f32) -> Vector3 {
         None => (approach_point(row), DIRECT_COS),
         Some(place) => {
             let rel = sub(p, place);
-            if dot(rel, row.out_axis) > FRONT_COS * length(rel) || length(rel) < HOLD_NEAR_M {
+            if dot(rel, far_axis(row)) > FRONT_COS * length(rel) || length(rel) < HOLD_NEAR_M {
                 return place;
             }
             (turn_in_point(row, place, shell_m), GATE_COS)
@@ -321,8 +382,9 @@ pub fn brake_against(brake_mps2: f64, thrust: Vector3, way: Vector3) -> f64 {
 /// `thrust` is what the carrier gains, in its own frame.
 pub fn lane_velocity(row: &Row, p: Vector3, brake_mps2: f64, thrust: Vector3) -> Vector3 {
     let rel = sub(p, approach_point(row));
-    let along = dot(rel, row.out_axis);
-    let off = sub(rel, scale(row.out_axis, along));
+    let axis = far_axis(row);
+    let along = dot(rel, axis);
+    let off = sub(rel, scale(axis, along));
     let beside = length(off);
     let round_prow = row.prow_m > 0.0 && beside > PROW_BESIDE_M;
     let ahead = if round_prow {
@@ -334,7 +396,7 @@ pub fn lane_velocity(row: &Row, p: Vector3, brake_mps2: f64, thrust: Vector3) ->
     let speed = |m: f32, push: f64| (2.0 * JOIN_SHARE * push.max(0.1) * f64::from(m)).sqrt().min(JOIN_SETTLE_PER_S * f64::from(m)) as f32;
     let out = along - ahead;
     let inward = if round_prow && along < row.prow_m { 0.0 } else { speed(beside, side) };
-    add(scale(normalized(off), -inward), scale(row.out_axis, -out.signum() * speed(out.abs(), brake_against(brake_mps2, thrust, scale(row.out_axis, -out.signum())))))
+    add(scale(normalized(off), -inward), scale(axis, -out.signum() * speed(out.abs(), brake_against(brake_mps2, thrust, scale(axis, -out.signum())))))
 }
 
 /// The speed a returning fighter holds `distance_m` from where it is going, able to shed it with `brake_mps2`.
@@ -355,8 +417,9 @@ fn blend(a: &Basis, b: &Basis, t: f32) -> Basis {
 
 /// Whether a fighter on its own engines at `p` (the carrier's frame) flies in a lane, out or in, where others fly or wait close by.
 pub fn in_lane(row: &Row, p: Vector3) -> bool {
-    let rel = sub(p, row.cradle_position);
-    let beside = length(sub(rel, scale(row.out_axis, dot(rel, row.out_axis))));
+    let (from, axis) = if row.bend.is_some() { (approach_point(row), far_axis(row)) } else { (row.cradle_position, row.out_axis) };
+    let rel = sub(p, from);
+    let beside = length(sub(rel, scale(axis, dot(rel, axis))));
     row.phase == PHASE_CLEAR || (row.phase == PHASE_RETURN && row.hold.is_none() && beside < if row.bay { ROOM_M } else { PAD_LANE_M })
 }
 
@@ -404,7 +467,6 @@ pub fn keep_off(row: &Row, carrier: &Carrier, p: Vector3, v: Vector3, wanted: Ve
 /// One tick of one row. `position` and `velocity` are the fighter's (World); `brake_mps2` is what it can brake with;
 /// `shell_m` is the radius a returning fighter keeps from the carrier's centre while it flies round.
 pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: Vector3, brake_mps2: f32, shell_m: f32, delta: f64) -> Out {
-    let out_axis = xform(&carrier.basis, row.out_axis);
     let attitude = carrier.basis * row.cradle_basis;
     let ride = |offset: Vector3| add(carrier.velocity, cross(carrier.spin, offset));
     match row.phase {
@@ -412,16 +474,16 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             row.age_s += delta;
             let share = lift_share(row.age_s);
             let up = if row.phase == PHASE_LIFT { share } else { 1.0 - share };
-            let below = row.lift_m * (1.0 - up as f32);
-            let offset = xform(&carrier.basis, lift_origin(row, below));
+            let offset = xform(&carrier.basis, lift_origin(row, 1.0 - up as f32));
             // The lift's speed: the ease's slope over its travel.
             let t = (row.age_s / LIFT_S).clamp(0.0, 1.0);
-            let rate = (6.0 * t * (1.0 - t) / LIFT_S) as f32 * row.lift_m;
-            let lift_axis = xform(&carrier.basis, col_b(&row.cradle_basis));
-            let climb = if row.phase == PHASE_LIFT { rate } else { -rate };
+            let slope = (6.0 * t * (1.0 - t) / LIFT_S) as f32;
+            let slope = if row.phase == PHASE_LIFT { slope } else { -slope };
+            let climb = add(scale(xform(&carrier.basis, col_b(&row.cradle_basis)), slope * row.lift_m), scale(xform(&carrier.basis, row.stand), -slope));
             let done = row.age_s >= LIFT_S;
             let event = match (done, row.phase) {
-                (true, PHASE_LIFT) => EVENT_LIFTED,
+                (true, PHASE_LIFT) if row.lift_m > 0.0 => EVENT_LIFTED,
+                (true, PHASE_LIFT) => EVENT_NONE,
                 (true, _) => EVENT_DOCKED,
                 _ => EVENT_NONE,
             };
@@ -433,7 +495,7 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
                 event,
                 position: add(carrier.position, offset),
                 basis: attitude,
-                velocity: add(ride(offset), scale(lift_axis, climb)),
+                velocity: add(ride(offset), climb),
             }
         }
         PHASE_HOLD => {
@@ -450,7 +512,7 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             row.age_s += delta;
             let time_s = row.launch_s();
             let (height, speed) = launch_profile_over(row.age_s, row.launch_m, time_s);
-            let local = docked_origin(row, height as f32);
+            let (local, way, sits) = on_lane(row, height as f32);
             let offset = xform(&carrier.basis, local);
             let event = match (row.age_s >= time_s, row.run_out_m > 0.0) {
                 (true, true) => EVENT_OUT,
@@ -464,15 +526,19 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             Out {
                 event,
                 position: add(carrier.position, offset),
-                basis: attitude,
-                velocity: add(add(carrier.velocity, cross(carrier.spin, offset)), scale(out_axis, speed as f32)),
+                basis: if row.bend.is_some() { carrier.basis * sits } else { attitude },
+                velocity: add(add(carrier.velocity, cross(carrier.spin, offset)), scale(xform(&carrier.basis, way), speed as f32)),
             }
         }
         PHASE_CAPTURE => {
             row.age_s += delta;
-            let share = capture_share_over(row.age_s, row.capture_s) as f32;
-            let goal = docked_origin(row, 0.0);
-            let local = add(scale(row.start_position, 1.0 - share), scale(goal, share));
+            let (local, sits, speed) = if row.bend.is_some() {
+                capture_along(row)
+            } else {
+                let share = capture_share_over(row.age_s, row.capture_s) as f32;
+                let local = add(scale(row.start_position, 1.0 - share), scale(docked_origin(row, 0.0), share));
+                (local, blend(&row.start_basis, &row.cradle_basis, share), Vector3::ZERO)
+            };
             let offset = xform(&carrier.basis, local);
             let done = row.age_s >= row.capture_s;
             let lifted = row.lift_m > 0.0;
@@ -481,21 +547,26 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
                 row.phase = PHASE_HOLD;
                 row.age_s = 0.0;
             }
+            let stands = row.has_stand() && !lifted;
+            if done && stands {
+                row.phase = PHASE_LOWER;
+                row.age_s = 0.0;
+            }
             Out {
                 event: match (done, lifted) {
                     (true, true) => EVENT_IN_BAY,
-                    (true, false) => EVENT_DOCKED,
+                    (true, false) if !stands => EVENT_DOCKED,
                     _ => EVENT_NONE,
                 },
                 position: add(carrier.position, offset),
-                basis: carrier.basis * blend(&row.start_basis, &row.cradle_basis, share),
-                velocity: add(carrier.velocity, cross(carrier.spin, offset)),
+                basis: carrier.basis * sits,
+                velocity: add(add(carrier.velocity, cross(carrier.spin, offset)), xform(&carrier.basis, speed)),
             }
         }
         PHASE_CLEAR => {
             row.age_s += delta;
             let offset = sub(position, carrier.position);
-            let run = dot(sub(xform_inv(&carrier.basis, offset), docked_origin(row, row.launch_m as f32)), row.run_out);
+            let run = dot(sub(xform_inv(&carrier.basis, offset), on_lane(row, row.launch_m as f32).0), row.run_out);
             let way = xform(&carrier.basis, row.run_out);
             let back = neg(way);
             let right = normalized(cross(col_b(&attitude), back));
@@ -553,7 +624,7 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             Out {
                 event: if row.hold.is_none() && to_goal < CAPTURE_RADIUS_M && relative < CAPTURE_MPS { EVENT_AT_APPROACH } else { EVENT_NONE },
                 position: aim_world,
-                basis: attitude,
+                basis: if row.bend.is_some() { carrier.basis * on_lane(row, row.approach_m).2 } else { attitude },
                 velocity: wanted,
             }
         }

@@ -18,7 +18,10 @@ extends RefCounted
 ## it and `berth_height_m` over it is where the middle of that craft comes to rest, hanging there, not standing on a floor.
 ##
 ## A bay whose lane lies between the ship's own beams (the G'Quan's two halls) says which way its launches break off: `break_up`, 1 up
-## or -1 down (`BayHolds.way_out`).
+## or -1 down (`BayHolds.way_out`). A bay whose lanes turn on their way out (the Victory's) says how: `lane` (`LaneBend`). A berth named in
+## `berth_alone` takes a craft that needs the whole mouth: it and the others never use their lanes at one time. `berth_stands` gives the
+## places beside a berth's lane where its craft wait in sight, from the berth (`HangarStands`). A berth with a `berth_run_m` below 0 lies
+## ahead of the mouth, on the open deck.
 
 ## Lanes side by side are at most this far apart, m (a Starfury is 15.4 m across).
 const LANE_SPACING_M: float = 20.0
@@ -124,7 +127,7 @@ static func _fan(bay: Dictionary, sill: Vector3, forward: Vector3, right: Vector
 	return out
 
 
-# Berths side by side, each `at` the place of its craft's middle.
+# Berths side by side, each `at` the place of its craft's middle, or of a visitor's stern on the deck.
 static func _beside(bay: Dictionary, mouth: Vector3, forward: Vector3, right: Vector3, up: Vector3) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var across: Array = bay["berth_across_m"]
@@ -132,7 +135,9 @@ static func _beside(bay: Dictionary, mouth: Vector3, forward: Vector3, right: Ve
 	for k: int in across.size():
 		var run: float = _nth(bay.get("berth_run_m"), k, 0.5 * float(bay.get("depth_m", 20.0)))
 		var at: Vector3 = mouth - forward * run + right * float(across[k]) + up * _nth(bay.get("berth_height_m"), k, 0.0)
-		out.append({"at": at, "lift_m": 0.0, "run_in_m": run, "out": forward, "craft": str(crafts[k]) if k < crafts.size() else ""})
+		out.append({"at": at, "lift_m": 0.0, "run_in_m": run, "out": forward, "craft": str(crafts[k]) if k < crafts.size() else "",
+				"visitor": is_visitors(bay, k), "alone": bay.get("berth_alone") is Array and bool(bay["berth_alone"][k]),
+				"stands": bay["berth_stands"][k] if bay.get("berth_stands") is Array else []})
 	return out
 
 
@@ -158,6 +163,13 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 	out.lift_m.append(float(lane["lift_m"]))
 	out.breaks.append(signf(float(bay.get("break_up", 0.0))))
 	out.middles.append(are_middles(bay))
+	out.bends.append(LaneBend.of_bay(bay, run_in))
+	out.alone.append(bool(lane.get("alone", false)))
+	var stands := PackedVector3Array()
+	for offset: Variant in lane.get("stands", []):
+		stands.append(_vec(offset, Vector3.ZERO))
+	out.stands.append(stands)
+	out.on_deck.append(run_in < 0.0)
 	out.bays.append(bay_name)
 	out.lanes.append(lane_index)
 	if bool(lane.get("visitor", false)):

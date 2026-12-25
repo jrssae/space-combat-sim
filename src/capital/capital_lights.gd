@@ -98,6 +98,9 @@ func _dress() -> void:
 	for piece: RenderPiece in _pieces():
 		piece.lights_out = not on
 		apart.append_array(piece.interior_nodes())
+		var fittings := piece.get_node_or_null(^"Fittings") as HangarFittings
+		if fittings != null:
+			apart.append_array(fittings.inner_nodes())
 	for root: Node in _roots():
 		LightsOut.dress_all(root, on, apart)
 	for hall: Node in apart:  # behind a door nobody sees in, and an open door means a bay in use

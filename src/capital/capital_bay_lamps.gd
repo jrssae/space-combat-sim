@@ -5,7 +5,8 @@ extends Node
 ## lights only the interior layer, so it never shows through the hull's walls (but for a hold's); it competes for the rig's slots like any emitter.
 ## A bay with a door lights its hall as the door opens (`BayDoorNode`), unless its lamp is `steady`: that one is lit here, door or
 ## no door. A hold's work lights (lights of the role `hold`, for a ship that opens: `CapitalPoses`) burn only while it stands open
-## (`set_hold_lit`). The lamps dim with the ship's glow when it is disabled, and those of a hall with no door go out with its outside lights.
+## (`set_hold_lit`). A bay may have more lamps, each naming it as its `bay` (the one over the Victory's fighters on the deck before the
+## door): they are lit as an open bay's. The lamps dim with the ship's glow when it is disabled, and those of a hall with no door go out with its outside lights.
 
 ## The role of a light in a hold that opens.
 const HOLD_ROLE: String = "hold"
@@ -36,6 +37,8 @@ static func make(ship: Node3D, hardpoints: Dictionary) -> CapitalBayLamps:
 	for raw: Variant in hardpoints.get("lights", []) if hardpoints.get("lights") is Array else []:
 		if raw is Dictionary and str((raw as Dictionary).get("role", "")) == HOLD_ROLE:
 			made._add(ship, raw, false, true)
+		elif raw is Dictionary and (raw as Dictionary).has("bay"):
+			made._add(ship, raw, false, false)
 	if made.emitters.is_empty():
 		made.free()
 		return null

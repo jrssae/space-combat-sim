@@ -9,8 +9,9 @@ use godot::classes::PhysicsServer3D;
 use godot::classes::physics_server_3d::BodyState;
 use godot::prelude::*;
 
+use crate::dock_kernels::lane::Bend;
 use crate::dock_kernels::{self as dk, Carrier, Row};
-use crate::v3::{col_c, neg};
+use crate::v3::{col_c, neg, normalized};
 
 /// The docking rows of one carrier.
 #[derive(GodotClass)]
@@ -83,6 +84,38 @@ impl ScsDockRows {
         if let Some(i) = self.keys.iter().position(|&k| k == key) {
             self.rows[i].prow_m = prow_m;
         }
+    }
+
+    /// The lane of `key` turns `corner_m` out from its place and goes on along `way` (the carrier's frame), the corner rounded with `round_m`.
+    #[func]
+    fn set_bend(&mut self, key: i64, corner_m: f64, way: Vector3, round_m: f64) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            self.rows[i].bend = Bend::new(self.rows[i].out_axis, corner_m, way, round_m);
+        }
+    }
+
+    /// The craft of `key` stands `offset` from its place in the lane (the carrier's frame): it comes over from there, or goes back there.
+    #[func]
+    fn set_stand(&mut self, key: i64, offset: Vector3) {
+        if let Some(i) = self.keys.iter().position(|&k| k == key) {
+            self.rows[i].set_stand(offset);
+        }
+    }
+
+    /// The place `along_m` out on a lane that leaves along `out` and bends as `set_bend`'s, against where it starts, and the turn of the way it
+    /// runs there from `out`. A `corner_m` of 0: a straight lane.
+    #[func]
+    fn lane_at(out: Vector3, corner_m: f64, way: Vector3, round_m: f64, along_m: f32) -> Transform3D {
+        let out = normalized(out);
+        let (origin, basis) = Bend::new(out, corner_m, way, round_m).map_or((out * along_m, Basis::IDENTITY), |b| b.at(out, along_m));
+        Transform3D::new(basis, origin)
+    }
+
+    /// How far out along such a lane the place nearest to `rel` lies, `rel` against where the lane starts.
+    #[func]
+    fn lane_along(out: Vector3, corner_m: f64, way: Vector3, round_m: f64, rel: Vector3) -> f64 {
+        let out = normalized(out);
+        Bend::new(out, corner_m, way, round_m).map_or_else(|| f64::from(rel.dot(out)), |b| b.along(out, rel))
     }
 
     /// The launch of `key` flies on along `way` (the carrier's frame) for `distance_m` past its push before it is let go.

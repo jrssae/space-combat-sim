@@ -1,6 +1,6 @@
 """``isa_victory`` (2 990 m): the Interstellar Alliance's destroyer on the capital framework, drawn with its source model's own faces (under
-Git LFS; docs/assets-capital/ships/isa_victory.md), as built: size, sections, its beams, turrets and big gun to the loadout, the hall behind
-the slatted door, three engines round its mass, the jump point, collision coverage, the class budget and its far mesh. The hull before it
+Git LFS; docs/assets-capital/ships/isa_victory.md), as built: size, sections, its beams, turrets and big gun to the loadout, the hangar
+under the bow and its lining, three engines round its mass, the jump point, collision coverage, the class budget and its far mesh. The hull before it
 is built is ``test_isa_victory_layout.py``'s: apart, so the two run side by side."""
 
 from __future__ import annotations
@@ -18,6 +18,8 @@ from tools.procgen.core import loadout
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.context import BuildContext
+from tools.procgen.core.glb import read_glb
+from tools.procgen.parts import isa_victory_bay as hangar
 from tools.procgen.styles.isa_victory import SHEEN
 from tools.procgen.tests import bay_interiors, crossing_checks
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
@@ -56,7 +58,7 @@ class VictoryBuildTests(unittest.TestCase):
     def test_size_and_sections(self) -> None:
         for key, want in SIZE_M.items():
             self.assertAlmostEqual(self.manifest["dimensions_m"][key], want, delta=1.0, msg=key)
-        self.assertEqual(len(self.manifest["sections"]), 14)
+        self.assertEqual(len(self.manifest["sections"]), 15)
         self.assertAlmostEqual(sum(s["hull_share"] for s in self.manifest["sections"]), 1.0, places=9)
         self.assertEqual([s["name"] for s in self.manifest["sections"] if s.get("blast_energy_j", 0.0) > 0.0], ["core"])
         self.assertEqual([s["name"] for s in self.mesh["sections"]], list(victory.HULL_SLICES))
@@ -73,10 +75,28 @@ class VictoryBuildTests(unittest.TestCase):
         crossing_checks.check(self, self.dir, self.manifest, self.hp, AHEAD, ())
 
     def test_the_hall_is_drawn_inside_and_nothing_stands_in_it(self) -> None:
-        bay_interiors.check(self, self.dir, self.manifest, self.hp, 1)
+        offset = np.array(self.manifest["centroid_offset"])
+        bay_interiors.check(self, self.dir, self.manifest, self.hp, 1, lambda points: hangar.indoors(points + offset))
         (bay,) = self.hp["bays"]
-        self.assertEqual((bay["craft"], bay["capacity"], bay["berths"], bay["berth_craft"], bay["visitors"]), ("starfury_ally", 12, 2, ["ea_atmo_shuttle"], True))
+        self.assertEqual((bay["craft"], bay["capacity"], bay["berths"], bay["visitors"]), ("starfury_ally", 12, 8, True))
+        self.assertEqual([bay["berth_craft"].count(c) for c in ("starfury_ally", "ea_atmo_shuttle", "")], [6, 1, 1], "six lanes, the Kestrel, and a visitor")
+        self.assertEqual(sum(len(at) for at in bay["berth_stands"]), 12, "a place for every Starfury")
         self.assertEqual(hull_gates.hall_strays(glb_triangles(self.dir / self.mesh["file"]), bay), 0)
+
+    def test_the_shut_door_can_be_left_out_of_every_drawing_of_the_hull(self) -> None:
+        inner = [self.mesh["interior_file"], *(s["interior_file"] for s in self.mesh["sections"] if "interior_file" in s)]
+        doors = {name: sum(len(p.indices) // 3 for p in read_glb(self.dir / name).primitives if p.material == "door") for name in inner}
+        self.assertGreater(doors[inner[0]], 100, "the hull drawn whole")
+        self.assertGreater(sum(doors[name] for name in inner[1:]), 100, "and in its sections")
+        self.assertIn("door", [s["name"] for s in self.mesh["surfaces"]])
+
+    def test_the_lining_is_there_in_its_parts_and_light(self) -> None:
+        (bay,) = self.hp["bays"]
+        parts = bay["fittings"]["parts"]
+        self.assertEqual([p["part"] for p in parts], ["hall", "porch", "lane"])
+        self.assertEqual([p["sunlit"] for p in parts], [False, False, True])
+        faces = sum(len(glb_triangles(self.dir / p["file"])) for p in parts)
+        self.assertTrue(1500 < faces < 6000, f"{faces} faces")
 
     def test_it_turns_about_its_mass_and_its_engines_push_through_it(self) -> None:
         mass = np.array(self.hp["center_of_mass"])

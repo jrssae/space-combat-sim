@@ -86,7 +86,10 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 	ship.add_child(ship.hull_piece)
 	_add_marks(ship, display_name)
 	_add_doors(ship)
-	ship.hull_piece.hide_when_far()  # its marks and doors go with the full mesh past the swap
+	var fittings: HangarFittings = HangarFittings.make(ship._hardpoints, ship._dir)
+	if fittings != null:
+		ship.hull_piece.add_child(fittings)
+	ship.hull_piece.hide_when_far()  # its marks, doors and bays go with the full mesh past the swap
 	_add_bay_interiors(ship)
 	ship.tip_lights = CapitalTipLights.make(ship._hardpoints)
 	if ship.tip_lights != null:

@@ -24,7 +24,7 @@ from . import hidden_faces
 from .glb import GlbPrimitive, write_glb
 
 EPS_M = 1e-6
-OPAQUE, GLASS, INTERIOR, DRIVE = 0, 1, 2, 3  # a face's kind: which primitive, and which file, it is written to
+OPAQUE, GLASS, INTERIOR, DRIVE, DOOR = 0, 1, 2, 3, 4  # a face's kind: which primitive, and which file, it is written to
 INTERIOR_SUFFIX = "_in"
 SKIRT_M = 6.0  # how far a skirt reaches into the hull: more than a level's chord error near the joint, less than a thin part
 SKIRT_SOLID_M = (0.05, 0.1, 0.2, 0.35, *(0.25 * k for k in range(2, 25)))  # the depths a skirt held inside the hull is tried at
@@ -282,7 +282,7 @@ def _joined(a: SectionCorners, b: SectionCorners) -> SectionCorners:
 
 
 def _primitive(corners: SectionCorners, kind: int, origin: np.ndarray, name: str, base: tuple[float, float, float, float]) -> GlbPrimitive:
-    """The faces of one kind (``OPAQUE``, ``GLASS``, ``INTERIOR`` or ``DRIVE``) as a primitive."""
+    """The faces of one kind (``OPAQUE``, ``GLASS``, ``INTERIOR``, ``DRIVE`` or ``DOOR``) as a primitive."""
     glass = kind == GLASS
     faces = np.flatnonzero(corners.glass == kind)
     if len(faces) == 0:
@@ -300,7 +300,7 @@ def write_section(out_dir: Path, asset_id: str, cut: SectionCut, corners: Sectio
                   bases: tuple[tuple[float, ...], tuple[float, ...]],
                   open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
                   uncut: SectionCorners | None = None, skirts_apart: bool = False, drive: DriveFaces | None = None,
-                  solid: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[list[Path], dict[str, Any]]:
+                  solid: Callable[[np.ndarray], np.ndarray] | None = None, door: str = "") -> tuple[list[Path], dict[str, Any]]:
     """Write one section from its triangles and return its files and its manifest entry (``write_sections`` says what is in it).
     ``uncut`` are more of its triangles, of parts no plane cuts: they may reach past the section's planes and hang no skirt.
     ``skirts_apart``: where the walls of shells lying within a skirt's depth of each other overlap in the cut plane, the hidden
@@ -325,12 +325,14 @@ def write_section(out_dir: Path, asset_id: str, cut: SectionCut, corners: Sectio
     if lit:
         files.append(out_dir / f"{file}.import")
         files[-1].write_text(drive.sidecar, encoding="utf-8", newline="\n")
-    inside = int((corners.glass == INTERIOR).sum())
+    inside = int(np.isin(corners.glass, (INTERIOR, DOOR)).sum())
     inside_entry: dict[str, Any] = {}
     if inside > 0:
         inside_file = section_mesh_name(asset_id, cut.name + INTERIOR_SUFFIX)
-        files.append(write_glb(out_dir / inside_file, [_primitive(drawn, INTERIOR, origin, names[OPAQUE], bases[OPAQUE])],
-                               f"{asset_id}_sec_{cut.name}{INTERIOR_SUFFIX}"))
+        inner = [_primitive(drawn, INTERIOR, origin, names[OPAQUE], bases[OPAQUE])]
+        if (corners.glass == DOOR).any():
+            inner.append(_primitive(drawn, DOOR, origin, door, bases[OPAQUE]))
+        files.append(write_glb(out_dir / inside_file, inner, f"{asset_id}_sec_{cut.name}{INTERIOR_SUFFIX}"))
         inside_entry = {"interior_file": inside_file, "interior_triangles": inside}
     return files, {
         "name": cut.name,
@@ -351,7 +353,8 @@ def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals:
                    interior: np.ndarray | None = None,
                    open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
                    drive: DriveFaces | None = None,
-                   solid: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[list[Path], list[dict[str, Any]]]:
+                   solid: Callable[[np.ndarray], np.ndarray] | None = None,
+                   door: tuple[str, np.ndarray] | None = None) -> tuple[list[Path], list[dict[str, Any]]]:
     """Write each section's glb (its opaque and glass primitives, named as the whole piece's ``names``, so it draws with the
     piece's materials) and return the files and the manifest's ``sections`` entries: ``name``, ``file``, ``origin`` (in the piece's
     frame: on the axis, half way along the section's triangles), ``z0`` and ``z1`` (its slab, ``null`` at an open end),
@@ -359,7 +362,8 @@ def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals:
     triangles is left out. The faces flagged in ``interior`` (inside a hall or a bay, where the sun cannot reach) go to a glb of
     their own, ``interior_file`` (``interior_triangles`` of the section's ``triangles``), in the same frame and on the same
     material, so the game can draw them out of the sun's light. ``open_volume`` keeps the skirts out of the halls and ``solid``
-    inside the hull (``skirts``). The faces of ``drive`` go on a surface of their own in their section's glb."""
+    inside the hull (``skirts``). The faces of ``drive`` go on a surface of their own in their section's glb.
+    So do a shut door's (``door``: its surface and which faces) among the ``interior`` ones, for the game to leave out while it is open."""
     files: list[Path] = []
     entries: list[dict[str, Any]] = []
     kind = np.where(np.asarray(glass, dtype=bool), GLASS, OPAQUE).astype(np.int8)
@@ -367,10 +371,12 @@ def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals:
         kind[np.asarray(drive.faces, dtype=bool) & (kind == OPAQUE)] = DRIVE
     if interior is not None:
         kind[np.asarray(interior, dtype=bool) & (kind == OPAQUE)] = INTERIOR
+    if door is not None:
+        kind[np.asarray(door[1], dtype=bool) & (kind == INTERIOR)] = DOOR
     for cut, corners in zip(cuts, cut_corners(positions, normals, uvs, kind, cuts), strict=True):
         if len(corners.glass) == 0:
             continue
-        written, entry = write_section(out_dir, asset_id, cut, corners, names, bases, open_volume, drive=drive, solid=solid)
+        written, entry = write_section(out_dir, asset_id, cut, corners, names, bases, open_volume, drive=drive, solid=solid, door=door[0] if door is not None else "")
         files += written
         entries.append(entry)
     return files, entries

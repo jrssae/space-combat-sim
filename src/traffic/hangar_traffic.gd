@@ -209,9 +209,22 @@ func clear_in(bay: String) -> Array[Ship]:
 			best[axis] = {"entry": entry, "rank": rank}
 	var out: Array[Ship] = []
 	for row: Dictionary in best.values():
+		if _barred(row["entry"]):
+			continue
 		row["entry"]["cleared"] = true
 		out.append(row["entry"]["ship"] as Ship)
 	return out
+
+
+# Whether the craft of `entry` or one cleared in to its bay needs the bay's whole mouth (`CarrierCradles.alone`): one of them at a time.
+func _barred(entry: Dictionary) -> bool:
+	var berths: CarrierCradles = dock.cradles
+	var i: int = int(entry["cradle"])
+	for other: Dictionary in dock.held_entries():
+		var k: int = int(other["cradle"])
+		if bool(other.get("cleared", false)) and bool(other["flying"]) and berths.bays[k] == berths.bays[i] and (berths.alone[i] or berths.alone[k]):
+			return true
+	return false
 
 
 ## Whether the way in to cradle `index` is open: no craft is drawn into, or sits on, a cradle nearer the mouth on its axis.
