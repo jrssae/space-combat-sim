@@ -140,6 +140,7 @@ func test_a_far_omega_leaves_a_disguised_renegade_alone_until_it_fires() -> void
 	var on_omega: Array = _log_far_hits(omega, renegade)
 	await wait_physics_frames(1)
 	_guns().hold(renegade, true)
+	CapitalBeams.of(main.world).hold(renegade, true)  # a beam at the Omega would give it away as well
 	await _fly(12.0)
 	assert_true(_far(omega) and _far(renegade), "both far")
 	assert_true(renegade.targetable.is_disguised(), "it broadcasts Earth Alliance (Q55)")

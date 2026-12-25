@@ -42,8 +42,8 @@ var _left: float = 0.0
 static func add_to(p_ship: CapitalShip) -> void:
 	if p_ship.spec.dark_drive:
 		return
-	var engines: Variant = p_ship.hardpoints().get("engines")
-	if not (engines is Array) or (engines as Array).is_empty():
+	var engines: Array = engines_of(p_ship)
+	if engines.is_empty():
 		return
 	var light: DriveLight = _drive_light(p_ship, engines) if not p_ship.spec.main_plumes else null
 	if not p_ship.spec.main_plumes and light == null:
@@ -56,6 +56,14 @@ static func add_to(p_ship: CapitalShip) -> void:
 	made.main_plumes = p_ship.spec.main_plumes
 	made.drive_light = light
 	p_ship.add_child(made)
+
+
+## The engines whose light `p_ship` shows: its hardpoints', or, for a hull that is its own drive, the one drive in its middle.
+static func engines_of(p_ship: CapitalShip) -> Array:
+	var points: Dictionary = p_ship.hardpoints()
+	if CapitalPropulsion.is_own_drive(points, p_ship.spec):
+		return [{"name": CapitalPropulsion.HULL_DRIVE, "position": points.get("center_of_mass", [0.0, 0.0, 0.0])}]
+	return points["engines"] if points.get("engines") is Array else []
 
 
 static func _drive_light(p_ship: CapitalShip, engines: Array) -> DriveLight:
@@ -96,7 +104,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	var spec: ShipSpec = ship.spec
-	for engine: Dictionary in ship.hardpoints()["engines"]:
+	for engine: Dictionary in engines_of(ship):
 		_add_engine(engine, spec)
 	_targets.resize(_names.size())
 	if not main_plumes:
@@ -194,9 +202,10 @@ func _match_engines() -> void:
 	_flight = CapitalFlight.of(ship.world)
 	_power = ship.drive.fitted_power
 	_settled = false
+	var own: bool = CapitalPropulsion.is_own_drive(ship.hardpoints(), ship.spec)  # no hit takes a part of it; it dies with the power
 	for i: int in _names.size():
 		var sides := PackedInt32Array()
-		if ship.damage.engine_works(_names[i]):
+		if own or ship.damage.engine_works(_names[i]):
 			if ship.layout.pod_names.has(_names[i] + "_right"):
 				sides.append(0)
 			if ship.layout.pod_names.has(_names[i] + "_left"):

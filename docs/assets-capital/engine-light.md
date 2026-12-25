@@ -28,7 +28,8 @@ pushes and a dead engine goes out. It is one way for every hull, big or small; a
   sections, its chunks, and its far mesh, so the paint itself does not change.
 - **In the `.tres`** set `main_plumes = false` and `engine_idle_glow = 0.2`: the share of the light a coasting ship keeps. It is taken straight
   (no power 1.5 as on a plume), so full thrust is five times as bright.
-- **In the hardpoints** nothing new: a face follows the engine nearest to it (`engines[]`, or a small ship's main `pods[]`), four at most.
+- **In the hardpoints** nothing new: a face follows the engine nearest to it (`engines[]`, or a small ship's main `pods[]`), four at most;
+  a gravitic hull with no engine (the Drakh raider) is its own drive, and all of its light follows the ship's thrust.
   A light point that is part of the glow (the Primus's bright hearts) says `drive=True` in `tip_light(...)` and follows its engine too.
 - Only light of the drive belongs on such a face: a lamp or a window there would dim with it.
 

@@ -83,7 +83,7 @@ func _lit_nodes(cap: CapitalShip) -> Array[MeshInstance3D]:
 
 
 func _engines(cap: CapitalShip) -> Array:
-	return cap.hardpoints()["engines"]
+	return CapitalPlumes.engines_of(cap)
 
 
 func _assert_shown(cap: CapitalShip, level: float, what: String) -> void:
@@ -125,6 +125,10 @@ func test_a_dead_engine_goes_out_and_the_others_burn_on() -> void:
 	for type: StringName in HULLS:
 		var cap: CapitalShip = await _spawn(type)
 		if cap == null:
+			continue
+		if CapitalPropulsion.is_own_drive(cap.hardpoints(), cap.spec):  # no engine to lose
+			cap.queue_free()
+			await wait_physics_frames(2)
 			continue
 		var dead: String = str(_engines(cap)[0]["name"])
 		cap.damage.hit_part("engine:" + dead, 1.0e6)
