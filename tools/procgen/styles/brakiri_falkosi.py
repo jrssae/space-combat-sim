@@ -14,7 +14,7 @@ from . import Style
 from .brakiri import _lin
 from .brakiri_avioki import _painted, avioki_style
 
-DRIVE_SRGB, DRIVE_STRENGTH = 0xFFD070, 1.5  # the soft yellow round the dome, as it glows at rest
+DRIVE_SRGB, DRIVE_STRENGTH = 0xFFD070, 3.0  # the soft yellow round the dome at full thrust; at rest the game shows half (`engine_idle_glow`)
 COAT = {"share": 0.35, "roughness": 0.6}  # nearly matt, as the Avioki: a broad dim light and no hard glint
 PAINT = {"yellow": _painted("yellow"), "second": _painted("second"), "emblem": _painted("emblem"), "dark": capture_albedo(0x1E1C17), "steel": _painted("steel")}
 # The cabin's surfaces: the names are the game's (``MeshMaterials.COCKPIT_GLOW``), the lamps' the ones ``CockpitScreens`` looks for.
@@ -26,6 +26,8 @@ CABIN = {
     **{f"cockpit_ind_{name}": Material(f"ef_cockpit_ind_{name}", (0.05, 0.05, 0.05)) for name in ("assist", "guns", "lights", "track")},
 }  # fmt: skip
 
+DRIVE_FACES = ("hull", "hull_dark", "steel")  # the coats of the faces the drive's light falls on: a twin of each, which the game dims
+
 
 def _falkosi() -> Style:
     base = avioki_style().style
@@ -35,6 +37,7 @@ def _falkosi() -> Style:
     materials["bore"] = Material("bf_bore", capture_albedo(0x0A0A09), roughness=0.9)
     materials["nozzle"] = Material("bf_nozzle", capture_albedo(0x2A2822), metallic=0.4, roughness=0.6)
     materials["nozzle_throat"] = Material("bf_throat", capture_albedo(0x0C0B0A), metallic=0.2, roughness=0.8)
+    materials |= {f"drive_{role}": replace(materials[role], name=f"bf_drive_{role}", drive=True) for role in DRIVE_FACES}
     return replace(base, name="brakiri_falkosi", materials={**materials, **CABIN}, panel_size_m=0.5, panel_line_width_m=0.012, panel_tint_jitter=0.015, edge_wear=0.08, streaks=0.03,
                    grime=0.05, extra={**base.extra, "mottle_m": 3.0, "mottle": 0.04, "smudge_scale_m": 0.35, "streak_length_m": 0.2})  # fmt: skip
 

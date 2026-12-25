@@ -13,7 +13,8 @@ measured table `parts/brakiri_falkosi_data/shells.json` (`tools/refview/brakiri_
 - **Fidelity.** Silhouettes 0.989, 0.991, 0.983 (top, side, front); the lowest section 0.946; size within 2 %.
 - **Look (approved, Q343).** Dark green plates, faint (tone 0.035) and nearly matt (`Sheen` coat 0.35, roughness 0.6), yellow bands on the three
   wings, a badge 0.8 m across, a dark groove round the nose.
-- **Drive.** Gravitic, no nozzle and no plume (`main_plumes` false): a soft yellow light on the floor round the stern's dome, always on.
+- **Drive.** Gravitic, no nozzle and no plume (`main_plumes` false): a soft yellow light on the floor round the stern's dome, always on, twice as bright at full thrust
+  (`engine_idle_glow` 0.5, so at rest it is as approved in Q343).
 - **Hardpoints.** Two `muzzles` at (±0.724, 1.561, 0.153), bored 0.24 m deep, taking turns; a `weapons` mount `guns`; two `pods` for the drive, a braking jet
   each; the cosmetic `rcs` jets; nav lights; the eye at (0, 2.2, 2.4).
 - **Cockpit.** The window is the canopy's own rim with a thin frame. Light green deck and ledges, dark green surrounds, the uniform screens and lamp row.

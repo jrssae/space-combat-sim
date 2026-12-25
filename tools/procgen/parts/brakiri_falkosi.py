@@ -34,6 +34,7 @@ EYE = (0.0, 2.2, 2.4)
 GUN = (0.724, 1.561, 0.153)  # the middle of a barrel's mouth
 DOME = (0.0, 1.83, 14.98)  # the dome's point
 FLOOR_Z = 13.41
+SLIVER_M2 = 0.005
 ROLE_OF_REGION = {"": "hull", "ledge": "hull", "pane": "canopy_glass", "slot": "hull_dark"}
 RETRO_R, JET_R = 0.085, 0.055
 RETRO_AT = (1.27, 2.33, 7.98)
@@ -103,7 +104,19 @@ def _capped(tris: np.ndarray, z: float) -> np.ndarray:
 
 
 def _part(name: str, soup: np.ndarray, role: str | np.ndarray, style: Style, shapes: list[Collision] | None = None) -> Part:
-    roles = np.full(len(soup), role, dtype=object) if isinstance(role, str) else role
+    """One part; the faces its light (``GLOWS``) falls on take the drive's twin of their coat."""
+    roles = np.full(len(soup), role, dtype=object) if isinstance(role, str) else role.copy()
+    if name in GLOWS:
+        spots = np.array([(i, j, 6 - i - j) for i in range(7) for j in range(7 - i)]) / 6.0  # all over a face, as the bake sees it
+        points = np.einsum("sk,fkc->fsc", spots, soup[..., :3])
+        normals = np.repeat(source.face_normals(soup[..., :3])[:, None], points.shape[1], axis=1)
+        lit = GLOWS[name](points.reshape(-1, 3), normals.reshape(-1, 3)).reshape(len(soup), -1).max(axis=1) > 0.0
+        corners = np.round(soup[..., :3] * 1e4).astype(np.int64)
+        ids = np.unique(corners.reshape(-1, 3), axis=0, return_inverse=True)[1].reshape(-1, 3)
+        sides = soup[:, 1:, :3] - soup[:, :1, :3]
+        small = np.linalg.norm(np.cross(sides[:, 0], sides[:, 1]), axis=1) < 2.0 * SLIVER_M2
+        lit |= small & np.isin(ids, ids[lit]).any(axis=1)  # a sliver beside them lies within the light's soft edge
+        roles[lit] = np.array([f"drive_{r}" for r in roles[lit]], dtype=object)
     return Part(name, _mesh(soup, roles, style), {}, shapes or [])
 
 

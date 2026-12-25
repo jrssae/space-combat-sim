@@ -28,6 +28,7 @@ has_cockpit_interior = true
 cabin_lamp_color = Color(0.24, 0.31, 0.25, 1)
 engine_glow_color = Color(1.9, 1.45, 0.7, 1)
 main_plumes = false
+engine_idle_glow = 0.5
 weapon = ExtResource("2_weapon")
 propulsion = &"gravitic"
 gravitic_fraction = 0.6

@@ -69,7 +69,7 @@ func test_it_spawns_as_a_cruiser_with_one_beam_in_its_nose_tip_and_no_plume() ->
 	assert_eq(mounts.map(func(m: Dictionary) -> String: return m["weapon"]), ["drakh_raider_beam"])
 	assert_eq(mounts[0]["forward"], Vector3.FORWARD)
 	assert_true(CapitalGunMounts.of_hardpoints(cap.hardpoints(), RAIDER).is_empty(), "no other weapon")
-	assert_null(CapitalPlumes.of(cap), "its lights are its drive")
+	assert_null(CapitalPlumes.of(cap).multimesh, "no plume: its lights are its drive")
 	assert_almost_eq(cap.spec.engine_idle_glow, 0.2, 1e-6)
 	assert_eq(CapitalData.healing_rule(RAIDER), CapitalData.healing_rule(&"isa_whitestar"), "it heals at the half rate")
 
