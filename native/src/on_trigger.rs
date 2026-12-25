@@ -13,6 +13,10 @@ pub struct OnTrigger {
     pub held: bool,
     /// The body the pilot has selected, 0 none.
     pub target: i64,
+    /// The part they picked there, in that body's frame, m; its middle without one.
+    pub part: [f32; 3],
+    /// A gun that aims by itself has that target inside its cone (written by the gun's own step).
+    pub bears: bool,
 }
 
 impl OnTrigger {
@@ -21,10 +25,11 @@ impl OnTrigger {
         u8::try_from(mode).ok().filter(|&m| m != 0).map(|mode| OnTrigger { mode, ..OnTrigger::default() })
     }
 
-    /// The pilot holds the trigger in mode `held_mode` (0: lets go) with body `target` selected.
-    pub fn pull(&mut self, held_mode: i64, target: i64) {
+    /// The pilot holds the trigger in mode `held_mode` (0: lets go) with `part` of body `target` selected.
+    pub fn pull(&mut self, held_mode: i64, target: i64, part: [f32; 3]) {
         self.held = held_mode == i64::from(self.mode);
         self.target = target;
+        self.part = part;
     }
 }
 

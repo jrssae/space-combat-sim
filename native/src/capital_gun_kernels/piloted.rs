@@ -1,6 +1,7 @@
 //! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead, a friend too. A gun locked
 //! ahead crosses its shots as far ahead as the selected target will be away when they arrive, or fires parallel with none; one with a small swing, or on a hinge, leads
-//! that target within it; a launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`). At a hostile
+//! that target within it; a gun that turns lays itself on the target, or the part picked there, while the shot's way lies inside its cone, and
+//! fires straight ahead otherwise; a launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`). At a hostile
 //! stealthy ship without a lock the pilot shoots by eye: no barrel is laid on it.
 
 use godot::builtin::{Basis, Vector3};
@@ -10,6 +11,13 @@ use crate::on_trigger::OnTrigger;
 use crate::stealth;
 use crate::turret_kernels as tk;
 use crate::v3::{cross, dot, normalized, sub, xform};
+
+impl Mount {
+    /// Whether it is a gun that turns onto what its pilot has selected, by itself: not one locked ahead, on a hinge, or a launcher.
+    pub fn aims_on_trigger(&self) -> bool {
+        self.trigger.is_some() && !self.fixed && !self.spec.launcher && self.crossing.is_none()
+    }
+}
 
 /// The tick of mount `m` (index `i`) on ship row `r` as its pilot holds it: `t`.
 #[allow(clippy::too_many_arguments)]
@@ -30,7 +38,7 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     let rows = world.rows;
     let selected = (t.target != 0 && !owner.bodies.contains(&t.target)).then(|| (world.row_of)(t.target)).flatten();
     m.target = if selected.is_some() { t.target } else { 0 };
-    m.aim_local = Vector3::ZERO;
+    m.aim_local = if m.aims_on_trigger() { Vector3::new(t.part[0], t.part[1], t.part[2]) } else { Vector3::ZERO };
     if m.spec.launcher {
         if t.held {
             launch_piloted(m, i, owner, world, r, basis, pivot, selected, now_s, shots);
@@ -74,7 +82,8 @@ fn ahead(rows: &Rows, r: usize, j: usize) -> bool {
     dot(sub(rows.positions[j], rows.positions[r]), bow) > 0.0
 }
 
-// The way the barrel points this tick (World, unit): laid on the selected target's lead within its swing, else at rest ahead.
+// The way the barrel points this tick (World, unit): laid on the selected target's lead within its swing, else at rest ahead. A gun
+// that turns rests ahead too while that lead is outside its cone; one with a small swing stays at the edge of it.
 fn laid<F: Fn(i64) -> Option<usize>>(
     m: &mut Mount,
     world: &GunWorld<'_, F>,
@@ -89,6 +98,9 @@ fn laid<F: Fn(i64) -> Option<usize>>(
     if m.hinged() {
         let at = target.map(|j| (aim_point(world.rows, j, m.aim_local), target_velocity(world, j)));
         return m.lay_hinge(&frame, world.rows.velocities[r], at, dt);
+    }
+    if let Some(t) = m.trigger.as_mut() {
+        t.bears = false;
     }
     let Some(j) = target else {
         m.elevation = std::f64::consts::FRAC_PI_2;
@@ -105,6 +117,15 @@ fn laid<F: Fn(i64) -> Option<usize>>(
         target_velocity(world, j),
         dt,
     );
+    if m.aims_on_trigger() {
+        if !a.in_arc {
+            m.elevation = std::f64::consts::FRAC_PI_2;
+            return frame.up;
+        }
+        if let Some(t) = m.trigger.as_mut() {
+            t.bears = true;
+        }
+    }
     m.azimuth = a.azimuth;
     m.elevation = a.elevation;
     a.axis

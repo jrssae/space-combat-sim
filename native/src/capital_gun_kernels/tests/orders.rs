@@ -50,7 +50,7 @@ fn a_cease_fire_holds_launchers_and_guns_that_cross_ahead_but_nothing_on_the_tri
     crossing.owners[0].fire = CEASE;
     assert!(crossing.first_shots(600).is_none());
     for m in &mut crossing.mounts {
-        m.trigger = Some(OnTrigger { mode: 1, held: true, target: 0 });
+        m.trigger = Some(OnTrigger { mode: 1, held: true, target: 0, ..OnTrigger::default() });
     }
     assert!(crossing.first_shots(3).is_some(), "the trigger is the pilot's own word");
     let above = [(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, 500.0, -1500.0), 8.0, 0, 1, LIVE)];

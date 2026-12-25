@@ -53,7 +53,7 @@ fn a_pilot_without_a_lock_shoots_by_eye() {
     cloak(&mut run, 1);
     let fire = |run: &mut Run| {
         for m in &mut run.mounts {
-            m.trigger = Some(OnTrigger { mode: 1, held: true, target: 2 });
+            m.trigger = Some(OnTrigger { mode: 1, held: true, target: 2, ..OnTrigger::default() });
         }
         run.first_shots(200).expect("the guns still fire").0
     };
@@ -115,7 +115,7 @@ fn a_launcher_on_the_trigger_without_a_lock_fires_along_the_bow_at_the_ship_it_h
     let mut run = facing(v(5000.0, 0.0, -5000.0), 1, launcher(ROLE_DUAL));
     cloak(&mut run, 1);
     let fire = |run: &mut Run| {
-        run.mounts[0].trigger = Some(OnTrigger { mode: 1, held: true, target: 2 });
+        run.mounts[0].trigger = Some(OnTrigger { mode: 1, held: true, target: 2, ..OnTrigger::default() });
         run.mounts[0].ready_at = 0.0;
         run.first_shots(3).expect("fires").0[0]
     };

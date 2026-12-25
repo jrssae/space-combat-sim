@@ -5,7 +5,9 @@ extends RefCounted
 ## (`on_trigger.rs`): this says which mount is in which mode, cycles the modes the hull has, and hands the rows the trigger and
 ## the pilot's selected target once a tick.
 ##
-## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. Its shots cross as far ahead as the selected target is away, or fly parallel.
+## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`, or one its hull's loadout puts there though it turns (`on_trigger`: the
+##   Shadow scout's): that one aims itself at the selected target, or the part picked, inside its cone and fires straight ahead otherwise.
+##    Its shots cross as far ahead as the selected target is away, or fly parallel.
 ## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). A press of the trigger switches them on, each with any charge at all, and
 ##   the next switches them off; one whose charge is used up goes off by itself. One that faces elsewhere, or a small one against
 ##   fighters, turns and fires on its own.
@@ -74,6 +76,8 @@ static func mode_of_gun(m: Dictionary) -> Mode:
 			return Mode.MISSILES
 		"interceptor":
 			return Mode.OWN
+	if bool(m.get("on_trigger", false)):
+		return Mode.GUNS
 	return Mode.GUNS if bool(m["on_axis"]) and (m.has("arc") or float(m["half_deg"]) <= LOCKED_SWING_DEG) else Mode.OWN  # a hinge too
 
 
@@ -107,13 +111,13 @@ func beams_on() -> bool:
 
 
 ## This tick's trigger, to the rows: `fire` held in the mode chosen, `pressed` on this tick, `target` the body the pilot has selected
-## (null: none).
-func pull(fire: bool, pressed: bool, target: Node3D) -> void:
+## (null: none) and `part` where the part picked there lies in its frame (zero: its middle).
+func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZERO) -> void:
 	var world: Node = _capital.get_parent()
 	var pulled: int = mode if fire else Mode.OWN
 	var guns: CapitalGuns = CapitalGuns.of(world)
 	if guns != null:
-		guns.pull_trigger(_capital, pulled, target)
+		guns.pull_trigger(_capital, pulled, target, part)
 	var beams: CapitalBeams = CapitalBeams.of(world)
 	if beams != null:
 		beams.aim_trigger(_capital, target)
@@ -140,6 +144,13 @@ func mode_names() -> PackedStringArray:
 ## The mode chosen's weapon, for the lead it needs; null for what needs none (a beam, a guided round, a mine, an unarmed hull).
 func lead_spec() -> WeaponSpec:
 	return _shown[mode][0] as WeaponSpec if mode == Mode.GUNS else null
+
+
+## Whether a gun of the mode chosen that aims itself has the selected target inside its cone: 1 yes, 0 no, -1 there is no such gun or
+## nothing selected.
+func bears() -> int:
+	var guns: CapitalGuns = CapitalGuns.of(_capital.get_parent()) if mode == Mode.GUNS else null
+	return guns.trigger_bears(_capital, mode) if guns != null else -1
 
 
 ## The middle of the mode chosen's mounts (World).

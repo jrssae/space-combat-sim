@@ -614,7 +614,7 @@ fn beams_on_the_trigger_burn_while_switched_on_and_parallel_with_no_target() {
     let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
     let pull = |run: &mut Run, held: bool, target: i64| {
         for b in &mut run.beams {
-            b.trigger = Some(OnTrigger { mode: 2, held, target });
+            b.trigger = Some(OnTrigger { mode: 2, held, target, ..OnTrigger::default() });
         }
     };
     pull(&mut run, false, 2);
@@ -635,7 +635,7 @@ fn locked_beams_on_the_trigger_cross_at_the_selected_targets_distance() {
     for (at, crosses) in [(v(0.0, 5.0, -2000.0), Some(2000.0)), (v(1990.0, 0.0, -200.0), Some(2000.0)), (v(100.0, 0.0, -20.0), Some(500.0)), (v(0.0, 0.0, 2000.0), None)] {
         let mut run = crossing_pair(at, pulsed());
         for b in &mut run.beams {
-            b.trigger = Some(OnTrigger { mode: 2, held: true, target: 2 });
+            b.trigger = Some(OnTrigger { mode: 2, held: true, target: 2, ..OnTrigger::default() });
         }
         run.steps(30);
         for b in &run.beams {
@@ -648,7 +648,7 @@ fn locked_beams_on_the_trigger_cross_at_the_selected_targets_distance() {
 // One beam on the trigger with an enemy big hull on its line, 2 km ahead.
 fn piloted(spec: BeamSpec) -> Run {
     let mut run = Run::new(rows_of(&[SHOOTER, (2, v(0.0, 0.0, -2000.0), 200.0, 1, 1, LIVE)], None), spec);
-    run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2 });
+    run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2, ..OnTrigger::default() });
     run
 }
 
@@ -736,7 +736,7 @@ fn a_lost_mount_switches_its_beam_off_and_keeps_its_charge() {
 fn a_beam_on_the_trigger_with_an_arc_turns_on_the_selected_target_inside_it_only() {
     for (at, turns) in [(v(1000.0, 0.0, -3000.0), true), (v(3000.0, 0.0, -1000.0), false)] {
         let mut run = Run::new(rows_of(&[SHOOTER, (2, at, 50.0, 0, 1, LIVE)], None), pulsed());
-        run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2 });
+        run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2, ..OnTrigger::default() });
         run.steps(300);
         assert_eq!(run.beams[0].aim != v(0.0, 0.0, -1.0), turns, "{at:?}");
     }
@@ -768,7 +768,7 @@ fn a_cease_fire_ends_a_charge_and_leaves_the_trigger_alone() {
     run.owners[0].fire.cease = true;
     run.steps(1);
     assert_eq!(run.beams[0].phase, READY);
-    run.beams[0].trigger = Some(OnTrigger { mode: 2, held: true, target: 2 });
+    run.beams[0].trigger = Some(OnTrigger { mode: 2, held: true, target: 2, ..OnTrigger::default() });
     assert_eq!(run.steps(60).0.len(), 60);
 }
 
@@ -804,7 +804,7 @@ fn a_beam_on_the_trigger_fires_through_a_friend() {
     let friend = (3, v(0.0, 0.0, -1500.0), 8.0, 0, 0, LIVE);
     let rows = rows_of(&[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, LIVE), friend], Some(hull()));
     let mut run = Run::new(rows, pulsed());
-    run.beams[0].trigger = Some(OnTrigger { mode: 2, held: true, target: 7 });
+    run.beams[0].trigger = Some(OnTrigger { mode: 2, held: true, target: 7, ..OnTrigger::default() });
     run.lane.begin(true);
     let hits = run.steps(60).0;
     assert!(hits.len() == 60 && hits.iter().all(|h| h.hull == 2), "the friend takes it");

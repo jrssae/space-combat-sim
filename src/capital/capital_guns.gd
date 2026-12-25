@@ -273,10 +273,17 @@ func friend_waits(ship: CapitalShip) -> PackedInt64Array:
 	return _rows.friend_waits(ship.get_instance_id()) if _rows != null and ship != null else PackedInt64Array([0, 0, 0])
 
 
-## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none).
-func pull_trigger(ship: CapitalShip, mode: int, target: Node3D) -> void:
+## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none)
+## and the part picked there at `part` in its frame (zero: its middle).
+func pull_trigger(ship: CapitalShip, mode: int, target: Node3D, part: Vector3 = Vector3.ZERO) -> void:
 	if _rows != null:
-		_rows.pull_trigger(ship.get_instance_id(), mode, target.get_instance_id() if target != null else 0)
+		_rows.pull_trigger(ship.get_instance_id(), mode, target.get_instance_id() if target != null else 0, part)
+
+
+## Whether `ship`'s guns that aim by themselves on the trigger in weapon mode `mode` have the selected target inside their cone: 1 yes,
+## 0 no, -1 no such gun or nothing selected.
+func trigger_bears(ship: CapitalShip, mode: int) -> int:
+	return int(_rows.trigger_bears(ship.get_instance_id(), mode)) if _rows != null else -1
 
 
 ## Where the shots of `ship`'s guns on the trigger in weapon mode `mode` cross: how far ahead their lines close on, m, and how far they

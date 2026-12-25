@@ -335,12 +335,21 @@ impl ScsCapitalGuns {
         }
     }
 
-    /// Ship `body`'s pilot holds the trigger in weapon mode `mode` (0: lets go) with body `target` selected (0: none).
+    /// Ship `body`'s pilot holds the trigger in weapon mode `mode` (0: lets go) with body `target` selected (0: none), and
+    /// the part picked there at `part` in its frame (zero: its middle).
     #[func]
-    fn pull_trigger(&mut self, body: i64, mode: i64, target: i64) {
+    fn pull_trigger(&mut self, body: i64, mode: i64, target: i64, part: Vector3) {
         for t in self.mounts.iter_mut().filter(|m| m.owner == body).filter_map(|m| m.trigger.as_mut()) {
-            t.pull(mode, target);
+            t.pull(mode, target, [part.x, part.y, part.z]);
         }
+    }
+
+    /// Whether the guns that aim by themselves on ship `body`'s trigger in weapon mode `mode` have the selected target inside their
+    /// cone: 1 one has, 0 none has, -1 there is no such gun or nothing selected.
+    #[func]
+    fn trigger_bears(&self, body: i64, mode: i64) -> i64 {
+        let aims = self.mounts.iter().filter(|m| m.owner == body && m.works && m.aims_on_trigger());
+        aims.filter_map(|m| m.trigger.filter(|t| i64::from(t.mode) == mode && m.target != 0)).map(|t| i64::from(t.bears)).max().unwrap_or(-1)
     }
 
     /// Where the shots on ship `body`'s trigger in weapon mode `mode` cross: how far ahead of it their lines close on, m, and how far they

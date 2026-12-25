@@ -94,7 +94,7 @@ func test_it_spawns_with_its_one_gun_alone_and_shows_no_light() -> void:
 	assert_eq(cap.damage.sections.size(), 6)
 	assert_eq([cap.linear_damp_mode, cap.linear_damp, cap.angular_damp], [RigidBody3D.DAMP_MODE_REPLACE, 0.0, 0.0], "no damping")
 	var guns: Array[Dictionary] = CapitalGunMounts.of_hardpoints(cap.hardpoints(), SCOUT)
-	assert_eq(guns.map(func(m: Dictionary) -> Array: return [m["name"], m["weapon"], m["half_deg"], m["on_axis"]]), [["bolt_head", BOLT, 60.0, false]])
+	assert_eq(guns.map(func(m: Dictionary) -> Array: return [m["name"], m["weapon"], m["half_deg"], m["on_axis"]]), [["bolt_head", BOLT, 30.0, false]])
 	assert_true(BeamMounts.of_hardpoints(cap.hardpoints(), SCOUT).is_empty(), "no beam")
 	assert_true(CapitalPropulsion.is_engineless(cap.hardpoints()), "it is its own drive")
 	assert_false(CapitalData.healing_rule(SCOUT).is_empty(), "it heals")
@@ -131,14 +131,25 @@ func test_its_bolts_strike_what_is_ahead_however_it_lies() -> void:
 	assert_eq(cap.damageable.hull.hp, cap.damageable.hull.max_hp, "none strikes itself")
 
 
-func test_its_gun_does_not_reach_astern() -> void:
+func test_a_computer_pilots_gun_reaches_no_further_than_30_degrees() -> void:
 	var cap: CapitalShip = _spawn(SCOUT, SHADOWS, Vector3(0.0, 0.0, -3000.0))
-	var enemy: CapitalShip = _target(Vector3(0.0, 0.0, -500.0))
-	if cap == null or enemy == null:
+	if cap == null:
 		return
-	cap.set_course(-cap.global_basis.z, main.world.rest_velocity())
-	await _fly(5.0)
-	assert_eq(enemy.damageable.hull.hp, enemy.damageable.hull.max_hp)
+	var shots: Array[int] = [0]
+	CapitalGuns.of(main.world).shot_fired.connect(func(_at: Vector3, weapon: String, _id: int) -> void: shots[0] += 1 if weapon == BOLT else 0)
+	for off: float in [180.0, 36.0, -36.0, 25.0]:
+		var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(off))
+		var enemy: CapitalShip = _target(Vector3(0.0, 0.0, -3080.0) + 2000.0 * way)
+		cap.set_course(-main.ship.global_basis.z, main.world.rest_velocity())
+		shots[0] = 0
+		await _fly(4.0)
+		if absf(off) > 30.0:
+			assert_eq(shots[0], 0, "%d degrees off its bow" % off)
+			assert_eq(enemy.damageable.hull.hp, enemy.damageable.hull.max_hp)
+		else:
+			assert_gt(shots[0], 20, "%d degrees off its bow" % off)
+		enemy.queue_free()
+		await _fly(0.5)
 
 
 func test_it_blows_up_whole_and_leaves_no_pieces() -> void:

@@ -319,6 +319,12 @@ func test_gauges_follow_the_input() -> void:
 	input.fire_mode = "beams"
 	input.beams = "on"
 	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  BEAMS ON")
+	input.fire_mode = "guns"
+	input.beams = ""
+	input.gun_bears = 1
+	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  GUNS IN ARC")
+	input.gun_bears = 0
+	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  GUNS OUT OF ARC")
 
 
 func test_unlimited_fuel_reads_full_with_the_infinity_flag() -> void:

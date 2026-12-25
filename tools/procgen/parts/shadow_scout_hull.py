@@ -34,7 +34,7 @@ UPPER_Y, LOWER_Y = 8.0, -34.0  # the limbs leave the body here
 LIMBS = ("upper_1_r", "upper_2_r", "upper_3_r", "lower_1_r", "lower_2_r", "lower_3_r")  # numbered from the middle line out
 SECTION_OF = {"head": "head", "body": "body", **{name: f"{name.split('_')[0]}_r" for name in LIMBS}}
 # The gun: in the cleft between the head's two lobes, level with their front edges. Beyond this swing the head is in the way.
-GUN_AT, GUN_SWING_DEG = (0.0, -13.0, 46.0), 60.0
+GUN_AT, GUN_SWING_DEG = (0.0, -13.0, 46.0), 30.0
 GUN_WEAPON = "shadow_scout_bolt"
 BODY_TOLERANCE_M = 1.5
 LIMB_SHAPES, BODY_SHAPES, HEAD_SHAPES = 12, 36, 16

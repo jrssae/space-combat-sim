@@ -75,7 +75,7 @@ class LoadoutTests(unittest.TestCase):
 
     def test_a_hulls_pick_lists_name_weapons_it_carries(self) -> None:
         for hid, hull in self.hulls.items():
-            for key in ("spread_targets", "capitals_only", "held_beams"):
+            for key in ("spread_targets", "capitals_only", "held_beams", "on_trigger"):
                 for wid in hull.get(key, []):
                     self.assertIn(wid, hull["weapons"], f"{hid}: {key}")
         for hid in ("centauri_vorchan", "centauri_vorchan_ii"):

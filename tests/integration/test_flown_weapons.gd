@@ -15,7 +15,7 @@ const MODES: Dictionary = {
 	&"drazi_sunhawk": ["guns", "beams", "missiles"],
 	&"drazi_warbird": ["guns", "beams", "missiles"],
 	&"drazi_stormfalcon": ["guns", "beams"],
-	&"shadow_battlecrab": ["beams"], &"shadow_battlecrab_1500": ["beams"], &"shadow_battlecrab_2000": ["beams"], &"shadow_scout": [],
+	&"shadow_battlecrab": ["beams"], &"shadow_battlecrab_1500": ["beams"], &"shadow_battlecrab_2000": ["beams"], &"shadow_scout": ["guns"],
 	&"drakh_carrier": ["beams"],
 }
 ## How many mounts each mode has on each hull; the rest fire on their own.
@@ -37,7 +37,7 @@ const ON_TRIGGER: Dictionary = {
 	&"shadow_battlecrab": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_1500": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
 	&"shadow_battlecrab_2000": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 1},
-	&"shadow_scout": {FlownWeapons.Mode.OWN: 1},
+	&"shadow_scout": {FlownWeapons.Mode.GUNS: 1},
 	&"drakh_carrier": {FlownWeapons.Mode.BEAMS: 1, FlownWeapons.Mode.OWN: 6},
 }
 

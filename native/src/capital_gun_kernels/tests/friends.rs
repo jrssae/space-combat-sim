@@ -99,7 +99,7 @@ fn a_mount_on_the_trigger_fires_whoever_is_in_the_way() {
     for spec in [gun(ROLE_DUAL), launcher(ROLE_DUAL)] {
         let mut run = on(Run::with(rows_of(&[OURS, fighter(3, v(0.0, 0.0, -1500.0), 0)], None), ahead(spec)));
         run.mounts[0].trigger = OnTrigger::in_mode(1);
-        run.mounts[0].trigger.as_mut().unwrap().pull(1, 0);
+        run.mounts[0].trigger.as_mut().unwrap().pull(1, 0, [0.0; 3]);
         assert_eq!(targets(&mut run, 2).len(), 1);
         assert_eq!(run.mounts[0].wait, Wait::default());
     }

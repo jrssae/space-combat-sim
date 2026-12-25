@@ -45,7 +45,7 @@ fn a_pilot_without_a_lock_aims_by_eye() {
         if lent {
             lend(&mut r);
         }
-        r.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2 });
+        r.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2, ..OnTrigger::default() });
         r.steps(300);
         assert_eq!(r.beams[0].aim.x > 0.05, turns, "faction {faction}, lent {lent}: {:?}", r.beams[0].aim);
     }

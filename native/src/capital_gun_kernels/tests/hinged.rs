@@ -73,7 +73,7 @@ fn a_hinged_gun_goes_back_to_its_rest_when_nothing_is_left() {
 #[test]
 fn a_hinged_gun_on_the_trigger_fires_level_or_at_the_selected_target() {
     let mut run = cannon(0.0, 25.0);
-    let pull = |run: &mut Run, held: bool, target: i64| run.mounts[0].trigger = Some(OnTrigger { mode: 1, held, target });
+    let pull = |run: &mut Run, held: bool, target: i64| run.mounts[0].trigger = Some(OnTrigger { mode: 1, held, target, ..OnTrigger::default() });
     pull(&mut run, false, 0);
     (0..200).for_each(|_| assert!(run.tick().0.is_empty()));
     pull(&mut run, true, 0);

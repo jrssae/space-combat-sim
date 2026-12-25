@@ -1,6 +1,8 @@
 """The Shadow fighter's and scout's skin: the battlecrab's (``styles/shadow_battlecrab.py``), at the sizes the small craft need.
 
-The scout wears the battlecrab's skin, its cells a little larger along the limbs, as on the show's model, and its net a trace violet.
+The scout wears the battlecrab's skin with the web brought down to its size: cells about a third as large, so that as many of them
+cross its body, in a wider net with a trace of violet. Its film is a little tighter and more broken than the battlecrab's: on so
+small a hull the same numbers melt into a dull sheen.
 
 The fighter's stills show the same hide from close by, with the net raised: matte, dark violet strands about 0.4 m wide, and low
 cells between them, 0.78 m from middle to middle all over the hull. So its cells are dished (``cell_relief`` below zero) and its
@@ -54,19 +56,20 @@ _LEAVING = 0.05
 
 FIGHTER = CraftSkin(
     cell_m=0.78, cell_steps=1, body_centre=(0.0, 0.3, 17.0), body_radii=(7.0, 4.5, 15.0),
-    cell_relief=-0.45, cell_lean=0.08, web_width=0.6, web_colour=(0.0052, 0.0030, 0.0120), web_shine=0.1, web_far=0.5,
-    shine_colour=(0.066, 0.054, 0.090), pearl=0.7, pearl_colour=(1.0, 0.92, 0.97), hide_share=1.65, hide_roughness=0.66,
-    wet_share=0.9, wet_roughness=0.34, swell_m=3.6, swell_relief=0.1, wet_patch_m=2.6,
+    cell_relief=-0.45, cell_lean=0.08, web_width=0.66, web_colour=(0.0050, 0.0036, 0.0095), web_shine=0.1, web_far=0.5,
+    shine_colour=(0.060, 0.054, 0.074), pearl=0.75, pearl_colour=(1.0, 0.93, 0.96), hide_share=1.5, hide_roughness=0.66,
+    wet_share=0.8, wet_roughness=0.34, swell_m=3.6, swell_relief=0.1, wet_patch_m=2.6,
     glow_energy=0.0, glow_reach_m=8.0, glow_radii=(6.0, 4.0, 13.0), glow_cell_m=2.0,
     ripple_m=SKIN.ripple_m * _LEAVING, ripple_length_m=SKIN.ripple_length_m * _LEAVING, ripple_speed_mps=SKIN.ripple_speed_mps * _LEAVING,
     fade_wisp_m=SKIN.fade_wisp_m * _LEAVING, fade_drift_mps=SKIN.fade_drift_mps * _LEAVING,
     bore_mouth=(0.0, 0.31, 0.0), bore_energy=0.35,
 )
 
-# The scout's limbs are as thick as the battlecrab's and its cells there larger; the places are its own.
+# The places are the scout's own.
 _SCOUT_SHARE = 0.2
 SCOUT = dataclasses.replace(
-    SKIN, cell_steps=2, web_colour=(0.0095, 0.0065, 0.0145), body_centre=(0.0, -10.0, 100.0), body_radii=(42.0, 26.0, 62.0),
+    SKIN, cell_m=2.4, cell_steps=2, cell_lean=0.28, web_width=0.67, web_colour=(0.0064, 0.0047, 0.0095), swell_m=5.0,
+    wet_share=1.6, wet_roughness=0.17, wet_patch_m=4.0, wet_break=0.75, body_centre=(0.0, -10.0, 100.0), body_radii=(42.0, 26.0, 62.0),
     glow_energy=0.0, glow_reach_m=40.0, glow_radii=(36.0, 22.0, 56.0),
     **{name: round(_SCOUT_SHARE * getattr(SKIN, name), 3) for name in ("ripple_m", "ripple_length_m", "ripple_speed_mps", "fade_wisp_m", "fade_drift_mps")},
 )

@@ -1,6 +1,6 @@
 class_name HudLockNote
 extends RefCounted
-## What the HUD says of the lock on a stealthy ship: `NO LOCK` in the closing speed's place, who gives a lock that is not the pilot's
+## What the HUD says of the hold on the target: whether a gun that aims itself reaches it (`ARC`), and of the lock on a stealthy ship: `NO LOCK` in the closing speed's place, who gives a lock that is not the pilot's
 ## own, and whether the pilot's own stealth still hides them. A lock just lost stays on the HUD for `KEPT_S`, so a small ship on the
 ## edge of its distance, which is locked and lost from one tick to the next, does not make it flicker; the guns never see that.
 
@@ -10,6 +10,9 @@ const NO_LOCK: String = "NO LOCK"
 const I_GIVE_IT: String = "YOU GIVE THE LOCK"
 ## A stealthy ship's own state, by `Stealth.Spotted`.
 const OWN: Dictionary[Stealth.Spotted, String] = {Stealth.Spotted.NO_STEALTH: "", Stealth.Spotted.HIDDEN: "HIDDEN", Stealth.Spotted.SPOTTED: "SPOTTED"}
+
+## Whether the gun that aims itself has the target in its cone, by `HudInput.gun_bears`.
+const ARC: Dictionary[int, String] = {-1: "", 0: "OUT OF ARC", 1: "IN ARC"}
 
 # The last lock shown: the target's marker, the state, and the sim time it was last held.
 var _target: int = 0

@@ -37,7 +37,7 @@ const KINDS: Array[String] = ["turret", "missile"]
 
 ## Every gun and launcher mount of `hardpoints` (a capital's `hardpoints.json`) for hull `type_id`, in the file's order:
 ## dictionaries `{name, weapon, section, kind, position, axis, zero, half_deg, pick_half_deg, on_axis, barrel_m, spec, packed,
-## spread, capitals_only}` (body frame with the rotating pieces at rest; the last two from the hull's loadout lists of the same
+## spread, capitals_only, on_trigger}` (body frame with the rotating pieces at rest; the last three from the hull's loadout lists of the same
 ## names), with `crossing_m` and `apart_m` (its barrels' spacing) for one locked ahead. A mount whose weapon has no spec is left out with a warning.
 static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -83,6 +83,7 @@ static func of_hardpoints(hardpoints: Dictionary, type_id: StringName) -> Array[
 		m["packed"] = packed(spec, BeamMounts.damage_scale(type_id, spec), traverse)
 		m["spread"] = CapitalData.hull_lists(String(type_id), "spread_targets", weapon)
 		m["capitals_only"] = CapitalData.hull_lists(String(type_id), "capitals_only", weapon)
+		m["on_trigger"] = CapitalData.hull_lists(String(type_id), "on_trigger", weapon)
 		out.append(m)
 	return out
 

@@ -146,6 +146,7 @@ func _register_weapons() -> void:
 		&"mode": {"get": weapons.mode_name, "doc": "The weapon mode the trigger fires now (empty: the hull has none)"},
 		&"modes": {"get": func() -> String: return ", ".join(weapons.mode_names()), "doc": "The modes the weapon button cycles on this hull"},
 		&"trigger": {"get": func() -> bool: return weapons.held, "doc": "The trigger is held, or in the beam mode: the beams are on"},
+		&"bears": {"get": weapons.bears, "doc": "A gun that aims itself has the target in its cone: 1 yes, 0 no, -1 no such gun or no target"},
 		&"ready": {"get": weapons.readiness, "doc": "How ready the mode's weapons are, 0 to 1 (the beams' charge)"},
 	}), self)
 
@@ -174,7 +175,7 @@ func _physics_process(_delta: float) -> void:
 			weapons.cycle()
 	if _combat.hands_off:
 		weapons.switch_off()
-	weapons.pull(_combat.fire, fresh and _combat.fire_pressed and not _combat.hands_off, _selected_body())
+	weapons.pull(_combat.fire, fresh and _combat.fire_pressed and not _combat.hands_off, _selected_body(), _selected_part())
 
 
 ## A velocity rebase: the seat's copy loses `dv` as the capital does, so it is not taken for a velocity someone wrote.
@@ -305,6 +306,13 @@ func _selected_body() -> Node3D:
 	var id: int = targeting.selected_id()
 	var marker: Targetable = instance_from_id(id) as Targetable if id != 0 and is_instance_id_valid(id) else null
 	return marker.get_parent() as Node3D if marker != null else null
+
+
+# Where the part the pilot picked lies in the selected body's frame; zero for the whole ship or none.
+func _selected_part() -> Vector3:
+	var body: Node3D = _selected_body()
+	var readout: TargetReadout = targeting.selected_readout() if body != null else null
+	return body.global_transform.affine_inverse() * readout.aim_position() if readout != null and not readout.subsystem.is_empty() else Vector3.ZERO
 
 
 ## The `Targetable` id of the hostile the pilot has selected, 0 for none: what a wing told to attack goes for.

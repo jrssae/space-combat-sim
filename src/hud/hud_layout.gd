@@ -227,7 +227,8 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	f.target_range_m = t.range_m
 	f.target_closing_mps = t.closing_mps
 	f.target_locked = t.is_locked()
-	f.target_lock_note = input.target_lock_note if f.target_locked else ""
+	f.target_lock_note = "  ".join(Array([HudLockNote.ARC[input.gun_bears], input.target_lock_note]).filter(func(part: String) -> bool: return not part.is_empty())) \
+			if f.target_locked else ""
 	f.target_hull = t.hull_fraction
 	f.target_healable = clampf(input.target_healable, 0.0, 1.0)
 	f.target_relation = Factions.relation(input.faction, t.faction)
@@ -354,7 +355,7 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.charge_fraction = clampf(input.charge_fraction, 0.0, 1.0)
 	f.armed = input.armed
 	f.fire_mode = input.fire_mode
-	f.charge_text = ("CHARGE  %s %s" % [input.fire_mode, input.beams]).strip_edges().to_upper()
+	f.charge_text = ("CHARGE  %s %s" % [input.fire_mode, input.beams if input.gun_bears < 0 else HudLockNote.ARC[input.gun_bears]]).strip_edges().to_upper()
 	if input.missiles_left >= 0:  # how many are left shows in every mode; while they are chosen the bar is the next one's
 		f.charge_text = "MISSILES  %d" % input.missiles_left if input.missiles_chosen \
 				else "%s  MSL %d" % [f.charge_text, input.missiles_left]

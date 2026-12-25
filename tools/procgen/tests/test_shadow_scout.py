@@ -77,8 +77,11 @@ class ShadowScoutTest(unittest.TestCase):
 
     def test_its_skin_is_the_battlecrabs_and_rests_dark(self) -> None:
         skin = look.SCOUT
-        for name in ("shine_colour", "hide_roughness", "wet_roughness", "shine_limit", "web_shine", "hide_colour", "ambient_share"):
+        for name in ("shine_colour", "hide_share", "hide_roughness", "shine_limit", "web_shine", "hide_colour", "ambient_share", "cell_relief"):
             self.assertEqual(getattr(skin, name), getattr(crab_look.SKIN, name), name)
+        self.assertLess(skin.cell_m, 0.5 * crab_look.SKIN.cell_m, "as many cells across the smaller body")
+        self.assertGreater(skin.web_width, crab_look.SKIN.web_width, "in a wider net")
+        self.assertLess(skin.wet_roughness, crab_look.SKIN.wet_roughness, "and no duller for it")
         self.assertEqual(skin.glow_energy, 0.0, "no jump point weapon, no veins")
         self.assertEqual(set(scout.spec().style.surface["shadow_skin"]), set(crab_look.SKIN.to_json()))
 

@@ -447,7 +447,7 @@ impl ScsMineRows {
     #[func]
     fn pull_trigger(&mut self, owner: i64, mode: i64) {
         for t in self.layers.iter_mut().filter(|l| l.owner == owner).filter_map(|l| l.trigger.as_mut()) {
-            t.pull(mode, 0);
+            t.pull(mode, 0, [0.0; 3]);
         }
     }
 

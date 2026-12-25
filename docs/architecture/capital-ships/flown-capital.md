@@ -39,7 +39,8 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   `CapitalPropulsion.RETRO_BRAKE_SHARE` it is *weak*: an AI's helm turns round to brake just when it did without,
   and the retros push only while it does (`weak_retros` in `native/src/capital_helm.rs`). The pilot has them at any time.
 - **Weapons.** `FlownWeapons` (`src/capital/flown_weapons.gd`) sorts the hull's mounts into modes of one trigger, and the weapon
-  button cycles the modes the hull has: **guns** that cannot swing past `LOCKED_SWING_DEG`, **beams** whose emitter faces the bow (never a small one against fighters),
+  button cycles the modes the hull has: **guns** that cannot swing past `LOCKED_SWING_DEG` or that the loadout puts there though they turn (`on_trigger`: the Shadow scout's, laid on the
+  selected target or its picked part inside the gun's cone, straight ahead outside it; the HUD says `IN ARC` or `OUT OF ARC`), **beams** whose emitter faces the bow (never a small one against fighters),
   **missiles** and torpedoes, **mines**, the **big gun** that takes all of the ship's power ([§22.33](big-gun-and-folding-turrets.md)). Every other mount picks its targets and fires by itself. When the ship joins, each trigger
   mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
   them the trigger and the selected target every tick (`pull_trigger`; the beams: `aim_trigger`, `switch_trigger`). `native/src/on_trigger.rs` is the shared state, with the

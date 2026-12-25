@@ -5,7 +5,7 @@ use super::*;
 // Puts every mount on the trigger, held or not, with body `target` selected.
 fn pull(run: &mut Run, held: bool, target: i64) {
     for m in &mut run.mounts {
-        m.trigger = Some(OnTrigger { mode: 1, held, target });
+        m.trigger = Some(OnTrigger { mode: 1, held, target, ..OnTrigger::default() });
     }
 }
 
@@ -254,4 +254,68 @@ fn barrels_in_turn_share_the_cycle_on_the_trigger_and_off_it() {
         assert!((left[0].1 - left[1].1).abs() > 3.0, "from one barrel, then the other");
         assert_eq!(left[0].1, left[2].1, "and round again");
     }
+}
+
+// A gun that turns within 30 degrees of the bow (a turret whose base faces ahead), alone on a ship at the origin, `target` as body 2.
+fn bow_turret(target: Vector3) -> Run {
+    let spec = GunSpec { cycle_s: 0.1, traverse_rad_s: 12.0, elevation_rad_s: 6.0, ..gun(ROLE_DUAL) };
+    let mount = Mount::new(1, 1, Vector3::ZERO, v(0.0, 0.0, -1.0), v(0.0, 1.0, 0.0), 30f64.to_radians(), false, 0.0, spec);
+    Run::with(rows_of(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, target, 8.0, 0, 1, LIVE)], None), mount)
+}
+
+// `off` degrees from the bow toward `side` degrees round it, 2 km away.
+fn off_bow(off: f64, side: f64) -> Vector3 {
+    let (o, s) = (off.to_radians(), side.to_radians());
+    scale(v((o.sin() * s.cos()) as f32, (o.sin() * s.sin()) as f32, -o.cos() as f32), 2000.0)
+}
+
+fn off_degrees(shot: &Shot, way: Vector3) -> f64 {
+    f64::from(dot(normalized(shot.velocity), normalized(way))).clamp(-1.0, 1.0).acos().to_degrees()
+}
+
+#[test]
+fn a_turning_gun_on_the_trigger_hits_the_selected_target_all_round_its_cone_and_never_by_itself() {
+    for side in [0.0, 90.0, 180.0, 270.0, 45.0] {
+        let at = off_bow(29.0, side);
+        let mut run = bow_turret(at);
+        aim_and_pull(&mut run, 2);
+        let (shots, tick) = run.first_shots(3).expect("fires");
+        assert_eq!(tick, 0, "at once");
+        assert!(off_degrees(&shots[0], at) < 0.3, "{side}: {}", off_degrees(&shots[0], at));
+        assert!(run.mounts[0].trigger.unwrap().bears);
+    }
+}
+
+#[test]
+fn a_turning_gun_on_the_trigger_fires_straight_ahead_outside_its_cone_and_with_no_target() {
+    let ahead = v(0.0, 0.0, -1.0);
+    for (at, target) in [(off_bow(31.0, 0.0), 2), (off_bow(31.0, 90.0), 2), (off_bow(120.0, 200.0), 2), (off_bow(10.0, 0.0), 0)] {
+        let mut run = bow_turret(at);
+        aim_and_pull(&mut run, target);
+        let (shots, _) = run.first_shots(3).expect("fires");
+        assert!(off_degrees(&shots[0], ahead) < 0.3, "{at:?}");
+        assert!(!run.mounts[0].trigger.unwrap().bears);
+    }
+    // One that leaves the cone lets the bolts go straight again.
+    let mut run = bow_turret(off_bow(20.0, 0.0));
+    aim_and_pull(&mut run, 2);
+    run.first_shots(3).expect("fires");
+    run.rows.positions[1] = off_bow(50.0, 0.0);
+    run.tick();
+    let (shots, _) = run.first_shots(20).expect("fires on");
+    assert!(off_degrees(&shots[0], ahead) < 0.3);
+}
+
+#[test]
+fn a_turning_gun_on_the_trigger_goes_for_the_part_picked() {
+    let at = off_bow(5.0, 0.0);
+    let mut run = bow_turret(at);
+    for held in [false, true] {
+        run.mounts[0].trigger = Some(OnTrigger { mode: 1, held, target: 2, part: [0.0, 300.0, 0.0], ..OnTrigger::default() });
+        if !held {
+            (0..60).for_each(|_| assert!(run.tick().0.is_empty()));
+        }
+    }
+    let (shots, _) = run.first_shots(3).expect("fires");
+    assert!(off_degrees(&shots[0], add(at, v(0.0, 300.0, 0.0))) < 0.3);
 }

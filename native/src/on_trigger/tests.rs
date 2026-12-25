@@ -5,12 +5,12 @@ use super::*;
 fn only_the_mode_the_trigger_is_held_in_fires() {
     assert_eq!(OnTrigger::in_mode(0), None);
     let mut t = OnTrigger::in_mode(2).unwrap();
-    t.pull(1, 7);
+    t.pull(1, 7, [0.0; 3]);
     assert!(!t.held);
-    t.pull(2, 7);
-    assert_eq!(t, OnTrigger { mode: 2, held: true, target: 7 });
-    t.pull(0, 0);
-    assert_eq!(t, OnTrigger { mode: 2, held: false, target: 0 });
+    t.pull(2, 7, [1.0, 2.0, 3.0]);
+    assert_eq!(t, OnTrigger { mode: 2, held: true, target: 7, part: [1.0, 2.0, 3.0], bears: false });
+    t.pull(0, 0, [0.0; 3]);
+    assert_eq!(t, OnTrigger { mode: 2, ..OnTrigger::default() });
 }
 
 #[test]
