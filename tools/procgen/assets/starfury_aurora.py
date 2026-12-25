@@ -19,7 +19,7 @@ in ``docs/design-references.md``:
 * four ring-faced pods (5 m x 1.64 m) centred at (+-5.5, +-2.2, 5.0): retro bell in the front
   ring, main bell at the rear
 * a claw behind each pod: two outboard prongs and one inboard vane splaying aft, rooted in
-  thruster blocks that carry the four RCS cones per pod
+  plain bracket blocks; the maneuvering jets leave the pods' two side nozzles, and their bells for pitch and yaw
 
 Frames: see ``docs/assets-starfury.md``. The sample set is made *exactly* mirror-symmetric
 (centre-line parts are symmetrised in x, the pod/strut/claw cross is sampled once and mirrored
@@ -59,7 +59,7 @@ from ..parts.hull import wedge_cockpit_faces, wedge_fuselage
 from ..parts.cockpit import cockpit_interior, cockpit_screens
 from ..parts import layouts
 from ..parts.propulsion import pilot_tags
-from ..parts.starfury import fury_claw, fury_fittings, fury_guns, fury_pod, fury_strut
+from ..parts.starfury import FuryPodSpec, fury_claw, fury_fittings, fury_guns, fury_pod, fury_strut
 from ..styles import Style
 from ..styles.earthforce import EARTHFORCE_FIGHTER
 # The parametric description and the pinned physics live in ``starfury_aurora_spec.py``; every name is importable from here.
@@ -115,6 +115,9 @@ POD_NAMES = {"": "ur", "y": "lr", "x": "ul", "xy": "ll"}  # mirror key -> pod na
 NAV_LIGHT_CLEARANCE_M = 0.12
 NAV_NEAR_M = 0.3
 NAV_TOP_BEHIND_GLASS_M = 0.6
+# The side markers on the upper pods' outboard shoulder, behind the up nozzle: degrees up from outboard, and z in the pod's frame.
+NAV_SIDE_ROLL_DEG = 60.0
+NAV_SIDE_Z_M = 0.2
 NAV_LAMP_HEIGHT_M = 2.5
 NAV_LAMP_RANGE_M = 6.0
 NAV_CABIN_RANGE_M = 2.2
@@ -472,15 +475,15 @@ def _hull_samples(placed: list[Placed]) -> np.ndarray:
     return np.concatenate([p.samples.positions for p in placed if p.hull and p.samples is not None])
 
 
-def nav_lights(placed: list[Placed], by_name: dict[str, Any], eye: np.ndarray) -> dict[str, Any]:
-    """Running lights (M3-T27): red and green on the highest point of the upper pods, where no claw or pod hides them from ahead,
-    astern or abeam, white on the cabin top behind the canopy, a lamp standing over that top to light it, and the cabin glow at
-    the pilot's eye."""
+def nav_lights(placed: list[Placed], by_name: dict[str, Any], pod: FuryPodSpec, eye: np.ndarray) -> dict[str, Any]:
+    """Running lights (M3-T27): red and green on the upper pods' outboard shoulders, clear of the side nozzles and their jets, where
+    nothing hides them from ahead, astern, above or outboard, white on the cabin top behind the canopy, a lamp standing over that
+    top to light it, and the cabin glow at the pilot's eye."""
     hull = _hull_samples(placed)
-    pod_lo, pod_hi = by_name["pod_ur"].mesh.bounds()
-    on_pod = (hull[:, 0] >= pod_lo[0]) & (hull[:, 0] <= pod_hi[0]) & (hull[:, 1] >= pod_lo[1]) & (hull[:, 2] <= pod_hi[2])
-    pod_top = hull[on_pod][np.argmax(hull[on_pod, 1])]
-    outer_x, pod_y, pod_z = float(pod_top[0]), float(pod_top[1]) + NAV_LIGHT_CLEARANCE_M, float(pod_top[2])
+    roll = math.radians(NAV_SIDE_ROLL_DEG)
+    off_axis = float(pod.radius_at(NAV_SIDE_Z_M)) + NAV_LIGHT_CLEARANCE_M
+    outer_x, pod_y, pod_z = by_name["pod_ur"].anchor("center").position + np.array(
+        [off_axis * math.cos(roll), off_axis * math.sin(roll), NAV_SIDE_Z_M])
     fuselage = by_name["fuselage"].mesh
     glass = fuselage.face_material == fuselage.material_index(STYLE.material("canopy_glass").name)
     glass_rear_z = float(fuselage.face_centroids()[glass][:, 2].max())
@@ -497,6 +500,14 @@ def nav_lights(placed: list[Placed], by_name: dict[str, Any], eye: np.ndarray) -
         "cabin": _r(eye),
         "cabin_range_m": NAV_CABIN_RANGE_M,
     }
+
+
+def jets(pod: Part, spec: FuryPodSpec) -> list[tuple[Anchor, float]]:
+    """A pod's maneuvering jets with their mouths' radii: its two side nozzles, and a small burn in the main bell and in the
+    retro. The side nozzles stand level with the centre of mass, so they slide and roll the ship but cannot pitch or yaw it;
+    those moves burn mains on one side against retros on the other, which turns the ship and pushes it nowhere."""
+    sides = [(pod.anchor(f"side_{k}"), knuckle.mouth_r) for k, knuckle in enumerate(spec.knuckles)]
+    return [*sides, (pod.anchor("main_burner"), spec.retro.exit_r), (pod.anchor("retro"), spec.retro.exit_r)]
 
 
 def _screens_json(eye: np.ndarray) -> dict[str, Any]:
@@ -544,15 +555,14 @@ def hardpoints(
                 },
             }
         )
-        claw = by_name[f"claw_{name}"]
-        for key in ("rcs_px", "rcs_nx", "rcs_py", "rcs_ny"):
-            a = claw.anchor(key)
+        for a, radius in jets(pod, spec.pod):
             rcs.append(
                 {
                     "name": f"{name}_{_axis_label(a.direction)}",
                     "pod": name,
                     "position": _r(a.position),
                     "exhaust": _r(a.direction),
+                    "radius": radius,
                     "tags": pilot_tags(a.position, a.direction, com),
                 }
             )
@@ -590,7 +600,7 @@ def hardpoints(
         "pods": pods,
         "rcs": rcs,
         "collision": collision,
-        "nav_lights": nav_lights(placed, by_name, eye.position),
+        "nav_lights": nav_lights(placed, by_name, spec.pod, eye.position),
         "screens": _screens_json(eye.position),
         "chunks": [{**c, "joint": joints[c["name"]]} for c in chunks],
     }

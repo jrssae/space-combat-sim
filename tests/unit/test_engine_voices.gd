@@ -146,6 +146,26 @@ func test_clusters_come_from_positions_not_names() -> void:
 	assert_eq(clusters[2]["members"], PackedInt32Array([3]), "a nose jet on the centre line is its own")
 
 
+func test_a_hull_with_jets_in_too_many_places_is_not_split_fore_and_aft() -> void:
+	# Four pods with jets ahead, amidships and astern: twelve places, but still one voice a pod.
+	var rcs: Array = []
+	for z: float in [-2.0, 0.0, 3.0]:
+		for side: Vector2 in [Vector2(5.0, 2.0), Vector2(5.0, -2.0), Vector2(-5.0, 2.0), Vector2(-5.0, -2.0)]:
+			rcs.append({"name": "j%d" % rcs.size(), "pod": "p0", "position": [side.x, side.y, z], "exhaust": [1.0, 0.0, 0.0],
+					"tags": ["sway_left"]})
+	var pods: Array = []
+	for x: float in [2.0, -2.0]:
+		pods.append({"name": "p%d" % pods.size(), "side": "right" if x > 0.0 else "left",
+				"main": {"position": [x, 0.0, 5.0], "exhaust": [0.0, 0.0, 1.0]},
+				"retro": {"position": [x, 0.0, -5.0], "exhaust": [0.0, 0.0, -1.0]}})
+	var layout := ThrusterLayout.from_dict({"pods": pods, "rcs": rcs}, Vector3.ZERO)
+	assert_true(layout.valid, layout.error)
+	var clusters: Array[Dictionary] = EngineVoices.rcs_clusters(layout)
+	assert_eq(clusters.size(), 4)
+	for cluster: Dictionary in clusters:
+		assert_eq((cluster["members"] as PackedInt32Array).size(), 3)
+
+
 func test_no_jets_no_clusters() -> void:
 	assert_eq(EngineVoices.rcs_clusters(_hull(2, 0)).size(), 0)
 

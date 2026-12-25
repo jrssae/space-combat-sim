@@ -13,6 +13,7 @@ from tools.procgen.assets import starfury_aurora as ship
 from tools.procgen.core.obj import read_obj
 from tools.procgen.tests import starfury_fixture as fx
 from tools.procgen.tests.build_cache import shared_build
+from tools.procgen.tests.test_cockpit import first_hit
 from tools.procgen.tests.starfury_fixture import CHUNK_NAMES, POD_NAMES, SPEC, SYM_TOL, mirrored
 
 PILOT_TERMS = {
@@ -126,15 +127,12 @@ class StarfuryHardpointTests(fx.StarfuryBuildCase):
             float(np.linalg.norm(self.godot_xyz - cam, axis=1).min()), 0.2
         )
 
-    def test_rcs_nozzles_sit_on_the_claws_with_pilot_term_tags(self) -> None:
+    def test_the_jets_leave_the_pods_own_nozzles_with_pilot_term_tags(self) -> None:
         rcs = {r["name"]: r for r in self.hp["rcs"]}
-        self.assertEqual(len(rcs), 16)
+        self.assertEqual(len(rcs), 16)  # per pod two side nozzles and a small burn in each bell
         self.assertEqual({n.split("_")[0] for n in rcs}, set(POD_NAMES))
         for name, r in rcs.items():
             self.assertTrue(set(r["tags"]) <= PILOT_TERMS, name)
-            self.assertTrue(
-                any(t.startswith(("sway", "heave")) for t in r["tags"]), name
-            )
             self.assertAlmostEqual(float(np.linalg.norm(r["exhaust"])), 1.0, places=6)
             self.assertEqual(
                 sorted(abs(c) for c in r["exhaust"]), [0.0, 0.0, 1.0], name
@@ -142,20 +140,22 @@ class StarfuryHardpointTests(fx.StarfuryBuildCase):
             self.assertIn(r["pod"], POD_NAMES)
             self.assertEqual(
                 name,
-                f"{r['pod']}_{'p' if max(r['exhaust']) > 0 else 'n'}{'xy'[int(np.argmax(np.abs(r['exhaust'])))]}",
+                f"{r['pod']}_{'p' if max(r['exhaust']) > 0 else 'n'}{'xyz'[int(np.argmax(np.abs(r['exhaust'])))]}",
             )
         self.assertEqual(
-            set(rcs["ur_px"]["tags"]), {"sway_left", "yaw_right", "roll_left"}
-        )  # milestone example
+            set(rcs["ur_px"]["tags"]), {"sway_left", "roll_left"}
+        )  # level with the centre of mass: no yaw
         self.assertEqual(
-            set(rcs["ul_nx"]["tags"]), {"sway_right", "yaw_left", "roll_right"}
+            set(rcs["ul_nx"]["tags"]), {"sway_right", "roll_right"}
         )
         self.assertEqual(
-            set(rcs["ur_py"]["tags"]), {"heave_down", "pitch_up", "roll_right"}
+            set(rcs["ur_py"]["tags"]), {"heave_down", "roll_right"}
         )
         self.assertEqual(
-            set(rcs["lr_ny"]["tags"]), {"heave_up", "pitch_down", "roll_left"}
+            set(rcs["lr_ny"]["tags"]), {"heave_up", "roll_left"}
         )
+        self.assertEqual(set(rcs["lr_pz"]["tags"]), {"pitch_up", "yaw_left"})
+        self.assertEqual(set(rcs["ur_nz"]["tags"]), {"pitch_up", "yaw_right"})
         np.testing.assert_allclose(
             rcs["ur_px"]["position"],
             mirrored(rcs["ul_nx"]["position"], "x"),
@@ -171,17 +171,42 @@ class StarfuryHardpointTests(fx.StarfuryBuildCase):
             mirrored(rcs["ll_nx"]["position"], "xy", self.axis_y()),
             atol=2e-5,
         )
-        # Each cone sits on its pod's claw: behind the pod centre, outside the pod, on the claw's surface.
-        pods = {p["name"]: np.array(p["center"]) for p in self.hp["pods"]}
+        # A side nozzle's jet starts at its cap, a turning one inside the bell it borrows; none is wider than its mouth.
+        pods = {p["name"]: p for p in self.hp["pods"]}
         for name, r in rcs.items():
-            pos = np.array(r["position"])
-            offset = pos - pods[r["pod"]]
-            self.assertGreater(offset[2], 1.0, name)
-            self.assertGreater(
-                float(np.hypot(offset[0], offset[1])), SPEC.pod.radius, name
-            )
-            claw = self.part(f"claw_{r['pod']}")
-            self.assertLess(float(np.linalg.norm(claw - pos, axis=1).min()), 0.06, name)
+            pos, pod = np.array(r["position"]), pods[r["pod"]]
+            if name.endswith("z"):
+                bell = pod["main" if name.endswith("pz") else "retro"]
+                self.assertEqual(r["exhaust"], bell["exhaust"], name)
+                self.assertLessEqual(r["radius"], bell["radius"], name)
+                self.assertEqual(r["position"][:2], bell["position"][:2], name)
+                self.assertLess(abs(r["position"][2] - bell["position"][2]), SPEC.pod.main.length, name)
+            else:
+                surface = self.part(f"pod_{r['pod']}")
+                self.assertLess(float(np.linalg.norm(surface - pos, axis=1).min()), 0.06, name)
+                self.assertLess(float(((surface - pos) @ np.array(r["exhaust"])).max()), 0.005, f"{name}: nothing of the pod is ahead of its mouth")
+                self.assertAlmostEqual(r["position"][2], self.hp["center_of_mass"][2], delta=0.05, msg=name)
+
+    def test_every_move_burns_jets_that_serve_it_and_nothing_else(self) -> None:
+        com = np.array(self.hp["center_of_mass"])
+        # The push and the turn each pilot term asks for (Godot's axes: +x nose up, +y nose left, +z roll left).
+        wanted = {f"{term}_{way}": (kind, axis, sign) for kind, axis, term, ways in (
+            ("push", 0, "sway", ("right", "left")), ("push", 1, "heave", ("up", "down")), ("turn", 0, "pitch", ("up", "down")),
+            ("turn", 1, "yaw", ("left", "right")), ("turn", 2, "roll", ("left", "right"))) for way, sign in zip(ways, (1.0, -1.0))}
+        self.assertEqual(set(wanted), PILOT_TERMS)
+        for move, (kind, axis, sign) in wanted.items():
+            total = {"push": np.zeros(3), "turn": np.zeros(3)}
+            burning = [r for r in self.hp["rcs"] if move in r["tags"]]
+            self.assertGreaterEqual(len(burning), 2, f"{move} shows its jets")
+            for r in burning:
+                push = -np.array(r["exhaust"])
+                one = {"push": push, "turn": np.cross(np.array(r["position"]) - com, push)}
+                self.assertGreater(sign * one[kind][axis], 0.3, f"{move}: {r['name']} serves it")
+                for key in total:
+                    total[key] += one[key]
+            # Together they do the move alone: no drift with a turn, no turn with a slide, no turn about another axis.
+            rest = np.concatenate([np.delete(total[kind], axis), total["turn" if kind == "push" else "push"]])
+            np.testing.assert_allclose(rest, 0.0, atol=0.05, err_msg=move)
 
     def test_collision_primitives(self) -> None:
         shapes = {c["name"]: c for c in self.hp["collision"]}
@@ -290,8 +315,8 @@ class StarfuryHardpointTests(fx.StarfuryBuildCase):
             name = entry["name"]
             self.assertEqual(set(entry), {"name", "obj", "offset", "mesh", "joint"}, name)
             self.assertEqual(entry["obj"], f"starfury_aurora_chunk_{name}.obj")
-            # Pinned: the centre as measured when the battles were recorded, within millimetres of the samples' centroid now.
-            np.testing.assert_allclose(entry["offset"], parts[name].mean(axis=0), atol=0.005)
+            # Pinned: the centre as measured when the battles were recorded, within a centimetre of the samples' centroid now.
+            np.testing.assert_allclose(entry["offset"], parts[name].mean(axis=0), atol=0.01)
         self.assertEqual(sum(len(v) for v in parts.values()), len(self.godot_xyz), "the chunks share out every sample")
 
     def test_chunks_are_the_cabin_and_four_arms(self) -> None:
@@ -407,6 +432,19 @@ class StarfuryNavLightTests(unittest.TestCase):
             self.assertGreater(self.nav[key][1], centre[1], f"{key}: above the upper pod, where a claw cannot hide it")
             self.assertLess(abs(self.nav[key][0] - centre[0]), 1.0, f"{key}: on the pod, not floating off it")
             self.assertLess(self.nav[key][1] - centre[1], 2.0, f"{key}: on the pod, not floating over it")
+
+    def test_the_side_lights_are_clear_of_the_nozzles_and_their_jets_and_seen_from_around(self) -> None:
+        obj = read_obj(shared_build("starfury_aurora", ship.build).out_dir / ship.OBJ_NAME)
+        hull = obj.vertices[obj.faces]
+        for key, out in (("port", -1.0), ("starboard", 1.0)):
+            lamp = np.array(self.nav[key])
+            for r in self.hp["rcs"]:
+                along = float((lamp - r["position"]) @ np.array(r["exhaust"]))
+                across = float(np.linalg.norm(lamp - r["position"] - along * np.array(r["exhaust"])))
+                self.assertTrue(along < 0.0 and across > 0.9 or across > 1.0, f"{key}: beside {r['name']}'s jet")
+            seen_from = np.array([(0.0, 0.0, -1.0), (0.0, 0.0, 1.0), (out, 0.0, 0.0), (0.0, 1.0, 0.0)])
+            distance, _ = first_hit(lamp, seen_from, hull)
+            self.assertFalse(np.isfinite(distance).any(), f"{key}: seen from ahead, astern, outboard and above")
 
     def test_the_top_light_is_behind_the_canopy_on_the_centre_line(self) -> None:
         top, eye = self.nav["top"], self.hp["cockpit_camera"]["position"]

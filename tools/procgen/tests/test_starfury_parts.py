@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import unittest
 
 import numpy as np
@@ -99,8 +100,21 @@ class StarfuryPartTests(unittest.TestCase):
         self.assertAlmostEqual(cap.radius, self.spec.pod.radius)
         self.assertGreater(cap.height, self.spec.pod.length)
 
-    def test_claw_blades_are_closed_and_carry_four_rcs_cones(self) -> None:
-        claw = sf.fury_claw(self.spec.claw, S)
+    def test_the_knuckles_are_the_pods_side_nozzles(self) -> None:
+        pod = sf.fury_pod(self.spec.pod, S)
+        for k, axis in ((0, 1), (1, 0)):  # up, then outboard
+            a = pod.anchor(f"side_{k}")
+            self.assertEqual(a.direction.tolist(), np.eye(3)[axis].tolist())
+            self.assertAlmostEqual(float(a.position[axis]), float(pod.mesh.bounds()[1][axis]), places=6, msg="the cap is outermost")
+            self.assertAlmostEqual(float(a.position[2]), self.spec.pod.knuckles[k].z)
+        burner, main = pod.anchor("main_burner"), pod.anchor("main")
+        self.assertTrue(self.spec.pod.rear_z - self.spec.pod.main.length < burner.position[2] < main.position[2], "inside the main bell")
+
+    def test_claw_blades_are_closed_and_the_blocks_carry_cones_only_when_asked(self) -> None:
+        self.assertFalse([k for k in sf.fury_claw(self.spec.claw, S).anchors if k.startswith("rcs_")], "the Starfury's are plain")
+        coned = dataclasses.replace(self.spec.claw, blocks=tuple(
+            dataclasses.replace(b, nozzles=(face,)) for b, face in zip(self.spec.claw.blocks, ("px", "py", "nx", "ny"))))
+        claw = sf.fury_claw(coned, S)
         self.assertEqual(sorted(k for k in claw.anchors if k.startswith("rcs_")), ["rcs_nx", "rcs_ny", "rcs_px", "rcs_py"])
         for face, axis, sign in (("px", 0, 1.0), ("nx", 0, -1.0), ("py", 1, 1.0), ("ny", 1, -1.0)):
             a = claw.anchor(f"rcs_{face}")

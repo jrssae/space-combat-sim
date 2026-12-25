@@ -190,18 +190,34 @@ def thick_polyline(points: np.ndarray, thickness: float) -> np.ndarray:
 
 
 # --- the engine pod ---------------------------------------------------------------------------
+BURNER_OFF_THROAT_M = 0.12  # clear of the main bell's throat plate
+
+
 @dataclass(frozen=True)
 class KnuckleSpec:
     """A flared cone standing out of the pod at its knuckle, along ``roll_deg`` (degrees from +X
     towards +Y) at ``z``: ``profile`` is ``(height from the pod axis, radius)`` from inside the
     body out to the tip; the cone is ``stretch`` times longer along Z than across at its base,
-    easing to round at ``round_from`` (a height)."""
+    easing to round at ``round_from`` (a height). Its dark-centred cap is a side nozzle's mouth."""
 
     roll_deg: float
     z: float
     profile: Profile
     stretch: float = 1.8
     round_from: float = 1.1
+
+    @property
+    def tip(self) -> Anchor:
+        """The middle of the cap (pod frame), exhausting away from the pod's axis."""
+        a = math.radians(self.roll_deg)
+        # Rounded, so a cone along an axis exhausts exactly along it.
+        out = np.round([math.cos(a), math.sin(a), 0.0], 12) + 0.0
+        return Anchor(self.profile[-1][0] * out + np.array([0.0, 0.0, self.z]), out)
+
+    @property
+    def mouth_r(self) -> float:
+        """The radius of the cap's dark middle."""
+        return self.profile[-1][1]
 
 
 @dataclass(frozen=True)
@@ -324,7 +340,8 @@ def _knuckle(spec: KnuckleSpec, style: Style) -> Mesh:
 
 def fury_pod(spec: FuryPodSpec, style: Style) -> Part:
     """Shell, main bell (+Z), retro bell (-Z), clamp rings, rails and knuckle cones. Anchors:
-    ``center``, ``front``, ``rear``, ``main`` and ``retro`` (bell exits, exhaust directions). The
+    ``center``, ``front``, ``rear``, ``main`` and ``retro`` (bell exits, exhaust directions),
+    ``main_burner`` (just off the main bell's throat plate) and ``side_<k>`` (each knuckle's mouth). The
     main exit is the rearmost point and the retro exit the foremost. One capsule along Z."""
     panel, dark = style.material("hull_panel"), style.material("hull_dark")
     main = nozzle(spec.main, style).translated([0.0, 0.0, spec.rear_z - spec.main.length])
@@ -362,7 +379,9 @@ def fury_pod(spec: FuryPodSpec, style: Style) -> Part:
         "rear": Anchor([0.0, 0.0, spec.rear_z], [0.0, 0.0, 1.0]),
         "main": main.anchor("exit"),
         "retro": retro.anchor("exit"),
+        "main_burner": Anchor([0.0, 0.0, spec.rear_z - spec.main.length + BURNER_OFF_THROAT_M], [0.0, 0.0, 1.0]),
     }
+    anchors |= {f"side_{k}": knuckle.tip for k, knuckle in enumerate(spec.knuckles)}
     collision = [Collision("capsule", [0.0, 0.0, 0.0], radius=spec.collision_radius, height=spec.capsule_height, name="pod")]
     return Part("pod", Mesh.concatenate(meshes), anchors, collision, spec.mass_kg)
 
@@ -391,7 +410,7 @@ class ThrusterBlockSpec:
 
     center: tuple[float, float, float]
     size: tuple[float, float, float]
-    nozzles: tuple[str, ...]
+    nozzles: tuple[str, ...] = ()
 
 
 _FACE_AXES = {"px": (0, 1.0), "nx": (0, -1.0), "py": (1, 1.0), "ny": (1, -1.0)}

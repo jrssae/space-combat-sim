@@ -93,7 +93,7 @@ STARFURY_POD = FuryPodSpec(
     clamps=((-2.05, -1.6, 0.13), (1.1, 1.5, 0.11)),
     rails=(1.5, 2.6),
     knuckles=(
-        # The dorsal dome (ventral on the lower pods) and the outboard sensor bulb: the same flared column with a cap.
+        # The pod's two side nozzles, up (down on the lower pods) and outboard: the same flared column with a dark-mouthed cap.
         KnuckleSpec(90.0, -1.0, ((0.5, 0.55), (0.7, 0.45), (0.85, 0.39), (1.0, 0.35), (1.1, 0.32), (1.15, 0.3),
                                  (1.16, 0.28), (1.4, 0.28), (1.44, 0.24)), stretch=1.3, round_from=0.95),
         KnuckleSpec(0.0, -1.0, ((0.5, 0.55), (0.7, 0.45), (0.85, 0.39), (1.0, 0.35), (1.1, 0.33), (1.15, 0.33),
@@ -195,11 +195,11 @@ STARFURY_CLAW = FuryClawSpec(
         ), thickness=0.08),
     ),
     blocks=(
-        # Bracket blocks at the rear clamp ring, each with one RCS cone clear of the blades.
-        ThrusterBlockSpec((1.15, -0.55, 1.4), (0.3, 0.3, 0.36), ("px",)),
-        ThrusterBlockSpec((0.8, 1.0, 1.4), (0.3, 0.3, 0.36), ("py",)),
-        ThrusterBlockSpec((-1.2, 0.2, 1.4), (0.3, 0.3, 0.36), ("nx",)),
-        ThrusterBlockSpec((-0.55, -0.95, 1.4), (0.3, 0.3, 0.36), ("ny",)),
+        # Plain bracket blocks at the rear clamp ring: the jets leave the pods' own nozzles.
+        ThrusterBlockSpec((1.15, -0.55, 1.4), (0.3, 0.3, 0.36)),
+        ThrusterBlockSpec((0.8, 1.0, 1.4), (0.3, 0.3, 0.36)),
+        ThrusterBlockSpec((-1.2, 0.2, 1.4), (0.3, 0.3, 0.36)),
+        ThrusterBlockSpec((-0.55, -0.95, 1.4), (0.3, 0.3, 0.36)),
     ),
     collision_blades=3,
     mass_kg=1_000.0,

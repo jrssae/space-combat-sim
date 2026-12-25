@@ -9,8 +9,8 @@ The M1 build (a long cylindrical fuselage, cylindrical pods at 45 degrees) read 
 (M3-T26) rebuilds the hull after the maintainer's reference model (`docs/design-references.md`; the model file is not
 in the repo): every station, outline and profile below was measured off its silhouettes and cross-sections, and the
 geometry is our own lofts and lathes through them. It has a hexagonal glazed beak for a nose, a body slung between two
-decks, four arms that are each a deck plate and a brace merging into one slotted beam, pods with a dorsal dome and an
-outboard sensor bulb, and a bent pincer and a smaller blade behind every pod. Its silhouettes match the reference's
+decks, four arms that are each a deck plate and a brace merging into one slotted beam, pods with two side nozzles
+(one up or down, one outboard), and a bent pincer and a smaller blade behind every pod. Its silhouettes match the reference's
 (intersection over union of the orthographic silhouettes: 0.95 from above, 0.94 from the side, 0.87 from the front).
 
 | File | What it is |
@@ -53,8 +53,8 @@ player's ship; that history is in the M3 and M4 milestone files.
 | guns (`starfury.fury_guns`) | a keel box along the centre line (0.5 m wide, 0.53 m deep, pointed prow at z = -4.72); per side a 2.65 m fairing (0.46 x 0.45 m), a gun block, the main barrel (r 0.12, 1.05 m; the muzzle) above a second barrel (r 0.11) | barrels at x = +-0.72, y = -1.38; muzzles z = -4.65 | 2 000 kg |
 | fittings (`starfury.fury_fittings`) | per side a thruster block on the flank under the deck's cheek with two forward ports; a pointed teardrop fairing (r 0.4, 3.1 m) along the lower flank; a wedge fairing filling the corner between the upper flank and the deck | block z = -4.1 .. -3.1, teardrop tip z = -3.6 | 0 (no collision) |
 | struts x4 (`starfury.fury_strut`) | a deck plate (0.32-0.46 m thick, chamfered edges) from the centre line out to the pod: a notch over the canopy, cheeks to z = -4.27, a 55 deg then 33 deg swept leading edge, a tooth in the trailing edge at x = 2-2.8; a brace plate climbing from the fuselage's shoulder (upper arms) or lower flank (lower arms); from x = 2.9 the two are one beam with a 22 cm slot along both edges, ladder rungs every 0.3 m and a dark slot floor; six 0.3 m hazard bands behind the leading edge | x = 0 .. 4.95 (into the pod), about 23 deg above/below horizontal | 1 500 kg each |
-| pods x4 (`starfury.fury_pod`) | 5.64 m lathe: a 0.41 m ring face (light ring, recessed dark disc, retro bell 0.1 / 0.19 m), widening to r 0.615, a groove, the long body widening to r 0.93, a second groove, the rear housing tapering to a 0.565 m face round the main bell (0.3 / 0.43 m, 0.55 m); two rings of eight clamps, eight rails on the rear housing; at the knuckle (1 m ahead of the centre) a dorsal dome and an outboard sensor bulb, each a flared column to a 0.3 m cap 1.44 m from the axis; collision capsule r 0.928 | centres (+-5.53, +-2.295, 0.25) | 5 000 kg each |
-| claws x4 (`starfury.fury_claw`) | the outboard pincer: a plate bent along its length over the pod's outboard flank (top band and side), splitting at 3 m into an upper and a lower prong that reach 4.65 m behind the pod centre; the inboard blade, bent the same way under the strut, splitting into two short prongs; four bracket blocks at the rear clamp ring, each with one RCS cone | pod frame, mirrored with the pod | 1 000 kg each |
+| pods x4 (`starfury.fury_pod`) | 5.64 m lathe: a 0.41 m ring face (light ring, recessed dark disc, retro bell 0.1 / 0.19 m), widening to r 0.615, a groove, the long body widening to r 0.93, a second groove, the rear housing tapering to a 0.565 m face round the main bell (0.3 / 0.43 m, 0.55 m); two rings of eight clamps, eight rails on the rear housing; at the knuckle (1 m ahead of the centre) the two side nozzles, one up (down on the lower pods) and one outboard, each a flared column to a dark-mouthed 0.3 m cap 1.44 m from the axis; collision capsule r 0.928 | centres (+-5.53, +-2.295, 0.25) | 5 000 kg each |
+| claws x4 (`starfury.fury_claw`) | the outboard pincer: a plate bent along its length over the pod's outboard flank (top band and side), splitting at 3 m into an upper and a lower prong that reach 4.65 m behind the pod centre; the inboard blade, bent the same way under the strut, splitting into two short prongs; four plain bracket blocks at the rear clamp ring | pod frame, mirrored with the pod | 1 000 kg each |
 
 Overall: 9.83 m long (the keel box's prow to the claw tips), 15.39 m across the claws, 7.47 m tall: the reference's
 9.85 x 15.37 x 7.46 m. 48 000 kg (part masses sum to `ShipSpec.mass`; `mass_kg` is informational, `ShipSpec` stays
@@ -106,7 +106,7 @@ Key values at seed 42 (pod x exact; y and z move by millimetres with the seed):
 | `pods[ur,lr,ul,ll].center` | (+-5.53, 0.096 +- 2.295, 0.773) | order ur, lr, ul, ll; `side` right/right/left/left |
 | `pods[*].main` | (+-5.53, ..., 3.573), exhaust (0, 0, 1), radius 0.43 | centre of the bell's exit plane: the rearmost point of the pod, on the nozzle axis |
 | `pods[*].retro` | (+-5.53, ..., -2.047), exhaust (0, 0, -1), radius 0.19 | centre of the retro bell's exit, the foremost point of the pod |
-| `rcs[16]` | on the claws' bracket blocks, e.g. `ur_px` (6.91, 1.841, 2.173) | cosmetic; `tags` in pilot terms |
+| `rcs[16]` | per pod its two side nozzles, e.g. `ur_px` (6.99, 2.391, -0.229) and `ur_py` (5.53, 3.831, -0.229), and a small burn in the main bell and at the retro, `ur_pz` and `ur_nz` | cosmetic; `radius` the mouth's; `tags` in pilot terms |
 | `inertia_estimate_kg_m2` | (2.87e5, 9.43e5, 9.61e5) | point masses at part centroids about the CoM: a lower bound for `ShipSpec.inertia` |
 
 Lever arms for the flight model (`docs/architecture.md` section 5.1): pod x = 5.53 m (yaw), y = 2.295 m from the
@@ -125,14 +125,14 @@ Schema (all vectors `[x, y, z]`, numbers rounded to 5 decimals), unchanged from 
  "pods": [{"name": "ur", "side": "right", "center": [...],
            "main":  {"position": [...], "exhaust": [0, 0, 1],  "radius": 0.43},
            "retro": {"position": [...], "exhaust": [0, 0, -1], "radius": 0.19}}, "... lr, ul, ll"],
- "rcs": [{"name": "ur_px", "pod": "ur", "position": [...], "exhaust": [1, 0, 0],
-          "tags": ["sway_left", "yaw_right", "roll_left"]}, "... 16 entries"],
+ "rcs": [{"name": "ur_px", "pod": "ur", "position": [...], "exhaust": [1, 0, 0], "radius": 0.26,
+          "tags": ["sway_left", "roll_left"]}, "... 16 entries"],
  "collision": [{"name": "fuselage", "type": "box", "position": [...], "size": [1.872, 2.3, 4.08], "basis": {"x": [...], "y": [...], "z": [...]}},
                {"name": "gun_mount", "type": "box", "...": "..."},
                {"name": "pod_ur", "type": "capsule", "position": [...], "radius": 0.928, "height": 6.004, "axis": "z", "basis": {"...": "..."}},
                {"name": "strut_ur", "type": "box", "position": [...], "size": [6.727, 2.121, 4.492], "basis": {"x": [0.83337, 0.40875, 0.37204], "...": "..."}},
                {"name": "claw_ur", "type": "box", "...": "..."}, "... 14 entries"],
- "nav_lights": {"port": [-5.368, 3.951, -0.165], "starboard": [5.368, 3.951, -0.165], "top": [0, 1.62, -2.567],
+ "nav_lights": {"port": [-6.003, 3.21, 0.971], "starboard": [6.003, 3.21, 0.971], "top": [0, 1.62, -2.567],
                 "top_lamp": [0, 4.0, -1.747], "top_lamp_range_m": 6.0, "cabin": [0, 0.796, -3.327], "cabin_range_m": 2.2},
  "screens": {"octagon": {"center": [0.0, 0.463, -4.025], "size": [0.375, 0.285], "normal": [0.0, 0.407, 0.914], "up": [0.0, 0.914, -0.407], "corner": 0.08},
              "left": {"center": [-0.49, 0.433, -4.063], "size": [0.42, 0.305], "normal": [0.035, 0.105, 0.994], "up": [-0.004, 0.995, -0.104], "corner": 0.0},
@@ -144,21 +144,32 @@ Schema (all vectors `[x, y, z]`, numbers rounded to 5 decimals), unchanged from 
 
 - `screens` (M3-T29): the console's screens, from the same numbers as the interior mesh, so the game's screens sit in the bezels: `center`, `size` (width, height), `normal` (to the
   pilot), `up`, and `corner`, how far each corner is cut along both edges (0 for a rectangle). `left` is port (-X). PLY bytes do not depend on it.
-- `nav_lights` (M3-T27): the running-light markers on the highest point of the upper pods (port on -X, starboard on +X) and on the cabin top
+- `nav_lights` (M3-T27): the running-light markers on the upper pods' outboard shoulders (port on -X, starboard on +X), 1.2 m behind the
+  up nozzle and clear of both side nozzles' jets, seen from ahead, astern, above and outboard, and on the cabin top
   behind the canopy, where the white lamp over that top stands, and where the cockpit glow is centred (architecture §7.3). PLY bytes do not
   depend on it, so the generator version did not change.
 
 - `exhaust` is the exhaust direction; thrust acts opposite. `radius` is the bell exit radius (plume size). The main
   and retro positions are the exit centres the plumes start from.
-- RCS names are `<pod>_<px|nx|py|ny>` by exhaust axis; every cone exhausts along one body axis. Per pod, four
-  bracket blocks at the rear clamp ring each carry one cone clear of the blades: the outboard pair the two pointing
-  away from the ship (`ur`: `px` under the pincer, `py` above its root), the inboard pair the two pointing back. `tags` come from `parts.propulsion.pilot_tags`: translation from the thrust direction
+- RCS names are `<pod>_<px|nx|py|ny|pz|nz>` by exhaust axis; every jet exhausts along one body axis. The side nozzles stand level with
+  the CoM (z), so they slide and roll the ship but cannot pitch or yaw it: those moves show a small burn in the main bells on one side
+  (`pz`) against one at the retros on the other (`nz`), which turns the ship and pushes it nowhere:
+
+  | Move | Jets |
+  |---|---|
+  | sway right / left | the port / starboard pods' outboard nozzles |
+  | heave up / down | the lower / upper pods' vertical nozzles |
+  | roll right | `ur_py`, `ll_ny`, `ul_nx`, `lr_px` (roll left: the other four side nozzles) |
+  | pitch up | the lower mains and the upper retros (pitch down: the upper mains and the lower retros) |
+  | yaw left | the starboard mains and the port retros (yaw right: the port mains and the starboard retros) |
+
+  A test holds that every jet of a move serves it and that together they do nothing else.
+- `tags` come from `parts.propulsion.pilot_tags`: translation from the thrust direction
   (`sway_left|sway_right|heave_up|heave_down`), rotation from the sign of `r x F` about the CoM with Godot's axes
-  (+x pitch up, +y yaw left, +z roll left), ignoring levers under 0.3 m. The milestone example `ur_px ->
-  sway_left, roll_left, yaw_right` is reproduced and unit-tested.
+  (+x pitch up, +y yaw left, +z roll left), ignoring levers under 0.3 m.
 - Collision: `basis` columns are the primitive's local axes (a proper rotation). 14 primitives: the fuselage and
   gun-mount boxes; four pod capsules (r 0.928, height 6.0 m: the hemispherical caps reach past the flat end faces so
-  they still wrap them; the dome and bulb stand out of them); four strut boxes along the beam from the brace's root to
+  they still wrap them; the side nozzles stand out of them); four strut boxes along the beam from the brace's root to
   the pod, wrapping deck and brace; four claw boxes along the outboard pincer (the inboard blade and the blocks hug
   the pod). The fittings have none (they hug the fuselage's box).
 
@@ -224,7 +235,7 @@ bare. Both texture sets (high and low) carry it. Generator version 11.
 | `ef_canopy_frame` | the window frame bars (trim) | 0.75 | 0.30 |
 | `ef_nozzle` | the main and retro bells | 0.90 | 0.28 |
 | `ef_barrel` | the gun barrels | 0.85 | 0.26 |
-| `ef_rcs` | the RCS cones | 0.80 | 0.32 |
+| `ef_rcs` | RCS cones (none on this hull) | 0.80 | 0.32 |
 | `ef_nozzle_throat`, `ef_bore`, `ef_interior` | unchanged | 0.80, 0, 0 | 0.45, 0.70, 0.70 |
 | `ef_canopy_glass` | unchanged: glass | 0 | 0.08 |
 
@@ -271,8 +282,8 @@ stations and window facets, `contains`, the cockpit mesh's clear cone, truss str
 capsule, claw anchors, gun mount), `test_starfury_parts.py` (the section loft's closure, winding, edge materials and
 creases, strip caps, plate outlines; the v4 pod, claw, struts, guns and fittings) and `test_starfury_aurora.py`:
 files, exact x symmetry of the samples (and y for the pods and claws, about the pods' centre line), the glass only in the window,
-no hazard paint, hardpoint schema and dimensions, pod symmetry, nozzle exits on the axes and rearmost/foremost, RCS cones on their
-claws with the milestone tags, collision primitives wrapping their parts, nothing buried in the pods, the clear cockpit view, guns
+no hazard paint, hardpoint schema and dimensions, pod symmetry, nozzle exits on the axes and rearmost/foremost, the jets at the
+pods' own nozzles with their tags, each move's jets serving it and nothing else, the side lamps clear of them, collision primitives wrapping their parts, nothing buried in the pods, the clear cockpit view, guns
 hidden by the chin, OBJ validity, SHA-256 determinism, options, the chunks' parts, offsets and joints. The maps and the livery are
 in `test_textured_mesh.py`, `test_textures.py`, `test_livery.py`; the Godot half in `tests/unit/test_mesh_assets.gd` and
 `tests/integration/test_livery_hull.gd`.

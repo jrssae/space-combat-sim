@@ -42,6 +42,8 @@ const RCS_GROUP_ATTACK_TAU_S: float = 0.04  # a 90 ms rise; the release is the j
 const RCS_DULL_PITCH: float = 0.5
 ## Along each axis, jets within this fraction of the farthest jet's offset from the centre of mass are on the centre line.
 const CLUSTER_CENTRE_BAND: float = 0.2
+## A hull whose jets sit in more places than this is not split fore and aft: its voices would crowd other ships out of the cap.
+const MAX_CLUSTERS: int = 8
 const _GOLDEN: float = 0.6180339887498949
 
 ## Most voices granted at once (`settings.engine_voice_cap`).
@@ -277,21 +279,28 @@ func step(delta: float) -> void:
 
 
 ## Groups a layout's RCS jets by where they sit: each jet falls on one side of the centre of mass, or on its centre line,
-## along each axis, and jets in the same place share a voice. Returns `{position, members, tags}` per cluster (the
+## along each axis, and jets in the same place share a voice (`MAX_CLUSTERS`). Returns `{position, members, tags}` per cluster (the
 ## members' centre, their indices in `layout.rcs_nozzles`, and every tag they answer to) in order of first jet.
 static func rcs_clusters(layout: ThrusterLayout) -> Array[Dictionary]:
 	var reach := Vector3.ZERO
 	for jet: Dictionary in layout.rcs_nozzles:
 		reach = reach.max(((jet["position"] as Vector3) - layout.center_of_mass).abs())
 	var band: Vector3 = reach * CLUSTER_CENTRE_BAND
+	var places: Array[Vector3i] = []
+	var distinct: Dictionary = {}
+	for jet: Dictionary in layout.rcs_nozzles:
+		var offset: Vector3 = (jet["position"] as Vector3) - layout.center_of_mass
+		places.append(Vector3i(_side(offset.x, band.x), _side(offset.y, band.y), _side(offset.z, band.z)))
+		distinct[places[-1]] = true
 	var by_place: Dictionary = {}  # Vector3i -> cluster index
 	var sums := PackedVector3Array()
 	var members: Array[PackedInt32Array] = []
 	var tags: Array[PackedStringArray] = []
 	for j: int in layout.rcs_nozzles.size():
 		var jet: Dictionary = layout.rcs_nozzles[j]
-		var offset: Vector3 = (jet["position"] as Vector3) - layout.center_of_mass
-		var place := Vector3i(_side(offset.x, band.x), _side(offset.y, band.y), _side(offset.z, band.z))
+		var place: Vector3i = places[j]
+		if distinct.size() > MAX_CLUSTERS:
+			place.z = 0
 		if not by_place.has(place):
 			by_place[place] = sums.size()
 			sums.append(Vector3.ZERO)
