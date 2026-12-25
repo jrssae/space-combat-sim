@@ -27,6 +27,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/flight_step.rs": "the ScsFlightStep class: applies forces through the physics server",
 	"res://native/src/hit_sweep.rs": "the ScsHitSweep class",
 	"res://native/src/lane_run_rows.rs": "the ScsLaneRun class",
+	"res://native/src/missile_racks.rs": "the fighters' missile racks' part of the ScsCapitalGuns class",
 	"res://native/src/mine_rows.rs": "the ScsMineRows class",
 	"res://native/src/native_probe.rs": "the ScsNativeProbe class",
 	"res://native/src/metal_shaders.rs": "macOS only: calls the Objective-C runtime before the renderer starts",
@@ -87,7 +88,7 @@ static func _guarded() -> PackedStringArray:
 			SimCoreTest.CAPITAL_INTERCEPT_FILE, SimCoreTest.DOCK_KERNEL_FILE, SimCoreTest.BLAST_KERNEL_FILE,
 			SimCoreTest.CAPITAL_GUN_KERNEL_FILE,
 			SimCoreTest.CAPITAL_FAR_FIRE_FILE, SimCoreTest.CROSSING_KERNEL_FILE, SimCoreTest.LOCKED_AHEAD_FILE, SimCoreTest.PILOTED_FILE,
-			SimCoreTest.LAUNCHERS_FILE, SimCoreTest.ON_TRIGGER_FILE, SimCoreTest.FIGHTS_FILE, SimCoreTest.FRIEND_LANE_FILE, SimCoreTest.GUN_FRIENDS_FILE,
+			SimCoreTest.ON_TRIGGER_FILE, SimCoreTest.FIGHTS_FILE, SimCoreTest.FRIEND_LANE_FILE, SimCoreTest.GUN_FRIENDS_FILE,
 			SimCoreTest.ROUND_PACE_FILE, SimCoreTest.GUN_SPEC_FILE,
 			SimCoreTest.VOICE_KERNEL_FILE, SimCoreTest.RAM_TRACKER_FILE, SimCoreTest.SURFACE_KERNEL_FILE, SimCoreTest.SOLID_POINT_FILE,
 			SimCoreTest.WEAPON_KERNEL_FILE, SimCoreTest.BRAIN_STEP_FILE, SimCoreTest.TIER_FILE, SimCoreTest.TIER_FIRE_FILE, SimCoreTest.TIER_DRAW_FILE,
@@ -95,7 +96,7 @@ static func _guarded() -> PackedStringArray:
 			SimCoreTest.LANE_RUN_FILE])
 	for list: Array[String] in [SimCoreTest.KERNEL_CHILD_FILES, SimCoreTest.BRAIN_FILES, SimCoreTest.TURRET_KERNEL_FILES,
 			SimCoreTest.DAMAGE_KERNEL_FILES, SimCoreTest.MINE_KERNEL_FILES, SimCoreTest.CAPITAL_BRAIN_FILES, SimCoreTest.BEAM_KERNEL_FILES,
-			SimCoreTest.CAPITAL_GUN_ARC_FILES]:
+			SimCoreTest.CAPITAL_GUN_ARC_FILES, SimCoreTest.LAUNCHER_FILES]:
 		found.append_array(PackedStringArray(list))
 	found.append_array(PackedStringArray(GUARDED_ELSEWHERE.keys()))
 	return found

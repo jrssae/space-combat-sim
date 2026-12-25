@@ -38,17 +38,17 @@ func _flown_again(threads: int) -> Dictionary:
 	pool.release(target)
 	target = _freighter("SECOND", Vector3(0.0, 0.0, -FAR_M - AWAY_M))
 	assert_same(target.ship, body, "the same body flies again")
-	guns._native().set_far_log(true)
+	guns.native().set_far_log(true)
 	var log: Array[String] = []
 	var on_second: int = 0
 	for i: int in WATCH_TICKS:
 		await get_tree().physics_frame
-		var hits: Array = guns._native().far_log()
+		var hits: Array = guns.native().far_log()
 		for id: int in hits[1] as PackedInt64Array:
 			on_second += int(id == body.get_instance_id() or id == target.damageable.get_instance_id())
 		if not (hits[1] as PackedInt64Array).is_empty():
 			log.append("%d %s %s" % [i, hits[3], hits[4]])
-		guns._native().set_far_log(true)
+		guns.native().set_far_log(true)
 	assert_eq(on_second, 0, "no round fired at the first flight lands on the second, with %d threads" % threads)
 	assert_eq(target.damageable.hull.hp, target.damageable.hull.max_hp, "it is unhurt")
 	return {"log": log, "counts": guns.far_readouts()}
