@@ -43,7 +43,7 @@ EARTHFORCE = Style(
         "cockpit_dark": Material("ef_cockpit_dark", (0.03, 0.03, 0.032)),
         "cockpit_sill": Material("ef_cockpit_sill", (0.045, 0.045, 0.048)),
         "cockpit_metal": Material("ef_cockpit_metal", (0.07, 0.07, 0.075)),
-        "cockpit_lamp": Material("ef_cockpit_lamp", (1.0, 1.0, 1.0)),
+        "cockpit_lamp": Material("ef_cockpit_lamp", (0.013, 0.013, 0.013)),  # the sills' round lamps, switched off
         "cockpit_rim": Material("ef_cockpit_rim", (1.0, 0.45, 0.42)),
         "cockpit_ind_assist": Material("ef_cockpit_ind_assist", (0.05, 0.05, 0.05)),
         "cockpit_ind_guns": Material("ef_cockpit_ind_guns", (0.05, 0.05, 0.05)),
