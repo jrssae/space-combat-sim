@@ -2,7 +2,7 @@
 
 The Earth Alliance Warlock-class destroyer at **1 992 m**, drawn from its source model's own shape (the STL path,
 `docs/research/stl-as-the-model.md`), with the model's 36 turrets as models of their own that turn and tilt. A dreadnought by its
-budget class. The plan and the decisions are in `docs/milestones/m10/T24.md` (the gun plan, Q227, Q234).
+budget class. **Not in the game yet:** no catalog row, so nobody can pick or meet it, and `build all` leaves it out. The plan and the decisions are in `docs/milestones/m10/T24.md` (the gun plan, Q227, Q234).
 
 | What | Where |
 |---|---|
@@ -84,8 +84,9 @@ Eleven, each one break-up chunk: `cannons` (the boom and the upper bow cannon), 
 
 ### In the game
 
-`assets/ships/ea_warlock.tres`, catalog id the same, capital class `dreadnought`. It stands in the Earth Alliance row of
-`ship_showcase`, behind the Hyperion, and free flight offers it. Sounds are the other capitals' placeholders.
+It waits outside the game. When it returns: its spec among the others in `assets/ships/`, catalog id the same, capital class `dreadnought`, a place
+in the Earth Alliance row of `ship_showcase` and in free flight, sounds as the other capitals' placeholders. Its guns and wings stay in
+`data/capitals/loadouts.json` and `capitals.json`.
 
 | | Warlock |
 |---|---|

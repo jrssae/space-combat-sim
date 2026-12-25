@@ -50,7 +50,6 @@
   {"type": "ea_omega", "hangar": false, "offset": [4000, -1200, -8597], "forward": [0, 0, -1]},
   {"type": "ea_nova", "hangar": false, "offset": [4000, -1200, -6689], "forward": [0, 0, -1]},
   {"type": "ea_hyperion", "hangar": false, "offset": [4000, -1200, -5126], "forward": [0, 0, -1]},
-  {"type": "ea_warlock", "hangar": false, "offset": [4000, -1200, -3286], "forward": [0, 0, -1]},
   {"type": "ea_explorer", "hangar": false, "offset": [4000, -1200, 1000], "forward": [0, 0, -1]}],
  "spawns": [
   {"type": "brakiri_bokmai", "name": "BOKMAI LADEN", "anchor": "origin", "offset": [0, -1200, -14405], "forward": [0, 0, -1], "invulnerable": true, "behaviour": {"type": "idle", "hold": true}, "cargo_pods": 3},

@@ -11,7 +11,6 @@ const EXPECTED: Dictionary = {
 	&"ea_omega": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"ea_nova": [&"attack", &"launch", &"recall", &"escort", &"hold", &"sitrep"],
 	&"ea_hyperion": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
-	&"ea_warlock": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"ea_asimov": [&"hold", &"sitrep"],
 	&"ea_explorer": [&"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"ea_mining_transport": [&"hold", &"sitrep"],

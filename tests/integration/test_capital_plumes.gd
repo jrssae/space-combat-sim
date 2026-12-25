@@ -5,10 +5,10 @@ extends GutTest
 ## the same ones. A gravity drive gets them by its spec alone. Every hull that burns brings the data it needs. How it looks is (H).
 
 const HULLS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_asimov", &"ea_mining_transport", &"ea_explorer", &"ea_hyperion", &"capital_test_cruiser", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier", &"drazi_stormfalcon",
-		&"ea_warlock", &"isa_victory"]
+		&"isa_victory"]
 const CRUISER: StringName = &"capital_test_cruiser"
 ## The capitals that draw plumes; every other's hull still paints its engines' light, or its drive shows none.
-const BURNING: Array[StringName] = [&"capital_test_cruiser", &"drazi_stormfalcon", &"ea_asimov", &"ea_explorer", &"ea_hyperion", &"ea_mining_transport", &"ea_nova", &"ea_omega", &"ea_warlock", &"isa_victory", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier"]
+const BURNING: Array[StringName] = [&"capital_test_cruiser", &"drazi_stormfalcon", &"ea_asimov", &"ea_explorer", &"ea_hyperion", &"ea_mining_transport", &"ea_nova", &"ea_omega", &"isa_victory", &"isa_whitestar", &"narn_gquan", &"raider_strike_carrier"]
 const SPEED_UP: float = 4.0
 ## Faster than any helm gets to in a test, so its mains stay at full.
 const FAR_OFF_MPS: float = 400.0
