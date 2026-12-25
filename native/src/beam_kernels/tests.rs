@@ -601,6 +601,21 @@ fn beams_on_the_trigger_fire_while_it_is_held_and_parallel_with_no_target() {
 }
 
 #[test]
+fn locked_beams_on_the_trigger_cross_at_the_selected_targets_distance() {
+    for (at, crosses) in [(v(0.0, 5.0, -2000.0), Some(2000.0)), (v(1990.0, 0.0, -200.0), Some(2000.0)), (v(100.0, 0.0, -20.0), Some(500.0)), (v(0.0, 0.0, 2000.0), None)] {
+        let mut run = crossing_pair(at, pulsed());
+        for b in &mut run.beams {
+            b.trigger = Some(OnTrigger { mode: 2, held: true, target: 2 });
+        }
+        run.steps(1);
+        for b in &run.beams {
+            let wanted = cross_k::direction(b.local_at, crosses);
+            assert!(length(sub(b.aim, wanted)) < 1e-4, "{at:?}: {:?}, not {wanted:?}", b.aim);
+        }
+    }
+}
+
+#[test]
 fn letting_go_while_a_beam_charges_stops_it() {
     let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
     for b in &mut run.beams {

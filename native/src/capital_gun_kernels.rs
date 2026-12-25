@@ -90,6 +90,8 @@ pub struct Mount {
     /// Locked ahead, its shots crossing on the ship's middle line at the target's range (`crossing_kernels`); none: they
     /// follow the barrel.
     pub crossing: Option<Crossing>,
+    /// How far ahead its pilot has it cross this tick, m; 0: parallel.
+    pub crosses_m: f64,
     /// On its pilot's trigger (`on_trigger`); none: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
     pub barrel_m: f64,
@@ -152,6 +154,7 @@ impl Mount {
             spread: false,
             capitals_only: false,
             crossing: None,
+            crosses_m: 0.0,
             trigger: None,
             barrel_m: barrel_m.max(0.0),
             spec,
@@ -930,6 +933,7 @@ mod spec;
 pub(crate) use launchers::{Speeding, leaving, publish_thrust, steer_missiles};
 pub(crate) use spec::{GunSpec, SpeedUp};
 pub(crate) use locked_ahead::{crossing_open, crossing_range};
+pub(crate) use piloted::pilots_crossing;
 
 #[cfg(test)]
 mod tests;

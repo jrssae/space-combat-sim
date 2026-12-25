@@ -77,6 +77,16 @@ func test_the_boresight_is_the_nose_axis_at_a_kilometre() -> void:
 	assert_false(HudLayout.compute(input).boresight_visible)
 
 
+func test_the_sight_stands_where_crossing_shots_meet() -> void:
+	var input: HudInput = _hud_input()
+	input.has_sight_point = true
+	input.sight_point = Vector3(0.0, -120.0, -3000.0)
+	var f: HudFrame = HudLayout.compute(input)
+	assert_true(f.boresight_visible)
+	assert_almost_eq(f.boresight_pos, HudLayout.project(input, input.sight_point)["pos"] as Vector2, Vector2.ONE * TOL)
+	assert_gt(f.boresight_pos.y, VIEW.y * 0.5, "low, at the guns' height")
+
+
 func test_prograde_shows_where_the_ship_is_going() -> void:
 	var input: HudInput = _hud_input()
 	input.own_velocity = Vector3(10.0, 0.0, -100.0)

@@ -1,11 +1,11 @@
 //! Capital guns and launchers on their pilot's trigger (`on_trigger`): they fire when it is held, whatever is ahead, a friend too. A gun locked
-//! ahead crosses its shots at the selected target's range, or fires parallel with none; one with a small swing, or on a hinge, leads
+//! ahead crosses its shots as far ahead as the selected target is away, or fires parallel with none; one with a small swing, or on a hinge, leads
 //! that target within it; a launcher's round is guided at a selected enemy wherever it lies, or flies ahead (`launchers`). At a hostile
 //! stealthy ship without a lock the pilot shoots by eye: no barrel is laid on it.
 
 use godot::builtin::{Basis, Vector3};
 
-use super::{GunWorld, Mount, Owner, Shot, aim_point, crossing_range, hostile, launchers::launch_piloted, target_velocity};
+use super::{Crossing, GunWorld, Mount, Owner, Rows, Shot, aim_point, hostile, launchers::launch_piloted, target_velocity};
 use crate::on_trigger::OnTrigger;
 use crate::stealth;
 use crate::turret_kernels as tk;
@@ -39,11 +39,12 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     }
     let selected = selected.filter(|&j| stealth::locks(rows, r, j) || !hostile(world, r, j));
     let axis = laid(m, world, r, basis, pivot, selected, dt);
+    let range_m = m.crossing.and_then(|c| pilots_crossing(&c, rows, r, selected));
+    m.crosses_m = range_m.unwrap_or(0.0);
     // A burst once begun fires out, the trigger held or not.
     if !(t.held || m.burst_fired > 0) || now_s + 1e-6 < m.ready_at {
         return;
     }
-    let range_m = m.crossing.zip(selected.filter(|&j| ahead(world, r, basis, j))).map(|(c, j)| crossing_range(m, &c, world, r, j));
     let next = tk::next_ready(
         m.spec.cycle_s,
         m.spec.burst_shots,
@@ -68,10 +69,15 @@ pub(super) fn step<F: Fn(i64) -> Option<usize>>(
     }
 }
 
+/// How far ahead of ship row `r` the shots of what its pilot aims cross for row `j`; none, so parallel, with no target or one astern.
+pub(crate) fn pilots_crossing(c: &Crossing, rows: &Rows, r: usize, j: Option<usize>) -> Option<f64> {
+    j.filter(|&j| ahead(rows, r, j)).map(|j| c.away_m(rows.positions[r], rows.positions[j]))
+}
+
 // Whether row `j` lies ahead of ship row `r`: lines cross only on what is in front.
-fn ahead<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, F>, r: usize, basis: &Basis, j: usize) -> bool {
-    let bow = xform(basis, Vector3::new(0.0, 0.0, -1.0));
-    dot(sub(world.rows.positions[j], world.rows.positions[r]), bow) > 0.0
+fn ahead(rows: &Rows, r: usize, j: usize) -> bool {
+    let bow = xform(&rows.bases[r], Vector3::new(0.0, 0.0, -1.0));
+    dot(sub(rows.positions[j], rows.positions[r]), bow) > 0.0
 }
 
 // The way the barrel points this tick (World, unit): laid on the selected target's lead within its swing, else at rest ahead.
@@ -85,7 +91,7 @@ fn laid<F: Fn(i64) -> Option<usize>>(
     dt: f64,
 ) -> Vector3 {
     let frame = frame_of(m, basis, pivot);
-    let target = selected.filter(|&j| m.crossing.is_none() && ahead(world, r, basis, j));
+    let target = selected.filter(|&j| m.crossing.is_none() && ahead(world.rows, r, j));
     if m.hinged() {
         let at = target.map(|j| (aim_point(world.rows, j, m.aim_local), target_velocity(world, j)));
         return m.lay_hinge(&frame, world.rows.velocities[r], at, dt);

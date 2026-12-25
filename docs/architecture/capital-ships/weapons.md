@@ -116,17 +116,16 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   aimed by its helm, would pass either side of a small target if their lines were parallel. A mount whose hardpoint says
   `crosses_ahead` turns its *shot*, side to side only, about the ship's up axis, to meet the ship's middle plane at the target's
   range; the height never changes and nothing on the model moves. The range is the distance ahead along the bow to where the target
-  will be when the shot arrives (a beam: where it is), so both sides cross at one point whatever their places fore and aft; far off
-  the lines tend to parallel, and with no target they are parallel. It is never nearer than `nearest_crossing_m` (m ahead of the
+  will be when the shot arrives (a beam: where it is), so both sides cross at one point; with no target they are parallel. It is never nearer than `nearest_crossing_m` (m ahead of the
   body frame's origin), which the build works out against the ship's own drawn hull (`tools/procgen/core/crossing.py`: the shot's
   radius and spread, rotating pieces at every angle; one value a ship, the furthest any of its mounts needs, never behind the bow).
-  Every barrel of a mount has its own line to the point. Each shot of a burst, each tick of a sustained beam and each far roll
+  Every barrel has its own line there. Each shot of a burst, each tick of a sustained beam and each far roll
   (§22.14) takes the range of that moment. Such a gun or beam fires only when its turned line meets the target's hull (a charged
   beam waits), and it holds targets in a cone 25 deg round the ship's middle line for the helm; the brain sees a gun with no swing.
   The Avioki's heavy pulse lasers, the Nova's fixed pairs, the Omega's bow pods and the Hyperion's beams use it. The Hyperion's roof cannons do
   not: they tilt on a hinge (§22.17); the Vorchans' stand on the middle line. The maths is `native/src/crossing_kernels.rs`.
-  A flown capital's mounts take the pilot's selected target, or none for parallel lines, with the trigger
-  ([§22.18](flown-capital.md)); `crossing_lines(ship, target)` (`CapitalGuns`, `CapitalBeams`) tells where the lines run.
+  A flown capital's mounts take the pilot's selected target with the trigger and cross as far ahead as it is **away** now, whatever its
+  bearing and its turns, or run parallel with none or one astern ([§22.18](flown-capital.md)); `crossing_lines(ship, target)` (`CapitalGuns`, `CapitalBeams`) tells where the lines run.
 - **Guns that turn through an arc** to one side of the ship (`rig`, `rig_up` and `arc` on the hardpoint; the Nova's swivel, interceptor
   and hangar pairs) have their own page: §22.17.
 - **Pick.** On a staggered beat every 15 ticks: its ship's order (`CapitalGuns.set_order`, for T16) for an anti-capital or

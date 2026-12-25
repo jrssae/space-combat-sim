@@ -5,7 +5,7 @@ extends RefCounted
 ## (`on_trigger.rs`): this says which mount is in which mode, cycles the modes the hull has, and hands the rows the trigger and
 ## the pilot's selected target once a tick.
 ##
-## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. Its shots cross at the selected target's range, or fly parallel.
+## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. Its shots cross as far ahead as the selected target is away, or fly parallel.
 ## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). One that faces elsewhere, or a small one against fighters, turns and
 ##   fires on its own.
 ## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
@@ -121,6 +121,20 @@ func lead_spec() -> WeaponSpec:
 ## The middle of the mode chosen's mounts (World).
 func muzzle_center() -> Vector3:
 	return _capital.global_transform * (_shown[mode][1] as Vector3 if _shown.has(mode) else Vector3.ZERO)
+
+
+## How far ahead of the ship the chosen mode's shots cross now, m; 0 while they fly parallel or do not cross at all.
+func crossing_m() -> float:
+	var world: Node = _capital.get_parent()
+	var guns: CapitalGuns = CapitalGuns.of(world) if mode == Mode.GUNS else null
+	var beams: CapitalBeams = CapitalBeams.of(world) if mode == Mode.BEAMS else null
+	return guns.crossing_m(_capital, mode) if guns != null else beams.crossing_m(_capital, mode) if beams != null else 0.0
+
+
+## The point they cross at (World), on the ship's middle line at the height those mounts stand.
+func sight_point() -> Vector3:
+	var middle: Vector3 = _shown[mode][1] if _shown.has(mode) else Vector3.ZERO
+	return _capital.global_transform * Vector3(0.0, middle.y, -crossing_m())
 
 
 ## How ready the mode chosen is, 0 to 1: the mean over its mounts that work, 0 with none left.

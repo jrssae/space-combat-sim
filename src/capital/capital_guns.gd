@@ -272,6 +272,11 @@ func pull_trigger(ship: CapitalShip, mode: int, target: Node3D) -> void:
 		_rows.pull_trigger(ship.get_instance_id(), mode, target.get_instance_id() if target != null else 0)
 
 
+## How far ahead of `ship` the shots of its guns on the trigger in weapon mode `mode` cross now, m (0: parallel, or none crosses).
+func crossing_m(ship: CapitalShip, mode: int) -> float:
+	return _rows.trigger_crossing_m(ship.get_instance_id(), mode) if _rows != null else 0.0
+
+
 ## How ready each working mount of `ship` in weapon mode `mode` is, 0 to 1.
 func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()

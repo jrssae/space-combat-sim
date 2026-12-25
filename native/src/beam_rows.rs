@@ -15,6 +15,7 @@ use crate::damage_store::landing::{self as dl, Ctx, LandHit, LandOut};
 use crate::friend_lane::FriendLane;
 use crate::on_trigger::{FireOrder, OnTrigger, Standing};
 use crate::sim_core::ScsSimCore;
+use crate::v3::{dot, sub, xform};
 
 /// Numbers a weapon packs into for `add_beam`: kind, damage, dps, on_s, cycle_s, charge_s, range_m, turn_deg_s.
 const SPEC_LEN: usize = 8;
@@ -214,6 +215,13 @@ impl ScsBeamRows {
         }
     }
 
+    /// How far ahead of ship `body` the shots on its trigger in weapon mode `mode` cross now, m; 0: parallel, or none of them crosses.
+    #[func]
+    fn trigger_crossing_m(&self, body: i64, mode: i64) -> f64 {
+        let on = |b: &&Beam| b.owner == body && b.works && b.trigger.is_some_and(|t| i64::from(t.mode) == mode);
+        self.beams.iter().filter(on).map(|b| b.crosses_m).fold(0.0, f64::max)
+    }
+
     /// The lines ship `body`'s crossing beams take now for a target `target` (0: none, so parallel), in emitter order: the lens
     /// and the way (unit), World. Empty when the ship is not in the rows.
     #[func]
@@ -228,9 +236,15 @@ impl ScsBeamRows {
         };
         let (basis, origin) = (&guard.rows.bases[r], guard.rows.positions[r]);
         let at = (target != 0).then(|| row_of(target)).flatten().map(|j| guard.rows.positions[j]);
+        let bow = xform(basis, Vector3::new(0.0, 0.0, -1.0));
         for b in self.beams.iter().filter(|b| b.owner == body) {
             if let Some(c) = &b.crossing {
-                let (start, way) = crossing_kernels::line(basis, origin, b.local_at, at.map(|at| c.range_m(basis, origin, at)));
+                let crossing_m = if b.trigger.is_some() {
+                    at.filter(|&at| dot(sub(at, origin), bow) > 0.0).map(|at| c.away_m(origin, at))
+                } else {
+                    at.map(|at| c.range_m(basis, origin, at))
+                };
+                let (start, way) = crossing_kernels::line(basis, origin, b.local_at, crossing_m);
                 out.push(start);
                 out.push(way);
             }

@@ -363,6 +363,13 @@ impl ScsCapitalGuns {
         }
     }
 
+    /// How far ahead of ship `body` the shots on its trigger in weapon mode `mode` cross now, m; 0: parallel, or none of them crosses.
+    #[func]
+    fn trigger_crossing_m(&self, body: i64, mode: i64) -> f64 {
+        let on = |b: &&Mount| b.owner == body && b.works && b.trigger.is_some_and(|t| i64::from(t.mode) == mode);
+        self.mounts.iter().filter(on).map(|b| b.crosses_m).fold(0.0, f64::max)
+    }
+
     /// The lines ship `body`'s crossing guns fire down now for a target `target` (0: none, so parallel), in mount order:
     /// each barrel's muzzle and its way (unit), World. Empty when the ship is not in the rows.
     #[func]
@@ -390,7 +397,11 @@ impl ScsCapitalGuns {
             let Some(c) = &m.crossing else {
                 continue;
             };
-            let range_m = j.map(|j| ck::crossing_range(m, c, &world, r, j));
+            let range_m = if m.trigger.is_some() {
+                ck::pilots_crossing(c, &guard.rows, r, j)
+            } else {
+                j.map(|j| ck::crossing_range(m, c, &world, r, j))
+            };
             for k in 0..m.spec.barrels.max(1) {
                 let (start, way) = m.crossing_line(c, &guard.rows.bases[r], guard.rows.positions[r], range_m, k);
                 out.push(start);

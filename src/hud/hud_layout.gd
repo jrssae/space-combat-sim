@@ -151,7 +151,8 @@ static func hull_color(fraction: float) -> Color:
 
 
 static func _markers(input: HudInput, f: HudFrame) -> void:
-	var nose: Dictionary = project(input, input.own_position - input.own_basis.z * BORESIGHT_RANGE_M)
+	var nose: Dictionary = project(input, input.sight_point if input.has_sight_point \
+			else input.own_position - input.own_basis.z * BORESIGHT_RANGE_M)
 	f.boresight_pos = nose["pos"]
 	f.boresight_visible = bool(nose["in_front"]) and on_screen(input, f.boresight_pos)
 	var velocity: Vector3 = relative_velocity(input)

@@ -45,6 +45,15 @@ fn the_crossing_follows_the_target_and_stops_at_the_hulls_limit() {
 }
 
 #[test]
+fn the_pilots_crossing_is_the_targets_distance_whatever_its_bearing() {
+    let origin = v(1000.0, 50.0, 0.0);
+    for way in [v(0.0, 0.0, -1.0), v(0.6, 0.0, -0.8), v(0.8, 0.6, 0.0)] {
+        assert!((SHIP.away_m(origin, add(origin, crate::v3::scale(way, 3000.0))) - 3000.0).abs() < 1e-3);
+        assert_eq!(SHIP.away_m(origin, add(origin, crate::v3::scale(way, 300.0))), 700.0, "too near");
+    }
+}
+
+#[test]
 fn the_lines_turn_with_the_ship() {
     let up = v(0.0, 1.0, 0.0);
     let turn = |p: Vector3| rotated(p, up, 0.7);

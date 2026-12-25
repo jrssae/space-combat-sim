@@ -174,6 +174,52 @@ func test_the_selected_target_sets_the_crossing() -> void:
 				assert_eq(int(s["target"]), raider.ship.get_instance_id() if selected else 0, "the mount holds the pilot's target")
 
 
+# How far ahead of `cap` the lines of what is on the trigger in weapon mode `mode` cross on its middle line for `target`, m, each barrel's
+# or lens's.
+func _crossings(cap: CapitalShip, mode: FlownWeapons.Mode, target: Node3D) -> Array[float]:
+	var into: Transform3D = cap.global_transform.affine_inverse()
+	var lines: PackedVector3Array = _guns().crossing_lines(cap, target) if mode == FlownWeapons.Mode.GUNS \
+			else CapitalBeams.of(main.world).crossing_lines(cap, target)
+	var out: Array[float] = []
+	for k: int in range(0, lines.size(), 2):
+		var at: Vector3 = into * lines[k]
+		var way: Vector3 = into.basis * lines[k + 1]
+		if absf(at.x) > 1.0:
+			out.append(INF if absf(way.x) < 1e-6 else -(at.z - at.x / way.x * way.z))
+	return out
+
+
+## A raider flying round the ship at one distance, from dead ahead to abeam, leaves the crossing where it is, and the sight with it.
+func test_the_crossing_is_at_the_targets_distance_wherever_it_flies(
+		p: Array = use_parameters([[&"brakiri_avioki", "guns"], [&"ea_omega", "guns"], [&"ea_omega", "beams"]])) -> void:
+	var seat: FlownCapital = await _main(p[0])
+	var cap: CapitalShip = seat.capital
+	while seat.weapons.mode_name() != p[1]:
+		await _next_mode()
+	assert_true(_exec("spawn raider").ok)
+	await _ticks(2)
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
+	for deg: float in [0.0, 30.0, 60.0, 85.0, 170.0]:
+		var at: Vector3 = Vector3(0.0, 0.0, -3000.0).rotated(Vector3.UP, deg_to_rad(deg))
+		raider.ship.reset_to(cap.global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(deg + 90.0)), at))
+		await _ticks(3)
+		var away: float = raider.ship.global_position.distance_to(cap.global_position)
+		var crossings: Array[float] = _crossings(cap, seat.weapons.mode, raider.ship)
+		assert_gt(crossings.size(), 1)
+		for m: float in crossings:
+			if deg < 90.0:
+				assert_almost_eq(m, away, 30.0, "%s, %s: %.0f degrees off the bow" % [p[0], p[1], deg])
+			else:
+				assert_eq(m, INF, "one astern: parallel")
+		if deg < 90.0:
+			assert_almost_eq(seat.weapons.crossing_m(), away, 30.0, "the sight is told the same")
+			var local: Vector3 = cap.global_transform.affine_inverse() * seat.weapons.sight_point()
+			assert_almost_eq(Vector2(local.x, local.z), Vector2(0.0, -away), Vector2.ONE * 30.0)
+		else:
+			assert_eq(seat.weapons.crossing_m(), 0.0)
+
+
 ## The trigger alone fires the launchers: with nothing selected both of the Omega's, one in each side, send their rounds ahead.
 func test_missiles_fly_ahead_with_nothing_selected() -> void:
 	var seat: FlownCapital = await _main(&"ea_omega")

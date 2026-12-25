@@ -69,6 +69,8 @@ pub struct Beam {
     /// Locked ahead, its line crossing the ship's middle line at the target's range (`crossing_kernels`): it does not turn on
     /// its target by itself, and its arc, round the middle line, only says what it holds. None: it turns freely in its arc.
     pub crossing: Option<Crossing>,
+    /// How far ahead its pilot has it cross this tick, m; 0: parallel.
+    pub crosses_m: f64,
     /// On its pilot's trigger (`on_trigger`): it fires when that is held, at the selected target within its arc or ahead.
     /// None: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
@@ -115,6 +117,7 @@ impl Beam {
             local_fwd: fwd,
             arc_cos: libm::cos(arc_half_rad.clamp(0.0, std::f64::consts::PI)),
             crossing: None,
+            crosses_m: 0.0,
             trigger: None,
             spec,
             small_craft: false,
@@ -288,7 +291,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let aim = owner.order_aim.filter(|_| b.target == owner.order);
         if let Some(c) = b.crossing {
             let at = target_at(world, b.target, aim);
-            b.aim = cross_k::direction(b.local_at, at.map(|at| c.range_m(&basis, origin, at)));
+            // Its pilot's target counts by how far away it is, wherever it lies ahead.
+            let crossing_m = at.map(|at| if b.trigger.is_some() { c.away_m(origin, at) } else { c.range_m(&basis, origin, at) });
+            b.crosses_m = crossing_m.unwrap_or(0.0);
+            b.aim = cross_k::direction(b.local_at, crossing_m);
         } else {
             let reachable = |d: &Vector3| {
                 b.trigger.is_none() || (f64::from(dot(*d, b.local_fwd)) >= b.arc_cos && !own_hull_along(b, owner, world, from, xform(&basis, *d)))

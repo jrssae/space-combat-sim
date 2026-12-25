@@ -23,19 +23,45 @@ fn guns_on_the_trigger_fire_only_while_it_is_held_and_parallel_with_no_target() 
 }
 
 #[test]
-fn guns_on_the_trigger_cross_at_the_selected_targets_range_friend_or_far_off_the_line() {
-    for (at, faction) in [(v(0.0, -30.0, -1500.0), 2), (v(900.0, 400.0, -1500.0), 1)] {
+fn guns_on_the_trigger_cross_at_the_selected_targets_distance_friend_or_far_off_the_line() {
+    for (at, faction) in [(v(0.0, -30.0, -1500.0), 2), (v(900.0, 400.0, -1500.0), 1), (v(2900.0, 0.0, -400.0), 1)] {
         let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, at, 8.0, 0, faction, LIVE)], gun(ROLE_DUAL));
         pull(&mut run, true, 2);
         let (shots, _) = run.first_shots(3).expect("fires");
         for s in &shots {
-            assert!(miss(s, v(0.0, -30.0, -1500.0)) < 0.2, "crosses 1500 m ahead of the ship");
+            assert!(miss(s, v(0.0, -30.0, -length(at))) < 0.2, "{at:?}: crosses as far ahead of the ship as the target is away");
         }
     }
-    let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, 0.0, 1500.0), 8.0, 0, 1, LIVE)], gun(ROLE_DUAL));
+    for (at, crosses) in [(v(0.0, 0.0, 1500.0), None), (v(-300.0, 0.0, -50.0), Some(500.0))] {
+        let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, at, 8.0, 0, 1, LIVE)], gun(ROLE_DUAL));
+        pull(&mut run, true, 2);
+        let (shots, _) = run.first_shots(3).expect("fires");
+        for s in &shots {
+            match crosses {
+                None => assert_eq!(s.velocity.x, 0.0, "one astern sets no range"),
+                Some(nearest) => assert!(miss(s, v(0.0, -30.0, -nearest)) < 0.2, "the hull's nearest safe crossing holds"),
+            }
+        }
+    }
+}
+
+#[test]
+fn the_pilots_crossing_stays_put_while_a_raider_circles() {
+    let spec = GunSpec { cycle_s: 0.1, ..gun(ROLE_DUAL) };
+    let mut run = crossing_pair(&[(1, Vector3::ZERO, 60.0, 1, 0, LIVE), (2, v(0.0, 0.0, -2000.0), 8.0, 0, 1, LIVE)], spec);
     pull(&mut run, true, 2);
-    let (shots, _) = run.first_shots(3).expect("fires");
-    assert!(shots.iter().all(|s| s.velocity.x == 0.0), "one astern sets no range");
+    let mut shots = 0;
+    for k in 0..240 {
+        // Round the ship from dead ahead to 85 degrees off, turning its velocity end for end every half second.
+        let (sin, cos) = (85f32.to_radians() * k as f32 / 240.0).sin_cos();
+        run.rows.positions[1] = v(2000.0 * sin, 0.0, -2000.0 * cos);
+        run.rows.velocities[1] = scale(v(cos, 0.0, sin), if k / 30 % 2 == 0 { 300.0 } else { -300.0 });
+        for s in run.tick().0 {
+            shots += 1;
+            assert!(miss(&s, v(0.0, -30.0, -2000.0)) < 0.2, "tick {k}: 2000 m all the way");
+        }
+    }
+    assert!(shots > 60, "{shots}");
 }
 
 #[test]

@@ -1,11 +1,11 @@
 // Guns and beams locked ahead whose shots cross on the ship's middle line at the target's range: the ship's helm aims them,
 // and all a shot does of itself is turn side to side, about the ship's up axis, so its line meets the ship's middle plane
-// (x = 0) as far ahead as the target. Its height never changes and the barrel does not move. The crossing comes no nearer than
+// (x = 0) as far ahead as the target (one its pilot aims: as far as the target is away). Its height never changes and the barrel does not move. The crossing comes no nearer than
 // the ship's own hull allows (worked out when the hull is built), and with no target the line is exactly parallel to the bow.
 // Shared by the capital guns, near and far, and the beams. Engine-free (test_sim_core reads this file).
 use godot::builtin::{Basis, Vector3};
 
-use crate::v3::{add, normalized, scale, sub, xform, xform_inv};
+use crate::v3::{add, length, normalized, scale, sub, xform, xform_inv};
 
 /// What a mount that crosses ahead adds to it, from its hardpoint.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -27,6 +27,12 @@ impl Crossing {
     /// the bow of a ship at `origin` turned `basis`, never under the nearest safe crossing.
     pub fn range_m(&self, basis: &Basis, origin: Vector3, at: Vector3) -> f64 {
         (-f64::from(xform_inv(basis, sub(at, origin)).z)).max(self.nearest_m)
+    }
+
+    /// The same for a ship whose pilot aims it at a target anywhere ahead, now at `at` (World): as far ahead as the target is away, so a
+    /// raider that flies round the ship or turns about leaves it where it is.
+    pub fn away_m(&self, origin: Vector3, at: Vector3) -> f64 {
+        f64::from(length(sub(at, origin))).max(self.nearest_m)
     }
 }
 

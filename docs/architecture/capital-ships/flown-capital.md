@@ -42,8 +42,9 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   **missiles** and torpedoes, **mines**. Every other mount picks its targets and fires by itself. When the ship joins, each trigger
   mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
   them the trigger and the selected target every tick (`pull_trigger`). `native/src/on_trigger.rs` is the shared state, with the
-  guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before. Shots locked ahead cross at the
-  selected target's range (`crossing_kernels`), or fly parallel with none or with one astern. A launcher on
+  guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before. Shots locked ahead, bolts and beams, cross
+  as far ahead as the selected target is away (Q321, `Crossing::away_m`; an AI's: the distance along its bow, where its line is), or fly
+  parallel with none or with one astern; the HUD's sight stands at that crossing (`FlownWeapons.sight_point`), else on the nose axis at 1 km. A launcher on
   the trigger has no arc and no range (`capital_gun_kernels/launchers.rs`, `launch_piloted`): its round leaves clear of its own hull,
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
   keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider

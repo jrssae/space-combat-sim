@@ -107,6 +107,8 @@ func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
 	input.muzzle_position = weapons.muzzle_center()
 	input.weapon_speed_mps = weapon.aim_speed_mps() if weapon != null else 0.0
 	input.weapon_lifetime_s = weapon.aim_lifetime_s() if weapon != null else 0.0
+	input.has_sight_point = weapons.crossing_m() > 0.0
+	input.sight_point = weapons.sight_point()
 
 
 ## A cinematic hides the HUD and brings the letterbox in; the comms panel keeps its subtitles.
