@@ -101,6 +101,8 @@ reversed Sky Serpent (Q112).
    first.** Stills of same-faction ships (capitals, other
    fighters) are a fallback only: label them as such on the sheet and say so in your report and the Done notes. If the
    fighter's own stills are thin or missing, ask the maintainer for references before choosing colours.
+   **Then the sheen check (required): `docs/howto-sheen-check.md`.** Compare how each part shines with the stills, at their angle
+   and light, fix every miss, and put the "sheen" page on the sheet. No sheet goes to the maintainer without it.
 6. **Seeded fight** (the fixture and a `FIGHTS` row in `tests/integration/test_faction_fights.gd`, tier off, sped up 6x as the
    T38 and T39 fights; pick a gate seed that loses a ship).
 7. **Balance against F1** at time scale 1 with `tools/balance/tune_fight.gd` (below).
@@ -144,7 +146,7 @@ reversed Sky Serpent (Q112).
     engines (`CAPITAL_UNWIRED`) and its beams, missiles and torpedoes (`WIRED_GUN_KINDS`).
     They stay `none`; to give one a sound, write its hook in `src/audio/audio_director.gd` and take it off those lists first,
     or the test refuses it (a sound on a part nothing plays is never heard). Skip what the hull lacks and say so in one line.
-13. **The maintainer's final confirmation.** Show the maintainer the comparison sheet, the balance numbers, the sounds' A/B OK
+13. **The maintainer's final confirmation.** Show the maintainer the comparison sheet with its sheen page, the balance numbers, the sounds' A/B OK
     and where to see the fighter in game (`play ship_showcase`, in its faction's row, and the Free flight page). **The fighter is complete, and its row `done`, only when the maintainer has
     confirmed it**; until then the Done notes say "awaiting the maintainer's confirmation". Record the confirmation, with its
     date, in the Done notes.

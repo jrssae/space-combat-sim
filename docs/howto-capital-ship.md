@@ -1,17 +1,15 @@
 # How to build a capital ship
 
 The recipe for building or rebuilding a capital ship (M10-T99, the capital-ship recipe; Q117). Read it before any
-geometry, then read the example files it names. It exists because M10-T68 (the Omega rebuild) took about 9 patch rounds on
-the wrong base, 5 reviews and 5 skin passes, and the maintainer found about 12 look items one at a time. Every rule below
-says why, most often with what it cost on the Omega. **Update this file in the same commit as any change to the capital
+geometry, then read the example files it names. Every rule below says why, most often with what it cost on the Omega
+(M10-T68: 9 patch rounds, 5 skin passes). **Update this file in the same commit as any change to the capital
 pipeline.**
 
 **Scope (Q123): every big hull.** Warships, stations (Babylon 5 and others) and big civilian liners such as the Asimov.
 Skip a step that does not apply (guns on an unarmed liner, fighter wings, free flight for a station) and say so in one line
 in the Done notes.
 
-Where a step is the same as for a fighter, this doc links to `docs/howto-faction-fighter.md` (the fighter recipe, M10-T91)
-instead of repeating it. Read that doc's sections 1, 2 and 4 once.
+Steps shared with a fighter are only in `docs/howto-faction-fighter.md` (the fighter recipe): read its sections 1, 2 and 4 once.
 
 Worked examples: `ea_omega` (spec-first, measured off a licensed mesh, the edge-band shader; as-built in
 `docs/assets-capital.md`, "`ea_omega`") and `capital_test_cruiser` (one of every framework part). The capital framework, the
@@ -29,10 +27,10 @@ paths, tables and exemptions in a thin script (the Omega's `tools/refview/omega_
 3. One look sheet, approved by the maintainer, before any geometry (section 3).
 4. Measure the whole reference once into a spec: tables, component list, budgets and bars per region (section 4).
 5. Build one region at a time and self-score each before the next (section 5).
-6. Skin by the surface rules (section 6).
+6. Skin by the surface rules, then the **sheen check**, required before any sheet goes out (section 6).
 7. Harness green, every negative control failing (section 7).
 8. Every gate, every round, from round 1 (section 8), the turrets-on-seats test among them: every turret on a seat of the
-   model's own guns, none on a marking, none doubled; every moving part keeps all its geometry; and guns that turn have their
+   model's own guns, none on a marking or doubled; every moving part keeps all its geometry; and guns that turn have their
    arc, their model and their clearances (section 5, "Guns that turn").
 9. Builder stops before committing; independent review; one sheet to the maintainer (section 9).
 10. Final flicker pass on every LOD, fixed to 0 (section 10).
@@ -273,6 +271,8 @@ the clearances to sweep and the tests are in `docs/architecture/capital-ships/tu
 - **Account for every map's memory** against the class row. Why: v5.1 was 17 MB over with no explanation until the
   reviewer found an all-black emissive map still bound (10.7 MB); the manifest's `budget.texture_mb` also left out the band
   maps.
+- **The sheen check (required): `docs/howto-sheen-check.md`.** Compare how each part shines with the stills, at their angle and
+  light, and fix every miss before any sheet goes out. Why: the Explorer reached the maintainer flat.
 - **The shared skin is shared.** An edit to `patch_skin.py` or another shared style runs every hull that uses it (section 13).
 
 ## 7. Fidelity harness with negative controls
@@ -348,7 +348,7 @@ ran only at the end, and each found work that a geometry round had to redo.
   `hull_gates.hall_depth` (the spec's depth); the Omega's `test_the_bay_hall_is_clear_closed_and_as_deep_as_the_agamemnons`.
   Frames from inside the bay, looking aft and out, go on the sheet. Why: the Omega's bow cut hung its sections' skirts across
   the hall, a striped frame the maintainer saw as flashing and holes (M10-T68).
-- **The standard sheet:** six views in a wide frame, plus close-ups at 50 m, 300 m and 1.5 km on named parts beside the
+- **The standard sheet:** six views in a wide frame, the sheen page, close-ups at 50 m, 300 m and 1.5 km on named parts beside the
   show stills (`scripts/hull_sheet.sh`, `scripts/model_sheet.sh`). Each close-up is framed on its part. Why: v5.1's 50 m
   shots showed a slab edge-on and a red recess, so the maintainer could not judge the skin.
 - The hull's test time and shard weight.
@@ -359,15 +359,14 @@ ran only at the end, and each found work that a geometry round had to redo.
 - **The builder stops before committing** and reports. A claim of "fixed" carries before and after numbers. Why: several T68
   "fixed" claims did not hold up when measured.
 - **An independent reviewer agent**, always a separate agent and never the overseer alone (Q123), checks every round before
-  the maintainer: against the component list, the spec and the
-  show stills, at matched angles. It blocks only on what a player would notice or what breaks a rule; anything else goes in
+  the maintainer: against the component list, the spec, and the show stills (sheen too), at matched angles.
+  It blocks only on what a player would notice or what breaks a rule; anything else goes in
   its notes. Why: reviews that blocked on minor items stretched T68 by rounds.
-- **The overseer looks at the reference itself** before relaying a sheet, and says what it checked.
+- **The overseer checks the reference itself** before relaying a sheet.
 - **One sheet per round to the maintainer**, with every open item on it. Why: the maintainer found about 12 Omega items one
   at a time.
 - **Two agents at a time** (one builder, one reviewer). When the maintainer orders steps ("after the rewrite"), the next
   agent waits for the first to finish. Why: a skin agent started early on T68, and three ran where two were expected.
-- **Questions before dispatching.** Ask design questions first, so agents do not rework.
 
 ## 10. Final flicker pass
 
