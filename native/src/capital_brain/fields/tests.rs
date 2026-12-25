@@ -1,5 +1,5 @@
-// Big hulls and asteroid fields: who goes round, where one bound inside stops, how one inside gets out, and seeded fields crossed on
-// a model of the helm (test builds only, outside the kernel's engine-free guard).
+// Big hulls and asteroid fields: seeded fields crossed rock by rock on a model of the helm, a goal inside one, who goes round one that
+// is too dense for it and how, and how a ship inside gets out (test builds only, outside the kernel's engine-free guard).
 use super::*;
 use crate::capital_brain::clear_shot::tests::{LONG, OURS, SHIP, Sky, THEIRS, ship, v};
 use crate::capital_brain::{CapitalSpec, EXIT_FOUND, MODE_HELD};
@@ -9,9 +9,9 @@ const ZERO: Vector3 = Vector3::ZERO;
 const HALF: [f64; 3] = [6000.0, 1500.0, 3000.0];
 const MIDDLE: Vector3 = Vector3::new(0.0, 0.0, -9000.0);
 const CRUISE: f32 = 60.0;
-/// Rocks in the field: nearly three times the game's densest, and somewhat more than it.
-const DENSE: usize = 430;
+/// Rocks in the field: somewhat more than the game's densest, and too many for any of the three hulls (over four a cubic kilometer).
 const USUAL: usize = 200;
+const TOO_DENSE: usize = 900;
 const SEEDS: std::ops::RangeInclusive<u64> = 1..=4;
 
 // The Omega's, the Nova's and the Hyperion's helm numbers and half sizes, as the game gives them.
@@ -40,7 +40,7 @@ impl Lcg {
     }
 }
 
-// The rocks of a field of `HALF` round `MIDDLE`, 10 to 150 m, 200 m apart at least, about two a cubic kilometer.
+// The rocks of a field of `HALF` round `MIDDLE`, 10 to 150 m, 200 m apart at least.
 fn rocks(seed: u64, count: usize) -> Vec<(Vector3, f64)> {
     let mut rng = Lcg(seed);
     let mut out: Vec<(Vector3, f64)> = Vec::new();
@@ -77,8 +77,14 @@ fn before(spec: &CapitalSpec, half: [f64; 3], at: Vector3, seed: u64, count: usi
     }
     let rock = *sky.rows.body_ids.last().unwrap();
     let middle = sub(MIDDLE, field.last().unwrap().0);
-    sky.job.fields = vec![Field { rock, middle, basis: Basis::IDENTITY, half: HALF, spacing_m: 800.0 }];
+    sky.job.fields = vec![Field { rock, middle, ..of(count) }];
     sky
+}
+
+// The numbers of a field of `HALF` with `count` rocks.
+fn of(count: usize) -> Field {
+    let spacing_m = (8.0 * HALF[0] * HALF[1] * HALF[2] / count as f64).cbrt();
+    Field { rock: 1, middle: ZERO, basis: Basis::IDENTITY, half: HALF, spacing_m, rock_m: 60.0 }
 }
 
 // How far outside the field's box a place lies, m.
@@ -112,7 +118,8 @@ fn flown(sky: &mut Sky, half: [f64; 3], seconds: usize, done: impl Fn(&Sky) -> b
 // How one flight went: the rocks it touched, its least speed, whether it got where it was going, and a line that says so.
 struct Flight {
     rams: usize,
-    slowest: f64,
+    least: f64,
+    time: usize,
     there: bool,
     line: String,
 }
@@ -128,7 +135,7 @@ fn flights(starts: &[Vector3], fly: impl Fn(&CapitalSpec, [f64; 3], u64, Vector3
                 scope.spawn(move || {
                     let (sky, (rams, least, slowest, t), there) = fly(spec, *half, seed, at);
                     let line = format!("{name} seed {seed} from {at:?}: {rams} rams, {least:.0} m off, {slowest:.0} m/s at least, {t} s, at {:?}", sky.at(1));
-                    Flight { rams, slowest, there, line }
+                    Flight { rams, least, time: t, there, line }
                 })
             })
             .collect();
@@ -159,29 +166,35 @@ const INSIDE: [Vector3; 4] =
     [Vector3::new(-900.0, 200.0, -7500.0), Vector3::new(1500.0, -300.0, -8500.0), Vector3::new(0.0, 0.0, -9000.0), Vector3::new(3000.0, 500.0, -6500.0)];
 
 #[test]
-fn big_hulls_on_orders_through_a_field_go_round_it_whole_without_a_ram() {
-    all_well(&runs(&OUTSIDE, DENSE, CRUISE), "round it");
-}
-
-#[test]
-fn a_big_hull_that_finds_itself_inside_a_field_leaves_it_without_a_ram() {
-    for mps in [0.0, 30.0] {
-        all_well(&runs(&INSIDE, USUAL, mps), &format!("from {mps} m/s"));
+fn big_hulls_on_orders_fly_through_a_field_between_its_rocks() {
+    let flights = runs(&OUTSIDE, USUAL, CRUISE);
+    all_well(&flights, "through it");
+    for f in &flights {
+        assert!(f.least < -500.0, "well inside, not over the top: {}", f.line);
+        // Ten kilometers at most, and no crawling.
+        assert!(f.time < 230, "{}", f.line);
     }
 }
 
 #[test]
-fn at_cruise_among_rocks_it_slows_and_then_goes_on() {
-    let flights = runs(&INSIDE[1..3], USUAL, CRUISE);
-    assert!(flights.iter().all(|f| f.there), "every one gets out: {:#?}", flights.iter().map(|f| &f.line).collect::<Vec<_>>());
-    assert!(flights.iter().any(|f| f.slowest < 0.5 * f64::from(CRUISE)), "some have to slow for it");
+fn a_field_too_dense_for_them_they_go_round_whole() {
+    let flights = runs(&OUTSIDE[..1], TOO_DENSE, CRUISE);
+    all_well(&flights, "round it");
+    assert!(flights.iter().all(|f| f.least > 0.0), "{:#?}", flights.iter().map(|f| &f.line).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_big_hull_that_finds_itself_inside_a_field_leaves_it_without_a_ram() {
+    for mps in [0.0, 30.0, 60.0] {
+        all_well(&runs(&INSIDE, USUAL, mps), &format!("from {mps} m/s"));
+    }
 }
 
 #[test]
 fn a_big_hull_whose_way_out_lies_among_the_rocks_gets_there_without_a_ram() {
     for (from, exit) in [(v(0.0, 0.0, -3500.0), v(0.0, 300.0, -8000.0)), (v(900.0, 200.0, -7000.0), v(-2500.0, 0.0, -9500.0))] {
         let flights = flights(&[from], |spec, half, seed, at| {
-            let mut sky = leaving(spec, half, at, seed, exit);
+            let mut sky = leaving(spec, half, at, seed, USUAL, exit);
             sky.rows.velocities[0] = v(0.0, 0.0, -30.0);
             let near = |s: &Sky| f64::from(distance(s.at(1), exit)) < 500.0;
             let flown = flown(&mut sky, half, 600, near);
@@ -193,22 +206,40 @@ fn a_big_hull_whose_way_out_lies_among_the_rocks_gets_there_without_a_ram() {
 }
 
 #[test]
-fn only_a_hull_wider_than_the_space_between_the_rocks_goes_round() {
-    for (half, tight) in [(LONG, true), (SHIP, false)] {
+fn a_hull_whose_sphere_has_no_room_between_the_rocks_minds_the_field() {
+    for (half, minds) in [(LONG, true), (SHIP, false)] {
         let mut sky = Sky::new(&[(1, MIDDLE, OURS, half)], &[]);
         sky.rock(ZERO, 50.0);
         sky.rows.index_ids();
         let rock = *sky.rows.ids.last().unwrap();
-        let field = |rock: i64| [Field { rock, middle: ZERO, basis: Basis::IDENTITY, half: HALF, spacing_m: 800.0 }];
-        assert_eq!(too_tight(&field(rock), &sky.rows, 0).len(), usize::from(tight), "{half:?}");
-        assert!(too_tight(&field(rock + 1), &sky.rows, 0).is_empty(), "a field whose rock is gone is gone");
+        let field = |rock: i64| [Field { rock, ..of(USUAL) }];
+        assert_eq!(close(&field(rock), &sky.rows, 0).len(), usize::from(minds), "{half:?}");
+        assert!(close(&field(rock + 1), &sky.rows, 0).is_empty(), "a field whose rock is gone is gone");
     }
 }
 
-// Ours, an Omega at `at`, and a hostile that lies still at `foe`, with the field between or round them.
-fn fight(at: Vector3, foe: Vector3) -> Sky {
+#[test]
+fn how_dense_is_too_dense_goes_by_the_hull_and_by_the_rocks() {
+    let verdict = |spec: &HelmSpec, half: [f64; 3], spacing_m: f64, rock_m: f64| {
+        let sky = Sky::new(&[(1, ZERO, OURS, half)], &[]);
+        too_dense(spec, &sky.rows, 0, &Field { spacing_m, rock_m, ..of(USUAL) })
+    };
+    for (name, spec, half) in hulls() {
+        assert!(!verdict(&spec.helm, half, 1129.0, 41.0), "{name} flies through the densest field the game has");
+        assert!(verdict(&spec.helm, half, 600.0, 41.0), "{name} goes round one seven times as dense");
+    }
     let (_, spec, half) = hulls()[0].clone();
-    let mut sky = before(&spec, half, at, 1, USUAL);
+    assert!(verdict(&spec.helm, half, 850.0, 110.0) && !verdict(&spec.helm, half, 850.0, 41.0), "bigger rocks leave less room");
+    assert!(verdict(&spec.helm, [290.0, 1100.0, 809.0], 1129.0, 41.0), "a hull two kilometers tall goes round what an Omega flies through");
+    let weak = HelmSpec { retros: false, ..spec.helm.clone() };
+    let small = [112.0, 116.0, 139.0];
+    assert!(verdict(&weak, small, 600.0, 41.0) && !verdict(&spec.helm, small, 600.0, 41.0), "one that cannot brake needs more room");
+}
+
+// Ours, an Omega at `at`, and a hostile that lies still at `foe`, with the field between or round them.
+fn fight(at: Vector3, foe: Vector3, count: usize) -> Sky {
+    let (_, spec, half) = hulls()[0].clone();
+    let mut sky = before(&spec, half, at, 1, count);
     let other = Sky::new(&[(1, at, OURS, half), (2, foe, THEIRS, SHIP)], std::slice::from_ref(&spec));
     // The foe's row after the rocks: only its place, side and kind matter here.
     sky.rows.body_ids.push(2);
@@ -238,10 +269,32 @@ fn fight(at: Vector3, foe: Vector3) -> Sky {
 }
 
 #[test]
-fn it_fights_an_enemy_inside_a_field_from_the_edge_nearest_it() {
+fn it_goes_into_a_field_after_an_enemy_inside() {
+    let foe = v(500.0, 0.0, -10500.0);
+    let (_, _, half) = hulls()[0].clone();
+    let mut sky = fight(v(0.0, 0.0, 0.0), foe, USUAL);
+    let (rams, least, _, _) = flown(&mut sky, half, 400, |_| false);
+    assert_eq!(rams, 0);
+    let range = f64::from(distance(sky.at(1), foe));
+    let stand = sky.job.tuning.gun_stand_m(&sky.job.entries[0].spec);
+    assert!(least < 0.0 && range < 1.3 * stand, "{least:.0} m off the field, {range:.0} m off its enemy, of {stand:.0}");
+}
+
+#[test]
+fn too_near_its_enemy_among_the_rocks_it_backs_off() {
+    let (at, foe) = (v(0.0, 0.0, -7500.0), v(0.0, 0.0, -10300.0));
+    let (_, _, half) = hulls()[0].clone();
+    let mut sky = fight(at, foe, USUAL);
+    let (rams, _, _, _) = flown(&mut sky, half, 200, |_| false);
+    assert_eq!(rams, 0);
+    assert!(distance(sky.at(1), foe) > 3300.0, "{:.0} m", distance(sky.at(1), foe));
+}
+
+#[test]
+fn it_fights_an_enemy_inside_a_field_too_dense_for_it_from_the_edge_nearest_it() {
     let foe = v(500.0, 900.0, -9000.0);
     let (_, _, half) = hulls()[0].clone();
-    let mut sky = fight(v(0.0, 0.0, 2000.0), foe);
+    let mut sky = fight(v(0.0, 0.0, 2000.0), foe, TOO_DENSE);
     let (rams, least, _, _) = flown(&mut sky, half, 500, |_| false);
     assert_eq!(rams, 0);
     assert!(least > 0.0, "it never enters the field: {least:.0} m");
@@ -253,15 +306,15 @@ fn it_fights_an_enemy_inside_a_field_from_the_edge_nearest_it() {
 #[test]
 fn a_fight_inside_a_field_stays_there_and_rams_nothing() {
     let (_, _, half) = hulls()[0].clone();
-    let mut sky = fight(v(-1500.0, 200.0, -7500.0), v(2000.0, 200.0, -9500.0));
+    let mut sky = fight(v(-1500.0, 200.0, -7500.0), v(2000.0, 200.0, -9500.0), USUAL);
     let (rams, _, _, _) = flown(&mut sky, half, 300, |_| false);
     assert_eq!(rams, 0);
     assert!(outside(sky.at(1)) < 0.0, "at {:?}", sky.at(1));
 }
 
 // A ship ordered out of the fight through `exit`.
-fn leaving(spec: &CapitalSpec, half: [f64; 3], at: Vector3, seed: u64, exit: Vector3) -> Sky {
-    let mut sky = before(spec, half, at, seed, USUAL);
+fn leaving(spec: &CapitalSpec, half: [f64; 3], at: Vector3, seed: u64, count: usize, exit: Vector3) -> Sky {
+    let mut sky = before(spec, half, at, seed, count);
     let status = &mut sky.job.entries[0].status;
     (status.mode, status.ordered_out) = (crate::capital_brain::MODE_AUTO, true);
     (status.exit, status.exit_at) = (EXIT_FOUND, [f64::from(exit.x), f64::from(exit.y), f64::from(exit.z)]);
@@ -269,10 +322,10 @@ fn leaving(spec: &CapitalSpec, half: [f64; 3], at: Vector3, seed: u64, exit: Vec
 }
 
 #[test]
-fn a_way_out_beyond_a_field_is_flown_to_round_it() {
+fn a_way_out_beyond_a_field_too_dense_for_it_is_flown_to_round_it() {
     let (_, spec, half) = hulls()[0].clone();
     let exit = v(0.0, 0.0, -16000.0);
-    let mut sky = leaving(&spec, half, v(0.0, 0.0, -3500.0), 2, exit);
+    let mut sky = leaving(&spec, half, v(0.0, 0.0, -3500.0), 2, TOO_DENSE, exit);
     let (rams, least, _, t) = flown(&mut sky, half, 500, |s| f64::from(distance(s.at(1), exit)) < 500.0);
     assert_eq!(rams, 0);
     assert!(t < 500 && least > 0.0, "it gets there and never enters: {t} s, {least:.0} m, {:?}", sky.at(1));
@@ -281,10 +334,10 @@ fn a_way_out_beyond_a_field_is_flown_to_round_it() {
 #[test]
 fn orders_close_in_are_left_alone() {
     let (_, spec, half) = hulls()[0].clone();
-    let mut sky = before(&spec, half, OUTSIDE[1], 1, USUAL);
+    let mut sky = before(&spec, half, OUTSIDE[1], 1, TOO_DENSE);
     sky.fly(1.0);
     assert!(sky.job.entries[0].helm.detour.is_some(), "it turns off 2 km short of the field");
-    let mut sky = before(&spec, half, OUTSIDE[1], 1, USUAL);
+    let mut sky = before(&spec, half, OUTSIDE[1], 1, TOO_DENSE);
     sky.job.entries[0].status.close_in = true;
     sky.fly(1.0);
     assert!(sky.job.entries[0].helm.detour.is_none());
@@ -292,7 +345,7 @@ fn orders_close_in_are_left_alone() {
 
 #[test]
 fn a_short_way_out_beats_the_long_way_through() {
-    let field = Field { rock: 1, middle: ZERO, basis: Basis::IDENTITY, half: HALF, spacing_m: 800.0 };
+    let field = of(TOO_DENSE);
     let placed = Placed { field: &field, at: MIDDLE };
     let ahead = v(0.0, 0.0, -1.0);
     let up = placed.way_out(v(0.0, 900.0, -9000.0), ahead, None);
@@ -303,7 +356,7 @@ fn a_short_way_out_beats_the_long_way_through() {
 #[test]
 fn it_passes_a_field_over_its_nearest_edge_and_not_along_its_face() {
     let (_, spec, half) = hulls()[0].clone();
-    let mut sky = before(&spec, half, OUTSIDE[0], 1, USUAL);
+    let mut sky = before(&spec, half, OUTSIDE[0], 1, TOO_DENSE);
     let past = |s: &Sky| s.at(1).z < MIDDLE.z - HALF[2] as f32;
     let (_, least, _, t) = flown(&mut sky, half, 400, past);
     assert!(t < 400 && least > 0.0, "{t} s, {least:.0} m");

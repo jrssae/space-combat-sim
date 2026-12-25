@@ -92,3 +92,10 @@ func test_the_mean_gap_is_a_few_hundred_metres_for_the_escort_belt() -> void:
 	var per_rock: float = 24000.0 * 3000.0 * 8000.0 / float(layout.rocks.size())
 	var spacing: float = pow(per_rock, 1.0 / 3.0)
 	assert_between(spacing, 800.0, 1600.0, "mean spacing %.0f m" % spacing)
+
+
+func test_the_rocks_usual_size_weighs_the_big_ones_more() -> void:
+	var layout := BeltLayout.new()
+	assert_eq(layout.rock_m(), 0.0, "no rocks, no size")
+	layout.rocks.assign([{"radius": 10.0}, {"radius": 70.0}])
+	assert_almost_eq(layout.rock_m(), 50.0, 0.001)

@@ -71,9 +71,9 @@ static func register(id: int, position: Vector3, radius: float, kind: int = Body
 	_changed(kind == BodyKind.STATIC)
 
 
-## Registers a field round rocks already registered: `box` holds them all in the frame of `place` (global), `count` of them, and
-## `rock` is the row id of one.
-static func register_field(rock: int, box: AABB, place: Transform3D, count: int) -> void:
+## Registers a field round rocks already registered: `box` holds them all in the frame of `place` (global), `count` of them of
+## the usual size `rock_m` (`BeltLayout.rock_m`), and `rock` is the row id of one.
+static func register_field(rock: int, box: AABB, place: Transform3D, count: int, rock_m: float) -> void:
 	var at: int = ids.find(rock)
 	if at < 0 or count <= 0:
 		return
@@ -82,7 +82,7 @@ static func register_field(rock: int, box: AABB, place: Transform3D, count: int)
 	var half: Vector3 = 0.5 * box.size
 	var spacing: float = pow(box.get_volume() / count, 1.0 / 3.0)
 	_fields[rock] = PackedFloat64Array([middle.x, middle.y, middle.z, b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z,
-			half.x, half.y, half.z, spacing])
+			half.x, half.y, half.z, spacing, rock_m])
 	_changed(false)
 
 

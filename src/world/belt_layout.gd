@@ -68,6 +68,14 @@ func bounds() -> AABB:
 	return out
 
 
+## How big the rocks are: the root mean square of their radii, m.
+func rock_m() -> float:
+	var sum: float = 0.0
+	for rock: Dictionary in rocks:
+		sum += pow(float(rock["radius"]), 2.0)
+	return sqrt(sum / maxf(rocks.size(), 1.0))
+
+
 # Whether a rock of radius `r` at `at` keeps the gap to every rock already placed near it.
 static func _clear(grid: Dictionary[Vector3i, Array], cell: float, at: Vector3, r: float, gap: float, rocks: Array[Dictionary]) -> bool:
 	var key := Vector3i((at / cell).floor())

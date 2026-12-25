@@ -40,8 +40,10 @@ const SETTLE_S: f64 = 5.0;
 const ROCK_MAX_M: f64 = 150.0;
 /// The most rocks weighed at once, the nearest (a belt's rocks lie hundreds of meters apart).
 const ROCKS_NEAR: i64 = 96;
-/// How far a hull in a field too close for it looks for a gap, in its own radii.
-pub(super) const GAP_LOOK_RADII: f64 = 4.0;
+/// The same where a hull threads a field by its girth, and has to see all of its range: a rock left out is one it flies into.
+const GAP_ROCKS: i64 = 400;
+/// How far a hull at a field whose rocks lie close for it looks for a gap at least, in its own radii.
+const GAP_LOOK_RADII: f64 = 4.0;
 /// Below this speed, m/s, nothing is closed on fast enough to steer round (the filter's own floor).
 const MOVING_MPS: f64 = 3.0;
 /// The most a bow leans off its course so its mains help its side thrusters bend its way, rad (60 degrees).
@@ -59,11 +61,17 @@ pub fn look_ahead_s(spec: &HelmSpec, radius: f64) -> f64 {
     clampf(turn_s + slide_s + SETTLE_S, LOOK_MIN_S, LOOK_MAX_S)
 }
 
+/// How far the hull on row `r` looks for gaps, m: some of its own radii, or as far as it flies in its look-ahead.
+pub(super) fn gap_range_m(spec: &HelmSpec, rows: &Rows, r: usize) -> f64 {
+    let radius = rows.radii[r];
+    maxf(GAP_LOOK_RADII * radius, radius + look_ahead_s(spec, radius) * f64::from(length(rows.velocities[r])))
+}
+
 /// The detour of the capital on row `r` (a hull of `spec`, its seeded tie `tie_hash`) whose helm is to hold `heading` (World,
 /// unit; zero: the bow as it lies) and `wish` (the rows' frame, against the World's rest): the heading and velocity (rows'
 /// frame) that go round the rocks ahead, or none when the way is clear. `previous` is the detour's velocity it flies now
-/// (rows' frame), kept among close rocks while it stays clear. `tight`: it stands in a field too close for it (`fields`), where
-/// one that can push backward goes from gap to gap (`gaps`). `query` is the caller's scratch.
+/// (rows' frame), kept among close rocks while it stays clear. `inside`: it is at a field whose rocks lie close for its sphere
+/// (`fields`) and goes from gap to gap (`gaps`), so far, m, to where it is bound. `query` is the caller's scratch.
 #[allow(clippy::too_many_arguments)]
 pub fn detour(
     spec: &HelmSpec,
@@ -78,10 +86,19 @@ pub fn detour(
     inside: Option<f64>,
 ) -> Option<(Vector3, Vector3)> {
     let told = gaps::Told { heading, wish, previous, to_go: inside.unwrap_or(f64::INFINITY) };
-    if inside.is_some() && spec.retros {
+    if inside.is_some() {
         let mut near = Vec::new();
-        let range_m = GAP_LOOK_RADII * rows.radii[r];
-        rocks_near(rows, grid, query, r, range_m, &mut near);
+        let range_m = gap_range_m(spec, rows, r);
+        rocks_near(rows, grid, query, r, range_m, GAP_ROCKS, &mut near);
+        // With room for its whole sphere on its way, and on the way it flies still, it lies and flies as it is told.
+        let (look_s, radius, mut met) = (look_ahead_s(spec, rows.radii[r]), rows.radii[r] + PAD_M, Vec::new());
+        let meets = |v: Vector3, met: &mut Vec<i32>| {
+            on_line(rows, &near, rows.positions[r], v, look_s, radius, met);
+            !met.is_empty()
+        };
+        if !meets(wish, &mut met) && !meets(rows.velocities[r], &mut met) {
+            return None;
+        }
         return gaps::through(spec, rows, &near, range_m, r, &told, tie_hash);
     }
     if f64::from(length(wish)) < MOVING_MPS {
@@ -96,7 +113,7 @@ pub fn detour(
     let radius = rows.radii[r] + PAD_M;
     let look_s = look_ahead_s(spec, rows.radii[r]);
     let mut near = Vec::new();
-    rocks_near(rows, grid, query, r, speed * look_s + radius + MARGIN_M, &mut near);
+    rocks_near(rows, grid, query, r, speed * look_s + radius + MARGIN_M, ROCKS_NEAR, &mut near);
     let mut rocks = Vec::new();
     on_line(rows, &near, rows.positions[r], wish, look_s, radius, &mut rocks);
     if rocks.is_empty() {
@@ -231,9 +248,9 @@ pub(super) fn bent_heading(spec: &HelmSpec, heading: Vector3, wish: Vector3, v_d
     normalized(rotated(heading, scale(axis, (1.0 / sin) as f32), angle as f32))
 }
 
-// The rocks (row indices, ascending) whose surface lies within `range` of row `r`, the nearest `ROCKS_NEAR` of them, into
+// The rocks (row indices, ascending) whose surface lies within `range` of row `r`, the nearest `most` of them, into
 // `out`. No mine: none counts with no friendly row.
-fn rocks_near(rows: &Rows, grid: &Grid, query: &mut Query, r: usize, range: f64, out: &mut Vec<i32>) {
+fn rocks_near(rows: &Rows, grid: &Grid, query: &mut Query, r: usize, range: f64, most: i64, out: &mut Vec<i32>) {
     let view = View {
         body_ids: &rows.body_ids,
         positions: &rows.positions,
@@ -251,7 +268,7 @@ fn rocks_near(rows: &Rows, grid: &Grid, query: &mut Query, r: usize, range: f64,
         bolt_shooters: &[],
     };
     let mut work = Work { grid, query };
-    contact::statics_into(&view, &mut work, &[], rows.body_ids[r], rows.positions[r], ROCKS_NEAR, range, out);
+    contact::statics_into(&view, &mut work, &[], rows.body_ids[r], rows.positions[r], most, range, out);
 }
 
 // Those of `near` whose surface comes within `radius` plus the margin of the line from `at` along `velocity` for `look_s`,

@@ -1,22 +1,32 @@
-//! Asteroid fields as a whole, for the hulls too big to thread them (§22.22): such a ship keeps out of a field, and a
-//! course that leads through one goes round it as it goes round a station (`stations`, which takes the fields' boxes as hulls).
+//! Asteroid fields as a whole (§22.22). Every capital flies into and through a field and steers round its rocks one by one (`rocks`;
+//! by its cross-section, `bends`, where they lie close for its sphere). Only a field too dense for the hull it goes round whole, as it
+//! goes round a station (`stations`, which takes such fields' boxes as hulls).
 //!
-//! - **Which hulls.** One whose sphere, with its room, is wider than the usual space between the field's rocks; a smaller one flies
-//!   through and steers round rock by rock (`rocks`).
-//! - **Bound for a place inside** (the range it fights its enemy from, its post beside a charge): it goes to the field's edge
+//! - **Too dense** (`too_dense`): between two rocks in its way the hull's cross-section flies less far, on average, than the hull needs
+//!   to bend from one line onto the next.
+//! - **Bound for a place inside one** (the range it fights its enemy from, its post beside a charge): it goes to the field's edge
 //!   nearest that place instead and stays there, its guns and fighters doing the rest.
-//! - **Inside already:** bound for a place in the same field it stays; bound elsewhere it takes a short way out first.
-//! - **A way out of the fight that lies inside** (a gate, a point): it goes in, slowly where the rocks leave no line.
+//! - **Inside one already:** bound for a place in the same field it stays; bound elsewhere it takes a short way out first.
+//! - **A way out of the fight that lies inside one** (a gate, a point): it goes in, slowly where the rocks leave no line.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out. No randomness.
 use godot::builtin::{Basis, Vector3};
 
-use super::rocks::{PAD_M, bent_heading};
+use super::bends::stop_m;
+use super::gaps;
+use super::rocks::PAD_M;
 use crate::capital_helm::HelmSpec;
 use crate::rows::Rows;
 use crate::surface::{box_entry, from_body, into_body};
 use crate::v3::{add, col_a, col_b, col_c, dot, length, maxf, minf, normalized, scale, sub};
 
+/// The free run a hull needs between two rocks: so many of its own radii, and so much of the way it flies before it has stopped from
+/// `CRUISE_MPS`, on real retros and without.
+const NEEDS_RADII: f64 = 1.2;
+const NEEDS_STOPS: [f64; 2] = [0.3, 1.0];
+const CRUISE_MPS: f64 = 60.0;
+/// Rocks stand close to a sphere from this many times its width apart.
+const CLOSE: f64 = 1.5;
 /// Below this speed, m/s, it goes nowhere.
 const MOVING_MPS: f64 = 3.0;
 /// The room it keeps from the edge it waits at, as a share of the room it goes round with: past the line that counts as beside it.
@@ -31,7 +41,7 @@ const KEPT_SHARE: f64 = 0.85;
 const KEPT_COS: f32 = 0.97;
 
 /// A field of rocks that stay where they are: a box round all of them, its middle told from one rock's place (whose row says where
-/// the field is now), its axes and half sizes (World), and the usual space between two rocks, m.
+/// the field is now), its axes and half sizes (World), the usual space between two rocks, m, and their size.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Field {
     pub rock: i64,
@@ -39,12 +49,14 @@ pub struct Field {
     pub basis: Basis,
     pub half: [f64; 3],
     pub spacing_m: f64,
+    /// How big its rocks are: the root mean square of their radii, m.
+    pub rock_m: f64,
 }
 
 /// A field where it lies at this think.
 #[derive(Clone, Copy, Debug)]
 pub struct Placed<'a> {
-    field: &'a Field,
+    pub field: &'a Field,
     at: Vector3,
 }
 
@@ -56,10 +68,10 @@ pub struct Goal {
     pub must: bool,
 }
 
-/// The fields the ship on row `r` is too big to thread, where they lie: each by its rock's row (a rock is a row without a body, so
-/// it is looked up by its id).
-pub fn too_tight<'a>(fields: &'a [Field], rows: &Rows, r: usize) -> Vec<Placed<'a>> {
-    let wide = 2.0 * (rows.radii[r] + PAD_M);
+/// The fields whose rocks usually lie closer than the sphere of the ship on row `r`, where they lie: each by its rock's row (a rock
+/// is a row without a body, so it is looked up by its id).
+pub fn close<'a>(fields: &'a [Field], rows: &Rows, r: usize) -> Vec<Placed<'a>> {
+    let wide = CLOSE * 2.0 * (rows.radii[r] + PAD_M);
     let mut out = Vec::new();
     for field in fields.iter().filter(|f| wide > f.spacing_m) {
         if let Ok(k) = usize::try_from(rows.row_of_id(field.rock)) {
@@ -69,18 +81,29 @@ pub fn too_tight<'a>(fields: &'a [Field], rows: &Rows, r: usize) -> Vec<Placed<'
     out
 }
 
+/// Whether a field is too dense for the ship on row `r`, a hull of `spec`, to thread rock by rock: between two rocks in its way its
+/// cross-section flies less far, on average, than it needs to bend from one line onto the next. The shares are measured (T154.md).
+pub fn too_dense(spec: &HelmSpec, rows: &Rows, r: usize, field: &Field) -> bool {
+    let needs_m = NEEDS_RADII * rows.radii[r] + NEEDS_STOPS[usize::from(!spec.retros)] * stop_m(spec, CRUISE_MPS);
+    free_run_m(gaps::section(rows, r), field) < needs_m
+}
+
+// How far a hull reaching `wide` to its sides and `high` up and down flies through a field between two rocks in its way, m, on average.
+fn free_run_m((wide, high): (f64, f64), field: &Field) -> f64 {
+    let room = PAD_M + field.rock_m;
+    field.spacing_m * field.spacing_m * field.spacing_m / (4.0 * (wide + room) * (high + room))
+}
+
 /// Whether a place lies in one of `fields`, or within `room` m of it.
 pub fn stands_in(fields: &[Placed], at: Vector3, room: f64) -> bool {
     fields.iter().any(|f| f.outside_m(at) <= room)
 }
 
-/// The course (bow, velocity in the rows' frame, how far it goes) of the ship on row `r`, a hull of `spec` told `heading` and `wish`
+/// The course (bow, velocity in the rows' frame, how far it goes) of the ship on row `r` told `heading` and `wish`
 /// for `to_go` m, bound for `goal` if it has a place to go to: as told, but out of the `fields` it stands in and to the edge of
 /// one its goal lies in. A field it has to enter leaves `fields`. It closes on an edge at `most_mps`, settling over `arrive_s`;
 /// `previous` is the line it flies now.
-#[allow(clippy::too_many_arguments)]
 pub fn course(
-    spec: &HelmSpec,
     rows: &Rows,
     r: usize,
     fields: &mut Vec<Placed>,
@@ -113,8 +136,7 @@ pub fn course(
         let way = normalized(wish);
         let out = f.way_out(at, way, previous);
         if out != way {
-            let v = scale(out, mps as f32);
-            return (bent_heading(spec, heading, wish, v), v, f64::INFINITY);
+            return (out, scale(out, mps as f32), f64::INFINITY);
         }
     }
     (heading, wish, to_go)

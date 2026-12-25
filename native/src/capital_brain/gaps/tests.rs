@@ -60,6 +60,21 @@ fn at_a_walk_it_lies_as_told_and_stops_short_of_a_rock_beside_it() {
 }
 
 #[test]
+fn told_to_back_off_it_backs_and_does_not_fly_on_ahead() {
+    let spec = ship(1, true);
+    let astern = scale(AHEAD, -30.0);
+    for (z, held) in [(1700.0, false), (1000.0, true)] {
+        let mut sky = Sky::new(&[(1, ZERO, OURS, LONG)], std::slice::from_ref(&spec));
+        sky.rows.velocities[0] = scale(AHEAD, 25.0);
+        sky.rock(v(0.0, 0.0, z), 50.0);
+        let told = Told { heading: AHEAD, wish: astern, previous: Some(scale(AHEAD, 25.0)), to_go: f64::INFINITY };
+        let (bow, velocity) = through(&spec.helm, &sky.rows, &[1], 3600.0, 0, &told, 7).unwrap_or((AHEAD, astern));
+        assert_eq!(bow, AHEAD, "its bow stays on its enemy");
+        assert!(velocity.z >= 0.0 && (velocity.z < 15.0) == held, "as far as the rock astern leaves it: {velocity:?}");
+    }
+}
+
+#[test]
 fn it_does_not_swing_its_bow_into_a_rock() {
     let spec = ship(1, true);
     let mut sky = Sky::new(&[(1, ZERO, OURS, LONG)], std::slice::from_ref(&spec));
@@ -73,14 +88,20 @@ fn it_does_not_swing_its_bow_into_a_rock() {
 
 #[test]
 fn a_thin_hull_slides_out_from_between_rocks_beside_it() {
-    // Rocks before and behind it, and beside its thin beam four within the round its height sweeps: only up or down is free.
+    // Rocks before and behind it, and beside its thin beam at its bow, middle and stern some within the round its height sweeps: it can
+    // neither go on nor turn, and only a slide up or down is free.
     let spec = ship(1, true);
     let mut sky = Sky::new(&[(1, ZERO, OURS, [110.0, 281.0, 839.0])], std::slice::from_ref(&spec));
-    for (x, y, z, radius) in [(0.0, 0.0, -1300.0, 150.0), (0.0, 0.0, 1300.0, 150.0), (200.0, 200.0, 0.0, 30.0), (-200.0, 200.0, 0.0, 30.0),
-        (200.0, -200.0, 0.0, 30.0), (-200.0, -200.0, 0.0, 30.0)] {
-        sky.rock(v(x, y, z), radius);
+    let mut rocks = vec![(v(0.0, 0.0, -1100.0), 150.0), (v(0.0, 0.0, 1100.0), 150.0)];
+    for (x, y) in [(200.0, 200.0), (-200.0, 200.0), (200.0, -200.0), (-200.0, -200.0)] {
+        rocks.extend([-700.0, 0.0, 700.0].map(|z| (v(x, y, z), 30.0)));
+        // Above and below its bow and its stern: some way up it can go, but not pitch.
+        rocks.push((v(0.0, 2.4 * y, 3.5 * x), 60.0));
     }
-    let near: Vec<i32> = (1..=6).collect();
+    for &(p, radius) in &rocks {
+        sky.rock(p, radius);
+    }
+    let near: Vec<i32> = (1..=rocks.len() as i32).collect();
     let told = Told { heading: AHEAD, wish: scale(AHEAD, 40.0), previous: None, to_go: f64::INFINITY };
     let (_, velocity) = through(&spec.helm, &sky.rows, &near, 3600.0, 0, &told, 7).unwrap();
     assert!(velocity.y.abs() > 3.0, "{velocity:?}");

@@ -1,25 +1,28 @@
-//! A long hull among rocks that leave its sphere no clear line (§22.22): with a drive that pushes backward it slows so that it
-//! can stop short of the rock ahead, turns its bow onto a gap its hull fits, and goes on through it bow first.
+//! A long hull among rocks that leave its sphere no clear line (§22.22). At speed it bends its way between them (`bends`); where that
+//! finds no line and its drive pushes backward, it slows so that it can stop short of the rock ahead, turns its bow onto a gap its hull
+//! fits, and goes on through it bow first.
 //!
-//! - **What fits.** Flying bow first it needs its girth and a pad, not its length all round; what its bow and stern sweep while it
-//!   turns onto the gap has to be clear too. Where nothing fits it settles for less pad, down to none.
+//! - **What fits.** Flying bow first, level, it needs its cross-section and a pad, not its length all round; what its bow and stern sweep
+//!   while it turns onto the gap has to be clear too. Where nothing fits it settles for less pad, down to none.
 //! - **Which gap.** Its own way once that is open; bound for a place among the rocks, the gap that brings it nearest there; else the
 //!   one it flies while that stays open, the one nearest its way that runs on far enough, or the longest.
 //! - **How fast.** What its retros can stop in the free run ahead; it stops before it turns from one gap onto another. Coming on too
 //!   fast to stop short, it slides aside while it brakes, to the side that keeps it off the rocks longest.
-//! - **At a walk** (a fight, a post) it lies as it is told and slides, where neither the turn nor the slide meets a rock.
+//! - **At a walk, or told to move another way than its bow** (backing off in a fight, sliding to its post) it lies as it is told and slides,
+//!   where neither the turn nor the slide meets a rock.
 //!
 //! Engine-free (the guard in test_sim_core reads this file): plain rows and numbers in, plain numbers out. No randomness.
 use godot::builtin::{Basis, Vector3};
 
 use super::attitude::{nose, unit_or};
+use super::bends;
 use super::clear_shot::{between, turn_s};
 use super::rocks::{CONES_DEG, PAD_M};
 use super::stations::round;
 use crate::capital_helm::HelmSpec;
 use crate::rows::{Rows, Surface};
 use crate::surface::into_body;
-use crate::v3::{add, clampf, dot, length, length_squared, maxf, minf, normalized, scale, sub};
+use crate::v3::{UP, add, col_a, col_b, cross, dot, length, maxf, minf, normalized, scale, sub};
 
 /// The pads it tries, as shares of the rocks' pad, and the free run ahead that is far enough to settle for a gap, in its own radii.
 const PADS: [f64; 3] = [1.0, 0.5, 0.0];
@@ -32,6 +35,8 @@ const DRIFT_MPS: f64 = 3.0;
 /// Slow enough to turn on the spot, m/s, and to lie as it is told and slide.
 const TURNS_MPS: f64 = 6.0;
 const WALK_MPS: f64 = 15.0;
+/// Told to move further off its bow than this (cosine of 60 degrees) it is not to fly bow first.
+const BOW_FIRST_COS: f32 = 0.5;
 /// How fast it slides aside at most while it brakes, m/s.
 const DODGE_MPS: f64 = 25.0;
 /// Two ways this near each other lead into the same pocket (cosine of 30 degrees).
@@ -40,6 +45,8 @@ const SAME_COS: f32 = 0.866;
 const BRAKE_SHARE: f64 = 0.7;
 /// The steps a turn's sweep is looked at in, rad (8 degrees).
 const SWEEP_RAD: f64 = 0.14;
+/// The furthest it turns at once (cosine of 135 degrees): nearer to right about the helm may go another way round than the one looked at.
+const ABOUT_COS: f32 = -0.707;
 /// The steps a slide is looked at in, m, and a stop, s; how far a slide is looked along, m, and how long a stop, s.
 const SLIDE_STEP_M: f64 = 60.0;
 const STOP_STEP_S: f64 = 1.5;
@@ -53,9 +60,11 @@ const WEDGED_M: f64 = 300.0;
 /// and to be kept.
 const NEARER: f64 = 0.3;
 const KEPT_NEARER: f64 = 0.05;
+/// An axis nearer to straight up or down than this (cosine) has no level.
+const NO_LEVEL_COS: f32 = 0.94;
 const GIVE_M: f64 = 0.1;
 /// A velocity too small to move it, m/s, that says which gap it turns onto at the next think.
-const HINT_MPS: f32 = 0.01;
+pub(super) const HINT_MPS: f32 = 0.01;
 
 /// What the ship is told: its bow (World, unit; zero: as it lies), its velocity (the rows' frame), the line it flies now, and how far
 /// it goes, m (infinite when it flies on).
@@ -75,17 +84,24 @@ pub fn through(spec: &HelmSpec, rows: &Rows, near: &[i32], range_m: f64, r: usiz
     let (own_mps, wish_mps) = (f64::from(length(own)), f64::from(length(told.wish)));
     let heading = unit_or(told.heading, bow);
     let aside = maxf(minf(minf(spec.cap.a_rcs_x, spec.cap.a_rcs_y), spec.cap.a_retro), 1e-3);
-    if maxf(own_mps, wish_mps) <= WALK_MPS {
+    let way = unit_or(told.wish, bow);
+    if maxf(own_mps, wish_mps) <= WALK_MPS || wish_mps > DRIFT_MPS && dot(heading, way) < BOW_FIRST_COS {
         let lies = if hull.turns_clear(heading, SLIDE_PAD_M) { heading } else { bow };
-        let way = unit_or(told.wish, bow);
         let most = stops(aside, hull.slides_m(way));
         if lies == heading && wish_mps <= most {
             return None;
         }
         return Some((lies, scale(way, minf(wish_mps, most) as f32)));
     }
-    let way = unit_or(told.wish, bow);
     let kept = told.previous.filter(|v| f64::from(length(*v)) > 0.0).map(normalized);
+    if own_mps > WALK_MPS || told.previous.is_none_or(|v| f64::from(length(v)) > WALK_MPS) {
+        if let Some(found) = bends::onto(spec, &hull, own, (way, wish_mps, told.to_go), kept, range_m, tie_hash) {
+            return Some(found);
+        }
+        if !spec.retros {
+            return Some(bends::longest(spec, &hull, own, way, wish_mps, kept, tie_hash));
+        }
+    }
     let (gap, free_m) = hull.gap(way, told.to_go, kept, range_m, tie_hash);
     // At the end of a pocket it backs out, or slides off to where it has a gap.
     if free_m < WEDGED_M && own_mps <= WALK_MPS {
@@ -108,6 +124,16 @@ pub fn through(spec: &HelmSpec, rows: &Rows, near: &[i32], range_m: f64, r: usiz
     Some((gap, scale(gap, HINT_MPS)))
 }
 
+/// How far the hull on row `r` reaches to its sides and up and down from its middle, m.
+pub(super) fn section(rows: &Rows, r: usize) -> (f64, f64) {
+    let long = rows.radii[r];
+    rows.surface(r).map_or((long, long), |surface| {
+        let (middle, half) = box_round(surface);
+        let reach = |k: usize| minf(middle[k].abs() + half[k], long);
+        (reach(0), reach(1))
+    })
+}
+
 // The middle and half sizes of the box round a hull's volumes, in its own axes, m.
 fn box_round(surface: &Surface) -> ([f64; 3], [f64; 3]) {
     let mut ends = [(f64::INFINITY, f64::NEG_INFINITY); 3];
@@ -125,6 +151,19 @@ fn box_round(surface: &Surface) -> ([f64; 3], [f64; 3]) {
     (ends.map(|(low, high)| 0.5 * (low + high)), ends.map(|(low, high)| 0.5 * (high - low)))
 }
 
+// The side and top of a hull lying level along `axis`, none where that points nearly up or down.
+fn level_on(axis: Vector3) -> Option<(Vector3, Vector3)> {
+    if dot(axis, UP).abs() > NO_LEVEL_COS {
+        return None;
+    }
+    let side = normalized(cross(axis, UP));
+    Some((side, cross(side, axis)))
+}
+
+fn root(a: f64, b: f64) -> f64 {
+    (a * a + b * b).sqrt()
+}
+
 // The speed `accel` can stop in `free_m`.
 fn stops(accel: f64, free_m: f64) -> f64 {
     (2.0 * BRAKE_SHARE * accel * maxf(free_m, 0.0)).sqrt()
@@ -132,21 +171,24 @@ fn stops(accel: f64, free_m: f64) -> f64 {
 
 // A rock near the ship: where it lies from its middle, its radius, and how near the hull is to it now, m. The round the hull is taken
 // for is wider than the hull, so one it seems to touch already only counts when it comes nearer.
-struct Rock {
+pub(super) struct Rock {
     p: Vector3,
     radius: f64,
     now: f64,
 }
 
-struct Hull {
+pub(super) struct Hull {
     rocks: Vec<Rock>,
     basis: Basis,
-    bow: Vector3,
+    pub bow: Vector3,
     long: f64,
-    girth: f64,
+    pub girth: f64,
     /// The box round it as it lies: its middle and half sizes, in its own axes.
     middle: [f64; 3],
     half: [f64; 3],
+    /// How far it reaches to its side and up, m, held level (a detour is flown level) or rolled as it lies, whichever is more.
+    wide: f64,
+    high: f64,
 }
 
 impl Hull {
@@ -154,7 +196,9 @@ impl Hull {
         let long = rows.radii[r];
         let girth = rows.surface(r).map_or(long, |s| minf(s.girth, long));
         let (middle, half) = rows.surface(r).map_or(([0.0; 3], [girth, girth, long]), box_round);
-        let mut hull = Hull { rocks: Vec::with_capacity(near.len()), basis: rows.bases[r], bow: nose(&rows.bases[r]), long, girth, middle, half };
+        let (basis, bow, rocks) = (rows.bases[r], nose(&rows.bases[r]), Vec::with_capacity(near.len()));
+        let mut hull = Hull { rocks, basis, bow, long, girth, middle, half, wide: girth, high: girth };
+        (hull.wide, hull.high) = hull.profile();
         for &j in near {
             let (p, radius) = (sub(rows.positions[j as usize], rows.positions[r]), rows.radii[j as usize]);
             let now = hull.room(hull.bow, p, radius) - GIVE_M;
@@ -231,27 +275,65 @@ impl Hull {
         })
     }
 
-    // How far it flies bow first along `line` before its hull, `pad` wider than it is, meets a rock, m.
-    fn free_m(&self, line: Vector3, pad: f64) -> f64 {
+    /// How far it flies bow first along `line` before its hull, `pad` wider than it is, meets a rock, m.
+    pub fn free_m(&self, line: Vector3, pad: f64) -> f64 {
+        self.free_from_m(Vector3::ZERO, line, pad)
+    }
+
+    /// The same from the place `off` its own.
+    pub fn free_from_m(&self, off: Vector3, line: Vector3, pad: f64) -> f64 {
+        let level = level_on(line);
         self.rocks.iter().fold(f64::INFINITY, |free, rock| {
-            let along = f64::from(dot(rock.p, line));
-            let wide = maxf(self.girth + rock.radius + minf(pad, rock.now), 0.0);
-            let off_sq = f64::from(length_squared(rock.p)) - along * along;
-            if along < 0.0 || off_sq >= wide * wide {
+            let p = sub(rock.p, off);
+            let along = f64::from(dot(p, line));
+            let pad = minf(pad, rock.now);
+            if along < 0.0 || self.across(sub(p, scale(line, along as f32)), level) - rock.radius >= pad {
                 return free;
             }
-            minf(free, maxf(along - (wide * wide - off_sq).sqrt() - self.long, 0.0))
+            minf(free, maxf(along - maxf(rock.radius + pad, 0.0) - self.long, 0.0))
         })
     }
 
-    // How near its hull lying along `axis` comes to a rock at `p` of `radius`, m.
+    /// Whether its hull lying along `axis`, `off` its place, clears every rock by `pad` (or as it clears it now).
+    pub fn clears(&self, axis: Vector3, off: Vector3, pad: f64) -> bool {
+        self.rocks.iter().all(|rock| self.room(axis, sub(rock.p, off), rock.radius) >= minf(pad, rock.now))
+    }
+
+    // How near its hull lying along `axis`, level, comes to a rock at `p` of `radius`, m (negative: how deep it lies in it).
     fn room(&self, axis: Vector3, p: Vector3, radius: f64) -> f64 {
-        let along = clampf(f64::from(dot(p, axis)), -self.long, self.long);
-        f64::from(length(sub(p, scale(axis, along as f32)))) - radius - self.girth
+        let along = f64::from(dot(p, axis));
+        let across = self.across(sub(p, scale(axis, along as f32)), level_on(axis));
+        let past = along.abs() - self.long;
+        let near = if past > 0.0 { root(maxf(across, 0.0), past) } else { across };
+        near - radius
+    }
+
+    // How far a place `q` off its axis (square to it) lies outside its cross-section, m, `level` its side and top; without one (an
+    // axis that points up or down) it is round.
+    fn across(&self, q: Vector3, level: Option<(Vector3, Vector3)>) -> f64 {
+        let Some((side, top)) = level else {
+            return f64::from(length(q)) - self.girth;
+        };
+        let (x, y) = (f64::from(dot(q, side)).abs() - self.wide, f64::from(dot(q, top)).abs() - self.high);
+        if x > 0.0 && y > 0.0 { root(x, y) } else { maxf(x, y) }
+    }
+
+    // How far it reaches to its side and up, held level or as it lies, whichever is more, m.
+    fn profile(&self) -> (f64, f64) {
+        let Some((side, top)) = level_on(self.bow) else {
+            return (self.girth, self.girth);
+        };
+        let reach = [0, 1].map(|k| self.middle[k].abs() + self.half[k]);
+        let own = [col_a(&self.basis), col_b(&self.basis)];
+        let rolled = |to: Vector3| (0..2).map(|k| f64::from(dot(own[k], to)).abs() * reach[k]).sum::<f64>();
+        (minf(maxf(reach[0], rolled(side)), self.girth), minf(maxf(reach[1], rolled(top)), self.girth))
     }
 
     // Whether its bow and stern clear every rock, by `pad`, as it turns onto `line`; it comes no nearer to one it is as near to already.
     fn turns_clear(&self, line: Vector3, pad: f64) -> bool {
+        if dot(self.bow, line) < ABOUT_COS {
+            return false;
+        }
         let steps = (between(self.bow, line) / SWEEP_RAD).ceil().max(1.0) as i64;
         let reach = self.long + self.girth + pad;
         self.rocks.iter().filter(|rock| f64::from(length(rock.p)) < reach + rock.radius).all(|rock| {
@@ -259,8 +341,7 @@ impl Hull {
             (1..=steps).all(|k| {
                 let part = k as f32 / steps as f32;
                 let axis = add(scale(self.bow, 1.0 - part), scale(line, part));
-                // Dead astern the mean of the two is nothing: no turn is known to be clear then.
-                f64::from(length(axis)) > 0.05 && self.room(normalized(axis), rock.p, rock.radius) >= least
+                self.room(normalized(axis), rock.p, rock.radius) >= least
             })
         })
     }

@@ -28,8 +28,9 @@ const RETROS_FULL: f64 = 1.0;
 const RETROS_WEAK: f64 = 2.0;
 /// `capital_set_tuning`'s numbers, in `Tuning`'s field order, the fighters' runs (`RunTuning`) last.
 pub const TUNING_LEN: usize = 22;
-/// Numbers per field in `set_rock_fields`: its middle off its rock (3), its x, y and z axes (9), half sizes (3), the space between rocks (m).
-pub const FIELD_LEN: usize = 16;
+/// Numbers per field in `set_rock_fields`: its middle off its rock (3), its x, y and z axes (9), half sizes (3), the space between rocks and
+/// their size (m).
+pub const FIELD_LEN: usize = 17;
 /// `FlightBatch`'s command layout per ship.
 const CMD_SCALARS: usize = 4;
 const CMD_VECTORS: usize = 6;
@@ -212,6 +213,7 @@ impl ScsSimCore {
             basis: Basis::from_cols(v3(f, 3), v3(f, 6), v3(f, 9)),
             half: [f[12], f[13], f[14]],
             spacing_m: f[15],
+            rock_m: f[16],
         }));
         true
     }
