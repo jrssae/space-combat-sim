@@ -89,7 +89,9 @@ func _engines(cap: CapitalShip) -> Array:
 func _assert_shown(cap: CapitalShip, level: float, what: String) -> void:
 	var nodes: Array[MeshInstance3D] = _lit_nodes(cap)
 	# The Primus's throats are too deep in for its far mesh to show their paint: there its bright hearts are the light.
-	assert_eq(nodes.size(), 1 if cap.tip_lights != null and cap.tip_lights.has_drive() else 2, "%s: the hull and its far mesh" % what)
+	var far: int = nodes.filter(cap.hull_piece.is_far_level).size()
+	assert_eq(far, 0 if cap.tip_lights != null and cap.tip_lights.has_drive() else 1, "%s: the far mesh" % what)
+	assert_gt(nodes.size() - far, 0, "%s: the hull, or those of its sections that hold a part of the drive" % what)
 	for node: MeshInstance3D in nodes:
 		var shown: Vector4 = node.get_instance_shader_parameter(DriveLight.LEVELS)
 		for i: int in _engines(cap).size():
