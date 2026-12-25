@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import numpy as np
 
 from ..core.geometry import Mesh, unit
-from . import ea_cockpit_kit as kit
 from ..core.portable_math import hypot
+from . import ea_cockpit_kit as kit
 from .cockpit import CockpitSpec, _Shell
 from .ea_cockpit_kit import face, paint, rect, wall
 from .ea_shuttle_cabin import EYE, HOOD_MOUTH_Z, HOOD_PANE, SLOT_FLOOR, SLOT_Z

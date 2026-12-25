@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..core.portable_math import hypot
 from . import capital as cp
 from . import capital_bays as bays
-from ..core.portable_math import hypot
 from .isa_whitestar_bay import split
 
 NAME = "bay_aft"

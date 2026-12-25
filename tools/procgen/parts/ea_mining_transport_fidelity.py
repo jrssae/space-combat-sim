@@ -14,9 +14,9 @@ import numpy as np
 
 from tools.refview.sections import SectionPlane, cut_segments
 
+from ..core.portable_math import hypot
 from . import ea_mining_transport as ship
 from . import ea_mining_transport_source as source
-from ..core.portable_math import hypot
 
 ALL = (-185.0, 185.0, -185.0, 185.0)
 

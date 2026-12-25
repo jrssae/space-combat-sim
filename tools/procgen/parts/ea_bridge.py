@@ -13,8 +13,8 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from ..core.geometry import Mesh, unit
-from . import ea_cockpit_kit as kit
 from ..core.portable_math import hypot
+from . import ea_cockpit_kit as kit
 from .cockpit import CockpitSpec, _Shell
 from .ea_cockpit_kit import Place, face, paint, rect, wall
 from .narn_frazi_cockpit import _inset, _Panel

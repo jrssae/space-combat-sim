@@ -22,10 +22,10 @@ import numpy as np
 from ..core import collision as col
 from ..core import organic, sdf
 from ..core.mesh import Material, Mesh
+from ..core.portable_math import hypot
 from . import capital as cp
 from . import drakh_carrier_body as body
 from . import drakh_carrier_guns as guns
-from ..core.portable_math import hypot
 
 LENGTH_M = body.LENGTH_M
 MESH_CELL_M = 8.0  # the grid the body's skin is cut on
