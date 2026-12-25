@@ -371,6 +371,8 @@ func run_gate(args: Dictionary) -> ConsoleResult:
 				return ConsoleResult.failure("gate open <arrival|departure>")
 			var dir: JumpVortex.Direction = JumpVortex.Direction.ARRIVAL if StringName(str(option)) == &"arrival" \
 					else JumpVortex.Direction.DEPARTURE
+			if g.is_shut():
+				return ConsoleResult.failure("the gate is out of action for %.0f s" % g.out_left_s())
 			if not g.open_vortex(dir, float(args.get(&"hold_s", CONSOLE_HOLD_S))):
 				return ConsoleResult.failure("the vortex is %s for %s; one direction per opening" % [g.vortex.phase_name(),
 						g.vortex.direction_name()])

@@ -147,6 +147,18 @@
   "_doc": "A capital's parts with two poses (CapitalPoses): open, and closed while it fights or a craft docks with it. calm_s: how long after the last sign of a fight they open again, s.",
   "calm_s": 10.0
  },
+ "jump_collapser": {
+  "_doc": "The ball of energy the big Shadow hulls fire into an enemy's jump point or gate vortex (JumpCollapser): fired within range_m of the mouth, after charge_s of growing, at speed_mps; the vortex collapses fuse_s after the hit, and a gate is out of action for gate_out_s. What it destroys is thrown outward at throw_mps. The skin's veins fade over vein_fade_s once the ball is away. ball_radius_m: its bright core.",
+  "hulls": ["shadow_battlecrab", "shadow_battlecrab_1500", "shadow_battlecrab_2000"],
+  "range_m": 9000.0,
+  "fuse_s": 2.0,
+  "gate_out_s": 30.0,
+  "charge_s": 2.0,
+  "speed_mps": 1000.0,
+  "vein_fade_s": 2.0,
+  "throw_mps": 150.0,
+  "ball_radius_m": 15.0
+ },
  "jump_facing": {
   "_doc": "M9.6-T14 (Q14): which way a hull faces as it crosses a jumpgate's plane, its jump-facing axis held within 5 degrees of the gate's axis. Every hull goes through nose first (forward) but those listed under reverse, which go through tail first (the Vorlons).",
   "reverse": ["vorlon_destroyer", "vorlon_heavy_cruiser", "vorlon_fighter"]

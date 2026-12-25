@@ -95,6 +95,22 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   whatever is still inside; while ships that followed it (a carrier's craft) are in its funnel it holds for them
   (`JumpVortex.craft_until_s`, `CarrierJumps`). An opener on its way down its own funnel is in range however deep the funnel. A craft whose time is up
   before the mouth is let off (`JumpVortex.let_off`): it keeps clear, and the close spares it. Gates are exempt: their vortex closes by its timing and waits for its ships (T22).
+- **Shot down from outside** (Q224, Q347; `JumpCollapser`, `src/capital/jump_collapser.gd`, a child of `World` in every flight scene): the big Shadow
+  hulls (`jump_collapser` in `capitals.json`: who, 9 km, 2 s, 30 s, and the ball's speed, growth and size) fire a slow ball of energy into an
+  enemy's way out. Four times a second each AI-flown hull that is fit and not told to hold its fire looks for a departure point an enemy holds,
+  or a gate's vortex with an enemy `CLEARED`, none that a friend uses; one ball is spent on an opening, whoever fires it, and only if it can be
+  there in time. `CollapseShot` runs its stages: it grows at the `collapse_ball` mark while the veins light up, waits until the funnel will be
+  open as it arrives, flies in round the opener (`BallPath`), sinks down the throat, and the opening collapses.
+  - The hit dooms the opening (`VortexTiming.doom`), and `JumpVortex.left_s` and `JumpRun.left_s` count down to it, so no fleet ship, friend or
+    craft is sent in anymore. A computer ship on its way in whose drift, brakes and side thrust take it out of reach by then
+    (`CollapseZone.can_get_clear`) is let go as one that comes too late is (`on_stay`), a capital held on its way out until it is over; any other goes on in.
+  - The collapse destroys whoever's ship is in the funnel, has a part of its hull in it, or has its middle within a mouth radius (`CollapseZone.catches`),
+    by `Damageable.kill`, and sets its speed outward from the mouth just before, which its pieces take over. One already through lives.
+  - A gate's vortex goes the same way; the gate stays, shut from the hit until 30 s after the collapse (`Jumpgate.is_shut`, `out_until_s`): it opens
+    for nobody, its line waits (`GateTraffic`), and only a ship that could not stop short goes on in (`goes_on`). The player on the run-in gets the
+    controls back (`GatePlayerLine.why_off`); one who is through already comes back out all the same.
+  - The HUD: `JUMP POINT COLLAPSING — BREAK OFF` within three mouth radii of it or on the way in (`VortexHazard.warning`); `GATE: OUT OF ACTION, n S` with that
+    gate targeted. Console: `collapser`.
 - **Raids and missions, by data.** A mission spawn says `arrival: "jump"` with `via: "carrier"` or `via: "gate"` (`arrival: "gate"`
   is the same as `via: "gate"`; a `jump` with no `via` is only for a capable ship, else an error), and optionally
   `carrier: {"class", "then"}`. An encounter pools file has `via: {"raid": "carrier" | "gate"}` and `carrier`; its `gate` share still

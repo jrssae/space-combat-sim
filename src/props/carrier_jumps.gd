@@ -87,6 +87,7 @@ var carriers_disabled: int = 0
 var _runs: Array[CarrierRun] = []
 var _wrecks: Array[CapitalBody] = []  # hulks whose raids are over: back to the pool once they are destroyed
 var _departures: Array[Dictionary] = []  # {body, point, on_through, z, on_mouth, on_stay}
+var departures: Array[Dictionary] = _departures  # the same list, for `JumpCollapser`: an entry's `until_s` set to 0 lets its ship go
 var _crossed: Dictionary = {}  # points whose opener has crossed their mouth
 var _due: Array[Dictionary] = []  # calls to make later: {at_s, call}
 var _world: WorldFrame = null

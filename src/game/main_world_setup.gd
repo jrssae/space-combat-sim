@@ -311,6 +311,7 @@ func setup_perf() -> PerfProbe:
 	CapitalBeams.attach(world)  # their beams fire here, and its `beam` console is in every flight scene
 	CapitalGuns.attach(world)  # their guns and launchers fire here, and its `gun` console is in every flight scene
 	CapitalBrains.attach(world).calls.by_default = not _is_mission  # their brains think here, and its `capbrain` console is in every flight scene
+	JumpCollapser.attach(world)  # the Shadows' shot into a jump point, and its `collapser` console is in every flight scene
 	_cast.spawn_capitals()
 	services.fleets = FleetSpawner.attach(services)  # its `fleet` console is in every flight scene
 	for entry: Dictionary in _cast.fleets:

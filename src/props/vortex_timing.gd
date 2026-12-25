@@ -56,6 +56,8 @@ var hold_s: float = DEFAULT_HOLD_S
 var close_from_s: float = open_at_s + DEFAULT_HOLD_S
 ## The opening collapsed (M6-T23): straight into its closing flash, whatever phase it was in.
 var collapsed: bool = false
+## The age at which a hit from outside collapses it (INF: nothing hit it).
+var doomed_at_s: float = INF
 ## A ship's own point: its lead-in shows the small star, and the flash swells to a late peak.
 var spark: bool = false
 
@@ -82,6 +84,7 @@ func reset(p_hold_s: float = DEFAULT_HOLD_S, p_lead_s: float = 0.0, p_spark: boo
 	hold_s = maxf(p_hold_s, 0.0)
 	close_from_s = open_at_s + hold_s
 	collapsed = false
+	doomed_at_s = INF
 
 
 ## Which part of the opening `age_s` falls in.
@@ -146,6 +149,17 @@ func extend(age_s: float, by_s: float) -> void:
 func close_now(age_s: float) -> void:
 	if age_s < close_from_s:
 		close_from_s = maxf(age_s, open_at_s)
+
+
+## Something hit it at `age_s` that collapses it `in_s` later; a second hit changes nothing.
+func doom(age_s: float, in_s: float) -> void:
+	if doomed_at_s == INF:
+		doomed_at_s = age_s + in_s
+
+
+## Whether it was hit and is about to collapse.
+func is_doomed() -> bool:
+	return doomed_at_s < INF and not collapsed
 
 
 ## Collapses it at `age_s` (its opener lost it, M6-T23): no fold, the closing flash at its peak at once.

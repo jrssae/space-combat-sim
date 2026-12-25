@@ -23,6 +23,8 @@ const DESTROYED: StringName = &"opener_destroyed"
 const DISABLED: StringName = &"opener_disabled"
 const OUT_OF_RANGE: StringName = &"out_of_range"
 const OPENER_THROUGH: StringName = &"opener_through"
+## A battlecrab's ball hit it (`JumpCollapser`).
+const SHOT: StringName = &"shot"
 
 
 ## The hold range for a ship of `length_m`, or `override_m` when its type sets one. A hull that opens its point at its own anchor,

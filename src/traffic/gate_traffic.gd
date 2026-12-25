@@ -117,7 +117,8 @@ func step_arrivals(control: TrafficControl) -> void:
 		return
 	if gate.vortex.open_in_s(JumpVortex.Direction.ARRIVAL) == INF and not _departure_first(control) \
 			and (_order.arrival_wins or not line.way_out_taken(control)):  # a waiting capital leaves its way out first
-		gate.open_vortex(JumpVortex.Direction.ARRIVAL)  # refused while a departure runs: tried again next tick
+		# The player in the black comes back out even of a gate that is out of action.
+		gate.open_vortex(JumpVortex.Direction.ARRIVAL, VortexTiming.DEFAULT_HOLD_S, _order.arrival_wins)  # refused while a departure runs: tried again next tick
 
 
 func let_go(_control: TrafficControl, entry: Dictionary) -> void:
@@ -144,7 +145,8 @@ func _step_departures(control: TrafficControl) -> void:
 	var entries: Array[Dictionary] = control.departures()
 	if entries.is_empty() or gate.vortex == null:
 		return
-	var first: bool = arrival_first(control)
+	var shut: bool = gate.is_shut()
+	var first: bool = arrival_first(control) or shut
 	line.step(control, first)
 	var axis: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
 	for entry: Dictionary in entries:
@@ -157,7 +159,8 @@ func _step_departures(control: TrafficControl) -> void:
 		var ticket: TrafficTicket = TrafficControl.ticket_of_entry(entry)
 		# One paced to trail its group's leader keeps its line-up, held short: the leader waits out the arrival too.
 		var paced: bool = float(entry.get("at_mouth_s", -1.0)) >= 0.0
-		if (first or ticket.line_no > 0 and not line.has_way(entry)) and not (paced and line.has_way(entry)):
+		if (first or ticket.line_no > 0 and not line.has_way(entry)) and not (paced and line.has_way(entry) and not shut) \
+				and not (shut and goes_on(entry)):
 			_hold_back(control, entry, ship)
 			continue
 		entry.erase("place")
@@ -210,6 +213,17 @@ func _step_departures(control: TrafficControl) -> void:
 	_hold_for_groups(control)
 	if control.departures().is_empty() and gate.vortex.direction == JumpVortex.Direction.DEPARTURE and gate.vortex.passing == 0:
 		gate.vortex.close()
+
+
+## Whether `entry`'s ship flies on into a vortex that is about to collapse: it could no longer stop short of it when it was hit. Every other
+## ship breaks off and waits.
+func goes_on(entry: Dictionary) -> bool:
+	if not gate.vortex.is_passable_for(JumpVortex.Direction.DEPARTURE):
+		return false
+	if entry.get("hit_opening", -1) != gate.vortex.openings:
+		entry["hit_opening"] = gate.vortex.openings
+		entry["goes_on"] = GateDepartureOrder.committed(gate, entry)
+	return bool(entry["goes_on"])
 
 
 # A group's opening is held for the rest of it, at most `GateJump.FOLLOW_WINDOW_S` past its leader's crossing (Q11). After that

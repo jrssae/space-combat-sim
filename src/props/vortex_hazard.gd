@@ -12,6 +12,8 @@ extends RefCounted
 const HULL_SHARE: float = 1.0
 ## What the HUD says to a pilot sitting in a vortex about to form.
 const WARNING: String = "JUMP POINT OPENING — CLEAR THE MOUTH"
+## And to one near a point that is about to collapse, or on its way into it.
+const COLLAPSING: String = "JUMP POINT COLLAPSING — BREAK OFF"
 ## The bodies that can be caught: ships of every kind.
 const MASK: int = CollisionLayers.PLAYER | CollisionLayers.FIGHTER | CollisionLayers.CAPITAL
 
@@ -87,7 +89,8 @@ static func caught(vortex: JumpVortex) -> Array[RigidBody3D]:
 	return out
 
 
-## The HUD's warning for `ship` sitting in a vortex about to form ("" when it is in none), the ship's own jump aside.
+## The HUD's warning for `ship` near a vortex about to collapse, its own way out too, or sitting in one about to form, its own jump aside ("" for
+## neither).
 static func warning(ship: Node3D, tree: SceneTree) -> String:
 	if ship == null or tree == null:
 		return ""
@@ -98,6 +101,9 @@ static func warning(ship: Node3D, tree: SceneTree) -> String:
 	var radius: float = damageable.bounding_radius if damageable != null else 0.0
 	for node: Node in tree.get_nodes_in_group(JumpVortex.GROUP):
 		var vortex := node as JumpVortex
+		if vortex != null and vortex.is_active() and vortex.timing.is_doomed() and (vortex.spares(ship) \
+				or CollapseZone.is_near(vortex.fit, vortex.true_frame().affine_inverse() * ship.global_position, CollapseZone.WARN_RADII)):
+			return COLLAPSING
 		if vortex == null or not vortex.is_forming() or vortex.spares(ship):
 			continue
 		if inside(vortex.fit, vortex.true_frame().affine_inverse() * ship.global_position, radius):
