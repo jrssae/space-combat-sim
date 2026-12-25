@@ -222,6 +222,8 @@ func reset_to(xform: Transform3D) -> void:
 	if capital.surfaces.core == null or capital.process_mode == Node.PROCESS_MODE_DISABLED:
 		_bring_back(xform)
 	weapons.switch_off()
+	if capital.poses != null:
+		capital.poses.reset()
 	capital.transform = xform
 	for rotor: CapitalRotor in capital.rotors:
 		rotor.snap()

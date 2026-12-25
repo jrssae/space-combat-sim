@@ -44,14 +44,7 @@ var size: float = 1.0
 var _parked_owners := PackedInt32Array()
 
 
-## A rotor for `cap` from manifest piece `entry` (named `p_name`) and its sections' `shapes` and `volumes`.
-static func make(cap: CapitalShip, p_name: String, entry: Dictionary, shapes: Array[Dictionary], volumes: Array[HitShape]) -> CapitalRotor:
-	var rotor := CapitalRotor.new()
-	rotor.setup(cap, p_name, entry, shapes, volumes)
-	return rotor
-
-
-## Makes this body the piece `make` was asked for.
+## Makes this body `cap`'s manifest piece `entry` (named `p_name`), with its sections' `shapes` and `volumes`.
 func setup(cap: CapitalShip, p_name: String, entry: Dictionary, shapes: Array[Dictionary], volumes: Array[HitShape]) -> void:
 	name = "Rotor_%s" % p_name.to_pascal_case()
 	capital = cap
@@ -121,6 +114,16 @@ func take(turn: float, near: bool, pose: Transform3D) -> void:
 ## Whether its ship is shrunk in a jump vortex, its body out of play.
 func is_folded() -> bool:
 	return size != 1.0
+
+
+## Whether it turns by itself, so far away it is drawn at its own turn (a gun is drawn as its mount aims it).
+func turns() -> bool:
+	return spin_rad_s != 0.0
+
+
+## Every place a point `p` of its frame can be while it turns, in the ship's frame; empty for one that goes all the way round.
+func places_of(_p: Vector3) -> PackedVector3Array:
+	return PackedVector3Array()
 
 
 ## Tells `core` how it stands on its ship when it is more than a drum on its axle (piece `index` of the ship's body `body_id`).

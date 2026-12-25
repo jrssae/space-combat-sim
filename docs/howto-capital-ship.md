@@ -456,14 +456,15 @@ What went wrong before, each with its evidence (the Omega's T68, Babylon 5, the 
 ## 16. Game side: the hull on the framework
 
 `CapitalShip.create` builds everything from the manifest and the spec (`CapitalAssembly`); a hull needs no class of its own,
-and raid and mission code read `CapitalBody`, never a hull class. Rules the strike carrier's move off its stand-in paid for
-(M10-T122; the evidence is in the pitfalls page):
+and raid and mission code read `CapitalBody`, never a hull class. Rules the strike carrier paid for (M10-T122; evidence in
+the pitfalls page):
 
 - **No retros: give it side thrusters** (`rcs_force_max`), or it cannot weave or line up on a gate; it turns about to brake.
 - **Cradles** (`cradles[]`, each naming its damage section) become `ship.pads`; outside a raid `CarrierComplement` fills
   them. `"hangar": false` in a scenario empties bays and cradles.
-- **A hulk is a kill** for a raid and a mission; the wreck stays in play.
+- **A hulk is a kill** for a raid or a mission; the wreck stays.
 - **Healing:** add the hull to `healing.hulls`.
+- **Parts that open and close, beams that meet, a second paint:** data only (§22.31).
 - **Seed by the display name,** never the node name.
-- **Tests:** a capital far from the player waits in the low-attention tier (its children do not tick); a new `class_name`
-  needs `--import`; let an arrival's braking turn finish before measuring.
+- **Tests:** a capital far from the player waits in the low-attention tier (no child ticks); a new `class_name`
+  needs `--import`; let an arrival's turn end first.

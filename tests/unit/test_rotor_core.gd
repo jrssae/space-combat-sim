@@ -10,6 +10,7 @@ const ROTORS_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::{Ba
 		"use crate::rows::FarPart;", "use crate::v3::"]
 ## What would work out a turning piece's tick in GDScript, in the files that place or drive one.
 const ROTOR_SCRIPTS: Array[String] = ["res://src/capital/capital_rotor.gd", "res://src/capital/capital_gun_pair.gd",
+		"res://src/capital/capital_posed_part.gd",
 		"res://src/capital/capital_rotor_rows.gd", "res://src/capital/capital_ship.gd", "res://src/capital/capital_flight.gd",
 		"res://src/ai/tier_parking.gd", "res://src/rendering/far_hull_look.gd"]
 const ROTOR_TICK_PATTERNS: Array[String] = ["spin_rad_s\\s*\\*\\s*_?delta", "\\bangle\\s*(\\+=|=\\s*(fposmod|wrapf|angle\\b))",

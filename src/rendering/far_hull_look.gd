@@ -71,7 +71,7 @@ static func of_capital(ship: CapitalShip, p_glow: FarHullBatch.Glow, hulls: FarH
 		look.hull_swap = look._add_piece(ship.hull_piece, -1, 0.0, hulls)
 	for i: int in ship.rotors.size():
 		apart.append(ship.rotors[i].visual_pivot)
-		if ship.rotors[i].spin_rad_s != 0.0:
+		if ship.rotors[i].turns():
 			var turning: CapitalRotor = ship.rotors[i]
 			look._sections.append(i)
 			for child: Node in turning.visual_pivot.get_children():

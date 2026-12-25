@@ -58,8 +58,13 @@ static func of_capital(ship: CapitalShip) -> GateFit:
 		for child: Node in rotor.get_children():
 			if child is CollisionShape3D:
 				for p: Vector3 in corners(child as CollisionShape3D):
+					var places: PackedVector3Array = rotor.places_of(p)
+					for at: Vector3 in places:
+						points.append(Vector2(at.x, at.y))
+					if not places.is_empty():
+						continue
 					reach = maxf(reach, (p - rotor.axis * p.dot(rotor.axis)).length() if absf(rotor.axis.z) > 0.99 else p.length())
-		for i: int in SWEEP_CORNERS:
+		for i: int in SWEEP_CORNERS if reach > 0.0 else 0:
 			points.append(Vector2(rotor.pivot.x, rotor.pivot.y) + Vector2.from_angle(TAU * i / SWEEP_CORNERS) * reach / cos(PI / SWEEP_CORNERS))
 	return of_points(points, CapitalData.uses_gates(ship.type_id))
 

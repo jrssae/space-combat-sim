@@ -7,7 +7,7 @@ extends RefCounted
 ## The `hardpoints.json` keys the build reads (a new hull needs no code, only these): `jump_point` (`position`)
 ## here; `mark_atlas` and the marks list (`HullMarks`); `doors` and `bays` (`BayDoors`, `InteriorZones`,
 ## `CapitalBayLamps`, `BayBerths` through the hangar); `chunks`; the engines and the rest through `CapitalPropulsion`,
-## `CapitalSections`, `CapitalDamage` and `ShipDock` (`docking_ports`).
+## `CapitalSections`, `CapitalDamage` and `ShipDock` (`docking_ports`); `emitters` and `meeting_point` (`BeamFocus`).
 ##
 ## Child order, which the rest relies on: the hull's collision shapes, `Hull` (its marks and doors inside it), the bay
 ## interiors, the hangar, `Targetable`, `Damageable`, the docking collars, the cradles (`cradles`: `CarrierDock`) and what
@@ -17,7 +17,7 @@ extends RefCounted
 
 ## Fills `ship` from `loaded` (its catalogue spec); false, with a warning, when its asset is missing or broken.
 static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> bool:
-	ship._manifest = MeshAssets.read_manifest(loaded.asset_id)
+	ship._manifest = loaded.manifest()
 	ship.sections = CapitalSections.from_manifest(ship._manifest)
 	var text: String = FileAccess.get_file_as_string(loaded.hardpoints_path())
 	var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
@@ -28,6 +28,13 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 	if not ship.sections.valid or not ship.layout.valid or not pieces.has(CapitalSections.HULL):
 		push_warning("CapitalShip: %s is not generated or is broken (%s %s); run scripts/gen_assets.sh, then import" % [
 				loaded.asset_id, ship.sections.error, ship.layout.error])
+		return false
+	var wrong: String = CapitalPosedPart.problem_of(pieces)
+	ship.beam_focus = BeamFocus.of_hardpoints(ship._hardpoints, ship.sections)
+	if wrong.is_empty() and ship.beam_focus != null:
+		wrong = ship.beam_focus.error
+	if not wrong.is_empty():
+		push_warning("CapitalShip: %s is broken: %s" % [loaded.asset_id, wrong])
 		return false
 	ship.spec = loaded
 	ship._dir = ShipSpec.ASSET_ROOT.path_join(loaded.asset_id)
@@ -47,6 +54,7 @@ static func build(ship: CapitalShip, loaded: ShipSpec, display_name: String) -> 
 		ship.surfaces.volume_sections[piece_name] = ship.sections.volume_sections(piece_name)
 		if piece_name != CapitalSections.HULL and pieces.has(piece_name):
 			_build_rotor(ship, piece_name, pieces[piece_name])
+	ship.poses = CapitalPoses.make(ship)
 	CapitalGunPair.add_to(ship)
 	CapitalPlumes.add_to(ship)
 	BellPaint.wear(ship)
@@ -176,7 +184,8 @@ static func _add_marks(ship: CapitalShip, display_name: String) -> void:
 
 
 static func _build_rotor(ship: CapitalShip, piece_name: String, entry: Dictionary) -> void:
-	var rotor := CapitalRotor.make(ship, piece_name, entry, ship.sections.shapes_of(piece_name), ship.sections.volumes_of(piece_name))
+	var rotor: CapitalRotor = CapitalPosedPart.new() if CapitalPosedPart.has_poses(entry) else CapitalRotor.new()
+	rotor.setup(ship, piece_name, entry, ship.sections.shapes_of(piece_name), ship.sections.volumes_of(piece_name))
 	rotor.visual_pivot = Node3D.new()
 	rotor.visual_pivot.name = "%sPivot" % piece_name.to_pascal_case()
 	rotor.visual_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # turned each frame, not each tick

@@ -126,7 +126,7 @@ fn a_section_stands_as_the_ships_drum_is_turned_and_carries_its_swap_with_it() {
     let pivot = Vector3::new(0.0, 5.0, 100.0);
     let mut look = swapping();
     look.sections.push(1);
-    let piece = Rotor { body: 11, hull: -11, pivot, axis, spin: 0.25, reach_m: 50.0, turn: 1.0, near: false, folded: false, stand: None };
+    let piece = Rotor { body: 11, hull: -11, pivot, axis, spin: 0.25, reach_m: 50.0, turn: 1.0, near: false, folded: false, stand: None, swing: None };
     let mut rotors = Rotors::default();
     rotors.set(1, vec![Rotor { turn: 0.3, ..piece.clone() }, piece]);
     rotors.turn_on(1, 2.0);

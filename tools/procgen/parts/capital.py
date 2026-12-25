@@ -43,9 +43,10 @@ SEAT = "seat"  # a gun the model itself shows (M10-T68): the turrets' mounts sta
 # A pad outside the hull a fighter docks on (the strike carrier's): ``forward`` is the docked craft's nose, ``up`` its back, the way
 # out from the hull; ``approach_m`` is how far out along ``up`` a returning craft is handed to the pad.
 CRADLE = "cradle"
+EMITTER = "emitter"  # one of the points whose beams meet before they go on as one (``core/capital.MeetingPoint``)
 WEAPON_KINDS = (TURRET, BEAM, INTERCEPTOR, MISSILE, MINE)
 LAUNCH_KINDS = (BAY, TUBE)
-HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE)
+HARDPOINT_KINDS = (*WEAPON_KINDS, *LAUNCH_KINDS, ENGINE, LIGHT, MARK, DOOR, DOCK, SEAT, CRADLE, EMITTER)
 
 # Hardpoint parameters that are points in the module's frame: they move with it (a bay's mouth, its lift, a beam's second tip).
 POINT_PARAMS = ("exit", "elevator", "twin")

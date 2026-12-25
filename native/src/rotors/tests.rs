@@ -21,6 +21,7 @@ fn drum(body: i64) -> Rotor {
         near: false,
         folded: false,
         stand: None,
+        swing: None,
     }
 }
 
@@ -150,4 +151,43 @@ fn a_ship_that_left_has_no_pieces() {
     all.remove(1);
     assert!(all.of(1).is_empty() && all.of_mut(1).is_empty());
     assert!(tick(&mut all, 1, &STILL, None).is_empty());
+}
+
+#[test]
+fn a_posed_part_goes_to_the_pose_it_was_told_near_and_far_alike_and_stops_there() {
+    let part = |closed: f64| Rotor { spin: 0.0, swing: Some(Swing { closed, speed: 0.25, shut: false }), ..drum(11) };
+    for closed in [0.5, -0.5] {
+        let mut near = of(1, vec![part(closed), drum(12)]);
+        let mut far = of(1, vec![part(closed), drum(12)]);
+        tick(&mut near, 1, &STILL, None);
+        far.turn_on(1, DT);
+        assert_eq!(near.of(1)[0].turn, 0.0, "open until told");
+        near.close(1, true);
+        far.close(1, true);
+        for _ in 0..60 {
+            tick(&mut near, 1, &STILL, None);
+            far.turn_on(1, DT);
+        }
+        assert!((near.of(1)[0].turn - 0.5 * closed).abs() < 1e-9, "half way after half its time: {}", near.of(1)[0].turn);
+        assert_eq!(near.of(1)[0].turn.to_bits(), far.of(1)[0].turn.to_bits(), "one turn, whoever turns it on");
+        for _ in 0..90 {
+            tick(&mut near, 1, &STILL, None);
+        }
+        assert_eq!(near.of(1)[0].turn, closed, "exactly closed, and it stays");
+        near.close(1, false);
+        for _ in 0..150 {
+            tick(&mut near, 1, &STILL, None);
+        }
+        assert_eq!(near.of(1)[0].turn, 0.0, "exactly open again");
+        assert!(near.of(1)[1].turn > 0.0, "a drum beside it turns on");
+    }
+}
+
+#[test]
+fn a_far_shot_meets_a_posed_part_where_it_stands() {
+    let part = Rotor { spin: 0.0, turn: TAU / 4.0, swing: Some(Swing { closed: TAU / 4.0, speed: 1.0, shut: true }), ..drum(11) };
+    let mut parts = Vec::new();
+    of(1, vec![part]).far_parts(1, &(Basis::IDENTITY, Vector3::ZERO), &mut parts);
+    assert_eq!(parts.len(), 1);
+    assert!(close(parts[0].basis.col_a(), v(0.0, 1.0, 0.0), 1e-6), "turned a quarter: {:?}", parts[0].basis);
 }

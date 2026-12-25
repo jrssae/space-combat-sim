@@ -49,6 +49,9 @@ src/capital/capital_ship.gd        CapitalShip: a catalogue capital built from i
                                    and drive refit are `capital_assembly.gd`, `capital_surfaces.gd`, `capital_propulsion.gd`
 src/capital/capital_rotor.gd       CapitalRotor (AnimatableBody3D): one rotating section, put where the core has it
 src/capital/capital_rotor_rows.gd  CapitalRotorRows: the turning pieces to and from the core
+src/capital/capital_posed_part.gd  CapitalPosedPart: a rotor with an open and a closed pose in place of a spin
+src/capital/capital_poses.gd       CapitalPoses: when a ship's posed parts close
+src/capital/beam_focus.gd          BeamFocus, pure: emitters whose beams meet at one point, read and checked
 native/src/rotors.rs               every turning piece's turn, place and nearness; shell: rotor_rows.rs
 src/capital/capital_flight.gd      CapitalFlight (World child, priority -1): every capital through ScsFlightStep in one call
 native/src/capital_helm.rs         the helm (M10-T16, Q70; T07's GDScript CapitalHelm before): heading, velocity and top to a command (§22.10)
@@ -93,6 +96,7 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   near and far, kept when its body comes back or breaks up (`take_turns`). A turning gun (`CapitalGunPair`) is such a row, posed
   by its aim. Its `Damageable` shares the capital's hull points and passes its signals on. Its break-up chunk draws
   with its own piece's maps (`MeshAssets.chunk_mesh`'s `piece`).
+- **Parts with two poses, emitters whose beams meet:** [§22.31](posed-parts.md).
 - **Hit volumes in the core.** The hull's and each rotor's section volumes, with the convex hulls they are fitted to, are the
   bodies' surfaces (`ScsSimCore.set_surface`, §20.1; the rotor named by its hull): the hit sweep lands bolts on the shape Jolt
   collides with, the fire lane and avoidance go round it, the brains range to it. A bolt's hit is named by the section of the
@@ -131,7 +135,8 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
 - **Console.** Command `capital [info|list|spawn|helm|jump|focus|sections|damage]`, provider `capital` (`info.md`).
 - **Tests.** `test_capital_propulsion`, `test_capital_helm`, `test_capital_sections` (unit); `test_capital_ship` (the main
   scene: the body and damping, both drives flown natively, a flip, a rebase, the tier hand-over, a ram on the bow, a held point,
-  the console); Rust `rotors::tests` and `test_capital_rotor_parity`, `test_rotor_core`; `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
+  the console); Rust `rotors::tests` and `test_capital_rotor_parity`, `test_rotor_core`;
+  `test_beam_focus` (unit) and `test_capital_poses` (the test cruiser with its ring given two poses, `posed_hull.gd`); `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
   reactor lost, a drifting hulk, the magazine blowing, the console).
   Healing and shock: Rust `damage_store::tests::healing`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on
   the store and its copies, the data), `test_capital_recovery` (in the world: near and far, the limit, a retreat that holds, the

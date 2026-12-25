@@ -6,7 +6,7 @@ extends RefCounted
 
 const PROVIDER: StringName = &"capital"
 const ACTIONS: Array[StringName] = [&"info", &"list", &"spawn", &"helm", &"jump", &"focus", &"sections", &"damage",
-		&"disable", &"scuttle", &"hulks", &"doors", &"lights", &"far", &"fade"]
+		&"disable", &"scuttle", &"hulks", &"doors", &"lights", &"far", &"fade", &"parts"]
 ## How far ahead of the player `capital spawn` places a ship, m, unless told.
 const SPAWN_AHEAD_M: float = 2000.0
 
@@ -55,6 +55,7 @@ func register() -> void:
 		&"hulk": {"get": _hulk_text, "doc": "A disabled hull's wind-down (M10-T10): its stage (live, power lost, control lost, cold), its lights and drive left"},
 		&"lights": {"get": func() -> bool: return _focused() != null and _focused().lights.on, "type": TYPE_BOOL,
 				"doc": "Its outside lights are switched on (capital lights on|off); off, a disabled ship's stay out all the same"},
+		&"parts": {"get": _parts_text, "doc": "Its parts with two poses: open, closed or on the way, and what holds them closed (empty: it has none)"},
 		&"hulks": {"get": func() -> String: return "%d" % _live_hulks(),
 				"doc": "Disabled hulks in play (no cap, M10-T10)"},
 		&"collision": {"get": _collision_text, "doc": "Hull shapes, rotors, sections, and whether the core holds the surfaces"},
@@ -69,7 +70,7 @@ func register() -> void:
 		&"far_mesh": {"get": _far_text, "doc": "Far meshes (M10-T89): the mode (auto, full, far), how much farther the lens moves the swaps out, the live ones, and the focused hull's (triangles, swap distance)"},
 	}), flight)
 	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"Capital ships (M10-T07): info, list, spawn <type[:faction]> [ahead_m], helm <speed_mps> [yaw_deg], jump, focus <name>, sections, damage <section|mount|engine|bay> <amount>, disable, scuttle, hulks, doors <open|close>[:<bay>], lights [on|off], far [auto|full|far], fade <out|in>",
+			"Capital ships (M10-T07): info, list, spawn <type[:faction]> [ahead_m], helm <speed_mps> [yaw_deg], jump, focus <name>, sections, damage <section|mount|engine|bay> <amount>, disable, scuttle, hulks, doors <open|close>[:<bay>], lights [on|off], far [auto|full|far], fade <out|in>, parts [close|free]",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"info"), ConsoleArg.string_optional(&"a"),
 					ConsoleArg.float_optional(&"b", null)]), _cmd, flight)
 
@@ -109,6 +110,8 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			return _lights(a)
 		&"far":
 			return _far(a)
+		&"parts":
+			return _parts(a)
 	var ship: CapitalShip = _focused()
 	if ship == null:
 		return ConsoleResult.line("no capital ships")
@@ -338,6 +341,23 @@ func _helm(speed_text: String, yaw: Variant) -> ConsoleResult:
 	var rest: Vector3 = ship.world.rest_velocity() if ship.world != null else Vector3.ZERO
 	ship.set_course(heading, rest + heading * float(speed_text))
 	return ConsoleResult.line("%s: %s" % [ship.targetable.display_name, _helm_text()])
+
+
+# Holds the focused ship's parts closed, or lets them go by the ship's own rules again; no argument says how they stand.
+func _parts(how: String) -> ConsoleResult:
+	var ship: CapitalShip = _focused()
+	if ship == null or ship.poses == null:
+		return ConsoleResult.failure("capital parts: no ship with parts that open and close")
+	if how not in ["", "close", "free"]:
+		return ConsoleResult.failure("capital parts [close|free]")
+	if not how.is_empty():
+		ship.poses.hold_closed(PROVIDER, how == "close")
+	return ConsoleResult.line("%s: %s" % [ship.targetable.display_name, _parts_text()])
+
+
+func _parts_text() -> String:
+	var ship: CapitalShip = _focused()
+	return ship.poses.describe() if ship != null and ship.poses != null else ""
 
 
 # The focused ship opens its own departure point at its anchor and holds it.

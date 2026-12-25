@@ -2,7 +2,7 @@
 // join, has all of them in play worked out in one call a tick and puts the bodies where the answer says, on the main thread.
 use godot::prelude::*;
 
-use crate::rotors::{Motion, Placed, Rotor, Stand};
+use crate::rotors::{Motion, Placed, Rotor, Stand, Swing};
 use crate::sim_core::ScsSimCore;
 
 /// Numbers a piece packs into for `capital_set_rotors`: pivot (3), axis (3), spin (rad/s), reach (m), turn (rad), then 1 or 0 for
@@ -37,6 +37,7 @@ impl ScsSimCore {
                 near: v[9] != 0.0,
                 folded: v[10] != 0.0,
                 stand: None,
+                swing: None,
             })
             .collect(),
         );
@@ -61,6 +62,22 @@ impl ScsSimCore {
         if let Some(r) = usize::try_from(index).ok().and_then(|i| self.rotors.of_mut(ship).get_mut(i)) {
             r.stand = Some((Stand { at, up, zero, trunnion, unrest, turns_only }, angles(aim)));
         }
+    }
+
+    /// Piece `index` of capital `ship` opens and closes (`rotors::Swing`): it stands at `turn` rad now, closed at `closed` from open,
+    /// `speed` rad/s on the way, bound for its closed pose while `shut`.
+    #[func]
+    fn capital_set_rotor_swing(&mut self, ship: i64, index: i64, closed: f64, speed: f64, turn: f64, shut: bool) {
+        if let Some(r) = usize::try_from(index).ok().and_then(|i| self.rotors.of_mut(ship).get_mut(i)) {
+            r.turn = turn;
+            r.swing = Some(Swing { closed, speed, shut });
+        }
+    }
+
+    /// Every part of capital `ship` that opens and closes goes to its closed pose, or to its open one, near or in the tier.
+    #[func]
+    fn capital_close_parts(&mut self, ship: i64, shut: bool) {
+        self.rotors.close(ship, shut);
     }
 
     /// The pieces of capital `ship` leave.

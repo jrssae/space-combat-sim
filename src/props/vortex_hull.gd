@@ -53,6 +53,10 @@ static func of_capital(ship: CapitalShip, fit: VortexFit) -> VortexHull:
 			if child is CollisionShape3D:
 				var swept := PackedVector3Array()
 				for p: Vector3 in GateFit.corners(child as CollisionShape3D):
+					var places: PackedVector3Array = rotor.places_of(p)
+					swept.append_array(places)
+					if not places.is_empty():
+						continue
 					for i: int in SWEEP_CORNERS:
 						swept.append(rotor.pivot + p.rotated(rotor.axis.normalized(), TAU * i / SWEEP_CORNERS) / cos(PI / SWEEP_CORNERS))
 				parts.append(swept)

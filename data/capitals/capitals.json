@@ -139,6 +139,10 @@
   "covered_phase": 0.5,
   "gone_phase": 0.15
  },
+ "poses": {
+  "_doc": "A capital's parts with two poses (CapitalPoses): open, and closed while it fights or a craft docks with it. calm_s: how long after the last sign of a fight they open again, s.",
+  "calm_s": 10.0
+ },
  "jump_facing": {
   "_doc": "M9.6-T14 (Q14): which way a hull faces as it crosses a jumpgate's plane, its jump-facing axis held within 5 degrees of the gate's axis. Every hull goes through nose first (forward) but those listed under reverse, which go through tail first (the Vorlons).",
   "reverse": ["vorlon_destroyer", "vorlon_heavy_cruiser", "vorlon_fighter"]

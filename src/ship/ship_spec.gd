@@ -123,6 +123,11 @@ func hardpoints_path() -> String:
 	return "%s/%s/hardpoints.json" % [ASSET_ROOT, asset_id]
 
 
+## Its asset's manifest, empty before it is generated.
+func manifest() -> Dictionary:
+	return MeshAssets.read_manifest(asset_id)
+
+
 ## `rate_max` in rad/s.
 func rate_max_rad() -> Vector3:
 	return Vector3(deg_to_rad(rate_max.x), deg_to_rad(rate_max.y), deg_to_rad(rate_max.z))

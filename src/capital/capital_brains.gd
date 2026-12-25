@@ -184,6 +184,7 @@ func _physics_process(delta: float) -> void:
 		_step_leaves(core)
 		_ask_again(core)
 		retreat.step(_ships, core, brain_state, _way_out)
+		CapitalPoses.step_all(_ships, brain_state)
 	var changes: Array = core.capital_take_changes()
 	var bodies: PackedInt64Array = changes[0]
 	if bodies.is_empty():

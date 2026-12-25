@@ -130,6 +130,39 @@ class CapitalFrameworkTests(unittest.TestCase):
         self.assertEqual(port, {"name": "collar", "section": body.section, "position": [4.0, 1.0, -40.0], "out": [0.0, 0.0, -1.0],
                                 "up": [0.0, 1.0, 0.0], "radius_m": 2.6})
 
+    def test_a_piece_spins_or_has_two_poses(self) -> None:
+        def wrong(**motion: float) -> list[str]:
+            return cap.problems(small_spec(pieces=(cap.PieceSpec(), cap.PieceSpec("engine_r", 512, **motion))))
+
+        self.assertEqual(wrong(closed_deg=-40.0, move_s=4.0), [])
+        self.assertEqual(wrong(spin_rad_s=0.2), [])
+        self.assertTrue(any("not both" in p for p in wrong(closed_deg=40.0, move_s=4.0, spin_rad_s=0.2)))
+        self.assertTrue(any("in some time" in p for p in wrong(closed_deg=40.0)))
+        self.assertTrue(any("180 degrees" in p for p in wrong(closed_deg=200.0, move_s=4.0)))
+        self.assertTrue(any("spin or swing" in p for p in cap.problems(small_spec(pieces=(cap.PieceSpec(closed_deg=5.0, move_s=1.0),)))))
+        self.assertEqual(cap.PieceSpec("a", closed_deg=-40.0, move_s=4.0).motion(), {"spin_rad_s": 0.0, "swing": {"closed_deg": -40.0, "move_s": 4.0}})
+        self.assertEqual(cap.PieceSpec("a", spin_rad_s=0.2).motion(), {"spin_rad_s": 0.2}, "a drum writes what it always did")
+
+    def test_emitters_and_their_meeting_point_go_together_on_the_hull_that_stands_still(self) -> None:
+        spec = small_spec()
+        offset = np.array([0.0, 1.0, 30.0])
+        self.assertNotIn("emitters", cap.hardpoint_lists(cap.all_modules(spec), offset), "a hull without them writes what it always did")
+        body, turret, engine = spec.modules
+        tips = tuple(cp.Hardpoint(f"tip_{k}", cp.EMITTER, (x, y, -5.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0))
+                     for k, (x, y) in enumerate(((6.0, 4.0), (-6.0, 4.0), (6.0, -4.0), (-6.0, -4.0))))
+        four = (dataclasses.replace(body, hardpoints=(*body.hardpoints, *tips)), turret, engine)
+        meeting = cap.MeetingPoint("meeting", (0.0, 0.0, -5.0))
+        self.assertEqual(cap.problems(small_spec(modules=four, meeting_point=meeting)), [])
+        first = cap.hardpoint_lists(four, offset)["emitters"][0]
+        self.assertEqual(first, {"name": "tip_0", "section": "core", "position": [6.0, 3.0, -35.0], "forward": [0.0, 0.0, -1.0], "up": [0.0, 1.0, 0.0]})
+        for broken in (dict(modules=four), dict(meeting_point=meeting)):
+            self.assertTrue(any("go together" in p for p in cap.problems(small_spec(**broken))), broken)
+        named = cap.MeetingPoint("tip_0", (0.0, 0.0, -5.0))
+        self.assertTrue(any("hardpoint's name" in p for p in cap.problems(small_spec(modules=four, meeting_point=named))))
+        core, quarter = spec.sections
+        moving = dict(sections=(dataclasses.replace(core, piece="ring"), quarter), pieces=(cap.PieceSpec(), cap.PieceSpec("ring", 512, spin_rad_s=0.1)))
+        self.assertTrue(any("piece that moves" in p for p in cap.problems(small_spec(modules=four, meeting_point=meeting, **moving))))
+
     def test_a_cradle_is_listed_with_its_approach_only_where_a_hull_has_pads(self) -> None:
         spec = small_spec()
         offset = np.array([0.0, 1.0, 30.0])

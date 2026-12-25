@@ -81,13 +81,16 @@ class Section:
 
 @dataclass(frozen=True)
 class PieceSpec:
-    """A render piece: its atlas, and for a rotating one its pivot (authored frame, on its axis), axis and spin."""
+    """A render piece: its atlas, and for a rotating one its pivot (authored frame, on its axis), axis and spin. A part with two poses
+    has a swing in place of a spin: it is modeled open, and closes round its axis by ``closed_deg`` in ``move_s`` seconds."""
 
     name: str = HULL_PIECE
     atlas_px: int = 2048
     pivot: Vec3 = (0.0, 0.0, 0.0)
     axis: Vec3 = (0.0, 0.0, 1.0)
     spin_rad_s: float = 0.0
+    closed_deg: float = 0.0
+    move_s: float = 0.0
     high_quality_color: bool = False  # its color and glow maps imported with the better compression: dark grays and dim light keep an even hue
     band_shrink: int = 1  # its crease band map this many times smaller than its atlas (1 or 2; M10-T68, Q121)
     # An enormous piece is drawn in render sections, each its own LOD chain (docs/howto-capital-ship.md, "Slicing an enormous
@@ -97,6 +100,19 @@ class PieceSpec:
     # The walls that hide the joints end where the hull does (``core/sections.solid_of``): for a hull whose cuts cross bars, webs or
     # blades thinner than a wall is deep. Its modules must be closed shells there.
     walls_inside: bool = False
+
+    def motion(self) -> dict[str, Any]:
+        """How the piece moves, as the game reads it: its spin, and its swing when it has one."""
+        swing = {"swing": {"closed_deg": float(self.closed_deg), "move_s": float(self.move_s)}} if self.closed_deg != 0.0 else {}
+        return {"spin_rad_s": float(self.spin_rad_s), **swing}
+
+
+@dataclass(frozen=True)
+class MeetingPoint:
+    """Where the beams of the hull's emitters (hardpoints of kind ``emitter``) meet, in the authored frame."""
+
+    name: str
+    position: Vec3
 
 
 @dataclass(frozen=True)
@@ -128,6 +144,7 @@ class CapitalSpec:
     bridge: Pose
     pieces: tuple[PieceSpec, ...] = (PieceSpec(),)
     jump_point: JumpPoint | None = None
+    meeting_point: MeetingPoint | None = None
     collision: col.Budget = col.Budget(max_shapes=64)
     cover_tolerance_m: float = 1.0
     cover_reach_m: float = 2.5
@@ -201,10 +218,19 @@ def problems(spec: CapitalSpec) -> list[str]:
     if engines and abs(thrust - 1.0) > SHARE_TOLERANCE:
         out.append(f"the engines' thrust shares add up to {thrust:.6f}, not 1")
     for p in spec.pieces:
-        if p.name != HULL_PIECE and p.spin_rad_s == 0.0:
-            out.append(f"piece {p.name!r}: a piece beside the hull is a rotating one and needs a spin")
-        if p.name == HULL_PIECE and p.spin_rad_s != 0.0:
-            out.append("the hull piece does not spin")
+        if p.name != HULL_PIECE and (p.spin_rad_s == 0.0) == (p.closed_deg == 0.0):
+            out.append(f"piece {p.name!r}: a piece beside the hull moves, and needs a spin or a closed pose, not both")
+        if p.name == HULL_PIECE and (p.spin_rad_s != 0.0 or p.closed_deg != 0.0):
+            out.append("the hull piece does not spin or swing")
+        if abs(p.closed_deg) > 180.0 or (p.closed_deg != 0.0 and p.move_s <= 0.0):
+            out.append(f"piece {p.name!r}: it closes by up to 180 degrees either way, in some time")
+    turning = {s.name for s in sections if s.piece != HULL_PIECE}
+    emitters = [(m.section, h.name) for m in modules for h in m.hardpoints if h.kind == cp.EMITTER]
+    if (len(emitters) >= 2) != (spec.meeting_point is not None) or len(emitters) == 1:
+        out.append("two or more emitters and a meeting point go together")
+    out += [f"emitter {name!r} stands on a piece that moves" for section, name in emitters if section in turning]
+    if spec.meeting_point is not None and spec.meeting_point.name in point_names:
+        out.append(f"meeting point {spec.meeting_point.name!r} has a hardpoint's name")
     return out + crossing.not_crossing(spec.asset_id, hardpoint_lists(modules, np.zeros(3))["weapons"])
 
 
@@ -245,10 +271,11 @@ def _json_params(params: dict[str, Any], offset: np.ndarray) -> dict[str, Any]:
 def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[str, list[dict[str, Any]]]:
     """The capital hardpoints by list (body frame): ``weapons``, ``bays``, ``engines``, ``lights``, ``marks`` (painted
     lettering, ``core/glyphs.py``) and, when the hull has any, ``doors`` (a bay's roll-up door), ``docking_ports`` (collars, in
-    the small craft's form: ``position``, ``out``, ``up``), ``seats`` (the guns the model shows, M10-T68) and ``cradles`` (the
-    pads fighters dock on outside the hull, in the form ``CarrierCradles`` reads), in module order."""
+    the small craft's form: ``position``, ``out``, ``up``), ``seats`` (the guns the model shows, M10-T68), ``cradles`` (the
+    pads fighters dock on outside the hull, in the form ``CarrierCradles`` reads) and ``emitters`` (whose beams meet at the spec's
+    ``meeting_point``), in module order."""
     out: dict[str, list[dict[str, Any]]] = {"weapons": [], "bays": [], "engines": [], "lights": [], "marks": [], "doors": [], "docking_ports": [],
-                                            "seats": [], "cradles": []}
+                                            "seats": [], "cradles": [], "emitters": []}
     for m in modules:
         for h in m.hardpoints:
             base = {"name": h.name, "section": m.section, "position": cv.r(h.position - offset)}
@@ -271,9 +298,11 @@ def hardpoint_lists(modules: Sequence[cp.Module], offset: np.ndarray) -> dict[st
                 reach = float(params.pop("approach_m"))
                 out["cradles"].append({**base, **params, "forward": cv.r(h.forward), "up": cv.r(h.up), "approach_from": cv.r(h.position + reach * h.up - offset),
                                        "approach": cv.r(-h.up), "release": cv.r(h.up)})
+            elif h.kind == cp.EMITTER:
+                out["emitters"].append({**base, "forward": cv.r(h.forward), "up": cv.r(h.up), **params})
             else:
                 out["lights"].append({**base, "direction": cv.r(h.forward), **params})
-    for optional in ("doors", "docking_ports", "seats", "cradles"):
+    for optional in ("doors", "docking_ports", "seats", "cradles", "emitters"):
         if not out[optional]:
             del out[optional]  # a hull without them writes what it always did
     return out
@@ -457,7 +486,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     com = np.array([0.0, 0.0, float(mass_centroid(parts)[2])])
     bridge = cv.r(np.asarray(spec.bridge.position, dtype=float) - offset)
     rotors = [{"name": p.spec.name, "piece": p.spec.name, "pivot": cv.r(p.frame - offset), "axis": cv.r(p.spec.axis),
-               "spin_rad_s": float(p.spec.spin_rad_s), "sections": list(p.sections)} for p in pieces if p.spec.name != HULL_PIECE]
+               **p.spec.motion(), "sections": list(p.sections)} for p in pieces if p.spec.name != HULL_PIECE]
     hp: dict[str, Any] = {
         "asset_id": spec.asset_id,
         "generator_version": spec.generator_version,
@@ -485,6 +514,8 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     if spec.jump_point is not None:
         hp["jump_point"] = {"position": cv.r(np.array([0.0, 0.0, float(whole_lo[2]) - spec.jump_point.ahead_m]) - offset),
                             "forward": [0.0, 0.0, -1.0]}
+    if spec.meeting_point is not None:
+        hp["meeting_point"] = {"name": spec.meeting_point.name, "position": cv.r(np.asarray(spec.meeting_point.position, dtype=float) - offset)}
     if lists["marks"]:
         mark_files, hp["mark_atlas"] = glyphs.write_atlas(out_dir, spec.asset_id, glyphs.line_of(lists["marks"]))
         files += mark_files
@@ -529,7 +560,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         mesh = piece.hull.mesh_section
         entry = {"mesh": mesh, "aabb_min": cv.r(piece.hull.aabb_min), "aabb_max": cv.r(piece.hull.aabb_max), "sections": list(piece.sections)}
         if piece.spec.name != HULL_PIECE:
-            entry.update({"pivot": cv.r(piece.frame - offset), "axis": cv.r(piece.spec.axis), "spin_rad_s": float(piece.spec.spin_rad_s)})
+            entry.update({"pivot": cv.r(piece.frame - offset), "axis": cv.r(piece.spec.axis), **piece.spec.motion()})
         piece_entries[piece.spec.name] = entry
         triangles += int(mesh["triangles"])
     hull = next(p for p in pieces if p.spec.name == HULL_PIECE)
@@ -570,5 +601,5 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     return AssetOutputs(spec.asset_id, out_dir, manifest, tuple(files), warnings)
 
 
-__all__ = ["EXPLOSIVE_KINDS", "HULL_PIECE", "SECTION_KINDS", "CapitalSpec", "JumpPoint", "PieceSpec", "Pose", "Section", "all_modules",
+__all__ = ["EXPLOSIVE_KINDS", "HULL_PIECE", "SECTION_KINDS", "CapitalSpec", "JumpPoint", "MeetingPoint", "PieceSpec", "Pose", "Section", "all_modules",
            "all_sections", "build", "default_spacing", "dressed", "hardpoint_lists", "problems", "section_shapes"]

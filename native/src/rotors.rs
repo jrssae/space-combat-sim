@@ -1,9 +1,10 @@
-// The pieces that turn on capital ships (docs/architecture/capital-ships/framework-hulls-damage.md): a rotating section goes round
-// its axis at its spin, a turning gun stands where its mount aims. One row a piece holds its turn wherever the ship is: near, the
-// capitals' flight turns it on once a tick (`step`) and the engine's body takes the pose; in the low-attention tier the tier does
-// (`turn_on`), and what is drawn, what a far shot meets and what a returning body takes all read the same turn. Engine-free and
-// worked in order on the caller's thread; the shell is `rotor_rows.rs`. Its maths is the engine's own, step by step in single
-// precision, so a piece stands to the last bit where `Transform3D` and `Basis(axis, angle)` would put it.
+// The pieces that turn on capital ships (docs/architecture/capital-ships/framework-hulls-damage.md): a rotating section goes
+// round its axis at its spin, a part with two poses swings between them, a turning gun stands where its mount aims. One row a
+// piece holds its turn wherever the ship is: near, the capitals' flight turns it on once a tick (`step`) and the engine's body
+// takes the pose; in the low-attention tier the tier does (`turn_on`), and what is drawn, what a far shot meets and what a
+// returning body takes all read the same turn. Engine-free and worked in order on the caller's thread; the shell is
+// `rotor_rows.rs`. Its maths is the engine's own, step by step in single precision, so a piece stands to the last bit where
+// `Transform3D` and `Basis(axis, angle)` would put it.
 use std::collections::HashMap;
 use std::f64::consts::TAU;
 
@@ -32,6 +33,15 @@ pub struct Stand {
     pub turns_only: bool,
 }
 
+/// The two poses of a part that opens and closes (`CapitalPosedPart`): open at turn 0, closed at `closed` (rad, either way round),
+/// moving at `speed` (rad/s) to the one it was last told.
+#[derive(Clone, Copy, Debug)]
+pub struct Swing {
+    pub closed: f64,
+    pub speed: f64,
+    pub shut: bool,
+}
+
 /// One turning piece of a ship.
 #[derive(Clone, Debug)]
 pub struct Rotor {
@@ -43,7 +53,7 @@ pub struct Rotor {
     pub axis: Vector3,
     pub spin: f64,
     pub reach_m: f64,
-    /// Its turn now, radians from 0 to a full turn.
+    /// Its turn now, radians: from 0 to a full turn, or between its two poses.
     pub turn: f64,
     /// Whether its body moves in Jolt: near the player.
     pub near: bool,
@@ -51,12 +61,21 @@ pub struct Rotor {
     pub folded: bool,
     /// A gun's stand and where it aims, azimuth and elevation; none for a rotating section.
     pub stand: Option<(Stand, [f64; 2])>,
+    /// The poses of a part that opens and closes; none for one that spins.
+    pub swing: Option<Swing>,
 }
 
 impl Rotor {
-    /// Turned on by `dt` seconds at its spin.
+    /// Turned on by `dt` seconds: at its spin, or toward the pose it was told, where it stops exactly.
     pub fn turn_on(&mut self, dt: f64) {
-        self.turn = (self.turn + self.spin * dt).rem_euclid(TAU);
+        self.turn = match self.swing {
+            Some(swing) => {
+                let to = if swing.shut { swing.closed } else { 0.0 };
+                let (left, step) = (to - self.turn, swing.speed * dt);
+                if left.abs() <= step { to } else { self.turn + step.copysign(left) }
+            }
+            None => (self.turn + self.spin * dt).rem_euclid(TAU),
+        };
     }
 
     /// Where it stands on a hull at `hull`, turned as it is now.
@@ -176,6 +195,11 @@ impl Rotors {
             }
             out.push(Placed { turn: r.turn, near: r.near, pose: r.pose(&ahead) });
         }
+    }
+
+    /// The parts of ship `ship` that open and close go to their closed pose, or to their open one.
+    pub fn close(&mut self, ship: i64, shut: bool) {
+        self.of_mut(ship).iter_mut().filter_map(|r| r.swing.as_mut()).for_each(|swing| swing.shut = shut);
     }
 
     /// Ship `ship`, a tier row, turned on by `dt` seconds.

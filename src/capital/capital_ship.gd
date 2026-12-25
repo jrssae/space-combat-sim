@@ -75,6 +75,10 @@ var lights: CapitalLights = CapitalLights.make(self)
 var tip_lights: CapitalTipLights = null
 ## Its hangar (M10-T17): the craft its bays launch and recover; null for a hull whose bays take none. Empty until stocked.
 var hangar: CapitalHangar = null
+## Its parts with two poses and what holds them closed; null for a hull without.
+var poses: CapitalPoses = null
+## The emitters whose beams meet at one point before they go on as one; null for a hull without.
+var beam_focus: BeamFocus = null
 ## Its docking collars (M10-T53): where small craft mate with it; null for a hull without `docking_ports`.
 var dock: ShipDock = null
 ## What holds its bays' doors open for the craft of its cradles (`pads`); null for a hull without both.
@@ -205,6 +209,8 @@ func stow() -> void:
 		(door as BayDoorNode).snap(false)
 	if pad_doors != null:
 		pad_doors.reset()
+	if poses != null:
+		poses.reset()
 
 
 # Off the core's helm, brain, flight and weapon rows, its surface with them.

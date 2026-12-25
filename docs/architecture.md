@@ -828,6 +828,10 @@ Read [22.29 A beaten capital retreats first, then jumps (Q305, Q317)](architectu
 
 Read [22.30 Aim points and the guns the helm aims (Q198, Q288)](architecture/capital-ships/aim-points.md) — section 22.30.
 
+### 22.31 Parts with two poses, and emitters whose beams meet (M10-T36)
+
+Read [22.31 Parts with two poses, and emitters whose beams meet (M10-T36)](architecture/capital-ships/posed-parts.md) — section 22.31.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.
