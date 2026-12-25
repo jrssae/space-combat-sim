@@ -43,7 +43,8 @@ Collision: 360 shapes, 0.999 of the skin covered.
 - The lower wing and the outer half of the upper one wear a net (`NETS`): purple all over with thin pale lines branching through, the
   borders between scattered cells 5 m by 2 m, bent and broken by noise, and 1 to 2 m of bare gray along the edges.
 - Colors are measured off the show stills as ratios of deep to pale paint within one still, on spots in the same light, so the still's
-  colored light drops out. The level, the metal (0.5) and the roughness (0.45) are the sheen study's.
+  colored light drops out. The level and the metal (0.5) are the sheen study's.
+- Shine: the skin is smooth (roughness 0.25) under the whole clear coat, for the show's long, hard, white highlight along the back and shoulders.
 - The bow wears the same fine strokes as the rest. The tail between the fins, the door's part of it too, has them as well.
 - Guns: blue-gray metal (0x4B5160), about two thirds as bright as the hull beside them. They and the machinery lie on the mesh's `lamps` surface, which holds no light here: so the hexagons
   (0.6 m, in the near tile only) and the sheen stay on the skin.

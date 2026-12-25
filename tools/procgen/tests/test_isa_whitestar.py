@@ -19,6 +19,7 @@ from tools.procgen.core.budgets import low_set_mb, over_budget, texture_mb
 from tools.procgen.core.geometry import Material, Mesh
 from tools.procgen.parts import isa_whitestar_hull as hull
 from tools.procgen.parts import isa_whitestar_source as source
+from tools.procgen.styles import isa_whitestar as look
 from tools.procgen.tests import bay_interiors, crossing_checks
 from tools.procgen.tests.build_cache import shared_build
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
@@ -102,6 +103,13 @@ class WhiteStarBuildTests(unittest.TestCase):
             self.assertNotIn("sheen", surfaces[name])
             self.assertNotIn("world_detail", surfaces[name])
         self.assertTrue(any("sheen" in s and "world_detail" in s for s in surfaces.values()))
+
+    def test_the_skin_is_smooth_under_a_whole_clear_coat(self) -> None:
+        skin = next(s for s in self.mesh["surfaces"] if s["name"] == "hull")
+        self.assertEqual(skin["sheen"]["coat"], 1.0)
+        paint = look.white_star().style.materials["hull"]
+        self.assertLessEqual(paint.roughness, 0.3, "a hard highlight")
+        self.assertLessEqual(paint.metallic, 0.5, "more metal would darken the approved paint")
 
     def test_the_files_the_game_draws_do_not_flicker(self) -> None:
         near = [(k, soup(glb_triangles(self.dir / self.mesh[k]))) for k in ("file", "interior_file")]

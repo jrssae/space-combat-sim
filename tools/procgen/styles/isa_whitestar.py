@@ -35,14 +35,14 @@ PAINTS = {
     "gun_light": 0x676E7E,
 }
 STRENGTH = {"violet": 0.55, "purple": 0.9, "pink": 0.6, "blue": 0.55, "deep": 0.92, "fray": 0.8, "seam": 0.35, "shade": 0.34, "light": 0.35}
-ROUGHNESS, METALLIC = 0.45, 0.5
+ROUGHNESS, METALLIC = 0.25, 0.5  # smooth, so the back holds one long, hard, white highlight and the paint beside it its color
 MECH, GUN = 0x25282D, 0x4B5160
 WING_LIGHT, WING_STRENGTH, SPILL_STRENGTH = 0xFFE64A, 1.35, 0.4
 WINDOW_LIGHT, WINDOW_STRENGTH = 0xCFDDFF, 0.9
 HALL_LIGHT, HALL_STRENGTH = 0xC58CFF, 2.2
 SHEEN = Sheen(
     iri_sh=sh_from_lobes((0.10, 0.10, 0.20), (((0.6, 0.5, -0.6), (0.05, 0.16, 0.62), 100.0), ((-0.6, 0.5, 0.6), (0.05, 0.40, 0.30), 95.0), ((0.0, -0.8, 0.3), (0.34, 0.06, 0.62), 110.0))),
-    iri_strength=0.24, iri_base=0.02, iri_power=3.0, iri_view=0.6, iri_metal=0.35, coat=0.15,
+    iri_strength=0.24, iri_base=0.02, iri_power=3.0, iri_view=0.6, iri_metal=0.35, coat=1.0,
 )  # fmt: skip
 
 
