@@ -301,6 +301,9 @@ func _build_sections(dir: String, mesh_entry: Dictionary) -> void:
 		node.layers = 1 | (LightRig.SHADOW_CASTER_LAYER if section_shadows else 0)
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		add_child(node)
+		var shadow_m: float = float((mesh_entry.get("shadow_lod_m", {}) as Dictionary).get(String(s["name"]), 0.0))
+		if section_shadows and shadow_m > 0.0 and node.mesh != null:
+			ShadowLod.attach(node, shadow_m)  # a lighter twin casts the section's shadow
 		_section_nodes[String(s["name"])] = node
 		if not String(s["interior_file"]).is_empty():
 			_add_interior(dir, mesh_entry, node, s)

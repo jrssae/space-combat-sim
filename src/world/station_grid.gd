@@ -92,6 +92,13 @@ var _pool: MuzzleFlashPool = null
 var _fx: FxPool = null
 
 
+## Hides a mount once its piece's far level is drawn (from about 20 km): there a turret is a pixel or two, and drawn shrunk past
+## the far plane it kept its finest levels.
+static func hide_past_swap(mount: Node3D, piece: RenderPiece) -> void:
+	if piece != null and piece.far_node != null:
+		mount.visibility_parent = mount.get_path_to(piece.far_node)
+
+
 ## The grid's mounts for `p_station` (built, its hardpoints read), each under the station's visuals and bound to its frame or
 ## drum body as the core comes. A mount whose turret is not generated is left out, with a warning. Call before the station
 ## enters the tree.
@@ -115,6 +122,7 @@ func build(p_station: Station) -> void:
 		mount.shot_fired.connect(on_fired.bind(mount))
 		mount.intercepted.connect(_on_intercepted.bind(mount))
 		(station.drum_pivot if on_drum else station.frame_piece).add_child(mount)
+		hide_past_swap(mount, station.drum_piece if on_drum else station.frame_piece)
 		mounts.append(mount)
 		points.append(entry)
 	health = GridMountHealth.from_mounts(points, func(kind_name: String) -> int: return KIND_OF.get(kind_name, Kind.LIGHT))

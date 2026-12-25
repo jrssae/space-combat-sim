@@ -28,17 +28,17 @@ from typing import Any
 
 import numpy as np
 
-from . import far_marks
+from . import far_hollow, far_marks, far_smooth
 from .budgets import CLASS_BUDGETS
 from .color import linear_to_srgb, srgb_to_linear
 from .decimate import decimate
 from .far_levels import FAR_FROM_LENGTHS, FAR_MARGIN_SHARE, FAR_SUFFIX, STANDARD, FarLevel
+from .far_outline import outline_iou
 from .geometry import Material, Mesh
 from .glb import GlbPrimitive, read_glb, write_glb
 from .image import read_png, write_png
 from .isosurface import extract
 from .raster import dilate, rasterize
-from .silhouette import _fill
 from .textured_mesh import DRIVE_SURFACE, MAP_KEYS, import_sidecar
 from .uv_atlas import Chart, Packed, charts_of, pack
 
@@ -58,7 +58,6 @@ ATLAS_FILL = 0.55  # the share of the atlas the charts fill, for the first guess
 CHART_ANGLE_DEG = 66.0  # faces this close to parallel share a chart: few big charts, so the gutters cost little
 GUTTER_PX = 2
 OUTLINE_LINES, OUTLINE_FOV_DEG = 2160, 70.0  # the outline is compared as a 4K view shows the hull at the swap
-OUTLINE_SUPERSAMPLE = 4
 THIN_DEPTHS = (1.0, 2.0)  # cells across a part to look for its inside before calling it thin
 CLOSE_CELLS = 1  # gaps up to twice this many cells wide are filled
 FILL_DEPTH = 0.1  # how far inside a node taken in counts, in cells: the skin passes close by it
@@ -99,13 +98,17 @@ class FarCare:
     (window panes), which otherwise count as much as the wall round them and run together into a white patch. ``prepare`` changes the samples
     before the skin is cut, given the triangles' corners, the samples and the cell in metres (``far_backing.with_backs``). ``kept`` are boxes
     whose faces are laid over the skin as they are, and ``marks`` the hull's marks and their atlas to paint in (``FarLevel``), both in the
-    piece's frame."""
+    piece's frame. ``smooth`` shades and paints it from the hull's own surface (``far_smooth``) and draws it with the hull's own shader, for
+    a level that is several hundred pixels long when it takes over. ``hollow`` takes the inside of a hull with open ends as solid
+    (``far_hollow``)."""
 
     hold_tips: bool = False
     by_area: bool = False
     prepare: Callable[[np.ndarray, Samples, float], Samples] | None = None
     kept: tuple[tuple[np.ndarray, np.ndarray], ...] = ()
     marks: tuple[Sequence[Mapping[str, Any]], Mapping[str, Any]] | None = None
+    smooth: bool = False
+    hollow: bool = False
 
 
 def far_triangles(ship_class: str) -> int:
@@ -265,14 +268,17 @@ def _nearest(grid: Grid, samples: Samples) -> tuple[np.ndarray, np.ndarray]:
     return best, which
 
 
-def skin(corners: np.ndarray, samples: Samples, cell_m: float) -> tuple[np.ndarray, np.ndarray, Grid, np.ndarray, np.ndarray]:
+def skin(corners: np.ndarray, samples: Samples, cell_m: float,
+         hollow: bool = False) -> tuple[np.ndarray, np.ndarray, Grid, np.ndarray, np.ndarray]:
     """The piece's outer skin as ``(vertices, faces)`` on a grid of ``cell_m``, its grid, the open nodes and which samples are
-    seen from outside."""
+    seen from outside. ``hollow`` takes what only its ends open into as solid (``far_hollow``)."""
     flat = corners.reshape(-1, 3)
     grid = grid_for(flat.min(axis=0), flat.max(axis=0), cell_m)
     blocked = np.zeros(grid.dims, dtype=bool)
     blocked.reshape(-1)[grid.flat(grid.index(samples.position))] = True
     open_ = outside(blocked)
+    if hollow:  # sight lines slip through a wall one node thick, so they are drawn past a thicker one
+        open_ &= _grown(far_hollow.in_sight(_grown(blocked, 1)), 1)
     seen = np.zeros(len(samples.position), dtype=bool)
     for reach in VISIBLE_REACH:
         seen |= open_.reshape(-1)[grid.flat(grid.index(samples.position + samples.normal * reach * grid.cell))]
@@ -489,42 +495,7 @@ def drive_faces(faces: np.ndarray, texel_face: np.ndarray, light: np.ndarray) ->
     return np.isin(faces, faces[lit]).any(axis=1)
 
 
-# --- the outline ---------------------------------------------------------------------------------------------------------
-def _coverage(vertices: np.ndarray, faces: np.ndarray, axes: tuple[int, int], lo: np.ndarray, px: float, size: tuple[int, int]) -> np.ndarray:
-    """How much of each pixel the mesh covers seen along the third axis, from a raster ``OUTLINE_SUPERSAMPLE`` times finer (as an
-    anti-aliased view shows it)."""
-    k = OUTLINE_SUPERSAMPLE
-    image = np.zeros((k * max(size), k * max(size)), dtype=bool)
-    t = (vertices[:, list(axes)] - lo) / (px / k)
-    tri = t[np.asarray(faces, dtype=np.int64)]
-    twice = (tri[:, 1, 0] - tri[:, 0, 0]) * (tri[:, 2, 1] - tri[:, 0, 1]) - (tri[:, 1, 1] - tri[:, 0, 1]) * (tri[:, 2, 0] - tri[:, 0, 0])
-    tri = tri[np.abs(twice) > 1e-12]
-    for start in range(0, len(tri), 20000):
-        _fill(image, tri[start:start + 20000])
-    n = max(size)
-    return image.reshape(n, k, n, k).mean(axis=(1, 3))
-
-
-VIEWS = {"top": (0, 2), "side": (1, 2), "front": (0, 1)}
-
-
-def outline_iou(full: tuple[np.ndarray, np.ndarray], far: tuple[np.ndarray, np.ndarray], res: int) -> dict[str, float]:
-    """How well the far mesh's outline matches the full one's in the top, side and front views: the IoU of their pixel coverage
-    on a view whose longest side is ``res`` pixels."""
-    v_full, f_full = full
-    lo = np.minimum(v_full.min(axis=0), far[0].min(axis=0))
-    hi = np.maximum(v_full.max(axis=0), far[0].max(axis=0))
-    px = float((hi - lo).max()) * 1.02 / res
-    out = {}
-    for name, axes in VIEWS.items():
-        size = (int(math.ceil((hi[axes[0]] - lo[axes[0]]) / px)) + 2, int(math.ceil((hi[axes[1]] - lo[axes[1]]) / px)) + 2)
-        a = _coverage(v_full, f_full, axes, lo[list(axes)], px, size)
-        b = _coverage(far[0], far[1], axes, lo[list(axes)], px, size)
-        union = float(np.maximum(a, b).sum())
-        out[name] = round(float(np.minimum(a, b).sum()) / union, 4) if union else 1.0
-    return out
-
-
+# --- the thinning ---------------------------------------------------------------------------------------------------------
 def outermost(vertices: np.ndarray) -> np.ndarray:
     """The vertices that stand furthest out in ``TIP_DIRECTIONS`` directions spread evenly over the sphere: a hull's tips."""
     k = np.arange(TIP_DIRECTIONS) + 0.5
@@ -587,21 +558,33 @@ def _surface_files(surface: Mapping[str, Any]) -> dict[str, str]:
     return out
 
 
-def _far_surface(surface: Mapping[str, Any], stem: str) -> dict[str, Any]:
-    # The far atlas is one set: no lighter set, and no world-space detail tile (far beyond where it shows).
+def _far_surface(surface: Mapping[str, Any], stem: str, hull_shader: bool = False) -> dict[str, Any]:
+    # The far atlas is one set: no lighter set, and no world-space detail tile (far beyond where it shows), though the hull's shader may stay.
     out = {k: v for k, v in surface.items() if k not in ("detail", "world_detail", "edge_band", "band")}  # the band is baked in its maps
+    if hull_shader and "shader" in surface.get("world_detail", {}):
+        out["world_detail"] = {"shader": surface["world_detail"]["shader"], "tiles": False}
     out.update({key: f"{stem}_{key}.png" for key in MAP_KEYS})
     out["blend"] = False
     out["transmittance"] = 0.0
     return out
 
 
-def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: float, length_m: float,
-              atlas_px: int = ATLAS_PX, cells: int = GRID_CELLS, suffix: str = FAR_SUFFIX,
-              care: FarCare = FarCare()) -> tuple[dict[str, Any], list[Path]]:
-    """The far mesh of the piece whose textured-mesh section is ``entry`` (files under ``out_dir``) on a hull ``length_m`` long
-    (its grid is ``cells`` along that length, whatever the piece's own size): its ``lods`` entry and the files written. Its
-    files are named after the piece's with ``suffix``, which must not be a name the piece's own files already use."""
+@dataclass(frozen=True)
+class Shape:
+    """A far mesh before its paint: the thinned skin, how well its outline holds, and what it was cut from."""
+
+    vertices: np.ndarray
+    faces: np.ndarray
+    iou: dict[str, float]
+    cell_m: float
+    lo: np.ndarray
+    samples: Samples
+    seen: np.ndarray
+
+
+def far_shape(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: float, length_m: float, cells: int = GRID_CELLS,
+              care: FarCare = FarCare()) -> Shape:
+    """The shape of the far mesh ``build_far`` paints, from the same arguments."""
     out_dir = Path(out_dir)
     surfaces = list(entry["surfaces"])
     corners, uvs, owner = read_piece(out_dir / str(entry["file"]), surfaces)
@@ -612,7 +595,7 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     samples = sample(corners, uvs, owner, cell / SAMPLES_PER_CELL, care.by_area)
     if care.prepare is not None:
         samples = care.prepare(corners, samples, cell)
-    vertices, faces, grid, _open, seen = skin(corners, samples, cell)
+    vertices, faces, grid, _open, seen = skin(corners, samples, cell, care.hollow)
     if (holes := tunnels(vertices, faces)) > MAX_TUNNELS:
         raise ValueError(f"{entry['file']}: its far skin is a sieve of {holes} tunnels, which no thinning can close: skin drawn on one side "
                          "only, with nothing behind it. Give it a back: FarCare(prepare=far_backing.with_backs)")
@@ -620,11 +603,36 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     vertices, faces, iou = thinned(vertices, faces, triangles, full, outline_px(length_m, from_m), MIN_BIT_CELLS * grid.cell,
                                     care.hold_tips)
     vertices, faces = with_kept(vertices, faces, corners, care.kept, 0.5 * grid.cell)
+    if care.smooth:
+        hull = samples.where(seen)
+        vertices = far_smooth.fitted(vertices, faces, hull.position, hull.normal, grid.cell, hull.area)
+        iou = outline_iou(full, (vertices, faces), outline_px(length_m, from_m))
+    return Shape(vertices, faces, iou, grid.cell, grid.lo, samples, seen)
 
-    # Faceted: every face its own corners, so the flat normal map shades it as the plates it stands for.
+
+def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: float, length_m: float,
+              atlas_px: int = ATLAS_PX, cells: int = GRID_CELLS, suffix: str = FAR_SUFFIX,
+              care: FarCare = FarCare()) -> tuple[dict[str, Any], list[Path]]:
+    """The far mesh of the piece whose textured-mesh section is ``entry`` (files under ``out_dir``) on a hull ``length_m`` long
+    (its grid is ``cells`` along that length, whatever the piece's own size): its ``lods`` entry and the files written. Its
+    files are named after the piece's with ``suffix``, which must not be a name the piece's own files already use."""
+    shape = far_shape(out_dir, entry, triangles, from_m, length_m, cells, care)
+    return paint_far(Path(out_dir), entry, shape, from_m, atlas_px, suffix, care)
+
+
+def paint_far(out_dir: Path, entry: Mapping[str, Any], shape: Shape, from_m: float, atlas_px: int, suffix: str,
+              care: FarCare) -> tuple[dict[str, Any], list[Path]]:
+    """``shape`` painted from the piece's maps and written: what ``build_far`` returns."""
+    surfaces = list(entry["surfaces"])
+    vertices, faces, samples = shape.vertices, shape.faces, shape.samples
+
+    # Every face its own corners: faceted, so the flat normal map shades it as the plates it stands for, or facing as the hull does.
     corner_pos = vertices[faces]
     normal = np.cross(corner_pos[:, 1] - corner_pos[:, 0], corner_pos[:, 2] - corner_pos[:, 0])
     normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-30)
+    visible = samples.where(shape.seen & (samples.surface != NO_SURFACE))
+    corner_normals = far_smooth.corner_normals(vertices, faces, visible.position, visible.normal, shape.cell_m, visible.area) if care.smooth \
+        else np.repeat(normal[:, None, :], 3, axis=1)
     welded = Mesh(vertices, faces, np.zeros(len(faces), dtype=np.int64), (Material("far", (0.5, 0.5, 0.5)),))  # charts grow over shared edges
     area = 0.5 * float(np.linalg.norm(np.cross(corner_pos[:, 1] - corner_pos[:, 0], corner_pos[:, 2] - corner_pos[:, 0]), axis=1).sum())
     largest, atlas_px = atlas_px, atlas_size(area, atlas_px)
@@ -632,22 +640,22 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     packed = _packed(charts, area, atlas_px, largest)
     atlas_px = packed.atlas_px
     uv01 = packed.face_uv01(len(faces))
-    corner_normals = np.repeat(normal[:, None, :], 3, axis=1)
     buffers = rasterize(atlas_px, uv01, corner_pos, corner_normals, np.arange(len(faces), dtype=np.int32),
                         np.zeros(len(faces), dtype=np.int32), packed.face_chart(len(faces)), np.zeros((len(faces), 3), dtype=bool))
     dilate(buffers, GUTTER_PX)
 
-    visible = samples.where(seen & (samples.surface != NO_SURFACE))
     values = with_edge_band(map_values(visible, [_surface_files(s) for s in surfaces], out_dir), visible.surface, surfaces)
     drive = next((k for k, s in enumerate(surfaces) if str(s["name"]).startswith(DRIVE_SURFACE)), None)
     if drive is not None:  # the drive's own light, apart: which of the skin's faces show it
         values[DRIVE_SURFACE] = values["emissive"] * (visible.surface == drive)[:, None]
     texels = np.flatnonzero(buffers.filled.reshape(-1))
-    baked = bake(buffers.position.reshape(-1, 3)[texels], buffers.normal.reshape(-1, 3)[texels], visible, values,
-                 max(1.5 * packed.texel_m, 0.5 * grid.cell), grid.lo)
+    at, facing = buffers.position.reshape(-1, 3)[texels], buffers.normal.reshape(-1, 3)[texels]
+    bucket_m = max(1.5 * packed.texel_m, 0.5 * shape.cell_m)
+    baked = bake(at, facing, visible, values, bucket_m, shape.lo)
+    if care.smooth:
+        baked = far_smooth.bake(at, facing, visible.position, visible.normal, {k: values[k] for k in baked}, bucket_m, baked, visible.area)
     if care.marks is not None:
-        baked = far_marks.paint(baked, buffers.position.reshape(-1, 3)[texels], buffers.normal.reshape(-1, 3)[texels], packed.texel_m,
-                                2.0 * grid.cell, *care.marks, out_dir)
+        baked = far_marks.paint(baked, at, facing, packed.texel_m, 2.0 * shape.cell_m, *care.marks, out_dir)
     mean_albedo = baked["albedo"].mean(axis=0)
 
     stem = far_name(Path(str(entry["file"])).stem, suffix)
@@ -670,7 +678,7 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     opaque = next((s for s in surfaces if not s.get("blend", False)), surfaces[0])
     on_drive = np.zeros(len(faces), dtype=bool) if drive is None else drive_faces(faces, buffers.part.reshape(-1)[texels], baked[DRIVE_SURFACE])
     drawn = [(opaque, ~on_drive)] + ([(surfaces[drive], on_drive)] if on_drive.any() else [])
-    primitives = [GlbPrimitive(corner_pos[mine].reshape(-1, 3), np.repeat(normal[mine], 3, axis=0), uv01[mine].reshape(-1, 2),
+    primitives = [GlbPrimitive(corner_pos[mine].reshape(-1, 3), corner_normals[mine].reshape(-1, 3), uv01[mine].reshape(-1, 2),
                                np.arange(int(mine.sum()) * 3), str(surface["name"])) for surface, mine in drawn]
     files.append(write_glb(out_dir / f"{stem}.glb", primitives, stem))
 
@@ -687,8 +695,8 @@ def build_far(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
         "atlas_px": int(atlas_px),
         "map_px": {key: int(maps[key].shape[0]) for key in MAP_KEYS},
         "mean_albedo": [round(float(c), 6) for c in mean_albedo],
-        "surfaces": [_far_surface(surface, stem) for surface, _ in drawn],
-        "outline_iou": iou,
+        "surfaces": [_far_surface(surface, stem, care.smooth) for surface, _ in drawn],
+        "outline_iou": shape.iou,
     }
     return lod, files
 
@@ -713,22 +721,24 @@ def piece_shares(entries: Mapping[str, Mapping[str, Any]], total: int) -> dict[s
 
 def add_far_meshes(out_dir: Path, manifest: dict[str, Any], ship_class: str, atlas_px: int = ATLAS_PX,
                    cells: int = GRID_CELLS, length_m: float | None = None, suffix: str = FAR_SUFFIX,
-                   triangles: int | None = None, care: FarCare = FarCare(), levels: Sequence[FarLevel] = STANDARD) -> list[Path]:
+                   triangles: int | None = None, care: FarCare | Mapping[str, FarCare] = FarCare(),
+                   levels: Sequence[FarLevel] = STANDARD) -> list[Path]:
     """Writes every piece's far mesh, or its ``levels`` from the nearest to the farthest, into ``out_dir`` and lists it in the piece's ``mesh.lods`` (in ``manifest``, changed in
     place); returns the files written. Every piece has one, a rotating one too, posed with its piece. ``length_m`` is the
     whole's length when the manifest has no ``dimensions_m`` (the station's); ``triangles`` the pieces' total when it is not
-    the class's; ``care`` what this hull asks beyond the standard far mesh."""
+    the class's; ``care`` what this hull asks beyond the standard far mesh, or each piece by its name."""
     pieces: dict[str, Any] = manifest["pieces"]
     length = float(length_m) if length_m is not None else float(manifest["dimensions_m"]["length"])
     files: list[Path] = []
     standard = triangles if triangles is not None else far_triangles(ship_class)
     shares = [piece_shares(pieces, level.triangles or standard) for level in levels]
     for name, piece in pieces.items():
+        asked = care.get(name, FarCare()) if isinstance(care, Mapping) else care
         lods = []
         for level, share in zip(levels, shares, strict=True):
             named = suffix if level.suffix == FAR_SUFFIX else level.suffix
             lod, written = build_far(out_dir, piece["mesh"], share[name], far_from_m(length, level.lengths), length, atlas_px,
-                                     level.cells or cells, named, _care_of(level, care, manifest, out_dir) if name == HULL_PIECE else care)
+                                     level.cells or cells, named, _care_of(level, asked, manifest, out_dir) if name == HULL_PIECE else asked)
             lods.append(lod)
             files += written
         piece["mesh"]["lods"] = lods

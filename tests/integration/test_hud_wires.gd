@@ -268,8 +268,10 @@ func test_every_capital_and_the_station_draw_their_rotating_sections_from_far_me
 	for node: Node in pieces:
 		var piece := node as RenderPiece
 		assert_not_null(piece.far_node, "Babylon 5's %s has a far mesh" % piece.name)
+		# Its far level is a 20 km hull, too fine for lines: the wireframe has a coarse mesh of its own.
+		assert_true(meshes.has(piece.wire_mesh()), "Babylon 5's %s is drawn from its wireframe's mesh" % piece.name)
 		if piece.far_node != null:
-			assert_true(meshes.has(piece.far_node.mesh), "Babylon 5's %s is drawn from its far mesh" % piece.name)
+			assert_ne(piece.wire_mesh(), piece.far_node.mesh, "Babylon 5's %s: not from its far level" % piece.name)
 
 
 func test_a_hull_with_its_own_wire_mesh_draws_it_everywhere() -> void:

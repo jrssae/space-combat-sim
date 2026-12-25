@@ -69,7 +69,15 @@ func test_the_sections_take_their_floods() -> void:
 				if (lists["fixed"] as PackedInt32Array).size() + (lists["turning"] as PackedInt32Array).size() > 0:
 					reached += 1
 	assert_gt(reached, 0, "some flood reaches the model's hull")
-	assert_eq(lights.sections.size(), reached, "every section a flood reaches is lit, the docking tunnel's inner faces among them")
+	var far: Array[Dictionary] = []
+	for section: Dictionary in lights.sections:
+		if bool(section.get("far", false)):
+			far.append(section)
+	assert_eq(far.size(), 2, "the far levels of the frame and the drum are lit too")
+	for section: Dictionary in far:
+		var piece: RenderPiece = station.drum_piece if section["body"] == StationHardpoints.DRUM else station.frame_piece
+		assert_eq(section["node"], piece.far_node, "%s's far level" % section["body"])
+	assert_eq(lights.sections.size() - far.size(), reached, "every section a flood reaches is lit, the docking tunnel's inner faces among them")
 	assert_gt(lights.inside_count(), 0, "the docking tunnel has its own red floods")
 	for section: Dictionary in lights.sections:
 		for material: ShaderMaterial in section["materials"]:

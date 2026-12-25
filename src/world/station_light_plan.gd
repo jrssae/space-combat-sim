@@ -133,6 +133,35 @@ func section_floods(body: String, box: AABB, drum_origin: Vector3, inside: bool 
 	return {"fixed": fixed, "turning": turning}
 
 
+## At most `count` of a section's floods (`section_floods`' two lists), the biggest and brightest pools first: by their light's
+## luminance times their throw squared. The lists keep their split and their order.
+func strongest(fixed: PackedInt32Array, turning: PackedInt32Array, count: int) -> Dictionary:
+	if fixed.size() + turning.size() <= count:
+		return {"fixed": fixed, "turning": turning}
+	var all: Array[int] = []
+	all.append_array(Array(fixed))
+	all.append_array(Array(turning))
+	var weight := func(i: int) -> float:
+		var c: Color = floods[i]["light"]
+		return c.get_luminance() * pow(float(floods[i]["range_m"]), 2.0)
+	all.sort_custom(func(a: int, b: int) -> bool:
+		var wa: float = weight.call(a)
+		var wb: float = weight.call(b)
+		return wa > wb or (wa == wb and a < b))
+	var kept: Dictionary = {}
+	for i: int in all.slice(0, count):
+		kept[i] = true
+	return {"fixed": _only(fixed, kept), "turning": _only(turning, kept)}
+
+
+static func _only(list: PackedInt32Array, kept: Dictionary) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i: int in list:
+		if kept.has(i):
+			out.append(i)
+	return out
+
+
 ## A section's flood uniforms in its piece's frame, the drum standing at `drum_xform` in the station node's frame: the fixtures and
 ## throws, the directions and outer cosines, the light and inner cosines (`station_hull.gdshader`'s flood_pos, flood_dir, flood_col).
 func pack(body: String, indices: PackedInt32Array, drum_xform: Transform3D) -> Array[PackedVector4Array]:

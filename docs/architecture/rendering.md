@@ -69,7 +69,7 @@ inside a station's halls and bays is on `LightRig.INTERIOR_LAYER`, which the sta
 layer. Before, nothing cast a shadow, and the sun glinted off a station's night side and shone into its bays. So the rule
 "no light casts shadows" holds for every light but the key star, and for every caster but the station (the maintainer,
 2026-11-14) and, while their trial is on, the capitals. Cost on the RX 6950 XT, the station at 1 km: 0.49 to 0.59 ms GPU a frame, 55 to 184 draw calls; M7-T13
-measures it under load. A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
+measures it under load. Each section of the station casts through a lighter twin (`ShadowLod`; [far-meshes](capital-ships/far-meshes.md)). A ship inside a hall or a bay is on the interior layer while it is there (`InteriorLight`: on its
 rack and rail by `LaunchDirector`, in the main docking bay's mouth and void and the cargo bay by `InteriorZones`' trigger volumes).
 
 **Capital ships' own shadows, a trial (M10-T202).** `settings.capital_shadows` (off by default, in no menu, live) lets capitals into the
@@ -321,6 +321,8 @@ texture by recreating it from a lower mip, smaller and with fewer levels; the sk
 streamed panorama sat at 512x256 (level 3) for a whole run, and the stars' `textureLod(nebula, uv, 3.0)` (§17.19) then read
 the original level 6. Frames of the A/B: `references/screenshots/M9.6 T06 streaming/panorama A-B/`. The streamed hull maps
 carry no such fixed-level read. The table below was measured with the panorama streamed; it adds about 11 MB back to each row.
+
+**After a close pass** the maps go cold again; about 450 MB of upload staging stays (far-meshes.md).
 
 Measured on the RX 6950 XT (RADV, x11, 960x540, no vsync, one `write --gpu` lock per run, 12 s after a 20 to 25 s settle, the
 same assets with streaming off and on, two runs each; load 2 to 3 from other agents). VRAM and texture memory are Godot's own

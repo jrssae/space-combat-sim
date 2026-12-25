@@ -21,7 +21,8 @@ from typing import Any
 
 import numpy as np
 
-from .far_mesh import OUTLINE_MIN, VIEWS, _coverage, outline_px, read_piece
+from .far_mesh import OUTLINE_MIN, outline_px, read_piece
+from .far_outline import VIEWS, coverage
 from .glb import read_glb
 
 FLOOR_NEAR_PX = 320  # a hull this many pixels long at the swap or more keeps the generator's own aim
@@ -64,8 +65,8 @@ def shape_cover(full: tuple[np.ndarray, np.ndarray], far: tuple[np.ndarray, np.n
     out = {}
     for name, axes in VIEWS.items():
         size = (int(math.ceil((hi[axes[0]] - lo[axes[0]]) / px)) + 2, int(math.ceil((hi[axes[1]] - lo[axes[1]]) / px)) + 2)
-        a = _coverage(v_full, f_full, axes, lo[list(axes)], px, size)
-        b = _coverage(far[0], far[1], axes, lo[list(axes)], px, size)
+        a = coverage(v_full, f_full, axes, lo[list(axes)], px, size)
+        b = coverage(far[0], far[1], axes, lo[list(axes)], px, size)
         total = float(a.sum())
         out[name] = round(float(np.minimum(a, b).sum()) / total, 4) if total else 1.0
     return out

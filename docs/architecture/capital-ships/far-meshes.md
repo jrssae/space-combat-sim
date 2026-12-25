@@ -11,6 +11,9 @@ Omega-size hull, drawn past a swap distance instead.
 ```
 tools/procgen/core/far_mesh.py      the far mesh of a built piece: shape, paint, outline check, manifest entry (run by core/capital.build)
 tools/procgen/core/far_floor.py     how close a far mesh must stay (Q145): the outline floor of its swap, the large-shapes check
+tools/procgen/core/far_smooth.py    a level still large on screen (`FarCare.smooth`): shaped, shaded and painted from the hull's own surface
+tools/procgen/core/far_hollow.py    a thin hull with open ends (`FarCare.hollow`): its inside taken as solid
+tools/procgen/core/far_outline.py   the outline views and their overlap (IoU), used by the thinning and the floor
 src/rendering/far_mesh_range.gd     FarMeshRange, pure: the swap distances and fade, the console's modes
 src/rendering/far_swaps.gd          FarSwaps: every live far mesh, its swap moved out by the lens, the console's mode
 src/rendering/render_piece.gd       RenderPiece draws the far mesh and makes everything else on the piece its visibility dependent
@@ -69,9 +72,21 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
 - **Known gaps.** The Nova keeps its side outline at 0.949 even at twice the budget (6.2 k): the thinning eats its thin side struts
   first. The full hull's window lights show as sharp dots at range (tiny triangles caught at pixel centres); the far atlas spreads
   them into a faint glow of the same light. Only the Omega has a second level: another hull's would save under 0.005 ms.
-- **Babylon 5 and the raider strike carrier (T125).** Both have far meshes for the HUD's wireframe (§18.20). The 8 km station's two
-  pieces (its generator removed in M10-T141; `babylon5_station_ref` writes its own) took 9 000 triangles on a grid of 768 cells: its frame's thin solar arrays, edge
-  on in the front view, hold the 0.95 outline only there (frame 9.5 k, drum 4.4 k, against 31 k and 28 k). Their files end in
-  `_distant`, since `far` names the station's own farthest section tier. `RenderPiece` swaps them in at 63 km, beyond the
-  camera's far plane, so the station draws as before. The strike carrier's one hull mesh (`far_mesh.add_far_mesh`, a cruiser's
-  share, 2.8 k of 10.4 k) is listed in its manifest's `mesh.lods`, swapped in by the framework since it became a `CapitalShip` (M10-T122).
+- **Babylon 5 (M10-T144, Q219).** One level a piece from 20 km to the far dot, on the shared list of levels (`babylon5_station_ref._add_far`):
+  about 40 000 triangles a piece, on a grid of 768 cells (27 m, a pixel on 1 080 lines there). The station is still
+  500 to 900 pixels long at 20 km, so the level is smooth (`FarCare.smooth`, `core/far_smooth.py`): its points lie on the hull, each corner
+  faces as the hull's own surface round it does and each texel is a weighted mean of the hull's paint there. The drum is one thin sheet with open ends: its skin had
+  an inner wall 10 m behind the outer one and hundreds of holes through both, black streaks at the swap. For the drum alone `FarCare.hollow` (`core/far_hollow.py`) takes as solid what
+  no line of sight from beside the hull reaches, and `far_backing.with_backs` backs the sheet at the open end. It keeps the hull's shader
+  (`world_detail`), and `StationLights` gives it the floods, the 64 biggest pools of the piece (`StationLightPlan.strongest`). The grid's turrets hang off it
+  (`StationGrid.hide_past_swap`). The capital-size mesh that used to be swapped in at 162 km, where it never showed, is now the `mesh.wire` of each piece
+  (`core/wire_mesh.py`), so the HUD's lines and an unknown contact's outline are what they were.
+- **Babylon 5's shadows and memory.** Each section casts through a twin that only casts (`ShadowLod`): its own import level with an error under the manifest's
+  `shadow_lod_m` (100 m, the docking mouth's 8 m), made once at load. It is not the mesh's `shadow_mesh`, which Godot also draws the depth prepass from. After a close
+  pass the maps go back to their cold size within 14 s, but `RENDER_VIDEO_MEM_USED` stays about 450 MB up once 8K levels have streamed in: the counters show upload
+  staging in system memory (the card's GTT rises, its VRAM falls back), which Godot never frees. A smaller `staging_buffer/max_size_mb` or a streaming budget of 512
+  or 256 MB changes nothing; a budget of 128 MB or the low texture set avoids it, and blurs what is near.
+- **Babylon 5's limits.** The range is measured to the middle of a 20 km station, so its near end can be 10 km off at the swap. Past 45 km the far prop
+  holds the station at 45 km and shrinks it, so a lens of over 2.2 times the usual zoom (under about 35 degrees) sees the full sections from there on.
+- **The raider strike carrier (T125).** Its one hull mesh (`far_mesh.add_far_mesh`, a cruiser's share, 2.8 k of 10.4 k) is listed in its manifest's
+  `mesh.lods`, swapped in by the framework since it became a `CapitalShip` (M10-T122).

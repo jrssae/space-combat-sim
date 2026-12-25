@@ -158,8 +158,7 @@ static func piece_materials(dir: String, entry: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for surface: Dictionary in entry.get("surfaces", []):
 		# The station's tiers draw with its own hull material (M7-T24); other pieces with the standard one.
-		var material: Material = STATION_HULL.make(dir, surface) if STATION_HULL.wants(surface) \
-				else paint_material(dir, surface)
+		var material: Material = paint_material(dir, surface)
 		out[String(surface.get("name", ""))] = _with_sheen(material, not bool(surface.get("blend", false)))
 	_cache[key] = out
 	return out
@@ -233,14 +232,14 @@ static func _surface_named(surfaces: Array, name: String, index: int) -> Diction
 
 
 ## A surface's material: the standard one, or that of what it names: a `sheen` layer (M10-T06), a `band_tint` per ship (M10-T53), a
-## sharp `edge_band` on its creases (M10-T68), a colored `highlight` or a living `shadow_skin`. A drive's light has its own, whatever
-## the hull round it wears.
+## sharp `edge_band` on its creases (M10-T68), a colored `highlight`, a living `shadow_skin` or the station's shader. A drive's
+## light has its own, whatever the hull round it wears.
 static func paint_material(dir: String, surface: Dictionary) -> Material:
 	if DriveLight.wants(surface):
 		return DriveLight.make(surface, func(material: ShaderMaterial) -> void:
 			_apply_surface_maps(material, dir, surface, MAP_KEYS)
 			_watch_detail(material, dir, surface, MAP_KEYS))
-	for kind: GDScript in [HULL_SHEEN, BandTintMaterial, HullEdgeBandMaterial, TintedHighlightMaterial, ShadowSkinMaterial]:
+	for kind: GDScript in [STATION_HULL, HULL_SHEEN, BandTintMaterial, HullEdgeBandMaterial, TintedHighlightMaterial, ShadowSkinMaterial]:
 		if kind.wants(surface):
 			return kind.make(dir, surface)
 	return textured_material(dir, surface)

@@ -25,7 +25,6 @@ from tools.procgen.core import collision as col
 from tools.procgen.core import fbx
 from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.context import DEFAULT_OUT_ROOT
-from tools.procgen.core.far_mesh import far_from_m
 from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
 from tools.procgen.core.sections import cuts_from_planes
@@ -37,8 +36,9 @@ from tools.procgen.tests.build_cache import shared_build
 HAS_PIL = importlib.util.find_spec("PIL") is not None
 WHY_NOT = station.missing()
 SHRINK = 16  # the quick build's maps are this many times smaller
-# The far meshes' triangles together: the thinning stops short of a capital's 6 000 on this hull, whose skin is full of small holes.
-FAR_TRIANGLES_MAX = 8000
+# The wireframe's meshes' triangles together: the thinning stops short of a capital's 6 000 on this hull, whose skin is full of
+# small holes.
+WIRE_TRIANGLES_MAX = 8000
 
 
 # --- a tiny FBX file -------------------------------------------------------------------------------------------------------
@@ -188,7 +188,8 @@ class PlacementTests(unittest.TestCase):
         for atlas in (station.DRUM_ATLAS, station.FRAME_ATLAS):
             w, h = atlas.size
             glow = (w // ref_maps.GLOW_SHRINK, h // ref_maps.GLOW_SHRINK)
-            total += station.map_mb({"albedo": (w, h), "orm": (w, h), "normal": (ref_maps.FLAT_PX,) * 2, "emissive": glow})
+            orm = (w // station.ORM_SHRINK, h // station.ORM_SHRINK)
+            total += station.map_mb({"albedo": (w, h), "orm": orm, "normal": (ref_maps.FLAT_PX,) * 2, "emissive": glow})
         self.assertLessEqual(total, station.MAP_BUDGET_MB)
 
     def test_the_atlas_cells_and_swatches_lie_apart_inside_it(self) -> None:
@@ -428,7 +429,7 @@ class StationRefBuildTests(unittest.TestCase):
             albedo, orm, low, glow = (read_png(self.dir / f) for f in (surface["albedo"], surface["orm"], surface["detail"]["low"]["albedo"],
                                                                         surface["emissive"]))
             self.assertEqual(albedo.shape[:2], tuple(n // SHRINK for n in reversed(atlas.size)))
-            self.assertEqual(orm.shape, albedo.shape)
+            self.assertEqual(orm.shape[:2], tuple(n // station.ORM_SHRINK for n in albedo.shape[:2]), "a mip level below the color")
             self.assertEqual(low.shape[0], albedo.shape[0] // station.LOW_SHRINK)
             self.assertLess(float((albedo.max(axis=2) < 8).mean()), 0.05, "no black gutters left: they are half of the model's maps")
             self.assertEqual(bool(glow.any()), bool(atlas.lamps))
@@ -447,15 +448,24 @@ def _built() -> dict:
 class FullBuildTests(unittest.TestCase):
     """What only the full-size build shows, read from the generated asset."""
 
-    def test_the_far_meshes_and_maps_stay_inside_their_budgets(self) -> None:
+    def test_the_far_levels_wireframes_and_maps_stay_inside_their_budgets(self) -> None:
         manifest = _built()
         pieces = manifest["pieces"].values()
         self.assertEqual(len(manifest["far"]["areas_m2"]), len(manifest["far"]["directions"]))
-        self.assertLessEqual(sum(p["mesh"]["lods"][0]["triangles"] for p in pieces), FAR_TRIANGLES_MAX)
+        self.assertLessEqual(sum(p["mesh"]["wire"]["triangles"] for p in pieces), WIRE_TRIANGLES_MAX)
         self.assertLessEqual(sum(station.map_mb(p["mesh"]["map_size"]) for p in pieces), station.MAP_BUDGET_MB)
-        for piece in pieces:
-            self.assertEqual(piece["mesh"]["lods"][0]["from_m"], far_from_m(manifest["dimensions_m"]["length"]))
-            self.assertGreater(min(piece["mesh"]["lods"][0]["outline_iou"].values()), 0.9)
+        full = sum(p["mesh"]["triangles"] for p in pieces)
+        for name, piece in manifest["pieces"].items():
+            far, wire = piece["mesh"]["lods"][0], piece["mesh"]["wire"]
+            self.assertEqual((far["from_m"], far["margin_m"]), (station.FAR_FROM_M, 0.1 * station.FAR_FROM_M), name)
+            # The thinning may double the ask to keep the outline, and lands within a few percent of its target.
+            self.assertLessEqual(far["triangles"], 2.05 * station.FAR_LEVEL_TRIANGLES * piece["mesh"]["triangles"] / full, name)
+            self.assertGreater(min(far["outline_iou"].values()), 0.9, name)
+            self.assertEqual(far["surfaces"][0]["world_detail"], {"shader": "station", "tiles": False}, "drawn as its sections are")
+            self.assertLessEqual(far["atlas_px"], station.FAR_LEVEL_ATLAS_PX)
+            self.assertEqual(piece["mesh"]["outline"]["source"], wire["file"], "the unknown contact's outline is the wireframe's")
+            self.assertEqual(set(piece["mesh"]["shadow_lod_m"]), {s["name"] for s in piece["mesh"]["sections"]})
+            self.assertEqual(piece["mesh"]["map_size"]["orm"], [n // station.ORM_SHRINK for n in piece["mesh"]["map_size"]["albedo"]])
 
 
 if __name__ == "__main__":

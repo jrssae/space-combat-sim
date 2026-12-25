@@ -43,13 +43,42 @@ func test_each_piece_draws_one_mesh_per_section_at_its_origin() -> void:
 			var origin: Array = item["origin"]
 			assert_eq(node.position, Vector3(origin[0], origin[1], origin[2]))
 			assert_not_null(node.mesh, "%s is imported" % item["name"])
-			assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "a station casts the key star's shadow (M7)")
 			assert_eq(node.layers, 1 | LightRig.SHADOW_CASTER_LAYER)
+			_assert_casts_a_lighter_shadow(node, String(item["name"]))
 			assert_eq(node.visibility_range_end, 0.0, "the hull is drawn at every distance")
 			materials[node.mesh.surface_get_material(0)] = true
 		# One material per texel tier (M7-T24): every section of a tier draws with that tier's.
 		var tiers: Array = (_pieces()[name]["mesh"] as Dictionary).get("tiers", [])
 		assert_eq(materials.size(), maxi(tiers.size(), 1), "%s: every section draws with its tier's one material" % name)
+
+
+# A station casts the key star's shadow (M7), from a twin drawn into the shadow maps alone with an importer level of the
+# section's own: the shadow pass was most of the station's triangles up close.
+func _assert_casts_a_lighter_shadow(node: MeshInstance3D, name: String) -> void:
+	assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%s: its twin casts its shadow" % name)
+	var twin := node.get_node_or_null(ShadowLod.NODE_NAME) as MeshInstance3D
+	assert_not_null(twin, "%s: its shadow's twin" % name)
+	if twin == null:
+		return
+	assert_eq(twin.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, name)
+	assert_eq(twin.layers, node.layers, "%s: the key star's shadow layer" % name)
+	assert_eq(twin.transform, Transform3D.IDENTITY, name)
+	assert_eq((twin.mesh as ArrayMesh).custom_aabb, node.mesh.get_aabb(), "%s: culled as the section is" % name)
+	assert_lte(ShadowLod.triangles(twin.mesh), ShadowLod.triangles(node.mesh), "%s: never heavier than the section" % name)
+
+
+func test_the_big_sections_cast_their_shadows_from_a_lighter_mesh() -> void:
+	if station == null:
+		fail_test(GEN_ASSETS_HINT)
+		return
+	var full: int = 0
+	var cast: int = 0
+	for piece: RenderPiece in [station.drum_piece, station.frame_piece]:
+		for s: Dictionary in piece.sections.sections:
+			var node: MeshInstance3D = piece.section_node(String(s["name"]))
+			full += ShadowLod.triangles(node.mesh)
+			cast += ShadowLod.triangles((node.get_node(ShadowLod.NODE_NAME) as MeshInstance3D).mesh)
+	assert_lt(cast, full / 2, "the shadows are cast from under half of the hull's triangles (%d of %d)" % [cast, full])
 
 
 func test_the_big_sections_have_levels_of_detail_of_their_own() -> void:
@@ -69,6 +98,28 @@ func test_the_big_sections_have_levels_of_detail_of_their_own() -> void:
 				with_lods += 1
 	assert_gt(big, 10)
 	assert_gt(with_lods, big / 2, "the importer gave most big sections a chain of their own (%d of %d)" % [with_lods, big])
+
+
+func test_the_far_level_is_drawn_as_the_sections_are_and_the_wireframe_has_its_own_mesh() -> void:
+	if station == null:
+		fail_test(GEN_ASSETS_HINT)
+		return
+	for piece: RenderPiece in [station.drum_piece, station.frame_piece]:
+		var name: String = String(piece.name)
+		assert_not_null(piece.far_node, name)
+		if piece.far_node == null:
+			continue
+		assert_eq(piece.far_node.visibility_range_begin, float(piece.far_lod["from_m"]), name)
+		assert_between(piece.far_node.visibility_range_begin, 15000.0, 25000.0, "%s: swapped about 20 km out" % name)
+		var far := piece.far_node.mesh.surface_get_material(0) as ShaderMaterial
+		var near := piece.section_node(String(piece.sections.sections[0]["name"])).mesh.surface_get_material(0) as ShaderMaterial
+		assert_not_null(far, "%s: the far level wears the hull's shader" % name)
+		if far != null and near != null:
+			assert_eq(far.shader, near.shader, "%s: lit as the sections are, its floods included" % name)
+		var wire: Mesh = piece.wire_mesh()
+		assert_not_null(wire, name)
+		assert_ne(wire, piece.far_node.mesh, "%s: the wireframe is drawn from a coarse mesh of its own" % name)
+		assert_lt(ShadowLod.triangles(wire), ShadowLod.triangles(piece.far_node.mesh), name)
 
 
 func test_the_drums_sections_turn_as_one_body() -> void:

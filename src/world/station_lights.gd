@@ -208,6 +208,17 @@ func _build_sections() -> void:
 				if not section.is_empty():
 					sections.append(section)
 					_apply(section, rest)
+		# The far level draws with the same shader, so it takes the floods too: past its swap the pools do not go out. One mesh for
+		# the whole piece is reached by more floods than the shader's list holds, so it keeps the biggest pools, the ones seen from
+		# 20 km.
+		var far: Dictionary = _lit_section(piece.far_node, String(pair[1]), false)
+		if not far.is_empty():
+			var kept: Dictionary = plan.strongest(far["fixed"], far["turning"], StationLightPlan.MAX_FLOODS)
+			far["fixed"] = kept["fixed"]
+			far["turning"] = kept["turning"]
+			far["far"] = true
+			sections.append(far)
+			_apply(far, rest)
 
 
 # One mesh's entry with its own material copies, or empty when no flood reaches it or it is not drawn with the hull's shader.

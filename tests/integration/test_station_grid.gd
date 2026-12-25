@@ -117,6 +117,7 @@ func test_the_17_mounts_bind_to_the_turret_rows_with_their_kinds_and_stow_while_
 	for m: TurretMount in grid.mounts:
 		assert_eq(int(scene.sim.core.turret_kind(m.slot())), m.grid_kind, "%s's kind in the core" % m.mount_name)
 		assert_eq(m.host, station, "%s binds to the frame" % m.mount_name)
+		assert_eq(m.get_node_or_null(m.visibility_parent), station.frame_piece.far_node, "%s hides once the far level is drawn" % m.mount_name)
 		assert_not_null(m.rig, "%s wears its turret's rig" % m.mount_name)
 		if m.rig != null:
 			assert_eq(m.rig.asset_id, StationGrid.TURRETS[m.grid_kind as StationGrid.Kind], "%s's model is its kind's" % m.mount_name)
@@ -143,6 +144,7 @@ func test_a_drum_mount_turns_with_the_drum_and_fires_from_where_it_put_it() -> v
 	if d1 == null:
 		return
 	assert_eq(d1.host, station.drum_body, "it binds to the drum")
+	assert_eq(d1.get_node_or_null(d1.visibility_parent), station.drum_piece.far_node, "it hides with the drum's far level")
 	_raider(_at_mount("D1", 900.0))
 	scene.attach()
 	TurretMount.rebind_all()

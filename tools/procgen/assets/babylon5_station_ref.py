@@ -19,7 +19,11 @@ cut into the same named sections and grouped into the same tiers, with a far mes
   one part holds twice (the shut Cobra hatch's panel) the later copy goes (``core/hidden_faces``, each piece's ``hidden_faces``
   entry saying how much went);
 * the collision shapes (``parts/station_ref_collision.py``) and the hardpoints (``parts/station_ref_points.py``) are measured from the
-  model at build time, under the 8 km station's names.
+  model at build time, under the 8 km station's names;
+* far away: one far level per piece from 20 km (``FAR_FROM_M``), drawn with the hull's shader and smooth normals so the swap does
+  not show, and a far coarser mesh (``mesh.wire``) the HUD's wireframe and the unknown contact's outline are drawn from; the ORM
+  maps (occlusion, roughness, metal) at half the color map's size; and each section's shadow cast from a lighter level of its own
+  (``mesh.shadow_lod_m``, ``ShadowLod`` in the game).
 """
 
 from __future__ import annotations
@@ -32,9 +36,12 @@ from typing import Any
 import numpy as np
 
 from ..core import collision as col
+from ..core import wire_mesh
 from ..core.color import srgb_to_linear
 from ..core.context import REPO_ROOT, AssetOutputs, BuildContext
-from ..core.far_mesh import add_far_meshes
+from ..core.far_backing import with_backs
+from ..core.far_levels import FarLevel
+from ..core.far_mesh import FarCare, add_far_meshes, far_from_m, far_shape, far_triangles, piece_shares
 from ..core.fbx import FbxMesh, read_meshes
 from ..core.glb import write_glb
 from ..core.image import write_png
@@ -55,7 +62,7 @@ from ..parts.station_frames import Frames
 from ..parts.station_tiers import DRUM_SECTIONS, DRUM_TIERS, FRAME_SECTIONS, FRAME_TIERS
 
 ASSET_ID = "babylon5_station_ref"
-GENERATOR_VERSION = 11
+GENERATOR_VERSION = 12
 SOURCE = {"model": "Babylon 5 Station", "author": "Chris Kuhn", "license": "CC0"}
 MODEL_DIR = REPO_ROOT / "assets" / "source" / "babylon5_classic"
 MODEL_FILE = MODEL_DIR / "Babylon5FBX.fbx"
@@ -101,10 +108,23 @@ FRAME_ATLAS = maps_.AtlasPlan((8192, 8192), {
     "Solar_Panel_Material": maps_.Source("SolarPanelColor.png", "SolarPanelSpec.png", (4096, 4096), (4096, 1024), "SolarPanelGlassMask.png"),
 }, {})
 LOW_SHRINK = 2  # the low texture set is a mip level down, as the capitals' is
+ORM_SHRINK = 2  # the ORM map (occlusion, roughness, metal) is a mip level below the color map in both sets: it changes slowly
 LAMP_STRENGTH = 3.0
 # The hull draws with the station's hull shader, which sums the station's floods, its detail tiles off: the atlas holds the plating.
 STATION_SHADER = {"shader": "station", "tiles": False}
 MAP_BUDGET_MB = 320.0  # one texture set as imported, as the 8 km station's
+# Far away: one level a piece, from ``FAR_FROM_M`` out to the far dot. The station is still several hundred pixels long there, so
+# the level is smooth and wears the hull's own shader: about 40 000 triangles a piece, up to twice that while its outline misses.
+FAR_FROM_M = 20000.0
+FAR_LEVEL_TRIANGLES = 80000
+FAR_LEVEL_CELLS = 768  # 27 m a cell
+# By area, else the lit windows, tiny faces, glow over the wall round them; and the drum is one thin sheet, open at its ends.
+FAR_CARE = {"frame": FarCare(smooth=True, by_area=True), "drum": FarCare(smooth=True, by_area=True, hollow=True, prepare=with_backs)}
+FAR_LEVEL_ATLAS_PX = 2048
+# Each section's shadow is cast from its coarsest import level whose error is under this, m (the importer counts shading as well as shape,
+# so the shape is off by far less). The docking mouth's machinery shades itself in plain sight, so that section stays fine.
+SHADOW_LOD_M = 100.0
+SHADOW_LOD_OF = {"aperture": 8.0}
 PIECES = {
     "drum": (ref.DRUM_OBJECTS, DRUM_SECTIONS, DRUM_PLANES_8K, DRUM_CENTRE, DRUM_TIERS, DRUM_ATLAS),
     "frame": (ref.FRAME_OBJECTS, FRAME_SECTIONS, FRAME_PLANES_8K, ORIGIN, FRAME_TIERS, FRAME_ATLAS),
@@ -276,6 +296,8 @@ def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces:
     objects, _, _, _, tiers, atlas = PIECES[piece]
     stem = f"{ASSET_ID}_{piece}"
     maps = maps_.build_maps(atlas, MODEL_DIR / "Textures", [model[o] for o in objects], shrink)
+    strip = 512 * ORM_SHRINK  # rows shrunk at a time, to bound the memory
+    maps["orm"] = np.concatenate([shrink_map(maps["orm"][y : y + strip], ORM_SHRINK, "orm") for y in range(0, len(maps["orm"]), strip)])
     files, shared = _write_maps(out_dir, stem, maps)
     written, sections, tier_entries, vertices = _write_geometry(out_dir, stem, faces, section_cuts(piece), tiers, maps["albedo"],
                                                               interior(piece, faces))
@@ -290,6 +312,7 @@ def _write_piece(out_dir: Path, piece: str, model: Mapping[str, FbxMesh], faces:
         "mean_albedo": [round(float(c), 6) for c in np.average([t["mean_albedo"] for t in tier_entries], axis=0, weights=areas)],
         "map_size": {key: [int(maps[key].shape[1]), int(maps[key].shape[0])] for key in MAP_KEYS},
         "surfaces": surfaces, "sections": sections, "tiers": tier_entries, "lods": [],
+        "shadow_lod_m": {s["name"]: SHADOW_LOD_OF.get(s["name"], SHADOW_LOD_M) for s in sections},
     }}
 
 
@@ -336,8 +359,15 @@ def cargo_door_props(out_dir: Path, frame: Mapping[str, Any], model: Mapping[str
 
 
 def _add_far(out_dir: Path, manifest: dict[str, Any]) -> list[Path]:
-    """The pieces' far meshes, on a capital hull's budget and grid."""
-    return add_far_meshes(out_dir, manifest, "capital")
+    """Each piece's far level, and its wire mesh: a capital's far mesh, whose few large faces give the HUD clean lines."""
+    pieces: dict[str, Any] = manifest["pieces"]
+    length = float(manifest["dimensions_m"]["length"])
+    level = FarLevel(lengths=FAR_FROM_M / length, triangles=FAR_LEVEL_TRIANGLES, cells=FAR_LEVEL_CELLS)
+    files = add_far_meshes(out_dir, manifest, "capital", FAR_LEVEL_ATLAS_PX, care=FAR_CARE, levels=(level,))
+    for name, share in piece_shares(pieces, far_triangles("capital")).items():
+        shape = far_shape(out_dir, pieces[name]["mesh"], share, far_from_m(length), length)
+        files += wire_mesh.add_wire(out_dir, manifest, name, shape.vertices, shape.faces)
+    return files
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

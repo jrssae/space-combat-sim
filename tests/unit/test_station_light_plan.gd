@@ -1,7 +1,7 @@
 extends GutTest
 ## The station's exterior lights as data (M7-T18): the drawn points grouped by piece and blink, the floods, the beacons' blink by
 ## sim time, which floods reach a hull section (on its own piece by cone and throw, from the other piece by the band the drum's turn
-## sweeps), and the floods packed into a section's frame as the drum turns.
+## sweeps), the floods packed into a section's frame as the drum turns, and a far level's list cut to its biggest pools.
 
 const DRUM_ORIGIN := Vector3(0.0, 0.0, -1000.0)
 
@@ -151,3 +151,15 @@ func test_strobes_and_floods_inside_a_bay() -> void:
 	assert_eq((plan.section_floods(StationHardpoints.DRUM, box, DRUM_ORIGIN)["fixed"] as PackedInt32Array).size(), 0, "not the hull")
 	assert_eq((plan.section_floods(StationHardpoints.DRUM, box, DRUM_ORIGIN, true)["fixed"] as PackedInt32Array).size(), 1,
 			"the bay's inner faces")
+
+
+func test_a_list_too_long_for_the_shader_keeps_the_biggest_pools_in_their_split() -> void:
+	var plan := StationLightPlan.from_hardpoints(_hardpoints())
+	# flood_f: luminance of (2.0, 1.0, 0.5) times 300 squared; flood_d: luminance of white times 150 squared.
+	var fixed := PackedInt32Array([0])
+	var turning := PackedInt32Array([1])
+	var one: Dictionary = plan.strongest(fixed, turning, 1)
+	assert_eq(one["fixed"], PackedInt32Array([0]), "the frame's long, bright flood stays")
+	assert_eq(one["turning"], PackedInt32Array(), "the drum's short one goes")
+	var both: Dictionary = plan.strongest(fixed, turning, 2)
+	assert_eq([both["fixed"], both["turning"]], [fixed, turning], "a list that fits is kept whole")
