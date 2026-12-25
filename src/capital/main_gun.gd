@@ -3,11 +3,13 @@ extends Node3D
 ## A gun that takes all of its ship's power (a `WeaponSpec` with `blackout_s`: the Victory's). It is a beam locked ahead on the native
 ## rows like any other (`CapitalBeams`), whose damage goes to the whole hull it strikes. This is what is special about it:
 ##
+## - **Set off by a hold:** a pilot holds the trigger for the weapon's `hold_s`. From then on the charge and the shot run to their end,
+##   whatever the pilot does; only the loss of the gun or its ship stops them. The next shot takes a new press.
 ## - **The charge:** arcs grow from the places the hardpoints name (`seats` with the role `big_gun_arc`, `meet` the way from each to where
 ##   they meet), ahead of the bow, on the line the gun fires along.
 ## - **The shot,** and the fade after it, in which the arcs break up into orange lightning.
 ## - **No power:** the ship is in shock for the weapon's `blackout_s` (`CapitalRecovery`): no thrust, no weapon, no lights, no engine glow.
-## - **An AI captain** spends it only on a big ship with enough of its hull left (`capitals.json`, `main_gun`).
+## - **An AI captain** spends it only on a big ship with enough of its hull left (`capitals.json`, `main_gun`), and never while it withdraws.
 ##
 ## A child of its `CapitalShip`, made as the ship joins the beams. `CapitalBeams` tells it what the gun does; what it shows is a visual.
 
@@ -39,6 +41,8 @@ var ship: CapitalShip = null
 var spec: WeaponSpec = null
 ## How far it has charged, 0 to 1.
 var charge: float = 0.0
+## How much of the pilot's hold is done, 0 to 1.
+var hold: float = 0.0
 ## Its shot has left the ship without power, and it is not back yet.
 var out: bool = false
 
@@ -72,8 +76,12 @@ static func of(p_ship: CapitalShip) -> MainGun:
 	return beams.main_gun(p_ship) if beams != null else null
 
 
-## Whether an AI captain gives up its power to hit body `body_id`: a capital with at least the data's hull points left.
-static func worth_it(body_id: int) -> bool:
+## Whether its ship's AI captain gives up its power to hit body `body_id`: a capital with at least the data's hull points left. A ship on its
+## way out needs its engines more.
+func worth_it(body_id: int) -> bool:
+	var brains: CapitalBrains = CapitalBrains.of(ship.get_parent())
+	if brains != null and not brains.withdrawing_via(ship).is_empty():
+		return false
 	var target: CapitalShip = CapitalShip.of_body(body_id)
 	return target != null and not target.is_hulk() and target.damageable.hull.hp >= float(CapitalData.table("main_gun").get("least_hull", 40000.0))
 
@@ -92,12 +100,13 @@ func _exit_tree() -> void:
 		_set_lights(1.0)
 
 
-## What the gun does this tick, from its row: the phase it is in with `timer` left of it.
-func follow(phase: int, timer: float, delta: float) -> void:
+## What the gun does this tick, from its row: the phase it is in with `timer` left of it, and how much of the pilot's hold is done.
+func follow(phase: int, timer: float, p_hold: float, delta: float) -> void:
+	hold = p_hold
 	charge = clampf(1.0 - timer / maxf(spec.beam_charge_s, 0.001), 0.0, 1.0) if phase == PHASE_CHARGING else 0.0
 	_ready_share = clampf(1.0 - timer / maxf(spec.shot_interval_s, 0.001), 0.0, 1.0) if phase == PHASE_COOLING else 1.0
 	_since_shot_s += delta
-	if out:
+	if out and not ship.is_hulk():  # a hulk's lights and engines stay as dark as they are
 		var left: float = left_s()
 		out = left > 0.0
 		_set_lights(maxf(1.0 - _since_shot_s / LIGHTS_OUT_S, 1.0 - left / LIGHTS_BACK_S))
@@ -119,9 +128,14 @@ func left_s() -> float:
 	return recovery.shock_left_s(ship) if recovery != null else 0.0
 
 
-## What the HUD tells the pilot: `{left_s, charge, ready, blackout_s, works}`.
+## What the HUD tells the pilot: `{left_s, charge, hold, ready, blackout_s, works}`.
 func state() -> Dictionary:
-	return {"left_s": left_s(), "charge": charge, "ready": 0.0 if out else _ready_share, "blackout_s": spec.blackout_s, "works": ship.damage.has_power()}
+	return {"left_s": left_s(), "charge": charge, "hold": hold, "ready": 0.0 if out else _ready_share, "blackout_s": spec.blackout_s, "works": ship.damage.has_power()}
+
+
+## What the weapon's bar on the HUD shows, 0 to 1: the hold as it fills, then the charge, else how ready the gun is.
+func shown_share() -> float:
+	return hold if hold > 0.0 else charge if charge > 0.0 else 0.0 if out else _ready_share
 
 
 func _process(_delta: float) -> void:

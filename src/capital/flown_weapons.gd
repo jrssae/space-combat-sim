@@ -11,7 +11,8 @@ extends RefCounted
 ## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). A press of the trigger switches them on, each with any charge at all, and
 ##   the next switches them off; one whose charge is used up goes off by itself. One that faces elsewhere, or a small one against
 ##   fighters, turns and fires on its own.
-## - **The big gun** (`MainGun`), last of them: the one that leaves the ship without power is never next to the first mode by accident.
+## - **The big gun** (`MainGun`), last of them: the one that leaves the ship without power is never next to the first mode by accident. A
+##   press held for its `hold_s` sets it off; a trigger already down when the mode comes round is no press.
 ## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
 ##   they fly ahead along the bow, from a launcher in the ship's side too.
 ## - **Mines:** a drop each time the layer is ready.
@@ -31,6 +32,8 @@ var modes: Array[Mode] = []
 var mode: Mode = Mode.OWN
 ## The trigger is held now, or in the beam mode: the beams are on.
 var held: bool = false
+## The trigger went down in the big gun's mode and has stayed down since.
+var _gun_pressed: bool = false
 
 var _capital: CapitalShip = null
 var _names: Dictionary = {}  # Mode -> what the HUD calls it on this hull
@@ -99,6 +102,7 @@ func cycle() -> void:
 
 ## Switches the beams off.
 func switch_off() -> void:
+	_gun_pressed = false
 	var beams: CapitalBeams = CapitalBeams.of(_capital.get_parent())
 	if beams != null:
 		beams.switch_trigger(_capital, Mode.OWN)
@@ -124,7 +128,8 @@ func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZER
 		if pressed and mode == Mode.BEAMS:
 			beams.switch_trigger(_capital, Mode.OWN if beams.trigger_on(_capital) else Mode.BEAMS)
 		elif mode == Mode.MAIN_GUN:
-			beams.switch_trigger(_capital, pulled)  # it charges only while the trigger is held
+			_gun_pressed = fire and (_gun_pressed or pressed)
+			beams.switch_trigger(_capital, pulled if _gun_pressed else Mode.OWN)
 	var layers: MineLayers = MineLayers.of(world)
 	if layers != null:
 		layers.pull_trigger(_capital, pulled)

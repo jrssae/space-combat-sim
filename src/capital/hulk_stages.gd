@@ -24,6 +24,7 @@ var stage: Stage = Stage.LIVE
 var elapsed_s: float = 0.0
 
 var _seed: int = 0
+var _lit: float = 1.0  # the lights' share as it was disabled
 var _last: FlightCommand = null  # the helm's last command while it still had control
 
 
@@ -37,9 +38,10 @@ static func from_rules(seed_value: int) -> HulkStages:
 	return out
 
 
-## The ship was disabled: power is gone from now.
-func start() -> void:
+## The ship was disabled: power is gone from now. Its lights die from `lit`, the share they burned at: none come on that were out.
+func start(lit: float = 1.0) -> void:
 	if stage == Stage.LIVE:
+		_lit = lit
 		stage = Stage.POWER_LOST
 		elapsed_s = 0.0
 		_last = null
@@ -97,13 +99,13 @@ func thrust_level() -> float:
 	return clampf(1.0 - elapsed_s / cold_s, 0.0, 1.0) if cold_s > 0.0 else 0.0
 
 
-## The lights' share: 1 until it is disabled, then dying over `lights_fade_s`, stuttering as a failing supply does.
+## The lights' share: 1 (`start`: less for a ship short of power) until it is disabled, then dying over `lights_fade_s`, stuttering as a failing supply does.
 func lights_level() -> float:
 	if stage == Stage.LIVE:
 		return 1.0
 	if elapsed_s >= lights_fade_s:
 		return 0.0
-	var level: float = 1.0 - elapsed_s / lights_fade_s
+	var level: float = _lit * (1.0 - elapsed_s / lights_fade_s)
 	var slot: int = int(floor(elapsed_s * FLICKER_HZ)) + _seed
 	return level * FLICKER_DIP if posmod(hash(slot), 4) == 0 else level
 

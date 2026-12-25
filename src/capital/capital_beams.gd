@@ -118,7 +118,7 @@ func join(ship: CapitalShip) -> void:
 			if not _riding.has(ship):
 				_riding.append(ship)
 		if (m["spec"] as WeaponSpec).takes_all_power():
-			_rows.set_beam_whole(index)
+			_rows.set_beam_whole(index, (m["spec"] as WeaponSpec).hold_s)
 			_main_guns[ship] = MainGun.add_to(ship, m)
 		if ship.pilot != null:
 			_rows.set_beam_trigger(index, FlownWeapons.mode_of_beam(m))
@@ -157,13 +157,13 @@ func crossing(ship: CapitalShip, mode: int) -> Vector2:
 	return _rows.trigger_crossing(ship.get_instance_id(), mode) if _rows != null else Vector2.ZERO
 
 
-## The charge of each working emitter of `ship` in weapon mode `mode`, 0 to 1.
+## The charge of each working emitter of `ship` in weapon mode `mode`, 0 to 1; a `MainGun`'s is what it is at (`MainGun.shown_share`).
 func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	for k: int in beams_of(ship):
 		if FlownWeapons.mode_of_beam(_mounts[k]) == mode and ship.mount_works(str(_mounts[k]["name"])):
 			var one_shot: bool = (_mounts[k]["spec"] as WeaponSpec).takes_all_power()
-			out.append(_main_guns[ship].state()["ready"] if one_shot else state(k)["charge"])
+			out.append(_main_guns[ship].shown_share() if one_shot else state(k)["charge"])
 	return out
 
 
@@ -277,14 +277,14 @@ func beams_of(ship: CapitalShip) -> PackedInt32Array:
 	return out
 
 
-## Emitter `index`'s mount (`BeamMounts` entry) and its state from the rows: `{mount, phase, timer, target, aim, works, rate, charge}`,
-## the charge that of a beam its pilot switches or one that holds.
+## Emitter `index`'s mount (`BeamMounts` entry) and its state from the rows: `{mount, phase, timer, target, aim, works, rate, charge, hold}`,
+## the charge that of a beam its pilot switches or one that holds, `hold` how much of the press that sets off a `MainGun` is done.
 func state(index: int) -> Dictionary:
 	if _rows == null or index < 0 or index >= _mounts.size():
 		return {}
 	var s: Array = _rows.state(index)
 	return {"mount": _mounts[index], "phase": int(s[0]), "timer": float(s[1]), "target": int(s[2]), "aim": s[3] as Vector3,
-			"works": bool(s[4]), "rate": float(s[5]), "charge": float(s[6])}
+			"works": bool(s[4]), "rate": float(s[5]), "charge": float(s[6]), "hold": float(s[7])}
 
 
 ## `ship`'s cooling emitters ready at once and looking for a target now (the console's test shot); how many it has.
@@ -353,9 +353,9 @@ func _aim_main_gun(ship: CapitalShip, delta: float) -> void:
 		if not (_mounts[k]["spec"] as WeaponSpec).takes_all_power():
 			continue
 		var now: Dictionary = state(k)
-		_main_guns[ship].follow(int(now["phase"]), now["timer"], delta)
+		_main_guns[ship].follow(int(now["phase"]), now["timer"], now["hold"], delta)
 		if ship.pilot == null:
-			_rows.keep_beam(k, not MainGun.worth_it(int(now["target"])))
+			_rows.keep_beam(k, not _main_guns[ship].worth_it(int(now["target"])))
 
 
 # The step's hits, in its order, in native batches on the damage store: each batch's writes onto the copies, its events with

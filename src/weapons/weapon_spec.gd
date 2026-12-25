@@ -94,6 +94,8 @@ extends Resource
 ## A gun that takes all of its ship's power (`MainGun`): after its shot the ship has none for this long, s. Its damage is the same from
 ## every hull, and the whole hull it strikes takes it. 0 for every other weapon.
 @export var blackout_s: float = 0.0
+## How long a pilot holds the trigger to set such a gun off, s: a tap does nothing, and once it is set off nothing calls the shot back.
+@export var hold_s: float = 0.0
 
 @export_group("Missile")
 ## M10-T14 (D12.9): 0 a gun's bolt, 1 a guided missile, 2 a torpedo; a missile's or torpedo's warhead blasts where it strikes

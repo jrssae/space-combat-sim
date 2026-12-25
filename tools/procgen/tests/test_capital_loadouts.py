@@ -152,7 +152,7 @@ class LoadoutTests(unittest.TestCase):
 
     def test_the_victorys_big_gun_destroys_every_hull_but_the_two_mightiest(self) -> None:
         gun = self.weapons["isa_main_gun"]
-        self.assertEqual((self.hulls["isa_victory"]["weapons"]["isa_main_gun"], gun["blackout_s"], gun["range_m"]), (1, 60.0, 12000))
+        self.assertEqual((self.hulls["isa_victory"]["weapons"]["isa_main_gun"], gun["blackout_s"], gun["hold_s"], gun["range_m"]), (1, 60.0, 0.6, 12000))
         self.assertEqual({hid for hid, hull in self.hulls.items() if hull["hull"] > gun["damage"]}, {"shadow_battlecrab_2000", "vorlon_heavy_cruiser"})
         self.assertEqual([wid for wid, weapon in self.weapons.items() if "blackout_s" in weapon], ["isa_main_gun"])
 

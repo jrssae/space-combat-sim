@@ -39,7 +39,12 @@ func set_on(p_on: bool) -> void:
 
 ## The share of their strength the hull's lights burn at now, 0 to 1: what a break-up's pieces keep.
 func level() -> float:
-	return _ship.hulk_stages.lights_level() if on else 0.0
+	return (power() if _ship.hulk_stages.is_live() else _ship.hulk_stages.lights_level()) if on else 0.0
+
+
+## The power for them, 0 to 1: less than all of it while the ship is short of power, whatever the switch says.
+func power() -> float:
+	return _level
 
 
 ## The ship is disabled or short of power: its glow gets materials of its own, to die on (`fade`).

@@ -318,9 +318,11 @@ func test_its_starfuries_and_a_kestrel_leave_by_the_slatted_door_and_come_home()
 
 func test_it_opens_its_own_point_and_leaves_by_it() -> void:
 	var cap: CapitalShip = _spawn(VICTORY, ISA, 5000.0, 0.0, 0.0, true)
-	if cap == null:
+	var nova: CapitalShip = _target(&"ea_nova", 5000.0, 60000.0)
+	if cap == null or nova == null:
 		return
 	await wait_physics_frames(3)
+	assert_true(MainGun.of(cap).worth_it(nova.get_instance_id()), "a ship to spend the big gun on")
 	assert_true(cap.can_open_jump_point())
 	cap.damageable.hull.hp = 0.25 * cap.damageable.hull.max_hp
 	SimCore.for_tree(get_tree()).core.note_hull(cap.get_instance_id(), cap.damageable.hull.hp, cap.damageable.hull.max_hp)
@@ -329,6 +331,7 @@ func test_it_opens_its_own_point_and_leaves_by_it() -> void:
 	brains.withdrew.connect(func(ship: CapitalShip, _via: StringName) -> void: gone[0] = gone[0] or ship == cap)
 	await _fly(90.0, func() -> bool: return not brains.withdrawing_via(cap).is_empty())
 	assert_eq(brains.withdrawing_via(cap), CapitalWithdraw.VIA_OWN_POINT, "it opened its own point")
+	assert_false(MainGun.of(cap).worth_it(nova.get_instance_id()), "a minute without power would keep it here")
 	await _fly(600.0, func() -> bool: return gone[0], FAST)
 	assert_true(gone[0], "it went through and left play")
 

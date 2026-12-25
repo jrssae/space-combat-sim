@@ -28,12 +28,20 @@ native/src/beam_kernels.rs         Beam.turn (fires in turn), Beam.ride (a turre
   - **Charge:** `beam_charge_s`, in which the arcs grow from the seats with the role `big_gun_arc` to where they meet (`meet`, the way from the seat).
   - **The light:** the arcs light the hull behind them orange. As the shot fades the lines thin out and jump about, and turn orange as well.
   - **After the shot** the ship is in shock for `blackout_s` ([§22.2](framework-hulls-damage.md)): no thrust, no weapon. `MainGun` puts out its
-    lights and its engines' glow, and brings them back over the last 3 s. A repair ends it early.
-  - **An AI captain** fires it only at a capital with `main_gun.least_hull` points left (`capitals.json`; 40 000). The brain leaves it out of
-    what the ship can do (`CapitalBrainSpec.mounts`), so a ship in the far tier never fires it.
-  - **Flown** it is a weapon mode of its own, "big gun", the last of them. It charges while the trigger is held and gives up when it is let go; the hull's other
-    beams on the trigger burn their charge down together, as on any flown hull ([§22.18](flown-capital.md)). While it is chosen the HUD says what the shot costs, and after it
-    counts the seconds down (`OwnShipOrders.power_text`); its row stands with the ship's (`CapitalStatus.main_gun_row`).
+    lights and its engines' glow, and brings them back over the last 3 s. A repair ends it early. Disabled in the dark a ship stays dark, and so do
+    the pieces of one destroyed in it: a hulk's lights die from what was lit then (`CapitalLights.power`, `HulkStages.start`).
+  - **An AI captain** fires it only at a capital with `main_gun.least_hull` points left (`capitals.json`; 40 000), and never while its ship
+    withdraws (`MainGun.worth_it`): a minute without power would keep it there. It gives a charge up when its target is gone or it turns to
+    leave. The brain leaves the gun out of what the ship can do (`CapitalBrainSpec.mounts`), so a ship in the far tier never fires it.
+  - **Flown** it is a weapon mode of its own, "big gun", the last of them; the hull's other beams on the trigger burn their charge down
+    together, as on any flown hull ([§22.18](flown-capital.md)).
+    - **Hold to fire:** the trigger has to be held for the weapon's `hold_s` (`Beam.hold`, 0.6 s); a tap does nothing. The weapon's bar and
+      the row HOLD fill with it (`MainGun.shown_share`, `CapitalStatus.main_gun_row`).
+    - **No way back:** once set off it charges and fires, whether the pilot lets go, chooses another weapon or opens the ship's menu. Only
+      the loss of the gun, or its ship disabled or destroyed, stops it.
+    - **One press, one shot:** a trigger still held after the shot, or already down as the mode is chosen, starts nothing (`Hold.spent`,
+      `FlownWeapons`).
+    - While it is chosen the HUD says what the shot costs, and after it counts the seconds down (`OwnShipOrders.power_text`).
 - **Readouts:** `beams.big_guns`.
 - **Tests:** Rust `turret_fold::tests`, `beam_kernels::tests::turns`, `damage_store::tests`; GUT `test_isa_victory`, `test_beam_mounts`,
-  `test_flown_weapons`; Python `test_capital_loadouts`, `test_isa_victory`, `test_isa_victory_layout`.
+  `test_flown_weapons`, `test_flown_big_gun`, `test_hulk_stages`; Python `test_capital_loadouts`, `test_isa_victory`, `test_isa_victory_layout`.

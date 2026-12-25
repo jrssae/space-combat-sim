@@ -148,3 +148,16 @@ func test_the_ancients_never_become_hulks() -> void:
 	assert_true(CapitalData.never_hulk(&"vorlons", &"ea_omega"))
 	assert_true(CapitalData.never_hulk(&"shadows", &"ea_omega"))
 	assert_false(CapitalData.never_hulk(&"earth_alliance", &"ea_omega"))
+
+
+func test_the_lights_die_from_what_was_lit_when_it_was_disabled() -> void:
+	for lit: float in [0.0, 0.5]:
+		var s: HulkStages = _stages()
+		s.start(lit)
+		assert_almost_eq(s.lights_level(), lit, 1e-6)
+		var brightest: float = 0.0
+		for i: int in 240:
+			s.advance(DT)
+			brightest = maxf(brightest, s.lights_level())
+		assert_lte(brightest, lit)
+		assert_eq(s.lights_level(), 0.0)

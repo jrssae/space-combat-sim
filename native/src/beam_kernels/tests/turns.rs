@@ -81,27 +81,90 @@ fn a_turrets_beam_takes_nothing_straight_overhead() {
     assert_eq!(run.beams[0].target, 0);
 }
 
+// How long the trigger is to be held to set the gun off, and that in ticks.
+const HOLD_S: f64 = 0.5;
+const HOLD_TICKS: usize = 30;
+
 // A gun that hits the whole hull, on its pilot's trigger.
 fn on_the_trigger() -> Run {
     let mut run = Run::new(rows_of(&[SHOOTER, ENEMY], None), pulsed());
     run.beams[0].whole = true;
+    run.beams[0].hold.need_s = HOLD_S;
     run.beams[0].trigger = OnTrigger::in_mode(5).map(|t| OnTrigger { target: 2, ..t });
     run
 }
 
 #[test]
-fn a_gun_that_hits_the_whole_hull_charges_while_its_trigger_is_held() {
+fn a_tap_does_nothing_and_a_hold_sets_the_gun_off() {
     let mut run = on_the_trigger();
     assert!(run.steps(120).1.is_empty(), "nobody holds it");
     run.beams[0].switch(true);
-    assert!(run.steps(5).0.is_empty(), "it charges first");
-    assert_eq!(run.beams[0].phase, CHARGING);
+    run.steps(HOLD_TICKS / 2);
+    assert!((run.beams[0].hold.share() - 0.5).abs() < 1e-6, "half held");
     run.beams[0].switch(false);
-    assert!(run.steps(60).0.is_empty(), "let go: no shot");
-    assert_eq!(run.beams[0].phase, READY);
+    assert!(run.steps(60).1.is_empty(), "let go too early");
+    assert_eq!((run.beams[0].phase, run.beams[0].hold.share()), (READY, 0.0), "and the next press starts from nothing");
     run.beams[0].switch(true);
+    run.steps(HOLD_TICKS - 1);
+    assert_eq!(run.beams[0].phase, READY);
+    run.steps(1);
+    assert_eq!(run.beams[0].phase, CHARGING);
+}
+
+#[test]
+fn a_gun_set_off_charges_and_fires_though_its_pilot_lets_go() {
+    let mut run = on_the_trigger();
+    run.beams[0].switch(true);
+    run.steps(HOLD_TICKS);
+    run.beams[0].switch(false);
     let hits = run.steps(60).0;
     assert_eq!((hits.len(), hits[0].damage), (1, pulsed().damage), "one shot, all of its damage");
+    assert_eq!(run.beams[0].phase, COOLING);
+}
+
+#[test]
+fn after_its_shot_a_trigger_still_held_starts_nothing() {
+    let mut run = on_the_trigger();
+    let cycle = (pulsed().cycle_s * 60.0) as usize;
+    run.beams[0].switch(true);
+    assert_eq!(run.steps(HOLD_TICKS + 60).0.len(), 1);
+    run.beams[0].works = false; // no power for a while, the pilot's finger still down
+    for _ in 0..60 {
+        run.beams[0].switch(true);
+        run.steps(1);
+    }
+    run.beams[0].works = true;
+    for _ in 0..2 * cycle {
+        run.beams[0].switch(true);
+        assert!(run.steps(1).0.is_empty());
+    }
+    assert_eq!(run.beams[0].phase, READY);
+    run.beams[0].switch(false);
+    run.beams[0].switch(true);
+    assert_eq!(run.steps(HOLD_TICKS + 60).0.len(), 1, "a new press does");
+}
+
+#[test]
+fn a_press_made_before_the_gun_is_ready_again_sets_nothing_off() {
+    let mut run = on_the_trigger();
+    run.beams[0].switch(true);
+    run.steps(HOLD_TICKS + 1);
+    run.beams[0].switch(false);
+    for _ in 0..2 * (pulsed().cycle_s * 60.0) as usize {
+        run.beams[0].switch(true); // pressed again as it charges, and held from there on
+        run.steps(1);
+    }
+    assert_eq!((run.beams[0].phase, run.beams[0].hold.share()), (READY, 0.0));
+}
+
+#[test]
+fn only_the_loss_of_the_gun_stops_its_charge() {
+    let mut run = on_the_trigger();
+    run.beams[0].switch(true);
+    run.steps(HOLD_TICKS + 1);
+    assert_eq!(run.beams[0].phase, CHARGING);
+    run.beams[0].works = false;
+    assert!(run.steps(60).0.is_empty());
     assert_eq!(run.beams[0].phase, COOLING);
 }
 
@@ -109,7 +172,7 @@ fn a_gun_that_hits_the_whole_hull_charges_while_its_trigger_is_held() {
 fn a_ship_without_power_keeps_the_guns_cooling() {
     let mut run = on_the_trigger();
     run.beams[0].switch(true);
-    run.steps(60);
+    run.steps(HOLD_TICKS + 60);
     run.beams[0].works = false;
     let left = run.beams[0].timer;
     run.steps(60);

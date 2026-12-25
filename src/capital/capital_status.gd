@@ -183,6 +183,10 @@ static func main_gun_row(gun: Dictionary) -> Dictionary:
 		state = "CHARGES"
 		share = gun["charge"]
 		color = HudLayout.AMBER
+	elif float(gun["hold"]) > 0.0:
+		state = "HOLD"
+		share = gun["hold"]
+		color = HudLayout.AMBER
 	return {"label": "BIG GUN", "share": share if works else 0.0, "bar": color, "state": state, "state_color": color, "down": not works}
 
 

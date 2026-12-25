@@ -245,11 +245,12 @@ impl ScsBeamRows {
         }
     }
 
-    /// Emitter `index`'s damage goes to the whole hull it strikes, whatever part that was.
+    /// Emitter `index`'s damage goes to the whole hull it strikes, whatever part that was; a pilot sets it off by holding the trigger `hold_s`.
     #[func]
-    fn set_beam_whole(&mut self, index: i64) {
+    fn set_beam_whole(&mut self, index: i64, hold_s: f64) {
         if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
             b.whole = true;
+            b.hold.need_s = if hold_s.is_finite() { hold_s.max(0.0) } else { 0.0 };
         }
     }
 
@@ -433,7 +434,7 @@ impl ScsBeamRows {
         self.beams.len() as i64
     }
 
-    /// Emitter `index`'s state: `[phase, seconds left in it, target body, aim (ship frame), works, rate]`; empty when none.
+    /// Emitter `index`'s state: `[phase, seconds left in it, target body, aim (ship frame), works, rate, charge, how much of the pilot's hold is done]`; empty when none.
     #[func]
     fn state(&self, index: i64) -> VarArray {
         let mut out = VarArray::new();
@@ -445,6 +446,7 @@ impl ScsBeamRows {
             out.push(&b.works.to_variant());
             out.push(&b.rate.to_variant());
             out.push(&b.charge.to_variant());
+            out.push(&b.hold.share().to_variant());
         }
         out
     }

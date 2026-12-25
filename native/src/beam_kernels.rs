@@ -116,9 +116,10 @@ pub struct Beam {
     pub ride: Option<Ride>,
     /// Whoever commands its ship keeps it from charging: a gun too dear for the target it holds.
     pub kept: bool,
-    /// Its damage goes to the whole hull it strikes, whatever part that was (`Capital::hit_whole`). On the trigger it burns no charge down: it
-    /// charges while the trigger is held, fires its one shot and cools, as by itself.
+    /// Its damage goes to the whole hull it strikes, whatever part that was (`Capital::hit_whole`). On the trigger it burns no charge down:
+    /// held for a while the trigger sets it off (`hold`), and it charges, fires its one shot and cools, whatever the pilot does then.
     pub whole: bool,
+    pub hold: Hold,
     /// Its mount works (alive, its section standing, the ship neither disabled nor destroyed).
     pub works: bool,
     /// Its ship's rate of fire, 0 to 1 (half on last orders with the bridge lost).
@@ -189,6 +190,7 @@ impl Beam {
             ride: None,
             kept: false,
             whole: false,
+            hold: Hold::default(),
             works: true,
             rate: 1.0,
             phase: READY,
@@ -199,14 +201,6 @@ impl Beam {
             left_s: 0.0,
             passed: 0,
             wait: Wait::default(),
-        }
-    }
-
-    /// Its pilot switches it on, on whatever charge it has, or off.
-    pub fn switch(&mut self, on: bool) {
-        let lights = on && self.works && self.charge > 0.0;
-        if let Some(t) = &mut self.trigger {
-            t.held = lights;
         }
     }
 
@@ -304,7 +298,8 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             continue; // out of the rows this tick (parked, pooled): it holds its state
         };
         if b.trigger.is_some() && !b.works {
-            b.switch(false);
+            b.trigger = b.trigger.map(|t| OnTrigger { held: false, ..t }); // the press goes on: `Hold::spent` stays
+            b.hold.held_s = 0.0;
             if !b.whole {
                 b.phase = READY;
                 continue;
@@ -423,20 +418,26 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             }
             READY => {
                 let may = !own_hull && ready && others.leave_a_turn(b);
-                if may && b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b, aim), |t| t.held) {
+                let asked = match b.trigger {
+                    Some(t) => b.hold.step(t.held, dt),
+                    None => !ceased && b.target != 0 && on_target(world, &basis, from, b, aim),
+                };
+                if may && asked {
                     if friend_in_line(b, lane, owner, world, r, &basis, from) {
                         hold(b, lane, owner, world, r, &basis, from, &others);
                         continue;
                     }
                     b.phase = CHARGING;
                     b.timer = b.spec.charge_s;
+                    b.hold = Hold { held_s: 0.0, spent: true, ..b.hold };
                     if let Some(t) = b.turn.as_mut() {
                         t.since_s = 0.0;
                     }
                 }
             }
             CHARGING => {
-                if b.kept || b.trigger.map_or(b.target == 0, |t| !t.held) {
+                // By itself it gives up with its target; set off by a pilot nothing calls it back.
+                if b.trigger.is_none() && (b.kept || b.target == 0) {
                     if b.left_s > 0.0 {
                         b.cool();
                     } else {
@@ -454,7 +455,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                     // Charged, a locked beam waits for its ship's helm to bring its line onto the target, a turret's for its turret.
                     let on_line = !own_hull && ((b.crossing.is_none() && b.ride.is_none()) || b.trigger.is_some() || on_target(world, &basis, from, b, aim));
                     if b.timer <= TIMER_EPS && on_line {
-                        if friend_in_line(b, lane, owner, world, r, &basis, from) {
+                        if b.trigger.is_none() && friend_in_line(b, lane, owner, world, r, &basis, from) {
                             hold(b, lane, owner, world, r, &basis, from, &others);
                             continue;
                         }
@@ -989,6 +990,8 @@ pub fn turned(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
 }
 
 mod burning;
+pub mod hold;
+use hold::Hold;
 
 #[cfg(test)]
 mod tests;

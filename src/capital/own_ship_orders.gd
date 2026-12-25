@@ -89,7 +89,9 @@ func hud_rows() -> Array[Dictionary]:
 	if ship == null:
 		return []
 	var now_s: float = SimClock.now()
-	if ship.get_instance_id() != _status_of or absf(now_s - _status_at_s) >= STATUS_EVERY_S:
+	var gun: MainGun = MainGun.of(ship)
+	var fills: bool = gun != null and gun.hold > 0.0  # over sooner than the rows are read again
+	if fills or ship.get_instance_id() != _status_of or absf(now_s - _status_at_s) >= STATUS_EVERY_S:
 		var hostile: Dictionary = target()
 		var marker: Targetable = hostile.get("marker")
 		var locked: bool = marker == null or TargetMenuFacts.is_locked(ship.get_instance_id(), marker.get_instance_id())
@@ -111,8 +113,8 @@ func _collapser_state(ship: CapitalShip) -> Dictionary:
 	return collapser.recharge_state(ship) if collapser != null else {}
 
 
-## The line that stands over all others in a capital with a gun that takes all its power: how long until the power is back, and while
-## that gun is chosen what its shot costs. "" for neither.
+## The line that stands over all others in a capital with a gun that takes all its power: how long until the power is back, that the gun is
+## set off, and while it is chosen how to and what its shot costs. "" for none of them.
 func power_text() -> String:
 	var ship: CapitalShip = flown()
 	var gun: MainGun = MainGun.of(ship)
@@ -121,8 +123,10 @@ func power_text() -> String:
 	var left_s: float = gun.left_s()
 	if left_s > 0.0:
 		return "NO POWER: %.0f S" % ceilf(left_s)
+	if gun.charge > 0.0:
+		return "BIG GUN SET OFF: IT CANNOT BE STOPPED"
 	if ship.pilot != null and ship.pilot.weapons.mode == FlownWeapons.Mode.MAIN_GUN:
-		return "BIG GUN: %.0f S WITHOUT POWER AFTER THE SHOT" % gun.spec.blackout_s
+		return "BIG GUN: HOLD TO FIRE, THEN %.0f S WITHOUT POWER" % gun.spec.blackout_s
 	return ""
 
 

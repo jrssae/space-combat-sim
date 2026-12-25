@@ -20,3 +20,4 @@ beam_charge_s = 4.0
 beam_range_m = 12000.0
 beam_width_m = 40.0
 blackout_s = 60.0
+hold_s = 0.6

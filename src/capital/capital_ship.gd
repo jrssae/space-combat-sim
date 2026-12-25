@@ -554,7 +554,7 @@ func _on_disabled() -> void:
 	if pilot != null or CapitalData.never_hulk(faction, type_id):  # nobody is left to fly a drifting hulk
 		_blow_instead.call_deferred()  # not inside the hit that disabled it
 		return
-	hulk_stages.start()
+	hulk_stages.start(lights.power())
 	lights.start_dying()
 	_refit_drive()
 	if is_tier_parked():
