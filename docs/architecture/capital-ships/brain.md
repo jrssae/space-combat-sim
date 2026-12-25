@@ -33,7 +33,7 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   the row helmed (`capital_tier_helm`); each tick, before the tier's step, its helm's command is worked out from the row's
   pose (`capital_tier_helms`) and the tier flies it through the flight kernel as it flies a fighter's row; its brain keeps its beat on its row. Back in play, `cruise_velocity` takes the helm's course
   (`test_capital_far_fleet`: about 0.9 us a tick a capital, 1 and 6 threads byte for byte).
-- **Handling, one table** (Q320). `data/capitals/handling.json` says how every capital turns, slides and pulls ahead: the raider carrier's
+- **Handling, one table** (Q320). `data/capitals/handling.json` says how every capital, the Panama and the Skylark turn, slide and pull ahead: the raider carrier's
   numbers, each hull's share of its turning and side thrust, and its push ahead in m/s2, as flown. `scripts/capital_handling.py` writes them
   into the specs as newtons for their mass and inertia (`--check` compares; a Python test runs it), and `test_capital_handling` flies every
   built hull against the table. How a hull brakes stays its own: its retros' share of the mains, or its `gravitic_fraction`. The computer's captains close and open the

@@ -9,7 +9,7 @@ Class: cruiser; one 4 096 px atlas. The 122 m civilian docks at Babylon 5, so a 
 The Panama was rebuilt from measured reference shells and repainted to the show in M10-T97; this page's first-build values describe T51.
 Fidelity passes the 90% rule. Six thin aerials are excluded from collision.
 Engine glow: only the throat plate and a 1 m collar are lit; the interior is dark metal. At 60 m astern, the pair shows less lit area than one Saturn 8 bell.
-In game: 4 930 t, two 2.465 MN engines, 1.0 m/s², 1.1/1.5/3 deg/s and 185 hull points. T71 rescaled mass, hull points, fuel and RCS force by volume (scale 0.308) and inertia and torque by the fifth power, preserving acceleration and turn rate. Callsign PANAMA.
+In game: 4 930 t, two 9.86 MN engines, 4 m/s², 36 deg/s (as the raider carrier, `data/capitals/handling.json`) and 185 hull points. T71 rescaled mass, hull points and fuel by volume (scale 0.308) and inertia by the fifth power. Callsign PANAMA.
 Compare: .venv/bin/python3 -I tools/refview/compare.py "references/EA Panama class.STL" ea_panama --length 121.6 --right=-x --up=+z --aft=+y
 
 ## Measurements

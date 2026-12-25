@@ -1,10 +1,9 @@
-// The core's shell around the capital turrets, launchers and interceptor batteries (M10-T14, M10-T13, D12.9): GDScript registers
-// each capital's mounts once, tells the rows when a mount stops working or the rate of fire changes, and steps them once a
-// tick from `SimCore.step_now`, before the bolts move: the interceptors' pulses meet what they meet, the batteries fire, the
-// missiles in flight are steered, then every gun aims and fires, its shots added as owned bolt rows (with their toughness,
-// Q81) that the core's hit sweep lands like any other. A ship that is a far (tier) row fires as seeded rolls instead
-// (M10-T85, `capital_far_fire`), its hits landed here on the damage store in one batch. The maths is `capital_gun_kernels`,
-// `capital_intercepts` and `capital_far_fire`, engine-free.
+// The core's shell around the capital turrets, launchers and interceptor batteries (M10-T14, M10-T13, D12.9): GDScript registers each
+// capital's mounts once, tells the rows when a mount stops working or the rate of fire changes, and steps them once a tick from
+// `SimCore.step_now`, before the bolts move: the interceptors' pulses meet what they meet, the batteries fire, the missiles in flight are
+// steered, then every gun aims and fires, its shots added as owned bolt rows (with their toughness, Q81) that the core's hit sweep lands
+// like any other. A ship that is a far (tier) row fires as seeded rolls instead (M10-T85, `capital_far_fire`), its hits landed here on the
+// damage store in one batch. The maths is `capital_gun_kernels`, `capital_intercepts` and `capital_far_fire`, engine-free.
 // gdext's `init` derive writes `base: base`, which clippy flags on the struct's `base` field.
 #![allow(clippy::redundant_field_names)]
 use godot::prelude::*;
@@ -386,10 +385,7 @@ impl ScsCapitalGuns {
             tier_targets: true,
         };
         let j = (target != 0).then(|| (world.row_of)(target)).flatten();
-        for m in self.mounts.iter().filter(|m| m.owner == body) {
-            let Some(c) = &m.crossing else {
-                continue;
-            };
+        for (m, c) in self.mounts.iter().filter(|m| m.owner == body).filter_map(|m| m.crossing.as_ref().map(|c| (m, c))) {
             let (basis, origin) = (&guard.rows.bases[r], guard.rows.positions[r]);
             let range_m = j.filter(|_| m.trigger.is_none()).map(|j| ck::crossing_range(m, c, &world, r, j));
             for k in 0..m.spec.barrels.max(1) {

@@ -113,11 +113,11 @@ func test_it_spawns_from_its_catalog_entry_with_one_beam_six_pods_and_forty_plac
 	assert_null(CapitalPlumes.of(cap).multimesh, "a gravity drive: no nozzle, no plume; its light follows the thrust")
 
 
-func test_no_capital_turns_more_slowly() -> void:
+func test_no_capital_but_the_asimov_turns_more_slowly() -> void:
 	var own: ShipSpec = load("res://assets/ships/%s.tres" % CARRIER) as ShipSpec
 	for id: StringName in ShipCatalog.data().ids():
-		# No captain flies the test hull.
-		if id in [CARRIER, &"capital_test_cruiser"] or ShipCatalog.data().role(id) != &"capital":
+		# No captain flies the test hull, and the Asimov is slower on purpose.
+		if id in [CARRIER, &"capital_test_cruiser", &"ea_asimov"] or ShipCatalog.data().role(id) != &"capital":
 			continue
 		var other: ShipSpec = load("res://assets/ships/%s.tres" % id) as ShipSpec
 		assert_lte(own.rate_max.x, other.rate_max.x, "pitch against %s" % id)

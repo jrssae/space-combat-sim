@@ -89,5 +89,5 @@ Against the model (`tools/refview/drakh_carrier_score.py`, the pods at rest on t
 ## Tests
 
 `tools/procgen/tests/test_drakh_carrier.py` (build, frame, slices, loadout, cradles, budget, outlines, the pods' rigs and
-their clearances), `tests/integration/test_drakh_carrier.gd` (spawns with its beam, pods and forty places; turns slowest; its
+their clearances), `tests/integration/test_drakh_carrier.gd` (spawns with its beam, pods and forty places; turns slowest but for the Asimov; its
 beam and its stern pods hit; opens its own point; dies by its plan).

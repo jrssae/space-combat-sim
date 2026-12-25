@@ -2,7 +2,7 @@ extends GutTest
 ## Every built capital's handling, flown: a half turn from rest to rest, its mains' push and its side thrusters', all as its row
 ## in `data/capitals/handling.json` says. The helm is told a heading or a speed and the hull is timed; the raider carrier is the
 ## yardstick, so a hull with 85 % of its handling takes 1 / 0.85 of its time to come about. All fly at once, far apart
-## and high over the station and its traffic.
+## and high over the station and its traffic. The freighters the table lists fly on their pilot's sticks.
 
 const TABLE: String = "res://data/capitals/handling.json"
 const BASELINE: StringName = &"raider_strike_carrier"
@@ -111,6 +111,59 @@ func test_the_white_star_handles_as_the_starfury() -> void:
 		var push: float = (wing.linear_velocity.dot(leg[1]) - v0) / (SimClock.now() - t0)
 		gut.p("Starfury: %.2f m/s2 (%s)" % [push, leg[2]])
 		assert_almost_eq(float(row[leg[2]]), push, 0.05 * push, "%s: as the Starfury flies" % leg[2])
+
+
+## The two freighters in the table: the Panama handles as the raider carrier, the Skylark 15 % better.
+func test_the_freighters_turn_and_push_as_their_rows_say(p: Array = use_parameters([[&"ea_panama", 1.0, 4.0], [&"skylark_transport", 1.15, 5.0]])) -> void:
+	var base: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(TABLE)) as Dictionary)["baseline"]
+	var row: Dictionary = _rows.get(String(p[0]), {})
+	assert_eq([row.get("share"), row.get("ahead_mps2")], [p[1], p[2]], "%s has its row" % p[0])
+	var ship: Ship = Ship.create(ShipCatalog.spec_for(p[0]), main.world)
+	main.world.spawn(ship, main.world.to_universe(main.ship.global_position + Vector3(0.0, 6000.0, 0.0)))
+	await wait_physics_frames(2)
+	var ahead := FlightCommand.new()
+	ahead.main_left = 1.0
+	ahead.main_right = 1.0
+	var aside := FlightCommand.new()
+	aside.strafe = Vector2(1.0, 0.0)
+	for leg: Array in [[ahead, Vector3.FORWARD, p[2]], [aside, Vector3.RIGHT, float(base["side_mps2"]) * p[1]]]:
+		ship.linear_velocity = main.world.rest_velocity()
+		ship.set_flight_command(leg[0])
+		await wait_physics_frames(2)
+		var t0: float = SimClock.now()
+		var v0: float = ship.linear_velocity.dot(leg[1])
+		while SimClock.now() - t0 < 3.0:
+			await get_tree().physics_frame
+		var push: float = (ship.linear_velocity.dot(leg[1]) - v0) / (SimClock.now() - t0)
+		gut.p("%s: %.2f m/s2 along %s" % [p[0], push, leg[1]])
+		assert_almost_eq(push, float(leg[2]), 0.05 * leg[2], "%s: its push along %s" % [p[0], leg[1]])
+	for axis: int in 3:
+		var turn := FlightCommand.new()
+		turn.rot[axis] = 1.0
+		ship.angular_velocity = Vector3.ZERO
+		ship.set_flight_command(turn)
+		var t0: float = SimClock.now()
+		var early: float = 0.0
+		while SimClock.now() - t0 < 6.0:
+			await get_tree().physics_frame
+			if early == 0.0 and SimClock.now() - t0 >= 0.2:
+				early = rad_to_deg(ship.angular_velocity.length()) / (SimClock.now() - t0)
+		var rate: float = rad_to_deg(ship.angular_velocity.length())
+		gut.p("%s: axis %d, %.1f deg/s2 at first, %.1f deg/s in the end" % [p[0], axis, early, rate])
+		assert_almost_eq(rate, float(base["rate_dps"][axis]) * p[1], 0.05 * rate + 0.05, "%s: its top turn rate on axis %d" % [p[0], axis])
+		assert_almost_eq(early, float(base["turn_dps2"][axis]) * p[1], 0.15 * early + 0.05, "%s: its turn build-up on axis %d" % [p[0], axis])
+
+
+## The Asimov: 30 % less nimble than the Omega, and as strong ahead as the raider carrier.
+func test_the_asimov_has_seventy_percent_of_the_omegas_turning_and_side_thrust() -> void:
+	var omega: ShipSpec = ShipCatalog.hull_spec(&"ea_omega")
+	var asimov: ShipSpec = ShipCatalog.hull_spec(&"ea_asimov")
+	for axis: int in 3:
+		assert_almost_eq(asimov.rate_max[axis] / omega.rate_max[axis], 0.7, 0.005, "top turn rate on axis %d" % axis)
+		var ratio: float = (asimov.rcs_torque_max[axis] / asimov.inertia[axis]) / (omega.rcs_torque_max[axis] / omega.inertia[axis])
+		assert_almost_eq(ratio, 0.7, 0.005, "turn build-up on axis %d" % axis)
+	assert_almost_eq((asimov.rcs_force_max.x / asimov.mass) / (omega.rcs_force_max.x / omega.mass), 0.7, 0.005, "side thrust")
+	assert_almost_eq(asimov.pod_main_thrust / asimov.mass * float(_rows["ea_asimov"]["nozzles"]), 4.0, 0.01, "ahead")
 
 
 func test_each_comes_about_as_its_row_says_and_stops_on_its_heading() -> void:
