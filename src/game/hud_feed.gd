@@ -104,6 +104,9 @@ func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
 	input.fire_mode = weapons.mode_name()
 	input.charge_fraction = ready
 	input.guns_ready = ready >= 1.0
+	if weapons.mode == FlownWeapons.Mode.BEAMS:
+		input.guns_ready = ready > 0.0  # beams burn on any charge
+		input.beams = "on" if weapons.beams_on() else "off"
 	input.muzzle_position = weapons.muzzle_center()
 	input.weapon_speed_mps = weapon.aim_speed_mps() if weapon != null else 0.0
 	input.weapon_lifetime_s = weapon.aim_lifetime_s() if weapon != null else 0.0
@@ -207,6 +210,8 @@ func build_hud_input() -> HudInput:
 	input.charge_fraction = cannon.charge_fraction()
 	input.armed = player_armed()
 	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
+	if cannon.switches_beams():
+		input.beams = "on" if cannon.beams_on() else "off"
 	if ship is FlownCapital:
 		_feed_flown_weapons(input, (ship as FlownCapital).weapons)
 	input.target = ship.targeting.selected_readout()

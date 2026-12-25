@@ -40,6 +40,9 @@ pub const PICK_EVERY: u32 = 15;
 /// rounding error).
 const TIMER_EPS: f64 = 1e-9;
 
+/// On a pilot's trigger a pulsed beam burns steadily: a full charge lasts this share of its cycle.
+const PULSE_ON_SHARE: f64 = 1.0 / 3.0;
+
 /// One weapon's numbers, from its `WeaponSpec` (the hull's `damage_scale` already in `damage` and `dps`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BeamSpec {
@@ -57,6 +60,23 @@ pub struct BeamSpec {
     pub turn_rad_s: f64,
 }
 
+impl BeamSpec {
+    /// How long a full charge keeps it on for a pilot, s.
+    pub fn burn_s(&self) -> f64 {
+        if self.kind == SUSTAINED { self.on_s } else { self.cycle_s * PULSE_ON_SHARE }.max(0.001)
+    }
+
+    // How long an empty one takes to fill, s: with the burn, as long as from one shot to the next by itself.
+    fn refill_s(&self) -> f64 {
+        (self.cycle_s + self.charge_s - self.burn_s()).max(0.001)
+    }
+
+    // What a full charge does, hull points: one cycle's damage.
+    fn whole_damage(&self) -> f64 {
+        if self.kind == SUSTAINED { self.dps * self.on_s } else { self.damage }
+    }
+}
+
 /// One emitter: its ship, where it sits and looks in the ship's frame, its arc, its weapon, and its state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Beam {
@@ -71,9 +91,11 @@ pub struct Beam {
     pub crossing: Option<Crossing>,
     /// Where its pilot has it cross (`crossing_kernels::pilots`).
     pub pilots: PilotsCrossing,
-    /// On its pilot's trigger (`on_trigger`): it fires when that is held, at the selected target within its arc or ahead.
-    /// None: it picks and fires by itself.
+    /// On its pilot's trigger (`on_trigger`): while that is switched on it burns, at the selected target within its arc or ahead, until
+    /// its charge is used up. None: it picks and fires by itself.
     pub trigger: Option<OnTrigger>,
+    /// What a beam on the trigger has left to burn, 0 to 1.
+    pub charge: f64,
     pub spec: BeamSpec,
     /// A small emitter against small craft: it takes ships before capitals and leaves its brain's order to the big ones (never its
     /// pilot's word), and of the ships it holds one the fewest of its ship's other small emitters are on.
@@ -119,6 +141,7 @@ impl Beam {
             crossing: None,
             pilots: PilotsCrossing::default(),
             trigger: None,
+            charge: 1.0,
             spec,
             small_craft: false,
             past_own_hull: false,
@@ -132,6 +155,14 @@ impl Beam {
             left_s: 0.0,
             passed: 0,
             wait: Wait::default(),
+        }
+    }
+
+    /// Its pilot switches it on, on whatever charge it has, or off.
+    pub fn switch(&mut self, on: bool) {
+        let lights = on && self.works && self.charge > 0.0;
+        if let Some(t) = &mut self.trigger {
+            t.held = lights;
         }
     }
 
@@ -228,6 +259,11 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let Some(r) = usize::try_from(world.owner_rows[o]).ok() else {
             continue; // out of the rows this tick (parked, pooled): it holds its state
         };
+        if b.trigger.is_some() && !b.works {
+            b.switch(false);
+            b.phase = READY;
+            continue;
+        }
         if !b.works || b.rate <= 0.0 {
             if b.phase == FIRING || b.phase == CHARGING {
                 b.phase = COOLING;
@@ -305,6 +341,10 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             let wanted = target_dir(world, &basis, from, b.target, aim).filter(reachable).unwrap_or(rest);
             b.aim = turned(b.aim, wanted, b.spec.turn_rad_s * dt);
         }
+        if b.trigger.is_some() {
+            burn(b, i, owner, world, &basis, from, dt, hits, draws);
+            continue;
+        }
         let own_hull = b.phase != COOLING && own_hull_along(b, owner, world, from, normalized(xform(&basis, b.aim)));
         match b.phase {
             COOLING => {
@@ -315,7 +355,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             READY => {
-                if !own_hull && b.trigger.map_or_else(|| !ceased && b.target != 0 && on_target(world, &basis, from, b), |t| t.held) {
+                if !own_hull && !ceased && b.target != 0 && on_target(world, &basis, from, b) {
                     if friend_in_line(b, lane, owner, world, r, &basis, from) {
                         hold(b, lane, owner, world, r, &basis, from, &others);
                         continue;
@@ -325,7 +365,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             CHARGING => {
-                if b.trigger.map_or(b.target == 0, |t| !t.held) {
+                if b.target == 0 {
                     if b.left_s > 0.0 {
                         b.cool();
                     } else {
@@ -341,7 +381,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                         hit: false,
                     });
                     // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
-                    let on_line = !own_hull && (b.crossing.is_none() || b.trigger.is_some() || on_target(world, &basis, from, b));
+                    let on_line = !own_hull && (b.crossing.is_none() || on_target(world, &basis, from, b));
                     if b.timer <= TIMER_EPS && on_line {
                         if friend_in_line(b, lane, owner, world, r, &basis, from) {
                             hold(b, lane, owner, world, r, &basis, from, &others);
@@ -391,12 +431,44 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     }
 }
 
+// One tick of an emitter on its pilot's trigger: switched on it burns its charge down, each tick on the first hull under its line, and at
+// the end of it goes off until it is switched on again; off, it fills up. It goes dark, its charge kept, while its own ship is in its line.
+#[allow(clippy::too_many_arguments)]
+fn burn<F: Fn(i64) -> Option<usize>>(
+    b: &mut Beam,
+    i: usize,
+    owner: &Owner,
+    world: &BeamWorld<'_, F>,
+    basis: &Basis,
+    from: Vector3,
+    dt: f64,
+    hits: &mut Vec<BeamHit>,
+    draws: &mut Vec<BeamDraw>,
+) {
+    if !b.trigger.is_some_and(|t| t.held) {
+        b.phase = READY;
+        b.charge = (b.charge + dt * b.rate / b.spec.refill_s()).min(1.0);
+        return;
+    }
+    b.phase = FIRING;
+    if own_hull_along(b, owner, world, from, normalized(xform(basis, b.aim))) {
+        return;
+    }
+    let used = (dt / b.spec.burn_s()).min(b.charge);
+    fire(b, i, owner, world, basis, from, b.spec.whole_damage() * used, hits, draws);
+    b.charge -= used;
+    if b.charge <= TIMER_EPS {
+        b.charge = 0.0;
+        b.switch(false);
+    }
+}
+
 // Whether its own ship stands in the line of an emitter that can swing onto it, from `from` along unit `dir` (World).
 fn own_hull_along<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &BeamWorld<'_, F>, from: Vector3, dir: Vector3) -> bool {
     b.past_own_hull && owner.bodies.iter().any(|&body| enters_body(world.rows, body, (world.row_of)(body), from, add(from, scale(dir, b.spec.range_m as f32))))
 }
 
-// Whether a friend is in emitter `b`'s line, short of where it stops; one on its pilot's trigger never asks.
+// Whether a friend is in emitter `b`'s line, short of where it stops.
 fn friend_in_line<F: Fn(i64) -> Option<usize>>(
     b: &Beam,
     lane: &mut FriendLane,
@@ -406,7 +478,7 @@ fn friend_in_line<F: Fn(i64) -> Option<usize>>(
     basis: &Basis,
     from: Vector3,
 ) -> bool {
-    if !lane.on() || b.trigger.is_some() {
+    if !lane.on() {
         return false;
     }
     let target = (b.target != 0).then(|| (world.row_of)(b.target)).flatten();
@@ -518,7 +590,7 @@ fn fire<F: Fn(i64) -> Option<usize>>(
     };
     draws.push(BeamDraw {
         beam: i as u32,
-        phase: if b.spec.kind == SUSTAINED {
+        phase: if b.spec.kind == SUSTAINED || b.trigger.is_some() {
             FIRING
         } else {
             COOLING

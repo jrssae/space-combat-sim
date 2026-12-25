@@ -581,7 +581,7 @@ fn a_locked_beam_stays_at_the_nearest_crossing_for_a_nearer_target() {
 }
 
 #[test]
-fn beams_on_the_trigger_fire_while_it_is_held_and_parallel_with_no_target() {
+fn beams_on_the_trigger_burn_while_switched_on_and_parallel_with_no_target() {
     let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
     let pull = |run: &mut Run, held: bool, target: i64| {
         for b in &mut run.beams {
@@ -591,12 +591,13 @@ fn beams_on_the_trigger_fire_while_it_is_held_and_parallel_with_no_target() {
     pull(&mut run, false, 2);
     assert!(run.steps(120).1.is_empty(), "an enemy on the line is the pilot's business");
     pull(&mut run, true, 2);
-    assert_eq!(run.steps(120).0.len(), 2, "both cross on the selected target");
+    let crossed = run.steps(120).0;
+    assert!(crossed.len() > 200 && crossed.iter().all(|h| h.row == 1), "both cross on the selected target: {}", crossed.len());
     let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
     pull(&mut run, true, 0);
     let (hits, draws) = run.steps(120);
     assert!(hits.is_empty(), "the lines pass either side");
-    assert_eq!(draws.iter().filter(|d| d.phase == COOLING).count(), 2, "but they fire");
+    assert_eq!(draws.iter().filter(|d| d.phase == FIRING).count(), 240, "but they burn, from the first tick on");
     assert!(run.beams.iter().all(|b| b.aim == v(0.0, 0.0, -1.0)));
 }
 
@@ -615,19 +616,82 @@ fn locked_beams_on_the_trigger_cross_at_the_selected_targets_distance() {
     }
 }
 
+// One beam on the trigger with an enemy big hull on its line, 2 km ahead.
+fn piloted(spec: BeamSpec) -> Run {
+    let mut run = Run::new(rows_of(&[SHOOTER, (2, v(0.0, 0.0, -2000.0), 200.0, 1, 1, LIVE)], None), spec);
+    run.beams[0].trigger = Some(OnTrigger { mode: 2, held: false, target: 2 });
+    run
+}
+
+fn landed(hits: &[BeamHit]) -> f64 {
+    hits.iter().map(|h| h.damage).sum()
+}
+
 #[test]
-fn letting_go_while_a_beam_charges_stops_it() {
-    let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
-    for b in &mut run.beams {
-        b.trigger = Some(OnTrigger { mode: 2, held: true, target: 0 });
+fn a_full_charge_does_one_cycles_damage_and_then_the_beam_stays_off() {
+    for (spec, whole) in [(pulsed(), pulsed().damage), (sustained(), sustained().dps * sustained().on_s)] {
+        let mut run = piloted(spec);
+        run.beams[0].switch(true);
+        let (hits, draws) = run.steps((spec.burn_s() * 60.0).ceil() as usize + 2);
+        assert!((landed(&hits) - whole).abs() < 1e-6 * whole, "{} of {whole}", landed(&hits));
+        assert!(draws.iter().all(|d| d.phase == FIRING), "drawn as a steady beam");
+        assert!(!run.beams[0].trigger.is_some_and(|t| t.held), "empty: off");
+        assert!(run.steps(600).0.is_empty(), "until it is switched on again");
+        assert_eq!(run.beams[0].charge, 1.0, "full by then");
     }
-    run.steps(1);
-    assert_eq!(run.beams[0].phase, CHARGING);
-    for b in &mut run.beams {
-        b.trigger = Some(OnTrigger { mode: 2, held: false, target: 0 });
+}
+
+#[test]
+fn a_part_of_a_charge_fires_at_once_and_an_empty_one_does_not() {
+    let mut run = piloted(pulsed());
+    run.beams[0].switch(true);
+    run.steps(30);
+    run.beams[0].switch(false);
+    let left = run.beams[0].charge;
+    assert!(left > 0.0 && left < 1.0);
+    assert!(run.steps(6).0.is_empty(), "off");
+    assert!(run.beams[0].charge > left, "filling up");
+    run.beams[0].switch(true);
+    assert_eq!(run.steps(6).0.len(), 6, "on again from the next tick, far from full");
+    run.beams[0].charge = 0.0;
+    run.beams[0].switch(false);
+    run.beams[0].switch(true);
+    assert!(run.steps(1).0.is_empty(), "nothing left to fire");
+}
+
+#[test]
+fn no_way_of_switching_lands_more_than_a_beam_that_fires_by_itself() {
+    for spec in [pulsed(), sustained()] {
+        let minute = 60 * 60;
+        let mut alone = piloted(spec);
+        alone.beams[0].trigger = None;
+        let by_itself = landed(&alone.steps(minute).0);
+        for every in [1, 20, 200, 700] {
+            let mut run = piloted(spec);
+            let mut hits = Vec::new();
+            for _ in 0..minute / every {
+                let on = run.beams[0].trigger.is_some_and(|t| !t.held);
+                run.beams[0].switch(on);
+                hits.extend(run.steps(every).0);
+            }
+            let one = spec.whole_damage();
+            assert!(landed(&hits) <= by_itself + 1.01 * one, "every {every} ticks: {} against {by_itself}", landed(&hits));
+        }
     }
-    run.steps(1);
-    assert_eq!(run.beams[0].phase, READY);
+}
+
+#[test]
+fn a_lost_mount_switches_its_beam_off_and_keeps_its_charge() {
+    let mut run = piloted(sustained());
+    run.beams[0].switch(true);
+    run.steps(30);
+    let left = run.beams[0].charge;
+    run.beams[0].works = false;
+    assert!(run.steps(10).1.is_empty());
+    run.beams[0].switch(true);
+    run.beams[0].works = true;
+    assert!(run.steps(1).0.is_empty(), "it works again, but its pilot has to switch it on");
+    assert!(left < 1.0 && (run.beams[0].charge - left).abs() < 0.01);
 }
 
 #[test]
@@ -667,7 +731,7 @@ fn a_cease_fire_ends_a_charge_and_leaves_the_trigger_alone() {
     run.steps(1);
     assert_eq!(run.beams[0].phase, READY);
     run.beams[0].trigger = Some(OnTrigger { mode: 2, held: true, target: 2 });
-    assert_eq!(run.steps(60).0.len(), 1);
+    assert_eq!(run.steps(60).0.len(), 60);
 }
 
 #[test]
@@ -704,7 +768,8 @@ fn a_beam_on_the_trigger_fires_through_a_friend() {
     let mut run = Run::new(rows, pulsed());
     run.beams[0].trigger = Some(OnTrigger { mode: 2, held: true, target: 7 });
     run.lane.begin(true);
-    assert_eq!(run.steps(60).0.iter().map(|h| h.row).collect::<Vec<_>>(), [2], "the friend takes it");
+    let hits = run.steps(60).0;
+    assert!(hits.len() == 60 && hits.iter().all(|h| h.row == 2), "the friend takes it");
 }
 
 #[test]

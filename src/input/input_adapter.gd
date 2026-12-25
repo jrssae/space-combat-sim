@@ -113,13 +113,13 @@ const RADIAL_ACTIONS: Array[StringName] = [RADIAL_UP, RADIAL_DOWN, RADIAL_LEFT, 
 	&"radial_entry_1", &"radial_entry_2", &"radial_entry_3", &"radial_entry_4", &"radial_entry_5", &"radial_entry_6",
 	&"radial_entry_7", &"radial_entry_8", RADIAL_PAGE_UP, RADIAL_PAGE_DOWN]
 
-## Actions reported as one-tick edges on press rather than held state. `TARGET_NEXT` and `TARGET_CYCLE` are not among
+## Actions reported as one-tick edges on press rather than held state (`FIRE` as both). `TARGET_NEXT` and `TARGET_CYCLE` are not among
 ## them: they are the tap-or-hold buttons (see `target_hold_s`). `AUTOTRACK`'s edge is kept for the resync but it acts
 ## through `hold` (M7-T27).
 const EDGE_ACTIONS: Array[StringName] = [
 	TOGGLE_ASSIST, WEAPON_NEXT, TARGET_AHEAD, TOGGLE_CAMERA, RESET_SHIP, PAUSE, TOGGLE_OVERLAY,
 	TARGET_PREV, SCREENSHOT, AUTOTRACK, WING_ATTACK, WING_FORM, WING_ENGAGE, WING_COVER, TOGGLE_RUNNING_LIGHTS,
-	COMMS_MENU, WING_DOCK, WING_FORM_HOLD, WING_HOLD, SUBSYSTEM_NEXT,
+	COMMS_MENU, WING_DOCK, WING_FORM_HOLD, WING_HOLD, SUBSYSTEM_NEXT, FIRE,
 ]
 
 const AIM_EXPO := 1.5
@@ -271,6 +271,7 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	cmd.ui.interact_progress = hold.progress()
 
 	cmd.combat.fire = source.is_pressed(FIRE)
+	cmd.combat.fire_pressed = edges[FIRE]
 	if _fire_held_over:
 		_fire_held_over = cmd.combat.fire
 		cmd.combat.fire = false

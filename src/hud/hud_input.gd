@@ -69,6 +69,8 @@ var charge_fraction: float = 1.0
 ## The hull has a gun the trigger fires, its own or its turrets (M10-T100); without one the charge bar is hidden.
 var armed: bool = true
 var fire_mode: String = "alternating"
+## Whether the beams the trigger switches are on: "on" or "off", "" for a weapon it does not switch.
+var beams: String = ""
 
 ## The selected target (position, velocity, faction, name, range, closing speed, hull or -1, bounding radius), or null.
 var target: TargetReadout = null

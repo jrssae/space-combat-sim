@@ -40,6 +40,7 @@ func _hud_input(view: Vector2, cockpit: bool) -> HudInput:
 	input.fuel_unlimited = false
 	input.fuel_fraction = 0.6
 	input.fire_mode = "alternating"
+	input.beams = "off"
 	input.running_lights = false
 	input.tracking = true
 	input.status_line = "WAVE 12  TARGET PRACTICE  RAIDERS 14"

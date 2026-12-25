@@ -198,7 +198,7 @@ impl ScsBeamRows {
         }
     }
 
-    /// Emitter `index` fires only on its ship's pilot's trigger, in weapon mode `mode`; 0: by itself.
+    /// Emitter `index` fires only while its ship's pilot switches it on, in weapon mode `mode`; 0: by itself.
     #[func]
     fn set_beam_trigger(&mut self, index: i64, mode: i64) {
         if let Some(b) = usize::try_from(index).ok().and_then(|i| self.beams.get_mut(i)) {
@@ -206,12 +206,26 @@ impl ScsBeamRows {
         }
     }
 
-    /// Ship `body`'s pilot holds the trigger in weapon mode `mode` (0: lets go) with body `target` selected (0: none).
+    /// Ship `body`'s pilot has body `target` selected (0: none).
     #[func]
-    fn pull_trigger(&mut self, body: i64, mode: i64, target: i64) {
+    fn aim_trigger(&mut self, body: i64, target: i64) {
         for t in self.beams.iter_mut().filter(|b| b.owner == body).filter_map(|b| b.trigger.as_mut()) {
-            t.pull(mode, target);
+            t.target = target;
         }
+    }
+
+    /// Ship `body`'s pilot switches its beams of weapon mode `mode` on, each that has any charge; the rest, and with 0 all, go off.
+    #[func]
+    fn switch_trigger(&mut self, body: i64, mode: i64) {
+        for b in self.beams.iter_mut().filter(|b| b.owner == body) {
+            b.switch(b.trigger.is_some_and(|t| i64::from(t.mode) == mode));
+        }
+    }
+
+    /// Whether any beam on ship `body`'s trigger is switched on.
+    #[func]
+    fn trigger_on(&self, body: i64) -> bool {
+        self.beams.iter().any(|b| b.owner == body && b.trigger.is_some_and(|t| t.held))
     }
 
     /// Where the shots on ship `body`'s trigger in weapon mode `mode` cross: how far ahead of it their lines close on, m, and how far they
@@ -344,6 +358,7 @@ impl ScsBeamRows {
                 b.phase = bk::READY;
                 b.timer = 0.0;
             }
+            b.charge = 1.0;
             b.pick_wait = 0;
             n += 1;
         }
@@ -366,6 +381,7 @@ impl ScsBeamRows {
             out.push(&b.aim.to_variant());
             out.push(&b.works.to_variant());
             out.push(&b.rate.to_variant());
+            out.push(&b.charge.to_variant());
         }
         out
     }

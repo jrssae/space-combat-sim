@@ -352,6 +352,7 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.charge_fraction = clampf(input.charge_fraction, 0.0, 1.0)
 	f.armed = input.armed
 	f.fire_mode = input.fire_mode
+	f.charge_text = ("CHARGE  %s %s" % [input.fire_mode, input.beams]).strip_edges().to_upper()
 	var w: float = input.viewport_size.x
 	var h: float = input.viewport_size.y
 	var s: float = f.scale

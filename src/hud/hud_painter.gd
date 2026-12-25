@@ -96,7 +96,7 @@ func paint(f: HudFrame, surface: HudSurface) -> void:
 		if surface.charge_vertical:
 			_draw_vertical_charge(f, surface, s, w)
 		else:
-			_captioned_bar(surface, surface.charge_rect, f.charge_fraction, LINE_COLOR, "CHARGE  %s" % f.fire_mode.to_upper(), s, w)
+			_captioned_bar(surface, surface.charge_rect, f.charge_fraction, LINE_COLOR, f.charge_text, s, w)
 	if items.has(HudSurface.RUNNING_LIGHTS):
 		_text(f.running_lights_text, surface.running_lights_pos, 14.0 * s, HudLayout.AMBER if f.running_lights_dark else LINE_COLOR)
 	if items.has(HudSurface.RADAR):
@@ -209,7 +209,7 @@ func _draw_own_stealth(f: HudFrame, surface: HudSurface, caption: String, s: flo
 # The bar that stands up at a screen's edge: its label and fire mode right-aligned above it, filling from the bottom.
 func _draw_vertical_charge(f: HudFrame, surface: HudSurface, s: float, w: float) -> void:
 	var rect: Rect2 = surface.charge_rect
-	_text("CHARGE  %s" % f.fire_mode.to_upper(), surface.charge_caption_pos, 12.0 * s, LINE_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(f.charge_text, surface.charge_caption_pos, 12.0 * s, LINE_COLOR, HORIZONTAL_ALIGNMENT_RIGHT)
 	_canvas.draw_rect(rect, Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.15), true)
 	var filled: float = rect.size.y * clampf(f.charge_fraction, 0.0, 1.0)
 	_canvas.draw_rect(Rect2(Vector2(rect.position.x, rect.end.y - filled), Vector2(rect.size.x, filled)), Color(LINE_COLOR.r, LINE_COLOR.g, LINE_COLOR.b, 0.8), true)

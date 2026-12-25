@@ -137,13 +137,111 @@ func test_the_locked_guns_fire_only_on_the_trigger() -> void:
 func test_a_turret_fires_by_itself_and_the_beam_mode_leaves_the_guns_quiet() -> void:
 	var seat: FlownCapital = await _main(&"ea_omega")
 	await _next_mode()
-	assert_eq(await _fired(seat, 240, true), {}, "no gun fires in the beam mode")
+	assert_eq(await _fired(seat, 60, true), {}, "no gun fires in the beam mode")
 	assert_gt(CapitalBeams.of(main.world).lines_last, 0, "the beams are on")
+	seat.weapons.switch_off()
 	assert_true(_exec("spawn raider").ok)
 	await _ticks(2)
 	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
 	raider.ship.reset_to(seat.capital.transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 500.0, -2000.0)))
 	assert_gt((await _fired(seat, 240, false)).size(), 0, "its turrets fire at a raider above its bow with the trigger free")
+
+
+func _source() -> FakeInputSource:
+	return main.input_source as FakeInputSource
+
+
+# A shot of a point in space, 60 s long: the controls are held while it plays.
+func _still_shot() -> CinematicShot:
+	var key := func(t: float) -> Dictionary:
+		return {"t": t, "position": {"origin": [0.0, 50.0, 0.0]}, "look_at": {"origin": [500.0, -40.0, 200.0]}}
+	return CinematicShot.from_dict(&"still", {"keys": [key.call(0.0), key.call(60.0)]})["shot"]
+
+
+func _tap_fire() -> void:
+	_source().hold(InputAdapter.FIRE)
+	await _ticks(3)
+	_source().release(InputAdapter.FIRE)
+	await _ticks(3)
+
+
+## A press of the fire button switches the beams on, on any charge, and the next off; an empty beam goes off until a new press.
+func test_a_press_switches_the_beams_on_and_the_next_off(p: StringName = use_parameters(
+		[&"ea_omega", &"ea_hyperion", &"minbari_sharlin", &"isa_whitestar", &"shadow_battlecrab"])) -> void:
+	var seat: FlownCapital = await _main(p)
+	var beams: CapitalBeams = CapitalBeams.of(main.world)
+	while seat.weapons.mode != FlownWeapons.Mode.BEAMS:
+		await _next_mode()
+	assert_eq(main._build_hud_input().beams, "off")
+	await _tap_fire()
+	assert_true(seat.weapons.beams_on(), "on, with the button let go")
+	assert_eq(main._build_hud_input().beams, "on")
+	assert_eq(beams.lines_last, beams.readiness(seat.capital, FlownWeapons.Mode.BEAMS).size(), "every beam on the trigger is lit")
+	await _tap_fire()
+	assert_false(seat.weapons.beams_on())
+	assert_eq(beams.lines_last, 0)
+	var left: float = seat.weapons.readiness()
+	assert_between(left, 0.5, 0.999, "a part of the charge is used")
+	assert_true(main._build_hud_input().guns_ready, "any charge will do")
+	await _tap_fire()
+	assert_true(seat.weapons.beams_on(), "on again before it is full")
+	for _i: int in 400:
+		await _ticks(1)
+		if not seat.weapons.beams_on():
+			break
+	assert_false(seat.weapons.beams_on(), "used up: off")
+	assert_lt(seat.weapons.readiness(), 0.05)
+	await _ticks(60)
+	assert_false(seat.weapons.beams_on(), "until a new press")
+	assert_eq(beams.lines_last, 0)
+
+
+## The small craft with beams, on the same button.
+func test_a_fighters_beams_switch_too(p: StringName = use_parameters([&"minbari_nial", &"minbari_flyer"])) -> void:
+	await _main(p)
+	assert_eq(main._build_hud_input().beams, "off")
+	await _tap_fire()
+	assert_true(main.cannon.beams_on())
+	assert_eq(main._build_hud_input().beams, "on")
+	await _ticks(30)
+	assert_lt(main.cannon.charge_fraction(), 0.95, "it burns with the button let go")
+	await _tap_fire()
+	assert_eq(main._build_hud_input().beams, "off")
+	main.queue_free()
+	await _ticks(2)
+
+
+## What takes the ship out of its pilot's hands switches the beams off, and a button held all through it does not light them again.
+func test_a_change_of_mode_a_lock_and_going_away_switch_the_beams_off() -> void:
+	var seat: FlownCapital = await _main(&"ea_omega")
+	await _next_mode()
+	await _tap_fire()
+	assert_true(seat.weapons.beams_on())
+	await _next_mode()
+	assert_eq([seat.weapons.mode_name(), seat.weapons.beams_on(), CapitalBeams.of(main.world).lines_last], ["missiles", false, 0])
+	await _next_mode()
+	await _next_mode()
+	_source().hold(InputAdapter.FIRE)
+	await _ticks(3)
+	assert_true(seat.weapons.beams_on())
+	main.camera_rig.play_shot(_still_shot(), func(_actor: String) -> Variant: return null,
+			func(at: PackedFloat64Array) -> Vector3: return Vector3(at[0], at[1], at[2]))
+	await _ticks(3)
+	assert_true(main.camera_rig.is_playing_shot())
+	assert_false(seat.weapons.beams_on(), "off while the controls are held")
+	main.camera_rig.stop_shot()
+	await _ticks(5)
+	assert_false(main.camera_rig.is_playing_shot())
+	assert_false(seat.weapons.beams_on(), "a button held all along is no press")
+	_source().release(InputAdapter.FIRE)
+	await _ticks(2)
+	await _tap_fire()
+	assert_true(seat.weapons.beams_on())
+	seat.set_away(true)
+	await _ticks(3)
+	seat.set_away(false)
+	await _ticks(3)
+	assert_false(seat.weapons.beams_on(), "it went away")
 
 
 ## The selected target sets where the lines cross; with none they are parallel.

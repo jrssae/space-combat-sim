@@ -113,10 +113,21 @@ func join(ship: CapitalShip) -> void:
 	refresh(ship)
 
 
-## The pilot of `ship` holds the trigger in weapon mode `mode` (`FlownWeapons.Mode`, 0: lets go) with `target` selected (null: none).
-func pull_trigger(ship: CapitalShip, mode: int, target: Node3D) -> void:
+## The pilot of `ship` has `target` selected (null: none).
+func aim_trigger(ship: CapitalShip, target: Node3D) -> void:
 	if _rows != null:
-		_rows.pull_trigger(ship.get_instance_id(), mode, target.get_instance_id() if target != null else 0)
+		_rows.aim_trigger(ship.get_instance_id(), target.get_instance_id() if target != null else 0)
+
+
+## The pilot of `ship` switches its beams of weapon mode `mode` (`FlownWeapons.Mode`) on, each that has any charge, or all off (0).
+func switch_trigger(ship: CapitalShip, mode: int) -> void:
+	if _rows != null:
+		_rows.switch_trigger(ship.get_instance_id(), mode)
+
+
+## Whether any beam the pilot of `ship` switches is on; one whose charge is used up went off by itself.
+func trigger_on(ship: CapitalShip) -> bool:
+	return bool(_rows.trigger_on(ship.get_instance_id())) if _rows != null else false
 
 
 ## Where the shots of `ship`'s beams on the trigger in weapon mode `mode` cross: how far ahead their lines close on, m, and how far they
@@ -125,22 +136,12 @@ func crossing(ship: CapitalShip, mode: int) -> Vector2:
 	return _rows.trigger_crossing(ship.get_instance_id(), mode) if _rows != null else Vector2.ZERO
 
 
-## How ready each working emitter of `ship` in weapon mode `mode` is, 0 to 1: a sustained beam on runs down, then recharges.
+## The charge of each working emitter of `ship` in weapon mode `mode`, 0 to 1.
 func readiness(ship: CapitalShip, mode: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	for k: int in beams_of(ship):
-		var spec: WeaponSpec = _mounts[k]["spec"]
-		if FlownWeapons.mode_of_beam(_mounts[k]) != mode or not ship.mount_works(str(_mounts[k]["name"])):
-			continue
-		var now: Dictionary = state(k)
-		var left: float = now["timer"]
-		match int(now["phase"]):
-			PHASE_FIRING:
-				out.append(clampf(left / maxf(spec.beam_on_s, 0.001), 0.0, 1.0))
-			PHASE_COOLING:
-				out.append(clampf(1.0 - left / maxf(spec.shot_interval_s, 0.001), 0.0, 1.0))
-			_:
-				out.append(1.0)
+		if FlownWeapons.mode_of_beam(_mounts[k]) == mode and ship.mount_works(str(_mounts[k]["name"])):
+			out.append(state(k)["charge"])
 	return out
 
 
@@ -244,13 +245,14 @@ func beams_of(ship: CapitalShip) -> PackedInt32Array:
 	return out
 
 
-## Emitter `index`'s mount (`BeamMounts` entry) and its state from the rows: `{mount, phase, timer, target, aim, works, rate}`.
+## Emitter `index`'s mount (`BeamMounts` entry) and its state from the rows: `{mount, phase, timer, target, aim, works, rate, charge}`,
+## the charge that of a beam its pilot switches.
 func state(index: int) -> Dictionary:
 	if _rows == null or index < 0 or index >= _mounts.size():
 		return {}
 	var s: Array = _rows.state(index)
 	return {"mount": _mounts[index], "phase": int(s[0]), "timer": float(s[1]), "target": int(s[2]), "aim": s[3] as Vector3,
-			"works": bool(s[4]), "rate": float(s[5])}
+			"works": bool(s[4]), "rate": float(s[5]), "charge": float(s[6])}
 
 
 ## `ship`'s cooling emitters ready at once and looking for a target now (the console's test shot); how many it has.

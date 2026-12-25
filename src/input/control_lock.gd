@@ -36,11 +36,12 @@ func apply(pc: PilotCommand, held: bool, shot_playing: bool, leg_skippable: bool
 	if _hold_fire:
 		if fire_down:
 			pc.combat.fire = false
+			pc.combat.fire_pressed = false
 		else:
 			_hold_fire = false
 	if held or shot_playing:
 		pc.flight = FlightCommand.new()
-		pc.combat = CombatCommand.new()
+		pc.combat = CombatCommand.let_go()
 		# The wing orders wait too (keys 1-4 and the comms menu, which `Main` closes).
 		pc.ui.comms_open = false
 		pc.ui.target_menu_open = false  # nothing to pick while the ship is out of the pilot's hands

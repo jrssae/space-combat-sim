@@ -12,7 +12,8 @@ extends Node3D
 ## A line with a `flash_m` has a white flash at its start for as long as it is shown: one more batch (`beam_flash.gdshader`).
 ##
 ## A fighter's lance (M10-T58, Q122) is a pulse too, in the same batch, and rides with its ship alone (`add_lance`); the hit
-## resolver cuts it where it struck (`stop_lance`).
+## resolver cuts it where it struck (`stop_lance`). A pilot's, which burns until it is switched off, is shown as one steady line: each
+## shot is drawn in full until the same muzzle's next one takes its place (`end_lance`).
 
 const NODE_NAME: StringName = &"BeamDraw"
 const SHADER: Shader = preload("res://assets/shaders/beam.gdshader")
@@ -41,6 +42,8 @@ class Line:
 	var flash_m: float = 0.0
 	var age_s: float = 0.0
 	var life_s: float = PULSE_S
+	## Shown in full to the end of its life, not fading.
+	var steady: bool = false
 	## The shot's id of a lance, 0 for the rest.
 	var key: int = 0
 	# The bodies its start and its end keep their place on, and those places in the bodies' frames; 0: none.
@@ -57,6 +60,10 @@ class Line:
 		color = p_color
 		width_m = p_width_m
 		core = p_core if p_core.a > 0.0 else Color(p_color.r * 0.3 + CORE_WHITE, p_color.g * 0.3 + CORE_WHITE, p_color.b * 0.3 + CORE_WHITE)
+
+
+	func brightness() -> float:
+		return 1.0 if steady else 1.0 - age_s / life_s
 
 
 	## Rides from now on: its start on `shooter`, its end on `struck` (null: it struck nothing, and swings with the shooter), both
@@ -163,12 +170,14 @@ func add_line(line: Line) -> void:
 
 
 ## A fighter's lance just fired (M10-T58): drawn for `life_s` from `from_local` to `to_local` in `body`'s frame, riding with
-## it. `key` is the shot's id (its bolt row's or its projectile's), which `stop_lance` names.
-func add_lance(key: int, body: Node3D, from_local: Vector3, to_local: Vector3, color: Color, width_m: float, life_s: float) -> void:
+## it. `key` is the shot's id (its bolt row's or its projectile's), which `stop_lance` names; `steady`: it does not fade.
+func add_lance(key: int, body: Node3D, from_local: Vector3, to_local: Vector3, color: Color, width_m: float, life_s: float,
+		steady: bool = false) -> void:
 	var at: Transform3D = global_transform.affine_inverse() * body.global_transform
 	var line := Line.new(at * from_local, at * to_local, color, width_m)
 	line.life_s = maxf(life_s, 1e-3)
 	line.key = key
+	line.steady = steady
 	line.ride(body, null, self)
 	line.follow(self)
 	_lances[key] = line
@@ -182,6 +191,12 @@ func stop_lance(key: int, at: Vector3) -> bool:
 		return false
 	lance.follow(self)
 	return true
+
+
+## Lance `key` is shown no longer.
+func end_lance(key: int) -> void:
+	_pulses.erase(_lances.get(key))
+	_lances.erase(key)
 
 
 ## Lances still shown (a readout for the tests).
@@ -221,13 +236,13 @@ func _process(delta: float) -> void:
 		line.follow(self)
 	for line: Line in _lines:
 		line.follow(self)
-	pulsed_shown = _write(_pulsed, _pulses, camera, true)
-	sustained_shown = _write(_sustained, _lines, camera, false)
+	pulsed_shown = _write(_pulsed, _pulses, camera)
+	sustained_shown = _write(_sustained, _lines, camera)
 	flashes_shown = _write_flashes()
 
 
 # The lines `lines` into `batch`'s buffer, a glow and a core each; how many instances it drew.
-func _write(batch: MultiMeshInstance3D, lines: Array[Line], camera: Camera3D, fading: bool) -> int:
+func _write(batch: MultiMeshInstance3D, lines: Array[Line], camera: Camera3D) -> int:
 	var count: int = lines.size() * 2
 	var mm: MultiMesh = _room(batch, count)
 	if mm == null:
@@ -236,7 +251,7 @@ func _write(batch: MultiMeshInstance3D, lines: Array[Line], camera: Camera3D, fa
 	var eye: Vector3 = global_transform.affine_inverse() * camera.global_position if camera != null else Vector3.ZERO
 	var k: int = 0
 	for line: Line in lines:
-		var fade: float = 1.0 - line.age_s / line.life_s if fading else 1.0
+		var fade: float = line.brightness()
 		var near: float = eye.distance_to(Geometry3D.get_closest_point_to_segment(eye, line.from, line.to)) if camera != null else 0.0
 		var width: float = maxf(line.width_m, near * px_rad * MIN_PX)
 		_put(k, line.from, line.to, width, Color(line.color, fade))
@@ -259,7 +274,7 @@ func _write_flashes() -> int:
 	for k: int in lit.size():
 		var line: Line = lit[k]
 		_put_axes(k, Vector3.RIGHT * line.flash_m, Vector3.UP * line.flash_m, Vector3.BACK * line.flash_m, line.from,
-				Color(FLASH_COLOR, 1.0 - line.age_s / line.life_s))
+				Color(FLASH_COLOR, line.brightness()))
 	mm.buffer = _buffer
 	mm.visible_instance_count = lit.size()
 	return lit.size()

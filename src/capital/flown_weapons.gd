@@ -6,8 +6,9 @@ extends RefCounted
 ## the pilot's selected target once a tick.
 ##
 ## - **Guns:** a gun that cannot swing past `LOCKED_SWING_DEG`. Its shots cross as far ahead as the selected target is away, or fly parallel.
-## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). One that faces elsewhere, or a small one against fighters, turns and
-##   fires on its own.
+## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). A press of the trigger switches them on, each with any charge at all, and
+##   the next switches them off; one whose charge is used up goes off by itself. One that faces elsewhere, or a small one against
+##   fighters, turns and fires on its own.
 ## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
 ##   they fly ahead along the bow, from a launcher in the ship's side too.
 ## - **Mines:** a drop each time the layer is ready.
@@ -24,7 +25,7 @@ const NAMES: Dictionary = {Mode.OWN: "none", Mode.GUNS: "guns", Mode.BEAMS: "bea
 ## The modes the hull has, in the order the weapon button cycles them; empty for an unarmed one.
 var modes: Array[Mode] = []
 var mode: Mode = Mode.OWN
-## The trigger is held now.
+## The trigger is held now, or in the beam mode: the beams are on.
 var held: bool = false
 
 var _capital: CapitalShip = null
@@ -81,26 +82,43 @@ static func mode_of_beam(m: Dictionary) -> Mode:
 	return Mode.BEAMS if (m["forward"] as Vector3).normalized().dot(Vector3.FORWARD) >= BEAM_AHEAD_COS else Mode.OWN
 
 
-## The next mode the hull has, round again after the last.
+## The next mode the hull has, round again after the last. Beams that are on go off.
 func cycle() -> void:
-	if not modes.is_empty():
+	if modes.size() > 1:
+		switch_off()
 		mode = modes[(modes.find(mode) + 1) % modes.size()]
 
 
-## This tick's trigger, to the rows: `fire` held in the mode chosen, `target` the body the pilot has selected (null: none).
-func pull(fire: bool, target: Node3D) -> void:
-	held = fire and mode != Mode.OWN
+## Switches the beams off.
+func switch_off() -> void:
+	var beams: CapitalBeams = CapitalBeams.of(_capital.get_parent())
+	if beams != null:
+		beams.switch_trigger(_capital, Mode.OWN)
+
+
+## Whether any of the beams the trigger switches is on.
+func beams_on() -> bool:
+	var beams: CapitalBeams = CapitalBeams.of(_capital.get_parent())
+	return beams != null and beams.trigger_on(_capital)
+
+
+## This tick's trigger, to the rows: `fire` held in the mode chosen, `pressed` on this tick, `target` the body the pilot has selected
+## (null: none).
+func pull(fire: bool, pressed: bool, target: Node3D) -> void:
 	var world: Node = _capital.get_parent()
-	var pulled: int = mode if held else Mode.OWN
+	var pulled: int = mode if fire else Mode.OWN
 	var guns: CapitalGuns = CapitalGuns.of(world)
 	if guns != null:
 		guns.pull_trigger(_capital, pulled, target)
 	var beams: CapitalBeams = CapitalBeams.of(world)
 	if beams != null:
-		beams.pull_trigger(_capital, pulled, target)
+		beams.aim_trigger(_capital, target)
+		if pressed and mode == Mode.BEAMS:
+			beams.switch_trigger(_capital, Mode.OWN if beams.trigger_on(_capital) else Mode.BEAMS)
 	var layers: MineLayers = MineLayers.of(world)
 	if layers != null:
 		layers.pull_trigger(_capital, pulled)
+	held = beams_on() if mode == Mode.BEAMS else pulled != Mode.OWN
 
 
 ## What the HUD calls the mode chosen, "" for an unarmed hull.
@@ -140,7 +158,7 @@ func sight_point() -> Vector3:
 	return _capital.global_transform * Vector3(0.0, 0.0, -HudLayout.BORESIGHT_RANGE_M).lerp(Vector3(0.0, middle.y, -at.x), at.y)
 
 
-## How ready the mode chosen is, 0 to 1: the mean over its mounts that work, 0 with none left.
+## How ready the mode chosen is, 0 to 1 (for the beams: their charge): the mean over its mounts that work, 0 with none left.
 func readiness() -> float:
 	var world: Node = _capital.get_parent()
 	var ready := PackedFloat64Array()

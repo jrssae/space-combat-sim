@@ -415,7 +415,7 @@ func respawn() -> void:
 	combatant.cannon.reset_flashes()
 	thrusters.reset()  # the dead ship's last burn does not fade out at the start
 	ship.set_flight_command(FlightCommand.new())
-	ship.set_combat_command(CombatCommand.new())
+	ship.set_combat_command(CombatCommand.let_go())
 	adapter.reset()
 	camera_rig.snap_chase()
 	var was_dead: bool = not player_alive

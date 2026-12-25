@@ -144,8 +144,8 @@ func _register_weapons() -> void:
 	DebugConsole.registry.register_provider(&"flown_weapons", ConsoleVars.new({
 		&"mode": {"get": weapons.mode_name, "doc": "The weapon mode the trigger fires now (empty: the hull has none)"},
 		&"modes": {"get": func() -> String: return ", ".join(weapons.mode_names()), "doc": "The modes the weapon button cycles on this hull"},
-		&"trigger": {"get": func() -> bool: return weapons.held, "doc": "The trigger is held"},
-		&"ready": {"get": weapons.readiness, "doc": "How ready the mode's weapons are, 0 to 1"},
+		&"trigger": {"get": func() -> bool: return weapons.held, "doc": "The trigger is held, or in the beam mode: the beams are on"},
+		&"ready": {"get": weapons.readiness, "doc": "How ready the mode's weapons are, 0 to 1 (the beams' charge)"},
 	}), self)
 
 
@@ -166,11 +166,14 @@ func _physics_process(_delta: float) -> void:
 	if linear_velocity != _put_velocity or angular_velocity != _put_spin:
 		_push_velocities()
 	_copy_pose()
-	if _take_combat_edges():
+	var fresh: bool = _take_combat_edges()
+	if fresh:
 		targeting.apply(_combat)
 		if _combat.weapon_next:
 			weapons.cycle()
-	weapons.pull(_combat.fire, _selected_body())
+	if _combat.hands_off:
+		weapons.switch_off()
+	weapons.pull(_combat.fire, fresh and _combat.fire_pressed and not _combat.hands_off, _selected_body())
 
 
 ## A velocity rebase: the seat's copy loses `dv` as the capital does, so it is not taken for a velocity someone wrote.
@@ -198,6 +201,7 @@ func set_away(away: bool) -> void:
 	if away == capital.is_tier_parked():
 		return
 	if away:
+		weapons.switch_off()
 		capital.park_for_tier()
 	else:
 		capital.unpark_from_tier(global_transform, linear_velocity, angular_velocity)
@@ -216,6 +220,7 @@ func reset_to(xform: Transform3D) -> void:
 	var rest: Vector3 = world.rest_velocity()
 	if capital.surfaces.core == null or capital.process_mode == Node.PROCESS_MODE_DISABLED:
 		_bring_back(xform)
+	weapons.switch_off()
 	capital.transform = xform
 	for rotor: CapitalRotor in capital.rotors:
 		rotor.snap()

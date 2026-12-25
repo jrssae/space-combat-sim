@@ -9,7 +9,7 @@
 pub struct OnTrigger {
     /// The weapon mode it fires in (`FlownWeapons.Mode`).
     pub mode: u8,
-    /// The trigger is held in that mode.
+    /// The trigger is held in that mode; for a beam: it is switched on.
     pub held: bool,
     /// The body the pilot has selected, 0 none.
     pub target: i64,

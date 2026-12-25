@@ -371,7 +371,7 @@ func take_out(entry: Dictionary) -> void:
 	ship.visible = false
 	ship.inside_station = true
 	ship.set_flight_command(FlightCommand.new())
-	ship.set_combat_command(CombatCommand.new())
+	ship.set_combat_command(CombatCommand.let_go())
 
 
 ## Back in play as it was before `take_out`.

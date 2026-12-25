@@ -341,7 +341,7 @@ func _take_away(member: Combatant) -> void:
 	if member.driver != null:
 		member.driver.in_passage = true  # nobody flies it while it is away
 	ship.set_flight_command(FlightCommand.new())
-	ship.set_combat_command(CombatCommand.new())
+	ship.set_combat_command(CombatCommand.let_go())
 	var park := Vector3(PARK_SPACING_M * float(away.size() + 1), 0.0, JumpgateHost.PARK_BEHIND_M)
 	ship.reset_to(Transform3D(ship.global_basis, gate.global_transform * park))
 	ship.linear_velocity = services.world.rest_velocity()

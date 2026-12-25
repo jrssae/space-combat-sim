@@ -205,7 +205,7 @@ func test_nothing_else_is_read_behind_a_radial_menu() -> void:
 	adapter.end_radial(source)
 	for _i: int in 40:
 		var held: PilotCommand = adapter.sample(source, DT)
-		assert_false(held.combat.fire, "the button that selected is also fire: held over, it does not shoot")
+		assert_false(held.combat.fire or held.combat.fire_pressed, "the button that selected is also fire: held over, it does not shoot")
 		assert_false(held.ui.reset or held.ui.toggle_camera or held.ui.toggle_running_lights or held.ui.comms_open or held.ui.wing_attack)
 		assert_false(held.flight.toggle_assist or held.combat.weapon_next or held.flight.autotrack)
 		assert_false(held.combat.target_nearest or held.ui.target_menu_open or held.combat.target_next, "no tap, no reopening, no wheel step")
@@ -213,7 +213,9 @@ func test_nothing_else_is_read_behind_a_radial_menu() -> void:
 	var released: PilotCommand = adapter.sample(source, DT)
 	assert_false(released.combat.target_nearest or released.combat.fire)
 	source.hold(InputAdapter.FIRE)
-	assert_true(adapter.sample(source, DT).combat.fire, "pressed again, fire fires")
+	var again: CombatCommand = adapter.sample(source, DT).combat
+	assert_true(again.fire and again.fire_pressed, "pressed again, fire fires")
+	assert_false(adapter.sample(source, DT).combat.fire_pressed, "a press is one tick")
 
 
 func test_the_left_stick_that_pointed_does_not_strafe_until_it_centres() -> void:

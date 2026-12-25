@@ -20,6 +20,7 @@ func _busy(fire: bool = false, pause: bool = false) -> PilotCommand:
 	pc.flight.brake = true
 	pc.flight.toggle_assist = true
 	pc.combat.fire = fire
+	pc.combat.fire_pressed = fire
 	pc.combat.target_next = true
 	pc.combat.target_nearest = true
 	pc.ui.target_menu_open = true
@@ -33,7 +34,7 @@ func _busy(fire: bool = false, pause: bool = false) -> PilotCommand:
 
 func _assert_zeroed(pc: PilotCommand) -> void:
 	assert_eq_deep(pc.flight.to_dict(), FlightCommand.new().to_dict())
-	assert_eq_deep(pc.combat.to_dict(), CombatCommand.new().to_dict())
+	assert_eq_deep(pc.combat.to_dict(), CombatCommand.let_go().to_dict())
 
 
 func test_free_controls_pass_untouched() -> void:

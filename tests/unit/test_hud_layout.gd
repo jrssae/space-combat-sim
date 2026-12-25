@@ -313,6 +313,10 @@ func test_gauges_follow_the_input() -> void:
 	assert_false(f.fuel_unlimited)
 	assert_eq(f.charge_fraction, 0.25)
 	assert_eq(f.fire_mode, "linked")
+	assert_eq(f.charge_text, "CHARGE  LINKED")
+	input.fire_mode = "beams"
+	input.beams = "on"
+	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  BEAMS ON")
 
 
 func test_unlimited_fuel_reads_full_with_the_infinity_flag() -> void:

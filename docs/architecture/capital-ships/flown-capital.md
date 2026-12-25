@@ -41,7 +41,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   button cycles the modes the hull has: **guns** that cannot swing past `LOCKED_SWING_DEG`, **beams** whose emitter faces the bow (never a small one against fighters),
   **missiles** and torpedoes, **mines**. Every other mount picks its targets and fires by itself. When the ship joins, each trigger
   mount is told its mode on the native rows (`set_mount_trigger`, `set_beam_trigger`, `set_layer_trigger`); then the seat hands
-  them the trigger and the selected target every tick (`pull_trigger`). `native/src/on_trigger.rs` is the shared state, with the
+  them the trigger and the selected target every tick (`pull_trigger`; the beams: `aim_trigger`, `switch_trigger`). `native/src/on_trigger.rs` is the shared state, with the
   guns' part in `capital_gun_kernels/piloted.rs`; an AI's mounts hold none and run as before. Shots locked ahead, bolts and beams, cross
   as far ahead as the selected target is away when they arrive (Q321, Q333, `crossing_kernels/pilots.rs`): its own speed toward or away
   counts, smoothed over 0.3 s, its flight round the ship does not, and a beam is there at once (an AI's: the distance along its bow,
@@ -51,6 +51,14 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
   keep both. A mine drop needs nobody. The HUD's charge bar shows the mode and how ready its mounts are; state provider
   `flown_weapons`.
+- **Beams go on with a press and off with the next** (Q323, every ship a player flies). `CombatCommand.fire_pressed` is the press.
+  Each beam on the trigger holds a `charge` in the rows (`burn` in `beam_kernels.rs`) and lights at once on any charge at all; empty,
+  it goes off until a new press. A full charge does one cycle's damage: a sustained beam's over its `beam_on_s`, a pulsed
+  one's, drawn as a steady beam, over a third of its cycle (`PULSE_ON_SHARE`). Off it fills in the rest of the cycle, so no way of switching does more
+  than holding the trigger did. A change of mode, `set_away`, a respawn, a lost mount and controls out of the pilot's hands
+  (`CombatCommand.let_go`: a jump, a dock, a cinematic, a mission's lock) switch them off; a button held all through that is no press. The
+  pause menu only freezes them. The small craft's lances (Nial, Flyer) are switched in `PulseCannon`, for the player's cannon alone: they burn their
+  capacitor as before. The HUD's charge bar reads BEAMS ON or OFF (`HudFrame.charge_text`). An AI's beams have no trigger and run as before.
 - **Its orders** (Q207). The comms menu opens on "Your ship" with one entry per system the hull has (`CapitalPage.systems`), and the
   selected station or ally as the last. An entry's payload names its ship, so an ally or a fleet can use the same rings. No button of its own: Y and G stay free for a fleet menu.
 - **Turret orders** (`TurretOrders`) go to every gun and beam that fires by itself, as one group, the Omega's aft beams

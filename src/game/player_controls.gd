@@ -11,6 +11,8 @@ var turret_focus: TurretFocus = TurretFocus.new()
 
 var _services: GameServices
 var _respawn: Callable
+# The console held the trigger on the last tick: its first tick is a press.
+var _debug_fire_was: bool = false
 
 
 func _init(services: GameServices, respawn: Callable) -> void:
@@ -152,6 +154,8 @@ func _apply_debug_holds(pc: PilotCommand) -> void:
 		pc.flight.rot = services.debug_rot
 		pc.flight.strafe = services.debug_strafe
 	pc.combat.fire = pc.combat.fire or services.debug_fire
+	pc.combat.fire_pressed = pc.combat.fire_pressed or (services.debug_fire and not _debug_fire_was)
+	_debug_fire_was = services.debug_fire
 
 
 # The skip of the autopilot leg flying the player with no shot on screen, or an empty Callable when the leg has none: the

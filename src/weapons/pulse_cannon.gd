@@ -22,6 +22,9 @@ extends Node3D
 ## lands on the first hull along it in the tick it fires (the player's a `Projectile.fire_beam`, the kernel's a lance row),
 ## and `BeamDraw` shows it for `beam_on_s`.
 ##
+## The player's lances are switched (Q323): a press of the trigger turns them on, on any charge that pays a shot, and the next turns
+## them off, as do a change of the fire mode, `CombatCommand.hands_off` and an empty capacitor. An AI's fire while it holds the trigger.
+##
 ## `weapon_next` is a one-tick edge: it is remembered when `set_combat_command` receives it and used once, so a tick
 ## that runs without a fresh command never cycles the mode twice.
 ##
@@ -49,6 +52,8 @@ const PROJECTILE_SCENE: PackedScene = preload("res://src/weapons/projectile.tscn
 const MODE_CHOICES: Array[StringName] = [&"alternating", &"linked"]
 ## s, how long a lance's node may stay when no hit resolver retires it (the resolver retires it in the tick it fires).
 const LANCE_NODE_S: float = 0.05
+## A pilot's lance is shown until its muzzle's next shot replaces it; it outlives that by this factor at most.
+const STEADY_SPARE: float = 1.5
 
 ## Muzzle speed relative to the shooter, m/s.
 @export var muzzle_speed_mps: float = 1000.0
@@ -77,6 +82,9 @@ var _projectiles_parent: Node3D = null
 var _command: CombatCommand = null
 var _weapon_next_pending: bool = false
 var _console_owner: bool = false
+# The pilot's lances are switched on, and each muzzle's shot shown now (muzzle -> the shot's id).
+var _beams_on: bool = false
+var _shown_lances: Dictionary[int, int] = {}
 # The kernel this cannon fires through and its slot there (-1: this node's own gate).
 var _kernel: Object = null
 var _sim: SimCore = null
@@ -104,6 +112,8 @@ func _notification(what: int) -> void:
 	# flash node's light did.
 	if _slot >= 0 and (what == NOTIFICATION_DISABLED or what == NOTIFICATION_ENABLED):
 		_kernel.set_live(_slot, what == NOTIFICATION_ENABLED)
+	if what == NOTIFICATION_DISABLED:
+		_switch_beams(false)
 	if what == NOTIFICATION_DISABLED and _pool != null and is_instance_valid(_pool) and _body != null:
 		_pool.clear_for(_body)
 
@@ -135,6 +145,7 @@ func setup(body: RigidBody3D, muzzles: Array[Node3D], projectiles_parent: Node3D
 	assert(body != null and projectiles_parent != null, "PulseCannon.setup: body and projectiles_parent are required")
 	assert(not muzzles.is_empty(), "PulseCannon.setup: at least one muzzle is required")
 	_unbind()
+	_switch_beams(false)
 	faction = p_faction
 	weapon = weapon_spec if weapon_spec != null else WeaponSpec.new()
 	muzzle_speed_mps = weapon.muzzle_speed_mps
@@ -247,6 +258,7 @@ func _muzzle_position(index: int) -> Vector3:
 
 ## Forgets the cooldown and the muzzle turn and refills the capacitor (a respawn), on this node's gate and the kernel's.
 func reset_gate() -> void:
+	_switch_beams(false)
 	gate.reset()
 	if _slot >= 0:
 		_kernel.reset(_slot)
@@ -289,11 +301,37 @@ func set_mode(value: PulseCannonGate.Mode) -> void:
 		_kernel.set_linked(_slot, value == PulseCannonGate.Mode.LINKED)
 
 
+## Whether the trigger switches this cannon's beams on and off: the player's lances.
+func switches_beams() -> bool:
+	return _console_owner and weapon.is_lance()
+
+
+## Whether the beams the trigger switches are on.
+func beams_on() -> bool:
+	return _beams_on
+
+
+func _switch_beams(on: bool) -> void:
+	_beams_on = on
+	if on or _shown_lances.is_empty():
+		return
+	var draw: BeamDraw = BeamDraw.of(_projectiles_parent.get_parent()) if _is_wired() else null
+	if draw != null:
+		for key: int in _shown_lances.values():
+			draw.end_lance(key)
+	_shown_lances.clear()
+
+
 ## This tick's combat command; call it once per physics tick, before the cannon's own physics step. The cannon keeps
 ## the command for its `fire` flag and takes `weapon_next` once.
 func set_combat_command(cmd: CombatCommand) -> void:
 	_command = cmd
 	_weapon_next_pending = cmd != null and cmd.weapon_next
+	if switches_beams():
+		if cmd == null or cmd.hands_off or cmd.weapon_next:
+			_switch_beams(false)
+		elif cmd.fire_pressed:
+			_switch_beams(not _beams_on)
 	if _slot >= 0:
 		_kernel.set_trigger(_slot, cmd != null and cmd.fire, _weapon_next_pending)
 		_weapon_next_pending = false  # the kernel takes the cycle at its step
@@ -307,9 +345,11 @@ func step(now_s: float) -> void:
 		gate.cycle_mode()
 	if not _is_wired():
 		return  # nothing to shoot from: leave the gate alone so the first shot is not wasted
-	var trigger_held: bool = _command != null and _command.fire
+	var trigger_held: bool = _beams_on if switches_beams() else _command != null and _command.fire
 	var muzzle_indices: Array[int] = gate.update(now_s, trigger_held)
 	if muzzle_indices.is_empty():
+		if _beams_on and gate.cooldown_remaining(now_s) <= PulseCannonGate.TIME_EPSILON_S:
+			_switch_beams(false)  # ready but for the charge: empty, so it takes a new press
 		return
 	var forward: Vector3 = -_body.global_basis.z
 	var converge_at: Vector3 = _body.global_position + forward * weapon.convergence_range_m
@@ -455,4 +495,9 @@ func _draw_lance(muzzle_index: int, key: int) -> void:
 	var aim: Vector3 = Vector3.FORWARD
 	if weapon.convergence_range_m > 0.0:
 		aim = (Vector3.FORWARD * weapon.convergence_range_m - from).normalized()
-	draw.add_lance(key, _body, from, from + aim * weapon.beam_range_m, weapon.bolt_color, weapon.beam_width_m, weapon.beam_on_s)
+	var life_s: float = weapon.beam_on_s
+	if switches_beams():
+		life_s = weapon.shot_interval_s * float(gate.muzzle_count) * STEADY_SPARE
+		draw.end_lance(_shown_lances.get(muzzle_index, 0))
+		_shown_lances[muzzle_index] = key
+	draw.add_lance(key, _body, from, from + aim * weapon.beam_range_m, weapon.bolt_color, weapon.beam_width_m, life_s, switches_beams())

@@ -210,6 +210,7 @@ func test_edges_fire_for_one_tick() -> void:
 
 func test_every_edge_maps_to_its_field() -> void:
 	var fields: Dictionary = {
+		InputAdapter.FIRE: func(c: PilotCommand) -> bool: return c.combat.fire_pressed,
 		InputAdapter.WEAPON_NEXT: func(c: PilotCommand) -> bool: return c.combat.weapon_next,
 		InputAdapter.TARGET_AHEAD: func(c: PilotCommand) -> bool: return c.combat.target_ahead,
 		InputAdapter.TOGGLE_ASSIST: func(c: PilotCommand) -> bool: return c.flight.toggle_assist,
