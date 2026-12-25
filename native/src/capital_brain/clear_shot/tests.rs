@@ -23,6 +23,7 @@ pub(in crate::capital_brain) fn v(x: f32, y: f32, z: f32) -> Vector3 {
 pub(in crate::capital_brain) fn ship(body: i64, bow_on: bool) -> CapitalSpec {
     let gun = |at: Vector3, axis: Vector3| BrainMount {
         at,
+        aim: at,
         axis,
         cos_half: 0.0,
         dps: 10.0,
@@ -57,7 +58,8 @@ pub(in crate::capital_brain) fn ship(body: i64, bow_on: bool) -> CapitalSpec {
         carrier: false,
         bow_on,
         mounts: guns,
-        points: vec![BrainPoint { at: ZERO, kind: POINT_SECTION, works: true, half: v(30.0, 30.0, 200.0) }],
+        points: vec![BrainPoint { at: ZERO, aim: ZERO, kind: POINT_SECTION, works: true, half: v(30.0, 30.0, 200.0) }],
+        solid: false,
     }
 }
 

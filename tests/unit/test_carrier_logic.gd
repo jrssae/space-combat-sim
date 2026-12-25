@@ -101,13 +101,33 @@ func test_cradles_track_who_is_where() -> void:
 
 
 func test_options_fill_in_and_stay_in_range() -> void:
-	var o: Dictionary = CarrierTactics.options({"arrival": "docked", "retreat_hull": 7.0, "wait_s": -3.0, "class": "cruiser"})
+	var o: Dictionary = CarrierTactics.options({"arrival": "docked", "retreat_hull": 7.0, "wait_s": -3.0, "class": "strike_carrier"})
 	assert_eq(o["arrival"], "docked")
 	assert_eq(o["retreat_hull"], 1.0)
 	assert_eq(o["wait_s"], 0.0)
 	assert_eq(o["standoff_m"], 2500.0, "the default")
-	assert_eq(o["class"], "cruiser", "other keys are kept")
+	assert_eq(o["class"], "strike_carrier", "other keys are kept")
 	assert_eq(CarrierTactics.options({"arrival": "sideways"})["arrival"], "beside", "anything else is beside")
+
+
+func test_a_raid_may_ask_for_a_class_with_a_hull_of_its_own_only() -> void:
+	assert_eq(CarrierPool.classes(), [CarrierPool.STRIKE_CARRIER])
+	for faction: StringName in [Factions.RAIDERS, Factions.EARTH_ALLIANCE]:
+		assert_true(CarrierPool.classes().has(CarrierPool.class_for(faction)), "%s" % faction)
+	assert_eq(CarrierTactics.problem({"class": "strike_carrier"}, "carrier"), "")
+	for gone: String in ["cruiser", "destroyer", "carrier"]:
+		assert_string_contains(CarrierTactics.problem({"class": gone}, "carrier"), "carrier.class must be one of strike_carrier")
+
+
+func test_a_class_with_no_hull_is_an_error_not_a_silent_gap() -> void:
+	var world := WorldFrame.new()
+	add_child_autofree(world)
+	var pool := CarrierPool.new()
+	pool.world = world
+	pool.owner_node = world
+	pool.prepare(1, &"cruiser")
+	assert_eq(pool.size(), 0)
+	assert_push_error("no carrier class 'cruiser'; the classes are strike_carrier")
 
 
 func test_a_raids_options_lie_over_its_factions_doctrine_over_the_defaults() -> void:
@@ -129,7 +149,7 @@ func test_the_raiders_doctrine_and_the_jump_drives_are_data() -> void:
 	assert_gt(float(raiders["flee_mps"]), CarrierJumps.CARRIER_SPEED_MPS, "it runs faster than it cruises")
 	assert_eq(CapitalData.doctrine(&"nobody"), {}, "a faction with no doctrine takes the defaults")
 	var longest: float = 0.0
-	for cls: StringName in CarrierPool.classes():
+	for cls: StringName in [&"cruiser", &"destroyer", &"carrier", &"dreadnought", CarrierPool.STRIKE_CARRIER]:
 		var recharge_s: float = CapitalData.jump_recharge_s(cls)
 		assert_gt(recharge_s, 0.0, "%s: its drive needs time after a jump" % cls)
 		longest = maxf(longest, recharge_s)

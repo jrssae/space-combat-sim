@@ -50,11 +50,17 @@ func name_hit(info: HitInfo, body: Node3D, rotors: Array[CapitalRotor], sections
 		if rotor.piece_name == piece:
 			node = rotor
 			rest_offset = rotor.pivot
-	var local: Vector3 = node.global_transform.affine_inverse() * info.point if node.is_inside_tree() else info.point
+	var local: Vector3 = _pose_of(node).affine_inverse() * info.point if node.is_inside_tree() else info.point
 	var by_volume: PackedStringArray = volume_sections.get(piece, PackedStringArray())
 	var section: String = by_volume[info.volume] if info.volume >= 0 and info.volume < by_volume.size() else sections.section_at(piece, local)
 	info.set_meta(CapitalShip.SECTION_META, section)
 	info.set_meta(CapitalShip.REST_POINT_META, local + rest_offset)
+
+
+# Where the ship's body or rotor `node` stands: one flying in the tier where the core's rows have it, not where it was parked.
+func _pose_of(node: Node3D) -> Transform3D:
+	var far: Variant = core.far_pose(node.get_instance_id()) if core != null and is_instance_valid(core) else null
+	return far if far != null else node.global_transform
 
 
 # How the beams' batch lands on the hull and each rotor: by the ship's sections, each piece's surface volumes named by their

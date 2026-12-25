@@ -153,14 +153,14 @@ static func nearest_on(damageable: Damageable, xform: Transform3D, at: Vector3, 
 	return [best_d, xform * best]
 
 
-## The hull of instance `hull_id` when a blast (or a beam, M10-T12) can still hurt it: in play, or flying in the tier; null
-## otherwise.
+## The hull of instance `hull_id` when a blast (or a beam, M10-T12) can still hurt it: in play, or flying in the tier (a rotor: its
+## capital); null otherwise.
 static func hurtable(hull_id: int) -> Damageable:
 	var damageable := instance_from_id(hull_id) as Damageable if is_instance_id_valid(hull_id) else null
 	if damageable == null or damageable.hull.destroyed:
 		return null
 	var body: Node3D = damageable.body()
-	if body == null or not (damageable.is_active() or body.has_meta(TierDirector.TIER_META)):
+	if body == null or not (damageable.is_active() or push_body_of(damageable).has_meta(TierDirector.TIER_META)):
 		return null
 	return damageable
 

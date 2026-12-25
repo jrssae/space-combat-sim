@@ -17,11 +17,11 @@ fn wide(v: Vector3) -> V {
     [f64::from(v.x), f64::from(v.y), f64::from(v.z)]
 }
 
-fn dot3(a: V, b: V) -> f64 {
+pub fn dot3(a: V, b: V) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-fn sub3(a: V, b: V) -> V {
+pub fn sub3(a: V, b: V) -> V {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
@@ -73,6 +73,7 @@ pub fn from_packed(packed: &[f64], spin_rad_s: f64) -> Surface {
         .collect::<Vec<SurfaceVolume>>();
     Surface {
         girth: volumes.iter().map(|v| v.swept[1]).fold(0.0, f64::max),
+        reach: volumes.iter().map(|v| len3(v.centre) + v.reach).fold(0.0, f64::max),
         port: false,
         named_by: 0,
         volumes,

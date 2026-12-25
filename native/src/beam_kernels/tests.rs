@@ -5,7 +5,7 @@ use std::sync::Arc;
 use godot::builtin::Basis;
 
 use super::*;
-use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, ROLE_COMBAT, ROLE_SURFACE, Surface};
+use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, FarPart, ROLE_COMBAT, ROLE_SURFACE, Surface};
 use crate::surface::from_packed;
 
 mod stealth;
@@ -182,7 +182,7 @@ fn a_pulse_charges_then_lands_once_on_a_hull_ahead_and_cools_for_its_cycle() {
     let mut run = Run::new(rows, pulsed());
     let (hits, draws) = run.steps(60);
     assert_eq!(hits.len(), 1, "one pulse in a second: {hits:?}");
-    assert_eq!(hits[0].row, 1);
+    assert_eq!(hits[0].hull, 1);
     assert_eq!(hits[0].damage, 100.0);
     assert_eq!(hits[0].volume, 0, "the box, the volume the line enters");
     assert!(
@@ -238,7 +238,7 @@ fn the_first_hull_on_the_line_takes_the_beam_friend_or_foe() {
     let mut run = Run::new(rows, pulsed());
     let (hits, _) = run.steps(60);
     assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].row, 2, "the friendly fighter in the way stops it");
+    assert_eq!(hits[0].hull, 2, "the friendly fighter in the way stops it");
 }
 
 #[test]
@@ -406,7 +406,7 @@ fn a_hull_only_piece_stops_a_line_but_is_never_taken_as_a_target() {
     let (hits, _) = run.steps(60);
     assert_eq!(run.beams[0].target, 3, "the marked capital is the target");
     assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].row, 1, "the piece in the way stops the line");
+    assert_eq!(hits[0].hull, 1, "the piece in the way stops the line");
 }
 
 #[test]
@@ -424,7 +424,7 @@ fn its_own_hull_never_stops_its_beam() {
     run.owners[0].bodies = vec![7];
     let (hits, _) = run.steps(60);
     assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].row, 1, "it passes through its own volumes");
+    assert_eq!(hits[0].hull, 1, "it passes through its own volumes");
 }
 
 // A shooter with a hull of its own (`hull`, body 7) whose emitter hangs 20 m under it, looks down and swings almost all round.
@@ -464,7 +464,7 @@ fn a_beam_that_sweeps_onto_its_own_hull_goes_off_and_burns_no_hole_in_it() {
             lit += 1;
             assert!(!enters_body(&run.rows, 7, Some(0), d.from, d.to), "tick {tick}: the beam goes through its own ship");
         }
-        assert!(hits.iter().all(|h| h.row == 1));
+        assert!(hits.iter().all(|h| h.hull == 1));
         let overhead = (80.0..=100.0).contains(&t.to_degrees());
         assert!(!overhead || hits.is_empty(), "tick {tick}: its own hull is between them");
     }
@@ -561,6 +561,33 @@ fn locked_beams_cross_at_the_targets_range_and_follow_it_every_tick() {
 }
 
 #[test]
+fn a_beam_told_to_aim_at_the_end_of_a_broadside_hull_fires_again_and_again() {
+    // A hull 1 000 m long lies across the line 4.5 km ahead, a solid block at each end of it.
+    let block = |x: f64| [0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, x, 0.0, 0.0, 40.0, 40.0, 40.0];
+    let hull = from_packed(&[block(-460.0), block(460.0)].concat(), 0.0);
+    let mut run = Run::new(rows_of(&[SHOOTER, (7, v(0.0, 0.0, -4500.0), 520.0, 1, 1, LIVE)], Some(hull)), pulsed());
+    run.owners[0].order = 7;
+    for x in [460.0, -460.0] {
+        run.owners[0].order_aim = Some(v(x, 0.0, 0.0));
+        let (hits, _) = run.steps(40 * 60);
+        assert!(hits.len() >= 4, "{} pulses in 40 s at x {x}", hits.len());
+        assert!(hits.iter().all(|h| (h.point.x - x).abs() < 45.0), "every one on that end");
+    }
+}
+
+#[test]
+fn a_beam_waits_until_it_lies_on_the_point_it_is_told_to_hit() {
+    // Its line crosses the hull's middle on the way: not there yet.
+    let mut run = Run::new(rows_of(&[SHOOTER, (7, v(0.0, 0.0, -2000.0), 520.0, 1, 1, LIVE)], Some(hull())), pulsed());
+    run.owners[0].order = 7;
+    run.owners[0].order_aim = Some(v(350.0, 0.0, 0.0)); // 10 degrees off, 4 a second
+    run.steps(130);
+    assert_eq!(run.beams[0].phase, READY);
+    run.steps(30);
+    assert_eq!(run.beams[0].phase, CHARGING);
+}
+
+#[test]
 fn a_locked_beam_with_no_target_is_parallel_and_waits_for_its_line() {
     // Off the bow by more than its size: held, charged at most, never fired; then the helm brings it on.
     let mut run = crossing_pair(v(300.0, 5.0, -3000.0), pulsed());
@@ -592,7 +619,7 @@ fn beams_on_the_trigger_burn_while_switched_on_and_parallel_with_no_target() {
     assert!(run.steps(120).1.is_empty(), "an enemy on the line is the pilot's business");
     pull(&mut run, true, 2);
     let crossed = run.steps(120).0;
-    assert!(crossed.len() > 200 && crossed.iter().all(|h| h.row == 1), "both cross on the selected target: {}", crossed.len());
+    assert!(crossed.len() > 200 && crossed.iter().all(|h| h.hull == 1), "both cross on the selected target: {}", crossed.len());
     let mut run = crossing_pair(v(0.0, 5.0, -2000.0), pulsed());
     pull(&mut run, true, 0);
     let (hits, draws) = run.steps(120);
@@ -767,7 +794,7 @@ fn a_beam_waits_for_a_friend_in_its_line_and_lights_once_it_is_clear() {
     assert!(hits.is_empty() && run.beams[0].wait.held > 200, "{:?}", run.beams[0].wait);
     run.rows.positions[2].x = 60.0;
     run.lane.begin(true);
-    assert_eq!(run.steps(60).0.iter().map(|h| h.row).collect::<Vec<_>>(), [1]);
+    assert_eq!(run.steps(60).0.iter().map(|h| h.hull).collect::<Vec<_>>(), [1]);
 }
 
 #[test]
@@ -778,7 +805,7 @@ fn a_beam_on_the_trigger_fires_through_a_friend() {
     run.beams[0].trigger = Some(OnTrigger { mode: 2, held: true, target: 7 });
     run.lane.begin(true);
     let hits = run.steps(60).0;
-    assert!(hits.len() == 60 && hits.iter().all(|h| h.row == 2), "the friend takes it");
+    assert!(hits.len() == 60 && hits.iter().all(|h| h.hull == 2), "the friend takes it");
 }
 
 #[test]
@@ -796,7 +823,7 @@ fn a_sustained_beam_goes_off_for_a_friend_and_keeps_the_rest_of_its_time() {
         hits.extend(landed);
     }
     assert!(whole > 60 && hits.len().abs_diff(whole) <= 1, "{} of {whole} ticks on", hits.len());
-    assert!(hits.iter().all(|h| h.row == 1));
+    assert!(hits.iter().all(|h| h.hull == 1));
 }
 
 #[test]
@@ -827,9 +854,69 @@ fn a_blocked_beam_takes_another_target_with_a_clear_line() {
     run.lane.begin(true);
     // It turns 4 degrees a second and the other lies 27 degrees round.
     let (hits, _) = run.steps(900);
-    assert_eq!(hits.iter().map(|h| h.row).collect::<Vec<_>>(), [2]);
+    assert_eq!(hits.iter().map(|h| h.hull).collect::<Vec<_>>(), [2]);
     run.rows.positions[3].x = -300.0;
     run.lane.begin(true);
     let (hits, _) = run.steps(1200);
-    assert_eq!(hits.last().map(|h| h.row), Some(1), "back on its order once that line is clear: {hits:?}");
+    assert_eq!(hits.last().map(|h| h.hull), Some(1), "back on its order once that line is clear: {hits:?}");
+}
+
+// A far capital (row 1, body 7) 3 km ahead of the shooter and its drum, body 8, `nearer_m` this side of it.
+fn far_ship(nearer_m: f32) -> Rows {
+    let mut rows = rows_of(&[SHOOTER, (7, v(0.0, 0.0, -3000.0), 210.0, 1, 1, FLAG_TIER)], Some(hull()));
+    let mut drum = hull();
+    drum.named_by = 7;
+    rows.surfaces = Some(Arc::new(HashMap::from([(7, Arc::new(hull())), (8, Arc::new(drum))])));
+    rows.far_parts.push(FarPart { body: 8, hull: 1008, basis: Basis::IDENTITY, origin: v(0.0, 0.0, -3000.0 + nearer_m), velocity: Vector3::ZERO });
+    rows
+}
+
+#[test]
+fn a_beam_stops_on_the_drum_of_a_far_ship_and_names_it() {
+    let mut run = Run::new(far_ship(500.0), pulsed());
+    let (hits, draws) = run.steps(60);
+    assert_eq!(hits.len(), 1, "it lands once: {hits:?}");
+    let met = run.rows.hull_at(hits[0].hull);
+    assert_eq!((met.body, met.hull, hits[0].volume), (8, 1008, 0), "on the drum, not the hull behind it");
+    assert!((hits[0].point.z + 2300.0).abs() < 0.5, "at the drum's near end (z {})", hits[0].point.z);
+    assert!(draws.iter().any(|d| d.hit && d.to == hits[0].point), "and is drawn no farther");
+    // With the drum behind the hull it lands on the hull, a row.
+    let mut run = Run::new(far_ship(-500.0), pulsed());
+    let (hits, _) = run.steps(60);
+    assert_eq!(hits.iter().map(|h| h.hull).collect::<Vec<_>>(), [1]);
+}
+
+#[test]
+fn a_far_ships_beam_passes_through_its_own_drum() {
+    let mut rows = far_ship(500.0);
+    rows.surfaces = rows.surfaces.map(|all| {
+        let mut all = (*all).clone();
+        let mut own = hull();
+        own.named_by = 1;
+        all.insert(6, Arc::new(own));
+        Arc::new(all)
+    });
+    rows.far_parts.insert(0, FarPart { body: 6, hull: 1006, basis: Basis::IDENTITY, origin: v(0.0, 0.0, -300.0), velocity: Vector3::ZERO });
+    let mut run = Run::new(rows, pulsed());
+    run.owners[0].bodies = vec![1, 6];
+    let (hits, _) = run.steps(60);
+    assert_eq!(hits.iter().map(|h| run.rows.hull_at(h.hull).body).collect::<Vec<_>>(), [8]);
+}
+
+#[test]
+fn a_locked_beam_lies_on_its_far_target_when_its_line_meets_only_the_drum() {
+    let mut rows = far_ship(500.0);
+    rows.far_parts[0].origin.x = 300.0;
+    let order: Vec<u32> = vec![0, 1];
+    let world = BeamWorld {
+        rows: &rows,
+        hull_rows: &order,
+        owner_rows: &[0],
+        hostile: &table(),
+        factions: 3,
+        row_of: |id: i64| rows.body_ids.iter().position(|&b| b == id),
+    };
+    let ahead = v(0.0, 0.0, -1.0);
+    assert!(line_meets(&world, 1, v(300.0, 0.0, 0.0), ahead, 8000.0), "past the hull, on the drum");
+    assert!(!line_meets(&world, 1, v(150.0, 0.0, 0.0), ahead, 8000.0), "between the two");
 }

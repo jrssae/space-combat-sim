@@ -1,15 +1,15 @@
 class_name TransitConsole
 extends RefCounted
 ## The console's `transit` command (M6-T22): brings a ship out of a jump vortex's funnel, or sends one down it, to look at and to
-## capture: a fighter (a pooled raider, no pilot, so it coasts) or a capital (a bench cruiser stand-in) through the scene's gate or
+## capture: a fighter (a pooled raider, no pilot, so it coasts) or a capital (a Hyperion) through the scene's gate or
 ## out of a ship-made point ahead of the player, optionally followed by a cinematic camera (`follow`) for captures and play-tests.
 ## Registered by `JumpgateHost`, which owns the scene's gates and console points.
 ##
 ## A debug tool (M6-T23): a capital opens its own point (it may), but a fighter's `arrive point` opens one held by nothing, which
-## no fighter could in play. `carrier` shows the real way: a cruiser stand-in opens a point ahead of the player and two fighters
-## come out with it (`CarrierJumps`), then it jumps back. M10-T19: the raiders' carrier is the strike carrier, which stands off
-## after its fighters are out (`carrier recall` sends it home); `docked` brings it in with six fighters on its cradles, which it
-## launches once clear of its point.
+## no fighter could in play. `carrier` shows the real way: a strike carrier opens a point ahead of the player and two fighters
+## come out with it (`CarrierJumps`), stands off after its fighters are out and then jumps back
+## (`carrier recall` sends it home); `docked` brings it in with six fighters on its cradles, which it launches once clear of its
+## point.
 
 const ACTIONS: Array[StringName] = [&"arrive", &"depart", &"carrier", &"docked", &"status"]
 ## Fighters `carrier` brings out beside the carrier, and `docked` brings in on its cradles.
@@ -22,7 +22,9 @@ const CAMERAS: Array[StringName] = [&"none", &"follow"]
 const DEPART_FROM_M: float = 1700.0
 ## A point opened ahead of the player sits this far ahead.
 const POINT_AHEAD_M: float = 2500.0
-const CAPITAL_CLASS: StringName = &"cruiser"
+const CAPITAL_TYPE: StringName = &"ea_hyperion"
+## The follow shots are framed for a hull of this length; a longer one is watched from as many times farther off, m.
+const SHOT_HULL_M: float = 50.0
 
 var host: JumpgateHost = null
 var _made: int = 0
@@ -36,7 +38,7 @@ func _init(p_host: JumpgateHost) -> void:
 
 func register(registry: ConsoleRegistry) -> void:
 	registry.register_command(ConsoleCommand.new(&"transit",
-			"Ships through a jump vortex's funnel (M6-T22), a debug tool: arrive <gate|point> [fighter|capital] [none|follow] (out of the gate's black ring once it opens, or out of a point opened 2.5 km ahead of the player: a capital opens and holds its own, a fighter's is held by nothing, which no fighter could do in play, M6-T23), depart gate [fighter|capital] [none|follow] (one flies in from 1.7 km in front of the gate and down its funnel), carrier [-] [-] [none|follow] (a cruiser stand-in opens a point 2.5 km ahead, two fighters come out with it, then it jumps back; follow watches the second fighter), status; follow holds a cinematic camera on it",
+			"Ships through a jump vortex's funnel (M6-T22), a debug tool: arrive <gate|point> [fighter|capital] [none|follow] (out of the gate's black ring once it opens, or out of a point opened 2.5 km ahead of the player: a capital opens and holds its own, a fighter's is held by nothing, which no fighter could do in play, M6-T23), depart gate [fighter|capital] [none|follow] (one flies in from 1.7 km in front of the gate and down its funnel), carrier [-] [-] [none|follow] (a strike carrier opens a point 2.5 km ahead, two fighters come out with it, then it jumps back; follow watches the second fighter), status; follow holds a cinematic camera on it",
 			[ConsoleArg.enum_optional(&"action", ACTIONS, &"status"),
 			ConsoleArg.enum_optional(&"where", WHERES, &"gate"),
 			ConsoleArg.enum_optional(&"kind", KINDS, &"fighter"),
@@ -68,7 +70,7 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 				gate.bring_through(body, true)
 				_followed = body
 				if follow:
-					_play(_arrival_shot(capital)), false, "transit")
+					_play(_arrival_shot(_shot_scale(body))), false, "transit")
 		return ConsoleResult.line("a %s comes out of the gate once its vortex is open" % ("capital" if capital else "fighter"))
 	if action == &"arrive":
 		var nose: Vector3 = -services.ship.global_basis.z
@@ -86,7 +88,7 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			return ConsoleResult.failure("no point to bring it through")
 		_followed = body
 		if follow:
-			_play(_arrival_shot(capital))
+			_play(_arrival_shot(_shot_scale(body)))
 		return ConsoleResult.line("a %s comes out of a %.0f m point 2.5 km ahead" % ["capital" if capital else "fighter",
 				point.fit.mouth_radius_m])
 	var into: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
@@ -98,7 +100,7 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 	gate.traffic.ask_departure([body] as Array[Node3D], _leave, {}, "transit")
 	_followed = body
 	if follow:
-		_play(_departure_shot(capital))
+		_play(_departure_shot(_shot_scale(body)))
 	return ConsoleResult.line("a %s flies in to depart through the gate" % ("capital" if capital else "fighter"))
 
 
@@ -126,22 +128,25 @@ func _carrier(follow: bool, docked: bool) -> ConsoleResult:
 			carriers.bring_through(run, body, run.exit_velocity)
 			_followed = body
 	if follow:
-		_play(_arrival_shot(false))
+		_play(_arrival_shot(1.0))
 	return ConsoleResult.line("%s opens a %.0f m point 2.5 km ahead; %d fighters come %s" % [
 			run.carrier.targetable.display_name, run.arrival.fit.mouth_radius_m, count,
 			"in docked on its cradles" if docked else "out with it"])
 
 
-# A fighter from the raider pool with no pilot (it coasts), or a cruiser stand-in holding its velocity, at `xform`.
+# A fighter from the raider pool with no pilot (it coasts), or a capital holding its velocity, its hangar empty, at `xform`.
 func _make(capital: bool, xform: Transform3D, velocity: Vector3) -> RigidBody3D:
 	var services: GameServices = host.services
 	_made += 1
 	var at: UniversePos = services.world.to_universe(xform.origin)
 	if capital:
-		if services.bench == null or services.bench.standins == null:
+		var cap: CapitalShip = CapitalShip.create(CAPITAL_TYPE, Factions.EARTH_ALLIANCE, "TRANSIT %d" % _made, velocity)
+		if cap == null:
 			return null
-		return services.bench.standins.add_capital(CAPITAL_CLASS, Factions.EARTH_ALLIANCE, "TRANSIT %d" % _made, at, xform.basis,
-				velocity)
+		services.world.spawn(cap, at, xform.basis)
+		cap.set_course(Vector3.ZERO, velocity)
+		BenchShips.empty_hangar(cap)
+		return cap
 	services.ensure_free(ShipPool.DEFAULT_TYPE, 1)
 	if services.ships.free_count(ShipPool.DEFAULT_TYPE) == 0:
 		return null
@@ -171,10 +176,14 @@ func _pose(actor: String) -> Variant:
 	return _last_pose  # gone through the ring, the camera holds where it last saw the ship
 
 
+# How much farther off a follow shot stands for `body` than for a fighter.
+static func _shot_scale(body: RigidBody3D) -> float:
+	return maxf((body as CapitalBody).length_m() / SHOT_HULL_M, 1.0) if body is CapitalBody else 1.0
+
+
 # Behind and above the ship all the way in, at a fixed distance, so it is seen shrinking as the funnel narrows round it, down to
 # the ring's flash.
-func _departure_shot(capital: bool) -> CinematicShot:
-	var k: float = 6.0 if capital else 1.0
+func _departure_shot(k: float) -> CinematicShot:
 	return _shot(&"transit_departure", [
 		{"t": 0.0, "position": {"actor": "ship", "offset": [16.0 * k, 7.0 * k, 50.0 * k]}, "look_at": {"actor": "ship", "offset": [0.0, 0.0, -30.0 * k]}, "fov": 50},
 		{"t": 60.0, "position": {"actor": "ship", "offset": [16.0 * k, 7.0 * k, 50.0 * k]}, "look_at": {"actor": "ship", "offset": [0.0, 0.0, -30.0 * k]}, "fov": 50},
@@ -182,8 +191,7 @@ func _departure_shot(capital: bool) -> CinematicShot:
 
 
 # Ahead of the ship, looking back at it as it comes out of the ring's flash and grows on its way out, then drawing back.
-func _arrival_shot(capital: bool) -> CinematicShot:
-	var k: float = 6.0 if capital else 1.0
+func _arrival_shot(k: float) -> CinematicShot:
 	return _shot(&"transit_arrival", [
 		{"t": 0.0, "position": {"actor": "ship", "offset": [12.0 * k, 5.0 * k, -55.0 * k]}, "look_at": {"actor": "ship"}, "fov": 50},
 		{"t": 4.5, "position": {"actor": "ship", "offset": [13.0 * k, 5.5 * k, -60.0 * k]}, "look_at": {"actor": "ship"}, "fov": 50},

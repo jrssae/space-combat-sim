@@ -241,7 +241,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T153](m10/T153.md) | A | The jump gate shots that break the shot rules (an all-black frame, all-vortex takes, a take under 1 s), lifted toward the show | | Opus | in progress |
 | [T154](m10/T154.md) | A | Capital ships steer around rocks; the civilian escort's carrier keeps out of the asteroid fields | T122 | Opus | in progress |
 | [T155](m10/T155.md) | A | Babylon 5's overlapping meshes found and fixed (the Cobra bay doors flicker) | T141 | Opus | in progress |
-| [T156](m10/T156.md) | A | Capital ships' event sounds: hooks for fighter launch, bay doors and break-up | T122 | Fable | not started |
+| [T156](m10/T156.md) | A | Capital ships' event sounds: hooks for fighter launch, bay doors and break-up | T122 | Fable | in progress |
 | [T157](m10/T157.md) | A | The 17-mount defense grid balanced: raid length and the cruiser fight back in their bands | T150, T90 | Opus | not started |
 | [T158](m10/T158.md) | A | The shader warm-up's engine errors in the real renderer (`instance_set_base` from `warmup_hold.gd`) | | Opus | done |
 | [T159](m10/T159.md) | A | The jump point's flash: one arrival flash per ship, Q149's starburst opening every jump point, the shot rules' two exceptions | T153 | Opus | done |
@@ -279,13 +279,13 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T191](m10/T191.md) | G | CI builds the generated assets in parts: under 25 minutes from nothing, a few minutes for one changed hull | - | Opus | in progress |
 | [T192](m10/T192.md) | A | One standard cargo box for the Saturns; only the box or the tank comes off, its arm stays (Q261) | T97 | Opus | in progress |
 | [T193](m10/T193.md) | A | The gate jump's camera check that fails, and a Nova that drifts past the gate's mouth | T189 | Opus | in progress |
-| [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | not started |
+| [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | in progress |
 | [T200](m10/T200.md) | F | No blur for a moment after a camera cut (Q289) | - | Opus | in progress |
 | [T201](m10/T201.md) | A | AI capitals steer round stations | T154, T187 | Opus | in progress |
 | [T202](m10/T202.md) | A | Capitals' own shadows: a trial (Q295) | - | Opus | in progress |
 | [T203](m10/T203.md) | A | Allied capitals keep apart (Q304) | T201 | Opus | in progress |
 | [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | in progress |
-| [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | not started |
+| [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | in progress |
 | [T206](m10/T206.md) | A | A ship calls its jump to its allies (Q317) | T204, fleet logic | Opus | not started |
 | [T207](m10/T207.md) | A | The player's own jump point: autopilot target (Q319) | T201 | Opus | in progress |
 | [T208](m10/T208.md) | F | The Starfury's jets burn at their nozzles (Q319) | - | Opus | in progress |
@@ -321,7 +321,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | not started |
 | [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | in progress |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | not started |
-| [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | not started |
+| [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | in progress |
 | [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Opus | in progress |
 | [T47](m10/T47.md) | - | Performance and the GPU check: a fleet action in view, the tick budget | T45, T46 | Opus | not needed (moved to M10.5, Q306) |
 | [T90](m10/T90.md) | G | Balance testing and adjustment | all ship and Babylon 5 station work (tracks A and F, T86), T43, T45, T46, T203, T204 | Opus | in progress |

@@ -193,10 +193,8 @@ func _aimed_part(shooter: CapitalShip, target: CapitalShip) -> String:
 	if aim == null:
 		return ""
 	var parts: Dictionary = CapitalBrainSpec.points(target)
-	var packed: PackedFloat64Array = parts["packed"]
 	for k: int in (parts["keys"] as PackedStringArray).size():
-		var at := Vector3(packed[k * 8], packed[k * 8 + 1], packed[k * 8 + 2])
-		if at.distance_to(aim as Vector3) < 0.01:
+		if (parts["aims"] as PackedVector3Array)[k].distance_to(aim as Vector3) < 0.01:
 			return (parts["keys"] as PackedStringArray)[k]
 	return "?"
 

@@ -362,15 +362,15 @@ impl ScsBlastBatch {
             let tier_meta = self.tier_meta.get_or_insert_with(|| StringName::from(TIER_META)).clone();
             self.found_nodes.clear();
             for r in &self.reached {
-                let j = r.row as usize;
-                let hull = c.rows.hull_ids[j];
+                let at = c.rows.hull_at(r.hull);
+                let hull = at.hull;
                 let Some(nodes) = hurtable(&s, hull, &tier_meta) else {
                     continue;
                 };
                 let target = s.blast_targets.get(&hull);
                 let (mut distance, mut point) = (r.distance, r.point);
                 if r.volume < 0 {
-                    if let Some((d, p)) = target.and_then(|t| db::nearest_on(&t.shapes, &c.rows.bases[j], c.rows.positions[j], q.centre)) {
+                    if let Some((d, p)) = target.and_then(|t| db::nearest_on(&t.shapes, at.basis, at.origin, q.centre)) {
                         distance = d;
                         point = p;
                     }
@@ -385,7 +385,7 @@ impl ScsBlastBatch {
                     distance,
                     point,
                     volume: r.volume,
-                    place: c.rows.positions[j],
+                    place: at.origin,
                 });
                 self.found_nodes.push(nodes);
             }
@@ -416,7 +416,7 @@ impl ScsBlastBatch {
                 let damage = cur.blast.spec.damage_at(p.distance);
                 if damage > 0.0 {
                     cur.hurt += 1;
-                    if self.land(store, &cur, damage, god_mode) {
+                    if self.land(core, store, &cur, damage, god_mode) {
                         self.current = Some(cur);
                         return true;
                     }
@@ -436,7 +436,7 @@ impl ScsBlastBatch {
     }
 
     // One hull's damage through the store; true when the batch stopped on it (an event, a kill, a hit GDScript lands).
-    fn land(&mut self, store: &Gd<ScsDamageStore>, cur: &Current, damage: f64, god_mode: bool) -> bool {
+    fn land(&mut self, core: &Option<Gd<ScsSimCore>>, store: &Gd<ScsDamageStore>, cur: &Current, damage: f64, god_mode: bool) -> bool {
         let p = &cur.picks[cur.at];
         let (hull, body) = &cur.nodes[cur.at];
         if !hull.is_instance_valid() || !body.is_instance_valid() {
@@ -448,7 +448,11 @@ impl ScsBlastBatch {
         let mut guard = store.clone();
         let mut s = guard.bind_mut();
         let needs_frame = s.targets.get(&p.hull).is_some_and(|t| t.route != dl::ROUTE_PLAIN || t.layout != 0);
-        let local = if needs_frame && body.is_inside_tree() {
+        // A body in the tier flies where the rows say, not where its node was parked.
+        let far = core.as_ref().filter(|_| needs_frame).and_then(|c| c.bind().far_frame(target_id));
+        let local = if let Some((basis, origin)) = far {
+            Some(v3::affine_inverse_xform(&basis, origin, p.point))
+        } else if needs_frame && body.is_inside_tree() {
             let x = body.get_global_transform();
             Some(v3::affine_inverse_xform(&x.basis, x.origin, p.point))
         } else {
@@ -597,7 +601,8 @@ impl ScsBlastBatch {
     }
 }
 
-// `Damageable` `hull` and its ship when a blast can still hurt it: in play, or flying in the tier, and not yet destroyed.
+// `Damageable` `hull` and its body when a blast can still hurt it: in play, or flying in the tier (a rotating section: its ship),
+// and not yet destroyed.
 fn hurtable(s: &ScsDamageStore, hull: i64, tier_meta: &StringName) -> Option<(Gd<Node>, Gd<Node3D>)> {
     let t = s.targets.get(&hull)?;
     if s.store.hulls.get(t.hull).is_none_or(|h| h.destroyed) {
@@ -606,5 +611,9 @@ fn hurtable(s: &ScsDamageStore, hull: i64, tier_meta: &StringName) -> Option<(Gd
     let node = node_of(hull)?;
     let body = body_of(&node)?;
     let active = node.is_inside_tree() && body.is_visible_in_tree() && body.can_process();
-    (active || body.has_meta(tier_meta)).then_some((node, body))
+    let tiered = || {
+        let ship = s.blast_targets.get(&hull).and_then(|t| node_of(t.push_body));
+        body.has_meta(tier_meta) || ship.is_some_and(|ship| ship.has_meta(tier_meta))
+    };
+    (active || tiered()).then_some((node, body))
 }

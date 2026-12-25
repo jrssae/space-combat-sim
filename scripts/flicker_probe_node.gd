@@ -68,7 +68,7 @@ func _start() -> void:
 		print("[flicker_probe] the station is not generated")
 		get_tree().quit(1)
 		return
-	_origin_z = float((MeshAssets.read_manifest(StationStandin.ASSET_ID).get("centroid_offset", [0.0, 0.0, 4000.0]) as Array)[2])
+	_origin_z = float((MeshAssets.read_manifest(Station.ASSET_ID).get("centroid_offset", [0.0, 0.0, 4000.0]) as Array)[2])
 	var star: DirectionalLight3D = main.space_environment.key_star if main.space_environment != null else null
 	if star != null and String(options["sun"]) == "off":
 		star.visible = false

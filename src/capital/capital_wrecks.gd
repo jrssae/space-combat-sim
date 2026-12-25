@@ -13,8 +13,8 @@ extends Node3D
 ##
 ## Console: `wrecks [clear]` lists the break-ups or frees every wreck's chunks; provider `breakups` (`info.md`).
 
-## A break-up blast went off at `at` (World frame), with `spec` (for sounds).
-signal blast_set_off(at: Vector3, spec: BlastSpec)
+## A section of `breakup` blew at `at` (World frame), with `spec`; `breakup.blasts` counts it already (for sounds).
+signal blast_set_off(at: Vector3, spec: BlastSpec, breakup: CapitalBreakup)
 
 const NODE_NAME: String = "CapitalWrecks"
 ## After the hit resolver (200), before the rams (210): a tick's break-up blasts land after its hits.
@@ -158,7 +158,7 @@ func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
 		b.first_at = at
 	b.blasts += 1
 	blasts += 1
-	blast_set_off.emit(at, spec)
+	blast_set_off.emit(at, spec, b)
 	BlastResolver.set_off(spec, at, b.faction)
 
 

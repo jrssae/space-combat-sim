@@ -356,7 +356,7 @@ func reset_costs() -> void:
 	_cost_ticks = 0
 	_shots_at_reset = int(_sim.core.tier_shots()) if _sim != null and is_instance_valid(_sim) and _sim.core != null else 0
 	_hits_at_reset = hits_landed
-	_rolls_at_reset = standins.tier_group_rolls if standins != null and is_instance_valid(standins) else 0
+	_rolls_at_reset = _capital_rolls()
 	_cost_thinks = 0
 	_cost_think_us = 0.0
 	_cost_thinks_max = 0
@@ -373,7 +373,7 @@ func window_summary() -> Dictionary:
 	return {"fighters_us": means[0], "capitals_us": means[1], "per_fighter_us": means[2], "per_capital_us": means[3],
 			"fighter_rows": fighter_rows, "capital_rows": float(_cost_capital_rows) / ticks,
 			"shots": shots, "hits": hits_landed - _hits_at_reset,
-			"capital_rolls": (standins.tier_group_rolls if standins != null and is_instance_valid(standins) else 0) - _rolls_at_reset,
+			"capital_rolls": _capital_rolls() - _rolls_at_reset,
 			"thinks_per_tick": float(_cost_thinks) / ticks, "thinks_max": _cost_thinks_max, "think_us": think_us,
 			"per_fighter_think_us": think_us / maxf(fighter_rows, 1.0),
 			"think_schedule": String(Settings.get_value(&"sim_step"))}
@@ -389,6 +389,13 @@ func cost_means() -> PackedFloat64Array:
 			capitals / maxf(float(_cost_capital_rows) / ticks, 1.0)])
 
 
+# The far capitals' rolls so far.
+func _capital_rolls() -> int:
+	var guns: CapitalGuns = CapitalGuns.of(world)
+	return (int(guns.far_readouts()[0]) if guns != null else 0) \
+			+ (standins.tier_group_rolls if standins != null and is_instance_valid(standins) else 0)
+
+
 # The last tick's tier work into the sums: the integration and the fighters' rolls (the core and its cannons), this
 # tick's landing, and the far capitals' rolls (the stand-ins' weapon rows).
 func _sum_costs(sim: SimCore) -> void:
@@ -401,7 +408,9 @@ func _sum_costs(sim: SimCore) -> void:
 	var step_us: float = float(sim.core.tier_step_us())
 	var share: float = float(fighters) / float(fighters + capitals)
 	_cost_fighters_us += step_us * share + cannons_us + float(land_us)
-	_cost_capitals_us += step_us * (1.0 - share) + (standins.tier_fire_us() if standins != null and is_instance_valid(standins) else 0.0)
+	var guns: CapitalGuns = CapitalGuns.of(world)
+	_cost_capitals_us += step_us * (1.0 - share) + (guns.far_us() if guns != null else 0.0) \
+			+ (standins.tier_fire_us() if standins != null and is_instance_valid(standins) else 0.0)
 	_cost_fighter_rows += fighters
 	_cost_capital_rows += capitals
 	_cost_ticks += 1

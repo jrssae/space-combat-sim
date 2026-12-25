@@ -130,7 +130,7 @@ static func _ride_capitals(units: Array[Dictionary]) -> void:
 
 # Re-times each later wave so its capitals open evenly over `SPREAD_S`, `CAPITALS_PER_SLOT` at a time; a gate group keeps its
 # place in fight order (the gate brings its ships in at its own pace) and a riding group its capital's time. A capital's arrival
-# costs mostly once per tick whatever the count (the core and the stand-ins take in the new hulls), so pairs leave ticks free
+# costs mostly once per tick whatever the count (the core and the weapon rows take in the new hulls), so pairs leave ticks free
 # for the riders, which the bench brings in on their own budget.
 static func _spread_openers(units: Array[Dictionary], waves: int, period_s: float) -> void:
 	var by_order: Dictionary = {}

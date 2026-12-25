@@ -1,6 +1,6 @@
 # Architecture: Performance, targets, harness and layouts
 
-Part of [Performance](../performance.md): the M1 targets and the M4 benchmark cycles, layouts and stand-ins (§11, §17.1 to §17.6).
+Part of [Performance](../performance.md): the M1 targets and the M4 benchmark cycles and layouts (§11, §17.1 to §17.6).
 
 ## 11. Performance targets (M1)
 
@@ -76,16 +76,16 @@ scripts/bench_quick.sh      the quick check: ramps furball and spread until 30 F
   holds the console queue until it ends (`DebugConsole.release_wait`); a run under a tenth of real time is cut short. Afterwards
   everything it changed is put back, and its ships stay in play. So do its capitals, rocks and mines (M7-T50: the battle
   flies on, the bench-only sides joining the game's factions as the fighters do), all of them mortal from then on (M7-T59:
-  `StandinDirector.keep_after_run` and `_put_back` clear `invulnerable`); the next run takes them away. A run that
+  `BenchShips.keep_after_run` and `_put_back` clear `invulnerable`); the next run takes them away. A run that
   dies without a report leaves a failing placeholder, so the sweep counts it as a failed run (one surviving pass cannot pass
   a count) and still sees the count.
 - **The mixed fleet** (`hull=mix`, `battle` and `typical`, M10-T202): `BenchFleet` turns the plan into real ships. Types come from
   shuffled bags of every `finalized` hull, so each appears once there is room for all, and a larger run's fleet begins with the smaller
   one's; one small craft in four is a civilian. Capitals and civilians move up or down in steps of 2 km until nothing comes within
   300 m of their bounding sphere for 90 s of everyone's course (neighboring fights' capitals fly at each other at 60 m/s), the
-  player's and Babylon 5 (its box and 500 m) included, and the rocks keep clear of the capitals' courses. Hangars stay empty, and hulls, drums and gun pairs
-  are invulnerable (with `hull=mix` alone; one type's capitals take damage as before), so N and every section hold. The summary's `fleet` counts the ships by type; a box, a missing ship or a hull with no model ends the run as aborted.
-  Compare a mixed run with mixed runs only: a real capital costs the tick far more than a box.
+  player's and Babylon 5 (its box and 500 m) included, and the rocks keep clear of the capitals' courses. Hangars stay empty, no carrier launches,
+  and hulls, drums and gun pairs are invulnerable, as in every run, so N and every section hold. The summary's `fleet` counts the ships by type; a missing ship or a hull with no model ends the run as aborted.
+  Compare a mixed run with mixed runs only: its hulls are not the sides' own.
 - **Tests** never assert milliseconds: `test_perf_stats`, `test_bench_layout` and `test_bench_report` are pure; `test_bench`
   checks per tick that the stages split the tick and that each inner stage fits in its own (scan and think in ai, hit and ram in
   resolvers, sync in physics, the rebase in flight and late), and that runs write their reports; `run_tests.sh` runs
@@ -226,73 +226,77 @@ native/src/contact_field.rs     ScsContactField: the contact scan's queries (T05
   query returns that body (a broadcaster nobody hears, or a body no ship of the faction sees, costs nothing).
   The objects are still one per body per faction per scan, shared and read-only.
 
-### §17.6 The battle and typical layouts and the stand-ins (T07)
+### §17.6 The battle and typical layouts (T07)
 
 ```
-src/perf/battle_mix.gd              BattleMix, pure: the typical and grand profiles, counts per entity type from N
+src/perf/battle_mix.gd              BattleMix, pure: the typical and grand profiles, the fleets, counts per entity type from N
 src/perf/bench_layout.gd            + battle and typical: fights on an 8 km lattice, capitals, rocks, the orbit, the sides
-src/perf/standins/standin_director.gd   Node3D (World/Standins): holds and steps the stand-ins, counts the battle
-src/perf/standins/capital_standin.gd    RigidBody3D: a box hull with Targetable (kind capital) and Damageable, cruising
-src/perf/standins/turret_standin.gd     Node3D under a capital: a gun or an interceptor, stepped by the director
-src/world/asteroid_belt.gd              AsteroidBelt.build_rocks: the bench's rocks as a belt's generated rocks (since M7-T48)
+src/perf/bench_ships.gd             BenchShips: the plan's ships into play, the carriers' launch cycle
+src/perf/bench_field.gd             BenchField (World/BenchField): the run's rocks and mines
+src/perf/bench_counts.gd            BenchCounts: what the battle holds per entity type, what its weapons did and cost
+src/world/asteroid_belt.gd          AsteroidBelt.build_rocks: the bench's rocks as a belt's generated rocks (since M7-T48)
 scripts/fullscreen_check.sh         a layout fullscreen (or in a window, FULLSCREEN_WINDOW_FLAGS), the 3D at 1080p, under the GPU lock, with the Q20 verdict
 ```
 
-- **What they are for.** Q19 and Q21 put capital ships, turrets, interceptors, missiles, mines, asteroid fields and a moon's
-  gravity in the battles the game must hold, and none of them exist yet (M6, M10, M29). The stand-ins put their load on the
-  tick so every M4 task measures against it: bench-only (the runner spawns them; no scenario does), built by code with no
-  assets, and replaced by the roadmap's real work. Missiles, beams and mines are T12's.
-- **The mix** (`BattleMix`): a profile is a Dictionary of parameters and `counts(profile, n)` gives fighters, capitals by class,
-  turrets, interceptors, beams, missiles, mines, asteroids, sides and the area. `typical` is 1 capital in 7 (8 at N 58), two
-  sides; `grand` is `round(0.15 N)` capitals, carriers `floor(0.2 c)`, destroyers `round(c / 3)`, four sides. Every run of a
+- **What they are for.** Q19 and Q21 put capital ships, turrets, interceptors, missiles, mines, asteroid fields and a body's
+  gravity in the battles the game must hold. All of it is the game's own: M4's stand-in hulls, which carried that load until the
+  ships existed, are gone (M10-T45), so an older report's capitals, weapons and `standins` stage do not compare with a new one's.
+- **The mix** (`BattleMix`): a profile is a Dictionary of parameters and `counts(profile, n)` gives fighters, capitals by class
+  slot and by hull, turrets, interceptors, beams, mines, asteroids, sides and the area. `typical` is 1 capital in 7 (8 at N 58),
+  two sides; `grand` is `round(0.15 N)` capitals, carriers `floor(0.2 c)`, destroyers `round(c / 3)`, four sides. Every run of a
   battle or typical layout prints its mix and writes it in `summary.json` (`mix`, `mix_line`).
+- **The fleets** (`BattleMix.FLEETS`): the capitals go to the sides in turn, and each side names a hull for each slot.
+
+  | Side | carrier | destroyer | cruiser |
+  |---|---|---|---|
+  | Earth Alliance | `ea_omega` | `ea_nova` | `ea_hyperion` |
+  | raiders | `raider_strike_carrier` | `raider_strike_carrier` | `raider_strike_carrier` |
+  | `bench_c` | `centauri_primus` | `centauri_primus` | `centauri_vorchan` |
+  | `bench_d` | `brakiri_avioki` | `brakiri_avioki` | `brakiri_avioki` |
+
+  Turrets (guns and launchers), beams and interceptors are what those hulls' loadouts hold (`BattleMix.mounts_of`), so a new
+  loadout moves the mix's counts. `hull=<type>` makes every capital one hull.
 - **The layouts.** N counts fighters and capitals. Fights of 24 sit on an 8 km lattice in as many layers as the area's depth
   holds, the player's fight first, 2.5 km ahead. In each fight every side comes in from its own direction (+Z, -Z, +X, -X; the
   player's side, Earth Alliance, from +Z) in a 400 m ball 800 m out, facing in. A side's capitals sit 5 km behind its fights,
-  taken in turn, side by side 2.5 km apart, cruising into the fight at 30 m/s. The rock slab (20 by 5 by 20 km, 1 000 rocks of
+  taken in turn, side by side 2.5 km apart, cruising into the fight at 30 m/s, each side at its own height
+  (`CAPITAL_HEIGHTS_M`) so columns of different sides pass over each other clear of the tallest hulls. The rock slab (20 by 5 by 20 km, 1 000 rocks of
   20 to 200 m, log-uniform) is centred on the player's fight and clears every hull by 100 m. Its gravity (M6-T07, which
   removed M4's point-source moon, `GravityStandin`) comes from a body of the star system's data: the runner anchors the
   World's frame on a 400 km circular orbit of Epsilon III through the battle's centre (`BenchLayout.gravity_orbit`), so every
   mover feels the tide of a real body (about 0.026 m/s^2 10 km out), and puts the frame's anchor back after. Sides 3 and 4 (`bench_c`, `bench_d`) fly raider and Starfury hulls with their own faction, so the
   runner installs a session `FactionTable` with every pair hostile and puts the game's table and every pool ship's own faction
   back afterwards.
-- **Capitals** are Newtonian bodies like ships (no damping; engines re-apply a force every tick that holds the cruise velocity
-  and the environment's pull, capped at 2 m/s^2). Their `Targetable` has `kind` capital (new: `Targetable.Kind`, default ship),
-  so later scans and broad phases can tell them apart; the scan sees them as ships today. Hull points only, invulnerable in
-  the bench like the fighters.
-- **Turrets** do not process themselves: the director steps them once per tick at priority -5, after the AI drivers built the
-  tick's shared `ContactScan`. A gun asks the scan for the nearest hostile fighter within 4 km every sixth tick (staggered across
-  guns; contacts over 50 m are capitals or rocks until the scan carries kinds, T09), turns at 30 deg/s toward the
-  `InterceptMath` lead and fires a pulse-cannon bolt through its own `PulseCannonGate` (1 s) only while the aim is within 1.5 deg.
-  The bolt is a normal `Projectile` with the capital as shooter, so the hit resolver, the scan's incoming fire and the
-  interceptors see it like any other. An interceptor shoots down the nearest hostile bolt within 1.5 km every 0.5 s (staggered
-  ticks) by spending it; T12 adds missiles. No turret has a mesh.
+- **Capitals** are `CapitalShip`s with nothing aboard (their own hangars would add fighters the mix does not count), their helm
+  held on the cruise (`set_course`), invulnerable in the bench like the fighters. Their guns, launchers, interceptors, beams and
+  mine layers fight as in play (§22). One that cannot open a jump point (the Nova, the Vorchan) comes in out of a point of the
+  bench's own, held by nothing, so the battle keeps its shape whatever the fleets.
 - **The asteroid field** draws every rock with one `MultiMeshInstance3D` and collides through one static sphere body per rock
   made by RID (`PhysicsServer3D`), with no mesh or physics node per rock. The scan and the hit and ram resolvers still find hulls
   through `Damageable` nodes, so each rock also has one bare marker `Node3D` with an unbreakable, `hit_by_anyone` sphere hull: the
   scan sees it as a static row (not a ship, no velocity, its radius) and bolts hit it. The field node is shiftable; after a rebase
   `on_rebased` moves the RID bodies. T09's registry and T08's sweep can read rows from the field instead of the markers.
-- **Gravity** (M6-T07, D66) is the World frame's residual alone: `WorldFrame.environment_accel` returns it, and the M4 seam
-  for a field of the World's own (`environment_field`, the moon stand-in) is gone. Every mover takes it: ships (the flight
-  step, natively), capitals (their engines hold it off and the body takes it too), the tier's rows, the core's bolts, and the
-  GDScript movers through `HeldPull`.
-- **Carrier launches**: every 5 s each carrier (first launches spread over the period) releases one in-play fighter of its side
-  to the pool, taken in turn, and acquires one again at its bay with a new brain and 80 m/s along its nose, so N holds and the
-  pool's release and acquire run in play.
-- **Counters.** `PerfProbe` records the director's own time (`standins`, inside `flight`) and per tick `fighters_near` and
-  `fighters_far` (within 10 km of the player, the tier's radius to come), `capitals`, `turrets`, `interceptors`, `beams`,
-  `missiles`, `mines` (0 until T12), `asteroids`, `launches` and `sides`; the `perf` provider shows them and a run's summary has
-  `entities` (means per tick, launches summed) beside the ship count. A sweep's summary lists them per ship count, and its
-  headline is battle's max N when battle was measured.
+- **Gravity** (M6-T07, D66) is the World frame's residual alone: `WorldFrame.environment_accel` returns it. Every mover takes it:
+  ships and capitals (the flight step, natively), the tier's rows, the core's bolts, and the GDScript movers through `HeldPull`.
+- **Carrier launches**: every 5 s each capital in a carrier slot (first launches spread over the period) releases one in-play
+  fighter of its side to the pool, taken in turn, and acquires one again 40 m below its keel with a new brain and 80 m/s along
+  its nose, so N holds and the pool's release and acquire run in play.
+- **Counters.** `PerfProbe` records per tick `fighters_near` and `fighters_far` (in Jolt, and rows of the low-attention tier),
+  `capitals`, `tier_capitals`, `turrets`, `interceptors`, `beams`, `missiles`, `mines`, `asteroids`, `launches` and `sides`; the
+  `perf` provider shows them and a run's summary has `entities` (means per tick, launches summed) beside the ship count. A tick
+  reads only totals the systems keep; the capitals, mounts and mines are counted once a second, so no counter walks the ships
+  every tick. A sweep's summary lists them per ship count, and its headline is battle's max N when battle was measured.
+- **The weapons' window** (`weapons`): the near and far capitals' gun shots, launches, shots their interceptors downed, beam hits
+  and damage, the far rolls and hits, the mines set off, and the mean cost a tick of the guns' step (`guns`, the far rolls inside
+  it and alone as `far_fire`), the beams' step and landing (`beams`) and the launch cycle (`launches`).
 - **The fullscreen check** (Q20) runs `scripts/measure_fight.gd` with `scene=quiet` and the bench as its console statement,
   fullscreen with vsync off and the chase camera, 20 s after 8 s of warm-up, and writes the verdict: the battle's floor 30 FPS
   and target 60, typical 60 with a frame mean of 12 ms or under. The maintainer's screens are 3840x2160, so a fullscreen window
   is 4K; the check renders the 3D at 1 080 lines (`scale3d=1080p`, the HUD at the screen's size) to measure Q20's 1080p, and
   `FULLSCREEN_SCALE=1` measures the screen's own resolution.
 - **Tests**: `test_battle_mix` (the table at 58, 100, 500 and 1 000, scaling, parameters), `test_bench_layout` (seeded plans,
-  spacing hull to hull, the 8 km lattice, a quarter of the capitals a side, four sides every pair hostile, the slab clear of
-  every ship, the moon), `test_standins` (a gun fires only at hostiles within 4 km and only inside its gate at a limited turn
-  rate, an interceptor removes only hostile bolts within 1.5 km, rocks are static rows that bolts hit, a rebase moves rocks and
-  capitals, the moon bends a coasting path about 13.5 m in 30 s) and `test_bench` (battle and typical runs write every entity
-  count, the bench factions go afterwards while the stand-ins fly on, and the next run takes them away).
+  spacing hull to hull, the 8 km lattice, a quarter of the capitals a side, the sides' heights clear of each other, four sides
+  every pair hostile, the slab clear of every ship), `test_bench_battle` and `test_bench_arrivals` (battle and typical runs write
+  every entity count, the bench factions go afterwards while the battle flies on, and the next run takes it away) and
+  `test_weapon_rows_battle` (slow: a recorded battle of Omegas, its hits, shots, beams, launches and downed shots within 10 %).
 

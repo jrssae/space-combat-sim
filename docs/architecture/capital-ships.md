@@ -26,4 +26,5 @@ lands; the design (D12.4 to D12.11) is on its own page, D12.1 and D12.2 in [the 
 - [Fading in and out](capital-ships/phase-transit.md): §22.27, how a Shadow ship comes and goes.
 - [Keeping apart](capital-ships/apart.md): §22.28.
 - [Retreat and the jump run](capital-ships/retreat.md): §22.29.
+- [Where capitals aim](capital-ships/aim-points.md): §22.30.
 - [Design](capital-ships/design.md): D12.4 to D12.11, the plan the sections above build.

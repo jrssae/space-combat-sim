@@ -139,9 +139,9 @@ fn a_far_ship_shows_its_drums_and_not_its_guns_or_what_is_folded() {
     };
     let all = of(1, vec![drum(11), gun, Rotor { folded: true, ..drum(13) }]);
     let mut parts = Vec::new();
-    all.far_parts(1, &(Basis::IDENTITY, v(1000.0, 0.0, 0.0)), &mut parts);
-    all.far_parts(2, &(Basis::IDENTITY, Vector3::ZERO), &mut parts);
-    assert_eq!(parts, vec![FarPart { body: 11, hull: -11, basis: Basis::IDENTITY, origin: v(1000.0, 0.0, 100.0) }]);
+    all.far_parts(1, &(Basis::IDENTITY, v(1000.0, 0.0, 0.0)), v(5.0, 0.0, 0.0), &mut parts);
+    all.far_parts(2, &(Basis::IDENTITY, Vector3::ZERO), Vector3::ZERO, &mut parts);
+    assert_eq!(parts, vec![FarPart { body: 11, hull: -11, basis: Basis::IDENTITY, origin: v(1000.0, 0.0, 100.0), velocity: v(5.0, 0.0, 0.0) }]);
 }
 
 #[test]

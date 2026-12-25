@@ -1,15 +1,14 @@
 class_name BenchFleet
 extends RefCounted
 ## The mixed fleet of a `hull=mix` bench run: every capital of the plan a finished capital of the ship catalog, every small craft a
-## finished fighter or civilian, in place of the stand-in boxes and the two fighters of the plain battle. Pure and seeded.
+## finished fighter or civilian, in place of the sides' own fleets and the two fighters of the plain battle. Pure and seeded.
 ##
 ## Types are dealt from shuffled bags, one bag of every type after another, so all of them appear once there is room for all. A
 ## ship's type hangs on the seed and its place among the ships of its kind, never on how many ships fly: a larger run's fleet
 ## begins with the smaller one's. One small craft in `CIVILIAN_ONE_IN` is a civilian, at a seeded place in its four, so no side
 ## gets them all.
 ##
-## The plain layout was made for boxes of 300 to 1 200 m. Real hulls are up to 2.6 km across, and those of neighboring fights fly at
-## each other, so `apply` also lifts or lowers a ship until nothing it could ram comes near its course.
+## Hulls are up to 2.6 km across, and those of neighboring fights fly at each other, so `apply` also lifts or lowers a ship until nothing it could ram comes near its course.
 
 const CIVILIAN_ONE_IN: int = 4
 ## The room round a capital's or civilian's bounding sphere, m, held for this long on everyone's course, s.
@@ -113,6 +112,15 @@ static func apply(plan: Array[Dictionary], seed_value: int) -> int:
 ## Whether plan entry `e` is a civilian craft.
 static func is_civilian(e: Dictionary) -> bool:
 	return StringName(e["kind"]) == BenchLayout.KIND_FIGHTER and ShipCatalog.is_civilian(StringName(e["type"]))
+
+
+## The types of `plan`'s capitals, in plan order.
+static func capital_types(plan: Array[Dictionary]) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for e: Dictionary in plan:
+		if StringName(e["kind"]) == BenchLayout.KIND_CAPITAL:
+			out.append(StringName(e["type"]))
+	return out
 
 
 ## How many of each type `plan` holds, in catalog order.

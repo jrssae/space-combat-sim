@@ -166,7 +166,7 @@ fn a_copy_into_held_columns_is_the_source_and_keeps_its_memory() {
     let mut source = rows_with(&[4, 9, 2, 7]);
     source.index_ids();
     source.tier_rows = 1;
-    source.far_parts.push(FarPart { body: 3, hull: 4, basis: Basis::IDENTITY, origin: Vector3::ONE });
+    source.far_parts.push(FarPart { body: 3, hull: 4, basis: Basis::IDENTITY, origin: Vector3::ONE, velocity: Vector3::ONE });
     source.names = Some(Arc::new(NameTable::default()));
     let mut held = rows_with(&[1, 2, 3, 4, 5, 6, 7, 8]);
     held.index_ids();
@@ -471,4 +471,23 @@ fn a_ships_rotating_section_is_part_of_it_and_nothing_else_is() {
     assert!(!rows.is_part_of(2, 1000), "another ship's hull");
     assert!(!rows.is_part_of(0, 1001), "a drum's shots are not the hull's");
     assert!(!rows.is_part_of(2, 0), "no shooter owns a piece named by nothing");
+}
+
+#[test]
+fn a_far_part_is_a_hull_past_the_rows() {
+    let mut rows = rows_with(&[0, 1]);
+    let mut drum = crate::surface::from_packed(&[0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, 0.0, 0.0, 40.0, 0.0], 0.0);
+    drum.named_by = 1000;
+    rows.surfaces = Some(Arc::new(HashMap::from([(77, Arc::new(drum))])));
+    let part = |body: i64| FarPart { body, hull: -body, basis: Basis::IDENTITY, origin: Vector3::ONE, velocity: Vector3::ONE };
+    rows.far_parts = vec![part(77), part(78)];
+    let row = rows.hull_at(1);
+    assert_eq!((row.body, row.origin, row.radius), (rows.body_ids[1], rows.positions[1], rows.radii[1]));
+    let met = rows.hull_at(rows.part_index(0));
+    assert_eq!((met.body, met.hull, met.velocity, met.radius), (77, -77, Vector3::ONE, 70.0), "bounded by its volumes");
+    assert!(rows.is_part_of(2, 1000) && !rows.is_part_of(2, 1001), "it is its ship's");
+    assert!(rows.surface_at(2).is_some() && rows.surface_at(3).is_none() && rows.surface_at(4).is_none());
+    assert_eq!(rows.far_pieces().map(|(k, p)| (k, p.body)).collect::<Vec<_>>(), [(2, 77)], "one with no surface is met by nothing");
+    rows.boost(Vector3::ONE);
+    assert_eq!(rows.far_parts[0].velocity, Vector3::ZERO, "it flies in the frame its ship does");
 }

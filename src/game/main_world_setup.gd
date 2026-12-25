@@ -321,7 +321,6 @@ func setup_perf() -> PerfProbe:
 	perf_probe.hits = services.hits
 	perf_probe.rams = _rams
 	perf_probe.ships_in_play = func() -> int: return services.ships.in_use_count() + (1 if services.player_alive else 0)
-	perf_probe.standins = standins
 	root.add_child(perf_probe)
 	var bench := BenchRunner.new()
 	services.bench = bench
@@ -330,6 +329,7 @@ func setup_perf() -> PerfProbe:
 	bench.services = services
 	bench.probe = perf_probe
 	bench.standins = standins
+	perf_probe.counts = bench.counts
 	root.add_child(bench)
 	# The look sheets' scene.
 	var look_scene := LookScene.new()

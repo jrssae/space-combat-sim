@@ -4,8 +4,8 @@ use godot::builtin::Vector3;
 use crate::rows::{Bolts, FLAG_RIGID, Rows};
 use crate::v3::length;
 
-/// The core's hull rows as the hit resolver's spheres: `global_position + velocity * (0.5 * delta)`, reach
-/// `bounding_radius + velocity.length() * delta * 0.5`, in GDScript's precision and order.
+/// The core's hull rows, then the rotating sections of the tier's capitals, as the hit resolver's spheres: `global_position +
+/// velocity * (0.5 * delta)`, reach `bounding_radius + velocity.length() * delta * 0.5`, in GDScript's precision and order.
 pub fn hull_spheres(
     rows: &Rows,
     hull_rows: &[u32],
@@ -16,16 +16,16 @@ pub fn hull_spheres(
     mids.clear();
     reach.clear();
     let half = (0.5 * delta) as f32;
-    for &row in hull_rows {
-        let j = row as usize;
-        let v = rows.velocities[j];
-        let at = rows.positions[j];
+    let parts = (0..rows.far_parts.len()).map(|k| rows.part_index(k));
+    for index in hull_rows.iter().copied().chain(parts) {
+        let hull = rows.hull_at(index);
+        let (at, v) = (hull.origin, hull.velocity);
         mids.push(Vector3::new(
             at.x + v.x * half,
             at.y + v.y * half,
             at.z + v.z * half,
         ));
-        reach.push(rows.radii[j] + f64::from(length(v)) * delta * 0.5);
+        reach.push(hull.radius + f64::from(length(v)) * delta * 0.5);
     }
 }
 

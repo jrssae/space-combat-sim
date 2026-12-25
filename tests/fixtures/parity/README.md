@@ -355,6 +355,17 @@ generator inputs, so the commit's own build (reproducible bit for bit, rebuilt t
 station and grid turrets built from the commit's generators (with the bays' portable `hypot`), every other asset as T141 left
 it; the counts stay 142 blasts, 139 hits, 131 events with one and six threads, threaded and delayed.
 
+**M10-T45 re-recorded `weapon_rows_battle` as `battle_100_omegas_seed_1`**: M4's stand-in capitals are gone from the bench, so the
+battle flies real hulls (`hull=ea_omega`: every weapon counted has a target in reach within the 30 s) with friendly fire at its
+default. The counts are the hits the resolver landed, the capitals' share of them, their gun shots, beam hits, launches, shots
+downed and mines set off: 1 298, 314, 1 638, 3 012, 90, 446, 8. A change to the Omega's weapons, the damage or the flight moves
+them: record again on purpose, alone, and say so in the commit:
+
+```
+GUT_SLOW=1 SCS_RECORD_FIXTURES=1 .tools/godot/godot --headless --path . -s addons/gut/gut_cmdln.gd -gexit \
+    -gtest=res://tests/integration/test_weapon_rows_battle.gd
+```
+
 **M10-T105 added `capital_rotors`** (`test_capital_rotor_parity`): the turning pieces of an Omega, an Asimov, the test cruiser and a
 Primus over 600 ticks at 60 Hz, recorded from the GDScript path (`CapitalRotor.step`) before the core took it over: each piece's
 turn and pose every 30th tick, and on every tick whether its body moved in Jolt. The core has the same turns, the same ticks and the

@@ -44,6 +44,9 @@ src/capital/capital_gun_pair.gd     CapitalGunPair (a CapitalRotor): the model t
   section's chunk. The hull's far mesh does not have the pairs.
 - **Far and the brain.** The far tier's rolls (§22.14) take the same arc and neighbor rule. The brain weighs such a mount by a cone round
   the arc's middle, an approximation.
+- **Known gap.** No shot meets the turning guns of a ship in the far tier: it passes them and meets the hull behind. The rolls keep no
+  angles for them, so nothing out there knows where their barrels are, and placing every pair would cost each far Nova, Primus or
+  Hyperion a pose a pair a tick. A far hull's own sections still take the hit.
 - **Building a model.** `tools/procgen/parts/capital_gun_rigs.py` writes a rig with its `pair` piece (what tilts) and, for a gun whose
   housing turns but does not tilt, a `carriage` piece in the yaw node's frame.
 - **The Nova** (`tools/procgen/parts/ea_nova_guns.py`): 4 aft swivel pairs, 180 degrees outboard and 0 to 45 of tilt; 4 interceptor

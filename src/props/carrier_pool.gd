@@ -1,12 +1,12 @@
 class_name CarrierPool
 extends RefCounted
 ## The pooled carriers of one World: built at load, hidden and out of play; a run takes one and gives it back. The carrier
-## class a faction's raids come behind is data-driven by `FACTION_CLASSES`. A class with a hull of its own (`HULLS`) is that
-## capital ship (`CapitalShip`), flown by its native helm; any other is a bench box (`CapitalStandin`).
+## class a faction's raids come behind is data-driven by `FACTION_CLASSES`. Every class is a capital ship of its own (`HULLS`),
+## flown by its native helm; one that cannot be built is an error, and its raid has no carrier.
 
-const DEFAULT_CLASS: StringName = &"cruiser"
 const STRIKE_CARRIER: StringName = &"strike_carrier"
-## The classes with a hull of their own, and its catalogue type (its `capital_class` is the class).
+const DEFAULT_CLASS: StringName = STRIKE_CARRIER
+## The classes a raid may ask for, and each one's catalogue type (its `capital_class` is the class).
 const HULLS: Dictionary = {STRIKE_CARRIER: &"raider_strike_carrier"}
 ## The class each faction's raids come behind when their data names none.
 const FACTION_CLASSES: Dictionary = {Factions.RAIDERS: STRIKE_CARRIER}
@@ -35,41 +35,47 @@ func prepare(count: int, cls: StringName = DEFAULT_CLASS) -> void:
 		var cap: CapitalBody = _build(cls, "%s CARRIER %d" % [String(cls).to_upper(), _all.size() + 1])
 		if cap == null:
 			return
-		cap.world = world
-		cap.tier_exempt = true
-		world.spawn(cap, world.to_universe(owner_node.global_position), Basis.IDENTITY, owner_node)
-		_park(cap)
-		_all.append(cap)
-		_parked.append(cap)
-		_pool_names[cap] = cap.targetable.display_name
-		if cap.pads != null:
-			cap.pads.launched.connect(hooks["launched"] as Callable)
-			cap.damageable.damaged.connect((hooks["hit"] as Callable).bind(cap))
-			cap.damageable.hits_landed.connect((hooks["beamed"] as Callable).bind(cap))
+		adopt(cap)
 
 
-## The classes a raid may ask for: the bench's boxes and the classes with a hull of their own.
+## Takes a capital that is in no scene yet into the pool, hidden and out of play until a raid takes it.
+func adopt(cap: CapitalBody) -> void:
+	cap.world = world
+	cap.tier_exempt = true
+	world.spawn(cap, world.to_universe(owner_node.global_position), Basis.IDENTITY, owner_node)
+	_park(cap)
+	_all.append(cap)
+	_parked.append(cap)
+	_pool_names[cap] = cap.targetable.display_name
+	if cap.pads != null:
+		cap.pads.launched.connect(hooks["launched"] as Callable)
+		cap.damageable.damaged.connect((hooks["hit"] as Callable).bind(cap))
+		cap.damageable.hits_landed.connect((hooks["beamed"] as Callable).bind(cap))
+
+
+## The classes a raid may ask for.
 static func classes() -> Array:
-	var out: Array = CapitalStandin.CLASSES.keys()
-	out.append_array(HULLS.keys())
-	return out
+	return HULLS.keys()
 
 
-# A carrier of `cls`: its own hull when the class has one (a bench box of the default class stands in when that hull is not
-# generated), else the class's box.
+# A carrier of `cls`, or null with an error when there is no such class or its hull cannot be built.
 static func _build(cls: StringName, display_name: String) -> CapitalBody:
-	if HULLS.has(cls):
-		var ship: CapitalShip = CapitalShip.create(HULLS[cls], Factions.NEUTRAL, display_name, Vector3.ZERO)
-		if ship != null:
-			ship.targetable.class_label = String(cls).capitalize().to_upper()  # a raid's carrier is marked by its class
-			var complement: CarrierComplement = CarrierComplement.of(ship)
-			if complement != null:
-				complement.enabled = false  # a raid brings its own fighters
-			return ship
-	return CapitalStandin.create(cls, Factions.NEUTRAL, display_name, Vector3.ZERO)
+	if not HULLS.has(cls):
+		push_error("CarrierPool: no carrier class '%s'; the classes are %s" % [cls, ", ".join(PackedStringArray(classes()))])
+		return null
+	var ship: CapitalShip = CapitalShip.create(HULLS[cls], Factions.NEUTRAL, display_name, Vector3.ZERO)
+	if ship == null:
+		push_error("CarrierPool: %s could not be built, so raids behind a %s have no carrier; is it generated (scripts/gen_assets.sh)?" % [
+				HULLS[cls], cls])
+		return null
+	ship.targetable.class_label = String(cls).capitalize().to_upper()  # a raid's carrier is marked by its class
+	var complement: CarrierComplement = CarrierComplement.of(ship)
+	if complement != null:
+		complement.enabled = false  # a raid brings its own fighters
+	return ship
 
 
-## The class `faction`'s raids come behind: the strike carrier for the raiders, a cruiser otherwise.
+## The class `faction`'s raids come behind: its own in `FACTION_CLASSES`, else the default.
 static func class_for(faction: StringName) -> StringName:
 	return FACTION_CLASSES.get(faction, DEFAULT_CLASS)
 

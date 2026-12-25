@@ -40,12 +40,13 @@ const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/
 ## The behaviours' modules import each other through their parent (`use super::`), and the parent its modules (`use self::`).
 const BRAIN_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
 		"use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::kernels::", "use crate::civilian;",
-		"use crate::stealth;", "use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use super::",
-		"use self::"]
+		"use crate::stealth;", "use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use super::", "use self::"]
 ## The big hulls' surfaces (M7-T06): the station's volumes, nearest points, the sweep and the drum's skin speed, held to the
 ## kernels' rules; they import the row tables and the vector maths only. The core's shell (`surface_rows.rs`) reaches them.
 const SURFACE_KERNEL_FILE: String = "res://native/src/surface.rs"
 const SURFACE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::v3::"]
+const SOLID_POINT_FILE: String = "res://native/src/solid_point.rs"  # where a hull is solid, to aim at
+const SOLID_POINT_USE_ALLOWED: Array[String] = ["use crate::rows::", "use crate::surface::", "use super::*;"]
 const KERNEL_FORBIDDEN: Array[String] = ["Gd<", "Variant", "InstanceId", "instance_id", "singleton", "PhysicsServer",
 		"godot_error", "godot_print", "godot_warn", "#[func]", "#[godot_api]", "GodotClass", ".get(&", ".call(", "Node",
 		"RigidBody", "StringName", "GString", "Scs", "pub use", "/*", "unsafe"]
@@ -82,8 +83,7 @@ const LANE_RUN_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector
 const LANE_RUN_USERS: Array[String] = ["res://native/src/lane_run_rows.rs", "res://native/src/brain_step.rs"]
 const INTERCEPT_KERNEL_FILE: String = "res://native/src/intercept_kernels.rs"
 const INTERCEPT_KERNEL_USE_ALLOWED: Array[String] = ["use std::collections::", "use godot::builtin::{Basis, Vector3};",
-		"use crate::round_pace::", "use crate::rows::", "use crate::surface;", "use crate::sweep_cells::",
-		"use crate::turret_kernels::", "use crate::v3::"]
+		"use crate::round_pace::", "use crate::rows::", "use crate::surface;", "use crate::sweep_cells::", "use crate::turret_kernels::", "use crate::v3::"]
 ## The capitals' interceptor batteries (M10-T13): the guarded sets, the perceived hostility and the batteries' tick on the shared
 ## model, held to the kernels' rules. The shell (`capital_gun_rows.rs`) is what GDScript reaches.
 const CAPITAL_INTERCEPT_FILE: String = "res://native/src/capital_intercepts.rs"
@@ -94,11 +94,11 @@ const CAPITAL_INTERCEPT_USE_ALLOWED: Array[String] = ["use std::collections::", 
 const DOCK_KERNEL_FILE: String = "res://native/src/dock_kernels.rs"
 const DOCK_KERNEL_USER: String = "res://native/src/dock_rows.rs"
 const DOCK_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]
-## The blast model's reach (M10-T09): which hulls a blast touches, held to the kernels' rules; it imports the row tables, the
-## surfaces' maths and nothing else. The shell (`blast_rows.rs`) is what GDScript reaches.
+## Which hulls a blast touches, held to the kernels' rules. The shell (`blast_rows.rs`) is what GDScript reaches.
 const BLAST_KERNEL_FILE: String = "res://native/src/blast_kernels.rs"
 const BLAST_KERNEL_USER: String = "res://native/src/blast_rows.rs"
-const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use crate::rows::", "use crate::surface::"]
+const BLAST_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
+		"use crate::v3::"]
 ## The capital beams (M10-T12): the emitters' cycle, pick and line, held to the kernels' rules; they import the row tables, the
 ## surfaces' maths and the vector maths only. The shell (`beam_rows.rs`) is what GDScript reaches.
 const BEAM_KERNEL_FILE: String = "res://native/src/beam_kernels.rs"
@@ -160,8 +160,7 @@ const DAMAGE_KERNEL_FILES: Array[String] = ["res://native/src/damage_store.rs", 
 		"res://native/src/damage_store/station.rs", "res://native/src/damage_store/landing.rs",
 		"res://native/src/damage_store/blasts.rs", "res://native/src/damage_store/healing.rs"]
 const DAMAGE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
-		"use std::collections::HashMap;", "use crate::v3::",
-		"use super::", "use capital::", "use station::"]
+		"use std::collections::HashMap;", "use crate::v3::", "use super::", "use capital::", "use station::"]
 ## Where a side still fights, for a ship that may come back: it imports the row tables, the turrets' relations and the vector maths.
 const FIGHTS_FILE: String = "res://native/src/fights.rs"
 const MINE_KERNEL_FILES: Array[String] = ["res://native/src/mine_kernels.rs", "res://native/src/mine_layers.rs"]
@@ -247,6 +246,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(VOICE_KERNEL_FILE, KERNEL_FORBIDDEN, VOICE_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(RAM_TRACKER_FILE, KERNEL_FORBIDDEN, RAM_TRACKER_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(SURFACE_KERNEL_FILE, KERNEL_FORBIDDEN, SURFACE_KERNEL_USE_ALLOWED))
+	violations.append_array(_engine_free_violations(SOLID_POINT_FILE, KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED))
 	assert_true(FileAccess.get_file_as_string("res://native/src/surface_rows.rs").contains("use crate::surface;"),
 			"the core's shell reads the surfaces")
 	violations.append_array(_engine_free_violations(DOCK_KERNEL_FILE, KERNEL_FORBIDDEN, DOCK_KERNEL_USE_ALLOWED))

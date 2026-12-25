@@ -23,9 +23,9 @@ extends Node
 ## table, no gate or the player far from it, every event is placed as before.
 ##
 ## Who opens a raid's jump point (M6-T23): raiders cannot open their own, so a raid not sent through the gate comes in behind a
-## carrier (`CarrierJumps`: a capital stand-in opens the point, its raiders come out with it, and it jumps back). The pools file's
+## carrier (`CarrierJumps`: a strike carrier opens the point, its raiders come out with it, and it jumps back). The pools file's
 ## `via` table says which for raids (`carrier`, the default, or `gate`: every raid through the gate while it is in reach), and
-## `carrier` its class and what it does after (`{"class": "cruiser", "then": "depart"}`).
+## `carrier` its class and what it does after (`{"class": "strike_carrier", "then": "depart"}`).
 ##
 ## The capital encounters (`CapitalEncounters`) are a child with a clock of its own; their ships count against no cap here.
 ##
@@ -178,8 +178,7 @@ func enable() -> String:
 		# Ships built after load still break up and go back to their pools when destroyed (watching twice is harmless).
 		for pooled: Combatant in services.ships.all_ships():
 			services.director.watch(pooled)
-		CarrierJumps.attach(services.world).prepare(CARRIERS)  # raids behind a carrier (M6-T23; a gate raid with the gate out of reach too)
-		CarrierJumps.attach(services.world).prepare(CARRIERS, CarrierPool.STRIKE_CARRIER)  # the raiders' own (M10-T19)
+		CarrierJumps.attach(services.world).prepare(CARRIERS)  # raids behind a carrier (a gate raid with the gate out of reach too)
 		if capital != null:
 			capital.prepare()
 		build_ms = Time.get_ticks_msec() - t0

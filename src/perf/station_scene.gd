@@ -1,16 +1,17 @@
 class_name StationScene
 extends Node
-## The render comparison's second scene (M4-T27, Q24): the Babylon 5 station stand-in, 10 capital ships holding station around it,
+## The render comparison's second scene (M4-T27, Q24): Babylon 5's two hull pieces, drawn only
+## (`StationPieces`), 10 capital ships of the bench's fleets holding station around it,
 ## 80 fighters in a fight beside it (40 Earth Alliance Starfuries, 40 raiders, invulnerable like the bench's) and a planet 40 km off,
 ## drawn only: a 12 km body pulls nothing (D66, M6-T07). Bench-only: nothing in a scenario builds it.
 ##
-## Every hull is drawn as its textured mesh. The player's ship is moved to a viewpoint near the station or 11 km off it, nose on the station, at rest.
+## The player's ship is moved to a viewpoint near the station or 11 km off it, nose on the station, at rest.
 ##
 ## Console: `station_scene <near|far|off>` (M7-T06 gave `station` to the station in the game).
 
 const FIGHTERS_PER_SIDE: int = 40
 const FIGHT_BALL_M: float = 500.0
-## The capitals: class, faction, offset from the station's centre (m), all at rest.
+## The capitals: class (`BattleMix.FLEETS` names each side's hull), side, offset from the station's centre (m), all at rest.
 const CAPITALS: Array[Dictionary] = [
 	{"cls": &"carrier", "side": 0, "at": Vector3(-2600.0, 700.0, 1800.0)},
 	{"cls": &"carrier", "side": 1, "at": Vector3(3200.0, -900.0, -2600.0)},
@@ -36,9 +37,10 @@ const SIDES: Array[Dictionary] = [
 ]
 
 var services: GameServices = null
-var station: StationStandin = null
+var station: StationPieces = null
 var planet: MeshInstance3D = null
 var fighters: Array[Combatant] = []
+var capitals: Array[CapitalShip] = []
 ## The station's centre, universe frame (null while the scene is closed).
 var centre: UniversePos = null
 
@@ -72,12 +74,13 @@ func close() -> void:
 		if is_instance_valid(c) and c.ship.is_inside_tree():
 			services.ships.release(c)
 	fighters.clear()
-	if services.bench.standins != null:
-		services.bench.standins.clear()
-	for node: Node3D in [station, planet]:
+	var nodes: Array[Node3D] = [station, planet]
+	nodes.append_array(capitals)
+	for node: Node3D in nodes:
 		if node != null and is_instance_valid(node):
 			node.get_parent().remove_child(node)
 			node.queue_free()
+	capitals.clear()
 	station = null
 	planet = null
 	centre = null
@@ -98,30 +101,32 @@ func place_player(view: StringName) -> void:
 
 func _build() -> bool:
 	var anchor: UniversePos = services.world.to_universe(services.ship.global_position - services.ship.global_basis.z * 3000.0)
-	station = StationStandin.new()
-	station.name = "Station"
-	if not station.build():
-		station.free()
-		station = null
+	station = StationPieces.create()
+	if station == null:
 		return false
 	centre = anchor
 	services.world.spawn(station, centre, Basis.IDENTITY, services.world)
 	planet = _make_planet()
 	services.world.spawn(planet, centre.plus_local(PLANET_OFFSET), Basis.IDENTITY, services.world)
-	var standins: StandinDirector = services.bench.standins
-	standins.clear()
-	var faction_of: Array[StringName] = [Factions.EARTH_ALLIANCE, Factions.RAIDERS]
-	var index: int = 0
-	for row: Dictionary in CAPITALS:
-		var cap: CapitalStandin = standins.add_capital(row["cls"], faction_of[int(row["side"])], "STATION CAPITAL %d" % (index + 1),
-				centre.plus_local(row["at"]), Basis.IDENTITY, Vector3.ZERO)
-		cap.damageable.invulnerable = true
-		index += 1
-	standins.sides = 2
-	standins.active = true
+	_spawn_capitals()
 	_spawn_fighters()
-	_apply_look()
 	return true
+
+
+func _spawn_capitals() -> void:
+	var rest: Vector3 = services.world.rest_velocity()
+	for row: Dictionary in CAPITALS:
+		var side: int = row["side"]
+		var type: StringName = BattleMix.FLEETS[side][String(row["cls"])]
+		var cap: CapitalShip = CapitalShip.create(type, SIDES[side]["faction"], "STATION CAPITAL %d" % (capitals.size() + 1), rest)
+		if cap == null:
+			push_error("StationScene: %s could not be built" % type)
+			continue
+		BenchShips.empty_hangar(cap)
+		cap.damageable.invulnerable = true
+		services.world.spawn(cap, centre.plus_local(row["at"]), Basis.IDENTITY)
+		cap.set_course(Vector3.ZERO, rest)
+		capitals.append(cap)
 
 
 func _spawn_fighters() -> void:
@@ -169,15 +174,6 @@ func _make_planet() -> MeshInstance3D:
 	return node
 
 
-# The capitals draw their textured hulls (the station's pieces always do).
-func _apply_look() -> void:
-	if not is_open():
-		return
-	for cap: CapitalStandin in services.bench.standins.capitals():
-		if is_instance_valid(cap):
-			cap.set_look(CapitalStandin.LOOK_MESH)
-
-
 func _cmd_station(args: Dictionary) -> ConsoleResult:
 	var view: StringName = StringName(args[&"view"])
 	if view == &"off":
@@ -185,5 +181,4 @@ func _cmd_station(args: Dictionary) -> ConsoleResult:
 		return ConsoleResult.line("station scene closed")
 	if not open(view):
 		return ConsoleResult.failure("the babylon5_station_ref asset is not generated (run scripts/gen_assets.sh, then import)")
-	return ConsoleResult.line("station scene: %s view, %d fighters, %d capitals" % [view, fighters.size(),
-			services.bench.standins.capitals().size()])
+	return ConsoleResult.line("station scene: %s view, %d fighters, %d capitals" % [view, fighters.size(), capitals.size()])

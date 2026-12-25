@@ -6,12 +6,12 @@ extends RefCounted
 
 ## Stages in the order a breakdown lists them; `tick` is their total.
 const BREAKDOWN: Array[StringName] = [&"ai", &"flight", &"targeting", &"resolvers", &"late", &"physics", &"other"]
-## Inside other stages, listed beside them (the stand-ins, M4-T07, inside flight).
-const INSIDE: Array[StringName] = [&"scan", &"think", &"hit", &"ram", &"rebase", &"sync", &"standins"]
+## Inside other stages, listed beside them.
+const INSIDE: Array[StringName] = [&"scan", &"think", &"hit", &"ram", &"rebase", &"sync"]
 ## Probe fields that count things rather than time them.
 const COUNTS: Array[StringName] = [&"ships", &"bolts", &"pairs", &"stages_on", &"sync_on", &"fighters_near", &"fighters_far",
 		&"capitals", &"turrets", &"interceptors", &"beams", &"missiles", &"mines", &"asteroids", &"launches", &"sides",
-		&"tier_fighters", &"tier_capitals"]
+		&"tier_capitals"]
 ## Ship counts whose stage breakdown the sweep summary lists (the milestone's AC2).
 const BREAKDOWN_NS: Array[int] = [50, 100]
 
@@ -98,20 +98,20 @@ static func run_markdown(s: Dictionary) -> String:
 	var weapons: Dictionary = s.get("weapons", {})
 	if not weapons.is_empty():
 		lines.append("")
-		lines.append("Weapons over the measured window (M4-T12): %d missiles launched, %d shot down, %d beam shots, %d mines set off; stand-in parts per tick: %s; missile steering %.1f us." % [
-				int(weapons.get("missile_launches", 0)), int(weapons.get("missile_intercepts", 0)), int(weapons.get("beam_shots", 0)),
-				int(weapons.get("detonations", 0)), _parts_line(weapons.get("parts_us", {}) as Dictionary),
-				float(weapons.get("missile_steer_us", 0.0))])
+		lines.append("The capitals' weapons over the measured window: %d gun shots, %d missiles launched, %d shots downed by interceptors, %d beam hits (%.0f damage), %d mines set off; cost per tick: %s." % [
+				int(weapons.get("gun_shots", 0)), int(weapons.get("missile_launches", 0)), int(weapons.get("shots_downed", 0)),
+				int(weapons.get("beam_hits", 0)), float(weapons.get("beam_damage", 0.0)), int(weapons.get("detonations", 0)),
+				_parts_line(weapons.get("parts_us", {}) as Dictionary)])
 		var tier: Dictionary = weapons.get("tier", {})
 		if not tier.is_empty() and float(tier.get("fighter_rows", 0.0)) + float(tier.get("capital_rows", 0.0)) > 0.0:
 			lines.append("")
-			lines.append("The tier over the measured window (M4-T22): main-thread cost %.1f us a tick for %.0f fighter rows (%.3f us each: the integration, their rolls, the landing) and %.1f us for %.0f capital rows (%.2f us each: their share of the integration, their rolls and launches); the thinks %.1f a tick (at most %d), %.1f us a tick in the AI step (%.3f us a fighter row; %s step: %s); %d fighter shots rolled, %d hits landed; %d far-capital group rolls, %d hits landed." % [
+			lines.append("The tier over the measured window (M4-T22): main-thread cost %.1f us a tick for %.0f fighter rows (%.3f us each: the integration, their rolls, the landing) and %.1f us for %.0f capital rows (%.2f us each: their share of the integration, their rolls and launches); the thinks %.1f a tick (at most %d), %.1f us a tick in the AI step (%.3f us a fighter row; %s step: %s); %d fighter shots rolled, %d hits landed; %d far-capital rolls, %d hits landed." % [
 					float(tier.get("fighters_us", 0.0)), float(tier.get("fighter_rows", 0.0)), float(tier.get("per_fighter_us", 0.0)),
 					float(tier.get("capitals_us", 0.0)), float(tier.get("capital_rows", 0.0)), float(tier.get("per_capital_us", 0.0)),
 					float(tier.get("thinks_per_tick", 0.0)), int(tier.get("thinks_max", 0)), float(tier.get("think_us", 0.0)),
 					float(tier.get("per_fighter_think_us", 0.0)), String(tier.get("think_schedule", "")),
 					"the worker thread" if String(tier.get("think_schedule", "")) == "threaded" else "the main thread",
-					int(tier.get("shots", 0)), int(tier.get("hits", 0)), int(tier.get("capital_rolls", 0)), int(weapons.get("tier_capital_hits", 0))])
+					int(tier.get("shots", 0)), int(tier.get("hits", 0)), int(tier.get("capital_rolls", 0)), int(weapons.get("far_hits", 0))])
 	lines.append("")
 	lines.append_array(_breakdown_table(s.get("stages", {}) as Dictionary, float(s.get("sync_timed_share", 0.0))))
 	var engine: Dictionary = s.get("engine_check", {})

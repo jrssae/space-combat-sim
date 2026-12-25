@@ -156,6 +156,30 @@ func test_a_door_with_no_power_stays_put_and_hold_and_snap_stop_it() -> void:
 	node.free()
 
 
+func test_a_door_says_once_when_it_starts_to_open_or_shut() -> void:
+	var node: BayDoorNode = BayDoorNode.create(DOOR)
+	add_child_autofree(node)
+	var said: Array[bool] = []
+	var places: Array[Vector3] = []
+	node.moving.connect(func(opening: bool, at: Vector3) -> void:
+		said.append(opening)
+		places.append(at))
+	node.set_open(false)
+	assert_eq(said, [] as Array[bool], "shut already")
+	node.set_open(true)
+	node.set_open(true)  # a hangar says so every tick
+	assert_eq(said, [true] as Array[bool])
+	assert_eq(places[0], node.global_position, "at the door")
+	node._physics_process(0.3)
+	node.set_open(false)
+	assert_eq(said, [true, false] as Array[bool], "turned back half-way")
+	node.snap(true)
+	node.hold(0.5)
+	node.set_power(0.0)
+	node.set_open(true)
+	assert_eq(said.size(), 2, "set in place, or dark: silent")
+
+
 func test_a_tall_door_rolls_in_its_own_time() -> void:
 	assert_almost_eq(BayDoors.roll_seconds(DOOR), BayDoors.ROLL_SECONDS, 1e-6, "a fighter bay's door")
 	var tall: Dictionary = DOOR.merged({"roll_s": 8.0})

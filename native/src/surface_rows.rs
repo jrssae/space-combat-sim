@@ -6,6 +6,7 @@ use std::sync::Arc;
 use godot::prelude::*;
 
 use crate::sim_core::ScsSimCore;
+use crate::solid_point;
 use crate::surface;
 
 #[godot_api(secondary)]
@@ -41,6 +42,17 @@ impl ScsSimCore {
             held.named_by = named_by;
             held.port = port;
         }
+    }
+
+    /// Where a hull of `packed` volumes and `hulls` (as `set_surface` takes them) is surely solid, body frame: a point inside
+    /// each volume, in order, then the solid spot nearest each of `places` (`solid_point::points`).
+    #[func]
+    fn solid_points(packed: PackedFloat64Array, hulls: PackedFloat64Array, places: PackedVector3Array) -> PackedVector3Array {
+        let wide: Vec<[f64; 3]> = places.as_slice().iter().map(|p| [f64::from(p.x), f64::from(p.y), f64::from(p.z)]).collect();
+        solid_point::points(packed.as_slice(), hulls.as_slice(), &wide)
+            .iter()
+            .map(|p| Vector3::new(p[0] as f32, p[1] as f32, p[2] as f32))
+            .collect()
     }
 
     /// Takes body `body_id`'s surface away (its row is an ordinary hull again from the next sync).

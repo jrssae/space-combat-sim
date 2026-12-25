@@ -19,7 +19,7 @@ var station: FarPropMath
 
 func before_all() -> void:
 	gate = FarPropMath.from_section(MeshAssets.read_manifest(Jumpgate.ASSET_ID).get("far", {}))
-	station = FarPropMath.from_section(MeshAssets.read_manifest(StationStandin.ASSET_ID).get("far", {}))
+	station = FarPropMath.from_section(MeshAssets.read_manifest(Station.ASSET_ID).get("far", {}))
 
 
 func test_both_assets_carry_their_silhouettes() -> void:

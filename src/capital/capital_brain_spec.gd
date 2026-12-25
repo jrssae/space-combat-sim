@@ -20,8 +20,13 @@ const POINT_REACTOR: int = 2
 const POINT_BRIDGE: int = 3
 const POINT_MAGAZINE: int = 4
 const POINT_SECTION: int = 5
+## `ScsSimCore.MOUNT_LEN` and `POINT_LEN`.
+const MOUNT_LEN: int = 12
+const POINT_LEN: int = 8
 ## A nozzle or a bay's mouth as a part to aim at: this far round its place when its hardpoint names no size, m.
 const PART_HALF_M: float = 10.0
+## Two points nearer each other than this are one, m: the core works in 64 bits and rounds its own way.
+const SAME_M: float = 0.001
 ## `capital_set_tuning`'s keys, in order, with their defaults.
 const TUNING_KEYS: Array[String] = ["think_hz", "engage_share", "approach_mps", "arrive_s", "sensor_m", "screen_min_m",
 		"screen_max_m", "withdraw_hull", "withdraw_reactor", "outgunned_ratio", "keep_bonus", "attitude_margin", "launch_m",
@@ -80,7 +85,7 @@ static func tuning() -> PackedFloat64Array:
 
 
 ## `ship`'s mounts as the brain weighs them, in a fixed order: `{names, packed}` with `ScsSimCore.MOUNT_LEN` numbers each
-## (place, axis, cone half angle in degrees, dps, range, shape, role, works).
+## (place, axis, cone half angle in degrees, dps, range, shape, role, works), and `aims`, solid hull at each one's base.
 static func mounts(ship: CapitalShip) -> Dictionary:
 	var names := PackedStringArray()
 	var packed := PackedFloat64Array()
@@ -101,12 +106,12 @@ static func mounts(ship: CapitalShip) -> Dictionary:
 		var cycle: float = maxf(b[4], 0.01)
 		var dps: float = b[1] / cycle if int(b[0]) == WeaponSpec.BEAM_PULSED else b[2] * b[3] / cycle
 		_add(names, packed, m["name"], m["position"], m["forward"], m["arc_half_deg"], dps, b[6], MOUNT_BEAM, ROLE_AF if (m["spec"] as WeaponSpec).is_against_fighters() else ROLE_AC, ship)
-	return {"names": names, "packed": packed}
+	return {"names": names, "packed": packed, "aims": CapitalAimPoints.nearest(ship, _places(packed, MOUNT_LEN))}
 
 
 ## `ship`'s parts as attackers and its brain aim at them: `{keys, packed}` with `ScsSimCore.POINT_LEN` numbers each (place,
 ## kind, works, half extents): the engines, the bays and every section of the hull (the reactor, bridge and magazine as vital
-## ones); a key is `engine:<name>`, `bay:<name>`, `section:<name>`.
+## ones); a key is `engine:<name>`, `bay:<name>`, `section:<name>`. `aims` is the point to aim at each, inside the collision.
 static func points(ship: CapitalShip) -> Dictionary:
 	var keys := PackedStringArray()
 	var packed := PackedFloat64Array()
@@ -130,7 +135,14 @@ static func points(ship: CapitalShip) -> Dictionary:
 				CapitalSection.MAGAZINE: POINT_MAGAZINE}.get(s.kind, POINT_SECTION)
 		var aim: AABB = largest_volume_box(ship.sections, name, s.box, pivots)
 		_point(keys, packed, "section:%s" % name, aim.get_center(), kind, not s.lost(), 0.5 * aim.size)
-	return {"keys": keys, "packed": packed}
+	var aims: PackedVector3Array = CapitalAimPoints.nearest(ship, _places(packed, POINT_LEN))
+	var solid: Dictionary[String, Vector3] = CapitalAimPoints.sections(ship)
+	for k: int in keys.size():
+		if keys[k].begins_with("section:"):
+			var middle := Vector3(packed[k * POINT_LEN], packed[k * POINT_LEN + 1], packed[k * POINT_LEN + 2])
+			var point: Vector3 = solid.get(keys[k].trim_prefix("section:"), aims[k])
+			aims[k] = middle if point.distance_to(middle) < SAME_M else point  # solid there: that very point
+	return {"keys": keys, "packed": packed, "aims": aims}
 
 
 ## Where to aim on section `name`: the box round its largest collision volume (maintainer, 2026-11-29). A section's own box
@@ -147,16 +159,22 @@ static func largest_volume_box(sections: CapitalSections, name: String, fallback
 			continue
 		var offset: Vector3 = pivots.get(entry["piece"], Vector3.ZERO)
 		for v: HitShape in entry["hit_volumes"]:
-			var half: Vector3 = v.half_extents
-			var volume: float = 8.0 * half.x * half.y * half.z
-			if v.kind != HitShape.Kind.BOX:
-				half = Vector3(v.radius, v.half_segment + v.radius, v.radius)
-				volume = PI * v.radius * v.radius * (2.0 * v.half_segment + 4.0 / 3.0 * v.radius)
-			if volume > best_volume:
-				best_volume = volume
-				best = v.transform * AABB(-half, 2.0 * half)
+			var box: Array = volume_box(v)
+			if float(box[1]) > best_volume:
+				best_volume = box[1]
+				best = box[0]
 				best.position += offset
 	return best
+
+
+## Collision volume `v`'s box in its piece's frame and how much it holds, m3: `[AABB, float]`.
+static func volume_box(v: HitShape) -> Array:
+	var half: Vector3 = v.half_extents
+	var volume: float = 8.0 * half.x * half.y * half.z
+	if v.kind != HitShape.Kind.BOX:
+		half = Vector3(v.radius, v.half_segment + v.radius, v.radius)
+		volume = PI * v.radius * v.radius * (2.0 * v.half_segment + 4.0 / 3.0 * v.radius)
+	return [v.transform * AABB(-half, 2.0 * half), volume]
 
 
 ## Which of `mount_names` and `point_keys` still work on `ship`, a byte each (`capital_set_works`).
@@ -202,6 +220,14 @@ static func _point(keys: PackedStringArray, packed: PackedFloat64Array, key: Str
 		half: Vector3) -> void:
 	keys.append(key)
 	packed.append_array([at.x, at.y, at.z, kind, 1.0 if ok else 0.0, half.x, half.y, half.z])
+
+
+# The places of the parts in `packed`, `stride` numbers each.
+static func _places(packed: PackedFloat64Array, stride: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i: int in range(0, packed.size(), stride):
+		out.append(Vector3(packed[i], packed[i + 1], packed[i + 2]))
+	return out
 
 
 static func _vec3(raw: Variant) -> Vector3:

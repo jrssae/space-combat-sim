@@ -337,9 +337,9 @@ Read [17.4 Cycle 3: the AI think rate and nearest-k contacts (T04)](architecture
 
 Read [17.5 The native library (cycle 4, T05)](architecture/performance/harness.md) — section 17.5.
 
-### 17.6 The battle and typical layouts and the stand-ins (T07)
+### 17.6 The battle and typical layouts (T07)
 
-Read [17.6 The battle and typical layouts and the stand-ins (T07)](architecture/performance/harness.md) — section 17.6.
+Read [17.6 The battle and typical layouts (T07)](architecture/performance/harness.md) — section 17.6.
 
 ### 17.7 The hit broad phase and projectile kinds (T08)
 
@@ -824,6 +824,9 @@ Read [22.28 Capital ships keep apart (Q304)](architecture/capital-ships/apart.md
 ### 22.29 A beaten capital retreats first, then jumps (Q305, Q317)
 
 Read [22.29 A beaten capital retreats first, then jumps (Q305, Q317)](architecture/capital-ships/retreat.md) — section 22.29.
+### 22.30 Aim points and the guns the helm aims (Q198, Q288)
+
+Read [22.30 Aim points and the guns the helm aims (Q198, Q288)](architecture/capital-ships/aim-points.md) — section 22.30.
 
 ### 23. Platforms: Windows and other Linux distributions (M9)
 

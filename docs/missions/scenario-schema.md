@@ -228,8 +228,7 @@ Capital ships parked at load, held still.
 | `faction` | str | its hull's | its side |
 | `offset` | vec3 | zero | from the origin |
 | `forward` | vec3 | `[0, 0, -1]` | heading, not zero |
-| `standin` | bool | false | builds the class's stand-in |
-| `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends them in wings once a threat is near (an Omega 32 Starfuries; the catalogue's "carries fighters" column counts cradles, not bays); `false` parks it empty. A shuttle logs a harmless "no muzzles" warning |
+| `hangar` | bool | true | carries the craft in its `data/capitals/loadouts.json` `launches` row and sends them in wings once a threat comes within reach (an Omega 32 Starfuries; the catalogue's "carries fighters" column counts cradles, not bays); `false` parks it empty. A shuttle logs a harmless "no muzzles" warning |
 | `fighters` | int or str | all | fighters aboard; `chance`: from its `chance_fighters` |
 | `helm` | str | `hold` | a helm |
 
@@ -461,7 +460,7 @@ Exactly one of `actor` or `origin`.
 - Player actions (`input_performed` trigger): `main_left`, `main_right`, `retro_left`, `retro_right`, `pitch_up`, `pitch_down`, `yaw_left`, `yaw_right`, `roll_left`, `roll_right`, `strafe_left`, `strafe_right`, `strafe_up`, `strafe_down`, `brake`, `fire`, `toggle_flight_assist`, `autotrack`, `weapon_next`, `target_next`, `target_prev`, `target_ahead`, `toggle_camera`, `camera_look`, `reset_ship`, `pause`, `wing_attack`, `wing_form`, `wing_engage`, `wing_cover`, `toggle_running_lights`, `comms_menu`, `wing_dock`, `wing_form_hold`, `wing_hold`, `subsystem_next`
 - Dialog speakers (`speaker`, `data/dialog/speakers.json`): `control`, `instructor`, `alpha_2`, `alpha_3`, `alpha_4`, `raider_lead`, `civilian`
 - Trigger kinds (`kind`, with the keys each reads): `proximity` (actor, to, radius_m), `area` (actor, centre, radius_m), `timer` (seconds), `destroyed` (names, name, all), `dialog_finished` (line), `input_performed` (action), `arrived` (actor, at, radius_m), `fact` (fact, at_least, below), `targeted` (actor)
-- Carrier classes (`carrier.class`): `cruiser`, `destroyer`, `carrier`, `strike_carrier`
+- Carrier classes (`carrier.class`): `strike_carrier`
 - Carrier ends (`carrier.then`): `depart`, `stay`
 - Carrier arrivals (`carrier.arrival`): `docked`, `beside`
 - Carrier tactics options (`carrier`, with defaults): `arrival` (beside), `standoff_m` (2500.0), `recall_left` (3), `fighter_return_hull` (0.2), `retreat_hull` (0.5), `wait_s` (90.0), `raid_s` (0.0), `flee_mps` (60.0), `grid_margin_m` (2000.0), `wing_keepout_m` (4000.0), `wing_size` (2), `wing_span_m` (1500.0), `watch_m` (15000.0), `weave_mps` (12.0), `weave_period_s` (90.0), `attack_memory_s` (15.0), `danger_weight` (4.0)

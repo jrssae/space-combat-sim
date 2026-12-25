@@ -1,4 +1,4 @@
-// The core's own bolts (M4-T35, docs/architecture.md 17.13): the bolt table's front rows are the core's, added by the cannon kernel and the stand-ins, stepped by `bolt_kernels::expire` and `advance` once a tick between the
+// The core's own bolts (M4-T35, docs/architecture.md 17.13): the bolt table's front rows are the core's, added by the cannon kernel, stepped by `bolt_kernels::expire` and `advance` once a tick between the
 // cannons and the hit resolver, spent by the resolver and dropped at the tick's end. The rows read from nodes (beams and
 // missiles, which still have one) follow them at each sync point.
 use std::time::Instant;
@@ -60,7 +60,7 @@ impl ScsSimCore {
 
 #[godot_api(secondary)]
 impl ScsSimCore {
-    /// Adds a bolt row (a stand-in's gun bolt, a test's) and returns its id: `kind` is `SimCore.KIND_*` or its name,
+    /// Adds a bolt row (a test's) and returns its id: `kind` is `SimCore.KIND_*` or its name,
     /// `look` the renderer's look index (`LOOK_NONE` for none), `lifetime_s` from `now_s`.
     #[func]
     #[allow(clippy::too_many_arguments)]

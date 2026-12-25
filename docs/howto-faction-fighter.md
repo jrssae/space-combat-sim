@@ -140,8 +140,8 @@ reversed Sky Serpent (Q112).
     notes. The fighter is not complete without it.
     **A capital** (the capital recipe's section 12) fills `guns` with every loadout weapon and `interceptors` with every battery,
     by weapon id, plus `launch`, `bay_doors`, `death` and `breakup`. `explosion_capital` is the capitals' blast for `death`.
-    Some of its parts have no event that plays them yet: its
-    engines, launches, bay doors and break-up (`CAPITAL_UNWIRED`) and its beams, missiles and torpedoes (`WIRED_GUN_KINDS`).
+    `CapitalSounds` plays the launches, bay doors and break-up. Some parts have no event that plays them yet: its
+    engines (`CAPITAL_UNWIRED`) and its beams, missiles and torpedoes (`WIRED_GUN_KINDS`).
     They stay `none`; to give one a sound, write its hook in `src/audio/audio_director.gd` and take it off those lists first,
     or the test refuses it (a sound on a part nothing plays is never heard). Skip what the hull lacks and say so in one line.
 13. **The maintainer's final confirmation.** Show the maintainer the comparison sheet, the balance numbers, the sounds' A/B OK

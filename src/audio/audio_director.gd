@@ -9,7 +9,8 @@ extends Node3D
 ## guns (`gun_light`, `gun_medium`, `gun_railgun`, `gun_heavy` by `GunSounds`), the grid's light turrets (`grid_light_pulse`),
 ## the interceptors' pulse (`interceptor_fire`), hits (`hit_hull`), destruction (`explosion`; a capital's
 ## `explosion_capital` where its `death` slot names it; a mine's own `mine_detonate`, M7-T64), the player's hull below 25 %
-## (`warning_beep`, repeating) and a new selection (`target_blip`). `hit_hull`,
+## (`warning_beep`, repeating) and a new selection (`target_blip`); a capital's launches, bay doors and break-up are
+## `CapitalSounds`'. `hit_hull`,
 ## `grid_light_pulse`, `mine_detonate`, `warning_beep`, `target_blip` and the squelches are ElevenLabs sounds (`docs/third-party.md`).
 ##
 ## Which of these a hull plays is its own choice (M10-T123): the `sounds` block of its catalogue entry (`HullSounds`), the
@@ -48,6 +49,7 @@ const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_
 const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst"]
 const BUS: StringName = AudioBuses.SFX  ## the bus the 3D voices and the engines play on
 const VOICES: int = 16
+const VOICE_RANGE_M: float = 6000.0  ## a 3D voice is not heard beyond this
 const UI_VOICES: int = 4
 const WARNING_HULL: float = 0.25
 const WARNING_INTERVAL_S: float = 1.5
@@ -67,10 +69,11 @@ var _played: Dictionary = {}  # StringName -> times played (tests and the consol
 var _loops: Dictionary = {}  # StringName -> a looping copy of the stream
 ## Engine-voice work of the last frame (tests, console): voices stepped and applied, and their ships checked and read.
 var engine_frame_work: int = 0
-## Shots that took a voice and shots skipped as out of earshot (work-count readouts, tests).
+## Shots and capitals' event sounds that took a voice, and those skipped as out of earshot (work-count readouts, tests).
 var shots_played: int = 0
 var shots_culled: int = 0
 var _engines := EngineAudio.new()
+var _capitals := CapitalSounds.new(self)
 
 
 func _ready() -> void:
@@ -86,7 +89,7 @@ func _ready() -> void:
 		voice.name = "Voice%d" % i
 		voice.bus = BUS
 		voice.unit_size = SoundMix.UNIT_SIZE_M[&"shot"]
-		voice.max_distance = 6000.0
+		voice.max_distance = VOICE_RANGE_M
 		voice.add_to_group(WorldFrame.SHIFTABLE_GROUP)
 		add_child(voice)
 		_voices.append(voice)
@@ -108,7 +111,7 @@ func _ready() -> void:
 		&"engine_sounding": {"get": engine_voices_sounding, "doc": "Engine voices playing now"},
 		&"engine_frame_work": {"get": func() -> int: return engine_frame_work,
 				"doc": "Engine voices and voiced ships touched in the last frame"},
-		&"shots_culled": {"get": func() -> int: return shots_culled, "doc": "Gun shots skipped as beyond earshot"},
+		&"shots_culled": {"get": func() -> int: return shots_culled, "doc": "Gun shots and capitals' event sounds skipped as beyond earshot"},
 		&"tails_fading": {"get": tails_fading, "doc": "Voices fading out as a ship's cut-off shot (T87)"},
 		&"master_peak_db": {"get": bus_peak_db.bind(AudioBuses.MASTER),
 				"doc": "Master bus peak now, dBFS (the limiter holds it under %.1f)" % SoundMix.LIMITER_CEILING_DB},
@@ -215,11 +218,12 @@ func _update_tails(delta: float) -> void:
 			_voices[index].volume_db = _voice_level_db[index] + _tails.gain_db(index)
 
 
-## Plays a gun's shot like `play`, unless it is beyond `ShotCull.SOUND_RANGE_M` of the listener: a shot that far cannot be heard,
+## Plays a gun's shot like `play`, unless it is beyond `range_m` of the listener: a shot that far cannot be heard,
 ## so it takes no voice (M5-T37, review L6). Returns the voice, or null when culled or not loaded.
-func play_shot(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, owner: int = 0) -> AudioStreamPlayer3D:
+func play_shot(sound_name: StringName, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, owner: int = 0,
+		range_m: float = ShotCull.SOUND_RANGE_M) -> AudioStreamPlayer3D:
 	var from: Variant = ShotCull.listener(self)
-	if from != null and not ShotCull.within(from as Vector3, at, ShotCull.SOUND_RANGE_M):
+	if from != null and not ShotCull.within(from as Vector3, at, range_m):
 		shots_culled += 1
 		return null
 	shots_played += 1
@@ -345,7 +349,8 @@ func _on_setting_changed(key: StringName, value: Variant) -> void:
 # --- hooks -------------------------------------------------------------------------------------------------------------
 
 
-## Wires the combat events: hits, explosions, the player's warnings and target blip.
+## Wires the combat events: hits, explosions, the capitals' launches, bay doors and break-ups, the player's warnings and
+## target blip.
 func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_player: Combatant) -> void:
 	if resolver != null:
 		resolver.hit_resolved.connect(func(info: HitInfo) -> void: play(&"hit_hull", info.point, 0.0, randf_range(0.92, 1.08)))
@@ -361,6 +366,7 @@ func connect_combat(resolver: HitResolver, destruction: DestructionDirector, p_p
 			var hull: StringName = (cap as CapitalShip).type_id if cap is CapitalShip else &""
 			play(HullSounds.sound(hull, "death", &""), destruction.last_blast_position))
 		destruction.mine_exploded.connect(func(at: Vector3) -> void: play(&"mine_detonate", at))
+		_capitals.connect_to(destruction)
 	follow_player(p_player)
 
 

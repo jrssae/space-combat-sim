@@ -97,7 +97,9 @@ func test_a_part_no_event_plays_stays_none_until_its_hook_is_written() -> void:
 	for slot: String in ["launch", "bay_doors", "breakup"]:
 		var block: Dictionary = _block(OMEGA)
 		block[slot] = "explosion"
-		assert_true(_has_line(HullSounds.problems(block, HullSounds.parts_of(OMEGA), known), "%s: no event plays it yet" % slot), slot)
+		assert_eq(HullSounds.problems(block, HullSounds.parts_of(OMEGA), known), PackedStringArray(), "%s has its hook" % slot)
+		block[slot] = "no_such_sound"
+		assert_true(_has_line(HullSounds.problems(block, HullSounds.parts_of(OMEGA), known), "missing sound no_such_sound"), slot)
 	var engine: Dictionary = _block(OMEGA)
 	engine["engine"]["main"] = "main_burst"
 	assert_true(_has_line(HullSounds.problems(engine, HullSounds.parts_of(OMEGA), known), "engine.main: no event plays it yet"))
@@ -111,7 +113,7 @@ func test_a_part_no_event_plays_stays_none_until_its_hook_is_written() -> void:
 
 # The rules every hull played by before its block (M10-T87 and earlier): a ship's fixed gun by its faction, its turrets,
 # its engine voices and its explosion; a capital's bolt guns by weapon (`GunSounds`), its batteries' pulse, and silence for
-# its death, engines and every part no event played. A capital given its death sound since is in `CAPITAL_DEATHS`.
+# its death, engines and every other part (its launches, bay doors and break-up have hooks and no sound yet). A capital given its death sound since is in `CAPITAL_DEATHS`.
 func test_every_hull_sounds_as_it_did_before_its_block() -> void:
 	var catalog: ShipCatalogData = ShipCatalog.data()
 	var compared: int = 0

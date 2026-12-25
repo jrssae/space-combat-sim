@@ -1,6 +1,6 @@
 extends GutTest
-## Every other hull textured (M4-T30d): a nav buoy, a raider's break-up chunk, a capital and the station draw their textured meshes;
-## a capital switches between the box and the textured hull; the station's drum turns; a far dot takes its colour from the
+## Every other hull textured (M4-T30d): a nav buoy, a raider's break-up chunk and the station draw their textured meshes;
+## the station's drum turns; a far dot takes its colour from the
 ## manifest's `mean_albedo`.
 
 const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh and import first"
@@ -62,40 +62,11 @@ func test_a_raider_chunk_draws_its_mesh_on_the_parents_materials() -> void:
 	assert_lt(drawn[0].mesh.get_faces().size(), parent.get_faces().size())
 
 
-func test_a_capital_draws_its_textured_box() -> void:
-	var cap: CapitalStandin = CapitalStandin.create(&"destroyer", Factions.EARTH_ALLIANCE, "CAP 1", Vector3.ZERO)
-	world.spawn(cap, world.to_universe(Vector3(0.0, 0.0, -1500.0)))
-	cap.set_look(CapitalStandin.LOOK_MESH)
-	var piece: RenderPiece = cap.hull_piece()
-	assert_not_null(piece, GEN_ASSETS_HINT)
-	if piece == null:
-		return
-	assert_true(piece.is_mesh_shown())
-	assert_eq(_textured_instances(cap).size(), 1)
-	assert_eq(piece.mesh().get_aabb().size.round(), Vector3(110.0, 70.0, 600.0))
-	assert_false((cap.get_node(^"HullMesh") as Node3D).visible)
-
-
-func test_a_capital_takes_the_box_or_the_textured_mesh_look() -> void:
-	var cap: CapitalStandin = CapitalStandin.create(&"cruiser", Factions.EARTH_ALLIANCE, "CAP 1", Vector3.ZERO)
-	world.spawn(cap, world.to_universe(Vector3(0.0, 0.0, -800.0)))
-	assert_eq(cap.look, CapitalStandin.LOOK_BOX)
-	cap.set_look(CapitalStandin.LOOK_MESH)
-	var piece: RenderPiece = cap.hull_piece()
-	assert_not_null(piece, GEN_ASSETS_HINT)
-	if piece == null:
-		return
-	assert_false((cap.get_node(^"HullMesh") as Node3D).visible)
-	assert_true(piece.is_mesh_shown())
-	assert_eq(piece.mesh().get_aabb().size.round(), Vector3(60.0, 40.0, 300.0))
-	cap.set_look(CapitalStandin.LOOK_BOX)
-	assert_true((cap.get_node(^"HullMesh") as Node3D).visible)
-	assert_false(piece.visible)
-
-
 func test_the_station_draws_both_pieces_textured() -> void:
-	var station := StationStandin.new()
-	assert_true(station.build(), GEN_ASSETS_HINT)
+	var station: StationPieces = StationPieces.create()
+	assert_not_null(station, GEN_ASSETS_HINT)
+	if station == null:
+		return
 	world.spawn(station, world.to_universe(Vector3(0.0, 0.0, -6000.0)))
 	var sections: int = 0
 	for piece: RenderPiece in [station.frame_piece, station.drum_piece]:
@@ -124,8 +95,10 @@ func test_a_far_dot_takes_the_manifests_mean_albedo() -> void:
 
 
 func test_the_station_drum_turns_about_its_long_axis() -> void:
-	var station := StationStandin.new()
-	assert_true(station.build(), GEN_ASSETS_HINT)
+	var station: StationPieces = StationPieces.create()
+	assert_not_null(station, GEN_ASSETS_HINT)
+	if station == null:
+		return
 	world.spawn(station, world.to_universe(Vector3(0.0, 0.0, -3000.0)))
 	await get_tree().process_frame
 	assert_true(station.frame_piece.is_mesh_shown())
@@ -135,4 +108,4 @@ func test_the_station_drum_turns_about_its_long_axis() -> void:
 	await get_tree().process_frame
 	assert_gt(before.z.dot(station.drum_pivot.basis.z), 0.999, "turns about its long axis")
 	assert_ne(before.x, station.drum_pivot.basis.x, "the drum turns")
-	assert_almost_eq(station.length_m, 20549.5, 1.0, "the reference model's length")
+	assert_almost_eq(float(MeshAssets.read_manifest(Station.ASSET_ID).get("length_m", 0.0)), 20549.5, 1.0, "the reference model's length")

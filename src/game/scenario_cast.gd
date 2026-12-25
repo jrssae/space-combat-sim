@@ -53,31 +53,24 @@ func spawn_capitals() -> void:
 			label = ShipCatalog.entry_text(type, "name").to_upper()
 		var at: UniversePos = anchor.plus_local(entry["offset"])
 		var basis: Basis = ScenarioLoader.basis_facing(entry["forward"])
-		var cap: CapitalBody = null
-		if bool(entry["standin"]):
-			cap = (world.get_node(^"Standins") as StandinDirector).add_capital(StringName(ShipCatalog.entry_text(type, "capital_class")), faction, label, at, basis,
-					world.rest_velocity())
-		else:
-			var made: CapitalShip = CapitalShip.create(type, faction, label, world.rest_velocity())
-			if made != null:
-				world.spawn(made, at, basis)
-				if StringName(entry.get("helm", ScenarioLoader.HELM_HOLD)) != ScenarioLoader.HELM_FREE:
-					made.set_course(Vector3.ZERO, world.rest_velocity())  # held still; `helm: free` leaves it to its brain
-				if not bool(entry.get("hangar", true)):  # a parked line-up ship carries no craft (full by default)
-					if made.hangar != null:
-						made.hangar.empty()
-					var complement: CarrierComplement = CarrierComplement.of(made)
-					if complement != null:
-						complement.empty()
-				elif made.hangar != null:
-					var fighters: int = HangarRules.chance_fighters(type, hash([_services.scenario_seed, label, entry["offset"]])) \
-							if entry["fighters"] is String else int(entry["fighters"])
-					if fighters != FleetData.ALL_FIGHTERS:
-						made.hangar.wings.keep_fighters(fighters)
-				cap = made
+		var cap: CapitalShip = CapitalShip.create(type, faction, label, world.rest_velocity())
 		if cap == null:
 			push_warning("Main: capital %s could not be built" % type)
 			continue
+		world.spawn(cap, at, basis)
+		if StringName(entry.get("helm", ScenarioLoader.HELM_HOLD)) != ScenarioLoader.HELM_FREE:
+			cap.set_course(Vector3.ZERO, world.rest_velocity())  # held still; `helm: free` leaves it to its brain
+		if not bool(entry.get("hangar", true)):  # a parked line-up ship carries no craft (full by default)
+			if cap.hangar != null:
+				cap.hangar.empty()
+			var complement: CarrierComplement = CarrierComplement.of(cap)
+			if complement != null:
+				complement.empty()
+		elif cap.hangar != null:
+			var fighters: int = HangarRules.chance_fighters(type, hash([_services.scenario_seed, label, entry["offset"]])) \
+					if entry["fighters"] is String else int(entry["fighters"])
+			if fighters != FleetData.ALL_FIGHTERS:
+				cap.hangar.wings.keep_fighters(fighters)
 		cap.set_meta(&"line_up_type", type)
 		scenario_capitals.append(cap)
 

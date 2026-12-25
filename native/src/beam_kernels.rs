@@ -9,7 +9,7 @@ use godot::builtin::{Basis, Vector3};
 use crate::crossing_kernels::{self as cross_k, Aimed, Crossing, PilotsCrossing};
 use crate::friend_lane::{Asker, FriendLane, Sides, Wait, enters_body};
 use crate::on_trigger::{FireOrder, OnTrigger};
-use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
+use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows, Surface};
 use crate::stealth;
 use crate::surface::{into_body, sweep};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
@@ -195,12 +195,12 @@ pub struct Owner {
     pub fire: FireOrder,
 }
 
-/// A beam landed this tick: the emitter, the hull row, where, the surface volume it entered (-1 for a sphere), and the
-/// hull points.
+/// A beam landed this tick: the emitter, the hull (`Rows::hull_at`'s index: a row, or a far capital's rotating section), where,
+/// the surface volume it entered (-1 for a sphere), and the hull points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BeamHit {
     pub beam: u32,
-    pub row: u32,
+    pub hull: u32,
     pub point: Vector3,
     pub volume: i32,
     pub damage: f64,
@@ -357,7 +357,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                 }
             }
             READY => {
-                if !own_hull && !ceased && b.target != 0 && on_target(world, &basis, from, b) {
+                if !own_hull && !ceased && b.target != 0 && on_target(world, &basis, from, b, aim) {
                     if friend_in_line(b, lane, owner, world, r, &basis, from) {
                         hold(b, lane, owner, world, r, &basis, from, &others);
                         continue;
@@ -383,7 +383,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
                         hit: false,
                     });
                     // Charged, a locked beam waits for its ship's helm to bring its line onto the target.
-                    let on_line = !own_hull && (b.crossing.is_none() || on_target(world, &basis, from, b));
+                    let on_line = !own_hull && (b.crossing.is_none() || on_target(world, &basis, from, b, aim));
                     if b.timer <= TIMER_EPS && on_line {
                         if friend_in_line(b, lane, owner, world, r, &basis, from) {
                             hold(b, lane, owner, world, r, &basis, from, &others);
@@ -568,7 +568,7 @@ fn fire<F: Fn(i64) -> Option<usize>>(
     draws: &mut Vec<BeamDraw>,
 ) {
     let dir = normalized(xform(basis, b.aim));
-    let found = first_hull(
+    let found = first_met(
         world.rows,
         world.hull_rows,
         &owner.bodies,
@@ -577,11 +577,11 @@ fn fire<F: Fn(i64) -> Option<usize>>(
         b.spec.range_m,
     );
     let to = match found {
-        Some((row, t, volume)) => {
+        Some((hull, t, volume)) => {
             let point = add(from, scale(dir, t as f32));
             hits.push(BeamHit {
                 beam: i as u32,
-                row,
+                hull,
                 point,
                 volume,
                 damage,
@@ -621,31 +621,12 @@ pub fn first_hull(
         if j >= rows.positions.len() || !can_block(rows, j) || own.contains(&rows.body_ids[j]) {
             continue;
         }
-        let rel = sub(rows.positions[j], from);
-        let along = f64::from(dot(rel, dir));
         let radius = rows.radii[j];
-        if along + radius < 0.0 || along - radius > best_t {
+        let Some((along, off)) = passes_sphere(rows.positions[j], radius, from, dir, best_t) else {
             continue;
-        }
-        let off = f64::from(length(sub(rel, scale(dir, along as f32))));
-        if off > radius {
-            continue;
-        }
+        };
         let met = if let Some(s) = rows.surface(j) {
-            // Only the stretch of the line inside the hull's bounding sphere can meet its volumes.
-            let (t0, t1) = ((along - radius).max(0.0), (along + radius).min(best_t));
-            let (basis, origin) = (&rows.bases[j], rows.positions[j]);
-            let (a, b) = (
-                add(from, scale(dir, t0 as f32)),
-                add(from, scale(dir, t1 as f32)),
-            );
-            sweep(
-                s,
-                into_body(basis, origin, a),
-                into_body(basis, origin, b),
-                0.0,
-            )
-            .map(|(f, k)| (t0 + f * (t1 - t0), k as i32))
+            surface_entry(s, &rows.bases[j], rows.positions[j], radius, along, from, dir, best_t)
         } else {
             sphere_entry(along, off, radius * SPHERE_FACTOR).map(|t| (t, -1))
         };
@@ -657,6 +638,47 @@ pub fn first_hull(
         }
     }
     best
+}
+
+/// `first_hull` with the rotating sections of the tier's capitals, which have no row: the index is `Rows::hull_at`'s.
+pub fn first_met(rows: &Rows, hull_rows: &[u32], own: &[i64], from: Vector3, dir: Vector3, range_m: f64) -> Option<(u32, f64, i32)> {
+    let mut best = first_hull(rows, hull_rows, own, from, dir, range_m);
+    for (index, piece) in rows.far_pieces().filter(|(_, p)| !own.contains(&p.body)) {
+        let best_t = best.map_or(range_m, |(_, t, _)| t);
+        if let Some((t, volume)) = piece_entry(&piece, from, dir, best_t)
+            && t < best_t
+        {
+            best = Some((index, t, volume));
+        }
+    }
+    best
+}
+
+// How far along the line from `from` along unit `dir` a sphere's centre lies and how far off it, or none when the line misses it
+// or meets it only behind or past `best_t`.
+fn passes_sphere(centre: Vector3, radius: f64, from: Vector3, dir: Vector3, best_t: f64) -> Option<(f64, f64)> {
+    let rel = sub(centre, from);
+    let along = f64::from(dot(rel, dir));
+    if along + radius < 0.0 || along - radius > best_t {
+        return None;
+    }
+    let off = f64::from(length(sub(rel, scale(dir, along as f32))));
+    if off > radius { None } else { Some((along, off)) }
+}
+
+// Where the line enters surface `s` of a body at `basis`, `origin`, whose bounding sphere's centre lies `along` it, and the volume.
+#[allow(clippy::too_many_arguments)]
+fn surface_entry(s: &Surface, basis: &Basis, origin: Vector3, radius: f64, along: f64, from: Vector3, dir: Vector3, best_t: f64) -> Option<(f64, i32)> {
+    // Only the stretch of the line inside the hull's bounding sphere can meet its volumes.
+    let (t0, t1) = ((along - radius).max(0.0), (along + radius).min(best_t));
+    let (a, b) = (add(from, scale(dir, t0 as f32)), add(from, scale(dir, t1 as f32)));
+    sweep(s, into_body(basis, origin, a), into_body(basis, origin, b), 0.0).map(|(f, k)| (t0 + f * (t1 - t0), k as i32))
+}
+
+// Where the line enters a far capital's rotating section no farther than `best_t`, and the volume.
+fn piece_entry(p: &Piece<'_>, from: Vector3, dir: Vector3, best_t: f64) -> Option<(f64, i32)> {
+    let (along, _) = passes_sphere(p.origin, p.surface.reach, from, dir, best_t)?;
+    surface_entry(p.surface, p.basis, p.origin, p.surface.reach, along, from, dir, best_t)
 }
 
 // Where a line first enters a sphere whose centre lies `along` the line and `off` from it, or none when it misses or the
@@ -852,6 +874,7 @@ fn line_meets<F: Fn(i64) -> Option<usize>>(world: &BeamWorld<'_, F>, j: usize, f
     let meets = |k: usize| first_hull(rows, &[k as u32], &[], from, dir, range_m).is_some();
     let hull = rows.body_ids[j];
     meets(j)
+        || rows.far_pieces().any(|(_, p)| p.surface.named_by == hull && piece_entry(&p, from, dir, range_m).is_some())
         || rows.surfaces.as_ref().is_some_and(|all| {
             all.iter()
                 .any(|(&body, piece)| piece.named_by == hull && body != hull && (world.row_of)(body).is_some_and(&meets))
@@ -881,13 +904,14 @@ fn target_dir<F: Fn(i64) -> Option<usize>>(
     Some(normalized(xform_inv(basis, rel)))
 }
 
-// Whether emitter `b`'s aim lies within its gate of its target: half a degree, or the angle half the target's size subtends;
-// a locked beam's when its line really meets the target.
+// Whether emitter `b` lies on its target: within half a degree of the point `aim` it is told to hit there; without one, within
+// half a degree of its middle or the angle half its size subtends; a locked beam when its line really meets the target.
 fn on_target<F: Fn(i64) -> Option<usize>>(
     world: &BeamWorld<'_, F>,
     basis: &Basis,
     from: Vector3,
     b: &Beam,
+    aim: Option<Vector3>,
 ) -> bool {
     let Some(j) = (world.row_of)(b.target) else {
         return false;
@@ -895,10 +919,12 @@ fn on_target<F: Fn(i64) -> Option<usize>>(
     if b.crossing.is_some() {
         return line_meets(world, j, from, normalized(xform(basis, b.aim)), b.spec.range_m);
     }
-    let rel = sub(world.rows.positions[j], from);
-    let d = f64::from(length(rel)).max(1e-6);
-    let gate = GATE_MIN_RAD.max(libm::atan(0.5 * world.rows.radii[j] * SPHERE_FACTOR / d));
-    let want = normalized(xform_inv(basis, rel));
+    let Some(want) = target_dir(world, basis, from, b.target, aim) else {
+        return true; // it stands in the target
+    };
+    let d = f64::from(length(sub(world.rows.positions[j], from))).max(1e-6);
+    let size = if aim.is_some() { 0.0 } else { libm::atan(0.5 * world.rows.radii[j] * SPHERE_FACTOR / d) };
+    let gate = GATE_MIN_RAD.max(size);
     libm::acos(f64::from(dot(b.aim, want)).clamp(-1.0, 1.0)) <= gate
 }
 

@@ -58,8 +58,8 @@ func _ready() -> void:
 # every map as imported (compressed, with mipmaps).
 func _measure_maps() -> void:
 	var before: int = _vram_bytes()
-	var manifest: Dictionary = MeshAssets.read_manifest(StationStandin.ASSET_ID)
-	var dir: String = ShipSpec.ASSET_ROOT.path_join(StationStandin.ASSET_ID)
+	var manifest: Dictionary = MeshAssets.read_manifest(Station.ASSET_ID)
+	var dir: String = ShipSpec.ASSET_ROOT.path_join(Station.ASSET_ID)
 	var held: Array[Mesh] = []
 	var bytes: int = 0
 	var seen: Dictionary = {}
@@ -119,7 +119,7 @@ func _start() -> void:
 		print("[station_sheet] the station is not generated")
 		get_tree().quit(1)
 		return
-	_origin_z = float((MeshAssets.read_manifest(StationStandin.ASSET_ID).get("centroid_offset", [0.0, 0.0, 4000.0]) as Array)[2])
+	_origin_z = float((MeshAssets.read_manifest(Station.ASSET_ID).get("centroid_offset", [0.0, 0.0, 4000.0]) as Array)[2])
 	_station.set_spinning(false)  # the arms stay where the shots expect them
 	_station.set_drum_angle(0.0)
 	_station.set_process(false)
@@ -310,11 +310,11 @@ func _set_doors(shares: Array) -> void:
 
 # Every hardpoint as a small unlit ball on the piece that carries it, coloured by kind (M7-T05's marker sheet).
 func _build_markers() -> void:
-	var hp: StationHardpoints = StationHardpoints.from_manifest(MeshAssets.read_manifest(StationStandin.ASSET_ID))
+	var hp: StationHardpoints = StationHardpoints.from_manifest(MeshAssets.read_manifest(Station.ASSET_ID))
 	if not hp.valid:
 		print("[station_sheet] hardpoints: %s" % hp.error)
 		return
-	var layout_error: String = hp.use_grid_layout(StationStandin.ASSET_ID)
+	var layout_error: String = hp.use_grid_layout(Station.ASSET_ID)
 	if not layout_error.is_empty():
 		print("[station_sheet] grid mounts: %s" % layout_error)
 	for m: Dictionary in hp.grid_mounts:

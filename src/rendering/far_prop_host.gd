@@ -26,17 +26,11 @@ var station_place: UniversePos = null
 var _view_prop: Node3D = null
 
 
-## Gives the station (a `Station`, or the bench's `StationStandin`) its far drawing: both pieces' visuals shrunk together, then
+## Gives the station its far drawing: both pieces' visuals shrunk together, then
 ## a dot; its bodies never move. Call after `build()`, before it is spawned. Null when its asset has no far section.
-static func dress_station(prop: Node3D, range_m: float = STATION_RANGE_M) -> FarProp:
-	var asset_id: String = (prop as Station).asset_id if prop is Station else StationStandin.ASSET_ID
-	var manifest: Dictionary = MeshAssets.read_manifest(asset_id)
-	var visuals: Array[Node3D] = []
-	if prop is Station:
-		visuals = (prop as Station).far_visuals()
-	elif prop is StationStandin:
-		visuals = [(prop as StationStandin).frame_piece, (prop as StationStandin).drum_pivot] as Array[Node3D]
-	return FarProp.attach(prop, visuals, manifest.get("far", {}), FarProp.albedo_of(manifest), range_m, "STATION")
+static func dress_station(prop: Station, range_m: float = STATION_RANGE_M) -> FarProp:
+	var manifest: Dictionary = MeshAssets.read_manifest(prop.asset_id)
+	return FarProp.attach(prop, prop.far_visuals(), manifest.get("far", {}), FarProp.albedo_of(manifest), range_m, "STATION")
 
 
 func _ready() -> void:

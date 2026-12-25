@@ -14,7 +14,7 @@ extends RefCounted
 ## in a flash, shrunk, and grows to its whole size by the mouth (M6-T22, `VortexTransits`).
 const ARRIVALS: Array[StringName] = [&"none", &"jump", &"gate"]
 ## Which way a `jump` arrival comes (M6-T23, `JumpCapability`): only a jump-capable ship opens its own point (`own`, the
-## default); any other comes `via` the gate or behind a carrier (`CarrierJumps`: a capital stand-in opens the point and it comes
+## default); any other comes `via` the gate or behind a carrier (`CarrierJumps`: a strike carrier opens the point and it comes
 ## out with it). `arrival: "gate"` is the same as `via: "gate"`.
 const VIA_OWN: StringName = &""
 const VIA_GATE: StringName = &"gate"

@@ -120,10 +120,10 @@ impl ScsSimCore {
         for (k, body_id) in self.tier.body_ids.iter().enumerate() {
             rows.flags[tier_base + k] |= self.disguise_bits(*body_id);
         }
-        // The tier's capitals keep their rotating sections: a far shot meets them where they stand.
+        // The tier's capitals keep their rotating sections: a shot meets them where they stand.
         for i in (0..self.tier.len()).filter(|&i| self.tier.roles[i] == ROLE_SURFACE) {
             let hull = (self.tier.bases[i], self.tier.positions[i]);
-            self.rotors.far_parts(self.tier.body_ids[i], &hull, &mut rows.far_parts);
+            self.rotors.far_parts(self.tier.body_ids[i], &hull, self.tier.velocities[i], &mut rows.far_parts);
         }
         rows.far_parts.sort_unstable_by_key(|p| p.body);
         // A tier ship's selection is its own: its brain sees what it holds, as a near brain does.

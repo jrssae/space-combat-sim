@@ -183,12 +183,12 @@ impl Rotors {
         self.of_mut(ship).iter_mut().for_each(|r| r.turn_on(dt));
     }
 
-    /// Appends the rotating sections of ship `ship`, a tier row at `hull`: what a far shot can meet beside its hull. Its turning
-    /// guns are left out: their aim out there is not kept up.
-    pub fn far_parts(&self, ship: i64, hull: &Pose, out: &mut Vec<FarPart>) {
+    /// Appends the rotating sections of ship `ship`, a tier row at `hull` flying at `velocity`: what a shot can meet beside its hull.
+    /// Its turning guns are left out: their aim out there is not kept up.
+    pub fn far_parts(&self, ship: i64, hull: &Pose, velocity: Vector3, out: &mut Vec<FarPart>) {
         out.extend(self.of(ship).iter().filter(|r| r.stand.is_none() && !r.folded).map(|r| {
             let (basis, origin) = r.pose(hull);
-            FarPart { body: r.body, hull: r.hull, basis, origin }
+            FarPart { body: r.body, hull: r.hull, basis, origin, velocity }
         }));
     }
 }

@@ -64,11 +64,13 @@ if d.get("missing"):
     print("| %d | run died | | | | | | | | fail |" % d["n"]); print("0 0"); print("the run died without a report"); sys.exit()
 s, ms = d["stages"], lambda us: "%.2f" % (us / 1000.0)
 mean = lambda k: s.get(k, {}).get("mean_us", 0.0)
+parts = d.get("weapons", {}).get("parts_us", {})
+weapons = parts.get("guns", 0.0) + parts.get("beams", 0.0)  # the far capitals' rolls are inside the guns' step
 ok = d["verdict"]["pass"]
 fps = d["ticks"] / d["wall_s"] if d.get("wall_s", 0) > 0 else 0.0
 print("| %d | %.1f | %s | %s | %s | %s | %s | %s | %s | %s |" % (d["n"], fps, ms(s["tick"]["median_us"]), ms(s["tick"]["p99_us"]),
       ms(d["rebase"]["tick_max_us"]) if d["rebase"]["count"] else "none", ms(mean("targeting")), ms(mean("ai")),
-      ms(mean("resolvers")), ms(mean("standins")), "pass" if ok else "fail" + (" (cut short)" if d.get("aborted") else "")))
+      ms(mean("resolvers")), ms(weapons), "pass" if ok else "fail" + (" (cut short)" if d.get("aborted") else "")))
 print("%d %d" % (round(fps * 10), 1 if ok else 0))
 print("; ".join(d["verdict"]["failures"]) or "none")
 EOF
@@ -112,7 +114,7 @@ ramp() {
         echo
         echo "## ${layout}"
         echo
-        echo "| N | FPS | tick median ms | p99 ms | worst rebase tick ms | targeting ms | ai ms | resolvers ms | stand-ins ms | budget |"
+        echo "| N | FPS | tick median ms | p99 ms | worst rebase tick ms | targeting ms | ai ms | resolvers ms | capital weapons ms | budget |"
         echo "|---|---|---|---|---|---|---|---|---|---|"
     } | tee -a "${REPORT}"
     for n in "${NS[@]}"; do

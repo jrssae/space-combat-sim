@@ -5,8 +5,12 @@ extends RefCounted
 ## wave at the start, the rest in later waves during the warm-up, which the runner stretches until the last wave is in, so the
 ## measured window holds the whole battle. A capital opens its own point and its riders come out of it; the fighter groups with
 ## no capital come through the battle's jumpgate. The report's `arrivals` (`summary`) gives the points and the waves.
-## `arrive=placed` puts every ship in place at the start instead (the comparison); a `hull=` run's real capitals are placed. A
-## `hull=mix` run takes every ship's type from its plan entry (`BenchFleet`), and `fleet_problem` says when a ship in play is not real.
+## `arrive=placed` puts every ship in place at the start instead (the comparison), as a `hull=` run does. A `hull=mix` run takes
+## every ship's type from `BenchFleet`, and `fleet_problem` says when a ship of it is not in play.
+##
+## The capitals are real ships (`CapitalShip`) with empty hangars, held on their cruise into the fight and invulnerable while
+## the run is on. While it is, each carrier of the sides' own fleets takes one fighter of its side back every `LAUNCH_PERIOD_S` and sends it
+## out below its keel, so the pool's release and acquire run in play and N holds.
 
 ## The battle's jumpgate, for the fighter groups with no capital to bring them: this far below the first fight, facing
 ## up into the battle. Past the low-attention tier's reach from the player (10 km and its 10 % hysteresis, with 3 km to spare)
@@ -20,8 +24,11 @@ const RIDERS_PER_TICK: int = 8
 ## Ships of one wave come out of the gate on a spiral this far apart, m, at most `GATE_SLOTS` before it starts over.
 const GATE_SPACING_M: float = 35.0
 const GATE_SLOTS: int = 300
-## A carrier's launch leaves its bay this much faster than the carrier, along its nose, m/s.
+## A carrier's launch comes out this far below its keel, this much faster than the carrier along its nose, m/s.
+const BAY_DROP_M: float = 40.0
 const LAUNCH_MPS: float = 80.0
+## A carrier launches this often, s; the carriers' first launches are spread over one period.
+const LAUNCH_PERIOD_S: float = 5.0
 
 ## The battle's jump points, made at the first battle that arrives through them and kept.
 var jumps: JumpPointPool = null
@@ -33,10 +40,12 @@ var gate: Jumpgate = null
 var wave_points: int = JumpPointPool.MAX_POINTS
 ## Ships placed so far this run, by type: the pooled craft and a `hull=` run's real capitals.
 var placed_counts: Dictionary = {}
+## Fighters the carriers launched this run, and the last tick's launch cycle, us (wall clock, a readout).
+var launches: int = 0
+var launch_us: int = 0
 
 var _is_running: Callable
 var _services: GameServices = null
-var _standins: StandinDirector = null
 var _layout: StringName = &""
 var _n: int = 0
 var _options: Dictionary = {}
@@ -48,8 +57,9 @@ var _plan: Array[Dictionary] = []
 var _names := PackedStringArray()
 var _anchor: UniversePos = null
 var _next_point: int = 0  # the next point of `arrivals` to open
-var _widths := PackedFloat32Array()  # by plan entry: the larger of the ship's width and height once it is in play
-var _real_capitals: Array[CapitalShip] = []  # the real capitals a `hull=` run placed, freed when the next run sets up
+var _capitals: Array[CapitalShip] = []  # the run's capitals, in play until the next run sets up
+var _carriers: Array[CapitalShip] = []  # those that launch
+var _next_launch: Dictionary = {}  # carrier -> sim time of its next launch
 var _bodies: Array[RigidBody3D] = []  # each plan entry's body once in play (null before), for its passage out of its point
 var _arrival_spawn_us: int = 0  # the worst tick's own cost of bringing ships in, us
 
@@ -59,22 +69,27 @@ func _init(is_running: Callable) -> void:
 	_is_running = is_running
 
 
-## Frees the real capitals an earlier `hull=` run placed.
+## Takes an earlier run's capitals out of play.
 func free_capitals() -> void:
-	for cap: CapitalShip in _real_capitals:
+	for cap: CapitalShip in _capitals:
 		if is_instance_valid(cap):
+			cap.get_parent().remove_child(cap)
 			cap.queue_free()
-	_real_capitals.clear()
+	_capitals.clear()
+	_stop_launches()
 
 
-## Gives the real capitals the run placed back to the game when it ends: mortal, and flying for a faction it knows.
-func release_capitals() -> void:
-	for cap: CapitalShip in _real_capitals:
-		if not is_instance_valid(cap):
-			continue
-		set_invulnerable(cap, false)
-		if not Factions.is_known(cap.faction):
-			cap.set_faction(StringName(ShipCatalog.entry_text(cap.type_id, "faction")))
+## The capitals the latest run placed, the destroyed ones among them.
+func capitals() -> Array[CapitalShip]:
+	return _capitals
+
+
+## Those not destroyed.
+func capitals_in_play() -> int:
+	var n: int = 0
+	for cap: CapitalShip in _capitals:
+		n += 1 if is_instance_valid(cap) and not cap.damageable.hull.destroyed else 0
+	return n
 
 
 ## Has `ship` take no damage, or take it again: its hull and everything that turns on it (drums, bands, gun pairs), each of which
@@ -85,16 +100,14 @@ static func set_invulnerable(ship: CapitalShip, on: bool) -> void:
 		rotor.hull.invulnerable = on
 
 
-## Why the ships in play are not the mixed fleet their plan asks for: a stand-in box, a ship that is not there or one with no model
-## of its own; "" when they are.
+## Why the ships in play are not the mixed fleet their plan asks for: a ship that is not there, or one with no model; "" when
+## they are.
 func fleet_problem() -> String:
-	if _standins != null and _standins.capitals_in_play() > 0:
-		return "%d stand-in boxes in play" % _standins.capitals_in_play()
 	var wanted: Dictionary[StringName, int] = BenchFleet.counts(_plan)
 	for type: StringName in wanted:
 		if int(placed_counts.get(type, 0)) != wanted[type]:
 			return "%d of %d %s in play" % [int(placed_counts.get(type, 0)), wanted[type], type]
-	for cap: CapitalShip in _real_capitals:
+	for cap: CapitalShip in _capitals:
 		if is_instance_valid(cap) and cap.drawn_mesh() == null:
 			return "%s has no model" % cap.type_id
 	for c: Combatant in _services.ships.alive():
@@ -104,18 +117,15 @@ func fleet_problem() -> String:
 
 
 ## Starts a run's ships: its plan and frame anchor, its jump points or placed fighters. Every input is this run's.
-func begin(services: GameServices, standins: StandinDirector, plan: Array[Dictionary], anchor: UniversePos, layout: StringName,
-		n: int, options: Dictionary) -> void:
+func begin(services: GameServices, plan: Array[Dictionary], anchor: UniversePos, layout: StringName, n: int,
+		options: Dictionary) -> void:
 	_services = services
-	_standins = standins
 	_layout = layout
 	_n = n
 	_options = options
 	_plan = plan
 	_anchor = anchor
-	_names = _ship_names(plan)
-	_widths = PackedFloat32Array()
-	_widths.resize(plan.size())
+	_names = _ship_names(plan, _is_mixed())
 	_bodies.clear()
 	_bodies.resize(plan.size())
 	_arrival_spawn_us = 0
@@ -128,6 +138,8 @@ func begin(services: GameServices, standins: StandinDirector, plan: Array[Dictio
 	_riders.clear()
 	_rider_queue.clear()
 	_gate_slot = 0
+	_stop_launches()
+	launches = 0
 	if arrivals != null and arrivals.count_via(BattleArrivals.VIA_GATE) > 0:
 		_ensure_gate()
 	for i: int in plan.size():
@@ -142,26 +154,66 @@ func tick(sim_tick: int) -> void:
 		if open_due(float(sim_tick) * SimClock.tick_s()) == 0:
 			_bring_riders(RIDERS_PER_TICK)
 		_arrival_spawn_us = maxi(_arrival_spawn_us, Time.get_ticks_usec() - spawn_started)
+	var launch_started: int = Time.get_ticks_usec()  # profiling only
+	_launch_due(SimClock.now())
+	launch_us = Time.get_ticks_usec() - launch_started
 
 
-## Forgets the run's plan and arrivals when it ends.
+## Forgets the run's plan and arrivals when it ends; its carriers stop launching.
 func end() -> void:
 	arrivals = null
 	_plan = []
+	_stop_launches()
 
 
-## The carriers' launch cycle starts over.
-func clear_launches() -> void:
+## The run is over and its battle flies on: every capital is mortal, and one of a side in `game_factions` (bench faction ->
+## game faction) joins its game faction, or its type's own in a mixed fleet, as the run's fighters do.
+func keep_after_run(game_factions: Dictionary) -> void:
+	_stop_launches()
+	for cap: CapitalShip in _capitals:
+		if not is_instance_valid(cap):
+			continue
+		set_invulnerable(cap, false)
+		if game_factions.has(cap.faction):
+			cap.set_faction(ShipCatalog.faction_for(cap.type_id) if _is_mixed() else StringName(game_factions[cap.faction]))
+			var beams: CapitalBeams = CapitalBeams.of(_services.world)
+			if beams != null and beams.ships().has(cap):
+				beams.join(cap)  # its emitters know the side they joined with
+
+
+# Whether this run flies the mixed fleet.
+func _is_mixed() -> bool:
+	return String(_options.get("hull", "")) == BenchRunner.HULL_MIX
+
+
+func _stop_launches() -> void:
+	_carriers.clear()
+	_next_launch.clear()
 	_launch_turn.clear()
 
 
-# Every plan entry's name: small craft numbered per type, capitals per class or, a real one of a mixed fleet, per type, in plan order.
-static func _ship_names(plan: Array[Dictionary]) -> PackedStringArray:
+# Each carrier's launch that is due; new carriers' first launches are spread over one period.
+func _launch_due(now_s: float) -> void:
+	if _next_launch.size() < _carriers.size():
+		var fresh: Array[CapitalShip] = []
+		for cap: CapitalShip in _carriers:
+			if not _next_launch.has(cap):
+				fresh.append(cap)
+		for i: int in fresh.size():
+			_next_launch[fresh[i]] = now_s + LAUNCH_PERIOD_S * float(i + 1) / float(fresh.size() + 1)
+	for cap: CapitalShip in _carriers:
+		if is_instance_valid(cap) and cap.can_process() and now_s >= float(_next_launch[cap]):  # one parked in the tier waits
+			_next_launch[cap] = float(_next_launch[cap]) + LAUNCH_PERIOD_S
+			launches += 1 if launch_from(cap) else 0
+
+
+# Every plan entry's name: small craft numbered per type, capitals per class or, in a `mixed` fleet, per type, in plan order.
+static func _ship_names(plan: Array[Dictionary], mixed: bool) -> PackedStringArray:
 	var out := PackedStringArray()
 	var numbers: Dictionary = {ShipPool.ALLY_TYPE: ShipPool.ALLY_FIRST_NUMBER, ShipPool.DEFAULT_TYPE: 1}
 	for e: Dictionary in plan:
 		if StringName(e["kind"]) == BenchLayout.KIND_CAPITAL:
-			var cls: String = String(e["class"]) if StringName(e["type"]) == BenchLayout.KIND_CAPITAL else String(e["type"])
+			var cls: String = String(e["type"]) if mixed else String(e["class"])
 			numbers[cls] = int(numbers.get(cls, 0)) + 1
 			out.append("%s %d" % [cls.to_upper().replace("_", " "), int(numbers[cls])])
 			continue
@@ -202,39 +254,38 @@ func _place_fighter(i: int, rest: Vector3, xform: Variant = null, velocity: Vari
 	if placed.faction != StringName(e["faction"]):
 		set_faction(placed, StringName(e["faction"]))
 	placed_counts[type] = int(placed_counts.get(type, 0)) + 1
-	_widths[i] = JumpCapability.widest_of(placed.ship)
 	_bodies[i] = placed.ship
 	if not String(e["wing"]).is_empty():
 		_services.wings.join(String(e["wing"]), placed)
 	return placed
 
 
-## Plan entry `i`, a capital, into play as a stand-in, or as a real capital of the run's `hull` type or its own of a mixed fleet.
+## Plan entry `i`, a capital, into play: its hull with nothing aboard, on its cruise.
 func place_capital(i: int, rest: Vector3) -> void:
 	var e: Dictionary = _plan[i]
-	var hull_type: String = String(_options.get("hull", ""))
-	if hull_type == BenchRunner.HULL_MIX:
-		hull_type = String(e["type"])
-	if not hull_type.is_empty():
-		var velocity: Vector3 = (e["velocity"] as Vector3) + rest
-		var ship: CapitalShip = CapitalShip.create(StringName(hull_type), StringName(e["faction"]), _names[i], velocity)
-		if ship == null:
-			push_error("bench: %s is not generated" % hull_type)
-			return
-		_services.world.spawn(ship, _anchor.plus_local(e["offset"]), e["basis"])
-		ship.set_course(-(e["basis"] as Basis).z, velocity)
-		if String(_options.get("hull", "")) == BenchRunner.HULL_MIX:
-			set_invulnerable(ship, true)  # as the boxes are, so the count and every section hold
-		_real_capitals.append(ship)
-		placed_counts[ship.type_id] = int(placed_counts.get(ship.type_id, 0)) + 1
-		_widths[i] = ship.widest_m()
-		_bodies[i] = ship
+	var velocity: Vector3 = (e["velocity"] as Vector3) + rest
+	var cap: CapitalShip = CapitalShip.create(StringName(e["type"]), StringName(e["faction"]), _names[i], velocity)
+	if cap == null:
+		push_error("bench: %s could not be built" % e["type"])
 		return
-	var cap: CapitalStandin = _standins.add_capital(StringName(e["class"]), StringName(e["faction"]), _names[i],
-			_anchor.plus_local(e["offset"]), e["basis"], (e["velocity"] as Vector3) + rest)
-	cap.damageable.invulnerable = true
-	_widths[i] = cap.widest_m()
+	empty_hangar(cap)
+	set_invulnerable(cap, true)  # so the count and every section hold
+	_services.world.spawn(cap, _anchor.plus_local(e["offset"]), e["basis"])
+	cap.set_course(-(e["basis"] as Basis).z, velocity)
+	_capitals.append(cap)
+	placed_counts[cap.type_id] = int(placed_counts.get(cap.type_id, 0)) + 1
+	if String(e["class"]) == "carrier" and not _is_mixed():
+		_carriers.append(cap)
 	_bodies[i] = cap
+
+
+## Nothing aboard `cap`: a bench's fighters are its plan's alone.
+static func empty_hangar(cap: CapitalShip) -> void:
+	if cap.hangar != null:
+		cap.hangar.empty()
+	var complement: CarrierComplement = CarrierComplement.of(cap)
+	if complement != null:
+		complement.empty()
 
 
 # The bench's pool of jump points, made once with room for the largest wave.
@@ -266,12 +317,11 @@ func open_due(now_s: float) -> int:
 		var i: int = (unit["members"] as PackedInt32Array)[0]
 		if int(unit["wave"]) > 0:
 			place_capital(i, rest)
-		var cap := _bodies[i] as CapitalStandin
+		var cap := _bodies[i] as CapitalShip
 		if cap == null or not is_instance_valid(cap):
 			continue
 		var e: Dictionary = _plan[i]
-		var opened: JumpVortex = jumps.open_for(_anchor.plus_local(e["offset"]), -(e["basis"] as Basis).z, _widths[i],
-				JumpVortex.Direction.ARRIVAL, false, cap, VortexTiming.DEFAULT_HOLD_S)  # the waves' own pace
+		var opened: JumpVortex = _open_point(cap, _anchor.plus_local(e["offset"]), e["basis"])
 		unit["point"] = opened
 		if opened != null and transits != null and cap.is_inside_tree():
 			transits.begin_arrival(cap, opened, cap.global_position, cap.linear_velocity)
@@ -285,6 +335,16 @@ func open_due(now_s: float) -> int:
 					_through_gate(i, rest)
 	_next_point = due
 	return capitals
+
+
+# The point `cap` comes out of at `at`, held as long as the waves' own pace asks. A hull that cannot open one (the Nova) comes
+# out of the bench's own point, held by nothing, so the battle has the same shape whatever its fleets.
+func _open_point(cap: CapitalShip, at: UniversePos, basis: Basis) -> JumpVortex:
+	if cap.can_open_jump_point():
+		return jumps.open_for(at, -basis.z, cap.widest_m(), JumpVortex.Direction.ARRIVAL, false, cap, VortexTiming.DEFAULT_HOLD_S)
+	var mouth: Vector3 = _services.world.universe_to_local(at) + basis.z * 0.5 * cap.widest_m()
+	return jumps.open_with(Transform3D(basis, mouth), VortexFit.for_ship(cap.widest_m(), cap.length_m()),
+			JumpVortex.Direction.ARRIVAL, VortexTiming.DEFAULT_HOLD_S)
 
 
 # A fighter group comes out of its capital's point with it: at once while the scene is set up, else queued for `_bring_riders`.
@@ -371,7 +431,7 @@ func free_gate() -> void:
 
 
 ## A carrier's launch: one fighter of its side goes back to the pool and comes out again at the carrier's bay, so N holds.
-func launch_from(carrier: CapitalStandin) -> bool:
+func launch_from(carrier: CapitalShip) -> bool:
 	var side: Array[Combatant] = []
 	for c: Combatant in _services.ships.alive():
 		if c.faction == carrier.faction:
@@ -385,9 +445,10 @@ func launch_from(carrier: CapitalStandin) -> bool:
 	var ship_name: String = leaving.display_name
 	var side_index: int = maxi(0, BenchLayout.sides(_layout).find(carrier.faction))
 	_services.ships.release(leaving)
-	var at: UniversePos = _services.world.to_universe(carrier.bay_position())
+	var at: UniversePos = _services.world.to_universe(carrier.global_position
+			- carrier.global_basis.y * (carrier.half_extents().y + BAY_DROP_M))
 	var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": BenchLayout.SIDE_PROFILES[side_index]}, at,
-			hash([ship_name, _standins.launches, int(_options["seed"])]))
+			hash([ship_name, launches, int(_options["seed"])]))
 	if not bool(made["ok"]):
 		return false
 	var nose: Vector3 = -carrier.global_basis.z

@@ -106,12 +106,12 @@ func test_the_fleet_keeps_clear_of_a_station_and_the_rocks_of_the_fleet() -> voi
 	assert_gte(least, BenchLayout.ROCK_CLEARANCE_M - 0.1)
 
 
-func test_without_the_flag_a_battle_is_the_boxes_it_was() -> void:
+func test_without_the_flag_a_battle_flies_the_sides_own_fleets() -> void:
 	BenchLayout.fleet_mix = false
 	for e: Dictionary in _plan(300, 1):
 		assert_false(e.has("course"))
 		if StringName(e["kind"]) == BenchLayout.KIND_CAPITAL:
-			assert_eq(StringName(e["type"]), BenchLayout.KIND_CAPITAL)
+			assert_eq(e["type"], (BattleMix.FLEETS[int(e["side"])] as Dictionary)[String(e["class"])])
 		else:
 			assert_eq(StringName(e["type"]), BenchLayout.SIDE_TYPES[int(e["side"])])
 

@@ -29,8 +29,8 @@ assets/weapons/<id>.tres     a WeaponSpec per capital beam weapon of data/capita
   fore, locked ahead in its bow pods ("Locked ahead" in §22.7), and four aft hemispheres.
 - **Aim and pick.** An emitter's aim is a unit vector in its ship's frame, turned toward its target at its turn rate (resting forward
   with none; a sustained beam that loses its target holds its line for the rest of its time on), so a beam sweeps after a crossing
-  target. It fires once its aim is within half a degree of the target's centre (or the angle half the target's size subtends). It
-  holds its ship's order (`CapitalBeams.set_order`, the `capital` brain's target from T16) when that bears, else picks the nearest
+  target. It fires once its aim is within half a degree of its order's point, else the target's centre (or half its
+  size's angle). It holds its order (`CapitalBeams.set_order`, the `capital` brain's target from T16) when that bears, else picks the nearest
   hostile capital, else the nearest hostile ship, in range and inside the mount's arc, every 15 ticks while it has none (staggered by
   emitter). Hostility is by what its ship perceives (`rows::seen_ix`, so a disguised renegade is left alone until it is revealed),
   from a table by the core's faction indices kept in step with `Factions`. Only a row with a target marker is a target: a hull-only
@@ -340,12 +340,13 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   target's surface (§22.6's volumes; the point names its section), or a rotating piece's (an Omega's drum, a body of its own whose
   surface goes by the hull's name) when the line reaches that first, or on 0.7 of a fighter's sphere. The aim is the brain's
   subsystem, else where the line to the centre meets the hull or such a piece, else its largest volume.
-  A far ship's drum has no row: each sync keeps where it stands (`Rows::far_parts`), so a far line meets it and names its section, and
-  it hides a target from its own ship's guns, as near.
   A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
   (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's batteries take a share of what comes at its
   hull: `PD_SHARE` (0.52, fitted to two Omegas broadside in play, hangars empty) to the power of the shot's toughness, scaled by the batteries
   still working; friendly fire and a disguised shooter's shots are not taken (Q81).
+- **A far ship's drum** has no row: each sync keeps where it stands (`Rows::far_parts`). Far lines, bolts in play, beams and blasts
+  meet it, by an index past the rows (`Rows::hull_at`), and name its section; it hides a target from its own ship's guns, as near.
+  A hit's place on a far ship, which picks the part it wears down, comes from the rows too (`ScsSimCore.far_pose`), not its nodes.
 - **Tier rows keep their surface.** A capital's tier row has `ROLE_SURFACE` (`tier_add`), so beams and the far rolls meet its
   volumes and name a section.
 - **Landing.** Far hits land on the damage store in one batch (`ScsCapitalGuns.land_far`, T75's `landing::land`, the point in the
@@ -354,9 +355,8 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   the player or its broadcast faction's side reveals it (`Transponder.note_shot_at`). Near guns take far rows as targets too
   (`GunWorld.tier_targets`).
 - **Readouts.** `ScsCapitalGuns.far_readouts`, `far_us`, `far_land_us`, `set_far_log`/`far_log`; provider `capital_guns` (`far_*`).
-- **Tests.** Rust `capital_far_fire::tests` (the line on a surface, on a drum before the hull and on a sphere, the cycle and its hits, the hand-over's timers,
-  the disguise, a ship out of the far rows, the brain's order, the batteries' share, a round's flight and warhead, a lost round);
+- **Tests.** Rust `capital_far_fire::tests`;
   GUT `test_capital_far_fire` (broadside far against in play, the disguise, a hulk, the hand-over), `test_capital_far_fire_threads`
-  (24 far Omegas, 1 against 6 threads byte for byte, the cost); `test_sim_core`'s guard holds the kernel.
-- **Known gaps.** Only the far rolls meet a far drum: a bolt in play, a beam or a blast passes it and meets the hull. Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight, and guard their own hull only. Far beams fire by their kernel, as in
+  (24 far Omegas, 1 against 6 threads byte for byte, the cost), `test_far_drum_hits`; `test_sim_core`'s guard holds the kernel.
+- **Known gaps.** No shot meets a far capital's turning guns (§22.17). Far interceptors take the far rolls' shots only; a far capital's batteries do not shoot near bolts in flight, and guard their own hull only. Far beams fire by their kernel, as in
   play. The stand-ins' far rolls (`ScsWeaponRows`, `tier_fire`) stay until T45.

@@ -367,14 +367,16 @@ func test_with_no_gate_it_runs_until_its_drive_is_ready_then_jumps() -> void:
 
 
 func test_a_carrier_with_no_cradles_holds_its_course_until_its_drive_has_recharged() -> void:
-	carriers.ensure_free(CarrierJumps.DEFAULT_CLASS)
+	var box: BoxCapital = BoxCapital.create(&"cruiser", Factions.NEUTRAL, "CRUISER", Vector3.ZERO)
+	assert_null(box.pads, "a hull with no cradles")
+	carriers.fleet.adopt(box)
 	var points: JumpPointPool = main.gates.console_points
 	var at: Vector3 = main.ship.global_position + Vector3(0.0, 0.0, -3000.0)
 	var run: CarrierRun = carriers.run_for(points, main.world.to_universe(at), Vector3.RIGHT, Factions.EARTH_ALLIANCE,
-			{"class": "cruiser"})
+			{"class": String(box.carrier_class())})
 	assert_not_null(run)
 	var cap: CapitalBody = run.carrier
-	assert_eq(cap.carrier_class(), &"cruiser")
+	assert_same(cap, box)
 	assert_false(JumpCapability.drive_ready(cap, SimClock.now()), "the jump in emptied its drive")
 	var departed: int = carriers.carriers_departed
 	await _fly(20.0)
@@ -387,6 +389,8 @@ func test_a_carrier_with_no_cradles_holds_its_course_until_its_drive_has_recharg
 	assert_eq(run.state, CarrierRun.State.LEAVING, "recharged, it opens its point out")
 	await _fly(30.0, func() -> bool: return carriers.carriers_departed > departed)
 	assert_eq(carriers.carriers_departed, departed + 1)
+	assert_eq(run.left_via, CarrierRun.VIA_POINT)
+	assert_lt(SimClock.now() - run.state_at_s, CarrierJumps.LEAVE_LIMIT_S, "through its point, not given up on")
 
 
 # Whether `ship` is held by `dock` and still flying home (not yet drawn in).
