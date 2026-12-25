@@ -32,14 +32,14 @@ func _row() -> Dictionary:
 	return main._build_hud_input().ship_rows[-1]
 
 
-func _raider(label: String, at: Vector3) -> CapitalStandin:
-	var ship: CapitalStandin = CapitalStandin.create(&"cruiser", Factions.RAIDERS, label, main.world.rest_velocity())
+func _raider(label: String, at: Vector3) -> BoxCapital:
+	var ship: BoxCapital = BoxCapital.create(&"cruiser", Factions.RAIDERS, label, main.world.rest_velocity())
 	main.world.spawn(ship, main.world.to_universe(_crab().global_transform * at), _crab().global_basis)
 	return ship
 
 
 # `ship`'s own way out, `ahead_m` before its bow.
-func _open_point(ship: CapitalStandin, ahead_m: float) -> JumpVortex:
+func _open_point(ship: BoxCapital, ahead_m: float) -> JumpVortex:
 	var bow: Vector3 = -ship.global_basis.z
 	var xform := Transform3D(Basis.looking_at(-bow, ship.global_basis.y), ship.global_position + bow * ahead_m)
 	var point: JumpVortex = CapitalBrains.of(main.world)._jump_pool().open_with(xform, VortexFit.new(150.0, 400.0),
@@ -50,7 +50,7 @@ func _open_point(ship: CapitalStandin, ahead_m: float) -> JumpVortex:
 
 func test_the_buttons_fire_it_at_the_targets_own_point_which_collapses() -> void:
 	await _fly_crab(Vector3(9000.0, 5000.0, -9000.0))
-	var prey: CapitalStandin = _raider("PREY", Vector3(0.0, 0.0, -4000.0))
+	var prey: BoxCapital = _raider("PREY", Vector3(0.0, 0.0, -4000.0))
 	await _ticks(10)
 	assert_true(main.ship.targeting.select_by_name("PREY"))
 	var point: JumpVortex = _open_point(prey, 400.0)
@@ -77,9 +77,9 @@ func test_the_buttons_fire_it_at_the_targets_own_point_which_collapses() -> void
 
 func test_a_target_that_flies_to_a_friends_point_draws_the_shot_there() -> void:
 	await _fly_crab(Vector3(9000.0, 5000.0, -9000.0))
-	var opener: CapitalStandin = _raider("OPENER", Vector3(3000.0, 0.0, -5000.0))
-	var nearer: CapitalStandin = _raider("NEARER", Vector3(0.0, 1500.0, -2500.0))
-	var prey: CapitalStandin = _raider("PREY", Vector3(3000.0, 600.0, -3500.0))
+	var opener: BoxCapital = _raider("OPENER", Vector3(3000.0, 0.0, -5000.0))
+	var nearer: BoxCapital = _raider("NEARER", Vector3(0.0, 1500.0, -2500.0))
+	var prey: BoxCapital = _raider("PREY", Vector3(3000.0, 600.0, -3500.0))
 	await _ticks(10)
 	var point: JumpVortex = _open_point(opener, 400.0)
 	_open_point(nearer, 400.0)
@@ -116,7 +116,7 @@ func test_the_row_says_why_it_cannot_be_fired_and_the_button_fires_nothing() -> 
 	await _press(InputAdapter.WEAPON_NEXT)
 	assert_eq([(await _row())["label"], (await _row())["state"]], ["COLLAPSER", "NO TARGET"])
 	await _press(InputAdapter.FIRE)
-	var prey: CapitalStandin = _raider("PREY", Vector3(0.0, 0.0, -9000.0))
+	var prey: BoxCapital = _raider("PREY", Vector3(0.0, 0.0, -9000.0))
 	await _ticks(10)
 	assert_true(main.ship.targeting.select_by_name("PREY"))
 	assert_eq((await _row())["state"], "TARGET USES NO JUMP POINT")

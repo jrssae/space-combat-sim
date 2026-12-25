@@ -5,8 +5,8 @@ extends CollapserCase
 const CRABS: Array[StringName] = [&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
 
 
-func _other(label: String, at: Vector3) -> CapitalStandin:
-	var ship: CapitalStandin = CapitalStandin.create(&"cruiser", &"shadows", label, Vector3.ZERO)
+func _other(label: String, at: Vector3) -> BoxCapital:
+	var ship: BoxCapital = BoxCapital.create(&"cruiser", &"shadows", label, Vector3.ZERO)
 	world.spawn(ship, world.to_universe(at), Basis.IDENTITY)
 	return ship
 
@@ -48,8 +48,8 @@ func test_every_size_of_battlecrab_has_the_mode_and_a_press_fires_it() -> void:
 
 func test_the_opening_is_the_one_the_ship_goes_to_and_not_the_nearest() -> void:
 	_scene(Vector3(3000.0, 0.0, 3000.0), &"shadows")
-	var goer: CapitalStandin = _other("GOER", Vector3(1500.0, 0.0, 1500.0))
-	var idler: CapitalStandin = _other("IDLER", Vector3(2500.0, 0.0, 2500.0))
+	var goer: BoxCapital = _other("GOER", Vector3(1500.0, 0.0, 1500.0))
+	var idler: BoxCapital = _other("IDLER", Vector3(2500.0, 0.0, 2500.0))
 	var theirs: JumpVortex = _open_point(400.0)
 	assert_null(CollapserAim.opening_of(world, goer), "a point beside it is not its way out")
 	CarrierJumps.attach(world).send_through_point(goer, theirs, func(_b: Node3D) -> void: pass)
@@ -64,7 +64,7 @@ func test_the_opening_is_the_one_the_ship_goes_to_and_not_the_nearest() -> void:
 
 func test_a_ship_in_the_funnel_is_still_a_target_and_one_through_is_not() -> void:
 	_scene(Vector3(3000.0, 0.0, 3000.0), &"shadows")
-	var goer: CapitalStandin = _other("GOER", Vector3(0.0, 0.0, 1500.0))
+	var goer: BoxCapital = _other("GOER", Vector3(0.0, 0.0, 1500.0))
 	var theirs: JumpVortex = _open_point(400.0)
 	VortexTransits.of(world).begin_departure(goer, theirs, func(_b: Node3D) -> void: pass, 20.0)
 	assert_same(CollapserAim.opening_of(world, goer), theirs)
@@ -97,7 +97,7 @@ func test_why_it_cannot_be_fired() -> void:
 
 func test_a_ball_that_would_come_too_late_is_not_spent() -> void:
 	_scene(Vector3(0.0, 0.0, 8000.0), &"shadows")
-	var goer: CapitalStandin = _other("GOER", Vector3(0.0, 0.0, 1500.0))
+	var goer: BoxCapital = _other("GOER", Vector3(0.0, 0.0, 1500.0))
 	var point: JumpVortex = _open_point(400.0)
 	CarrierJumps.attach(world).send_through_point(goer, point, func(_b: Node3D) -> void: pass)
 	assert_eq(_verdict(goer), CollapserAim.Verdict.READY, "its opener can hold it for long enough")
