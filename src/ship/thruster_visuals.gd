@@ -96,6 +96,9 @@ const REFERENCE_MAIN_RADIUS_M: float = 0.4
 ## Whether the main nozzles draw a plume (`ShipSpec.main_plumes`). Without one they keep their light, which still follows the
 ## thrust, and the hull's own glow. Set before `setup`.
 @export var main_plumes: bool = true
+## Nothing of the drive is seen (`ShipSpec.dark_drive`): no plume at any nozzle or port, and no nozzle light. The levels still follow the
+## thrust, for whoever reads them. Set before `setup`.
+@export var dark: bool = false
 ## The light of a drive with no plume, painted on the hull: drawn at the main nozzles' levels. Null for a hull without one.
 var drive_light: DriveLight = null
 ## The share of its full light that drive keeps while the ship coasts (`ShipSpec.engine_idle_glow`).
@@ -453,11 +456,11 @@ func _add_plume(plume_name: String, at: Vector3, exhaust: Vector3, length: float
 		_cores.append(core_node)
 		anchor = plume
 		offset = Vector3(0.0, EmitterCurves.nozzle_offset(light_scale), 0.0)  # +Y is along the exhaust
-	_nozzle_lights.add(plume_name, anchor, offset, light_scale, lit, own_ship, glow_color)
+	_nozzle_lights.add(plume_name, anchor, offset, light_scale, lit and not dark, own_ship, glow_color)
 	_lengths.append(length)
 	_radii.append(radius)
 	_levels.append(0.0)
-	_drawn.append(1 if drawn else 0)
+	_drawn.append(1 if drawn and not dark else 0)
 
 
 func _apply(index: int) -> void:
@@ -504,6 +507,7 @@ func _build_multimesh() -> void:
 	mm.use_colors = true
 	mm.mesh = PlumeMeshes.plume_mesh()
 	mm.instance_count = _levels.size()
+	mm.visible_instance_count = 0 if dark else -1
 	multimesh = mm
 	material_override = PlumeMeshes.instanced_material(glow_color)
 	_buffer.resize(_levels.size() * STRIDE)

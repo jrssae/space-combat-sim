@@ -230,6 +230,12 @@ func test_every_drive_with_no_plume_shows_none_or_follows_its_thrust() -> void:
 # What `type` lacks, each line saying what to change.
 static func missing_for_a_drive(type: StringName, spec: ShipSpec, painted: bool) -> PackedStringArray:
 	var out := PackedStringArray()
+	if spec.dark_drive:
+		if painted:
+			out.append("%s: a dark drive shows no light, and its hull has a `drive` surface; build it without, or set `dark_drive` to false" % type)
+		if spec.main_plumes or spec.engine_idle_glow > 0.0:
+			out.append("%s: a dark drive has no plume and no glow at rest; set `main_plumes` to false and leave out `engine_idle_glow`" % type)
+		return out
 	if painted and spec.main_plumes:
 		out.append("%s: its hull has a `drive` surface and it draws plumes; set `main_plumes` to false, or build its nozzles dark" % type)
 	if painted and spec.engine_idle_glow <= 0.0:
@@ -246,3 +252,21 @@ func test_a_hull_that_forgets_something_is_told_what() -> void:
 	spec.engine_idle_glow = REST
 	assert_eq(missing_for_a_drive(&"new_hull", spec, true), PackedStringArray())
 	assert_string_contains(missing_for_a_drive(&"new_hull", spec, false)[0], "drive=True")
+	spec.dark_drive = true
+	assert_eq(missing_for_a_drive(&"new_hull", spec, true).size(), 2)
+	spec.engine_idle_glow = 0.0
+	assert_eq(missing_for_a_drive(&"new_hull", spec, false), PackedStringArray())
+
+
+# The Shadows' drives give no light: every hull of theirs says so in its data.
+func test_every_shadow_hull_has_a_dark_drive() -> void:
+	var seen: int = 0
+	for type: StringName in ShipCatalog.data().ids():
+		if not String(type).begins_with("shadow_"):
+			continue
+		var spec: ShipSpec = ShipCatalog.hull_spec(type) if ShipCatalog.is_capital(type) else ShipCatalog.spec_for(type)
+		if spec == null:
+			continue
+		seen += 1
+		assert_true(spec.dark_drive, "%s: set `dark_drive` to true" % type)
+	assert_gt(seen, 2, "the battlecrabs at least")

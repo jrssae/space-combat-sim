@@ -66,6 +66,7 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 	thrusters.name = "ThrusterVisuals"
 	thrusters.glow_color = spec.engine_glow_color
 	thrusters.main_plumes = spec.main_plumes
+	thrusters.dark = spec.dark_drive
 	thrusters.main_length_m *= spec.main_plume_scale
 	thrusters.main_radius_m *= spec.main_plume_scale
 	thrusters.own_ship = combatant.is_player
@@ -115,7 +116,7 @@ static func build(spec: ShipSpec, world: WorldFrame, projectiles_parent: Node3D,
 static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owner: bool) -> void:
 	var ship: Ship = combatant.ship
 	combatant.thrusters.setup(ship.get_layout(), ship.get_flight_output)
-	if not ship.spec.main_plumes:
+	if not ship.spec.main_plumes and not ship.spec.dark_drive:
 		combatant.thrusters.light_drive(_drawn_hulls(ship), ship.spec.engine_idle_glow)
 	combatant.damageable.setup(ship.get_hardpoints().collision, ship.spec.hull_max, combatant.faction,
 			combatant.is_player, console_owner, ship.spec.damage_layout)

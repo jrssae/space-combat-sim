@@ -39,6 +39,12 @@ not braking or a push sideways.
 
 `tests/integration/test_drive_light.gd` says what such a hull still lacks; `test_engine_light.py` finds light left on the `hull` surface at an engine.
 
+## A drive with no light at all
+
+The Shadows' ships, big and small, show no drive light, coasting or at full thrust, near or far: set `dark_drive = true` and
+`main_plumes = false` in the `.tres`, leave out `engine_idle_glow`, and paint no `drive` surface. Without `dark_drive` a small craft's nozzles
+still light what is near them, and its retros and attitude jets still draw plumes. `test_drive_light.gd` checks every `shadow_` hull.
+
 ## A faction's painted bells
 
 `bell_paint` in a faction's profile (`data/factions.json`) is a paint on the outside of its big ships' engine bells: the renegades' dark

@@ -40,6 +40,8 @@ var _left: float = 0.0
 
 ## Gives `p_ship` its plumes, or its drive's light, when it has either and its hardpoints an engine.
 static func add_to(p_ship: CapitalShip) -> void:
+	if p_ship.spec.dark_drive:
+		return
 	var engines: Variant = p_ship.hardpoints().get("engines")
 	if not (engines is Array) or (engines as Array).is_empty():
 		return

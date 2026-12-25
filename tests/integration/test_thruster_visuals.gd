@@ -550,3 +550,28 @@ func test_an_unsized_rcs_port_grows_with_the_hulls_main_nozzles() -> void:
 	var port: int = layout.nozzle_count()
 	assert_almost_eq(visuals.plume_radius(port), visuals.rcs_radius_m * 0.55 / ThrusterVisuals.REFERENCE_MAIN_NOZZLE_M, 1e-5)
 
+
+# --- A drive with no light at all ----------------------------------------------------------------------------------------------------
+
+
+func test_a_dark_drive_shows_nothing_at_any_thrust() -> void:
+	for as_instanced: bool in [false, true]:
+		visuals = ThrusterVisuals.new()
+		visuals.dark = true
+		visuals.instanced = as_instanced
+		add_child_autofree(visuals)
+		visuals.setup(layout, _source)
+		assert_eq(visuals.light_count(), 0, "no nozzle lights what is near it")
+		for thrust: float in [0.0, 0.1, 0.5, 1.0]:
+			output = _levels([thrust, thrust], [thrust, thrust])
+			output.rcs_force_level = Vector3.ONE * thrust
+			output.rcs_torque_level = Vector3.ONE * thrust
+			visuals.main_glow_floor = 0.6  # as it comes out of a gate
+			_settle()
+			assert_gt(visuals.glow_level(0), 0.5, "the drive works")
+			for i: int in visuals.glow_count():
+				assert_false(visuals.glow_shown(i), "instanced %s, thrust %.1f, plume %d" % [as_instanced, thrust, i])
+				if as_instanced:
+					assert_eq(visuals.instance_color(i).a, 0.0)
+				else:
+					assert_false(visuals.core(i).visible)

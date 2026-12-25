@@ -146,6 +146,7 @@ func test_each_size_spawns_from_its_catalog_entry_with_two_beams_alone_and_shows
 	await _fly(4.0)
 	for node: Node in main.world.find_children("*", "CapitalShip", true, false):
 		assert_eq(node.find_children("*", "Light3D", true, false).size(), 0, "no lamp on it, under thrust either")
+		assert_null(CapitalPlumes.of(node as CapitalShip), "no plume, and nothing that lights a nozzle")
 		assert_eq(node.find_children("*", "GPUParticles3D", true, false).size(), 0, "and no exhaust")
 
 

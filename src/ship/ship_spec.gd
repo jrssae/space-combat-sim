@@ -67,6 +67,9 @@ const ASSET_ROOT: String = "res://assets/generated"
 ## The share of its full light a capital's nozzle, or the light painted on any hull's `drive` surface, keeps when the ship coasts: 0 for a
 ## drive that burns, a little for a gravity drive.
 @export_range(0.0, 1.0) var engine_idle_glow: float = 0.0
+## The drive gives no light of any kind (the Shadows'): no plume, no attitude jet, no light on what is near a nozzle, coasting or at
+## full thrust, near or far, or out of a gate. Such a hull sets `main_plumes` to false and paints no `drive` surface.
+@export var dark_drive: bool = false
 ## Which main components the HUD's damage silhouette shows (`DamageZones.layout_from_name`): `x_fighter` or `delta`.
 @export var damage_layout: StringName = &"x_fighter"
 ## The ship's guns; null falls back to a default `WeaponSpec` (the Starfury's M1 numbers).
