@@ -20,6 +20,7 @@ from tools.procgen.core.geometry import Material, Mesh
 from tools.procgen.parts import drazi_stormfalcon_bay as bay
 from tools.procgen.parts import drazi_stormfalcon_hull as hull
 from tools.procgen.parts import drazi_stormfalcon_source as source
+from tools.procgen.styles.drazi_stormfalcon import ENAMEL, GLINT, ROUGHNESS, SKIN, drazi_stormfalcon
 from tools.procgen.tests import bay_interiors, beam_checks, crossing_checks
 from tools.procgen.tests.build_cache import shared_build
 from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
@@ -141,6 +142,15 @@ class StormfalconLayoutTests(unittest.TestCase):
             self.assertAlmostEqual(ratio, 1.0, delta=0.01, msg=side)
         for view, missing in {"side": ("bulb", "bulb_frame", "cage"), "front": ("wing_r",), "top": ("wing_r",)}.items():
             self.assertLess(score(*missing).views[view].iou, MIN_IOU - CONTROL_MARGIN, f"the {view} view must see what is missing")
+
+    def test_its_plating_is_satin_plate_by_plate_and_does_not_flare_edge_on(self) -> None:
+        look = drazi_stormfalcon()
+        rough = {role: look.style.materials[role].roughness_value for role in ("hull", "pod", "cage", "band", "spine")}
+        self.assertEqual(rough, {"hull": ROUGHNESS, "pod": ROUGHNESS, "cage": ROUGHNESS, "band": ENAMEL, "spine": ENAMEL})
+        self.assertLess(ROUGHNESS, 0.6, "a dull hull shows no light along its curves")
+        self.assertGreater(SKIN.sheen, 0.08, "one plate shines a little more than the next")
+        self.assertEqual(look.surface["glint"], GLINT)
+        self.assertGreater(GLINT["grazing_rough"], 0.8)
 
     def test_registered_and_its_source_is_fetched(self) -> None:
         self.assertEqual(source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")

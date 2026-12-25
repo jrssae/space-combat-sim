@@ -35,21 +35,24 @@ def shade(share: float) -> Vec3:
 
 @dataclasses.dataclass(frozen=True)
 class Paints:
-    """Makes one ship's materials: ``prefix`` starts their names, ``skin`` is the plating whose near tile darkens every paint."""
+    """Makes one ship's materials: ``prefix`` starts their names, ``skin`` is the plating whose near tile darkens every paint, ``rough`` and
+    ``enamel`` how rough the plating and the reds are where a role names nothing else."""
 
     prefix: str
     skin: PatchSkin
+    rough: float = ROUGHNESS
+    enamel: float = 0.82
 
     def of(self, share: Vec3 | float) -> Vec3:
         """A paint by its share of ``METAL``, brightened by what the near tile darkens it."""
         s = (share, share, share) if isinstance(share, float) else share
         return tuple(min(1.0, METAL * a * b / self.skin.tile.mean()) for a, b in zip(s, STAR, strict=True))  # type: ignore[return-value]
 
-    def paint(self, role: str, share: Vec3 | float, rough: float = ROUGHNESS, metal: float = METALLIC) -> Material:
-        return Material(f"{self.prefix}_{role}", self.of(share), paneled=True, metallic=metal, roughness=rough)
+    def paint(self, role: str, share: Vec3 | float, rough: float | None = None, metal: float = METALLIC) -> Material:
+        return Material(f"{self.prefix}_{role}", self.of(share), paneled=True, metallic=metal, roughness=self.rough if rough is None else rough)
 
     def red(self, role: str) -> Material:
-        return self.paint(role, RED, 0.82, 0.10)
+        return self.paint(role, RED, self.enamel, 0.10)
 
     def black(self, role: str) -> Material:
         return Material(f"{self.prefix}_{role}", _lin(0x030303), metallic=0.6, roughness=0.9)

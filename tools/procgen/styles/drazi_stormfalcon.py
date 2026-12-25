@@ -18,15 +18,17 @@ from .patch_skin import Patches, PatchSkin, PatchTile
 PREFIX = "sf"
 Vec3 = tuple[float, float, float]
 
-SKIN = PatchSkin(tone=0.08, patches=(Patches((26.0, 15.0), 0.18, ((0.5, 0.06), (0.25, 0.11))), Patches((10.0, 6.0), 0.14, ((0.5, 0.05), (0.2, 0.10)))), proud=0.08, scratches=0.08, sheen=0.05,
+SKIN = PatchSkin(tone=0.08, patches=(Patches((26.0, 15.0), 0.18, ((0.5, 0.06), (0.25, 0.11))), Patches((10.0, 6.0), 0.14, ((0.5, 0.05), (0.2, 0.10)))), proud=0.08, scratches=0.08, sheen=0.11,
                  tile_m=16.0, tile=PatchTile(plates=((0.28, 0.94), (0.13, 0.87)), plate_m=(0.35, 2.2), chip_dark=0.65, target_mean=0.92))  # fmt: skip
 WHITE: Vec3 = (1.75, 1.75, 1.92)
 BAND_M, BAND_SHADE = 1.1, 0.62  # the dark band along the edges: its width and what it leaves of the paint
+ROUGHNESS, ENAMEL = 0.50, 0.45  # satin: a soft streak of light along every curve; how rough the reds and the white are
+GLINT = {"specular": 0.8, "grazing_rough": 0.85}  # its mirroring, and how rough it is seen edge-on, so no plate flares against a low star
 
 BAY_GLOW = (1.0, 0.72, 0.5)  # the bay lamps' color, for the light in the hall
 LIGHTS = Lights(cell=(_lin(0xEF7055), 1.7), web=(_lin(0xCB2E1A), 1.3), bay=(_lin(0xFFD9B4), 0.10), window=(_lin(0xFFD2A6), 0.30))
 
-PAINTS = Paints(PREFIX, SKIN)
+PAINTS = Paints(PREFIX, SKIN, ROUGHNESS, ENAMEL)
 _paint_of, _paint, _shade = PAINTS.of, PAINTS.paint, shade
 
 
@@ -40,8 +42,8 @@ def drazi_stormfalcon() -> CapitalStyle:
     materials = {
         "hull": _paint("hull", GRAY), "hull_panel": _paint("hull_panel", _shade(0.8)), "hull_dark": _paint("hull_dark", _shade(0.3)), "pod": _paint("pod", _shade(0.88)), "cage": _paint("cage", _shade(1.05)),
         "band": red("band"), "panels": red("panels"), "blister": red("blister"), "tip": red("tip"), "stripe": red("stripe"), "groove": _paint("groove", _shade(0.12), 0.9, 0.3),
-        "spine": _paint("spine", WHITE, 0.72, 0.15), "steel": _paint("steel", _shade(0.42), 0.6, 0.7), "well": _paint("well", _shade(0.42), 0.7, 0.6),
-        "barrel": _paint("barrel", _shade(0.5), 0.55, 0.65), "muzzle": _paint("muzzle", _shade(0.22), 0.6, 0.6), "rcs": _paint("rcs", _shade(0.25), 0.7, 0.5),
+        "spine": _paint("spine", WHITE, ENAMEL, 0.15), "steel": _paint("steel", _shade(0.42), 0.45, 0.7), "well": _paint("well", _shade(0.42), 0.7, 0.6),
+        "barrel": _paint("barrel", _shade(0.5), 0.45, 0.65), "muzzle": _paint("muzzle", _shade(0.22), 0.45, 0.6), "rcs": _paint("rcs", _shade(0.25), 0.7, 0.5),
         "hazard": _paint("hazard", 1.6), "hazard_dark": _paint("hazard_dark", 0.15), "nozzle_throat": _paint("nozzle_throat", 0.25, 0.6, 0.45),
         "bay_wall": _paint("bay_wall", _shade(0.75), 0.8, 0.1), "bay_frame": _paint("bay_frame", _shade(0.25), 0.7, 0.3), "bay_rail": _paint("bay_rail", 0.4, 0.5, 0.6), "bay_door": _paint("bay_door", RED, 0.7, 0.2),
         "bay_lamp": _lamp("bay_lamp", _lin(0xFFE2C4), 1.5), "bay_window": _lamp("bay_window", _lin(0xFFD9A0), 0.9),
@@ -49,7 +51,7 @@ def drazi_stormfalcon() -> CapitalStyle:
         **{role: black(role) for role in ("nozzle", "bore", "interior")},
         "canopy_glass": Material(f"{PREFIX}_canopy", (0.006, 0.007, 0.009)), "canopy_frame": _paint("canopy_frame", 0.2),
     }  # fmt: skip
-    return plated("drazi_stormfalcon", materials, SKIN, ("hull", "hull_panel", "pod", "cage"), (BAND_M, BAND_SHADE), 0.6, lit_by="beam")
+    return plated("drazi_stormfalcon", materials, SKIN, ("hull", "hull_panel", "pod", "cage"), (BAND_M, BAND_SHADE), 0.6, glint=dict(GLINT), lit_by="beam")
 
 
 def trims() -> Trims:
@@ -57,4 +59,4 @@ def trims() -> Trims:
     return Trims(joint=_paint_of(_shade(0.35)), dirt=_paint_of(_shade(0.3)), line=_paint_of(1.3), glass=_paint_of(_shade(0.2)), grime=0.34)
 
 
-__all__ = ["BAY_GLOW", "COAT", "LIGHTS", "METAL", "SKIN", "drazi_stormfalcon", "trims"]
+__all__ = ["BAY_GLOW", "COAT", "ENAMEL", "GLINT", "LIGHTS", "METAL", "ROUGHNESS", "SKIN", "drazi_stormfalcon", "trims"]

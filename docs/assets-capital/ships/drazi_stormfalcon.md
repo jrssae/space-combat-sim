@@ -49,6 +49,8 @@ most in one; they cover 99.7 % of the skin.
   `styles/drazi_stormfalcon.py`, on the Drazi ships' shared `styles/drazi_plating.py` and `parts/drazi_cells.py`).
 - Calm gray plating that leans to violet, with a few dark joints round the bow. Red: the gun blisters, the ribbed band, the panels round the
   bulb's front, the spine's tip. White: the spine and its fins. Dark: the grooves between the ribs, the guns, the outlets.
+- **Shine:** satin (roughness 0.50, the reds and the white 0.45), a little more or less from plate to plate (`SKIN.sheen`), so a soft streak runs
+  along the curves as on the show's Sunhawk; no clear coat. `GLINT` roughens what is seen edge-on, so no plate flares.
 - The picture's green, yellow, pink and blue are left out.
 - **Lamps:** the bay's, and rows of dim windows on the three blocks in the bow's frame. No other.
 - **The bulb** glows orange and red through the 28 openings of its cage at all times; the bars between them are plating. The panes are on a
