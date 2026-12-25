@@ -214,7 +214,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T126](m10/T126.md) | A | Babylon 5 from a reference model (experiment, branch `m10-b5-ref`): an A/B test against today's station scaled up | T82, T86 | Opus | done |
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | done |
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
-| [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | not started |
+| [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | in progress |
 | [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | not started |
 | [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | done |
 | [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | done |
@@ -304,7 +304,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T221](m10/T221.md) | A | A fleet shares jump points that keep their size (Q334) | T46, T219 | Opus | in progress |
 | [T222](m10/T222.md) | A | A hurt Starfury always gets its turn at the station bay, on macOS too | T218 | Opus | in progress |
 | [T223](m10/T223.md) | A | The flashing walls at the section cuts of the Sharlin, Nova, Primus and Omega | T22 | Opus | in progress |
-| [T224](m10/T224.md) | A | Lights off darkens every exterior light, on every carrier and capital (Q345) | T216 | Opus | in progress |
+| [T224](m10/T224.md) | A | Lights off darkens every exterior light, on every carrier and capital (Q345) | T216 | Opus | done |
 | [T225](m10/T225.md) | A | Fighters coming home are not swept into each other when their carrier turns hard | T218, T220 | Opus | in progress |
 | [T226](m10/T226.md) | A | No jump point opens inside an asteroid field (Q390) | T154, T221 | Opus | not started |
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | not started |
