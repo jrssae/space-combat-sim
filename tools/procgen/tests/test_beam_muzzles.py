@@ -26,7 +26,7 @@ from tools.procgen.tests import beam_checks
 ELSEWHERE = {"ea_omega": "test_ea_omega_modules.py", "minbari_sharlin": "test_minbari_sharlin_layout.py",
              "isa_victory": "test_isa_victory_layout.py",
              "shadow_battlecrab": "test_shadow_battlecrab.py", "drakh_raider": "test_drakh_raider.py", "drazi_sunhawk": "drazi_hawk_checks.py",
-             "drazi_stormfalcon": "test_drazi_stormfalcon.py", "drazi_warbird": "drazi_hawk_checks.py"}
+             "drazi_stormfalcon": "test_drazi_stormfalcon.py", "drazi_warbird": "drazi_hawk_checks.py", "ea_warlock": "test_ea_warlock.py"}
 
 
 def capitals() -> Iterator[tuple[str, ModuleType]]:

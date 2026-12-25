@@ -3,9 +3,9 @@ extends TestSteps
 ## from rest to rest without swinging past, pitch as quick as yaw, by its own helm and under a pilot's hand. Each turn is flown and timed.
 
 ## Each hull's half turn by its helm, s.
-const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": 7.0, &"brakiri_avioki": 6.7, &"ea_nova": 7.3, &"ea_omega": 7.6,
+const HULLS: Dictionary[StringName, float] = {&"ea_hyperion": 7.0, &"brakiri_avioki": 6.7, &"ea_nova": 7.3, &"ea_omega": 7.6, &"ea_warlock": 7.0,
 		&"centauri_primus": 8.4, &"minbari_sharlin": 8.4, &"isa_whitestar": 4.1, &"narn_gquan": 7.6, &"drakh_raider": 4.5, &"ea_explorer": 8.7,
-		&"drazi_stormfalcon": 6.3,"drazi_stormfalcon": 6.3, &"isa_victory": 7.6, &"drazi_warbird": 6.4,
+		&"drazi_stormfalcon": 6.3, &"isa_victory": 7.6, &"drazi_warbird": 6.4,
 		&"shadow_battlecrab": 4.8, &"shadow_battlecrab_1500": 5.1, &"shadow_battlecrab_2000": 5.6}
 ## How near it each comes.
 const NEAR_S: float = 1.0

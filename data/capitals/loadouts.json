@@ -134,6 +134,15 @@
    "cycle_s": 8.0,
    "range_m": 8000
   },
+  "ea_particle_cannon_light": {
+   "kind": "bolt_light",
+   "faction": "earth_alliance",
+   "role": "af",
+   "damage": 5,
+   "cycle_s": 2.0,
+   "speed_mps": 1800,
+   "range_m": 3000
+  },
   "ea_particle_cannon_heavy": {
    "kind": "beam_pulsed",
    "faction": "earth_alliance",
@@ -751,13 +760,13 @@
    "jump": "own",
    "weapons": {
     "ea_particle_cannon_heavy": 2,
-    "ea_torpedo": 12,
-    "ea_plasma_medium": 8,
+    "ea_torpedo": 2,
     "ea_railgun": 6,
-    "ea_pulse_advanced": 6
+    "ea_plasma_medium": 6,
+    "ea_particle_cannon_light": 12
    },
    "interceptors": {
-    "ea_interceptor": 8
+    "ea_interceptor": 12
    },
    "launches": {
     "starfury_ally": 12

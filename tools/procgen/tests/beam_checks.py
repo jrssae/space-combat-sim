@@ -14,9 +14,10 @@ from tools.procgen.parts import capital as cp
 OFF_M = 1.0  # how far a muzzle may stand off the nearest face
 # Hulls whose lenses are a known way off, and no farther than this; a hull that is put right leaves the table. The battlecrab's front beam
 # starts off its skin on purpose: its mouth lies in a notch, and from the skin the body would block most of its swing. The Victory's start
-# in the middle of open barrels, whose rims stand round them.
+# in the middle of open barrels, whose rims stand round them. The Warlock's boom
+# cannon starts inside its funnel, just clear of the slanted bottom a shot from on it would touch.
 KNOWN_M = {"ea_hyperion": {"particle_r": 2.1, "particle_l": 2.1}, "ea_omega": {"beam_fore_r": 3.8, "beam_fore_l": 2.8},
-           "shadow_battlecrab": {"beam_a": 15.5},
+           "shadow_battlecrab": {"beam_a": 15.5}, "ea_warlock": {"cannon_boom": 1.8},
            "isa_victory": {**{f"beam_{place}_{side}": 2.8 for place in ("slit", "low") for side in "rl"}, "big_gun": 2.6,
                            **{f"beam_stern_{place}_{side}": 1.7 for place in ("high", "low") for side in "rl"}}}
 

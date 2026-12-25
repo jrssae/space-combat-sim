@@ -29,6 +29,7 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `ea_nova` | earth_alliance | capital (dreadnought) | 1455.0 x 275.4 x 432.1 | 45000 | none | no | no |
 | `ea_hyperion` | earth_alliance | capital (destroyer) | 1188.1 x 307.8 x 340.6 | 17000 | none | yes | no |
 | `ea_explorer` | earth_alliance | capital (dreadnought) | 6103.0 x 845.6 x 2525.8 | 60000 | none | yes | no |
+| `ea_warlock` | earth_alliance | capital (dreadnought) | 1992.2 x 574.8 x 303.9 | 45000 | none | yes | no |
 | `ea_asimov` | earth_alliance | capital (cruiser, civilian) | 599.5 x 347.4 x 347.4 | 9000 | none | no | no |
 | `ea_shuttle` | earth_alliance | civilian | 38.0 x 18.8 x 10.7 | 400 | none | no | no |
 | `ea_atmo_shuttle` | earth_alliance | civilian | 29.0 x 51.6 x 9.7 | 300 | none | no | no |
@@ -88,6 +89,7 @@ Starfury wing (Q120); the player leads a wing only in such a hull, and a wing th
 | `ea_nova` | `res://assets/ships/ea_nova.tres` | - | no | - | - | - | Nova-class dreadnought | - | - |
 | `ea_hyperion` | `res://assets/ships/ea_hyperion.tres` | - | no | - | - | - | Hyperion-class heavy cruiser | - | - |
 | `ea_explorer` | `res://assets/ships/ea_explorer.tres` | - | no | - | - | - | Explorer-class exploration vessel | - | - |
+| `ea_warlock` | `res://assets/ships/ea_warlock.tres` | - | no | - | - | - | Warlock-class destroyer | - | - |
 | `ea_asimov` | `res://assets/ships/ea_asimov.tres` | - | no | - | - | - | Asimov-class liner | - | - |
 | `ea_shuttle` | `res://assets/ships/ea_shuttle.tres` | civilian | yes | no | - | pool | EA shuttle | SHUTTLE | - |
 | `ea_atmo_shuttle` | `res://assets/ships/ea_atmo_shuttle.tres` | civilian | yes | no | - | pool | EA atmospheric shuttle | KESTREL | - |

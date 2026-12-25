@@ -19,6 +19,7 @@ This is a navigation index.
 - [`ea_omega` (M10-T21; rebuilt spec-first off the Agamemnon in M10-T68)](assets-capital/ships/ea_omega.md)
 - [`ea_nova` (M10-T23)](assets-capital/ships/ea_nova.md)
 - [`ea_hyperion` (M10-T22)](assets-capital/ships/ea_hyperion.md)
+- [`ea_warlock` (M10-T24)](assets-capital/ships/ea_warlock.md)
 - [`ea_asimov` (M10-T53)](assets-capital/ships/ea_asimov.md)
 - [`centauri_vorchan` and `centauri_vorchan_ii` (M10-T26)](assets-capital/ships/centauri_vorchan.md)
 - [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md)
@@ -79,6 +80,10 @@ Read [`ea_nova` (M10-T23)](assets-capital/ships/ea_nova.md).
 ### `ea_hyperion` (M10-T22)
 
 Read [`ea_hyperion` (M10-T22)](assets-capital/ships/ea_hyperion.md).
+
+### `ea_warlock` (M10-T24)
+
+Read [`ea_warlock` (M10-T24)](assets-capital/ships/ea_warlock.md).
 
 ### `ea_asimov` (M10-T53)
 

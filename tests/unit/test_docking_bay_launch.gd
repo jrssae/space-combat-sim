@@ -120,7 +120,7 @@ func test_every_flyable_capitals_start_is_clear_of_the_traffic() -> void:
 	if not _ready_station():
 		return
 	var reaches: Dictionary = _capital_reaches()
-	assert_eq(reaches.size(), 21, "every capital in the free-flight list")
+	assert_eq(reaches.size(), 22, "every capital in the free-flight list")
 	for type: StringName in reaches:
 		_assert_clear(String(type), reaches[type])
 		var pose: Transform3D = _outside(reaches[type])
