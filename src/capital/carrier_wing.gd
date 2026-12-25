@@ -92,6 +92,14 @@ func flying() -> Array[Combatant]:
 	return out
 
 
+## The middle of its fighters in formation, World.
+func middle() -> Vector3:
+	var at := PackedVector3Array()
+	for combatant: Combatant in flying():
+		at.append(combatant.ship.global_position)
+	return CarrierPlaces.mean(at)
+
+
 ## The place of `combatant` behind its leader, in the leader's frame, when the wing flies on its own.
 func place_by_lead(combatant: Combatant) -> Vector3:
 	return wing.slot_offset(maxi(wing.slot_of(combatant), 0))

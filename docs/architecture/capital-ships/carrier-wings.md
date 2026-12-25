@@ -66,10 +66,11 @@ native/src/brain_behaviours/   the pilots' side: `Context.carrier_wing` in think
 - **Clear of the turn** (`sweep.rs`). The places turn with the hull (its own spin, not the bend of its way). Once that takes more than
   half of a fighter's side thrust, the fighter lets its place go: it follows the hull's turn 6 s ahead against the hull's real
   surface, five times a second, and flies the way out of 27 (still, or full thrust along its own axes) that keeps it clear, its nose
-  held. If none does, it takes the one that buys the most time. It goes back at a quarter of its side thrust. After a swing each wing's
-  places are given out again by who is nearest. The hull's turn is never slowed for its fighters. After half a turn in yaw the
-  starboard and port wings are each on the other's side and change over: all are in place again some 40 s after the turn began
-  (65 s round a Sharlin, 2 km tall).
+  held. If none does, it takes the one that buys the most time. It goes back at a quarter of its side thrust. The hull's turn is never
+  slowed for its fighters.
+- **After a swing** nobody crosses over who need not (Q387). Once the hull is steady, two wings dealt opposite places (starboard and port, above and
+  below) trade them if that is nearer for both together (`CarrierWings._trade_sides`), and each wing's places are given out again by who is nearest. The wings keep the
+  traded sides until all of them are away from the ship.
 - **Coming home through a turn** (T225). A recall goes on whenever the ship turns, and the turn is not slowed for it either. The rules hold
   for bays and pads alike (`CarrierDock`).
   - **What the hull carries counts as hull** (`carrier_spare.gd`). A hull that swings passes through the fighters standing off beside it, its turrets

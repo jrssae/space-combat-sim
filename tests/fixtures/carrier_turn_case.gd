@@ -16,6 +16,7 @@ static func man(cap: CapitalShip, wings: int) -> void:
 	var h: CapitalHangar = cap.hangar
 	var sizes: Array = h.options["wings"]
 	for k: int in mini(wings, sizes.size()):
+		h._wings_gone.append(k)
 		for type: StringName in HangarCraft.next_fighters(h.stock, int(sizes[k])):
 			var c: Combatant = HangarCraft.acquire(ShipPool.for_tree(h.get_tree()), WorldFrame.of(cap), cap, h.carrier(), h.cradles, 0, type, h.sent, k)
 			c.ship.tier_exempt = true
@@ -30,6 +31,7 @@ static func man(cap: CapitalShip, wings: int) -> void:
 			c.ship.global_position = h.carrier().to_global(Vector3(3000.0 + 60.0 * h.sent, 500.0, 0.0))
 		h.wings.give(k, CarrierWing.Order.FORM_UP)
 	h.wings.step()
+	h.set_physics_process(true)  # a hangar with nobody out sleeps, and no launch woke it
 
 
 ## Every fighter out is in its place, at the carrier's speed.
@@ -44,7 +46,7 @@ static func seat(cap: CapitalShip) -> void:
 
 ## A carrier of `type` for each of `turns` (`[turn, wings out]`) comes half round at its full rate with its fighters in formation, and
 ## flies on for the rest of `seconds`. Returns by carrier how many were out, how many of them were lost and formed up again, every
-## collision, and each tick's places as a hash.
+## collision, each tick's places as a hash, and where the middle of each wing lay off its carrier, World, before the turn and at the end.
 static func fly(host: Node, type: StringName, turns: Array, seconds: float) -> Dictionary:
 	var fight: Dictionary = await SeededBattle.start(host, {SeededBattle.OPT_SHIPS: 0, SeededBattle.OPT_RAMS: true})
 	var world: WorldFrame = fight["world"]
@@ -74,7 +76,8 @@ static func fly(host: Node, type: StringName, turns: Array, seconds: float) -> D
 		caps.map(seat)
 		for t: int in 60:
 			await tree.physics_frame
-	var out: Dictionary = {"out": caps.map(func(cap: CapitalShip) -> int: return cap.hangar.out_count()), "rams": rams, "places": []}
+	var out: Dictionary = {"out": caps.map(func(cap: CapitalShip) -> int: return cap.hangar.out_count()), "rams": rams, "places": [],
+			"before": caps.map(middles)}
 	var turned := PackedFloat32Array()
 	var rates := PackedFloat32Array()
 	turned.resize(caps.size())
@@ -95,7 +98,19 @@ static func fly(host: Node, type: StringName, turns: Array, seconds: float) -> D
 	out["turned"] = Array(turned)
 	out["lost"] = range(caps.size()).map(func(k: int) -> int: return int(out["out"][k]) - caps[k].hangar.out_count())
 	out["formed"] = caps.map(func(cap: CapitalShip) -> int: return cap.hangar.wings.formed_up().x)
+	out["after"] = caps.map(middles)
 	await SeededBattle.finish(fight)
+	return out
+
+
+## By wing of `cap`, the middle of its fighters off the ship, World; ZERO for a wing not out.
+static func middles(cap: CapitalShip) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for w: CarrierWing in cap.hangar.wings.list:
+		var sum := Vector3.ZERO
+		for c: Combatant in w.flying():
+			sum += c.ship.global_position - cap.global_position
+		out.append(sum / maxf(w.flying().size(), 1.0))
 	return out
 
 

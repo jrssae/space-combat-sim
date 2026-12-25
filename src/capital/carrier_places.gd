@@ -57,6 +57,20 @@ static func share(wings: int, index: int, size: int) -> PackedInt32Array:
 	return out
 
 
+static func mean(points: PackedVector3Array) -> Vector3:
+	var sum := Vector3.ZERO
+	for p: Vector3 in points:
+		sum += p
+	return sum / maxf(points.size(), 1.0)
+
+
+## The wing dealt the place opposite wing `index`'s with `wings` wings out, or -1: starboard's is port's, above's is below's. A third wing
+## has both of its own.
+static func opposite(wings: int, index: int) -> int:
+	var other: int = index + 1 if index % 2 == 0 else index - 1
+	return other if other < wings else -1
+
+
 ## The places of wings of `sizes` fighters, by wing, round a hull of `half` extents with bays `cradles`, the fighters `spacing_m`
 ## apart. A wing's places alternate between its groups, so one that shrinks from the back stays even.
 static func deal(half: Vector3, cradles: CarrierCradles, sizes: PackedInt32Array, spacing_m: float) -> Array[PackedVector3Array]:

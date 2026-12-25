@@ -15,6 +15,8 @@ extends RefCounted
 ##   back to its place. A target beyond that is waited for beside the ship, the order standing.
 ## - **Places** are dealt by how many wings are out beside the ship and how strong each is, and dealt again when that changes: a wing
 ##   launches, docks, is sent away or comes back, or loses fighters. A fighter whose place is gone takes the nearest one free.
+## - **After a turn** the ship's sides lie elsewhere among its fighters: two wings that would only cross over trade places (`_order`), and
+##   every fighter takes the nearest place of its wing.
 ## - **Losses** close the wing up, and its lowest slot takes a lost lead.
 ## - A carrier that is gone or dark leads nobody: its wings fight at will.
 ##
@@ -40,6 +42,7 @@ var lent: bool = false
 
 var _stands: Array[PackedVector3Array] = []  # by wing: its places round the ship
 var _dealt: PackedFloat32Array = PackedFloat32Array()  # what they were dealt for
+var _order: Array[int] = []  # the wings' indices in the order they are dealt places: starboard first, then port, above, below
 var _seats: Dictionary[int, Vector3] = {}  # fighter's ship instance id -> its own place
 var _swung: bool = false  # the ship swung round and is not steady yet
 var _led: bool = true  # whether the carrier led its wings when they were last told
@@ -51,6 +54,7 @@ func _init(p_hangar: CapitalHangar) -> void:
 		var made := CarrierWing.new(k, HangarRules.callsign(hangar.ship.faction, k))
 		made.order = default_order()
 		list.append(made)
+		_order.append(k)
 
 
 ## From now on the carrier's fighters fly on orders only, their targets from `source`.
@@ -306,10 +310,9 @@ func _deal() -> void:
 		return
 	_dealt = now
 	_stands.resize(list.size())
-	var beside: Array[int] = []
-	for k: int in sizes.size():
-		if sizes[k] > 0 and away[k] == 0:
-			beside.append(k)
+	var beside: Array[int] = _order.filter(func(k: int) -> bool: return sizes[k] > 0 and away[k] == 0)
+	if beside.is_empty():
+		_order.sort()  # those that go out next take the first places again
 	var dealt: Array[PackedVector3Array] = _dealt_to(beside, sizes, spacing)
 	for i: int in beside.size():
 		_stands[beside[i]] = dealt[i]
@@ -320,17 +323,40 @@ func _deal() -> void:
 		w.dirty = w.dirty or not w.crew.is_empty()
 
 
-# Once the ship has swung round and is steady, every fighter of a wing takes the nearest of its places: those on both sides of it need
-# not change over.
+# Once the ship has swung round and is steady, nobody changes over who need not: wings on opposite sides of it trade places where that is
+# nearer for both together, and every fighter takes the nearest of its wing's places.
 func _settle() -> void:
 	var rate: float = hangar.carrier().angular_velocity.length()
 	if rate > SWING_RAD_S:
 		_swung = true
 	elif _swung and rate < STEADY_RAD_S:
 		_swung = false
+		_trade_sides()
 		_seats.clear()
 		for w: CarrierWing in list:
 			w.dirty = w.dirty or not w.crew.is_empty()
+
+
+# Wings dealt opposite places (`CarrierPlaces.opposite`) take each other's from now on, if they have less far to fly to those.
+func _trade_sides() -> void:
+	_deal()
+	var to_hull: Transform3D = hangar.carrier().global_transform.affine_inverse()
+	var beside: Array[int] = _order.filter(func(k: int) -> bool: return not list[k].flying().is_empty() and list[k].on_the_ship())
+	for at: int in beside.size():
+		var other: int = CarrierPlaces.opposite(beside.size(), at)
+		if other <= at:
+			continue
+		var one: int = beside[at]
+		var two: int = beside[other]
+		var from_one: Vector3 = to_hull * list[one].middle()
+		var from_two: Vector3 = to_hull * list[two].middle()
+		var place_one: Vector3 = CarrierPlaces.mean(_stands[one])
+		var place_two: Vector3 = CarrierPlaces.mean(_stands[two])
+		if from_one.distance_to(place_two) + from_two.distance_to(place_one) < from_one.distance_to(place_one) + from_two.distance_to(place_two):
+			var held: int = _order.find(one)
+			_order[_order.find(two)] = one
+			_order[held] = two
+			_dealt.clear()
 
 
 func _dealt_to(wings: Array[int], sizes: PackedInt32Array, spacing: float) -> Array[PackedVector3Array]:

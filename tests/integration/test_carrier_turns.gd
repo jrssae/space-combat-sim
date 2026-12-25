@@ -34,3 +34,16 @@ func test_fewer_wings_round_the_hull_get_clear_and_come_back() -> void:
 	assert_eq(end["lost"], [0, 0, 0])
 	assert_eq(end["rams"], PackedStringArray())
 	assert_eq(end["formed"], end["out"], "every one is back in its place")
+
+
+func test_after_a_half_turn_the_wings_at_the_sides_trade_places_and_none_crosses_over() -> void:
+	var end: Dictionary = await CarrierTurnCase.fly(self, &"ea_omega", [[&"yaw_right", 2], [&"yaw_left", ALL], [&"roll_right", ALL]], 60.0)
+	for k: int in 3:
+		var before: PackedVector3Array = end["before"][k]
+		var after: PackedVector3Array = end["after"][k]
+		for w: int in before.size():
+			if before[w] != Vector3.ZERO:
+				assert_gt(before[w].dot(after[w]), 0.0, "carrier %d, wing %d stays where it was: %s, %s" % [k, w, before[w], after[w]])
+	assert_eq(end["lost"], [0, 0, 0])
+	assert_eq(end["rams"], PackedStringArray())
+	assert_eq(end["formed"], end["out"], "every one is in a place")
