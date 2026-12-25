@@ -407,3 +407,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q435 | Weakly powered warships, two rests (2026-12-25, T227) | The maintainer accepts both: they turn about when a foe stops dead in a chase, and a charging foe gets a little closer to the Vorchans and the G'Quan |
 | Q436 | The Victory's bay (2026-12-25, T34) | The maintainer: the look is approved, beside the three stills |
 | Q437 | Babylon 5 as a target (2026-12-25, T235) | The maintainer: "yes, **hostile vessels of any kind will target the station**, particularly targetting **the defense grid once they've been hit by it**" |
+| Q438 | Beams that swing on the trigger (2026-12-25, T230) | The maintainer: "yes beams you fire yourself still swing towards a target **for the shadow battle crab. the vorlon ships must also work the same way**". Every other flown ship's beams and guns fire through the one point on the bow's line (Q413) |
