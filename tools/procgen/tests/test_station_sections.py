@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 
 from tools.procgen.core.geometry import Material, Mesh, box
-from tools.procgen.core.sections import SKIRT_INSET_M, SectionCorners, cut_corners, cuts_from_planes, skirts
+from tools.procgen.core.sections import SKIRT_INSET_M, SectionCorners, cut_corners, cuts_from_planes, outline, skirts, solid_of, within
 
 
 def _corners(mesh: Mesh) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -79,6 +79,24 @@ class CutTests(unittest.TestCase):
         self.assertLess(len(kept.positions), len(every.positions))
         self.assertGreater(len(kept.positions), 0, "the walls clear of the hall stay")
         self.assertTrue(np.all(kept.positions[:, :, 0] <= 1.7), "none reaches past x 1.7")
+
+    def test_a_wall_held_inside_stops_at_the_far_side_of_a_thin_bar(self) -> None:
+        p, n, u, g = _corners(self.mesh)
+        a, _, _ = cut_corners(p, n, u, g, self.cuts)
+        free, held = skirts(a, [(-2.0, 1.0)]).positions, skirts(a, [(-2.0, 1.0)], solid=solid_of(p)).positions
+        self.assertGreater(np.abs(free[:, :, 0]).max(), 3.0, "6 m deep walls pass through a bar 4 m wide")
+        self.assertGreater(_area(held), 0.25 * 4.0 * 3.0, "the joint keeps walls behind it")
+        self.assertTrue(np.all(np.abs(held[:, :, :2]) <= np.array([2.0, 1.5]) + 1e-9), "and none leaves the bar")
+
+    def test_a_wall_with_room_for_it_is_the_same_held_or_not(self) -> None:
+        big = _corners(box((40.0, 40.0, 10.0), Material("m", (0.5, 0.5, 0.5))))
+        a, _, _ = cut_corners(*big, self.cuts)
+        np.testing.assert_array_equal(skirts(a, [(-2.0, 1.0)]).positions, skirts(a, [(-2.0, 1.0)], solid=solid_of(big[0])).positions)
+
+    def test_what_a_plane_cuts_is_inside_every_solid_it_crosses(self) -> None:
+        tris = np.concatenate([_corners(self.mesh)[0], _corners(self.mesh)[0] + [3.0, 0.0, 0.0]])  # two bars, one partly in the other
+        points = np.array([[0.0, 0.0], [1.9, 0.0], [4.9, 1.4], [5.1, 0.0], [0.0, 1.6]])
+        np.testing.assert_array_equal(within(outline(tris, 0.5), points), [True, True, True, False, False])
 
     def test_planes_must_ascend_and_names_be_one_more(self) -> None:
         with self.assertRaises(ValueError):

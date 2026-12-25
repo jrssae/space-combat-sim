@@ -376,6 +376,13 @@ class AsimovSpecTests(unittest.TestCase):
     def test_the_spec_has_no_problems(self) -> None:
         self.assertEqual(cap.problems(ea.spec()), [])
 
+    def test_the_end_faces_in_sight_do_not_share_a_plane(self) -> None:
+        """The lofts of the command spine share end faces too, but inside the hull."""
+        parts = [(m.name, m.part.mesh) for m in cp.with_twins(ea.modules())]
+        in_sight = [h for h in hull_gates.flicker_scan({"LOD0": parts})["LOD0"]
+                    if "frame_bar" in h.first + h.second or {h.first, h.second} == {"column_ledge", "crest_1"}]
+        self.assertEqual(in_sight, [])
+
     def test_only_the_liner_variant_so_far(self) -> None:
         self.assertEqual(ea.VARIANTS, ("liner",))
         with self.assertRaises(ValueError):

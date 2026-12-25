@@ -27,7 +27,7 @@ from tools.procgen.parts import centauri_primus_source as source
 from tools.procgen.styles.centauri_primus import COAT, GROOVE_M
 from tools.procgen.tests import bay_interiors
 from tools.procgen.tests import convex_gap as cg
-from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
+from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, assert_walls_inside, glb_triangles
 from tools.refview import centauri_primus_guns as found
 from tools.refview import hull_gates
 
@@ -90,6 +90,7 @@ class PrimusBuildTests(unittest.TestCase):
         listed = self.manifest["pieces"][cap.HULL_PIECE]["mesh"]["sections"]
         self.assertEqual([s["name"] for s in listed], list(primus.HULL_SLICES))
         self.assertEqual(hull_gates.section_joins(listed), [])
+        assert_walls_inside(self, self.dir, primus.modules())
         drawn = [(s["name"], soup(glb_triangles(self.dir / s["file"]))) for s in listed]
         self.assertEqual(hull_gates.cut_plane_flicker(drawn, [z - self.offset[2] for z in primus.HULL_SLICE_Z]), [])
 

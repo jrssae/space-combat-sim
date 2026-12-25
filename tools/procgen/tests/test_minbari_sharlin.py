@@ -22,7 +22,7 @@ from tools.procgen.core.context import BuildContext
 from tools.procgen.core.geometry import Material, Mesh
 from tools.procgen.styles.minbari_sharlin import HIGHLIGHT
 from tools.procgen.tests import bay_interiors
-from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
+from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, assert_walls_inside, glb_triangles
 from tools.refview import hull_gates
 from tools.refview import minbari_sharlin_guns as sweep
 
@@ -81,6 +81,7 @@ class SharlinBuildTests(unittest.TestCase):
         listed = self.mesh["sections"]
         self.assertEqual([s["name"] for s in listed], list(sharlin.HULL_SLICES))
         self.assertEqual(hull_gates.section_joins(listed), [])
+        assert_walls_inside(self, self.dir, sharlin.modules())
 
     def test_nineteen_beams_on_the_models_bulbs_built_to_the_loadout(self) -> None:
         self.assertEqual(loadout.problems(self.hp, json.loads(loadout.LOADOUTS.read_text(encoding="utf-8")), sharlin.ASSET_ID), [])

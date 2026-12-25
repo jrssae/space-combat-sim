@@ -43,7 +43,7 @@ from .budgets import LOW_SHRINK, low_set_mb, texture_mb
 from .context import AssetOutputs, BuildContext
 from .image import write_png
 from .manifest import build_manifest, validate_manifest, validate_mesh_section, write_manifest
-from .sections import cuts_from_planes
+from .sections import cuts_from_planes, solid_of
 from .silhouette import far_section
 from .textured_mesh import import_sidecar
 from .textures import FLOOD_GREY, Marking
@@ -94,6 +94,9 @@ class PieceSpec:
     # hull"): their names bow to stern, and the cut planes between them as authored z (one fewer, ascending).
     slices: tuple[str, ...] = ()
     slice_z: tuple[float, ...] = ()
+    # The walls that hide the joints end where the hull does (``core/sections.solid_of``): for a hull whose cuts cross bars, webs or
+    # blades thinner than a wall is deep. Its modules must be closed shells there.
+    walls_inside: bool = False
 
 
 @dataclass(frozen=True)
@@ -350,6 +353,11 @@ def _hall_space(halls: Sequence[bays.Hall], frame: np.ndarray) -> Callable[[np.n
     return lambda points: bays.inside_halls(halls, points + frame)
 
 
+def _solid(modules: Sequence[cp.Module], frame: np.ndarray) -> Callable[[np.ndarray], np.ndarray]:
+    """Which points (a piece's own frame) of a plane across the hull lie inside one of its modules."""
+    return solid_of(np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in modules]) - frame)
+
+
 def _set_crossings(weapons: list[dict[str, Any]], pieces: Sequence[_Piece], offset: np.ndarray) -> None:
     """The nearest safe crossing of the guns and beams locked ahead, swept against the drawn hull and its rotating pieces."""
     if not any(w.get(crossing.OPT_IN) for w in weapons):
@@ -417,9 +425,10 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
             spec.style.style, extra={**spec.style.style.extra, "crease_band_map_shrink": p.band_shrink})
         cuts = cuts_from_planes(p.slices, [z - float(piece.frame[2]) for z in p.slice_z]) if p.slices else ()
         own = [h for section, h in halls if by_name[section].piece == p.name]
+        solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
                                    low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, interior=_hall_faces(own, piece.frame), sections=cuts,
-                                   open_volume=_hall_space(own, piece.frame))
+                                   open_volume=_hall_space(own, piece.frame), solid=solid)
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
             if not surface["blend"]:

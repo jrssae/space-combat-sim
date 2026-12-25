@@ -196,7 +196,8 @@ COLUMN_STATIONS = (
     (FACE_Z + 2.0, ((22.0, 50.0), (22.0, 64.0), (17.0, 66.0))),
 )
 CREST_STATIONS = ((150.0, ((14.0, 60.0), (14.0, 69.0))), (170.0, ((17.0, 60.0), (17.0, 66.0), (14.0, 68.0), (14.0, 80.0), (12.0, 81.5))), (FACE_Z + 2.0, ((17.0, 60.0), (17.0, 66.0), (14.0, 68.0), (14.0, 81.0), (12.0, 83.0))))
-LEDGE = ((24.0, 60.5, 65.5), (150.0, FACE_Z + 2.0))  # the shelf each side of the column's top: half width, y from, to; z from, to
+SHY_M = 0.03  # how far one of two parts ending together stops short of the other, so their end faces do not flicker
+LEDGE = ((24.0, 60.5, 65.5), (150.0 + SHY_M, FACE_Z + 2.0))  # the shelf each side of the column's top: half width, y from, to; z from, to
 SAUCER_AT, SAUCER_R = (0.0, 31.0, 47.0), 46.5
 
 
@@ -621,7 +622,7 @@ def engine_frame(s: Style, section: str = "reactor") -> list[cp.Module]:
     """The cross of radiator bars behind the sphere and the middle pair of nacelles, the reactors, each ending in a square
     exhaust box."""
     bar_h = cs.box("frame_bar_side", (-100.0, -17.5, BAR_Z[0]), (100.0, 17.5, BAR_Z[1]), s, DARK)
-    bar_v = cs.box("frame_bar_dorsal", (-17.0, -100.0, BAR_Z[0]), (17.0, 100.0, BAR_Z[1]), s, DARK)
+    bar_v = cs.box("frame_bar_dorsal", (-17.0, -100.0, BAR_Z[0] + SHY_M), (17.0, 100.0, BAR_Z[1] - SHY_M), s, DARK)
     out = [_put(section, bar_h), _put(section, bar_v)]
     panel, dark = s.material("hull_panel"), s.material("hull_dark")
     for tag, sy in (("top", 1.0), ("low", -1.0)):

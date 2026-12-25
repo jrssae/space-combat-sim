@@ -94,7 +94,7 @@ HULL_SLICES = ("bow", "spine_fore", "midship", "stern")
 HULL_SLICE_Z = (om.COMMAND_Z[1] + 1.0, 846.0, om.HOUSING_Z[0] + 5.0)
 # The drum's crease band map at half size: its finer texels (0.77 m) keep the band's line there, and the class budget is saved 8 MB
 # (the maintainer, Q121).
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z),
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, walls_inside=True),
           cap.PieceSpec("drum", ATLAS_PX, om.DRUM_PIVOT, (0.0, 0.0, 1.0), DRUM_SPIN_RAD_S, band_shrink=2))
 MAGAZINE_Z = (om.AFT_SPINE_Z[0], om.MAGAZINE_END_Z)
 DRUM_SECTIONS = ("drum_hub", "hangar_r", "hangar_l")

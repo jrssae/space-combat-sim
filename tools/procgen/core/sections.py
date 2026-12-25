@@ -27,7 +27,9 @@ EPS_M = 1e-6
 OPAQUE, GLASS, INTERIOR, DRIVE = 0, 1, 2, 3  # a face's kind: which primitive, and which file, it is written to
 INTERIOR_SUFFIX = "_in"
 SKIRT_M = 6.0  # how far a skirt reaches into the hull: more than a level's chord error near the joint, less than a thin part
+SKIRT_SOLID_M = (0.05, 0.1, 0.2, 0.35, *(0.25 * k for k in range(2, 25)))  # the depths a skirt held inside the hull is tried at
 SKIRT_INSET_M = 0.1  # and how far behind its cut plane it stands, so it never shares a plane with a hull face that ends there
+SOLID_CLEAR_M = 0.01  # a skirt held inside the hull has this much of it ahead and behind
 
 
 @dataclass(frozen=True)
@@ -134,15 +136,98 @@ def cut_corners(positions: np.ndarray, normals: np.ndarray, uvs: np.ndarray, gla
     return out
 
 
+def outline(tris: np.ndarray, z: float) -> np.ndarray:
+    """Where the plane at ``z`` cuts ``tris``: directed segments ``(n, 2, 2)`` in x and y, the solid always on the same side."""
+    out = []
+    for tri in tris[(tris[:, :, 2].min(axis=1) < z) & (tris[:, :, 2].max(axis=1) > z)]:
+        ends: dict[bool, np.ndarray] = {}
+        for i in range(3):
+            p, q = tri[i], tri[(i + 1) % 3]
+            if (p[2] < z) != (q[2] < z):
+                ends[bool(p[2] < z)] = (p + (z - p[2]) / (q[2] - p[2]) * (q - p))[:2]
+        if len(ends) == 2:
+            out.append((ends[False], ends[True]))
+    return np.asarray(out, dtype=float).reshape(-1, 2, 2)
+
+
+def within(border: np.ndarray, points: np.ndarray, chunk: int = 4096) -> np.ndarray:
+    """Which ``points`` (x and y) lie inside any of the solids an :func:`outline` runs round: how often it turns round each. That is
+    how often it passes to their left, downward less upward, and the angles to the ends of the shells that do not close, added in: a
+    hairline gap hardly changes the turns. They are rounded, so every machine builds the same walls."""
+    points = np.asarray(points, dtype=float).reshape(-1, 2)
+    a, b = border[:, 0], border[:, 1]
+    nodes, at = np.unique(np.round(np.concatenate([a, b]), 5), axis=0, return_inverse=True)
+    left_over = np.bincount(at.reshape(-1), weights=np.repeat([-1.0, 1.0], len(border)), minlength=len(nodes)) if len(border) else np.zeros(0)
+    loose, share = nodes[left_over != 0.0], left_over[left_over != 0.0]
+    level = a[:, 1] == b[:, 1]
+    slope = (b[:, 0] - a[:, 0]) / np.where(level, 1.0, b[:, 1] - a[:, 1])
+    way = np.where(b[:, 1] > a[:, 1], -1.0, 1.0)
+    out = np.zeros(len(points), dtype=bool)
+    for start in range(0, len(points), chunk):
+        mine = points[start:start + chunk]
+        k, e = np.nonzero((a[None, :, 1] >= mine[:, 1, None]) != (b[None, :, 1] >= mine[:, 1, None]))
+        passed = a[e, 0] + slope[e] * (mine[k, 1] - a[e, 1]) < mine[k, 0]
+        turns = np.bincount(k[passed], weights=way[e[passed]], minlength=len(mine))
+        if len(loose):
+            to = loose[None] - mine[:, None]
+            turns = turns + (np.arctan2(to[..., 1], to[..., 0]) * share).sum(axis=1) / (2.0 * np.pi)
+        out[start:start + chunk] = np.round(np.abs(turns), 6) >= 0.5
+    return out
+
+
+def solid_of(tris: np.ndarray) -> Callable[[np.ndarray], np.ndarray]:
+    """Which points of one plane across z lie inside the closed shells ``tris`` (points ``(n, 3)`` -> a flag each), and still do
+    ``SOLID_CLEAR_M`` ahead of the plane and behind it: a wall in one plane with a shell's end face would flicker with it."""
+    borders: dict[float, tuple[np.ndarray, np.ndarray]] = {}
+
+    def inside(points: np.ndarray) -> np.ndarray:
+        z = round(float(points[0, 2]), 6)
+        if z not in borders:
+            borders[z] = (outline(tris, z - SOLID_CLEAR_M), outline(tris, z + SOLID_CLEAR_M))
+        ahead, behind = borders[z]
+        return within(ahead, points[:, :2]) & within(behind, points[:, :2])
+
+    return inside
+
+
+def _held_inside(solid: Callable[[np.ndarray], np.ndarray], pa: np.ndarray, pb: np.ndarray, da: np.ndarray, db: np.ndarray, depth: float) -> np.ndarray:
+    """How deep the walls hung from the border edges ``pa``-``pb`` along ``da`` and ``db`` may reach at each end ``(n, 2)`` and still
+    stand wholly inside ``solid``; zeros where no wall fits."""
+    steps = np.array([0.0, *(s for s in SKIRT_SOLID_M if s <= depth)])
+    ends = np.zeros((len(pa), 2))
+    for k, s in enumerate((0.02, 0.98)):  # just in from the edge's ends, which its neighbours share
+        at, way = (1.0 - s) * pa + s * pb, (1.0 - s) * da + s * db
+        clear = solid((at[:, None] + steps[None, 1:, None] * way[:, None]).reshape(-1, 3)).reshape(len(pa), -1)
+        ends[:, k] = steps[np.cumprod(clear, axis=1).sum(axis=1)]
+    s = np.linspace(0.02, 0.98, 25)[None, :, None, None]
+    t = np.array([0.05, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 0.98])[None, None, :, None]
+    left = np.flatnonzero(ends.max(axis=1) > 0.0)
+    for _ in range(12):
+        if not len(left):
+            break
+        a, b = (p[left][:, None, None] for p in (pa, pb))
+        qa, qb = (c + ends[left, k][:, None, None, None] * d[left][:, None, None] for k, (c, d) in enumerate(((a, da), (b, db))))
+        # The two triangles the wall is drawn as.
+        tried = np.concatenate([(1.0 - t) * ((1.0 - s) * a + s * b) + t * qb, (1.0 - t) * a + t * ((1.0 - s) * qa + s * qb)], axis=1)
+        left = left[~solid(tried.reshape(-1, 3)).reshape(len(left), -1).all(axis=1)]
+        ends[left] *= 0.7
+    ends[left] = 0.0
+    ends[ends.max(axis=1) < SKIRT_SOLID_M[0]] = 0.0
+    return ends
+
+
 def skirts(corners: SectionCorners, planes: Sequence[tuple[float, float]], depth: float = SKIRT_M,
-           open_volume: Callable[[np.ndarray], np.ndarray] | None = None) -> SectionCorners:
+           open_volume: Callable[[np.ndarray], np.ndarray] | None = None, solid: Callable[[np.ndarray], np.ndarray] | None = None) -> SectionCorners:
     """Walls in each cut plane hanging ``depth`` into the hull from the section's border edges there (edges of one triangle each,
     on a surface crossing the plane), each corner with its border vertex's normal and UV. ``planes`` are (z, side): a wall faces
     out of its section (side +1 at the section's aft cut, -1 at its fore cut), so across a crack one of the two neighbours' walls
     faces the eye. ``open_volume`` (points -> inside) is open space inside the hull, a bay's hall: no wall reaches into it, where
-    it would stand across the hall in plain view (M10-T68: a striped frame across the Omega's bay at its bow cut)."""
+    it would stand across the hall in plain view (M10-T68: a striped frame across the Omega's bay at its bow cut). ``solid``
+    (:func:`solid_of`) holds each wall inside the hull: a bar or web thinner than ``depth`` would else leave it standing in the open
+    beside it, in one plane with every other bar's, where they flash."""
     out_p, out_n, out_u = [], [], []
     for c, side in planes:
+        hung = []
         on = np.abs(corners.positions[:, :, 2] - c) < 1e-4
         if corners.uvs.shape[2] > 2:  # a fine line lies on the hull, which hides any crack; its own wall would come out behind it
             on &= corners.uvs[:, :, -1] > 0.5
@@ -154,13 +239,24 @@ def skirts(corners: SectionCorners, planes: Sequence[tuple[float, float]], depth
             da, db = -np.array([na[0], na[1], 0.0]), -np.array([nb[0], nb[1], 0.0])
             if np.linalg.norm(da) < 0.3 or np.linalg.norm(db) < 0.3 or np.linalg.norm(pb - pa) < 1e-6:
                 continue  # a face lying in the plane, or a border running into it: no wall to hang
-            qa, qb = pa + depth * da / np.linalg.norm(da), pb + depth * db / np.linalg.norm(db)
+            hung.append((pa, pb, na, nb, ua, ub, da, db))
+        inset = np.array([0.0, 0.0, -side * SKIRT_INSET_M])
+        reach = np.full((len(hung), 2), depth)
+        if solid is not None and hung:
+            pa, pb, da, db = (np.array([h[k] for h in hung]) for k in (0, 1, 6, 7))
+            da, db = (d / np.linalg.norm(d, axis=1, keepdims=True) for d in (da, db))
+            reach = _held_inside(solid, pa + inset, pb + inset, da, db, depth)
+        for (pa, pb, na, nb, ua, ub, da, db), (deep_a, deep_b) in zip(hung, reach, strict=True):
+            if deep_a == deep_b == 0.0:
+                continue
+            qa, qb = pa + deep_a * da / np.linalg.norm(da), pb + deep_b * db / np.linalg.norm(db)
             if open_volume is not None and _reaches_into(open_volume, pa, pb, qa, qb):
                 continue  # the border is a hall's wall: the hall's own faces join across the cut, so there is no crack to hide
             # A hull face lying in the cut plane (the cargo bay's front) would z-fight a wall standing in it, the border's UVs
             # smeared down the wall (M8-T11): the wall stands just inside its section instead.
-            pa, pb, qa, qb = (q + np.array([0.0, 0.0, -side * SKIRT_INSET_M]) for q in (pa, pb, qa, qb))
-            for tri, nrm, uv in (((pa, pb, qb), (na, nb, nb), (ua, ub, ub)), ((pa, qb, qa), (na, nb, na), (ua, ub, ua))):
+            pa, pb, qa, qb = (q + inset for q in (pa, pb, qa, qb))
+            wall = (((pa, pb, qb), (na, nb, nb), (ua, ub, ub)), ((pa, qb, qa), (na, nb, na), (ua, ub, ua)))
+            for tri, nrm, uv in wall[int(deep_b == 0.0):1 + int(deep_a > 0.0)]:
                 facing = np.cross(tri[1] - tri[0], tri[2] - tri[0])[2] * side
                 order = (0, 1, 2) if facing > 0.0 else (0, 2, 1)
                 out_p.append([tri[k] for k in order])
@@ -203,12 +299,13 @@ def _primitive(corners: SectionCorners, kind: int, origin: np.ndarray, name: str
 def write_section(out_dir: Path, asset_id: str, cut: SectionCut, corners: SectionCorners, names: tuple[str, str],
                   bases: tuple[tuple[float, ...], tuple[float, ...]],
                   open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
-                  uncut: SectionCorners | None = None, skirts_apart: bool = False, drive: DriveFaces | None = None) -> tuple[list[Path], dict[str, Any]]:
+                  uncut: SectionCorners | None = None, skirts_apart: bool = False, drive: DriveFaces | None = None,
+                  solid: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[list[Path], dict[str, Any]]:
     """Write one section from its triangles and return its files and its manifest entry (``write_sections`` says what is in it).
     ``uncut`` are more of its triangles, of parts no plane cuts: they may reach past the section's planes and hang no skirt.
     ``skirts_apart``: where the walls of shells lying within a skirt's depth of each other overlap in the cut plane, the hidden
     part of one goes (``hidden_faces``), so they cannot flicker through a crack."""
-    skirt = skirts(corners, [(z, side) for z, side in ((cut.z0, -1.0), (cut.z1, 1.0)) if np.isfinite(z)], open_volume=open_volume)
+    skirt = skirts(corners, [(z, side) for z, side in ((cut.z0, -1.0), (cut.z1, 1.0)) if np.isfinite(z)], open_volume=open_volume, solid=solid)
     if skirts_apart and len(skirt.glass):
         source, weights, _ = hidden_faces.trim(skirt.positions)
         skirt = SectionCorners(*(hidden_faces.apply(weights, a[source]) for a in (skirt.positions, skirt.normals, skirt.uvs)),
@@ -253,15 +350,16 @@ def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals:
                    cuts: Sequence[SectionCut], names: tuple[str, str], bases: tuple[tuple[float, ...], tuple[float, ...]],
                    interior: np.ndarray | None = None,
                    open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
-                   drive: DriveFaces | None = None) -> tuple[list[Path], list[dict[str, Any]]]:
+                   drive: DriveFaces | None = None,
+                   solid: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[list[Path], list[dict[str, Any]]]:
     """Write each section's glb (its opaque and glass primitives, named as the whole piece's ``names``, so it draws with the
     piece's materials) and return the files and the manifest's ``sections`` entries: ``name``, ``file``, ``origin`` (in the piece's
     frame: on the axis, half way along the section's triangles), ``z0`` and ``z1`` (its slab, ``null`` at an open end),
     ``aabb_min`` and ``aabb_max`` (about its origin), ``triangles`` (the hull's) and ``skirt_triangles``. A section with no
     triangles is left out. The faces flagged in ``interior`` (inside a hall or a bay, where the sun cannot reach) go to a glb of
     their own, ``interior_file`` (``interior_triangles`` of the section's ``triangles``), in the same frame and on the same
-    material, so the game can draw them out of the sun's light. ``open_volume`` keeps the skirts out of the halls (``skirts``).
-    The faces of ``drive`` go on a surface of their own in their section's glb."""
+    material, so the game can draw them out of the sun's light. ``open_volume`` keeps the skirts out of the halls and ``solid``
+    inside the hull (``skirts``). The faces of ``drive`` go on a surface of their own in their section's glb."""
     files: list[Path] = []
     entries: list[dict[str, Any]] = []
     kind = np.where(np.asarray(glass, dtype=bool), GLASS, OPAQUE).astype(np.int8)
@@ -272,11 +370,11 @@ def write_sections(out_dir: Path, asset_id: str, positions: np.ndarray, normals:
     for cut, corners in zip(cuts, cut_corners(positions, normals, uvs, kind, cuts), strict=True):
         if len(corners.glass) == 0:
             continue
-        written, entry = write_section(out_dir, asset_id, cut, corners, names, bases, open_volume, drive=drive)
+        written, entry = write_section(out_dir, asset_id, cut, corners, names, bases, open_volume, drive=drive, solid=solid)
         files += written
         entries.append(entry)
     return files, entries
 
 
-__all__ = ["INTERIOR_SUFFIX", "SKIRT_M", "DriveFaces", "SectionCut", "SectionCorners", "cut_corners", "cuts_from_planes", "section_mesh_name", "skirts", "write_section",
-           "write_sections"]
+__all__ = ["INTERIOR_SUFFIX", "SKIRT_M", "DriveFaces", "SectionCut", "SectionCorners", "cut_corners", "cuts_from_planes", "outline",
+           "section_mesh_name", "skirts", "solid_of", "within", "write_section", "write_sections"]

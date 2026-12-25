@@ -327,7 +327,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         surface_suffix: str = "", detail_shrink: Mapping[str, int] | None = None,
                         high_quality_keys: Sequence[str] = (), joints: Sequence[GlbJoint] = (),
                         livery_scheme: Scheme = STARFURY, whole_interior: bool = False, standard: StandardPaint | None = None,
-                        open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
+                        open_volume: Callable[[np.ndarray], np.ndarray] | None = None, solid: Callable[[np.ndarray], np.ndarray] | None = None,
                         streamed: bool = True) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
     ``paintable`` material names the hull takes wing liveries (M4-T30b): the vertices carry their parts' zones, the albedo's alpha
@@ -342,7 +342,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     (face centroids, face normals -> a flag per face) says which faces lie inside a hall or a bay, written apart in each section
     (or, with no sections or with ``whole_interior``, taken out of ``<asset_id>.glb`` into ``interior_file``, M10-T72) so the game keeps
     the sun off them (no
-    light casts shadows); ``open_volume`` (points -> inside a hall) keeps the sections' skirts out of the halls. ``surface_suffix`` follows the surfaces' names, so the tiers of one
+    light casts shadows); ``open_volume`` (points -> inside a hall) keeps the sections' skirts out of the halls,
+    ``solid`` inside the hull. ``surface_suffix`` follows the surfaces' names, so the tiers of one
     big piece (M7-T24, each its own atlas) draw with their own materials; ``detail_shrink`` writes a detail set's maps that many
     times smaller (a lighter set; above 1 the set names a glow map of its own, shrunk too); ``high_quality_keys`` are the maps imported with the better compression. With ``joints`` (M7-T33)
     the hull's glb is skinned, each part following its ``joint``, so the game can move parts without another draw call; chunks and
@@ -425,7 +426,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
             out_dir, asset_id, mesh.vertices[mesh.faces], mesh.vertex_normals()[mesh.faces],
             packed.face_uv01 if fine is None else np.concatenate([packed.face_uv01, fine[mesh.faces]], axis=2), glass_face, sections,
             (OPAQUE_SURFACE + surface_suffix, GLASS_SURFACE + surface_suffix), ((1.0, 1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 0.3)),
-            inside, open_volume, drive)
+            inside, open_volume, drive, solid)
         paths += cut_files
     drawn = any(p.seams for p in parts)
     for name, level in (detail_levels or {}).items():

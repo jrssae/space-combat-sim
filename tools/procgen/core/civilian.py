@@ -279,7 +279,7 @@ def write_hull(
     interior: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
     sections: Sequence[SectionCut] = (),  # its render sections: an enormous hull drawn as slabs, each its own LOD chain (D72)
     livery: tuple[Scheme, dict[str, int], tuple[str, ...]] | None = None,
-    open_volume: Callable[[np.ndarray], np.ndarray] | None = None,
+    open_volume: Callable[[np.ndarray], np.ndarray] | None = None, solid: Callable[[np.ndarray], np.ndarray] | None = None,
     standard: StandardPaint | None = None,
     chunk_centres: Mapping[str, np.ndarray] | None = None,
     high_quality_color: bool = False,
@@ -290,7 +290,7 @@ def write_hull(
     ``low_shrink`` writes the low texture set's maps that many times smaller (the capitals', M10's Q38). ``interior`` flags the
     faces inside the hull's bays (body frame), drawn out of the sun's light (``write_textured_mesh``, M10-T72). ``livery`` (its table,
     each piece's zone by name, the materials it may paint) lets the game paint each ship (M10-T97, Q125: the crew shuttle's home).
-    ``open_volume`` (points, body frame -> inside a bay's hall) keeps the render sections' skirts out of the halls. ``standard`` is the
+    ``open_volume`` (points, body frame -> inside a bay's hall) keeps the render sections' skirts out of the halls, ``solid`` inside the hull. ``standard`` is the
     paint of a standard piece some parts are copies of; the hull's own texel stays what it is with a set of charts for every copy.
     ``chunk_centres`` (body frame) places the chunks named by a point of theirs in place of their surface's centroid. ``high_quality_color``
     asks for the better compression of the color and glow maps."""
@@ -321,7 +321,7 @@ def write_hull(
         out_dir, asset_id, textured, at_texel(style, texel), atlas_px=atlas_px, texel_m=texel, seed=ctx.seed,
         occlusion=bool(ctx.option("occlusion", False)), normal_scale=1, chunks=cuts, grid=False, detail_levels=DETAIL_LEVELS,
         detail_shrink={name: low_shrink for name in DETAIL_LEVELS}, interior=interior, sections=sections, whole_interior=True,
-        open_volume=open_volume, standard=standard, high_quality_keys=("albedo", "emissive") if high_quality_color else (),
+        open_volume=open_volume, solid=solid, standard=standard, high_quality_keys=("albedo", "emissive") if high_quality_color else (),
         **({"livery_scheme": livery[0], "paintable": livery[2]} if livery else {}),
     )  # fmt: skip
     files += paths

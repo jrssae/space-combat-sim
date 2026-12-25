@@ -94,46 +94,54 @@ def cut_plane_flicker(sections: Sequence[tuple[str, Mesh]], planes: Sequence[flo
     return hits
 
 
-def _outline(tris: np.ndarray, z: float) -> np.ndarray:
-    """Where the plane at ``z`` cuts ``tris``: directed segments ``(n, 2, 2)`` in x and y, the solid always on the same side."""
-    out = []
-    for tri in tris[(tris[:, :, 2].min(axis=1) < z) & (tris[:, :, 2].max(axis=1) > z)]:
-        ends: dict[bool, np.ndarray] = {}
-        for i in range(3):
-            p, q = tri[i], tri[(i + 1) % 3]
-            if (p[2] < z) != (q[2] < z):
-                ends[bool(p[2] < z)] = (p + (z - p[2]) / (q[2] - p[2]) * (q - p))[:2]
-        if len(ends) == 2:
-            out.append((ends[False], ends[True]))
-    return np.asarray(out, dtype=float).reshape(-1, 2, 2)
+def _area_outside(walls: np.ndarray, tris: np.ndarray) -> float:
+    """How much (m2) of ``walls``, all in one plane across z, lies outside the closed shells ``tris``, or in one plane with an end of theirs."""
+    if not len(walls):
+        return 0.0
+    weights = np.array([[1 / 3, 1 / 3, 1 / 3], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8], [0.45, 0.45, 0.1], [0.1, 0.45, 0.45], [0.45, 0.1, 0.45]])
+    size = 0.5 * np.linalg.norm(np.cross(walls[:, 1] - walls[:, 0], walls[:, 2] - walls[:, 0]), axis=1)
+    points = np.einsum("bk,tkc->tbc", weights, walls)
+    inside = cut_sections.solid_of(tris)(points.reshape(-1, 3))
+    return float((size * (~inside).reshape(points.shape[:2]).mean(axis=1)).sum())
 
 
-def open_walls(tris: np.ndarray, planes: Sequence[float]) -> dict[float, float]:
+def open_walls(tris: np.ndarray, planes: Sequence[float], held: bool = False) -> dict[float, float]:
     """How much (m2) of the walls hung at each cut plane of a sliced hull (``core/sections.skirts``) stands outside its solids. A wall
     reaches 6 m in from the border, so a cut through a bar thinner than that leaves it standing in the open beside the bar, in one plane
-    with every other bar's. ``tris`` is the whole hull before it is cut, its parts closed; a plane through a bay's hall needs the build's
-    own ``open_volume`` and is not judged here."""
+    with every other bar's. ``tris`` is the whole hull before it is cut, its parts closed; ``held``: its walls are held inside it
+    (``capital.PieceSpec.walls_inside``). A plane through a bay's hall needs the build's own ``open_volume`` and is not judged here:
+    :func:`walls_in_the_open` judges the files."""
     tris = np.asarray(tris, dtype=float)
     normals = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     normals = np.repeat((normals / np.maximum(np.linalg.norm(normals, axis=1), 1e-12)[:, None])[:, None], 3, axis=1)
+    solid = cut_sections.solid_of(tris) if held else None
     out = {}
-    weights = np.array([[1 / 3, 1 / 3, 1 / 3], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8], [0.45, 0.45, 0.1], [0.1, 0.45, 0.45], [0.45, 0.1, 0.45]])
     for z in planes:
         near = (tris[:, :, 2].min(axis=1) < z) & (tris[:, :, 2].max(axis=1) > z)
         cuts = cut_sections.cuts_from_planes(("fore", "aft"), (z,))
         halves = cut_sections.cut_corners(tris[near], normals[near], np.zeros((int(near.sum()), 3, 2)), np.zeros(int(near.sum()), dtype=np.int8), cuts)
-        worst = 0.0
-        for corners, side in zip(halves, (1.0, -1.0), strict=True):
-            walls = cut_sections.skirts(corners, [(z, side)]).positions
-            if not len(walls):
-                continue
-            size = 0.5 * np.linalg.norm(np.cross(walls[:, 1] - walls[:, 0], walls[:, 2] - walls[:, 0]), axis=1)
-            points = np.einsum("bk,tkc->tbc", weights, walls)
-            outline = _outline(tris, float(points[0, 0, 2]))
-            a, b = (outline[None, :, k] - points.reshape(-1, 3)[:, None, :2] for k in (0, 1))
-            turns = np.arctan2(a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0], (a * b).sum(axis=-1)).sum(axis=1) / (2.0 * np.pi)
-            worst = max(worst, float((size * (np.abs(turns) < 0.5).reshape(points.shape[:2]).mean(axis=1)).sum()))
-        out[float(z)] = worst
+        out[float(z)] = max(_area_outside(cut_sections.skirts(corners, [(z, side)], solid=solid).positions, tris)
+                            for corners, side in zip(halves, (1.0, -1.0), strict=True))
+    return out
+
+
+def walls_in_the_open(folder: Path, tris: np.ndarray) -> dict[str, float]:
+    """How much (m2) of the joint walls in each render section's file of the built hull in ``folder`` stands outside its solids, by section
+    and cut (``"fore z0"``). ``tris`` is the whole hull, its parts closed, in the generator's frame."""
+    from tools.procgen.core.glb import read_glb  # noqa: PLC0415
+    from tools.refview import compare  # noqa: PLC0415
+
+    mesh = compare.read_asset_manifest(folder)
+    shift = np.asarray(mesh["centroid_offset"], dtype=float)
+    out = {}
+    for section in mesh["mesh"]["sections"]:
+        hull = read_glb(folder / section["file"]).primitives[0]
+        drawn = hull.positions.astype(float)[np.asarray(hull.indices).reshape(-1, 3)] + np.asarray(section["origin"])
+        walls = drawn[len(drawn) - int(section["skirt_triangles"]):]  # they are written last
+        for key in ("z0", "z1"):
+            if section[key] is not None:
+                mine = walls[np.abs(walls[:, :, 2] - section[key]).max(axis=1) < 2.0 * cut_sections.SKIRT_INSET_M]
+                out[f"{section['name']} {key}"] = _area_outside(mine + shift, tris)
     return out
 
 

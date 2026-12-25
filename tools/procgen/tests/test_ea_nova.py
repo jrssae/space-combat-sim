@@ -36,7 +36,7 @@ from tools.procgen.styles.ea_omega import SKIN as OMEGA_SKIN
 from tools.procgen.styles.ea_omega import ea_omega
 from tools.procgen.tests import bay_interiors, crossing_checks
 from tools.procgen.tests.budget_table import read_budgets
-from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, glb_triangles
+from tools.procgen.tests.mesh_checks import assert_far_mesh_holds, assert_walls_inside, glb_triangles
 from tools.refview import compare, dip_sweep, hull_gates
 
 TEST_OPTIONS = {"atlas_px": 2048, "detail_px": 128, "spacing": 4.0}  # the smallest atlas its 11 900 charts fit; coarser samples miss the boom's thin tip
@@ -131,6 +131,7 @@ class NovaBuildTests(unittest.TestCase):
         listed = self.manifest["pieces"][cap.HULL_PIECE]["mesh"]["sections"]
         self.assertEqual([s["name"] for s in listed], list(nova.HULL_SLICES))
         self.assertEqual(hull_gates.section_joins(listed), [])
+        assert_walls_inside(self, self.dir, nova.modules())
 
     def test_the_files_the_game_draws_do_not_flicker(self) -> None:
         mesh = self.manifest["pieces"][cap.HULL_PIECE]["mesh"]

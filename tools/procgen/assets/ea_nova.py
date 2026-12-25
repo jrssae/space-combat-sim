@@ -67,7 +67,7 @@ SECTIONS = (
 # the flank wings, at the hangar block's back and where the spine meets the housing; never through the bay or a mark.
 HULL_SLICES = ("bow", "fore", "midship", "stern")
 HULL_SLICE_Z = (392.0, 717.6, 1067.2)
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z),)
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, walls_inside=True),)
 COLLISION = col.Budget(max_shapes=64, max_excess_m=2.5)
 COVER_TOLERANCE_M, COVER_REACH_M = 1.5, 9.0  # within the reach: the brackets' windows, the bridge decks' open fronts and the 12 m deep engine throats
 BRIDGE = (0.5, 36.0, 188.0)  # on the deck over the launch bay, looking out of the bow

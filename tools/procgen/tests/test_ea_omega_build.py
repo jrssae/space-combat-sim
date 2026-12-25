@@ -28,6 +28,7 @@ from tools.procgen.parts import ea_omega_guns as guns
 from tools.procgen.tests import bay_interiors, crossing_checks
 from tools.procgen.tests import omega_fixture as fx
 from tools.procgen.tests.budget_table import read_budgets
+from tools.procgen.tests.mesh_checks import assert_walls_inside
 from tools.procgen.tests.omega_fixture import (BAYS, DRAWN_BUDGET, DRUM_SECTIONS, HEIGHT, LENGTH, MARK_CLEAR_OF_CUTS_M, MOUNTS, SECTIONS,
                                               SHAPE_BUDGET, SPAN, STARFURIES, TEST_OPTIONS)
 from tools.refview import hull_gates
@@ -167,6 +168,7 @@ class OmegaBuildTests(unittest.TestCase):
         listed = whole["sections"]
         self.assertEqual([s["name"] for s in listed], list(eo.HULL_SLICES))
         self.assertEqual(hull_gates.section_joins(listed), [])
+        assert_walls_inside(self, self.dir, eo.modules())
         planes = [z - float(self.offset[2]) for z in eo.HULL_SLICE_Z]
         np.testing.assert_allclose([s["z1"] for s in listed[:-1]], planes, atol=1e-3)
         self.assertNotIn("sections", self.manifest["pieces"]["drum"]["mesh"], "the drum turns as one")

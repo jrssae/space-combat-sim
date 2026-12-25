@@ -8,6 +8,7 @@ and their import sidecars; a hull's chunks are cuts of its mesh on its atlas tha
 from __future__ import annotations
 
 import unittest
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,8 @@ from tools.procgen.core import manifest as manifest_io
 from tools.procgen.core.glb import read_glb
 from tools.procgen.core.image import read_png
 from tools.procgen.core.obj import read_obj
+from tools.procgen.parts import capital as cp
+from tools.refview import hull_gates
 
 MAP_KEYS = ("albedo", "normal", "orm", "emissive")
 # Hull atlases are 2 048 px by default; the tests build at these sizes to stay quick (the paint is checked, not its detail).
@@ -33,6 +36,17 @@ def assert_far_mesh_holds(tc: unittest.TestCase, folder: Path, section: dict, le
     """The far mesh in ``section``'s ``lods`` keeps the outline floor of its swap and the hull's large shapes (Q145,
     ``core/far_floor.py``)."""
     tc.assertEqual(far_floor.far_failures(Path(folder), section, length_m), [], label)
+
+
+OPEN_WALL_M2 = 2.0  # a joint's walls are held inside to within the points they are tried at
+
+
+def assert_walls_inside(tc: unittest.TestCase, folder: Path, modules: Sequence[cp.Module]) -> None:
+    """Every joint wall in the built hull's section files stands inside its solids (``PieceSpec.walls_inside``): in the open, beside a bar or
+    web, the walls lie in one plane and flash."""
+    whole = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in cp.with_twins(modules)])
+    out = {joint: area for joint, area in hull_gates.walls_in_the_open(folder, whole).items() if area > OPEN_WALL_M2}
+    tc.assertEqual(out, {}, "square meters of a joint's walls in the open")
 
 
 def assert_model_mesh(tc: unittest.TestCase, folder: Path, section: dict, obj_name: str, label: str) -> None:

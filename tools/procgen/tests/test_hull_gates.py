@@ -252,6 +252,10 @@ class OpenWallTests(unittest.TestCase):
     def test_a_cut_through_a_thin_bar_leaves_them_in_the_open(self) -> None:
         self.assertGreater(self._open(1.0), 20.0)
 
+    def test_walls_held_inside_stay_in_the_thin_bar(self) -> None:
+        bar = box_triangles(np.array((-1.0, -1.0, -20.0)), np.array((1.0, 1.0, 20.0)))
+        self.assertEqual(hg.open_walls(bar, (0.0,), held=True)[0.0], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
