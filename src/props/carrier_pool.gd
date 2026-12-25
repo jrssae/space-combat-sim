@@ -151,6 +151,9 @@ func give_back(cap: CapitalBody) -> void:
 			var combatant: Combatant = ships.combatant_of(ship) if ships != null else null
 			if combatant != null:
 				ships.release(combatant)
+	var guns: CapitalGuns = CapitalGuns.of(world)
+	if guns != null:
+		guns.lose_far_rounds_at(cap)
 	if _pool_names.has(cap):
 		cap.targetable.display_name = _pool_names[cap]
 	_park(cap)

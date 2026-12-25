@@ -116,6 +116,13 @@ impl Far {
         }
     }
 
+    /// Body `target` went back to its pool: the rounds on their way to it are lost, so none lands on whoever flies it next.
+    pub fn lose_rounds_at(&mut self, target: i64) {
+        let before = self.rounds.len();
+        self.rounds.retain(|x| x.target != target);
+        self.tally.rounds_lost += (before - self.rounds.len()) as i64;
+    }
+
     // The chance ship `body`'s batteries take a shot whose share at full strength is `share`: less as its batteries are lost.
     fn take_chance(&self, body: i64, share: f64) -> f64 {
         self.pd.iter().find(|p| p.0 == body).map_or(0.0, |p| share * f64::from(p.1) / f64::from(p.2.max(1)))

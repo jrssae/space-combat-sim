@@ -373,6 +373,21 @@ fn a_round_whose_target_is_gone_is_lost() {
 
 // Far, a pair locked ahead fires only down lines that meet the target, and lands both sides' bolts on it.
 #[test]
+fn a_round_does_not_wait_for_the_next_pilot_of_a_pooled_ship() {
+    let spec = GunSpec { launcher: true, burst_shots: 1, speed_mps: 350.0, range_m: 6000.0, lifetime_s: 20.0, cycle_s: 12.0, warhead: WARHEAD_MISSILE, ..gun(ROLE_DUAL) };
+    let mut run = Run::duel(spec, (200.0, KIND_CAPITAL, 0));
+    run.run(2, 7);
+    let target = run.rows.body_ids[1];
+    run.far.lose_rounds_at(99);
+    assert_eq!(run.far.rounds.len(), 1, "another body's round flies on");
+    run.far.lose_rounds_at(target); // back to its pool, and out again as somebody new on the same row
+    assert!(run.far.rounds.is_empty());
+    run.run(6, 7);
+    assert!(run.hits.is_empty());
+    assert_eq!(run.far.tally.rounds_lost, 1);
+}
+
+#[test]
 fn far_guns_that_cross_ahead_fire_only_when_their_lines_meet_the_target() {
     let mut run = Run::duel(GunSpec { spread_rad: 0.0, ..gun(ROLE_DUAL) }, (200.0, KIND_CAPITAL, 0));
     run.mounts = [150.0, -150.0]

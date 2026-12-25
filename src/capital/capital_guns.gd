@@ -361,6 +361,12 @@ func far_readouts() -> PackedInt64Array:
 	return _rows.far_readouts() if _rows != null else PackedInt64Array([0, 0, 0, 0, 0, 0, 0, 0])
 
 
+## `body` went back to its pool: the far rounds on their way to it are lost, so none lands on whoever flies it next.
+func lose_far_rounds_at(body: Node3D) -> void:
+	if _rows != null and body != null:
+		_rows.lose_far_rounds_at(body.get_instance_id())
+
+
 ## The last tick's far rolls' cost, us (wall clock; a readout).
 func far_us() -> float:
 	return float(_rows.far_us()) if _rows != null else 0.0
