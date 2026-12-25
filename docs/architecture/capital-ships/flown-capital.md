@@ -111,7 +111,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   own reach (`per_reach_m` in `data/station/docking.json`). A change of ship keeps the place, unless the new hull would stand in
   something solid (`FlownCapital.has_room`): then it starts there too.
 - **Third person only.** `Ship.has_cockpit()` is false, so the camera button does nothing and the chase camera takes the hull's own
-  `chase_anchor`. A fighter's view comes back with a fighter.
+  `chase_anchor`, moved out along its line until the stern fills no more than 35 degrees (`CameraRig.fit_hull`). A fighter's view comes back with a fighter.
 - **Loss.** Its damage is the capital's (`Combatant.damageable`). Disabled, it blows up at once: nobody is left to fly a hulk.
   `CapitalShip` draws its own break-up; the respawn brings the same hull back whole.
 - **Jumping through a gate** (Q204). The gate's prompt, abort, skip and shots are every ship's (`JumpgateHost`), acting on

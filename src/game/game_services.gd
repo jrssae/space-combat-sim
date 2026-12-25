@@ -187,7 +187,7 @@ func _build_flown_capital(type: StringName) -> Combatant:
 ## Points the camera at the player's ship: third person only in a hull with no cockpit.
 func follow_ship_with_camera() -> void:
 	camera_rig.setup(ship, ship.cockpit_anchor, ship.get_chase_offset(), ship.set_cockpit_interior_visible)
-	camera_rig.fit_hull(ship.has_cockpit(), ship.chase_look_ahead_m())
+	camera_rig.fit_hull(ship.has_cockpit(), ship.chase_look_ahead_m(), ship.chase_outline())
 
 
 ## Makes `next` the player's ship here; `ShipSwapHost` points the rest of the scene at it.

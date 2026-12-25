@@ -100,7 +100,7 @@ src/
   targeting/targetable.gd     Node3D component: joins group "targetable", display_name, faction, velocity
   targeting/targeting_controller.gd  Node under the ship: gathers targetables, applies CombatCommand edges
   props/nav_buoy.tscn|.gd     inert target marker: textured body, beacon mesh, slow spin, optional drift
-  camera/camera_rig.gd        owns CockpitCamera + ChaseCamera; mode enum (COCKPIT, CHASE; later CINEMATIC)
+  camera/camera_rig.gd        owns CockpitCamera + ChaseCamera; mode enum (COCKPIT, CHASE; later CINEMATIC); camera_console.gd beside
   camera/chase_camera_math.gd RefCounted, pure: rigid chase pose, optional orientation lag (unit-tested)
   camera/chase_camera_config.gd Resource: chase offset, look-ahead and the optional smoothing time constant
   input/flight_command.gd     RefCounted: per-side pod demand, strafe, rotation, brake, assist toggle, face dir

@@ -348,6 +348,10 @@ maintainer's call (H); frames under `references/screenshots/M9.6 T06 streaming/`
   round-off, 1.1e-5 of the offset's length, in every frame), and the camera follows *orientation*, so sideways drift and pod tank-steering are visible in the world,
   not as camera motion. A velocity-vector marker is a later HUD item. The camera node has physics interpolation
   off (it is already placed from the interpolated pose) and joins `world_shiftable`.
+  A big hull is seen from farther out on the same line when its rear end would fill more than 35 degrees of the view
+  (`CameraRig.STERN_FILLS_DEG`, worked out from the manifest's box by `ChaseCameraMath.stern_share`, never nearer than its anchor); a
+  small ship's anchor is final. The setting `chase_distance` then scales the distance and the look-ahead together. The pause view
+  keeps to the anchor itself.
   Optional lag: setting `camera_chase_smoothing_s` (0..0.5 s, default **0** = exactly rigid) lags only the
   *orientation* of the camera frame behind the ship's with that time constant (first-order, frame-rate
   independent, slerp); the position stays `ship origin + frame * offset`, so the distance to the ship never changes.

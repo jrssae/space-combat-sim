@@ -386,6 +386,10 @@ func get_chase_offset() -> Vector3:
 	return DEFAULT_CHASE_OFFSET.normalized() * 2.0 * bounding_radius()
 
 
+func chase_outline() -> AABB:
+	return capital.outline()
+
+
 func chase_look_ahead_m() -> float:
 	return get_chase_offset().z * LOOK_AHEAD_PER_OFFSET
 

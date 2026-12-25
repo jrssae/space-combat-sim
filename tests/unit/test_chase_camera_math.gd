@@ -250,3 +250,18 @@ func test_output_basis_is_orthonormal() -> void:
 	assert_almost_eq(current.basis.z.length(), 1.0, TOL)
 	assert_almost_eq(current.basis.x.dot(current.basis.y), 0.0, TOL)
 	assert_almost_eq(current.basis.determinant(), 1.0, TOL)
+
+
+func test_a_wide_or_tall_stern_pushes_the_camera_out_along_its_own_line_and_a_slim_one_does_not() -> void:
+	var offset := Vector3(0.0, 300.0, 1200.0)
+	var most: float = deg_to_rad(35.0)
+	assert_eq(ChaseCameraMath.stern_share(offset, AABB(Vector3(-100, -100, -500), Vector3(200, 200, 1000)), most), 1.0, "slim: as it was")
+	assert_eq(ChaseCameraMath.stern_share(offset, AABB(), most), 1.0, "no outline: as it was")
+	for size: Vector3 in [Vector3(1000, 200, 1000), Vector3(200, 1000, 1000)] as Array[Vector3]:
+		var outline := AABB(-0.5 * size, size)
+		assert_gt(ChaseCameraMath.stern_angle_rad(offset, outline), most, "too near")
+		var share: float = ChaseCameraMath.stern_share(offset, outline, most)
+		assert_gt(share, 1.0)
+		assert_almost_eq(ChaseCameraMath.stern_angle_rad(offset * share, outline), most, 1e-3, "just as large as allowed")
+	var around := AABB(Vector3(-100, -100, -2000), Vector3(200, 200, 4000))
+	assert_gt(ChaseCameraMath.stern_share(offset, around, most) * offset.z, 2000.0, "a camera inside the hull comes out")

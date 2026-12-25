@@ -276,6 +276,22 @@ func test_chase_camera_is_rigid_by_default() -> void:
 	assert_gt(forward.dot(-turned.basis.z), 0.99, "looks the way the ship points")
 
 
+func test_the_distance_setting_moves_the_chase_camera_at_once_at_the_same_angle() -> void:
+	rig = _make_wired_rig()
+	for wide: bool in [false, true] as Array[bool]:
+		rig.fit_hull(true, 40.0, AABB(Vector3(-10, -2, -8), Vector3(20, 4, 16)) if wide else AABB())
+		var normal: Transform3D = ChaseCameraMath.local_pose(rig.chase_config)
+		assert_eq(rig.chase_config.offset_local.length() > CHASE_OFFSET.length() + 1.0, wide, "a wide hull is seen from farther off")
+		for choice: StringName in CameraRig.CHASE_DISTANCES:
+			assert_true(_console("chase_distance %s" % choice).ok)
+			assert_eq(StringName(str(Settings.get_value(&"chase_distance"))), choice)
+			var pose: Transform3D = ship.global_transform.affine_inverse() * rig.chase_camera.global_transform
+			assert_almost_eq(pose.origin, normal.origin * CameraRig.CHASE_DISTANCES[choice], _vec_tol(1e-3), "%s: placed at once" % choice)
+			assert_almost_eq(pose.basis.z, normal.basis.z, _vec_tol(1e-4), "%s: the same angle" % choice)
+		assert_true(_console("chase_distance normal").ok)
+	assert_false(_console("chase_distance nowhere").ok)
+
+
 func test_chase_camera_is_locked_in_every_frame_while_the_ship_yaws_reverses_and_rolls() -> void:
 	rig = _make_wired_rig()
 	var speed: float = 60.0  # the ship stays within ~100 m of the origin, where float32 is good to 1e-5

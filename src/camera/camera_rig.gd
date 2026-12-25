@@ -49,6 +49,10 @@ signal shot_finished(shot_id: StringName)
 ## How fast the drawn look angles close on the goal, per second (exponential).
 const SHOWN_LOOK_RATE_PER_S: float = 30.0
 const MODE_CHOICES: Array[StringName] = [&"cockpit", &"chase"]
+## The rear end of a big hull fills no more of the chase view than this, at the normal distance.
+const STERN_FILLS_DEG: float = 35.0
+## The chase camera's distance by the `chase_distance` setting, as a share of the hull's own.
+const CHASE_DISTANCES: Dictionary[StringName, float] = {&"nearer": 0.75, &"normal": 1.0, &"farther": 1.5}
 ## How far ahead of a fighter the chase camera looks, m.
 const LOOK_AHEAD_M: float = 40.0
 ## Seconds the backdrop takes to blend in from the player's view.
@@ -64,6 +68,10 @@ var mode: Mode:
 	get = get_mode, set = set_mode
 
 var _mode: Mode = Mode.CHASE
+## The ship's own chase place, look-ahead and outline, before the rule for big hulls and the `chase_distance` setting.
+var _chase_offset: Vector3 = chase_config.offset_local
+var _look_ahead_m: float = chase_config.look_ahead_m
+var _outline: AABB = AABB()
 ## Free look (`CameraLook`): the goal updated each physics tick, and the angles actually shown, eased toward it every frame.
 var _look: CameraLook = CameraLook.new()
 ## Free look under an autopilot (M10-T110).
@@ -117,36 +125,7 @@ func _ready() -> void:
 	_apply_mode()
 	_apply_smoothing_setting()
 	Settings.changed.connect(_on_setting_changed)
-	DebugConsole.registry.register_provider(&"camera", ConsoleVars.new({
-		&"mode": {"get": func() -> StringName: return mode_name(_mode),
-				"set": func(value: Variant) -> void: set_mode(mode_from_name(StringName(str(value)))),
-				"type": TYPE_STRING_NAME, "choices": MODE_CHOICES,
-				"doc": "Active camera: cockpit, chase or cinematic (a shot playing; set it to cockpit or chase for after the shot)"},
-		&"fov": {"get": func() -> float: return active_camera().fov, "unit": "deg",
-				"doc": "Field of view of the active camera"},
-		&"shot": {"get": func() -> String: return String(_shot.id) if _shot != null else "none",
-				"doc": "The cinematic shot playing, or none"},
-		&"backdrop": {"get": func() -> bool: return _backdrop != null,
-				"doc": "The pause menu's camera move is running"},
-		&"backdrop_phase": {"get": func() -> float: return backdrop_phase(),
-				"doc": "Where the pause menu's camera move is in its loop, 0 to 1"},
-		&"shot_time_s": {"get": func() -> float: return _shot_time_s if _shot != null else 0.0, "unit": "s",
-				"doc": "Sim time into the shot playing"},
-		&"cut_log": {"get": func() -> bool: return cuts.printing, "set": func(value: Variant) -> void: cuts.printing = bool(value),
-				"type": TYPE_BOOL, "doc": "Print every camera cut with how far it turns and moves the view (M10-T100)"},
-		&"last_cut": {"get": func() -> String: return String(cuts.entries.back()["text"]) if not cuts.entries.is_empty() else "none",
-				"doc": "The last camera cut: from, to, how far it turned and moved the view"},
-		&"cut_frames": {"get": func() -> String: return cut_frames, "set": func(value: Variant) -> void: cut_frames = str(value),
-				"type": TYPE_STRING, "doc": "Save the frames either side of each cut in this folder (\"\" for none), for review sheets"},
-		&"autopilot_look": {"get": func() -> String: return autopilot_look.state_name(),
-				"doc": "Free look under an autopilot (M10-T110): off, default (the view on the autopilot's destination) or free (where the pilot turned it)"},
-	}), self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(&"camera",
-			"Switch to the cockpit or chase camera; with no argument, toggle",
-			[ConsoleArg.enum_optional(&"mode", MODE_CHOICES)]), _cmd_camera, self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(&"look",
-			"Hold the view at yaw and pitch degrees off the nose, for captures; L3 and the mouse do nothing until `look off`",
-			[ConsoleArg.string_required(&"yaw"), ConsoleArg.float_optional(&"pitch", 0.0, -80.0, 80.0)]), _cmd_look, self)
+	CameraConsole.register(self)
 
 
 func _exit_tree() -> void:
@@ -200,7 +179,8 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 		return
 	_target = target
 	_set_interior_visible = set_interior_visible
-	chase_config.offset_local = chase_offset_local
+	_chase_offset = chase_offset_local
+	_apply_chase_distance()
 
 	if _remote != null and is_instance_valid(_remote):
 		if _remote.get_parent() != null:
@@ -223,9 +203,12 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 
 
 ## Fits the views to the hull followed: `cockpit` false (a capital) keeps the chase view, so asking for the cockpit does nothing
-## until a hull with one is followed, which gives back the view the player had; the chase camera looks `look_ahead_m` ahead of it.
-func fit_hull(cockpit: bool, look_ahead_m: float) -> void:
-	chase_config.look_ahead_m = look_ahead_m
+## until a hull with one is followed, which gives back the view the player had; the chase camera looks `look_ahead_m` ahead of it,
+## from far enough back for its `outline` (ship-local; empty for none) to fill no more of the view than `STERN_FILLS_DEG`.
+func fit_hull(cockpit: bool, look_ahead_m: float, outline: AABB = AABB()) -> void:
+	_look_ahead_m = look_ahead_m
+	_outline = outline
+	_apply_chase_distance()
 	if cockpit != _has_cockpit:
 		if not cockpit:
 			_cockpit_waits = chosen_mode() == Mode.COCKPIT
@@ -261,6 +244,17 @@ func set_autopilot_look(dt: float, destination: Vector3, stick: Vector2, mouse_p
 # Degrees the free look turns per pixel of mouse travel, by the player's mouse sensitivity.
 func _mouse_look_gain() -> float:
 	return MouseFeel.look_deg_per_px(float(Settings.get_value(&"mouse_sensitivity")), float(Settings.get_value(&"mouse_look_ratio")))
+
+
+## Holds the view at `yaw` and `pitch`, degrees off the nose, whatever the pilot does, until `free_look`; for captures.
+func hold_look(yaw: float, pitch: float) -> void:
+	_look_held = true
+	_look.yaw_deg = clampf(yaw, -_look.max_yaw_deg, _look.max_yaw_deg)
+	_look.pitch_deg = clampf(pitch, -_look.max_pitch_deg, _look.max_pitch_deg)
+
+
+func free_look() -> void:
+	_look_held = false
 
 
 ## The look angles the view is easing toward, degrees (yaw right, pitch up).
@@ -319,7 +313,7 @@ func active_camera() -> Camera3D:
 func start_backdrop(loop_s: float, hull_radius_m: float) -> bool:
 	if _backdrop != null or _shot != null or not _has_target():
 		return false
-	_backdrop = PauseOrbitPath.create(chase_config.offset_local.length(), hull_radius_m)
+	_backdrop = PauseOrbitPath.create(_chase_offset.length(), hull_radius_m)
 	_backdrop_loop_s = maxf(loop_s, 1.0)
 	_backdrop_age_s = 0.0
 	var view: Camera3D = active_camera()
@@ -570,30 +564,21 @@ func _apply_smoothing_setting() -> void:
 	chase_config.smoothing_s = float(Settings.get_value(&"camera_chase_smoothing_s"))
 
 
+# The hull's own camera place and the point it looks at, moved out or in together, so the view keeps its angle: out for a hull too
+# wide or too tall for its place, then nearer or farther by the setting.
+func _apply_chase_distance() -> void:
+	var share: float = CHASE_DISTANCES.get(StringName(str(Settings.get_value(&"chase_distance"))), 1.0)
+	share *= ChaseCameraMath.stern_share(_chase_offset, _outline, deg_to_rad(STERN_FILLS_DEG))
+	chase_config.offset_local = _chase_offset * share
+	chase_config.look_ahead_m = _look_ahead_m * share
+
+
 func _on_setting_changed(key: StringName, _value: Variant) -> void:
+	if key == &"chase_distance":
+		_apply_chase_distance()
+		snap_chase()
+		return
 	if key == &"camera_chase_smoothing_s":
 		_apply_smoothing_setting()
 	elif key == &"chase_bolt_scale":
 		_apply_bolt_scale()
-
-
-func _cmd_camera(args: Dictionary) -> ConsoleResult:
-	var requested: Variant = args[&"mode"]
-	if requested == null:
-		toggle()
-	else:
-		set_mode(mode_from_name(StringName(str(requested))))
-	return ConsoleResult.line(ConsoleFormat.key_value("camera.mode", mode_name(_mode)))
-
-
-func _cmd_look(args: Dictionary) -> ConsoleResult:
-	var yaw_text: String = String(args[&"yaw"])
-	if yaw_text == "off":
-		_look_held = false
-		return ConsoleResult.line("the view is free again")
-	if not yaw_text.is_valid_float():
-		return ConsoleResult.failure("look takes yaw and pitch in degrees, or off, not '%s'" % yaw_text)
-	_look_held = true
-	_look.yaw_deg = clampf(yaw_text.to_float(), -_look.max_yaw_deg, _look.max_yaw_deg)
-	_look.pitch_deg = clampf(float(args[&"pitch"]), -_look.max_pitch_deg, _look.max_pitch_deg)
-	return ConsoleResult.line("the view held at yaw %.0f, pitch %.0f" % [_look.yaw_deg, _look.pitch_deg])

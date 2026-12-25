@@ -282,6 +282,11 @@ func chase_look_ahead_m() -> float:
 	return CameraRig.LOOK_AHEAD_M
 
 
+## The hull's box the chase camera keeps its distance from (`CameraRig.fit_hull`); empty in a small ship, whose chase place is final.
+func chase_outline() -> AABB:
+	return AABB()
+
+
 # --- state -------------------------------------------------------------------------------------------------------
 
 

@@ -391,6 +391,7 @@ unsaved, emits `changed(key, value)`), `reset(key)`, `save()`, `revert()`. Nothi
 | `assist_default` | bool | true | |
 | `fuel_unlimited` | bool | true | M2-T14: reaction mass is never drawn down and the fuel gauge stays full; off = finite tank |
 | `camera_default` | enum | `chase` | `chase`, `cockpit` |
+| `chase_distance` | enum | `normal` | `nearer` (0.75), `normal`, `farther` (1.5 times the ship's own distance): the chase camera in every ship, at once, at the same angle |
 | `camera_chase_smoothing_s` | float | 0.0 | 0.0-0.5 (0 = rigid chase camera) |
 | `show_overlay` | bool | true | |
 | `show_fps` | bool | false | |

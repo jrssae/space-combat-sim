@@ -58,3 +58,32 @@ static func step(current: Transform3D, ship: Transform3D, dt: float, cfg: ChaseC
 	var frame_goal: Quaternion = ship.basis.orthonormalized().get_rotation_quaternion()
 	var frame := Transform3D(Basis(frame_now.slerp(frame_goal, blend(dt, cfg.smoothing_s))), ship.origin)
 	return frame * local
+
+
+## How many times farther out than `offset` the camera sits, on the same line from the ship, for the rear end of its hull (`outline`,
+## ship-local: the drawn hull's box) to fill no more than `most_rad` of the view, across or up and down. Never under 1; 1 with no outline.
+static func stern_share(offset: Vector3, outline: AABB, most_rad: float) -> float:
+	if not outline.has_volume() or offset.z <= 0.0 or stern_angle_rad(offset, outline) <= most_rad:
+		return 1.0
+	var near: float = 1.0
+	var far: float = 2.0
+	while stern_angle_rad(offset * far, outline) > most_rad and far < 1024.0:
+		near = far
+		far *= 2.0
+	for i: int in 24:
+		var middle: float = 0.5 * (near + far)
+		if stern_angle_rad(offset * middle, outline) > most_rad:
+			near = middle
+		else:
+			far = middle
+	return far
+
+
+## The angle the rear end of the hull's box fills from `offset`, rad: the larger of its width and its height. PI from beside or inside it.
+static func stern_angle_rad(offset: Vector3, outline: AABB) -> float:
+	var back_m: float = offset.z - outline.end.z
+	if back_m <= 0.0:
+		return PI
+	var across: float = atan((outline.end.x - offset.x) / back_m) - atan((outline.position.x - offset.x) / back_m)
+	var upright: float = atan((outline.end.y - offset.y) / back_m) - atan((outline.position.y - offset.y) / back_m)
+	return maxf(across, upright)

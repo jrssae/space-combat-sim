@@ -230,6 +230,16 @@ func half_extents() -> Vector3:
 	return _half
 
 
+## The drawn hull's box about the ship's origin, m; its half extents all round when the asset does not say.
+func outline() -> AABB:
+	var low: Variant = _manifest.get("aabb_min")
+	var high: Variant = _manifest.get("aabb_max")
+	if not (low is Array and high is Array and (low as Array).size() == 3 and (high as Array).size() == 3):
+		return AABB(-_half, 2.0 * _half)
+	var from := Vector3(float(low[0]), float(low[1]), float(low[2]))
+	return AABB(from, Vector3(float(high[0]), float(high[1]), float(high[2])) - from)
+
+
 func drawn_mesh() -> Mesh:
 	return hull_piece.whole_mesh() if hull_piece != null else null
 
