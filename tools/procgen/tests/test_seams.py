@@ -20,7 +20,7 @@ from tools.procgen.core.textures import bake_maps, seam_size
 from tools.procgen.parts import Part, brakiri, layouts, narn, saturn, skylark
 from tools.procgen.styles.brakiri import BRAKIRI
 from tools.procgen.styles.centauri import CENTAURI
-from tools.procgen.styles.ea_civilian import EA_CIVILIAN
+from tools.procgen.styles.ea_civilian import EA_CIVILIAN, with_canopy
 from tools.procgen.styles.narn import NARN
 
 GREY = EA_CIVILIAN.material("hull")
@@ -314,7 +314,7 @@ class CivilianLayoutTests(unittest.TestCase):
                         self.assertGreaterEqual(float(np.minimum(u1 - u0, v1 - v0).min()), least - 1e-9, f"{ship} {name}")
 
     def test_the_layouts_name_real_parts_and_twins_mirror(self) -> None:
-        skylark_parts = {p.name: p.part for p in skylark.assemble(EA_CIVILIAN)}
+        skylark_parts = {p.name: p.part for p in skylark.assemble(with_canopy(EA_CIVILIAN, "hull"))}
         brakiri_parts = {p.name: p.part for p in brakiri.assemble(BRAKIRI)}
         centauri_parts = {p.part.name: p.part for p in centauri_brezebel.assemble(centauri_brezebel.DEFAULT_SPEC, CENTAURI)}
         for ship, parts in (("skylark", skylark_parts), ("brakiri", brakiri_parts), ("centauri", centauri_parts)):
