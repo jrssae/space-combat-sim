@@ -154,7 +154,7 @@ func test_its_hull_is_drawn_in_sections_under_two_far_levels() -> void:
 		var node: MeshInstance3D = piece.section_node(String(s["name"]))
 		assert_not_null(node.mesh, "%s is generated" % s["name"])
 		assert_eq(node.get_node(node.visibility_parent), piece.far_nodes[0], "%s hides behind the near level" % s["name"])
-		assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "drawn as the whole hull was, with no shadow")
+		assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "it casts, for the shadows the hull throws on itself")
 		assert_eq(node.get_instance_shader_parameter(&"piece_offset"), s["origin"], "its tile in the piece's frame")
 	assert_gt(cap.marks().size(), 0)
 	for mark: HullMarkNode in cap.marks():
