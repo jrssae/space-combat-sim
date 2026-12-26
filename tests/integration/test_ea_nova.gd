@@ -147,6 +147,10 @@ func test_its_name_and_emblem_are_painted_on_each_vertical_plate() -> void:
 	main.world.spawn(cap, main.world.to_universe(main.ship.global_position + Vector3(0.0, 0.0, -9000.0)), Basis.IDENTITY)
 	assert_eq(_marks(cap, "MarkName").size(), 2 * "SCHWARZKOPF".length() + 4, "the whole name on each plate, on a board ringed in black (M10-T67)")
 	assert_eq(_marks(cap, "Panel").size(), 2, "a light board behind each name")
+	for board: HullMarkNode in _marks(cap, "Panel"):
+		var m := board.material_override as ShaderMaterial
+		assert_not_null(m, "in the light of the lamp over it")
+		assert_gt(float(m.get_shader_parameter(&"emission_energy")) if m != null else 0.0, 0.5)
 	var emblems: Array[HullMarkNode] = _marks(cap, "MarkEmblem")
 	assert_eq(emblems.size(), 2, "an emblem on each plate")
 	if emblems.size() == 2:

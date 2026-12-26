@@ -235,6 +235,13 @@ class NovaBuildTests(unittest.TestCase):
         names = sorted(m["name"] for m in self.hp["marks"])
         self.assertEqual(names, sorted([*(f"mark_{k}_{s}" for k in ("name", "emblem", "initial", "x") for s in "lr"), "mark_x_roof"]))
         self.assertTrue(all(m.get("only_faction") == "renegades" for m in self.hp["marks"] if m.get("text") == "X"))
+        marks, lights = ({m["name"]: m for m in self.hp[key]} for key in ("marks", "lights"))
+        for side, sign in (("r", 1.0), ("l", -1.0)):
+            name, emblem = marks[f"mark_name_{side}"], marks[f"mark_emblem_{side}"]
+            off = np.subtract(lights[f"flood_name_{side}"]["position"], name["position"])
+            self.assertTrue(sign * off[0] > 15.0 and off[1] > 10.0 and abs(off[2]) < 1.0, "the name's lamp stands well off the plate and over the name")
+            np.testing.assert_allclose(name["glow"]["lamp"], (0.0, off[1], sign * off[0]), atol=1.5, err_msg="and the light on the name is that lamp's")
+            self.assertTrue((self.dir / emblem["glow"]["file"]).is_file(), "which reaches the emblem")
 
     def test_inside_the_capital_budget_with_a_low_set_and_a_far_mesh(self) -> None:
         budget, mesh = self.manifest["budget"], self.manifest["mesh"]

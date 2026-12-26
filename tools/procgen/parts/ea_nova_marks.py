@@ -5,7 +5,8 @@
 * **emblem**: the Earth Alliance emblem (``core/hull_decals.py``) low on each vertical plate, under the guns;
 * **letter**: the first letter of the ship's name, light grey rimmed in black, on the lower half of each lower plate;
 * **X**: the renegades' red X on each vertical plate and the roof, which only a renegade ship wears;
-* **floods**: a lamp on a short bracket under the name, shining up the plate, its pool baked into the plate's maps;
+* **floods**: a lamp out on an arm over the name, shining down the plate: its pool is baked into the plate's maps, and the name, its board
+  and the emblem's upper part stand in the same light;
 * **running lights and beacons**: green to starboard, red to port, white on the roof, red-orange under the keel and at the stern, small
   red ones along the spine's corners, a soft one on the bow's face;
 * **tip lights**: a small red point at the tip of every mast, of the nose boom and of the long aerials, and a pale one on each of the four
@@ -29,7 +30,9 @@ from . import Part
 from . import capital as cp
 from . import capital_fittings as fittings
 from . import capital_solids as cs
+from . import capital_lofts as lofts
 from .ea_hyperion import Flood
+from .ea_hyperion_marks import arm_flood
 from .ea_omega import PANEL, RENEGADE_RED
 
 PLATE_X = {"r": 55.67, "l": 55.39}  # each vertical plate's outer face, out from the center
@@ -74,16 +77,10 @@ def _out(side: str) -> tuple[float, float, float]:
     return RIGHT if side == "r" else LEFT
 
 
-def _flood(name: str, side: str, target_y: float, z: float, below: float, outer: float, inner: float, range_m: float) -> Flood:
-    """A lamp ``below`` m under ``target_y`` on a short bracket off a vertical plate, shining up the plate (written to starboard)."""
-    x, y = PLATE_X[side], target_y - below
-    return Flood(name, (x + 3.0, y, z), (x, target_y, z), outer, inner, range_m, FLOOD_RGB, 0.9, parts=("armour",), bracket=((x - 0.5, y - 1.4, z - 1.4), (x + 2.6, y + 0.15, z + 1.4)),
-                 section="bow")
-
-
 def floods(side: str) -> tuple[Flood, ...]:
-    """The lamps lighting the plate's markings: the name's only, as the emblem's lamp would sit as a bright dot just under it."""
-    return (_flood("flood_name", side, NAME_AT[0] + 5.0, NAME_AT[1], 15.5, 60.0, 22.0, 45.0),)
+    """The lamps lighting a side's plate (written to starboard): the name's only, whose light reaches down to the emblem, as a lamp of the
+    emblem's own would sit as a bright dot just under it."""
+    return (arm_flood("flood_name", (PLATE_X[side], *NAME_AT), PLATE_X[side] - 3.5, 20.0, 14.0, 24.0, 68.0, 4.0, 260.0, FLOOD_RGB, 1.1, ("armour",), "bow"),)
 
 
 def _mirror(v: Sequence[float], side: str) -> tuple[float, float, float]:
@@ -93,6 +90,7 @@ def _mirror(v: Sequence[float], side: str) -> tuple[float, float, float]:
 def plate_marks(side: str) -> list[cp.Hardpoint]:
     """One side's armour: the name, the emblem in its flood's light, the letter and the renegades' X."""
     out, x = _out(side), PLATE_X[side] + PROUD_M
+    glow = lambda y, z: floods(side)[0].glow(at(y, z), out, UP, out[0])  # noqa: E731
     at = lambda y, z: _mirror((x, y, z), side)  # noqa: E731
     (top, keel), (xa, xb), (za, zb) = LOWER_Y, LOWER_X[side], LOWER_Z
     normal = np.array([top - keel, xb - xa, 0.0])  # square to the plate, out and down
@@ -101,8 +99,8 @@ def plate_marks(side: str) -> list[cp.Hardpoint]:
     down = 0.72  # the letter's middle, this far down the plate
     mid = np.array([xa + down * (xb - xa), top + down * (keel - top), 0.5 * (za[0] + za[1] + down * (zb[0] + zb[1] - za[0] - za[1]))]) + PROUD_M * normal
     return [
-        fittings.hull_mark(f"mark_name_{side}", at(*NAME_AT), out, UP, NAME_HEIGHT_M, colour=NAME_INK, text="name", placard=NAME_BOARD),
-        fittings.hull_image(f"mark_emblem_{side}", at(*EMBLEM_AT), out, UP, hull_decals.EMBLEM, EMBLEM_WIDTH_M, EMBLEM_HEIGHT_M),
+        fittings.hull_mark(f"mark_name_{side}", at(*NAME_AT), out, UP, NAME_HEIGHT_M, colour=NAME_INK, text="name", placard=NAME_BOARD, glow=glow(*NAME_AT)),
+        fittings.hull_image(f"mark_emblem_{side}", at(*EMBLEM_AT), out, UP, hull_decals.EMBLEM, EMBLEM_WIDTH_M, EMBLEM_HEIGHT_M, glow(*EMBLEM_AT)),
         fittings.hull_mark(f"mark_initial_{side}", _mirror(mid, side), _mirror(normal, side), _mirror(up, side), LETTER_M, colour=LETTER_INK, outline=True),
         fittings.hull_mark(f"mark_x_{side}", at(*X_AT), out, UP, X_M, colour=RENEGADE_RED, text="X", only_faction="renegades"),
     ]
@@ -134,18 +132,18 @@ def lamps() -> list[cp.Module]:
         lamp("light_bow", "beacon", BEACON_RED, 60.0, 2.4).mounted(BOW_LAMP_AT, AHEAD, UP).in_section("bridge"),
     ]  # fmt: skip
     for side in "rl":
-        out += [lamp(f"{f.name}_{side}", "flood", FLOOD_LAMP, f.range_m, 1.6, 0.6).mounted(_mirror(f.lamp, side), _mirror(f.direction(), side)).in_section("bow") for f in floods(side)]
+        out += [lofts.greeble(lamp(f"{f.name}_{side}", "flood", FLOOD_LAMP, f.range_m, 1.8)).mounted(_mirror(f.lamp, side), _mirror(f.direction(), side)).in_section("bow") for f in floods(side)]
     return [m.on_side(cp.LONE) for m in out]
 
 
 def brackets(s: Style) -> list[cp.Module]:
-    """The brackets the floods' lamps stand on."""
+    """The arms the floods' lamps stand on."""
     out = []
     for side in "rl":
         for f in floods(side):
             (x0, y0, z0), (x1, y1, z1) = f.bracket
             xs = sorted((x0, x1)) if side == "r" else sorted((-x0, -x1))
-            out.append(cs.box(f"{f.name}_bracket_{side}", (xs[0], y0, z0), (xs[1], y1, z1), s, PANEL, skin=cp.SKIN_FITTING).in_section("bow").on_side(cp.LONE))
+            out.append(lofts.greeble(cs.box(f"{f.name}_bracket_{side}", (xs[0], y0, z0), (xs[1], y1, z1), s, PANEL, skin=cp.SKIN_FITTING)).in_section("bow").on_side(cp.LONE))
     return out
 
 

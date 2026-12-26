@@ -104,7 +104,7 @@ checked at 1 455 m.
 
 - **Finish:** the hull band material's clear coat, a quarter of it on the Nova (`src/rendering/hull_edge_band_material.gd` takes a
   surface's own share since this ship and the Vorchan).
-- **Markings:** the name and the Earth Alliance emblem on the bow, lit by the name's flood lamps; the hull letter as the Omega's
+- **Markings:** the name and the Earth Alliance emblem on the bow, lit by a flood lamp 20 m out on an arm over each name, whose light falls on the plate, the name's board and the emblem; the hull letter as the Omega's
   (`HullMarks`).
 
 ### In the game
