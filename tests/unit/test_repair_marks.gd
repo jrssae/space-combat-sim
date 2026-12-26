@@ -14,7 +14,7 @@ func _view(repairs: Array[Dictionary]) -> HudInput:
 
 
 func _ship(at: Vector3, radius_m: float, share: float, open: bool = true, id: int = 7) -> Dictionary:
-	return {"position": at, "radius_m": radius_m, "share": share, "healable": 0.0, "word": "", "open": open, "id": id}
+	return {"at": Transform3D(Basis.IDENTITY, at), "box": AABB(Vector3.ONE * -radius_m, Vector3.ONE * 2.0 * radius_m), "share": share, "healable": 0.0, "word": "", "open": open, "id": id}
 
 
 func test_a_bar_stands_just_below_its_ship_near_and_far() -> void:
@@ -27,6 +27,15 @@ func test_a_bar_stands_just_below_its_ship_near_and_far() -> void:
 		assert_between(mark.rect.position.y - 0.5 * VIEW.y, RepairMarks.GAP_PX, VIEW.y * RepairMarks.LOWEST)
 		assert_between(mark.rect.size.x, RepairMarks.BAR_PX.x, RepairMarks.WIDEST_PX)
 		assert_eq([mark.share, mark.color], [0.4, HudLayout.hull_color(0.4)])
+
+
+func test_a_long_ship_has_its_bar_under_its_flank_not_far_below() -> void:
+	var ship: Dictionary = _ship(Vector3(0.0, 0.0, -2000.0), 0.0, 0.4)
+	ship["box"] = AABB(Vector3(-500.0, -40.0, -60.0), Vector3(1000.0, 80.0, 120.0))
+	var f: HudFrame = HudLayout.compute(_view([ship]))
+	var flank: float = (HudLayout.project(_view([]), Vector3(0.0, -40.0, -1940.0))["pos"] as Vector2).y
+	assert_almost_eq(f.repair_marks[0].rect.position.y, flank + RepairMarks.GAP_PX, 0.5)
+	assert_eq(f.repair_marks[0].rect.size.x, RepairMarks.WIDEST_PX)
 
 
 func test_what_cannot_be_welded_is_gray_and_what_is_not_in_view_has_none() -> void:

@@ -10,4 +10,4 @@ disable_receive_shadows = true
 
 [resource]
 material = SubResource("Material_streak")
-size = Vector3(0.018, 0.22, 0.018)
+size = Vector3(0.012, 0.14, 0.012)

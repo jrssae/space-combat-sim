@@ -16,7 +16,8 @@ const SECTIONS_M: float = 1500.0
 class Need extends RefCounted:
 	var body: Node3D = null
 	var marker_id: int = 0
-	var radius_m: float = 0.0
+	## Its outline, body frame.
+	var box: AABB = AABB()
 	var life: ShipLife = null
 	## Whether the welder can do anything for it.
 	var open: bool = false
@@ -170,7 +171,7 @@ func _look(ship: Ship) -> void:
 		var need := Need.new()
 		need.body = body
 		need.marker_id = marker.get_instance_id()
-		need.radius_m = hull.bounding_radius
+		need.box = (body as CapitalShip).outline() if body is CapitalShip else hull.ram_bounds
 		need.life = life
 		need.open = not hostile and WeldWork.can_be_mended(body, _parts_of(body))
 		if need.open and body is CapitalShip and range_m - hull.bounding_radius < SECTIONS_M:
