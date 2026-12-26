@@ -89,7 +89,7 @@ func test_fleets_that_jump_in_keep_their_speed_and_open_out() -> void:
 # Two kilometer-long hulls that turn about to brake come out of the point side by side.
 func test_long_hulls_that_turn_about_have_room_for_it() -> void:
 	await _fight({"own": &"brakiri_convoy", "enemy": &"raider_band", "range_m": 8000.0, "arrive": FleetData.JUMP})
-	var rams: Array[String] = _count_rams()
+	var rams: Array[String] = _count_rams(true)  # a fighter in the fight may still cross a hull that swings round
 	await _fly(60.0)
 	assert_eq(rams, [] as Array[String])
 	assert_eq(spawner.groups[0].live_capitals().size(), 2, spawner.groups[0].describe())

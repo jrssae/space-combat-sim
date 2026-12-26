@@ -92,7 +92,7 @@ func test_the_free_flight_list_follows_the_ship_line_up() -> void:
 		if row["kind"] == ShipListModel.HEADER:
 			headers.append(String(row["text"]))
 	assert_eq(headers, ["Brakiri Syndicracy", "Centauri Republic", "Drakh", "Drazi Freehold", "Earth Alliance", "Interstellar Alliance",
-			"Minbari Federation", "Narn Regime", "Raiders", "Shadows", "Vorlons"] as Array[String])
+			"Minbari Federation", "Narn Regime", "Raiders", "Shadows", "Vorlons", "Vree"] as Array[String])
 
 
 func test_every_pad_jump_and_livery_step_has_a_key() -> void:

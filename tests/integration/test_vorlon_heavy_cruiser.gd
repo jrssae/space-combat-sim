@@ -152,6 +152,7 @@ func test_its_beam_is_the_transports_but_larger() -> void:
 
 func test_its_main_beam_fires_almost_any_way_but_never_through_the_ship() -> void:
 	var ship: CapitalShip = _spawn(6000.0)
+	ship.set_course(Vector3.ZERO, Vector3.ZERO)  # the beam comes round, not the ship
 	await _ticks(5)
 	var beams: CapitalBeams = CapitalBeams.of(tw.world)
 	var k: int = beams.beams_of(ship)[0]

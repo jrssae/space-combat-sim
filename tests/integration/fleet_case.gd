@@ -87,11 +87,11 @@ func _way_of(group: FleetGroup, ship: CapitalShip) -> Vector3:
 	return group.basis.inverse() * (TierDirector.flying_velocity(ship) - main.world.rest_velocity())
 
 
-# Every warship that rammed something from now on.
-func _count_rams() -> Array[String]:
+# Every warship that rammed something from now on. `hulls_only`: only where both are big hulls.
+func _count_rams(hulls_only: bool = false) -> Array[String]:
 	var out: Array[String] = []
 	(main.find_child("RamResolver", true, false) as RamResolver).ram_resolved.connect(func(info: HitInfo) -> void:
 		var by: Node = instance_from_id(info.shooter_id) as Node
-		if by is CapitalShip:
+		if by is CapitalShip and (not hulls_only or instance_from_id(info.target_id) is CapitalShip):
 			out.append(String(by.name)))
 	return out

@@ -6,6 +6,7 @@ extends GutTest
 const SHOWCASE: String = "res://data/scenarios/ship_showcase.json"
 ## Most a hull may sit off its row's x, m.
 const ROW_SLACK_M: float = 100.0
+const ROW_GAP_M: float = 300.0  # the least there is between the widest ships of two rows
 ## Catalogue hulls the line-up leaves out on purpose: the Aurora and the renegade fly `starfury_ally`'s hull, which is parked,
 ## and the test cruiser is no real ship. Every other hull must be parked and finalized.
 const NOT_PARKED: Array[StringName] = [&"starfury_aurora", &"starfury_renegade", &"capital_test_cruiser"]
@@ -44,8 +45,9 @@ func _problems(scenario: Dictionary, catalogue: ShipCatalogData) -> Array[String
 	var last_x: float = -INF
 	for faction: String in factions:
 		var hulls: Array = rows[faction]
-		var x: float = float((hulls[0] as Dictionary)["x"])
-		if x < last_x + 900.0:
+		var across: Array = hulls.map(func(h: Dictionary) -> float: return h["x"])
+		var x: float = 0.5 * (across.min() + across.max())  # the small craft of a type stand abreast
+		if x < last_x + ROW_GAP_M:
 			bad.append("%s's row (x %.0f) is not a row after the previous faction's, alphabetically" % [faction, x])
 		last_x = x
 		var civil: Array[float] = []

@@ -158,6 +158,7 @@ func test_its_shield_holds_its_healing_still() -> void:
 
 func test_its_main_beam_fires_almost_any_way_but_never_through_the_ship() -> void:
 	var ship: CapitalShip = _spawn(3000.0)
+	ship.set_course(Vector3.ZERO, Vector3.ZERO)  # the beam comes round, not the ship
 	await _ticks(5)
 	var beams: CapitalBeams = CapitalBeams.of(tw.world)
 	var k: int = beams.beams_of(ship)[0]
