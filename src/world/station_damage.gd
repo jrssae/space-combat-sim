@@ -111,6 +111,11 @@ func bridge_box() -> Variant:
 	return sections.sections[i]["aabb"]
 
 
+## `CapitalDamage.lost_at`, for a station.
+func lost_at(kind: String) -> float:
+	return _hulk_below if kind.is_empty() else _shutdown_at if kind == REACTOR else 0.0
+
+
 func has_power() -> bool:
 	return not is_disabled and not is_destroyed
 

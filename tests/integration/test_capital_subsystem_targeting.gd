@@ -201,11 +201,11 @@ func test_the_targets_bar_falls_with_its_reactor_and_names_it() -> void:
 	if cap == null:
 		return
 	var reactor: CapitalSection = cap.damage.sections["reactor"]
-	cap.damage.hit_part("reactor", 0.7 * reactor.max_hp)
+	cap.damage.hit_part("reactor", 0.54 * reactor.max_hp)  # 46 % of its points: 36 of the 90 it had to lose
 	assert_gt(cap.damage.hull_fraction(), 0.6, "the hull's points say little is wrong")
 	var frame: HudFrame = HudLayout.compute(main._build_hud_input())
-	assert_almost_eq(frame.target_hull, 0.3, 1e-6)
+	assert_almost_eq(frame.target_hull, 0.4, 1e-6)
 	assert_eq(frame.target_hull_word, "REACTOR")
 	var bar: Dictionary = TargetPreviewModel.contact(cap.targetable.to_target_info(), main.ship.global_position, Vector3.ZERO,
 			Factions.EARTH_ALLIANCE).row(&"hull")
-	assert_eq([bar["label"], bar["value"]], ["REACTOR", "30 %"], "the target menu's too")
+	assert_eq([bar["label"], bar["value"]], ["REACTOR", "40 %"], "the target menu's too")

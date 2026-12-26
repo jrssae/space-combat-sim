@@ -24,7 +24,7 @@ static func margins(carrier: CapitalBody) -> PackedFloat32Array:
 		out.append(carrier.damageable.hull.fraction())
 		return out
 	for way: ShipLife.Way in ShipLife.ways_of_ship(ship.damage):
-		out.append(way.left() - way.over_at)
+		out.append(way.points() - way.over_at)
 	return out
 
 

@@ -16,8 +16,9 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
   - While a part and not the hull sets the bar, its name stands beside it (`REACTOR`, `BRIDGE`, `MAGAZINE`, `FUEL`): right of the bar
     under a ship, under the bar on the cockpit's target screen, inside the pilot's own bar there, in the caption of the own bar in the
     chase view, and as the row's label in the target menu.
-  - The shares are of each one's own points. A reactor shuts its ship down at a tenth of them, and the hull makes it a hulk below a
-    tenth, so the bar is red and short, not empty, at that moment.
+  - Each is counted down to where it ends the ship, so the bar is empty as the ship is lost and not before: a reactor shuts its ship
+    down at a tenth of its points, and the hull makes a hulk of it below a tenth. The damage model says where
+    (`CapitalDamage.lost_at`, `StationDamage.lost_at`). A ship its crew scuttled has nothing left either.
   - The pale part that heals by itself (`ShipLife.healable`) reaches as far as the part that sets the bar comes back.
   - `ShipLife.of(body)` is the one rule for every bar: the target's box, screen and menu, the pilot's own, a mission's protected ship
     and the low-hull warning, the bars a tender's pilot sees ([§15.18](tender-welder.md)). `SinkingClock` reads the same ways. The AI and the missions' facts still go by the hull's points.

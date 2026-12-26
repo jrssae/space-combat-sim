@@ -241,6 +241,11 @@ func reactor_shut_down() -> bool:
 	return false
 
 
+## The share of its points at which a section of this kind, or the hull (""), ends the ship.
+func lost_at(kind: String) -> float:
+	return float(_rules["hulk_below"]) if kind.is_empty() else float(_rules["reactor_shutdown_at"]) if kind == CapitalSection.REACTOR else 0.0
+
+
 ## Whether it has power at all: neither a hulk nor destroyed.
 func has_power() -> bool:
 	return not is_disabled and not is_destroyed
