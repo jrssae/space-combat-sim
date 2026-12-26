@@ -123,7 +123,7 @@ native/src/tier_fire.rs          the fighter shot's chance, the seeded roll, the
 native/src/brain_step.rs         a hosted driver handed to the tier thinks on the tier's beat in the AI step's job
 native/src/cannons.rs            a tier ship's parked cannon fires through its own gate in a pass of its own; each shot a roll
 native/src/capital_far_fire.rs   a far capital's guns, launchers and interceptors as rolls (T85, section 22.14)
-native/src/sim_core/hits.rs      the hit sweep's rows: the hull rows, then the tier rows (sweep_rows), then the far drums (sweep_columns)
+native/src/sim_core/hits.rs      the hit sweep's rows: the hull rows, then the tier rows (sweep_rows), then the far drums (swept)
 src/ai/tier_director.gd          hands a fighter's driver to the tier, lands the rolled hits, keeps a row's hull, the costs
 src/combat/destruction_director.gd   a tier death where its row flew; every death's blast on its killing hit
 ```
@@ -185,7 +185,7 @@ src/combat/destruction_director.gd   a tier death where its row flew; every deat
   (a `HitInfo` of cause bolt with the shooter's faction), so the hull, `hit_taken`, `damaged`, `destroyed`, the score, the
   wing's losses, the pool's release and the respawns all run as for a near hit; a kill parks its ship before the sync.
 - **Hits on a tier row.** The hit sweep tests the tier rows after the hull rows (`sweep_rows`; the resolver reads
-  `sweep_columns`, the ram resolver keeps `hull_columns`): a near ship's bolt lands on a tier ship's hit shapes at its row's
+  `hit_bolts`, the ram resolver keeps `hull_columns`): a near ship's bolt lands on a tier ship's hit shapes at its row's
   pose and hurts its `Damageable` (no flash on a parked node). The ram phase, the strike target, the mines' blasts and the
   near turrets keep to the hull rows (a tier ship is not rammed, struck or turret-targeted by near ships). The director
   watches each tiered body's `damaged` and writes its hull to the row, which the brains read.

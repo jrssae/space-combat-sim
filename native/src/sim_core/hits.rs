@@ -24,14 +24,6 @@ impl ScsSimCore {
         self.columns_of(&self.hull_rows)
     }
 
-    /// `hull_columns` for the hit sweep's hulls: the hull rows, then the low-attention tier rows, then the tier's rotating
-    /// sections, so the hit resolver's indices match `ScsHitSweep.pairs_core`'s.
-    #[func]
-    fn sweep_columns(&self) -> VarArray {
-        let swept: Vec<u32> = (0..self.swept_count()).filter_map(|k| self.swept(k)).collect();
-        self.columns_of(&swept)
-    }
-
     // The columns of `list`'s hulls (`Rows::hull_at`'s indices), in its order (see `hull_columns`).
     fn columns_of(&self, list: &[u32]) -> VarArray {
         let r = &self.rows;
@@ -122,7 +114,7 @@ impl ScsSimCore {
 
     /// The hit resolver's bolts for one tick (L2): only the bolts with a live pair, in launch order, and what the
     /// narrow phase reads of them and of the hulls they pair with. `hull_keys` (`bolt * hulls + hull`, ascending, the
-    /// hulls in `sweep_columns`' order, as `pairs_core` gives them) lose the pairs of spent bolts and of a bolt with its own
+    /// hulls in the sweep's order (`swept`), as `pairs_core` gives them) lose the pairs of spent bolts and of a bolt with its own
     /// shooter's hull or one of its rotating sections (a capital's missiles leave through its drum); `rock_keys` (`bolt * rock_count + rock`) lose those of spent bolts. Returns `[index, id, start, end,
     /// radius, shooter, faction, damage, color, hull_first, hull_next, rock_first, rock_next, hull_slots, rock_keys, beams,
     /// beam_ids, owned, bolt_count, hull_body_ids, hull_ids, hull_positions, hull_velocities, hull_bases, hull_total]`: one

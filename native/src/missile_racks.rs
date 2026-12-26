@@ -185,25 +185,11 @@ impl ScsCapitalGuns {
         }
     }
 
-    /// Ship `body`'s brain launches by itself, or not (its pilot holds them).
-    #[func]
-    fn set_rack_by_itself(&mut self, body: i64, on: bool) {
-        if let Some(rack) = self.bay.of(body) {
-            rack.by_itself = on;
-        }
-    }
-
     /// `[rounds left, the sim time the next may leave]` of ship `body`; empty when it has no rack.
     #[func]
     fn rack_state(&self, body: i64) -> PackedFloat64Array {
         self.bay.racks.iter().find(|rack| rack.mount.owner == body).map_or_else(PackedFloat64Array::new, |rack| {
             PackedFloat64Array::from(&[rack.left as f64, rack.mount.ready_at][..])
         })
-    }
-
-    /// How many ships have racks.
-    #[func]
-    fn rack_count(&self) -> i64 {
-        self.bay.racks.len() as i64
     }
 }

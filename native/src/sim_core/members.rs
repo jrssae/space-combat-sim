@@ -215,12 +215,6 @@ impl ScsSimCore {
             .map_or(0, |&f| (f + 1) << crate::rows::FLAG_DISGUISE_SHIFT)
     }
 
-    /// Ships broadcasting a disguise now.
-    #[func]
-    fn disguised_count(&self) -> i64 {
-        self.disguised.len() as i64
-    }
-
     /// Ships sheltered inside a station now.
     #[func]
     fn sheltered_count(&self) -> i64 {

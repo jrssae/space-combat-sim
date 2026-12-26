@@ -138,11 +138,6 @@ impl ScsBrains {
     }
 
     #[func]
-    fn station_alert_count(&self) -> i64 {
-        self.station_alerts.len() as i64
-    }
-
-    #[func]
     fn lane_order_count(&self) -> i64 {
         self.lanes.len() as i64
     }
@@ -199,22 +194,6 @@ impl ScsBrains {
     #[func]
     fn slot_attack_target(&self, slot: i64) -> i64 {
         self.view(slot, |v| v.attack_target).unwrap_or(0)
-    }
-
-    /// A hosted driver's think rate state, `[steps, since_think_s, woken, near]` (the console and tests).
-    #[func]
-    fn driver_state(&self, slot: i64) -> PackedFloat64Array {
-        self.view(slot, |v| {
-            PackedFloat64Array::from(
-                &[
-                    v.steps as f64,
-                    v.since_think_s,
-                    f64::from(u8::from(v.woken)),
-                    f64::from(u8::from(v.near)),
-                ][..],
-            )
-        })
-        .unwrap_or_default()
     }
 
     /// The last handed-over job's low-attention tier thinks, and their summed time in microseconds (the
@@ -341,10 +320,6 @@ impl ScsBrains {
                     dt: h.dt,
                     attack_target: h.attack_target,
                     out: h.out.clone(),
-                    steps: h.steps,
-                    since_think_s: h.since_think_s,
-                    woken: h.woken,
-                    near: h.near,
                 })
             }),
             _ => self.mirror.iter().find(|v| v.slot == slot).map(read),
@@ -375,10 +350,6 @@ impl ScsBrains {
             v.attack_target = h.attack_target;
             v.out.clear();
             v.out.extend_from_slice(&h.out);
-            v.steps = h.steps;
-            v.since_think_s = h.since_think_s;
-            v.woken = h.woken;
-            v.near = h.near;
         }
     }
 }

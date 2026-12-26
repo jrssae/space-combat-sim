@@ -97,10 +97,6 @@ struct HostedView {
     dt: f64,
     attack_target: i64,
     out: Vec<f64>,
-    steps: i64,
-    since_think_s: f64,
-    woken: bool,
-    near: bool,
 }
 
 /// The AI pilots' native brains over the core's rows (or rows loaded from arrays, for the tests).

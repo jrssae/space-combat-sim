@@ -231,12 +231,6 @@ impl ScsSimCore {
         self.frame.set_impact_radii(radii.as_slice().to_vec());
     }
 
-    /// The body index a mover at `local` (World coordinates) has hit this tick, or -1.
-    #[func]
-    fn frame_body_at(&self, local: Vector3) -> i64 {
-        self.frame_inside_body(local).map_or(-1, |i| i as i64)
-    }
-
     /// The ships and capitals among the rows (tier rows included) that hit a body this tick (M6-T08, D67): `[body id, body
     /// index, ...]`. Empty while the frame is quiet.
     #[func]
@@ -266,16 +260,6 @@ impl ScsSimCore {
             Anchor::Rail { .. } => "rail",
             Anchor::Particle { .. } => "orbit",
         })
-    }
-
-    /// The ephemeris index of the anchor's place, or of the body its particle circles; -1 for none.
-    #[func]
-    fn frame_anchor_index(&self) -> i64 {
-        match self.frame.anchor() {
-            Anchor::None => -1,
-            Anchor::Rail { place } => place as i64,
-            Anchor::Particle { home, .. } => home as i64,
-        }
     }
 
     /// The anchor's own pull at the last sample, m/s^2 (game axes).

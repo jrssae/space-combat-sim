@@ -13,7 +13,7 @@ use crate::intercept_kernels::{self as ik, Battery, Incoming, PulseBook, PulseHi
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
 use crate::v3::{add, scale};
 use crate::turret_kernels::{
-    self as tk, Gun, Memory, Mounts, PickJob, REL_NEUTRAL, own_hull::Hulls, rig,
+    self as tk, Gun, Memory, Mounts, PickJob, own_hull::Hulls, rig,
 };
 
 mod interceptors;
@@ -533,12 +533,6 @@ impl ScsSimCore {
         self.factions.len() as i64
     }
 
-    /// How many factions the turrets' relations cover.
-    #[func]
-    fn turret_relations_count(&self) -> i64 {
-        self.turrets.stride as i64
-    }
-
     /// The player holds the trigger on `target_id` (a body) from ship `body_id` (M10-T100): each of the ship's turrets that can
     /// bear on it fires at it, the rest keep their own pick. 0 lets go.
     #[func]
@@ -977,15 +971,6 @@ impl ScsSimCore {
             word(u64::from(g) << 32 | u64::from(e));
         }
         h as i64
-    }
-
-    /// `turret_kernels::relation` over the table set now (tests).
-    #[func]
-    fn turret_relation(&self, a: i64, b: i64) -> i64 {
-        let (Ok(a), Ok(b)) = (u32::try_from(a), u32::try_from(b)) else {
-            return i64::from(REL_NEUTRAL);
-        };
-        i64::from(tk::relation(&self.turrets.relations, self.turrets.stride, a, b))
     }
 }
 

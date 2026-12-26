@@ -57,7 +57,7 @@ scripts/input_latency.gd         the input latency probe: a pad press on the fak
   zero.
 - **While the brains are away.** `set_driver_hits`, `set_driver_live`, `wake_driver` and `host_driver` queue and apply at
   the join (which is when today's hits reach the next think too). The hosted readers (`slot_output`, `slot_think_count`,
-  `driver_dt`, `slot_attack_target`, `driver_state`, `hosted_count`) read a view taken at the launch until `join_step`
+  `driver_dt`, `slot_attack_target`, `hosted_count`) read a view taken at the launch until `join_step`
   hands the job over, whatever an early join brought back, so no reader sees a think before the tick that applies it.
   `describe`, `path_visited` and `path_results` (the HUD roster reads `describe` every frame) answer from a per-slot cache
   refreshed at every launch for the slots asked since the last one; a slot not asked before joins the job early. Anything

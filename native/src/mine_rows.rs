@@ -183,12 +183,6 @@ impl ScsMineRows {
         }
     }
 
-    /// How many mines wait for the next landing.
-    #[func]
-    fn going_count(&self) -> i64 {
-        self.waiting() as i64
-    }
-
     /// Lays a mine of `kind` (0 proximity, 1 energy, 2 guided) and `faction`'s at `local` (an offset from the field's node),
     /// drifting at `vel` (against the anchor's rest), `armed` or not, at sim time `now_s`; `slot` -1 takes the first free one.
     /// Returns its slot, or -1 when the table is full.

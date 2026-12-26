@@ -407,14 +407,6 @@ impl ScsDamageStore {
         }
     }
 
-    #[func]
-    fn sections_health(&self, id: i64) -> PackedFloat64Array {
-        self.store
-            .sections
-            .get(id)
-            .map_or_else(PackedFloat64Array::new, |s| PackedFloat64Array::from(s.health.as_slice()))
-    }
-
     /// Grid mounts: each one's body code, position (three numbers), radius, health and full health.
     #[func]
     fn mounts_add(
@@ -479,26 +471,12 @@ impl ScsDamageStore {
         PackedFloat64Array::from([f64::from(u8::from(was)), h].as_slice())
     }
 
-    /// The live mount on `body` whose radius holds `point`, the nearest; -1 for none.
-    #[func]
-    fn mounts_nearest(&self, id: i64, body: i64, point: Vector3) -> i64 {
-        self.store.mounts.get(id).map_or(-1, |m| m.nearest(body as i32, point))
-    }
-
     #[func]
     fn mounts_set(&mut self, id: i64, health: PackedFloat64Array, max_health: PackedFloat64Array) {
         if let Some(m) = self.store.mounts.get_mut(id).filter(|m| health.len() == m.health.len() && max_health.len() == m.health.len()) {
             m.health = health.as_slice().to_vec();
             m.max_health = max_health.as_slice().to_vec();
         }
-    }
-
-    #[func]
-    fn mounts_health(&self, id: i64) -> PackedFloat64Array {
-        self.store
-            .mounts
-            .get(id)
-            .map_or_else(PackedFloat64Array::new, |m| PackedFloat64Array::from(m.health.as_slice()))
     }
 
     /// A station's rules over sections `sections` and grid mounts `mounts` (-1: none): each section's kind (plain 0, bridge 1,
@@ -623,11 +601,6 @@ impl ScsDamageStore {
         self.targets.remove(&id);
         self.target_factions.remove(&id);
         self.blast_targets.remove(&id);
-    }
-
-    #[func]
-    fn target_count(&self) -> i64 {
-        self.targets.len() as i64
     }
 
     /// `Damageable` `id`'s landing as held: `[hull, summary, route, ledger, station body, volumes, layout, flags]`, empty
