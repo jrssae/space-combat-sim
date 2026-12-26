@@ -119,10 +119,10 @@ func send_out(group: FleetGroup) -> void:
 		var pilot: AiPilot = WingBriefing.pilot_of(c)
 		if group.sent.has(c) or pilot == null:
 			continue
+		stay_real(c.ship)  # first: a far one's body stands where it was parked, too far off for any point
 		var way: Array = group.party.way_for(c, rest) if group.party != null else []
 		if way.is_empty() and (gate == null or group.party != null and group.party.opens_more()):
 			continue
-		stay_real(c.ship)
 		pilot.context.objective_name = ""
 		pilot.context.guard_name = ""
 		if not way.is_empty() and not (way[0] as JumpShare).is_open():
