@@ -54,6 +54,9 @@ func build_station_hosts(scenario: Dictionary) -> void:
 	services.own_ship = OwnShipOrders.new()
 	services.own_ship.services = services
 	root.add_child(services.own_ship)
+	services.welder = TenderWelder.new()
+	services.welder.services = services
+	root.add_child(services.welder)
 	if bool((scenario.get("station", {}) as Dictionary).get("reserve_traffic", false)):
 		traffic.reserve_pools()  # the raids' and wings' ships are built now, not in the middle of a fight
 	_warm_flashes()

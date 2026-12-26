@@ -81,6 +81,8 @@ func paint(f: HudFrame, surface: HudSurface) -> void:
 		_draw_waypoint(f, s, w)
 	if items.has(HudSurface.CAPITALS):
 		_draw_capital_marks(f, s, w)
+	if items.has(HudSurface.REPAIRS):
+		_draw_repair_marks(f, s, w)
 	if items.has(HudSurface.GRID):
 		_draw_grid(surface, f, s, w)
 	if items.has(HudSurface.SPEED):
@@ -458,6 +460,13 @@ func _draw_capital_marks(f: HudFrame, s: float, w: float) -> void:
 
 
 # A capital's glyph: a hexagon `half` wide and tall each way from `c`, pointed at the sides.
+func _draw_repair_marks(f: HudFrame, s: float, w: float) -> void:
+	for mark: RepairMarks.Mark in f.repair_marks:
+		_bar(mark.rect, mark.share, mark.color, w, mark.healable)
+		if not mark.word.is_empty():
+			_text(mark.word, mark.rect.position + Vector2(mark.rect.size.x + 6.0 * s, mark.rect.size.y + 2.0 * s), 11.0 * s, mark.color)
+
+
 func _capital_glyph(c: Vector2, half: Vector2, color: Color, w: float) -> void:
 	var inset: float = half.x - half.y
 	_canvas.draw_polyline(PackedVector2Array([c + Vector2(-half.x, 0.0), c + Vector2(-inset, -half.y), c + Vector2(inset, -half.y),

@@ -12,7 +12,9 @@ const EXPLOSION_GAS: int = 4
 const DEBRIS: int = 5
 ## An interceptor pulse meeting a projectile (M7-T41): a small scatter of sparks in the projectile's colour (`FxPool.tint`).
 const INTERCEPT: int = 6
-const COUNT: int = 7
+## The welder's spatter (`WeldArc`): a few slow drops of glowing metal, thrown many times a second.
+const WELD: int = 7
+const COUNT: int = 8
 
 ## A chunk vents for this long (2-4 s), always well inside its own 8 s life.
 const DEBRIS_MIN_S: float = 2.0
@@ -41,10 +43,12 @@ const _SPECS: Array[Dictionary] = [
 			"continuous": true, "material": "res://assets/fx/fx_debris.tres", "mesh": _STREAK_MESH},
 	{"name": "intercept", "emitters": 24, "amount": 12, "lifetime_s": 0.3, "speed_mps": Vector2(15.0, 45.0), "spread_deg": 180.0,
 			"continuous": false, "material": "res://assets/fx/fx_intercept.tres", "mesh": _SPARK_MESH, "tinted": true},
+	{"name": "weld", "emitters": 14, "amount": 14, "lifetime_s": 0.9, "speed_mps": Vector2(1.5, 9.0), "spread_deg": 75.0,
+			"continuous": false, "material": "res://assets/fx/fx_weld.tres", "mesh": "res://assets/fx/fx_weld_mesh.tres"},
 ]
 
 
-## The numbers of `effect` (`HIT` ... `INTERCEPT`).
+## The numbers of `effect` (`HIT` ... `WELD`).
 static func spec(effect: int) -> Dictionary:
 	return _SPECS[effect]
 

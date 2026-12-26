@@ -113,7 +113,7 @@ var _hardpoints: Dictionary = {}
 var _half: Vector3 = Vector3.ZERO
 var _hull_shapes: int = 0
 var _world_signals: WorldFrame = null
-var _orders: Array = []  # [heading, velocity, close_in] given before its helm joined the core
+var helm_orders: Array = []  ## its helm's orders from outside, [heading, velocity, close_in]; [] while its brain steers
 var _door_holders: Dictionary = {}  # bay -> who holds its door open (a set of names)
 var _tier_type: int = -1  # its thrusters as the tier flies them, for `_tier_type_core` and `_tier_type_spec`
 var _tier_type_core: Object = null
@@ -202,7 +202,7 @@ func enter_play() -> void:
 func stow() -> void:
 	leave_play()
 	_leave_tables()
-	_orders = []
+	helm_orders = []
 	_door_holders.clear()
 	for door: Variant in bay_doors.values():
 		(door as BayDoorNode).snap(false)
@@ -267,13 +267,13 @@ func set_course(heading: Vector3, velocity: Vector3, close_in: bool = false) -> 
 	if is_hulk():
 		return
 	cruise_velocity = velocity
-	_orders = [heading, velocity, close_in]
+	helm_orders = [heading, velocity, close_in]
 	if surfaces.core != null and is_instance_valid(surfaces.core):
 		surfaces.core.capital_set_course(get_instance_id(), heading, velocity, close_in)
 
 
 func course_heading() -> Vector3:
-	return _orders[0] if not _orders.is_empty() else Vector3.ZERO
+	return helm_orders[0] if not helm_orders.is_empty() else Vector3.ZERO
 
 
 func carrier_class() -> StringName:
@@ -282,7 +282,7 @@ func carrier_class() -> StringName:
 
 ## Its brain steers the helm again (after `set_course`'s orders).
 func release_helm() -> void:
-	_orders = []
+	helm_orders = []
 	if surfaces.core != null and is_instance_valid(surfaces.core):
 		surfaces.core.capital_release(get_instance_id())
 
@@ -503,8 +503,8 @@ func _join_brain() -> void:
 	if surfaces.core == null or not is_instance_valid(surfaces.core):
 		return
 	surfaces.core.capital_set_helm_velocity(get_instance_id(), cruise_velocity)
-	if not _orders.is_empty():
-		surfaces.core.capital_set_course(get_instance_id(), _orders[0], _orders[1], _orders[2])
+	if not helm_orders.is_empty():
+		surfaces.core.capital_set_course(get_instance_id(), helm_orders[0], helm_orders[1], helm_orders[2])
 
 
 # The sections' hit volumes to the native core, as the body's surface and each rotor's (named by this hull).

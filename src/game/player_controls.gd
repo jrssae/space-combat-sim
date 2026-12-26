@@ -131,6 +131,9 @@ func step(delta: float) -> void:
 		services.combatant.apply_commands(pc.flight, pc.combat)
 	if not tree.paused:
 		turret_focus.step(services.combatant, pc.combat.fire and services.player_alive, SimCore.for_tree(tree))
+		services.welder.pull(pc.combat.fire)
+		if pc.combat.fire_pressed and services.player_alive:
+			services.own_ship.fire_hold()
 	if look_point != null:
 		camera_rig.set_autopilot_look(delta, look_point, pc.ui.look_stick, pc.ui.look_mouse_px, pc.ui.look_reset)
 	elif not tree.paused:

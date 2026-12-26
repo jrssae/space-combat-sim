@@ -91,6 +91,7 @@ static func compute(input: HudInput) -> HudFrame:
 	_waypoint(input, f)
 	CapitalMarksLayout.compute(input, f)
 	MineMarks.compute(input, f)
+	RepairMarks.compute(input, f)
 	HudStatusLayout.wing(input, f)
 	HudStatusLayout.objectives(input, f)
 	HudStatusLayout.escorts(input, f)
@@ -107,6 +108,8 @@ static func compute(input: HudInput) -> HudFrame:
 		f.items.append(HudSurface.ESCORT)
 	if not f.capital_marks.is_empty():
 		f.items.append(HudSurface.CAPITALS)  # on the window in both views: they line up with the world
+	if not f.repair_marks.is_empty():
+		f.items.append(HudSurface.REPAIRS)  # as well
 	HudStatusLayout.interact(input, f)
 	return f
 
@@ -368,7 +371,7 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.own_zones = input.damage_zones
 	f.own_wire = input.own_wire
 	f.charge_fraction = clampf(input.charge_fraction, 0.0, 1.0)
-	f.armed = input.armed
+	f.armed = input.armed or not input.tool_text.is_empty()
 	f.fire_mode = input.fire_mode
 	f.charge_text = ("CHARGE  %s %s" % [input.fire_mode, input.beams if input.gun_bears < 0 else HudLockNote.ARC[input.gun_bears]]).strip_edges().to_upper()
 	if input.shield_up:  # no longer than the bar under it
@@ -378,6 +381,8 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	if input.missiles_left >= 0:  # how many are left shows in every mode; while they are chosen the bar is the next one's
 		f.charge_text = "MISSILES  %d" % input.missiles_left if input.missiles_chosen \
 				else "%s  MSL %d" % [f.charge_text, input.missiles_left]
+	if not input.tool_text.is_empty():
+		f.charge_text = input.tool_text
 	var w: float = input.viewport_size.x
 	var h: float = input.viewport_size.y
 	var s: float = f.scale

@@ -107,6 +107,7 @@ var station_commands: StationCommands = null
 var stopped_ships: StoppedShips = null
 var capital_orders: CapitalOrders = null
 var own_ship: OwnShipOrders = null
+var welder: TenderWelder = null
 var tours: TourDirector = null
 ## The running mission, or null: free flight and the sandbox have none.
 var mission: MissionRunner = null

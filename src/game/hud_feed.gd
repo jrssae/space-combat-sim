@@ -252,6 +252,7 @@ func build_hud_input() -> HudInput:
 		input.capitals = CapitalContacts.gather(tree, ship.flown_body(), capital_rules.max_range_m,
 				ship.targeting.system.sensor_range_m)
 	input.minefields = MineMarks.gather(ship.global_position, combatant.faction)
+	_feed_tools(input)
 	input.status_line = status_line
 	var cargo_bay: CargoBayHost = services.cargo_bay
 	if not cargo_bay.visit_line().is_empty():
@@ -269,6 +270,8 @@ func build_hud_input() -> HudInput:
 	if not services.own_ship.power_text().is_empty():
 		input.ack_line = services.own_ship.power_text()  # the ship's one big gun: what it costs, and how long that lasts
 	input.prompt_line = services.interactions.prompt_line()
+	if input.prompt_line.is_empty():
+		input.prompt_line = services.welder.prompt() if services.welder.is_carried() else services.own_ship.hold_prompt()
 	var mines: String = MineMarks.warning(input.radar_contacts, combatant.faction, ship.global_position)
 	if not mines.is_empty():
 		input.ack_line = mines
@@ -287,6 +290,17 @@ func build_hud_input() -> HudInput:
 			input.waypoint_label = path.waypoint_label()
 			input.waypoint_key = "route:" + input.waypoint_label
 	return input
+
+
+# A tender's welder in a gun's place, and the ships that want it.
+func _feed_tools(input: HudInput) -> void:
+	var welder: TenderWelder = _services.welder
+	if not welder.is_carried():
+		return
+	var now: Dictionary = welder.readout()
+	input.tool_text = now["text"]
+	input.charge_fraction = now["share"]
+	input.repairs = RepairMarks.gather(welder.needs)
 
 
 # The target's lock and what of its hull will heal, and the damage wireframes: the flown hull's, and the target's (an unidentified

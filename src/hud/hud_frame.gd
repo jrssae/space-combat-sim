@@ -151,6 +151,8 @@ var waypoint_radar_index: int = -1
 var capital_marks: Array[Dictionary] = []
 ## Whether the markers are switched on (off: `capital_marks` holds no capital).
 var capital_marks_enabled: bool = false
+## The hull bars under the damaged ships around, for a tender's pilot (`RepairMarks`).
+var repair_marks: Array[RepairMarks.Mark] = []
 
 ## The mission's objectives list (M5-T05), top right, right-aligned: the caption's baseline, then one line per active objective
 ## (`{text: String, pos: Vector2, primary: bool}`).

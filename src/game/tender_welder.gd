@@ -1,0 +1,235 @@
+class_name TenderWelder
+extends Node
+## The construction tender's welder, for the ship the player flies: while fire is held it mends the nearest hull within reach of its tool
+## (`WeldWork`), with an arc there to see and hear (`WeldArc`). Five times a second it looks for the damaged ships around, for the HUD's
+## bars (`RepairMarks`), and has the nearest one that the computer flies wait for it. In any other hull it does nothing.
+##
+## Console: provider `welder`.
+
+const LOOK_S: float = 0.2
+## The welder's line shows from this near a hull on, m.
+const LINE_M: float = 100.0
+## From this near a capital on, its open sections are marked one by one, m.
+const SECTIONS_M: float = 1500.0
+
+## A ship with damage: what the HUD's bar shows of it.
+class Need extends RefCounted:
+	var body: Node3D = null
+	var marker_id: int = 0
+	var radius_m: float = 0.0
+	var life: ShipLife = null
+	## Whether the welder can do anything for it.
+	var open: bool = false
+	## The places on a near capital that want work: `[section, the body it is on, its middle there, the share left]`.
+	var sections: Array[Array] = []
+
+
+var services: GameServices = null
+## The damaged ships around, for the HUD.
+var needs: Array[Need] = []
+## The place nearest the tool on the ship nearest it, damaged or not; null with none near.
+var work: WeldWork = null
+## The hull points brought back so far.
+var mended: float = 0.0
+## Whether it is burning, and whether it mends something.
+var burning: bool = false
+var mending: bool = false
+
+var _pulled: bool = false
+var _tool: Variant = null
+var _look_in_s: float = 0.0
+var _enemies := PackedVector3Array()
+var _near: Array[Array] = []  # [body, its radius] of the ships of no enemy around, damaged or not
+var _arc: WeldArc = null
+var _wait: PatientHold = PatientHold.new()
+
+
+func _init() -> void:
+	name = "TenderWelder"
+
+
+func _ready() -> void:
+	DebugConsole.registry.register_provider(&"welder", ConsoleVars.new({
+		&"state": {"get": state_text, "doc": "What the tender's welder does now: none (another hull), off, burning, mending"},
+		&"mended": {"get": func() -> float: return mended, "doc": "Hull points it brought back so far"},
+		&"hurt": {"get": func() -> int: return needs.size(), "doc": "Damaged ships the HUD marks for it"},
+		&"waits": {"get": func() -> String: return String(_wait.ship.name) if _wait.ship != null else "", "doc": "The ship that lies still for it"},
+	}), self)
+
+
+func _exit_tree() -> void:
+	_wait.release()
+	DebugConsole.registry.unregister_owner(self)
+
+
+## The pilot's trigger this tick.
+func pull(on: bool) -> void:
+	_pulled = on
+
+
+## Whether the hull the player flies has one.
+func is_carried() -> bool:
+	return _tool != null
+
+
+func state_text() -> String:
+	return "none" if _tool == null else "mending" if mending else "burning" if burning else "off"
+
+
+func _physics_process(delta: float) -> void:
+	var ship: Ship = services.ship
+	_tool = WeldWork.tool_of(services.player_hull) if ship != null and is_instance_valid(ship) and services.player_alive else null
+	if _tool == null:
+		_stand_down()
+		return
+	var tool_at: Vector3 = ship.global_transform * (_tool as Vector3)
+	_look_in_s -= delta
+	if _look_in_s <= 0.0:
+		_look_in_s = LOOK_S
+		_look(ship)
+	work = _nearest(tool_at)
+	_wait.step(_patient(), _enemies, services)
+	burning = _pulled
+	var parts: CraftParts = _parts_of(work.ship) if work != null else null
+	mending = burning and in_reach() and work.is_open(parts)
+	if mending:
+		mended += work.mend(delta, parts, SimCore.for_tree(get_tree()))
+	if _arc == null and burning:
+		_arc = WeldArc.new()
+		_arc.audio = services.audio
+		_arc.fx = services.hits.fx if services.hits != null else null
+	if _arc != null:
+		if _arc.get_parent() != ship:
+			_arc.reparent_to(ship, _tool)
+		_arc.burn(burning, work if mending else null)
+
+
+## Whether the tool is near enough to the hull to work on it.
+func in_reach() -> bool:
+	return work != null and work.distance_m <= WeldWork.rule("reach_m")
+
+
+## What the HUD writes over the bar in a gun's place, and how full that bar is: the place at hand.
+func readout() -> Dictionary:
+	if work == null or work.distance_m > LINE_M:
+		return {"text": "WELDER", "share": 0.0}
+	if not in_reach():
+		return {"text": "WELDER   %.0f M TO THE HULL" % work.distance_m, "share": 0.0}
+	return {"text": "%s  %s" % ["WELDING" if mending else "WELDER", _place(work.section)], "share": work.share()}
+
+
+## What the pilot can do with it now, "" for nothing worth a line.
+func prompt() -> String:
+	if work == null or work.distance_m > LINE_M or mending:
+		return ""
+	var parts: CraftParts = _parts_of(work.ship)
+	if not WeldWork.can_be_mended(work.ship, parts):
+		return "NOTHING TO WELD ON THIS SHIP" if in_reach() else ""
+	if not in_reach():
+		return "WELDER: GET WITHIN %.0f M OF THE HULL" % WeldWork.rule("reach_m")
+	return "HOLD %s: WELD" % BindingNames.of_action(InputAdapter.FIRE) if work.is_open(parts) else "NOTHING TO WELD HERE, GO TO A MARKED SECTION"
+
+
+# The damaged ship the tool is nearest to that can be helped, and how far its hull is: `[body, m]`, or [] for none.
+func _patient() -> Array:
+	if work != null and WeldWork.can_be_mended(work.ship, _parts_of(work.ship)):
+		return [work.ship, work.distance_m]
+	return []
+
+
+# The ships around: those with damage for the HUD, those the tool may touch, and where the enemies are.
+func _look(ship: Ship) -> void:
+	needs = []
+	_near = []
+	_enemies = PackedVector3Array()
+	var own: StringName = services.combatant.faction
+	var seen_m: float = WeldWork.rule("seen_m")
+	for node: Node in get_tree().get_nodes_in_group(Targetable.GROUP):
+		var marker := node as Targetable
+		var body := marker.get_parent() as Node3D
+		if not (body is CapitalShip or body is Ship) or body == ship:
+			continue
+		var tiered: bool = body.has_meta(TierDirector.TIER_META)
+		if not tiered and not marker.is_active():
+			continue
+		var at: Vector3 = TierDirector.flying_position(body)
+		var range_m: float = at.distance_to(ship.global_position)
+		if range_m > seen_m or not _is_seen(marker, ship, range_m):
+			continue
+		var hostile: bool = Factions.is_hostile(own, marker.faction_seen_by(own))
+		var hull: Damageable = Damageable.of(body)
+		if hull == null or hull.hull.destroyed or body is CapitalShip and (body as CapitalShip).is_hulk():
+			continue
+		if hostile:
+			_enemies.append(at)
+		elif not tiered:
+			_near.append([body, hull.bounding_radius])
+		var life: ShipLife = ShipLife.of(body)
+		if life == null or life.share >= WeldWork.WHOLE:
+			continue
+		var need := Need.new()
+		need.body = body
+		need.marker_id = marker.get_instance_id()
+		need.radius_m = hull.bounding_radius
+		need.life = life
+		need.open = not hostile and WeldWork.can_be_mended(body, _parts_of(body))
+		if need.open and body is CapitalShip and range_m - hull.bounding_radius < SECTIONS_M:
+			need.sections = _open_sections(body as CapitalShip)
+		needs.append(need)
+
+
+# A ship that keeps silent is there only for the sensors.
+func _is_seen(marker: Targetable, ship: Ship, range_m: float) -> bool:
+	return marker.broadcast_to(ship.get_instance_id()) >= marker.broadcast_range_m or range_m <= ship.targeting.system.sensor_range_m
+
+
+static func _open_sections(cap: CapitalShip) -> Array[Array]:
+	var out: Array[Array] = []
+	for s: CapitalSection in cap.damage.sections.values():
+		if not cap.damage.mendable(s.name) or s.fraction() >= WeldWork.WHOLE:
+			continue
+		var on: Node3D = cap
+		var middle: Vector3 = s.box.get_center()
+		for rotor: CapitalRotor in cap.rotors:
+			if rotor.piece_name == s.piece:
+				on = rotor
+				middle -= rotor.pivot
+		out.append([s.name, on, middle, s.fraction()])
+	return out
+
+
+# The place nearest the tool on the ships of no enemy; hulls that cannot be nearer than one already found are not measured.
+func _nearest(tool_at: Vector3) -> WeldWork:
+	var best: WeldWork = null
+	var best_m: float = WeldWork.rule("wait_release_m")
+	for near: Array in _near:
+		if not is_instance_valid(near[0]) or not (near[0] as Node3D).is_inside_tree():
+			continue
+		var body: Node3D = near[0]
+		if body.global_position.distance_to(tool_at) - float(near[1]) >= best_m:
+			continue
+		var found: WeldWork = WeldWork.nearest_on(body, tool_at)
+		if found != null and found.distance_m < best_m:
+			best = found
+			best_m = found.distance_m
+	return best
+
+
+func _parts_of(body: Node3D) -> CraftParts:
+	var c: Combatant = services.ships.combatant_of(body) if body is Ship else null
+	return c.parts if c != null else null
+
+
+static func _place(section: String) -> String:
+	return section.replace("_", " ").to_upper()
+
+
+func _stand_down() -> void:
+	needs = []
+	work = null
+	burning = false
+	mending = false
+	_look_in_s = 0.0
+	_wait.release()
+	if _arc != null:
+		_arc.burn(false, null)
