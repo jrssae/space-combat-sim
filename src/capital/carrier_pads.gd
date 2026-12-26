@@ -168,10 +168,10 @@ static func frame_velocity(ship: Ship, body: RigidBody3D, wanted: Vector3, motio
 
 ## The command that brings a returning ship's velocity to `wanted` (World), its nose on the change or, near it, on `course`. `lead`
 ## goes on top: what the carrier's own thrust adds to that velocity meanwhile. More than its side thrust gives it flies nose first.
-## One `cleared` in with its nose held on `course` pushes on every axis (backing into a bay it brakes on its mains), and so does one that
-## `dodges`.
+## One `lined` up on a bay's lane with its nose held on `course` pushes on every axis (backing into a bay it brakes on its mains), and so does
+## one that `dodges`.
 static func steer(ship: Ship, capability: ShipCapability, wanted: Vector3, course: Vector3, lead: Vector3 = Vector3.ZERO, dodges: bool = false,
-		cleared: bool = false) -> void:
+		lined: bool = false) -> void:
 	var cmd := FlightCommand.new()
 	var change: Vector3 = wanted - ship.linear_velocity
 	var nose: Vector3 = lead if lead.length() > LEAD_SHARE * capability.a_rcs.x * PilotSteering.HORIZON_S else course
@@ -181,7 +181,7 @@ static func steer(ship: Ship, capability: ShipCapability, wanted: Vector3, cours
 	if nose.length() > 1e-6:
 		cmd.rot = PilotSteering.face(ship.global_basis, nose, capability.rate_max_rad)
 	PilotSteering.apply_seek(cmd, PilotSteering.seek(ship.linear_velocity, wanted + lead, ship.global_basis, capability, PilotSteering.HORIZON_S,
-			dodges or (cleared and not turns)))
+			dodges or (lined and not turns)))
 	ship.set_flight_command(cmd)
 
 

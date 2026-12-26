@@ -67,9 +67,9 @@ impl Craft {
         Craft { at, v, basis: Basis::from_cols(right, cross(back, right), back) }
     }
 
-    // One tick of `CarrierPads.steer` to `wanted`, its nose on the change or on `course`; one that `dodges`, or is `cleared` in with its nose
+    // One tick of `CarrierPads.steer` to `wanted`, its nose on the change or on `course`; one that `dodges`, or is `lined` up on its lane with its nose
     // held, pushes with all it has.
-    fn steer(&mut self, wanted: Vector3, course: Vector3, dodges: bool, cleared: bool) {
+    fn steer(&mut self, wanted: Vector3, course: Vector3, dodges: bool, lined: bool) {
         let change = sub(wanted, self.v);
         let turns = length(change) > 30.0;
         let nose = normalized(if turns { change } else { course });
@@ -83,7 +83,7 @@ impl Craft {
         }
         let own = xform_inv(&self.basis, change);
         let off = libm::atan2(f64::from((own.x * own.x + own.y * own.y).sqrt()), f64::from(-own.z)).to_degrees();
-        let along = if dodges || (cleared && !turns) || off < 12.0 || off > 150.0 { own.z.clamp(-MAIN, MAIN) } else { 0.0 };
+        let along = if dodges || (lined && !turns) || off < 12.0 || off > 150.0 { own.z.clamp(-MAIN, MAIN) } else { 0.0 };
         let push = Vector3::new(own.x.clamp(-SIDE, SIDE), own.y.clamp(-SIDE, SIDE), along);
         self.v = add(self.v, scale(xform(&self.basis, push), DT as f32));
         self.at = add(self.at, scale(self.v, DT as f32));
@@ -110,7 +110,7 @@ fn home(row: &mut Row, mut craft: Craft, yaw: f32, seconds: f64) -> (Option<(f64
         let own: &[i32] = if in_lane(row, xform_inv(&c.basis, craft.at)) { &[] } else { &[0] };
         let dodge = out.steer(&Around::hulls(&rows, own, &[&wrecks]), &body, &ship, &wish);
         let wanted = dodge.unwrap_or(wanted);
-        craft.steer(wanted, scale(col_c(&o.basis), -1.0), dodge.is_some(), row.hold.is_none());
+        craft.steer(wanted, scale(col_c(&o.basis), -1.0), dodge.is_some(), own.is_empty());
         let local = xform_inv(&c.basis, craft.at);
         if hits_hull(local) {
             return (Some((t, local, length(craft.v))), 0.0);

@@ -94,9 +94,9 @@ impl ScsDockRows {
     }
 
     /// One tick's look round for the carrier `carrier` (body id `own`). A launch under way whose lane is met is held back or let go by its
-    /// next step. `keys` are the craft flying home with the velocities they are to hold (`wanted`, World). Returns `[velocities, met]`:
-    /// those velocities, a craft's own way out in place of one that would take it into a hull, and the keys of the craft whose way straight in
-    /// is met.
+    /// next step. `keys` are the craft flying home with the velocities they are to hold (`wanted`, World). Returns `[velocities, met, lined]`:
+    /// those velocities, a craft's own way out in place of one that would take it into a hull, the keys of the craft whose way straight in
+    /// is met, and of those cleared in to a bay and on its lane.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn watch(&mut self, host: Option<Gd<ScsBrains>>, carrier: Rid, own: i64, keys: PackedInt64Array, wanted: PackedVector3Array,
@@ -105,6 +105,7 @@ impl ScsDockRows {
         let now_s = self.clock_s;
         let mut out_v = wanted.clone();
         let mut met = PackedInt64Array::new();
+        let mut lined = PackedInt64Array::new();
         let mut server = PhysicsServer3D::singleton();
         if let (Some(host), Some(c)) = (host, carrier_of(&mut server, carrier))
             && let host = host.bind()
@@ -148,6 +149,9 @@ impl ScsDockRows {
                 let own_s = ahead::there_in_s(look.aim, at, sub(wanted[k], c.velocity));
                 let wish = Wish { velocity: wanted[k], all_out: false, alone: true, home: Some((own, own_s)) };
                 let in_lane = dk::in_lane(row, xform_inv(&c.basis, sub(at, c.position)));
+                if in_lane && row.bay {
+                    lined.push(self.keys[i]);
+                }
                 if let Some(v) = look.out.steer(&Around::hulls(rows, if in_lane { &others } else { &all }, &[&wrecks]), &body, &look.ship, &wish) {
                     out_v[k] = v;
                 }
@@ -156,6 +160,7 @@ impl ScsDockRows {
         let mut out = VarArray::new();
         out.push(&out_v.to_variant());
         out.push(&met.to_variant());
+        out.push(&lined.to_variant());
         out
     }
 }
