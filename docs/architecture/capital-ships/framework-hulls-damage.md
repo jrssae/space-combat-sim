@@ -60,6 +60,7 @@ src/capital/capital_propulsion.gd  CapitalPropulsion, pure: the engines as the s
 src/capital/capital_sections.gd    CapitalSections, pure: the collision pieces as sections per body; a point named by its section
 src/capital/capital_damage.gd      CapitalDamage, pure: damage by section (T08, D12.5): states, mounts, engines, bays, power
 src/capital/capital_section.gd     CapitalSection, pure: one section's points, state and what it holds
+src/capital/gun_section.gd         GunSection, pure: the one section with nearly all of a hull's main guns, and how tough it is
 src/capital/capital_mount.gd       CapitalMount, pure: one weapon mount's own points and reach
 src/capital/capital_recovery.gd    CapitalRecovery (World child, priority 212): which ships heal, the steps, the shock (D12.11, §22.26)
 src/capital/recovery_console.gd    the `recovery` provider and command
@@ -104,7 +105,9 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   volume the core's sweep entered first (`hit_bolts` returns it per pair, T08; `HitInfo.volume`), a ram's by its point
   (`CapitalSections.section_at`); `section_hit` says which.
 - **Damage by what is hit (T08, D12.5, Q53; T65, Q72).** No armour: each section holds its `hull_share` of the hull's points,
-  times its kind's `section_toughness` (`capitals.json`: a bridge 30 times, a magazine 6, a reactor and a fuel section 5), so the sections' points add up to more than the hull's
+  times its kind's `section_toughness` (`capitals.json`: a bridge 30 times, a magazine 6, a reactor and a fuel section 5). The one section that holds nearly
+  all of a hull's main guns, its strongest weapon against big ships, holds at least `main_guns.toughness` (5) times its share (`GunSection`: the Primus's core, the
+  Drakh raider's nose, the Warlock's cannons, the bows of the Victory and the White Star, the Xill's battery). So the sections' points add up to more than the hull's
   and only a section's own share left says how it stands; and the `Damageable`'s `hit_router` (the hull's and each rotor's) sends every hit to `CapitalDamage`. Only the part hit takes
   it: a live weapon mount within reach (10 m, or its barrel's length), an engine's nozzle or a bay's mouth (`CapitalPart`, their
   own points: `mount_hit_points`, `engine_hit_points`, `bay_hit_points`), or the bridge or reactor section itself, takes the full
@@ -140,7 +143,7 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
 - **Tests.** `test_capital_propulsion`, `test_capital_helm`, `test_capital_sections` (unit); `test_capital_ship` (the main
   scene: the body and damping, both drives flown natively, a flip, a rebase, the tier hand-over, a ram on the bow, a held point,
   the console); Rust `rotors::tests` and `test_capital_rotor_parity`, `test_rotor_core`;
-  `test_beam_focus` (unit) and `test_capital_poses` (the test cruiser with its ring given two poses, `posed_hull.gd`); `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
+  `test_beam_focus` (unit) and `test_capital_poses` (the test cruiser with its ring given two poses, `posed_hull.gd`); `test_gun_section` (unit: which hulls' gun section is tougher); `test_capital_damage` (unit, per section kind; and on the Omega: bolts named by the swept volume, engines and
   reactor lost, a drifting hulk, the magazine blowing, the console).
   Healing and shock: Rust `damage_store::tests::healing`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on
   the store and its copies, the data), `test_capital_recovery` (in the world: near and far, the limit, a retreat that holds, the

@@ -2,7 +2,7 @@ class_name CapitalDamage
 extends RefCounted
 ## A capital ship's damage by what a shot hits (M10-T08, D12.5, Q53; M10-T65, Q72). Pure: the manifest's sections and the
 ## hardpoints in, states and what still works out. No armour: each section holds its share of the hull's points, a
-## bridge and a fuel section several times that (`section_toughness`): shares and points left are each section's own.
+## bridge, a fuel section and the one with the main guns (`GunSection`) several times that: shares and points left are each section's own.
 ##
 ## - Only the part a shot hits takes its damage. A subsystem (a weapon mount, an engine, a bay within reach of the hit, or the
 ##   bridge or reactor section itself) takes the full damage and the ship's total `subsystem_hull_share` of it (no section
@@ -78,11 +78,13 @@ var _slots: Dictionary = {}  # "mount:<name>", "engine:<name>", "bay:<name>" or 
 
 ## The damage model of a hull of `p_hull_max` points from its `sections` (`CapitalSections`) and `hardpoints`.
 static func build(p_sections: CapitalSections, hardpoints: Dictionary, p_hull_max: float) -> CapitalDamage:
-	return from_entries(p_sections.by_name, hardpoints, p_hull_max, CapitalData.section_toughness())
+	return from_entries(p_sections.by_name, hardpoints, p_hull_max, CapitalData.section_toughness(), GunSection.of(hardpoints))
 
 
-## The same from section entries by name (`kind`, `piece`, `hull_share`, `aabb_min`, `aabb_max`): a station's too.
-static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max: float, toughness: Dictionary = {}) -> CapitalDamage:
+## The same from section entries by name (`kind`, `piece`, `hull_share`, `aabb_min`, `aabb_max`): a station's too. A kind in
+## `toughness` holds that many times its share, section `guns_in` at least `GunSection.toughness()` times.
+static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max: float, toughness: Dictionary = {},
+		guns_in: String = "") -> CapitalDamage:
 	var out := CapitalDamage.new()
 	for key: String in CapitalData.SECTION_DEFAULTS:
 		out._rules[key] = CapitalData.section_rule(key)
@@ -94,7 +96,10 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
 		s.name = name
 		s.kind = str(raw.get("kind", "structure"))
 		s.piece = str(raw.get("piece", CapitalSections.HULL))
-		s.max_hp = maxf(out.hull_max * float(raw.get("hull_share", 0.0)) * float(toughness.get(s.kind, 1.0)), HullHealth.MIN_MAX_HP)
+		var times: float = float(toughness.get(s.kind, 1.0))
+		if name == guns_in:
+			times = maxf(times, GunSection.toughness())
+		s.max_hp = maxf(out.hull_max * float(raw.get("hull_share", 0.0)) * times, HullHealth.MIN_MAX_HP)
 		s.hp = s.max_hp
 		var lo: Vector3 = _vec3(raw.get("aabb_min"))
 		s.box = AABB(lo, _vec3(raw.get("aabb_max")) - lo).abs()
