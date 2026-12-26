@@ -44,11 +44,13 @@ right retros, LB both left retros. Nozzle positions `p_i` come from hardpoints r
 `r_i = p_i - center_of_mass`. Nozzle groups: `R_MAIN, L_MAIN, R_RETRO, L_RETRO`.
 
 **A load.** `spec` below is `ShipBody.flown_spec()`: the type's own `ShipSpec`, or its copy with the mass and inertia the ship has with
-its cargo pods (`ShipSpec.loaded`, shared by every ship with that load). `ShipBody.set_load` is the one way in (`CargoPods` calls it on
-every change): the body, the GDScript model, the native step's slot (`ScsFlightStep.set_load`), the ship's tier row
+its cargo (`ShipSpec.loaded`, shared by every ship with that load). `ShipBody.set_load` is the one way in (`CargoPods` and
+`CargoWeights` call it on every change): the body, the GDScript model, the native step's slot (`ScsFlightStep.set_load`), the ship's tier row
 (`tier_set_type`) and `ShipBody.capability()` follow. That `ShipCapability` is one object per ship, read again in place, so
 pilots, gates and docking plan with the acceleration the ship has now (the native brain's copy follows by its `changed` signal). The
 thrust stays, so a load costs acceleration. Never plan a ship's flight from `ship.spec.mass`.
+`data/ships/cargo_weights.json` has the weight of one box per hull, the model generator's own. A Bokmai's spec is the bare hull and its
+pods add to it; a Saturn's is the ship full, and each box or tank off it (`FreighterCargo`) takes its weight and inertia away.
 
 ```
 # inputs: c (FlightCommand), v_b, w_b (body frame), env_accel_b (body frame, ZERO in M1), assist_on, dt

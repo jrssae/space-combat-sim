@@ -15,7 +15,7 @@ const MAX_PODS: int = 3
 var count: int = 0
 ## Whether the mounted pods are drawn here (the station's cargo pods draw their own while they carry them, `FreighterCargo`).
 var drawn: bool = true
-## The pod's mass, kg (the manifest's `pod.mass_kg`).
+## The pod's mass, kg (`CargoWeights`).
 var pod_mass_kg: float = 0.0
 
 var _ship: Ship = null
@@ -41,7 +41,7 @@ static func build_for(ship: Ship) -> CargoPods:
 	pods.name = NODE_NAME
 	pods._ship = ship
 	pods._mounts = hardpoints.cargo_pods.slice(0, MAX_PODS)
-	pods.pod_mass_kg = float(pod.get("mass_kg", 0.0))
+	pods.pod_mass_kg = CargoWeights.box_kg(ship.spec.asset_id)
 	pods._pod_obj = String(pod.get("obj", ""))
 	pods._pod_glb = String((pod.get("mesh", {}) as Dictionary).get("file", ""))
 	for raw: Variant in pod.get("collision", []):
