@@ -14,7 +14,7 @@ src/world/docking_passage.gd     DockingPassage: the ships docking and their way
 src/world/docking_player_leg.gd  DockingPlayerLeg: the player's docking, the autopilot's flight to the lane
 src/world/docking_tuning.gd      DockingTuning: the numbers from `data/station/docking.json`
 src/world/docking_wing_clear.gd  DockingWingClear: the player's wing while the player docks
-src/world/docking_wingmen.gd     DockingWingmen: fighters docking under AI
+src/world/docking_wingmen.gd     DockingWingmen: fighters docking under AI, kept off their flight until they are at the lane
 src/world/dock_visit.gd          DockVisit (pure): one ship's visit as a state (approach, lane, inside, repair, relaunch, launching,
                                  undock: out by the docking bay, M10-T100)
 src/world/docking_bay_fit.gd     DockingBayFit (pure, M10-T100): the bay's size rule per hull and how each hull launches

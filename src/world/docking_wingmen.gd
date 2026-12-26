@@ -56,6 +56,7 @@ func start(member: Combatant, why: StringName) -> String:
 	entry["queue"] = _waiting_wingmen()
 	var docker := AiPilot.new(profile, hash([member.display_name, "dock", _passage.started]), [] as Array[AiBehaviour],
 			AiTemperament.new(profile.skill, profile.aggression))
+	docker.context.carrier_wing = true  # it starts among its flight: it keeps off its friends until it is at the lane, as a carrier's craft do
 	entry["docker"] = docker
 	var peel: Route = _peel_route(member)
 	entry["stage"] = &"peel" if peel != null else &"transit"
@@ -127,6 +128,7 @@ func step(entry: Dictionary, s: Station, delta: float) -> void:
 				wait.cruise_mps = _tuning.wingman_cruise_mps
 				wait.add_lane(_services.world.to_universe(s.global_transform * _lane.entry_point(int(entry["queue"]))), 1.0)
 				BehaviourFollowPath.attach(entry["docker"] as AiPilot, wait)
+				(entry["docker"] as AiPilot).context.carrier_wing = false
 				entry["stage"] = &"entry"
 		&"entry":
 			if done and not _passage.bay_taken(entry) and not _passage.player_goes_first():

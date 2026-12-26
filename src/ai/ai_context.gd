@@ -172,7 +172,8 @@ var capital_abort: bool = false:
 		capital_abort = value
 		_changed()
 ## The pilot flies in a carrier's wing (`CarrierWings`): its leader (a wingmate or the carrier) and the target it is sent at
-## are found at any range, and a carrier that leads is measured from its hull.
+## are found at any range, a carrier that leads is measured from its hull, and it keeps off its friends at all times: a fighter that
+## leaves its flight for a docking lane has it on for that (`DockingWingmen`).
 var carrier_wing: bool = false:
 	set(value):
 		if value == carrier_wing:
