@@ -265,6 +265,14 @@ func fly(ready: Dictionary, rest: Vector3) -> void:
 			_steer(ship, able, v, maxf(cross_s, 1.0), rest)
 
 
+## The opener still turns onto its way: those of the others that are `ready` and that its bow or stern could reach lie still meanwhile.
+func keep_clear(ready: Dictionary, rest: Vector3) -> void:
+	for ship: CapitalShip in lanes:
+		var reach_m: float = 0.5 * (ship.length_m() + lead.length_m()) + FleetLanes.GAP_M
+		if ready.has(ship) and ship.global_position.distance_to(lead.global_position) < reach_m:
+			ship.set_course(-ship.global_basis.z, rest)
+
+
 # `v`: its velocity in the point's frame; it is to cross in `cross_s`.
 func _steer(ship: CapitalShip, able: ShipCapability, v: Vector3, cross_s: float, rest: Vector3) -> void:
 	var into: Transform3D = frame()

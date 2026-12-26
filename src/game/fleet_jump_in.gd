@@ -53,7 +53,8 @@ func _bring_out(group: FleetGroup, shares: Array[FleetShare]) -> void:
 		n += share.capitals.size()
 
 
-# Moves the points of `shares` off the asteroid fields in their way, all alike, so the fleet still comes out in its order.
+# Moves the points of `shares` off the asteroid fields in their way, all alike, so the fleet still comes out in its order; its places go
+# with them where one lies in a field, for no ship could stop there.
 func _clear_of_fields(group: FleetGroup, shares: Array[FleetShare]) -> void:
 	var ways: Array[JumpFields.Way] = []
 	for share: FleetShare in shares:
@@ -62,8 +63,13 @@ func _clear_of_fields(group: FleetGroup, shares: Array[FleetShare]) -> void:
 			out_m = maxf(out_m, share.out_m(index))
 		ways.append(JumpFields.of_point(Transform3D(group.basis, group.local_of(_world(), share.mouth)), share.fit, out_m))
 	var by: Vector3 = group.basis.inverse() * JumpFields.room(ways)
+	var indexes: Array = []
 	for share: FleetShare in shares:
 		share.mouth += by
+		indexes.append_array(share.capitals)
+	if by != Vector3.ZERO and indexes.any(func(i: int) -> bool: return JumpFields.holds(group.local_of(_world(), group.places[i]))):
+		for i: int in indexes:
+			group.places[i] += by
 
 
 # One point, and the ships of `share` out of it, `velocities` those of its warships.
