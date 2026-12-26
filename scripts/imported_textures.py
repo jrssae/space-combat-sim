@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Hands the textures a Linux runner imported to CI's Mac job, which would take an hour to import them itself.
+"""Hands the textures one Linux runner imported to every CI job that runs the game: the test shards would each take up to 20 minutes
+to import them, the Mac job an hour.
 
 Godot's BPTC encoder takes eight blocks at a time on x86 and one at a time on ARM, so the high-quality maps take a Mac runner eight
 times as long as a Linux one. Godot accepts a streamed texture imported elsewhere when the checksums of its source and its results
 agree. The Mac imports the rest itself: meshes, scenes, sounds, and the few plain compressed textures, which Godot refuses without
 the ETC2/ASTC copy that a macOS export makes the project ask for (a second or so each).
 
+The other Linux jobs need no import of their own, so they get the rest as well (`pack --rest`).
+
 Usage:
     python3 scripts/imported_textures.py pack --out DIR    # after an import: DIR gets the generated textures' imported files, laid out
                                                            # to be copied over a checkout that has the same generated assets
+                                    [--rest DIR]           # and this one what else was imported, for a job on the same system
     python3 scripts/imported_textures.py check             # after the Mac's build: exit 1 if it encoded a streamed texture again
     --project DIR                                          # another project than this one
 """
@@ -44,11 +48,24 @@ def results(project: Path, sidecar: str) -> list[Path]:
     return [*files, files[0].with_name(f"{base[1]}.md5")] if base else []
 
 
-def pack(project: Path, out: Path) -> int:
+def others(project: Path, taken: dict[Path, str]) -> dict[Path, str]:
+    """Every other `.import` file of the project whose results are there, with its text. What is missing Godot imports later."""
+    top = [path for path in project.iterdir() if path.is_dir() and not path.is_symlink() and path.name not in {"reports", "build"}]
+    found = [path for folder in top if not folder.name.startswith(".") for path in sorted(folder.rglob("*.import"))]
+    texts = {path: path.read_text(encoding="utf-8") for path in [*found, *sorted(project.glob("*.import"))] if path not in taken}
+    return {path: text for path, text in texts.items() if (files := results(project, text)) and all(file.is_file() for file in files)}
+
+
+def pack(project: Path, out: Path, rest: Path | None = None) -> int:
     found = textures(project)
     if not found:
         print("imported_textures.py: no textures in assets/generated", file=sys.stderr)
         return 1
+    packed = copy(project, found, out)
+    return packed or (copy(project, others(project, found), rest) if rest else 0)
+
+
+def copy(project: Path, found: dict[Path, str], out: Path) -> int:
     size = 0
     for sidecar, text in found.items():
         files = results(project, text)
@@ -64,7 +81,7 @@ def pack(project: Path, out: Path) -> int:
             except OSError:
                 shutil.copy2(path, target)
             size += path.stat().st_size
-    print(f"imported_textures.py: {len(found)} textures, {size / 1e6:.0f} MB")
+    print(f"imported_textures.py: {len(found)} imported files in {out.name}, {size / 1e6:.0f} MB")
     return 0
 
 
@@ -92,8 +109,9 @@ def main(argv: list[str]) -> int:
         command.add_argument("--project", type=Path, default=ROOT)
         if name == "pack":
             command.add_argument("--out", type=Path, required=True)
+            command.add_argument("--rest", type=Path)
     args = parser.parse_args(argv)
-    return pack(args.project, args.out) if args.command == "pack" else check(args.project)
+    return pack(args.project, args.out, args.rest) if args.command == "pack" else check(args.project)
 
 
 if __name__ == "__main__":

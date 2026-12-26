@@ -3,6 +3,7 @@ files, and the check notices a Mac that encoded one again."""
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -106,6 +107,20 @@ class ImportedTexturesTests(unittest.TestCase):
         )
         self.assertEqual((self.out / f".godot/imported/sky.png-{HASH}.ctex").read_bytes(), b"sky.png")
 
+    def test_the_rest_holds_what_else_was_imported_and_leaves_out_what_was_not(self) -> None:
+        self.add("hull_albedo.png", STREAMED, ".bptc.stex")
+        self.add("hull.glb", SCENE, ".scn")
+        self.add("lost.glb", SCENE, ".scn")
+        (self.imported / f"lost.glb-{HASH}.scn").unlink()
+        rest = self.project.parent / "rest"
+        done = self.run_script("pack", "--out", self.out, "--rest", rest)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(
+            sorted(path.relative_to(rest).as_posix() for path in rest.rglob("*") if path.is_file()),
+            [f".godot/imported/hull.glb-{HASH}.md5", f".godot/imported/hull.glb-{HASH}.scn", "assets/generated/ship/hull.glb.import"],
+        )
+        self.assertEqual(len(self.packed()), 3)
+
     def test_a_texture_that_is_not_imported_fails_the_pack_by_name(self) -> None:
         self.add("hull_albedo.png", STREAMED, ".bptc.stex")
         for missing in (f"hull_albedo.png-{HASH}.bptc.stex", f"hull_albedo.png-{HASH}.md5"):
@@ -152,6 +167,20 @@ class WorkflowTests(unittest.TestCase):
             for step in ("name: generated-assets", "name: imported-textures", "scripts/build_release.sh", "imported_textures.py check")
         ]
         self.assertEqual(order, sorted(order))
+
+    def test_every_job_that_runs_the_game_takes_the_textures_before_it_does(self) -> None:
+        text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        jobs = {name: body for name, body in re.findall(r"\n  ([a-z-]+):\n(.*?)(?=\n  [a-z-]+:\n    |\Z)", text, re.DOTALL)}
+        running = [name for name, body in jobs.items() if "scripts/run_tests.sh" in body.split("steps:", 1)[-1]]
+        self.assertLessEqual({"test", "windows", "windows-full"}, set(running))
+        for name in running:
+            with self.subTest(job=name):
+                self.assertRegex(jobs[name], r"needs: \[.*imported-textures\]")
+                assets = re.search(r"path: assets/generated\n", jobs[name]).start()
+                self.assertLess(assets, jobs[name].index("name: imported-textures"))
+                self.assertLess(jobs[name].index("name: imported-textures"), jobs[name].index("run: scripts/run_tests.sh"))
+        # Another system's scenes and sounds are its own.
+        self.assertEqual([name for name in jobs if "path: .\n" in jobs[name] and "name: imported-rest" in jobs[name]], ["test"])
 
 
 if __name__ == "__main__":
