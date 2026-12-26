@@ -840,6 +840,10 @@ Read [22.32 Missiles under a fighter's wings (Q256, Q257)](architecture/capital-
 
 Read [22.33 The big gun, beams in turn and turrets that fold](architecture/capital-ships/big-gun-and-folding-turrets.md) — section 22.33.
 
+### 22.34 A fighting captain keeps clear of civilians
+
+Read [22.34 A fighting captain keeps clear of civilians](architecture/capital-ships/bystanders.md) — section 22.34.
+
 ### 23. Platforms: Windows and other Linux distributions (M9)
 
 Read [23. Platforms: Windows and other Linux distributions (M9)](architecture/platforms.md) — section 23.

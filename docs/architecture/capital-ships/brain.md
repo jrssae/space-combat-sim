@@ -12,6 +12,7 @@ native/src/station_target.rs               a station as a target: the point on i
 native/src/capital_brain/aim.rs            the part to aim at: a vital spot in arc with a clear line, else the nearest standing part
 native/src/capital_brain/attitude.rs       the attitude that bears the most mount dps, and the heading and top that take it
 native/src/capital_brain/steady.rs         in gun range: how fast it may close, and when it holds its bow and brakes on its thrusters
+native/src/capital_brain/bystanders.rs     clear of civilians in a fight, its bow and stern too (bystanders.md)
 native/src/capital_brain_rows.rs           ScsSimCore's shell: the table, the helm every tick, the launch's copy, the join's answers
 native/src/brain_behaviours/capital_run.rs a fighter's attack runs on a capital (set up, inbound, break, open, regroup)
 src/capital/capital_brains.gd              CapitalBrains (World child, priority -5): ships join, works and status pushed, orders handed on

@@ -14,6 +14,7 @@
 //!   withdraw does.
 //! - **A station** (`station_target`) is a target like any warship, but fought from off the point aimed at on its skin; one whose guns
 //!   have hit the ship, at one of those guns. A warship that hit it comes before it.
+//! - **Civilians** (`bystanders`): a captain that steers itself does not run into them, nor swing its bow or stern into them.
 //! - **Rocks** (`rocks`, Q148): whatever course the helm is to fly, the brain's or the caller's, is bent round the rocks
 //!   ahead into a detour the helm flies until the next think.
 //! - **Asteroid fields** (`fields`): it goes in and through; one too dense for its hull it goes round whole, and to its edge when it is
@@ -44,6 +45,7 @@ pub mod attitude;
 pub mod clear_shot;
 pub mod fields;
 mod bends;
+mod bystanders;
 mod gaps;
 mod launch;
 pub mod retreat;
@@ -394,6 +396,8 @@ pub struct Memory {
     /// A carrier's hostile fighters and warships within its launch reach at its last think (M10-T17).
     pub threat_fighters: u32,
     pub threat_warships: u32,
+    /// The course its last think took to keep clear of a civilian (`bystanders`).
+    pub gives_way: Option<bystanders::GivesWay>,
     /// Its line of fire, blocked or clear, and the move it makes for a clear one.
     pub clear: clear_shot::ClearShot,
 }
@@ -530,6 +534,14 @@ pub fn think_all<F: Fn(i64) -> i64>(job: &mut CapitalJob, rows: &Rows, row_of: F
             answer.helm = Some(apart::keep(job, k, rows, &row_of, r, answer.memory.state, c));
         }
         steer_clear(job, k, rows, &row_of, grid, &mut query, r, origin, period, &mut answer);
+        if let Some(course) = off_bystanders(job, k, rows, &row_of, r, &mut answer) {
+            answer.helm = Some(apart::keep(job, k, rows, &row_of, r, answer.memory.state, course));
+            answer.detour = None;
+            steer_clear(job, k, rows, &row_of, grid, &mut query, r, origin, period, &mut answer);
+            if answer.detour.is_some() {
+                off_bystanders(job, k, rows, &row_of, r, &mut answer);
+            }
+        }
         job.answers.push(answer);
     }
 }
@@ -549,6 +561,7 @@ fn think_one<F: Fn(i64) -> i64>(
     let t = &job.tuning;
     let mut memory = e.memory.clone();
     memory.thinks += 1;
+    memory.gives_way = None;
     memory.thought_at = e.age;
     let mut answer = Answer {
         body: spec.body,
@@ -706,6 +719,33 @@ fn think_one<F: Fn(i64) -> i64>(
     answer.events |= threat_events(&e.memory, &memory);
     answer.memory = memory;
     answer
+}
+
+// The course a captain that steers itself takes instead of `answer`'s to keep clear of the civilians near it, or none when that keeps
+// clear of them. A detour is changed in place. Running into its own point it goes straight on.
+fn off_bystanders<F: Fn(i64) -> i64>(job: &CapitalJob, k: usize, rows: &Rows, row_of: &F, r: usize, answer: &mut Answer) -> Option<Course> {
+    let e = &job.entries[k];
+    let dead = rows.flags[r] & (FLAG_DISABLED | FLAG_HULK) != 0 || rows.hull_fraction[r] == 0.0;
+    if dead || e.status.mode != MODE_AUTO || answer.memory.state == STATE_WITHDRAW && e.status.exit == EXIT_AHEAD {
+        return None;
+    }
+    let target = answer.memory.target;
+    let clear = |told: &Course, on_line: bool| bystanders::keep_clear(job, k, rows, row_of, r, target, told, on_line);
+    if let Some(detour) = answer.detour {
+        if let Some((course, way)) = clear(&detour, true) {
+            (answer.detour, answer.memory.gives_way) = (Some(course), Some(way));
+        }
+        return None;
+    }
+    // With no fight it flies on as its helm holds it.
+    let told = answer.helm.unwrap_or(Course { heading: e.helm.heading, velocity: e.helm.velocity, up: e.helm.up, steady: e.helm.steady });
+    let (course, way) = clear(&told, false)?;
+    answer.memory.gives_way = Some(way);
+    if answer.memory.state == STATE_IDLE {
+        // It takes that course up again once nobody is in its way.
+        answer.memory.cruise = Some((told.heading, sub(told.velocity, job.rest)));
+    }
+    Some(course)
 }
 
 // The answer's detour: the course the helm will fly after the join (the think's own when its brain steers, else the one it

@@ -37,6 +37,7 @@ or give an allied one orders.
 - [Healing](capital-ships/healing.md): §22.26, the hulls that heal, how far, and how a ship that withdrew comes back.
 - [Fading in and out](capital-ships/phase-transit.md): §22.27, how a Shadow ship comes and goes.
 - [Keeping apart](capital-ships/apart.md): §22.28.
+- [Civilians in a fight](capital-ships/bystanders.md): §22.34.
 - [Retreat and the jump run](capital-ships/retreat.md): §22.29.
 - [Where capitals aim](capital-ships/aim-points.md): §22.30.
 - [Parts with two poses, emitters whose beams meet](capital-ships/posed-parts.md): §22.31.
