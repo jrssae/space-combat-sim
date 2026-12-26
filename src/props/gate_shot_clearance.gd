@@ -81,10 +81,11 @@ static func hold_clear(pool: GateShotPool, slot: StringName, id: String, ctx: Di
 static func arrival_clear(pool: GateShotPool, slot: StringName, id: String, ctx: Dictionary) -> bool:
 	var gate: Jumpgate = ctx["gate"]
 	var placed: Transform3D = ctx["arrival_pose"]
-	var velocity: Vector3 = ctx["arrival_velocity"]
+	var slowed: Transform3D = ctx["slowed_pose"]
+	var out: Vector3 = placed.origin.direction_to(slowed.origin)
 	var starts: Array[float] = [0.0]
 	if slot == GateShotPool.ARRIVAL_OUT:
-		starts.append_array([3.0, 6.0])
+		starts.append_array([3.0, 6.0, 9.0])
 	var ok: bool = true
 	for start: float in starts:
 		var sample := PackedFloat32Array()
@@ -93,7 +94,7 @@ static func arrival_clear(pool: GateShotPool, slot: StringName, id: String, ctx:
 		var t: float = 0.0
 		while t <= pool.max_s(slot, id) + 1e-3:
 			var flown: float = start + t if slot == GateShotPool.ARRIVAL_OUT else 0.0
-			var pose := Transform3D(placed.basis, placed.origin + velocity * flown)
+			var pose := Transform3D(placed.basis, placed.origin + out * JumpPassageRules.way_m(flown, ctx["clear_m"]))
 			sample.append(t)
 			poses.append(pose)
 			watch.append(1 if slot == GateShotPool.ARRIVAL_OUT and gate.local_of(pose.origin).z < -CLEAR_M else 0)
@@ -113,7 +114,10 @@ static func take_clear(pool: GateShotPool, slot: StringName, id: String, ctx: Di
 	if not bool(made["ok"]):
 		return false
 	var cameras: PackedVector3Array = GateShotPool.camera_path(made["shot"], sample,
-			func(actor: String, i: int) -> Variant: return gate.global_transform if actor == gate_actor else poses[i])
+			func(actor: String, i: int) -> Variant:
+				if actor == GateShotPool.SLOWED_ACTOR:
+					return ctx["slowed_pose"]
+				return gate.global_transform if actor == gate_actor else poses[i])
 	var space: PhysicsDirectSpaceState3D = ctx.get("space")
 	var planet: ReferenceFrame.Candidate = ctx.get("planet")
 	var blocked: int = 0

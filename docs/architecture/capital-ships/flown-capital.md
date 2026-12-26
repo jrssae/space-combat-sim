@@ -147,6 +147,9 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     the mouth. While the chase camera looks at the ship through the funnel, its walls are drawn thinner (`behind_alpha`), the band round
     the mouth less so (`rim_alpha`); from anywhere else it is as solid as ever (`VortexVeil`, `JumpVortex.veil`; a gate's vortex too).
     The drive charged on the way, so opening the point out drains it again.
+    The takes (`OwnJumpShots`) go by what the ship does: aimed at it down in the funnel, then, from 0.7 s before its stern leaves the mouth, a still one from the side that
+    holds the mouth and its whole way as normal space slows it, from the sunny side when there is time to choose; the last stands ahead of where it comes to its cruise. The hull is
+    never cut off (`test_coming_out_shots`).
   - *For a mission*: the signals `went_through` (in hyperspace) and `came_back`.
   - Console: `shipcmd jump open|go|close`, `own_ship.jump`, `own_ship.jumps`; the abort is `autopilot`'s, kind `jump_point`.
 - **Fading** (`OwnFade`; the fade itself and its rules are [§22.27](phase-transit.md)). FADE OUT stands where JUMP POINT does, on a hull that fades: the battlecrabs and the scout.

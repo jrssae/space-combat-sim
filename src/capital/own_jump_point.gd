@@ -471,7 +471,7 @@ func _come_back() -> void:
 	wing.bring_out(point, velocity)
 	call.escort.bring_out(point, ahead_m, velocity)
 	_enter(Stage.ARRIVING)
-	_shots.way_out(point, ship.length_m())
+	_shots.way_out(point, ship)
 
 
 func _arrived() -> void:

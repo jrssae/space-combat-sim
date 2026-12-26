@@ -18,9 +18,9 @@ static var FUNNEL_S: float = GateJump.SWALLOW_S
 ## The ship bursts out about this long after the arrival is asked for: the arms' lead-in (the pylons' glow, from the cut), the
 ## blue flash and the start of the unfolding (measured at the gate: the way-out takes may start about 4.5 s after the cut).
 const OPEN_S: float = 4.5
-## The way out until control returns: a second through the funnel, then 500 m on at 200 m/s (or 3 s). The host gives the real
-## one (`on_placed`); this is for a caller that does not.
-const OUT_S: float = 3.5
+## The way out until control returns, for a caller that does not give the real one (`on_placed`), as the host does: a gate's funnel, then
+## the slowing down.
+static var OUT_S: float = 4.0 + JumpPassageRules.SLOW_S
 ## A take before the entry gives way this long before it; a cut this soon after it still counts as the entry's.
 const ENTRY_LEAD_S: float = 0.2
 const ENTRY_LATE_S: float = 0.5
@@ -125,8 +125,8 @@ func begin(ctx: Dictionary, play: Callable) -> String:
 
 
 ## Starts the way back out's takes while the blue vortex opens. `ctx`: `gate`, `ship`, `gate_actor`, `space`, `planet`,
-## `seed_extra` as in `begin`, and `arrival_pose` (Transform3D, where the gate places the ship) and `arrival_velocity` (World, the
-## speed it comes out at). Returns the opening take's id.
+## `seed_extra` as in `begin`, and `arrival_pose` (Transform3D, where the gate places the ship), `clear_m` (from there until its stern is out
+## of the mouth) and `slowed_pose` (Transform3D, where it has slowed down). Returns the opening take's id.
 func begin_arrival(ctx: Dictionary, play: Callable) -> String:
 	_ctx = ctx
 	_clear.clear()
@@ -298,7 +298,7 @@ func _cut(play: Callable) -> void:
 	elif slot == GateShotPool.ARRIVAL_OPEN:
 		kind = GateShotPool.AFTER if clock_s >= OPEN_LATE_S else GateShotPool.BEFORE  # a take tagged `after` waits for the blue
 	elif slot == GateShotPool.ARRIVAL_OUT:
-		kind = GateShotPool.BEFORE if clock_s < 0.5 else GateShotPool.AFTER  # a take tagged `before` opens the burst, its core white
+		kind = GateShotPool.way_out_slice(clock_s, stage_end - clock_s)
 	var used := PackedStringArray()
 	var previous: String = ""
 	for take: Dictionary in played:

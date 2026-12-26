@@ -116,7 +116,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   `depart_*`, picked per jump: gate-wide, the ship small, or (Q159, `depart_low`) riding low behind the ship, its hull 8% of
   the picture's height or more; from the arms' first glow 6.6 s before the mouth until the vortex is open 2 s before it, cut
   in and out on a new angle; when none keeps clear, the mouth keeps its usual timing), then on the way back `arrival_open` takes (one tagged `after` waits 1.5 s for
-  the blue vortex) and `arrival_out` takes from the moment the ship comes out of the ring until control returns. Each take is
+  the blue vortex) and `arrival_out` takes from the moment the ship comes out of the ring until control returns: those that ride with it, then, once it has been out of the
+  mouth 0.6 s, one tagged `slows` that stands still by the place where it comes to its cruise (the actor `slowed`), so the speed is seen to go (`test_coming_out_shots`). Each take is
   picked at random per jump (seeded, the session's sim time in the seed), never the same twice in a row, never the last jump's
   opening, and only if its camera stays clear of the gate, the station and the planet along the predicted path and can see the ship
   (physics queries once per stage). Every take lasts 1 s or more and under 3 s, or under 5 s when marked `"feature": true` (the
@@ -124,9 +125,9 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   limit when the stage ends late). The beats are data (`data/jump/player_jump.json`, `GateJump`): the ship is swallowed from the mouth
   to the ring in 1.2 s (`VortexTransits` carries it at the speed that takes), the ring's flash shows 0.3 s, a hard cut to 0.75 s of
   black (hyperspace, M22, goes there), a hard cut to the arrival side, where the departure vortex is ended so the arrival opens at
-  once on the pylons' glow, and the ship bursts out of the ring at 300 m/s (§19.15; control returns once it has slowed down) with the core glowing behind it in its one ring flash, held
+  once on the pylons' glow, and the ship bursts out of the ring at 300 m/s (§19.15; control returns once normal space has slowed it down) with the core glowing behind it in its one ring flash, held
   at its peak until the ship is out (`VortexTransits.flash`'s `hold_s`; never a train of flashes, M10-T159), its running
-  lights on and its mains glowing (`ThrusterVisuals.main_glow_floor`). No fades. During the shots the player's ship carries the
+  lights on and its mains glowing until it leaves the mouth (`ThrusterVisuals.main_glow_floor`). No fades. During the shots the player's ship carries the
   shared `CinematicKeyLight` (`src/camera/cinematic_key_light.gd`, `data/camera/key_light.json`: a key from the sun's side and a rim
   from behind; `attach(ship, to_sun)`, `update(to_sun)`, `detach()`), which other shot sequencers reuse. `stop_shots()` ends every
   take in one call. Console `gate shots <approach>,<mouth>[,<entry>]|arrive:<id>|auto` pins the opening takes for captures (the mouth's pins play after its forming take, Q156); provider `gate.shots`
