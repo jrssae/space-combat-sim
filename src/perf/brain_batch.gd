@@ -323,18 +323,19 @@ func _apply_rows(launched: Launched, out: PackedFloat64Array, head: PackedInt64A
 	var queued: int = drivers.size()
 	while k + 1 < head.size():
 		var i: int = head[k]
-		var driver: AiPilotDriver = null
+		var held: Variant = null  # untyped: the ship may have been freed while the job ran
 		var brain: PilotBrain = null
 		if i < queued:
-			driver = drivers[i]
+			held = drivers[i]
 			brain = launched.brains[i]
 		elif i - queued < hosted_slots.size():
 			var slot: int = int(hosted_slots[i - queued])
-			driver = launched.hosted_drivers.get(slot)
+			held = launched.hosted_drivers.get(slot)
 			brain = launched.hosted_brains.get(slot)
 		k += 2
-		if driver == null or not is_instance_valid(driver):
+		if not is_instance_valid(held):
 			continue
+		var driver: AiPilotDriver = held
 		if brain == null or driver.brain != brain or not driver.is_inside_tree():
 			_count_stale()
 			continue
