@@ -16,6 +16,8 @@ extends RefCounted
 
 ## How fast a craft drifts off a collar that is shot away, m/s.
 const DRIFT_MPS: float = 3.0
+## A craft leaves its place only with nothing big in its way for this long, s.
+const LOOK_AHEAD_S: float = 12.0
 
 var dock: ShipDock = null
 ## Per place: its collar, null for a berth or a collar that is part of the hull.
@@ -129,6 +131,12 @@ func is_clear(entry: Dictionary, along_m: float, release_m: float) -> bool:
 	if entry.has("getaway"):
 		return (entry["getaway"] as DockGetaway).is_clear(release_m)
 	return along_m >= release_m and (not entry.has("cast_off") or DockGetaway.is_past_swing(dock.ship, entry["craft"]))
+
+
+## Whether the craft of visit `entry` may go on out from `from` along `out` (World): nothing big lies in its way until it is let go and its
+## pilot has it. One the ship casts off goes in any case: it can only be worse off where it is.
+func is_way_open(entry: Dictionary, from: Vector3, out: Vector3) -> bool:
+	return entry.has("cast_off") or DockLookout.is_open(dock.get_tree(), dock.ship, from, dock.ship.linear_velocity + out * leave_mps(entry), LOOK_AHEAD_S)
 
 
 ## The speed a craft leaves place `entry` at, m/s.

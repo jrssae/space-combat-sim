@@ -168,16 +168,36 @@ static func frame_velocity(ship: Ship, body: RigidBody3D, wanted: Vector3, motio
 
 ## The command that brings a returning ship's velocity to `wanted` (World), its nose on the change or, near it, on `course`. `lead`
 ## goes on top: what the carrier's own thrust adds to that velocity meanwhile. More than its side thrust gives it flies nose first.
-static func steer(ship: Ship, capability: ShipCapability, wanted: Vector3, course: Vector3, lead: Vector3 = Vector3.ZERO) -> void:
+## With its nose held on `course` it pushes on every axis (backing into a bay it brakes on its mains), and so it does when it `dodges`.
+static func steer(ship: Ship, capability: ShipCapability, wanted: Vector3, course: Vector3, lead: Vector3 = Vector3.ZERO, dodges: bool = false) -> void:
 	var cmd := FlightCommand.new()
 	var change: Vector3 = wanted - ship.linear_velocity
 	var nose: Vector3 = lead if lead.length() > LEAD_SHARE * capability.a_rcs.x * PilotSteering.HORIZON_S else course
-	if change.length() > FACE_DV_MPS:
+	var turns: bool = change.length() > FACE_DV_MPS
+	if turns:
 		nose = change + lead
 	if nose.length() > 1e-6:
 		cmd.rot = PilotSteering.face(ship.global_basis, nose, capability.rate_max_rad)
-	PilotSteering.apply_seek(cmd, PilotSteering.seek(ship.linear_velocity, wanted + lead, ship.global_basis, capability))
+	PilotSteering.apply_seek(cmd, PilotSteering.seek(ship.linear_velocity, wanted + lead, ship.global_basis, capability, PilotSteering.HORIZON_S,
+			dodges or not turns))
 	ship.set_flight_command(cmd)
+
+
+## Puts craft `key` on `rows` in `phase` for cradle `index`, its point `rest` on the cradle's place: a pad's row, or a bay's with its way
+## out, run and lift.
+static func put_row(rows: ScsDockRows, cradles: CarrierCradles, key: int, phase: int, index: int, rest_at: Vector3) -> void:
+	if not cradles.is_bays():
+		rows.add(key, phase, cradles.positions[index], cradles.bases[index], cradles.approach_m[index], rest_at)
+		return
+	rows.add_bay(key, phase, cradles.positions[index], cradles.bases[index], cradles.out_axes[index], cradles.approach_m[index],
+			cradles.launch_m[index], cradles.lift_m[index], rest_at)
+	rows.set_prow(key, cradles.prow_m)
+	LaneBend.give(rows, key, cradles.bend_of(index))
+
+
+static func radius_of(ship: Ship) -> float:
+	var hull: Damageable = Damageable.of(ship)
+	return hull.bounding_radius if hull != null else DockLookout.CRAFT_RADIUS_M
 
 
 static func release_pilot(ship: Ship) -> void:

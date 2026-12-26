@@ -128,6 +128,8 @@ static func _wing_state(state: Dictionary) -> String:
 		return "ATTACK" + GAP + "NONE: DEFENDS SHIP"
 	if order == CarrierWing.Order.ATTACK and _waits(state):
 		return "WAITS FOR %s" % target
+	if bool(state.get("blocked", false)):
+		return "HOLDING, LANE BLOCKED"
 	if int(state["launching"]) > 0:
 		return "LAUNCHING %d OF %d" % [state["out"], int(state["out"]) + int(state["launching"])]
 	match order:

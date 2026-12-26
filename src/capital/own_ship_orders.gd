@@ -229,7 +229,8 @@ func order_wings(ship: CapitalShip, order: int, index: int) -> bool:
 
 func _launch_wing(ship: CapitalShip, index: int) -> Dictionary:
 	var n: int = WingPage.launch(ship, index)
-	return {"ok": n > 0, "line": "launching" if n > 0 else "cannot launch"}
+	var waits: bool = WarshipRacks.of(ship) == null and ship.hangar.lanes_blocked()
+	return {"ok": n > 0, "line": ("holding, lane blocked" if waits else "launching") if n > 0 else "cannot launch"}
 
 
 ## Opens the jump point, goes through it or closes it (`CapitalPage`'s JUMP orders). Returns whether it was done; the HUD says so, or why not.

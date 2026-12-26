@@ -470,7 +470,7 @@ func _command(entry: Dictionary) -> FlightCommand:
 		DockVisit.State.LAUNCHING:
 			if entry.has("getaway"):
 				return (entry["getaway"] as DockGetaway).command(collars.leave_mps(entry), capability)
-			entry["leaving"] = not bool(entry["berth"]) or _cleared(entry)
+			entry["leaving"] = (not bool(entry["berth"]) or _cleared(entry)) and collars.is_way_open(entry, craft.global_position, out)
 			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, on_lane, out,
 					collars.leave_mps(entry) if bool(entry["leaving"]) else 0.0, capability,
 					PilotSteering.align_roll(craft.global_basis, lies.y, capability.rate_max_rad), nose)

@@ -228,8 +228,8 @@ func _describe(h: CapitalHangar) -> PackedStringArray:
 	for bay: String in h.bay_names():
 		var door: BayDoorNode = h.door_of(bay)
 		var lift: BayElevator = h.lift_of(bay)
-		lines.append("  %s: %s%s%s" % [bay, "lost, " if h.ship.damage.bay_lost(bay) else "", "door %.0f %% open" % (door.amount * 100.0) if door != null else "no door",
-				", lift %s" % lift.state_name() if lift != null else ""])
+		lines.append("  %s: %s%s%s%s" % [bay, "lost, " if h.ship.damage.bay_lost(bay) else "", "door %.0f %% open" % (door.amount * 100.0) if door != null else "no door",
+				", lift %s" % lift.state_name() if lift != null else "", ", launches wait: its lane is blocked" if h.lookout.blocked.has(bay) else ""])
 	for line: String in _wing_lines(h):
 		lines.append("  " + line)
 	return lines

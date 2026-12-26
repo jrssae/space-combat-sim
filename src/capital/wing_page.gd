@@ -140,6 +140,8 @@ static func _out_line(left: Array[Dictionary]) -> String:
 static func _doing(state: Dictionary) -> String:
 	if not is_out(state):
 		return "aboard"
+	if bool(state.get("blocked", false)):
+		return "holding, lane blocked"
 	return "launching" if int(state["launching"]) > 0 else NAMES[order_of(state)].to_lower()
 
 

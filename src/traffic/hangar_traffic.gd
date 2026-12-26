@@ -144,8 +144,8 @@ func wait_for_returns(bay: String, next: Dictionary, delta: float) -> void:
 		_waits_s[bay] = float(_waits_s.get(bay, 0.0)) + delta
 
 
-## The craft cleared in to `bay` that must break off, their clearance gone: all of them while the carrier is `swinging`, else each whose
-## cradle has not taken it within `COME_IN_S`, which goes to the end of the line.
+## The craft cleared in to `bay` that must break off, their clearance gone: all of them while the carrier is `swinging`, each whose lane
+## something big moves into (`DockLookout`), and each whose cradle has not taken it within `COME_IN_S`, which goes to the end of the line.
 func break_off(bay: String, swinging: bool, delta: float) -> Array[Ship]:
 	var out: Array[Ship] = []
 	for entry: Dictionary in dock.held_entries():
@@ -153,12 +153,13 @@ func break_off(bay: String, swinging: bool, delta: float) -> Array[Ship]:
 				or not is_instance_valid(entry["ship"]):
 			continue
 		entry["coming_s"] = float(entry.get("coming_s", 0.0)) + delta
-		if not swinging and float(entry["coming_s"]) < COME_IN_S:
+		var barred: bool = bool(entry.get("barred", false))
+		if not swinging and not barred and float(entry["coming_s"]) < COME_IN_S:
 			continue
 		entry["cleared"] = false
 		entry["coming_s"] = 0.0
 		if not swinging:
-			entry["tries"] = int(entry.get("tries", 0)) + 1
+			entry["tries"] = int(entry.get("tries", 0)) + (0 if barred else 1)
 			broke_off += 1
 		out.append(entry["ship"] as Ship)
 	return out
@@ -216,8 +217,11 @@ func clear_in(bay: String) -> Array[Ship]:
 	return out
 
 
-# Whether the craft of `entry` or one cleared in to its bay needs the bay's whole mouth (`CarrierCradles.alone`): one of them at a time.
+# Whether something big lies in the way in of the craft of `entry`, or that craft or one cleared in to its bay needs the bay's whole mouth
+# (`CarrierCradles.alone`): one of them at a time.
 func _barred(entry: Dictionary) -> bool:
+	if bool(entry.get("barred", false)):
+		return true
 	var berths: CarrierCradles = dock.cradles
 	var i: int = int(entry["cradle"])
 	for other: Dictionary in dock.held_entries():

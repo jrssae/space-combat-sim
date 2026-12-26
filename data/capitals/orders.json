@@ -5,6 +5,7 @@
     "attack": "Copy. Engaging your target.",
     "launch": "Copy. Launching {WING} Wing.",
     "launch_all": "Copy. Launching {WINGS}.",
+    "launch_hold": "{WINGS}, hold. Our launch lane is blocked.",
     "launch_out": "Negative. {WING} Wing is already out.",
     "launch_none": "Negative. No fighters left to launch.",
     "launch_refused": "Unable to launch {WING} Wing.",

@@ -271,7 +271,8 @@ func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 		if went.is_empty():
 			said.append(_text("launch_none"))
 			return false
-		said.append(_text("launch_all", {"WINGS": ", ".join(went) + (" Wings" if went.size() > 1 else " Wing")}))
+		var wings: String = ", ".join(went) + (" Wings" if went.size() > 1 else " Wing")
+		said.append(_text("launch_hold" if hangar.lanes_blocked() else "launch_all", {"WINGS": wings}))
 		return true
 	var k: int = _wing_index(cap, wing)
 	var label: String = HangarRules.callsign(cap.faction, k).capitalize() if k >= 0 else wing.capitalize()
@@ -284,7 +285,7 @@ func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 	if hangar.launch_wing(k) == 0:
 		said.append(_text("launch_none" if hangar.fighters_aboard() == 0 else "launch_refused", {"WING": label}))
 		return false
-	said.append(_text("launch", {"WING": label}))
+	said.append(_text("launch_hold" if hangar.lanes_blocked() else "launch", {"WING": label, "WINGS": label + " Wing"}))
 	return true
 
 

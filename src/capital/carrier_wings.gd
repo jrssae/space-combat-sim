@@ -130,7 +130,7 @@ func launch(index: int = -1) -> int:
 	return n
 
 
-## How wing `index` stands: `{callsign, order, target, waiting, left, aboard, launching, out, lost, resting, ready}` (`ready`: a launch sends them); `order` is empty
+## How wing `index` stands: `{callsign, order, target, waiting, left, aboard, launching, out, lost, resting, ready, blocked}` (`ready`: a launch sends them; `blocked`: its launch waits for a clear lane); `order` is empty
 ## while it is all aboard, `target` the live one's name, `waiting` whether that is still out of the wing's reach.
 func state(index: int) -> Dictionary:
 	var w: CarrierWing = list[index]
@@ -139,7 +139,7 @@ func state(index: int) -> Dictionary:
 	var left: int = left_of(w)
 	return {"callsign": w.wing.name, "order": CarrierWing.WORDS[w.order] if out + waiting > 0 else &"",
 			"target": _name_of(w.target_id), "waiting": w.waiting, "left": left, "aboard": maxi(left - out - waiting, 0), "launching": waiting, "out": out, "lost": w.lost,
-			"resting": w.resting, "ready": ready_of(w)}
+			"resting": w.resting, "ready": ready_of(w), "blocked": waiting > 0 and hangar.lookout.is_waiting()}
 
 
 ## The fighters wing `w` has left, aboard and out.

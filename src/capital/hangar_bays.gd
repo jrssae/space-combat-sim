@@ -304,17 +304,51 @@ func _pump(bay: String, delta: float) -> void:
 		_pump_lift(bay, state, lift, delta, door_ready)
 		return
 	state["since_s"] = float(state["since_s"]) + delta
+	if queue.is_empty():
+		lookout.tell(bay, false)
 	if queue.is_empty() or float(state["since_s"]) < launch_gap_s or rules.returning_near(bay) \
 			or _visitor_passing(bay) or _motion.swinging or held_back():
 		return
 	var type: StringName = queue[0]["type"]
+	var met: bool = false
 	for i: int in state["cradles"]:
 		if cradles.states[i] == CarrierCradles.State.FREE and cradles.launches(i, type) and (door_ready or cradles.on_deck[i]) and not _lane_crossed(i) \
 				and (stands == null or not stands.has_places(i) or stands.has_craft(i)):
+			met = not _way_is_clear(i)
+			if met:
+				continue
 			rules.launched(queue[0])
 			state["since_s"] = 0.0
+			lookout.tell(bay, false)
 			_send(queue[0], i)
 			return
+	lookout.tell(bay, met)
+
+
+## Whether every bay with a launch waiting has its lanes blocked by something big, as things stand now.
+func lanes_blocked() -> bool:
+	var waits: bool = false
+	for bay: String in _bays:
+		if rules.queue_of(bay).is_empty():
+			continue
+		waits = true
+		if (_bays[bay]["cradles"] as Array).any(_way_is_clear):
+			return false
+	return waits
+
+
+# Whether a launch from cradle `index` now meets nothing big, by the way out whose turn it is or else by one of the others: the next launch
+# there takes that one.
+func _way_is_clear(index: int) -> bool:
+	var axis: int = BayHolds.axis_of(cradles, index)
+	var last: int = int(_sent_on.get(axis, -1))
+	for more: int in BayHolds.FAN_UP_DEG.size():
+		var nth: int = last + 1 + more
+		if lookout.is_clear(index, BayHolds.way_out(cradles, index, nth), float(options["run_out_m"]) + BayHolds.further_out(nth),
+				float(options["straight_m"])):
+			_sent_on[axis] = nth - 1
+			return true
+	return false
 
 
 # One tick of a moving lift: down on the deck it takes its trip aboard and rises with it the same tick, so the lift and the
@@ -325,7 +359,7 @@ func _advance_lift(lift: BayElevator, delta: float) -> void:
 		var state: Dictionary = _bays[_lift_bay[lift]]
 		var queue: Array[Dictionary] = rules.queue_of(_lift_bay[lift])
 		for i: int in state["cradles"]:
-			if not queue.is_empty() and cradles.launches(i, queue[0]["type"]):
+			if not queue.is_empty() and cradles.launches(i, queue[0]["type"]) and _way_is_clear(i):
 				var next: Dictionary = queue.pop_front()
 				rules.launched(next)
 				_send(next, i)
@@ -357,7 +391,12 @@ func _pump_lift(bay: String, state: Dictionary, lift: BayElevator, delta: float,
 		return
 	if not queue.is_empty() and door_ready and _clock_s - float(state["lifted_at"]) >= LIFT_CLEAR_S and _lanes_free(state) \
 			and not rules.returning_near(bay) and not _motion.swinging:
-		_start_lift(lift, lift.fetch)
+		var clear: bool = (state["cradles"] as Array).any(_way_is_clear)
+		lookout.tell(bay, not clear)
+		if clear:
+			_start_lift(lift, lift.fetch)
+	elif queue.is_empty():
+		lookout.tell(bay, false)
 
 
 # Whether every lane of a bay is free: nothing launching from it or drawn into it holds one.
