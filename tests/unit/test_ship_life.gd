@@ -4,7 +4,7 @@ extends GutTest
 
 const HULL: float = 10000.0
 # Sections in a row along z, each 100 m long: [kind, share of the hull].
-const LAYOUT: Array = [["structure", 0.5], ["bridge", 0.05], ["magazine", 0.1], ["fuel", 0.1], ["reactor", 0.15], ["hangar", 0.1]]
+const LAYOUT: Array = [["structure", 0.58], ["bridge", 0.02], ["magazine", 0.05], ["fuel", 0.1], ["reactor", 0.15], ["hangar", 0.1]]
 
 
 func _ship() -> CapitalDamage:

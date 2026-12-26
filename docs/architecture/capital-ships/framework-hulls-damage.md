@@ -106,8 +106,8 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   (`CapitalSections.section_at`); `section_hit` says which.
 - **Damage by what is hit (T08, D12.5, Q53; T65, Q72).** No armour: each section holds its `hull_share` of the hull's points,
   times its kind's `section_toughness` (`capitals.json`: a bridge 30 times, a magazine 6, a reactor and a fuel section 5). The one section that holds nearly
-  all of a hull's main guns, its strongest weapon against big ships, holds at least `main_guns.toughness` (5) times its share (`GunSection`: the Primus's core, the
-  Drakh raider's nose, the Warlock's cannons, the bows of the Victory and the White Star, the Xill's battery). So the sections' points add up to more than the hull's
+  all of a hull's main guns, its strongest weapon against big ships, holds at least `main_guns.toughness` (5) times its share (`GunSection`; its test
+  names the six hulls). So the sections' points add up to more than the hull's
   and only a section's own share left says how it stands; and the `Damageable`'s `hit_router` (the hull's and each rotor's) sends every hit to `CapitalDamage`. Only the part hit takes
   it: a live weapon mount within reach (10 m, or its barrel's length), an engine's nozzle or a bay's mouth (`CapitalPart`, their
   own points: `mount_hit_points`, `engine_hit_points`, `bay_hit_points`), or the bridge or reactor section itself, takes the full
