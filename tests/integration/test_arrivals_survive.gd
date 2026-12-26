@@ -73,7 +73,9 @@ func test_the_player_comes_back_out_of_the_gate_alive_even_lingering_in_its_mout
 	assert_true(main.gates._cmd_gate({&"action": &"approach", &"option": "1.9"}).ok)
 	await _ticks(3)
 	assert_eq(main.gates.start_jump(gate), "")
-	assert_true(await _until(func() -> bool: return not main.gates.jump.is_active(), 60 * 60), "the round trip ended")
+	assert_true(await _until(func() -> bool: return main.gates.jump.state == GateJump.State.CLEARING, 60 * 60), "on its way out")
+	gate.vortex.extend(25.0)  # as for ships behind it: alone, the gate closes before the pilot is back at the controls
+	assert_true(await _until(func() -> bool: return not main.gates.jump.is_active(), 60 * 20), "the round trip ended")
 	assert_eq(main.gates.jump.completed, 1, "out and back (%s)" % main.gates.jump.ended_why)
 	assert_true(main.player_alive, "the player came back out alive")
 	assert_true(gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.ARRIVAL, "its arrival still open")
@@ -82,7 +84,7 @@ func test_the_player_comes_back_out_of_the_gate_alive_even_lingering_in_its_mout
 	var stray: Combatant = _raider("STRAY", gate.vortex.true_frame() * Vector3(0.0, 200.0, 400.0), Basis.IDENTITY,
 			main.world.rest_velocity(), {"type": "idle"})
 	assert_not_null(stray)
-	assert_true(await _until(func() -> bool: return not gate.vortex.is_active(), 60 * 20), "the arrival closed")
+	assert_true(await _until(func() -> bool: return not gate.vortex.is_active(), 60 * 40), "the arrival closed")
 	assert_true(main.player_alive, "its own arrival spared the player, lingering in its mouth")
 	assert_false(main.combatant.damageable.hull.destroyed)
 	assert_true(stray.damageable.hull.destroyed, "a ship merely in it is still destroyed")

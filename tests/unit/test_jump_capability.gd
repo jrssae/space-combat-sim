@@ -92,6 +92,27 @@ func test_a_drive_needs_its_recharge_after_a_jump() -> void:
 	assert_true(JumpDrive.new().is_ready(0.0) and JumpDrive.new(-5.0).recharge_s == 0.0, "no recharge: always ready")
 
 
+func test_a_drive_pays_for_the_opening_and_drains_while_it_holds_the_point() -> void:
+	var drive := JumpDrive.new(200.0)
+	drive.fire(10.0, 40.0)
+	assert_almost_eq(drive.level(10.0), 1.0 - JumpPassageRules.OPEN_COST, 1e-6, "the opening takes its part at once")
+	assert_almost_eq(drive.level(30.0), 0.5 * (1.0 - JumpPassageRules.OPEN_COST), 1e-6, "half the hold, half of the rest")
+	assert_almost_eq(drive.level(50.0), 0.0, 1e-6, "empty at the end of its hold")
+	assert_almost_eq(drive.level(500.0), 0.0, 1e-6, "and no recharge while the point stands")
+	assert_true(drive.is_holding())
+	assert_false(drive.is_ready(500.0))
+	drive.close(500.0)
+	assert_almost_eq(drive.left_s(500.0), 200.0, 1e-6, "from empty, the whole recharge")
+	assert_true(drive.is_ready(700.0))
+	drive.fire(1000.0, 40.0)
+	drive.close(1010.0)
+	assert_almost_eq(drive.level(1010.0), 0.3, 1e-6, "closed early it keeps what is left")
+	assert_almost_eq(drive.left_s(1010.0), 140.0, 1e-6)
+	drive.close(1100.0)
+	assert_almost_eq(drive.level(1080.0), 0.65, 1e-6, "closing twice changes nothing")
+	assert_true(drive.is_ready(1150.1))
+
+
 func test_a_capital_has_its_classes_drive() -> void:
 	for cls: StringName in BoxCapital.CLASSES:
 		var cap: BoxCapital = BoxCapital.create(cls, Factions.RAIDERS, "TEST", Vector3.ZERO)

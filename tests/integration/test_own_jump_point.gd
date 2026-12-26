@@ -146,14 +146,14 @@ func test_the_wings_go_through_behind_the_ship_and_come_out_with_it() -> void:
 	assert_eq(jump.jumps, 1)
 	assert_gt(cap.jump_drive.left_s(SimClock.now()), 0.0, "coming out emptied the drive")
 	assert_eq(_orders().slice(0, 2), [&"form", &"form"], "their orders are back")
-	var behind: JumpVortex = jump._shots._behind
+	var behind: JumpVortex = jump._shots._veil._behind
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_true(behind.is_active() and not behind.visible, "the camera sees the ship, not the funnel it is still in")
+	assert_true(behind.is_active() and behind.visible, "the vortex it came out of still stands and is drawn")
 	assert_true(await _fly(40.0, func() -> bool: return jump._pool.open_count() == 0))
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_true(behind.visible, "drawn again at its next opening")
+	assert_eq(behind.veil, 0.0, "solid again at its next opening")
 	assert_eq(cap.hangar.out_count(), 16)
 	assert_eq(_kills, [] as Array[StringName], "nobody died of it")
 	for entry: Dictionary in cap.hangar.craft_out():

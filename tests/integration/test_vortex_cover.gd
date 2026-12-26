@@ -121,7 +121,7 @@ func test_a_fighter_that_waits_is_no_target_and_fires_nothing(how: String = use_
 	var shots: Array[int] = [0]
 	late.cannon.shot_fired.connect(func(_m: int, _at: Vector3) -> void: shots[0] += 1)
 	var point: JumpVortex = _open(AT, late.ship.bounding_radius(), null)
-	assert_true(VortexTransits.attach(tw.world).begin_arrival(late.ship, point, AT, tw.world.rest_velocity() + Vector3.FORWARD * 60.0, false, 0.0, after_s))
+	assert_true(VortexTransits.attach(tw.world).begin_arrival(late.ship, point, AT, tw.world.rest_velocity() + Vector3.FORWARD * 60.0, false, false, after_s))
 	await _ticks(2)
 	var seen := PackedInt32Array([0, 0])
 	var waited: int = 0

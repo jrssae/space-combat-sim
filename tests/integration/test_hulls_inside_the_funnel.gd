@@ -104,7 +104,7 @@ func _passage(type: StringName, at_gate: bool, arriving: bool, seconds: float) -
 	vortex.open_at(Transform3D(forward, Vector3.ZERO), fit, JumpVortex.Direction.ARRIVAL if arriving else JumpVortex.Direction.DEPARTURE, 1.0)
 	var done: Array[bool] = [false]
 	if arriving:
-		transits.begin_arrival(cap, vortex, Vector3.ZERO, Vector3(0.0, 0.0, -OUT_MPS), true, seconds)
+		transits.begin_arrival(cap, vortex, Vector3.ZERO, Vector3(0.0, 0.0, -OUT_MPS), true)
 	else:
 		cap.global_position = Vector3(0.0, 0.0, 6000.0)
 		while not vortex.is_open_for(JumpVortex.Direction.DEPARTURE):
@@ -162,4 +162,4 @@ func test_into_a_gate() -> void:
 
 
 func test_out_of_a_gate() -> void:
-	await _run(true, true, GateJump.BURST_OUT_S)
+	await _run(true, true, 0.0)

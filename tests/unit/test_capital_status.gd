@@ -60,17 +60,18 @@ func test_the_jump_point_has_a_row_while_it_is_open_or_the_drive_charges() -> vo
 	var shut: Dictionary = {"open_s": -1.0, "going": false, "crew": Vector2i.ZERO, "docking": false, "edge_m": INF, "near_edge": false, "hold_s": 120.0,
 			"drive_s": 0.0, "drive": 1.0}
 	assert_eq(CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, MineLayers.NONE_LAID, [], shut).size(), 2, "ready: nothing to say")
-	var open: Dictionary = shut.merged({"open_s": 89.2, "drive_s": 60.0, "drive": 0.3, "edge_m": 1400.0}, true)
+	var open: Dictionary = shut.merged({"open_s": 89.2, "drive_s": 60.0, "drive": 0.3, "edge_m": 1400.0, "holding": true}, true)
 	var line: Color = HudLayout.LINE_COLOR
 	for case: Array in [[shut.merged({"drive_s": 41.5, "drive": 0.5}, true), "DRIVE 42 S", Color(line, CapitalStatus.QUIET), 0.5],
+			[shut.merged({"drive_s": 170.0, "drive": 0.1, "holding": true}, true), "POINT STILL OPEN", Color(line, CapitalStatus.QUIET), 0.1],
 			[shut.merged({"called": true}, true), "CALLED", line, 1.0],
 			[shut.merged({"called": true, "crew": Vector2i(3, 16)}, true), "CALLED   3 OF 16 FORMED", line, 1.0],
-			[open, "OPEN 90 S", line, 89.2 / 120.0],
-			[open.merged({"crew": Vector2i(13, 16)}, true), "OPEN 90 S   13 OF 16 FORMED", line, 89.2 / 120.0],
-			[open.merged({"crew": Vector2i(0, 4), "docking": true}, true), "OPEN 90 S   4 COMING HOME", line, 89.2 / 120.0],
-			[open.merged({"near_edge": true, "edge_m": 240.0}, true), "COLLAPSES IN 240 M", HudLayout.AMBER, 89.2 / 120.0],
-			[open.merged({"open_s": 9.0}, true), "OPEN 9 S", HudLayout.AMBER, 9.0 / 120.0],
-			[open.merged({"going": true, "near_edge": true}, true), "GOING THROUGH", line, 89.2 / 120.0]]:
+			[open, "OPEN 90 S", line, 0.3],
+			[open.merged({"crew": Vector2i(13, 16)}, true), "OPEN 90 S   13 OF 16 FORMED", line, 0.3],
+			[open.merged({"crew": Vector2i(0, 4), "docking": true}, true), "OPEN 90 S   4 COMING HOME", line, 0.3],
+			[open.merged({"near_edge": true, "edge_m": 240.0}, true), "COLLAPSES IN 240 M", HudLayout.AMBER, 0.3],
+			[open.merged({"open_s": 9.0}, true), "OPEN 9 S", HudLayout.AMBER, 0.3],
+			[open.merged({"going": true, "near_edge": true}, true), "GOING THROUGH", line, 0.3]]:
 		var rows: Array[Dictionary] = CapitalStatus.rows(FULL, TurretOrders.Order.AT_WILL, true, MineLayers.NONE_LAID, [], case[0])
 		assert_eq([rows.size(), rows[2]["label"], rows[2]["state"], rows[2]["state_color"]], [3, "JUMP POINT", case[1], case[2]])
 		assert_almost_eq(float(rows[2]["share"]), float(case[3]), 0.001)
