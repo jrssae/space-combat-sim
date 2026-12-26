@@ -459,3 +459,5 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q487 | The autopilot's notice (2026-12-26, T260) | The maintainer: "**not during cinematic moments**, only typical camera views where the player does not have control" |
 | Q488 | The Sunhawk's and Warbird's texture memory, 66.7 MB of 56 (2026-12-26, T259) | The maintainer: "can this be **optimized**? how good can they be made to look to get under the limit? **keep the 66.7mb as a backup** in case it can't be made to look good" |
 | Q489 | The Hyperion's outline, 78 to 88 % of its model (2026-12-26) | The maintainer: counts as met: **yes** (Q213: details from the photos) |
+| Q490 | The G'Quan's lost long-range damage (2026-12-26, T90) | The maintainer: "yes **lasers and pulse guns both**": what its launchers did at 4 to 12 km goes to the heavy lasers and the twin particle cannons |
+| Q491 | Ammunition (2026-12-26, T258) | The maintainer, on 10 rounds a tube for the Omega, Hyperion and Warlock (40 each) and 5 a tube for the Sunhawk and Warbird (60 each): "let's use these recommendations **for now**" |
