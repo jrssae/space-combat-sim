@@ -148,7 +148,7 @@ func _strike(vortex: JumpVortex, body: RigidBody3D) -> void:
 ## Whether no player flies `body`: a fighter with a pilot of its own, or a capital with nobody in its seat.
 static func is_computer_flown(body: Node) -> bool:
 	if body is CapitalBody:
-		return not body is CapitalShip or (body as CapitalShip).seat == null
+		return not body is CapitalShip or (body as CapitalShip).pilot == null
 	for child: Node in body.get_children():
 		if child is AiPilotDriver and (child as AiPilotDriver).brain != null:
 			return true

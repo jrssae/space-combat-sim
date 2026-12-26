@@ -146,3 +146,22 @@ func test_a_long_hull_dies_as_its_bow_goes_through() -> void:
 			break
 	assert_true(cap.damageable.hull.destroyed)
 	assert_gt(cap.global_position.z, vortex.fit.depth_m + 0.5 * half_m, "long before its middle was there")
+
+
+func test_a_computers_warship_on_its_way_in_is_let_off() -> void:
+	var vortex: JumpVortex = await _open(true)
+	var cap: CapitalShip = CapitalShip.create(&"ea_hyperion", Factions.EARTH_ALLIANCE, "HYPERION", Vector3.ZERO)
+	vortex.spare(cap)
+	world.spawn(cap, world.to_universe(Vector3(0.0, 0.0, vortex.fit.depth_m + cap.half_extents().z + 100.0)), Basis.IDENTITY)
+	await _frames(VortexWalls.LONG_EVERY + 2)
+	for i: int in 150:
+		cap.linear_velocity = Vector3(0.0, 0.0, -150.0)
+		await _frames(1)
+	assert_false(cap.damageable.hull.destroyed)
+	assert_gt(walls.let_off, 0, "it touched the wall")
+	assert_true(VortexWalls.is_computer_flown(cap))
+	var seat := FlownCapital.new()
+	cap.pilot = seat
+	assert_false(VortexWalls.is_computer_flown(cap), "a player's is not let off")
+	cap.pilot = null
+	seat.free()
