@@ -71,3 +71,21 @@ func test_a_line_with_pulses_is_drawn_apart_from_the_steady_ones() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_eq([_draw.sustained_shown, _draw.pulsing_shown, _draw.strikes_shown], [0, 0, 0])
+
+
+func test_nothing_to_draw_writes_nothing() -> void:
+	var line: BeamDraw.Line = _line(3000.0, 1.0, false, false)
+	_draw.set_lines([line] as Array[BeamDraw.Line])
+	_draw._process(0.016)
+	assert_eq(_draw._sustained.multimesh.visible_instance_count, 2)
+	_draw.set_lines([] as Array[BeamDraw.Line])
+	_draw._process(0.016)
+	assert_eq(_draw._sustained.multimesh.visible_instance_count, 0, "the frame after the last beam hides it")
+	assert_eq(_draw.sustained_shown, 0)
+	_draw._sustained.multimesh.visible_instance_count = 1  # only to see whether it is written
+	_draw._process(0.016)
+	assert_eq(_draw._sustained.multimesh.visible_instance_count, 1, "an empty frame after an empty one writes nothing")
+	_draw.add_pulse(Vector3.ZERO, Vector3(0.0, 0.0, -100.0), Color.WHITE, 1.0)
+	_draw._process(0.016)
+	assert_eq(_draw._pulsed.multimesh.visible_instance_count, 2, "the next shot is drawn at once")
+	assert_eq(_draw._sustained.multimesh.visible_instance_count, 0)

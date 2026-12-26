@@ -153,6 +153,7 @@ var _pulses: Array[Line] = []
 var _lances: Dictionary[int, Line] = {}
 var _gathers: Dictionary[int, Array] = {}  # the gathering beams of each ship, by its id
 var _buffer := PackedFloat32Array()
+var _blank: bool = true  # the last frame had nothing to draw, so every batch shows nothing
 
 
 static func of(world: Node) -> BeamDraw:
@@ -314,9 +315,13 @@ func shown(kind: int) -> int:
 
 
 func _process(delta: float) -> void:
+	_drop_lost_gathers()
+	var nothing: bool = _lines.is_empty() and _pulses.is_empty()
+	if nothing and _blank:
+		return
+	_blank = nothing
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var kept: Array[Line] = []
-	_drop_lost_gathers()
 	for p: Line in _pulses:
 		p.age_s += delta
 		if p.age_s < p.life_s:
