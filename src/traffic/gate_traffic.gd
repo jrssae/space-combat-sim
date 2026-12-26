@@ -197,8 +197,8 @@ func _step_departures(control: TrafficControl) -> void:
 	line.step(control, first)
 	var axis: Vector3 = (gate.global_basis * gate.departure_forward).normalized()
 	for entry: Dictionary in entries:
-		var ship := entry["body"] as Node3D
-		if not is_instance_valid(ship) or not ship.is_inside_tree() or not ship.is_visible_in_tree():
+		var ship := entry["body"] as Node3D if is_instance_valid(entry["body"]) else null
+		if ship == null or not ship.is_inside_tree() or not ship.is_visible_in_tree():
 			control.drop_entry(entry)
 			continue
 		if gate.vortex.is_active() and gate.vortex.direction == JumpVortex.Direction.DEPARTURE:

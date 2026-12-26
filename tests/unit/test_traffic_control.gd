@@ -110,6 +110,30 @@ func test_a_gate_asks_its_control_for_every_ship() -> void:
 	assert_true(lines[0].begins_with("JUMPGATE"), "the console names the place: %s" % lines[0])
 
 
+func test_a_ship_lost_in_line_is_dropped_before_anything_asks_where_it_is() -> void:
+	var gate: Jumpgate = Jumpgate.create("JUMPGATE")
+	add_child_autofree(gate)
+	await get_tree().physics_frame
+	var ships: Array[Node3D] = []
+	for i: int in 3:
+		var ship := RigidBody3D.new()
+		add_child_autofree(ship)
+		ship.global_position = gate.global_transform * Vector3(80.0 * i, 0.0, -900.0)
+		ships.append(ship)
+	gate.traffic.ask_departure([ships[0], ships[1]] as Array[Node3D], func(_s: Node3D) -> void: pass, {}, "wing")
+	gate.traffic.ask_departure([ships[2]] as Array[Node3D], func(_s: Node3D) -> void: pass)
+	await wait_physics_frames(3)
+	var line: GateLine = (gate.traffic.rules as GateTraffic).line
+	assert_true(line.has_way(gate.traffic.entry_of(ships[0])), "the first group has the way")
+	assert_eq(gate.departing(), 3)
+	ships[0].free()
+	ships[2].free()
+	assert_false(line.helm_running())
+	await wait_physics_frames(3)
+	assert_eq(gate.departing(), 1, "both lost ones are out of the line")
+	assert_not_null(gate.traffic.ticket_of(ships[1]), "and the one left goes on")
+
+
 func test_no_caller_hands_a_ship_to_the_gate_but_its_traffic_control() -> void:
 	# Every gate user asks the gate's traffic control: the gate has no way in of its own, and only its rules hand a ship to
 	# its mouth.

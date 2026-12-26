@@ -48,8 +48,8 @@ static func _any_committed(gate: Jumpgate, departures: Array[Dictionary]) -> boo
 
 ## Whether `entry`'s ship is on its way into the mouth and can no longer stop short of the plane.
 static func committed(gate: Jumpgate, entry: Dictionary) -> bool:
-	var body := entry["body"] as RigidBody3D
-	if not is_instance_valid(body) or not body.is_inside_tree():
+	var body := entry["body"] as RigidBody3D if is_instance_valid(entry["body"]) else null
+	if body == null or not body.is_inside_tree():
 		return false
 	var transits: VortexTransits = VortexTransits.for_node(gate)
 	var rest: Vector3 = transits.rest_velocity() if transits != null else Vector3.ZERO

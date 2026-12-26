@@ -118,8 +118,8 @@ func step(control: TrafficControl, arrival: bool) -> void:
 # into those that start from their places. Not the player's own wing, nor one that stays when it comes too late.
 func _leave_stragglers(control: TrafficControl) -> void:
 	var out_m := func(entry: Dictionary) -> float:
-		var body := entry["body"] as Node3D
-		return gate.local_of(body.global_position).length() if is_instance_valid(body) and body.is_inside_tree() else INF
+		var body := entry["body"] as Node3D if is_instance_valid(entry["body"]) else null
+		return gate.local_of(body.global_position).length() if body != null and body.is_inside_tree() else INF
 	var first_m: float = turn.entries.map(out_m).min()
 	for entry: Dictionary in turn.entries.duplicate():
 		if float(out_m.call(entry)) > first_m + STRAGGLE_M and not entry.has("on_stay") and not entry.get("player", false) \
@@ -131,7 +131,7 @@ func _leave_stragglers(control: TrafficControl) -> void:
 ## cannot leave it at once.
 func helm_running() -> bool:
 	return given and turn != null and turn.entries.any(func(entry: Dictionary) -> bool:
-		var body := entry["body"] as Node3D
+		var body := entry["body"] as Node3D if is_instance_valid(entry["body"]) else null
 		return entry.get("player", false) or body is CapitalBody and body.is_inside_tree() \
 				and gate.local_of(body.global_position).length() <= COMMIT_M)
 
@@ -279,8 +279,8 @@ func _number(control: TrafficControl) -> void:
 
 
 func _near(entry: Dictionary) -> bool:
-	var body := entry["body"] as Node3D
-	if not is_instance_valid(body) or not body.is_inside_tree():
+	var body := entry["body"] as Node3D if is_instance_valid(entry["body"]) else null
+	if body == null or not body.is_inside_tree():
 		return false
 	if entry.has("driver") or entry.has("place") or entry.get("player", false) or float(entry.get("at_mouth_s", -1.0)) >= 0.0:
 		return true
