@@ -34,15 +34,46 @@ static var _band_tints: Dictionary = {}
 static var _far_lods: Dictionary = {}
 ## The materials whose surface names a second texture set, with where their maps are, for `settings.texture_detail`.
 static var _detailed: Array[Dictionary] = []
+## The manifests read so far, by path, read only all through; `clear_manifests` lets them go.
+static var _manifests: Dictionary[String, Dictionary] = {}
+## How many manifests were parsed (a readout for the tests).
+static var manifests_parsed: int = 0
 
 
-## The parsed `manifest.json` of `asset_id`, or {} when it is missing or unreadable.
+## The parsed `manifest.json` of `asset_id`, or {} when it is missing or unreadable. Everybody gets the same one, parsed once and read
+## only: whoever changes something in it takes a copy first (`duplicate(true)`).
 static func read_manifest(asset_id: String, asset_root: String = ShipSpec.ASSET_ROOT) -> Dictionary:
-	var file := FileAccess.open(asset_root.path_join(asset_id).path_join("manifest.json"), FileAccess.READ)
+	var path: String = asset_root.path_join(asset_id).path_join("manifest.json")
+	if _manifests.has(path):
+		return _manifests[path]
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {}
 	var data: Variant = JSON.parse_string(file.get_as_text())
-	return data if data is Dictionary else {}
+	manifests_parsed += 1
+	if not data is Dictionary:
+		return {}
+	_make_read_only(data)
+	_manifests[path] = data
+	return data
+
+
+## Lets the manifests go: the flight that read them is over, or a test wrote one anew.
+static func clear_manifests() -> void:
+	_manifests.clear()
+
+
+# Makes `data` and every list and table in it read only.
+static func _make_read_only(data: Variant) -> void:
+	if data is Dictionary:
+		for value: Variant in (data as Dictionary).values():
+			_make_read_only(value)
+		(data as Dictionary).make_read_only()
+	elif data is Array:
+		for value: Variant in data as Array:
+			if value is Dictionary or value is Array:
+				_make_read_only(value)
+		(data as Array).make_read_only()
 
 
 ## The textured mesh of a ship asset (its manifest's `mesh`), null when nothing was generated.

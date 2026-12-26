@@ -42,7 +42,7 @@ static func make(p_entries: Dictionary = focus_entries()) -> ShipSpec:
 
 
 func manifest() -> Dictionary:
-	var out: Dictionary = super.manifest()
+	var out: Dictionary = super.manifest().duplicate(true)  # the game's is read only
 	var part: Dictionary = (out["pieces"] as Dictionary)[PART]
 	part["spin_rad_s"] = 0.0
 	part["swing"] = swing

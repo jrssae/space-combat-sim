@@ -305,6 +305,7 @@ func _finish_ready() -> void:
 func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 	Factions.end_overrides(services.scene_id)  # the scenario's relations end with it
+	MeshAssets.clear_manifests()
 
 
 # The shader warm-up when asked for (M9-T22); the pipelines and frames of play are counted from here.
