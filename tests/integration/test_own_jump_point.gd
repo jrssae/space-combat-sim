@@ -197,10 +197,11 @@ func test_with_nobody_near_they_form_up_and_closing_gives_the_orders_back() -> v
 	assert_true(_exec("shipcmd jump close").ok)
 	assert_eq(main._build_hud_input().ack_line, "JUMP POINT: CLOSING")
 	assert_eq([jump.stage, _orders()[0]], [Stage.SHUT, &"will"])
-	assert_string_starts_with(_row()["state"], "DRIVE ", "closing costs the whole charge")
+	assert_eq(_row()["state"], "POINT STILL OPEN", "it folds first")
 	assert_false(_exec("shipcmd jump open").ok)
 	assert_string_starts_with(main._build_hud_input().ack_line, "JUMP POINT: THE DRIVE NEEDS")
 	assert_true(await _fly(20.0, func() -> bool: return jump._pool.open_count() == 0))
+	assert_string_starts_with(_row()["state"], "DRIVE ", "then the drive recharges what it lost")
 	assert_eq(_kills, [] as Array[StringName])
 	assert_eq(cap.hangar.out_count(), 8)
 	# An order given while it is open is the one that stays.

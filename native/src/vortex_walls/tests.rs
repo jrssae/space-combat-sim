@@ -114,3 +114,16 @@ fn a_long_hull_dies_by_its_bow_and_one_not_in_play_never() {
         }
     }
 }
+
+#[test]
+fn a_hull_whose_length_becomes_known_across_the_wall_has_not_flown_through_it() {
+    let wall = funnel(1.0);
+    let ship = row(v(0.0, 0.0, -500.0), v(0.0, 0.0, 60.0), LIVE); // before the mouth, its stern 1300 m deep, past the base
+    let mut walls = Walls::default();
+    assert!(walls.step(std::slice::from_ref(&wall), &ship, &[0], DT).is_empty());
+    walls.reach.insert(2, 1800.0);
+    assert!(walls.step(std::slice::from_ref(&wall), &ship, &[0], DT).is_empty(), "just listed");
+    assert!(walls.step(std::slice::from_ref(&wall), &ship, &[0], DT).is_empty());
+    walls.reach.clear();
+    assert!(walls.step(std::slice::from_ref(&wall), &ship, &[0], DT).is_empty(), "listed no more");
+}

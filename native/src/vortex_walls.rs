@@ -112,8 +112,10 @@ impl Walls {
                 let places = [at, sub(at, long), add(at, long)].map(|p| affine_inverse_xform(&wall.basis, wall.origin, p));
                 let key = &(wall.id, body);
                 if let Some(before) = self.last.get(key) {
-                    let is_flight = f64::from(length(sub(places[0], before[0]))) <= JUMP_TIMES * step_m + JUMP_M;
-                    if is_flight && (0..3).any(|k| wall.is_crossed(before[k], places[k])) {
+                    // Its ends too: a hull just listed as long, or put down turned, did not sweep there.
+                    let most = JUMP_TIMES * step_m + JUMP_M;
+                    let flew = |k: usize| f64::from(length(sub(places[k], before[k]))) <= most;
+                    if flew(0) && (0..3).any(|k| flew(k) && wall.is_crossed(before[k], places[k])) {
                         out.push((w, body));
                     }
                 }
