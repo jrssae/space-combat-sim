@@ -507,7 +507,7 @@ func _leave(entry: Dictionary, away: Vector3 = Vector3.ZERO) -> void:
 	var gate: Jumpgate = _ships.gate()
 	if gate != null:
 		BehaviourFollowPath.attach(brain as AiPilot, TrafficPlaces.departure_route(station(), gate, services.world,
-				c.ship.global_position))
+				c.ship.global_position, c.ship.capability()))
 		_ships.watch_departure(entry, gate)
 		return
 	var route := Route.new()

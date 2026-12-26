@@ -218,7 +218,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   is kept out of the low-attention tier until it is let go, and one the tier parked before it asked is brought back at once,
   so a departure is never lost to parking (M9.6-T21's choice: tier-exempt rather than keeping the request). A ship that is a `Ship` with an AI pilot (fighters and civilians;
   capitals have their own helm, the player its autopilot) is told to line up once it is in front within `LINE_UP_ZONE_M`
-  (a follower paced to trail the player from anywhere), and from then on wherever it drifts: the control writes a lane
+  (a follower paced to trail the player from anywhere; one that flies across the axis too fast to straighten out,
+  `GateLineUp.straightens_out`, from as far out as it needs to stop), and from then on wherever it drifts: the control writes a lane
   order, `TrafficCenter` hands every order to the native brains, and the pilot flies it in the brains' job one tick behind,
   its own behaviours paused (`native/src/lane_run.rs`, the same maths the player's `GateAutopilot` calls through
   `ScsLaneRun`). `GateLineUp` lines it up onto its lane at a join point 1 200 m ahead of it and no nearer the mouth than 300 m,
@@ -226,7 +227,8 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   along its lane (`GateLineUp.flows_in`), no faster than it could still stop at that last join point
   (`GateLineUp.stop_speed_mps`, its turn counted). At that last join point beside its lane it latches onto the
   run-in at any sideways drift, and the run-in (`GateAutopilot.follow_axis`) brakes the drift: a sideways-speed cap there
-  left fast ships circling the point. The mouth guard, `GateLineUp.brakes_inside_mouth`, keeps a latch only while braking the
+  left fast ships circling the point. A ship that flies into the mouth and can no longer stop short of the plane latches as it is
+  (`goes_through`): the line-up would only turn a heavy hull's nose off the axis. The mouth guard, `GateLineUp.brakes_inside_mouth`, keeps a latch only while braking the
   drift (`GateLineUp.stop_m`: its RCS or retros while it turns, a quarter turn at the hull's turn rate, then its mains)
   leaves the ship inside the mouth's `fit`. The run-in reaches the plane no sooner than the vortex can take it, and creeps in
   and holds short of it (`GateAutopilot.WAIT_SHORT_M`) while the vortex is closing, or shut with the ship near enough to open
@@ -238,14 +240,15 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   to the mouth; everybody else waits clear of it (`GateLine`, asked by `GateTraffic`).
   - *The order.* A group is in line from when it has asked and one of its ships is within 6 km (its stopping distance on top); the
     player from when it asks. So a ship that asked from far off does not hold up those already here. Nobody is put ahead, but for a
-    ship that can no longer stop short of the plane while nobody has the way (`GateDepartureOrder.committed`, Q12).
+    ship that can no longer stop short of the plane, however far out, while nobody has the way (`GateDepartureOrder.committed`, Q12).
   - *The way.* The first in line is cleared (`has_way`) once the ship before is through and no hull is near its path, its turn onto the axis
     included, by the sizes of both hulls. Capitals, the player, civilians, and all who asked count as in the way; a fighter on its own pilot
     does not. A ship more than 3 km behind the
     first of its group takes a turn of its own later. A group on its own helm is also not cleared into a vortex that is still open for the one before: it could not stop if that folds.
   - *Waiting.* Each ship has a place of its own, kept until it is cleared (`place_of`): beside the approach, at least 1.3 km off the axis and
     1.5 km in front of the plane, far enough from every other place, hull, and way in for both hulls' reach, and where possible reached
-    without meeting anybody (a small ship rather takes one of the 12 nearest and dodges). AI pilots fly there on their lane order (`lane_run::hold`, no faster than they can stop, their turn counted),
+    without meeting anybody (a small ship rather takes one of the 12 nearest and dodges). AI pilots fly there on their lane order (`lane_run::hold`: they stop there on their retros, or turn about for their mains as early as the hull's own
+    turn needs, whichever stops them, `stopping.rs`),
     capitals, liners, and fleeing carriers on their helm by the gate, the player's ship by `GatePlayerLine`.
   - *Small ships keep off each other.* A ship on a lane order dodges the others as its own pilot would (`lane_run::keep_clear`, the same `avoid` kernel, big hulls left
     out): on its way to its place, while it lines up, and on its run-in; only one paced to its leader keeps its line.

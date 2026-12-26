@@ -242,7 +242,7 @@ func _step_departures(control: TrafficControl) -> void:
 		if local.z < 0.0:
 			entry.erase("behind")
 		# Lined up near the gate, or from anywhere once paced to trail its group's leader (the player's wing).
-		if local.z < 0.0 and (local.length() <= Jumpgate.LINE_UP_ZONE_M or paced) or entry.has("behind") or entry.has("driver"):
+		if local.z < 0.0 and (local.length() <= _line_up_from_m(entry, ship, local) or paced) or entry.has("behind") or entry.has("driver"):
 			_line_up(entry, ship, local)
 		else:
 			entry.erase("order")
@@ -295,6 +295,20 @@ func _hold_for_groups(control: TrafficControl) -> void:
 	var v: JumpVortex = gate.vortex
 	if hold and v.is_active() and v.direction == JumpVortex.Direction.DEPARTURE:
 		v.extend(Jumpgate.DEPARTURE_KEEP_S)
+
+
+# How far from the gate the line-up takes `ship` over, m: the gate's zone, but as far out as it needs to come to rest at the departure
+# point when it flies too fast across the axis to straighten out on its way in (`GateLineUp.straightens_out`). Taken over later, a heavy
+# one would still be on its old way when it crosses the plane. The traffic's run brings its ships in slow enough and they keep their speed.
+func _line_up_from_m(entry: Dictionary, ship: Node3D, local: Vector3) -> float:
+	var body := ship as Ship
+	var capability: ShipCapability = entry.get("stop_capability")
+	if body == null or capability == null:
+		return Jumpgate.LINE_UP_ZONE_M
+	var moving: Vector3 = body.linear_velocity - _rest()
+	if GateLineUp.straightens_out(local, gate.global_basis.inverse() * moving, capability):
+		return Jumpgate.LINE_UP_ZONE_M
+	return maxf(Jumpgate.LINE_UP_ZONE_M, GateLineUp.stop_m(moving.length(), capability) + gate.departure_point.length())
 
 
 # A departing AI ship in front of the gate lines up on its lane and runs in, flown by its own pilot from the order: the line-up

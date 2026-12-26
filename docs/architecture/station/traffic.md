@@ -144,7 +144,8 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   (M7-T61: a lane's hold that asks for a turn keeps the roll; the brake stopped it, and the Narn transport's 46 m span, left
   25 degrees askew, met the doorway's edge), and lets go once wholly out; a freighter in the hold at the bay has its cargo carried (`FreighterCargo`, `freighter_unloading` or
   `freighter_loading`) and, when the bots are done, flies its lane's last leg (a new lane from where it holds); a lane that
-  ended leaves through the gate (`Jumpgate.departure_route`, asking the gate's traffic control as a group of one, M10-T116)
+  ended leaves through the gate (`TrafficPlaces.departure_route`: at 120 m/s, a heavy hull no faster than its side thrusters turn it onto the
+  gate's axis from, `outbound_mps`, 67 m/s for a Saturn 8 tanker; asking the gate's traffic control as a group of one, M10-T116)
   or 12 km straight on, then the ship is released (`undocked`, `freighter_left`). `raid(n, scramble)` acquires raiders with the
   station as objective, out of the gate when there is one (the raid one arrival, out of one opening). **The run (M7-T56)**
   runs while the `EncounterDirector` is on with `station_run` (or `traffic auto
