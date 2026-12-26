@@ -254,6 +254,9 @@ func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedSt
 # One wing by its number or callsign, or every wing still aboard; the hangar decides for itself again.
 func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 	var hangar: CapitalHangar = cap.hangar
+	if not hangar.has_fighter_bay():
+		said.append(_text("no_bay"))
+		return false
 	hangar.launch_held = false
 	if wing == LAUNCH_ALL:
 		var went := PackedStringArray()
@@ -286,6 +289,9 @@ func _recall(cap: CapitalShip, said: PackedStringArray) -> bool:
 	if hangar.out_count() == 0:
 		said.append(_text("recall_none"))
 		return false
+	if hangar.homeward_count() == 0:
+		said.append(_text("no_bay"))
+		return false
 	hangar.recall_and_hold()
 	said.append(_text("recall", {"SHIP": cap.targetable.display_name}))
 	return true
@@ -302,7 +308,7 @@ func _jump(cap: CapitalShip, said: PackedStringArray) -> bool:
 		core.capital_set_exit(cap.get_instance_id(), 0, 0.0, 0.0, 0.0)  # a fresh exit search
 	_set_orders(cap, 0, 0, false, true)
 	var going: String = "jump_fade" if CapitalData.fades(cap.type_id) else "jump"
-	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.out_count() > 0 else going))
+	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.homeward_count() > 0 else going))
 	return true
 
 

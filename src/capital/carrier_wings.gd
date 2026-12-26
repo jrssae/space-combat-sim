@@ -406,6 +406,8 @@ func _give_one(w: CarrierWing, order: Order, target: int, launches: bool = true)
 	var waiting: int = hangar.rules.waiting_of(w.index)
 	if (order == Order.FORM_UP or order == Order.RECALL) and w.crew.is_empty() and waiting == 0:
 		return "ABOARD"
+	if order == Order.RECALL and not w.crew.is_empty() and hangar.homeward_count() == 0:
+		return "NO BAY LEFT"
 	_set_order(w, order, target)
 	if order == Order.RECALL:
 		hangar.call_off(w.index)

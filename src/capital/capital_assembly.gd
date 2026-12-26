@@ -99,6 +99,7 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 	ship.hangar = CapitalHangar.make(ship)
 	if ship.hangar != null:
 		ship.add_child(ship.hangar)
+		ship.section_changed.connect(ship.hangar.on_section_changed)
 	ship.targetable = Targetable.new()
 	ship.targetable.name = "Targetable"
 	ship.targetable.display_name = display_name

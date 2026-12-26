@@ -8,6 +8,7 @@
     "launch_out": "Negative. {WING} Wing is already out.",
     "launch_none": "Negative. No fighters left to launch.",
     "launch_refused": "Unable to launch {WING} Wing.",
+    "no_bay": "Negative. We have lost our fighter bay.",
     "recall": "All fighters: return to the {SHIP}.",
     "recall_none": "Negative. No fighters are out.",
     "no_hangar": "Negative. We carry no fighters.",

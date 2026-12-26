@@ -24,6 +24,8 @@ var approach_m: PackedFloat32Array = PackedFloat32Array()
 var states: PackedInt32Array = PackedInt32Array()
 ## The damage section each cradle stands on ("" when the hull names none): lost with it.
 var sections: PackedStringArray = PackedStringArray()
+## How many craft the whole bay of each cradle holds (bays only).
+var capacities: PackedInt32Array = PackedInt32Array()
 ## Bay cradles only (empty for a cradle carrier): the way out and in, the run in from the mouth, the launch's run and the lift's
 ## drop, m, and per cradle its
 ## bay, its lane in that bay and the craft types it takes.
@@ -92,14 +94,19 @@ func takes(index: int, type: StringName) -> bool:
 	return not is_bays() or crafts[index].has(String(type))
 
 
-## Whether a craft of `type` leaves by cradle `index`.
+## Whether a craft of `type` leaves by cradle `index`; none does by a lost one.
 func launches(index: int, type: StringName) -> bool:
+	return states[index] != State.LOST and sends(index, type)
+
+
+## Whether cradle `index` is one a craft of `type` leaves by, lost or not.
+func sends(index: int, type: StringName) -> bool:
 	return takes(index, type) and (index >= launching.size() or launching[index].has(String(type)))
 
 
-## Whether a craft of `type` comes home to cradle `index`.
+## Whether a craft of `type` comes home to cradle `index`; none does to a lost one.
 func recovers(index: int, type: StringName) -> bool:
-	return takes(index, type) and (index >= recovering.size() or recovering[index].has(String(type)))
+	return states[index] != State.LOST and takes(index, type) and (index >= recovering.size() or recovering[index].has(String(type)))
 
 
 func count_in(state: State) -> int:

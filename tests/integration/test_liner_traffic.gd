@@ -178,3 +178,24 @@ func test_the_schedule_brings_visits_through_the_gate_and_times_the_next_from_th
 	traffic.set_shelter(true)
 	await _until(func() -> bool: return false, 30.0)
 	assert_eq(liners.visits_started, 2, "no liner comes while the civilians shelter")
+
+
+func test_a_shuttle_whose_liner_has_lost_its_bay_leaves_as_a_civilian_and_the_liner_flies_on() -> void:
+	if not await _start():
+		pending("the station or the jumpgate is not generated")
+		return
+	assert_true(_run("traffic liner near 600").ok)
+	var visit: LinerVisit = liners.visits[0]
+	var s: Dictionary = visit.shuttles[0]
+	assert_true(await _until(func() -> bool: return s["leg"] == LinerVisit.TO_STATION, 60.0), "the first shuttle is out")
+	visit.stay_s = visit.held_s  # no second trip, and nobody after it
+	var craft: Ship = (s["combatant"] as Combatant).ship
+	var entry: Dictionary = s["entry"]
+	main.traffic.send_away(entry)
+	assert_eq(s["leg"], LinerVisit.HOME, "on its way back to its liner")
+	DockCase.blow(visit.ship, visit.ship.hangar.cradles.sections[0])
+	assert_false(visit.ship.is_hulk())
+	assert_true(await _until(func() -> bool: return s["leg"] == LinerVisit.LOST, 5.0), "it has no liner to go to any more")
+	assert_eq([entry["state"], entry.has("liner")], [&"leave", false], "it leaves as any civilian")
+	assert_true(craft.visible and not craft.clamped)
+	assert_true(await _until(func() -> bool: return visit.phase == LinerVisit.OUTBOUND, 60.0), "the liner does not wait for it")

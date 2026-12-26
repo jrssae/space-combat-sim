@@ -116,6 +116,7 @@ func _ready() -> void:
 	var hull: Damageable = Damageable.of(ship)
 	if hull != null:
 		hull.destroyed.connect(_on_hull_destroyed)
+		hull.restored.connect(cradles.mend)
 	_add_lift_nodes()
 	lifted.connect(_on_lifted)
 	set_physics_process(true)
@@ -132,7 +133,7 @@ func stock_from_loadout() -> int:
 	for raw: Variant in launches:
 		var type := StringName(str(raw))
 		var out: int = _out.values().filter(func(entry: Dictionary) -> bool: return entry["type"] == type).size()
-		var n: int = mini(int(launches[raw]), capacity_for(type)) - out
+		var n: int = mini(int(launches[raw]), roundi(BayLoss.room(cradles, type))) - out
 		if n > 0 and ShipCatalog.has_type(type):
 			stock[type] = n
 			total += n
@@ -300,7 +301,19 @@ func recall_and_hold() -> int:
 	return recall_all()
 
 
-## The ship wants to jump: its craft are called home and awaited up to `wait_s`, then the rest are left. True once it may go.
+## Craft out that a bay can still take home.
+func homeward_count() -> int:
+	return _out.values().filter(func(entry: Dictionary) -> bool: return takes_home(entry["type"])).size()
+
+
+func lose_aboard(lost: Dictionary[StringName, int]) -> void:
+	var before: int = fighters_aboard()
+	super.lose_aboard(lost)
+	BayLoss.lose_from_wings(wings, before - fighters_aboard())
+
+
+## The ship wants to jump: its craft are called home and awaited up to `wait_s`, then the rest are left. True once it may go. Those no
+## bay is left for are not waited for.
 func ready_to_jump() -> bool:
 	set_physics_process(true)
 	if not jumping:
@@ -308,7 +321,7 @@ func ready_to_jump() -> bool:
 		waited_s = 0.0
 		_clear_queues()
 		recall_all()
-	if not HangarRules.may_leave(_out.size(), waited_s, options):
+	if not HangarRules.may_leave(homeward_count(), waited_s, options):
 		return false
 	left_behind += _out.size()
 	abandon()
@@ -428,7 +441,8 @@ func _decide(dt: float) -> void:
 	for entry: Dictionary in _out.values():
 		var hull: Damageable = Damageable.of(entry["ship"])
 		var key: int = entry["ship"].get_instance_id()
-		var hurt: bool = not forming and (auto or wings.by_order) and hull != null and HangarRules.goes_home(hull.hull.fraction(), options)
+		var hurt: bool = not forming and (auto or wings.by_order) and hull != null and HangarRules.goes_home(hull.hull.fraction(), options) \
+				and takes_home(entry["type"])
 		if hurt:
 			wings.sent_home(key)
 		if recalling or hurt or wings.called_home(key) or bool(entry.get("called", false)):

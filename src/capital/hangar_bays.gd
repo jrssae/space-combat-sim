@@ -7,6 +7,9 @@ extends CarrierDock
 ## the wings, the recall and the brain's API, and supplies `_send` and `_wake`. The bay table comes from `BayBerths` (`build_bays`);
 ## the lift keys of a hull's `hardpoints.json` bays are read by `_add_lift_nodes`.
 
+## A craft coming home was turned away: `reason` says why.
+signal turned_away(craft: Ship, reason: String)
+
 ## A door shuts this long after its bay was last used, s.
 const DOOR_IDLE_S: float = 3.0
 ## Craft drawn onto a lift wait this long for others before it takes them down, s.
@@ -143,10 +146,76 @@ func match_stands() -> void:
 	stands.match_stock(aboard, _held)
 
 
-## A lost cradle takes the craft standing beside its lane along; the other lanes' stay.
+## A lost section takes its bays along, with the craft in them (`BayLoss`); the other lanes' stay.
 func on_section_changed(section: String, state: int) -> void:
-	super.on_section_changed(section, state)
+	if state == CapitalSection.State.DISABLED or state == CapitalSection.State.DESTROYED:
+		BayLoss.take(self, section)
 	match_stands()
+
+
+## The craft aboard by type, those waiting to launch too.
+func count_aboard() -> Dictionary[StringName, int]:
+	var out: Dictionary[StringName, int] = {}
+	for type: StringName in stock:
+		out[type] = int(stock[type])
+	for bay: String in _bays:
+		for entry: Dictionary in rules.queue_of(bay):
+			out[entry["type"]] = int(out.get(entry["type"], 0)) + 1
+	return out
+
+
+## Whether every cradle of `bay` is lost.
+func is_bay_lost(bay: String) -> bool:
+	return (_bays[bay]["cradles"] as Array).all(func(i: int) -> bool: return cradles.states[i] == CarrierCradles.State.LOST)
+
+
+## Lost `bay` sends nobody out any more, and takes nobody down on its lift.
+func close_bay(bay: String) -> void:
+	_clear_queue(bay)
+	(_bays[bay]["aboard"] as Array).clear()
+
+
+## The craft `lost` (type -> how many) went with their bay. `CapitalHangar` tells its wings.
+func lose_aboard(lost: Dictionary[StringName, int]) -> void:
+	for type: StringName in lost:
+		stock[type] = maxi(int(stock.get(type, 0)) - lost[type], 0)
+
+
+## `craft`, in the hall of a bay that is lost, is lost with it.
+func lose_held(craft: Ship) -> void:
+	_let_go(craft.get_instance_id(), false)
+	_lose_docked(craft)
+
+
+## `craft`, coming home to a bay that is lost, is its pilot's again.
+func turn_away(craft: Ship) -> void:
+	_let_go(craft.get_instance_id(), true)
+	turned_away.emit(craft, "%s has lost the bay" % ship.targetable.display_name)
+
+
+## Lets go of the craft that are gone, and turns away those coming home to a bay shot off since: they would wait outside it for good.
+func drop_gone_rows() -> void:
+	super.drop_gone_rows()
+	for entry: Dictionary in _held.values():
+		if bool(entry["returning"]) and bool(entry["flying"]) and ship.damage.bay_lost(cradles.bays[int(entry["cradle"])]):
+			turn_away(entry["ship"])
+
+
+## Whether a bay that works takes a craft of `type` home.
+func takes_home(type: StringName) -> bool:
+	for i: int in cradles.count():
+		if cradles.recovers(i, type) and ship.bay_works(cradles.bays[i]):
+			return true
+	return false
+
+
+## Whether a bay that works sends fighters out.
+func has_fighter_bay() -> bool:
+	for i: int in cradles.count():
+		if ship.bay_works(cradles.bays[i]) and Array(cradles.crafts[i]).any(func(type: String) -> bool:
+				return HangarCraft.is_fighter(StringName(type)) and cradles.launches(i, StringName(type))):
+			return true
+	return false
 
 
 # Whether every bay is at rest: nothing queued, its door shut, its lift up.

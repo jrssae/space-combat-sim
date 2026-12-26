@@ -295,6 +295,9 @@ func _step_visit(visit: LinerVisit, dt: float) -> void:
 			_fly_to(visit, _spot(visit), true)
 			visit.held_s += dt
 			for s: Dictionary in visit.shuttles:
+				var stranded: Dictionary = shuttles.strand(visit, s)
+				if not stranded.is_empty():
+					traffic.send_away(stranded)
 				shuttles.step(visit, s, dt, traffic.services, traffic.sheltering, traffic.lanes_ready, traffic.lane_taken)
 			var over: bool = visit.held_s >= visit.stay_s
 			if over and visit.shuttles_home() and not traffic.sheltering and _way_out_clear(visit):

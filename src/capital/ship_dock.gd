@@ -271,7 +271,7 @@ func refusal_for(type: String, has_lock: bool, port: int = -1, local: Vector3 = 
 			return BayMouthFit.refusal(type)
 		return "%s takes %s" % [ports.names[port], ", ".join(ports.crafts[port])] if ports.is_berth(port) else "%s has no room for a %s" % [ports.names[port], type] if has_lock else no_lock
 	if collars.is_lost(port) if port >= 0 else rules.place_wanted(type, has_lock, local) < 0:
-		return collars.lost_text() if port >= 0 or ports.mates(type, has_lock) else "%s has no place for a %s" % [ship.targetable.display_name, type]
+		return collars.no_place_text(type, has_lock, port)
 	return ""  # a place that is taken now is waited for (`BerthTraffic`)
 
 
@@ -348,6 +348,7 @@ func cancel(craft: Ship, reason: String = "cancelled") -> String:
 func _call_off(entry: Dictionary, reason: String) -> void:
 	if bool(entry["berth"]) and bool(entry["excepted"]):
 		entry["turned_back"] = true
+		entry["why"] = reason
 		(entry["visit"] as DockVisit).enter(DockVisit.State.LAUNCHING)
 	else:
 		_end(entry, reason)
@@ -428,7 +429,7 @@ func _step(entry: Dictionary, delta: float, closed: String) -> void:
 				_drop(entry)
 				if turned_back:
 					given_up += 1
-					gave_up.emit(craft, "cancelled")
+					gave_up.emit(craft, str(entry.get("why", "cancelled")))
 				else:
 					undockings += 1
 					undocked.emit(craft, port)

@@ -75,7 +75,7 @@ func wait(entry: Dictionary) -> void:
 func place_wanted(type: String, has_lock: bool, local: Vector3) -> int:
 	var by_lock: bool = dock.ports.mates(type, has_lock)
 	for i: int in dock.ports.count():
-		if not by_lock and dock.ports.is_visitors(i) and dock.ports.takes(i, type, has_lock):
+		if not by_lock and not dock.collars.is_lost(i) and dock.ports.is_visitors(i) and dock.ports.takes(i, type, has_lock):
 			return i
 	var shut: Array[bool] = []
 	for i: int in dock.ports.count():

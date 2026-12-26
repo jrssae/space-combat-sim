@@ -306,6 +306,12 @@ func bay_works(bay: String) -> bool:
 	return p != null and p.alive and has_power() and not _section_lost(p.section)
 
 
+## Whether bay `bay` is gone, shot off or with its section, whatever power the ship has.
+func bay_lost(bay: String) -> bool:
+	var p: CapitalPart = bays.get(bay)
+	return p != null and (not p.alive or _section_lost(p.section))
+
+
 ## The mounts, engines and bays that work now, in hardpoint order.
 func live_mounts() -> PackedStringArray:
 	var out := PackedStringArray()
