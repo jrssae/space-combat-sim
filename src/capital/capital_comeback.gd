@@ -74,8 +74,8 @@ func step(healers: Array[CapitalShip]) -> void:
 	_let_launch()
 	var brains: CapitalBrains = CapitalBrains.of(_recovery.get_parent())
 	for ship: CapitalShip in healers:
-		if not _away.has(ship) and ship.is_visible_in_tree() and brains != null and fit(ship) \
-				and bool(brains.brain_state(ship).get("leaving", false)) and not fight_of(ship).is_empty() and brains.stay(ship):
+		if not _away.has(ship) and ship.is_visible_in_tree() and brains != null \
+				and bool(brains.brain_state(ship).get("leaving", false)) and fit(ship) and not fight_of(ship).is_empty() and brains.stay(ship):
 			turned_back += 1
 	_follow()
 	for ship: Variant in _away.keys():
@@ -120,7 +120,7 @@ static func fit(ship: CapitalShip) -> bool:
 		return false  # its bridge, say, is as bad as when its captain broke off
 	var status: Array = CapitalBrainSpec.status(ship)
 	var least: float = float(CapitalData.table("capital_brain").get("withdraw_reactor", 0.5))
-	return float(status[0]) >= least and (int(status[1]) > 0 or int(status[2]) == 0)
+	return float(status[0]) >= least and (int(status[1]) > 0 or int(status[2]) == 0) and not CapitalBrainSpec.is_disarmed(ship)
 
 
 ## Where `ship`'s side still fights: an ally's place and its nearest enemy's, World; empty when nowhere.

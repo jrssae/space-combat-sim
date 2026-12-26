@@ -95,6 +95,26 @@ static func tuning() -> PackedFloat64Array:
 ## `ship`'s mounts as the brain weighs them, in a fixed order: `{names, packed}` with `ScsSimCore.MOUNT_LEN` numbers each
 ## but the gun that takes all power, which it does not count on (place, axis, cone half angle in degrees, dps, range, shape, role, works), and `aims`, solid hull at each one's base.
 static func mounts(ship: CapitalShip) -> Dictionary:
+	var out: Dictionary = _weapons(ship)
+	out["aims"] = CapitalAimPoints.nearest(ship, _places(out["packed"], MOUNT_LEN))
+	return out
+
+
+## Whether `ship` was built with weapons against capitals and has none left that works: its brain runs then, whatever else is whole
+## (`retreat::disarmed`).
+static func is_disarmed(ship: CapitalShip) -> bool:
+	var packed: PackedFloat64Array = _weapons(ship)["packed"]
+	var had: bool = false
+	for k: int in range(0, packed.size(), MOUNT_LEN):
+		if int(packed[k + 10]) == ROLE_AC and packed[k + 7] > 0.0:
+			had = true
+			if packed[k + 11] > 0.0:
+				return false
+	return had
+
+
+# `mounts` without its points to aim at.
+static func _weapons(ship: CapitalShip) -> Dictionary:
 	var names := PackedStringArray()
 	var packed := PackedFloat64Array()
 	var hardpoints: Dictionary = ship.hardpoints()
@@ -116,7 +136,7 @@ static func mounts(ship: CapitalShip) -> Dictionary:
 		var cycle: float = maxf(b[4], 0.01)
 		var dps: float = b[1] / cycle if int(b[0]) == WeaponSpec.BEAM_PULSED else b[2] * b[3] / cycle
 		_add(names, packed, m["name"], m["position"], m["forward"], m["arc_half_deg"], dps, b[6], MOUNT_BEAM, ROLE_AF if (m["spec"] as WeaponSpec).is_against_fighters() else ROLE_AC, ship)
-	return {"names": names, "packed": packed, "aims": CapitalAimPoints.nearest(ship, _places(packed, MOUNT_LEN))}
+	return {"names": names, "packed": packed}
 
 
 ## `ship`'s parts as attackers and its brain aim at them: `{keys, packed}` with `ScsSimCore.POINT_LEN` numbers each (place,

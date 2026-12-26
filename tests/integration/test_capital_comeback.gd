@@ -117,6 +117,24 @@ func test_on_its_way_out_it_turns_back_once_healed_above_half_and_an_ally_fights
 	assert_push_error_count(0)
 
 
+# A brain runs with no weapon left against its enemies, however whole its hull is: turned back, it would run again at once, for ever.
+func test_with_no_weapon_left_it_goes_though_its_hull_is_whole() -> void:
+	var a: CapitalShip = _ship("Omega A", Factions.EARTH_ALLIANCE, 3000.0)
+	_recovery().join(a, QUICK)
+	assert_false(CapitalBrainSpec.is_disarmed(a))
+	_ship("Omega B", Factions.EARTH_ALLIANCE, 3000.0, 4000.0)
+	_ship("Raider Omega", Factions.RAIDERS, 9000.0, 4000.0)
+	assert_true(CapitalComeback.fit(a))
+	for name: String in a.damage.mounts:
+		(a.damage.mounts[name] as CapitalMount).alive = false
+	_brains().refresh(a)
+	assert_true(CapitalBrainSpec.is_disarmed(a))
+	await _fly(8.0)
+	assert_eq(_state(a), &"withdraw")
+	assert_eq(_recovery().comeback.turned_back, 0, "nobody turns it back")
+	assert_lte(_brains().calls.made, 1, "and it calls its jump once")
+
+
 func test_gone_it_comes_back_behind_the_ally_that_fights() -> void:
 	var a: CapitalShip = _ship("Omega A", Factions.EARTH_ALLIANCE, 3000.0)
 	_recovery().join(a, QUICK)
