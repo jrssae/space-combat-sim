@@ -34,6 +34,10 @@ const ARRIVAL_GAP_S: float = 4.0
 const MOUTH_SHARE: float = 0.7
 ## A capital in line on its way in says that it leaves this long before it crosses the plane, s.
 const LEAVING_S: float = 25.0
+## A ship this near the plane, m, and slower than this, m/s, while the vortex still opens waits this far short of the plane, m.
+const CREEP_M: float = 30.0
+const CREEP_MPS: float = 10.0
+const CREEP_SHORT_M: float = 10.0
 
 var gate: Jumpgate = null
 ## Who goes next among the departures, and where the others wait.
@@ -313,13 +317,17 @@ func _line_up(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 	var at_mouth: float = float(entry.get("at_mouth_s", -1.0))
 	if at_mouth >= 0.0:  # paced to cross the mouth on time
 		speed = clampf(local.length() / maxf(at_mouth - SimClock.now(), 0.25), Jumpgate.PACED_MIN_MPS, Jumpgate.PACED_MAX_MPS)
+	var opens_s: float = gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE)
+	if at_mouth < 0.0 and local.z < 0.0 and local.z > -CREEP_M and opens_s > 0.0 and opens_s < INF \
+			and velocity.dot(gate.global_basis.z.normalized()) < CREEP_MPS:
+		speed = minf(speed, maxf(-local.z - CREEP_SHORT_M, 0.0) / opens_s)  # one that crept up here would drift across too soon
 	var lane: Vector2 = entry.get("lane", Vector2.ZERO)
 	var lined: bool = local.z < 0.0 and GateLineUp.latched(bool(entry.get("lined_up", false)), local,
 			gate.global_basis.inverse() * velocity, lane, gate.fit, capability)
 	entry["lined_up"] = lined
 	# Held short while the vortex cannot take it (closing, or shut with the ship near and not yet in line to open it).
 	var hold_short: bool = gate.vortex.is_active() or local.length() <= Jumpgate.DEPARTURE_OPEN_M and not entry.get("ready", false)
-	entry["order"] = LaneOrder.run(world_of(gate), gate, lane, speed, gate.vortex.open_in_s(JumpVortex.Direction.DEPARTURE),
+	entry["order"] = LaneOrder.run(world_of(gate), gate, lane, speed, opens_s,
 			hold_short, at_mouth >= 0.0, GateFacing.reverse(body), lined, rest)
 	if entry.get("instruction", &"") != TrafficControl.CLEARED or not lined:
 		entry["instruction"] = TrafficControl.LINE_UP
