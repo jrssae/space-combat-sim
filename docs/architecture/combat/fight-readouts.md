@@ -20,7 +20,7 @@ native/src/stealth.rs              who hears an enemy warship, and from how near
     tenth, so the bar is red and short, not empty, at that moment.
   - The pale part that heals by itself (`ShipLife.healable`) reaches as far as the part that sets the bar comes back.
   - `ShipLife.of(body)` is the one rule for every bar: the target's box, screen and menu, the pilot's own, a mission's protected ship
-    and the low-hull warning. `SinkingClock` reads the same ways. The AI and the missions' facts still go by the hull's points.
+    and the low-hull warning, the bars a tender's pilot sees ([§15.18](tender-welder.md)). `SinkingClock` reads the same ways. The AI and the missions' facts still go by the hull's points.
 
 - **A station on the radar is its hull.** Babylon 5 is 20 km long, so a mark on its middle says nothing of how far off its skin is.
   - Its contact stands on the point of the hull nearest to the ship (`ScsRadarHull.nearest`, `RadarContacts.BY_HULL`), no larger than a

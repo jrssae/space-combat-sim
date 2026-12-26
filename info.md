@@ -149,7 +149,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 | `sheet` | `<asset_id> [distance_m] [lit\|dark\|off] [wing:number\|-] [view]` | Park one idle ship of an asset ahead of the camera for a look sheet; `view` is `three_quarter\|top\|side\|front\|below`; a capital hull (`raider_strike_carrier`, M10-T19) is parked as its bare mesh with its nearest corner `distance_m` away and a Delta-V on one cradle, and `<asset>:<option>` shows a surface option built under `<asset>_options/<option>/` | in flight |
 | `marker` | `<renegades\|none> [ship]` | Put the renegades' unit marking (M10-T02: a red X on each upper strut and one on the deck) over a ship's paint, to look at it; a capital's red engine bells come from the faction's `bell_paint` (`data/factions.json`), not this command | in flight |
 | `livery` | `<wing\|plain> [number] [ship]` | Paint a ship in a wing's livery with its number, to look at it | in flight |
-| `fxburst` | `[hit\|ram\|explosion_sparks\|explosion_fragments\|explosion_gas\|debris\|intercept]` | Throw one burst of an effect 40 m in front of the camera | in flight |
+| `fxburst` | `[hit\|ram\|explosion_sparks\|explosion_fragments\|explosion_gas\|debris\|intercept\|weld]` | Throw one burst of an effect 40 m in front of the camera | in flight |
 
 ### Combat
 
@@ -191,7 +191,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 
 | Command | Arguments | Does | Where |
 |---|---|---|---|
-| `sfx` | `<pulse_fire\|raider_fire\|turret_fire\|gun_light\|gun_medium\|gun_railgun\|gun_heavy\|interceptor_fire\|grid_light_pulse\|hit_hull\|explosion\|explosion_capital\|mine_detonate\|main_burst\|rcs_burst\|warning_beep\|target_blip>` | Play a sound at the player | front end, flight |
+| `sfx` | `<pulse_fire\|raider_fire\|turret_fire\|gun_light\|gun_medium\|gun_railgun\|gun_heavy\|interceptor_fire\|grid_light_pulse\|hit_hull\|explosion\|explosion_capital\|mine_detonate\|main_burst\|rcs_burst\|warning_beep\|target_blip\|weld_arc>` | Play a sound at the player | front end, flight |
 
 ### Performance
 
@@ -276,6 +276,7 @@ Read with `get <provider>.<key>`, list with `state <provider>`. Keys marked writ
 | `comms_menu` | The comms menu (D-pad Right): whether it is open, the page, the highlighted entry, the ring's entries, orders picked, the last order, why it last closed and the focus pull | in flight |
 | `target_menu` | The target menu: whether it is open, the ring (or MORE's list: `page` reads `list`) and its entries, the highlight, the list's first line in view (`list_first`), the ship's target as the HUD names it, the HUD waypoint, the last pick, why it last closed, and what the last opening cost, and the focus pull's amount (`focus`) | in flight |
 | `hud_wires` | The HUD's damage wireframes (YOU panel and target box): each one's hull, line count, zones and frames drawn, whether the target box shows an unknown's outline only (`target_outline`), how many sections pulse because they heal (`own_healing`, `target_healing`) and how opaque it is drawn (`target_alpha`), and the meshes whose edges are kept | in flight |
+| `welder` | The construction tender's welder: `state` (none in any other hull, off, burning, mending), the hull points `mended` so far, how many damaged ships the HUD marks (`hurt`), and the ship that `waits` for it | in flight |
 | `target_preview` | The target menu's preview panel: whether it shows, the entry and its kind, the hull drawn as a wireframe and its line count, whether its edges are still being found and its viewport renders, the panel's rows and flag, whether it shows an unknown contact's outline only (`outline_only`, Q181), how opaque the wireframe is drawn (`wire_alpha`: an unknown contact's outline fades in and out), the meshes whose edges are kept, what the last edge search cost (in all, its longest frame, frames) and the panel's CPU work per frame | in flight |
 | `render` | The renderer (`forward_plus` or `headless`), its graphics `driver` (`vulkan` or `d3d12`, M9-T08), fps, frame time, draw calls, triangles, VRAM (`vram_mb`, the game's own; `vram_used_gb`, `vram_total_gb` and `vram_pct`, the whole card as the driver reports it, read at most twice a second, -1 where it reports none: M8-T20), far dots, GPU, display and window; adaptive resolution (M9-T23): `render_scale`, `adaptive` (on, off, or why held: fsr2, preset, headless), `adaptive_signal` (`gpu`: the GPU's time judges it, where the driver reports one; `frame`: the frame time, Metal), `target_ms`, `inside_pct` (frames inside the target since the scene started) and `scale_changes` | in flight |
 | `lights` | Which emitters light the scene this frame and what that costs, whether contact shadows are applied, what casts the star's shadow beside Babylon 5 (`capital_shadows`; `set settings.capital_shadows off\|near\|all\|far_mesh\|craft`, `near` by default), and that shadow's reach and map size, both settable for a trial (`shadow_reach_m`, `shadow_atlas_px`) | front end, flight |

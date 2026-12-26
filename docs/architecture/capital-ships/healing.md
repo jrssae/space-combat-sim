@@ -27,7 +27,7 @@ data/capitals/capitals.json          `healing`: hulls and their rates, quiet tim
   hull's rate. The rule stays with the hull through its pool.
 - **The limit.** The store keeps the lowest hull a ship has ever had. It heals to `limit_share` (30 %) of the full hull above that, never above full: hit down to
   40 % it heals to 70 %; hit down to 50 % after that, still to 70 %; down to 20 %, from then on to 50 %. Time never lifts it, nor does leaving play and
-  coming back: only a repair does (`restore`: a respawn, the console's `heal`). `CapitalDamage.healable()` and `HullHealth.healable()` are what the hull
+  coming back: only a repair does (`restore`: a respawn, the console's `heal`; `mend`: a tender's welder, [§15.18](../combat/tender-welder.md)). `CapitalDamage.healable()` and `HullHealth.healable()` are what the hull
   can still get back: the open wounds of the sections that live, within the limit.
 - **Writes** come back as damage's do (`DamageStore.take_writes`, code `HEALED`), and `CapitalSection.healing_until` marks a section that is closing.
   `CapitalRecovery.pause(ship, on)` stops a ship's healing while something holds it (a Vorlon shield), also when told before the ship joins; only another

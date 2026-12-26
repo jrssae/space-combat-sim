@@ -289,6 +289,10 @@ Read [15.16 Post-M2 additions](architecture/combat/as-built-and-later.md) — se
 
 Read [15.17 What the HUD tells you in a fight](architecture/combat/fight-readouts.md) — section 15.17.
 
+### 15.18 The tender's welder
+
+Read [15.18 The tender's welder](architecture/combat/tender-welder.md) — section 15.18.
+
 ### 16. AI pilots and wingmen (M3)
 
 Read [16. AI pilots and wingmen (M3)](architecture/ai.md) — section 16.
