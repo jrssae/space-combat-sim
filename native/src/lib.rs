@@ -13,6 +13,7 @@ mod constants;
 mod contact_field;
 mod flight_step;
 mod hit_sweep;
+mod hull_ahead;
 mod keep_out;
 mod kernels;
 mod native_probe;
@@ -130,6 +131,7 @@ mod gate_rows;
 // M10-T19: a carrier's docking, an engine-free kernel and its rows for GDScript.
 mod dock_kernels;
 mod dock_rows;
+mod dock_watch;
 
 // The lock on stealthy ships, an engine-free kernel; the core's methods around it are in `sim_core/stealth.rs`.
 mod stealth;

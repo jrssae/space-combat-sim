@@ -36,7 +36,7 @@ mod steer;
 mod sweep;
 mod think;
 mod tick;
-mod way_out;
+pub mod way_out;
 
 use self::attack::AttackState;
 use self::evade::EvadeState;

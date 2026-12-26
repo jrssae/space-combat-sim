@@ -25,6 +25,7 @@ mod job;
 mod hosted;
 mod describe;
 mod parity;
+pub(crate) use self::parity::capability_of;
 
 // `BodyKind` values of the rows that are obstacles (src/ai/body_kind.gd).
 pub const KIND_MINE: u8 = 4;
@@ -104,7 +105,7 @@ struct HostedView {
 #[class(base=RefCounted, init)]
 pub struct ScsBrains {
     base: Base<RefCounted>,
-    core: Option<Gd<ScsSimCore>>,
+    pub(crate) core: Option<Gd<ScsSimCore>>,
     own: Rows,
     own_names: Vec<GString>,
     own_bolts: Bolts,

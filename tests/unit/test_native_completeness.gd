@@ -27,6 +27,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/contact_field.rs": "the ScsContactField class",
 	"res://native/src/damage_rows.rs": "the ScsDamageStore class",
 	"res://native/src/dock_rows.rs": "the ScsDockRows class",
+	"res://native/src/dock_watch.rs": "what the ScsDockRows class sees round it",
 	"res://native/src/ephemeris_binding.rs": "the ScsEphemeris class",
 	"res://native/src/flight_step.rs": "the ScsFlightStep class: applies forces through the physics server",
 	"res://native/src/hit_sweep.rs": "the ScsHitSweep class",

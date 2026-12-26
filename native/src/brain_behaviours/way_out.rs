@@ -7,30 +7,24 @@
 //! while there is another that keeps off the hulls.
 use std::f64::consts::PI;
 
-use godot::builtin::Vector3;
+use godot::builtin::{Basis, Vector3};
 
 use crate::brain_maths::Capability;
+use crate::hull_ahead::{CLEAR_M, Hull, STEP_S, Turn};
 use crate::rows::Rows;
 use crate::stopping::turn_time;
-use crate::surface;
-use crate::v3::{add, col_c, div_s, dot, length, rotated, scale, sub, xform_inv};
+use crate::v3::{add, col_c, div_s, dot, length, scale, sub, xform_inv};
 
 use super::Ship;
-use super::sweep::Turn;
-use super::tick::Percept;
 
 /// A way out moves a ship this far aside, m: the time that takes, its nose turned across first, is how far ahead it looks.
 const ASIDE_M: f64 = 150.0;
 const AHEAD_S: (f64, f64) = (3.0, 20.0);
-/// The finest step along a way, s.
-const STEP_S: f64 = 0.08;
 /// This near the skin a ship is met, beside its own radius, and a way it has taken is left only with this much room, m.
 const TOUCH_M: f64 = 3.0;
 const LEAVE_M: f64 = 25.0;
-/// A way out with this much room is as good as any other, m.
-const CLEAR_M: f64 = 60.0;
 /// A ship flies on while a way out is still clear this much later, s, and one on its way out goes back to its own way while one is
-/// clear this much later.
+/// clear this much later. A way out with `CLEAR_M` of room is as good as any other.
 const WAIT_S: f64 = 0.6;
 const BACK_S: f64 = 1.2;
 /// How often the way is looked at again, s.
@@ -48,7 +42,7 @@ const CRAFT_CLEAR_M: f64 = 15.0;
 const FULL_MPS: f32 = 200.0;
 
 #[derive(Default)]
-pub(super) struct WayOut {
+pub struct WayOut {
     // The way it flies (`WAYS`), none while its own wish is clear, and when it looks again.
     way: Option<usize>,
     next_s: f64,
@@ -58,21 +52,47 @@ pub(super) struct WayOut {
     last_s: f64,
 }
 
-/// What the ship would do unhindered: the velocity it steers for, and whether it already does so with all it has.
-pub(super) struct Wish {
-    pub(super) velocity: Vector3,
-    pub(super) all_out: bool,
+/// A ship as it is now: where, how it lies and how fast it goes.
+pub struct Body {
+    pub now_s: f64,
+    pub position: Vector3,
+    pub basis: Basis,
+    pub velocity: Vector3,
 }
 
-/// What the ship at `own_row` of `rows` could meet: the big hulls among `hulls`, the pieces of wrecks and the gates' arms in `others`
-/// (rows of their own), and the small ships among `craft`. The row whose id is `exempt_id` (a rammer's target) is left out.
-pub(super) struct Around<'a> {
-    pub(super) rows: &'a Rows,
-    pub(super) own_row: usize,
-    pub(super) hulls: &'a [i32],
-    pub(super) craft: &'a [i32],
-    pub(super) others: [&'a Rows; 2],
-    pub(super) exempt_id: i64,
+/// What the ship would do unhindered: the velocity it steers for, whether it already does so with all it has, and whether nothing else
+/// keeps it off a hull that lies still (a pilot's avoidance does).
+pub struct Wish {
+    pub velocity: Vector3,
+    pub all_out: bool,
+    pub alone: bool,
+    /// The body of the carrier it flies home to, and for how long it flies on toward it, s: by then it is where it is bound.
+    pub home: Option<(i64, f64)>,
+}
+
+impl Wish {
+    // How far ahead hull `h` is looked for on the way it wishes to fly, `far_s` or less.
+    fn looks_s(&self, h: &Hull, far_s: f64) -> f64 {
+        self.home.filter(|home| home.0 == h.rows.body_ids[h.row]).map_or(far_s, |home| home.1.min(far_s))
+    }
+}
+
+/// What a ship could meet: the big hulls among `hulls` of `rows`, the pieces of wrecks and the gates' arms in `others` (rows of their
+/// own), and the small ships among `craft`, of which `own_row` is itself. The row whose id is `exempt_id` (a rammer's target) is left out.
+pub struct Around<'a> {
+    pub rows: &'a Rows,
+    pub own_row: usize,
+    pub hulls: &'a [i32],
+    pub craft: &'a [i32],
+    pub others: &'a [&'a Rows],
+    pub exempt_id: i64,
+}
+
+impl<'a> Around<'a> {
+    /// The big hulls among `hulls` of `rows` and the pieces of `wrecks`, for one whose way past small craft is somebody else's to find.
+    pub fn hulls(rows: &'a Rows, hulls: &'a [i32], wrecks: &'a [&'a Rows]) -> Around<'a> {
+        Around { rows, own_row: usize::MAX, hulls, craft: &[], others: wrecks, exempt_id: 0 }
+    }
 }
 
 // Another craft near the ship, as seen from it: where it is, how it moves against the ship, and how near the two may come, m.
@@ -80,14 +100,6 @@ struct Craft {
     at: Vector3,
     moves: Vector3,
     keep_m: f64,
-}
-
-// A hull near enough to be met: its rows, its own and its pieces', and how it turns.
-struct Hull<'a> {
-    rows: &'a Rows,
-    row: usize,
-    pieces: Vec<usize>,
-    turn: Turn,
 }
 
 // A way through the next seconds against a hull: from `own` at `v`, thrusting along `to` at `now` m/s2 until `turned_s`, then at
@@ -143,7 +155,7 @@ impl<'a> Course<'a> {
 }
 
 /// How far ahead a ship must look to have time for a way out, s.
-pub(super) fn ahead_s(cap: &Capability) -> f64 {
+pub fn ahead_s(cap: &Capability) -> f64 {
     let a = cap.a_main.max(cap.a_rcs_x.min(cap.a_rcs_y)).max(0.01);
     (turn_time(cap, 0.5 * PI) + (2.0 * ASIDE_M / a).sqrt()).clamp(AHEAD_S.0, AHEAD_S.1)
 }
@@ -155,7 +167,7 @@ impl WayOut {
     }
 
     /// The velocity that takes the ship out of the way of the hulls `around` it, or none while `wish` is clear of them.
-    pub(super) fn steer(&mut self, around: &Around, p: &Percept, ship: &Ship, wish: &Wish) -> Option<Vector3> {
+    pub fn steer(&mut self, around: &Around, p: &Body, ship: &Ship, wish: &Wish) -> Option<Vector3> {
         let &Around { rows, own_row, hulls, craft, others, exempt_id } = around;
         let far_s = ahead_s(&ship.capability);
         let near = |rows: &Rows, j: usize| {
@@ -171,8 +183,8 @@ impl WayOut {
         });
         let mut hulls = hulls.peekable();
         let mut pieces = others
-            .into_iter()
-            .flat_map(|rows| (0..rows.positions.len()).map(move |j| (rows, j)))
+            .iter()
+            .flat_map(|&rows| (0..rows.positions.len()).map(move |j| (rows, j)))
             .filter(|&(rows, j)| rows.surface(j).is_some() && near(rows, j))
             .peekable();
         if hulls.peek().is_none() && pieces.peek().is_none() {
@@ -183,15 +195,8 @@ impl WayOut {
             // Wingmates do not look all in one tick.
             self.next_s = p.now_s + LOOK_S * (1.0 + 0.25 * (ship.tie_hash & 3) as f64);
             let near: Vec<Hull> = hulls
-                .map(|j| Hull {
-                    rows,
-                    row: j,
-                    pieces: std::iter::once(j)
-                        .chain(rows.carried.iter().filter(|e| e.1 as usize == j).map(|e| e.0 as usize))
-                        .collect(),
-                    turn: self.turn_of(rows.body_ids[j], rows.angular[j], p.now_s),
-                })
-                .chain(pieces.map(|(rows, j)| Hull { rows, row: j, pieces: vec![j], turn: Turn::steady(rows.angular[j]) }))
+                .map(|j| Hull::whole(rows, j, self.turn_of(rows.body_ids[j], rows.angular[j], p.now_s)))
+                .chain(pieces.map(|(rows, j)| Hull::piece(rows, j)))
                 .collect();
             let craft: Vec<Craft> = craft
                 .iter()
@@ -218,16 +223,17 @@ impl WayOut {
     // None while the wish is clear of every hull, or there is time yet, or what is in its way is avoidance's to end; else the way it
     // is on while that stays clear, else the one with the most room, of those with enough the nearest to the wish. One that leads into
     // another craft counts only when no other keeps off the hulls.
-    fn choose(&self, hulls: &[Hull], craft: &[Craft], p: &Percept, ship: &Ship, wish: &Wish, far_s: f64) -> Option<usize> {
+    fn choose(&self, hulls: &[Hull], craft: &[Craft], p: &Body, ship: &Ship, wish: &Wish, far_s: f64) -> Option<usize> {
         let room = if self.way.is_some() { LEAVE_M } else { TOUCH_M };
         let wished = wished_way(p, &ship.capability, wish);
         let met = hulls.iter().any(|h| {
-            let Some(soon) = h.met_at(p, ship.radius + room, &Course::of(&wished), far_s, true) else {
+            let Some(soon) = met_at(h, p, ship.radius + room, &Course::of(&wished), wish.looks_s(h, far_s), true) else {
                 return false;
             };
             wish.all_out
+                || wish.alone
                 || self.way.is_some()
-                || (h.turn.turns() && h.met_at(p, ship.radius + room, &Course::of(&wished), far_s, false).is_none_or(|still| still > soon + SOONER_S))
+                || (h.turn.turns() && met_at(h, p, ship.radius + room, &Course::of(&wished), far_s, false).is_none_or(|still| still > soon + SOONER_S))
         });
         if !met {
             return None;
@@ -276,7 +282,7 @@ impl WayOut {
 
 impl Craft {
     // The craft of row `j`, if it is near. Two that already fly closer than the room between them may stay so, not close in.
-    fn seen(rows: &Rows, j: usize, p: &Percept, radius: f64) -> Option<Craft> {
+    fn seen(rows: &Rows, j: usize, p: &Body, radius: f64) -> Option<Craft> {
         let at = sub(rows.positions[j], p.position);
         let far_m = f64::from(length(at));
         let keep_m = (radius + rows.radii[j] + CRAFT_CLEAR_M).min(far_m - 1.0);
@@ -294,54 +300,24 @@ impl Craft {
     }
 }
 
-impl Hull<'_> {
-    // The least room between the ship on `course` and the hull in the next `far_s` s, m, or `beat` once it is no more than that; and
-    // when the skin comes within `reach`, if it does. The hull turns on, or stands as it is unless `turning`.
-    fn follow(&self, p: &Percept, reach: f64, course: &Course, far_s: f64, beat: f64, turning: bool) -> (f64, Option<f64>) {
-        let hull_at = self.rows.positions[self.row];
-        let own = sub(p.position, hull_at);
-        let v = sub(p.velocity, self.rows.velocities[self.row]);
-        let speed = f64::from(length(v));
-        let mut least = f64::INFINITY;
-        let mut t = 0.0;
-        while t <= far_s {
-            let at = add(add(own, scale(v, t as f32)), course.moved(t));
-            // Where the ship is against the hull as that stands by then: turned back into the hull as it stands now.
-            let (angle, rate) = if turning { self.turn.at(t) } else { (0.0, 0.0) };
-            let seen = add(hull_at, if angle > 0.0 { rotated(at, self.turn.axis, -angle as f32) } else { at });
-            // Most of the way there is no need to look at the skin: it lies within the hull's bounds.
-            let bound = f64::from(length(at)) - self.rows.radii[self.row];
-            let mut gap = f64::INFINITY;
-            if bound > 2.0 * CLEAR_M + reach {
-                gap = bound;
-            } else {
-                for &j in &self.pieces {
-                    gap = surface::gap_to(self.rows, j, seen, self.rows.surface(j).is_some_and(|s| s.sweeps()), gap);
-                }
-            }
-            least = least.min(gap);
-            if gap <= reach {
-                return (least, Some(t));
-            }
-            if least <= beat {
-                return (beat, None);
-            }
-            let closing = speed + course.most_thrust() * (t + 1.0) + rate * f64::from(length(at)) + 1.0;
-            t += ((gap - reach) / closing).max(STEP_S);
-        }
-        (least, None)
-    }
+// `Hull::follow` for a ship on `course`.
+fn follow(h: &Hull, p: &Body, reach: f64, course: &Course, far_s: f64, beat: f64, turning: bool) -> (f64, Option<f64>) {
+    let own = sub(p.position, h.rows.positions[h.row]);
+    let v = sub(p.velocity, h.rows.velocities[h.row]);
+    let speed = f64::from(length(v));
+    let at = |t: f64| add(add(own, scale(v, t as f32)), course.moved(t));
+    h.follow(at, |t| speed + course.most_thrust() * (t + 1.0), reach, far_s, beat, turning)
+}
 
-    fn met_at(&self, p: &Percept, reach: f64, course: &Course, far_s: f64, turning: bool) -> Option<f64> {
-        self.follow(p, reach, course, far_s, f64::NEG_INFINITY, turning).1
-    }
+fn met_at(h: &Hull, p: &Body, reach: f64, course: &Course, far_s: f64, turning: bool) -> Option<f64> {
+    follow(h, p, reach, course, far_s, f64::NEG_INFINITY, turning).1
 }
 
 // The least room on `course` against every hull, less than none when one is met, the sooner the less; `beat` once it is no more than that.
-fn least_room(hulls: &[Hull], p: &Percept, radius: f64, course: &Course, far_s: f64, beat: f64) -> f64 {
+fn least_room(hulls: &[Hull], p: &Body, radius: f64, course: &Course, far_s: f64, beat: f64) -> f64 {
     let mut least = f64::INFINITY;
     for h in hulls {
-        let (room, met) = h.follow(p, radius + TOUCH_M, course, far_s, beat.max(0.0), true);
+        let (room, met) = follow(h, p, radius + TOUCH_M, course, far_s, beat.max(0.0), true);
         least = least.min(met.map_or(room, |t| t - far_s - 1.0));
         if least <= beat {
             return beat;
@@ -360,21 +336,21 @@ fn direction(way: usize) -> Vector3 {
 }
 
 // What the thrusters give along `to` as the ship lies, m/s2: no more than the weakest axis it needs.
-fn thrust_along(p: &Percept, cap: &Capability, to: Vector3) -> f64 {
+fn thrust_along(p: &Body, cap: &Capability, to: Vector3) -> f64 {
     let own = xform_inv(&p.basis, to);
     let share = |x: f32, most: f64| if x.abs() < 1e-3 { f64::INFINITY } else { most / f64::from(x.abs()) };
     share(own.x, cap.a_rcs_x).min(share(own.y, cap.a_rcs_y)).min(share(own.z, if own.z < 0.0 { cap.a_main } else { cap.a_retro }))
 }
 
 // All it has along `to`: the thrusters now, the mains once its nose is there.
-fn full_way(p: &Percept, cap: &Capability, to: Vector3) -> Way {
+fn full_way(p: &Body, cap: &Capability, to: Vector3) -> Way {
     let angle = libm::acos(f64::from(-dot(col_c(&p.basis), to)).clamp(-1.0, 1.0));
     let now = thrust_along(p, cap, to);
     Way { to, now, turned_s: turn_time(cap, angle), then: cap.a_main.max(now), most: f64::INFINITY }
 }
 
 // The way it flies as it steers now.
-fn wished_way(p: &Percept, cap: &Capability, wish: &Wish) -> Way {
+fn wished_way(p: &Body, cap: &Capability, wish: &Wish) -> Way {
     let change = sub(wish.velocity, p.velocity);
     let most = f64::from(length(change));
     if most < 1.0 {

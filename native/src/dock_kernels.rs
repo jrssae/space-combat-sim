@@ -24,10 +24,12 @@
 // A bay's lane may bend once (`lane.rs`, `Row::bend`: the Victory's, which dips over its chin and under its bow): a launch and a
 // capture follow it, turning with it, and everything out past the approach point goes by the way it has there. A fighter may also stand
 // beside its lane (`Row::stand`): LIFT then brings it over into the lane before its launch, and LOWER back once it is drawn in.
+// What lies across a lane is looked for in `ahead.rs`.
 use godot::builtin::{Basis, Vector3};
 
 use crate::v3::{add, col_b, col_c, cross, dot, length, neg, normalized, scale, sub, xform, xform_inv};
 
+pub mod ahead;
 pub mod lane;
 use lane::Bend;
 
@@ -74,6 +76,8 @@ pub const DIRECT_COS: f32 = 0.5;
 pub const GATE_COS: f32 = 0.87;
 pub const FRONT_COS: f32 = 0.8;
 pub const HOLD_NEAR_M: f32 = 45.0;
+/// On its way round it may cut in to this share of the shell's radius.
+pub const ROUND_SHARE: f32 = 0.8;
 /// It passes the point in front of its place as if it could still take this far to stop, m.
 pub const TURN_IN_M: f64 = 60.0;
 /// A bay's lift takes this long to rise or sink its whole travel, s.
@@ -169,6 +173,8 @@ pub struct Row {
     pub bend: Option<Bend>,
     /// Where the fighter stands while it is not flying, from its place in the lane, the carrier's frame, m (zero: in the lane).
     pub stand: Vector3,
+    /// Something big lies across its way out: a launch not yet in its lane's hall waits there, one past the mouth is let go.
+    pub barred: bool,
 }
 
 /// What the row asks for this tick. LAUNCH and CAPTURE: the fighter's pose and velocity (World). RETURN: the velocity to
@@ -206,6 +212,7 @@ impl Row {
             prow_m: 0.0,
             bend: None,
             stand: Vector3::ZERO,
+            barred: false,
         }
     }
 
@@ -484,7 +491,7 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             let slope = (6.0 * t * (1.0 - t) / LIFT_S) as f32;
             let slope = if row.phase == PHASE_LIFT { slope } else { -slope };
             let climb = add(scale(xform(&carrier.basis, col_b(&row.cradle_basis)), slope * row.lift_m), scale(xform(&carrier.basis, row.stand), -slope));
-            let done = row.age_s >= LIFT_S;
+            let done = row.age_s >= LIFT_S && !(row.phase == PHASE_LIFT && row.barred);
             let event = match (done, row.phase) {
                 (true, PHASE_LIFT) if row.lift_m > 0.0 => EVENT_LIFTED,
                 (true, PHASE_LIFT) => EVENT_NONE,
@@ -578,7 +585,7 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
             let back = neg(way);
             let right = normalized(cross(col_b(&attitude), back));
             Out {
-                event: if (!straight && f64::from(run) >= row.run_out_m) || row.age_s >= longest_s { EVENT_RELEASED } else { EVENT_NONE },
+                event: if row.barred || (!straight && f64::from(run) >= row.run_out_m) || row.age_s >= longest_s { EVENT_RELEASED } else { EVENT_NONE },
                 position,
                 basis: Basis::from_cols(right, cross(back, right), back),
                 velocity: add(if carrier.swinging { carrier.velocity } else { ride(offset) }, scale(way, RUN_OUT_MPS as f32)),
@@ -620,6 +627,14 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
                 (true, Some(_)) => return_speed(to_goal, gentle).min(HOLD_SETTLE_PER_S * to_goal),
             };
             let offset = sub(position, carrier.position);
+            // The way round leads in toward the hull too: no faster than it can still stop at, short of it.
+            let inward = -f64::from(dot(normalized(to_aim), normalized(offset)));
+            let speed = if last_leg || inward <= 0.0 {
+                speed
+            } else {
+                let room = f64::from(length(offset) - ROUND_SHARE * shell_m);
+                speed.min(return_speed(room.max(0.0), gentle).max(STAND_OFF_MPS) / inward)
+            };
             let frame_velocity = add(carrier.velocity, cross(carrier.spin, offset));
             let relative = f64::from(length(sub(velocity, frame_velocity)));
             let closing = if last_leg && row.bay && row.hold.is_none() {

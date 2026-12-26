@@ -3,8 +3,9 @@
 //! flies the way that keeps it farthest from the skin. The carrier's turn is never slowed for it.
 use godot::builtin::Vector3;
 
+use crate::hull_ahead::Turn;
 use crate::surface;
-use crate::v3::{add, col_a, col_b, col_c, cross, div_s, dot, length, rotated, scale, sub, xform_inv};
+use crate::v3::{add, col_a, col_b, col_c, cross, length, rotated, scale, sub, xform_inv};
 
 use super::Ship;
 use super::tick::Tick;
@@ -18,50 +19,6 @@ pub(super) struct Sweep {
     next_s: f64,
     last_spin: Vector3,
     last_s: f64,
-}
-
-// The hull's turn as it goes on: about `axis`, at `rate` rad/s now, growing by `gain` rad/s2 up to `top`.
-pub(super) struct Turn {
-    pub(super) axis: Vector3,
-    rate: f64,
-    gain: f64,
-    top: f64,
-}
-
-impl Turn {
-    /// A turn at `spin` that stays as it is.
-    pub(super) fn steady(spin: Vector3) -> Turn {
-        Turn::seen(spin, spin, 0.0)
-    }
-
-    /// The turn at `spin` that was `last_spin` `since` s ago.
-    pub(super) fn seen(spin: Vector3, last_spin: Vector3, since: f64) -> Turn {
-        let grown = if since > 0.0 && since < 0.5 { div_s(sub(spin, last_spin), since as f32) } else { Vector3::ZERO };
-        let rate = f64::from(length(spin));
-        if rate < 1e-4 {
-            return Turn { axis: Vector3::ZERO, rate: 0.0, gain: 0.0, top: 0.0 };
-        }
-        let axis = div_s(spin, rate as f32);
-        let gain = f64::from(dot(grown, axis)).max(0.0);
-        // A steady turn's noise is no growth.
-        if gain < 0.05 {
-            return Turn { axis, rate, gain: 0.0, top: rate };
-        }
-        Turn { axis, rate, gain, top: rate.max(FULL_RATE).max(rate + 0.5 * gain) }
-    }
-
-    pub(super) fn turns(&self) -> bool {
-        self.rate > 0.0
-    }
-
-    // How far round it is `t` s from now, rad, and how fast it turns by then.
-    pub(super) fn at(&self, t: f64) -> (f64, f64) {
-        let grown_s = if self.gain > 0.0 { (self.top - self.rate) / self.gain } else { 0.0 };
-        if t < grown_s {
-            return ((self.rate + 0.5 * self.gain * t) * t, self.rate + self.gain * t);
-        }
-        ((self.rate + 0.5 * self.gain * grown_s) * grown_s + self.top * (t - grown_s), self.top)
-    }
 }
 
 /// A ship's ways out are still against the hull, or full thrust to either side along any of its own axes: base 3, a digit an axis.
@@ -80,9 +37,8 @@ const LOOK_S: f64 = 0.2;
 /// The shares of its side thrusters a place's circle may take before a fighter lets it go, and before it takes it up again.
 const LET_GO_SHARE: f64 = 0.5;
 const TAKE_UP_SHARE: f64 = 0.25;
-/// A turn that has just begun counts as what it will be this much later, s, and grows to a big hull's full rate, rad/s.
+/// A turn that has just begun counts as what it will be this much later, s.
 const FORESEEN_S: f64 = 1.0;
-const FULL_RATE: f64 = 0.55;
 /// Outside the hull's own reach by this much a fighter flies on to its place, m.
 const BEYOND_M: f64 = 400.0;
 

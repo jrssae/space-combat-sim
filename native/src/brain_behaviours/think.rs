@@ -627,16 +627,19 @@ impl Brain {
                     (false, false) => p.velocity,
                 }),
                 all_out: pulls_out || holds,
+                alone: false,
+                home: None,
             };
             let around = way_out::Around {
                 rows,
                 own_row,
                 hulls,
                 craft: &scratch.contacts,
-                others: [inputs.wrecks, inputs.gates],
+                others: &[inputs.wrecks, inputs.gates],
                 exempt_id: self.avoid_exempt_id,
             };
-            if let Some(out_v) = self.way_out.steer(&around, &p, &self.ship, &wish) {
+            let body = way_out::Body { now_s: p.now_s, position: p.position, basis: p.basis, velocity: p.velocity };
+            if let Some(out_v) = self.way_out.steer(&around, &body, &self.ship, &wish) {
                 let cap = &self.ship.capability;
                 self.avoiding = true;
                 self.avoiding_urgent = true;

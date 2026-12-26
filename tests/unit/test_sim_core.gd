@@ -27,7 +27,7 @@ const BOLT_KERNEL_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin
 ## The brains' engine-free files (M4-T17): the shared vector maths, the brain maths and the behaviours, held to the kernels'
 ## rules; they may import each other and the kernels, nothing else.
 ## M5-T16: the civilians' flight (`civilian.rs`) is one of them, and the behaviours may import it.
-const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/brain_maths.rs",
+const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/brain_maths.rs", "res://native/src/hull_ahead.rs",
 		"res://native/src/brain_behaviours.rs", "res://native/src/civilian.rs", "res://native/src/prey.rs", "res://native/src/keep_out.rs", "res://native/src/stopping.rs",
 		"res://native/src/brain_behaviours/steer.rs", "res://native/src/brain_behaviours/tick.rs",
 		"res://native/src/brain_behaviours/ram.rs", "res://native/src/brain_behaviours/retreat.rs",
@@ -39,7 +39,7 @@ const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/
 		"res://native/src/brain_behaviours/mirror.rs", "res://native/src/brain_behaviours/think.rs", "res://native/src/brain_behaviours/sweep.rs"]
 ## The behaviours' modules import each other through their parent (`use super::`), and the parent its modules (`use self::`).
 const BRAIN_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
-		"use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::kernels::", "use crate::civilian;", "use crate::stopping::",
+		"use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::kernels::", "use crate::civilian;", "use crate::hull_ahead::", "use crate::stopping::",
 		"use crate::prey;", "use crate::prey::", "use crate::stealth;", "use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use crate::station_target::", "use super::", "use self::"]
 ## The big hulls' surfaces (M7-T06): the station's volumes, nearest points, the sweep and the drum's skin speed, held to the
 ## kernels' rules; they import the row tables and the vector maths only. The core's shell (`surface_rows.rs`) reaches them.
@@ -93,9 +93,9 @@ const CAPITAL_INTERCEPT_USE_ALLOWED: Array[String] = ["use std::collections::", 
 		"use crate::round_pace::", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::", "use crate::intercept_kernels::",
 		"use crate::rows::", "use crate::sweep_cells::", "use crate::turret_kernels", "use crate::v3::"]
 ## The docking kernel (M10-T19): held to the kernels' rules; its shell (`dock_rows.rs`) is what GDScript reaches.
-const DOCK_KERNEL_FILES: Array[String] = ["res://native/src/dock_kernels.rs", "res://native/src/dock_kernels/lane.rs"]
+const DOCK_KERNEL_FILES: Array[String] = ["res://native/src/dock_kernels.rs", "res://native/src/dock_kernels/lane.rs", "res://native/src/dock_kernels/ahead.rs"]
 const DOCK_KERNEL_USER: String = "res://native/src/dock_rows.rs"
-const DOCK_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::", "use lane::"]
+const DOCK_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::", "use lane::", "use super::{", "use crate::hull_ahead::", "use crate::rows::Rows;"]
 ## Which hulls a blast touches, held to the kernels' rules. The shell (`blast_rows.rs`) is what GDScript reaches.
 const BLAST_KERNEL_FILE: String = "res://native/src/blast_kernels.rs"
 const BLAST_KERNEL_USER: String = "res://native/src/blast_rows.rs"

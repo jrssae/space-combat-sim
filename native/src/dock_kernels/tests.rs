@@ -1,6 +1,8 @@
 // The docking kernel (M10-T19), beside the kernel and outside its engine-free guard (test builds only).
 use super::*;
 
+mod homing;
+
 fn v(x: f32, y: f32, z: f32) -> Vector3 {
     Vector3::new(x, y, z)
 }

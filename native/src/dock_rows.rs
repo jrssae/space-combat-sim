@@ -11,6 +11,7 @@ use godot::prelude::*;
 
 use crate::dock_kernels::lane::Bend;
 use crate::dock_kernels::{self as dk, Carrier, Row};
+use crate::dock_watch::Lookout;
 use crate::v3::{col_c, neg, normalized};
 
 /// The docking rows of one carrier.
@@ -18,14 +19,17 @@ use crate::v3::{col_c, neg, normalized};
 #[class(base=RefCounted, init)]
 pub struct ScsDockRows {
     base: Base<RefCounted>,
-    keys: Vec<i64>,
-    rows: Vec<Row>,
+    pub(crate) keys: Vec<i64>,
+    pub(crate) rows: Vec<Row>,
     // Per row, the body `step_bodies` reads and places (invalid: none given) and what it brakes with, m/s2.
-    bodies: Vec<(Rid, f32)>,
+    pub(crate) bodies: Vec<(Rid, f32)>,
+    // Per row, what the watch for big hulls keeps (`dock_watch`), and that watch's own clock, s.
+    pub(crate) lookouts: Vec<Lookout>,
+    pub(crate) clock_s: f64,
     // The carrier's craft out, by key: the ones its rows fly keep clear of all of them.
     out: Vec<(i64, Rid)>,
     // Whether the carrier turns too fast to be followed now.
-    swinging: bool,
+    pub(crate) swinging: bool,
     // What the carrier gains by its engines, World frame, m/s2.
     thrust: Vector3,
 }
@@ -38,6 +42,7 @@ impl ScsDockRows {
                 self.keys.remove(i);
                 self.rows.remove(i);
                 self.bodies.remove(i);
+                self.lookouts.remove(i);
             }
         }
     }
@@ -53,6 +58,7 @@ impl ScsDockRows {
         self.keys.push(key);
         self.rows.push(Row::new(phase, cradle_position, cradle_basis, approach_m, rest));
         self.bodies.push((Rid::Invalid, 0.0));
+        self.lookouts.push(Lookout::default());
     }
 
     /// Puts the fighter `key` under a bay's control (M10-T17): it rests at `position` (the bay's floor point, the carrier's
@@ -66,6 +72,7 @@ impl ScsDockRows {
         self.keys.push(key);
         self.rows.push(Row::bay(phase, position, basis, out_axis, approach_m, launch_m, lift_m, rest));
         self.bodies.push((Rid::Invalid, 0.0));
+        self.lookouts.push(Lookout::default());
     }
 
     /// The body (a physics server RID) of the craft `key`, which `step_bodies` reads and places, and what it brakes with
@@ -181,6 +188,7 @@ impl ScsDockRows {
                 self.keys.remove(i);
                 self.rows.remove(i);
                 self.bodies.remove(i);
+                self.lookouts.remove(i);
                 true
             }
             None => false,
@@ -208,6 +216,7 @@ impl ScsDockRows {
         self.keys.clear();
         self.rows.clear();
         self.bodies.clear();
+        self.lookouts.clear();
     }
 
     #[func]
@@ -262,6 +271,7 @@ impl ScsDockRows {
         for i in 0..n {
             let flying = self.rows[i].phase == dk::PHASE_RETURN;
             let o = dk::step_row(&mut self.rows[i], &carrier, p[i], v[i], b[i], shell_m, delta);
+            self.lookouts[i].aim = o.position;
             events.push(o.event);
             at.push(o.position);
             vel.push(if flying {
@@ -335,6 +345,7 @@ impl ScsDockRows {
                 (Vector3::ZERO, Vector3::ZERO)
             };
             let o = dk::step_row(&mut self.rows[i], &carrier, at, v, brake_mps2, shell_m, delta);
+            self.lookouts[i].aim = o.position;
             *event = o.event;
             if flying {
                 let key = self.keys[i];
