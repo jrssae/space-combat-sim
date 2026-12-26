@@ -147,7 +147,8 @@ func test_attack_follows_the_players_hostile_target_live_else_the_nearest_hostil
 	await _fly(2.0)
 	assert_eq(int(brains.brain_state(ally)["target"]), near.get_instance_id(), "the hostile nearest to itself")
 	assert_false(bool(brains.brain_state(ally)["held"]), "its helm is its brain's")
-	# The player selects another hostile and picks its engines: the order follows at once.
+	# The player selects another hostile, one it knows from there, and picks its engines: the order follows at once.
+	far.targetable.transponder_on = true
 	await _select("MARAUDER")
 	assert_true(main.ship.targeting.select_subsystem("engines"))
 	await _ticks(2)
