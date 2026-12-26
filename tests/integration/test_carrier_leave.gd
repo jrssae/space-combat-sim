@@ -330,7 +330,8 @@ func test_its_friend_through_long_before_it_makes_for_the_gate() -> void:
 	var nova: CapitalShip = await _friend_lost(true, true)
 	assert_eq(brains.exits_lost, 1)
 	assert_eq(brains.withdrawing_via(nova), CapitalWithdraw.VIA_GATE)
-	assert_eq(_count(&"ea_nova")["lost"], 0)
+	assert_lte(_count(&"ea_nova")["lost"], 1, "its bow may ram one as it turns back to the gate (`_leaves_through_the_gate`)")
+	assert_eq(causes.filter(func(cause: StringName) -> bool: return cause != &"ram"), [] as Array[StringName], "nothing else kills one")
 	assert_not_null(brains.leave_of(nova), "its fighters are still with it")
 
 

@@ -82,7 +82,8 @@ A jump point kills whatever is in it (§19.10), and stands straight ahead of its
   - **The player's ship** calls too, by its own point ([§22.18](flown-capital.md)); an ally that went by a point of its own comes out behind it once its drive is charged again
     (`CapitalComeback.went_after`); through a gate only the player's fighters follow
     ([jumpgate and vortex](../world/jumpgate-and-vortex.md)).
-  - **Heard** as one spoken comms line from the caller, whoever follows (`jump_call`, `jump_call_gate`, and `jump_call_wings` for a flown carrier at a gate, in
+  - **Heard** as one spoken comms line from the caller, whoever follows: the player's ship says it at once, any other when it goes (`JumpCalls.jumping`), which is
+    as its own point opens or 25 s before it crosses a gate's plane (`jump_call`, `jump_call_gate`, and `jump_call_wings` for a flown carrier at a gate, in
     `data/capitals/orders.json`). `capital_brain.jump_calls` shows the calls that stand, who made them and how many follow.
 - **Tests.** Rust `capital_brain::tests::breaking_off`, `stations::tests` (`on_way`, a ship running in is not led off); GUT `test_capital_retreat`, `test_jump_run`,
   `test_jump_run_rules`, `test_carrier_leave`, `test_own_jump_point`, `test_far_exits` (a strike carrier, an Omega, and a White Star with their fighters,

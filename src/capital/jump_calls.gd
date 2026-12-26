@@ -4,6 +4,7 @@ extends RefCounted
 ##
 ## - **The call** is made once, the moment a ship first wants out through its own point or a gate (`CapitalBrains.jump_called`); a fleet that
 ##   leaves together makes one for all of it. It stands until the caller is gone or stays after all.
+##   What the others hear of it comes later, when it goes (`goes`).
 ## - **Who answers.** Friendly warships within `NEAR_M` under their own brains: those on their way out already, and those free to go,
 ##   with no enemy within `NEAR_M` of them, no orders to attack, hold or escort another, and no fighters far from them. Allies in a fight
 ##   stay, and so do civilians, ships that fade out, raid carriers and the ship the player flies.
@@ -14,6 +15,9 @@ extends RefCounted
 ## - **A mission's ships** neither call nor answer (`by_default`) but those its data tells to (`jump_call`, kept as `META` on the ship).
 ##
 ## An ally that was free to go is told to jump out like by an order; when nothing takes it, it has its own mind back.
+
+## Whoever called a jump goes now: its own point opens, or it is about to enter the gate. Once a call.
+signal jumping(ship: CapitalShip, via: StringName)
 
 ## What a scenario says of one ship: whether it calls its jumps and answers calls.
 const META: StringName = &"jump_call"
@@ -44,6 +48,7 @@ class Call:
 	var caller: CapitalShip = null
 	var via: StringName = &""
 	var party: JumpParty = null
+	var told: bool = false
 
 
 ## What a scenario's entry says of `ship`: `jump_call` true or false, or null when it does not say.
@@ -93,6 +98,16 @@ func called(ship: CapitalShip, via: StringName) -> JumpParty:
 	if party == null:
 		_ask(call)  # else a fleet's own ships and wings have their places first
 	return _brains.party_of(ship)
+
+
+## `ship` goes now, by its open point or into the gate: whoever called the jump says so, once (`jumping`).
+func goes(ship: CapitalShip) -> void:
+	var party: JumpParty = _brains.party_of(ship)
+	for call: Call in _calls:  # one of its fleet may be the one that opens the point
+		if not call.told and is_instance_valid(call.caller) and (call.caller == ship or party != null and call.party == party):
+			call.told = true
+			jumping.emit(call.caller, call.via)
+			return
 
 
 ## `ship` runs already: whether an ally that called can take it along.

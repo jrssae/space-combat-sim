@@ -85,8 +85,8 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 	var none: Dictionary = {"via": VIA_NONE, "at": null}
 	if ship == null or world == null:
 		return none
+	var brains: CapitalBrains = CapitalBrains.of(world)
 	if CapitalData.fades(ship.type_id):
-		var brains: CapitalBrains = CapitalBrains.of(world)
 		var did: Array[bool] = [false]
 		PhaseTransit.attach(world).leave(ship, on_through, brains.wants_out.bind(did) if brains != null else Callable(),
 				brains.stay if brains != null else Callable())
@@ -95,6 +95,8 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 	if by == null and ship.can_open_jump_point() and ship.jump_drive.is_ready(SimClock.now()):
 		var own: JumpVortex = ship.open_own_point(pool, JumpVortex.Direction.DEPARTURE)
 		if own != null:
+			if brains != null:
+				brains.calls.goes(ship)
 			send(ship, own, carriers, on_through, leave, on_lost)
 			# Well past the funnel: a helm slows down for a place it comes to, and one with weak retros turns end for end to do so, which
 			# swings its fighters' places astern to the far side of the mouth.
@@ -111,8 +113,11 @@ static func find_exit(ship: CapitalShip, world: WorldFrame, pool: JumpPointPool,
 			var ticket := asked[0].get_ref() as TrafficTicket if not asked.is_empty() else null
 			if ticket != null and leave != null:
 				leave.follow_gate(gate, ticket)
+		var on_leaving: Callable = func(_body: Node3D) -> void:
+			if is_instance_valid(brains):
+				brains.calls.goes(ship)
 		asked.append(weakref(gate.traffic.ask_departure([ship] as Array[Node3D], on_through,
-				{"cruise_mps": approach_mps(), "on_mouth": on_mouth}, String(ship.name))))
+				{"cruise_mps": approach_mps(), "on_mouth": on_mouth, "on_leaving": on_leaving}, String(ship.name))))
 		return {"via": VIA_GATE, "at": world.to_universe(gate.global_position)}
 	return none
 
