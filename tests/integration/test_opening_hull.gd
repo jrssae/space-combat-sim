@@ -117,7 +117,7 @@ func test_a_fight_or_an_order_to_leave_closes_it_and_the_order_stands() -> void:
 	assert_false(ship.poses.is_shut(), "there it opens again")
 	ship.poses.look(&"engage")
 	assert_true(ship.poses.is_shut())
-	SimClock.advance(CapitalFight.DEFAULT_CALM_S)
+	SimClock.advance(CapitalFight.DEFAULT_CALM_S + 0.01)  # past it: the difference of two times is rounded
 	ship.poses.look(&"idle")
 	assert_false(ship.poses.is_shut())
 
