@@ -410,3 +410,9 @@ were drawn anew, collision with them, which moved the ship's middle 0.53 m forwa
 tick-by-tick chunks) and the hulls' end states; the counts stay 1 171 beam hits and 23 events, 142 blasts, 139 hits and 131 events. The rotating
 section's place moved by exactly that 0.53 m in every pose recorded; its turns, its bases and the other ships are as they were. Recorded with
 M10-T141's command above, for each of the three tests.
+
+**M10-T239 re-recorded `beam_landing`, `blast_landing`, and `capital_rotors` for the Omega alone**: the lamps over its names stand on longer
+arms, which moved the ship's middle by 2.7 cm. What moved: the points hits land at and the hulls' end states; the counts stay 1 171 beam hits and
+23 events, 142 blasts, 139 hits and 131 events. In `capital_rotors` only the Omega's rotating section moved, by no more than 2.7 cm in any pose. With the
+Omega and the Nova as they were before, the same code matches the earlier recordings. Recorded with M10-T141's command above, for each of the
+three tests.
