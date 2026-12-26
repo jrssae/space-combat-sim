@@ -398,3 +398,9 @@ slows and goes through bow first, so among the bench's 1 000 rocks its Omegas fl
 30 s (mines set off 8 → 0, gun shots 1 348 → 1 505, the other counts within 10 %; the commit before gives the old counts). The mines are not at
 fault: before that task seeds 2 and 3 set off none either, and after it seed 4 sets off 6. The new recording: 1 226, 331, 1 490, 3 654, 88, 425, 6.
 Run with M10-T45's command above.
+
+**M10-T130 re-recorded the native entries of the fights with raiders in them** (the raider is drawn from its own model since then, so its hit
+volumes, muzzles, and mass moved; with the old raider in the same code every entry matched as it was). Run with M10-T152's command above, without
+`weapon_rows_battle`, which did not move. What moved (old → new): `beam_landing` 22 → 23 events; `brain_tolerance` native hits furball 681, 722, 572 →
+656, 754, 549, spread 718, 646, 530 → 699, 667, 540; `flight_parity_fight` 310 → 327 hits at 30 s; in `blast_landing`, `bolt_rows`, `core_state`, `driver_step`, and
+`row_commands` only digests, with the counts as before.
