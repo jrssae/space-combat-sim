@@ -12,11 +12,9 @@ extends CommsOrders
 ##
 ## **Whose hit it is:** each shot his trigger fires is noted as it leaves (`StandingShots`). A turret that fires by itself does not count.
 ##
-## Console: provider and command `standing`.
+## Console: provider and command `standing` (`StandingConsole`).
 
 const SIDE: StringName = &"player_side"
-const PROVIDER: StringName = &"standing"
-const COMMANDS: Array[StringName] = [&"info", &"on", &"off", &"warn", &"hostile", &"clear"]
 const CRAFT_CAPITAL: String = "capital"
 const CRAFT_FIGHTER: String = "fighter"
 const CRAFT_CIVILIAN: String = "civilian"
@@ -49,6 +47,7 @@ var _look_in_s: float = 0.0
 var _with_him: Dictionary[Object, bool] = {}  # Combatant or CapitalShip that flies for his side with him
 var _done_with: Dictionary[int, bool] = {}  # ships of no side that have called him hostile
 var _scrambled: bool = false
+var _console: StandingConsole = null
 
 
 func _ready() -> void:
@@ -58,7 +57,8 @@ func _ready() -> void:
 	Damageable.watcher = _on_hit
 	if services.ships != null:
 		services.ships.acquired.connect(_on_acquired)
-	_register_console()
+	_console = StandingConsole.new(self)
+	_console.register()
 
 
 func _exit_tree() -> void:
@@ -560,52 +560,3 @@ func _put(case: String, speaker: StringName, craft: String, people: String, ship
 # What others call his ship: its class, without what the menu adds in brackets.
 func _his_ship() -> String:
 	return FreeFlightShips.display_name(services.player_type()).get_slice(" (", 0)
-
-
-# --- console -----------------------------------------------------------------------------------------------------------
-
-
-func _register_console() -> void:
-	DebugConsole.registry.register_provider(PROVIDER, ConsoleVars.new({
-		&"on": {"get": func() -> bool: return is_on(), "doc": "Hits on ships that are not his enemies count"},
-		&"side": {"get": func() -> String: return String(own_side()), "doc": "The side he flies for"},
-		&"warned": {"get": func() -> String: return _names_of(&"warned"), "doc": "Factions that warned him for an attack"},
-		&"hostile": {"get": func() -> String: return _names_of(&""), "doc": "Factions that turned on him"},
-		&"renegade": {"get": func() -> bool: return is_renegade(), "doc": "The Earth Alliance is among them"},
-		&"attacks": {"get": func() -> int: return attacks, "doc": "Hits on the ship he had selected"},
-		&"accidents": {"get": func() -> int: return accidents, "doc": "Accidents counted"},
-		&"fights": {"get": func() -> String: return ", ".join(fights.going()) if not fights.going().is_empty() else "none",
-				"doc": "Fights going on that are not his"},
-		&"last_line": {"get": func() -> String: return last_line if not last_line.is_empty() else "none", "doc": "The last call"},
-	}), self)
-	DebugConsole.registry.register_command(ConsoleCommand.new(PROVIDER,
-			"How the factions stand to the player: info, on, off, clear, warn <faction>, hostile <faction>",
-			[ConsoleArg.enum_optional(&"action", COMMANDS, &"info"), ConsoleArg.string_optional(&"faction", "")]), _cmd, self)
-
-
-# The factions that stand to him as `standing`, or ("") those that turned on him.
-func _names_of(standing: StringName) -> String:
-	var out := PackedStringArray()
-	for faction: StringName in (foes() if standing.is_empty() else Factions.table().ids()):
-		if standing.is_empty() or standing_of(faction) == standing:
-			out.append(String(faction))
-	return ", ".join(out) if not out.is_empty() else "none"
-
-
-func _cmd(args: Dictionary) -> ConsoleResult:
-	var faction := StringName(String(args[&"faction"]).strip_edges())
-	match StringName(args[&"action"]):
-		&"on", &"off":
-			on = StringName(args[&"action"]) == &"on"
-		&"clear":
-			clear()
-		&"warn":
-			if not Factions.is_known(faction):
-				return ConsoleResult.failure("standing warn <faction>")
-			rule.warn(faction, SimClock.now())
-		&"hostile":
-			var why: String = turn(faction)
-			if not why.is_empty():
-				return ConsoleResult.failure(why)
-	return ConsoleResult.line("standing %s, side %s; warned: %s; hostile: %s%s" % ["on" if is_on() else "off", own_side(),
-			_names_of(&"warned"), _names_of(&""), "; renegade" if is_renegade() else ""])
