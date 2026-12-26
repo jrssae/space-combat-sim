@@ -21,7 +21,8 @@ func register(sim_core: Object, body_id: int, ship_name: String, rotors: Array[C
 	core.set_surface_owner(body_id, 0, false)
 	_check_volume_count(CapitalSections.HULL, body_id, ship_name)
 	for rotor: CapitalRotor in rotors:
-		# No spin in the core: a ram on the rotor takes the rotor's own motion (the hull's) instead of its skin's turn alone.
+		# No spin in the core: a ram on the rotor takes the rotor's own motion (the hull's) instead of its skin's turn alone. The
+		# pilots learn from the rotors' rows that it goes round (`Surface::turns`).
 		core.set_surface(rotor.get_instance_id(), rotor.packed_volumes, rotor.packed_hulls, 0.0)
 		core.set_surface_owner(rotor.get_instance_id(), body_id, false)
 		_check_volume_count(rotor.piece_name, rotor.get_instance_id(), ship_name)

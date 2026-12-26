@@ -761,7 +761,7 @@ impl FormationState {
             if tick.rows.surface(j).is_none() {
                 continue;
             }
-            let c_velocity = tick.rows.velocities[j];
+            let c_velocity = tick.rows.moves_at(j);
             let w = sub(out, c_velocity);
             let speed = f64::from(length(w));
             if speed <= Self::HOLD_MATCHED_MPS {

@@ -41,6 +41,7 @@ impl ScsSimCore {
             })
             .collect(),
         );
+        self.mark_turning(ship);
         true
     }
 
@@ -91,6 +92,19 @@ impl ScsSimCore {
     fn capital_set_rotor_spin(&mut self, ship: i64, index: i64, spin: f64) {
         if let (Ok(index), true) = (usize::try_from(index), spin.is_finite()) {
             self.rotors.spin(ship, index, spin);
+            self.mark_turning(ship);
+        }
+    }
+
+    // Says of each piece of `ship` whether it goes round (`Surface::turns`), so pilots keep off all of the ring it sweeps.
+    fn mark_turning(&mut self, ship: i64) {
+        for r in self.rotors.of(ship) {
+            let turns = r.spin != 0.0 && r.stand.is_none() && r.swing.is_none() && r.axis.z.abs() > 0.999;
+            if self.surfaces.get(&r.body).is_some_and(|held| held.turns != turns)
+                && let Some(held) = std::sync::Arc::make_mut(&mut self.surfaces).get_mut(&r.body)
+            {
+                std::sync::Arc::make_mut(held).turns = turns;
+            }
         }
     }
 

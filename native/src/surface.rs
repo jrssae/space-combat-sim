@@ -76,6 +76,7 @@ pub fn from_packed(packed: &[f64], spin_rad_s: f64) -> Surface {
         reach: volumes.iter().map(|v| len3(v.centre) + v.reach).fold(0.0, f64::max),
         port: false,
         named_by: 0,
+        turns: false,
         volumes,
         hulls: Vec::new(),
         spin_rad_s: if spin_rad_s.is_finite() {
@@ -265,7 +266,7 @@ fn way_out(volumes: &[SurfaceVolume], r: f64, z: f64, grow: f64) -> Option<Way> 
 #[cfg(test)]
 pub fn nearest_to_avoid(rows: &Rows, j: usize, p: Vector3, gap: f64) -> Option<(Vector3, f64)> {
     let s = rows.surface(j)?;
-    if s.spin_rad_s == 0.0 {
+    if !s.sweeps() {
         return nearest_of_row(rows, j, p);
     }
     let mut best: Option<(Vector3, f64)> = None;
@@ -724,7 +725,7 @@ pub fn path_entry(rows: &Rows, j: usize, p: Vector3, v: Vector3, horizon_s: f64,
     let d = scale3(into_body(basis, Vector3::ZERO, v), horizon_s);
     let mut best: Option<(f64, V)> = None;
     for v in &s.volumes {
-        let hit = if s.spin_rad_s != 0.0 {
+        let hit = if s.sweeps() {
             ring_entry(v.swept, a, d, inflate)
         } else if segment_point_distance(a, add3(a, d), v.centre) > v.reach + inflate * 1.8 {
             None

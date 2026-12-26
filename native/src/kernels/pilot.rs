@@ -115,7 +115,7 @@ pub fn avoid_keeping_off(
         .filter(|&j| (exempt_id == 0 || rows.ids[j] != exempt_id) && !rows.is_nav(j))
         .chain(statics.iter().filter_map(|&r| row(rows, r)));
     for j in listed {
-        let c_velocity = rows.velocities[j];
+        let c_velocity = rows.moves_at(j);
         if let Some(surface) = rows.surface(j) {
             hull_seen = true;
             // A big hull: each of its volumes near enough to matter is a threat at its nearest point, so a
@@ -160,7 +160,7 @@ pub fn avoid_keeping_off(
                     urgent = urgent || hurry;
                 }
             };
-            if surface.spin_rad_s != 0.0 {
+            if surface.sweeps() {
                 surface::near_swept(rows, j, ship.position, within, 2.0 * reach, &mut meet);
             } else {
                 surface::near_volumes(rows, j, ship.position, within, &mut meet);
@@ -308,7 +308,7 @@ fn skin_points(
             nearest = Some((near, d));
         }
     };
-    if rows.surface(j).is_some_and(|s| s.spin_rad_s != 0.0) {
+    if rows.surface(j).is_some_and(|s| s.sweeps()) {
         surface::near_swept(rows, j, ship.position, look, 2.0 * reach, &mut consider);
     } else {
         surface::near_volumes(rows, j, ship.position, look, &mut consider);

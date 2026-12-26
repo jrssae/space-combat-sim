@@ -28,6 +28,7 @@ impl ScsSimCore {
         if let Some(had) = self.surfaces.get(&body_id) {
             made.port = had.port;
             made.named_by = had.named_by;
+            made.turns = had.turns;
         }
         Arc::make_mut(&mut self.surfaces).insert(body_id, Arc::new(made));
         self.touch(body_id);

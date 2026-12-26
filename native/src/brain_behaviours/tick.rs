@@ -220,7 +220,7 @@ impl Tick<'_> {
                 self.rows.velocities[j],
                 surface::surface_velocity(&self.rows.bases[j], self.rows.positions[j], s.spin_rad_s, at),
             ),
-            _ => self.rows.velocities[j],
+            _ => self.rows.moves_at(j),
         }
     }
 

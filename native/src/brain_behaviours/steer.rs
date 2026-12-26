@@ -121,7 +121,7 @@ pub(super) fn detour_round(
     } else {
         [round[0] * speed, round[1] * speed, along]
     };
-    Some(add(surface::from_body(basis, Vector3::ZERO, v), tick.rows.velocities[j]))
+    Some(add(surface::from_body(basis, Vector3::ZERO, v), tick.rows.moves_at(j)))
 }
 
 /// A goal more than 135 degrees round a hull from the ship is on its far side (the cosine short of the opposite point).
@@ -188,7 +188,7 @@ pub(super) fn stop_short(tick: &Tick, ship: &Ship, v: Vector3) -> Vector3 {
         if tick.rows.radii[j] <= ship.radius {
             continue;
         }
-        let hull_v = tick.rows.velocities[j];
+        let hull_v = tick.rows.moves_at(j);
         let speed = f64::from(length(sub(out, hull_v))).max(f64::from(length(sub(tick.p.velocity, hull_v))));
         let look = keep + speed * turn_s + speed * speed / (2.0 * a);
         // A bound first: the skin is never nearer than the centre less the hull's radius.
@@ -208,7 +208,7 @@ pub(super) fn stop_short(tick: &Tick, ship: &Ship, v: Vector3) -> Vector3 {
                 out = add(out, scale(n, (closing - most) as f32));
             }
         };
-        if s.spin_rad_s != 0.0 {
+        if s.sweeps() {
             surface::near_swept(tick.rows, j, at, look, 2.0 * keep, &mut cut);
         } else {
             surface::near_volumes(tick.rows, j, at, look, &mut cut);
