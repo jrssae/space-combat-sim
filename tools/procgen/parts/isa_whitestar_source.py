@@ -36,7 +36,7 @@ LENGTH_M = 268.0
 HULL, FITTINGS, LIGHTS = "Main_Hull", "Accessory_Parts", "Emission_Parts"
 FIRST = {HULL: 0, FITTINGS: 100, LIGHTS: 3000}  # the number of each mesh's first shell
 MIRRORED = {8: 22, 12: 19, 13: 20, 3: 26, 4: 27, 1: 24, 2: 25, 6: 23, 11: 21, 17: 18}  # port shells and their starboard twins
-BOTH_SIDES = (719, 761, 121, 148, 1373, 1400, 502, 857)  # thin open plates of machinery that show their backs
+BOTH_SIDES = (719, 761, 121, 148, 1373, 1400, 502, 857, 453, 973)  # thin open plates of machinery that show their backs
 CREASE_DEG = {HULL: 48.0, FITTINGS: 34.0, LIGHTS: 30.0}  # faces that meet at more than this are shaded apart
 CANOPY, NOTCH = 7, np.array([(5.8, 16.1, 87.0), (8.3, 18.0, 91.5)])  # the canopy's shell, and the box round a side lamp (starboard)
 REACH_M = 1.5  # how far from a thinned corner the model's own normal is looked for
@@ -176,6 +176,50 @@ def _with_model_normals(tris: np.ndarray, shell: np.ndarray) -> np.ndarray:
     return corners.reshape(-1, 3, 6)
 
 
+# The clear covers of the belly's and the tail's lamps: how deep the lamps lie under each, and how squarely a face must look out (a
+# cosine) to be its outer face and not its edge.
+BEDS = {754: (0.4, 0.5), 799: (0.36, 0.7), 712: (0.36, 0.7), 800: (0.26, 0.7), 623: (0.26, 0.7)}
+BED_WIDER_M, BED_TOP_M = 0.12, 0.04
+BED_FROM_X = 2.9  # the casings beside the lower engine are one thin wall here: the beds at the sides end short of it
+
+
+def beds() -> list[np.ndarray]:
+    """The beds of the lamps set into the belly and the tail: the skin's holes are as wide as the model's clear covers, which are not
+    drawn, so round the smaller lamps one looked into the ship. Each is the cover's outer face, sunk behind the lamps, and a wall up to
+    the skin, both a little wider than the hole."""
+    m, out = model(), []
+    around = m.tris[m.shell == 5]
+    facing = np.cross(around[:, 1] - around[:, 0], around[:, 2] - around[:, 0])
+    facing /= np.maximum(np.linalg.norm(facing, axis=1), 1e-12)[:, None]
+    for cover, (deep, square) in BEDS.items():
+        faces = m.tris[m.shell == cover]
+        normal = np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0])
+        near = np.argsort(((faces.mean(axis=1)[:, None] - around.mean(axis=1)[None]) ** 2).sum(axis=2), axis=1, kind="stable")[:, :40]
+        outward = facing[near].mean(axis=1)
+        points, sheet = stl_clean.welded(faces[(normal * outward).sum(axis=1) > square * np.linalg.norm(normal, axis=1) * np.linalg.norm(outward, axis=1)])
+        corner = np.zeros_like(points)
+        flat = np.cross(points[sheet[:, 1]] - points[sheet[:, 0]], points[sheet[:, 2]] - points[sheet[:, 0]])
+        for k in range(3):
+            np.add.at(corner, sheet[:, k], flat)
+        corner /= np.maximum(np.linalg.norm(corner, axis=1), 1e-12)[:, None]
+        edges = {(a, b) for f in sheet.tolist() for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0]))}
+        rim = [(a, b) for a, b in sorted(edges) if (b, a) not in edges]
+        aside = np.zeros_like(points)
+        for a, b in rim:
+            way = np.cross(points[b] - points[a], corner[a] + corner[b])
+            aside[[a, b]] += way / max(float(np.linalg.norm(way)), 1e-12)
+        aside /= np.maximum(np.linalg.norm(aside, axis=1), 1e-12)[:, None]
+        wide = points + BED_WIDER_M * aside
+        top, floor = wide - BED_TOP_M * corner, wide - deep * corner
+        side = np.sign(points[:, 0].mean().round(1))
+        if side:
+            for part in (top, floor):
+                part[:, 0] = side * np.maximum(side * part[:, 0], BED_FROM_X)
+        wall = [t for a, b in rim for t in ((floor[a], top[b], floor[b]), (floor[a], top[a], top[b]))]
+        out.append(skin(np.concatenate([floor[sheet], np.array(wall)]), CREASE_DEG[LIGHTS]))
+    return out
+
+
 SHARED_PLANE = (298, 928)  # two casings in the mouth whose tops lie in one plane with their neighbors'
 
 
@@ -218,5 +262,5 @@ def material_of(shell: int) -> str:
     return str(m.material[np.flatnonzero(m.shell == shell)[0]])
 
 
-__all__ = ["CREASE_DEG", "DATA", "ENGINE", "FITTINGS", "FOLDER", "GLASS", "HULL", "LAMP", "LENGTH_M", "LIGHTS", "MIRRORED", "MODEL_FILE", "PARTS", "WINDOW", "Model",
+__all__ = ["CREASE_DEG", "DATA", "ENGINE", "FITTINGS", "FOLDER", "GLASS", "HULL", "LAMP", "LENGTH_M", "LIGHTS", "MIRRORED", "MODEL_FILE", "PARTS", "WINDOW", "Model", "beds",
            "in_sight", "material_of", "missing", "model", "shells", "skin", "soups", "table", "thinned"]

@@ -178,6 +178,17 @@ class WhiteStarBuildTests(unittest.TestCase):
         self.assertEqual(hull_gates.flicker_scan({"LOD0": near, "far": far}), {"LOD0": [], "far": []})
 
 
+def _met(origin: np.ndarray, way: np.ndarray, tris: np.ndarray) -> np.ndarray:
+    """Those of `tris` that the ray from `origin` along `way` meets, as (how far in lengths of `way`, 1 from the front or -1 from behind)."""
+    a, e, f = tris[:, 0], tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
+    p, q = np.cross(way, f), origin - a
+    det = (e * p).sum(axis=1)
+    side, det = np.sign(det), np.where(np.abs(det) > 1e-12, det, np.inf)
+    r = np.cross(q, e)
+    u, v, t = (q * p).sum(axis=1) / det, (r @ way) / det, (f * r).sum(axis=1) / det
+    return np.stack([t, side], axis=1)[(u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (t > 0.0)]
+
+
 class WhiteStarLayoutTests(unittest.TestCase):
     def test_the_spec_has_no_problems(self) -> None:
         self.assertEqual(cap.problems(star.spec()), [])
@@ -193,6 +204,43 @@ class WhiteStarLayoutTests(unittest.TestCase):
             self.assertAlmostEqual(ratio, 1.0, delta=0.01, msg=side)
         for view, missing in {"side": ("fin",), "front": ("wing",), "top": ("wing",)}.items():
             self.assertLess(score(*missing).views[view].iou, MIN_IOU - CONTROL_MARGIN, f"the {view} view must see what is missing")
+
+    def test_every_lamp_of_the_belly_and_the_tail_lies_over_a_bed_wider_than_its_hole(self) -> None:
+        """The skin's holes are wider than the lamps: without a bed one looks into the ship round them."""
+        m = source.model()
+        for cover, bed in zip(source.BEDS, source.beds(), strict=True):
+            glass = m.tris[m.shell == cover]
+            lo, hi = glass.min(axis=(0, 1)), glass.max(axis=(0, 1))
+            self.assertTrue((bed[..., :3].min(axis=(0, 1)) < lo + 0.05)[[0, 2]].all() and (bed[..., :3].max(axis=(0, 1)) > hi - 0.05)[[0, 2]].all(), cover)
+            corner, normal = bed[..., :3], np.cross(bed[:, 1, :3] - bed[:, 0, :3], bed[:, 2, :3] - bed[:, 0, :3])
+            normal /= np.linalg.norm(normal, axis=1)[:, None]
+            lamps = [k for k in np.unique(m.shell[m.mesh == source.LIGHTS]) if ((p := m.tris[m.shell == k].mean(axis=(0, 1))) > lo - 0.4).all() and (p < hi + 0.4).all()]
+            self.assertTrue(lamps, cover)
+            for lamp in lamps:
+                for p in m.tris[m.shell == lamp].reshape(-1, 3):
+                    nearest = np.linalg.norm(corner.mean(axis=1) - p, axis=1).argmin()
+                    self.assertGreater(float((p - corner[nearest, 0]) @ normal[nearest]), 0.0, f"lamp {lamp} stands in front of the bed of {cover}")
+                for face in m.tris[m.shell == lamp]:
+                    middle, way = face.mean(axis=0), np.cross(face[1] - face[0], face[2] - face[0])
+                    out = normal[np.linalg.norm(corner.mean(axis=1) - middle, axis=1).argmin()]
+                    if way @ out > 0.7 * np.linalg.norm(way):  # its front, not its rim
+                        self.assertEqual(len(_met(middle, way, corner)), 0, f"the bed of {cover} covers lamp {lamp}")
+
+    def test_no_bed_of_a_lamp_comes_out_through_a_wall_of_the_hull(self) -> None:
+        """It may end inside a solid plate, but never leave one, nor go through the skin from within."""
+        m = source.model()
+        hull = m.tris[(m.mesh != source.LIGHTS) & ~np.isin(m.shell, list(source.BEDS))]
+        for cover, bed in zip(source.BEDS, source.beds(), strict=True):
+            glass = m.tris[m.shell == cover]
+            lo, hi = glass.min(axis=(0, 1)) - 1.0, glass.max(axis=(0, 1)) + 1.0
+            around = hull[((hull.min(axis=1) < hi) & (hull.max(axis=1) > lo)).all(axis=1)]
+            shells = [m.tris[m.shell == k] for k in np.unique(m.shell[m.mesh == source.LIGHTS])]
+            lamp = np.concatenate([t for t in shells if ((p := t.mean(axis=(0, 1))) > lo + 0.6).all() and (p < hi - 0.6).all()]).reshape(-1, 3)
+            for p in np.unique(bed[..., :3].reshape(-1, 3).round(4), axis=0):
+                start = lamp[np.linalg.norm(lamp - p, axis=1).argmin()]
+                start = start + 0.05 * (lamp.mean(axis=0) - start)
+                met = _met(start, p - start, around)
+                self.assertFalse(((met[:, 0] < 0.999) & (met[:, 1] < 0.0)).any(), f"the bed of {cover} at {p}")
 
     def test_registered_and_its_source_is_fetched(self) -> None:
         self.assertEqual(source.missing(), "", "the model is in git under LFS: CI's jobs fetch it")

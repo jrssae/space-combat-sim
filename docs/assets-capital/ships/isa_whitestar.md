@@ -26,11 +26,11 @@
 | Bay | mouth z 174, x ±4.85, y -2.6 to 7.35, 34 m deep | our hall: ribs, deck, machines, lamps, back wall |
 | Bay door | the tail's own skin over the mouth | uncut while shut; three pieces that part at the tail's tip as it opens (below) |
 
-Left out: the clear covers over the lamps (they hid the light) and the "5" badges of the show's hull.
+Left out: the clear covers over the lamps (they hid the light; under the belly's and the tail's a bed closes the skin round the lamps, `source.beds`) and the "5" badges of the show's hull.
 
 ## Budgets
 
-59.2 k triangles (class 60 k), one 4096 atlas at 0.127 m a texel, 56 MB (low set 16); far mesh 4.3 k from 2.1 km.
+59.8 k triangles (class 60 k, so nearly full), one 4096 atlas at 0.127 m a texel, 56 MB (low set 16); far mesh 4.3 k from 2.1 km.
 The bay door's plates are on top of that: 9.3 k triangles, drawn only while the door is not shut, on a 1024 atlas (3.5 MB, always on the card).
 Collision: 360 shapes, 0.999 of the skin covered.
 

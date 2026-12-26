@@ -16,7 +16,7 @@ BUILT = Path(__file__).resolve().parents[3] / "assets" / "generated"
 STILL_OPEN = {
     "brakiri_bokmai", "centauri_brezebel", "centauri_primus", "centauri_vorchan", "centauri_vorchan_ii",
     "drazi_stormfalcon", "drazi_warbird", "ea_asimov",
-    "isa_victory", "isa_victory_turret", "isa_whitestar", "maintenance_bot", "minbari_sharlin",
+    "isa_victory", "isa_victory_turret", "maintenance_bot", "minbari_sharlin",
     "narn_transport", "raider_strike_carrier", "saturn_3_freighter", "saturn_4_tanker", "saturn_4_transport",
     "saturn_8_tanker", "saturn_8_transport", "starfury_aurora",
 }

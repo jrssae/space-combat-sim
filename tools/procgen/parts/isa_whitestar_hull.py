@@ -338,6 +338,9 @@ def regions() -> dict[str, Region]:
             add(_key(part, side), mine[parts == part], "hull")
     for soup in lamp_rows():
         add_light(soup, "wing_light")
+    for soup in source.beds():
+        middle = soup[..., :3].mean(axis=(0, 1))
+        add("belly" if middle[2] < CORE_Z else "tail", soup, "skirt")
     strip = opening_strip()
     for side in (1.0, -1.0):
         add(_key("wing_lower", side), strip[np.sign(strip[..., 0].mean(axis=1)) == side], "wing_light")
