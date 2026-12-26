@@ -96,8 +96,12 @@ func _follow() -> void:
 	var transits: VortexTransits = VortexTransits.of(_recovery.get_parent())
 	for ship: Variant in _after.keys():
 		var leader: Variant = _after[ship]
-		if not is_instance_valid(ship) or not is_instance_valid(leader) or JumpCapability.is_destroyed(leader as Node):
+		if not is_instance_valid(ship) or JumpCapability.is_destroyed(ship as Node):
 			_after.erase(ship)
+			continue
+		if not is_instance_valid(leader) or JumpCapability.is_destroyed(leader as Node):
+			_after.erase(ship)
+			_away[ship as CapitalShip] = true  # nobody to come out behind: it comes back by itself
 			continue
 		var ahead := leader as CapitalShip
 		if not ahead.is_visible_in_tree() or transits != null and transits.is_passing(ahead):

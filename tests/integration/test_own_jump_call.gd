@@ -215,6 +215,29 @@ func test_a_respawn_forgets_nobody_in_the_funnel(who: String = use_parameters(["
 	assert_engine_error_count(0)
 
 
+# The ship they followed is lost while they are away: they come back by themselves.
+func test_allies_whose_leader_is_lost_come_back() -> void:
+	await _start(&"ea_omega")
+	var brains: CapitalBrains = CapitalBrains.of(main.world)
+	var allies: Array[CapitalShip] = []
+	for k: int in 2:
+		var ally: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "ALLY %d" % k, main.world.rest_velocity())
+		var place: Transform3D = cap.global_transform * Transform3D(Basis.IDENTITY, Vector3([-9000.0, 9000.0][k], 0.0, 0.0))
+		main.world.spawn(ally, main.world.to_universe(place.origin), place.basis)
+		allies.append(ally)
+	await _ticks(5)
+	assert_true(_exec("shipcmd jump open").ok)
+	assert_true(await _fly(150.0, func() -> bool: return allies.all(func(ally: CapitalShip) -> bool: return not FleetGroup.is_in_play(ally))), "both are through")
+	DebugConsole.flags.invulnerable = false
+	assert_true(cap.damageable.kill())
+	for ally: CapitalShip in allies:
+		ally.jump_drive.charge()
+	assert_true(await _fly(60.0, func() -> bool: return allies.all(FleetGroup.is_in_play)), "both are back")
+	for ally: CapitalShip in allies:
+		assert_false(JumpCapability.is_destroyed(ally))
+		assert_false(brains.calls.follows(ally))
+
+
 func test_an_ally_with_no_lane_goes_by_its_own_point_and_comes_out_behind_the_ship() -> void:
 	await _start(&"ea_omega")
 	var ally: CapitalShip = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "ALLY", main.world.rest_velocity())
