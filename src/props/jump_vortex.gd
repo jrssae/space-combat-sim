@@ -87,6 +87,8 @@ var waits_for_opener: bool = false
 ## Every ship coming out of it keeps its speed until it is this far past the mouth, m: the longest one's stern is out then, so ships in
 ## rows keep their distance as they slow down.
 var run_out_m: float = 0.0
+## The one speed at which they come out (`JumpPassageRules.exit_mps`), set as the first does, m/s; 0 before.
+var exit_mps: float = 0.0
 ## How long it may stay open at most, s (INF: as long as it is kept open); the next opening clears it.
 var limit_s: float = INF
 ## Sim time until which it is held for the ships that leave with its opener (`JumpShare`), its opener through or not (-1: none).
@@ -274,6 +276,7 @@ func open(p_direction: Direction, hold_s: float = VortexTiming.DEFAULT_HOLD_S, l
 	hold_range_m = 0.0
 	waits_for_opener = false
 	run_out_m = 0.0
+	exit_mps = 0.0
 	veil = 0.0
 	limit_s = INF
 	fleet_until_s = -1.0

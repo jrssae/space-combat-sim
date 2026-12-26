@@ -355,6 +355,7 @@ func _start(body: RigidBody3D, vortex: JumpVortex, kind: VortexPassage.Kind) -> 
 	p.half_length_m = (body as CapitalBody).half_extents().z if body is CapitalBody else p.bounding_radius_m
 	if body is CapitalShip:
 		p.hull = VortexHull.of_capital(body as CapitalShip, vortex.fit)
+		p.half_length_m = maxf(p.half_length_m, p.hull.reach_m())
 		p.closes_in = vortex.limit_s < INF and body != vortex.opener
 	p.take_hold(false)
 	for other: VortexPassage in _passages:
@@ -398,7 +399,9 @@ func _emerge(p: VortexPassage, frame: Transform3D) -> void:
 	if p.closes_in:
 		start = Vector3(p.lateral.x, p.lateral.y, 0.0) * _scale_at(p, start) + Vector3(0.0, 0.0, start.z)
 	var out: Vector3 = VortexTransit.arrival_exit(fit, Vector2(start.x, start.y) if p.closes_in else p.lateral) - start
-	p.speed_mps = JumpPassageRules.EXIT_MPS
+	if p.vortex.exit_mps <= 0.0:
+		p.vortex.exit_mps = JumpPassageRules.exit_mps(out.length() + p.vortex.run_out_m, p.vortex.left_s())
+	p.speed_mps = p.vortex.exit_mps
 	p.limit_s = p.age_s + STALL_FACTOR * (out.length() + p.vortex.run_out_m) / maxf(p.speed_mps, 1.0)
 	p.emerged = true
 	VortexCover.show(p.body_id)
@@ -480,7 +483,7 @@ func _come_clear(p: VortexPassage) -> void:
 # One tick of a ship that is clear of the mouth, on its way down to the speed it flies on with.
 func _slow_down(p: VortexPassage, delta: float) -> void:
 	p.clear_s += delta
-	p.body.linear_velocity = _rest() + JumpPassageRules.leaving_velocity(p.out, p.exit_velocity_rel, p.clear_s)
+	p.body.linear_velocity = _rest() + JumpPassageRules.leaving_velocity(p.out, p.exit_velocity_rel, p.clear_s, p.speed_mps)
 	if p.stern_first:
 		p.body.angular_velocity = Vector3.ZERO
 	if p.clear_s >= JumpPassageRules.BRAKE_S:

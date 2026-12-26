@@ -64,6 +64,14 @@ static func of_capital(ship: CapitalShip, fit: VortexFit) -> VortexHull:
 	return _known[key]
 
 
+## How far it reaches from its middle along its length, m: more than half of it for a hull whose middle is not halfway.
+func reach_m() -> float:
+	var most: float = 0.0
+	for at: float in along:
+		most = maxf(most, absf(at))
+	return most
+
+
 ## The largest scale up to `most` at which all of it stands inside `shape`, its middle at `at` in the vortex's frame, its stern
 ## pointing down the funnel (`astern` 1) or out of it (-1); 0 when its middle is outside already.
 func largest(shape: VortexShape, at: Vector3, aspect: float, astern: float, most: float) -> float:
