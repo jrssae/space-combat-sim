@@ -2,7 +2,8 @@
 sections, painted by part (``parts/minbari_sharlin_paint.py``), with a collision hull round each piece of them.
 
 The model is one shell of six lobes and the webs between them, with fins, vanes, pods and stalks pushed into it. The shell is cut into a
-fore and an aft half and a hangar on each side, between faces, so nothing of it is drawn twice.
+fore and an aft half, between faces, so nothing of it is drawn twice. The docking bay in the bow plate and its rim are a section of their own
+(``parts/minbari_sharlin_halls.py``).
 
 Authored frame: x to starboard, y up from the box's middle, z aft from the foremost stalk's tip; meters.
 """
@@ -27,12 +28,11 @@ from .minbari_sharlin_charts import charted
 
 FAR = 1.0e4
 CORE_AFT_Z = 660.0  # the fore and the aft half of the shell meet here
-HANGAR = ((84.0, -138.0, 780.0), (215.0, -78.0, 936.0))  # the web round a side's two openings: its low and high corner, starboard
 
 # Each part's section and base paint. The shell is sorted by place (:func:`_shell_keys`).
 SECTION = {"bow": "bow", "stalk_1": "bow", "stalk_2": "bow", "stalk_3": "bow", "stalk_4": "bow", "neck": "bridge", "dish": "bridge", "stalk_8": "reactor", "tail": "tail", "spar": "reactor", "rib": "core",
-           "dorsal_fin": "dorsal", "dorsal_blade": "dorsal", "hall": "bay", "side_vane": "side_vane", "aft_vane": "aft_vane", "ventral_fin": "ventral", "ventral_blade": "ventral", "pod": "ventral"}  # fmt: skip
-SIDED_SECTIONS = ("bay", "side_vane", "aft_vane", "ventral")
+           "dorsal_fin": "dorsal", "dorsal_blade": "dorsal", "hall": "bay", "mouth": "bay", "side_vane": "side_vane", "aft_vane": "aft_vane", "ventral_fin": "ventral", "ventral_blade": "ventral", "pod": "ventral"}  # fmt: skip
+SIDED_SECTIONS = ("side_vane", "aft_vane", "ventral")
 BASE = {"rib": "rib", "tail": "vane", "side_vane": "vane", "aft_vane": "vane", "dish": "steel", "neck": "steel", "pod": "pod", "spar": "steel", "bow": "collar", "plate": "collar", "drive": "hollow", "slots": "hollow",
         **{f"stalk_{k}": "steel" for k in (1, 2, 3, 4, 8)}}  # fmt: skip
 FITTINGS = ("stalk", "neck", "dish", "bow")
@@ -53,14 +53,7 @@ class Region(NamedTuple):
 
 def _shell_keys(soup: np.ndarray) -> np.ndarray:
     """The module each face of the shell belongs to."""
-    c = soup[..., :3].mean(axis=1)
-    key = np.where(c[:, 2] < CORE_AFT_Z, "shell_fore", "shell_aft").astype(object)
-    lo, hi = np.array(HANGAR)
-    q = np.column_stack([np.abs(c[:, 0]), c[:, 1], c[:, 2]])
-    side = ((q > lo) & (q < hi)).all(axis=1) & (paint.on_lobe(c, c)[0] < 0)
-    key[side & (c[:, 0] > 0.0)] = "hangar_r"
-    key[side & (c[:, 0] < 0.0)] = "hangar_l"
-    return key
+    return np.where(soup[..., 2].mean(axis=1) < CORE_AFT_Z, "shell_fore", "shell_aft").astype(object)
 
 
 @functools.lru_cache(maxsize=1)
@@ -70,8 +63,7 @@ def regions() -> dict[str, Region]:
     for name, soup in source.drawn().items():
         if name == "shell":
             keys, kinds = _shell_keys(soup), patches.kinds()
-            for key in ("shell_fore", "shell_aft", "hangar_r", "hangar_l"):
-                section = {"shell_fore": "core", "shell_aft": "reactor", "hangar_r": "bay_r", "hangar_l": "bay_l"}[key]
+            for key, section in (("shell_fore", "core"), ("shell_aft", "reactor")):
                 out[key] = Region(section, "shell", soup[(keys == key) & (kinds == patches.SHELL)])
             out["plate"] = Region("core", "plate", soup[kinds == patches.PLATE])
             out["drive"] = Region("reactor", "drive", soup[kinds == patches.DRIVE])
@@ -83,35 +75,6 @@ def regions() -> dict[str, Region]:
             out[f"{name[:-2]}_slots{side}" if side else f"{name}_slots"] = Region(section, "slots", soup[dark])
             soup = soup[~dark]
         out[name] = Region(section, part, soup)
-    return out
-
-
-# --- the hangars ----------------------------------------------------------------------------------------------------------------------
-class Bay(NamedTuple):
-    """One hangar opening, starboard: its clear middle (y, z) and size (along the ship, up), where its lip lies and how deep it runs."""
-
-    name: str
-    middle: tuple[float, float]
-    mouth: tuple[float, float]
-    lip_x: float
-    nials: tuple[int, int]  # how many of the ship's 15 it holds, starboard and port
-
-
-# The openings' measured clear insides (docs/assets-capital/ships/minbari_sharlin.md, "Hangars"), as the biggest box a craft may use.
-BAYS = tuple(Bay(f"bay_{name}", halls.OPENINGS[name].middle, halls.OPENINGS[name].clear, 145.0, nials) for name, nials in (("fore", (4, 3)), ("aft", (4, 4))))
-CRAFT, VISITOR = "minbari_nial", "minbari_flyer"
-
-
-def bay_points(side: str) -> list[cp.Hardpoint]:
-    """A side's two hangars: fighters go out and come home along the ship's beam, and flyers put down there too."""
-    turn = 1.0 if side == "_r" else -1.0
-    out = []
-    for bay in BAYS:
-        y, z = bay.middle
-        w, h = bay.mouth
-        deep = bay.lip_x - halls.BACK_X
-        params = {"exit": (turn * bay.lip_x, y - h / 6.0, z), "mouth_m": [w, h], "depth_m": deep, "craft": CRAFT, "capacity": bay.nials[0 if side == "_r" else 1], "berths": 1, "berth_craft": [VISITOR], "visitors": True}
-        out.append(cp.Hardpoint(bay.name + side, cp.BAY, (turn * (bay.lip_x - 0.5 * deep), y - h / 6.0, z), (turn, 0.0, 0.0), (0.0, 1.0, 0.0), params))
     return out
 
 
@@ -134,6 +97,7 @@ def drive_points(module: str) -> list[cp.Hardpoint]:
 LOBE_STEP_M = 118.0  # a lobe's collision hulls are about this long
 LOBE_SIDES = 10
 LID_IN_M = 4.0  # the lids on the lobes' open ends lie so far within the rim
+HALL_END_Z = halls.BACK_Z + 2.0
 HOLLOW_Z = 895.0  # astern of this the webs stand round the drive's open hollow
 
 
@@ -202,12 +166,12 @@ def _off_lobes(faces: np.ndarray) -> np.ndarray:
     return faces[paint.on_lobe(faces[..., :3].mean(axis=1), faces[..., :3].mean(axis=1))[0] < 0]
 
 
-def _in_hangar(cell: np.ndarray) -> bool:
-    """Whether a cell lies where a side's hangars are, whose own hulls leave their openings free."""
-    low, high = np.array(HANGAR)
-    middle = 0.5 * (cell.min(axis=0) + cell.max(axis=0))
-    middle[0] = abs(middle[0])
-    return bool(((middle > low) & (middle < high)).all())
+def _round_hall(faces: np.ndarray) -> list[np.ndarray]:
+    """The webs beside, over and under the docking bay's hall: cells like the others', cut along its box, and none in it."""
+    half, high = halls.HALL[0] + 1.6, halls.HALF_H + 1.6
+    cells = _cells(faces, ((-55.0, -half, half, 55.0), (-270.0, halls.MID_Y - high, halls.MID_Y + high, -100.0, 20.0), ()), 14.0)
+    middle = [0.5 * (c.min(axis=0) + c.max(axis=0)) for c in cells]
+    return [c for c, m in zip(cells, middle, strict=True) if abs(m[0]) > half or abs(m[1] - halls.MID_Y) > high]
 
 
 def _step(lo: float, hi: float, about: float) -> list[float]:
@@ -219,33 +183,30 @@ def _step(lo: float, hi: float, about: float) -> list[float]:
 def hulls_of(key: str, region: Region) -> list[np.ndarray]:
     """The points each collision hull of a module goes round."""
     f, part = region.faces, region.part
-    if part in ("plate", "drive", "slots"):
+    if part in ("plate", "drive", "slots", "mouth"):
         return []  # the shell's and the fins' own hulls go round these too
     if part.endswith("_fin"):
         f = source.drawn()[key]
     if part == "shell":
+        from tools.refview.compare import clip_slab  # noqa: PLC0415
+
         soup = source.drawn()["shell"]
         web = _off_lobes(soup[_shell_keys(soup) == key])
         if key in ("shell_fore", "shell_aft"):
             fore = key == "shell_fore"
             across, up = (-55.0, 55.0), (-270.0, -225.0, -170.0, -100.0, 20.0)
             if fore:
-                return _lobe_hulls(True) + _cells(web, (across, up, _step(300.0, CORE_AFT_Z, 120.0)), 14.0)
-            # Ahead of the drive's hollow the ship is solid but for the hangars; round it the webs are followed, so it stays open.
+                beside, aft = clip_slab(web[..., :3], 2, -FAR, HALL_END_Z), clip_slab(web[..., :3], 2, HALL_END_Z, FAR)
+                return _lobe_hulls(True) + _round_hall(beside) + _cells(aft, (across, up, (0.5 * (HALL_END_Z + CORE_AFT_Z),)), 14.0)
+            # Ahead of the drive's hollow the ship is solid; round it the webs are followed, so it stays open.
             ahead = _cells(web, ((-84.0, 84.0), (-270.0, -235.0, -185.0, -138.0, -78.0, 20.0), (780.0, HOLLOW_Z)), 12.0)
             walls = _cells(web, ((-45.0, 45.0), (-270.0, -190.0, -138.0, -78.0, 20.0, 85.0), (HOLLOW_Z,)), 12.0)
-            solid = [c for c in ahead if c[:, 2].max() <= HOLLOW_Z + 0.1 and not _in_hangar(c)]
+            solid = [c for c in ahead if c[:, 2].max() <= HOLLOW_Z + 0.1]
             return _lobe_hulls(False) + solid + [c for c in walls if c[:, 2].min() >= HOLLOW_Z - 0.1]
-        lo_y, hi_y = -121.0, -91.0
-        gaps = [(794.0, 830.0), (870.0, 916.0)]
-        cells = _cells(web, ((), (lo_y, hi_y), [v for g in gaps for v in g]), 4.0)
-        middle = [0.5 * (c.min(axis=0) + c.max(axis=0)) for c in cells]
-        open_ = [any(lo_y < m[1] < hi_y and a < m[2] < b for a, b in gaps) for m in middle]
-        return [c for c, gone in zip(cells, open_, strict=True) if not gone]
     if part == "hall":
-        turn = 1.0 if key.endswith("_r") else -1.0
-        back = np.array([[turn * x, y, z] for x in (halls.BACK_X, halls.BACK_X - 4.0) for y in (-121.0, -91.0) for z in (794.0, 830.0, 870.0, 916.0)])
-        return [back[(back[:, 2] < 850.0) == near] for near in (True, False)]
+        return halls.walls()
+    if part == "bow":  # its blocks over and under the docking bay's mouth, and what stands beside it: the mouth stays open
+        return _cells(f, ((-27.0, 27.0), (halls.BLOCK_Y[0] + 0.1, halls.BLOCK_Y[1] - 0.1), ()), 2.0)
     if part == "rib":
         return _cells(f, ((), (-60.0, 20.0), _step(372.0, 950.0, 82.0)))
     if part == "tail":
@@ -284,14 +245,14 @@ def modules(s: Style, points: Callable[[str], Sequence[cp.Hardpoint]]) -> list[c
     out = []
     for key, region in regions().items():
         section, part, faces = region
-        roles = np.array(source.hall_kinds(), dtype=object) if part == "hall" else np.full(len(faces), BASE.get(part, "hull"), dtype=object)
+        roles = np.array(source.bay_kinds()[part], dtype=object) if part in ("hall", "mouth") else np.full(len(faces), BASE.get(part, "hull"), dtype=object)
         shapes = tuple(h for k, p in enumerate(hulls_of(key, region)) if (h := _hull(f"{key}_{k}", _outermost(p))) is not None)
         if key in lit:
             faces, roles = np.concatenate([faces, lit[key]]), np.concatenate([roles, paint.pane_roles(key)])
         mesh = charted(mesh_of(faces, roles, s))
-        skin = cp.SKIN_NONE if part == "hall" else cp.SKIN_FITTING if part.startswith(FITTINGS) else cp.SKIN_HULL
+        skin = cp.SKIN_NONE if part in ("hall", "mouth") else cp.SKIN_FITTING if part.startswith(FITTINGS) else cp.SKIN_HULL
         out.append(cp.Module(Part(key, mesh, {}, [], round(mesh.area() * cp.AREAL_DENSITY_KG_M2, 1), ""), shapes, tuple(points(key)), None, cp.LONE, 1.0, section, skin, bool(shapes)))
     return out
 
 
-__all__ = ["BASE", "BAYS", "CORE_AFT_Z", "Bay", "Region", "bay_points", "drive_points", "hulls_of", "modules", "regions"]
+__all__ = ["BASE", "CORE_AFT_Z", "Region", "drive_points", "hulls_of", "modules", "regions"]

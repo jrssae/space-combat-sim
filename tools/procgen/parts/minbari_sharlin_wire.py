@@ -16,7 +16,7 @@ BLADES = {"dorsal_blade": 1, "ventral_blade_r": 1, "ventral_blade_l": 1, "tail":
 CUTS = 9
 THICK_M = 6.0
 # The parts drawn as the closed shape round them, with this many corners at most.
-CLOSED = ("dorsal_fin", "ventral_fin_r", "ventral_fin_l", "pod_r", "pod_l", "dish", "bow", "stalk_1", "stalk_2", "stalk_4", "stalk_8_r", "stalk_8_l")
+CLOSED = ("dorsal_fin", "ventral_fin_r", "ventral_fin_l", "pod_r", "pod_l", "dish", "bow", "mouth", "stalk_1", "stalk_2", "stalk_4", "stalk_8_r", "stalk_8_l")
 CORNERS = 12
 SIDES = 24  # of a lobe's tube: too many for its long edges to be drawn
 RINGS = 9

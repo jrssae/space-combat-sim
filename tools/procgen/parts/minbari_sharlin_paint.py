@@ -27,6 +27,7 @@ import numpy as np
 from ..core.portable_math import hypot
 from ..core.textures import Marking
 from ..styles import _hash01
+from . import minbari_sharlin_halls as halls
 from . import minbari_sharlin_source as source
 from .centauri_primus_marks import _laid
 from .minbari_sharlin_openness import openness, recess
@@ -404,6 +405,8 @@ class Field:
 # How bright a window is: the role its panes wear, and how many of them do.
 SHINES = (("window", 0.45), ("window_dim", 0.35), ("window_faint", 0.20))
 
+WINDOW_OFF_MOUTH_M = 0.8  # from the edge of the docking bay's rim
+
 
 def _dorsal(y: float) -> tuple[float, float]:
     """The dorsal field: a triangle, wide at the lobes and run out to a point up the fin."""
@@ -448,7 +451,10 @@ def _window_rows(f: Field, tag: int) -> tuple[np.ndarray, np.ndarray, np.ndarray
                 shine.append(int(np.searchsorted(edges, bright, side="right")))
             at += long + f.gap_m[0] + (f.gap_m[1] - f.gap_m[0]) * gap
             k += 1
-    quads = np.array(out)
+    quads, shine = np.array(out), np.array(shine)
+    if ahead:  # none on the docking bay's mouth or rim, nor cut by it
+        free = halls.clear_of_mouth(quads[..., :2], WINDOW_OFF_MOUTH_M)
+        quads, shine = quads[free], shine[free]
     return quads, np.broadcast_to(np.asarray(f.way), (len(quads), 3)).copy(), np.minimum(shine, len(SHINES) - 1)
 
 

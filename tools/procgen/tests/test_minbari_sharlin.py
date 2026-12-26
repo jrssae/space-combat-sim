@@ -1,6 +1,6 @@
 """``minbari_sharlin`` (1 600 m): the Minbari warcruiser on the capital framework, drawn with its source model's own faces (under Git LFS;
 docs/assets-capital/ships/minbari_sharlin.md), as built: size, sections, the nineteen beams on the model's bulbs with their arcs clear of the
-ship, the four hangars, a drive with no light, the jump point, the highlight, collision coverage, the class budget and a far mesh whose
+ship, the one docking bay, a drive with no light, the jump point, the highlight, collision coverage, the class budget and a far mesh whose
 blades keep their tips. The hull before it is built is ``test_minbari_sharlin_layout.py``'s: apart, so the two run side by side."""
 
 from __future__ import annotations
@@ -28,10 +28,11 @@ from tools.refview import minbari_sharlin_guns as sweep
 
 TEST_OPTIONS = {"atlas_px": 2048, "detail_px": 128, "spacing": 5.0}
 LENGTH_M, SPAN_M, HEIGHT_M = 1600.0, 557.4, 1952.1  # the source model's box
-PAIRED = ("bay", "ventral", "side_vane", "aft_vane")
-SECTIONS = ("bow", "bridge", "core", "reactor", "tail", "dorsal", *(f"{name}_{side}" for name in PAIRED for side in "rl"))
+PAIRED = ("ventral", "side_vane", "aft_vane")
+SECTIONS = ("bow", "bridge", "core", "reactor", "tail", "dorsal", "bay", *(f"{name}_{side}" for name in PAIRED for side in "rl"))
 MAINS = {"main_bow_top": 1, "main_bow_low": 1, "main_pod_r": 1, "main_pod_l": 1, "main_stern_r": -1, "main_stern_l": -1}  # 1 ahead, -1 astern
-HALL_DEPTH_M = 57.0  # clear, from the lip to the inner door's frame
+HALL_DEPTH_M = 164.0  # from where the mouth's jamb ends to the inner door's frame
+FLYER_M, NIAL_M = (18.4, 8.2, 40.0), (7.4, 6.9, 16.0)  # how wide, high and long each is
 BEAM_HALF_M = 1.5  # half the width each of a pair's two beams is drawn at
 TIP_M = 3.0  # how near the far mesh comes to the hull's farthest points
 
@@ -141,16 +142,37 @@ class SharlinBuildTests(unittest.TestCase):
         keep = (far > sweep.BULB_M) | (ahead > sweep.TIP_M)
         return way[keep], far[keep], ahead[keep]
 
-    def test_four_hangars_for_nials_where_a_flyer_puts_down_too(self) -> None:
-        bays = {b["name"]: b for b in self.hp["bays"]}
-        self.assertEqual({n: b["capacity"] for n, b in bays.items()}, {"bay_fore_r": 4, "bay_fore_l": 3, "bay_aft_r": 4, "bay_aft_l": 4}, "fifteen in all")
-        bay_interiors.check(self, self.dir, self.manifest, self.hp, 4)
+    def test_one_docking_bay_ahead_for_fifteen_nials_and_a_visitor(self) -> None:
+        self.assertEqual([b["name"] for b in self.hp["bays"]], ["bay_fore"], "none at the flanks")
+        bay = self.hp["bays"][0]
+        bay_interiors.check(self, self.dir, self.manifest, self.hp, 1)
+        self.assertEqual((bay["craft"], bay["capacity"], bay["section"], bay["forward"]), ("minbari_nial", 15, "bay", [0.0, 0.0, -1.0]))
+        self.assertEqual(bay["berth_use"], ["own"] * 15 + ["visitor"])
+        self.assertEqual(sum(len(stands) for stands in bay["berth_stands"]), 15, "every Nial waits in sight")
         inner, outer = (glb_triangles(self.dir / self.mesh[k]) for k in ("interior_file", "file"))
-        for name, bay in bays.items():
-            self.assertEqual((bay["craft"], bay["berths"], bay["berth_craft"], bay["visitors"]), ("minbari_nial", 1, ["minbari_flyer"], True), name)
-            self.assertAlmostEqual(abs(bay["forward"][0]), 1.0, msg=f"{name} looks abeam")
-            self.assertEqual(hull_gates.hall_strays(outer, bay), 0, name)
-            self.assertAlmostEqual(hull_gates.hall_depth(np.concatenate([inner, outer]), bay), HALL_DEPTH_M, delta=1.0, msg=name)
+        self.assertAlmostEqual(hull_gates.hall_depth(np.concatenate([inner, outer]), bay), HALL_DEPTH_M, delta=3.0)
+
+    def test_every_craft_has_its_room_in_the_mouth_and_the_hall(self) -> None:
+        """Boxes as big as the craft, in the lanes and the places beside them: no face of the ship, inside or out, comes into one or nearer to
+        a lane than the usual 2.5 m."""
+        bay = self.hp["bays"][0]
+        middle = np.array(bay["exit"]) + (0.0, bay["mouth_m"][1] / 6.0, 0.0)
+        tris = np.concatenate([glb_triangles(self.dir / self.mesh[k]) for k in ("interior_file", "file")])
+        weights = np.array([(a, b, 1.0 - a - b) for a in np.linspace(0, 1, 9) for b in np.linspace(0, 1, 9) if a + b <= 1.0 + 1e-9])
+        near = tris[(np.abs(tris[..., 0]).min(axis=1) < 40.0) & (tris[..., 2].min(axis=1) < middle[2] + 200.0)]
+        points = np.einsum("wk,fkc->wfc", weights, near).reshape(-1, 3) - middle
+
+        def met(size: tuple[float, float, float], x: float, y: float, z: tuple[float, float], room: float) -> int:
+            off = np.abs(points[:, :2] - (x, y)) < (0.5 * size[0] + room, 0.5 * size[1] + room)
+            return int((off.all(axis=1) & (points[:, 2] > z[0]) & (points[:, 2] < z[1])).sum())
+
+        for run, across, high, stands in zip(bay["berth_run_m"][:-1], bay["berth_across_m"][:-1], bay["berth_height_m"][:-1], bay["berth_stands"][:-1], strict=True):
+            self.assertEqual(met(NIAL_M, across, high, (-300.0, run + 0.5 * NIAL_M[2]), 2.5), 0, "a Nial's lane")
+            for x, y, z in stands:
+                self.assertEqual(met(NIAL_M, across + x, high + y, (run + z - 5.6, run + z + 10.5), 0.05), 0, "a waiting Nial")
+                self.assertGreater(abs(across + x) - 0.5 * NIAL_M[0] - 0.5 * FLYER_M[0], 2.5, "a Flyer passes it")
+                self.assertGreater(abs(x) - NIAL_M[0], 2.5, "another Nial passes it")
+        self.assertEqual(met(FLYER_M, 0.0, 0.0, (-300.0, bay["berth_run_m"][-1]), 2.5), 0, "a Flyer's lane")
 
     def test_the_drive_pushes_through_the_middle_and_shows_no_light(self) -> None:
         engines = self.hp["engines"]
@@ -159,7 +181,7 @@ class SharlinBuildTests(unittest.TestCase):
         self.assertAlmostEqual(sum(e["share"] for e in engines), 1.0)
         middle = sum(e["share"] * np.array(e["position"]) for e in engines)
         np.testing.assert_allclose(middle[:2], np.array(self.hp["center_of_mass"])[:2], atol=0.5, err_msg="no push that pitches or yaws it")
-        self.assertEqual((self.hp["lights"], self.hp["nav_lights"]), ([], {}))
+        self.assertEqual(([light["name"] for light in self.hp["lights"]], self.hp["nav_lights"]), (["bay_fore_light", "bay_fore_throat_light"], {}), "the docking bay's lamps alone")
 
     def test_its_own_jump_point_stands_ahead_of_the_stalks(self) -> None:
         self.assertAlmostEqual(self.manifest["aabb_min"][2] - self.hp["jump_point"]["position"][2], 1500.0, delta=1.0)

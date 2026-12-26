@@ -36,7 +36,8 @@ PAINTS = {
     "tip": 0x6A73AA,  # the vanes' tips, the teeth
 }
 BASES = {"hull": HULL, "rib": 0x465D96, "vane": 0x2E5386, "pod": 0x36527E, "steel": 0x1B305A, "collar": PAINTS["collar"], "hollow": PAINTS["dark"],
-         "hall_throat": 0x1C2F5C, "hall_jamb": 0x34487A, "hall": 0x37487A, "hall_deck": 0x4E5F8C, "hall_frame": 0x7184B4, "hall_door": 0x2A2C5E}  # the halls lie out of the sun: pale paint, dim light
+         "hall_throat": 0x1C2F5C, "hall_jamb": 0x34487A, "hall": 0x37487A, "hall_deck": 0x4E5F8C, "hall_frame": 0x7184B4, "hall_door": 0x2A2C5E,  # the docking bay lies out of the sun: pale paint, dim light
+         "mouth_rim": 0x5A74AE}
 # On every paint, linear: bluer by a third. The blues are then turned towards violet, by a part of the color circle, as the stills' lit
 # lobes are; what is violet already (past ``VIOLET``) stays.
 SHARE = (0.82, 0.91, 1.0)
@@ -49,6 +50,7 @@ ROUGHNESS, METALLIC = 0.92, 0.0
 HIGHLIGHT = {"color": [0.20, 0.34, 1.0], "strength": 0.15, "roughness": 0.55, "dark": 0.006, "ceiling": 0.2}
 WINDOW, WINDOW_STRENGTH, WINDOW_GLOW = 0xF4F0FF, 3.4, 0.04
 WINDOW_SHINES = {"window": 1.0, "window_dim": 0.10, "window_faint": 0.035}  # how bright each kind of window is
+HALL_LAMP, HALL_LAMP_STRENGTH = 0xBFD4FF, 2.2  # the lines of light in the docking bay
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 WEAR = (0.0, 0.03, 0.04)  # edge wear, streaks, grime: a kept ship
 
@@ -127,6 +129,7 @@ def minbari_sharlin() -> CapitalStyle:
         "hazard": _paint("hazard", PAINTS["tip"]), "hazard_dark": _paint("hazard_dark", PAINTS["collar"]), "barrel": _paint("barrel", BASES["steel"]),
         "rcs": _paint("rcs", BASES["steel"]), "canopy_glass": Material(f"{PREFIX}_canopy", (0.006, 0.007, 0.012)), "canopy_frame": _paint("canopy_frame", PAINTS["collar"]),
         **{role: Material(f"{PREFIX}_{role}", _lin(0x1A1C26), emissive=_lin(WINDOW), emissive_strength=WINDOW_STRENGTH * share, roughness=0.6) for role, share in WINDOW_SHINES.items()},
+        "hall_lamp": Material(f"{PREFIX}_hall_lamp", _lin(0x1A1C26), emissive=_lin(HALL_LAMP), emissive_strength=HALL_LAMP_STRENGTH, roughness=0.6),
     }  # fmt: skip
     wear, streaks, grime = WEAR
     style = Style(name="minbari_sharlin", materials=materials, panel_size_m=0.5, panel_line_width_m=0.035, panel_tint_jitter=0.0, edge_wear=wear, streaks=streaks,
