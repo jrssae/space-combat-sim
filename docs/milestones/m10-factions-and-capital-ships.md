@@ -56,24 +56,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 
 ## Acceptance criteria
 
-| # | Criterion | Kind | Done |
-|---|---|---|---|
-| AC1 | References: every hull and fighter identified, its length approved by the maintainer (Q4), its proportions, colors, and weapons described in `docs/design-references.md`; nothing from the references in git | A | |
-| AC2 | Weapons and balance concept (T03): D12.9's kinds per faction and hull, the blast sizes (Q18), the `capital` brain's behavior (Q16) and the balance fights, approved by the maintainer | A | |
-| AC3 | Special mechanics concept (T04): D12.11 written and approved by the maintainer | A | |
-| AC4 | Factions: the relation table and styles as data (D12.3), renegades with their marking on EA hulls, tests on the relations | A | |
-| AC5 | Framework: the capital parts library, the section model, collision per section and the organic parts and sheen have Python tests (budgets, coverage, determinism, sections cover the hull); the class budgets are approved (Q38) | A | |
-| AC6 | Every hull, fighter and small craft in the tables (T19 to T42, T50 to T60) meets the output contract, has Python tests (budgets, frames, hardpoints, sections, determinism), passes the 90 % compare (Q10), stays within its class budget (Q38), has low and high texture sets and its VRAM recorded; the maintainer has seen its look sheet | A | |
-| AC7 | Capitals in the game (tests): native flight with zero damping, compound collision, hits by section, targetable and broadcast, in the tier, opening jump points | A | |
-| AC8 | Damage: a section lost takes its subsystems; every explosion is a falloff blast (tests); disabled hulks drift and stay in the tier; a capital breaks up in stages, with blasts that hurt what is near (tests) | A | |
-| AC9 | Weapons: beams, interceptors, capital turrets, missiles and mines in the native core, identical with 1 and 6 threads and between `sim_step` threaded and `delayed`; parity recordings green; the stand-ins and their counters are gone | A | |
-| AC10 | AI: capitals fight by their profile, carriers launch their fighters, fighters attack capitals and subsystems; T03's balance fights hold in seeded headless runs | A | |
-| AC11 | The special mechanics work as D12.11 says (tests per mechanic) | A | |
-| AC12 | HUD: a capital's subsystems in the target menu's second level and on the target box (M5's menu tests pass) | A | |
-| AC13 | Helm: moved to M11 (with T49, the player at a capital's helm) | - | moved to M11 |
-| AC14 | Cost: the bench on real hulls (Q21) with M4's bars measured again; on the maintainer's GPU a fleet action of capitals of several factions in view: `renderer = forward_plus`, FPS, draw calls and VRAM recorded | A | |
-| AC15 | Docs and the suite: the architecture section, `docs/assets-capital.md`, a `docs/playtest.md` M10 section, the roadmap row, `info.md`; `scripts/run_tests.sh` green once, at the end | A | |
-| AC16 | (H) The maintainer flies it: each hull's look near and far, the beams and interceptors, a capital's break-up and blast, disabled hulks, the ancients' mechanics, the fleet sandbox | H | |
+The table is in [m10/acceptance.md](m10/acceptance.md).
 
 ## Working rules for M10
 
@@ -335,6 +318,16 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T259](m10/T259.md) | A | Wreck colors, the Explorer's name lamp, the Drazi hulls' textures (Q481, Q482, Q488) | T164, T239 | Opus | in progress |
 | [T260](m10/T260.md) | A | Collars lost, twelve fighters per battlecrab, the autopilot's notice (Q483, Q484, Q487) | T248, T250, T244 | Opus | in progress |
 | [T261](m10/T261.md) | A | A slow ship begins its braking turn in time; no Saturn misses the gate | T257 | Opus | in progress |
+| [T262](m10/T262.md) | B | The menus, their type size, the hall behind them | T162 | Opus | not started |
+| [T263](m10/T263.md) | B | Cockpits one can see out of, the Starfury's fins | T129, T38 | Opus | not started |
+| [T264](m10/T264.md) | A | The HUD in a fight: station, unknown capitals, beams in range, one honest hull bar | T243 | Opus | not started |
+| [T265](m10/T265.md) | A | The tender welds, the mining ship opens and shuts | T250 | Opus | not started |
+| [T266](m10/T266.md) | B | The Sharlin's forward bay | T28 | Opus | not started |
+| [T267](m10/T267.md) | A | Showcase rows, the raider carrier's two wings | T250 | Opus | not started |
+| [T268](m10/T268.md) | B | The thrust flash | T238 | Opus | not started |
+| [T269](m10/T269.md) | A | Brakes, turn rates, the Warlock's beams, the G'Quan's guns | T242, T90 | Opus | not started |
+| [T270](m10/T270.md) | A | Fleets on their way in and guns mind civilians | T253 | Opus | not started |
+| [T271](m10/T271.md) | A | Cargo weighs something | T257, T261 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
