@@ -12,7 +12,7 @@ const ENGAGED: String = "AUTOPILOT ENGAGED"
 const RELEASED: String = "YOU HAVE CONTROL"
 ## How long `YOU HAVE CONTROL` stays, s.
 const RELEASED_S: float = 2.5
-## How often the autopilot is asked how long it still needs, s; the notice counts down by itself in between.
+## How often the autopilot is asked how long it still needs, s, once it has said (every tick before); the notice counts down in between.
 const ASK_EVERY_S: float = 0.25
 ## A new answer this much later than the count, s, sets it back; a smaller one never makes the seconds run backward.
 const LATER_S: float = 0.5
@@ -115,8 +115,8 @@ func _count(delta: float) -> void:
 	_ask_in_s -= delta
 	if _ask_in_s > 0.0:
 		return
-	_ask_in_s = ASK_EVERY_S
 	var fresh: float = control_in_s()
+	_ask_in_s = ASK_EVERY_S if is_finite(fresh) else 0.0
 	left_s = minf(left_s, fresh) if is_finite(fresh) and fresh - left_s < LATER_S else fresh
 
 

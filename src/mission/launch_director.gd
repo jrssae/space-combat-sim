@@ -64,8 +64,9 @@ var fill: LightEmitter:
 	get: return camera.fill if camera != null else null
 var _skip_asked: bool = false
 var _burn_left_s: float = 0.0  # the player's engines after the hand-off
-# When the player's fighter goes, on its launch's clock, and what that forecast was made from (`control_in_s`).
-var _released_at_s: float = -INF
+# When the player's fighter goes (`control_in_s`), the player's own launch after a squadron's, and what they were worked out from.
+var _forecast: LaunchForecast = null
+var _forecast_after: LaunchForecast = null
 var _forecast_of: Array = []
 ## The shuffle bags of this scenario run's cuts, and how many player launches it has had.
 var cut: LaunchCut = null
@@ -313,40 +314,45 @@ func flies_player() -> bool:
 	return locks_controls() or _burn_left_s > 0.0
 
 
-## Seconds until the launch gives the player the controls, by its own plan; 0 when it does not have them, INF when the plan does not say.
+## Seconds until the launch gives the player the controls, by its own plan; 0 when it does not have them. INF when the plan does not
+## say, and until it is worked out: each call works on it a little, so ask every tick until it is there.
 func control_in_s() -> float:
 	if _burn_left_s > 0.0:
 		return _burn_left_s
-	var launch: Dictionary = player_launch()
-	var s: Station = station()
-	if launch.is_empty() and squadron != null and squadron.stage == SquadronLaunch.Stage.WINGS and s != null:
-		return _squadron_control_in_s(s)
-	if launch.is_empty():
+	var own: Dictionary = player_launch()
+	if own.is_empty() and squadron != null and squadron.stage == SquadronLaunch.Stage.WINGS:
+		return _squadron_control_in_s()
+	if own.is_empty():
 		return 0.0
-	var seq: LaunchSequence = launch["seq"]
-	var skipping: bool = _skip_asked or bool(seq.fighter(launch["player"])["skip"])
-	# The forecast stands while nothing it was made from changes: the launch, the drum's rate, a skip.
-	var made_from: Array = [seq.get_instance_id(), snappedf(seq.spin_rate_rad_s, 1e-4), skipping]
-	if made_from != _forecast_of or seq.time_s > _released_at_s:
-		_forecast_of = made_from
-		_released_at_s = seq.time_s + seq.release_in_s(launch["player"])
-	return _released_at_s - seq.time_s + (0.0 if skipping or profile == null else profile.burn_s)
+	var seq: LaunchSequence = own["seq"]
+	var skipping: bool = _skip_asked or bool(seq.fighter(own["player"])["skip"])
+	if _forecast_is_new([seq.get_instance_id(), snappedf(seq.spin_rate_rad_s, 1e-4), skipping]) or seq.time_s > _forecast.at_s:
+		_forecast = LaunchForecast.of(seq, own["player"])
+	return _forecast.at_s - seq.time_s + (0.0 if skipping else profile.burn_s) if _forecast.work() else INF
 
 
 # The same while the squadron launches ahead of the player: until its doors are shut, then the player's own launch, made as
 # `launch_player` will make it.
-func _squadron_control_in_s(s: Station) -> float:
+func _squadron_control_in_s() -> float:
 	var ahead: LaunchSequence = squadron.launch["seq"]
-	var made_from: Array = [ahead.get_instance_id(), snappedf(ahead.spin_rate_rad_s, 1e-4)]
-	if made_from != _forecast_of:
-		_forecast_of = made_from
-		var wait_s: float = ahead.finish_in_s()
-		_released_at_s = INF
-		if is_finite(wait_s):
-			var own := LaunchSequence.create(s.hardpoints, squadron.wing, PackedStringArray([services.combatant.display_name]), profile,
-					squadron.door, ahead.drum_angle + ahead.spin_rate_rad_s * wait_s, ahead.spin_rate_rad_s, _player_seed(squadron.wing, squadron.door))
-			_released_at_s = ahead.time_s + wait_s + own.release_in_s(services.combatant.display_name)
-	return maxf(_released_at_s - ahead.time_s, 0.0) + profile.burn_s
+	var player: String = services.combatant.display_name
+	if _forecast_is_new([ahead.get_instance_id(), snappedf(ahead.spin_rate_rad_s, 1e-4)]):
+		_forecast = LaunchForecast.of(ahead)
+		_forecast_after = null
+	if not _forecast.work() or not is_finite(_forecast.at_s) or station() == null:
+		return INF
+	if _forecast_after == null:
+		var angle: float = ahead.drum_angle + ahead.spin_rate_rad_s * (_forecast.at_s - ahead.time_s)
+		_forecast_after = LaunchForecast.of(LaunchSequence.create(station().hardpoints, squadron.wing, PackedStringArray([player]), profile,
+				squadron.door, angle, ahead.spin_rate_rad_s, _player_seed(squadron.wing, squadron.door)), player)
+	return maxf(_forecast.at_s + _forecast_after.at_s - ahead.time_s, 0.0) + profile.burn_s if _forecast_after.work() else INF
+
+
+# Whether what a forecast is made from (the launch, the drum's rate, a skip) has changed since the last one.
+func _forecast_is_new(made_from: Array) -> bool:
+	var changed: bool = made_from != _forecast_of
+	_forecast_of = made_from
+	return changed
 
 
 ## The player asked to skip the launch (A or Start during its shots, `launch skip`, a skipped mission step).

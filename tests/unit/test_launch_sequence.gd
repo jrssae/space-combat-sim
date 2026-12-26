@@ -311,11 +311,18 @@ func test_a_rebase_moves_nothing_in_the_drums_frame() -> void:
 
 
 func test_a_launch_says_when_each_fighter_goes_and_when_it_is_over() -> void:
-	for angle: float in [0.0, 1.5, 3.0, 4.5]:  # some of them wait under the spine
+	# Some of them wait under the spine. The forecast's steps are coarser than the game's: well under a second, the least the pilot is told.
+	for angle: float in [0.0, 1.5, 3.0, 4.5]:
 		var seq := LaunchSequence.create(_hardpoints(), "alpha", _ids(8), _profile(), 1, angle, SPIN)
-		var first: float = seq.release_in_s("F1")
-		var last: float = seq.release_in_s("F8")
-		var over: float = seq.finish_in_s()
+		var first: LaunchForecast = LaunchForecast.of(seq, "F1")
+		var last: LaunchForecast = LaunchForecast.of(seq, "F8")
+		var over: LaunchForecast = LaunchForecast.of(seq)
+		assert_false(over.work(), "a long launch is worked out over several ticks")
+		assert_eq(over.at_s, INF, "with no answer until then")
+		for forecast: LaunchForecast in [first, last, over]:
+			for tick: int in 600:
+				if forecast.work():
+					break
 		assert_eq(seq.time_s, 0.0, "asking moves nothing")
 		assert_eq(seq.fighter("F1")["phase"], LaunchSequence.Phase.RACKED)
 		var went: Dictionary = {}
@@ -324,7 +331,9 @@ func test_a_launch_says_when_each_fighter_goes_and_when_it_is_over() -> void:
 			for id: String in ["F1", "F8"]:
 				if seq.fighter(id)["phase"] == LaunchSequence.Phase.RELEASED and not went.has(id):
 					went[id] = seq.time_s
-		assert_almost_eq(first, float(went["F1"]), 0.05, "the first, the drum at %.1f" % angle)
-		assert_almost_eq(last, float(went["F8"]), 0.05, "the last, the drum at %.1f" % angle)
-		assert_almost_eq(over, seq.time_s, 0.05, "the doors shut, the drum at %.1f" % angle)
-	assert_eq(LaunchSequence.create(_hardpoints(), "alpha", _ids(1), _profile()).release_in_s("nobody"), INF)
+		assert_almost_eq(first.at_s, float(went["F1"]), 0.4, "the first, the drum at %.1f" % angle)
+		assert_almost_eq(last.at_s, float(went["F8"]), 0.4, "the last, the drum at %.1f" % angle)
+		assert_almost_eq(over.at_s, seq.time_s, 0.4, "the doors shut, the drum at %.1f" % angle)
+	var nobody: LaunchForecast = LaunchForecast.of(LaunchSequence.create(_hardpoints(), "alpha", _ids(1), _profile()), "nobody")
+	assert_true(nobody.ready)
+	assert_eq(nobody.at_s, INF)

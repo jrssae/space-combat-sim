@@ -38,7 +38,7 @@ const PRIORITIES: Array[String] = [
 ]
 ## Main's children in tree order (equal priorities tick in it), as the set-up phases add them.
 const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,DebugOverlay,PipelineWatch,StarSystemHost," \
-		+ "JumpgateHost,Interactions,CargoBay,FarPropHost,LaunchDirector,StationTraffic,AutopilotAbort,DockingDirector,ShipDocks," \
+		+ "JumpgateHost,Interactions,CargoBay,FarPropHost,LaunchDirector,StationTraffic,AutopilotAbort,AutopilotNotice,DockingDirector,ShipDocks," \
 		+ "StationCommands,CapitalOrders,OwnShipOrders,TourDirector,FlightReference,Letterbox,ShipSwapHost,PauseMenu,PerfProbe,BenchRunner," \
 		+ "LookScene,StationScene,EncounterDirector,CommsMenu,TargetMenu,NavGoto,ShaderWarmup"
 ## The World's named children in tree order.

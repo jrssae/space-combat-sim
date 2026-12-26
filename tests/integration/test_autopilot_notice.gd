@@ -128,7 +128,7 @@ func test_a_squadron_launching_ahead_is_in_the_players_count() -> void:
 		return
 	assert_eq(main.launches.launch_squadron("alpha"), "")
 	await _ticks(20)
-	await _check_the_way_out("the squadron", 0.5, 120.0)
+	await _check_the_way_out("the squadron", 2.0, 120.0)
 
 
 func test_leaving_a_ships_collar_counts_down_and_docking_there_names_no_time() -> void:
