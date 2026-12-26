@@ -461,3 +461,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q489 | The Hyperion's outline, 78 to 88 % of its model (2026-12-26) | The maintainer: counts as met: **yes** (Q213: details from the photos) |
 | Q490 | The G'Quan's lost long-range damage (2026-12-26, T90) | The maintainer: "yes **lasers and pulse guns both**": what its launchers did at 4 to 12 km goes to the heavy lasers and the twin particle cannons |
 | Q491 | Ammunition (2026-12-26, T258) | The maintainer, on 10 rounds a tube for the Omega, Hyperion and Warlock (40 each) and 5 a tube for the Sunhawk and Warbird (60 each): "let's use these recommendations **for now**" |
+| Q492 | The Drakh carrier's raiders (2026-12-26, T252) | The maintainer: **4 out at once**, a lost one replaced after **30 s**: **yes**, until he has fought one; a damaged raider is **whole again when it docks**, as fighters are: **yes** |
