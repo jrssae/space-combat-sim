@@ -597,4 +597,4 @@ func _origin_to_local(offset: PackedFloat64Array) -> Vector3:
 # A mission's lock or a cinematic of its own holds the controls: no jump is offered then.
 func _others_hold_controls() -> bool:
 	var held: bool = services.mission != null and services.mission.api != null and services.mission.api.controls_locked
-	return held or services.camera_rig.is_playing_shot() or (services.own_ship != null and services.own_ship.jump.locks_controls())
+	return held or services.camera_rig.is_playing_shot() or (services.own_ship != null and services.own_ship.locks_controls())

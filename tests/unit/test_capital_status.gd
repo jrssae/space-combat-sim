@@ -76,6 +76,27 @@ func test_the_jump_point_has_a_row_while_it_is_open_or_the_drive_charges() -> vo
 		assert_almost_eq(float(rows[2]["share"]), float(case[3]), 0.001)
 
 
+func test_the_fade_has_a_row_while_the_ship_leaves() -> void:
+	var says: Callable = func(stage: OwnFade.Stage, crew: Vector2i) -> Array:
+		return CapitalStatus.rows(CapitalStatus.NONE, TurretOrders.Order.AT_WILL, true, MineLayers.NONE_LAID, [] as Array[Dictionary], {}, true, {}, {}, "",
+				{"stage": stage, "crew": crew, "phase": 0.5, "docking": false}).map(func(r: Dictionary) -> String: return CapitalStatus.line(r))
+	assert_eq(says.call(OwnFade.Stage.HERE, Vector2i.ZERO), [])
+	assert_eq(says.call(OwnFade.Stage.CALLED, Vector2i(2, 6)), ["FADE OUT 50%: CALLED   2 OF 6 FORMED"])
+	assert_eq(says.call(OwnFade.Stage.LEAVING, Vector2i.ZERO), ["FADE OUT 50%: GETTING AWAY"])
+	assert_eq(says.call(OwnFade.Stage.FADING, Vector2i.ZERO), ["FADE OUT 50%: FADING OUT"])
+
+
+func test_the_hold_has_a_row_unless_it_is_shut_for_good() -> void:
+	for case: Array in [[false, 0.0, false, &"", null], [true, 0.0, false, CapitalPoses.MOVING, "WAITS   STOP THE SHIP"],
+			[true, 0.0, false, CapitalPoses.COMBAT, "WAITS   THE SHIP IS IN A FIGHT"], [true, 0.4, true, &"", "OPENING 40%"],
+			[true, 1.0, true, &"", "OPEN   CANNOT FLY"], [false, 0.4, false, &"", "CLOSING 40%"]]:
+		var rows: Array[Dictionary] = CapitalStatus.rows(CapitalStatus.NONE, TurretOrders.Order.AT_WILL, true, MineLayers.NONE_LAID, [] as Array[Dictionary], {}, true,
+				{}, {}, "", {}, {"ordered": case[0], "open": case[1], "opens": case[2], "waits": case[3]})
+		assert_eq(rows.map(func(r: Dictionary) -> String: return r["state"]), [case[4]] if case[4] != null else [], str(case))
+		for row: Dictionary in rows:
+			assert_eq([row["label"], row["share"], row["state_color"]], ["HOLD", case[1], HudLayout.AMBER])
+
+
 func test_the_collapser_has_a_row_while_it_recharges() -> void:
 	var none: Array[Dictionary] = []
 	for case: Array in [[{}, 2], [{"left_s": 41.2, "level": 0.25}, 3]]:

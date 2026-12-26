@@ -7,6 +7,7 @@ Part of [Factions and capital ships](../capital-ships.md): how a Shadow ship lea
 ```
 src/capital/phase_transit.gd             PhaseTransit: the retreat, the fade out, the fade in; a child of World, made on first use
 src/capital/phase_fighters.gd            PhaseFighters, its child: the fighters that fade with their ship, and those left without one
+src/capital/own_fade.gd                  OwnFade: the player's own ship fades out and comes back ([flown capital](flown-capital.md))
 src/capital/capital_withdraw.gd          the way out `fade` (`VIA_FADE`) of a hull that fades, before any other
 src/capital/capital_brains.gd            `wants_out`, `stay`: an order taken back in time keeps the ship, as does its healing in time
 src/capital/capital_comeback.gd          a healed one appears behind the ally that fights ([§22.26](healing.md))
@@ -33,4 +34,6 @@ data/capitals/capitals.json              `phase_transit`: the times and limits b
 - **A fading ship is never parked in the low-attention tier**, whose batches cannot fade.
 - **Destroyed on the way**, it dies as ever.
 - **Not built:** a sound.
+- **The player's own** goes by the same rules, from FADE OUT in the comms menu's "Your ship", and is back where it went a moment later.
+- **Tests.** `test_phase_transit`, `test_shadow_fighters`, `test_own_fade`.
 - **Console.** `capital fade <out|in>`, provider field `capital.fade`.

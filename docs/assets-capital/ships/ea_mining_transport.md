@@ -25,7 +25,7 @@ style is `styles/ea_mining_transport.py`, its wear `parts/ea_mining_transport_we
 - The hold is on the interior layer (`CapitalSpec.indoors`): the sun does not light it through the shell. Three work lamps (role `hold`) light
   it, the gears and the rock while it stands open; 24 fixtures on each rim are their picture.
 - A rock 180 m across lies clear of the gears and the face; the pins stand 40 m apart or more, except in pairs.
-- In play: `CapitalPoses.order_open`, console `capital parts open` ([posed parts](../../architecture/capital-ships/posed-parts.md)).
+- In play: `CapitalPoses.order_open`, its pilot's HOLD in the comms menu, console `capital parts open` ([posed parts](../../architecture/capital-ships/posed-parts.md)).
 
 ## Bow to stern
 

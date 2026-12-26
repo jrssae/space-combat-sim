@@ -112,7 +112,7 @@ func step(delta: float) -> void:
 		services.interactions.run_offered()
 	var autopilot: FlightCommand = services.gates.step_player(delta) if not tree.paused else null
 	if autopilot == null and not tree.paused:
-		autopilot = services.own_ship.jump.step_player(delta)  # or a capital into its own jump point
+		autopilot = services.own_ship.step_player(delta)  # or a capital into its own jump point, or as it fades
 	if autopilot == null and not tree.paused:
 		autopilot = services.docking.step_player(delta)  # the docking autopilot flies the ship into the bay
 	if autopilot == null and not tree.paused:

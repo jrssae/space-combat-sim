@@ -19,6 +19,9 @@ const LOST: String = "LOST"
 const QUIET: float = 0.6
 ## Between an order and its count.
 const GAP: String = "   "
+## What a hold ordered open waits for, by what `CapitalPoses.waits_for` names.
+const HOLD_WAITS: Dictionary[StringName, String] = {CapitalPoses.MOVING: "stop the ship", CapitalPoses.COMBAT: "the ship is in a fight",
+		CapitalPoses.DOCKING: "a craft docks", CapitalPoses.LEAVING: "the ship is leaving"}
 ## An open jump point's last seconds are drawn amber.
 const LAST_S: float = 15.0
 
@@ -36,12 +39,14 @@ static func counts(ship: CapitalShip) -> PackedInt64Array:
 
 
 ## The rows for `counts`, the turrets under `order` with a hostile selected or not (`has_target`), for `mines`
-## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`), for `main_gun` (`MainGun.state`) and for `collapser` (`CollapserAim.look`, or `JumpCollapser.recharge_state` in another weapon mode); `locked` false: the hostile is a
+## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`), for `main_gun` (`MainGun.state`) and for `collapser` (`CollapserAim.look`, or `JumpCollapser.recharge_state` in another weapon mode),
+## for `fade` (`OwnFade.state`) and for `hold` (`CapitalPoses.hold_state`); `locked` false: the hostile is a
 ## stealthy ship this one has no lock on. `one_weapon` names the turrets when they are one gun (`TurretOrders.one_weapon`): it is
 ## engaged or not, and its bar is the share of its muzzles that work.
 static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool, mines: PackedInt64Array = MineLayers.NONE_LAID,
 		wings: Array[Dictionary] = [], jump: Dictionary = {}, locked: bool = true,
-		main_gun: Dictionary = {}, collapser: Dictionary = {}, one_weapon: String = "") -> Array[Dictionary]:
+		main_gun: Dictionary = {}, collapser: Dictionary = {}, one_weapon: String = "",
+		fade: Dictionary = {}, hold: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if counted[Count.TURRETS] > 0:
 		var warns: bool = order == TurretOrders.Order.CEASE_FIRE or (order == TurretOrders.Order.MY_TARGET and not (has_target and locked))
@@ -55,6 +60,10 @@ static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_targe
 		out.append(_mines_row(mines))
 	if float(jump.get("open_s", -1.0)) >= 0.0 or float(jump.get("drive_s", 0.0)) > 0.0 or bool(jump.get("called", false)):
 		out.append(jump_row(jump))
+	if int(fade.get("stage", OwnFade.Stage.HERE)) != OwnFade.Stage.HERE:
+		out.append(fade_row(fade))
+	if not hold.is_empty() and (bool(hold["ordered"]) or float(hold["open"]) > 0.0):
+		out.append(hold_row(hold))
 	if not main_gun.is_empty():
 		out.append(main_gun_row(main_gun))
 	if not collapser.is_empty():
@@ -170,6 +179,28 @@ static func jump_row(jump: Dictionary) -> Dictionary:
 	var warns: bool = not bool(jump["going"]) and (bool(jump["near_edge"]) or open_s <= LAST_S and not called)
 	var color: Color = HudLayout.AMBER if warns else HudLayout.LINE_COLOR
 	return {"label": "JUMP POINT", "share": 1.0 if called else open_s / float(jump["hold_s"]), "bar": color, "state": state, "state_color": color, "down": false}
+
+
+## The fade: called and who has formed up, or what the ship is at.
+static func fade_row(fade: Dictionary) -> Dictionary:
+	var stage: OwnFade.Stage = fade["stage"]
+	var crew: Vector2i = fade["crew"]
+	var state: String = OwnFade.STAGE_NAMES[stage].to_upper()
+	if crew.y > 0:
+		state += GAP + "%d OF %d FORMED" % [crew.x, crew.y]
+	return {"label": "FADE OUT", "share": fade["phase"], "bar": HudLayout.LINE_COLOR, "state": state, "state_color": HudLayout.LINE_COLOR, "down": false}
+
+
+## The hold: how far open it is; amber while the ship cannot fly for it, or while it waits to open.
+static func hold_row(hold: Dictionary) -> Dictionary:
+	var share: float = hold["open"]
+	var waits: String = HOLD_WAITS.get(hold["waits"], "")
+	var state: String = "%s %.0f%%" % ["OPENING" if bool(hold["opens"]) else "CLOSING", 100.0 * share]
+	if share >= 1.0 and bool(hold["opens"]):
+		state = "OPEN" + GAP + "CANNOT FLY"
+	elif share <= 0.0 and not waits.is_empty():
+		state = "WAITS" + GAP + waits.to_upper()
+	return {"label": "HOLD", "share": share, "bar": HudLayout.LINE_COLOR, "state": state, "state_color": HudLayout.AMBER, "down": false}
 
 
 ## The gun that takes all power: how ready it is; red while the ship has none after its shot.

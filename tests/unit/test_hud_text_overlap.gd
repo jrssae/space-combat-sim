@@ -212,6 +212,19 @@ func test_a_capitals_rows_draw_over_nothing_and_leave_room_for_the_later_ones() 
 							assert_false(other.intersects(box["rect"]), "%s clear of the subtitles, the radar and the drift sphere" % box["text"])
 
 
+func test_the_fade_and_hold_rows_draw_over_nothing() -> void:
+	var fade: Dictionary = CapitalStatus.fade_row({"stage": OwnFade.Stage.LEAVING, "crew": Vector2i(48, 48), "phase": 0.0})
+	var hold: Dictionary = CapitalStatus.hold_row({"open": 0.0, "opens": true, "waits": CapitalPoses.MOVING})
+	for view: Vector2 in VIEWS:
+		var input: HudInput = _in_a_capital(view)
+		input.ship_rows.resize(input.ship_rows.size() - 2)
+		input.ship_rows.append_array([fade, hold])
+		var frame: HudFrame = HudLayout.compute(input)
+		var boxes: Array[Dictionary] = await _painted(frame, frame)
+		assert_eq(boxes.filter(func(b: Dictionary) -> bool: return b["text"] in [fade["state"], hold["state"]]).size(), 2, "both are drawn at %s" % view)
+		assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "a ship that fades, with a hold, at %s" % view)
+
+
 func test_a_long_roster_tag_stops_short_of_the_charge_bar() -> void:
 	var frame: HudFrame = HudLayout.compute(_hud_input(VIEWS[0], true))
 	var surface: HudSurface = frame.screens[&"right"]

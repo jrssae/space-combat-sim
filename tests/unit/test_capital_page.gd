@@ -14,6 +14,9 @@ const LAYS_MINES: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_i
 ## The hulls that go by jumpgate only, or fade: they never show JUMP POINT.
 const NO_JUMP_POINT: Array[StringName] = [&"ea_nova", &"centauri_vorchan", &"ea_asimov", &"ea_mining_transport", &"drakh_raider", &"vree_xill", &"drazi_sunhawk", &"drazi_warbird",
 	&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000", &"shadow_scout"]
+## The hulls that fade instead, and those whose hold the pilot opens.
+const FADES: Array[StringName] = [&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000", &"shadow_scout"]
+const OPENS_HOLD: Array[StringName] = [&"ea_mining_transport"]
 const SMALLEST: Vector2 = Vector2(960.0, 540.0)
 ## The most entries the design gives a ship's first ring.
 const MOST_SYSTEMS: int = 5
@@ -55,8 +58,12 @@ func test_a_ring_shows_only_what_the_hull_has() -> void:
 			expected.append("MAIN WEAPON" if type == &"vree_xill" else "TURRETS")
 		if not NO_JUMP_POINT.has(type):
 			expected.append("JUMP POINT")
+		elif FADES.has(type):
+			expected.append("FADE OUT")
 		if LAYS_MINES.has(type):
 			expected.append("MINES")
+		if OPENS_HOLD.has(type):
+			expected.append("HOLD")
 		assert_eq(_labels(CapitalPage.systems(cap, TurretOrders.Order.AT_WILL, "")), expected, "%s: its ring" % type)
 		cap.pilot = null
 		cap.free()
@@ -124,6 +131,28 @@ func test_a_called_jump_has_a_page_that_opens_the_point_or_calls_it_off() -> voi
 	assert_eq(CapitalPage.crew_text(_jump(50.0, 0.0).merged({"allies": 2})), "all aboard, 2 allies")
 
 
+func test_the_fade_is_one_press_that_may_be_called_off_until_the_ship_fades() -> void:
+	ship = CapitalShip.create(&"shadow_battlecrab", &"shadows", "T", Vector3.ZERO)
+	var entry: Dictionary = CapitalPage.fade_entry(ship, {})
+	assert_eq(CapitalPage.read(entry["payload"]), {"ship": ship, "system": CapitalPage.FADE, "order": CapitalPage.FADE_OUT})
+	entry = CapitalPage.fade_entry(ship, {"stage": OwnFade.Stage.CALLED, "crew": Vector2i(2, 6), "docking": false})
+	assert_false(entry.has("payload"), "called, it has a page")
+	assert_eq(_labels(entry["page"]["entries"]), ["GO NOW", "CALL IT OFF"] as Array[String])
+	assert_eq(entry["page"]["entries"][0]["sub"], "2 of 6 formed up")
+	assert_eq(entry["page"]["entries"].map(func(e: Dictionary) -> int: return CapitalPage.read(e["payload"])["order"]), [CapitalPage.FADE_OUT, CapitalPage.FADE_STAY])
+	entry = CapitalPage.fade_entry(ship, {"stage": OwnFade.Stage.LEAVING})
+	assert_eq([entry["sub"], CapitalPage.read(entry["payload"])["order"]], ["call it off", CapitalPage.FADE_STAY])
+
+
+func test_the_hold_entry_says_what_one_press_does() -> void:
+	ship = CapitalShip.create(&"ea_mining_transport", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
+	var entry: Dictionary = CapitalPage.hold_entry(ship)
+	assert_eq([entry["sub"], CapitalPage.read(entry["payload"])], ["open it", {"ship": ship, "system": CapitalPage.HOLD, "order": CapitalPage.HOLD_OPEN}])
+	ship.poses.order_open(true)
+	entry = CapitalPage.hold_entry(ship)
+	assert_eq([entry["sub"], CapitalPage.read(entry["payload"])["order"]], ["close it", CapitalPage.HOLD_CLOSE])
+
+
 func test_an_entry_carries_the_ship_it_is_for() -> void:
 	ship = CapitalShip.create(&"ea_omega", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
 	var payload: String = CapitalPage.turret_ring(ship, TurretOrders.Order.AT_WILL, "")[1]["payload"]
@@ -154,6 +183,16 @@ func test_every_line_fits_in_the_smallest_window() -> void:
 	for jump: Dictionary in [_jump(-1.0, 120.0), called, open]:
 		first.append(CapitalPage.jump_entry(ship, jump))
 	var rings: Array = [[first, MOST_SYSTEMS], [CapitalPage.jump_ring(ship, open), 2], [CapitalPage.called_ring(ship, called), 2]]
+	for stage: OwnFade.Stage in [OwnFade.Stage.HERE, OwnFade.Stage.CALLED, OwnFade.Stage.LEAVING] as Array[OwnFade.Stage]:
+		var fade: Dictionary = CapitalPage.fade_entry(ship, {"stage": stage, "crew": Vector2i(6, 6), "docking": false})
+		rings.append([[fade] as Array[Dictionary], MOST_SYSTEMS])
+		if fade.has("page"):
+			rings.append([fade["page"]["entries"], 2])
+	var miner: CapitalShip = CapitalShip.create(&"ea_mining_transport", Factions.EARTH_ALLIANCE, "T", Vector3.ZERO)
+	for opens: bool in [false, true]:
+		miner.poses.order_open(opens)
+		rings.append([[CapitalPage.hold_entry(miner)] as Array[Dictionary], MOST_SYSTEMS])
+	miner.free()
 	for order: TurretOrders.Order in TurretOrders.NAMES:
 		var ring: Array[Dictionary] = CapitalPage.turret_ring(ship, order, "EAS THEMISTOCLES BEAM EMITTERS")
 		rings.append([ring, ring.size()])

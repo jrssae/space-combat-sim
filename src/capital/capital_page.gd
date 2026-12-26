@@ -10,6 +10,8 @@ const TURRETS: String = "turrets"
 const WINGS: String = "wings"
 const MINES: String = "mines"
 const JUMP: String = "jump"
+const FADE: String = "fade"
+const HOLD: String = "hold"
 ## A MINES payload's orders.
 const MINES_LIVE: int = 0
 const MINES_SAFE: int = 1
@@ -17,6 +19,12 @@ const MINES_SAFE: int = 1
 const JUMP_OPEN: int = 0
 const JUMP_GO: int = 1
 const JUMP_CLOSE: int = 2
+## A FADE payload's orders.
+const FADE_OUT: int = 0
+const FADE_STAY: int = 1
+## A HOLD payload's orders.
+const HOLD_CLOSE: int = 0
+const HOLD_OPEN: int = 1
 ## The turret orders in ring order: on my target first, so A at once gives it.
 const TURRET_RING: Array[TurretOrders.Order] = [TurretOrders.Order.MY_TARGET, TurretOrders.Order.CEASE_FIRE, TurretOrders.Order.AT_WILL]
 const TURRET_DETAILS: Dictionary[TurretOrders.Order, String] = {
@@ -28,10 +36,10 @@ const TURRET_DETAILS: Dictionary[TurretOrders.Order, String] = {
 
 ## `ship`'s first ring: what its hull has. `turrets` is the order its turrets are under, `target` the name of the hostile the
 ## player has selected ("" for none), `mines` what `MineLayers.standing` says of its mines, `wings` what `WingPage.states` says of its
-## wings, whose target is `wing_target`, and `jump` what `OwnJumpPoint.state` says of its jump point.
+## wings, whose target is `wing_target`, `jump` what `OwnJumpPoint.state` says of its jump point, and `fade` what `OwnFade.state` says of its fade.
 static func systems(ship: CapitalShip, turrets: TurretOrders.Order, target: String,
 		mines: PackedInt64Array = MineLayers.NONE_LAID, wings: Array[Dictionary] = [], wing_target: String = "",
-		jump: Dictionary = {}) -> Array[Dictionary]:
+		jump: Dictionary = {}, fade: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if TurretOrders.weapons_of(ship) > 0:
 		var one: String = TurretOrders.one_weapon(ship)
@@ -44,9 +52,38 @@ static func systems(ship: CapitalShip, turrets: TurretOrders.Order, target: Stri
 		out.append(fighters)
 	if ship.can_open_jump_point():
 		out.append(jump_entry(ship, jump))
+	elif CapitalData.fades(ship.type_id):
+		out.append(fade_entry(ship, fade))
 	if MineLayers.lays(ship):
 		out.append(mines_entry(ship, mines))
+	if ship.poses != null and ship.poses.opens_by_order():
+		out.append(hold_entry(ship))
 	return out
+
+
+## The entry that fades `ship` out; called, the page that has it go now or stay; on its way, the order to stay.
+static func fade_entry(ship: CapitalShip, fade: Dictionary) -> Dictionary:
+	var out: Dictionary = {"label": "FADE OUT", "sub": "and come back", "detail": "Calls your fighters, gets away from enemy warships, then fades",
+			"payload": payload(ship, FADE, FADE_OUT)}
+	match int(fade.get("stage", OwnFade.Stage.HERE)):
+		OwnFade.Stage.CALLED:
+			out.erase("payload")
+			out.merge({"sub": "called", "detail": "It goes once its fighters are close", "page": {"title": "FADE OUT", "entries": [
+				{"label": "GO NOW", "sub": crew_text(fade), "detail": "Those near the ship as it fades come along", "payload": payload(ship, FADE, FADE_OUT)},
+				{"label": "CALL IT OFF", "sub": "", "detail": "The ship stays; the wings get their orders back", "payload": payload(ship, FADE, FADE_STAY)},
+			] as Array[Dictionary]}}, true)
+		OwnFade.Stage.LEAVING:
+			out.merge({"sub": "call it off", "detail": "It fades once it moves away from the nearest enemy warship",
+					"payload": payload(ship, FADE, FADE_STAY)}, true)
+	return out
+
+
+## The entry that opens `ship`'s hold in one press, or shuts it when it is ordered open.
+static func hold_entry(ship: CapitalShip) -> Dictionary:
+	var open: bool = ship.poses.is_ordered_open()
+	return {"label": "HOLD", "sub": "close it" if open else "open it",
+			"detail": "The ship can fly and jump again once it is shut" if open else "Opens once the ship lies still; open, it cannot fly or jump",
+			"payload": payload(ship, HOLD, HOLD_CLOSE if open else HOLD_OPEN)}
 
 
 ## The entry that makes all of `ship`'s mines safe in one press, or live when they are all safe; with none laid, those to come.

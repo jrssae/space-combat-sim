@@ -15,6 +15,8 @@ extends RefCounted
 const COMBAT: StringName = &"combat"
 const DOCKING: StringName = &"docking"
 const LEAVING: StringName = &"leaving"
+## What a ship under way waits for (`waits_for`): it is no holder, only not still yet.
+const MOVING: StringName = &"moving"
 ## A ship slower than this against its frame lies still enough to open, m/s.
 const DEFAULT_STILL_MPS: float = 2.0
 ## The brain's states in which a ship stays where it is.
@@ -79,6 +81,24 @@ func order_open(on: bool) -> bool:
 ## Whether they are ordered open (`order_open`), however they stand.
 func is_ordered_open() -> bool:
 	return _ordered_open
+
+
+## Whether they stand closed and open by order alone.
+func opens_by_order() -> bool:
+	return _built_shut
+
+
+## What keeps parts that are ordered open closed: one of the holders, or `MOVING`; &"" for nothing.
+func waits_for() -> StringName:
+	if not _ordered_open or not is_shut():
+		return &""
+	return _holders.keys()[0] if not _holders.is_empty() else &"" if _lies_still() else MOVING
+
+
+## Such parts as the pilot sees them: `ordered` open, how far `open` (0 to 1), whether they are open or on their way (`opens`), and what
+## they wait for (`waits`); {} for a hull whose parts do not go by order.
+func hold_state() -> Dictionary:
+	return {"ordered": _ordered_open, "open": 1.0 - parts[0].closed_share(), "opens": not is_shut(), "waits": waits_for()} if _built_shut else {}
 
 
 ## Whether they are closed or closing.

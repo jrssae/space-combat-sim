@@ -67,6 +67,13 @@ func call_off(ship: CapitalShip) -> bool:
 	return true
 
 
+## `ship` is whole and here at once, whatever it was at, even gone (a player's respawn).
+func put_back(ship: CapitalShip) -> void:
+	fighters.stay(ship)
+	arrive(ship)  # one already gone is still drawn as it went
+	_finish(ship)
+
+
 ## `ship`, just placed where it is to appear, comes out of hyperspace there.
 func arrive(ship: CapitalShip) -> void:
 	if _moves.has(ship):
