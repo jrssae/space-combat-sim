@@ -42,3 +42,20 @@ Details per task are in the as-built notes of `docs/milestones/m2-combat-sandbox
   firing). The only writes to `linear_velocity` in `src/` are pool spawn / release, `reset_to` (respawn) and the 9 999 m/s ceiling clamp.
   Tests: `test_flight_model::test_turning_alone_never_produces_a_net_force`, `test_speed_and_autotrack` (a 180 degree auto-track turn at 250 m/s
   leaves the velocity unchanged to 0.01 m/s).
+
+### §15.19 The player's standing
+
+`Factions` says how the peoples stand to each other; `PlayerStanding` says how each of them stands to the player himself: neutral, warned or
+hostile. It is one node per flight (`GameServices.standing`), on in free flight, in a mission only once it asks
+(`MissionApi.set_player_standing`), and it ends with the flight.
+
+- **Hostile is a relation.** When somebody turns on him the player gets a side of his own, `player_side` (`FactionTable.stand_apart`): the relations
+  and profile of his people, but hostile to whoever `turn_on` names. Every reader of `Factions` follows (radar, target box, brains, turrets, beams,
+  mines, station), the core through the matrices it builds again when the table's `revision` grows. A Narn hostile to him leaves other Earth ships
+  alone. `PlayerSide` moves his ship, his wing and his carrier's craft over; data kept per people is read through `Factions.people`.
+- **What counts** is `StandingRule`'s (pure, `data/standing.json`): attacks by side, accidents by ship. `Damageable.watcher` tells of every hit by
+  his ship; `StandingShots` knows for each shot what he had selected when it left (`HitInfo.shot`, `CapitalGuns.trigger_shot`). A shot it does not
+  know came from a turret that fires by itself and does not count; rams never do.
+- **What follows:** the ship's side and its friends by the table in force turn. With the Earth Alliance among them he is a renegade: his wing says so
+  and leaves, Earth capitals take no orders, Babylon 5's grid and fighters attack and its docks are closed to him, and he starts again out of its reach.
+- **Fights that are not his** are `StandingFights`' (pure): once a fight, one call from each side. The lines are `data/dialog/standing_calls.json`.

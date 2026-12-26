@@ -293,6 +293,10 @@ Read [15.17 What the HUD tells you in a fight](architecture/combat/fight-readout
 
 Read [15.18 The tender's welder](architecture/combat/tender-welder.md) — section 15.18.
 
+### 15.19 The player's standing
+
+Read [15.19 The player's standing](architecture/combat/as-built-and-later.md) — section 15.19.
+
 ### 16. AI pilots and wingmen (M3)
 
 Read [16. AI pilots and wingmen (M3)](architecture/ai.md) — section 16.
