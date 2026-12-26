@@ -26,7 +26,7 @@ static func can_fade(type: StringName) -> bool:
 	return (CapitalData.table("phase_transit").get("fighters", []) as Array).has(String(type))
 
 
-## `ship` begins to get away: its fighters out form up with it, unless they were called already.
+## `ship` begins to get away: its fighters out form up with it, unless they were called already or it waits for none (`LeaveAtOnce`).
 func call_up(ship: CapitalShip) -> void:
 	var leave: CarrierLeave = _leave_of(ship)
 	if leave != null and leave.stage == CarrierLeave.Stage.HERE:
@@ -35,6 +35,8 @@ func call_up(ship: CapitalShip) -> void:
 
 ## `ship` begins to fade: the fighters near it do too, and the others are on their own unless it comes back for them.
 func go_with(ship: CapitalShip) -> void:
+	if ship.hangar != null:
+		ship.hangar.form_to_jump(true)  # nobody leaves it while it fades
 	var leave: CarrierLeave = _leave_of(ship)
 	if leave == null:
 		return
@@ -56,6 +58,9 @@ func go_with(ship: CapitalShip) -> void:
 func show_with(ship: CapitalShip, phase: float, covered: bool) -> void:
 	for craft: Ship in _along(ship):
 		_show(craft, phase, covered)
+		var driver: AiPilotDriver = Jumpgate.pilot_of(craft)
+		if driver != null and not ship.hangar.is_handling(craft):
+			driver.in_passage = true  # one on its way out as the fade began is clear of its lane now
 
 
 ## `ship` is gone, and the fighters with it are aboard.
@@ -68,6 +73,8 @@ func through(ship: CapitalShip) -> void:
 			(_with[ship]["leave"] as CarrierLeave).through(c.ship)
 			went_along += 1
 	CarrierReturn.close_bays(ship)
+	for craft: Ship in along:
+		ship.hangar.take_aboard(craft)  # those that were in a bay's hands as the fade began, and no more
 	_with.erase(ship)
 	for craft: Ship in along:
 		_restore(craft)
@@ -170,7 +177,7 @@ func _foe_near(c: Combatant) -> bool:
 # How the fighters of `ship` stand as it leaves; null for one with none out.
 func _leave_of(ship: CapitalShip) -> CarrierLeave:
 	var brains: CapitalBrains = CapitalBrains.of(ship.get_parent())
-	if brains == null or ship.hangar == null or ship.hangar.out_count() == 0:
+	if brains == null or ship.hangar == null or (ship.hangar.out_count() == 0 and not ship.hangar.is_launching()):
 		return null
 	var known: CarrierLeave = brains.leave_of(ship)
 	return known if known != null else brains.call_up(ship)

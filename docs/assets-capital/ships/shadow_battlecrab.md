@@ -147,7 +147,7 @@ capitals' placeholders.
 | Hull points (Q232) | 52 000 | 61 000 | 79 000 |
 | Beams (`ancient_slicer`) | 2, each 875 points/s for 4 s every 10 s, to 8 km, times 1.2 | the same, times 1.4 | the same, times 1.6 |
 | Turrets, interceptors, pulse, missiles, mines, stealth | none | none | none |
-| Fighters | 12 Shadow fighters in two waves of six; they leave and come home through the six `fighter_exit` marks (`SkinBays`) | the same | the same |
+| Shadow fighters, in waves of six through the six `fighter_exit` marks (`SkinBays`); one lost grows again in 5 minutes | 6 | 12 | 18 |
 | All its handling against the White Star's (Q331) | 80 % | 73 % | 67 % |
 | Drive, gravitic: ahead; back, sideways, and up | 24; 12 m/s2 | 22; 11 | 20; 10 |
 | Top turn rate on every axis; a 180 deg turn by its AI | 48 deg/s (roll 72); 4.8 s | 44 (66); 5.1 s | 40 (60); 5.6 s |

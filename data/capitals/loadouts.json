@@ -1042,7 +1042,7 @@
    },
    "interceptors": {},
    "launches": {
-    "shadow_fighter": 12
+    "shadow_fighter": 6
    },
    "lays_mines": null
   },
@@ -1076,7 +1076,7 @@
    },
    "interceptors": {},
    "launches": {
-    "shadow_fighter": 12
+    "shadow_fighter": 18
    },
    "lays_mines": null
   },

@@ -8,7 +8,7 @@ extends Node
 ##   the latest after `retreat_most_s`; with none near, at once. A ship in shock waits for its end.
 ## - **The fade** takes `out_s` and cannot be stopped. The ship holds its fire from the first ripple. It can be hit until its phase is
 ##   down to `covered_phase`: from there on no shot, ram or sensor finds it. At `gone_phase` it leaves play.
-## - **Its fighters** (`PhaseFighters`) form up as it leaves; those near it as the fade begins fade with it.
+## - **Its fighters** (`PhaseFighters`) are not waited for by a battlecrab (`LeaveAtOnce`); those near it as the fade begins fade with it.
 ## - **Arriving** (`arrive`) is the same backwards: nothing touches it until its phase is up to `covered_phase`, and it fires once it is whole.
 
 const NODE_NAME: StringName = &"PhaseTransit"

@@ -1,9 +1,11 @@
 extends GutTest
 ## The ways out through a battlecrab's skin as its hangar reads them (`SkinBays`): one berth at each mark of the generated hull, deep
-## enough inside that nothing of a fighter shows, for two fighters, lost with its section and never with a part of its own.
+## enough inside that nothing of a fighter shows, for a fighter of each wave, lost with its section and never with a part of its own.
 
 const CRABS: Array[StringName] = [&"shadow_battlecrab", &"shadow_battlecrab_1500", &"shadow_battlecrab_2000"]
 const FIGHTER: String = "shadow_fighter"
+## The fighters each size has, in waves of six.
+const COUNTS: Array[int] = [6, 12, 18]
 
 var ship: CapitalShip = null
 
@@ -14,15 +16,16 @@ func after_each() -> void:
 		ship = null
 
 
-func test_each_size_has_six_berths_for_its_twelve_fighters() -> void:
-	for type: StringName in CRABS:
+func test_each_size_has_six_berths_for_its_waves_of_six() -> void:
+	for size: int in CRABS.size():
+		var type: StringName = CRABS[size]
 		ship = CapitalShip.create(type, &"shadows", "T", Vector3.ZERO)
 		var hangar: CapitalHangar = ship.hangar
 		assert_not_null(hangar, "%s has a hangar" % type)
 		if hangar == null:
 			return
-		assert_eq(int(hangar.stock.get(StringName(FIGHTER), 0)), 12, "its loadout's twelve are aboard, two behind each way out")
-		assert_eq([hangar.capacity_for(StringName(FIGHTER)), hangar.cradles.count(), hangar.wing_count()], [12, 6, 2])
+		assert_eq(int(hangar.stock.get(StringName(FIGHTER), 0)), COUNTS[size], "%s: its loadout's are aboard" % type)
+		assert_eq([hangar.capacity_for(StringName(FIGHTER)), hangar.cradles.count(), hangar.options["wings"]], [COUNTS[size], 6, [[6], [6, 6], [6, 6, 6]][size]])
 		assert_eq(ship.damage.bays.size(), 0, "no part to shoot off")
 		var tail_m: float = 0.5 * 40.0 + 4.0
 		for i: int in hangar.cradles.count():
@@ -58,7 +61,7 @@ func test_the_fighters_aboard_are_gone_with_the_section_they_leave_by() -> void:
 	assert_eq(int(ship.hangar.stock.get(StringName(FIGHTER), 0)), 0)
 
 
-func test_the_second_wave_follows_the_first_while_there_is_an_enemy() -> void:
+func test_the_next_wave_follows_at_once_while_there_is_an_enemy() -> void:
 	for type: StringName in CRABS:
 		var options: Dictionary = HangarRules.options(type)
 		assert_true(HangarRules.next_wing_due(1.0, 1.0, 6, 0, options), "%s: one enemy left is enough" % type)

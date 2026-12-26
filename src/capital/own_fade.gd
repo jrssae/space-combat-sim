@@ -3,8 +3,8 @@ extends Node
 ## The capital the player flies fades out and comes back (`PhaseTransit`), where another hull has its own jump point (`OwnJumpPoint`).
 ## `OwnShipOrders`' child, on any hull that fades; the rules are the computer's ships'.
 ##
-## - **Called** (`out`): with fighters out they form up first; it goes on once they are close, their time is over or the ship would be
-##   lost waiting (`CarrierLeave.verdict`), or when asked again. With none out it goes on at once.
+## - **Called** (`out`): a ship that waits for its fighters calls them first, and goes on once `CarrierLeave.verdict` says so or when asked
+##   again. A battlecrab waits for none (`LeaveAtOnce`) and goes on at once.
 ## - **Getting away**: it fades once it moves away from the nearest enemy warship fast enough, or after a while in any case. The pilot
 ##   flies all that time, and may still `stay`.
 ## - **Fading**: nothing stops it, and nobody flies it. The fighters near it go along, aboard once it is gone; the others fly on.

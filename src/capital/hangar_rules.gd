@@ -6,12 +6,13 @@ extends RefCounted
 
 const DEFAULTS: Dictionary = {
 	"wings": [12],  # fighters launched at a time, first wing first
+	"wave": 0,  # or waves of this many, as many as its loadout's fighters fill (0: by `wings`)
 	"next_wing_threat": 1.5,  # the next wing goes once the threat is this many times what the last one met
 	"warship_weight": 6.0,  # a hostile warship counts as this many fighters
 	"next_wing_losses": 0.25,  # or once the wings out have lost this share of their fighters
 	"calm_s": 30.0,  # no hostile within reach this long: everyone comes home
 	"fighter_return_hull": 0.2,  # a fighter under this share of its hull comes home alone
-	"wait_s": 90.0,  # before a jump it waits this long for its craft, then leaves the rest
+	"wait_s": 90.0,  # before a jump it waits this long for its craft, then leaves the rest (0: it calls none and waits for none)
 	"launch_gap_s": 0.8,  # between two craft leaving one bay
 	"lanes": 3,  # craft side by side at the back of a big hall
 	"elevator_abreast": 3,  # craft side by side on a lift
@@ -28,6 +29,7 @@ const DEFAULTS: Dictionary = {
 	"home_per_lane": 0,  # no more than this many craft fly home to one lane, or out of it, at a time; the rest are called later (0: no limit)
 	"door_lead_m": 1500.0,  # a door opens for a returning craft this far out
 	"out_at_once": 4,  # a carrier of warships has no more than this many of them out
+	"regrow_s": 0.0,  # a lost fighter grows again after this long, one at a time (0: never)
 	"relief_s": 30.0,  # and sends another for a lost one after this long
 }
 
@@ -42,11 +44,24 @@ static func options(hull_type: StringName) -> Dictionary:
 			for key: Variant in layer:
 				out[key] = layer[key]
 	var wings: Array = []
+	var wave: int = int(out["wave"])
+	if wave > 0:
+		out["wings"] = range(0, carried(hull_type), wave).map(func(from: int) -> int: return mini(wave, carried(hull_type) - from))
+	out["skin_stock"] = carried(hull_type) if out.has("skin_craft") else 0
 	for n: Variant in out["wings"] if out["wings"] is Array else [out["wings"]]:
 		if int(n) > 0:
 			wings.append(int(n))
 	out["wings"] = wings
 	return out
+
+
+## How many fighters a hull's loadout has.
+static func carried(hull_type: StringName) -> int:
+	var launches: Dictionary = CapitalData.hull_entry(String(hull_type)).get("launches", {}) as Dictionary
+	var n: int = 0
+	for type: Variant in launches:
+		n += int(launches[type]) if HangarCraft.is_fighter(StringName(str(type))) else 0
+	return n
 
 
 ## How far from the hull a wing goes (x) and how near it is back (y) by hangar `options`, `ordered` at a target or not; zero

@@ -2,6 +2,7 @@ extends HangarRecallCase
 ## A recall, a hard turn in the middle of it, a relaunch and a second recall fly the same with one thread and six, byte for byte.
 
 const TICKS: int = 5400
+const CRAB: StringName = &"shadow_battlecrab_2000"
 
 var _backup: Variant = null
 
@@ -25,9 +26,14 @@ func test_the_omega_recalls_the_same_with_one_thread_and_six() -> void:
 	_same(await _flight(&"ea_omega", 1), await _flight(&"ea_omega", 6))
 
 
-## Twelve through six ways in, one at a time each: who waits and who is called next is alike too.
+## Eighteen through six ways in, one at a time each, and two shot down that grow again: who waits, who is called next, and when a new
+## one is there are alike too.
 func test_the_battlecrab_recalls_the_same_with_one_thread_and_six() -> void:
-	_same(await _flight(&"shadow_battlecrab", 1), await _flight(&"shadow_battlecrab", 6))
+	var one: Dictionary = await _flight(CRAB, 1)
+	assert_eq(one["grown"], 2, "both are back")
+	var six: Dictionary = await _flight(CRAB, 6)
+	_same(one, six)
+	assert_eq(one["grown"], six["grown"])
 
 
 func _same(one: Dictionary, six: Dictionary) -> void:
@@ -51,8 +57,12 @@ func _flight(type: StringName, threads: int) -> Dictionary:
 	Engine.physics_ticks_per_second = roundi(60.0 * SPEED_UP)
 	Engine.time_scale = SPEED_UP
 	Engine.max_physics_steps_per_frame = roundi(SPEED_UP)
-	wings.launch(-1 if type == &"shadow_battlecrab" else 0)
+	wings.launch(-1 if type == CRAB else 0)
 	for t: int in TICKS:
+		if type == CRAB and t == 500:
+			cap.hangar.options["regrow_s"] = 20.0
+			for entry: Dictionary in cap.hangar.craft_out().slice(0, 2):
+				(entry["combatant"] as Combatant).damageable.kill(HitInfo.CAUSE_CONSOLE)
 		match t:
 			600, 4500:
 				wings.give(-1, Order.RECALL)
@@ -70,7 +80,7 @@ func _flight(type: StringName, threads: int) -> Dictionary:
 	Engine.physics_ticks_per_second = before[0]
 	Engine.time_scale = before[1]
 	Engine.max_physics_steps_per_frame = before[2]
-	var out: Dictionary = {"home": cap.hangar.recoveries, "places": places}
+	var out: Dictionary = {"home": cap.hangar.recoveries, "places": places, "grown": cap.hangar.growth.grown}
 	main.queue_free()
 	await _ticks(3)
 	return out

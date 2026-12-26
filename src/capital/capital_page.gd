@@ -63,7 +63,7 @@ static func systems(ship: CapitalShip, turrets: TurretOrders.Order, target: Stri
 
 ## The entry that fades `ship` out; called, the page that has it go now or stay; on its way, the order to stay.
 static func fade_entry(ship: CapitalShip, fade: Dictionary) -> Dictionary:
-	var out: Dictionary = {"label": "FADE OUT", "sub": "and come back", "detail": "Calls your fighters, gets away from enemy warships, then fades",
+	var out: Dictionary = {"label": "FADE OUT", "sub": "and come back", "detail": ("Calls your fighters, gets" if LeaveAtOnce.waits(ship) else "Gets") + " away from enemy warships, then fades",
 			"payload": payload(ship, FADE, FADE_OUT)}
 	match int(fade.get("stage", OwnFade.Stage.HERE)):
 		OwnFade.Stage.CALLED:

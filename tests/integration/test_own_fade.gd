@@ -1,6 +1,6 @@
 extends TestSteps
-## The capital the player flies fades out and comes back, on the real main scene: from the menu by pad and by keys, its fighters called
-## first and aboard as it returns, getting away from an enemy before it fades, called off in time, and over with a respawn or another
+## The capital the player flies fades out and comes back, on the real main scene: from the menu by pad and by keys, waiting
+## for none of its fighters, getting away from an enemy before it fades, called off in time, and over with a respawn or another
 ## ship. A hull that fades has no jump point, and any other hull no fade.
 
 const SPEED_UP: float = 4.0
@@ -128,29 +128,32 @@ func test_from_the_menu_it_fades_and_is_back_the_other_way_round() -> void:
 	assert_gt((cap.linear_velocity - main.world.rest_velocity()).dot(-cap.global_basis.z), 10.0, "under way")
 
 
-func test_its_fighters_are_called_first_and_aboard_when_it_is_back() -> void:
+func test_it_waits_for_none_of_its_fighters_and_those_near_are_aboard_when_it_is_back() -> void:
 	await _start(CRAB)
 	_enemy(Vector3(0.0, 0.0, -9000.0))
-	assert_true(_exec("shipcmd wings defend").ok or _exec("shipcmd wings launch").ok)
-	assert_true(await _fly(70.0, func() -> bool: return cap.hangar.out_count() == 12 and not cap.hangar.is_launching()), "all twelve are out")
-	var order: CarrierWing.Order = cap.hangar.wings.list[0].order
+	assert_true(_exec("shipcmd wings launch").ok)
+	assert_true(await _fly(70.0, func() -> bool: return cap.hangar.out_count() == 6 and not cap.hangar.is_launching()), "all six are out")
+	var wing: CarrierWing = cap.hangar.wings.list[0]
+	var order: CarrierWing.Order = wing.order
+	var far: Array[Combatant] = wing.flying().slice(0, 2)
 	assert_true(_exec("shipcmd fade out").ok)
-	assert_eq(fade.stage, Stage.CALLED)
-	assert_string_starts_with(main._build_hud_input().ack_line, "FADE OUT: CALLED")
-	assert_string_starts_with(str(DebugConsole.registry.read("own_ship.fade")["value"]), "called, ")
-	assert_false(main.services.controls_locked(), "the pilot flies meanwhile")
+	assert_eq([fade.stage, main._build_hud_input().ack_line], [Stage.LEAVING, "FADE OUT: GETTING AWAY FIRST"], "one press, and it goes")
+	assert_eq([wing.order, cap.hangar.recalling, cap.hangar.wings.formed_up().y], [order, false, 6], "nobody is called")
+	assert_eq(_row("FADE OUT"), "GETTING AWAY")
 	assert_true(_exec("shipcmd fade stay").ok, "called off")
-	assert_eq([fade.stage, cap.hangar.wings.list[0].order, cap.hangar.jumping], [Stage.HERE, order, false], "the wing has its order back")
+	assert_eq([fade.stage, wing.order, cap.hangar.jumping], [Stage.HERE, order, false])
 	assert_true(_exec("shipcmd fade out").ok)
-	assert_true(await _fly(95.0, func() -> bool: return fade.stage == Stage.AWAY), "it does not wait for ever")
-	assert_gte(fade.came_along, 10, "those beside it are aboard")
+	for c: Combatant in far:
+		c.ship.reset_to(Transform3D(Basis.IDENTITY, cap.global_position + Vector3(0.0, 0.0, 12000.0)))
+	assert_true(await _fly(31.0, func() -> bool: return fade.stage == Stage.AWAY), "once it is away from the enemy")
+	assert_between(fade.came_along, 1, 4, "those beside it are aboard")
 	assert_eq(int(cap.hangar.stock.get(&"shadow_fighter", 0)), fade.came_along)
-	assert_eq(PhaseTransit.of(main.world).fighters.alone().size(), 0, "one left outside is still its own")
+	assert_eq([PhaseTransit.of(main.world).fighters.alone().size(), CapitalBrains.of(main.world).craft_left], [0, 0], "one left outside is still its own")
 	assert_true(await _fly(6.0, func() -> bool: return fade.stage == Stage.HERE))
 	_is_whole()
-	assert_eq([cap.hangar.out_count() + int(cap.hangar.stock[&"shadow_fighter"]), cap.hangar.jumping], [12, false], "all its fighters, and its hangar works")
+	assert_eq([cap.hangar.out_count() + int(cap.hangar.stock[&"shadow_fighter"]), cap.hangar.jumping], [6, false], "all its fighters, and its hangar works")
 	assert_true(_exec("shipcmd wings launch").ok)
-	assert_true(await _fly(70.0, func() -> bool: return cap.hangar.out_count() == 12), "they launch again")
+	assert_true(await _fly(70.0, func() -> bool: return cap.hangar.out_count() == 6), "they launch again")
 
 
 func test_it_gets_away_from_an_enemy_first_and_may_stay_until_it_fades() -> void:

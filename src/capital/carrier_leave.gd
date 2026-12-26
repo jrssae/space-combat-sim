@@ -16,8 +16,8 @@ extends RefCounted
 ## One of its fighters is off on its own: out after the ship (`went`), or left behind.
 signal crossed(craft: Ship, went: bool)
 
-enum Stage { HERE, DOCKING, FORMING, COVERING, GOING, FOLLOWING }
-const STAGE_NAMES: Array[String] = ["here", "docking", "forming up", "covering", "closing up", "following"]
+enum Stage { HERE, DOCKING, FORMING, COVERING, GOING, FOLLOWING, FREE }
+const STAGE_NAMES: Array[String] = ["here", "docking", "forming up", "covering", "closing up", "following", "on its own"]
 
 ## Why it goes now (`verdict`); empty while it waits.
 const WAITS: StringName = &""

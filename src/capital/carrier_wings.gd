@@ -94,6 +94,7 @@ func keep_fighters(count: int) -> void:
 			hangar.stock[type] = kept
 		else:
 			hangar.stock.erase(type)
+	hangar.growth.stocked(count)
 	restock()
 
 

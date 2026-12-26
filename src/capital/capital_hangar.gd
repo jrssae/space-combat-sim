@@ -21,6 +21,7 @@ extends HangarBays
 ##   alone, and all of them before a jump: the jump waits a time for them (`ready_to_jump`), then leaves the rest.
 ## - **Orders** (`wings`, `CarrierWings`): its fighters fly as wings that take orders. The player's own carrier flies by them alone:
 ##   it launches and recalls nothing by itself, but for a badly hurt fighter.
+## - **Growth** (`growth`, `FighterGrowth`): a battlecrab grows its lost fighters again.
 ## - A hulk or a ship with no power launches nothing and takes nobody in (Q72, Q78), nor does a lost bay.
 ## - **Visitors** (M10-T53): a craft that is not the hangar's (`ShipDock` flies it: the player, a mission's shuttle) may take
 ##   a berth its own craft leave free (`free_for_visitor`, `set_visitor`); the hangar keeps the berth and works the door.
@@ -71,6 +72,7 @@ var ticks: int = 0
 var tick_us: float = 0.0
 ## Its fighters' wings and the orders they fly under.
 var wings: CarrierWings = null
+var growth: FighterGrowth = null
 
 var _out: Dictionary = {}  # ship instance id -> {ship, combatant, type}
 var _decide_s: float = 0.0
@@ -101,6 +103,7 @@ static func make(p_ship: CapitalShip, racks: bool = false) -> CapitalHangar:
 	made.native_bodies = true
 	made.build_bays(berths)
 	made.wings = CarrierWings.new(made)
+	made.growth = FighterGrowth.new(made)
 	if stocked_on_spawn:
 		made.stock_from_loadout()
 	return made
@@ -120,6 +123,7 @@ func _ready() -> void:
 	if hull != null:
 		hull.destroyed.connect(_on_hull_destroyed)
 		hull.restored.connect(cradles.mend)
+		hull.restored.connect(_wake)
 	_add_lift_nodes()
 	lifted.connect(_on_lifted)
 	set_physics_process(true)
@@ -140,6 +144,7 @@ func stock_from_loadout() -> int:
 		if n > 0 and ShipCatalog.has_type(type):
 			stock[type] = n
 			total += n
+	growth.stocked()
 	wings.restock()
 	return total
 
@@ -148,6 +153,7 @@ func stock_from_loadout() -> int:
 func empty() -> void:
 	_clear_queues()
 	stock.clear()
+	growth.stocked(0)
 	wings.restock()
 
 
@@ -159,11 +165,6 @@ func prepare_pool() -> int:
 		return 0
 	_pool_ready = true
 	return HangarCraft.fill_pool(pool, stock, _prepared)
-
-
-## How many craft of `type` the bays it leaves by hold together.
-func capacity_for(type: StringName) -> int:
-	return BayBerths.capacity_for(ship.hardpoints(), options, type)
 
 
 ## Whether a visiting craft may take cradle `index`: the bay works, nothing uses the cradle, and the hangar's own craft that
@@ -387,7 +388,8 @@ func _physics_process(delta: float) -> void:
 		if _decide_s >= DECIDE_S:
 			_decide(_decide_s)
 			_decide_s = 0.0
-		if _out.is_empty() and _held.is_empty() and queued_count() == 0 and _all_idle():
+		growth.step()
+		if _out.is_empty() and _held.is_empty() and queued_count() == 0 and _all_idle() and not growth.is_growing():
 			# Nobody out, nothing to send, every bay at rest: it sleeps until a threat, an order or a stock wakes it.
 			_all_home()
 			set_physics_process(false)

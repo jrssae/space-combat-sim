@@ -405,7 +405,7 @@ func _is_ordered_out(ship: CapitalShip) -> bool:
 ## (`CarrierLeave`: how many are close enough, `go`, `follow_point`), the same one until it has left or is called off.
 func call_up(ship: CapitalShip) -> CarrierLeave:
 	if not _leaves.has(ship):
-		_leaves[ship] = CarrierLeave.new(ship)
+		_leaves[ship] = LeaveAtOnce.of(ship)
 		(_leaves[ship] as CarrierLeave).crossed.connect(_on_crossed.bind(ship))
 	var leave: CarrierLeave = _leaves[ship]
 	leave.call_up(CarrierLeave.hostiles_near(ship))

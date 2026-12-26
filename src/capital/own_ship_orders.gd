@@ -377,7 +377,7 @@ func _register_console() -> void:
 			+ "out or the one named (its callsign or number); "
 			+ "mines safe (all it laid and lays: no trigger, no homing, no fuse), mines live; "
 			+ "jump open (calls the wings and allies, then its own point ahead of the bow, for 20 to 30 s, and in; again: at once; hold X or `autopilot abort` to stay), jump go (through it after all), jump close; "
-			+ "fade out (a Shadow ship: calls its fighters, gets away and fades, then comes back; again: without waiting), fade stay; "
+			+ "fade out (a Shadow ship: gets away and fades, waiting for none of its fighters, then comes back), fade stay; "
 			+ "hold open (the mining transport's, once it lies still), hold close; status (the HUD's rows)",
 			[ConsoleArg.enum_required(&"system", SYSTEMS), ConsoleArg.string_optional(&"order", "").with_suggestions(
 					func() -> PackedStringArray: return PackedStringArray(TURRET_WORDS.keys() + MINE_WORDS.keys() + JUMP_WORDS.keys()

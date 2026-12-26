@@ -36,6 +36,8 @@ func register() -> void:
 		&"followed": {"get": func() -> int: return brains.craft_followed, "type": TYPE_INT,
 				"doc": "Craft that went out of a fight after their carrier, by its point or gate"},
 		&"leaving": {"get": _leaving_text, "doc": "The focused carrier leaving: its fighters docking or forming up, how many are close enough, how long it has to live"},
+		&"growing_s": {"get": func() -> float: return _focused().growth.next_in_s() if _focused() != null else -1.0, "unit": "s",
+				"doc": "Seconds until the focused carrier has grown its next lost fighter (a battlecrab); -1: none on its way"},
 		&"refused": {"get": func() -> int: return _sum(func(h: CapitalHangar) -> int: return h.refused), "type": TYPE_INT,
 				"doc": "Launches refused (no power, a lost bay, no pooled ship)"},
 		&"tick_us": {"get": func() -> float: return _mean_tick_us(), "unit": "us",

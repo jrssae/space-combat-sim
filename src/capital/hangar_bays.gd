@@ -190,6 +190,11 @@ func count_aboard() -> Dictionary[StringName, int]:
 	return out
 
 
+## How many craft of `type` the bays it leaves by hold together.
+func capacity_for(type: StringName) -> int:
+	return BayBerths.capacity_for(ship.hardpoints(), options, type)
+
+
 ## Whether every cradle of `bay` is lost.
 func is_bay_lost(bay: String) -> bool:
 	return (_bays[bay]["cradles"] as Array).all(func(i: int) -> bool: return cradles.states[i] == CarrierCradles.State.LOST)

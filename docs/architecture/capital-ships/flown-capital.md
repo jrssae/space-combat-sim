@@ -153,12 +153,12 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   - *For a mission*: the signals `went_through` (in hyperspace) and `came_back`.
   - Console: `shipcmd jump open|go|close`, `own_ship.jump`, `own_ship.jumps`; the abort is `autopilot`'s, kind `jump_point`.
 - **Fading** (`OwnFade`; the fade itself and its rules are [§22.27](phase-transit.md)). FADE OUT stands where JUMP POINT does, on a hull that fades: the battlecrabs and the scout.
-  - *One press.* With fighters out they form up first (FADE OUT CALLED on the HUD), by the rules of any carrier that leaves: 90 s at most, and at once when the ship
-    would be lost waiting. GO NOW does not wait, CALL IT OFF stays. Then the ship gets away: it fades once it moves away from the nearest enemy warship within 20 km at
-    40 m/s, at the latest after 25 s, and at once with none near. The pilot flies all that time, and the same press calls it off.
+  - *One press.* It waits for none of its fighters and calls none. (A hull whose `wait_s` is not 0 would call them first: FADE OUT CALLED, GO NOW, CALL IT OFF.)
+    The ship gets away: it fades once it moves away from the nearest enemy warship within 20 km at
+    35 m/s, at the latest after 25 s, and at once with none near. The pilot flies all that time, and the same press calls it off.
   - *Fading* takes 3 s. Nothing stops it, nobody flies or fires the ship, and nothing can hit it once it is half faded. Fighters within 1 500 m fade with it and are aboard.
   - *Back*, as by the own jump point: a moment of black, then it fades in where it went, facing the other way, at a carrier's speed (moved up when something stands there now).
-    Fighters left behind fly on and are still its own. There is no drive, so it may fade again at once.
+    Fighters farther off fly on and are still its own; lost ones grow again, one in five minutes, and its rows count them. There is no drive, so it may fade again at once.
   - A respawn ends it at any moment. For a mission: the signals `went_through` and `came_back`. Console: `shipcmd fade out|stay`, `own_ship.fade`.
 - **The hold** of the mining transport ([§22.31](posed-parts.md)). HOLD is one press: open it, or close it. Fire does the same, one press
   each way, and the HUD names it (`OwnShipOrders.hold_prompt`) while the ship lies still or the hold is open. It opens once the ship lies still, no fight is on and no craft
