@@ -23,9 +23,6 @@ const HOLD_MPS: float = 3.0
 ## The bow leads off the line to its target by up to this much to take out a drift across it of at least this much, rad, m/s.
 const BOW_LEAD_MAX_RAD: float = 0.35
 const BOW_LEAD_MIN_MPS: float = 1.0
-## On its way out to the gate's axis it closes on the axis no faster than this, m/s: slow enough for its RCS to brake the drift
-## once it is on the axis.
-const AXIS_DRIFT_MPS: float = 15.0
 ## A liner whose departure the gate did not take (an arrival had it) is let go this far past the gate, m.
 const PAST_GATE_M: float = 1500.0
 ## One liner at a time comes out of the gate: the next waits until the last is this far from it, m.
@@ -34,6 +31,11 @@ const GATE_CLEAR_M: float = 3000.0
 const OUT_GAP_M: float = 8000.0
 ## With no gate it is let go this far from its spot, m.
 const NO_GATE_OUT_M: float = 12000.0
+## Out of the gate a liner leaves the small ships' lanes for the height of its own (`BigLane.LINER_M`) over this far, m; it is there this
+## much short of it. How far one reaches from its middle, for the gate to see its way clear, m.
+const LANE_OUT_M: float = 7000.0
+const LANE_NEAR_M: float = 1000.0
+const LINER_REACH_M: float = 320.0
 ## Where `view` puts the player: this far from the liner on the side away from the docking sphere and this far above it,
 ## m, looking this far under it (the liner in the upper half of the view, the sphere beyond it).
 const VIEW_BACK_M: float = 1000.0
@@ -44,12 +46,11 @@ var traffic: StationTraffic = null
 var schedule: LinerSchedule = LinerSchedule.new()
 var visits: Array[LinerVisit] = []
 ## Its speed on the run and the braking its approach counts on, the standoff spots (station frame), how near a spot counts
-## as there, where it lines up on the gate.
+## as there.
 var cruise_mps: float = 120.0
 var brake_mps2: float = 0.2
 var spots: Array[Vector3] = StandoffArea.DEFAULT_SPOTS.duplicate()
 var arrive_m: float = 150.0
-var line_up_m: float = 6000.0
 ## Visits the schedule started, liners that came and that left.
 var visits_started: int = 0
 var liners_come: int = 0
@@ -90,7 +91,6 @@ func load_data(data: Dictionary) -> void:
 	brake_mps2 = maxf(float(data.get("brake_mps2", brake_mps2)), 0.01)
 	arrive_m = maxf(float(data.get("arrive_m", arrive_m)), 10.0)
 	shuttles.home_ahead_m = maxf(float(data.get("home_ahead_m", shuttles.home_ahead_m)), 100.0)
-	line_up_m = maxf(float(data.get("line_up_m", line_up_m)), 1000.0)
 	shuttles.inside_s = LinerSchedule.span_of(data.get("inside_s"), shuttles.inside_s)
 	shuttles.aboard_s = LinerSchedule.span_of(data.get("aboard_s"), shuttles.aboard_s)
 	# The spots are the oversize hulls' standoff area (M10-T101), shared with the player.
@@ -282,7 +282,13 @@ func _step_visit(visit: LinerVisit, dt: float) -> void:
 		visit.ship.hangar.stock_from_loadout()
 	match visit.phase:
 		LinerVisit.INBOUND:
-			if _fly_to(visit, _spot(visit), true) < arrive_m and _speed(visit) < HOLD_MPS:
+			if visit.on_lane:  # out of the gate, not yet at its lane's height
+				var gate: Jumpgate = _gate()
+				var top: Vector3 = BigLane.way_out(_lane_m(visit), LANE_OUT_M) if gate != null else Vector3.ZERO
+				visit.on_lane = gate != null and gate.local_of(visit.ship.global_position).z > top.z + LANE_NEAR_M
+				if visit.on_lane:
+					_fly_to(visit, gate.global_transform * top, false)
+			elif _fly_to(visit, _spot(visit), true) < arrive_m and _speed(visit) < HOLD_MPS:
 				visit.phase = LinerVisit.HOLDING
 				traffic.last_event = "liner %s holds off the docking sphere" % visit.name
 		LinerVisit.HOLDING:
@@ -311,13 +317,14 @@ func _ask_gate(visit: LinerVisit) -> void:
 				and other.ship.global_position.distance_to(gate.global_position) < GATE_CLEAR_M):
 			return
 	visit.asked = true
-	gate.traffic.ask_arrival(func() -> void:
+	gate.traffic.ask_big_arrival(func() -> void:
 		if not visit.in_play():
 			return
 		var at: Transform3D = gate.arrival_transform()
 		_place(visit, at, -at.basis.z * cruise_mps)
+		visit.on_lane = true
 		if visit.ship != null:
-			gate.bring_through(visit.ship), false, "liner %s" % visit.name)
+			gate.bring_through(visit.ship), BigLane.first_leg(BigLane.way_out(_lane_m(visit), LANE_OUT_M)), LINER_REACH_M, "liner %s" % visit.name)
 
 
 # Whether no liner that left before it is still near on the way out.
@@ -329,20 +336,23 @@ func _way_out_clear(visit: LinerVisit) -> bool:
 	return true
 
 
-# Flies the liner's helm at `target` (World): at cruise (at most `cap_mps`), or with `stop` slowing to rest there. Returns how
+# Flies the liner's helm at `target` (World): at cruise, or with `stop` slowing to rest there. Returns how
 # far it is.
-func _fly_to(visit: LinerVisit, target: Vector3, stop: bool, cap_mps: float = INF) -> float:
+func _fly_to(visit: LinerVisit, target: Vector3, stop: bool) -> float:
 	var liner: CapitalShip = visit.ship
 	var rest: Vector3 = traffic.services.world.rest_velocity()
 	var to: Vector3 = target - liner.global_position
 	var dist: float = to.length()
 	var along: Vector3 = to / dist if dist > 1.0 else Vector3.ZERO
-	var speed: float = minf(cruise_mps, cap_mps)
+	var speed: float = cruise_mps
 	if stop:
 		speed = minf(cruise_mps, sqrt(2.0 * brake_mps2 * maxf(dist - 0.3 * arrive_m, 0.0)))
 	var wanted: Vector3 = along * speed
-	liner.set_course(_bow(along, wanted - (liner.linear_velocity - rest)) if dist > TURN_IN_M or not stop else _face(visit),
-			rest + wanted, true)
+	if visit.room == null:
+		visit.room = HullRoom.new(liner)
+	var safe: Array[Vector3] = visit.room.course(_bow(along, wanted - (liner.linear_velocity - rest)) if dist > TURN_IN_M or not stop else _face(visit),
+			rest + wanted, rest)
+	liner.set_course(safe[0], safe[1], true)
 	return dist
 
 
@@ -366,18 +376,17 @@ func _speed(visit: LinerVisit) -> float:
 # Its stay is over and its shuttles are home: back to the gate, and the next visit is timed from now.
 func _leave(visit: LinerVisit) -> void:
 	visit.phase = LinerVisit.OUTBOUND
-	visit.out_leg = 0
 	traffic.last_event = "liner %s leaves for the gate" % visit.name
 	var gate: Jumpgate = _gate()
 	if gate != null:
 		gate.traffic.ask_departure([visit.ship] as Array[Node3D], func(_body: Node3D) -> void: _gone(visit),
-				{"cruise_mps": cruise_mps, "own_way": true}, "liner %s" % visit.name)
+				{"cruise_mps": cruise_mps, "own_way": true, "lane_m": _lane_m(visit)}, "liner %s" % visit.name)
 	if not _visiting() and next_at_s == INF:
 		next_at_s = traffic.elapsed_s + schedule.wait_s(visits_started)
 
 
-# The way out: onto the gate's axis well ahead of it, closing on the axis slowly; once in line the gate's traffic control flies it,
-# to its waiting place and through with its turn. With no gate, straight on until it is far off.
+# The way out: down its lane toward the gate (`BigLane`); once in line the gate's traffic control flies it, to its waiting place and through
+# with its turn. With no gate, straight on until it is far off.
 func _fly_out(visit: LinerVisit) -> void:
 	var gate: Jumpgate = _gate()
 	if gate == null:
@@ -387,15 +396,16 @@ func _fly_out(visit: LinerVisit) -> void:
 			_gone(visit)
 		return
 	var local: Vector3 = gate.local_of(visit.ship.global_position)
-	if visit.out_leg == 0 and (local.z > -line_up_m or local.distance_to(Vector3(0.0, 0.0, -line_up_m)) < 1000.0):
-		visit.out_leg = 1
 	if not (gate.traffic.rules as GateTraffic).flies(visit.ship):
-		var aim: Vector3 = Vector3(0.0, 0.0, -line_up_m) if visit.out_leg == 0 else gate.departure_point
-		var across: float = Vector2(aim.x - local.x, aim.y - local.y).length() / maxf(aim.distance_to(local), 1.0)
-		_fly_to(visit, gate.global_transform * aim, false, AXIS_DRIFT_MPS / across if visit.out_leg == 0 and across > 0.0 else INF)
+		_fly_to(visit, gate.global_transform * (BigLane.way_in(local, _lane_m(visit)) if local.z < BigLane.JOIN_Z else gate.departure_point), false)
 	if local.z > PAST_GATE_M:
 		gate.cancel_departure(visit.ship)
 		_gone(visit)
+
+
+# The height of its lane off the gate's axis: over the small ships' lanes for a spot over the docking lane, else under them.
+func _lane_m(visit: LinerVisit) -> float:
+	return -BigLane.LINER_M if _gate().local_of(_spot(visit)).y > 0.0 else BigLane.LINER_M
 
 
 # Through the gate: the liner leaves the world.

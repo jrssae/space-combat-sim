@@ -28,7 +28,7 @@ var _legs: Dictionary[Variant, Dictionary] = {}  # by ship (`Variant`: it lets g
 func send(ship: CapitalShip, place: Vector3, mps: float, ahead: Vector3 = Vector3.ZERO, side_mps: float = 0.0, way_m: float = 0.0) -> void:
 	_legs[ship] = {"place": place, "mps": mps, "ahead": ahead, "side_mps": side_mps,
 			"numbers": CapitalBrainSpec.helm_numbers(ship.flight_spec, ship.layout),
-			"late_s": SimClock.now() + 2.0 * way_m / maxf(mps, 1.0) + LATE_S, "there": false}
+			"room": HullRoom.new(ship), "late_s": SimClock.now() + 2.0 * way_m / maxf(mps, 1.0) + LATE_S, "there": false}
 
 
 func is_empty() -> bool:
@@ -112,8 +112,9 @@ func _fly(ship: CapitalShip, leg: Dictionary, group: FleetGroup, world: WorldFra
 	if way.length() < THERE_M and now.length() < THERE_MPS or SimClock.now() > float(leg["late_s"]):
 		leg["there"] = true
 	var facing: Vector3 = group.basis * Vector3.FORWARD
+	(leg["room"] as HullRoom).mates = group.live_capitals()
 	if bool(leg["there"]):
-		ship.set_course(facing, world.rest_velocity())
+		_steer(ship, leg, facing, Vector3.ZERO, world)
 		return
 	var ahead: Vector3 = leg["ahead"]
 	var wanted: Vector3 = Vector3.ZERO
@@ -129,7 +130,14 @@ func _fly(ship: CapitalShip, leg: Dictionary, group: FleetGroup, world: WorldFra
 	var off: Vector3 = (wanted - now).slide(ahead)
 	if off.length() > OFF_MPS and way.length() > THERE_M and leg["ahead"] == Vector3.ZERO:
 		ahead = off.normalized()
-	ship.set_course(ahead, world.rest_velocity() + wanted)
+	_steer(ship, leg, ahead, wanted, world)
+
+
+# The ship's course at `moves` against what is at rest, kept off the small ships in its way.
+static func _steer(ship: CapitalShip, leg: Dictionary, ahead: Vector3, moves: Vector3, world: WorldFrame) -> void:
+	var rest: Vector3 = world.rest_velocity()
+	var safe: Array[Vector3] = (leg["room"] as HullRoom).course(ahead, rest + moves, rest)
+	ship.set_course(safe[0], safe[1])
 
 
 # The speed a hull `left_m` short of its place may still have, m/s; one that turns about to brake (now at `mps`) keeps its speed until

@@ -100,6 +100,15 @@ func ask_arrival(place: Callable, wins: bool = false, label_text: String = "") -
 	return ask_arrivals([place] as Array[Callable], wins, label_text)
 
 
+## Asks for a big ship's arrival: it comes out alone, once `way_out` (its way from the place on, in the place's frame) is clear of everybody for `reach_m` round.
+func ask_big_arrival(place: Callable, way_out: PackedVector3Array, reach_m: float, label_text: String = "") -> TrafficTicket:
+	var ticket := TrafficTicket.new(TrafficTicket.ARRIVE, label_text)
+	ticket.way_out = way_out
+	ticket.reach_m = reach_m
+	join_arrival(ticket, [place] as Array[Callable])
+	return ticket
+
+
 ## Asks for a group's arrival: each of `placers` places one ship, all out of the same opening.
 func ask_arrivals(placers: Array[Callable], wins: bool = false, label_text: String = "") -> TrafficTicket:
 	var ticket := TrafficTicket.new(TrafficTicket.ARRIVE, label_text)

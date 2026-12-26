@@ -20,6 +20,9 @@ var asked_s: float = 0.0
 var label: String = ""
 var entries: Array[Dictionary] = []
 var placers: Array[Callable] = []
+## An arrival of a big ship: its way out in the place's frame, and how far it reaches off it, m. Empty for any other.
+var way_out: PackedVector3Array = PackedVector3Array()
+var reach_m: float = 0.0
 ## The player's own return in the black: no departure holds it (Q12 round 4).
 var wins: bool = false
 ## The group's leader (its first ship), and the SimClock time it went through (-1 before): the group's opening is held for

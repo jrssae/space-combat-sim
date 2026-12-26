@@ -159,6 +159,12 @@ static func flying_position(body: Node3D) -> Vector3:
 	return (pose[0] as Transform3D).origin if not pose.is_empty() else body.global_position
 
 
+## Which way `body` lies now: its tier row's while it is in the tier, else its own.
+static func flying_basis(body: Node3D) -> Basis:
+	var pose: Array = row_pose(body) if body != null and body.has_meta(TIER_META) else []
+	return (pose[0] as Transform3D).basis if not pose.is_empty() else body.global_basis
+
+
 ## How fast `body` flies now (M4-T23): its tier row's velocity while it is in the tier, else its body's.
 static func flying_velocity(body: RigidBody3D) -> Vector3:
 	var pose: Array = row_pose(body) if body != null and body.has_meta(TIER_META) else []

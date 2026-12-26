@@ -169,8 +169,9 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
     `sqrt(2 a d)` with `brake_mps2` 0.2 (the hull's retros give 0.3), its bow turned at the docking bay's waiting points for
     the last 600 m, then holding there. The two spots are 2.5 km to the gate's side of the docking lane, 1.5 km above and below
     its axis and 3 km out from the mouth (station frame `[2500, +-1500, -6500]`): off the sphere, between the run's two sides
-    and clear of both lanes. About 11.5 min from the gate to the spot. Leaving, it flies to a point 6 km out on the gate's
-    axis and on through (asked of the gate's traffic control; the vortex opens for it as for any departure). While the control
+    and clear of both lanes. About 11.5 min from the gate to the spot. Both ways it keeps to the big ships' lane, 1.5 km
+    above or below the small ships' (`BigLane`, whichever side its spot is on), and off whoever is in its way (`HullRoom`);
+    leaving, the gate's traffic control flies it from 10 km out and through. While the control
     holds it (an arrival has the gate and it can still stop) it holds short: stopped on the axis, or where it is off it
     (M10-T116); one the vortex did not take is let go 1.5 km past it. A pair comes out of the gate one at a time (3 km apart) and
     leaves 8 km apart, and no liner comes out while another flies out toward the gate (the two ways share its axis).

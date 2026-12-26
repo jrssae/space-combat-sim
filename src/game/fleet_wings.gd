@@ -31,6 +31,12 @@ func reserve(group: FleetGroup) -> void:
 		services.ensure_free(type, _reserved[type])
 
 
+## The ships promised to `group`, which never came, are free for others.
+func forgo(group: FleetGroup) -> void:
+	for wing: Dictionary in group.fleet["wings"]:
+		_reserved[wing["type"]] = maxi(_reserved.get(wing["type"], 0) - int(wing["count"]), 0)
+
+
 ## The `w`th wing's ships out of the pool, each where `where` puts the `k`th, for the group's side.
 func take(group: FleetGroup, w: int, where: Callable, velocity: Vector3) -> Array[Combatant]:
 	var out: Array[Combatant] = []

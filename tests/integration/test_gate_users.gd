@@ -191,8 +191,9 @@ func test_a_liner_holds_short_for_an_arrival_then_goes() -> void:
 	liner.global_transform = Transform3D(Basis.looking_at(gate.global_position - start, gate.global_basis.y), start)
 	liner.linear_velocity = main.world.rest_velocity()
 	liner.reset_physics_interpolation()
-	await _fly(GUARD_S, func() -> bool: return visit.out_leg == 1)
-	assert_eq(visit.out_leg, 1, "on its run-in")
+	var rules := gate.traffic.rules as GateTraffic
+	await _fly(GUARD_S, func() -> bool: return rules.flies(liner) and rules.line.given)
+	assert_true(rules.flies(liner) and rules.line.given, "on its run-in")
 	var arrived: Array[bool] = [false]
 	gate.traffic.ask_arrival(func() -> void: arrived[0] = true, false, "test")
 	await wait_physics_frames(2)

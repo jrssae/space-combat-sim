@@ -25,6 +25,8 @@ static func hulks(group: FleetGroup) -> Array[CapitalShip]:
 static func take_back(spawner: FleetSpawner, group: FleetGroup) -> void:
 	var pool: ShipPool = spawner.services.ships
 	var left: Array[CapitalShip] = hulks(group)
+	if group.state == FleetGroup.State.WAITING:
+		spawner.wings().forgo(group)
 	for c: Combatant in group.live_craft():
 		pool.release(c)
 	for ship: CapitalShip in group.hulls():

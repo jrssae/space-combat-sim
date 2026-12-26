@@ -13,6 +13,9 @@ extends RefCounted
 
 ## A ship this near the gate is in line, m, its stopping distance on top.
 const LINE_M: float = 6000.0
+## A big ship is in line from this near on, m, and next in it: it has the last stretch of its lane (`BigLane`) to itself, and whoever has
+## the way when it gets there is through by the time it comes down to the axis.
+const BIG_LINE_M: float = BigLane.LAST_M + 3000.0
 ## Half the width kept free round the axis for the hull running in: no hull wider than this passes a gate.
 const RUN_HALF_M: float = 700.0
 ## The least room between a hull on its way in and any other, m, and what the places leave on top (a capital's more: it stops less
@@ -29,8 +32,11 @@ const TURN_S: float = 120.0
 const SLOW_MPS: float = 30.0
 ## How often the way is looked at for ships in it, s.
 const LOOK_S: float = 0.2
-## An arrival waits no longer than this for a waiting capital to get out of its way, s.
+## An arrival waits no longer than this for its way out to be clear, s.
 const CLEAR_OUT_S: float = 120.0
+## Nobody comes out while a big ship is on the axis this near the gate, m; one within `COMMIT_M` that has the way in keeps it when an arrival asks.
+const OUT_M: float = 3000.0
+const COMMIT_M: float = 6500.0
 
 var gate: Jumpgate = null
 ## The group whose turn it is, and whether it has been given the way.
@@ -92,31 +98,51 @@ func step(control: TrafficControl, arrival: bool) -> void:
 	_limit_at_s = now + _limit_s(turn)
 
 
-## Whether an arrival waits for the group that has the way: the player, once cleared, or a capital already near the gate, which
-## cannot leave the axis at once.
+## Whether an arrival waits for the group that has the way: the player, once cleared, or a capital already coming down to the axis, which
+## cannot leave it at once.
 func helm_running() -> bool:
 	return given and turn != null and turn.entries.any(func(entry: Dictionary) -> bool:
 		var body := entry["body"] as Node3D
 		return entry.get("player", false) or body is CapitalBody and body.is_inside_tree() \
-				and gate.local_of(body.global_position).length() <= Jumpgate.LINE_UP_ZONE_M)
+				and gate.local_of(body.global_position).length() <= COMMIT_M)
 
 
-## Whether an arrival still waits for a waiting capital to leave the axis it comes out along.
+## Whether an arrival still waits, `CLEAR_OUT_S` at most, for its way out: for a waiting capital to leave the axis it comes out along, for a big
+## ship still on the axis before the gate, and a big one for the small ships on its own way.
 func way_out_taken(control: TrafficControl) -> bool:
-	for ticket: TrafficTicket in control.tickets:
-		if ticket.kind != TrafficTicket.DEPART or ticket.line_no == 0:
+	if not _is_way_out_taken(control):
+		_clearing_since_s = -1.0
+		return false
+	if _clearing_since_s < 0.0:
+		_clearing_since_s = SimClock.now()
+	return SimClock.now() - _clearing_since_s < CLEAR_OUT_S
+
+
+func _is_way_out_taken(control: TrafficControl) -> bool:
+	var arrivals: Array[TrafficTicket] = control.arrivals()
+	var big: TrafficTicket = arrivals[0] if not arrivals.is_empty() and not arrivals[0].way_out.is_empty() else null
+	var transits: VortexTransits = VortexTransits.for_node(gate)
+	for body: Node3D in _hulls():
+		if transits != null and transits.is_passing(body):
+			if body is CapitalBody:
+				return true
 			continue
-		for entry: Dictionary in ticket.entries:
-			var body := entry["body"] as Node3D
-			if not is_instance_valid(body) or not body.is_inside_tree() or Jumpgate.pilot_of(body) != null:
-				continue
-			var local: Vector3 = gate.local_of(body.global_position)
-			if local.z < 0.0 and Vector2(local.x, local.y).length() < reach_m(body) + ROOM_M + SPARE_M:
-				if _clearing_since_s < 0.0:
-					_clearing_since_s = SimClock.now()
-				return SimClock.now() - _clearing_since_s < CLEAR_OUT_S
-	_clearing_since_s = -1.0
+		var local: Vector3 = gate.local_of(body.global_position)
+		var pilot: bool = Jumpgate.pilot_of(body) != null
+		if not pilot and local.z < 0.0 and Vector2(local.x, local.y).length() < reach_m(body) + ROOM_M + SPARE_M:
+			var ticket: TrafficTicket = control.ticket_of(body)
+			if ticket != null and ticket.kind == TrafficTicket.DEPART and ticket.line_no > 0 or body is CapitalBody and local.z > -OUT_M:
+				return true
+		if big != null and body is Ship and _off_path(big.way_out, local) < big.reach_m + reach_m(body) + ROOM_M:
+			return true
 	return false
+
+
+static func _off_path(path: PackedVector3Array, point: Vector3) -> float:
+	var least: float = INF
+	for i: int in path.size() - 1:
+		least = minf(least, _off(point, path[i], path[i + 1]))
+	return least
 
 
 ## A ship missed the mouth: it goes to the back of the line, without the rest of its group.
@@ -214,7 +240,7 @@ func _near(entry: Dictionary) -> bool:
 	var speed: float = ((velocity as Vector3) - _rest()).length() if velocity is Vector3 else 0.0
 	var capability: ShipCapability = entry["stop_capability"]
 	var stop: float = GateLineUp.stop_m(speed, capability) if capability != null else 0.0
-	return gate.local_of(body.global_position).length() <= LINE_M + stop
+	return gate.local_of(body.global_position).length() <= (BIG_LINE_M if entry.has("cruise_mps") else LINE_M) + stop
 
 
 func _next(control: TrafficControl) -> TrafficTicket:
@@ -224,9 +250,13 @@ func _next(control: TrafficControl) -> TrafficTicket:
 			continue
 		if ticket.entries.any(func(entry: Dictionary) -> bool: return GateDepartureOrder.committed(gate, entry)):
 			return ticket
-		if best == null or ticket.line_no < best.line_no:
+		if best == null or _is_big(ticket) and not _is_big(best) or _is_big(ticket) == _is_big(best) and ticket.line_no < best.line_no:
 			best = ticket
 	return best
+
+
+static func _is_big(ticket: TrafficTicket) -> bool:
+	return ticket.entries.any(func(entry: Dictionary) -> bool: return entry.has("cruise_mps"))
 
 
 func _end_turn() -> void:
@@ -277,9 +307,9 @@ func _path(local: Vector3, reach: float, wide: bool) -> PackedVector3Array:
 	return out
 
 
-# Where a ship at `local` comes onto the axis: a capital straight across, a small ship slanting in (`lane_run.rs`).
+# Where a ship at `local` comes onto the axis: a capital where its lane does (`BigLane`), nearer in straight across; a small ship slanting in (`lane_run.rs`).
 static func _foot(local: Vector3, wide: bool) -> Vector3:
-	return Vector3(0.0, 0.0, minf(local.z if wide else local.z + 1200.0, -300.0))
+	return Vector3(0.0, 0.0, minf(maxf(local.z, BigLane.JOIN_Z) if wide else local.z + 1200.0, -300.0))
 
 
 func _in_the_way(ticket: TrafficTicket) -> Node3D:
@@ -349,7 +379,8 @@ func _capital_places(body: Node3D, local: Vector3) -> Array[Vector3]:
 		rests += moving.normalized() * GateLineUp.stop_m(moving.length(), capability)
 	var reach: float = reach_m(body)
 	var off := Vector2(rests.x, rests.y)
-	var side: Vector2 = off.normalized() if off.length() > 1.0 else Vector2.RIGHT
+	# Above or below the small ships' lanes and their waiting row, unless it is far out to a side.
+	var side: Vector2 = off.normalized() if off.length() > 1.5 * GateTraffic.HOLD_SIDE_M else Vector2(0.0, 1.0 if off.y >= 0.0 else -1.0)
 	side *= maxf(off.length(), maxf(GateTraffic.HOLD_SIDE_M, RUN_HALF_M + ROOM_M + SPARE_M + reach))
 	var nearest_z: float = -maxf(NEAREST_M, reach + STEP_M)
 	var out: Array[Vector3] = []

@@ -36,8 +36,10 @@ var ship: CapitalShip = null
 var asked: bool = false
 ## Whether its hangar has been given its craft (it is placed empty: `LinerTraffic._place`).
 var stocked: bool = false
-## Which leg of its way out it flies (the line-up point, then through the gate).
-var out_leg: int = 0
+## Whether it is out of the gate and not yet at its lane's height.
+var on_lane: bool = false
+## What keeps it off small ships in its way.
+var room: HullRoom = null
 ## One per shuttle: {type, leg, trip, wait_s, combatant, brain, entry}.
 var shuttles: Array[Dictionary] = []
 

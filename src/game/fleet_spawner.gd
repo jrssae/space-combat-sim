@@ -27,7 +27,7 @@ extends Node
 const NODE_NAME: StringName = &"FleetSpawner"
 const POOL_POINTS: int = 3
 const FADE: StringName = &"fade"
-## A warship out of the gate flies on to its place at most this fast.
+## A warship comes out of the gate alone and once its way is clear of small ships (`TrafficControl.ask_big_arrival`). It flies on to its place at most this fast.
 const FROM_GATE_MPS: float = 200.0
 ## The next ship asks for the gate once the last is this far past it, more its own length, m.
 const GATE_CLEAR_M: float = 800.0
@@ -457,7 +457,7 @@ func _step_gate(group: FleetGroup) -> void:
 			_hand_over(group, ship)
 		return
 	group.gate_asked = true
-	gate.traffic.ask_arrival(func() -> void:
+	gate.traffic.ask_big_arrival(func() -> void:
 		group.gate_asked = false
 		if not is_instance_valid(ship) or not is_inside_tree():
 			return
@@ -470,7 +470,7 @@ func _step_gate(group: FleetGroup) -> void:
 		fly_out(group, ship, way if way.length() > GATE_CLEAR_M else Vector3.ZERO, ship.linear_velocity)
 		group.gather.send(ship, group.places[index], mps, Vector3.ZERO, 0.0, way.length())
 		group.there_s[ship] = SimClock.now()
-		group.gate_last = ship, false, "fleet %s" % ship.name)
+		group.gate_last = ship, BigLane.first_leg(gate.local_of(_slot(group, index).origin)), GateLine.reach_m(ship), "fleet %s" % ship.name)
 
 
 func _ask_for_wing(group: FleetGroup, gate: Jumpgate, w: int) -> void:
