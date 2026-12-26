@@ -39,6 +39,20 @@ func test_the_view_holds_a_fighter_and_a_tanker_at_every_angle_of_the_turn() -> 
 			assert_gt(fill, 0.8, "the hull fills the panel")
 
 
+func test_a_hulls_own_points_frame_it_tighter_than_its_box_and_still_hold_it() -> void:
+	# A cross: its box's corners are empty.
+	var points := PackedVector3Array([Vector3(10, 0, 0), Vector3(-10, 0, 0), Vector3(0, 0, 10), Vector3(0, 0, -10), Vector3(0, 3, 0), Vector3(0, -3, 0)])
+	var bounds := AABB(Vector3(-10, -3, -10), Vector3(20, 6, 20))
+	var reach: Vector2 = WireFraming.reach_of(points, bounds.get_center())
+	assert_almost_eq(reach.x, 10.0, 1e-4)
+	assert_lt(WireFraming.height_of(reach, 2.0), WireFraming.view_height(bounds, 2.0))
+	var view := Basis(Vector3.RIGHT, -deg_to_rad(WireFraming.ELEVATION_DEG)).inverse()
+	for step: int in 72:
+		for point: Vector3 in points:
+			var seen: Vector3 = view * (Basis(Vector3.UP, deg_to_rad(5.0 * float(step))) * point)
+			assert_true(absf(seen.x) <= reach.x + 1e-3 and absf(seen.y) <= reach.y + 1e-3)
+
+
 func test_the_camera_looks_down_from_twenty_degrees_and_stands_clear_of_the_hull() -> void:
 	var at: Vector3 = WireFraming.camera_offset(10.0)
 	assert_almost_eq(at.length(), 10.0, 1e-4)

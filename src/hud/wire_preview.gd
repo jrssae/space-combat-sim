@@ -42,6 +42,9 @@ var live: bool = false
 var fixed: bool = false
 ## Frames asked for while fixed (tests and the console).
 var renders: int = 0
+## Frames the turning hull by its own reach (`WireFraming.reach_of`) rather than its box's, once its lines are found, so it fills more of
+## the view (the menus; the HUD's preview keeps the box).
+var tight: bool = false
 ## The hull shows as its outline only (`show_hull`'s `outline_only`).
 var outline_only: bool = false
 
@@ -50,6 +53,8 @@ var outline_only: bool = false
 static var _edges: Dictionary = {}
 # "<hull key>|<mesh instance id>" -> {zone: ArrayMesh}: a part's lines split by a damage's zones.
 static var _zoned: Dictionary = {}
+## What each hull reaches over its turn, by its key and box, once measured.
+static var _reaches: Dictionary = {}
 
 var _pivot: Node3D = null
 var _holder: Node3D = null
@@ -63,6 +68,7 @@ var _parts: Array[Dictionary] = []  # {"mesh": Mesh, "solid": MeshInstance3D, "l
 var _job: FeatureEdgeJob = null
 var _job_mesh: Mesh = null
 var _bounds := AABB()
+var _reach := Vector2.ZERO  # the hull's, while `tight` and known
 var _shown_s: float = 0.0
 var _build_usec: int = 0
 var _build_max_usec: int = 0
@@ -83,6 +89,7 @@ static func cache_size() -> int:
 static func clear_cache() -> void:
 	_edges.clear()
 	_zoned.clear()
+	_reaches.clear()
 
 
 func _init() -> void:
@@ -231,6 +238,7 @@ func clear() -> void:
 	_job_mesh = null
 	building = false
 	hull_key = ""
+	_reach = Vector2.ZERO
 	edge_count = 0
 	_shown_s = 0.0
 
@@ -253,6 +261,41 @@ func shown_bounds() -> AABB:
 	return _bounds
 
 
+## How far the hull reaches across and up the view over its turn, half its width and half its height.
+func reach() -> Vector2:
+	if _reach != Vector2.ZERO:
+		return _reach
+	return Vector2(WireFraming.half_width(_bounds), WireFraming.half_height(_bounds))
+
+
+## Whether the hull is framed by its own lines (`tight`).
+func lines_found() -> bool:
+	return _reach != Vector2.ZERO
+
+
+## The height of the view in the hull's meters.
+func view_height() -> float:
+	return _camera.size
+
+
+func _turning_height(aspect: float) -> float:
+	return WireFraming.height_of(reach(), aspect)
+
+
+# Measures the hull's reach from its parts' lines, when all are known.
+func _measure_reach() -> void:
+	if not tight or building or outline_only or _reach != Vector2.ZERO:
+		return
+	var known: Array = [hull_key, _bounds]
+	if not _reaches.has(known):
+		var found := Vector2.ZERO
+		for part: Dictionary in _parts:
+			var points: PackedVector3Array = (part["transform"] as Transform3D) * lines_of(part["mesh"])
+			found = found.max(WireFraming.reach_of(points, _bounds.get_center()))
+		_reaches[known] = found
+	_reach = _reaches[known]
+
+
 func has_hull() -> bool:
 	return not _parts.is_empty()
 
@@ -267,7 +310,7 @@ func _process(delta: float) -> void:
 		_shown_s += delta
 		_pivot.rotation.y = WireFraming.yaw_at(_shown_s)
 		if _camera != null and size.y > 0:
-			_camera.size = WireFraming.view_height(_bounds, float(size.x) / float(size.y))
+			_camera.size = _turning_height(float(size.x) / float(size.y))
 			if outline_only:
 				_silhouette_material.set_shader_parameter(&"close_px", maxi(roundi(CLOSE_SHARE * float(size.y)), 1))
 	if building:
@@ -286,7 +329,7 @@ func _frame() -> void:
 	else:
 		_pivot.rotation.y = WireFraming.yaw_at(0.0)
 		_camera.position = WireFraming.camera_offset(2.0 * r)
-		_camera.size = WireFraming.view_height(_bounds, aspect)
+		_camera.size = _turning_height(aspect)
 	_camera.look_at(Vector3.ZERO, Vector3.UP)
 	_camera.near = 0.8 * r
 	_camera.far = 3.2 * r
@@ -319,6 +362,7 @@ func _assign_lines() -> void:
 		else:
 			(part["lines"] as MeshInstance3D).mesh = known["lines"]
 		edge_count += int(known["edges"])
+	_measure_reach()
 	_sync_process()
 
 

@@ -2,7 +2,9 @@ class_name ObjectivesPanel
 extends VBoxContainer
 ## The menu frame's right panel (architecture §18, D57, Q15): a heading and the lines of an `ObjectivesModel` content. It only
 ## draws what it is given; the frame decides whether that is a mission's objectives, the run, or a briefing. A line with a
-## `view` (a page's control, M10-T98) shows that control in its place; one with `italic: true` is set slanted.
+## `view` (a page's control, M10-T98) shows that control in its place; one with `italic: true` is set slanted, and one with a
+## `pad` keeps that much room above (x) and below (y) itself. A view that can grow (`fit_height`, and `grown` for by how much it
+## has) gets the room the text leaves it.
 
 const DONE_COLOR: Color = Color(0.4, 0.75, 0.5)
 const FAILED_COLOR: Color = Color(1.0, 0.42, 0.36)
@@ -10,6 +12,8 @@ const OPTIONAL_COLOR: Color = Color(0.55, 1.0, 0.65, 0.7)
 ## A content with `compact: true` (the debrief, which is the longest) sets its lines smaller and closer together.
 const LINE_SEPARATION: int = 10
 const COMPACT_SEPARATION: int = 4
+## The room a paragraph that stands apart keeps above and below itself (`pad`), besides the separation, px.
+const TEXT_PAD: float = 10.0
 const COMPACT_FONT_SIZE: int = 18
 
 ## What is showing now (tests).
@@ -55,10 +59,9 @@ func _refit() -> void:
 		return
 	var scrolls: bool = false
 	var visible_h: float = 0.0
+	_fit_views()
 	if _fit and _max_height > 0.0:
-		var chrome: float = _heading.get_combined_minimum_size().y + _rule.get_combined_minimum_size().y \
-				+ 2.0 * get_theme_constant(&"separation")
-		var allowed: float = maxf(_max_height - chrome, 0.0)
+		var allowed: float = maxf(_max_height - _chrome(), 0.0)
 		scrolls = _lines.get_combined_minimum_size().y > allowed
 		visible_h = allowed
 	var mode: ScrollContainer.ScrollMode = ScrollContainer.SCROLL_MODE_AUTO if (scrolls or not _fit) \
@@ -68,6 +71,19 @@ func _refit() -> void:
 	var min_h: float = visible_h if scrolls else 0.0
 	if not is_equal_approx(_scroll.custom_minimum_size.y, min_h):
 		_scroll.custom_minimum_size.y = min_h
+
+
+# What the panel puts above its lines: the heading, the rule and the gaps round them.
+func _chrome() -> float:
+	return _heading.get_combined_minimum_size().y + _rule.get_combined_minimum_size().y + 2.0 * get_theme_constant(&"separation")
+
+
+# Tells the page's growing views how tall they may be: what is left of the panel's most height under the text, while it has one.
+func _fit_views() -> void:
+	for view: Control in shown_views():
+		if view.has_method(&"fit_height"):
+			var text: float = _lines.get_combined_minimum_size().y - view.get_combined_minimum_size().y
+			view.call(&"fit_height", maxf(_max_height - _chrome() - text, 0.0) if _fit and _max_height > 0.0 else INF)
 
 
 func show_content(new_content: Dictionary) -> void:
@@ -104,6 +120,8 @@ func show_content(new_content: Dictionary) -> void:
 			label.add_theme_font_size_override(&"font_size", COMPACT_FONT_SIZE)
 		if bool(line.get("italic", false)):
 			label.add_theme_font_override(&"font", GameFonts.slanted_body())
+		if line.has("pad"):
+			label.add_theme_stylebox_override(&"normal", spacing(line["pad"]))
 		match StringName(line.get("state", &"")):
 			&"done":
 				label.add_theme_color_override(&"font_color", DONE_COLOR)
@@ -115,6 +133,14 @@ func show_content(new_content: Dictionary) -> void:
 		_lines.add_child(label)
 		_lines.move_child(label, index)
 		index += 1
+
+
+## An empty box that keeps `pad` px free above (x) and below (y) what it is put round.
+static func spacing(pad: Vector2) -> StyleBoxEmpty:
+	var out := StyleBoxEmpty.new()
+	out.content_margin_top = pad.x
+	out.content_margin_bottom = pad.y
+	return out
 
 
 # A line that is a control of the page's (the Free flight page's turning ship, M10-T98): kept in place across refreshes, so it

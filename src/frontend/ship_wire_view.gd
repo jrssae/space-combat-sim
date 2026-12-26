@@ -4,16 +4,23 @@ extends Control
 ## page's right panel (the Free flight page and the ship list). It renders only while it shows; a hull's edges are found once
 ## and kept, as in the target menu.
 
-## The view's shape: as wide as the panel gives it, this share of that high, within these bounds.
-const HEIGHT_SHARE: float = 0.45
+## The view is as wide as the panel gives it and as tall as the hull then needs for its turn, up to this share of the page's height
+## and what the panel's text leaves (`fit_height`), never smaller than `MIN_SIZE`.
+const PAGE_SHARE: float = 0.5
 const MIN_SIZE: Vector2 = Vector2(220.0, 140.0)
-const MAX_HEIGHT: float = 220.0
 
 var wire: WirePreview = null
 ## The ship type showing, &"" for none.
 var type: StringName = &""
+## Takes all the height it may, for a picture beside it that fills it (`ShipLiveryView`), however flat its own hull.
+var tall: bool = false:
+	set(value):
+		tall = value
+		_size_up()
 
 var _stale: bool = false
+var _room: float = INF
+var _reach := Vector2.ZERO  # the hull's, as last sized for
 
 
 func _init() -> void:
@@ -23,6 +30,7 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # it turns behind the pause menu too
 	wire = WirePreview.new()
 	wire.name = "Wire"
+	wire.tight = true
 	add_child(wire)
 
 
@@ -39,17 +47,54 @@ func show_type(ship_type: StringName) -> void:
 		_apply()
 
 
+## The most height the panel has for this view.
+func fit_height(room: float) -> void:
+	_room = room
+	_size_up()
+
+
+## How much taller than its smallest it is.
+func grown() -> float:
+	return custom_minimum_size.y - MIN_SIZE.y
+
+
+# As tall as its rule says, given its width and the hull.
+func _size_up() -> void:
+	var most: float = minf(_page_height() * PAGE_SHARE, _room)
+	var wanted: float = most
+	if not tall and wire.has_hull():
+		_reach = wire.reach()
+		wanted = size.x * _reach.y / maxf(_reach.x, 0.01)
+	var height: float = floorf(clampf(wanted, MIN_SIZE.y, maxf(most, MIN_SIZE.y)))
+	if not is_equal_approx(custom_minimum_size.y, height):
+		custom_minimum_size.y = height
+
+
+# The height of the menu page the view is on.
+func _page_height() -> float:
+	var at: Node = get_parent()
+	while at != null and not at is MenuFrame:
+		at = at.get_parent()
+	if at != null:
+		return (at as MenuFrame).size.y
+	return get_viewport_rect().size.y if is_inside_tree() else 0.0
+
+
 ## A menu page's right panel for `type`: its name, `view` showing it (this or a `ShipLiveryView`), with `described` what the ship
-## is and how it flies (`ShipDescriptions`), then `text` a paragraph a line (`ObjectivesModel.briefing`'s shape, with a `view` line
-## the panel shows as the control itself).
+## is and how it flies (`ShipDescriptions`), each with room about it, then `text` a paragraph a line (`ObjectivesModel.briefing`'s
+## shape, with a `view` line the panel shows as the control itself).
 static func panel_content(view: Control, type: StringName, text: String, described: bool = false) -> Dictionary:
 	var content: Dictionary = ObjectivesModel.briefing(FreeFlightShips.display_name(type), text)
+	var pad := Vector2(ObjectivesPanel.TEXT_PAD, ObjectivesPanel.TEXT_PAD)
 	var top: Array[Dictionary] = [{"text": "", "view": view}]
 	if described and not ShipDescriptions.about(type).is_empty():
-		top.append({"text": ShipDescriptions.about(type)})
+		top.append({"text": ShipDescriptions.about(type), "pad": pad})
 	if described and not ShipDescriptions.handling(type).is_empty():
-		top.append({"text": ShipDescriptions.handling(type), "italic": true})
+		top.append({"text": ShipDescriptions.handling(type), "italic": true, "pad": pad})
 	var lines: Array = content["lines"]
+	if described and lines.size() > 1:  # room above and below the text as a whole
+		lines[1]["pad"] = Vector2(ObjectivesPanel.TEXT_PAD, 0.0)
+		lines[-1]["pad"] = Vector2(ObjectivesPanel.TEXT_PAD if lines.size() == 2 else 0.0, ObjectivesPanel.TEXT_PAD)
 	content["lines"] = lines.slice(0, 1) + top + lines.slice(1)
 	return content
 
@@ -77,6 +122,7 @@ func _apply() -> void:
 	else:
 		_fit()
 		wire.show_hull(ShipCatalog.hull_spec(type).asset_id, parts)
+	_size_up()
 	_sync_live()
 
 
@@ -91,11 +137,13 @@ func _notification(what: int) -> void:
 		NOTIFICATION_EXIT_TREE:
 			wire.set_live(false)
 		NOTIFICATION_RESIZED:
-			custom_minimum_size.y = clampf(size.x * HEIGHT_SHARE, MIN_SIZE.y, MAX_HEIGHT)
+			_size_up()
 			_fit()
 
 
 func _process(_delta: float) -> void:
+	if wire.reach() != _reach:
+		_size_up()  # its lines are found: it is framed by them now
 	queue_redraw()
 
 

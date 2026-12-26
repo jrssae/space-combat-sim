@@ -109,8 +109,10 @@ as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` 
   in the line-up's order, civilians before military (`ShipListModel`, pure); up/down and the wheel walk it, LB/RB and PageUp/PageDown jump a
   page, Home/End go to the ends, A chooses, B keeps the old ship. A choice is kept in `free_flight_ship` (a saved id not in the
   list flies the Starfury). The right panel (`ShipWireView.panel_content`) is the ship's name, its turning `ShipWireView` (the
-  target menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`) and the page's text: the chosen ship on
-  the Free flight page, the highlighted one in the list. The list also says what the ship is and, slanted, how it flies: `ShipDescriptions`
+  target menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`; it takes the panel's width and up to half the page's height, as much as the
+  text leaves, and is framed by the hull's own reach over the turn, `WireFraming.reach_of`) and the page's text: the chosen ship on
+  the Free flight page, the highlighted one in the list. The list also says what the ship is and, slanted, how it flies, each with room above and below it
+  (a line's `pad`): `ShipDescriptions`
   reads the reviewed texts from `data/ships/descriptions.json`, one entry a type. A text is in-universe only, has no line break in it,
   and sets a list of items with a comma before the last. The request carries
   the hull (`make_request(..., ship)`, `Main.player_ship` over the scenario's `player.type`); respawns reset that hull. In free

@@ -6,6 +6,9 @@ extends TestSteps
 
 const FrameScene: PackedScene = preload("res://src/frontend/menu_frame.tscn")
 const SHUTTLE: StringName = &"ea_shuttle"
+const FULL_HD: Vector2 = Vector2(1920, 1080)
+## A fighter, flat and long hulls, and the largest one, for the wireframe's size.
+const FRAMED: Array[StringName] = [&"starfury_aurora", &"drakh_carrier", &"raider_fighter", &"ea_explorer", &"shadow_battlecrab"]
 ## A ship other than the Starfury, chosen in the list.
 var _second: StringName = FreeFlightShips.next(ShipCatalog.PLAYER_TYPE)
 
@@ -140,6 +143,47 @@ func _frame_of(node: Node) -> MenuFrame:
 	while at != null and not at is MenuFrame:
 		at = at.get_parent()
 	return at as MenuFrame
+
+
+# --- The ship list's panel ----------------------------------------------------------------------------------------
+
+
+func _list_on(ship: StringName) -> ShipListScreen:
+	var page: FreeFlightSelect = _free_flight_page()
+	var frame: MenuFrame = _frame_of(page)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	frame.size = FULL_HD
+	frame.position = Vector2.ZERO  # 4.8 grows a center-growing control both ways when sized
+	var list: ShipListScreen = page.open_ship_list()
+	list.button_of(ship).grab_focus()
+	for i: int in 600:
+		await get_tree().process_frame
+		if list.view.wire.lines_found():
+			break
+	await wait_process_frames(4)
+	return list
+
+
+func test_the_wireframe_takes_up_to_half_the_page_inside_its_width_from_a_fighter_to_the_drakh_carrier() -> void:
+	for ship: StringName in FRAMED:
+		var list: ShipListScreen = await _list_on(ship)
+		var view: ShipWireView = list.view
+		assert_true(view.wire.lines_found(), "%s's lines" % ship)
+		assert_lte(view.size.y, FULL_HD.y * 0.5 + 1.0, "%s: half the page at most" % ship)
+		var hull: Vector2 = view.wire.reach() * 2.0 * view.size.y / view.wire.view_height()
+		assert_lte(hull.x, view.size.x, "%s: inside its width through the turn" % ship)
+		assert_lte(hull.y, view.size.y, "%s: and its height" % ship)
+		assert_true(hull.x > view.size.x * 0.85 or hull.y > FULL_HD.y * 0.5 * 0.8, "%s fills the width or half the page: %s in %s" % [ship, hull, view.size])
+
+
+func test_the_ship_lists_text_has_room_above_and_below_it() -> void:
+	for ship: StringName in [&"starfury_aurora", &"drakh_carrier"] as Array[StringName]:
+		var list: ShipListScreen = await _list_on(ship)
+		var padded: int = 0
+		for content: Dictionary in list.info()["lines"]:
+			if content.has("pad") and (content["pad"] as Vector2).x > 0.0:
+				padded += 1
+		assert_gte(padded, 3, "%s: the description, the note and the lines under them" % ship)
 
 
 # --- The pause menu ------------------------------------------------------------------------------------------------
