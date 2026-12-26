@@ -251,7 +251,7 @@ default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume
 ### §18.32 The sound pass as built (T18, T19, T28, D60)
 
 ```
-tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, explosion, explosion_capital, main_burst, rcs_burst (and the ElevenLabs picks, below)
+tools/procgen/assets/sfx_combat.py   pulse_fire, raider_fire, turret_fire, explosion, explosion_capital, main_burst, rcs_burst, weld_arc (and the ElevenLabs picks, below)
 tools/procgen/core/audio.py          fm, hold_and_cut, hold_and_release, shaped_periodic_noise
 src/audio/engine_voices.gd           EngineVoices, pure: which pod and jet cluster sounds, the cap, the envelopes
 native/src/voice_kernels.rs, voice_rows.rs   ScsSimCore.ships_near(centre, radius): rigid ships near a point, nearest first
