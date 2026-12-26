@@ -177,7 +177,7 @@ brain's.
 Q210, Q212. With `friendly_fire` on, no capital's gun, beam or launcher that fires by itself fires a shot that would meet a friendly craft,
 capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of the player's own ship. What the player fires by hand is never held.
 
-- **The rule** is the pilots' own (`kernels/pilot.rs`, `fire_lane`): any ship its side does not hold hostile, as the capital perceives it, is spared, by
+- **The rule** is the pilots' own (`kernels/pilot.rs`, `fire_lane`): any ship its side does not hold hostile, as the capital perceives it, is spared, a civilian of no side too (a people that `hunts` holds those hostile and spares only its friends), by
   its bounding sphere, 5 m of clearance and the bolt's radius. The craft is led over the bolt's flight, with room to swerve at
   30 m/s2 meanwhile. One past a small target counts for 300 m more, where a miss would soon reach it; a big hull stops the bolt, and
   a beam's line runs to where it stops.
@@ -199,5 +199,6 @@ capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of th
 - **Cost.** A side's friends are listed once a tick, on the first shot that asks, and each question walks that list.
 - **Console.** Providers `capital_guns` and `beams`, key `friend_waits`.
 - **Tests.** Rust `friend_lane/tests.rs`, `capital_gun_kernels/tests/friends.rs`, and in the beams' own; GUT
-  `test_guns_spare_friends` (a parked wing, a capital across the line and beside it, friendly fire off, 1 and 6 threads, threaded and delayed). By hand,
+  `test_guns_spare_friends` (a parked wing, a wall of shuttles of no side, of another people and of its own, the Shadows', a capital across the
+  line and beside it, friendly fire off, 1 and 6 threads, threaded and delayed). By hand,
   `scripts/measure_friend_fire.gd -- carrier|fleet` reports the hits, the damage and the time held.
