@@ -23,6 +23,8 @@ const DEFAULTS: Dictionary = {
 	"clear_m": 40.0,  # a launch lets go this far past the mouth
 	"straight_m": 0.0,  # from there straight on this far, out from under what the hull reaches over its mouth
 	"run_out_m": 300.0,  # and flies on this far, out of the lane, before its pilot takes it
+	"beam_lane_m": 0.0,  # how far before its bay the ship's own beams keep out of a craft's way (0: none reaches there)
+	"beam_lane_wide_m": 18.0,  # and how far to each side of the lane
 	"wing_reach_m": 4000.0,  # a wing keeps this near the hull (0: no limit),
 	"ordered_reach_m": 10000.0,  # one sent at a target this near (0: no limit)
 	"reach_margin_m": 500.0,  # and one that was farther counts as back this much inside

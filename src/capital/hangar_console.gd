@@ -225,6 +225,8 @@ func _describe(h: CapitalHangar) -> PackedStringArray:
 			h.ship.targetable.display_name, _aboard(h), h.stock, h.out_count(), h.queued_count(), h.wings_out, h.wing_fighters,
 			h.wing_losses, h.threat_fighters, h.threat_warships, ", launching" if h.is_launching() else "",
 			", recalling" if h.recalling else "", ", jumping (%.0f s)" % h.waited_s if h.jumping else ""])
+	if h.beam_lane != null:
+		lines.append("the lane before its bay is %s its own beams" % ("shut to" if h.beam_lane.is_shut() else "open to"))
 	for bay: String in h.bay_names():
 		var door: BayDoorNode = h.door_of(bay)
 		var lift: BayElevator = h.lift_of(bay)

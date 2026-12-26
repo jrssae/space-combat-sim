@@ -25,6 +25,8 @@ var refused: int = 0
 
 ## The craft that wait in sight beside its lanes; null for a hangar whose craft are all below.
 var stands: HangarStands = null
+## Holds the ship's beams off its bay's lane while craft fly there; null for a hull whose beams do not reach across it.
+var beam_lane: BayBeamLane = null
 
 var _bays: Dictionary = {}  # bay name -> {since_s, idle_s, lift, aboard, gather_s, cradles}
 var _clock_s: float = 0.0  # the hangar's own time while awake, for its lifts' cycle
@@ -48,6 +50,9 @@ func build_bays(berths: CarrierCradles) -> void:
 	stands = HangarStands.make(berths)
 	if stands != null:
 		add_child(stands)
+	beam_lane = BayBeamLane.make(self)
+	if beam_lane != null:
+		add_child(beam_lane)
 
 
 # Sends a craft of `type` out of cradle `index`: the hangar takes it from the pool. A subclass must override it.
@@ -111,6 +116,21 @@ func mouth_in_use(bay: String) -> bool:
 		if cradles.bays[int(entry["cradle"])] == bay and not bool(entry["flying"]):
 			return true
 	return false
+
+
+## Whether anyone flies the lane before `bay` now: one of the hangar's craft on its way out, drawn in or cleared to come in, or a visitor.
+func lane_in_use(bay: String) -> bool:
+	if _visitor_passing(bay):
+		return true
+	for entry: Dictionary in _held.values():
+		if cradles.bays[int(entry["cradle"])] == bay and (not bool(entry["flying"]) or bool(entry.get("cleared", false))):
+			return true
+	return false
+
+
+## Whether the ship's own beams leave the bay's lane free; asking stops those that would cross it, so ask only when someone is ready to go.
+func beams_clear() -> bool:
+	return beam_lane == null or beam_lane.ask()
 
 
 ## Every craft still in a bay's hands, out or in, is aboard now: the ship is off in its jump with them.
@@ -317,6 +337,8 @@ func _pump(bay: String, delta: float) -> void:
 			met = not _way_is_clear(i)
 			if met:
 				continue
+			if not beams_clear():
+				return
 			rules.launched(queue[0])
 			state["since_s"] = 0.0
 			lookout.tell(bay, false)
@@ -423,7 +445,7 @@ func _may_enter(craft: Ship, index: int) -> bool:
 		fold.set_folded(true)
 	var lift: BayElevator = _bays[bay]["lift"]
 	var lift_ok: bool = lift == null or lift.is_free()
-	if not ((door == null or door.amount >= 1.0 or cradles.on_deck[index]) and (fold == null or fold.is_folded()) and lift_ok):
+	if not ((door == null or door.amount >= 1.0 or cradles.on_deck[index]) and (fold == null or fold.is_folded()) and lift_ok and beams_clear()):
 		return false
 	if stands != null:
 		_rows.set_stand(craft.get_instance_id(), stands.keep(index, craft.get_instance_id()))

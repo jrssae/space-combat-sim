@@ -110,6 +110,10 @@ func join(ship: CapitalShip) -> void:
 		bodies.append(rotor.get_instance_id())
 	_rows.add_owner(ship.get_instance_id(), bodies)
 	_rows.set_owner_faction(ship.get_instance_id(), ship.faction)
+	var options: Dictionary = HangarRules.options(ship.type_id)
+	var lane: PackedVector3Array = BayBeamLane.line_of(ship, options)
+	if not lane.is_empty():
+		_rows.set_bay_lane(ship.get_instance_id(), lane[0], lane[1], float(options["beam_lane_wide_m"]))
 	var groups: Array[String] = []
 	for m: Dictionary in mounts:
 		var index: int = int(_rows.add_beam(ship.get_instance_id(), m["position"], m["forward"], m["pick_half_deg"], m["packed"]))
@@ -251,6 +255,17 @@ func stun(ship: CapitalShip, on: bool) -> void:
 	else:
 		_stunned.erase(ship)
 	refresh(ship)
+
+
+## `ship`'s beams keep out of the lane before its docking bay (`shut`), or may fire through it again (`BayBeamLane`).
+func shut_bay_lane(ship: CapitalShip, shut: bool) -> void:
+	if _rows != null:
+		_rows.shut_bay_lane(ship.get_instance_id(), shut)
+
+
+## How long none of `ship`'s beams has burned through that lane, s; infinite when none ever did.
+func bay_lane_quiet_s(ship: CapitalShip) -> float:
+	return float(_rows.bay_lane_quiet_s(ship.get_instance_id())) if _rows != null else INF
 
 
 ## The target `ship`'s brain gives its beams (null: they pick their own).

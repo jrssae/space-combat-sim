@@ -190,6 +190,10 @@ capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of th
   ahead just wait. A burst that cannot go on ends as it does for any other reason (§22.7).
 - **Beams.** One about to charge holds or takes another target; one charged waits; a sustained one goes off while a craft is in it
   and is on again when the line is clear, with the time it had left.
+- **The ship's own bay.** Where beams can swing across the way in and out (the Sharlin: `beam_lane_m` of its `carrier_launch` entry), a straight lane
+  before the mouth is shut to every beam of the ship, a pilot's too and with friendly fire off, while a craft flies in it or is about to
+  (`BayBeamLane`, `beam_kernels::bay_lane`): one whose line crosses it waits as for a friend. The hangar and the dock in turn let nobody through until
+  no beam has burned there for 0.2 s. Traffic goes first, so neither waits long.
 - **Launchers** hold while a friend, where it is now, stands on the round's way out as it turns or on the line from there to the target (a round
   that speeds up on a wide bend, asked piece by piece along it). They
   take another target as a gun does.

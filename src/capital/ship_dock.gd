@@ -483,7 +483,7 @@ func _cleared(entry: Dictionary) -> bool:
 	var bay: String = ports.bays[int(entry["port"])]
 	if not bool(entry["passing"]):
 		var hangar: CapitalHangar = CapitalHangar.of(ship)
-		if not rules.mouth_free(entry) or (hangar != null and hangar.held_back()):
+		if not rules.mouth_free(entry) or (hangar != null and (hangar.held_back() or not hangar.beams_clear())):
 			return false
 		entry["passing"] = true
 		tell_hangar(entry, true)

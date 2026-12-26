@@ -232,6 +232,8 @@ pub struct Owner {
     pub fire: FireOrder,
     /// Where the beams on its pilot's trigger meet (`crossing_kernels::pilots`).
     pub pilots: PilotsCrossing,
+    /// The way in and out of its docking bay, for a ship whose beams can reach across it (`bay_lane`).
+    pub lane: Option<Lane>,
 }
 
 /// A beam landed this tick: the emitter, the hull (`Rows::hull_at`'s index: a row, or a far capital's rotating section), where,
@@ -275,7 +277,7 @@ impl<F: Fn(i64) -> Option<usize>> BeamWorld<'_, F> {
 
 /// One tick of every emitter, in order: phases on by `dt`, targets kept or picked, beams turned and fired. Appends the
 /// hits and the lines to draw. A beam that fires by itself does not light, and one that is on goes off, while a friend is in its
-/// line (`lane`): one charged waits, one that went off keeps the rest of its time on. Those that burn a charge down: `burning`.
+/// line (`lane`) or a craft on its way in or out of its ship's own bay (`bay_lane`, a pilot's too): one charged waits, one that went off keeps the rest of its time on. Those that burn a charge down: `burning`.
 #[allow(clippy::too_many_arguments)]
 pub fn step<F: Fn(i64) -> Option<usize>>(
     beams: &mut [Beam],
@@ -288,6 +290,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
     draws: &mut Vec<BeamDraw>,
 ) {
     piloted::aim(beams, owners, owner_of, world, dt);
+    let drawn = draws.len();
     for i in 0..beams.len() {
         let (before, rest) = beams.split_at_mut(i);
         let Some((b, after)) = rest.split_first_mut() else {
@@ -399,7 +402,9 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             burning::by_itself(b, i, owner, world, &basis, from, dt, on_line && !blocked, hits, draws);
             continue;
         }
-        let own_hull = b.phase != COOLING && own_hull_along(b, owner, world, from, normalized(xform(&basis, b.aim)));
+        // A pilot's beam looks for no other target: it waits for the ship's own traffic as for its own hull.
+        let traffic = b.trigger.is_some() && bay_lane::is_shut(b, owner, b.aim);
+        let own_hull = b.phase != COOLING && (traffic || own_hull_along(b, owner, world, from, normalized(xform(&basis, b.aim))));
         match b.phase {
             COOLING => {
                 b.timer -= dt * b.rate;
@@ -493,6 +498,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             _ => b.phase = READY,
         }
     }
+    bay_lane::listen(beams, owners, owner_of, &draws[drawn..], dt);
 }
 
 // Whether its own ship stands in the line of an emitter that can swing onto it, from `from` along unit `dir` (World).
@@ -500,7 +506,7 @@ fn own_hull_along<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &
     b.past_own_hull && owner.bodies.iter().any(|&body| enters_body(world.rows, body, (world.row_of)(body), from, add(from, scale(dir, b.spec.range_m as f32))))
 }
 
-// Whether a friend is in emitter `b`'s line, short of where it stops.
+// Whether a friend is in emitter `b`'s line, short of where it stops, or its ship's own traffic is.
 fn friend_in_line<F: Fn(i64) -> Option<usize>>(
     b: &Beam,
     lane: &mut FriendLane,
@@ -510,9 +516,6 @@ fn friend_in_line<F: Fn(i64) -> Option<usize>>(
     basis: &Basis,
     from: Vector3,
 ) -> bool {
-    if !lane.on() {
-        return false;
-    }
     let target = (b.target != 0).then(|| (world.row_of)(b.target)).flatten();
     meets_friend(b, lane, owner, world, r, from, normalized(xform(basis, b.aim)), target)
 }
@@ -529,6 +532,10 @@ fn meets_friend<F: Fn(i64) -> Option<usize>>(
     dir: Vector3,
     target: Option<usize>,
 ) -> bool {
+    let shut = owner.lane.is_some() && bay_lane::is_shut(b, owner, xform_inv(&world.rows.bases[r], dir));
+    if shut || !lane.on() {
+        return shut;
+    }
     let (rows, sides) = (world.rows, world.sides());
     let by = Asker { faction: rows.faction_ix[r], own: &owner.bodies, target };
     let mut within = |range_m: f64| lane.crosses(&sides, &by, from, add(from, scale(dir, range_m as f32)), 0.0);
@@ -578,7 +585,7 @@ fn hold<F: Fn(i64) -> Option<usize>>(
 // Emitter `b` turns back to the target it passed over once no friend is in that line; it forgets one it can no longer hold.
 fn come_back<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner: &Owner, world: &BeamWorld<'_, F>, r: usize, basis: &Basis, from: Vector3) {
     match (world.row_of)(b.passed).filter(|&j| takes(b, owner, world, r, basis, from, j)) {
-        Some(j) if lane.on() && meets_friend(b, lane, owner, world, r, from, unit_or_zero(sub(place(world.rows, j, owner.order_aim), from)), Some(j)) => {}
+        Some(j) if meets_friend(b, lane, owner, world, r, from, unit_or_zero(sub(place(world.rows, j, owner.order_aim), from)), Some(j)) => {}
         Some(_) => b.target = std::mem::take(&mut b.passed),
         None => b.passed = 0,
     }
@@ -981,9 +988,11 @@ pub fn turned(from: Vector3, to: Vector3, max_rad: f64) -> Vector3 {
     normalized(add(scale(from, k), scale(cross(axis, from), s)))
 }
 
+pub mod bay_lane;
 mod burning;
 pub mod hold;
 mod piloted;
+use bay_lane::Lane;
 use hold::Hold;
 
 #[cfg(test)]

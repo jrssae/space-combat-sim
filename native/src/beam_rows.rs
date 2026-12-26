@@ -8,6 +8,7 @@ use godot::prelude::*;
 
 use std::collections::HashMap;
 
+use crate::beam_kernels::bay_lane::Lane;
 use crate::beam_kernels::{self as bk, Beam, BeamDraw, BeamHit, BeamSpec, BeamWorld, Owner, Ride, Turn};
 use crate::crossing_kernels::{self, Crossing};
 use crate::damage_rows::ScsDamageStore;
@@ -293,6 +294,29 @@ impl ScsBeamRows {
         for b in self.beams.iter_mut().filter(|b| b.owner == body) {
             b.switch(b.trigger.is_some_and(|t| i64::from(t.mode) == mode));
         }
+    }
+
+    /// Craft leave ship `body` and come home along the straight lane from `from` to `to` (its frame), `radius_m` round
+    /// (`beam_kernels::bay_lane`).
+    #[func]
+    fn set_bay_lane(&mut self, body: i64, from: Vector3, to: Vector3, radius_m: f64) {
+        if let Some(o) = self.owners.iter_mut().find(|o| o.body == body) {
+            o.lane = Some(Lane::new(from, to, radius_m.max(0.0)));
+        }
+    }
+
+    /// Shuts ship `body`'s lane to its own beams while craft fly there, or opens it to them again.
+    #[func]
+    fn shut_bay_lane(&mut self, body: i64, shut: bool) {
+        if let Some(lane) = self.owners.iter_mut().find(|o| o.body == body).and_then(|o| o.lane.as_mut()) {
+            lane.shut = shut;
+        }
+    }
+
+    /// How long none of ship `body`'s beams has burned through its lane, s (infinite: never, or it has none).
+    #[func]
+    fn bay_lane_quiet_s(&self, body: i64) -> f64 {
+        self.owners.iter().find(|o| o.body == body).and_then(|o| o.lane).map_or(f64::INFINITY, |lane| lane.quiet_s)
     }
 
     /// Whether any beam on ship `body`'s trigger is switched on.
