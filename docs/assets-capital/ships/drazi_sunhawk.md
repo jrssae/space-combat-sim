@@ -47,7 +47,7 @@ section breaks off. Collision covers 99.1 % of the skin.
 
 | | Sunhawk |
 |---|---|
-| Hull points | 4 000 |
+| Hull points | 5 000 |
 | Beam | three barrels, one shot: 80 every 8 s, drawn from each (`more_tips`) |
 | Plasma | four guns locked ahead, 6.5 a second each |
 | Missiles | twelve racks, 6.7 a missile every 12 s, one after the other a second apart (`apart_s`), and one a press for a pilot: together what the planned two launchers of 40 did |

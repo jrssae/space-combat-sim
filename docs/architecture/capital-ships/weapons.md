@@ -340,9 +340,10 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   surface goes by the hull's name) when the line reaches that first, or on 0.7 of a fighter's sphere. The aim is the brain's
   subsystem, else where the line to the centre meets the hull or such a piece, else its largest volume.
   A launcher's salvo is rounds that arrive after their flight (`Round`), with the warhead's blast at its centre added to the hit
-  (`set_warheads`, from `BlastTable`): out there no blast row goes off. The target's batteries take a share of what comes at its
-  hull: `PD_SHARE` (0.52, fitted to two Omegas broadside in play, hangars empty) to the power of the shot's toughness, scaled by the batteries
-  still working; friendly fire and a disguised shooter's shots are not taken (Q81).
+  (`set_warheads`, from `BlastTable`): out there no blast row goes off. Each of the target's working
+  batteries may take a shot at its hull, by how much of the shot's last way it can turn to and see past its own hull (`Guard.watch_m`) and how fast the
+  shot flies: `PULSE_TAKES` (0.165) for every pulse it has time for, fitted to an Omega's shots in play at an Omega and at a Nova, to the power of the
+  shot's toughness (`take_chance`). A turret that turns to its target waits as long as near. Friendly fire and a disguised shooter's shots are not taken (Q81).
 - **A far ship's drum** has no row: each sync keeps where it stands (`Rows::far_parts`). Far lines, bolts in play, beams and blasts
   meet it, by an index past the rows (`Rows::hull_at`), and name its section; it hides a target from its own ship's guns, as near.
   A hit's place on a far ship, which picks the part it wears down, comes from the rows too (`ScsSimCore.far_pose`), not its nodes.

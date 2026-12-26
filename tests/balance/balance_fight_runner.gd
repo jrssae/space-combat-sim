@@ -120,8 +120,18 @@ func _fly(seed_value: int) -> void:
 	await _close()
 
 
-# debug=1: what each side's first fighter does, to the log.
+# debug=1: what each side's first fighter does, where each warship stands (in the station's axes beside one), and what the station has
+# left, to the log.
 func _debug() -> void:
+	for cap: Dictionary in caps:
+		var ship: CapitalShip = cap["ship"] if is_instance_valid(cap["ship"]) else null
+		if ship != null:
+			var at: Vector3 = station.global_transform.affine_inverse() * ship.global_position if station != null else ship.global_position
+			print("%.0f s %s at %s, bow %s, hull %.2f, %s" % [_now(), cap["type"], at.round(), (-ship.global_basis.z).snappedf(0.01),
+					ship.damageable.hull.fraction(), ship.linear_velocity - main.world.rest_velocity()])
+			print("  its captain: %s; its helm: %s" % [CapitalBrains.of(main.world).brain_state(ship), ship.helm_state()])
+	if station != null:
+		print("%.0f s station: %s; %s; grid %s" % [_now(), station.hull.hp, station.sections.describe(), station.grid.readouts()])
 	for i: int in 2:
 		for c: Combatant in _fighters(i).slice(0, 1):
 			print("%.0f s %s at %s, %s m/s, nose %s: %s" % [_now(), c.display_name, _from_foe(c), c.ship.linear_velocity - main.world.rest_velocity(), -c.ship.global_basis.z, " | ".join(DebugConsole.registry.execute_tokens(["ai", c.display_name]).lines)])

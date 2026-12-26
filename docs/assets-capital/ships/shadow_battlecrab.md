@@ -30,7 +30,7 @@ The decisions are Q223 (the setup answers), Q232 and Q302 (the look), and Q224 (
 | Textures, high and low set | 13.3 and 3.3 MB | the same | the same |
 | Collision shapes | 142 (crown 42, core 56, limbs 44) | the same | the same |
 | Collision's worst stand-off from the skin | 5.8 m | 8.7 m | 11.5 m |
-| Hull points (Q232) | 80 000 | 95 000 | 140 000 |
+| Hull points (Q232) | 52 000 | 61 000 | 79 000 |
 | Build | about 10 min, 5.2 GB | the same | the same |
 
 Frame: x starboard, y up, z aft; the authored frame's z is 0 at the foremost tip and its y 0 at the middle of the model's
@@ -144,7 +144,7 @@ capitals' placeholders.
 
 | | 1 000 m | 1 500 m | 2 000 m |
 |---|---|---|---|
-| Hull points (Q232) | 80 000 | 95 000 | 140 000 |
+| Hull points (Q232) | 52 000 | 61 000 | 79 000 |
 | Beams (`ancient_slicer`) | 2, each 875 points/s for 4 s every 10 s, to 8 km, times 1.2 | the same, times 1.4 | the same, times 1.6 |
 | Turrets, interceptors, pulse, missiles, mines, stealth | none | none | none |
 | Fighters | 6 Shadow fighters; they leave and come home through the six `fighter_exit` marks (`SkinBays`) | the same | the same |

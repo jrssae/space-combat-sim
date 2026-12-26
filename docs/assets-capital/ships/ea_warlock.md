@@ -124,7 +124,7 @@ Eleven, each one break-up chunk: `cannons` (the boom and the upper bow cannon), 
 
 | | Warlock |
 |---|---|
-| Hull points | 45 000 |
+| Hull points | 53 000 |
 | Jump | its own point |
 | Mass | 5.5e8 kg; its inertia is the build's estimate |
 | Drive | reaction: 7 m/s2 ahead on six engines, a quarter of it back; 2.2 sideways and up (`data/capitals/handling.json`) |

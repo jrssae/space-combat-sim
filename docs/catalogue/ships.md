@@ -26,10 +26,10 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `raider_strike_carrier` | raiders | capital (strike_carrier) | 293.2 x 224.2 x 221.2 | 10000 | none | yes | yes (18 cradles) |
 | `capital_test_cruiser` | earth_alliance | capital (cruiser) | 300.0 x 60.0 x 45.6 | 20000 | none | yes | no |
 | `ea_omega` | earth_alliance | capital (destroyer) | 1714.3 x 272.5 x 619.6 | 30000 | none | yes | no |
-| `ea_nova` | earth_alliance | capital (dreadnought) | 1455.0 x 275.4 x 432.1 | 45000 | none | no | no |
+| `ea_nova` | earth_alliance | capital (dreadnought) | 1455.0 x 275.4 x 432.1 | 37000 | none | no | no |
 | `ea_hyperion` | earth_alliance | capital (destroyer) | 1188.1 x 307.8 x 340.6 | 17000 | none | yes | no |
 | `ea_explorer` | earth_alliance | capital (dreadnought) | 6103.0 x 845.6 x 2525.8 | 60000 | none | yes | no |
-| `ea_warlock` | earth_alliance | capital (dreadnought) | 1992.5 x 576.3 x 319.5 | 45000 | none | yes | no |
+| `ea_warlock` | earth_alliance | capital (dreadnought) | 1992.5 x 576.3 x 319.5 | 53000 | none | yes | no |
 | `ea_asimov` | earth_alliance | capital (cruiser, civilian) | 600.0 x 347.4 x 347.4 | 9000 | none | no | no |
 | `ea_mining_transport` | earth_alliance | capital (cruiser, civilian) | 632.4 x 347.4 x 347.4 | 9000 | none | no | no |
 | `ea_shuttle` | earth_alliance | civilian | 38.0 x 18.8 x 10.7 | 400 | none | no | no |
@@ -37,34 +37,34 @@ Adding a hull: one entry in the catalogue (keys in `src/game/ship_catalog_data.g
 | `ea_panama` | earth_alliance | civilian | 121.6 x 30.3 x 19.9 | 185 | none | no | no |
 | `ea_construction_tender` | earth_alliance | civilian | 8.0 x 11.2 x 3.8 | 50 | none | no | no |
 | `starfury_renegade` | renegades | fighter | 9.8 x 15.4 x 7.5 | 300 | fixed `pulse_cannon_ef` | no | no |
-| `ea_thunderbolt` | earth_alliance | fighter | 15.5 x 11.7 x 6.2 | 360 | fixed `thunderbolt_guns` | no | no |
+| `ea_thunderbolt` | earth_alliance | fighter | 15.5 x 11.7 x 6.2 | 330 | fixed `thunderbolt_guns` | no | no |
 | `centauri_shuttle` | centauri | civilian | 36.0 x 52.0 x 13.5 | 250 | none | no | no |
 | `minbari_flyer` | minbari | civilian | 40.0 x 18.4 x 8.2 | 300 | fixed `minbari_flyer_plasma` | no | no |
-| `narn_frazi` | narn | fighter | 22.0 x 11.0 x 4.6 | 320 | fixed `frazi_gun` | no | no |
+| `narn_frazi` | narn | fighter | 22.0 x 11.0 x 4.6 | 360 | fixed `frazi_gun` | no | no |
 | `centauri_sentri` | centauri | fighter | 15.5 x 25.0 x 6.6 | 430 | fixed `sentri_gun` | no | no |
 | `minbari_nial` | minbari | fighter | 16.0 x 7.4 x 6.9 | 380 | fixed `nial_fusion` | no | no |
 | `drazi_sky_serpent` | drazi | fighter | 19.1 x 13.1 x 4.7 | 300 | fixed `sky_serpent_gun` | no | no |
 | `brakiri_falkosi` | brakiri | fighter | 15.0 x 12.1 x 8.7 | 220 | fixed `falkosi_bolt` | no | no |
 | `vorlon_fighter` | vorlons | fighter | 36.0 x 26.1 x 26.0 | 400 | fixed `vorlon_fighter_lance` | no | no |
 | `shadow_fighter` | shadows | fighter | 40.0 x 23.1 x 10.2 | 400 | fixed `shadow_fighter_ball` | no | no |
-| `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 7000 | none | no | no |
-| `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 12600 | none | yes | no |
-| `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 30000 | none | yes | no |
-| `minbari_sharlin` | minbari | capital (destroyer) | 1600.0 x 557.4 x 1952.1 | 58000 | none | yes | no |
-| `narn_gquan` | narn | capital (destroyer) | 1200.0 x 754.3 x 164.7 | 30000 | none | yes | no |
-| `isa_whitestar` | isa | capital (cruiser) | 268.3 x 129.3 x 46.3 | 25000 | none | yes | no |
-| `drakh_raider` | drakh | capital (cruiser) | 199.9 x 102.0 x 97.2 | 7000 | none | no | no |
-| `drazi_sunhawk` | drazi | capital (cruiser) | 350.0 x 252.1 x 79.9 | 4000 | none | no | no |
-| `drazi_warbird` | drazi | capital (cruiser) | 350.0 x 252.1 x 79.3 | 4500 | none | no | no |
-| `drazi_stormfalcon` | drazi | capital (destroyer) | 820.0 x 705.9 x 200.2 | 16000 | none | yes | no |
+| `centauri_vorchan` | centauri | capital (cruiser) | 303.9 x 392.4 x 253.6 | 9000 | none | no | no |
+| `centauri_vorchan_ii` | centauri | capital (cruiser) | 607.9 x 784.7 x 507.2 | 16200 | none | yes | no |
+| `centauri_primus` | centauri | capital (destroyer) | 1670.0 x 935.1 x 299.3 | 42000 | none | yes | no |
+| `minbari_sharlin` | minbari | capital (destroyer) | 1600.0 x 557.4 x 1952.1 | 85000 | none | yes | no |
+| `narn_gquan` | narn | capital (destroyer) | 1200.0 x 754.3 x 164.7 | 40000 | none | yes | no |
+| `isa_whitestar` | isa | capital (cruiser) | 268.3 x 129.3 x 46.3 | 19500 | none | yes | no |
+| `drakh_raider` | drakh | capital (cruiser) | 199.9 x 102.0 x 97.2 | 12000 | none | no | no |
+| `drazi_sunhawk` | drazi | capital (cruiser) | 350.0 x 252.1 x 79.9 | 5000 | none | no | no |
+| `drazi_warbird` | drazi | capital (cruiser) | 350.0 x 252.1 x 79.3 | 8000 | none | no | no |
+| `drazi_stormfalcon` | drazi | capital (destroyer) | 820.0 x 705.9 x 200.2 | 20000 | none | yes | no |
 | `isa_victory` | isa | capital (dreadnought) | 2990.0 x 1577.1 x 1474.5 | 75000 | none | yes | no |
 | `brakiri_avioki` | brakiri | capital (destroyer) | 999.9 x 696.1 x 1307.9 | 19000 | none | yes | no |
-| `vree_xill` | vree | capital (cruiser) | 502.1 x 502.0 x 139.5 | 6000 | none | no | no |
-| `shadow_battlecrab` | shadows | capital (destroyer) | 425.9 x 996.0 x 205.0 | 80000 | none | no | no |
-| `shadow_battlecrab_1500` | shadows | capital (dreadnought) | 638.8 x 1494.0 x 307.5 | 95000 | none | no | no |
-| `shadow_battlecrab_2000` | shadows | capital (dreadnought) | 851.8 x 1992.0 x 410.0 | 140000 | none | no | no |
+| `vree_xill` | vree | capital (cruiser) | 502.1 x 502.0 x 139.5 | 16000 | none | no | no |
+| `shadow_battlecrab` | shadows | capital (destroyer) | 425.9 x 996.0 x 205.0 | 52000 | none | no | no |
+| `shadow_battlecrab_1500` | shadows | capital (dreadnought) | 638.8 x 1494.0 x 307.5 | 61000 | none | no | no |
+| `shadow_battlecrab_2000` | shadows | capital (dreadnought) | 851.8 x 1992.0 x 410.0 | 79000 | none | no | no |
 | `shadow_scout` | shadows | capital (cruiser) | 199.3 x 167.3 x 119.1 | 20000 | none | no | no |
-| `drakh_carrier` | drakh | capital (dreadnought) | 6881.6 x 2155.0 x 1039.0 | 50000 | none | yes | yes (40 cradles) |
+| `drakh_carrier` | drakh | capital (dreadnought) | 6881.6 x 2155.0 x 1039.0 | 24000 | none | yes | yes (40 cradles) |
 | `vorlon_destroyer` | vorlons | capital (cruiser) | 100.0 x 64.6 x 64.6 | 30000 | none | yes | no |
 | `vorlon_heavy_cruiser` | vorlons | capital (capital) | 1528.5 x 461.0 x 302.3 | 120000 | none | yes | no |
 

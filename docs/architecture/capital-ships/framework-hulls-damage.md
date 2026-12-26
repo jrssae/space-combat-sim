@@ -104,7 +104,7 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   volume the core's sweep entered first (`hit_bolts` returns it per pair, T08; `HitInfo.volume`), a ram's by its point
   (`CapitalSections.section_at`); `section_hit` says which.
 - **Damage by what is hit (T08, D12.5, Q53; T65, Q72).** No armour: each section holds its `hull_share` of the hull's points,
-  times its kind's `section_toughness` (T90: a bridge and a fuel section five times), so the sections' points add up to more than the hull's
+  times its kind's `section_toughness` (`capitals.json`: a bridge 30 times, a magazine 6, a reactor and a fuel section 5), so the sections' points add up to more than the hull's
   and only a section's own share left says how it stands; and the `Damageable`'s `hit_router` (the hull's and each rotor's) sends every hit to `CapitalDamage`. Only the part hit takes
   it: a live weapon mount within reach (10 m, or its barrel's length), an engine's nozzle or a bay's mouth (`CapitalPart`, their
   own points: `mount_hit_points`, `engine_hit_points`, `bay_hit_points`), or the bridge or reactor section itself, takes the full

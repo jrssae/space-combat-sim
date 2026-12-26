@@ -500,8 +500,7 @@ M10-T03 (weapons and balance concept), settled by the maintainer on 2026-11-21 (
 interceptors, launches, in-battle mines and jump mode (`tools/procgen/tests/test_capital_loadouts.py` keeps it whole).
 A hull task builds its manifest's `hardpoints.weapons[]` (`{name, position, up, forward, arc, weapon, section}`) to
 these counts and adds its own check of the manifest against them. T12 to T15 turn each weapon into a `WeaponSpec` in
-`assets/weapons/<id>.tres`. These are starting numbers: T16 tunes damage and hull points until the balance fights below
-pass, and the fights are the contract. Where this section and `docs/design-references.md`'s source counts differ (for
+`assets/weapons/<id>.tres`. Damage and hull points are tuned until the balance fights below pass: the fights are the contract. Where this section and `docs/design-references.md`'s source counts differ (for
 example Omega launches), this section wins.
 
 ### The scale (Q53)
@@ -519,16 +518,8 @@ example Omega launches), this section wins.
   - Hundreds of thousands of points cannot fit the anchor. Even if every bolt hit, nothing was intercepted and no
     Starfury died, 12 Starfuries deal at most about 161 000 in 12.5 minutes.
 - **Capital weapons** are set so equal capitals take 4 to 8 minutes.
-  - An Omega's anti-capital mounts total 187 dps nominal.
-  - At about 65 % of mounts bearing, with about 40 % of its bolts taken by the other's interceptors, it lands about
-    88 dps on another Omega: about 5.7 minutes.
-  - Anti-capital damage is about a sixth of the draft's armoured numbers. Anti-fighter guns stay at fighter scale (the
-    light gun does what M5's civilian turret does, 2.5 a second).
-- **The ladder** is hull points times nominal dps against the Omega's 5.6 M:
-  - younger-race capitals within about 1.5x (G'Quan and Primus about 0.7x, Nova about 1.35x);
-  - Minbari and ISA about 2x (Sharlin 1.9x; the Victory, a dreadnought, 3.2x);
-  - ancients 4x or more, placeholders until T04.
-- **Tuning dials for T16,** in this order: interceptor reach and rate, the anti-fighter guns' spread and traverse, hull
+- **The ladder** is the scores below.
+- **Tuning dials,** in this order: interceptor reach and rate, the anti-fighter guns' spread and traverse, hull
   points per hull, anti-capital damage per faction.
 
 ### Kinds and base numbers
@@ -536,7 +527,7 @@ example Omega launches), this section wins.
 | Kind | Damage | Cycle | Speed m/s | Range m | Spread, traverse | Role |
 |---|---|---|---|---|---|---|
 | `bolt_light` | 3 | 1.2 s | 1 500 | 3 000 | 0.3 deg, 20/16 deg/s (Q76) | anti-fighter; ranks fighters first (§20.3) |
-| `bolt_medium` | 6 (EA pulse cannons, Q76: 3 x 30 a burst, cycle 3 s) | 1.0 s | 1 800 | 4 000 | EA: 1.5 deg, 10/8 deg/s (Q76) | dual role, nearer first |
+| `bolt_medium` | 6 (EA pulse cannons: 3 x 4 a burst, cycle 3 s) | 1.0 s | 1 800 | 4 000 | EA: 1.5 deg, 10/8 deg/s (Q76) | dual role, nearer first |
 | `bolt_heavy` | 3 x 20 | burst 0.35 s, cycle 5 s | 2 000 | 6 000 | 0.1 deg, 8/6 deg/s | anti-capital; ranks capitals first |
 | `bolt_fixed` | 100 | 6 s | 2 500 | 7 000 | gimbal +/-8 deg at 2 deg/s | bow gun the ship points |
 | `beam_pulsed` | 100 | 8 s | instant | 8 000 | 4 deg/s | one tick, first hull on the line |
@@ -559,13 +550,13 @@ The numbers are in `loadouts.json` under `weapons` (`apart_s`, `one_weapon`: its
 
 | Faction | Ids (kind): show name |
 |---|---|
-| EA | `ea_sweep_beam` (beam_sustained): the Omega's particle beams (TBP: laser batteries), sweeping, drawn red (Q76). `ea_particle_cannon` (beam_pulsed): phased particle cannon, the Hyperion's, drawn red (Q76; the bolts stay orange); `_heavy` 150 dmg, bow +/-10 deg (the Warlock's particle beam cannons). `ea_particle_array` (2 x 50; on no hull): twin particle beam arrays. `ea_plasma_heavy` (bolt_heavy, 3 x 20 / 5 s): heavy plasma pulse cannon. `ea_plasma_medium` (bolt_medium, 9 / 1 s): medium plasma or twin plasma cannon. `ea_pulse_cannon_fixed` (bolt_fixed, 2 barrels x 3-shot bursts of 12 / 3 s, 24 dps, no traverse): the Nova's fixed pulse cannon pods (Q71, Q76: 80 % of an Omega mount). `ea_pulse_cannon_swivel` (bolt_medium, 2 x 3 x 9 / 3 s, 18 dps): its four swivel pairs and two hangar pairs (Q76: 75 % of a fixed pod), their mounts the fixed pods' 2 000 points. `ea_pulse_medium` (bolt_medium, 3 x 30 / 3 s, 30 dps): the Omega's pulse cannon (Q76). `ea_pulse_advanced` (3 x 33 / 3 s): the Warlock's (Q76). `ea_pulse_explorer` (3 x 6 / 3 s, its old 6 dps): the Explorer's (Q54's cut kept). `ea_pulse_light` (bolt_light): pulse discharge cannon. `ea_railgun` (bolt_medium 10, 1.5 s, 4 000 m/s, kinetic). `ea_missile`, `ea_torpedo` (tubes and silos), `ea_interceptor` (4 barrels, 0.25 s), `ea_interceptor_pod` (2 barrels, 0.5 s: the Nova's swivelling pods, Q71, Q81), `ea_mine` (scenario only) |
-| Narn | `narn_heavy_laser` (beam_sustained 117 dps, 4 s on, 12 s, fore arc), `narn_twin_particle` (bolt_medium 2 x 4 / 1 s), `narn_light_pulse`, `narn_energy_mine`, `narn_mine` |
-| Centauri | `centauri_plasma_accelerator` (bolt_fixed, 2 x 4 x 100 / 6 s), `centauri_battle_laser` (on no hull; beam_sustained 67 dps, 3 s on, 10 s), `centauri_ion_cannon` (Primus; bolt_medium 2 x 4 / 0.9 s; not kinetic), `centauri_light_particle` (bolt_light 2 x 3 / 1.1 s), `centauri_missile`, `centauri_guided_mine`, `centauri_mine` |
+| EA | `ea_sweep_beam` (beam_sustained): the Omega's particle beams (TBP: laser batteries), 100 dps while on, sweeping, drawn red (Q76). `ea_particle_cannon` (beam_pulsed): phased particle cannon, the Hyperion's, drawn red (Q76; the bolts stay orange); `_heavy` 150 dmg, bow +/-10 deg (the Warlock's particle beam cannons). `ea_particle_array` (2 x 50; on no hull): twin particle beam arrays. `ea_plasma_heavy` (bolt_heavy, 3 x 20 / 5 s): heavy plasma pulse cannon. `ea_plasma_medium` (bolt_medium, 9 / 1 s): medium plasma or twin plasma cannon. `ea_pulse_cannon_fixed` (bolt_fixed, 2 barrels x 3-shot bursts of 5 / 3 s, no traverse): the Nova's fixed pulse cannon pods (Q71). `ea_pulse_cannon_swivel` (bolt_medium, 2 x 3 x 3.75 / 3 s): its four swivel pairs and two hangar pairs (Q76: 75 % of a fixed pod), their mounts the fixed pods' 2 000 points. `ea_pulse_medium` (bolt_medium, 3 x 4 / 3 s): the Omega's pulse cannon; its beams do the damage. `ea_pulse_advanced` (3 x 33 / 3 s): the Warlock's (Q76). `ea_pulse_explorer` (3 x 6 / 3 s, its old 6 dps): the Explorer's (Q54's cut kept). `ea_pulse_light` (bolt_light): pulse discharge cannon. `ea_railgun` (bolt_medium 10, 1.5 s, 4 000 m/s, kinetic). `ea_missile`, `ea_torpedo` (tubes and silos), `ea_interceptor` (4 barrels, 0.25 s), `ea_interceptor_pod` (2 barrels, 0.5 s: the Nova's swivelling pods, Q71, Q81), `ea_mine` (scenario only) |
+| Narn | `narn_heavy_laser` (beam_sustained 135 dps, 4 s on, 12 s, fore arc), `narn_twin_particle` (bolt_medium 2 x 16 / 1 s), `narn_light_pulse`, `narn_energy_mine`, `narn_mine` |
+| Centauri | `centauri_plasma_accelerator` (bolt_fixed, 2 x 4 x 100 / 6 s), `centauri_battle_laser` (on no hull; beam_sustained 67 dps, 3 s on, 10 s), `centauri_ion_cannon` (Primus; bolt_medium 2 x 8.5 / 0.9 s; not kinetic), `centauri_light_particle` (bolt_light 2 x 3 / 1.1 s), `centauri_missile`, `centauri_guided_mine`, `centauri_mine` |
 | Minbari | `minbari_neutron_cannon` (beam_pulsed 150, 9 km), `minbari_fusion_cannon` (beam_pulsed 8 / 1.4 s, 3 km, 40 deg/s, against fighters) |
-| Drazi | `drazi_particle_beam` (beam_pulsed 80, nose +/-15 deg), `drazi_plasma_medium` (6.5 / 1 s), `drazi_heavy_particle` (2 x 17.5 / 4 s), `drazi_solar_cannon` (beam_sustained 150 dps, 3 s on, 25 s, bow +/-5 deg), `drazi_missile`, `drazi_interceptor` (half rate), `drazi_mine` |
-| Brakiri | Pulse lasers and interceptor lasers only (Q56, no push beams): `brakiri_pulse_laser_heavy` (bolt_heavy 3 x 20.5 / 5 s, fore 90 deg), `brakiri_pulse_laser` (bolt_medium 6 / 0.6 s), `brakiri_interceptor`, `brakiri_mine` |
-| Vree | `vree_antimatter` (bolt_medium 1.5 / 0.2 s, 3 km, straight down; 15 muzzles of one weapon, `one_weapon`) |
+| Drazi | `drazi_particle_beam` (beam_pulsed 80, nose +/-15 deg), `drazi_plasma_medium` (5 / 1 s), `drazi_heavy_particle` (2 x 17.5 / 4 s), `drazi_solar_cannon` (beam_sustained 150 dps, 3 s on, 25 s, bow +/-5 deg), `drazi_missile` (20), `drazi_interceptor` (half rate), `drazi_mine` |
+| Brakiri | Pulse lasers and interceptor lasers only (Q56, no push beams): `brakiri_pulse_laser_heavy` (bolt_heavy 3 x 37.5 / 5 s, fore 90 deg), `brakiri_pulse_laser` (bolt_medium 6 / 0.6 s), `brakiri_interceptor`, `brakiri_mine` |
+| Vree | `vree_antimatter` (bolt_medium 2 / 0.2 s, 5.5 km, straight down; 15 muzzles of one weapon, `one_weapon`) |
 | ISA | `isa_neutron_laser` (the White Star's; beam_pulsed 361 / 6 s, bow), `isa_neutron_cannon` (8 / 0.5 s, ahead), `isa_fusion_cannon` (2 x 8 / 0.5 s, in turn), `isa_fusion_beam` (Victory; 250 dps, 5 s on, 24 s), `isa_turret_beam` (8 / 1.4 s, 3 km), `isa_main_gun` (100 000), `isa_interceptor` (twin) |
 | Drakh | `drakh_pulse` (4 / 0.9 s), `drakh_beam` (beam_sustained 150), `drakh_light` |
 | Shadows | `shadow_scout_bolt` (light, 8.8 / 0.1 s, 4 km) |
@@ -574,35 +565,35 @@ The numbers are in `loadouts.json` under `weapons` (`apart_s`, `one_weapon`: its
 ### Hull loadouts
 
 Arcs: **T** a turret (200 deg cone round its up), **F** a fore 90 deg cone, **X** fixed to the bow (gimbal only), **B**
-a broadside, **A** aft, **V** the belly hemisphere. The dps column is nominal anti-capital output, every mount bearing,
-excluding interceptors.
+a broadside, **A** aft, **V** the belly hemisphere. The last column is `damage_scale`: every anti-capital weapon
+of the hull does that many times its own damage.
 
-| Hull | Class | Hull pts | Weapons | Intercep. | Launches | Mines | dps |
+| Hull | Class | Hull pts | Weapons | Intercep. | Launches | Mines | Scale |
 |---|---|---|---|---|---|---|---|
-| Omega T21 | capital | 30 000 | 4 plasma_heavy T; 6 sweep_beam (2 F, 4 A hemispheres); 14 pulse_medium T; 2 missile | 6 | 32 Starfuries | scenario only | 187 |
-| Hyperion T22 | capital | 17 000 | 2 plasma_heavy X (hinged up and down); 2 plasma_medium T; 2 particle_cannon X; 4 pulse_light T; 4 torpedo, vertical tubes (Q216) | 2 | 6 Starfuries | | 107 |
-| Nova T23 | dreadnought | 45 000 | 4 pulse_cannon_fixed F (Q71, no beams), 10 pulse_cannon_swivel (4 fore, 4 aft, 2 hangar) | 4 pods | 24 Starfuries | | 210 |
-| Warlock T24 | dreadnought | 45 000 | 2 particle_cannon_heavy X; 12 torpedo; 6 railgun T; 6 plasma_medium T; 12 particle_cannon_light T | 12 | 12 Starfuries, 2 shuttles | | 252 |
-| G'Quan T25 | capital | 30 000 | 2 heavy_laser F; 2 twin_particle F; 2 energy_mine A | | 24 Frazi (Q225) | energy | 134 |
-| Vorchan, II T26 | cruiser | 7 000, 12 600 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; 1 guided_mine; the II's 1.8 x | | | guided | 313, 563 |
-| Primus T27 | capital | 30 000 | 4 ion_cannon T; 4 light_particle T | | | | 57 |
-| Sharlin T28 | capital | 58 000 | 6 neutron_cannon, 4 ahead and 2 astern; 13 fusion_cannon | | 15 Nial | | 187 |
-| Sunhawk T29 | cruiser | 4 000 | 1 particle_beam X; 4 plasma_medium X; 12 missile of 6.7 (Q237) | | | | 43 |
-| Warbird T59 | cruiser | 4 500 | as the Sunhawk's, at 80 % | | | | 36 |
-| Stormfalcon T30 | capital | 16 000 | 1 solar_cannon X; 4 heavy_particle X; 4 plasma_medium X (Q238) | 1 | 13 Sky Serpents | | 114 |
-| Avioki T31 | capital | 19 000 | 4 pulse_laser_heavy X; 4 pulse_laser F (Q187) | | | | 89 |
-| Xill T32 | cruiser | 6 000 | 15 antimatter F (down) | | | | 112 |
-| White Star T33 | cruiser | 25 000 | 1 neutron_laser, 2 neutron_cannon, 2 fusion_cannon X | | 2 Nial | | 92 |
-| Victory T34 | dreadnought | 75 000 | 1 main_gun, 8 fusion_beam (4 astern) X; 15 turret_beam T | 15 twin | 12 Starfuries, 2 Kestrel | | 240 |
-| Battlecrab T35 | capital | 80 000; 95 000; 140 000 | 2 slicers, 175 deg | | 6 Shadow fighters | | 700 |
-| Shadow scout T41 | cruiser | 20 000 * | 1 scout_bolt | | | | 88 * |
-| Vorlon transport T36 | cruiser | 30 000 | 1 lance_small | | | | 156 * |
-| Vorlon heavy cruiser T60 | capital | 120 000 * | 1 lance (claws) | | 6 Vorlon fighters | | 312 * |
-| Drakh raider T40 | cruiser | 7 000 | 1 beam X | | | | 40 |
-| Drakh carrier T37 | dreadnought | 50 000 | 1 beam F; 12 pulse T in 6 pods | | 40 Drakh raiders | | 128 |
-| Explorer T52 | dreadnought | 60 000 | none (Q236) | | 24 Starfuries | | 0 |
-| Asimov T53, mining transport T56 | capital | 9 000 | unarmed | | | | 0 |
-| Strike carrier T19, test cruiser T07 | cruiser | 10 000, 20 000 | unarmed (as built) | | 6 Delta-Vs / none | | 0 |
+| Omega T21 | capital | 30 000 | 4 plasma_heavy T; 6 sweep_beam (2 F, 4 A hemispheres); 14 pulse_medium T; 2 missile | 6 | 32 Starfuries | scenario only | 1 |
+| Hyperion T22 | capital | 17 000 | 2 plasma_heavy X (hinged up and down); 2 plasma_medium T; 2 particle_cannon X; 4 pulse_light T; 4 torpedo, vertical tubes (Q216) | 2 | 6 Starfuries | | 0.71 |
+| Nova T23 | dreadnought | 37 000 | 4 pulse_cannon_fixed F (Q71, no beams), 10 pulse_cannon_swivel (4 fore, 4 aft, 2 hangar) | 4 pods | 24 Starfuries | | 1 |
+| Warlock T24 | dreadnought | 53 000 | 2 particle_cannon_heavy X; 12 torpedo; 6 railgun T; 6 plasma_medium T; 12 particle_cannon_light T | 12 | 12 Starfuries, 2 shuttles | | 2.6 |
+| G'Quan T25 | capital | 40 000 | 2 heavy_laser F; 2 twin_particle F; 2 energy_mine A | | 24 Frazi (Q225) | energy | 0.71 |
+| Vorchan, II T26 | cruiser | 9 000; 16 200 | 2 plasma_accelerator X (bursts of 4); 6 light_particle F; 1 guided_mine; the II's 1.8 x | | | guided | 0.55; 0.55 |
+| Primus T27 | capital | 42 000 | 4 ion_cannon T; 4 light_particle T | | | | 1 |
+| Sharlin T28 | capital | 85 000 | 6 neutron_cannon, 4 ahead and 2 astern; 13 fusion_cannon | | 15 Nial | | 2.1 |
+| Sunhawk T29 | cruiser | 5 000 | 1 particle_beam X; 4 plasma_medium X; 12 missile of 6.7 (Q237) | | | | 1 |
+| Warbird T59 | cruiser | 8 000 | as the Sunhawk's | | | | 1.5 |
+| Stormfalcon T30 | capital | 20 000 | 1 solar_cannon X; 4 heavy_particle X; 4 plasma_medium X (Q238) | 1 | 13 Sky Serpents | | 2 |
+| Avioki T31 | capital | 19 000 | 4 pulse_laser_heavy X; 4 pulse_laser F (Q187) | | | | 1 |
+| Xill T32 | cruiser | 16 000 | 15 antimatter F (down) | | | | 1 |
+| White Star T33 | cruiser | 19 500 | 1 neutron_laser, 2 neutron_cannon, 2 fusion_cannon X | | 2 Nial | | 1.75 |
+| Victory T34 | dreadnought | 75 000 | 1 main_gun, 8 fusion_beam (4 astern) X; 15 turret_beam T | 15 twin | 12 Starfuries, 2 Kestrel | | 1.56 |
+| Battlecrab T35 | capital | 52 000; 61 000; 79 000 | 2 slicers, 175 deg | | 6 Shadow fighters | | 0.66; 0.75; 0.8 |
+| Shadow scout T41 | cruiser | 20 000 * | 1 scout_bolt | | | | 1.93 |
+| Vorlon transport T36 | cruiser | 30 000 | 1 lance_small | | | | 1.73 |
+| Vorlon heavy cruiser T60 | capital | 120 000 * | 1 lance (claws) | | 6 Vorlon fighters | | 1.8 |
+| Drakh raider T40 | cruiser | 12 000 | 1 beam X | | | | 1.6 |
+| Drakh carrier T37 | dreadnought | 24 000 | 1 beam F; 12 pulse T in 6 pods | | 40 Drakh raiders | | 0.6 |
+| Explorer T52 | dreadnought | 60 000 | none (Q236) | | 24 Starfuries | | 0.38 |
+| Asimov T53, mining transport T56 | capital | 9 000 | unarmed | | | | |
+| Strike carrier T19, test cruiser T07 | cruiser | 10 000, 20 000 | unarmed (as built) | | 6 Delta-Vs / none | | |
 
 \* T04 placeholders. Unarmed civilians (Q53): the Panama 185 (T71: by volume at 20 m tall), the construction tender 50 (T69: 8 m long), the Centauri shuttle 250 hull points;
 the EA shuttles as built. The Minbari Flyer (300 hull points) is not unarmed (Q91): two forward-facing plasma guns near its
@@ -612,38 +603,41 @@ central pod, about a Starfury's gun power, and it turns slower than a Starfury; 
 
 | Fighter | Hull | Gun (damage / interval) |
 |---|---|---|
-| Thunderbolt T50 | 360 | nine together, 4 each / 0.45; six missiles |
-| Frazi T38 | 320 | 10 / 0.3 (trimmed 2026-11-29, Q102; T03 had 12) |
+| Thunderbolt T50 | 330 | nine together, 4 each / 0.45; six missiles |
+| Frazi T38 | 360 | 10 / 0.3 (trimmed 2026-11-29, Q102; T03 had 12) |
 | Sentri T38 | 430 (240 until Q102 raised it for parity) | 8 / 0.25 |
 | Nial T39 | 380 | 14 / 0.3 |
 | Sky Serpent T39 | 300 | 11 / 0.3 |
 | Falkosi T40 | 220 | 10 / 0.2 |
-| Shadow fighter T41 | 400 | ball, 107 / 1.5 s |
-| Vorlon fighter T42 | 400 | lance 120 / 3 s (T04) |
+| Shadow fighter T41 | 400 | ball, 120 / 1.5 s |
+| Vorlon fighter T42 | 400 | lance 150 / 3 s |
 
-### Re-balance (Q54)
+### Scores
 
-The maintainer's 2026-11-21 judgement on the ladder above: `damage_scale` in `loadouts.json` multiplies every anti-capital
-weapon of the hull; hull points are unchanged. Power is hull points x anti-capital dps, the Omega = 1; "even" is the
-square law (N ships even with M Omegas when N = M / sqrt(power)), the form T16 writes the bars in.
+The maintainer's scores (2026-12-25) say how much one ship is worth in a fight. They replace every earlier rule and ladder (the
+square law, the wish that the ancients do more damage). A score counts the ship without its fighters; an Omega is 100, and a Starfury against a capital ship is 8.
 
-| Hull | damage_scale | dps | Power | Even fight |
-|---|---|---|---|---|
-| Shadow battlecrab, 1 000 m | 1.20 | 840 | 12 | 1 ~ 3.5 Omegas |
-| Vorlon heavy cruiser (T04 placeholder) | 1.80 | 560 | 12 | 1 ~ 3.5 Omegas |
-| ISA Victory | 1.56 | 375 | 5.0 | 1 ~ 2.2 Omegas |
-| EA Warlock | 1.48 | 375 | 3.0 | 1 ~ 1.7 Omegas |
-| Minbari Sharlin | 1.55 | 290 | 3.0 | 1 ~ 1.7 Omegas (beats 1, sometimes 2, never 3) |
-| Drakh carrier | 1.52 | 225 | 2.0 | 1 ~ 1.4 Omegas |
-| Vorlon transport (T04 placeholder) | 1.73 | 270 | 1.2 | 1 ~ 1 Omega |
-| Shadow scout (T04 placeholder) | 1.93 | 170 | 0.6 | 4 ~ 3 Omegas |
-| Narn G'Quan | 0.71 | 95 | 0.5 | 3 ~ 2 Omegas |
-| ISA White Star | 2.28 | 210 | 0.9 | 1 ~ 1 Omega |
-| EA Explorer | 0.38 | 28 | 0.3 | 2 ~ 1 Omega (mostly hull) |
-| EA Hyperion | 0.71 | 76 | 0.2 | 2 to 3 ~ 1 Omega |
+| Ship | Score | Ship | Score |
+|---|---|---|---|
+| Vorlon heavy cruiser | 500 | Xill | 65 |
+| Battlecrab: large, medium, small | 450, 350, 275 | Vorchan | 65 |
+| Vorlon transport | 280 | Warbird (Firehawk) | 65 |
+| Victory | 270 | Hyperion | 60 |
+| Sharlin | 220 | Drakh carrier | 60 |
+| Warlock | 175 | Sunhawk | 40 |
+| Primus | 115 | Raider strike carrier | 15 |
+| Omega | 100 | | |
+| G'Quan | 95 | Vorlon fighter (a Starfury is 1) | 3.2 |
+| White Star, Stormfalcon | 85 | Nial, Shadow fighter | 1.6 |
+| Shadow scout, Drakh raider | 85 | Thunderbolt, Sentri | 1.2, 1.1 |
+| Nova | 80 | Sky Serpent | 0.9 |
+| Avioki | 70 | Frazi, Falkosi, Delta-V | 0.8, 0.8, 0.6 |
 
-Unchanged: Omega 1.0, Nova 1.35, Primus 0.74, Stormfalcon 0.33, Avioki 0.30, Vorchan 0.13 (now 0.39), Xill 0.12, Sunhawk and Warbird
-0.03 (6 ~ 1 Omega). Launched fighters are not in the power figure.
+**From scores to a bar.** Add up each side's scores. At 1.5 times the other's or more a side wins 4 or 5 of 5 fights, from 1.15 times
+3 or more, and closer than that 1 to 4. Among fighters, by their own scores over 10 fights: 9 or more, 5 to 9, and 3 to 7.
+
+**Babylon 5 alone,** nobody helping it, from ahead, abeam, and astern: it loses to one Omega in 3 or 4 of 5 fights, and the winner is badly hurt; it
+wins against a Primus, a G'Quan, and a Nova. It keeps its one heavy cannon.
 
 ### Sections, mounts and blasts
 
@@ -716,25 +710,27 @@ Recharge by `capitals.json` category:
 ### Balance fights (D14)
 
 Each fight is seeded and headless through the native core, run at 8x like the station grid test, behind `GUT_BALANCE`
-(`tests/balance_suite.txt`). Seeds: 3, or 5 for even fights. Each fight takes under 3 minutes of wall time. Times are
-sim time.
+(`tests/balance_suite.txt`). `scripts/balance_fights.sh` flies them all from `tests/balance/fights.json`, which holds every bar below. Seeds: 5
+(fighters 10, F2 6). Times are sim time.
 
 | # | Fight | Bar |
 |---|---|---|
 | B1 | Omega vs Omega | either may win; 240 to 480 s; the winner at 60 % hull or less |
-| B2 | Omega vs G'Quan | the Omega wins at least 3 of 5; 200 to 480 s |
+| B2 | Omega vs G'Quan | the Omega wins 1 to 4 of 5; 200 to 480 s |
 | B3 | Primus vs G'Quan | the Primus wins at least 3 of 5; 240 to 540 s |
-| B4 | Sharlin vs 1 / 2 / 3 Omegas | wins every seed (240 to 480 s) / wins at least 1 of 5 / never |
-| B5 | White Star vs 1 / 2 Vorchans | wins every seed (60 to 240 s) / wins at least 1 of 5 |
-| B6 | Victory vs Sharlin | the Victory wins at least 4 of 5; 240 to 480 s |
+| B4 | Sharlin vs 1 / 2 / 3 Omegas | wins at least 4 of 5 (240 to 480 s) / 1 to 4 of 5 / never |
+| B5 | White Star vs 1 / 2 Vorchans | wins at least 3 of 5 (60 to 240 s) / 1 of 5 at most |
+| B6 | Victory vs Sharlin | the Victory wins at least 4 of 5, within 120 s: its main gun |
 | B7 | Vorchan vs Sunhawk | the Vorchan wins at least 4 of 5; 45 to 150 s |
 | B8 | 12 Starfuries vs a Vorchan | the squadron wins in 70 to 180 s, losing 1 to 4 |
 | B9 | 12 Starfuries vs a Sunhawk | the squadron wins in 40 to 120 s, losing 2 or fewer |
-| B10 | 12 Starfuries vs an Omega, none launched, the squadron ordered to press (no abort) | the Omega is destroyed in 600 to 900 s; the squadron loses 4 to 8 |
+| B10 | 12 Starfuries vs an Omega, none launched, the squadron ordered to press (no abort) | the squadron (96 to 100) wins 1 to 4 of 5, in 600 to 900 s (proposed) |
 | B11 | 12 Starfuries vs a Sharlin | the squadron aborts after losing 6 within 10 min; the Sharlin keeps 40 % hull or more |
 | B12 | strike carrier + 6 Delta-Vs vs a Hyperion with its 6 Starfuries guarding 2 Saturns | the raid fails in at least 2 of 3 (1 Saturn lost or none) and the carrier jumps out |
 | B13 | 2 strike carriers vs an Omega | the carriers withdraw within 180 s; the Omega keeps 95 % or more |
-| B14 | EA (Omega, Hyperion, 12 Starfuries) vs Centauri (Primus, 2 Vorchans, 8 Sentri) | each side wins at least 1 of 5; 6 to 12 min |
-| B15 | battlecrab vs 3 Omegas (until T04) | the battlecrab wins at least 4 of 5; 180 to 480 s |
-| B16 | Nova vs Omega | the Nova wins at least 3 of 5; 240 to 540 s |
-| F1 | 4 Starfuries vs 4 of each new younger-race fighter | the Starfuries win 30 to 70 % over 10 seeds; against the Nial, the Nial wins at least 9 of 10 at `Engine.time_scale` 1 (Q107: it stays dominant; measured 10 of 10, T39) |
+| B14 | EA (Omega, Hyperion, 12 Starfuries) vs Centauri (Primus, 2 Vorchans, 8 Sentri) | the Centauri win at least 3 of 5; 6 to 12 min |
+| B15 | small battlecrab vs 3 Omegas | either side wins 1 to 4 of 5; 180 to 480 s |
+| B16 | Nova vs Omega | the Omega wins at least 3 of 5; 240 to 540 s |
+| N, C | the newer hulls and the pairs between them | by the scores |
+| S | Babylon 5 alone vs an Omega / a Primus, a G'Quan, or a Nova, from ahead, abeam, and astern | the Omega wins 3 or 4 of 5, at 60 % hull or less, in 300 to 1 080 s (the time is proposed) / Babylon 5 wins at least 4 of 5 |
+| F1 | 4 of each fighter vs 4 Starfuries, 10 fights | Sentri and Sky Serpent win 3 to 7; Frazi and Falkosi 1 to 5; Thunderbolt 5 to 9; Nial, Shadow, and Vorlon fighter 9 or more; Delta-V 2 at most |

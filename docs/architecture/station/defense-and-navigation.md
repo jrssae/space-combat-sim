@@ -51,7 +51,8 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
 - **Aim at a big hull** (`aim_on`): the step aims at the skin the line to its middle meets first (`far_aim`, as the far
   capitals' guns), so the range is its near side's, and opens the gate only when the barrel's miss is within `aim_allowance`
   (a tenth of the hull's radius), not its bounding sphere: a long hull is thin. A capital's own interceptors stop the guns'
-  pulses like any other's, so a low Omega takes far fewer hits than one passing over the cannon.
+  pulses like any other's, so a low Omega takes far fewer hits than one passing over the cannon. The heavy cannon's bolt takes two interceptor
+  pulses to stop, as a capital's heavy bolts do (`WeaponSpec.toughness`, `set_turret_toughness`).
 - **The batteries** (main thread, in `step_turrets` after the guns): per battery, the core's bolt rows that are missiles or
   pulse bolts (never beams or mines), not spent, of a side hostile to it, within its reach, whose straight path over their
   life (at most 6 s), relative to each big hull, meets a surface (`time_to_hull`, swept once per bolt a tick and shared by

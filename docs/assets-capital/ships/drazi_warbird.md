@@ -53,7 +53,7 @@ triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they c
 
 | | Warbird |
 |---|---|
-| Hull points | 4 500 |
+| Hull points | 8 000 |
 | Beam | three barrels, one shot: 64 every 8 s, drawn from each (`more_tips`) |
 | Plasma | four guns locked ahead, 5.2 a second each |
 | Missiles | twelve racks, 5.36 a missile every 12 s, one after the other a second apart, and one a press for a pilot |
@@ -62,9 +62,9 @@ triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they c
 | Drive | gravitic, no plume; six maneuvering jets with plumes |
 | Jump | none of its own; it fits a jumpgate |
 
-- **Damage** is 80 % of the Sunhawk's, gun by gun (Q262); a test holds the two together.
+- **Damage:** its beam takes 1.2 times the Sunhawk's, its plasma cannons slightly more, its missiles 80 %: it scores 65 to the Sunhawk's 40.
 - **`fights_bow_on`** is set: its beam and its plasma guns are locked ahead.
-- **Balance** is M10-T90's. The beam and the missiles have no sounds yet, as the Sunhawk's.
+- The beam and the missiles have no sounds yet, as the Sunhawk's.
 - **Tests:** `tools/procgen/tests/test_drazi_warbird.py`, `tests/integration/test_drazi_warbird.gd`; both share what they ask with the Sunhawk's.
 
 ## Checks

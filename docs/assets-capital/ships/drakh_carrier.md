@@ -39,7 +39,7 @@ carries this; the paint has no highlight in it.
 
 One steady blue-green beam from the snout, as strong as six (Q264, Q287), and twelve pulse guns in six pods; no light guns.
 
-- **Beam.** `drakh_beam`: sustained, 150 a second for 4 s of every 8, 8 km, 60 m wide as drawn, swinging 30 degrees off the bow.
+- **Beam.** `drakh_beam`: sustained, 90 a second for 4 s of every 8, 8 km, 60 m wide as drawn, swinging 30 degrees off the bow.
   Its mouth sees a clear cone of 34 degrees, and no pod can come ahead of it.
 - **Pods.** `drakh_pulse`, two barrels a pod. Each pod turns as a whole about the line its neck comes in along (up for the bow and
   upper stern pods, off the ship's side for the lower stern pods, which sit on the ends of side arms) and its two barrels tilt on
@@ -63,7 +63,7 @@ hang in sight, each its far mesh ([carriers launch and recover](../../architectu
 
 ## Game data
 
-- `assets/ships/drakh_carrier.tres`: 4.85e9 kg, hull 50 000, gravitic drive with no plume (the arms' inner faces are its `drive` surface,
+- `assets/ships/drakh_carrier.tres`: 4.85e9 kg, hull 24 000, gravitic drive with no plume (the arms' inner faces are its `drive` surface,
   painted as at full thrust; coasting shows 0.085 of it). `data/capitals/handling.json` gives
   it 3 m/s² ahead and at most 6 degrees a second, which it takes 6 s to reach: half a turn lasts 38 s. Only the Explorer is as cumbersome. It opens its own jump points and fits no gate (Q67).
 - `data/capitals/loadouts.json`: 1 `drakh_beam`, 6 `drakh_pulse` (two barrels each), 40 `drakh_raider`.

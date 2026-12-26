@@ -103,11 +103,11 @@ out), `centauri` doctrine. Names come from the Centauri list.
 
 | | Vorchan | Vorchan II |
 |---|---|---|
-| Hull points | 7 000 | 12 600 |
+| Hull points | 9 000 | 16 200 |
 | Plasma accelerators | 2, each 2 barrels x 4 shots x 100, 0.5 s apart, every 6 s: 4.5 s of rest | the same at 180 |
 | Light particle guns | 6, each 2 x 3 every 1.1 s | the same at 5.4 |
 | Guided mines | 4 a drop, 30 s apart, at most 12 in play, 400 each | the same at 720 |
-| Nominal damage a second: accelerators, light guns | 267, 33 | 480, 59 |
+| Nominal damage a second: accelerators, light guns | 147, 33 | 264, 59 |
 | Jump | by a gate or a friend's point | its own point, 60 s of recharge |
 | Mass | 7.6e7 kg | 3.04e8 kg |
 | Ahead, on its weak retros, sideways and up | 14, 1.4, 7.7 m/s2 | 12, 1.2, 5.4 m/s2 |
