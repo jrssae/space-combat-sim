@@ -1,14 +1,15 @@
-extends TestSteps
+extends Node
 ## How long the guns, launchers and beams of capitals in a tight fleet, and near Babylon 5, hold for one another and the station
 ## (`friend_lane.rs`), and how often they hit them: four EA capitals abreast with their foes ahead, then abeam where each stands in
-## the next one's way; and two either side of the station's dock with their foes beyond it. Nobody dies. A balance file: it reports.
+## the next one's way; and two either side of the station's dock with their foes beyond it. Nobody dies.
+## Started by scripts/measure_friend_fire.gd; it reports.
 
 const SPEED_UP: float = 8.0
 const SECONDS: float = 60.0
 const ABREAST_M: float = 450.0
 const UP_M: float = 9000.0
-## `<case>:<seed>` runs one fight alone, so several processes share the work.
-const ONLY_ENV: String = "FLEET_GUNS_ONLY"
+## `only=<case>:<seed>` runs one fight alone, so several processes share the work.
+const ONLY_ARG: String = "only="
 const SEEDS: Array[int] = [1, 2, 3]
 const OURS: Array[StringName] = [&"ea_omega", &"ea_nova", &"ea_omega", &"ea_hyperion"]
 const THEIRS: Array[StringName] = [&"ea_omega", &"centauri_primus", &"ea_nova"]
@@ -19,9 +20,24 @@ var _sides: Dictionary = {}
 var _count: Dictionary = {}
 
 
-@warning_ignore("untyped_declaration")  # GutTest declares it untyped
-func should_skip_script():
-	return BalanceTests.skip_reason()
+func _ready() -> void:
+	await _run("ahead", _foes_ahead)
+	await _run("abeam", _foes_abeam)
+	await _run("station", _foes_beyond_the_station)
+	get_tree().quit()
+
+
+# The one fight asked for, or none for all of them.
+static func _only() -> String:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with(ONLY_ARG):
+			return arg.trim_prefix(ONLY_ARG)
+	return ""
+
+
+func _ticks(n: int) -> void:
+	for i: int in n:
+		await get_tree().physics_frame
 
 
 func _start(seed_value: int) -> void:
@@ -99,7 +115,7 @@ func _report(name_: String) -> void:
 		if CapitalGuns.of(main.world).has_method(&"friend_waits"):
 			held.append("%s %s | %s" % [cap.targetable.display_name, _share(CapitalGuns.of(main.world).friend_waits(cap)), _share(CapitalBeams.of(main.world).friend_waits(cap))])
 	_count["shots"] = CapitalGuns.of(main.world).shots
-	gut.p("FLEET %s %s held %s" % [name_, JSON.stringify(_count), "; ".join(held)])
+	print("FLEET %s %s held %s" % [name_, JSON.stringify(_count), "; ".join(held)])
 
 
 static func _share(waits: PackedInt64Array) -> String:
@@ -107,7 +123,7 @@ static func _share(waits: PackedInt64Array) -> String:
 
 
 func _run(case: String, place: Callable) -> void:
-	var only: String = OS.get_environment(ONLY_ENV)
+	var only: String = _only()
 	for seed_value: int in SEEDS:
 		if not only.is_empty() and only != "%s:%d" % [case, seed_value]:
 			continue
@@ -117,7 +133,6 @@ func _run(case: String, place: Callable) -> void:
 		_report("%s seed %d" % [case, seed_value])
 		main.queue_free()
 		await _ticks(3)
-	assert_true(true)
 
 
 # Four of ours side by side, bows along -z, `foes_at` the middle of the foes', which face them.
@@ -129,22 +144,22 @@ func _abreast(seed_value: int, foes_at: Vector3, spread: Vector3) -> void:
 		_capital(THEIRS[(k + seed_value) % THEIRS.size()], Factions.RAIDERS, middle + foes_at + spread * float(k - 1), Basis.looking_at(-foes_at))
 
 
-func test_four_abreast_with_the_foes_ahead() -> void:
-	await _run("ahead", func(s: int) -> void: _abreast(s, Vector3(0.0, 100.0 * s, -3000.0), Vector3(700.0, 0.0, 0.0)))
+func _foes_ahead(s: int) -> void:
+	_abreast(s, Vector3(0.0, 100.0 * s, -3000.0), Vector3(700.0, 0.0, 0.0))
 
 
-func test_four_abreast_with_the_foes_abeam() -> void:
-	await _run("abeam", func(s: int) -> void: _abreast(s, Vector3(3200.0, 50.0 * s, 0.0), Vector3(0.0, 0.0, 700.0)))
+func _foes_abeam(s: int) -> void:
+	_abreast(s, Vector3(3200.0, 50.0 * s, 0.0), Vector3(0.0, 0.0, 700.0))
 
 
-func test_two_before_babylon_5_with_the_foes_beyond_it() -> void:
-	await _run("station", func(s: int) -> void:
-		var b5: Station = main.find_child("Station", true, false) as Station
-		if b5 == null:
-			b5 = get_tree().root.find_children("*", "Station", true, false)[0] as Station
-		var at: Transform3D = b5.global_transform
-		var side: Vector3 = at.basis.x.normalized()
-		var along: Vector3 = at.basis.z.normalized()
-		for k: int in 2:
-			_capital(OURS[(k + s) % 2], Factions.EARTH_ALLIANCE, at.origin + side * 2200.0 + along * (600.0 * k + 300.0 * s), Basis.looking_at(-side))
-			_capital(THEIRS[(k + s) % 3], Factions.RAIDERS, at.origin - side * 2200.0 + along * (600.0 * k + 300.0 * s), Basis.looking_at(side)))
+# Two of ours on one side of the station's dock, their foes on the other.
+func _foes_beyond_the_station(s: int) -> void:
+	var b5: Station = main.find_child("Station", true, false) as Station
+	if b5 == null:
+		b5 = get_tree().root.find_children("*", "Station", true, false)[0] as Station
+	var at: Transform3D = b5.global_transform
+	var side: Vector3 = at.basis.x.normalized()
+	var along: Vector3 = at.basis.z.normalized()
+	for k: int in 2:
+		_capital(OURS[(k + s) % 2], Factions.EARTH_ALLIANCE, at.origin + side * 2200.0 + along * (600.0 * k + 300.0 * s), Basis.looking_at(-side))
+		_capital(THEIRS[(k + s) % 3], Factions.RAIDERS, at.origin - side * 2200.0 + along * (600.0 * k + 300.0 * s), Basis.looking_at(side))

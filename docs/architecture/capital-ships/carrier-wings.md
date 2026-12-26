@@ -199,5 +199,5 @@ capital or station (`native/src/friend_lane.rs`): an AI's, and the turrets of th
 - **Cost.** A side's friends are listed once a tick, on the first shot that asks, and each question walks that list.
 - **Console.** Providers `capital_guns` and `beams`, key `friend_waits`.
 - **Tests.** Rust `friend_lane/tests.rs`, `capital_gun_kernels/tests/friends.rs`, and in the beams' own; GUT
-  `test_guns_spare_friends` (a parked wing, a capital across the line and beside it, friendly fire off, 1 and 6 threads, threaded and delayed); `test_carrier_guns_measure`
-  and `test_fleet_guns_measure` (balance) report the hits, the damage and the time held.
+  `test_guns_spare_friends` (a parked wing, a capital across the line and beside it, friendly fire off, 1 and 6 threads, threaded and delayed). By hand,
+  `scripts/measure_friend_fire.gd -- carrier|fleet` reports the hits, the damage and the time held.

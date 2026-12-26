@@ -1,7 +1,7 @@
-extends TestSteps
+extends Node
 ## How often a carrier's own guns hit the wings it has out in a fight, and what the guns' check for friends in their line costs in
 ## damage and time (`friend_lane.rs`): an Omega and a Nova with two wings beside them, then at will, against a hostile Omega
-## and raiders. Nobody dies, so every seed fights the same numbers all along. A balance file: it reports, and asserts the hits stay few.
+## and raiders. Nobody dies, so every seed fights the same numbers all along. Started by scripts/measure_friend_fire.gd; it reports.
 
 const SPEED_UP: float = 8.0
 const SEEDS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -9,8 +9,8 @@ const RAIDERS: int = 12
 const PHASE_S: float = 60.0
 const FOE_M: float = 2600.0
 const UP_M: float = 6000.0
-## `<hull>:<seed>` runs one fight alone, so several processes share the work.
-const ONLY_ENV: String = "CARRIER_GUNS_ONLY"
+## `only=<hull>:<seed>` runs one fight alone, so several processes share the work.
+const ONLY_ARG: String = "only="
 const Order = CarrierWing.Order
 
 var main: Main
@@ -20,9 +20,23 @@ var _foes: Dictionary = {}
 var _count: Dictionary = {}
 
 
-@warning_ignore("untyped_declaration")  # GutTest declares it untyped
-func should_skip_script():
-	return BalanceTests.skip_reason()
+func _ready() -> void:
+	await _fight(&"ea_omega")
+	await _fight(&"ea_nova")
+	get_tree().quit()
+
+
+# The one fight asked for, or none for all of them.
+static func _only() -> String:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with(ONLY_ARG):
+			return arg.trim_prefix(ONLY_ARG)
+	return ""
+
+
+func _ticks(n: int) -> void:
+	for i: int in n:
+		await get_tree().physics_frame
 
 
 func _start(type: StringName, seed_value: int) -> void:
@@ -133,7 +147,7 @@ func _phase(name_: String, seconds: float) -> Dictionary:
 	_count["us"] = snappedf(costs[costs.size() / 2], 0.1)
 	for k: int in now.size():
 		_count["held%d" % k] = now[k] if k % 3 == 2 else now[k] - held[k]  # the longest hold so far, else this phase's own
-	gut.p("MEASURE %s %s" % [name_, JSON.stringify(_count)])
+	print("MEASURE %s %s" % [name_, JSON.stringify(_count)])
 	return _count
 
 
@@ -145,7 +159,7 @@ func _held() -> PackedInt64Array:
 
 
 func _fight(type: StringName) -> void:
-	var only: String = OS.get_environment(ONLY_ENV)
+	var only: String = _only()
 	for seed_value: int in SEEDS:
 		if not only.is_empty() and only != "%s:%d" % [type, seed_value]:
 			continue
@@ -164,12 +178,3 @@ func _fight(type: StringName) -> void:
 		await _phase("%s seed %d at will" % [type, seed_value], PHASE_S)
 		main.queue_free()
 		await _ticks(3)
-	assert_true(true)
-
-
-func test_an_omega_with_two_wings_in_a_fight() -> void:
-	await _fight(&"ea_omega")
-
-
-func test_a_nova_with_two_wings_in_a_fight() -> void:
-	await _fight(&"ea_nova")
