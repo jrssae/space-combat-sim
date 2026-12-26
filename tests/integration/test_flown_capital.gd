@@ -144,12 +144,12 @@ func test_no_capital_is_left_when_the_player_changes_ship() -> void:
 	assert_push_error_count(0)
 
 
-func test_it_launches_no_fighters() -> void:
+func test_its_fighters_wait_on_their_racks_for_an_order() -> void:
 	await _main(CARRIER)
 	var cap: CapitalShip = _seat().capital
-	assert_true(cap.hangar == null or cap.hangar.fighters_aboard() == 0, "the hangar is empty")
-	var complement: CarrierComplement = CarrierComplement.of(cap)
-	assert_true(complement == null or not complement.enabled, "nothing leaves the bays")
+	assert_eq(cap.hangar.fighters_aboard(), 18, "one on every rack")
+	assert_true(cap.hangar.wings.by_order, "on orders only")
+	assert_null(CarrierComplement.of(cap), "no captain sends them out")
 
 
 ## What the console puts ahead of the player starts from the bow, not from inside the hull.

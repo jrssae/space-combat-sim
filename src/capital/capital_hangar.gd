@@ -106,23 +106,6 @@ static func make(p_ship: CapitalShip, racks: bool = false) -> CapitalHangar:
 	return made
 
 
-## The fighters on the racks of `p_ship` (the raiders' strike carrier) become its hangar's, wings that take orders, instead of the
-## complement its captain launches by himself. Call before the ship enters the tree; nothing for a hull without such racks.
-static func take_racks(p_ship: CapitalShip) -> void:
-	if p_ship.pads == null:
-		return
-	for node: Node in [CarrierComplement.of(p_ship), p_ship.pad_doors, p_ship.pads, p_ship.hangar]:
-		if node != null:
-			p_ship.remove_child(node)
-			node.free()
-	p_ship.pads = null
-	p_ship.pad_doors = null
-	p_ship.hangar = make(p_ship, true)
-	if p_ship.hangar != null:
-		p_ship.add_child(p_ship.hangar)
-		p_ship.section_changed.connect(p_ship.hangar.on_section_changed)
-
-
 ## The hangar of `capital`, or null.
 static func of(capital: Node) -> CapitalHangar:
 	return capital.get_node_or_null(NodePath(NODE_NAME)) as CapitalHangar if capital != null else null
@@ -153,18 +136,12 @@ func stock_from_loadout() -> int:
 	for raw: Variant in launches:
 		var type := StringName(str(raw))
 		var out: int = _out.values().filter(func(entry: Dictionary) -> bool: return entry["type"] == type).size()
-		var room: int = roundi(BayLoss.room(cradles, type))
-		var n: int = (room if _on_racks(type) else mini(int(launches[raw]), room)) - out
+		var n: int = HangarRacks.stock_of(cradles, type, int(launches[raw])) - out
 		if n > 0 and ShipCatalog.has_type(type):
 			stock[type] = n
 			total += n
 	wings.restock()
 	return total
-
-
-# Whether craft of `type` ride racks outside the hull: there is one on each.
-func _on_racks(type: StringName) -> bool:
-	return range(cradles.count()).any(func(i: int) -> bool: return cradles.outside[i] and cradles.takes(i, type))
 
 
 ## Empties the hangar: nothing aboard or queued (a lone capital in a test or a balance fight; `hangar empty`).

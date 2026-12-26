@@ -133,7 +133,8 @@ A `CapitalShip` on the capital framework (`docs/architecture.md` §19.18; `docs/
   counts, as any capital, once it is destroyed. A lost section loses its cradles and kills the fighters clamped on it.
 - **Cradles** (`CarrierDock` as `ship.pads`): a docked raider is out of play and drawn on its pad; a launch pushes it
   straight out, a recall draws it in from `approach_from`. In a raid `CarrierJumps` brings six; outside one the carrier
-  carries 18 and launches 6 to 18 at a hostile within its brain's reach (`CarrierComplement`).
+  carries 18 and launches 6 to 18 at a hostile within its brain's reach (`CarrierComplement`). Flown by the player, the
+  18 are two wings of nine on the player's orders, launched from and recalled to the same racks (`HangarRacks`).
 - **Bay:** a Brezebel or a shuttle docks inside on the bay's traffic control, of the carrier's own side or one friendly
   to it only (`"accepts": "allied"` in `data/capitals/ship_docks.json`, Q162): any other craft is refused, the player
   too, who then sees no "SHUTTLE BAY" nav point; a craft the console sends flies for the carrier. `CarrierBayDoors`

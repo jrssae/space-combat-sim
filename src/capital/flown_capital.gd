@@ -84,7 +84,7 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 
 # The hangar's fighters, those on racks outside too, wait for the pilot's orders and attack what it has selected.
 static func _order_fighters(cap: CapitalShip, seat: FlownCapital) -> void:
-	CapitalHangar.take_racks(cap)
+	HangarRacks.take(cap)
 	if cap.hangar != null:
 		cap.hangar.wings.fly_by_order(seat.hostile_target_id)
 	if WarshipRacks.of(cap) != null:

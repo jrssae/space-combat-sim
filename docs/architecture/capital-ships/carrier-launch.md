@@ -16,6 +16,7 @@ src/capital/bay_elevator.gd         BayElevator, pure: a bay's hidden lift (up, 
 src/capital/bay_elevator_node.gd    BayElevatorNode: the lift's deck plate and the dark well in the floor
 src/capital/hangar_console.gd       the `hangar` command and the `hangars` provider
 src/capital/carrier_complement.gd   CarrierComplement: a cradle carrier's own fighters outside a raid
+src/capital/hangar_racks.gd         HangarRacks: flown by the player, its racks are its hangar's: two wings on orders
 src/traffic/hangar_traffic.gd       HangarTraffic: the rules of a carrier's traffic control (its bays' or pads' launches and recoveries)
 src/traffic/bay_holds.gd            BayHolds, pure: where craft wait beside a bay's lanes, each launch's way out of its lane
 src/capital/hangar_motion.gd         HangarMotion: what the carrier's own thrust and turning mean for its craft
