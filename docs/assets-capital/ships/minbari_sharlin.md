@@ -25,10 +25,10 @@ The look is approved but for the strength of its blue highlight (Q290: 0.15 now,
 | | |
 |---|---|
 | Length, span, height | 1 600, 557.4, 1 952.1 m |
-| Triangles (capital budget 100 000) | 99 511 built: hull 96 766, halls 1 056, window panes 1 626, less a few slivers |
+| Triangles (capital budget 100 000) | 99 812 built: hull 97 418, hall and mouth 782, window panes 1 612 |
 | Atlas | 4 096 px, 87 cm a texel |
 | Textures, high and low set | 56 and 16 MB by the manifest |
-| Collision shapes | 332, at most 96 a section; covered 0.993 at 4 m. Of what a shot from outside meets, 98.6 % is within 15 m of the skin; 37 m at worst, at the lobes' open stern ends, which the collision shuts 4 m within each rim |
+| Collision shapes | 327, at most 96 a section; covered 0.996 at 4 m. Of what a shot from outside meets, 98.6 % is within 15 m of the skin; 37 m at worst, at the lobes' open stern ends, which the collision shuts 4 m within each rim |
 
 ### The open model
 
@@ -73,7 +73,7 @@ The three lobes a side are tubes round measured curves (`lobes.json`), which the
 
 ### Slices
 
-Three, cut at z 558 and 1 052: 39 179, 46 066 and 12 577 triangles, less the panes (faces a plane cuts count twice). No window field is cut, nor the docking bay. The ship has no natural joint
+Three, cut at z 558 and 1 052: 42 068, 48 898 and 13 456 triangles (faces a plane cuts count twice). No window field is cut, nor the docking bay. The ship has no natural joint
 there: the planes cross the fins, vanes and stern bulbs, 909 faces at the aft plane.
 
 ### Sections
@@ -124,7 +124,8 @@ has none and no scene shows it: it is drawn here (`minbari_sharlin_halls.py`). T
 
 - **What made room for it.** The window block on the plate is left out between y -221 and -183.6 and has a flat end on both sides of the
   mouth; small bars and panels that stood between are left out whole, and so is any window that would meet the rim (`paint.WINDOW_OFF_MOUTH_M`).
-  The four prongs end at the plate: their roots behind it stood in the hall. The plate's two skins are cut round the hall.
+  The four prongs end at the plate: their roots behind it stood in the hall. The model's upper two have open slits that a craft in the lane
+  would look through; a thin lining inside closes them (`lining()`). The plate's two skins are cut round the hall.
 - **Light.** Two steady lamps, one in the hall (`bay_fore_light`) and one in the throat, lines of light along the roof and the deck, and a lit
   hexagon just inside the mouth, slanted to face ahead so that it shows from afar. The hall lies wholly inside its box (`halls.BOX_M`), because the framework puts just the faces in that box out of the sun's
   light; the rim and the jamb lie before it, in the sun.
@@ -132,7 +133,7 @@ has none and no scene shows it: it is drawn here (`minbari_sharlin_halls.py`). T
 
 ### Far mesh
 
-6 642 triangles, used from 12.6 km (13.5 m a pixel). Outline match 0.95. The shared thinning cannot reach its target on a hull with
+6 644 triangles, used from 12.6 km (13.5 m a pixel). Outline match 0.95. The shared thinning cannot reach its target on a hull with
 so many slots, and wore down the blades and stalks instead (up to 54 m), while the many small windows ran into white patches. So this hull asks for
 more (`FAR_CARE`, `far_mesh.FarCare`): its outermost points are held where they are, with one more every 32 m within 123 m of each
 (`held_points`), so no blade thins to a neck under its tip; and the paint is weighed by surface. Every tip stays within 3 m. The model's
