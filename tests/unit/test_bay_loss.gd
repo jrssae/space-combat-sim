@@ -45,11 +45,12 @@ func test_the_craft_aboard_are_lost_by_the_room_that_is_gone() -> void:
 	assert_almost_eq(BayLoss.room(hyperion, FURY), 6.0, 1e-4)
 	assert_eq(BayLoss.lost_of(hyperion, FURY, hyperion.on_section("hangar_r"), 6), 3, "those on that side")
 	assert_eq(BayLoss.lost_of(hyperion, FURY, hyperion.on_section("hangar_r"), 0), 0, "none aboard, none lost")
+	for i: int in hyperion.on_section("hangar_r"):
+		hyperion.lose(i)
+	assert_eq(BayLoss.lost_of(hyperion, FURY, hyperion.on_section("hangar_l"), 3), 3, "with the last bay go all that are left")
+	assert_almost_eq(BayLoss.room(hyperion, FURY), 3.0, 1e-4)
 	var sharlin: CarrierCradles = _cradles(&"minbari_sharlin")
-	assert_eq(BayLoss.lost_of(sharlin, &"minbari_nial", sharlin.on_section("bay_r"), 15), 8, "its bigger pair of halls")
-	for i: int in sharlin.on_section("bay_r"):
-		sharlin.lose(i)
-	assert_eq(BayLoss.lost_of(sharlin, &"minbari_nial", sharlin.on_section("bay_l"), 7), 7, "with the last bay go all that are left")
-	assert_almost_eq(BayLoss.room(sharlin, &"minbari_nial"), 7.0, 1e-4)
+	assert_eq(BayLoss.lost_of(sharlin, &"minbari_nial", sharlin.on_section("bay"), 15), 15, "its one hall holds them all")
+	assert_almost_eq(BayLoss.room(sharlin, &"minbari_nial"), 15.0, 1e-4)
 	var warlock: CarrierCradles = _cradles(&"ea_warlock")
 	assert_eq([BayLoss.lost_of(warlock, FURY, warlock.on_section("hangar"), 12), BayLoss.lost_of(warlock, &"ea_shuttle", warlock.on_section("hangar"), 2)], [12, 2])

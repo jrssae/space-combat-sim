@@ -43,10 +43,11 @@
    ]
   },
   "minbari_sharlin": {
-   "_doc": "A Flyer's berth in each of its four hangars, whose mouths look abeam between the upper ribs: a craft joins its lane and is let go clear of the lobes and the ventral blades. The lobes with the ribs, the bow, the blades above and below, and the stern.",
+   "_doc": "A visitors' berth at the back of its one docking bay, whose mouth looks ahead from the bow plate, between the four small prongs: a craft joins the lane, and is let go, ahead of the foremost prong. The lobes with the ribs, the bow, the blades above and below, and the stern.",
    "accepts": "not_hostile",
-   "join_out_m": 300.0,
-   "bay_release_m": 300.0,
+   "join_out_m": 540.0,
+   "lane_mps": 24.0,
+   "bay_release_m": 540.0,
    "keep_out": [
     {"name": "lobes", "min": [-256, -275, -500], "max": [256, 320, 545]},
     {"name": "bow", "min": [-81, -202, -792], "max": [81, 410, -254]},

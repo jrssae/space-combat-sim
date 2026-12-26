@@ -1,8 +1,8 @@
 extends GutTest
 ## The Minbari Sharlin (1 600 m) in the real main scene, on its generated asset: it spawns from its catalog entry with beams alone, 6 big
 ## ones and 13 small, and shows no light and no thrust; it pushes on a gravitic drive with its bow held; its big beams take capitals and
-## its small ones fighters, parted among them; its thin blades and stalks stop a bolt where they show and nowhere else; its fifteen Nials
-## leave the four side hangars and come home, and a Minbari Flyer lands there; it leaves by its own jump point, never by a gate it does
+## its small ones fighters, parted among them; its thin blades and stalks stop a bolt where they show and nowhere else; a Minbari
+## Flyer lands in its docking bay (the rest of the bay: `test_sharlin_bay.gd`); it leaves by its own jump point, never by a gate it does
 ## not fit, and dies by its plan.
 
 const SHARLIN: StringName = &"minbari_sharlin"
@@ -139,7 +139,7 @@ func test_it_spawns_from_its_catalog_entry_with_beams_alone_and_shows_no_light()
 	assert_eq(cap.spec.hull_max, float(CapitalData.hull_entry(String(SHARLIN))["hull"]), "the loadout's hull points")
 	assert_eq(cap.damageable.hull.max_hp, cap.spec.hull_max)
 	assert_eq(CapitalPropulsion.main_count(cap.layout), 4)
-	assert_eq(cap.damage.sections.size(), 14, "its fourteen sections take damage")
+	assert_eq(cap.damage.sections.size(), 13, "its thirteen sections take damage")
 	assert_eq([cap.linear_damp_mode, cap.linear_damp, cap.angular_damp], [RigidBody3D.DAMP_MODE_REPLACE, 0.0, 0.0], "no damping")
 	var count: Dictionary = {}
 	for m: Dictionary in BeamMounts.of_hardpoints(cap.hardpoints(), SHARLIN):
@@ -281,52 +281,7 @@ func test_its_thin_blades_and_stalks_stop_a_bolt_where_they_show_and_nowhere_els
 		assert_eq(hits, [] as Array[Array], "past the tip at %s a bolt flies on" % [spot])
 
 
-func test_its_fifteen_nials_leave_the_four_side_hangars_and_come_home() -> void:
-	var cap: CapitalShip = _spawn(SHARLIN, MINBARI, 3000.0)
-	if cap == null:
-		return
-	_beams().hold(cap, true)
-	var h: CapitalHangar = cap.hangar
-	h.auto = false
-	assert_eq(h.stock_from_loadout(), 15)
-	h.prepare_pool()
-	var lowest: Array[float] = [1.0]
-	var bays: Dictionary[String, int] = {}
-	var past_mouth: Array[bool] = [true]
-	h.launched.connect(func(craft: Ship) -> void:
-		var at: Vector3 = cap.global_transform.affine_inverse() * craft.global_position
-		var bay: String = "%s_%s" % ["fore" if at.z < 60.0 else "aft", "r" if at.x > 0.0 else "l"]
-		bays[bay] = bays.get(bay, 0) + 1
-		past_mouth[0] = past_mouth[0] and absf(at.x) > 145.0)
-	var health: Callable = func() -> void:
-		for entry: Dictionary in h.craft_out():
-			lowest[0] = minf(lowest[0], (entry["combatant"] as Combatant).damageable.hull.fraction())
-	var t0: float = SimClock.now()
-	for wing: int in 3:
-		assert_eq(h.launch_wing(), 5, "wing %d of five" % wing)
-		await _fly(90.0, func() -> bool:
-			health.call()
-			return h.queued_count() == 0 and h.out_count() == 5 * (wing + 1) and not h.is_launching())
-	gut.p("fifteen out in %.0f s, by bay %s" % [SimClock.now() - t0, bays])
-	assert_eq(h.out_count(), 15, "all out")
-	assert_eq(bays.size(), 4, "by all four hangars")
-	assert_true(past_mouth[0], "each let go past the mouth")
-	for entry: Dictionary in h.craft_out():
-		assert_eq((entry["combatant"] as Combatant).faction, MINBARI)
-	await _fly(10.0, func() -> bool:
-		health.call()
-		return false)
-	assert_eq(h.recall_all(), 15)
-	t0 = SimClock.now()
-	await _fly(400.0, func() -> bool:
-		health.call()
-		return h.out_count() == 0, FAST)
-	gut.p("home again after %.0f s" % (SimClock.now() - t0))
-	assert_eq([h.out_count(), h.recoveries, int(h.stock[&"minbari_nial"])], [0, 15, 15], "all aboard again")
-	assert_eq(lowest[0], 1.0, "without a scratch")
-
-
-func test_a_minbari_flyer_lands_in_a_side_hangar_and_leaves_again() -> void:
+func test_a_minbari_flyer_lands_in_the_docking_bay_and_leaves_again() -> void:
 	var cap: CapitalShip = _spawn(SHARLIN, MINBARI, 5000.0)
 	if cap == null:
 		return
@@ -335,22 +290,22 @@ func test_a_minbari_flyer_lands_in_a_side_hangar_and_leaves_again() -> void:
 	assert_not_null(dock, "it has a dock")
 	if dock == null:
 		return
-	assert_eq([dock.ports.collar_count(), dock.free_berths()], [0, 4], "a berth in each hangar, no collars")
+	assert_eq([dock.ports.collar_count(), dock.ports.has_visitors_berth()], [0, true], "a berth in the bay, no collars")
 	var why: Array[String] = []
 	var flyer: Combatant = main.ship_docks.send_craft(dock, &"minbari_flyer", -1, why)
 	assert_not_null(flyer, "the Flyer is sent in: %s" % [why])
 	if flyer == null:
 		return
 	await _fly(300.0, func() -> bool: return dock.docked_count() == 1)
-	assert_eq(dock.docked_count(), 1, "it lies in the hangar: %s" % [dock.describe_visits()])
+	assert_eq(dock.docked_count(), 1, "it lies in the hall: %s" % [dock.describe_visits()])
 	var out: Vector3 = dock.ports.outs[maxi(dock.port_of(flyer.ship), 0)]
-	assert_almost_eq(absf(out.x), 1.0, 1e-3, "the berth's lane runs abeam")
+	assert_almost_eq(out.z, -1.0, 1e-3, "the berth's lane runs ahead")
 	assert_gt((cap.global_basis.inverse() * -flyer.ship.global_basis.z).dot(out), 0.999, "nose out")
 	assert_eq(main.ship_docks.undock_ship(flyer.display_name), "")
 	await _fly(200.0, func() -> bool: return dock.undockings == 1)
 	assert_eq([dock.dockings, dock.undockings, dock.given_up], [1, 1, 0], "in and out again")
 	assert_eq(flyer.damageable.hull.fraction(), 1.0, "without a scratch")
-	assert_gt(absf((cap.global_transform.affine_inverse() * flyer.ship.global_position).x), 280.0, "let go clear of the lobes and the blades")
+	assert_lt((cap.global_transform.affine_inverse() * flyer.ship.global_position).z, -791.0, "let go ahead of the foremost prong")
 
 
 func test_it_opens_its_own_point_and_leaves_by_it() -> void:
@@ -426,13 +381,12 @@ func test_it_dies_by_its_plan_when_its_reactor_is_lost() -> void:
 	main.director.capital_destroyed.connect(func(c: CapitalBody, _info: HitInfo) -> void: destroyed.append(c))
 	for section: String in cap.damage.sections:
 		assert_not_null(cap.chunk_mesh(section), "a break-up chunk for %s" % section)
-	_blow(cap, "bay_r")
+	_blow(cap, "bay")
 	_blow(cap, "tail")
 	await wait_physics_frames(2)
-	assert_false(cap.damageable.hull.destroyed, "it lives on without a hangar and its tail")
+	assert_false(cap.damageable.hull.destroyed, "it lives on without its docking bay and its tail")
 	assert_almost_eq(cap.damage.engine_share(), 0.5, 1e-6, "with half its drive")
-	assert_false(cap.damage.bay_works("bay_fore_r"))
-	assert_true(cap.damage.bay_works("bay_fore_l"))
+	assert_false(cap.damage.bay_works("bay_fore"))
 	_blow(cap, "reactor")
 	await wait_physics_frames(3)
 	assert_true(cap.damageable.hull.destroyed, "its reactor lost, it blows up")
