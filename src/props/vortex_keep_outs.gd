@@ -2,7 +2,7 @@ class_name VortexKeepOuts
 extends Node
 ## AI ships keep clear of jump vortices (M8-T17, maintainer 2026-11-20: "most ships avoid the vortex area when one is detected,
 ## for their own safety"). From the moment a vortex is announced until it folds, its funnel and `MARGIN_M` round it are a
-## no-go volume for every AI pilot but the ship that opened it and the ships it carries (`JumpVortex.spares`). The avoidance
+## no-go volume for every AI pilot but the ship that opened it and the ships it carries (`JumpVortex.spares`).
 ## A ship that has come out of a vortex keeps to a tighter volume, which ends at the mouth: it need not hurry off, but the walls behind
 ## it are as deadly to it as to anybody (`VortexWalls`). The avoidance
 ## itself is per think in the native brains (`keep_out.rs`); this node only tells them, once per change: a vortex opening or
@@ -49,12 +49,12 @@ static func volume(vortex: JumpVortex) -> Dictionary:
 	return {"a": frame.origin, "b": frame * Vector3(0.0, 0.0, vortex.fit.depth_m), "radius": maxf(axes.x, axes.y) + MARGIN_M}
 
 
-## The one for those that have come out of it: the funnel alone, its round end at the mouth's plane.
+## The one for those that have come out of it: the funnel alone, `flat` at the mouth's plane, up to its rim.
 static func volume_behind(vortex: JumpVortex) -> Dictionary:
 	var frame: Transform3D = vortex.true_frame()
 	var axes: Vector2 = vortex.fit.semi_axes()
 	var radius: float = maxf(axes.x, axes.y)
-	return {"a": frame * Vector3(0.0, 0.0, radius), "b": frame * Vector3(0.0, 0.0, maxf(vortex.fit.depth_m, radius + 1.0)), "radius": radius}
+	return {"a": frame.origin, "b": frame * Vector3(0.0, 0.0, maxf(vortex.fit.depth_m, radius + 1.0)), "radius": radius, "flat": true}
 
 
 func _ready() -> void:
@@ -121,5 +121,6 @@ func _send(host: Object, active: Array[JumpVortex], rest: Vector3) -> void:
 func _add(floats: PackedFloat64Array, ids: PackedInt64Array, volume_of: Dictionary, exempt: PackedInt64Array, rest: Vector3) -> void:
 	var a: UniversePos = _world.to_universe(volume_of["a"]) if _world != null else UniversePos.new()
 	var b: UniversePos = _world.to_universe(volume_of["b"]) if _world != null else UniversePos.new()
-	floats.append_array([a.x, a.y, a.z, b.x, b.y, b.z, rest.x, rest.y, rest.z, float(volume_of["radius"]), float(exempt.size())])
+	floats.append_array([a.x, a.y, a.z, b.x, b.y, b.z, rest.x, rest.y, rest.z, float(volume_of["radius"]), float(exempt.size()),
+			1.0 if volume_of.get("flat", false) else 0.0])
 	ids.append_array(exempt)

@@ -115,7 +115,7 @@ impl ScsBrains {
 
     /// The jump vortices' no-go volumes, as `VortexKeepOuts` sends them when one is announced, changes or folds:
     /// `keep_out::FLOATS` numbers a volume (mouth and base centres as universe positions, the frame's rest velocity, the
-    /// radius, how many ships it leaves alone) and those ships' body ids from `ids` in turn. Every launch after reads them.
+    /// radius, how many ships it leaves alone, 1 for one flat at the mouth) and those ships' body ids from `ids` in turn. Every launch after reads them.
     #[func]
     fn set_keep_outs(&mut self, floats: PackedFloat64Array, ids: PackedInt64Array) {
         self.keep_outs = keep_out::unpack(floats.as_slice(), ids.as_slice());
