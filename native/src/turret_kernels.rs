@@ -55,6 +55,8 @@ pub struct Gun {
     pub elevation_rad_s: f64,
     pub color: [f32; 4],
     pub look: u8,
+    /// Interceptor pulses one of its shots takes (0 reads as 1).
+    pub toughness: u8,
 }
 
 /// Every mount, column by column, by slot (a removed mount's slot is reused). Bound to its ship by body id: the ship's

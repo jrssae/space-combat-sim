@@ -24,3 +24,4 @@ turret_traverse_deg_s = 6.0
 turret_elevation_deg_s = 5.0
 burst_shots = 3
 burst_spacing_s = 0.35
+toughness = 2

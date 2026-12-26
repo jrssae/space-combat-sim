@@ -425,6 +425,7 @@ impl ScsSimCore {
             elevation_rad_s: g[8].to_radians(),
             color: [color.r, color.g, color.b, color.a],
             look: u8::try_from(look).unwrap_or(crate::rows::LOOK_NONE),
+            toughness: 1,
         };
         let faction_ix = self.faction_index(faction);
         let stamp = self.turrets.new_stamp();
@@ -797,6 +798,9 @@ impl ScsSimCore {
                     gun.look,
                     now_s + gun.lifetime_s,
                 );
+                if gun.toughness > 1 {
+                    self.bolts.set_hits_left(self.bolts.owned - 1, gun.toughness); // the bolt just added
+                }
                 slots.push(s as i32);
                 starts.push(start);
                 ids.push(id);

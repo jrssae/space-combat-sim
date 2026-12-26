@@ -62,6 +62,7 @@ impl GunSpec {
             elevation_rad_s: self.elevation_rad_s,
             color: self.color,
             look: self.look,
+            toughness: self.toughness,
         }
     }
 

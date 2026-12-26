@@ -1,5 +1,5 @@
 //! What the game tells the core of a deployable turret's rig (`turret_kernels::rig`) and reads back of it: how it stows, its
-//! limits, its barrels and volleys, its charge, the one target a mount set aside may take, and the poses its model shows.
+//! limits, its barrels and volleys, how tough its shots are, its charge, the one target a mount set aside may take, and the poses its model shows.
 use godot::prelude::*;
 
 use crate::grid_kernels::MOUNT_INTERCEPTOR;
@@ -8,6 +8,16 @@ use crate::sim_core::ScsSimCore;
 
 #[godot_api(secondary)]
 impl ScsSimCore {
+    /// The interceptor pulses each shot of a gun takes, 1 until set. False for no gun in the slot.
+    #[func]
+    fn set_turret_toughness(&mut self, slot: i64, pulses: i64) -> bool {
+        let Some(s) = self.mount_slot(slot) else {
+            return false;
+        };
+        self.turrets.mounts.gun[s].toughness = pulses.clamp(1, 255) as u8;
+        true
+    }
+
     /// Lets a mount stow behind its doors: `deploy_s` from stowed to ready, the barrels parked at `park_elevation_deg` until the
     /// share `unpark_at` of the way out, and whether it starts out (`deployed`). A stowed mount neither picks nor fires.
     /// `deploy_s` 0 or less makes it a mount that never stows again. False for no mount.

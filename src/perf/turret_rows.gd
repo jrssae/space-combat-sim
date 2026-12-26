@@ -82,6 +82,8 @@ func _grid_slot(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction: S
 		sim.core.set_turret_lift(slot, mount.trunnion_m.y)  # a gun on a raised trunnion fires from it (M7-T43)
 	if weapon.burst_shots > 1:
 		sim.core.set_turret_burst(slot, weapon.burst_shots, weapon.burst_spacing_s)
+	if weapon.toughness > 1:
+		sim.core.set_turret_toughness(slot, weapon.toughness)
 	if not mount.forward.is_zero_approx():
 		sim.core.set_turret_forward(slot, mount.forward)
 	if mount.rest_elevation_deg > 0.0:

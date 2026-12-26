@@ -38,6 +38,7 @@ fn gun() -> Gun {
         elevation_rad_s: 45_f64.to_radians(),
         color: [1.0; 4],
         look: 0,
+        toughness: 1,
     }
 }
 
