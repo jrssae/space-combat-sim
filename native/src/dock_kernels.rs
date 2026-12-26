@@ -627,13 +627,13 @@ pub fn step_row(row: &mut Row, carrier: &Carrier, position: Vector3, velocity: V
                 (true, Some(_)) => return_speed(to_goal, gentle).min(HOLD_SETTLE_PER_S * to_goal),
             };
             let offset = sub(position, carrier.position);
-            // The way round leads in toward the hull too: no faster than it can still stop at, short of it.
+            // The way round leads in toward the hull too: no faster than it can still stop at with all it has, short of it.
             let inward = -f64::from(dot(normalized(to_aim), normalized(offset)));
             let speed = if last_leg || inward <= 0.0 {
                 speed
             } else {
                 let room = f64::from(length(offset) - ROUND_SHARE * shell_m);
-                speed.min(return_speed(room.max(0.0), gentle).max(STAND_OFF_MPS) / inward)
+                speed.min(return_speed(room.max(0.0), brake).max(STAND_OFF_MPS) / inward)
             };
             let frame_velocity = add(carrier.velocity, cross(carrier.spin, offset));
             let relative = f64::from(length(sub(velocity, frame_velocity)));

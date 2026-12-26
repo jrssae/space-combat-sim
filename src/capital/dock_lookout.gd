@@ -77,7 +77,8 @@ func fly_home(delta: float, keys: PackedInt64Array, vel: PackedVector3Array, nos
 		var entry: Dictionary = _dock.held_entry(keys[i])
 		if bool(entry.get("flying", false)) and is_instance_valid(entry["ship"]):
 			entry["barred"] = met.has(keys[i])
-			CarrierPads.steer(entry["ship"], entry["capability"], ways[i], noses[i], motion.lead(), ways[i] != vel[i])
+			CarrierPads.steer(entry["ship"], entry["capability"], ways[i], noses[i], motion.lead(), ways[i] != vel[i],
+					bool(entry.get("cleared", false)))
 
 
 ## Whether a craft let go at `at` with `velocity` (World) by `from`, a station or a ship, meets no other big hull and no wreck in the next
