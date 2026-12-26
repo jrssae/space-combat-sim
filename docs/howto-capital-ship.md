@@ -126,7 +126,7 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
   a 5 m pod on a 1.7 km hull.
 - **A triangle budget** against the reference's own spend in that region (`hull_measure.region_spend`). Why: shaping every Omega
   piece cost about 70 k triangles over the build's own, which no budget holds.
-- **Self-score bars and cameras** for the region, in the spec's `harness.regions` (the shape `hull_score.score_regions`
+- **Self-score bars and cameras** for the region, in the spec's `harness.regions` (as `hull_score.score_regions`
   reads; the Omega's spec is the example).
 - **Weapon seats:** every gun the reference shows (turret house, barrel, launcher cell), with its pivot, its up and the way
   it points at rest, measured off the mesh. The generator exports them as `seats` (the `cp.SEAT` hardpoint kind in
@@ -389,15 +389,15 @@ these requirements (Q123):
   the list is scrollable and grouped by faction (Q122).
 - **Spawn:** a capital is too big for any bay, so free flight starts with it near Babylon 5's docking sphere, facing the
   docking bay, out of the traffic lanes (Q122). Check the spawn is clear of the station and the lanes.
-- **Camera:** the chase camera's distance follows the hull's box by itself; the HUD and the YOU panel show this hull.
+- **Camera:** the chase camera's distance follows the hull's box; the HUD and the YOU panel show this hull.
 - **Flight:** `data/capitals/handling.json` has its row (Q320), written by `scripts/capital_handling.py`.
 - **Retros:** a reaction hull with none gets a tenth of its mains' push in `pod_retro_thrust` (Q195), which AI ships use too.
 - **Weapons:** what is locked ahead fires on the trigger, a mode at a time (guns, beams, missiles, mines); what turns by itself fires
   on its own (Q195). Add the hull to the tables of `test_flown_weapons`.
   A Vorlon ship's `swinging_beams` (loadout) swing to a target in their arc
   ([§22.18](architecture/capital-ships/flown-capital.md)). With `emitters`: tap fires, hold shields.
-- **Fighter wings:** not offered yet (Q195).
-- **Respawn and swap:** it comes back as this hull; `Change ship` swaps it in place and back.
+- **Fighter wings:** not yet (Q195).
+- **Respawn and swap:** as this hull; `Change ship` swaps it in place.
 
 How a flown capital is built: `docs/architecture/capital-ships/flown-capital.md`. `test_flown_capital` and
 `test_free_flight_all_ships` walk the list, so a new hull is covered once it is in it.

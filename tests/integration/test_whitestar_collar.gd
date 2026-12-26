@@ -120,6 +120,7 @@ func test_the_collar_shows_only_for_the_craft_that_docks(type: StringName = use_
 	var face: Vector3 = cap.global_transform * cap.dock.ports.positions[0]
 	var lock: Vector3 = visitor.ship.global_transform * (ShipDock.lock_of(visitor.ship)["position"] as Vector3)
 	assert_almost_eq(lock.distance_to(face), float(cap.dock.options["gap_m"]), 0.02, "lock to lock")
+	assert_lt(lock.distance_to(face), 0.05, "and no gap to see between them")
 	var nose: Vector3 = cap.global_basis.inverse() * -visitor.ship.global_basis.z
 	assert_gt(nose.dot(Vector3.FORWARD if type == &"minbari_flyer" else Vector3.DOWN), 0.999, "the Flyer level under the belly, the shuttle nose down")
 	assert_eq(main.ship_docks.undock_ship(visitor.display_name), "")

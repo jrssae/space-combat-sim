@@ -125,7 +125,7 @@ Sounds are the other capitals' placeholders.
   that crosses.
 - **Engine light:** `engine_idle_glow` 0.2, so the nozzles keep a small pale blue glow while it coasts. The belly nozzle stands on the
   middle line and counts for both sides.
-- **Docking:** the collar looks straight down from the belly (`ship_docks.json`: any side but a hostile one). The crew shuttle hangs on it nose
+- **Docking:** the collar looks straight down from the belly (`ship_docks.json`: any side but a hostile one). The two locks close to 2 cm. The crew shuttle hangs on it nose
   down, the Minbari Flyer lies level under the belly, its nose to the bow. Before it turns, flies off or jumps, the ship casts its visitor off and
   keeps still until that is 140 m away, past the reach of the fins.
 - **Balance** is M10-T90's. Its damage scale was set for a hull of 8 000 points; with 25 000 it is worth about one Omega.

@@ -72,6 +72,7 @@
    "_doc": "Its one port looks straight down from the belly, ahead of the middle nozzle, on a collar that lies hidden in the hull until a craft is cleared to it; its bay is its Nials' alone. It flies like a fighter, so it casts off before it turns, and lets a craft go past the reach of its fins' tips. The bow, the body with the bridge and the tail, the wings with their pods, and the long fins.",
    "join_out_m": 150.0,
    "release_m": 140.0,
+   "gap_m": 0.02,
    "accepts": "not_hostile",
    "casts_off": true,
    "keep_out": [
