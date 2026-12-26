@@ -47,7 +47,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
 - **A capital fits whole** (`VortexHull`, `VortexShape`). The law above looks only at where the ship's middle is, and a long hull's stern then stood through the wall or
   behind the base. So a capital is no larger than what fits, bow to stern, into the funnel as it is drawn at that moment: `VortexShape` is the funnel's picture and its measure
   both, unfolding, open or folding; `VortexHull` is the hull's outline from its solid parts, turning sections swept round, read once a type. Coming out, it grows out of the base
-  while the funnel unfolds round it, and is whole once its stern fits, at or a little past the mouth. Going in, it is gone once it would touch the base at the ring's size. The
+  while the funnel unfolds round it, and is whole once its stern fits, at or a little past the mouth. Going in, it is sized for where the tick takes it (`VortexPassage.drawn_at`) and gone once it would touch the base at the ring's size. The
   funnel stays open until the stern is out (`LEAVING_MOST_S`, 60 s, at most). A small craft keeps the law above. `test_hulls_inside_the_funnel` measures every capital's drawn hull,
   in and out, by its own point and by the gate.
 - **Normal, scaled, in transit** (`TransitScale`). The body is never scaled; its children and Jolt shapes are, and so are the hit

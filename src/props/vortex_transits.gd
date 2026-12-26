@@ -289,7 +289,7 @@ func _step(p: VortexPassage, delta: float) -> void:
 			return
 		_emerge(p, frame)
 	var local: Vector3 = frame.affine_inverse() * body.global_position
-	var factor: float = _scale_at(p, local)
+	var factor: float = _scale_at(p, p.drawn_at(local, delta))
 	# A big hull growing out of the base has no solid shape to speak of before the ring's size.
 	if p.scaler.apply(factor, _steps_left > 0 and (p.hull == null or factor >= 0.5 * VortexTransit.RING_SHARE)):
 		_steps_left -= 1

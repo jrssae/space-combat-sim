@@ -42,3 +42,9 @@ var age_s: float = 0.0
 var tier_exempt_was: bool = false
 ## Bodies of the same funnel this one does not collide with while both pass.
 var exempt: Array[RigidBody3D] = []
+
+
+## Where it is drawn after a tick of `delta` s that starts with its middle at `local` in the vortex's frame, as far as its size asks:
+## a big hull going in is as large as fits where the tick takes it, for the funnel narrows on the way.
+func drawn_at(local: Vector3, delta: float) -> Vector3:
+	return local + Vector3(0.0, 0.0, speed_mps * delta) if hull != null and kind == Kind.DEPARTURE else local
