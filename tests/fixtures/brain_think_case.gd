@@ -16,12 +16,19 @@ const STATIC_K: int = 4
 const THINK_ULPS: int = 4
 
 
+const FIXTURE: String = "brain_think"
+
 ## The worst ULP of any agreeing think in the file's run, reported at the end.
 var _worst_ulps: int = 0
+## The running test's thinks: the twins' (what a recording run stores) and the native brains' (what is compared with it).
+var _twin_log: ThinkLog = null
+var _native_log: ThinkLog = null
 
 
 func before_each() -> void:
 	Factions.use_table(BenchLayout.faction_table(BenchLayout.BATTLE))
+	_twin_log = ThinkLog.new()
+	_native_log = ThinkLog.new()
 
 
 func after_all() -> void:
@@ -395,6 +402,7 @@ func _run(brains: Object, rows: Rows, twins: Array[Twin], rng: RandomNumberGener
 			var a: Array = _think_gdscript(t, p)
 			var b: Array = _think_native(brains, t, rows, _relations(rows.factions[t.row]))
 			_note(seen, t, i)
+			_log(i, a, b)
 			if _same_think(a, b):
 				_worst_ulps = maxi(_worst_ulps, _think_ulps(a, b))
 			else:
@@ -416,6 +424,23 @@ func _run(brains: Object, rows: Rows, twins: Array[Twin], rng: RandomNumberGener
 		broadcasts = rows.broadcast_scan()
 		rows.load_into(brains)
 	return differences
+
+
+func _log(i: int, a: Array, b: Array) -> void:
+	_twin_log.add(i, a, a[8][1])
+	_native_log.add(i, b, b[8][1])
+
+
+## Holds the native thinks of the test against the recording of its GDScript twins (`SCS_RECORD_FIXTURES=1` takes it). The
+## rows walk by the engine's trig, so only Linux reads the recording.
+func _check_recorded(case: String) -> void:
+	if not ParityFixture.exact():
+		return
+	var twins: Dictionary = _twin_log.value()
+	var recorded: Variant = await ParityFixture.expected(FIXTURE, case, func() -> Variant: return twins)
+	assert_not_null(recorded, "%s: the twins' thinks were recorded" % case)
+	if recorded != null:
+		assert_eq(ThinkLog.difference(ParityFixture.encode(_native_log.value()), recorded), "", "%s: the native brains think as recorded" % case)
 
 
 ## Notes in `seen` what twin `i`'s GDScript think just did of the flights-of-three rules ("fired 0", "aimed 0", "held 2",

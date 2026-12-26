@@ -1,0 +1,735 @@
+{
+  "burst": {
+    "pilot_0": {
+      "in_control": {
+        "attack": 65.0,
+        "evade": 175.0
+      },
+      "blocks": [
+        "4a2e89e687fc5033e1e1feb1b0fb71a3e583581b0d52017ec481d0c1da9463fd",
+        "135e6fe2d091419f7d4a064ca9894376d246be85b22a2e7c9f715c98c1750073",
+        "580e0f53417147f9cad4a54f37297baf9aa195540f75b1f14c6b969ddc82274f",
+        "fb1fe57d7e9843b32dda6eb84e29a379c27a7016491a4f4393fe43b4de4b7091",
+        "2b704fab190aed42b02434e80272ba859d28bac2875f01d09db36ac2d358ba19",
+        "9d70993814a1ef5fe481ba6802118fbcd8a61e41b8e5b4e8eb4e26fafb870ab2"
+      ]
+    },
+    "pilot_1": {
+      "in_control": {
+        "attack": 47.0,
+        "evade": 193.0
+      },
+      "blocks": [
+        "8c26582aa4324fccc1ca34edc0f51120014c550629d1ef9f40ffa3b332601547",
+        "34d91f5724074853913d43165bd0a05f3029b48fa63dbfa0ab1cf9211b3ea7c6",
+        "abd1f857dc37fe5440affb16bb515596bc41bd0411f8fe052b40c75be38e2ac9",
+        "f05697ae4a98622163416366886ac8fa44f39ebbfb74827fb5fa50985f261fa3",
+        "38c46f0d06cd2b913d15f34cd431acc4559838f5d5816bd2d3acd0c7264dd338",
+        "66d0f2d17bde80b7759e148b129a527c12c1c813cf546198d3a917c4374a1157"
+      ]
+    },
+    "pilot_2": {
+      "in_control": {
+        "attack": 240.0
+      },
+      "blocks": [
+        "499120d00183ed032bba9cff3b390bea00c30ad9d81db5e71e4dd188cdd67984",
+        "c7c9e2c9c7a682b20e83368ad82c5d69f2c05e49f179e21777b21da503a292e1",
+        "c9a545645dafb80316195ae58d901c34a1f2803e5e5bc954cd51dc5297a8c589",
+        "8d35701e33ff03393a4b9ffe6da0b122fec0113c67fcad27d61dcf40209c643c",
+        "755074bbf3c906ec0a509d2b89647a1fe1930807e1ac1aeac73d6285df737303",
+        "23d53b5a33dda09ccb47fc70163179116bacb213612e8fc307344e6ad8ba4cf7"
+      ]
+    },
+    "pilot_3": {
+      "in_control": {
+        "attack": 240.0
+      },
+      "blocks": [
+        "903079a6f7230f1572e4c918bd9f12e45b2514987f3304644983607e30407662",
+        "79031347bc8dd21305b7b01b7abda6360c0f5735f29b3927e16226122c07ac8f",
+        "72adcbe857b8a7e40241c3d4478fb23a6dcd0e1d64a41a1b4611827611376edb",
+        "8ecd121ed86391423bf6f475daa9b80a5dc053f0bcd02bbab9bf53321198a8a9",
+        "0cbcb38ce0e433ecc92d05afb2a77d5947c039edd960a93988525998a78d64eb",
+        "79be671fd45887a8e323ce4089cd18a719d323c385c167ac78c3cae70f4c427d"
+      ]
+    }
+  },
+  "crowd": {
+    "pilot_0": {
+      "in_control": {
+        "retreat": 50.0,
+        "evade": 190.0
+      },
+      "blocks": [
+        "39a45a2ac1c4c4a9f911af8b1ac5b730c7528c83eb9941ac261f0a4491bbf4c2",
+        "1c36c842a3bb963304dfba0d35e1143560742b09ef092965b6a241cd43ebca4f",
+        "1bb0e5becf88fb3bc83d6bec981a47a33d2027335d63060f66766167cabbb60d",
+        "fdb335c6c24c3e21fb377155fc26be0403d72b7ed141c39ffbf2f8b6be004461",
+        "763a6af9f14ed62936f81a797eecaff0d057dc3a43c618fa77fbbd087608c0e9",
+        "84c5b1726abf522df28965707a8feb56de2e5218cf2c25992de3a750e3355410"
+      ]
+    },
+    "pilot_1": {
+      "in_control": {
+        "attack": 240.0
+      },
+      "blocks": [
+        "382a6f4b6fb5020f33337b920fb04fa9c10ebf4b96435de2e710667b4cf06c19",
+        "28b2f297c33a2e28afee05108e9812aefd9ff0bbf9bba1df6fc06e2e1b0ad624",
+        "d0a5069bbd884ab1beb0259909932f195442beeed5b3c0f1ddd73130fcca37f9",
+        "b4d89b9f4764ced51f8d489916a47ed094e8a8bc7227decba6ca667867f5e5e3",
+        "67156c69384cd49b4c8635d5c69e277f1a934d5dfead0545e7b68b62ae530a27",
+        "faae4e40574c0688dd539f56dcf709fe555674cc7d95d10bef88568732b7a6b0"
+      ]
+    },
+    "pilot_2": {
+      "in_control": {
+        "attack": 106.0,
+        "evade": 134.0
+      },
+      "blocks": [
+        "da814829b183fd39203922a6fb326ad46a9a149a406163443f88786027f83f1b",
+        "91a83301feefbb4411d36cc551481dd8e66ff143f639645bf7ddcd4bd673153c",
+        "c17846bbfc8f4e012ea0eff3401ae4ee121cf4b26eb5080936899fbd38b2a316",
+        "346e638f71e1aa3b9e0cb012e754aba5c67de714c883f29f81973c95d4c9e272",
+        "a07708111eac3b4ff400d3940ce7c3308f672e7a4b3fb6b7b96f0d7b553ba974",
+        "f1e6ce158d2232f27bc2d599eb56e22b8af18c08ebdaf31e34bb843502c4de96"
+      ]
+    },
+    "pilot_3": {
+      "in_control": {
+        "attack": 240.0
+      },
+      "blocks": [
+        "8592358012e21895fa9d67390fe13a978bec7d44d07e1d8826ba5188c9b7cd1b",
+        "b103afcb2c34be9bdac4308b04fdf861c18b7066490408bc799c168648ad357b",
+        "95d4e55a87159483b782d35de272883911db77b242e5c81177d670231340daf9",
+        "cf6c159840cfc774f90deb1831a40306a69228639db833e48d3956d089dbd352",
+        "b09ab5c272bedb522394a86542fe5cb5b5ff0b04f89bb27ef30264945a749349",
+        "778f7d50749979c21780f926174853031a3ad77a0dff34858908bf23d9cda0be"
+      ]
+    },
+    "pilot_4": {
+      "in_control": {
+        "attack": 160.0,
+        "evade": 80.0
+      },
+      "blocks": [
+        "940aaf937ffa0453c4a75f953c71f602c72e8985c4f82f6196cacfd79cd03018",
+        "25e983c7bf2f63bef9f175206c6eab66640305809e38146821aa6ff674f2053b",
+        "e512bd0cebe1c7ed371e35597131f5ae7de1eb6059840846f2c7614fa3184366",
+        "ea91889b0ea6314a1981d483aa202717450d187f82124d8e1d5273fb32d1bb25",
+        "33cebb6e025aeface79f41ef75247dee4d0ff486c4fad09e58c85a107977446e",
+        "39d1504da154b5ae1392abda93c3193b250730bfc02395e4d99408e091c567b3"
+      ]
+    },
+    "pilot_5": {
+      "in_control": {
+        "attack": 240.0
+      },
+      "blocks": [
+        "6991ea185d486ab90b421f841fa0626cea32be4a26c2a74a3bd5c8da6b5e4d4c",
+        "71b2b18fd49b9e3bd653d900068fb7264bfb1a0f0c58dcb1c6f8628ea8953825",
+        "3062adbe6dab9e650de363f18ece80cd1f66ee784ceafd4c33a72eea85cb799a",
+        "2ab5f7e874ec70359e3a2b8e77f9ff44db7030a6b1bd01980088034d8afbbcd4",
+        "615a0e0b371d3746ed932456e21c0d7c279b3cc9fb9748d2745e8c082fa5cbc9",
+        "7dc2c00e980bc6b7d3f5046919352d85815e6f94d2d83b1a808fa8aed3f72420"
+      ]
+    }
+  },
+  "duplicate_name": {
+    "pilot_0": {
+      "in_control": {
+        "attack": 120.0
+      },
+      "blocks": [
+        "2406a62ec08546561abcaf72965fc339a6758d23c4fc46e0e17b93fce878560b",
+        "55b3104d8cd21be9b520a3f0074044f58495608f21ef9881580065cfc8847ef1",
+        "41602f8913d0f881910e987ae34202e66733250040939b48821c067660822a30"
+      ]
+    },
+    "pilot_1": {
+      "in_control": {
+        "attack": 35.0,
+        "evade": 85.0
+      },
+      "blocks": [
+        "da0b6d32b72524c8f7cb78d4462e5fe16b6565a5fe227f13369f0485b43a29f5",
+        "d6d3594128d0241a7ff0d023fb401e3b3a05e1a058b4ca784ae797a115605493",
+        "80fa7999f5c81abdfbf5ab378704c0e034a48b06092321a28c719cca56f587a0"
+      ]
+    },
+    "pilot_2": {
+      "in_control": {
+        "retreat": 120.0
+      },
+      "blocks": [
+        "a5a73e48e4ec39d58f7e481c4eec417562e4e5b1297bdbdfcdc35d2d78ff7d49",
+        "1e00f21b9f7ea84227b19f0df577eeaabae1e0817ea7948e36a189762811d7d5",
+        "768a76d04f2ab44d0b40b08a1c512361440e3fa9fc931aaa61823276ffaff0b9"
+      ]
+    },
+    "pilot_3": {
+      "in_control": {
+        "guard": 120.0
+      },
+      "blocks": [
+        "a27a7e6aea6ec6c48b4bcfb5b12bc045a533e20dbb64a5fc36a2932e49aec3f6",
+        "d7ce7715067418191a807d41a1b218fcdfe24638665656800e26ac3778c58189",
+        "a609113213e37c3c2c4beaccafa6122a72748205fedc90826939aa6b8f5c5ded"
+      ]
+    },
+    "pilot_4": {
+      "in_control": {
+        "retreat": 120.0
+      },
+      "blocks": [
+        "0b9acc41a9f2bae2d332c5a20f47ac8f54bf566db7b655fed21cc6907d1488d1",
+        "0f3154200888b448164b3a05b5122281ab9d2ff94a539b420ba099eb9db534ae",
+        "f5a1b0a710fd29ea5e9b7b97105583c35fa8468bdf73ca10daf1d59faf1e3cbe"
+      ]
+    },
+    "pilot_5": {
+      "in_control": {
+        "retreat": 120.0
+      },
+      "blocks": [
+        "b11bc0f240db5a0c75f680b7a82d6a165c2dcb1764bf2c420ea5e62add233d4b",
+        "4f72cf40a003608fc3d1ef9bae359d18ee8a091b5373fa06d790357335786dd2",
+        "aa199b57ad1dac33e637a13d23f7805c5a59a48718aa4de3587a05d232a90fac"
+      ]
+    }
+  },
+  "flights": {
+    "pilot_0": {
+      "in_control": {
+        "formation": 100.0,
+        "evade": 140.0
+      },
+      "blocks": [
+        "fdd03e310e2e6124a0771816d3148ce25cfdf77aace37bdf9ce31ba1887d5c0b",
+        "f3e684592a78e66d17905a7f2c30f8bf3d405468aaede26af3ce00ed631a2d70",
+        "2a638f79e17490469a7799dd1271844362db704296701c870bee47863234d994",
+        "e9b0cc56518dd38f1e29fcadf91bd6dbabee1dcb3fbe618fda45acaa647572a9",
+        "d20d9f9c74a4d45f07468d9ca546467e0eb5bf488eb195adcbd6ea921804a86a",
+        "476f31511ffaa6ff71d7f46456c0d1918edc4a756b267866dbd6f914319e045b"
+      ]
+    },
+    "pilot_1": {
+      "in_control": {
+        "formation": 120.0,
+        "attack": 93.0,
+        "retreat": 27.0
+      },
+      "blocks": [
+        "cf003ca73ee0b3e73653bf63ccbe2b07a0419622b84457106b50b495cd8172cd",
+        "dd47171d734a55f432b12ef824a87c8c9f7349f348d21886dfd2f1b257288359",
+        "f727f411245a36072c760ef74f40c8158eb97bc8b68b812177d2bb36840f558f",
+        "e6fac7287f83b8ba50524ed6b6e75cbed645ab65995ae59d448fc58320088af9",
+        "36dd57f17874efe55ba63ea39e0abf309d18f337492c31475a715d47d2d13b34",
+        "ea7ff3dee8117fb22948aff4d98b1108d7dfa4bc8865925f8f48707bc128261b"
+      ]
+    },
+    "pilot_2": {
+      "in_control": {
+        "formation": 120.0,
+        "attack": 120.0
+      },
+      "blocks": [
+        "652ca9cddb410aacf2946cef0dd3b2e0135979814fac9801e7d3f4f86f948f14",
+        "652ca9cddb410aacf2946cef0dd3b2e0135979814fac9801e7d3f4f86f948f14",
+        "652ca9cddb410aacf2946cef0dd3b2e0135979814fac9801e7d3f4f86f948f14",
+        "aaecbdc4601f5983da2e12567c990064af2c71a384fdd81ee451c9c025bb4412",
+        "07057861ffb6b43483d5b06fe2dad969dd7bf69c1335bcaed0781c016818d592",
+        "797a56426422001530bb3c252154ed3dd1df94c02689556a6f59630e2a84e1e4"
+      ]
+    },
+    "pilot_3": {
+      "in_control": {
+        "retreat": 117.0,
+        "evade": 123.0
+      },
+      "blocks": [
+        "810dda2320dc540dfde21ec9735d023af76dfcc57726af0e165b8f7cb40f95f7",
+        "ac1f4d246753e22614e72ca6c7b18fdee1c9a6168602b1a8ab9f4ee6235599a9",
+        "f8e86462414e4f98983e10ed3ebdf1c2d8e0c778f4ad314614677b548d2499ea",
+        "7f0777964689353038af09a4d719b4869acff772983805c5f086a3b21c9b62ab",
+        "a0136d8a36ff149095b2b919a1282dd8fcf734dd25bb288722b95c2ea27fe9c9",
+        "0980e4b514d93eb4ea9463bee037e9766008acf85526cb0cf9484037ef2ccdb5"
+      ]
+    },
+    "pilot_4": {
+      "in_control": {
+        "retreat": 240.0
+      },
+      "blocks": [
+        "f0f5b8bad61a1b239fdd9f6f9786be8892892e8475254dc6b4b0374294213de8",
+        "512ee4877c63e09fbc80b9535c55ca3fd0c33ffde6132b4881d1a08afe5f2b85",
+        "e98bbcd1e502fbf39b7485a0d15ccbc1272db0b9c982bbe641ad38d66bfe5880",
+        "99976a0d5b542d6eb2502ad2d344994911a6a1f15f086e0954f98c65caf520e0",
+        "74c5718bf4e0f09ff4b77478aa9f2f8bb3b83f9f9fa9b32b4201d40fb3fc7931",
+        "7fc3dd8f964bf11835f004d2591d296a5d891a4f76fa0fc153aedfb181278c1f"
+      ]
+    },
+    "pilot_5": {
+      "in_control": {
+        "attack": 139.0,
+        "retreat": 101.0
+      },
+      "blocks": [
+        "2dcac4f85aa5b2a14b9bf4501a9b1caefb09c1227b099ac72e528dcb653c942b",
+        "eb0c1f577a6ee4ccbf501255be3c093b3644f4f483adf978ce55b897355461f1",
+        "c6c88742d653de53b992f9d4993c23f36a4b37325a846f88a935b40b5825364e",
+        "b3d1c0bdd7043e8ca77ab2d96ea0f664bbcd564caadf720e054780beb1554498",
+        "9e5d6a7fc54fd5676e77c59bd9d740dca230b341477807ec2fc3d204a9f86da8",
+        "c769a201f065123c33adb5d55a416f889c101e37b32db10ad5cee534805ada00"
+      ]
+    },
+    "pilot_6": {
+      "in_control": {
+        "formation": 165.0,
+        "evade": 75.0
+      },
+      "blocks": [
+        "c1600de0b3a0705da87b0443ca92979d39fc032d595705ef665abb5d7e4d000e",
+        "76adc3c7259b0312b0a3012440b5fdea4eaf07608ff9241e6dfcc665a86336a8",
+        "c5e507666172957ec8cf6c770ecbefa77ca8e4f8d453a0b89bfdc50de5a9fac2",
+        "6262169aa0e3e957f437206e46c3a6a7ea2432f9e47cd61922313a77f43660f0",
+        "ac70de30ba428f833373a0824736082c8388f087f51e33a213e85e54d849a0f3",
+        "321830f992725a3271f3f76fffb83a9015bf483626ef8ddda056799b5dd30bea"
+      ]
+    },
+    "pilot_7": {
+      "in_control": {
+        "formation": 240.0
+      },
+      "blocks": [
+        "3e2b196d12face43b5ad396cbe5c44338dc6e26b17317c3a2bb9aff6e269edb6",
+        "c62bcef0f74fb4b7ee88b646c664cc816565ac6c77cfdc77b0e3fe6921ece905",
+        "251908aaa3f3cacfadaf20d127e6e98d469d93f2ad2be23126739b82ab793f74",
+        "848bf7a72ec393c24ac42cc141c53aaba68d414414b2fd7a5bfba0de8aa1e5e8",
+        "654c37500a0d2e7a5f38dde62936dff0df105ee4764c4970ea13579c41b397b7",
+        "7420f00fb92bb9e84f290fd54261a370f59c87d38808e5c675b449f3e037cfd7"
+      ]
+    },
+    "pilot_8": {
+      "in_control": {
+        "formation": 120.0,
+        "retreat": 120.0
+      },
+      "blocks": [
+        "652ca9cddb410aacf2946cef0dd3b2e0135979814fac9801e7d3f4f86f948f14",
+        "652ca9cddb410aacf2946cef0dd3b2e0135979814fac9801e7d3f4f86f948f14",
+        "652ca9cddb410aacf2946cef0dd3b2e0135979814fac9801e7d3f4f86f948f14",
+        "a5c576490df9afbe711a5a3aa51d045c804acdf17471e1080ed8f474e502c6dd",
+        "5a59fb7318fe019741bd94929278cb6c85bc258f82e0ef3011d6350e8f21950b",
+        "f232de46def98c9357e57fc966a0f14d401587c45c5dee0eb3ac764c6c3cf0ee"
+      ]
+    },
+    "pilot_9": {
+      "in_control": {
+        "attack": 240.0
+      },
+      "blocks": [
+        "3aa92cfc92fab980acf98639659d32a1aa7daaa62f3e07608954c01a477c7add",
+        "7356d6aa8d28c63594fe3b7293b083d3a998a93138105488effed3fb4da3d96b",
+        "c0da83ff6b241587f96ccbfe045daecb1b5163ea7388f219bd5571906b38b9f8",
+        "d8443ce9dcafebee38435197aa3a165c339c9341747298b2f139123ec6383756",
+        "0807ffff65ef19c2f258cd07d08f891c63994cca48c04e53b514ee74d44f0d55",
+        "2c23f643c729e9742e087bcad27672d1d03d6299199b5d054dd1508c37db3e61"
+      ]
+    },
+    "pilot_10": {
+      "in_control": {
+        "attack": 55.0,
+        "retreat": 185.0
+      },
+      "blocks": [
+        "58d56a478b2db6266278d147469b3470f8fc17ae15dbab1bc86bad4ad3214283",
+        "aef502ec656fa02b595faa95b4c4b8069b68c6c0bb524e6990a5b9c88b6d6d60",
+        "d64a03b815250ceed62aa0702bb385697b1bdfff2d4d4443c0ec6792d6ac12fb",
+        "dd8bcb5b79798f56336876fff0d69fb4ad56d552d0194563ae451cbc10004248",
+        "c8b51e24be314cfcba80d83db6dec1c3e0db95cbf2226517ab0179c9e725f64d",
+        "3820446c0d065b971d1681e4219a1949e863fecf2c58b1731e6633e9f3c12d51"
+      ]
+    },
+    "pilot_11": {
+      "in_control": {
+        "formation": 240.0
+      },
+      "blocks": [
+        "806e91fad6291d3e986a2cfa46ae79896854632b7538e459215ff8e83f60ce2f",
+        "8522a7a6003ef7f26edc1f4173e2e66109d0e33f9c4a0bbde1464a5e15393162",
+        "190acbd5065e021c5a878e5fea45a968f3141544ed1376d3bce577d1c101e0cd",
+        "35ece874fc6a349a670cba25695bfd777dede817546ab8d08d57ae84afb43129",
+        "a276a8ad730f83c6167938086943a096850b4ce949db61a18322eb9923085e4c",
+        "f4fe0cbccee9e5b953c6f7b3d88f8fa990266d50e33d6925e2256466bf95d196"
+      ]
+    }
+  },
+  "leash": {
+    "pilot_0": {
+      "in_control": {
+        "formation": 11.0,
+        "evade": 229.0
+      },
+      "blocks": [
+        "465e4070ef8e70738c26a18610a387882e7f1b1376df9496e2cc5c2a377209a8",
+        "c4ee4f97b11f7ac99efe97415856b5de86fd2e98cf41479abd579e8827b782db",
+        "48c8429e584013ad2dad13daa448b088834286555f0f3ad0809a6c4434aa26a8",
+        "fca2867da46e54fa0c2fd900e0cd3fb0f1e4c7d83cf9567d23f8415a8e944758",
+        "d54b299c6cb4cbd0a04d05dab3a43ada23179c0d4009192aa55573823e193e0c",
+        "730db0df65a3ebdf8293698060f63928774c787db57be3a261cdb5dcedbaeda3"
+      ]
+    },
+    "pilot_1": {
+      "in_control": {
+        "formation": 11.0,
+        "evade": 229.0
+      },
+      "blocks": [
+        "5b7cc553b8cee4f97693551a0464d116871b50e4e62b8ac866d864a591b7550c",
+        "7d2c56bfd9d699d1ffb295fe2c39cae6cf7eae4935f9ca4e7f7b5b1459ed646f",
+        "a363d1c08ba0b08269c204658f321f4d695f74f8e3ede9b457a313e6a5e58870",
+        "4e6f811ca9af4c14a2bad6870eeead0e502086698e017a7108d07ce0bcb144e4",
+        "4a664b3421f8e3ffef0d069e6960c873152cd4cc776302da3042bc5dc50e586a",
+        "b418997ff3040cfd3dbe26635e036369538a9c44080014a02eb35779ba48c4c0"
+      ]
+    },
+    "pilot_2": {
+      "in_control": {
+        "attack": 17.0,
+        "evade": 223.0
+      },
+      "blocks": [
+        "6dfd30d5d912b01105e5ff3480830b336dcba7709d803fd20fa5dfeaf005cdac",
+        "ad9b429df8a8212bf105346bc99c142856dc787032cfd66cf93828062479caa1",
+        "78f986ee4cd0201c977c3f4675c406aad972f695ecc3789c075f7763ea648976",
+        "652ec2467fabd6788aafd5aedef732dbffc72aa2cb1a4b6e2aafb423613a8944",
+        "e8d686be3f87b8aee3d7cab4ef97ef2320335073904803f2b3f4fdf654bca03e",
+        "a270da2ea70c5c10a88d53236ac70009408a0b67b2b4a6dfbf23086713e174ef"
+      ]
+    },
+    "pilot_3": {
+      "in_control": {
+        "formation": 11.0,
+        "evade": 229.0
+      },
+      "blocks": [
+        "dcc3dead3fc6e41237e494489fc31e00174a68e9bec681cf14624944d1b743c7",
+        "167d1e0eb2f1ad27c0fe123ce46d6ab2ba0d7c597cc3dffa3b3fc0fc0b08894b",
+        "97ee3253944363739cf3648e47c3695e64d21fe1c58700c0844a994e0304f3fd",
+        "ac747b26043a28e75386b9501133e4d8d441c8eba97aacb113616fb440c21e3c",
+        "4d44610ec9a033fbf8c803e663434c19dc19a07330af8c4215fc5b6612190532",
+        "9ce03ab1864f93e56934042d340f53e5bf16289703f7cb36b4051547d1ad222c"
+      ]
+    },
+    "pilot_4": {
+      "in_control": {
+        "formation": 11.0,
+        "evade": 229.0
+      },
+      "blocks": [
+        "6f776b738d2fb472c70723caba34a128ea7a0e79de83c595b2a0ad2b12f77b3b",
+        "c9f228051866796e930f574a91523dac591c326d8cdd212e7d55130a18747636",
+        "601e842232ff8487f06d66603557f9fe8939d2680203d98dfb84a189841cf202",
+        "312c34f4c9049dd4d0e9fc6053be6e0c27f3a46ea75ba2d10d74131259eda84b",
+        "1653d4622f7e24fe090e4936b3da12048cf4ed3ff5be7f832ad68805a5584c80",
+        "19a2a745be3ac5e1c7d25a0ab0f757f9dedbfd72e8f7de6f32cf6a76f6a4b8ef"
+      ]
+    },
+    "pilot_5": {
+      "in_control": {
+        "attack": 20.0,
+        "evade": 186.0,
+        "retreat": 34.0
+      },
+      "blocks": [
+        "cb92a51f41c8736853e1ea9c1b73d04f76c790f3da92f3383dee5ec9c57ce216",
+        "909f8ae0aaf833a10cc0997c89225d3f0eea86cbe9b010d5ad0196b8c906c3c1",
+        "8b245df8049358c7a936591bd1efac10fd1b31f57e73eab3bdc01cc812aeee6a",
+        "b8f7b7806a38fd00d7b7fc69519be5e4fa72ab867b2b3cfbd4e49cc25715c93f",
+        "14befce2a8f3bf479beb0ff24f6fe42907856fcb713aca5f69ab901177aa618c",
+        "62fb70eee8a46c5b3b3099817de96b03f00a7c9873ddca21f04f79c3dbf38e71"
+      ]
+    }
+  },
+  "objectives": {
+    "pilot_0": {
+      "in_control": {
+        "idle": 120.0,
+        "attack": 35.0,
+        "evade": 85.0
+      },
+      "blocks": [
+        "053821a93e7978c3855f7baeaefd8c7fd705faae8aff3c518ebac9bd0a31fe6a",
+        "053821a93e7978c3855f7baeaefd8c7fd705faae8aff3c518ebac9bd0a31fe6a",
+        "053821a93e7978c3855f7baeaefd8c7fd705faae8aff3c518ebac9bd0a31fe6a",
+        "18f7e7322b7185e978221723647ca07adf95d312af121bf30f7f186a1fdfb2c5",
+        "d57ba7e99beadf7d0e27a636893c89f9f749d37434ac3e8a8a1b90b2b9408df5",
+        "424c74c699f766f7de83ca42dd854d201fdbcf6018f81765edef459bd0e0cf43"
+      ]
+    },
+    "pilot_1": {
+      "in_control": {
+        "retreat": 240.0
+      },
+      "blocks": [
+        "daf65187591c101e4964dcdedbe0b5450384b34588892771d0f39e8fc59c5665",
+        "daa332a4e419a21783fed579f53944fe5a64850c3d7e8fbd4911cec94b6be299",
+        "bb2b0887cdf6b270b634854fb98d3bf53bf7d036a5ddb3ff915ff065df73744a",
+        "9748a834384690b0f96bb112b6a2ad7a6193b52d52db839baafe9b9f872c4772",
+        "a387b0fb9349014d5cb68cdc989383f2f93319d024e935121a5f351884dd239c",
+        "f88d7aa9033d285997e99ce8f33078d14812c7f459d5b3841eb6098b65a92531"
+      ]
+    },
+    "pilot_2": {
+      "in_control": {
+        "attack": 240.0
+      },
+      "blocks": [
+        "a79441d17d8cd966d0a36d9bce2d41df01bdf129be7863219b86b2052eaba369",
+        "d6508612b10d02fdb7023d1c7ecc6261c4e85179f1583bb47d69d73d64aeea23",
+        "3e636aaaf4d1de260df655d3caa92c5d6ba8d27bdcf41ab3df94593f4dc56310",
+        "9664a4b8bfe2345225bb4d9b8e96ffa0b4f55175a45bc1df00b51d5ac0955ba3",
+        "be716637b8b53b91883b6538ab87f355abf5fd960442298adc0f5ebd8ba550f9",
+        "397453589dd92ee5c90a90c0ad31de0e1914f9858c61afad750bd1624aea5f9d"
+      ]
+    },
+    "pilot_3": {
+      "in_control": {
+        "idle": 240.0
+      },
+      "blocks": [
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca"
+      ]
+    },
+    "pilot_4": {
+      "in_control": {
+        "idle": 120.0,
+        "attack": 120.0
+      },
+      "blocks": [
+        "053821a93e7978c3855f7baeaefd8c7fd705faae8aff3c518ebac9bd0a31fe6a",
+        "053821a93e7978c3855f7baeaefd8c7fd705faae8aff3c518ebac9bd0a31fe6a",
+        "053821a93e7978c3855f7baeaefd8c7fd705faae8aff3c518ebac9bd0a31fe6a",
+        "4cd35bc8a1bf2e50cb756c475792c890d56c9c60afd18d6643fa29ee068658be",
+        "2d204f0bcce14056d6769e7e08fef2182bcc72be37f4553d2855bbd38d773350",
+        "4b4ede6da306c1ff3a5d3fd27775eb4a8a2e7fd2e8288e036d3dbe6bec48ff0f"
+      ]
+    },
+    "pilot_5": {
+      "in_control": {
+        "retreat": 240.0
+      },
+      "blocks": [
+        "1b209383d81fb9e57c27ea6d7e3ed7f770ffdec347c97e8e4bfb97f43819582a",
+        "1d600eecab34fef73695ca25e97a0b2c2ad0965e37bc02fecfb623debfdc0850",
+        "b7ea6ce5ca6883ed8cec031f53d1bad2d9eaf2b0b0c782ac0e70cccab775cb55",
+        "204358771f5d61cde35a78a129930e8b51495a27e29538bc794b4d48b0ba22ee",
+        "b3f865687023af17a2067f6867ca507e8cbc13cb6d5ef494d790049775697079",
+        "b605b66da40e08f726c1e092eaf8ae85b57c12aa12fae824dff375a2483b4035"
+      ]
+    },
+    "pilot_6": {
+      "in_control": {
+        "attack": 205.0,
+        "retreat": 35.0
+      },
+      "blocks": [
+        "eac130e13c57d4868a4e074076f826865aaf46191b12457ac4e382f155ed6579",
+        "09d5845a98edbb0a531cf50d312233cfc183e24286aebf37435a5f089631d9c4",
+        "aa82ee9e61fa831aeed33c4521cb02520226eea62b16761232eb767d9c888d19",
+        "6e44b7e2f785bac96859d5ddf10c0ce37758d04b16ea6459c66bc34fe767c9ba",
+        "d875f0033fe588562c1c9f4be75374051eb19bc717067b27175d50068f79e5fb",
+        "5f3e921ada07ea0dffd9af91202d58e0f35cf5e3a4fc51791aa9e97157d77ba1"
+      ]
+    },
+    "pilot_7": {
+      "in_control": {
+        "idle": 240.0
+      },
+      "blocks": [
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca",
+        "387f49f5268d78201c698a3d53f92ca435b4bdc9b76d40d12b3dd7ac3d95ebca"
+      ]
+    }
+  },
+  "routes": {
+    "pilot_0": {
+      "in_control": {
+        "follow_path": 480.0
+      },
+      "blocks": [
+        "83cf96e1584dbb7e2c8fa9eb6ee9e47bdce8d151a5eb176db3fcff70bdbe71bc",
+        "fc3dbe23218de9643be050050ec8933e19bf0395c9cdee5d3e2ecbb7fbff34cf",
+        "690b9aac80b4b9d26c68df1c2f0a8f94ccc35f07a1850fac8d36a720618afcbc",
+        "07c1babe74eb0f1af04a7636cf066dbac891c46231d99a0a60500871575603d8",
+        "258973b96ae392c0c8fd24b0c562eebc3120cb833e88315d983c7cd0e66eee03",
+        "86f0ad1850c2c419441d93ad667d42ad994053e6f26ec0eddc4092d84c6cce37",
+        "15cb2c35ebd4b06bab0521ff3275f4d3b46ae8e1ccca624a9629664594ff68e9",
+        "ea0aacca94f809772f19f197735801ee645e0410cd1d88a7c0de2548a9e5cb03",
+        "15cb2c35ebd4b06bab0521ff3275f4d3b46ae8e1ccca624a9629664594ff68e9",
+        "15cb2c35ebd4b06bab0521ff3275f4d3b46ae8e1ccca624a9629664594ff68e9",
+        "15cb2c35ebd4b06bab0521ff3275f4d3b46ae8e1ccca624a9629664594ff68e9",
+        "15cb2c35ebd4b06bab0521ff3275f4d3b46ae8e1ccca624a9629664594ff68e9"
+      ]
+    },
+    "pilot_1": {
+      "in_control": {
+        "follow_path": 480.0
+      },
+      "blocks": [
+        "59b93c13ac7d9c66a337e89aba441edcea1f088045776ccbc8a8914d46516f6c",
+        "a78d7d442afb83981b21081cbd26b8a6526e3ac4a6d5fd736e859bc9129037ae",
+        "6583fe8d3f069fa6b9aa453848a9fc92296726f464142a01229fd2ca59730151",
+        "d2ed80084ce9b48cf80c185ee4a27193bf7efc44e5bb08f49250fa7b527ae234",
+        "bc858e2b713a6dda33f7c5e1b750fc4bd4c51a904f0f07c7e1bbf05609b4477c",
+        "aab04746f876aea4ce300fdd5330ebb75cc81030f085d766040108d4157582da",
+        "265acac588c79c294a08d75a6ef1a4d0c606d6fde30ac0791d58335223cafed0",
+        "5a6baa8e36d270a640dab4a4d2a718bb49eaaa1c23d3eff03c8ee21a666284c5",
+        "5a6baa8e36d270a640dab4a4d2a718bb49eaaa1c23d3eff03c8ee21a666284c5",
+        "5a6baa8e36d270a640dab4a4d2a718bb49eaaa1c23d3eff03c8ee21a666284c5",
+        "5a6baa8e36d270a640dab4a4d2a718bb49eaaa1c23d3eff03c8ee21a666284c5",
+        "5a6baa8e36d270a640dab4a4d2a718bb49eaaa1c23d3eff03c8ee21a666284c5"
+      ]
+    },
+    "pilot_2": {
+      "in_control": {
+        "follow_path": 480.0
+      },
+      "blocks": [
+        "4bb6b33e52da5b5263e17fb93ef74366a65fa5b23ebbb86fcd8c75cca72cb9a4",
+        "f683c4d78559244c6e779d69c22a90458bf06e40250fbf15dbe8dfe89ceae9f7",
+        "f393cca2edacdac152065d184cd19166860b709b099ed1b52974025776189c14",
+        "43889f54212a3eafdfe1483cf413c5ba8d572b1282276d40a2e9d3cff761f035",
+        "b2d7576c30c95a24b4da6f4b80c21ceaad757c7c97e91e33e0d5ef908739105c",
+        "3d01f0cb6b3b292b5c571dba84e59e0d16680530480ca5b451c340f593330f92",
+        "239bc53e70c3acf1bf4606c7c4af60f471536ef798efecc55a9cefea712535d1",
+        "9c18e3ceb218237da91c542c913fbf16e082aefc53d547b7ce2d6ba47ce7e91a",
+        "093c54d05eb4a7fcc022a4442835f932e659f9301037f1aa36615c0392442b9e",
+        "654ef5682b4146ca8301592739566b6432c1ee3068d11cca9f09f812c971601b",
+        "2ccde29c6b3209496995d218799084dd65264a11312856913fe680e33640e09f",
+        "9455fa3b97a5aa1d0196ca391c5e0da4eb61fabba922c6f4ff831794146ed2aa"
+      ]
+    }
+  },
+  "wings": {
+    "pilot_0": {
+      "in_control": {
+        "attack": 240.0
+      },
+      "blocks": [
+        "0598829677e0a9bb93ab7048778e0546052ac13581413629ad5b2544d848b13d",
+        "e04f832d7911da03d2b3ef0e5b47b85b8d491420b30976e321486d6e0fc91f8d",
+        "cc7216ba0b4962d5c373226ff834f06636fe16d7ee8c78bea848f70ffda294ec",
+        "a22757f51b4190f183aa9e7f46e397be39637d57099dd2074646d00057b6579e",
+        "c07e88bccad75a4adabf05a17ce1ae56f5ffbff96422c37c5d01e077337c6d44",
+        "90a29f74fea00b7bdce63171ec8d58fc6d233f72e0d1126ce449ff77791d83eb"
+      ]
+    },
+    "pilot_1": {
+      "in_control": {
+        "formation": 60.0,
+        "evade": 180.0
+      },
+      "blocks": [
+        "69892e42061eed39dc79747824f1f0a30fddebdd1a787f6750db24ee134e1dc7",
+        "1ac1091fc23ef942c4c1ac89354b598fc58b6e82bbf8769300e467ac9ce0d93e",
+        "d373378f49293fc732336b66a53c7308c2f6bec22700540c7a1925795b958b08",
+        "3c95acae1d09d75769387d1d4049eb9322e289dce936885748b095fcfea4e908",
+        "6648be0fc0041edf13529b89c23e82a6cefc9f154c8fcc37bd96a5b6992306fc",
+        "646b34aaed424809f330032ff493fecbf343ef317ee9f491adce8eb68b3f012c"
+      ]
+    },
+    "pilot_2": {
+      "in_control": {
+        "retreat": 240.0
+      },
+      "blocks": [
+        "1e18f4113983253b89baa8b6dcf99d7040d12589c52f13c4df68bc2d228fa644",
+        "8ad928163facd9f5d82a9241a2dde1aa54c42c6603ff00b537861e62951c8544",
+        "a15c41661e1389fe1aa12bbcec46d09953c2e45c8c9dbf4c487a059b3132d768",
+        "e9cc2e30764f65ecb0c4a815695498576794e55288d2e31cf09c7e263a293697",
+        "f0c073825ffb915ad3ffda95b88fbf4d03012952e923f3861ed3e8cae00b367e",
+        "3a624d706f96d8380fa68ddfddf1de1c5cf8a5b929ce662456106693a028c757"
+      ]
+    },
+    "pilot_3": {
+      "in_control": {
+        "attack": 130.0,
+        "evade": 110.0
+      },
+      "blocks": [
+        "fb1a8a658a3ada20c8fd23198aa65e3bbd7a8c4dbaedb3f7fc85847fb5364503",
+        "c4cd1d316834cdf8b8f96c9b465642005e4a793baef0cf28ea6469a71aa0f524",
+        "91ff48d138829b2440d9aa4931d72c6cccc1437f81eff3edc92721cbb3a37a91",
+        "acb6951c867d628e7b9236c7e25778f552223a0072408c7988907bf3beac349c",
+        "e4834ab111738df98361117c8a55bebdd86dd5457a1eae0aa7e60e6bf0c79730",
+        "7fb79c04187bb0aca7fc668e8325cc165de1509e04d383b324c0ba8951c1137c"
+      ]
+    },
+    "pilot_4": {
+      "in_control": {
+        "attack": 240.0
+      },
+      "blocks": [
+        "87be986743ddac96471c8019bda42941bfa8c0a7976c439e81bdb2a3635c26ee",
+        "c78e722f965b44f0b82b8f221f852ef7e1fd55b7396e168c1445e40e2f7d6313",
+        "8725c00213b57bad60acf50ff7c8e4ed9491a7dcbda6e282db479be9db3b9b60",
+        "9e77dc36bbc401f4e4e7f09410b43742aa12b5c39a21ae9874a8ee113aae4fd8",
+        "8cfef798bbc1bcec32c317c4f9ae4ba3f06dc7e2049e61b837f54e65b5768190",
+        "676912ff8437c0d190f78337cdacec2e2e97d05003396b494619932b07defacd"
+      ]
+    },
+    "pilot_5": {
+      "in_control": {
+        "formation": 240.0
+      },
+      "blocks": [
+        "2fb0e825b41554c9e8dbb555bd118fd7d1ab035ebb13ae250c159997a851c239",
+        "602ea072c0c9a4cc1210079fa82c0e0357910ab416b02974e3210505a58be9b1",
+        "40b9af97b482d02ae9d4efbfd496f21f9e256a821a28660a46de1dae0581ede2",
+        "ed1cb491ef35996b37ed9b5a1f704fb51f82efd92289b209edc15f7c35897f34",
+        "42bd0aeee962ec0dc63c38cd40f4be6448918393a06956e6bff901ad7d1ab96b",
+        "bccecb70d1974476935a50488ae9716b986b4fbed0617ddc90aa7389f6af3303"
+      ]
+    },
+    "pilot_6": {
+      "in_control": {
+        "idle": 240.0
+      },
+      "blocks": [
+        "9a1c515212607122da7706517c482b8721bc774cee3e1d90d0706d592e2d941c",
+        "9ad1f44e7eba8dd30553b5a866fdf1aadbe669f61d92b8cd96fac63630ac16a0",
+        "9ad1f44e7eba8dd30553b5a866fdf1aadbe669f61d92b8cd96fac63630ac16a0",
+        "9ad1f44e7eba8dd30553b5a866fdf1aadbe669f61d92b8cd96fac63630ac16a0",
+        "9ad1f44e7eba8dd30553b5a866fdf1aadbe669f61d92b8cd96fac63630ac16a0",
+        "9ad1f44e7eba8dd30553b5a866fdf1aadbe669f61d92b8cd96fac63630ac16a0"
+      ]
+    },
+    "pilot_7": {
+      "in_control": {
+        "retreat": 240.0
+      },
+      "blocks": [
+        "6ebad9c86cc4c163125f4bfb4a5232daa6b3b1ae5c2661d320f3a6d4196deeda",
+        "d1a2156317b91f2f93685ca3eefe66268cbae6f015cd51b96c69f8d9b2686c4a",
+        "0ca1bdf55dbd2347f3fdfc970d8da2df3be412601ff45197e0dca25312dd245c",
+        "0f69c7d006306eed924313ba710066ae79be07fa4d597a8d697d78f1e55f0c98",
+        "9635b190043ab0d3b578cd7d76cbbede2d64b581ad1d0824479ebf6a55abdebf",
+        "061ecace16adfd627f92e08c04037bfb3fca386c61869f7b6eea1554191a5c20"
+      ]
+    }
+  }
+}

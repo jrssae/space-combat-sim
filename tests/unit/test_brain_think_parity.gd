@@ -24,6 +24,7 @@ func test_a_plain_crowd_thinks_the_same_natively_tick_by_tick() -> void:
 		twins.append(t)
 	var differences: PackedStringArray = _run(brains, rows, twins, rng, TICKS, {40: 0, 41: 0, 90: 2, 150: 4}, "crowd")
 	assert_eq(differences.size(), 0, "the native brains think the same bits as the GDScript twins: %s" % differences.slice(0, 4))
+	await _check_recorded("crowd")
 
 
 func test_a_burst_of_hits_faster_than_the_reaction_thinks_the_same() -> void:
@@ -46,6 +47,7 @@ func test_a_burst_of_hits_faster_than_the_reaction_thinks_the_same() -> void:
 	hits[200] = 0
 	var differences: PackedStringArray = _run(brains, rows, twins, rng, TICKS, hits, "burst")
 	assert_eq(differences.size(), 0, "a burst of hits thinks the same bits: %s" % differences.slice(0, 4))
+	await _check_recorded("burst")
 
 
 func test_wings_under_each_order_and_a_leaderless_wing_think_the_same() -> void:
@@ -80,6 +82,7 @@ func test_wings_under_each_order_and_a_leaderless_wing_think_the_same() -> void:
 		twins.append(t)
 	var differences: PackedStringArray = _run(brains, rows, twins, rng, TICKS, {60: 1, 120: 3}, "wings")
 	assert_eq(differences.size(), 0, "wing pilots think the same bits natively: %s" % differences.slice(0, 4))
+	await _check_recorded("wings")
 
 
 func test_the_hold_fire_orders_shots_from_the_slot_and_the_flights_rules_think_the_same() -> void:
@@ -168,6 +171,7 @@ func test_the_hold_fire_orders_shots_from_the_slot_and_the_flights_rules_think_t
 	assert_true(seen.has("strayed 4"), "the wingman far from its lead strayed")
 	assert_false(seen.has("attacked 4"), "and did not attack")
 	assert_false(seen.has("aimed 11"), "a pilot that never starts a fight does not shoot from its slot")
+	await _check_recorded("flights")
 
 
 func test_an_evasion_on_a_leash_thinks_the_same() -> void:
@@ -238,6 +242,7 @@ func test_an_evasion_on_a_leash_thinks_the_same() -> void:
 	assert_true(seen.has("leashed 3"), "the lead out of sight: on the link")
 	assert_true(seen.has("leashed 4"), "a short leash")
 	assert_false(seen.has("leashed 1") or seen.has("leashed 5"), "without a leash the evasion is as it was")
+	await _check_recorded("leash")
 
 
 func test_objectives_guards_temperaments_and_live_retunes_think_the_same() -> void:
@@ -282,6 +287,7 @@ func test_objectives_guards_temperaments_and_live_retunes_think_the_same() -> vo
 		brains.set_temperament(t.slot, again.skill, again.aggression)
 	differences.append_array(_run(brains, rows, twins, rng, TICKS / 2, {30: 0}, "retuned"))
 	assert_eq(differences.size(), 0, "objectives, guards, temperaments and retunes think the same bits: %s" % differences.slice(0, 4))
+	await _check_recorded("objectives")
 
 
 func test_a_patrol_route_with_demos_flies_the_same() -> void:
@@ -321,6 +327,7 @@ func test_a_patrol_route_with_demos_flies_the_same() -> void:
 			var p: Perception = _perceive(t, rows, scan, broadcasts)
 			var a: Array = _think_gdscript(t, p)
 			var b: Array = _think_native(brains, t, rows, _relations(rows.factions[t.row]))
+			_log(i, a, b)
 			if _same_think(a, b):
 				_worst_ulps = maxi(_worst_ulps, _think_ulps(a, b))
 			else:
@@ -339,6 +346,7 @@ func test_a_patrol_route_with_demos_flies_the_same() -> void:
 	var path := twins[2].pilot.behaviour(&"follow_path") as BehaviourFollowPath
 	assert_gt(path.visited.size(), 0, "the looping route reached a waypoint in the run")
 	assert_eq(differences.size(), 0, "the routes and demos fly the same bits natively: %s" % differences.slice(0, 4))
+	await _check_recorded("routes")
 
 
 func test_a_duplicate_name_follows_the_first_listed_row_as_the_gdscript_does() -> void:
@@ -369,3 +377,4 @@ func test_a_duplicate_name_follows_the_first_listed_row_as_the_gdscript_does() -
 		twins.append(t)
 	var differences: PackedStringArray = _run(brains, rows, twins, rng, TICKS / 2, {25: 1}, "duplicate name")
 	assert_eq(differences.size(), 0, "a duplicate name follows the listed row, bit for bit: %s" % differences.slice(0, 4))
+	await _check_recorded("duplicate_name")

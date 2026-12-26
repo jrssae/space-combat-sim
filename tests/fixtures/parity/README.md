@@ -421,3 +421,10 @@ three tests.
 the Omega has four such guns (`ea_plasma_heavy`, 10 s and 40 → 5 s and 20). More bolts fly, so more hit and the interceptors shoot more down. What moved
 (old → new): 1 226, 331, 1 490, 3 654, 88, 425, 6 → 1 327, 448, 1 742, 3 403, 88, 515, 6. With that one gun as it was, the same code passes against the
 old recording (1 232, 342, 1 474, 3 404, 88, 401, 6). Recorded with M10-T45's command above.
+
+**`brain_think.json` holds the GDScript pilot's thinks**, taken just before the GDScript behaviors went, at the commit that
+adds the file: `test_brain_think_parity` flew a GDScript twin beside every native brain, 240 ticks a scenario, and stored what
+the twins did. Per pilot it keeps how many thinks each behavior had in control and a digest of every 40 thinks (the flight and
+combat command, the wanted target, the dodge, the wish and the scores), so a difference names the pilot and the second it
+began in. The native brains gave the same bits in the run that recorded it. To record from the twins again, check out that
+commit; on a later one a recorder run stores the native thinks, so do it only on purpose and say so in the commit.
