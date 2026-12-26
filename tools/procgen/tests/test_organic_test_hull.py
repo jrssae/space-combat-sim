@@ -64,11 +64,18 @@ class OrganicTestHullTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
 
+    def bodies(self, name: str) -> list[tuple[dict[str, list[int]], np.ndarray]]:
+        """What a section's chunk leaves as: per body its collision shapes by section, and its skin (not the torn metal that closes it), back
+        in place in the generator's frame."""
+        chunk, out = next(c for c in self.hp["chunks"] if c["name"] == name), []
+        for body in (chunk, *chunk.get("fragments", ())):
+            skin = [p for p in read_glb(self.dir_a / body["mesh"]).primitives if p.material != TORN_SURFACE]
+            corners = np.concatenate([p.positions[p.indices].reshape(-1, 3, 3) for p in skin]).astype(float)
+            out.append((body["shapes"], corners + np.array(body["offset"]) + self.offset))
+        return out
+
     def chunk_triangles(self, name: str) -> np.ndarray:
-        """A section's chunk skin (not the torn metal that closes it), back in place in the generator's frame."""
-        chunk = next(c for c in self.hp["chunks"] if c["name"] == name)
-        skin = [p for p in read_glb(self.dir_a / chunk["mesh"]).primitives if p.material != TORN_SURFACE]
-        return np.concatenate([p.positions[p.indices].reshape(-1, 3, 3) for p in skin]).astype(float) + np.array(chunk["offset"]) + self.offset
+        return np.concatenate([tris for _, tris in self.bodies(name)])
 
     # --- files, budget, texture sets -----------------------------------------------------------------------------------
     def test_registered_built_and_within_the_cruiser_budget(self) -> None:
@@ -152,6 +159,11 @@ class OrganicTestHullTests(unittest.TestCase):
         self.assertLess(float(chunks["petals"][..., 2].max()), petals_and_claws)
         self.assertTrue(np.all(chunks["legs_r"][..., 0] > 0.0) and np.all(chunks["legs_l"][..., 0] < 0.0))
 
+    def test_the_petals_part_and_the_legs_on_the_core_stay_with_it(self) -> None:
+        self.assertEqual({c["name"]: len(c["fragments"]) for c in self.hp["chunks"] if "fragments" in c}, {"petals": 2}, "no petal touches another")
+        core, *_ = self.bodies("core")
+        self.assertEqual(set(core[0]), {"core", "legs_r", "legs_l"})
+
     # --- collision -----------------------------------------------------------------------------------------------------
     def test_every_section_has_convex_collision_inside_the_budget(self) -> None:
         self.assertEqual(tuple(self.shapes), SECTIONS)
@@ -168,8 +180,9 @@ class OrganicTestHullTests(unittest.TestCase):
         self.assertLessEqual(cover["tolerance_m"], 4.0)
         self.assertLessEqual(cover["reach_m"], 8.0)
         for name in SECTIONS:
-            skin = self.chunk_triangles(name).reshape(-1, 3) - self.offset
-            self.assertLess(float(col.gaps(self.shapes[name], skin).max()), 4.5, f"{name}: its own shapes hold its own skin")
+            for numbers, tris in self.bodies(name):
+                own = [self.shapes[section][i] for section, some in numbers.items() for i in some]
+                self.assertLess(float(col.gaps(own, tris.reshape(-1, 3) - self.offset).max()), 4.5, f"{name}: its own shapes hold its own skin")
         between_legs = np.array([[70.0, -30.0, 150.0]]) - self.offset  # open space under a leg's arch
         self.assertGreater(float(col.gaps([s for group in self.shapes.values() for s in group], between_legs)[0]), 4.0)
 

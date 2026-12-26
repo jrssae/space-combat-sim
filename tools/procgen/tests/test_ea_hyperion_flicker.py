@@ -89,7 +89,7 @@ class HyperionFileFlickerTests(unittest.TestCase):
                     drawn.append((f"{section['name']} {key}", _mesh(tris[~wall])))
         levels = {"sections": drawn, "far": [("far", _mesh(_tris(self.dir / "ea_hyperion_far.glb")))]}
         levels |= {f.name: [(f.name, _mesh(_tris(f)))] for f in sorted(self.dir.glob("ea_hyperion_chunk_*.glb"))}
-        self.assertEqual(len(levels), 2 + len(eh.SECTIONS) + 2, "eleven chunks: the hangar and the tanks have port twins")
+        self.assertEqual(len(levels), 2 + len(eh.SECTIONS) + 2 + 4, "the hangar and the tanks have port twins, and a hangar is three frames apart")
         for level, parts in levels.items():
             self.assertEqual(coplanar.flicker_hits(parts, hidden_faces.GAP_M - 0.002, pieces=True), [], level)
 
