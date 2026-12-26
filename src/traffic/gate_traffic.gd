@@ -45,7 +45,7 @@ var _big_opening: int = -1  # the vortex's opening a big ship came out of
 var _used_opening: int = -1  # and the one anybody did
 var _came_out_s: float = -INF  # when the last arrival was placed
 var _came_out_asked_s: float = -INF  # and when it had asked
-var _rooms: Dictionary[CapitalShip, HullRoom] = {}  # what keeps each big ship it flies off the small ones
+var _rooms: Dictionary[Variant, HullRoom] = {}  # what keeps each big ship it flies off the small ones; one lost is a freed key
 
 
 func _init(p_gate: Jumpgate) -> void:
@@ -165,13 +165,16 @@ func step_arrivals(control: TrafficControl) -> void:
 
 
 func let_go(_control: TrafficControl, entry: Dictionary) -> void:
+	var body: Variant = entry.get("body")
+	_rooms.erase(body)
+	if not is_instance_valid(body):
+		entry.erase("order")
+		return
 	_release_flown(entry)
-	var helm := entry.get("body") as CapitalShip if is_instance_valid(entry.get("body")) else null
+	var helm := body as CapitalShip
 	if helm != null and entry.has("cruise_mps") and not entry.get("through", false):
 		helm.release_helm()  # let go short of the mouth: its brain steers again (one through keeps its course down the funnel)
-	_rooms.erase(helm)
-	var body: Variant = entry.get("body")
-	if is_instance_valid(body) and entry.has("tier_was"):
+	if entry.has("tier_was"):
 		(body as Node).set("tier_exempt", bool(entry["tier_was"]))
 
 

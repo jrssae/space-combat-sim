@@ -151,3 +151,18 @@ func _scripts_under(dir: String) -> PackedStringArray:
 	for sub: String in DirAccess.get_directories_at(dir):
 		out.append_array(_scripts_under(dir.path_join(sub)))
 	return out
+
+
+func test_a_capital_lost_in_line_leaves_nothing_behind() -> void:
+	var rules := GateTraffic.new(Jumpgate.new())
+	autofree(rules.gate)
+	var lost := CapitalShip.new()
+	var here: CapitalShip = autofree(CapitalShip.new())
+	for ship: CapitalShip in [lost, here]:
+		rules._rooms[ship] = HullRoom.new(ship)
+	var entry: Dictionary = {"body": lost}
+	lost.free()
+	rules.let_go(null, entry)
+	assert_eq(rules._rooms.size(), 1, "the lost ship's room goes with it")
+	rules.let_go(null, {"body": here})
+	assert_eq(rules._rooms.size(), 0, "as that of a ship let go does")
