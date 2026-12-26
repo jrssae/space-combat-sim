@@ -458,11 +458,12 @@ func _add_row(craft: Ship, phase: int, index: int) -> void:
 		_wait_outside(craft)
 
 
-# The carrier has steadied after a swing: the craft still out fly round it as near as so few can, in the order they had, none by the wide way
-# it was given among many. That way takes so long that a carrier turning again and again would never have its last one home.
+# The carrier has steadied after a swing: the craft still out fly round it as near as so few can, the nearest one innermost, none by the wide
+# way it was given among many. That way takes so long that a carrier turning again and again would never have its last one home.
 func _after_swing() -> void:
 	var home: Array = held_entries().filter(func(entry: Dictionary) -> bool: return entry.has("hold") and bool(entry["flying"]))
-	home.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["further_m"]) < float(b["further_m"]))
+	var off := func(entry: Dictionary) -> float: return (entry["ship"] as Ship).global_position.distance_squared_to(carrier().global_position)
+	home.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return off.call(a) < off.call(b))
 	for k: int in home.size():
 		home[k]["further_m"] = BayHolds.further_round(k)
 		_rows.set_further((home[k]["ship"] as Ship).get_instance_id(), home[k]["further_m"])
