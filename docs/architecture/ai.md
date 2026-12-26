@@ -39,7 +39,7 @@ M10's design for the factions (D12.3), moved from the milestone file on 2026-12-
   `brakiri`, `vree`, `isa`, `shadows`, `vorlons`, `drakh` and `neutral`, with Q12's relations; scenarios override them.
 - Renegades fly EA hulls with their own marking (a livery layer, as M4-T30b's wing liveries), chosen at spawn.
 - A faction names its style, its fighters, its weapon kinds and its mine kind; hulls read them from data, not code.
-- A faction that `hunts` (the Shadows) is hostile to every other it has no listed relation with, `neutral` too; navigation marks are nobody's enemy.
+- A faction that `hunts` (the Shadows) is hostile to every other it has no listed relation with, `neutral` too; navigation marks are nobody's enemy (a mark's row has no faction).
 
 ### §16.2 Layout additions
 
