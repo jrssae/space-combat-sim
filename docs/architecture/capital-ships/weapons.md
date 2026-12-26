@@ -161,6 +161,11 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   capital's by the section its volume names (T08); a missile's or torpedo's warhead blasts there too (`BlastTable` rows `missile`
   and `torpedo`, `CapitalGuns.warhead_blast`). A ship's own bolts and missiles pass through its own rotating sections as through
   its hull (`Rows::is_part_of`: the sweep's shooter test takes the bodies `named_by` it). Interceptors (the grid's and the capitals', §22.8) see missiles as missile-kind bolts, each shot carrying its weapon's toughness.
+- **Tubes and stock** (Q486, Q491; `one_by_one.rs`, `CapitalTubes`). A hull's `tubes`: the tubes a launcher has, the rounds for each
+  (EA 4 and 40, Drazi 12 and 60). A tube reloads by itself, `cycle_s` from the moment it fired. The launchers of one weapon fire
+  in turn from one stock: a captain's `apart_s` apart, a pilot's one a press. A lost launcher takes its tubes, not the rounds. **Nothing fills the
+  stock:** no dock, repair, jump or comeback; only a new ship is full (`Combatant.rearm`). The far tier takes from it too. A dry launcher is
+  no weapon to the brain (`BrainMount::dry`). Mines have no stock.
 - **A round that speeds up** (Q216; the EA torpedo: 50 to 250 m/s in 6 s, its turn falling from 0.4 to 0.15 rad/s) has `launch_mps`,
   `speed_up_s` and `launch_turn_rad_s` in its weapon's data. `native/src/round_pace.rs` gives its speed, distance and lead to all that
   ask. It turns onto its lead first (`come_about`), then homes as usual.
@@ -181,13 +186,12 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
   orders, lost mounts and half rate, the disguise, its own hull, a hidden centre aimed past, spreading picks and capitals only, fixed guns on their line, across a big hull, on its rotating section
   and past their own pods, bursts, barrels,
   salvos, torpedoes, guidance, determinism); GUT `test_capital_gun_mounts` (every gun and launcher spec against the loadouts, no
-  `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_capital_guns` (the main scene: Omegas
+  `push`, the Brakiri's pulse lasers, the Omega's, Nova's and Hyperion's mounts), `test_launch_tubes` (tubes and stock, player and captain), `test_capital_guns` (the main scene: Omegas
   side by side hit by section and the missiles blast; a lost mount and a disabled ship; the renegade's disguise; the Nova's fixed
   guns; `test_capital_crossing`: the lines that cross, at each range and on each hull; the Nova's hinged hangar pairs abeam; two renegades, only the one that fires revealed and engaged; a disabled capital
   engaged only with nothing live in reach; a ship's own bolt through its drum; the console), `test_capital_gun_threads`.
 - **Known gaps.** The `capital` brain (T16, §22.10) orders the anti-capital and dual mounts onto its target (the heavy ones at a
-  subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash or
-  sound per shot; a capital that is a tier row
+  subsystem when it names one, `set_order_at`) and turns the hull to bring its mounts to bear; mounts on a rotating piece would aim from the piece at rest; no muzzle flash per shot; a capital that is a tier row
   (beyond `tier_radius_m`) fires its guns and launchers as seeded rolls from these mounts (T85, §22.14); renegade capitals show the red X marks
   and red engine bells (`BellPaint`), disguised or not.
 

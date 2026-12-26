@@ -17,7 +17,7 @@ tools/procgen/parts/thunderbolt_missile.py   the round's model
   passes them by when none is left. A press of the trigger sends one at the selected target (none: straight ahead), 2 s apart at least; the guns
   stay quiet meanwhile, and after the last one until the trigger is let go. The HUD's charge line counts them.
 - **Drawn.** One multimesh, a round at each station still full, gone beyond 500 m.
-- **Full again.** `Combatant.rearm`: a repair in the dock, a respawn, a ship out of the pool; the console's `missiles refill`.
+- **Full again.** Only as a new ship (`Combatant.rearm`): a respawn, one out of the pool; the console's `missiles refill` for a test. A repair in a dock brings none (Q486).
 - **A brain's ship** weighs a launch every 2 s at its brain's target: 700 to 3 500 m off, within 25 deg of the bow, locked, no friend in the way,
   none of its own still flying. A seeded draw then takes 10 to 35 % of those chances, each ship its own share. The same with any number of threads.
 - **Known gaps.** A ship in the low-attention tier launches none and keeps them. No sound at a launch: no missile in the game has one yet.

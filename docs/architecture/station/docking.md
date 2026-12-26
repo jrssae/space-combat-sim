@@ -58,7 +58,7 @@ data/scenarios/station_dock.json the player 1.2 km off the bay with two wingmen,
   `inside_station` (M7-T62), held at the lane's end against the station each tick, so a rebase moves it with the station. The
   repair clock is `DockRepair.time_s` of what it came in with (`base_s` + `hull_s` x hull missing + `rearm_s` x charge missing +
   `refuel_s` x reaction mass missing, at most `max_s`); when it ends the hull and its damage zones are restored, the cannon's
-  gate and capacitor reset and the tank filled. There are no missiles in the game yet: their reload joins here when they exist.
+  gate and capacitor reset and the tank filled. No missile is reloaded (Q486).
 - **Relaunch.** The ship is given back its layers and handed to `LaunchDirector`: `launch_player(wing, door, false)` for the
   player (the launch's own camera, skip, hand-off and burn), `launch_ships` for a wingman; the arm in `relaunch`, else the next
   arm that is not launching, tried every `retry_s`; after `give_up_s` the ship is put off the bow at rest instead.

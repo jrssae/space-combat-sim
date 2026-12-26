@@ -65,8 +65,10 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **Launchers and mines.** A launcher on
   the trigger has no arc and no range (`capital_gun_kernels/launchers.rs`, `launch_piloted`): its round leaves clear of its own hull,
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
-  keep both. Launchers whose weapon has `apart_s` (the Drazi hawks' twelve racks) are one weapon: a press is one round from the next ready rack, however
-  long it is held, and a captain's leave that far apart (`capital_gun_kernels/one_by_one.rs`). A mine drop needs nobody; every mine drops astern. The HUD's charge bar shows the mode and how ready its mounts are; state provider
+  keep both. A ship's launchers of one weapon fire as one: a press is one round from the next loaded tube, however
+  long it is held, `press_apart_s` after the last at the soonest (quicker presses are kept), so quick ones empty every tube; tubes and stock are
+  [§22.7](weapons.md)'s. In this mode the HUD's bar says `MISSILES  3/4  37 LEFT` (tubes loaded, tubes standing, rounds left, `FlownWeapons.tubes`), `EMPTY` or
+  `TUBES LOST`, and fills up for the next tube. A mine drop needs nobody; every mine drops astern. The HUD's charge bar shows the mode and how ready its mounts are; state provider
   `flown_weapons`.
 - **The collapser** (Q427, every size of the battlecrab; [§19.16](../world/vortex-traffic.md) "Shot down from outside") is a mode of its own, no mount of the rows. The pilot selects a
   ship, never an opening. A press fires at the opening that ship is in or goes to (`CollapserAim.opening_of`): the point it was sent into, whoever opened it, its own, or the

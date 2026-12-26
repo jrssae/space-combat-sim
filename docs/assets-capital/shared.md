@@ -546,7 +546,7 @@ shooter's shots alone (Q81).
 
 ### Faction weapons (show names)
 
-The numbers are in `loadouts.json` under `weapons` (`apart_s`, `one_weapon`: its `_doc`).
+The numbers are in `loadouts.json`: `weapons`, a hull's `tubes` (its `_doc`).
 
 | Faction | Ids (kind): show name |
 |---|---|
