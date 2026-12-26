@@ -23,6 +23,7 @@ from ..core.portable_math import hypot
 from ..core.textures import Marking
 from ..styles import Style
 from ..styles import vorlon_destroyer as look
+from . import Part
 from . import capital as cp
 from . import vorlon_destroyer_source as source
 from .brakiri_avioki_hull import _mesh
@@ -199,8 +200,11 @@ def modules(style: Style) -> tuple[cp.Module, ...]:
         paint = np.concatenate([_roles(p, r) for r, p in parts])
         points: tuple = ()
         if name == "stern":
+            # A part of their own, for the drive's light falls on the stern alone: on their skin it could not follow the thrust.
             brackets = np.concatenate([quarter(shells["bracket"], k) for k in range(4)] + [_eighth(quarter(shells["bracket"], k)) for k in range(4)])
-            soup, paint = np.concatenate([soup, _soup(brackets)]), np.concatenate([paint, _roles(brackets, "skin")])
+            made = _mesh(_soup(brackets), _roles(brackets, "skin"), style)
+            part = Part("brackets", made, {}, [], round(made.area() * cp.AREAL_DENSITY_KG_M2, 1), "")
+            out.append(cp.Module(part, (), section=name, skin=cp.SKIN_NONE, covered=False))
             points = (cp.Hardpoint("drive", cp.ENGINE, (0.0, 0.0, DRIVE_Z), AHEAD, UP, {"share": 1.0, "radius_m": DRIVE_R}),)
         add(name, name, soup[..., :3], paint, _run_hulls(name, clipped(head, 2, STERN_Z, above), cuts), points=points, soup=soup)
     return (*out, *(petal(name, style) for name in PETALS))
