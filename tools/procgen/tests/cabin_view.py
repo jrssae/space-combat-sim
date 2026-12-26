@@ -169,6 +169,7 @@ def lamps_seen(view: CabinView) -> dict[str, tuple[float, float]]:
 ALL_ROUND = 3000  # looks all round the eye
 IN_FACE_M = 0.08  # nothing nearer the pilot's eye than this
 OPEN_ALL_ROUND = (0.03, 0.35)  # the share of all looks that leave through the windows
+GLASSHOUSE_OPEN = 0.55  # the most in a cabin glazed overhead and behind the pilot too
 HULL_CLEAR_M = 0.5  # no other part of the hull this near in a window
 MIDDLE_PX = (150.0, 100.0)  # half the box round the crosshair that every cabin leaves open
 OPEN_AHEAD = 0.18  # the least share of the whole screen that looks out
@@ -198,12 +199,12 @@ LAMP_BRIGHT = 0.89  # a lit white state lamp's luminance: nothing else in the ca
 GLOWS = ("glow", "lamp", "light", "throat", "nozzle")  # hull surfaces that shine, by their material's name
 
 
-def eye_faults(view: CabinView) -> list[str]:
-    """Point 1: the eye sits in a closed cabin and looks out through the ship's own windows only."""
+def eye_faults(view: CabinView, glasshouse: bool = False) -> list[str]:
+    """Point 1: the eye sits in a closed cabin and looks out through the ship's own windows only. ``glasshouse``: glazed all round over the sills."""
     out, rays = [], sphere(ALL_ROUND)
     wall, _ = first_hit(view.room, rays)
     out_of = np.isinf(wall)
-    low, high = OPEN_ALL_ROUND
+    low, high = OPEN_ALL_ROUND[0], GLASSHOUSE_OPEN if glasshouse else OPEN_ALL_ROUND[1]
     if not low <= out_of.mean() <= high:
         out.append(f"{out_of.mean():.0%} of the looks all round leave the cabin")
     if wall.min() < IN_FACE_M:
