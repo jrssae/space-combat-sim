@@ -152,6 +152,7 @@ func test_boxes_go_in_one_by_one_and_every_arm_stays_on_the_ship() -> void:
 	assert_eq(cargo.blocks_on().size(), 4 - first.size(), "the others are not in yet")
 	var lifted: int = roundi((cargo.ship.spec.mass - cargo.ship.mass) / CargoWeights.box_kg(&"saturn_4_transport"))
 	assert_between(lifted, first.size(), 4, "lighter by each box off its hull")
+	assert_eq(cargo.ship.boxes_off.size(), lifted, "and smaller by the same boxes")
 	# Seen from near, so the freighter is drawn in full and not as a far dot.
 	var camera := Camera3D.new()
 	add_child_autofree(camera)

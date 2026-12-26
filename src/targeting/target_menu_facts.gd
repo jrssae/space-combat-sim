@@ -58,7 +58,9 @@ static func parts(id: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var body: Node = owner_of(id)
 	var ship := body as Ship
-	if ship != null:
+	if ship != null and not ship.boxes_off.is_empty():
+		out = CargoHull.parts(ship)
+	elif ship != null:
 		if ship.hull_mesh() != null:
 			out.append({"mesh": ship.hull_mesh(), "transform": Transform3D.IDENTITY})
 			var pods: CargoPods = CargoPods.of(ship)

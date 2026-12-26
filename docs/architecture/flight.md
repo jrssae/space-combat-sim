@@ -45,7 +45,7 @@ right retros, LB both left retros. Nozzle positions `p_i` come from hardpoints r
 
 **A load.** `spec` below is `ShipBody.flown_spec()`: the type's own `ShipSpec`, or its copy with the mass and inertia the ship has with
 its cargo (`ShipSpec.loaded`, shared by every ship with that load). `ShipBody.set_load` is the one way in (`CargoPods` and
-`CargoWeights` call it on every change): the body, the GDScript model, the native step's slot (`ScsFlightStep.set_load`), the ship's tier row
+`CargoHull` call it on every change): the body, the GDScript model, the native step's slot (`ScsFlightStep.set_load`), the ship's tier row
 (`tier_set_type`) and `ShipBody.capability()` follow. That `ShipCapability` is one object per ship, read again in place, so
 pilots, gates and docking plan with the acceleration the ship has now (the native brain's copy follows by its `changed` signal). The
 thrust stays, so a load costs acceleration. Never plan a ship's flight from `ship.spec.mass`.

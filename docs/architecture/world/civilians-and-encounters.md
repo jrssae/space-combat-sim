@@ -10,6 +10,7 @@ data/factions.json               + narn, centauri, brakiri (hostile to raiders, 
 assets/ships/<civilian>.tres     a ShipSpec per hull: mass and inertia from its hardpoints, heavy and slow, no cannon
 src/game/ship_catalog.gd         the nine types, each its people's faction; civilian_types, is_civilian (the role), read from data/ships/catalogue.json (M10-T61)
 src/ship/cargo_pods.gd           CargoPods: the Bokmai's 0-3 pods (mass and inertia it is flown by, Jolt shapes, hit volumes, far dot, debris)
+src/ship/cargo_hull.gd           CargoHull: which boxes are on a Saturn; its weight, shapes, hit volumes, wireframe and wreck follow box by box
 src/ship/cargo_weights.gd        CargoWeights: one box's weight per hull (data/ships/cargo_weights.json), and a Saturn's mass by the boxes on it
 native/src/rows.rs               the role column (ROLE_COMBAT, ROLE_CIVILIAN), fed from SimCore.set_civilian, kept in the tier
 native/src/civilian.rs           the civilian flight: kin, shelter, group, alarm; engine-free, tests in civilian/tests.rs

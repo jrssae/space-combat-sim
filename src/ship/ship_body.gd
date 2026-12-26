@@ -78,6 +78,8 @@ var _flight_fresh: bool = false
 var _combat: CombatCommand = CombatCommand.new()
 var _combat_fresh: bool = false
 var _muzzles: Array[Node3D] = []
+## The cargo boxes that are off the hull, by name (`CargoHull` sets them); a hull as built has them all.
+var boxes_off := PackedStringArray()
 # The hit volumes' shapes in Jolt.
 var _hit_volumes: ShipHitVolumes = ShipHitVolumes.new()
 var _applied_force: Vector3 = Vector3.ZERO
@@ -519,6 +521,11 @@ func turn_collision(prefix: String, turn: Transform3D) -> void:
 	_hit_volumes.turn(self, _hardpoints, lean, prefix, turn)
 
 
+## Takes the hit volumes at `off` (their places in the hardpoints' list) out of the body, and puts every other one in.
+func take_off_volumes(off: PackedInt32Array) -> void:
+	_hit_volumes.set_off(self, off)
+
+
 # §5.4: no gravity, no damping on the body *and* REPLACE so the project defaults are not combined in, never asleep
 # (a coasting ship must keep coasting), no CCD. Set here as well as in the scene so an edited scene cannot break it.
 # Contacts are reported for the ram damage.
@@ -562,6 +569,7 @@ func _strip_for_lean() -> void:
 # Freed at once rather than queued: a rebuild must not leave the old shapes in the body for the rest of the frame.
 func _clear_built() -> void:
 	_hit_volumes.clear(self)
+	boxes_off = PackedStringArray()
 	for marker: Node3D in _muzzles:
 		marker.get_parent().remove_child(marker)
 		marker.free()

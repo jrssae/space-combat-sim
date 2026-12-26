@@ -435,7 +435,9 @@ func _spawn_effects(ship: Ship, xform: Transform3D, velocity: Vector3, spin: Vec
 			debris.stage_wreck(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, first, ship.livery, ship.running_lights)
 		else:
 			var variant: float = HullSheenMaterial.variant_of_asset(ship.spec.asset_id, ship.display_name())
-			for chunk: DebrisChunk in debris.burst(StringName(ship.spec.asset_id), chunks, xform, velocity, spin, seed_value, ship.livery, true, ship.running_lights):
+			var aboard: Array[Dictionary] = CargoHull.chunks_aboard(ship, chunks)  # the pooled set is the whole hull's
+			for chunk: DebrisChunk in debris.burst(StringName(ship.spec.asset_id), aboard, xform, velocity, spin, seed_value, ship.livery,
+					aboard.size() == chunks.size(), ship.running_lights):
 				chunk.set_variant(variant)
 		var pods: CargoPods = CargoPods.of(ship)
 		if pods != null and pods.count > 0:

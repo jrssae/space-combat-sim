@@ -17,7 +17,7 @@ static func box_kg(asset_id: StringName) -> float:
 	return float(_data.get(String(asset_id), 0.0))
 
 
-## Flies Saturn `ship` by its mass and inertia with only the boxes named in `on` aboard. The boxes off are point masses about the
+## Flies Saturn `ship` (for `CargoHull`) by its mass and inertia with only the boxes named in `on` aboard. The boxes off are point masses about the
 ## hull's center of mass, as the generator counts them; what a tank hull turns by itself is not in that count, so each axis keeps at
 ## least the share of its inertia that the ship keeps of its mass.
 static func weigh(ship: Ship, on: PackedStringArray) -> void:
