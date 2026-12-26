@@ -562,6 +562,22 @@ fn fin() -> Surface {
 }
 
 #[test]
+fn a_sharp_edge_grown_by_a_ships_room_reaches_no_further_than_that_room() {
+    // A blade 1 km long that comes to an edge at z = 0: moved out face by face it would reach 40 times the room past that edge.
+    let blade = vec![
+        -50.0, 0.0, 0.0, 50.0, 0.0, 0.0, -50.0, -25.0, 1000.0, 50.0, -25.0, 1000.0, -50.0, 25.0, 1000.0, 50.0, 25.0, 1000.0,
+    ];
+    let mut s = from_packed(&packed_box([0.0, 0.0, 500.0], [50.0, 25.0, 500.0]), 0.0);
+    let mut flat = vec![0.0, 6.0];
+    flat.extend(blade);
+    add_hulls(&mut s, &flat);
+    let room = 300.0;
+    assert!(sweep(&s, [0.0, 0.0, -2000.0], [0.0, 0.0, -400.0], room).is_none(), "400 m before the edge its way is free");
+    let (t, _) = sweep(&s, [0.0, 0.0, -2000.0], [0.0, 0.0, 0.0], room).expect("the edge stands in its way");
+    assert!((2000.0 * t - 1700.0).abs() < 1e-6, "it gets to its room from the edge: {}", 2000.0 * t);
+}
+
+#[test]
 fn a_way_that_meets_a_thin_plates_face_is_found_though_its_nearest_point_is_an_edge() {
     use crate::v3::dot;
     let rows = row_with(fin(), Vector3::ZERO, Basis::IDENTITY);

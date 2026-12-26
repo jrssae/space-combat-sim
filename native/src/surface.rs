@@ -153,7 +153,7 @@ fn swept_ring_of_hull(points: &[V], planes: &[[f64; 4]]) -> [f64; 4] {
             near = near.min(origin_to_segment([a[0], a[1]], [b[0], b[1]]));
         }
     }
-    if hull_entry([0.0, 0.0, z_lo - 1.0], [0.0, 0.0, z_hi + 1.0], planes, 0.0).is_some() {
+    if hull_entry([0.0, 0.0, z_lo - 1.0], [0.0, 0.0, z_hi + 1.0], planes, 0.0, (0.0, 1.0)).is_some() {
         near = 0.0;
     }
     [near, far, z_lo, z_hi]
@@ -361,11 +361,10 @@ fn cross3(a: V, b: V) -> V {
     ]
 }
 
-// Where the body-frame segment from `a` to `b` first enters the convex hull of `planes` grown by `inflate` on every face, or
-// none; 0 when `a` is inside (Cyrus-Beck).
-fn hull_entry(a: V, b: V, planes: &[[f64; 4]], inflate: f64) -> Option<f64> {
+// Where the body-frame segment from `a` to `b`, looked at from `t0` to `t1` along it, first enters the convex hull of `planes` grown by
+// `inflate` on every face, or none; `t0` when it is inside there (Cyrus-Beck).
+fn hull_entry(a: V, b: V, planes: &[[f64; 4]], inflate: f64, (mut t0, mut t1): (f64, f64)) -> Option<f64> {
     let d = sub3(b, a);
-    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     for p in planes {
         let n = [p[0], p[1], p[2]];
         let dist = dot3(n, a) - (p[3] + inflate);
@@ -490,6 +489,11 @@ fn segment_point_distance(a: V, b: V, p: V) -> f64 {
 // Where along the segment from `a` to `b` (0..1) it first enters the box of half extents `half` about the origin, or
 // none; 0 when `a` is inside (the slab test, as `SweepMath.segment_box`).
 pub fn box_entry(a: V, b: V, half: V) -> Option<f64> {
+    box_span(a, b, half).map(|(t0, _)| t0)
+}
+
+// The part of that segment inside the box: where it enters and where it leaves, or none.
+fn box_span(a: V, b: V, half: V) -> Option<(f64, f64)> {
     let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     for k in 0..3 {
         let d = b[k] - a[k];
@@ -509,7 +513,7 @@ pub fn box_entry(a: V, b: V, half: V) -> Option<f64> {
             return None;
         }
     }
-    Some(t0)
+    Some((t0, t1))
 }
 
 // The smallest root in 0..1 of |a + t (b - a) - c|^2 = r^2, or none.
@@ -566,6 +570,17 @@ fn capsule_entry(a: V, b: V, h: f64, r: f64) -> Option<f64> {
     best
 }
 
+// Where the segment first enters the hull `planes` of volume `v` grown by `inflate`: moved out face by face a sharp edge would reach
+// many times that, so the grown hull ends where its grown box does.
+fn grown_hull_entry(v: &SurfaceVolume, planes: &[[f64; 4]], a: V, b: V, inflate: f64) -> Option<f64> {
+    let span = if inflate > 0.0 {
+        box_span(local(v, a), local(v, b), v.half.map(|h| h + inflate))?
+    } else {
+        (0.0, 1.0)
+    };
+    hull_entry(a, b, planes, inflate, span)
+}
+
 /// Where the body-frame segment from `a` to `b` first enters one of the surface's volumes grown by `inflate` (a box on
 /// each half extent, a capsule on its radius, a hull on each face): the fraction along it (0 when `a` starts inside one) and that volume, or
 /// none. Ties go to the earlier volume.
@@ -587,7 +602,7 @@ pub fn sweep(s: &Surface, a: V, b: V, inflate: f64) -> Option<(f64, usize)> {
             continue;
         }
         if let Some(planes) = s.hulls.get(k).filter(|p| !p.is_empty()) {
-            if let Some(t) = hull_entry(a, b, planes, inflate)
+            if let Some(t) = grown_hull_entry(v, planes, a, b, inflate)
                 && best.is_none_or(|(b, _)| t < b)
             {
                 best = Some((t, k));
@@ -626,7 +641,7 @@ pub fn enters_from_outside(s: &Surface, a: V, b: V) -> bool {
             continue;
         }
         let t = if let Some(planes) = s.hulls.get(k).filter(|p| !p.is_empty()) {
-            hull_entry(a, b, planes, 0.0)
+            hull_entry(a, b, planes, 0.0, (0.0, 1.0))
         } else {
             let (la, lb) = (local(v, a), local(v, b));
             if v.capsule {
