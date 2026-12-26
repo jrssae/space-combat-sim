@@ -104,6 +104,7 @@ Arguments in `<angle brackets>` are required, `[square brackets]` optional, `a|b
 | `assist` | `[on\|off]` | Toggle or set flight assist | in flight |
 | `running_lights` | `[on\|off]` | Toggle or set the outside lights: a fighter's running and painted lamps, a capital's every outside light (the wing, or a carrier's own fighters, follow); engines stay lit | in flight |
 | `refuel` | `[kg]` | Refill the reaction-mass tank, or add kg | in flight |
+| `thrustlog` | `[path]` | Save the last 15 s of the ship's thrust, a line a frame (default `user://thrust_log.csv`): each side's thrust and trim, the level every main engine shows, the lights and the star's direction in the picture. Type it right after an engine flashed; a pause holds the log | in flight |
 | `camera` | `[cockpit\|chase]` | Switch camera; no argument toggles; during a cinematic, the camera to go back to after the shot | in flight |
 | `chase_distance` | `[nearer\|normal\|farther]` | How far behind the ship the chase camera sits (the setting of that name); no argument tells | in flight |
 | `look` | `<yaw> [pitch]` or `off` | Hold the view at an angle off the nose, for captures | in flight |

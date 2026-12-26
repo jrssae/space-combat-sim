@@ -286,6 +286,7 @@ func _begin_build() -> void:
 	pipeline_watch = PipelineWatch.new()
 	pipeline_watch.name = "PipelineWatch"
 	add_child(pipeline_watch)
+	add_child(ThrustLog.new(self))
 	_controls.setup_input()
 
 
