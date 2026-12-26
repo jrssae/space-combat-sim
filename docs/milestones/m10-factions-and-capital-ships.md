@@ -154,27 +154,27 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T19](m10/T19.md) | F | Raider strike carrier (Q25 to Q30) | - (early start) | Fable | done |
 | T20 | F | not needed: dropped (M8-T27, not from the show) | - | - | not needed |
 | [T21](m10/T21.md) | F | EA Omega-class destroyer | T19, T62 | Fable | done |
-| [T22](m10/T22.md) | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | in progress |
+| [T22](m10/T22.md) | F | EA Hyperion-class heavy cruiser | T19, T62 | Fable | done |
 | [T23](m10/T23.md) | F | EA Nova-class dreadnought | T19, T62 | Fable | not needed (superseded by T167) |
-| [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | in progress |
-| [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Opus | in progress |
-| [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | in progress |
-| [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | in progress |
+| [T24](m10/T24.md) | F | EA Warlock-class destroyer | T19, T62 | Fable | done |
+| [T25](m10/T25.md) | F | Narn G'Quan-class heavy cruiser | T19, T62 | Opus | done |
+| [T26](m10/T26.md) | F | Centauri Vorchan-class warship and the larger Vorchan II (Q185) | T19, T62 | Opus | done |
+| [T27](m10/T27.md) | F | Centauri Primus-class battlecruiser (Q41) | T19, T62 | Opus | done |
 | [T28](m10/T28.md) | F | Minbari Sharlin-class warcruiser | T19, T06, T62 | Opus | done |
-| [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | in progress |
-| [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | in progress |
-| [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Opus | in progress |
-| [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | in progress |
-| [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | in progress |
-| [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | in progress |
-| [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | in progress |
-| [T36](m10/T36.md) | F | Vorlon transport, 100 m, with its petals (Q49, Q215) | T06, T19, T62 | Fable | in progress |
-| [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | in progress |
+| [T29](m10/T29.md) | F | Drazi Sunhawk | T19, T62 | Fable | done |
+| [T30](m10/T30.md) | F | Drazi Stormfalcon | T19, T62 | Fable | done |
+| [T31](m10/T31.md) | F | Brakiri Avioki cruiser (set `also_civilian`, park it once at its row's civilian/military seam, T92) | T19, T62 | Opus | done |
+| [T32](m10/T32.md) | F | Vree Xill | T19, T62 | Fable | done |
+| [T33](m10/T33.md) | F | ISA White Star | T19, T06, T62 | Fable | done |
+| [T34](m10/T34.md) | F | ISA Victory-class destroyer | T33 | Fable | done |
+| [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | done |
+| [T36](m10/T36.md) | F | Vorlon transport, 100 m, with its petals (Q49, Q215) | T06, T19, T62 | Fable | done |
+| [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | done |
 | [T38](m10/T38.md) | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
 | [T39](m10/T39.md) | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
 | [T91](m10/T91.md) | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, and the balance harnesses moved into the repo | T38, T39 | Sonnet | done |
 | [T92](m10/T92.md) | G | Ship line-up regrouped by faction, civilians then military | T64 | Sonnet | done |
-| [T93](m10/T93.md) | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone, the 90 % compare rerun | T39, T91 | Opus | in progress |
+| [T93](m10/T93.md) | F | Sky Serpent fresh comparison against the maintainer's stills (Q111): the look redone, the 90 % compare rerun | T39, T91 | Opus | done |
 | [T94](m10/T94.md) | F | Sky Serpent mesh thinned to 15 000 triangles or fewer | T93 | Opus | done |
 | [T95](m10/T95.md) | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
 | [T96](m10/T96.md) | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
@@ -195,7 +195,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | in progress |
 | [T112](m10/T112.md) | E | Fleeing civilians stop short of a station | T100 | Opus | in progress |
 | [T113](m10/T113.md) | - | Shorter test times (moved from M9-T32) | M9's merge into `m10` | Opus | done |
-| [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | in progress |
+| [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | done |
 | [T115](m10/T115.md) | E | Traffic control | M9.6-T14, T101 | Opus | in progress |
 | [T116](m10/T116.md) | E | Traffic control at the gates | T115 | Opus | done |
 | [T117](m10/T117.md) | E | Traffic control at the bays | T115 | Opus | in progress |
@@ -210,7 +210,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T126](m10/T126.md) | A | Babylon 5 from a reference model (experiment, branch `m10-b5-ref`): an A/B test against today's station scaled up | T82, T86 | Opus | done |
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | done |
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
-| [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | in progress |
+| [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | done |
 | [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | in progress |
 | [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | done |
 | [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | done |
@@ -248,7 +248,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T164](m10/T164.md) | C | Capital break-up chunks with thickness and closed edges: an inner wall and torn-metal faces on the cuts (Q174) | T11 | Opus | in progress |
 | [T165](m10/T165.md) | A | Every list menu wraps: down from the bottom row returns to the top and up from the top to the bottom (Q177) | T163 | Opus | in progress |
 | [T166](m10/T166.md) | A | Outline-only wireframes for unknown contacts: the hull's outer shape, no panel detail; look sheet first | T163 | Opus | done |
-| [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | in progress |
+| [T167](m10/T167.md) | F | EA Nova rebuilt from its STL to the capital-ship recipe (Q187) | T31 | Opus | done |
 | [T168](m10/T168.md) | A | Capital ships in free flight for the maintainer's play test: third person only, fixed guns and weapon modes on the trigger, turrets on their own (Q195) | T31 | Opus | in progress |
 | [T169](m10/T169.md) | A | Forward guns that cross at the target's range (Q196) | T31 | Opus | in progress |
 | [T170](m10/T170.md) | A | The AI Omega fights bow-on: it turns its bow to the target so its locked bow pods fire, by a flag any hull can use (Q197) | T169 | Opus | in progress |
@@ -334,20 +334,20 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T255](m10/T255.md) | A | Council: one version of shared rules and helpers | T254, T90 | Opus | not started |
 | [T256](m10/T256.md) | A | The old GDScript brains go (Q477) | T254 | Opus | not started |
 | [T257](m10/T257.md) | A | Loaded freighters fly by their loaded mass (Q478) | T247 | Opus | in progress |
-| [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
-| [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
-| [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |
-| [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62 | Fable | in progress |
+| [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
+| [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
+| [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
+| [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62 | Fable | done |
 | [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | in progress |
-| [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | in progress |
-| [T53](m10/T53.md) | F | EA Asimov liner (Q84); liners in free-flight traffic (Q85) | T19, T62 | Fable | in progress |
+| [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | done |
+| [T53](m10/T53.md) | F | EA Asimov liner (Q84); liners in free-flight traffic (Q85) | T19, T62 | Fable | done |
 | T54 | F | not needed: reference removed by the maintainer, 2026-11-20 | - | - | not needed |
 | [T55](m10/T55.md) | F | EA construction tender | T19, T62 | Fable | done |
 | [T56](m10/T56.md) | F | EA mining transport (Q43), a variant of T53 | T53 | Fable | in progress |
 | [T57](m10/T57.md) | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
 | [T58](m10/T58.md) | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
-| [T59](m10/T59.md) | F | Drazi Warbird (was Firehawk, Q259) | T19, T62 | Fable | in progress |
-| [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | in progress |
+| [T59](m10/T59.md) | F | Drazi Warbird (was Firehawk, Q259) | T19, T62 | Fable | done |
+| [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | done |
 | [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game | T04, T35, T36, T28 | Opus | in progress |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | in progress |
 | [T45](m10/T45.md) | G | The bench on real hulls, stand-ins removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | in progress |

@@ -448,3 +448,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q476 | White flashes in turns (2026-12-26, T238) | The maintainer sees random flashes of white somewhere around the Victory and the Warlock while maneuvering |
 | Q477 | The old GDScript brains (2026-12-26, T256) | The maintainer, on removing the old raider pilots, which only old console commands and tests still used: **yes** |
 | Q478 | Loaded freighters (2026-12-26, T257) | The maintainer, on flight assist and the pilots using the freighter's **loaded** weight, so that a full one brakes in time: **yes** |
+| Q479 | 26 tasks with an approved look are done (2026-12-26) | The maintainer, on the audit's list (T48): **yes** to T22, T24 to T27, T29 to T37, T40 to T42, T50, T52, T53, T59, T60, T93, T114, T129 and T167 |
