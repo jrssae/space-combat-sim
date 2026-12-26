@@ -108,7 +108,7 @@ setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args
 - **Ship choice (M10-T98, Q116, Q122).** The Free flight page's first row, `Ship: <name>`, opens the ship list
   (`ShipListScreen`): every ship in `FreeFlightShips.SHIPS` (a new ship is one line there; every finished capital too, [§22.18](../capital-ships/flown-capital.md)) under its faction's name, the factions
   in the line-up's order, civilians before military (`ShipListModel`, pure); up/down and the wheel walk it, LB/RB and PageUp/PageDown jump a
-  page, Home/End go to the ends, A chooses, B keeps the old ship. A choice is kept in `free_flight_ship` (a saved id not in the
+  page (with Shift the keys scroll the ship's text), Home/End go to the ends, A chooses, B keeps the old ship. A choice is kept in `free_flight_ship` (a saved id not in the
   list flies the Starfury). The right panel (`ShipWireView.panel_content`) is the ship's name, its turning `ShipWireView` (the
   target menu's `WirePreview`, so the same turn; an `ObjectivesPanel` line with a `view`; it takes the panel's width and up to half the page's height, as much as the
   text leaves, and is framed by the hull's own reach over the turn, `WireFraming.reach_of`) and the page's text: the chosen ship on
@@ -228,10 +228,16 @@ default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume
 - **One page per group.** T45 (§18.28) opens a `SettingsScreen` per group instead of one long page; the model and the
   screen are unchanged.
 - **Type size.** `MenuText` writes the setting into the menus' one theme (`src/frontend/theme.tres`), so it is live on every page; menu
-  text takes a theme variation, never a size of its own, and the HUD never uses this theme. The right panel cannot be scrolled by
-  a pad, so text it has no room for is set smaller until it fits (`ObjectivesPanel.MIN_TEXT_PX`), its growing view (`fit_height`)
-  at its smallest first. `test_menu_text_size.gd` walks every page at the smallest, default and largest size in 1280x720 and
+  text takes a theme variation, never a size of its own, and the HUD never uses this theme. Text is never set
+  smaller than the setting to make it fit. `test_menu_text_size.gd` walks every page at the smallest, default and largest size in 1280x720 and
   1920x1080: a new page goes in its walk.
+- **A long text scrolls.** What the right panel has no room for, with its growing view (`fit_height`) at its smallest, scrolls in its own
+  area (`ObjectivesPanel`); the heading, the headline and the views (the wireframe, the painted hull with its livery line) stand
+  still above it. `MenuFrame` scrolls it by the pad's right stick, the wheel anywhere over the panel, and Page Up and Page Down,
+  which reach the frame only when the page has no use for them: the ship list turns its own pages with them, so there it is Shift
+  with them (`MenuScreen.text_keys` names the keys in the hint; Shift works on every page). A thin bar in the box's margin, which
+  can be dragged, and the hint show only while there is more. Another entry or page starts at the top; a livery step does not
+  move it. Tests: `test_menu_text_scroll`.
 - **Two mapping pages, one profile.** The controller's page has the layout row and the diagram; each page lists every action with
   its own side's bindings and binds only that side's presses (the other side's gets a hint, its held B or Esc still cancels). A
   profile holds both sides, so choosing or saving one on either page concerns both; the right panel says so. The four actions the
@@ -322,6 +328,6 @@ PauseMenu             Resume | Restart | (free flight: Change ship, three encoun
 ```
 
 A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
-all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text stops at the window's height and is set smaller there (`ObjectivesPanel.set_fit_content(fit,
+all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text stops at the window's height and scrolls there (`ObjectivesPanel.set_fit_content(fit,
 max_height)`). `MenuFrame.detail_text()` still returns the page's own text for tests and the console. The options list is as tall as its buttons (its scroll container stops scrolling) unless the window cannot hold it. The UI is
 not scaled with the window (no stretch mode), so at 4K a compact menu is small at the top left, as every menu already was.

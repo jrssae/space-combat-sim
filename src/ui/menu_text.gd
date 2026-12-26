@@ -32,15 +32,6 @@ static func apply(px: int) -> void:
 		theme.set_font_size(&"font_size", variation, px + STEPS[variation])
 
 
-## A theme of type sizes alone for body text of `px`, for a box that cannot hold the menus' own.
-static func sizes(px: int) -> Theme:
-	var out := Theme.new()
-	out.set_font_size(&"font_size", &"Label", px)
-	for variation: StringName in STEPS:
-		out.set_font_size(&"font_size", variation, px + STEPS[variation])
-	return out
-
-
 static func _on_setting_changed(key: StringName, _value: Variant) -> void:
 	if key == SETTING:
 		apply(body_px())

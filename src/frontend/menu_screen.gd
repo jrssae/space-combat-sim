@@ -126,6 +126,11 @@ func takes_wheel() -> bool:
 	return true
 
 
+## The keys that scroll the right panel's text on this page, as its hint names them.
+func text_keys() -> String:
+	return ObjectivesPanel.PAGE_KEYS
+
+
 ## The option that has the focus now, or null when it is elsewhere.
 func focused_option() -> Control:
 	var holder: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null

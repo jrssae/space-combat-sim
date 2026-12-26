@@ -8,7 +8,8 @@ extends Control
 ## nothing from a running mission: `bindings_source` for the diagram, `objectives_source` and `request_source` for the right
 ## panel. A page can put its own content on the right (`MenuScreen.info`), as the mission list does with a briefing.
 ## Held directions repeat (`MenuRepeat`), and a wheel notch over the options steps the rows as the D-pad does; the walk wraps
-## at both ends (`MenuScreen.link_rows`, Q177).
+## at both ends (`MenuScreen.link_rows`, Q177). A text too long for the right panel scrolls by the pad's right stick, the wheel over
+## the panel, and Page Up and Page Down, or with Shift where the page has a use of its own for them (`MenuScreen.text_keys`).
 
 const SettingsScript := preload("res://src/autoload/settings.gd")
 const SOUND_BACK: StringName = &"ui_back"
@@ -31,6 +32,10 @@ const BOX_GAP: float = 16.0
 const PANEL_PAD_X: float = 36.0
 const PANEL_PAD_Y: float = 28.0
 
+## The right stick held full scrolls the right panel's text this fast, px/s, and a wheel notch by this many lines.
+const TEXT_SCROLL_SPEED: float = 900.0
+const TEXT_NOTCH_LINES: float = 3.0
+
 ## The root page asked to go back: the pause menu resumes, the front end ignores it.
 signal closed
 
@@ -50,6 +55,7 @@ var _presses: PadPresses = PadPresses.new()
 ## Held up/down/left/right keep moving the highlight (M10-T98).
 var _repeat: MenuRepeat = MenuRepeat.new()
 var _injecting: bool = false
+var _text_stick: Dictionary[int, float] = {}  # pad -> how far its right stick is pushed down (up: negative), past the deadzone
 
 @onready var _title: Label = %Title
 @onready var _host: VBoxContainer = %Host
@@ -90,6 +96,9 @@ func _input(event: InputEvent) -> void:
 		_pad.set_pressed(_presses.widgets())
 	if _injecting:
 		return
+	if _scroll_text(event):
+		get_viewport().set_input_as_handled()
+		return
 	var notch: StringName = _wheel_step(event)
 	if not notch.is_empty():
 		get_viewport().set_input_as_handled()  # the list scrolls with the focus, not on its own
@@ -98,17 +107,54 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+# The keys come here after the page, which may have a use for them.
+func _unhandled_input(event: InputEvent) -> void:
+	if _pages.is_empty() or not is_visible_in_tree() or not _objectives.can_scroll() or not _focus_in_frame():
+		return
+	for by: int in [-1, 1]:
+		if event is InputEventKey and event.is_action_pressed(&"ui_page_up" if by < 0 else &"ui_page_down", true):
+			_objectives.scroll_page(by)
+			get_viewport().set_input_as_handled()
+
+
+# The right panel's text by the right stick, which is followed here and moves it in `_process`, and by the wheel over the
+# panel. True for a wheel notch it took.
+func _scroll_text(event: InputEvent) -> bool:
+	var motion := event as InputEventJoypadMotion
+	if motion != null and motion.axis == JOY_AXIS_RIGHT_Y:
+		var deadzone: float = float(Settings.get_value(&"stick_deadzone"))
+		var pushed: float = clampf((absf(motion.axis_value) - deadzone) / (1.0 - deadzone), 0.0, 1.0)
+		_text_stick[motion.device] = signf(motion.axis_value) * pushed
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed or not button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		return false
+	if not _objectives.can_scroll() or not _right_panel.is_visible_in_tree() or not _focus_in_frame() or _popup_open() \
+			or not current_page().takes_wheel():
+		return false
+	var local := _right_panel.make_input_local(button) as InputEventMouseButton
+	if not Rect2(Vector2.ZERO, _right_panel.size).has_point(local.position):
+		return false
+	_objectives.scroll_lines(-TEXT_NOTCH_LINES if button.button_index == MOUSE_BUTTON_WHEEL_UP else TEXT_NOTCH_LINES)
+	return true
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED and is_node_ready():
 		_apply_layout.call_deferred()  # the type size changed: what fits did too
 		_pad.queue_redraw()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_repeat.clear()  # a release that happens in another window never arrives
+		_text_stick.clear()
 
 
 func _process(delta: float) -> void:
 	if _pages.is_empty() or not is_visible_in_tree():
 		return
+	if not current_page().takes_wheel():
+		_text_stick.clear()  # a page waiting for a press swallows the stick's release
+	if _focus_in_frame():
+		for pad: int in _text_stick:
+			_objectives.scroll_by(_text_stick[pad] * TEXT_SCROLL_SPEED * delta)
 	var direction: StringName = _repeat.active()
 	for i: int in _repeat.advance(delta):
 		if not _focus_in_frame():
@@ -203,6 +249,7 @@ func go_back() -> bool:
 	_drop(_pages.pop_back())
 	var below: MenuScreen = _pages.back()
 	below.visible = true
+	_objectives.scroll_to_top()
 	_title.text = below.title
 	_lit_actions.clear()
 	_apply_layout()
@@ -266,6 +313,7 @@ func refresh_legend() -> void:
 
 func refresh_panel() -> void:
 	if _objectives != null:
+		_objectives.scroll_keys = current_page().text_keys() if current_page() != null else ObjectivesPanel.PAGE_KEYS
 		_objectives.show_content(right_content())
 	if _detail != null:
 		_detail.text = detail_text()
@@ -316,6 +364,7 @@ func _show_page(page: MenuScreen) -> void:
 		next.cancel_ignores_keys = page.cancel_ignores_keys  # the pause menu's Esc is one edge, whatever the depth
 		push_screen(next))
 	_lit_actions.clear()
+	_objectives.scroll_to_top()
 	_host.add_child(page)
 	_title.text = page.title
 	_apply_layout()
@@ -430,6 +479,7 @@ func _drop(page: MenuScreen) -> void:
 func _forget_presses() -> void:
 	_presses.clear()
 	_repeat.clear()
+	_text_stick.clear()
 	if _pad != null:
 		_pad.set_pressed([])
 

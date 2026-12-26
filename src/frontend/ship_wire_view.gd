@@ -53,11 +53,6 @@ func fit_height(room: float) -> void:
 	_size_up()
 
 
-## How much taller than its smallest it is.
-func grown() -> float:
-	return custom_minimum_size.y - MIN_SIZE.y
-
-
 # As tall as its rule says, given its width and the hull.
 func _size_up() -> void:
 	var most: float = minf(_page_height() * PAGE_SHARE, _room)

@@ -10,12 +10,15 @@ const WINDOWS: Array[Vector2] = [Vector2(1280, 720), Vector2(1920, 1080)]
 const OBJECTIVES: Array[Dictionary] = [
 	{"id": &"a", "text": "Escort the freighter to the jump gate", "primary": true, "state": &"active"},
 	{"id": &"b", "text": "Bring every wingman home", "primary": false, "state": &"active"}]
+## A text that scrolls shows at least this many lines at once.
+const LEAST_LINES: float = 3.0
 ## One of each kind and the ones with the longest text.
 const SHIPS: Array[StringName] = [&"starfury_aurora", &"drakh_carrier", &"raider_fighter", &"ea_explorer", &"shadow_battlecrab"]
 
 var game: RecordingGame
 var _saved: Variant = null
 var _problems: PackedStringArray = []
+var _scrolled: int = 0  # pages whose right panel scrolled
 
 
 func before_each() -> void:
@@ -96,16 +99,34 @@ func _check_texts(at: Node, box: Control, what: String) -> void:
 		_check_texts(control, box, what)
 
 
-# The right panel shows all of its text; the options may scroll, with the focused one in full view.
+# The right panel shows all of its text in the size that was set, or scrolls it under what stands still, with a bar and a line that
+# says how; the options may scroll, with the focused one in full view.
 func _check_scrolls(frame: MenuFrame, what: String) -> void:
 	var panel: ObjectivesPanel = frame.objectives_panel()
 	if panel.is_visible_in_tree():
-		_expect(panel.content_height() <= panel.scroll_container().size.y + 1.0, what,
-				"the right panel's text is cut: %d of %d px" % [panel.scroll_container().size.y, panel.content_height()])
+		var area: Rect2 = panel.scroll_container().get_global_rect()
+		var box: Rect2 = (panel.get_parent() as Control).get_global_rect()
+		var longer: bool = panel.content_height() > area.size.y + 1.0
+		_expect(longer == panel.can_scroll(), what, "%d px of text in %d px, scrolls: %s" % [panel.content_height(), area.size.y, panel.can_scroll()])
+		_expect(panel.can_scroll() == panel.hint().visible and panel.can_scroll() == panel.bar().visible, what, "the bar and the hint show with it")
+		for part: Control in [panel.pinned(), panel.scroll_container(), panel.hint(), panel.bar()] as Array[Control]:
+			if part.is_visible_in_tree():
+				_expect(box.encloses(part.get_global_rect()), what, "%s leaves the right box: %s in %s" % [part, part.get_global_rect(), box])
+		if longer:
+			_scrolled += 1
+			_expect(area.size.y >= LEAST_LINES * _line_height(panel), what, "only %d px of the text show" % area.size.y)
+		for label: Node in panel.scroll_container().find_children("*", "Label", true, false):
+			var variation: StringName = (label as Label).theme_type_variation
+			_expect((label as Label).get_theme_font_size(&"font_size") == MenuText.body_px() + int(MenuText.STEPS.get(variation, 0)), what,
+					"\"%s\" is %d px" % [(label as Label).text.left(30), (label as Label).get_theme_font_size(&"font_size")])
 	var scroll := frame.get_node("%Scroll") as Control
 	var focused: Control = frame.current_page().focused_option()
 	if focused != null and scroll.is_ancestor_of(focused):
 		_expect(scroll.get_global_rect().grow(1.0).encloses(focused.get_global_rect()), what, "the focused option is cut")
+
+
+func _line_height(panel: ObjectivesPanel) -> float:
+	return panel.get_theme_font(&"font", &"Label").get_height(panel.get_theme_font_size(&"font_size", &"Label"))
 
 
 func _expect(holds: bool, what: String, problem: String) -> void:
@@ -170,6 +191,7 @@ func _walk_front_end(window: Vector2) -> void:
 
 func test_the_front_ends_pages_show_all_their_text_in_a_small_window() -> void:
 	await _walk_front_end(WINDOWS[0])
+	assert_gt(_scrolled, 0, "some of them scroll")
 	_report()
 
 
@@ -216,7 +238,7 @@ func test_the_pause_menu_and_the_debrief_show_all_their_text() -> void:
 	_report()
 
 
-func test_a_ships_text_keeps_the_size_that_was_set_in_full_hd_and_most_of_it_in_a_small_window() -> void:
+func test_every_ships_text_fits_or_scrolls_in_the_size_that_was_set() -> void:
 	Settings.set_value(MenuText.SETTING, 24)
 	for window: Vector2 in WINDOWS:
 		var frame: MenuFrame = (load("res://src/frontend/menu_frame.tscn") as PackedScene).instantiate() as MenuFrame
@@ -226,10 +248,15 @@ func test_a_ships_text_keeps_the_size_that_was_set_in_full_hd_and_most_of_it_in_
 		page.setup_free_flight()
 		frame.set_root(page)
 		var list: ShipListScreen = page.open_ship_list()
+		_scrolled = 0
 		for ship: StringName in list.model.ships():
 			list.button_of(ship).grab_focus()
 			await wait_process_frames(3)
-			assert_gte(frame.objectives_panel().text_px(), 24 if window == WINDOWS[1] else 19, "%s's text in %s" % [ship, window])
+			_check_scrolls(frame, "%s in %s" % [ship, window])
+		gut.p("%d of %d ships' texts scroll in %s" % [_scrolled, list.model.ships().size(), window])
+		if window == WINDOWS[1]:
+			assert_eq(_scrolled, 0, "none in full HD")
+	_report()
 
 
 # --- The setting ------------------------------------------------------------------------------------------------------

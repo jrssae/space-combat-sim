@@ -224,7 +224,7 @@ func test_a_long_description_stops_at_the_window_and_scrolls() -> void:
 	var scroll: ScrollContainer = frame.objectives_panel().scroll_container()
 	assert_almost_eq(box.end.y, window.y - MARGIN_BOTTOM, 2.0, "the box takes the height the window allows")
 	assert_almost_eq(box.position.y, MARGIN_TOP, 1.0)
-	assert_eq(scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_AUTO)
+	assert_true(frame.objectives_panel().can_scroll())
 	var content: float = frame.objectives_panel().content_height()
 	assert_gt(content, scroll.size.y, "the text is longer than the box")
 	assert_gte(scroll.get_v_scroll_bar().max_value, content - 1.0, "every line can be scrolled to, none is clipped")

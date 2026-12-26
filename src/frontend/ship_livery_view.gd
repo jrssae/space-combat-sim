@@ -75,11 +75,6 @@ func fit_height(room: float) -> void:
 	wire.fit_height(room - (get_combined_minimum_size().y - _views.get_combined_minimum_size().y))
 
 
-## How much taller than at their smallest the pictures are.
-func grown() -> float:
-	return wire.grown()
-
-
 ## The livery's name as shown, "" for a ship with no choice.
 func livery_name() -> String:
 	return _name.text
