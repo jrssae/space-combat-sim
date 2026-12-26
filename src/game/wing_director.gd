@@ -483,7 +483,6 @@ func _physics_process(delta: float) -> void:
 		refresh(wing)
 
 
-## Drops the members that are down and briefs the others (see the class notes). Runs every tick; public for the tests.
 ## The player is back after its death (M8-T17; maintainer, 2026-11-20: they fly back, no teleport): its wing drops whatever it
 ## was doing for the player (a jump's break-off) and is briefed under its order again, so its wingmen fly back to their slots
 ## round the respawned player as formation flies them (far off at the profile's cruise plus `FormationState`'s far extra,
@@ -495,6 +494,7 @@ func regroup(wing: Wing) -> void:
 	refresh(wing)
 
 
+## Drops the members that are down and briefs the others (see the class notes). Runs every tick; public for the tests.
 func refresh(wing: Wing) -> void:
 	var shot_down: bool = false
 	for member: Combatant in wing.members():

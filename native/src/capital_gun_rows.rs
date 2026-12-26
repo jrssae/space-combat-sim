@@ -28,7 +28,8 @@ use crate::v3::{add, normalized, xform};
 
 /// Numbers a weapon packs into for `add_mount`: launcher, role (3: an interceptor battery), damage, barrels, burst shots,
 /// burst spacing (s), cycle (s), speed (m/s), range (m), lifetime (s), hit radius (m), spread (deg), traverse (deg/s),
-/// elevation (deg/s), nav gain, turn (rad/s), warhead, look, toughness (the pulses one of its shots takes, Q81).
+/// elevation (deg/s), nav gain, turn (rad/s), warhead, look, toughness (the pulses one of its shots takes, Q81), and for a round
+/// that speeds up its launch speed (m/s), how long until full speed (s, 0: none) and its turn at launch (rad/s).
 pub(crate) const SPEC_LEN: usize = 22;
 
 /// Every capital's gun turrets and launchers as rows with no node, stepped once a tick over the core's rows. Never calls

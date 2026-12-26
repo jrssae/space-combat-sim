@@ -236,8 +236,6 @@ static func current() -> SimCore:
 	return _current if _current != null and is_instance_valid(_current) else null
 
 
-## A ship's selection changed (`TargetingController` says so on every change): the latest core notes it for its selection
-## column and its selection check (M4-T35).
 ## A body moved by script after the tick's first sync (a nav buoy's drift): its row is read again before the late systems.
 static func touch_moved(body: Node) -> void:
 	var sim: SimCore = current()
@@ -245,6 +243,8 @@ static func touch_moved(body: Node) -> void:
 		sim.touch(body)
 
 
+## A ship's selection changed (`TargetingController` says so on every change): the latest core notes it for its selection
+## column and its selection check (M4-T35).
 static func note_selection_changed(body_id: int, selected_id: int) -> void:
 	if _current != null and is_instance_valid(_current) and _current.core != null:
 		_current.core.note_selection(body_id, selected_id)

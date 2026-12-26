@@ -26,6 +26,7 @@ use locked_ahead::{fire_crossing, hidden, segment_distance};
 /// A weapon's role (`loadouts.json`): anti-fighter, dual, anti-capital, and point defence (an interceptor battery, M10-T13: it
 /// never fires at a ship; `capital_intercepts` steps it).
 pub const ROLE_AF: u8 = 0;
+#[cfg(test)] // a rank treats every other role as this one
 pub const ROLE_DUAL: u8 = 1;
 pub const ROLE_AC: u8 = 2;
 pub const ROLE_PD: u8 = 3;
@@ -775,8 +776,7 @@ fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 
     let off_class = match m.spec.role {
         ROLE_AF => capital,
         ROLE_AC => !capital,
-        ROLE_DUAL => false,
-        _ => false,
+        _ => false, // a gun for both has no off class
     };
     let disabled = rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) != 0;
     let shared = m.spread && taken.contains(&rows.body_ids[j]);
