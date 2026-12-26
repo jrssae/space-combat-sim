@@ -111,13 +111,14 @@ func test_a_drazi_patrol_stops_a_freighter_and_lets_it_go() -> void:
 	await _hear(90.0, func() -> bool: return _heard("Stop your engines"))
 	assert_true(_heard("Stop your engines"), "\n".join(_said))
 	var freighter: Ship = _group(1).live_craft()[0].ship
-	await _hear(40.0)
-	assert_lt((TierDirector.flying_velocity(freighter) - main.world.rest_velocity()).length(), 12.0, "it has stopped")
+	var speed := func() -> float: return (TierDirector.flying_velocity(freighter) - main.world.rest_velocity()).length()
+	await _hear(110.0, func() -> bool: return speed.call() < 5.0)  # it brakes with all its cargo aboard
+	assert_lt(speed.call() as float, 5.0, "it has stopped")
 	await _hear(240.0, func() -> bool: return _heard("You may proceed"))
 	assert_true(_heard("You may proceed"), "\n".join(_said))
 	assert_lt(TierDirector.flying_position(freighter).distance_to(_group(0).capitals[0].global_position), 6000.0, "looked at from close by")
 	await _hear(25.0)
-	assert_gt((TierDirector.flying_velocity(freighter) - main.world.rest_velocity()).length(), 20.0, "it flies on")
+	assert_gt(speed.call() as float, 20.0, "it flies on")
 	var patrol: CapitalShip = _group(0).capitals[0]
 	await _hear(60.0, func() -> bool: return _capital().phase == CapitalEncounters.Phase.LEAVING)
 	assert_eq(_capital().phase, CapitalEncounters.Phase.LEAVING, "and the patrol goes")
