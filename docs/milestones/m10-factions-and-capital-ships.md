@@ -90,7 +90,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T65](m10/T65.md) | E | Subsystems targeted by kind (Q60, Q72) | T18 | Opus | done |
 | [T66](m10/T66.md) | A | Fidelity checks: slice sweeps, front-face depth maps, STL against STL and screenshot sheets (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
 | [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | not needed (superseded by T167) |
-| [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | in progress |
+| [T68](m10/T68.md) | A | Omega on the new kit (Q63) | T66 | Fable | done |
 | [T69](m10/T69.md) | F | The small EA craft re-sized (Q65) | T55, T57 | Sonnet | done |
 | [T70](m10/T70.md) | E | Clearance: the resized EA craft through B5's main docking bay (crew shuttle, Kestrel, tender) | T69 | Sonnet | done |
 | [T71](m10/T71.md) | F | Re-size the Panama to 20 m tall (Q66), with its data, docks, and routes | T69 | Opus | done |
@@ -103,7 +103,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T78](m10/T78.md) | E | The target box's wireframe for every ship (Q74, Q120) | T65, T18 | Opus | in progress |
 | [T79](m10/T79.md) | A | The Starfury cockpit's flicker (Q74): overlapping faces found and set apart | - | Opus | done |
 | [T80](m10/T80.md) | G | ITF review (Q75) | - | Sonnet | done |
-| [T81](m10/T81.md) | A | Red lamps on the Omega's bay posts (Q75, Q253) | T67, T68 | Opus | in progress |
+| [T81](m10/T81.md) | A | Red lamps on the Omega's bay posts (Q75, Q253) | T67, T68 | Opus | done |
 | [T82](m10/T82.md) | A | Babylon 5 at its full size: the wide cylinder 5 miles (Q75, replaced 2026-12-14) | - | Opus | not needed (superseded by T141) |
 | [T83](m10/T83.md) | G | Godot 4.8 evaluation (Q75) | - | Opus | not needed (Godot 4.8 adopted by M9.6) |
 | [T84](m10/T84.md) | A | Hyperion follow-up (Q75) | T22 | Opus | not needed (built in T22) |
@@ -150,7 +150,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T35](m10/T35.md) | F | Shadow battlecrab | T06, T19, T62 | Fable | done |
 | [T36](m10/T36.md) | F | Vorlon transport, 100 m, with its petals (Q49, Q215) | T06, T19, T62 | Fable | done |
 | [T37](m10/T37.md) | F | Drakh carrier | T06, T19, T62 | Fable | done |
-| [T38](m10/T38.md) | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | in progress |
+| [T38](m10/T38.md) | F | Narn Frazi and Centauri Sentri fighters | T61, T03, T62 | Fable | done |
 | [T39](m10/T39.md) | F | Minbari Nial and Drazi Sky Serpent fighters | T38, T06 | Opus | done |
 | [T91](m10/T91.md) | F | The faction fighter recipe: `docs/howto-faction-fighter.md`, and the balance harnesses moved into the repo | T38, T39 | Sonnet | done |
 | [T92](m10/T92.md) | G | Ship line-up regrouped by faction, civilians then military | T64 | Sonnet | done |
@@ -158,21 +158,21 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T94](m10/T94.md) | F | Sky Serpent mesh thinned to 15 000 triangles or fewer | T93 | Opus | done |
 | [T95](m10/T95.md) | F | Frazi repainted from its own stills (Q114): the paint reading confirmed with the maintainer first, then applied | T38, T91 | Opus | done |
 | [T96](m10/T96.md) | F | Sky Serpent lightened toward grey (Q114) | T93, T94 | Sonnet | done |
-| [T97](m10/T97.md) | F | Civilian hulls rebuilt to the fighter recipe | T57, T58, T53 | Fable | in progress |
+| [T97](m10/T97.md) | F | Civilian hulls rebuilt to the fighter recipe | T57, T58, T53 | Fable | done |
 | [T98](m10/T98.md) | G | Ship choice in free flight (Q116): a ship row with a turning wireframe, and `Change ship` in the pause menu | T57, T91 | Opus | done |
 | [T99](m10/T99.md) | A | The capital-ship recipe (Q117): `docs/howto-capital-ship.md`, and a generic fidelity harness | T68, T91, T98 | Opus | done |
 | [T100](m10/T100.md) | G | Every civilian and fighter flyable in free flight (Q119): the list grows to every such hull, each checked in a test | T98 | Opus | done |
 | [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside it and loads or unloads by holding X | T100 | Opus | done |
 | [T102](m10/T102.md) | F | Existing fighters reviewed to the fighter recipe | T91, T97 | Opus | done |
-| [T103](m10/T103.md) | F | Cockpit views for every fighter and small civilian vessel (Q253) | T100, T97 | Opus | in progress |
+| [T103](m10/T103.md) | F | Cockpit views for every fighter and small civilian vessel (Q253) | T100, T97 | Opus | done |
 | [T104](m10/T104.md) | G | Left-hand keyboard remap (Q125), with tutorial hints, docs, and the parity table | T100 | Opus | done |
-| [T105](m10/T105.md) | E | Capital drums turned by the native core | T68, T16, T85 | Opus | in progress |
+| [T105](m10/T105.md) | E | Capital drums turned by the native core | T68, T16, T85 | Opus | done |
 | [T106](m10/T106.md) | G | Livery colours converted once (Q125 follow-up) | T97 | Opus | done |
-| [T107](m10/T107.md) | G | Livery choice and ship descriptions in the ship list | T98, T100, T106 | Opus | in progress |
+| [T107](m10/T107.md) | G | Livery choice and ship descriptions in the ship list | T98, T100, T106 | Opus | done |
 | [T108](m10/T108.md) | G | Engine plumes on every flyable hull, sized from each nozzle's own radius | T97, T100 | Opus | done |
 | [T109](m10/T109.md) | G | Names for Earth's civilian ships | T97, T101 | Opus | done |
 | [T110](m10/T110.md) | G | A free camera under the autopilot | T100, T101 | Opus | done |
-| [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | in progress |
+| [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | done |
 | [T112](m10/T112.md) | E | Fleeing civilians stop short of a station | T100 | Opus | in progress |
 | [T113](m10/T113.md) | - | Shorter test times (moved from M9-T32) | M9's merge into `m10` | Opus | done |
 | [T114](m10/T114.md) | F | Minbari Nial rebuilt against its new reference | T39, T91 | Opus | done |
@@ -191,13 +191,13 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T127](m10/T127.md) | - | Milestone files restructured: decisions in their own file, the task table as the linked index | - | Opus | done |
 | [T128](m10/T128.md) | G | Friend or foe by shape on the contact display; stations as rectangles; colors by category only | T80 | Opus | in progress |
 | [T129](m10/T129.md) | F | Aurora Starfury rebuilt to the fighter recipe | T91, T102 | Opus | done |
-| [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | in progress |
+| [T130](m10/T130.md) | F | Delta-V raider rebuilt to the fighter recipe | T91, T102 | Opus | done |
 | [T131](m10/T131.md) | A | Several far meshes per hull: where each switch pays, every hull class | T125, T89 | Opus | done |
 | [T132](m10/T132.md) | - | Research: dynamic model detail reduction, Team Fortress 2 style | - | Opus | done |
-| [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | in progress |
-| [T134](m10/T134.md) | A | A nearer far level for the Omega: far meshes become a list of levels | T131, T125 | Opus | in progress |
+| [T133](m10/T133.md) | A | The Asimov's far mesh (heavier than its hull) fixed, and far tier capitals drawing their far mesh | T131, T125 | Opus | done |
+| [T134](m10/T134.md) | A | A nearer far level for the Omega: far meshes become a list of levels | T131, T125 | Opus | done |
 | [T135](m10/T135.md) | A | Far-mesh cleanups: Saturn 8 and 4 far meshes, the crew shuttle's missing LODs, the far grid scaled to the hull | T131 | Sonnet | done |
-| [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen (camera FOV and output height), not fixed distance | T132, T125 | Opus | in progress |
+| [T136](m10/T136.md) | A | Far-mesh swaps scaled by size on screen (camera FOV and output height), not fixed distance | T132, T125 | Opus | done |
 | [T137](m10/T137.md) | A | A "Model detail" setting: far ranges and the mesh LOD threshold, measured on the M1 Mac | T136 | Sonnet | not needed (moved to M10.5) |
 | [T138](m10/T138.md) | G | Test scenarios split from the missions into a "Test scenarios" menu | - | Sonnet | done |
 | [T139](m10/T139.md) | A | Babylon 5's source model in git: Chris Kuhn's CC0 FBX under Git LFS, built in CI; `m10-b5-ref` merged | T126 | Sonnet | done |
@@ -205,7 +205,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T141](m10/T141.md) | A | Babylon 5 is the reference model: the default, scenarios and traffic at its size; the old stations removed | T140 | Opus | done |
 | [T142](m10/T142.md) | A | Floods and lamps on the reference Babylon 5, matched to the lighting references | T139 | Opus | done |
 | [T143](m10/T143.md) | A | Colours of the reference Babylon 5 from the T24 references: brightness, the blue | T142 | Opus | done |
-| [T144](m10/T144.md) | A | Far meshes (20 km first) and video memory of the reference Babylon 5 | T141, T125, T131, T150 | Opus | in progress |
+| [T144](m10/T144.md) | A | Far meshes (20 km first) and video memory of the reference Babylon 5 | T141, T125, T131, T150 | Opus | done |
 | [T145](m10/T145.md) | G | Agent waits that cannot hang: `ci_wait.sh`, a hold limit in `godot_lock.sh`, renders that fail fast | - | Sonnet | done |
 | [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | done |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar: two GPU runs at once, `--gpu-index` from the lock, measured with sensors | T145 | Sonnet | done |
@@ -258,7 +258,7 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T194](m10/T194.md) | A | Fixed guns aim at a solid part of the target, not at the gaps of an open hull (Q288) | T22 | Opus | in progress |
 | [T200](m10/T200.md) | F | No blur for a moment after a camera cut (Q289) | - | Opus | in progress |
 | [T201](m10/T201.md) | A | AI capitals steer round stations | T154, T187 | Opus | in progress |
-| [T202](m10/T202.md) | A | Capitals' own shadows (Q295, Q412) | - | Opus | in progress |
+| [T202](m10/T202.md) | A | Capitals' own shadows (Q295, Q412) | - | Opus | done |
 | [T203](m10/T203.md) | A | Allied capitals keep apart (Q304) | T201 | Opus | in progress |
 | [T204](m10/T204.md) | A | A beaten capital retreats, then jumps; a limit on own jump points (Q305) | T201, T203 | Opus | in progress |
 | [T205](m10/T205.md) | A | Near shots, beams and blasts hit a far ship's drum (Q312) | T105 | Opus | done |
@@ -284,19 +284,19 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T225](m10/T225.md) | A | Fighters coming home are not swept together when their carrier turns hard | T218, T220 | Opus | in progress |
 | [T226](m10/T226.md) | A | No jump point opens inside an asteroid field (Q390) | T154, T221 | Opus | in progress |
 | [T227](m10/T227.md) | A | Warships in gun range keep their bow on target (Q386) | T194, T210 | Opus | in progress |
-| [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | in progress |
+| [T228](m10/T228.md) | A | Ships keep their paint seen from the cockpit (Q402) | T93 | Opus | done |
 | [T229](m10/T229.md) | F | White Star's docking collar, Flyer's lock (Q411) | T33 | Opus | in progress |
 | [T230](m10/T230.md) | A | Flown ships: guns cross at one point, no thrust without engines, handling of four ships (Q413, Q414) | T210, T211 | Opus | in progress |
-| [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | in progress |
-| [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | in progress |
+| [T231](m10/T231.md) | F | Omega's paint reviewed, its turrets finer; the Nova's midship guns turn (Q415) | T68, T167 | Opus | done |
+| [T232](m10/T232.md) | F | Panama and Skylark: no panel see-through from below (Q416) | T51, T97 | Opus | done |
 | [T233](m10/T233.md) | A | Babylon 5's guns fire at hostile capitals (Q421) | T45 | Opus | in progress |
 | [T234](m10/T234.md) | A | The battlecrab's collapser as a weapon mode (Q427) | T185 | Opus | in progress |
 | [T235](m10/T235.md) | A | Hostile vessels attack Babylon 5, its defense grid once hit by it (Q437) | T233 | Opus | in progress |
 | [T236](m10/T236.md) | A | Vorlon ships: tap to fire, hold to shield; bow first in a fight (Q443) | T36, T42, T60 | Opus | in progress |
 | [T237](m10/T237.md) | A | Raiders disarm and stop a ship instead of destroying it (Q464, Q465) | T90, T235 | Opus | in progress |
 | [T238](m10/T238.md) | A | Sparkles and white light at the seams, checked on every ship (Q467) | T232 | Opus | in progress |
-| [T239](m10/T239.md) | A | The name lamps light the names: Omega, Nova, Warlock (Q466) | T231, T24 | Opus | in progress |
-| [T240](m10/T240.md) | A | The ship line-up in even rows behind its beacons (Q468) | T92 | Opus | in progress |
+| [T239](m10/T239.md) | A | The name lamps light the names: Omega, Nova, Warlock (Q466) | T231, T24 | Opus | done |
+| [T240](m10/T240.md) | A | The ship line-up in even rows behind its beacons (Q468) | T92 | Opus | done |
 | [T241](m10/T241.md) | A | Flying through jump points: center, burst out, deadly walls (Q471) | T236 | Opus | in progress |
 | [T242](m10/T242.md) | A | Big ships handle by their size (Q472) | T210 | Opus | in progress |
 | [T243](m10/T243.md) | A | Capital guns' rate of fire, single missiles, dropped mines (Q473) | T168 | Opus | in progress |
@@ -328,16 +328,17 @@ The table is in [m10/acceptance.md](m10/acceptance.md).
 | [T269](m10/T269.md) | A | Brakes, turn rates, the Warlock's beams, the G'Quan's guns | T242, T90 | Opus | not started |
 | [T270](m10/T270.md) | A | Fleets on their way in and guns mind civilians | T253 | Opus | not started |
 | [T271](m10/T271.md) | A | Cargo weighs something | T257, T261 | Opus | not started |
+| [T272](m10/T272.md) | A | Shoot at a ship, and it and its allies remember it | T245 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |
 | [T50](m10/T50.md) | F | EA Thunderbolt fighter, fully working (Q256) | T01, T62 | Fable | done |
-| [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | in progress |
+| [T51](m10/T51.md) | F | EA Panama class, civilian cargo vessel | T19, T62 | Fable | done |
 | [T52](m10/T52.md) | F | EA Explorer class | T19, T62 | Fable | done |
 | [T53](m10/T53.md) | F | EA Asimov liner (Q84); liners in free-flight traffic (Q85) | T19, T62 | Fable | done |
 | T54 | F | not needed: reference removed by the maintainer, 2026-11-20 | - | - | not needed |
 | [T55](m10/T55.md) | F | EA construction tender | T19, T62 | Fable | done |
-| [T56](m10/T56.md) | F | EA mining transport (Q43), a variant of T53 | T53 | Fable | in progress |
+| [T56](m10/T56.md) | F | EA mining transport (Q43), a variant of T53 | T53 | Fable | done |
 | [T57](m10/T57.md) | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
 | [T58](m10/T58.md) | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
 | [T59](m10/T59.md) | F | Drazi Warbird (was Firehawk, Q259) | T19, T62 | Fable | done |
