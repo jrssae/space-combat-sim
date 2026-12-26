@@ -325,6 +325,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T246](m10/T246.md) | A | Fighters and turning drums: no flying into big hulls | T130 | Opus | in progress |
 | [T247](m10/T247.md) | A | Small ships at the jump gate stop bumping | T245 | Opus | in progress |
 | [T248](m10/T248.md) | A | Review: hangar stands and lost docking collars | T229 | Opus | in progress |
+| [T249](m10/T249.md) | - | CI imports the textures once for all its jobs | T229 | controller | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |
@@ -334,14 +335,14 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T53](m10/T53.md) | F | EA Asimov liner (Q84); liners in free-flight traffic (Q85) | T19, T62 | Fable | in progress |
 | T54 | F | not needed: reference removed by the maintainer, 2026-11-20 | - | - | not needed |
 | [T55](m10/T55.md) | F | EA construction tender | T19, T62 | Fable | done |
-| [T56](m10/T56.md) | F | EA mining transport (Q43): the mining variant of T53's generator | T53 | Fable | in progress |
+| [T56](m10/T56.md) | F | EA mining transport (Q43), a variant of T53 | T53 | Fable | in progress |
 | [T57](m10/T57.md) | F | EA shuttle and EA atmospheric shuttle | T01, T62 | Fable | done |
 | [T58](m10/T58.md) | F | Centauri shuttle and Minbari Flyer | T57, T06 | Fable | done |
 | [T59](m10/T59.md) | F | Drazi Warbird (was Firehawk, Q259) | T19, T62 | Fable | in progress |
 | [T60](m10/T60.md) | F | Vorlon heavy cruiser, 1 528 m (Q49) | T06, T19, T36 | Fable | in progress |
-| [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game, as T04 settled them | T04, T35, T36, T28 | Opus | in progress |
+| [T43](m10/T43.md) | G | The Shadow, Vorlon and Minbari mechanics in the game | T04, T35, T36, T28 | Opus | in progress |
 | [T44](m10/T44.md) | G | Sounds (Q24), the ancients' voices included | T12, T13, T11 | Sonnet | in progress |
-| [T45](m10/T45.md) | G | The bench on real hulls: the stand-ins and their counters removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | in progress |
+| [T45](m10/T45.md) | G | The bench on real hulls, stand-ins removed (L11); measured in M10.5 (Q306) | T85, T14, T15, T17, the hulls | Opus | in progress |
 | [T46](m10/T46.md) | G | The fleet sandbox, capital encounters and minefields by data | T17, T15, the hulls | Opus | in progress |
 | [T47](m10/T47.md) | - | Performance and the GPU check | T45, T46 | Opus | not needed (moved to M10.5, Q306) |
 | [T90](m10/T90.md) | G | Balance testing and adjustment | tracks A and F, T86, T43, T45, T46, T203, T204 | Opus | in progress |
