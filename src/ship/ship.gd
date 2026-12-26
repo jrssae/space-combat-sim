@@ -58,6 +58,9 @@ var _track_rate_w: Vector3 = Vector3.ZERO
 var _interior_visible: bool = false
 # Whether the ship is drawn as a far dot.
 var _far_dot: bool = false
+var _hull_volumes: Damageable = null  # its hull, for `bounding_radius`
+## How often `bounding_radius` had to look its hull up (a readout for the tests).
+var hull_lookups: int = 0
 # The hull's meshes, livery and cabin lamp.
 var _looks: ShipLooks = ShipLooks.new()
 ## Inside a station (M7-T62: in the docking bay's black void): it flies on, but is unavailable to everyone else, off the radar and
@@ -453,8 +456,11 @@ func is_far_dot() -> bool:
 
 ## The radius of a sphere that holds the hull, m (its hit volumes' bound, 10 m before the hull is built).
 func bounding_radius() -> float:
-	var damageable: Damageable = Damageable.of(self)
-	return damageable.bounding_radius if damageable != null and damageable.bounding_radius > 0.0 else 10.0
+	# The hull is looked up once; the radius is read off it each time, so it follows every change of the hit volumes.
+	if not is_instance_valid(_hull_volumes) or _hull_volumes.get_parent() != self:
+		_hull_volumes = Damageable.of(self)
+		hull_lookups += 1
+	return _hull_volumes.bounding_radius if _hull_volumes != null and _hull_volumes.bounding_radius > 0.0 else 10.0
 
 
 ## The name other ships read on this one's targeting marker.

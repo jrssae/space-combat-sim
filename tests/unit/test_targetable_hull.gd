@@ -80,3 +80,32 @@ func test_a_targetable_out_of_the_tree_looks_its_hull_up_each_time() -> void:
 	assert_eq(Targetable.hull_lookups, before + 2, "no cache outside the tree, where no signal keeps it honest")
 	add_child(owner_node)
 	_matches_lookup("back in the tree")
+
+
+func test_a_ships_radius_follows_its_hull_without_a_new_look_up() -> void:
+	var ship := Ship.new()
+	autofree(ship)
+	assert_eq(ship.bounding_radius(), 10.0, "before its hull is built")
+	var hull: Damageable = _hull(100.0)
+	ship.add_child(hull)
+	assert_eq(ship.bounding_radius(), hull.bounding_radius)
+	var looked: int = ship.hull_lookups
+	var small: float = hull.bounding_radius
+	var pod := BoxShape3D.new()
+	pod.size = Vector3(40.0, 10.0, 10.0)
+	hull.set_volumes([{"name": "pod", "shape": pod, "transform": Transform3D.IDENTITY}] as Array[Dictionary])
+	assert_gt(hull.bounding_radius, small)
+	assert_eq(ship.bounding_radius(), hull.bounding_radius, "pods taken on")
+	hull.set_hull_scale(0.5)
+	assert_eq(ship.bounding_radius(), hull.bounding_radius, "shrunk in a funnel")
+	hull.set_volumes([] as Array[Dictionary])
+	assert_eq(ship.bounding_radius(), 10.0, "nothing left")
+	assert_eq(ship.hull_lookups, looked, "all without looking for the hull again")
+	hull.free()
+	assert_eq(ship.bounding_radius(), 10.0, "the hull is gone")
+	var next: Damageable = _hull(100.0, Vector3(30.0, 30.0, 30.0))
+	ship.add_child(next)
+	assert_eq(ship.bounding_radius(), next.bounding_radius, "a new one is found")
+	ship.remove_child(next)
+	assert_eq(ship.bounding_radius(), 10.0, "and one taken off is let go")
+	next.free()
