@@ -106,7 +106,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T01](m10/T01.md) | A | References, identifications and lengths for every hull (Q4, Q35) | - | Opus | done |
 | [T62](m10/T62.md) | A | Section measure for open STLs: a robust inside test in `tools/refview/sections.py` (Q36) | - | Sonnet | done |
 | [T63](m10/T63.md) | E | Controller layout setting: positional defaults, per-layout button labels, the Nintendo face-button swap | - | Sonnet | done |
-| [T64](m10/T64.md) | G | Ship line-up beside Babylon 5: the mission `ship_showcase` parks every finalized hull next to the station | T22, T23; then each hull task adds its own | Sonnet | done |
+| [T64](m10/T64.md) | G | Ship line-up beside Babylon 5 (`ship_showcase`) | T22, T23; then each hull task adds its own | Sonnet | done |
 | [T65](m10/T65.md) | E | Subsystems targeted by kind (Q60, Q72) | T18 | Opus | done |
 | [T66](m10/T66.md) | A | Fidelity checks: slice sweeps, front-face depth maps, STL against STL and screenshot sheets (`tools/refview/fidelity.py`, Q61) | - | Sonnet | done |
 | [T67](m10/T67.md) | A | Omega and Nova bow faces (Q61, Q62) | T66 | Fable | not needed (superseded by T167) |
@@ -229,7 +229,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T145](m10/T145.md) | G | Agent waits that cannot hang: `ci_wait.sh`, a hold limit in `godot_lock.sh`, renders that fail fast | - | Sonnet | done |
 | [T146](m10/T146.md) | A | Cargo bay doors on the reference Babylon 5: sawtooth doors after the docking bay's, pods worked behind them | T140, T142 | Opus | done |
 | [T147](m10/T147.md) | G | One GPU lock per card on oscar: two GPU runs at once, `--gpu-index` from the lock, measured with sensors | T145 | Sonnet | done |
-| [T148](m10/T148.md) | A | The reference STL as the model: a license audit of every STL, then an A/B on the strike carrier (STL mesh edited for the game vs T122's rebuild) | T122 | Opus | done |
+| [T148](m10/T148.md) | A | The reference STL as the model: a license audit, then an A/B on the strike carrier | T122 | Opus | done |
 | [T149](m10/T149.md) | A | Every camera shot (the tour, launch, docking and gate shots) reframed for the reference Babylon 5, scored by the shot reviewer against the show | T140, T141, T146 | Opus | in progress |
 | [T150](m10/T150.md) | A | The defense grid on the reference Babylon 5: mounts placed and cannons restyled for the model, reviewed against the show first | T140 | Fable | done |
 | [T151](m10/T151.md) | A | The 8 km station's leftover parts untangled | T141 | Opus | done |
@@ -254,7 +254,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T170](m10/T170.md) | A | The AI Omega fights bow-on: it turns its bow to the target so its locked bow pods fire, by a flag any hull can use (Q197) | T169 | Opus | in progress |
 | [T171](m10/T171.md) | A | The AI Avioki aims its bow slightly high, so its heavy guns' line meets the target (Q198) | T169, T170 | Opus | in progress |
 | [T172](m10/T172.md) | A | The Avioki and the Hyperion turn like the Nova: 180 degrees in about 18 s (Q200) | T167, T171 | Opus | in progress |
-| [T173](m10/T173.md) | A | Controls review: how the player of a capital commands its own turrets, fighter wings, jump point and dropped mines; a proposal, no game code | T168 | Opus | done |
+| [T173](m10/T173.md) | A | Controls review, for the player of a capital: a proposal, no code | T168 | Opus | done |
 | [T174](m10/T174.md) | A | A carrier leaves a fight with its fighters in formation through its jump point, at once if it is about to die; they dock only outside combat (Q205) | T167, T178 | Opus | in progress |
 | [T175](m10/T175.md) | A | "Your ship" in the comms menu of a flown capital, with its turrets' orders: on my target, cease fire, at will (Q207) | T173 | Opus | in progress |
 | [T176](m10/T176.md) | A | The HUD shows a flown capital's orders and its turrets' status (Q207) | T175 | Opus | in progress |
@@ -334,6 +334,9 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T255](m10/T255.md) | A | Council: one version of shared rules and helpers | T254, T90 | Opus | not started |
 | [T256](m10/T256.md) | A | The old GDScript brains go (Q477) | T254 | Opus | not started |
 | [T257](m10/T257.md) | A | Loaded freighters fly by their loaded mass (Q478) | T247 | Opus | in progress |
+| [T258](m10/T258.md) | A | Launch tubes one by one, ammunition that runs out (Q486) | T243 | Opus | in progress |
+| [T259](m10/T259.md) | A | Wreck colors, the Explorer's name lamp, the Drazi hulls' textures (Q481, Q482, Q488) | T164, T239 | Opus | in progress |
+| [T260](m10/T260.md) | A | Collars lost, twelve fighters per battlecrab, the autopilot's notice (Q483, Q484, Q487) | T248, T250, T244 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | done |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | done |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | done |

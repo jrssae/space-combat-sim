@@ -449,3 +449,13 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q477 | The old GDScript brains (2026-12-26, T256) | The maintainer, on removing the old raider pilots, which only old console commands and tests still used: **yes** |
 | Q478 | Loaded freighters (2026-12-26, T257) | The maintainer, on flight assist and the pilots using the freighter's **loaded** weight, so that a full one brakes in time: **yes** |
 | Q479 | 26 tasks with an approved look are done (2026-12-26) | The maintainer, on the audit's list (T48): **yes** to T22, T24 to T27, T29 to T37, T40 to T42, T50, T52, T53, T59, T60, T93, T114, T129 and T167 |
+| Q480 | The big ships' sounds (2026-12-26, T44, T156) | The maintainer: "**keep in**. i'll get to it": they stay in M10, and he listens to the two batches |
+| Q481 | Colored metal in more wrecks (2026-12-26, T259) | The maintainer: White Star, Avioki, G'Quan, Drakh carrier: **yes** |
+| Q482 | A lamp for the Explorer's name (2026-12-26, T259) | The maintainer: **yes** |
+| Q483 | Fixed docking collars are lost with their section (2026-12-26, T260) | The maintainer: Asimov, Hyperion, mining transport: **yes** |
+| Q484 | Fighters per battlecrab (2026-12-26, T260) | The maintainer: **12** (built were six) |
+| Q485 | Slowing down out of a jump point (2026-12-26, T241) | The maintainer: "the braking needs to be a factor of **transitioning to normal space, not an engine doing the braking**. adjust filmed shots to account for the movement change" |
+| Q486 | Launchers and ammunition (2026-12-26, T258) | The maintainer: "change to **1 per launch, but allow 4 to launch rapidly**. same with drazi, launch one at a time, but allow **however many tubes there are** to fire quickly. **reload time is tracked per launch tube**. also misiles and torpedoes must have **a quantity that depletes and doesn't replenish within a single mission / free flight**" |
+| Q487 | The autopilot's notice (2026-12-26, T260) | The maintainer: "**not during cinematic moments**, only typical camera views where the player does not have control" |
+| Q488 | The Sunhawk's and Warbird's texture memory, 66.7 MB of 56 (2026-12-26, T259) | The maintainer: "can this be **optimized**? how good can they be made to look to get under the limit? **keep the 66.7mb as a backup** in case it can't be made to look good" |
+| Q489 | The Hyperion's outline, 78 to 88 % of its model (2026-12-26) | The maintainer: counts as met: **yes** (Q213: details from the photos) |
