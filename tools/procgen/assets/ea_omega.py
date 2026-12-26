@@ -249,8 +249,8 @@ def light_modules() -> list[cp.Module]:
     beacons at the keel and the stern."""
     lamp = fittings.lamp
     return [
-        lamp("light_starboard", "starboard", (0.05, 1.0, 0.1), 400.0, 4.0).mounted((66.0, 40.0, 330.0), RIGHT).in_section("bow").on_side(cp.LONE),
-        lamp("light_port", "port", (1.0, 0.05, 0.03), 400.0, 4.0).mounted((-66.0, 40.0, 330.0), (-1.0, 0.0, 0.0)).in_section("bow").on_side(cp.LONE),
+        lamp("light_starboard", "starboard", (0.05, 1.0, 0.1), 400.0, 4.0).mounted((66.0, 47.0, 330.0), RIGHT).in_section("bow").on_side(cp.LONE),
+        lamp("light_port", "port", (1.0, 0.05, 0.03), 400.0, 4.0).mounted((-66.0, 47.0, 330.0), (-1.0, 0.0, 0.0)).in_section("bow").on_side(cp.LONE),
         lamp("light_top", "top", (1.0, 1.0, 1.0), 400.0, 4.0).mounted((0.0, 83.0, 262.0), UP).in_section("bridge"),
         lamp("light_keel", "beacon", RUNNING_RED, 600.0, 4.0).mounted(KEEL_LAMP_AT, DOWN).in_section("bow").on_side(cp.LONE),
         lamp("light_stern", "beacon", RUNNING_RED, 600.0, 4.0).mounted((0.0, 71.0, 1640.0), UP).in_section("reactor"),
@@ -376,7 +376,7 @@ MARK_REACH_M, MARK_PROUD_M = 8.0, 0.05
 
 def _marks_on_faces(modules: list[cp.Module]) -> list[cp.Module]:
     """Every painted mark set on the outermost built face along its normal (within reach), so no fitting stands over it and it
-    never floats in front of its panel: the name board, the letter, the stickers."""
+    never floats in front of its panel: the name board, the letter, the stickers. A lit mark's lamp stays where it stands."""
     tris = np.concatenate([m.part.mesh.vertices[m.part.mesh.faces] for m in cp.with_twins(modules)])
     lo, hi = tris.min(1), tris.max(1)
     out = []
@@ -384,7 +384,12 @@ def _marks_on_faces(modules: list[cp.Module]) -> list[cp.Module]:
         points = []
         for h in m.hardpoints:
             if h.kind == cp.MARK:
-                h = dataclasses.replace(h, position=_outermost(tris, lo, hi, h.position, h.forward))
+                at = _outermost(tris, lo, hi, h.position, h.forward)
+                params = dict(h.params)
+                if "glow" in params:  # its lamp is told from the mark's own place
+                    side, up, off = params["glow"]["lamp"]
+                    params["glow"] = {**params["glow"], "lamp": [side, up, round(off - float(np.dot(at - h.position, h.forward)), 3)]}
+                h = dataclasses.replace(h, position=at, params=params)
             points.append(h)
         out.append(dataclasses.replace(m, hardpoints=tuple(points)))
     return out

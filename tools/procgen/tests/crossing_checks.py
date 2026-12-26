@@ -17,6 +17,7 @@ from tools.procgen.core.capital import HULL_PIECE
 from tools.procgen.core.glb import read_glb
 
 TURNS, ROUND, PAST_RAD = 24, 8, math.radians(1.0)
+LIP_M = 0.01  # the muzzle's own rim lies in its plane, but for the rounding of the files
 ROTOR_DEG = range(0, 360, 15)
 
 
@@ -69,7 +70,7 @@ def check(test: unittest.TestCase, folder: Path, manifest: Mapping[str, Any], hp
             widest = math.atan2(abs(m[0]), ship + m[2])
             for tris in turned:
                 reach = radius + math.tan(spread) * (ship + m[2])  # how wide the shots are at the crossing
-                near = tris[(tris[..., 1].min(1) < m[1] + reach) & (tris[..., 1].max(1) > m[1] - reach) & (tris[..., 2].min(1) < m[2])]
+                near = tris[(tris[..., 1].min(1) < m[1] + reach) & (tris[..., 1].max(1) > m[1] - reach) & (tris[..., 2].min(1) < m[2] - LIP_M)]
                 hit = [turn for turn in np.linspace(0.0, widest, TURNS) if touches(m, float(turn), radius, spread, near)]
                 test.assertEqual(hit, [], f"{w['name']}: its shot touches its own hull")
         if w["name"] in limited:

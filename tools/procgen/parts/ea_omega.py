@@ -132,6 +132,7 @@ def paired_hulls(m: cp.Module, group: int = 3) -> cp.Module:
 # --- the Omega's own numbers --------------------------------------------------------------------------------------------
 RENEGADE_RED = (0.78, 0.09, 0.07)
 X_HEIGHT_M = 34.0
+HULL_GRAY = (0.31, 0.335, 0.37)  # the shields' paint as their maps have it: the name's board and the letter wear it
 MARK_HEIGHT_M = 36.0  # the name letter on the lower shield panel (the Agamemnon's plate is 36 m tall)
 ROOF_TOP = 72.0  # the command block's roof deck
 COMMAND_Z = (260.0, 372.0)  # the command block behind the shields (the spec's region)
@@ -362,5 +363,5 @@ def fitting_list(prefix: str, pieces: list, s: Style, section_of=section_at, rol
 
 __all__ = ["AFT_SPINE_Z", "BAY_BACK_Z", "BAY_CORNER", "BAY_DEPTH", "BAY_MOUTH", "BAY_MOUTH_Z", "BAY_WALL", "BAY_Y", "COMMAND_Z", "CRAFT", "DARK",
            "DECKED", "DRUM_PIVOT", "DRUM_Z", "ENGINE_MOUTH_Z", "ENGINE_XY", "FORE_SPINE_Z", "HOUSING_Z", "LENGTH_M", "MAGAZINE_END_Z",
-           "MARK_HEIGHT_M", "MIRRORS", "PANEL", "PLAIN", "RENEGADE_RED", "ROOF_TOP", "STARFURIES", "X_HEIGHT_M", "around_hole",
+           "HULL_GRAY", "MARK_HEIGHT_M", "MIRRORS", "PANEL", "PLAIN", "RENEGADE_RED", "ROOF_TOP", "STARFURIES", "X_HEIGHT_M", "around_hole",
            "around_hall", "bay_clear", "fitting_list", "fitting_modules", "mirrored", "paired_hulls", "retro_nozzle", "section_at", "shaped_fittings", "shell_modules"]

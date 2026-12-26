@@ -37,8 +37,8 @@ LOWER_TIP_X, MARK_AT, MARK_Z = 24.0, 0.325, 238.9
 
 
 def shield_mark() -> cp.Hardpoint:
-    """The name letter in black block print on a mid grey board at the bottom of the starboard shield, on the lower panel's
-    outer face (its port twin follows the panel)."""
+    """The name letter in the hull's own gray rimmed in black at the bottom of the starboard shield, on the lower panel's outer face
+    (its port twin follows the panel)."""
     x, (ty, tz0, tz1), (by, bz0, bz1) = LOWER_PANEL
     along = np.array([x - LOWER_TIP_X, ty - by, 0.5 * (tz0 + tz1) - 0.5 * (bz0 + bz1)])
     normal = np.cross([0.0, 0.0, 1.0], np.array([LOWER_TIP_X - x, by - ty, bz0 - tz0]))
@@ -46,7 +46,7 @@ def shield_mark() -> cp.Hardpoint:
     up = np.array([0.0, 1.0, 0.0]) - normal[1] * normal
     at = np.array([LOWER_TIP_X, by, 0.5 * (bz0 + bz1)]) + MARK_AT * along
     at[2] = MARK_Z
-    return fittings.hull_mark("mark_initial_r", at, normal, up / np.linalg.norm(up), om.MARK_HEIGHT_M, outline=True)
+    return fittings.hull_mark("mark_initial_r", at, normal, up / np.linalg.norm(up), om.MARK_HEIGHT_M, colour=om.HULL_GRAY, outline=True)
 
 
 def renegade_x(name: str, at: tuple[float, float, float], normal: tuple[float, float, float], up: tuple[float, float, float]) -> cp.Hardpoint:

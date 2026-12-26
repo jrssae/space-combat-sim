@@ -250,10 +250,11 @@ patches are found on each flat face in the hull's own space, whichever charts it
 under the band's width there rather than stamped, so the cut stays smooth.
 The bay is lined in grey bay metal. Each fitting gets a chart of its own on the atlas (vertices welded, the chart unfolded), so the plates run across it unbroken. Fittings carry the region's paint roles: the launch cells'
 round caps along the spines' flanks (`pod_red`; the block round each cap is the hull's grey, `casing`), the nacelles' rings, the dark recess panels on the arms' end faces. Paint and lamps
-(`parts/ea_omega_marks.py`, after the show's stills and the Agamemnon's layout): the ship's name in black, printed 1.5 times wide
-as the Agamemnon's, on a light grey board ringed in black (the game's crisp placard, 0.62; Q109, lighter than the first 0.36) on each shield's
-vertical panel and the Earth Alliance emblem under it, painted flush on the plating (the raised plate behind it left off, Q109), both where the Agamemnon's paint puts them (its board y 26.4 to 40.7 m,
-z 238.7 to 336 m; its emblem y -34.9 to -14.4 m, z 268.6 to 326 m), each lit by a flood on a bracket whose pool is baked; the
+(`parts/ea_omega_marks.py`, after the show's stills and the Agamemnon's layout): the ship's name in black, 11 m high and
+printed 1.15 times wide, on a board of the shield's own gray in a thin black frame, 19 m high as the stills' AGAMEMNON (`HULL_GRAY`), on each shield's
+vertical panel and the Earth Alliance emblem under it, painted flush on the plating (the raised plate behind it left off, Q109), both where the Agamemnon's paint puts them (its board's middle at y 33.6 m,
+z 287.4 m; its emblem y -34.9 to -14.4 m, z 268.6 to 326 m). Over the name a flood stands 24 m out on an arm and shines down the panel, on the
+name and the board too (`shared.md`, `marks[]`); under the emblem one stands on a short bracket; their pools are baked. The
 name letter painted flush low on the leaning panel (the raised board the Agamemnon has behind it is left off, Q109); red beacons at the
 dorsal mast's, keel mast's and probe's tips (each standing on its tip's collision);
 black and yellow warning stickers (`core/hull_decals.HAZARD`, drawn in code) on the spine's core beside the fore collar and the
@@ -276,7 +277,7 @@ T11's. Its guns, beams, missiles and interceptors fire when T12 to T14 put capit
 numbers are `data/capitals/loadouts.json`'s. Names: `data/ships/names.json` gives the Omegas twenty Greek names, the
 Agamemnon first, as `EAS <name>` (`ShipNames`; the console's `capital spawn ea_omega` uses them). **Name letter**: as the show's
 Zeus and Talos, each Omega wears the first letter of its name at the bottom of each shield, on the leaning lower panel, where the
-Agamemnon's letter is (x 31.6 to 42.7 m, y -168 to -132 m, z 220.7 to 257 m): large white block print ringed in black, 36 m tall
+Agamemnon's letter is (x 31.6 to 42.7 m, y -168 to -132 m, z 220.7 to 257 m): block print in the hull's gray ringed in black, as the Agamemnon's, 36 m tall
 (`parts/ea_omega_bow.shield_mark`). The hull's `marks` and the glyph
 atlas carry it; `CapitalShip` stands one `HullMarkNode` quad (`HullMarks` picks the letter from the display name, skipping the
 faction's all-capitals prefix) a little off each face when it is created, so any hull with a name list and marks reuses it.

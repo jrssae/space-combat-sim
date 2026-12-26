@@ -250,7 +250,7 @@ class OmegaBuildTests(unittest.TestCase):
         self.assertEqual(hull_gates.painted_engine_light(self.dir, self.hp), {}, "its nozzles are dark until the game lights them")
         roles = sorted(light["role"] for light in self.hp["lights"])
         self.assertEqual(roles, ["bay"] * BAYS + ["beacon"] * 6 + ["flood"] * 4 + ["port", "starboard"] + ["tip"] * 4 + ["top"],
-                         "one red light in each bay, beacons at the keel, the stern, the three tips and the bow, a flood under each name and emblem, "
+                         "one red light in each bay, beacons at the keel, the stern, the three tips and the bow, a flood over each name and under each emblem, "
                          "a lamp on each of the bay's four posts")
         bay_lights = {light["name"]: light for light in self.hp["lights"] if light["role"] == "bay"}
         for bay in self.hp["bays"]:
@@ -286,6 +286,15 @@ class OmegaBuildTests(unittest.TestCase):
         self.assertGreater(self.authored(name["position"])[1], self.authored(emblem["position"])[1], "the name above the emblem")
         self.assertGreater(name["normal"][0], 0.9)
         self.assertEqual(emblem["image"].endswith(".png"), True)
+        lamp = next(light for light in self.hp["lights"] if light["name"] == "flood_name_r")
+        off = np.subtract(lamp["position"], name["position"])
+        self.assertTrue(off[0] > 20.0 and off[1] > 15.0 and abs(off[2]) < 1.0, "the name's lamp stands well off the panel and over the name")
+        np.testing.assert_allclose(name["glow"]["lamp"], (-off[2], off[1], off[0]), atol=1.5, err_msg="and the light on the name is that lamp's")
+        self.assertLess(max(name["placard"]["colour"]), 0.4, "a board in the hull's gray, not a pale sign")
+        self.assertAlmostEqual(name["height_m"] * (1.0 + 2.0 * name["placard"]["margin"]), 18.7, delta=0.5, msg="as high as the still's")
+        self.assertEqual(marks["mark_initial_r"]["colour"], name["placard"]["colour"], "the letter under it in the same gray")
+        running = next(light for light in self.hp["lights"] if light["role"] == "starboard")
+        self.assertGreater(running["position"][1] - 2.0, name["position"][1] + 0.5 * 18.7 + 0.8, "the running light clear above the board, however long the name")
         self.assertTrue(all(m["image"].endswith(".png") for k, m in marks.items() if "sticker" in k))
         self.assertTrue((self.dir / "ea_omega_hazard_stripes.png").is_file())
 

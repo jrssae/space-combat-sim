@@ -109,6 +109,9 @@ func test_each_omega_wears_its_names_first_letter_on_both_shields() -> void:
 			assert_almost_eq(m.uv1_offset.y, float(cell.y) / 6.0, 1e-5)
 		assert_lt(letters[0].position.x * letters[1].position.x, 0.0, "one to each side")
 		assert_lt(letters[0].position.y, -100.0, "at the bottom of the shield")
+		var boards: Array = cap.marks().filter(func(node: HullMarkNode) -> bool: return node.name.begins_with("MarkMarkName") and node.name.ends_with("Panel"))
+		assert_eq(boards.size(), 2, "its name's board on each shield")
+		assert_true(boards.all(func(node: HullMarkNode) -> bool: return node.material_override is ShaderMaterial), "in the light of the lamp over it")
 	assert_false(atlas.is_empty())
 
 

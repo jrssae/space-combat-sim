@@ -252,6 +252,7 @@ class OmegaSkinTests(unittest.TestCase):
     def test_only_the_floods_are_baked_beyond_the_plating(self) -> None:
         kinds = {m.kind for _, m in eo.markings()}
         self.assertEqual(kinds, {"flood"}, "no edge band paint (its diagonals read as strips across the command section)")
+        self.assertEqual(len({m.params["strength"] for _, m in eo.markings()}), 1, "one strength: where two pools meet the bake takes the stronger one's for both")
 
     def test_the_name_letter_is_painted_on_the_panel_itself(self) -> None:
         modules = eo.modules()
