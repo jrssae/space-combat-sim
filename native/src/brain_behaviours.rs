@@ -695,12 +695,6 @@ impl Brain {
         }
     }
 
-    /// `BehaviourRam.commit` from outside (a test seam the facade mirrors).
-    pub fn ram_commit(&mut self, target_id: i64) {
-        self.ram.committed = true;
-        self.ram.target_id_value = target_id;
-    }
-
     /// What the last think left of a civilian's flight (M5-T16): fleeing (running from a threat or an alarm, or dodging
     /// fire) and alarmed (doing so from a threat it saw itself, whose alarm spreads to its people, Q25).
     pub fn flight_flags(&self) -> (bool, bool) {

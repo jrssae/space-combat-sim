@@ -374,14 +374,6 @@ impl ScsBrains {
         }
     }
 
-    /// `BehaviourRam.commit` from outside (the tests call it on the GDScript object; the facade mirrors it).
-    #[func]
-    fn ram_commit(&mut self, slot: i64, target_id: i64) {
-        if let Some(b) = self.brain_mut(slot) {
-            b.ram_commit(target_id);
-        }
-    }
-
     /// `BehaviourRam.commit` between thinks: the id committed to (the last think's attack target, else its nearest
     /// hostile), 0 when there was none.
     #[func]
