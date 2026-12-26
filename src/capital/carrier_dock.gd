@@ -166,8 +166,8 @@ func dock_now(ship: Ship) -> bool:
 ## traffic control. Returns how many this call sent on their way.
 func launch_all(limit: int = -1) -> int:
 	var entries: Array[Dictionary] = []
-	if not has_power():
-		return 0
+	if not has_power() or VortexCover.hides(get_parent()) or VortexTransits.carries(WorldFrame.of(self), get_parent()):
+		return 0  # in a funnel its walls would kill them
 	for i: int in cradles.count():
 		if cradles.states[i] == CarrierCradles.State.DOCKED and not rules.pad_queued(i) and entries.size() != limit:
 			var ship: Ship = _pads.on_cradle[i]
