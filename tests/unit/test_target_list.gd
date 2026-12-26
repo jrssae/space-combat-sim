@@ -189,7 +189,7 @@ func test_a_capitals_pick_opens_its_subsystems_and_back_returns_to_the_list() ->
 		var none: Array[Dictionary] = []
 		if id != 106:
 			return none
-		var found: Array[Dictionary] = [{"key": CapitalSubsystems.ENGINES, "name": "BRIDGE", "live": 3, "total": 4, "works": true}]
+		var found: Array[Dictionary] = [{"key": CapitalSubsystems.ENGINES, "name": "ENGINES", "live": 3, "total": 4, "works": true}]
 		return found
 	_open_list()
 	assert_true(menu.select().is_empty(), "a capital opens its subsystem ring")
