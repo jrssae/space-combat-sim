@@ -71,6 +71,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/brain/job.rs": "ScsBrains methods",
 	"res://native/src/brain/parity.rs": "ScsBrains methods",
 	"res://native/src/brain/slots.rs": "ScsBrains methods",
+	"res://native/src/wreckage.rs": "ScsBrains methods: reads where the wrecks' bodies are",
 	"res://native/src/lib.rs": "the gdextension entry: registers the classes",
 	"res://native/src/constants.rs": "the GDScript twin table ScsSimCore.constants() hands out; names every module",
 	"res://native/src/maths_golden.rs": "test build only (#[cfg(test)] in lib.rs): the maths' recorded bits",
