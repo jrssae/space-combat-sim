@@ -161,7 +161,8 @@ the Sentri and the strike carrier do (`docs/research/stl-as-the-model.md`, "How 
 from the skin that shows, not every shell's area. Give such a hull a far mesh (`FighterFiles.far_mesh`) and the style's `clean_edges`.
 Where no still shows the ship's cockpit, build one in the faction's manner with windows of its own
 (`tools/procgen/parts/centauri_sentri_cockpit.py`): from inside, the game leaves out every hull surface whose material is named
-`...canopy...`, so those windows may reach lower than the panes outside.
+`...canopy...`, so those windows may reach lower than the panes outside. The rest of the hull is in view in its own paint: the build makes that
+mesh itself (`<asset>_cockpit.glb`, `tools/procgen/core/cockpit_hull.py`) for any hull that writes a `cockpit_interior.obj`.
 **Cockpit list:** `tools/procgen/tests/test_cockpit_views.py` holds every fighter and small civilian in `FreeFlightShips` to the cockpit
 list (eye, windows, dash, the uniform screens and lamps, nothing that glows); a new ship is checked as soon as it is in that list.
 **Cockpit light:** a cockpit OBJ may carry its light in its vertex colors (`tools/procgen/parts/cabin_light.py`; `COCKPIT_SHADED` in

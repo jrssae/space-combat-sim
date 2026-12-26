@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from tools.procgen.core.cockpit_hull import CLEARED
 from tools.procgen.core.obj import read_obj
 from tools.procgen.parts.cockpit import INDICATORS
 
@@ -120,8 +121,8 @@ def grid_px(half_x: float, half_y: float, step: float) -> np.ndarray:
 
 
 def is_cleared(names: np.ndarray) -> np.ndarray:
-    """Which hull materials the cockpit view leaves out (``ShipLooks._apply_canopy_glass``)."""
-    return np.char.find(names, "canopy") >= 0
+    """Which hull materials the cockpit view leaves out (``core/cockpit_hull.py``)."""
+    return np.char.find(names, CLEARED) >= 0
 
 
 @dataclass(frozen=True)

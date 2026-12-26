@@ -5,14 +5,11 @@ extends RefCounted
 ## each call needs.
 ##
 ## The hull node draws the asset's one shared textured mesh, so every copy instances; while the cockpit interior is shown it
-## draws the hull's OBJ (the view the cockpit was built around) with the canopy cleared. Meshes load guarded, so the scene
+## draws the same hull without its canopy (`cockpit_view`), in the same materials. Meshes load guarded, so the scene
 ## loads (with warnings) before `scripts/gen_assets.sh` has run.
 
 const COCKPIT_MESH_FILE: String = "cockpit_interior.obj"
-## How the material of a hull's own stripes is named in its OBJ.
-const STRIPE_MATERIAL: String = "_stripe"
 
-static var _clear_material: StandardMaterial3D = null
 static var _warned_no_screens: bool = false
 
 ## The hull's textured mesh as loaded (null before it is generated).
@@ -20,16 +17,14 @@ var hull_mesh: Mesh = null
 ## The hull's far mesh (its manifest's `mesh.lods[0]`) and its entry; null and empty for a hull that has none.
 var far_mesh: Mesh = null
 var far_lod: Dictionary = {}
-## The OBJ the cockpit view draws instead (the player's ship only).
+## The hull without its canopy, which the cockpit view draws instead (the player's ship only).
 var cockpit_hull: Mesh = null
 ## The cabin lamp: a short-range emitter that competes for a light slot while the cockpit view is on, and lights the frame.
 var cabin_emitter: LightEmitter = null
-# The livery the hull wears.
-var _worn: Livery = null
 
 
-## Loads the hull's textured mesh, paints it, and on a ship with a cockpit loads the interior and the hull's OBJ its view was
-## built around. Returns the livery the hull wears: `livery`, or the default one it picked when that was null.
+## Loads the hull's textured mesh, paints it, and on a ship with a cockpit loads the interior and the hull as its pilot sees it.
+## Returns the livery the hull wears: `livery`, or the default one it picked when that was null.
 func load_visuals(spec: ShipSpec, hull: MeshInstance3D, cockpit_interior: MeshInstance3D, livery: Livery,
 		console_owner: bool, display_name: String) -> Livery:
 	var dir: String = Ship.asset_dir(spec)
@@ -54,9 +49,7 @@ func load_visuals(spec: ShipSpec, hull: MeshInstance3D, cockpit_interior: MeshIn
 		_make_double_sided(cockpit_interior.mesh)
 		MeshMaterials.cockpit(cockpit_interior.mesh)
 		if with_interior:
-			cockpit_hull = _load_mesh(dir.path_join(spec.asset_id + ".obj"))
-			MeshMaterials.matte(cockpit_hull)
-			_make_double_sided(cockpit_hull)
+			cockpit_hull = cockpit_view(dir, hull_mesh)
 	return livery
 
 
@@ -82,15 +75,14 @@ func tier_mesh() -> Mesh:
 	return far_mesh if far_mesh != null else hull_mesh
 
 
-## The hull for what the camera sees: the textured mesh, or from inside the cockpit the hull's OBJ with its canopy glass and
-## window frames cleared; nothing while the ship is a far dot.
+## The hull for what the camera sees: the textured mesh, or from inside the cockpit the one without its canopy glass and window
+## frames; nothing while the ship is a far dot.
 func apply_hull_visuals(hull: MeshInstance3D, interior_visible: bool, far_dot: bool) -> void:
 	var inside: bool = interior_visible and cockpit_hull != null
 	hull.mesh = cockpit_hull if inside else hull_mesh
 	hull.visible = not far_dot
-	_apply_canopy_glass(hull, inside)
-	if inside:
-		_paint_nose(hull)
+	for i: int in hull.get_surface_override_material_count():
+		hull.set_surface_override_material(i, null)
 	if interior_visible and not inside:
 		HullSheenMaterial.set_inside(hull)  # a Vorlon pilot looks out through the skin itself
 		ShadowSkinMaterial.set_inside(hull, true)  # and a Shadow pilot likewise
@@ -211,57 +203,28 @@ func remove_cabin_emitter(ship: Node3D) -> void:
 		rig.remove_emitter(cabin_emitter)
 
 
-# The hull node carries the livery as instance values, and so does its far mesh where that takes one. The cockpit view keeps the
-# color for the nose it shows.
+# The hull node carries the livery as instance values, whichever of its meshes it draws, and so does its far mesh where that takes one.
 func _apply_livery(livery: Livery, hull: MeshInstance3D) -> void:
-	_worn = livery
 	if livery == null or hull == null:
 		return
 	livery.apply(hull)
 	if far_lod.has("livery"):
 		livery.apply_far(hull.get_parent().get_node_or_null(NodePath(HullFarMesh.NODE_NAME)) as MeshInstance3D)
-	if cockpit_hull != null and hull.mesh == cockpit_hull:
-		_paint_nose(hull)
 
 
-# The nose the pilot sees over the panel is painted with the ship's own stripe: where a wing's livery recolors the stripes, it does here.
-func _paint_nose(hull: MeshInstance3D) -> void:
-	if _worn == null or not _worn.recolors_stripe or _worn.pattern_index == 0:
-		return
-	for i: int in hull.mesh.get_surface_count():
-		var material := hull.mesh.surface_get_material(i) as BaseMaterial3D
-		if material != null and String(material.resource_name).ends_with(STRIPE_MATERIAL):
-			var painted := material.duplicate() as BaseMaterial3D
-			painted.albedo_color = _worn.primary.linear_to_srgb()
-			hull.set_surface_override_material(i, painted)
+## The hull as its pilot sees it from the seat (`<asset>_cockpit.glb`, the generator's `cockpit_hull.py`): the hull without its canopy,
+## seen from both sides, in the materials of `hull` (its loaded mesh), so it wears the paint, the livery and the lights it has outside.
+static func cockpit_view(dir: String, hull: Mesh) -> Mesh:
+	var path: String = dir.path_join(dir.get_file() + "_cockpit.glb")
+	var mesh: Mesh = MeshAssets.imported_mesh(path) if hull != null else null
+	if mesh == null:
+		push_warning("ShipLooks: %s or its hull's mesh is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
+		return null
+	MeshMaterials.paint_as(mesh, hull)
+	return mesh
 
 
-# From inside, the interior is the whole cabin: the hull's canopy glass would tint the view and its window frames would cross the
-# side panes, so while the interior is shown those surfaces of the cockpit hull get an override that draws nothing.
-static func _apply_canopy_glass(hull: MeshInstance3D, inside: bool) -> void:
-	var mesh: Mesh = hull.mesh
-	for i: int in hull.get_surface_override_material_count():
-		hull.set_surface_override_material(i, null)
-	if mesh == null or not inside:
-		return
-	for i: int in mesh.get_surface_count():
-		var material: Material = mesh.surface_get_material(i)
-		if material != null and String(material.resource_name).contains("canopy"):
-			hull.set_surface_override_material(i, _clear_glass())
-
-
-static func _clear_glass() -> StandardMaterial3D:
-	if _clear_material == null:
-		_clear_material = StandardMaterial3D.new()
-		_clear_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_clear_material.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
-		_clear_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_clear_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return _clear_material
-
-
-# The cockpit bars are mirrored copies, whose faces wind the other way and vanish from inside with back-face culling on;
-# the cockpit hull is seen from inside too. Both draw both sides.
+# The cockpit bars are mirrored copies, whose faces wind the other way and vanish from inside with back-face culling on.
 static func _make_double_sided(mesh: Mesh) -> void:
 	if mesh == null:
 		return

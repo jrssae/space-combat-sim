@@ -105,17 +105,8 @@ func test_a_wings_color_shows_from_afar_and_on_the_nose_the_pilot_sees() -> void
 		assert_eq(far.get_instance_shader_parameter(&"livery_primary"), Livery.shader_value(beta.primary))
 		assert_eq(int(far.get_instance_shader_parameter(&"livery_fields")), 0, "no number out there")
 	looks.apply_hull_visuals(hull, true, false)
-	assert_eq(_nose(hull), beta.primary.linear_to_srgb(), "the nose over the panel")
+	assert_ne(hull.mesh, looks.hull_mesh, "the hull as its pilot sees it")
+	assert_true((hull.get_active_material(0) as ShaderMaterial).shader == MeshAssets.LIVERY_SHADER, "the nose over the panel takes the wing's color")
+	assert_eq(hull.get_instance_shader_parameter(&"livery_primary"), Livery.shader_value(beta.primary))
 	looks.set_livery(_spec(), Livery.player(section), hull)
-	looks.apply_hull_visuals(hull, true, false)
-	assert_eq(_nose(hull), Color.TRANSPARENT, "the plain red is the model's own")
-
-
-# The color a livery puts on the cockpit view's nose, or no color where the nose keeps its own.
-func _nose(hull: MeshInstance3D) -> Color:
-	for i: int in hull.mesh.get_surface_count():
-		if String(hull.mesh.surface_get_material(i).resource_name).ends_with(ShipLooks.STRIPE_MATERIAL):
-			var over := hull.get_surface_override_material(i) as BaseMaterial3D
-			return over.albedo_color if over != null else Color.TRANSPARENT
-	fail_test("the cockpit view shows no striped nose")
-	return Color.TRANSPARENT
+	assert_eq(hull.get_instance_shader_parameter(&"livery_primary"), Livery.shader_value(Livery.player(section).primary), "changed in the seat")

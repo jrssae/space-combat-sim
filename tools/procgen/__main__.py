@@ -120,6 +120,9 @@ def build_parser() -> argparse.ArgumentParser:
     outline = sub.add_parser("outline", help="add the unknown contact's outline to hulls already built (no rebuild)")
     outline.add_argument("assets", nargs="+", metavar="asset_id", help="asset ids, or 'all' for every hull that can be unknown")
     outline.add_argument("--out", type=Path, default=DEFAULT_OUT_ROOT, help="output root (default: <repo>/assets/generated)")
+    cockpit = sub.add_parser("cockpit", help="add the hull as its pilot sees it to ships already built (no rebuild)")
+    cockpit.add_argument("assets", nargs="+", metavar="asset_id", help="asset ids, or 'all' for every built hull with a cabin")
+    cockpit.add_argument("--out", type=Path, default=DEFAULT_OUT_ROOT, help="output root (default: <repo>/assets/generated)")
     return parser
 
 
@@ -143,6 +146,24 @@ def _outline(requested: Sequence[str], out_root: Path) -> int:
         written = outline_mesh.add_outlines(out_dir, manifest)
         write_manifest(out_dir, manifest)
         print(f"outlined {asset_id}: {len(written)} files ({time.perf_counter() - started:.1f}s)")
+    return EXIT_BUILD_FAILED if failed else EXIT_OK
+
+
+def _cockpit(requested: Sequence[str], out_root: Path) -> int:
+    """Writes the cockpit view's hull of each built hull in ``requested`` (``cockpit_hull``)."""
+    from .core import cockpit_hull
+    from .core.manifest import read_manifest
+
+    ids = sorted(d.name for d in out_root.iterdir() if cockpit_hull.wanted(d)) if "all" in requested else list(requested)
+    failed = 0
+    for asset_id in ids:
+        out_dir = out_root / asset_id
+        if not cockpit_hull.wanted(out_dir):
+            print(f"error: {asset_id} is not a built hull with a cabin", file=sys.stderr)
+            failed += 1
+            continue
+        written = cockpit_hull.write(out_dir, asset_id, str(read_manifest(out_dir)["mesh"]["file"]))
+        print(f"cockpit view of {asset_id}: {written[0].name}")
     return EXIT_BUILD_FAILED if failed else EXIT_OK
 
 
@@ -274,6 +295,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "outline":
         return _outline(args.assets, args.out)
+
+    if args.command == "cockpit":
+        return _cockpit(args.assets, args.out)
 
     try:
         asset_ids = _resolve_ids(args.assets)

@@ -135,3 +135,16 @@ static func _shaded(material: BaseMaterial3D, surface_name: String) -> ShaderMat
 	out.set_shader_parameter(&"paint", Vector3(paint.r, paint.g, paint.b))
 	out.set_shader_parameter(&"glow", Vector3(glow.r, glow.g, glow.b))
 	return out
+
+
+## Gives a mesh cut from `parent` the parent's materials, surface by surface by their names.
+static func paint_as(mesh: Mesh, parent: Mesh) -> void:
+	var by_name: Dictionary = {}
+	for i: int in parent.get_surface_count():
+		var material: Material = parent.surface_get_material(i)
+		if material != null:
+			by_name[String(material.resource_name)] = material
+	for i: int in mesh.get_surface_count():
+		var current: Material = mesh.surface_get_material(i)
+		var name: String = String(current.resource_name) if current != null else ""
+		mesh.surface_set_material(i, by_name.get(name, parent.surface_get_material(mini(i, parent.get_surface_count() - 1))))

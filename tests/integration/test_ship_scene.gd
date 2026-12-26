@@ -350,16 +350,12 @@ func test_camera_rig_wiring_shows_the_interior_only_in_the_cockpit() -> void:
 	assert_eq(rig.chase_config.offset_local, ship.get_chase_offset())
 
 
-func test_the_cockpit_view_draws_the_hull_it_was_built_around_with_the_canopy_cleared() -> void:
+func test_the_cockpit_view_draws_the_painted_hull_without_its_canopy() -> void:
 	ship.set_cockpit_interior_visible(true)
 	assert_true(ship.hull.visible, "the hull stays drawn from inside")
-	assert_ne(ship.hull.mesh, ship.hull_mesh(), "the hull's OBJ, as the cockpit was approved with")
-	var cleared: int = 0
-	for i: int in ship.hull.mesh.get_surface_count():
-		var canopy: bool = String(ship.hull.mesh.surface_get_material(i).resource_name).contains("canopy")
-		assert_eq(ship.hull.get_surface_override_material(i) != null, canopy, "surface %d" % i)
-		cleared += 1 if canopy else 0
-	assert_eq(cleared, 4, "the glass, the frames, the cabin's plated sides and their lining")
+	assert_ne(ship.hull.mesh, ship.hull_mesh(), "the hull as its pilot sees it")
+	assert_eq(ship.hull.mesh.get_surface_count(), 1, "the glass is left out")
+	assert_same(ship.hull.get_active_material(0), ship.hull_mesh().surface_get_material(0), "in the hull's own paint")
 	ship.set_cockpit_interior_visible(false)
 	assert_same(ship.hull.mesh, ship.hull_mesh(), "outside: the textured mesh again")
 	for i: int in ship.hull.get_surface_override_material_count():

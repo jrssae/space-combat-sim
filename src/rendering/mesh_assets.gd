@@ -78,16 +78,9 @@ static func chunk_mesh(dir: String, file: String, piece: Dictionary = {}) -> Mes
 	if mesh == null:
 		push_warning("MeshAssets: %s or its parent's mesh is missing or not imported (run scripts/gen_assets.sh, then import)" % path)
 		return null
-	var by_name: Dictionary = {}
-	for i: int in parent.get_surface_count():
-		var material: Material = parent.surface_get_material(i)
-		if material != null:
-			by_name[String(material.resource_name)] = material
+	MeshMaterials.paint_as(mesh, parent)
 	for i: int in mesh.get_surface_count():
-		var current: Material = mesh.surface_get_material(i)
-		var name: String = String(current.resource_name) if current != null else ""
-		# The drive's light went out with the ship.
-		mesh.surface_set_material(i, DriveLight.dark(by_name.get(name, parent.surface_get_material(mini(i, parent.get_surface_count() - 1)))))
+		mesh.surface_set_material(i, DriveLight.dark(mesh.surface_get_material(i)))  # the drive's light went out with the ship
 	_cache[path] = mesh
 	return mesh
 

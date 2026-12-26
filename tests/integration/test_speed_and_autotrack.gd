@@ -211,41 +211,14 @@ func test_with_assist_on_turning_with_the_sticks_does_not_change_the_velocity() 
 	assert_lt(main.ship.linear_velocity.distance_to(before), 0.01, "still not a metre per second different")
 
 
-# The surfaces of the hull's current mesh whose material names contain `part`.
-func _surfaces_named(part: String) -> Array[int]:
-	var out: Array[int] = []
-	var mesh: Mesh = main.ship.hull.mesh
-	for i: int in mesh.get_surface_count():
-		if String(mesh.surface_get_material(i).resource_name).contains(part):
-			out.append(i)
-	return out
-
-
-func test_the_canopy_glass_is_cleared_in_the_cockpit_and_back_outside() -> void:
+func test_the_canopy_is_left_out_in_the_cockpit_and_back_outside() -> void:
+	# Its glass would tint the view and its frames would cross the interior's side panes (M3-T29).
 	assert_same(main.ship.hull.mesh, main.ship.hull_mesh(), "chase: the textured mesh")
 	main.camera_rig.mode = CameraRig.Mode.COCKPIT
 	await _ticks(2)
-	assert_ne(main.ship.hull.mesh, main.ship.hull_mesh(), "cockpit: the hull the cockpit view was built around")
-	var glass: Array[int] = _surfaces_named("canopy_glass")
-	assert_eq(glass.size(), 1, "the cockpit hull has a glass surface")
-	for i: int in glass:
-		assert_not_null(main.ship.hull.get_surface_override_material(i), "cockpit: the glass draws nothing")
+	assert_ne(main.ship.hull.mesh, main.ship.hull_mesh(), "cockpit: the hull as its pilot sees it")
+	for i: int in main.ship.hull.mesh.get_surface_count():
+		assert_ne(main.ship.hull.get_active_material(i).resource_name, MeshAssets.GLASS_SURFACE, "cockpit: no glass")
 	main.camera_rig.mode = CameraRig.Mode.CHASE
 	await _ticks(2)
-	assert_same(main.ship.hull.mesh, main.ship.hull_mesh())
-	for i: int in main.ship.hull.get_surface_override_material_count():
-		assert_null(main.ship.hull.get_surface_override_material(i), "chase: the real glass again")
-
-
-func test_the_hulls_window_frames_are_cleared_in_the_cockpit_too() -> void:
-	# They would cross the interior's side panes (M3-T29).
-	main.camera_rig.mode = CameraRig.Mode.COCKPIT
-	await _ticks(2)
-	var frames: Array[int] = _surfaces_named("canopy_frame")
-	assert_eq(frames.size(), 1, "the cockpit hull has a window frame surface")
-	for i: int in frames:
-		assert_not_null(main.ship.hull.get_surface_override_material(i))
-	main.camera_rig.mode = CameraRig.Mode.CHASE
-	await _ticks(2)
-	for i: int in main.ship.hull.get_surface_override_material_count():
-		assert_null(main.ship.hull.get_surface_override_material(i))
+	assert_same(main.ship.hull.mesh, main.ship.hull_mesh(), "chase: the real glass again")

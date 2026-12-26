@@ -1,7 +1,7 @@
 """Every free-flight ship's cockpit view against its generated hull (M10-T97, after T100 made them all flyable): nothing of the
 hull is drawn within the camera's near plane, no part of the hull right by the eye hides the view ahead, and the hull close by
 leaves most of the view open. The game draws the hull single-sided, so only faces turned towards the eye are seen; a ray's view is the nearest of those.
-A ship with an interior is held to what the game shows there (``ShipLooks``): the surfaces named "canopy" cleared, the others from both sides, and
+A ship with an interior is held to what the game shows there (``core/cockpit_hull.py``): the surfaces named "canopy" left out, the others from both sides, and
 none of it where the interior stands before it.
 Then the cockpit list for every fighter and small civilian: the points that can be measured, by ``cabin_view.py``. Its sixth point,
 the frame's shape and the colors, is judged by eye.

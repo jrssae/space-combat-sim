@@ -136,9 +136,9 @@ def textured_parts(placed: list[Placed], offset: np.ndarray) -> list[TexturedPar
 
 
 def cockpit_view_mesh(placed: list[Placed], offset: np.ndarray, style: Style) -> Mesh:
-    """The hull as the OBJ holds it, which the cockpit view draws. The cabin's own frame and flanks are narrower than the interior the
-    pilot sees, so they carry the canopy frame's material (the view clears what is named after the canopy); the nose ahead stays,
-    its top red."""
+    """The hull as the OBJ holds it, which says what the cockpit view draws (``core/cockpit_hull.py``). The cabin's own frame and flanks
+    are narrower than the interior the pilot sees, so they carry the canopy frame's material (the view leaves out what is named after
+    the canopy); the nose ahead stays."""
     lo, hi = thunderbolt_cockpit.CLEAR_Z
     out = []
     for p in placed:
@@ -155,9 +155,7 @@ def cockpit_view_mesh(placed: list[Placed], offset: np.ndarray, style: Style) ->
                 gone = (cabin.tris[..., 2].min(axis=1) < hi - offset[2]) & (cabin.middle[:, 1] > thunderbolt_cockpit.CLEAR_Y - offset[1])
                 if "canopy" in material.name:
                     gone[:] = False
-                red = (ahead.facing[:, 1] > 0.2) & (np.abs(ahead.middle[:, 0]) < paint.NOSE_TOP_X) & (ahead.middle[:, 1] > -offset[1])  # this mesh has no maps
-                looks = ((ahead.pick(~red), material), (ahead.pick(red), style.material("stripe")), (cabin.pick(~gone), material),
-                         (cabin.pick(gone), style.material("canopy_frame")))  # fmt: skip
+                looks = ((ahead, material), (cabin.pick(~gone), material), (cabin.pick(gone), style.material("canopy_frame")))
                 for piece, look in looks:
                     if len(piece):
                         out.append(piece.mesh([look], np.zeros(len(piece), dtype=np.int64)))

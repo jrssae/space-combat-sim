@@ -18,7 +18,7 @@ decks, four arms that are each a deck plate and a brace merging into one slotted
 | `starfury_aurora.glb` | the textured hull (M4-T30a): one mesh, Godot frame, one UV set into the atlas; primitive 0 the hull, primitive 1 the glass |
 | `starfury_aurora_albedo/_normal/_orm/_emissive.png` (+ `.import`) | the four maps (the normal map at 4 096 px, the others at 2 048; M4-T30b) |
 | `starfury_aurora_digits.png` (+ `.import`) | the livery's digit atlas (M4-T30b) |
-| `starfury_aurora.obj` + `.mtl` | the hull as OBJ, Godot frame, faces grouped by material (the glass is `ef_canopy_glass`); the cockpit view draws it from inside |
+| `starfury_aurora.obj` + `.mtl` | the hull as OBJ, Godot frame, faces grouped by material (the glass is `ef_canopy_glass`); its material names say what the cockpit view leaves out |
 | `cockpit_interior.obj` + `.mtl` | the cabin seen from inside (V struts, top bar, sills, lamps, the console around its screens, a closed shell behind them); first person only |
 | `starfury_aurora_chunk_<cabin\|arm_ur\|arm_lr\|arm_ul\|arm_ll>.glb/.obj/.mtl` | the break-up chunks: the hull's faces of each chunk's parts on the hull's UVs, and an OBJ each |
 | `hardpoints.json` | the contract for the flight model, cameras, weapons, RCS glow, collision and chunks (schema below) |

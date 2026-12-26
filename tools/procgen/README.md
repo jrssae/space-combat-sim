@@ -48,6 +48,7 @@ core/                   shared machinery, no ship knowledge:
                           textured_mesh, glb, obj, image, chunks, writers (glb, obj, png), the textured mesh, break-up chunks,
                             pieces, far_mesh, decimate            big stand-in pieces, far meshes
                             outline_mesh                          an unknown contact's outline solid (every hull that can be unknown)
+                            cockpit_hull                          the hull as its pilot sees it (every hull with a cabin)
                           civilian, capital, floating, loadout    the civilian and capital pipelines, loadouts
                           audio, loudness, sound_match            the sfx synthesis
                           panorama, livery, budgets, ...          sky panoramas, the Starfury liveries, triangle budgets
