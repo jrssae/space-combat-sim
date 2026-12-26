@@ -3,9 +3,18 @@ extends MeshInstance3D
 ## One painted letter on a hull (M10-T21): a quad a little off the face, showing one cell of the generated glyph atlas; or one
 ## painted picture (the Earth Alliance emblem, M10-T22) showing its own image, lit by its flood. A thin adapter; the rules are in
 ## `HullMarks`.
+##
+## A name and its board take their lamp's light too (the mark's `glow`): a name is different on every ship, so its light cannot be
+## painted ahead of time, and the shaders work out the same pool the hull's maps have baked in (`mark_light.gdshaderinc`). Letters
+## too dark to show it keep the plain material.
+
+const LETTER_SHADER: Shader = preload("res://assets/shaders/hull_mark_lit.gdshader")
+const BOARD_SHADER: Shader = preload("res://assets/shaders/hull_board_lit.gdshader")
 
 ## The faction this mark is painted for; empty for every ship's.
 var only_faction: StringName = &""
+## Its material as it was painted, whatever the ship's lights do to the one it is drawn with.
+var paint: Material = null
 
 static var _materials: Dictionary = {}  # "<atlas path>|<cell>|<colour>" -> StandardMaterial3D, shared by every ship
 
@@ -54,7 +63,13 @@ static func create(mark: Dictionary, text: String, index: int, atlas: Dictionary
 	var quad := QuadMesh.new()
 	quad.size = Vector2(side * stretch, side)
 	node.mesh = quad
-	node.material_override = _material(texture, path, cell, int(atlas.get("columns", 1)), _colour(mark.get("colour")), int(mark.get("layer", 0)))
+	var colour: Color = _colour(mark.get("colour"))
+	var layer: int = int(mark.get("layer", 0))
+	var columns: int = int(atlas.get("columns", 1))
+	if HullMarks.takes_light(mark, colour):
+		node._wear(_lit_letter(texture, path, Color(float(cell.x) / columns, float(cell.y) / columns, 1.0 / columns, shift), colour, layer, mark["glow"]))
+	else:
+		node._wear(_material(texture, path, cell, columns, colour, layer))
 	node.only_faction = StringName(str(mark.get("only_faction", "")))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.transform = Transform3D(basis, _vec(mark.get("position")) + normal.normalized() * HullMarks.STANDOFF_M + basis.x * shift)
@@ -78,13 +93,52 @@ static func create_placard(mark: Dictionary, size: Vector2) -> Array[HullMarkNod
 		var quad := QuadMesh.new()
 		quad.size = layer[1]
 		node.mesh = quad
-		node.material_override = _board_material(_colour(layer[2]))
+		var colour: Color = _colour(layer[2])
+		node._wear(_lit_board(colour, mark["glow"]) if HullMarks.takes_light(mark, colour) else _board_material(colour))
 		node.only_faction = StringName(str(mark.get("only_faction", "")))
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var standoff: float = HullMarks.STANDOFF_M - float(layer[3]) * HullMarks.PLACARD_STEP_M
 		node.transform = Transform3D(basis, _vec(mark.get("position")) + normal.normalized() * standoff)
 		out.append(node)
 	return out
+
+
+func _wear(material: Material) -> void:
+	paint = material
+	material_override = material
+
+
+# A letter of `colour` in the light of `glow`. `cell` is its place in the atlas and in the name, as the shader takes it.
+static func _lit_letter(texture: Texture2D, path: String, cell: Color, colour: Color, layer: int, glow: Dictionary) -> ShaderMaterial:
+	var key: String = "lit|%s|%s|%s|%d|%s" % [path, cell, colour.to_html(), layer, glow]
+	if not _materials.has(key):
+		var m: ShaderMaterial = _in_light(LETTER_SHADER, colour, glow)
+		m.set_shader_parameter(&"atlas", texture)
+		m.set_shader_parameter(&"cell", Vector4(cell.r, cell.g, cell.b, cell.a))
+		m.render_priority = layer
+		_materials[key] = m
+	return _materials[key]
+
+
+static func _lit_board(colour: Color, glow: Dictionary) -> ShaderMaterial:
+	var key: String = "lit board|%s|%s" % [colour.to_html(), glow]
+	if not _materials.has(key):
+		_materials[key] = _in_light(BOARD_SHADER, colour, glow)
+	return _materials[key]
+
+
+static func _in_light(shader: Shader, colour: Color, glow: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter(&"paint", colour)
+	m.set_shader_parameter(&"lamp", _vec(glow.get("lamp")))
+	m.set_shader_parameter(&"direction", _vec(glow.get("direction")).normalized())
+	m.set_shader_parameter(&"cos_outer", cos(deg_to_rad(float(glow.get("outer_deg", 0.0)))))
+	m.set_shader_parameter(&"cos_inner", cos(deg_to_rad(float(glow.get("inner_deg", 0.0)))))
+	m.set_shader_parameter(&"range_m", float(glow.get("range_m", 1.0)))
+	m.set_shader_parameter(&"light_color", _vec(glow.get("colour")))
+	m.set_shader_parameter(&"emission_energy", float(glow.get("strength", 0.0)))
+	return m
 
 
 static func _board_material(colour: Color) -> StandardMaterial3D:
@@ -113,7 +167,7 @@ static func create_image(mark: Dictionary, dir: String) -> HullMarkNode:
 	quad.size = Vector2(float(mark.get("width_m", 10.0)), float(mark.get("height_m", 10.0)))
 	node.mesh = quad
 	var glow: Dictionary = mark.get("glow", {}) if mark.get("glow") is Dictionary else {}
-	node.material_override = _image_material(path, dir.path_join(str(glow.get("file", ""))) if glow.has("file") else "", float(glow.get("energy", 0.0)))
+	node._wear(_image_material(path, dir.path_join(str(glow.get("file", ""))) if glow.has("file") else "", float(glow.get("energy", 0.0))))
 	node.only_faction = StringName(str(mark.get("only_faction", "")))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.transform = Transform3D(basis, _vec(mark.get("position")) + normal.normalized() * HullMarks.STANDOFF_M)

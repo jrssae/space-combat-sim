@@ -13,8 +13,10 @@ from typing import Any
 
 import numpy as np
 
+from . import hull_decals
 from .color import srgb_to_linear
 from .image import read_png
+from .markings import FLOOD_GREY
 
 NAME_LETTERS = 8  # a board's length is for a name this long
 LETTER_SHARE = 0.2  # of the board that its letters cover
@@ -24,9 +26,10 @@ ROUGHNESS, METALLIC = 0.6, 0.2  # the paint of the game's marks (`HullMarkNode`)
 
 
 def paint(baked: Mapping[str, np.ndarray], points: np.ndarray, normals: np.ndarray, texel_m: float, depth_m: float,
-          marks: Sequence[Mapping[str, Any]], atlas: Mapping[str, Any], out_dir: Path) -> dict[str, np.ndarray]:
+          marks: Sequence[Mapping[str, Any]], atlas: Mapping[str, Any], out_dir: Path, energy: float = 1.0) -> dict[str, np.ndarray]:
     """``baked`` (the maps' values at ``points``, facing ``normals``, linear) with every mark of ``marks`` laid over the points no
-    farther than ``depth_m`` from its plane. A mark hides the glow under it; its own lamp's (``glow``) is too faint to tell this far off.
+    farther than ``depth_m`` from its plane. A mark hides the glow under it. A name's board takes its lamp's (``glow``) as the
+    hull round it does, so no dark patch stands in the pool; ``energy`` is what the glow map is multiplied by. A picture's own is left out.
     ``atlas`` is the marks' letters (``mark_atlas``), ``out_dir`` the pictures' folder."""
     out = {key: np.array(values, copy=True) for key, values in baked.items()}
     steps = ((np.arange(TAPS) + 0.5) / TAPS - 0.5) * texel_m
@@ -53,6 +56,9 @@ def paint(baked: Mapping[str, np.ndarray], points: np.ndarray, normals: np.ndarr
         cover = total[:, 3:]
         out["albedo"][on] = out["albedo"][on] * (1.0 - cover) + total[:, :3]
         out["emissive"][on] = out["emissive"][on] * (1.0 - cover)
+        if "image" not in mark and "glow" in mark:
+            across = np.stack([u[on], v[on], np.zeros(len(on))], axis=1)
+            out["emissive"][on] += hull_decals.flood_light(across, total[:, :3], mark["glow"], FLOOD_GREY) * float(mark["glow"]["strength"]) / energy
         out["orm"][on, 1:3] = out["orm"][on, 1:3] * (1.0 - cover) + np.array([ROUGHNESS, METALLIC]) * cover
     return out
 

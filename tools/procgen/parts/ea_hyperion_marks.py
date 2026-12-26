@@ -4,6 +4,7 @@ hull, the Earth Alliance emblem, the renegades' red X, the running lights and th
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -64,7 +65,7 @@ def tower_marks() -> list[cp.Hardpoint]:
     height = _name_height(NAME_TOWER_SPAN_M, NAME_TOWER_MAX_M)
     out = _both(lambda k, p, n, up: fittings.hull_mark(f"mark_name_{k}", p, n, up, height, colour=NAME_BLUE, text="name"), _on_tower(NAME_TOWER_Y, NAME_TOWER_Z))
     spot = _on_tower(EMBLEM_Y, NAME_TOWER_Z)
-    glow = _emblem_glow(*spot)
+    glow = _emblem_flood().glow(*spot)
     out += _both(lambda k, p, n, up: fittings.hull_image(f"mark_emblem_{k}", p, n, up, hull_decals.EMBLEM_WIDE, EMBLEM_WIDTH_M, EMBLEM_HEIGHT_M, glow), spot)
     out += _both(lambda k, p, n, up: fittings.hull_mark(f"mark_x_{k}", p, n, up, X_HEIGHT_M, colour=(0.78, 0.09, 0.07), text="X", only_faction="renegades"), _on_tower(108.0, 527.0))
     return out
@@ -127,6 +128,25 @@ class Flood:
         d = np.subtract(self.aim, self.lamp) * (sx, 1.0, 1.0)
         return d / np.linalg.norm(d)
 
+    def glow(self, at: Sequence[float], normal: Sequence[float], up: Sequence[float], sx: float = 1.0) -> dict:
+        """The lamp's light on a mark at ``at``, in the mark's own frame (right, up, out). A starboard mark that gets a port twin keeps
+        these numbers, so its lamp must stand in line with it along the ship."""
+        frame = np.stack([np.cross(up, normal), up, normal])
+        lamp = frame @ (np.multiply(self.lamp, (sx, 1.0, 1.0)) - np.asarray(at))
+        return {"lamp": [round(float(v), 4) + 0.0 for v in lamp], "direction": [round(float(v), 5) + 0.0 for v in frame @ self.direction(sx)],
+                "outer_deg": self.outer_deg, "inner_deg": self.inner_deg, "range_m": self.range_m, "colour": [round(c, 5) for c in _linear(self.colour)], "strength": self.strength}
+
+
+def arm_flood(name: str, spot: tuple[float, float, float], base_x: float, off: float, above: float, aim_below: float, outer: float, inner: float,
+              range_m: float, colour: tuple[int, int, int], strength: float, parts: tuple[str, ...], section: str) -> Flood:
+    """A flood lamp over a name on an upright plate, in line with its middle ``spot``: ``off`` m out and ``above`` m up on an arm from inside
+    the hull at ``base_x``, its axis meeting the plate ``aim_below`` m under the name. Out there it lights the plate and the name, not only
+    the paint round its foot."""
+    x, y, z = spot
+    lamp = (x + off, y + above, z)
+    return Flood(name, lamp, (x, y - aim_below, z), outer, inner, range_m, colour, strength, parts=parts,
+                 bracket=((base_x, lamp[1] - 1.0, z - 1.4), (lamp[0] + 0.6, lamp[1] + 1.0, z + 1.4)), section=section)
+
 
 def _linear(rgb: tuple[int, int, int]) -> tuple[float, float, float]:
     return tuple(float(c) for c in srgb_to_linear(np.asarray(rgb, dtype=float) / 255.0))  # type: ignore[return-value]
@@ -138,14 +158,6 @@ def _emblem_flood() -> Flood:
     x = flank(y)[0]
     return Flood("flood_emblem", (x + 17.0, y, z), (flank(42.0)[0], 42.0, z), 48.0, 4.0, 150.0, (250, 249, 246), 1.4,
                  bracket=((x - 0.5, y - 1.0, z - 1.4), (x + 17.6, y + 1.0, z + 1.4)))
-
-
-def _emblem_glow(spot: np.ndarray, normal: np.ndarray, up: np.ndarray) -> dict:
-    """The emblem lamp's light in the emblem's own frame (right, up, out)."""
-    flood = _emblem_flood()
-    frame = np.stack([np.cross(up, normal), up, normal])
-    return {"lamp": [round(float(v), 4) for v in frame @ (np.asarray(flood.lamp) - spot)], "direction": [round(float(v), 5) for v in frame @ flood.direction()], "outer_deg": flood.outer_deg,
-            "inner_deg": flood.inner_deg, "range_m": flood.range_m, "colour": [round(c, 5) for c in _linear(flood.colour)], "strength": flood.strength}
 
 
 FLOODS = (
@@ -191,4 +203,4 @@ def marks_on(modules: list[cp.Module]) -> list[cp.Module]:
     return [dataclasses.replace(m, hardpoints=(*m.hardpoints, *marks[m.name])) if m.name in marks else m for m in modules]
 
 
-__all__ = ["BLADE_Z", "DRUM_FOOT", "FLOODS", "Flood", "LONGEST", "NUMBER_Z", "TOWER_BANDS", "bow_marks", "flood_pools", "lights", "marks_on", "text_width", "tower_marks"]
+__all__ = ["BLADE_Z", "DRUM_FOOT", "FLOODS", "Flood", "LONGEST", "NUMBER_Z", "TOWER_BANDS", "arm_flood", "bow_marks", "flood_pools", "lights", "marks_on", "text_width", "tower_marks"]

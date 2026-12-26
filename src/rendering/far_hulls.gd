@@ -107,7 +107,7 @@ func _prepare(ship: Variant) -> void:
 	for batch: int in _looks[index].batches:
 		_node_of(batch)
 	for mark: HullMarkNode in cap.marks():
-		_node_of(_mark_batch(mark.material_override, _looks[index].glow)[0])
+		_node_of(_mark_batch(mark.paint, _looks[index].glow)[0])
 
 
 ## The class drawing `mesh` alone, made on first ask; -1 for no mesh. `dark_with`: the ship's thrusters when its lights are off.
@@ -166,7 +166,7 @@ func dress_row(core: Object, body_id: int, cap: CapitalBody, dark: bool) -> void
 	for mark: HullMarkNode in ship.marks():
 		if not mark.visible:
 			continue
-		var batch: Array = _mark_batch(mark.material_override, _looks[index].glow)
+		var batch: Array = _mark_batch(mark.paint, _looks[index].glow)
 		var size: Vector2 = (mark.mesh as QuadMesh).size
 		var pose: Transform3D = mark.transform * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3.ZERO)
 		var on := mark.get_parent() as Node3D
@@ -194,7 +194,7 @@ func batch_of(like: FarHullBatch, fades: bool = false) -> int:
 
 
 # The batch of the unit quads painted with `material`, and what their instances hold: the letters of one atlas and color share a batch,
-# each naming its own cell.
+# each naming its own cell; those in a lamp's light share one with the letters in the same light.
 func _mark_batch(material: Material, glow: FarHullBatch.Glow) -> Array:
 	if _marks.has([material, glow]):
 		return _marks[[material, glow]]
@@ -213,8 +213,27 @@ func _mark_batch(material: Material, glow: FarHullBatch.Glow) -> Array:
 			shared.set_shader_parameter(&"paint", letter.albedo_color)
 			_marks[alphabet] = [shared]
 		paint = _marks[alphabet][0]
+	var lit := material as ShaderMaterial
+	if lit != null and lit.shader == HullMarkNode.LETTER_SHADER:
+		var at: Vector4 = lit.get_shader_parameter(&"cell")
+		cell = Color(at.x, at.y, at.z, at.w)
+		var alphabet: Array = _alphabet(lit)
+		if not _marks.has(alphabet):
+			var shared := lit.duplicate() as ShaderMaterial
+			shared.set_shader_parameter(&"cell", Vector4.ZERO)
+			_marks[alphabet] = [shared]
+		paint = _marks[alphabet][0]
 	_marks[[material, glow]] = [batch_of(FarHullBatch.of_material(_mark_quad, paint, glow)), cell]
 	return _marks[[material, glow]]
+
+
+# What the letters of one mark in a lamp's light share: everything but each one's cell.
+static func _alphabet(letter: ShaderMaterial) -> Array:
+	var out: Array = [letter.render_priority]
+	for uniform: Dictionary in letter.shader.get_shader_uniform_list():
+		if uniform["name"] != "cell":
+			out.append(letter.get_shader_parameter(uniform["name"]))
+	return out
 
 
 func _add_look(key: Array, look: FarHullLook) -> int:

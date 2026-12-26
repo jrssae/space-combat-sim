@@ -658,8 +658,9 @@ def paint_far(out_dir: Path, entry: Mapping[str, Any], shape: Shape, from_m: flo
     baked = bake(at, facing, visible, values, bucket_m, shape.lo)
     if care.smooth:
         baked = far_smooth.bake(at, facing, visible.position, visible.normal, {k: values[k] for k in baked}, bucket_m, baked, visible.area)
+    opaque = next((s for s in surfaces if not s.get("blend", False)), surfaces[0])
     if care.marks is not None:
-        baked = far_marks.paint(baked, at, facing, packed.texel_m, 2.0 * shape.cell_m, *care.marks, out_dir)
+        baked = far_marks.paint(baked, at, facing, packed.texel_m, 2.0 * shape.cell_m, *care.marks, out_dir, float(opaque.get("emissive_strength", 1.0)) or 1.0)
     mean_albedo = baked["albedo"].mean(axis=0)
 
     stem = far_name(Path(str(entry["file"])).stem, suffix)
@@ -681,7 +682,6 @@ def paint_far(out_dir: Path, entry: Mapping[str, Any], shape: Shape, from_m: flo
         sidecar.write_text(import_sidecar(key), encoding="utf-8", newline="\n")
         files.append(sidecar)
 
-    opaque = next((s for s in surfaces if not s.get("blend", False)), surfaces[0])
     on_drive = np.zeros(len(faces), dtype=bool) if drive is None else drive_faces(faces, buffers.part.reshape(-1)[texels], baked[DRIVE_SURFACE])
     if care.backs:
         behind = np.flatnonzero(seen_behind(corner_pos))

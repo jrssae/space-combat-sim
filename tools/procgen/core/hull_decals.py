@@ -162,13 +162,17 @@ def glow_image(image: np.ndarray, width_m: float, height_m: float, glow: dict[st
     h, w = image.shape[:2]
     j, i = np.meshgrid((np.arange(w) + 0.5) / w - 0.5, 0.5 - (np.arange(h) + 0.5) / h)
     p = np.stack([j.ravel() * width_m, i.ravel() * height_m, np.zeros(j.size)], axis=1)
-    n = np.tile([0.0, 0.0, 1.0], (len(p), 1))
-    direction = np.asarray(glow["direction"], dtype=float)
-    pool = flood_pool(p, n, np.asarray(glow["lamp"], dtype=float), direction / np.linalg.norm(direction), glow["outer_deg"], glow["inner_deg"],
-                      glow["range_m"])
-    lit = np.clip(_to_linear(image[..., :3].reshape(-1, 3) / 255.0) / grey, 0.0, 1.0)
-    light = pool[:, None] * np.asarray(glow["colour"], dtype=float) * lit
+    light = flood_light(p, _to_linear(image[..., :3].reshape(-1, 3) / 255.0), glow, grey)
     return np.round(255.0 * np.clip(_to_srgb(light), 0.0, 1.0)).reshape(h, w, 3).astype(np.uint8)
+
+
+def flood_light(p: np.ndarray, paint: np.ndarray, glow: dict[str, Any], grey: float) -> np.ndarray:
+    """What ``paint`` (linear) at the points ``p`` of a mark, in the mark's own frame, gives back of its lamp's light ``glow``, before the
+    lamp's strength. The game works out the same for a name (``assets/shaders/mark_light.gdshaderinc``)."""
+    direction = np.asarray(glow["direction"], dtype=float)
+    pool = flood_pool(p, np.tile([0.0, 0.0, 1.0], (len(p), 1)), np.asarray(glow["lamp"], dtype=float), direction / np.linalg.norm(direction), glow["outer_deg"],
+                      glow["inner_deg"], glow["range_m"])
+    return pool[:, None] * np.asarray(glow["colour"], dtype=float) * np.clip(paint / grey, 0.0, 1.0)
 
 
 def write_images(out_dir: Path, asset_id: str, marks: list[dict[str, Any]], sidecar: str, grey: float) -> list[Path]:
@@ -214,4 +218,4 @@ def flood_pool(p: np.ndarray, n: np.ndarray, at: np.ndarray, direction: np.ndarr
 
 
 __all__ = ["BARS", "BORDER", "DESIGN_H", "DESIGN_W", "EMBLEM", "EMBLEM_BLUE", "EMBLEM_WIDE", "EMBLEM_YELLOW", "IMAGES", "IMAGE_PX", "PIECES", "emblem",
-           "emblem_image", "flood_pool", "glow_image", "write_images"]
+           "emblem_image", "flood_light", "flood_pool", "glow_image", "write_images"]

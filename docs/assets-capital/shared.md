@@ -106,11 +106,18 @@ tools/procgen/assets/capital_test_cruiser.py   the test hull: one of every part,
   - `lights[]`: `direction`, `role` (`port`, `starboard`, `top`, `beacon`, `flood`), `colour` (linear RGB), `range_m`; or `tip` with a
     `radius_m` (`tip_light`): a point at a mast's tip (`CapitalTipLights`);
   - `marks[]` (painted lettering): `position` (the letter's centre on the face), `normal`, `up`, `text` (`initial`, the
-    ship's first letter, or a fixed string), `height_m`, `colour`, optional `stretch` (wider print); with `mark_atlas`
+    ship's first letter, or a fixed string), `height_m`, `colour`, optional `stretch` (wider print) and `glow` (its flood lamp's light, below); with `mark_atlas`
     (`file`, `chars`, `columns`, `glyph_height_share`, `widths`, `tracking`, `space`: the letters' own widths, so `HullMarks.offsets`
     spaces them as type) when any exist. `parts/capital_fittings.hull_mark` makes one; `core/glyphs.py` draws a bold condensed
     sans A to Z and 0 to 9 (strokes in code, edges antialiased) into `<asset>_marks.png` (6 by 6 cells of 256 px, lossless with mipmaps, sampled anisotropically; no geometry or
-    hull texture spent);
+    hull texture spent). **A lamp's light on a name**: a flood's pool is baked into the hull, which a name and its board stand in front of,
+    so they are given the same lamp as `glow` (`Flood.glow`: where it stands and shines in the mark's own frame, its cone, range, linear
+    color and strength). The game works the pool out on the letters and the board (`hull_mark_lit.gdshader`, `hull_board_lit.gdshader`,
+    `mark_light.gdshaderinc`), the same sum as the bake's (`hull_decals.flood_light`; `tests/test_mark_light.py` holds them together), so
+    the plate, the board and any name on it are one pool. Paint gives back as much as it is light: black print stays dark and keeps the
+    plain shared material. Far away the letters in one light share a draw call, and the far mesh's painted board has the light in its
+    glow map. The lamp must stand well off the plate and over the name (`ea_hyperion_marks.arm_flood`): 3 m off, it lights only the
+    paint round its foot;
   - `chunks[]` gain `piece`; `jump_point` as the carrier's.
 - **Collision** (above): one entry of `collision.pieces` per section, named for it, with `piece` (the body that carries
   it); 64 shapes a section and 32 points a hull by default; `coverage` over the whole skin. A bay's hall and a rotating

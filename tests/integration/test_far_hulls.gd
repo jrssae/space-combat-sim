@@ -304,6 +304,24 @@ func test_ships_of_a_type_share_their_draw_calls_whatever_they_are_called_and_co
 	assert_eq(colors, wanted, "each in its own coloring")
 
 
+func test_the_letters_of_a_lit_name_share_a_draw_call() -> void:
+	_capital(NOVA, 11200.0, "EAS Agamemnon")
+	var hulls: FarHulls = await _drawn()
+	var atlas: Dictionary = {"chars": "ABC", "columns": 6, "glyph_height_share": 0.65}
+	var texture := ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	var mark: Dictionary = {"name": "lit", "text": "name", "height_m": 10.0, "position": [0.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0], "up": [0.0, 1.0, 0.0],
+		"glow": {"lamp": [0.0, 9.0, 9.0], "direction": [0.0, -0.7, -0.7], "outer_deg": 60.0, "inner_deg": 5.0, "range_m": 90.0, "colour": [1.0, 1.0, 1.0], "strength": 1.0}}
+	var found: Dictionary = {}
+	for text: String in ["ABC", "CCAB"]:
+		for i: int in text.length():
+			var letter: HullMarkNode = autofree(HullMarkNode.create(mark, text, i, atlas, texture, "lit_far.png"))
+			var row: Array = hulls._mark_batch(letter.paint, FarHullBatch.Glow.LIT)
+			found[row[0]] = true
+			var cell: Vector4 = (letter.paint as ShaderMaterial).get_shader_parameter(&"cell")
+			assert_almost_eq((row[1] as Color).a, cell.w, 1e-4, "its place along the name goes with the instance, not the material")
+	assert_eq(found.size(), 1, "whatever the ships are called")
+
+
 func test_more_ships_at_the_edge_add_instances_and_no_nodes() -> void:
 	for k: int in 3:
 		_capital(NOVA, 11200.0 + 10.0 * k, "EAS Agamemnon")

@@ -100,6 +100,34 @@ func test_a_name_board_sits_behind_its_letters() -> void:
 	assert_eq(HullMarkNode.create_placard({"height_m": 10.0}, Vector2.ZERO).size(), 0)
 
 
+func test_a_name_and_its_board_take_their_lamps_light() -> void:
+	var glow: Dictionary = {"lamp": [0.0, 22.0, 24.0], "direction": [0.0, -0.8, -0.6], "outer_deg": 76.0, "inner_deg": 5.0, "range_m": 105.0,
+		"colour": [0.9, 0.87, 0.81], "strength": 2.4}
+	var mark: Dictionary = {"name": "mark_name_r", "text": "name", "position": [0.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0], "up": [0.0, 1.0, 0.0],
+		"height_m": 10.0, "colour": [0.8, 0.81, 0.82], "glow": glow, "placard": {"colour": [0.31, 0.335, 0.37], "line_colour": [0.03, 0.03, 0.03]}}
+	var texture := ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	var letters: Array[HullMarkNode] = []
+	for i: int in 3:
+		letters.append(HullMarkNode.create(mark, "ABA", i, ATLAS, texture, "lit_atlas.png"))
+	var boards: Array[HullMarkNode] = HullMarkNode.create_placard(mark, Vector2(40.0, 17.0))
+	for node: HullMarkNode in letters + [boards[0]]:
+		var m := node.material_override as ShaderMaterial
+		assert_not_null(m, "%s stands in the light" % node.name)
+		assert_almost_eq(float(m.get_shader_parameter(&"emission_energy")), 2.4, 1e-6, "by the name that turns every light off")
+		assert_true((m.get_shader_parameter(&"lamp") as Vector3).is_equal_approx(Vector3(0.0, 22.0, 24.0)))
+		assert_almost_eq(float(m.get_shader_parameter(&"cos_outer")), cos(deg_to_rad(76.0)), 1e-6)
+	for node: HullMarkNode in letters:
+		var cell: Vector4 = (node.material_override as ShaderMaterial).get_shader_parameter(&"cell")
+		assert_almost_eq(cell.w, -node.position.z, 1e-4, "each letter knows how far along the name it stands")
+	assert_true(boards[1].material_override is StandardMaterial3D, "the black frame gives nothing back")
+	mark["colour"] = [0.04, 0.04, 0.04]
+	var dark: HullMarkNode = HullMarkNode.create(mark, "A", 0, ATLAS, texture, "lit_atlas.png")
+	assert_true(dark.material_override is StandardMaterial3D, "nor does black print, which keeps every black letter's one material")
+	assert_false(HullMarks.takes_light(mark.merged({"image": "emblem.png"}), Color.WHITE), "a picture has its light in a map of its own")
+	for node: HullMarkNode in letters + boards + [dark]:
+		node.free()
+
+
 func test_an_outlined_mark_prints_from_the_outlined_atlas() -> void:
 	var atlas: Dictionary = ATLAS.merged({"file": "x_marks.png", "outlined_file": "x_marks_outlined.png"})
 	assert_eq(HullMarks.atlas_file({"text": "name", "outline": true}, atlas), "x_marks_outlined.png", "the bow name and hull number")

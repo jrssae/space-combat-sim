@@ -15,6 +15,8 @@ const NUMBER: String = "number"
 const STANDOFF_M: float = 0.6
 ## How far behind its letters a name board's panel sits, and its line behind the panel, m: apart, so neither flickers.
 const PLACARD_STEP_M: float = 0.08
+## The lightest channel (linear) below which paint gives back too little of a lamp's light to see: black print.
+const DARK_PAINT: float = 0.01
 
 
 ## The text mark `mark` shows on a ship called `display_name`: the ship's initial, its name, or the mark's own string. Uppercase,
@@ -57,6 +59,14 @@ static func name_of(display_name: String) -> String:
 ## Whether `mark` is a picture (the Earth Alliance emblem, M10-T22) rather than lettering: it names its own image file.
 static func is_image(mark: Dictionary) -> bool:
 	return mark.get("image") is String and not str(mark["image"]).is_empty()
+
+
+## Whether paint of `colour` on `mark` shows the light of the mark's lamp (`glow`: a name's or a board's; a picture has its own baked).
+static func takes_light(mark: Dictionary, colour: Color) -> bool:
+	if is_image(mark) or not mark.get("glow") is Dictionary:
+		return false
+	var paint: Color = colour.srgb_to_linear()
+	return maxf(paint.r, maxf(paint.g, paint.b)) >= DARK_PAINT
 
 
 ## The atlas file `mark`'s letters are printed from: the outlined print for a mark that asks for a black outline (the Hyperion's

@@ -8,9 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.procgen.core import far_marks
+from tools.procgen.core import far_marks, hull_decals
 from tools.procgen.core.color import srgb_to_linear
 from tools.procgen.core.image import write_png
+from tools.procgen.core.markings import FLOOD_GREY
 
 TEXEL_M = 1.0
 SIDE = {"normal": [1.0, 0.0, 0.0], "up": [0.0, 1.0, 0.0], "position": [10.0, 0.0, 0.0]}  # on a flank at x = 10: the bow (-z) is to its right
@@ -28,10 +29,10 @@ class FarMarksTests(unittest.TestCase):
         self.points = np.stack([np.full(y.size, 10.0), y.ravel(), z.ravel()], axis=1)
         self.normals = np.tile((1.0, 0.0, 0.0), (len(self.points), 1))
 
-    def paint(self, *marks: dict, points: np.ndarray | None = None, normals: np.ndarray | None = None) -> dict[str, np.ndarray]:
+    def paint(self, *marks: dict, points: np.ndarray | None = None, normals: np.ndarray | None = None, energy: float = 1.0) -> dict[str, np.ndarray]:
         points = self.points if points is None else points
         baked = {"albedo": np.full((len(points), 3), HULL), "orm": np.full((len(points), 3), 0.4), "emissive": np.full((len(points), 3), POOL)}
-        return far_marks.paint(baked, points, self.normals if normals is None else normals, TEXEL_M, 2.0, marks, LETTERS, self.dir)
+        return far_marks.paint(baked, points, self.normals if normals is None else normals, TEXEL_M, 2.0, marks, LETTERS, self.dir, energy)
 
     def test_a_name_is_its_board(self) -> None:
         out = self.paint(BOARD)
@@ -41,6 +42,19 @@ class FarMarksTests(unittest.TestCase):
         self.assertEqual(float(np.abs(self.points[on][:, 2]).max()), 13.0, "eight letters, their gaps and the margins: 26 m")
         self.assertTrue((out["emissive"][(np.abs(self.points) < (99.0, 3.0, 12.0)).all(axis=1)] == 0.0).all(), "it covers the hull's glow")
         self.assertTrue((out["albedo"][~(np.abs(self.points) < (99.0, 6.0, 15.0)).all(axis=1)] == HULL).all(), "and leaves the rest")
+
+    def test_a_lit_names_board_takes_its_lamps_light(self) -> None:
+        glow = {"lamp": [0.0, 8.0, 8.0], "direction": [0.0, -0.7, -0.7], "outer_deg": 60.0, "inner_deg": 5.0, "range_m": 40.0, "colour": [1.0, 0.9, 0.8], "strength": 1.5}
+        lit, dark = self.paint({**BOARD, "glow": glow}), self.paint(BOARD)
+        np.testing.assert_array_equal(lit["albedo"], dark["albedo"])
+        middle, end = ((self.points[:, 1] == 0.0) & (self.points[:, 2] == z) for z in (0.0, 11.0))
+        paint = dark["albedo"][middle]
+        np.testing.assert_allclose(lit["emissive"][middle], 1.5 * hull_decals.flood_light(np.zeros((1, 3)), paint, glow, FLOOD_GREY), rtol=0.05)
+        self.assertLess(float(lit["emissive"][end][0, 0]), 0.7 * float(lit["emissive"][middle][0, 0]), "a pool, brightest under the lamp")
+        outside = (lit["albedo"] == HULL).all(axis=1)
+        self.assertTrue((lit["emissive"][outside] == POOL).all(), "and the hull round it keeps its own")
+        half = self.paint({**BOARD, "glow": glow}, energy=2.0)
+        np.testing.assert_allclose(half["emissive"][middle], 0.5 * lit["emissive"][middle], err_msg="the map holds shares of what it is multiplied by")
 
     def test_a_picture_lies_the_right_way_round(self) -> None:
         picture = np.zeros((20, 40, 4), dtype=np.uint8)
