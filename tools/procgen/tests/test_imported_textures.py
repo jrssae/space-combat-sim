@@ -3,6 +3,7 @@ files, and the check notices a Mac that encoded one again."""
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -152,6 +153,18 @@ class WorkflowTests(unittest.TestCase):
             for step in ("name: generated-assets", "name: imported-textures", "scripts/build_release.sh", "imported_textures.py check")
         ]
         self.assertEqual(order, sorted(order))
+
+    def test_every_job_that_runs_the_game_takes_the_textures_before_it_does(self) -> None:
+        text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        jobs = {name: body for name, body in re.findall(r"\n  ([a-z-]+):\n(.*?)(?=\n  [a-z-]+:\n    |\Z)", text, re.DOTALL)}
+        running = [name for name, body in jobs.items() if "scripts/run_tests.sh" in body.split("steps:", 1)[-1]]
+        self.assertLessEqual({"test", "windows", "windows-full"}, set(running))
+        for name in running:
+            with self.subTest(job=name):
+                self.assertRegex(jobs[name], r"needs: \[.*imported-textures\]")
+                assets = re.search(r"path: assets/generated\n", jobs[name]).start()
+                self.assertLess(assets, jobs[name].index("name: imported-textures"))
+                self.assertLess(jobs[name].index("name: imported-textures"), jobs[name].index("run: scripts/run_tests.sh"))
 
 
 if __name__ == "__main__":

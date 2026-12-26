@@ -256,7 +256,7 @@ jobs:
     # tests and the console smoke runs, the Python tests have the sharded job above (M5-T38). A shard's GUT timeout (40 minutes,
     # run_tests.sh) fires before this job limit.
     name: test (GUT shard ${{ matrix.shard }} of ${{ strategy.job-total }})
-    needs: assets
+    needs: [assets, imported-textures]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -292,12 +292,19 @@ jobs:
           key: ${{ needs.assets.outputs.key }}
           fail-on-cache-miss: true
 
+      # Imported once for every shard: importing them all takes a runner up to 20 minutes, and longer with each new ship.
+      - name: Download imported textures
+        uses: actions/download-artifact@v4
+        with:
+          name: imported-textures
+          path: .
+
       - name: Run tests
         run: scripts/run_tests.sh
         env:
           PYTHON_TESTS: "0"
           GUT_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-          # A first import of every asset takes 6 to 10 minutes on these runners, by how fast the machine is.
+          # The meshes, scenes and sounds are still imported here.
           GODOT_IMPORT_TIMEOUT: "1200"
           # The slow files (the long seeded parity fights, the pending balance runs) run here (M4-T36, Q58).
           GUT_SLOW: "1"
@@ -334,7 +341,7 @@ jobs:
   # Git Bash runs every step, so the scripts are the Linux ones (M9-T06); there is no lock to share on a runner (SCS_NO_LOCK).
   windows:
     name: windows (quick tier, release zip)
-    needs: assets-artifact
+    needs: [assets-artifact, imported-textures]
     runs-on: windows-2025
     timeout-minutes: 90
     defaults:
@@ -384,6 +391,13 @@ jobs:
           name: generated-assets
           path: assets/generated
 
+      # Over the assets: these `.import` files name the results.
+      - name: Download imported textures
+        uses: actions/download-artifact@v4
+        with:
+          name: imported-textures
+          path: .
+
       # tests/windows_quick_exclude.txt is empty since M9-T04 and T05; a Windows-only failure is fixed, not listed there
       # (docs/architecture.md 23.6). The Rust tests here include maths_golden. A first import took about 8 minutes on a
       # desktop, so the limits are wider than Linux's 600 s.
@@ -413,13 +427,13 @@ jobs:
           path: reports/
           if-no-files-found: ignore
 
-  # The generated textures as a Linux import leaves them, for the Mac job (scripts/imported_textures.py): Godot's encoder for the
-  # high-quality maps has no fast path on ARM, and they took an hour of that job against seven minutes here.
+  # The generated textures as a Linux import leaves them, for every job that runs the game (scripts/imported_textures.py). They are
+  # nearly all of an import's time, and a Mac needs an hour for them: Godot's encoder for the high-quality maps has no fast path on ARM.
   imported-textures:
-    name: imported textures for macOS
+    name: imported textures
     needs: assets
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -523,7 +537,7 @@ jobs:
   windows-full:
     name: windows full run (GUT shard ${{ matrix.shard }} of ${{ strategy.job-total }})
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
-    needs: [assets, assets-artifact]
+    needs: [assets, assets-artifact, imported-textures]
     runs-on: windows-2025
     timeout-minutes: 120
     strategy:
@@ -570,6 +584,13 @@ jobs:
         with:
           name: generated-assets
           path: assets/generated
+
+      # Over the assets: these `.import` files name the results.
+      - name: Download imported textures
+        uses: actions/download-artifact@v4
+        with:
+          name: imported-textures
+          path: .
 
       - name: Run tests
         run: scripts/run_tests.sh

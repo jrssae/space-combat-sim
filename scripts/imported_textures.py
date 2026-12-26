@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Hands the textures a Linux runner imported to CI's Mac job, which would take an hour to import them itself.
+"""Hands the textures one Linux runner imported to every CI job that runs the game: the test shards would each take up to 20 minutes
+to import them, the Mac job an hour.
 
 Godot's BPTC encoder takes eight blocks at a time on x86 and one at a time on ARM, so the high-quality maps take a Mac runner eight
 times as long as a Linux one. Godot accepts a streamed texture imported elsewhere when the checksums of its source and its results
