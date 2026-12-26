@@ -143,6 +143,20 @@ fn lane(points: &[[f64; 3]], holds: &[f64], faces: &[Vector3], spins: &[Vector3]
 }
 
 #[test]
+fn a_ship_that_drifts_past_a_lanes_first_point_turns_its_nose_against_the_drift() {
+    let at = Vector3::new(0.0, 0.0, 20_000.0);
+    for (drift, turns) in [(0.0, false), (20.0, true)] {
+        let mut bench = Bench::new(rows_with(&[(RAIDER, 1, at)], 500.0, 0.0));
+        bench.rows.velocities[1] = Vector3::new(drift, 0.0, -20.0);
+        let mut brain = raider_brain(&[KIND_FOLLOW_PATH, KIND_IDLE]);
+        brain.ctx.route = Some(lane(&[[0.0, 0.0, 19_900.0]], &[0.0], &[Vector3::ZERO], &[Vector3::ZERO]));
+        let out = bench.think(&mut brain, 1.0, 0, NEVER, 12);
+        assert_eq!(out.flight.rot.y < -0.05, turns, "to the left of a point dead ahead, at a drift of {drift}: {:?}", out.flight.rot);
+        assert!(brain.desired_velocity.z < -39.0, "still flown at: {:?}", brain.desired_velocity);
+    }
+}
+
+#[test]
 fn a_docking_lane_matches_the_tunnels_roll_on_its_way_in() {
     // Far from any hull, flying +z down a lane whose second leg asks for the drum's turn about +z.
     let at = Vector3::new(0.0, 0.0, 20_000.0);

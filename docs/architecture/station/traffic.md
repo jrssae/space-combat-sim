@@ -161,6 +161,8 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   it, in the tunnel or in the void, docking or undocking. A ship sent on after a lane gets a new route
   that starts at its first waypoint (`BehaviourFollowPath.attach` resets on a different route, `AiPilot` restarts the native
   slot): before M7-T56 a departing ship took its lane's end for its departure route's and was let go 5 km out.
+  A lane's first point has no leg to be steered along: a ship flies at it with its nose on the change of velocity (as a civilian back from a
+  flee does), so a freighter stops its drift with its main engines and does not circle the point.
 - **Liners (M10-T53, Q85; `LinerTraffic`, numbers in `data/station/traffic.json` `liner`).** An Asimov liner's call is a
   `LinerVisit` (liner_visit.gd) that `StationTraffic` steps with its own ships: phases `gate`, `inbound`, `holding`, `outbound`.
   - **The liner** is a `CapitalShip` built when the gate's arrival vortex is open (asked of the gate's traffic control,
