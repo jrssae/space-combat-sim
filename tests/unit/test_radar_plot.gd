@@ -3,6 +3,11 @@ extends GutTest
 ## puts them, and the contacts gathered from `TargetInfo`s keep what the plot reads. The dots themselves are
 ## `test_radar_model`'s (M6-T18 removed the GDScript `dots` they were compared with).
 
+const SimCoreTest = preload("res://tests/unit/test_sim_core.gd")
+## A station's outline on the radar is a kernel too.
+const OUTLINE_FILE: String = "res://native/src/radar_outline.rs"
+const OUTLINE_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector2, Vector3};", "use crate::radar_kernel::", "use crate::rows::",
+		"use crate::surface::", "use crate::v3::"]
 const TOL: float = 1e-6
 
 
@@ -204,3 +209,8 @@ func test_mismatched_columns_are_refused_not_truncated() -> void:
 	r = native.plot(ids, positions, reach, PackedInt32Array([0, 0, 0]), marks, extents, relations, palette, Vector3.ZERO,
 			Basis.IDENTITY, 0, 5000.0, 0)
 	assert_eq((r[0] as PackedInt32Array).size(), 3, "matching columns plot every contact")
+
+
+func test_the_outlines_kernel_holds_no_engine_type() -> void:
+	var violations: PackedStringArray = SimCoreTest._engine_free_violations(OUTLINE_FILE, SimCoreTest.KERNEL_FORBIDDEN, OUTLINE_USE_ALLOWED)
+	assert_eq(violations.size(), 0, "no engine type, call, crate path or stray import: %s" % violations)

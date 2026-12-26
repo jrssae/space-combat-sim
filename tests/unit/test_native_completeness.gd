@@ -11,6 +11,7 @@ const GUARDED_ELSEWHERE: Dictionary[String, String] = {
 	"res://native/src/sweep_cells.rs": "res://tests/unit/test_sweep_cells.gd",
 	"res://native/src/ram_sweep.rs": "res://tests/unit/test_ram_sweep_native.gd",
 	"res://native/src/stealth.rs": "res://tests/unit/test_stealth_rows.gd",
+	"res://native/src/radar_outline.rs": "res://tests/unit/test_radar_plot.gd",
 	"res://native/src/rotors.rs": "res://tests/unit/test_rotor_core.gd",
 	"res://native/src/vortex_walls.rs": "res://tests/unit/test_vortex_wall_core.gd",
 }
@@ -38,6 +39,7 @@ const SHELLS: Dictionary[String, String] = {
 	"res://native/src/prey_rows.rs": "ScsSimCore methods",
 	"res://native/src/process_exit.rs": "the ScsProcessExit class",
 	"res://native/src/radar_plot.rs": "the ScsRadarPlot class",
+	"res://native/src/radar_hull.rs": "the ScsRadarHull class",
 	"res://native/src/ram_contacts.rs": "the ScsRamTracker class: reads Jolt's contacts",
 	"res://native/src/ram_phase.rs": "the ScsRamPhase class",
 	"res://native/src/ram_sweep_rows.rs": "the ScsRamSweep class",

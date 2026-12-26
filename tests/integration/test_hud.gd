@@ -125,12 +125,17 @@ func test_the_radar_contacts_are_the_players_candidates_without_the_list() -> vo
 		var info: TargetInfo = by_id.get(input.radar_contacts.ids[i])
 		assert_not_null(info, "contact %d is a candidate" % i)
 		if info != null:
-			assert_eq(input.radar_contacts.positions[i], info.position)
+			if not input.radar_contacts.hulls.has(info.id):  # the station's stands on its hull, the list's on its middle
+				assert_eq(input.radar_contacts.positions[i], info.position)
 			assert_eq(input.radar_contacts.factions[i], info.faction)
 			assert_eq(input.radar_contacts.reach[i], info.broadcast_range_m)
 	var expected: Array[RadarModel.Dot] = RadarModel.plot(RadarContacts.from_infos(listed), input.selected_id, input.own_position,
 			input.own_basis, input.faction).to_dots()
 	var drawn: Array[RadarModel.Dot] = HudLayout.compute(input).radar_dots
+	assert_eq(drawn.size(), expected.size())
+	var ours := func(dot: RadarModel.Dot) -> bool: return not input.radar_contacts.hulls.has(dot.id)
+	drawn = drawn.filter(ours)
+	expected = expected.filter(ours)
 	assert_eq(drawn.size(), expected.size())
 	for i: int in mini(drawn.size(), expected.size()):
 		assert_eq(drawn[i].id, expected[i].id, "the same dot in the same place %d" % i)
