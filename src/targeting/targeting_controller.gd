@@ -187,6 +187,12 @@ func selected_readout() -> TargetReadout:
 	return readout
 
 
+## Where the selected target, or the part picked on it, is (World); null with none, or without a lock on a stealthy enemy.
+func aim_point() -> Variant:
+	var readout: TargetReadout = selected_readout()
+	return readout.aim_position() if readout != null and readout.is_locked() else null
+
+
 ## The selected target as a capital whose subsystems the pilot may pick: identified, locked if it is a stealthy enemy, and with its
 ## damage model; else null. The kind picked before a lock is lost is held for when it is back.
 func selected_capital() -> CapitalShip:

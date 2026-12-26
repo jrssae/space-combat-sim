@@ -110,8 +110,7 @@ func test_its_lance_leaves_the_point_where_four_beams_meet() -> void:
 	if not _spawn(true):
 		return
 	var cmd := CombatCommand.new()
-	cmd.fire = true
-	cmd.fire_pressed = true
+	cmd.fire_tapped = true
 	craft.cannon.set_combat_command(cmd)
 	SimClock.advance(DT)
 	craft.cannon.step(SimClock.now())
@@ -134,6 +133,48 @@ func test_its_lance_leaves_the_point_where_four_beams_meet() -> void:
 	craft.cannon.set_combat_command(cmd)
 	assert_true(draw.gather_lines(craft.ship).is_empty(), "the trigger ends them")
 	assert_false(craft.damageable.bow_shield.is_up())
+
+
+# The way the lance of a tap on the pilot's trigger is drawn, in the ship's frame, and the World line it struck along.
+func _lance_way(cmd: CombatCommand) -> Vector3:
+	var keys: Array[int] = [0]
+	var note := func(_muzzle: int, shot: Projectile) -> void: keys[0] = shot.get_instance_id()
+	craft.cannon.projectile_fired.connect(note)
+	craft.cannon.reset_gate()
+	craft.cannon.set_combat_command(cmd)
+	SimClock.advance(DT)
+	craft.cannon.step(SimClock.now())
+	craft.cannon.projectile_fired.disconnect(note)
+	var line: PackedVector3Array = BeamDraw.of(world).lance_line(keys[0])
+	return (craft.ship.global_basis.inverse() * (line[1] - line[0])).normalized()
+
+
+func test_the_pilots_lance_swings_to_the_selected_target_near_the_nose_and_the_sight_with_it() -> void:
+	if not _spawn(true):
+		return
+	var cmd := CombatCommand.new()
+	cmd.fire_tapped = true
+	var muzzle: Vector3 = craft.ship.get_muzzle_transforms()[0].origin
+	var spot: Array[Variant] = [null]
+	craft.cannon.swing_to = func() -> Variant: return spot[0]
+	for row: Array in [[0.0, true], [8.0, true], [14.5, true], [15.5, false], [170.0, false]]:
+		var way: Vector3 = Vector3.FORWARD.rotated(Vector3(0.6, 0.8, 0.0), deg_to_rad(row[0]))
+		spot[0] = craft.ship.global_transform * (muzzle + 900.0 * way)
+		var wanted: Vector3 = way if row[1] else Vector3.FORWARD
+		assert_lt(rad_to_deg(_lance_way(cmd).angle_to(wanted)), 0.05, "%.1f degrees off the nose" % row[0])
+		var sight: Vector3 = craft.ship.global_transform.affine_inverse() * craft.cannon.sight_point()
+		assert_lt(rad_to_deg(sight.angle_to(wanted)), 0.8, "the sight shows it")
+	spot[0] = null
+	assert_lt(rad_to_deg(_lance_way(cmd).angle_to(Vector3.FORWARD)), 0.05, "none selected: ahead")
+	assert_false(craft.cannon.swings())
+
+
+## A computer's fighter keeps its aim: its lance leaves along the nose whatever it has selected.
+func test_a_computers_lance_does_not_swing() -> void:
+	if not _spawn():
+		return
+	craft.cannon.swing_to = func() -> Variant: return craft.ship.global_transform * Vector3(100.0, 0.0, -900.0)
+	assert_false(craft.cannon.swings())
 
 
 func test_from_inside_the_hull_is_drawn_whole() -> void:

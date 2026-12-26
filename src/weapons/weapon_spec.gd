@@ -96,6 +96,8 @@ extends Resource
 ## A gathering lance (a Vorlon fighter's): how wide the beams are, m, that run from the hull's `emitters` to the muzzle, where they meet
 ## in a ball of light `beam_flash_m` across, for as long as the ship keeps firing (0: the lance leaves the muzzle alone).
 @export var beam_gather_width_m: float = 0.0
+## Degrees off the nose a fighter's lance swings to the target its pilot has selected, on the pilot's own trigger alone; 0: fixed ahead.
+@export var pilot_swing_deg: float = 0.0
 ## Bright pulses that travel along a sustained beam (`BeamPulses`), looks alone: how long one is, from one to the next, m, and how fast
 ## they go, m/s (0: a steady line).
 @export var beam_pulse_m: float = 0.0

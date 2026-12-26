@@ -157,7 +157,7 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 	var point: JumpVortex = _points(world).open_for(world.to_universe(place as Vector3), ahead, ship.widest_m(),
 			JumpVortex.Direction.ARRIVAL, false, ship)
 	if point != null:
-		VortexTransits.attach(world).begin_arrival(ship, point, ship.global_position, velocity)
+		VortexTransits.attach(world).begin_arrival(ship, point, ship.global_position, velocity, false, 0.0, 0.0, not fight.is_empty())
 	CarrierReturn.come_in(ship, point)
 	_arriving.append(ship)
 	return true

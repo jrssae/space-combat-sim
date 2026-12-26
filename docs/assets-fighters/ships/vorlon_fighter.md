@@ -30,9 +30,9 @@ the petals' hinges, the eye and the beams' ends, `styles/vorlon_fighter.py` its 
   last. Closed they are clear of the body by 0.68 m. The hit volumes follow at the end of a turn; the far mesh has a closed twin. Seen
   from the cockpit the hull is drawn whole, since the eye is inside it.
 - **The weapon** (`vorlon_fighter_lance`): four thin green beams from the tendrils' tips meet midway between them, and one beam goes ahead from
-  there, locked to the nose (`WeaponSpec.beam_gather_width_m`, `BeamDraw.add_gather`). 120 damage in a pulse of 0.6 s every 3 s, 1 500 m. The beams start
-  5 cm inside the tips. For the player it is a pulse too, not a beam held with the trigger.
-- **The shield** (Q235, Q281): while it fires, from its shot until 3.2 s after, half the damage of every bolt and beam from within 60 degrees of the
+  there, locked to the nose, but for the player's: that swings to the selected target within 15 degrees (Q444) (`WeaponSpec.beam_gather_width_m`, `BeamDraw.add_gather`). 120 damage in a pulse of 0.6 s every 3 s, 1 500 m. The beams start
+  5 cm inside the tips. For the player a tap of the trigger fires, a hold raises the shield (Q442).
+- **The shield** (Q235, Q281): while it fires, from its shot until 3.2 s after, and while the player holds the trigger, half the damage of every bolt and beam from within 45 degrees of the
   nose is stopped (`data/ships/bow_shields.json`, `BowShield`). Blasts and rams go through, and the hull does not heal meanwhile. In the core this is target flag 16: such a hit is
   landed by `Damageable` in place of the kernel, so both paths share one rule.
 - **The drive** (Q252): a ring of sixteen slots at the stern, glowing yellow, a material of its own (`vf_drive`); at rest it keeps a fifth. No plume, no attitude

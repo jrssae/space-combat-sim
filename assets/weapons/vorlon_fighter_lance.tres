@@ -26,3 +26,4 @@ beam_width_m = 0.5
 beam_flash_m = 2.4
 beam_flash_color = Color(1.7, 2.2, 0.8, 1)
 beam_gather_width_m = 0.16
+pilot_swing_deg = 15.0

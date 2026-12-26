@@ -94,7 +94,7 @@ func _open(group: FleetGroup, share: FleetShare, velocities: PackedVector3Array)
 		_spawner.fly_out(group, ship, ahead, velocities[k])
 		group.there_s[ship] = SimClock.now() + (after_s + VortexTransit.MAX_TRANSIT_S if group.closing != null else 0.0)
 		if point != null:
-			transits.begin_arrival(ship, point, ship.global_position, velocities[k], true, 0.0, after_s)
+			transits.begin_arrival(ship, point, ship.global_position, velocities[k], true, 0.0, after_s, group.closing != null)
 	for k: int in share.wings.size():
 		var w: int = share.wings[k]
 		var lane: Vector2 = share.wing_lanes[k]
@@ -107,7 +107,8 @@ func _open(group: FleetGroup, share: FleetShare, velocities: PackedVector3Array)
 			return Transform3D(basis, mouth + basis * Vector3(lane.x + off.x, lane.y - off.z, 0.0)), velocity)
 		for c: Combatant in ships:
 			if point != null:
-				transits.begin_arrival(c.ship, point, c.ship.global_position, velocity, false, 0.0, share.after_s(share.wing_rows[k], pace))
+				transits.begin_arrival(c.ship, point, c.ship.global_position, velocity, false, 0.0, share.after_s(share.wing_rows[k], pace),
+						group.closing != null)
 		_spawner.wings().form(group, ships)
 
 

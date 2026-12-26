@@ -71,6 +71,8 @@ var armed: bool = true
 var fire_mode: String = "alternating"
 ## Whether the beams the trigger switches are on: "on" or "off", "" for a weapon it does not switch.
 var beams: String = ""
+## The shield ahead of the ship stands (a Vorlon ship's).
+var shield_up: bool = false
 ## Whether the gun that aims itself has the target inside its cone: 1 yes, 0 no, -1 nothing to say.
 var gun_bears: int = -1
 ## Missiles still under the ship's wings, -1 for a hull that carries none.

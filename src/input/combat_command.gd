@@ -5,6 +5,10 @@ extends RefCounted
 var fire: bool = false  ## held
 ## The fire button went down on this tick: it switches a pilot's beams on, or off again. Edge.
 var fire_pressed: bool = false
+## The fire button came up again within the time of a tap: what a tap-or-hold trigger (a Vorlon ship's) fires on. Edge.
+var fire_tapped: bool = false
+## The fire button has been down for longer than a tap, and still is: such a trigger holds the shield up. Held.
+var fire_held: bool = false
 ## The controls are out of the pilot's hands (a jump, a dock, a cinematic): what the pilot switched on goes off.
 var hands_off: bool = false
 var weapon_next: bool = false  ## edge
@@ -25,5 +29,5 @@ static func let_go() -> CombatCommand:
 
 
 func to_dict() -> Dictionary:
-	return {"fire": fire, "fire_pressed": fire_pressed, "hands_off": hands_off, "weapon_next": weapon_next, "target_next": target_next, "target_prev": target_prev, "target_ahead": target_ahead,
+	return {"fire": fire, "fire_pressed": fire_pressed, "fire_tapped": fire_tapped, "fire_held": fire_held, "hands_off": hands_off, "weapon_next": weapon_next, "target_next": target_next, "target_prev": target_prev, "target_ahead": target_ahead,
 			"target_nearest": target_nearest, "subsystem_next": subsystem_next}

@@ -56,3 +56,13 @@ fn too_far_apart_or_with_nobody_armed_there_is_no_fight() {
     r.hull_fraction[1] = 0.0;
     assert_eq!(found(&r, EA), None);
 }
+
+#[test]
+fn an_enemy_that_can_fight_is_near_a_place_or_not() {
+    let near = |r: &Rows, side: u32, x: f32| foe_near(r, &table(), 3, side, Vector3::new(x, 0.0, 0.0), REACH_M);
+    let mut r = rows(&[(EA, 0.0), (FOE, 30_000.0)]);
+    assert!(near(&r, EA, 12_000.0) && !near(&r, EA, 9_000.0));
+    assert!(near(&r, FOE, 0.0) && !near(&r, FOE, 30_000.0), "its own side is no enemy");
+    r.roles[1] = crate::rows::ROLE_CIVILIAN;
+    assert!(!near(&r, EA, 30_000.0), "a freighter fights nobody");
+}

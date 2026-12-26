@@ -11,12 +11,16 @@ class StubCannon:
 	extends PulseCannon
 	var switched: bool = false
 	var on: bool = false
+	var holds: bool = false
 
 	func switches_beams() -> bool:
 		return switched
 
 	func beams_on() -> bool:
 		return on
+
+	func holds_gather() -> bool:
+		return holds
 
 
 var body: Node3D
@@ -58,8 +62,11 @@ func test_it_takes_its_share_of_the_guns_from_ahead_while_the_ship_fires() -> vo
 	cannon.shot_fired.emit(0, Vector3.ZERO)
 	var through: float = 100.0 * (1.0 - shield.share)
 	assert_almost_eq(_shot(Vector3.FORWARD), through, 1e-6)
-	assert_almost_eq(_shot(Vector3(0.5, 0.0, -1.0), HitInfo.CAUSE_BEAM), through, 1e-6, "a beam 27 degrees off the nose")
-	assert_eq(_shot(Vector3.RIGHT), 100.0, "from the side")
+	assert_almost_eq(_shot(Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(44.0)), HitInfo.CAUSE_BEAM), through, 1e-6, "a beam 44 degrees off the nose")
+	assert_eq(_shot(Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(46.0))), 100.0, "head-on shots only")
+	hull.restore()
+	cannon.shot_fired.emit(0, Vector3.ZERO)
+	assert_eq([_shot(Vector3.RIGHT), _shot(Vector3.BACK)], [100.0, 100.0], "from the side and from behind")
 	assert_almost_eq(shield.stopped, 200.0 * shield.share, 1e-6)
 	hull.restore()
 	assert_false(shield.is_up(), "a hull made whole again starts without it")
@@ -70,6 +77,24 @@ func test_a_ram_and_a_blast_get_through_and_it_falls_after_the_last_shot() -> vo
 	assert_eq(_shot(Vector3.FORWARD, HitInfo.CAUSE_RAM), 100.0)
 	assert_eq(_shot(Vector3.FORWARD, HitInfo.CAUSE_BLAST), 100.0)
 	SimClock.advance(shield.hold_s + DT)
+	assert_false(shield.is_up())
+	assert_eq(_shot(Vector3.FORWARD), 100.0)
+
+
+## Every craft and ship with one has it that narrow.
+func test_each_covers_forty_five_degrees() -> void:
+	for asset: String in ["vorlon_fighter", "vorlon_destroyer", "vorlon_heavy_cruiser"]:
+		assert_eq(BowShield.of_asset(asset)["half_angle_deg"], 45.0, asset)
+
+
+func test_a_pilots_stands_while_the_beams_are_held_up_without_a_shot() -> void:
+	cannon.switched = true
+	cannon.holds = true
+	cannon.gather_held.emit()
+	assert_true(shield.is_up())
+	assert_almost_eq(_shot(Vector3.FORWARD), 100.0 * (1.0 - shield.share), 1e-6)
+	assert_eq(int(DamageStore.store.target_state(hull.get_instance_id())[7]) & 16, 16, "the landing knows")
+	cannon.holds = false
 	assert_false(shield.is_up())
 	assert_eq(_shot(Vector3.FORWARD), 100.0)
 

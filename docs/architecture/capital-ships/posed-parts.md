@@ -25,10 +25,10 @@ Tests: `test_vorlon_destroyer`, `test_capital_poses`, `test_opening_hull`, `test
   hull that does not turn) and one `meeting_point` (`name`, `position`); one without the other is refused. `BeamFocus`
   (`ship.beam_focus`) holds them. It fires nothing: that is the weapon's.
 - **Their beams** (`CapitalGather`, `ship.gather`; null unless the hull has a focus and its beam's spec a `beam_gather_width_m`). Looked at twice a second with the brains, near and in the tier (drawn only near).
-  They stand from each emitter to the meeting point while the ship means to fire (its brain engages, its pilot holds the trigger, a beam charges or burns) and the
+  They stand from each emitter to the meeting point while the ship means to fire (its brain engages, a beam charges or burns) and the
   shield's `hold_s` after: the warning of the shot. With a row in `bow_shields.json` they are the shield too (`BowShield.join_capital`): it covers the ship's
   posed parts and stops its healing. An emitter's section shot off takes its beam along; none, or no power, and there is no shield. `keep(true)`
-  holds them up without a shot, `keep(false)` down, `free_again()` ends either. Console: `capital gather [on|off|free]`.
+  holds them up without a shot, `keep(false)` down, `free_again()` ends either; a pilot who holds the trigger does the first ([flown capital](flown-capital.md)). Console: `capital gather [on|off|free]`.
 - **What a hull brings.** For moving parts, `PieceSpec(name, atlas, pivot, axis, closed_deg, move_s)` per part (`open_m` for
   a slide, `runs_open` for what turns in a hold; `CapitalSpec.indoors` puts the hold's walls on the interior layer) and its sections on that piece. For the emitters, hardpoints of kind `emitter` and `CapitalSpec.meeting_point`. For two paints, a sheen with
   `variant_share` 0.2 and its second colors (`docs/assets-capital/shared.md`): the display name picks, so a ship keeps its

@@ -667,6 +667,24 @@ fn a_swinging_beam_on_the_trigger_turns_on_the_selected_target_inside_its_arc_on
 }
 
 #[test]
+fn a_swinging_beam_with_a_wide_arc_takes_a_selected_target_astern_too() {
+    let at = v(300.0, 400.0, 3000.0);
+    for (swings, half_deg, turns) in [(true, 180f64, true), (true, 100.0, false), (false, 180.0, false)] {
+        let mut run = Run::new(rows_of(&[SHOOTER, (2, at, 50.0, 0, 1, LIVE)], None), pulsed());
+        let b = &mut run.beams[0];
+        (b.swings, b.arc_cos) = (swings, libm::cos(half_deg.to_radians()));
+        b.trigger = Some(OnTrigger { mode: 2, held: false, target: 2, ..OnTrigger::default() });
+        run.steps(3000);
+        let wanted = if turns { normalized(sub(at, run.beams[0].local_at)) } else { v(0.0, 0.0, -1.0) };
+        assert!(length(sub(run.beams[0].aim, wanted)) < 1e-4, "{swings}, {half_deg}: {:?}", run.beams[0].aim);
+        let sight_m = run.owners[0].pilots.sight().0;
+        assert!((sight_m - if swings { f64::from(length(at)) } else { 0.0 }).abs() < 1.0, "{swings}, {half_deg}: the sight at {sight_m} m");
+        run.beams[0].switch(true);
+        assert_eq!(!run.steps(5).0.is_empty(), turns, "{swings}, {half_deg}: it strikes the target");
+    }
+}
+
+#[test]
 fn a_beam_on_the_trigger_whose_own_hull_stands_before_the_point_stays_parallel() {
     for (range, clear) in [(240.0, false), (1500.0, true)] {
         let rows = rows_of(&[(7, Vector3::ZERO, 250.0, 1, 0, LIVE), (2, v(0.0, 0.0, -range), 30.0, 1, 1, LIVE)], Some(hull()));

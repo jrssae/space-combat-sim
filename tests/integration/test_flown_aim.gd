@@ -161,6 +161,18 @@ func _beam_off(cap: CapitalShip, at: Vector3) -> Vector2:
 	return Vector2(INF, INF)
 
 
+# Whether the beam on `seat`'s trigger strikes `raider` at `at_m`, by a tap of the fire button, and by another goes off again.
+func _strikes(seat: FlownCapital, raider: Combatant, at_m: Vector3) -> bool:
+	var beams: CapitalBeams = CapitalBeams.of(main.world)
+	beams.set_hit_log(true)
+	await _tap(InputAdapter.FIRE)
+	await _keep(raider, seat.capital, at_m, 30)
+	await _tap(InputAdapter.FIRE)
+	var struck: Array = beams.hit_log().map(func(hit: Array) -> int: return hit[0])
+	beams.set_hit_log(false)
+	return struck.has(raider.damageable.get_instance_id())
+
+
 func test_a_beam_that_swings_goes_to_the_selected_target_and_the_sight_with_it(type: StringName = use_parameters(SWINGERS)) -> void:
 	var seat: FlownCapital = await _main(type)
 	var cap: CapitalShip = seat.capital
@@ -177,20 +189,19 @@ func test_a_beam_that_swings_goes_to_the_selected_target_and_the_sight_with_it(t
 	var into: Transform3D = cap.global_transform.affine_inverse()
 	assert_lt((into * seat.weapons.sight_point()).distance_to(spot), 15.0, "and the sight stands on it: %s" % (into * seat.weapons.sight_point()))
 	assert_true(seat.weapons.has_sight(), "the HUD draws it there")
-	var beams: CapitalBeams = CapitalBeams.of(main.world)
-	beams.set_hit_log(true)
-	main.debug_fire = true
-	await _keep(raider, cap, spot, 30)
-	main.debug_fire = false
-	var struck: Array = beams.hit_log().map(func(hit: Array) -> int: return hit[0])
-	assert_true(struck.has(raider.damageable.get_instance_id()), "it strikes the target: %d hits" % struck.size())
-	beams.set_hit_log(false)
-	for away: Array in [[null, "nothing selected"], [Vector3(500.0, 0.0, 3000.0), "astern"]]:
+	assert_true(await _strikes(seat, raider, spot), "it strikes the target")
+	if type != &"shadow_battlecrab":  # its arc ends abeam
+		var aside := Vector3(1800.0, 1200.0, 2400.0)  # 138 degrees off the bow, clear of the ship itself
+		await _keep(raider, cap, aside, 1200)
+		assert_lt(_beam_off(cap, aside).x, 3.0, "astern as well")
+		assert_lt((into * seat.weapons.sight_point()).distance_to(aside), 15.0, "and the sight")
+		assert_true(await _strikes(seat, raider, aside), "it strikes there too")
+	for away: Array in [[null, "nothing selected"], [Vector3(0.0, 0.0, 3000.0), "behind its own hull"]]:
 		if away[0] == null:
 			seat.targeting.clear_selection()
 		else:
 			assert_true(seat.targeting.select_id(raider.targetable.get_instance_id()))
-		await _keep(raider, cap, spot if away[0] == null else away[0], 420)
+		await _keep(raider, cap, spot if away[0] == null else away[0], 1200)
 		assert_lt(_beam_off(cap, Vector3.ZERO).y, PARALLEL_DEG, "%s: parallel to the bow" % away[1])
 		var sight: Vector3 = cap.global_transform.affine_inverse() * seat.weapons.sight_point()
 		assert_lt(_beam_off(cap, sight).x, 1.0, "%s: the sight on its line, at %s" % [away[1], sight])

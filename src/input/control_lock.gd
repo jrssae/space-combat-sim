@@ -39,6 +39,8 @@ func apply(pc: PilotCommand, held: bool, shot_playing: bool, leg_skippable: bool
 			pc.combat.fire_pressed = false
 		else:
 			_hold_fire = false
+		pc.combat.fire_tapped = false  # nor is its release a tap
+		pc.combat.fire_held = false
 	if held or shot_playing:
 		pc.flight = FlightCommand.new()
 		pc.combat = CombatCommand.let_go()

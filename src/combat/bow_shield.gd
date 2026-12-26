@@ -3,7 +3,7 @@ extends RefCounted
 ## The shield a Vorlon ship has ahead of it while its beams are on: it stops a share of the damage of every bolt and beam that comes from
 ## within an angle of the nose (`data/ships/bow_shields.json`), and the hull does not heal meanwhile. A shot raises it for a little longer
 ## than the gun's cycle, so it stands for as long as the ship keeps firing; a pilot's own goes with the beams the trigger switches on and
-## off. Rams, blasts and everything else get through, and so does a shot from the side or astern.
+## off, or holds up without a shot (`PulseCannon.holds_gather`). Rams, blasts and everything else get through, and so does a shot from the side or astern.
 ##
 ## A capital's (`join_capital`) covers its turning parts too, and stands with the beams of its prongs (`CapitalGather`).
 ##
@@ -56,6 +56,7 @@ static func join(asset: String, hull: Damageable, cannon: PulseCannon) -> BowShi
 	out._cannon = cannon
 	hull.bow_shield = out
 	cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: out.raise())
+	cannon.gather_held.connect(out.raise)
 	return out
 
 
@@ -93,7 +94,7 @@ func drop() -> void:
 
 func is_up() -> bool:
 	if _cannon != null and is_instance_valid(_cannon) and _cannon.switches_beams():
-		return _cannon.beams_on()
+		return _cannon.beams_on() or _cannon.holds_gather()
 	return SimClock.now() < _until_s
 
 

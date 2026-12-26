@@ -58,8 +58,8 @@ It is drawn in three slices, cut at z 500 and 925. Its lobes are thin shells, so
 
 - **The beam** (`ancient_lance`): 2 500 a pulse, every 8 s, 12 km, 12 m wide: twice the transport's damage. It starts midway between the claws' tips, where the four green beams
   meet (`meeting_point`), and swings any way its own hull leaves free, 45 degrees a second.
-- **The green beams** are the transport's (`CapitalGather`), on the far model too: warning and shield, four fifths of every shot from within 60 degrees of the nose
-  (`data/ships/bow_shields.json`).
+- **The green beams** are the transport's (`CapitalGather`), on the far model too: warning and shield, four fifths of every shot from within 45 degrees of the nose
+  (`data/ships/bow_shields.json`). Flown, a tap of the trigger switches the beam and a hold raises the shield (Q442).
 
 ## Handling
 

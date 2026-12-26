@@ -50,15 +50,17 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
 - **One point** (Q413). Every gun and beam on the trigger, one that could swing or tilt too (but for the next bullet's), fires through one point on the bow's line, up and down
   as well as side to side: as far ahead as the selected target is away when the shots arrive (Q321, Q333, `Owner::pilots`, `crossing_kernels/pilots.rs`).
   Its own speed toward or away counts, smoothed over 0.3 s, its flight round the ship does not; the guns lead by their mean shot, and a beam is there at once.
-  With no target, or one astern, all run parallel to the bow. A pilot's shots have no spread, or neither would hold. Only the Shadow scout's gun, which lays itself on the target, keeps its own. The lines close and open in
+  With no target, or one astern, all run parallel to the bow (but for a beam that swings that far, below). A pilot's shots have no spread, or neither would hold. Only the Shadow scout's gun, which lays itself on the target, keeps its own. The lines close and open in
   0.3 s and slide between targets, and the HUD's sight stands on the point (`FlownWeapons.sight_point`), at 1 km with none. A mount whose own hull stands in its line to the
   point, or whose arc does not reach it, stays parallel until it is clear: it still fires. An AI's guns keep their spread and cross side to side only
   ([§22.7](weapons.md)). `test_flown_aim` measures the shots in flight.
 - **A beam that swings** (Q438; `swinging_beams` in a hull's loadout, `Beam::swings`): every battlecrab's and every Vorlon ship's. On the trigger it turns, at its
-  own turn rate, onto the selected target itself, while that is ahead of the ship, inside the mount's own arc and not behind its own hull; else, and with
+  own turn rate, onto the selected target itself, astern too, while that is inside the mount's own arc and not behind its own hull; else, and with
   none selected, it runs parallel to the bow. The sight stands on its line, as far away as the target. **A new ship needs one entry:** in its row of
   `data/capitals/loadouts.json`, `"swinging_beams": ["<weapon id>"]`. The arc comes from the mount (`arc_half_deg`) or its weapon; a mount
-  locked ahead has none and is left as it is. The Vorlon fighter's lance is a gun fixed to the nose, with no arc: it does not swing.
+  locked ahead has none and is left as it is. The Vorlon fighter's lance is a gun, not a mount: on the pilot's trigger
+  it swings to the selected target within `WeaponSpec.pilot_swing_deg` (15 degrees) of the nose, else it goes straight ahead (Q444, `PulseCannon.swing_to`,
+  `TargetingController.aim_point`). The computer's fighters keep it on the nose.
 - **Launchers and mines.** A launcher on
   the trigger has no arc and no range (`capital_gun_kernels/launchers.rs`, `launch_piloted`): its round leaves clear of its own hull,
   comes about at its own turn rate onto a selected enemy, wherever that lies, and with none (or a friend) onto the bow. An AI's launchers
@@ -77,6 +79,12 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
   (`CombatCommand.let_go`: a jump, a dock, a cinematic, a mission's lock) switch them off; a button held all through that is no press. The
   pause menu only freezes them. The small craft's lances (Nial, Flyer) are switched in `PulseCannon`, for the player's cannon alone: they burn their
   capacitor as before. The HUD's charge bar reads BEAMS ON or OFF (`HudFrame.charge_text`). An AI's beams have no trigger: the White Star's is held, the others run as before.
+- **Tap to fire, hold to shield** (Q442, Q443, Q444; every Vorlon ship a player flies, the light fighter too). The trigger is a `TapHold` in `InputAdapter`, with the
+  time of the other tap-and-hold buttons (`target_hold_s`). It gives `CombatCommand.fire_tapped` (one tick, as the button comes up) and `fire_held` (from that time
+  on until it comes up). A hull whose beams meet (`FlownWeapons.taps()`), or a lance with a `beam_gather_width_m`, switches its beam on the tap in place of the press.
+  Held, the green beams stand and the shield with them (`FlownWeapons.hold_shield`, `PulseCannon.holds_gather`), a burning main beam goes off first, and letting go
+  never fires. It costs no charge: the beam fills meanwhile. The hull does not heal. The HUD's charge line reads SHIELD UP (`HudInput.shield_up`). Controls out of the
+  pilot's hands let the shield down. The computer's captains raise theirs as before ([§22.31](posed-parts.md)). Tests: `test_tap_hold`, `test_vorlon_trigger`.
 - **An AI's held beams** (Q356; `held_beams` in a hull's loadout, `Beam::holds`): the White Star's neutron laser alone. By itself it burns the
   same charge, 5 s and one cycle's damage, so it lands what its pulses did. It lights when full and on its target. It goes off when the charge
   is used up, the target is lost or has been out of its line for 0.25 s (`GAP_S`: a gap in an open hull does not cut it), a friend is in the

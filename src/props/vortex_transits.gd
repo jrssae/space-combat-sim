@@ -4,20 +4,18 @@ extends Node3D
 ## Whoever opens a vortex or brings a ship to it (a gate, a jump point, a mission, the encounters, the battle's arrivals, the
 ## player's jump) hands the ship over here; the rules are `VortexTransit`'s and the scaling `TransitScale`'s.
 ##
-## Arriving (`begin_arrival`): the ship waits on the funnel's base, as good as gone, through its vortex's opening flash (a gate's
-## vortex is already open), then comes out at the black ring in a white flash of its own, shrunk to the ring, and flies straight out to its place in the mouth at its speed through the funnel, growing back to its whole size by the mouth. It
-## then leaves with the velocity its spawn asked for. Departing (`begin_departure`, from the moment it crosses the mouth): it
-## flies on down the axis, shrinking, and when its nose touches the base it vanishes in a white flash and its opener is told.
-## In between it is an ordinary ship, scaled: targetable, hittable and colliding, except with the other ships in the same
-## funnel (they start together at the ring). An AI pilot is held for the passage (an arriving ship coasts out on its course, a
-## departing one is steered down the axis); the player's ship is flown by its jump. A ship in a funnel stays out of the
-## low-attention tier, and the vortex stays open until its last ship is through.
+## Arriving (`begin_arrival`): the ship waits on the funnel's base, as good as gone, through its vortex's opening flash (a gate's vortex is already open), then
+## comes out at the black ring in a white flash of its own, shrunk to the ring, and flies straight out to its place in the mouth at its speed through the
+## funnel, growing back to its whole size by the mouth. It then leaves with the velocity its spawn asked for. Departing (`begin_departure`, from the moment it
+## crosses the mouth): it flies on down the axis, shrinking, and when its nose touches the base it vanishes in a white flash and its opener is told. In between
+## it is an ordinary ship, scaled: targetable, hittable and colliding, except with the other ships in the same funnel (they start together at the ring). An AI
+## pilot is held for the passage (an arriving ship coasts out on its course, a departing one is steered down the axis); the player's ship is flown by its jump.
+## A ship in a funnel stays out of the low-attention tier, and the vortex stays open until its last ship is through.
 ##
-## The flashes are one multimesh (`MAX_FLASHES` at once, nothing made per flash), so a wave of a hundred points bringing in
-## hundreds of ships costs one draw call. It is a rendering-server instance, not a node: each flash is kept in its vortex's frame
-## and placed from it every tick, so a rebase moves it with its funnel, and nothing new sits in World space (this node is a bare
-## holder at the World's origin and joins no shift group: an extra member would reorder the rebase's walk and the seeded battles'
-## sums). Console: provider `transit`.
+## The flashes are one multimesh (`MAX_FLASHES` at once, nothing made per flash), so a wave of a hundred points bringing in hundreds of ships costs one draw
+## call. It is a rendering-server instance, not a node: each flash is kept in its vortex's frame and placed from it every tick, so a rebase moves it with its
+## funnel, and nothing new sits in World space (this node is a bare holder at the World's origin and joins no shift group: an extra member would reorder the
+## rebase's walk and the seeded battles' sums). Console: provider `transit`.
 
 const NODE_NAME: StringName = &"VortexTransits"
 const FLASH_SHADER: Shader = preload("res://src/props/transit_flash.gdshader")
@@ -108,16 +106,17 @@ func _exit_tree() -> void:
 
 ## Brings `body` out of `vortex`: it starts at the ring now, shrunk, and flies out to where it was placed (`exit_position`, World),
 ## leaving the funnel with `exit_velocity` (World-local, the frame's rest included). A ship too small on screen to see stays at its
-## place unless `always` (the player's own). `after_s`: it waits in hyperspace that much longer, for those before it. False when it cannot
-## (no such vortex).
+## place unless `always` (the player's own). `after_s`: it waits in hyperspace that much longer, for those before it. `fighting`: it comes
+## to attack, which a ship that jumps tail first does bow first (`ArrivalFacing`). False when it cannot (no such vortex).
 func begin_arrival(body: RigidBody3D, vortex: JumpVortex, exit_position: Vector3, exit_velocity: Vector3,
-		always: bool = false, burst_s: float = 0.0, after_s: float = 0.0) -> bool:
+		always: bool = false, burst_s: float = 0.0, after_s: float = 0.0, fighting: bool = false) -> bool:
 	if body == null or vortex == null or not body.is_inside_tree():
 		return false
 	cancel(body)
 	vortex.spare(body)  # its own vortex never kills it, however it comes out (M8-T17)
 	var frame: Transform3D = vortex.true_frame()
 	var local: Vector3 = frame.affine_inverse() * exit_position
+	ArrivalFacing.turn(body, frame, fighting)
 	if not always and after_s <= 0.0 and not _seen(body, exit_position):
 		# Too small on screen to see it shrink: it stays at its place, and only the ring's flash shows.
 		flash(vortex, frame * VortexTransit.arrival_start(vortex.fit, Vector2(local.x, local.y)))
@@ -129,6 +128,7 @@ func begin_arrival(body: RigidBody3D, vortex: JumpVortex, exit_position: Vector3
 	p.exit_velocity_rel = exit_velocity - rest
 	p.burst_s = burst_s
 	p.after_s = after_s
+	p.fighting = fighting
 	if _due(p):
 		_emerge(p, frame)
 	else:
@@ -288,6 +288,8 @@ func _step(p: VortexPassage, delta: float) -> void:
 			p.vortex.extend(KEEP_OPEN_S)
 			return
 		_emerge(p, frame)
+	if p.stern_first:
+		body.angular_velocity = Vector3.ZERO
 	var local: Vector3 = frame.affine_inverse() * body.global_position
 	var factor: float = _scale_at(p, p.drawn_at(local, delta))
 	# A big hull growing out of the base has no solid shape to speak of before the ring's size.
@@ -390,12 +392,7 @@ func _hold(p: VortexPassage, frame: Transform3D) -> void:
 	var at: Vector3 = frame * VortexTransit.arrival_start(p.vortex.fit, p.lateral)
 	if p.scaler.scale == VortexTransit.HELD_SCALE and body.global_position.distance_to(at) < 0.5:
 		return  # at rest where it waits
-	var xform := Transform3D(body.global_basis, at)
-	if body is Ship:
-		(body as Ship).reset_to(xform)
-	else:
-		body.global_transform = xform
-		body.angular_velocity = Vector3.ZERO
+	ArrivalFacing.place(body, Transform3D(body.global_basis, at))
 	body.linear_velocity = _rest()
 	p.scaler.apply(VortexTransit.HELD_SCALE)
 	body.reset_physics_interpolation()
@@ -414,12 +411,8 @@ func _emerge(p: VortexPassage, frame: Transform3D) -> void:
 	p.emerged = true
 	var at: Vector3 = frame * start
 	var body: RigidBody3D = p.body
-	var xform := Transform3D(body.global_basis, at)
-	if body is Ship:
-		(body as Ship).reset_to(xform)
-	else:
-		body.global_transform = xform
-		body.angular_velocity = Vector3.ZERO
+	p.stern_first = ArrivalFacing.turn(body, frame, p.fighting)
+	ArrivalFacing.place(body, Transform3D(body.global_basis, at))
 	body.linear_velocity = _rest() + frame.basis * out.normalized() * p.speed_mps
 	p.scaler.apply(_scale_at(p, start))
 	body.reset_physics_interpolation()  # no blend from where it waited, or from its held size

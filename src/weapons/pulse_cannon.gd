@@ -24,7 +24,10 @@ extends Node3D
 ##
 ## The player's lances are switched (Q323): a press of the trigger turns them on, on any charge that pays a shot, and the next turns
 ## them off, as do a change of the fire mode, `CombatCommand.hands_off` and an empty capacitor. An AI's fire while it holds the trigger.
-## A gathering lance (`WeaponSpec.gathers`) also shows the beams from the hull's emitters to the muzzle (`gather_from`), which stand from
+## A gathering lance (`WeaponSpec.gathers`, a Vorlon fighter's) is switched with a tap instead, as the button comes up. A button held down
+## holds the beams from its emitters up in place of the shot (`gather_held`, the ship's shield with them) and spends no charge. On the
+## pilot's trigger it swings to the selected target within `WeaponSpec.pilot_swing_deg` of the nose, and fires ahead beyond that.
+## A gathering lance also shows the beams from the hull's emitters to the muzzle (`gather_from`), which stand from
 ## one shot to the next; its own line is a pulse in any hands.
 ##
 ## `weapon_next` is a one-tick edge: it is remembered when `set_combat_command` receives it and used once, so a tick
@@ -49,6 +52,8 @@ extends Node3D
 signal projectile_fired(muzzle_index: int, projectile: Projectile)
 ## A shot left a muzzle, on either path: the muzzle index and the World position it left from (the sound, the kill credit).
 signal shot_fired(muzzle_index: int, at: Vector3)
+## The pilot holds the gathering beams up without a shot: every tick for as long as they stand.
+signal gather_held
 
 const PROJECTILE_SCENE: PackedScene = preload("res://src/weapons/projectile.tscn")
 const MODE_CHOICES: Array[StringName] = [&"alternating", &"linked"]
@@ -63,6 +68,8 @@ const STEADY_SPARE: float = 1.5
 var gate: PulseCannonGate = PulseCannonGate.new()
 
 var weapon: WeaponSpec = WeaponSpec.new()
+## Where a lance that swings is laid (World), or null for nowhere: the pilot's selected target. Asked at each shot and for the sight.
+var swing_to: Callable = Callable()
 ## Faction of the bolts (the ship's); a bolt hits only ships hostile to it.
 var faction: StringName = Factions.NEUTRAL:
 	set(value):
@@ -87,6 +94,8 @@ var _console_owner: bool = false
 # The pilot's lances are switched on, and each muzzle's shot shown now (muzzle -> the shot's id).
 var _beams_on: bool = false
 var _shown_lances: Dictionary[int, int] = {}
+# The pilot holds the gathering beams up.
+var _holds_gather: bool = false
 # Where a gathering lance's beams start, in the ship's frame.
 var _emitters := PackedVector3Array()
 # The kernel this cannon fires through and its slot there (-1: this node's own gate).
@@ -118,6 +127,7 @@ func _notification(what: int) -> void:
 		_kernel.set_live(_slot, what == NOTIFICATION_ENABLED)
 	if what == NOTIFICATION_DISABLED:
 		_switch_beams(false)
+		_hold_gather(false)
 	if what == NOTIFICATION_DISABLED and _pool != null and is_instance_valid(_pool) and _body != null:
 		_pool.clear_for(_body)
 
@@ -150,6 +160,7 @@ func setup(body: RigidBody3D, muzzles: Array[Node3D], projectiles_parent: Node3D
 	assert(not muzzles.is_empty(), "PulseCannon.setup: at least one muzzle is required")
 	_unbind()
 	_switch_beams(false)
+	_hold_gather(false)
 	faction = p_faction
 	weapon = weapon_spec if weapon_spec != null else WeaponSpec.new()
 	muzzle_speed_mps = weapon.muzzle_speed_mps
@@ -268,6 +279,7 @@ func _muzzle_position(index: int) -> Vector3:
 ## Forgets the cooldown and the muzzle turn and refills the capacitor (a respawn), on this node's gate and the kernel's.
 func reset_gate() -> void:
 	_switch_beams(false)
+	_hold_gather(false)
 	gate.reset()
 	if _slot >= 0:
 		_kernel.reset(_slot)
@@ -320,9 +332,53 @@ func beams_on() -> bool:
 	return _beams_on
 
 
+## Whether the pilot holds the gathering beams up now, without a shot.
+func holds_gather() -> bool:
+	return _holds_gather
+
+
+# A shot that is on ends first; its charge comes back meanwhile, as whenever nothing fires.
+func _hold_gather(up: bool) -> void:
+	if up == _holds_gather:
+		return
+	if up:
+		_switch_beams(false)
+	_holds_gather = up
+	if not _is_wired():
+		return
+	var draw: BeamDraw = BeamDraw.attach(_projectiles_parent.get_parent()) if up else BeamDraw.of(_projectiles_parent.get_parent())
+	if draw != null and up:
+		draw.add_gather(_body, _emitters, _muzzle_locals[0], weapon, CapitalGather.DRAWN_S)
+	elif draw != null:
+		draw.end_gather(_body)
+
+
+## Whether the lance points anywhere but ahead now: a selected target stands within its swing.
+func swings() -> bool:
+	return _swing_way() != Vector3.FORWARD
+
+
+## Where the sight stands (World) for a lance that swings: on its line, as far off as the target; at 1 km ahead otherwise.
+func sight_point() -> Vector3:
+	if _body == null or not _body.is_inside_tree():
+		return Vector3.ZERO
+	return swing_to.call() if swings() else _body.global_transform * (Vector3.FORWARD * HudLayout.BORESIGHT_RANGE_M)
+
+
+# The way (the ship's frame, unit) a lance on the pilot's trigger points: onto the selected target within its swing, else ahead.
+func _swing_way() -> Vector3:
+	if weapon.pilot_swing_deg <= 0.0 or not switches_beams() or not swing_to.is_valid() or not _is_wired():
+		return Vector3.FORWARD
+	var at: Variant = swing_to.call()
+	if not at is Vector3:
+		return Vector3.FORWARD
+	var way: Vector3 = (_body.global_transform.affine_inverse() * (at as Vector3) - _muzzle_locals[0]).normalized()
+	return way if way.angle_to(Vector3.FORWARD) <= deg_to_rad(weapon.pilot_swing_deg) else Vector3.FORWARD
+
+
 func _switch_beams(on: bool) -> void:
 	_beams_on = on
-	if on or (_shown_lances.is_empty() and _emitters.is_empty()):
+	if on or _holds_gather or (_shown_lances.is_empty() and _emitters.is_empty()):
 		return
 	var draw: BeamDraw = BeamDraw.of(_projectiles_parent.get_parent()) if _is_wired() else null
 	if draw != null:
@@ -340,8 +396,9 @@ func set_combat_command(cmd: CombatCommand) -> void:
 	if switches_beams():
 		if cmd == null or cmd.hands_off or cmd.weapon_next:
 			_switch_beams(false)
-		elif cmd.fire_pressed:
+		elif cmd.fire_tapped if weapon.gathers() else cmd.fire_pressed:
 			_switch_beams(not _beams_on)
+		_hold_gather(weapon.gathers() and cmd != null and cmd.fire_held and not cmd.hands_off)
 	if _slot >= 0:
 		_kernel.set_trigger(_slot, cmd != null and cmd.fire, _weapon_next_pending)
 		_weapon_next_pending = false  # the kernel takes the cycle at its step
@@ -355,20 +412,23 @@ func step(now_s: float) -> void:
 		gate.cycle_mode()
 	if not _is_wired():
 		return  # nothing to shoot from: leave the gate alone so the first shot is not wasted
+	if _holds_gather:
+		gather_held.emit()
 	var trigger_held: bool = _beams_on if switches_beams() else _command != null and _command.fire
 	var muzzle_indices: Array[int] = gate.update(now_s, trigger_held)
 	if muzzle_indices.is_empty():
 		if _beams_on and gate.cooldown_remaining(now_s) <= PulseCannonGate.TIME_EPSILON_S:
 			_switch_beams(false)  # ready but for the charge: empty, so it takes a new press
 		return
-	var forward: Vector3 = -_body.global_basis.z
+	var swung: Vector3 = _swing_way()
+	var forward: Vector3 = _body.global_basis * swung
 	var converge_at: Vector3 = _body.global_position + forward * weapon.convergence_range_m
 	for index: int in muzzle_indices:
 		var direction: Vector3 = forward
 		if weapon.convergence_range_m > 0.0:
 			direction = (converge_at - _muzzle_position(index)).normalized()
 		if weapon.is_lance():
-			_spawn_lance(index, direction, now_s)
+			_spawn_lance(index, direction, now_s, swung)
 		else:
 			_spawn(index, _body.linear_velocity + direction * muzzle_speed_mps, now_s)
 
@@ -477,7 +537,7 @@ func _spawn(muzzle_index: int, launch_velocity: Vector3, now_s: float) -> void:
 
 # A beam pulse from muzzle `muzzle_index` along `direction` (M10-T58, Q122): an instant lance the hit resolver lands on the
 # first hull within the weapon's reach this tick, with the bolt's damage.
-func _spawn_lance(muzzle_index: int, direction: Vector3, now_s: float) -> void:
+func _spawn_lance(muzzle_index: int, direction: Vector3, now_s: float, swung: Vector3) -> void:
 	var projectile: Projectile = PROJECTILE_SCENE.instantiate() as Projectile
 	_projectiles_parent.add_child(projectile)
 	projectile.configure(weapon)
@@ -488,21 +548,20 @@ func _spawn_lance(muzzle_index: int, direction: Vector3, now_s: float) -> void:
 	projectile.fire_beam(at, at + direction * weapon.beam_range_m, now_s)
 	projectile.hit_radius_m = weapon.hit_radius_m  # the weapon's own, as the core's lance rows carry
 	_flash(muzzle_index)
-	_draw_lance(muzzle_index, projectile.get_instance_id())
+	_draw_lance(muzzle_index, projectile.get_instance_id(), swung)
 	projectile_fired.emit(muzzle_index, projectile)
 	shot_fired.emit(muzzle_index, at)
 
 
 # Shows the lance of muzzle `muzzle_index` for the weapon's `beam_on_s`, riding with the ship; `key` names the shot to the
-# hit resolver, which cuts the line where it struck.
-func _draw_lance(muzzle_index: int, key: int) -> void:
+# hit resolver, which cuts the line where it struck, and `aim` is its way in the ship's frame.
+func _draw_lance(muzzle_index: int, key: int, aim: Vector3 = Vector3.FORWARD) -> void:
 	if not _is_wired() or muzzle_index >= _muzzle_locals.size():
 		return
 	var draw: BeamDraw = BeamDraw.attach(_projectiles_parent.get_parent())
 	if draw == null:
 		return
 	var from: Vector3 = _muzzle_locals[muzzle_index]
-	var aim: Vector3 = Vector3.FORWARD
 	if weapon.convergence_range_m > 0.0:
 		aim = (Vector3.FORWARD * weapon.convergence_range_m - from).normalized()
 	var life_s: float = weapon.beam_on_s

@@ -8,7 +8,8 @@ extends RefCounted
 ## (`split_stick`). The roll actions (unbound by default) and the banked-roll keys (Q/E roll while climbing, Z/C while
 ## diving, M10-T104) add to it. The target buttons (B on the pad, `target_cycle`; T on the keyboard and Mouse 2,
 ## `target_next`) are tap = the nearest enemy, or the 2nd nearest when the nearest is selected
-## (`CombatCommand.target_nearest`), hold = open the target menu (`UiCommand.target_menu_open`, M5-T25); the mouse wheel still
+## (`CombatCommand.target_nearest`), hold = open the target menu (`UiCommand.target_menu_open`, M5-T25). The fire button is given
+## as held, as its press, and as a tap or a hold too (`CombatCommand.fire_tapped`, `fire_held`), on every device. The mouse wheel still
 ## cycles every target. D-pad Up toggles flight assist. The mouse is pitch (Y) and yaw (X): its speed, smoothed over a few
 ## ticks, is the rate command. Holding
 ## `camera_look` (L3, the middle mouse button) sends the right stick and the mouse to the camera instead
@@ -156,6 +157,8 @@ var target_hold_s: float = TARGET_HOLD_S:
 	set(value):
 		target_hold_s = value
 		hold.tap_s = value  # the interaction button's tap splits at the same time (M7-T27)
+## The fire button's tap and hold, split at `target_hold_s` too.
+var fire_hold: TapHold = TapHold.new()
 ## How long X is held to run the selected target's interaction, s (`Settings.interact_hold_s`, M7-T27).
 var interact_hold_s: float = HoldInteract.HOLD_S:
 	set(value):
@@ -275,6 +278,9 @@ func sample(source: InputSource, dt: float) -> PilotCommand:
 	if _fire_held_over:
 		_fire_held_over = cmd.combat.fire
 		cmd.combat.fire = false
+	fire_hold.step(cmd.combat.fire, dt, target_hold_s)
+	cmd.combat.fire_tapped = fire_hold.tapped
+	cmd.combat.fire_held = fire_hold.held
 	cmd.combat.weapon_next = edges[WEAPON_NEXT]
 	for button: StringName in TAP_HOLD:
 		var press: Vector2i = _step_tap_hold(source, button, dt)
@@ -321,6 +327,7 @@ func resync_edges(source: InputSource) -> void:
 		_prev_pressed[button] = source.is_pressed(button)
 		_disarm(button)
 	hold.resync(source.is_pressed(AUTOTRACK))
+	fire_hold.drop(source.is_pressed(FIRE))
 	_look_reset_down = source.is_pressed(CAMERA_LOOK) or source.is_pressed(BRAKE)
 
 
@@ -422,6 +429,7 @@ func reset() -> void:
 	for button: StringName in TAP_HOLD:
 		_disarm(button)
 	hold.reset()
+	fire_hold.drop(false)
 	console_hold_s = 0.0
 
 

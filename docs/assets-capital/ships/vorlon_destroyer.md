@@ -45,8 +45,9 @@ Class `cruiser`. Generator `tools/procgen/assets/vorlon_destroyer.py`; `parts/vo
   is free, and 95 % of all of it; only straight astern is the ship in the way.
 - **The green beams** (`CapitalGather`, `ship.gather`): from the four tips to the meeting point, for as long as the ship means to fire and 5 s after, on the far model too. They
   are the warning and the shield. A prong shot off takes its beam along.
-- **The shield** (`data/ships/bow_shields.json`): while they stand, four fifths of every bolt and beam from within 60 degrees of the nose is stopped, on the
+- **The shield** (`data/ships/bow_shields.json`): while they stand, four fifths of every bolt and beam from within 45 degrees of the nose is stopped, on the
   petals too, and the hull does not heal. Blasts and rams go through.
+- **Flown:** a tap of the trigger switches the beam, a hold raises the shield (Q442).
 - Console: `capital gather [on|off|free]`; `state capital.gather`.
 
 ## Jumps

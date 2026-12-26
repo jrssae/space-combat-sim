@@ -328,7 +328,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
         let origin = world.rows.positions[r];
         let from = add(origin, xform(&basis, b.local_at));
         if let Some(t) = b.trigger {
-            b.target = if piloted::selected(t.target, owner, world, r).is_some() { t.target } else { 0 };
+            b.target = if piloted::selected(t.target, b.swings, owner, world, r).is_some() { t.target } else { 0 };
         } else if b.target != 0 && !bears(b, owner, world, r, &basis, from, b.target) {
             b.target = 0;
         }

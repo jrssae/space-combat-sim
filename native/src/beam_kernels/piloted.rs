@@ -1,6 +1,6 @@
 //! Beams on their pilot's trigger (`on_trigger`): all of a ship's go through the one point its beams share, as far ahead on the bow's
 //! line as the selected target is away, or run parallel to the bow with none. One that cannot reach the point, or only through its own
-//! ship's hull, stays parallel. One that swings (`Beam::swings`) turns on the target itself instead, inside its own arc.
+//! ship's hull, stays parallel. One that swings (`Beam::swings`) turns on the target itself instead, wherever that lies inside its own arc.
 
 use godot::builtin::{Basis, Vector3};
 
@@ -21,19 +21,20 @@ pub(super) fn aim<F: Fn(i64) -> Option<usize>>(beams: &[Beam], owners: &mut [Own
         let (Some(owner), Ok(r)) = (owners.get_mut(of as usize), usize::try_from(world.owner_rows[of as usize])) else {
             continue; // out of the rows this tick: it holds its state
         };
-        let to = selected(t.target, owner, world, r).map(|j| sub(world.rows.positions[j], world.rows.positions[r]));
+        let all_round = b.swings && b.crossing.is_none(); // the sight stands on it astern too
+        let to = selected(t.target, all_round, owner, world, r).map(|j| sub(world.rows.positions[j], world.rows.positions[r]));
         owner.pilots.step(to.map(|to| Aimed { body: t.target, to, velocity: Vector3::ZERO }), None, dt);
     }
 }
 
-/// The row of the body `target` its pilot has selected, if it lies ahead and may be aimed at: never its own, nor a hostile stealthy ship
-/// without a lock, which the pilot shoots at by eye.
-pub(super) fn selected<F: Fn(i64) -> Option<usize>>(target: i64, owner: &Owner, world: &BeamWorld<'_, F>, r: usize) -> Option<usize> {
+/// The row of the body `target` its pilot has selected, if it may be aimed at: never its own, nor a hostile stealthy ship without a lock,
+/// which the pilot shoots at by eye; and unless the beam reaches `all_round`, only one that lies ahead.
+pub(super) fn selected<F: Fn(i64) -> Option<usize>>(target: i64, all_round: bool, owner: &Owner, world: &BeamWorld<'_, F>, r: usize) -> Option<usize> {
     let rows = world.rows;
     let j = (target != 0 && !owner.bodies.contains(&target)).then(|| (world.row_of)(target)).flatten()?;
     let bow = xform(&rows.bases[r], Vector3::new(0.0, 0.0, -1.0));
     let by_eye = hostile(world, rows.faction_ix[r], rows.seen_ix(j, rows.faction_ix[r])) && !stealth::locks(rows, r, j);
-    (!by_eye && dot(sub(rows.positions[j], rows.positions[r]), bow) > 0.0).then_some(j)
+    (!by_eye && (all_round || dot(sub(rows.positions[j], rows.positions[r]), bow) > 0.0)).then_some(j)
 }
 
 /// The way (ship's frame, unit) emitter `b`, at `from` (World) on a ship turned `basis`, is to point; `aim`: the point of its target its

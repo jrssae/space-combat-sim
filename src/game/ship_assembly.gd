@@ -125,6 +125,7 @@ static func _wire(combatant: Combatant, projectiles_parent: Node3D, console_owne
 	combatant.damageable.ram_lethal_dv_mps = ship.spec.ram_lethal_dv_mps
 	if ship.spec.weapon != null and ship.spec.weapon.gathers():
 		combatant.cannon.gather_from(_emitters(ship))
+	combatant.cannon.swing_to = ship.targeting.aim_point
 	combatant.cargo_pods = CargoPods.build_for(ship)  # M5-T16: before the turrets, so the hull is whole when they bind
 	if combatant.civilian:
 		SimCore.set_civilian(ship.get_instance_id(), true)

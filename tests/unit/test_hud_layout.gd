@@ -319,6 +319,12 @@ func test_gauges_follow_the_input() -> void:
 	input.fire_mode = "beams"
 	input.beams = "on"
 	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  BEAMS ON")
+	input.shield_up = true
+	assert_eq(HudLayout.compute(input).charge_text, "BEAMS ON  SHIELD UP")
+	input.beams = "off"
+	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  SHIELD UP")
+	input.beams = "on"
+	input.shield_up = false
 	input.fire_mode = "guns"
 	input.beams = ""
 	input.gun_bears = 1

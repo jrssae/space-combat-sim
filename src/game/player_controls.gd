@@ -13,6 +13,7 @@ var _services: GameServices
 var _respawn: Callable
 # The console held the trigger on the last tick: its first tick is a press.
 var _debug_fire_was: bool = false
+var _debug_fire_hold: TapHold = TapHold.new()
 
 
 func _init(services: GameServices, respawn: Callable) -> void:
@@ -122,7 +123,7 @@ func step(delta: float) -> void:
 		autopilot = services.launches.step_player(delta)  # a launched fighter's engines light as it clears the arm
 	if autopilot != null:
 		pc.flight = autopilot
-	_apply_debug_holds(pc)
+	_apply_debug_holds(pc, delta)
 	if pc.flight.autotrack and not _target_for_autotrack():
 		adapter.autotrack_on = false
 		pc.flight.autotrack = false
@@ -142,7 +143,7 @@ func step(delta: float) -> void:
 
 
 # The console's throttle, stick and trigger holds, on top of the pilot's input for captures and tests.
-func _apply_debug_holds(pc: PilotCommand) -> void:
+func _apply_debug_holds(pc: PilotCommand, delta: float) -> void:
 	var services: GameServices = _services
 	if services.debug_throttle > 0.0:
 		pc.flight.main_left = maxf(pc.flight.main_left, services.debug_throttle)
@@ -156,6 +157,9 @@ func _apply_debug_holds(pc: PilotCommand) -> void:
 	pc.combat.fire = pc.combat.fire or services.debug_fire
 	pc.combat.fire_pressed = pc.combat.fire_pressed or (services.debug_fire and not _debug_fire_was)
 	_debug_fire_was = services.debug_fire
+	_debug_fire_hold.step(services.debug_fire, delta, services.adapter.target_hold_s)
+	pc.combat.fire_tapped = pc.combat.fire_tapped or _debug_fire_hold.tapped
+	pc.combat.fire_held = pc.combat.fire_held or _debug_fire_hold.held
 
 
 # The skip of the autopilot leg flying the player with no shot on screen, or an empty Callable when the leg has none: the

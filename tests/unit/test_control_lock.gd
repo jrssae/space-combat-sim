@@ -21,6 +21,7 @@ func _busy(fire: bool = false, pause: bool = false) -> PilotCommand:
 	pc.flight.toggle_assist = true
 	pc.combat.fire = fire
 	pc.combat.fire_pressed = fire
+	pc.combat.fire_held = fire
 	pc.combat.target_next = true
 	pc.combat.target_nearest = true
 	pc.ui.target_menu_open = true

@@ -513,14 +513,15 @@ func _build_running_lights() -> void:
 	lights.setup(self)
 
 
-# A combat command that was not refreshed since the last tick keeps `fire` but loses its edges. Returns whether this
+# A combat command that was not refreshed since the last tick keeps `fire` and `fire_held` but loses its edges. Returns whether this
 # tick's command is new.
 func _take_combat_edges() -> bool:
 	var fresh: bool = _combat_fresh
 	_combat_fresh = false
-	if not fresh and (_combat.fire_pressed or _combat.weapon_next or _combat.target_next or _combat.target_ahead or _combat.subsystem_next):
+	if not fresh and (_combat.fire_pressed or _combat.fire_tapped or _combat.weapon_next or _combat.target_next or _combat.target_ahead or _combat.subsystem_next):
 		var held := CombatCommand.new()
 		held.fire = _combat.fire
+		held.fire_held = _combat.fire_held
 		_combat = held
 	return fresh
 

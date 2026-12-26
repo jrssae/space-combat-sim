@@ -1,10 +1,11 @@
 class_name CapitalGather
 extends RefCounted
 ## The beams from a Vorlon capital's prong tips to the point where they meet (`BeamFocus`), looked at twice a second (`CapitalBrains`), near
-## and in the low-attention tier alike. They stand while the ship means to fire: its brain engages, its pilot holds the trigger or a beam of
-## its charges or fires, and `hold_s` (`bow_shields.json`) after the last of these. So they warn of the shot, which goes on from the point
+## and in the low-attention tier alike. They stand while the ship means to fire: its captain engages, or a beam of its charges or fires
+## (a pilot's: is switched on), and `hold_s` (`bow_shields.json`) after the last of these. So they warn of the shot, which goes on from the point
 ## where they meet, and for as long as they stand the ship's shield (`BowShield`) stops shots from ahead and its hull does not heal.
-## `keep(true)` holds them up without a shot, `keep(false)` keeps them down until `free_again()`.
+## `keep(true)` holds them up without a shot (a pilot's trigger held down: `FlownWeapons.hold_shield`), `keep(false)` keeps them down
+## until `free_again()`.
 ##
 ## Each beam is its prong's: a prong shot off takes its beam along, and with the last one, or without power, there is no shield.
 
@@ -43,7 +44,7 @@ static func step_all(ships: Array[CapitalShip], state_of: Callable) -> void:
 			ship.gather.look(StringName((state_of.call(ship) as Dictionary).get("state", &"")))
 
 
-## Holds the beams up (true) or down (false), for a mission or the console, until `free`.
+## Holds the beams up (true) or down (false), for a pilot, a mission or the console, until `free_again`.
 func keep(up: bool) -> void:
 	_kept = 1 if up else -1
 
@@ -89,7 +90,7 @@ func describe() -> String:
 
 
 func _means_to_fire(state: StringName) -> bool:
-	if state == &"engage" or (_ship.pilot != null and _ship.pilot.weapons != null and _ship.pilot.weapons.held):
+	if _ship.pilot == null and state == &"engage" or _ship.pilot != null and _ship.pilot.weapons != null and _ship.pilot.weapons.beams_on():
 		return true
 	var guns: CapitalBeams = CapitalBeams.of(_ship.world)
 	if guns == null:

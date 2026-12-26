@@ -10,7 +10,8 @@ extends RefCounted
 ##   the Shadow scout's) aims itself at the selected target, or the part picked, inside its cone and fires straight ahead otherwise.
 ## - **Beams:** an emitter that faces the bow (`BEAM_AHEAD_COS`). A press of the trigger switches them on, each with any charge at all, and
 ##   the next switches them off; one whose charge is used up goes off by itself. One that faces elsewhere, or a small one against
-##   fighters, turns and fires on its own.
+##   fighters, turns and fires on its own. **On a Vorlon ship** (`taps`) a tap does that, as the button comes up, and a button held
+##   down holds the beams between its prongs up in place of the shot, and the shield with them (`hold_shield`).
 ## - **The big gun** (`MainGun`), last of them: the one that leaves the ship without power is never next to the first mode by accident. A
 ##   press held for its `hold_s` sets it off; a trigger already down when the mode comes round is no press.
 ## - **Missiles** (and torpedoes): the trigger alone fires them. They steer for the selected enemy wherever it lies, and with none
@@ -35,6 +36,8 @@ var mode: Mode = Mode.OWN
 var held: bool = false
 ## The trigger went down in the big gun's mode and has stayed down since.
 var _gun_pressed: bool = false
+# The pilot holds the shield up now.
+var _shielding: bool = false
 
 var _capital: CapitalShip = null
 var _names: Dictionary = {}  # Mode -> what the HUD calls it on this hull
@@ -111,13 +114,38 @@ func switch_off() -> void:
 		beams.switch_trigger(_capital, Mode.OWN)
 
 
+## Whether the trigger switches the beams with a tap and holds the shield up while it is held.
+func taps() -> bool:
+	return _capital.gather != null and mode == Mode.BEAMS
+
+
+## Holds the beams between the prongs up, and the shield with them (`up`), or lets both go. Beams that burn go off first, and what they
+## have left of their charge fills up meanwhile.
+func hold_shield(up: bool) -> void:
+	if up == _shielding or _capital.gather == null:
+		return
+	_shielding = up
+	if up:
+		switch_off()
+		_capital.gather.keep(true)
+		_capital.gather.look(&"")  # at once, not at the next of its looks
+	else:
+		_capital.gather.free_again()
+		_capital.gather.drop()
+
+
+## Whether the shield ahead of the ship stands, held up or with a shot.
+func shield_up() -> bool:
+	return _capital.gather != null and _capital.gather.on
+
+
 ## Whether any of the beams the trigger switches is on.
 func beams_on() -> bool:
 	var beams: CapitalBeams = CapitalBeams.of(_capital.get_parent())
 	return beams != null and beams.trigger_on(_capital)
 
 
-## This tick's trigger, to the rows: `fire` held in the mode chosen, `pressed` on this tick, `target` the body the pilot has selected
+## This tick's trigger, to the rows: `fire` held in the mode chosen, `pressed` on this tick (or tapped, where it `taps`), `target` the body the pilot has selected
 ## (null: none) and `part` where the part picked there lies in its frame (zero: its middle).
 func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZERO) -> void:
 	var world: Node = _capital.get_parent()
@@ -130,6 +158,8 @@ func pull(fire: bool, pressed: bool, target: Node3D, part: Vector3 = Vector3.ZER
 		beams.aim_trigger(_capital, target)
 		if pressed and mode == Mode.BEAMS:
 			beams.switch_trigger(_capital, Mode.OWN if beams.trigger_on(_capital) else Mode.BEAMS)
+			if taps():
+				_capital.gather.look(&"")  # the beams that feed it are there with it
 		elif mode == Mode.MAIN_GUN:
 			_gun_pressed = fire and (_gun_pressed or pressed)
 			beams.switch_trigger(_capital, pulled if _gun_pressed else Mode.OWN)

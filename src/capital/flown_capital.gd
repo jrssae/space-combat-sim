@@ -146,6 +146,7 @@ func _register_weapons() -> void:
 		&"mode": {"get": weapons.mode_name, "doc": "The weapon mode the trigger fires now (empty: the hull has none)"},
 		&"modes": {"get": func() -> String: return ", ".join(weapons.mode_names()), "doc": "The modes the weapon button cycles on this hull"},
 		&"trigger": {"get": func() -> bool: return weapons.held, "doc": "The trigger is held, or in the beam mode: the beams are on"},
+		&"shield": {"get": weapons.shield_up, "doc": "The pilot holds the green beams up, and the shield with them"},
 		&"bears": {"get": weapons.bears, "doc": "A gun that aims itself has the target in its cone: 1 yes, 0 no, -1 no such gun or no target"},
 		&"ready": {"get": weapons.readiness, "doc": "How ready the mode's weapons are, 0 to 1 (the beams' charge)"},
 	}), self)
@@ -175,7 +176,9 @@ func _physics_process(_delta: float) -> void:
 			weapons.cycle()
 	if _combat.hands_off:
 		weapons.switch_off()
-	weapons.pull(_combat.fire, fresh and _combat.fire_pressed and not _combat.hands_off, selected_body(), _selected_part())
+	weapons.hold_shield(_combat.fire_held and not _combat.hands_off and weapons.taps())
+	var pressed: bool = _combat.fire_tapped if weapons.taps() else _combat.fire_pressed
+	weapons.pull(_combat.fire, fresh and pressed and not _combat.hands_off, selected_body(), _selected_part())
 
 
 ## A velocity rebase: the seat's copy loses `dv` as the capital does, so it is not taken for a velocity someone wrote.
@@ -204,6 +207,7 @@ func set_away(away: bool) -> void:
 		return
 	if away:
 		weapons.switch_off()
+		weapons.hold_shield(false)
 		capital.park_for_tier()
 	else:
 		capital.unpark_from_tier(global_transform, linear_velocity, angular_velocity)
@@ -223,6 +227,7 @@ func reset_to(xform: Transform3D) -> void:
 	if capital.surfaces.core == null or capital.process_mode == Node.PROCESS_MODE_DISABLED:
 		_bring_back(xform)
 	weapons.switch_off()
+	weapons.hold_shield(false)
 	if capital.poses != null:
 		capital.poses.reset()
 	capital.transform = xform

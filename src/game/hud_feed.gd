@@ -109,6 +109,7 @@ func _feed_flown_weapons(input: HudInput, weapons: FlownWeapons) -> void:
 	if weapons.mode == FlownWeapons.Mode.BEAMS:
 		input.guns_ready = ready > 0.0  # beams burn on any charge
 		input.beams = "on" if weapons.beams_on() else "off"
+	input.shield_up = weapons.shield_up()
 	input.gun_bears = weapons.bears()
 	input.muzzle_position = weapons.muzzle_center()
 	input.weapon_speed_mps = weapon.aim_speed_mps() if weapon != null else 0.0
@@ -215,6 +216,9 @@ func build_hud_input() -> HudInput:
 	input.fire_mode = String(PulseCannonGate.mode_name(cannon.gate.mode))
 	if cannon.switches_beams():
 		input.beams = "on" if cannon.beams_on() else "off"
+	input.shield_up = combatant.damageable.bow_shield != null and combatant.damageable.bow_shield.is_up()
+	input.has_sight_point = cannon.swings()
+	input.sight_point = cannon.sight_point()
 	var missiles: MissileRack = combatant.missiles
 	if missiles != null:
 		input.missiles_left = missiles.left

@@ -25,6 +25,9 @@ var emerged: bool = false
 var closes_in: bool = false
 ## Arriving behind others: how much longer than they it waits, s.
 var after_s: float = 0.0
+## Arriving to attack (`ArrivalFacing`), and coming out stern first: its nose is held then, though its helm would turn it round at once.
+var fighting: bool = false
+var stern_first: bool = false
 ## A departure's ring flash has started (it starts just before the ship reaches the ring).
 var flashed: bool = false
 ## Its speed through the funnel, m/s, and the longest its passage may take before it is ended anyway, s.

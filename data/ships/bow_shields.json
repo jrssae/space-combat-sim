@@ -1,6 +1,6 @@
 {
- "_doc": "The shield a Vorlon ship has ahead of it while its beams are on (BowShield): it stops `share` of the damage of each bolt and beam that comes from within `half_angle_deg` of the nose, and stands for `hold_s` after a shot (longer than the gun's cycle, so it holds for as long as the ship keeps firing). The light fighter's stops half, so that a Starfury still hurts it from ahead. The transport's and the heavy cruiser's stop more, and stand with the beams between their prongs and claws (CapitalGather), hold_s after its last sign of a fight. A hull that is not named here has none.",
- "vorlon_fighter": {"share": 0.5, "half_angle_deg": 60.0, "hold_s": 3.2},
- "vorlon_destroyer": {"share": 0.8, "half_angle_deg": 60.0, "hold_s": 5.0},
- "vorlon_heavy_cruiser": {"share": 0.8, "half_angle_deg": 60.0, "hold_s": 5.0}
+ "_doc": "The shield a Vorlon ship has ahead of it while its beams are on, or while its pilot holds them up (BowShield): it stops `share` of the damage of each bolt and beam that comes from within `half_angle_deg` of the nose, and stands for `hold_s` after a shot (longer than the gun's cycle, so it holds for as long as the ship keeps firing). The light fighter's stops half, so that a Starfury still hurts it from ahead. The transport's and the heavy cruiser's stop more, and stand with the beams between their prongs and claws (CapitalGather), hold_s after its last sign of a fight. A hull that is not named here has none.",
+ "vorlon_fighter": {"share": 0.5, "half_angle_deg": 45.0, "hold_s": 3.2},
+ "vorlon_destroyer": {"share": 0.8, "half_angle_deg": 45.0, "hold_s": 5.0},
+ "vorlon_heavy_cruiser": {"share": 0.8, "half_angle_deg": 45.0, "hold_s": 5.0}
 }

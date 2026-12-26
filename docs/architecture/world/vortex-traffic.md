@@ -38,7 +38,8 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   `VortexPassage`). It serves any ship through any open point or gate, whoever opened it: `begin_arrival(body, vortex, exit_position,
   exit_velocity)` and `begin_departure(body, vortex, on_through)`. An arriving ship waits on the funnel's base through the opening
   flash, comes out of the black ring in its own white flash, shrunk, and flies out to its place in the mouth, growing to exactly 1.0
-  there with the velocity its spawn asked for. A departing ship flies on down the axis, shrinking, and flashes and vanishes when its
+  there with the velocity its spawn asked for. A hull that jumps in reverse (`jump_facing.reverse`) comes out stern first, and bow first into a fight (Q228,
+  `ArrivalFacing`): an enemy that can fight within 20 km, or a fleet or a comeback that comes to a fight. A departing ship flies on down the axis, shrinking, and flashes and vanishes when its
   nose touches the base. The vortex is held open for each passage; a gate closes after its last ship is through.
 - **Scale law** (`VortexTransit.scale_at`). The ship keeps its share of the funnel's width as it narrows, at most `MARGIN` (0.8) of it
   and never above 1; every ship reaches the ring's share of the mouth (0.24) at the base, and one too big for that shrinks further.
