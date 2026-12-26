@@ -175,7 +175,8 @@ class LoadoutTests(unittest.TestCase):
         warlock = self.hulls["ea_warlock"]
         self.assertEqual(warlock["weapons"], {"ea_particle_cannon_heavy": 2, "ea_torpedo": 2, "ea_railgun": 6, "ea_plasma_medium": 6, "ea_particle_cannon_light": 12},
                          "two bow cannons, a torpedo pod a side, twelve big turrets and twelve small cannons")
-        self.assertEqual((warlock["interceptors"], warlock["launches"], warlock["jump"], warlock["hull"]), ({"ea_interceptor": 12}, {"starfury_ally": 12}, "own", 45000))
+        self.assertEqual((warlock["interceptors"], warlock["jump"], warlock["hull"]), ({"ea_interceptor": 12}, "own", 45000))
+        self.assertEqual(warlock["launches"], {"starfury_ally": 12, "ea_shuttle": 2}, "twelve fighters from the bow bay and a shuttle a flank bay")
         light = self.weapons["ea_particle_cannon_light"]
         self.assertEqual((light["kind"], light["role"]), ("bolt_light", "af"), "the small cannons take fighters first")
 
