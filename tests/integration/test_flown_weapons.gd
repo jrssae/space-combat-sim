@@ -214,17 +214,19 @@ func test_a_press_switches_the_beams_on_and_the_next_off(p: StringName = use_par
 	assert_eq(beams.lines_last, 0)
 
 
-## The small craft with beams, on the same button.
-func test_a_fighters_beams_switch_too(p: StringName = use_parameters([&"minbari_nial", &"minbari_flyer"])) -> void:
+## The small craft with beams: a press is one beam, with nothing to switch off.
+func test_a_fighters_press_fires_one_beam(p: StringName = use_parameters([&"minbari_nial", &"minbari_flyer"])) -> void:
 	await _main(p)
-	assert_eq(main._build_hud_input().beams, "off")
+	var shots: Array[int] = [0]
+	main.cannon.shot_fired.connect(func(_muzzle: int, _at: Vector3) -> void: shots[0] += 1)
+	assert_eq(main._build_hud_input().beams, "", "neither on nor off")
 	await _tap_fire()
-	assert_true(main.cannon.beams_on())
-	assert_eq(main._build_hud_input().beams, "on")
 	await _ticks(30)
-	assert_lt(main.cannon.charge_fraction(), 0.95, "it burns with the button let go")
-	await _tap_fire()
-	assert_eq(main._build_hud_input().beams, "off")
+	assert_eq(shots[0], 1)
+	_source().hold(InputAdapter.FIRE)
+	await _ticks(60)
+	assert_eq(shots[0], 2, "held for a second: one more")
+	_source().release(InputAdapter.FIRE)
 	main.queue_free()
 	await _ticks(2)
 

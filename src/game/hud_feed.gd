@@ -219,8 +219,6 @@ func build_hud_input() -> HudInput:
 	input.charge_fraction = cannon.charge_fraction()
 	input.armed = player_armed()
 	input.fire_mode = cannon.mode_name()
-	if cannon.switches_beams():
-		input.beams = "on" if cannon.beams_on() else "off"
 	input.shield_up = combatant.damageable.bow_shield != null and combatant.damageable.bow_shield.is_up()
 	input.has_sight_point = cannon.swings()
 	input.sight_point = cannon.sight_point()

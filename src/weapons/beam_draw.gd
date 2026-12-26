@@ -15,9 +15,8 @@ extends Node3D
 ## a flash with sparks where it strikes, which flares as each one arrives (`beam_strike.gdshader`): two more batches, empty without one.
 ##
 ## A fighter's lance (M10-T58, Q122) is a pulse too, in the same batch, and rides with its ship alone (`add_lance`); the hit
-## resolver cuts it where it struck (`stop_lance`). A pilot's, which burns until it is switched off, is shown as one steady line: each
-## shot is drawn in full until the same muzzle's next one takes its place (`end_lance`). A gathering one's beams from the hull's emitters
-## to the muzzle, and the ball of light where they meet, stand from one shot to the next (`add_gather`).
+## resolver cuts it where it struck (`stop_lance`). A gathering one's beams from the hull's emitters to the muzzle, and the ball of
+## light where they meet, stand from one shot to the next, a pilot's while its shot shows (`add_gather`).
 
 const NODE_NAME: StringName = &"BeamDraw"
 const SHADER: Shader = preload("res://assets/shaders/beam.gdshader")
@@ -62,8 +61,7 @@ class Line:
 	var strike_m: float = 0.0
 	var age_s: float = 0.0
 	var life_s: float = PULSE_S
-	## Shown in full to the end of its life, not fading; or for its first `full_s`.
-	var steady: bool = false
+	## Shown in full for its first `full_s`, then fading.
 	var full_s: float = 0.0
 	## The shot's id of a lance, 0 for the rest.
 	var key: int = 0
@@ -84,7 +82,7 @@ class Line:
 
 
 	func brightness() -> float:
-		return 1.0 if steady or age_s < full_s else 1.0 - (age_s - full_s) / (life_s - full_s)
+		return 1.0 if age_s < full_s else 1.0 - (age_s - full_s) / (life_s - full_s)
 
 
 	## Rides from now on: its start on `shooter`, its end on `struck` (null: it struck nothing, and swings with the shooter), both
@@ -211,14 +209,12 @@ func add_line(line: Line) -> void:
 
 
 ## A fighter's lance just fired (M10-T58): drawn for `life_s` from `from_local` to `to_local` in `body`'s frame, riding with
-## it. `key` is the shot's id (its bolt row's or its projectile's), which `stop_lance` names; `steady`: it does not fade.
-func add_lance(key: int, body: Node3D, from_local: Vector3, to_local: Vector3, color: Color, width_m: float, life_s: float,
-		steady: bool = false) -> void:
+## it. `key` is the shot's id (its bolt row's or its projectile's), which `stop_lance` names.
+func add_lance(key: int, body: Node3D, from_local: Vector3, to_local: Vector3, color: Color, width_m: float, life_s: float) -> void:
 	var at: Transform3D = global_transform.affine_inverse() * body.global_transform
 	var line := Line.new(at * from_local, at * to_local, color, width_m)
 	line.life_s = maxf(life_s, 1e-3)
 	line.key = key
-	line.steady = steady
 	line.ride(body, null, self)
 	line.follow(self)
 	_lances[key] = line
@@ -232,12 +228,6 @@ func stop_lance(key: int, at: Vector3) -> bool:
 		return false
 	lance.follow(self)
 	return true
-
-
-## Lance `key` is shown no longer.
-func end_lance(key: int) -> void:
-	_pulses.erase(_lances.get(key))
-	_lances.erase(key)
 
 
 ## The beams of `body`'s gathering lance, `width_m` across: from each of `tips` to `at` (all in its frame), where they meet in a ball of light

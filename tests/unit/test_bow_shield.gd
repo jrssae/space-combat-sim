@@ -1,7 +1,7 @@
 extends GutTest
 ## The shield ahead of a Vorlon ship (`BowShield`): it stops its share of a bolt or beam from ahead while the ship keeps firing, nothing
-## from the side, nothing of a ram or a blast, and nothing once the guns have been quiet; a pilot's stands while its beams are switched
-## on. While it stands the beams' batch leaves the hull's hits to GDScript and the hull does not heal.
+## from the side, nothing of a ram or a blast, and nothing once the guns have been quiet; a pilot's stands while its beam
+## shows. While it stands the beams' batch leaves the hull's hits to GDScript and the hull does not heal.
 
 const HULL: float = 400.0
 const DT: float = 1.0 / 60.0
@@ -13,10 +13,10 @@ class StubCannon:
 	var on: bool = false
 	var holds: bool = false
 
-	func switches_beams() -> bool:
+	func fires_by_press() -> bool:
 		return switched
 
-	func beams_on() -> bool:
+	func is_beam_lit() -> bool:
 		return on
 
 	func holds_gather() -> bool:
@@ -99,13 +99,13 @@ func test_a_pilots_stands_while_the_beams_are_held_up_without_a_shot() -> void:
 	assert_eq(_shot(Vector3.FORWARD), 100.0)
 
 
-func test_a_pilots_stands_while_its_beams_are_on() -> void:
+func test_a_pilots_stands_while_its_beam_shows() -> void:
 	cannon.switched = true
 	cannon.on = true
 	assert_true(shield.is_up())
 	cannon.shot_fired.emit(0, Vector3.ZERO)
 	cannon.on = false
-	assert_false(shield.is_up(), "switched off, it falls at once")
+	assert_false(shield.is_up(), "the beam is gone, it falls at once")
 	assert_eq(_shot(Vector3.FORWARD), 100.0)
 
 
