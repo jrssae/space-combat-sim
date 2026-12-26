@@ -472,7 +472,7 @@ func _blow(cap: CapitalShip, section: String) -> void:
 	for i: int in 12:
 		if s.lost() or cap.damageable.hull.destroyed:
 			return
-		assert_true(DebugConsole.registry.execute("capital damage %s %.0f" % [section, s.max_hp + 1.0])[0].ok)
+		assert_true(DebugConsole.registry.execute("capital damage %s %.0f" % [section, s.hp + 1.0])[0].ok)
 	assert_true(s.lost(), "%s is lost" % section)
 
 
@@ -485,6 +485,9 @@ func test_it_dies_by_its_plan_its_reactor_lost_and_its_chunks_carry_the_turrets(
 	main.director.capital_destroyed.connect(func(c: CapitalBody, _info: HitInfo) -> void: destroyed.append(c))
 	for section: String in cap.damage.sections:
 		assert_not_null(cap.chunk_mesh(section), "a break-up chunk for %s" % section)
+	var core: CapitalSection = cap.damage.sections["core"]
+	assert_gt(core.max_hp, cap.damage.hull_max, "with all the main guns its core holds more than the whole ship")
+	core.hp = 0.1 * cap.damage.hull_max  # so nearly shot through already
 	_blow(cap, "core")
 	await wait_physics_frames(2)
 	assert_false(cap.damageable.hull.destroyed, "it lives on without its core")
