@@ -1,4 +1,4 @@
-"""The Earth civilians' cockpit kit: what the interiors of the Kestrel, the crew shuttle and the construction tender share. Its paints, window
+"""The Earth-built cockpits' kit: what the interiors of the Kestrel, the crew shuttle, the construction tender and the raider share. Its paints, window
 frames, beams, key banks, readouts, vents, seats, the dash with the Starfury's three screens and lamp row, and the cabin's baked light.
 
 An interior is drawn in cabin meters round the eye, then shrunk toward it by the ship's ``scale`` so that it fits inside the hull: the eye never
@@ -28,8 +28,9 @@ PAINTS = {
     "green": (0.10, 0.52, 0.10), "amber": (0.72, 0.34, 0.03), "blue": (0.06, 0.20, 0.62), "white": (0.52, 0.52, 0.46), "red": (0.55, 0.022, 0.014), "haze": (0.22, 0.32, 0.46),
     "lamp": (0.36, 0.35, 0.31), "rim": (0.62, 0.68, 0.70), "mauve": (0.20, 0.105, 0.10), "plum": (0.075, 0.040, 0.042),
     "mint": (0.10, 0.52, 0.29), "pink": (0.72, 0.27, 0.25), "lilac": (0.36, 0.31, 0.66), "peach": (0.76, 0.34, 0.13), "grid": (0.13, 0.10, 0.10),
+    "cyan": (0.06, 0.50, 0.66),
 }  # fmt: skip
-GLOWING = ("green", "amber", "blue", "white", "red", "haze", "lamp", "rim", "mint", "pink", "lilac", "peach", "grid")
+GLOWING = ("green", "amber", "blue", "white", "red", "haze", "lamp", "rim", "mint", "pink", "lilac", "peach", "grid", "cyan")
 Place = tuple[float, float]
 
 
@@ -113,7 +114,7 @@ def keys(panel: _Panel, x0: float, y0: float, x1: float, y1: float, columns: int
     """A bank of lit keys in a pale rim on a dark plate, a paint for each key in ``rows``, repeated along its row (``-``: a dark key)."""
     panel.bezel(rect(x0, y0, x1, y1), rim, high, paint("metal"))
     panel.box(x0, y0, x1, y1, paint("dark"), paint("dark"), 0.001, 0.002, 0.0)
-    names = {"g": "green", "a": "amber", "b": "blue", "w": "white", "r": "red", "-": "slate", "m": "mint", "p": "pink", "l": "lilac", "o": "peach"}
+    names = {"g": "green", "a": "amber", "b": "blue", "w": "white", "r": "red", "-": "slate", "m": "mint", "p": "pink", "l": "lilac", "o": "peach", "c": "cyan"}
     dx, dy = (x1 - x0) / columns, (y1 - y0) / len(rows)
     for r, row in enumerate(rows):
         for c in range(columns):

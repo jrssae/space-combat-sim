@@ -261,6 +261,16 @@ func test_bad_screens_are_refused() -> void:
 		assert_false(_variant("screens", value).valid, str(value))
 
 
+func test_the_target_dome_is_optional_and_checked() -> void:
+	assert_true(_variant("target_dome", null).target_dome.is_empty(), "a cabin without one")
+	var parsed: Hardpoints = _variant("target_dome", {"center": [0.1, 0.2, -0.4], "radius_m": 0.02})
+	assert_true(parsed.valid, parsed.error)
+	assert_almost_eq(parsed.target_dome["center"], Vector3(0.1, 0.2, -0.4), _tol())
+	assert_almost_eq(float(parsed.target_dome["radius_m"]), 0.02, EPS)
+	for bad: Variant in ["nope", {"center": [0, 0, 0]}, {"radius_m": 0.1}, {"center": [0, 0, 0], "radius_m": 0.0}]:
+		assert_false(_variant("target_dome", bad).valid, str(bad))
+
+
 func test_the_generated_screens_load() -> void:
 	var generated: Hardpoints = Hardpoints.load_file("res://assets/generated/starfury_aurora/hardpoints.json")
 	assert_true(generated.valid, generated.error)

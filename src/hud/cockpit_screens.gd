@@ -16,6 +16,9 @@ const TINT_SHADER: Shader = preload("res://src/hud/cockpit_screen_tint.gdshader"
 const LAMP_DARK_SHARE: float = 0.10
 const LAMP_SURFACE_PREFIX: String = "ef_cockpit_ind_"
 
+## The dome of light on the dash that holds the target's shape, or null for a cabin without one.
+var dome: TargetDome = null
+
 var _views: Dictionary = {}
 var _interior: MeshInstance3D = null
 var _lamp_surfaces: Dictionary = {}
@@ -59,6 +62,7 @@ func _ready() -> void:
 		&"powered": {"get": func() -> bool: return _powered, "doc": "The HUD is on, so the screens and lamps are"},
 		&"paints": {"get": _paint_counts, "doc": "How many times each screen has been painted"},
 		&"lamps": {"get": _lit_lamps, "doc": "The indicator lamps lit now"},
+		&"dome": {"get": _describe_dome, "doc": "What the dome on the dash holds: the target's hull and its line meshes, empty or none"},
 	}), self)
 
 
@@ -66,7 +70,7 @@ func _exit_tree() -> void:
 	DebugConsole.registry.unregister_owner(self)
 
 
-func setup(screens: Dictionary, interior: MeshInstance3D) -> void:
+func setup(screens: Dictionary, interior: MeshInstance3D, target_dome: Dictionary = {}) -> void:
 	_interior = interior
 	for id: String in screens:
 		var entry: Dictionary = screens[id]
@@ -76,6 +80,12 @@ func setup(screens: Dictionary, interior: MeshInstance3D) -> void:
 			view = _make_view(key, entry)
 			_views[key] = view
 		view.mesh.transform = entry["transform"]
+	if not target_dome.is_empty():
+		if dome == null:
+			dome = TargetDome.new()
+			dome.name = "TargetDome"
+			add_child(dome)
+		dome.place(target_dome["center"], target_dome["radius_m"])
 	_find_lamps()
 	_apply_visibility()
 
@@ -101,6 +111,12 @@ func show_frame(f: HudFrame) -> void:
 		view.canvas.surface = f.screens[id]
 		view.canvas.queue_redraw()
 		view.viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## The dome holds the target `body` (null for none) as the target box, `wire`, draws it.
+func show_target(body: Node3D, wire: WirePreview, alpha: float) -> void:
+	if dome != null:
+		dome.show_target(body, wire, alpha)
 
 
 ## The screens show with the interior.
@@ -259,6 +275,10 @@ func _apply_visibility() -> void:
 		view.mesh.visible = _shown and _powered
 		if not view.mesh.visible:
 			view.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if dome != null:
+		dome.visible = _shown and _powered
+		if not dome.visible:
+			dome.clear()
 	if not _powered:
 		_lamps_dark()
 
@@ -275,6 +295,12 @@ func _paint_counts() -> PackedStringArray:
 	for id: StringName in _views:
 		out.append("%s %d" % [id, (_views[id] as ScreenView).canvas.paints])
 	return out
+
+
+func _describe_dome() -> String:
+	if dome == null:
+		return "none"
+	return "%s, %d line meshes" % [dome.hull_key, dome.line_nodes().size()] if dome.has_hull() else "empty"
 
 
 func _lit_lamps() -> PackedStringArray:

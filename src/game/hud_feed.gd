@@ -298,6 +298,8 @@ func _feed_target(input: HudInput, ship: Ship) -> void:
 	if wires == null:
 		return
 	wires.follow(ship.flown_body(), body, input.target_unknown)
+	if _services.hud.screens != null:
+		_services.hud.screens.show_target(body as Node3D, wires.target, wires.target_alpha())
 	input.own_wire = wires.own_texture()
 	input.target_wire = wires.target_texture()
 	input.target_wire_alpha = wires.target_alpha()

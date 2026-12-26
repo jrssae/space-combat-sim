@@ -283,7 +283,7 @@ func test_the_ref_line_can_run_wide_without_touching_lights_or_fuel() -> void:
 func test_the_console_can_report_the_screens_and_lamps() -> void:
 	var provider: ConsoleStateProvider = DebugConsole.registry.get_provider(&"screens")
 	assert_not_null(provider)
-	assert_eq(provider.keys(), [&"shown", &"powered", &"paints", &"lamps"] as Array[StringName])
+	assert_eq(provider.keys(), [&"shown", &"powered", &"paints", &"lamps", &"dome"] as Array[StringName])
 
 
 # Q29, maintainer: the map uses the same colours and indicators in both views, so a contact keeps its faction colour.

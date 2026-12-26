@@ -46,6 +46,9 @@ var nav_lights: Dictionary = {}
 ## `corner` (metres cut off each corner; 0 for a rectangle), and `transform` (a screen's plane: +X the pilot's right, +Y up, +Z to the pilot).
 ## A screen may name its own `texels_per_m`, and a `tint` it is drawn in. Empty when the file has none.
 var screens: Dictionary = {}
+## The dome on the dash that holds the target's shape (optional), ship frame: `center` (Vector3) and `radius_m` (float), the ball the shape
+## fits in. Empty when the file has none.
+var target_dome: Dictionary = {}
 ## Defensive turrets (optional; M5-T21, D61), ship frame, in file order: `name` (String), `position` (Vector3: the mount's
 ## pivot), `up` (unit Vector3: its base's up), `arc_deg` (float: the cone round `up` the barrel may point into; 200 is a
 ## hemisphere and 10 degrees below the base) and `barrel_m` (float: pivot to barrel tip). Empty when the file has none.
@@ -197,7 +200,23 @@ func _parse(data: Dictionary) -> String:
 	var lights_problem: String = _parse_nav_lights(data.get("nav_lights", {}))
 	if not lights_problem.is_empty():
 		return lights_problem
+	var dome_problem: String = _parse_target_dome(data.get("target_dome", {}))
+	if not dome_problem.is_empty():
+		return dome_problem
 	return _parse_screens(data.get("screens", {}))
+
+
+func _parse_target_dome(value: Variant) -> String:
+	if not (value is Dictionary):
+		return "hardpoints target_dome must be an object"
+	var entry: Dictionary = value
+	if entry.is_empty():
+		return ""
+	var radius_m: float = _number_or(entry.get("radius_m"), 0.0)
+	if not _is_vec3(entry.get("center")) or radius_m <= 0.0:
+		return "hardpoints target_dome needs center [x, y, z] and a radius_m above 0"
+	target_dome = {"center": _to_vec3(entry["center"]), "radius_m": radius_m}
+	return ""
 
 
 func _parse_nav_lights(value: Variant) -> String:

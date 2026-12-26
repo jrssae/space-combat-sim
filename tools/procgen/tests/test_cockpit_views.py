@@ -33,8 +33,8 @@ NO_CABIN = {"ea_panama", "vorlon_fighter", "shadow_fighter"}
 # Ships whose cabin is still being built; one that has its cabin is checked whether or not it stands here, so its line can just go.
 AWAITED = {
     "drazi_sky_serpent",
-    "raider_fighter",
 }
+SPECS = {"raider_fighter": "raider_delta_v"}  # the ships whose spec has a name of its own
 RING_LAYOUT = {"minbari_nial", "minbari_flyer"}  # their screens are set into the ring of a round window
 OPEN_ABOVE = {"brakiri_falkosi"}  # one large pane from the dash to over the pilot's head
 # Faults of a look that is agreed, left until it changes, by words of their text; a line that is no longer true fails, so it goes with its fault.
@@ -150,7 +150,7 @@ class CockpitListTests(unittest.TestCase):
         self.assertLessEqual(AWAITED | NO_CABIN, set(free_flight_ships()))
         for ship in cabins():
             with self.subTest(ship=ship):
-                spec = REPO / "assets" / "ships" / f"{ship}.tres"
+                spec = REPO / "assets" / "ships" / f"{SPECS.get(ship, ship)}.tres"
                 self.assertNotIn("has_cockpit_interior = false", spec.read_text(encoding="utf-8"), "the game draws it")
 
     def test_every_cabin_passes_the_list(self) -> None:

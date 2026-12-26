@@ -44,7 +44,8 @@ def rings(faces: np.ndarray) -> list[list[int]]:
     return [r for r in out if len(r) >= 3]
 
 
-def _filled(points: np.ndarray, ring: list[int]) -> list[tuple[int, int, int]]:
+def filled(points: np.ndarray, ring: list[int]) -> list[tuple[int, int, int]]:
+    """The triangles that close one ring (:func:`rings`), ear by ear."""
     p = points[ring]
     q = np.roll(p, -1, axis=0)
     normal = np.cross(p, q).sum(axis=0)
@@ -79,7 +80,7 @@ def closed(tris: np.ndarray, weld_m: float = WELD_M) -> np.ndarray:
     """One shell, welded, cleaned and with every hole filled."""
     points, faces = stl_clean.welded(stl_clean.cleaned(tris), weld_m)
     faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 2] != faces[:, 0])]
-    fill = [f for ring in rings(faces) for f in _filled(points, ring)]
+    fill = [f for ring in rings(faces) for f in filled(points, ring)]
     return points[np.concatenate([faces, np.array(fill, dtype=faces.dtype).reshape(-1, 3)])]
 
 
@@ -93,4 +94,4 @@ def open_edges(tris: np.ndarray, weld_m: float = 1e-4) -> int:
     return int(np.abs(np.bincount(at.reshape(-1), weights=way)).sum())
 
 
-__all__ = ["WELD_M", "closed", "open_edges", "rings"]
+__all__ = ["WELD_M", "closed", "filled", "open_edges", "rings"]

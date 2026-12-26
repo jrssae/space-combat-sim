@@ -235,6 +235,24 @@ func clear() -> void:
 	_shown_s = 0.0
 
 
+## Whether a preview has found the lines of `mesh`, and those lines as pairs of points.
+static func has_lines_of(mesh: Mesh) -> bool:
+	return _edges.has(mesh.get_instance_id())
+
+
+static func lines_of(mesh: Mesh) -> PackedVector3Array:
+	return _edges[mesh.get_instance_id()]["points"] if has_lines_of(mesh) else PackedVector3Array()
+
+
+## The hull's parts as shown (`mesh`, `transform` in the hull's frame), and the box round them.
+func shown_parts() -> Array[Dictionary]:
+	return _parts
+
+
+func shown_bounds() -> AABB:
+	return _bounds
+
+
 func has_hull() -> bool:
 	return not _parts.is_empty()
 

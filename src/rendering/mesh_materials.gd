@@ -33,7 +33,7 @@ const COCKPIT_GLOW: Dictionary = {
 	"st_cockpit_lilac": Color(0.584, 0.396, 0.68),
 	"st_cockpit_amber": Color(0.906, 0.68, 0.349),
 	"st_cockpit_rim": Color(0.978, 0.809, 0.537),
-	# The Earth civilians' keys, readouts, lamps and screen rims, each its own color.
+	# The Earth civilians' and the raider's keys, readouts, lamps and screen rims, each its own color.
 	"ec_cockpit_green": Color(0.323, 0.696, 0.323),
 	"ec_cockpit_amber": Color(0.805, 0.574, 0.174),
 	"ec_cockpit_blue": Color(0.25, 0.449, 0.753),
@@ -47,6 +47,7 @@ const COCKPIT_GLOW: Dictionary = {
 	"ec_cockpit_lilac": Color(0.587, 0.549, 0.771),
 	"ec_cockpit_peach": Color(0.82, 0.572, 0.367),
 	"ec_cockpit_grid": Color(0.367, 0.323, 0.323),
+	"ec_cockpit_cyan": Color(0.253, 0.684, 0.774),
 	# The Sky Serpent's label strips, displays, traces and lamps.
 	"ss_cockpit_trace": Color(0.42, 0.58, 0.13),
 	"ss_cockpit_yellow": Color(0.62, 0.46, 0.1),

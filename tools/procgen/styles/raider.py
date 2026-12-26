@@ -14,6 +14,8 @@ as patched and weathered rather than freshly painted.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 
 from ..core.color import srgb_to_linear
@@ -84,3 +86,32 @@ RAIDER = Style(
                             "dirt_metal": 0.5, "grime_dirt": 0.5}},
     **LEGACY_SEAMS,  # the seams before Q69, pinned until T74
 )
+
+
+# The Delta-V's own paint, as the show has it: warm pale cream with soft brown patches that have a little mauve in them, light gray slats
+# and pods. The maps are lit by the renderer, which takes them brighter, so they are darker here than they look.
+FIGHTER_ALBEDO = {
+    "rd_hull": _lin(0xA5A08B),
+    "rd_hull_panel": _lin(0x6A5F50),
+    "rd_hull_metal": _lin(0x7A7A84),
+    "rd_hull_dark": _lin(0x1E1C1B),
+    "rd_barrel": _lin(0x85858F),
+}
+PATCH = _lin(0x5A464C)
+
+
+def _fighter() -> Style:
+    """The raiders' style as the fighter's textured mesh wears it: cream paint, its lines and wear fainter than the patches on it."""
+    materials = {role: replace(m, albedo=FIGHTER_ALBEDO.get(m.name, TEXTURED_ALBEDO.get(m.name, m.albedo))) for role, m in RAIDER.materials.items()}
+    materials["canopy_frame"] = replace(materials["hull"], name="rd_canopy_frame")  # the cockpit view leaves it out for its own bars
+    materials["nose_glass"] = replace(materials["canopy_glass"], name="rd_nose_glass")  # dark glass ahead of the windscreen, which stays
+    materials["barrel"] = replace(materials["barrel"], metallic=0.5, roughness=0.5)  # painted: bare metal mirrors the black sky
+    # Clean, with no plating or worn edges: the vanes' edges are a texel or two wide, and bright chips would outline the dark stern.
+    materials["hull_dark"] = replace(materials["hull_dark"], paneled=False, smooth=True)
+    materials["vane"] = replace(materials["hull_dark"], name="rd_vane")
+    extra = {**RAIDER.extra, "clean_edges": True, "bare_metal": 0.5, "smudge": 0.12, "speckle": 0.05}
+    return replace(RAIDER, name="raider_fighter", materials=materials, panel_line_darkness=0.78, panel_tint_jitter=0.05, edge_wear=0.4,
+                   streaks=0.12, grime=0.08, extra=extra)
+
+
+FIGHTER = _fighter()

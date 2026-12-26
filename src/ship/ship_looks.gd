@@ -162,7 +162,7 @@ func build_cockpit_screens(ship: Node3D, screens: CockpitScreens, hardpoints: Ha
 		screens = CockpitScreens.new()
 		screens.name = "CockpitScreens"
 		ship.add_child(screens)
-	screens.setup(hardpoints.screens, interior)
+	screens.setup(hardpoints.screens, interior, hardpoints.target_dome)
 	screens.set_shown(interior_visible)
 	return screens
 

@@ -1,6 +1,7 @@
 extends GutTest
 ## The Starfury's and the raider's two texture sets (M7-T15): every surface names a low set, and `settings.texture_detail` swaps the
-## maps of the hull already loaded: the Starfury's livery and glass shaders and the raider's paint, the glow map shared.
+## maps of the hull already loaded: the Starfury's livery and glass shaders and the raider's paint. The Starfury's sets share one
+## glow map; the raider's low set has its own.
 
 const GEN_ASSETS_HINT: String = "run scripts/gen_assets.sh and import first"
 const FIGHTERS: Array[String] = ["starfury_aurora", "raider_fighter"]
@@ -41,7 +42,10 @@ func test_the_texture_detail_setting_switches_both_fighters() -> void:
 			var material: Material = mesh.surface_get_material(i)
 			var surface: Dictionary = MeshAssets._surface_named(surfaces, String(material.resource_name), i)
 			var low: Dictionary = (surface.get("detail", {}) as Dictionary).get("low", {})
-			assert_eq(low.keys(), MeshAssets.DETAIL_KEYS, "%s %s names a low set" % [asset_id, material.resource_name])
+			var own_glow: bool = low.has("emissive")
+			assert_eq(own_glow, asset_id == "raider_fighter", "%s: whose low set has a glow map" % asset_id)
+			var maps: Array = low.keys().filter(func(key: String) -> bool: return key != "emissive")
+			assert_eq(maps, MeshAssets.DETAIL_KEYS, "%s %s names a low set" % [asset_id, material.resource_name])
 			# Glass draws no normal map; the paint draws all three.
 			var keys: Array[String] = MeshAssets.GLASS_DETAIL_KEYS if bool(surface.get("blend", false)) else MeshAssets.DETAIL_KEYS
 			var glow: Texture2D = _glow(material)
@@ -51,7 +55,10 @@ func test_the_texture_detail_setting_switches_both_fighters() -> void:
 			Settings.set_value(&"texture_detail", &"low")
 			for key: String in keys:
 				assert_eq(_map_path(material, key), _dir(asset_id).path_join(String(low.get(key, ""))), "%s low %s" % [asset_id, key])
-			assert_same(_glow(material), glow, "%s: the glow is one map for both sets" % asset_id)
+			if own_glow:
+				assert_eq(_glow(material).resource_path, _dir(asset_id).path_join(String(low["emissive"])), "%s low glow" % asset_id)
+			else:
+				assert_same(_glow(material), glow, "%s: the glow is one map for both sets" % asset_id)
 			Settings.set_value(&"texture_detail", &"high")
 		assert_same(MeshAssets.for_asset(asset_id), mesh, "%s: one mesh and material, so every copy still instances" % asset_id)
 	Settings.set_value(&"texture_detail", before)

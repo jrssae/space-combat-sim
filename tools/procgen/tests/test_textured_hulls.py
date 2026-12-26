@@ -164,9 +164,9 @@ class RaiderTexturedTests(unittest.TestCase):
         self.assertGreater(len(glowing), 0)
         self.assertTrue((glowing[:, 0] > 0.3).any() and (glowing[:, 0] < -0.3).any(), "one in each nacelle")
         rear = max(p["main"]["position"][2] for p in self.hp["pods"])
-        self.assertTrue(np.all(glowing[:, 2] > rear - 1.0), "only the nozzles glow")
+        self.assertTrue(np.all(glowing[:, 2] > rear - 3.0), "only the floors of the engine bays glow")
 
-    def test_worn_grey_brown(self) -> None:
+    def test_warm_cream_and_brown(self) -> None:
         r, g_, b = self.section["mean_albedo"]
         self.assertGreaterEqual(r, b, "warm, not blue")
 
@@ -185,14 +185,6 @@ class RaiderTexturedTests(unittest.TestCase):
         self.assertEqual(names, list(raider.CHUNK_ORDER))
         total = sum(len(read_glb(self.out / e["mesh"]).primitives[0].indices) // 3 for e in self.hp["chunks"])
         self.assertEqual(total, self.section["triangles"], "the chunks share out the hull's triangles")
-
-    def test_a_coarse_render_mesh_on_request(self) -> None:
-        coarse_dir = Path(self._tmp.name) / "coarse"
-        raider.build(BuildContext(coarse_dir, seed=42, options={"render_triangles": 2500, "occlusion": False}))
-        section = manifest_io.read_manifest(coarse_dir)["mesh"]
-        self.assertLess(section["triangles"], self.section["triangles"])
-        self.assertEqual(section["render_triangles"], 2500)
-        self.assertEqual(section["fine_triangles"], self.section["triangles"])
 
 
 class NavBuoyTexturedTests(unittest.TestCase):

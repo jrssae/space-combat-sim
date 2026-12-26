@@ -8,6 +8,7 @@ extends GutTest
 const DT: float = 1.0 / 60.0
 ## Nodes of a lean AI ship's own, besides its guns: each muzzle adds a marker and a flash (the weapons' nodes, not changed here).
 ## It was 16 before M4-T31, which left one `Hull` node where five hull nodes had been.
+## A hull with a far mesh has one node more for it.
 const OWN_NODES_MAX: int = 11
 ## Surfaces a near lean ship draws while its plumes burn and its lights are on (the muzzle flashes only while it fires): the hull's
 ## two (hull and glass; a raider's one), the plumes, the markers.
@@ -57,6 +58,11 @@ func _collect(node: Node, type: Variant, out: Array = []) -> Array:
 	return out
 
 
+# 1 for a ship whose hull has a far mesh, which stands on a node of its own, else 0.
+func _far_nodes(ship: Ship) -> int:
+	return 0 if MeshAssets.far_lod_of(ship.spec.asset_id).is_empty() else 1
+
+
 func _acquire(type: StringName, at: Vector3) -> Combatant:
 	var made: Combatant = pool.acquire("SHIP", world.to_universe(at), Basis.IDENTITY, Vector3.ZERO, null, type)
 	assert_not_null(made)
@@ -95,7 +101,7 @@ func test_a_pooled_ai_ship_has_at_most_eleven_nodes_besides_its_guns() -> void:
 		var muzzles: int = c.ship.get_muzzles().size()
 		var nodes: int = _count(c.ship)
 		gut.p("%s: %d nodes, %d of them its %d muzzles and their flashes" % [c.ship.spec.asset_id, nodes, 2 * muzzles, muzzles])
-		assert_lte(nodes - 2 * muzzles, OWN_NODES_MAX, "%s: %d nodes" % [c.ship.spec.asset_id, nodes])
+		assert_lte(nodes - 2 * muzzles, OWN_NODES_MAX + _far_nodes(c.ship), "%s: %d nodes" % [c.ship.spec.asset_id, nodes])
 
 
 func test_the_players_ship_keeps_every_node() -> void:
@@ -138,7 +144,7 @@ func test_a_lean_ship_drops_the_cockpit_and_draws_its_hull_on_one_node() -> void
 		var own: int = 0
 		for child: Node in c.ship.get_children():
 			own += 1 if child is MeshInstance3D else 0
-		assert_eq(own, 1, "%s: the hull is its one mesh node (the muzzle flashes are the guns')" % c.ship.spec.asset_id)
+		assert_eq(own, 1 + _far_nodes(c.ship), "%s: the hull is its one mesh node besides its far mesh (the muzzle flashes are the guns')" % c.ship.spec.asset_id)
 
 
 # --- plumes ---------------------------------------------------------------------------------------------------------------

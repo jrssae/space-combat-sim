@@ -224,7 +224,7 @@ PLAIN_WORDS = ("truss", "brace", "antenna", "bell", "nozzle", "turret", "pad_", 
 def _layouts() -> dict[str, dict[str, SeamLayout]]:
     return {"saturn": saturn_family.LAYOUTS, "saturn_engine": layouts.saturn_engine(1.0), "skylark": layouts.skylark(), "narn": layouts.narn(),
             "centauri": layouts.centauri(), "brakiri": layouts.brakiri(), "brakiri_pod": {"pod": layouts.brakiri_pod()},
-            "starfury": layouts.starfury(), "raider": raider_fighter.surface_layouts(raider_fighter.DEFAULT_SPEC)}
+            "starfury": layouts.starfury(), "raider": raider_fighter.surface_layouts()}
 
 
 def _positions(layout: SeamLayout, kind: type, level: int, **match: object) -> list[float]:
@@ -362,8 +362,7 @@ class FighterLayoutTests(unittest.TestCase):
 
     def test_the_layouts_are_the_same_every_time(self) -> None:
         self.assertEqual(repr(layouts.starfury()), repr(layouts.starfury()))
-        spec = raider_fighter.DEFAULT_SPEC
-        self.assertEqual(repr(raider_fighter.surface_layouts(spec)), repr(raider_fighter.surface_layouts(spec)))
+        self.assertEqual(repr(raider_fighter.surface_layouts()), repr(raider_fighter.surface_layouts()))
 
     def test_the_starfurys_low_set_is_its_deck_frames_joints_and_pod_grooves(self) -> None:
         fury = layouts.starfury()
@@ -396,15 +395,15 @@ class FighterLayoutTests(unittest.TestCase):
         self.assertEqual(tones, {"strut_ur": [0.06], "strut_lr": [0.045], "pod": [0.07], "fuselage": [0.06], "claw": []})
 
     def test_the_raiders_bays_each_hold_a_panel_and_the_outer_two_a_smaller_one_inside(self) -> None:
-        spec = raider_fighter.DEFAULT_SPEC
-        wing = raider_fighter.surface_layouts(spec)["wing_r"]
-        notch_out = spec.wing.notch_z * spec.wing.le_ratio  # the frames: the notch's outer corner (M7-T16) and 5.7 m out
+        ratio = raider_fighter.PLANFORM["le_ratio"]
+        wing = raider_fighter.surface_layouts()["wing_r"]
+        notch_out = raider_fighter.PLANFORM["notch"][1] * ratio  # the frames: the notch's outer corner (M7-T16) and 5.7 m out
         self.assertEqual([round(x, 4) for x in _positions(wing, Cut, MAJOR, axis=0)], [round(notch_out, 4), 5.7])
         band = [f for f in wing.features() if isinstance(f, SeamPath) and f.level == MAJOR]
         self.assertEqual(sorted(tuple(map(float, f.facing)) for f in band), [(0.0, -1.0, 0.0), (0.0, 1.0, 0.0)], "the edge band on top and belly")
-        slope = 1.0 / np.tan(np.radians(spec.wing.sweep_deg))
+        slope = 1.0 / ratio
         x, _, z = band[0].points[0]
-        self.assertAlmostEqual(z - x * slope, layouts.RAIDER_EDGE_M / np.sin(np.radians(spec.wing.sweep_deg)))
+        self.assertAlmostEqual(z - x * slope, layouts.RAIDER_EDGE_M / np.sin(np.arctan(ratio)))
         panels = [f for f in wing.features() if isinstance(f, SeamPath) and f.level == FULL and float(f.facing[1]) > 0.0]
         self.assertEqual(len(panels), 4)
         spans = sorted((round(min(p[0] for p in f.points), 2), round(max(p[0] for p in f.points), 2)) for f in panels)

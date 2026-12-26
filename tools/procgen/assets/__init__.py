@@ -143,6 +143,7 @@ NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "minbari_sharlin": minbari_sharlin.missing,
     "narn_frazi": narn_frazi.missing,
     "narn_gquan": narn_gquan.missing,
+    "raider_fighter": raider_fighter.missing,
     "raider_strike_carrier": raider_strike_carrier.missing,
     "shadow_battlecrab": shadow_battlecrab.missing,
     "shadow_battlecrab_1500": shadow_battlecrab.missing,
