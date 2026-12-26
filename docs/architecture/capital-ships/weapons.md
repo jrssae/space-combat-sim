@@ -164,8 +164,7 @@ src/capital/native_hostility.gd     the hostility table by the core's faction in
 - **Tubes and stock** (Q486, Q491; `one_by_one.rs`, `CapitalTubes`). A hull's `tubes`: the tubes a launcher has, the rounds for each
   (EA 4 and 40, Drazi 12 and 60). A tube reloads by itself, `cycle_s` from the moment it fired. The launchers of one weapon fire
   in turn from one stock: a captain's `apart_s` apart, a pilot's one a press. A lost launcher takes its tubes, not the rounds. **Nothing fills the
-  stock:** no dock, repair, jump or comeback; only a new ship is full (`Combatant.rearm`). The far tier takes from it too. A dry launcher is
-  no weapon to the brain (`BrainMount::dry`). Mines have no stock.
+  stock** but a new ship (`Combatant.rearm`). The far tier takes from it too; the brain counts no dry launcher (`BrainMount::dry`). Mines have no stock.
 - **A round that speeds up** (Q216; the EA torpedo: 50 to 250 m/s in 6 s, its turn falling from 0.4 to 0.15 rad/s) has `launch_mps`,
   `speed_up_s` and `launch_turn_rad_s` in its weapon's data. `native/src/round_pace.rs` gives its speed, distance and lead to all that
   ask. It turns onto its lead first (`come_about`), then homes as usual.
@@ -347,7 +346,7 @@ for it (T16). Its guns and launchers fire there as seeded rolls, its beams by th
   (`set_warheads`, from `BlastTable`): out there no blast row goes off. Each of the target's working
   batteries may take a shot at its hull, by how much of the shot's last way it can turn to and see past its own hull (`Guard.watch_m`) and how fast the
   shot flies: `PULSE_TAKES` (0.165) for every pulse it has time for, fitted to an Omega's shots in play at an Omega and at a Nova, to the power of the
-  shot's toughness (`take_chance`). A turret that turns to its target waits as long as near. Friendly fire and a disguised shooter's shots are not taken (Q81).
+  shot's toughness (`take_chance`). Friendly fire and a disguised shooter's shots are not taken (Q81).
 - **A far ship's drum** has no row: each sync keeps where it stands (`Rows::far_parts`). Far lines, bolts in play, beams and blasts
   meet it, by an index past the rows (`Rows::hull_at`), and name its section; it hides a target from its own ship's guns, as near.
   A hit's place on a far ship, which picks the part it wears down, comes from the rows too (`ScsSimCore.far_pose`), not its nodes.
