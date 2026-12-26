@@ -75,13 +75,11 @@ As every ship, station or liner built from a specific reference model is credite
   
  https://www.deviantart.com/mallacore/  
    
- https://www.thingiverse.com/thing:4966198  
-   
+    
    
  https://www.thingiverse.com/thing:4305185  
    
- https://www.thingiverse.com/thing:4300455  
-   
+    
    
    
  https://www.thingiverse.com/thing:4333199  

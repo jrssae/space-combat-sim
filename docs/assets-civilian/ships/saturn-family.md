@@ -59,8 +59,7 @@ cargo is untouched here.
 
 **Measured, then built.** `tools/refview/saturn_measure.py` reads `references/EA_Saturn_4_transport.stl` (mapping `-x, +z, +y`,
 158.48 m) into `tools/procgen/parts/saturn_lead_data.json` with the crew shuttle's readers: numbers only, no triangle copied. The
-table keeps the STL's licence (CC BY-NC-SA 4.0, Q118; `"_licence"` key; `docs/third-party.md`, "Reference-derived data"; the
-Thingiverse link is pending, the maintainer supplies it). The reference's lead ship and engine stand off its centre line (0.24 m and
+table keeps the STL's licence (CC BY-NC-SA 4.0, Q118; `"_licence"` key; `docs/third-party.md`, "Reference-derived data"). The reference's lead ship and engine stand off its centre line (0.24 m and
 0.15 m to port), so each is measured about its own mirror plane, found from its mirrored pairs. The lead ship is 82 shells (215
 slabs), the engine 10 (167 slabs, measured from the collar's front). A pair's starboard shell is moved half way to its twin's mirror
 image (the reference's pairs differ by a few centimetres); zero-thickness sheets (the crossed plates ahead of the top drum) are built

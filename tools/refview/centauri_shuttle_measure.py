@@ -31,7 +31,7 @@ STL = ROOT / "references" / "Centauri_Shuttle.stl"
 OUT = ROOT / "tools" / "procgen" / "parts" / "centauri_shuttle_data.json"
 # The table keeps the reference's licence, not the code's (Q118; docs/third-party.md, "Reference-derived data").
 LICENCE = (
-    "CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/): "
+    "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): "
     "measured from a third-party reference model, not GPL; attribution in docs/third-party.md, 'Reference-derived data'"
 )
 MAPPING = ("+y", "+z", "+x")

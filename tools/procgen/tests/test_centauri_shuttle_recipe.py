@@ -125,7 +125,7 @@ class CentauriShuttleRecipeTests(unittest.TestCase):
         t = self.table
         self.assertEqual((t["source"], t["length_m"], tuple(t["mapping"])), (REFERENCE_STL.name, cs.REFERENCE_LENGTH_M, cs.REFERENCE_MAPPING))
         self.assertEqual(set(t), {"_licence", "source", "mapping", "length_m", "body", "recess", "lofts", "nozzles", "thrusters", "skin", "pieces"})
-        self.assertTrue(t["_licence"].startswith("CC BY-NC-SA 4.0"), "the table keeps the reference's licence (Q118)")
+        self.assertTrue(t["_licence"].startswith("CC BY 4.0"), "the table keeps the reference's licence (Q118)")
         self.assertEqual(set(t["lofts"]), {"spine", "column", "keel", "wing", "blister", "strap"})
         for name, loft in t["lofts"].items():
             self.assertGreaterEqual(len(loft["stations"]), 3, name)
