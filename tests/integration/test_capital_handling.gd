@@ -1,17 +1,19 @@
 extends GutTest
 ## Every built capital's handling, flown: a half turn from rest to rest, its mains' push and its side thrusters', all as its row
-## in `data/capitals/handling.json` says. The helm is told a heading or a speed and the hull is timed; the raider carrier is the
-## yardstick, so a hull with 85 % of its handling takes 1 / 0.85 of its time to come about. All fly at once, far apart
-## and high over the station and its traffic. The freighters the table lists fly on their pilot's sticks.
+## in `data/capitals/handling.json` says. The helm is told a heading or a speed and the hull is timed: a half turn at its row's
+## top rate and build-up. The longer the hull, the longer it takes to swing on and to steady. All fly at once, far apart and high over
+## the station and its traffic. The freighters the table lists fly on their pilot's sticks.
 
 const TABLE: String = "res://data/capitals/handling.json"
-const BASELINE: StringName = &"raider_strike_carrier"
 const SPEED_UP: float = 8.0
 ## At rest on the heading: the bow within this of it, deg, turning slower than `STILL_DPS`, deg/s.
 const ON_DEG: float = 2.0
 const STILL_DPS: float = 0.2
 ## A half turn ends within this long, s; every ship's must.
-const TURN_MOST_S: float = 30.0
+const TURN_MOST_S: float = 45.0
+## A helm's half turn against the least its rate and build-up allow: a little longer, for it steadies on the heading.
+const TURN_OVER: float = 1.08
+const TURN_OVER_NEAR: float = 0.07
 ## The way to turn: a degree to the right of dead astern, the way a levelling helm takes a half turn.
 const TURN_DEG: float = -179.0
 ## The push is read between these, s: the drive spun up, and well before the speed told is near.
@@ -154,16 +156,19 @@ func test_the_freighters_turn_and_push_as_their_rows_say(p: Array = use_paramete
 		assert_almost_eq(early, float(base["turn_dps2"][axis]) * p[1], 0.15 * early + 0.05, "%s: its turn build-up on axis %d" % [p[0], axis])
 
 
-## The Asimov: 30 % less nimble than the Omega, and as strong ahead as the raider carrier.
-func test_the_asimov_has_seventy_percent_of_the_omegas_turning_and_side_thrust() -> void:
-	var omega: ShipSpec = ShipCatalog.hull_spec(&"ea_omega")
-	var asimov: ShipSpec = ShipCatalog.hull_spec(&"ea_asimov")
-	for axis: int in 3:
-		assert_almost_eq(asimov.rate_max[axis] / omega.rate_max[axis], 0.7, 0.005, "top turn rate on axis %d" % axis)
-		var ratio: float = (asimov.rcs_torque_max[axis] / asimov.inertia[axis]) / (omega.rcs_torque_max[axis] / omega.inertia[axis])
-		assert_almost_eq(ratio, 0.7, 0.005, "turn build-up on axis %d" % axis)
-	assert_almost_eq((asimov.rcs_force_max.x / asimov.mass) / (omega.rcs_force_max.x / omega.mass), 0.7, 0.005, "side thrust")
-	assert_almost_eq(asimov.pod_main_thrust / asimov.mass * float(_rows["ea_asimov"]["nozzles"]), 4.0, 0.01, "ahead")
+## The hulls that handle by their size: a longer one is slower to its full turn rate and slower to stop from it, on every axis.
+func test_the_longer_a_hull_the_longer_it_takes_to_swing_on() -> void:
+	var sized: Array = _rows.keys().filter(func(id: String) -> bool: return (_rows[id] as Dictionary).has("length_m"))
+	sized.sort_custom(func(a: String, b: String) -> bool: return float(_rows[a]["length_m"]) < float(_rows[b]["length_m"]))
+	assert_gt(sized.size(), 15, "most capitals go by their length")
+	var before := Vector3.ZERO
+	for id: String in sized:
+		var spec: ShipSpec = ShipCatalog.hull_spec(StringName(id))
+		var swing := Vector3.ZERO  # s
+		for axis: int in 3:
+			swing[axis] = spec.rate_max[axis] / rad_to_deg(spec.rcs_torque_max[axis] / spec.inertia[axis])
+			assert_gt(swing[axis], before[axis] - 0.01, "%s: no quicker to its full rate than a shorter hull, axis %d" % [id, axis])
+		before = swing
 
 
 func test_each_comes_about_as_its_row_says_and_stops_on_its_heading() -> void:
@@ -190,9 +195,9 @@ func test_each_comes_about_as_its_row_says_and_stops_on_its_heading() -> void:
 		assert_lt(past[id], ON_DEG, "%s stops on its heading, not past it (%.2f deg)" % [id, past[id]])
 		assert_lt(fastest[id], cap.spec.rate_max.y * 1.02, "%s: never faster than its helm's rate" % id)
 		gut.p("%s: half turn in %.1f s, %.2f deg past, at up to %.1f deg/s" % [id, took.get(id, INF), past[id], fastest[id]])
-		var row: Dictionary = _rows[String(id)]
-		if row.has("share") and took.has(id) and took.has(BASELINE):
-			assert_almost_eq(took[id] * float(row["share"]) / took[BASELINE], 1.0, 0.12, "%s: its share of the raider carrier's turning" % id)
+		var build_up: float = rad_to_deg(cap.spec.rcs_torque_max.y / cap.spec.inertia.y)
+		var least: float = 180.0 / cap.spec.rate_max.y + cap.spec.rate_max.y / build_up
+		assert_almost_eq(took.get(id, INF) / least, TURN_OVER, TURN_OVER_NEAR, "%s: the half turn its rate and build-up give" % id)
 
 
 func test_each_pushes_ahead_and_aside_as_its_row_says() -> void:

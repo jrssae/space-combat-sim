@@ -39,7 +39,7 @@ class CapitalHandlingTest(unittest.TestCase):
         self.assertEqual({ship: self._text(ship) for ship in before}, before)
 
     def test_one_changed_row_is_found_and_written_and_its_braking_share_stays(self) -> None:
-        self.table["ships"]["ea_nova"].update(share=0.5, ahead_mps2=6.0)
+        self.table["ships"]["ea_nova"].update(rate_dps=18.0, ahead_mps2=6.0)
         self._save()
         self.assertEqual(ch.main(["--check"], self.root), 1)
         self.assertEqual(ch.main([], self.root), 0)
@@ -47,6 +47,27 @@ class CapitalHandlingTest(unittest.TestCase):
         nova = self._text("ea_nova")
         self.assertIn("rate_max = Vector3(18, 18, 18)", nova)
         self.assertAlmostEqual(ch._read(nova, "pod_retro_thrust")[0] / ch._read(nova, "pod_main_thrust")[0], 0.25, 3)
+
+    def test_a_longer_hull_takes_longer_to_its_full_turn_rate(self) -> None:
+        base = self.table["baseline"]
+        carrier = ch.handling(self.table, "raider_strike_carrier")
+        self.assertEqual((carrier["rate_dps"], carrier["turn_dps2"]), (base["rate_dps"], base["turn_dps2"]), "the yardstick is its own")
+        taken = {}
+        for ship, row in self.table["ships"].items():
+            if "length_m" in row:
+                h = ch.handling(self.table, ship)
+                taken[row["length_m"]] = h["rate_dps"][1] / h["turn_dps2"][1]
+        times = [taken[length] for length in sorted(taken)]
+        self.assertGreater(len(times), 12)
+        self.assertEqual(times, sorted(times))
+        # Four times the length, twice the time.
+        by = {length: taken[length] / length ** 0.5 for length in taken}
+        self.assertAlmostEqual(max(by.values()), min(by.values()), 6)
+
+    def test_a_hull_that_brakes_as_strongly_as_it_speeds_up_says_so(self) -> None:
+        xill = self._text("vree_xill")
+        self.assertEqual(ch._read(xill, "gravitic_fraction"), [1.0])
+        self.assertEqual(ch._read(xill, "pod_retro_thrust"), ch._read(xill, "pod_main_thrust"))
 
     def test_a_ship_with_a_spec_needs_its_nozzles_and_one_without_waits(self) -> None:
         del self.table["ships"]["vree_xill"]["nozzles"]  # as before it was built
