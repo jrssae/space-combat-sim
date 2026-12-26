@@ -7,7 +7,7 @@ const DT: float = 0.5
 
 func _spawn(at_s: float = 0.0, x: float = 0.0) -> Dictionary:
 	return {"type": &"raider_fighter", "name": "", "anchor": &"player", "offset": Vector3(x, 0.0, -1000.0), "velocity": Vector3.ZERO,
-			"at_s": at_s, "behaviour": {"type": "attack"}}
+			"at_s": at_s, "behaviour": {"type": "ai", "profile": "raider"}}
 
 
 func _wave(wave_name: String, delay: float, spawns: Array[Dictionary]) -> Dictionary:

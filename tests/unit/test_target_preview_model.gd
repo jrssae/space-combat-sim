@@ -60,11 +60,9 @@ func test_the_attacker_flag_is_for_an_identified_ship_only() -> void:
 
 
 func test_only_a_pilot_on_the_attack_counts_as_attacking() -> void:
-	assert_true(TargetPreviewModel.is_attacking("attack", "pursue"))
+	assert_true(TargetPreviewModel.is_attacking("attack"))
 	assert_true(TargetPreviewModel.is_attacking("ram"))
-	assert_true(TargetPreviewModel.is_attacking("aggro", "attack: pursue"))
-	assert_false(TargetPreviewModel.is_attacking("aggro", "patrol: waypoint 1 of 3"))
-	for other: String in ["idle", "evade", "retreat", "formation", "patrol", "none", ""]:
+	for other: String in ["idle", "evade", "retreat", "formation", "follow_path", "none", ""]:
 		assert_false(TargetPreviewModel.is_attacking(other), other)
 
 

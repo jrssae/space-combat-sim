@@ -116,7 +116,7 @@ static func _set_temperament(driver: AiPilotDriver, verb: String, value: String)
 	var pilot := driver.brain as AiPilot
 	var ship_name: String = driver.combatant.display_name
 	if pilot == null:
-		return ConsoleResult.failure("%s flies an M2 brain, which has no %s" % [ship_name, verb])
+		return ConsoleResult.failure("%s has no AI pilot, so no %s" % [ship_name, verb])
 	var t := AiTemperament.new(pilot.temperament.skill, pilot.temperament.aggression)
 	if verb == "skill":
 		var v: float = AiTemperament.parse_skill(value)
@@ -139,7 +139,7 @@ static func _set_objective(driver: AiPilotDriver, target_name: String) -> Consol
 	var pilot := driver.brain as AiPilot
 	var ship_name: String = driver.combatant.display_name
 	if pilot == null:
-		return ConsoleResult.failure("%s flies an M2 brain, which takes no objective" % ship_name)
+		return ConsoleResult.failure("%s has no AI pilot, so it takes no objective" % ship_name)
 	if target_name.is_empty():
 		return ConsoleResult.failure("usage: ai <name> objective <target|none>")
 	if target_name.to_lower() == OBJECTIVE_NONE:

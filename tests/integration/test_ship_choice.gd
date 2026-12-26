@@ -268,7 +268,7 @@ func test_without_a_ship_asked_for_free_flight_flies_the_starfury() -> void:
 
 func test_ai_that_targeted_the_old_ship_turns_on_the_new_one() -> void:
 	await _main()
-	assert_true(_exec("spawn raider attack 400").ok)
+	assert_true(_exec("spawn raider ai 400").ok)
 	await _ticks(20)
 	var raider: Combatant = main.ships.alive()[0]
 	ContactScan.note_selection(raider.ship)

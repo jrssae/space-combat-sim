@@ -115,12 +115,13 @@ func _ai_ship(spec_path: String, display_name: String, faction: StringName, at: 
 func _brain(patrol: bool, c: Combatant, direction: Vector3, cruise_mps: float, seed_value: int) -> PilotBrain:
 	if not patrol:
 		return IdleBrain.new()
-	var ahead: Vector3 = direction * 3000.0
-	var made: Dictionary = BrainFactory.from_behaviour({"type": "patrol", "cruise_mps": cruise_mps,
-			"waypoints": [[ahead.x, ahead.y, ahead.z], [2.0 * ahead.x, 2.0 * ahead.y, 2.0 * ahead.z]]},
-			world.to_universe(c.ship.global_position), seed_value)
-	assert_true(made["ok"], made["error"])
-	return made["brain"]
+	var route := Route.new()
+	route.cruise_mps = cruise_mps
+	for k: int in [1, 2]:
+		route.add(world.to_universe(c.ship.global_position + direction * 3000.0 * float(k)))
+	var pilot := AiPilot.new(AiProfile.load_named(&"raider"), seed_value, [AiBehaviour.new(&"idle")])  # it never attacks
+	BehaviourFollowPath.attach(pilot, route)
+	return pilot
 
 
 func _fly(seconds: float) -> void:

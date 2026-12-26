@@ -2,7 +2,8 @@ class_name PilotBrain
 extends RefCounted
 ## The seam between a ship and whatever flies it when the player does not (architecture §15.8, D20): a brain looks at a
 ## `Perception` and writes a `PilotCommand`, flight and combat only, the same two commands the `InputAdapter` writes for the
-## player. M2's brains are scripted tactics; M3's `AiPilot` extends this class and changes nothing around it.
+## player. `AiPilot` is every ship's pilot and thinks in the native host; the other subclasses (`IdleBrain`, a test's own)
+## think in GDScript.
 ##
 ## Rules for brains: randomness only from a seed set by the spawner (deterministic runs); no wall clock; no scene tree;
 ## places are remembered as `UniversePos` and turned into World-local points through the perception every tick.
@@ -10,8 +11,7 @@ extends RefCounted
 ## Collision avoidance (§16 D33) is not the brain's job: the `AiPilotDriver` filters the velocity the brain steers toward.
 ## A brain that seeks a velocity does it through `seek_velocity`, which records it as `desired_velocity`; a brain that
 ## coasts leaves `has_desired_velocity` false and the driver takes the current velocity as the wish. The driver clears the
-## flag before every `think`; a brain that delegates to another clears the inner brain's flag the same way and copies the
-## three fields back (`AggroBrain`). `desired_all_axes` says how the thrust was allocated (`PilotSteering.seek`'s
+## flag before every `think`. `desired_all_axes` says how the thrust was allocated (`PilotSteering.seek`'s
 ## `all_axes`, for a ship whose nose is held elsewhere: formation keeping, M3-T07), so the driver's avoidance re-seek
 ## allocates its filtered wish the same way.
 ##
@@ -35,7 +35,7 @@ var desired_all_axes: bool = false:
 		if _native_pending:
 			_settle_native()
 		return desired_all_axes
-## `wanted_target_id`: the driver keeps the nearest hostile selected (M2's rule; every M2 brain leaves it at this).
+## `wanted_target_id`: the driver keeps the nearest hostile selected (the default, which `IdleBrain` keeps).
 const TARGET_NEAREST_HOSTILE: int = 0
 ## `wanted_target_id`: nothing selected (the brain is not attacking anything).
 const TARGET_NONE: int = -1
@@ -79,22 +79,6 @@ func describe() -> Dictionary:
 ## Back to the starting state (a ship acquired again).
 func reset() -> void:
 	pass
-
-
-## Whether the brain reads `Perception.target`. A brain that chooses its targets from the contacts (`AiPilot`) says no,
-## and the driver saves the `TargetInfo` (AC13's budget): `target` is then null and `target_hostile` false.
-func reads_target() -> bool:
-	return true
-
-
-## The `Contact.id`s the driver keeps in this brain's contacts beyond the nearest k (M4-T04): the target it wants.
-func keep_ids() -> PackedInt64Array:
-	return PackedInt64Array([wanted_target_id]) if wanted_target_id > 0 else PackedInt64Array()
-
-
-## Display names kept the same way (case-insensitive): none by default.
-func keep_names() -> PackedStringArray:
-	return PackedStringArray()
 
 
 ## Writes the thrust that moves the velocity toward `v_des` (`PilotSteering.seek`, with `all_axes` for a held nose) into

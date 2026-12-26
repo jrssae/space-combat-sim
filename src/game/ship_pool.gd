@@ -11,7 +11,7 @@ extends Node3D
 ## `projectiles` and (for the console's `spawn`) `player` before `prepare`.
 ##
 ## Console (§15.13, D27, §16.4): providers `raiders` and `allies`, and commands `despawn [target|all]` and
-## `spawn <raider|ally> [behaviour] [distance_m] [yaw_deg] [pitch_deg] [lights=on|off]` (an ally takes only `idle` or `ai`). Raiders are
+## `spawn <raider|ally> [behaviour] [distance_m] [yaw_deg] [pitch_deg] [lights=on|off]` (a behaviour is `idle` or `ai`). Raiders are
 ## named `RAIDER <n>`, allies `ALPHA <n>` from 2 (the player is ALPHA 1). A pooled ship has an `AiPilotDriver`; `acquire`
 ## gives it the brain and `release` takes it away.
 
@@ -29,8 +29,6 @@ const ALLY_FIRST_NUMBER: int = 2
 const SPAWN_CHOICES: Array[StringName] = [&"raider", &"ally", &"renegade"]
 ## The pool type each `spawn` word takes a ship from.
 const SPAWN_TYPES: Dictionary[StringName, StringName] = {&"raider": DEFAULT_TYPE, &"ally": ALLY_TYPE, &"renegade": RENEGADE_TYPE}
-## The behaviours a console `spawn ally` or `spawn renegade` accepts (a raider takes every `BrainFactory` behaviour).
-const ALLY_SPAWN_BEHAVIOURS: Array[StringName] = [&"idle", &"ai"]
 ## The `AiProfile` an `ai` console spawn flies, by spawn word.
 const SPAWN_PROFILES: Dictionary[StringName, String] = {&"raider": "raider", &"ally": "ally_starfury", &"renegade": "ally_starfury"}
 const DESPAWN_CHOICES: Array[StringName] = [&"target", &"all"]
@@ -352,8 +350,8 @@ func _console_list(type: StringName) -> PackedStringArray:
 func _cmd_spawn(args: Dictionary) -> ConsoleResult:
 	var kind: StringName = StringName(args[&"type"])
 	var type: StringName = SPAWN_TYPES[kind]
-	var usage: String = ("spawn raider [idle|patrol|attack|aggro|ai] [distance_m] [yaw_deg] [pitch_deg]" if kind == &"raider" \
-			else "spawn %s [idle|ai] [distance_m] [yaw_deg] [pitch_deg]" % kind) + " [skill=<rank|0-1>] [aggression=<level|0-1>] [lights=on|off]"
+	var usage: String = ("spawn %s [idle|ai] [distance_m] [yaw_deg] [pitch_deg] [skill=<rank|0-1>] [aggression=<level|0-1>]" % kind) \
+			+ " [lights=on|off]"
 	if player == null or not is_instance_valid(player) or world == null:
 		return ConsoleResult.failure("no player ship to place the %s relative to" % kind)
 	# `[behaviour] [distance_m] [yaw_deg] [pitch_deg]`: the behaviour word is optional (idle), the numbers too (30 0 0).
@@ -370,11 +368,12 @@ func _cmd_spawn(args: Dictionary) -> ConsoleResult:
 			lights = pair[1]
 			words.remove_at(i)
 	var behaviour: StringName = &"idle"
-	if not words.is_empty() and BrainFactory.BEHAVIOURS.has(StringName(words[0])):
+	if not words.is_empty() and not words[0].is_valid_float():
 		behaviour = StringName(words[0])
 		words.remove_at(0)
-	if kind != &"raider" and not ALLY_SPAWN_BEHAVIOURS.has(behaviour):
-		return ConsoleResult.failure("an ally takes idle or ai, not %s (%s)" % [behaviour, usage])
+	if not BrainFactory.BEHAVIOURS.has(behaviour):
+		return ConsoleResult.failure("%s takes %s, not %s (%s)" % ["an ally" if kind == &"ally" else "a %s" % kind,
+				" or ".join(PackedStringArray(BrainFactory.BEHAVIOURS)), behaviour, usage])
 	var numbers: Array[float] = [30.0, 0.0, 0.0]
 	if words.size() > 3:
 		return ConsoleResult.failure(usage)
@@ -392,7 +391,9 @@ func _cmd_spawn(args: Dictionary) -> ConsoleResult:
 	var at: UniversePos = world.to_universe(local)
 	var ship_name: String = next_name() if kind == &"raider" else next_name(ALLY_NAME_PREFIX, ALLY_FIRST_NUMBER) if kind == &"ally" \
 			else next_name("RENEGADE")
-	var spec: Dictionary = _console_behaviour(kind, behaviour, basis)
+	var spec: Dictionary = {"type": String(behaviour)}
+	if behaviour == &"ai":
+		spec["profile"] = SPAWN_PROFILES[kind]
 	if not temper.is_empty():
 		if behaviour != &"ai":
 			return ConsoleResult.failure("skill= and aggression= take an ai spawn (%s)" % usage)
@@ -407,21 +408,6 @@ func _cmd_spawn(args: Dictionary) -> ConsoleResult:
 		return ConsoleResult.failure("the %s pool is empty (%d of %d in use)" % [kind, alive(type).size(), pool_size(type)])
 	player.targeting.refresh()  # selectable by name in the very next console statement
 	return ConsoleResult.line("%s (%s) at %.0f m" % [ship_name, behaviour, distance])
-
-
-# The scenario-style behaviour dictionary for a console spawn: patrol and aggro fly a triangle of 800 m legs around the
-# spawn point in the ship's own frame; `ai` is an `AiPilot` with the profile of the kind (`SPAWN_PROFILES`).
-func _console_behaviour(kind: StringName, behaviour: StringName, basis: Basis) -> Dictionary:
-	var spec: Dictionary = {"type": String(behaviour)}
-	if behaviour == &"ai":
-		spec["profile"] = SPAWN_PROFILES[kind]
-	if behaviour == &"patrol" or behaviour == &"aggro":
-		var legs: Array = []
-		for v: Vector3 in [Vector3(0.0, 0.0, -800.0), Vector3(700.0, 0.0, -300.0), Vector3(-700.0, 0.0, -300.0)]:
-			var w: Vector3 = basis * v
-			legs.append([w.x, w.y, w.z])
-		spec["waypoints"] = legs
-	return spec
 
 
 func _console_selected_brain(type: StringName) -> Variant:

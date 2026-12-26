@@ -1,29 +1,35 @@
 class_name BrainFactory
 extends RefCounted
-## Scenario `behaviour` dictionary -> `PilotBrain` (architecture §15.8). Pure; waypoints in the dictionary are metres
-## relative to an `anchor` universe position (the spawn point), so a scenario stays valid wherever it is placed.
+## Scenario `behaviour` dictionary -> `PilotBrain` (architecture §15.8): `idle` (a drone that does nothing) or `ai` (an
+## `AiPilot`). Pure; waypoints in the dictionary are metres relative to an `anchor` universe position (the spawn point), so a
+## scenario stays valid wherever it is placed.
 ## The keys and words: `docs/missions/scenario-schema.md`.
 ##
 ## An `ai` behaviour is an `AiPilot` with the named `AiProfile`, seeded from the seed; `guard` gives it a post (a point, or a
 ## ship by name and a body-frame slot: x right, y up, +z behind); `patrol` loops a route and yields to any attack the orders allow.
-## Any behaviour may carry `running_lights`: by default a ship on patrol hides (`patrol`, `aggro`, `ai` with a `patrol`
-## route) and every other starts lit.
+## Any behaviour may carry `running_lights`: by default a ship on patrol hides (`ai` with a `patrol` route) and
+## every other starts lit.
 ##
 ## Returns `{"ok": bool, "error": String, "brain": PilotBrain}`; the error names the offending key
-## (`behaviour.waypoints[1]: ...`) so a scenario loader can report it with its own prefix.
-const BEHAVIOURS: Array[StringName] = [&"idle", &"patrol", &"attack", &"aggro", &"ai"]
+## (`behaviour.patrol.waypoints[1] ...`) so a scenario loader can report it with its own prefix.
+const BEHAVIOURS: Array[StringName] = [&"idle", &"ai"]
+## Types earlier scenarios named, each with what does its job now.
+const RETIRED_BEHAVIOURS: Dictionary[StringName, String] = {
+	&"attack": "an ai behaviour with a profile",
+	&"patrol": "an ai behaviour with a profile and a patrol block",
+	&"aggro": "an ai behaviour with a profile and a patrol block",
+}
 ## The keys a behaviour accepts (which apply depends on its `type`), its `patrol` block and its `guard` block.
-const BEHAVIOUR_KEYS: Array[StringName] = [&"type", &"hold", &"waypoints", &"cruise_mps", &"aggro_range_m", &"profile", &"orders",
-		&"skill", &"aggression", &"objective", &"guard", &"patrol", &"running_lights"]
+const BEHAVIOUR_KEYS: Array[StringName] = [&"type", &"hold", &"profile", &"orders", &"skill",
+		&"aggression", &"objective", &"guard", &"patrol", &"running_lights"]
 const PATROL_KEYS: Array[StringName] = [&"waypoints", &"cruise_mps"]
 const GUARD_KEYS: Array[StringName] = [&"post", &"ship", &"offset", &"radius_m"]
 const DEFAULT_TACTICS_PATH: String = "res://assets/ai/raider_tactics.tres"
 const DEFAULT_CRUISE_MPS: float = 80.0
-const DEFAULT_AGGRO_RANGE_M: float = 1500.0
 
 
-static func from_behaviour(data: Variant, anchor: UniversePos, seed_value: int, tactics: RaiderTactics = null) -> Dictionary:
-	var made: Dictionary = _build(data, anchor, seed_value, tactics)
+static func from_behaviour(data: Variant, anchor: UniversePos, seed_value: int) -> Dictionary:
+	var made: Dictionary = _build(data, anchor, seed_value)
 	if not bool(made["ok"]):
 		return made
 	var spec: Dictionary = data
@@ -36,37 +42,24 @@ static func from_behaviour(data: Variant, anchor: UniversePos, seed_value: int, 
 
 # A ship going about a patrol hides.
 static func _hides_by_default(spec: Dictionary) -> bool:
-	var type: String = str(spec.get("type", ""))
-	return type == "patrol" or type == "aggro" or (type == "ai" and spec.has("patrol"))
+	return str(spec.get("type", "")) == "ai" and spec.has("patrol")
 
 
-static func _build(data: Variant, anchor: UniversePos, seed_value: int, tactics: RaiderTactics) -> Dictionary:
+static func _build(data: Variant, anchor: UniversePos, seed_value: int) -> Dictionary:
 	if not (data is Dictionary):
 		return _fail("behaviour must be an object")
 	var spec: Dictionary = data
+	var type: StringName = StringName(str(spec.get("type", "")))
+	if RETIRED_BEHAVIOURS.has(type):
+		return _fail("behaviour.type '%s' is gone: use %s (types: %s)" % [type, RETIRED_BEHAVIOURS[type], ", ".join(BEHAVIOURS)])
 	var stray: String = KeyCheck.problem(spec, BEHAVIOUR_KEYS, "behaviour")
 	if not stray.is_empty():
 		return _fail(stray)
-	var type: StringName = StringName(str(spec.get("type", "")))
 	if not BEHAVIOURS.has(type):
 		return _fail("behaviour.type must be one of %s, got '%s'" % [", ".join(BEHAVIOURS), str(spec.get("type", ""))])
-	var tac: RaiderTactics = tactics if tactics != null else load(DEFAULT_TACTICS_PATH) as RaiderTactics
-	match type:
-		&"idle":
-			return _ok(IdleBrain.new(bool(spec.get("hold", false))))
-		&"attack":
-			return _ok(AttackBrain.new(tac, seed_value))
-		&"ai":
-			return _ai(spec, seed_value, anchor)
-	var patrol: Dictionary = _patrol(spec, anchor)
-	if not bool(patrol["ok"]):
-		return patrol
-	if type == &"patrol":
-		return patrol
-	var aggro_range: Variant = spec.get("aggro_range_m", DEFAULT_AGGRO_RANGE_M)
-	if not _is_number(aggro_range) or float(aggro_range) <= 0.0:
-		return _fail("behaviour.aggro_range_m must be a number above 0")
-	return _ok(AggroBrain.new(patrol["brain"] as PatrolBrain, AttackBrain.new(tac, seed_value), float(aggro_range)))
+	if type == &"idle":
+		return _ok(IdleBrain.new(bool(spec.get("hold", false))))
+	return _ai(spec, seed_value, anchor)
 
 
 static func _ai(spec: Dictionary, seed_value: int, anchor: UniversePos) -> Dictionary:
@@ -170,26 +163,6 @@ static func _vector(raw: Variant) -> Variant:
 		if not _is_number(v):
 			return null
 	return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
-
-
-static func _patrol(spec: Dictionary, anchor: UniversePos) -> Dictionary:
-	var list: Variant = spec.get("waypoints")
-	if not (list is Array) or (list as Array).size() < 2:
-		return _fail("behaviour.waypoints must be an array of at least two [x, y, z]")
-	var points: Array[UniversePos] = []
-	for i: int in (list as Array).size():
-		var entry: Variant = (list as Array)[i]
-		if not (entry is Array) or (entry as Array).size() != 3:
-			return _fail("behaviour.waypoints[%d] must be [x, y, z]" % i)
-		for v: Variant in entry as Array:
-			if not _is_number(v):
-				return _fail("behaviour.waypoints[%d] must hold numbers" % i)
-		var a: Array = entry
-		points.append(UniversePos.new(anchor.x + float(a[0]), anchor.y + float(a[1]), anchor.z + float(a[2]), anchor.system_id))
-	var cruise: Variant = spec.get("cruise_mps", DEFAULT_CRUISE_MPS)
-	if not _is_number(cruise) or float(cruise) <= 0.0:
-		return _fail("behaviour.cruise_mps must be a number above 0")
-	return _ok(PatrolBrain.new(points, float(cruise)))
 
 
 static func _is_number(value: Variant) -> bool:

@@ -2,20 +2,18 @@ class_name AiPilotSlot
 extends PilotBrain
 ## The native half under every `AiPilot` (architecture §16 D34, §17.13): the pilot's state that a native think writes and
 ## the game reads, the slot in the native host, and the whole boundary to it (`try_think_native`, `prepare_native`,
-## `apply_native`, the pending answers, `sync_rows`). `AiPilot` (the class everyone names) extends it and keeps the selection,
-## the temperament and the hit reaction. A field or method belongs here when a native think writes or reads it; nothing here
+## `apply_native`, the pending answers, `sync_rows`). `AiPilot` (the class everyone names) extends it and keeps the
+## behaviours and the temperament. A field or method belongs here when a native think writes or reads it; nothing here
 ## calls an `AiPilot` method. What the slot is given (the encoders, the context last pushed) is `PilotWire`. The subclass tells
 ## the slot what changed through `_behaviour_added`, `_temperament_set` and `_note_reset`: any code that changes `behaviours`
-## must call `_behaviour_added`, so the native capability and the tie lookup follow.
+## must call `_behaviour_added`, so the slot and the tie lookup follow.
 ##
-## Native brains: with the perception on the rows (`Perception.brains`, the driver's native path) `try_think_native` runs the
-## whole think in the native host (`ScsBrains`): the contacts picked from the core's rows, the context, the scoring, the
-## behaviour in control and the driver's avoidance, one native call. This object keeps a slot there, made at the first native
-## think from the base profile, the temperament and the behaviours (the driver's reset and any retune since replayed, so the
-## seeded rolls stand where the GDScript's do), and mirrors what the game reads back: `current`, the scores,
-## `wanted_target_id`, the wish, and the behaviour in control's own state (an evade's jinks, an attack's run, a route's
-## progress), so wings, orders, the console and the tests see one pilot. The GDScript behaviours stay the reference and fly
-## whenever the perception is not on the rows (a pilot with a scripted behaviour never goes native).
+## Native brains: `try_think_native` runs the whole think in the native host (`ScsBrains`, `Perception.brains`): the contacts
+## picked from the core's rows, the context, the scoring, the behaviour in control and the driver's avoidance, one native
+## call. This object keeps a slot there, made at the first native
+## think from the base profile, the temperament and the behaviours (the driver's reset and any retune since replayed), and
+## mirrors what the game reads back: `current`, the scores, `wanted_target_id`, the wish, and the behaviour in control's own
+## state (an evade's jinks, an attack's run, a route's progress), so wings, orders, the console and the tests see one pilot.
 ##
 ## Rows batches: when the think went through a rows batch, its output is not read at once. The pilot keeps the tick's
 ## `BrainAnswer` and its place in it (`set_pending`) and reads it the first time anything asks: `current`, the scores,
@@ -46,17 +44,17 @@ const NATIVE_WEIGHTED: int = 33
 const NATIVE_MIRROR: int = 42
 const NATIVE_RAM_COMMITTED: int = 54
 const NATIVE_OUT_LEN: int = 55
-## The behaviours in control whose mirrored state nothing in the game reads between thinks (evade, attack, guard, formation):
-## written into their GDScript objects only when the behaviours are read (`current`, `behaviour`, `describe`). Ram
-## and follow-path stay eager: the avoidance's exemption and the instructor's route are read every tick.
-const LAZY_MIRROR: Array[int] = [2, 3, 4, 5]
+## The behaviours in control whose mirrored state nothing in the game reads between thinks (evade, attack): written into their
+## GDScript objects only when the behaviours are read (`current`, `behaviour`, `describe`). Ram and follow-path stay eager:
+## the avoidance's exemption and the instructor's route are read every tick.
+const LAZY_MIRROR: Array[int] = [2, 3]
 
 ## `profile` is what it flies: `base_profile` scaled by `temperament`.
 var profile: AiProfile = null
 var base_profile: AiProfile = null
 var temperament: AiTemperament = null
 var context: AiContext = AiContext.new()
-## In `TIE_ORDER` (ids it does not list go after the listed ones, in the order added).
+## In `TIE_ORDER`.
 var behaviours: Array[AiBehaviour] = []
 ## The behaviour in control (null before the first tick), and seconds since it took over.
 var current: AiBehaviour = null:
@@ -79,7 +77,7 @@ var switches: int = 0:
 		return switches
 
 var _current_index: int = -1
-## The seed the behaviours roll from (the native slot rolls from the same).
+## The seed the native slot rolls from.
 var seed_value: int = 0
 ## Whether the last think ran in the native brains, and what the driver reads of it: the dodge and the contacts seen.
 var native_last: bool = false:
@@ -104,7 +102,6 @@ var native_contacts: int = 0:
 		return native_contacts
 var _native: Object = null
 var _slot: int = -1
-var _native_ok: int = -1
 var _bound_body: int = 0
 var _bound_capability: ShipCapability = null
 var _out: PackedFloat64Array = PackedFloat64Array()
@@ -116,13 +113,10 @@ var _mirror_behaviour: AiBehaviour = null
 var _kind_index: PackedInt32Array = PackedInt32Array()
 var _was_reset: bool = false
 var _temperaments_since_reset: Array[Vector2] = []
-var _ram_pushed: bool = false
 # The host steps this pilot's driver: the think's output is read from the host's slot when something asks, and
 # this counts the thinks read so far.
 var _hosted: bool = false
 var _hosted_seen: int = 0
-## The attack's target as the GDScript behaviour shows it on the native path: its id, nothing else.
-var _mirror_target: Contact = Contact.new()
 # A rows batch's answer this pilot has not read yet, and its place in it.
 var _pending: BrainAnswer = null
 var _pending_index: int = 0
@@ -152,31 +146,13 @@ func behaviour(behaviour_id: StringName) -> AiBehaviour:
 	return null
 
 
-## Whether a native brain can stand in for this pilot: every behaviour is one of the nine, unsubclassed, and built as the
-## pilot builds it (its seed from the pilot's seed and the behaviour's label, its numbers from the profile), since the slot
-## rebuilds them that way.
-func native_capable() -> bool:
-	if _native_ok < 0:
-		_native_ok = 1
-		for b: AiBehaviour in behaviours:
-			if PilotWire.native_kind_of(b) < 0 or not PilotWire.built_as_default(b, seed_value, profile):
-				_native_ok = 0
-	return _native_ok == 1
-
-
-# A behaviour joined the list: the capability is checked again, the tie lookup rebuilt, and a live slot takes it (or the
-# pilot stops going native when it cannot).
+# A behaviour joined the list: the tie lookup is rebuilt, and a live slot takes it.
 func _behaviour_added(b: AiBehaviour) -> void:
-	_native_ok = -1
 	_kind_index.resize(TIE_ORDER.size())
 	for k: int in TIE_ORDER.size():
 		_kind_index[k] = _index_of(TIE_ORDER[k])
 	if _slot >= 0 and is_instance_valid(_native):
-		var kind: int = PilotWire.native_kind_of(b)
-		if kind >= 0:
-			_native.add_behaviour(_slot, kind)
-		else:
-			_native_ok = 0
+		_native.add_behaviour(_slot, TIE_ORDER.find(b.id))
 
 
 # A new temperament: a slot made later replays it, a live one takes it now.
@@ -190,12 +166,11 @@ func _temperament_set(t: AiTemperament) -> void:
 func _note_reset() -> void:
 	_was_reset = true
 	_temperaments_since_reset.clear()
-	_ram_pushed = false
 	if _slot >= 0 and is_instance_valid(_native):
 		_native.reset(_slot)
 
 
-## Whether this pilot has a brain in the native host (a declined think then holds rather than runs the GDScript objects).
+## Whether this pilot has a brain in the native host.
 func has_native_slot() -> bool:
 	return _slot >= 0 and is_instance_valid(_native)
 
@@ -206,7 +181,7 @@ func native_slot_index() -> int:
 
 
 ## The native think: the command from the host (`Perception.brains`), with this pilot's state mirrored; null when the host
-## declines (no slot, no row for the ship this tick), and then nothing has changed and the GDScript think may run.
+## declines (no slot, no row for the ship this tick), and then nothing has changed.
 func try_think_native(p: Perception, dt: float) -> PilotCommand:
 	if prepare_native(p) < 0:
 		return null
@@ -220,7 +195,7 @@ func try_think_native(p: Perception, dt: float) -> PilotCommand:
 ## slot, binds the ship and pushes what changed of the context. Returns the slot, or -1 when the think cannot be native.
 func prepare_native(p: Perception) -> int:
 	var host: Object = p.brains
-	if host == null or not native_capable():
+	if host == null:
 		return -1
 	if host != _native:
 		if _slot >= 0 and is_instance_valid(_native):
@@ -232,16 +207,14 @@ func prepare_native(p: Perception) -> int:
 				PilotWire.native_tactics(base_profile.tactics, p.weapon_reach_m), PilotWire.native_kinds(behaviours),
 				temperament.skill, temperament.aggression)
 		if _slot < 0:
-			_native_ok = 0
 			return -1
-		# The slot stands where the GDScript objects stand: the driver's reset and the retunes since, in order.
+		# What happened to the pilot before it had a slot: the driver's reset and the retunes since, in order.
 		if _was_reset:
 			host.reset(_slot)
 			for t: Vector2 in _temperaments_since_reset:
 				host.set_temperament(_slot, t.x, t.y)
 		_bound_body = 0
 		_wire.mark(context)
-		_ram_pushed = false
 		context.native_host = host
 		context.native_slot = _slot
 		context.native_pilot = self
@@ -252,10 +225,6 @@ func prepare_native(p: Perception) -> int:
 		_bound_body = p.own_body_id
 		_watch_capability(p.capability)
 	_sync_context(host)
-	var ram := _behaviour_of(&"ram") as BehaviourRam
-	if ram != null and ram.committed and not _ram_pushed:
-		host.ram_commit(_slot, ram.target_id_value)  # committed from outside with no slot yet: the slot follows, once
-		_ram_pushed = true
 	return _slot
 
 
@@ -334,7 +303,6 @@ func _apply_state(out: PackedFloat64Array, base: int) -> void:
 		_mirror(kind, out, base, current)
 	if ram != null:
 		ram.committed = out[base + NATIVE_RAM_COMMITTED] != 0.0  # the slot's commitment, whatever is in control
-		_ram_pushed = ram.committed
 
 
 ## Keeps a rows batch's answer and this pilot's place in it, to be read when something first asks. An answer
@@ -456,18 +424,12 @@ func _retire_answer(answer: BrainAnswer, index: int) -> void:
 
 ## Whether this pilot's slot on `host` is made and bound to the ship `body_id` (a rows think then needs no perception).
 func rows_ready(host: Object, body_id: int) -> bool:
-	return host == _native and _slot >= 0 and _bound_body == body_id and _native_ok == 1
+	return host == _native and _slot >= 0 and _bound_body == body_id
 
 
-## Pushes what changed of the context to this pilot's ready slot for a rows think (`rows_ready` said yes), and a
-## rammer committed from outside. Returns the slot.
+## Pushes what changed of the context to this pilot's ready slot for a rows think (`rows_ready` said yes). Returns the slot.
 func sync_rows(host: Object) -> int:
 	_sync_context(host)
-	var at: int = _kind_index[0] if not _kind_index.is_empty() else -1
-	var ram := behaviours[at] as BehaviourRam if at >= 0 else null
-	if ram != null and ram.committed and not _ram_pushed:
-		host.ram_commit(_slot, ram.target_id_value)
-		_ram_pushed = true
 	return _slot
 
 
@@ -477,27 +439,14 @@ func _mirror(kind: int, out: PackedFloat64Array, base: int, b: AiBehaviour) -> v
 	match kind:
 		3:
 			var a := b as BehaviourAttack
-			if wanted_target_id > 0:
-				_mirror_target.id = wanted_target_id
-				a._target = _mirror_target
-			else:
-				a._target = null
 			a.uses_slash = out[m] != 0.0
-			a.brain.state = int(out[m + 1]) as AttackBrain.State
-			a.brain.firing = out[m + 2] != 0.0
-			a.brain.on_target_s = out[m + 3]
-			a.brain.state_time_s = out[m + 4]
-			a.slash.state = int(out[m + 5]) as AttackSlash.State
-			a.slash.firing = out[m + 6] != 0.0
-			a.slash.in_gate = out[m + 7] != 0.0
-			a.slash.passes = int(out[m + 8])
-			a.slash.time_on_target_s = out[m + 9]
-			a.slash.state_time_s = out[m + 10]
+			a.firing = out[m + (6 if a.uses_slash else 2)] != 0.0
+			a.passes = int(out[m + 8])
 		2:
 			var e := b as BehaviourEvade
 			e.jinks = int(out[m])
 			e.jink_left_s = out[m + 1]
-			e._lock_until_jinks = int(out[m + 2])
+			e.lock_until_jinks = int(out[m + 2])
 		0:
 			var r := b as BehaviourRam
 			r.committed = out[m] != 0.0
@@ -505,13 +454,6 @@ func _mirror(kind: int, out: PackedFloat64Array, base: int, b: AiBehaviour) -> v
 			r.max_friends_seen = int(out[m + 2])
 			r.target_id_value = _join_id(out[m + 3], out[m + 4])
 			avoid_exempt_id = r.target_id_value if r.committed else 0
-		5:
-			var fo := b as BehaviourFormation
-			fo.slot_error_m = out[m]
-			fo.firing = out[m + 2] != 0.0
-			fo.holding = out[m + 3] != 0.0
-		4:
-			(b as BehaviourGuard).post_error_m = out[m]
 		7:
 			var f := b as BehaviourFollowPath
 			f.index = int(out[m])
@@ -521,7 +463,6 @@ func _mirror(kind: int, out: PackedFloat64Array, base: int, b: AiBehaviour) -> v
 				f.visited = _native.path_visited(_slot)
 			if int(out[m + 4]) != f.results.size():
 				f.results.assign(_native.path_results(_slot))
-			f._hold_left_s = out[m + 5]
 	if kind != 0:
 		avoid_exempt_id = 0
 

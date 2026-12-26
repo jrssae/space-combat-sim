@@ -17,9 +17,11 @@ extends RefCounted
 ## never among the contacts; avoidance steers round them with the contacts.
 ##
 ## Native kernels (§17.13): on a core scan the perception also carries the scan's pilot kernels, the core rows its contacts and
-## statics were picked from and the ship's relation row, so avoidance and the fire lane each run in one native call over the
-## core's rows (`AvoidanceMath.filter_seen`, `FireLane.clear_seen`); off them the kernels read the perception's own lists
-## (`PilotRows`). `AiContext.refresh` stays a GDScript loop.
+## statics were picked from and the ship's relation row, so avoidance runs in one native call over the core's rows
+## (`AvoidanceMath.filter_seen`); off them the kernel reads the perception's own lists (`PilotRows`).
+##
+## `perceive` and `avoid` are for a brain that thinks in GDScript (`IdleBrain`, a test's own); an `AiPilot` gets
+## `perceive_lite`, and the native host picks its contacts and avoids.
 
 ## Seconds between looking for a nearer hostile (a selection that is gone is replaced at once).
 const RETARGET_S: float = 0.5
@@ -38,10 +40,9 @@ var _muzzle_known: bool = false
 var _lite: Perception = null
 
 
-## A `Perception` of this tick for `combatant`'s ship flown by `brain`, its lists the nearest `k.x` contacts (all with 0)
-## and `k.y` statics, `keeper` naming what stays beyond the cut. The hits are the driver's to write.
-func perceive(tree: SceneTree, combatant: Combatant, world: WorldFrame, brain: PilotBrain, k: Vector2i,
-		keeper: Callable) -> Perception:
+## A `Perception` of this tick for `combatant`'s ship, its lists the nearest `k.x` contacts (all with 0) and `k.y` statics,
+## `keeper` naming what stays beyond the cut. The hits are the driver's to write.
+func perceive(tree: SceneTree, combatant: Combatant, world: WorldFrame, k: Vector2i, keeper: Callable) -> Perception:
 	var ship: Ship = combatant.ship
 	var p := Perception.new()
 	p.now_s = SimClock.now()
@@ -61,13 +62,6 @@ func perceive(tree: SceneTree, combatant: Combatant, world: WorldFrame, brain: P
 	p.weapon_reach_m = weapon.fire_reach_m()
 	if world != null:
 		p.frame_origin = world.origin  # a rebase assigns a new origin, so keep this tick's
-	var targeting: TargetingController = ship.targeting
-	if (brain == null or brain.reads_target()) and targeting.system.has_selection() \
-			and is_instance_id_valid(targeting.selected_id()):
-		var targetable := instance_from_id(targeting.selected_id()) as Targetable
-		if targetable != null and targetable.is_active():
-			p.target = targetable.to_target_info()
-			p.target_hostile = Factions.is_hostile(combatant.faction, targetable.faction_seen_by(combatant.faction))
 	var timed: bool = ContactScan.timing
 	var scan_started_us: int = Time.get_ticks_usec() if timed else 0  # profiling readout only
 	var scan: ContactScan = ContactScan.shared(tree)
@@ -84,8 +78,6 @@ func perceive(tree: SceneTree, combatant: Combatant, world: WorldFrame, brain: P
 		p.contact_rows = contact_rows
 		p.static_rows = scan.picked_rows
 		p.relation_row = scan.relation_row(p.faction)
-	p.incoming_fire = scan.incoming_fire(own_id, p.position, p.velocity, p.faction)
-	p.broadcasts = ContactScan.shared_broadcasts().broadcasts_for(own_id, p.position, p.faction)
 	if timed:
 		ContactScan.add_time(Time.get_ticks_usec() - scan_started_us)
 	return p
@@ -139,11 +131,7 @@ func avoid(p: Perception, flight: FlightCommand, brain: PilotBrain, combatant: C
 		return 0
 	var wish: Vector3 = brain.desired_velocity if brain.has_desired_velocity else p.velocity
 	var radius: float = combatant.damageable.bounding_radius if combatant.damageable != null else 0.0
-	# A committed rammer flies into its target, everything else is still avoided; rocks and mines too. A wingman forming up
-	# keeps off its friends whatever the dodges ask.
-	var forming: bool = brain is AiPilot and (brain as AiPilot).current is BehaviourFormation
-	var result: Dictionary = AvoidanceMath.filter_seen(p, radius, wish, brain.avoid_exempt_id, hash(combatant.display_name),
-			forming)
+	var result: Dictionary = AvoidanceMath.filter_seen(p, radius, wish, brain.avoid_exempt_id, hash(combatant.display_name))
 	var filtered: Vector3 = result["v_des"]
 	if filtered == wish:
 		return 0

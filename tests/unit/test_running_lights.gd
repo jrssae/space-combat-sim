@@ -91,17 +91,14 @@ const WAYPOINTS: Array = [[0, 0, -500], [500, 0, -900]]
 
 
 func test_who_starts_dark_by_default() -> void:
-	assert_true(_brain({"type": "patrol", "waypoints": WAYPOINTS}).flies_dark, "a patrol hides")
-	assert_true(_brain({"type": "aggro", "waypoints": WAYPOINTS}).flies_dark, "an aggro brain starts out patrolling")
-	assert_true(_brain({"type": "ai", "profile": "raider", "patrol": {"waypoints": WAYPOINTS}}).flies_dark, "an AI patrol too")
-	assert_false(_brain({"type": "attack"}).flies_dark, "an attack-wave raider is lit")
-	assert_false(_brain({"type": "ai", "profile": "raider"}).flies_dark)
+	assert_true(_brain({"type": "ai", "profile": "raider", "patrol": {"waypoints": WAYPOINTS}}).flies_dark, "a patrol hides")
+	assert_false(_brain({"type": "ai", "profile": "raider"}).flies_dark, "an attack-wave raider is lit")
 	assert_false(_brain({"type": "idle"}).flies_dark, "an idle target is lit")
 
 
 func test_a_spawn_can_set_it_either_way() -> void:
 	assert_true(_brain({"type": "ai", "profile": "raider", "running_lights": "off"}).flies_dark)
-	assert_false(_brain({"type": "patrol", "waypoints": WAYPOINTS, "running_lights": "on"}).flies_dark)
+	assert_false(_brain({"type": "ai", "profile": "raider", "patrol": {"waypoints": WAYPOINTS}, "running_lights": "on"}).flies_dark)
 	assert_true(_brain({"type": "idle", "running_lights": "off"}).flies_dark)
 	for wrong: Variant in ["maybe", true, 1]:
 		var refused: Dictionary = BrainFactory.from_behaviour({"type": "idle", "running_lights": wrong}, UniversePos.new(), 1)

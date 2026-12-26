@@ -9,6 +9,8 @@ const RAIDER_SPEC: String = "res://assets/ships/raider_delta_v.tres"
 ## `Engine.time_scale` scales the physics step: 6 makes each 60 Hz tick 0.1 s of sim time.
 const SPEED_UP: float = 6.0
 const RUN_S: float = 30.0
+## How much faster than its cruise a pilot retreats.
+const RETREAT_EXTRA_MPS: float = 50.0
 const START_RANGE_M: float = 800.0
 const APART_M: float = 10000.0
 
@@ -93,7 +95,7 @@ func test_below_a_quarter_hull_it_opens_the_range_and_at_full_hull_it_closes_it(
 			whole["min_range_m"], str((whole["behaviours"] as Dictionary).keys()), hits_on_b[0]])
 	assert_eq((hurt["behaviours"] as Dictionary).keys(), ["retreat"], "it retreated the whole run")
 	assert_gt(float(hurt["range_m"]), START_RANGE_M + 2000.0, "the range opened")
-	assert_almost_eq(ally.linear_velocity.length(), profile.cruise_mps + BehaviourRetreat.EXTRA_MPS, 5.0,
+	assert_almost_eq(ally.linear_velocity.length(), profile.cruise_mps + RETREAT_EXTRA_MPS, 5.0,
 			"at cruise + 50 m/s")
 	assert_gt(ally.linear_velocity.normalized().dot(away), 0.95, "straight away from the raider")
 	assert_true((whole["behaviours"] as Dictionary).has("attack"), "at full hull the same pilot attacks")

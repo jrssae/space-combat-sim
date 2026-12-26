@@ -1,10 +1,25 @@
 extends GutTest
-## Formation slots (M3-T07, architecture §16 D36) and the formation behaviour on scripted `AiContext`s: no ship, no physics.
+## Formation slots (M3-T07, architecture §16 D36) and the native formation behaviour on hand-built perceptions: no ship, no
+## physics.
 ## Offsets are in the leader's body frame: x right, y up, +z behind (the nose is -Z).
 
 const S: float = Formation.DEFAULT_SPACING_M
 const TOL: float = 1e-4
 const DT: float = 1.0 / 60.0
+## The formation's closure caps near its slot and far from it (over the pilot's cruise), m/s, its gain, and its look-ahead.
+const NEAR_CLOSURE_MPS: float = 60.0
+const FAR_EXTRA_MPS: float = 100.0
+const K_PER_S: float = 0.4
+const LEAD_S: float = 0.5
+const IDLE_SCORE: float = 0.05
+## The least any attack scores.
+const ATTACK_SCORE_MIN: float = 0.3
+
+var _native: NativeThink
+
+
+func before_each() -> void:
+	_native = NativeThink.new()
 
 
 # --- Formation ---------------------------------------------------------------------------------------------------
@@ -165,7 +180,7 @@ func test_slot_point_rotates_the_offset_into_the_leaders_frame() -> void:
 	assert_true(rolled.is_equal_approx(at + Vector3(0.0, -40.0, 0.0)), "got %s" % rolled)
 
 
-# --- BehaviourFormation --------------------------------------------------------------------------------------------
+# --- the formation behaviour --------------------------------------------------------------------------------------------
 
 
 func _profile() -> AiProfile:
@@ -201,198 +216,195 @@ func _contact(id: int, relation: Factions.Relation, at: Vector3, velocity: Vecto
 	return c
 
 
-## A context for a member at `at` (velocity `velocity`, nose -Z) in slot 1 of a finger-four led by contact 30.
-func _ctx(at: Vector3, velocity: Vector3, contacts: Array[Contact], order: AiContext.Order = AiContext.Order.COVER_ME,
-		basis: Basis = Basis.IDENTITY) -> AiContext:
+## A pilot that only holds its place, in slot 1 of a finger-four led by contact 30.
+func _member(order: AiContext.Order = AiContext.Order.COVER_ME) -> AiPilot:
+	var pilot := AiPilot.new(_profile(), 1, [AiBehaviour.new(&"formation"), AiBehaviour.new(&"idle")])
+	pilot.context.order = order
+	pilot.context.leader_id = 30
+	pilot.context.has_slot = true
+	pilot.context.slot_offset = Formation.new().offset(1)
+	return pilot
+
+
+## One think of `pilot` at `at` (velocity `velocity`, nose -Z).
+func _think(pilot: AiPilot, at: Vector3, velocity: Vector3, contacts: Array[Contact], now_s: float = 0.0) -> PilotCommand:
 	var p := Perception.new()
 	p.faction = Factions.EARTH_ALLIANCE
 	p.capability = _capability()
 	p.position = at
 	p.velocity = velocity
-	p.basis = basis
 	p.contacts = contacts
 	p.self_id = 1
-	var ctx := AiContext.new()
-	ctx.order = order
-	ctx.leader_id = 30
-	ctx.has_slot = true
-	ctx.slot_offset = Formation.new().offset(1)
-	ctx.refresh(p)
-	return ctx
+	p.now_s = now_s
+	return _native.think(pilot, p, DT)
+
+
+## What a member under `order` scores its formation, 60 m from the leader's place, with `contacts` in sight.
+func _score(contacts: Array[Contact], order: AiContext.Order, leader_target_id: int = 0) -> float:
+	var pilot := _member(order)
+	pilot.context.leader_target_id = leader_target_id
+	_think(pilot, Vector3(-60.0, 0.0, 0.0), Vector3.ZERO, contacts)
+	return pilot.raw_score_of(&"formation")
 
 
 func test_formation_scores_nothing_without_a_slot_or_a_leader() -> void:
-	var b := BehaviourFormation.new(_profile())
+	var at := Vector3(-40.0, 0.0, 40.0)
 	var leader := _contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO)
-	var ctx: AiContext = _ctx(Vector3(-40.0, 0.0, 40.0), Vector3.ZERO, [leader])
-	assert_gt(b.score(ctx), 0.0, "a slot and the leader in sight")
-	ctx.has_slot = false
-	assert_eq(b.score(ctx), 0.0, "no slot: not in a wing")
-	var alone: AiContext = _ctx(Vector3(-40.0, 0.0, 40.0), Vector3.ZERO, [])
-	assert_eq(b.score(alone), 0.0, "the leader neither in sight nor on the wing's link")
-	alone.leader_link_position = UniversePos.new(0.0, 0.0, -9000.0)
-	assert_gt(b.score(alone), 0.0, "the wing's link says where the leader is")
+	var pilot := _member()
+	_think(pilot, at, Vector3.ZERO, [leader])
+	assert_gt(pilot.raw_score_of(&"formation"), 0.0, "a slot and the leader in sight")
+	pilot.context.has_slot = false
+	_think(pilot, at, Vector3.ZERO, [leader])
+	assert_eq(pilot.raw_score_of(&"formation"), 0.0, "no slot: not in a wing")
+	var alone := _member()
+	_think(alone, at, Vector3.ZERO, [])
+	assert_eq(alone.raw_score_of(&"formation"), 0.0, "the leader neither in sight nor on the wing's link")
+	alone.context.leader_link_position = UniversePos.new(0.0, 0.0, -9000.0)
+	_think(alone, at, Vector3.ZERO, [])
+	assert_gt(alone.raw_score_of(&"formation"), 0.0, "the wing's link says where the leader is")
 
 
 func test_formation_beats_idle_and_stands_aside_whenever_the_orders_allow_an_attack() -> void:
-	var b := BehaviourFormation.new(_profile())
 	var leader := _contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO)
 	var raider := _contact(20, Factions.Relation.HOSTILE, Vector3(0.0, 0.0, -4500.0))
-	var profile: AiProfile = _profile()
-	var quiet: float = b.score(_ctx(Vector3.ZERO, Vector3.ZERO, [leader]))
-	assert_gt(quiet, BehaviourIdle.SCORE + profile.stickiness, "takes over from idle")
-	assert_eq(b.score(_ctx(Vector3.ZERO, Vector3.ZERO, [leader, raider], AiContext.Order.COVER_ME)), quiet,
-			"cover me: a raider 4.5 km out may not be attacked")
-	assert_eq(b.score(_ctx(Vector3.ZERO, Vector3.ZERO, [leader, raider], AiContext.Order.FORM_ON_ME)), quiet)
-	var at_will: float = b.score(_ctx(Vector3.ZERO, Vector3.ZERO, [leader, raider], AiContext.Order.ENGAGE_AT_WILL))
-	assert_lt(at_will + profile.stickiness, BehaviourAttack.SCORE_BASE, "any attack takes over from it")
+	var stickiness: float = _profile().stickiness
+	var quiet: float = _score([leader], AiContext.Order.COVER_ME)
+	assert_gt(quiet, IDLE_SCORE + stickiness, "takes over from idle")
+	assert_eq(_score([leader, raider], AiContext.Order.COVER_ME), quiet, "cover me: a raider 4.5 km out may not be attacked")
+	assert_eq(_score([leader, raider], AiContext.Order.FORM_ON_ME), quiet)
+	var at_will: float = _score([leader, raider], AiContext.Order.ENGAGE_AT_WILL)
+	assert_lt(at_will + stickiness, ATTACK_SCORE_MIN, "any attack takes over from it")
 	assert_gt(at_will, 0.0)
-	var ordered: AiContext = _ctx(Vector3.ZERO, Vector3.ZERO, [leader, raider], AiContext.Order.ATTACK_MY_TARGET)
-	assert_eq(b.score(ordered), quiet, "attack my target, but the leader has none")
-	ordered.leader_target_id = 20
-	assert_eq(b.score(ordered), at_will, "the leader's target is in sight")
+	assert_eq(_score([leader, raider], AiContext.Order.ATTACK_MY_TARGET), quiet, "attack my target, but the leader has none")
+	assert_eq(_score([leader, raider], AiContext.Order.ATTACK_MY_TARGET, 20), at_will, "the leader's target is in sight")
 
 
 func test_in_its_slot_it_matches_the_leaders_velocity_and_faces_its_nose() -> void:
-	var b := BehaviourFormation.new(_profile())
+	var pilot := _member()
 	var v_l := Vector3(0.0, 0.0, -100.0)
 	var leader := _contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, v_l)
-	var ctx: AiContext = _ctx(Vector3(-40.0, 0.0, 40.0), v_l, [leader])
-	var cmd: PilotCommand = b.think(ctx, DT)
-	assert_true(b.has_desired_velocity, "it seeks a velocity (the avoidance filter sees it)")
-	assert_true(b.desired_velocity.is_equal_approx(v_l), "in the slot at the leader's velocity: %s" % b.desired_velocity)
+	var cmd: PilotCommand = _think(pilot, Vector3(-40.0, 0.0, 40.0), v_l, [leader])
+	assert_true(pilot.has_desired_velocity, "it seeks a velocity (the avoidance filter sees it)")
+	assert_true(pilot.desired_velocity.is_equal_approx(v_l), "in the slot at the leader's velocity: %s" % pilot.desired_velocity)
 	assert_eq(cmd.flight.rot, Vector3.ZERO, "already facing the leader's nose, level")
 	assert_eq(cmd.flight.main_left + cmd.flight.retro_left, 0.0, "no thrust")
-	assert_eq(b.describe()["state"], "in slot")
+	assert_eq(pilot.describe()["state"], "in slot")
 
 
 func test_when_the_rcs_cannot_keep_up_the_nose_leans_toward_the_acceleration() -> void:
-	var b := BehaviourFormation.new(_profile())
+	var pilot := _member()
 	var v_l := Vector3(0.0, 0.0, -100.0)
 	var leader := _contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, v_l)
 	# In the slot but sliding left at 20 m/s: the wish asks for 24 m/s^2 to the right, more than the 10 the RCS gives.
-	var ctx: AiContext = _ctx(Formation.new().offset(1), v_l + Vector3(-20.0, 0.0, 0.0), [leader])
-	var cmd: PilotCommand = b.think(ctx, DT)
+	var cmd: PilotCommand = _think(pilot, Formation.new().offset(1), v_l + Vector3(-20.0, 0.0, 0.0), [leader])
 	assert_gt(cmd.flight.rot.y, 0.0, "yaws right, toward the acceleration")
-	assert_true(b.desired_all_axes, "and its mains work at the angle")
+	assert_true(pilot.desired_all_axes, "and its mains work at the angle")
 	assert_gt((cmd.flight.strafe as Vector2).x, 0.0)
 
 
 func test_a_turning_leader_feeds_its_flight_paths_swing_forward() -> void:
-	var b := BehaviourFormation.new(_profile())
+	var pilot := _member()
 	var slot: Vector3 = Formation.new().offset(1)
 	var v_l := Vector3(0.0, 0.0, -100.0)
-	var first: AiContext = _ctx(slot, v_l, [_contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, v_l)])
-	b.think(first, DT)
-	assert_almost_eq(b.desired_velocity.x, 0.0, 1e-4, "one look at the leader: no turn known yet")
+	_think(pilot, slot, v_l, [_contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, v_l)])
+	assert_almost_eq(pilot.desired_velocity.x, 0.0, 1e-4, "one look at the leader: no turn known yet")
 	# A tick later the leader's velocity has turned left at 10 degrees/s (17.5 m/s^2 toward -X).
 	var rate: float = deg_to_rad(10.0)
 	var v_turned: Vector3 = v_l.rotated(Vector3.UP, rate * DT)
 	var leader := _contact(30, Factions.Relation.FRIENDLY, v_turned * DT, v_turned)
-	var second: AiContext = _ctx(slot + v_l * DT, v_l, [leader])
-	second.perception.now_s = DT
-	b.think(second, DT)
+	_think(pilot, slot + v_l * DT, v_l, [leader], DT)
 	# The leader's 17.5 m/s^2 over the 1 s horizon, less the slot's swing to the right (w x arm: a slot behind a leader
 	# turning left moves right, about 7 m/s here), plus the small error terms.
-	assert_lt(b.desired_velocity.x, -5.0, "the wish leans into the turn: %s" % b.desired_velocity)
-	b.enter()
-	second.perception.now_s = 2.0 * DT
-	b.think(second, DT)
-	assert_gt(b.desired_velocity.x, -1.0, "control handed over afresh: the estimate starts again")
+	assert_lt(pilot.desired_velocity.x, -5.0, "the wish leans into the turn: %s" % pilot.desired_velocity)
+	pilot.context.has_slot = false
+	_think(pilot, slot + v_l * DT, v_l, [leader], 2.0 * DT)
+	assert_eq(pilot.current.id, &"idle", "out of its wing for a tick")
+	pilot.context.has_slot = true
+	_think(pilot, slot + v_l * DT, v_l, [leader], 3.0 * DT)
+	assert_gt(pilot.desired_velocity.x, -1.0, "control handed over afresh: the estimate starts again")
 
 
 func test_a_slow_leaders_thrust_does_not_fling_the_far_slot() -> void:
 	# A leader at 5 m/s pulling 20 m/s^2 at 30 degrees off its path: v x a / |v|^2 reads as a 2 rad/s turn, and on the
 	# far slot's 113 m arm that would add some 230 m/s (and 450 m/s^2) to a wish for a slot that hardly moved.
-	var b := BehaviourFormation.new(_profile())
+	var pilot := _member()
 	var slot: Vector3 = Formation.new().offset(3)
 	var v_l := Vector3(0.0, 0.0, -5.0)
-	var first: AiContext = _ctx(slot, v_l, [_contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, v_l)])
-	first.slot_offset = slot
-	b.think(first, DT)
+	pilot.context.slot_offset = slot
+	_think(pilot, slot, v_l, [_contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, v_l)])
 	var accel := Vector3(0.5, 0.0, -0.866) * 20.0
 	var v_next: Vector3 = v_l + accel * DT
-	var second: AiContext = _ctx(slot + v_l * DT, v_l, [_contact(30, Factions.Relation.FRIENDLY, v_next * DT, v_next)])
-	second.slot_offset = slot
-	second.perception.now_s = DT
-	b.think(second, DT)
+	_think(pilot, slot + v_l * DT, v_l, [_contact(30, Factions.Relation.FRIENDLY, v_next * DT, v_next)], DT)
 	# The leader's own 20 m/s^2 over the 1 s horizon, plus a few m/s of swing at most.
-	assert_lt((b.desired_velocity - v_l).length(), 30.0, "the wish stays near the leader's: %s" % b.desired_velocity)
+	assert_lt((pilot.desired_velocity - v_l).length(), 30.0, "the wish stays near the leader's: %s" % pilot.desired_velocity)
 
 
 func test_the_error_closes_at_k_with_a_lead_on_both_ships() -> void:
-	var b := BehaviourFormation.new(_profile())
+	var pilot := _member()
 	var v_l := Vector3(0.0, 0.0, -100.0)
 	var leader := _contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, v_l)
 	# 50 m behind the slot, 10 m/s slower than the leader.
-	var ctx: AiContext = _ctx(Vector3(-40.0, 0.0, 90.0), v_l + Vector3(0.0, 0.0, 10.0), [leader])
-	b.think(ctx, DT)
-	var error: Vector3 = Vector3(0.0, 0.0, -50.0) + Vector3(0.0, 0.0, -10.0) * BehaviourFormation.LEAD_S
-	assert_true(b.desired_velocity.is_equal_approx(v_l + error * BehaviourFormation.K_PER_S),
-			"v_des = v_L + k (slot error + lead x velocity error): %s" % b.desired_velocity)
+	var cmd: PilotCommand = _think(pilot, Vector3(-40.0, 0.0, 90.0), v_l + Vector3(0.0, 0.0, 10.0), [leader])
+	var error: Vector3 = Vector3(0.0, 0.0, -50.0) + Vector3(0.0, 0.0, -10.0) * LEAD_S
+	assert_true(pilot.desired_velocity.is_equal_approx(v_l + error * K_PER_S),
+			"v_des = v_L + k (slot error + lead x velocity error): %s" % pilot.desired_velocity)
 
 
 func test_closure_is_capped_near_and_faster_beyond_a_kilometre_and_a_half() -> void:
-	var b := BehaviourFormation.new(_profile())
+	var pilot := _member()
 	var leader := _contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO)
 	var slot: Vector3 = Formation.new().offset(1)
-	var near: AiContext = _ctx(slot + Vector3(0.0, 0.0, 600.0), Vector3.ZERO, [leader])
-	b.think(near, DT)
-	assert_almost_eq(b.desired_velocity.length(), BehaviourFormation.NEAR_CLOSURE_MPS, 1e-3, "600 m out: 60 m/s")
-	assert_gt(b.desired_velocity.normalized().dot(Vector3.FORWARD), 0.999, "toward the slot")
-	var far: AiContext = _ctx(slot + Vector3(0.0, 0.0, 2000.0), Vector3.ZERO, [leader])
-	b.think(far, DT)
-	assert_almost_eq(b.desired_velocity.length(), _profile().cruise_mps + BehaviourFormation.FAR_EXTRA_MPS, 1e-3,
+	_think(pilot, slot + Vector3(0.0, 0.0, 600.0), Vector3.ZERO, [leader])
+	assert_almost_eq(pilot.desired_velocity.length(), NEAR_CLOSURE_MPS, 1e-3, "600 m out: 60 m/s")
+	assert_gt(pilot.desired_velocity.normalized().dot(Vector3.FORWARD), 0.999, "toward the slot")
+	_think(pilot, slot + Vector3(0.0, 0.0, 2000.0), Vector3.ZERO, [leader])
+	assert_almost_eq(pilot.desired_velocity.length(), _profile().cruise_mps + FAR_EXTRA_MPS, 1e-3,
 			"2 km out: cruise + 100 m/s")
-	assert_eq(b.describe()["state"], "joining")
+	assert_eq(pilot.describe()["state"], "joining")
 
 
 func test_inside_150_m_it_faces_the_leaders_nose_and_rolls_to_its_up() -> void:
-	var b := BehaviourFormation.new(_profile())
+	var pilot := _member()
 	var lean: Vector3 = Vector3(sin(deg_to_rad(20.0)), cos(deg_to_rad(20.0)), 0.0)  # rolled 20 degrees right
 	var yawed: Vector3 = Vector3(sin(deg_to_rad(10.0)), 0.0, -cos(deg_to_rad(10.0)))  # nose 10 degrees right
 	var leader := _contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, Vector3.ZERO, yawed, lean.rotated(Vector3.UP,
 			deg_to_rad(-10.0)))
-	var ctx: AiContext = _ctx(Formation.slot_point(Vector3.ZERO, yawed, Vector3.UP, Formation.new().offset(1)),
+	var cmd: PilotCommand = _think(pilot, Formation.slot_point(Vector3.ZERO, yawed, Vector3.UP, Formation.new().offset(1)),
 			Vector3.ZERO, [leader])
-	var cmd: PilotCommand = b.think(ctx, DT)
 	assert_gt(cmd.flight.rot.y, 0.0, "yaws right onto the leader's nose")
 	assert_gt(cmd.flight.rot.z, 0.0, "rolls right toward the leader's up")
 
 
 func test_beyond_150_m_it_faces_the_way_it_needs_to_go_and_does_not_roll() -> void:
-	var b := BehaviourFormation.new(_profile())
+	var pilot := _member()
 	var leader := _contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, Vector3.ZERO, Vector3.FORWARD,
 			Vector3(1.0, 1.0, 0.0).normalized())
 	# 400 m to the right of the slot, at rest: it has to go left.
-	var ctx: AiContext = _ctx(Formation.new().offset(1) + Vector3(400.0, 0.0, 0.0), Vector3.ZERO, [leader])
-	var cmd: PilotCommand = b.think(ctx, DT)
+	var cmd: PilotCommand = _think(pilot, Formation.new().offset(1) + Vector3(400.0, 0.0, 0.0), Vector3.ZERO, [leader])
 	assert_lt(cmd.flight.rot.y, 0.0, "yaws left toward the slot")
 	assert_eq(cmd.flight.rot.z, 0.0, "no roll until it is close")
 	# Overshot: 400 m ahead of the slot at the leader's speed, it slows with the retros rather than flipping round.
 	var v_l := Vector3(0.0, 0.0, -100.0)
 	var moving := _contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, v_l)
-	var ahead: AiContext = _ctx(Formation.new().offset(1) + Vector3(0.0, 0.0, -400.0), v_l, [moving])
-	var braking: PilotCommand = b.think(ahead, DT)
+	var braking: PilotCommand = _think(pilot, Formation.new().offset(1) + Vector3(0.0, 0.0, -400.0), v_l, [moving])
 	assert_almost_eq(braking.flight.rot.length(), 0.0, 1e-6, "keeps its nose along its travel")
 	assert_gt(braking.flight.retro_left, 0.0, "and brakes")
 
 
 func test_out_of_sight_it_flies_to_the_leaders_position_on_the_link() -> void:
-	var b := BehaviourFormation.new(_profile())
-	var ctx: AiContext = _ctx(Vector3.ZERO, Vector3.ZERO, [])
-	ctx.leader_link_position = UniversePos.new(0.0, 0.0, -9000.0)
-	ctx.leader_link_velocity = Vector3(0.0, 0.0, -100.0)
-	b.think(ctx, DT)
-	var v: Vector3 = b.desired_velocity
+	var pilot := _member()
+	pilot.context.leader_link_position = UniversePos.new(0.0, 0.0, -9000.0)
+	pilot.context.leader_link_velocity = Vector3(0.0, 0.0, -100.0)
+	_think(pilot, Vector3.ZERO, Vector3.ZERO, [])
+	var v: Vector3 = pilot.desired_velocity
 	assert_gt(v.normalized().dot(Vector3.FORWARD), 0.999, "toward the leader 9 km ahead: %s" % v)
-	assert_almost_eq(v.length(), 100.0 + _profile().cruise_mps + BehaviourFormation.FAR_EXTRA_MPS, 1e-3,
+	assert_almost_eq(v.length(), 100.0 + _profile().cruise_mps + FAR_EXTRA_MPS, 1e-3,
 			"its velocity plus the far closure")
 
 
 func test_the_pilot_forwards_the_formation_wish_to_the_driver() -> void:
 	var pilot := AiPilot.new(_profile(), 1)
-	pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+	pilot.add_behaviour(AiBehaviour.new(&"formation"))
 	pilot.context.leader_id = 30
 	pilot.context.has_slot = true
 	pilot.context.slot_offset = Formation.new().offset(1)
@@ -404,7 +416,7 @@ func test_the_pilot_forwards_the_formation_wish_to_the_driver() -> void:
 	p.position = Vector3(-40.0, 0.0, 300.0)
 	p.velocity = v_l
 	p.contacts = [_contact(30, Factions.Relation.FRIENDLY, Vector3.ZERO, v_l)] as Array[Contact]
-	pilot.think(p, DT)
+	_native.think(pilot, p, DT)
 	assert_eq(pilot.current.id, &"formation")
 	assert_true(pilot.has_desired_velocity)
 	assert_gt((pilot.desired_velocity - v_l).dot(Vector3.FORWARD), 0.0, "closing on the slot ahead")

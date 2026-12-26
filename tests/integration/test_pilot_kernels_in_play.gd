@@ -2,13 +2,12 @@ extends GutTest
 ## The pilot kernels on the core's rows (M4-T16, architecture §17.13): with the core on, a ship's perception carries the
 ## native kernels, the core rows of its contacts and statics (in the lists' order) and its relation to every faction of the
 ## core's table, and `AvoidanceMath.filter_seen` and `FireLane.clear_seen` answer through the kernels exactly as in
-## the recording of the GDScript reference's answers from the same contacts (taken before M4-T42 removed it). `AiContext.refresh` stays on its GDScript split (faster than the
-## kernel's marshalling; the kernel waits for T17). A scan stops handing out the kernels as soon as the core's rows change
-## after it was taken (a resync or a rebase in the same frame). A seeded fight of AI fighters flies as in the
-## native recording. Seeded crowds of ships, capitals, props, rocks and mines of four sides; real AI ships for
-## the driver and the fight.
+## the recording of the GDScript reference's answers from the same contacts (taken before M4-T42 removed it). A scan stops handing out the kernels as soon as the core's rows change
+## after it was taken (a resync or a rebase in the same frame). Seeded crowds of ships, capitals, props, rocks and mines of
+## four sides; real ships for the driver.
 
 const SIDES: Array[StringName] = [Factions.RAIDERS, Factions.EARTH_ALLIANCE, Factions.NEUTRAL, &"drifters"]
+const FIXTURE: String = "pilot_kernels_in_play"
 const RAIDER_SPEC: String = "res://assets/ships/raider_delta_v.tres"
 const SETTINGS: Array[StringName] = []
 
@@ -172,8 +171,7 @@ func test_the_facades_answer_from_the_core_as_recorded() -> void:
 
 
 # Asks each facade through the kernels on the core's rows (into `answers`, `[v_des, urgent, four lane verdicts]` a query)
-# and off them, over the same lists loaded as rows of their own (`PilotRows`, M4-T42), which must agree; and the context
-# lists on the rows and off them.
+# and off them, over the same lists loaded as rows of their own (`PilotRows`, M4-T42), which must agree.
 func _ask_both(p: Perception, rng: RandomNumberGenerator, label: String, differences: PackedStringArray,
 		answers: Array) -> void:
 	var radius: float = rng.randf_range(5.0, 20.0)
@@ -202,20 +200,8 @@ func _ask_both(p: Perception, rng: RandomNumberGenerator, label: String, differe
 		if FireLane.clear_seen(off, aim, range_m, target_id) != answer.back():
 			differences.append("%s: the lane off the rows differs (shot %d)" % [label, shot])
 	answers.append(answer)
-	var leader_id: int = p.contacts[rng.randi_range(0, p.contacts.size() - 1)].id if not p.contacts.is_empty() else 0
-	var a := AiContext.new()
-	a.leader_id = leader_id
-	a.refresh(p)
-	var bare := Perception.new()
-	bare.position = p.position
-	bare.self_id = p.self_id
-	bare.contacts = p.contacts
-	var b := AiContext.new()
-	b.leader_id = leader_id
-	b.refresh(bare)
-	if a.hostiles != b.hostiles or a.hostile_offsets != b.hostile_offsets or a.hostile_ranges != b.hostile_ranges \
-			or a.friendly_ids != b.friendly_ids or a.leader != b.leader:
-		differences.append("%s: the context lists differ" % label)
+	if not p.contacts.is_empty():
+		rng.randi_range(0, p.contacts.size() - 1)  # the recording was made with one more draw a query
 
 
 func _ai_ship(display_name: String, faction: StringName, at: Vector3) -> Combatant:
@@ -245,35 +231,6 @@ func test_the_driver_perceives_on_the_rows_with_the_core_and_without_them_off_it
 	assert_eq(p.relation_row.size(), SimCore.for_tree(get_tree()).core.factions().size(), "a relation for every faction of the core")
 
 
-func test_refresh_stays_on_the_gdscript_split_even_on_the_rows() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1611
-	_crowd(rng, 40, 0)
-	var sim: SimCore = SimCore.attach(world)
-	sim.sync_now()
-	var scan: ContactScan = ContactScan.shared(get_tree())
-	var p := Perception.new()
-	p.faction = Factions.EARTH_ALLIANCE
-	p.contacts = scan.contacts_for(0, Vector3.ZERO, p.faction)
-	p.contact_rows = scan.picked_rows
-	p.relation_row = scan.relation_row(p.faction)
-	# Kernels over no rows at all: were refresh to ask them, it would find nobody.
-	var empty: Object = NativeLib.instantiate(ContactScan.PILOT_CLASS)
-	empty.load(PackedInt64Array(), PackedVector3Array(), PackedVector3Array(), PackedFloat64Array(), PackedByteArray(),
-			PackedInt32Array(), PackedByteArray())
-	p.kernels = empty
-	assert_true(p.on_rows(), "the perception looks on the rows")
-	var ctx := AiContext.new()
-	ctx.refresh(p)
-	var bare := Perception.new()
-	bare.contacts = p.contacts
-	var reference := AiContext.new()
-	reference.refresh(bare)
-	assert_false(reference.hostiles.is_empty(), "the crowd holds hostile ships")
-	assert_eq(ctx.hostiles, reference.hostiles, "refresh splits the contacts in GDScript, never through the kernels")
-	assert_eq(ctx.friendly_ids, reference.friendly_ids, "the friendly ids too")
-
-
 func test_a_same_frame_resync_or_rebase_stops_the_kernels_for_that_tick() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1612
@@ -295,93 +252,3 @@ func test_a_same_frame_resync_or_rebase_stops_the_kernels_for_that_tick() -> voi
 	p.contact_rows = fresh.picked_rows
 	p.kernels = fresh.pilot_kernels()
 	assert_false(p.on_rows(), "so a perception built then answers in GDScript")
-
-
-const FIXTURE: String = "pilot_kernels_in_play"
-const FIGHT_SPEC: String = "res://assets/ships/starfury_aurora.tres"
-const FIGHT_TICKS: int = 480
-
-
-func test_a_seeded_fight_flies_as_in_the_native_recording() -> void:
-	# The fight is held to the native recording (first taken on the GDScript avoidance and fire lane, M4-T37; those went in
-	# M4-T42, and the Godot 4.8 re-record made it a native snapshot).
-	var recorded: Variant = ParityFixture.stored(FIXTURE, "fight_without_kernels")
-	var with_kernels: Dictionary = await _fight()
-	gut.p("fight: %d kernel ticks, %d dodging ship-ticks, %d firing ship-ticks" % [with_kernels["kernel_ticks"],
-			with_kernels["avoiding"], with_kernels["fired"]])
-	assert_gt(int(with_kernels["kernel_ticks"]), FIGHT_TICKS / 2, "the kernels answered in the run with the core")
-	assert_gt(int(with_kernels["avoiding"]), 0, "the fighters dodged each other")
-	assert_gt(int(with_kernels["fired"]), 0, "and fired (the lane was asked)")
-	var a: PackedStringArray = with_kernels["lines"]
-	if not ParityFixture.exact():
-		# Windows mode (M9-T05): the fighters fly on Jolt, so the fight is held to a second run of itself.
-		var again: PackedStringArray = (await _fight())["lines"]
-		assert_eq(again.size(), a.size(), "Windows mode: a second fight logs as many lines")
-		assert_eq(ParityFixture.digest(again), ParityFixture.digest(a), "Windows mode: and flies the same, bit for bit")
-		return
-	assert_not_null(recorded, "the fight was recorded")
-	assert_eq(ParityFixture.encode({"lines": ParityFixture.digest(a), "count": a.size()}), recorded,
-			"every fighter flies as in the native recording")
-
-
-# Eight AI fighters of two sides in four head-on duels, in a space of their own, for `FIGHT_TICKS` ticks, with the core on.
-# Returns every fighter's pose, motion, hull and dodge state every 20 ticks.
-func _fight() -> Dictionary:
-	Factions.reset()
-	ContactScan.invalidate()
-	# Start at a tick boundary: ships spawned from idle time (as after another test file's last await) would not tick before
-	# the loop's first `physics_frame`, and the two fights' digests would be one tick apart.
-	await get_tree().physics_frame
-	if is_instance_valid(world):
-		world.free()  # the fight's own world is the tree's one world (M4-T42)
-	var space := SubViewport.new()
-	space.own_world_3d = true
-	space.world_3d = World3D.new()
-	add_child(space)
-	var fight_world := WorldFrame.new()
-	fight_world.name = "World"
-	space.add_child(fight_world)
-	var bolts := Node3D.new()
-	bolts.name = "Projectiles"
-	fight_world.add_child(bolts)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1613
-	var ships: Array[Combatant] = []
-	var brains: Array[AttackBrain] = []
-	# Four head-on duels side by side, 60 m apart: each pilot closes, aims and fires across its neighbours' lanes.
-	for i: int in 8:
-		var lane_x: float = 60.0 * float(i / 2) + rng.randf_range(-20.0, 20.0)
-		var side: float = 1.0 if i % 2 == 0 else -1.0
-		var at := Vector3(lane_x, rng.randf_range(-15.0, 15.0), side * 400.0)
-		var c: Combatant = ShipAssembly.build(load(FIGHT_SPEC) as ShipSpec, fight_world, bolts, {
-			ShipAssembly.OPT_FACTION: Factions.EARTH_ALLIANCE if i % 2 == 0 else Factions.RAIDERS,
-			ShipAssembly.OPT_DISPLAY_NAME: "F%d" % i, ShipAssembly.OPT_FORCE_ASSIST: true, ShipAssembly.OPT_AI: true})
-		fight_world.spawn(c.ship, fight_world.to_universe(at), Basis.looking_at(Vector3(0.0, 0.0, -side), Vector3.UP))
-		c.ship.linear_velocity = Vector3(0.0, 0.0, -side * rng.randf_range(30.0, 60.0))
-		var brain := AttackBrain.new(load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics, 100 + i)
-		c.driver.brain = brain
-		brains.append(brain)
-		ships.append(c)
-	var lines := PackedStringArray()
-	var kernel_ticks: int = 0
-	var avoiding: int = 0
-	var fired: int = 0
-	for tick: int in FIGHT_TICKS:
-		await get_tree().physics_frame
-		var scan: ContactScan = ContactScan.shared(get_tree())
-		if scan != null and scan.pilot_kernels() != null:
-			kernel_ticks += 1
-		for c: Combatant in ships:
-			avoiding += 1 if c.driver.avoiding else 0
-		for brain: AttackBrain in brains:
-			fired += 1 if brain.firing else 0
-		if tick % 20 == 19:
-			for c: Combatant in ships:
-				var s: Ship = c.ship
-				lines.append("t%d %s p %s v %s w %s hp %.4f dodge %s %s" % [tick, c.display_name, var_to_bytes(s.global_position).hex_encode(),
-						var_to_bytes(s.linear_velocity).hex_encode(), var_to_bytes(s.angular_velocity).hex_encode(),
-						c.damageable.hull.hp, c.driver.avoiding, c.driver.avoiding_urgent])
-	space.queue_free()
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	return {"lines": lines, "kernel_ticks": kernel_ticks, "avoiding": avoiding, "fired": fired}

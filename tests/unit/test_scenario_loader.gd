@@ -266,7 +266,12 @@ func test_wave_errors_name_the_json_path() -> void:
 		[_sandbox_with({"waves": [_wave_data({"velocity": "fast"})]}), "waves[0].spawns[0]: velocity must be [x, y, z]"],
 		[_sandbox_with({"waves": [_wave_data({"at_s": -1})]}), "waves[0].spawns[0]: at_s"],
 		[_sandbox_with({"waves": [_wave_data({"behaviour": {"type": "dance"}})]}), "waves[0].spawns[0]: behaviour.type must be one of"],
-		[_sandbox_with({"waves": [_wave_data({"behaviour": {"type": "patrol", "waypoints": [[0, 0, 0]]}})]}), "waves[0].spawns[0]: behaviour.waypoints"],
+		[_sandbox_with({"waves": [_wave_data({"behaviour": {"type": "ai", "profile": "raider", "patrol": {"waypoints": [[0, 0, 0]]}}})]}),
+				"waves[0].spawns[0]: behaviour.patrol.waypoints"],
+		[_sandbox_with({"waves": [_wave_data({"behaviour": {"type": "attack"}})]}), "waves[0].spawns[0]: behaviour.type 'attack' is gone"],
+		[_sandbox_with({"waves": [_wave_data({"behaviour": {"type": "patrol", "waypoints": [[0, 0, 0], [0, 0, 9]]}})]}),
+				"waves[0].spawns[0]: behaviour.type 'patrol' is gone"],
+		[_sandbox_with({"waves": [_wave_data({"behaviour": {"type": "aggro"}})]}), "waves[0].spawns[0]: behaviour.type 'aggro' is gone"],
 		[_sandbox_with({"waves": [_wave_data(), _wave_data()], "loop": {"from_wave": 5}}), "loop.from_wave 5 is beyond the 2 waves"],
 	]
 	for case: Array in cases:

@@ -311,7 +311,7 @@ func test_an_objective_shows_its_text_and_its_actors_wireframe() -> void:
 
 func test_a_raider_after_the_pilot_is_flagged() -> void:
 	main.combatant.damageable.invulnerable = true
-	var hunter: Combatant = _raider("RAIDER 1", 900.0, AttackBrain.new())
+	var hunter: Combatant = _raider("RAIDER 1", 900.0, AiPilot.new(AiProfile.load_named(&"raider"), 1))
 	var idler: Combatant = _raider("RAIDER 2", 1900.0)
 	await _ticks(40)
 	assert_eq(hunter.ship.targeting.selected_id(), main.combatant.targetable.get_instance_id(), "the hunter is on the pilot")

@@ -209,7 +209,7 @@ func _lead(wing: Wing, ship: Combatant) -> void:
 		pilot.context.clear_wing()
 		WingFit.give_rally(pilot)
 		if wing.flight > 0 and pilot.behaviour(&"formation") == null:
-			pilot.add_behaviour(BehaviourFormation.new(pilot.profile))  # a flight's lead forms on its squadron's (M8-T19)
+			pilot.add_behaviour(AiBehaviour.new(&"formation"))  # a flight's lead forms on its squadron's (M8-T19)
 	wing.leader = ship
 	WingFit.paint(wing, ship, 1 if wing.flight == 0 else WingFit.wing_number(wing, ship.display_name, wing.first_number), pool)
 	if old != null and old != ship and not old.is_player and old.damageable != null and old.damageable.is_active():
@@ -354,7 +354,7 @@ func add_member(wing: Wing, member: Combatant, slot: int = -1) -> int:
 		return -1
 	WingFit.paint(wing, member, WingFit.wing_number(wing, member.display_name, at + wing.first_number), pool)
 	if pilot.behaviour(&"formation") == null:
-		pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+		pilot.add_behaviour(AiBehaviour.new(&"formation"))
 	WingFit.give_rally(pilot)
 	refresh(wing)
 	return at

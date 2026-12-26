@@ -178,7 +178,6 @@ func test_spawns_and_the_console_set_skill_and_aggression() -> void:
 	assert_true(result.ok, str(result.lines))
 	assert_eq(pilot.temperament.skill, 0.2)
 	assert_almost_eq(pilot.profile.aim_error_deg, pilot.base_profile.aim_error_deg * 2.5, 1e-9, "retuned: the rookie's aim")
-	assert_almost_eq((pilot.behaviour(&"attack") as BehaviourAttack).aim_error_rad, deg_to_rad(pilot.profile.aim_error_deg), 1e-9)
 	assert_true(_exec("ai %s aggression 0.3" % raider.display_name).ok)
 	assert_eq(pilot.temperament.aggression, 0.3)
 	assert_false(_exec("ai %s aggression berserk" % raider.display_name).ok)

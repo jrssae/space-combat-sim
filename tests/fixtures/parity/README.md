@@ -428,3 +428,7 @@ the twins did. Per pilot it keeps how many thinks each behavior had in control a
 combat command, the wanted target, the dodge, the wish and the scores), so a difference names the pilot and the second it
 began in. The native brains gave the same bits in the run that recorded it. To record from the twins again, check out that
 commit; on a later one a recorder run stores the native thinks, so do it only on purpose and say so in the commit.
+
+**The GDScript pilots gone**: `pilot_kernels_in_play.json` lost its `fight_without_kernels` entry, the seeded fight of eight
+GDScript attack brains, with the test that flew it (there is no such brain to fly). Its `facades` entry and every other
+recording are byte for byte as they were.

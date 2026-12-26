@@ -81,8 +81,8 @@ func _reverse(speed: float, axis: Vector3, overlap: bool) -> void:
 				Formation.slot_point(Vector3.ZERO, heading, Vector3.UP, offset), {"type": "ai", "profile": "ally_starfury"},
 				80 + k, false, basis)
 		var pilot: AiPilot = c.driver.brain as AiPilot
-		pilot.add_behaviour(BehaviourFormation.new(pilot.profile))  # as `WingDirector.add_member` briefs a wingman
-		pilot.add_behaviour(BehaviourRally.new(pilot.profile))
+		pilot.add_behaviour(AiBehaviour.new(&"formation"))  # as `WingDirector.add_member` briefs a wingman
+		pilot.add_behaviour(AiBehaviour.new(&"rally"))
 		callsigns[c.ship.get_instance_id()] = c.display_name
 		var callsign: String = c.display_name
 		c.damageable.hit_taken.connect(func(info: HitInfo) -> void:

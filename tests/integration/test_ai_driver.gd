@@ -16,6 +16,10 @@ var player: Combatant
 class ScriptedBrain extends PilotBrain:
 	var seen: Array[Perception] = []
 	var command_for_tick: Callable = Callable()
+	var resets: int = 0
+
+	func reset() -> void:
+		resets += 1
 
 	func think(p: Perception, _dt: float) -> PilotCommand:
 		seen.append(p)
@@ -145,7 +149,6 @@ func test_the_perception_is_fresh_and_complete() -> void:
 	assert_eq(p.weapon_lifetime_s, 4.0)
 	assert_almost_eq(p.capability.a_main, 25.0, 1e-3, "2 x 250 kN / 20 000 kg")
 	assert_eq(p.frame_origin.system_id, &"local")
-	assert_null(p.target, "nothing selected yet")
 
 
 func test_waypoints_survive_a_rebase_through_the_perception() -> void:
@@ -162,20 +165,6 @@ func test_the_driver_keeps_the_ships_targeting_on_the_nearest_hostile() -> void:
 	raider.driver.brain = brain
 	raider.driver.step(DT)
 	assert_eq(raider.ship.targeting.selected_name(), "PLAYER", "the hostile, not the nearer buoy")
-	var p: Perception = brain.seen[0]
-	assert_not_null(p.target)
-	assert_true(p.target_hostile)
-	assert_almost_eq(p.target.position, player.ship.global_position, Vector3.ONE * 1e-3)
-	assert_almost_eq(p.target.velocity, Vector3.ZERO, Vector3.ONE * 1e-6)
-
-
-func test_the_perceived_target_is_current_not_last_ticks() -> void:
-	var brain := ScriptedBrain.new()
-	raider.driver.brain = brain
-	raider.driver.step(DT)
-	player.ship.global_position += Vector3(0.0, 0.0, -50.0)  # moved since the targeting list was last gathered
-	raider.driver.step(DT)
-	assert_almost_eq(brain.seen[1].target.position, player.ship.global_position, Vector3.ONE * 1e-3)
 
 
 func test_the_driver_retargets_when_the_selection_disappears() -> void:
@@ -186,7 +175,6 @@ func test_the_driver_retargets_when_the_selection_disappears() -> void:
 	player.ship.visible = false  # the player's ship is gone from play
 	raider.driver.step(DT)
 	assert_false(raider.ship.targeting.system.has_selection())
-	assert_null(brain.seen[1].target)
 	player.ship.visible = true
 	raider.driver.step(DT)
 	assert_eq(raider.ship.targeting.selected_name(), "PLAYER", "and picks it up again")
@@ -211,10 +199,10 @@ func test_select_nearest_hostile_clears_with_only_neutrals_around() -> void:
 
 
 func test_setting_a_brain_resets_it() -> void:
-	var brain := AttackBrain.new(null, 3)
-	brain.state = AttackBrain.State.EXTEND
+	var brain := ScriptedBrain.new()
+	assert_eq(brain.resets, 0)
 	raider.driver.brain = brain
-	assert_eq(brain.state, AttackBrain.State.APPROACH)
+	assert_eq(brain.resets, 1)
 
 
 func test_an_idle_raider_coasts_at_constant_velocity() -> void:
@@ -262,10 +250,8 @@ func test_the_perception_carries_the_last_hit_and_its_own_target_id() -> void:
 ## A brain that wants a given target selected.
 class WantsBrain extends PilotBrain:
 	var want: int = 0
-	var seen: Array[Perception] = []
 
-	func think(p: Perception, _dt: float) -> PilotCommand:
-		seen.append(p)
+	func think(_p: Perception, _dt: float) -> PilotCommand:
 		wanted_target_id = want
 		return PilotCommand.new()
 
@@ -284,7 +270,6 @@ func test_the_brains_wanted_target_is_selected_and_kept() -> void:
 	for i: int in 90:  # past the 0.5 s nearest-hostile refresh
 		raider.driver.step(DT)
 	assert_eq(raider.ship.targeting.selected_name(), "PLAYER", "the nearest-hostile rule leaves it alone")
-	assert_eq(brain.seen.back().target.id, brain.want, "and the brain perceives it as its target")
 	brain.want = 0
 	for i: int in 40:
 		raider.driver.step(DT)
@@ -302,7 +287,6 @@ func test_a_brain_that_wants_no_target_has_none_and_the_nearest_hostile_rule_sta
 	for i: int in 90:  # past the 0.5 s nearest-hostile refresh
 		raider.driver.step(DT)
 	assert_false(raider.ship.targeting.system.has_selection(), "and the nearest-hostile rule does not pick one again")
-	assert_null(brain.seen.back().target)
 
 
 func test_an_ai_pilot_attacks_the_hostile_through_the_driver() -> void:

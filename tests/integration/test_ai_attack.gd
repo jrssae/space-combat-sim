@@ -1,5 +1,5 @@
 extends GutTest
-## AC9, attack (M2-T07): a raider with an `AttackBrain` starting 2 km from a stationary drone fires within 20 s, lands at
+## AC9, attack (M2-T07): a raider flying the standard gun run, starting 2 km from a stationary drone fires within 20 s, lands at
 ## least one hit within 30 s and never closes under 100 m. Two runs with the same seed end within 1e-3 m of each other after
 ## 30 s. Runs the real raider in Jolt, the real `AiPilotDriver` and the real `HitResolver`; sim time is sped up with
 ## `Engine.time_scale`, so the 30 s take a few real seconds.
@@ -40,6 +40,15 @@ func after_each() -> void:
 	Engine.time_scale = _scale_backup
 
 
+## A pilot that does nothing but the standard gun run, with a steady aim.
+func _gun_run(seed_value: int) -> AiPilot:
+	var profile := AiProfile.new()
+	profile.tactics = load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics
+	profile.slashing = false
+	profile.aim_error_deg = 0.0
+	return AiPilot.new(profile, seed_value, [BehaviourAttack.new()])
+
+
 ## One 30 s attack run in a fresh world; returns the metrics.
 func _attack_run(seed_value: int) -> Dictionary:
 	# Godot reads the time scale once per main-loop iteration: both runs start in a fresh one, so no tick of either runs at the
@@ -71,8 +80,8 @@ func _attack_run(seed_value: int) -> Dictionary:
 		ShipAssembly.OPT_AI: true,
 	})
 	world.spawn(raider.ship, world.to_universe(Vector3(0.0, 0.0, -2000.0)), Basis.looking_at(Vector3.BACK, Vector3.UP))
-	var brain := AttackBrain.new(load(BrainFactory.DEFAULT_TACTICS_PATH) as RaiderTactics, seed_value)
-	raider.driver.brain = brain
+	var pilot: AiPilot = _gun_run(seed_value)
+	raider.driver.brain = pilot
 	var recorder := Recorder.new()
 	recorder.ship = raider.ship
 	add_child(recorder)
@@ -84,11 +93,11 @@ func _attack_run(seed_value: int) -> Dictionary:
 		await get_tree().physics_frame
 		var t: float = SimClock.now() - t0
 		result["min_range_m"] = minf(result["min_range_m"], raider.ship.global_position.distance_to(drone.global_position))
-		if brain.firing and result["first_fire_s"] < 0.0:
+		if (pilot.behaviour(&"attack") as BehaviourAttack).firing and result["first_fire_s"] < 0.0:
 			result["first_fire_s"] = t
 		if not hits.is_empty() and result["first_hit_s"] < 0.0:
 			result["first_hit_s"] = t
-		(result["states"] as Dictionary)[String(AttackBrain.STATE_NAMES[brain.state])] = true
+		(result["states"] as Dictionary)[String(pilot.describe()["state"])] = true
 	Engine.time_scale = 1.0
 	result["position"] = recorder.positions[ticks - 1]
 	result["velocity"] = recorder.velocities[ticks - 1]

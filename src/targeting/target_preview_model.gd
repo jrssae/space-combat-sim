@@ -59,10 +59,10 @@ static func closing_text(closing_mps: float) -> String:
 	return "%+.0f m/s" % (0.0 if absf(closing_mps) < 0.5 else closing_mps)
 
 
-## Whether a pilot doing `behaviour` (in `state`) is attacking the target it has selected. A ship that merely has the pilot
+## Whether a pilot doing `behaviour` is attacking the target it has selected. A ship that merely has the pilot
 ## selected (an idle one, one running away) is not.
-static func is_attacking(behaviour: String, state: String = "") -> bool:
-	return ATTACK_BEHAVIOURS.has(behaviour) or (behaviour == "aggro" and state.begins_with("attack"))
+static func is_attacking(behaviour: String) -> bool:
+	return ATTACK_BEHAVIOURS.has(behaviour)
 
 
 ## What the pilot reads for each hull (its asset id): the ship catalogue's `name`s and the props'. An unlisted one reads as its id.

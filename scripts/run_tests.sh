@@ -435,12 +435,12 @@ reject_text "${log}" "[console] error:" || smoke_status=1
 reject_text "${log}" "ERROR:" || smoke_status=1
 
 echo "== Console smoke run: an attacking raider on the real main scene"
-# M2-T07 / AC9: an attack raider 2 km out flies its gun run (the brain's state is readable) and lands hits on the player.
+# M2-T07 / AC9: a raider 2 km out flies its gun run (the brain's state is readable) and lands hits on the player.
 # `wave stop` first, and `despawn all` parks the sandbox's wingmen (M3-T10): their guns would take the raider (and its brain)
 # out of the test.
 log="${REPORTS}/console_attack.log"
 main_run "${log}" 240 0 "attack" -- --console-strict \
-    --console-exec='wait 30; wave stop; god on; despawn all; spawn raider attack 2000; set targeting.selected "RAIDER 1"; wait 1200; get raiders.selected_brain; get combat.hits; quit' \
+    --console-exec='wait 30; wave stop; god on; despawn all; spawn raider ai 2000; set targeting.selected "RAIDER 1"; wait 1200; get raiders.selected_brain; get combat.hits; quit' \
     || smoke_status=1
 expect_text "${log}" "behaviour: attack" || smoke_status=1
 expect_text "${log}" "[console] combat.hits = " || smoke_status=1
@@ -485,7 +485,7 @@ expect_line "${log}" "[console] debris.free_sets = 2" || smoke_status=1
 reject_text "${log}" "[console] error:" || smoke_status=1
 reject_text "${log}" "ERROR:" || smoke_status=1
 
-echo "== Console smoke run: spawn ally with a raider behaviour must exit 1"
+echo "== Console smoke run: spawn with a behaviour that is gone must exit 1"
 log="${REPORTS}/console_allies_strict.log"
 main_run "${log}" 180 1 "bad ally behaviour" -- --console-strict \
     --console-exec='wait 30; spawn ally attack 500; quit 0' \

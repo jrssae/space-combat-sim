@@ -211,7 +211,7 @@ func joined(index: int, key: int, combatant: Combatant) -> void:
 	if index < 0 or index >= list.size() or pilot == null:
 		return
 	if pilot.behaviour(&"formation") == null:
-		pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+		pilot.add_behaviour(AiBehaviour.new(&"formation"))
 	WingFit.give_rally(pilot)
 	list[index].join(key, combatant)
 
@@ -540,7 +540,7 @@ static func tell_place(combatant: Combatant, carrier: CapitalBody, place: Vector
 	if pilot == null or carrier.targetable == null:
 		return
 	if pilot.behaviour(&"formation") == null:
-		pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+		pilot.add_behaviour(AiBehaviour.new(&"formation"))
 	WingFit.give_rally(pilot)
 	var rules: FlightRules = FlightRules.shared()
 	var ctx: AiContext = pilot.context

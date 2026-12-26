@@ -340,7 +340,8 @@ func test_the_ai_hears_the_station_out_to_about_1000_km() -> void:
 		await _ticks(2)
 		ContactScan.invalidate()
 		var heard := PackedStringArray()
-		for contact: Contact in raider.driver.perceive().broadcasts:
+		for contact: Contact in ContactScan.shared_broadcasts().broadcasts_for(raider.ship.get_instance_id(),
+				raider.ship.global_position, raider.faction):
 			heard.append(contact.name)
 		if bool(row[1]):
 			assert_has(heard, Station.DISPLAY_NAME, "a raider %.0f km out hears the station" % (float(row[0]) / 1000.0))

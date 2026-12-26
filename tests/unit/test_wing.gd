@@ -446,18 +446,6 @@ func _shape_of_newcomers(wing: Wing) -> Vector3i:
 	return _sorted_arms(built)
 
 
-func _ctx(order: AiContext.Order, hull: float, contacts: Array[Contact]) -> AiContext:
-	var p := Perception.new()
-	p.faction = Factions.EARTH_ALLIANCE
-	p.hull_fraction = hull
-	p.contacts = contacts
-	p.self_id = 1
-	var ctx := AiContext.new()
-	ctx.order = order
-	ctx.refresh(p)
-	return ctx
-
-
 func _raider() -> Contact:
 	var c := Contact.new()
 	c.id = 20
@@ -468,20 +456,34 @@ func _raider() -> Contact:
 	return c
 
 
-func test_form_on_me_allows_no_retreat_but_still_an_evasion() -> void:
+# A pilot under `order` after one think at `hull` with `contacts` in sight, hit a moment ago (`hit`).
+func _pilot(order: AiContext.Order, hull: float, contacts: Array[Contact], leader_target_id: int = 0, hit: bool = false) -> AiPilot:
 	var profile := AiProfile.new()
 	profile.retreat_below = 0.25
-	var retreat := BehaviourRetreat.new(profile)
-	assert_gt(retreat.score(_ctx(AiContext.Order.COVER_ME, 0.1, [_raider()])), 0.0, "cover me: a hurt ship retreats")
-	var form: AiContext = _ctx(AiContext.Order.FORM_ON_ME, 0.1, [_raider()])
-	assert_eq(retreat.score(form), 0.0, "form on me: formation only")
-	assert_false(form.may_retreat())
-	form.perception.last_hit_s = form.perception.now_s
-	assert_gt(BehaviourEvade.new(1).score(form), 0.0, "evade is still allowed")
+	var pilot := AiPilot.new(profile, 1)
+	pilot.context.order = order
+	pilot.context.leader_target_id = leader_target_id
+	var p := Perception.new()
+	p.faction = Factions.EARTH_ALLIANCE
+	p.hull_fraction = hull
+	p.contacts = contacts
+	p.self_id = 1
+	if hit:
+		p.last_hit_s = p.now_s
+	NativeThink.new().think(pilot, p, 1.0 / 60.0)
+	return pilot
+
+
+func test_form_on_me_allows_no_retreat_but_still_an_evasion() -> void:
+	assert_gt(_pilot(AiContext.Order.COVER_ME, 0.1, [_raider()]).raw_score_of(&"retreat"), 0.0, "cover me: a hurt ship retreats")
+	var form: AiPilot = _pilot(AiContext.Order.FORM_ON_ME, 0.1, [_raider()], 0, true)
+	assert_eq(form.raw_score_of(&"retreat"), 0.0, "form on me: formation only")
+	assert_gt(form.raw_score_of(&"evade"), 0.0, "evade is still allowed")
 
 
 func test_clear_wing_gives_the_pilot_back_its_own_orders() -> void:
-	var ctx: AiContext = _ctx(AiContext.Order.FORM_ON_ME, 1.0, [])
+	var ctx := AiContext.new()
+	ctx.order = AiContext.Order.FORM_ON_ME
 	ctx.leader_id = 30
 	ctx.leader_target_id = 20
 	ctx.engage_radius_m = 500.0
@@ -499,15 +501,13 @@ func test_clear_wing_gives_the_pilot_back_its_own_orders() -> void:
 	assert_eq(ctx.leader_link_velocity, Vector3.ZERO)
 
 
-func test_has_attackable_follows_the_order_gate() -> void:
+func test_an_attack_follows_the_order_gate() -> void:
 	var raider: Contact = _raider()
-	assert_true(_ctx(AiContext.Order.ENGAGE_AT_WILL, 1.0, [raider]).has_attackable())
-	assert_false(_ctx(AiContext.Order.ENGAGE_AT_WILL, 1.0, []).has_attackable(), "nothing in sight")
-	assert_false(_ctx(AiContext.Order.FORM_ON_ME, 1.0, [raider]).has_attackable())
-	var ordered: AiContext = _ctx(AiContext.Order.ATTACK_MY_TARGET, 1.0, [raider])
-	assert_false(ordered.has_attackable(), "the leader has no target")
-	ordered.leader_target_id = 20
-	assert_true(ordered.has_attackable())
+	assert_gt(_pilot(AiContext.Order.ENGAGE_AT_WILL, 1.0, [raider]).raw_score_of(&"attack"), 0.0)
+	assert_eq(_pilot(AiContext.Order.ENGAGE_AT_WILL, 1.0, []).raw_score_of(&"attack"), 0.0, "nothing in sight")
+	assert_eq(_pilot(AiContext.Order.FORM_ON_ME, 1.0, [raider]).raw_score_of(&"attack"), 0.0)
+	assert_eq(_pilot(AiContext.Order.ATTACK_MY_TARGET, 1.0, [raider]).raw_score_of(&"attack"), 0.0, "the leader has no target")
+	assert_gt(_pilot(AiContext.Order.ATTACK_MY_TARGET, 1.0, [raider], 20).raw_score_of(&"attack"), 0.0)
 
 
 func test_a_downed_members_slot_stays_lost_until_someone_takes_it() -> void:

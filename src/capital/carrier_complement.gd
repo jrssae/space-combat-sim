@@ -269,7 +269,7 @@ func _man(count: int) -> void:
 		_crew.append(c)
 		var pilot: AiPilot = WingBriefing.pilot_of(c)
 		if pilot != null and pilot.behaviour(&"formation") == null:
-			pilot.add_behaviour(BehaviourFormation.new(pilot.profile))
+			pilot.add_behaviour(AiBehaviour.new(&"formation"))
 		_lost[c] = _on_lost.bind(c)
 		c.damageable.destroyed.connect(_lost[c] as Callable)
 

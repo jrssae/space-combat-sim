@@ -379,8 +379,8 @@ func test_a_fighter_steers_round_its_own_mine_and_flies_straight_over_an_enemy_o
 		var ship: Combatant = _ai_ship("RUNNER %d" % i, Factions.RAIDERS, mine + Vector3(0.0, 0.0, MINE_START_M),
 				Vector3(0.0, 0.0, -MINE_SPEED_MPS))
 		var ahead := Vector3(0.0, 0.0, -3000.0)
-		var made: Dictionary = BrainFactory.from_behaviour({"type": "patrol", "cruise_mps": MINE_SPEED_MPS,
-				"waypoints": [[ahead.x, ahead.y, ahead.z], [2.0 * ahead.x, 2.0 * ahead.y, 2.0 * ahead.z]]},
+		var made: Dictionary = BrainFactory.from_behaviour({"type": "ai", "profile": "raider", "patrol": {"cruise_mps": MINE_SPEED_MPS,
+				"waypoints": [[ahead.x, ahead.y, ahead.z], [2.0 * ahead.x, 2.0 * ahead.y, 2.0 * ahead.z]]}},
 				world.to_universe(ship.ship.global_position), i)
 		assert_true(made["ok"], made["error"])
 		ship.driver.brain = made["brain"]

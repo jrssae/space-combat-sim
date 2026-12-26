@@ -1,14 +1,18 @@
 class_name AiPilotCase
 extends GutTest
 ## The shared setup of the AiPilot tests: a profile with every behaviour weighted, a capability, and builders for a
-## perception, a contact and a tick of the pilot, so a test needs no ship and no physics.
+## perception, a contact and a tick of the pilot, so a test needs no ship and no physics. The thinks are the native brain's,
+## on the rows of a hand-built perception (`NativeThink`).
 
 const DT: float = 1.0 / 60.0
 
 var profile: AiProfile
+## The host this test's pilots think in.
+var native: NativeThink
 
 
 func before_each() -> void:
+	native = NativeThink.new()
 	profile = _profile({&"attack": 1.0, &"evade": 1.0, &"retreat": 1.0, &"idle": 1.0})
 
 
@@ -65,5 +69,28 @@ func _tick(pilot: AiPilot, p: Perception, seconds: float = DT) -> PilotCommand:
 	var cmd: PilotCommand = null
 	for i: int in maxi(1, roundi(seconds / DT)):
 		p.now_s += DT  # sim time runs: a new threat counts after the pilot's reaction time
-		cmd = pilot.think(p, DT)
+		cmd = _think(pilot, p)
 	return cmd
+
+
+## One think of `pilot` on `p` as it stands.
+func _think(pilot: AiPilot, p: Perception, dt: float = DT) -> PilotCommand:
+	return native.think(pilot, p, dt)
+
+
+## A pilot that has only these behaviours.
+func _pilot_of(behaviours: Array[AiBehaviour], seed_value: int = 1) -> AiPilot:
+	return AiPilot.new(profile, seed_value, behaviours)
+
+
+## `pilot`'s evade behaviour as its last think left it (read afresh every time: a held one keeps what it was read with).
+func _evasion(pilot: AiPilot) -> BehaviourEvade:
+	return pilot.behaviour(&"evade") as BehaviourEvade
+
+
+## What a pilot with only the behaviour `id` scores it, unweighted, after `seconds` of `p` (by default past the time a
+## regular pilot takes to notice a threat).
+func _raw_score(id: StringName, p: Perception, seconds: float = 0.5) -> float:
+	var pilot := _pilot_of([AiBehaviour.new(id)])
+	_tick(pilot, p, seconds)
+	return pilot.raw_score_of(id)

@@ -6,7 +6,7 @@ extends RefCounted
 ## hull but the shooter's), any ship that is not hostile. A friendly prop (a buoy or station of the shooter's faction)
 ## closes it like a friendly ship. The target itself never closes the lane, nor do hostiles (hitting one is fine) or
 ## other props (buoys: every bolt hits them whatever the setting, so the setting changes nothing about them).
-## `AttackBrain` asks before it holds the trigger; the check runs in both settings.
+## The native pilots ask their own copy of the rule before they hold the trigger; the check runs in both settings.
 ## The check runs in the native pilot kernels (M4-T16, architecture §17.13; `kernels::pilot::fire_lane`): over the core's
 ## rows when the perception is on them (`Perception.on_rows`), else over the contacts loaded as rows (`PilotRows`). The
 ## GDScript loop it matched went in M4-T42; its verdicts are recorded in `tests/fixtures/parity/pilot_kernels.json`.

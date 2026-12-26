@@ -3,12 +3,16 @@ extends GutTest
 ## nth fighter takes.
 
 
+## How near its slot a wingman lines up with its lead.
+const ALIGN_RANGE_M: float = 150.0
+
+
 func test_the_games_rules_are_flights_of_three_with_a_cohesion_distance() -> void:
 	var rules: FlightRules = FlightRules.from_file()
 	assert_eq(rules.size, 3, "a lead and two wingmen")
 	assert_eq(rules.wingmen(), 2)
 	assert_gt(rules.cohesion_m, rules.rejoined_m, "a wingman rejoins nearer than where it broke off")
-	assert_gt(rules.rejoined_m, BehaviourFormation.ALIGN_RANGE_M, "and is back before it is on its slot")
+	assert_gt(rules.rejoined_m, ALIGN_RANGE_M, "and is back before it is on its slot")
 	assert_lt(rules.cohesion_m, ContactScan.SENSOR_RANGE_M, "the lead is still in sight where the wingman breaks off")
 	assert_gt(rules.lead_spacing, 1.0, "the flights' leads form up wider apart than their wingmen")
 	assert_same(FlightRules.shared(), FlightRules.shared(), "read once")

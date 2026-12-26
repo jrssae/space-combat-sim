@@ -171,7 +171,6 @@ func test_a_patrolling_raider_stays_dark_on_its_run_in_and_lights_up_with_its_fi
 func test_a_raider_spawned_to_attack_is_lit_from_the_start() -> void:
 	await _start()
 	assert_true(_acquire({"type": "ai", "profile": "raider"}, Vector3(9000.0, 0.0, 0.0)).ship.running_lights, "an AI raider")
-	assert_true(_acquire({"type": "attack"}, Vector3(9500.0, 0.0, 0.0)).ship.running_lights, "an attack brain")
 
 
 func test_a_spawn_field_makes_any_ship_dark() -> void:

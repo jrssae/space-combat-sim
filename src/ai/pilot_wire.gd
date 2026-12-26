@@ -6,9 +6,6 @@ extends RefCounted
 
 const TIE_ORDER: Array[StringName] = [&"ram", &"retreat", &"evade", &"attack", &"guard", &"formation", &"rally", &"follow_path",
 		&"idle"]
-## The classes a native brain stands in for, by `TIE_ORDER` place; a subclass or a test's scripted behaviour keeps the GDScript path.
-const NATIVE_CLASSES: Array[StringName] = [&"BehaviourRam", &"BehaviourRetreat", &"BehaviourEvade", &"BehaviourAttack",
-		&"BehaviourGuard", &"BehaviourFormation", &"BehaviourRally", &"BehaviourFollowPath", &"BehaviourIdle"]
 
 var _had_wing: bool = false
 var _pushed_order: int = -1
@@ -150,34 +147,6 @@ func sync(host: Object, slot: int, c: AiContext, restart: Callable) -> void:
 			_pushed_route_loop = route.loop
 			_pushed_route_yield = route.yield_to_attack
 		_push_route(host, slot, route)
-
-
-## Whether `b` holds what the pilot, the wing and `attach` give a behaviour of its kind: the seeded ones carry the pilot's
-## `seed_value` under their label, idle the profile's hold, the station keepers the profile's cruise (the slot rebuilds them so).
-static func built_as_default(b: AiBehaviour, seed_value: int, profile: AiProfile) -> bool:
-	match b.id:
-		&"ram":
-			return (b as BehaviourRam)._seed == hash([seed_value, "ram"])
-		&"evade":
-			return (b as BehaviourEvade)._seed == hash([seed_value, "evade"])
-		&"attack":
-			return (b as BehaviourAttack)._seed == hash([seed_value, "attack"])
-		&"idle":
-			return (b as BehaviourIdle).hold == profile.idle_hold
-		&"guard":
-			return (b as BehaviourGuard).cruise_mps == profile.cruise_mps
-		&"formation":
-			return (b as BehaviourFormation).far_closure_mps == profile.cruise_mps + BehaviourFormation.FAR_EXTRA_MPS
-		&"rally":
-			return (b as BehaviourRally).closure_mps == profile.cruise_mps + BehaviourRally.EXTRA_MPS
-	return true
-
-
-## The `TIE_ORDER` place of a behaviour a native brain stands in for, by its class, or -1 for any other.
-static func native_kind_of(b: AiBehaviour) -> int:
-	var script: Script = b.get_script()
-	var kind: int = NATIVE_CLASSES.find(script.get_global_name()) if script != null else -1
-	return kind if kind >= 0 and b.id == TIE_ORDER[kind] else -1
 
 
 ## `AiProfile` as the host takes it: the nine weights by `TIE_ORDER`, then stickiness, emergency_margin, min_dwell_s,

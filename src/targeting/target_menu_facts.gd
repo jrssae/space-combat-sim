@@ -113,4 +113,4 @@ static func _attacks(ship: Ship, own_marker: Targetable) -> bool:
 	if ship.targeting.selected_id() != own_marker.get_instance_id():
 		return false
 	var doing: Dictionary = driver.brain.describe()
-	return TargetPreviewModel.is_attacking(str(doing.get("behaviour", "")), str(doing.get("state", "")))
+	return TargetPreviewModel.is_attacking(str(doing.get("behaviour", "")))

@@ -1,6 +1,6 @@
 extends TestSteps
 ## Broadcast contacts, the AI's half, and the pilot objective (M3-T17, Q21, AC25): every AI ship hears the same broadcasts at
-## the same ranges whatever its faction (a separate `Perception.broadcasts` list; `contacts`, which avoidance and the fire lane
+## the same ranges whatever its faction (a separate scan, `ContactScan.shared_broadcasts`; `contacts`, which avoidance and the fire lane
 ## read, stay the near 5 km scan), and a raider given a buoy as its objective (`ai <name> objective <target>`, or the spawn's
 ## `objective`) flies to it from 200 km and closes inside 2 km.
 
@@ -65,6 +65,13 @@ func _perceive(combatant: Combatant) -> Perception:
 	return combatant.driver.perceive()
 
 
+## What `combatant`'s pilot hears from beyond its sensors.
+func _heard(combatant: Combatant) -> Array[Contact]:
+	ContactScan.invalidate()
+	return ContactScan.shared_broadcasts().broadcasts_for(combatant.ship.get_instance_id(), combatant.ship.global_position,
+			combatant.faction)
+
+
 func test_every_ai_ship_hears_the_same_broadcasts_and_its_contacts_stay_near() -> void:
 	_place_buoy("NAV ALPHA", Vector3(0.0, 0.0, -FAR_BUOY_M))
 	var raider: Combatant = _ai_ship("RAIDER 9", ShipPool.DEFAULT_TYPE, Vector3(0.0, 0.0, -1000.0))
@@ -74,7 +81,8 @@ func test_every_ai_ship_hears_the_same_broadcasts_and_its_contacts_stay_near() -
 	await _ticks(2)
 	for who: Combatant in [raider, ally]:
 		var p: Perception = _perceive(who)
-		var heard: PackedStringArray = _names(p.broadcasts)
+		var broadcasts: Array[Contact] = _heard(who)
+		var heard: PackedStringArray = _names(broadcasts)
 		assert_has(heard, "NAV ALPHA", "%s hears the 900 km buoy" % who.display_name)
 		assert_has(heard, "ALPHA 7", "and the 90 km ally")
 		assert_does_not_have(heard, "ALPHA 8", "not the 110 km one")
@@ -83,9 +91,9 @@ func test_every_ai_ship_hears_the_same_broadcasts_and_its_contacts_stay_near() -
 		assert_has(near, "NAV BRAVO")
 		assert_does_not_have(near, "NAV ALPHA", "avoidance and the fire lane see only the near scan")
 		assert_does_not_have(near, "ALPHA 7")
-		var alliance: Contact = p.broadcasts[heard.find("ALPHA 7")]
+		var alliance: Contact = broadcasts[heard.find("ALPHA 7")]
 		assert_eq(alliance.relation, Factions.relation(who.faction, Factions.EARTH_ALLIANCE), "stamped with the hearer's relation")
-	var far_buoy: Contact = _perceive(raider).broadcasts[_names(_perceive(raider).broadcasts).find("NAV ALPHA")]
+	var far_buoy: Contact = _heard(raider)[_names(_heard(raider)).find("NAV ALPHA")]
 	assert_almost_eq(far_buoy.position.distance_to(raider.ship.global_position), FAR_BUOY_M - 1000.0, 2.0)
 
 

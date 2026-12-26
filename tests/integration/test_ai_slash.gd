@@ -1,5 +1,5 @@
 extends GutTest
-## AC26, the slashing pass in Jolt (M3-T18, Q19): a veteran Starfury on the `ally_starfury` profile flies the slashing pass and
+## AC26, the slashing pass in Jolt (M3-T18, Q19): a Starfury on the `ally_starfury` profile, its pilot a rookie (who slashes on every run), flies the slashing pass and
 ## chase against a straight-flying drone; the same pilot with the pass turned off (`AiProfile.slashing` false) flies the
 ## standard gun run on the same seed, 10 km away in the same world. Over 60 s the slashing pilot has the drone inside its fire
 ## gate (range, cone and miss distance, measured here from the ship's muzzles, nose and the intercept lead) at least 25 % longer,
@@ -10,6 +10,8 @@ const RAIDER_SPEC: String = "res://assets/ships/raider_delta_v.tres"
 const SPEED_UP: float = 2.0
 const RUN_S: float = 60.0
 const SEED: int = 1919
+## A pilot of this skill flies every run as a slashing pass.
+const ROOKIE_SKILL: float = 0.2
 const APART_M: float = 10000.0
 
 var _scale_backup: float = 1.0
@@ -39,19 +41,14 @@ func _ship(world: WorldFrame, projectiles: Node3D, spec_path: String, faction: S
 	return c
 
 
-## A veteran, balanced Starfury pilot 2 km behind a drone flying straight at 60 m/s; `slashing` false flies the standard run.
+## A rookie, balanced Starfury pilot 2 km behind a drone flying straight at 60 m/s; `slashing` false flies the standard run.
 func _setup(world: WorldFrame, projectiles: Node3D, at: Vector3, slashing: bool, tag: String) -> Dictionary:
 	var drone: Combatant = _ship(world, projectiles, RAIDER_SPEC, Factions.RAIDERS, "DRONE %s" % tag, at, Vector3(60.0, 0.0, 0.0))
 	var hunter: Combatant = _ship(world, projectiles, STARFURY_SPEC, Factions.EARTH_ALLIANCE, "ALPHA %s" % tag,
 			at + Vector3(0.0, 0.0, 2000.0), Vector3.ZERO)
 	var profile := (AiProfile.load_named(&"ally_starfury") as AiProfile).duplicate() as AiProfile
 	profile.slashing = slashing
-	var pilot := AiPilot.new(profile, SEED, [] as Array[AiBehaviour], AiTemperament.new(0.7, 0.5))
-	# Every run a slashing pass (a veteran flies 65 % of them) or, with slashing off, every run the standard one.
-	var attack := pilot.behaviour(&"attack") as BehaviourAttack
-	attack.slash_chance = 1.0 if slashing else 0.0
-	attack.close_pass_chance = 0.0
-	attack.reset()
+	var pilot := AiPilot.new(profile, SEED, [] as Array[AiBehaviour], AiTemperament.new(ROOKIE_SKILL, 0.5))
 	hunter.driver.brain = pilot
 	return {"drone": drone, "hunter": hunter, "pilot": pilot, "gate_s": 0.0, "closest_m": INF, "closest_at_s": -1.0,
 			"fire_times": [], "passed": false}
@@ -99,8 +96,6 @@ func test_the_slashing_pass_keeps_the_drone_in_the_gate_at_least_25_percent_long
 	world.add_child(projectiles)
 	var slashing: Dictionary = _setup(world, projectiles, Vector3(APART_M / 2.0, 0.0, 0.0), true, "S")
 	var standard: Dictionary = _setup(world, projectiles, Vector3(-APART_M / 2.0, 0.0, 0.0), false, "N")
-	assert_true(((slashing["pilot"] as AiPilot).behaviour(&"attack") as BehaviourAttack).uses_slash, "a veteran slashes")
-	assert_false(((standard["pilot"] as AiPilot).behaviour(&"attack") as BehaviourAttack).uses_slash, "turned off: the standard run")
 	(slashing["hunter"] as Combatant).cannon.shot_fired.connect(func(_i: int, _at: Vector3) -> void:  # on either bolt path (M4-T35)
 		(slashing["fire_times"] as Array).append(SimClock.now()))  # an Array: a reference, unlike a packed array
 	var t0: float = SimClock.now()
@@ -115,9 +110,11 @@ func test_the_slashing_pass_keeps_the_drone_in_the_gate_at_least_25_percent_long
 	while SimClock.now() - t0 < RUN_S:
 		await get_tree().physics_frame
 	Engine.time_scale = 1.0
-	var slash := ((slashing["pilot"] as AiPilot).behaviour(&"attack") as BehaviourAttack).slash
+	var slash := (slashing["pilot"] as AiPilot).behaviour(&"attack") as BehaviourAttack
+	assert_true(slash.uses_slash, "a rookie slashes")
+	assert_false(((standard["pilot"] as AiPilot).behaviour(&"attack") as BehaviourAttack).uses_slash, "turned off: the standard run")
 	gut.p("slashing: %.1f s in the gate (%d passes, %s); standard: %.1f s; first closest approach %.0f m at %.1f s" % [
-			slashing["gate_s"], slash.passes, slash.describe()["state"], standard["gate_s"], slashing["closest_m"],
+			slashing["gate_s"], slash.passes, (slashing["pilot"] as AiPilot).describe()["state"], standard["gate_s"], slashing["closest_m"],
 			float(slashing["closest_at_s"]) - t0])
 	assert_gt(float(standard["gate_s"]), 0.0, "the standard run gets on target too")
 	assert_gte(float(slashing["gate_s"]), 1.25 * float(standard["gate_s"]), "at least 25 % longer in the gate")
@@ -127,20 +124,41 @@ func test_the_slashing_pass_keeps_the_drone_in_the_gate_at_least_25_percent_long
 	assert_true(near, "it fired within 1 s of its first closest approach")
 
 
+## Whether `pilot` flies its first run on a hostile 2 km ahead as a slashing pass.
+func _slashes(native: NativeThink, pilot: AiPilot) -> bool:
+	var target := Contact.new()
+	target.id = 5
+	target.relation = Factions.Relation.HOSTILE
+	target.position = Vector3(0.0, 0.0, -2000.0)
+	target.is_ship = true
+	target.bounding_radius = 8.0
+	var p := Perception.new()
+	p.contacts = [target]
+	native.think(pilot, p, 1.0 / 60.0)
+	assert_eq(pilot.wanted_target_id, 5, "it goes for the hostile")
+	return (pilot.behaviour(&"attack") as BehaviourAttack).uses_slash
+
+
+func _attacker(profile_name: StringName, seed_value: int, skill: float) -> AiPilot:
+	return AiPilot.new(AiProfile.load_named(profile_name), seed_value, [BehaviourAttack.new()], AiTemperament.new(skill, 0.5))
+
+
 func test_every_skill_slashes_rookies_always_and_profiles_may_opt_out() -> void:
-	var rookie := AiPilot.new(AiProfile.load_named(&"raider"), 1, [] as Array[AiBehaviour], AiTemperament.new(0.2, 0.5))
-	assert_eq((rookie.behaviour(&"attack") as BehaviourAttack).slash_chance, 1.0, "a rookie always slashes")
-	var ace := AiPilot.new(AiProfile.load_named(&"raider"), 1, [] as Array[AiBehaviour], AiTemperament.new(0.95, 0.5))
-	assert_almost_eq((ace.behaviour(&"attack") as BehaviourAttack).slash_chance, 0.5, 1e-9, "an ace half its runs")
-	for profile_name: StringName in [&"instructor", &"civilian"]:
-		var opted := AiPilot.new(AiProfile.load_named(profile_name), 1, [] as Array[AiBehaviour], AiTemperament.new(0.2, 1.0))
-		assert_eq((opted.behaviour(&"attack") as BehaviourAttack).slash_chance, 0.0, "%s never slashes" % profile_name)
-	# Runs are rolled: over many engagements an ace mixes both, seeded.
-	var slashing: int = 0
+	var native := NativeThink.new()
+	var rookies: int = 0
+	var aces: int = 0
 	for s: int in 200:
-		var pilot := AiPilot.new(AiProfile.load_named(&"raider"), s, [] as Array[AiBehaviour], AiTemperament.new(0.95, 0.5))
-		slashing += 1 if (pilot.behaviour(&"attack") as BehaviourAttack).uses_slash else 0
-	assert_between(slashing, 70, 130, "about half of an ace's runs are slashing passes (%d of 200)" % slashing)
-	var live := AiPilot.new(AiProfile.load_named(&"ally_starfury"), 1)
-	live.set_temperament(AiTemperament.new(0.2, 0.5))
-	assert_eq((live.behaviour(&"attack") as BehaviourAttack).slash_chance, 1.0, "retuned live")
+		rookies += 1 if _slashes(native, _attacker(&"raider", s, ROOKIE_SKILL)) else 0
+		aces += 1 if _slashes(native, _attacker(&"raider", s, 0.95)) else 0
+	assert_eq(rookies, 200, "a rookie always slashes")
+	assert_between(aces, 70, 130, "about half of an ace's runs are slashing passes (%d of 200)" % aces)
+	for profile_name: StringName in [&"instructor", &"civilian"]:
+		assert_false(AiProfile.load_named(profile_name).slashing, "%s never slashes" % profile_name)
+	var opted := (AiProfile.load_named(&"raider") as AiProfile).duplicate() as AiProfile
+	opted.slashing = false
+	for s: int in 20:
+		assert_false(_slashes(native, AiPilot.new(opted, s, [BehaviourAttack.new()], AiTemperament.new(ROOKIE_SKILL, 0.5))),
+				"a profile without the pass flies the standard run")
+	var live := _attacker(&"raider", 1, 0.95)
+	live.set_temperament(AiTemperament.new(ROOKIE_SKILL, 0.5))
+	assert_true(_slashes(native, live), "retuned live")
