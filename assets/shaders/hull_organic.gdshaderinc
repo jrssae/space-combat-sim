@@ -44,9 +44,12 @@ varying vec3 v_nrm;
 
 #ifdef PRONGS
 // Where the prongs are (the surface's `prongs`, in the hull's frame): no farther than `half_m` from one of the two planes through the ship's
-// axis, and farther from the axis than `out_m`, which narrows by `narrows` per meter ahead of `from_z`. They come in from there to `whole_z`.
+// axis, and farther from the axis than `out_m`, which narrows by `narrows` per meter ahead of `from_z`. They come in from there to `whole_z`,
+// the upper one from `over_from_z` to `over_whole_z`: its pilot looks up along it, and past the crest of its bow it would end in an edge.
 uniform float prong_from_z = 0.0;
 uniform float prong_whole_z = -1.0;
+uniform float prong_over_from_z = 0.0;
+uniform float prong_over_whole_z = -1.0;
 uniform float prong_out_m = 0.0;
 uniform float prong_narrows = 0.0;
 uniform float prong_half_m = 0.0;
@@ -161,6 +164,7 @@ void fragment() {
 	if (ahead_m <= 0.0 || min(off_axis.x, off_axis.y) > prong_half_m || max(off_axis.x, off_axis.y) < prong_out_m - prong_narrows * ahead_m) {
 		discard;
 	}
-	ALPHA = smoothstep(0.0, prong_from_z - prong_whole_z, ahead_m);
+	bool over = v_pos.y > off_axis.x;
+	ALPHA = over ? 1.0 - smoothstep(prong_over_whole_z, prong_over_from_z, v_pos.z) : smoothstep(0.0, prong_from_z - prong_whole_z, ahead_m);
 #endif
 }

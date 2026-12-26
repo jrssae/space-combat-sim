@@ -110,6 +110,7 @@ func test_its_pilot_looks_out_through_the_skin() -> void:
 	assert_eq(prongs.shader, HullSheenMaterial.PRONGS)
 	assert_not_null(prongs.get_shader_parameter(&"albedo_map"), "in the paint they wear outside")
 	assert_lt(float(prongs.get_shader_parameter(&"prong_whole_z")), float(prongs.get_shader_parameter(&"prong_from_z")))
+	assert_lt(float(prongs.get_shader_parameter(&"prong_over_from_z")), float(prongs.get_shader_parameter(&"prong_from_z")), "the upper one later")
 	assert_lt(float(prongs.get_shader_parameter(&"prong_from_z")), 0.0, "ahead of the hull's middle")
 	looks.apply_hull_visuals(ship.hull, false, false)
 	assert_null(ship.hull.get_surface_override_material(0), "from outside it is itself again")

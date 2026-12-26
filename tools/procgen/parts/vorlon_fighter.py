@@ -24,8 +24,9 @@ from .nial import radial_axes, radial_basis
 EYE = (0.0, 2.1, 27.0)  # the pilot's, over the axis, so that the ball of light where the beams meet lies below the aim point
 MEETING_POINT = (0.0, 0.0, 0.0)  # where the four beams meet, midway between the tendrils' tips
 # What the pilot sees of the tendrils from within: all of the hull ahead of ``from_z`` that is within ``half_m`` of one of the two planes through
-# the axis and farther from it than ``out_m``, which narrows by ``narrows`` a meter ahead; they come in from there to ``whole_z``.
-PRONGS = {"from_z": 19.0, "whole_z": 12.5, "out_m": 3.09, "narrows": 0.1, "half_m": 0.65}
+# the axis and farther from it than ``out_m``, which narrows by ``narrows`` a meter ahead; they come in from there to ``whole_z``,
+# and the upper one, whose far side the pilot below it cannot see, from ``over_from_z`` to ``over_whole_z``, short of the crest of its bow.
+PRONGS = {"from_z": 19.0, "whole_z": 12.5, "over_from_z": 9.5, "over_whole_z": 4.0, "out_m": 3.09, "narrows": 0.1, "half_m": 0.65}
 TIP_IN_M = 0.05  # a beam starts this far inside its tendril's tip
 DRIVE_Z = 35.3  # the ring of slots at the stern
 SLOTS, SLOT_RADII_M, SLOT_HALF_M = 16, (1.23, 1.80), 0.21  # how many round the ring, the radii each spans, and half its width
@@ -131,7 +132,7 @@ def parts(style: Style) -> list[Part]:
 
 def prongs(offset: np.ndarray) -> dict[str, float]:
     """``PRONGS`` in the hardpoints frame, whose origin is at ``offset``."""
-    return PRONGS | {key: round(PRONGS[key] - float(offset[2]), 4) for key in ("from_z", "whole_z")}
+    return PRONGS | {key: round(PRONGS[key] - float(offset[2]), 4) for key in PRONGS if key.endswith("_z")}
 
 
 def tips() -> dict[str, np.ndarray]:

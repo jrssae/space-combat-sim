@@ -116,6 +116,10 @@ class VorlonFighterTests(unittest.TestCase):
 
         for p in self.placed:
             at = p.samples.positions
+            if p.part.name == "tendril_top":  # it has faded where its underside is highest, past which the pilot would see its end
+                under = at[(at[:, 2] < where["from_z"]) & (p.samples.normals[:, 1] < -0.5)]
+                self.assertLess(where["over_from_z"], float(under[under[:, 1].argmax(), 2]) + 0.5)
+                self.assertLess(where["over_whole_z"], where["over_from_z"])
             if p.part.name.startswith("tendril_"):
                 self.assertTrue(shown(at[at[:, 2] < where["whole_z"]]).all(), p.part.name)
             else:  # where the lobes end a hand's breadth of their skin may count, before the prongs have come in

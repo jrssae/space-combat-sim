@@ -14,7 +14,7 @@ const OPENS: Shader = preload("res://assets/shaders/hull_opening.gdshader")
 const INSIDE_SHADER: Shader = preload("res://assets/shaders/hull_organic_inside.gdshader")
 ## And over it, solid as from outside, the prongs such a pilot sees ahead (a surface with `prongs`: where they are).
 const PRONGS: Shader = preload("res://assets/shaders/hull_prongs.gdshader")
-const PRONG_KEYS: Array[String] = ["from_z", "whole_z", "out_m", "narrows", "half_m"]
+const PRONG_KEYS: Array[String] = ["from_z", "whole_z", "over_from_z", "over_whole_z", "out_m", "narrows", "half_m"]
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
 ## The layer's numbers by kind; each is a uniform of the same name (`hull_sheen_layer.gdshaderinc`).
 const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_view", "iri_metal", "iri_wave", "iri_wave_s",
