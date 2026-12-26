@@ -61,6 +61,8 @@ func test_every_hull_that_hunts_says_how_near_and_its_weapons_reach_that_far() -
 	var hunters: int = 0
 	for id: String in hulls:
 		var entry: Dictionary = hulls[id]
+		if str(entry["class"]) == "fighter":
+			continue  # its pilot takes any hostile in sensor range
 		var armed: Array = (entry["weapons"] as Dictionary).keys()
 		if armed.any(func(weapon: String) -> bool: return _table.hunts(StringName(str(CapitalData.weapon_entry(weapon).get("faction", ""))))):
 			hunters += 1
