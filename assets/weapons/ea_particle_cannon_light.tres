@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1_weapon_spec")
 muzzle_speed_mps = 1800.0
-shot_interval_s = 2.0
-damage = 5.0
+shot_interval_s = 1.0
+damage = 2.5
 lifetime_s = 1.9
 hit_radius_m = 0.5
 bolt_material = ExtResource("2_bolt")

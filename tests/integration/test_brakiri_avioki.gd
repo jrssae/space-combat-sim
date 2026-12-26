@@ -335,7 +335,7 @@ func test_its_brain_aims_the_bow_high_so_the_heavy_guns_hit_a_hull_at_its_own_he
 		CapitalBeams.of(main.world).hold(target, true)
 		var hits: Array[int] = [0]
 		target.section_hit.connect(func(_section: String, info: HitInfo) -> void:
-			hits[0] += 1 if info.shooter_id == cap.get_instance_id() and info.damage > 30.0 else 0)
+			hits[0] += 1 if info.shooter_id == cap.get_instance_id() and info.damage > 15.0 else 0)
 		await _fly(40.0, func() -> bool: return hits[0] >= 12)
 		assert_gte(hits[0], 12, "%s lying at %.0f deg: its heavy guns hit it" % [sight[0], sight[1]])
 		var way: Vector3 = target.global_position - cap.global_position

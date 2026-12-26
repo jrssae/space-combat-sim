@@ -30,8 +30,8 @@
    "kind": "bolt_light",
    "faction": "earth_alliance",
    "role": "af",
-   "damage": 6,
-   "cycle_s": 2.4,
+   "damage": 3,
+   "cycle_s": 1.2,
    "speed_mps": 1500,
    "range_m": 3000
   },
@@ -69,8 +69,8 @@
    "kind": "bolt_medium",
    "faction": "earth_alliance",
    "role": "dual",
-   "damage": 18,
-   "cycle_s": 2.0,
+   "damage": 9,
+   "cycle_s": 1.0,
    "speed_mps": 1800,
    "range_m": 4000
   },
@@ -100,8 +100,8 @@
    "kind": "bolt_heavy",
    "faction": "earth_alliance",
    "role": "ac",
-   "damage": 40,
-   "cycle_s": 10.0,
+   "damage": 20,
+   "cycle_s": 5.0,
    "burst": 3,
    "speed_mps": 2000,
    "range_m": 6000
@@ -110,8 +110,8 @@
    "kind": "bolt_medium",
    "faction": "earth_alliance",
    "role": "ac",
-   "damage": 20,
-   "cycle_s": 3.0,
+   "damage": 10,
+   "cycle_s": 1.5,
    "speed_mps": 4000,
    "range_m": 7000,
    "trait": "kinetic"
@@ -138,8 +138,8 @@
    "kind": "bolt_light",
    "faction": "earth_alliance",
    "role": "af",
-   "damage": 5,
-   "cycle_s": 2.0,
+   "damage": 2.5,
+   "cycle_s": 1.0,
    "speed_mps": 1800,
    "range_m": 3000
   },
@@ -225,8 +225,8 @@
    "kind": "bolt_medium",
    "faction": "narn",
    "role": "dual",
-   "damage": 8,
-   "cycle_s": 2.0,
+   "damage": 4,
+   "cycle_s": 1.0,
    "barrels": 2,
    "speed_mps": 1800,
    "range_m": 4000
@@ -235,8 +235,8 @@
    "kind": "bolt_light",
    "faction": "narn",
    "role": "af",
-   "damage": 6,
-   "cycle_s": 2.4,
+   "damage": 3,
+   "cycle_s": 1.2,
    "speed_mps": 1500,
    "range_m": 3000
   },
@@ -280,8 +280,8 @@
    "kind": "bolt_medium",
    "faction": "centauri",
    "role": "ac",
-   "damage": 8,
-   "cycle_s": 1.8,
+   "damage": 4,
+   "cycle_s": 0.9,
    "barrels": 2,
    "speed_mps": 1800,
    "range_m": 4000
@@ -290,8 +290,8 @@
    "kind": "bolt_light",
    "faction": "centauri",
    "role": "af",
-   "damage": 6,
-   "cycle_s": 2.2,
+   "damage": 3,
+   "cycle_s": 1.1,
    "barrels": 2,
    "speed_mps": 1500,
    "range_m": 3000
@@ -350,8 +350,8 @@
    "kind": "bolt_medium",
    "faction": "drazi",
    "role": "dual",
-   "damage": 13,
-   "cycle_s": 2.0,
+   "damage": 6.5,
+   "cycle_s": 1.0,
    "speed_mps": 1800,
    "range_m": 4000
   },
@@ -359,8 +359,8 @@
    "kind": "bolt_heavy",
    "faction": "drazi",
    "role": "ac",
-   "damage": 35,
-   "cycle_s": 8.0,
+   "damage": 17.5,
+   "cycle_s": 4.0,
    "burst": 2,
    "speed_mps": 2000,
    "range_m": 6000
@@ -380,9 +380,9 @@
    "kind": "missile",
    "faction": "drazi",
    "role": "af",
-   "apart_s": 1.0,
    "damage": 40,
    "cycle_s": 12.0,
+   "apart_s": 1.0,
    "speed_mps": 350,
    "range_m": 6000,
    "toughness": 1
@@ -407,8 +407,8 @@
    "kind": "bolt_heavy",
    "faction": "brakiri",
    "role": "ac",
-   "damage": 41,
-   "cycle_s": 10.0,
+   "damage": 20.5,
+   "cycle_s": 5.0,
    "burst": 3,
    "speed_mps": 2000,
    "range_m": 6000,
@@ -521,8 +521,8 @@
    "kind": "bolt_medium",
    "faction": "drakh",
    "role": "dual",
-   "damage": 8,
-   "cycle_s": 1.8,
+   "damage": 4,
+   "cycle_s": 0.9,
    "barrels": 2,
    "speed_mps": 1800,
    "range_m": 4000
@@ -542,8 +542,8 @@
    "kind": "bolt_light",
    "faction": "drakh",
    "role": "af",
-   "damage": 6,
-   "cycle_s": 2.4,
+   "damage": 3,
+   "cycle_s": 1.2,
    "speed_mps": 1500,
    "range_m": 3000
   },
@@ -823,7 +823,7 @@
    },
    "weapon_damage": {
     "centauri_plasma_accelerator": 180,
-    "centauri_light_particle": 10.8,
+    "centauri_light_particle": 5.4,
     "centauri_guided_mine": 720
    },
    "interceptors": {},
@@ -888,7 +888,7 @@
    "jump": "gate",
    "weapon_damage": {
     "drazi_particle_beam": 64,
-    "drazi_plasma_medium": 10.4,
+    "drazi_plasma_medium": 5.2,
     "drazi_missile": 5.36
    },
    "fights_bow_on": true,
@@ -908,7 +908,7 @@
    "jump": "own",
    "damage_scale": 2.0,
    "weapon_damage": {
-    "drazi_heavy_particle": 26.25
+    "drazi_heavy_particle": 13.125
    },
    "fights_bow_on": true,
    "weapons": {

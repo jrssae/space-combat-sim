@@ -278,7 +278,7 @@ func test_its_roof_cannons_tilt_onto_a_target_ahead_and_fire_down_their_barrels(
 		if target == null:
 			return
 		target.section_hit.connect(func(_section: String, info: HitInfo) -> void:
-			hits[0] += 1 if info.shooter_id == cap.get_instance_id() and info.cause == HitInfo.CAUSE_BOLT and info.damage > 25.0 else 0)
+			hits[0] += 1 if info.shooter_id == cap.get_instance_id() and info.cause == HitInfo.CAUSE_BOLT and info.damage > 12.5 else 0)
 		off.clear()
 		hits[0] = 0
 		await _fly(16.0)

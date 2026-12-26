@@ -134,7 +134,7 @@ class LoadoutTests(unittest.TestCase):
         falcon = self.hulls["drazi_stormfalcon"]
         self.assertEqual(falcon["weapons"], {"drazi_solar_cannon": 1, "drazi_heavy_particle": 4, "drazi_plasma_medium": 4}, "the model's own guns")
         self.assertEqual((falcon["interceptors"], falcon["launches"], falcon["jump"]), ({"drazi_interceptor": 1}, {"drazi_sky_serpent": 13}, "own"))
-        self.assertEqual((falcon["damage_scale"], falcon["weapon_damage"]), (2.0, {"drazi_heavy_particle": 26.25}))
+        self.assertEqual((falcon["damage_scale"], falcon["weapon_damage"]), (2.0, {"drazi_heavy_particle": 13.125}))
 
     def test_the_warbird_has_the_sunhawks_guns_at_four_fifths_of_their_damage(self) -> None:
         hawk, bird = self.hulls["drazi_sunhawk"], self.hulls["drazi_warbird"]
