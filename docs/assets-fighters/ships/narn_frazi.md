@@ -27,7 +27,8 @@ carries 24 ([narn_gquan.md](../../assets-capital/ships/narn_gquan.md)). It fits 
   smears, runs and fine lines). An orange mark of three broken strokes sits on the upper half of each fin's outer face (`FIN_MARK`, traced
   from the second still). The red light falls on the fins' inner faces only. Guns, housings, tanks and engine boxes in gunmetal, the nozzles
   dark at rest (Q252). No livery. `clean_edges` keeps slivers of the model's long faces from smearing paint across an edge.
-- **Cockpit.** The view goes out through the model's own panes. Black frame, brown-red consoles, ribbed red strips, lamp banks, key rows and
+- **Cockpit.** The view goes out through the model's own panes, and between the edges of the bars beside the front one: the faces that fill
+  those (`BAR_FILL`) are left out, their lit edges and the green lattice stay. Black frame, brown-red consoles, ribbed red strips, lamp banks, key rows and
   the red sign behind the seat, after the show's cabin; the uniform three screens on the dash. Plates, bezels and keys are modeled, and each
   corner of the mesh carries its share of light (`parts/cabin_light.py`: how much of its sky is open within 9 cm, times the lamp over the
   pilot, the windows and the strips), written as vertex colors that `cockpit_shade.gdshader` lays over paint and glow; `MeshMaterials`
