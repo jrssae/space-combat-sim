@@ -23,7 +23,7 @@ var _until_s: float = 0.0
 ## When `launch` lets the fighter `id` go, or with "" when it is finished: everyone gone, every door shut.
 static func of(launch: LaunchSequence, id: String = "") -> LaunchForecast:
 	var made := LaunchForecast.new()
-	made._ahead = launch.copy()
+	made._ahead = _copy_of(launch)
 	made._id = id
 	made._until_s = launch.time_s + HORIZON_S
 	made.ready = not launch.valid or (not id.is_empty() and launch.fighter(id).is_empty())
@@ -43,6 +43,17 @@ func work() -> bool:
 		else:
 			_ahead.advance(STEP_S, _ahead.drum_angle + _ahead.spin_rate_rad_s * STEP_S, _ahead.spin_rate_rad_s)
 	return ready
+
+
+# `launch` in the same state, going its own way from here.
+static func _copy_of(launch: LaunchSequence) -> LaunchSequence:
+	var made := LaunchSequence.new()
+	for key: StringName in [&"valid", &"wing", &"profile", &"bays", &"arm_angle_deg", &"time_s", &"drum_angle", &"spin_rate_rad_s",
+			&"first_wave_done_s", &"slots", &"seed_value", &"_hardpoints", &"_pivot"]:
+		made.set(key, launch.get(key))
+	made.fighters = launch.fighters.duplicate(true)
+	made.doors = launch.doors.duplicate(true)
+	return made
 
 
 func _done() -> bool:

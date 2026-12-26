@@ -64,10 +64,7 @@ var fill: LightEmitter:
 	get: return camera.fill if camera != null else null
 var _skip_asked: bool = false
 var _burn_left_s: float = 0.0  # the player's engines after the hand-off
-# When the player's fighter goes (`control_in_s`), the player's own launch after a squadron's, and what they were worked out from.
-var _forecast: LaunchForecast = null
-var _forecast_after: LaunchForecast = null
-var _forecast_of: Array = []
+var _countdown := LaunchCountdown.new()
 ## The shuffle bags of this scenario run's cuts, and how many player launches it has had.
 var cut: LaunchCut = null
 var launch_count: int = 0
@@ -147,7 +144,7 @@ func launch_player(wing: String, door: int, with_wingmen: bool = true, exterior:
 			for member: Combatant in own.members():
 				if _can_carry(member) and ships.size() < 12:
 					ships.append(member)
-	var seed_value: int = _player_seed(wing, door)
+	var seed_value: int = player_seed(wing, door)
 	var why: String = _start(wing, door, ships, services.combatant.display_name, seed_value)
 	if why.is_empty():
 		launch_count += 1
@@ -157,8 +154,8 @@ func launch_player(wing: String, door: int, with_wingmen: bool = true, exterior:
 	return why
 
 
-# What the player's next launch, from door `door` of wing `wing`, is seeded with.
-func _player_seed(wing: String, door: int) -> int:
+## What the player's next launch, from door `door` of wing `wing`, is seeded with.
+func player_seed(wing: String, door: int) -> int:
 	return cut_seed if cut_seed >= 0 else hash([services.scenario_seed, wing.to_lower(), door, launch_count])
 
 
@@ -314,45 +311,9 @@ func flies_player() -> bool:
 	return locks_controls() or _burn_left_s > 0.0
 
 
-## Seconds until the launch gives the player the controls, by its own plan; 0 when it does not have them. INF when the plan does not
-## say, and until it is worked out: each call works on it a little, so ask every tick until it is there.
+## Seconds until the launch gives the player the controls, 0 when it does not have them (`LaunchCountdown`; ask every tick).
 func control_in_s() -> float:
-	if _burn_left_s > 0.0:
-		return _burn_left_s
-	var own: Dictionary = player_launch()
-	if own.is_empty() and squadron != null and squadron.stage == SquadronLaunch.Stage.WINGS:
-		return _squadron_control_in_s()
-	if own.is_empty():
-		return 0.0
-	var seq: LaunchSequence = own["seq"]
-	var skipping: bool = _skip_asked or bool(seq.fighter(own["player"])["skip"])
-	if _forecast_is_new([seq.get_instance_id(), snappedf(seq.spin_rate_rad_s, 1e-4), skipping]) or seq.time_s > _forecast.at_s:
-		_forecast = LaunchForecast.of(seq, own["player"])
-	return _forecast.at_s - seq.time_s + (0.0 if skipping else profile.burn_s) if _forecast.work() else INF
-
-
-# The same while the squadron launches ahead of the player: until its doors are shut, then the player's own launch, made as
-# `launch_player` will make it.
-func _squadron_control_in_s() -> float:
-	var ahead: LaunchSequence = squadron.launch["seq"]
-	var player: String = services.combatant.display_name
-	if _forecast_is_new([ahead.get_instance_id(), snappedf(ahead.spin_rate_rad_s, 1e-4)]):
-		_forecast = LaunchForecast.of(ahead)
-		_forecast_after = null
-	if not _forecast.work() or not is_finite(_forecast.at_s) or station() == null:
-		return INF
-	if _forecast_after == null:
-		var angle: float = ahead.drum_angle + ahead.spin_rate_rad_s * (_forecast.at_s - ahead.time_s)
-		_forecast_after = LaunchForecast.of(LaunchSequence.create(station().hardpoints, squadron.wing, PackedStringArray([player]), profile,
-				squadron.door, angle, ahead.spin_rate_rad_s, _player_seed(squadron.wing, squadron.door)), player)
-	return maxf(_forecast.at_s + _forecast_after.at_s - ahead.time_s, 0.0) + profile.burn_s if _forecast_after.work() else INF
-
-
-# Whether what a forecast is made from (the launch, the drum's rate, a skip) has changed since the last one.
-func _forecast_is_new(made_from: Array) -> bool:
-	var changed: bool = made_from != _forecast_of
-	_forecast_of = made_from
-	return changed
+	return _burn_left_s if _burn_left_s > 0.0 else _countdown.left_s(self, _skip_asked)
 
 
 ## The player asked to skip the launch (A or Start during its shots, `launch skip`, a skipped mission step).

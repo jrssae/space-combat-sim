@@ -208,9 +208,9 @@ func flies_player() -> bool:
 	return visit != null and visit.state != DockVisit.State.INSIDE
 
 
-## Seconds until the player has the craft back on its way out (`ShipDock.control_in_s`), INF when that is not known.
+## Seconds until the player has the craft back on its way out (`DockCollars.control_in_s`), INF when that is not known.
 func control_in_s() -> float:
-	return _player_dock.control_in_s(services.ship) if player_visit() != null else INF
+	return _player_dock.collars.control_in_s(services.ship) if player_visit() != null else INF
 
 
 ## The hold of X on `dock`'s collars: dock there, or leave when mated there. Returns "" or why not.

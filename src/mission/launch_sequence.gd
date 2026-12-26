@@ -124,17 +124,6 @@ func finished() -> bool:
 	return true
 
 
-## A launch in the same state that goes its own way from here (`LaunchForecast` runs one ahead).
-func copy() -> LaunchSequence:
-	var made := LaunchSequence.new()
-	for key: StringName in [&"valid", &"wing", &"profile", &"bays", &"arm_angle_deg", &"time_s", &"drum_angle", &"spin_rate_rad_s",
-			&"first_wave_done_s", &"slots", &"seed_value", &"_hardpoints", &"_pivot"]:
-		made.set(key, get(key))
-	made.fighters = fighters.duplicate(true)
-	made.doors = doors.duplicate(true)
-	return made
-
-
 ## Whether the arm is in a blocked sector now.
 func blocked_now() -> bool:
 	return _hardpoints.launch_blocked(arm_angle_now())

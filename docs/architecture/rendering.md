@@ -352,18 +352,15 @@ maintainer's call (H); frames under `references/screenshots/M9.6 T06 streaming/`
   its transform to the ship's *physics-interpolated* global transform (`get_global_transform_interpolated()`) times
   one fixed ship-space pose from `ChaseCameraMath.local_pose`: position = the hardpoints' `chase_anchor` (behind and
   above; the Starfury's `(0, 4, 17)` frames its 15 m claw span, `Vector3(0, 2.5, 9.0)` is the fallback without
-  hardpoints), looking at the point 40 m ahead of the ship's origin along its nose, up = ship up. There is no easing
-  and no velocity input: reverse thrust, yaw and roll cannot move the camera relative to the ship (tested to float32
-  round-off, 1.1e-5 of the offset's length, in every frame), and the camera follows *orientation*, so sideways drift and pod tank-steering are visible in the world,
-  not as camera motion. A velocity-vector marker is a later HUD item. The camera node has physics interpolation
-  off (it is already placed from the interpolated pose) and joins `world_shiftable`.
-  How far out on that line it sits is one rule for every hull, so each looks about equally large: `data/camera/chase_places.json`
-  (`ChasePlaces`), written by `scripts/chase_views.py` (`--table` shows it) from the drawn hull's outline, wings, arms and spines weighed
-  by what they cover, not its box. A hull fills 0.24 to 0.40 of the picture's height and moves no farther than it takes; one moved in stops
-  0.65 hull lengths behind its stern, below the crosshair and inside the picture (`held_by`). Run it for a new hull or a changed
-  model or anchor. A hull without a row (a test's) is kept to 35 degrees of the view by its stern box (`ChaseCameraMath.stern_share`).
-  The setting `chase_distance` then scales the distance and the look-ahead together. The pause view
-  keeps to the anchor itself.
+  hardpoints), looking at the point 40 m ahead of the ship's origin along its nose, up = ship up. No easing
+  and no velocity input: reverse thrust, yaw and roll cannot move the camera relative to the ship (tested to
+  float32 round-off), and the camera follows *orientation*, so drift shows in the world, not in the camera. The camera node has physics interpolation
+  off (already placed from the interpolated pose) and joins `world_shiftable`.
+  How far out it sits is one rule for every hull, so each looks equally large: `data/camera/chase_places.json`
+  (`ChasePlaces`), written by `scripts/chase_views.py` from what the drawn hull covers, not its box. A hull fills 0.24 to
+  0.40 of the picture's height; one moved in stops 0.65 hull lengths behind its stern, below the crosshair and inside the picture
+  (`held_by`). Run it when a hull or its anchor changes. One without a row (a test's) is kept to 35 degrees of the view
+  (`ChaseCameraMath.stern_share`). The setting `chase_distance` then scales it and the look-ahead. The pause view keeps to the anchor.
   Optional lag: setting `camera_chase_smoothing_s` (0..0.5 s, default **0** = exactly rigid) lags only the
   *orientation* of the camera frame behind the ship's with that time constant (first-order, frame-rate
   independent, slerp); the position stays `ship origin + frame * offset`, so the distance to the ship never changes.

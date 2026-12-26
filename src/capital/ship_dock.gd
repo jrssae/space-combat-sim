@@ -187,20 +187,6 @@ func look_point_for(craft: Ship) -> Variant:
 	return ship.global_position
 
 
-## Seconds until `craft`, on its way out, is let go: its lane as `_command` flies it. INF on any other leg, while it waits for its door,
-## and when the ship casts it off, which takes as long as the ship's own turn does.
-func control_in_s(craft: Ship) -> float:
-	var entry: Dictionary = _entry_of(craft)
-	if entry.is_empty() or (entry["visit"] as DockVisit).state != DockVisit.State.LAUNCHING or entry.has("getaway") \
-			or entry.has("cast_off") or not bool(entry.get("leaving", false)):
-		return INF
-	var port: int = int(entry["port"])
-	var out_m: float = ports.along_of(port, craft.global_position - ship.global_transform * (entry["mate"] as Transform3D).origin, ship.global_basis)
-	var release_m: float = float(options["bay_release_m"] if bool(entry["berth"]) else options["release_m"])
-	var speed: float = (craft.linear_velocity - ship.linear_velocity).length()
-	return DockAutopilot.lane_time_s([Vector2(release_m - out_m, collars.leave_mps(entry))], speed, entry["capability"])
-
-
 ## The collar `craft` is bound for or mated on, -1 when it is not visiting.
 func port_of(craft: Ship) -> int:
 	var entry: Dictionary = _entry_of(craft)
@@ -484,10 +470,9 @@ func _command(entry: Dictionary) -> FlightCommand:
 		DockVisit.State.LAUNCHING:
 			if entry.has("getaway"):
 				return (entry["getaway"] as DockGetaway).command(collars.leave_mps(entry), capability)
-			var leaves: bool = not bool(entry["berth"]) or _cleared(entry)
-			entry["leaving"] = leaves
+			entry["leaving"] = not bool(entry["berth"]) or _cleared(entry)
 			return DockAutopilot.lane(craft.global_position, velocity, craft.global_basis, on_lane, out,
-					collars.leave_mps(entry) if leaves else 0.0, capability,
+					collars.leave_mps(entry) if bool(entry["leaving"]) else 0.0, capability,
 					PilotSteering.align_roll(craft.global_basis, lies.y, capability.rate_max_rad), nose)
 	return FlightCommand.new()
 

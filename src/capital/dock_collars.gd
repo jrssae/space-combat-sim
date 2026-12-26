@@ -118,6 +118,21 @@ func leave_mps(entry: Dictionary) -> float:
 	return float(dock.options["cast_off_mps" if entry.has("cast_off") else "lane_mps"])
 
 
+## Seconds until `craft`, on its way out, is let go: its lane as `ShipDock` flies it. INF on any other leg, while it waits for its door,
+## and when the ship casts it off, which takes as long as the ship's own turn does.
+func control_in_s(craft: Ship) -> float:
+	for entry: Dictionary in dock.entries():
+		if entry["craft"] != craft or (entry["visit"] as DockVisit).state != DockVisit.State.LAUNCHING or entry.has("getaway") \
+				or entry.has("cast_off") or not bool(entry.get("leaving", false)):
+			continue
+		var hull: Transform3D = dock.ship.global_transform
+		var out_m: float = dock.ports.along_of(int(entry["port"]), craft.global_position - hull * (entry["mate"] as Transform3D).origin, hull.basis)
+		var release_m: float = float(dock.options["bay_release_m" if bool(entry["berth"]) else "release_m"])
+		var speed: float = (craft.linear_velocity - dock.ship.linear_velocity).length()
+		return DockAutopilot.lane_time_s([Vector2(release_m - out_m, leave_mps(entry))], speed, entry["capability"])
+	return INF
+
+
 ## One tick: looks at the ship's motion before the visits are stepped.
 func watch(delta: float) -> void:
 	for port: int in nodes.size():
