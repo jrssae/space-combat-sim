@@ -421,3 +421,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q449 | The White Star's docking collar (2026-12-25, T229) | The maintainer: it comes **straight through the uncut skin**, without a hatch, "keep as is"; **under attack** the ship does not hold still for the craft to clear: the craft is let go and gets itself clear while the ship moves at once |
 | Q450 | The mining transport's worn finish (2026-12-25, T56) | The maintainer: "**heavy**" of the two strengths shown |
 | Q451 | The Delta-V raider's paint and engines (2026-12-25, T130) | The maintainer, yes to: **cream with soft brown patches**, as the show's dogfight has it, in place of the plain tan; **no glowing bells**, a small glow deep in the open bays with the two plumes; the **new cockpit's look** |
+| Q452 | The dome of light on the raider's dash (2026-12-25, T130) | The maintainer: it **shows the targeted ship as a small shape**, in place of a fixed ornament |
