@@ -190,7 +190,7 @@ src/combat/destruction_director.gd   a tier death where its row flew; every deat
   watches each tiered body's `damaged` and writes its hull to the row, which the brains read.
 - **A shot at a part of a ship** (raiders at a civilian's drive or guns, `prey.rs`). One roll: inside the part's disc it lands on the part,
   inside 1.15 times that (`tier_fire::ROUND_PART`) on the hull round it, else it misses; the hit is landed at the part, so `CraftParts` and `CapitalDamage` take it as they take a near bolt. A miss is noted as a shot at the target, as a near miss is. A ship that cannot
-  move is `adrift` on its row: its commands move nothing.
+  move is `adrift` on its row: it flies on its retros and side thrusters alone, as near.
 - **A far capital's fire** is `CapitalGuns`' far part (section 22.14, `capital_far_fire.rs`): once a second its mounts' shots at each
   target are rolled, its rounds count in flight until they would arrive, and `FarCapitalFire` lands what strikes. A ship that goes
   back to its pool takes the rounds on their way to it with it (`TierDirector.forget`), so none lands on who flies it next.

@@ -146,7 +146,7 @@ func _physics_process(delta: float) -> void:
 		ship.cruise_velocity = velocities[row]
 		if ship.needs_hulk_command():
 			var shaped: FlightCommand = ship.hulk_command(_unpack(scalars, vectors, flags, row))
-			FlightBatch.pack_command(shaped, Vector3.ZERO, ship.flight_assist(), true, scalars, vectors, flags, row)
+			FlightBatch.pack_command(shaped, Vector3.ZERO, ship.flight_assist(), FlightModel.Drive.FULL, scalars, vectors, flags, row)
 		elif ship.pilot != null and ship.in_shock:
 			ship.cruise_velocity = ship.linear_velocity  # the row as the core left it: no command, no assist
 		elif ship.pilot != null:
@@ -166,7 +166,7 @@ func _take_pilot(ship: CapitalShip, delta: float, scalars: PackedFloat64Array, v
 		flags: PackedByteArray, row: int) -> void:
 	var command: FlightCommand = ship.pilot.flight_command_now(delta)
 	var frame: Array = ship.pilot.flight_frame()
-	FlightBatch.pack_command(command, Vector3.ZERO, bool(frame[0]), true, scalars, vectors, flags, row)
+	FlightBatch.pack_command(command, Vector3.ZERO, bool(frame[0]), FlightModel.Drive.FULL, scalars, vectors, flags, row)
 	ship.cruise_velocity = ship.linear_velocity
 	if bool(frame[1]):
 		_step.set_rest(ship.flight_slot, frame[2], frame[3])

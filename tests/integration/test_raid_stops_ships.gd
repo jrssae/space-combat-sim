@@ -53,7 +53,10 @@ func _check_stopped(type: StringName, raiders: int, far: bool, within_s: float) 
 	await _seconds(LEFT_ALONE_S)
 	if type != &"saturn_8_transport":  # its turrets still shoot, so it is still shot at
 		assert_eq(_hull(prey).hp, left, "%s is left alone" % what)
-	assert_almost_eq(_velocity(prey), before, Vector3.ONE * 0.5, "%s drifts" % what)
+	if prey is CapitalShip:
+		assert_almost_eq(_velocity(prey), before, Vector3.ONE * 0.5, "%s drifts" % what)
+	else:
+		assert_lt(_velocity(prey).length(), maxf(before.length() - 1.0, 1.0), "%s brakes on its thrusters" % what)
 	gut.p("%s: stopped after %.0f s, hull %.0f %%" % [what, took_s, 100.0 * _hull(prey).fraction()])
 
 

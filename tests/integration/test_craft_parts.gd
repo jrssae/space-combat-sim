@@ -43,7 +43,7 @@ func test_a_shot_on_the_drive_spares_half_the_hull() -> void:
 	assert_almost_eq(c.damageable.hull.hp, whole - 150.0 - 0.5 * drive, 0.001, "what a heavy round has over goes on into the hull")
 
 
-func test_a_craft_with_its_drive_shot_out_coasts_on_near_and_far() -> void:
+func test_a_craft_with_its_drive_shot_out_brakes_on_its_retros_near_and_far() -> void:
 	for far: bool in [false, true]:
 		var c: Combatant = _craft(far)
 		await _seconds(1.0)
@@ -58,9 +58,14 @@ func test_a_craft_with_its_drive_shot_out_coasts_on_near_and_far() -> void:
 		var before: Vector3 = pose[1] if far else c.ship.linear_velocity
 		await _seconds(3.0)
 		pose = TierDirector.row_pose(c.ship)
-		assert_almost_eq(pose[1] if far else c.ship.linear_velocity, before, Vector3.ONE * 0.01, "it neither thrusts nor brakes")
+		var spec: ShipSpec = c.ship.spec
+		var brakes_mps2: float = 2.0 * spec.pod_retro_thrust / spec.mass
+		var slowed: float = before.length() - (pose[1] if far else c.ship.linear_velocity as Vector3).length()
+		assert_between(slowed, 2.0 * brakes_mps2, 3.2 * brakes_mps2, "real thrust, its two retros, and no more")
 		if not far:
-			assert_eq(c.ship.get_flight_output().mass_flow_kg_s, 0.0, "its engines are dark")
+			assert_eq(c.ship.get_flight_output().main_levels, PackedFloat64Array([0.0, 0.0]), "its engines are dark")
+		pose = TierDirector.row_pose(c.ship)
+		before = pose[1] if far else c.ship.linear_velocity
 		c.parts.mend_engines(0.5)
 		assert_false(c.ship.adrift, "under way again")
 		assert_almost_eq(c.parts.engine_hp, 0.5 * c.parts.engine_max, 0.001)

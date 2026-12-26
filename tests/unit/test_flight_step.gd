@@ -158,7 +158,7 @@ func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
 		var w: Vector3 = Vector3(rng.randfn(0.0, 1.0), rng.randfn(0.0, 1.0), rng.randfn(0.0, 1.0)) if rng.randf() < 0.8 else Vector3.ZERO
 		var env: Vector3 = Vector3(rng.randfn(0.0, 0.02), rng.randfn(0.0, 0.02), rng.randfn(0.0, 0.02)) if rng.randf() < 0.3 else Vector3.ZERO
 		var assist_on: bool = rng.randf() < 0.8
-		var has_propellant: bool = rng.randf() < 0.9
+		var drive := [FlightModel.Drive.FULL, FlightModel.Drive.DRY, FlightModel.Drive.THRUSTERS][maxi(rng.randi() % 10 - 7, 0)] as FlightModel.Drive
 		var dt: float = DT
 		if rng.randf() < 0.05:
 			dt = 0.0
@@ -168,10 +168,10 @@ func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
 		step.set_assist_state(slot, model.assist.pod_yaw_smoothed)
 		# The reference, body frame in, exactly as the ship node does it.
 		var to_body: Basis = b.transposed()
-		var out: FlightOutput = model.compute(cmd, to_body * v, to_body * w, to_body * env, assist_on, dt, has_propellant)
+		var out: FlightOutput = model.compute(cmd, to_body * v, to_body * w, to_body * env, assist_on, dt, drive)
 		var forces: Dictionary = _ship_forces(spec, out, b, v, env, assist_on)
 		# The native row.
-		FlightBatch.pack_command(cmd, env, assist_on, has_propellant, scalars, vectors, flags, 0)
+		FlightBatch.pack_command(cmd, env, assist_on, drive, scalars, vectors, flags, 0)
 		# GDScript's `b.x` is the first column, so a row gathers one component of each column.
 		states[0] = Vector3(b.x.x, b.y.x, b.z.x)
 		states[1] = Vector3(b.x.y, b.y.y, b.z.y)

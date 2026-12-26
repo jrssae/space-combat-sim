@@ -233,3 +233,39 @@ fn two_raiders_on_one_line_slide_apart() {
     assert!(length(sub(a, b)) > 0.3, "not the same way: {a:?} {b:?}");
     assert_eq!(a, CapitalRun::new(3).aside(line), "and always the same for one pilot");
 }
+
+// A pilot at `RAIDER`'s row with its main engines shot out, flying at `v`, and a rock of 60 m `ahead` of it.
+fn stopped_crew(v: Vector3, ahead: Option<Vector3>) -> Output {
+    let at = Vector3::new(0.0, 9000.0, 0.0);
+    let mut sky = vec![(RAIDER, 1, at)];
+    sky.extend(ahead.map(|to| (HAULER, 0, at + to)));
+    let mut rows = rows_with(&sky, 300.0, 0.0);
+    rows.velocities[1] = v;
+    if ahead.is_some() {
+        rows.is_static[2] = true;
+        rows.rigid[2] = false;
+        rows.radii[2] = 60.0;
+    }
+    let mut bench = Bench::new(rows);
+    bench.field.crafts = Arc::new(HashMap::from([(RAIDER, Craft { reach_m: 12.0, ..Craft::default() })]));
+    bench.think(&mut raider_brain(&[KIND_ATTACK, KIND_IDLE]), 10.0, 0, NEVER, 12)
+}
+
+#[test]
+fn a_crew_without_engines_brakes_and_turns_its_bow_on_its_way_to_do_it() {
+    let way = Vector3::new(0.0, 0.0, -80.0);
+    assert!(stopped_crew(way, None).flight.brake, "bow on its way: it brakes as it lies");
+    assert!(stopped_crew(Vector3::ZERO, None).flight.brake, "and stays put");
+    let aside = stopped_crew(Vector3::new(80.0, 0.0, 0.0), None).flight;
+    assert!(!aside.brake && aside.rot.y > 0.0, "it turns right, onto its way: {aside:?}");
+    assert!(aside.strafe_x < 0.0, "its side thrusters brake meanwhile");
+}
+
+#[test]
+fn a_crew_without_engines_slides_clear_of_a_rock_while_it_brakes() {
+    let way = Vector3::new(0.0, 0.0, -80.0);
+    let cmd = stopped_crew(way, Some(Vector3::new(10.0, 0.0, -180.0))).flight;
+    assert!(!cmd.brake && cmd.strafe_x < 0.0, "off to the side the rock is not on: {cmd:?}");
+    assert!(cmd.retro_left > 0.9 && cmd.main_left == 0.0, "its retros go on braking: {cmd:?}");
+    assert!(stopped_crew(way, Some(Vector3::new(0.0, 0.0, 180.0))).flight.brake, "one behind it does not matter");
+}

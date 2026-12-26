@@ -53,6 +53,26 @@ pub struct Applied {
     pub out_scalars: [f64; 12],
 }
 
+/// What of a ship's drive can fire, as `FlightModel.Drive` counts it: nothing without reaction mass, or all but the main engines
+/// once those are shot out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Drive {
+    Dry,
+    #[default]
+    Full,
+    Thrusters,
+}
+
+impl Drive {
+    pub fn of(code: u8) -> Self {
+        match code {
+            0 => Drive::Dry,
+            2 => Drive::Thrusters,
+            _ => Drive::Full,
+        }
+    }
+}
+
 /// One tick for one ship: the model in the body frame, then the ship's force application in the world frame
 /// (`Ship._physics_process`), with the pod-yaw assist state carried in `pod_yaw` and the nozzle forces (force, world
 /// position) written into `nozzle_forces`, the caller's buffer. `env_w` is the pull the ship feels; `rest` is what its
@@ -69,7 +89,7 @@ pub fn tick(
     rest: Rest,
     assist_on: bool,
     dt: f64,
-    has_propellant: bool,
+    drive: Drive,
     nozzle_forces: &mut Vec<(Vector3, Vector3)>,
 ) -> Applied {
     // Speed against the reference; the brake's feed-forward is the pull less what the reference itself falls with.
@@ -88,7 +108,7 @@ pub fn tick(
         env_b,
         assist_on,
         dt,
-        has_propellant,
+        drive,
     );
     let spec = &body.spec;
     // The ship's part: the governor's gain on every thrust, the forces at the nozzles, the assist's speed cap and the
@@ -155,7 +175,7 @@ pub fn tick(
             f64::from(u8::from(out.braking)),
             f64::from(u8::from(out.facing)),
             f64::from(u8::from(out.tracking)),
-            f64::from(u8::from(!has_propellant)),
+            f64::from(u8::from(drive == Drive::Dry)),
         ],
     }
 }
@@ -221,7 +241,7 @@ pub fn compute(
     env_b: Vector3,
     assist_on: bool,
     dt: f64,
-    has_propellant: bool,
+    drive: Drive,
 ) -> ModelOut {
     let spec = &body.spec;
     // 1. Pilot demand per nozzle group and RCS translation.
@@ -257,9 +277,14 @@ pub fn compute(
         );
     }
     // 2b. No reaction mass: nothing that burns it can fire.
-    if !has_propellant {
-        levels = [0.0; GROUPS];
-        rcs_force = Vector3::ZERO;
+    match drive {
+        Drive::Full => {}
+        // Its main engines are shot out: the retros and the RCS are what it has left.
+        Drive::Thrusters => (levels[0], levels[1]) = (0.0, 0.0),
+        Drive::Dry => {
+            levels = [0.0; GROUPS];
+            rcs_force = Vector3::ZERO;
+        }
     }
     // 3. Pod torque about the centre of mass at the demanded levels.
     let mut group_torque_y = [0.0f64; GROUPS];

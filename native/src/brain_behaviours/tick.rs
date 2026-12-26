@@ -180,6 +180,11 @@ impl Tick<'_> {
         }
     }
 
+    // Whether the thinking ship is a small civilian craft with its main engines shot out.
+    pub(super) fn is_adrift(&self) -> bool {
+        self.rows.body_ids.get(self.own_row).is_some_and(|body| self.crafts.get(body).is_some_and(|c| c.engines.is_empty()))
+    }
+
     // Contact `k`'s row.
     pub(super) fn row(&self, k: usize) -> usize {
         self.contacts[k] as usize

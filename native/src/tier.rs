@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use godot::builtin::{Basis, Vector3};
 
-use crate::kernels::flight::{self, Body, Cmd, Rest};
+use crate::kernels::flight::{self, Body, Cmd, Drive, Rest};
 use crate::row_commands::{CommandMap, IdMap, RowCommand};
 use crate::rows::{FLAG_HULK, FLAG_HULL, FLAG_TIER, ROLE_CIVILIAN, ROLE_COMBAT, Rows};
 use crate::tier_draw::Own;
@@ -412,7 +412,7 @@ fn beat(
         rest,
         t.assist_on[i],
         dt_beat,
-        !t.adrift[i],
+        if t.adrift[i] { Drive::Thrusters } else { Drive::Full },
         scratch,
     );
     t.pod_yaw[i] = pod_yaw;

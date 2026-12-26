@@ -5,7 +5,7 @@ extends RefCounted
 ## points off the part and `subsystem_hull_share` of them off the hull; any other shot goes to the hull whole. A part shot out
 ## still shields the hull so: bolts on their way as the drive dies do no more than those before. What a heavy round has over the
 ## part's points goes on into the hull whole. A turret at 0 is silent;
-## with its drive at 0 the craft is adrift (`Ship.adrift`): it coasts on and steers no more. Only bolts look for parts: a
+## with its drive at 0 the craft is adrift (`Ship.adrift`): its crew stops it on the thrusters it has left. Only bolts look for parts: a
 ## ram, a blast or the console hurts the whole hull.
 ##
 ## The core is told which parts work whenever that changes, so raiders pick what to shoot at (`native/src/prey.rs`).

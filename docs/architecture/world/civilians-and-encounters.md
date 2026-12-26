@@ -113,7 +113,10 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
 - **Stopped ships (Q464, Q465).** Raiders shoot a ship's engines out and leave it (`docs/architecture/capital-ships/brain.md` "Raiders' runs").
   - **A small craft's parts (`CraftParts`).** A Saturn, a shuttle or an Imperial freighter is one hull, so every civilian the player does not fly gets a drive (`section_damage.craft.engine_share`, 0.25 of its
     hull points) and points for each turret (`gun_share`, 0.05). They work as a big ship's do: a bolt within `reach_m` (15 m, less on a small shuttle: `CraftParts.INBOARD_SHARE`) of a nozzle or a turret takes it from the part, and the hull takes the part's
-    share of it. A dead drive leaves the craft adrift (`ShipBody.adrift`: no thrust, no turning), a dead turret is quiet; a dead part shields the hull still. Beams and missiles do not look for parts.
+    share of it. A dead drive leaves the craft adrift (`ShipBody.adrift`: no main engines, `FlightModel.Drive.THRUSTERS`), a dead turret is quiet; a dead part shields the hull still. Beams and missiles do not look for parts.
+  - **Its crew stops it.** With only its retros and side thrusters left the pilot does nothing but brake (`idle::brake_on_thrusters`): bow on its way, for the retros push hardest, and aside of a
+    rock or hull ahead while it still moves. Real thrust, so a loaded freighter takes longer than a shuttle. On a dock's or gate's lane (`Route.add_lane`) it follows the lane instead. A liner or a mining transport drifts on: its thrusters
+    alone would need minutes.
   - **What the player sees.** Its bracket says DISABLED, and it says so once on the comms (`StoppedShips`, lines in `data/encounters/stopped_ships.json`, from within `heard_m`).
   - **What it counts as.** `StoppedShips` is the one place for the rule: a civilian that has not been able to move for `lost_after_s` (60 s) with a raider within `near_m` (5 km) is lost, to
     `MissionFacts.civilians_lost` and to a mission's `destroyed` trigger, as a destroyed one is. With none near for `freed_after_s` (30 s) its crew brings the drive back to `engines_back` (half) and it

@@ -311,7 +311,7 @@ fn flight_body() -> flight::Body {
 fn fly_once(cmd: &flight::Cmd, v: Vector3, env: Vector3, rest: flight::Rest) -> flight::Applied {
     let mut pod_yaw = 0.0;
     let mut forces = Vec::new();
-    flight::tick(&flight_body(), &mut pod_yaw, cmd, &Basis::IDENTITY, v, Vector3::ZERO, env, rest, true, 1.0 / 60.0, true,
+    flight::tick(&flight_body(), &mut pod_yaw, cmd, &Basis::IDENTITY, v, Vector3::ZERO, env, rest, true, 1.0 / 60.0, flight::Drive::Full,
         &mut forces)
 }
 

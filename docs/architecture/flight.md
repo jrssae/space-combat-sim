@@ -112,9 +112,10 @@ mass_flow = (Σ |F_i| + |rcs_force|) / exhaust_velocity     # the Ship draws it 
 
 Reaction mass (M2-T14). `FuelTank` (pure) starts full at `fuel_capacity_kg`; the Ship calls `draw(mass_flow, dt)`
 after each `compute`. `settings.fuel_unlimited` (default true, the M1 decision) makes the tank read full and never
-draws it down. When a finite tank is empty the Ship passes `has_propellant = false` to `compute`: every pod nozzle and
+draws it down. When a finite tank is empty the Ship passes `Drive.DRY` to `compute`: every pod nozzle and
 the RCS translation force are cut to zero (`FlightOutput.propellant_empty`), whatever the mode or the brake asks.
 RCS torque is not reaction-mass limited (it was never in `mass_flow`), so an empty ship can still turn but not thrust.
+`Drive.THRUSTERS` is a ship whose main engines are shot out: its main nozzles are dark, the retros and the RCS work.
 The ship's `mass` stays constant as the tank empties; `reset_to` (respawn) refuels.
 
 The Ship also applies `apply_central_force(mass * World.environment_accel(position))` every tick (zero in M1).

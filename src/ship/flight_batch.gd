@@ -29,7 +29,7 @@ const PRIORITY: int = -1
 
 ## Per ship in a step: command scalars (the four nozzle groups' levels, `main_right, main_left, retro_right, retro_left`),
 ## vectors (strafe, rot, track_dir_b, track_rate_b, face_dir_b, env_accel world) and flags (brake, autotrack, assist_on,
-## has_propellant).
+## drive, `FlightModel.Drive`).
 const CMD_SCALARS: int = 4
 const CMD_VECTORS: int = 6
 const CMD_FLAGS: int = 4
@@ -244,7 +244,7 @@ static func type_arrays(spec: ShipSpec, layout: ThrusterLayout) -> Array:
 
 
 ## Packs one ship's command for a step at `row` of the command arrays (sized by the caller).
-static func pack_command(cmd: FlightCommand, env_accel: Vector3, assist_on: bool, has_propellant: bool,
+static func pack_command(cmd: FlightCommand, env_accel: Vector3, assist_on: bool, drive: FlightModel.Drive,
 		scalars: PackedFloat64Array, vectors: PackedVector3Array, flags: PackedByteArray, row: int) -> void:
 	var s: int = row * CMD_SCALARS
 	scalars[s] = cmd.main_right
@@ -262,7 +262,7 @@ static func pack_command(cmd: FlightCommand, env_accel: Vector3, assist_on: bool
 	flags[f] = 1 if cmd.brake else 0
 	flags[f + 1] = 1 if cmd.autotrack else 0
 	flags[f + 2] = 1 if assist_on else 0
-	flags[f + 3] = 1 if has_propellant else 0
+	flags[f + 3] = drive
 
 
 func _physics_process(delta: float) -> void:
@@ -347,7 +347,7 @@ func _push_row_flight(ship: Ship) -> void:
 		return
 	var on: bool = _row_ships.has(ship)
 	_step.set_row_flight(_slots[ship], ship.get_instance_id(), on, ship.batch_assist_flag(),
-			not ship.adrift and (_fuel_unlimited or ship.batch_has_propellant()))
+			ship.batch_drive(_fuel_unlimited))
 	if on:
 		ship.batch_row_flight_started(self)
 
