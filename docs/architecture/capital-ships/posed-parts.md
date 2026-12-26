@@ -23,6 +23,7 @@ Tests: `test_vorlon_destroyer`, `test_capital_poses`, `test_opening_hull`, `test
   lights of role `hold` burn only then (`CapitalBayLamps`). Console: `capital parts open`, `close`, `free`. A pilot has HOLD in the comms menu and fire
   ([§22.18](flown-capital.md)); no brain orders it yet. `poses.holds` gives the clear room in it (`CapitalPoses.hold_room`), which a mission reads with
   `m.hold_of(name)`: how far open, what is ordered, a point, a radius and the widest thing that fits in between the pins. It catches nothing yet.
+  Rocks for a mission that does are at most 60 m across, so they pass the pins, which stay as they are.
 - **Emitters that meet.** `hardpoints.json` may list `emitters` (`name`, `section`, `position`, `forward`; two or more, on the
   hull that does not turn) and one `meeting_point` (`name`, `position`); one without the other is refused. `BeamFocus`
   (`ship.beam_focus`) holds them. It fires nothing: that is the weapon's.
