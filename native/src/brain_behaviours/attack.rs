@@ -13,7 +13,7 @@ use crate::v3::{
 
 use super::attack_brain::AttackBrainState;
 use super::attack_slash::SlashState;
-use super::capital_run::{CapitalRun, KIND_CAPITAL};
+use super::capital_run::{CapitalRun, KIND_CAPITAL, LEG_INBOUND};
 use super::steer::{Wish, may_attack, seek_velocity};
 use super::tick::Tick;
 use super::{
@@ -59,6 +59,8 @@ pub(super) struct AttackState {
     aim_answers: bool,
     // Where this think's run is headed (the target, or the point of a big hull it aims at); none without a target.
     pub(super) goal: Option<Vector3>,
+    // How far before `goal` a run on a hull breaks off, m; 0 for anything else.
+    pub(super) goal_break_m: f64,
     time_s: f64,
     pub(super) transit: bool,
     pub(super) passive: bool,
@@ -90,6 +92,7 @@ impl AttackState {
             aim_slot: -1,
             aim_answers: false,
             goal: None,
+            goal_break_m: 0.0,
             time_s: 0.0,
             transit: false,
             passive: false,
@@ -406,6 +409,7 @@ impl AttackState {
             );
             self.brain.firing = firing;
             self.goal = Some(self.run.goal);
+            self.goal_break_m = if self.run.leg == LEG_INBOUND { runs.fire_to_m } else { 0.0 };
             return firing;
         }
         // A run on a big hull goes for one of its weapon mounts, else its nearest skin: a point, flown as a gun run
@@ -422,6 +426,7 @@ impl AttackState {
             )
         };
         self.goal = Some(target_position);
+        self.goal_break_m = if on_hull { self.brain.tactics.break_range_m } else { 0.0 };
         if self.uses_slash {
             self.slash.engage(
                 tick,

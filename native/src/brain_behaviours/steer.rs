@@ -54,6 +54,19 @@ pub(super) fn detour(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64) -> Opt
     detour_round(tick, ship, goal, speed, 0.0, 0.0)
 }
 
+// `detour` of a run on `goal` that breaks off `break_m` before it: a part of the hull nearer the goal than that is never reached,
+// so it does not send the run round.
+pub(super) fn detour_run(tick: &Tick, ship: &Ship, goal: Vector3, speed: f64, break_m: f64) -> Option<Vector3> {
+    let way = sub(goal, tick.p.position);
+    let dist = f64::from(length(way));
+    let break_m = break_m.max(ship.radius + pilot::MARGIN_M + pilot::SLIDE_BAND_M);
+    if dist <= break_m {
+        return None;
+    }
+    let end = add(tick.p.position, scale(way, (1.0 - break_m / dist) as f32));
+    round_hull(tick, ship, goal, end, speed, 0.0, 0.0, true)
+}
+
 // `detour`, round only the hulls larger than `wider_than` m (a civilian goes round what is bigger than itself). With a `berth`, m,
 // it keeps that much farther off, and everybody bound for the far side goes round the same way, so that two wings changing sides
 // pass one over the hull and one under it.
@@ -68,12 +81,30 @@ pub(super) fn detour_round(
     let from = tick.p.position;
     let to = sub(goal, from);
     let dist = f64::from(length(to));
-    let keep = ship.radius + pilot::MARGIN_M;
-    let short = keep + pilot::SLIDE_BAND_M;
+    let short = ship.radius + pilot::MARGIN_M + pilot::SLIDE_BAND_M;
     if dist <= short + berth {
         return None;
     }
     let end = add(from, scale(to, (1.0 - (short + berth) / dist) as f32));
+    round_hull(tick, ship, goal, end, speed, wider_than, berth, false)
+}
+
+// The way round the first hull that stands between the ship and `end` (the straight way to `goal`, as far as it is flown). A run
+// (`closes`) comes in on the hull from afar while it goes round; anybody else keeps the distance it has.
+#[allow(clippy::too_many_arguments)]
+fn round_hull(
+    tick: &Tick,
+    ship: &Ship,
+    goal: Vector3,
+    end: Vector3,
+    speed: f64,
+    wider_than: f64,
+    berth: f64,
+    closes: bool,
+) -> Option<Vector3> {
+    let from = tick.p.position;
+    let keep = ship.radius + pilot::MARGIN_M;
+    let short = keep + pilot::SLIDE_BAND_M;
     let (mut blocked, mut girth) = (None, 0.0_f64);
     for &r in tick.contacts {
         let j = r as usize;
@@ -118,6 +149,11 @@ pub(super) fn detour_round(
     } else if r < girth + short {
         let k = std::f64::consts::FRAC_1_SQRT_2 * speed;
         [(out[0] + round[0]) * k, (out[1] + round[1]) * k, 0.0]
+    } else if closes {
+        // Straight at the edge of the way round.
+        let a = (girth + short) / r;
+        let k = (1.0 - a * a).sqrt();
+        [(round[0] * a - out[0] * k) * speed, (round[1] * a - out[1] * k) * speed, along]
     } else {
         [round[0] * speed, round[1] * speed, along]
     };

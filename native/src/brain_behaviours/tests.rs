@@ -9,6 +9,7 @@ use crate::kernels::contact::{Grid, Query, Work, sorted_cells_into};
 use crate::rows::{Bolts, FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_RIGID, ROLE_SURFACE, Rows, Surface};
 use crate::surface;
 
+mod big_hull;
 mod carrier_wing;
 mod civilians;
 mod flight;

@@ -13,7 +13,7 @@ use crate::v3::{add, clampf, col_c, cross, distance, length, neg, scale, sub, xf
 use super::formation::Gunner;
 use super::idle;
 use super::reach;
-use super::steer::{Wish, detour, first_named, keep, seek_velocity, strayed};
+use super::steer::{Wish, detour_run, first_named, keep, seek_velocity, strayed};
 use super::tick::{Derived, Percept, Tick};
 use super::way_out;
 use super::{
@@ -435,7 +435,7 @@ impl Brain {
             // A run whose straight way lies through a big hull flies round the hull instead.
             if kind == KIND_ATTACK
                 && let Some(goal) = self.attack.goal
-                && let Some(round) = detour(&tick, &self.ship, goal, self.profile.tactics.closing_far_mps)
+                && let Some(round) = detour_run(&tick, &self.ship, goal, self.profile.tactics.closing_far_mps, self.attack.goal_break_m)
             {
                 let dv = sub(round, tick.p.velocity);
                 let nose = if f64::from(length(dv)) > 1.0 { dv } else { round };
