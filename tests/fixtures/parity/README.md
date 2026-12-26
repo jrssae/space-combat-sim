@@ -407,6 +407,6 @@ volumes, muzzles, and mass moved; with the old raider in the same code every ent
 
 **M10-T231 re-recorded `beam_landing`, `blast_landing`, and `capital_rotors` for the Omega alone**: its turrets, bow gun housings and hangar mouth
 were drawn anew, collision with them, which moved the ship's middle 0.53 m forward and 0.03 m up in the model. What moved: the points hits land at (the
-tick-by-tick chunks) and the hulls' end states; the counts stay 1 171 beam hits and 22 events, 142 blasts, 139 hits and 131 events. The rotating
+tick-by-tick chunks) and the hulls' end states; the counts stay 1 171 beam hits and 23 events, 142 blasts, 139 hits and 131 events. The rotating
 section's place moved by exactly that 0.53 m in every pose recorded; its turns, its bases and the other ships are as they were. Recorded with
 M10-T141's command above, for each of the three tests.
