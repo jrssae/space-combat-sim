@@ -108,7 +108,7 @@ static func prompt_frame(viewport: Vector2, prompt: String, progress: float, bel
 	return f
 
 
-## An autopilot's notice alone (`AutopilotNotice`, on its own layer over a cinematic): larger than the lines round it, in the row the
+## An autopilot's notice alone (`AutopilotNotice`, on its own layer, in the pilot's own views alone): larger than the lines round it, in the row the
 ## auto-track tag has, which never shows while an autopilot flies.
 static func notice_frame(viewport: Vector2, notice: String) -> HudFrame:
 	var f: HudFrame = prompt_frame(viewport, notice, 0.0)

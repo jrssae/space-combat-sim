@@ -328,7 +328,7 @@ work that is not merged yet.
 
 **2. Babylon 5 and the gate (Free flight, Starfury; 25 minutes)**
 
-5. Launch, then look back: the bay doors do not flicker. The notice counts down to your controls.
+5. Launch, then look back: the bay doors do not flicker. No notice over the filmed shots; after them it says you have control.
 6. The radar: friends blue circles, enemies red diamonds, others amber, the station a rectangle that grows as you come near.
 7. Hold the target button and step through the menus with the stick and with the wheel. It wraps round and never sticks.
 8. Jump through the gate and back. You go through the middle, come out fast and slow down by yourself; the pictures of the jump look right.
