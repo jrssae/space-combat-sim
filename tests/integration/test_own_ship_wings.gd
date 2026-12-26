@@ -183,6 +183,8 @@ func test_a_lost_wing_leaves_the_ring_and_a_respawn_brings_it_back() -> void:
 	await _fly(30.0, func() -> bool: return main.player_alive)
 	await _ticks(20)
 	assert_eq([_rows().get("DELTA 12"), _rows().get("ECHO 12")], ["ABOARD", "ABOARD"])
+	await _fly(3.0, func() -> bool: return false)
+	assert_eq(cap.damage.hull_hp, cap.damage.hull_max, "it was not put back into its own wreck, which would ram it")
 
 
 func test_only_hulls_with_wings_show_them() -> void:

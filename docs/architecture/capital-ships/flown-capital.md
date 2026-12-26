@@ -102,6 +102,7 @@ src/game/game_services.gd         build_player builds the seat for a capital's t
     finishes, a beam goes off at once and recharges.
   - *At will* is no order. The kernels' default `FireOrder` changes nothing, so an AI's ship runs as before.
   - An order lasts through a gate jump and ends with another, a respawn (`Main.respawn`) or a change of ship.
+  - A respawn first clears the wrecks around the start (`CapitalWrecks.clear_round`), or the ship's own last one would ram it to death.
   - Console: `shipcmd turrets target|cease|will`, provider `own_ship`.
 - **Mines** ([weapons.md](weapons.md) §22.9 "Safe mines"). MINES, on a hull that lays some, is one press: it makes every mine the ship
   laid safe, or live when all of them are safe, and says which and how many; with none laid it decides for those to come. A respawn or a

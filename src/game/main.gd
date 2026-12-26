@@ -397,6 +397,8 @@ func respawn() -> void:
 	ship.process_mode = Node.PROCESS_MODE_INHERIT
 	ship.visible = true
 	ship.reset_to(Transform3D(services.spawn_basis, world.universe_to_local(services.spawn_position)))
+	if ship is FlownCapital and CapitalWrecks.of(world) != null:  # its last wreck may lie right here
+		CapitalWrecks.of(world).clear_round(ship.global_position, 2.0 * (ship as FlownCapital).bounding_radius())
 	combatant.damageable.restore()
 	own_ship.forget()
 	ship.running_lights = true  # lit at spawn; the wing follows

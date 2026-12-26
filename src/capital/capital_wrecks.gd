@@ -136,6 +136,17 @@ func clear() -> void:
 		_free(b as CapitalBreakup)
 
 
+## Frees the wrecks with a chunk within `reach_m` of `at` (World frame) and ends their break-ups: a big ship put back there would be
+## rammed by them and hurt by the blasts still to come, its own last wreck's above all.
+func clear_round(at: Vector3, reach_m: float) -> void:
+	for b: Variant in _bodies.keys():
+		for chunk: Variant in _bodies[b]:
+			if chunk != null and is_instance_valid(chunk) and (chunk as CapitalChunk).global_position.distance_to(at) < reach_m:
+				_free(b as CapitalBreakup)
+				_playing.erase(b)
+				break
+
+
 # Section `index` lets go: its chunk flies, its blast goes off, its fires start.
 func _let_go(b: CapitalBreakup, index: int, bodies: Array) -> void:
 	last = "%s %s at %.1f s" % [b.label, b.names[index], b.wreck.age_s]
