@@ -106,6 +106,10 @@ func test_optional_fields_default() -> void:
 	assert_eq((result["props"] as Array).size(), 0)
 	var with_buoy: Dictionary = ScenarioLoader.from_data(_minimal([_buoy("STILL")]))
 	assert_eq(with_buoy["props"][0]["velocity"], Vector3.ZERO, "velocity defaults to zero")
+	assert_eq(with_buoy["props"][0]["forward"], Vector3.FORWARD, "it faces as the frame does")
+	var turned: Dictionary = _buoy("TURNED")
+	turned["forward"] = [0, 0, 2]
+	assert_eq(ScenarioLoader.from_data(_minimal([turned]))["props"][0]["forward"], Vector3.BACK, "or as it is told, a unit long")
 
 
 func test_forward_is_normalised_and_the_basis_follows_it() -> void:
@@ -156,6 +160,9 @@ func test_prop_errors_name_the_entry() -> void:
 	var bad_velocity: Dictionary = _buoy("A")
 	bad_velocity["velocity"] = [0, "fast", 0]
 	_assert_fails(_minimal([bad_velocity]), "props[0]: velocity")
+	var bad_forward: Dictionary = _buoy("A")
+	bad_forward["forward"] = [0, 0, 0]
+	_assert_fails(_minimal([bad_forward]), "props[0]: forward")
 	_assert_fails(_minimal([_buoy("NAV ALPHA"), _buoy("nav alpha")]), "props[1]: duplicate name")
 
 

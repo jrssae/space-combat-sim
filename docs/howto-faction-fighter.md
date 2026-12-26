@@ -49,7 +49,7 @@ reversed Sky Serpent (Q112).
 | Pilot | `assets/ai/<faction>_fighter.tres`, listed in `src/ai/ai_profile.gd` (`PATHS`) | `assets/ai/drazi_fighter.tres` |
 | Catalogue | `data/ships/catalogue.json`, then regenerate `docs/catalogue/ships.md` (again after any generator change, step 4) | the `drazi_sky_serpent` entry |
 | Loadout and death effect | `data/capitals/loadouts.json` (gun row, `barrels`), `data/capitals/capitals.json` (the id mapped to `heavy_fighter_death`) | the Sky Serpent's rows |
-| Showcase | `data/scenarios/ship_showcase.json`: a `pools` count and three spawns in its faction's row (alphabetical rows, civilians then military) | the Sky Serpent's |
+| Showcase | `data/scenarios/ship_showcase.json`: a `pools` count and three spawns in its faction's row (alphabetical rows, civilians then military), then `python3 scripts/showcase_layout.py` places them | the Sky Serpent's |
 | Fight fixture | `tests/fixtures/scenarios/<short>_fight.json` | `tests/fixtures/scenarios/sky_serpent_fight.json` |
 | Python tests | `tools/procgen/tests/test_<id>.py` | `tools/procgen/tests/test_drazi_sky_serpent.py` |
 | Unit tests | `tests/unit/test_<id>.gd`, plus the pilot in `tests/unit/test_ai_profile.gd` and `tests/unit/test_brain_factory.gd` | `tests/unit/test_drazi_sky_serpent.gd` |

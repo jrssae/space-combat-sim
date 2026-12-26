@@ -258,7 +258,7 @@ func _spawn_props(props: Array) -> void:
 			push_warning("Main: unknown prop type '%s'" % entry["type"])
 			continue
 		var buoy: NavBuoy = NavBuoy.create(String(entry["name"]), entry["velocity"])
-		world.spawn(buoy, entry["position"], Basis.IDENTITY, targets)
+		world.spawn(buoy, entry["position"], Basis.looking_at(entry["forward"]), targets)
 		_services.buoys.append(buoy)
 		_services.director.watch_buoy(buoy)
 

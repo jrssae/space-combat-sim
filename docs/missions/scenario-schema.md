@@ -1,8 +1,8 @@
 # Scenario schema
 
-Every key a scenario file (`data/scenarios/*.json`) may hold, by block, and every word it may use. Ship ids are in
+Every key and word a scenario file (`data/scenarios/*.json`) may use, by block. Ship ids are in
 [../catalogue/ships.md](../catalogue/ships.md). Positions are `[x, y, z]` m in the scenario's axes
-(`UniversePos`); a key a block does not list fails the load (`KeyCheck`: file, block path, allowed keys). `Type` below: num, int, bool, str, vec3 (`[x, y, z]`), list, obj.
+(`UniversePos`); a key a block does not list fails the load (`KeyCheck`). `Type` below: num, int, bool, str, vec3 (`[x, y, z]`), list, obj.
 
 Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station, hud, mission, relations);
 `ScenarioPlaces` (props, jumpgates, routes, belts, minefields); `ScenarioShips` (pools, loop, spawns, waves);
@@ -11,7 +11,7 @@ Where each block is read (`src/game/`): `ScenarioLoader` (root, player, station,
 (`mission.objectives`); `CinematicShot` (`cinematics`); `DialogBook` (the dialog files); `CapitalOrderRule`
 (`capital_orders`); `FactionTable.overrides_from` (`relations`).
 
-The word lists below the tables come from the code (`scripts/gen_scenario_schema.sh` rewrites them;
+The word lists below come from the code (`scripts/gen_scenario_schema.sh` rewrites them;
 `test_scenario_schema_doc.gd` fails while they or a key table are stale).
 
 ## Blocks
@@ -75,6 +75,7 @@ The word lists below the tables come from the code (`scripts/gen_scenario_schema
 | `name` | str | required | unique target name |
 | `position` | vec3 | required | where |
 | `velocity` | vec3 | zero | drift |
+| `forward` | vec3 | `[0, 0, -1]` | the way a buoy faces |
 | `asset` | str | required for `display_model` | the model shown |
 
 ### `jumpgates`

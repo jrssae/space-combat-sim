@@ -15,8 +15,12 @@ const START_TOLERANCE_M: float = 50.0
 ## The lineup's middle within this cone of the start's forward, and every ship and the mouth within the wider one (cosines).
 const AIM_COS: float = 0.95
 const IN_VIEW_COS: float = 0.75
-## The rows stand this far apart across the axis, m: a row is every entry within half of it.
-const ROW_SPACING_M: float = 1000.0
+## Every row alike, as `scripts/showcase_layout.py` lays them out: from a beacon to the first bow behind it, the least clear space between
+## two ships nose to tail and between two rows, and how far off the row's line a beacon or the middle of a ship or a wing may lie, m.
+const AFTER_BEACON_M: float = 400.0
+const SHIP_GAP_MIN_M: float = 58.0
+const ROW_GAP_MIN_M: float = 290.0
+const LINE_M: float = 2.0
 ## How long after the epoch the lineup must stay in the sun (a long fly-past), s.
 const LIT_FOR_S: float = 4.0 * 3600.0
 
@@ -72,6 +76,35 @@ func test_each_row_starts_level_with_the_docking_bay_mouth_and_runs_toward_the_t
 		for e: Dictionary in entries:
 			assert_gte(e["at"].z, first["at"].z - LEVEL_M, "%s at or behind its row's first marker" % e["name"])
 			assert_lt(e["at"].z, _hull_tail(), "%s alongside the station" % e["name"])
+
+
+func test_beacons_and_ships_stand_on_their_row_s_line_with_even_gaps() -> void:
+	if not _ready_or_pending():
+		return
+	var lines: Array[float] = _row_lines()
+	assert_eq(lines.size(), 12, "one line a faction: its beacons stand on it")
+	var last_edge: float = -INF
+	for row: int in lines.size():
+		var beacons: Array[float] = []
+		for prop: Dictionary in _data["props"]:
+			if prop["type"] == "nav_buoy" and is_equal_approx(_vec(prop["position"]).x, lines[row]):
+				beacons.append(_vec(prop["position"]).z)
+		var left: float = INF
+		var right: float = -INF
+		var stern: float = -INF
+		for box: AABB in _boxes_of(row):
+			var what: String = "row %d, the ship at z %.0f" % [row, box.get_center().z]
+			assert_almost_eq(box.get_center().x, lines[row], LINE_M, "%s: on its beacon's line" % what)
+			var heads: Array = beacons.filter(func(z: float) -> bool: return z > stern and z < box.position.z)
+			if heads.is_empty():
+				assert_gt(box.position.z - stern, SHIP_GAP_MIN_M, "%s: clear of the one before it" % what)
+			else:
+				assert_almost_eq(box.position.z - float(heads.max()), AFTER_BEACON_M, LINE_M, "%s: the same way behind its beacon" % what)
+			left = minf(left, box.position.x)
+			right = maxf(right, box.end.x)
+			stern = box.end.z
+		assert_gt(left - last_edge, ROW_GAP_MIN_M, "row %d stands clear of the one beside it" % row)
+		last_edge = right
 
 
 func test_the_player_starts_ahead_of_the_mouth_sunward_of_the_rows_facing_the_lineup() -> void:
@@ -143,10 +176,55 @@ func _ready_or_pending() -> bool:
 
 func _add(rows: Dictionary, name: String, at: Vector3, marker: bool) -> void:
 	var local: Vector3 = at - _station
-	var row: int = roundi(at.x / ROW_SPACING_M)  # the rows stand on whole kilometres of the scenario's x
+	var row: int = _row_of(at.x)
 	if not rows.has(row):
 		rows[row] = []
 	rows[row].append({"name": name, "at": local, "marker": marker})
+
+
+# The row an entry stands in: the one whose first beacon is nearest across the axis.
+func _row_of(x: float) -> int:
+	var xs: Array[float] = _row_lines()
+	var best: int = 0
+	for i: int in xs.size():
+		if absf(xs[i] - x) < absf(xs[best] - x):
+			best = i
+	return best
+
+
+# Each row's line: the x of its beacons, sunward row first.
+func _row_lines() -> Array[float]:
+	var xs: Array[float] = []
+	for prop: Dictionary in _data["props"]:
+		var x: float = _vec(prop["position"]).x
+		if prop["type"] == "nav_buoy" and not xs.has(x):
+			xs.append(x)
+	xs.sort()
+	return xs
+
+
+# The boxes of a row's ships in the scenario's frame, each group flown side by side as one, front to back.
+func _boxes_of(row: int) -> Array[AABB]:
+	var boxes: Array[AABB] = []
+	for key: String in ["props", "capitals", "spawns"]:
+		for entry: Dictionary in _data[key]:
+			var at: Vector3 = _vec(entry.get("offset", entry.get("position")))
+			if entry["type"] == "nav_buoy" or _row_of(at.x) != row:
+				continue
+			var asset: String = String(entry.get("asset", ShipCatalog.entry_text(StringName(entry["type"]), "asset")))
+			var manifest: Dictionary = MeshAssets.read_manifest(asset)
+			if manifest.is_empty():
+				continue
+			var low: Vector3 = _vec(manifest["aabb_min"])
+			boxes.append(AABB(at + low, _vec(manifest["aabb_max"]) - low))
+	boxes.sort_custom(func(a: AABB, b: AABB) -> bool: return a.position.z < b.position.z)
+	var groups: Array[AABB] = []
+	for box: AABB in boxes:
+		if not groups.is_empty() and box.position.z < groups[-1].end.z:
+			groups[-1] = groups[-1].merge(box)
+		else:
+			groups.append(box)
+	return groups
 
 
 # Every ship's place in the station's frame.

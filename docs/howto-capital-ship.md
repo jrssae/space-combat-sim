@@ -148,7 +148,7 @@ The spec holds, per region (bow, command section, spine, drum, engines and so on
 | Measured tables, their script | `tools/procgen/parts/<id>_data/*.json`, written by a script in `tools/refview/` |
 | Paint and skin | `tools/procgen/styles/<id>.py`, on the shared `tools/procgen/styles/patch_skin.py` |
 | Spec, catalogue, loadout | `assets/ships/<id>.tres`; `data/ships/catalogue.json`; `data/capitals/loadouts.json`, `capitals.json` |
-| Showcase | `data/scenarios/ship_showcase.json` |
+| Showcase | `scripts/showcase_layout.py` |
 | Tests | `tools/procgen/tests/test_<id>.py`; `tests/integration/test_<id>.gd`; the `test_capital_*.gd` files it joins |
 | Docs | a section in `docs/assets-capital.md`; the milestone's Done notes and task row |
 

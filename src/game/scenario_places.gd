@@ -3,7 +3,7 @@ extends RefCounted
 ## Reads a scenario's places, things that stand or lie where the scenario puts them: `props`, `jumpgates`, `routes`,
 ## `asteroid_belts` and `minefields`. Pure, static; each reader returns its block or an error string naming `source`.
 
-const PROP_KEYS: Array[StringName] = [&"type", &"name", &"position", &"velocity", &"asset"]
+const PROP_KEYS: Array[StringName] = [&"type", &"name", &"position", &"velocity", &"forward", &"asset"]
 const JUMPGATE_KEYS: Array[StringName] = [&"name", &"position", &"place", &"from", &"station", &"bearing", &"facing"]
 const ROUTE_KEYS: Array[StringName] = [&"name", &"cruise_mps", &"pace", &"loop", &"waypoints"]
 const WAYPOINT_KEYS: Array[StringName] = [&"position", &"demo", &"hold_s"]
@@ -45,8 +45,13 @@ static func props(raw: Variant, names: Dictionary, system: StringName, source: S
 		var velocity: Variant = ScenarioValues.vector3(entry.get("velocity", [0.0, 0.0, 0.0]))
 		if velocity == null:
 			return "%s: velocity must be [x, y, z] (numbers)" % where
+		# Which way it faces: a `goto` puts the player behind it, looking this way.
+		var forward: Variant = ScenarioValues.vector3(entry.get("forward", [0.0, 0.0, -1.0]))
+		if forward == null or (forward as Vector3).length() < 0.001:
+			return "%s: forward must be [x, y, z] (numbers, not all zero)" % where
 		var prop: Dictionary = {"type": StringName(prop_type as String), "name": prop_name as String,
-				"position": position as UniversePos, "velocity": velocity as Vector3}
+				"position": position as UniversePos, "velocity": velocity as Vector3,
+				"forward": (forward as Vector3).normalized()}
 		if prop["type"] == DisplayModel.TYPE:
 			var asset: Variant = entry.get("asset")
 			if not (asset is String) or not DisplayModel.ASSETS.has(asset):

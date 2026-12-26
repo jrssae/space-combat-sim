@@ -4,8 +4,6 @@ extends TestSteps
 ## traffic, never flown. The placing test skips, saying why, when either asset is not generated.
 
 const SHOWCASE: String = "res://data/scenarios/ship_showcase.json"
-## The Earth Alliance row's x, m (Q110).
-const EA_ROW_X: float = 4000.0
 ## Most a model may sit off the row, m.
 const ROW_SLACK_M: float = 100.0
 const SHOWN: Dictionary = {"cargo_pod_craft": "CARGO POD", "maintenance_bot": "MAINTENANCE BOT"}
@@ -24,9 +22,13 @@ func test_the_line_up_lists_both_as_display_models_on_the_ea_row() -> void:
 			found[prop["asset"]] = prop["name"]
 	assert_eq(found, SHOWN, "the pod and the bot, each by name")
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SHOWCASE))
+	var row_x: float = INF
+	for entry: Dictionary in raw["props"]:
+		if entry["name"] == "EARTH ALLIANCE CIVILIAN":
+			row_x = float(entry["position"][0])
 	for entry: Dictionary in raw["props"]:
 		if entry["type"] == "display_model":
-			assert_almost_eq(float(entry["position"][0]), EA_ROW_X, ROW_SLACK_M, "%s is on the Earth Alliance row" % entry["name"])
+			assert_almost_eq(float(entry["position"][0]), row_x, ROW_SLACK_M, "%s is on the Earth Alliance row" % entry["name"])
 
 
 func test_neither_is_a_ship_a_traffic_hull_or_a_free_flight_choice() -> void:
