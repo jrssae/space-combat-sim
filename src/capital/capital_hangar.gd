@@ -167,7 +167,7 @@ func prepare_pool() -> int:
 ## How many craft of `type` the bays it leaves by hold together.
 func capacity_for(type: StringName) -> int:
 	var room: int = 0
-	for raw: Variant in ship.hardpoints().get("bays", []):
+	for raw: Variant in SkinBays.with_bays(ship.hardpoints(), options):
 		var bay: Dictionary = raw
 		if BayBerths.launched_by(bay).has(String(type)):
 			room += maxi(int(bay.get("capacity", 1)), 1)

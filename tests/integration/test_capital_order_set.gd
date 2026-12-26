@@ -28,9 +28,9 @@ const EXPECTED: Dictionary = {
 	&"drazi_warbird": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"vree_xill": [&"attack", &"escort", &"hold", &"sitrep"],
 	&"brakiri_avioki": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
-	&"shadow_battlecrab": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
-	&"shadow_battlecrab_1500": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
-	&"shadow_battlecrab_2000": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_battlecrab": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_battlecrab_1500": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
+	&"shadow_battlecrab_2000": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 	&"shadow_scout": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"drakh_carrier": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],  # its raiders hang on cradles, no hangar
 	&"vorlon_destroyer": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],

@@ -8,6 +8,7 @@ Part of [Factions and capital ships](../capital-ships.md): a carrier's hangar: l
 src/capital/capital_hangar.gd       CapitalHangar (extends HangarBays in `hangar_bays.gd`, which extends CarrierDock; a child of the CapitalShip): stock, wings, bays, recovery
 src/capital/hangar_rules.gd         HangarRules, pure: the hull's options, wing sizes, the next wing, calm, hurt, the jump's wait
 src/capital/bay_berths.gd           BayBerths, pure: a hull's bays as CarrierCradles (lanes on a lift, at a hall's back, mid-hall)
+src/capital/skin_bays.gd            SkinBays, pure: the ways out of a hull whose fighters pass through its skin (the battlecrab's), as bays
 src/capital/hangar_stands.gd        HangarStands: craft that wait in sight beside their lanes (the Victory's Starfuries)
 src/capital/lane_bend.gd            LaneBend, pure: a lane that turns on its way out; its curve is dock_kernels/lane.rs
 src/capital/hangar_fittings.gd      HangarFittings: a bay's lining as a model of its own, and which of its parts the sun reaches
@@ -51,6 +52,9 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   craft the bay takes (`BayBerths.launched_by`, `recovered_by`; `CarrierCradles.launches`, `recovers`). The Warlock's bow bay launches
   its Starfuries three abreast and recovers none; the bay in each flank takes them home, both at once, and is where its shuttles leave
   and land. The hangar holds as many craft of a type as the bays it leaves by have room for (`capacity_for`).
+  **Through the skin** (`SkinBays`, the battlecrab in its three sizes, Q223). It has no bay: each `fighter_exit` mark of its hardpoints is one berth
+  for the hull's `skin_craft`, which starts `skin_run_m` inside the body, nose down, and comes out through the underside. No door, no light and no part
+  to shoot off: a way out is lost with its section (`CapitalDamage.bay_works`). Coming home, a fighter goes in the same way from below the legs' tips.
 - **Traffic control (M10-T117, Q142).** Every `CarrierDock` (a capital's hangar bays, a raider carrier's pads) owns a
   `TrafficControl` (`traffic`, label `<ship> hangar` or `<ship> pads`, on the `atc` console) with `HangarTraffic` rules; no
   bay keeps a queue of its own. A launch order is one ticket of craft still to be made (`TrafficControl.ask_unmade`): a

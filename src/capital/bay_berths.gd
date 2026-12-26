@@ -37,7 +37,7 @@ const VISITOR: String = "visitor"
 ## The cradles of every bay in `hardpoints` that takes craft, by `options` (`HangarRules.options`).
 static func of(hardpoints: Dictionary, options: Dictionary) -> CarrierCradles:
 	var out := CarrierCradles.new()
-	for raw: Variant in hardpoints.get("bays", []) if hardpoints.get("bays") is Array else []:
+	for raw: Variant in SkinBays.with_bays(hardpoints, options):
 		var bay: Dictionary = raw if raw is Dictionary else {}
 		if str(bay.get("kind", "")) != "bay" or not bay.has("exit") or str(bay.get("craft", "")).is_empty():
 			continue

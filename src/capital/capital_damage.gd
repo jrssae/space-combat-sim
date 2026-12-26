@@ -72,6 +72,7 @@ var _section_list: Array[CapitalSection] = []
 var _mount_list: Array[CapitalMount] = []
 var _engine_list: Array[CapitalPart] = []
 var _bay_list: Array[CapitalPart] = []
+var _skin_exits: Dictionary[String, String] = {}  # the ways out through the skin -> their sections (`SkinBays`)
 var _slots: Dictionary = {}  # "mount:<name>", "engine:<name>", "bay:<name>" or a section's name -> [list, slot]
 
 
@@ -113,6 +114,7 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
 			out.bay_sections[bay.name] = bay.section
 			if out.sections.has(bay.section):
 				out.sections[bay.section].bays.append(bay.name)
+	out._skin_exits = SkinBays.sections_of(hardpoints)
 	for raw: Variant in hardpoints.get("engines", []):
 		if raw is Dictionary:
 			var engine: CapitalPart = CapitalPart.engine(raw, out._rules["engine_hit_points"], reach)
@@ -302,6 +304,8 @@ func section_stands(section: String) -> bool:
 
 ## Whether bay `bay` can launch or take a ship in: alive, its section standing, the ship powered.
 func bay_works(bay: String) -> bool:
+	if _skin_exits.has(bay):
+		return section_stands(_skin_exits[bay])
 	var p: CapitalPart = bays.get(bay)
 	return p != null and p.alive and has_power() and not _section_lost(p.section)
 
