@@ -268,7 +268,7 @@ func test_scuttling_leaves_a_hulk_whole() -> void:
 func test_restore_makes_it_whole() -> void:
 	var m: CapitalDamage = _model()
 	m.hit_part("engine:eng_l", 5000.0)
-	m.hit("magazine", _at(2), 5000.0)
+	m.hit("magazine", _at(2), m.sections["magazine"].max_hp + 1.0)
 	assert_true(m.is_destroyed)
 	m.restore()
 	assert_false(m.is_destroyed)
