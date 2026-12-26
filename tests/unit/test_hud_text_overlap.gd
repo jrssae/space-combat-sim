@@ -125,6 +125,18 @@ func test_the_chase_views_window_draws_nothing_over_anything() -> void:
 		assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "chase view at %s" % view)
 
 
+# A flown capital's launch tubes at their longest, in place of the charge.
+func test_a_capitals_launch_tubes_draw_over_nothing() -> void:
+	for view: Vector2 in VIEWS:
+		var input: HudInput = _hud_input(view, false)
+		input.fire_mode = "torpedoes"
+		input.tubes = Vector3i(12, 12, 60)
+		var frame: HudFrame = HudLayout.compute(input)
+		var boxes: Array[Dictionary] = await _painted(frame, frame)
+		assert_true(boxes.any(func(box: Dictionary) -> bool: return str(box["text"]) == "TORPEDOES  12/12  60 LEFT"), "drawn at %s" % view)
+		assert_eq(_clashes(boxes, _gauges(frame), frame), PackedStringArray(), "at %s" % view)
+
+
 func test_the_cockpits_screens_draw_nothing_over_anything() -> void:
 	for view: Vector2 in VIEWS:
 		for with_target: bool in [false, true]:
