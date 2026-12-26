@@ -905,6 +905,12 @@ impl ScsSimCore {
         self.turrets.hulls.set(body_id, volumes.as_slice());
     }
 
+    /// Body `body_id`'s last mount is gone: its volumes with it.
+    #[func]
+    fn remove_turret_hull(&mut self, body_id: i64) {
+        self.turrets.hulls.remove(body_id);
+    }
+
     /// How many hit volumes body `body_id` has given its turrets.
     #[func]
     fn turret_hull_count(&self, body_id: i64) -> i64 {

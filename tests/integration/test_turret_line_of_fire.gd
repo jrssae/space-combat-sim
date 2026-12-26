@@ -83,3 +83,29 @@ func _hold(at: Vector3, with_hull: bool) -> Dictionary:
 	gut.p("raider at %s, hull %s: %s" % [at, "on" if with_hull else "off", out])
 	await scene.free_scene(get_tree())
 	return out
+
+
+func test_a_ship_that_is_gone_takes_its_hull_out_of_the_core() -> void:
+	if _skipped():
+		return
+	await get_tree().physics_frame
+	var scene: TurretScene = TurretScene.build(self, &"threaded", 1)
+	var saturn: Combatant = scene.ship(TRANSPORT, Factions.EARTH_ALLIANCE, "SATURN", Vector3.ZERO, {}, 1, true)
+	scene.attach()
+	await get_tree().physics_frame
+	var ship: Ship = saturn.ship
+	var body: int = ship.get_instance_id()
+	var volumes: int = int(scene.sim.core.turret_hull_count(body))
+	assert_gt(volumes, 10)
+	assert_eq(scene.sim.turrets.hulls_fed(), 1)
+	var parent: Node = ship.get_parent()
+	parent.remove_child(ship)
+	assert_eq(int(scene.sim.core.turret_hull_count(body)), 0, "its last mount took the hull along")
+	assert_eq(scene.sim.turrets.hulls_fed(), 0)
+	saturn.damageable.set_volumes(ship.get_hardpoints().collision)
+	assert_eq(int(scene.sim.core.turret_hull_count(body)), 0, "a change while it is away tells the core nothing")
+	parent.add_child(ship)
+	assert_eq(int(scene.sim.core.turret_hull_count(body)), volumes, "back in play, its hull is there again")
+	saturn.damageable.set_volumes([] as Array[Dictionary])
+	assert_eq(int(scene.sim.core.turret_hull_count(body)), 0, "and follows its changes")
+	await scene.free_scene(get_tree())

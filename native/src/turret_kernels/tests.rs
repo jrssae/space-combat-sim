@@ -418,6 +418,11 @@ fn the_hull_table_unpacks_and_versions() {
     assert_eq!(v[0].half, [1.0, 2.0, 3.0]);
     assert!((v[1].reach - 7.0).abs() < 1e-9);
     assert!(h.of(8).is_empty());
+    h.remove(8);
+    assert_eq!(h.version, 1, "a body it does not hold changes nothing");
+    h.remove(7);
+    assert!(h.of(7).is_empty() && h.by_body.is_empty(), "gone with its last turret");
+    assert_eq!(h.version, 2, "and the job takes the table again");
 }
 
 #[test]

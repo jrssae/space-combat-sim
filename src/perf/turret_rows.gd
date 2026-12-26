@@ -24,8 +24,12 @@ var _mounts: Dictionary[int, TurretMount] = {}
 var _relations_count: int = -1
 var _relations_table: FactionTable = null
 var _relations_revision: int = -1
-# The ships whose own hull the core holds for their turrets' line of fire (Q33), by body id.
+# The ships whose own hull the core holds for their turrets' line of fire (Q33), by body id, what sends each its changes, and how many
+# mounts each has.
 var _hulls_fed: Dictionary[int, Damageable] = {}
+var _hull_senders: Dictionary[int, Callable] = {}
+var _mounts_on: Dictionary[int, int] = {}
+var _body_of: Dictionary[int, int] = {}  # slot -> body id, a ship's turrets only
 
 
 func _init(p_sim: SimCore) -> void:
@@ -42,6 +46,8 @@ func register(mount: TurretMount, body_id: int, weapon: WeaponSpec, faction: Str
 	if slot < 0:
 		return -1
 	_mounts[slot] = mount
+	_body_of[slot] = body_id
+	_mounts_on[body_id] = _mounts_on.get(body_id, 0) + 1
 	_feed_hull(body_id, Damageable.of(mount.get_parent()))
 	return slot
 
@@ -121,11 +127,24 @@ func unregister(slot: int) -> void:
 	_mounts.erase(slot)
 	if sim != null and sim.core != null:
 		sim.core.remove_turret(slot)
+	if not _body_of.has(slot):
+		return
+	var body_id: int = _body_of[slot]
+	_body_of.erase(slot)
+	_mounts_on[body_id] -= 1
+	if _mounts_on[body_id] <= 0:
+		_mounts_on.erase(body_id)
+		_drop_hull(body_id)
 
 
 ## Turrets mounted now.
 func count() -> int:
 	return _mounts.size()
+
+
+## Ships whose own hull the core holds for their turrets (a readout for the tests).
+func hulls_fed() -> int:
+	return _hulls_fed.size()
 
 
 ## The mount in `slot`, or null.
@@ -137,9 +156,23 @@ func mount_at(slot: int) -> TurretMount:
 func _feed_hull(body_id: int, damageable: Damageable) -> void:
 	if damageable == null or _hulls_fed.get(body_id) == damageable:
 		return
+	_drop_hull(body_id)
 	_hulls_fed[body_id] = damageable
-	damageable.volumes_changed.connect(_send_hull.bind(body_id, damageable))
+	_hull_senders[body_id] = _send_hull.bind(body_id, damageable)
+	damageable.volumes_changed.connect(_hull_senders[body_id])
 	_send_hull(body_id, damageable)
+
+
+# Body `body_id` has no turret left: its volumes leave the core.
+func _drop_hull(body_id: int) -> void:
+	if not _hulls_fed.has(body_id):
+		return
+	if is_instance_valid(_hulls_fed[body_id]):
+		_hulls_fed[body_id].volumes_changed.disconnect(_hull_senders[body_id])
+	_hulls_fed.erase(body_id)
+	_hull_senders.erase(body_id)
+	if sim != null and sim.core != null:
+		sim.core.remove_turret_hull(body_id)
 
 
 func _send_hull(body_id: int, damageable: Damageable) -> void:
