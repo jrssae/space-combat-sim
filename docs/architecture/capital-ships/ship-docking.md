@@ -54,7 +54,7 @@ data/scenarios/liner_dock.json      the player in a Starfury 1.5 km off an Asimo
   none of them, and nobody is sent there until the section stands again.
 - **A lock on the back.** A craft whose lock looks up, down or aside (`ShipDockPorts.lies_across`: the Minbari Flyer) lies along the hull when mated, so
   only a collar with `across` in its entry takes it. Where no collar takes a craft (`mates`), it goes to its berth, lock or not: the Flyer still
-  lands in the Sharlin's hangars.
+  lands in the Sharlin's bay.
 - **Casting off** (`DockCollars`), one rule for every hull with a collar, flown by its brain, by orders or by the player. As the ship turns faster than
   `turn_max_dps`, gets under way or wants to open a jump point, everything at its collars is sent off at `cast_off_mps`: mated, leaving, or still
   backing in (that one counts as given up).

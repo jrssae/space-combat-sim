@@ -38,7 +38,7 @@ finalized, pooled, look sheet `pool`), parked in `ship_showcase`. The Sharlin ca
 - **Collision.** 42 boxes, square to each arm. **Chunks.** `hull`, `fin_top`, `fin_l`, `fin_r`; `damage_layout` `delta`.
 - **Budget (Q38, a fighter).** 32 386 triangles of 40 000; one 2 048 px atlas with a 4 096 px normal map, 29.3 MB of 32, the low set 7.3 MB of 10.
   **Far mesh:** 1 238 triangles from 126 m, held by `assert_far_mesh_holds`.
-- **Room in the bays.** White Star, two in line: 1.1 m at the walls, 1.7 m over, 1.1 m under, 0.7 m between the two. Sharlin: about 4 m round one that leaves.
+- **Room in the bays.** White Star, two in line: 1.1 m at the walls, 1.7 m over, 1.1 m under, 0.7 m between the two. Sharlin: 4 m to the mouth round one that leaves, 3 m to those in the racks.
 - **Mass and inertia.** The game's are the 22 m ship's, **39.4 t** and (934 800, 912 200, 172 600) kg m2, kept with the thrusts so it flies and rams as it did
   before the rebuild. The built data tells the new hull's own at the Starfury's areal density: 23.4 t and (408 500, 408 600, 108 800).
 - **Flight next to the Starfury's** (Q106: faster and nimbler, a gravitic drive):
