@@ -131,7 +131,7 @@ WEIGHTS: dict[str, float] = {
 DEFAULT_WEIGHT = 3.0
 
 # Eight shards: the suite takes about 200 minutes of runner time, and with six one of them hit the 40-minute job limit
-# (2026-12-25). Each carries about 25 minutes now, a third more on a slow runner.
+# of then (2026-12-25). Each carries about 25 minutes now, up to twice that on a slow runner (limit 60).
 SHARDS = 8
 
 
