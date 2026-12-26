@@ -416,3 +416,8 @@ arms, which moved the ship's middle by 2.7 cm. What moved: the points hits land 
 23 events, 142 blasts, 139 hits and 131 events. In `capital_rotors` only the Omega's rotating section moved, by no more than 2.7 cm in any pose. With the
 Omega and the Nova as they were before, the same code matches the earlier recordings. Recorded with M10-T141's command above, for each of the
 three tests.
+
+**M10-T243 re-recorded `weapon_rows_battle` alone**: capital bolt guns that fired every 6 s or slower fire twice as often at half the damage a shot, and
+the Omega has four such guns (`ea_plasma_heavy`, 10 s and 40 → 5 s and 20). More bolts fly, so more hit and the interceptors shoot more down. What moved
+(old → new): 1 226, 331, 1 490, 3 654, 88, 425, 6 → 1 327, 448, 1 742, 3 403, 88, 515, 6. With that one gun as it was, the same code passes against the
+old recording (1 232, 342, 1 474, 3 404, 88, 401, 6). Recorded with M10-T45's command above.
