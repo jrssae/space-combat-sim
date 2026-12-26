@@ -178,8 +178,9 @@ fn apply(row: &mut Row, a: &Answer) {
     if row.entry.memory.bearings.is_empty() {
         row.entry.memory.bearings = bearings;
     }
-    if row.entry.status.mode == MODE_AUTO {
-        row.entry.helm.steady = a.helm.is_some_and(|c| c.steady); // on orders they say
+    // In a line its orders say.
+    if row.entry.status.line.is_none() {
+        row.entry.helm.steady = row.entry.status.mode == MODE_AUTO && a.helm.is_some_and(|c| c.steady);
     }
     if row.entry.status.mode == MODE_AUTO
         && let Some(course) = a.helm
