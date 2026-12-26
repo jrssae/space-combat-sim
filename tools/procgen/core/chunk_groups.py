@@ -14,7 +14,7 @@ Only + - * / and sqrt on arrays, and an integer hash: the same bits on every mac
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -95,12 +95,12 @@ def areas(tris: np.ndarray) -> np.ndarray:
     return 0.5 * np.sqrt(dot(n, n))
 
 
-def cells(tris: np.ndarray, size_m: float = TOUCH_M) -> tuple[np.ndarray, np.ndarray]:
-    """The cells each triangle passes through (whole numbers of ``size_m``), and which triangle each is of."""
+def cells(tris: np.ndarray, size_m: float = TOUCH_M) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    """The cells each triangle passes through (whole numbers of ``size_m``), and which triangle each is of; a share of the triangles at a
+    time, as a long strut names the same cells a thousand times over."""
     step = 0.7 * size_m
     longest = np.max([np.sqrt(dot(e, e)) for e in (tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 1], tris[:, 0] - tris[:, 2])], axis=0)
     parts = np.maximum(1, np.ceil(longest / step)).astype(np.int64)
-    at, of = [np.zeros((0, 3), dtype=np.int64)], [np.zeros(0, dtype=np.int64)]
     for n in np.unique(parts):
         i, j = (v.reshape(-1) for v in np.meshgrid(np.arange(n + 1), np.arange(n + 1), indexing="ij"))
         i, j = i[i + j <= n] / n, j[i + j <= n] / n
@@ -111,16 +111,25 @@ def cells(tris: np.ndarray, size_m: float = TOUCH_M) -> tuple[np.ndarray, np.nda
             here = np.floor(points / size_m).astype(np.int64)
             new = np.ones(here.shape[:2], dtype=bool)
             new[:, 1:] = (here[:, 1:] != here[:, :-1]).any(axis=2)  # the next point along is mostly in the same cell
-            at.append(here[new])
-            of.append(np.repeat(some, len(i)).reshape(new.shape)[new])
-    return np.concatenate(at), np.concatenate(of)
+            yield here[new], np.repeat(some, len(i)).reshape(new.shape)[new]
 
 
-def _once(at: np.ndarray) -> np.ndarray:
-    """The cells ``at``, each one time."""
-    low = at.min(axis=0)
-    _, wide, deep = (int(v) + 1 for v in (at - low).max(axis=0))
-    key = np.unique(((at[:, 0] - low[0]) * wide + at[:, 1] - low[1]) * deep + at[:, 2] - low[2])
+def _numbered(tris: np.ndarray, label: np.ndarray) -> tuple[np.ndarray, np.ndarray, int, int]:
+    """Every cell with each ``label`` of the triangles in it, one time, as ``cell * labels + label``; then the lowest corner, and how many
+    cells lie side by side in y and in z, with one to spare on each side."""
+    corners, count = tris.reshape(-1, 3), int(label.max()) + 1
+    low = np.floor(corners.min(axis=0) / TOUCH_M).astype(np.int64) - 2
+    _, wide, deep = (int(v) + 3 for v in np.floor(corners.max(axis=0) / TOUCH_M).astype(np.int64) - low)
+    found = []
+    for at, of in cells(tris):
+        at = at - low
+        found.append(np.unique(((at[:, 0] * wide + at[:, 1]) * deep + at[:, 2]) * count + label[of]))
+    return np.unique(np.concatenate(found)), low, wide, deep
+
+
+def _once(tris: np.ndarray) -> np.ndarray:
+    """The cells ``tris`` pass through, each one time."""
+    key, low, wide, deep = _numbered(tris, np.zeros(len(tris), dtype=np.int64))
     return np.stack([key // deep // wide, key // deep % wide, key % deep], axis=1) + low
 
 
@@ -144,11 +153,8 @@ class Contacts:
     """Where the solids of one piece touch: every cell a solid passes through as one number, neighbors a fixed step apart."""
 
     def __init__(self, tris: np.ndarray, solid: np.ndarray) -> None:
-        at, of = cells(tris)
-        at = at - at.min(axis=0) + 1
-        _, wide, deep = (int(v) + 2 for v in at.max(axis=0))
         self.count = int(solid.max()) + 1
-        once = np.unique(((at[:, 0] * wide + at[:, 1]) * deep + at[:, 2]) * self.count + solid[of])
+        once, _, wide, deep = _numbered(tris, solid)
         self.key, self.of = once // self.count, once % self.count
         self.steps = [(x * wide + y) * deep + z for x, y, z in _STEPS]
 
@@ -427,7 +433,7 @@ def deal_shapes(fragments: Sequence[Fragment], sections: Mapping[str, Sequence[t
             if mine:
                 skins.append((f, np.concatenate(mine)))
         if len(skins) > 1:
-            skins = [(f, (_once(cells(tris)[0]) + 0.5) * TOUCH_M) for f, tris in skins]
+            skins = [(f, (_once(tris) + 0.5) * TOUCH_M) for f, tris in skins]
         for k, (lo, hi) in enumerate(boxes):
             if len(skins) == 1:
                 best = 0
