@@ -401,7 +401,7 @@ EXTRA_SECONDS: dict[int, float] = {1: 310}
 # Ten: nine new capital hulls' tests left nine at 60 % of the timeout to the second; ten put each near 22.
 # Fourteen: GUT grew to 307 minutes, and files without a weight put two of the ten shards past the timeout; fourteen put each
 # near 23.
-SHARDS = 14
+SHARDS = 15
 
 
 # Files whose asserts read the machine's wall clock (WallClockBudget's budgets, the bench harness's real-time runs): beside other
