@@ -96,37 +96,19 @@ func test_the_camera_is_third_person_only_and_clears_every_hull() -> void:
 	assert_eq(main.camera_rig.mode, CameraRig.Mode.COCKPIT, "a fighter's own view is back")
 
 
-func test_no_stern_fills_the_view_and_no_camera_comes_nearer_than_the_hulls_own_place() -> void:
-	await _main()
-	for type: StringName in _capitals():
-		assert_eq(main.ship_swap.swap_to(type), "")
-		await _ticks(2)
-		var own: Vector3 = _seat().get_chase_offset()
-		var at: Vector3 = main.camera_rig.chase_config.offset_local
-		var angle: float = rad_to_deg(ChaseCameraMath.stern_angle_rad(at, _seat().capital.outline()))
-		gut.p("%s: %.0f -> %.0f m, the stern fills %.0f -> %.0f degrees" % [type, own.length(), at.length(),
-				rad_to_deg(ChaseCameraMath.stern_angle_rad(own, _seat().capital.outline())), angle])
-		assert_lt(angle, 35.1, "%s: the stern leaves room round it" % type)
-		assert_gt(at.length(), own.length() - 0.1, "%s: no nearer than its own place" % type)
-		assert_almost_eq(at.normalized(), own.normalized(), Vector3.ONE * 1e-4, "%s: from the same side" % type)
-
-
-func test_of_the_small_ships_only_the_wide_raider_is_seen_from_farther_off() -> void:
+func test_every_ship_is_seen_from_where_it_looks_as_large_as_the_others() -> void:
 	await _main()
 	for type: StringName in FreeFlightShips.types():
-		if ShipCatalog.is_capital(type):
-			continue
 		assert_eq(main.ship_swap.swap_to(type), "")
 		await _ticks(1)
 		var own: Vector3 = main.ship.get_chase_offset()
 		var at: Vector3 = main.camera_rig.chase_config.offset_local
-		if type != ShipPool.DEFAULT_TYPE:
-			assert_eq(at, own, "%s: its own place" % type)
-			continue
-		var hull: AABB = main.ship.chase_outline()
-		assert_gt(rad_to_deg(ChaseCameraMath.stern_angle_rad(own, hull)), 90.0, "its own place is on top of it")
-		assert_almost_eq(rad_to_deg(ChaseCameraMath.stern_angle_rad(at, hull)), CameraRig.STERN_FILLS_DEG, 0.1)
-		assert_almost_eq(at.normalized(), own.normalized(), Vector3.ONE * 1e-4, "from the same side")
+		var wanted: float = ChasePlaces.distance_m(ShipCatalog.entry_text(type, "asset"))
+		assert_gt(wanted, 0.0, "%s has a place (scripts/chase_views.py)" % type)
+		assert_almost_eq(at.length(), wanted, 0.001 * wanted, "%s: as far out as its place says" % type)
+		assert_almost_eq(at.normalized(), own.normalized(), Vector3.ONE * 1e-4, "%s: from its own side" % type)
+		if ShipCatalog.is_capital(type):
+			assert_gt(at.z - _seat().capital.outline().end.z, 0.5 * _seat().capital.outline().size.z, "%s: well behind its stern" % type)
 
 
 func test_a_death_blows_it_up_and_a_respawn_brings_it_back_whole() -> void:

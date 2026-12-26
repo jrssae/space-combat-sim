@@ -283,8 +283,14 @@ func chase_look_ahead_m() -> float:
 	return CameraRig.LOOK_AHEAD_M
 
 
-## The hull's box the chase camera keeps its distance from (`CameraRig.fit_hull`); empty in a small ship, whose chase place is final,
-## but for one its spec calls too wide for it.
+## How far behind the hull the chase camera stands, m, so that it looks as large as any other (`ChasePlaces`); 0 for a hull not in
+## its file.
+func chase_distance_m() -> float:
+	return ChasePlaces.distance_m(spec.asset_id) if spec != null else 0.0
+
+
+## The hull's box the chase camera keeps its distance from when `chase_distance_m` does not say (`CameraRig.fit_hull`); empty in a
+## small ship, whose own chase place serves then, but for one its spec calls too wide for it.
 func chase_outline() -> AABB:
 	return ChaseCameraMath.outline(MeshAssets.read_manifest(spec.asset_id)) if spec != null and spec.chase_by_outline else AABB()
 

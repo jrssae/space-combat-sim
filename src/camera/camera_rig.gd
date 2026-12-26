@@ -49,7 +49,7 @@ signal shot_finished(shot_id: StringName)
 ## How fast the drawn look angles close on the goal, per second (exponential).
 const SHOWN_LOOK_RATE_PER_S: float = 30.0
 const MODE_CHOICES: Array[StringName] = [&"cockpit", &"chase"]
-## The rear end of a big hull fills no more of the chase view than this, at the normal distance.
+## The rear end of a big hull `ChasePlaces` does not know fills no more of the chase view than this, at the normal distance.
 const STERN_FILLS_DEG: float = 35.0
 ## The chase camera's distance by the `chase_distance` setting, as a share of the hull's own.
 const CHASE_DISTANCES: Dictionary[StringName, float] = {&"nearer": 0.75, &"normal": 1.0, &"farther": 1.5}
@@ -68,10 +68,12 @@ var mode: Mode:
 	get = get_mode, set = set_mode
 
 var _mode: Mode = Mode.CHASE
-## The ship's own chase place, look-ahead and outline, before the rule for big hulls and the `chase_distance` setting.
+## The ship's own chase place, look-ahead and outline, before the rule for its distance and the `chase_distance` setting.
 var _chase_offset: Vector3 = chase_config.offset_local
 var _look_ahead_m: float = chase_config.look_ahead_m
 var _outline: AABB = AABB()
+## How far out the camera stands at the normal setting, m; 0 when only the outline tells.
+var _distance_m: float = 0.0
 ## Free look (`CameraLook`): the goal updated each physics tick, and the angles actually shown, eased toward it every frame.
 var _look: CameraLook = CameraLook.new()
 ## Free look under an autopilot (M10-T110).
@@ -204,10 +206,12 @@ func setup(target: Node3D, cockpit_anchor: Node3D, chase_offset_local: Vector3, 
 
 ## Fits the views to the hull followed: `cockpit` false (a capital) keeps the chase view, so asking for the cockpit does nothing
 ## until a hull with one is followed, which gives back the view the player had; the chase camera looks `look_ahead_m` ahead of it,
-## from far enough back for its `outline` (ship-local; empty for none) to fill no more of the view than `STERN_FILLS_DEG`.
-func fit_hull(cockpit: bool, look_ahead_m: float, outline: AABB = AABB()) -> void:
+## from `distance_m` out along its own line (`ChasePlaces`) or, when that is 0, from far enough back for its `outline` (ship-local;
+## empty for none) to fill no more of the view than `STERN_FILLS_DEG`.
+func fit_hull(cockpit: bool, look_ahead_m: float, outline: AABB = AABB(), distance_m: float = 0.0) -> void:
 	_look_ahead_m = look_ahead_m
 	_outline = outline
+	_distance_m = distance_m
 	_apply_chase_distance()
 	if cockpit != _has_cockpit:
 		if not cockpit:
@@ -563,11 +567,12 @@ func _apply_smoothing_setting() -> void:
 	chase_config.smoothing_s = float(Settings.get_value(&"camera_chase_smoothing_s"))
 
 
-# The hull's own camera place and the point it looks at, moved out or in together, so the view keeps its angle: out for a hull too
-# wide or too tall for its place, then nearer or farther by the setting.
+# The hull's own camera place and the point it looks at, moved out or in together, so the view keeps its angle: to the distance that
+# shows the hull as large as any other, then nearer or farther by the setting.
 func _apply_chase_distance() -> void:
 	var share: float = CHASE_DISTANCES.get(StringName(str(Settings.get_value(&"chase_distance"))), 1.0)
-	share *= ChaseCameraMath.stern_share(_chase_offset, _outline, deg_to_rad(STERN_FILLS_DEG))
+	share *= _distance_m / _chase_offset.length() if _distance_m > 0.0 and not _chase_offset.is_zero_approx() \
+			else ChaseCameraMath.stern_share(_chase_offset, _outline, deg_to_rad(STERN_FILLS_DEG))
 	chase_config.offset_local = _chase_offset * share
 	chase_config.look_ahead_m = _look_ahead_m * share
 

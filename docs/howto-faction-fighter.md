@@ -130,7 +130,7 @@ reversed Sky Serpent (Q112).
     Give it its reviewed text in `data/ships/descriptions.json` (what it is, how it flies), which the list's right panel shows.
     `changeship <type>` and `state ship_choice` do the same from the console, and `throttle`, `stick` and `fire` fly and fire it
     for a capture. Add the type to `test_free_flight_ships.gd`'s `FIGHTERS`; `test_free_flight_all_ships.gd` then checks its
-    thrust on every axis, the chase camera clear of the hull, its guns and its respawn.
+    thrust on every axis, the chase camera (`scripts/chase_views.py` writes its distance) clear of the hull, its guns and its respawn.
 12. **Sound selection** (M10-T123). List every sound the hull makes: its engine (`main` for the pods, `rcs` for the jets), each
     gun by weapon id (the loadout's weapons and the `ShipSpec`'s fixed gun), its turrets if its hardpoints list any, and its
     death. Choose each in this order: **first ask the maintainer for sound files for this ship** (kept in

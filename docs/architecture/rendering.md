@@ -357,9 +357,12 @@ maintainer's call (H); frames under `references/screenshots/M9.6 T06 streaming/`
   round-off, 1.1e-5 of the offset's length, in every frame), and the camera follows *orientation*, so sideways drift and pod tank-steering are visible in the world,
   not as camera motion. A velocity-vector marker is a later HUD item. The camera node has physics interpolation
   off (it is already placed from the interpolated pose) and joins `world_shiftable`.
-  A big hull is seen from farther out on the same line when its rear end would fill more than 35 degrees of the view
-  (`CameraRig.STERN_FILLS_DEG`, worked out from the manifest's box by `ChaseCameraMath.stern_share`, never nearer than its anchor); a
-  small ship's anchor is final, but for the wide Delta-V's (`ShipSpec.chase_by_outline`). The setting `chase_distance` then scales the distance and the look-ahead together. The pause view
+  How far out on that line it sits is one rule for every hull, so each looks about equally large: `data/camera/chase_places.json`
+  (`ChasePlaces`), written by `scripts/chase_views.py` (`--table` shows it) from the drawn hull's outline, wings, arms and spines weighed
+  by what they cover, not its box. A hull fills 0.24 to 0.40 of the picture's height and moves no farther than it takes; one moved in stops
+  0.65 hull lengths behind its stern, below the crosshair and inside the picture (`held_by`). Run it for a new hull or a changed
+  model or anchor. A hull without a row (a test's) is kept to 35 degrees of the view by its stern box (`ChaseCameraMath.stern_share`).
+  The setting `chase_distance` then scales the distance and the look-ahead together. The pause view
   keeps to the anchor itself.
   Optional lag: setting `camera_chase_smoothing_s` (0..0.5 s, default **0** = exactly rigid) lags only the
   *orientation* of the camera frame behind the ship's with that time constant (first-order, frame-rate
