@@ -245,8 +245,8 @@ face (a fitting's buried end) rings nothing on it, and grey the band leaves in a
 whole (the maintainer, 2026-12-01: small details take the darker colour; 2026-12-03: "paint more dark"; `crease_band_fill_m`), the grey materials only: the
 patches are found on each flat face in the hull's own space, whichever charts it was cut into, and the distance is lowered just
 under the band's width there rather than stamped, so the cut stays smooth.
-The bay is lined in grey bay metal. Each fitting gets a chart of its own on the atlas (vertices welded, the chart unfolded), so the plates run across it unbroken. Fittings carry the region's paint roles: the red pods
-along the spines' flanks (`pod_red`), the nacelles' rings, the dark recess panels on the arms' end faces. Paint and lamps
+The bay is lined in grey bay metal. Each fitting gets a chart of its own on the atlas (vertices welded, the chart unfolded), so the plates run across it unbroken. Fittings carry the region's paint roles: the launch cells'
+round caps along the spines' flanks (`pod_red`; the block round each cap is the hull's grey, `casing`), the nacelles' rings, the dark recess panels on the arms' end faces. Paint and lamps
 (`parts/ea_omega_marks.py`, after the show's stills and the Agamemnon's layout): the ship's name in black, printed 1.5 times wide
 as the Agamemnon's, on a light grey board ringed in black (the game's crisp placard, 0.62; Q109, lighter than the first 0.36) on each shield's
 vertical panel and the Earth Alliance emblem under it, painted flush on the plating (the raised plate behind it left off, Q109), both where the Agamemnon's paint puts them (its board y 26.4 to 40.7 m,
