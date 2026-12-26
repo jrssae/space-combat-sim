@@ -32,7 +32,7 @@ const PRIORITIES: Array[String] = [
 	"World/SimCore/BrainBatch|BrainBatch|-9|0", "World/SimCore|SimCore|-11|0", "World/SimCore/SimCoreOut||2000000|0",
 	"World/SimCore/SimCoreStep||1|0", "World/SimCore/SimCoreTargeting||100|0",
 	"World/Station/FarProp|FarProp|0|1000", "World/Station|Station|-50|0", "World/Targets/Jumpgate/FarProp|FarProp|0|1000",
-	"World/TierDirector|TierDirector|-12|0", "World/VortexKeepOuts|VortexKeepOuts|-100|0",
+	"World/TierDirector|TierDirector|-12|0", "World/VortexKeepOuts|VortexKeepOuts|-100|0", "World/VortexWalls|VortexWalls|-10|0",
 	"World/Targets/Jumpgate/TrafficControl|TrafficControl|-110|0", "World/TrafficCenter|TrafficCenter|-105|0",
 	"StationTraffic/TrafficControl|TrafficControl|-110|0",
 ]
@@ -44,7 +44,7 @@ const MAIN_CHILDREN: String = "SpaceEnvironment,World,Combat,RenderStatus,Hud,De
 ## The World's named children in tree order.
 const WORLD_CHILDREN: String = "CameraRig,Targets,Projectiles,Ships,Effects,Fx,Debris,Audio,SimCore,PlayerShip,FlightBatch," \
 		+ "MuzzleFlashPool,CapitalWrecks,CapitalGuns,VortexTransits,Station,DrumBody,TierDirector,CapitalFlight," \
-		+ "CapitalBeams,CapitalBrains,JumpCollapser,FleetSpawner,VortexKeepOuts,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
+		+ "CapitalBeams,CapitalBrains,JumpCollapser,FleetSpawner,VortexKeepOuts,VortexWalls,TrafficCenter,RebaseSettler,FrameSample,FrameStep,PlanetImpact"
 
 var main: Main = null
 var holder: Node = null
