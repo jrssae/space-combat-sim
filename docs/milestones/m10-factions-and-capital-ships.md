@@ -189,11 +189,11 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T101](m10/T101.md) | G | Cargo vessels at Babylon 5's cargo bay (Q122): a cargo hull parks beside the cargo bay and loads or unloads by holding X in range; abortable at any time, since nothing docks | T100 | Opus | done |
 | [T102](m10/T102.md) | F | Existing fighters reviewed to the fighter recipe | T91, T97 | Opus | done |
 | [T103](m10/T103.md) | F | Cockpit views for every fighter and small civilian vessel (Q253) | T100, T97 | Opus | in progress |
-| [T104](m10/T104.md) | G | Left-hand keyboard remap (Q125): W/S, A/D, Space/Left Ctrl, Q/E and Z/C roll with pitch, X, Tab, T; fire on the mouse, assist on R, comms on F, camera on G; tutorial hints, docs and the parity table follow | T100 | Opus | done |
+| [T104](m10/T104.md) | G | Left-hand keyboard remap (Q125), with tutorial hints, docs, and the parity table | T100 | Opus | done |
 | [T105](m10/T105.md) | E | Capital drums turned by the native core | T68, T16, T85 | Opus | in progress |
 | [T106](m10/T106.md) | G | Livery colours converted once (Q125 follow-up) | T97 | Opus | done |
 | [T107](m10/T107.md) | G | Livery choice and ship descriptions in the ship list | T98, T100, T106 | Opus | in progress |
-| [T108](m10/T108.md) | G | Engine plumes sized to every hull (maintainer, 2026-12-04): main, reverse and RCS plumes show when firing on every flyable hull as they do on the Starfury, sized from each nozzle's own radius; the Saturns' mains and reverse thrusters showed nothing | T97, T100 | Opus | done |
+| [T108](m10/T108.md) | G | Engine plumes on every flyable hull, sized from each nozzle's own radius | T97, T100 | Opus | done |
 | [T109](m10/T109.md) | G | Names for Earth's civilian ships | T97, T101 | Opus | done |
 | [T110](m10/T110.md) | G | A free camera under the autopilot | T100, T101 | Opus | done |
 | [T111](m10/T111.md) | A | The sheen layer on small craft | T06 | Opus | in progress |
@@ -317,7 +317,10 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T234](m10/T234.md) | A | The battlecrab's collapser as a weapon mode (Q427) | T185 | Opus | in progress |
 | [T235](m10/T235.md) | A | Hostile vessels attack Babylon 5, its defense grid once hit by it (Q437) | T233 | Opus | in progress |
 | [T236](m10/T236.md) | A | Vorlon ships: tap to fire, hold to shield; bow first in a fight (Q443) | T36, T42, T60 | Opus | in progress |
-| [T237](m10/T237.md) | A | Raiders disarm and stop a ship instead of destroying it (Q464, Q465) | T90, T235 | Opus | not started |
+| [T237](m10/T237.md) | A | Raiders disarm and stop a ship instead of destroying it (Q464, Q465) | T90, T235 | Opus | in progress |
+| [T238](m10/T238.md) | A | Sparkles and white light at the seams, checked on every ship (Q467) | T232 | Opus | in progress |
+| [T239](m10/T239.md) | A | The name lamps light the names: Omega, Nova, Warlock (Q466) | T231, T24 | Opus | in progress |
+| [T240](m10/T240.md) | A | The ship line-up in even rows behind its beacons (Q468) | T92 | Opus | in progress |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |
