@@ -17,7 +17,7 @@ OFF_M = 1.0  # how far a muzzle may stand off the nearest face
 # in the middle of open barrels, whose rims stand round them, and so does the Warlock's upper cannon's. The Vorlon transport's starts in the
 # open, midway between its prongs' tips, and so does the heavy cruiser's, between its claws'. The Warlock's boom cannon starts inside its funnel, just clear of the slanted bottom a shot from on
 # it would touch.
-KNOWN_M = {"ea_hyperion": {"particle_r": 2.1, "particle_l": 2.1}, "ea_omega": {"beam_fore_r": 3.8, "beam_fore_l": 2.8},
+KNOWN_M = {"ea_hyperion": {"particle_r": 2.1, "particle_l": 2.1}, "ea_omega": {"beam_fore_r": 2.2, "beam_fore_l": 2.2},
            "shadow_battlecrab": {"beam_a": 15.5}, "vorlon_destroyer": {"main_beam": 2.6}, "vorlon_heavy_cruiser": {"main_beam": 150.5}, "ea_warlock": {"cannon_boom": 1.8, "cannon_upper": 2.2},
            "isa_victory": {**{f"beam_{place}_{side}": 2.8 for place in ("slit", "low") for side in "rl"}, "big_gun": 2.6,
                            **{f"beam_stern_{place}_{side}": 1.7 for place in ("high", "low") for side in "rl"}}}

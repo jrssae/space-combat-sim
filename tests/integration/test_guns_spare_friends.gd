@@ -93,7 +93,8 @@ func _behind_a_capital(aside_m: float) -> Dictionary:
 	made.add_child(resolver)
 	var cap: CapitalShip = _capital(world, &"ea_omega", Factions.EARTH_ALLIANCE, Vector3.ZERO, Basis.IDENTITY)
 	var ally: CapitalShip = _capital(world, &"ea_omega", Factions.EARTH_ALLIANCE, Vector3(0.0, aside_m, -1900.0), Basis(Vector3.UP, 0.5 * PI))
-	var foe: CapitalShip = _capital(world, &"ea_hyperion", Factions.RAIDERS, Vector3(0.0, 0.0, -3300.0), Basis(Vector3.UP, 0.5 * PI))
+	# As low as the bow beams' lines meet its hull: they burn at nothing else, and its ship holds its course here.
+	var foe: CapitalShip = _capital(world, &"ea_hyperion", Factions.RAIDERS, Vector3(0.0, -18.0, -3300.0), Basis(Vector3.UP, 0.5 * PI))
 	for ship: CapitalShip in [cap, ally, foe]:
 		ship.set_course(-ship.global_basis.z, Vector3.ZERO)
 		if ship != cap:

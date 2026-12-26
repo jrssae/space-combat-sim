@@ -11,7 +11,7 @@ import unittest
 import numpy as np
 
 from tools.procgen.assets import ea_omega as eo
-from tools.procgen.core import floating
+from tools.procgen.core import floating, shell_close
 from tools.procgen.core.geometry import Mesh
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import ea_omega_fidelity as fid
@@ -89,6 +89,11 @@ class OmegaModuleTests(unittest.TestCase):
 
     def test_every_beam_starts_on_the_hull(self) -> None:
         self.assertEqual(beam_checks.check(self, "ea_omega", cp.with_twins(eo.modules())), 6)
+
+    def test_the_bow_housings_blocks_are_closed(self) -> None:
+        """The housing's plan has an inward corner: each block of it still has every side."""
+        for k, (tris, _) in enumerate(eo.pods.housing()):
+            self.assertEqual(shell_close.open_edges(tris, 1e-3), 0, f"block {k}")
 
     def test_nothing_floats(self) -> None:
         """The drawn hull is one piece (reviews 11 and 12): every part joins the rest through parts that touch (cut in or within

@@ -62,8 +62,15 @@ pieces the measure misreads stay boxes (`tools/refview/omega_misread.json`).
 cups, open at the front and closed about 30 m in, as the Agamemnon's: rounder than the other round pieces (34 sides) and their
 mouths, wall and floor, in the dark `bore` paint of a cold nozzle, so both read as openings whichever way the light falls (review
 14: lit from port, the port one's grey floor read as a solid oval). Each has one collision hull over its mouth. **Twins** (review
-14): the port beam pod is built as the starboard one turned half round the spine, as the Agamemnon's is, and the hub's port centre
-frame and its X-truss as the starboard ones mirrored (`omega_measure.twins`, a table's `copy`).
+14): the hub's port centre frame and its X-truss are built as the starboard ones mirrored (`omega_measure.twins`, a table's `copy`).
+
+**The bow gun housings** (`parts/ea_omega_pods.py`): one on each shield, the port one the starboard one mirrored, so the larger
+barrel is on top on both sides. The Agamemnon model turns its port one half round, larger barrel below, which the show's stills do not
+bear out; the fidelity harness, whose table keeps the model's, reports that side as different. Drawn in code from the model's sizes: a wedge of
+three decks with two open slots, in each a barrel with an open bore. The larger, 17 m across, is the pulse cannon's, with its muzzle at
+(83.47, 9.67, 191.0); the smaller, 5 m, the fore beam's, at (87.8, -7.45, 203.1) (starboard; ship's frame, z from the bow's fore face).
+The pieces come from `parts/ea_omega_gunworks.py` in plain paints (`casing`, `casing_dark`) without the hull's edge band, 3 m wide, which would
+paint parts this small nearly black.
 
 **Each nacelle** is a lathe of its body (`engine_up_r`, mirrored three ways) on a 15 degree grid: the casing, the can and its aft
 ring, the neck, the bell, the bore and the lip, cut at the profile's breaks; the teeth (at 30 + 60k degrees) and the petal slots
@@ -100,8 +107,8 @@ block 2.
 | Build | 326.6 s for the whole asset (far meshes and break-up chunks included: 145 272 triangles written) |
 | Mass (informational) | from the skin's area at 260 kg/m2; the `ShipSpec` keeps 1.05e9 kg |
 
-**Budget rules (the maintainer, M10-T68, for every hull).** The LOD0 bar, 90 000 triangles until 2026-12-04 and now the
-capital row's 100 000 (`omega_fixture.DRAWN_BUDGET` follows when the Omega is next rebuilt), counts the drawn mesh only (hull, drum,
+**Budget rules (the maintainer, M10-T68, for every hull).** The LOD0 bar, the capital row's 100 000
+triangles, counts the drawn mesh only (hull, drum,
 bay hall); the break-up chunks, drawn only when a ship breaks up, do not count (`omega_fixture.DRAWN_BUDGET`). If the drawn mesh
 would pass it, the drum's cross-bracing is the first thing to paint (normal-mapped) instead of model. Painting detail on instead
 of modelling it is always open for the finer detail (small greebles, panel-scale relief), never for the big structural features
@@ -122,12 +129,12 @@ never changed silently). The rebuild moved no mount:
 | `ea_pulse_medium` turrets | 12 | the measured gun houses themselves (house, gun block, platform and posts), each a `seats` entry; no second turret drawn on them (the maintainer, 2026-12-03) | three rings of four, the pivots on the houses' middles at 424.2, 1 015.9, 1 138.9 m; the aft ring points aft, as the Agamemnon's |
 | `ea_pulse_medium`, locked ahead | 2 | the beam pods' ring emitters, at the beam's own muzzle; no gun drawn, a `seats` entry each | 191 m, bow section |
 | `ea_plasma_heavy` turrets | 4 | the forward ring's four gun houses (shared barrels) | 424 m |
-| `ea_sweep_beam` | 2 fore | the beam pods' ring emitters (the port pod is the starboard one turned half round the spine, as the Agamemnon's, so its ring sits low); locked ahead | 191 m, each shield |
+| `ea_sweep_beam` | 2 fore | the bow housings' smaller barrels, below; locked ahead | 203 m, each shield |
 | `ea_sweep_beam` | 4 aft | the stern's 6 m barrels, two a side, firing aft | 1 560 to 1 594 m |
 | `ea_missile` batteries | 2 | the mid grid's red pods (launch cells), one each flank | 1 000 m |
 | `ea_interceptor` | 6 | the red pods (forward and aft grids, 4), the stern barrels (2, on the barrels' surface) | |
 
-**The bow pods** (Q196) are the ship's guns locked ahead: each fires its beam and a medium pulse cannon from one muzzle, and
+**The bow pods** (Q196) are the ship's guns locked ahead: each fires its beam and a medium pulse cannon, each from its own barrel, and
 carries no interceptor. Their shots cross on the middle line at the target's range (`docs/architecture/capital-ships/weapons.md`
 §22.7, "Locked ahead"), no nearer than the bow itself (786 m ahead of the ship's middle, 23 degrees in). Every gun house still turns.
 Its AI fights bow-on so that they fire (`fights_bow_on`, Q197; `docs/architecture/capital-ships/brain.md` §22.10):

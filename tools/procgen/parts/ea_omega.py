@@ -150,7 +150,6 @@ BAY_BACK_Z = BAY_MOUTH_Z + BAY_DEPTH + BAY_WALL
 BAY_CORNER = 7.0  # the fillets in the hall's corners that make its mouth an octagon
 STARFURIES = 32
 CRAFT = "starfury_ally"  # the catalogue's pooled Starfury (data/capitals/loadouts.json, launches)
-POD_RING = (82.0, 11.0, 8.0, (191.0, 201.0))  # the starboard beam pod's emitter ring: x, y, radius, z from, to (the weapons stand on it)
 MIRRORS = {"": np.eye(3), "x": np.diag([-1.0, 1.0, 1.0]), "y": np.diag([1.0, -1.0, 1.0]), "xy": np.diag([-1.0, -1.0, 1.0])}
 
 
@@ -170,15 +169,6 @@ def section_at(p: np.ndarray) -> str:
     if z < HOUSING_Z[1] or abs(x) < 15.0:
         return "reactor"
     return "engine_r" if x > 0.0 else "engine_l"
-
-
-def turned_port(m: cp.Module) -> cp.Module:
-    """A starboard part's port copy turned half round the spine instead of mirrored (the Agamemnon's beam pods), its names'
-    ``_r`` turned to ``_l``."""
-    turned = m.transformed(np.diag([-1.0, -1.0, 1.0]))
-    return dataclasses.replace(turned, part=turned.part.renamed(cp.left_name(m.name)), section=cp.left_name(m.section) if m.section else m.section,
-                               shapes=tuple(q.renamed(cp.port_name(q.name)) for q in turned.shapes),
-                               hardpoints=tuple(h.renamed(cp.port_name(h.name)) for h in turned.hardpoints))
 
 
 def _unfolded(tris: np.ndarray, owner: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -365,5 +355,5 @@ def fitting_list(prefix: str, pieces: list, s: Style, section_of=section_at, rol
 
 __all__ = ["AFT_SPINE_Z", "BAY_BACK_Z", "BAY_CORNER", "BAY_DEPTH", "BAY_MOUTH", "BAY_MOUTH_Z", "BAY_WALL", "BAY_Y", "COMMAND_Z", "CRAFT", "DARK",
            "DECKED", "DRUM_PIVOT", "DRUM_Z", "ENGINE_MOUTH_Z", "ENGINE_XY", "FORE_SPINE_Z", "HOUSING_Z", "LENGTH_M", "MAGAZINE_END_Z",
-           "MARK_HEIGHT_M", "MIRRORS", "PANEL", "PLAIN", "POD_RING", "RENEGADE_RED", "ROOF_TOP", "STARFURIES", "X_HEIGHT_M", "around_hole",
-           "around_hall", "bay_clear", "fitting_list", "fitting_modules", "mirrored", "paired_hulls", "retro_nozzle", "section_at", "shaped_fittings", "shell_modules", "turned_port"]
+           "MARK_HEIGHT_M", "MIRRORS", "PANEL", "PLAIN", "RENEGADE_RED", "ROOF_TOP", "STARFURIES", "X_HEIGHT_M", "around_hole",
+           "around_hall", "bay_clear", "fitting_list", "fitting_modules", "mirrored", "paired_hulls", "retro_nozzle", "section_at", "shaped_fittings", "shell_modules"]

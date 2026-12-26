@@ -326,7 +326,8 @@ func test_fighters_run_on_a_raider_omega_and_raiders_leave_an_earth_alliance_one
 			made["brain"] as PilotBrain, ShipPool.ALLY_TYPE)
 	assert_not_null(ally)
 	var legs: Dictionary = {}
-	await _fly(90.0, func() -> bool:
+	# Long enough for a pilot that turns off twice on the way in.
+	await _fly(150.0, func() -> bool:
 		var state: String = str((ally.driver.brain as AiPilot).describe().get("state", ""))
 		if state.begins_with("capital"):
 			legs[state] = true

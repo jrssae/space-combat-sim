@@ -57,6 +57,9 @@ FILL_M = 3.0
 PAINTS = {"pod_red": Material(f"{PREFIX}_pod_red", capture_albedo(0x9E1E16)), "band_purple": Material(f"{PREFIX}_band_purple", capture_albedo(0x4A3C86))}
 
 
+CASING_DARK = 0.3  # the guns' dark metal, a share of their light one
+
+
 def ea_omega(look: str = DEFAULT_LOOK, livery: Mapping[str, int] | None = None) -> CapitalStyle:
     """The Omega's style in one of the fleet's looks (the soft finish's greys where the look has them), any role repainted by
     ``livery``."""
@@ -74,6 +77,9 @@ def ea_omega(look: str = DEFAULT_LOOK, livery: Mapping[str, int] | None = None) 
     lift = 1.0 / TILE.mean()
     materials = {k: m if m.emissive_strength > 0.0 else dataclasses.replace(m, albedo=tuple(min(1.0, c * lift) for c in m.albedo))
                  for k, m in materials.items()}
+    # The guns' own metal: the plating's darker grey and a near black, without the edge band, which would swallow parts this small.
+    materials["casing"] = dataclasses.replace(materials["hull_panel"], name=f"{PREFIX}_casing", paneled=False)
+    materials["casing_dark"] = dataclasses.replace(materials["casing"], name=f"{PREFIX}_casing_dark", albedo=tuple(CASING_DARK * c for c in materials["casing"].albedo))
     extra = {**style.style.extra, "speckle": 0.0, "smudge": 0.06, "bare_metal": 0.04, **CREASE_BAND, **MOTTLE,  # the specks are the tile's
              "crease_band_fill_m": FILL_M, "crease_band_fill_materials": tuple(materials[role].name for role in GREYS)}
     return dataclasses.replace(style, style=dataclasses.replace(style.style, materials=materials, extra=extra), surface={"edge_band": dict(EDGE_BAND)})

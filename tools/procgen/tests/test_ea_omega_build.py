@@ -121,7 +121,26 @@ class OmegaBuildTests(unittest.TestCase):
         at = {w["name"]: w for w in self.hp["weapons"]}
         for side in "lr":
             beam, pulse = at[f"beam_fore_{side}"], at[f"pulse_bow_{side}"]
-            self.assertEqual((pulse["weapon"], pulse["position"], pulse["section"]), ("ea_pulse_medium", beam["position"], "bow"), "one muzzle")
+            self.assertEqual((pulse["weapon"], pulse["section"], beam["section"]), ("ea_pulse_medium", "bow", "bow"))
+            for mount, muzzle in ((pulse, eo.pods.PULSE_MUZZLE), (beam, eo.pods.BEAM_MUZZLE)):
+                np.testing.assert_allclose(self.authored(mount["position"]) * (1.0 if side == "r" else -1.0, 1.0, 1.0), muzzle, atol=2e-3, err_msg="each gun at its own barrel's tip")
+
+    def test_each_bow_housing_has_the_larger_barrel_on_top(self) -> None:
+        """The pulse cannon's barrel stands over the beam's and is the thicker, the same on both sides, and each barrel's mouth is open."""
+        built = {m.name: m.part.mesh.vertices[m.part.mesh.faces] for m in cp.with_twins(eo.modules()) if m.name.startswith("bow_guns_")}
+        self.assertEqual(sorted(built), ["bow_guns_l", "bow_guns_r"])
+        np.testing.assert_allclose(np.sort((built["bow_guns_l"] * (-1.0, 1.0, 1.0)).reshape(-1, 3), 0), np.sort(built["bow_guns_r"].reshape(-1, 3), 0), atol=0.25,
+                                   err_msg="the port housing is the starboard one mirrored")  # flush faces are set back a little, a side each
+        reach = {}
+        for name, muzzle in (("pulse", eo.pods.PULSE_MUZZLE), ("beam", eo.pods.BEAM_MUZZLE)):
+            c = built["bow_guns_r"].mean(1)
+            lip = c[np.abs(c[:, 2] - muzzle[2]) < 0.3]
+            off = np.hypot(lip[:, 0] - muzzle[0], lip[:, 1] - muzzle[1])
+            off = off[off < 9.0]
+            self.assertGreater(float(off.min()), 1.5, f"{name}: nothing closes the muzzle")
+            reach[name] = float(off.max())
+        self.assertGreater(eo.pods.PULSE_MUZZLE[1], eo.pods.BEAM_MUZZLE[1])
+        self.assertGreater(reach["pulse"], 2.0 * reach["beam"])
 
     def test_turrets_only_on_the_models_own_guns(self) -> None:
         # The maintainer, 2026-12-03: every turret on a gun house the Agamemnon shows, none on a painted mark, none drawn twice.

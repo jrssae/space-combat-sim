@@ -61,7 +61,7 @@ from ..styles.ea_capital import DEFAULT_LOOK
 from ..styles.ea_omega import ea_omega as ea_omega_style
 
 ASSET_ID = "ea_omega"
-GENERATOR_VERSION = 4
+GENERATOR_VERSION = 5
 SHIP_CLASS = "capital"
 LENGTH_M = om.LENGTH_M
 DRUM_SPIN_RAD_S = 0.1  # about a third of a g at the arms' bodies, a turn a minute as the show's
@@ -143,8 +143,8 @@ def weapon_modules(s: Style) -> list[cp.Module]:
         out.append(m.in_section(section).on_side(side))
 
     # Every loadout weapon sits on a gun the Agamemnon shows (the maintainer, round 6; docs/assets-capital.md, "Weapons on visible
-    # guns"): the twelve gun houses fire the pulse bolts, the forward four also the heavy plasma; the beam pods' rings the fore
-    # beams and a pulse cannon each, both locked ahead; the red pods the other interceptors and the missiles; the stern's barrels the aft beams and
+    # guns"): the twelve gun houses fire the pulse bolts, the forward four also the heavy plasma; the bow housings' two barrels a
+    # pulse cannon and a fore beam each, all locked ahead; the red pods the other interceptors and the missiles; the stern's barrels the aft beams and
     # the stern's interceptors. No mount stands where the model shows no gun.
     seats = {seat.name: seat for seat in guns.seats()}
     for seat in seats.values():
@@ -159,13 +159,11 @@ def weapon_modules(s: Style) -> list[cp.Module]:
     missiles = [weapons.missile_launcher(name, (3, 4), 5.0, s).mounted((sx * guns.POD_OUT, sy * guns.POD_ROW_Y, z_mid), (sx, 0.0, 0.0))
                 .with_params(weapon=MISSILE).hardpoints[0] for name, sx, sy in (("missile_top", 1.0, 1.0), ("missile_low", -1.0, -1.0))]
     add("magazine", _carrier("missiles_on_pods", missiles, s))
-    rx, ry, _, (rz, _) = om.POD_RING
-    lens = _beam_at("beam_fore_r", 34.0, (rx, ry, rz), RIGHT, (0.0, 0.0, -1.0), s)
-    cannon = cp.Hardpoint("pulse_bow_r", cp.TURRET, lens.position, lens.forward, lens.up, {"weapon": PULSE, "barrel_m": 0.0, "barrels": 1})
-    bow_points = [crossing.locked_ahead(lens), crossing.locked_ahead(cannon), cp.Hardpoint("seat_pulse_bow_r", cp.SEAT, lens.position, lens.forward, lens.up)]
-    ring = _carrier("guns_on_pod_ring_r", bow_points, s).in_section("bow")
-    add("bow", ring, cp.LONE)
-    add("bow", om.turned_port(ring), cp.LONE)  # the port pod is the starboard one turned half round (the Agamemnon's)
+    lens = _beam_at("beam_fore_r", 34.0, pods.BEAM_MUZZLE, RIGHT, (0.0, 0.0, -1.0), s)
+    muzzle = np.array(pods.PULSE_MUZZLE)
+    cannon = cp.Hardpoint("pulse_bow_r", cp.TURRET, muzzle, lens.forward, lens.up, {"weapon": PULSE, "barrel_m": 0.0, "barrels": 1})
+    bow_points = [crossing.locked_ahead(lens), crossing.locked_ahead(cannon), cp.Hardpoint("seat_pulse_bow_r", cp.SEAT, muzzle, lens.forward, lens.up)]
+    add("bow", _carrier("guns_on_bow_housing_r", bow_points, s), cp.RIGHT)
     grids = guns.POD_GRIDS
     add("spine_fore", _carrier("interceptor_on_pods_fore_r", [_interceptor("interceptor_fore_r", (guns.POD_OUT, guns.POD_ROW_Y, grids[0][2]), RIGHT, s)], s),
         cp.RIGHT)
@@ -213,7 +211,7 @@ def _interceptor(name: str, at: tuple[float, float, float], facing: tuple[float,
 CARRIER_M = 0.05  # a carrier block's half size: too small to see where the gun it hides in is a fitting now (M10-T68 rebuild)
 
 
-CARRIERS = ("plasma_on_gun_houses", "missiles_on_pods", "guns_on_pod_ring", "interceptor_on_pods")  # the carriers' names begin so
+CARRIERS = ("plasma_on_gun_houses", "missiles_on_pods", "guns_on_bow_housing", "interceptor_on_pods")  # the carriers' names begin so
 CARRIER_REACH_M = 12.0  # a carrier block is seated on the hull's nearest corner within this
 
 

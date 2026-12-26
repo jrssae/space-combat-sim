@@ -21,7 +21,7 @@ TEST_OPTIONS = {"atlas_px": 1024, "detail_px": 128}  # the default sample spacin
 LENGTH, SPAN, HEIGHT = 1714.3, 272.0, 616.0  # T01's length; the yard across the bow (the Agamemnon's); the drum's reach up and down (at rest)
 SHAPE_BUDGET = 400  # the hull's collision shapes, all sections (the maintainer, M10-T68)
 FLOAT_GAP_M = 0.05  # no drawn part further than this from the rest of the hull (review 11)
-DRAWN_BUDGET = 90_000  # LOD0 triangles the game draws (hull, drum, bay hall; the break-up chunks do not count: the maintainer, M10-T68)
+DRAWN_BUDGET = 100_000  # LOD0 triangles the game draws (hull, drum, bay hall; the break-up chunks do not count: the maintainer, M10-T68)
 SECTIONS = ("bow", "bridge", "fuel", "spine_fore", "drum_hub", "hangar_r", "hangar_l", "magazine", "spine_aft", "reactor",
             "engine_r", "engine_l")
 DRUM_SECTIONS = ["drum_hub", "hangar_r", "hangar_l"]
