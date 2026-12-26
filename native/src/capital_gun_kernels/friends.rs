@@ -7,6 +7,7 @@ use super::{CELL_CLEAR_M, GunWorld, Mount, Owner, aim_point, is_capital, launche
 use crate::brain_maths::solve;
 use crate::friend_lane::{Asker, FriendLane, PAST_M};
 use crate::round_pace::Pace;
+use crate::station_target::{place, span_m};
 use crate::v3::{add, length, normalized, scale, sub, xform};
 use crate::weapon_kernels::{angle_to, turned_toward};
 
@@ -58,12 +59,12 @@ pub(super) fn launch_waits<F: Fn(i64) -> Option<usize>>(
         return false;
     }
     let (rows, spec) = (world.rows, &m.spec);
-    let out = way_out(m, world, r, basis, pivot, j);
+    let out = way_out(m, owner, world, r, basis, pivot, j);
     let from = add(pivot, scale(out, (CELL_CLEAR_M + m.barrel_m) as f32));
-    let to = rows.positions[j];
+    let to = place(rows, j, owner.order_aim);
     let gap = f64::from(length(sub(to, from)));
     // It ends at a big hull's near side.
-    let near = if is_capital(rows, j) { rows.radii[j] } else { 0.0 };
+    let near = if is_capital(rows, j) { span_m(rows, j) } else { 0.0 };
     let (sides, by) = (world.sides(), asker(owner, world, r, j));
     let mut crosses = |a: Vector3, b: Vector3| lane.crosses(&sides, &by, a, b, spec.hit_radius_m);
     let turned = if spec.speed_up.is_some() {

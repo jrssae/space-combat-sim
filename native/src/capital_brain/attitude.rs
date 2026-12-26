@@ -6,6 +6,7 @@ use godot::builtin::{Basis, Vector3};
 
 use crate::capital_helm::trails_by;
 use crate::rows::{Rows, Surface};
+use crate::station_target::is_station;
 use crate::surface;
 use crate::v3::{add, cross, dot, length, neg, normalized, rotated, scale, sub, xform};
 
@@ -148,7 +149,7 @@ pub fn locks_ahead(spec: &CapitalSpec) -> bool {
 /// The way (World, its length the range) from the ship at row `r` to where its bow belongs in a fight with row `j`: to `at` (that
 /// row's frame), solid hull, while a weapon locked ahead works, else to the target's middle.
 pub fn bow_to(spec: &CapitalSpec, rows: &Rows, r: usize, j: usize, at: Option<Vector3>) -> Vector3 {
-    let at = match at.filter(|_| locks_ahead(spec)) {
+    let at = match at.filter(|_| locks_ahead(spec) || is_station(rows, j)) {
         Some(local) => add(rows.positions[j], xform(&rows.bases[j], local)),
         None => rows.positions[j],
     };

@@ -9,6 +9,7 @@ use crate::brain_maths::solve;
 use crate::crossing_kernels::{self as cross_k, Crossing};
 use crate::friend_lane::FriendLane;
 use crate::rows::Rows;
+use crate::station_target::{place, span_m};
 use crate::turret_kernels::{self as tk, Gun};
 use crate::v3::{add, cross, dot, length, scale, sub, xform};
 
@@ -110,7 +111,7 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
     let (basis, origin) = (&rows.bases[r], rows.positions[r]);
     let mut gun = m.spec.gun();
     if is_capital(rows, j) {
-        gun.range_m += rows.radii[j];
+        gun.range_m += span_m(rows, j);
     }
     let pivot = add(origin, xform(basis, m.local_at));
     if f64::from(length(sub(aim_point(rows, j, m.aim_local), pivot))) > gun.range_m {
@@ -132,7 +133,7 @@ pub(super) fn fire_crossing<F: Fn(i64) -> Option<usize>>(
     let bolt = |m: &Mount, k: u32, tick: Option<i64>| m.crossing_bolt(c, rows, r, Some(range_m), k, tick);
     let barrels = m.volley();
     let lines = barrels.clone().flat_map(|k| [bolt(m, k, None), bolt(m, k, Some(tick))]);
-    if waits(m, lane, owner, world, r, j, f64::from(length(sub(rows.positions[j], pivot))), lines) {
+    if waits(m, lane, owner, world, r, j, f64::from(length(sub(place(rows, j, Some(m.aim_local)), pivot))), lines) {
         m.hold_for_friend();
         return;
     }

@@ -4,6 +4,7 @@
 use godot::builtin::Vector3;
 
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, Rows};
+use crate::station_target::{self, is_station, place};
 use crate::v3::{length, sub};
 
 use super::aim::{aim, aim_at_kind, solid_middle};
@@ -46,6 +47,8 @@ pub fn choose<F: Fn(i64) -> i64>(
     let own_dps = spec.dps().max(1.0);
     let main_range = spec.main_range_m();
     let mut best: Option<(f64, Pick)> = None;
+    // The best of the warships whose fire hit it lately.
+    let mut foe: Option<(f64, Pick)> = None;
     for j in 0..rows.positions.len() {
         if j == r || ignored(rows, j) || rows.is_part_of(j, spec.body) || !is_warship_row(rows, j) {
             continue;
@@ -57,7 +60,13 @@ pub fn choose<F: Fn(i64) -> i64>(
         if row_of(rows.body_ids[j]) != j as i64 {
             continue;
         }
-        let range_m = f64::from(length(sub(rows.positions[j], rows.positions[r])));
+        let station = is_station(rows, j);
+        // A station is as near as its skin.
+        let range_m = if station {
+            station_target::skin(rows, j, rows.positions[r]).map_or(0.0, |(_, d)| d)
+        } else {
+            f64::from(length(sub(rows.positions[j], rows.positions[r])))
+        };
         let other = job.entry_of(rows.body_ids[j]);
         let (threat, value, hull_max) = match other {
             Some(o) => (o.spec.dps(), o.spec.value, o.spec.hull_max),
@@ -73,20 +82,21 @@ pub fn choose<F: Fn(i64) -> i64>(
         if rows.body_ids[j] == memory.target {
             score *= t.keep_bonus;
         }
+        let pick = Pick { body: rows.body_ids[j], row: j, range_m, aim: None, bow: None };
         if best.is_none_or(|(b, _)| score > b) {
-            best = Some((
-                score,
-                Pick {
-                    body: rows.body_ids[j],
-                    row: j,
-                    range_m,
-                    aim: None,
-                    bow: None,
-                },
-            ));
+            best = Some((score, pick));
+        }
+        let fights_it = !station && rows.flags[j] & (FLAG_DISABLED | FLAG_HULK) == 0 && job.struck_by.contains(&(spec.body, pick.body));
+        if fights_it && foe.is_none_or(|(b, _)| score > b) {
+            foe = Some((score, pick));
         }
     }
     let (_, mut pick) = best?;
+    // A station can wait: a warship that fights it comes first.
+    if let Some((_, foe)) = foe.filter(|_| is_station(rows, pick.row)) {
+        pick = foe;
+    }
+    at_station(job, spec, memory, rows, r, &mut pick);
     if let Some(other) = job.entry_of(pick.body) {
         pick.aim = aim(spec, &other.spec, other.memory.state, rows, r, pick.row, t.outgunned_ratio);
         pick.bow = solid_middle(&other.spec);
@@ -101,6 +111,7 @@ pub fn ordered<F: Fn(i64) -> i64>(
     job: &CapitalJob,
     spec: &CapitalSpec,
     status: &Status,
+    memory: &Memory,
     rows: &Rows,
     row_of: &F,
     r: usize,
@@ -122,6 +133,7 @@ pub fn ordered<F: Fn(i64) -> i64>(
         aim: None,
         bow: None,
     };
+    at_station(job, spec, memory, rows, r, &mut pick);
     if let Some(other) = job.entry_of(body) {
         let wanted = if named.is_some() && status.ordered_part != PART_NONE {
             aim_at_kind(spec, &other.spec, status.ordered_part, rows, r, j)
@@ -132,6 +144,18 @@ pub fn ordered<F: Fn(i64) -> i64>(
         pick.aim = wanted.or_else(|| aim(spec, &other.spec, other.memory.state, rows, r, j, job.tuning.outgunned_ratio));
     }
     Some(pick)
+}
+
+// Where on a station that is `pick` capital `spec` at row `r` aims (`station_target::aim`), its bow too; it fights from off that point.
+fn at_station(job: &CapitalJob, spec: &CapitalSpec, memory: &Memory, rows: &Rows, r: usize, pick: &mut Pick) {
+    if !is_station(rows, pick.row) {
+        return;
+    }
+    let was = memory.aim.filter(|_| memory.target == pick.body);
+    let hit = job.struck_by.contains(&(spec.body, pick.body));
+    pick.aim = station_target::aim(rows, pick.row, rows.positions[r], spec.body, was, hit, &job.guns);
+    pick.bow = pick.aim;
+    pick.range_m = f64::from(length(sub(place(rows, pick.row, pick.aim), rows.positions[r])));
 }
 
 // Whether row `j` is a live hostile body capital `spec` at row `r` may be sent at.

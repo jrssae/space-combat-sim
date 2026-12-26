@@ -5,6 +5,7 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::{self, FlightCmd, Pcg, Temperament, hash_seed};
 use crate::kernels::pilot;
+use crate::station_target::is_station;
 use crate::surface;
 use crate::v3::{
     add, clampf, deg_to_rad, dist_sq, distance, div_s, dot, length, maxf, normalized, scale, snappedf, sub, xform,
@@ -16,7 +17,7 @@ use super::capital_run::{CapitalRun, KIND_CAPITAL};
 use super::steer::{Wish, may_attack, seek_velocity};
 use super::tick::Tick;
 use super::{
-    Context, Describe, KEEP_ATTACKER_S, ORDER_ENGAGE_AT_WILL, Profile, SENSOR_RANGE_M, Ship, TARGET_NONE, stands_down,
+    Context, Describe, KEEP_ATTACKER_S, ORDER_ENGAGE_AT_WILL, Profile, SENSOR_RANGE_M, Ship, SubPoint, TARGET_NONE, stands_down,
 };
 
 const ATTACK_W_NEAR: f64 = 0.4;
@@ -37,6 +38,8 @@ const ATTACK_SCORE_BASE: f64 = 0.3;
 const ATTACK_SCORE_SPAN: f64 = 0.5;
 const ATTACK_INV_SENSOR_RANGE: f64 = 1.0 / SENSOR_RANGE_M;
 const ATTACK_OBJECTIVE_VALUE: f64 = 1.0;
+/// For this long after a station's guns hit the ship, its runs go for one of them that has it as its target, s.
+const HIT_BY_GUNS_S: f64 = 30.0;
 const ATTACK_TRANSIT_MAX_MPS: f64 = 1000.0;
 const ATTACK_TRANSIT_BRAKE_FRACTION: f64 = 0.5;
 
@@ -47,8 +50,10 @@ pub(super) struct AttackState {
     target_id: i64,
     target_is_objective: bool,
     engaged_id: i64,
-    // The weapon mount a run on a big hull aims at (its slot), kept while it works; -1 for none.
+    // The weapon mount a run on a big hull aims at (its slot), kept while it works; -1 for none. `aim_answers`: taken because it
+    // fired at the ship.
     aim_slot: i64,
+    aim_answers: bool,
     // Where this think's run is headed (the target, or the point of a big hull it aims at); none without a target.
     pub(super) goal: Option<Vector3>,
     time_s: f64,
@@ -78,6 +83,7 @@ impl AttackState {
             target_is_objective: false,
             engaged_id: 0,
             aim_slot: -1,
+            aim_answers: false,
             goal: None,
             time_s: 0.0,
             transit: false,
@@ -270,6 +276,15 @@ impl AttackState {
                 self.target_id = answer;
             }
         }
+        if self.target < 0
+            && at_will
+            && tick.d.objective < 0
+            && let Some((j, d)) = station_near(tick)
+        {
+            self.target = j as i32;
+            self.target_id = tick.rows.ids[j];
+            best = ATTACK_W_NEAR * clampf(1.0 - d * ATTACK_INV_SENSOR_RANGE, 0.0, 1.0);
+        }
         if self.target < 0 {
             if tick.d.objective >= 0 && !stands_down(ctx.order) && !ctx.strayed && !self.passive {
                 self.target = tick.d.objective;
@@ -424,18 +439,28 @@ impl AttackState {
     }
 
     // Where a run on big hull `t` aims and the row that point rides on: the mount it aimed at last while that
-    // still works, else the nearest working mount on a hostile hull (the weapon systems first), else the hull's nearest
+    // still works (once the hull's guns hit the ship, the nearest that has it as its target), else the nearest
+    // working mount on a hostile hull (the weapon systems first), else the hull's nearest
     // skin. Equal distances go to the lower slot.
     fn hull_aim(&mut self, tick: &Tick, t: usize) -> (Vector3, usize) {
         let from = tick.p.position;
         let mut best: Option<(f32, Vector3, usize, u32)> = None;
+        let fires_on_us = |sp: &SubPoint| sp.target != 0 && sp.target == tick.rows.body_ids[tick.own_row];
+        let hit = tick.p.last_attacker_id == self.target_id && tick.p.now_s - tick.p.last_hit_s <= HIT_BY_GUNS_S;
+        let turns = hit
+            && !self.aim_answers
+            && tick.points.iter().any(|sp| (sp.row as usize) < tick.rows.ids.len() && tick.relation(sp.row as usize) == pilot::HOSTILE && fires_on_us(sp));
         for sp in tick.points {
             let j = sp.row as usize;
             if j >= tick.rows.ids.len() || tick.relation(j) != pilot::HOSTILE {
                 continue;
             }
+            if turns && !fires_on_us(sp) {
+                continue;
+            }
             let at = add(xform(&tick.rows.bases[j], sp.local), tick.rows.positions[j]);
             if i64::from(sp.slot) == self.aim_slot {
+                self.aim_answers |= turns;
                 return (at, j);
             }
             let d = dist_sq(at, from);
@@ -443,6 +468,7 @@ impl AttackState {
                 best = Some((d, at, j, sp.slot));
             }
         }
+        self.aim_answers = turns;
         if let Some((_, at, j, slot)) = best {
             self.aim_slot = i64::from(slot);
             return (at, j);
@@ -557,4 +583,19 @@ impl AttackState {
         ));
         d.flags.push(("firing", firing));
     }
+}
+
+// The hostile station whose skin is nearest the ship within its sensors' reach, and how far off that is: what a pilot free to
+// attack goes for with no ship to fight and nowhere it is sent.
+fn station_near(tick: &Tick) -> Option<(usize, f64)> {
+    let at = tick.p.position;
+    let near = |&h: &u32| {
+        let j = h as usize;
+        let hostile = tick.relation(j) == pilot::HOSTILE && is_station(tick.rows, j) && tick.rows.hull_fraction[j] != 0.0;
+        if !hostile || f64::from(distance(tick.rows.positions[j], at)) - tick.rows.radii[j] > SENSOR_RANGE_M {
+            return None;
+        }
+        surface::nearest_of_row(tick.rows, j, at).map(|(_, d)| (j, d)).filter(|&(_, d)| d <= SENSOR_RANGE_M)
+    };
+    tick.hulls.iter().filter_map(near).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
 }

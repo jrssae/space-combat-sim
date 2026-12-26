@@ -13,6 +13,8 @@
 //! - **The player's orders** (M10-T77, Q101): a target its orders name (and the kind of part to aim at there) comes before its
 //!   own pick; told to attack with no such target, it takes the hostile nearest to itself; an ordered jump sends it out as a
 //!   withdraw does.
+//! - **A station** (`station_target`) is a target like any warship, but fought from off the point aimed at on its skin; one whose guns
+//!   have hit the ship, at one of those guns. A warship that hit it comes before it.
 //! - **Rocks** (`rocks`, Q148): whatever course the helm is to fly, the brain's or the caller's, is bent round the rocks
 //!   ahead into a detour the helm flies until the next think.
 //! - **Asteroid fields** (`fields`): it goes in and through; one too dense for its hull it goes round whole, and to its edge when it is
@@ -31,7 +33,9 @@ use crate::brain_maths::hash_int;
 use crate::capital_helm::{Helm, HelmSpec};
 use crate::kernels::contact::{Grid, Query};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_SHELTERED, Rows, seen_ix};
+use crate::station_target::place;
 use crate::stealth;
+use crate::turret_kernels::AimPoint;
 use crate::v3::{add, clampf, dist_sq, distance, div_s, dot, length, maxf, minf, normalized, scale, sub};
 
 mod aim;
@@ -464,6 +468,9 @@ pub struct CapitalJob {
     pub friendly_fire: bool,
     /// The asteroid fields, whole.
     pub fields: Vec<fields::Field>,
+    /// The stations' working guns, and who was hit by whom lately (victim, attacker): where an attacked station is fired at.
+    pub guns: Vec<AimPoint>,
+    pub struck_by: Vec<(i64, i64)>,
     /// How long the job's capital thinks took, ns (a readout the shell writes; the kernel never reads a clock).
     pub think_ns: u64,
 }
@@ -570,7 +577,7 @@ fn think_one<F: Fn(i64) -> i64>(
     }
     let own_ix = rows.faction_ix[r];
     (memory.threat_fighters, memory.threat_warships) = launch::threats(job, spec, rows, row_of, r, own_ix);
-    let ordered = targets::ordered(job, spec, &e.status, rows, row_of, r, own_ix);
+    let ordered = targets::ordered(job, spec, &e.status, &memory, rows, row_of, r, own_ix);
     answer.ordered = ordered.is_some();
     let pick = ordered.or_else(|| targets::choose(job, spec, &memory, rows, row_of, r, own_ix));
     memory.target = pick.map_or(0, |p| p.body);
@@ -616,7 +623,7 @@ fn think_one<F: Fn(i64) -> i64>(
     let target_row = pick.map(|p| p.row);
     let bow_on = matches!(memory.state, STATE_APPROACH | STATE_ENGAGE) && attitude::bow_on(spec);
     let attitude = target_row.map(|j| {
-        let to_target = sub(rows.positions[j], position);
+        let to_target = sub(place(rows, j, memory.aim), position);
         let bow_to = attitude::bow_to(spec, rows, r, j, bow_at);
         if bow_on {
             return attitude::ahead(spec, &basis, bow_to, sub(rows.velocities[j], rows.velocities[r]));
@@ -659,10 +666,11 @@ fn think_one<F: Fn(i64) -> i64>(
         }
         // No point open for it yet: it runs from its enemies.
         STATE_WITHDRAW => Some(retreat::course(retreat::away(job, spec, rows, row_of, r), &basis, own_v, job.rest, e.status.run_mps)),
-        STATE_SCREEN => Some(screen_course(job, k, rows, row_of, r, target_row, bow_at, &basis, t)),
+        STATE_SCREEN => Some(screen_course(job, k, rows, row_of, r, target_row, memory.aim, bow_at, &basis, t)),
         STATE_APPROACH | STATE_ENGAGE => {
             let j = target_row.unwrap_or(r);
-            let way = sub(rows.positions[j], position);
+            let at = place(rows, j, memory.aim);
+            let way = sub(at, position);
             let d = f64::from(length(way)).max(1e-3);
             let dir = div_s(way, d as f32);
             let hold = t.stand_range_m(spec, rows, r, j);
@@ -675,7 +683,7 @@ fn think_one<F: Fn(i64) -> i64>(
             let fights = attitude.map_or(dir, |(_, heading, _)| heading);
             let brake = minf(steady::brakes(&spec.helm, dir, dir), steady::brakes(&spec.helm, fights, dir));
             let closing = minf(closing, steady::pace(&spec.helm, t.approach_mps, d, hold, steady::guns_m(spec, hold), brake));
-            let steady = shot.is_none_or(|m| m.bow.is_none()) && steady::holds(job, k, rows, row_of, r, j);
+            let steady = shot.is_none_or(|m| m.bow.is_none()) && steady::holds(job, k, rows, row_of, r, j, at);
             // A move for a clear shot goes round what stands in its line rather than closing on it.
             let (base, closing, across) = shot.map_or((rows.velocities[j], closing, Vector3::ZERO), |m| (m.base, m.closing, m.velocity));
             let mut wanted = add(base, add(scale(dir, closing as f32), across));
@@ -785,8 +793,9 @@ fn goal_of<F: Fn(i64) -> i64>(
     match memory.state {
         STATE_APPROACH | STATE_ENGAGE => {
             let j = row(memory.target)?;
-            let back = attitude::unit_or(sub(at, rows.positions[j]), Vector3::ZERO);
-            let from = add(rows.positions[j], scale(back, job.tuning.stand_range_m(&e.spec, rows, r, j) as f32));
+            let target_at = place(rows, j, memory.aim);
+            let back = attitude::unit_or(sub(at, target_at), Vector3::ZERO);
+            let from = add(target_at, scale(back, job.tuning.stand_range_m(&e.spec, rows, r, j) as f32));
             Some(fields::Goal { at: from, base: rows.velocities[j], must: false })
         }
         STATE_SCREEN => {
@@ -826,7 +835,7 @@ fn goes_m<F: Fn(i64) -> i64>(
     let at = rows.positions[r];
     let (goal, stand_m) = match memory.state {
         STATE_APPROACH | STATE_ENGAGE => match usize::try_from(row_of(memory.target)).ok().filter(|&j| j < rows.positions.len()) {
-            Some(j) => (rows.positions[j], job.tuning.stand_range_m(&e.spec, rows, r, j)),
+            Some(j) => (place(rows, j, memory.aim), job.tuning.stand_range_m(&e.spec, rows, r, j)),
             None => return f64::INFINITY,
         },
         STATE_WITHDRAW if e.status.exit == EXIT_FOUND => (place_of(e.status.exit_at, origin), 0.0),
@@ -883,6 +892,7 @@ fn screen_course<F: Fn(i64) -> i64>(
     row_of: &F,
     r: usize,
     target_row: Option<usize>,
+    aim: Option<Vector3>,
     bow_at: Option<Vector3>,
     basis: &Basis,
     t: &Tuning,
@@ -900,10 +910,11 @@ fn screen_course<F: Fn(i64) -> i64>(
     match target_row {
         Some(j) => {
             let memory = &e.memory;
-            let to_target = sub(rows.positions[j], rows.positions[r]);
+            let at = place(rows, j, aim);
+            let to_target = sub(at, rows.positions[r]);
             let bow_to = attitude::bow_to(&e.spec, rows, r, j, bow_at);
             let (_, heading, up) = attitude::choose(&e.spec, memory, basis, to_target, bow_to, memory.attitude, t);
-            let steady = d <= t.screen_max_m && steady::holds(job, k, rows, row_of, r, j) && steady::stops_short_of(&e.spec.helm, rows, r, c);
+            let steady = d <= t.screen_max_m && steady::holds(job, k, rows, row_of, r, j, at) && steady::stops_short_of(&e.spec.helm, rows, r, c);
             let closing = if steady { steady::pace(&e.spec.helm, closing, d, 0.0, d, steady::brakes(&e.spec.helm, heading, dir)) } else { closing };
             Course { heading, velocity: velocity(closing), up, steady }
         }

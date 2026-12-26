@@ -11,6 +11,7 @@ use super::Missile;
 use crate::friend_lane::FriendLane;
 use crate::round_pace::Pace;
 use crate::rows::{Bolts, FLAG_SHELTERED, Rows, Thrust};
+use crate::station_target::{is_station, place, skin, span_m};
 use crate::stealth;
 use crate::turret_kernels as tk;
 use crate::v3::{add, cross, dot, length, normalized, scale, sub, xform};
@@ -75,7 +76,7 @@ pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
         return;
     }
     let rows = world.rows;
-    if f64::from(length(sub(rows.positions[j], pivot))) - rows.radii[j] > m.spec.reach_m() {
+    if f64::from(length(sub(place(rows, j, owner.order_aim), pivot))) - span_m(rows, j) > m.spec.reach_m() {
         return; // held from a little further out, launched once in range
     }
     if launch_waits(m, lane, owner, world, r, basis, pivot, j) {
@@ -83,15 +84,24 @@ pub(super) fn launch<F: Fn(i64) -> Option<usize>>(
         return;
     }
     m.wait.fired();
-    let out = way_out(m, world, r, basis, pivot, j);
+    let out = way_out(m, owner, world, r, basis, pivot, j);
     release(m, i, pivot, rows.velocities[r], normalized(xform(basis, m.axis)), out, rows.body_ids[j], now_s, shots);
 }
 
 /// The way (World, unit) a round of launcher `m` at `pivot` leaves for row `j`: between its cell's own axis and the target's lead,
 /// so its guidance has a line to turn on.
-pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(m: &Mount, world: &GunWorld<'_, F>, r: usize, basis: &Basis, pivot: Vector3, j: usize) -> Vector3 {
+#[allow(clippy::too_many_arguments)]
+pub(super) fn way_out<F: Fn(i64) -> Option<usize>>(
+    m: &Mount,
+    owner: &Owner,
+    world: &GunWorld<'_, F>,
+    r: usize,
+    basis: &Basis,
+    pivot: Vector3,
+    j: usize,
+) -> Vector3 {
     let rows = world.rows;
-    let toward = lead(world, j, pivot, rows.velocities[r], &m.spec.pace(), 0.0, m.spec.lifetime_s);
+    let toward = lead(world, (j, place(rows, j, owner.order_aim)), pivot, rows.velocities[r], &m.spec.pace(), 0.0, m.spec.lifetime_s);
     let cell = normalized(xform(basis, m.axis));
     let mut out = add(cell, toward);
     if f64::from(dot(out, out)) < 1e-6 {
@@ -161,7 +171,7 @@ pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     let rows = world.rows;
     let mark = selected.filter(|&j| enemy(owner, world, r, j));
     let ship_velocity = rows.velocities[r];
-    let way = mark.filter(|&j| stealth::locks(rows, r, j)).map_or(bow_of(basis), |j| lead(world, j, pivot, ship_velocity, &m.spec.pace(), 0.0, m.spec.lifetime_s));
+    let way = mark.filter(|&j| stealth::locks(rows, r, j)).map_or(bow_of(basis), |j| lead(world, (j, rows.positions[j]), pivot, ship_velocity, &m.spec.pace(), 0.0, m.spec.lifetime_s));
     let cell = normalized(xform(basis, m.axis));
     let mut out = turned_toward(cell, way, LEAVE_MAX_RAD.min(0.5 * f64::from(angle_to(cell, way))));
     let clear = add(pivot, scale(cell, CELL_CLEAR_M as f32));
@@ -171,17 +181,26 @@ pub(super) fn launch_piloted<F: Fn(i64) -> Option<usize>>(
     release(m, i, pivot, ship_velocity, cell, out, mark.map_or(0, |j| rows.body_ids[j]), now_s, shots);
 }
 
-// The way (unit) a round `age_s` old at `at` on a frame moving at `velocity` meets row `j`; at it where none does.
+// Where a round at `at`, fired by body `shooter`, flies for on row `j` (World): on a station where its ship attacks it, else the skin
+// nearest the round; a ship's middle.
+fn mark_on(rows: &Rows, j: usize, owners: &[Owner], shooter: i64, at: Vector3) -> Vector3 {
+    if !is_station(rows, j) {
+        return rows.positions[j];
+    }
+    let told = owners.iter().find(|o| o.body == shooter && o.attacks_station(rows, j)).and_then(|o| o.order_aim);
+    place(rows, j, told.or_else(|| skin(rows, j, at).map(|(local, _)| local)))
+}
+
+// The way (unit) a round `age_s` old at `at` on a frame moving at `velocity` meets row `j`, flown for at `to`; at it where none does.
 fn lead<F: Fn(i64) -> Option<usize>>(
     world: &GunWorld<'_, F>,
-    j: usize,
+    (j, to): (usize, Vector3),
     at: Vector3,
     velocity: Vector3,
     pace: &Pace,
     age_s: f64,
     life_s: f64,
 ) -> Vector3 {
-    let to = world.rows.positions[j];
     let l = pace.lead(at, velocity, to, target_velocity(world, j), age_s, life_s);
     if l.ok { l.aim_dir } else { normalized(sub(to, at)) }
 }
@@ -227,7 +246,7 @@ fn come_about<F: Fn(i64) -> Option<usize>>(
     let at = bolts.positions[i];
     let steady = Pace { launch_mps: speed, top_mps: speed, ..Pace::default() };
     let (pace, age_s) = missile.speeding.map_or((steady, 0.0), |s| (s.pace, s.age_s));
-    let Some(wish) = mark.map(|j| lead(world, j, at, base, &pace, age_s, COME_ABOUT_LEAD_S)).or(l.bow) else {
+    let Some(wish) = mark.map(|j| lead(world, (j, mark_on(world.rows, j, owners, bolts.shooters[i], at)), at, base, &pace, age_s, COME_ABOUT_LEAD_S)).or(l.bow) else {
         missile.leaving = None; // no target, or no lock on it: straight on
         return None;
     };
@@ -299,7 +318,7 @@ fn turn<F: Fn(i64) -> Option<usize>>(
     let v = steer(
         bolts.positions[i],
         sub(bolts.velocities[i], rest),
-        rows.positions[j],
+        mark_on(rows, j, owners, bolts.shooters[i], bolts.positions[i]),
         sub(target_velocity(world, j), rest),
         missile.nav_gain,
         turn_rad_s(missile),

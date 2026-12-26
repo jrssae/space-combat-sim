@@ -17,6 +17,7 @@ use crate::kernels::contact::{self, Grid, Query, Work as QueryWork};
 use crate::row_commands::{CMD_LEN, EVENT_ENTER, EVENT_FIRE, EVENT_SELECT, EVENT_SETTLE};
 use crate::row_commands::{CommandMap, IdMap, IdSet, RowCommand};
 use crate::rows::{Bolts, FLAG_HULK, FLAG_TIER, Rows};
+use crate::station_target;
 use crate::threads::{Pass, Runner};
 use crate::turret_kernels::{self, PickJob};
 use crate::v3::dist_sq;
@@ -304,7 +305,7 @@ fn run_body(
     work.rel_scratch = rel;
     pick_turrets(snapshot, &work.grid, params.now_s);
     snapshot.capitals.friendly_fire = params.friendly_fire;
-    think_capitals(snapshot, params.origin, &work.grid);
+    think_capitals(snapshot, params.origin, &work.grid, params.now_s);
     if params.from_rows {
         write_commands(work, snapshot, total);
         settle_hosted(work, params.n, total);
@@ -340,12 +341,13 @@ fn pick_turrets(snapshot: &mut Snapshot, grid: &Grid, now_s: f64) {
 
 // The capital ships' thinks on the frozen rows (M10-T16): decisions, so they ride in the job beside the fighters'.
 // The rows' broad phase `grid` finds the rocks ahead of each.
-fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3], grid: &Grid) {
+fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3], grid: &Grid, now_s: f64) {
     let Snapshot {
         rows,
         body_rows,
         touched,
         capitals,
+        turrets,
         ..
     } = snapshot;
     capitals.think_ns = 0;
@@ -360,6 +362,9 @@ fn think_capitals(snapshot: &mut Snapshot, origin: [f64; 3], grid: &Grid) {
         }
         HashMap::get(body_rows, &body).map_or(-1, |&r| i64::from(r))
     };
+    capitals.guns.clone_from(&turrets.points);
+    capitals.struck_by.clear();
+    capitals.struck_by.extend(station_target::hits_at(&turrets.memory, now_s));
     capital_brain::think_all(capitals, rows, row_of, origin, grid);
     capitals.think_ns = started.elapsed().as_nanos() as u64;
 }
@@ -376,6 +381,7 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
                 row: row as u32,
                 slot: point.slot,
                 local: point.local,
+                target: point.target,
             });
         }
     }

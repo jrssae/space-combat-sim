@@ -1,5 +1,5 @@
 {
-  "_doc": "Babylon 5's commands from the comms menu (M8-T34): how near the player covering fire reaches, how far the sitrep counts raiders, and what Control answers. {WING}, {WINGS}, {SECTIONS}, {RAIDERS}, {KM} and {GRID} are filled in.",
+  "_doc": "Babylon 5's commands from the comms menu (M8-T34): how near the player covering fire reaches, how far the sitrep counts raiders, and what Control answers. {WING}, {WINGS}, {SECTIONS}, {RAIDERS}, {KM}, {GRID}, {MOUNT} and {SECTION} are filled in. under_attack, mount_lost and section_lost come unasked.",
   "cover_radius_m": 2000,
   "raider_scan_km": 30,
   "lines": {
@@ -18,6 +18,9 @@
     "support_grid_off": "NEGATIVE, THE DEFENSE GRID IS OFFLINE",
     "shelter_on": "ALL CIVILIAN TRAFFIC, HOLD. TAKE SHELTER INSIDE OR BEHIND THE STATION",
     "shelter_off": "CIVILIAN TRAFFIC, YOU ARE CLEARED TO RESUME",
+    "under_attack": "ALL FIGHTERS, BABYLON 5 IS UNDER ATTACK. DEFEND THE STATION",
+    "mount_lost": "WE HAVE LOST DEFENSE GRID MOUNT {MOUNT}",
+    "section_lost": "HEAVY DAMAGE. WE HAVE LOST THE {SECTION} SECTION",
     "sitrep_sections": "SITREP. HULL: {SECTIONS}",
     "sitrep_wings": "WINGS OUT: {WINGS}",
     "sitrep_raiders": "{RAIDERS} RAIDERS WITHIN {KM} KM",

@@ -17,6 +17,7 @@ use super::clear_shot::{bar_of, turn_s};
 use super::{CapitalJob, CapitalSpec};
 use crate::capital_helm::HelmSpec;
 use crate::rows::Rows;
+use crate::station_target::is_station;
 use crate::v3::{add, dot, length, maxf, minf, normalized, scale, sub};
 
 /// The share of its thrust a stop is planned with.
@@ -79,7 +80,7 @@ fn slows_m(spec: &HelmSpec, mps: f64, to_mps: f64) -> f64 {
         + maxf(mps * mps - to_mps * to_mps, 0.0) / (2.0 * SHARE * maxf(spec.cap.a_main, 1e-6))
 }
 
-/// Whether the capital `k` on row `r`, fighting row `j`, holds its bow and brakes on its thrusters alone: in reach of its target, and on the
+/// Whether the capital `k` on row `r`, fighting row `j` at `at`, holds its bow and brakes on its thrusters alone: in reach of its target, and on the
 /// last of its way there from when it is slow enough for them.
 pub fn holds<F: Fn(i64) -> i64>(
     job: &CapitalJob,
@@ -88,10 +89,11 @@ pub fn holds<F: Fn(i64) -> i64>(
     row_of: &F,
     r: usize,
     j: usize,
+    at: Vector3,
 ) -> bool {
     let e = &job.entries[k];
     let spec = &e.spec.helm;
-    let way = sub(rows.positions[j], rows.positions[r]);
+    let way = sub(at, rows.positions[r]);
     let range_m = f64::from(length(way));
     let hold_m = job.tuning.stand_range_m(&e.spec, rows, r, j);
     let guns = guns_m(&e.spec, hold_m);
@@ -109,7 +111,7 @@ pub fn holds<F: Fn(i64) -> i64>(
         }
     }
     let share = if e.helm.flipping { SURE_SHARE } else { SHARE };
-    if runs_past(spec, rows, r, j, job.rest, hold_m, e.helm.flipping) {
+    if runs_past(spec, rows, r, (j, at), job.rest, hold_m, e.helm.flipping) {
         return false;
     }
     let others = job
@@ -118,7 +120,7 @@ pub fn holds<F: Fn(i64) -> i64>(
         .filter_map(|o| usize::try_from(row_of(o.spec.body)).ok())
         .filter(|&o| o < rows.positions.len() && o != r);
     others
-        .chain([j])
+        .chain([j].into_iter().filter(|&j| !is_station(rows, j))) // it stops short of a station by itself (`stations`)
         .all(|o| stops_short(spec, rows, r, o, share))
 }
 
@@ -129,13 +131,13 @@ fn runs_past(
     spec: &HelmSpec,
     rows: &Rows,
     r: usize,
-    j: usize,
+    (j, at): (usize, Vector3),
     rest: Vector3,
     hold_m: f64,
     turned: bool,
 ) -> bool {
     let near_m = NEAR_SHARE * hold_m;
-    let way = sub(rows.positions[j], rows.positions[r]);
+    let way = sub(at, rows.positions[r]);
     let (range_m, dir) = (f64::from(length(way)), normalized(way));
     let own = sub(rows.velocities[r], rows.velocities[j]);
     let meets = f64::from(dot(own, dir));

@@ -9,7 +9,9 @@ use godot::prelude::*;
 use crate::bolt_kernels::{self, Capacitor, Gate};
 use crate::rows::{FLAG_HULK, FLAG_HULL, FLAG_RIGID, FLAG_TIER};
 use crate::sim_core::{KIND_BOLT, ScsSimCore};
+use crate::station_target;
 use crate::tier_fire;
+use crate::v3::{add, length, normalized, scale};
 
 // How long a lance's row may stay when no hit resolver retires it, s (the resolver retires it in the tick it is laid).
 const LANCE_ROW_S: f64 = 0.05;
@@ -488,6 +490,17 @@ impl ScsCannons {
             };
             let b = &core.rows.bases[r];
             let forward = Vector3::new(-b.rows[0].z, -b.rows[1].z, -b.rows[2].z);
+            if station_target::is_station(&core.rows, j) {
+                // A station is far too big to miss or to hit in its middle: the shot strikes where its line meets the hull.
+                let bolt = add(core.rows.velocities[r], scale(forward, cannon.muzzle_speed as f32));
+                let reach_m = f64::from(length(bolt)) * cannon.lifetime_s;
+                if let Some(at) = station_target::line_meets(&core.rows, j, core.rows.positions[r], normalized(bolt), reach_m) {
+                    core.tier_hits_total += 1;
+                    let body = core.rows.body_ids[j];
+                    core.tier_hits.push(body, cannon.body_id, cannon.damage, at);
+                }
+                continue;
+            }
             let excess = tier_fire::gate_excess_m(
                 core.rows.positions[r],
                 core.rows.velocities[r],

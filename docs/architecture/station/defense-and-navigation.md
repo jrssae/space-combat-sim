@@ -182,8 +182,9 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   `test_station_grid_layout`.
 - **Mounts as target points** (for T10's raids). `ScsSimCore.grid_points()` gives `[slots, kinds, World places, alive]` for
   every grid mount in slot order from the rows as they stand (`grid_kernels::mount_points`; alive = bound to a usable row,
-  live and not knocked out); `StationGrid.sub_points()` gives the same per mount with its name. T10 reads them; nothing
-  aims at them yet.
+  live and not knocked out); `StationGrid.sub_points()` gives the same per mount with its name. In the job
+  each point also says which body its gun has as its target (`AimPoint.target`): fighters and capitals the grid has hit aim at
+  those ([traffic](traffic.md) "Raid targeting", [capital brain](../capital-ships/brain.md) "A station").
 - **Threads.** Threaded equals `delayed`, one thread equals six, rows, commands and the turret digest byte for byte
   (`test_station_grid_threads`). Every per-tick grid decision is native; GDScript only spends what the core named.
 - **Control's orders (M8-T34).** The latch also holds the station's commands from the comms menu (`StationCommands`): `off`
@@ -192,7 +193,9 @@ the shots' toughness (Q81: a heavy bolt two pulses, a torpedo three).
   body first, nearest it first, latched or not, ahead of every other candidate; a body no longer in play covers nothing).
   `ScsSimCore.set_grid_off`, `grid_is_off`, `set_grid_cover`, `grid_cover_body`; `StationGrid.set_on`, `set_cover`. With the
   station targeted the comms menu's first ring is its commands (launch wing, recall, defense grid, fire support, shelter
-  civilians, sitrep; `StationCommands.page`), and Control answers each on the comms panel.
+  civilians, sitrep; `StationCommands.page`), and Control answers each on the comms panel. With the alert raised Control also
+  speaks unasked: once an alert when the station is hit, and for each mount and section it loses (`_call_out`; quiet while a
+  mission runs).
 
 ### §20.5 Navigation targets and the hold-X interaction (T27)
 

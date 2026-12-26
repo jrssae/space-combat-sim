@@ -10,6 +10,7 @@ use crate::crossing_kernels::{self as cross_k, Crossing, PilotsCrossing};
 use crate::friend_lane::{Asker, FriendLane, Sides, Wait, enters_body};
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows, Surface};
+use crate::station_target::{is_station, place, sent_at, span_m};
 use crate::stealth;
 use crate::surface::{into_body, sweep};
 use crate::v3::{add, cross, dist_sq, dot, length, normalized, scale, sub, xform, xform_inv};
@@ -561,7 +562,7 @@ fn hold<F: Fn(i64) -> Option<usize>>(
     b.pick_wait = PICK_EVERY - 1;
     let rows = world.rows;
     let clear = |j: usize| {
-        let dir = unit_or_zero(sub(rows.positions[j], from));
+        let dir = unit_or_zero(sub(place(rows, j, owner.order_aim), from));
         rows.flags[j] & FLAG_DISABLED == 0 && !meets_friend(b, lane, owner, world, r, from, dir, Some(j))
     };
     let found = nearest(b, owner, world, r, basis, from, others, clear);
@@ -577,7 +578,7 @@ fn hold<F: Fn(i64) -> Option<usize>>(
 // Emitter `b` turns back to the target it passed over once no friend is in that line; it forgets one it can no longer hold.
 fn come_back<F: Fn(i64) -> Option<usize>>(b: &mut Beam, lane: &mut FriendLane, owner: &Owner, world: &BeamWorld<'_, F>, r: usize, basis: &Basis, from: Vector3) {
     match (world.row_of)(b.passed).filter(|&j| takes(b, owner, world, r, basis, from, j)) {
-        Some(j) if lane.on() && meets_friend(b, lane, owner, world, r, from, unit_or_zero(sub(world.rows.positions[j], from)), Some(j)) => {}
+        Some(j) if lane.on() && meets_friend(b, lane, owner, world, r, from, unit_or_zero(sub(place(world.rows, j, owner.order_aim), from)), Some(j)) => {}
         Some(_) => b.target = std::mem::take(&mut b.passed),
         None => b.passed = 0,
     }
@@ -764,7 +765,7 @@ fn takes<F: Fn(i64) -> Option<usize>>(
         return false;
     }
     let kind = rows.kinds[j];
-    if (kind != KIND_SHIP && kind != KIND_CAPITAL) || owner.bodies.contains(&rows.body_ids[j]) {
+    if (kind != KIND_SHIP && kind != KIND_CAPITAL && !sent_at(rows, j, owner.order, owner.order_aim)) || owner.bodies.contains(&rows.body_ids[j]) {
         return false;
     }
     // Only a ship with a target marker is a target (its row's id is the marker's, not the body's): a hull-only piece, such
@@ -782,9 +783,9 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     if !stealth::locks(rows, r, j) {
         return false;
     }
-    let rel = sub(rows.positions[j], from);
+    let rel = sub(place(rows, j, owner.order_aim), from);
     let d = f64::from(length(rel));
-    if d - rows.radii[j] > b.spec.range_m {
+    if d - span_m(rows, j) > b.spec.range_m {
         return false;
     }
     if b.crossing.is_some() {
@@ -842,7 +843,7 @@ fn nearest<F: Fn(i64) -> Option<usize>>(
 ) -> i64 {
     let rows = world.rows;
     let taken: Vec<i64> = others.held_beside(b);
-    let mut best: Option<((bool, bool, usize), f32, usize)> = None;
+    let mut best: Option<((bool, bool, bool, usize), f32, usize)> = None;
     for &h in world.hull_rows {
         let j = h as usize;
         if !takes(b, owner, world, r, basis, from, j) {
@@ -850,7 +851,7 @@ fn nearest<F: Fn(i64) -> Option<usize>>(
         }
         let second = (rows.kinds[j] == KIND_CAPITAL) == b.small_craft;
         let shared = taken.iter().filter(|&&t| t == rows.body_ids[j]).count();
-        let rank = (rows.flags[j] & FLAG_DISABLED != 0, second, shared);
+        let rank = (rows.flags[j] & FLAG_DISABLED != 0, is_station(rows, j), second, shared);
         let d = dist_sq(rows.positions[j], from);
         if best.is_none_or(|(bs, bd, _)| (rank, d) < (bs, bd)) && clear(j) {
             best = Some((rank, d, j));
@@ -864,7 +865,7 @@ fn nearest<F: Fn(i64) -> Option<usize>>(
 fn gives_way<F: Fn(i64) -> Option<usize>>(b: &Beam, owner: &Owner, world: &BeamWorld<'_, F>) -> bool {
     let spare = b.small_craft && !(owner.fire.on_target && b.target == owner.order);
     b.target != 0
-        && (world.row_of)(b.target).is_some_and(|j| world.rows.flags[j] & FLAG_DISABLED != 0 || (spare && world.rows.kinds[j] == KIND_CAPITAL))
+        && (world.row_of)(b.target).is_some_and(|j| world.rows.flags[j] & FLAG_DISABLED != 0 || (spare && world.rows.kinds[j] != KIND_SHIP))
 }
 
 // Every emitter but the one at work.

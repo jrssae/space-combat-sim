@@ -40,13 +40,15 @@ const BRAIN_FILES: Array[String] = ["res://native/src/v3.rs", "res://native/src/
 ## The behaviours' modules import each other through their parent (`use super::`), and the parent its modules (`use self::`).
 const BRAIN_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin::Vector3;", "use godot::builtin::{Basis, Vector3};",
 		"use crate::rows::", "use crate::v3::", "use crate::brain_maths::", "use crate::kernels::", "use crate::civilian;",
-		"use crate::stealth;", "use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use super::", "use self::"]
+		"use crate::stealth;", "use crate::surface;", "use crate::keep_out::", "use crate::keep_out;", "use crate::capital_brain::", "use crate::station_target::", "use super::", "use self::"]
 ## The big hulls' surfaces (M7-T06): the station's volumes, nearest points, the sweep and the drum's skin speed, held to the
 ## kernels' rules; they import the row tables and the vector maths only. The core's shell (`surface_rows.rs`) reaches them.
 const SURFACE_KERNEL_FILE: String = "res://native/src/surface.rs"
 const SURFACE_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::v3::"]
 const SOLID_POINT_FILE: String = "res://native/src/solid_point.rs"  # where a hull is solid, to aim at
 const SOLID_POINT_USE_ALLOWED: Array[String] = ["use crate::rows::", "use crate::surface::", "use super::*;"]
+const STATION_TARGET_FILE: String = "res://native/src/station_target.rs"  # where a station's attackers aim, for their brains and guns
+const STATION_TARGET_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", "use crate::rows::", "use crate::surface::", "use crate::turret_kernels::", "use crate::v3::"]
 const KERNEL_FORBIDDEN: Array[String] = ["Gd<", "Variant", "InstanceId", "instance_id", "singleton", "PhysicsServer",
 		"godot_error", "godot_print", "godot_warn", "#[func]", "#[godot_api]", "GodotClass", ".get(&", ".call(", "Node",
 		"RigidBody", "StringName", "GString", "Scs", "pub use", "/*", "unsafe"]
@@ -103,7 +105,7 @@ const BEAM_KERNEL_FILES: Array[String] = ["res://native/src/beam_kernels.rs", "r
 		"res://native/src/beam_kernels/piloted.rs"]
 const BEAM_KERNEL_USER: String = "res://native/src/beam_rows.rs"
 const BEAM_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::rows::", "use crate::surface::",
-		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::on_trigger::", "use crate::stealth;", "use crate::v3::", "use super::{", "use hold::"]
+		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::on_trigger::", "use crate::stealth;", "use crate::v3::", "use super::{", "use hold::", "use crate::station_target::"]
 ## The check for friends in a capital's line of fire, which the gun and beam kernels ask, and the guns' side of it.
 ## A guided round's speed and turn through its life, for the launchers, the far ships' rounds and whoever aims at one.
 const ROUND_PACE_FILE: String = "res://native/src/round_pace.rs"
@@ -115,7 +117,7 @@ const FRIEND_LANE_USE_ALLOWED: Array[String] = ["use godot::builtin::Vector3;", 
 		"use crate::surface::", "use crate::v3::"]
 const GUN_FRIENDS_FILE: String = "res://native/src/capital_gun_kernels/friends.rs"
 const GUN_FRIENDS_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use super::{", "use crate::brain_maths::solve;", "use crate::friend_lane::",
-		"use crate::round_pace::", "use crate::v3::", "use crate::weapon_kernels::"]
+		"use crate::round_pace::", "use crate::v3::", "use crate::weapon_kernels::", "use crate::station_target::"]
 ## The line of a gun or beam locked ahead: where the two sides' shots cross. Its users are the gun and the beam kernels.
 const CROSSING_KERNEL_FILE: String = "res://native/src/crossing_kernels.rs"
 const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::v3::"]
@@ -125,18 +127,18 @@ const CROSSING_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis,
 const CAPITAL_GUN_KERNEL_FILE: String = "res://native/src/capital_gun_kernels.rs"
 const CAPITAL_GUN_KERNEL_USER: String = "res://native/src/capital_gun_rows.rs"
 const CAPITAL_GUN_KERNEL_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
-		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::stealth;", "use crate::surface::", "use crate::turret_fold::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use friends::", "use launchers::", "use locked_ahead::"]
+		"use crate::capital_gun_arcs as arcs;", "use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::intercept_kernels::", "use crate::on_trigger::", "use crate::rows::", "use crate::stealth;", "use crate::surface::", "use crate::turret_fold::", "use crate::turret_kernels::", "use crate::v3::", "use crate::weapon_kernels::", "use friends::", "use launchers::", "use locked_ahead::", "use crate::station_target::"]
 ## Their part for the guns locked ahead whose shots cross at the target's range.
 const LOCKED_AHEAD_FILE: String = "res://native/src/capital_gun_kernels/locked_ahead.rs"
 const LOCKED_AHEAD_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::",
-		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels::", "use crate::v3::", "use super::{"]
+		"use crate::crossing_kernels::", "use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels::", "use crate::v3::", "use super::{", "use crate::station_target::"]
 ## Their part for the mounts on a pilot's trigger, and what those share with the beams and the mine layers.
 const PILOTED_FILE: String = "res://native/src/capital_gun_kernels/piloted.rs"
 const PILOTED_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::on_trigger::", "use crate::stealth;", "use crate::turret_kernels as tk;", "use crate::v3::", "use super::{"]
 ## Their part for the launchers and the guided rounds, and for the missiles a fighter carries under its wings.
 const LAUNCHER_FILES: Array[String] = ["res://native/src/capital_gun_kernels/launchers.rs", "res://native/src/capital_gun_kernels/racks.rs"]
 const LAUNCHERS_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use godot::builtin::Vector3;", "use crate::on_trigger::", "use crate::tier_fire::roll;", "use crate::stealth;", "use crate::round_pace::",
-		"use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::weapon_kernels::", "use super::"]
+		"use crate::friend_lane::", "use crate::rows::", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::weapon_kernels::", "use super::", "use crate::station_target::"]
 const ON_TRIGGER_FILE: String = "res://native/src/on_trigger.rs"
 ## The guns that turn through an arc and the turrets that fold: held to the kernels' rules; they import the mounts and the turrets' maths.
 const CAPITAL_GUN_ARC_FILES: Array[String] = ["res://native/src/capital_gun_arcs.rs", "res://native/src/turret_fold.rs"]
@@ -147,7 +149,7 @@ const CAPITAL_GUN_ARCS_USE_ALLOWED: Array[String] = ["use std::f64::consts::", "
 ## shell (`capital_gun_rows.rs`) is what GDScript reaches.
 const CAPITAL_FAR_FIRE_FILE: String = "res://native/src/capital_far_fire.rs"
 const CAPITAL_FAR_FIRE_USE_ALLOWED: Array[String] = ["use godot::builtin::{Basis, Vector3};", "use crate::capital_gun_arcs as arcs;", "use crate::capital_gun_kernels::",
-		"use crate::rows::", "use crate::surface::", "use crate::tier_fire::roll;", "use crate::turret_kernels as tk;", "use crate::v3::"]
+		"use crate::rows::", "use crate::surface::", "use crate::tier_fire::roll;", "use crate::turret_kernels as tk;", "use crate::v3::", "use crate::station_target::"]
 ## The mines and their layers (M10-T15): a mine's triggers, touches, flights and the battle's laying, held to the kernels' rules;
 ## they import the row tables, the surfaces' and the vector maths (and each other). Their shell is `mine_rows.rs`.
 ## The damage store (M10-T75): every hull's, section's and part's points, the rules, the beams' batch and the blasts' maths
@@ -176,7 +178,7 @@ const CAPITAL_BRAIN_FILES: Array[String] = ["res://native/src/capital_helm.rs", 
 const CAPITAL_BRAIN_USE_ALLOWED: Array[String] = ["use crate::stealth;", "use std::sync::Arc;", "use std::cell::Cell;", "use std::f64::consts::", "use godot::builtin::Vector3;",
 		"use godot::builtin::{Basis, Vector3};", "use crate::brain_maths::", "use crate::capital_helm::", "use crate::rows::",
 		"use crate::friend_lane::", "use crate::surface::", "use crate::surface;", "use crate::v3::", "use crate::capital_brain::", "use crate::kernels::contact::",
-		"use crate::kernels::pilot::", "use super::"]
+		"use crate::kernels::pilot::", "use super::", "use crate::station_target::", "use crate::station_target;", "use crate::turret_kernels::AimPoint;"]
 ## The engine voices' ship query (M5-T28): the ships near the listener from the rows, held to the kernels' rules; it imports
 ## the row tables and the vector maths only. The shell (`voice_rows.rs`) is what reaches it.
 const VOICE_KERNEL_FILE: String = "res://native/src/voice_kernels.rs"
@@ -244,8 +246,8 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	violations.append_array(_engine_free_violations(RAM_TRACKER_FILE, KERNEL_FORBIDDEN, RAM_TRACKER_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(SURFACE_KERNEL_FILE, KERNEL_FORBIDDEN, SURFACE_KERNEL_USE_ALLOWED))
 	violations.append_array(_engine_free_violations(SOLID_POINT_FILE, KERNEL_FORBIDDEN, SOLID_POINT_USE_ALLOWED))
-	assert_true(FileAccess.get_file_as_string("res://native/src/surface_rows.rs").contains("use crate::surface;"),
-			"the core's shell reads the surfaces")
+	violations.append_array(_engine_free_violations(STATION_TARGET_FILE, KERNEL_FORBIDDEN, STATION_TARGET_USE_ALLOWED))
+	assert_true(FileAccess.get_file_as_string("res://native/src/surface_rows.rs").contains("use crate::surface;"), "the core's shell reads the surfaces")
 	for path: String in DOCK_KERNEL_FILES:
 		violations.append_array(_engine_free_violations(path, KERNEL_FORBIDDEN, DOCK_KERNEL_USE_ALLOWED))
 		assert_false(FileAccess.get_file_as_string(path).contains("static mut"), "no shared state in the docking kernel")
@@ -296,8 +298,7 @@ func test_the_kernels_hold_no_engine_type() -> void:
 	for path: String in CAPITAL_BRAIN_FILES:
 		violations.append_array(_engine_free_violations(path, KERNEL_FORBIDDEN, CAPITAL_BRAIN_USE_ALLOWED))
 		assert_false(FileAccess.get_file_as_string(path).contains("static mut"), "no shared state in %s" % path.get_file())
-	assert_true(FileAccess.get_file_as_string("res://native/src/capital_brain_rows.rs").contains("use crate::capital_brain::"),
-			"the shell reads the capital brain")
+	assert_true(FileAccess.get_file_as_string("res://native/src/capital_brain_rows.rs").contains("use crate::capital_brain::"), "the shell reads the capital brain")
 	assert_true(FileAccess.get_file_as_string("res://native/src/brain_step.rs").contains("capital_brain::think_all("),
 			"the AI job thinks the capitals")
 	violations.append_array(_engine_free_violations(CAPITAL_INTERCEPT_FILE, KERNEL_FORBIDDEN, CAPITAL_INTERCEPT_USE_ALLOWED))
@@ -474,7 +475,7 @@ const BRAIN_STEP_USE_ALLOWED: Array[String] = ["use std::", "use godot::builtin:
 		"use crate::row_commands::RowCommand;", "use crate::row_commands::{CommandMap, IdMap, IdSet, RowCommand};",
 		"use crate::row_commands::{CMD_LEN, EVENT_ENTER, EVENT_FIRE, EVENT_SELECT, EVENT_SETTLE};",
 		"use crate::threads::", "use crate::turret_kernels::", "use crate::keep_out::", "use crate::capital_brain::",
-		"use crate::lane_run;"]
+		"use crate::lane_run;", "use crate::station_target;"]
 
 
 ## The low-attention tier's table and integrator (M4-T21): held to the kernels' rules; they import the row tables, the shared

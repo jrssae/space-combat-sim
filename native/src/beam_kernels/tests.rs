@@ -9,6 +9,7 @@ use crate::rows::{FLAG_DISABLED, FLAG_DISGUISE_SHIFT, FLAG_RIGID, FarPart, ROLE_
 use crate::surface::from_packed;
 
 mod holding;
+mod stations;
 mod stealth;
 mod turns;
 

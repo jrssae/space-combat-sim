@@ -15,6 +15,7 @@ mod orders;
 mod piloted;
 mod racked;
 mod speeding;
+mod stations;
 mod stealth;
 mod uneven;
 
@@ -52,9 +53,7 @@ fn rows_of(bodies: &[(i64, Vector3, f64, u8, u32, u32)], surface: Option<Surface
     }
     rows.node_count = bodies.len();
     if let Some(s) = surface {
-        let mut map = HashMap::new();
-        map.insert(1_i64, Arc::new(s));
-        rows.surfaces = Some(Arc::new(map));
+        rows.surfaces = Some(Arc::new(HashMap::from([(1_i64, Arc::new(s))])));
     }
     rows
 }

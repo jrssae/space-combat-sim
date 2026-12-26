@@ -89,8 +89,8 @@ fn a_run_on_the_station_aims_at_its_weapon_mounts_first() {
     let mut bench = Bench::new(rows_with(&[(RAIDER, 1, at)], 500.0, 0.0));
     let top = |z: f32| Vector3::new(0.0, 52.0, z);
     bench.field.sub_points = vec![
-        SubPoint { row: 0, slot: 2, local: top(-300.0) },
-        SubPoint { row: 0, slot: 4, local: top(200.0) },
+        SubPoint { row: 0, slot: 2, local: top(-300.0), target: 0 },
+        SubPoint { row: 0, slot: 4, local: top(200.0), target: 0 },
     ];
     let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
     bench.think(&mut brain, 10.0, STATION, 9.5, 12);
@@ -121,7 +121,7 @@ fn a_mount_on_the_turning_drum_is_led_with_its_skin_speed() {
     // A mount 50 m out on a hull spinning at 0.148 rad/s about +z moves at 7.4 m/s; the approach's wish carries it.
     let at = Vector3::new(0.0, 900.0, 0.0);
     let mut bench = Bench::new(rows_with(&[(RAIDER, 1, at)], 500.0, 0.148));
-    bench.field.sub_points = vec![SubPoint { row: 0, slot: 1, local: Vector3::new(0.0, 50.0, 0.0) }];
+    bench.field.sub_points = vec![SubPoint { row: 0, slot: 1, local: Vector3::new(0.0, 50.0, 0.0), target: 0 }];
     let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
     bench.think(&mut brain, 10.0, STATION, 9.5, 12);
     // w x r = (0, 0, 0.148) x (0, 50, 0) = (-7.4, 0, 0).
@@ -246,4 +246,61 @@ fn a_docking_lanes_turn_squares_the_hull_to_an_opening_turned_in_the_drum() {
         rolls.push(out.flight.rot.z);
     }
     assert!((rolls[1] - rolls[0]).abs() > 0.05, "the turn changes the roll: {rolls:?}");
+}
+
+// A raider over the station's top with two of its guns at 300 m and 200 m along it, and what it aims at.
+fn raider_over_guns(held_by_second: i64) -> (Bench, Brain) {
+    let mut bench = Bench::new(rows_with(&[(RAIDER, 1, Vector3::new(0.0, 900.0, 150.0))], 500.0, 0.0));
+    let gun = |slot: u32, z: f32, target: i64| SubPoint { row: 0, slot, local: Vector3::new(0.0, 52.0, z), target };
+    bench.field.sub_points = vec![gun(2, -300.0, held_by_second), gun(4, 200.0, 0)];
+    (bench, raider_brain(&[KIND_ATTACK, KIND_IDLE]))
+}
+
+#[test]
+fn a_raider_with_nobody_to_fight_takes_a_hostile_station() {
+    // 3 km over it: past the 2 km a hull is a contact at, within the sensors' reach.
+    let mut bench = Bench::new(rows_with(&[(RAIDER, 1, Vector3::new(0.0, 3000.0, 0.0))], 500.0, 0.0));
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    bench.think(&mut brain, 10.0, 0, NEVER, 12);
+    assert_eq!(brain.wanted_target_id, STATION);
+    // Out of its sensors' reach, or no enemy: left alone.
+    let mut far = Bench::new(rows_with(&[(RAIDER, 1, Vector3::new(0.0, 6000.0, 0.0))], 500.0, 0.0));
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    far.think(&mut brain, 10.0, 0, NEVER, 12);
+    assert_ne!(brain.wanted_target_id, STATION);
+    let mut own = rows_with(&[(RAIDER, 1, Vector3::new(0.0, 3000.0, 0.0))], 500.0, 0.0);
+    own.faction_ix[0] = 1;
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    Bench::new(own).think(&mut brain, 10.0, 0, NEVER, 12);
+    assert_ne!(brain.wanted_target_id, STATION);
+}
+
+#[test]
+fn a_ship_in_reach_comes_before_the_station() {
+    let at = Vector3::new(0.0, 1200.0, 0.0);
+    let ships = [(RAIDER, 1, at), (300, 0, at + Vector3::new(0.0, 3500.0, 0.0))];
+    let mut bench = Bench::new(rows_with(&ships, 500.0, 0.0));
+    let mut brain = raider_brain(&[KIND_ATTACK, KIND_IDLE]);
+    bench.think(&mut brain, 10.0, 0, NEVER, 12);
+    assert_eq!(brain.wanted_target_id, 300, "though the station is far nearer");
+}
+
+#[test]
+fn a_raider_the_grid_has_hit_goes_for_a_gun_that_holds_it() {
+    let (mut bench, mut brain) = raider_over_guns(RAIDER);
+    bench.think(&mut brain, 10.0, 0, NEVER, 12);
+    assert_eq!(aim_mount(&brain), 4, "not hit: the nearest gun");
+    bench.think(&mut brain, 10.1, STATION, 10.0, 12);
+    assert_eq!(aim_mount(&brain), 2, "hit: the one that holds it");
+    // It stays on that one though it turns to somebody else and the other takes the raider.
+    bench.field.sub_points[0].target = 0;
+    bench.field.sub_points[1].target = RAIDER;
+    bench.think(&mut brain, 10.2, STATION, 10.0, 12);
+    assert_eq!(aim_mount(&brain), 2);
+    bench.field.sub_points.remove(0);
+    bench.think(&mut brain, 10.3, STATION, 10.0, 12);
+    assert_eq!(aim_mount(&brain), 4, "until it is out");
+    let (mut bench, mut brain) = raider_over_guns(0);
+    bench.think(&mut brain, 10.0, STATION, 9.5, 12);
+    assert_eq!(aim_mount(&brain), 4, "with none that holds it, the nearest");
 }

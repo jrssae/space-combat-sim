@@ -465,12 +465,14 @@ pub struct PickJob {
     pub provoked: Vec<(i64, i64)>,
 }
 
-/// A working grid mount as the launch found it: its slot, its hull's body and its pivot in that hull's frame.
+/// A working grid mount as the launch found it: its slot, its hull's body, its pivot in that hull's frame, and the body it holds as
+/// its target (0 none).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AimPoint {
     pub slot: u32,
     pub body: i64,
     pub local: Vector3,
+    pub target: i64,
 }
 
 impl PickJob {
@@ -491,11 +493,7 @@ impl PickJob {
         self.points.clear();
         for s in 0..mounts.taken.len() {
             if mounts.taken[s] && mounts.live[s] && !mounts.out[s] && mounts.kind[s] != MOUNT_TURRET && !mounts.follows[s] {
-                self.points.push(AimPoint {
-                    slot: s as u32,
-                    body: mounts.body[s],
-                    local: mounts.local[s],
-                });
+                self.points.push(AimPoint { slot: s as u32, body: mounts.body[s], local: mounts.local[s], target: mounts.target[s] });
             }
         }
         self.mounts.clear();

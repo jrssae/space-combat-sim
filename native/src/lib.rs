@@ -114,6 +114,8 @@ mod rock_stream;
 
 // M7-T06: big hulls with a surface of their own (the station), an engine-free kernel the core, the rams and the brains read.
 mod solid_point;
+// A station as a target: where its attackers aim, an engine-free kernel their brains and guns share.
+mod station_target;
 mod surface;
 mod surface_rows;
 // M10-T19: a carrier's docking, an engine-free kernel and its rows for GDScript.

@@ -9,6 +9,7 @@ use crate::surface::from_packed;
 use crate::v3::{dot, length, normalized};
 
 mod breaking_off;
+mod stations;
 mod stealth;
 mod withdraw;
 
@@ -152,6 +153,8 @@ fn job(entries: Vec<Entry>) -> CapitalJob {
         answers: Vec::new(),
         raiders_ix: None,
         friendly_fire: true,
+        guns: Vec::new(),
+        struck_by: Vec::new(),
         think_ns: 0,
     }
 }

@@ -13,6 +13,9 @@ extends CommsOrders
 ## - **Shelter civilians** on/off: `StationTraffic.set_shelter`.
 ## - **Sitrep**: the station's damaged sections, the wings out, raiders near it and the grid's state.
 ##
+## With the station's alert raised Control also speaks up unasked: once when the station is first hit, and for each grid mount and
+## section it loses. Not while a mission runs, which has its own lines for that.
+##
 ## Console: command `stationcmd`, provider `station_cmd`. The comms panel, the answers' data and the toggles are `CommsOrders`'.
 
 const DATA_PATH: String = "res://data/station/commands.json"
@@ -27,6 +30,10 @@ var cover_radius_m: float = 2000.0
 var raider_scan_km: float = 30.0
 ## Covering fire asked for and not yet ended.
 var support_on: bool = false
+
+# The station whose losses Control calls out, and whether this alert's attack was called.
+var _watched: Station = null
+var _attack_called: bool = false
 
 
 ## The comms menu's page of station commands, given the grid's, covering fire's and the shelter's state now.
@@ -59,12 +66,42 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	if station() != _watched:
+		_watch(station())
 	# Covering fire follows the player's ship (a respawn is a new body); it ends with the pilot.
 	if support_on and _grid() != null:
 		var ship: Ship = services.ship if services.player_alive else null
 		var body: int = ship.get_instance_id() if ship != null else 0
 		if body != _grid().cover_body():
 			_grid().set_cover(ship, cover_radius_m if ship != null else 0.0)
+
+
+# Control calls out what `s` loses from now on.
+func _watch(s: Station) -> void:
+	_watched = s
+	_attack_called = false
+	if s == null:
+		return
+	s.section_damaged.connect(func(_index: int, _name: String, _health: float) -> void: _call_attack())
+	s.section_lost.connect(func(_index: int, section: String) -> void: _call_out(&"section_lost", {"SECTION": section.to_upper()}))
+	if s.grid != null:
+		s.grid.mount_knocked_out.connect(func(mount: String) -> void: _call_out(&"mount_lost", {"MOUNT": mount.to_upper()}))
+		if s.grid.alert != null:
+			s.grid.alert.all_clear.connect(func() -> void: _attack_called = false)
+
+
+func _call_attack() -> void:
+	if not _attack_called:
+		_attack_called = _call_out(&"under_attack")
+
+
+# Control's line `key`, unasked; false when it keeps quiet: no hostile near (a stray shot), or a mission runs.
+func _call_out(key: StringName, fill: Dictionary = {}) -> bool:
+	var grid: StationGrid = _grid()
+	if grid == null or grid.alert == null or not grid.alert.alerted or (services.mission != null and services.mission.api != null):
+		return false
+	_say(&"station_call", SPEAKER, _text(String(key), fill))
+	return true
 
 
 func station() -> Station:

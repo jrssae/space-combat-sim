@@ -276,3 +276,21 @@ func _read(path: String) -> Variant:
 	var read: Dictionary = DebugConsole.registry.read(path)
 	assert_true(read["ok"], "%s: %s" % [path, read["error"]])
 	return read["value"]
+
+
+func test_control_calls_out_an_attack_and_what_the_station_loses() -> void:
+	if not await _start():
+		pending("the babylon5_station_ref asset is not generated")
+		return
+	var commands: StationCommands = main.station_commands
+	station.hits.damage_section(0, 5.0)
+	assert_eq(commands.last_line, "", "no hostile near: a stray shot is nobody's attack")
+	station.grid.alert.step(true, SimClock.now())
+	station.hits.damage_section(0, 5.0)
+	assert_eq(commands.last_line, "ALL FIGHTERS, BABYLON 5 IS UNDER ATTACK. DEFEND THE STATION")
+	station.grid.damage_mount(station.grid.health.index_of("S3-H"), 1.0e6)
+	assert_eq(commands.last_line, "WE HAVE LOST DEFENSE GRID MOUNT S3-H")
+	station.hits.damage_section(0, 5.0)
+	assert_eq(commands.last_line, "WE HAVE LOST DEFENSE GRID MOUNT S3-H", "the attack is called once an alert")
+	station.hits.damage_section(0, station.sections.max_health[0])
+	assert_string_contains(commands.last_line, "WE HAVE LOST THE")

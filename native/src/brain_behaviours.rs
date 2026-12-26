@@ -235,12 +235,14 @@ pub struct Field {
     pub alert_zones: Vec<(Vector3, f64)>,
 }
 
-/// A weapon mount on a big hull as an attacker sees it (M7-T10): its hull's row, its slot and its place in the hull's frame.
+/// A weapon mount on a big hull as an attacker sees it (M7-T10): its hull's row, its slot, its place in the hull's frame and the
+/// body it holds as its target (0 none).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SubPoint {
     pub row: u32,
     pub slot: u32,
     pub local: Vector3,
+    pub target: i64,
 }
 
 impl Field {

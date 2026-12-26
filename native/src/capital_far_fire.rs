@@ -12,6 +12,7 @@ use godot::builtin::{Basis, Vector3};
 use crate::capital_gun_arcs as arcs;
 use crate::capital_gun_kernels::{self as ck, GunWorld, Mount, Owner, ROLE_PD, Scratch, Tally, is_capital};
 use crate::rows::{Piece, Rows, seen_ix};
+use crate::station_target::span_m;
 use crate::surface::{from_body, into_body, sweep};
 use crate::tier_fire::roll;
 use crate::turret_kernels as tk;
@@ -186,7 +187,7 @@ pub fn step<F: Fn(i64) -> Option<usize>>(
             None => far.pd.push((m.owner, working, 1)),
         }
     }
-    land_rounds(far, world, clock, hits);
+    land_rounds(far, owners, world, clock, hits);
     if !any {
         return;
     }
@@ -259,12 +260,12 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     let d = f64::from(length(sub(aim, pivot)));
     let capital = is_capital(rows, j);
     let reach = if m.spec.launcher { m.spec.reach_m() } else { m.spec.range_m };
-    let in_reach = d - if capital || m.spec.launcher { rows.radii[j] } else { 0.0 } <= reach;
+    let in_reach = d - if capital || m.spec.launcher { span_m(rows, j) } else { 0.0 } <= reach;
     // A fixed gun fires only once its helm has the target on its line (its own cone, not the wider one it holds in).
     // One whose shots cross ahead, once a barrel's own line meets it, as near.
     let crossing = m.crossing.map(|c| {
         let mut gun = m.spec.gun();
-        gun.range_m += if capital { rows.radii[j] } else { 0.0 };
+        gun.range_m += if capital { span_m(rows, j) } else { 0.0 };
         let range_m = ck::crossing_range(m, &c, world, r, j);
         (c, range_m, ck::crossing_open(m, &c, owner, world, r, j, &gun, range_m))
     });
@@ -337,7 +338,7 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     let barrels = m.spec.barrels.max(1);
     let target_body = rows.body_ids[j];
     if m.spec.launcher {
-        let flight_s = m.spec.pace().time_for((d - rows.radii[j]).max(0.0), 0.0);
+        let flight_s = m.spec.pace().time_for((d - span_m(rows, j)).max(0.0), 0.0);
         let arrive = clock.tick + ((flight_s * clock.ticks_per_s as f64).ceil() as i64).max(1);
         let chance = if capital { 1.0 } else { round_fighter_chance(d) };
         let damage = m.spec.damage + warheads.get(usize::from(m.spec.warhead)).copied().unwrap_or(0.0);
@@ -363,11 +364,7 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
     let flight_s = d / m.spec.speed_mps.max(1.0);
     let accel = if capital { CAPITAL_DODGE_MPS2 } else { FIGHTER_DODGE_MPS2 };
     let dodge = 0.5 * accel * flight_s * flight_s;
-    let allowance = if capital {
-        (rows.radii[j] * ck::CAPITAL_AIM_SHARE).max(ck::CAPITAL_AIM_MIN_M)
-    } else {
-        rows.radii[j]
-    };
+    let allowance = ck::aim_allowance(rows, j);
     // A crossing gun fires only down a line that meets the target: nothing of its aim is left to chance.
     let gate = if crossing.is_some() { 0.0 } else { 0.5 * allowance };
     let sigma = (dodge * dodge + gate * gate).sqrt();
@@ -418,6 +415,7 @@ fn roll_mount<'a, F: Fn(i64) -> Option<usize>>(
 // The rounds that arrive this tick: lost with their target, taken by its interceptors, else struck where they meet its hull.
 fn land_rounds<F: Fn(i64) -> Option<usize>>(
     far: &mut Far,
+    owners: &[Owner],
     world: &GunWorld<'_, F>,
     clock: &Clock,
     hits: &mut Vec<FarHit>,
@@ -448,7 +446,9 @@ fn land_rounds<F: Fn(i64) -> Option<usize>>(
             continue;
         }
         let pieces = pieces_of(world, j);
-        let aim = far_aim(rows, j, &pieces, Vector3::ZERO, x.from);
+        // On a station it comes down where its ship attacks it.
+        let told = owners.iter().find(|o| o.body == x.shooter && o.attacks_station(rows, j)).and_then(|o| o.order_aim);
+        let aim = far_aim(rows, j, &pieces, told.unwrap_or(Vector3::ZERO), x.from);
         let Some(struck) = line_hit(rows, j, &pieces, x.from, aim, 0.0, 0.0, clock, x.lane, 0) else {
             far.tally.rounds_lost += 1;
             continue;

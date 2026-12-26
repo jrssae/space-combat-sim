@@ -32,6 +32,7 @@ use crate::capital_helm::{HORIZON_S, HelmSpec};
 use crate::friend_lane::enters;
 use crate::kernels::pilot::CLEARANCE_M;
 use crate::rows::{FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Rows};
+use crate::station_target;
 use crate::surface::{into_body, sweep};
 use crate::v3::{add, clampf, col_a, col_b, col_c, cross, dot, length, length_squared, maxf, minf, normalized, rotated, scale, sub, xform, xform_inv};
 
@@ -218,7 +219,8 @@ pub fn step<F: Fn(i64) -> i64>(
     let e = &job.entries[k];
     let t = &job.tuning;
     let mut m = memory.clear;
-    let range_m = f64::from(length(sub(rows.positions[j], rows.positions[r])));
+    let target_at = station_target::place(rows, j, memory.aim);
+    let range_m = f64::from(length(sub(target_at, rows.positions[r])));
     let basis = facing(&rows.bases[r], heading);
     // Closing in, all its guns count: it goes round what stands before its target rather than into it.
     let moving = m.left_m > 0.0;
@@ -237,7 +239,7 @@ pub fn step<F: Fn(i64) -> i64>(
         rows,
         at: rows.positions[r],
         basis,
-        target_at: rows.positions[j],
+        target_at,
         base: rows.velocities[j],
         guns,
         hold_m: t.stand_range_m(&e.spec, rows, r, j),
@@ -768,7 +770,7 @@ fn lanes<F: Fn(i64) -> i64>(job: &CapitalJob, k: usize, rows: &Rows, row_of: &F,
         .filter(|&(o, _)| o != k)
         .filter_map(|(_, o)| {
             let (from, to) = (place(o.spec.body)?, place(o.memory.target)?);
-            (to != r && !job.hostile(rows, own_ix, from)).then(|| (add(rows.positions[from], going(o)), rows.positions[to]))
+            (to != r && !job.hostile(rows, own_ix, from)).then(|| (add(rows.positions[from], going(o)), station_target::place(rows, to, o.memory.aim)))
         })
         .collect()
 }

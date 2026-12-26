@@ -13,6 +13,7 @@ use crate::friend_lane::{FriendLane, Sides, WARY_TICKS, Wait, enters_body};
 use crate::intercept_kernels::Battery;
 use crate::on_trigger::{FireOrder, OnTrigger};
 use crate::rows::{FLAG_DISABLED, FLAG_HULK, FLAG_HULL_ACTIVE, FLAG_SHELTERED, FLAG_TIER, Piece, Rows};
+use crate::station_target::{is_station, place, sent_at, span_m};
 use crate::stealth;
 use crate::surface::{enters_from_outside, into_body};
 use crate::turret_fold::Fold;
@@ -250,6 +251,11 @@ pub struct Owner {
 }
 
 impl Owner {
+    // Whether row `j` is a station this ship is sent at.
+    pub(crate) fn attacks_station(&self, rows: &Rows, j: usize) -> bool {
+        sent_at(rows, j, self.order, self.order_aim)
+    }
+
     // Whether mount `m` of this ship must not fire now: under a cease fire all but a burst already begun.
     pub(crate) fn holds_fire(&self, m: &Mount) -> bool {
         self.fire.cease && m.burst_fired == 0
@@ -474,7 +480,7 @@ fn fire_gun<F: Fn(i64) -> Option<usize>>(
     let capital = is_capital(rows, j);
     // A capital is within reach while its near side is: its centre may lie up to its radius further.
     if capital {
-        gun.range_m += rows.radii[j];
+        gun.range_m += span_m(rows, j);
     }
     let a = match m.arc {
         Some(arc) => arcs::aim(&arc, m, &frame, ship_velocity, &gun, aim_point(rows, j, m.aim_local), target_velocity(world, j), dt),
@@ -638,7 +644,7 @@ pub(crate) fn target_velocity<F: Fn(i64) -> Option<usize>>(world: &GunWorld<'_, 
 // How far off row `j`'s aim point a gun's line may pass and still fire, m.
 pub(crate) fn aim_allowance(rows: &Rows, j: usize) -> f64 {
     if is_capital(rows, j) {
-        (rows.radii[j] * CAPITAL_AIM_SHARE).max(CAPITAL_AIM_MIN_M)
+        (span_m(rows, j) * CAPITAL_AIM_SHARE).max(CAPITAL_AIM_MIN_M)
     } else {
         rows.radii[j]
     }
@@ -684,14 +690,14 @@ pub(crate) fn bears<F: Fn(i64) -> Option<usize>>(
     (world.row_of)(target).is_some_and(|j| takes(m, owner, world, r, basis, pivot, j, reach))
 }
 
-// Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile.
+// Whether row `j` is a live ship or capital that the ship at row `r` perceives as hostile, or a hostile station its orders send it at.
 fn enemy<F: Fn(i64) -> Option<usize>>(owner: &Owner, world: &GunWorld<'_, F>, r: usize, j: usize) -> bool {
     let rows = world.rows;
     if j >= rows.positions.len() || !target_hull(rows, j, world.tier_targets) || rows.flags[j] & FLAG_SHELTERED != 0 || rows.is_static[j] {
         return false;
     }
     let kind = rows.kinds[j];
-    if (kind != KIND_SHIP && kind != KIND_CAPITAL) || owner.bodies.contains(&rows.body_ids[j]) {
+    if (kind != KIND_SHIP && kind != KIND_CAPITAL && !owner.attacks_station(rows, j)) || owner.bodies.contains(&rows.body_ids[j]) {
         return false;
     }
     // Only a ship with a target marker is a target (its row's id is the marker's): a capital's rotating section is not.
@@ -724,9 +730,9 @@ fn takes<F: Fn(i64) -> Option<usize>>(
     if !enemy(owner, world, r, j) || !stealth::locks(rows, r, j) || (m.capitals_only || m.spec.launcher && m.spec.role == ROLE_AC) && !is_capital(rows, j) {
         return false;
     }
-    let rel = sub(rows.positions[j], pivot);
+    let rel = sub(place(rows, j, owner.order_aim), pivot);
     let d = f64::from(length(rel));
-    if d - rows.radii[j] > m.spec.reach_m() * reach {
+    if d - span_m(rows, j) > m.spec.reach_m() * reach {
         return false;
     }
     if let Some(arc) = &m.arc {
@@ -748,14 +754,18 @@ fn in_cone(m: &Mount, basis: &Basis, rel: Vector3, d: f64) -> bool {
     libm::asin(along.clamp(-1.0, 1.0)) >= m.pick_min_elevation
 }
 
-// Ranks from here up are disabled hulls and hulks.
-const DISABLED_RANK: u8 = 4;
+// A station comes after every live ship; ranks from the next up are disabled hulls and hulks.
+const STATION_RANK: u8 = 4;
+const DISABLED_RANK: u8 = 5;
 
 // Where row `j` stands in mount `m`'s preference, 0 best: a live hull of its own class (anti-fighter guns fighters,
 // anti-capital guns capitals, dual guns either; any class under a fighter order), a live hull of the other class, then a
 // disabled hull or a hulk, engaged only when nothing live is in reach. A spreading gun ranks each one another such gun of its
 // ship holds (`taken`) just below the same one free; among those it held, `choose` takes the least held.
 fn rank(m: &Mount, rows: &Rows, j: usize, any_class: bool, taken: &[i64]) -> u8 {
+    if is_station(rows, j) {
+        return STATION_RANK;
+    }
     let capital = is_capital(rows, j);
     let off_class = match m.spec.role {
         ROLE_AF => capital,
@@ -812,7 +822,7 @@ pub(crate) fn choose<F: Fn(i64) -> Option<usize>>(
         // Heavy weapons aim at the subsystem the brain names when their own hull does not hide it (M10-T16, Q17), every gun at
         // the part its pilot picked.
         let ordered = (world.row_of)(owner.order).and_then(|j| {
-            let at = owner.order_aim.filter(|_| m.spec.role == ROLE_AC || owner.fire.on_part)?;
+            let at = owner.order_aim.filter(|_| m.spec.role == ROLE_AC || owner.fire.on_part || is_station(rows, j))?;
             (m.spec.launcher || !hidden(m, world, owner, basis, from, aim_point(rows, j, at))).then_some(at)
         });
         if m.target == owner.order {
@@ -897,6 +907,10 @@ fn visible_point<F: Fn(i64) -> Option<usize>>(
     points: &mut Vec<(f32, usize, Vector3)>,
 ) -> Option<Vector3> {
     let rows = world.rows;
+    // On a station every gun aims at the point its captain names there.
+    if is_station(rows, j) {
+        return owner.order_aim.filter(|&at| m.spec.launcher || !hidden(m, world, owner, own_basis, from, aim_point(rows, j, at)));
+    }
     // A launcher's rounds climb out of their cells and turn: its own hull never hides a target.
     if m.spec.launcher || !hidden(m, world, owner, own_basis, from, rows.positions[j]) {
         return Some(Vector3::ZERO);

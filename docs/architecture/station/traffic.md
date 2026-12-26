@@ -118,6 +118,9 @@ data/station/traffic.json        the run's ships and spacing, its kinds' weights
   objective that is a hull is transited to until its skin, not its centre, is within sensor range. The mounts come from
   `PickJob.points` (taken at the launch: taken, live, not knocked out, any grid kind) resolved to rows in the job before the
   pass (`Field.sub_points`).
+  **With no orders** (Q437): a pilot free to attack, with no ship to fight and no objective, takes a hostile station whose skin is
+  within sensor range (`station_near`); any hostile ship it can see comes first. For 30 s after the grid hit it `hull_aim` takes
+  the nearest mount that holds it as its target. In the low-attention tier its shot lands where its line meets the hull.
 - **Docking lanes.** `Route.lane` makes `PathState` fly `fly_lane`: velocity along the leg from the last waypoint at the
   route's cruise, the sideways offset pulled in (gain 0.5 /s, at most half the speed), back toward a waypoint it overshot;
   into a waypoint with a hold the speed falls as `sqrt(2 a d)` on 0.4 of the weakest of the retros and side thrusters (never

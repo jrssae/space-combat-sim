@@ -8,6 +8,7 @@ Part of [Factions and capital ships](../capital-ships.md): the native brain, its
 native/src/capital_helm.rs                 the helm, engine-free: heading, velocity and top to a command; flips a hull with no retros
 native/src/capital_brain.rs                the brain, engine-free: states, the course, the stagger (5 Hz), `CapitalJob` in the AI job
 native/src/capital_brain/targets.rs        the target (threat x value / time to kill, doctrine weights)
+native/src/station_target.rs               a station as a target: the point on it an attacker aims at (its skin, or a gun that hit it)
 native/src/capital_brain/aim.rs            the part to aim at: a vital spot in arc with a clear line, else the nearest standing part
 native/src/capital_brain/attitude.rs       the attitude that bears the most mount dps, and the heading and top that take it
 native/src/capital_brain/steady.rs         in gun range: how fast it may close, and when it holds its bow and brakes on its thrusters
@@ -70,6 +71,13 @@ data/capitals/capitals.json                `capital_brain`: the brain's numbers,
   What is handed on is solid hull in that part ([§22.30](aim-points.md)). The
   anti-capital and dual mounts take the order (`CapitalGuns.set_order_id`), the heavy ones at the aim when their own hull does not
   hide it; the beams sweep at it (`CapitalBeams.set_order_id`). Orders are handed on per change (`capital_take_changes`).
+- **A station** (`station_target.rs`, Q437). Babylon 5 is one of the targets above, weighed by the distance to its skin; it comes
+  after any warship whose fire hit the ship lately (`CapitalJob.struck_by`, the turrets' 30 s memory). The attacker fights a
+  point on it, never its middle: the skin nearest the ship (kept until another is 300 m nearer), and once the grid has **hit** it
+  the nearest grid gun that holds it as its target and shows past the station's own hull, until that gun is knocked out or
+  hidden. The point is the ship's `aim`: course, range, attitude, bow, screen and clear lanes all read it through `place`, and
+  every weapon (turrets, guns ahead, launchers, beams, the far tier) fires at it. Turrets take a station only on their
+  captain's order, after ships in reach, so a ship that passes by leaves it alone.
 - **Attitude** (`attitude.rs`). Each mount bears along those of 26 directions (faces, edges, corners of its frame) inside its cone
   whose line its own hull does not cross (worked out once against the hull's own surface volumes); the attitude is the
   direction to hold the target on that bears the most dps (mounts out of reach at a quarter), the held one kept within 10 %; of
