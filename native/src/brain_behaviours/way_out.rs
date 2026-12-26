@@ -3,7 +3,8 @@
 //! or has weak engines cannot stop in the room it sees. Here a ship's way is followed a few seconds on against each hull as
 //! it turns; when it would be met, the ship takes the way with the most room, on its side thrusters at once and on its mains as
 //! soon as the nose has come round. It does so at the last moment: an attack run breaks off by itself, so while a way out would still
-//! be there a little later the ship is left to fly on.
+//! be there a little later the ship is left to fly on. A way that leads into another craft beside it, as a wingmate, is no way out
+//! while there is another that keeps off the hulls.
 use std::f64::consts::PI;
 
 use godot::builtin::Vector3;
@@ -39,6 +40,10 @@ const TURNING: f64 = 0.03;
 const SOONER_S: f64 = 0.5;
 /// A ship this slow against a hull that does not turn is beside it, not on its way into it, m/s.
 const MATCHED_MPS: f64 = 3.0;
+/// Another craft this near is looked at, m, this far ahead, s, and a way out passes it with this much room beside both, m.
+const CRAFT_SIGHT_M: f64 = 400.0;
+const CRAFT_AHEAD_S: f64 = 5.0;
+const CRAFT_CLEAR_M: f64 = 15.0;
 /// The change of speed asked for on a way out, m/s: more than any ship makes before it looks again.
 const FULL_MPS: f32 = 200.0;
 
@@ -57,6 +62,24 @@ pub(super) struct WayOut {
 pub(super) struct Wish {
     pub(super) velocity: Vector3,
     pub(super) all_out: bool,
+}
+
+/// What the ship at `own_row` of `rows` could meet: the big hulls among `hulls`, the pieces of wrecks in `others` (rows of
+/// their own), and the small ships among `craft`. The row whose id is `exempt_id` (a rammer's target) is left out.
+pub(super) struct Around<'a> {
+    pub(super) rows: &'a Rows,
+    pub(super) own_row: usize,
+    pub(super) hulls: &'a [i32],
+    pub(super) craft: &'a [i32],
+    pub(super) others: [&'a Rows; 1],
+    pub(super) exempt_id: i64,
+}
+
+// Another craft near the ship, as seen from it: where it is, how it moves against the ship, and how near the two may come, m.
+struct Craft {
+    at: Vector3,
+    moves: Vector3,
+    keep_m: f64,
 }
 
 // A hull near enough to be met: its rows, its own and its pieces', and how it turns.
@@ -131,18 +154,9 @@ impl WayOut {
         self.way.is_some()
     }
 
-    /// The velocity that takes the ship out of the way of the hulls among `contacts` in `rows` and of the pieces in `wrecks`, or none
-    /// while `wish` is clear of them. The row whose id is `exempt_id` (a rammer's target) is left out.
-    pub(super) fn steer(
-        &mut self,
-        rows: &Rows,
-        contacts: &[i32],
-        wrecks: &Rows,
-        exempt_id: i64,
-        p: &Percept,
-        ship: &Ship,
-        wish: &Wish,
-    ) -> Option<Vector3> {
+    /// The velocity that takes the ship out of the way of the hulls `around` it, or none while `wish` is clear of them.
+    pub(super) fn steer(&mut self, around: &Around, p: &Percept, ship: &Ship, wish: &Wish) -> Option<Vector3> {
+        let &Around { rows, own_row, hulls, craft, others, exempt_id } = around;
         let far_s = ahead_s(&ship.capability);
         let near = |rows: &Rows, j: usize| {
             let closing = f64::from(length(sub(p.velocity, rows.moves_at(j))));
@@ -152,11 +166,15 @@ impl WayOut {
             let push = 0.5 * ship.capability.a_main * far_s * far_s;
             f64::from(length(sub(rows.positions[j], p.position))) - rows.radii[j] < closing * far_s + push + CLEAR_M
         };
-        let hulls = contacts.iter().map(|&r| r as usize).filter(|&j| {
+        let hulls = hulls.iter().map(|&r| r as usize).filter(|&j| {
             rows.surface(j).is_some() && rows.mover(j) == j && (exempt_id == 0 || rows.ids[j] != exempt_id) && near(rows, j)
         });
         let mut hulls = hulls.peekable();
-        let mut pieces = (0..wrecks.positions.len()).filter(|&j| wrecks.surface(j).is_some() && near(wrecks, j)).peekable();
+        let mut pieces = others
+            .into_iter()
+            .flat_map(|rows| (0..rows.positions.len()).map(move |j| (rows, j)))
+            .filter(|&(rows, j)| rows.surface(j).is_some() && near(rows, j))
+            .peekable();
         if hulls.peek().is_none() && pieces.peek().is_none() {
             self.way = None;
             return None;
@@ -173,9 +191,15 @@ impl WayOut {
                         .collect(),
                     turn: self.turn_of(rows.body_ids[j], rows.angular[j], p.now_s),
                 })
-                .chain(pieces.map(|j| Hull { rows: wrecks, row: j, pieces: vec![j], turn: Turn::steady(wrecks.angular[j]) }))
+                .chain(pieces.map(|(rows, j)| Hull { rows, row: j, pieces: vec![j], turn: Turn::steady(rows.angular[j]) }))
                 .collect();
-            self.way = self.choose(&near, p, ship, wish, far_s);
+            let craft: Vec<Craft> = craft
+                .iter()
+                .map(|&r| r as usize)
+                .filter(|&j| j != own_row && rows.rigid[j] && rows.surface(j).is_none() && (exempt_id == 0 || rows.ids[j] != exempt_id))
+                .filter_map(|j| Craft::seen(rows, j, p, ship.radius))
+                .collect();
+            self.way = self.choose(&near, &craft, p, ship, wish, far_s);
         }
         self.way.map(|way| add(p.velocity, scale(direction(way), FULL_MPS)))
     }
@@ -192,8 +216,9 @@ impl WayOut {
     }
 
     // None while the wish is clear of every hull, or there is time yet, or what is in its way is avoidance's to end; else the way it
-    // is on while that stays clear, else the one with the most room, of those with enough the nearest to the wish.
-    fn choose(&self, hulls: &[Hull], p: &Percept, ship: &Ship, wish: &Wish, far_s: f64) -> Option<usize> {
+    // is on while that stays clear, else the one with the most room, of those with enough the nearest to the wish. One that leads into
+    // another craft counts only when no other keeps off the hulls.
+    fn choose(&self, hulls: &[Hull], craft: &[Craft], p: &Percept, ship: &Ship, wish: &Wish, far_s: f64) -> Option<usize> {
         let room = if self.way.is_some() { LEAVE_M } else { TOUCH_M };
         let wished = wished_way(p, &ship.capability, wish);
         let met = hulls.iter().any(|h| {
@@ -210,6 +235,8 @@ impl WayOut {
         let ways = |way: usize| full_way(p, &ship.capability, direction(way));
         let mut order: [(f32, usize); WAYS] = std::array::from_fn(|way| (dot(direction(way), wished.to), way));
         order.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        let (past_craft, into_craft): (Vec<usize>, Vec<usize>) =
+            order.iter().map(|o| o.1).partition(|&way| !craft.iter().any(|c| c.is_met(&ways(way))));
         // One that already stops with all it has gains nothing by waiting.
         if !wish.all_out {
             let wait = if self.way.is_some() { BACK_S } else { WAIT_S };
@@ -217,27 +244,53 @@ impl WayOut {
                 let course = Course { first: &wished, wait, then: &ways(way) };
                 least_room(hulls, p, ship.radius, &course, far_s + wait, CLEAR_M - 1.0) >= CLEAR_M
             };
-            if order.iter().any(|&(_, way)| later(way)) {
+            if past_craft.iter().any(|&way| later(way)) {
                 return None;
             }
         }
         if let Some(way) = self.way
+            && past_craft.contains(&way)
             && least_room(hulls, p, ship.radius, &Course::of(&ways(way)), far_s, CLEAR_M - 1.0) >= CLEAR_M
         {
             return Some(way);
         }
         let (mut best, mut most) = (order[0].1, f64::NEG_INFINITY);
-        for (_, way) in order {
-            let room = least_room(hulls, p, ship.radius, &Course::of(&ways(way)), far_s, most);
-            if room >= CLEAR_M {
-                return Some(way);
+        for ways_left in [past_craft, into_craft] {
+            for way in ways_left {
+                let room = least_room(hulls, p, ship.radius, &Course::of(&ways(way)), far_s, most);
+                if room >= CLEAR_M {
+                    return Some(way);
+                }
+                if room > most {
+                    (best, most) = (way, room);
+                }
             }
-            if room > most {
-                (best, most) = (way, room);
+            if most > 0.0 {
+                break;
             }
         }
         // Every way meets a hull at once: the ship touches it already, as in a launch bay, and no way is better than another.
         (most > -far_s - 1.0).then_some(best)
+    }
+}
+
+impl Craft {
+    // The craft of row `j`, if it is near. Two that already fly closer than the room between them may stay so, not close in.
+    fn seen(rows: &Rows, j: usize, p: &Percept, radius: f64) -> Option<Craft> {
+        let at = sub(rows.positions[j], p.position);
+        let far_m = f64::from(length(at));
+        let keep_m = (radius + rows.radii[j] + CRAFT_CLEAR_M).min(far_m - 1.0);
+        (far_m < CRAFT_SIGHT_M).then(|| Craft { at, moves: sub(rows.velocities[j], p.velocity), keep_m })
+    }
+
+    // Whether the ship comes too near it on `way` while it flies straight on.
+    fn is_met(&self, way: &Way) -> bool {
+        let steps = (CRAFT_AHEAD_S / STEP_S) as i32;
+        (1..=steps).any(|k| {
+            let t = f64::from(k) * STEP_S;
+            let apart = sub(add(self.at, scale(self.moves, t as f32)), scale(way.to, way.moved(t) as f32));
+            f64::from(length(apart)) < self.keep_m
+        })
     }
 }
 
