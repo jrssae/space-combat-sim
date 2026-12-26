@@ -104,7 +104,7 @@ func test_the_menu_shows_an_allied_capitals_orders_by_the_rule() -> void:
 	assert_true(main.capital_orders.targeted(), "it passes for the Earth Alliance")
 	renegade.release_helm()
 	assert_true(_run("capcmd escort").ok)
-	assert_eq(main.capital_orders.last_line, "COPY. WE'LL COVER YOU", "the captain says it will")
+	assert_eq(main.capital_orders.last_line, "Copy. Covering you.", "the captain says it will")
 	assert_false(_read("capital_orders.complied"), "but does not")
 	assert_false(renegade.has_meta(&"capital_charge"), "no escort")
 	assert_true(_run("capcmd attack").ok)
@@ -142,7 +142,7 @@ func test_attack_follows_the_players_hostile_target_live_else_the_nearest_hostil
 	await _press(InputAdapter.COMMS_MENU)
 	assert_eq(main.comms.menu.radial.slots()[0]["sub"], "my target")
 	await _press(InputAdapter.RADIAL_ENTRIES[0])  # key 1: ATTACK
-	assert_eq(main.capital_orders.last_line, "COPY. WE'LL ENGAGE YOUR TARGETS")
+	assert_eq(main.capital_orders.last_line, "Copy. Engaging your target.")
 	assert_eq(_read("capital_orders.brain_orders"), "attack nearest hostile part 0", "the capital itself selected: no hostile target")
 	await _fly(2.0)
 	assert_eq(int(brains.brain_state(ally)["target"]), near.get_instance_id(), "the hostile nearest to itself")
@@ -200,20 +200,20 @@ func test_a_carrier_launches_the_wing_picked_and_recalls_its_fighters() -> void:
 	assert_false(main.comms.is_open())
 	assert_true(nova.hangar.wing_is_out(1), "the second wing goes")
 	assert_false(nova.hangar.wing_is_out(0), "the first stays aboard")
-	assert_eq(main.capital_orders.last_line, "LAUNCHING ECHO WING")
+	assert_eq(main.capital_orders.last_line, "Copy. Launching Echo Wing.")
 	assert_false(_run("capcmd launch echo").ok, "not twice")
-	assert_eq(main.capital_orders.last_line, "NEGATIVE, ECHO WING IS ALREADY OUT")
+	assert_eq(main.capital_orders.last_line, "Negative. Echo Wing is already out.")
 	assert_false(_run("capcmd launch omega").ok)
 	await _fly(60.0, func() -> bool: return nova.hangar.out_count() >= 3)
 	assert_gt(nova.hangar.out_count(), 0, "craft out")
 	for entry: Dictionary in nova.hangar.craft_out():
 		assert_true((entry["combatant"] as Combatant).display_name.begins_with("Echo"), "the picked wing's callsign")
 	var sitrep: PackedStringArray = main.capital_orders.run(&"sitrep")["lines"]
-	assert_true(sitrep[1].begins_with("WINGS OUT: ECHO"), sitrep[1])
+	assert_true(sitrep[1].begins_with("Wings out: Echo"), sitrep[1])
 	nova.hangar.auto = true
 	nova.hangar.on_threat(4, 0)
 	assert_true(_run("capcmd recall").ok)
-	assert_eq(main.capital_orders.last_line, "ALL FIGHTERS, RETURN TO NOVA")
+	assert_eq(main.capital_orders.last_line, "All fighters: return to the NOVA.")
 	assert_true(nova.hangar.recalling, "every craft called home")
 	assert_true(nova.hangar.launch_held, "nothing of its own launched")
 	nova.hangar.on_threat(4, 0)
@@ -235,13 +235,13 @@ func test_a_capital_refuses_an_order_it_cannot_carry_out() -> void:
 	await _press(InputAdapter.RADIAL_BACK)
 	var refused: ConsoleResult = _run("capcmd jump")
 	assert_false(refused.ok)
-	assert_string_contains(refused.error, "NEGATIVE, WE CANNOT OPEN OUR OWN JUMP POINT")
+	assert_string_contains(refused.error, "Negative. We cannot open our own jump point.")
 	assert_true(CapitalBrains.of(main.world).withdrawing_via(nova).is_empty(), "it stays")
 	await _select("TESTER")
 	assert_eq(_read("capital_orders.orders"), "attack, escort, hold, jump, sitrep", "no fighters aboard: no launch or recall")
 	refused = _run("capcmd launch all")
 	assert_false(refused.ok)
-	assert_string_contains(refused.error, "NEGATIVE, WE CARRY NO FIGHTERS")
+	assert_string_contains(refused.error, "Negative. We carry no fighters.")
 
 
 func test_escort_hold_and_jump_out_go_to_its_brain() -> void:
@@ -251,17 +251,17 @@ func test_escort_hold_and_jump_out_go_to_its_brain() -> void:
 	var brains: CapitalBrains = CapitalBrains.of(main.world)
 	await _select("AGAMEMNON")
 	assert_true(_run("capcmd escort").ok)
-	assert_eq(main.capital_orders.last_line, "COPY. WE'LL COVER YOU")
+	assert_eq(main.capital_orders.last_line, "Copy. Covering you.")
 	assert_eq(int(ally.get_meta(&"capital_charge", 0)), main.ship.get_instance_id(), "the player's ship is its charge")
 	await _fly(1.0)
 	assert_eq(brains.brain_state(ally)["state"], &"screen", "it screens the player")
 	assert_true(_run("capcmd hold").ok)
-	assert_eq(main.capital_orders.last_line, "COPY. HOLDING POSITION")
+	assert_eq(main.capital_orders.last_line, "Copy. Holding position.")
 	assert_false(ally.has_meta(&"capital_charge"), "the escort ended")
 	await _fly(1.0)
 	assert_eq(brains.brain_state(ally)["state"], &"hold", "held on orders")
 	assert_true(_run("capcmd jump").ok)  # its way is clear: the station is astern
-	assert_eq(main.capital_orders.last_line, "OPENING A JUMP POINT")
+	assert_eq(main.capital_orders.last_line, "Copy. Opening a jump point.")
 	await _fly(2.0, func() -> bool: return not brains.withdrawing_via(ally).is_empty())
 	assert_eq(brains.withdrawing_via(ally), CapitalWithdraw.VIA_OWN_POINT, "out through its own point (Q22)")
 	assert_eq(brains.brain_state(ally)["state"], &"withdraw", "a whole hull withdraws on orders")
@@ -274,14 +274,14 @@ func test_the_sitrep_and_the_captain_on_the_comms_panel() -> void:
 	await _select("AGAMEMNON")
 	var said: PackedStringArray = main.capital_orders.run(&"sitrep")["lines"]
 	assert_eq(said.size(), 3, "hull, wings, threats: %s" % [said])
-	assert_eq(said[0], "SITREP. HULL 100%, ALL SYSTEMS WORKING")
-	assert_eq(said[1], "WINGS OUT: NONE")
+	assert_eq(said[0], "Ship status. Hull 100%, all systems working.")
+	assert_eq(said[1], "Wings out: none.")
 	var near: Vector2i = main.capital_orders.threats_near(ally)
-	assert_eq(said[2], "%d HOSTILE FIGHTERS AND 0 WARSHIPS WITHIN 15 KM" % near.x)
+	assert_eq(said[2], "Hostiles within 15 kilometers: %d fighters, 0 warships." % near.x)
 	var engine: String = ally.damage.engines.keys()[0]
 	ally.damage.hit_part("engine:%s" % engine, 1.0e9)
 	said = main.capital_orders.run(&"sitrep")["lines"]
-	assert_string_contains(said[0], "ENGINES %d/%d" % [ally.damage.engines.size() - 1, ally.damage.engines.size()])
+	assert_string_contains(said[0], "engines %d/%d" % [ally.damage.engines.size() - 1, ally.damage.engines.size()])
 	var queue: DialogQueue = main.mission.api.dialog if main.mission != null else main.capital_orders.queue
 	assert_not_null(queue.current, "the captain's answer is a comms line")
 	if queue.current != null:

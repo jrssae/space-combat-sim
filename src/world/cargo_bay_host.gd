@@ -69,16 +69,16 @@ static func clock_text(seconds: float) -> String:
 static func status_text(v: CargoVisit) -> String:
 	match v.state:
 		CargoVisit.State.QUEUE:
-			return "%s: NEXT IN LINE" % Station.CARGO_BAY_NAME
+			return "%s: HOLD, YOU ARE NEXT" % Station.CARGO_BAY_NAME
 		CargoVisit.State.APPROACH:
-			return "%s: TO THE CARGO LANE" % Station.CARGO_BAY_NAME
+			return "%s: CLEARED TO DOCK" % Station.CARGO_BAY_NAME
 		CargoVisit.State.BACK_IN:
 			return "%s: BACKING IN" % Station.CARGO_BAY_NAME
 		CargoVisit.State.WORK:
 			if v.all_clear_s > 0.0:
-				return "%s: ALL CLEAR, PODS RESUMING" % Station.CARGO_BAY_NAME
+				return "%s: ALL CLEAR, WORK RESUMING" % Station.CARGO_BAY_NAME
 			return "%s: %s %d%% (%s%s LEFT)" % [Station.CARGO_BAY_NAME, "LOADING" if v.loading else "UNLOADING",
-					floori(v.progress() * 100.0), "HELD UP, " if v.raided else "", clock_text(v.seconds_left())]
+					floori(v.progress() * 100.0), "ON HOLD, " if v.raided else "", clock_text(v.seconds_left())]
 	return ""
 
 
@@ -249,7 +249,7 @@ func abort(reason: String = "aborted by the pilot") -> String:
 	elif working:
 		_put_look()
 	_end()
-	_say("%s: CARGO VISIT ABORTED" % Station.CARGO_BAY_NAME)
+	_say("%s: VISIT CALLED OFF, YOU HAVE CONTROL" % Station.CARGO_BAY_NAME)
 	return ""
 
 
@@ -330,7 +330,7 @@ func complete() -> void:
 	_put_look()
 	var ship: Ship = _ship
 	_end()
-	_say("%s: CARGO %s, CONTROLS YOURS" % [Station.CARGO_BAY_NAME, "LOADED" if loaded else "UNLOADED"])
+	_say("%s: CARGO %s, YOU HAVE CONTROL" % [Station.CARGO_BAY_NAME, "LOADED" if loaded else "UNLOADED"])
 	cargo_changed.emit(ship, loaded)
 
 

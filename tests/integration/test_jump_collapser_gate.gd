@@ -43,7 +43,7 @@ func test_the_gate_is_out_of_action_for_thirty_seconds_and_then_works() -> void:
 	assert_almost_eq(gate.out_left_s(), 30.0, 0.5)
 	assert_false(gate.open_vortex(JumpVortex.Direction.DEPARTURE), "it opens for nobody")
 	assert_false(gate.open_vortex(JumpVortex.Direction.ARRIVAL))
-	assert_string_contains(main.interactions.prompt_line(), "OUT OF ACTION")
+	assert_string_contains(main.interactions.prompt_line(), "GATE: CLOSED")
 	var opened: Array[bool] = [false]
 	await _fly(29.0, func() -> bool:
 		opened[0] = opened[0] or gate.vortex.is_active() and gate.vortex.timing.collapsed == false

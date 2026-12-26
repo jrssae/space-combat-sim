@@ -84,10 +84,10 @@ func test_launch_wing_opens_its_ring_and_a_key_launches_that_wing() -> void:
 	await _press(InputAdapter.RADIAL_ENTRIES[1])  # key 2: BETA
 	assert_false(main.comms.is_open(), "the pick closes the menu")
 	assert_true(main.launches.is_launching("beta"), "Beta wing launches from its arm")
-	assert_eq(main.station_commands.last_line, "BETA WING, CLEARED TO LAUNCH. GOOD HUNTING")
+	assert_eq(main.station_commands.last_line, "Beta Wing, cleared to launch.")
 	var again: ConsoleResult = _run("stationcmd launch beta")
 	assert_false(again.ok, "a wing in the bay is not launched twice")
-	assert_eq(main.station_commands.last_line, "BETA WING IS IN THE BAY, LAUNCHING NOW")
+	assert_eq(main.station_commands.last_line, "Beta Wing is in the bay. Launching now.")
 	assert_false(_run("stationcmd launch").ok, "launch names a wing")
 	assert_false(_run("stationcmd launch omega").ok)
 
@@ -102,12 +102,12 @@ func test_the_defense_grid_switches_off_and_on_and_fire_support_needs_it() -> vo
 	await _press(InputAdapter.RADIAL_ENTRIES[2])  # key 3: DEFENSE GRID
 	assert_false(station.grid.is_on(), "off: no gun or interceptor fires (the core's flag)")
 	assert_false(_read("grid.on"))
-	assert_eq(main.station_commands.last_line, "DEFENSE GRID OFFLINE, HOLDING ALL FIRE")
+	assert_eq(main.station_commands.last_line, "Defense grid offline. Holding fire.")
 	assert_false(_run("stationcmd support on").ok, "no covering fire from a grid that is off")
-	assert_eq(main.station_commands.last_line, "NEGATIVE, THE DEFENSE GRID IS OFFLINE")
+	assert_eq(main.station_commands.last_line, "Negative. The defense grid is offline.")
 	assert_true(_run("stationcmd grid").ok, "a toggle")
 	assert_true(station.grid.is_on())
-	assert_eq(main.station_commands.last_line, "DEFENSE GRID ONLINE")
+	assert_eq(main.station_commands.last_line, "Defense grid online.")
 
 
 func test_fire_support_covers_the_players_ship_until_it_is_ended() -> void:
@@ -121,13 +121,13 @@ func test_fire_support_covers_the_players_ship_until_it_is_ended() -> void:
 	assert_true(main.station_commands.support_on)
 	assert_eq(station.grid.cover_body(), main.ship.get_instance_id(), "the core covers the player's ship")
 	assert_eq(_read("grid.cover"), main.ship.get_instance_id())
-	assert_eq(main.station_commands.last_line, "COPY, COVERING FIRE ON YOUR POSITION")
+	assert_eq(main.station_commands.last_line, "Copy. Covering your position.")
 	await _press(InputAdapter.COMMS_MENU)
 	assert_eq(main.comms.menu.radial.slots()[3]["sub"], "end", "the entry says what a second pick does")
 	await _press(InputAdapter.RADIAL_ENTRIES[3])
 	assert_false(main.station_commands.support_on)
 	assert_eq(station.grid.cover_body(), 0)
-	assert_eq(main.station_commands.last_line, "COVERING FIRE ENDED")
+	assert_eq(main.station_commands.last_line, "Covering fire ended.")
 
 
 func test_shelter_holds_new_traffic_stands_civilians_off_and_releases_them() -> void:
@@ -138,7 +138,7 @@ func test_shelter_holds_new_traffic_stands_civilians_off_and_releases_them() -> 
 	await _ticks(3)
 	assert_true(_run("stationcmd shelter").ok)
 	assert_true(main.traffic.sheltering)
-	assert_eq(main.station_commands.last_line, "ALL CIVILIAN TRAFFIC, HOLD. TAKE SHELTER INSIDE OR BEHIND THE STATION")
+	assert_eq(main.station_commands.last_line, "All civilian traffic: take shelter at the station and hold there.")
 	assert_eq(main.traffic.sheltered_count(), 1, "the freighter stands off behind the station")
 	var freighter: Combatant = main.traffic.last_ship()
 	assert_eq(main.traffic.state_of(freighter), &"shelter")
@@ -146,7 +146,7 @@ func test_shelter_holds_new_traffic_stands_civilians_off_and_releases_them() -> 
 	assert_true(_run("stationcmd shelter off").ok)
 	assert_false(main.traffic.sheltering)
 	assert_eq(main.traffic.state_of(freighter), &"leave", "released, it goes on its way")
-	assert_eq(main.station_commands.last_line, "CIVILIAN TRAFFIC, YOU ARE CLEARED TO RESUME")
+	assert_eq(main.station_commands.last_line, "All civilian traffic: resume course.")
 
 
 func test_a_lost_shelterer_frees_its_point_and_sheltering_again_moves_nobody() -> void:
@@ -191,7 +191,7 @@ func test_recall_brings_every_fighter_home_to_stay() -> void:
 		pending("the babylon5_station_ref asset is not generated")
 		return
 	assert_true(_run("stationcmd recall").ok)
-	assert_eq(main.station_commands.last_line, "ALL FIGHTERS, RETURN TO BABYLON 5 AND DOCK")
+	assert_eq(main.station_commands.last_line, "All fighters: return to Babylon 5 and dock.")
 	for name: String in ["ALPHA 2", "ALPHA 3"]:
 		var visit: DockVisit = main.docking.visit_of(name)
 		assert_not_null(visit, "%s flies home" % name)
@@ -212,19 +212,19 @@ func test_sitrep_reports_sections_wings_raiders_and_the_grid() -> void:
 	var result: Dictionary = main.station_commands.run(&"sitrep")
 	var said: PackedStringArray = result["lines"]
 	assert_eq(said.size(), 4, "sections, wings, raiders, grid: %s" % [said])
-	assert_eq(said[0], "SITREP. HULL: ALL SECTIONS INTACT")
-	assert_eq(said[1], "WINGS OUT: NONE")
-	assert_eq(said[2], "0 RAIDERS WITHIN 30 KM")
-	assert_true(said[3].begins_with("DEFENSE GRID ONLINE"), said[3])
+	assert_eq(said[0], "Station status. Hull: all sections intact.")
+	assert_eq(said[1], "Wings out: none.")
+	assert_eq(said[2], "Raiders within 30 kilometers: 0.")
+	assert_true(said[3].begins_with("Defense grid: online"), said[3])
 	var section: String = str(station.sections.sections[0]["name"])
 	station.sections.damage(0, StationSections.SECTION_HEALTH * 0.5)
 	assert_true(_run("spawn raider idle").ok)
 	await get_tree().physics_frame  # the raider into the core's rows, where the station's alert counts it
 	_run("stationcmd grid off")
 	said = main.station_commands.run(&"sitrep")["lines"]
-	assert_eq(said[0], "SITREP. HULL: %s 50%%" % section.to_upper())
-	assert_eq(said[2], "1 RAIDERS WITHIN 30 KM")
-	assert_eq(said[3], "DEFENSE GRID OFFLINE")
+	assert_eq(said[0], "Station status. Hull: %s 50%%." % section)
+	assert_eq(said[2], "Raiders within 30 kilometers: 1.")
+	assert_eq(said[3], "Defense grid: offline.")
 	assert_true(_run("stationcmd sitrep").ok, "the console asks the same")
 
 
@@ -237,7 +237,7 @@ func test_control_speaks_on_the_comms_panel() -> void:
 	assert_not_null(queue.current, "Control's answer is a comms line")
 	if queue.current != null:
 		assert_eq(queue.current.speaker, StationCommands.SPEAKER)
-		assert_eq(queue.current.text, "DEFENSE GRID OFFLINE, HOLDING ALL FIRE")
+		assert_eq(queue.current.text, "Defense grid offline. Holding fire.")
 	assert_eq(_read("station_cmd.given"), 1)
 
 
@@ -287,10 +287,10 @@ func test_control_calls_out_an_attack_and_what_the_station_loses() -> void:
 	assert_eq(commands.last_line, "", "no hostile near: a stray shot is nobody's attack")
 	station.grid.alert.step(true, SimClock.now())
 	station.hits.damage_section(0, 5.0)
-	assert_eq(commands.last_line, "ALL FIGHTERS, BABYLON 5 IS UNDER ATTACK. DEFEND THE STATION")
+	assert_eq(commands.last_line, "All fighters: Babylon 5 is under attack. Defend the station.")
 	station.grid.damage_mount(station.grid.health.index_of("S3-H"), 1.0e6)
-	assert_eq(commands.last_line, "WE HAVE LOST DEFENSE GRID MOUNT S3-H")
+	assert_eq(commands.last_line, "Defense grid mount S3-H is out.")
 	station.hits.damage_section(0, 5.0)
-	assert_eq(commands.last_line, "WE HAVE LOST DEFENSE GRID MOUNT S3-H", "the attack is called once an alert")
+	assert_eq(commands.last_line, "Defense grid mount S3-H is out.", "the attack is called once an alert")
 	station.hits.damage_section(0, station.sections.max_health[0])
-	assert_string_contains(commands.last_line, "WE HAVE LOST THE")
+	assert_string_contains(commands.last_line, "We have lost the")

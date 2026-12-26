@@ -41,7 +41,7 @@ func test_a_short_hold_starts_a_visit_the_pods_work_it_and_hand_it_back_unloaded
 	assert_eq(main.far_props.station.cargo_pods.pods.size(), pods_before, "the pods have gone home")
 	assert_lt(_at_hold(), CargoVisit.HOLD_AT_M + 1.0, "handed back at the hold point")
 	assert_lt((main.ship.linear_velocity - main.world.anchored_velocity()).length(), 1.0, "at rest")
-	assert_string_contains(main._build_hud_input().ack_line, "CARGO UNLOADED, CONTROLS YOURS", "the HUD says how it ended")
+	assert_string_contains(main._build_hud_input().ack_line, "CARGO UNLOADED, YOU HAVE CONTROL", "the HUD says how it ended")
 	await _ticks(2)
 	assert_true(_look_is(false), "the empty look stays")
 	assert_string_contains(main.interactions.prompt_line(), "HOLD", "the next visit is offered")
@@ -64,7 +64,7 @@ func test_the_autopilot_flies_in_from_off_the_lane_and_backs_in() -> void:
 	assert_true(main.cargo_bay.offered(), "within reach off the lane")
 	await _start_hold()
 	assert_eq(_state(), "approach", "to the freighters' turning point first")
-	assert_string_contains(main._build_hud_input().status_line, "TO THE CARGO LANE", "the HUD says so")
+	assert_string_contains(main._build_hud_input().status_line, "CLEARED TO DOCK", "the HUD says so")
 	_fast()
 	source.hold(InputAdapter.YAW_LEFT)  # the pilot's stick is ignored
 	var backed: bool = await _until(func() -> bool: return _state() != "approach", roundi(240.0 / DT * SPEED_UP))
@@ -94,7 +94,7 @@ func test_an_abort_on_the_autopilot_leg_changes_nothing() -> void:
 	assert_true(main.cargo_bay.is_loaded(), "still loaded")
 	assert_eq([main.cargo_bay.unloads, main.cargo_bay.aborts, main.cargo_bay.last_abort], [0, 1, "aborted by the pilot"])
 	assert_eq(String(main.autopilot_abort.last), "cargo")
-	assert_string_contains(main._build_hud_input().ack_line, "CARGO VISIT ABORTED")
+	assert_string_contains(main._build_hud_input().ack_line, "VISIT CALLED OFF")
 
 
 func test_an_abort_early_in_the_pods_work_sends_them_home_with_nothing_changed() -> void:
@@ -289,7 +289,7 @@ func test_at_the_traffics_time_the_pods_set_the_clock_through_a_fight_and_the_vi
 		var hud: String = host.visit_line() if host.visit != null else ""
 		if not last_on and (hud.contains("100%") or hud.contains("(0:00") or visit.progress() >= 1.0):
 			early += 1
-		held_hud = held_hud or hud.contains("HELD UP")
+		held_hud = held_hud or hud.contains("ON HOLD")
 		most_out = maxi(most_out, fleet.pods.size() - pods_before)
 		var pod: FerryPod = job.pods[1]
 		# The second tank, on its way to the hull well short of it: fighting breaks out near the station.

@@ -140,19 +140,19 @@ func test_raiders_hold_the_pods_only_within_their_weapons_reach_and_10_s_after_t
 	# Within its reach it holds them; flown out of reach, they resume 10 s later and the HUD says so.
 	assert_true(_run("spawn raider idle 1000").ok)
 	assert_true(await _until(func() -> bool: return fleet.raided(), roundi(5.0 / DT)), "a raider within reach holds the pods")
-	assert_string_contains(host.visit_line(), "HELD UP", "the HUD says so")
+	assert_string_contains(host.visit_line(), "ON HOLD", "the HUD says so")
 	var raider: Combatant = raiders.call()[0]
 	raider.ship.reset_to(Transform3D(raider.ship.global_basis, main.ship.global_position - main.ship.global_basis.z * 3500.0))
 	var left_s: float = fleet.now_s()
 	var all_clear: Array[bool] = [false]
 	assert_true(await _until(func() -> bool:
-		all_clear[0] = all_clear[0] or host.visit_line().contains("ALL CLEAR, PODS RESUMING")
+		all_clear[0] = all_clear[0] or host.visit_line().contains("ALL CLEAR, WORK RESUMING")
 		return not fleet.raided(), roundi(30.0 / DT)), "the pods resume")
 	assert_almost_eq(fleet.now_s() - left_s, CargoRaidWatch.RESUME_S, 0.75, "10 s after it left their reach")
 	await _ticks(2)
-	all_clear[0] = all_clear[0] or host.visit_line().contains("ALL CLEAR, PODS RESUMING")
+	all_clear[0] = all_clear[0] or host.visit_line().contains("ALL CLEAR, WORK RESUMING")
 	assert_true(all_clear[0], "and the HUD announces it")
-	assert_false(host.visit_line().contains("HELD UP"), "no longer held up")
+	assert_false(host.visit_line().contains("ON HOLD"), "no longer held up")
 	assert_true(_run("kill all").ok)
 	# Another within reach is shot down: they resume 10 s after it dies.
 	assert_true(_run("spawn raider idle 1000").ok)
@@ -235,7 +235,7 @@ func test_while_a_freighter_is_worked_the_player_waits_next_in_line_then_goes_in
 	assert_true(main.cargo_bay.offered(), "the visit is offered, not refused")
 	await _start_hold()
 	assert_eq(_state(), "queue", "next in line")
-	assert_string_contains(main._build_hud_input().status_line, "CARGO BAY: NEXT IN LINE", "the HUD says so")
+	assert_string_contains(main._build_hud_input().status_line, "CARGO BAY: HOLD, YOU ARE NEXT", "the HUD says so")
 	assert_true(main.controls_locked(), "the autopilot has the controls")
 	assert_eq(String(main.autopilot_abort.offered()), "cargo", "and the abort's hold works in line too")
 	assert_string_contains(_run("cargo status").text(), "player: next in line", "cargo status shows the line")
@@ -277,7 +277,7 @@ func test_a_freighter_still_positioning_gives_way_and_comes_in_after_the_player(
 	await _park(400.0)
 	await _start_hold()
 	assert_ne(_state(), "queue", "the player has priority")
-	assert_false(main._build_hud_input().status_line.contains("NEXT IN LINE"))
+	assert_false(main._build_hud_input().status_line.contains("HOLD, YOU ARE NEXT"))
 	assert_eq(main.traffic.state_of(c), &"give_way", "the freighter gives way")
 	assert_eq(main.traffic.gave_way_count, 1)
 	assert_eq(main.cargo_bay.bay_phase(), CargoTraffic.Phase.FREE, "and leaves the lane to the player")
@@ -311,7 +311,7 @@ func test_an_abort_while_next_in_line_hands_back_the_controls_and_the_freighter_
 	assert_eq([main.cargo_bay.unloads, main.cargo_bay.aborts], [0, 1])
 	assert_eq(main.traffic.state_of(c), &"lane", "the freighter is still worked")
 	assert_eq(main.cargo_bay.bay_phase(), CargoTraffic.Phase.WORKING)
-	assert_string_contains(main._build_hud_input().ack_line, "CARGO VISIT ABORTED")
+	assert_string_contains(main._build_hud_input().ack_line, "VISIT CALLED OFF")
 
 
 # Takes `n` of the bay's cargo pods for other work: they stay inside the wall.

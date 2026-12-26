@@ -300,7 +300,7 @@ func abort_unpowered(s: Station) -> void:
 			_:
 				continue
 		if visit.is_player:
-			_say.call("%s: NO POWER, DOCKING ABORTED" % Station.DOCKING_BAY_NAME)
+			_say.call("%s: NO POWER, DOCKING CALLED OFF" % Station.DOCKING_BAY_NAME)
 
 
 ## The visit is over with the ship flying again: the player has the controls, a wingman its own pilot and its slot.

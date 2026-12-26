@@ -241,12 +241,12 @@ func test_an_unarmed_hull_shows_no_charge_bar() -> void:
 
 
 func test_an_autopilots_lines_read_above_its_abort_prompt_never_under_it() -> void:
-	# M10-T100: docking's "AUTOPILOT ENGAGED" sat under the abort prompt. The status line (a cargo visit's stage) and the
+	# M10-T100: docking's notice sat under the abort prompt. The status line (a cargo visit's stage) and the
 	# acknowledgement line (docking's word, the gate's) are drawn on the HUD, the abort prompt on its own layer over it.
 	for view: Vector2 in VIEWS:
 		var input: HudInput = _hud_input(view, false)
-		input.status_line = "CARGO BAY: TO THE CARGO LANE"
-		input.ack_line = "BABYLON 5 DOCKING BAY: DOCKING"
+		input.status_line = "CARGO BAY: CLEARED TO DOCK"
+		input.ack_line = "BABYLON 5 DOCKING BAY: CLEARED TO DOCK"
 		var hud: HudFrame = HudLayout.compute(input)
 		var lines: Array[Dictionary] = []
 		for box: Dictionary in await _painted(hud, hud):

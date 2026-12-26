@@ -83,7 +83,7 @@ func _watch(s: Station) -> void:
 	if s == null:
 		return
 	s.section_damaged.connect(func(_index: int, _name: String, _health: float) -> void: _call_attack())
-	s.section_lost.connect(func(_index: int, section: String) -> void: _call_out(&"section_lost", {"SECTION": section.to_upper()}))
+	s.section_lost.connect(func(_index: int, section: String) -> void: _call_out(&"section_lost", {"SECTION": section}))
 	if s.grid != null:
 		s.grid.mount_knocked_out.connect(func(mount: String) -> void: _call_out(&"mount_lost", {"MOUNT": mount.to_upper()}))
 		if s.grid.alert != null:
@@ -173,31 +173,31 @@ func run(command: StringName, arg: String = "") -> Dictionary:
 func _launch(wing: String, said: PackedStringArray) -> bool:
 	var launches: LaunchDirector = services.launches
 	if launches == null:
-		said.append(_text("launch_refused", {"WING": wing.to_upper()}))
+		said.append(_text("launch_refused", {"WING": wing.capitalize()}))
 		return false
 	if wing == LAUNCH_ALL:
 		var went := PackedStringArray()
 		for w: String in LaunchDirector.WINGS:
 			if not launches.is_launching(w) and launches.wing_strength(w) == 0 and launches.launch_wing(w).is_empty():
-				went.append(w.to_upper())
+				went.append(w.capitalize())
 		if went.is_empty():
 			said.append(_text("launch_none"))
 			return false
-		said.append(_text("launch_all", {"WINGS": ", ".join(went) + (" WINGS" if went.size() > 1 else " WING")}))
+		said.append(_text("launch_all", {"WINGS": ", ".join(went) + (" Wings" if went.size() > 1 else " Wing")}))
 		return true
 	if not LaunchDirector.WINGS.has(wing):
-		said.append(_text("launch_refused", {"WING": wing.to_upper()}))
+		said.append(_text("launch_refused", {"WING": wing.capitalize()}))
 		return false
 	if launches.is_launching(wing):
-		said.append(_text("launch_bay", {"WING": wing.to_upper()}))
+		said.append(_text("launch_bay", {"WING": wing.capitalize()}))
 		return false
 	if launches.wing_strength(wing) > 0:
-		said.append(_text("launch_flying", {"WING": wing.to_upper()}))
+		said.append(_text("launch_flying", {"WING": wing.capitalize()}))
 		return false
 	if not launches.launch_wing(wing).is_empty():
-		said.append(_text("launch_refused", {"WING": wing.to_upper()}))
+		said.append(_text("launch_refused", {"WING": wing.capitalize()}))
 		return false
-	said.append(_text("launch", {"WING": wing.to_upper()}))
+	said.append(_text("launch", {"WING": wing.capitalize()}))
 	return true
 
 
@@ -220,26 +220,26 @@ func _sitrep(said: PackedStringArray) -> void:
 	if s.sections != null:
 		for i: int in s.sections.count():
 			if not s.sections.is_whole(i):
-				hurt.append("%s %d%%" % [str(s.sections.sections[i].get("name", "?")).to_upper(), roundi(s.sections.fraction(i) * 100.0)])
-	said.append(_text("sitrep_sections", {"SECTIONS": ", ".join(hurt) if not hurt.is_empty() else "ALL SECTIONS INTACT"}))
+				hurt.append("%s %d%%" % [str(s.sections.sections[i].get("name", "?")), roundi(s.sections.fraction(i) * 100.0)])
+	said.append(_text("sitrep_sections", {"SECTIONS": ", ".join(hurt) if not hurt.is_empty() else "all sections intact"}))
 	var out := PackedStringArray()
 	if services.launches != null:
 		for w: String in LaunchDirector.WINGS:
 			var n: int = services.launches.wing_strength(w)
 			if n > 0:
-				out.append("%s %d" % [w.to_upper(), n])
-	said.append(_text("sitrep_wings", {"WINGS": ", ".join(out) if not out.is_empty() else "NONE"}))
+				out.append("%s %d" % [w.capitalize(), n])
+	said.append(_text("sitrep_wings", {"WINGS": ", ".join(out) if not out.is_empty() else "none"}))
 	said.append(_text("sitrep_raiders", {"RAIDERS": raiders_near(), "KM": roundi(raider_scan_km)}))
 	var grid: StationGrid = _grid()
-	var state: String = "OFFLINE"
+	var state: String = "offline"
 	if grid != null and grid.is_on() and not grid.is_up():
-		state = "ONLINE, STANDING BY"  # stowed until a hostile comes near (Q172)
+		state = "online, standing by"  # stowed until a hostile comes near (Q172)
 	elif grid != null and grid.is_on():
-		state = "ONLINE, " + ("WEAPONS FREE" if not grid.free_sides().is_empty() else "HOLDING FIRE")
+		state = "online, " + ("weapons free" if not grid.free_sides().is_empty() else "holding fire")
 		if grid.health != null and grid.health.out_count() > 0:
-			state += ", %d MOUNTS DOWN" % grid.health.out_count()
+			state += ", %d mounts out" % grid.health.out_count()
 		if support_on:
-			state += ", COVERING YOU"
+			state += ", covering you"
 	said.append(_text("sitrep_grid", {"GRID": state}))
 
 

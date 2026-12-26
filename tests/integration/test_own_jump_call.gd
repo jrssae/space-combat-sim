@@ -95,7 +95,7 @@ func test_fighters_far_out_are_waited_for_and_come_along() -> void:
 	assert_eq([jump.stage, main.controls_locked(), jump.point], [Stage.CALLED, false, null], "called: it waits with its point")
 	assert_eq(_order(), &"form")
 	assert_string_starts_with(_row()["state"], "CALLED")
-	assert_string_contains(main.capital_orders.last_line, "FOLLOW US")
+	assert_string_contains(main.capital_orders.last_line.to_lower(), "follow")
 	assert_string_starts_with(str(DebugConsole.registry.read("own_ship.jump")["value"]), "called, ")
 	assert_true(await _fly(90.0, _reached(Stage.GOING)), "all close: it opens and goes in")
 	assert_true(await _fly(90.0, _reached(Stage.ARRIVING)))
@@ -175,7 +175,7 @@ func test_a_carriers_fighters_follow_it_through_the_gate_under_any_order() -> vo
 	assert_true(main.ship.targeting.select_id(main.gates.gate().targetable.get_instance_id()))
 	assert_eq(main.gates.start_jump(), "")
 	assert_eq(_order(), &"form", "called up")
-	assert_string_contains(main.capital_orders.last_line, "FOLLOW US")
+	assert_string_contains(main.capital_orders.last_line.to_lower(), "follow")
 	var crew: GateCrewJump = main.gates.wing_jump.crew
 	var most: Array[int] = [0]
 	assert_true(await _fly(240.0, func() -> bool:

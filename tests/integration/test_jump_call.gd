@@ -90,7 +90,7 @@ func test_a_free_ally_goes_through_the_callers_point() -> void:
 		assert_eq(brains.gone, 2, "both are through: %s" % brains.calls.describe())
 		assert_eq(int(brains.exits.get(CapitalWithdraw.VIA_FRIENDLY_POINT, 0)), 1)
 		assert_eq(_calls, [[String(caller.name), CapitalWithdraw.VIA_OWN_POINT]] as Array[Array], "called once")
-		assert_string_contains(main.capital_orders.last_line, "JUMP")
+		assert_string_contains(main.capital_orders.last_line, "jumping now")
 		assert_false(JumpCapability.is_destroyed(caller) or JumpCapability.is_destroyed(ally))
 		assert_eq(rams, [] as Array[String])
 		_check_points(1)

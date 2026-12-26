@@ -249,7 +249,7 @@ func start_player(why: StringName = DockVisit.WHY_HOLD) -> String:
 	if not refused.is_empty():
 		return refused
 	player_leg.begin(why)
-	_say("%s: DOCKING" % Station.DOCKING_BAY_NAME)
+	_say("%s: CLEARED TO DOCK" % Station.DOCKING_BAY_NAME)
 	return ""
 
 
@@ -268,7 +268,7 @@ func launch_player_from_bay() -> String:
 	if DockingBayFit.launch_of(services.player_type()) != DockingBayFit.Launch.DOCKING_BAY:
 		return "the %s does not launch from the docking bay (%s)" % [services.player_type(), DockingBayFit.launch_name(services.player_type())]
 	player_leg.begin_from_bay()
-	_say("%s: CLEARED FOR DEPARTURE" % Station.DOCKING_BAY_NAME)
+	_say("%s: CLEARED TO DEPART" % Station.DOCKING_BAY_NAME)
 	return ""
 
 

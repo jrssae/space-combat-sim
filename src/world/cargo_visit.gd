@@ -45,7 +45,7 @@ var work_s: float = 0.0
 var worked_s: float = 0.0
 ## Whether a fight holds the pods' work up now (its clock waits: raiders near, or pods regaining ground they lost to them).
 var held: bool = false
-## Whether raiders hold the pods up now (`CargoPodFleet.raided`): the HUD's HELD UP, and its all clear when it ends.
+## Whether raiders hold the pods up now (`CargoPodFleet.raided`): the HUD's ON HOLD, and its all clear when it ends.
 var raided: bool = false
 ## Seconds in the current stage, and in the visit.
 var state_s: float = 0.0

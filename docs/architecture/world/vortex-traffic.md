@@ -127,7 +127,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   - A gate's vortex goes the same way; the gate stays, shut from the hit until 30 s after the collapse (`Jumpgate.is_shut`, `out_until_s`): it opens
     for nobody, its line waits (`GateTraffic`), and only a ship that could not stop short goes on in (`goes_on`). The player on the run-in gets the
     controls back (`GatePlayerLine.why_off`); one who is through already comes back out all the same.
-  - The HUD: `JUMP POINT COLLAPSING — BREAK OFF` within three mouth radii of it or on the way in (`VortexHazard.warning`); `GATE: OUT OF ACTION, n S` with that
+  - The HUD: `JUMP POINT COLLAPSING — BREAK OFF` within three mouth radii of it or on the way in (`VortexHazard.warning`); `GATE: CLOSED, OPEN IN n S` with that
     gate targeted. Console: `collapser`.
 - **Raids and missions, by data.** A mission spawn says `arrival: "jump"` with `via: "carrier"` or `via: "gate"` (`arrival: "gate"`
   is the same as `via: "gate"`; a `jump` with no `via` is only for a capable ship, else an error), and optionally

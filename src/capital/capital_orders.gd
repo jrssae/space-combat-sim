@@ -84,6 +84,7 @@ func _physics_process(delta: float) -> void:
 	var brains: CapitalBrains = CapitalBrains.of(services.world) if services != null else null
 	if brains != null and not brains.jump_called.is_connected(_on_jump_called):
 		brains.jump_called.connect(_on_jump_called)
+		brains.calls.jumping.connect(_on_jumping)
 	_follow_target()
 	_follow_escorts()
 
@@ -235,10 +236,10 @@ func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedSt
 			said.append(_text(String(command)))
 		&"launch":
 			if arg == LAUNCH_ALL:
-				said.append(_text("launch_all", {"WINGS": "ALL WINGS"}))
+				said.append(_text("launch_all", {"WINGS": "all wings"}))
 			else:
 				var k: int = _wing_index(cap, arg)
-				said.append(_text("launch", {"WING": HangarRules.callsign(cap.faction, k).to_upper() if k >= 0 else arg.to_upper()}))
+				said.append(_text("launch", {"WING": HangarRules.callsign(cap.faction, k).capitalize() if k >= 0 else arg.capitalize()}))
 		&"recall":
 			said.append(_text("recall", {"SHIP": cap.targetable.display_name}))
 		&"jump":
@@ -258,14 +259,14 @@ func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 		var went := PackedStringArray()
 		for k: int in hangar.wing_count():
 			if not hangar.wing_is_out(k) and hangar.launch_wing(k) > 0:
-				went.append(HangarRules.callsign(cap.faction, k).to_upper())
+				went.append(HangarRules.callsign(cap.faction, k).capitalize())
 		if went.is_empty():
 			said.append(_text("launch_none"))
 			return false
-		said.append(_text("launch_all", {"WINGS": ", ".join(went) + (" WINGS" if went.size() > 1 else " WING")}))
+		said.append(_text("launch_all", {"WINGS": ", ".join(went) + (" Wings" if went.size() > 1 else " Wing")}))
 		return true
 	var k: int = _wing_index(cap, wing)
-	var label: String = HangarRules.callsign(cap.faction, k).to_upper() if k >= 0 else wing.to_upper()
+	var label: String = HangarRules.callsign(cap.faction, k).capitalize() if k >= 0 else wing.capitalize()
 	if k < 0:
 		said.append(_text("launch_refused", {"WING": label}))
 		return false
@@ -310,15 +311,15 @@ func _sitrep(cap: CapitalShip, said: PackedStringArray) -> void:
 	var lost := PackedStringArray()
 	for entry: Dictionary in CapitalSubsystems.list(cap.damage):
 		if int(entry["live"]) < int(entry["total"]):
-			lost.append("%s %d/%d" % [entry["name"], entry["live"], entry["total"]])
+			lost.append("%s %d/%d" % [str(entry["name"]).to_lower(), entry["live"], entry["total"]])
 	said.append(_text("sitrep_hull", {"HULL": roundi(hull * 100.0),
-			"SYSTEMS": (", " + ", ".join(lost)) if not lost.is_empty() else ", ALL SYSTEMS WORKING"}))
+			"SYSTEMS": (", " + ", ".join(lost)) if not lost.is_empty() else ", all systems working"}))
 	if cap.hangar != null:
 		var out := PackedStringArray()
 		for k: int in cap.hangar.wing_count():
 			if cap.hangar.wing_is_out(k):
-				out.append(HangarRules.callsign(cap.faction, k).to_upper())
-		var wings: String = ", ".join(out) + " (%d CRAFT)" % cap.hangar.out_count() if not out.is_empty() else "NONE"
+				out.append(HangarRules.callsign(cap.faction, k).capitalize())
+		var wings: String = ", ".join(out) + " (%d craft)" % cap.hangar.out_count() if not out.is_empty() else "none"
 		said.append(_text("sitrep_wings", {"WINGS": wings}))
 	var near: Vector2i = threats_near(cap)
 	said.append(_text("sitrep_threats", {"FIGHTERS": near.x, "WARSHIPS": near.y, "KM": roundi(threat_scan_km)}))
@@ -415,11 +416,21 @@ func _set_orders(cap: CapitalShip, target: int, part: int, attack: bool, out: bo
 		core.capital_set_orders(cap.get_instance_id(), target, part, attack, out)
 
 
-# A friend, or the player's own ship, calls its jump: one line, whoever follows.
+# The player's own ship calls its jump at once: its allies are to come along.
 func _on_jump_called(ship: CapitalShip, via: StringName) -> void:
+	if ship.pilot != null and services.combatant != null:
+		_say_jump(ship, via)
+
+
+# A friend says that it leaves when it goes, one line, whoever follows.
+func _on_jumping(ship: CapitalShip, via: StringName) -> void:
 	var player: Combatant = services.combatant
-	if player == null or ship.pilot == null and Factions.relation(player.faction, ship.targetable.faction_seen_by(player.faction)) != Factions.Relation.FRIENDLY:
-		return
+	if player != null and ship.pilot == null \
+			and Factions.relation(player.faction, ship.targetable.faction_seen_by(player.faction)) == Factions.Relation.FRIENDLY:
+		_say_jump(ship, via)
+
+
+func _say_jump(ship: CapitalShip, via: StringName) -> void:
 	_say(&"jump_call", _captain(ship), _text("jump_call_gate" if via == CapitalWithdraw.VIA_GATE else "jump_call"))
 
 

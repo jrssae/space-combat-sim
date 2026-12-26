@@ -6,7 +6,7 @@ extends RefCounted
 const NEXT_TEXT: String = "GATE: HOLD, YOU ARE NEXT"
 const AHEAD_TEXT: String = "GATE: HOLD, %d AHEAD"
 const CLEARED_TEXT: String = "GATE: CLEARED TO JUMP"
-const OUT_TEXT: String = "GATE: OUT OF ACTION, %d S"
+const OUT_TEXT: String = "GATE: CLOSED, OPEN IN %d S"
 ## The gate gives nobody the way until the player's jump is over, this long at most past its hold for the wing, s.
 const RETURN_S: float = 15.0
 
