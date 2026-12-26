@@ -193,7 +193,7 @@ func _come_back() -> void:
 		seat.reset_to(at.translated(at.basis.y * float(k) * STEP_UP_HEIGHTS * 2.0 * ship.half_extents().y))
 		if seat.has_room():
 			break
-	ship.linear_velocity = services.world.rest_velocity() - at.basis.z.normalized() * CarrierJumps.CARRIER_SPEED_MPS
+	ship.linear_velocity = services.world.rest_velocity() - at.basis.z.normalized() * JumpPassageRules.SETTLE_MPS
 	PhaseTransit.attach(services.world).arrive(ship)
 	_enter(Stage.ARRIVING)
 	services.camera_rig.snap_chase()
