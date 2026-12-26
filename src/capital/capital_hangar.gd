@@ -492,13 +492,7 @@ func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int
 	for type: StringName in types:
 		if int(stock.get(type, 0)) <= 0:
 			break
-		var best: String = ""
-		for bay: String in _bays:
-			var takes: bool = false
-			for i: int in _bays[bay]["cradles"]:
-				takes = takes or cradles.launches(i, type)
-			if takes and ship.bay_works(bay) and int(waiting[bay]) < on_its_racks(bay) and (best.is_empty() or int(waiting[bay]) < int(waiting[best])):
-				best = bay
+		var best: String = shortest_queue(type, waiting)
 		if best.is_empty():
 			refused += 1
 			break

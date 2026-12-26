@@ -169,6 +169,16 @@ func on_its_racks(bay: String) -> int:
 	return n
 
 
+## The bay that still works and launches `type` with the fewest in `waiting` (bay -> launches queued), "" when none can take one more.
+func shortest_queue(type: StringName, waiting: Dictionary) -> String:
+	var best: String = ""
+	for bay: String in _bays:
+		var takes: bool = (_bays[bay]["cradles"] as Array).any(func(i: int) -> bool: return cradles.launches(i, type))
+		if takes and ship.bay_works(bay) and int(waiting[bay]) < on_its_racks(bay) and (best.is_empty() or int(waiting[bay]) < int(waiting[best])):
+			best = bay
+	return best
+
+
 ## The craft aboard by type, those waiting to launch too.
 func count_aboard() -> Dictionary[StringName, int]:
 	var out: Dictionary[StringName, int] = {}
