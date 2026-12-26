@@ -4,11 +4,16 @@ extends Control
 ## sticks, D-pad, face buttons, bumpers, triggers, Back and Start are original line art, no image. The legend is a
 ## `PadLegend`, so a rebind redraws it; a mapping page can light the buttons of the action in focus.
 
-const DESIGN: Vector2 = Vector2(900.0, 300.0)  # the layout's own units: the pad in the middle, the legend either side
-const PAD_OFFSET: Vector2 = Vector2(240.0, 12.0)
-const LEGEND_EDGE_LEFT: float = 224.0
-const LEGEND_EDGE_RIGHT: float = 676.0
-const FONT_DESIGN: float = 17.0
+const DESIGN: Vector2 = Vector2(1010.0, 300.0)  # the layout's own units: the pad in the middle, the legend either side
+const PAD_OFFSET: Vector2 = Vector2(295.0, 12.0)
+const LEGEND_EDGE_LEFT: float = 279.0
+const LEGEND_EDGE_RIGHT: float = 731.0
+## The legend's size where it fits: this much under the menus' body text, scaled with the diagram.
+const FONT_STEP: int = -5
+const FONT_MIN: int = 9
+const FONT_MAX_SCALE: float = 1.75
+## A legend row's height over its font's.
+const ROW_SHARE: float = 1.15
 const LINE: Color = Color(0.55, 1.0, 0.6)
 const LIT: Color = Color(1.0, 0.85, 0.3)
 ## A part held or moved on the real pad right now (M8-T22): brighter than `LIT`, so it reads over an action in focus.
@@ -119,7 +124,7 @@ func _draw() -> void:
 		return
 	var origin: Vector2 = (size - DESIGN * fit) * 0.5
 	var font: Font = get_theme_default_font()
-	var font_size: int = _fit_rows(font, clampi(roundi(FONT_DESIGN * fit), 9, 30), fit, origin)
+	var font_size: int = _legend_px(font, fit, origin)
 	var rows: Array[Dictionary] = _layout_rows(fit, origin, font, font_size)
 	for row: Dictionary in rows:  # leaders first, so the parts of the pad cover them
 		if not _LETTERED.has(row["widget"]):
@@ -142,15 +147,30 @@ func _draw() -> void:
 			draw_string(font, Vector2(edge, baseline), row["text"], HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, color)
 
 
+## Whether every legend line fits beside the pad at the size the diagram has.
+func legend_fits() -> bool:
+	var fit: float = minf(size.x / DESIGN.x, size.y / DESIGN.y)
+	var origin: Vector2 = (size - DESIGN * fit) * 0.5
+	var font: Font = get_theme_default_font()
+	return _rows_fit(font, _legend_px(font, fit, origin), fit, origin)
+
+
+func _legend_px(font: Font, fit: float, origin: Vector2) -> int:
+	return _fit_rows(font, maxi(roundi((MenuText.body_px() + FONT_STEP) * minf(fit, FONT_MAX_SCALE)), FONT_MIN), fit, origin)
+
+
 # The largest size up to `wanted` at which every legend line fits beside the pad (the game's fonts are wide).
 func _fit_rows(font: Font, wanted: int, fit: float, origin: Vector2) -> int:
 	var fitted: int = wanted
-	while fitted > 9 and not _rows_fit(font, fitted, fit, origin):
+	while fitted > FONT_MIN and not _rows_fit(font, fitted, fit, origin):
 		fitted -= 1
 	return fitted
 
 
 func _rows_fit(font: Font, font_size: int, fit: float, origin: Vector2) -> bool:
+	for side_left: bool in [true, false]:
+		if _sorted_side(side_left).size() * font.get_height(font_size) * ROW_SHARE > size.y:
+			return false
 	for widget: StringName in legend.widgets():
 		var room: float = LEGEND_EDGE_LEFT * fit if _LEFT_SIDE.has(widget) else size.x - origin.x - LEGEND_EDGE_RIGHT * fit
 		if font.get_string_size(_row_text(widget), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x > room:
@@ -216,7 +236,7 @@ func _edge_of(widget: StringName, bound: Array[StringName]) -> Color:
 # One entry per legend line: {widget, left, text, y} with y in pixels, the rows of each side kept apart.
 func _layout_rows(fit: float, origin: Vector2, font: Font, font_size: int) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
-	var row_h: float = font.get_height(font_size) * 1.15
+	var row_h: float = font.get_height(font_size) * ROW_SHARE
 	for side_left: bool in [true, false]:
 		var widgets: Array[StringName] = _sorted_side(side_left)
 		var centers := PackedFloat32Array()

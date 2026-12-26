@@ -89,17 +89,18 @@ func test_the_menus_theme_keeps_its_sizes_and_takes_the_fonts() -> void:
 	var frame := Control.new()
 	frame.theme = FrontEndTheme
 	add_child_autofree(frame)
-	var sizes: Dictionary = {&"Title": 34, &"Headline": 24, &"Heading": 18, &"Instruction": 28}
+	var sizes: Dictionary = {&"Title": 36, &"Headline": 26, &"Heading": 20, &"Instruction": 30, &"Small": 20, &"Detail": 18}
 	for variation: StringName in sizes:
 		var label := Label.new()
 		label.theme_type_variation = variation
 		frame.add_child(label)
-		assert_eq(label.get_theme_font(&"font").resource_path, GameFonts.TITLE_PATH, "%s under the menus' theme" % variation)
+		var wanted: String = GameFonts.TITLE_PATH if GameFonts.TITLE_VARIATIONS.has(variation) else GameFonts.BODY_PATH
+		assert_eq(label.get_theme_font(&"font").resource_path, wanted, "%s under the menus' theme" % variation)
 		assert_eq(label.get_theme_font_size(&"font_size"), int(sizes[variation]))
 	var body := Label.new()
 	frame.add_child(body)
 	assert_eq(body.get_theme_font(&"font").resource_path, GameFonts.BODY_PATH)
-	assert_eq(body.get_theme_font_size(&"font_size"), 22)
+	assert_eq(body.get_theme_font_size(&"font_size"), 24)
 
 
 func test_the_slanted_body_leans_to_the_right_on_a_level_baseline() -> void:

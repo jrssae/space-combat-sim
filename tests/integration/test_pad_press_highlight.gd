@@ -76,8 +76,10 @@ func test_the_pause_menu_lights_what_is_pressed() -> void:
 	await _button(JOY_BUTTON_X, true)
 	assert_eq(pad.pressed(), _widgets([]), "in flight the hidden menu's diagram follows nothing")
 	await _button(JOY_BUTTON_X, false)
+	main.pause_menu.frame().set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	main.pause_menu.frame().size = Vector2(1920.0, 1080.0)  # the headless window is too small for the list and the diagram
 	main.pause_menu.open()
-	await get_tree().process_frame
+	await wait_process_frames(3)
 	assert_true(get_tree().paused)
 	await _check_lights(main.pause_menu.frame())
 	await _button(JOY_BUTTON_Y, true)

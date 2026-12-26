@@ -194,7 +194,7 @@ func test_the_front_end_shows_the_notice_only_while_no_pad_is_connected() -> voi
 	add_child_autofree(front)
 	await wait_process_frames(2)
 	assert_eq(front.joypad_notice(), JoypadReport.NONE_NOTICE)
-	var label: Label = front.get_node(^"JoypadNotice") as Label
+	var label: Label = front.find_child("JoypadNotice", true, false) as Label
 	assert_eq(label.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the notice never takes a click from the menu")
 	assert_eq(front.get_viewport().gui_get_focus_owner() == label, false, "nor the focus: the keyboard still drives the menu")
 	_plug(0)
@@ -203,6 +203,30 @@ func test_the_front_end_shows_the_notice_only_while_no_pad_is_connected() -> voi
 	_unplug(0)
 	assert_eq(front.joypad_notice(), JoypadReport.NONE_NOTICE)
 	assert_true(label.visible)
+
+
+func test_the_notice_shows_whole_under_the_main_menus_list_whatever_the_window_did_first() -> void:
+	_boot()
+	var game := RecordingGame.new()
+	autofree(game)
+	var front: FrontEnd = FrontEndScene.instantiate() as FrontEnd
+	front.game = game
+	front.joypads = joypads
+	front.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	front.size = Vector2(20.0, 20.0)
+	add_child_autofree(front)
+	await wait_process_frames(2)
+	front.size = Vector2(1280.0, 720.0)
+	front.position = Vector2.ZERO
+	await wait_process_frames(4)
+	var label: Label = front.find_child("JoypadNotice", true, false) as Label
+	var box := front.frame().get_node("%OptionsPanel") as Control
+	assert_true(front.get_global_rect().encloses(label.get_global_rect()), "inside the window: %s" % label.get_global_rect())
+	assert_eq(label.size.y, label.get_minimum_size().y, "as tall as its lines")
+	assert_false(label.get_global_rect().intersects(box.get_global_rect()))
+	front.open_free_flight()
+	await wait_process_frames(2)
+	assert_false(label.is_visible_in_tree(), "a page over the main menu has the room for its own text")
 
 
 # --- Controller layout (M10-T63) ---------------------------------------------------------------------------------

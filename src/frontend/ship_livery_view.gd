@@ -53,7 +53,7 @@ func _init() -> void:
 	_controls = Label.new()
 	_controls.text = CONTROLS
 	_controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_controls.add_theme_font_size_override(&"font_size", ObjectivesPanel.COMPACT_FONT_SIZE)
+	_controls.theme_type_variation = ObjectivesPanel.COMPACT_VARIATION
 	help.add_child(_controls)
 	show_ship(&"", "")
 

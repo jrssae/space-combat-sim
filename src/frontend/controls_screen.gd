@@ -50,6 +50,7 @@ var _shown_hint: String = ""
 var _grace_s: float = 0.0
 var _applying: bool = false  # our own change is going through: the `applied` signal is not news
 var _rows: Dictionary = {}  # Button -> the action it concerns, or KEY_PROFILE / KEY_SAVE
+var _profile_help: Dictionary[StringName, String] = {}  # what each row of the profile view is for
 var _name_edit: LineEdit = null
 
 @onready var _heading: Label = %Heading
@@ -103,12 +104,14 @@ func name_edit() -> LineEdit:
 	return _name_edit
 
 
-## The right panel shows the bindings of the action in focus, or what the layout, profile and save rows are for; elsewhere the
+## The right panel shows the bindings of the action in focus, what a profile is, or what the layout, profile and save rows are for; elsewhere the
 ## frame's own content (the objectives) stays.
 func info() -> Dictionary:
 	var key: StringName = _focused_key()
 	if ROW_HELP.has(key) and _view == View.LIST:
 		return ControlsModel.panel(title.to_upper(), [ROW_HELP[key]])
+	if _view == View.PROFILES and not String(_profile_help.get(key, "")).is_empty():
+		return ControlsModel.panel(String(key).trim_prefix("@").to_upper(), [_profile_help[key]])
 	if profiles == null or not InputAdapter.ACTIONS.has(key):
 		return {}
 	return ControlsModel.action_panel(_live(), key)
@@ -172,6 +175,7 @@ func _begin_view(view: View, heading: String) -> void:
 # A row the pad can focus; `key` is the action it concerns (the diagram lights its buttons while the row has the focus).
 func _row(text: String, on_accept: Callable, key: StringName = &"") -> Button:
 	var button: Button = add_option(text, on_accept)
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # an action with many bindings
 	_rows[button] = key
 	button.focus_entered.connect(func() -> void:
 		var lit: Array[StringName] = []
@@ -220,13 +224,15 @@ func _detected_layout() -> StringName:
 func _show_profiles() -> void:
 	_say("")
 	_begin_view(View.PROFILES, "Choose a profile")
+	_profile_help.clear()
 	for entry: Dictionary in profiles.store.entries():
 		var profile_name: String = entry["name"]
 		var text: String = "%s%s" % ["* " if profile_name == profiles.active_name else "", profile_name]
 		var errors: PackedStringArray = entry["errors"]
+		if not entry["valid"]:
+			text += " (invalid)"
 		var detail: String = String(entry["description"]) if entry["valid"] else "INVALID: %s" % errors[0]
-		if not detail.is_empty():
-			text += " - " + detail
+		_profile_help[StringName("@" + profile_name)] = detail
 		_row(text, _pick_profile.bind(profile_name), StringName("@" + profile_name))
 	add_back_option()
 	_focus_key(StringName("@" + profiles.active_name))

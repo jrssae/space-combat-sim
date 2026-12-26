@@ -17,13 +17,15 @@ const SLIM_WIDTH: float = 680.0
 ## A compact page (M7-T31) sizes every box to what it shows. The options box is never narrower than this, so a page's text wraps
 ## at a readable width, and the right panel is this wide.
 const COMPACT_WIDTH: float = 520.0
+const COMPACT_MAX_SHARE: float = 0.6  # of a narrow window: the right panel needs the rest
 const COMPACT_RIGHT_WIDTH: float = 440.0
 ## What a compact page's options list leaves the rest of the window: the margins, the title and the box's padding.
 const COMPACT_CHROME: float = 300.0
-## The smallest the compact pad diagram shrinks to, the right panel's narrowest, and the sizes of what sits between the boxes:
+## The smallest the compact pad diagram shrinks to (where the window leaves it less, its legend could not be read and it does not
+## show), the right panel's narrowest, and the sizes of what sits between the boxes:
 ## the gap between the columns, between the options and pad boxes, and a panel's padding (the theme's content margins).
-const COMPACT_PAD_MIN_WIDTH: float = 240.0
-const COMPACT_RIGHT_MIN_WIDTH: float = 160.0
+const COMPACT_PAD_MIN_WIDTH: float = 460.0
+const COMPACT_RIGHT_MIN_WIDTH: float = 180.0
 const COLUMN_GAP: float = 24.0
 const BOX_GAP: float = 16.0
 const PANEL_PAD_X: float = 36.0
@@ -70,7 +72,10 @@ func _ready() -> void:
 	var joypads: Node = get_node_or_null(^"/root/Joypads")
 	if joypads != null:
 		joypads.connect(&"changed", _forget_presses)  # a pad that goes away never sends its releases
+	MenuText.follow()
+	_detail.theme_type_variation = &"Detail"
 	resized.connect(_apply_layout)
+	_options_panel.minimum_size_changed.connect(_apply_compact_again, CONNECT_DEFERRED)
 	visibility_changed.connect(_repeat.clear)
 	process_mode = Node.PROCESS_MODE_ALWAYS  # menus keep working while the pause menu holds the tree
 	refresh()
@@ -94,6 +99,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and is_node_ready():
+		_apply_layout.call_deferred()  # the type size changed: what fits did too
+		_pad.queue_redraw()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_repeat.clear()  # a release that happens in another window never arrives
 
@@ -325,12 +333,17 @@ func _apply_layout() -> void:
 	var pad_on: bool = page == null or page.show_pad
 	var right_on: bool = page == null or page.show_right
 	_pad_panel.visible = pad_on
-	_detail.add_theme_font_size_override(&"font_size", 16)
 	if page != null and page.compact:
 		_apply_compact_layout(pad_on, right_on)
 	else:
 		_apply_filled_layout(right_on)
 	_sync_visibility()
+
+
+# A compact page's boxes share the window by the options box's height, which is known once its title and rows have their widths.
+func _apply_compact_again() -> void:
+	if current_page() != null and current_page().compact:
+		_apply_layout()
 
 
 func _apply_filled_layout(right_on: bool) -> void:
@@ -356,7 +369,8 @@ func _apply_compact_layout(pad_on: bool, right_on: bool) -> void:
 	_left.custom_minimum_size.x = 0.0
 	_options_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_options_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_options_panel.custom_minimum_size.x = COMPACT_WIDTH
+	var options_width: float = COMPACT_WIDTH if size.x <= 0.0 else minf(COMPACT_WIDTH, size.x * COMPACT_MAX_SHARE)
+	_options_panel.custom_minimum_size.x = options_width
 	# The options list is as tall as its buttons unless the window cannot hold them, then it scrolls as before.
 	var list_h: float = _host.get_combined_minimum_size().y
 	var room: float = maxf(size.y - COMPACT_CHROME, 0.0)
@@ -372,12 +386,14 @@ func _apply_compact_layout(pad_on: bool, right_on: bool) -> void:
 		var edges_x: float = _margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right")
 		var room_x: float = size.x - edges_x - PANEL_PAD_X - (COMPACT_RIGHT_MIN_WIDTH + COLUMN_GAP if right_on else 0.0)
 		var room_y: float = size.y - edges_y - _options_panel.get_combined_minimum_size().y - BOX_GAP - PANEL_PAD_Y
-		pad_width = clampf(minf(room_x, room_y * PadDiagram.DESIGN.x / PadDiagram.DESIGN.y), COMPACT_PAD_MIN_WIDTH, PadDiagram.DESIGN.x)
+		pad_width = minf(minf(room_x, room_y * PadDiagram.DESIGN.x / PadDiagram.DESIGN.y), PadDiagram.DESIGN.x)
 		if size.x <= 0.0 or size.y <= 0.0:
 			pad_width = PadDiagram.DESIGN.x
-	_pad.set_min_width(pad_width)
+		pad_on = pad_width >= COMPACT_PAD_MIN_WIDTH
+		_pad_panel.visible = pad_on
+	_pad.set_min_width(pad_width if pad_on else 0.0)
 	# The right panel sits beside the left column and gives way, down to a narrow strip, in a narrow window.
-	var left_width: float = maxf(COMPACT_WIDTH, pad_width + PANEL_PAD_X if pad_on else 0.0)
+	var left_width: float = maxf(options_width, pad_width + PANEL_PAD_X if pad_on else 0.0)
 	var edges_w: float = _margin.get_theme_constant(&"margin_left") + _margin.get_theme_constant(&"margin_right")
 	var right_width: float = COMPACT_RIGHT_WIDTH if size.x <= 0.0 else clampf(size.x - edges_w - COLUMN_GAP - left_width,
 			COMPACT_RIGHT_MIN_WIDTH, COMPACT_RIGHT_WIDTH)

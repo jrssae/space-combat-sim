@@ -1,7 +1,8 @@
 [gd_resource type="Theme" load_steps=16 format=3]
 
 ; The menus' one theme (architecture §18, D57): the HUD's green line colour on dark panels. Every menu screen is a Control
-; under a MenuFrame (or the loading screen) that carries this theme.
+; under a MenuFrame (or the loading screen) that carries this theme. The type sizes here are the `menu_text_size` setting's
+; default; `MenuText` puts the setting's in.
 
 [sub_resource type="StyleBoxFlat" id="panel"]
 bg_color = Color(0.012, 0.028, 0.026, 0.68)
@@ -113,7 +114,7 @@ color = Color(0.55, 1, 0.6, 0.3)
 thickness = 1
 
 [resource]
-default_font_size = 22
+default_font_size = 24
 Button/colors/font_color = Color(0.55, 1, 0.65, 1)
 Button/colors/font_hover_color = Color(0.8, 1, 0.85, 1)
 Button/colors/font_pressed_color = Color(1, 1, 1, 1)
@@ -125,16 +126,18 @@ Button/styles/focus = SubResource("button_focus")
 Button/styles/hover = SubResource("button_hover")
 Button/styles/normal = SubResource("button_normal")
 Button/styles/pressed = SubResource("button_pressed")
+Detail/base_type = &"Label"
+Detail/font_sizes/font_size = 18
 HSeparator/styles/separator = SubResource("separator")
 Heading/base_type = &"Label"
 Heading/colors/font_color = Color(0.55, 1, 0.65, 0.75)
-Heading/font_sizes/font_size = 18
+Heading/font_sizes/font_size = 20
 Headline/base_type = &"Label"
 Headline/colors/font_color = Color(0.7, 1, 0.78, 1)
-Headline/font_sizes/font_size = 24
+Headline/font_sizes/font_size = 26
 Instruction/base_type = &"Label"
 Instruction/colors/font_color = Color(0.9, 1, 0.92, 1)
-Instruction/font_sizes/font_size = 28
+Instruction/font_sizes/font_size = 30
 Label/colors/font_color = Color(0.55, 1, 0.65, 1)
 LineEdit/colors/font_color = Color(0.8, 1, 0.85, 1)
 LineEdit/styles/focus = SubResource("button_focus")
@@ -142,9 +145,11 @@ LineEdit/styles/normal = SubResource("line_edit")
 PanelContainer/styles/panel = SubResource("panel")
 ProgressBar/styles/background = SubResource("progress_back")
 ProgressBar/styles/fill = SubResource("progress_fill")
+Small/base_type = &"Label"
+Small/font_sizes/font_size = 20
 Title/base_type = &"Label"
 Title/colors/font_color = Color(0.7, 1, 0.78, 1)
-Title/font_sizes/font_size = 34
+Title/font_sizes/font_size = 36
 VScrollBar/styles/grabber = SubResource("scroll_grabber")
 VScrollBar/styles/grabber_highlight = SubResource("scroll_grabber_hover")
 VScrollBar/styles/grabber_pressed = SubResource("scroll_grabber_hover")

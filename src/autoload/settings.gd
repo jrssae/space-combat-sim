@@ -54,7 +54,16 @@ static func is_test_run(args: PackedStringArray, env_value: String) -> bool:
 
 func _ready() -> void:
 	revert()
+	apply_args(OS.get_cmdline_user_args())
 	_apply_joy_mappings()
+
+
+## Sets what the command line's options ask for (`SettingsSchema.from_args`), for this run: unsaved, as a console `set` is.
+func apply_args(args: PackedStringArray) -> void:
+	var asked: Dictionary[StringName, String] = schema.from_args(args)
+	for key: StringName in asked:
+		if set_from_text(key, asked[key]) != OK:
+			push_error("Settings: %s=%s: %s" % [schema.get_entry(key)["arg"], asked[key], get_last_error()])
 
 
 func get_value(key: StringName) -> Variant:

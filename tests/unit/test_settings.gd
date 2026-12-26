@@ -86,6 +86,19 @@ func test_set_from_text() -> void:
 	assert_eq(settings.set_from_text(&"stick_deadzone", "0.9"), ERR_INVALID_PARAMETER)
 
 
+func test_a_command_line_option_sets_its_setting_for_the_run() -> void:
+	settings.apply_args(PackedStringArray(["--menu", "--menu-text-size=28", "--other=3"]))
+	assert_eq(settings.get_value(&"menu_text_size"), 28)
+	assert_true(settings.is_unsaved(&"menu_text_size"), "for this run: nothing is written")
+	assert_false(FileAccess.file_exists(CONFIG_PATH))
+
+
+func test_a_command_line_option_out_of_range_is_refused() -> void:
+	settings.apply_args(PackedStringArray(["--menu-text-size=99"]))
+	assert_push_error("--menu-text-size=99")
+	assert_eq(settings.get_value(&"menu_text_size"), 24)
+
+
 func test_a_removed_key_in_an_old_file_is_ignored_and_dropped_on_save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("settings", "yaw_ramp_s", 0.5)  # the D-pad ramp, gone with M3-T15

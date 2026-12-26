@@ -23,6 +23,7 @@ var _scripts: Array[Resource] = []
 
 
 func _ready() -> void:
+	MenuText.follow()
 	if game == null:
 		game = get_node_or_null(^"/root/Game") as GameScript
 	if game == null:

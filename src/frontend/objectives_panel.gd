@@ -5,6 +5,7 @@ extends VBoxContainer
 ## `view` (a page's control, M10-T98) shows that control in its place; one with `italic: true` is set slanted, and one with a
 ## `pad` keeps that much room above (x) and below (y) itself. A view that can grow (`fit_height`, and `grown` for by how much it
 ## has) gets the room the text leaves it.
+## Text the panel has no room for is set smaller until it fits, down to `MIN_TEXT_PX`: a pad cannot scroll this panel.
 
 const DONE_COLOR: Color = Color(0.4, 0.75, 0.5)
 const FAILED_COLOR: Color = Color(1.0, 0.42, 0.36)
@@ -14,7 +15,8 @@ const LINE_SEPARATION: int = 10
 const COMPACT_SEPARATION: int = 4
 ## The room a paragraph that stands apart keeps above and below itself (`pad`), besides the separation, px.
 const TEXT_PAD: float = 10.0
-const COMPACT_FONT_SIZE: int = 18
+const COMPACT_VARIATION: StringName = &"Small"
+const MIN_TEXT_PX: int = 14
 
 ## What is showing now (tests).
 var content: Dictionary = {"title": "", "lines": []}
@@ -25,6 +27,9 @@ var _lines: VBoxContainer = null
 var _rule: HSeparator = null
 var _fit: bool = false
 var _max_height: float = 0.0
+var _fitting: bool = false
+var _text_px: int = 0  # the body size of the lines where the menus' own does not fit, 0 while it does
+var _sized_for: Array = []  # what `_text_px` was found for, and the height the text had then
 
 
 func _ready() -> void:
@@ -42,11 +47,13 @@ func _ready() -> void:
 	_lines.add_theme_constant_override(&"separation", LINE_SEPARATION)
 	_scroll.add_child(_lines)
 	_lines.minimum_size_changed.connect(_refit)
+	_lines.sort_children.connect(_refit)  # new lines have their width now
+	_scroll.resized.connect(_refit)
 	show_content(content)
 
 
 ## Whether the panel is as tall as its lines (a compact page) instead of scrolling inside a box the frame stretches. With
-## `max_height` (> 0) a longer text stops at that height and scrolls, so nothing is clipped.
+## `max_height` (> 0) a longer text stops at that height and is set smaller there, or scrolls at the smallest size.
 func set_fit_content(fit: bool, max_height: float = 0.0) -> void:
 	_fit = fit
 	_max_height = max_height
@@ -55,10 +62,12 @@ func set_fit_content(fit: bool, max_height: float = 0.0) -> void:
 
 # Fits the scroll area to the lines: as tall as they are, or at the most height the panel may take.
 func _refit() -> void:
-	if _scroll == null:
+	if _scroll == null or _fitting or not _laid_out():
 		return
+	_fitting = true  # what it sets makes the lines ask again
 	var scrolls: bool = false
 	var visible_h: float = 0.0
+	_fit_text()
 	_fit_views()
 	if _fit and _max_height > 0.0:
 		var allowed: float = maxf(_max_height - _chrome(), 0.0)
@@ -71,6 +80,53 @@ func _refit() -> void:
 	var min_h: float = visible_h if scrolls else 0.0
 	if not is_equal_approx(_scroll.custom_minimum_size.y, min_h):
 		_scroll.custom_minimum_size.y = min_h
+	_fitting = false
+
+
+# Sets the lines in the largest type, up to the menus' own, at which the panel holds them with its growing views at their smallest.
+func _fit_text() -> void:
+	var room: float = _scroll.size.y
+	if _fit:
+		room = _max_height - _chrome() if _max_height > 0.0 else 0.0
+	var px: int = MenuText.body_px()
+	if _sized_for == [room, _lines.size.x, px, _least_height()]:
+		return
+	_set_text(px)
+	if room > 0.0 and _least_height() > room:
+		var fits: int = MIN_TEXT_PX
+		while px - fits > 1:  # `px` is too large, `fits` is not (or is the least there is)
+			var middle: int = floori((px + fits) * 0.5)
+			_set_text(middle)
+			if _least_height() > room:
+				px = middle
+			else:
+				fits = middle
+		_set_text(fits)
+	_sized_for = [room, _lines.size.x, MenuText.body_px(), _least_height()]
+
+
+# The lines' height with the growing views at their smallest.
+func _least_height() -> float:
+	var height: float = _lines.get_combined_minimum_size().y
+	for view: Control in shown_views():
+		if view.has_method(&"fit_height"):
+			height -= float(view.call(&"grown"))
+	return height
+
+
+func _set_text(px: int) -> void:
+	var own: int = 0 if px == MenuText.body_px() else px
+	if own != _text_px:
+		_text_px = own
+		_lines.theme = MenuText.sizes(own) if own > 0 else null
+
+
+# Whether every line has the panel's width: until then a wrapped line's height means nothing.
+func _laid_out() -> bool:
+	for child: Node in _lines.get_children():
+		if child is Label and not is_equal_approx((child as Label).size.x, _lines.size.x):
+			return false
+	return true
 
 
 # What the panel puts above its lines: the heading, the rule and the gaps round them.
@@ -117,7 +173,7 @@ func show_content(new_content: Dictionary) -> void:
 		if bool(line.get("headline", false)):
 			label.theme_type_variation = &"Headline"
 		elif compact:
-			label.add_theme_font_size_override(&"font_size", COMPACT_FONT_SIZE)
+			label.theme_type_variation = COMPACT_VARIATION
 		if bool(line.get("italic", false)):
 			label.add_theme_font_override(&"font", GameFonts.slanted_body())
 		if line.has("pad"):

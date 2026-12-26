@@ -63,13 +63,14 @@ and pause menu (§18.6, §18.27, §18.28, §18.34), the debrief (§18.7), the se
 
 Commands: `retry` (T09: in the debrief, play the same mission again, same scenario and seed, through the loading screen; refused anywhere else); `menu` (back to the front end); `play <scenario_id> [seed] [ship]` (any `data/scenarios/*.json`, through the loading screen
 as the menu does; seed 0 by default, encounters off). Setting: `skip_front_end` (bool, false). Command line: `--scenario=<id>`
-(goes straight to Main with that scenario for the session). T05: `mission [status|skip|goto <step>|objectives|journal]`, registered only while a mission runs (elsewhere `mission` is an unknown command); a bad action, `goto` without a step or with an unknown or past one, and a step given to anything but `goto` are refused. T43: `targetmenu highlight <entry>` points at an entry of the open ring without picking it. T25 and T46: `targetmenu` and `commsmenu` (`open|pick <entry>|highlight <entry>|back|close`); T42: `pausemenu [on|off]`; T17: `encounters` (§18.12).
+(goes straight to Main with that scenario for the session), `--menu-text-size=<px>` (the setting `menu_text_size` for the session; any
+setting whose schema entry has an `arg` can be set so, `SettingsSchema.from_args`). T05: `mission [status|skip|goto <step>|objectives|journal]`, registered only while a mission runs (elsewhere `mission` is an unknown command); a bad action, `goto` without a step or with an unknown or past one, and a step given to anything but `goto` are refused. T43: `targetmenu highlight <entry>` points at an entry of the open ring without picking it. T25 and T46: `targetmenu` and `commsmenu` (`open|pick <entry>|highlight <entry>|back|close`); T42: `pausemenu [on|off]`; T17: `encounters` (§18.12).
 
 `info.md` at the repository root is the full list of commands and providers, held to the game by
 `tests/integration/test_console_command_list.gd`; the keys above are the ones a script is likely to read. M5's settings:
 `skip_front_end`, `encounters`, `encounter_interval_s`, `encounter_max_ships` (§18.12), `master_volume`, `sfx_volume`,
 `ui_volume`, `comms_volume`, `engine_voice_cap` (§18.31, §18.32), `target_hold_s`, `target_menu_blur` (§18.19, §18.21),
-`pause_backdrop`, `pause_backdrop_loop_s` (§18.27), `hull_sheen`, `ambient_level` (§18.14) and `texture_detail` (§18.30). M10's: `capital_shadows` ([rendering](../rendering.md)).
+`menu_text_size` (§18.31), `pause_backdrop`, `pause_backdrop_loop_s` (§18.27), `hull_sheen`, `ambient_level` (§18.14) and `texture_detail` (§18.30). M10's: `capital_shadows` ([rendering](../rendering.md)).
 
 ### §18.6 Front end and pause menu as built (T02)
 
@@ -215,6 +216,7 @@ SettingsMenuModel     pure: a toggle, slider or option list per entry, unsaved r
                       `unit` follows a number (`0.35 s`); `exp` lets the slider and the D-pad's steps grow with the value
 SettingsScreen        Back, Revert, Defaults, Apply (left to right; up from the first row is Apply) -> Settings.save, revert, reset;
                       the entry's description on the right
+MenuText              the menus' type size: `menu_text_size` is the body text's, STEPS every other variation's distance from it
 ControlsModel         pure: the profile list (built-in and saved) and each action's bindings (InputAdapter.ACTIONS only)
 BindingCapture        pure: the next pad button, stick direction, key or mouse button is the binding; B, Esc or 6 s cancels
 ControlsScreen        one mapping page (`device` pad or keys): profile picker, add | replace | unbind, save as; every refusal from ControlProfiles shown with its reason
@@ -223,6 +225,11 @@ default_bus_layout    Master -> SFX, UI, Comms; AudioBuses applies master_volume
 
 - **One page per group.** T45 (§18.28) opens a `SettingsScreen` per group instead of one long page; the model and the
   screen are unchanged.
+- **Type size.** `MenuText` writes the setting into the menus' one theme (`src/frontend/theme.tres`), so it is live on every page; menu
+  text takes a theme variation, never a size of its own, and the HUD never uses this theme. The right panel cannot be scrolled by
+  a pad, so text it has no room for is set smaller until it fits (`ObjectivesPanel.MIN_TEXT_PX`), its growing view (`fit_height`)
+  at its smallest first. `test_menu_text_size.gd` walks every page at the smallest, default and largest size in 1280x720 and
+  1920x1080: a new page goes in its walk.
 - **Two mapping pages, one profile.** The controller's page has the layout row and the diagram; each page lists every action with
   its own side's bindings and binds only that side's presses (the other side's gets a hint, its held B or Esc still cancels). A
   profile holds both sides, so choosing or saving one on either page concerns both; the right panel says so. The four actions the
@@ -305,13 +312,14 @@ MenuScreen.compact    the frame sizes every box to what the page shows: the star
 MenuFrame             _apply_compact_layout / _apply_filled_layout; COMPACT_WIDTH (options box), COMPACT_RIGHT_WIDTH;
                       _sync_visibility(): a compact page shows no empty right panel, detail line or message
 PadDiagram.set_min_width  the compact pause list's pad box is docked to the lower left corner (the margins' distance), the diagram
-                      at its drawn size, shrinking in a small window so it never meets the options box; the objectives box sits
-                      top aligned right of the left column and narrows down to 160 px
+                      at its drawn size, shrinking in a small window so it never meets the options box, and gone where its legend
+                      could not be read (COMPACT_PAD_MIN_WIDTH); the objectives box sits top aligned right of the left
+                      column and narrows down to 180 px
 ConfirmScreen         "Quit to desktop?" with No (first, focused) and Yes; B and No step back, Yes emits `confirmed`
 PauseMenu             Resume | Restart | Settings | Quit to menu | Quit to desktop; `quit_game` Callable (unset: AppQuit.request())
 ```
 
 A compact page's description (New game's briefing or scene text, Free flight's note) sits in the right box (`MenuScreen.wide_right`: it takes
-all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text stops at the window's height and scrolls (`ObjectivesPanel.set_fit_content(fit,
+all the width from the 24 px gap to the right margin), top aligned beside the options box, as tall as its text; a longer text stops at the window's height and is set smaller there (`ObjectivesPanel.set_fit_content(fit,
 max_height)`). `MenuFrame.detail_text()` still returns the page's own text for tests and the console. The options list is as tall as its buttons (its scroll container stops scrolling) unless the window cannot hold it. The UI is
 not scaled with the window (no stretch mode), so at 4K a compact menu is small at the top left, as every menu already was.
