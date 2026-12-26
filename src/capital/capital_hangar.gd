@@ -592,8 +592,18 @@ func _on_craft_destroyed(_info: HitInfo, key: int) -> void:
 		wing_losses += 1
 
 
-# The carrier died: what was aboard died with it (Q28).
+## `craft`, its own and beside the ship, is aboard: gone with it, unseen.
+func take_aboard(craft: Ship) -> void:
+	if _out.has(craft.get_instance_id()):
+		_on_docked(craft)
+
+
+# The carrier died: what was aboard died with it (Q28), and those out that can fade have no ship any more.
 func _on_hull_destroyed(_info: HitInfo) -> void:
+	if CapitalData.fades(ship.type_id):
+		var crew: Array[Combatant] = []
+		crew.assign(_out.values().map(func(entry: Dictionary) -> Combatant: return entry["combatant"]))
+		PhaseTransit.attach(ship.get_parent()).fighters.leave_alone(crew, self)
 	_clear_queues()
 	stock.clear()
 	wings.hull_lost()

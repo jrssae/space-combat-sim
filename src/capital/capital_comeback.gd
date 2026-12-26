@@ -152,6 +152,8 @@ func _return(ship: CapitalShip, fight: PackedVector3Array) -> bool:
 		brains.stay(ship)  # while it is out of play: nothing it had booked binds it any more
 	into_play(ship, Transform3D(Basis.looking_at(ahead, up), place as Vector3), velocity)
 	if fades:
+		CarrierReturn.come_in(ship, null)
+		CarrierReturn.let_launch(ship)  # its bays wait until it is whole
 		PhaseTransit.attach(world).arrive(ship)
 		return true
 	var point: JumpVortex = _points(world).open_for(world.to_universe(place as Vector3), ahead, ship.widest_m(),

@@ -276,6 +276,7 @@ func test_beaten_and_healed_it_fades_back_in_behind_the_ally_that_fights() -> vo
 	await _fly(6.0)
 	assert_eq([_transit().stage_of(cap), cap.collision_layer > 0], [-1, true], "whole again")
 	assert_false(bool(CapitalBrains.of(main.world).brain_state(cap)["leaving"]), "and in the fight")
+	assert_false(cap.hangar.jumping, "and its hangar may launch")
 
 
 func test_the_console_fades_the_ship_in_focus() -> void:

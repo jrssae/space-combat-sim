@@ -8,6 +8,7 @@ extends Node
 ##   the latest after `retreat_most_s`; with none near, at once. A ship in shock waits for its end.
 ## - **The fade** takes `out_s` and cannot be stopped. The ship holds its fire from the first ripple. It can be hit until its phase is
 ##   down to `covered_phase`: from there on no shot, ram or sensor finds it. At `gone_phase` it leaves play.
+## - **Its fighters** (`PhaseFighters`) form up as it leaves; those near it as the fade begins fade with it.
 ## - **Arriving** (`arrive`) is the same backwards: nothing touches it until its phase is up to `covered_phase`, and it fires once it is whole.
 
 const NODE_NAME: StringName = &"PhaseTransit"
@@ -22,6 +23,8 @@ const STAGE_NAMES: Array[String] = ["getting away", "fading out", "fading in"]
 ## Ships that faded out and in so far (readouts).
 var left: int = 0
 var arrived: int = 0
+## Those that fade with their ship, and those left without one.
+var fighters: PhaseFighters = PhaseFighters.new()
 
 var _moves: Dictionary[Variant, Dictionary] = {}
 
@@ -39,6 +42,10 @@ static func attach(world: Node) -> PhaseTransit:
 	return found
 
 
+func _init() -> void:
+	add_child(fighters)
+
+
 ## `ship` leaves: `on_gone(ship)` runs as it is gone. It gives up before the fade when `still(ship)` says no, and `on_stay(ship)` runs.
 ## One that still fades in leaves once it is here.
 func leave(ship: CapitalShip, on_gone: Callable, still: Callable = Callable(), on_stay: Callable = Callable()) -> void:
@@ -46,6 +53,7 @@ func leave(ship: CapitalShip, on_gone: Callable, still: Callable = Callable(), o
 		_moves[ship]["then"] = leave.bind(ship, on_gone, still, on_stay)
 	elif not _moves.has(ship):
 		_begin(ship, Stage.RETREAT, {"on_gone": on_gone, "still": still, "on_stay": on_stay})
+		fighters.call_up(ship)
 
 
 ## `ship` stays after all: false, and nothing changed, once it fades.
@@ -124,6 +132,7 @@ func _physics_process(delta: float) -> void:
 		if not is_instance_valid(ship):
 			_moves.erase(ship)
 		elif JumpCapability.is_destroyed(ship as Node) or (ship as CapitalShip).is_hulk():
+			fighters.stay(ship as CapitalShip)
 			_finish(ship as CapitalShip)
 		else:
 			_step(ship as CapitalShip, _moves[ship], delta)
@@ -144,12 +153,14 @@ func _step(ship: CapitalShip, move: Dictionary, delta: float) -> void:
 				move["stage"] = Stage.OUT
 				move["s"] = 0.0
 				_hold_fire(ship, true)
+				fighters.go_with(ship)
 		Stage.OUT:
 			var share: float = clampf(float(move["s"]) / _rule("out_s"), 0.0, 1.0)
 			_show(ship, lerpf(1.0, gone_phase, share))
 			if share >= 1.0:
 				var on_gone: Callable = move["on_gone"]
 				left += 1
+				fighters.through(ship)
 				_finish(ship, false)
 				on_gone.call(ship)
 		Stage.IN:
@@ -193,6 +204,7 @@ func _show(ship: CapitalShip, phase: float) -> void:
 		if is_instance_valid(node):
 			ShadowSkinMaterial.set_phase(node as MeshInstance3D, phase)
 	_cover(ship, phase < _rule("covered_phase"))
+	fighters.show_with(ship, phase, is_covered(ship))
 
 
 # Out of reach of shots, rams and sensors, or back in it.

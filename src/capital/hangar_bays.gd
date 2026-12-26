@@ -378,10 +378,13 @@ func _bay_busy(bay: String) -> bool:
 	return false
 
 
-## Whether nobody leaves or enters now, visitors neither: the ship is about to fire the gun that takes all of its power, or has none
-## yet after it. Who is in the mouth already flies on.
+## Whether nobody leaves or enters now, visitors neither: the ship fades in or out, or is about to fire the gun that takes all of its
+## power, or has none yet after it. Who is in the mouth already flies on.
 func held_back() -> bool:
 	var gun: MainGun = MainGun.of(ship)
+	var fades: PhaseTransit = PhaseTransit.of(ship.get_parent())
+	if fades != null and fades.stage_of(ship) > PhaseTransit.Stage.RETREAT:
+		return true
 	return ship.in_shock or (gun != null and gun.is_firing())
 
 

@@ -138,13 +138,17 @@
   }
  },
  "phase_transit": {
-  "_doc": "How a hull whose loadout says jump: shimmer comes and goes (PhaseTransit): it fades, with no jump point. It leaves once it moves away from the nearest hostile capital at away_mps, at the latest retreat_most_s after it began; the fade takes out_s (in_s to arrive), down to gone_phase, where it leaves play. Below covered_phase nothing hits or finds it; it fires only while whole.",
+  "_doc": "How a hull whose loadout says jump: shimmer comes and goes (PhaseTransit): it fades, with no jump point. It leaves once it moves away from the nearest hostile capital at away_mps, at the latest retreat_most_s after it began; the fade takes out_s (in_s to arrive), down to gone_phase, where it leaves play. Below covered_phase nothing hits or finds it; it fires only while whole. Its fighters within fighters_near_m of it as the fade begins fade with it. The types in fighters, left without a ship, fade alone once no enemy that can fight has been within alone_foe_m for alone_calm_s (PhaseFighters).",
   "away_mps": 40.0,
   "retreat_most_s": 25.0,
   "out_s": 3.0,
   "in_s": 3.0,
   "covered_phase": 0.5,
-  "gone_phase": 0.15
+  "gone_phase": 0.15,
+  "fighters": ["shadow_fighter"],
+  "fighters_near_m": 1500.0,
+  "alone_foe_m": 10000.0,
+  "alone_calm_s": 10.0
  },
  "poses": {
   "_doc": "A capital's parts with two poses (CapitalPoses): open, and closed while it fights or a craft docks with it. calm_s: how long after the last sign of a fight they open again, s. still_mps: a ship that flies closed (a mining ship) opens, when ordered to, once it is slower than this, m/s.",

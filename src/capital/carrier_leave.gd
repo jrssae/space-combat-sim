@@ -280,7 +280,7 @@ func _follow_now(c: Combatant, lane: Vector2, point: JumpVortex, jumps: CarrierJ
 		return
 	_drawn_to(c, frame * Vector3(lane.x, lane.y, point.fit.depth_m))
 	BehaviourFollowPath.attach(WingBriefing.pilot_of(c), _way_in(point, lane, frame.affine_inverse() * ship.global_position))
-	jumps.send_through_point(ship, point, func(_body: Node3D) -> void: _through(ship),
+	jumps.send_through_point(ship, point, func(_body: Node3D) -> void: through(ship),
 			{"on_stay": func(_body: Node3D) -> void: _stays(ship), "until_s": shut_s})
 
 
@@ -340,8 +340,14 @@ func follow_gate(gate: Jumpgate, ticket: TrafficTicket) -> void:
 	for i: int in going.size():
 		ships.append(going[i].ship)
 		per_ship.append({"lane": lanes[i]})
-	gate.traffic.join(ticket, ships, func(body: Node3D) -> void: _through(body as Ship),
+	gate.traffic.join(ticket, ships, func(body: Node3D) -> void: through(body as Ship),
 			{"on_stay": func(body: Node3D) -> void: _stays(body as Ship), "per_ship": per_ship})
+
+
+## The ship fades out: those `near` it go along, the others stay now. Returns those that go, each to be put `through` with it.
+func fade(near: Array[Combatant]) -> Array[Combatant]:
+	_going(crew().filter(func(c: Combatant) -> bool: return not near.has(c)), Vector3.ZERO, -1.0)
+	return _going(near, Vector3.ZERO, INF)
 
 
 ## What the console shows of it.
@@ -500,7 +506,7 @@ func _lanes_in(going: Array[Combatant], frame: Transform3D, radius_m: float) -> 
 	return lanes(at, MOUTH_SHARE * radius_m)
 
 
-func _through(ship: Ship) -> void:
+func through(ship: Ship) -> void:
 	followed += 1
 	crossed.emit(ship, true)
 	_solid(ship)
