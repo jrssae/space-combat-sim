@@ -3,7 +3,7 @@
 # a task that shrinks a file under its limit removes the row; a task that must grow one before its split raises the row with a reason.
 CLAUDE.md 2035 tokens # the maintainer's fan-model rule in "What this is", worded by them (M10-T148, 2026-12-16)
 docs/assets-capital/shared.md 16858 tokens
-docs/milestones/m10/decisions.md 46148 tokens # T127 moved M10's Q table here verbatim from the milestone file; each new answer raises this row (2026-12-14)
+docs/milestones/m10/decisions.md 46260 tokens # T127 moved M10's Q table here verbatim from the milestone file; each new answer raises this row (2026-12-14)
 docs/research-notes.md 18525 tokens
 docs/research/wing-level-ai.md 10183 tokens
 docs/roadmap.md 12231 tokens # shrink-only (AC6); the mission descriptions moved to docs/campaign/, a row per mission stays (2026-12-23)
