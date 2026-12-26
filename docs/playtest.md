@@ -321,19 +321,19 @@ work that is not merged yet.
 
 1. Fly along each row, close. Each ship stands at its beacon. <!-- place: T240 -->
 2. Fly off to 15 km and come back, looking at the Omega, the Asimov liner and the Drakh carrier: no jump in shape, no sparkle or white light at the
-   seams. *Later: the seams.* <!-- place: T238 -->
-3. Omega, Nova, Warlock from their dark side: the lamps light the names. *Later.* <!-- place: T239 -->
+   seams.
+3. Omega, Nova, Warlock from their dark side: the lamps light the names.
 4. The ships whose last look you have not seen in play: the Hyperion in shade, the worn mining transport, the raider fighter's softer patches,
    the Thunderbolt, the Vorlon transport and heavy cruiser, the Shadow scout.
 
 **2. Babylon 5 and the gate (Free flight, Starfury; 25 minutes)**
 
-5. Launch, then look back: the bay doors do not flicker. The notice counts down to your controls. *Later: the notice.* <!-- place: T244 -->
+5. Launch, then look back: the bay doors do not flicker. The notice counts down to your controls.
 6. The radar: friends blue circles, enemies red diamonds, others amber, the station a rectangle that grows as you come near.
 7. Hold the target button and step through the menus with the stick and with the wheel. It wraps round and never sticks.
 8. Jump through the gate and back. You go through the middle, come out fast and slow down by yourself; the pictures of the jump look right.
    *Later: the middle and the speed.* <!-- place: T241 -->
-9. Dock and launch again. Traffic waits its turn, nobody rams, shuttles come and go. *Later: the convoy.* <!-- place: T245 -->
+9. Dock and launch again. Traffic waits its turn, nobody rams, shuttles come and go.
 10. Test scenarios, Liner docking: a shuttle docks with the liner.
 
 **3. A big battle from a fighter (Fleet sandbox, 8 km; 25 minutes)**
@@ -351,19 +351,20 @@ work that is not merged yet.
     destroyed it leaves no wreck.
 18. `encounters force capital black_ship` in free flight: White Stars fight it, and the fight reads well.
 
-**5. Flying the big ones (Free flight, Ship; 40 minutes)** <!-- place: T242, T243, T244 -->
+**5. Flying the big ones (Free flight, Ship; 40 minutes)** <!-- place: T242 -->
 
 19. Omega: turn, stop, fire each weapon mode. Comms menu, Your ship: turret orders, launch and recall a wing, open your own jump point, fly through.
     *Later: turning by size.*
 20. Victory: the big gun, then a minute without power. White Star: hold its beam on a target.
-21. Vorchan and G'Quan: lay mines. *Later: the G'Quan drops them astern.*
+21. Vorchan and G'Quan: lay mines. The G'Quan drops hers astern.
 22. Battlecrab: hold and swing the beam; shoot into an enemy's jump point with the collapser mode.
 23. Vorlon heavy cruiser: a tap fires, a hold shields.
-24. The camera sits right on each. *Later: one rule for all sizes.*
+24. The camera sits right on each. Every ship fills about the same share of the screen.
 
 **6. Free flight, just playing (20 minutes)**
 
-25. Leave everything on. A warship comes by after 4 to 6 minutes, by itself, and leaves by itself. *Later: six new encounters.* <!-- place: T245 -->
+25. Leave everything on. A warship comes by after 4 to 6 minutes, by itself, and leaves by itself. `encounters force capital <id>` starts one of the
+    six new ones: `limping_in`, `narn_centauri`, `drazi_check`, `liner_escort`, `vorlon_passage`, `false_distress`.
 26. Watch a raid on a freighter: raiders shoot at those who shoot at them, then at the engines, and steal instead of destroying. *Later.* <!-- place: T237 -->
 
 **7. Sounds and balance, when they are ready**
