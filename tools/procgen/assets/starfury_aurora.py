@@ -675,6 +675,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
         chunks=cuts,
         grid=False,
         detail_levels=DETAIL_LEVELS,
+        backs=True,
     )
     if render_triangles > 0:
         mesh_entry["render_triangles"] = render_triangles

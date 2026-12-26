@@ -39,6 +39,7 @@ from .geometry import Material, Mesh
 from .glb import GlbPrimitive, read_glb, write_glb
 from .image import read_png, write_png
 from .isosurface import extract
+from .open_skin import seen_behind
 from .raster import dilate, rasterize
 from .textured_mesh import DRIVE_SURFACE, MAP_KEYS, import_sidecar
 from .uv_atlas import Chart, Packed, charts_of, pack
@@ -100,7 +101,8 @@ class FarCare:
     ``kept`` are boxes whose faces are laid over the skin as they are, and ``marks`` the hull's marks and their atlas to paint in (``FarLevel``), both in the
     piece's frame. ``smooth`` shades and paints it from the hull's own surface (``far_smooth``) and draws it with the hull's own shader, for
     a level that is several hundred pixels long when it takes over. ``hollow`` takes the inside of a hull with open ends as solid
-    (``far_hollow``)."""
+    (``far_hollow``). ``backs`` draws the faces an eye outside sees from behind on their other side too, for a hull of thin sheets, where the
+    thinning tears a sheet's two sides apart."""
 
     hold_tips: bool = False
     by_area: bool = False
@@ -110,6 +112,7 @@ class FarCare:
     marks: tuple[Sequence[Mapping[str, Any]], Mapping[str, Any]] | None = None
     smooth: bool = False
     hollow: bool = False
+    backs: bool = False
 
 
 def far_triangles(ship_class: str) -> int:
@@ -160,6 +163,28 @@ def read_piece(path: Path, surfaces: Sequence[Mapping[str, Any]]) -> tuple[np.nd
     if not corners:
         raise ValueError(f"{path.name}: no triangles")
     return np.concatenate(corners), np.concatenate(uvs), np.concatenate(owner)
+
+
+def without_backs(corners: np.ndarray, uvs: np.ndarray, owner: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A piece's faces without the backs its sheets were given (``textured_mesh``): a face that lies on an earlier one, turned, with the
+    same texels. With both sides sampled at one spot, a sheet has no inside and no outside, and the far skin comes out torn."""
+    whole = np.concatenate([corners, uvs], axis=2)
+    first = np.lexsort(whole.reshape(-1, 5).T[::-1])
+    rank = np.empty(3 * len(whole), dtype=np.int64)
+    ordered = whole.reshape(-1, 5)[first]
+    rank[first] = np.concatenate([[0], np.cumsum((ordered[1:] != ordered[:-1]).any(axis=1))])
+    rank = rank.reshape(-1, 3)  # one number for each corner with its texel
+
+    def turned_to_least(ids: np.ndarray) -> np.ndarray:
+        return np.take_along_axis(ids, (ids.argmin(axis=1)[:, None] + np.arange(3)) % 3, axis=1)
+
+    ways = np.concatenate([turned_to_least(rank), turned_to_least(rank[:, ::-1])])
+    _, same = np.unique(ways, axis=0, return_inverse=True)
+    own, other = same.reshape(2, -1)
+    earliest = np.full(int(same.max()) + 1, len(rank))
+    np.minimum.at(earliest, own, np.arange(len(rank)))
+    keep = earliest[other] >= np.arange(len(rank))
+    return corners[keep], uvs[keep], owner[keep]
 
 
 def sample(corners: np.ndarray, uvs: np.ndarray, owner: np.ndarray, spacing: float, by_area: bool = False) -> Samples:
@@ -589,6 +614,8 @@ def far_shape(out_dir: Path, entry: Mapping[str, Any], triangles: int, from_m: f
     if entry.get("interior_file"):  # the bays' halls, kept apart for their light (M10-T72), are part of the shape
         inner = read_piece(out_dir / str(entry["interior_file"]), surfaces)
         corners, uvs, owner = (np.concatenate([a, b]) for a, b in zip((corners, uvs, owner), inner, strict=True))
+    if entry.get("backs"):
+        corners, uvs, owner = without_backs(corners, uvs, owner)
     cell = float(length_m) / cells
     samples = sample(corners, uvs, owner, cell / SAMPLES_PER_CELL, care.by_area)
     if care.prepare is not None:
@@ -679,6 +706,10 @@ def paint_far(out_dir: Path, entry: Mapping[str, Any], shape: Shape, from_m: flo
 
     opaque = next((s for s in surfaces if not s.get("blend", False)), surfaces[0])
     on_drive = np.zeros(len(faces), dtype=bool) if drive is None else drive_faces(faces, buffers.part.reshape(-1)[texels], baked[DRIVE_SURFACE])
+    if care.backs:
+        behind = np.flatnonzero(seen_behind(corner_pos))
+        corner_pos, uv01 = (np.concatenate([v, v[behind, ::-1]]) for v in (corner_pos, uv01))
+        corner_normals, on_drive = np.concatenate([corner_normals, -corner_normals[behind, ::-1]]), np.concatenate([on_drive, on_drive[behind]])
     drawn = [(opaque, ~on_drive)] + ([(surfaces[drive], on_drive)] if on_drive.any() else [])
     primitives = [GlbPrimitive(corner_pos[mine].reshape(-1, 3), corner_normals[mine].reshape(-1, 3), uv01[mine].reshape(-1, 2),
                                np.arange(int(mine.sum()) * 3), str(surface["name"])) for surface, mine in drawn]
@@ -687,8 +718,8 @@ def paint_far(out_dir: Path, entry: Mapping[str, Any], shape: Shape, from_m: flo
     lo, hi = vertices.min(axis=0), vertices.max(axis=0)
     lod = {
         "file": f"{stem}.glb",
-        "triangles": int(len(faces)),
-        "vertices": int(len(faces) * 3),
+        "triangles": int(len(corner_pos)),
+        "vertices": int(len(corner_pos) * 3),
         "from_m": round(float(from_m), 1),
         "margin_m": round(float(from_m) * FAR_MARGIN_SHARE, 1),
         "aabb_min": [round(float(x), 5) for x in lo],
@@ -717,8 +748,8 @@ def _packed(charts: list[Chart], area: float, atlas_px: int, largest: int) -> Pa
 
 
 def piece_shares(entries: Mapping[str, Mapping[str, Any]], total: int) -> dict[str, int]:
-    """The far triangles of each piece: the total split by the pieces' full triangles, each at least ``MIN_PIECE_TRIANGLES``."""
-    full = {name: max(int(e["mesh"]["triangles"]), 1) for name, e in entries.items()}
+    """The far triangles of each piece: the total split by the pieces' full triangles, less the backs, each at least ``MIN_PIECE_TRIANGLES``."""
+    full = {name: max(int(e["mesh"]["triangles"]) - int(e["mesh"].get("backs", 0)), 1) for name, e in entries.items()}
     whole = float(sum(full.values()))
     return {name: max(MIN_PIECE_TRIANGLES, int(round(total * n / whole))) for name, n in full.items()}
 

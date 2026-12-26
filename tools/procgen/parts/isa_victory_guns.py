@@ -20,7 +20,7 @@ from typing import NamedTuple
 import numpy as np
 
 from ..core import collision as col
-from ..core import crossing, stl_clean
+from ..core import crossing, open_skin, shell_close, stl_clean
 from ..core.curved_refine import skinned
 from ..core.decimate import decimate
 from ..core.geometry import Mesh, rotation_x
@@ -99,6 +99,13 @@ def _joints() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return SCALE * foot, SCALE * knee, SCALE * (knee + LONG * np.array([0.0, np.sin(a), -np.cos(a)]))
 
 
+def _turned_out(points: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    """A shell's faces looking out of it: the files hold several shells wound inside out."""
+    faces = shell_close.turned_alike(points, faces)
+    t = points[faces] - points.mean(axis=0)
+    return faces[:, ::-1] if np.einsum("ij,ij->", t[:, 0], np.cross(t[:, 1], t[:, 2])) < 0.0 else faces
+
+
 @functools.lru_cache(maxsize=1)
 def _parts() -> dict[str, np.ndarray]:
     """Each file's thinned shells with normals, (n, 3, 6), stood in the turret's frame with the gun up and level, m."""
@@ -132,10 +139,15 @@ def _parts() -> dict[str, np.ndarray]:
         for k in range(int(label.max()) + 1):
             shell = t[label == k]
             v, f = stl_clean.welded(shell, 1e-4)
+            f = _turned_out(v, f)
             want = max(16, round(KEEP[name] * len(shell) / len(t)))
             v, f = decimate(v, f, want) if len(f) > want else (v, f)
             thin.append(np.concatenate(skinned(v[f], 38.0, by_area=True).corners(), axis=2))
         out[name] = np.concatenate(thin)
+        back = open_skin.seen_behind(out[name][..., :3])
+        if name == "foot":  # its open side is shut by the skirt under it, all but the rim that stands out past the skirt
+            back &= hypot(out[name][..., 0], out[name][..., 2]).max(axis=1) > SKIRT_M[0]
+        out[name] = np.concatenate([out[name], out[name][back][:, ::-1] * np.array([1.0, 1.0, 1.0, -1.0, -1.0, -1.0])])
     return out
 
 

@@ -30,6 +30,11 @@ class ShellCloseTests(unittest.TestCase):
         self.assertEqual(len(closed), len(whole), "two faces fill a square hole")
         self.assertAlmostEqual(abs(volume(closed)), 1.0, places=6)
         self.assertEqual(len({tuple(np.round(p, 6)) for p in closed.reshape(-1, 3)}), 8, "no corner of its own")
+        mixed = np.concatenate([whole[:4], whole[4:6][:, ::-1], whole[6:]])
+        for name, given in {"inside out": opened[:, ::-1], "one side wound against the rest": mixed}.items():
+            mended = shell_close.closed(given)
+            self.assertEqual((len(mended), shell_close.open_edges(mended)), (len(whole), 0), name)
+            self.assertAlmostEqual(volume(mended - 0.5), 1.0, places=6, msg=f"{name}: it looks out all round")
 
 
 class SunhawkBuildTests(HawkBuildChecks, unittest.TestCase):

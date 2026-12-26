@@ -22,15 +22,15 @@ stern, so most of its code is shared: `parts/drazi_hawk_{source,hull}.py` serve 
 | Cowl | z 249 to 350, half width 22.4, over the gravity drive; sixteen sunken windows in four rows, four strips along it |
 
 - **Sections:** the Sunhawk's twelve, with its shares of the hull points. No bay, cradle, port, jump point or bridge view (Q237, Q253).
-- **Changed in the model:** every shell is closed (`core/shell_close.py`) and the dense ones are thinned; the cowl and the canopy keep every
+- **Changed in the model:** every shell is closed (`core/shell_close.py`; a gun pod's plate wound the wrong way is turned) and the dense ones are thinned; the cowl and the canopy keep every
   face, for the frames of their windows. The starboard pods and wing are mirrored to port.
 - **The windows** (`drazi_warbird_hull.windows`, on `parts/panes.py`): the sixteen floors, 1.4 m deep in the cowl, are a module of their own in
   the `drive` material, so only they glow.
 
 ## Budgets
 
-51 120 triangles (class 60 000) in one 4096 px atlas (0.155 m a texel), 53.3 MB of textures (13.3 MB in the low set). The far mesh has 1 800
-triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they cover 99.1 % of the skin.
+51 156 triangles (class 60 000) in one 4096 px atlas (0.153 m a texel), 53.3 MB of textures (13.3 MB in the low set). The far mesh has 1 800
+triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they cover 99.0 % of the skin.
 
 ## Paint
 

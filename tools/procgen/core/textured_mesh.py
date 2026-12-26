@@ -21,6 +21,7 @@ from ..styles import Style
 from .geometry import Material, Mesh
 from .glb import GlbJoint, GlbPrimitive, fine_colors, write_glb
 from .color import linear_to_srgb, srgb_to_linear
+from .open_skin import seen_behind
 from .image import resident_sidecar, streamed_sidecar, write_png
 from .chunks import ChunkCut, chunk_mesh_name
 from .sections import DriveFaces, SectionCut, write_sections
@@ -310,6 +311,27 @@ def manifest_section(asset_id: str, parts: Sequence[TexturedPart], packed: Packe
     }
 
 
+def _with_backs(packed: PackedParts) -> PackedParts:
+    """The parts with a back on every face an eye outside sees from behind (``core/open_skin``), for a source model whose sheets are
+    single or whose hollow parts stand open. A back wears its face's own texels, so the maps stay as they are."""
+    mesh = packed.mesh
+    glass = np.array([m.transmittance for m in mesh.materials], dtype=float)[mesh.face_material] > 0.0
+    behind = np.flatnonzero(seen_behind(mesh.vertices[mesh.faces], glass) & ~glass)
+    if not len(behind):
+        return packed
+    corner, new = np.unique(mesh.faces[behind], return_inverse=True)
+    normals = mesh.vertex_normals()
+    again = lambda values: np.concatenate([values, values[behind]])  # noqa: E731
+    turned = lambda values, own: np.concatenate([values, own[:, ::-1]])  # noqa: E731
+    whole = dataclasses.replace(
+        mesh, vertices=np.concatenate([mesh.vertices, mesh.vertices[corner]]), vertex_normal=np.concatenate([normals, -normals[corner]]),
+        faces=turned(mesh.faces, len(mesh.vertices) + new.reshape(-1, 3)), face_material=again(mesh.face_material), face_chart=again(mesh.face_chart),
+        face_uv=turned(mesh.face_uv, mesh.face_uv[behind]))
+    return dataclasses.replace(
+        packed, mesh=whole, face_part=again(packed.face_part), face_uv01=turned(packed.face_uv01, packed.face_uv01[behind]), face_chart=again(packed.face_chart),
+        vertex_zone=np.concatenate([packed.vertex_zone, packed.vertex_zone[corner]]), face_own=again(packed.face_own))
+
+
 def _drawn_mean(packed: PackedParts, own: np.ndarray, copies: np.ndarray) -> np.ndarray:
     """The drawn surface's mean color: the hull's own and its standard pieces' by their areas."""
     areas = packed.mesh.face_areas()
@@ -334,7 +356,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         livery_scheme: Scheme = STARFURY, whole_interior: bool = False, standard: StandardPaint | None = None,
                         open_volume: Callable[[np.ndarray], np.ndarray] | None = None, solid: Callable[[np.ndarray], np.ndarray] | None = None,
                         livery_stripe: Sequence[float] | None = None,
-                        streamed: bool = True) -> tuple[list[Path], dict[str, Any]]:
+                        streamed: bool = True, backs: bool = False) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
     ``paintable`` material names the hull takes wing liveries (M4-T30b): the vertices carry their parts' zones, the albedo's alpha
     says where paint may go, and the digit atlas and the ``livery`` section (``livery_scheme``'s table) are written too. With ``fine_mesh`` the parts are a
@@ -356,7 +378,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     sections stay unskinned. ``standard`` is the paint of a standard piece some of the parts are copies of. Without
     ``streamed`` the maps are on the card whole from the start, for a mesh that must be sharp in the first frame it shows.
     ``livery_stripe`` is the color (linear) of the hull's ``livery`` coats: the albedo's alpha is then their mask, and a wing
-    recolors them instead of painting over the hull."""
+    recolors them instead of painting over the hull. ``backs`` draws the faces an eye outside sees from behind from both sides."""
     out_dir = Path(out_dir)
     if standard is not None and (standard.atlas_px != atlas_px or occlusion or normal_scale != 1 or paintable or style.extra.get("crease_band_m")):
         raise ValueError(f"{asset_id}: a standard piece's paint fits a plain hull's maps on an atlas of its own size only")
@@ -378,6 +400,10 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     if standard is not None:
         maps = standard.stamp(maps)
         maps["mean_albedo"] = _drawn_mean(packed, maps["mean_albedo"], standard.mean_albedo)
+    fronts = mesh.face_count
+    if backs:
+        packed = _with_backs(packed)
+        mesh = packed.mesh
     if any(not 0 <= p.joint < max(len(joints), 1) for p in parts):
         raise ValueError(f"{asset_id}: a part names a joint the skin does not have")
     inside = None if interior is None else np.asarray(interior(mesh.face_centroids(), mesh.face_normals()), dtype=bool)
@@ -418,6 +444,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         sidecar.write_text(import_sidecar(key, key in high_quality_keys, streamed), encoding="utf-8", newline="\n")
         paths.append(sidecar)
     section = manifest_section(asset_id, parts, packed, [*primitives, *inner_doors], maps, atlas, standard)
+    if mesh.face_count > fronts:
+        section["backs"] = int(mesh.face_count - fronts)  # how many of the triangles are a sheet's other side; a far mesh is cut without them
     if "band" in maps:  # the crease band's field (M10-T68's v5.1): the hull shader cuts the band from it, so its opaque surface names it
         band = out_dir / f"{asset_id}_band.png"
         paths.append(write_png(band, np.repeat(maps["band"][..., None], 3, axis=-1) * np.array([1, 0, 0], dtype=np.uint8)))

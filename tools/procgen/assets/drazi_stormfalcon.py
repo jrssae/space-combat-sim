@@ -45,7 +45,7 @@ SECTIONS = (
 )
 JUMP_POINT = cap.JumpPoint(ahead_m=1250.0)  # its own opens this far ahead of the bow
 BRIDGE = (0.0, 104.0, 520.0)  # over the waist's well: the game's stand-in for a bridge camera; the model shows no bridge
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, high_quality_color=True),)
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, high_quality_color=True, backs=True),)
 COLLISION = col.Budget(max_shapes=64, max_excess_m=2.5)
 
 

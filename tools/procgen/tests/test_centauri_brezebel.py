@@ -40,7 +40,7 @@ PILOT_TERMS = {
     "yaw_left", "yaw_right", "roll_left", "roll_right",
 }  # fmt: skip
 SYM_TOL = 1e-6
-TRIANGLE_BUDGET = CLASS_BUDGETS["small_craft"].triangles  # 20 372 as built; the importer adds the levels of detail
+TRIANGLE_BUDGET = CLASS_BUDGETS["small_craft"].triangles  # 20 766 as built; the importer adds the levels of detail
 TURRET_TRIANGLE_BUDGET = 5_000
 TEXEL_MAX_M = 0.065  # the hull at the default 2 048 px atlas, rebuilt from its reference's shells (M10-T97): far more skin
 

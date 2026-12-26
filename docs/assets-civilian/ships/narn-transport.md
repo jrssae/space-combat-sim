@@ -59,7 +59,7 @@ materials (`fz_cockpit_*`) with its light baked the same way.
 | L / W / H against the reference | 1.000 / 1.000 / 0.997 | 1.000 / 1.000 / 1.000 |
 | Section planes at 0.90 (`SECTION_PLANES`, 94; extra cuts at the fins' and vanes' thin profiles, the crown, the grilles) | 56 of 94 | 94 of 94 (lowest 0.94, the grilles); each within 0.05 of the unthinned table (the vanes 0.041 lower) |
 | Per-piece fill (18 shells of 0.3 m+) | 15 | 18 (lowest 0.97) |
-| Triangles drawn | 5 692 | 3 534 (the bells 24 sides, 3 steps; 9 774 before the reduction pass) |
+| Triangles drawn | 5 692 | 3 546 (the bells 24 sides, 3 steps; 9 774 before the reduction pass) |
 | Texel, atlas fill | 7.1 cm, 0.66 | 7.4 cm, 0.70 |
 | Hit volumes | | 88 (every visible sample inside, mirror symmetric) |
 | One hull / flicker / bleed (LOD0) | - | none / none / none |

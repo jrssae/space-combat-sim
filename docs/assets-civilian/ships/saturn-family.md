@@ -134,8 +134,8 @@ the GPU shots loaded and unloaded; the review's in `review/`).
 
 ## M5-T27 baseline mesh and texture budget (historical)
 
-These are the pre-rebuild counts and caps. M10-T97 supersedes them: the current hull counts are 23,830 / 22,446 / 33,626 /
-31,374 / 20,200 triangles for the Saturn 4 transport, Saturn 4 tanker, Saturn 8 transport, Saturn 8 tanker and Saturn 3
+These are the pre-rebuild counts and caps. M10-T97 supersedes them: the current hull counts are 23,902 / 22,518 / 33,687 /
+31,435 / 20,272 triangles for the Saturn 4 transport, Saturn 4 tanker, Saturn 8 transport, Saturn 8 tanker and Saturn 3
 respectively. The cruiser cap is 60,000 triangles, and `TEXEL_MAX_M` is 0.1 m.
 
 | Hull | Length | Triangles | Texel | Atlas fill | Turret triangles |

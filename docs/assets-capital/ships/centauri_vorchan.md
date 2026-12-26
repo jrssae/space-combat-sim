@@ -21,9 +21,9 @@ are in `docs/milestones/m10/T26.md`, the shape in `docs/design-references.md` ("
 | | Vorchan | Vorchan II |
 |---|---|---|
 | Length, span, height | 303.9, 392.4, 253.6 m | 607.9, 784.7, 507.2 m |
-| Triangles (cruiser budget 60 000) | 55 253 | the same |
-| Far mesh | 5 898 triangles, 512 px, from 2.4 km | the same triangles, 1 024 px, from 4.8 km |
-| Atlas | 4 096 px, 25.0 cm a texel, 59 % filled | 50.1 cm a texel |
+| Triangles (cruiser budget 60 000) | 55 673 | the same |
+| Far mesh | 6 746 triangles, the thin wings' backs among them, 512 px, from 2.4 km | the same triangles, 1 024 px, from 4.8 km |
+| Atlas | 4 096 px, 25.2 cm a texel, 59 % filled | 50.5 cm a texel |
 | Textures, high and low set | 56 and 16 MB | the same |
 | Collision shapes | 124 | the same |
 | Build | about 20 minutes on the older development machine, two at once; over a third of it is the collision check | the same |
@@ -37,7 +37,8 @@ The hull is one piece with no flicker or bleed by its own test.
 ### What is drawn and how
 
 The model has 2 683 shells and 350 000 triangles. The wing, its frame, the fins, the beak and the humps are its own faces, thinned.
-Every other shell is drawn again from its measures as the turned or simple shape it is. Left out: shells nobody can see, bolts under
+Every other shell is drawn again from its measures as the turned or simple shape it is. The liner between a wing's two skins
+shows through the slots, a small share of a large shell: only that share is drawn (`source.drawn`). Left out: shells nobody can see, bolts under
 0.8 m, hair-thin wires and slats. Added: the ring each turret stands on (the model leaves it a hand's breadth off the hull), and
 the louvers across the engines, of which the model shows only the end lugs. The lattice over the pods' lit strips is painted, so it
 fades with distance.

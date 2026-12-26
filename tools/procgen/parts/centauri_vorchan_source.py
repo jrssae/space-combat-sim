@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..core import stl_clean
+from ..core import open_skin, stl_clean
 from ..core.context import REPO_ROOT
 from ..core.decimate import decimate
 from . import centauri_vorchan_fittings as fittings
@@ -28,8 +28,9 @@ MODEL_FILE = REPO_ROOT / "assets" / "source" / "centauri_vorchan" / "Centauri_Vo
 DATA = Path(__file__).with_name("centauri_vorchan_data") / "shells.json"
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"  # how a file Git LFS has not fetched begins
 # The big shells' faces by part name: the curved edges that are the silhouette. Every other shell is drawn again from its measures
-# (``centauri_vorchan_fittings``).
-FACES = {"wing": 3900, "wing_frame": 1500, "fin": 1500, "fin_rim": 480, "beak": 3400, "hump": 480}
+# (``centauri_vorchan_fittings``). The wing's floor between its skins is light enough to keep all of its own.
+FACES = {"wing": 3900, "wing_frame": 1500, "fin": 1500, "fin_rim": 480, "beak": 3400, "hump": 480, "wing_floor": 800}
+FLOOR_PX_M = 0.2  # how finely the wing's floor is searched for what shows through the slots: only that is drawn
 TURNED = ("gun_barrel", "turret_barrel")  # the guns' barrels, turned in ``centauri_vorchan_hull`` instead
 WIDER = (0.06, 0.12, 0.2, 0.3)  # the gaps (m) tried on a shell that will not thin
 OVER = 1.15  # how far over its count a shell may stay
@@ -162,6 +163,10 @@ def drawn() -> list[np.ndarray]:
             out.append(np.concatenate([shapes.drawn(entry, tris, (low[1], high[1])), fittings.grid_bars(tris)]))
         else:
             out.append(shapes.drawn(entry, tris, (low[1], high[1])))
+    whole = [t for e, tris in zip(entries(), out, strict=True) for t in ([tris, mirrored(tris)] if e["side"] == "r" else [tris])]
+    floor = next(k for k, e in enumerate(entries()) if e["name"] == "wing_floor")
+    skin = np.concatenate([out[floor], *whole])
+    out[floor] = out[floor][open_skin.in_sight(skin, np.arange(len(skin)) < len(out[floor]), FLOOR_PX_M)[: len(out[floor])]]
     return out
 
 

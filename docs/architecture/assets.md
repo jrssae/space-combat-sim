@@ -59,7 +59,7 @@ Output contract: each asset writes to `assets/generated/<asset_id>/` (gitignored
  "files": {"obj": "starfury_aurora.obj", "mesh": "starfury_aurora.glb", "cockpit_mesh": "cockpit_interior.obj",
            "hardpoints": "hardpoints.json"},
  "dimensions_m": {...}, "chunks": ["cabin", "arm_ur", ...],
- "mesh": {"file": "starfury_aurora.glb", "triangles": 34732, "vertices": ..., "aabb_min": [...], "aabb_max": [...],
+ "mesh": {"file": "starfury_aurora.glb", "triangles": 34738, "vertices": ..., "aabb_min": [...], "aabb_max": [...],
           "texel_m": ..., "atlas_px": 2048, "atlas_fill": ..., "mean_albedo": [...], "map_px": {...},
           "surfaces": [{"name": "hull", "blend": false, "albedo": "starfury_aurora_albedo.png", "normal": ..., "orm": ...,
                         "emissive": ..., "transmittance": 0.0, "emissive_strength": ..., "detail": ...}, {"name": "glass", ...}],

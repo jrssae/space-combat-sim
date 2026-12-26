@@ -67,7 +67,7 @@ BRIDGE = (0.0, -190.0, 272.0)  # before the bow plate's window field, under the 
 # Cut clear of every window field (z 566 to 790) and hangar (794 to 916): ahead of both, and astern of the lobes' ends (1 015).
 HULL_SLICES = ("fore", "midship", "stern")
 HULL_SLICE_Z = (558.0, 1052.0)
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, walls_inside=True),)
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, walls_inside=True, backs=True),)
 COLLISION = col.Budget(max_shapes=96, max_excess_m=6.0)  # the ribs, one by one, and the webs between them
 COVER_TOLERANCE_M, COVER_REACH_M = 4.0, 16.0
 

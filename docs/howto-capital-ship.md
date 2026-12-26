@@ -379,6 +379,16 @@ or far (there, none two pixels wide from where it comes in). The game draws one 
 seen through. A generator that leaves out faces shut inside asks `open_skin.in_sight` which of them an eye outside still sees
 (`_left_out` in `tools/procgen/parts/skylark.py`), never a face's middle or corners. The check's test (`tools/procgen/tests/test_open_skin.py`) names the hulls with places still open.
 
+What to do about a place, by its cause:
+
+- **A part is missing** (an underside, a hall's outer side, a shell the measuring left out): build it.
+- **A face or a whole shell is wound the wrong way:** `shell_close.closed` turns odd plates and inside-out shells round. A part of our own is
+  mended where it is made (a left-handed set of axes turns a box inside out).
+- **The model has a single sheet there** (a thin fin, a sleeve's open end): `PieceSpec.backs=True`, or `backs=True` of
+  `write_textured_mesh` and `civilian.write_hull`. The faces an eye outside sees from behind (`open_skin.seen_behind`) are then drawn on
+  their other side too, with the same texels. Maps, shape and mass stay as they are. Mend the first two causes before it: on a hull with
+  inside-out parts it would only double them.
+
 ## 11. Free flight add-and-test
 
 The maintainer wants every new ship test-flown in free flight (Q116, Q117). Stations are never in the flyable list; say so

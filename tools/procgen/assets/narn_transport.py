@@ -308,7 +308,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
 
     placed, offset = centre(build_parts(style, ctx, spacing))
-    hull = cv.write_hull(out_dir, ASSET_ID, hull_parts(placed), CHUNK_ORDER, style, ctx, comments)
+    hull = cv.write_hull(out_dir, ASSET_ID, hull_parts(placed), CHUNK_ORDER, style, ctx, comments, backs=True)
     files: list[Path] = list(hull.files)
 
     turret_part = narn_turret(TURRET, style)

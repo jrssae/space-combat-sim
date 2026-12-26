@@ -570,7 +570,7 @@ def build_variant(asset_id: str, ctx: BuildContext) -> AssetOutputs:
              for h, s in zip(cv.hull_parts(sampled, offset), sampled, strict=True)]
     boxes = box_centres(sampled, offset)
     hull = cv.write_hull(out_dir, asset_id, parts, v.chunks, style, ctx, comments, low_shrink=LOW_SHRINK,
-                         standard=box_paint(int(ctx.option("atlas_px", ATLAS_PX))) if boxes else None, chunk_centres=boxes)
+                         standard=box_paint(int(ctx.option("atlas_px", ATLAS_PX))) if boxes else None, chunk_centres=boxes, backs=True)
     atlas = [int(hull.mesh_section["atlas_px"])]
     files: list[Path] = list(hull.files)
     joints = chunk_joints(v)

@@ -73,7 +73,7 @@ BRIDGE = (0.0, -24.0, 1846.0)  # the disc's front
 # Cut between the forward pod and the neck, ahead of the housing and ahead of the wings: clear of every window, turret and beam.
 HULL_SLICES = ("fore", "neck", "midship", "stern")
 HULL_SLICE_Z = (716.0, 1330.0, 1850.0)
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, high_quality_color=True),)
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, high_quality_color=True, backs=True),)
 COLLISION = col.Budget(max_shapes=32, max_excess_m=9.0)
 COVER_TOLERANCE_M, COVER_REACH_M = 9.0, 30.0
 

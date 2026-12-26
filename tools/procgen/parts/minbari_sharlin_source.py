@@ -143,13 +143,15 @@ def _crosses(faces: np.ndarray, lo: np.ndarray, hi: np.ndarray, back_x: float) -
     return (high[:, 0] < HALL_SKIN_X) & (high[:, 0] > back_x) & (low[:, 1] < hi[1]) & (high[:, 1] > lo[1]) & (low[:, 2] < hi[2]) & (high[:, 2] > lo[2])
 
 
-def _around(faces: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
-    """Faces with a window cut in them, from ``lo`` to ``hi`` in height and along the ship."""
+def _around(faces: np.ndarray, lo: np.ndarray, hi: np.ndarray, back_x: float) -> np.ndarray:
+    """Faces with a window cut in them, from ``lo`` to ``hi`` in height and along the ship. It ends at the hall's back wall: a large face
+    that runs on inboard of ``back_x`` keeps that part, or the hull would be open there."""
     from tools.refview.compare import clip_slab  # noqa: PLC0415
 
     far = 1.0e4
     beside = clip_slab(faces, 2, lo[2], hi[2])
-    parts = [clip_slab(faces, 2, -far, lo[2]), clip_slab(faces, 2, hi[2], far), clip_slab(beside, 1, -far, lo[1]), clip_slab(beside, 1, hi[1], far)]
+    parts = [clip_slab(faces, 2, -far, lo[2]), clip_slab(faces, 2, hi[2], far), clip_slab(beside, 1, -far, lo[1]), clip_slab(beside, 1, hi[1], far),
+             clip_slab(clip_slab(beside, 1, lo[1], hi[1]), 0, -back_x, back_x)]
     return np.concatenate([p for p in parts if len(p)] or [faces[:0]])
 
 
@@ -172,7 +174,7 @@ def halls(faces: np.ndarray) -> tuple[np.ndarray, dict[str, np.ndarray]]:
             lo, hi = np.minimum(np.array([0.0, y0, z0]) - margin, rim.min(axis=0)), np.maximum(np.array([0.0, y1, z1]) + margin, rim.max(axis=0))
             behind = np.flatnonzero(_crosses(faces * flip, lo, hi, BACK_X))
             gone[behind] = True
-            patches.append(_around(faces[behind], lo, hi))
+            patches.append(_around(faces[behind], lo, hi, BACK_X))
             tris, _ = room(opening, rim)
             rooms.append(tris if turn > 0.0 else (tris * flip)[:, ::-1])
         out["hall" + side] = np.concatenate(rooms)

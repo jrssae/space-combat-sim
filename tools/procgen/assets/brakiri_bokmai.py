@@ -411,7 +411,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     sampled = cv.sample_pieces(pieces, ctx, spacing, buried_margin=BURIED_MARGIN_M)
     offset = cv.centroid(sampled)
     hull = cv.write_hull(out_dir, ASSET_ID, cv.hull_parts(sampled, offset, markings(pieces)), CHUNK_ORDER, style, ctx, comments,
-                         low_shrink=LOW_SHRINK)
+                         low_shrink=LOW_SHRINK, backs=True)
     files: list[Path] = list(hull.files)
 
     # The pod: one model, its origin the mount; a cargo container, so no windows.

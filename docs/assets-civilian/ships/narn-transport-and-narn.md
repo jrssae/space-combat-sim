@@ -42,7 +42,7 @@ ahead of the turning axis; 1 894 splats at 0.11 m on its own 0.65 m panel grid.
 
 | Hull | Length | Triangles | Texel | Atlas fill | Turret triangles |
 |---|---:|---:|---:|---:|---:|
-| `narn_transport` | 70 m | 3 534 | 7.4 cm | 0.70 | 388 (M10-T97's rebuild) |
+| `narn_transport` | 70 m | 3 546 | 7.4 cm | 0.70 | 388 (M10-T97's rebuild) |
 
 Per-hull test caps: 30,000 triangles; 8 cm maximum texel.
 

@@ -28,6 +28,7 @@
 
 - **Changed in the model:** every shell is closed (`core/shell_close.py`) and thinned. First the hairline cracks in from its rims are shut;
   a rim that bends out of a plane is closed 3 m inside the part it stands in, since a filling flush with the skin draws dark teeth there.
+  The spine fins' open foot is drawn down into the hull first (`drazi_stormfalcon_source._footed`), or its filling would lie in the open.
   The inner wings' ends are drawn 0.35 m into the pods and the cage's front 0.1 m aft, each out of the plane of a wall it touched.
 - **The bay** (`parts/drazi_stormfalcon_bay.py`): the model has none. The hall slants up into the bow at 25 degrees from the belly, so a
   craft leaves down and ahead, under the nose. The hull's shell is cut at the hall's four sides and the hall's walls are sewn to the cut, so
@@ -38,9 +39,9 @@
 
 ## Budgets
 
-99 404 triangles in one 4096 px atlas (0.43 m a texel), 66.7 MB of textures (26.7 MB in the low set); the files take 45 MB on disk. The far
-mesh has 3 022 triangles and takes over 6.5 km out, where the outline matches to 0.985 or better. 185 collision shapes in 12 sections, 28 at
-most in one; they cover 99.7 % of the skin.
+98 811 triangles in one 4096 px atlas (0.43 m a texel), 66.7 MB of textures (26.7 MB in the low set); the files take 45 MB on disk. The far
+mesh has 3 020 triangles and takes over 6.5 km out, where the outline matches to 0.985 or better. 185 collision shapes in 12 sections, 28 at
+most in one; they cover 99.8 % of the skin.
 
 ## Paint
 

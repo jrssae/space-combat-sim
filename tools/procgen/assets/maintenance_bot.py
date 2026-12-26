@@ -315,7 +315,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     comments = (f"{ASSET_ID} generator v{GENERATOR_VERSION} seed {ctx.seed}",)
     files: list[Path] = write_obj(out_dir / OBJ_NAME, body, ASSET_ID, comments)
     textured_paths, mesh_entry = write_textured_mesh(out_dir, ASSET_ID, parts, MAINTENANCE_BOT, atlas_px=atlas_px,
-                                                     texel_m=TEXEL_M * ATLAS_PX / atlas_px, seed=ctx.seed, occlusion=True, normal_scale=1)
+                                                     texel_m=TEXEL_M * ATLAS_PX / atlas_px, seed=ctx.seed, occlusion=True, normal_scale=1, backs=True)
     files += textured_paths
     hp = hardpoints(parts, body)
     hp_path = out_dir / HARDPOINTS_NAME

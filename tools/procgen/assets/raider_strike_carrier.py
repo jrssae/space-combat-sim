@@ -25,6 +25,7 @@ import dataclasses
 
 from ..core import capital as cap
 from ..core import collision as col
+from ..core import far_mesh
 from ..core.context import AssetOutputs, BuildContext
 from ..parts import capital as cp
 from ..parts import capital_fittings as fittings
@@ -108,7 +109,8 @@ def spec(look: str = DEFAULT_LOOK) -> cap.CapitalSpec:
         sections=SECTIONS,
         style=carrier_style(look),
         bridge=cap.Pose(hull.gallery_view()),
-        pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX),),
+        pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, backs=True),),
+        far_care=far_mesh.FarCare(backs=True),
         jump_point=cap.JumpPoint(ahead_m=JUMP_AHEAD_M),
         collision=BUDGET,
     )

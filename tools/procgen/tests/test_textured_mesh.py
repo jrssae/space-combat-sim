@@ -288,7 +288,7 @@ class StarfuryTests(unittest.TestCase):
     def test_the_textured_mesh_is_the_objs_triangles_and_box(self) -> None:
         section = self.manifest["mesh"]
         self.assertEqual(self.manifest["files"]["mesh"], "starfury_aurora.glb")
-        self.assertEqual(section["triangles"], len(read_obj(self.out / starfury.OBJ_NAME).faces))
+        self.assertEqual(section["triangles"], len(read_obj(self.out / starfury.OBJ_NAME).faces) + section["backs"], "and the backs")
         np.testing.assert_allclose(section["aabb_min"], self.manifest["aabb_min"], atol=1e-4)
         np.testing.assert_allclose(section["aabb_max"], self.manifest["aabb_max"], atol=1e-4)
         mesh = read_glb(self.out / section["file"])

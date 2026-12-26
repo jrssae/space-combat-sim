@@ -140,6 +140,9 @@ class StormfalconLayoutTests(unittest.TestCase):
                 cut = bay.cut(shell)
                 self.assertEqual(shell_close.open_edges(cut), 0, "the hall is sewn into the bow")
                 self.assertGreater(int(bay.in_hall(cut.mean(axis=1)).sum()), 4, "and there is a hall")
+        volume = lambda t: float(np.einsum("ij,ij->", t[:, 0] - t[0, 0], np.cross(t[:, 1] - t[0, 0], t[:, 2] - t[0, 0])))  # noqa: E731
+        self.assertTrue(all(volume(shell) > 0.0 for _, shell in source.flat_shells()), "each looks out")
+        self.assertTrue(all(volume(tris) > 0.0 for _, tris in bay.fittings()), "and so does what stands in the hall")
 
     def test_the_outline_is_the_source_models_and_a_wrong_hull_fails(self) -> None:
         model = source.reference()[0]

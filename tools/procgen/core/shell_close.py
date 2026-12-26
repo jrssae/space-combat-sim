@@ -76,12 +76,52 @@ def filled(points: np.ndarray, ring: list[int]) -> list[tuple[int, int, int]]:
     return [*out, (ring[left[0]], ring[left[1]], ring[left[2]])]
 
 
+def turned_alike(points: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    """The faces with every plate wound the way its neighbors are: across an edge that only two faces share, they run it opposite ways.
+    What a model winds against the rest shows its back, and its rim would count as two holes. In each part joined that way, the way
+    round that holds the greater area stays."""
+    edges = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    _, at, uses = np.unique(np.sort(edges, axis=1), axis=0, return_inverse=True, return_counts=True)
+    order = np.argsort(at.reshape(-1), kind="stable")
+    first = np.concatenate([[0], np.cumsum(uses)[:-1]])[uses == 2]
+    a, b = order[first], order[first + 1]
+    clash = (edges[a] == edges[b]).all(axis=1)
+    if not clash.any():
+        return faces
+    beside: dict[int, list[tuple[int, bool]]] = {}
+    for i, j, differ in zip((a % len(faces)).tolist(), (b % len(faces)).tolist(), clash.tolist(), strict=True):
+        beside.setdefault(i, []).append((j, differ))
+        beside.setdefault(j, []).append((i, differ))
+    corners = points[faces]
+    normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    area = np.sqrt((normal * normal).sum(axis=1))
+    turned = np.full(len(faces), -1)
+    for start in range(len(faces)):
+        if turned[start] >= 0:
+            continue
+        turned[start], todo, part = 0, [start], [start]
+        while todo:
+            i = todo.pop()
+            for j, differ in beside.get(i, ()):
+                if turned[j] < 0:
+                    turned[j] = turned[i] ^ int(differ)
+                    todo.append(j)
+                    part.append(j)
+        if area[part][turned[part] == 1].sum() > area[part][turned[part] == 0].sum():
+            turned[part] ^= 1
+    return np.where(turned[:, None] == 1, faces[:, ::-1], faces)
+
+
 def closed(tris: np.ndarray, weld_m: float = WELD_M) -> np.ndarray:
-    """One shell, welded, cleaned and with every hole filled."""
+    """One shell, welded, cleaned, its faces wound alike, with every hole filled and looking out."""
     points, faces = stl_clean.welded(stl_clean.cleaned(tris), weld_m)
     faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 2] != faces[:, 0])]
+    faces = turned_alike(points, faces)
     fill = [f for ring in rings(faces) for f in filled(points, ring)]
-    return points[np.concatenate([faces, np.array(fill, dtype=faces.dtype).reshape(-1, 3)])]
+    tris = points[np.concatenate([faces, np.array(fill, dtype=faces.dtype).reshape(-1, 3)])]
+    from_middle = tris - points.mean(axis=0)
+    inside_out = float((from_middle[:, 0] * np.cross(from_middle[:, 1], from_middle[:, 2])).sum()) < 0.0
+    return tris[:, ::-1] if inside_out else tris
 
 
 def open_edges(tris: np.ndarray, weld_m: float = 1e-4) -> int:
@@ -94,4 +134,4 @@ def open_edges(tris: np.ndarray, weld_m: float = 1e-4) -> int:
     return int(np.abs(np.bincount(at.reshape(-1), weights=way)).sum())
 
 
-__all__ = ["WELD_M", "closed", "filled", "open_edges", "rings"]
+__all__ = ["WELD_M", "closed", "filled", "open_edges", "rings", "turned_alike"]

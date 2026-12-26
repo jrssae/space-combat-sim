@@ -16,8 +16,8 @@ in two halves split at the equator. Its sister, the [mining transport](ea_mining
 | Length | **600 m** |
 | Span, height | 347.4 m x 347.4 m (the sphere, 173.7 m in radius, centre 331.5 m aft) |
 | Pieces | `hull` and `band` (the turning habitat band, 226 to 428 m, with the skin ahead of it from the ring's aft edge at 202 m; a `CapitalRotor` at 0.05 rad/s), a 4 096 px atlas each |
-| Triangles | 80 966 drawn (hull 72 806, band 8 160; capital budget 100 000) |
-| Far meshes | 3 628 from 4.7 km (hull 2 934, band 694). The band and the core's bowl are one-sided skins with nothing behind them, so they are given a back first (`far_backing.with_backs`) |
+| Triangles | 86 234 drawn (hull 78 074, 5 268 of them the backs of its thin sheets, band 8 160; capital budget 100 000) |
+| Far meshes | 3 855 from 4.7 km (hull 2 980, band 875). The band and the core's bowl are one-sided skins with nothing behind them, so they are given a back first (`far_backing.with_backs`), and what the thinning still tears open is drawn on both sides (`FarCare.backs`) |
 | Texture sets | 109.3 MB high, 29.3 MB low (two 4 096 px atlases) |
 
 Bow to stern, all of it the model's but where it says so: the saucer with its dome and ports (each face split in four on the curve its

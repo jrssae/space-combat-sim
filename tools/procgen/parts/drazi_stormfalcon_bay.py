@@ -167,8 +167,8 @@ def _box(lo: Sequence[float], hi: Sequence[float]) -> np.ndarray:
     quads = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
     tris = np.array([p[[a, b, c]] for q in quads for a, b, c in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))])
     n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
-    back = (n * (tris.mean(axis=1) - 0.5 * (np.asarray(lo) + np.asarray(hi)))).sum(axis=1) < 0.0
-    return world(np.where(back[:, None, None], tris[:, ::-1], tris))
+    out = (n * (tris.mean(axis=1) - 0.5 * (np.asarray(lo) + np.asarray(hi)))).sum(axis=1) > 0.0
+    return world(np.where(out[:, None, None], tris[:, ::-1], tris))  # the hall's axes are left handed: the ship's frame turns every face round
 
 
 RIBS_OUT = (-4.0, -17.0, -30.0, -43.0, -55.0)

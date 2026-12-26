@@ -82,8 +82,8 @@ license: no). The license audit of all 62 STLs (T148's first part) waits; from t
 | `vorlon_heavy_cruiser` | CC BY-NC-SA 4.0 | 32 410 | capital, 100 000 | built on it (T60), rounded to 91 970 |
 | `drakh_raider` | CC BY-NC-SA 4.0 | 31 020 | cruiser, 60 000 | built on it (T40), 56 470 |
 | `drazi_sunhawk` | CC BY-NC-SA | 134 812 | cruiser, 60 000 | built on it (T29), thinned to 48 100 |
-| `drazi_warbird` | CC BY | 92 725 | cruiser, 60 000 | built on it (T59), thinned to 51 120 |
-| `drazi_stormfalcon` | CC BY-NC-SA | 358 283 | capital, 100 000 | built on it (T30), thinned to 99 404 |
+| `drazi_warbird` | CC BY | 92 725 | cruiser, 60 000 | built on it (T59), thinned to 51 156 |
+| `drazi_stormfalcon` | CC BY-NC-SA | 358 283 | capital, 100 000 | built on it (T30), thinned to 98 811 |
 | `cargo_pod_craft` | CC BY-NC-SA 4.0 | 5 881 | small craft | move |
 | `saturn_4_tanker`, `saturn_8_tanker` | CC BY-NC-SA 4.0 | 14 328 | small craft | move |
 | `saturn_3_freighter` | CC BY-NC-SA 4.0 | 42 402 | small craft, 30 000 | move, thinned |

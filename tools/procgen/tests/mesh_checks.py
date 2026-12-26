@@ -8,6 +8,7 @@ and their import sidecars; a hull's chunks are cuts of its mesh on its atlas tha
 from __future__ import annotations
 
 import unittest
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -49,9 +50,19 @@ def assert_walls_inside(tc: unittest.TestCase, folder: Path, modules: Sequence[c
     tc.assertEqual(out, {}, "square meters of a joint's walls in the open")
 
 
+def _turned_pairs(tris: np.ndarray) -> int:
+    """How many triangles have their own other side among ``tris``, each pair counted once."""
+    def key(tri: np.ndarray) -> tuple:
+        corners = [tuple(c) for c in np.round(tri.astype(float), 4).tolist()]
+        first = corners.index(min(corners))
+        return tuple(corners[first:] + corners[:first])
+    faces = Counter(key(t) for t in tris)
+    return sum(min(n, faces[key(np.array(k)[::-1])]) for k, n in faces.items()) // 2
+
+
 def assert_model_mesh(tc: unittest.TestCase, folder: Path, section: dict, obj_name: str, label: str) -> None:
-    """``section`` (a manifest ``mesh`` section) is valid, its glb is ``obj_name``'s triangles in the same frame, and its maps
-    and their ``.import`` sidecars are written."""
+    """``section`` (a manifest ``mesh`` section) is valid, its glb is ``obj_name``'s triangles in the same frame (and the backs it
+    counts, each another triangle turned round), and its maps and their ``.import`` sidecars are written."""
     folder = Path(folder)
     manifest_io.validate_mesh_section(section)
     tc.assertEqual(section["file"], obj_name[: -len(".obj")] + ".glb", label)
@@ -59,7 +70,10 @@ def assert_model_mesh(tc: unittest.TestCase, folder: Path, section: dict, obj_na
     tris = glb_triangles(folder / section["file"])
     if "interior_file" in section:  # a capital's bay halls, drawn apart (M10-T72): the two glbs are the hull together
         tris = np.concatenate([tris, glb_triangles(folder / section["interior_file"])])
-    tc.assertEqual(len(tris), len(obj.faces), f"{label}: every fallback-mesh triangle, no more")
+    backs = section.get("backs", 0)
+    tc.assertEqual(len(tris), len(obj.faces) + backs, f"{label}: every fallback-mesh triangle and the backs, no more")
+    if backs:
+        tc.assertGreaterEqual(_turned_pairs(tris), backs, f"{label}: a back is a triangle's other side")
     tc.assertEqual(section["triangles"], len(tris), label)
     verts = tris.reshape(-1, 3)
     np.testing.assert_allclose(verts.min(axis=0), obj.vertices.min(axis=0), atol=1e-3, err_msg=label)
@@ -87,8 +101,8 @@ def _uv_rows(primitive) -> set[tuple[float, float]]:
 
 
 def assert_chunks_cut_the_hull(tc: unittest.TestCase, folder: Path, manifest: dict, hp: dict, order: tuple[str, ...]) -> None:
-    """Each chunk is a cut of the hull's mesh on its atlas (its OBJ the same triangles), back in place inside the hull's box, and
-    together they share out the hull's triangles."""
+    """Each chunk is a cut of the hull's mesh on its atlas (its OBJ the same triangles without the backs), back in place inside the
+    hull's box, and together they share out the hull's triangles and its backs."""
     folder = Path(folder)
     asset_id = manifest["asset_id"]
     tc.assertEqual([c["name"] for c in hp["chunks"]], list(order))
@@ -96,7 +110,7 @@ def assert_chunks_cut_the_hull(tc: unittest.TestCase, folder: Path, manifest: di
     parent = read_glb(folder / manifest["mesh"]["file"])
     uvs = set().union(*(_uv_rows(p) for p in parent.primitives))
     lo, hi = np.array(manifest["aabb_min"]), np.array(manifest["aabb_max"])
-    total = 0
+    total = backs = 0
     for entry in hp["chunks"]:
         name = entry["name"]
         tc.assertEqual((entry["obj"], entry["mesh"]), (f"{asset_id}_chunk_{name}.obj", f"{asset_id}_chunk_{name}.glb"))
@@ -104,11 +118,14 @@ def assert_chunks_cut_the_hull(tc: unittest.TestCase, folder: Path, manifest: di
         for primitive in chunk.primitives:
             tc.assertTrue(_uv_rows(primitive) <= uvs, f"{name}: on the hull's atlas")
         tris = glb_triangles(folder / entry["mesh"])
-        tc.assertEqual(len(tris), len(read_obj(folder / entry["obj"]).faces), name)
+        extra = len(tris) - len(read_obj(folder / entry["obj"]).faces)
+        tc.assertTrue(extra == 0 or 0 < extra <= _turned_pairs(tris), f"{name}: {extra} triangles beside its OBJ's, each a back")
+        backs += extra
         placed = tris.reshape(-1, 3) + np.array(entry["offset"])
         tc.assertTrue(np.all(placed >= lo - 1e-3) and np.all(placed <= hi + 1e-3), f"{name}: back in place inside the hull's box")
         total += len(tris)
     tc.assertEqual(total, manifest["mesh"]["triangles"], "the chunks share out the hull's triangles")
+    tc.assertEqual(backs, manifest["mesh"].get("backs", 0), "and its backs")
 
 
 def _sample(image: np.ndarray, uv: np.ndarray) -> np.ndarray:

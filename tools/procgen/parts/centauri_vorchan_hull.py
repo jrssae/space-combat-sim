@@ -36,7 +36,7 @@ SPLIT_DEG = (20.0, 12.0, 6.0, 2.0)  # the angles a corner that still shades roun
 # Where the shells drawn from side to side are cut: the wing and its frame outboard of the engines' slots, the pods off the core,
 # the core between the neck and the reactor.
 WING_ROOT_M, POD_ROOT_M, NECK_END_M = 53.5, 42.0, 123.4
-CUTS = {"wing": (0, WING_ROOT_M), "wing_frame": (0, WING_ROOT_M), "pod": (0, POD_ROOT_M), "core": (2, NECK_END_M)}
+CUTS = {"wing": (0, WING_ROOT_M), "wing_frame": (0, WING_ROOT_M), "wing_floor": (0, WING_ROOT_M), "pod": (0, POD_ROOT_M), "core": (2, NECK_END_M)}
 
 # Each shell name's damage section; the cut shells' and the fins' are found in :func:`_pieces`.
 SECTION_OF = {
@@ -50,7 +50,7 @@ SECTION_OF = {
 }  # fmt: skip
 # A shell's paint role by its name; None: painted by face (:func:`roles_of`).
 PAINT = {
-    "wing": "hull", "wing_frame": "frame", "bay": "hazard_dark", "fin": "hull", "fin_rim": "trim", "fin_rib": "bronze", "beak": None, "hump": None,
+    "wing": "hull", "wing_frame": "frame", "wing_floor": "hull_dark", "bay": "hazard_dark", "fin": "hull", "fin_rim": "trim", "fin_rib": "bronze", "beak": None, "hump": None,
     "tail": "hull", "core": "hull_dark", "collar": "hull_dark", "pod": None, "neck_bar": "bronze", "neck_plate": "bright", "neck_arm": "bright",
     "neck_pipe": "bronze", "neck_block": "hull_panel", "core_plate": "steel", "core_fitting": "steel", "beak_plate": "steel", "beak_hood": "hull_dark",
     "beak_pipe": "bronze", "lip_rib": "bronze", "rail": "bronze", "rail_foot": "bright", "turret_house": "house", "turret_barrel": "barrel", "turret_ring": "steel",
@@ -172,7 +172,7 @@ def _cut(name: str, tris: np.ndarray) -> list[tuple[str, str, bool, np.ndarray]]
     if name == "core":
         return [("neck_core", "neck", False, clipped(tris, axis, at, False)), ("core", "reactor", False, clipped(tris, axis, at, True))]
     middle = clipped(clipped(tris, axis, at, False), axis, -at, True)
-    home = {"pod": ("pod_root", "reactor"), "wing": ("wing_root", "engine"), "wing_frame": ("frame_root", "engine")}[name]
+    home = {"pod": ("pod_root", "reactor"), "wing": ("wing_root", "engine"), "wing_frame": ("frame_root", "engine"), "wing_floor": ("floor_root", "engine")}[name]
     return [(*home, False, middle), (f"{name}_r", f"{name.split('_')[0]}_r", True, clipped(tris, axis, at, True))]
 
 
@@ -445,8 +445,8 @@ def modules(s: Style, planks: paint.Planks) -> list[cp.Module]:
         planked = pieces[0].name in PLANKED
         points = gun_points(key) + (slot_points() if key == "engine_fittings_r" else mine_points() if key == "tail" else [])
         covered = key in COVERED
-        part = Part(key, mesh, {}, [], round(mesh.area() * cp.AREAL_DENSITY_KG_M2, 1), "", paint.layout(key, planks)) if planked else Part(
-            key, mesh, {}, [], round(mesh.area() * cp.AREAL_DENSITY_KG_M2, 1), "")
+        mass = round(mesh.area() * cp.AREAL_DENSITY_KG_M2, 1)
+        part = Part(key, mesh, {}, [], mass, "", paint.layout(key, planks)) if planked else Part(key, mesh, {}, [], mass, "")
         skin = cp.SKIN_NONE if planked or key in ("strip_r", "throat_r") else cp.SKIN_HULL if key in ("core", "neck_core", "pod_root", "pod_r") else cp.SKIN_FITTING
         out.append(cp.Module(part, tuple(_shapes(key, tris, [p.tris for p in pieces])) if covered else (), tuple(points), None,
                              cp.RIGHT if pieces[0].starboard else cp.LONE, 1.0, pieces[0].section, skin, covered))

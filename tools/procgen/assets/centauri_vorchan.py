@@ -24,6 +24,7 @@ import functools
 
 from ..core import capital as cap
 from ..core import collision as col
+from ..core import far_mesh
 from ..core.color import capture_albedo
 from ..core.context import AssetOutputs, BuildContext
 from ..parts import capital as cp
@@ -105,7 +106,8 @@ def spec(asset_id: str = ASSET_ID) -> cap.CapitalSpec:
         sections=SECTIONS,
         style=style,
         bridge=cap.Pose(tuple(k * c for c in BRIDGE)),
-        pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX),),
+        pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, backs=True),),
+        far_care=far_mesh.FarCare(backs=True),
         collision=BUDGET,
         cover_tolerance_m=k * 1.5,
         cover_reach_m=k * 7.0,

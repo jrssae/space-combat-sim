@@ -126,7 +126,9 @@ def room(o: Opening, rim: np.ndarray) -> tuple[np.ndarray, list[str]]:
     # The room: its four walls run back from the frame's face.
     wall_x = BACK_X + WALL_OUT_M
     put(_quad((out, y0, z0), (wall_x, y0, z0), (wall_x, y0, z1), (out, y0, z1)), DECK)
-    put(_quad((out, y1, z0), (out, y1, z1), (wall_x, y1, z1), (wall_x, y1, z0)), WALL)
+    roof = _quad((out, y1, z0), (out, y1, z1), (wall_x, y1, z1), (wall_x, y1, z0))
+    put(roof, WALL)
+    put([np.asarray(tri)[::-1] for tri in roof], WALL)  # its upper side, seen from above between the ribs
     put(_quad((out, y0, z0), (out, y1, z0), (wall_x, y1, z0), (wall_x, y0, z0)), WALL)
     put(_quad((out, y0, z1), (wall_x, y0, z1), (wall_x, y1, z1), (out, y1, z1)), WALL)
     # Frames round the walls and the roof, and strips along the deck.

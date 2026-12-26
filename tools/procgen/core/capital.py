@@ -106,6 +106,7 @@ class PieceSpec:
     # The walls that hide the joints end where the hull does (``core/sections.solid_of``): for a hull whose cuts cross bars, webs or
     # blades thinner than a wall is deep. Its modules must be closed shells there.
     walls_inside: bool = False
+    backs: bool = False  # faces an eye outside sees from behind are drawn from both sides: for a source model with single sheets or parts that stand open
 
     def motion(self) -> dict[str, Any]:
         """How the piece moves, as the game reads it: its spin, and its swing when it has one."""
@@ -487,7 +488,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
                                    low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, high_quality_finish=p.high_quality_finish, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
-                                   open_volume=_hall_space(own, piece.frame), solid=solid)
+                                   open_volume=_hall_space(own, piece.frame), solid=solid, backs=p.backs)
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
             if not surface["blend"]:

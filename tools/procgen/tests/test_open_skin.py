@@ -3,23 +3,21 @@ found and closed ones not; then every ship built in ``assets/generated``, near a
 
 from __future__ import annotations
 
+import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
 
-from tools.procgen.core import open_skin
+from tools.procgen.core import far_mesh, open_skin
+from tools.procgen.core.geometry import Mesh
+from tools.procgen.core.textured_mesh import TexturedPart, write_textured_mesh
+from tools.procgen.styles.earthforce import EARTHFORCE
 
 BUILT = Path(__file__).resolve().parents[3] / "assets" / "generated"
 # Hulls still open somewhere, near or far, each at the places the full check lists (``python3 -m tools.procgen.core.open_skin <id>``).
 # Close them when the hull is next built, and take it off.
-STILL_OPEN = {
-    "brakiri_bokmai", "centauri_brezebel", "centauri_primus", "centauri_vorchan", "centauri_vorchan_ii",
-    "drazi_stormfalcon", "drazi_warbird", "ea_asimov",
-    "isa_victory", "isa_victory_turret", "maintenance_bot", "minbari_sharlin",
-    "narn_transport", "raider_strike_carrier", "saturn_3_freighter", "saturn_4_tanker", "saturn_4_transport",
-    "saturn_8_tanker", "saturn_8_transport", "starfury_aurora",
-}
+STILL_OPEN: set[str] = set()
 
 DOWN, UP = 2, 3  # the box's sides by number: x low, x high, y low, y high, z low, z high
 
@@ -80,6 +78,26 @@ class OpenSkinTest(unittest.TestCase):
             found = open_skin.in_sight(tris, inside)
             self.assertFalse(found[~inside].any(), "only the candidates are named")
             self.assertEqual(int(found.sum()), seen, "every side but the one turned to the closed end" if seen else "nothing")
+
+
+    def test_a_skin_with_its_backs_is_closed_on_the_same_maps(self) -> None:
+        """A bare box open below shows its walls and its roof from inside. With their backs drawn it is closed, and its maps are the
+        same bits."""
+        tris = box((-2, -1, -5), (2, 1, 5), without=(DOWN,))
+        self.assertEqual(int(open_skin.seen_behind(tris, px_m=0.05).sum()), len(tris))
+        self.assertFalse(open_skin.seen_behind(box((-2, -1, -5), (2, 1, 5)), px_m=0.05).any(), "a closed one needs none")
+        mesh = Mesh(tris.reshape(-1, 3), np.arange(3 * len(tris)).reshape(-1, 3), np.zeros(len(tris), dtype=int), (EARTHFORCE.material("hull"),))
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, backs in (("bare", False), ("backed", True)):
+                (Path(tmp) / name).mkdir()
+                _, section = write_textured_mesh(Path(tmp) / name, "box", [TexturedPart(mesh, (0, 0, 0), (), "box")], EARTHFORCE, atlas_px=256, texel_m=0.1,
+                                                     occlusion=False, grid=False, backs=backs)
+                self.assertEqual((section["triangles"], section.get("backs", 0)), (len(tris) * (2 if backs else 1), len(tris) * backs))
+                corners, uvs, owner = far_mesh.read_piece(Path(tmp) / name / "box.glb", section["surfaces"])
+                self.assertEqual(len(far_mesh.without_backs(corners, uvs, owner)[0]), len(tris), "a far mesh is cut from the fronts alone")
+                self.assertEqual(places_on(*open_skin.corners_of(Path(tmp) / name / "box.glb")) == [], backs)
+            for key in ("albedo", "normal", "orm"):
+                self.assertEqual(*((Path(tmp) / name / f"box_{key}.png").read_bytes() for name in ("bare", "backed")), key)
 
 
 class BuiltHullsTest(unittest.TestCase):

@@ -45,7 +45,7 @@ SECTIONS = (
     cap.Section("reactor", "reactor", 0.08, BLAST_J["reactor"]),
     cap.Section("engine_r", "engine", 0.06),  # and its port twin, engine_l
 )
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX), cap.PieceSpec("band", ATLAS_PX, asi.BAND_PIVOT, (0.0, 0.0, 1.0), BAND_SPIN_RAD_S))
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, backs=True), cap.PieceSpec("band", ATLAS_PX, asi.BAND_PIVOT, (0.0, 0.0, 1.0), BAND_SPIN_RAD_S))
 COLLISION = col.Budget(max_shapes=100, max_excess_m=2.5)  # the bowl's sectored terraces, the collar's teeth, the shapes round the open mouth and the bay's hall
 BRIDGE = (0.0, 58.0, 36.0)  # behind the saucer's lit front window
 UP, RIGHT = (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)
@@ -86,7 +86,7 @@ def spec(variant: str = "liner") -> cap.CapitalSpec:
         bridge=cap.Pose(BRIDGE),
         pieces=PIECES,
         collision=COLLISION,
-        far_care=far_mesh.FarCare(prepare=far_backing.with_backs),
+        far_care=far_mesh.FarCare(prepare=far_backing.with_backs, backs=True),
         piece_surface={"band": {"band_bars": band_bars()}},
         notes=("unarmed; no jump engine (it travels by the gates)",
                "four docking collars ahead of the rim's lower teeth (docking_ports); the shuttle bay behind the hexagonal mouth holds a crew shuttle, a Kestrel and a visitor"),

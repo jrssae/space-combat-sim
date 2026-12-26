@@ -64,7 +64,7 @@ BRIDGE = (0.0, 48.0, 700.0)  # over the crown, looking out between the prongs
 # the forward arms, between the big turrets' pads and the tail fins, and astern of the engines; never through the bay or a mark.
 HULL_SLICES = ("fore", "midship", "stern", "spike")
 HULL_SLICE_Z = (787.0, 960.0, 1262.0)
-PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, walls_inside=True),)
+PIECES = (cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, slices=HULL_SLICES, slice_z=HULL_SLICE_Z, walls_inside=True, backs=True),)
 COLLISION = col.Budget(max_shapes=64, max_excess_m=2.5)
 COVER_TOLERANCE_M, COVER_REACH_M = 1.5, 9.0
 

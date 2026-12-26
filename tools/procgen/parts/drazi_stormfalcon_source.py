@@ -137,6 +137,24 @@ def _collared(points: np.ndarray, faces: np.ndarray) -> np.ndarray:
     return np.concatenate(out)
 
 
+FOOT_M, MIDDLE_Y = 12.0, 40.0  # how deep in the body a fin's foot closes, and the height of the body's middle
+
+
+def _footed(shell: np.ndarray) -> np.ndarray:
+    """A fin whose open foot follows the body's round skin, closed to a point inside the body: filled flat from corner to corner, the
+    foot would stand out of the skin beside the fin."""
+    points, faces = stl_clean.welded(stl_clean.cleaned(shell), stl_clean.WELD_M)
+    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 2] != faces[:, 0])]
+    out = [points[faces]]
+    for ring in shell_close.rings(faces):
+        rim = points[ring]
+        middle = rim.mean(axis=0)
+        inward = np.array([0.0, MIDDLE_Y, middle[2]]) - middle
+        deep = middle + FOOT_M * inward / np.sqrt((inward * inward).sum())
+        out.append(np.stack([rim, np.roll(rim, -1, axis=0), np.tile(deep, (len(rim), 1))], axis=1))
+    return np.concatenate(out)
+
+
 def thinned(shell: np.ndarray, most: int, weld_m: float = stl_clean.WELD_M) -> np.ndarray:
     """A shell brought down to about ``most`` faces, then closed. The rim of one given open keeps its shape."""
     if most >= len(shell):
@@ -150,6 +168,8 @@ def thinned(shell: np.ndarray, most: int, weld_m: float = stl_clean.WELD_M) -> n
 def _shell(entry: dict) -> np.ndarray:
     tris, labels = reference()
     shell = tris[labels == entry["id"]]
+    if entry["part"] == "spine_fin":
+        return shell_close.closed(_footed(shell))
     if entry["part"] == "ball":
         return thinned(shell, MOST["ball"], BALL_WELD_M)
     shell = stl_clean.cleaned(shell) if entry["part"] in RIMS else shell_close.closed(shell)

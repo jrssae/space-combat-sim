@@ -180,6 +180,12 @@ class VorchanShapeTests(unittest.TestCase):
         self.assertEqual(hull_gates.flicker_scan({"LOD0": parts})["LOD0"], [])
         self.assertEqual(hull_gates.bleed_scan(parts), [])
 
+    def test_the_wings_have_the_floor_seen_through_their_slots(self) -> None:
+        """The liner between a wing's two skins: a thin share of it shows, and without it the eye falls through the wing."""
+        floors = [tris for entry, tris in zip(source.entries(), source.drawn(), strict=True) if entry["name"] == "wing_floor"]
+        self.assertEqual(len(floors), 1, "one a side, the port one its twin")
+        self.assertGreater(len(floors[0]), 100)
+
     def test_both_accelerators_lines_of_fire_miss_the_ships_own_collision(self) -> None:
         """A fixed gun holds its fire while its line ahead enters its own ship's shapes, and the beak's tip droops into the keel gun's."""
         shapes = [s for m in cp.with_twins(_modules()) for s in m.shapes if not m.name.startswith("turret_")]

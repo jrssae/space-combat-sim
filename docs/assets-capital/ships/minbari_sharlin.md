@@ -25,7 +25,7 @@ The look is approved but for the strength of its blue highlight (Q290: 0.15 now,
 | | |
 |---|---|
 | Length, span, height | 1 600, 557.4, 1 952.1 m |
-| Triangles (capital budget 100 000) | 99 432 built: hull 96 766, halls 1 056, window panes 1 626, less a few slivers |
+| Triangles (capital budget 100 000) | 99 511 built: hull 96 766, halls 1 056, window panes 1 626, less a few slivers |
 | Atlas | 4 096 px, 87 cm a texel |
 | Textures, high and low set | 56 and 16 MB by the manifest |
 | Collision shapes | 332, at most 96 a section; covered 0.993 at 4 m. Of what a shot from outside meets, 98.6 % is within 15 m of the skin; 37 m at worst, at the lobes' open stern ends, which the collision shuts 4 m within each rim |
@@ -125,7 +125,7 @@ box, because the framework puts just the faces in that box out of the sun's ligh
 
 ### Far mesh
 
-6 564 triangles, used from 12.6 km (13.5 m a pixel). Outline match 0.95. The shared thinning cannot reach its target on a hull with
+6 606 triangles, used from 12.6 km (13.5 m a pixel). Outline match 0.95. The shared thinning cannot reach its target on a hull with
 so many slots, and wore down the blades and stalks instead (up to 54 m), while the many small windows ran into white patches. So this hull asks for
 more (`FAR_CARE`, `far_mesh.FarCare`): its outermost points are held where they are, with one more every 32 m within 123 m of each
 (`held_points`), so no blade thins to a neck under its tip; and the paint is weighed by surface. Every tip stays within 3 m. The model's

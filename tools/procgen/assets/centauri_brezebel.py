@@ -377,7 +377,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
 
     sampled = build_parts(style, ctx, spacing, spec=spec)
     offset = centre(sampled)
-    hull = cv.write_hull(out_dir, ASSET_ID, hull_parts(sampled, offset), CHUNK_ORDER, style, ctx, comments)
+    hull = cv.write_hull(out_dir, ASSET_ID, hull_parts(sampled, offset), CHUNK_ORDER, style, ctx, comments, backs=True)
     files: list[Path] = list(hull.files)
 
     turret_part = centauri_turret(spec.turret, style)

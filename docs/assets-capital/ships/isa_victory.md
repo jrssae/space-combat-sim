@@ -60,6 +60,7 @@ Never fire: the housing's three barrels (they face the ship's own bow pod) and t
 
 Foot, short links, long links, pin and gun (`grid_turret_kit`'s rig). The foot turns; `short_link`, `long_link` and `pin` are hinges over
 the whole deployment, so the gun rises 33 m and stays level; it tilts 10 degrees down to 70 up.
+Some of its model's shells are inside out and its sleeves stand open: `parts/isa_victory_guns.py` turns the first and draws the second from both sides.
 The first muzzle is the beam's, the other two the interceptors'.
 A dome's turning axis leans 2.6 degrees from dead ahead, so that "ahead" has a meaning in the plane its gun turns in.
 

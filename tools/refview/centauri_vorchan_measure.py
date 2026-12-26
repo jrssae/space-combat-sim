@@ -40,7 +40,7 @@ MAPPING = ("+y", "+z", "+x")  # the file's axes for starboard, up and aft
 LENGTH_M = 304.0
 MIN_PIECE_M = 0.8  # a shell smaller than this every way is a bolt
 MIN_SLAT_M, SLAT_TALL_M = 0.12, 1.2  # a shell this thin and no taller is a hair-thin slat
-SEEN_SHARE = 0.03  # a shell less of whose surface than this can be seen is left out
+SEEN_SHARE, SEEN_M2 = 0.03, 10.0  # a shell less of whose surface than both of these (share, area) can be seen is left out
 CENTRE_M = 0.3
 # The depth buffers: this many directions, a pixel and the points' spacing, and how far behind the nearest a point still shows.
 VIEWS, PIXEL_M, SPACING_M, BEHIND_M = 48, 0.35, 0.2, 0.25
@@ -230,7 +230,8 @@ def main() -> int:
         if size[2] < MIN_PIECE_M or (size[0] < MIN_SLAT_M and size[1] < SLAT_TALL_M):
             skipped["thin or small"] += 1
             continue
-        if float((seen[faces] * area[faces]).sum()) < SEEN_SHARE * float(area[faces].sum()):
+        in_sight = float((seen[faces] * area[faces]).sum())
+        if in_sight < min(SEEN_M2, SEEN_SHARE * float(area[faces].sum())):
             skipped["never seen"] += 1
             continue
         side = "r" if lo[0] > -0.02 and 0.5 * (lo[0] + hi[0]) > CENTRE_M else "a"

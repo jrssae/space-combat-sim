@@ -99,7 +99,7 @@ lugs, top plate, saddles and rails.
 
 **As built:** silhouettes 0.969 / 0.985 / 0.973 against the raw STL with the three pods mounted (`compare.py`), L/W/H 1.000 / 1.000 / 0.999; 100 of 100 section planes
 through every part at 0.90 (`SECTION_PLANES`, 21 groups) and 24 of the baseline's 24, the lowest 0.911; 50 of 62 pieces
-filled; 35 371 triangles with three pods aboard against the cruiser's 60 000 (the hull 24 635 and its bridge windows 1 328, was 9 284, 44 218 before the
+filled; 35 433 triangles with three pods aboard against the cruiser's 60 000 (the hull 24 635, its bridge windows 1 328 and 62 backs of thin edges, was 9 284, 44 218 before the
 reduction pass; each pod 3 136, was 4 352); 53.7 MB of textures
 with the detail tile against 56 (the low set 15.4 against 16): 0.035 m a texel on the hull's 3 840 px atlas, the pod 0.066 m on
 its 1 024 px one, the turret 0.014 m on 512 px. One hull, no flicker, no bleed (`hull_gates`).

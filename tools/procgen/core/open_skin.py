@@ -28,6 +28,9 @@ PIXELS = 1400  # across the mesh's longest side
 FINEST_PX_M = 0.02
 CUBE_WAYS = 26  # the first ways of ``directions``: along the cube's faces, edges, and corners
 QUICK_PIXELS = 10  # the least place of a quick look, twice the smallest one the grid can show
+# The turn from one way of the spiral to the next, pi (1 + sqrt 5), and half of it, as cosine and sine: written out, so that a build
+# that asks what is open looks the same ways on every machine.
+GOLDEN, GOLDEN_HALF = (-0.7373688780783203, -0.6754902942615232), (0.3623748900804798, -0.9320324238132277)
 LEAN = 5.0  # a leaning way goes this far along its axis for each step off it
 GAP_M = 0.02  # a face turned away counts only when it stands this far ahead of the next face turned to the eye
 PLACE_M = 1.0  # open points within about this of each other (or two pixels, on a big hull) are one place
@@ -59,10 +62,14 @@ def directions(spiral: int = SPIRAL) -> np.ndarray:
     """The ways the eye looks: along the cube's faces, edges, and corners, nearly along the length (into bells and open ends), and
     ``spiral`` more spread evenly over the sphere."""
     cube = np.array([d for d in np.ndindex(3, 3, 3) if d != (1, 1, 1)], dtype=float) - 1.0
-    k = np.arange(spiral) + 0.5
-    polar, turn = np.arccos(1.0 - 2.0 * k / max(spiral, 1)), np.pi * (1.0 + 5.0**0.5) * k
-    rest = np.stack([np.cos(turn) * np.sin(polar), np.cos(polar), np.sin(turn) * np.sin(polar)], axis=1)
-    return np.concatenate([cube / np.linalg.norm(cube, axis=1, keepdims=True), _leaning(2), rest])
+    (x, z), (c, s) = GOLDEN_HALF, GOLDEN
+    rest = np.zeros((spiral, 3))
+    for k in range(spiral):
+        up = 1.0 - (2.0 * k + 1.0) / spiral
+        out = (1.0 - up * up) ** 0.5
+        rest[k] = x * out, up, z * out
+        x, z = x * c - z * s, x * s + z * c
+    return np.concatenate([cube / np.sqrt((cube * cube).sum(axis=1))[:, None], _leaning(2), rest])
 
 
 def _leaning(axis: int) -> np.ndarray:
@@ -178,6 +185,16 @@ def in_sight(tris: np.ndarray, candidates: np.ndarray, px_m: float = SIGHT_PX_M,
     for seen in _each(look, lattice(), threads):
         most = np.maximum(most, seen)
     return candidates & (most >= least_px)
+
+
+def seen_behind(tris: np.ndarray, glass: np.ndarray | None = None, px_m: float = 0.0, threads: int = JOBS) -> np.ndarray:
+    """Which faces of a skin an eye outside sees from behind: all that :func:`open_places` finds open, from its own ways and from the
+    ``lattice``'s. A generator that draws a model's thin sheets or hollow parts must draw these from both sides."""
+    tris = np.asarray(tris, dtype=float)
+    out = np.zeros(len(tris), dtype=bool)
+    for place in open_places(tris, glass, np.concatenate([directions(), lattice()]), px_m, threads=threads):
+        out[list(place.faces)] = True
+    return out
 
 
 def _look(tris: np.ndarray, normal: np.ndarray, glass: np.ndarray, way: np.ndarray, px_m: float, gap_m: float) -> tuple[np.ndarray, np.ndarray]:
