@@ -3,6 +3,7 @@ found and closed ones not; then every ship built in ``assets/generated``, near a
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ import numpy as np
 
 from tools.procgen.core import far_mesh, open_skin
 from tools.procgen.core.geometry import Mesh
+from tools.procgen.core.glb import GlbPrimitive, write_glb
 from tools.procgen.core.textured_mesh import TexturedPart, write_textured_mesh
 from tools.procgen.styles.earthforce import EARTHFORCE
 
@@ -100,10 +102,24 @@ class OpenSkinTest(unittest.TestCase):
                 self.assertEqual(*((Path(tmp) / name / f"box_{key}.png").read_bytes() for name in ("bare", "backed")), key)
 
 
+    def test_a_hatch_is_shut_by_its_door_which_is_a_prop(self) -> None:
+        """A piece's props stand in it at rest: a hull open where a door is drawn apart is closed, and the door turns and moves as its copy says."""
+        lid = box((-2, -0.1, -5), (2, 0.1, 5)) @ np.array([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]).T  # modeled standing on its edge
+        flat = [0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 3.0]  # laid down again, then up to the hull's top
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, tris in (("hull", box((-2, -1, -5), (2, 1, 5), without=(UP,))), ("lid", lid)):
+                corners = tris.reshape(-1, 3)
+                write_glb(Path(tmp) / f"{name}.glb", [GlbPrimitive(corners, corners, corners[:, :2], np.arange(len(corners)), name)], name)
+            piece = {"pivot": [0.0, 7.0, 0.0], "mesh": {"file": "hull.glb", "lods": [], "sections": [{"name": "aft", "origin": [0.0, 0.0, -3.0]}]}}
+            for props in ({}, {"props": {"near_m": 100.0, "kinds": {"lid": {"file": "lid.glb"}}, "groups": [{"kind": "lid", "section": "aft", "transforms": [flat]}]}}):
+                (Path(tmp) / "manifest.json").write_text(json.dumps({"pieces": {"hull": {**piece, **props}}}), encoding="utf-8")
+                self.assertEqual(open_skin.built_open(Path(tmp))["near"] == [], bool(props))
+
+
 class BuiltHullsTest(unittest.TestCase):
     def test_no_built_hull_is_seen_through(self) -> None:
-        """A quick look at every built asset but the stations, which are looked at when they are built."""
-        folders = [f.parent for f in sorted(BUILT.glob("*/manifest.json")) if "station" not in f.parent.name]
+        """A quick look at every built asset."""
+        folders = [f.parent for f in sorted(BUILT.glob("*/manifest.json"))]
         if not folders:
             self.skipTest("nothing is generated (scripts/gen_assets.sh)")
         for folder in folders:

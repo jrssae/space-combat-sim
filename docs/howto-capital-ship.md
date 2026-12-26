@@ -355,17 +355,14 @@ ran only at the end, and each found work that a geometry round had to redo.
 
 ## 9. Review process
 
-- **The builder stops before committing** and reports. A claim of "fixed" carries before and after numbers. Why: several T68
-  "fixed" claims did not hold up when measured.
-- **An independent reviewer agent**, always a separate agent and never the overseer alone (Q123), checks every round before
-  the maintainer: against the component list, the spec, and the show stills (sheen too), at matched angles.
-  It blocks only on what a player would notice or what breaks a rule; anything else goes in
-  its notes. Why: reviews that blocked on minor items stretched T68 by rounds.
+- **The builder stops before committing** and reports. A claim of "fixed" carries before and after numbers.
+- **An independent reviewer agent**, never the overseer alone (Q123), checks every round before the maintainer: against the
+  component list, the spec, and the show stills (sheen too), at matched angles. It blocks only on what a player would notice or
+  what breaks a rule; anything else goes in its notes.
 - **The overseer checks the reference itself** before relaying a sheet.
-- **One sheet per round to the maintainer**, with every open item on it. Why: the maintainer found about 12 Omega items one
-  at a time.
+- **One sheet per round to the maintainer**, with every open item on it.
 - **Two agents at a time** (one builder, one reviewer). When the maintainer orders steps ("after the rewrite"), the next
-  agent waits for the first to finish. Why: a skin agent started early on T68, and three ran where two were expected.
+  agent waits for the first to finish.
 
 ## 10. Final flicker pass
 
@@ -377,17 +374,16 @@ later fixes bring overlaps back.
 **Then the open skin check (required):** `python3 -m tools.procgen.core.open_skin <id>` on the built asset must list no place, near
 or far (there, none two pixels wide from where it comes in). The game draws one side of a face, so an overhang without an underside is
 seen through. A generator that leaves out faces shut inside asks `open_skin.in_sight` which of them an eye outside still sees
-(`_left_out` in `tools/procgen/parts/skylark.py`), never a face's middle or corners. The check's test (`tools/procgen/tests/test_open_skin.py`) names the hulls with places still open.
+(`_left_out` in `tools/procgen/parts/skylark.py`). `test_open_skin.py` names the hulls still open. Props at rest (doors, launch halls)
+count, so a hatch cut open on purpose is shut by its door; add a new kind of part drawn apart to `open_skin.as_drawn`.
 
-What to do about a place, by its cause:
+By its cause:
 
-- **A part is missing** (an underside, a hall's outer side, a shell the measuring left out): build it.
-- **A face or a whole shell is wound the wrong way:** `shell_close.closed` turns odd plates and inside-out shells round. A part of our own is
-  mended where it is made (a left-handed set of axes turns a box inside out).
-- **The model has a single sheet there** (a thin fin, a sleeve's open end): `PieceSpec.backs=True`, or `backs=True` of
-  `write_textured_mesh` and `civilian.write_hull`. The faces an eye outside sees from behind (`open_skin.seen_behind`) are then drawn on
-  their other side too, with the same texels. Maps, shape and mass stay as they are. Mend the first two causes before it: on a hull with
-  inside-out parts it would only double them.
+- **A part is missing:** build it.
+- **A face or shell is wound the wrong way:** `shell_close.closed` turns it; mend a part of our own where it is made.
+- **The model has a single sheet** (a thin fin, a sleeve's end): `PieceSpec.backs`, or `backs=True` of `write_textured_mesh` and
+  `civilian.write_hull`, also draws the faces seen from behind (`open_skin.seen_behind`) on their other side; maps, shape, and mass
+  stay. Mend the other two first: on inside-out parts it only doubles them.
 
 ## 11. Free flight add-and-test
 

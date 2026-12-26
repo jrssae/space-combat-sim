@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -187,6 +187,28 @@ def in_sight(tris: np.ndarray, candidates: np.ndarray, px_m: float = SIGHT_PX_M,
     return candidates & (most >= least_px)
 
 
+def without_backs(corners: np.ndarray, uvs: np.ndarray, owner: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A piece's faces without the backs its sheets were given (``textured_mesh``): a face that lies on an earlier one, turned, with the
+    same texels. With both sides sampled at one spot, a sheet has no inside and no outside, and the far skin comes out torn."""
+    whole = np.concatenate([corners, uvs], axis=2)
+    first = np.lexsort(whole.reshape(-1, 5).T[::-1])
+    rank = np.empty(3 * len(whole), dtype=np.int64)
+    ordered = whole.reshape(-1, 5)[first]
+    rank[first] = np.concatenate([[0], np.cumsum((ordered[1:] != ordered[:-1]).any(axis=1))])
+    rank = rank.reshape(-1, 3)  # one number for each corner with its texel
+
+    def turned_to_least(ids: np.ndarray) -> np.ndarray:
+        return np.take_along_axis(ids, (ids.argmin(axis=1)[:, None] + np.arange(3)) % 3, axis=1)
+
+    ways = np.concatenate([turned_to_least(rank), turned_to_least(rank[:, ::-1])])
+    _, same = np.unique(ways, axis=0, return_inverse=True)
+    own, other = same.reshape(2, -1)
+    earliest = np.full(int(same.max()) + 1, len(rank))
+    np.minimum.at(earliest, own, np.arange(len(rank)))
+    keep = earliest[other] >= np.arange(len(rank))
+    return corners[keep], uvs[keep], owner[keep]
+
+
 def seen_behind(tris: np.ndarray, glass: np.ndarray | None = None, px_m: float = 0.0, threads: int = JOBS) -> np.ndarray:
     """Which faces of a skin an eye outside sees from behind: all that :func:`open_places` finds open, from its own ways and from the
     ``lattice``'s. A generator that draws a model's thin sheets or hollow parts must draw these from both sides."""
@@ -273,7 +295,7 @@ def corners_of(path: Path) -> tuple[np.ndarray, np.ndarray]:
 
 def as_drawn(folder: Path) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """A built asset as the game draws it whole, near (with the halls behind its bay mouths) and ``far``: every piece where it stands
-    at rest, as triangles and which of them are glass."""
+    at rest, with its props (doors, the bays behind them), as triangles and which of them are glass."""
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8")) if (folder / "manifest.json").exists() else {}
     pieces = manifest.get("pieces") or ({"hull": manifest} if "mesh" in manifest else {})
     out: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {"near": [], "far": []}
@@ -285,7 +307,27 @@ def as_drawn(folder: Path) -> dict[str, tuple[np.ndarray, np.ndarray]]:
             for name in files:
                 tris, glass = corners_of(folder / name)
                 out[level].append((tris + np.asarray(piece.get("pivot", (0.0, 0.0, 0.0))), glass))
+        for tris, glass, near_m in _props(folder, piece):
+            out["near"].append((tris, glass))
+            if mesh.get("lods") and near_m > mesh["lods"][-1]["from_m"]:  # a door is drawn as far as its hull
+                out["far"].append((tris, glass))
     return {level: (np.concatenate([t for t, _ in parts]), np.concatenate([g for _, g in parts])) for level, parts in out.items() if parts}
+
+
+def _props(folder: Path, piece: dict[str, Any]) -> Iterator[tuple[np.ndarray, np.ndarray, float]]:
+    """A piece's props where they stand at rest (``core/near_props``): the copies of each kind in each section as triangles, which of them
+    are glass, and how far off they are drawn, m."""
+    props = piece.get("props")
+    if not props:
+        return
+    origins = {s["name"]: np.asarray(s["origin"]) for s in piece["mesh"]["sections"]}
+    pivot = np.asarray(piece.get("pivot", (0.0, 0.0, 0.0)))
+    for group in props["groups"]:
+        kind = props["kinds"][group["kind"]]
+        tris, glass = corners_of(folder / kind["file"])
+        for flat in group["transforms"]:  # the basis' columns, then the place
+            basis = np.asarray(flat[:9]).reshape(3, 3)
+            yield tris @ basis + np.asarray(flat[9:]) + origins[group["section"]] + pivot, glass, float(kind.get("near_m", props["near_m"]))
 
 
 def built_open(folder: Path, threads: int = JOBS, quick: bool = False) -> dict[str, list[Place]]:

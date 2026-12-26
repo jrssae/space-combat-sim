@@ -41,7 +41,7 @@ from ..core.color import srgb_to_linear
 from ..core.context import REPO_ROOT, AssetOutputs, BuildContext
 from ..core.far_backing import with_backs
 from ..core.far_levels import FarLevel
-from ..core.far_mesh import FarCare, add_far_meshes, far_from_m, far_shape, far_triangles, piece_shares
+from ..core.far_mesh import FarCare, Samples, add_far_meshes, far_from_m, far_shape, far_triangles, piece_shares
 from ..core.fbx import FbxMesh, read_meshes
 from ..core.glb import write_glb
 from ..core.image import write_png
@@ -122,7 +122,21 @@ FAR_FROM_M = 20000.0
 FAR_LEVEL_TRIANGLES = 80000
 FAR_LEVEL_CELLS = 768  # 27 m a cell
 # By area, else the lit windows, tiny faces, glow over the wall round them; and the drum is one thin sheet, open at its ends.
-FAR_CARE = {"frame": FarCare(smooth=True, by_area=True), "drum": FarCare(smooth=True, by_area=True, hollow=True, prepare=with_backs)}
+SHELL_R, SHELL_Z = 1100.0, (1500.0, 3800.0)  # the frame's cone and rings round the drum's stern: their reach from the axis and along it
+
+
+def _shells_backed(corners: np.ndarray, samples: Samples, cell_m: float) -> Samples:
+    """``with_backs`` for the frame's cone and rings alone, which are thin sheets with open ends: its solar blades would grow thick with a
+    plate behind them."""
+    out = with_backs(corners, samples, cell_m)
+    x, y, z = out.position.T
+    shell = (x * x + y * y < SHELL_R**2) & (z > SHELL_Z[0]) & (z < SHELL_Z[1])
+    return out.where(shell | (np.arange(len(z)) < len(samples.position)))  # the backs come after the samples
+
+
+# What an eye outside still sees from behind is drawn on both sides.
+FAR_CARE = {"frame": FarCare(smooth=True, by_area=True, hollow=True, prepare=_shells_backed, backs=True),
+            "drum": FarCare(smooth=True, by_area=True, hollow=True, prepare=with_backs, backs=True)}
 FAR_LEVEL_ATLAS_PX = 2048
 # Each section's shadow is cast from its coarsest import level whose error is under this, m (the importer counts shading as well as shape,
 # so the shape is off by far less). The docking mouth's machinery shades itself in plain sight, so that section stays fine.

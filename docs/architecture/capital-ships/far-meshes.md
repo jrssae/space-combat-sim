@@ -82,8 +82,10 @@ scripts/far_mesh_probe.sh           the GPU probe: hulls near and far with and w
   about 40 000 triangles a piece, on a grid of 768 cells (27 m, a pixel on 1 080 lines there). The station is still
   500 to 900 pixels long at 20 km, so the level is smooth (`FarCare.smooth`, `core/far_smooth.py`): its points lie on the hull, each corner
   faces as the hull's own surface round it does and each texel is a weighted mean of the hull's paint there. The drum is one thin sheet with open ends: its skin had
-  an inner wall 10 m behind the outer one and hundreds of holes through both, black streaks at the swap. For the drum alone `FarCare.hollow` (`core/far_hollow.py`) takes as solid what
-  no line of sight from beside the hull reaches, and `far_backing.with_backs` backs the sheet at the open end. It keeps the hull's shader
+  an inner wall 10 m behind the outer one and hundreds of holes through both, black streaks at the swap. `FarCare.hollow` (`core/far_hollow.py`) takes as solid what
+  no line of sight from beside the hull reaches, and `far_backing.with_backs` backs the sheet at the open end. The frame has the same cure for the cone and rings round the
+  drum's stern, which were slit from end to end; the backing goes to them alone (`babylon5_station_ref._shells_backed`), since the solar blades would grow thick with it.
+  Without the inner walls the frame takes 39 400 triangles, not 59 100. What an eye outside still sees from behind is drawn on both sides (`FarCare.backs`). It keeps the hull's shader
   (`world_detail`), and `StationLights` gives it the floods, the 64 biggest pools of the piece (`StationLightPlan.strongest`). The grid's turrets hang off it
   (`StationGrid.hide_past_swap`). The capital-size mesh that used to be swapped in at 162 km, where it never showed, is now the `mesh.wire` of each piece
   (`core/wire_mesh.py`), so the HUD's lines and an unknown contact's outline are what they were.
