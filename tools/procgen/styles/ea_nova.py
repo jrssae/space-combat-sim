@@ -18,10 +18,11 @@ from .capital import CapitalStyle
 from .ea_capital import DEFAULT_LOOK, LOOKS, SOFT_PAINT, bay_metal_materials, capital_style
 from .ea_civilian import lin
 from .ea_omega import EDGE_BAND, MOTTLE
-from .ea_omega import GREYS as OMEGA_GREYS
 from .patch_skin import PatchSkin, PatchTile
 
 PREFIX = "ean"
+# The Omega's plating greys when the Nova's were approved: the Omega's own have since been warmed, the Nova's stay as they are.
+OMEGA_GREYS = {"hull": 0x45505A, "hull_panel": 0x3E4753, "hull_dark": 0x14171E}
 # Each lightness: the share of the way from the older grey, as it reads, to the Omega's, and how much of the older hue it keeps (only
 # the value lightened).
 LIGHTNESS = {"today": (0.0, 0.0), "a": (0.22, 0.0), "a2": (0.11, 0.75)}

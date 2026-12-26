@@ -203,7 +203,7 @@ class OmegaSkinTests(unittest.TestCase):
     """The skin rework (the maintainer, 2026-11-29, Q109): satin-matte light grey metal, the plate mosaic, a dark crease band,
     no band paint along the plates' triangles and no board behind the name letter; the Omega's alone."""
 
-    def test_satin_matte_metal_in_a_neutral_to_cool_grey(self) -> None:
+    def test_satin_matte_metal_that_reads_neutral_in_the_games_light(self) -> None:
         from tools.procgen.styles.ea_omega import ea_omega  # noqa: PLC0415
 
         style = ea_omega().style
@@ -212,6 +212,9 @@ class OmegaSkinTests(unittest.TestCase):
             self.assertAlmostEqual(m.metallic, 0.25, places=6, msg=role)
             self.assertGreaterEqual(m.roughness, 0.65, role)
             self.assertLessEqual(m.albedo[0], m.albedo[2], f"{role}: no warmer than neutral (the key star is warm)")
+            # The game's star gives back 0.65 to 0.67 as much blue as red, and the show's lit plates read 0.84 to 1.00.
+            if role != "hull_dark":  # too dark to show a hue
+                self.assertTrue(1.28 < m.albedo[2] / m.albedo[0] < 1.53, f"{role}: neither blue nor yellow in the game's light")
         self.assertGreater(style.material("hull").albedo[1], 4.0 * style.material("hull_dark").albedo[1], "near-black recesses")
         self.assertGreaterEqual(float(style.extra["crease_band_m"]), 1.8, "two texels or more on the hull's 0.9 m atlas")
 
@@ -243,13 +246,13 @@ class OmegaSkinTests(unittest.TestCase):
 
     def test_the_skin_lays_its_near_tile(self) -> None:
         """Q109's v4: the atlas, at about a metre a texel, keeps no hard-edged pattern (it read as blurred blocks up close); the
-        plating is a 16 m tile the game lays in world space."""
+        plating is a 32 m tile the game lays in world space."""
         from tools.procgen.styles.ea_omega import ea_omega  # noqa: PLC0415
 
         skin = ea_omega().skin
         self.assertEqual(skin.patches, ())
         self.assertEqual(skin.tone, 0.0)
-        self.assertAlmostEqual(skin.tile_m, 16.0)
+        self.assertAlmostEqual(skin.tile_m, 32.0)
         maps = skin.detail_tile(64, 0)
         self.assertIsNotNone(maps)
         self.assertEqual(maps["albedo"].shape, (64, 64, 4))

@@ -218,22 +218,24 @@ sweep (182 to 450 m, every 4 m) means 0.961, the y cuts 0.950, the x cuts by fac
 ### Surface (M10-T68): the Agamemnon pattern and layout
 
 The Agamemnon pattern (Q98, `styles/ea_omega.py` on the shared `styles/patch_skin.PatchSkin`), reworked by Q109 (the maintainer,
-2026-11-29) as satin-matte grey metal: every plating role painted a neutral, slightly cool grey (hull sRGB 0x45505A, panels
-0x3E4753, recesses a near-black 0x14171E; darkened together by 0.55 in linear light on 2026-12-02 so a lit flank sits at about
+2026-11-29) as satin-matte grey metal: every plating role painted a grey that reads neutral in the game's light (hull sRGB 0x484F58, panels
+0x41474F, recesses a near-black 0x14171B; warmed at the same value from 0x45505A, 0x3E4753 and 0x14171E, which lit read 1.10 to 1.15 as
+much blue as red where the show's plates read 0.84 to 1.00; darkened together by 0.55 in linear light on 2026-12-02 so a lit flank sits at about
 half the name board's brightness on screen, as in the stills, the maintainer: "darken the main skin tone"), a little bluer than it reads because the key star is warm (in linear light it gives blue
 about two thirds of red, which with the old greenish 0x7D807C, its capture darkening and metallic 0.35 made the hull read olive
 brown); metallic 0.25, roughness 0.7 to 0.78 with each big plate's roughness wandering 0.08, so no curved plate shows a broad
 soft highlight. The hull's atlas runs about 0.93 m a texel (the drum's 0.77 m), so it keeps no hard-edged pattern (up close
 it read as blurred blocks; Q109's v4 and v5): its broad tones are soft patches about 12 m across (`mottle` 0.10), smooth at
-that texel. The fine detail is a 16 m tile at 1.6 cm a pixel (`styles/patch_skin.PatchTile`, the surfaces' `world_detail`, laid
+that texel. Both color maps take the better compression (`high_quality_color`): the usual one broke the even grey into faint pink, green
+and yellow patches. The fine detail is a 32 m tile at 3.1 cm a pixel (`styles/patch_skin.PatchTile`, the surfaces' `world_detail`, laid
 triplanar in the hull's own space) in the manner of the Agamemnon's Grey_Base texture (nothing sampled): a fine grain, mottling
 under a metre, ragged dark chips 2 to 14 cm across (they read at 50 m, as Grey_Base's do), short cracks and hairlines, laid at
-half strength over plates a quarter metre to 3 m across in two fixed darker shades (0.80 over a quarter of the tile, 0.62 over an
-eighth; Grey_Base's span about 0.8 to 1.2 of its median), each edge a crisp one-pixel step (the maintainer, 2026-12-02: "more
-visible plate patches"). The tile holds its whole multiply factor at alpha 1, so the plates keep their depth. Against the weave its period would make at range, the shader
-turns and mirrors each 16 m cell one of eight ways (a hash of the cell; `world_detail.turns`); the tile is made for it: its noise
+half strength over the show's weave (`PatchTile.weave`): whole long rectangles laid edge to edge, some along and some across, 4.8 to 9.6 m
+by 1.6 or 3.2 m, each in a tone of its own between 0.48 and 1, each edge a crisp one-pixel step. In `agamemnon_bow_side.png` the plates' tones
+spread 11 to 17 % of their mean; the loose plates of a quarter meter to 3 m this replaces spread 5 %. The tile holds its whole multiply factor at alpha 1, so the plates keep their depth. Against the weave its period would make at range, the shader
+turns and mirrors each 32 m cell one of eight ways (a hash of the cell; `world_detail.turns`); the tile is made for it: its noise
 runs the same both ways along all four borders and no plate, chip or hairline crosses one. Every seed's tile darkens by its mean on
-the whole (0.84, `world_detail.mean`) and the paint is lifted as much, so the grey reads as approved; the far mesh, without the tile,
+the whole (0.72, `world_detail.mean`) and the paint is lifted as much, so the grey reads as approved; the far mesh, without the tile,
 bakes that mean into its maps. No seam lines. A darker
 (0.3 of the paint), rougher band 3 m wide runs along every crease, rim and join between two parts (`crease_band_m`, from each
 texel's distance to the nearest such edge, `raster.band_distance`: the shield panels meet at 17 and 33 degrees, under the

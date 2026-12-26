@@ -77,6 +77,19 @@ class PatchTileTests(unittest.TestCase):
                 self.assertLess(float(np.abs(turns[i][:, -1] - turns[j][:, 0]).mean()), 1.5 * inside, (i, j))
                 self.assertLess(float(np.abs(soft[i][:, -1] - soft[j][:, 0]).mean()), 2.0 * inside_soft, (i, j))
 
+    def test_the_weave_covers_the_tile_in_many_tones(self) -> None:
+        """Long rectangles across each other in tones of their own: no bare paint, a wider spread than the loose plates', the same mean
+        whatever the seed, and still even at range."""
+        weave = PatchTile(weave=(0.42, 1.0), target_mean=0.70)
+        for seed in (0, 5):
+            f = self._effective(weave.maps(256, 16.0, seed))
+            self.assertAlmostEqual(float(f.mean()), 0.70, delta=0.01)
+            metre = [g.reshape(16, 16, 16, 16).mean(axis=(1, 3)) for g in (f, self._effective(self.tile.maps(256, 16.0, seed)))]
+            self.assertGreater(*(1.0 / k * float(m.std() / m.mean()) for k, m in zip((1.5, 1.0), metre, strict=True)), "bolder at a meter")
+        centres = (np.arange(256) + 0.5) / 8.0
+        plates = weave._weave(*np.meshgrid(centres, centres), 1.0 / 8.0, 32.0, np.random.default_rng(0))
+        self.assertGreater(len(np.unique(np.round(plates, 3))), 20, "each rectangle a tone of its own")
+
     def test_a_skin_without_a_tile_lays_none(self) -> None:
         self.assertIsNone(PatchSkin().detail_tile(256, 0))
         self.assertIsNotNone(PatchSkin(tile_m=16.0, tile=PatchTile()).detail_tile(64, 0))

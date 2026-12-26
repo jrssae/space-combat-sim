@@ -80,6 +80,10 @@ class PatchTile:
     # The plates' two shades: the share of the tile each covers and its multiply factor (linear), the darker over the lighter.
     plates: tuple[tuple[float, float], ...] = ((0.25, 0.80), (0.12, 0.62))
     plate_m: tuple[float, float] = (0.25, 3.0)  # their sides' range
+    # Instead of the loose plates: a weave of whole long rectangles laid edge to edge, some along and some across, as the show's plating, each in
+    # a tone of its own between these two multiply factors; and the weave's step (m), which every side is a whole number of.
+    weave: tuple[float, float] | None = None
+    weave_step_m: float = 1.6
     turnable: bool = True  # made to tile turned and mirrored: the game turns each cell its own way
     spread: float = 0.14  # the grain and mottle's spread (linear), before ``alpha``
     target_mean: float = 0.84  # what the tile darkens the paint by on the whole, whatever the seed: room for the specks
@@ -133,7 +137,7 @@ class PatchTile:
         # A multiply factor stays at or under one: shift the whole down so the brightest grain is one, lay the fine features at
         # ``alpha`` over the plates, then scale their darkening so the tile darkens by ``target_mean`` whatever the seed.
         factor = np.clip(factor / max(1.0, float(np.percentile(factor, 99.5))), 0.0, 1.0)
-        plates = self._plates(u, v, texel, tile_m, rng)
+        plates = self._plates(u, v, texel, tile_m, rng) if self.weave is None else self._weave(u, v, texel, tile_m, rng)
         dark = self.alpha * (1.0 - factor) * plates
         scale = max(0.0, float(plates.mean()) - self.target_mean) / max(1e-6, float(dark.mean()))
         factor = np.clip(plates - scale * dark, 0.0, 1.0)
@@ -165,6 +169,29 @@ class PatchTile:
             out -= (1.0 - shade) * mine
             taken += mine
         return out
+
+    def _weave(self, u: np.ndarray, v: np.ndarray, texel: float, tile_m: float, rng: np.random.Generator) -> np.ndarray:
+        """The weave as a multiply factor: from each free step on, a rectangle three to six steps long and one or two wide, as much of
+        it as is still free; neighbors a little apart. Its mean is a little over the tile's, which leaves the fine features room."""
+        n = max(4, round(tile_m / self.weave_step_m))
+        plate = np.full((n, n), -1)
+        low, high = self.weave
+        tones: list[float] = []
+        for row in range(n):
+            for col in range(n):
+                if plate[row, col] >= 0:
+                    continue
+                long, wide = int(rng.integers(3, 7)), int(rng.integers(1, 3))
+                h, w = (long, wide) if rng.random() < 0.5 else (wide, long)
+                w = next((k for k in range(1, w) if col + k >= n or plate[row, col + k] >= 0), w)
+                h = min(h, n - row)
+                around = [tones[plate[r, c]] for r, c in ((row - 1, col), (row, col - 1)) if r >= 0 and c >= 0]
+                tone = max(rng.uniform(low, high, 2), key=lambda x: min([abs(x - a) for a in around], default=0.0))
+                plate[row : row + h, col : col + w] = len(tones)
+                tones.append(float(tone))
+        step = tile_m / n
+        out = np.array(tones)[plate[np.minimum((v / step).astype(int), n - 1), np.minimum((u / step).astype(int), n - 1)]]
+        return np.clip(out + self.target_mean + 0.03 - float(out.mean()), 0.0, 1.0)
 
 
 def _wrapped_noise(px: int, cells: int, rng: np.random.Generator) -> np.ndarray:

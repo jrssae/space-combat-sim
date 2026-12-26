@@ -25,18 +25,22 @@ PREFIX = "eao"
 # reads at 300 to 1000 m as the stills' does, their roughness wandering from plate to plate, with pits, specks and scratches.
 # Since Q109's v5 the atlas, at about a metre a texel, keeps no hard-edged pattern of its own: its broad tones are soft patches a
 # dozen metres across (``MOTTLE``), smooth at that texel, and its crease band is a distance field the hull shader cuts sharp at any
-# range (``EDGE_BAND``). The fine grain, chips and hairlines in the manner of the Agamemnon's Grey_Base are a 16 m tile the game
-# lays over the hull in its own space (``PatchTile``), over crisp plates up to 3 m across in two darker shades (the maintainer,
-# 2026-12-02: "more visible plate patches"), each 16 m cell turned and mirrored its own way so its period does not weave.
-TILE = PatchTile()
-SKIN = PatchSkin(tone=0.0, patches=(), proud=0.0, scratches=0.0, sheen=0.08, tile_m=16.0, tile=TILE)
+# range (``EDGE_BAND``). The fine grain, chips and hairlines in the manner of the Agamemnon's Grey_Base are a tile the game
+# lays over the hull in its own space (``PatchTile``), over crisp plates, each cell turned and mirrored its own way so its period does
+# not weave.
+# The near tile is the show's weave of long rectangles in slightly different greys (measured in ``agamemnon_bow_side.png``: the plates' tones
+# spread 11 to 17 % of their mean, about 8 m by 3 m each), not the loose small plates it had, which spread 5 %. It is 32 m across, so
+# that its period does not show on a shield 150 m long.
+TILE = PatchTile(weave=(0.48, 1.0), target_mean=0.72)
+SKIN = PatchSkin(tone=0.0, patches=(), proud=0.0, scratches=0.0, sheen=0.08, tile_m=32.0, tile=TILE)
 # The plating's greys (Q109): read neutral to slightly cool when lit, as the stills' and the Agamemnon textures' light grey, with
 # near-black recesses for contrast. The key star is warm (it gives blue about two thirds of red), so the paint is bluer than it
-# reads, by about three quarters of that; painted as is, not darkened as a capture.
+# reads, by about three quarters of that; painted as is, not darkened as a capture. Warmed at the same value since: lit by the game's
+# star the older ones (0x45505A, 0x3E4753, 0x14171E) gave back 1.10 to 1.15 as much blue as red, the show's plates 0.84 to 1.00.
 # Darkened together by about half in linear light (the maintainer, 2026-12-02: "darken the main skin tone to better match the
 # reference images"): a lit flank now sits at about half the name board's brightness on screen, as in the stills (0.45 to 0.53),
 # where it sat at two thirds (0x5D6A78, 0x545F6E, 0x1E222A before). The band darkens whatever it covers by the same share.
-GREYS = {"hull": 0x45505A, "hull_panel": 0x3E4753, "hull_dark": 0x14171E}
+GREYS = {"hull": 0x484F58, "hull_panel": 0x41474F, "hull_dark": 0x14171B}
 # Satin-matte metal: low-mid metallic and rough enough that big curved plates show no broad soft highlight (the balloon look).
 METALLIC = 0.25
 ROUGHNESS = {"hull": 0.7, "hull_panel": 0.72, "hull_dark": 0.78, "stripe": 0.72}

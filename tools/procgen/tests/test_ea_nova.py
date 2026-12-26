@@ -379,8 +379,8 @@ class NovaRulesTests(unittest.TestCase):
             self.assertLess(drift[0], 0.3 * drift[1], f"{role}: the half step keeps the older hue")
         self.assertEqual(today["hull_dark"], a["hull_dark"], "the spine's recesses stay near black")
         self.assertIn(DEFAULT_LIGHTNESS, LIGHTNESS)
-        self.assertEqual((ea_nova().skin.name, ea_nova().skin.tile_m), (OMEGA_SKIN.name, OMEGA_SKIN.tile_m), "the Agamemnon's blocks")
-        darkest = [min(shade for _, shade in skin.tile.plates) for skin in (ea_nova().skin, OMEGA_SKIN)]
+        self.assertEqual((ea_nova().skin.name, ea_nova().skin.tile_m), (OMEGA_SKIN.name, 16.0), "the Agamemnon's blocks")
+        darkest = min(shade for _, shade in ea_nova().skin.tile.plates), OMEGA_SKIN.tile.weave[0]
         self.assertGreater(darkest[0], darkest[1] + 0.05, "in closer tones than the Omega's: no plate reads as a lone dark brick")
 
     def test_the_chins_trim_lies_on_its_fittings(self) -> None:
