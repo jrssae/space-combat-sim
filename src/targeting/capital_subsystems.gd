@@ -7,7 +7,8 @@ extends RefCounted
 ## where `key` is the kind ("engines", "turrets", ...), `part` the part aimed at (`engine:engine_top_r`, `mount:turret_3`, or a
 ## section's name; "" when none stands), `state` and `fraction` that part's (a `CapitalSection.state_name`, or "destroyed"),
 ## `works` whether any part stands, `point` the aimed part in the ship's body frame with the rotating pieces at rest, and `live`
-## of `total` the parts standing.
+## of `total` the parts standing. `name` is the kind's label without the count. The mounts of a weapon that is one gun
+## (`CapitalData.one_weapon`) count as one part: it stands while any does and its fraction is all their hit points'.
 
 const BRIDGE: String = "bridge"
 const REACTOR: String = "reactor"
@@ -32,14 +33,15 @@ static func list(damage: CapitalDamage, from_point: Vector3 = Vector3.ZERO) -> A
 	if damage == null:
 		return out
 	for group: String in GROUPS:
-		var parts: Array[Dictionary] = parts_of(damage, group)
+		var parts: Array[Dictionary] = parts_of(damage, group, from_point)
 		if not parts.is_empty():
 			out.append(_entry(group, parts, from_point))
 	return out
 
 
-## The parts of kind `group`: `{part, state, fraction, standing, point}` each, in hardpoint order.
-static func parts_of(damage: CapitalDamage, group: String) -> Array[Dictionary]:
+## The parts of kind `group`: `{part, state, fraction, standing, point}` each, in hardpoint order; a weapon that is one gun is one
+## part, with its `name`, aimed at its muzzle nearest `from_point`.
+static func parts_of(damage: CapitalDamage, group: String, from_point: Vector3 = Vector3.ZERO) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	match group:
 		BRIDGE, REACTOR:
@@ -56,6 +58,7 @@ static func parts_of(damage: CapitalDamage, group: String) -> Array[Dictionary]:
 				var point: Vector3 = p.position if p.reach_m >= 0.0 or s == null else s.box.get_center()
 				out.append(_part("%s:%s" % [p.kind, name], _state(standing, p.hp < p.max_hp), p.fraction(), standing, point))
 		_:
+			var guns: Dictionary = {}  # a weapon that is one gun -> its muzzles
 			for name: String in damage.mounts:
 				var m: CapitalMount = damage.mounts[name]
 				if MOUNT_GROUPS.get(m.kind, "") != group:
@@ -63,7 +66,30 @@ static func parts_of(damage: CapitalDamage, group: String) -> Array[Dictionary]:
 				var s: CapitalSection = damage.sections.get(m.section)
 				var standing: bool = m.alive and (s == null or not s.lost())
 				var fraction: float = clampf(m.hp / m.max_hp, 0.0, 1.0) if m.max_hp > 0.0 else 0.0
-				out.append(_part("mount:%s" % name, _state(standing, m.hp < m.max_hp), fraction, standing, m.position))
+				var part: Dictionary = _part("mount:%s" % name, _state(standing, m.hp < m.max_hp), fraction, standing, m.position)
+				if CapitalData.one_weapon(m.weapon).is_empty():
+					out.append(part)
+				else:
+					(guns.get_or_add(m.weapon, []) as Array).append(part)
+			for weapon: String in guns:
+				out.append(_one_gun(CapitalData.one_weapon(weapon), guns[weapon], from_point))
+	return out
+
+
+# One part of the muzzles `parts` of the gun `name`, aimed at the standing one nearest `from_point`.
+static func _one_gun(name: String, parts: Array, from_point: Vector3) -> Dictionary:
+	var aimed: Dictionary = {}
+	var left: float = 0.0
+	for p: Dictionary in parts:
+		if not bool(p["standing"]):
+			continue
+		left += float(p["fraction"])
+		if aimed.is_empty() or from_point.distance_squared_to(p["point"]) < from_point.distance_squared_to(aimed["point"]):
+			aimed = p
+	var fraction: float = left / float(parts.size())
+	var out: Dictionary = _part(str(aimed.get("part", parts[0]["part"])), _state(not aimed.is_empty(), fraction < 1.0), fraction, not aimed.is_empty(),
+			aimed.get("point", parts[0]["point"]))
+	out["name"] = name
 	return out
 
 
@@ -113,10 +139,11 @@ static func _entry(group: String, parts: Array[Dictionary], from_point: Vector3)
 		if d < best_d:
 			best_d = d
 			aimed = p
-	var label: String = GROUP_LABELS[group]
+	var name: String = str(parts[0].get("name", GROUP_LABELS[group])) if parts.size() == 1 else str(GROUP_LABELS[group])
+	var label: String = name
 	if parts.size() > 1:
 		label += " %d/%d" % [live, parts.size()]
-	return {"key": group, "group": group, "label": label, "state": aimed.get("state", STATE_LOST),
+	return {"key": group, "group": group, "name": name, "label": label, "state": aimed.get("state", STATE_LOST),
 			"fraction": aimed.get("fraction", 0.0), "works": live > 0, "point": aimed.get("point", Vector3.ZERO),
 			"part": aimed.get("part", ""), "live": live, "total": parts.size()}
 

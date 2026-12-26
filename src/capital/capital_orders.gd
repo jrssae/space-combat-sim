@@ -155,8 +155,13 @@ func target_label() -> String:
 
 ## What `player_target` found, by name, with the kind of part picked on it.
 func name_of(t: Dictionary) -> String:
-	var kind: String = str(CapitalSubsystems.GROUP_LABELS.get(services.ship.targeting.subsystem_key, "")) if int(t["part"]) > 0 else ""
+	var kind: String = _picked_kind() if int(t["part"]) > 0 else ""
 	return (t["marker"] as Targetable).display_name + (" " + kind if not kind.is_empty() else "")
+
+
+func _picked_kind() -> String:
+	var targeting: TargetingController = services.ship.targeting
+	return str(CapitalSubsystems.find(targeting.subsystem_entries(), targeting.subsystem_key).get("name", ""))
 
 
 ## Carries out a comms entry's payload (`capital:command[:arg]`). Returns `{ok, lines}`.
@@ -305,7 +310,7 @@ func _sitrep(cap: CapitalShip, said: PackedStringArray) -> void:
 	var lost := PackedStringArray()
 	for entry: Dictionary in CapitalSubsystems.list(cap.damage):
 		if int(entry["live"]) < int(entry["total"]):
-			lost.append("%s %d/%d" % [CapitalSubsystems.GROUP_LABELS[entry["key"]], entry["live"], entry["total"]])
+			lost.append("%s %d/%d" % [entry["name"], entry["live"], entry["total"]])
 	said.append(_text("sitrep_hull", {"HULL": roundi(hull * 100.0),
 			"SYSTEMS": (", " + ", ".join(lost)) if not lost.is_empty() else ", ALL SYSTEMS WORKING"}))
 	if cap.hangar != null:

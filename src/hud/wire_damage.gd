@@ -38,7 +38,8 @@ static func for_layout(layout: DamageZones.Layout) -> WireDamage:
 	return out
 
 
-## A capital's sections, in its manifest order, then its weapon kinds (`MOUNT_KINDS`) as marks at the mounts.
+## A capital's sections, in its manifest order, then its weapon kinds (`MOUNT_KINDS`) as marks at the mounts, one in the middle of
+## the mounts of a weapon that is one gun.
 static func for_capital(damage: CapitalDamage) -> WireDamage:
 	var out := WireDamage.new()
 	var index: Dictionary = {}
@@ -48,11 +49,19 @@ static func for_capital(damage: CapitalDamage) -> WireDamage:
 	out._zone_of = func(p: Vector3) -> int:
 		var s: CapitalSection = damage.nearest(p)
 		return int(index.get(s.name, 0)) if s != null else 0
+	var guns: Dictionary = {}  # a weapon that is one gun -> [its zone, its muzzles' places]
 	for mount_name: String in damage.mounts:
 		var m: CapitalMount = damage.mounts[mount_name]
 		var kind: int = MOUNT_KINDS.find(String(CapitalSubsystems.MOUNT_GROUPS.get(m.kind, "")))
-		if kind >= 0:
+		if kind < 0:
+			continue
+		if CapitalData.one_weapon(m.weapon).is_empty():
 			out.marks.append({"zone": index.size() + kind, "point": m.position})
+		else:
+			(guns.get_or_add(m.weapon, [index.size() + kind, []])[1] as Array).append(m.position)
+	for gun: Array in guns.values():
+		var sum: Vector3 = (gun[1] as Array).reduce(func(a: Vector3, p: Vector3) -> Vector3: return a + p, Vector3.ZERO)
+		out.marks.append({"zone": gun[0], "point": sum / float((gun[1] as Array).size())})
 	return out
 
 

@@ -174,7 +174,7 @@ func test_only_a_hull_with_turrets_or_interceptors_has_rows() -> void:
 		var labels: Array = main._build_hud_input().ship_rows.map(func(r: Dictionary) -> String: return r["label"])
 		var expected: Array = []
 		if TurretOrders.weapons_of(own) > 0:
-			expected.append("TURRETS")
+			expected.append("MAIN WEAPON" if type == &"vree_xill" else "TURRETS")
 		if not CapitalGunMounts.interceptors_of(own.hardpoints(), type).is_empty():
 			expected.append("INTERCEPTORS")
 		if MainGun.of(own) != null:

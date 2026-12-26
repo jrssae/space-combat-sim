@@ -448,7 +448,8 @@
    "speed_mps": 2500,
    "range_m": 3000,
    "uneven": 1.0,
-   "uneven_clumps": 5
+   "uneven_clumps": 5,
+   "one_weapon": "MAIN WEAPON"
   },
   "isa_neutron_laser": {
    "kind": "beam_pulsed",

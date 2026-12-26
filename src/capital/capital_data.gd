@@ -163,6 +163,11 @@ static func weapon_entry(id: String) -> Dictionary:
 	return entry if entry is Dictionary else {}
 
 
+## What the pilots read for a weapon whose mounts are the muzzles of one gun (the Xill's rim), "" for one that is a gun a mount.
+static func one_weapon(id: String) -> String:
+	return str(weapon_entry(id).get("one_weapon", ""))
+
+
 ## The class the loadouts give hull `id` (`fighter`, `small_craft`, `cruiser`, `capital`, `dreadnought`), "" when they do not
 ## list it (M10-T09: what a death's blast is sized by).
 static func hull_class(id: String) -> String:

@@ -34,8 +34,11 @@ static func systems(ship: CapitalShip, turrets: TurretOrders.Order, target: Stri
 		jump: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if TurretOrders.weapons_of(ship) > 0:
-		out.append({"label": "TURRETS", "sub": TurretOrders.NAMES[turrets], "detail": "Orders for the guns that fire by themselves",
-				"page": {"title": "TURRETS", "entries": turret_ring(ship, turrets, target)}})
+		var one: String = TurretOrders.one_weapon(ship)
+		var label: String = one if not one.is_empty() else "TURRETS"
+		var what: String = "the gun that fires by itself" if not one.is_empty() else "the guns that fire by themselves"
+		out.append({"label": label, "sub": TurretOrders.NAMES[turrets], "detail": "Orders for %s" % what,
+				"page": {"title": label, "entries": turret_ring(ship, turrets, target)}})
 	var fighters: Dictionary = WingPage.entry(ship, wings, wing_target)
 	if not fighters.is_empty():
 		out.append(fighters)

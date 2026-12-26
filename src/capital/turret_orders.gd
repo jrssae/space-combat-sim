@@ -16,15 +16,30 @@ const NAMES: Dictionary[Order, String] = {Order.AT_WILL: "at will", Order.MY_TAR
 var _orders: Dictionary[int, Order] = {}  # by the ship's instance id
 
 
-## How many of `ship`'s weapons take these orders: all that fire by themselves, on a pilot's ship those off the trigger.
+## How many of `ship`'s weapons take these orders: all that fire by themselves, on a pilot's ship those off the trigger. The mounts of
+## a weapon that is one gun count once.
 static func weapons_of(ship: CapitalShip) -> int:
+	return _own_weapons(ship).size()
+
+
+## What the pilot reads for `ship`'s weapons that take these orders when they are one gun (`CapitalData.one_weapon`), else "".
+static func one_weapon(ship: CapitalShip) -> String:
+	var weapons: PackedStringArray = _own_weapons(ship)
+	return CapitalData.one_weapon(weapons[0]) if weapons.size() == 1 else ""
+
+
+# The weapon id of each.
+static func _own_weapons(ship: CapitalShip) -> PackedStringArray:
 	var hardpoints: Dictionary = ship.hardpoints()
-	var count: int = 0
+	var out := PackedStringArray()
 	for m: Dictionary in CapitalGunMounts.of_hardpoints(hardpoints, ship.type_id):
-		count += 1 if ship.pilot == null or FlownWeapons.mode_of_gun(m) == FlownWeapons.Mode.OWN else 0
+		var id: String = str(m["weapon"])
+		if (ship.pilot == null or FlownWeapons.mode_of_gun(m) == FlownWeapons.Mode.OWN) and not (CapitalData.one_weapon(id) != "" and out.has(id)):
+			out.append(id)
 	for m: Dictionary in BeamMounts.of_hardpoints(hardpoints, ship.type_id):
-		count += 1 if ship.pilot == null or FlownWeapons.mode_of_beam(m) == FlownWeapons.Mode.OWN else 0
-	return count
+		if ship.pilot == null or FlownWeapons.mode_of_beam(m) == FlownWeapons.Mode.OWN:
+			out.append(str(m["weapon"]))
+	return out
 
 
 func order_of(ship: CapitalShip) -> Order:

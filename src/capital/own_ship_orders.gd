@@ -96,7 +96,8 @@ func hud_rows() -> Array[Dictionary]:
 		var marker: Targetable = hostile.get("marker")
 		var locked: bool = marker == null or TargetMenuFacts.is_locked(ship.get_instance_id(), marker.get_instance_id())
 		_status = CapitalStatus.rows(CapitalStatus.counts(ship), turrets.order_of(ship), not hostile.is_empty(), MineLayers.standing(ship),
-				WingPage.states(ship), jump.state(), locked, _main_gun_state(ship), _collapser_state(ship))
+				WingPage.states(ship), jump.state(), locked, _main_gun_state(ship), _collapser_state(ship),
+				TurretOrders.one_weapon(ship))
 		_status_of = ship.get_instance_id()
 		_status_at_s = now_s
 		status_reads += 1

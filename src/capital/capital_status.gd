@@ -37,14 +37,17 @@ static func counts(ship: CapitalShip) -> PackedInt64Array:
 
 ## The rows for `counts`, the turrets under `order` with a hostile selected or not (`has_target`), for `mines`
 ## (`MineLayers.standing`), for `wings` (`WingPage.states`), for `jump` (`OwnJumpPoint.state`), for `main_gun` (`MainGun.state`) and for `collapser` (`CollapserAim.look`, or `JumpCollapser.recharge_state` in another weapon mode); `locked` false: the hostile is a
-## stealthy ship this one has no lock on.
+## stealthy ship this one has no lock on. `one_weapon` names the turrets when they are one gun (`TurretOrders.one_weapon`): it is
+## engaged or not, and its bar is the share of its muzzles that work.
 static func rows(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool, mines: PackedInt64Array = MineLayers.NONE_LAID,
 		wings: Array[Dictionary] = [], jump: Dictionary = {}, locked: bool = true,
-		main_gun: Dictionary = {}, collapser: Dictionary = {}) -> Array[Dictionary]:
+		main_gun: Dictionary = {}, collapser: Dictionary = {}, one_weapon: String = "") -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if counted[Count.TURRETS] > 0:
 		var warns: bool = order == TurretOrders.Order.CEASE_FIRE or (order == TurretOrders.Order.MY_TARGET and not (has_target and locked))
-		out.append(_row("TURRETS", counted[Count.WORKING], counted[Count.TURRETS], _turrets_state(counted, order, has_target, locked), warns))
+		var label: String = "TURRETS" if one_weapon.is_empty() else one_weapon
+		var state: String = _turrets_state(counted, order, has_target, locked, not one_weapon.is_empty())
+		out.append(_row(label, counted[Count.WORKING], counted[Count.TURRETS], state, warns))
 	if counted[Count.INTERCEPTORS] > 0:
 		out.append(_row("INTERCEPTORS", counted[Count.INTERCEPTORS_WORKING], counted[Count.INTERCEPTORS], "ON", false))
 	out.append_array(wing_rows(wings))
@@ -76,7 +79,7 @@ static func line(row: Dictionary) -> String:
 	return "%s %d%%: %s" % [row["label"], roundi(float(row["share"]) * 100.0), row["state"]]
 
 
-static func _turrets_state(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool, locked: bool) -> String:
+static func _turrets_state(counted: PackedInt64Array, order: TurretOrders.Order, has_target: bool, locked: bool, is_one: bool) -> String:
 	var named: String = TurretOrders.NAMES[order].to_upper()
 	match order:
 		TurretOrders.Order.CEASE_FIRE:
@@ -85,8 +88,12 @@ static func _turrets_state(counted: PackedInt64Array, order: TurretOrders.Order,
 			return named + GAP + "NONE: AT WILL"
 		TurretOrders.Order.MY_TARGET when not locked:
 			return named + GAP + HudLockNote.NO_LOCK
+		TurretOrders.Order.MY_TARGET when is_one:
+			return named + GAP + ("BEARING" if counted[Count.BEARING] > 0 else "NOT BEARING")
 		TurretOrders.Order.MY_TARGET:
 			return named + GAP + "%d OF %d BEARING" % [counted[Count.BEARING], counted[Count.WORKING]]
+	if is_one:
+		return named + GAP + ("ENGAGED" if counted[Count.ENGAGED] > 0 else "NO TARGET")
 	return named + GAP + "%d OF %d ENGAGED" % [counted[Count.ENGAGED], counted[Count.WORKING]]
 
 
