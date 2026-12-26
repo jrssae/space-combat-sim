@@ -76,7 +76,7 @@ func _hits_on(id: int) -> int:
 func test_a_capital_that_waits_neither_fires_nor_is_fired_at(p: Array = use_parameters([[&"vorlon_heavy_cruiser", HOWS[0]], [&"vorlon_heavy_cruiser", HOWS[1]],
 		[&"vorlon_heavy_cruiser", HOWS[2]], [&"ea_omega", HOWS[0]], [&"ea_omega", HOWS[2]], [&"minbari_sharlin", HOWS[1]]])) -> void:
 	_build(p[1])
-	var foe: CapitalShip = tw.cruiser(&"shadows", "Foe", AT + Vector3(0.0, 3000.0, -4000.0), Vector3.ZERO, &"ea_omega")
+	var foe: CapitalShip = tw.cruiser(&"shadows", "Foe", AT + Vector3(0.0, 1500.0, -5000.0), Vector3.ZERO, &"ea_omega")
 	await _ticks(3)
 	var ship: CapitalShip = tw.cruiser(&"vorlons" if p[0] == &"vorlon_heavy_cruiser" else Factions.EARTH_ALLIANCE, "Late", AT, Vector3.ZERO, p[0])
 	var ids: Array[int] = [foe.get_instance_id(), ship.get_instance_id()]
