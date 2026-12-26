@@ -302,7 +302,7 @@ func select_nearest_hostile() -> bool:
 	if keeps_candidates:
 		_gather()
 		var order: Array[TargetInfo] = system.cycle_order(_ship_position())
-		found = not order.is_empty() and Factions.is_hostile(system.own_faction, order[0].faction)
+		found = not order.is_empty() and order[0].role != Targetable.Role.BEACON and Factions.is_hostile(system.own_faction, order[0].faction)
 		if found:
 			system.select_id(order[0].id, _ship_position())
 		else:
