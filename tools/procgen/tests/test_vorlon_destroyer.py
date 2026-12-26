@@ -21,6 +21,7 @@ from tools.procgen.core.budgets import CLASS_BUDGETS
 from tools.procgen.parts import capital as cp
 from tools.procgen.parts import vorlon_destroyer_hull as hull
 from tools.procgen.parts import vorlon_destroyer_source as source
+from tools.procgen.parts.vorlon_ship import SWING_DEG
 from tools.procgen.styles import vorlon_destroyer as look
 from tools.procgen.tests import beam_checks
 from tools.refview import compare
@@ -93,7 +94,7 @@ class VorlonDestroyerTest(unittest.TestCase):
             self.assertLess(h.position[2], 0.3, "at the very tip, so the point is between the ends, not ahead of them")
             self.assertGreater(float(np.dot(h.forward, np.subtract(_spec().meeting_point.position, h.position))), 0.0)
         beam = points["main_beam"]
-        self.assertEqual((tuple(beam.position), beam.params["arc_deg"]), (hull.MEETING_POINT, hull.SWING_DEG))
+        self.assertEqual((tuple(beam.position), beam.params["arc_deg"]), (hull.MEETING_POINT, SWING_DEG))
         self.assertEqual(beam_checks.check(self, vt.ASSET_ID, _modules()), 1)
         built = {"weapons": [{"name": "main_beam", "weapon": beam.params["weapon"], "kind": beam.kind}]}
         self.assertEqual(loadout.problems(built, loadout.read(), vt.ASSET_ID), [])

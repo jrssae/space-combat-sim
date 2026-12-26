@@ -39,6 +39,7 @@ This is a navigation index.
 - [`shadow_scout` (M10-T41)](assets-capital/ships/shadow_scout.md)
 - [`drakh_carrier` (M10-T37)](assets-capital/ships/drakh_carrier.md)
 - [`vorlon_destroyer`, the Vorlon transport (M10-T36)](assets-capital/ships/vorlon_destroyer.md)
+- [`vorlon_heavy_cruiser` (M10-T60)](assets-capital/ships/vorlon_heavy_cruiser.md)
 - [M10 lengths (T01)](assets-capital/shared.md)
 - [Ship lengths from the comparison chart](assets-capital/chart-lengths.md)
 - [Weapons and loadouts (T03)](assets-capital/shared.md)
@@ -140,6 +141,10 @@ Read [`drakh_carrier` (M10-T37)](assets-capital/ships/drakh_carrier.md).
 ### `vorlon_destroyer`, the Vorlon transport (M10-T36)
 
 Read [`vorlon_destroyer`, the Vorlon transport (M10-T36)](assets-capital/ships/vorlon_destroyer.md).
+
+### `vorlon_heavy_cruiser` (M10-T60)
+
+Read [`vorlon_heavy_cruiser` (M10-T60)](assets-capital/ships/vorlon_heavy_cruiser.md).
 
 ### M10 lengths (T01)
 

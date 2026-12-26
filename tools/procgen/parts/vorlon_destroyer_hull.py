@@ -29,15 +29,14 @@ from . import vorlon_destroyer_source as source
 from .brakiri_avioki_hull import _mesh
 from .centauri_vorchan_hull import clipped
 from .vorlon_fighter_source import skin
+from .vorlon_ship import AHEAD, HULL_POINTS, UP, emitter, main_beam, normals, roles, run_hulls
 
-AHEAD, UP = (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)
 PETALS = {"petal_starboard": 0, "petal_top": 1, "petal_port": 2, "petal_bottom": 3}  # quarter turns from starboard
 MOVE_S = 6.0  # a petal's way from one pose to the other
 STERN_Z = 88.0  # the head is cut here into the reactor's part and the engine's
 MEETING_POINT = (0.0, 0.0, 0.0)  # where the four green beams meet: midway between the prongs' tips
 TIP_IN_M = 0.1  # a beam starts this far inside its prong's tip
 WEAPON = "ancient_lance_small"
-SWING_DEG = 180.0  # the main beam goes any way its own hull leaves free; the game looks for the hull along each line
 DRIVE_Z, DRIVE_R = 98.2, 4.0
 DRIVE_FROM_Z = 97.0  # the drive's light starts here
 DARK_FROM_Z = 94.0  # the faces wholly aft of this are near black in both colorings: the far mesh draws them with the drive, which has no red
@@ -48,7 +47,6 @@ TUBE_AT, TUBE_R, TUBE_END_Z = 4.11, 1.4, 59.0  # a tube's axis off the ship's bo
 TUBE_LIGHT_M = 0.42
 MOUTH_R, MOUTH_END_Z = 2.5, 76.3  # the middle mouth's bore and its floor
 RUNGS_M = 0.62  # the striping inside a prong: one rung this often along it
-HULL_POINTS = 24
 PETAL_CUTS_M = (0.0, 7.0, 14.0, 21.0, 28.0, 36.0, 45.0)  # a petal's collision, cut along it from the hinge
 
 
@@ -56,30 +54,12 @@ def _soup(tris: np.ndarray) -> np.ndarray:
     return skin(tris)
 
 
-def _roles(tris: np.ndarray, role: str) -> np.ndarray:
-    return np.full(len(tris), role, dtype=object)
-
-
-def _normals(tris: np.ndarray) -> np.ndarray:
-    return np.cross(tris[:, 1, :3] - tris[:, 0, :3], tris[:, 2, :3] - tris[:, 0, :3])
-
-
 def _bore(tris: np.ndarray, x: float, y: float, radius: float, end: float) -> np.ndarray:
     """Which faces line a bore along the ship round (x, y): inside its radius and facing its middle or its mouth."""
     c = tris[..., :3].mean(axis=1) - np.array([x, y, 0.0])
-    n = _normals(tris)
+    n = normals(tris)
     inward = (n[:, :2] * c[:, :2]).sum(axis=1) <= 0.0
     return (tris[..., 2].max(axis=1) < end) & (hypot(c[:, 0], c[:, 1]) < radius) & inward
-
-
-def _run_hulls(name: str, tris: np.ndarray, cuts: tuple[float, ...], axis: int = 2) -> list[col.Shape]:
-    """A convex hull round the faces' share between each two cuts along ``axis``."""
-    out = []
-    for k, (lo, hi) in enumerate(zip(cuts, cuts[1:], strict=False)):
-        share = clipped(clipped(tris, axis, lo, True), axis, hi, False)
-        if len(share):
-            out.append(col.hull(f"{name}_{k}", np.unique(np.round(share.reshape(-1, 3), 3), axis=0), HULL_POINTS, strict=False))
-    return out
 
 
 # --- the petals ------------------------------------------------------------------------------------------------------------------------
@@ -100,7 +80,7 @@ def _petal() -> tuple[np.ndarray, np.ndarray, tuple[np.ndarray, ...]]:
     """The starboard petal as drawn: its faces, their paint, and the points of its collision hulls."""
     leaf, strut = source.petal()
     out = np.array([math.cos(math.radians(source.CLOSED_DEG + 0.5)), 0.0, math.sin(math.radians(source.CLOSED_DEG + 0.5))])
-    outer = _normals(leaf) @ out > 0.0
+    outer = normals(leaf) @ out > 0.0
     role = np.where(outer, "petal", "petal_inside").astype(object)
     points = leaf.reshape(-1, 3)
     along = hypot(points[:, 0] - source.HINGE_OUT_M, points[:, 2] - source.HINGE_Z)
@@ -113,7 +93,7 @@ def _petal() -> tuple[np.ndarray, np.ndarray, tuple[np.ndarray, ...]]:
             groups.append(band[(band[:, 1] >= a - 0.6) & (band[:, 1] <= b + 0.6)])
     s = strut.reshape(-1, 3)
     groups += [s[s[:, 0] < 17.0], s[s[:, 0] >= 14.0]]
-    return np.concatenate([leaf, strut]), np.concatenate([role, _roles(strut, "petal")]), tuple(g for g in groups if len(g) > 8)
+    return np.concatenate([leaf, strut]), np.concatenate([role, roles(strut, "petal")]), tuple(g for g in groups if len(g) > 8)
 
 
 def petal(name: str, style: Style) -> cp.Module:
@@ -138,11 +118,6 @@ def tips() -> dict[str, tuple[float, float, float]]:
     fore = prong[prong[:, 2] < TIP_IN_M]
     at = np.array([0.5 * float(fore[:, 0].min() + fore[:, 0].max()), 0.0, TIP_IN_M])
     return {where: tuple(float(c) for c in quarter(at, k)) for where, k in source.QUARTERS.items()}
-
-
-def _emitter(where: str) -> cp.Hardpoint:
-    at = tips()[where]
-    return cp.Hardpoint(f"emitter_{where}", cp.EMITTER, at, tuple(np.asarray(MEETING_POINT) - np.asarray(at)), AHEAD)
 
 
 def _round_axis(names: tuple[str, ...], where: str) -> list[np.ndarray]:
@@ -173,40 +148,40 @@ def modules(style: Style) -> tuple[cp.Module, ...]:
     sides = (("top", "top", cp.CENTRE), ("bottom", "bottom", cp.CENTRE), ("r", "r", cp.RIGHT))
     for where, end, side in sides:
         prong = quarter(shells["prong"], source.QUARTERS[where])
-        add(f"prong_{end}", f"prong_{end}", prong, _roles(prong, "prong"), _run_hulls(f"prong_{end}", prong, (0.0, 4.0, 8.0, 12.0, 17.0, 26.0)), side, (_emitter(where),))
-    main = cp.Hardpoint("main_beam", cp.BEAM, MEETING_POINT, AHEAD, UP, {"weapon": WEAPON, "arc_deg": SWING_DEG, "aperture_m": 0.0})
+        add(f"prong_{end}", f"prong_{end}", prong, roles(prong, "prong"), run_hulls(f"prong_{end}", prong, (0.0, 4.0, 8.0, 12.0, 17.0, 26.0)), side, (emitter(where, tips()[where], MEETING_POINT),))
+    main = main_beam(MEETING_POINT, WEAPON)
     core = shells["core"]
-    add("core", "fore", core, _roles(core, "skin"), _run_hulls("core", core, (20.8, 25.0, 32.3)), points=(main,))
+    add("core", "fore", core, roles(core, "skin"), run_hulls("core", core, (20.8, 25.0, 32.3)), points=(main,))
     for where, end, side in sides:
         lobe = np.concatenate(_round_axis(("pointed_lobe", "fin"), where))
         own = quarter(shells["pointed_lobe"], source.QUARTERS[where])
         across = 0 if where != "r" else 1
         halves = [h for low, high in ((-9.0, 0.0), (0.0, 9.0)) for h in (clipped(clipped(own, across, low, True), across, high, False),)]
-        shapes = [s for j, h in enumerate(halves) for s in _run_hulls(f"pointed_{end}_{j}", h, (14.3, 20.0, 33.0))]
-        add(f"pointed_lobe_{end}", "fore", lobe, _roles(lobe, "skin"), shapes, side)
+        shapes = [s for j, h in enumerate(halves) for s in run_hulls(f"pointed_{end}_{j}", h, (14.3, 20.0, 33.0))]
+        add(f"pointed_lobe_{end}", "fore", lobe, roles(lobe, "skin"), shapes, side)
         waist = np.concatenate(_round_axis(WAIST, where))
         own = quarter(shells["main_lobe"], source.QUARTERS[where])
-        add(f"main_lobe_{end}", "waist", waist, _roles(waist, "skin"), _run_hulls(f"main_lobe_{end}", own, (30.0, 46.0, 50.0, 58.0, 67.2)), side)
+        add(f"main_lobe_{end}", "waist", waist, roles(waist, "skin"), run_hulls(f"main_lobe_{end}", own, (30.0, 46.0, 50.0, 58.0, 67.2)), side)
     for end, turns, y in (("upper_r", 0, 1.0), ("lower_r", 3, -1.0)):
         tube = quarter(shells["tube_lobe"], turns)
         role = np.where(_bore(tube, TUBE_AT, y * TUBE_AT, TUBE_R, TUBE_END_Z + 0.1), "mouth", "skin").astype(object)
-        add(f"tube_{end}", "waist", tube, role, _run_hulls(f"tube_{end}", tube, (52.4, 60.0, 67.0, 73.8)), cp.RIGHT)
+        add(f"tube_{end}", "waist", tube, role, run_hulls(f"tube_{end}", tube, (52.4, 60.0, 67.0, 73.8)), cp.RIGHT)
     head, whole = shells["head"], _soup(shells["head"])
     role = np.where(_bore(head, 0.0, 0.0, MOUTH_R, MOUTH_END_Z), "mouth", "skin")
     role = np.where(head[..., 2].min(axis=1) > DARK_FROM_Z, "drive", role).astype(object)
     for name, above, cuts in (("head", False, (43.3, 52.0, 62.0, 70.0, 79.0, STERN_Z)), ("stern", True, (STERN_Z, 94.0, 97.6, 100.1))):
         parts = [(r, clipped(whole[role == r], 2, STERN_Z, above)) for r in ("skin", "mouth", "drive")]
         soup = np.concatenate([p for _, p in parts])
-        paint = np.concatenate([_roles(p, r) for r, p in parts])
+        paint = np.concatenate([roles(p, r) for r, p in parts])
         points: tuple = ()
         if name == "stern":
             # A part of their own, for the drive's light falls on the stern alone: on their skin it could not follow the thrust.
             brackets = np.concatenate([quarter(shells["bracket"], k) for k in range(4)] + [_eighth(quarter(shells["bracket"], k)) for k in range(4)])
-            made = _mesh(_soup(brackets), _roles(brackets, "skin"), style)
+            made = _mesh(_soup(brackets), roles(brackets, "skin"), style)
             part = Part("brackets", made, {}, [], round(made.area() * cp.AREAL_DENSITY_KG_M2, 1), "")
             out.append(cp.Module(part, (), section=name, skin=cp.SKIN_NONE, covered=False))
             points = (cp.Hardpoint("drive", cp.ENGINE, (0.0, 0.0, DRIVE_Z), AHEAD, UP, {"share": 1.0, "radius_m": DRIVE_R}),)
-        add(name, name, soup[..., :3], paint, _run_hulls(name, clipped(head, 2, STERN_Z, above), cuts), points=points, soup=soup)
+        add(name, name, soup[..., :3], paint, run_hulls(name, clipped(head, 2, STERN_Z, above), cuts), points=points, soup=soup)
     return (*out, *(petal(name, style) for name in PETALS))
 
 

@@ -21,6 +21,8 @@ const NOTHING_SHADER: Shader = preload("res://assets/shaders/nothing.gdshader")
 const DOOR_SURFACE: String = "door"
 ## The interior node's key for a piece drawn whole (a capital's bays, M10-T72).
 const WHOLE: String = ""
+## The level of detail of a hull whose skin stands open: the finest at any distance, or too few corners are left round the opening to part.
+const OPEN_LOD_BIAS: float = 100.0
 
 ## The piece's bounding radius about its own origin, m.
 var radius_m: float = 0.0
@@ -44,6 +46,9 @@ static var _nothing: ShaderMaterial = null
 
 ## Whether the ship's outside lights are off (`CapitalLights`): the shut door's skin comes back dark.
 var lights_out: bool = false
+
+## How far the hull's skin is open to starboard and to port (`set_skin_opening`).
+var skin_opening: Vector2 = Vector2.ZERO
 
 var _mesh_node: MeshInstance3D = null
 var _far_ids: PackedInt64Array = []  # the far levels' nodes, for when they are gone before the piece
@@ -93,6 +98,16 @@ func set_skin_variant(variant: float) -> void:
 		HullSheenMaterial.set_variant(node, variant)
 	for node: MeshInstance3D in far_nodes:
 		HullSheenMaterial.set_variant(node, variant)
+
+
+## Has the hull's own skin stand open that far, 0 to 1, to starboard (x) and to port (y): a skin that can open (`SkinDoorNode`). The far mesh keeps
+## its skin whole.
+func set_skin_opening(share: Vector2) -> void:
+	skin_opening = share
+	for node: MeshInstance3D in _outside_nodes():
+		if not far_nodes.has(node):
+			node.set_instance_shader_parameter(HullSheenMaterial.OPENING_PARAMETER, share)
+			node.lod_bias = 1.0 if share.is_zero_approx() else OPEN_LOD_BIAS
 
 
 ## Draws the hull's own skin over its bay (the surfaces of a mesh that has its shut door in it), or leaves it out while the door's plates

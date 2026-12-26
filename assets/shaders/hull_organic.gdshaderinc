@@ -1,4 +1,5 @@
-// The body of the hull shaders with a sheen layer: `hull_organic.gdshader` and, with BRUSHED defined, `hull_brushed.gdshader`.
+// The body of the hull shaders with a sheen layer: `hull_organic.gdshader`, with BRUSHED defined `hull_brushed.gdshader`, and with OPENS
+// defined `hull_opening.gdshader`.
 #include "res://assets/shaders/hull_edge_on.gdshaderinc"
 
 uniform sampler2D albedo_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -16,6 +17,8 @@ uniform float glint_fade = 0.0;
 uniform float matte = 0.0;
 // How far the pattern's ink covers the maps' own glow: painted light under dark blotches.
 uniform float pattern_dims_glow = 0.0;
+// Paint with less metal than this in the maps is no skin (a painted mark, teeth): the sheen layer leaves it as it is. 0: all of it is skin.
+uniform float skin_metal = 0.0;
 
 // The shared detail tile (D72), repeated every `detail_tile_m` on all three axes of the piece; 0: the hull has none.
 uniform sampler2D detail_albedo_map : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -35,13 +38,31 @@ varying flat float v_variant;
 varying vec3 v_pos;
 varying vec3 v_nrm;
 
+#ifdef OPENS
+#include "res://assets/shaders/skin_opening.gdshaderinc"
+#endif
+
 void vertex() {
 	v_pos = VERTEX + piece_offset;
+#ifdef OPENS
+	vec3 opened = v_pos;
+	vec3 leaning = NORMAL;
+	float from_opening;
+	skin_open(opened, leaning, from_opening);
+	VERTEX = opened - piece_offset;
+	NORMAL = leaning;
+	v_from_opening = from_opening;
+#endif
 	v_nrm = NORMAL;
 	v_variant = skin_variant + INSTANCE_CUSTOM.x;
 }
 
 void fragment() {
+#ifdef OPENS
+	if (v_from_opening < 0.0) {
+		discard;
+	}
+#endif
 	vec3 n_obj = normalize(v_nrm);
 	vec3 orm = texture(orm_map, UV).rgb;
 	vec3 paint = texture(albedo_map, UV).rgb;
@@ -71,7 +92,19 @@ void fragment() {
 	// The view from the fragment, in the hull's own frame, so the layer rides with the hull whichever way it is turned.
 	vec3 view_obj = normalize((inverse(MODEL_MATRIX) * (INV_VIEW_MATRIX * vec4(VIEW, 0.0))).xyz);
 	float footprint_m = max(length(dFdx(v_pos)), length(dFdy(v_pos)));
+	SheenSurface plain = skin;
 	sheen_layer(v_pos, n_obj, view_obj, footprint_m, TIME, v_variant, skin);
+	if (skin_metal > 0.0) {
+		float living = smoothstep(0.0, 1.6 * skin_metal, orm.b);  // slowly, or the edge shows the map's compressed blocks
+		// On a ship of the second coloring the yellow in a mark's soft edge turns with the skin, or a thin line of it is left round the mark.
+		float yellow = smoothstep(0.05, 0.15, min(plain.albedo.r, plain.albedo.g) - plain.albedo.b) * max(v_variant, variant_all);
+		plain.albedo = mix(plain.albedo, variant_tint * dot(plain.albedo, vec3(0.2126, 0.7152, 0.0722)), yellow);
+		skin.albedo = mix(plain.albedo, skin.albedo, living);
+		skin.metallic = mix(plain.metallic, skin.metallic, living);
+		skin.roughness = mix(plain.roughness, skin.roughness, living);
+		skin.emission = mix(plain.emission, skin.emission, living);
+		skin.ink *= living;
+	}
 
 	// The layer's lean on the normal (a scale's rim, the liquid's ripples), from the hull's frame into the view's.
 	vec3 lean = mat3(VIEW_MATRIX) * (MODEL_NORMAL_MATRIX * skin.tilt);

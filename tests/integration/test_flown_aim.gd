@@ -1,10 +1,10 @@
 extends TestSteps
 ## Where the shots of a flown ship really go, bolts in flight and beams drawn: parallel to the bow with nothing selected, and with a
 ## target selected all through one point, the target's distance ahead on the bow's line. A gun whose own hull stands before that point
-## stays parallel. A beam that swings (a battlecrab's, the Vorlon transport's) turns on the target itself. The lines are measured in the ship's frame.
+## stays parallel. A beam that swings (a battlecrab's, a big Vorlon ship's) turns on the target itself. The lines are measured in the ship's frame.
 
 const SHIPS: Array[StringName] = [&"isa_whitestar", &"ea_nova", &"ea_omega"]
-const SWINGERS: Array[StringName] = [&"shadow_battlecrab", &"vorlon_destroyer"]
+const SWINGERS: Array[StringName] = [&"shadow_battlecrab", &"vorlon_destroyer", &"vorlon_heavy_cruiser"]
 const RANGES_M: Array[float] = [0.0, 1000.0, 2000.0, 4000.0]  # 0: nothing selected
 ## Off parallel by no more than this, and past the point by no more than this.
 const PARALLEL_DEG: float = 0.02

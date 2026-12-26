@@ -43,7 +43,7 @@ Class `cruiser`. Generator `tools/procgen/assets/vorlon_destroyer.py`; `parts/vo
 - **The beam** (`ancient_lance_small`): 1 250 a pulse times the hull's 1.73, every 8 s, 10 km. It starts where the four green beams meet, midway between
   the prongs' tips (`meeting_point`), and swings any way its own hull leaves free, 45 degrees a second: the core looks for the hull along each line. The whole half of the sky ahead
   is free, and 95 % of all of it; only straight astern is the ship in the way.
-- **The green beams** (`CapitalGather`, `ship.gather`): from the four tips to the meeting point, for as long as the ship means to fire and 5 s after. They
+- **The green beams** (`CapitalGather`, `ship.gather`): from the four tips to the meeting point, for as long as the ship means to fire and 5 s after, on the far model too. They
   are the warning and the shield. A prong shot off takes its beam along.
 - **The shield** (`data/ships/bow_shields.json`): while they stand, four fifths of every bolt and beam from within 60 degrees of the nose is stopped, on the
   petals too, and the hull does not heal. Blasts and rams go through.

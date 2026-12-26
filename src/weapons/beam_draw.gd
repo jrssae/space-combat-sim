@@ -91,10 +91,10 @@ class Line:
 	## where they are on this tick. `world` is the frame the line lies in.
 	func ride(shooter: Node3D, struck: Node3D, world: Node3D) -> void:
 		_from_body = shooter.get_instance_id()
-		_from_local = shooter.global_transform.affine_inverse() * (world.global_transform * from)
+		_from_local = _place(shooter).affine_inverse() * (world.global_transform * from)
 		var end_on: Node3D = struck if struck != null else shooter
 		_to_body = end_on.get_instance_id()
-		_to_local = end_on.global_transform.affine_inverse() * (world.global_transform * to)
+		_to_local = _place(end_on).affine_inverse() * (world.global_transform * to)
 
 
 	## Puts both ends where their bodies are drawn on this frame; one whose body is gone stays where it was.
@@ -105,9 +105,9 @@ class Line:
 		var a: Node3D = body_of(_from_body)
 		var b: Node3D = body_of(_to_body)
 		if a != null:
-			from = into * (a.get_global_transform_interpolated() * _from_local)
+			from = into * (_place(a, true) * _from_local)
 		if b != null:
-			to = into * (b.get_global_transform_interpolated() * _to_local)
+			to = into * (_place(b, true) * _to_local)
 
 
 	## Cuts a line that rides on one body at the point `at` (World-local) along it; false when that body is gone.
@@ -116,9 +116,17 @@ class Line:
 		if body == null:
 			return false
 		var along: Vector3 = _to_local - _from_local
-		var struck: Vector3 = body.global_transform.affine_inverse() * (world.global_transform * at)
+		var struck: Vector3 = _place(body).affine_inverse() * (world.global_transform * at)
 		_to_local = _from_local + along.normalized() * clampf((struck - _from_local).dot(along.normalized()), 0.0, along.length())
 		return true
+
+
+	# Where `body` is on this tick, or as this frame draws it. One in the low-attention tier stands parked: it is where its row flies.
+	static func _place(body: Node3D, drawn: bool = false) -> Transform3D:
+		var row: Array = TierDirector.row_pose(body) if body.has_meta(TierDirector.TIER_META) else []
+		if not row.is_empty():
+			return row[0]
+		return body.get_global_transform_interpolated() if drawn else body.global_transform
 
 
 	static func body_of(id: int) -> Node3D:
@@ -235,7 +243,7 @@ func end_lance(key: int) -> void:
 ## the weapon's `beam_flash_m` wide. They stand for `hold_s`, then fade over `PULSE_S`, or until the ship's next shot sends for them again.
 func add_gather(body: Node3D, tips: PackedVector3Array, at: Vector3, weapon: WeaponSpec, hold_s: float) -> void:
 	end_gather(body)
-	var place: Transform3D = global_transform.affine_inverse() * body.global_transform
+	var place: Transform3D = global_transform.affine_inverse() * Line._place(body)
 	var made: Array[Line] = []
 	for tip: Vector3 in tips:
 		var line := Line.new(place * at, place * tip, weapon.bolt_color, weapon.beam_gather_width_m, weapon.beam_core_color)
@@ -259,11 +267,16 @@ func end_gather(body: Node3D) -> void:
 	_gathers.erase(body.get_instance_id())
 
 
-# A ship that is gone, or put away (its pool, the low-attention tier), takes its gathering beams along.
+## Whether `body` is in the picture: as itself, or as a far model of the low-attention tier.
+static func in_sight(body: Node3D) -> bool:
+	return body.is_visible_in_tree() or not (TierDirector.row_pose(body) if body.has_meta(TierDirector.TIER_META) else []).is_empty()
+
+
+# A ship that is gone, or put away in its pool, takes its gathering beams along.
 func _drop_lost_gathers() -> void:
 	for id: int in _gathers.keys():
 		var body: Node3D = Line.body_of(id)
-		if body != null and body.is_visible_in_tree():
+		if body != null and in_sight(body):
 			continue
 		for line: Line in _gathers[id]:
 			_pulses.erase(line)

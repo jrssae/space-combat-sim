@@ -1,8 +1,8 @@
 class_name BayDoorNode
 extends Node3D
 ## One bay's door (M10-T22, Q58), shut by default, and its hall's lamp. What it looks like is its kind's: a shutter that rolls up
-## (`ShutterDoorNode`) or, for a door with `plates`, plates that slide
-## away under the hull (`PlateDoorNode`); whoever opens a door need not know which it is. The door moves on the physics tick, as the ships that wait for it fly, so it is where the sim thinks it is at
+## (`ShutterDoorNode`), the hull's own skin that gives way (`SkinDoorNode`) or, for a door with `plates`, plates that
+## slide away under the hull (`PlateDoorNode`); whoever opens a door need not know which it is. The door moves on the physics tick, as the ships that wait for it fly, so it is where the sim thinks it is at
 ## any sim speed and frame rate; a frame only draws it.
 
 ## It starts to roll open (`opening`) or shut, `at` its middle (World-local): once a move, never for a door set in place
@@ -61,7 +61,9 @@ static func create(door: Dictionary, light: Dictionary = {}, hall_lit: bool = fa
 
 
 static func _of_kind(door: Dictionary) -> BayDoorNode:
-	return PlateDoorNode.new() if door.has("plates") else ShutterDoorNode.new()
+	if door.has("plates"):
+		return PlateDoorNode.new()
+	return SkinDoorNode.new() if BayDoors.is_skin(door) else ShutterDoorNode.new()
 
 
 func _enter_tree() -> void:

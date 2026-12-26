@@ -55,6 +55,11 @@ static func slats(door: Dictionary, amount: float) -> Array[Vector2]:
 	return out
 
 
+## Whether a door is the hull's own living skin, which gives way.
+static func is_skin(door: Dictionary) -> bool:
+	return str(door.get("kind", "")) == "skin"
+
+
 ## The dark plate behind the slats still out of the housing, so no bay light shows through their grooves: its centre's height
 ## in the shutter's frame and its own height (none when open).
 static func backing(door: Dictionary, amount: float) -> Vector2:

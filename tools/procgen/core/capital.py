@@ -97,6 +97,7 @@ class PieceSpec:
     open_m: float = 0.0
     runs_open: bool = False
     high_quality_color: bool = False  # its color and glow maps imported with the better compression: dark grays and dim light keep an even hue
+    high_quality_finish: bool = False  # and its roughness and metal: on a coarse atlas the edge between skin and paint shows no blocks
     band_shrink: int = 1  # its crease band map this many times smaller than its atlas (1 or 2; M10-T68, Q121)
     # An enormous piece is drawn in render sections, each its own LOD chain (docs/howto-capital-ship.md, "Slicing an enormous
     # hull"): their names bow to stern, and the cut planes between them as authored z (one fewer, ascending).
@@ -484,7 +485,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         own = [h for section, h in halls if by_name[section].piece == p.name]
         solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
-                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
+                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, high_quality_finish=p.high_quality_finish, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
                                    open_volume=_hall_space(own, piece.frame), solid=solid)
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:

@@ -18,6 +18,10 @@ const OFFSET: StringName = &"drive_offset"
 const REST: StringName = &"rest"
 ## What a light that follows the ship's beam says of itself, in the manifest and on its material.
 const LIT_BY: StringName = &"lit_by"
+## The light's color on a ship of its style's second coloring, in the manifest and on its material.
+const VARIANT_LIGHT: StringName = &"variant_light"
+## The instance uniform that puts one ship's light in it (`HullSheenMaterial.set_variant`).
+const VARIANT: StringName = &"drive_variant"
 const BEAM: String = "beam"
 ## The engines one hull can have: the shader's table.
 const MAX_ENGINES: int = 4
@@ -57,6 +61,10 @@ static func _material(surface: Dictionary, energy: float, textures: Callable) ->
 	out.set_shader_parameter(&"emission_energy", energy)
 	out.set_meta(&"coat", surface.get("coat", {}))
 	out.set_meta(LIT_BY, surface.get(LIT_BY, ""))
+	var variant: Array = surface.get(VARIANT_LIGHT, [])
+	if variant.size() == 3:
+		out.set_shader_parameter(VARIANT_LIGHT, Vector3(float(variant[0]), float(variant[1]), float(variant[2])))
+		out.set_shader_parameter(&"variant_all", float((surface.get("sheen", {}) as Dictionary).get("variant_all", 0.0)))
 	textures.call(out)
 	return out
 

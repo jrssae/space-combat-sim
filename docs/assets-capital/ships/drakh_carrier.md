@@ -64,7 +64,7 @@ nose to the bow and 8 degrees nose down, its middle 55 m under the skin; it drop
 
 - `assets/ships/drakh_carrier.tres`: 4.85e9 kg, hull 50 000, gravitic drive with no plume (the arms' inner faces are its `drive` surface,
   painted as at full thrust; coasting shows 0.085 of it). `data/capitals/handling.json` gives
-  it 3 m/s² ahead and at most 25.2 degrees a second; no ship turns more slowly (the Explorer has the same share). It opens its own jump points and fits no gate (Q67).
+  it 3 m/s² ahead and at most 25.2 degrees a second; few ships turn more slowly: the Asimov liner and the Vorlon heavy cruiser (the Explorer has the same share). It opens its own jump points and fits no gate (Q67).
 - `data/capitals/loadouts.json`: 1 `drakh_beam`, 6 `drakh_pulse` (two barrels each), 40 `drakh_raider`.
 - Damage sections: bow (bridge, 0.26), belly (hangar, 0.30), stern (reactor, 0.20), arm_r and arm_l (engine, 0.12 each).
 
@@ -89,5 +89,5 @@ Against the model (`tools/refview/drakh_carrier_score.py`, the pods at rest on t
 ## Tests
 
 `tools/procgen/tests/test_drakh_carrier.py` (build, frame, slices, loadout, cradles, budget, outlines, the pods' rigs and
-their clearances), `tests/integration/test_drakh_carrier.gd` (spawns with its beam, pods and forty places; turns slowest but for the Asimov; its
+their clearances), `tests/integration/test_drakh_carrier.gd` (spawns with its beam, pods and forty places; turns slowest but for the Asimov and the Vorlon heavy cruiser; its
 beam and its stern pods hit; opens its own point; dies by its plan).

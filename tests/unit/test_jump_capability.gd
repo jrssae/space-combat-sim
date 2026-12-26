@@ -13,7 +13,7 @@ const SHIPS_DIR: String = "res://assets/ships/"
 const JUMP_CAPABLE: PackedStringArray = ["raider_strike_carrier.tres", "capital_test_cruiser.tres", "ea_omega.tres",
 		"ea_hyperion.tres", "centauri_vorchan_ii.tres", "centauri_primus.tres", "brakiri_avioki.tres",
 		"minbari_sharlin.tres", "isa_whitestar.tres", "narn_gquan.tres", "ea_explorer.tres", "drazi_stormfalcon.tres", "isa_victory.tres", "drakh_carrier.tres", "ea_warlock.tres",
-		"vorlon_destroyer.tres"]
+		"vorlon_destroyer.tres", "vorlon_heavy_cruiser.tres"]
 
 
 func test_no_designed_fighter_or_civilian_hull_can_open_a_jump_point() -> void:

@@ -191,4 +191,15 @@ def refined(tris: np.ndarray, off_m: float, turn_deg: float, rounds: int = 2, cr
     return skin
 
 
-__all__ = ["Skin", "face_normals", "refined", "skinned", "turned"]
+def denser(skin: Skin, where: Callable[[np.ndarray], np.ndarray], edge_m: float) -> Skin:
+    """The skin with every edge inside ``where`` (its middle's place) halved until none is longer than ``edge_m``, the new corners on its
+    curve: a patch the game bends needs corners to bend at."""
+    for _ in range(12):
+        finer = _split(skin, -1.0, 0.0, edge_m, where)
+        if len(finer.faces) == len(skin.faces):
+            break
+        skin = finer
+    return skin
+
+
+__all__ = ["Skin", "denser", "face_normals", "refined", "skinned", "turned"]

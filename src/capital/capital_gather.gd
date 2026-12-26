@@ -112,11 +112,11 @@ func _tips() -> PackedVector3Array:
 	return out
 
 
-# Not where the ship is a far picture (the low-attention tier): a few meters of light are nothing at 10 km.
+# On a far model too: the main beam reaches past where one starts, and never comes unwarned.
 func _draw(tips: PackedVector3Array) -> void:
 	var changed: bool = tips.size() != beams
 	beams = tips.size()
-	if not _ship.is_visible_in_tree():
+	if not BeamDraw.in_sight(_ship):
 		return
 	var draw: BeamDraw = BeamDraw.attach(_ship.world)
 	if changed or draw.gather_lines(_ship).is_empty():

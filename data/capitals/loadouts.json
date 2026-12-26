@@ -1080,6 +1080,7 @@
    "weapons": {
     "ancient_lance": 1
    },
+   "swinging_beams": ["ancient_lance"],
    "interceptors": {},
    "launches": {
     "vorlon_fighter": 6

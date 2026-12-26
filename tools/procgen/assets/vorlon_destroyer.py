@@ -15,15 +15,12 @@ look sheet).
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from ..core import capital as cap
 from ..core import collision as col
 from ..core.context import AssetOutputs, BuildContext
-from ..core.manifest import write_manifest
 from ..parts import vorlon_destroyer_hull as hull
 from ..parts import vorlon_destroyer_source as source
+from ..parts.vorlon_ship import finished
 from ..styles.vorlon_destroyer import vorlon_destroyer
 
 ASSET_ID = "vorlon_destroyer"
@@ -31,7 +28,6 @@ GENERATOR_VERSION = 1
 SHIP_CLASS = "cruiser"
 LENGTH_M = source.LENGTH_M
 ATLAS_PX, PETAL_ATLAS_PX = 2048, 1024
-FAR_MATTE = 0.6  # how dull a far mesh is at least: the few flat faces would flash white under a wet gloss
 BLAST_J = 5.0e6 * 4500.0  # the reactor's, as an Omega's: this ship is as tough as one
 SECTIONS = (
     cap.Section("fore", "bridge", 0.16),
@@ -83,28 +79,7 @@ def build(ctx: BuildContext) -> AssetOutputs:
     """Generate the transport into ``ctx.out_dir``."""
     if reason := missing():
         raise FileNotFoundError(f"{ASSET_ID}: {reason}")
-    out = cap.build(spec(bool(ctx.option("red", False))), ctx)
-    path = Path(ctx.out_dir) / cap.HARDPOINTS_NAME
-    data = json.loads(path.read_text(encoding="utf-8"))
-    data["chase_anchor"]["position"] = list(CHASE_ANCHOR)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
-    _dull_far_meshes(out.manifest)
-    write_manifest(Path(ctx.out_dir), out.manifest)
-    return out
-
-
-def _dull_far_meshes(node: object) -> None:
-    """Takes the gloss off every far mesh the manifest names, on the hull and each petal."""
-    if isinstance(node, dict):
-        if "from_m" in node:
-            for surface in node.get("surfaces", ()):
-                if "sheen" in surface:
-                    surface["matte"] = FAR_MATTE
-        for value in node.values():
-            _dull_far_meshes(value)
-    elif isinstance(node, list):
-        for value in node:
-            _dull_far_meshes(value)
+    return finished(cap.build(spec(bool(ctx.option("red", False))), ctx), ctx, CHASE_ANCHOR)
 
 
 __all__ = ["ASSET_ID", "GENERATOR_VERSION", "LENGTH_M", "SECTIONS", "SHIP_CLASS", "build", "missing", "pieces", "spec"]

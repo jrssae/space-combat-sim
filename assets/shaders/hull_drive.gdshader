@@ -15,6 +15,10 @@ uniform float emission_energy = 1.0;
 // `settings.hull_sheen`, as the rest of the hull wears it.
 uniform float sheen = 0.0;
 uniform float sheen_roughness = 0.35;
+// The light on a ship of its style's second coloring, as bright as the painted one's red; black: as painted. 1 in `variant_all` puts every
+// ship in it (look sheets).
+uniform vec3 variant_light = vec3(0.0);
+uniform float variant_all = 0.0;
 
 // The engines' places in the hull's frame, how many there are, and the share of its full light the drive keeps while it coasts.
 uniform vec3 engine_at[4];
@@ -28,7 +32,11 @@ instance uniform vec4 drive_levels : instance_index(8) = vec4(-1.0);
 // A section of a hull cut into pieces sits at its own origin: this puts it back in the hull's (its `piece_offset`).
 instance uniform vec3 drive_offset : instance_index(9) = vec3(0.0);
 
+// 1 on a ship of the second coloring, as its skin's `skin_variant`; a name of its own, for that one stands in another place in every hull shader.
+instance uniform float drive_variant : instance_index(11) = 0.0;
+
 varying flat float v_level;
+varying flat float v_variant;
 
 void vertex() {
 	int nearest = 0;
@@ -42,6 +50,7 @@ void vertex() {
 			nearest = i;
 		}
 	}
+	v_variant = clamp(max(drive_variant + INSTANCE_CUSTOM.x, variant_all), 0.0, 1.0);
 	v_level = drive_levels[nearest] < 0.0 ? rest : drive_levels[nearest];
 }
 
@@ -55,5 +64,9 @@ void fragment() {
 	METALLIC = orm.b;
 	CLEARCOAT = sheen * (1.0 - edge_on);
 	CLEARCOAT_ROUGHNESS = sheen_roughness;
-	EMISSION = texture(emissive_map, UV).rgb * emission_energy * v_level;
+	vec3 light = texture(emissive_map, UV).rgb;
+	if (variant_light.r > 0.0) {
+		light = mix(light, variant_light * light.r, v_variant);
+	}
+	EMISSION = light * emission_energy * v_level;
 }

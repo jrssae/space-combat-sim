@@ -32,6 +32,8 @@ PACKAGE = "tools.procgen.tests"
 # pushed a shard over its limit. A module with no entry counts as DEFAULT_WEIGHT. Coverage never depends on the balance.
 # Modules whose reference checks skip on CI run longer locally.
 WEIGHTS: dict[str, float] = {
+    "test_vorlon_destroyer": 15,
+    "test_vorlon_heavy_cruiser": 20,
     "test_saturn_family": 832,
     "test_ea_omega_build": 602,
     "test_ea_mining_transport": 537,

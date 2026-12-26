@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 import numpy as np
 
@@ -332,6 +333,17 @@ class CleanEdgeTests(unittest.TestCase):
         np.testing.assert_array_equal(image[filled], kept)
         self.assertEqual(image[5, 5].tolist(), [200, 0, 0])
         self.assertEqual(image[10, 10].tolist(), [0, 0, 200])
+
+    def test_a_clean_finish_leaves_no_texel_without_the_metal_near_it(self) -> None:
+        mesh = _panel_box(1.0)
+        box = [TexturedPart(mesh.with_material(replace(mesh.materials[0], metallic=0.4)), (0, 0, 0), (), name="box")]
+        atlas = atlas_of(box, atlas_px=128, texel_m=0.02)
+        plain, clean = (bake_maps(atlas, s, seed=1, occlusion=False)["orm"] for s in (EARTHFORCE, replace(EARTHFORCE, extra={**EARTHFORCE.extra, "clean_finish": 1.0})))
+        filled = atlas.buffers.mask
+        empty = ~filled & (plain[..., 2] == 0)
+        self.assertGreater(int(empty.sum()), 100)
+        self.assertGreater(float((clean[empty][:, 2] > 0).mean()), 0.95)
+        np.testing.assert_array_equal(plain[filled], clean[filled])
 
 
 class LightMarkingTests(unittest.TestCase):

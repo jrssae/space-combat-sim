@@ -8,6 +8,8 @@ extends RefCounted
 const SHADER: Shader = preload("res://assets/shaders/hull_organic.gdshader")
 ## The same for a skin of brushed metal: its highlights are drawn out across the brushing.
 const BRUSHED: Shader = preload("res://assets/shaders/hull_brushed.gdshader")
+## The same for a skin that can open (a surface with an `opening`: where, how wide, and how far round it the skin gives way).
+const OPENS: Shader = preload("res://assets/shaders/hull_opening.gdshader")
 ## The same skin seen from within, for a pilot who looks out through it (`set_inside`).
 const INSIDE_SHADER: Shader = preload("res://assets/shaders/hull_organic_inside.gdshader")
 const MAP_KEYS: Array[String] = ["albedo", "normal", "orm", "emissive"]
@@ -19,7 +21,7 @@ const SCALARS: Array[String] = ["iri_strength", "iri_base", "iri_power", "iri_vi
 		"brush_length_m", "brush_rough", "brush_dark", "brush_stretch", "coat", "variant_all"]
 const COLOURS: Array[String] = ["pattern_tint", "liquid_tint", "glow_colour", "variant_tint", "variant_glow"]
 ## What a surface entry says of its own gloss beside the style's sheen; each is a uniform of the same name.
-const GLOSS: Array[String] = ["glint_fade", "matte", "pattern_dims_glow"]
+const GLOSS: Array[String] = ["glint_fade", "matte", "pattern_dims_glow", "skin_metal"]
 ## The colours by direction: nine spherical-harmonic coefficients each.
 const HARMONICS: Array[String] = ["iri_sh", "variant_sh"]
 const SH_COUNT: int = 9
@@ -29,6 +31,8 @@ const VARIANT_SHARE: String = "variant_share"
 const VARIANT_PARAMETER: StringName = &"skin_variant"
 ## The instance uniform that says where a piece drawn by itself stands in its hull.
 const PIECE_PARAMETER: StringName = &"piece_offset"
+## The instance uniform that says how far the skin is open to starboard and to port, 0 to 1.
+const OPENING_PARAMETER: StringName = &"opening_share"
 
 ## The materials made, with where their maps are, for `settings.texture_detail`.
 static var _made: Array[Dictionary] = []
@@ -46,7 +50,9 @@ static func wants(surface: Dictionary) -> bool:
 ## A material for one surface (`dir` holds its maps), in the texture set in use, wearing the surface's sheen.
 static func make(dir: String, surface: Dictionary) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
-	material.shader = BRUSHED if float((surface["sheen"] as Dictionary).get("brush", 0.0)) > 0.0 else SHADER
+	material.shader = BRUSHED if float((surface["sheen"] as Dictionary).get("brush", 0.0)) > 0.0 else OPENS if surface.has("opening") else SHADER
+	if surface.has("opening"):
+		_apply_opening(material, surface["opening"] as Dictionary)
 	material.resource_name = String(surface.get("name", ""))
 	material.set_shader_parameter(&"emission_energy", float(surface.get("emissive_strength", 1.0)))
 	for key: String in GLOSS:
@@ -88,6 +94,13 @@ static func apply_sheen(material: ShaderMaterial, sheen: Dictionary) -> void:
 			material.set_shader_parameter(StringName(key), coefficients)
 
 
+static func _apply_opening(material: ShaderMaterial, opening: Dictionary) -> void:
+	var at: Array = opening["at"]
+	material.set_shader_parameter(&"opening_at", Vector3(float(at[0]), float(at[1]), float(at[2])))
+	material.set_shader_parameter(&"opening_radius_m", float(opening["radius_m"]))
+	material.set_shader_parameter(&"opening_reach_m", float(opening["reach_m"]))
+
+
 ## Whether the ship called `ship_key` wears its style's second colouring: 1 for the sheen's `variant_share` of all names, else
 ## 0. A seeded hash of the ship's own name, so the same ship is the same colour in every run and no shared generator is drawn on.
 static func variant_for(sheen: Dictionary, ship_key: String) -> float:
@@ -123,6 +136,7 @@ static func variant_of_asset(asset_id: String, ship_key: String) -> float:
 ## Puts one drawn copy of a hull (its mesh node, a chunk's) in the colouring `variant` (0 or 1).
 static func set_variant(node: GeometryInstance3D, variant: float) -> void:
 	node.set_instance_shader_parameter(VARIANT_PARAMETER, variant)
+	node.set_instance_shader_parameter(DriveLight.VARIANT, variant)
 
 
 ## Has a piece of a hull drawn by itself (a chunk `offset` from the hull's own origin) wear the pattern where the whole hull has it.

@@ -20,7 +20,7 @@ from . import grid_interceptor_battery, isa_victory, isa_whitestar, jumpgate, pl
 from . import maintenance_bot, minbari_flyer, minbari_nial, minbari_sharlin, narn_frazi, narn_gquan, narn_transport, nav_buoy, organic_test_hull
 from . import raider_fighter, raider_strike_carrier, shadow_battlecrab, shadow_fighter, shadow_scout
 from . import sfx_combat, sfx_ui, sfx_world, sky_default, space_mines
-from . import starfury_aurora, vorlon_destroyer, vorlon_fighter, vree_xill
+from . import starfury_aurora, vorlon_destroyer, vorlon_fighter, vorlon_heavy_cruiser, vree_xill
 
 ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "app_icon": app_icon.build,
@@ -103,6 +103,7 @@ ASSETS: dict[str, Callable[[BuildContext], AssetOutputs]] = {
     "vorlon_destroyer": vorlon_destroyer.build,
     "vorlon_fighter": vorlon_fighter.build,
     "vree_xill": vree_xill.build,
+    "vorlon_heavy_cruiser": vorlon_heavy_cruiser.build,
     **saturn_family.BUILDERS,
     **planet.BUILDERS,
 }
@@ -153,6 +154,7 @@ NEEDS_SOURCE: dict[str, Callable[[], str]] = {
     "vorlon_destroyer": vorlon_destroyer.missing,
     "vorlon_fighter": vorlon_fighter.missing,
     "vree_xill": vree_xill.missing,
+    "vorlon_heavy_cruiser": vorlon_heavy_cruiser.missing,
 }
 
 

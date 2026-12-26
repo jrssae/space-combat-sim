@@ -376,7 +376,7 @@ points (Q22; T03 finalises it): **own**, **gate** (uses a gate or another ship's
 | `vorlon_destroyer` | T36 | Vorlon transport (Q215) | **100** | FN; TBP (the Vorlon transport, the same shape) | 925 (SotG "Vorlon Destroyer") | y/x/z (round) | 64.6 x 64.6 (petals open), 21 x 21 closed | yes | own | capital + organic | [Its page](ships/vorlon_destroyer.md) |
 | `drakh_carrier` | T37 | Drakh carrier | **7 000** (Q67; own jump points) | TE 1.0 (the Drakh cruiser, "essentially identical" in shape, TBP) | 14 000 (MD); "much larger than a cruiser" (TBP) | y/x/z | 1 021 x 504 | yes | **own**, never a gate (too big) | capital | MD complement: 10 heavy or 40 light raiders, 40 shuttles |
 | `drazi_warbird` | T59 | Warbird | **350** (Q188) | the Sunhawk's length: the same hull | none | x/y/z | 252 x 79 | yes | gate (Q22) | capital | Called Firehawk until Q259. **Launches none** (Q49), the Sunhawk's guns (Q262). [Its page](ships/drazi_warbird.md) |
-| `vorlon_heavy_cruiser` | T60 | Vorlon heavy cruiser (Q49) | **1 528** | FN; ITF gave the heavy cruiser 1 330 | "over 1 300" (a B5 game, per WPL and TBP, for a "Star Dreadnought") | y/x/z | 461 x 302 | yes (ellipse 0.08) | own | capital + organic | The file says "Dreadnought"; it is the heavy cruiser (Q49). **Show images: the folder `references/show/m10/vorlon_dreadnought/`**, plus `vorlon_heavy_cruiser/Pasted image.png`. B5W: 6 Vorlon fighters, 2 shuttles |
+| `vorlon_heavy_cruiser` | T60 | Vorlon heavy cruiser (Q49) | **1 528** | FN; ITF gave the heavy cruiser 1 330 | "over 1 300" (a B5 game, per WPL and TBP, for a "Star Dreadnought") | y/x/z | 461 x 302 | yes (ellipse 0.08) | own | capital + organic | [Its page](ships/vorlon_heavy_cruiser.md) |
 
 ### Fighters
 

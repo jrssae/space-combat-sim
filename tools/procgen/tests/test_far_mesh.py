@@ -233,6 +233,17 @@ class FarMeshTests(unittest.TestCase):
         self.assertGreater(means[False], 0.5)
         self.assertLess(means[True], 0.02)
 
+    def test_a_place_with_nothing_near_it_shows_no_drive(self) -> None:
+        """It takes the piece's mean paint, but none of the drive's light: a face with some goes on the drive's surface."""
+        corners = np.array([[[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [0.0, 4.0, 0.0]]])
+        samples = fm.sample(corners, np.zeros((1, 3, 2)), np.ones(1, dtype=np.int64), 1.0)
+        bright = np.ones((len(samples.position), 3))
+        maps = {"albedo": bright, "orm": bright, "emissive": bright, fm.DRIVE_SURFACE: bright}
+        near, far = (fm.bake(np.array([[x, 1.0, 0.0]]), np.array([[0.0, 0.0, 1.0]]), samples, maps, 2.0, np.zeros(3)) for x in (1.0, 900.0))
+        self.assertGreater(float(near[fm.DRIVE_SURFACE].min()), 0.5)
+        self.assertEqual(float(far[fm.DRIVE_SURFACE].max()), 0.0)
+        self.assertGreater(float(far["albedo"].min()), 0.5)
+
     def test_the_grid_scales_with_the_hull_down_to_half(self) -> None:
         """A hull of 240 m and more keeps the full grid; a smaller one's has fewer cells along its length, never under half (a fine grid
         on a small hull holds details no far triangle budget follows)."""

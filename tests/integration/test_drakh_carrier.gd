@@ -1,6 +1,6 @@
 extends GutTest
 ## The Drakh carrier (7 km) in the real main scene, on its generated asset: it spawns from its catalog entry with one beam in its snout,
-## six twin pulse pods and forty places for raiders under its belly; no capital turns as slowly; it lays its one steady beam on a warship
+## six twin pulse pods and forty places for raiders under its belly; few capitals turn as slowly; it lays its one steady beam on a warship
 ## ahead and fires its stern pods on one beside them without hitting itself; it leaves by its own jump point and dies by its plan.
 
 const CARRIER: StringName = &"drakh_carrier"
@@ -113,11 +113,11 @@ func test_it_spawns_from_its_catalog_entry_with_one_beam_six_pods_and_forty_plac
 	assert_null(CapitalPlumes.of(cap).multimesh, "a gravity drive: no nozzle, no plume; its light follows the thrust")
 
 
-func test_no_capital_but_the_asimov_turns_more_slowly() -> void:
+func test_no_capital_but_the_asimov_and_the_great_vorlon_turns_more_slowly() -> void:
 	var own: ShipSpec = load("res://assets/ships/%s.tres" % CARRIER) as ShipSpec
 	for id: StringName in ShipCatalog.data().ids():
-		# No captain flies the test hull, and the Asimov is slower on purpose.
-		if id in [CARRIER, &"capital_test_cruiser", &"ea_asimov"] or ShipCatalog.data().role(id) != &"capital":
+		# No captain flies the test hull, and these two are slower on purpose.
+		if id in [CARRIER, &"capital_test_cruiser", &"ea_asimov", &"vorlon_heavy_cruiser"] or ShipCatalog.data().role(id) != &"capital":
 			continue
 		var other: ShipSpec = load("res://assets/ships/%s.tres" % id) as ShipSpec
 		assert_lte(own.rate_max.x, other.rate_max.x, "pitch against %s" % id)

@@ -42,7 +42,7 @@ static func of_node(shown: GeometryInstance3D, p_mesh: Mesh, glow: Glow) -> FarH
 	for parameter: Dictionary in RenderingServer.instance_geometry_get_shader_parameter_list(shown.get_instance()):
 		var value: Variant = shown.get_instance_shader_parameter(parameter["name"])
 		# The coloring is each instance's own, and out here a drive's light rests.
-		if value != null and parameter["name"] != HullSheenMaterial.VARIANT_PARAMETER and parameter["name"] != DriveLight.LEVELS:
+		if value != null and not parameter["name"] in [HullSheenMaterial.VARIANT_PARAMETER, DriveLight.VARIANT, DriveLight.LEVELS]:
 			out._parameters[parameter["name"]] = value
 	return out
 

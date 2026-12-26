@@ -92,11 +92,12 @@ class LoadoutTests(unittest.TestCase):
         self.assertEqual(held, {"isa_whitestar": ["isa_neutron_laser"]})
         self.assertTrue(self.weapons["isa_neutron_laser"]["kind"].startswith("beam_"))
 
-    def test_every_battlecrabs_and_the_vorlon_transports_beams_swing_to_the_target_its_pilot_selects(self) -> None:
+    def test_every_battlecrabs_and_the_big_vorlon_ships_beams_swing_to_the_target_their_pilot_selects(self) -> None:
         for hid, hull in self.hulls.items():
             if hid.startswith("shadow_battlecrab"):
                 self.assertEqual(hull.get("swinging_beams"), ["ancient_slicer"], hid)
         self.assertEqual(self.hulls["vorlon_destroyer"].get("swinging_beams"), ["ancient_lance_small"])
+        self.assertEqual(self.hulls["vorlon_heavy_cruiser"].get("swinging_beams"), ["ancient_lance"])
         for hid, hull in self.hulls.items():
             for wid in hull.get("swinging_beams", []):
                 self.assertTrue(self.weapons[wid]["kind"].startswith("beam_"), f"{hid}: {wid}")

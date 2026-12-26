@@ -63,6 +63,7 @@ const SHIPS: Array[Dictionary] = [
 	{"type": &"vorlon_fighter", "name": "Vorlon fighter"},
 	{"type": &"vorlon_destroyer", "name": "Vorlon transport"},
 	{"type": &"vree_xill", "name": "Xill"},
+	{"type": &"vorlon_heavy_cruiser", "name": "Vorlon heavy cruiser"},
 ]
 
 

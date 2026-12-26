@@ -509,6 +509,8 @@ def bake_maps(atlas: Atlas, style: Style, seed: int, occlusion: bool = True, pai
         albedo8 = np.concatenate([albedo8, _to8(mask)[..., None]], axis=-1)
     if style.extra.get("clean_edges"):
         _fill_outward(albedo8, filled)  # the mask with its paint, so no edge keeps the built color under a wing's
+    if style.extra.get("clean_finish"):
+        _fill_outward(orm8, filled)  # where the metal tells skin from paint, a small mipmap must not read the empty texels' none
     if paintable and not stripe_mask:
         may_paint = np.isin(np.array([m.name for m in table])[mat], list(paintable)) & ~glass
         paint = np.zeros((size, size))

@@ -8,7 +8,7 @@ const TURRETS: Dictionary[StringName, int] = {
 	&"centauri_primus": 8, &"minbari_sharlin": 15, &"isa_whitestar": 0, &"isa_victory": 19, &"narn_gquan": 0, &"drakh_raider": 0,
 	&"drazi_sunhawk": 0, &"drazi_stormfalcon": 0, &"drazi_warbird": 0, &"vree_xill": 15,
 	&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 1, &"shadow_battlecrab_2000": 1, &"shadow_scout": 0,
-	&"raider_strike_carrier": 0, &"ea_asimov": 0, &"ea_mining_transport": 0, &"ea_explorer": 0, &"drakh_carrier": 6, &"vorlon_destroyer": 0,
+	&"raider_strike_carrier": 0, &"ea_asimov": 0, &"ea_mining_transport": 0, &"ea_explorer": 0, &"drakh_carrier": 6, &"vorlon_destroyer": 0, &"vorlon_heavy_cruiser": 0,
 }
 const LAYS_MINES: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"narn_gquan"]
 ## The hulls that go by jumpgate only, or fade: they never show JUMP POINT.

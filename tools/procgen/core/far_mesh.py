@@ -464,7 +464,7 @@ def with_edge_band(values: Mapping[str, np.ndarray], surface: np.ndarray, surfac
 def bake(points: np.ndarray, normals: np.ndarray, samples: Samples, values: Mapping[str, np.ndarray], bucket_m: float,
          lo: np.ndarray) -> dict[str, np.ndarray]:
     """Each map at ``points`` (facing ``normals``): the mean of the samples in its bucket facing the same way, else of the
-    nearest bucket round it that has some, else of any facing; the whole piece's mean where nothing is near."""
+    nearest bucket round it that has some, else of any facing; where nothing is near, the whole piece's mean, but none of a drive's light."""
     keys_of = [k for k in ("albedo", "orm", "emissive", DRIVE_SURFACE, far_stripe.STRIPE_MASK) if k in values]
     stacked = np.concatenate([values[k] for k in keys_of], axis=1)
     cell = np.floor((samples.position - lo) / bucket_m).astype(np.int64)
@@ -482,7 +482,11 @@ def bake(points: np.ndarray, normals: np.ndarray, samples: Samples, values: Mapp
         shares = np.bincount(inverse, minlength=len(keys)) if samples.area is None \
             else np.maximum(np.bincount(inverse, weights=samples.area, minlength=len(keys)), 1e-30)
         tables.append((keys, sums / shares[:, None]))
-    result = np.tile(stacked.mean(axis=0), (len(points), 1))
+    anywhere = stacked.mean(axis=0)
+    if DRIVE_SURFACE in keys_of:
+        first = 3 * keys_of.index(DRIVE_SURFACE)
+        anywhere[first:first + 3] = 0.0
+    result = np.tile(anywhere, (len(points), 1))
     missing = np.ones(len(points), dtype=bool)
     at = np.floor((points - lo) / bucket_m).astype(np.int64)
     r = NEIGHBOUR_REACH

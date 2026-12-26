@@ -4,7 +4,7 @@ extends GutTest
 ## runs the engines (the hangar, the low-attention tier) it rests, and a piece broken off has none. Every hull that paints one brings the
 ## data it needs. How it looks is (H).
 
-const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drazi_sunhawk", &"drazi_warbird", &"drakh_raider", &"drakh_carrier", &"vorlon_destroyer", &"vree_xill"]
+const HULLS: Array[StringName] = [&"centauri_vorchan", &"centauri_vorchan_ii", &"brakiri_avioki", &"centauri_primus", &"drazi_sunhawk", &"drazi_warbird", &"drakh_raider", &"drakh_carrier", &"vorlon_destroyer", &"vree_xill", &"vorlon_heavy_cruiser"]
 const SMALL_CRAFT: Array[StringName] = [&"minbari_flyer", &"centauri_sentri"]
 const REST: float = 0.2
 const SPEED_UP: float = 4.0

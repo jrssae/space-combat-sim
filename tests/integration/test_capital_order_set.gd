@@ -34,6 +34,7 @@ const EXPECTED: Dictionary = {
 	&"shadow_scout": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
 	&"drakh_carrier": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],  # its raiders hang on cradles, no hangar
 	&"vorlon_destroyer": [&"attack", &"escort", &"hold", &"jump", &"sitrep"],
+	&"vorlon_heavy_cruiser": [&"attack", &"launch", &"recall", &"escort", &"hold", &"jump", &"sitrep"],
 }
 ## The ring's labels by order.
 const LABELS: Dictionary = {&"attack": "ATTACK", &"launch": "LAUNCH WING", &"recall": "RECALL", &"escort": "ESCORT",
