@@ -153,6 +153,16 @@ func on_section_changed(section: String, state: int) -> void:
 	match_stands()
 
 
+## How many craft sit on the racks of `bay`, which can launch no more than those; no limit for a hall.
+func on_its_racks(bay: String) -> int:
+	var n: int = 0
+	for i: int in _bays[bay]["cradles"]:
+		if not cradles.outside[i]:
+			return 1 << 30
+		n += 1 if stands.has_craft(i) else 0
+	return n
+
+
 ## The craft aboard by type, those waiting to launch too.
 func count_aboard() -> Dictionary[StringName, int]:
 	var out: Dictionary[StringName, int] = {}

@@ -83,9 +83,12 @@ var _wings_gone: Array[int] = []  # the wings (0 first) out in this fight
 
 
 ## A hangar for `p_ship` from its bays and its hull's options; null when no bay takes craft. Call before it enters the tree.
-static func make(p_ship: CapitalShip) -> CapitalHangar:
+## With `racks` the craft on the racks outside its hull are its own too.
+static func make(p_ship: CapitalShip, racks: bool = false) -> CapitalHangar:
 	var opts: Dictionary = HangarRules.options(p_ship.type_id)
 	var berths: CarrierCradles = BayBerths.of(p_ship.hardpoints(), opts)
+	if racks:
+		BayBerths.add_racks(berths, p_ship.hardpoints(), opts)
 	if berths.count() == 0:
 		return null
 	var made := CapitalHangar.new()
@@ -101,6 +104,23 @@ static func make(p_ship: CapitalShip) -> CapitalHangar:
 	if stocked_on_spawn:
 		made.stock_from_loadout()
 	return made
+
+
+## The fighters on the racks of `p_ship` (the raiders' strike carrier) become its hangar's, wings that take orders, instead of the
+## complement its captain launches by himself. Call before the ship enters the tree; nothing for a hull without such racks.
+static func take_racks(p_ship: CapitalShip) -> void:
+	if p_ship.pads == null:
+		return
+	for node: Node in [CarrierComplement.of(p_ship), p_ship.pad_doors, p_ship.pads, p_ship.hangar]:
+		if node != null:
+			p_ship.remove_child(node)
+			node.free()
+	p_ship.pads = null
+	p_ship.pad_doors = null
+	p_ship.hangar = make(p_ship, true)
+	if p_ship.hangar != null:
+		p_ship.add_child(p_ship.hangar)
+		p_ship.section_changed.connect(p_ship.hangar.on_section_changed)
 
 
 ## The hangar of `capital`, or null.
@@ -133,12 +153,18 @@ func stock_from_loadout() -> int:
 	for raw: Variant in launches:
 		var type := StringName(str(raw))
 		var out: int = _out.values().filter(func(entry: Dictionary) -> bool: return entry["type"] == type).size()
-		var n: int = mini(int(launches[raw]), roundi(BayLoss.room(cradles, type))) - out
+		var room: int = roundi(BayLoss.room(cradles, type))
+		var n: int = (room if _on_racks(type) else mini(int(launches[raw]), room)) - out
 		if n > 0 and ShipCatalog.has_type(type):
 			stock[type] = n
 			total += n
 	wings.restock()
 	return total
+
+
+# Whether craft of `type` ride racks outside the hull: there is one on each.
+func _on_racks(type: StringName) -> bool:
+	return range(cradles.count()).any(func(i: int) -> bool: return cradles.outside[i] and cradles.takes(i, type))
 
 
 ## Empties the hangar: nothing aboard or queued (a lone capital in a test or a balance fight; `hangar empty`).
@@ -481,6 +507,7 @@ func _acquire(type: StringName, index: int, callsign_wing: int = 0) -> Combatant
 func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int:
 	if not has_power() or VortexCover.hides(ship) or VortexTransits.carries(WorldFrame.of(ship), ship) or ShipPool.for_tree(get_tree()) == null:
 		return 0
+	match_stands()
 	var waiting: Dictionary = {}  # bay -> launches queued there, this order's too
 	for bay: String in _bays:
 		waiting[bay] = rules.queue_of(bay).size()
@@ -493,7 +520,7 @@ func _ask_launch(types: Array[StringName], label: String, wing: int = -1) -> int
 			var takes: bool = false
 			for i: int in _bays[bay]["cradles"]:
 				takes = takes or cradles.launches(i, type)
-			if takes and ship.bay_works(bay) and (best.is_empty() or int(waiting[bay]) < int(waiting[best])):
+			if takes and ship.bay_works(bay) and int(waiting[bay]) < on_its_racks(bay) and (best.is_empty() or int(waiting[bay]) < int(waiting[best])):
 				best = bay
 		if best.is_empty():
 			refused += 1
@@ -517,8 +544,8 @@ func _recall_one(entry: Dictionary) -> bool:
 	var best: int = -1
 	var best_key: float = INF
 	for i: int in cradles.count():
-		if not cradles.recovers(i, type) or not ship.bay_works(cradles.bays[i]):
-			continue
+		if not cradles.recovers(i, type) or not ship.bay_works(cradles.bays[i]) or (cradles.outside[i] and there.get(i, 0) != 0):
+			continue  # a rack holds one: with none empty it stays out
 		var key: float = float(there.get(i, 0)) * 1e7 + cradles.approach_point(i).distance_to(local)
 		if key < best_key:
 			best = i

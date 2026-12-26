@@ -52,6 +52,8 @@ var alone: Array[bool] = []
 var stands: Array[PackedVector3Array] = []
 ## Whether a cradle lies on the open deck ahead of its bay's door, which its craft need not wait for.
 var on_deck: Array[bool] = []
+## Whether a cradle is a rack out on the hull, its craft in the sun, rather than a place in a hall (`BayBerths.add_racks`).
+var outside: Array[bool] = []
 ## How far the hull reaches past the approach points beside the bays, m (`HangarRules`).
 var prow_m: float = 0.0
 

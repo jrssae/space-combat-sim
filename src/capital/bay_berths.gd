@@ -46,6 +46,47 @@ static func of(hardpoints: Dictionary, options: Dictionary) -> CarrierCradles:
 	return out
 
 
+## Adds the racks of `hardpoints` `cradles` to a hangar's `cradles`: each ring of them is a bay with one lane a rack, straight out from the
+## hull, where the one craft it holds waits in sight.
+static func add_racks(cradles: CarrierCradles, hardpoints: Dictionary, options: Dictionary) -> void:
+	var on_ring: Dictionary[String, int] = {}
+	for rack: Dictionary in racks_of(hardpoints):
+		var ring: String = rack_bay(rack)
+		on_ring[ring] = int(on_ring.get(ring, 0)) + 1
+	for rack: Dictionary in racks_of(hardpoints):
+		var up: Vector3 = _vec(rack.get("up"), Vector3.UP).normalized()
+		var at: Vector3 = _vec(rack["position"], Vector3.ZERO)
+		var index: int = cradles.count()
+		_add(cradles, {"name": rack_bay(rack), "section": rack.get("section", ""), "up": rack.get("up"), "capacity": on_ring[rack_bay(rack)],
+				"craft": rack["craft"]}, {"at": at, "lift_m": 0.0, "run_in_m": 0.0, "out": up, "stands": [[0.0, 0.0, 0.0]]}, options)
+		cradles.names[index] = str(rack.get("name", cradles.names[index]))
+		cradles.bases[index] = Hardpoints.look_basis(_vec(rack.get("forward"), Vector3.FORWARD), up)  # it leaves sideways, nose ahead
+		cradles.approach_m[index] = _vec(rack.get("approach_from"), at + up * CarrierCradles.DEFAULT_APPROACH_M).distance_to(at)
+		cradles.outside[index] = true
+
+
+## The racks of a hull that carry a craft each.
+static func racks_of(hardpoints: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for raw: Variant in hardpoints.get("cradles", []):
+		if raw is Dictionary and (raw as Dictionary).has("position") and not str((raw as Dictionary).get("craft", "")).is_empty():
+			out.append(raw)
+	return out
+
+
+## The bay a rack belongs to: its ring's.
+static func rack_bay(rack: Dictionary) -> String:
+	return "rack_%s" % str(rack.get("ring", rack.get("section", "")))
+
+
+## The section each ring of racks stands on, by its bay's name.
+static func rack_sections(hardpoints: Dictionary) -> Dictionary[String, String]:
+	var out: Dictionary[String, String] = {}
+	for rack: Dictionary in racks_of(hardpoints):
+		out[rack_bay(rack)] = str(rack.get("section", ""))
+	return out
+
+
 ## How many craft of `type` the bays it leaves by hold together, by the same two.
 static func capacity_for(hardpoints: Dictionary, options: Dictionary, type: StringName) -> int:
 	var room: int = 0
@@ -199,6 +240,7 @@ static func _add(out: CarrierCradles, bay: Dictionary, lane: Dictionary, options
 		stands.append(_vec(offset, Vector3.ZERO))
 	out.stands.append(stands)
 	out.on_deck.append(run_in < 0.0)
+	out.outside.append(false)
 	out.bays.append(bay_name)
 	out.lanes.append(lane_index)
 	if bool(lane.get("visitor", false)):

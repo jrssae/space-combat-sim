@@ -37,8 +37,9 @@ func _add_place(index: int, offset: Vector3) -> void:
 	var type := StringName(cradles.crafts[index][0])
 	var shown := MeshInstance3D.new()
 	shown.mesh = MeshAssets.for_asset(ShipCatalog.spec_for(type).asset_id)
-	shown.visibility_range_end = SEEN_M
-	shown.layers = LightRig.INTERIOR_LAYER  # they stand under a roof
+	if not cradles.outside[index]:
+		shown.visibility_range_end = SEEN_M
+		shown.layers = LightRig.INTERIOR_LAYER  # they stand under a roof
 	shown.visible = false
 	add_child(shown)
 	if shown.mesh != null:

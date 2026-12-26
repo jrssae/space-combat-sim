@@ -82,13 +82,11 @@ static func build(type: StringName, p_world: WorldFrame, faction: StringName, di
 	return c
 
 
-# The hangar's fighters wait for the pilot's orders and attack what it has selected; the cradles carry none.
+# The hangar's fighters, those on racks outside too, wait for the pilot's orders and attack what it has selected.
 static func _order_fighters(cap: CapitalShip, seat: FlownCapital) -> void:
+	CapitalHangar.take_racks(cap)
 	if cap.hangar != null:
 		cap.hangar.wings.fly_by_order(seat.hostile_target_id)
-	var complement: CarrierComplement = CarrierComplement.of(cap)
-	if complement != null:
-		complement.enabled = false
 	if WarshipRacks.of(cap) != null:
 		WarshipRacks.of(cap).fly_by_order(seat.hostile_target_id)
 

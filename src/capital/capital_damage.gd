@@ -72,7 +72,7 @@ var _section_list: Array[CapitalSection] = []
 var _mount_list: Array[CapitalMount] = []
 var _engine_list: Array[CapitalPart] = []
 var _bay_list: Array[CapitalPart] = []
-var _skin_exits: Dictionary[String, String] = {}  # the ways out through the skin -> their sections (`SkinBays`)
+var _skin_exits: Dictionary[String, String] = {}  # the ways out through the skin (`SkinBays`) and the rings of racks (`BayBerths`) -> their sections
 var _slots: Dictionary = {}  # "mount:<name>", "engine:<name>", "bay:<name>" or a section's name -> [list, slot]
 
 
@@ -115,6 +115,7 @@ static func from_entries(entries: Dictionary, hardpoints: Dictionary, p_hull_max
 			if out.sections.has(bay.section):
 				out.sections[bay.section].bays.append(bay.name)
 	out._skin_exits = SkinBays.sections_of(hardpoints)
+	out._skin_exits.merge(BayBerths.rack_sections(hardpoints))
 	for raw: Variant in hardpoints.get("engines", []):
 		if raw is Dictionary:
 			var engine: CapitalPart = CapitalPart.engine(raw, out._rules["engine_hit_points"], reach)
