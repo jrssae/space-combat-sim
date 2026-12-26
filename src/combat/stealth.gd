@@ -43,10 +43,6 @@ static func set_level(body_id: int, level: Level) -> void:
 		sim.core.set_stealth(body_id, level)
 
 
-static func level_of(body_id: int) -> Level:
-	return _levels.get(body_id, Level.NONE) as Level
-
-
 ## Whether any ship is stealthy: most readers ask nothing more.
 static func any() -> bool:
 	return not _levels.is_empty()

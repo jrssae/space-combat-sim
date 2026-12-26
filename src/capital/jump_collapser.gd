@@ -501,11 +501,6 @@ func _on_node_moved(node: Node) -> void:
 			_veins.erase(ship)
 
 
-## How brightly `ship`'s veins glow, 0 to 1.
-func glow_of(ship: CapitalShip) -> float:
-	return _glow.get(ship, 0.0)
-
-
 func _is_charging(ship: CapitalShip) -> bool:
 	return growth_of(ship) >= 0.0
 

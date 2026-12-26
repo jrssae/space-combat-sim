@@ -193,21 +193,6 @@ func nearest(point: Vector3) -> CapitalSection:
 	return best
 
 
-## The live section nearest `point` (body frame at rest), not `except`; null when every section is lost.
-func nearest_live(point: Vector3, except: CapitalSection) -> CapitalSection:
-	var best: CapitalSection = null
-	var best_d: float = INF
-	for name: String in _order:
-		var s: CapitalSection = sections[name]
-		if s == except or s.lost():
-			continue
-		var d: float = s.distance_to(point)
-		if d < best_d:
-			best_d = d
-			best = s
-	return best
-
-
 ## The share of full power: 1, or `power_stage_level` while a reactor is below `power_stage_at`; 0 for a hulk or a wreck.
 ## A hull with no reactor section has full power while it fights. Averaged over several reactors.
 func power() -> float:

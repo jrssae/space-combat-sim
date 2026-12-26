@@ -93,11 +93,6 @@ func setup(body: RigidBody3D, register_console: bool = false) -> void:
 	_bind()
 
 
-## Whether the core runs this controller's selection check now (M4-T35).
-func on_core() -> bool:
-	return _sim != null
-
-
 ## Sets the sensor range (`TargetingSystem.sensor_range_m`) and tells the core's check, which took the range when it bound.
 func set_sensor_range_m(value: float) -> void:
 	system.sensor_range_m = value
