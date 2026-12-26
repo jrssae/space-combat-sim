@@ -76,3 +76,20 @@ func test_a_swing_is_foreseen_and_its_end_told_once() -> void:
 		await _fly(1)
 		told += 1 if motion.steadied else 0
 	assert_eq([told, motion.sweeping], [1, false], "steady again")
+
+
+func test_a_long_hulls_slow_start_of_a_turn_is_foreseen_too() -> void:
+	var cradles := CarrierCradles.new()
+	cradles.names.append("bay_0")
+	cradles.positions.append(Vector3(0.0, 0.0, -3000.0))
+	cradles.bases.append(Basis.IDENTITY)
+	cradles.approach_m.append(0.0)
+	cradles.states.append(CarrierCradles.State.FREE)
+	motion.setup(cradles)
+	await _fly(5)
+	body.angular_velocity = Vector3.UP * 0.004 * DT  # its mouth is pushed aside at 12 m/s2: a fighter there keeps up
+	await _fly(1)
+	assert_false(motion.sweeping, "a gentle correction")
+	body.angular_velocity += Vector3.UP * deg_to_rad(1.0) * DT  # 52 m/s2 aside, though it turns at next to nothing yet
+	await _fly(1)
+	assert_eq([motion.swinging, motion.sweeping], [false, true])
