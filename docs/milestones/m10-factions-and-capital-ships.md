@@ -39,14 +39,14 @@ Each hull's faction, role, reference files and launches or pipeline are on its t
   the jumpgate (M6), Babylon 5 (M7).
 - Stations (Q32): the EA asteroid base (M31), the Centauri station (M43), the Narn Jadul and Jastat (M45, M42), the mining
   colony (M24).
-- Dropped: the raider control ship (Q7), a second raider carrier (T20).
+- Dropped: raider control ship (Q7), second raider carrier (T20).
 
 ## Scope
 
 In: the Goal, through the task table; console commands, providers, settings and `info.md` kept current.
 
 Out:
-- Stations and the raider control ship ("Not in M10" above).
+- What "Not in M10" lists above.
 - The Thunderbolt's unlock: M11.
 - M9.5's follow-ups (Q37).
 - Commanding fleets.
