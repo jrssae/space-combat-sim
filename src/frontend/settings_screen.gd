@@ -6,7 +6,7 @@ extends MenuScreen
 ## of its own (Controls: the two mapping pages) lists them first, as rows that open them.
 ##
 ## The pad: D-pad up and down walk the rows, left and right change the value in the row, A flips a switch, opens an option
-## list and confirms in it, and presses Apply, Revert and Defaults at the top; B goes back. A change applies at once, so a
+## list and confirms in it, and presses Back, Revert, Defaults and Apply at the top; B goes back. A change applies at once, so a
 ## volume is heard while it moves, but it stays unsaved (marked `*`) until Apply writes the settings file. Revert drops the
 ## unsaved changes. Defaults puts every listed setting back to its default (unsaved until Apply). Leaving with B keeps unsaved
 ## changes for the session; the console's `save` or Apply writes them later.
@@ -20,11 +20,13 @@ const CHOICE_WIDTH: float = 190.0
 ## A heading under other rows is this tall, its text at the bottom, so it stands clear of the row above it.
 const HEADING_HEIGHT: float = 48.0
 const ACTIONS: Array[Dictionary] = [
-	{"id": &"apply", "text": "Apply", "help": "Write the settings to the settings file, so they are kept next time."},
+	{"id": &"back", "text": "Back", "help": "Leave this page. Changes not yet applied stay for this session."},
 	{"id": &"revert", "text": "Revert", "help": "Drop the changes made since the last Apply and go back to the saved settings."},
 	{"id": &"defaults", "text": "Defaults", "help": "Put every setting on this page back to its default. Apply keeps them."},
-	{"id": &"back", "text": "Back", "help": "Leave this page. Changes not yet applied stay for this session."},
+	{"id": &"apply", "text": "Apply", "help": "Write the settings to the settings file, so they are kept next time."},
 ]
+## The button of the bar one press up from the first row, and one down from the last.
+const ENTRY_ACTION: StringName = &"apply"
 
 ## The settings to edit: the `Settings` autoload, unless a test hands in a scratch one before the page is shown.
 var settings: SettingsScript = null
@@ -287,9 +289,9 @@ func _link_focus() -> void:
 	link_rows()
 
 
-## The first button of the bar, then every listed row.
+## The bar's Apply, then every listed row.
 func focus_column() -> Array[Control]:
-	var out: Array[Control] = [_bar()[0]]
+	var out: Array[Control] = [_actions[ENTRY_ACTION]]
 	out.append_array(_rows())
 	return out
 
@@ -303,11 +305,12 @@ func _rows() -> Array[Control]:
 	return out
 
 
-## The bar's other buttons leave it as its first does.
+## The bar's other buttons leave it as Apply does.
 func focus_alike() -> Dictionary:
 	var out: Dictionary = {}
-	for button: Button in _bar().slice(1):
-		out[button] = 0
+	for button: Button in _bar():
+		if button != _actions[ENTRY_ACTION]:
+			out[button] = 0
 	return out
 
 

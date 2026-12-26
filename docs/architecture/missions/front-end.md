@@ -211,7 +211,8 @@ deadzones, and the hold times. A test fails when a menu entry falls in no group.
 SettingsSchema        every entry has a category; `menu: false` hides debug and tuning switches (test: no entry without one)
 SettingsMenuModel     pure: a toggle, slider or option list per entry, unsaved rows marked `*`
                       `unit` follows a number (`0.35 s`); `exp` lets the slider and the D-pad's steps grow with the value
-SettingsScreen        Apply, Revert, Defaults, Back -> Settings.save, revert, reset; the entry's description on the right
+SettingsScreen        Back, Revert, Defaults, Apply (left to right; up from the first row is Apply) -> Settings.save, revert, reset;
+                      the entry's description on the right
 ControlsModel         pure: the profile list (built-in and saved) and each action's bindings (InputAdapter.ACTIONS only)
 BindingCapture        pure: the next pad button, stick direction, key or mouse button is the binding; B, Esc or 6 s cancels
 ControlsScreen        one mapping page (`device` pad or keys): profile picker, add | replace | unbind, save as; every refusal from ControlProfiles shown with its reason

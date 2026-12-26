@@ -91,6 +91,21 @@ func test_a_flips_a_switch() -> void:
 	assert_eq(screen.value_text(&"invert_y"), "On" if not before else "Off")
 
 
+func test_the_bar_runs_from_back_on_the_left_to_apply_on_the_right_on_every_page() -> void:
+	for group: StringName in [&"", &"gameplay", &"controls", &"camera_hud", &"video", &"audio"]:
+		var page: SettingsScreen = MenuScreens.settings_screen(group) as SettingsScreen
+		page.settings = settings
+		frame.push_screen(page)
+		await wait_process_frames(2)
+		var names: Array[String] = []
+		for button: Button in page.action_button(&"apply").get_parent().get_children():
+			names.append(button.text)
+		assert_eq(names, ["Back", "Revert", "Defaults", "Apply"] as Array[String], "%s" % page.title)
+		assert_gt(page.action_button(&"apply").global_position.x, page.action_button(&"back").global_position.x)
+		page.action_button(&"back").pressed.emit()
+		assert_eq(frame.current_page(), screen, "Back leaves %s" % page.title)
+
+
 func test_apply_writes_the_file_and_clears_the_marks() -> void:
 	settings.set_value(&"sfx_volume", 0.3)
 	screen.refresh_all()
