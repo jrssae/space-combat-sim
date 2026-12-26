@@ -118,5 +118,4 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   through a launch, no ram), `test_hangar_motion`, `test_hangar_recall` with `_omega` (slow), `_orders` and `_threads` (all recalled at once and sent out again, three rounds, at rest,
   on the mains and through hard turns), `test_strike_carrier_recall`, `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
   byte for byte).
-- **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor, not cut into it; craft aboard are not drawn;
-  fighters not built yet (Frazi, Nial, ...) are skipped.
+- **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor, not cut into it; craft aboard are not drawn.

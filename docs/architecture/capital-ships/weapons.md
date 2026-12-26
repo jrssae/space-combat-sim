@@ -240,7 +240,7 @@ assets/weapons/*_interceptor*.tres  ea_interceptor (4 barrels, 0.25 s), ea_inter
   [info|hold|free]`, provider `interceptors` (`info.md`).
 - **Looks and sound.** The grid battery's: a blue-white muzzle flash at the pulse's start, a small flash and the `intercept`
   sparks in the shot's colour where they meet, the turret shot pitched 1.6 (`AudioDirector.watch_capital_guns`).
-- **Known gaps.** Far capitals (tier rows) intercept nothing yet (T85); the grid's and a capital's pulses do not share cover; a
+- **Known gaps.** Far capitals intercept only the far rolls' shots (§22.14); the grid's and a capital's pulses do not share cover; a
   capital's battery model has no muzzles of its own (barrels side by side); no retune (Q78, Q81): B1 and B10 report only.
 
 ### §22.9 Mines and minefields (D12.9; T15, Q20)
