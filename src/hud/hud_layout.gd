@@ -362,6 +362,8 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.charge_text = ("CHARGE  %s %s" % [input.fire_mode, input.beams if input.gun_bears < 0 else HudLockNote.ARC[input.gun_bears]]).strip_edges().to_upper()
 	if input.shield_up:  # no longer than the bar under it
 		f.charge_text = "%s  SHIELD UP" % (("%s ON" % input.fire_mode).to_upper() if input.beams.to_lower() == "on" else "CHARGE")
+	if input.tubes.z >= 0:
+		f.charge_text = tubes_text(input.fire_mode, input.tubes)
 	if input.missiles_left >= 0:  # how many are left shows in every mode; while they are chosen the bar is the next one's
 		f.charge_text = "MISSILES  %d" % input.missiles_left if input.missiles_chosen \
 				else "%s  MSL %d" % [f.charge_text, input.missiles_left]
@@ -386,6 +388,12 @@ static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.running_lights_pos = f.charge_rect.position + Vector2(0.0, -28.0 * s)
 	var outline := Vector2(150.0, 112.0) * s
 	f.own_silhouette_rect = Rect2(Vector2(margin, h - 104.0 * s - outline.y - 24.0 * s), outline)
+
+
+## What the charge bar says of a capital's launch tubes (`HudInput.tubes`): `MISSILES  3/4  37 LEFT`.
+static func tubes_text(mode: String, tubes: Vector3i) -> String:
+	var said: String = "EMPTY" if tubes.z == 0 else "TUBES LOST" if tubes.y == 0 else "%d/%d  %d LEFT" % [tubes.x, tubes.y, tubes.z]
+	return "%s  %s" % [mode.to_upper(), said]
 
 
 # --- targeting grid --------------------------------------------------------------------------------------------------

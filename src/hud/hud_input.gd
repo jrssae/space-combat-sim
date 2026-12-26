@@ -75,6 +75,9 @@ var beams: String = ""
 var shield_up: bool = false
 ## Whether the gun that aims itself has the target inside its cone: 1 yes, 0 no, -1 nothing to say.
 var gun_bears: int = -1
+## A flown capital's launch tubes while its weapon mode is on them: how many are loaded, how many still stand, the rounds left. All -1:
+## nothing to say.
+var tubes: Vector3i = -Vector3i.ONE
 ## Missiles still under the ship's wings, -1 for a hull that carries none.
 var missiles_left: int = -1
 ## The weapon switch is on them: the charge bar is the next one's.

@@ -331,6 +331,12 @@ func test_gauges_follow_the_input() -> void:
 	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  GUNS IN ARC")
 	input.gun_bears = 0
 	assert_eq(HudLayout.compute(input).charge_text, "CHARGE  GUNS OUT OF ARC")
+	input.gun_bears = -1
+	input.fire_mode = "missiles"
+	for said: Array in [[Vector3i(3, 4, 37), "MISSILES  3/4  37 LEFT"], [Vector3i(0, 4, 0), "MISSILES  EMPTY"],
+			[Vector3i(0, 0, 12), "MISSILES  TUBES LOST"]]:
+		input.tubes = said[0]
+		assert_eq(HudLayout.compute(input).charge_text, said[1])
 
 
 func test_unlimited_fuel_reads_full_with_the_infinity_flag() -> void:
