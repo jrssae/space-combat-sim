@@ -43,7 +43,7 @@ var contacts: Array[Contact] = []
 var statics: Array[Contact] = []
 ## Sim time of the latest hit this hull took (a bolt or anything else `Damageable.hit_taken` reports), -INF when none yet.
 var last_hit_s: float = -INF
-## Sim time of the latest bolt hit (not rams or the console), -INF when none. The hit reaction's trigger (M3-T10, Q11).
+## Sim time of the latest bolt hit (not rams or the console; a civilian's counts a beam's too), -INF when none. The hit reaction's trigger (M3-T10, Q11).
 var last_bolt_hit_s: float = -INF
 ## The `Targetable` id of whoever made the latest hit (a bolt or a ram), 0 when none. A passive pilot fires back at it (M3-T13).
 var last_attacker_id: int = 0

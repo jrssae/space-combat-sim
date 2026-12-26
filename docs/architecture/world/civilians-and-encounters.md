@@ -42,7 +42,7 @@ tests/integration/test_civilian_flight.gd, test_civilian_ships.gd, test_turret_b
   alone changed its velocity by a few m/s in half a minute. A civilian now turns its nose onto the change of velocity and
   uses every thruster while it turns (`RetreatState::burn`). (2) It ran only while a hostile was within 3 km, so a raider
   swinging out for its next pass sent it back onto its route; it now keeps running `PANIC_HOLD_S` after a hostile was last
-  within 3 km or a hostile bolt last hit it, while a hostile is in sight. Within a station's raised alert (M10-T160, Q178:
+  within 3 km or a hostile bolt or beam last hit it, while a hostile is in sight. Within a station's raised alert (M10-T160, Q178:
   `StationAlert`, 40 km) a civilian that fled keeps running or sheltering until the station's all clear instead: the alert's
   stations and radii reach the brains through `set_station_alerts`, the job puts them on their rows (`Field.alert_zones`),
   and with no threat or alarm in sight the held civilian runs as from the last threat it saw (`RetreatState.last_threat_u`)

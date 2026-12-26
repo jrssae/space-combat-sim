@@ -528,7 +528,8 @@ func _on_hits_landed(summary: HitSummary) -> void:
 func _note_hit(cause: StringName, shooter_id: int) -> void:
 	_woken = true  # a hit is answered on the next tick, far or near
 	last_hit_s = SimClock.now()
-	if cause == HitInfo.CAUSE_BOLT:
+	# A civilian runs from a warship's beam as from a bolt.
+	if cause == HitInfo.CAUSE_BOLT or (cause == HitInfo.CAUSE_BEAM and _is_civilian()):
 		last_bolt_hit_s = last_hit_s
 	if shooter_id != 0 and is_instance_id_valid(shooter_id):
 		var shooter := instance_from_id(shooter_id) as Node
@@ -540,6 +541,11 @@ func _note_hit(cause: StringName, shooter_id: int) -> void:
 			last_attacker_id = marker.get_instance_id()
 	if _hosted and is_instance_valid(_hosted_host):
 		_hosted_host.set_driver_hits(_hosted_slot, last_attacker_id, last_hit_s, last_bolt_hit_s)  # and wakes it
+
+
+func _is_civilian() -> bool:
+	var marker: Targetable = Targetable.of(combatant.ship) if combatant != null else null
+	return marker != null and marker.role == Targetable.Role.CIVILIAN
 
 
 # Whether a live player flies within `ai_think_near_m` of this ship.
