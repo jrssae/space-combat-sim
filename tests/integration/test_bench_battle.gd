@@ -6,7 +6,8 @@ extends BenchCase
 func test_a_short_battle_writes_every_entity_count_and_puts_the_factions_back() -> void:
 	var game_table: FactionTable = Factions.table()
 	var anchor_before: String = main.world.anchor_text()
-	assert_true(_exec("bench battle 50 3 warmup=0.5 seed=1 label=battle_test").ok)
+	# Long enough for a second salvo: the first comes as the ships leave their jump points, before the measured window.
+	assert_true(_exec("bench battle 50 12 warmup=0.5 seed=1 label=battle_test").ok)
 	await _ticks(2)
 	var sides: Array[StringName] = BenchLayout.sides(BenchLayout.BATTLE)
 	for a: StringName in sides:

@@ -17,6 +17,8 @@ const BUOY_SPEED_MPS: float = 100.0
 const BUOY_START_M: float = 1500.0
 ## Seconds after the meeting the runs keep going, so a late swerve back into the other ship would be seen.
 const AFTER_PASS_S: float = 3.0
+## An avoidance that is back on this soon, s, never ended: the last push that trims the miss at the margin's edge.
+const SAME_ENCOUNTER_S: float = 0.5
 
 var world: WorldFrame
 var projectiles: Node3D
@@ -30,11 +32,11 @@ class PassMonitor extends Node:
 	var drivers: Array[AiPilotDriver] = []
 	var min_m: Array[float] = []
 	var avoided: Array[bool] = []
-	## Times the driver's avoidance switched on, and times the commanded strafe reversed (a weave), per pair.
+	## Times the driver's avoidance began, and times the commanded strafe reversed (a weave), per pair.
 	var engagements: Array[int] = []
 	var reversals: Array[int] = []
 	var _prev: Array[Vector3] = []
-	var _was_avoiding: Array[bool] = []
+	var _avoided_s: Array[float] = []  # since the avoidance was last on
 	var _last_strafe: Array[Vector2] = []
 
 	func _init() -> void:
@@ -49,19 +51,19 @@ class PassMonitor extends Node:
 		engagements.append(0)
 		reversals.append(0)
 		_prev.append(p_a.global_position - p_b.global_position)
-		_was_avoiding.append(false)
+		_avoided_s.append(INF)
 		_last_strafe.append(Vector2.ZERO)
 
-	func _physics_process(_delta: float) -> void:
+	func _physics_process(delta: float) -> void:
 		for i: int in a.size():
 			var rel: Vector3 = a[i].global_position - b[i].global_position
 			min_m[i] = minf(min_m[i], _segment_distance(_prev[i], rel))
 			_prev[i] = rel
 			var on: bool = drivers[i].avoiding
 			avoided[i] = avoided[i] or on
-			if on and not _was_avoiding[i]:
+			if on and _avoided_s[i] > SAME_ENCOUNTER_S:
 				engagements[i] += 1
-			_was_avoiding[i] = on
+			_avoided_s[i] = 0.0 if on else _avoided_s[i] + delta
 			var strafe: Vector2 = (a[i] as Ship)._flight.strafe
 			if strafe.length() > 0.05:
 				if _last_strafe[i] != Vector2.ZERO and strafe.dot(_last_strafe[i]) < 0.0:
