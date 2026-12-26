@@ -303,6 +303,25 @@ func _with_wingman() -> Combatant:
 	return mate
 
 
+func test_a_civilian_runs_from_him_and_its_people_turn() -> void:
+	main.ensure_pool(&"narn_transport", 1)
+	var made: Dictionary = BrainFactory.from_behaviour(ShipCatalog.civilian_behaviour(&"narn_transport"),
+			main.world.to_universe(main.ship.global_position), 3)
+	var trader: Combatant = main.ships.acquire("TRADER", main.world.to_universe(main.ship.global_position + Vector3(0.0, 0.0, -1500.0)),
+			main.ship.global_basis, main.world.rest_velocity(), made["brain"] as PilotBrain, &"narn_transport")
+	await _ticks(60)
+	assert_ne(_behaviour(trader), "retreat", "it pays a neutral no heed")
+	_hit(trader.damageable, 0.06, trader.targetable)
+	assert_true(_said("hostile"), standing.last_line)
+	assert_true(Factions.is_hostile(standing.own_side(), trader.faction), "its people's warships turn with it")
+	await _ticks(120)
+	assert_eq(_behaviour(trader), "retreat", "it runs")
+
+
+func _behaviour(c: Combatant) -> String:
+	return String((c.driver.brain as AiPilot).describe().get("behaviour", ""))
+
+
 func test_his_wing_fights_beside_him_against_another_people() -> void:
 	var mate: Combatant = await _with_wingman()
 	standing.turn(&"narn")
