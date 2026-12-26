@@ -124,7 +124,7 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   limit when the stage ends late). The beats are data (`data/jump/player_jump.json`, `GateJump`): the ship is swallowed from the mouth
   to the ring in 1.2 s (`VortexTransits` carries it at the speed that takes), the ring's flash shows 0.3 s, a hard cut to 0.75 s of
   black (hyperspace, M22, goes there), a hard cut to the arrival side, where the departure vortex is ended so the arrival opens at
-  once on the pylons' glow, and the ship bursts out of the ring in 1.0 s with the core glowing behind it in its one ring flash, held
+  once on the pylons' glow, and the ship bursts out of the ring at 300 m/s (§19.15; control returns once it has slowed down) with the core glowing behind it in its one ring flash, held
   at its peak until the ship is out (`VortexTransits.flash`'s `hold_s`; never a train of flashes, M10-T159), its running
   lights on and its mains glowing (`ThrusterVisuals.main_glow_floor`). No fades. During the shots the player's ship carries the
   shared `CinematicKeyLight` (`src/camera/cinematic_key_light.gd`, `data/camera/key_light.json`: a key from the sun's side and a rim
@@ -150,11 +150,17 @@ Part of [World and long-term architecture](../world.md): §19.10. Vortex detail 
   Fix (2026-11-20): each opening keeps the ships it brings through or takes away (`JumpVortex.spare`/`spares`): every arrival,
   seen or placed unseen, even one lingering in its mouth; fighters docked on the carrier that opened it; ships the gate opened its
   departure for. Its sweeps spare them.
+- **Deadly walls** (`VortexWalls`, one per World; the kernel is `native/src/vortex_walls.rs`). While a vortex stands, its wall destroys whoever flies through it, from inside or
+  outside, the player and computer pilots, at a gate and at a ship's own point (`HitInfo.CAUSE_VORTEX`). Every tick the core takes each ship's way since the last one, in the vortex's
+  frame, against the wall as it is drawn (`VortexShape.wall_m`), so no speed skips it; a wall that opens or folds over a ship does not count, nor a ship put elsewhere. A hull over 40 m
+  is followed at its bow and stern too. The mouth is open. Let off are a ship in its passage, one the jump's autopilot flies, and a computer pilot on its way in through its own vortex
+  (counted). A docked craft is out of play. Missiles and bolts pass. Provider `vortex_walls`; `test_vortex_walls`.
 - **AI keep-out (M8-T17, maintainer 2026-11-20).** From a vortex's announcement until it folds, every AI pilot but its spared ships
   treats a capsule round its axis (mouth to base, the mouth's larger semi-axis plus 300 m) as no-go: inside it leaves at once, coming
   in too fast it stops short, a wish through it is turned round it. Per think in the native brains (`keep_out.rs`, after the
   avoidance filter in `Brain::think`), the volumes in universe positions so a rebase never moves them; `VortexKeepOuts` sends them
-  (`ScsBrains.set_keep_outs`) only when a vortex opens, folds, spares a ship or drifts. Provider `keep_out`.
+  (`ScsBrains.set_keep_outs`) only when a vortex opens, folds, spares a ship or drifts. A ship that has come out keeps out of the funnel alone, up to the mouth's plane
+  (`volume_behind`). Provider `keep_out`.
 - **The player's wing at a jump (M8-T17, maintainer 2026-11-20; `GateWingJump`).** Whatever their order (Q355) the
   wingmen form up, say so in one line, have that order again after the jump, and are spared by the departure vortex, sent in by the gate once the player is in the funnel, taken away in the black (a
   straggler within 4 km too) and burst out of the arrival beside the player. An order to fight given during the jump
