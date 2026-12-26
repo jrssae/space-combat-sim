@@ -43,6 +43,9 @@ var guns_ready: bool = true
 var muzzle_position: Vector3 = Vector3.ZERO
 var weapon_speed_mps: float = 1000.0
 var weapon_lifetime_s: float = 4.0
+## The weapon chosen is a beam, which needs no lead, and it reaches the target, or the part picked on it, now.
+var is_beam: bool = false
+var beam_reaches: bool = false
 ## Where the shots of guns locked ahead cross now (World), for the sight to stand there; without one it stands on the nose axis.
 var has_sight_point: bool = false
 var sight_point: Vector3 = Vector3.ZERO

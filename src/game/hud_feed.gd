@@ -231,11 +231,18 @@ func build_hud_input() -> HudInput:
 			input.charge_fraction = missiles.readiness()
 			input.guns_ready = input.charge_fraction >= 1.0
 			input.weapon_speed_mps = 0.0  # a guided round needs no lead
+	var beam_reach_m: float = cannon.weapon.beam_range_m if cannon.weapon.is_lance() and not input.missiles_chosen else 0.0
 	if ship is FlownCapital:
 		_feed_flown_weapons(input, (ship as FlownCapital).weapons)
+		beam_reach_m = (ship as FlownCapital).weapons.beam_reach_m()
 	input.target = ship.targeting.selected_readout()
 	input.target_unknown = input.target != null and not ship.targeting.selection_identified
 	_feed_target(input, ship)
+	input.is_beam = beam_reach_m > 0.0
+	if input.is_beam and input.target != null:
+		var aimed := instance_from_id(input.target.id) as Targetable
+		input.beam_reaches = BeamReach.strikes(input.muzzle_position, input.target.aim_position(), beam_reach_m,
+				aimed.get_parent() as Node3D if aimed != null else null, input.target.position)
 	# The radar's contacts straight from the targetables: the candidate list is built only when something cycles it.
 	input.radar_contacts = RadarContacts.gather(tree, ship.flown_body(), ship.targeting.system.sensor_range_m)
 	input.selected_id = ship.targeting.selected_id()

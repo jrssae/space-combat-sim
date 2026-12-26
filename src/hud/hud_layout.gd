@@ -267,6 +267,13 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		_subsystem(input, f, t)
 	if not input.armed:
 		return  # no gun to lead with
+	if input.is_beam:
+		# Nothing to lead: the diamond stands on the target itself, or the part picked, while the beam reaches it.
+		var there: Dictionary = project(input, t.aim_position())
+		if input.beam_reaches and bool(there["in_front"]):
+			f.lead_pos = there["pos"]
+			f.lead_visible = on_screen(input, f.lead_pos)
+		return
 	# The lead: where the bolt meets the target (a picked subsystem's point), from the mean muzzle position, hidden when there is no solution in range.
 	var lead: Dictionary = InterceptMath.solve(input.muzzle_position, input.own_velocity, t.aim_position(), t.velocity,
 			input.weapon_speed_mps, input.weapon_lifetime_s)

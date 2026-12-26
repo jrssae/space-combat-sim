@@ -41,7 +41,7 @@ var _shielding: bool = false
 
 var _capital: CapitalShip = null
 var _names: Dictionary = {}  # Mode -> what the HUD calls it on this hull
-var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame]
+var _shown: Dictionary = {}  # Mode -> [its first weapon's spec, its mounts' middle in the ship's frame, its beams' reach, m]
 
 
 func _init(capital: CapitalShip) -> void:
@@ -61,10 +61,13 @@ func _init(capital: CapitalShip) -> void:
 			continue
 		var mounts: Array = by_mode[each]
 		var middle := Vector3.ZERO
+		var reach_m: float = 0.0
 		for m: Dictionary in mounts:
 			middle += m["position"] as Vector3
+			if each == Mode.BEAMS or each == Mode.MAIN_GUN:
+				reach_m = maxf(reach_m, (m["spec"] as WeaponSpec).beam_range_m)
 		modes.append(each)
-		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size())]
+		_shown[each] = [(mounts[0] as Dictionary).get("spec"), middle / float(mounts.size()), reach_m]
 		_names[each] = NAMES[each]
 	if modes.has(Mode.MISSILES) and by_mode[Mode.MISSILES].all(func(m: Dictionary) -> bool:
 			return (m["spec"] as WeaponSpec).warhead == WeaponSpec.WARHEAD_TORPEDO):
@@ -185,6 +188,11 @@ func mode_names() -> PackedStringArray:
 ## The mode chosen's weapon, for the lead it needs; null for what needs none (a beam, a guided round, a mine, an unarmed hull).
 func lead_spec() -> WeaponSpec:
 	return _shown[mode][0] as WeaponSpec if mode == Mode.GUNS else null
+
+
+## How far the beams of the mode chosen reach, m: the farthest of them; 0 for a mode without.
+func beam_reach_m() -> float:
+	return _shown[mode][2] as float if _shown.has(mode) else 0.0
 
 
 ## Whether a gun of the mode chosen that aims itself has the selected target inside its cone: 1 yes, 0 no, -1 there is no such gun or

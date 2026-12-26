@@ -231,6 +231,40 @@ func test_a_fighters_press_fires_one_beam(p: StringName = use_parameters([&"minb
 	await _ticks(2)
 
 
+## The diamond stands on what the chosen beam reaches, and on nothing else: the target, led by nothing, and off it past the beam's end.
+func test_the_diamond_shows_what_the_chosen_beam_reaches(p: Array = use_parameters([
+		[&"ea_omega", 7000.0], [&"minbari_nial", 1500.0], [&"vorlon_fighter", 1500.0]])) -> void:
+	var seat: FlownCapital = await _main(p[0])
+	if seat != null:
+		await _next_mode()
+		assert_eq([seat.weapons.mode_name(), seat.weapons.beam_reach_m()], ["beams", p[1]])
+	assert_true(_exec("spawn raider 500").ok)
+	await _ticks(2)
+	var raider: Combatant = main.ships.alive(ShipPool.DEFAULT_TYPE)[0]
+	var ahead := func(share: float) -> void: raider.ship.reset_to(
+			main.ship.flown_body().global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -share * float(p[1]))))
+	ahead.call(0.8)
+	raider.ship.linear_velocity += main.ship.global_basis.x * 80.0
+	await _ticks(2)
+	assert_true(main.ship.targeting.select_id(raider.targetable.get_instance_id()))
+	await _ticks(1)
+	var input: HudInput = main._build_hud_input()
+	assert_eq([input.is_beam, input.beam_reaches], [true, true], "in reach")
+	var f: HudFrame = HudLayout.compute(input)
+	assert_true(f.lead_visible)
+	assert_almost_eq(f.lead_pos, HudLayout.project(input, input.target.position)["pos"] as Vector2, Vector2.ONE * 0.01, "on the target, not ahead of it")
+	ahead.call(1.2)
+	await _ticks(1)
+	input = main._build_hud_input()
+	assert_false(input.beam_reaches, "past its end")
+	assert_false(HudLayout.compute(input).lead_visible)
+	if seat != null:
+		await _next_mode()
+		assert_false(main._build_hud_input().is_beam, "a missile is no beam")
+	main.queue_free()
+	await _ticks(2)
+
+
 ## What takes the ship out of its pilot's hands switches the beams off, and a button held all through it does not light them again.
 func test_a_change_of_mode_a_lock_and_going_away_switch_the_beams_off() -> void:
 	var seat: FlownCapital = await _main(&"ea_omega")
