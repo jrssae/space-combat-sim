@@ -55,7 +55,7 @@ src/capital/capital_fight.gd       CapitalFight: whether a ship is in a fight
 src/capital/beam_focus.gd          BeamFocus, pure: emitters whose beams meet at one point, read and checked
 native/src/rotors.rs               every turning piece's turn, place and nearness; shell: rotor_rows.rs
 src/capital/capital_flight.gd      CapitalFlight (World child, priority -1): every capital through ScsFlightStep in one call
-native/src/capital_helm.rs         the helm (M10-T16, Q70; T07's GDScript CapitalHelm before): heading, velocity and top to a command (§22.10)
+native/src/capital_helm.rs         the helm: heading, velocity and top to a command (§22.10)
 src/capital/capital_propulsion.gd  CapitalPropulsion, pure: the engines as the step's nozzles; the gravitic flight spec (Q51)
 src/capital/capital_sections.gd    CapitalSections, pure: the collision pieces as sections per body; a point named by its section
 src/capital/capital_damage.gd      CapitalDamage, pure: damage by section (T08, D12.5): states, mounts, engines, bays, power
@@ -120,8 +120,8 @@ src/capital/capital_lights.gd      CapitalLights: the switch of its outside ligh
   on both, scaled by the power). The side thrusters and the turning are fed by the engines too: with all of them lost a hull has no push ahead or
   back and a fifth of the rest (`THRUSTERS_ALONE`), with some lost in between, whoever flies it; a far ship's row is told at once
   (`capital_tier_helm`, `test_engines_lost`). A hull that is its own drive keeps it. `mount_works`, `bay_works`, `damage.fire_rate()`, `damage.is_disabled` (the one source of
-  disabled status) and the signals `section_changed`, `mount_lost`, `part_lost`, `disabled`, `blew` are what T09 to T18 build
-  on. All of it runs per event in GDScript (about 6 us a hit); the native change is the sweep's volume column.
+  disabled status) and the signals `section_changed`, `mount_lost`, `part_lost`, `disabled`, `blew` tell
+  the rest of the game. All of it runs per event in GDScript (about 6 us a hit); the native change is the sweep's volume column.
 - **Healing, and coming back from a withdrawal** (D12.11, Q307, Q308, Q313): [healing](healing.md) (§22.26).
 - **Shock** (D12.11). A ship of a faction in `shock.factions` that loses a section is in shock for `hold_s` (8 s), and another
   section lost starts the time again. It drifts: no thrust, no turning command, flight assist off, near (the helm) and in the tier
@@ -182,7 +182,7 @@ src/rendering/hull_sheen_material.gd                    HullSheenMaterial
 - **A second colouring per ship** (the red-based Vorlons, a fifth of them): an instance uniform (`skin_variant`) on the
   ship's drawn pieces, chosen by `HullSheenMaterial.variant_for` from a seeded hash of the ship's own name, never a shared
   generator, so it is the same in every run and with any thread count. `CapitalShip.skin_variant` holds it; chunks and
-  pooled fighters take it when their tasks land.
+  pooled fighters take it too.
 - **Looks per hull.** Vorlon and Shadow are one sheen each; the hexagonal hulls (Minbari, Interstellar Alliance) share a
   sheen and differ by a colour set a hull (`HexColours`, handed by the hull task). The contract, the numbers and the looks
   are in `docs/assets-capital.md` ("Organic hulls and the sheen layer"). Tests: `test_sdf`, `test_organic_parts`,
@@ -210,7 +210,7 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
 - **The table** (T03, Q53; `docs/assets-capital.md`, "Sections, mounts and blasts") is `blasts` in
   `data/capitals/capitals.json`: `sources` (the deaths of raiders, fighters, heavy fighters, small craft and civilians;
   missiles, torpedoes, the three mines), and `sections`, a `[d0, R]` per explosive kind (magazine, fuel, reactor) and an
-  impulse per blast class (cruiser, capital, dreadnought, and the ancients' T04 placeholder). A capital's class is its
+  impulse per blast class (cruiser, capital, dreadnought, and the ancients). A capital's class is its
   side's own row (`factions`: Shadows and Vorlons), else its loadout's class (`data/capitals/loadouts.json`), else its
   catalogue class (`classes` maps destroyer and carrier to capital, the strike carrier to cruiser). A pooled hull's death is
   `hulls` (the raider, the Thunderbolt as a heavy fighter), else a small craft's when the loadouts say so, else `by_role`; a
@@ -236,8 +236,8 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
 - **Who blows.** Every death through `DestructionDirector`: a pooled hull's (and the player's) from where its explosion
   starts; a capital's with the row of the section that blew (its first reactor's for a console kill), from that
   section's centre. A missile's warhead (`HitResolver`) blasts where it struck, on top of the
-  impact, with the missile's shooter on its hits. The mines keep their flat damage until M10-T15 moves them onto this model
-  (their flash already reads the table's `mine_prox` energy). The console's `blast` sets one off ahead of the player.
+  impact, with the missile's shooter on its hits. A mine blasts with its kind's own row
+  ([§22.9](weapons.md)). The console's `blast` sets one off ahead of the player.
 - **Landing (native since M10-T76, Q70).** `BlastResolver.set_off(spec, centre, faction, shooter)` queues the blast on the
   native batch (`ScsBlastBatch`, one a process, on `DamageStore.store`) and, unless a landing is under way, drives it. For each
   blast in order the batch first sets off the mines it reaches (each field's `in_blast`; they wait in their rows for the
@@ -262,10 +262,8 @@ src/combat/blast_resolver.gd  BlastResolver: queues blasts, drives the batch, an
   recordings). Tests read the batch's native hit log (`BlastResolver.set_hit_log`, `hit_log`) or `BlastHits` (the summaries).
 - **Threads.** Everything runs on the main thread from the rows of the tick's sync, so 1 and 6 threads land the same blasts
   bit for bit (`test_blast_threads`, `test_blast_landing_parity` with one thread, six and the `delayed` step). Nothing runs
-  per tick: the cost is per blast. Before T76 (T09, the seeded battle, debug build): 170 to 220 us a blast with two to three
-  hulls hurt and mostly killed, of which the core's walk 8 to 13 us; the rest GDScript. After T76 the batch's own share is
-  about 5 us a hull hurt; what stays GDScript is per damaged ship (its summary's listeners, about 9 us, and its copy's write)
-  and per event (a death's effects, a mine's drawing): numbers in the T76 Done notes.
+  per tick: the cost is per blast, about 5 us a hull hurt in
+  the batch and about 9 us a damaged ship in GDScript, more for a death's effects.
 - **Console.** Command `blast [source] [ahead_m]`, provider `blasts` (`info.md`).
 - **Tests.** `test_blast_model` (unit: the curve pinned, the push and its cap, the energy, the table's rows, classes, roles
   and cargo, D12.6's three checks, the nearest point); `test_blasts` (the main scene: a death's falloff and push and nothing past

@@ -29,7 +29,7 @@ stern, so most of its code is shared: `parts/drazi_hawk_{source,hull}.py` serve 
 
 ## Budgets
 
-51 156 triangles (class 60 000) in one 4096 px atlas (0.153 m a texel), 53.3 MB of textures (13.3 MB in the low set). The far mesh has 1 800
+51 156 triangles (class 60 000) in one 4096 px atlas (0.153 m a texel), 66.7 MB of textures (26.7 MB in the low set), over the class's 56 and 16 MB: the crease band map takes 10.7 MB of either set. The far mesh has 1 800
 triangles and takes over 2.8 km out. 143 collision shapes in 12 sections; they cover 99.0 % of the skin.
 
 ## Paint

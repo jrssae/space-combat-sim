@@ -2,9 +2,21 @@
 
 ## 22. Factions and capital ships (M10)
 
-M10 as it is built (tasks in `docs/milestones/m10-factions-and-capital-ships.md`). Each part goes in here when its task
-lands; the design (D12.4 to D12.11) is on its own page, D12.1 and D12.2 in [the asset pipeline](assets.md), D12.3 in
-[AI and wingmen](ai.md).
+M10 as it is built (tasks in `docs/milestones/m10-factions-and-capital-ships.md`). The design (D12.4 to D12.11) is on its own page,
+D12.1 and D12.2 are in [the asset pipeline](assets.md), D12.3 in [AI and wingmen](ai.md).
+
+In short: a capital is one body whose hull is made of damage sections, and each section holds its guns, bays, engines or reactor.
+Native rows fly it, aim and fire its weapons and choose its moves; GDScript builds it, shows it and handles single events. Far from
+the player it goes on as a row of the low-attention tier. It ends as a drifting hulk or in a staged break-up. The player can fly one,
+or give an allied one orders.
+
+| To change | Data |
+|---|---|
+| Weapons, hull points, strength per ship | `data/capitals/loadouts.json` |
+| Damage, blasts, hulks, break-up, broadcast reach, jump drive | `data/capitals/capitals.json` |
+| How a ship turns, slides and pulls ahead | `data/capitals/handling.json`, then `scripts/capital_handling.py` (§22.10) <!-- place: T242 --> |
+| How its captain fights, by faction | `capital_brain` in `data/capitals/capitals.json` (§22.10) |
+| Mines | `data/capitals/mines.json` |
 
 ### Pages
 

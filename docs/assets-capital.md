@@ -46,6 +46,10 @@ This is a navigation index.
 
 ## Original heading map
 
+### Engine light on the big ships
+
+Read [Engine light on the big ships](assets-capital/engine-light.md).
+
 ### Output contract
 
 Read [Output contract](assets-capital/shared.md).
@@ -110,6 +114,30 @@ Read [`centauri_primus` (M10-T27)](assets-capital/ships/centauri_primus.md).
 
 Read [`minbari_sharlin` (M10-T28)](assets-capital/ships/minbari_sharlin.md).
 
+### `isa_whitestar` (M10-T33)
+
+Read [`isa_whitestar` (M10-T33)](assets-capital/ships/isa_whitestar.md).
+
+### `drakh_raider` (M10-T40)
+
+Read [`drakh_raider` (M10-T40)](assets-capital/ships/drakh_raider.md).
+
+### `drazi_sunhawk` (M10-T29)
+
+Read [`drazi_sunhawk` (M10-T29)](assets-capital/ships/drazi_sunhawk.md).
+
+### `drazi_warbird` (M10-T59)
+
+Read [`drazi_warbird` (M10-T59)](assets-capital/ships/drazi_warbird.md).
+
+### `drazi_stormfalcon` (M10-T30)
+
+Read [`drazi_stormfalcon` (M10-T30)](assets-capital/ships/drazi_stormfalcon.md).
+
+### `isa_victory` (M10-T34)
+
+Read [`isa_victory` (M10-T34)](assets-capital/ships/isa_victory.md).
+
 ### `brakiri_avioki` (M10-T31)
 
 Read [`brakiri_avioki` (M10-T31)](assets-capital/ships/brakiri_avioki.md).
@@ -122,10 +150,6 @@ Read [`narn_gquan` (M10-T25)](assets-capital/ships/narn_gquan.md).
 
 Read [`ea_explorer` (M10-T52)](assets-capital/ships/ea_explorer.md).
 
-### `isa_victory` (M10-T34)
-
-Read [`isa_victory` (M10-T34)](assets-capital/ships/isa_victory.md).
-
 ### `vree_xill` (M10-T32)
 
 Read [`vree_xill` (M10-T32)](assets-capital/ships/vree_xill.md).
@@ -133,6 +157,10 @@ Read [`vree_xill` (M10-T32)](assets-capital/ships/vree_xill.md).
 ### `shadow_battlecrab` in three sizes (M10-T35)
 
 Read [`shadow_battlecrab` in three sizes (M10-T35)](assets-capital/ships/shadow_battlecrab.md).
+
+### `shadow_scout` (M10-T41)
+
+Read [`shadow_scout` (M10-T41)](assets-capital/ships/shadow_scout.md).
 
 ### `drakh_carrier` (M10-T37)
 
@@ -149,6 +177,10 @@ Read [`vorlon_heavy_cruiser` (M10-T60)](assets-capital/ships/vorlon_heavy_cruise
 ### M10 lengths (T01)
 
 Read [M10 lengths (T01)](assets-capital/shared.md).
+
+### Ship lengths from the comparison chart
+
+Read [Ship lengths from the comparison chart](assets-capital/chart-lengths.md).
 
 ### Weapons and loadouts (T03)
 

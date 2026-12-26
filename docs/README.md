@@ -49,7 +49,7 @@ adds `docs/architecture/missions.md` (5.6k, the mission framework and "Adding a 
 
 1. `docs/howto-capital-ship.md` (9.6k); its pitfalls page `docs/howto-capital-ship-pitfalls.md` (1.3k); the sheen check `docs/howto-sheen-check.md` (1.0k), required
 2. `docs/catalogue/ships.md` (2.8k)
-3. `docs/architecture/capital-ships.md` (0.2k hub; pages in `capital-ships/`: framework, hulls and damage 9.8k, weapons 10.0k, brain 2.9k, carrier launch 2.5k, docking 2.2k; grep, read the page it names)
+3. `docs/architecture/capital-ships.md` (0.8k hub; pages in `capital-ships/`: framework, hulls and damage 9.8k, weapons 10.0k, brain 2.9k, carrier launch 2.5k, docking 2.2k; grep, read the page it names)
 4. `tools/procgen/README.md` (grep)
 
 ## Fix flight

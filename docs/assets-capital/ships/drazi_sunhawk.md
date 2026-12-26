@@ -26,7 +26,7 @@ pods 0.04 each. No bay, cradle, port, jump point or bridge view (Q237, Q253).
 ## The import
 
 `core/shell_close.py` closes the open ends of the model's shells with the corners they have, `core/decimate.py` thins the dense ones to 48 100
-triangles (class 60 000), a starboard pod or wing is mirrored to port. One 4096 px atlas, 53.3 MB of textures (13.3 MB in the low set); walls inside where a
+triangles (class 60 000), a starboard pod or wing is mirrored to port. One 4096 px atlas, 66.7 MB of textures (26.7 MB in the low set), over the class's 56 and 16 MB: the crease band map takes 10.7 MB of either set; walls inside where a
 section breaks off. Collision covers 99.1 % of the skin.
 
 ## Paint
