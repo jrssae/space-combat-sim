@@ -266,12 +266,12 @@ and `test_budgets.py` reads this one and holds the two together.
 - **Texture memory** is one texture set on the card as the game imports it: block compressed with mipmaps, half a byte a
   texel for the colour, ORM and glow maps, one for the normal map (53.3 MB a 4 096 px atlas, 13.3 MB a 2 048 px one), plus
   the shared 1 024 px detail tile (2.7 MB, the same in both sets). Only one set is loaded.
-- **Crease band maps** (M10-T68, Q121): a hull whose band the shader cuts carries one BC4 map a piece, half a byte a texel, the
-  same in both sets. The capital row holds one at 4 096 px and one at 2 048 (13.3 MB), raised for the Omega, whose drum takes
-  its map at half size (`PieceSpec.band_shrink`).
+- **Crease band maps**: one BC4 map a piece whose band the shader cuts, in both sets.
+  The capital row holds one at 4 096 px and one at 2 048 (13.3 MB); the Omega's drum takes its at half size (`band_shrink`).
+- `PieceSpec`: `normal_shrink` shrinks the normal map, `fine_color` puts the high set's color map in BC7. Both are budgeted.
 - **High** is the atlas at its full size. **Low** is one mip level down: every map of the set half as wide (2 048 px for
   4 096, 1 024 for 2 048, a fighter's 4 096 px normal map 2 048), about a quarter of the memory; it also keeps the major
-  seams alone, as the civilians' low set does. `core/capital.py` writes both (`LOW_SHRINK`); the low set names its own
+  seams alone. `core/capital.py` writes both (`LOW_SHRINK`); the low set names its own
   glow map, which the game's hull material takes with the others (`MeshAssets.map_file`).
 - **A fighter** may carry a normal map twice its atlas, as the Starfury does. The fighters and civilians built before M10
   write their low set at full size; they are not held to the low column until a task says so.

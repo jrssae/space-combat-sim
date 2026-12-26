@@ -10,7 +10,7 @@ sections and the collision are the code both ships share (``parts/drazi_hawk_hul
 * The windows of the stern cowl are the light of its gravity drive (``drive`` material); the six pod nozzles are maneuvering jets.
 * No bay, no cradle, no jump point of its own, no bridge view.
 
-Options: ``spacing``, ``atlas_px``, ``detail_px`` (``core/capital.build``).
+Options: ``full_maps`` (every map at the atlas's size and none in the better compression: 66.7 MB in place of 53.3), ``spacing``, ``atlas_px``, ``detail_px`` (``core/capital.build``).
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from ..parts import drazi_warbird_hull as hull
 from ..parts import drazi_warbird_marks as paint
 from ..parts import drazi_warbird_source as source
 from ..styles.drazi_warbird import LIGHTS, drazi_warbird, marks, red
-from .drazi_sunhawk import BUDGET, SECTIONS, SHIP_CLASS
+from .drazi_sunhawk import BUDGET, SECTIONS, SHIP_CLASS, hull_piece
 
 ASSET_ID = "drazi_warbird"
 GENERATOR_VERSION = 1
@@ -44,7 +44,7 @@ def modules() -> list[cp.Module]:
     return list(_drawn())
 
 
-def spec() -> cap.CapitalSpec:
+def spec(full_maps: bool = False) -> cap.CapitalSpec:
     return cap.CapitalSpec(
         asset_id=ASSET_ID,
         generator_version=GENERATOR_VERSION,
@@ -53,7 +53,7 @@ def spec() -> cap.CapitalSpec:
         sections=SECTIONS,
         style=drazi_warbird(),
         bridge=cap.Pose(BRIDGE),
-        pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, walls_inside=True),),
+        pieces=(hull_piece(full_maps),),
         collision=BUDGET,
         markings=paint.markings(marks(), red(), LIGHTS, hull.UNIT),
         cover_tolerance_m=2.0,
@@ -68,7 +68,7 @@ def missing() -> str:
 
 def build(ctx: BuildContext) -> AssetOutputs:
     """Generate the ship into ``ctx.out_dir``."""
-    return cap.build(spec(), ctx)
+    return cap.build(spec(bool(ctx.option("full_maps", False))), ctx)
 
 
 __all__ = ["ASSET_ID", "GENERATOR_VERSION", "LENGTH_M", "SECTIONS", "SHIP_CLASS", "build", "missing", "modules", "spec"]

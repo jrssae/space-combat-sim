@@ -26,7 +26,9 @@ pods 0.04 each. No bay, cradle, port, jump point or bridge view (Q237, Q253).
 ## The import
 
 `core/shell_close.py` closes the open ends of the model's shells with the corners they have, `core/decimate.py` thins the dense ones to 48 100
-triangles (class 60 000), a starboard pod or wing is mirrored to port. One 4096 px atlas, 66.7 MB of textures (26.7 MB in the low set), over the class's 56 and 16 MB: the crease band map takes 10.7 MB of either set; walls inside where a
+triangles (class 60 000), a starboard pod or wing is mirrored to port. One 4096 px atlas, 53.3 MB of textures (14.7 MB in the low set; class 56 and 16): the shape is all in the faces, so
+the normal map is all but empty and goes at half size, as the crease band's distances do, and the full set's color map has the better compression
+(`hull_piece` in `tools/procgen/assets/drazi_sunhawk.py`, the Warbird's too). `--option full_maps=true` builds every map at 4096 px, 66.7 and 26.7 MB. Walls inside where a
 section breaks off. Collision covers 99.1 % of the skin.
 
 ## Paint

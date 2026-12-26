@@ -12,11 +12,13 @@ What the ship is, as decided (Q237, Q251 to Q253):
 * the stern bulb is its gravity drive (``drive`` material); the six pod nozzles are maneuvering jets (``cp.JET``), which add no thrust;
 * no bay, no cradle, no jump point of its own, no bridge view.
 
-No options of its own (``spacing``, ``atlas_px``, ``detail_px``: ``core/capital.build``).
+Options: ``full_maps`` (every map at the atlas's size and none in the better compression: 66.7 MB in place of 53.3), and ``spacing``,
+``atlas_px``, ``detail_px`` (``core/capital.build``).
 """
 
 from __future__ import annotations
 
+import dataclasses
 import functools
 
 from ..core import capital as cap
@@ -50,6 +52,15 @@ BUDGET = col.Budget(max_shapes=64, max_hull_points=28)
 BRIDGE = (0.0, 24.0 * hull.UNIT, 36.0 * hull.UNIT)  # over the canopy: the game's stand-in for a bridge camera; the ship has no bridge view
 
 
+
+def hull_piece(full_maps: bool = False) -> cap.PieceSpec:
+    """The hull of either cruiser. Its shape is all in its faces, so its normal map is all but empty and goes at half size, as the crease
+    band's distances do; what that saves pays for a color map without the usual compression's blotches. ``full_maps``: every map at the atlas's
+    size in the usual compression, over the class's budget."""
+    whole = cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, walls_inside=True)
+    return whole if full_maps else dataclasses.replace(whole, normal_shrink=2, band_shrink=2, fine_color=True)
+
+
 @functools.lru_cache(maxsize=1)
 def _drawn() -> tuple[cp.Module, ...]:
     """The modules, drawn once in a process: the build and whoever asks for them share one set."""
@@ -61,7 +72,7 @@ def modules() -> list[cp.Module]:
     return list(_drawn())
 
 
-def spec() -> cap.CapitalSpec:
+def spec(full_maps: bool = False) -> cap.CapitalSpec:
     return cap.CapitalSpec(
         asset_id=ASSET_ID,
         generator_version=GENERATOR_VERSION,
@@ -70,7 +81,7 @@ def spec() -> cap.CapitalSpec:
         sections=SECTIONS,
         style=drazi_sunhawk(),
         bridge=cap.Pose(BRIDGE),
-        pieces=(cap.PieceSpec(cap.HULL_PIECE, ATLAS_PX, walls_inside=True),),
+        pieces=(hull_piece(full_maps),),
         collision=BUDGET,
         markings=paint.markings(marks(), red(), LIGHTS, hull.UNIT),
         cover_tolerance_m=2.0,
@@ -85,7 +96,7 @@ def missing() -> str:
 
 def build(ctx: BuildContext) -> AssetOutputs:
     """Generate the ship into ``ctx.out_dir``."""
-    return cap.build(spec(), ctx)
+    return cap.build(spec(bool(ctx.option("full_maps", False))), ctx)
 
 
-__all__ = ["ASSET_ID", "GENERATOR_VERSION", "LENGTH_M", "SECTIONS", "SHIP_CLASS", "build", "missing", "modules", "spec"]
+__all__ = ["ASSET_ID", "GENERATOR_VERSION", "LENGTH_M", "SECTIONS", "SHIP_CLASS", "build", "hull_piece", "missing", "modules", "spec"]

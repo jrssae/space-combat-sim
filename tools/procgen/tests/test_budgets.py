@@ -49,6 +49,8 @@ class BudgetTests(unittest.TestCase):
     def test_a_texture_sets_memory_is_its_compressed_maps_with_mipmaps(self) -> None:
         # 4 096 px: colour, ORM and glow at half a byte a texel, the normal map at one, a third more for the mipmaps.
         self.assertAlmostEqual(texture_mb([4096]), 16.0 * 2.5 * 4.0 / 3.0, places=6)
+        self.assertAlmostEqual(texture_mb([4096], fine_color_px=[4096]), 16.0 * 3.0 * 4.0 / 3.0, places=6, msg="better compression: twice the color map")
+        self.assertEqual(low_set_mb([4096], fine_color_px=[4096]), low_set_mb([4096]), "of the full set alone")
         self.assertAlmostEqual(texture_mb([2048]), 4.0 * 2.5 * 4.0 / 3.0, places=6)
         self.assertAlmostEqual(texture_mb([4096, 4096]), 2.0 * texture_mb([4096]), places=6)
         self.assertAlmostEqual(texture_mb([], 1024), 2.0 * 4.0 / 3.0, places=6)

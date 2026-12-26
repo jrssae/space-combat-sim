@@ -357,7 +357,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
                         livery_scheme: Scheme = STARFURY, whole_interior: bool = False, standard: StandardPaint | None = None,
                         open_volume: Callable[[np.ndarray], np.ndarray] | None = None, solid: Callable[[np.ndarray], np.ndarray] | None = None,
                         livery_stripe: Sequence[float] | None = None,
-                        streamed: bool = True, backs: bool = False, fill_rows: bool = False) -> tuple[list[Path], dict[str, Any]]:
+                        streamed: bool = True, backs: bool = False, fill_rows: bool = False, fine_color: bool = False,
+                        normal_shrink: int = 1) -> tuple[list[Path], dict[str, Any]]:
     """Write the textured mesh of ``parts`` into ``out_dir`` and return its files and the manifest's ``mesh`` section. With
     ``paintable`` material names the hull takes wing liveries (M4-T30b): the vertices carry their parts' zones, the albedo's alpha
     says where paint may go, and the digit atlas and the ``livery`` section (``livery_scheme``'s table) are written too. With ``fine_mesh`` the parts are a
@@ -379,7 +380,9 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     sections stay unskinned. ``standard`` is the paint of a standard piece some of the parts are copies of. Without
     ``streamed`` the maps are on the card whole from the start, for a mesh that must be sharp in the first frame it shows.
     ``livery_stripe`` is the color (linear) of the hull's ``livery`` coats: the albedo's alpha is then their mask, and a wing
-    recolors them instead of painting over the hull. ``backs`` draws the faces an eye outside sees from behind from both sides."""
+    recolors them instead of painting over the hull. ``backs`` draws the faces an eye outside sees from behind from both sides. ``fine_color`` imports the
+    full set's color map with the better compression, not the smaller sets'. ``normal_shrink`` writes every set's normal map that many
+    times smaller than the set's other maps."""
     out_dir = Path(out_dir)
     if standard is not None and (standard.atlas_px != atlas_px or occlusion or normal_scale != 1 or paintable or style.extra.get("crease_band_m")):
         raise ValueError(f"{asset_id}: a standard piece's paint fits a plain hull's maps on an atlas of its own size only")
@@ -403,6 +406,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     if standard is not None:
         maps = standard.stamp(maps)
         maps["mean_albedo"] = _drawn_mean(packed, maps["mean_albedo"], standard.mean_albedo)
+    maps["normal"] = shrink_map(maps["normal"], normal_shrink, "normal")
     fronts = mesh.face_count
     if backs:
         packed = _with_backs(packed)
@@ -444,7 +448,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         png = out_dir / f"{asset_id}_{key}.png"
         paths.append(write_png(png, maps[key]))
         sidecar = Path(str(png) + ".import")
-        sidecar.write_text(import_sidecar(key, key in high_quality_keys, streamed), encoding="utf-8", newline="\n")
+        sidecar.write_text(import_sidecar(key, key in high_quality_keys or (fine_color and key == "albedo"), streamed), encoding="utf-8", newline="\n")
         paths.append(sidecar)
     section = manifest_section(asset_id, parts, packed, [*primitives, *inner_doors], maps, atlas, standard)
     if mesh.face_count > fronts:
@@ -478,6 +482,8 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
             continue
         lesser = maps if not drawn else bake_maps(dataclasses.replace(atlas, part_seams=tuple(p.seams.up_to(level) for p in parts)), style,
                                                   seed, occlusion, paintable, normal_scale, livery_stripe is not None)
+        if lesser is not maps:
+            lesser["normal"] = shrink_map(lesser["normal"], normal_shrink, "normal")
         if standard is not None and lesser is not maps:
             lesser = standard.stamp(lesser, name)
         files = {key: f"{asset_id}_{key}_{name}.png" for key in DETAIL_KEYS}

@@ -98,7 +98,9 @@ class PieceSpec:
     runs_open: bool = False
     high_quality_color: bool = False  # its color and glow maps imported with the better compression: dark grays and dim light keep an even hue
     high_quality_finish: bool = False  # and its roughness and metal: on a coarse atlas the edge between skin and paint shows no blocks
+    fine_color: bool = False  # the full set's color map alone in the better compression, counted in the budget: no blotches of false color up close
     band_shrink: int = 1  # its crease band map this many times smaller than its atlas (1 or 2; M10-T68, Q121)
+    normal_shrink: int = 1  # its normal map this many times smaller than its atlas: a hull whose shape is all in its faces has next to nothing in it
     # An enormous piece is drawn in render sections, each its own LOD chain (docs/howto-capital-ship.md, "Slicing an enormous
     # hull"): their names bow to stern, and the cut planes between them as authored z (one fewer, ascending).
     slices: tuple[str, ...] = ()
@@ -195,6 +197,8 @@ def problems(spec: CapitalSpec) -> list[str]:
     pieces = {p.name: p for p in spec.pieces}
     if len(pieces) != len(spec.pieces) or HULL_PIECE not in pieces:
         out.append(f"pieces must have unique names and include {HULL_PIECE!r}")
+    if any(p.normal_shrink != 1 for p in spec.pieces[1:]):
+        out.append("only the first piece may take a smaller normal map: the budget counts no other")
     if len(set(names)) != len(names):
         out.append("section names must be unique")
     for s in sections:
@@ -493,7 +497,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         own = [h for section, h in halls if by_name[section].piece == p.name]
         solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
-                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, high_quality_finish=p.high_quality_finish, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
+                                   low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, high_quality_finish=p.high_quality_finish, fine_color=p.fine_color, normal_shrink=p.normal_shrink, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
                                    open_volume=_hall_space(own, piece.frame), solid=solid, backs=p.backs)
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
@@ -612,6 +616,8 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     atlases, tile_px = [int(p.hull.mesh_section["atlas_px"]) for p in pieces], int(detail.get("px", 0))
     bands = [int(p.hull.mesh_section["atlas_px"]) // p.spec.band_shrink for p in pieces
              if any(s.get("band") for s in p.hull.mesh_section.get("surfaces", []))]
+    normal_px = atlases[0] // spec.pieces[0].normal_shrink if spec.pieces[0].normal_shrink > 1 else 0
+    fine = [px for px, p in zip(atlases, pieces, strict=True) if p.spec.fine_color]
     manifest = build_manifest(
         asset_id=spec.asset_id,
         generator_version=spec.generator_version,
@@ -628,8 +634,8 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
             "chunks": [c["name"] for c in chunks],
             "surface_spacing_m": spacing,
             "dimensions_m": {"length": hp["length_m"], "span": hp["span_m"], "height": hp["height_m"]},
-            "budget": {"class": spec.ship_class, "triangles": triangles, "texture_mb": round(texture_mb(atlases, tile_px, band_px=bands), 2),
-                       "texture_mb_low": round(low_set_mb(atlases, tile_px, band_px=bands), 2)},
+            "budget": {"class": spec.ship_class, "triangles": triangles, "texture_mb": round(texture_mb(atlases, tile_px, normal_px, bands, fine), 2),
+                       "texture_mb_low": round(low_set_mb(atlases, tile_px, normal_px, bands, fine), 2)},
             "skin": spec.style.skin.name,
             **({"notes": list(spec.notes)} if spec.notes else {}),
             "far": far_section(at_rest, np.concatenate(faces)),
