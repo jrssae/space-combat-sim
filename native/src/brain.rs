@@ -17,6 +17,7 @@ use crate::keep_out;
 use crate::rows::{Bolts, Rows};
 use crate::sim_core::ScsSimCore;
 use crate::threads::{StepThread, Threads};
+use crate::wreckage::Wreckage;
 
 // The host's parts, one module each: the slots, the step job, the hosted drivers, the debug readers and the test maths.
 mod slots;
@@ -139,6 +140,8 @@ pub struct ScsBrains {
     handed_over: bool,
     // The jump vortices' no-go volumes (M8-T17), set per event by `VortexKeepOuts`, copied into each launch.
     keep_outs: Vec<keep_out::KeepOut>,
+    // The pieces of broken-up big ships, set by `CapitalWrecks` when some come or go, read where they are at each launch.
+    pub(crate) wreckage: Wreckage,
     // What the traffic control told its ships (M10-T115), set by `LaneOrders` each tick, copied into each launch.
     lanes: Vec<crate::lane_run::Order>,
     // The stations whose alert is raised (M10-T160, Q178): each one's body id and radius, m, set by `StationAlert` at

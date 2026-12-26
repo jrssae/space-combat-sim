@@ -5,7 +5,7 @@ extends RigidBody3D
 ## (D12.5: one collision piece a section), as a rigid body of its section's share of the ship's mass. Held first, frozen and
 ## placed by its wreck each tick (`hold`), then loose on its own motion (`release`): zero damping, no gravity of Godot's, the
 ## frame's pull read once a second (`HeldPull`). It stays as wreckage that ships collide with (Jolt only: no hit volumes, no
-## ram damage, no rows in the core), until `CapitalWrecks` frees it.
+## ram damage, no rows in the core; the pilots keep off its boxes, `solids`), until `CapitalWrecks` frees it.
 ##
 ## Frames: the node's origin is the chunk's centroid (`hardpoints.json` `chunks[].offset`); its shapes are moved from their
 ## piece's frame into the chunk's, and its mesh is told where its piece's origin lies (`piece_offset`), so what its shaders lay
@@ -108,6 +108,24 @@ func dim_lights(level: float) -> void:
 			roots.append(mesh_instance)
 		lights = CapitalHulkLights.collect(roots)
 	lights.apply(clampf(level, 0.0, 1.0))
+
+
+## The boxes round its collision shapes, in its own frame: what the pilots keep off.
+func solids() -> Array[HitShape]:
+	var out: Array[HitShape] = []
+	for node: Node in get_children():
+		var shape: Shape3D = (node as CollisionShape3D).shape if node is CollisionShape3D else null
+		if shape is ConvexPolygonShape3D:
+			var points: PackedVector3Array = (shape as ConvexPolygonShape3D).points
+			var bounds := AABB(points[0], Vector3.ZERO) if not points.is_empty() else AABB()
+			for p: Vector3 in points:
+				bounds = bounds.expand(p)
+			out.append(HitShape.make_box((node as CollisionShape3D).transform.translated_local(bounds.get_center()), bounds.size, node.name))
+		elif shape != null:
+			var volume: HitShape = HitShape.from_collision({"name": node.name, "shape": shape, "transform": (node as CollisionShape3D).transform})
+			if volume != null:
+				out.append(volume)
+	return out
 
 
 ## Whether its wreck still holds it.

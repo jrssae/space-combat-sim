@@ -133,6 +133,7 @@ struct Shared<'a> {
     static_k: i64,
     fault: i64,
     keep_outs: &'a [KeepOut],
+    wrecks: &'a Rows,
     lanes: &'a [lane_run::Order],
 }
 
@@ -207,6 +208,8 @@ pub struct Params {
     pub from_rows: bool,
     /// The jump vortices' no-go volumes as the launch found them (M8-T17).
     pub keep_outs: Vec<KeepOut>,
+    /// The pieces of broken-up big ships where the launch found them.
+    pub wrecks: Rows,
     /// The traffic control's orders as the launch found them (M10-T115).
     pub lanes: Vec<lane_run::Order>,
     /// The stations whose alert is raised as the launch found them (M10-T160): body id and radius, m.
@@ -440,6 +443,7 @@ fn run_batch(work: &mut Work, snap: &Snapshot, runner: &Runner, n: usize, rel: &
         static_k: work.static_k,
         fault: work.fault,
         keep_outs: &p.keep_outs,
+        wrecks: &p.wrecks,
         lanes: &p.lanes,
     };
     // The rows moved between the drivers' scan and the launch (a resync or a rebase): every think is declined and each
@@ -505,6 +509,7 @@ fn think_item(shared: &Shared, item: &mut Item, worker: &mut Worker) {
         static_k: shared.static_k,
         lean: item.tier,
         keep_outs: shared.keep_outs,
+        wrecks: shared.wrecks,
     };
     let Worker {
         query,

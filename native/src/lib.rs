@@ -25,6 +25,7 @@ mod threads;
 mod v3;
 mod weapon_kernels;
 mod weapon_maths;
+mod wreckage;
 
 // M9-T04: the kernels' maths give the bits recorded on Linux, on every platform.
 #[cfg(test)]

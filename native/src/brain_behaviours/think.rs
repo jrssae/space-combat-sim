@@ -7,17 +7,18 @@ use crate::kernels::{contact, pilot};
 use crate::rows::{Bolts, Rows};
 use crate::stealth;
 use crate::surface;
-use crate::v3::{add, col_c, cross, distance, length, neg, scale, sub, xform};
+use crate::v3::{add, clampf, col_c, cross, distance, length, neg, scale, sub, xform};
 
 use super::formation::Gunner;
 use super::idle;
 use super::reach;
 use super::steer::{Wish, detour, first_named, keep, seek_velocity, strayed};
 use super::tick::{Derived, Percept, Tick};
+use super::way_out;
 use super::{
     Brain, CLOSE_FIRE_M, Field, Inputs, KEEP_ATTACKER_S, KIND_ATTACK, KIND_EVADE, KIND_FOLLOW_PATH, KIND_FORMATION,
     KIND_GUARD, KIND_RALLY, KIND_RAM, KIND_RETREAT, ORDER_ATTACK_MY_TARGET, ORDER_HOLD_POSITION, Output, SENSOR_RANGE_M,
-    SURFACE_SIGHT_M, Scratch, TARGET_NONE, URGENT_SEEK_HORIZON_S, holds_fire,
+    SURFACE_SIGHT_M, SURFACE_SIGHT_MAX_M, Scratch, TARGET_NONE, URGENT_SEEK_HORIZON_S, holds_fire,
 };
 
 impl Brain {
@@ -148,15 +149,17 @@ impl Brain {
         }
         // A big hull near enough to matter is a contact however crowded the cut was: its skin always reaches
         // avoidance, the fire lane and the attack.
+        let way_out_m = f64::from(length(p.velocity)) * way_out::ahead_s(&self.ship.capability);
+        let sight_m = clampf(way_out_m, SURFACE_SIGHT_M, SURFACE_SIGHT_MAX_M);
         for &r in &field.surface_rows {
             let (j, i) = (r as usize, r as i32);
             if rows.body_ids[j] == inputs.own_body_id || scratch.contacts.contains(&i) {
                 continue;
             }
-            if f64::from(distance(rows.positions[j], p.position)) - rows.radii[j] > SURFACE_SIGHT_M {
+            if f64::from(distance(rows.positions[j], p.position)) - rows.radii[j] > sight_m {
                 continue;
             }
-            if surface::nearest_of_row(rows, j, p.position).is_some_and(|(_, d)| d <= SURFACE_SIGHT_M) {
+            if surface::nearest_of_row(rows, j, p.position).is_some_and(|(_, d)| d <= sight_m) {
                 let at = scratch.contacts.partition_point(|&x| x < i);
                 scratch.contacts.insert(at, i);
             }
@@ -430,9 +433,16 @@ impl Brain {
         self.avoiding = detouring;
         self.avoiding_urgent = false;
         let mut steered: Option<Vector3> = None;
+        let mut pulls_out = false;
+        // A docking lane leads through a big hull's openings (a tunnel, a bay's mouth): the lane is trusted against
+        // the hulls, and only ships and rocks are dodged on it. Not the way back to it after a flee.
+        let on_lane = self.current_kind() == i32::from(KIND_FOLLOW_PATH)
+            && self.ctx.route.as_ref().is_some_and(|r| r.precise && !self.path.rejoins(&tick, r));
+        // One clear of its carrier's turn has reckoned with the hull as it swings; avoidance sees it as if it stood still.
+        let past_hulls = on_lane || (self.current_kind() == i32::from(KIND_FORMATION) && self.formation.sweep.on);
         if !inputs.lean
             && !out.flight.brake
-            && !(scratch.contacts.is_empty() && scratch.statics.is_empty())
+            && !(scratch.contacts.is_empty() && scratch.statics.is_empty() && inputs.wrecks.ids.is_empty())
         {
             let wish = if self.has_desired_velocity {
                 self.desired_velocity
@@ -440,12 +450,6 @@ impl Brain {
                 p.velocity
             };
             let cap = &self.ship.capability;
-            // A docking lane leads through a big hull's openings (a tunnel, a bay's mouth): the lane is trusted against
-            // the hulls, and only ships and rocks are dodged on it. Not the way back to it after a flee.
-            let on_lane = self.current_kind() == i32::from(KIND_FOLLOW_PATH)
-                && self.ctx.route.as_ref().is_some_and(|r| r.precise && !self.path.rejoins(&tick, r));
-            // One clear of its carrier's turn has reckoned with the hull as it swings; avoidance sees it as if it stood still.
-            let past_hulls = on_lane || (self.current_kind() == i32::from(KIND_FORMATION) && self.formation.sweep.on);
             if past_hulls {
                 scratch.lane_contacts.clear();
                 scratch.lane_contacts.extend(
@@ -464,25 +468,38 @@ impl Brain {
                         && relation(j) == Some(pilot::FRIENDLY)
                 }));
             }
-            let avoided = pilot::avoid_keeping_off(
+            let ship = pilot::Ship {
+                position: p.position,
+                velocity: p.velocity,
+                radius: self.ship.radius,
+                a_retro: cap.a_retro,
+                rate_max_x: f64::from(cap.rate_max.x),
+                rate_max_y: f64::from(cap.rate_max.y),
+                a_rcs_x: cap.a_rcs_x,
+                a_rcs_y: cap.a_rcs_y,
+                tie_hash: self.ship.tie_hash,
+            };
+            // The pieces of a wreck first: the living hulls have the last word.
+            scratch.wreck_pieces.clear();
+            let pieces = inputs.wrecks.ids.len() / 2;
+            scratch.wreck_pieces.extend((0..pieces).filter_map(|j| {
+                let off_m = f64::from(distance(inputs.wrecks.positions[j], p.position)) - inputs.wrecks.radii[j];
+                let round = off_m > self.ship.radius + pilot::MARGIN_M;
+                (off_m <= SURFACE_SIGHT_M).then_some(if round { j + pieces } else { j } as i32)
+            }));
+            let past = pilot::avoid(inputs.wrecks, &ship, &scratch.wreck_pieces, &[], 0, wish);
+            let mut avoided = pilot::avoid_keeping_off(
                 rows,
-                &pilot::Ship {
-                    position: p.position,
-                    velocity: p.velocity,
-                    radius: self.ship.radius,
-                    a_retro: cap.a_retro,
-                    rate_max_x: f64::from(cap.rate_max.x),
-                    rate_max_y: f64::from(cap.rate_max.y),
-                    a_rcs_x: cap.a_rcs_x,
-                    a_rcs_y: cap.a_rcs_y,
-                    tie_hash: self.ship.tie_hash,
-                },
+                &ship,
                 if past_hulls { &scratch.lane_contacts } else { &scratch.contacts },
                 &scratch.statics,
                 self.avoid_exempt_id,
                 &scratch.friend_rows,
-                wish,
+                past.v_des,
             );
+            avoided.urgent |= past.urgent;
+            avoided.pull_out |= past.pull_out;
+            pulls_out = avoided.pull_out;
             if avoided.v_des != wish || avoided.pull_out {
                 self.avoiding = true;
                 self.avoiding_urgent = avoided.urgent;
@@ -511,6 +528,32 @@ impl Brain {
                     out.fire = false;
                 }
                 steered = Some(avoided.v_des);
+            }
+        }
+        // What avoidance cannot end by itself: a hull that swings round at the ship, or one it cannot stop short of.
+        if !inputs.lean {
+            let hulls: &[i32] = if past_hulls { &[] } else { &scratch.contacts };
+            let holds = out.flight.brake;
+            let wish = way_out::Wish {
+                velocity: steered.unwrap_or(match (holds, self.has_desired_velocity) {
+                    (true, _) => Vector3::ZERO,
+                    (false, true) => self.desired_velocity,
+                    (false, false) => p.velocity,
+                }),
+                all_out: pulls_out || holds,
+            };
+            if let Some(out_v) = self.way_out.steer(rows, hulls, inputs.wrecks, self.avoid_exempt_id, &p, &self.ship, &wish) {
+                let cap = &self.ship.capability;
+                self.avoiding = true;
+                self.avoiding_urgent = true;
+                out.flight.brake = false;
+                out.flight.rot = brain_maths::face(&p.basis, sub(out_v, p.velocity), cap.rate_max, brain_maths::K_FACE);
+                brain_maths::apply_seek(
+                    &mut out.flight,
+                    &brain_maths::seek(p.velocity, out_v, &p.basis, cap, URGENT_SEEK_HORIZON_S, true),
+                );
+                out.fire = false;
+                steered = Some(out_v);
             }
         }
         // A jump vortex announced or open kills what it forms or closes on: every wish keeps out of its volume.

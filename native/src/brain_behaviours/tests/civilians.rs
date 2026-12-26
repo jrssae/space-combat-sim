@@ -53,6 +53,7 @@ fn civilian_think(bench: &mut Bench, brain: &mut Brain, now_s: f64) -> Output {
         static_k: 8,
         lean: false,
         keep_outs: &[],
+        wrecks: &Rows::default(),
     };
     brain.think(
         &bench.rows,

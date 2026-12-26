@@ -43,7 +43,23 @@ native/src/pilot_kernels.rs              ScsPilotKernels: binds the core's rows 
   The module is `kernels/pilot.rs`, under the same engine-free guard as the other kernels. The shell's
   `ScsPilotKernels.context_lists` shares one scratch per shell (one shell per scan), so T18 calls the kernel with a
   `Lists` per ship, never that method from several threads.
-- **What it costs.** Per call on a 13-contact perception: avoidance 1.35 us native against 4.0 in GDScript, a lane check
+- **Big hulls that move, turn and break up.** The filter alone takes a hull as it stands. Three things go with it:
+  - *A hull's pieces go with their ship.* A drum or a hold's gears has a row of its own with no velocity; `Rows::carried` names the
+    row of the ship it rides on, and `Rows::moves_at` gives that ship's velocity. One that goes round (`Surface::turns`) is kept off
+    as the ring it sweeps, near the player and far off, where its body in Jolt rests at the turn it was built with.
+  - *The way out* (`brain_behaviours/way_out.rs`, after the filter in `Brain::think`). About five times a second a ship's way is
+    followed 3 to 20 s on (the time it needs to turn its nose and move 150 m aside) against each big hull near it, as that turns.
+    It takes over in two cases only: the hull's turn makes the two meet clearly sooner than a still hull would, or the ship already
+    does all it can to stop and still meets it. Then it takes the way of 26 with the most room, thrusters at once and mains once the
+    nose is round. It waits until the last moment: while some way out would still be clear 0.6 s later the ship flies on, so an attack
+    run that breaks off by itself is left alone. A slow ship also sees big hulls sooner
+    (`SURFACE_SIGHT_MAX_M`). A docking lane, a wing keeping clear of its carrier (`sweep.rs`) and a rammer's target are left out.
+  - *The pieces of a wreck* (`wreckage.rs`). `CapitalWrecks` names its chunks to the brains (`set_wrecks`) when a ship comes apart; each
+    launch reads where they are into rows of their own, copied into the job, which only the avoidance reads. From outside its ball a
+    piece is gone round as a rock is, inside it its boxes count.
+  - Only the native brains have the last two; the plain GDScript brains (`idle`, `patrol` in a scenario) have the filter alone.
+- **What it costs.** A look for a way out near a hull of 80 boxes 7 to 18 us, one that has to choose a way up to 515 us, at most every 0.15 s
+  (`way_out_cost`, an ignored test); nothing far from big hulls. Per call on a 13-contact perception: avoidance 1.35 us native against 4.0 in GDScript, a lane check
   0.83 against 3.0, the context split 3.8 against 3.4 (its five result arrays cost more than the short loop, hence not
   called). No measurable change in the think stage (Cycle log, M4-T16): the per-ship plumbing costs about what the
   kernels save, and the brains and the scan queries are what a think pays for.

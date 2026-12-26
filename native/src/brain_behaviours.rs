@@ -35,6 +35,7 @@ mod steer;
 mod sweep;
 mod think;
 mod tick;
+mod way_out;
 
 use self::attack::AttackState;
 use self::evade::EvadeState;
@@ -86,6 +87,8 @@ const TARGET_NONE: i64 = -1;
 /// A big hull whose skin is within this of a ship is one of its contacts whatever the nearest-k cut kept (M7-T10): far
 /// enough to see it coming at any speed a fighter flies near it.
 pub const SURFACE_SIGHT_M: f64 = 2000.0;
+/// One that needs longer to get out of a hull's way sees it that much sooner, up to this, m.
+pub const SURFACE_SIGHT_MAX_M: f64 = 6000.0;
 /// Fire passing within this of a civilian's hull (its radius added) frightens it (M7-T29).
 pub const CLOSE_FIRE_M: f64 = 15.0;
 
@@ -185,6 +188,8 @@ pub struct Inputs<'a> {
     pub lean: bool,
     /// The jump vortices' no-go volumes this tick (M8-T17): every think keeps out of them, but those that leave it alone.
     pub keep_outs: &'a [KeepOut],
+    /// The pieces of broken-up big ships, as rows of their own that nothing but the avoidance reads.
+    pub wrecks: &'a Rows,
 }
 
 /// The per-ship scratch a think fills: the picked lists and the context's split (owned by the caller, reused).
@@ -197,6 +202,7 @@ pub struct Scratch {
     pub bolt_candidates: Vec<u32>,
     named: Vec<u32>,
     lane_contacts: Vec<i32>,
+    wreck_pieces: Vec<i32>,
     friend_rows: Vec<i32>,
     hostile_row: Vec<bool>,
     friendly_row: Vec<bool>,
@@ -530,6 +536,7 @@ pub struct Brain {
     formation: FormationState,
     rally: RallyState,
     path: PathState,
+    way_out: way_out::WayOut,
 }
 
 /// What one think gives back: the command and the mirrored state.
@@ -580,6 +587,7 @@ impl Brain {
             formation: FormationState::new(&profile),
             rally: RallyState::new(&profile),
             path: PathState::default(),
+            way_out: way_out::WayOut::default(),
         };
         for &kind in kinds {
             brain.add_behaviour(kind);
@@ -653,6 +661,7 @@ impl Brain {
         self.formation.reset();
         self.rally.reset();
         self.path.reset();
+        self.way_out = way_out::WayOut::default();
     }
 
     /// The place of `kind` among the behaviours, or -1.

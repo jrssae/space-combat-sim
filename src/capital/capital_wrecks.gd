@@ -9,7 +9,8 @@ extends Node3D
 ##
 ## The chunks stay as wreckage; past `breakup.chunks_max` (`data/capitals/capitals.json`) the oldest wreck's are freed. A
 ## child of `World` at its origin (`attach`); its chunks are shiftable bodies, and the wrecks move with a rebase and keep
-## their universe velocity through a boost.
+## their universe velocity through a boost. The native brains are told of them when a ship comes apart (`_tell_pilots`): every
+## pilot keeps off the pieces.
 ##
 ## Console: `wrecks [clear]` lists the break-ups or frees every wreck's chunks; provider `breakups` (`info.md`).
 
@@ -90,6 +91,7 @@ func start(b: CapitalBreakup, with_bodies: bool) -> void:
 	if with_bodies:
 		_bodies[b] = _build(b)
 		_trim()
+		_tell_pilots()
 	_playing.append(b)
 	play(b, 0.0)
 
@@ -213,6 +215,24 @@ func _build(b: CapitalBreakup) -> Array:
 		made.append(chunk)
 		out.append(chunk)
 	return out
+
+
+# Names every chunk to the native brains, which read where each is from then on; one that is freed they forget by themselves.
+func _tell_pilots() -> void:
+	var host: Object = NativeBrains.host(get_tree())
+	if host == null:
+		return
+	var bodies: Array[RigidBody3D] = []
+	var counts := PackedInt32Array()
+	var solids: Array[HitShape] = []
+	for list: Array in _bodies.values():
+		for chunk: Variant in list:
+			if chunk != null and is_instance_valid(chunk):
+				var own: Array[HitShape] = (chunk as CapitalChunk).solids()
+				bodies.append(chunk)
+				counts.append(own.size())
+				solids.append_array(own)
+	host.set_wrecks(bodies, counts, Station.pack_volumes(solids))
 
 
 # Frees the oldest wrecks' chunks while there are more than the table allows.

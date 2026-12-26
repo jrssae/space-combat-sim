@@ -137,6 +137,7 @@ impl ScsBrains {
             rows_version,
             from_rows: false,
             keep_outs: self.keep_outs.clone(),
+            wrecks: self.wreckage.rows(),
             lanes: self.lanes.clone(),
             station_alerts: self.station_alerts.clone(),
         };
@@ -208,6 +209,7 @@ impl ScsBrains {
             rows_version,
             from_rows: true,
             keep_outs: self.keep_outs.clone(),
+            wrecks: self.wreckage.rows(),
             lanes: self.lanes.clone(),
             station_alerts: self.station_alerts.clone(),
         };

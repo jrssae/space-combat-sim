@@ -347,8 +347,8 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
   blast lands in that tick and its `HitInfo` carries it (`set_blast`).
 - **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its
   piece's maps with its section's collision shapes, zero damping, the frame's pull read once a second. Held frozen (placed by the wreck each tick) until its step, then
-  loose on the wreck's motion at its centre, a kick outward and its own tumble. Sister chunks never collide. Ships bounce off
-  chunks through Jolt only: no hit volumes, no ram damage. They stay as wreckage; past `chunks_max` the
+  loose on the wreck's motion at its centre, a kick outward and its own tumble. Sister chunks never collide. Ships meet
+  chunks in Jolt only (no hits, no ram damage); pilots keep off them. They stay as wreckage; past `chunks_max` the
   oldest wreck's are freed. A death in the low-attention tier plays its blasts with no bodies.
 - **What holds together.** A section is a list of modules, and some touch only a neighbor, so before its chunks are closed a hull's
   faces are dealt out again (`core/chunk_groups.py`): a part that stands apart from its chunk goes to the one it touches most; one as

@@ -57,7 +57,7 @@ src/ai/ai_pilot_driver.gd, ai_driver_tick.gd, driver_senses.gd  the native path:
   A rammer committed from outside (a test) is pushed forward.
 - **Thread-ready (for T18).** `brain_behaviours::Brain::think` takes the rows, the bolts, the grid, the tick's field (the bolts
   by cell, the broadcasters), the ship's own row, the caller's scratch (the picked lists, the context split, the keep ids)
-  and the inputs, mutates only its own `Brain` and that scratch, and allocates nothing per ship per tick after warm-up; the
+  and the inputs, mutates only its own `Brain` and that scratch, and allocates nothing per ship per tick after warm-up (but a look at a big hull near by, `way_out.rs`); the
   contact queries fill the caller's lists (`*_into`). No statics, no caches written during a pass, every roll from the
   brain's own generators. Not yet in place for a batch: `contact::Work` bundles the shared cells with the per-query scratch
   (to split), the host's one `Scratch` (one per worker), and the per-ship `Inputs` that still arrive from GDScript per call.

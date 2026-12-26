@@ -15,6 +15,7 @@ mod flight;
 mod hearing;
 mod shelter_runs;
 mod station;
+mod way_out;
 mod wing;
 
 const STATION: i64 = 100;
@@ -139,6 +140,7 @@ struct Bench {
     query: Query,
     scratch: Scratch,
     keep: Vec<i64>,
+    wrecks: Rows,
 }
 
 impl Bench {
@@ -148,7 +150,7 @@ impl Bench {
         sorted_cells_into(&rows.positions, grid.cell_m, &mut grid.cells);
         let mut field = Field::default();
         field.build(&rows, &bolts, grid.cell_m);
-        Bench { rows, bolts, grid, field, query: Query::default(), scratch: Scratch::default(), keep: Vec::new() }
+        Bench { rows, bolts, grid, field, query: Query::default(), scratch: Scratch::default(), keep: Vec::new(), wrecks: Rows::default() }
     }
 
     // One think of `brain` (the row whose id is `RAIDER`) at `now_s`, hit last by `attacker` at `hit_s`, seeing `k` nearest.
@@ -176,6 +178,7 @@ impl Bench {
             static_k: 8,
             lean: false,
             keep_outs: &[],
+            wrecks: &self.wrecks,
         };
         brain.think(
             &self.rows,

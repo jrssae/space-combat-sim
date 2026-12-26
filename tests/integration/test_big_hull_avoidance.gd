@@ -1,6 +1,6 @@
 extends GutTest
 ## Pilots beside big ships in the real main scene: a ship that keeps pace behind a moving capital's turning drum has nothing to
-## avoid (the drum goes with its ship).
+## avoid (the drum goes with its ship), and one whose way leads through the pieces of a broken-up capital flies round them.
 
 const PACE_MPS: float = 100.0
 
@@ -78,3 +78,44 @@ func test_a_drum_ahead_of_a_ship_at_its_own_pace_is_no_threat() -> void:
 		await wait_physics_frames(1)
 		avoided += 1 if c.driver.avoiding else 0
 	assert_eq(avoided, 0, "ticks it avoided the drum it keeps pace with")
+
+
+func test_a_pilot_flies_round_the_pieces_of_a_wreck() -> void:
+	var cap: CapitalShip = _omega(3000.0, 0.0)
+	if cap == null:
+		return
+	await wait_physics_frames(3)
+	for line: String in ["capital focus %s" % String(cap.name), "capital damage fuel %.0f" % (cap.damage.sections["fuel"].max_hp * 2.0)]:
+		assert_true(DebugConsole.registry.execute_tokens(line.split(" ", false)).ok, line)
+	var wrecks: CapitalWrecks = null
+	for i: int in 1200:
+		await wait_physics_frames(1)
+		wrecks = CapitalWrecks.of(main.world)
+		if wrecks != null and wrecks.chunk_count() > 0 and wrecks.playing().is_empty():
+			break
+	assert_not_null(wrecks)
+	if wrecks == null:
+		return
+	var host: Object = NativeBrains.host(get_tree())
+	assert_eq(int(host.wreck_count()), wrecks.chunk_count(), "the pilots see every piece")
+	var biggest: CapitalChunk = null
+	for chunk: Node in wrecks.get_children():
+		if chunk is CapitalChunk and (biggest == null or (chunk as CapitalChunk).box.get_volume() > biggest.box.get_volume()):
+			biggest = chunk
+	var from: Vector3 = biggest.global_position - main.ship.global_basis.x * 1500.0
+	var c: Combatant = _pilot(from, biggest.global_position + main.ship.global_basis.x * 3000.0, 120.0)
+	var met: Array[String] = []
+	c.ship.contact_monitor = true
+	c.ship.max_contacts_reported = 4
+	c.ship.body_entered.connect(func(body: Node) -> void: met.append(String(body.name)))
+	var past: bool = false
+	for i: int in 2400:
+		await wait_physics_frames(1)
+		past = (c.ship.global_position - biggest.global_position).dot(main.ship.global_basis.x) > 300.0
+		if past:
+			break
+	assert_true(past, "it went by the piece")
+	assert_eq(met, [] as Array[String])
+	wrecks.clear()
+	await wait_physics_frames(2)
+	assert_eq(int(host.wreck_count()), 0, "and forgets the pieces once they are gone")

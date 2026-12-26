@@ -21,16 +21,41 @@ pub(super) struct Sweep {
 }
 
 // The hull's turn as it goes on: about `axis`, at `rate` rad/s now, growing by `gain` rad/s2 up to `top`.
-struct Turn {
-    axis: Vector3,
+pub(super) struct Turn {
+    pub(super) axis: Vector3,
     rate: f64,
     gain: f64,
     top: f64,
 }
 
 impl Turn {
+    /// A turn at `spin` that stays as it is.
+    pub(super) fn steady(spin: Vector3) -> Turn {
+        Turn::seen(spin, spin, 0.0)
+    }
+
+    /// The turn at `spin` that was `last_spin` `since` s ago.
+    pub(super) fn seen(spin: Vector3, last_spin: Vector3, since: f64) -> Turn {
+        let grown = if since > 0.0 && since < 0.5 { div_s(sub(spin, last_spin), since as f32) } else { Vector3::ZERO };
+        let rate = f64::from(length(spin));
+        if rate < 1e-4 {
+            return Turn { axis: Vector3::ZERO, rate: 0.0, gain: 0.0, top: 0.0 };
+        }
+        let axis = div_s(spin, rate as f32);
+        let gain = f64::from(dot(grown, axis)).max(0.0);
+        // A steady turn's noise is no growth.
+        if gain < 0.05 {
+            return Turn { axis, rate, gain: 0.0, top: rate };
+        }
+        Turn { axis, rate, gain, top: rate.max(FULL_RATE).max(rate + 0.5 * gain) }
+    }
+
+    pub(super) fn turns(&self) -> bool {
+        self.rate > 0.0
+    }
+
     // How far round it is `t` s from now, rad, and how fast it turns by then.
-    fn at(&self, t: f64) -> (f64, f64) {
+    pub(super) fn at(&self, t: f64) -> (f64, f64) {
         let grown_s = if self.gain > 0.0 { (self.top - self.rate) / self.gain } else { 0.0 };
         if t < grown_s {
             return ((self.rate + 0.5 * self.gain * t) * t, self.rate + self.gain * t);
@@ -101,21 +126,9 @@ impl Sweep {
 
     // The turn from the hull's `spin` now and at the last look.
     fn turn_of(&mut self, spin: Vector3, now_s: f64) -> Turn {
-        let since = now_s - self.last_s;
-        let grown = if since > 0.0 && since < 0.5 { div_s(sub(spin, self.last_spin), since as f32) } else { Vector3::ZERO };
-        self.last_spin = spin;
-        self.last_s = now_s;
-        let rate = f64::from(length(spin));
-        if rate < 1e-4 {
-            return Turn { axis: Vector3::ZERO, rate: 0.0, gain: 0.0, top: 0.0 };
-        }
-        let axis = div_s(spin, rate as f32);
-        let gain = f64::from(dot(grown, axis)).max(0.0);
-        // A steady turn's noise is no growth.
-        if gain < 0.05 {
-            return Turn { axis, rate, gain: 0.0, top: rate };
-        }
-        Turn { axis, rate, gain, top: rate.max(FULL_RATE).max(rate + 0.5 * gain) }
+        let turn = Turn::seen(spin, self.last_spin, now_s - self.last_s);
+        (self.last_spin, self.last_s) = (spin, now_s);
+        turn
     }
 
     // Still if that stays clear, else the way it is on already (`kept`) while that does, else the one that leaves the most room; of
