@@ -89,6 +89,8 @@ static func _order_fighters(cap: CapitalShip, seat: FlownCapital) -> void:
 	var complement: CarrierComplement = CarrierComplement.of(cap)
 	if complement != null:
 		complement.enabled = false
+	if WarshipRacks.of(cap) != null:
+		WarshipRacks.of(cap).fly_by_order(seat.hostile_target_id)
 
 
 # The console's god mode covers the hull and its rotating sections, as it does the player's fighter.
@@ -270,6 +272,8 @@ func _bring_back(xform: Transform3D) -> void:
 	capital.enter_play()
 	if capital.hangar != null:
 		capital.hangar.stock_from_loadout()
+	if WarshipRacks.of(capital) != null:
+		WarshipRacks.of(capital).restock()
 
 
 func _copy_pose() -> void:

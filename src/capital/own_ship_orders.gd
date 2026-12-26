@@ -217,7 +217,7 @@ func order_wings(ship: CapitalShip, order: int, index: int) -> bool:
 	var said: String = "none aboard" if order == WingPage.LAUNCH else "none left"
 	for w: Dictionary in chosen:
 		var answer: Dictionary = _launch_wing(ship, w["index"]) if order == WingPage.LAUNCH \
-				else ship.hangar.wings.give(w["index"], order as CarrierWing.Order)
+				else WingPage.give(ship, w["index"], order as CarrierWing.Order)
 		if bool(answer["ok"]) or took == 0:
 			said = str(answer["line"]).get_slice(": ", 1)
 		took += 1 if bool(answer["ok"]) else 0
@@ -228,7 +228,7 @@ func order_wings(ship: CapitalShip, order: int, index: int) -> bool:
 
 
 func _launch_wing(ship: CapitalShip, index: int) -> Dictionary:
-	var n: int = ship.hangar.wings.launch(index)
+	var n: int = WingPage.launch(ship, index)
 	return {"ok": n > 0, "line": "launching" if n > 0 else "cannot launch"}
 
 

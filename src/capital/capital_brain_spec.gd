@@ -52,7 +52,7 @@ static func brain_numbers(ship: CapitalShip) -> PackedFloat64Array:
 	var values: Dictionary = data.get("class_value", {}) if data.get("class_value") is Dictionary else {}
 	var value: float = float(values.get(String(ship.capital_class), values.get("capital", 2.0)))
 	var d: Dictionary = doctrine(ship.faction)
-	var carrier: bool = ship.hangar != null or not (ship.hardpoints().get("bays", []) as Array).is_empty()
+	var carrier: bool = ship.hangar != null or not (ship.hardpoints().get("bays", []) as Array).is_empty() or WarshipRacks.of(ship) != null
 	return PackedFloat64Array([ship.spec.hull_max, value, float(d["threat_w"]), float(d["value_w"]),
 			1.0 if bool(d["cripple"]) else 0.0, 1.0 if carrier else 0.0,
 			1.0 if bool(CapitalData.hull_entry(String(ship.type_id)).get("fights_bow_on", false)) else 0.0, 1.0 if ship.civilian else 0.0])

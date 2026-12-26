@@ -26,6 +26,8 @@ const DEFAULTS: Dictionary = {
 	"ordered_reach_m": 10000.0,  # one sent at a target this near (0: no limit)
 	"reach_margin_m": 500.0,  # and one that was farther counts as back this much inside
 	"door_lead_m": 1500.0,  # a door opens for a returning craft this far out
+	"out_at_once": 4,  # a carrier of warships has no more than this many of them out
+	"relief_s": 30.0,  # and sends another for a lost one after this long
 }
 
 

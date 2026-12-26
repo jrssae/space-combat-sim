@@ -191,7 +191,7 @@ func test_only_hulls_with_wings_show_them() -> void:
 	await _start(ShipCatalog.PLAYER_TYPE)
 	var with_wings: Dictionary[StringName, int] = {&"ea_omega": 4, &"ea_nova": 2, &"ea_hyperion": 1, &"ea_warlock": 2, &"minbari_sharlin": 3, &"isa_whitestar": 1,
 			&"narn_gquan": 4, &"ea_explorer": 2, &"drazi_stormfalcon": 2, &"isa_victory": 2, &"vorlon_heavy_cruiser": 1,
-			&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 1, &"shadow_battlecrab_2000": 1}
+			&"shadow_battlecrab": 1, &"shadow_battlecrab_1500": 1, &"shadow_battlecrab_2000": 1, &"drakh_carrier": 1}
 	for type: StringName in FreeFlightShips.types():
 		if not ShipCatalog.is_capital(type):
 			continue

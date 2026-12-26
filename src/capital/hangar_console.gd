@@ -45,6 +45,8 @@ func register() -> void:
 				"doc": "The focused carrier's wings: fighters left, out and launching, and the order each flies under"},
 		&"farthest_m": {"get": func() -> float: return _focused().wings.farthest_m() if _focused() != null else 0.0, "unit": "m",
 				"doc": "The focused carrier's farthest fighter out, from its hull"},
+		&"racks": {"get": func() -> String: return _focused_racks().describe() if _focused_racks() != null else "",
+				"doc": "The focused carrier's warships on racks: how many hang, are out, drop, come home, went, came back and were lost"},
 		&"formed_up": {"get": _formed_text, "doc": "The focused carrier's fighters in their places beside it, of those out"},
 	}), brains)
 	DebugConsole.registry.register_command(ConsoleCommand.new(COMMAND,
@@ -61,6 +63,9 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 		var lines := PackedStringArray()
 		for h: CapitalHangar in _hangars():
 			lines.append(_describe(h)[0])
+		for ship: CapitalShip in brains.ships():
+			if is_instance_valid(ship) and WarshipRacks.of(ship) != null:
+				lines.append("%s: %s" % [ship.targetable.display_name, WarshipRacks.of(ship).describe()])
 		return ConsoleResult.success(lines)
 	if action == &"fold":
 		var craft := BeamConsole.target_named(brains.get_parent(), what) as Ship
@@ -69,6 +74,10 @@ func _cmd(args: Dictionary) -> ConsoleResult:
 			return ConsoleResult.failure("hangar fold <ship name>: no such shuttle, or its wings do not fold")
 		fold.set_folded(fold.is_spread())
 		return ConsoleResult.line("%s: wings %s" % [BeamConsole.name_of(craft), "folding" if fold.is_spread() else "spreading"])
+	var racks: WarshipRacks = _focused_racks()
+	if racks != null:
+		var named: String = str(args[&"target"]) if args[&"target"] != null else ""
+		return RackConsole.run(racks, action, what, how.to_lower(), Targetable.of(BeamConsole.target_named(brains.get_parent(), named)) if not named.is_empty() else null)
 	var h: CapitalHangar = _focused()
 	if h == null:
 		return ConsoleResult.failure("hangar: no carrier (capital spawn ea_nova)")
@@ -133,6 +142,12 @@ func _hangars() -> Array[CapitalHangar]:
 		if is_instance_valid(ship) and ship.hangar != null:
 			out.append(ship.hangar)
 	return out
+
+
+# The racks of the ship the `capital` command looks at, null when that one has none.
+func _focused_racks() -> WarshipRacks:
+	var flight: CapitalFlight = CapitalFlight.of(brains.get_parent())
+	return WarshipRacks.of(flight.focused()) if flight != null else null
 
 
 func _focused() -> CapitalHangar:

@@ -27,6 +27,8 @@ func reserve(group: FleetGroup) -> void:
 		if complement != null and complement.enabled:
 			var type: StringName = FleetData.fighter_of(ship.type_id)
 			_reserved[type] = _reserved.get(type, 0) + FleetData.cradles(ship.type_id)
+		if WarshipRacks.of(ship) != null:
+			WarshipRacks.of(ship).prepare()
 	for type: StringName in _reserved:
 		services.ensure_free(type, _reserved[type])
 

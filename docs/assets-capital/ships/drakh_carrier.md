@@ -58,7 +58,8 @@ Free of the hull over 99 % (bow), 99.7 % (upper stern) and 89 % (lower stern, wh
 ## Fighters
 
 Forty Drakh raiders (Q264, Q318; `drakh_raider`, 200 x 102 x 97 m), one a recess: cradle `cradle_<row>_<column>` holds its raider
-nose to the bow and 8 degrees nose down, its middle 55 m under the skin; it drops straight down and comes back from 260 m below.
+nose to the bow and 8 degrees nose down, its middle 55 m under the skin; it drops straight down and comes back from 260 m below. Four are out at once unless a fleet or scenario says otherwise (`out_at_once`); the others
+hang in sight, each its far mesh ([carriers launch and recover](../../architecture/capital-ships/carrier-launch.md) "Warships on racks").
 
 ## Game data
 

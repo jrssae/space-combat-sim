@@ -84,7 +84,7 @@ func _init(p_carrier: CapitalBody, crew_of: Callable = Callable()) -> void:
 static func hostiles_near(ship: CapitalShip) -> bool:
 	var complement: CarrierComplement = CarrierComplement.of(ship)
 	return (ship.hangar != null and ship.hangar.threat_fighters + ship.hangar.threat_warships > 0) \
-			or (complement != null and complement.threat > 0)
+			or (complement != null and complement.threat > 0) or WarshipRacks.has_threat(ship)
 
 
 ## The verdict by the numbers: `close` of `out` fighters are close enough, the last one needs `last_s`; the ship has `left_s` to
@@ -161,14 +161,14 @@ func step() -> void:
 		_keep_told()
 
 
-## How many fighters are close enough to go with it (x), of how many out (y).
+## How many fighters are close enough to go with it (x), of how many out (y). A warship off its racks is close once it hangs there again.
 func count(within_m: float = CLOSE_M) -> Vector2i:
 	var out: Array[Combatant] = crew()
 	var in_wings: bool = stage == Stage.FORMING and _hangar() != null
 	var n: int = _hangar().wings.formed_up(within_m).x if in_wings else 0
 	for c: Combatant in out:
 		n += 1 if not (in_wings and _in_wings(c)) and c.ship.global_position.distance_to(_place_of(c)) <= within_m else 0
-	return Vector2i(n, out.size())
+	return Vector2i(n, out.size() + WarshipRacks.awaited(carrier))
 
 
 ## How long the last fighter needs to be with the ship, s.
@@ -572,7 +572,8 @@ func _home() -> bool:
 	if hangar != null:
 		_keep_orders(hangar)
 	var bays_ready: bool = hangar == null or hangar.ready_to_jump()
-	return (complement == null or complement.ready_to_jump()) and bays_ready
+	var racks: WarshipRacks = WarshipRacks.of(carrier)
+	return (complement == null or complement.ready_to_jump()) and (racks == null or racks.ready_to_jump()) and bays_ready
 
 
 func _own_crew() -> Array[Combatant]:

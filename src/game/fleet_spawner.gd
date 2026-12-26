@@ -214,6 +214,7 @@ func _build(line: Dictionary, group: FleetGroup, index: int) -> CapitalShip:
 	var fighters: int = line["fighters"]
 	if fighters != FleetData.ALL_FIGHTERS:
 		_trim(ship, fighters)
+	WarshipRacks.allow(ship, int(line.get("out_at_once", 0)))
 	return ship
 
 
@@ -241,6 +242,8 @@ static func _trim(ship: CapitalShip, fighters: int) -> void:
 		complement.empty()
 	if ship.hangar != null:
 		ship.hangar.wings.keep_fighters(fighters)
+	if fighters == 0:
+		WarshipRacks.empty_of(ship)
 
 
 # How the group really comes in: what was asked, or the next way its ships and the scene allow.
@@ -364,6 +367,7 @@ func keep_aboard(ship: CapitalShip, keep: bool) -> void:
 	var complement: CarrierComplement = CarrierComplement.of(ship)
 	if complement != null:
 		complement.jumping = keep
+	WarshipRacks.hold_launches(ship, keep)
 
 
 # While its ships come out: their clamped fighters are spared with them, and each ship out of its funnel may launch.
@@ -380,7 +384,8 @@ func _step_arrival(group: FleetGroup) -> void:
 					if ship.pads.is_docked(c.ship):
 						for point: JumpVortex in group.points:
 							point.spare(c.ship)
-		elif ship.hangar != null and not ship.hangar.auto or CarrierComplement.of(ship) != null and CarrierComplement.of(ship).jumping:
+		elif ship.hangar != null and not ship.hangar.auto or CarrierComplement.of(ship) != null and CarrierComplement.of(ship).jumping \
+				or WarshipRacks.is_held(ship):
 			keep_aboard(ship, false)
 	if group.arrive == FleetData.GATE or not group.gate_queue.is_empty() or group.gate_asked:
 		_step_gate(group)

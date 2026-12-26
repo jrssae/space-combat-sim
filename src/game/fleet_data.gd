@@ -11,7 +11,7 @@ extends RefCounted
 
 const DIR: String = "res://data/fleets/"
 const KEYS: Array[StringName] = [&"id", &"name", &"text", &"faction", &"capitals", &"wings", &"minefields"]
-const CAPITAL_KEYS: Array[StringName] = [&"type", &"offset", &"fighters"]
+const CAPITAL_KEYS: Array[StringName] = [&"type", &"offset", &"fighters", &"out_at_once"]
 const WING_KEYS: Array[StringName] = [&"type", &"count", &"offset"]
 ## The ways a fleet comes in (`FleetSpawner`): standing in its places, out of one jump point, or through the scene's gate.
 const PLACED: StringName = &"placed"
@@ -252,8 +252,26 @@ static func _capitals(raw: Variant, source: String) -> Variant:
 		if cradles(entry["type"]) > 0 and int(fighters) > 0 and int(fighters) < most:
 			return "%s: the cradles of a %s are all full or all empty (%d or 0)" % [where, entry["type"], most]
 		entry["fighters"] = int(fighters)
+		var wrong: String = out_problem((raw as Array)[i], entry["type"], where)
+		if not wrong.is_empty():
+			return wrong
+		var line: Dictionary = (raw as Array)[i]
+		if line.has("out_at_once"):
+			entry["out_at_once"] = int(line["out_at_once"])
 		out.append(entry)
 	return out
+
+
+## What is wrong with the `out_at_once` of a capital's `line` (how many of the warships on its racks may be out at once), "" when nothing is or
+## it has none.
+static func out_problem(line: Dictionary, type: StringName, where: String) -> String:
+	if not line.has("out_at_once"):
+		return ""
+	var most: int = WarshipRacks.carried(type)
+	if most == 0:
+		return "%s: a %s carries no warships, so it has no out_at_once" % [where, type]
+	var given: Variant = line["out_at_once"]
+	return "" if _is_whole(given) and int(given) >= 1 and int(given) <= most else "%s.out_at_once must be a whole number from 1 to %d" % [where, most]
 
 
 static func _wings(raw: Variant, source: String) -> Variant:

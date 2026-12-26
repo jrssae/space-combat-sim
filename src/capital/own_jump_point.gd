@@ -427,6 +427,8 @@ func _on_through(_body: Node3D) -> void:
 func _through() -> void:
 	if ship.hangar != null:
 		ship.hangar.take_in_held()
+	if WarshipRacks.of(ship) != null:
+		WarshipRacks.of(ship).part(true)
 	var seat: Ship = services.ship
 	seat.reset_to(Transform3D(seat.global_basis, point.true_frame() * Vector3(0.0, 0.0, JumpgateHost.PARK_BEHIND_M)))
 	seat.set_away(true)
@@ -550,7 +552,7 @@ func _watch() -> void:
 # The fighters out come: home, or beside the ship with hostiles near.
 func _call_crew() -> void:
 	var brains: CapitalBrains = CapitalBrains.of(services.world)
-	if ship.hangar == null or brains == null:
+	if (ship.hangar == null and WarshipRacks.of(ship) == null) or brains == null:
 		return
 	_leave = brains.call_up(ship)
 	_leave.comes_back = true

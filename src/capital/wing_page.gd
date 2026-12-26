@@ -26,6 +26,9 @@ const DETAILS: Dictionary[Order, String] = {
 ## under FORM UP, how many have `formed` up. Empty for a ship with no wings to order.
 static func states(ship: CapitalShip) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	if racks != null and racks.left() + racks.lost > 0:
+		out.append(racks.state())
 	if ship == null or ship.hangar == null:
 		return out
 	var wings: CarrierWings = ship.hangar.wings
@@ -39,6 +42,18 @@ static func states(ship: CapitalShip) -> Array[Dictionary]:
 			state["formed"] = wings.formed_of(w)
 		out.append(state)
 	return out
+
+
+## Gives `ship`'s wing `index` `order`: `{ok, line}`.
+static func give(ship: CapitalShip, index: int, order: Order) -> Dictionary:
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	return racks.give(order) if racks != null else ship.hangar.wings.give(index, order)
+
+
+## Launches what `ship`'s wing `index` has ready aboard. Returns how many.
+static func launch(ship: CapitalShip, index: int) -> int:
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	return racks.launch() if racks != null else ship.hangar.wings.launch(index)
 
 
 ## Whether a wing has fighters out or on their way out.

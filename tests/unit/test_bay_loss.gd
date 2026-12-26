@@ -15,7 +15,7 @@ static func _cradles(type: StringName) -> CarrierCradles:
 
 func test_every_bay_and_pad_stands_on_a_section_its_hull_has() -> void:
 	var said := PackedStringArray()
-	for type: StringName in DockCase.bay_hulls() + DockCase.pad_hulls():
+	for type: StringName in DockCase.bay_hulls() + DockCase.pad_hulls() + DockCase.rack_hulls():
 		var names: Array = (_raw(type, "manifest")["sections"] as Array).map(func(s: Dictionary) -> String: return s["name"])
 		var pads: CarrierCradles = CarrierCradles.from_hardpoints(_raw(type, "hardpoints").get("cradles", []))
 		var found: Dictionary[String, int] = {}

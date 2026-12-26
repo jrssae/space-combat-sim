@@ -21,6 +21,10 @@ src/traffic/bay_holds.gd            BayHolds, pure: where craft wait beside a ba
 src/capital/hangar_motion.gd         HangarMotion: what the carrier's own thrust and turning mean for its craft
 src/ship/wing_fold.gd               WingFold, pure: a shuttle's wing fold (data/ships/wing_folds.json), each wing about its joint; or a hull's own named parts (the Vorlon fighter's petals)
 src/ship/wing_fold_node.gd          WingFoldNode: draws the folding wings from the hull's break-up chunks; with a `fight_s` they fold in a fight too
+src/capital/warship_racks.gd        WarshipRacks: a carrier whose craft are warships on racks (the Drakh carrier): stock, decisions, orders
+src/capital/rack_flights.gd         RackFlights: their drop, their way home, their places under the keel; the native docking rows fly them
+src/capital/rack_hulls.gd           RackHulls: the small pool of real hulls that go out; rack_look.gd (RackLook) draws those that hang
+src/capital/rack_console.gd         RackConsole: the `hangar` command on such a carrier
 native/src/dock_kernels.rs          the docking rows (T19's), with bay rows: a run out of the mouth, the lift up, the wait, down
 native/src/capital_brain/launch.rs  the brain's count of hostiles within `launch_m` for a carrier's hangar
 data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lanes, the wait; `capital_brain.launch_m` (15 km)
@@ -109,6 +113,18 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   fighter on every cradle (18). On `on_threat` it launches one wing a fight: from its loadout's `launches` (6) to all, a hash of
   its display name and the sortie (`launch_count`; 1 and 6 threads agree); the rest stay clamped. `calm_s` calls them home
   (after `wait_s` the next fight launches without stragglers), a withdraw waits for them, a hulk launches nothing. Off for a raid's carrier and a scenario's `"hangar": false`.
+- **Warships on racks** (`WarshipRacks`, Q264, Q315, Q318). The Drakh carrier's 40 raiders are capitals, with sections, a beam and a captain's brain, so
+  no cradle dock and no ship pool can hold them. Any hull whose loadout `launches` a capital gets racks from its `cradles`.
+  - **A pool of its own.** Those that hang are counts, each drawn as one far mesh (`RackLook`). As many real hulls as may be out at once are built
+    when the carrier comes into play and stowed between sorties, since building a capital in a fight would hitch. One that comes home hangs again as new.
+  - **How many are out.** `carrier_launch.hulls.<type>.out_at_once` (4), or `out_at_once` in a fleet's or a scenario's capital line. The stock counts
+    down with losses, and a lost one's place out there is filled after `relief_s` (30 s), so a fight meets a stream, never forty.
+  - **Out and home.** A raider drops straight down `clear_m` (150 m), one every `launch_gap_s` (2 s), and its captain has it. Coming home it flies round the
+    hull to a point below its rack and is drawn up. The carrier and its own raiders pass through each other from the drop until they hang again;
+    a carrier with nothing hostile near holds its course while they come in, unless a pilot or an order flies it.
+  - **Decisions and orders** are the cradle carrier's: any threat within `launch_m` launches, `calm_s` calls home, a badly hurt one comes home by
+    itself, a withdraw or a jump waits up to `wait_s`. All that are out are one wing for the pilot's and the allied captain's orders.
+  - **A lost section** takes those that hang on it and those just dropping; whoever is on the way to it gets another rack or is turned away.
 - **Power** (Q72, Q78). No power (a hulk), a lost bay or a dead carrier launches nothing; a recall is refused and a craft on its
   way back is let go (T19's rule), but one with its nose in a bay's hall already finishes docking; doors without power stay where they are. Craft aboard die with the carrier (Q28).
 - **A bay's section is lost** (`BayLoss`). Each bay stands on the `section` its hardpoint names. With it go the craft standing there
@@ -126,6 +142,6 @@ data/capitals/capitals.json         `carrier_launch`: wings, triggers, gaps, lan
   hall's back and mid-hall, shared lanes, the lift's states, a scenario's `hangar`), `test_wing_fold`, `test_carrier_launch` (wings,
   lift, doors, a fold, threat and calm, the jump's wait, a hulk), `test_carrier_traffic` (three carriers get every craft home
   through a launch, no ram), `test_hangar_motion`, `test_hangar_recall` with `_omega` (slow), `_orders` and `_threads` (all recalled at once and sent out again, three rounds, at rest,
-  on the mains and through hard turns), `test_strike_carrier_recall`, `test_hangar_section_loss` with `test_bay_loss` (a lost section on every kind of hangar), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
+  on the mains and through hard turns), `test_strike_carrier_recall`, `test_hangar_section_loss` with `test_bay_loss` (a lost section on every kind of hangar), `test_warship_racks` with `_threads`, `test_own_ship_racks` (warships on racks), `test_bay_holds` and `test_carrier_launch_threads` (a Nova and an Omega launching through the seeded battle, 1 and 6 threads
   byte for byte).
 - **Known gaps.** A craft flying home is steered in GDScript (`CarrierPads.steer`). The Nova's lift is drawn over the hall's floor, not cut into it; craft aboard are not drawn.

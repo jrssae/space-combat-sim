@@ -143,7 +143,10 @@ func current_page() -> Array[Dictionary]:
 	var orders: Array[StringName] = CapitalOrderSet.of_ship(cap)
 	var wings: Array[Dictionary] = []
 	if orders.has(&"launch"):
-		for k: int in cap.hangar.wing_count():
+		var racks: WarshipRacks = WarshipRacks.of(cap)
+		if racks != null:
+			wings.append({"callsign": racks.callsign(), "out": racks.out_count() > 0})
+		for k: int in cap.hangar.wing_count() if cap.hangar != null else 0:
 			wings.append({"callsign": HangarRules.callsign(cap.faction, k), "out": cap.hangar.wing_is_out(k)})
 	return page(orders, wings, "my target")
 
@@ -253,6 +256,8 @@ func _pretend(cap: CapitalShip, command: StringName, arg: String, said: PackedSt
 
 # One wing by its number or callsign, or every wing still aboard; the hangar decides for itself again.
 func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
+	if WarshipRacks.of(cap) != null:
+		return _racks_launch(cap, WarshipRacks.of(cap), wing, said)
 	var hangar: CapitalHangar = cap.hangar
 	if not hangar.has_fighter_bay():
 		said.append(_text("no_bay"))
@@ -283,16 +288,30 @@ func _launch(cap: CapitalShip, wing: String, said: PackedStringArray) -> bool:
 	return true
 
 
+# The warships on a ship's racks: one wing, as many of it as may be out at once.
+func _racks_launch(cap: CapitalShip, racks: WarshipRacks, wing: String, said: PackedStringArray) -> bool:
+	var label: Dictionary = {"WING": racks.callsign().capitalize()}
+	var known: bool = wing == LAUNCH_ALL or _wing_index(cap, wing) == 0
+	var line: String = "no_bay" if not racks.has_racks() else "launch_none" if racks.aboard() == 0 else "launch_refused" if not known \
+			else "launch_out" if racks.out_count() + racks.waiting_count() >= racks.out_most else "launch" if racks.launch() > 0 else "launch_refused"
+	said.append(_text(line, label if known else {"WING": wing.capitalize()}))
+	return line == "launch"
+
+
 # Every craft out comes home, and the hangar launches nothing of its own until a new threat comes or it is told to.
 func _recall(cap: CapitalShip, said: PackedStringArray) -> bool:
 	var hangar: CapitalHangar = cap.hangar
-	if hangar.out_count() == 0:
+	var racks: WarshipRacks = WarshipRacks.of(cap)
+	if (racks.out_count() if racks != null else hangar.out_count()) == 0:
 		said.append(_text("recall_none"))
 		return false
-	if hangar.homeward_count() == 0:
+	if not racks.has_racks() if racks != null else hangar.homeward_count() == 0:
 		said.append(_text("no_bay"))
 		return false
-	hangar.recall_and_hold()
+	if racks != null:
+		racks.recall_and_hold()
+	else:
+		hangar.recall_and_hold()
 	said.append(_text("recall", {"SHIP": cap.targetable.display_name}))
 	return true
 
@@ -308,7 +327,7 @@ func _jump(cap: CapitalShip, said: PackedStringArray) -> bool:
 		core.capital_set_exit(cap.get_instance_id(), 0, 0.0, 0.0, 0.0)  # a fresh exit search
 	_set_orders(cap, 0, 0, false, true)
 	var going: String = "jump_fade" if CapitalData.fades(cap.type_id) else "jump"
-	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.homeward_count() > 0 else going))
+	said.append(_text("jump_wait" if cap.hangar != null and cap.hangar.homeward_count() > 0 or WarshipRacks.awaited(cap) > 0 else going))
 	return true
 
 
@@ -320,6 +339,9 @@ func _sitrep(cap: CapitalShip, said: PackedStringArray) -> void:
 			lost.append("%s %d/%d" % [str(entry["name"]).to_lower(), entry["live"], entry["total"]])
 	said.append(_text("sitrep_hull", {"HULL": roundi(hull * 100.0),
 			"SYSTEMS": (", " + ", ".join(lost)) if not lost.is_empty() else ", all systems working"}))
+	if WarshipRacks.of(cap) != null:
+		var racks: WarshipRacks = WarshipRacks.of(cap)
+		said.append(_text("sitrep_wings", {"WINGS": "%s (%d craft)" % [racks.callsign().capitalize(), racks.out_count()] if racks.out_count() > 0 else "none"}))
 	if cap.hangar != null:
 		var out := PackedStringArray()
 		for k: int in cap.hangar.wing_count():
@@ -395,6 +417,8 @@ func _follow_escorts() -> void:
 
 
 func _wing_index(cap: CapitalShip, wing: String) -> int:
+	if WarshipRacks.of(cap) != null:
+		return 0 if wing == "0" or wing == WarshipRacks.of(cap).callsign().to_lower() else -1
 	if wing.is_valid_int():
 		var k: int = wing.to_int()
 		return k if k >= 0 and k < cap.hangar.wing_count() else -1

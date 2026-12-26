@@ -74,12 +74,18 @@ func _hits_on(id: int) -> int:
 
 
 # The funnel's walls would kill what comes out of a bay in there, before the ring and after it.
-func test_a_carrier_in_a_funnel_launches_nobody() -> void:
+func test_a_carrier_in_a_funnel_launches_nobody(type: StringName = use_parameters([&"ea_omega", &"drakh_carrier"])) -> void:
 	_build(HOWS[0])
-	var ship: CapitalShip = tw.cruiser(Factions.EARTH_ALLIANCE, "Carrier", AT, Vector3.ZERO, &"ea_omega")
+	var ship: CapitalShip = tw.cruiser(Factions.EARTH_ALLIANCE, "Carrier", AT, Vector3.ZERO, type)
 	await _ticks(3)
-	assert_not_null(ship.hangar)
-	ship.hangar.stock[&"starfury_ally"] = 4
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	assert_true(ship.hangar != null or racks != null)
+	if racks != null:
+		racks.auto = false
+		racks.restock()
+	else:
+		ship.hangar.stock[&"starfury_ally"] = 4
+	var launch: Callable = func() -> int: return racks.launch(1) if racks != null else ship.hangar.launch(&"starfury_ally", 1)
 	var transits: VortexTransits = VortexTransits.attach(tw.world)
 	var point: JumpVortex = _open(AT, ship.widest_m(), ship)
 	assert_true(transits.begin_arrival(ship, point, AT, tw.world.rest_velocity() + Vector3.FORWARD * 60.0))
@@ -88,11 +94,11 @@ func test_a_carrier_in_a_funnel_launches_nobody() -> void:
 		if not transits.is_passing(ship):
 			break
 		if k % 20 == 0:
-			asked[1 if transits.has_emerged(ship) else 0] += ship.hangar.launch(&"starfury_ally", 1)
+			asked[1 if transits.has_emerged(ship) else 0] += int(launch.call())
 		await _ticks(1)
 	assert_false(transits.is_passing(ship), "it is out")
 	assert_eq(asked, PackedInt32Array([0, 0]), "asked before the ring and after it")
-	assert_eq(ship.hangar.launch(&"starfury_ally", 1), 1, "once out it launches")
+	assert_eq(int(launch.call()), 1, "once out it launches")
 
 
 func test_a_capital_that_waits_neither_fires_nor_is_fired_at(p: Array = use_parameters([[&"vorlon_heavy_cruiser", HOWS[0]], [&"vorlon_heavy_cruiser", HOWS[1]],

@@ -106,7 +106,7 @@ func test_it_spawns_from_its_catalog_entry_with_one_beam_six_pods_and_forty_plac
 		assert_eq(str(m["weapon"]), "drakh_pulse", str(m["name"]))
 	assert_eq(WeaponSpec.of_weapon(&"drakh_pulse").barrels, 2, "two guns a pod: twelve")
 	assert_true(CapitalGunMounts.interceptors_of(cap.hardpoints(), CARRIER).is_empty(), "no interceptors")
-	assert_eq(cap.pads.free_count(), 40, "forty places under the belly")
+	assert_eq(WarshipRacks.of(cap).cradles.count(), 40, "forty places under the belly")
 	assert_eq(int((CapitalData.hull_entry(String(CARRIER))["launches"] as Dictionary)["drakh_raider"]), 40)
 	assert_true(cap.can_open_jump_point())
 	assert_false(CapitalData.uses_gates(CARRIER), "too big for a gate")

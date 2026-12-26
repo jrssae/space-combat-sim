@@ -2,7 +2,7 @@ class_name CapitalSounds
 extends RefCounted
 ## The capital ships' sounds but for their bolts: their weapons (`CapitalWeaponSounds`), their drives (`CapitalDrives`) and their
 ## events, each the hull's own choice (`HullSounds`; a slot at `none` is silent) and heard where it happens:
-## - `launch`: a fighter or shuttle flies free of its bay or cradle (`CarrierDock.launched`), at the craft, in the bay's mouth.
+## - `launch`: a fighter or shuttle flies free of its bay or cradle (`CarrierDock.launched`, `WarshipRacks.launched`), at the craft, in the bay's mouth.
 ## - `bay_doors`: a roll-up door starts to open or to shut (`BayDoorNode.moving`), at the door.
 ## - `breakup`: a section of a wreck blows (`CapitalWrecks.blast_set_off`), at the blast. The first section's blast is the
 ##   death's, so a hull that names a `death` sound plays that one there and this from the second section on.
@@ -52,12 +52,15 @@ func watch(capital: CapitalBody) -> void:
 	for dock: CarrierDock in [ship.hangar, ship.pads]:
 		if dock != null and not dock.launched.is_connected(_on_launched):
 			dock.launched.connect(_on_launched.bind(id, dock.get_instance_id()))
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	if racks != null and not racks.launched.is_connected(_on_launched):
+		racks.launched.connect(_on_launched.bind(id, racks.get_instance_id()))
 	for door: BayDoorNode in ship.bay_doors.values():
 		if not door.moving.is_connected(_on_door_moving):
 			door.moving.connect(_on_door_moving.bind(id, door.get_instance_id()))
 
 
-func _on_launched(craft: Ship, ship_id: int, dock_id: int) -> void:
+func _on_launched(craft: Node3D, ship_id: int, dock_id: int) -> void:
 	var sound: StringName = _sound_of(ship_id, "launch")
 	if sound != &"":
 		_audio.play_shot(sound, craft.global_position, 0.0, GunSounds.jitter(), dock_id)

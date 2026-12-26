@@ -214,15 +214,15 @@ func _physics_process(delta: float) -> void:
 			var warships: int = (changes[5] as PackedInt32Array)[i]
 			if ship.hangar != null:
 				ship.hangar.on_threat(fighters, warships)
-			var complement: CarrierComplement = CarrierComplement.of(ship)
-			if complement != null:
-				complement.on_threat(fighters, warships)
+			CarrierComplement.heard(ship, fighters, warships)
 
 
 ## `ship` wants out (its brain asked, or the console): the exit is booked and its place handed to the brain, or none (it
 ## fights on). A carrier's fighters are called up first, and it goes when their `CarrierLeave` says so; at once when it was
 ## `under_way` already and lost its exit.
 func withdraw(ship: CapitalShip, core: Object, under_way: bool = false) -> void:
+	if WarshipRacks.takes_home(ship):
+		return
 	_drive_due.erase(ship)
 	_runs_since.get_or_add(ship, SimClock.now())
 	in_play.keep(ship)

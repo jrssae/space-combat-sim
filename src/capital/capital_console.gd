@@ -434,6 +434,8 @@ func _names() -> PackedStringArray:
 
 func _complement_text() -> String:
 	var complement: CarrierComplement = CarrierComplement.of(_focused())
+	if WarshipRacks.of(_focused()) != null:
+		return WarshipRacks.of(_focused()).describe()
 	return complement.describe() if complement != null else ""
 
 

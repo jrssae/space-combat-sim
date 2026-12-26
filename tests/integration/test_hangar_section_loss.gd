@@ -1,8 +1,8 @@
 extends DockCase
 ## A carrier's bay goes with the section that holds it, on every kind of hangar in the real main scene: craft in sight on a covered deck (the
 ## Victory), a lift (the Nova), an open hall (the Omega), bays apart for launch and recovery (the Warlock), bays on both sides (the
-## Hyperion, the Sharlin) and pads outside the hull (the raider and the Drakh carrier). The craft there are lost with it, whoever is on
-## the way to it is turned away, and the captains' answers follow.
+## Hyperion, the Sharlin) and pads outside the hull (the raider; for the Drakh carrier's racks see `test_warship_racks`). The craft there
+## are lost with it, whoever is on the way to it is turned away, and the captains' answers follow.
 
 const FURY: StringName = &"starfury_ally"
 const Order = CarrierWing.Order
@@ -226,8 +226,6 @@ func test_pads_go_with_their_section(type: StringName = use_parameters(pad_hulls
 	await fly(3.0, func() -> bool: return cap.pads.docked_count() == cradles.count())
 	if CarrierComplement.of(cap) != null:
 		CarrierComplement.of(cap).enabled = false  # nobody launches by itself
-	if cap.pads.docked_count() == 0:
-		_put_on_pads(cap, 6)  # its own fighter is a warship no pool builds
 	var full: int = cap.pads.docked_count()
 	assert_gt(full, 4)
 	var sent: Array[Ship] = []
@@ -254,13 +252,3 @@ func test_pads_go_with_their_section(type: StringName = use_parameters(pad_hulls
 	assert_eq(cap.pads.recall(out), stands, "a pad that stands takes one home, and with none left nobody comes")
 	if stands:
 		assert_ne(cradles.sections[cap.pads.cradle_of(out)], section)
-
-
-# `count` fighters from the pool on the free pads of `cap`.
-func _put_on_pads(cap: CapitalShip, count: int) -> void:
-	var pool: ShipPool = ShipPool.for_tree(get_tree())
-	pool.prepare(FURY, count)
-	for k: int in count:
-		var index: int = cap.pads.cradles.first_in(CarrierCradles.State.FREE)
-		var c: Combatant = HangarCraft.acquire(pool, main.world, cap, cap, cap.pads.cradles, index, FURY, k, 0)
-		assert_true(c != null and cap.pads.dock_now(c.ship))

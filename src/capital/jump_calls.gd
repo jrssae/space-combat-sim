@@ -275,6 +275,9 @@ static func enemy_near(ship: CapitalShip) -> bool:
 # Whether a fighter of `ship`'s is out and too far off to follow it.
 static func _has_craft_far(ship: CapitalShip) -> bool:
 	var at: Vector3 = TierDirector.flying_position(ship)
+	var racks: WarshipRacks = WarshipRacks.of(ship)
+	if racks != null and racks.craft_out().any(func(hull: CapitalShip) -> bool: return hull.global_position.distance_to(at) > CRAFT_M):
+		return true
 	var out: Array[Combatant] = []
 	if ship.hangar != null:
 		for entry: Dictionary in ship.hangar.craft_out():

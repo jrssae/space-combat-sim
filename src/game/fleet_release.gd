@@ -12,7 +12,7 @@ static func is_gone(group: FleetGroup, transits: VortexTransits) -> bool:
 	if group.state != FleetGroup.State.HERE or not group.live_craft().is_empty():
 		return false
 	return group.hulls().all(func(ship: CapitalShip) -> bool:
-		return not FleetGroup.is_in_play(ship) and (transits == null or not transits.is_passing(ship)))
+		return not FleetGroup.is_in_play(ship) and WarshipRacks.awaited(ship) == 0 and (transits == null or not transits.is_passing(ship)))
 
 
 ## The disabled warships of `group` still adrift.
@@ -68,6 +68,8 @@ static func _take_in_craft(ship: CapitalShip, pool: ShipPool) -> void:
 	if complement != null:
 		out.append_array(complement.craft_out())
 		complement.stow_clamped()
+	if WarshipRacks.of(ship) != null:
+		WarshipRacks.of(ship).take_in_all()
 	for c: Combatant in out:
 		if is_instance_valid(c) and is_instance_valid(c.ship) and c.ship.is_inside_tree() and not c.damageable.hull.destroyed:
 			pool.release(c)

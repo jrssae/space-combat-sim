@@ -132,6 +132,10 @@ static func _build_hull(ship: CapitalShip, entry: Dictionary, display_name: Stri
 # The cradles its fighters ride outside the hull (the raiders' strike carrier), and the doors held open while they fly.
 static func _add_pads(ship: CapitalShip) -> void:
 	var raw: Variant = ship._hardpoints.get("cradles")
+	var racks: WarshipRacks = WarshipRacks.make(ship, raw if raw is Array else [])
+	if racks != null:
+		ship.add_child(racks)
+		return
 	var cradles: CarrierCradles = CarrierCradles.from_hardpoints(raw if raw is Array else [])
 	if cradles.count() == 0:
 		return

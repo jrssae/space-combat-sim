@@ -25,6 +25,15 @@ static func bay_hulls() -> Array[StringName]:
 
 ## Every finished capital whose craft ride on pads outside the hull.
 static func pad_hulls() -> Array[StringName]:
+	return _with_cradles().filter(func(type: StringName) -> bool: return WarshipRacks.carried(type) == 0)
+
+
+## Every capital whose cradles are racks for warships.
+static func rack_hulls() -> Array[StringName]:
+	return _with_cradles().filter(func(type: StringName) -> bool: return WarshipRacks.carried(type) > 0)
+
+
+static func _with_cradles() -> Array[StringName]:
 	return _hulls(func(raw: Dictionary) -> bool: return raw.get("cradles") is Array and not (raw["cradles"] as Array).is_empty())
 
 

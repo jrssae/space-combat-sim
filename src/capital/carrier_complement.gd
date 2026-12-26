@@ -74,11 +74,22 @@ static func launch_count(ship_name: String, sortie_index: int, least: int, cradl
 	return low + posmod(hash([ship_name, "complement", sortie_index]), cradles - low + 1)
 
 
+## The brain's count of hostiles within `ship`'s reach changed, for the craft on its cradles or its racks.
+static func heard(ship: Node, fighters: int, warships: int) -> void:
+	var complement: CarrierComplement = of(ship)
+	if complement != null:
+		complement.on_threat(fighters, warships)
+	elif WarshipRacks.of(ship) != null:
+		WarshipRacks.of(ship).on_threat(fighters, warships)
+
+
 ## `ship` leaves play (it jumped out, it was taken away): the fighters clamped on it go with it.
 static func gone_with(ship: Node) -> void:
 	var complement: CarrierComplement = of(ship)
 	if complement != null:
 		complement._away += complement.stow_clamped()
+	elif WarshipRacks.of(ship) != null:
+		WarshipRacks.of(ship).part(true)
 
 
 ## What the console shows of it.
@@ -160,6 +171,7 @@ func hand_over(c: Combatant) -> bool:
 
 ## `ship` is on its way out and launches nobody more (`on`), or stays: it launches by its rules again.
 static func hold_launches(ship: Node, on: bool) -> void:
+	WarshipRacks.hold_launches(ship, on, true)
 	var complement: CarrierComplement = of(ship)
 	if complement == null:
 		return

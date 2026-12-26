@@ -286,6 +286,7 @@ static func empty_hangar(cap: CapitalShip) -> void:
 	var complement: CarrierComplement = CarrierComplement.of(cap)
 	if complement != null:
 		complement.empty()
+	WarshipRacks.empty_of(cap)
 
 
 # The bench's pool of jump points, made once with room for the largest wave.

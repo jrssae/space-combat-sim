@@ -66,11 +66,13 @@ func spawn_capitals() -> void:
 			var complement: CarrierComplement = CarrierComplement.of(cap)
 			if complement != null:
 				complement.empty()
+			WarshipRacks.empty_of(cap)
 		elif cap.hangar != null:
 			var fighters: int = HangarRules.chance_fighters(type, hash([_services.scenario_seed, label, entry["offset"]])) \
 					if entry["fighters"] is String else int(entry["fighters"])
 			if fighters != FleetData.ALL_FIGHTERS:
 				cap.hangar.wings.keep_fighters(fighters)
+		WarshipRacks.allow(cap, int(entry.get("out_at_once", 0)))
 		cap.set_meta(&"line_up_type", type)
 		JumpCalls.tell(cap, entry.get("jump_call"))
 		scenario_capitals.append(cap)

@@ -19,6 +19,7 @@ and a mission's `m.spawn_fleet` all bring in the same files; free flight's capit
 | `capitals[].type` | a warship or freighter of the ship catalog |
 | `capitals[].offset` | its place in the fleet, m; the fleet faces -z |
 | `capitals[].fighters` | how many fighters it carries; left out (or -1), all its hull takes |
+| `capitals[].out_at_once` | only for a carrier of warships (the Drakh carrier): how many of them may be out at once, 1 to all; left out, its hull's own number (4) |
 | `wings[].type`, `count`, `offset` | fighters already flying, and the place of their leader |
 | `minefields[]` | minefields it has laid: a scenario's `minefields` entry without `faction`, in the fleet's frame |
 
