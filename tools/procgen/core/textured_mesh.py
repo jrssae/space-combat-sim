@@ -23,7 +23,7 @@ from .glb import GlbJoint, GlbPrimitive, fine_colors, write_glb
 from .color import linear_to_srgb, srgb_to_linear
 from .open_skin import seen_behind
 from .image import resident_sidecar, streamed_sidecar, write_png
-from .chunk_walls import TORN_SURFACE, closing
+from .chunk_walls import TORN_SURFACE
 from .chunks import ChunkCut, chunk_mesh_name
 from .sections import DriveFaces, SectionCut, write_sections
 from .livery import STARFURY, Scheme, digit_atlas, digit_import_sidecar, livery_section
@@ -363,7 +363,7 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
     says where paint may go, and the digit atlas and the ``livery`` section (``livery_scheme``'s table) are written too. With ``fine_mesh`` the parts are a
     coarse render mesh (``render_triangles``) and the normal map carries the fine mesh's shape. ``normal_scale`` is the normal map's
     size over the atlas's (big hulls take 1). Each of ``chunks`` (M4-T30d) is written as ``<asset_id>_chunk_<name>.glb``: its parts'
-    faces on the same atlas, so it draws with these maps; one with a ``wall_m`` is closed with torn metal. ``grid`` off leaves the generic staggered plating out (a hull whose parts
+    faces on the same atlas, so it draws with these maps. ``grid`` off leaves the generic staggered plating out (a hull whose parts
     carry drawn layouts, M5-T40). Each of ``detail_levels`` (a name and a layout level) is one more set of the albedo, normal and
     ORM maps with the layouts drawn up to that level only, ``<asset_id>_<map>_<name>.png``, named in every surface's ``detail``:
     the game picks a set by ``settings.texture_detail``; the maps without a suffix are the full layouts. ``sections`` (M7-T19) cut
@@ -437,9 +437,6 @@ def write_textured_mesh(out_dir: Path, asset_id: str, parts: Sequence[TexturedPa
         if not mask.any():
             raise ValueError(f"chunk {cut.name!r} has no faces")
         piece = _primitives(parts, packed, zones=bool(paintable), face_mask=mask, offset=cut.offset, suffix=surface_suffix, fine=fine)
-        inside_of = closing(piece, cut.wall_m) if cut.wall_m > 0.0 else None
-        if inside_of is not None:
-            piece.append(inside_of)
         paths += write_hull_glb(out_dir / chunk_mesh_name(asset_id, cut.name), list(piece), f"{asset_id}_chunk_{cut.name}")
     for key in MAP_KEYS:
         png = out_dir / f"{asset_id}_{key}.png"

@@ -9,7 +9,7 @@ belongs to and hands a :class:`CapitalSpec` to :func:`build`, which writes the w
   near-field detail tile laid in their own space by the renderer (D72's two texel tiers), named by every opaque surface's
   ``world_detail``;
 * **sections** (``manifest.sections[]``): the damage sections. A section is whole modules: its break-up chunk is cut from
-  its piece's mesh along its modules' boundaries (``core/chunks.py``) and closed with torn metal (``core/chunk_walls.py``), and
+  its piece's mesh along its modules' boundaries (``core/chunks.py``), made whole and closed with torn metal (``core/chunk_pieces.py``), and
   its collision is one entry of ``manifest.collision.pieces`` (M7's builder, ``core/collision.py``), so a chunk keeps its collision;
 * **hardpoints** (``hardpoints.json``): the ships' contract plus ``weapons``, ``bays``, ``engines``, ``rotors`` and
   ``lights``, each naming its section.
@@ -38,10 +38,8 @@ from ..parts import Part, mass_centroid, total_mass
 from ..styles.capital import CapitalStyle
 from . import civilian as cv
 from . import collision as col
-from . import crossing, far_levels, far_mesh, glyphs, hull_decals
+from . import chunk_pieces, crossing, far_levels, far_mesh, glyphs, hull_decals
 from .budgets import LOW_SHRINK, low_set_mb, texture_mb
-from .chunk_pieces import torn_metal
-from .chunk_walls import wall_depth
 from .context import AssetOutputs, BuildContext
 from .image import write_png
 from .manifest import build_manifest, validate_manifest, validate_mesh_section, write_manifest
@@ -427,6 +425,12 @@ def build(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
     ``cover_spacing`` (m: the skin samples the collision's cover is measured on are thinned to this, for a hull whose skin
     has millions of them; default the surface samples' own)."""
     outputs = _build_ship(spec, ctx)
+    if chunk_pieces.torn_metal(spec.asset_id):
+        out_dir, known = Path(ctx.out_dir), set(outputs.files)
+        chunk_pieces.redo(out_dir)
+        made = [out_dir / f"{name}{end}" for name in chunk_pieces.files(json.loads((out_dir / HARDPOINTS_NAME).read_text(encoding="utf-8"))["chunks"])
+                for end in ("", ".import")]
+        outputs = dataclasses.replace(outputs, files=(*outputs.files, *(p for p in made if p.is_file() and p not in known)))
     if not ctx.option("far_mesh", True):
         return outputs
     # Made from the finished pieces once the build's working data is gone: the far meshes read them back from disk (M10-T89).
@@ -490,8 +494,7 @@ def _build_ship(spec: CapitalSpec, ctx: BuildContext) -> AssetOutputs:
         solid = _solid([m for m in modules if by_name[m.section].piece == p.name], piece.frame) if p.walls_inside else None
         piece.hull = cv.write_hull(out_dir, piece.stem, cv.hull_parts(mine, piece.frame, marks), piece.sections, style, piece_ctx, comments,
                                    low_shrink=LOW_SHRINK, high_quality_color=p.high_quality_color, high_quality_finish=p.high_quality_finish, interior=_hall_faces(own, piece.frame, spec.indoors.get(p.name)), sections=cuts,
-                                   open_volume=_hall_space(own, piece.frame), solid=solid, backs=p.backs,
-                                   chunk_wall_m=wall_depth(length) if torn_metal(spec.asset_id) else 0.0)
+                                   open_volume=_hall_space(own, piece.frame), solid=solid, backs=p.backs)
         files += piece.hull.files
         for surface in piece.hull.mesh_section["surfaces"]:
             if not surface["blend"]:

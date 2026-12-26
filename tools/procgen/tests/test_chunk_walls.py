@@ -237,8 +237,8 @@ class PieceTests(unittest.TestCase):
     def check_hull(self, folder: Path) -> None:
         chunks = json.loads((folder / "hardpoints.json").read_text(encoding="utf-8"))["chunks"]
         skins = torns = 0
-        for chunk in chunks:
-            path = folder / chunk["mesh"]
+        for name in chunk_pieces.files(chunks):
+            path = folder / name
             skin, torn = read_piece(path)
             skins, torns = skins + len(skin), torns + len(torn)
             if len(open_edges(skin)):

@@ -297,7 +297,6 @@ def write_hull(
     high_quality_color: bool = False,
     high_quality_finish: bool = False,
     backs: bool = False,
-    chunk_wall_m: float = 0.0,
 ) -> HullFiles:
     """The hull as ``<id>.glb`` with its maps, the fallback ``<id>.obj`` and one chunk per group in ``chunk_order``
     (``<id>_chunk_<name>.obj`` and its cut of the textured mesh, placed by its visible surface's centroid). Options:
@@ -309,7 +308,7 @@ def write_hull(
     paint of a standard piece some parts are copies of; the hull's own texel stays what it is with a set of charts for every copy.
     ``chunk_centres`` (body frame) places the chunks named by a point of theirs in place of their surface's centroid. ``high_quality_color``
     asks for the better compression of the color and glow maps, ``high_quality_finish`` of the roughness and metal's.
-    ``backs`` draws the faces an eye outside sees from behind from both sides. ``chunk_wall_m`` gives the chunks an inner wall that far in."""
+    ``backs`` draws the faces an eye outside sees from behind from both sides."""
     out_dir = Path(out_dir)
     unknown = {p.group for p in parts} - set(chunk_order)
     if unknown:
@@ -331,7 +330,7 @@ def write_hull(
     texel = texel_of(textured, atlas_px)
     offsets = chunk_offsets(sources, chunk_centres)
     names = {t.name for t in textured}
-    cuts = [ChunkCut(g, tuple(p.name for p in parts if p.group == g and p.name in names), tuple(float(v) for v in offsets[g]), chunk_wall_m)
+    cuts = [ChunkCut(g, tuple(p.name for p in parts if p.group == g and p.name in names), tuple(float(v) for v in offsets[g]))
             for g in chunk_order]  # fmt: skip
     paths, section = write_textured_mesh(
         out_dir, asset_id, textured, at_texel(style, texel), atlas_px=atlas_px, texel_m=texel, seed=ctx.seed,

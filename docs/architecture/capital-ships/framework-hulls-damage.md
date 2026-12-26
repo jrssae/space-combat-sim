@@ -334,44 +334,43 @@ A `CapitalShip`'s death is a plan played over seconds, not one blast.
 
 - **The plan.** `CapitalBreakup.from_ship` reads the dying ship once: its sections (kind, box, state), each section's break-up
   chunk (`hardpoints.json` `chunks[]`: offset, piece; a rotor's chunk turned as the rotor stopped) and collision piece, and its
-  class's row of `breakup` in `data/capitals/capitals.json`. `BreakupPlan.for_sections` (pure, seeded from the ship's name and
-  type) orders the sections: the one that blew first (else the one the
-  killing hit named or landed nearest, else, for a death with no point, the reactor), the rest
-  outward from it nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each section blows as
+  class's row of `breakup` in `data/capitals/capitals.json`. `BreakupPlan.for_sections` (seeded from the ship's name and
+  type) orders the sections: the one that blew first (else the one the killing hit named or landed nearest, else the reactor),
+  the rest outward from it nearest first, each `step_s` after the last, the reactors last after `reactor_after_s`. Each section blows as
   it goes: an explosive kind with its `blasts.sections` row, any other with the class's `structure` row
   (`BlastTable.capital_section`, scaled to the hull as the death is), a section that already blew with none. `one_blast` (the
   ancients) makes the death one blast, the reactor's row, and the rest come apart silently. `breakup.no_pieces`
   hulls leave no chunks. `StagedWreck` holds what has not gone yet on the ship's last motion.
 - **Playing it.** `CapitalWrecks` (a `World` child, physics priority 205: after the hit resolver, before the rams) advances
   every plan each tick. A section that lets go releases its `CapitalChunk`, sets off its blast through `BlastResolver` (a D12.6
-  blast in the native batch: it hurts, pushes, sets off mines and chains like any other) and draws it at its level of
-  detail (`DestructionDirector.draw_explosion`: the pool near, a reduced one farther, a far flash with its energy past that;
-  the fireball is the section's size, at least `fireball_share` of the blast's reach). Loose chunks burn for `fire_s`: small
-  pooled fireballs at seeded points on their box, drawn only. The first step runs inside the death itself, so the death's
-  blast lands in its own tick and its `HitInfo` carries it (`set_blast`), as before.
+  blast in the native batch, like any other) and draws it at its level of detail (`DestructionDirector.draw_explosion`; the
+  fireball is the section's size, at least `fireball_share` of the blast's reach). Loose chunks burn for `fire_s`: small
+  pooled fireballs at seeded points on their box, drawn only. The first step runs inside the death itself, so its
+  blast lands in that tick and its `HitInfo` carries it (`set_blast`).
 - **Chunks.** A `CapitalChunk` is a `RigidBody3D` of its section's share of the ship's mass, drawing its chunk's mesh on its
-  piece's maps (the ship's skin variant set) with its section's collision shapes (D12.5: one collision piece a section), zero
-  damping, the frame's pull read once a second. Held frozen (kinematic, placed by the wreck each tick) until its step, then
+  piece's maps with its section's collision shapes, zero damping, the frame's pull read once a second. Held frozen (placed by the wreck each tick) until its step, then
   loose on the wreck's motion at its centre, a kick outward and its own tumble. Sister chunks never collide. Ships bounce off
-  chunks through Jolt only: no hit volumes, no rows in the core, no ram damage. They stay as wreckage; past `chunks_max` the
-  oldest wreck's are freed. A death in the low-attention tier plays its blasts on the wreck's motion with no bodies.
+  chunks through Jolt only: no hit volumes, no ram damage. They stay as wreckage; past `chunks_max` the
+  oldest wreck's are freed. A death in the low-attention tier plays its blasts with no bodies.
+- **What holds together.** A section is a list of modules, and some touch only a neighbor, so before its chunks are closed a hull's
+  faces are dealt out again (`core/chunk_groups.py`): a part that stands apart from its chunk goes to the one it touches most; one as
+  large as the rest (an engine of a pair) is a fragment of its section; the shells in `SHELLS` (the Asimov's band, the mining
+  transport's sphere) break in four along ragged lines. In `chunks[]`, `fragments` are the bodies a section leaves besides its first
+  (`mesh`, `offset`, `share` of its mass), `shapes` the collision shapes a body takes, by section, and `rides` the body that carries a
+  section loose inside another, which then has no body or blast. `CapitalWreckPart` is one such body: a section's let go
+  together, thrown apart, each with its own tumble.
 - **A chunk's inside.** `core/chunk_walls.py` closes what the cut left open, so a chunk shows from every side: behind each large
   open sheet of the skin an inner wall, 2 m in on a hull of 1000 m or more, 1 m at 500 m and less (less in a thin part); along each
   opening a rim with a jagged lip; a plate over a narrow opening; and a back on a small sheet. Only what an eye outside can see gets
-  any (`core/chunk_openings.py`), so a hull's pieces stay under 1.5 times their skin's triangles; no face lies in the
-  skin's plane. It is one surface, `torn`, drawn by `TornMetalMaterial`. Every capital gets it but the ancients
-  (`chunk_pieces.torn_metal`). The bake does it; `python3 -m tools.procgen pieces <hull>... | all` does it again on built hulls.
-  `test_chunk_walls.py` holds every built hull to all this.
-- **Cost.** Building the chunks about 2 to 3 ms a death, the first blast 0.3 to 0.9 ms, a wreck's tick a few microseconds;
-  chunk meshes load at spawn (`CapitalShip._build`), once a type. Nine capitals dying at once among 24 fighters: 38 to 44 ms in
-  that tick, physics 5.6 ms a tick on average over the next 15 s against 4.9 ms before.
+  any (`core/chunk_openings.py`, 74 directions), so a hull's pieces stay under 1.5 times their skin's triangles; no face lies in the
+  skin's plane. It is one surface, `torn`, drawn by `TornMetalMaterial`: gray, or in the hull's tint (`breakup.torn_tints`). Every
+  capital gets it but the ancients (`chunk_pieces.torn_metal`): the Shadow ships leave no wreckage, the Vorlon transport's pieces stay
+  living skin. The bake does both; `python3 -m tools.procgen pieces <hull>... | all` does them on built hulls, with the same files. `test_chunk_walls.py` checks every built hull.
+- **Cost.** 2 to 3 ms a death, a wreck's tick a few microseconds; the meshes load at spawn, once a type. Nine capitals dying at once
+  among 24 fighters: 38 to 44 ms in that tick.
 - **Console.** `wrecks [list|clear]`, provider `breakups` (`info.md`).
-- **Tests.** `tests/unit/test_capital_breakup_plan.gd` (order, steps, the reactor's pause, blast kinds, one blast, seeds, turned
-  chunks), `tests/integration/test_capital_breakup.gd` (an Omega's magazine: the plan outward, the reactor last, a blast a
-  section, a later blast hurting a raider out of the first one's reach, chunks with collision drifting apart and staying, a
-  death in the tier, a Vorlon ship's one blast, a Hyperion, the console), `test_breakup_threads.gd` (1 vs 6 threads, the blast
-  hits byte for byte), `test_blast_landing_parity.gd` (re-recorded with the break-up; a 40 ms frame at a death changes nothing).
-- **Test pacing.** A test that scripts events one awaited physics frame at a time holds `physics_max_steps_per_frame` at 1:
-  `Main` sets the engine's catch-up from it (8 by default), and after a slow frame two ticks could pass between the script's
-  steps while the tier rows flew both. The capital guns' and interceptors' seeded spread is hashed on sim-time ticks
+- **Tests.** `tests/unit/test_capital_breakup_plan.gd` (the plan), `tests/integration/test_capital_breakup.gd` (it played in the main
+  scene), `test_breakup_threads.gd` (1 vs 6 threads), `test_blast_landing_parity.gd` (a slow frame changes nothing).
+- **Test pacing.** A test that scripts events one awaited physics frame at a time holds `physics_max_steps_per_frame` at 1, or after
+  a slow frame two ticks pass between its steps. The capital guns' and interceptors' seeded spread is hashed on sim-time ticks
   (`now_s / delta`), not the core's sync count, which also holds the ticks a scene ran before its clock started.
