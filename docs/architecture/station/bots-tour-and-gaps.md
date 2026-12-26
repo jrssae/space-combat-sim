@@ -22,7 +22,7 @@ data/station/bot_points.json     the crew's tunables, roads, patrol areas and wo
   ramped to the drum's.
 - **Battle (T35).** Fighting near the station (the `BotAlert` log) sends one bot per damaged area, most urgent first (a knocked-out
   mount or a lost section before a worn one); each adds 10 HP/s (`Station.repair_section`, `StationGrid.repair_some`), backing off
-  while hits land within 100 m.
+  while hits land within 100 m. A part that a tender welds is left to it ([§15.18](../combat/tender-welder.md)).
 - **Cargo pods (T33, T34).** The 6 m craft (`cargo_pod_craft`, built to its STL at the 90% rule) with arms posed from three numbers;
   they launch from the cargo bay's back wall and carry every freighter's cargo (§20.4) and heed the crew's alarm.
 - **The bot (T36)** is rebuilt to its reference sheet's top, side and front silhouettes (90% overlap).

@@ -652,3 +652,64 @@ fn a_bolt_across_two_sections_meeting_at_a_cut_names_the_one_it_meets_first() {
     let (_, k) = sweep(&s, [100.0, 0.0, 30.0], [-100.0, 0.0, 30.0], 0.0).unwrap();
     assert_eq!(k, 1, "across the stern alone");
 }
+
+#[test]
+fn a_tool_finds_the_skin_of_a_hull_and_not_its_box() {
+    // A ramp from 0 at x 0 up to 10 at x 40, in a box of its full height.
+    let mut s = from_packed(&packed_box([20.0, 5.0, 0.0], [20.0, 5.0, 10.0]), 0.0);
+    let ramp = [
+        0.0, 0.0, -10.0, 40.0, 0.0, -10.0, 40.0, 10.0, -10.0, 0.0, 0.0, 10.0, 40.0, 0.0, 10.0, 40.0, 10.0, 10.0,
+    ];
+    let mut flat = vec![0.0, 6.0];
+    flat.extend(ramp);
+    add_hulls(&mut s, &flat);
+    let over = [8.0, 9.0, 0.0];
+    assert_eq!(nearest(&s, over).unwrap().0, 0.0, "inside the box");
+    let slope = (17.0_f64).sqrt(); // the face's normal is (-1, 4) of this length
+    let (d, p) = nearest_skin(&s, over).unwrap();
+    assert!((d - (4.0 * 9.0 - 8.0) / slope).abs() < 1e-6, "{d}");
+    assert!((p[1] - p[0] / 4.0).abs() < 1e-6, "on the slope: {p:?}");
+    // Past the corner at the top, and past an edge: the corner and the edge themselves.
+    let (d, p) = nearest_skin(&s, [43.0, 14.0, 10.0]).unwrap();
+    assert!((d - 5.0).abs() < 1e-3 && len3(sub3(p, [40.0, 10.0, 10.0])) < 1e-3, "{d} {p:?}");
+    let (d, _) = nearest_skin(&s, [43.0, 14.0, 22.0]).unwrap();
+    assert!((d - 13.0).abs() < 1e-3, "{d}");
+    // Inside, the point itself; a volume without a hull goes by its shape.
+    assert_eq!(nearest_skin(&s, [30.0, 1.0, 0.0]).unwrap(), (0.0, [30.0, 1.0, 0.0]));
+    let mut two = packed_box([20.0, 5.0, 0.0], [20.0, 5.0, 10.0]);
+    two.extend(packed_box([8.0, 12.0, 0.0], [1.0, 1.0, 1.0]));
+    let mut s = from_packed(&two, 0.0);
+    add_hulls(&mut s, &flat);
+    assert_eq!(nearest_skin(&s, over).unwrap(), (2.0, [8.0, 11.0, 0.0]), "the nearer of the two");
+}
+
+#[test]
+fn the_nearest_point_of_a_hull_is_right_all_round_it() {
+    // A lump of a dozen points on a ball: from every side the answer is in the hull, and no corner or point between two is nearer.
+    let points: Vec<[f64; 3]> = (0..12)
+        .map(|i| {
+            let (a, h) = (f64::from(i) * 2.399963, 1.0 - (f64::from(i) + 0.5) / 6.0);
+            let r = (1.0 - h * h).sqrt();
+            [40.0 * r * a.cos(), 25.0 * h, 60.0 * r * a.sin()]
+        })
+        .collect();
+    let planes = hull_planes(&points);
+    for i in 0..500 {
+        let (a, h) = (f64::from(i) * 2.399963, 1.0 - (f64::from(i) + 0.5) / 250.0);
+        let (r, far) = ((1.0 - h * h).sqrt(), 70.0 + f64::from(i % 7) * 40.0);
+        let q = [far * r * a.cos(), far * h, far * r * a.sin()];
+        let face = (0..planes.len())
+            .max_by(|&x, &y| {
+                let off = |k: usize| dot3([planes[k][0], planes[k][1], planes[k][2]], q) - planes[k][3];
+                off(x).total_cmp(&off(y))
+            })
+            .unwrap();
+        let p = nearest_in_hull(&planes, face, q);
+        assert!(planes.iter().all(|n| dot3([n[0], n[1], n[2]], p) - n[3] < 1e-5), "in the hull from {q:?}");
+        // The nearest point of a convex body: nothing of it lies on the near side of the plane through that point facing `q`.
+        let to = sub3(q, p);
+        for corner in &points {
+            assert!(dot3(to, sub3(*corner, p)) < 1e-3 * len3(to), "nothing of it is nearer from {q:?}");
+        }
+    }
+}

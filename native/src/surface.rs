@@ -475,6 +475,124 @@ pub fn nearest(s: &Surface, q: V) -> Option<(f64, V, usize)> {
     best
 }
 
+/// As `nearest`, on the convex hulls themselves where a volume has one: its box can stand tens of meters off the skin. For a tool that
+/// has to touch it; everything else goes by the volumes. A point inside a hull is its own nearest, at 0.
+pub fn nearest_skin(s: &Surface, q: V) -> Option<(f64, V)> {
+    // The volumes from the nearest on: none past the best hull so far can hold a nearer one.
+    let mut order: Vec<(f64, usize, V)> = Vec::with_capacity(s.volumes.len());
+    for (k, v) in s.volumes.iter().enumerate() {
+        let (d, p) = nearest_on(v, q);
+        order.push((d, k, p));
+    }
+    order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut best: Option<(f64, V)> = None;
+    for (d, k, p) in order {
+        if best.is_some_and(|(b, _)| d - BOX_SLACK_M >= b) {
+            break;
+        }
+        let (d, p) = match s.hulls.get(k).filter(|planes| !planes.is_empty()) {
+            Some(planes) => {
+                // The face it is farthest out of: the hull is no nearer than that.
+                let (face, out) = planes
+                    .iter()
+                    .map(|n| dot3([n[0], n[1], n[2]], q) - n[3])
+                    .enumerate()
+                    .fold((0, f64::NEG_INFINITY), |a, b| if b.1 > a.1 { b } else { a });
+                if best.is_some_and(|(b, _)| out >= b) {
+                    continue;
+                }
+                let p = nearest_in_hull(planes, face, q);
+                (len3(sub3(p, q)), p)
+            }
+            None => (d, p),
+        };
+        if best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, p));
+        }
+    }
+    best
+}
+
+// A hull may stand this far out of the volume fitted to it, m.
+const BOX_SLACK_M: f64 = 2.0;
+
+// The point of the convex hull of `planes` nearest `q`, which is farthest out of plane `face`. It lies on one plane, on two (an edge) or on
+// three (a corner): the plane the answer so far is farthest out of joins those, and the few of them that hold it are found anew. Each
+// round is farther from `q` than the last, so it ends; the count is only a guard.
+fn nearest_in_hull(planes: &[[f64; 4]], face: usize, q: V) -> V {
+    let off = |k: usize, p: V| dot3([planes[k][0], planes[k][1], planes[k][2]], p) - planes[k][3];
+    let mut p = q;
+    let mut held: Vec<usize> = Vec::with_capacity(4);
+    let mut next = face;
+    for _ in 0..64 {
+        if off(next, p) <= 1e-7 || held.contains(&next) {
+            break;
+        }
+        held.push(next);
+        let Some((at, by)) = held_by(planes, &held, q) else {
+            break;
+        };
+        p = at;
+        held = by;
+        next = (0..planes.len()).fold(next, |a, b| if off(b, p) > off(a, p) { b } else { a });
+    }
+    p
+}
+
+// The point nearest `q` inside the up to four planes `of`, and which of them it lies on; none when no choice of them holds it.
+fn held_by(planes: &[[f64; 4]], of: &[usize], q: V) -> Option<(V, Vec<usize>)> {
+    let normal = |k: usize| [planes[k][0], planes[k][1], planes[k][2]];
+    for size in 1..=3_u32 {
+        for pick in (1_u32..1 << of.len()).filter(|m| m.count_ones() == size) {
+            let on: Vec<usize> = (0..of.len()).filter(|i| pick & (1 << i) != 0).map(|i| of[i]).collect();
+            // How far to go in along each normal so that all of `on` are met.
+            let mut m = [[0.0_f64; 4]; 3];
+            for (r, &i) in on.iter().enumerate() {
+                for (c, &j) in on.iter().enumerate() {
+                    m[r][c] = dot3(normal(i), normal(j));
+                }
+                m[r][3] = dot3(normal(i), q) - planes[i][3];
+            }
+            let Some(way) = solve(&mut m, on.len()) else {
+                continue;
+            };
+            if way[..on.len()].iter().any(|w| *w < 0.0) {
+                continue;
+            }
+            let p = on.iter().zip(way).fold(q, |p, (&k, w)| add3(p, scale3(normal(k), -w)));
+            if of.iter().all(|&k| dot3(normal(k), p) - planes[k][3] <= 1e-7) {
+                return Some((p, on));
+            }
+        }
+    }
+    None
+}
+
+// Solves `n` (at most 3) linear equations, the right side in column 3; none when they do not have one answer.
+fn solve(m: &mut [[f64; 4]; 3], n: usize) -> Option<[f64; 3]> {
+    for c in 0..n {
+        let top = (c..n).fold(c, |a, b| if m[b][c].abs() > m[a][c].abs() { b } else { a });
+        if m[top][c].abs() < 1e-9 {
+            return None;
+        }
+        m.swap(c, top);
+        for r in 0..n {
+            if r != c {
+                let f = m[r][c] / m[c][c];
+                let from = m[c];
+                for k in [0, 1, 2, 3] {
+                    m[r][k] -= f * from[k];
+                }
+            }
+        }
+    }
+    let mut out = [0.0; 3];
+    for (k, o) in out.iter_mut().enumerate().take(n) {
+        *o = m[k][3] / m[k][k];
+    }
+    Some(out)
+}
+
 // The distance from point `p` to the segment from `a` to `b`.
 fn segment_point_distance(a: V, b: V, p: V) -> f64 {
     let ab = sub3(b, a);

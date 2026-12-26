@@ -16,6 +16,11 @@ var mount_points: Array[Dictionary] = []
 ## `repair_section.call(index, amount)` and `repair_mount.call(index, amount)`; by default straight on the health objects.
 var repair_section: Callable
 var repair_mount: Callable
+## How long the bots stay off a part after the last work a tender did on it, s.
+const TENDER_KEEPS_S: float = 3.0
+
+var _tenders: int = -1  # the area a tender works on, and how long it is still its own
+var _tenders_s: float = 0.0
 
 
 static func make(p_sections: StationSections, p_mounts: GridMountHealth, p_mount_points: Array[Dictionary]) -> BotRepairAreas:
@@ -28,6 +33,22 @@ static func make(p_sections: StationSections, p_mounts: GridMountHealth, p_mount
 		if p_mounts != null:
 			p_mounts.heal(i, amount)
 	return made
+
+
+## A tender works on `area` now: no bot is sent to it, and one there stands back until the tender is done.
+func leave_to_tender(area: int) -> void:
+	_tenders = area
+	_tenders_s = TENDER_KEEPS_S
+
+
+func is_tenders(area: int) -> bool:
+	return area >= 0 and area == _tenders
+
+
+func step(delta: float) -> void:
+	_tenders_s -= delta
+	if _tenders_s <= 0.0:
+		_tenders = -1
 
 
 func section_count() -> int:

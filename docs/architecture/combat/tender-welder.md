@@ -7,6 +7,7 @@ data/ships/welder.json                 every number: which hulls carry one and w
 src/combat/weld_work.gd                WeldWork: the place nearest the tool, whether it can be mended, the points it gets back
 src/combat/weld_arc.gd                 WeldArc: what is seen and heard of it: arc, glare, light, spatter, sound
 src/game/tender_welder.gd              TenderWelder: runs it for the player's ship, finds the damaged ships; provider `welder`
+src/world/station_mend.gd              StationMend: which parts of Babylon 5 it can mend, and mending them
 src/game/patient_hold.gd               PatientHold: a damaged ship the computer flies lies still for it
 src/hud/repair_marks.gd                RepairMarks: the hull bars under damaged ships
 native/src/damage_store/mending.rs     mending a hull or a section from outside
@@ -14,12 +15,25 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
 
 - **Fire held welds** (`PlayerControls`, any binding of `fire`). The welder works on the hull nearest its tool within `reach_m` (5 m), measured to the hit
   shapes. With no hull there it burns a small flame.
-- **Who.** Any ship that is not an enemy, near enough to be in play. An enemy, a wreck, a hulk, a station and the tender itself get nothing.
+  It never runs out.
+- **Who.** Any ship that is not an enemy, near enough to be in play, and Babylon 5. An enemy, a wreck, a hulk and the tender itself get nothing.
 - **How fast.** A one-piece hull goes from nothing to whole in `small_s` (20 s) up to `small_radius_m`, a larger one in `large_s` (120 s): each at a steady share
   of its full hull a second. Once whole, its drive and turrets work again.
 - **A capital** is mended by the section the tool is at, `section_s` (180 s) from nothing to whole. The living turrets, engines and bays on it are mended with
   it. A lost section and what stood on it stay lost, and hold back their share of the hull's points. The hull rises with the section as its hits lowered it;
   at a whole section the work goes to what the hull still misses.
+- **Babylon 5** is mended by the part the tool is at, and only on its frame, the part that stands still: the sections `command`, `spine`, `cargo`,
+  `vanes`, `hub` and `reactor` (`section_s`, as a warship's) and all 17 mounts of its grid (`mount_s`, 20 s, as a small craft: a mount is one
+  machine, whatever its armor). Never the drum's five (`docking_sphere`, `cobra_bays`, `forward_drum`, `green_zone`, `aft_drum`): they turn under the tool.
+  - A hurt mount within its own hit radius of the tool's point goes before the section round it. Some stand well out of the collision skin, so the
+    distance to the mount itself counts too.
+  - The skin is the convex hulls ships collide with (`surface::nearest_skin`), not the boxes round them, which stand up to 40 m off it.
+  - The hull gains what the part's hits took: all of a section's points, half of the command's, the reactor's and a mount's. At a whole section the work goes to
+    what the hull still misses, which is how it comes back after the bots, whose work mends the parts alone.
+  - A lost part stays lost until the station's own bots bring it back above zero; from then on it can be welded. A station without power gets nothing.
+  - *The bots* go on as before, but a part has one worker: while the tender mends it and 3 s after (`BotRepairAreas.leave_to_tender`) no bot is
+    sent there and one already there stands back.
+  - It has the bar of a ship, and each hurt part on the frame one with its name: a section from 10 km, a mount from 1.5 km.
 - **Healing's limit** ([§22.26](../capital-ships/healing.md)) does not bind it: like any repair it lifts the lowest hull the ship remembers.
 - **The bars.** Only the tender's pilot sees them: one under each damaged ship within `seen_m` (10 km), just below its outline, by the same `ShipLife` as every
   hull bar ([§15.17](fight-readouts.md)). Gray: the welder can do nothing for it. Within 1.5 km of a capital each hurt section has its own
@@ -30,4 +44,5 @@ native/src/damage_store/mending.rs     mending a hull or a section from outside
   3 m/s.
 
 **Tests.** Rust `damage_store::tests::mending`; `test_weld_work`, `test_repair_marks`, `test_tender_welder` (in the world: pace, reach, an enemy, a
-capital's section, a ship that waits, a nudge, the brake, who sees the bars); `test_sfx_combat.py` (the sound).
+capital's section, a ship that waits, a nudge, the brake, who sees the bars); `test_sfx_combat.py` (the sound). Babylon 5:
+`test_tender_station` (every mount in reach, pace, lost parts, the drum), `test_station_damage`, `test_bot_crew`, Rust `surface::tests` (the skin).

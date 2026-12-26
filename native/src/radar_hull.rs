@@ -48,6 +48,21 @@ impl ScsRadarHull {
         best.1
     }
 
+    /// The point of the skin a tool at World point `p` is nearest to (`surface::nearest_skin`): `[how far, which piece it is on, the point
+    /// in that piece's frame (three numbers)]`; empty for a hull without volumes.
+    #[func]
+    fn nearest_skin(&self, places: Array<Transform3D>, p: Vector3) -> PackedFloat64Array {
+        let mut best: Option<[f64; 5]> = None;
+        for (i, ((made, _), place)) in self.pieces.iter().zip(places.iter_shared()).enumerate() {
+            if let Some((d, q)) = surface::nearest_skin(made, surface::into_body(&place.basis, place.origin, p))
+                && best.is_none_or(|b| d < b[0])
+            {
+                best = Some([d, i as f64, q[0], q[1], q[2]]);
+            }
+        }
+        best.map_or_else(PackedFloat64Array::new, |b| PackedFloat64Array::from(b.as_slice()))
+    }
+
     /// The outline as a ship at `own_position` with attitude `own_basis`, `near_m` from the hull, has it on its radar: `[points on a unit
     /// radar, how many each convex polygon has]`, nothing of it nearer to the center than the hull is.
     #[func]

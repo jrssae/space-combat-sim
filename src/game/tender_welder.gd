@@ -2,7 +2,7 @@ class_name TenderWelder
 extends Node
 ## The construction tender's welder, for the ship the player flies: while fire is held it mends the nearest hull within reach of its tool
 ## (`WeldWork`), with an arc there to see and hear (`WeldArc`). Five times a second it looks for the damaged ships around, for the HUD's
-## bars (`RepairMarks`), and has the nearest one that the computer flies wait for it. In any other hull it does nothing.
+## bars (`RepairMarks`), a station's too, and has the nearest one that the computer flies wait for it. In any other hull it does nothing.
 ##
 ## Console: provider `welder`.
 
@@ -125,7 +125,9 @@ func prompt() -> String:
 		return ""
 	var parts: CraftParts = _parts_of(work.ship)
 	if not WeldWork.can_be_mended(work.ship, parts):
-		return "NOTHING TO WELD ON THIS SHIP" if in_reach() else ""
+		return "NOTHING TO WELD ON %s" % ("THE STATION" if work.ship is Station else "THIS SHIP") if in_reach() else ""
+	if work.is_turning():
+		return "THE DRUM TURNS, GO TO A MARKED PART" if in_reach() else ""
 	if not in_reach():
 		return "WELDER: GET WITHIN %.0f M OF THE HULL" % WeldWork.rule("reach_m")
 	return "HOLD %s: WELD" % BindingNames.of_action(InputAdapter.FIRE) if work.is_open(parts) else "NOTHING TO WELD HERE, GO TO A MARKED SECTION"
@@ -133,7 +135,7 @@ func prompt() -> String:
 
 # The damaged ship the tool is nearest to that can be helped, and how far its hull is: `[body, m]`, or [] for none.
 func _patient() -> Array:
-	if work != null and WeldWork.can_be_mended(work.ship, _parts_of(work.ship)):
+	if work != null and work.ship is not Station and WeldWork.can_be_mended(work.ship, _parts_of(work.ship)):
 		return [work.ship, work.distance_m]
 	return []
 
@@ -177,6 +179,36 @@ func _look(ship: Ship) -> void:
 		if need.open and body is CapitalShip and range_m - hull.bounding_radius < SECTIONS_M:
 			need.sections = _open_sections(body as CapitalShip)
 		needs.append(need)
+	for node: Node in get_tree().get_nodes_in_group(Station.GROUP):
+		_look_at_station(node as Station, ship.global_position, own, seen_m)
+
+
+# A station is as far as its hull's box is, not its middle.
+func _look_at_station(station: Station, from: Vector3, own: StringName, seen_m: float) -> void:
+	if station == null or station.damage == null or not station.has_power():
+		return
+	var local: Vector3 = station.global_transform.affine_inverse() * from
+	var range_m: float = local.distance_to(local.clamp(-station.half_extent, station.half_extent))
+	if range_m > seen_m:
+		return
+	var hostile: bool = Factions.is_hostile(own, station.targetable.faction_seen_by(own))
+	if not hostile and range_m < WeldWork.rule("wait_release_m"):
+		_near.append([station, station.half_extent.length()])
+	var life: ShipLife = ShipLife.of(station)
+	var hurt: PackedInt32Array = StationMend.hurt_areas(station)
+	if life.share >= WeldWork.WHOLE and hurt.is_empty():
+		return
+	var need := Need.new()
+	need.body = station
+	need.marker_id = station.targetable.get_instance_id()
+	need.box = AABB(-station.half_extent, station.half_extent * 2.0)
+	need.life = life
+	need.open = not hostile and WeldWork.can_be_mended(station, null)
+	for area: int in (hurt if need.open else PackedInt32Array()):
+		var middle: Vector3 = StationMend.middle_of(station, area)
+		if not StationMend.is_mount(station, area) or middle.distance_to(local) < SECTIONS_M:
+			need.sections.append([StationMend.name_of(station, area), station, middle, StationMend.fraction(station, area)])
+	needs.append(need)
 
 
 # A ship that keeps silent is there only for the sensors.

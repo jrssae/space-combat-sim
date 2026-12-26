@@ -8,7 +8,7 @@ extends RefCounted
 ##   none starts while fighting is near the station. A peace bot near a fight turns for home (T11's habit).
 ## - **Battle:** every damaged area (a section or a grid mount) gets one bot, the most urgent first, up to `battle_max` repairing
 ##   at once; a short pool calls peace bots home to free them. A bot at its work spot adds `repair_hp_s` to its area each second
-##   until it is whole, then flies home; while hits land close to it, it backs off and waits.
+##   until it is whole, then flies home; while hits land close to it, or a tender welds there, it backs off and waits.
 ## - **One bot per area**, in peace and battle alike: an area keeps its bot until the bot is back in the bay.
 
 var data: BotData = null
@@ -78,13 +78,16 @@ func decide(now_s: float, alarmed: PackedByteArray, quiet: bool) -> void:
 ## A tick of work after the bots moved: each bot at its work spot repairs its area by `delta` seconds' worth; `duck[i]` true
 ## sends bot `i` back off its spot.
 func work(delta: float, duck: PackedByteArray) -> void:
+	if areas != null:
+		areas.step(delta)
 	for i: int in motions.size():
 		var m: BotCrewMotion = motions[i]
 		var area: int = _repair_of_bot[i]
 		if area < 0 or m.is_docked():
 			continue
-		m.duck_goal_m = data.duck_m if i < duck.size() and duck[i] != 0 and m.can_duck() else 0.0
-		if not m.at_work():
+		var tenders: bool = areas.is_tenders(area)
+		m.duck_goal_m = data.duck_m if (tenders or i < duck.size() and duck[i] != 0) and m.can_duck() else 0.0
+		if tenders or not m.at_work():
 			continue
 		var amount: float = data.repair_hp_s * delta
 		var before: float = areas.health_of(area).x
@@ -180,7 +183,7 @@ func _send_repairs() -> void:
 	if areas == null:
 		return
 	for area: int in areas.damaged():
-		if repair_bot[area] >= 0:
+		if repair_bot[area] >= 0 or areas.is_tenders(area):
 			continue
 		if repair_out() >= data.battle_max:
 			return

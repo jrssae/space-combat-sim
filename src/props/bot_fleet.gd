@@ -92,6 +92,12 @@ func build_on(p_origin: Node3D, crew_parent: Node3D, data: BotData, mesh: Mesh, 
 	return not bots.is_empty()
 
 
+## A tender mends the repair area `area` now: the crew leaves it alone.
+func leave_to_tender(area: int) -> void:
+	if crew != null and crew.areas != null:
+		crew.areas.leave_to_tender(area)
+
+
 func _ready() -> void:
 	_register_console()
 	_hook_combat()
