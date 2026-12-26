@@ -74,6 +74,69 @@ func test_the_pad_and_the_keys_open_and_shut_it() -> void:
 		assert_eq(await _row(), "")
 
 
+func test_the_fire_button_does_the_same() -> void:
+	var button: String = BindingNames.of_action(InputAdapter.FIRE)
+	cap.linear_velocity = main.world.rest_velocity()
+	await _ticks(2)
+	assert_eq(main._build_hud_input().prompt_line, "%s: OPEN THE HOLD" % button)
+	await _press_fire()
+	assert_true(cap.poses.is_ordered_open())
+	assert_eq(main._build_hud_input().ack_line, "HOLD: OPENING")
+	source.hold(InputAdapter.FIRE)
+	await _ticks(30)
+	assert_false(cap.poses.is_ordered_open(), "one press, one order, however long it is held")
+	source.release(InputAdapter.FIRE)
+	await _ticks(2)
+	assert_eq(main._build_hud_input().ack_line, "HOLD: CLOSING")
+	await _press_fire()
+	assert_true(await _fly(90.0, func() -> bool: return cap.poses.is_settled() and not cap.poses.is_shut()), "open")
+	assert_eq(main._build_hud_input().prompt_line, "%s: SHUT THE HOLD" % button)
+	await _press_fire()
+	assert_true(await _fly(90.0, func() -> bool: return not cap.stands_open()), "shut")
+
+
+func test_a_mission_reads_the_hold() -> void:
+	var stage := MissionStage.new()
+	stage.setup(main.services, null)
+	var api := MissionApi.new()
+	api.stage = stage
+	var ship_name: String = "player"
+	var room: Dictionary = api.hold_of(ship_name)
+	assert_eq([room["open"], room["ordered"], room["radius_m"]], [0.0, false, 90.0])
+	var ahead: Vector3 = cap.global_transform.affine_inverse() * main.world.universe_to_local(room["at"])
+	assert_almost_eq(ahead, Vector3(0.0, -2.24, -112.8), Vector3.ONE * 0.5)
+	cap.linear_velocity = main.world.rest_velocity()
+	await _ticks(2)
+	await _press_fire()
+	assert_true(await _fly(90.0, func() -> bool: return cap.poses.is_settled() and not cap.poses.is_shut()), "open")
+	room = api.hold_of(ship_name)
+	assert_eq([room["open"], room["ordered"]], [1.0, true])
+	for hull: Damageable in [cap.damageable, cap.rotors[0].hull]:
+		var middle: Vector3 = hull.body().global_transform.affine_inverse() * main.world.universe_to_local(room["at"])
+		for shape: HitShape in hull.shapes:
+			assert_gt(shape.nearest_point(middle).distance_to(middle), float(room["radius_m"]) - 1.0, shape.shape_name)
+	assert_eq(api.hold_of("NOBODY"), {})
+	assert_eq(main.ship_swap.swap_to(&"ea_omega"), "")
+	await _ticks(3)
+	assert_eq(api.hold_of(ship_name), {})
+	stage.teardown()
+
+
+func test_fire_is_the_guns_in_any_other_capital() -> void:
+	assert_eq(main.ship_swap.swap_to(&"ea_omega"), "")
+	await _ticks(3)
+	await _press_fire()
+	assert_false(main._build_hud_input().ack_line.contains("HOLD"))
+	assert_eq(main.own_ship.hold_prompt(), "")
+
+
+func _press_fire() -> void:
+	source.hold(InputAdapter.FIRE)
+	await _ticks(2)
+	source.release(InputAdapter.FIRE)
+	await _ticks(2)
+
+
 func test_under_way_it_waits_until_the_ship_lies_still() -> void:
 	cap.linear_velocity = main.world.rest_velocity() - cap.global_basis.z * 50.0
 	main.ship.assist_on = false
