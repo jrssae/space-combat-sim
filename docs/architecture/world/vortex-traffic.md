@@ -99,7 +99,7 @@ Part of [World and long-term architecture](../world.md): §19.14 to §19.16. The
   `after_s` behind its opener; the opener is thrown through in that time ([§22.29](../capital-ships/retreat.md)). A point a fleet shares has the same limit coming and going
   (`JumpVortex.limit_s`): `extend` never holds it longer. It waits for the fleet's ships (`passing` coming in, `fleet_until_s` leaving) and closes early behind the last.
 - **Holding** (`JumpPointPool._physics_process`, its held points only, a hundred at most): a point holds while its opener is within
-  `hold_range_m` of the mouth (the opener's position, or its tier row's). Out of range, destroyed, disabled (a hulk) or gone, it
+  `hold_range_m` of the mouth (the opener's position, or its tier row's; one that came out of it may be further off by its way on at 60 m/s, `JumpVortex.flown_on_m`). Out of range, destroyed, disabled (a hulk) or gone, it
   collapses at once (`JumpVortex.collapse`, `VortexTiming.collapse_now`: no fold, the closing flash at its peak) and every ship in
   its funnel, arriving or departing, is destroyed (`VortexTransits.kill_in`, `HitInfo.CAUSE_VORTEX_COLLAPSE`, no shooter, no kill
   credit). An opener gone through its own point holds it for the rest of its time (`JumpVortex.behind_opener_s`), then it collapses on

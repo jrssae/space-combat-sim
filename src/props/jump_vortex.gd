@@ -324,15 +324,19 @@ func collapse(reason: StringName) -> void:
 		update_visuals()
 
 
-## Holds this opening by `ship`, `range_m` from its mouth at most (cleared by the next opening); one that came out of it, that much
-## further than where it has slowed down.
+## Holds this opening by `ship`, `range_m` from its mouth at most (cleared by the next opening). One that comes out of it may be further off by
+## the way it flies while its drive can hold the point, so a ship that just flies on does not break its own point.
 func hold_by(ship: Node3D, range_m: float) -> void:
 	opener = ship
 	held = ship != null
-	hold_range_m = range_m + (JumpPassageRules.brake_m() + JumpPassageRules.SETTLE_MPS * VortexTiming.POINT_AFTER_S \
-			if direction == Direction.ARRIVAL else 0.0)
+	hold_range_m = range_m + (flown_on_m(ship) if direction == Direction.ARRIVAL and ship != null else 0.0)
 	opener_through_at_s = -1.0
 	craft_until_s = -1.0
+
+
+## How far past the mouth `ship` gets out of its own point before its drive gives out, m.
+static func flown_on_m(ship: Node3D) -> float:
+	return JumpPassageRules.brake_m() + JumpPassageRules.SETTLE_MPS * JumpRun.hold_most_s(ship)
 
 
 ## How much longer it takes ships in behind its opener, s: its hold, or `VortexTiming.POINT_AFTER_S` after its opener went through
