@@ -285,8 +285,11 @@ def _parallel(asset_ids: Sequence[str], jobs: int, seed: int, out_root: Path, op
                 fits = [a for a in pending if not running or in_use + PEAK_MB.get(a, DEFAULT_PEAK_MB) <= budget]
                 if fits and len(running) < jobs:
                     pending.remove(fits[0])
-                    running[submit(executor, fits[0])] = fits[0]
-                    continue
+                    try:
+                        running[submit(executor, fits[0])] = fits[0]
+                        continue
+                    except BrokenProcessPool:  # a worker died since the last look
+                        unfinished.append(fits[0])
                 done, _ = wait(running, return_when=FIRST_COMPLETED)
                 for future in done:
                     asset_id = running.pop(future)
