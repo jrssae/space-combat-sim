@@ -45,6 +45,12 @@ func _init(p_spec: ShipSpec, p_layout: ThrusterLayout) -> void:
 	_retro_total = spec.pod_retro_thrust * (_group_counts[ThrusterLayout.Group.R_RETRO] + _group_counts[ThrusterLayout.Group.L_RETRO])
 
 
+## Flies by `p_spec` from now on, the same type with another load (`ShipSpec.loaded`): the nozzles and the assist state stay.
+func set_load(p_spec: ShipSpec) -> void:
+	spec = p_spec
+	assist.spec = p_spec
+
+
 ## Clears the assist's smoothed pod-yaw command. The Ship calls this when assist is toggled and on `reset_to`.
 func reset_assist() -> void:
 	assist.reset()

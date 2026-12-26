@@ -287,14 +287,14 @@ func _follow_now(c: Combatant, lane: Vector2, point: JumpVortex, jumps: CarrierJ
 ## About how long `ship` takes to turn its nose to `at`, s (none for a small angle: it turns as it goes).
 static func turn_s(ship: Ship, at: Vector3) -> float:
 	var angle: float = (-ship.global_basis.z).angle_to(at - ship.global_position)
-	var able: ShipCapability = ShipCapability.from_spec(ship.spec, ship.get_layout())
+	var able: ShipCapability = ship.capability()
 	return 0.0 if angle < SMALL_RAD else angle / maxf(able.rate_max_rad.x, 0.1) + able.rate_max_rad.x / maxf(able.alpha_max_rad.x, 0.1)
 
 
 ## About how long `ship`, its nose on its way, takes to fly to `at` from the speed it has, s.
 static func fly_s(ship: Ship, at: Vector3, rest: Vector3) -> float:
 	var way: Vector3 = at - ship.global_position
-	var a_main: float = maxf(ShipCapability.from_spec(ship.spec, ship.get_layout()).a_main, 1.0)
+	var a_main: float = maxf(ship.capability().a_main, 1.0)
 	var v: float = maxf((ship.linear_velocity - rest).dot(way.normalized()), 0.0)
 	var top: float = maxf(Jumpgate.AI_RUN_IN_MPS, v)
 	var run_up_m: float = (top * top - v * v) / (2.0 * a_main)

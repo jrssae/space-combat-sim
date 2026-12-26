@@ -473,6 +473,7 @@ func _build() -> void:
 		_hardpoints = Hardpoints.new()
 		_layout = ThrusterLayout.new()
 		_model = null
+		_flown_spec = null
 		_output = FlightOutput.new()
 		_fuel = FuelTank.new()
 		return
@@ -488,6 +489,7 @@ func _build() -> void:
 		push_warning("Ship: %s; the ship cannot fly" % _layout.error)
 	else:
 		_model = FlightModel.new(spec, _layout)
+	_fly_by(spec, true)
 	if _hardpoints.valid:
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 		center_of_mass = _hardpoints.center_of_mass

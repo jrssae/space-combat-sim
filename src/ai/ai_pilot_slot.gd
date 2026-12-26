@@ -106,6 +106,7 @@ var _native: Object = null
 var _slot: int = -1
 var _native_ok: int = -1
 var _bound_body: int = 0
+var _bound_capability: ShipCapability = null
 var _out: PackedFloat64Array = PackedFloat64Array()
 # Where the last native think's output starts in `_out` (a batch's whole answer), and the behaviour whose native
 # state is still to be written into its GDScript object (-1: none): written when something reads the behaviours.
@@ -249,12 +250,28 @@ func prepare_native(p: Perception) -> int:
 		host.bind_ship(_slot, PilotWire.native_capability(p.capability), p.muzzle_local, p.muzzle_speed_mps, p.weapon_lifetime_s,
 				p.bounding_radius, p.tie_hash, p.own_body_id, p.self_id)
 		_bound_body = p.own_body_id
+		_watch_capability(p.capability)
 	_sync_context(host)
 	var ram := _behaviour_of(&"ram") as BehaviourRam
 	if ram != null and ram.committed and not _ram_pushed:
 		host.ram_commit(_slot, ram.target_id_value)  # committed from outside with no slot yet: the slot follows, once
 		_ram_pushed = true
 	return _slot
+
+
+# The slot holds a copy of what its ship can do: it takes the new numbers when the ship's load changes, hosted or not.
+func _watch_capability(cap: ShipCapability) -> void:
+	if _bound_capability == cap:
+		return
+	if _bound_capability != null:
+		_bound_capability.changed.disconnect(_push_capability)
+	_bound_capability = cap
+	cap.changed.connect(_push_capability)
+
+
+func _push_capability() -> void:
+	if _slot >= 0 and is_instance_valid(_native):
+		_native.set_capability(_slot, PilotWire.native_capability(_bound_capability))
 
 
 ## The command of a native think from its output (`NATIVE_OUT_LEN` numbers from `base`: a batch's answer is read in

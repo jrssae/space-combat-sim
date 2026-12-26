@@ -68,6 +68,9 @@ var batched: bool = true:
 var _hardpoints: Hardpoints = Hardpoints.new()
 var _layout: ThrusterLayout = ThrusterLayout.new()
 var _model: FlightModel = null
+# What the ship flies by: `spec`, or its copy with the load aboard (`set_load`); and what it can do so loaded, once asked for.
+var _flown_spec: ShipSpec = null
+var _able: ShipCapability = null
 var _output: FlightOutput = FlightOutput.new()
 var _fuel: FuelTank = FuelTank.new()
 var _flight: FlightCommand = FlightCommand.new()
@@ -271,6 +274,38 @@ func applied_force() -> Vector3:
 	if _in_batch_row():
 		return _batch.out_vectors[_batch.row_of(batch_slot) * FlightBatch.OUT_VECTORS + FlightBatch.Out.FORCE]
 	return _applied_force
+
+
+## The ship's whole mass (kg) and inertia with what it carries, from now on: the body, both flight paths and `capability` follow.
+func set_load(total_kg: float, total_inertia: Vector3) -> void:
+	mass = total_kg
+	inertia = total_inertia
+	_fly_by(spec.loaded(total_kg, total_inertia))
+
+
+## `spec` with the mass and inertia the ship has now: what every plan of its flight reads.
+func flown_spec() -> ShipSpec:
+	return _flown_spec if _flown_spec != null else spec
+
+
+## What the ship can do with the load it has now. One object per ship, read again when the load changes: hold it, never change it.
+func capability() -> ShipCapability:
+	if _able == null:
+		_able = ShipCapability.from_spec(flown_spec(), _layout)
+	return _able
+
+
+# Flies by `flown` from now on; a build gives its model the spec itself.
+func _fly_by(flown: ShipSpec, built: bool = false) -> void:
+	if flown == _flown_spec and not built:
+		return
+	_flown_spec = flown
+	if _model != null:
+		_model.set_load(flown)
+	if _batch != null and is_instance_valid(_batch) and not built:
+		_batch.load_changed(self)
+	if _able != null:
+		_able.read(flown, _layout)
 
 
 ## Which path flew the last physics tick: `native` (the flight batch) or `gdscript` (the ship's own model).

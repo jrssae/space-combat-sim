@@ -125,7 +125,8 @@ static func _check(misses: Dictionary, worst: Dictionary, field: String, native:
 
 
 # The differential run for one ship type: returns the mismatch counts per field (empty when every sample matched).
-func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
+# With `load_kg` the ship takes that load on after both sides know it.
+func _differential(spec_path: String, fixture: String, seed: int, load_kg: float = 0.0) -> Dictionary:
 	var loaded: Array = _load(spec_path, fixture)
 	var spec: ShipSpec = loaded[0]
 	var layout: ThrusterLayout = loaded[1]
@@ -138,6 +139,10 @@ func _differential(spec_path: String, fixture: String, seed: int) -> Dictionary:
 	assert_gte(slot, 0, "a compute-only slot registers")
 	if slot < 0:
 		return {"no slot": 1}
+	if load_kg > 0.0:
+		spec = spec.loaded(spec.mass + load_kg, spec.inertia * 1.3)
+		model.set_load(spec)
+		step.set_load(slot, spec.mass, spec.inertia)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var scalars := PackedFloat64Array()
@@ -223,6 +228,14 @@ func test_starfury_matches_the_model_bit_for_bit_over_ten_thousand_samples() -> 
 func test_raider_matches_the_model_bit_for_bit_over_ten_thousand_samples() -> void:
 	var misses: Dictionary = _differential(RAIDER_SPEC, RAIDER_FIXTURE, 2)
 	assert_eq(misses, {}, "every field equal on every sample (the listing above names any that differ)")
+
+
+func test_a_ship_that_takes_on_a_load_matches_the_model_bit_for_bit() -> void:
+	var misses: Dictionary = _differential(RAIDER_SPEC, RAIDER_FIXTURE, 3, 21000.0)
+	assert_eq(misses, {}, "every field equal on every sample with the load aboard")
+	assert_eq((load(RAIDER_SPEC) as ShipSpec).loaded(1.0, Vector3.ONE).mass, 1.0)
+	var spec: ShipSpec = load(RAIDER_SPEC)
+	assert_same(spec.loaded(spec.mass, spec.inertia), spec, "with nothing aboard a ship is flown by its spec itself")
 
 
 func test_assist_state_is_per_slot_and_reset_clears_it() -> void:

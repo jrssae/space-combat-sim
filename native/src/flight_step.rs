@@ -209,6 +209,16 @@ impl ScsFlightStep {
         }
     }
 
+    /// The mass (kg) and body-frame inertia the ship of `slot` has from now on, its load counted; its thrust, its nozzles and
+    /// the assist state stay.
+    #[func]
+    fn set_load(&mut self, slot: i64, mass: f64, inertia: Vector3) {
+        if let Some(s) = self.slot_mut(slot) {
+            s.body.spec.mass = mass;
+            s.body.spec.inertia = inertia;
+        }
+    }
+
     /// Row flight (M5-T31): with `on`, the ship of `slot` (body `body_id`) flies its native pilot's row command with no
     /// gathered command whenever the core has that command and a row for the body; `assist_on` (the assist and not a
     /// hulk) and `drive` (`flight::Drive`) stand in for the gathered flags until set again. Off, it is flown only when gathered.

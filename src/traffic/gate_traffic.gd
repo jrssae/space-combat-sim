@@ -299,7 +299,7 @@ func _line_up(entry: Dictionary, ship: Node3D, local: Vector3) -> void:
 	if body == null or body.spec == null or driver == null:
 		return
 	if not entry.has("capability"):
-		entry["capability"] = ShipCapability.from_spec(body.spec, body.get_layout())
+		entry["capability"] = body.capability()
 		entry["driver"] = driver
 		if gate.collision_body != null:
 			body.add_collision_exception_with(gate.collision_body)  # on its lane: never against the gate's own arms

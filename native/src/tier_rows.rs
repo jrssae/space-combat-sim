@@ -298,6 +298,22 @@ impl ScsSimCore {
         true
     }
 
+    /// Flies a fighter's tier row as type `type_ix` from now on (its ship's load changed while it is parked). False when the
+    /// body is not in the tier or the type is not registered.
+    #[func]
+    fn tier_set_type(&mut self, body_id: i64, type_ix: i64) -> bool {
+        let Some(i) = self.tier.index_of(body_id) else {
+            return false;
+        };
+        match u32::try_from(type_ix) {
+            Ok(ix) if self.tier.kinds[i] == KIND_FIGHTER && (ix as usize) < self.tier_types.len() => {
+                self.tier.type_ix[i] = ix;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// A tier row's control: a capital's cruise velocity, a fighter's held command (`CMD_LEN` numbers and the trigger, as
     /// `row_command` gives them; empty for none), its assist state and whether its assist is on.
     #[func]

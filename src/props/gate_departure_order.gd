@@ -81,7 +81,7 @@ static func cannot_stop(distance_m: float, closing_mps: float, capability: ShipC
 static func capability_of(body: Node) -> ShipCapability:
 	var ship := body as Ship
 	if ship != null and ship.flown_body() == ship and ship.spec != null:
-		return ShipCapability.from_spec(ship.spec, ship.get_layout())
+		return ship.capability()
 	var capital := (ship.flown_body() if ship != null else body) as CapitalShip
 	if capital != null and capital.flight_spec != null and capital.layout != null:
 		return ShipCapability.from_spec(capital.flight_spec, capital.layout)

@@ -31,7 +31,6 @@ var retarget_in_s: float = 0.0
 ## A target the brain wanted that could not be selected: not retried until it wants another (0: none).
 var unselectable_id: int = 0
 
-var _capability: ShipCapability = null
 ## The mean of the ship's muzzles, ship-local (muzzles never move on the hull, so computed once).
 var _muzzle_local: Vector3 = Vector3.ZERO
 var _muzzle_known: bool = false
@@ -53,9 +52,7 @@ func perceive(tree: SceneTree, combatant: Combatant, world: WorldFrame, brain: P
 	p.self_id = combatant.targetable.get_instance_id() if combatant.targetable != null else 0
 	p.hull_fraction = combatant.damageable.hull.fraction() if combatant.damageable != null else 1.0
 	p.faction = combatant.faction
-	if _capability == null:
-		_capability = ShipCapability.from_spec(ship.spec, ship.get_layout())
-	p.capability = _capability
+	p.capability = ship.capability()
 	_ensure_muzzle(ship)
 	p.muzzle_offset = ship.global_basis * _muzzle_local
 	var weapon: WeaponSpec = combatant.cannon.weapon
@@ -105,9 +102,7 @@ func perceive_lite(combatant: Combatant, world: WorldFrame, scan: ContactScan, h
 	p.self_id = combatant.targetable.get_instance_id() if combatant.targetable != null else 0
 	p.hull_fraction = combatant.damageable.hull.fraction() if combatant.damageable != null else 1.0
 	p.faction = combatant.faction
-	if _capability == null:
-		_capability = ShipCapability.from_spec(ship.spec, ship.get_layout())
-	p.capability = _capability
+	p.capability = ship.capability()
 	_ensure_muzzle(ship)
 	p.muzzle_local = _muzzle_local
 	var weapon: WeaponSpec = combatant.cannon.weapon

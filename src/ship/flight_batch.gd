@@ -173,6 +173,13 @@ func flags_changed(ship: Ship) -> void:
 		_push_row_flight(ship)
 
 
+## A ship took on or let go of a load: the native step flies it by the mass and inertia it has now.
+func load_changed(ship: Ship) -> void:
+	if _step != null and _slots.has(ship):
+		var flown: ShipSpec = ship.flown_spec()
+		_step.set_load(_slots[ship], flown.mass, flown.inertia)
+
+
 ## A row ship took fresh commands (combat edges): it is gathered once, so they land as a gathered ship's do.
 func mark_gather(ship: Ship) -> void:
 	if _row_ships.has(ship) and not _marked.has(ship):
@@ -365,7 +372,7 @@ func _native() -> Object:
 func _register(ship: Ship) -> void:
 	if _step == null or _slots.has(ship):
 		return
-	var slot: int = register_slot(_step, ship.get_rid(), ship.spec, ship.get_layout())
+	var slot: int = register_slot(_step, ship.get_rid(), ship.flown_spec(), ship.get_layout())
 	if slot >= 0:
 		_slots[ship] = slot
 		if _by_slot.size() <= slot:

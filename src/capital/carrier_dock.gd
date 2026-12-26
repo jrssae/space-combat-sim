@@ -511,7 +511,7 @@ func _launch(index: int) -> void:
 	ship.add_collision_exception_with(body)
 	cradles.set_state(index, CarrierCradles.State.BUSY)
 	_held[ship.get_instance_id()] = {"ship": ship, "cradle": index, "returning": false, "flying": false,
-			"capability": ShipCapability.from_spec(ship.spec, ship.get_layout()), "tier_exempt": tier_exempt}
+			"capability": ship.capability(), "tier_exempt": tier_exempt}
 	_add_row(ship, PHASE_LAUNCH, index)
 
 
@@ -543,7 +543,7 @@ func _hold(ship: Ship, index: int, returning: bool) -> void:
 		if driver.combatant != null:
 			driver.combatant.apply_commands(FlightCommand.new(), CombatCommand.new())
 	_held[ship.get_instance_id()] = {"ship": ship, "cradle": index, "returning": returning, "flying": returning, "owns": owns,
-			"capability": ShipCapability.from_spec(ship.spec, ship.get_layout()), "tier_exempt": ship.tier_exempt}
+			"capability": ship.capability(), "tier_exempt": ship.tier_exempt}
 	_count_in_bay(index, 1)
 	ship.tier_exempt = true
 

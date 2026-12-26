@@ -2,10 +2,10 @@ class_name CargoPods
 extends Node3D
 ## A hull's removable cargo pods (M5-T16, D59, Q17: the Brakiri Bokmai). Built once with its ship from the hardpoints'
 ## `cargo_pods[]` mounts and the manifest's `pod` entry, pooled with it (D22): every mount has its pod's mesh and collision
-## shapes ready, and `set_count` mounts the first n of them. A mounted pod adds its mass, inertia and hit volumes to the ship
-## and switches LOD with the hull (the importer's mesh levels, and the far dot hides it with the hull). When the ship breaks
-## up, `debris_entries` hands the mounted pods to the debris as chunks of their own. Letting go of a pod in flight waits for
-## the tether of a later milestone.
+## shapes ready, and `set_count` mounts the first n of them. A mounted pod adds its mass, inertia and hit volumes to the ship,
+## which is flown by them from then on (`ShipBody.set_load`), and switches LOD with the hull (the importer's mesh levels, and
+## the far dot hides it with the hull). When the ship breaks up, `debris_entries` hands the mounted pods to the debris as
+## chunks of their own. Letting go of a pod in flight waits for the tether of a later milestone.
 
 const NODE_NAME: StringName = &"CargoPods"
 ## The most pods a hull carries (the Bokmai's three mounts).
@@ -76,6 +76,7 @@ func set_count(n: int) -> void:
 	_apply_mass()
 	_apply_hit_volumes()
 	if _ship.is_inside_tree():
+		TierDirector.load_changed(_ship)
 		ContactScan.touch(_ship)  # the core reads the hull's new bounding radius at its next sync
 
 
@@ -149,8 +150,7 @@ func _apply_mass() -> void:
 	for i: int in count:
 		var r: Vector3 = (_mounts[i]["position"] as Vector3) - com
 		inertia += pod_mass_kg * Vector3(r.y * r.y + r.z * r.z, r.x * r.x + r.z * r.z, r.x * r.x + r.y * r.y)
-	_ship.mass = spec.mass + pod_mass_kg * count
-	_ship.inertia = inertia
+	_ship.set_load(spec.mass + pod_mass_kg * count, inertia)
 
 
 # The hull's hit volumes follow the pods (the hull's health is kept).

@@ -9,7 +9,7 @@ Part of [World and long-term architecture](../world.md): civilian ships in the g
 data/factions.json               + narn, centauri, brakiri (hostile to raiders, neutral to everyone else; Q24)
 assets/ships/<civilian>.tres     a ShipSpec per hull: mass and inertia from its hardpoints, heavy and slow, no cannon
 src/game/ship_catalog.gd         the nine types, each its people's faction; civilian_types, is_civilian (the role), read from data/ships/catalogue.json (M10-T61)
-src/ship/cargo_pods.gd           CargoPods: the Bokmai's 0-3 pods (mass, inertia, Jolt shapes, hit volumes, far dot, debris)
+src/ship/cargo_pods.gd           CargoPods: the Bokmai's 0-3 pods (mass and inertia it is flown by, Jolt shapes, hit volumes, far dot, debris)
 native/src/rows.rs               the role column (ROLE_COMBAT, ROLE_CIVILIAN), fed from SimCore.set_civilian, kept in the tier
 native/src/civilian.rs           the civilian flight: kin, shelter, group, alarm; engine-free, tests in civilian/tests.rs
 native/src/brain_behaviours.rs   the retreat runs the civilian flight for a civilian row; Field marks the fleeing civilians

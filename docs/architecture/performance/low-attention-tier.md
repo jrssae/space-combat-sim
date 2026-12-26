@@ -29,7 +29,8 @@ src/capital/capital_body.gd      park_for_tier, unpark_from_tier: any capital; i
   cruise velocity, the command a fighter flies when the brains hold none for it, the assist's smoothed pod-yaw state, the hulk
   flag, a stagger ordinal and what the last beat left to apply (acceleration, angular acceleration, the speed ceiling). A
   fighter type is the flight kernel's `Body` (T10's maths: the same spec, nozzles and torque axes `ScsFlightStep` flies) plus the
-  centre of mass its nozzles turn it about; the director registers each `ShipSpec` once (`FlightBatch.type_arrays`).
+  centre of mass its nozzles turn it about; the director registers each `ShipSpec` once (`FlightBatch.type_arrays`),
+  a loaded hull's `flown_spec` as a type of its own (`tier_set_type` when a load changes out there).
 - **The integrator.** Inside every `sync_in`, before the bodies are read, the core steps the tier for the current tick, so a
   tier row in the scan leads the body rows by one tick's motion (a demotion shows two ticks' motion in one scan step, a
   promotion the same pose twice; the steps per tick stay exact, and `test_tier_handover` checks the scan stays within that

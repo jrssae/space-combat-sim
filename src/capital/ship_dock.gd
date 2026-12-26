@@ -300,8 +300,8 @@ func start(craft: Ship, port: int = -1, is_player: bool = false, why: StringName
 		index = rules.place_wanted(craft.spec.asset_id, has_lock, local)
 	var entry: Dictionary = {
 		"visit": DockVisit.new(_label(craft), is_player, why), "craft": craft, "port": index, "lock": lock,
-		"mate": Transform3D.IDENTITY, "capability": ShipCapability.from_spec(craft.spec, craft.get_layout()),
-		"cautious": ShipDockRules.cautious(ShipCapability.from_spec(craft.spec, craft.get_layout()), options),
+		"mate": Transform3D.IDENTITY, "capability": craft.capability(),
+		"cautious": ShipDockRules.cautious(ShipCapability.from_spec(craft.flown_spec(), craft.get_layout()), options),
 		"way": null, "driver": _driver_of(craft), "tier_exempt": craft.tier_exempt, "assist": craft.assist_on,
 		"excepted": false, "waiting": false, "named": port >= 0,
 		"berth": false, "fold": null, "passing": false, "turned_back": false,

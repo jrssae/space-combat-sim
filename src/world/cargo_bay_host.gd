@@ -203,7 +203,7 @@ func start_player() -> String:
 		return why
 	var s: Station = station()
 	_ship = services.ship
-	_capability = ShipCapability.from_spec(_ship.spec, _ship.get_layout())
+	_capability = _ship.capability()
 	_assist_was = _ship.assist_on
 	_ship.assist_on = true
 	visit = CargoVisit.new(not is_loaded(), hold_s())  # the ship's cargo state picks the work: a loaded ship unloads

@@ -159,7 +159,7 @@ func begin_departure(body: RigidBody3D, vortex: JumpVortex, on_through: Callable
 				p.speed_mps = minf(p.speed_mps, ahead.speed_mps)
 	var ship := body as Ship
 	if p.driver != null and ship != null and ship.spec != null:
-		p.capability = ShipCapability.from_spec(ship.spec, ship.get_layout())
+		p.capability = ship.capability()
 	if p.hull != null:
 		var ring: float = VortexTransit.ring_scale(vortex.fit, p.lateral_radius_m)
 		p.end_m = p.hull.deepest_m(VortexShape.whole(vortex.fit), ring, _astern(p), p.lateral.length() * ring if p.closes_in else 0.0)

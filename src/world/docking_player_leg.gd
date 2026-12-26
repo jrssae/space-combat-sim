@@ -64,7 +64,7 @@ func _listed(why: StringName) -> Dictionary:
 	var entry: Dictionary = _passage.new_entry(visit, _services.combatant)
 	entry["assist"] = ship.assist_on
 	ship.assist_on = true
-	_capability = ShipCapability.from_spec(ship.spec, ship.get_layout())
+	_capability = ship.capability()
 	_passage.entries.append(entry)
 	return entry
 
