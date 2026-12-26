@@ -92,13 +92,25 @@ func opens_by_order() -> bool:
 func waits_for() -> StringName:
 	if not _ordered_open or not is_shut():
 		return &""
-	return _holders.keys()[0] if not _holders.is_empty() else &"" if _lies_still() else MOVING
+	return _holders.keys()[0] if not _holders.is_empty() else &"" if lies_still() else MOVING
 
 
 ## Such parts as the pilot sees them: `ordered` open, how far `open` (0 to 1), whether they are open or on their way (`opens`), and what
 ## they wait for (`waits`); {} for a hull whose parts do not go by order.
 func hold_state() -> Dictionary:
 	return {"ordered": _ordered_open, "open": 1.0 - parts[0].closed_share(), "opens": not is_shut(), "waits": waits_for()} if _built_shut else {}
+
+
+## The room in the hold, for a mission: how far it stands `open` (0 to 1), whether it is `ordered` so, the middle `at` (World frame) of the
+## ball of `radius_m` in it that touches nothing while it is open, and `way_in_m`, the widest rock that gets in; {} for a hull without.
+func hold_room() -> Dictionary:
+	var room: Variant = (CapitalData.table("poses").get("holds", {}) as Dictionary).get(String(_ship.type_id))
+	if not _built_shut or not room is Dictionary:
+		return {}
+	var c: Array = room["center"]
+	var at: Vector3 = TierDirector.flying_position(_ship) + TierDirector.flying_basis(_ship) * Vector3(float(c[0]), float(c[1]), float(c[2]))
+	return {"open": 1.0 - parts[0].closed_share(), "ordered": _ordered_open, "at": at, "radius_m": float(room["radius_m"]),
+			"way_in_m": float(room["way_in_m"])}
 
 
 ## Whether they are closed or closing.
@@ -140,7 +152,7 @@ func describe() -> String:
 	var stands: String = ("closed" if is_shut() else "open") if is_settled() else "%s, %.0f %% closed" % ["closing" if is_shut() else "opening", 100.0 * share]
 	var why: PackedStringArray = PackedStringArray(_holders.keys())
 	if _ordered_open:
-		why.append("ordered open" if _holders.is_empty() and (not is_shut() or _lies_still()) else "ordered open, waits")
+		why.append("ordered open" if _holders.is_empty() and (not is_shut() or lies_still()) else "ordered open, waits")
 	return "%d parts %s%s" % [parts.size(), stands, "" if why.is_empty() else " (%s)" % ", ".join(why)]
 
 
@@ -153,10 +165,11 @@ func _set_holder(who: StringName, on: bool) -> void:
 
 # Whether nothing keeps them closed; a ship that opens by order lies still first.
 func _may_open() -> bool:
-	return _holders.is_empty() and (not _built_shut or _ordered_open and (not is_shut() or _lies_still()))
+	return _holders.is_empty() and (not _built_shut or _ordered_open and (not is_shut() or lies_still()))
 
 
-func _lies_still() -> bool:
+## Whether the ship is slow enough against its frame to open.
+func lies_still() -> bool:
 	return (TierDirector.flying_velocity(_ship) - _rest()).length() < _still_mps
 
 

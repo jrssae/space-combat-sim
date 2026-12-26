@@ -154,9 +154,10 @@
   "alone_calm_s": 10.0
  },
  "poses": {
-  "_doc": "A capital's parts with two poses (CapitalPoses): open, and closed while it fights or a craft docks with it. calm_s: how long after the last sign of a fight they open again, s. still_mps: a ship that flies closed (a mining ship) opens, when ordered to, once it is slower than this, m/s.",
+  "_doc": "A capital's parts with two poses (CapitalPoses): open, and closed while it fights or a craft docks with it. calm_s: how long after the last sign of a fight they open again, s. still_mps: a ship that flies closed (a mining ship) opens, when ordered to, once it is slower than this, m/s. holds: the room in such a hold for what it takes in while it stands open: a ball about center (body frame, m) of radius_m that touches nothing, and way_in_m, the widest rock that comes in between the pins.",
   "calm_s": 10.0,
-  "still_mps": 2.0
+  "still_mps": 2.0,
+  "holds": {"ea_mining_transport": {"center": [0.0, -2.24, -112.8], "radius_m": 90.0, "way_in_m": 75.0}}
  },
  "jump_collapser": {
   "_doc": "The ball of energy the big Shadow hulls fire into an enemy's jump point or gate vortex (JumpCollapser): fired within range_m of the mouth, after charge_s of growing, at speed_mps; the ship needs recharge_s from the moment the ball leaves it before it can fire again; the vortex collapses fuse_s after the hit, and a gate is out of action for gate_out_s. What it destroys is thrown outward at throw_mps. The skin's veins fade over vein_fade_s once the ball is away. ball_radius_m: its bright core.",

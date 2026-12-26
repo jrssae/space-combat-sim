@@ -468,6 +468,16 @@ func hull_fraction(actor: String) -> float:
 	return life.share if life != null else 0.0
 
 
+## The hold of the mining ship `actor` (`CapitalPoses.hold_room`), its middle a place in the universe; {} for a ship with none.
+func hold_of(actor: String) -> Dictionary:
+	var node: Node3D = _node_of(MissionWorld.key(actor))
+	var cap := ((node as Ship).flown_body() if node is Ship else node) as CapitalShip
+	var room: Dictionary = cap.poses.hold_room() if cap != null and cap.poses != null else {}
+	if not room.is_empty():
+		room["at"] = cap.world.to_universe(room["at"])
+	return room
+
+
 ## The `Targetable` id of the actor `actor` (its radar contact), or 0 when it is not in play or has no marker (M5-T25).
 func target_id(actor: String) -> int:
 	var node: Node3D = _node_of(MissionWorld.key(actor))

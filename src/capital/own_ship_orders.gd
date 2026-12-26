@@ -272,6 +272,24 @@ func order_hold(ship: CapitalShip, open: bool) -> bool:
 	return true
 
 
+## The fire button in an unarmed ship whose hold goes by order: it opens the hold, or shuts it. False in any other ship.
+func fire_hold() -> bool:
+	var ship: CapitalShip = flown()
+	return _fires_hold(ship) and order_hold(ship, not ship.poses.is_ordered_open())
+
+
+## What that button does now, while the ship lies still or its hold is not shut; "" for nothing worth a line.
+func hold_prompt() -> String:
+	var ship: CapitalShip = flown()
+	if not _fires_hold(ship) or ship.is_hulk() or not (ship.poses.is_ordered_open() or ship.poses.lies_still()):
+		return ""
+	return "%s: %s THE HOLD" % [BindingNames.of_action(InputAdapter.FIRE), "SHUT" if ship.poses.is_ordered_open() else "OPEN"]
+
+
+static func _fires_hold(ship: CapitalShip) -> bool:
+	return ship != null and ship.poses != null and ship.poses.opens_by_order() and (ship.pilot as FlownCapital).weapons.modes.is_empty()
+
+
 ## A respawn: the ship is as new, its orders and its jump point gone; the mines it laid stay as they are.
 func forget() -> void:
 	_status_at_s = -INF

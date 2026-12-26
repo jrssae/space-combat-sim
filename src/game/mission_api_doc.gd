@@ -25,7 +25,7 @@ const GROUPS: Array[Dictionary] = [
 	{"title": "Station", "verbs": ["launch_from", "launch_squadron", "tour", "traffic", "scramble", "raid_station",
 			"own_dock_offer"]},
 	{"title": "Capitals", "verbs": ["set_capital_orders"]},
-	{"title": "Queries", "verbs": ["time_s", "alive", "objective_state", "filled", "fact", "player_target", "noted"]},
+	{"title": "Queries", "verbs": ["time_s", "alive", "objective_state", "filled", "fact", "hold_of", "player_target", "noted"]},
 	{"title": "Bookkeeping", "verbs": ["when", "note", "checkpoint", "debrief_line", "award_rank"]},
 ]
 

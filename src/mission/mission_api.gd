@@ -212,6 +212,12 @@ func gather(names: Array, at: UniversePos, spacing_m: float = 150.0) -> void:
 	_verbs.gather(names, at, spacing_m, _seq.skipping)
 
 
+## The hold of the mining ship `ship_name`: `{open (0 shut to 1), ordered, at (UniversePos), radius_m, way_in_m}`, a ball about `at` that
+## is clear while it stands open and the widest rock that gets in; {} for a ship with none or out of play.
+func hold_of(ship_name: String) -> Dictionary:
+	return stage.hold_of(ship_name) if stage != null else {}
+
+
 ## A number the game counts about the run (`MissionFacts.NAMES`), as of the last tick.
 func fact(fact_name: StringName) -> float:
 	return world.fact(fact_name)

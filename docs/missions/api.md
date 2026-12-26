@@ -75,6 +75,7 @@ verb that takes sim time. `m.needs_station = false` lets Babylon 5 fall without 
 - `m.objective_state(id: StringName) -> StringName`: The state of objective `id`: `hidden`, `active`, `done` or `failed` (`&""` for an id with no objective).
 - `m.filled(text: String) -> String`: `text` with the scenario's placeholders filled in ("{civilian}" becomes the drawn ship's name).
 - `m.fact(fact_name: StringName) -> float`: A number the game counts about the run (`MissionFacts.NAMES`), as of the last tick.
+- `m.hold_of(ship_name: String) -> Dictionary`: The hold of the mining ship `ship_name`: `{open (0 shut to 1), ordered, at (UniversePos), radius_m, way_in_m}`, a ball about `at` that is clear while it stands open and the widest rock that gets in; {} for a ship with none or out of play.
 - `m.player_target() -> String`: The name of the player's selected target ("" for none, or without a stage).
 - `m.noted(key: StringName, fallback: Variant = null) -> Variant`: Reads back a fact `note` kept, or `fallback` when there is none.
 
