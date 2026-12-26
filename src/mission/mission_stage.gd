@@ -458,13 +458,14 @@ func local_position(actor: String) -> Variant:
 	return node.global_position if node != null else null
 
 
-## The ship `actor`'s hull, 0..1, for the HUD's bar (M7-T54); 0 once it is lost or out of play.
+## How far the ship `actor` is from being lost (`ShipLife`), 0..1, for the HUD's bar (M7-T54); 0 once it is lost or out of play.
 func hull_fraction(actor: String) -> float:
 	var k: String = MissionWorld.key(actor)
 	var c := _actors.get(k) as Combatant
 	if c == null or _node_of(k) == null:
 		return 0.0
-	return c.damageable.hull.fraction()
+	var life: ShipLife = ShipLife.of(c.ship.flown_body())
+	return life.share if life != null else 0.0
 
 
 ## The `Targetable` id of the actor `actor` (its radar contact), or 0 when it is not in play or has no marker (M5-T25).

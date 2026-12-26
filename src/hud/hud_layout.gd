@@ -234,6 +234,8 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 	f.target_lock_note = "  ".join(Array([HudLockNote.ARC[input.gun_bears], input.target_lock_note]).filter(func(part: String) -> bool: return not part.is_empty())) \
 			if f.target_locked else ""
 	f.target_hull = t.hull_fraction
+	f.target_hull_word = ShipLife.word_of(t.hull_part)
+	f.target_hull_word_color = hull_color(t.hull_fraction)
 	f.target_healable = clampf(input.target_healable, 0.0, 1.0)
 	f.target_relation = Factions.relation(input.faction, t.faction)
 	f.target_color = TargetCategories.color_for(f.target_relation, t.role)  # its category's: a civilian is not an ally (M7-T56)
@@ -244,6 +246,7 @@ static func _target(input: HudInput, f: HudFrame) -> void:
 		f.target_name = TargetMenu.UNKNOWN_LABEL
 		f.target_iff = ""
 		f.target_hull = -1.0
+		f.target_hull_word = ""
 		f.target_relation = Factions.Relation.NEUTRAL
 		f.target_color = TargetCategories.COLORS[TargetCategories.Category.UNKNOWN]
 		f.target_nav = false
@@ -347,6 +350,7 @@ static func _waypoint(input: HudInput, f: HudFrame) -> void:
 static func _gauges(input: HudInput, f: HudFrame) -> void:
 	f.hull_fraction = clampf(input.hull_fraction, 0.0, 1.0)
 	f.hull_color = hull_color(f.hull_fraction)
+	f.hull_word = ShipLife.word_of(input.hull_part)
 	f.hull_healable = clampf(input.hull_healable, 0.0, 1.0)
 	f.god = input.god
 	f.own_stealth = HudLockNote.OWN[input.own_spotted]

@@ -14,8 +14,10 @@ var display_name: String = ""
 var faction: StringName = &"neutral"
 var position: Vector3 = Vector3.ZERO
 var velocity: Vector3 = Vector3.ZERO
-## Hull 0..1 of the target, or -1 when it has no hull (a buoy): the HUD's hull bar (M2-T08).
+## How far the target is from being lost, 0..1 (`ShipLife`: its hull's, for any ship without sections), or -1 when it has no hull:
+## the HUD's hull bar (M2-T08). `hull_part` is the kind of section that sets it, "" while the hull does.
 var hull_fraction: float = -1.0
+var hull_part: String = ""
 ## Radius of a sphere around the target that holds it (its `Damageable`'s), metres; 0 when unknown. Sizes the HUD's target box.
 var bounding_radius: float = 0.0
 ## Damage by main component, 0..1 per zone of `damage_layout` (empty without zones): the HUD's target silhouette.

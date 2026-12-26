@@ -47,7 +47,7 @@ data/capitals/capitals.json          `healing`: hulls and their rates, quiet tim
     its cradles, and it launches as in any fight once it is clear of its funnel. Those lost or left behind stay gone.
 - **Try it** on any hull: `recovery on`, `recovery heal 60`.
 - **On the HUD.** The hull bars of the pilot's ship and of the target (its box and the cockpit's panel) have a pale part past the fill: what will heal by itself
-(`HudFeed.healable_share`). Both wireframes, the target's and the pilot's own, pulse in each section that heals now (`CapitalSection.healing_until`), between its damage
+(`ShipLife.healable`). Both wireframes, the target's and the pilot's own, pulse in each section that heals now (`CapitalSection.healing_until`), between its damage
 color and an unhurt one's, over 1.5 s in eight steps (`WireDamage.pulsed`): each step draws the wireframe once, and only while something heals. An unknown contact shows neither.
 
 **Tests.** Rust `damage_store::tests::healing`, `fights::tests`, `capital_brain::tests::withdraw`; GUT `test_capital_healing` (the rule on the store and its

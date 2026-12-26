@@ -17,8 +17,9 @@ var closing_mps: float = 0.0
 var angle_off_deg: float = 0.0
 ## Target velocity, World frame (the HUD's lead reticle).
 var velocity: Vector3 = Vector3.ZERO
-## Target hull 0..1, or -1 without a hull; and the radius of a sphere holding it (metres, 0 = unknown).
+## The hull bar's share and the part that sets it, as in `TargetInfo`; and the radius of a sphere holding it (metres, 0 = unknown).
 var hull_fraction: float = -1.0
+var hull_part: String = ""
 var bounding_radius: float = 0.0
 ## Damage by main component, as in `TargetInfo`.
 var damage_layout: DamageZones.Layout = DamageZones.Layout.NONE

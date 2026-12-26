@@ -150,7 +150,8 @@ func is_active() -> bool:
 	return parent != null and parent.can_process() and not (parent is Ship and (parent as Ship).inside_station) and not VortexCover.hides(parent)
 
 
-## Hull 0..1 of the owner (its `Damageable` sibling), or -1 when it has none (a buoy).
+## The hull points left of the owner, 0..1 (its `Damageable` sibling), or -1 when it has none (a buoy). What the pilot reads is
+## `ShipLife`.
 func get_hull_fraction() -> float:
 	var damageable: Damageable = _owner_hull()
 	return damageable.hull.fraction() if damageable != null else -1.0
@@ -236,9 +237,20 @@ func to_target_info() -> TargetInfo:
 	info.disabled = StoppedShips.cannot_move(get_parent())
 	info.interaction_kind = interaction.kind if interaction != null else &""
 	if damageable != null:
+		var parent: Node = get_parent()
+		if parent is CapitalShip or parent is Station:
+			note_life(info, parent)
 		info.damage_layout = damageable.zones.layout
 		info.damage_zones = damageable.zone_severities()
 	return info
+
+
+## Puts how near `ship`, one with sections, is to being lost on `info`.
+static func note_life(info: TargetInfo, ship: Node) -> void:
+	var life: ShipLife = ShipLife.of(ship)
+	if life != null:
+		info.hull_fraction = life.share
+		info.hull_part = life.part
 
 
 # The owner's hull (`Damageable.of(parent)`), found once while in the tree: the player's candidate list asks for it for

@@ -285,6 +285,10 @@ Read [15.15 Seams M2 leaves for later](architecture/combat/as-built-and-later.md
 
 Read [15.16 Post-M2 additions](architecture/combat/as-built-and-later.md) — section 15.16.
 
+### 15.17 What the HUD tells you in a fight
+
+Read [15.17 What the HUD tells you in a fight](architecture/combat/fight-readouts.md) — section 15.17.
+
 ### 16. AI pilots and wingmen (M3)
 
 Read [16. AI pilots and wingmen (M3)](architecture/ai.md) — section 16.

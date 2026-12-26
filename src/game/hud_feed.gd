@@ -204,8 +204,11 @@ func build_hud_input() -> HudInput:
 	input.weapon_speed_mps = cannon.weapon.aim_speed_mps()
 	input.weapon_lifetime_s = cannon.weapon.aim_lifetime_s()
 	input.faction = combatant.faction
-	input.hull_fraction = combatant.damageable.hull.fraction()
-	input.hull_healable = healable_share(ship.flown_body())
+	var life: ShipLife = ShipLife.of(ship.flown_body())
+	if life != null:
+		input.hull_fraction = life.share
+		input.hull_part = life.part
+		input.hull_healable = life.healable
 	input.own_spotted = Stealth.spotted(ship.flown_body().get_instance_id())
 	input.damage_layout = combatant.damageable.zones.layout
 	input.damage_zones = combatant.damageable.zone_severities()
@@ -281,15 +284,6 @@ func build_hud_input() -> HudInput:
 	return input
 
 
-## The share of `body`'s whole hull that will heal by itself, 0..1.
-static func healable_share(body: Node) -> float:
-	var damageable: Damageable = Damageable.of(body)
-	if damageable == null or damageable.hull.max_hp <= 0.0:
-		return 0.0
-	var cap := body as CapitalShip
-	return (cap.damage.healable() if cap != null and cap.damage != null else damageable.hull.healable()) / damageable.hull.max_hp
-
-
 # The target's lock and what of its hull will heal, and the damage wireframes: the flown hull's, and the target's (an unidentified
 # one's outline only, Q181).
 func _feed_target(input: HudInput, ship: Ship) -> void:
@@ -299,7 +293,8 @@ func _feed_target(input: HudInput, ship: Ship) -> void:
 	if input.target != null:
 		input.target.lock = _lock_note.shown(input.target.id, input.target.lock, SimClock.now())
 		input.target_lock_note = HudLockNote.giver_text(input.target.lock, ship.flown_body().get_instance_id())
-		input.target_healable = healable_share(body) if not input.target_unknown else 0.0
+		var life: ShipLife = ShipLife.of(body) if not input.target_unknown else null
+		input.target_healable = life.healable if life != null else 0.0
 	var wires: HudWires = _services.hud.wires if _services.hud != null else null
 	if wires == null:
 		return

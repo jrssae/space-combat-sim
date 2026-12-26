@@ -541,7 +541,8 @@ func _sim() -> SimCore:
 func _update_warning(delta: float) -> void:
 	if player == null or not is_instance_valid(player.ship):
 		return
-	var fraction: float = player.damageable.hull.fraction()
+	var life: ShipLife = ShipLife.of(player.ship.flown_body())
+	var fraction: float = life.share if life != null else 1.0
 	if fraction >= WARNING_HULL or player.damageable.hull.destroyed:
 		_warn_in_s = 0.0
 		return

@@ -116,7 +116,7 @@ static func contact(info: TargetInfo, own_position: Vector3, own_velocity: Vecto
 		out.hull_id = asset_id
 		if out.kind == Kind.SHIP and bool(facts.get("attacking_you", false)):
 			out.flag = FLAG_ATTACKING
-	var values: Dictionary = {"hull": info.hull_fraction, "range": readout.range_m, "closing": readout.closing_mps,
+	var values: Dictionary = {"hull": info.hull_fraction, "hull_part": info.hull_part, "range": readout.range_m, "closing": readout.closing_mps,
 			"locked": bool(facts.get("locked", true)), "cargo_pods": int(facts.get("cargo_pods", -1)), "cargo_mounts": int(facts.get("cargo_mounts", 0))}
 	out._fill(values)
 	return out
@@ -185,7 +185,8 @@ static func _row(field: StringName, values: Dictionary) -> Dictionary:
 			if fraction < 0.0:
 				return {}
 			fraction = clampf(fraction, 0.0, 1.0)
-			return {"field": field, "label": "HULL", "value": "%d %%" % roundi(fraction * 100.0), "bar": fraction,
+			var word: String = ShipLife.word_of(str(values.get("hull_part", "")))
+			return {"field": field, "label": word if not word.is_empty() else "HULL", "value": "%d %%" % roundi(fraction * 100.0), "bar": fraction,
 					"color": HudLayout.hull_color(fraction)}
 		&"range":
 			return {"field": field, "label": "RANGE", "value": TargetMenu.range_text(float(values.get("range", 0.0)))}

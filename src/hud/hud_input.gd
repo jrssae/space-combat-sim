@@ -48,8 +48,10 @@ var has_sight_point: bool = false
 var sight_point: Vector3 = Vector3.ZERO
 var faction: StringName = Factions.EARTH_ALLIANCE
 
-## Gauges, 0..1 (fuel is 1 and `fuel_unlimited` true while the tank is never drawn down).
+## Gauges, 0..1 (fuel is 1 and `fuel_unlimited` true while the tank is never drawn down). The hull bar is how far the ship is from
+## being lost (`ShipLife`), and `hull_part` the kind of section that sets it, "" while the hull does.
 var hull_fraction: float = 1.0
+var hull_part: String = ""
 ## The share of the hull that will heal by itself, on top of `hull_fraction` (0: nothing).
 var hull_healable: float = 0.0
 ## Whether the player's own stealth, if the ship has any, still hides it.

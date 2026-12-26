@@ -37,6 +37,8 @@ func _hud_input(view: Vector2, cockpit: bool) -> HudInput:
 	input.altitude_body = "EPSILON III"
 	input.damage_layout = DamageZones.Layout.X_FIGHTER
 	input.damage_zones = PackedFloat32Array([0.0, 0.5, 0.0, 0.0, 1.0])
+	input.hull_fraction = 0.3
+	input.hull_part = "magazine"
 	input.fuel_unlimited = false
 	input.fuel_fraction = 0.6
 	input.fire_mode = "alternating"
@@ -60,6 +62,8 @@ func _target() -> TargetReadout:
 	target.range_m = 12345.0
 	target.closing_mps = -1234.0
 	target.hull_fraction = 0.5
+	target.hull_part = "magazine"
+	target.subsystem = {"key": "missiles", "label": "MISSILE BATTERIES", "part": "mount:launcher_12", "total": 12, "state": "damaged", "fraction": 0.5, "works": true}
 	target.faction = Factions.RAIDERS
 	target.damage_layout = DamageZones.Layout.DELTA
 	target.damage_zones = PackedFloat32Array([0.0, 1.0, 0.0])
@@ -112,6 +116,8 @@ func _clashes(boxes: Array[Dictionary], gauges: Dictionary, surface: HudSurface)
 			if a.intersects((boxes[j]["rect"] as Rect2).grow(-0.5)):
 				found.append("%s | %s" % [boxes[i]["text"], boxes[j]["text"]])
 		for name: String in gauges:
+			if name == "hull bar" and boxes[i]["text"] == "MAGAZINE" and (gauges[name] as Rect2).encloses(a):
+				continue  # the part that sets the bar is named inside it
 			if a.intersects((gauges[name] as Rect2).grow(-0.5)):
 				found.append("%s | %s" % [boxes[i]["text"], name])
 	return found
