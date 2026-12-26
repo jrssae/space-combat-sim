@@ -5,6 +5,7 @@ use godot::builtin::Vector3;
 use crate::brain_maths::{self, Capability, FlightCmd};
 use crate::kernels::pilot;
 use crate::rows::Rows;
+use crate::stopping::turn_time;
 use crate::surface;
 use crate::v3::{RIGHT, UP, add, clampf, cross, dist_sq, distance, dot, length, normalized, scale, sub};
 
@@ -192,19 +193,6 @@ pub(super) fn stop_speed(cap: &Capability, room: f64) -> f64 {
 pub(super) fn stop_terms(cap: &Capability) -> (f64, f64) {
     let a = STOP_SHARE * cap.a_main.max(cap.a_retro).max(0.01);
     (a, turn_time(cap, std::f64::consts::PI) + STOP_SETTLE_S)
-}
-
-/// How long the nose takes to come round by `angle` rad from rest to rest: up to its turn rate and down again, s.
-pub(super) fn turn_time(cap: &Capability, angle: f64) -> f64 {
-    let rate = f64::from(cap.rate_max.x.min(cap.rate_max.y)).max(0.01);
-    let alpha = f64::from(cap.alpha_max.x.min(cap.alpha_max.y));
-    if alpha <= 0.0 {
-        angle / rate
-    } else if rate * rate / alpha <= angle {
-        angle / rate + rate / alpha
-    } else {
-        2.0 * (angle / alpha).sqrt()
-    }
 }
 
 // `v` with its closing speed on every big hull larger than the ship (a station, a capital) cut to what the ship's own

@@ -10,6 +10,7 @@ use godot::builtin::{Basis, Vector3};
 use crate::brain_maths::{self, Capability, FlightCmd};
 use crate::kernels::pilot;
 use crate::rows::Rows;
+use crate::stopping;
 use crate::v3::{
     add, col_c, cross, deg_to_rad, div_s, dot, length, length_squared, limit_length, neg, normalized, scale, sub, xform,
     xform_inv, BACK,
@@ -469,15 +470,51 @@ fn hold_clear(
 ) -> FlightCmd {
     let to = sub(at, position);
     let dist = f64::from(length(to));
-    let speed = APPROACH_MPS.min(stop_speed_mps(dist, cap) * PLAN_MARGIN);
+    let mut speed = APPROACH_MPS.min(stop_speed_mps(dist, cap) * PLAN_MARGIN);
+    let braking = braking_nose(velocity, basis, to, cap);
+    if let Braking::About(mps) = braking {
+        speed = speed.min(mps);
+    }
     let v_des = if dist > 1e-3 { scale(div_s(to, dist as f32), speed as f32) } else { Vector3::ZERO };
     let v_des = clear(v_des);
     let mut cmd = fly(velocity, v_des, basis, cap, v_des, true);
-    let near = dist <= HOLD_FACE_M;
+    match braking {
+        Braking::About(_) => cmd.rot = brain_maths::face(basis, neg(velocity), cap.rate_max, brain_maths::K_FACE),
+        Braking::NoseFirst => cmd.rot = brain_maths::face(basis, to, cap.rate_max, brain_maths::K_FACE),
+        Braking::Free => {}
+    }
+    let near = dist <= HOLD_FACE_M && !matches!(braking, Braking::About(_));
     if near && length_squared(facing) > 1e-12 && f64::from(length(sub(Vector3::ZERO, velocity))) <= FACE_DV_MPS {
         cmd.rot = brain_maths::face(basis, facing, cap.rate_max, brain_maths::K_FACE);
     }
     cmd
+}
+
+// How a ship on its way to a point it is to stop at holds its nose (`stopping`).
+enum Braking {
+    // Its tail on the way, no faster than this, m/s.
+    About(f64),
+    // On the way: turning about would only take it farther.
+    NoseFirst,
+    // Wherever the change of velocity it wants asks for.
+    Free,
+}
+
+// `to`: from the ship to its point. One that does not fly toward it yet is free.
+fn braking_nose(velocity: Vector3, basis: &Basis, to: Vector3, cap: &Capability) -> Braking {
+    let (mps, room) = (f64::from(length(velocity)), f64::from(length(to)));
+    if mps < 1.0 || f64::from(dot(velocity, to)) < std::f64::consts::FRAC_1_SQRT_2 * mps * room {
+        return Braking::Free;
+    }
+    let off_course = angle_between(neg(col_c(basis)), velocity);
+    let (nose_first, about) = stopping::ways_to_stop_m(cap, mps, off_course);
+    if stopping::brakes_about(cap, room, mps, off_course) {
+        Braking::About(stopping::about_mps(cap, room, off_course))
+    } else if nose_first <= about {
+        Braking::NoseFirst
+    } else {
+        Braking::Free
+    }
 }
 
 /// What the traffic control told one AI ship (`TrafficControl`, packed by `LaneOrders`): hold at a waiting point, or run

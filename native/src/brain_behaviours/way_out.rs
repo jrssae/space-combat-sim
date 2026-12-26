@@ -10,11 +10,11 @@ use godot::builtin::Vector3;
 
 use crate::brain_maths::Capability;
 use crate::rows::Rows;
+use crate::stopping::turn_time;
 use crate::surface;
 use crate::v3::{add, col_c, div_s, dot, length, rotated, scale, sub, xform_inv};
 
 use super::Ship;
-use super::steer::turn_time;
 use super::sweep::Turn;
 use super::tick::Percept;
 
