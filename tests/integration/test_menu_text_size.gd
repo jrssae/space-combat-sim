@@ -216,6 +216,22 @@ func test_the_pause_menu_and_the_debrief_show_all_their_text() -> void:
 	_report()
 
 
+func test_a_ships_text_keeps_the_size_that_was_set_in_full_hd_and_most_of_it_in_a_small_window() -> void:
+	Settings.set_value(MenuText.SETTING, 24)
+	for window: Vector2 in WINDOWS:
+		var frame: MenuFrame = (load("res://src/frontend/menu_frame.tscn") as PackedScene).instantiate() as MenuFrame
+		add_child_autofree(frame)
+		_place(frame, window)
+		var page := FreeFlightSelect.new()
+		page.setup_free_flight()
+		frame.set_root(page)
+		var list: ShipListScreen = page.open_ship_list()
+		for ship: StringName in list.model.ships():
+			list.button_of(ship).grab_focus()
+			await wait_process_frames(3)
+			assert_gte(frame.objectives_panel().text_px(), 24 if window == WINDOWS[1] else 19, "%s's text in %s" % [ship, window])
+
+
 # --- The setting ------------------------------------------------------------------------------------------------------
 
 

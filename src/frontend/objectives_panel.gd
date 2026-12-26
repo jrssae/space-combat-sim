@@ -28,7 +28,7 @@ var _rule: HSeparator = null
 var _fit: bool = false
 var _max_height: float = 0.0
 var _fitting: bool = false
-var _text_px: int = 0  # the body size of the lines where the menus' own does not fit, 0 while it does
+var _text_px: int = 0  # the body size the lines are set in
 var _sized_for: Array = []  # what `_text_px` was found for, and the height the text had then
 
 
@@ -46,6 +46,7 @@ func _ready() -> void:
 	_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lines.add_theme_constant_override(&"separation", LINE_SEPARATION)
 	_scroll.add_child(_lines)
+	_set_text(MenuText.body_px())
 	_lines.minimum_size_changed.connect(_refit)
 	_lines.sort_children.connect(_refit)  # new lines have their width now
 	_scroll.resized.connect(_refit)
@@ -92,6 +93,7 @@ func _fit_text() -> void:
 	if _sized_for == [room, _lines.size.x, px, _least_height()]:
 		return
 	_set_text(px)
+	_measure_again()
 	if room > 0.0 and _least_height() > room:
 		var fits: int = MIN_TEXT_PX
 		while px - fits > 1:  # `px` is too large, `fits` is not (or is the least there is)
@@ -115,10 +117,16 @@ func _least_height() -> float:
 
 
 func _set_text(px: int) -> void:
-	var own: int = 0 if px == MenuText.body_px() else px
-	if own != _text_px:
-		_text_px = own
-		_lines.theme = MenuText.sizes(own) if own > 0 else null
+	if px != _text_px:
+		_text_px = px
+		_lines.theme = MenuText.sizes(px)
+		_measure_again()
+
+
+# A label answers with its height from before its last change of width or type size until it is told to measure again.
+func _measure_again() -> void:
+	for label: Node in _lines.find_children("*", "Label", true, false):
+		(label as Label).update_minimum_size()
 
 
 # Whether every line has the panel's width: until then a wrapped line's height means nothing.
@@ -222,6 +230,11 @@ func shown_views() -> Array[Control]:
 ## The scroll area and the height the lines want, for tests.
 func scroll_container() -> ScrollContainer:
 	return _scroll
+
+
+## The body size the lines are set in, px.
+func text_px() -> int:
+	return _text_px
 
 
 func content_height() -> float:
