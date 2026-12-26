@@ -434,3 +434,4 @@ the painted hull to the left of the turning wireframe**. **Every craft gets a on
 | Q462 | The bars of the balance fights (2026-12-26, T90) | The maintainer, yes: where they disagree, his table (Q454) **replaces the older bars**, seven of them |
 | Q463 | A Starfury's worth beside big ships (2026-12-26, T90) | The maintainer: **8 points** "seems reasonable", an Omega being 100 |
 | Q464 | Raiders steal (2026-12-26, T90, T237) | The maintainer: yes, they attack liners and mining transports too, "but Raiders behavior also needs to change. Raiders need to **target weapons and engines. Their goal is to steal not to destroy**. A future task needs to be added to enable stealing" |
+| Q465 | Whom raiders shoot at (2026-12-26, T237) | The maintainer, correcting Q464: "Raiders prioritize **stopping those that are shooting at them first**. **Only when they are not being shot at** do they target the **engines** of the cargo vessels, liners, or mining ships" |

@@ -317,7 +317,7 @@ Moved to the architecture docs: D12.1 and D12.2 to [assets.md](../architecture/a
 | [T234](m10/T234.md) | A | The battlecrab's collapser as a weapon mode (Q427) | T185 | Opus | in progress |
 | [T235](m10/T235.md) | A | Hostile vessels attack Babylon 5, its defense grid once hit by it (Q437) | T233 | Opus | in progress |
 | [T236](m10/T236.md) | A | Vorlon ships: tap to fire, hold to shield; bow first in a fight (Q443) | T36, T42, T60 | Opus | in progress |
-| [T237](m10/T237.md) | A | Raiders disarm and stop a ship instead of destroying it (Q464) | T90, T235 | Opus | not started |
+| [T237](m10/T237.md) | A | Raiders disarm and stop a ship instead of destroying it (Q464, Q465) | T90, T235 | Opus | not started |
 | [T40](m10/T40.md) | F | Brakiri Falkosi and Drakh raiders | T38, T06, T91 | Fable | in progress |
 | [T41](m10/T41.md) | F | Shadow fighter and Shadow scout | T38, T06, T35, T91, T111 | Fable | in progress |
 | [T42](m10/T42.md) | F | Vorlon light fighter | T38, T06, T91, T111 | Fable | in progress |

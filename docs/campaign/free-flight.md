@@ -30,7 +30,7 @@ is kept between flights.
 
 ## Raiders steal
 
-The maintainer, 2026-12-26: the raiders' "goal is to **steal, not to destroy**". M10-T237 makes them shoot out a ship's guns and engines and then hold their fire. A later task lets them take something:
+The maintainer, 2026-12-26: the raiders' "goal is to **steal, not to destroy**". M10-T237 makes them fight off whoever shoots at them, then shoot out the ship's engines and hold their fire. A later task lets them take something:
 the cargo, or the ship itself, brought to their carrier, while the player can still stop them on the way. It is planned with M32, or earlier with the first mission that needs it (M25, "Left Behind", in which a
 liner is taken to the raiders' carrier).
 
