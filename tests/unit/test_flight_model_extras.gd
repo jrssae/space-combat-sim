@@ -32,6 +32,28 @@ func test_trim_lam_equals_the_closed_form_for_rt_at_the_steady_rate() -> void:
 	assert_almost_eq(out.pod_torque_b.y + out.rcs_torque_b.y, 0.0, SUM_TOL)
 
 
+# Engines at the stern of a long hull turn it so weakly that shutting a side down buys nothing: they burn on through a turn.
+func test_a_turn_leaves_the_engines_burning_where_they_barely_turn_the_ship() -> void:
+	var big: ShipSpec = load("res://assets/ships/ea_omega.tres") as ShipSpec
+	var engines: Array = []
+	for x: float in [49.3, -49.3]:
+		engines.append({"name": "engine_%d" % engines.size(), "position": [x, 0.0, 888.0]})
+	var hull := FlightModel.new(big, CapitalPropulsion.layout({"engines": engines}))
+	var cmd: FlightCommand = _triggers(1.0, 1.0)
+	for yaw: float in [1.0, 0.2, -1.0, 0.0]:
+		cmd.rot = Vector3(0.0, yaw, 0.0)
+		for turning: float in [0.3, 0.0, -0.3]:
+			var out: FlightOutput = hull.compute(cmd, Vector3.ZERO, Vector3(0.0, turning, 0.0), Vector3.ZERO, true, DT)
+			assert_eq(out.group_levels.slice(0, 2), PackedFloat64Array([1.0, 1.0]), "both sides at full, yaw %.1f at %.1f rad/s" % [yaw, turning])
+			assert_eq(out.trim, 0.0)
+	assert_gt(_run(_with_yaw(_triggers(1.0, 1.0), 1.0), true).trim, 0.0, "a Starfury's pods still turn it")
+
+
+static func _with_yaw(cmd: FlightCommand, yaw: float) -> FlightCommand:
+	cmd.rot.y = yaw
+	return cmd
+
+
 func test_assist_at_the_target_rate_with_equal_triggers_gives_zero_rcs_torque() -> void:
 	var cmd: FlightCommand = _triggers(0.7, 0.7)
 	cmd.rot = Vector3(0.3, -0.2, 0.6)

@@ -33,6 +33,7 @@ var assist: FlightAssist
 var _main_total: float = 0.0
 var _retro_total: float = 0.0
 var _group_counts: PackedInt32Array = [0, 0, 0, 0]
+var _trims: bool = true
 
 
 func _init(p_spec: ShipSpec, p_layout: ThrusterLayout) -> void:
@@ -43,6 +44,7 @@ func _init(p_spec: ShipSpec, p_layout: ThrusterLayout) -> void:
 		_group_counts[group] += 1
 	_main_total = spec.pod_main_thrust * (_group_counts[ThrusterLayout.Group.R_MAIN] + _group_counts[ThrusterLayout.Group.L_MAIN])
 	_retro_total = spec.pod_retro_thrust * (_group_counts[ThrusterLayout.Group.R_RETRO] + _group_counts[ThrusterLayout.Group.L_RETRO])
+	_trims = trims()
 
 
 ## Flies by `p_spec` from now on, the same type with another load (`ShipSpec.loaded`): the nozzles and the assist state stay.
@@ -64,6 +66,16 @@ func main_total() -> float:
 ## Total aft thrust with every retro nozzle at level 1, N.
 func retro_total() -> float:
 	return _retro_total
+
+
+## Whether shutting a side of this ship down helps a turn enough to do it. Where the engines barely turn the hull (a big ship, a
+## freighter), it only costs the thrust, and the engines blink as the turn starts and stops.
+func trims() -> bool:
+	var least: float = FlightAssist.TRIM_LEAST_SHARE * spec.rcs_torque_max.y
+	for group: int in ThrusterLayout.GROUP_COUNT:
+		if absf(layout.torque_axis(group).y) * _group_thrust(group) >= least:
+			return true
+	return false
 
 
 ## One tick of §5.2. `v_b`, `w_b` are the body-frame linear and angular velocity; `env_accel_b` is the
@@ -143,7 +155,7 @@ func compute(cmd: FlightCommand, v_b: Vector3, w_b: Vector3, env_accel_b: Vector
 		var tau_des: Vector3 = assist.rate_torque(w_target, w_b)
 		var residual: Vector3 = tau_des - tau_pods
 		var overflow: Vector3 = residual - residual.clamp(-spec.rcs_torque_max, spec.rcs_torque_max)
-		if overflow.y != 0.0:
+		if overflow.y != 0.0 and _trims:
 			lam = assist.yaw_trim_factor(overflow.y, group_torque_y)
 			if lam < 1.0:
 				for group: int in ThrusterLayout.GROUP_COUNT:

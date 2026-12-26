@@ -14,6 +14,8 @@ extends RefCounted
 ## Share of the RCS angular acceleration the face-target controller plans to decelerate with; the rest covers the
 ## rate loop's lag and nulling any rate across the turn axis at the same time.
 const FACE_DECEL_FRACTION: float = 0.5
+## A side is trimmed for a turn only when its engines at full turn the ship at least this much of what its thrusters do (`FlightModel.trims`).
+const TRIM_LEAST_SHARE: float = 0.15
 
 var spec: ShipSpec
 ## `d_s`: the first-order-smoothed, deadzoned pod-yaw command, -1..1, pilot terms (+ = yaw right).

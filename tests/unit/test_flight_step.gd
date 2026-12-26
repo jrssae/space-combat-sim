@@ -128,8 +128,10 @@ static func _check(misses: Dictionary, worst: Dictionary, field: String, native:
 # With `load_kg` the ship takes that load on after both sides know it.
 func _differential(spec_path: String, fixture: String, seed: int, load_kg: float = 0.0) -> Dictionary:
 	var loaded: Array = _load(spec_path, fixture)
-	var spec: ShipSpec = loaded[0]
-	var layout: ThrusterLayout = loaded[1]
+	return _differential_of(loaded[0], loaded[1], seed, load_kg)
+
+
+func _differential_of(spec: ShipSpec, layout: ThrusterLayout, seed: int, load_kg: float = 0.0) -> Dictionary:
 	assert_true(layout.valid, layout.error)
 	var model := FlightModel.new(spec, layout)
 	var step: Object = _step()
@@ -227,6 +229,13 @@ func test_starfury_matches_the_model_bit_for_bit_over_ten_thousand_samples() -> 
 
 func test_raider_matches_the_model_bit_for_bit_over_ten_thousand_samples() -> void:
 	var misses: Dictionary = _differential(RAIDER_SPEC, RAIDER_FIXTURE, 2)
+	assert_eq(misses, {}, "every field equal on every sample (the listing above names any that differ)")
+
+
+## A big ship, whose engines are never trimmed for a turn.
+func test_an_omega_matches_the_model_bit_for_bit_over_ten_thousand_samples() -> void:
+	var engines: Array = [{"name": "right", "position": [49.3, 47.9, 888.0]}, {"name": "left", "position": [-49.3, 47.9, 888.0]}]
+	var misses: Dictionary = _differential_of(load("res://assets/ships/ea_omega.tres") as ShipSpec, CapitalPropulsion.layout({"engines": engines}), 4)
 	assert_eq(misses, {}, "every field equal on every sample (the listing above names any that differ)")
 
 

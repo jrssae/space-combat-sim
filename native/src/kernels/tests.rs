@@ -305,6 +305,30 @@ fn flight_body() -> flight::Body {
         ],
         nozzle_exhausts: vec![main, main, retro, retro],
         torque_axes: [Vector3::ZERO; flight::GROUPS],
+        trims: true,
+    }
+}
+
+// A turn under full thrust shuts a side down only where its engines turn the ship; a long hull's burn on.
+#[test]
+fn a_side_is_trimmed_only_where_its_engines_turn_the_ship() {
+    let cmd = flight::Cmd {
+        brake: false,
+        levels: [1.0, 1.0, 0.0, 0.0],
+        rot: Vector3::new(0.0, 1.0, 0.0),
+        ..brake()
+    };
+    for (arm, trimmed) in [(4.0, true), (0.01, false)] {
+        let mut body = flight_body();
+        body.torque_axes = [arm, -arm, -arm, arm].map(|y| Vector3::new(0.0, y, 0.0));
+        body.trims = flight::trims(&body.spec, &body.torque_axes);
+        assert_eq!(body.trims, trimmed, "arm {arm}");
+        let mut pod_yaw = 0.0;
+        let out = flight::compute(&body, &mut pod_yaw, &cmd, Vector3::ZERO, Vector3::ZERO, Vector3::ZERO, true, 1.0 / 60.0,
+            flight::Drive::Full);
+        assert_eq!(out.levels[0] < 1.0, trimmed, "arm {arm}");
+        assert_eq!(out.levels[1], 1.0, "the side that helps the turn burns on");
+        assert_eq!(out.trim > 0.0, trimmed);
     }
 }
 

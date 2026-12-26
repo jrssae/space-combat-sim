@@ -10,6 +10,9 @@ use crate::v3::{
 pub const GROUPS: usize = 4;
 // `FlightAssist.FACE_DECEL_FRACTION`.
 pub const FACE_DECEL_FRACTION: f64 = 0.5;
+// `FlightAssist.TRIM_LEAST_SHARE`: a side is trimmed for a turn only when its engines at full turn the ship at least this much of what
+// its thrusters do.
+pub const TRIM_LEAST_SHARE: f64 = 0.15;
 
 /// A ship's type and nozzles, as `register` snapshots them: what the maths reads.
 pub struct Body {
@@ -20,6 +23,7 @@ pub struct Body {
     pub torque_axes: [Vector3; GROUPS],
     pub main_total: f64,
     pub retro_total: f64,
+    pub trims: bool,
 }
 
 /// What a ship's speed is read against (D67): its reference's velocity in the local frame and that reference's own
@@ -339,7 +343,7 @@ pub fn compute(
             residual,
             clamp_cw(residual, neg(spec.rcs_torque_max), spec.rcs_torque_max),
         );
-        if overflow.y != 0.0 {
+        if overflow.y != 0.0 && body.trims {
             let overflow_y = f64::from(overflow.y);
             lam = yaw_trim_factor(overflow_y, &group_torque_y);
             if lam < 1.0 {
@@ -535,6 +539,13 @@ fn yaw_trim_factor(overflow_y: f64, group_torque_y: &[f64; GROUPS]) -> f64 {
         return 1.0;
     }
     maxf(0.0, 1.0 - overflow_y.abs() / cause_total)
+}
+
+/// `FlightModel.trims`: whether shutting a side of this ship down helps a turn enough to do it. Where the engines barely turn the hull, it
+/// only costs the thrust, and the engines blink as the turn starts and stops.
+pub fn trims(spec: &Spec, torque_axes: &[Vector3; GROUPS]) -> bool {
+    let least = TRIM_LEAST_SHARE * f64::from(spec.rcs_torque_max.y);
+    (0..GROUPS).any(|g| f64::from(torque_axes[g].y).abs() * group_thrust(spec, g) >= least)
 }
 
 fn is_trim_cause(torque_y: f64, overflow_y: f64) -> bool {

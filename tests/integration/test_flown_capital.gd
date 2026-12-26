@@ -181,6 +181,36 @@ func test_the_brake_slows_a_hull_with_weak_retros() -> void:
 	assert_between(lost, 0.6 * retro, 1.3 * retro, "a second on the retros")
 
 
+## The engines burn on while the bow comes round: none goes out and flares up again as the turn starts, stops or changes its side.
+func test_a_turn_under_thrust_does_not_make_the_engines_blink() -> void:
+	for type: StringName in [&"ea_omega", &"ea_nova", &"ea_warlock"] as Array[StringName]:
+		if main == null:
+			await _main(type)
+		else:
+			assert_eq(main.ship_swap.swap_to(type), "", "%s swaps in" % type)
+		var input := main.input_source as FakeInputSource
+		input.hold(&"main_left")
+		input.hold(&"main_right")
+		await _ticks(60)
+		var plumes: ThrusterVisuals = main.combatant.thrusters
+		var least: float = 1.0
+		var fastest: float = 0.0
+		for action: StringName in [&"yaw_right", &"", &"yaw_left", &"yaw_right", &""] as Array[StringName]:
+			for side: StringName in [&"yaw_right", &"yaw_left"] as Array[StringName]:
+				input.release(side)
+			if action != &"":
+				input.hold(action)
+			for i: int in 24:
+				await _ticks(1)
+				plumes.advance(1.0 / 60.0)
+				fastest = maxf(fastest, main.ship.angular_velocity.length())
+				for k: int in plumes.glow_count():
+					least = minf(least, plumes.glow_level(k))
+		assert_gt(least, 0.95, "%s: every engine stays at full through the turns" % type)
+		assert_gt(fastest, 0.01, "%s did turn" % type)
+		input.release_all()
+
+
 ## With the reactor or the bridge gone nobody can fly it: it is lost at once, not left as a hulk with its pilot aboard.
 func test_a_disabled_capital_is_lost() -> void:
 	await _main(CARRIER)

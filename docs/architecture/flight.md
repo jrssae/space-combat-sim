@@ -92,7 +92,7 @@ elif assist_on:
     tau_des  = inertia * assist_gain_k * (w_target - w_b)          # diagonal inertia, per axis
     residual = tau_des - tau_pods
     overflow = residual - clamp(residual, -rcs_torque_max, rcs_torque_max)
-    if overflow.y != 0:            # more yaw is needed than RCS has: trim the groups fighting it (never raise any)
+    if overflow.y != 0 and trims:  # more yaw is needed than RCS has: trim the groups fighting it (never raise any)
         cause = groups g with sign(tau_g.y) == -sign(overflow.y)   # empty when the stick alone asks too much
         lam   = 1 if cause is empty else max(0, 1 - |overflow.y| / Σ_{g in cause} |tau_g.y|)
         level[g] *= lam for g in cause;  recompute F_pods, tau_pods;  residual = tau_des - tau_pods
@@ -130,6 +130,12 @@ The ship's `mass` stays constant as the tank empties; `reset_to` (respawn) refue
 The Ship also applies `apply_central_force(mass * World.environment_accel(position))` every tick (zero in M1).
 Gravity is an environmental force, not a flight-model concern; `env_accel_b` enters the model only as
 feed-forward for the brake (and later velocity-hold assists).
+
+Which ships are trimmed (`FlightModel.trims`): those with a side whose engines at full thrust turn the ship at least
+`FlightAssist.TRIM_LEAST_SHARE` (15 %) as hard as the RCS does. It is worked out once from the spec and the layout. Pods far out steer the ship, so
+the Starfury, the Thunderbolt and most fighters are trimmed. Engines close to the middle of a long hull barely turn it (0.4 % to 11 % on
+the capitals, about 2 % on the freighters): trimming them cost half the thrust, helped the turn by next to nothing, and
+the engines went dark and came back as each turn started and stopped. Those ships keep both sides burning.
 
 Why trim only yaw: with one command per side, a side's upper and lower pods fire equally, so their pitch torques
 cancel and axial nozzles produce no roll. A unit test asserts `|tau_pods.x|, |tau_pods.z| < 1e-6` for every
@@ -183,7 +189,7 @@ Expected test behaviour (verified headless): with F applied for n ticks from res
   Stick centred and sides even means "stop rotating". The flight computer knows the pods' torque
   exactly (from hardpoints) and treats it as feed-forward: it lets pod torque drive the turn-in, cancels the
   excess with RCS once the commanded rate is reached, and trims (only ever reduces) the side causing it when RCS
-  authority is not enough. The pilot's trigger and bumper levels are a ceiling, never exceeded. Translation is
+  authority is not enough, on ships whose engines steer them (§5.2). The pilot's trigger and bumper levels are a ceiling, never exceeded. Translation is
   untouched except by that trim and by the brake.
 - **Assist OFF**: raw Newtonian. Pods fire exactly as demanded and their r × F torque acts in full, so uneven
   triggers tank-steer the ship. The stick commands raw RCS torque. Nothing damps rotation. This is the

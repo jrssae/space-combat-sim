@@ -782,13 +782,15 @@ pub(crate) fn body_from_arrays(
         counts[g] += 1;
     }
     let axes = torque_axes.as_slice();
+    let axes = [axes[0], axes[1], axes[2], axes[3]];
     Some(Body {
+        trims: flight::trims(&spec, &axes),
         main_total: spec.pod_main_thrust * (counts[0] + counts[1]) as f64,
         retro_total: spec.pod_retro_thrust * (counts[2] + counts[3]) as f64,
         spec,
         nozzle_groups: groups,
         nozzle_positions: nozzle_positions.as_slice().to_vec(),
         nozzle_exhausts: nozzle_exhausts.as_slice().to_vec(),
-        torque_axes: [axes[0], axes[1], axes[2], axes[3]],
+        torque_axes: axes,
     })
 }
