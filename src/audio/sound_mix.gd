@@ -26,6 +26,7 @@ const LEVEL_DB: Dictionary[StringName, float] = {
 	&"interceptor_fire": 1.0,  # -19: the interceptor batteries (the grid varies it)
 	&"hit_hull": 1.0,  # -19
 	&"rcs_burst": -1.0,  # -21: a ship's jets, under the pods
+	&"weld_arc": -2.0,  # -22: the player's own welder, for minutes on end
 	&"warning_beep": 6.0,  # -14: hull low, must cut through a fight
 	&"target_blip": 1.0,  # -19
 	&"ui_move": 0.0,  # -20: a patter while the focus moves
@@ -43,6 +44,7 @@ const UNIT_SIZE_M: Dictionary[StringName, float] = {
 	&"capital_blast": 180.0,
 	&"pod": 25.0,
 	&"rcs": 15.0,
+	&"weld": 8.0,
 	&"jump_in": 120.0,
 	&"capital_weapon": 120.0,  # a capital's beam, missile, torpedo or mine; the player's own ship's from its chase camera
 	&"capital_drive": 120.0,  # a capital's engines at the least: a bigger hull is heard from farther

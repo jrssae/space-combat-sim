@@ -1,7 +1,7 @@
 """``sfx_combat``: the combat sounds (docs/architecture.md section 15.1 D29, M2-T12), synthesised with NumPy, except four that come
 from the maintainer's ElevenLabs picks (``tools/procgen/sources/elevenlabs_sfx/``, ``docs/third-party.md``).
 
-Seventeen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 ms blocks, M8-T12) and peaking at most -1 dBFS, all from seeded generators or fixed source files (the same seed gives byte-identical files):
+Eighteen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 ms blocks, M8-T12) and peaking at most -1 dBFS, all from seeded generators or fixed source files (the same seed gives byte-identical files):
 
 * ``pulse_fire`` (1.08 s): the Starfury's pulse cannon, our own match for the show's shot (M10-T87, Q82; ``sfx_gun``): shaped
   noise with a sparkle of short tones and a faint ping, approved by the maintainer's A/B.
@@ -30,11 +30,13 @@ Seventeen mono 16-bit 48 kHz WAVs, each at the reference loudness (-20 LUFS, 50 
   The game plays one burst per main pod and per cluster of RCS jets, at their place on the ship, and shapes each voice's
   attack and release from the reference's numbers (``EngineVoices``). Both loops are whole periods of their spectrum and
   wander, and the manifest gives their loop points (0 to the last sample).
+* ``weld_arc`` (2.0 s, **seamless**): the construction tender's welder: a 100 Hz buzz under a sizzle from 1.5 to 9 kHz that opens
+  and shuts with it, and a crackle of drops spitting off.
 * ``warning_beep`` (0.48 s, ElevenLabs): the hull warning (hull below 25 %).
 * ``target_blip`` (0.48 s, ElevenLabs): a target selected.
 
-The manifest has ``kind`` ``audio`` and a ``sounds`` object (file, samples, sample rate, duration, peak level, loudness and, for the two
-bursts, ``loop_begin`` / ``loop_end``).
+The manifest has ``kind`` ``audio`` and a ``sounds`` object (file, samples, sample rate, duration, peak level, loudness and, for the
+loops, ``loop_begin`` / ``loop_end``).
 """
 
 from __future__ import annotations
@@ -50,9 +52,12 @@ from ..core.context import AssetOutputs, BuildContext
 from ..core.source_sounds import source
 
 ASSET_ID = "sfx_combat"
-GENERATOR_VERSION = 10
+GENERATOR_VERSION = 11
 MAIN_BURST_S = 4.0
 RCS_BURST_S = 2.0
+WELD_S = 2.0
+WELD_HUM_HZ = 100.0  # twice the mains, whole cycles in the loop
+WELD_DROPS_S = 45.0  # drops spitting off a second
 WANDER_CYCLES = (2, 3, 5, 7)  # the main burst's swells: whole cycles in its loop, 0.5 to 1.75 Hz
 WANDER_DB = 3.0  # their peak-to-peak depth
 GUN_PITCH = 0.25  # the interceptor pulse's frequencies against their design: two octaves down
@@ -167,6 +172,24 @@ def rcs_burst(rng: np.random.Generator) -> np.ndarray:
     return audio.shaped_periodic_noise(rng, int(round(RCS_BURST_S * audio.SAMPLE_RATE)), rcs_spectrum)
 
 
+def weld_arc(rng: np.random.Generator) -> np.ndarray:
+    """An electric arc: every part of it repeats with the loop."""
+    n = int(round(WELD_S * audio.SAMPLE_RATE))
+    t = audio.time_axis(WELD_S)
+    hum = sum(np.sin(2.0 * np.pi * WELD_HUM_HZ * k * t + phase) / k for k, phase in enumerate(rng.uniform(0.0, 2.0 * np.pi, 9), start=1))
+    gate = 0.35 + 0.65 * np.abs(np.sin(np.pi * WELD_HUM_HZ * t)) ** 1.5
+    sizzle = audio.shaped_periodic_noise(rng, n, lambda f: _band_edges(f, 1500.0, 9000.0))
+    drops = np.where(rng.random(n) < WELD_DROPS_S / audio.SAMPLE_RATE, rng.uniform(0.3, 1.0, n), 0.0)
+    decay = np.exp(-t / 0.006)
+    spits = np.fft.irfft(np.fft.rfft(drops) * np.fft.rfft(decay), n)  # wraps round, as the loop does
+    crackle = audio.shaped_periodic_noise(rng, n, lambda f: _band_edges(f, 700.0, 6000.0)) * spits
+
+    def level(x: np.ndarray, gain: float) -> np.ndarray:
+        return gain * x / max(float(np.sqrt(np.mean(x**2))), 1e-12)
+
+    return level(hum, 0.35) + level(sizzle * gate, 0.7) + level(crackle, 0.8)
+
+
 def _gun(weapon: str) -> Callable[[np.random.Generator], np.ndarray]:
     """A gun of the family, always from the approved noise (``sfx_gun.APPROVED_SEED``), whatever the build's seed."""
     return lambda _rng: sfx_gun.weapon_shot(np.random.default_rng(sfx_gun.APPROVED_SEED), weapon)
@@ -193,10 +216,11 @@ SOUNDS: dict[str, Callable[[np.random.Generator], np.ndarray]] = {
     "explosion_capital": explosion_capital,
     "main_burst": main_burst,
     "rcs_burst": rcs_burst,
+    "weld_arc": weld_arc,
     "warning_beep": source("warning_beep"),
     "target_blip": source("target_blip"),
 }
-LOOPS = {"main_burst", "rcs_burst"}
+LOOPS = {"main_burst", "rcs_burst", "weld_arc"}
 
 
 def build(ctx: BuildContext) -> AssetOutputs:

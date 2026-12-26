@@ -1,4 +1,4 @@
-"""``sfx_combat`` (AC14 of M2, AC15 and AC19 of M5, M10-T87): sixteen sounds, 48 kHz mono 16-bit, peaks at most -1 dBFS, one loudness reference (M8-T12), seeded, the engine bursts
+"""``sfx_combat`` (AC14 of M2, AC15 and AC19 of M5, M10-T87): eighteen sounds, 48 kHz mono 16-bit, peaks at most -1 dBFS, one loudness reference (M8-T12), seeded, the engine bursts
 seamless; the guns and the bursts keep the shapes measured from the reference (docs/design-references.md "Combat sounds");
 the hit, the grid's light pulse, the mine blast, the hull warning and the target blip are the ElevenLabs source files at that
 loudness (``tools/procgen/sources/elevenlabs_sfx/``)."""
@@ -23,10 +23,11 @@ from tools.procgen.core.context import BuildContext
 EXPECTED = {
     "pulse_fire": 1.08, "raider_fire": 1.08, "turret_fire": 1.188, "gun_light": 1.296, "gun_medium": 1.512,
     "gun_railgun": 1.35, "gun_heavy": 1.944, "interceptor_fire": 0.075, "hit_hull": 2.0, "grid_light_pulse": 1.0, "mine_detonate": 1.5,
-    "explosion": 1.8, "explosion_capital": 4.5, "main_burst": 4.0, "rcs_burst": 2.0, "warning_beep": 0.48, "target_blip": 0.48,
+    "explosion": 1.8, "explosion_capital": 4.5, "main_burst": 4.0, "rcs_burst": 2.0, "weld_arc": 2.0, "warning_beep": 0.48, "target_blip": 0.48,
 }  # fmt: skip
 SOURCED = ("hit_hull", "grid_light_pulse", "mine_detonate", "warning_beep", "target_blip")  # the ElevenLabs picks
-LOOPS = ("main_burst", "rcs_burst")
+BURSTS = ("main_burst", "rcs_burst")
+LOOPS = (*BURSTS, "weld_arc")
 REFERENCE = Path(__file__).resolve().parents[3] / "references" / "starfurybolt.wav"
 
 
@@ -127,11 +128,11 @@ class SfxCombatTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
 
-    def test_all_seventeen_wavs_and_the_manifest_are_written(self) -> None:
+    def test_all_eighteen_wavs_and_the_manifest_are_written(self) -> None:
         names = {p.name for p in self.dir_a.iterdir()}
         self.assertEqual(names, {f"{n}.wav" for n in EXPECTED} | {"manifest.json"})
         self.assertEqual({p.name for p in self.out_a.files}, names)
-        self.assertEqual(self.out_a.summary, "17 sounds")
+        self.assertEqual(self.out_a.summary, "18 sounds")
 
     def test_the_manifest_is_an_audio_manifest(self) -> None:
         m = self.manifest
@@ -365,7 +366,7 @@ class EngineBurstTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             sfx_combat.build(BuildContext(Path(tmp), seed=42))
-            cls.wav = {name: audio.read_wav(Path(tmp) / f"{name}.wav")[0] for name in LOOPS}
+            cls.wav = {name: audio.read_wav(Path(tmp) / f"{name}.wav")[0] for name in BURSTS}
 
     def test_the_old_low_loops_are_gone(self) -> None:
         for name in ("engine_loop", "thruster_loop"):

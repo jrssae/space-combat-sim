@@ -44,9 +44,9 @@ const UI_SOUND_DIR: String = "res://assets/generated/sfx_ui"
 const UI_SOUND_NAMES: Array[StringName] = [&"ui_move", &"ui_accept", &"ui_back", &"radio_open", &"radio_close"]
 const SOUND_NAMES: Array[StringName] = [&"pulse_fire", &"raider_fire", &"turret_fire", &"gun_light", &"gun_medium",
 		&"gun_railgun", &"gun_heavy", &"interceptor_fire", &"grid_light_pulse", &"hit_hull", &"explosion", &"explosion_capital",
-		&"mine_detonate", &"main_burst", &"rcs_burst", &"warning_beep", &"target_blip"]
-## The engine bursts, looped for as long as their thrusters fire.
-const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst"]
+		&"mine_detonate", &"main_burst", &"rcs_burst", &"weld_arc", &"warning_beep", &"target_blip"]
+## Looped for as long as it goes on: the engine bursts while their thrusters fire, the welder while it burns.
+const LOOPS: Array[StringName] = [&"main_burst", &"rcs_burst", &"weld_arc"]
 const BUS: StringName = AudioBuses.SFX  ## the bus the 3D voices and the engines play on
 const VOICES: int = 16
 const VOICE_RANGE_M: float = 6000.0  ## a 3D voice is not heard beyond this
